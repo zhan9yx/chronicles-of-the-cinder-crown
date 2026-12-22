@@ -32,6 +32,37 @@ vec3 seed_srgb_to_linear(vec3 srgb_col) {
 	return mix(lo, hi, step(vec3(0.04045), c));
 }
 
+// WP-070-Q: World-coordinate geological bedding-plane strata phase in [0.0, 1.0).
+// Matches `orography.rs` (`0.028 * x + 0.018 * z + 5.5 * dip_noise - fault_offset`) so all
+// 3 horizon rings share identical strata alignment with zero LOD shift and zero periodic striping.
+float seed_strata_hash21(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
+
+float seed_eval_world_strata_phase(vec3 world_pos, float fault_offset_m, float bed_thickness_m) {
+	float t = clamp(bed_thickness_m, 1.5, 5.0);
+	vec2 p = world_pos.xz * (1.0 / 340.0);
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	float a = seed_strata_hash21(i);
+	float b = seed_strata_hash21(i + vec2(1.0, 0.0));
+	float c = seed_strata_hash21(i + vec2(0.0, 1.0));
+	float d = seed_strata_hash21(i + vec2(1.0, 1.0));
+	float dip_n = mix(mix(a, b, u.x), mix(c, d, u.x), u.y) * 2.0 - 1.0;
+	float base_tilt = 0.028 * world_pos.x + 0.018 * world_pos.z + 5.5 * dip_n - fault_offset_m;
+	return fract((world_pos.y - base_tilt) / t);
+}
+
+// Evaluates rock-strata step riser mask in [0, 1] from shared world-space strata phase
+// (high along steep rock bench faces, zero on flat terrace shelves).
+float seed_eval_strata_riser_mask(vec3 world_pos, float fault_offset_m, float bed_thickness_m) {
+	float phase = seed_eval_world_strata_phase(world_pos, fault_offset_m, bed_thickness_m);
+	return smoothstep(0.64, 0.90, phase) * (1.0 - smoothstep(0.95, 1.0, phase));
+}
+
 // Analytical average exponential factor `(1 - exp(-u)) / u` with Taylor-safe small-|u| branch.
 float seed_aerial_avg_exp_factor(float u) {
 	if (abs(u) > 0.001) {

@@ -22,6 +22,13 @@ uniform bool use_bathymetry_domain = false;
 uniform sampler2D bathymetry_depth_tex : filter_linear, repeat_disable;
 uniform sampler2D shoreline_foam_tex : filter_linear, repeat_disable;
 
+// WP-070-R contour-clipped canal/river vertex attributes (`SeedShorelineMesh`):
+// UV2.x = bed_depth_m, UV2.y = signed_shore_distance_m,
+// COLOR.r = shore_foam_01, COLOR.g = pier_foam_01, COLOR.b = wetness_01, COLOR.a = shore_edge_fade_01
+uniform bool use_vertex_shoreline_data = false;
+uniform float shore_edge_alpha_min : hint_range(0.0, 1.0) = 0.26;
+uniform float shallow_refraction_boost : hint_range(0.0, 1.0) = 0.32;
+
 uniform vec2 domain_origin_xz = vec2(0.0, 0.0);
 uniform vec2 domain_size_xz = vec2(64.0, 64.0);
 
@@ -98,6 +105,9 @@ varying vec2 v_vel_xz;
 varying float v_seam_t;
 varying float v_wake_foam;
 varying float v_bank_dist;
+varying float v_vert_depth;
+varying float v_vert_shore_dist;
+varying vec4 v_vert_shore_attr;
 
 vec2 world_to_swe_uv(vec2 world_xz) {
 	vec2 safe_size = max(domain_size_xz, vec2(0.001));
@@ -280,6 +290,15 @@ void vertex() {
 	vec3 tangent_z = normalize(vec3(0.0, h_pz - h_c, eps));
 	vec3 world_normal = normalize(cross(tangent_z, tangent_x));
 
+	float vert_depth_m = max(UV2.x, 0.0);
+	float vert_shore_m = UV2.y;
+	if (use_vertex_shoreline_data) {
+		float bank_calm = smoothstep(0.0, 1.25, max(vert_shore_m, 0.0));
+		h_c *= bank_calm;
+		depth_c = max(vert_depth_m, 0.02);
+		bank_d_c = min(bank_d_c, max(vert_shore_m, 0.0));
+	}
+
 	VERTEX.y += h_c;
 	NORMAL = normalize((inverse(MODEL_MATRIX) * vec4(world_normal, 0.0)).xyz);
 
@@ -290,6 +309,9 @@ void vertex() {
 	v_seam_t = seam_c;
 	v_wake_foam = foam_c;
 	v_bank_dist = bank_d_c;
+	v_vert_depth = vert_depth_m;
+	v_vert_shore_dist = vert_shore_m;
+	v_vert_shore_attr = COLOR;
 }
 
 void fragment() {
@@ -323,6 +345,12 @@ void fragment() {
 		tex_bank_foam = clamp(max(s_samp.r, s_samp.g), 0.0, 1.0);
 		tex_weir_foam = clamp(s_samp.b, 0.0, 1.0);
 		tex_shadow_ao = clamp(s_samp.a, 0.0, 1.0);
+	}
+	if (use_vertex_shoreline_data) {
+		float edge_w = 1.0 - smoothstep(0.0, max(bank_foam_width_m * 3.0, 4.0), max(v_vert_shore_dist, 0.0));
+		channel_depth = use_bathymetry_domain ? mix(channel_depth, max(v_vert_depth, 0.02), clamp(edge_w + 0.4, 0.0, 1.0)) : max(v_vert_depth, 0.02);
+		bank_dist = min(bank_dist, max(v_vert_shore_dist, 0.0));
+		tex_bank_foam = max(tex_bank_foam, clamp(max(v_vert_shore_attr.r, v_vert_shore_attr.g), 0.0, 1.0));
 	}
 
 	// Beer-Lambert channel depth absorption (shallow turquoise -> mid teal -> deep slate)
@@ -425,7 +453,15 @@ void fragment() {
 		ROUGHNESS = clamp(mix(0.05, 0.40, foam), 0.04, 0.6);
 		METALLIC = 0.0;
 		SPECULAR = clamp(mix(mix(0.25, 0.85, day), 0.32, foam), 0.15, 0.95);
-		ALPHA = clamp(mix(0.58, 0.96, max(depth_norm, fresnel)) + foam * 0.2, 0.5, 0.98);
+		float base_alpha_r = clamp(mix(0.58, 0.96, max(depth_norm, fresnel)) + foam * 0.2, 0.5, 0.98);
+		if (use_vertex_shoreline_data) {
+			float shallow_tint_w = (1.0 - smoothstep(0.0, 1.2, channel_depth)) * shallow_refraction_boost;
+			ALBEDO = mix(ALBEDO, shallow_tint * mix(0.24, 1.0, day), clamp(shallow_tint_w * (1.0 - foam), 0.0, 0.45));
+			float edge_fade_r = smoothstep(0.0, 0.30, channel_depth) * mix(0.65, 1.0, clamp(v_vert_shore_attr.a, 0.0, 1.0));
+			ALPHA = clamp(mix(shore_edge_alpha_min, base_alpha_r, edge_fade_r) + foam * 0.28, shore_edge_alpha_min, 0.98);
+		} else {
+			ALPHA = base_alpha_r;
+		}
 
 		float aerial_t = 1.0;
 		FOG = seed_eval_aerial_fog_output(CAMERA_POSITION_WORLD, v_world_pos, day, sky_night_reflect, aerial_t);

@@ -123,7 +123,23 @@ var _shore_foam_grid: PackedFloat32Array = PackedFloat32Array()
 var _pier_foam_grid: PackedFloat32Array = PackedFloat32Array()
 var _inflow_foam_grid: PackedFloat32Array = PackedFloat32Array()
 var _shadow_ao_grid: PackedFloat32Array = PackedFloat32Array()
+var _wetness_grid: PackedFloat32Array = PackedFloat32Array()
 var _bathymetry_stats: Dictionary = {}
+
+# WP-070-R continuous coastline & adaptive contour-clipped water sections state
+var _shoreline_mesh: SeedShorelineMesh = null
+var _outer_sea_bounds_xz: Array[float] = []
+var _near_shore_refinement_band_m: float = 28.0
+var _far_sea_cell_size_m: float = 24.0
+var _wetness_band_width_m: float = 3.5
+var _wetness_rise_m: float = 1.25
+var _min_water_depth_m: float = 0.02
+var _seed_portals_cache: Array = []
+var _seawall_breakwaters_cache: Array = []
+var _quays_cache: Array = []
+var _stone_piers_cache: Array = []
+var _protected_volumes_cache: Array = []
+var _last_render_sections_report: Dictionary = {}
 
 # Bound GPU ImageTextures (RGBAF)
 var _bathymetry_depth_tex: ImageTexture = null
@@ -253,6 +269,20 @@ static func build_capital_waterfront_domain_inputs(
 
 	var shoreline_raw: Dictionary = wf_plan_dict.get("shoreline", {}) as Dictionary
 	var refl_foam: Dictionary = matched_wf.get("reflectionFoam", {}) as Dictionary
+	var v07_cont: Dictionary = wf_plan_dict.get("v07Continuity", {}) as Dictionary
+
+	var merged_prot_vols: Array = []
+	var seen_pv: Dictionary = {}
+	for src_pv: Variant in [comp_dict.get("protectedVolumes", []), shoreline_raw.get("protectedVolumes", [])]:
+		if src_pv is Array:
+			for pv: Variant in (src_pv as Array):
+				if pv is Dictionary:
+					var pvid: String = str((pv as Dictionary).get("id", ""))
+					if not pvid.is_empty() and seen_pv.has(pvid):
+						continue
+					if not pvid.is_empty():
+						seen_pv[pvid] = true
+					merged_prot_vols.append(pv)
 
 	var shoreline_data: Dictionary = {
 		"domain_id": str(matched_wf.get("id", wf_id)),
@@ -270,8 +300,22 @@ static func build_capital_waterfront_domain_inputs(
 		"boat_launch_steps": shoreline_raw.get("boatLaunchSteps", []),
 		"river_inflows": shoreline_raw.get("riverInflows", []),
 		"hydraulic_ports": shoreline_raw.get("hydraulicPorts", []),
+		"protected_volumes": merged_prot_vols,
 		"reflection_foam": refl_foam.duplicate(true),
 	}
+	if not v07_cont.is_empty():
+		shoreline_data["v07_continuity"] = v07_cont.duplicate(true)
+		if v07_cont.has("outerSeaExtentXZ"):
+			shoreline_data["outer_sea_bounds_xz"] = v07_cont["outerSeaExtentXZ"]
+		if v07_cont.has("seedPortals"):
+			shoreline_data["seed_portals"] = v07_cont["seedPortals"]
+		if v07_cont.has("seawallBreakwaters"):
+			shoreline_data["seawall_breakwaters"] = v07_cont["seawallBreakwaters"]
+		shoreline_data["near_shore_refinement_band_m"] = float(v07_cont.get("nearShoreRefinementBandM", 28.0))
+		shoreline_data["far_sea_cell_size_m"] = float(v07_cont.get("farSeaCellSizeM", 24.0))
+		shoreline_data["wetness_band_width_m"] = float(v07_cont.get("wetnessBandWidthM", 3.5))
+		shoreline_data["wetness_rise_m"] = float(v07_cont.get("wetnessRiseM", 1.25))
+		shoreline_data["min_water_depth_m"] = float(v07_cont.get("minWaterDepthM", 0.02))
 
 	var depth_data: Dictionary = {
 		"source": "capital_waterfront_v06",
@@ -368,6 +412,9 @@ func bind_water_domain(
 	_caustics_strength = clampf(float(refl_foam.get("causticsStrength", refl_foam.get("caustics_strength", _caustics_strength))), 0.0, 2.0)
 	_wake_damping = clampf(float(wake_dict.get("wake_damping", refl_foam.get("wakeDamping", refl_foam.get("wake_damping", _wake_damping)))), 0.05, 0.999)
 
+	# Cache v0.7 continuous shoreline / structure / protected-fluid metadata for `build_render_sections`
+	_cache_v07_shoreline_metadata(shore_dict)
+
 	# 1. Resolve bathymetry, velocity, shoreline SDF & foam grids
 	var grid_res: Dictionary = _resolve_domain_grids(depth_data, velocity_data, shore_dict)
 	if not bool(grid_res.get("ok", false)):
@@ -419,7 +466,7 @@ func bind_water_domain(
 	elif shore_dict.has("sluice_state") and shore_dict["sluice_state"] is Dictionary:
 		sluice_input = shore_dict["sluice_state"] as Dictionary
 	else:
-		for k: String in ["sluice_open", "sluice_open_fraction", "discharge_rate", "discharge_rate_m3s", "flow_rate", "contact_mist_gain", "splash_spray_gain"]:
+		for k: String in ["sluice_open", "sluice_open_fraction", "open_fraction", "discharge_rate", "discharge_rate_m3s", "flow_rate", "contact_mist_gain", "splash_spray_gain"]:
 			if wake_dict.has(k):
 				sluice_input[k] = wake_dict[k]
 			elif shore_dict.has(k):
@@ -467,24 +514,127 @@ func bind_water_domain(
 
 
 # ------------------------------------------------------------------------------
+# WP-070-R Continuous Shoreline Adaptive Render Sections (`build_render_sections`)
+# ------------------------------------------------------------------------------
+
+## Export the currently bound authoritative bathymetry, connectivity, shoreline SDF,
+## wetness band, coastal structures, and protected physical fluid volumes as a
+## unified dictionary consumable by `SeedShorelineMesh.build_render_sections(...)`.
+func export_water_domain_dict() -> Dictionary:
+	var out: Dictionary = {
+		"domain_id": _domain_id,
+		"bounds_xz": _bounds_xz.duplicate(),
+		"width": _grid_width,
+		"height": _grid_height,
+		"cell_size_m": _cell_size_m,
+		"water_datum_y_m": _water_datum_y_m,
+		"min_water_depth_m": _min_water_depth_m,
+		"shore_foam_width_m": _shore_foam_width_m,
+		"wetness_band_width_m": _wetness_band_width_m,
+		"wetness_rise_m": _wetness_rise_m,
+		"near_shore_refinement_band_m": _near_shore_refinement_band_m,
+		"far_sea_cell_size_m": _far_sea_cell_size_m,
+		"seabed_y_m": _seabed_grid,
+		"water_depth_m": _depth_grid,
+		"signed_shore_distance_m": _shore_dist_grid,
+		"wet_mask": _wet_mask_grid,
+		"shore_foam_01": _shore_foam_grid,
+		"pier_foam_01": _pier_foam_grid,
+		"wetness_01": _wetness_grid,
+		"velocity_x_mps": _vx_grid,
+		"velocity_z_mps": _vz_grid,
+		"seed_portals": _seed_portals_cache,
+		"seawall_breakwaters": _seawall_breakwaters_cache,
+		"quays": _quays_cache,
+		"stone_piers": _stone_piers_cache,
+		"protected_fluid_volumes": _protected_volumes_cache,
+		"binding_digest": _last_binding_digest,
+	}
+	if _outer_sea_bounds_xz.size() >= 4:
+		out["outer_sea_bounds_xz"] = _outer_sea_bounds_xz.duplicate()
+	return out
+
+
+## Canonical WP-070-R entry point: generates contour-clipped, near-shore high-density
+## triangulated + far-adaptive water surface sections from ONE authoritative `domain`
+## source (falling back to the currently bound domain when `domain` is empty).
+## Zero dry-land water vertices, zero rectangular hard-cut seams, strictly read-only
+## with respect to Rust fluid / waterwheel / bucket physics (`physics_mutation_count == 0`).
+func build_render_sections(
+	domain: Dictionary = {},
+	view: Dictionary = {}
+) -> Array[Dictionary]:
+	if _shoreline_mesh == null:
+		_shoreline_mesh = SeedShorelineMesh.new()
+
+	var eff_domain: Dictionary = domain
+	if eff_domain.is_empty():
+		eff_domain = export_water_domain_dict()
+
+	var eff_view: Dictionary = view.duplicate(true)
+	if not eff_view.has("quality_tier"):
+		eff_view["quality_tier"] = _quality_tier
+
+	var sections: Array[Dictionary] = _shoreline_mesh.build_render_sections(eff_domain, eff_view)
+	_last_render_sections_report = _shoreline_mesh.get_last_build_report()
+	return sections
+
+
+func get_last_render_sections_report() -> Dictionary:
+	return _last_render_sections_report.duplicate(true)
+
+
+## Attach generated contour-clipped water sections to `parent_node` and automatically
+## enable `use_vertex_shoreline_data = true` on registered water & river materials.
+func attach_water_sections(
+	parent_node: Node3D,
+	sections: Array[Dictionary],
+	water_material: ShaderMaterial = null,
+	canal_material: ShaderMaterial = null
+) -> Array[MeshInstance3D]:
+	if _shoreline_mesh == null:
+		_shoreline_mesh = SeedShorelineMesh.new()
+	var wmat: ShaderMaterial = water_material
+	if wmat == null and not _water_materials.is_empty():
+		wmat = _water_materials[0]
+	var rmat: ShaderMaterial = canal_material
+	if rmat == null and not _river_materials.is_empty():
+		rmat = _river_materials[0]
+	for mat: ShaderMaterial in _water_materials:
+		if mat != null:
+			mat.set_shader_parameter("use_vertex_shoreline_data", true)
+	for rm: ShaderMaterial in _river_materials:
+		if rm != null:
+			rm.set_shader_parameter("use_vertex_shoreline_data", true)
+	return _shoreline_mesh.attach_sections(parent_node, sections, wmat, rmat)
+
+
+func detach_water_sections() -> void:
+	if _shoreline_mesh != null:
+		_shoreline_mesh.detach_sections()
+
+
+# ------------------------------------------------------------------------------
 # Sluice-Gate Physical Conservation & Waterfall Contact Mist
 # ------------------------------------------------------------------------------
 
 ## Enforces strict sluice-gate physical conservation:
-## When `sluice_open == false` OR `discharge_rate <= 0.0001`, waterfall discharge and
-## plunge-pool contact mist smoothly decay to exact `0.0` (or snap immediately when
-## `delta_s <= 0.0`), leaving zero fake always-on waterfall curtains and mutating zero
-## authoritative Rust fluid physics state.
+## When `sluice_open == false` OR `open_fraction <= 0.0` OR `discharge_rate <= 0.0001`,
+## waterfall discharge and plunge-pool contact mist/spray emission drop cleanly to exact
+## `0.0` (or snap immediately when `delta_s <= 0.0`), leaving zero fake always-on waterfall
+## curtains and mutating zero authoritative Rust fluid physics state.
 func update_sluice_waterfall_state(sluice_state: Dictionary, delta_s: float = -1.0) -> Dictionary:
 	var has_open_flag: bool = sluice_state.has("sluice_open")
-	var has_frac: bool = sluice_state.has("sluice_open_fraction")
+	var has_frac: bool = sluice_state.has("open_fraction") or sluice_state.has("sluice_open_fraction")
 	var has_discharge: bool = sluice_state.has("discharge_rate") or sluice_state.has("discharge_rate_m3s") or sluice_state.has("flow_rate")
+
+	var input_frac: float = float(sluice_state.get("open_fraction", sluice_state.get("sluice_open_fraction", 1.0 if _sluice_open else 0.0)))
 
 	var raw_discharge: float = _target_discharge_rate
 	if has_discharge:
 		raw_discharge = float(sluice_state.get("discharge_rate", sluice_state.get("discharge_rate_m3s", sluice_state.get("flow_rate", 0.0))))
 	elif has_frac:
-		raw_discharge = clampf(float(sluice_state["sluice_open_fraction"]), 0.0, 1.0)
+		raw_discharge = clampf(input_frac, 0.0, 1.0)
 	elif has_open_flag:
 		raw_discharge = 1.0 if bool(sluice_state["sluice_open"]) else 0.0
 
@@ -492,12 +642,12 @@ func update_sluice_waterfall_state(sluice_state: Dictionary, delta_s: float = -1
 	if has_open_flag:
 		gate_open = bool(sluice_state["sluice_open"])
 	elif has_frac:
-		gate_open = float(sluice_state["sluice_open_fraction"]) > SLUICE_DRY_EPSILON
+		gate_open = input_frac > SLUICE_DRY_EPSILON
 	elif has_discharge:
 		gate_open = raw_discharge > SLUICE_DRY_EPSILON
 
 	var open_frac: float = clampf(
-		float(sluice_state.get("sluice_open_fraction", 1.0 if gate_open else 0.0)),
+		input_frac if has_frac else (1.0 if gate_open else 0.0),
 		0.0,
 		1.0
 	)
@@ -542,11 +692,15 @@ func update_sluice_waterfall_state(sluice_state: Dictionary, delta_s: float = -1
 func get_sluice_state() -> Dictionary:
 	return {
 		"sluice_open": _sluice_open,
+		"open_fraction": _sluice_open_fraction,
 		"sluice_open_fraction": _sluice_open_fraction,
 		"target_discharge_rate": _target_discharge_rate,
 		"discharge_rate": _waterfall_discharge_rate,
+		"waterfall_emission": _waterfall_discharge_rate if _waterfall_active else 0.0,
 		"contact_mist_intensity": _contact_mist_intensity,
+		"mist_emission": _contact_mist_intensity if _waterfall_active else 0.0,
 		"splash_spray_intensity": _splash_spray_intensity,
+		"spray_emission": _splash_spray_intensity if _waterfall_active else 0.0,
 		"waterfall_active": _waterfall_active,
 	}
 
@@ -1004,6 +1158,8 @@ func get_physics_mutation_count() -> int:
 ## Clean synchronous teardown freeing any attached reflection SubViewport/Camera/Probe
 ## and clearing GPU texture/material references (0 orphan nodes, 0 RID leaks).
 func shutdown() -> void:
+	detach_water_sections()
+	_shoreline_mesh = null
 	detach_reflection_rig()
 	for mat: ShaderMaterial in _water_materials:
 		if mat != null:
@@ -1029,7 +1185,15 @@ func shutdown() -> void:
 	_pier_foam_grid.clear()
 	_inflow_foam_grid.clear()
 	_shadow_ao_grid.clear()
+	_wetness_grid.clear()
 	_active_wake_records.clear()
+	_outer_sea_bounds_xz.clear()
+	_seed_portals_cache.clear()
+	_seawall_breakwaters_cache.clear()
+	_quays_cache.clear()
+	_stone_piers_cache.clear()
+	_protected_volumes_cache.clear()
+	_last_render_sections_report.clear()
 
 
 # ------------------------------------------------------------------------------
@@ -1516,6 +1680,20 @@ func _rebuild_domain_textures() -> void:
 	if _grid_width <= 0 or _grid_height <= 0:
 		return
 
+	# Synchronize unified capillary/wave-runup wetness band from the same shoreline SDF + seabed grid
+	var total: int = _grid_width * _grid_height
+	if _wetness_grid.size() != total:
+		_wetness_grid.resize(total)
+	for i: int in range(total):
+		if _wet_mask_grid[i] > 0.1:
+			_wetness_grid[i] = 1.0
+		else:
+			var inland_d: float = maxf(-_shore_dist_grid[i], 0.0)
+			var h_above: float = maxf(_seabed_grid[i] - _water_datum_y_m, 0.0)
+			var wh: float = 1.0 - _smoothstep(0.0, _wetness_band_width_m, inland_d)
+			var wv: float = 1.0 - _smoothstep(0.0, _wetness_rise_m, h_above)
+			_wetness_grid[i] = clampf(wh * wv, 0.0, 1.0)
+
 	var bathy_img: Image = Image.create(_grid_width, _grid_height, false, Image.FORMAT_RGBAF)
 	var height_img: Image = Image.create(_grid_width, _grid_height, false, Image.FORMAT_RGBAF)
 	var vel_img: Image = Image.create(_grid_width, _grid_height, false, Image.FORMAT_RGBAF)
@@ -1802,9 +1980,19 @@ func _push_waterfall_uniforms_and_visibility() -> void:
 	for mesh_n: Node3D in _waterfall_mesh_nodes:
 		if mesh_n != null and is_instance_valid(mesh_n):
 			mesh_n.visible = _waterfall_active
+	var mist_on: bool = _waterfall_active and (_contact_mist_intensity > SLUICE_DRY_EPSILON)
+	var mist_ratio: float = clampf(_contact_mist_intensity, 0.0, 1.0) if mist_on else 0.0
 	for mist_n: Node3D in _waterfall_mist_nodes:
 		if mist_n != null and is_instance_valid(mist_n):
-			mist_n.visible = _waterfall_active and (_contact_mist_intensity > SLUICE_DRY_EPSILON)
+			mist_n.visible = mist_on
+			if mist_n is GPUParticles3D:
+				var gp: GPUParticles3D = mist_n as GPUParticles3D
+				gp.emitting = mist_on
+				gp.amount_ratio = mist_ratio
+			elif mist_n is CPUParticles3D:
+				var cp: CPUParticles3D = mist_n as CPUParticles3D
+				cp.emitting = mist_on
+				cp.amount_ratio = mist_ratio
 
 
 # ------------------------------------------------------------------------------
@@ -1832,6 +2020,26 @@ func _allocate_grids(total: int) -> void:
 	_inflow_foam_grid.fill(0.0)
 	_shadow_ao_grid.resize(total)
 	_shadow_ao_grid.fill(0.0)
+	_wetness_grid.resize(total)
+	_wetness_grid.fill(0.0)
+
+
+func _cache_v07_shoreline_metadata(shore_dict: Dictionary) -> void:
+	_outer_sea_bounds_xz.clear()
+	if shore_dict.has("outer_sea_bounds_xz") and shore_dict["outer_sea_bounds_xz"] is Array:
+		var ob: Array = shore_dict["outer_sea_bounds_xz"] as Array
+		if ob.size() >= 4:
+			_outer_sea_bounds_xz = [float(ob[0]), float(ob[1]), float(ob[2]), float(ob[3])]
+	_near_shore_refinement_band_m = maxf(float(shore_dict.get("near_shore_refinement_band_m", _near_shore_refinement_band_m)), 2.0)
+	_far_sea_cell_size_m = maxf(float(shore_dict.get("far_sea_cell_size_m", _far_sea_cell_size_m)), 4.0)
+	_wetness_band_width_m = maxf(float(shore_dict.get("wetness_band_width_m", _wetness_band_width_m)), 0.1)
+	_wetness_rise_m = maxf(float(shore_dict.get("wetness_rise_m", _wetness_rise_m)), 0.05)
+	_min_water_depth_m = maxf(float(shore_dict.get("min_water_depth_m", _min_water_depth_m)), 0.005)
+	_seed_portals_cache = (shore_dict.get("seed_portals", []) as Array).duplicate(true) if shore_dict.get("seed_portals", []) is Array else []
+	_seawall_breakwaters_cache = (shore_dict.get("seawall_breakwaters", []) as Array).duplicate(true) if shore_dict.get("seawall_breakwaters", []) is Array else []
+	_quays_cache = (shore_dict.get("quays", []) as Array).duplicate(true) if shore_dict.get("quays", []) is Array else []
+	_stone_piers_cache = (shore_dict.get("stone_piers", shore_dict.get("stonePiers", [])) as Array).duplicate(true) if shore_dict.get("stone_piers", shore_dict.get("stonePiers", [])) is Array else []
+	_protected_volumes_cache = (shore_dict.get("protected_volumes", shore_dict.get("protected_fluid_volumes", [])) as Array).duplicate(true) if shore_dict.get("protected_volumes", shore_dict.get("protected_fluid_volumes", [])) is Array else []
 
 
 func _register_inline_materials(d: Dictionary) -> void:

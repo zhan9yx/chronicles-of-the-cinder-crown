@@ -1164,5 +1164,115 @@
         }
       ]
     }
+  },
+  "v07Continuity": {
+    "schemaVersion": 1,
+    "continuousCoastlineEnabled": true,
+    "replaceLegacyRectangularPlanes": true,
+    "outerSeaExtentXZ": [-1000.0, -324.0, 1000.0, 480.0],
+    "nearShoreRefinementBandM": 28.0,
+    "nearShoreCellSizeM": 2.0,
+    "midHarborCellSizeM": 8.0,
+    "farSeaCellSizeM": 24.0,
+    "wetnessBandWidthM": 3.5,
+    "wetnessRiseM": 1.25,
+    "shoreFoamWidthM": 2.4,
+    "minWaterDepthM": 0.02,
+    "requireHydroConnectivity": true,
+    "enforceSluiceZeroOnClose": true,
+    "seedPortals": [
+      {
+        "id": "portal_outer_sea_south",
+        "kind": "open_sea",
+        "positionXZ": [0.0, 28.0],
+        "waterSurfaceYM": 0.0,
+        "seedRadiusM": 96.0,
+        "flowDirectionXZ": [0.0, 1.0],
+        "flowSpeedMps": 0.25,
+        "channelWidthM": 240.0,
+        "sluiceControlled": false,
+        "sluiceOpenFraction": 1.0
+      },
+      {
+        "id": "portal_l01_seagate_channel",
+        "kind": "harbor_channel",
+        "positionXZ": [0.0, -8.0],
+        "waterSurfaceYM": 0.0,
+        "seedRadiusM": 56.0,
+        "flowDirectionXZ": [0.0, 1.0],
+        "flowSpeedMps": 0.42,
+        "channelWidthM": 124.0,
+        "sluiceControlled": false,
+        "sluiceOpenFraction": 1.0
+      },
+      {
+        "id": "portal_l05_harbor_canal",
+        "kind": "canal_mouth",
+        "positionXZ": [-148.0, -304.0],
+        "waterSurfaceYM": 0.0,
+        "seedRadiusM": 24.0,
+        "flowDirectionXZ": [0.22, 0.97],
+        "flowSpeedMps": 0.68,
+        "channelWidthM": 24.0,
+        "sluiceControlled": false,
+        "sluiceOpenFraction": 1.0
+      },
+      {
+        "id": "portal_west_gorge_tailrace",
+        "kind": "river_inflow",
+        "positionXZ": [-327.0, -276.0],
+        "waterSurfaceYM": 0.0,
+        "seedRadiusM": 18.0,
+        "flowDirectionXZ": [0.35, 0.94],
+        "flowSpeedMps": 0.92,
+        "channelWidthM": 16.0,
+        "sluiceControlled": false,
+        "sluiceOpenFraction": 1.0
+      },
+      {
+        "id": "portal_east_customs_cove",
+        "kind": "tidal_basin",
+        "positionXZ": [216.0, -286.0],
+        "waterSurfaceYM": 0.0,
+        "seedRadiusM": 18.0,
+        "flowDirectionXZ": [-0.28, 0.96],
+        "flowSpeedMps": 0.44,
+        "channelWidthM": 14.0,
+        "sluiceControlled": false,
+        "sluiceOpenFraction": 1.0
+      }
+    ],
+    "seawallBreakwaters": [
+      {
+        "id": "seawall_west_harbor_breakwater",
+        "kind": "breakwater",
+        "polygonXZ": [
+          [-456.0, -72.0],
+          [-144.0, -72.0],
+          [-144.0, -60.0],
+          [-456.0, -60.0]
+        ],
+        "deckYM": 2.4,
+        "footingBaseYM": -6.5,
+        "blocksWaterFlow": true,
+        "maxSeatingGapM": 0.025,
+        "requiredBerthDepthM": 4.2
+      },
+      {
+        "id": "seawall_east_harbor_breakwater",
+        "kind": "breakwater",
+        "polygonXZ": [
+          [144.0, -72.0],
+          [456.0, -72.0],
+          [456.0, -60.0],
+          [144.0, -60.0]
+        ],
+        "deckYM": 2.4,
+        "footingBaseYM": -6.5,
+        "blocksWaterFlow": true,
+        "maxSeatingGapM": 0.025,
+        "requiredBerthDepthM": 4.2
+      }
+    ]
   }
 }

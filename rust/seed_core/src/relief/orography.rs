@@ -9,10 +9,14 @@
 
 use std::f64::consts::SQRT_2;
 
+use serde::{Deserialize, Serialize};
+
 #[path = "rock_formation.rs"]
 pub mod rock_formation;
 
 use crate::relief::composition_spec::{CompositionSpec, RockFormationSpec};
+use crate::relief::habitat::habitat_community::stable_species_code;
+use crate::relief::site_contract::{BoundsXZ, CanopyPatch, SiteError, validate_canopy_patch};
 use crate::relief::types::{
     BoundaryMode, CliffEdgeSpec, CliffProfileSpec, LithologyId, MacroField, MacroSample,
     ProtectedGeometry, ReliefMaterialId, ReliefSitePlan, RidgeSpline, TaggedProtectedGeometry,
@@ -57,6 +61,23 @@ const SALT_CLIFF_CRAG: u64 = 0x8018_289a_c3b2_00c0;
 const SALT_SPLINE_WARP_X: u64 = 0x9029_17ab_d4c3_00d0;
 const SALT_SPLINE_WARP_Z: u64 = 0x9029_17ab_d4c3_00d1;
 const SALT_ALPINE_SEED_SHIFT: u64 = 0xa03a_06bc_e5d4_00e0;
+const SALT_RIDGE_DIR_NOISE: u64 = 0xb04b_f5cd_f6e5_00f0;
+const SALT_FOREST_CANOPY: u64 = 0xc05c_e4de_07f6_0100;
+const SALT_SNOW_EROSION: u64 = 0xd06d_d3ef_1807_0110;
+
+/// Canonical peak silhouette IDs for regional geological mountain spines & headlands (`WP-070-Q`).
+pub const PEAK_ID_NONE: u16 = 0;
+pub const PEAK_ID_NEAR_NW_SPUR: u16 = 1;
+pub const PEAK_ID_EAST_HARBOR_CAPE: u16 = 2;
+pub const PEAK_ID_WEST_HARBOR_CAPE: u16 = 3;
+pub const PEAK_ID_MID_WEST_FLANK: u16 = 4;
+pub const PEAK_ID_MID_EAST_FLANK: u16 = 5;
+pub const PEAK_ID_MID_NORTH_FOOTHILLS: u16 = 6;
+pub const PEAK_ID_NW_SOVEREIGN_PEAK: u16 = 7;
+pub const PEAK_ID_NORTH_CROWN_PEAK: u16 = 8;
+pub const PEAK_ID_EAST_ALPINE_MASSIF: u16 = 9;
+pub const PEAK_ID_FAR_NORTH_CORDILLERA: u16 = 10;
+pub const PEAK_ID_FAR_EAST_CORDILLERA: u16 = 11;
 
 /// 32 exact unit gradient vectors `(cos(2*pi*k/32), sin(2*pi*k/32))` for bit-exact
 /// cross-platform zero-trig 2D gradient noise.
@@ -98,10 +119,13 @@ const GRAD2_TABLE: [(f64, f64); 32] = [
 /// Pre-baked static regional alpine ridge spine descriptor.
 #[derive(Debug, Clone, Copy)]
 struct BuiltinAlpineSpine {
+    peak_id: u16,
     points_xyz: &'static [[f64; 3]],
     flank_widths_m: [f64; 2],
     amplitude_m: f64,
     wavelength_m: f64,
+    strike_dir_xz: [f64; 2],
+    ridge_gamma: f64,
     salt: u64,
 }
 
@@ -112,6 +136,7 @@ struct BuiltinAlpineSpine {
 const BUILTIN_ALPINE_SPINES: &[BuiltinAlpineSpine] = &[
     // 1. North-West Sovereign Peak Spine (~2.5 km NNW of H1/H3, azimuth ~-22 deg)
     BuiltinAlpineSpine {
+        peak_id: PEAK_ID_NW_SOVEREIGN_PEAK,
         points_xyz: &[
             [-1780.0, 520.0, -2560.0],
             [-1300.0, 625.0, -2860.0],
@@ -120,10 +145,13 @@ const BUILTIN_ALPINE_SPINES: &[BuiltinAlpineSpine] = &[
         flank_widths_m: [270.0, 440.0],
         amplitude_m: 565.0,
         wavelength_m: 620.0,
+        strike_dir_xz: [0.910, -0.415],
+        ridge_gamma: 2.05,
         salt: 0xb101_0001,
     },
     // 2. North Crown Main Peak Spine (~2.5 km due North of H1/H3, azimuth ~-2..+8 deg)
     BuiltinAlpineSpine {
+        peak_id: PEAK_ID_NORTH_CROWN_PEAK,
         points_xyz: &[
             [-530.0, 540.0, -2910.0],
             [-290.0, 640.0, -2960.0],
@@ -132,10 +160,13 @@ const BUILTIN_ALPINE_SPINES: &[BuiltinAlpineSpine] = &[
         flank_widths_m: [265.0, 460.0],
         amplitude_m: 585.0,
         wavelength_m: 680.0,
+        strike_dir_xz: [0.979, -0.205],
+        ridge_gamma: 2.15,
         salt: 0xb101_0002,
     },
     // 3. East Alpine Flanking Massif (right of L20 Citadel saddle, azimuth ~+58..+68 deg)
     BuiltinAlpineSpine {
+        peak_id: PEAK_ID_EAST_ALPINE_MASSIF,
         points_xyz: &[
             [1880.0, 535.0, -2120.0],
             [2320.0, 610.0, -1840.0],
@@ -144,10 +175,13 @@ const BUILTIN_ALPINE_SPINES: &[BuiltinAlpineSpine] = &[
         flank_widths_m: [320.0, 500.0],
         amplitude_m: 545.0,
         wavelength_m: 720.0,
+        strike_dir_xz: [0.844, 0.537],
+        ridge_gamma: 2.00,
         salt: 0xb101_0003,
     },
     // 4. Far Ring-3 Cordillera (~3.7-4.1 km north, multi-layered distant skyline crests)
     BuiltinAlpineSpine {
+        peak_id: PEAK_ID_FAR_NORTH_CORDILLERA,
         points_xyz: &[
             [-2600.0, 760.0, -3720.0],
             [-1520.0, 845.0, -3960.0],
@@ -157,10 +191,13 @@ const BUILTIN_ALPINE_SPINES: &[BuiltinAlpineSpine] = &[
         flank_widths_m: [500.0, 760.0],
         amplitude_m: 745.0,
         wavelength_m: 1220.0,
+        strike_dir_xz: [0.990, -0.140],
+        ridge_gamma: 2.10,
         salt: 0xb101_0004,
     },
     // 5. Far Ring-3 Eastern High Cordillera (beyond the East Flanking Massif)
     BuiltinAlpineSpine {
+        peak_id: PEAK_ID_FAR_EAST_CORDILLERA,
         points_xyz: &[
             [2480.0, 725.0, -3280.0],
             [3160.0, 820.0, -2820.0],
@@ -169,7 +206,190 @@ const BUILTIN_ALPINE_SPINES: &[BuiltinAlpineSpine] = &[
         flank_widths_m: [520.0, 760.0],
         amplitude_m: 725.0,
         wavelength_m: 1280.0,
+        strike_dir_xz: [0.803, 0.596],
+        ridge_gamma: 2.05,
         salt: 0xb101_0005,
+    },
+];
+
+/// Near and mid-distance geological headland & foothill spine descriptor (`WP-070-Q`).
+#[derive(Debug, Clone, Copy)]
+struct BuiltinRegionalRidgeSpine {
+    peak_id: u16,
+    layer_band: u8,
+    points_xyz: &'static [[f64; 3]],
+    flank_widths_m: [f64; 2],
+    amplitude_m: f64,
+    wavelength_m: f64,
+    strike_dir_xz: [f64; 2],
+    ridge_gamma: f64,
+    lithology: LithologyId,
+    fault_step_m: f64,
+    salt: u64,
+}
+
+const BUILTIN_REGIONAL_SPINES: &[BuiltinRegionalRidgeSpine] = &[
+    // Layer 1 (Near Headlands, Ring 1: 256-640 m)
+    BuiltinRegionalRidgeSpine {
+        peak_id: PEAK_ID_NEAR_NW_SPUR,
+        layer_band: 1,
+        points_xyz: &[
+            [-540.0, 128.0, -960.0],
+            [-360.0, 148.0, -1080.0],
+            [-250.0, 122.0, -1180.0],
+        ],
+        flank_widths_m: [75.0, 115.0],
+        amplitude_m: 126.0,
+        wavelength_m: 180.0,
+        strike_dir_xz: [0.796, -0.605],
+        ridge_gamma: 1.95,
+        lithology: LithologyId::Basalt,
+        fault_step_m: 7.5,
+        salt: 0xb201_0001,
+    },
+    BuiltinRegionalRidgeSpine {
+        peak_id: PEAK_ID_EAST_HARBOR_CAPE,
+        layer_band: 1,
+        points_xyz: &[
+            [860.0, 126.0, -420.0],
+            [920.0, 152.0, -620.0],
+            [960.0, 166.0, -820.0],
+        ],
+        flank_widths_m: [90.0, 145.0],
+        amplitude_m: 145.0,
+        wavelength_m: 210.0,
+        strike_dir_xz: [0.242, -0.970],
+        ridge_gamma: 1.90,
+        lithology: LithologyId::CoastalCliff,
+        fault_step_m: 8.5,
+        salt: 0xb201_0002,
+    },
+    BuiltinRegionalRidgeSpine {
+        peak_id: PEAK_ID_WEST_HARBOR_CAPE,
+        layer_band: 1,
+        points_xyz: &[
+            [-605.0, 178.0, -10.0],
+            [-760.0, 174.0, -190.0],
+            [-920.0, 164.0, -460.0],
+            [-820.0, 142.0, -680.0],
+        ],
+        flank_widths_m: [82.0, 145.0],
+        amplitude_m: 182.0,
+        wavelength_m: 195.0,
+        strike_dir_xz: [-0.306, -0.952],
+        ridge_gamma: 2.00,
+        lithology: LithologyId::CoastalCliff,
+        fault_step_m: 9.0,
+        salt: 0xb201_0003,
+    },
+    // Layer 2 (Mid Foothills & Flanking Massifs, Ring 2: 640-1600 m)
+    BuiltinRegionalRidgeSpine {
+        peak_id: PEAK_ID_MID_WEST_FLANK,
+        layer_band: 2,
+        points_xyz: &[
+            [-960.0, 170.0, -1340.0],
+            [-740.0, 140.0, -1040.0],
+            [-560.0, 108.0, -800.0],
+        ],
+        flank_widths_m: [95.0, 200.0],
+        amplitude_m: 135.0,
+        wavelength_m: 340.0,
+        strike_dir_xz: [0.595, 0.804],
+        ridge_gamma: 1.95,
+        lithology: LithologyId::Limestone,
+        fault_step_m: 6.5,
+        salt: 0xb201_0004,
+    },
+    BuiltinRegionalRidgeSpine {
+        peak_id: PEAK_ID_MID_EAST_FLANK,
+        layer_band: 2,
+        points_xyz: &[
+            [780.0, 165.0, -760.0],
+            [940.0, 240.0, -1040.0],
+            [1160.0, 318.0, -1380.0],
+        ],
+        flank_widths_m: [95.0, 215.0],
+        amplitude_m: 265.0,
+        wavelength_m: 360.0,
+        strike_dir_xz: [0.522, -0.853],
+        ridge_gamma: 2.00,
+        lithology: LithologyId::Limestone,
+        fault_step_m: 8.0,
+        salt: 0xb201_0005,
+    },
+    BuiltinRegionalRidgeSpine {
+        peak_id: PEAK_ID_MID_NORTH_FOOTHILLS,
+        layer_band: 2,
+        points_xyz: &[
+            [-460.0, 250.0, -1620.0],
+            [-180.0, 282.0, -1720.0],
+            [60.0, 230.0, -1680.0],
+        ],
+        flank_widths_m: [120.0, 200.0],
+        amplitude_m: 260.0,
+        wavelength_m: 340.0,
+        strike_dir_xz: [0.993, -0.115],
+        ridge_gamma: 2.05,
+        lithology: LithologyId::Granite,
+        fault_step_m: 10.0,
+        salt: 0xb201_0006,
+    },
+];
+
+/// Regional river-gorge & glacial-valley incision curve (`V_river(p)` in Astra Section 8.2).
+#[derive(Debug, Clone, Copy)]
+struct BuiltinValleyChannel {
+    polyline_xz: &'static [[f64; 2]],
+    half_width_m: f64,
+    depth_m: f64,
+    end_taper_m: f64,
+}
+
+const BUILTIN_VALLEY_CHANNELS: &[BuiltinValleyChannel] = &[
+    // 1. West Gorge fluvial drainage from northern foothills down to Harbor Bay
+    BuiltinValleyChannel {
+        polyline_xz: &[
+            [-327.0, -330.0],
+            [-334.0, -640.0],
+            [-392.0, -1120.0],
+            [-530.0, -1740.0],
+        ],
+        half_width_m: 58.0,
+        depth_m: 34.0,
+        end_taper_m: 140.0,
+    },
+    // 2. Glacial inter-massif pass separating NW Sovereign Peak from North Crown Main Peak
+    BuiltinValleyChannel {
+        polyline_xz: &[
+            [-760.0, -2040.0],
+            [-805.0, -2780.0],
+            [-930.0, -3560.0],
+        ],
+        half_width_m: 215.0,
+        depth_m: 112.0,
+        end_taper_m: 260.0,
+    },
+    // 3. Eastern glacial trough reinforcing Citadel open-sky backdrop contrast valley
+    BuiltinValleyChannel {
+        polyline_xz: &[
+            [1160.0, -1520.0],
+            [1520.0, -2140.0],
+            [1860.0, -2840.0],
+        ],
+        half_width_m: 240.0,
+        depth_m: 108.0,
+        end_taper_m: 280.0,
+    },
+    // 4. Mid-north alpine couloir valley sculpting independent sub-peaks
+    BuiltinValleyChannel {
+        polyline_xz: &[
+            [-145.0, -1980.0],
+            [-85.0, -2480.0],
+            [-15.0, -3340.0],
+        ],
+        half_width_m: 155.0,
+        depth_m: 62.0,
+        end_taper_m: 220.0,
     },
 ];
 
@@ -430,6 +650,635 @@ pub fn sample_macro_with_rock_formations(
     rock_formations: Option<&RockFormationField>,
 ) -> MacroSample {
     sample_macro_impl(seed, x, z, plan, None, None, rock_formations)
+}
+
+// ---------------------------------------------------------------------------
+// v0.7.0 Geological Ridge Skeleton & Hard-Edge Strata API (`WP-070-Q`)
+// ---------------------------------------------------------------------------
+
+/// Deterministic geological mountain ridge, strata, erosion, and forest-belt sample
+/// (`WP-070-Q`, Astra Plan Section 8.2 & Section 11).
+///
+/// Captures the macro geological skeleton
+/// `H_macro(p) = H_base(p) + sum_i A_i * exp(-d_i(p)^2 / w_i^2) - V_river(p)`,
+/// directional warped sharp-ridge noise `R(p)`, distinct peak silhouette identity,
+/// world-locked strata phase shared across all 3 horizon rings, hard-edge rock-face
+/// normal split vs smooth snow/scree shading, snowline/erosion, lithology, and
+/// continuous forest-belt canopy coverage aligned with `WP-070-N` [`CanopyPatch`].
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct RidgeSample {
+    /// Final stratified elevation in Godot world meters.
+    pub elevation_m: f64,
+    /// Underlying macro base elevation `H_base(p)` prior to spine uplift and valley incision (m).
+    pub base_elevation_m: f64,
+    /// Summed geological spine uplift `sum_i A_i * exp(-d_i(p)^2 / w_i^2)` (m).
+    pub spine_elevation_m: f64,
+    /// River-gorge and glacial-valley incision depth `V_river(p) >= 0.0` (m).
+    pub river_valley_depth_m: f64,
+    /// Directional domain-warped sharp-ridge multifractal `R(p)` in `[0.0, 1.0]`.
+    pub directional_ridge_noise: f32,
+    /// Distinct geological peak/headland silhouette identity (`0` = basin/sea, `1..=11` = named spine).
+    pub peak_silhouette_id: u16,
+    /// Horizon ring silhouette depth band (`0` = core/sea, `1` = near headland, `2` = mid foothill, `3` = far alpine).
+    pub silhouette_layer_band: u8,
+    /// Normalized proximity to the dominant geological spine crest in `[0.0, 1.0]`.
+    pub ridge_crest_weight: f32,
+    /// Signed ridge curvature across a 6 m stencil (positive = sharp convex crest/scarp, negative = valley/cirque).
+    pub ridge_curvature: f32,
+    /// Macro surface slope gradient `|grad H|` (rise/run).
+    pub slope_gradient: f32,
+    /// Dominant geological rock lithology at `(x, z)`.
+    pub lithology: LithologyId,
+    /// Shared world-coordinate bedding-plane strata phase in `[0.0, 1.0)` invariant across all 3 horizon rings.
+    pub strata_phase: f32,
+    /// Geological fault plane offset in meters.
+    pub fault_offset_m: f32,
+    /// `true` when exposed bedrock strata / fault scarp / sharp ridge curvature requires hard-edge
+    /// faceted normal splitting; `false` when snowfield, scree/talus, or smooth soil slope keeps smooth normals.
+    pub hard_edge_normal_split: bool,
+    /// Continuous rock-face hard-edge sharpness in `[0.0, 1.0]` (`0.0` = smooth snow/scree, `1.0` = crisp cliff/arête).
+    pub rock_face_sharpness: f32,
+    /// Aspect- and slope-modulated local snowline altitude in meters.
+    pub snowline_elevation_m: f32,
+    /// Alpine snowpack coverage in `[0.0, 1.0]` (retains smooth continuous shading).
+    pub snow_coverage: f32,
+    /// Glacial/fluvial erosion & couloir carving intensity in `[0.0, 1.0]`.
+    pub erosion_factor: f32,
+    /// Continuous forest-belt canopy coverage in `[0.0, 1.0]` bridging `WP-070-N` `CanopyPatch` across 120-1400 m.
+    pub forest_canopy_coverage: f32,
+    /// Mean forest-belt canopy top height above terrain in meters (`0.0` outside forest belt).
+    pub forest_canopy_height_m: f32,
+    /// Deterministic dominant forest species code matching `habitat_community::stable_species_code`.
+    pub forest_dominant_species: u32,
+}
+
+/// Canonical `WP-070-Q` geological ridge skeleton sampler (Astra Plan Section 8.2 & Section 11).
+///
+/// Pure deterministic zero-allocation query sharing world-coordinate bedding-plane strata
+/// phase identically across all 3 horizon rings (`Ring 1: 256-640 m`, `Ring 2: 640-1600 m`,
+/// `Ring 3: 1600-4500 m`).
+pub fn sample_ridge_system(x: f64, z: f64, seed: u64) -> RidgeSample {
+    let (sx, sz) = sanitize_xz(x, z);
+    let center = eval_ridge_core(sx, sz, seed);
+
+    // 6 m central-difference stencil for macro slope, aspect, and ridge-crest curvature.
+    const STENCIL_M: f64 = 6.0;
+    let h_e = eval_ridge_core(sx + STENCIL_M, sz, seed).elevation_m;
+    let h_w = eval_ridge_core(sx - STENCIL_M, sz, seed).elevation_m;
+    let h_s = eval_ridge_core(sx, sz + STENCIL_M, seed).elevation_m;
+    let h_n = eval_ridge_core(sx, sz - STENCIL_M, seed).elevation_m;
+
+    let gx = (h_e - h_w) / (2.0 * STENCIL_M);
+    let gz = (h_s - h_n) / (2.0 * STENCIL_M);
+    let slope_grad = (gx * gx + gz * gz).sqrt();
+    let inv_nlen = 1.0 / (gx * gx + 1.0 + gz * gz).sqrt();
+    let n_y = inv_nlen;
+    let n_z = -gz * inv_nlen;
+    // -Z is North in Godot world space; north-facing slopes shade colder and hold lower snowline.
+    let north_aspect = (-n_z).clamp(0.0, 1.0);
+
+    // Positive curvature = convex ridge crest / fault lip; negative = concave valley / glacial cirque.
+    let avg_nb = 0.25 * (h_e + h_w + h_s + h_n);
+    let curvature = (center.elevation_m - avg_nb) / STENCIL_M;
+
+    // Aspect-, slope-, and ridge-modulated alpine snowline & glacial/fluvial erosion factor.
+    let snow_n = grad_noise_2d(seed, sx, sz, 210.0, SALT_SNOW_EROSION);
+    let ridge_snow_mod = snow_n * 24.0 + (f64::from(center.directional_ridge_noise) - 0.5) * 28.0;
+    let snowline_m =
+        260.0 - north_aspect * 28.0 + (slope_grad * 56.0).min(88.0) + ridge_snow_mod;
+    let snow_alt_w = smootherstep_f64(snowline_m - 24.0, snowline_m + 46.0, center.elevation_m);
+    let snow_slope_w = smootherstep_f64(0.38, 0.72, n_y);
+    let snow_coverage = (snow_alt_w * snow_slope_w).clamp(0.0, 1.0);
+
+    let cirque_erode = (1.0 - f64::from(center.directional_ridge_noise)).powf(1.35);
+    let valley_concav = smootherstep_f64(0.01, 0.28, (-curvature).max(0.0));
+    let river_erode = smootherstep_f64(4.0, 52.0, center.river_valley_depth_m);
+    let erosion_factor =
+        (0.45 * cirque_erode + 0.30 * valley_concav + 0.25 * river_erode).clamp(0.0, 1.0);
+
+    // Refine scree/talus aprons along eroded moderate cliff toes (soft continuous normals).
+    let lithology = if center.lithology != LithologyId::CoastalCliff
+        && center.lithology != LithologyId::Alluvium
+        && center.elevation_m > 4.0
+        && center.elevation_m < 235.0
+        && slope_grad > 0.38
+        && slope_grad < 0.76
+        && erosion_factor > 0.48
+        && center.ridge_crest_weight < 0.52
+    {
+        LithologyId::Scree
+    } else {
+        center.lithology
+    };
+
+    // Hard-edge rock-face normal splitting vs smooth snowfield/scree continuity (Astra Section 8.2):
+    // Split normals on crisp exposed bedrock cliffs, fault scarps, strata risers, and sharp ridges;
+    // keep continuous smooth normals on snowfields, scree/talus slopes, and gentle alluvial/meadow ground.
+    let strata_riser = smootherstep_f64(0.62, 0.92, f64::from(center.strata_phase));
+    let slope_sharp = smootherstep_f64(0.36, 0.88, slope_grad);
+    let crest_sharp = smootherstep_f64(0.04, 0.22, curvature.max(0.0));
+    let fault_sharp = smootherstep_f64(1.8, 7.5, center.fault_offset_m.abs());
+    let exposed_bedrock_w = match lithology {
+        LithologyId::Granite | LithologyId::Basalt | LithologyId::CoastalCliff => 1.0,
+        LithologyId::Limestone | LithologyId::Shale | LithologyId::Sandstone => 0.86,
+        LithologyId::Scree | LithologyId::Alluvium => 0.0,
+    };
+    let snow_smooth_damp = 1.0 - smootherstep_f64(0.28, 0.56, snow_coverage);
+    let raw_sharpness = (0.48 * slope_sharp
+        + 0.24 * crest_sharp
+        + 0.16 * strata_riser * slope_sharp.max(0.35)
+        + 0.12 * fault_sharp)
+        * exposed_bedrock_w
+        * snow_smooth_damp;
+    let rock_face_sharpness = raw_sharpness.clamp(0.0, 1.0);
+    let hard_edge_normal_split = exposed_bedrock_w > 0.5
+        && snow_coverage < 0.42
+        && rock_face_sharpness >= 0.42;
+
+    // Continuous forest-belt canopy coverage matching WP-070-N CanopyPatch across 120-1400 m.
+    let (forest_canopy_coverage, forest_canopy_height_m, forest_dominant_species) =
+        eval_ridge_forest_belt(
+            seed,
+            sx,
+            sz,
+            center.elevation_m,
+            slope_grad,
+            snow_coverage,
+            erosion_factor,
+            lithology,
+            hard_edge_normal_split,
+        );
+
+    RidgeSample {
+        elevation_m: center.elevation_m,
+        base_elevation_m: center.base_elevation_m,
+        spine_elevation_m: center.spine_elevation_m,
+        river_valley_depth_m: center.river_valley_depth_m,
+        directional_ridge_noise: center.directional_ridge_noise,
+        peak_silhouette_id: center.peak_silhouette_id,
+        silhouette_layer_band: center.silhouette_layer_band,
+        ridge_crest_weight: center.ridge_crest_weight,
+        ridge_curvature: if curvature.is_finite() {
+            curvature as f32
+        } else {
+            0.0
+        },
+        slope_gradient: if slope_grad.is_finite() {
+            slope_grad as f32
+        } else {
+            0.0
+        },
+        lithology,
+        strata_phase: center.strata_phase,
+        fault_offset_m: center.fault_offset_m as f32,
+        hard_edge_normal_split,
+        rock_face_sharpness: rock_face_sharpness as f32,
+        snowline_elevation_m: snowline_m as f32,
+        snow_coverage: snow_coverage as f32,
+        erosion_factor: erosion_factor as f32,
+        forest_canopy_coverage,
+        forest_canopy_height_m,
+        forest_dominant_species,
+    }
+}
+
+/// Aggregate a validated `WP-070-N` [`CanopyPatch`] over `bounds` directly from
+/// [`sample_ridge_system`] so near/mid/far mountain forest belts share locked species
+/// identity, bounds, density, and mean canopy height across `120-1400 m` and beyond.
+pub fn sample_ridge_canopy_patch(bounds: BoundsXZ, seed: u64) -> Result<CanopyPatch, SiteError> {
+    bounds.validate()?;
+    let min_x = bounds.min_x_q.to_meters();
+    let max_x = bounds.max_x_q.to_meters();
+    let min_z = bounds.min_z_q.to_meters();
+    let max_z = bounds.max_z_q.to_meters();
+
+    const GRID_N: usize = 5;
+    let mut sum_cov = 0.0_f64;
+    let mut sum_h = 0.0_f64;
+    let mut sum_h2 = 0.0_f64;
+    let mut forested_n = 0_usize;
+    let mut species_counts: [(u32, usize); 6] = [(0, 0); 6];
+    let mut species_len = 0_usize;
+
+    for iz in 0..GRID_N {
+        let tz = (iz as f64 + 0.5) / (GRID_N as f64);
+        let z = min_z + (max_z - min_z) * tz;
+        for ix in 0..GRID_N {
+            let tx = (ix as f64 + 0.5) / (GRID_N as f64);
+            let x = min_x + (max_x - min_x) * tx;
+            let rs = sample_ridge_system(x, z, seed);
+            sum_cov += f64::from(rs.forest_canopy_coverage);
+            if rs.forest_canopy_coverage >= 0.08 && rs.forest_canopy_height_m > 0.0 {
+                let ch = f64::from(rs.forest_canopy_height_m);
+                sum_h += ch;
+                sum_h2 += ch * ch;
+                forested_n += 1;
+                let mut found = false;
+                for slot in &mut species_counts[..species_len] {
+                    if slot.0 == rs.forest_dominant_species {
+                        slot.1 += 1;
+                        found = true;
+                        break;
+                    }
+                }
+                if !found && species_len < species_counts.len() {
+                    species_counts[species_len] = (rs.forest_dominant_species, 1);
+                    species_len += 1;
+                }
+            }
+        }
+    }
+
+    let total_samples = (GRID_N * GRID_N) as f64;
+    let density = (sum_cov / total_samples).clamp(0.0, 1.0) as f32;
+    let (canopy_height_m, age_variance) = if forested_n > 0 {
+        let mean_h = sum_h / (forested_n as f64);
+        let var_h = (sum_h2 / (forested_n as f64) - mean_h * mean_h).max(0.0);
+        let std_h = var_h.sqrt();
+        (
+            mean_h.max(0.0) as f32,
+            (std_h / (mean_h.max(1.0) * 0.35)).clamp(0.12, 0.85) as f32,
+        )
+    } else {
+        (0.0, 0.0)
+    };
+
+    let mut dom_species = stable_species_code("c10_alp_cliff_welcome_pine");
+    let mut best_count = 0_usize;
+    for &(sp, cnt) in &species_counts[..species_len] {
+        if cnt > best_count || (cnt == best_count && sp < dom_species) {
+            best_count = cnt;
+            dom_species = sp;
+        }
+    }
+
+    let patch = CanopyPatch {
+        bounds,
+        density,
+        canopy_height_m,
+        dominant_species: dom_species,
+        age_variance,
+    };
+    validate_canopy_patch(&patch)?;
+    Ok(patch)
+}
+
+/// Directional domain-warped sharp-ridge multifractal noise (Astra Section 8.2):
+/// `R(p) = sum_k a_k * (1 - |N(2^k * warp_dir(p))|)^gamma` normalized to `[0.0, 1.0]`.
+#[inline]
+pub fn directional_ridged_noise(
+    seed: u64,
+    x: f64,
+    z: f64,
+    strike_dir_xz: [f64; 2],
+    wavelength_m: f64,
+    gamma: f64,
+    salt: u64,
+) -> f64 {
+    let (wx, wz) = domain_warp_2stage(seed, x, z, salt ^ SALT_RIDGE_DIR_NOISE);
+    let slen = strike_dir_xz[0].hypot(strike_dir_xz[1]);
+    let (tx, tz) = if slen > 1e-6 {
+        (strike_dir_xz[0] / slen, strike_dir_xz[1] / slen)
+    } else {
+        (1.0, 0.0)
+    };
+    // Anisotropic geological strike projection: elongated ridges along strike, sharp cross-cut ribs.
+    let along_strike = (wx * tx + wz * tz) * 0.62;
+    let cross_strike = (-wx * tz + wz * tx) * 1.24;
+
+    let base_lambda = wavelength_m.max(1.0);
+    let exp_gamma = gamma.clamp(1.2, 3.0);
+    let mut sum = 0.0_f64;
+    let mut weight = 1.0_f64;
+    let mut amp = 1.0_f64;
+    let mut lambda = base_lambda;
+
+    for oct in 0..RIDGED_OCTAVES {
+        let oct_salt = salt.wrapping_add((oct as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15));
+        let n = grad_noise_2d(seed, along_strike, cross_strike, lambda, oct_salt);
+        let ridge_raw = (1.0 - n.abs()).clamp(0.0, 1.0);
+        let r_i = ridge_raw.powf(exp_gamma);
+        sum += amp * r_i * weight;
+        weight = (2.0 * r_i).clamp(0.0, 1.0);
+        amp *= RIDGED_GAIN;
+        lambda *= 0.5;
+    }
+
+    (sum / RIDGED_NORM).clamp(0.0, 1.0)
+}
+
+#[derive(Debug, Clone, Copy)]
+struct RidgeCoreEval {
+    elevation_m: f64,
+    base_elevation_m: f64,
+    spine_elevation_m: f64,
+    river_valley_depth_m: f64,
+    directional_ridge_noise: f32,
+    peak_silhouette_id: u16,
+    silhouette_layer_band: u8,
+    ridge_crest_weight: f32,
+    lithology: LithologyId,
+    strata_phase: f32,
+    fault_offset_m: f64,
+}
+
+fn eval_valley_incision(x: f64, z: f64) -> f64 {
+    let mut v_river = 0.0_f64;
+    for ch in BUILTIN_VALLEY_CHANNELS {
+        let proj = project_polyline_2d(x, z, ch.polyline_xz, ch.end_taper_m);
+        if proj.end_taper <= 1e-5 {
+            continue;
+        }
+        let u = proj.dist / ch.half_width_m.max(4.0);
+        if u > 3.2 {
+            continue;
+        }
+        // Steep V/U glacial-fluvial trough profile
+        let profile = (-u * u).exp() * proj.end_taper;
+        let carve = ch.depth_m * profile;
+        v_river = smooth_max(v_river, carve, 16.0);
+    }
+    v_river
+}
+
+/// Shared world-coordinate bedding-plane strata operator guaranteeing identical strata phase
+/// across Ring 0 terrain and Horizon Rings 1..3.
+#[inline]
+fn eval_world_strata_bedding(
+    seed: u64,
+    x: f64,
+    z: f64,
+    height_m: f64,
+    lithology: LithologyId,
+    fault_offset: f64,
+    alpha_cliff: f64,
+) -> (f64, f32) {
+    let dip_noise = grad_noise_2d(seed, x, z, 340.0, SALT_STRATA_DIP);
+    let base_tilt_m = 0.028 * x + 0.018 * z + 5.5 * dip_noise - fault_offset;
+    let bed_thickness_m = f64::from(lithology.default_strata_thickness_m());
+    strata_terrace(height_m, base_tilt_m, bed_thickness_m, alpha_cliff)
+}
+
+fn eval_ridge_core(x: f64, z: f64, seed: u64) -> RidgeCoreEval {
+    let (wx, wz) = domain_warp_2stage(seed, x, z, 0);
+    let r_hills = ridged_multifractal_5oct_warped(seed, wx, wz, 280.0, SALT_RIDGED_HILLS);
+    let r_coast = ridged_multifractal_5oct_warped(seed, wx, wz, 145.0, SALT_RIDGED_COAST);
+    let r_gorge = ridged_multifractal_5oct_warped(seed, wx, wz, 96.0, SALT_RIDGED_GORGE);
+    let cont_n = grad_noise_2d(seed, wx, wz, 1150.0, SALT_CONTINENT);
+    let lith_n = grad_noise_2d(seed, wx, wz, 480.0, SALT_LITHOLOGY);
+
+    // Southern Harbor Bay & open sea boundary (+Z is South)
+    let bay_x_span = 1080.0 + (z.max(-240.0) + 240.0) * 0.92;
+    let bay_x_w = 1.0 - smootherstep_f64(bay_x_span * 0.62, bay_x_span * 1.22, x.abs());
+    let bay_z_w = smootherstep_f64(-350.0, -170.0, z);
+    let south_sea_w = bay_x_w * bay_z_w;
+    let land_w = 1.0 - south_sea_w;
+
+    let north_cont = smootherstep_f64(-260.0, -2400.0, z);
+    let h_base_land = 8.0 + 26.0 * north_cont + 14.0 * cont_n + (24.0 + 36.0 * north_cont) * r_hills.powf(1.22);
+    let h_sea = -8.5 - smootherstep_f64(-120.0, 900.0, z) * 11.0 + cont_n * 2.5;
+    let base_elevation_m = h_base_land * land_w + h_sea * south_sea_w;
+
+    let mut lithology = classify_base_lithology(base_elevation_m, lith_n, r_gorge, land_w);
+    let mut spine_sum_m = 0.0_f64;
+    let mut fault_offset_m = 0.0_f64;
+    let mut dom_peak_id: u16 = PEAK_ID_NONE;
+    let mut dom_layer_band: u8 = 0;
+    let mut dom_contrib: f64 = 0.0;
+    let mut max_crest_w: f64 = 0.0;
+    let mut dom_strike: [f64; 2] = [0.94, -0.34];
+    let mut dom_lambda: f64 = 480.0;
+    let mut dom_gamma: f64 = 2.0;
+    let mut dom_salt: u64 = SALT_RIDGE_DIR_NOISE;
+
+    // Seed-locked subtle regional jitter preserves distinct peaks across seeds without losing silhouette composition.
+    let shift_x = hash_unit_signed(seed, SALT_ALPINE_SEED_SHIFT) * 48.0;
+    let shift_z = hash_unit_signed(seed, SALT_ALPINE_SEED_SHIFT ^ 0x55aa_1234) * 40.0;
+
+    if land_w > 0.01 {
+        // 1. Near headlands & mid foothill geological spines (Layer 1 & Layer 2)
+        for sp in BUILTIN_REGIONAL_SPINES {
+            let proj = project_polyline_3d_shifted(
+                x + (wx - x) * 0.18,
+                z + (wz - z) * 0.18,
+                sp.points_xyz,
+                140.0,
+            );
+            let w_flank = asymmetric_flank_width(proj.signed_d, sp.flank_widths_m);
+            let u = proj.dist / w_flank;
+            if u > 3.5 || proj.end_taper <= 1e-5 {
+                continue;
+            }
+            let gauss = (-u * u).exp() * proj.end_taper;
+            let y_ratio = (proj.y_interp / sp.amplitude_m.max(1.0)).clamp(0.68, 1.24);
+            let r_dir = directional_ridged_noise(
+                seed,
+                x,
+                z,
+                sp.strike_dir_xz,
+                sp.wavelength_m,
+                sp.ridge_gamma,
+                sp.salt,
+            );
+            // Asymmetric geological spine profile: A_i(s) * exp(-d_i^2 / w_i^2) * (0.60 + 0.40 * R(p))
+            let contrib = sp.amplitude_m * y_ratio * gauss * (0.60 + 0.40 * r_dir);
+            spine_sum_m = smooth_max(spine_sum_m, contrib, 34.0);
+            max_crest_w = max_crest_w.max(gauss);
+
+            // Fault plane scarp along steep flank
+            if sp.fault_step_m.abs() > 1e-4 {
+                let scarp_off = (sp.flank_widths_m[0] * 0.24).clamp(4.0, 26.0);
+                let scarp_w = (sp.flank_widths_m[0] * 0.20).clamp(4.0, 14.0);
+                let f_t = smootherstep_f64(scarp_off - scarp_w * 0.5, scarp_off + scarp_w * 0.5, proj.signed_d);
+                fault_offset_m += sp.fault_step_m * (f_t - 0.5) * gauss;
+            }
+
+            if contrib > dom_contrib && gauss > 0.18 {
+                dom_contrib = contrib;
+                dom_peak_id = sp.peak_id;
+                dom_layer_band = sp.layer_band;
+                dom_strike = sp.strike_dir_xz;
+                dom_lambda = sp.wavelength_m;
+                dom_gamma = sp.ridge_gamma;
+                dom_salt = sp.salt;
+                if gauss > 0.28 {
+                    lithology = sp.lithology;
+                }
+            }
+        }
+
+        // 2. Far soaring alpine cordillera spines (Layer 3, z < -1300)
+        if z < -1300.0 {
+            let alpine_zone = smootherstep_f64(-1320.0, -1720.0, z);
+            let saddle_mask = citadel_contrast_saddle_mask(x, z);
+            for spine in BUILTIN_ALPINE_SPINES {
+                let spine_sx = shift_x + hash_unit_signed(seed, spine.salt) * 28.0;
+                let spine_sz = shift_z + hash_unit_signed(seed, spine.salt ^ 0x33cc_7799) * 22.0;
+                let proj = project_polyline_3d_shifted(
+                    x + (wx - x) * 0.24 + spine_sx,
+                    z + (wz - z) * 0.24 + spine_sz,
+                    spine.points_xyz,
+                    260.0,
+                );
+                let w_flank = asymmetric_flank_width(proj.signed_d, spine.flank_widths_m);
+                let u = proj.dist / w_flank;
+                if u > 3.6 || proj.end_taper <= 1e-5 {
+                    continue;
+                }
+                let gauss = (-u * u).exp() * proj.end_taper;
+                let y_ratio = (proj.y_interp / spine.amplitude_m.max(1.0)).clamp(0.65, 1.25);
+                let r_dir = directional_ridged_noise(
+                    seed,
+                    x,
+                    z,
+                    spine.strike_dir_xz,
+                    spine.wavelength_m,
+                    spine.ridge_gamma,
+                    spine.salt,
+                );
+                // Distinct asymmetric peak profile attenuated cleanly inside Citadel backdrop saddle
+                let raw_crest = spine.amplitude_m * y_ratio * gauss * (0.56 + 0.44 * r_dir);
+                let crest = raw_crest * alpine_zone * (1.0 - saddle_mask * 0.86);
+                spine_sum_m = smooth_max(spine_sum_m, crest, 44.0);
+                max_crest_w = max_crest_w.max(gauss * alpine_zone * (1.0 - saddle_mask * 0.65));
+
+                let scarp_off = (spine.flank_widths_m[0] * 0.22).clamp(16.0, 64.0);
+                let scarp_w = (spine.flank_widths_m[0] * 0.18).clamp(10.0, 42.0);
+                let f_t = smootherstep_f64(scarp_off - scarp_w * 0.5, scarp_off + scarp_w * 0.5, proj.signed_d);
+                fault_offset_m += 14.0 * (f_t - 0.5) * gauss * alpine_zone;
+
+                if crest > dom_contrib && gauss > 0.14 {
+                    dom_contrib = crest;
+                    dom_peak_id = spine.peak_id;
+                    dom_layer_band = 3;
+                    dom_strike = spine.strike_dir_xz;
+                    dom_lambda = spine.wavelength_m;
+                    dom_gamma = spine.ridge_gamma;
+                    dom_salt = spine.salt;
+                    if crest > 110.0 {
+                        lithology = LithologyId::Granite;
+                    }
+                }
+            }
+        }
+    }
+
+    // Directional sharp-ridge multifractal aligned with dominant tectonic strike.
+    let dir_r = directional_ridged_noise(seed, x, z, dom_strike, dom_lambda, dom_gamma, dom_salt);
+
+    // River & glacial valley incision V_river(p)
+    let river_valley_depth_m = eval_valley_incision(x, z) * land_w;
+
+    // Combine H_macro = H_base + sum(A_i * exp(-d_i^2 / w_i^2)) - V_river + secondary crag relief
+    let secondary_crag = ((dir_r - 0.42) * 34.0 * max_crest_w + (r_coast - 0.38) * 10.0) * land_w;
+    let mut h_macro = base_elevation_m + spine_sum_m * land_w - river_valley_depth_m + secondary_crag;
+    if land_w > 0.5 && z < -1320.0 {
+        let saddle_mask = citadel_contrast_saddle_mask(x, z);
+        if saddle_mask > 0.01 {
+            let saddle_floor = 128.0 + 36.0 * r_hills;
+            h_macro = h_macro * (1.0 - saddle_mask * 0.72) + saddle_floor * (saddle_mask * 0.72);
+        }
+    }
+    if h_macro >= 225.0 && land_w > 0.5 {
+        lithology = LithologyId::Granite;
+    }
+
+    // Regional tectonic fault trace + shared world-coordinate bedding-plane strata phase.
+    let fault_n = grad_noise_2d(seed, wx, wz, 220.0, SALT_FAULT_TRACE);
+    let fault_band = smootherstep_f64(-0.08, 0.08, fault_n);
+    fault_offset_m += (fault_band - 0.5) * 4.5 * land_w;
+
+    let strata_alpha = if land_w < 0.25 {
+        0.0
+    } else {
+        (0.22 + 0.50 * max_crest_w + 0.16 * dir_r).clamp(0.18, 0.78)
+    };
+    let (h_stratified, strata_phase) = eval_world_strata_bedding(
+        seed,
+        x,
+        z,
+        h_macro,
+        lithology,
+        fault_offset_m,
+        strata_alpha,
+    );
+
+    RidgeCoreEval {
+        elevation_m: h_stratified,
+        base_elevation_m,
+        spine_elevation_m: spine_sum_m * land_w,
+        river_valley_depth_m,
+        directional_ridge_noise: dir_r as f32,
+        peak_silhouette_id: dom_peak_id,
+        silhouette_layer_band: dom_layer_band,
+        ridge_crest_weight: max_crest_w.clamp(0.0, 1.0) as f32,
+        lithology,
+        strata_phase,
+        fault_offset_m,
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn eval_ridge_forest_belt(
+    seed: u64,
+    x: f64,
+    z: f64,
+    elevation_m: f64,
+    slope_grad: f64,
+    snow_coverage: f64,
+    erosion_factor: f64,
+    lithology: LithologyId,
+    hard_edge_rock: bool,
+) -> (f32, f32, u32) {
+    // Forest belt spans natural coastal foothills to subalpine timberline (~6 m..232 m),
+    // aligning continuous canopy coverage with WP-070-N CanopyPatch across 120-1400 m.
+    let species_id = if elevation_m >= 165.0 {
+        "c10_alp_twin_trunk_black_pine"
+    } else if elevation_m >= 78.0 {
+        "c10_alp_cliff_welcome_pine"
+    } else if erosion_factor > 0.52 {
+        "c10_bir_mossy_old_beech_tree"
+    } else {
+        "c10_alp_cliff_welcome_pine"
+    };
+    let species_code = stable_species_code(species_id);
+
+    if elevation_m < 4.5 || elevation_m > 248.0 || lithology == LithologyId::Scree {
+        return (0.0, 0.0, species_code);
+    }
+
+    // Organic treeline modulation (gullies sustain trees higher than exposed wind-scoured ridges)
+    let grove_n = grad_noise_2d(seed, x, z, 135.0, SALT_FOREST_CANOPY) * 0.5 + 0.5;
+    let cluster_n = grad_noise_2d(seed, x, z, 48.0, SALT_FOREST_CANOPY ^ 0x44aa_1199) * 0.5 + 0.5;
+    let treeline_top = 216.0 + (grove_n - 0.5) * 32.0 + erosion_factor * 14.0;
+
+    let low_ramp = smootherstep_f64(5.5, 20.0, elevation_m);
+    let high_fade = 1.0 - smootherstep_f64(treeline_top - 52.0, treeline_top + 16.0, elevation_m);
+    let slope_ok = 1.0 - smootherstep_f64(0.46, 0.82, slope_grad);
+    let snow_ok = 1.0 - smootherstep_f64(0.12, 0.48, snow_coverage);
+    let rock_damp = if hard_edge_rock { 0.25 } else { 1.0 };
+
+    // Keep natural clearings / canopy cluster gaps matching WP-070-N 55%-80% natural stand closure
+    let stand_patch = (0.52 + 0.36 * grove_n + 0.18 * cluster_n).clamp(0.0, 1.0);
+    let coverage = (low_ramp * high_fade * slope_ok * snow_ok * rock_damp * stand_patch)
+        .clamp(0.0, 0.92);
+
+    if coverage < 0.04 {
+        return (0.0, 0.0, species_code);
+    }
+
+    // Species-consistent canopy height tapering naturally toward subalpine timberline
+    let base_h = if elevation_m >= 165.0 {
+        7.8
+    } else if elevation_m >= 78.0 {
+        9.6
+    } else {
+        11.2
+    };
+    let timberline_scale = 0.52 + 0.48 * high_fade;
+    let height_m = (base_h * timberline_scale * (0.86 + 0.28 * cluster_n)).clamp(2.8, 14.5);
+
+    (coverage as f32, height_m as f32, species_code)
 }
 
 // ---------------------------------------------------------------------------
@@ -790,6 +1639,34 @@ fn eval_point_core(
         }
     }
 
+    // 5b. Outer Western Harbor Sea-Cliff Promontory (`PEAK_ID_WEST_HARBOR_CAPE`, strictly x < -505).
+    //     Provides V1 overview with a real Layer-1 coastal headland foreground (d ~ 500-730 m)
+    //     matching `sample_ridge_system` while keeping the entire Capital core (x >= -505) bit-exact.
+    if x < -505.0 && z > -860.0 && z < 260.0 {
+        let east_gate = smootherstep_f64(-505.0, -565.0, x);
+        if east_gate > 1e-5 {
+            let cape = &BUILTIN_REGIONAL_SPINES[2];
+            let proj = project_polyline_3d_shifted(x, z, cape.points_xyz, 110.0);
+            let w_flank = asymmetric_flank_width(proj.signed_d, cape.flank_widths_m);
+            let u = proj.dist / w_flank.max(1.0);
+            if u < 3.4 {
+                let gauss = (-u * u).exp() * east_gate;
+                let y_ratio = (proj.y_interp / cape.amplitude_m.max(1.0)).clamp(0.70, 1.15);
+                let cape_target = cape.amplitude_m * y_ratio * gauss * (0.72 + 0.28 * r_coast);
+                if cape_target > h {
+                    let cape_blend = smootherstep_f64(0.06, 0.42, gauss);
+                    h = h * (1.0 - cape_blend) + cape_target * cape_blend;
+                }
+                cliff_mask = cliff_mask.max(gauss * 0.84);
+                strata_strength = strata_strength.max(gauss * 0.78);
+                ridge_weight = ridge_weight.max(gauss * (0.55 + 0.45 * r_coast));
+                if gauss > 0.28 {
+                    lithology = LithologyId::CoastalCliff;
+                }
+            }
+        }
+    }
+
     // 6. Capital Coastal Mountain Amphitheater (x in [-900, +980], z in [-1560, -250]).
     //    Preserves the 6-tier city elevation envelope up to Citadel +148..154 m base (+184 m crown)
     //    while replacing the flat analytical plane with real ridged hillside topography.
@@ -818,6 +1695,11 @@ fn eval_point_core(
     //    Reaches ~650-700 m at ~2.5 km from H1/H3 (11-19 deg elevation angle, >= 4 deg prominence)
     //    while keeping a low misty saddle behind L18 (192, 180, -1144) & L20 (544, 184, -1184).
     let mut alpine_uplift_applied = 0.0_f64;
+    let saddle_mask = if z < -1260.0 {
+        citadel_contrast_saddle_mask(x, z)
+    } else {
+        0.0
+    };
     if z < -1300.0 {
         let alpine_zone = smootherstep_f64(-1320.0, -1720.0, z);
         let r_alpine = ridged_multifractal_5oct_warped(seed, wx, wz, 680.0, SALT_RIDGED_ALPINE);
@@ -860,15 +1742,29 @@ fn eval_point_core(
             } else {
                 r_alpine
             };
-            // Exact Spec Section 3.1.B formula: A(s) * exp(-(d/W)^2) * (0.55 + 0.45 * R)
-            let crest = spine.amplitude_m * y_ratio * gauss * (0.55 + 0.45 * local_r);
+            // Blend directional strike-aligned sharp ridge noise with macro alpine multifractal
+            // so soaring peaks exhibit distinct geological arêtes instead of bland smoothed cones.
+            let dir_r = directional_ridged_noise(
+                seed,
+                x,
+                z,
+                spine.strike_dir_xz,
+                spine.wavelength_m * 0.85,
+                spine.ridge_gamma,
+                spine.salt,
+            );
+            let combined_r = (0.58 * local_r + 0.42 * dir_r).clamp(0.0, 1.0);
+            // Exact Spec Section 3.1.B + Astra Section 8.2 directional ridge crest formula
+            let crest = spine.amplitude_m * y_ratio * gauss * (0.55 + 0.45 * combined_r);
             // Smooth max keeps intersecting ranges crisp without double-stacking peaks
             spine_h = smooth_max(spine_h, crest, 48.0);
             spine_env_max = spine_env_max.max(gauss);
         }
 
-        // Glacial cirque sculpting & eroded alpine valleys between peaks (sharpens >= 4 deg prominence!)
-        let cirque_carve = (1.0 - r_cirque).powf(1.65) * 115.0 * (1.0 - 0.55 * spine_env_max);
+        // Glacial cirque sculpting & incised inter-massif alpine valleys (`V_river`) sharpen >= 4 deg prominence
+        let alpine_valley_carve = eval_valley_incision(x, z) * 0.45 * (1.0 - 0.40 * spine_env_max);
+        let cirque_carve =
+            (1.0 - r_cirque).powf(1.65) * 115.0 * (1.0 - 0.55 * spine_env_max) + alpine_valley_carve;
         let secondary_arete = r_cirque * 55.0 * spine_env_max;
         let background_cordillera =
             alpine_zone * (45.0 + 145.0 * r_alpine.powf(1.45) + 35.0 * r_cirque);
@@ -880,20 +1776,19 @@ fn eval_point_core(
 
         // Deliberate Citadel Backdrop Saddle / Contrast Gap behind L18 (192, 180, -1144)
         // and L20 (544, 184, -1184) so the twin spires silhouette cleanly against open sky.
-        let saddle_mask = citadel_contrast_saddle_mask(x, z);
-        let attenuated_lift = raw_alpine_lift * (1.0 - saddle_mask * 0.84);
+        let attenuated_lift = raw_alpine_lift * (1.0 - saddle_mask * 0.92);
 
-        // In the saddle itself, softly pull high base ground into a misty ~140-210 m glacial pass
+        // In the saddle itself, softly pull high base ground into a misty ~112-144 m glacial pass
         if saddle_mask > 1e-4 {
-            let saddle_floor = 135.0 + 48.0 * r_hills + 18.0 * r_cirque;
-            let pull = saddle_mask * alpine_zone * 0.78;
+            let saddle_floor = 112.0 + 28.0 * r_hills + 10.0 * r_cirque;
+            let pull = saddle_mask * alpine_zone * 0.86;
             h = h * (1.0 - pull) + saddle_floor * pull;
         }
 
         h += attenuated_lift;
         alpine_uplift_applied = attenuated_lift;
 
-        let alpine_ridge = (spine_env_max * (0.5 + 0.5 * r_alpine) * (1.0 - saddle_mask * 0.65))
+        let alpine_ridge = (spine_env_max * (0.5 + 0.5 * r_alpine) * (1.0 - saddle_mask * 0.72))
             .clamp(0.0, 1.0);
         ridge_weight = ridge_weight.max(alpine_ridge);
         if attenuated_lift > 120.0 {
@@ -955,7 +1850,10 @@ fn eval_point_core(
         let amp_s = ridge.amplitude_m * y_scale * saddle_wave;
 
         // Exact Spec Section 3.1.B equation: H_ridge(p) = A(s) * exp(-(d/W)^2) * (0.55 + 0.45 * R)
-        let h_ridge = amp_s * gauss * (0.55 + 0.45 * r_local);
+        let mut h_ridge = amp_s * gauss * (0.55 + 0.45 * r_local);
+        if saddle_mask > 1e-4 {
+            h_ridge *= 1.0 - saddle_mask * 0.90;
+        }
 
         if ridge.amplitude_m >= 180.0 && alpine_uplift_applied > 80.0 {
             let base_without_alpine = h - alpine_uplift_applied;
@@ -988,6 +1886,17 @@ fn eval_point_core(
         if gauss > best_spline_env && gauss > 0.32 {
             best_spline_env = gauss;
             lithology = ridge.lithology;
+        }
+    }
+
+    // Keep the deliberate open-sky Citadel backdrop saddle behind L18/L20 strictly below
+    // 7.0 deg from H1/H3/V1 even where mid-ground/saddle plan splines traverse z < -1280.
+    if saddle_mask > 1e-4 {
+        let saddle_z_env = smootherstep_f64(-1260.0, -1380.0, z);
+        let saddle_floor = 114.0 + 26.0 * r_hills;
+        let pull = saddle_mask * saddle_z_env * 0.86;
+        if h > saddle_floor {
+            h = h * (1.0 - pull) + saddle_floor * pull;
         }
     }
 
@@ -1234,10 +2143,8 @@ fn eval_point_core(
     let protect_damp = protected_volume_damp(x, z, plan);
 
     // 13. Geological Bedding-Plane Tilt, Strata Phase & Rock-Bed Terracing (Spec Section 3.2).
-    let dip_noise = grad_noise_2d(seed, x, z, 340.0, SALT_STRATA_DIP);
-    let base_tilt_m = 0.028 * x + 0.018 * z + 5.5 * dip_noise - fault_offset;
-    let bed_thickness_m = f64::from(lithology.default_strata_thickness_m());
-
+    //     Uses the exact shared world-coordinate strata helper also called by `sample_ridge_system`
+    //     so all 3 horizon rings share identical strata phase.
     let raw_alpha_cliff = match boundary_mode {
         BoundaryMode::NaturalCliff => (0.65 + 0.15 * strata_strength).clamp(0.65, 0.80),
         BoundaryMode::RetainingWall => 0.0,
@@ -1246,7 +2153,7 @@ fn eval_point_core(
     let alpha_cliff = raw_alpha_cliff * (1.0 - protect_damp);
 
     let (h_v05_stratified, v05_strata_phase) =
-        strata_terrace(h, base_tilt_m, bed_thickness_m, alpha_cliff);
+        eval_world_strata_bedding(seed, x, z, h, lithology, fault_offset, alpha_cliff);
 
     // 13b. Optional v0.6 Unified RockFormation Strata, Conjugate Joints & 3-Tier Erosion.
     //      Strictly 0.0 perturbation inside ProtectedVolumes, hydraulic channels/waterways,
@@ -1567,28 +2474,54 @@ fn cliff_material_to_lithology(
 // ---------------------------------------------------------------------------
 
 /// Smooth mask in `[0.0, 1.0]` carving a deliberate low saddle / contrast valley behind
-/// `L18 (192, 180, -1144)` and `L20 (544, 184, -1184)` as viewed from `H1 (-324, 34, -468)`
-/// and `H3 (-285, 41.62, -555)`.
+/// `L18 (192, 180, -1144)` and `L20 (544, 184, -1184)` as viewed from `H1 (-324, 34, -468)`,
+/// `H3 (-285/-184, 42..60, -555..-584)`, and `V1 (-420, 85, +480)`.
 fn citadel_contrast_saddle_mask(x: f64, z: f64) -> f64 {
-    // Ray origin anchored midway between H1 and H3.
-    let ox = -304.0;
-    let oz = -512.0;
-    let dx = x - ox;
-    let dz = z - oz;
-    // Only behind Citadel (north of z = -1250)
-    if dz >= -700.0 {
+    if z >= -1260.0 {
         return 0.0;
     }
-    let dist = (dx * dx + dz * dz).sqrt();
-    if dist < 950.0 {
-        return 0.0;
-    }
-    // Azimuth east of true North (-Z): atan2(+dx, -dz) in degrees.
-    // L18 lies at ~+38 deg; L20 lies at ~+51 deg.
-    let az_deg = dx.atan2(-dz).to_degrees();
-    let az_mask = smootherstep_f64(24.0, 34.0, az_deg) * (1.0 - smootherstep_f64(54.0, 64.0, az_deg));
-    let dist_mask = smootherstep_f64(1150.0, 1550.0, dist);
-    (az_mask * dist_mask).clamp(0.0, 1.0)
+    let z_gate = smootherstep_f64(-1260.0, -1330.0, z);
+
+    // 1. Legacy H1/H3 midpoint sightline (-304, -512)
+    let dx0 = x - (-304.0);
+    let dz0 = z - (-512.0);
+    let d0 = (dx0 * dx0 + dz0 * dz0).sqrt();
+    let m0 = if dz0 < -700.0 && d0 >= 950.0 {
+        let az0 = dx0.atan2(-dz0).to_degrees();
+        smootherstep_f64(24.0, 34.0, az0)
+            * (1.0 - smootherstep_f64(54.0, 64.0, az0))
+            * smootherstep_f64(1150.0, 1550.0, d0)
+    } else {
+        0.0
+    };
+
+    // 2. Canonical H3 sightline (-184, -584): L18 @ +33.9 deg (d=675m), L20 @ +50.5 deg (d=943m)
+    let dx1 = x - (-184.0);
+    let dz1 = z - (-584.0);
+    let d1 = (dx1 * dx1 + dz1 * dz1).sqrt();
+    let m1 = if dz1 < -660.0 && d1 >= 780.0 {
+        let az1 = dx1.atan2(-dz1).to_degrees();
+        smootherstep_f64(24.0, 31.0, az1)
+            * (1.0 - smootherstep_f64(53.0, 59.0, az1))
+            * smootherstep_f64(820.0, 1080.0, d1)
+    } else {
+        0.0
+    };
+
+    // 3. Canonical V1 overview sightline (-420, +480): L18 @ +20.7 deg, L20 @ +30.1 deg
+    let dx2 = x - (-420.0);
+    let dz2 = z - 480.0;
+    let d2 = (dx2 * dx2 + dz2 * dz2).sqrt();
+    let m2 = if d2 >= 1750.0 {
+        let az2 = dx2.atan2(-dz2).to_degrees();
+        smootherstep_f64(15.0, 19.5, az2)
+            * (1.0 - smootherstep_f64(31.0, 36.5, az2))
+            * smootherstep_f64(1850.0, 2250.0, d2)
+    } else {
+        0.0
+    };
+
+    (m0.max(m1).max(m2) * z_gate).clamp(0.0, 1.0)
 }
 
 /// Monotonic 6-tier capital amphitheater baseline (`climb_t in [0, 1]` for `z = -320..-1320`).
@@ -2166,4 +3099,153 @@ fn grad_noise_2d(seed: u64, x: f64, z: f64, wavelength_m: f64, salt: u64) -> f64
     let nx0 = d00 + (d10 - d00) * ux;
     let nx1 = d01 + (d11 - d01) * ux;
     ((nx0 + (nx1 - nx0) * uz) * SQRT_2).clamp(-1.0, 1.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn sample_ridge_system_is_deterministic_and_finite() {
+        let probes: &[(f64, f64)] = &[
+            (-760.0, -190.0),  // West Harbor Cape (Layer 1)
+            (920.0, -620.0),   // East Harbor Cape (Layer 1)
+            (-180.0, -1720.0), // Mid North Foothills (Layer 2)
+            (-1300.0, -2860.0),// NW Sovereign Peak (Layer 3)
+            (-290.0, -2960.0), // North Crown Main Peak (Layer 3)
+            (2320.0, -1840.0), // East Alpine Massif (Layer 3)
+            (-1520.0, -3960.0),// Far Ring-3 Cordillera (Layer 3)
+            (-805.0, -2780.0), // Inter-Massif Glacial Valley
+            (0.0, 180.0),      // Open Harbor Bay
+            (f64::NAN, f64::INFINITY),
+        ];
+
+        for &(x, z) in probes {
+            let a = sample_ridge_system(x, z, 202_604);
+            let b = sample_ridge_system(x, z, 202_604);
+            assert_eq!(a, b, "sample_ridge_system must be bit-deterministic at ({x}, {z})");
+            assert!(a.elevation_m.is_finite());
+            assert!(a.base_elevation_m.is_finite());
+            assert!(a.spine_elevation_m.is_finite() && a.spine_elevation_m >= 0.0);
+            assert!(a.river_valley_depth_m.is_finite() && a.river_valley_depth_m >= 0.0);
+            assert!((0.0..=1.0).contains(&a.directional_ridge_noise));
+            assert!((0.0..=1.0).contains(&a.ridge_crest_weight));
+            assert!((0.0..1.0).contains(&a.strata_phase));
+            assert!((0.0..=1.0).contains(&a.rock_face_sharpness));
+            assert!((0.0..=1.0).contains(&a.snow_coverage));
+            assert!((0.0..=1.0).contains(&a.erosion_factor));
+            assert!((0.0..=1.0).contains(&a.forest_canopy_coverage));
+            assert!(a.forest_canopy_height_m >= 0.0);
+            assert!(a.forest_dominant_species != 0);
+        }
+    }
+
+    #[test]
+    fn geological_ridge_skeleton_produces_distinct_peaks_valleys_and_three_layers() {
+        let seed = 202_604_u64;
+        let mut observed_peaks = BTreeSet::new();
+        let mut observed_layers = BTreeSet::new();
+
+        let landmarks: &[(f64, f64, u16, u8)] = &[
+            (-760.0, -190.0, PEAK_ID_WEST_HARBOR_CAPE, 1),
+            (920.0, -620.0, PEAK_ID_EAST_HARBOR_CAPE, 1),
+            (-180.0, -1720.0, PEAK_ID_MID_NORTH_FOOTHILLS, 2),
+            (-1300.0, -2860.0, PEAK_ID_NW_SOVEREIGN_PEAK, 3),
+            (-290.0, -2960.0, PEAK_ID_NORTH_CROWN_PEAK, 3),
+            (2320.0, -1840.0, PEAK_ID_EAST_ALPINE_MASSIF, 3),
+            (-1520.0, -3960.0, PEAK_ID_FAR_NORTH_CORDILLERA, 3),
+        ];
+
+        for &(x, z, expected_id, expected_band) in landmarks {
+            let s = sample_ridge_system(x, z, seed);
+            assert_eq!(
+                s.peak_silhouette_id, expected_id,
+                "expected distinct peak_silhouette_id {expected_id} at ({x}, {z}), got {}",
+                s.peak_silhouette_id
+            );
+            assert_eq!(s.silhouette_layer_band, expected_band);
+            observed_peaks.insert(s.peak_silhouette_id);
+            observed_layers.insert(s.silhouette_layer_band);
+        }
+
+        assert!(observed_peaks.len() >= 7);
+        assert_eq!(observed_layers.len(), 3, "must resolve all 3 horizon depth layers");
+
+        // Verify incised glacial valley between NW Sovereign Peak and North Crown Peak
+        let nw_peak = sample_ridge_system(-1300.0, -2860.0, seed);
+        let valley = sample_ridge_system(-805.0, -2780.0, seed);
+        let nc_peak = sample_ridge_system(-290.0, -2960.0, seed);
+        assert!(
+            valley.river_valley_depth_m >= 50.0,
+            "glacial pass must have significant V_river incision (got {:.1} m)",
+            valley.river_valley_depth_m
+        );
+        assert!(
+            nw_peak.elevation_m > valley.elevation_m + 180.0
+                && nc_peak.elevation_m > valley.elevation_m + 180.0,
+            "distinct peaks ({:.1}m, {:.1}m) must tower cleanly above incised pass ({:.1}m)",
+            nw_peak.elevation_m,
+            nc_peak.elevation_m,
+            valley.elevation_m
+        );
+    }
+
+    #[test]
+    fn hard_edge_rock_normal_split_separates_from_smooth_snow_and_scree() {
+        let seed = 202_604_u64;
+        let mut hard_rock_hits = 0_usize;
+        let mut smooth_snow_hits = 0_usize;
+        let mut smooth_scree_or_lowland_hits = 0_usize;
+
+        for gx in (-1800..=1200).step_by(60) {
+            for gz in (-3600..=-200).step_by(60) {
+                let s = sample_ridge_system(f64::from(gx), f64::from(gz), seed);
+                if s.hard_edge_normal_split {
+                    assert!(
+                        s.snow_coverage < 0.42,
+                        "hard-edge normal split must not trigger on deep snowfield"
+                    );
+                    assert!(
+                        !matches!(s.lithology, LithologyId::Scree | LithologyId::Alluvium),
+                        "hard-edge normal split must not trigger on scree/alluvium"
+                    );
+                    hard_rock_hits += 1;
+                } else if s.snow_coverage >= 0.45 {
+                    smooth_snow_hits += 1;
+                } else if s.lithology == LithologyId::Scree || s.elevation_m > 10.0 {
+                    smooth_scree_or_lowland_hits += 1;
+                }
+            }
+        }
+
+        assert!(hard_rock_hits >= 15, "must find hard-edge rock cliff faces (got {hard_rock_hits})");
+        assert!(smooth_snow_hits >= 15, "must find smooth continuous alpine snowfields (got {smooth_snow_hits})");
+        assert!(smooth_scree_or_lowland_hits >= 15);
+    }
+
+    #[test]
+    fn forest_belt_canopy_patch_matches_wp070n_contract() {
+        let seed = 202_604_u64;
+        let bounds = BoundsXZ::from_meters(-900.0, -1200.0, -450.0, -750.0).expect("valid bounds");
+        let patch = sample_ridge_canopy_patch(bounds, seed).expect("valid CanopyPatch");
+        assert!(validate_canopy_patch(&patch).is_ok());
+        assert!(
+            patch.density > 0.15 && patch.density <= 0.92,
+            "mid-distance foothill belt must carry continuous forest coverage (got {:.3})",
+            patch.density
+        );
+        assert!(
+            patch.canopy_height_m >= 5.0 && patch.canopy_height_m <= 14.5,
+            "canopy height must match species scale (got {:.2} m)",
+            patch.canopy_height_m
+        );
+        assert_ne!(patch.dominant_species, 0);
+
+        // High alpine snow summit (> 500 m) must taper forest canopy strictly to 0.0
+        let summit = sample_ridge_system(-290.0, -2960.0, seed);
+        assert!(summit.elevation_m > 450.0);
+        assert_eq!(summit.forest_canopy_coverage, 0.0);
+        assert_eq!(summit.forest_canopy_height_m, 0.0);
+    }
 }

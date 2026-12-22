@@ -170,6 +170,16 @@ var _v5_last_rust_options_by_ring: Dictionary = {}
 var _v5_last_rust_rings_used: Array[int] = []
 var _v5_last_budget_passes: int = 0
 
+# v0.7.0 Hard-Edge Strata Faceting, CanopyPatch Forest Belt & Single-Source Atmosphere (WP-070-Q)
+var _single_pass_compositor_active: bool = false
+var _last_sun_dir: Vector3 = Vector3(-0.774, 0.326, -0.542).normalized()
+var _canopy_patches: Array[Dictionary] = []
+var _forest_belt_shader: Shader = null
+var _forest_belt_material: ShaderMaterial = null
+var _forest_crown_mesh: ArrayMesh = null
+var _last_hard_edge_stats: Dictionary = {}
+var _last_forest_belt_stats: Dictionary = {}
+
 
 func _init() -> void:
 	_load_builtin_defaults()
@@ -489,6 +499,9 @@ func get_ring_stats() -> Dictionary:
 		"swap_count": _v5_swap_count,
 		"cutout_quads_skipped": _v5_last_cutout_quads_skipped,
 		"sightline_clamped_verts": _v5_last_sightline_clamped,
+		"single_pass_compositor_active": _single_pass_compositor_active,
+		"hard_edge_strata": _last_hard_edge_stats.duplicate(true),
+		"forest_belt": _last_forest_belt_stats.duplicate(true),
 		"rings": ring_summaries,
 		"physics_activated": false,
 	}
@@ -536,25 +549,110 @@ func get_water_material() -> Material:
 	return _water_material
 
 
+func get_forest_belt_material() -> ShaderMaterial:
+	return _forest_belt_material
+
+
+func is_single_pass_compositor_active() -> bool:
+	return _single_pass_compositor_active
+
+
+func set_single_pass_compositor_active(active: bool) -> void:
+	_single_pass_compositor_active = active
+	var per_mat_fog: bool = not active
+	for mat_v: Variant in [_v5_aerial_material, _terrain_material, _water_material, _forest_belt_material]:
+		if mat_v is ShaderMaterial:
+			var sm: ShaderMaterial = mat_v as ShaderMaterial
+			if sm.shader != null and _shader_has_uniform(sm.shader, "aerial_fog_enabled"):
+				sm.set_shader_parameter("aerial_fog_enabled", per_mat_fog)
+
+
+func get_hard_edge_strata_stats() -> Dictionary:
+	return _last_hard_edge_stats.duplicate(true)
+
+
+func get_forest_belt_stats() -> Dictionary:
+	return _last_forest_belt_stats.duplicate(true)
+
+
+func get_canopy_patches() -> Array[Dictionary]:
+	return _canopy_patches.duplicate(true)
+
+
+## Registers authoritative `WP-070-N` `CanopyPatch` descriptors (`bounds_xz`, `density`,
+## `canopy_height_m`, `dominant_species`, `species_id`, `age_variance`) for continuous
+## forest-belt canopy coverage across `120-1400 m` and mountain horizon shading.
+func set_canopy_patches(patches: Array) -> Dictionary:
+	_canopy_patches.clear()
+	for p_v: Variant in patches:
+		if not (p_v is Dictionary):
+			continue
+		var norm: Dictionary = _normalize_canopy_patch_dict(p_v as Dictionary)
+		if not norm.is_empty():
+			_canopy_patches.append(norm)
+	return {
+		"ok": true,
+		"patch_count": _canopy_patches.size(),
+	}
+
+
+func sync_from_lighting_frame(
+	lighting_frame: Dictionary,
+	compositor_active: bool = true
+) -> Dictionary:
+	set_single_pass_compositor_active(compositor_active)
+	var sun_d: Dictionary = lighting_frame.get("sun", {}) as Dictionary
+	var sky_d: Dictionary = lighting_frame.get("sky", {}) as Dictionary
+	var metrics_d: Dictionary = lighting_frame.get("metrics", {}) as Dictionary
+	var intent_d: Dictionary = lighting_frame.get("intent", {}) as Dictionary
+	var sun_dir: Vector3 = _v5_parse_vec3(sun_d.get("direction", _last_sun_dir))
+	if sun_dir.length_squared() <= 1e-6:
+		sun_dir = _last_sun_dir
+	sun_dir = sun_dir.normalized()
+	var day: float = clampf(float(metrics_d.get("daylight_factor", 0.78)), 0.0, 1.0)
+	var sky_hor: Color = sky_d.get("horizon_color", Color(0.95, 0.69, 0.45, 1.0)) as Color
+	var sun_col: Color = sun_d.get("color", Color(1.0, 0.851, 0.651, 1.0)) as Color
+	var wind_v: Vector3 = _v5_parse_vec3(intent_d.get("wind_vec", Vector3(3.2, 0.0, -1.2)))
+	sync_atmosphere(day, sun_dir, sky_hor, sun_col, wind_v, -1.0, 1 if compositor_active else 0)
+	return {
+		"ok": true,
+		"sun_direction": sun_dir,
+		"single_pass_compositor_active": _single_pass_compositor_active,
+		"horizon_aerial_fog_enabled": not _single_pass_compositor_active,
+	}
+
+
 func sync_atmosphere(
 	daylight_factor: float,
 	sun_dir: Vector3,
 	horizon_sky: Color,
 	sun_haze: Color,
 	wind_vec: Vector3 = Vector3(3.2, 0.0, -1.2),
-	sim_time_s: float = -1.0
+	sim_time_s: float = -1.0,
+	compositor_active_override: int = -1
 ) -> void:
+	if compositor_active_override >= 0:
+		_single_pass_compositor_active = (compositor_active_override != 0)
+	var per_mat_aerial: bool = not _single_pass_compositor_active
 	var clamped_day: float = clampf(daylight_factor, 0.0, 1.0)
-	var safe_sun: Vector3 = sun_dir.normalized() if sun_dir.length_squared() > 1e-6 else Vector3(0.35, 0.80, 0.48).normalized()
+	var safe_sun: Vector3 = sun_dir.normalized() if sun_dir.length_squared() > 1e-6 else _last_sun_dir
+	_last_sun_dir = safe_sun
 	if sim_time_s >= 0.0:
 		_water_sim_time_s = sim_time_s
 
 	if _v5_aerial_material is ShaderMaterial:
-		_v5_aerial_material.set_shader_parameter("aerial_fog_enabled", true)
+		_v5_aerial_material.set_shader_parameter("aerial_fog_enabled", per_mat_aerial)
 		_v5_aerial_material.set_shader_parameter("daylight_factor", clamped_day)
 		_v5_aerial_material.set_shader_parameter("aerial_sun_dir", safe_sun)
 		_v5_aerial_material.set_shader_parameter("aerial_air_color", Vector3(horizon_sky.r, horizon_sky.g, horizon_sky.b))
 		_v5_aerial_material.set_shader_parameter("aerial_sun_inscatter_color", Vector3(sun_haze.r, sun_haze.g, sun_haze.b))
+
+	if _forest_belt_material is ShaderMaterial:
+		_forest_belt_material.set_shader_parameter("aerial_fog_enabled", per_mat_aerial)
+		_forest_belt_material.set_shader_parameter("daylight_factor", clamped_day)
+		_forest_belt_material.set_shader_parameter("aerial_sun_dir", safe_sun)
+		_forest_belt_material.set_shader_parameter("aerial_air_color", Vector3(horizon_sky.r, horizon_sky.g, horizon_sky.b))
+		_forest_belt_material.set_shader_parameter("aerial_sun_inscatter_color", Vector3(sun_haze.r, sun_haze.g, sun_haze.b))
 
 	if _terrain_material is ShaderMaterial:
 		var tmat: ShaderMaterial = _terrain_material as ShaderMaterial
@@ -563,7 +661,7 @@ func sync_atmosphere(
 		tmat.set_shader_parameter("horizon_sky_color", Vector3(horizon_sky.r, horizon_sky.g, horizon_sky.b))
 		tmat.set_shader_parameter("sun_haze_color", Vector3(sun_haze.r, sun_haze.g, sun_haze.b))
 		if _relief_v5_enabled:
-			tmat.set_shader_parameter("aerial_fog_enabled", true)
+			tmat.set_shader_parameter("aerial_fog_enabled", per_mat_aerial)
 			tmat.set_shader_parameter("aerial_sun_dir", safe_sun)
 			tmat.set_shader_parameter("aerial_air_color", Vector3(horizon_sky.r, horizon_sky.g, horizon_sky.b))
 			tmat.set_shader_parameter("aerial_sun_inscatter_color", Vector3(sun_haze.r, sun_haze.g, sun_haze.b))
@@ -572,6 +670,10 @@ func sync_atmosphere(
 		var wmat: ShaderMaterial = _water_material as ShaderMaterial
 		wmat.set_shader_parameter("daylight_factor", clamped_day)
 		wmat.set_shader_parameter("sun_direction", safe_sun)
+		wmat.set_shader_parameter("aerial_fog_enabled", per_mat_aerial)
+		wmat.set_shader_parameter("aerial_sun_dir", safe_sun)
+		wmat.set_shader_parameter("aerial_air_color", Vector3(horizon_sky.r, horizon_sky.g, horizon_sky.b))
+		wmat.set_shader_parameter("aerial_sun_inscatter_color", Vector3(sun_haze.r, sun_haze.g, sun_haze.b))
 		wmat.set_shader_parameter("sky_day_reflect", Vector3(horizon_sky.r, horizon_sky.g, horizon_sky.b))
 		wmat.set_shader_parameter("wind_dir_xz", Vector2(wind_vec.x, wind_vec.z))
 		wmat.set_shader_parameter("wind_speed_mps", clampf(Vector2(wind_vec.x, wind_vec.z).length(), 0.2, 30.0))
@@ -614,6 +716,9 @@ func detach_from_world() -> void:
 	_v5_aerial_material = null
 	_v5_aerial_shader = null
 	_v5_aerial_uniforms_verified = false
+	_forest_belt_material = null
+	_forest_belt_shader = null
+	_forest_crown_mesh = null
 	_water_height_tex = null
 	_water_velocity_tex = null
 	_water_sim_time_s = 0.0
@@ -625,6 +730,10 @@ func detach_from_world() -> void:
 	_v5_plan_ridge_ids.clear()
 	_v5_plan.clear()
 	_v5_options.clear()
+	_canopy_patches.clear()
+	_last_hard_edge_stats.clear()
+	_last_forest_belt_stats.clear()
+	_single_pass_compositor_active = false
 	_v5_rust_horizon_available = false
 	_v5_rust_horizon_used = false
 	_v5_last_cutout_quads_skipped = 0
@@ -633,6 +742,30 @@ func detach_from_world() -> void:
 	_v5_last_rust_options_by_ring.clear()
 	_v5_last_rust_rings_used.clear()
 	_v5_last_budget_passes = 0
+	_last_hard_edge_stats = {
+		"hard_edge_rock_triangles": 0,
+		"smooth_snow_triangles": 0,
+		"smooth_scree_meadow_triangles": 0,
+		"split_vertices_added": 0,
+		"rock_split_angle_sum_deg": 0.0,
+		"rock_split_count": 0,
+		"snow_smooth_angle_sum_deg": 0.0,
+		"snow_smooth_count": 0,
+		"mean_rock_split_angle_deg": 0.0,
+		"mean_snow_smooth_angle_deg": 0.0,
+		"strata_phase_world_locked": true,
+		"by_ring": {},
+	}
+	_last_forest_belt_stats = {
+		"patch_count": _canopy_patches.size(),
+		"total_cluster_instances": 0,
+		"cluster_band_120_450_count": 0,
+		"belt_band_450_1400_count": 0,
+		"mean_canopy_height_m": 0.0,
+		"canopy_height_sum_m": 0.0,
+		"species_codes_active": [],
+		"by_ring": {},
+	}
 	_relief_v5_enabled = false
 	_attached = false
 
@@ -1244,8 +1377,10 @@ func configure_relief_v5(
 	else:
 		_v5_plan = plan_dict.duplicate(true)
 
-	# Prepare v0.5 single-pass atmospheric shader material & water material
+	# Prepare v0.5/v0.7 single-pass atmospheric shader material, forest-belt canopy material & water material
+	_single_pass_compositor_active = bool(options.get("single_pass_compositor_active", false))
 	_ensure_v5_aerial_material()
+	_ensure_v07_forest_belt_resources()
 	_ensure_horizon_materials()
 
 	# Bind optional Rust world_gen_node (detects `build_relief_horizon` when WP-050-M is present)
@@ -1266,11 +1401,13 @@ func configure_relief_v5(
 			_v5_rust_horizon_available = _world_gen_node.has_method("build_relief_horizon")
 			_rust_active = _v5_rust_horizon_available
 
-	# Build active city cutout footprint, Rust city_exclusion_bounds, protected sightline corridors, and v0.5 orography spines
+	# Build active city cutout footprint, Rust city_exclusion_bounds, protected sightline corridors,
+	# v0.5/v0.7 orography spines, and continuous WP-070-N CanopyPatch forest belts
 	_build_v5_city_cutout_rects(_v5_plan, options)
 	_resolve_v5_city_exclusion_bounds(_v5_plan, options)
 	_build_v5_sightline_corridors(_v5_plan, options)
 	_build_v5_orography_spines(_v5_plan)
+	_build_v07_canopy_patches(_v5_plan, options)
 
 	# Create scene root container
 	var world_root: Node = options.get("world_root", null) as Node
@@ -1333,6 +1470,30 @@ func rebuild_relief_rings_atomic(camera_pos: Vector3, ring0_outer_m: float = -1.
 	_v5_last_rust_options_by_ring.clear()
 	_v5_last_rust_rings_used.clear()
 	_v5_last_budget_passes = 0
+	_last_hard_edge_stats = {
+		"hard_edge_rock_triangles": 0,
+		"smooth_snow_triangles": 0,
+		"smooth_scree_meadow_triangles": 0,
+		"split_vertices_added": 0,
+		"rock_split_angle_sum_deg": 0.0,
+		"rock_split_count": 0,
+		"snow_smooth_angle_sum_deg": 0.0,
+		"snow_smooth_count": 0,
+		"mean_rock_split_angle_deg": 0.0,
+		"mean_snow_smooth_angle_deg": 0.0,
+		"strata_phase_world_locked": true,
+		"by_ring": {},
+	}
+	_last_forest_belt_stats = {
+		"patch_count": _canopy_patches.size(),
+		"total_cluster_instances": 0,
+		"cluster_band_120_450_count": 0,
+		"belt_band_450_1400_count": 0,
+		"mean_canopy_height_m": 0.0,
+		"canopy_height_sum_m": 0.0,
+		"species_codes_active": [],
+		"by_ring": {},
+	}
 
 	# Scale fallback ring budgets proportionally if caller configured a tighter total triangle cap
 	var base_budget_sum: float = 0.0
@@ -1459,6 +1620,14 @@ func rebuild_relief_rings_atomic(camera_pos: Vector3, ring0_outer_m: float = -1.
 		staged_rings[ridx] = ring_rec
 
 	_v5_rust_horizon_used = used_rust_any
+
+	# Finalize aggregate WP-070-Q hard-edge strata & forest-belt canopy metrics
+	var r_cnt: int = int(_last_hard_edge_stats.get("rock_split_count", 0))
+	var s_cnt: int = int(_last_hard_edge_stats.get("snow_smooth_count", 0))
+	_last_hard_edge_stats["mean_rock_split_angle_deg"] = (float(_last_hard_edge_stats.get("rock_split_angle_sum_deg", 0.0)) / float(r_cnt)) if r_cnt > 0 else 0.0
+	_last_hard_edge_stats["mean_snow_smooth_angle_deg"] = (float(_last_hard_edge_stats.get("snow_smooth_angle_sum_deg", 0.0)) / float(s_cnt)) if s_cnt > 0 else 0.0
+	var fb_tot: int = int(_last_forest_belt_stats.get("total_cluster_instances", 0))
+	_last_forest_belt_stats["mean_canopy_height_m"] = (float(_last_forest_belt_stats.get("canopy_height_sum_m", 0.0)) / float(fb_tot)) if fb_tot > 0 else 0.0
 
 	# Phase 2: Atomic swap! Mount ALL new rings BEFORE removing old rings -> 0 blank-frame flashes.
 	var old_nodes: Array[Node] = []
@@ -1591,7 +1760,11 @@ void fragment() {
 	float base_steep = 1.0 - smoothstep(0.54, 0.90, wn.y);
 	float alpine_rock_zone = smoothstep(85.0, 220.0, v_world_pos.y);
 	float shore_quiet = smoothstep(1.5, 10.0, v_world_pos.y);
-	float relief_scale = clamp(0.28 + base_steep * 0.62 + alpine_rock_zone * 0.38, 0.20, 1.15) * shore_quiet;
+	// WP-070-Q: World-coordinate shared strata phase across all 3 horizon rings + rock-cliff facet crispness
+	float strata_riser = seed_eval_strata_riser_mask(v_world_pos, 0.0, 3.2);
+	float snow_hint = v_vert_color.a * smoothstep(0.32, 0.68, wn.y);
+	float rock_facet_gate = clamp(1.0 - snow_hint * 1.15, 0.15, 1.0);
+	float relief_scale = clamp(0.28 + base_steep * 0.62 + alpine_rock_zone * 0.38 + strata_riser * 0.22, 0.20, 1.22) * shore_quiet * rock_facet_gate;
 	vec3 tangent_grad = crag_grad - wn * dot(crag_grad, wn);
 	vec3 n_shift = tangent_grad * (crag_normal_strength * 14.0 * relief_scale);
 	float shift_len = length(n_shift);
@@ -1600,14 +1773,14 @@ void fragment() {
 	}
 	vec3 perturbed_wn = normalize(wn - n_shift);
 
-	// Convert sRGB-authored vertex geological albedo to linear RGB (fixes chalky washout!)
+	// Convert sRGB-authored raw unbaked vertex geological albedo to linear RGB (ZERO distance fog baked!)
 	vec3 raw_vert_srgb = v_vert_color.rgb;
 	if (dot(raw_vert_srgb, vec3(1.0)) < 0.005) {
 		raw_vert_srgb = vec3(0.42, 0.46, 0.38);
 	}
 	vec3 base_albedo = seed_srgb_to_linear(raw_vert_srgb);
 
-	// Multi-scale granite/slate crag tonal breakup & macro forest mottling in linear space
+	// Multi-scale granite/slate crag tonal breakup & macro forest-belt canopy mottling in linear space
 	vec2 rot_p = vec2(
 		v_world_pos.x * 0.81915 - v_world_pos.z * 0.57358,
 		v_world_pos.x * 0.57358 + v_world_pos.z * 0.81915
@@ -1617,6 +1790,7 @@ void fragment() {
 	float crag_fine = h_vnoise(v_world_pos.xz * 0.068 + rot_p * 0.019);
 	float crag_mix = clamp(crag_coarse * 0.45 + crag_mid * 0.35 + crag_fine * 0.20, 0.0, 1.0);
 	float macro_var = h_vnoise(v_world_pos.xz * 0.016) * 0.60 + h_vnoise(rot_p * 0.048) * 0.40;
+	float canopy_clump = h_vnoise(v_world_pos.xz * 0.042 + vec2(11.7, -5.3)) * 0.65 + h_vnoise(rot_p * 0.115) * 0.35;
 
 	float steep_w = 1.0 - smoothstep(0.52, 0.86, perturbed_wn.y);
 	vec3 slate_dark = seed_srgb_to_linear(vec3(0.34, 0.37, 0.42));
@@ -1624,7 +1798,8 @@ void fragment() {
 	vec3 crag_rock = mix(slate_dark, granite_light, clamp(crag_mix * 0.55 + h_c * 0.45, 0.0, 1.0));
 
 	float rock_tint_w = steep_w * clamp(strata_contrast * 0.48, 0.0, 0.58) * smoothstep(90.0, 210.0, v_world_pos.y);
-	float facet_tone = mix(0.84, 1.14, clamp(h_c * 0.65 + crag_mix * 0.35, 0.0, 1.0));
+	float strata_ledge_tone = mix(1.0, 0.86, strata_riser * steep_w * clamp(strata_contrast, 0.0, 1.0));
+	float facet_tone = mix(0.84, 1.14, clamp(h_c * 0.65 + crag_mix * 0.35, 0.0, 1.0)) * strata_ledge_tone;
 	vec3 surf_col = mix(base_albedo, base_albedo * facet_tone, clamp(0.28 + steep_w * 0.52, 0.0, 0.85));
 	surf_col = mix(surf_col, crag_rock, rock_tint_w * 0.48);
 	surf_col *= mix(0.90, 1.10, macro_var);
@@ -1637,16 +1812,24 @@ void fragment() {
 		* smoothstep(0.38, 0.72, perturbed_wn.y);
 	float vert_snow = v_vert_color.a * smoothstep(0.28, 0.64, perturbed_wn.y);
 	float snow_mask = clamp(max(vert_snow, alt_snow), 0.0, 1.0);
+	// Smooth snow shading blends back toward geometric snow surface normal while cliffs keep crisp faceted normals
+	perturbed_wn = normalize(mix(perturbed_wn, wn, snow_mask * 0.68));
 	vec3 snow_albedo = seed_srgb_to_linear(vec3(0.90, 0.93, 0.97));
 	surf_col = mix(surf_col, snow_albedo, snow_mask * 0.84);
 
-	// Forested foothills mask & physical PBR roughness (rock 0.72-0.84, forest 0.78, snow 0.48-0.62)
+	// Continuous forest-belt canopy coverage (120-1400m & >1400m treeline breakup matching WP-070-N species palette)
 	float green_chroma = clamp((raw_vert_srgb.g - max(raw_vert_srgb.r, raw_vert_srgb.b)) * 4.5 + 0.35, 0.0, 1.0);
-	float forest_mask = smoothstep(6.0, 24.0, v_world_pos.y)
-		* (1.0 - smoothstep(145.0, 230.0, v_world_pos.y))
-		* smoothstep(0.56, 0.82, perturbed_wn.y)
+	float treeline_edge = 216.0 + (crag_coarse - 0.5) * 32.0;
+	float forest_mask = smoothstep(6.0, 22.0, v_world_pos.y)
+		* (1.0 - smoothstep(treeline_edge - 58.0, treeline_edge + 12.0, v_world_pos.y))
+		* smoothstep(0.54, 0.80, perturbed_wn.y)
 		* green_chroma
 		* (1.0 - snow_mask);
+	vec3 canopy_pine_lin = seed_srgb_to_linear(vec3(0.18, 0.36, 0.24));
+	vec3 canopy_beech_lin = seed_srgb_to_linear(vec3(0.24, 0.48, 0.24));
+	vec3 forest_canopy_col = mix(canopy_pine_lin, canopy_beech_lin, clamp(canopy_clump * 0.55 + (1.0 - smoothstep(20.0, 110.0, v_world_pos.y)) * 0.35, 0.0, 1.0));
+	float canopy_cluster_w = forest_mask * smoothstep(0.28, 0.72, canopy_clump) * smoothstep(95.0, 240.0, cam_dist);
+	surf_col = mix(surf_col, forest_canopy_col * mix(0.82, 1.14, canopy_clump), canopy_cluster_w * 0.42);
 	float rock_rough = mix(0.84, 0.72, clamp(h_c * 0.60 + crag_mix * 0.40, 0.0, 1.0));
 	float snow_rough = mix(0.48, 0.62, crag_mid);
 	float surf_rough = mix(rock_rough, 0.78, forest_mask);
@@ -1702,11 +1885,11 @@ void fragment() {
 
 	var mat: ShaderMaterial = ShaderMaterial.new()
 	mat.shader = sh
-	mat.set_shader_parameter("aerial_fog_enabled", true)
+	mat.set_shader_parameter("aerial_fog_enabled", not _single_pass_compositor_active)
 	mat.set_shader_parameter("aerial_beta0", 0.00040)
 	mat.set_shader_parameter("aerial_scale_height_m", 300.0)
 	mat.set_shader_parameter("aerial_near_start_m", 180.0)
-	mat.set_shader_parameter("aerial_sun_dir", Vector3(0.35, 0.80, 0.48).normalized())
+	mat.set_shader_parameter("aerial_sun_dir", _last_sun_dir)
 	mat.set_shader_parameter("aerial_air_color", Vector3(0.62, 0.74, 0.88))
 	mat.set_shader_parameter("aerial_sun_inscatter_color", Vector3(0.98, 0.86, 0.68))
 	mat.set_shader_parameter("daylight_factor", 1.0)
@@ -1715,6 +1898,94 @@ void fragment() {
 	mat.set_shader_parameter("strata_contrast", 0.85)
 	mat.set_shader_parameter("crag_normal_strength", 0.42)
 	_v5_aerial_material = mat
+
+
+func _ensure_v07_forest_belt_resources() -> void:
+	if _forest_belt_material == null:
+		var fsh := Shader.new()
+		fsh.code = """shader_type spatial;
+render_mode cull_back, depth_draw_opaque, blend_mix;
+
+#include "res://shaders/seed_horizon_aerial.gdshaderinc"
+
+uniform float daylight_factor : hint_range(0.0, 1.0) = 1.0;
+uniform vec3 night_sky_color : source_color = vec3(0.045, 0.068, 0.125);
+
+varying vec3 v_world_pos;
+varying vec3 v_world_normal;
+varying vec4 v_vert_color;
+
+void vertex() {
+	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	v_vert_color = COLOR;
+}
+
+void fragment() {
+	vec3 base_lin = seed_srgb_to_linear(max(v_vert_color.rgb, vec3(0.04)));
+	float crown_grad = clamp(v_world_normal.y * 0.5 + 0.5, 0.0, 1.0);
+	vec3 shaded = base_lin * mix(0.76, 1.12, crown_grad);
+	float t_out = 1.0;
+	FOG = seed_eval_aerial_fog_output(
+		CAMERA_POSITION_WORLD,
+		v_world_pos,
+		clamp(daylight_factor, 0.0, 1.0),
+		night_sky_color,
+		t_out
+	);
+	ALBEDO = clamp(shaded, vec3(0.01), vec3(0.92));
+	ROUGHNESS = 0.78;
+	METALLIC = 0.0;
+	SPECULAR = 0.30;
+}
+"""
+		_forest_belt_shader = fsh
+		var fmat := ShaderMaterial.new()
+		fmat.shader = fsh
+		fmat.set_shader_parameter("aerial_fog_enabled", not _single_pass_compositor_active)
+		fmat.set_shader_parameter("aerial_beta0", 0.00040)
+		fmat.set_shader_parameter("aerial_scale_height_m", 300.0)
+		fmat.set_shader_parameter("aerial_near_start_m", 180.0)
+		fmat.set_shader_parameter("aerial_sun_dir", _last_sun_dir)
+		fmat.set_shader_parameter("aerial_air_color", Vector3(0.62, 0.74, 0.88))
+		fmat.set_shader_parameter("aerial_sun_inscatter_color", Vector3(0.98, 0.86, 0.68))
+		fmat.set_shader_parameter("daylight_factor", 1.0)
+		fmat.set_shader_parameter("night_sky_color", Vector3(0.045, 0.068, 0.125))
+		_forest_belt_material = fmat
+
+	if _forest_crown_mesh == null:
+		# Lightweight faceted conifer/canopy cluster crown (12 tris, base anchored at y=0, apex at y=1)
+		var v_pos := PackedVector3Array([
+			Vector3(0.0, 1.0, 0.0),
+			Vector3(0.55, 0.38, 0.0),
+			Vector3(0.0, 0.38, 0.55),
+			Vector3(-0.55, 0.38, 0.0),
+			Vector3(0.0, 0.38, -0.55),
+			Vector3(0.75, 0.0, 0.0),
+			Vector3(0.0, 0.0, 0.75),
+			Vector3(-0.75, 0.0, 0.0),
+			Vector3(0.0, 0.0, -0.75),
+		])
+		var v_idx := PackedInt32Array([
+			0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 1,
+			1, 5, 6, 1, 6, 2, 2, 6, 7, 2, 7, 3,
+			3, 7, 8, 3, 8, 4, 4, 8, 5, 4, 5, 1,
+		])
+		var v_nrm := PackedVector3Array()
+		v_nrm.resize(v_pos.size())
+		v_nrm[0] = Vector3.UP
+		for i: int in range(1, v_pos.size()):
+			var p: Vector3 = v_pos[i]
+			v_nrm[i] = Vector3(p.x, 0.55, p.z).normalized()
+		var arr: Array = []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = v_pos
+		arr[Mesh.ARRAY_NORMAL] = v_nrm
+		arr[Mesh.ARRAY_INDEX] = v_idx
+		var cm := ArrayMesh.new()
+		cm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		cm.surface_set_material(0, _forest_belt_material)
+		_forest_crown_mesh = cm
 
 
 # ------------------------------------------------------------------------------
@@ -2914,6 +3185,16 @@ func _instantiate_v5_ring_off_tree(
 	var colors: PackedColorArray = mesh_data.get("colors", PackedColorArray()) as PackedColorArray
 	var indices: PackedInt32Array = mesh_data.get("indices", PackedInt32Array()) as PackedInt32Array
 
+	# WP-070-Q: Split normals on exposed rock strata cliffs & sharp ridge scarps while preserving
+	# continuous smooth normals on snowfields, scree aprons, and gentle valley slopes
+	# (0 extra triangles, 0 vertex position shift -> preserves <= 120k budget & P95 <= 2.0 px!).
+	if not positions.is_empty() and not indices.is_empty():
+		var split_res: Dictionary = _apply_v07_hard_edge_strata_normals(positions, normals, colors, indices, ax, az, ridx)
+		positions = split_res["positions"] as PackedVector3Array
+		normals = split_res["normals"] as PackedVector3Array
+		colors = split_res["colors"] as PackedColorArray
+		indices = split_res["indices"] as PackedInt32Array
+
 	var terrain_inst: MeshInstance3D = MeshInstance3D.new()
 	terrain_inst.name = "TerrainSkirtMesh"
 	terrain_inst.set_meta("relief_category", "horizon")
@@ -2931,6 +3212,15 @@ func _instantiate_v5_ring_off_tree(
 		terrain_inst.mesh = amesh
 	terrain_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ring_node.add_child(terrain_inst)
+
+	# WP-070-Q: Mid-distance forest-belt canopy coverage (120-1400 m) matching WP-070-N CanopyPatch.
+	# Mounted as GPU-instanced MultiMeshInstance3D inside Ring 1 & Ring 2 (zero physics, zero extra
+	# MeshInstance3D draw calls, strictly outside city cutouts and L18/L20 sightline corridors).
+	var forest_belt_inst: MultiMeshInstance3D = null
+	if ridx <= 2 and not positions.is_empty():
+		forest_belt_inst = _build_v07_ring_forest_belt_multimesh(positions, normals, colors, ax, az, ridx)
+		if forest_belt_inst != null:
+			ring_node.add_child(forest_belt_inst)
 
 	var w_positions: PackedVector3Array = mesh_data.get("water_positions", PackedVector3Array()) as PackedVector3Array
 	var w_normals: PackedVector3Array = mesh_data.get("water_normals", PackedVector3Array()) as PackedVector3Array
@@ -2959,6 +3249,7 @@ func _instantiate_v5_ring_off_tree(
 		"node": ring_node,
 		"terrain_mesh_inst": terrain_inst,
 		"water_mesh_inst": water_inst,
+		"forest_belt_inst": forest_belt_inst,
 		"anchor_xz": Vector2(center_x, center_z),
 		"inner_radius_m": eff_inner_m,
 		"effective_hole_m": maxf(0.0, eff_inner_m - overlap_m),
@@ -3217,9 +3508,13 @@ func _compute_v5_geological_color(
 		7:
 			rock_col = Color(0.52, 0.49, 0.43, 0.0)  # CoastalCliff
 
-	# Forested highland conifer / upland turf color
+	# Forested highland conifer / upland turf color harmonized with WP-070-N CanopyPatch species palette
 	var patch_n: float = _v5_vnoise(wx, wz, 140.0, _world_seed + 503) * 0.5 + 0.5
-	var forest_col: Color = Color(0.18, 0.30, 0.16, 0.0).lerp(Color(0.28, 0.40, 0.20, 0.0), patch_n)
+	var cp_match: Dictionary = _sample_v07_canopy_patch_at(wx, wz, y, slope_grad)
+	var forest_col: Color = Color(0.18, 0.36, 0.24, 0.0).lerp(Color(0.24, 0.44, 0.24, 0.0), patch_n)
+	if bool(cp_match.get("active", false)):
+		var sp_col: Color = cp_match["foliage_color"] as Color
+		forest_col = forest_col.lerp(sp_col, clampf(float(cp_match["density"]) * 0.72, 0.0, 0.85))
 	var rock_w: float = _v5_smootherstep(0.34, 0.78, slope_grad)
 	if y > 135.0:
 		rock_w = maxf(rock_w, _v5_smootherstep(135.0, 235.0, y))
@@ -3275,25 +3570,31 @@ func _sample_v5_orography_point(wx: float, wz: float) -> Dictionary:
 			var gauss: float = exp(-u * u)
 			var amp: float = float(sp["amp"])
 			var rl: float = _v5_ridged(wx, wz, float(sp["lam"]), _world_seed + int(sp["salt"]) * 31, 3)
+			var pts_arr: PackedVector3Array = sp["pts"] as PackedVector3Array
+			var st_dx: float = pts_arr[pts_arr.size() - 1].x - pts_arr[0].x
+			var st_dz: float = pts_arr[pts_arr.size() - 1].z - pts_arr[0].z
+			var r_dir: float = _v5_directional_ridged(wx, wz, st_dx, st_dz, float(sp["lam"]) * 0.85, _world_seed + int(sp["salt"]) * 53)
+			var r_mix: float = clampf(maxf(rl * 0.62 + r_dir * 0.42, rl * 0.90), 0.0, 1.0)
 			var y_rat: float = clampf(y_interp / maxf(amp, 1.0), 0.65, 1.25)
-			var crest: float = amp * y_rat * gauss * (0.68 + 0.32 * rl)
+			var crest: float = amp * y_rat * gauss * (0.68 + 0.32 * r_mix)
 			spine_h = _v5_smooth_max(spine_h, crest, 36.0)
 			if gauss > best_env and gauss > 0.28:
 				best_env = gauss
 				dom_lith = int(sp["lith"])
 
-		# Glacial cirque / valley carving between mountain massifs (sharpens >= 4 deg prominence)
+		# Glacial cirque / valley carving (`V_river`) between mountain massifs (sharpens >= 4 deg prominence)
 		var rx: float = wx * 0.7986355 - wz * 0.6018150
 		var rz: float = wx * 0.6018150 + wz * 0.7986355
 		var r_cirque: float = _v5_ridged(rx, rz, 320.0, _world_seed + 77, 3)
 		var sm: float = _v5_citadel_saddle_mask(wx, wz)
+		var v_river: float = _v5_valley_incision(wx, wz) * (1.0 - sm)
 
 		if wz < -1340.0 and sm > 1e-4:
 			spine_h *= (1.0 - sm * 0.94)
 			var saddle_h: float = 108.0 + 26.0 * r_hills
 			h = lerpf(h, saddle_h, sm * 0.88)
 
-		h += spine_h * land_w - (1.0 - r_cirque) * 26.0 * north_c * land_w * (1.0 - sm)
+		h += spine_h * land_w - ((1.0 - r_cirque) * 26.0 * north_c + v_river * 0.28) * land_w * (1.0 - sm)
 
 		# Guarantee deliberate < 150 m low mist saddle directly behind L18/L20
 		if wz < -1340.0 and sm > 0.45:
@@ -3473,3 +3774,490 @@ func _heap_pop(heap: PackedInt32Array, errs: PackedFloat32Array) -> int:
 		heap[best] = tmp
 		idx = best
 	return top
+
+
+# ==============================================================================
+# v0.7.0 Hard-Edge Strata Normal Splitting & WP-070-N Forest-Belt Canopy Helpers
+# ==============================================================================
+
+func _shader_has_uniform(sh: Shader, uname: String) -> bool:
+	if sh == null:
+		return false
+	for u_v: Variant in sh.get_shader_uniform_list():
+		if u_v is Dictionary and str((u_v as Dictionary).get("name", "")) == uname:
+			return true
+	return false
+
+
+func _v5_directional_ridged(x: float, z: float, strike_x: float, strike_z: float, lam: float, seed_v: int) -> float:
+	var slen: float = sqrt(strike_x * strike_x + strike_z * strike_z)
+	var tx: float = (strike_x / slen) if slen > 1e-5 else 1.0
+	var tz: float = (strike_z / slen) if slen > 1e-5 else 0.0
+	var along: float = (x * tx + z * tz) * 0.64
+	var cross: float = (-x * tz + z * tx) * 1.24
+	return _v5_ridged(along, cross, lam, seed_v, 3)
+
+
+func _v5_valley_incision(wx: float, wz: float) -> float:
+	var carve: float = 0.0
+	# Inter-massif glacial pass between NW Sovereign Peak and North Crown Peak
+	var d_col: float = absf(wx - (-805.0 + (wz + 2780.0) * 0.10))
+	if wz < -2000.0 and wz > -3650.0 and d_col < 480.0:
+		var u_c: float = d_col / 210.0
+		var z_env: float = _v5_smootherstep(-2000.0, -2380.0, wz) * (1.0 - _v5_smootherstep(-3200.0, -3650.0, wz))
+		carve = maxf(carve, 96.0 * exp(-u_c * u_c) * z_env)
+	# Mid-north alpine couloir
+	var d_mid: float = absf(wx - (-95.0))
+	if wz < -1950.0 and wz > -3350.0 and d_mid < 340.0:
+		var u_m: float = d_mid / 150.0
+		var z_env_m: float = _v5_smootherstep(-1950.0, -2250.0, wz) * (1.0 - _v5_smootherstep(-3050.0, -3350.0, wz))
+		carve = maxf(carve, 52.0 * exp(-u_m * u_m) * z_env_m)
+	return carve
+
+
+func _apply_v07_hard_edge_strata_normals(
+	positions: PackedVector3Array,
+	normals: PackedVector3Array,
+	colors: PackedColorArray,
+	indices: PackedInt32Array,
+	ax: float,
+	az: float,
+	ridx: int
+) -> Dictionary:
+	var out_pos: PackedVector3Array = positions.duplicate()
+	var out_nrm: PackedVector3Array = normals.duplicate()
+	var out_col: PackedColorArray = colors.duplicate()
+	var out_idx: PackedInt32Array = indices.duplicate()
+
+	var n_verts: int = out_pos.size()
+	var has_nrm: bool = out_nrm.size() == n_verts
+	var has_col: bool = out_col.size() == n_verts
+	if not has_nrm or not has_col or out_idx.size() < 3:
+		return {"positions": out_pos, "normals": out_nrm, "colors": out_col, "indices": out_idx}
+
+	var hard_rock_tris: int = 0
+	var smooth_snow_tris: int = 0
+	var smooth_other_tris: int = 0
+	var split_verts_added: int = 0
+	var rock_angle_sum_deg: float = 0.0
+	var rock_angle_cnt: int = 0
+	var snow_angle_sum_deg: float = 0.0
+	var snow_angle_cnt: int = 0
+
+	var tri_n: int = out_idx.size()
+	var ti: int = 0
+	while ti + 2 < tri_n:
+		var i0: int = out_idx[ti]
+		var i1: int = out_idx[ti + 1]
+		var i2: int = out_idx[ti + 2]
+		var p0: Vector3 = out_pos[i0]
+		var p1: Vector3 = out_pos[i1]
+		var p2: Vector3 = out_pos[i2]
+		var raw_fn: Vector3 = (p2 - p0).cross(p1 - p0)
+		var fn_len_sq: float = raw_fn.length_squared()
+		if fn_len_sq <= 1e-8:
+			ti += 3
+			continue
+		var fn: Vector3 = raw_fn / sqrt(fn_len_sq)
+		if fn.y < 0.0:
+			fn = -fn
+
+		var avg_y: float = (p0.y + p1.y + p2.y) * (1.0 / 3.0)
+		var c0: Color = out_col[i0]
+		var c1: Color = out_col[i1]
+		var c2: Color = out_col[i2]
+		var avg_snow: float = (c0.a + c1.a + c2.a) * (1.0 / 3.0)
+		var n0: Vector3 = out_nrm[i0]
+		var n1: Vector3 = out_nrm[i1]
+		var n2: Vector3 = out_nrm[i2]
+		var avg_dot: float = clampf((fn.dot(n0) + fn.dot(n1) + fn.dot(n2)) * (1.0 / 3.0), -1.0, 1.0)
+		var dev_deg: float = rad_to_deg(acos(clampf(avg_dot, -1.0, 1.0)))
+
+		# Smooth snowfields, coastal beaches, and low-curvature meadow/scree keep shared smooth normals
+		if avg_snow >= 0.42:
+			smooth_snow_tris += 1
+			snow_angle_sum_deg += dev_deg
+			snow_angle_cnt += 1
+			ti += 3
+			continue
+
+		if avg_y <= 3.5 or (fn.y >= 0.88 and avg_dot >= 0.975):
+			smooth_other_tris += 1
+			ti += 3
+			continue
+
+		# Exposed bedrock cliff / strata fault / sharp ridge crest -> split normals for crisp voxel-strata edges!
+		var is_steep_rock: bool = fn.y < 0.80
+		var is_ridge_crease: bool = avg_dot < 0.965 and avg_y > 18.0
+		var is_high_crag: bool = avg_y >= 165.0 and fn.y < 0.88
+		if is_steep_rock or is_ridge_crease or is_high_crag:
+			# World-locked strata bench check (shared across all 3 rings)
+			var cx_w: float = ax + (p0.x + p1.x + p2.x) * (1.0 / 3.0)
+			var cz_w: float = az + (p0.z + p1.z + p2.z) * (1.0 / 3.0)
+			var strata_q: float = (avg_y - (0.028 * cx_w + 0.018 * cz_w)) / 3.2
+			var strata_frac: float = strata_q - floor(strata_q)
+			var facet_blend: float = 1.0 if (fn.y < 0.72 or dev_deg >= 14.0 or strata_frac > 0.65) else 0.86
+
+			var base_v: int = out_pos.size()
+			out_pos.append(p0)
+			out_pos.append(p1)
+			out_pos.append(p2)
+			out_nrm.append(n0.lerp(fn, facet_blend).normalized())
+			out_nrm.append(n1.lerp(fn, facet_blend).normalized())
+			out_nrm.append(n2.lerp(fn, facet_blend).normalized())
+			out_col.append(c0)
+			out_col.append(c1)
+			out_col.append(c2)
+			out_idx[ti] = base_v
+			out_idx[ti + 1] = base_v + 1
+			out_idx[ti + 2] = base_v + 2
+
+			hard_rock_tris += 1
+			split_verts_added += 3
+			rock_angle_sum_deg += dev_deg
+			rock_angle_cnt += 1
+		else:
+			smooth_other_tris += 1
+		ti += 3
+
+	_last_hard_edge_stats["hard_edge_rock_triangles"] = int(_last_hard_edge_stats.get("hard_edge_rock_triangles", 0)) + hard_rock_tris
+	_last_hard_edge_stats["smooth_snow_triangles"] = int(_last_hard_edge_stats.get("smooth_snow_triangles", 0)) + smooth_snow_tris
+	_last_hard_edge_stats["smooth_scree_meadow_triangles"] = int(_last_hard_edge_stats.get("smooth_scree_meadow_triangles", 0)) + smooth_other_tris
+	_last_hard_edge_stats["split_vertices_added"] = int(_last_hard_edge_stats.get("split_vertices_added", 0)) + split_verts_added
+	_last_hard_edge_stats["rock_split_angle_sum_deg"] = float(_last_hard_edge_stats.get("rock_split_angle_sum_deg", 0.0)) + rock_angle_sum_deg
+	_last_hard_edge_stats["rock_split_count"] = int(_last_hard_edge_stats.get("rock_split_count", 0)) + rock_angle_cnt
+	_last_hard_edge_stats["snow_smooth_angle_sum_deg"] = float(_last_hard_edge_stats.get("snow_smooth_angle_sum_deg", 0.0)) + snow_angle_sum_deg
+	_last_hard_edge_stats["snow_smooth_count"] = int(_last_hard_edge_stats.get("snow_smooth_count", 0)) + snow_angle_cnt
+	var by_ring: Dictionary = _last_hard_edge_stats.get("by_ring", {}) as Dictionary
+	by_ring["ring_%d" % ridx] = {
+		"hard_edge_rock_triangles": hard_rock_tris,
+		"smooth_snow_triangles": smooth_snow_tris,
+		"smooth_scree_meadow_triangles": smooth_other_tris,
+		"split_vertices_added": split_verts_added,
+		"triangle_count": out_idx.size() / 3,
+	}
+	_last_hard_edge_stats["by_ring"] = by_ring
+
+	return {
+		"positions": out_pos,
+		"normals": out_nrm,
+		"colors": out_col,
+		"indices": out_idx,
+	}
+
+
+func _stable_species_code_v07(species_id: String) -> int:
+	var clean: String = species_id.strip_edges()
+	var h: int = 2166136261
+	for i: int in range(clean.length()):
+		h = int(((h ^ clean.unicode_at(i)) * 16777619) & 0x7FFFFFFF)
+	return h if h != 0 else 1
+
+
+func _canonical_species_foliage_color(species_id: String) -> Color:
+	var low: String = species_id.to_lower()
+	if low.contains("snow") or low.contains("rime") or low.contains("larch") or low.contains("fir"):
+		return Color(0.22, 0.38, 0.32, 1.0)
+	if low.contains("pine") or low.contains("cypress"):
+		return Color(0.18, 0.36, 0.24, 1.0)
+	if low.contains("birch") or low.contains("beech") or low.contains("oak"):
+		return Color(0.24, 0.48, 0.24, 1.0)
+	if low.contains("willow") or low.contains("fern") or low.contains("reed"):
+		return Color(0.28, 0.54, 0.30, 1.0)
+	return Color(0.20, 0.38, 0.24, 1.0)
+
+
+func _normalize_canopy_patch_dict(raw: Dictionary) -> Dictionary:
+	var b_v: Variant = raw.get("bounds_xz", raw.get("bounds", null))
+	var min_x: float = 0.0
+	var min_z: float = 0.0
+	var max_x: float = 0.0
+	var max_z: float = 0.0
+	if b_v is Array and (b_v as Array).size() >= 4:
+		var ba: Array = b_v as Array
+		min_x = float(ba[0])
+		min_z = float(ba[1])
+		max_x = float(ba[2])
+		max_z = float(ba[3])
+	elif b_v is Dictionary:
+		var bd: Dictionary = b_v as Dictionary
+		min_x = float(bd.get("min_x", bd.get("min_x_m", 0.0)))
+		min_z = float(bd.get("min_z", bd.get("min_z_m", 0.0)))
+		max_x = float(bd.get("max_x", bd.get("max_x_m", 0.0)))
+		max_z = float(bd.get("max_z", bd.get("max_z_m", 0.0)))
+	else:
+		return {}
+	if max_x <= min_x or max_z <= min_z:
+		return {}
+
+	var species_id: String = str(raw.get("species_id", "c10_alp_cliff_welcome_pine"))
+	var dom_sp: int = int(raw.get("dominant_species", _stable_species_code_v07(species_id)))
+	if dom_sp == 0:
+		dom_sp = _stable_species_code_v07(species_id)
+	var col_v: Variant = raw.get("foliage_color", null)
+	var fcol: Color = col_v as Color if col_v is Color else _canonical_species_foliage_color(species_id)
+	return {
+		"id": str(raw.get("id", "canopy_patch_%d" % _canopy_patches.size())),
+		"bounds_xz": [min_x, min_z, max_x, max_z],
+		"density": clampf(float(raw.get("density", 0.68)), 0.0, 1.0),
+		"canopy_height_m": clampf(float(raw.get("canopy_height_m", 9.2)), 1.5, 22.0),
+		"dominant_species": dom_sp,
+		"species_id": species_id,
+		"age_variance": clampf(float(raw.get("age_variance", 0.34)), 0.0, 1.0),
+		"foliage_color": fcol,
+	}
+
+
+func _build_v07_canopy_patches(plan_dict: Dictionary, options: Dictionary) -> void:
+	_canopy_patches.clear()
+	var explicit_v: Variant = options.get("canopy_patches", null)
+	if explicit_v is Array and not (explicit_v as Array).is_empty():
+		set_canopy_patches(explicit_v as Array)
+		return
+
+	# 1. Import authoritative habitatZones from capital_relief_v05.json
+	var hz_v: Variant = plan_dict.get("habitatZones", [])
+	if hz_v is Array:
+		for z_v: Variant in (hz_v as Array):
+			if not (z_v is Dictionary):
+				continue
+			var zd: Dictionary = z_v as Dictionary
+			var poly_v: Variant = zd.get("polygonXZ", [])
+			if not (poly_v is Array) or (poly_v as Array).size() < 3:
+				continue
+			var mn_x: float = INF
+			var mn_z: float = INF
+			var mx_x: float = -INF
+			var mx_z: float = -INF
+			for pt_v: Variant in (poly_v as Array):
+				if pt_v is Array and (pt_v as Array).size() >= 2:
+					var px: float = float((pt_v as Array)[0])
+					var pz: float = float((pt_v as Array)[1])
+					mn_x = minf(mn_x, px)
+					mn_z = minf(mn_z, pz)
+					mx_x = maxf(mx_x, px)
+					mx_z = maxf(mx_z, pz)
+			var sp_pool: Dictionary = zd.get("speciesPool", {}) as Dictionary
+			var trees: Array = sp_pool.get("canopyTrees", []) as Array
+			var sp_id: String = str(trees[0]) if not trees.is_empty() else "c10_alp_cliff_welcome_pine"
+			var norm: Dictionary = _normalize_canopy_patch_dict({
+				"id": str(zd.get("id", "plan_habitat")),
+				"bounds_xz": [mn_x, mn_z, mx_x, mx_z],
+				"density": float(zd.get("canopyCoverageTarget", 0.66)),
+				"canopy_height_m": 9.4,
+				"species_id": sp_id,
+				"age_variance": 0.36,
+			})
+			if not norm.is_empty():
+				_canopy_patches.append(norm)
+
+	# 2. Regional mid-distance forest belts spanning 120-1400 m (coastal headlands, flanks, northern foothills)
+	var regional_belts: Array[Dictionary] = [
+		{
+			"id": "belt_west_harbor_headland",
+			"bounds_xz": [-1280.0, -980.0, -480.0, -80.0],
+			"density": 0.72,
+			"canopy_height_m": 9.8,
+			"species_id": "c10_alp_cliff_welcome_pine",
+			"age_variance": 0.34,
+		},
+		{
+			"id": "belt_mid_west_ridge_forest",
+			"bounds_xz": [-1450.0, -1820.0, -460.0, -820.0],
+			"density": 0.76,
+			"canopy_height_m": 10.4,
+			"species_id": "c10_alp_twin_trunk_black_pine",
+			"age_variance": 0.38,
+		},
+		{
+			"id": "belt_east_harbor_promontory",
+			"bounds_xz": [660.0, -1480.0, 1460.0, -240.0],
+			"density": 0.70,
+			"canopy_height_m": 9.6,
+			"species_id": "c10_alp_cliff_welcome_pine",
+			"age_variance": 0.32,
+		},
+		{
+			"id": "belt_north_foothills_timberline",
+			"bounds_xz": [-980.0, -2100.0, 920.0, -1340.0],
+			"density": 0.64,
+			"canopy_height_m": 8.4,
+			"species_id": "c10_alp_twin_trunk_black_pine",
+			"age_variance": 0.42,
+		},
+		{
+			"id": "belt_valley_beech_groves",
+			"bounds_xz": [-620.0, -1360.0, 420.0, -560.0],
+			"density": 0.62,
+			"canopy_height_m": 11.0,
+			"species_id": "c10_bir_mossy_old_beech_tree",
+			"age_variance": 0.35,
+		},
+	]
+	for rb: Dictionary in regional_belts:
+		var norm_rb: Dictionary = _normalize_canopy_patch_dict(rb)
+		if not norm_rb.is_empty():
+			_canopy_patches.append(norm_rb)
+
+
+func _sample_v07_canopy_patch_at(wx: float, wz: float, y: float, slope_grad: float) -> Dictionary:
+	if y < 6.0 or y > 228.0 or slope_grad > 0.72:
+		return {"active": false, "density": 0.0, "canopy_height_m": 0.0, "dominant_species": 0}
+	var best_p: Dictionary = {}
+	var best_d: float = 0.0
+	for p: Dictionary in _canopy_patches:
+		var b: Array = p["bounds_xz"] as Array
+		if wx >= float(b[0]) and wx <= float(b[2]) and wz >= float(b[1]) and wz <= float(b[3]):
+			var dens: float = float(p["density"])
+			if dens > best_d:
+				best_d = dens
+				best_p = p
+	if best_p.is_empty():
+		return {"active": false, "density": 0.0, "canopy_height_m": 0.0, "dominant_species": 0}
+	var treeline_fade: float = 1.0 - _v5_smootherstep(168.0, 224.0, y)
+	var slope_fade: float = 1.0 - _v5_smootherstep(0.42, 0.72, slope_grad)
+	var eff_dens: float = clampf(best_d * treeline_fade * slope_fade, 0.0, 0.92)
+	return {
+		"active": eff_dens >= 0.08,
+		"density": eff_dens,
+		"canopy_height_m": float(best_p["canopy_height_m"]) * lerpf(0.60, 1.0, treeline_fade),
+		"dominant_species": int(best_p["dominant_species"]),
+		"age_variance": float(best_p["age_variance"]),
+		"foliage_color": best_p["foliage_color"],
+	}
+
+
+func _build_v07_ring_forest_belt_multimesh(
+	positions: PackedVector3Array,
+	normals: PackedVector3Array,
+	colors: PackedColorArray,
+	ax: float,
+	az: float,
+	ridx: int
+) -> MultiMeshInstance3D:
+	_ensure_v07_forest_belt_resources()
+	if _forest_crown_mesh == null or _canopy_patches.is_empty():
+		return null
+
+	var max_instances: int = 320 if ridx == 1 else 420
+	var transforms: Array[Transform3D] = []
+	var inst_cols: PackedColorArray = PackedColorArray()
+	var n_verts: int = positions.size()
+	var stride: int = maxi(1, n_verts / (max_instances * 4))
+	var used_cells: Dictionary = {}
+	var cell_size_m: float = 24.0 if ridx == 1 else 44.0
+
+	var band_120_450: int = 0
+	var band_450_1400: int = 0
+	var h_sum: float = 0.0
+	var sp_seen: Dictionary = {}
+
+	var vi: int = 0
+	while vi < n_verts and transforms.size() < max_instances:
+		var lp: Vector3 = positions[vi]
+		var wx: float = ax + lp.x
+		var wz: float = az + lp.z
+		var wy: float = lp.y
+		if wy < 8.0 or wy > 218.0:
+			vi += stride
+			continue
+
+		var dist_cam: float = Vector2(wx - _last_camera_pos.x, wz - _last_camera_pos.z).length()
+		if dist_cam < 120.0 or dist_cam > 1400.0:
+			vi += stride
+			continue
+		if _point_in_city_cutout(wx, wz, 12.0):
+			vi += stride
+			continue
+
+		var nrm: Vector3 = normals[vi] if vi < normals.size() else Vector3.UP
+		if nrm.y < 0.62:
+			vi += stride
+			continue
+		var col_v: Color = colors[vi] if vi < colors.size() else Color.BLACK
+		if col_v.a >= 0.18:
+			vi += stride
+			continue
+
+		var slope_grad: float = sqrt(nrm.x * nrm.x + nrm.z * nrm.z) / maxf(nrm.y, 0.1)
+		var cp: Dictionary = _sample_v07_canopy_patch_at(wx, wz, wy, slope_grad)
+		if not bool(cp.get("active", false)):
+			vi += stride
+			continue
+
+		var gx: int = int(floor(wx / cell_size_m))
+		var gz: int = int(floor(wz / cell_size_m))
+		var ckey: int = _pack_vert_key(gx, gz)
+		if used_cells.has(ckey):
+			vi += stride
+			continue
+
+		var h_rand: float = _v5_hash2(gx, gz, _world_seed + 811)
+		if h_rand > float(cp["density"]):
+			vi += stride
+			continue
+
+		# Never allow forest-belt canopy clusters to intrude into protected L18/L20 sightline corridors
+		var can_h: float = float(cp["canopy_height_m"])
+		var age_v: float = float(cp["age_variance"])
+		var h_var: float = lerpf(1.0 - age_v * 0.35, 1.0 + age_v * 0.35, _v5_hash2(gx + 17, gz - 9, _world_seed + 919))
+		var final_h: float = clampf(can_h * h_var, 3.2, 16.0)
+		var safe_top: float = _enforce_v5_sightline_clearance(wx, wz, wy + final_h)
+		if safe_top < wy + final_h - 0.25:
+			vi += stride
+			continue
+
+		used_cells[ckey] = true
+		var radius_scale: float = (14.0 if dist_cam <= 450.0 else 26.0) * lerpf(0.82, 1.24, _v5_hash2(gx - 5, gz + 13, _world_seed + 971))
+		var yaw: float = _v5_hash2(gx + 3, gz + 7, _world_seed + 997) * TAU
+		var basis: Basis = Basis(Vector3.UP, yaw).scaled(Vector3(radius_scale, final_h, radius_scale))
+		transforms.append(Transform3D(basis, Vector3(lp.x, lp.y - 0.65, lp.z)))
+		var base_c: Color = cp["foliage_color"] as Color
+		var tone: float = lerpf(0.86, 1.14, h_rand)
+		inst_cols.append(Color(clampf(base_c.r * tone, 0.05, 0.92), clampf(base_c.g * tone, 0.08, 0.92), clampf(base_c.b * tone, 0.05, 0.92), 1.0))
+
+		if dist_cam <= 450.0:
+			band_120_450 += 1
+		else:
+			band_450_1400 += 1
+		h_sum += final_h
+		sp_seen[int(cp["dominant_species"])] = true
+		vi += stride
+
+	if transforms.is_empty():
+		return null
+
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = _forest_crown_mesh
+	mm.instance_count = transforms.size()
+	for i: int in range(transforms.size()):
+		mm.set_instance_transform(i, transforms[i])
+		mm.set_instance_color(i, inst_cols[i])
+
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "ForestBeltCanopyClusters"
+	mmi.set_meta("relief_category", "habitat")
+	mmi.set_meta("canopy_band_m", "120_450" if ridx == 1 else "450_1400")
+	mmi.multimesh = mm
+	mmi.material_override = _forest_belt_material
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	_last_forest_belt_stats["total_cluster_instances"] = int(_last_forest_belt_stats.get("total_cluster_instances", 0)) + transforms.size()
+	_last_forest_belt_stats["cluster_band_120_450_count"] = int(_last_forest_belt_stats.get("cluster_band_120_450_count", 0)) + band_120_450
+	_last_forest_belt_stats["belt_band_450_1400_count"] = int(_last_forest_belt_stats.get("belt_band_450_1400_count", 0)) + band_450_1400
+	_last_forest_belt_stats["canopy_height_sum_m"] = float(_last_forest_belt_stats.get("canopy_height_sum_m", 0.0)) + h_sum
+	var active_sp: Array = _last_forest_belt_stats.get("species_codes_active", []) as Array
+	for sc_k: Variant in sp_seen.keys():
+		if not active_sp.has(int(sc_k)):
+			active_sp.append(int(sc_k))
+	_last_forest_belt_stats["species_codes_active"] = active_sp
+	var by_ring: Dictionary = _last_forest_belt_stats.get("by_ring", {}) as Dictionary
+	by_ring["ring_%d" % ridx] = {
+		"instances": transforms.size(),
+		"band_120_450": band_120_450,
+		"band_450_1400": band_450_1400,
+	}
+	_last_forest_belt_stats["by_ring"] = by_ring
+	return mmi

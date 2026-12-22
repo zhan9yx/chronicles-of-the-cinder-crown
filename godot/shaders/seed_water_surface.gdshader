@@ -37,6 +37,14 @@ uniform sampler2D shoreline_foam_tex : filter_linear, repeat_disable;
 uniform float water_datum_y_m = 0.0;
 uniform float max_absorption_depth_m : hint_range(1.0, 24.0) = 6.5;
 
+// WP-070-R contour-clipped shoreline vertex attributes (`SeedShorelineMesh`):
+// UV2.x = bed_depth_m, UV2.y = signed_shore_distance_m,
+// COLOR.r = shore_foam_01, COLOR.g = pier_foam_01, COLOR.b = wetness_01, COLOR.a = shore_edge_fade_01
+uniform bool use_vertex_shoreline_data = false;
+uniform float shore_edge_alpha_min : hint_range(0.0, 1.0) = 0.24;
+uniform float shallow_refraction_boost : hint_range(0.0, 1.0) = 0.35;
+uniform float wetness_band_darken : hint_range(0.0, 0.8) = 0.28;
+
 // WP-060-Q tiered scene / planar reflections (0=Low, 1=Medium, 2=High, 3=Ultra)
 uniform sampler2D reflection_tex : hint_default_black, filter_linear_mipmap, repeat_disable;
 uniform bool has_planar_reflection_tex = false;
@@ -112,6 +120,9 @@ varying vec2 v_vel_xz;
 varying float v_phys_depth;
 varying float v_contact_foam;
 varying float v_interaction_foam;
+varying float v_vert_depth;
+varying float v_vert_shore_dist;
+varying vec4 v_vert_shore_attr;
 
 vec2 world_to_domain_uv(vec2 xz) {
 	vec2 safe_size = max(domain_size_xz, vec2(0.001));
@@ -348,6 +359,16 @@ void vertex() {
 		world_n = normalize(mix(world_n, stepped_n, voxel_normal_snap));
 	}
 
+	// WP-070-R: Calm wave vertical displacement smoothly right at the extracted shoreline contour
+	// (`v_vert_shore_dist -> 0`) so water kisses rocks/quays with zero floating wave lip or Z-fighting.
+	float vert_depth_m = max(UV2.x, 0.0);
+	float vert_shore_m = UV2.y;
+	if (use_vertex_shoreline_data) {
+		float shore_calm = smoothstep(0.0, 1.5, max(vert_shore_m, 0.0)) * clamp(COLOR.a * 0.65 + 0.35, 0.0, 1.0);
+		h_c *= shore_calm;
+		depth_c = max(vert_depth_m, 0.02);
+	}
+
 	VERTEX.y += h_c;
 	NORMAL = normalize((inverse(MODEL_MATRIX) * vec4(world_n, 0.0)).xyz);
 
@@ -357,6 +378,9 @@ void vertex() {
 	v_phys_depth = depth_c;
 	v_contact_foam = contact_c;
 	v_interaction_foam = interact_c;
+	v_vert_depth = vert_depth_m;
+	v_vert_shore_dist = vert_shore_m;
+	v_vert_shore_attr = COLOR;
 }
 
 void fragment() {
@@ -387,6 +411,15 @@ void fragment() {
 		frag_inflow_foam = clamp(s_frag.b, 0.0, 1.0);
 		frag_shore_ao = clamp(s_frag.a, 0.0, 1.0);
 	}
+	if (use_vertex_shoreline_data) {
+		// Combine exact sub-cell contour vertex depth/SDF with domain texture (eliminating coarse texel staircase)
+		float contour_w = 1.0 - smoothstep(0.0, max(shore_foam_distance_m * 3.5, 6.0), max(v_vert_shore_dist, 0.0));
+		frag_bathy_depth = use_bathymetry_domain ? mix(frag_bathy_depth, v_vert_depth, clamp(contour_w + 0.45, 0.0, 1.0)) : v_vert_depth;
+		frag_shore_dist = use_bathymetry_domain ? min(frag_shore_dist, v_vert_shore_dist) : v_vert_shore_dist;
+		frag_wet_mask = max(frag_wet_mask, clamp(v_vert_shore_attr.b, 0.0, 1.0));
+		frag_shore_tex_foam = max(frag_shore_tex_foam, clamp(v_vert_shore_attr.r, 0.0, 1.0));
+		frag_pier_tex_foam = max(frag_pier_tex_foam, clamp(v_vert_shore_attr.g, 0.0, 1.0));
+	}
 
 	// World-space micro-ripple normal perturbation (dual-octave flow-advected)
 	vec3 world_n = normalize(v_world_normal);
@@ -415,7 +448,7 @@ void fragment() {
 	float screen_thickness = max(scene_depth - water_frag_depth, 0.0);
 
 	// Authoritative optical water column depth: bathymetry depth combined with submerged geometry thickness
-	float optical_depth = use_bathymetry_domain
+	float optical_depth = (use_bathymetry_domain || use_vertex_shoreline_data)
 		? max(frag_bathy_depth, min(screen_thickness, max_absorption_depth_m))
 		: max(v_phys_depth, min(screen_thickness, 18.0));
 
@@ -444,8 +477,13 @@ void fragment() {
 	// Screen-space refracted bed color (active in Opt 2; softly stylized in Opt 1)
 	vec2 refract_uv = clamp(SCREEN_UV + view_n.xz * refraction_strength * (render_style == 1 ? 0.35 : 1.0), vec2(0.001), vec2(0.999));
 	vec3 refracted_scene = texture(screen_texture, refract_uv).rgb * refraction_tint;
-	float refract_weight = clamp((1.0 - effective_depth_blend) * (render_style == 1 ? 0.30 : 0.64), 0.0, 0.72);
+	float shallow_clear = use_vertex_shoreline_data ? (1.0 - smoothstep(0.0, 1.8, optical_depth)) * shallow_refraction_boost : 0.0;
+	float refract_weight = clamp((1.0 - effective_depth_blend) * (render_style == 1 ? 0.30 : 0.64) + shallow_clear, 0.0, 0.82);
 	vec3 absorbed_water = mix(volume_tint, refracted_scene * beer_transmittance, refract_weight);
+	if (use_vertex_shoreline_data) {
+		float wet_band_t = (1.0 - smoothstep(0.0, max(shore_foam_distance_m * 1.4, 1.0), max(frag_shore_dist, 0.0))) * clamp(v_vert_shore_attr.b, 0.0, 1.0);
+		absorbed_water *= mix(1.0, 1.0 - wetness_band_darken * 0.45, wet_band_t);
+	}
 
 	// Dual-layer caustics (strictly gated by daylight, shallow-to-mid depth & overhang shadow)
 	float caustic_raw = eval_dual_caustics(eval_xz, v_vel_xz, sim_time);
@@ -496,7 +534,7 @@ void fragment() {
 	float foam_noise = value_noise(eval_xz * 2.35 - v_vel_xz * sim_time * 0.8 + vec2(sim_time * 0.4, -sim_time * 0.35));
 	float depth_shore_prox = 1.0 - smoothstep(0.0, max(shore_foam_depth_m, 0.05), min(frag_bathy_depth, max(screen_thickness, 0.05)));
 	float sdf_shore_foam = 0.0;
-	if (use_bathymetry_domain && frag_wet_mask > 0.05) {
+	if ((use_bathymetry_domain || use_vertex_shoreline_data) && frag_wet_mask > 0.05) {
 		float dist_prox = 1.0 - smoothstep(0.0, max(shore_foam_distance_m, 0.25), max(frag_shore_dist, 0.0));
 		float lap_wave = 0.5 + 0.5 * sin(frag_shore_dist * 4.4 - sim_time * 2.5 + foam_noise * 2.6);
 		sdf_shore_foam = dist_prox * (0.48 + 0.52 * lap_wave) * smoothstep(0.20, 0.72, foam_noise + dist_prox * 0.45);
@@ -525,7 +563,13 @@ void fragment() {
 	ROUGHNESS = clamp(mix(render_style == 1 ? 0.14 : 0.05, 0.44, final_foam), 0.04, 0.65);
 	METALLIC = 0.0;
 	SPECULAR = clamp(mix(mix(0.24, 0.88, day), 0.25, final_foam), 0.12, 0.92);
-	ALPHA = clamp(mix(0.64, 0.96, max(effective_depth_blend, fresnel)) + final_foam * 0.22, 0.52, 0.98);
+	float base_alpha = clamp(mix(0.64, 0.96, max(effective_depth_blend, fresnel)) + final_foam * 0.22, 0.52, 0.98);
+	if (use_vertex_shoreline_data) {
+		float contour_fade = smoothstep(0.0, 0.35, optical_depth) * mix(0.65, 1.0, clamp(v_vert_shore_attr.a, 0.0, 1.0));
+		ALPHA = clamp(mix(shore_edge_alpha_min, base_alpha, contour_fade) + final_foam * 0.32, shore_edge_alpha_min, 0.98);
+	} else {
+		ALPHA = base_alpha;
+	}
 
 	float aerial_t = 1.0;
 	FOG = seed_eval_aerial_fog_output(CAMERA_POSITION_WORLD, v_world_pos, day, sky_night_reflect, aerial_t);

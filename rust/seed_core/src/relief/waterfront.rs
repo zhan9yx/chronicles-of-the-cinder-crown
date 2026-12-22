@@ -24,7 +24,7 @@
 //!     grade strictly `<= 15%`, staircase landings on steeper pedestrian climbs) together with
 //!     the harbor waterfront domain.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use serde::{Deserialize, Serialize};
 
@@ -38,11 +38,16 @@ use crate::relief::composition_spec::{
     CompositionSpec, DepthProfileSample, QuaySpec, WaterReflectionFoamSpec, WaterfrontBridgeSpec,
     WaterfrontDomainSpec,
 };
+use crate::relief::site_contract::{
+    BearingProbe, BearingSourceKind, BoundsXZ, PointQ, SiteError, SiteRevision, SiteSurface,
+    SurfaceLayer, V07_MAX_BEARING_GAP_Q, V07_SITE_CONTRACT_SCHEMA_VERSION, point_in_polygon_q,
+    query_verified_bearing, stable_owner_id, validate_polygon_q,
+};
 use crate::relief::types::{
     BoundaryMode, HARBOR_BRIDGE_NAV_CLEAR_Q, LithologyId, MacroField, MacroSample,
     ProtectedVolume, Q, ReliefError, RoadGraphPlan, STAIR_RISER_Q, Sha256, StairFlightSpec,
     StreetEdge, StreetGraph, digest_to_hex, meters_to_q, point_in_polygon_xz,
-    point_to_segment_distance_2d, polygon_signed_area_xz, validate_polygon_xz,
+    point_to_segment_distance_2d, polygon_signed_area_xz, q_to_meters, validate_polygon_xz,
 };
 
 // ---------------------------------------------------------------------------
@@ -535,8 +540,176 @@ pub struct ClimbingCorridorPlan {
     pub ceremonial_axis_edge_ids: Vec<String>,
 }
 
+/// Optional v0.7 continuous shoreline seed portal entry stored in `capital_waterfront_v06.json`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct WaterfrontSeedPortalV07Config {
+    pub id: String,
+    pub kind: WaterPortalKind,
+    #[serde(rename = "positionXZ")]
+    pub position_xz: [f64; 2],
+    pub water_surface_y_m: f64,
+    pub seed_radius_m: f64,
+    #[serde(rename = "flowDirectionXZ")]
+    pub flow_direction_xz: [f64; 2],
+    pub flow_speed_mps: f64,
+    pub channel_width_m: f64,
+    #[serde(default)]
+    pub sluice_controlled: bool,
+    #[serde(default = "default_open_fraction_one")]
+    pub sluice_open_fraction: f64,
+}
+
+fn default_open_fraction_one() -> f64 {
+    1.0
+}
+
+/// Optional v0.7 seabed-seated seawall, breakwater, pier, or berth footing contract stored in
+/// `capital_waterfront_v06.json`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct WaterfrontStructureFootingV07Config {
+    pub id: String,
+    pub kind: WaterfrontStructureKind,
+    #[serde(rename = "polygonXZ")]
+    pub polygon_xz: Vec<[f64; 2]>,
+    pub deck_y_m: f64,
+    pub footing_base_y_m: f64,
+    pub blocks_water_flow: bool,
+    pub max_seating_gap_m: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub required_berth_depth_m: Option<f64>,
+}
+
+/// Backward-compatible v0.7 continuous coastline, connectivity, and adaptive meshing parameters
+/// appended optionally to `godot/data/capital_waterfront_v06.json` (`WP-070-R`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct WaterfrontContinuityV07Config {
+    pub schema_version: u32,
+    pub continuous_coastline_enabled: bool,
+    pub replace_legacy_rectangular_planes: bool,
+    #[serde(rename = "outerSeaExtentXZ")]
+    pub outer_sea_extent_xz: [f64; 4],
+    pub near_shore_refinement_band_m: f64,
+    pub near_shore_cell_size_m: f64,
+    pub mid_harbor_cell_size_m: f64,
+    pub far_sea_cell_size_m: f64,
+    pub wetness_band_width_m: f64,
+    pub wetness_rise_m: f64,
+    pub shore_foam_width_m: f64,
+    pub min_water_depth_m: f64,
+    pub require_hydro_connectivity: bool,
+    pub enforce_sluice_zero_on_close: bool,
+    #[serde(default)]
+    pub seed_portals: Vec<WaterfrontSeedPortalV07Config>,
+    #[serde(default)]
+    pub seawall_breakwaters: Vec<WaterfrontStructureFootingV07Config>,
+}
+
+impl WaterfrontContinuityV07Config {
+    pub fn validate(&self) -> Result<(), ReliefError> {
+        if self.schema_version == 0 {
+            return Err(invalid_wf("v07Continuity.schemaVersion must be >= 1"));
+        }
+        let b = self.outer_sea_extent_xz;
+        if !b.iter().all(|v| v.is_finite()) || b[0] >= b[2] || b[1] >= b[3] {
+            return Err(invalid_wf(
+                "v07Continuity.outerSeaExtentXZ must be finite [minX, minZ, maxX, maxZ] with min < max",
+            ));
+        }
+        for (name, val, min_v) in [
+            ("nearShoreRefinementBandM", self.near_shore_refinement_band_m, 1.0),
+            ("nearShoreCellSizeM", self.near_shore_cell_size_m, 0.25),
+            ("midHarborCellSizeM", self.mid_harbor_cell_size_m, 1.0),
+            ("farSeaCellSizeM", self.far_sea_cell_size_m, 2.0),
+            ("wetnessBandWidthM", self.wetness_band_width_m, 0.1),
+            ("wetnessRiseM", self.wetness_rise_m, 0.05),
+            ("shoreFoamWidthM", self.shore_foam_width_m, 0.2),
+            ("minWaterDepthM", self.min_water_depth_m, 0.001),
+        ] {
+            if !val.is_finite() || val < min_v {
+                return Err(invalid_wf(format!(
+                    "v07Continuity.{name} must be finite >= {min_v}"
+                )));
+            }
+        }
+        if self.near_shore_cell_size_m > self.mid_harbor_cell_size_m
+            || self.mid_harbor_cell_size_m > self.far_sea_cell_size_m
+        {
+            return Err(invalid_wf(
+                "v07Continuity cell sizes must be monotonic: nearShore <= midHarbor <= farSea",
+            ));
+        }
+        let mut seen_portals = BTreeSet::new();
+        for p in &self.seed_portals {
+            if p.id.trim().is_empty() {
+                return Err(invalid_wf("v07Continuity seedPortal id cannot be empty"));
+            }
+            if !seen_portals.insert(p.id.as_str()) {
+                return Err(ReliefError::DuplicateId {
+                    kind: "v07SeedPortal".to_string(),
+                    id: p.id.clone(),
+                });
+            }
+            if !p.position_xz.iter().all(|v| v.is_finite())
+                || !p.water_surface_y_m.is_finite()
+                || !p.seed_radius_m.is_finite()
+                || p.seed_radius_m <= 0.0
+                || !p.flow_direction_xz.iter().all(|v| v.is_finite())
+                || !p.flow_speed_mps.is_finite()
+                || p.flow_speed_mps < 0.0
+                || !p.channel_width_m.is_finite()
+                || p.channel_width_m <= 0.0
+                || !p.sluice_open_fraction.is_finite()
+                || !(0.0..=1.0).contains(&p.sluice_open_fraction)
+            {
+                return Err(invalid_wf(format!(
+                    "v07Continuity seedPortal '{}' has invalid numeric parameters",
+                    p.id
+                )));
+            }
+        }
+        let mut seen_structs = BTreeSet::new();
+        for st in &self.seawall_breakwaters {
+            if st.id.trim().is_empty() {
+                return Err(invalid_wf("v07Continuity seawallBreakwater id cannot be empty"));
+            }
+            if !seen_structs.insert(st.id.as_str()) {
+                return Err(ReliefError::DuplicateId {
+                    kind: "v07WaterfrontStructure".to_string(),
+                    id: st.id.clone(),
+                });
+            }
+            validate_polygon_xz(&st.id, &st.polygon_xz)?;
+            if !st.deck_y_m.is_finite()
+                || !st.footing_base_y_m.is_finite()
+                || st.footing_base_y_m > st.deck_y_m
+                || !st.max_seating_gap_m.is_finite()
+                || st.max_seating_gap_m < 0.0
+                || st.max_seating_gap_m > 0.025 + 1e-6
+            {
+                return Err(invalid_wf(format!(
+                    "v07Continuity structure '{}' has invalid deck/footing/seating parameters",
+                    st.id
+                )));
+            }
+            if let Some(d) = st.required_berth_depth_m {
+                if !d.is_finite() || d < 0.0 {
+                    return Err(invalid_wf(format!(
+                        "v07Continuity structure '{}' requiredBerthDepthM must be finite >= 0",
+                        st.id
+                    )));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
 /// Top-level authoritative v0.6 waterfront & climbing street plan
-/// (`godot/data/capital_waterfront_v06.json`).
+/// (`godot/data/capital_waterfront_v06.json`), optionally carrying v0.7 continuous shoreline
+/// and connectivity parameters (`v07Continuity`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CapitalWaterfrontPlanV06 {
@@ -547,6 +720,8 @@ pub struct CapitalWaterfrontPlanV06 {
     pub waterfront_id: String,
     pub shoreline: ShorelineSpec,
     pub climbing_corridor: ClimbingCorridorPlan,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub v07_continuity: Option<WaterfrontContinuityV07Config>,
 }
 
 impl CapitalWaterfrontPlanV06 {
@@ -601,6 +776,9 @@ impl CapitalWaterfrontPlanV06 {
             return Err(invalid_wf("regionId and waterfrontId cannot be empty"));
         }
         self.shoreline.validate()?;
+        if let Some(ref v07) = self.v07_continuity {
+            v07.validate()?;
+        }
 
         let node_ids: BTreeSet<&str> = self
             .climbing_corridor
@@ -2520,5 +2698,2536 @@ fn hash_str(h: &mut Sha256, s: &str) {
 fn invalid_wf(reason: impl Into<String>) -> ReliefError {
     ReliefError::InvalidSitePlan {
         reason: reason.into(),
+    }
+}
+
+// ===========================================================================
+// v0.7.0 Continuous Coastline, Hydro-Connectivity & Signed Shoreline Field
+// (`WP-070-R`, Astra Plan Section 8.3 & Section 11)
+// ===========================================================================
+
+/// Frozen schema version for v0.7.0 connected water domains (`WP-070-R`).
+pub const V07_WATER_DOMAIN_SCHEMA_VERSION: u16 = 1;
+
+/// Domain-separation tag for canonical [`WaterDomain`] SHA-256 digests.
+pub const V07_WATER_DOMAIN_DOMAIN_TAG: &[u8] = b"SEED_WATER_DOMAIN_V07";
+
+/// Default minimum valid water depth (`10 mm = 20 Q`) required for a connected water cell.
+pub const V07_DEFAULT_MIN_WATER_DEPTH_Q: Q = Q(20);
+
+/// Default horizontal capillary/splash wetness band inland from the shoreline (`3.5 m`).
+pub const V07_DEFAULT_WETNESS_BAND_WIDTH_M: f32 = 3.5;
+
+/// Default vertical capillary/wave-runup wetness rise above water datum (`1.25 m`).
+pub const V07_DEFAULT_WETNESS_RISE_M: f32 = 1.25;
+
+/// Default near-shore shoreline foam band width (`2.4 m`).
+pub const V07_DEFAULT_SHORE_FOAM_WIDTH_M: f32 = 2.4;
+
+/// Default near-shore high-density triangulation collar width (`28.0 m`).
+pub const V07_DEFAULT_NEAR_SHORE_BAND_M: f32 = 28.0;
+
+/// Default Beer-Lambert optical absorption reference depth (`6.5 m`).
+pub const V07_DEFAULT_MAX_ABSORPTION_DEPTH_M: f32 = 6.5;
+
+/// Hard cell budget guard preventing runaway memory allocation on malformed bounds.
+pub const V07_MAX_WATER_DOMAIN_CELLS: usize = 262_144;
+
+/// Minimum sluice open fraction treated as active discharge (matches Godot `SLUICE_DRY_EPSILON`).
+pub const V07_SLUICE_DRY_EPSILON: f32 = 0.0001;
+
+/// Semantic category of an authoritative water connectivity seed portal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WaterPortalKind {
+    OpenSea,
+    HarborChannel,
+    RiverInflow,
+    CanalMouth,
+    TidalBasin,
+    PhysicalFluidLink,
+}
+
+impl WaterPortalKind {
+    #[inline]
+    pub const fn as_u8(self) -> u8 {
+        match self {
+            Self::OpenSea => 0,
+            Self::HarborChannel => 1,
+            Self::RiverInflow => 2,
+            Self::CanalMouth => 3,
+            Self::TidalBasin => 4,
+            Self::PhysicalFluidLink => 5,
+        }
+    }
+}
+
+/// Authoritative seed portal anchoring valid hydro-connectivity flood-fill for [`WaterDomain`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WaterPortalSpec {
+    pub id: String,
+    pub kind: WaterPortalKind,
+    pub position_xz: PointQ,
+    pub water_surface_y_q: Q,
+    pub seed_radius_q: Q,
+    pub flow_direction_xz: [f32; 2],
+    pub flow_speed_mps: f32,
+    pub channel_width_m: f32,
+    pub sluice_controlled: bool,
+    pub sluice_open_fraction: f32,
+}
+
+impl WaterPortalSpec {
+    /// Construct a validated open (non-sluice-blocked) water seed portal.
+    pub fn new(
+        id: impl Into<String>,
+        kind: WaterPortalKind,
+        position_xz: PointQ,
+        water_surface_y_q: Q,
+        seed_radius_q: Q,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            kind,
+            position_xz,
+            water_surface_y_q,
+            seed_radius_q,
+            flow_direction_xz: [0.0, 0.0],
+            flow_speed_mps: 0.0,
+            channel_width_m: 24.0,
+            sluice_controlled: false,
+            sluice_open_fraction: 1.0,
+        }
+    }
+
+    /// Return `true` iff this portal is hydrologically open and eligible to seed connected water.
+    #[inline]
+    pub fn is_open(&self) -> bool {
+        !self.sluice_controlled || self.sluice_open_fraction > V07_SLUICE_DRY_EPSILON
+    }
+
+    /// Effective discharge speed scaled strictly to `0.0` when a sluice-controlled portal is closed.
+    #[inline]
+    pub fn effective_flow_speed_mps(&self) -> f32 {
+        if !self.is_open() {
+            0.0
+        } else if self.sluice_controlled {
+            self.flow_speed_mps * self.sluice_open_fraction.clamp(0.0, 1.0)
+        } else {
+            self.flow_speed_mps
+        }
+    }
+
+    pub fn validate(&self) -> Result<(), SiteError> {
+        if self.id.trim().is_empty() {
+            return Err(SiteError::OutOfBounds {
+                field: "water_portal.id".to_string(),
+                reason: "portal id cannot be empty".to_string(),
+            });
+        }
+        if self.seed_radius_q.0 <= 0 {
+            return Err(SiteError::OutOfBounds {
+                field: format!("water_portal.{}.seed_radius_q", self.id),
+                reason: format!("seed_radius_q {} must be > 0", self.seed_radius_q.0),
+            });
+        }
+        for (name, v) in [
+            ("flow_direction_xz[0]", self.flow_direction_xz[0]),
+            ("flow_direction_xz[1]", self.flow_direction_xz[1]),
+            ("flow_speed_mps", self.flow_speed_mps),
+            ("channel_width_m", self.channel_width_m),
+            ("sluice_open_fraction", self.sluice_open_fraction),
+        ] {
+            if !v.is_finite() {
+                return Err(SiteError::NonFiniteValue {
+                    field: format!("water_portal.{}.{}", self.id, name),
+                });
+            }
+        }
+        if self.flow_speed_mps < 0.0 {
+            return Err(SiteError::OutOfBounds {
+                field: format!("water_portal.{}.flow_speed_mps", self.id),
+                reason: format!("flow_speed_mps {} must be >= 0.0", self.flow_speed_mps),
+            });
+        }
+        if self.channel_width_m <= 0.0 {
+            return Err(SiteError::OutOfBounds {
+                field: format!("water_portal.{}.channel_width_m", self.id),
+                reason: format!("channel_width_m {} must be > 0.0", self.channel_width_m),
+            });
+        }
+        if !(0.0..=1.0).contains(&self.sluice_open_fraction) {
+            return Err(SiteError::OutOfBounds {
+                field: format!("water_portal.{}.sluice_open_fraction", self.id),
+                reason: format!(
+                    "sluice_open_fraction {} must be in [0.0, 1.0]",
+                    self.sluice_open_fraction
+                ),
+            });
+        }
+        Ok(())
+    }
+}
+
+/// Structural category of a coastal / harbor waterfront asset checked for seabed seating.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WaterfrontStructureKind {
+    Quay,
+    Pier,
+    Breakwater,
+    Seawall,
+    Berth,
+    BridgePier,
+}
+
+impl WaterfrontStructureKind {
+    #[inline]
+    pub const fn as_u8(self) -> u8 {
+        match self {
+            Self::Quay => 0,
+            Self::Pier => 1,
+            Self::Breakwater => 2,
+            Self::Seawall => 3,
+            Self::Berth => 4,
+            Self::BridgePier => 5,
+        }
+    }
+}
+
+/// Coastal/harbor structural footprint (quay, pier, breakwater, seawall, berth dock, bridge pier)
+/// whose solid footing must seat cleanly on authoritative seabed bearing (`<= 25 mm` gap).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WaterfrontStructureSpec {
+    pub id: String,
+    pub kind: WaterfrontStructureKind,
+    pub footprint: Vec<PointQ>,
+    pub deck_y_q: Q,
+    pub footing_base_y_q: Q,
+    pub blocks_water_flow: bool,
+    pub max_seating_gap_q: Q,
+    pub required_berth_depth_m: Option<f32>,
+    pub owner_id: u64,
+}
+
+impl WaterfrontStructureSpec {
+    #[inline]
+    pub fn effective_owner_id(&self) -> u64 {
+        if self.owner_id != 0 {
+            self.owner_id
+        } else {
+            stable_owner_id(&self.id)
+        }
+    }
+
+    pub fn validate(&self) -> Result<(), SiteError> {
+        if self.id.trim().is_empty() {
+            return Err(SiteError::OutOfBounds {
+                field: "waterfront_structure.id".to_string(),
+                reason: "structure id cannot be empty".to_string(),
+            });
+        }
+        validate_polygon_q(&self.id, &self.footprint)?;
+        if self.footing_base_y_q > self.deck_y_q {
+            return Err(SiteError::OutOfBounds {
+                field: format!("waterfront_structure.{}.footing_base_y_q", self.id),
+                reason: format!(
+                    "footing_base_y_q {} cannot exceed deck_y_q {}",
+                    self.footing_base_y_q.0, self.deck_y_q.0
+                ),
+            });
+        }
+        if self.max_seating_gap_q.0 < 0 || self.max_seating_gap_q > V07_MAX_BEARING_GAP_Q {
+            return Err(SiteError::OutOfBounds {
+                field: format!("waterfront_structure.{}.max_seating_gap_q", self.id),
+                reason: format!(
+                    "max_seating_gap_q {} must be in [0, {}] (<= 25 mm)",
+                    self.max_seating_gap_q.0, V07_MAX_BEARING_GAP_Q.0
+                ),
+            });
+        }
+        if let Some(d) = self.required_berth_depth_m {
+            if !d.is_finite() || d < 0.0 {
+                return Err(SiteError::OutOfBounds {
+                    field: format!("waterfront_structure.{}.required_berth_depth_m", self.id),
+                    reason: format!("required_berth_depth_m {d} must be finite >= 0.0"),
+                });
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Authoritative boundary, seed-portal, structure-contact, and protected-fluid specification
+/// consumed by [`build_connected_water_domain`] (`WP-070-R`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WaterfrontSpec {
+    pub domain_id: String,
+    pub bounds: BoundsXZ,
+    pub cell_size_q: Q,
+    pub water_datum_y_q: Q,
+    pub min_water_depth_q: Q,
+    pub sample_layer: SurfaceLayer,
+    pub expected_revision: Option<u64>,
+    pub wetness_band_width_m: f32,
+    pub wetness_rise_m: f32,
+    pub shore_foam_width_m: f32,
+    pub near_shore_refinement_band_m: f32,
+    pub max_absorption_depth_m: f32,
+    pub seed_portals: Vec<WaterPortalSpec>,
+    pub structures: Vec<WaterfrontStructureSpec>,
+    pub protected_fluid_volumes: Vec<ProtectedVolume>,
+    pub use_eight_way_connectivity: bool,
+    pub reject_floating_structures: bool,
+}
+
+impl WaterfrontSpec {
+    /// Construct a default strict v0.7 [`WaterfrontSpec`] anchored to `bounds`, `cell_size_q`,
+    /// `water_datum_y_q`, and authoritative `seed_portals`.
+    pub fn new(
+        domain_id: impl Into<String>,
+        bounds: BoundsXZ,
+        cell_size_q: Q,
+        water_datum_y_q: Q,
+        seed_portals: Vec<WaterPortalSpec>,
+    ) -> Self {
+        Self {
+            domain_id: domain_id.into(),
+            bounds,
+            cell_size_q,
+            water_datum_y_q,
+            min_water_depth_q: V07_DEFAULT_MIN_WATER_DEPTH_Q,
+            sample_layer: SurfaceLayer::Engineered,
+            expected_revision: None,
+            wetness_band_width_m: V07_DEFAULT_WETNESS_BAND_WIDTH_M,
+            wetness_rise_m: V07_DEFAULT_WETNESS_RISE_M,
+            shore_foam_width_m: V07_DEFAULT_SHORE_FOAM_WIDTH_M,
+            near_shore_refinement_band_m: V07_DEFAULT_NEAR_SHORE_BAND_M,
+            max_absorption_depth_m: V07_DEFAULT_MAX_ABSORPTION_DEPTH_M,
+            seed_portals,
+            structures: Vec::new(),
+            protected_fluid_volumes: Vec::new(),
+            use_eight_way_connectivity: false,
+            reject_floating_structures: true,
+        }
+    }
+
+    /// Build a v0.7 [`WaterfrontSpec`] directly from the authoritative Capital v0.6
+    /// [`CompositionSpec`] and [`CapitalWaterfrontPlanV06`] (consuming `v07Continuity` when
+    /// present, and preserving all protected Hydro-Mill/fluid volumes verbatim).
+    pub fn from_capital_waterfront_v06(
+        comp: &CompositionSpec,
+        plan: &CapitalWaterfrontPlanV06,
+    ) -> Result<Self, SiteError> {
+        plan.validate_against_composition(comp)?;
+        let wf = comp
+            .waterfronts
+            .iter()
+            .find(|w| w.id == plan.waterfront_id)
+            .ok_or_else(|| SiteError::OutOfBounds {
+                field: "waterfront_id".to_string(),
+                reason: format!("waterfront '{}' not found in CompositionSpec", plan.waterfront_id),
+            })?;
+
+        let b = plan.shoreline.harbor_bounds_xz;
+        let bounds = BoundsXZ::from_meters(b[0], b[1], b[2], b[3])?;
+        let cell_size_q = meters_to_q(plan.shoreline.bathymetry_cell_size_m)?;
+        let water_datum_y_q = meters_to_q(wf.reflection_foam.water_datum_y_m)?;
+
+        let mut seed_portals = Vec::new();
+        let mut structures = Vec::new();
+
+        if let Some(ref v07) = plan.v07_continuity {
+            for p in &v07.seed_portals {
+                seed_portals.push(WaterPortalSpec {
+                    id: p.id.clone(),
+                    kind: p.kind,
+                    position_xz: PointQ::from_meters(p.position_xz[0], p.position_xz[1])?,
+                    water_surface_y_q: meters_to_q(p.water_surface_y_m)?,
+                    seed_radius_q: meters_to_q(p.seed_radius_m)?,
+                    flow_direction_xz: [p.flow_direction_xz[0] as f32, p.flow_direction_xz[1] as f32],
+                    flow_speed_mps: p.flow_speed_mps as f32,
+                    channel_width_m: p.channel_width_m as f32,
+                    sluice_controlled: p.sluice_controlled,
+                    sluice_open_fraction: p.sluice_open_fraction as f32,
+                });
+            }
+            for st in &v07.seawall_breakwaters {
+                let mut footprint = Vec::with_capacity(st.polygon_xz.len());
+                for pt in &st.polygon_xz {
+                    footprint.push(PointQ::from_meters(pt[0], pt[1])?);
+                }
+                structures.push(WaterfrontStructureSpec {
+                    id: st.id.clone(),
+                    kind: st.kind,
+                    footprint,
+                    deck_y_q: meters_to_q(st.deck_y_m)?,
+                    footing_base_y_q: meters_to_q(st.footing_base_y_m)?,
+                    blocks_water_flow: st.blocks_water_flow,
+                    max_seating_gap_q: meters_to_q(st.max_seating_gap_m)?
+                        .min(V07_MAX_BEARING_GAP_Q),
+                    required_berth_depth_m: st.required_berth_depth_m.map(|v| v as f32),
+                    owner_id: stable_owner_id(&st.id),
+                });
+            }
+        }
+
+        if seed_portals.is_empty() {
+            seed_portals.push(WaterPortalSpec::new(
+                "portal_l01_seagate_channel",
+                WaterPortalKind::HarborChannel,
+                PointQ::from_meters(plan.shoreline.sea_gate_channel_center_x_m, -8.0)?,
+                water_datum_y_q,
+                meters_to_q(48.0)?,
+            ));
+            for inf in &plan.shoreline.river_inflows {
+                seed_portals.push(WaterPortalSpec {
+                    id: format!("portal_{}", inf.id),
+                    kind: WaterPortalKind::RiverInflow,
+                    position_xz: PointQ::from_meters(inf.position_xz[0], inf.position_xz[1])?,
+                    water_surface_y_q: water_datum_y_q,
+                    seed_radius_q: meters_to_q((inf.channel_width_m * 0.75).max(12.0))?,
+                    flow_direction_xz: [
+                        inf.flow_direction_xz[0] as f32,
+                        inf.flow_direction_xz[1] as f32,
+                    ],
+                    flow_speed_mps: inf.flow_speed_mps as f32,
+                    channel_width_m: inf.channel_width_m as f32,
+                    sluice_controlled: false,
+                    sluice_open_fraction: 1.0,
+                });
+            }
+        }
+
+        let existing_ids: BTreeSet<String> = structures.iter().map(|s| s.id.clone()).collect();
+        for q in &wf.quays {
+            if existing_ids.contains(&q.id) {
+                continue;
+            }
+            let mut footprint = Vec::with_capacity(q.polygon_xz.len());
+            for pt in &q.polygon_xz {
+                footprint.push(PointQ::from_meters(pt[0], pt[1])?);
+            }
+            structures.push(WaterfrontStructureSpec {
+                id: q.id.clone(),
+                kind: WaterfrontStructureKind::Quay,
+                footprint,
+                deck_y_q: meters_to_q(q.deck_y_m)?,
+                footing_base_y_q: meters_to_q(wf.reflection_foam.water_datum_y_m - q.berth_depth_m - 1.5)?,
+                blocks_water_flow: true,
+                max_seating_gap_q: V07_MAX_BEARING_GAP_Q,
+                required_berth_depth_m: Some(q.berth_depth_m as f32),
+                owner_id: stable_owner_id(&q.id),
+            });
+        }
+        for p in &plan.shoreline.stone_piers {
+            if existing_ids.contains(&p.id) {
+                continue;
+            }
+            let mut footprint = Vec::with_capacity(p.polygon_xz.len());
+            for pt in &p.polygon_xz {
+                footprint.push(PointQ::from_meters(pt[0], pt[1])?);
+            }
+            structures.push(WaterfrontStructureSpec {
+                id: p.id.clone(),
+                kind: WaterfrontStructureKind::Pier,
+                footprint,
+                deck_y_q: meters_to_q(p.deck_y_m)?,
+                footing_base_y_q: meters_to_q(
+                    wf.reflection_foam.water_datum_y_m - p.target_berth_depth_m - 1.5,
+                )?,
+                blocks_water_flow: false,
+                max_seating_gap_q: V07_MAX_BEARING_GAP_Q,
+                required_berth_depth_m: Some(p.target_berth_depth_m as f32),
+                owner_id: stable_owner_id(&p.id),
+            });
+        }
+
+        let mut merged_vols: BTreeMap<String, ProtectedVolume> = BTreeMap::new();
+        for v in &comp.protected_volumes {
+            merged_vols.insert(v.id.clone(), v.clone());
+        }
+        for v in &plan.shoreline.protected_volumes {
+            merged_vols.insert(v.id.clone(), v.clone());
+        }
+
+        let mut spec = Self::new(
+            wf.id.clone(),
+            bounds,
+            cell_size_q,
+            water_datum_y_q,
+            seed_portals,
+        );
+        spec.structures = structures;
+        spec.protected_fluid_volumes = merged_vols.into_values().collect();
+        spec.shore_foam_width_m = wf.reflection_foam.shore_foam_width_m as f32;
+        spec.max_absorption_depth_m = wf.reflection_foam.max_absorption_depth_m as f32;
+        if let Some(ref v07) = plan.v07_continuity {
+            spec.wetness_band_width_m = v07.wetness_band_width_m as f32;
+            spec.wetness_rise_m = v07.wetness_rise_m as f32;
+            spec.shore_foam_width_m = v07.shore_foam_width_m as f32;
+            spec.near_shore_refinement_band_m = v07.near_shore_refinement_band_m as f32;
+            spec.min_water_depth_q = meters_to_q(v07.min_water_depth_m)?;
+        }
+        spec.validate()?;
+        Ok(spec)
+    }
+
+    /// Strictly validate bounds, resolution, non-visual layer, portals, structures, and volumes.
+    pub fn validate(&self) -> Result<(), SiteError> {
+        if self.domain_id.trim().is_empty() {
+            return Err(SiteError::OutOfBounds {
+                field: "waterfront_spec.domain_id".to_string(),
+                reason: "domain_id cannot be empty".to_string(),
+            });
+        }
+        if !self.sample_layer.is_bearing_eligible() {
+            return Err(SiteError::InvalidLayerForBearing {
+                layer: self.sample_layer,
+            });
+        }
+        self.bounds.validate()?;
+        if self.cell_size_q.0 <= 0 {
+            return Err(SiteError::OutOfBounds {
+                field: "waterfront_spec.cell_size_q".to_string(),
+                reason: format!("cell_size_q {} must be > 0", self.cell_size_q.0),
+            });
+        }
+        if self.min_water_depth_q.0 <= 0 {
+            return Err(SiteError::OutOfBounds {
+                field: "waterfront_spec.min_water_depth_q".to_string(),
+                reason: format!(
+                    "min_water_depth_q {} must be > 0 so D(x,z) > 0",
+                    self.min_water_depth_q.0
+                ),
+            });
+        }
+        for (name, v, min_v) in [
+            ("wetness_band_width_m", self.wetness_band_width_m, 0.05),
+            ("wetness_rise_m", self.wetness_rise_m, 0.05),
+            ("shore_foam_width_m", self.shore_foam_width_m, 0.1),
+            ("near_shore_refinement_band_m", self.near_shore_refinement_band_m, 0.5),
+            ("max_absorption_depth_m", self.max_absorption_depth_m, 0.5),
+        ] {
+            if !v.is_finite() {
+                return Err(SiteError::NonFiniteValue {
+                    field: format!("waterfront_spec.{name}"),
+                });
+            }
+            if v < min_v {
+                return Err(SiteError::OutOfBounds {
+                    field: format!("waterfront_spec.{name}"),
+                    reason: format!("{name} {v} must be >= {min_v}"),
+                });
+            }
+        }
+        if self.seed_portals.is_empty() {
+            return Err(SiteError::OutOfBounds {
+                field: "waterfront_spec.seed_portals".to_string(),
+                reason: "at least one authoritative water seed portal is required".to_string(),
+            });
+        }
+        let mut seen_portals = BTreeSet::new();
+        for p in &self.seed_portals {
+            p.validate()?;
+            if !seen_portals.insert(p.id.as_str()) {
+                return Err(SiteError::OutOfBounds {
+                    field: "waterfront_spec.seed_portals".to_string(),
+                    reason: format!("duplicate seed portal id '{}'", p.id),
+                });
+            }
+        }
+        let mut seen_structs = BTreeSet::new();
+        for s in &self.structures {
+            s.validate()?;
+            if !seen_structs.insert(s.id.as_str()) {
+                return Err(SiteError::OutOfBounds {
+                    field: "waterfront_spec.structures".to_string(),
+                    reason: format!("duplicate waterfront structure id '{}'", s.id),
+                });
+            }
+        }
+        for vol in &self.protected_fluid_volumes {
+            vol.validate()?;
+        }
+
+        let (w, h) = self.grid_dimensions()?;
+        let total = (w as usize).saturating_mul(h as usize);
+        if total == 0 || total > V07_MAX_WATER_DOMAIN_CELLS {
+            return Err(SiteError::OutOfBounds {
+                field: "waterfront_spec.grid_cells".to_string(),
+                reason: format!(
+                    "grid size {w}x{h} ({total} cells) outside [1, {V07_MAX_WATER_DOMAIN_CELLS}]"
+                ),
+            });
+        }
+        Ok(())
+    }
+
+    fn grid_dimensions(&self) -> Result<(u32, u32), SiteError> {
+        let step = u64::try_from(self.cell_size_q.0).map_err(|_| SiteError::OutOfBounds {
+            field: "waterfront_spec.cell_size_q".to_string(),
+            reason: "cell_size_q must be positive".to_string(),
+        })?;
+        let w_u64 = self.bounds.width_u64_q().div_ceil(step).max(2);
+        let h_u64 = self.bounds.depth_u64_q().div_ceil(step).max(2);
+        let w = u32::try_from(w_u64).map_err(|_| SiteError::OutOfBounds {
+            field: "waterfront_spec.width".to_string(),
+            reason: "grid width overflow".to_string(),
+        })?;
+        let h = u32::try_from(h_u64).map_err(|_| SiteError::OutOfBounds {
+            field: "waterfront_spec.height".to_string(),
+            reason: "grid height overflow".to_string(),
+        })?;
+        Ok((w, h))
+    }
+}
+
+/// Authoritative hydro-connectivity state of every cell in a v0.7 [`WaterDomain`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WaterDomainCellState {
+    DryLand,
+    ConnectedWater,
+    StructureBlocked,
+    IsolatedDryDepression,
+    ProtectedFluid,
+}
+
+impl WaterDomainCellState {
+    #[inline]
+    pub const fn as_u8(self) -> u8 {
+        match self {
+            Self::DryLand => 0,
+            Self::ConnectedWater => 1,
+            Self::StructureBlocked => 2,
+            Self::IsolatedDryDepression => 3,
+            Self::ProtectedFluid => 4,
+        }
+    }
+
+    #[inline]
+    pub const fn is_connected_water(self) -> bool {
+        matches!(self, Self::ConnectedWater)
+    }
+}
+
+/// Extracted boundary cell sitting directly along the authoritative connected shoreline contour.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct ShorelineContourCell {
+    pub ix: u32,
+    pub iz: u32,
+    pub center_xz_m: [f64; 2],
+    pub contour_xz_m: [f64; 2],
+    pub normal_to_water_xz: [f32; 2],
+    pub seabed_y_m: f32,
+    pub water_depth_m: f32,
+    pub is_structure_edge: bool,
+}
+
+/// Sub-cell Marching Squares zero-contour shoreline segment extracted from the unified seabed/depth
+/// field (`phi = 0`).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct ShorelineContourSegment {
+    pub a_xz_m: [f64; 2],
+    pub b_xz_m: [f64; 2],
+    pub normal_to_water_xz: [f32; 2],
+    pub is_structure_edge: bool,
+}
+
+/// Seabed seating & adjacent berth depth verification record for one coastal structure
+/// (quay, pier, breakwater, seawall, berth dock, bridge pier).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WaterfrontStructureContact {
+    pub id: String,
+    pub kind: WaterfrontStructureKind,
+    pub grounded: bool,
+    pub max_seating_gap_q: Q,
+    pub min_embedment_q: Q,
+    pub seabed_min_y_q: Q,
+    pub seabed_max_y_q: Q,
+    pub sample_count: usize,
+    pub floating_sample_count: usize,
+    pub adjacent_water_depth_m: f32,
+    pub berth_depth_ok: bool,
+    pub support_source: BearingSourceKind,
+}
+
+/// Unified bilinearly sampled v0.7 water-domain query at world `(x_m, z_m)`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct WaterDomainSample {
+    pub seabed_y_m: f32,
+    pub water_surface_y_m: f32,
+    pub water_depth_m: f32,
+    /// Signed shoreline distance in meters (`> 0` open water, `0` shoreline contour, `< 0` dry land).
+    pub signed_shore_distance_m: f32,
+    pub wetness_01: f32,
+    pub shore_foam_01: f32,
+    pub pier_foam_01: f32,
+    pub velocity_xz_mps: [f32; 2],
+    pub connected_wet: bool,
+    pub cell_state: WaterDomainCellState,
+}
+
+/// Aggregate statistical proof of hydro-connectivity, zero dry-land leakage, and bathymetry health.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WaterDomainStats {
+    pub wet_cell_count: usize,
+    pub dry_cell_count: usize,
+    pub structure_blocked_cell_count: usize,
+    pub isolated_depression_cell_count: usize,
+    pub protected_fluid_cell_count: usize,
+    pub contour_cell_count: usize,
+    pub contour_segment_count: usize,
+    pub wet_rock_band_cell_count: usize,
+    /// Must strictly be `0`: count of any non-connected cell leaking `water_depth_m > 0.0`.
+    pub dry_leak_cell_count: usize,
+    pub min_depth_m: f32,
+    pub max_depth_m: f32,
+    pub mean_depth_m: f32,
+    pub depth_stddev_m: f32,
+    pub max_flow_speed_mps: f32,
+    pub is_non_constant: bool,
+}
+
+/// Single authoritative v0.7 continuous coastline & connected water domain (`WP-070-R`).
+///
+/// Seabed height, hydro-connectivity mask, water depth `D(x,z) = max(0, H_water - H_bed)`,
+/// sub-cell shoreline contour, signed shoreline distance field, capillary wetness band, shoreline
+/// foam, and berth/pier/breakwater/seawall seabed seating contacts are ALL derived from ONE
+/// authoritative `SiteSurface` query pass.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WaterDomain {
+    pub domain_id: String,
+    pub schema_version: u16,
+    pub site_revision: u64,
+    pub sample_layer: SurfaceLayer,
+    pub bounds: BoundsXZ,
+    pub cell_size_q: Q,
+    pub cell_size_m: f64,
+    pub width: u32,
+    pub height: u32,
+    pub water_datum_y_q: Q,
+    pub water_datum_y_m: f64,
+    pub wetness_band_width_m: f32,
+    pub wetness_rise_m: f32,
+    pub shore_foam_width_m: f32,
+    pub near_shore_refinement_band_m: f32,
+    pub max_absorption_depth_m: f32,
+    pub seabed_y_m: Vec<f32>,
+    pub water_depth_m: Vec<f32>,
+    /// Exact Euclidean signed shoreline distance (`> 0` connected water, `0` contour, `< 0` dry land).
+    pub signed_shore_distance_m: Vec<f32>,
+    pub wetness_01: Vec<f32>,
+    pub shore_foam_01: Vec<f32>,
+    pub pier_foam_01: Vec<f32>,
+    pub velocity_x_mps: Vec<f32>,
+    pub velocity_z_mps: Vec<f32>,
+    pub connected_wet_mask: Vec<bool>,
+    pub cell_states: Vec<WaterDomainCellState>,
+    pub contour_cells: Vec<ShorelineContourCell>,
+    pub contour_segments: Vec<ShorelineContourSegment>,
+    pub structure_contacts: Vec<WaterfrontStructureContact>,
+    pub all_structures_grounded: bool,
+    pub active_portal_ids: Vec<String>,
+    pub closed_sluice_portal_ids: Vec<String>,
+    pub stats: WaterDomainStats,
+}
+
+impl WaterDomain {
+    /// Exact quantized XZ center `(x_q, z_q)` of grid cell `(ix, iz)`.
+    #[inline]
+    pub fn cell_center_q(&self, ix: u32, iz: u32) -> PointQ {
+        cell_center_q_for_bounds(self.bounds, self.cell_size_q, ix, iz)
+    }
+
+    /// World-space meter center `[x_m, z_m]` of grid cell `(ix, iz)`.
+    #[inline]
+    pub fn cell_center_m(&self, ix: u32, iz: u32) -> [f64; 2] {
+        self.cell_center_q(ix, iz).to_meters()
+    }
+
+    /// Sample exact grid cell `(ix, iz)`.
+    pub fn get_cell(&self, ix: u32, iz: u32) -> Option<WaterDomainSample> {
+        if ix >= self.width || iz >= self.height {
+            return None;
+        }
+        let idx = (iz as usize) * (self.width as usize) + (ix as usize);
+        Some(WaterDomainSample {
+            seabed_y_m: self.seabed_y_m[idx],
+            water_surface_y_m: self.water_datum_y_m as f32,
+            water_depth_m: self.water_depth_m[idx],
+            signed_shore_distance_m: self.signed_shore_distance_m[idx],
+            wetness_01: self.wetness_01[idx],
+            shore_foam_01: self.shore_foam_01[idx],
+            pier_foam_01: self.pier_foam_01[idx],
+            velocity_xz_mps: [self.velocity_x_mps[idx], self.velocity_z_mps[idx]],
+            connected_wet: self.connected_wet_mask[idx],
+            cell_state: self.cell_states[idx],
+        })
+    }
+
+    /// Sample authoritative seabed, depth, signed shoreline distance, wetness, foam, and
+    /// connectivity at world coordinate `(x_m, z_m)`. Strictly guarantees `water_depth_m == 0.0`
+    /// whenever the containing cell is not hydrologically connected.
+    pub fn sample_world(&self, x_m: f64, z_m: f64) -> Option<WaterDomainSample> {
+        let b = self.bounds.to_meters();
+        if !x_m.is_finite()
+            || !z_m.is_finite()
+            || x_m < b[0]
+            || x_m > b[2]
+            || z_m < b[1]
+            || z_m > b[3]
+            || self.width == 0
+            || self.height == 0
+        {
+            return None;
+        }
+        let fx = ((x_m - b[0]) / self.cell_size_m - 0.5).clamp(0.0, (self.width - 1) as f64);
+        let fz = ((z_m - b[1]) / self.cell_size_m - 0.5).clamp(0.0, (self.height - 1) as f64);
+
+        let x0 = fx.floor() as u32;
+        let z0 = fz.floor() as u32;
+        let x1 = (x0 + 1).min(self.width - 1);
+        let z1 = (z0 + 1).min(self.height - 1);
+        let tx = (fx - f64::from(x0)) as f32;
+        let tz = (fz - f64::from(z0)) as f32;
+
+        let i00 = (z0 as usize) * (self.width as usize) + (x0 as usize);
+        let i10 = (z0 as usize) * (self.width as usize) + (x1 as usize);
+        let i01 = (z1 as usize) * (self.width as usize) + (x0 as usize);
+        let i11 = (z1 as usize) * (self.width as usize) + (x1 as usize);
+
+        let bilerp = |arr: &[f32]| -> f32 {
+            let a = arr[i00] + (arr[i10] - arr[i00]) * tx;
+            let b = arr[i01] + (arr[i11] - arr[i01]) * tx;
+            a + (b - a) * tz
+        };
+
+        let nx = fx.round().clamp(0.0, (self.width - 1) as f64) as u32;
+        let nz = fz.round().clamp(0.0, (self.height - 1) as f64) as u32;
+        let nidx = (nz as usize) * (self.width as usize) + (nx as usize);
+
+        let connected_wet = self.connected_wet_mask[nidx];
+        let cell_state = self.cell_states[nidx];
+        let seabed_y_m = bilerp(&self.seabed_y_m);
+        let water_depth_m = if connected_wet {
+            bilerp(&self.water_depth_m).max(0.0)
+        } else {
+            0.0
+        };
+
+        Some(WaterDomainSample {
+            seabed_y_m,
+            water_surface_y_m: self.water_datum_y_m as f32,
+            water_depth_m,
+            signed_shore_distance_m: bilerp(&self.signed_shore_distance_m),
+            wetness_01: bilerp(&self.wetness_01).clamp(0.0, 1.0),
+            shore_foam_01: if connected_wet {
+                bilerp(&self.shore_foam_01).clamp(0.0, 1.0)
+            } else {
+                0.0
+            },
+            pier_foam_01: if connected_wet {
+                bilerp(&self.pier_foam_01).clamp(0.0, 1.0)
+            } else {
+                0.0
+            },
+            velocity_xz_mps: if connected_wet {
+                [bilerp(&self.velocity_x_mps), bilerp(&self.velocity_z_mps)]
+            } else {
+                [0.0, 0.0]
+            },
+            connected_wet,
+            cell_state,
+        })
+    }
+
+    /// Fast connectivity predicate confirming whether `(x_m, z_m)` belongs to valid connected water.
+    #[inline]
+    pub fn is_connected_water_at(&self, x_m: f64, z_m: f64) -> bool {
+        self.sample_world(x_m, z_m)
+            .is_some_and(|s| s.connected_wet && s.water_depth_m > 0.0)
+    }
+
+    /// Compute an order-invariant canonical SHA-256 digest of this [`WaterDomain`].
+    pub fn canonical_digest(&self) -> [u8; 32] {
+        let mut h = Sha256::new();
+        h.update(V07_WATER_DOMAIN_DOMAIN_TAG);
+        hash_str(&mut h, &self.domain_id);
+        h.update(&self.schema_version.to_le_bytes());
+        h.update(&self.site_revision.to_le_bytes());
+        h.update(&[self.sample_layer.as_u8()]);
+        h.update(&self.bounds.min_x_q.0.to_le_bytes());
+        h.update(&self.bounds.min_z_q.0.to_le_bytes());
+        h.update(&self.bounds.max_x_q.0.to_le_bytes());
+        h.update(&self.bounds.max_z_q.0.to_le_bytes());
+        h.update(&self.cell_size_q.0.to_le_bytes());
+        h.update(&self.water_datum_y_q.0.to_le_bytes());
+        h.update(&self.width.to_le_bytes());
+        h.update(&self.height.to_le_bytes());
+
+        for idx in 0..self.cell_states.len() {
+            h.update(&[
+                self.cell_states[idx].as_u8(),
+                u8::from(self.connected_wet_mask[idx]),
+            ]);
+            h.update(&q_millim(f64::from(self.seabed_y_m[idx])).to_le_bytes());
+            h.update(&q_millim(f64::from(self.water_depth_m[idx])).to_le_bytes());
+            h.update(&q_millim(f64::from(self.signed_shore_distance_m[idx])).to_le_bytes());
+            h.update(&q_millim(f64::from(self.wetness_01[idx])).to_le_bytes());
+            h.update(&q_millim(f64::from(self.shore_foam_01[idx])).to_le_bytes());
+            h.update(&q_millim(f64::from(self.pier_foam_01[idx])).to_le_bytes());
+            h.update(&q_millim(f64::from(self.velocity_x_mps[idx])).to_le_bytes());
+            h.update(&q_millim(f64::from(self.velocity_z_mps[idx])).to_le_bytes());
+        }
+
+        h.update(&(self.contour_segments.len() as u64).to_le_bytes());
+        for seg in &self.contour_segments {
+            h.update(&q_millim(seg.a_xz_m[0]).to_le_bytes());
+            h.update(&q_millim(seg.a_xz_m[1]).to_le_bytes());
+            h.update(&q_millim(seg.b_xz_m[0]).to_le_bytes());
+            h.update(&q_millim(seg.b_xz_m[1]).to_le_bytes());
+            h.update(&[u8::from(seg.is_structure_edge)]);
+        }
+
+        h.update(&(self.structure_contacts.len() as u64).to_le_bytes());
+        for sc in &self.structure_contacts {
+            hash_str(&mut h, &sc.id);
+            h.update(&[
+                sc.kind.as_u8(),
+                u8::from(sc.grounded),
+                u8::from(sc.berth_depth_ok),
+                sc.support_source.as_u8(),
+            ]);
+            h.update(&sc.max_seating_gap_q.0.to_le_bytes());
+            h.update(&sc.min_embedment_q.0.to_le_bytes());
+            h.update(&q_millim(f64::from(sc.adjacent_water_depth_m)).to_le_bytes());
+        }
+
+        h.update(&(self.active_portal_ids.len() as u64).to_le_bytes());
+        for pid in &self.active_portal_ids {
+            hash_str(&mut h, pid);
+        }
+        h.update(&(self.closed_sluice_portal_ids.len() as u64).to_le_bytes());
+        for pid in &self.closed_sluice_portal_ids {
+            hash_str(&mut h, pid);
+        }
+        h.update(&[u8::from(self.all_structures_grounded)]);
+        h.finalize()
+    }
+
+    #[inline]
+    pub fn canonical_digest_hex(&self) -> String {
+        digest_to_hex(&self.canonical_digest())
+    }
+}
+
+/// Canonical `WP-070-R` Rust entry point: builds a unified, hydrologically connected water domain,
+/// sub-cell shoreline contour, exact Euclidean signed shoreline distance field, wetness/foam band,
+/// and grounded berth/pier/breakwater/seawall contact verification from ONE authoritative
+/// [`SiteSurface`] source.
+///
+/// Hard engineering guarantees:
+/// 1. Rejects [`SurfaceLayer::Visual`] (`SiteError::InvalidLayerForBearing`).
+/// 2. Zero dry-land water leakage: water depth `D(x,z) = max(0, H_water - H_bed)` is emitted ONLY
+///    for cells reachable via hydro-connectivity flood-fill from open authoritative `seed_portals`
+///    and outside solid flow-blocking structures & protected physical-fluid volumes.
+/// 3. Berths, piers, breakwaters, seawalls, quays, and bridge piers are verified for solid seabed
+///    seating via [`query_verified_bearing`] (zero floating docks/seawalls).
+/// 4. Protected physical fluid volumes (`Hydro-Mill L08` flumes/sluices/waterwheels/buckets) are
+///    never overlaid with static visual water sheets.
+/// 5. 100% deterministic and invariant to input portal/structure/volume slice ordering.
+pub fn build_connected_water_domain(
+    surface: &dyn SiteSurface,
+    boundary: &WaterfrontSpec,
+) -> Result<WaterDomain, SiteError> {
+    boundary.validate()?;
+
+    let (width, height) = boundary.grid_dimensions()?;
+    let total = (width as usize) * (height as usize);
+    let cell_size_m = q_to_meters(boundary.cell_size_q);
+    let datum_m = q_to_meters(boundary.water_datum_y_q);
+    let min_depth_m = q_to_meters(boundary.min_water_depth_q);
+
+    // Canonicalize order-independent input collections so digests and flood-fill order are 100%
+    // input-permutation invariant.
+    let mut portals_sorted: Vec<&WaterPortalSpec> = boundary.seed_portals.iter().collect();
+    portals_sorted.sort_by(|a, b| a.id.cmp(&b.id));
+
+    let mut structures_sorted: Vec<&WaterfrontStructureSpec> = boundary.structures.iter().collect();
+    structures_sorted.sort_by(|a, b| a.id.cmp(&b.id));
+
+    let mut protected_sorted: Vec<&ProtectedVolume> =
+        boundary.protected_fluid_volumes.iter().collect();
+    protected_sorted.sort_by(|a, b| a.id.cmp(&b.id));
+
+    // 1. Sample authoritative seabed elevation from `surface` for every grid cell.
+    let mut seabed_y_q = vec![Q::ZERO; total];
+    let mut seabed_y_m = vec![0.0_f32; total];
+    let mut blocked_by_structure = vec![false; total];
+    let mut protected_fluid_mask = vec![false; total];
+    let mut site_revision: u64 = 0;
+
+    for iz in 0..height {
+        for ix in 0..width {
+            let idx = (iz as usize) * (width as usize) + (ix as usize);
+            let center_q = cell_center_q_for_bounds(boundary.bounds, boundary.cell_size_q, ix, iz);
+            let sample = surface.sample(center_q.x_q, center_q.z_q, boundary.sample_layer)?;
+            if let Some(expected_rev) = boundary.expected_revision {
+                if sample.revision != expected_rev {
+                    return Err(SiteError::RevisionMismatch {
+                        expected: SiteRevision {
+                            seed: 0,
+                            terrain_revision: expected_rev,
+                            composition_revision: 0,
+                            schema_version: V07_SITE_CONTRACT_SCHEMA_VERSION,
+                        },
+                        actual: SiteRevision {
+                            seed: 0,
+                            terrain_revision: sample.revision,
+                            composition_revision: 0,
+                            schema_version: V07_SITE_CONTRACT_SCHEMA_VERSION,
+                        },
+                    });
+                }
+            }
+            if site_revision == 0 {
+                site_revision = sample.revision;
+            }
+
+            let bed_q = match boundary.sample_layer {
+                SurfaceLayer::Natural => sample.natural_y_q,
+                SurfaceLayer::Engineered | SurfaceLayer::Bearing | SurfaceLayer::Visual => {
+                    sample.engineered_y_q
+                }
+            };
+            seabed_y_q[idx] = bed_q;
+            seabed_y_m[idx] = q_to_meters(bed_q) as f32;
+
+            // Mark solid flow-blocking coastal structures (quays, seawalls, breakwaters).
+            for st in &structures_sorted {
+                if st.blocks_water_flow && point_in_polygon_q(center_q, &st.footprint) {
+                    blocked_by_structure[idx] = true;
+                    // Solid structure top defines effective barrier height above water datum.
+                    let deck_m = q_to_meters(st.deck_y_q) as f32;
+                    if deck_m > seabed_y_m[idx] {
+                        seabed_y_m[idx] = deck_m;
+                    }
+                    break;
+                }
+            }
+
+            // Protect authoritative physical fluid zones (e.g. Hydro-Mill MPM flumes, sluices,
+            // waterwheel troughs) so static water sheets NEVER overlay live fluid physics.
+            let center_m = center_q.to_meters();
+            for vol in &protected_sorted {
+                if is_hydro_fluid_protected_volume(vol)
+                    && vol.contains_point(center_m[0], datum_m, center_m[1])
+                {
+                    protected_fluid_mask[idx] = true;
+                    break;
+                }
+            }
+        }
+    }
+
+    // 2. Flood-fill hydro-connectivity strictly from open authoritative seed portals.
+    let mut active_portal_ids = Vec::new();
+    let mut closed_sluice_portal_ids = Vec::new();
+    let mut connected_wet_mask = vec![false; total];
+    let mut queue: VecDeque<(u32, u32)> = VecDeque::new();
+
+    for portal in &portals_sorted {
+        if !portal.is_open() {
+            closed_sluice_portal_ids.push(portal.id.clone());
+            continue;
+        }
+        active_portal_ids.push(portal.id.clone());
+
+        let radius_m = q_to_meters(portal.seed_radius_q);
+        let p_m = portal.position_xz.to_meters();
+        let b_m = boundary.bounds.to_meters();
+
+        let min_ix = (((p_m[0] - radius_m - b_m[0]) / cell_size_m).floor() as i64)
+            .clamp(0, i64::from(width) - 1) as u32;
+        let max_ix = (((p_m[0] + radius_m - b_m[0]) / cell_size_m).ceil() as i64)
+            .clamp(0, i64::from(width) - 1) as u32;
+        let min_iz = (((p_m[1] - radius_m - b_m[1]) / cell_size_m).floor() as i64)
+            .clamp(0, i64::from(height) - 1) as u32;
+        let max_iz = (((p_m[1] + radius_m - b_m[1]) / cell_size_m).ceil() as i64)
+            .clamp(0, i64::from(height) - 1) as u32;
+
+        let radius_sq = radius_m * radius_m + 1e-6;
+        let mut seeded_any = false;
+
+        for iz in min_iz..=max_iz {
+            for ix in min_ix..=max_ix {
+                let idx = (iz as usize) * (width as usize) + (ix as usize);
+                if connected_wet_mask[idx]
+                    || blocked_by_structure[idx]
+                    || protected_fluid_mask[idx]
+                {
+                    continue;
+                }
+                let cm = cell_center_q_for_bounds(boundary.bounds, boundary.cell_size_q, ix, iz)
+                    .to_meters();
+                let dx = cm[0] - p_m[0];
+                let dz = cm[1] - p_m[1];
+                if dx * dx + dz * dz > radius_sq {
+                    continue;
+                }
+                let raw_depth_q = boundary.water_datum_y_q.saturating_sub(seabed_y_q[idx]);
+                if raw_depth_q >= boundary.min_water_depth_q {
+                    connected_wet_mask[idx] = true;
+                    queue.push_back((ix, iz));
+                    seeded_any = true;
+                }
+            }
+        }
+
+        // If portal center is inside bounds and radius was smaller than half a cell, test exact
+        // containing cell so thin canal mouths seed deterministically.
+        if !seeded_any && boundary.bounds.contains_point(portal.position_xz) {
+            let ix = (((p_m[0] - b_m[0]) / cell_size_m).floor() as i64)
+                .clamp(0, i64::from(width) - 1) as u32;
+            let iz = (((p_m[1] - b_m[1]) / cell_size_m).floor() as i64)
+                .clamp(0, i64::from(height) - 1) as u32;
+            let idx = (iz as usize) * (width as usize) + (ix as usize);
+            if !connected_wet_mask[idx]
+                && !blocked_by_structure[idx]
+                && !protected_fluid_mask[idx]
+                && boundary.water_datum_y_q.saturating_sub(seabed_y_q[idx])
+                    >= boundary.min_water_depth_q
+            {
+                connected_wet_mask[idx] = true;
+                queue.push_back((ix, iz));
+            }
+        }
+    }
+
+    let dirs_4: [(i32, i32); 4] = [(-1, 0), (1, 0), (0, -1), (0, 1)];
+    let dirs_8: [(i32, i32); 8] = [
+        (-1, 0),
+        (1, 0),
+        (0, -1),
+        (0, 1),
+        (-1, -1),
+        (1, -1),
+        (-1, 1),
+        (1, 1),
+    ];
+    let neighbor_dirs: &[(i32, i32)] = if boundary.use_eight_way_connectivity {
+        &dirs_8
+    } else {
+        &dirs_4
+    };
+
+    while let Some((cx, cz)) = queue.pop_front() {
+        for &(dx, dz) in neighbor_dirs {
+            let nx_i = (cx as i32) + dx;
+            let nz_i = (cz as i32) + dz;
+            if nx_i < 0 || nz_i < 0 || nx_i >= (width as i32) || nz_i >= (height as i32) {
+                continue;
+            }
+            let nx = nx_i as u32;
+            let nz = nz_i as u32;
+            let nidx = (nz as usize) * (width as usize) + (nx as usize);
+            if connected_wet_mask[nidx]
+                || blocked_by_structure[nidx]
+                || protected_fluid_mask[nidx]
+            {
+                continue;
+            }
+            let raw_depth_q = boundary.water_datum_y_q.saturating_sub(seabed_y_q[nidx]);
+            if raw_depth_q >= boundary.min_water_depth_q {
+                connected_wet_mask[nidx] = true;
+                queue.push_back((nx, nz));
+            }
+        }
+    }
+
+    // 3. Classify every cell and compute authoritative `D(x,z) = max(0, H_water - H_bed)` ONLY
+    //    on hydrologically connected water cells (strictly ZERO dry-land leakage).
+    let mut cell_states = vec![WaterDomainCellState::DryLand; total];
+    let mut water_depth_m = vec![0.0_f32; total];
+    let mut phi_field = vec![0.0_f64; total];
+
+    let mut wet_cell_count = 0_usize;
+    let mut dry_cell_count = 0_usize;
+    let mut structure_blocked_cell_count = 0_usize;
+    let mut isolated_depression_cell_count = 0_usize;
+    let mut protected_fluid_cell_count = 0_usize;
+
+    for idx in 0..total {
+        let bed_m = f64::from(seabed_y_m[idx]);
+        if protected_fluid_mask[idx] {
+            cell_states[idx] = WaterDomainCellState::ProtectedFluid;
+            water_depth_m[idx] = 0.0;
+            phi_field[idx] = -0.25;
+            protected_fluid_cell_count += 1;
+        } else if blocked_by_structure[idx] {
+            cell_states[idx] = WaterDomainCellState::StructureBlocked;
+            water_depth_m[idx] = 0.0;
+            phi_field[idx] = -((bed_m - datum_m).max(0.5));
+            structure_blocked_cell_count += 1;
+        } else if connected_wet_mask[idx] {
+            let depth = (datum_m - bed_m).max(min_depth_m);
+            cell_states[idx] = WaterDomainCellState::ConnectedWater;
+            water_depth_m[idx] = depth as f32;
+            phi_field[idx] = depth;
+            wet_cell_count += 1;
+        } else {
+            let raw_below = datum_m - bed_m;
+            if raw_below >= min_depth_m {
+                cell_states[idx] = WaterDomainCellState::IsolatedDryDepression;
+                isolated_depression_cell_count += 1;
+                phi_field[idx] = -0.25;
+            } else {
+                cell_states[idx] = WaterDomainCellState::DryLand;
+                dry_cell_count += 1;
+                phi_field[idx] = -((bed_m - datum_m).max(0.05));
+            }
+            water_depth_m[idx] = 0.0;
+        }
+    }
+
+    // 4. Extract Marching Squares zero-contour shoreline segments & shoreline boundary cells.
+    let (contour_cells, contour_segments) = extract_shoreline_contours(
+        boundary.bounds,
+        boundary.cell_size_q,
+        width,
+        height,
+        &connected_wet_mask,
+        &cell_states,
+        &seabed_y_m,
+        &water_depth_m,
+        &phi_field,
+    );
+
+    // 5. Compute exact Euclidean Signed Shoreline Distance Field (`> 0` water, `< 0` dry land)
+    //    via O(W*H) Felzenszwalb-Huttenlocher 2D EDT + sub-cell contour-segment refinement.
+    let signed_shore_distance_m = compute_exact_signed_shore_distance_field(
+        boundary.bounds,
+        boundary.cell_size_q,
+        width,
+        height,
+        &connected_wet_mask,
+        &contour_segments,
+    );
+
+    // 6. Compute unified wetness band, shoreline foam, structure contact foam, and directed
+    //    portal velocity vectors from the EXACT SAME authoritative domain.
+    let mut wetness_01 = vec![0.0_f32; total];
+    let mut shore_foam_01 = vec![0.0_f32; total];
+    let mut pier_foam_01 = vec![0.0_f32; total];
+    let mut velocity_x_mps = vec![0.0_f32; total];
+    let mut velocity_z_mps = vec![0.0_f32; total];
+
+    let struct_polys_m: Vec<(WaterfrontStructureKind, Vec<[f64; 2]>)> = structures_sorted
+        .iter()
+        .map(|s| (s.kind, s.footprint.iter().map(|p| p.to_meters()).collect()))
+        .collect();
+
+    let mut wet_rock_band_cell_count = 0_usize;
+    let mut min_depth = f32::INFINITY;
+    let mut max_depth = 0.0_f32;
+    let mut depth_sum = 0.0_f64;
+    let mut depth_sq_sum = 0.0_f64;
+    let mut max_flow_speed_mps = 0.0_f32;
+    let mut dry_leak_cell_count = 0_usize;
+
+    let foam_w = f64::from(boundary.shore_foam_width_m.max(0.25));
+    let wet_w = f64::from(boundary.wetness_band_width_m.max(0.1));
+    let wet_rise = f64::from(boundary.wetness_rise_m.max(0.05));
+
+    for iz in 0..height {
+        for ix in 0..width {
+            let idx = (iz as usize) * (width as usize) + (ix as usize);
+            let sdist = f64::from(signed_shore_distance_m[idx]);
+            let cm =
+                cell_center_q_for_bounds(boundary.bounds, boundary.cell_size_q, ix, iz).to_meters();
+
+            if connected_wet_mask[idx] {
+                let d = water_depth_m[idx];
+                wetness_01[idx] = 1.0;
+
+                // Continuous shore wave-lap & shallow shoal foam.
+                let edge_foam = (1.0 - (sdist.max(0.0) / (foam_w * 2.5)).clamp(0.0, 1.0)).powi(2);
+                let shallow_foam = (1.0 - (f64::from(d) / 1.25).clamp(0.0, 1.0)) * 0.55;
+                shore_foam_01[idx] = (edge_foam + shallow_foam).clamp(0.0, 1.0) as f32;
+
+                // Pier / quay / breakwater / seawall contact foam.
+                let mut best_struct_dist = f64::INFINITY;
+                for (_, poly) in &struct_polys_m {
+                    let dp = point_to_polygon_boundary_distance_xz(cm, poly);
+                    if dp < best_struct_dist {
+                        best_struct_dist = dp;
+                    }
+                }
+                if best_struct_dist.is_finite() {
+                    let pf = (1.0 - (best_struct_dist / (foam_w * 2.5)).clamp(0.0, 1.0)).powi(2);
+                    pier_foam_01[idx] = pf as f32;
+                }
+
+                // Directed flow velocity from open active portals (strictly 0 from closed sluices).
+                let mut vx = 0.0_f64;
+                let mut vz = 0.0_f64;
+                for portal in &portals_sorted {
+                    let eff_speed = f64::from(portal.effective_flow_speed_mps());
+                    if eff_speed <= 1e-6 {
+                        continue;
+                    }
+                    let pm = portal.position_xz.to_meters();
+                    let dx = cm[0] - pm[0];
+                    let dz = cm[1] - pm[1];
+                    let dist = (dx * dx + dz * dz).sqrt();
+                    let reach = (f64::from(portal.channel_width_m) * 4.5).max(36.0);
+                    if dist < reach {
+                        let decay = smoothstep01(1.0 - dist / reach);
+                        let dir_x = f64::from(portal.flow_direction_xz[0]);
+                        let dir_z = f64::from(portal.flow_direction_xz[1]);
+                        let dir_len = (dir_x * dir_x + dir_z * dir_z).sqrt();
+                        if dir_len > 1e-6 {
+                            vx += (dir_x / dir_len) * eff_speed * decay;
+                            vz += (dir_z / dir_len) * eff_speed * decay;
+                        }
+                    }
+                }
+                let wall_damp = smoothstep01((sdist.max(0.0) / 8.0).clamp(0.15, 1.0));
+                vx *= wall_damp;
+                vz *= wall_damp;
+                velocity_x_mps[idx] = vx as f32;
+                velocity_z_mps[idx] = vz as f32;
+
+                let spd = (vx * vx + vz * vz).sqrt() as f32;
+                max_flow_speed_mps = max_flow_speed_mps.max(spd);
+                min_depth = min_depth.min(d);
+                max_depth = max_depth.max(d);
+                depth_sum += f64::from(d);
+                depth_sq_sum += f64::from(d) * f64::from(d);
+            } else {
+                // Guarantee strict zero water depth on every non-connected cell.
+                if water_depth_m[idx] > 0.0 {
+                    dry_leak_cell_count += 1;
+                }
+                let inland_dist = (-sdist).max(0.0);
+                let height_above = (f64::from(seabed_y_m[idx]) - datum_m).max(0.0);
+                let w_h = 1.0 - smoothstep01(inland_dist / wet_w);
+                let w_v = 1.0 - smoothstep01(height_above / wet_rise);
+                let wet = if wet_cell_count > 0 {
+                    (w_h * w_v).clamp(0.0, 1.0) as f32
+                } else {
+                    0.0
+                };
+                wetness_01[idx] = wet;
+                if wet > 0.05 {
+                    wet_rock_band_cell_count += 1;
+                }
+                shore_foam_01[idx] = 0.0;
+                pier_foam_01[idx] = 0.0;
+                velocity_x_mps[idx] = 0.0;
+                velocity_z_mps[idx] = 0.0;
+            }
+        }
+    }
+
+    // 7. Verify solid seabed seating & adjacent berth depth for every coastal structure.
+    let mut structure_contacts = Vec::with_capacity(structures_sorted.len());
+    let mut all_structures_grounded = true;
+    for st in &structures_sorted {
+        let contact = verify_waterfront_structure_contact(
+            surface,
+            boundary,
+            st,
+            width,
+            height,
+            &connected_wet_mask,
+            &water_depth_m,
+        )?;
+        if !contact.grounded {
+            all_structures_grounded = false;
+            if boundary.reject_floating_structures {
+                return Err(SiteError::UnsupportedBearing {
+                    id: st.id.clone(),
+                    reason: format!(
+                        "waterfront {:?} '{}' floats above seabed by {} Q ({:.3} m > max {} Q across {}/{} samples)",
+                        st.kind,
+                        st.id,
+                        contact.max_seating_gap_q.0,
+                        q_to_meters(contact.max_seating_gap_q),
+                        st.max_seating_gap_q.0,
+                        contact.floating_sample_count,
+                        contact.sample_count
+                    ),
+                });
+            }
+        }
+        structure_contacts.push(contact);
+    }
+
+    let (mean_depth_m, depth_stddev_m, eff_min_depth) = if wet_cell_count > 0 {
+        let mean = depth_sum / (wet_cell_count as f64);
+        let var = (depth_sq_sum / (wet_cell_count as f64) - mean * mean).max(0.0);
+        (mean as f32, var.sqrt() as f32, min_depth)
+    } else {
+        (0.0, 0.0, 0.0)
+    };
+    let is_non_constant =
+        wet_cell_count > 0 && depth_stddev_m >= 0.10 && (max_depth - eff_min_depth) >= 0.5;
+
+    let stats = WaterDomainStats {
+        wet_cell_count,
+        dry_cell_count,
+        structure_blocked_cell_count,
+        isolated_depression_cell_count,
+        protected_fluid_cell_count,
+        contour_cell_count: contour_cells.len(),
+        contour_segment_count: contour_segments.len(),
+        wet_rock_band_cell_count,
+        dry_leak_cell_count,
+        min_depth_m: eff_min_depth,
+        max_depth_m: max_depth,
+        mean_depth_m,
+        depth_stddev_m,
+        max_flow_speed_mps,
+        is_non_constant,
+    };
+
+    Ok(WaterDomain {
+        domain_id: boundary.domain_id.clone(),
+        schema_version: V07_WATER_DOMAIN_SCHEMA_VERSION,
+        site_revision,
+        sample_layer: boundary.sample_layer,
+        bounds: boundary.bounds,
+        cell_size_q: boundary.cell_size_q,
+        cell_size_m,
+        width,
+        height,
+        water_datum_y_q: boundary.water_datum_y_q,
+        water_datum_y_m: datum_m,
+        wetness_band_width_m: boundary.wetness_band_width_m,
+        wetness_rise_m: boundary.wetness_rise_m,
+        shore_foam_width_m: boundary.shore_foam_width_m,
+        near_shore_refinement_band_m: boundary.near_shore_refinement_band_m,
+        max_absorption_depth_m: boundary.max_absorption_depth_m,
+        seabed_y_m,
+        water_depth_m,
+        signed_shore_distance_m,
+        wetness_01,
+        shore_foam_01,
+        pier_foam_01,
+        velocity_x_mps,
+        velocity_z_mps,
+        connected_wet_mask,
+        cell_states,
+        contour_cells,
+        contour_segments,
+        structure_contacts,
+        all_structures_grounded,
+        active_portal_ids,
+        closed_sluice_portal_ids,
+        stats,
+    })
+}
+
+#[inline]
+fn cell_center_q_for_bounds(bounds: BoundsXZ, cell_size_q: Q, ix: u32, iz: u32) -> PointQ {
+    let half = cell_size_q.0 / 2;
+    let raw_x = bounds
+        .min_x_q
+        .0
+        .saturating_add(i64::from(ix).saturating_mul(cell_size_q.0))
+        .saturating_add(half);
+    let raw_z = bounds
+        .min_z_q
+        .0
+        .saturating_add(i64::from(iz).saturating_mul(cell_size_q.0))
+        .saturating_add(half);
+    PointQ::new(
+        Q(raw_x.clamp(bounds.min_x_q.0, bounds.max_x_q.0)),
+        Q(raw_z.clamp(bounds.min_z_q.0, bounds.max_z_q.0)),
+    )
+}
+
+fn is_hydro_fluid_protected_volume(vol: &ProtectedVolume) -> bool {
+    let k = vol.kind.to_ascii_lowercase();
+    k.contains("flume")
+        || k.contains("canal")
+        || k.contains("hydro")
+        || k.contains("waterwheel")
+        || k.contains("sluice")
+        || k.contains("mpm")
+        || k.contains("trough")
+        || k.contains("bucket")
+        || k.contains("fluid")
+}
+
+/// Verify solid seabed seating (`gap_q <= max_seating_gap_q`) and adjacent navigable water depth
+/// for a waterfront quay, pier, breakwater, seawall, berth, or bridge pier via
+/// [`query_verified_bearing`].
+fn verify_waterfront_structure_contact(
+    surface: &dyn SiteSurface,
+    boundary: &WaterfrontSpec,
+    structure: &WaterfrontStructureSpec,
+    width: u32,
+    height: u32,
+    connected_wet_mask: &[bool],
+    water_depth_m: &[f32],
+) -> Result<WaterfrontStructureContact, SiteError> {
+    let owner_id = structure.effective_owner_id();
+    let sample_step_m = q_to_meters(boundary.cell_size_q).clamp(0.5, 4.0);
+
+    // Collect deterministic perimeter + centroid seating probe coordinates.
+    let mut probe_pts: Vec<PointQ> = Vec::new();
+    let n = structure.footprint.len();
+    for i in 0..n {
+        let a = structure.footprint[i];
+        let b = structure.footprint[(i + 1) % n];
+        probe_pts.push(a);
+        let seg_m = a.distance_m(b);
+        let steps = ((seg_m / sample_step_m).ceil() as usize).clamp(1, 32);
+        for s in 1..steps {
+            let t = (s as f64) / (steps as f64);
+            let px = q_to_meters(a.x_q) + (q_to_meters(b.x_q) - q_to_meters(a.x_q)) * t;
+            let pz = q_to_meters(a.z_q) + (q_to_meters(b.z_q) - q_to_meters(a.z_q)) * t;
+            probe_pts.push(PointQ::from_meters(px, pz)?);
+        }
+    }
+    let centroid_m = {
+        let mut sx = 0.0;
+        let mut sz = 0.0;
+        for pt in &structure.footprint {
+            let m = pt.to_meters();
+            sx += m[0];
+            sz += m[1];
+        }
+        [sx / (n as f64), sz / (n as f64)]
+    };
+    probe_pts.push(PointQ::from_meters(centroid_m[0], centroid_m[1])?);
+
+    let mut max_seating_gap_q = Q(i64::MIN);
+    let mut min_embedment_q = Q(i64::MAX);
+    let mut seabed_min_y_q = Q(i64::MAX);
+    let mut seabed_max_y_q = Q(i64::MIN);
+    let mut floating_sample_count = 0_usize;
+    let mut sample_count = 0_usize;
+    let mut support_source = BearingSourceKind::NaturalColumn;
+
+    let probe_layer = match boundary.sample_layer {
+        SurfaceLayer::Visual => SurfaceLayer::Bearing,
+        other => other,
+    };
+
+    for &pt in &probe_pts {
+        if !boundary.bounds.contains_point(pt) {
+            continue;
+        }
+        let samp = surface.sample(pt.x_q, pt.z_q, probe_layer)?;
+        let samp_bed_q = match probe_layer {
+            SurfaceLayer::Natural => samp.natural_y_q,
+            _ => samp.engineered_y_q,
+        };
+        let start_y_q = structure
+            .deck_y_q
+            .max(samp_bed_q)
+            .saturating_add(Q(2_000));
+        let mut probe = BearingProbe::new(
+            pt.x_q,
+            pt.z_q,
+            start_y_q,
+            Q(400_000), // 200 m vertical range for deep-water caissons/piers
+            Q::ZERO,
+            probe_layer,
+            owner_id,
+        );
+        if let Some(rev) = boundary.expected_revision {
+            probe = probe.with_expected_revision(rev);
+        }
+        let hit = query_verified_bearing(surface, probe, &structure.id, true)?;
+        support_source = hit.hit_source;
+
+        seabed_min_y_q = seabed_min_y_q.min(hit.y_q);
+        seabed_max_y_q = seabed_max_y_q.max(hit.y_q);
+
+        // Positive gap => footing bottom floats ABOVE seabed top; <= 0 => embedded solidly in bed.
+        let gap_q = structure.footing_base_y_q.saturating_sub(hit.y_q);
+        let embedment_q = hit.y_q.saturating_sub(structure.footing_base_y_q);
+        max_seating_gap_q = max_seating_gap_q.max(gap_q);
+        min_embedment_q = min_embedment_q.min(embedment_q);
+        if gap_q > structure.max_seating_gap_q {
+            floating_sample_count += 1;
+        }
+        sample_count += 1;
+    }
+
+    if sample_count == 0 {
+        return Err(SiteError::UnsupportedBearing {
+            id: structure.id.clone(),
+            reason: "waterfront structure footprint has zero samples inside domain bounds"
+                .to_string(),
+        });
+    }
+
+    // Measure adjacent connected water depth just outside the structure's water-facing perimeter.
+    let poly_m: Vec<[f64; 2]> = structure.footprint.iter().map(|p| p.to_meters()).collect();
+    let cell_m = q_to_meters(boundary.cell_size_q);
+    let search_band_m = (cell_m * 2.5).max(10.0);
+    let mut adjacent_water_depth_m = 0.0_f32;
+    for iz in 0..height {
+        for ix in 0..width {
+            let idx = (iz as usize) * (width as usize) + (ix as usize);
+            if !connected_wet_mask[idx] {
+                continue;
+            }
+            let cm =
+                cell_center_q_for_bounds(boundary.bounds, boundary.cell_size_q, ix, iz).to_meters();
+            let d_edge = point_to_polygon_boundary_distance_xz(cm, &poly_m);
+            if d_edge <= search_band_m {
+                adjacent_water_depth_m = adjacent_water_depth_m.max(water_depth_m[idx]);
+            }
+        }
+    }
+
+    let berth_depth_ok = match structure.required_berth_depth_m {
+        Some(req) => adjacent_water_depth_m + 0.15 >= req,
+        None => true,
+    };
+
+    Ok(WaterfrontStructureContact {
+        id: structure.id.clone(),
+        kind: structure.kind,
+        grounded: floating_sample_count == 0,
+        max_seating_gap_q: max_seating_gap_q.max(Q::ZERO),
+        min_embedment_q,
+        seabed_min_y_q,
+        seabed_max_y_q,
+        sample_count,
+        floating_sample_count,
+        adjacent_water_depth_m,
+        berth_depth_ok,
+        support_source,
+    })
+}
+
+/// Extract sub-cell Marching Squares zero-contour shoreline segments (`phi = 0`) and boundary
+/// shoreline cells directly from the connected water mask and signed scalar field.
+#[allow(clippy::too_many_arguments)]
+fn extract_shoreline_contours(
+    bounds: BoundsXZ,
+    cell_size_q: Q,
+    width: u32,
+    height: u32,
+    connected_wet: &[bool],
+    cell_states: &[WaterDomainCellState],
+    seabed_y_m: &[f32],
+    water_depth_m: &[f32],
+    phi_field: &[f64],
+) -> (Vec<ShorelineContourCell>, Vec<ShorelineContourSegment>) {
+    let mut contour_cells = Vec::new();
+    let mut contour_segments = Vec::new();
+    let w = width as usize;
+
+    // 1. Collect shoreline boundary cells (connected wet cells bordering any non-wet cell).
+    let dirs_4: [(i32, i32); 4] = [(-1, 0), (1, 0), (0, -1), (0, 1)];
+    for iz in 0..height {
+        for ix in 0..width {
+            let idx = (iz as usize) * w + (ix as usize);
+            if !connected_wet[idx] {
+                continue;
+            }
+            let cm = cell_center_q_for_bounds(bounds, cell_size_q, ix, iz).to_meters();
+            let phi_c = phi_field[idx];
+            let mut has_dry_neighbor = false;
+            let mut is_structure_edge = false;
+            let mut nx_sum = 0.0_f64;
+            let mut nz_sum = 0.0_f64;
+            let mut contour_x_sum = 0.0_f64;
+            let mut contour_z_sum = 0.0_f64;
+            let mut crossing_count = 0_usize;
+
+            for &(dx, dz) in &dirs_4 {
+                let nxi = (ix as i32) + dx;
+                let nzi = (iz as i32) + dz;
+                if nxi < 0 || nzi < 0 || nxi >= (width as i32) || nzi >= (height as i32) {
+                    continue;
+                }
+                let nidx = (nzi as usize) * w + (nxi as usize);
+                if !connected_wet[nidx] {
+                    has_dry_neighbor = true;
+                    if cell_states[nidx] == WaterDomainCellState::StructureBlocked {
+                        is_structure_edge = true;
+                    }
+                    // Normal pointing from dry/structure INTO connected water.
+                    nx_sum -= f64::from(dx);
+                    nz_sum -= f64::from(dz);
+
+                    let nm =
+                        cell_center_q_for_bounds(bounds, cell_size_q, nxi as u32, nzi as u32)
+                            .to_meters();
+                    let phi_n = phi_field[nidx];
+                    let denom = phi_c - phi_n;
+                    let t = if denom.abs() > 1e-9 {
+                        (phi_c / denom).clamp(0.05, 0.95)
+                    } else {
+                        0.5
+                    };
+                    contour_x_sum += cm[0] + (nm[0] - cm[0]) * t;
+                    contour_z_sum += cm[1] + (nm[1] - cm[1]) * t;
+                    crossing_count += 1;
+                }
+            }
+
+            if has_dry_neighbor && crossing_count > 0 {
+                let nlen = (nx_sum * nx_sum + nz_sum * nz_sum).sqrt().max(1e-6);
+                contour_cells.push(ShorelineContourCell {
+                    ix,
+                    iz,
+                    center_xz_m: cm,
+                    contour_xz_m: [
+                        contour_x_sum / (crossing_count as f64),
+                        contour_z_sum / (crossing_count as f64),
+                    ],
+                    normal_to_water_xz: [(nx_sum / nlen) as f32, (nz_sum / nlen) as f32],
+                    seabed_y_m: seabed_y_m[idx],
+                    water_depth_m: water_depth_m[idx],
+                    is_structure_edge,
+                });
+            }
+        }
+    }
+
+    // 2. Marching Squares zero-contour extraction over dual `2x2` cell quads.
+    for iz in 0..height.saturating_sub(1) {
+        for ix in 0..width.saturating_sub(1) {
+            let i00 = (iz as usize) * w + (ix as usize);
+            let i10 = (iz as usize) * w + ((ix + 1) as usize);
+            let i11 = ((iz + 1) as usize) * w + ((ix + 1) as usize);
+            let i01 = ((iz + 1) as usize) * w + (ix as usize);
+
+            let b0 = u8::from(connected_wet[i00]);
+            let b1 = u8::from(connected_wet[i10]);
+            let b2 = u8::from(connected_wet[i11]);
+            let b3 = u8::from(connected_wet[i01]);
+            let mask = b0 | (b1 << 1) | (b2 << 2) | (b3 << 3);
+            if mask == 0 || mask == 15 {
+                continue;
+            }
+
+            let is_struct = [i00, i10, i11, i01]
+                .iter()
+                .any(|&k| cell_states[k] == WaterDomainCellState::StructureBlocked);
+
+            let p0 = cell_center_q_for_bounds(bounds, cell_size_q, ix, iz).to_meters();
+            let p1 = cell_center_q_for_bounds(bounds, cell_size_q, ix + 1, iz).to_meters();
+            let p2 = cell_center_q_for_bounds(bounds, cell_size_q, ix + 1, iz + 1).to_meters();
+            let p3 = cell_center_q_for_bounds(bounds, cell_size_q, ix, iz + 1).to_meters();
+
+            let v0 = phi_field[i00];
+            let v1 = phi_field[i10];
+            let v2 = phi_field[i11];
+            let v3 = phi_field[i01];
+
+            let interp = |pa: [f64; 2], pb: [f64; 2], va: f64, vb: f64| -> [f64; 2] {
+                let d = va - vb;
+                let t = if d.abs() > 1e-9 {
+                    (va / d).clamp(0.05, 0.95)
+                } else {
+                    0.5
+                };
+                [pa[0] + (pb[0] - pa[0]) * t, pa[1] + (pb[1] - pa[1]) * t]
+            };
+
+            // Edge indices: 0 = (p0->p1), 1 = (p1->p2), 2 = (p2->p3), 3 = (p3->p0)
+            let edge_pt = |e: u8| -> [f64; 2] {
+                match e {
+                    0 => interp(p0, p1, v0, v1),
+                    1 => interp(p1, p2, v1, v2),
+                    2 => interp(p2, p3, v2, v3),
+                    _ => interp(p3, p0, v3, v0),
+                }
+            };
+
+            let gx = (v1 + v2) - (v0 + v3);
+            let gz = (v2 + v3) - (v0 + v1);
+            let glen = (gx * gx + gz * gz).sqrt().max(1e-6);
+            let normal = [(gx / glen) as f32, (gz / glen) as f32];
+
+            let mut emit = |ea: u8, eb: u8| {
+                let a = edge_pt(ea);
+                let b = edge_pt(eb);
+                let seg_len = ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2)).sqrt();
+                if seg_len > 1e-5 {
+                    contour_segments.push(ShorelineContourSegment {
+                        a_xz_m: a,
+                        b_xz_m: b,
+                        normal_to_water_xz: normal,
+                        is_structure_edge: is_struct,
+                    });
+                }
+            };
+
+            match mask {
+                1 | 14 => emit(3, 0),
+                2 | 13 => emit(0, 1),
+                3 | 12 => emit(3, 1),
+                4 | 11 => emit(1, 2),
+                5 => {
+                    let center = 0.25 * (v0 + v1 + v2 + v3);
+                    if center > 0.0 {
+                        emit(3, 2);
+                        emit(0, 1);
+                    } else {
+                        emit(3, 0);
+                        emit(1, 2);
+                    }
+                }
+                6 | 9 => emit(0, 2),
+                7 | 8 => emit(3, 2),
+                10 => {
+                    let center = 0.25 * (v0 + v1 + v2 + v3);
+                    if center > 0.0 {
+                        emit(0, 3);
+                        emit(2, 1);
+                    } else {
+                        emit(0, 1);
+                        emit(2, 3);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    (contour_cells, contour_segments)
+}
+
+/// Exact O(W*H) 2D Euclidean Signed Distance Field (`> 0` connected water, `< 0` dry land),
+/// refined within `2 * cell_size_m` of the Marching Squares contour segments for sub-cell accuracy.
+fn compute_exact_signed_shore_distance_field(
+    bounds: BoundsXZ,
+    cell_size_q: Q,
+    width: u32,
+    height: u32,
+    connected_wet: &[bool],
+    contour_segments: &[ShorelineContourSegment],
+) -> Vec<f32> {
+    let w = width as usize;
+    let h = height as usize;
+    let total = w * h;
+    let cell_m = q_to_meters(cell_size_q);
+    let max_finite_dist = ((width.max(height) as f64) * cell_m).max(cell_m);
+
+    let any_wet = connected_wet.iter().any(|&v| v);
+    let any_dry = connected_wet.iter().any(|&v| !v);
+    if !any_wet {
+        return vec![-(max_finite_dist as f32); total];
+    }
+    if !any_dry {
+        return vec![max_finite_dist as f32; total];
+    }
+
+    // Distance in cell units from each wet cell to nearest dry cell, and vice versa.
+    let dry_seeds: Vec<bool> = connected_wet.iter().map(|&v| !v).collect();
+    let dist_to_dry_cells = edt_2d_cells(w, h, &dry_seeds);
+    let dist_to_wet_cells = edt_2d_cells(w, h, connected_wet);
+
+    let mut sdf = vec![0.0_f32; total];
+    for idx in 0..total {
+        if connected_wet[idx] {
+            // Subtract 0.5 cell offset because the shoreline interface sits halfway between
+            // adjacent wet and dry cell centers, then refine directly against contour segments.
+            let d_m = ((dist_to_dry_cells[idx] - 0.5).max(0.05)) * cell_m;
+            sdf[idx] = d_m.min(max_finite_dist) as f32;
+        } else {
+            let d_m = ((dist_to_wet_cells[idx] - 0.5).max(0.05)) * cell_m;
+            sdf[idx] = -(d_m.min(max_finite_dist) as f32);
+        }
+    }
+
+    if contour_segments.is_empty() {
+        return sdf;
+    }
+
+    // Spatial bin contour segments by coarse cell buckets so near-band refinement runs in O(W*H).
+    let b_m = bounds.to_meters();
+    let bucket_span_m = (cell_m * 4.0).max(4.0);
+    let bw = (((b_m[2] - b_m[0]) / bucket_span_m).ceil() as usize).max(1);
+    let bh = (((b_m[3] - b_m[1]) / bucket_span_m).ceil() as usize).max(1);
+    let mut buckets: Vec<Vec<usize>> = vec![Vec::new(); bw * bh];
+
+    for (seg_idx, seg) in contour_segments.iter().enumerate() {
+        let mid_x = 0.5 * (seg.a_xz_m[0] + seg.b_xz_m[0]);
+        let mid_z = 0.5 * (seg.a_xz_m[1] + seg.b_xz_m[1]);
+        let bx = (((mid_x - b_m[0]) / bucket_span_m).floor() as isize).clamp(0, (bw - 1) as isize)
+            as usize;
+        let bz = (((mid_z - b_m[1]) / bucket_span_m).floor() as isize).clamp(0, (bh - 1) as isize)
+            as usize;
+        buckets[bz * bw + bx].push(seg_idx);
+    }
+
+    let refine_band_m = cell_m * 2.5;
+    for iz in 0..height {
+        for ix in 0..width {
+            let idx = (iz as usize) * w + (ix as usize);
+            if f64::from(sdf[idx].abs()) > refine_band_m {
+                continue;
+            }
+            let cm = cell_center_q_for_bounds(bounds, cell_size_q, ix, iz).to_meters();
+            let bx = (((cm[0] - b_m[0]) / bucket_span_m).floor() as isize)
+                .clamp(0, (bw - 1) as isize);
+            let bz = (((cm[1] - b_m[1]) / bucket_span_m).floor() as isize)
+                .clamp(0, (bh - 1) as isize);
+
+            let mut best_d = f64::INFINITY;
+            for dz in -1..=1 {
+                let nbz = bz + dz;
+                if nbz < 0 || nbz >= (bh as isize) {
+                    continue;
+                }
+                for dx in -1..=1 {
+                    let nbx = bx + dx;
+                    if nbx < 0 || nbx >= (bw as isize) {
+                        continue;
+                    }
+                    for &seg_idx in &buckets[(nbz as usize) * bw + (nbx as usize)] {
+                        let seg = &contour_segments[seg_idx];
+                        let d = point_to_segment_distance_2d(cm, seg.a_xz_m, seg.b_xz_m);
+                        if d < best_d {
+                            best_d = d;
+                        }
+                    }
+                }
+            }
+
+            if best_d.is_finite() {
+                if connected_wet[idx] {
+                    sdf[idx] = best_d.max(0.01) as f32;
+                } else {
+                    sdf[idx] = -(best_d.max(0.01) as f32);
+                }
+            }
+        }
+    }
+
+    sdf
+}
+
+/// Exact 2D Euclidean Distance Transform (Felzenszwalb & Huttenlocher 2012) returning distances
+/// in cell units.
+fn edt_2d_cells(w: usize, h: usize, seeds: &[bool]) -> Vec<f64> {
+    const INF: f64 = 1.0e20;
+    let total = w * h;
+    let mut grid = vec![INF; total];
+    for i in 0..total {
+        if seeds[i] {
+            grid[i] = 0.0;
+        }
+    }
+
+    let max_dim = w.max(h).max(1);
+    let mut f = vec![0.0_f64; max_dim];
+    let mut d = vec![0.0_f64; max_dim];
+    let mut v = vec![0_usize; max_dim];
+    let mut z = vec![0.0_f64; max_dim + 1];
+
+    // Pass 1: transform along each column (Z).
+    for x in 0..w {
+        for y in 0..h {
+            f[y] = grid[y * w + x];
+        }
+        edt_1d(&f[..h], &mut d[..h], &mut v[..h], &mut z[..=h]);
+        for y in 0..h {
+            grid[y * w + x] = d[y];
+        }
+    }
+
+    // Pass 2: transform along each row (X).
+    for y in 0..h {
+        let row_off = y * w;
+        f[..w].copy_from_slice(&grid[row_off..(row_off + w)]);
+        edt_1d(&f[..w], &mut d[..w], &mut v[..w], &mut z[..=w]);
+        for x in 0..w {
+            grid[row_off + x] = d[x].max(0.0).sqrt();
+        }
+    }
+
+    grid
+}
+
+fn edt_1d(f: &[f64], d: &mut [f64], v: &mut [usize], z: &mut [f64]) {
+    let n = f.len();
+    if n == 0 {
+        return;
+    }
+    let mut k: usize = 0;
+    v[0] = 0;
+    z[0] = f64::NEG_INFINITY;
+    z[1] = f64::INFINITY;
+
+    for q in 1..n {
+        let fq = f[q];
+        let qf = q as f64;
+        loop {
+            let vk = v[k];
+            let vkf = vk as f64;
+            let s = ((fq + qf * qf) - (f[vk] + vkf * vkf)) / (2.0 * (qf - vkf));
+            if s <= z[k] {
+                if k == 0 {
+                    v[0] = q;
+                    z[0] = f64::NEG_INFINITY;
+                    z[1] = f64::INFINITY;
+                    break;
+                }
+                k -= 1;
+            } else {
+                k += 1;
+                v[k] = q;
+                z[k] = s;
+                z[k + 1] = f64::INFINITY;
+                break;
+            }
+        }
+    }
+
+    let mut cur: usize = 0;
+    for q in 0..n {
+        let qf = q as f64;
+        while z[cur + 1] < qf {
+            cur += 1;
+        }
+        let dq = qf - (v[cur] as f64);
+        d[q] = dq * dq + f[v[cur]];
+    }
+}
+
+#[cfg(test)]
+mod v07_water_domain_tests {
+    use super::*;
+    use crate::relief::site_contract::{LayeredSiteSurface, SiteRevision};
+    use crate::relief::types::{
+        ColumnSpans, DEFAULT_TILE_CELLS, ReliefMaterialId, SolidSpan, SpanFlags, SparseColumnWorld,
+        TerrainRevision,
+    };
+
+    /// Build a realistic synthetic coastal + inland-depression multi-layer [`LayeredSiteSurface`]:
+    /// - Sea & bay in `z >= 0` sloping smoothly from `y = 0 m` shoreline down to `y = -6.0 m`
+    /// - Coastal ridge in `z in [-16, 0)` rising up to `+3.5 m` (strictly dry!)
+    /// - Deep sunken inland dry pit in `x in [-12, 12], z in [-36, -20]` with bed at `-3.5 m`
+    ///   (BELOW sea level `0.0 m`, but completely separated from the sea by the coastal ridge!)
+    fn build_coastal_with_inland_pit_surface() -> LayeredSiteSurface {
+        let rev = SiteRevision::new(70_101, 7, 3);
+        let trev = TerrainRevision::v05([0xAB; 32], 1, 1);
+        let mut world = SparseColumnWorld::new(2.0, DEFAULT_TILE_CELLS, trev).unwrap();
+
+        for cz in -24..24 {
+            for cx in -24..24 {
+                let wx = (cx as f64 + 0.5) * 2.0;
+                let wz = (cz as f64 + 0.5) * 2.0;
+
+                let bed_y = if wz >= 0.0 {
+                    // Gently undulating curved shoreline bay (`coast_z ~ 4 * sin(x * 0.08)`).
+                    let coast_z = (wx * 0.08).sin() * 4.0;
+                    if wz < coast_z {
+                        0.4 + (coast_z - wz) * 0.35
+                    } else {
+                        let offshore = wz - coast_z;
+                        let channel_boost = (1.0 - (wx / 24.0).powi(2)).clamp(0.0, 1.0) * 1.8;
+                        -((offshore * 0.16 + channel_boost * (offshore / 18.0).clamp(0.0, 1.0))
+                            .min(6.2))
+                    }
+                } else if (-12.0..=12.0).contains(&wx) && (-36.0..=-20.0).contains(&wz) {
+                    // Sunken inland quarry/plaza BELOW sea level (`-3.5 m`) behind the dry ridge!
+                    -3.5
+                } else {
+                    // Dry coastal ridge rising northward.
+                    let inland = -wz;
+                    (0.6 + inland * 0.28).min(5.0)
+                };
+
+                let mat = if bed_y < 0.0 {
+                    ReliefMaterialId::SAND
+                } else {
+                    ReliefMaterialId::LIMESTONE
+                };
+                let span = SolidSpan::from_meters(
+                    -16.0,
+                    bed_y,
+                    mat,
+                    10,
+                    SpanFlags::WALKABLE | SpanFlags::NATURAL_TERRAIN | SpanFlags::LOAD_BEARING,
+                )
+                .unwrap();
+                world
+                    .set_column_at_cell(cx, cz, ColumnSpans::single(span).unwrap())
+                    .unwrap();
+            }
+        }
+
+        let bounds = BoundsXZ::from_meters(-46.0, -46.0, 46.0, 46.0).unwrap();
+        LayeredSiteSurface::new(rev, Some(bounds), world.clone(), world.clone(), world).unwrap()
+    }
+
+    fn rect_poly(min_x: f64, min_z: f64, max_x: f64, max_z: f64) -> Vec<PointQ> {
+        vec![
+            PointQ::from_meters(min_x, min_z).unwrap(),
+            PointQ::from_meters(max_x, min_z).unwrap(),
+            PointQ::from_meters(max_x, max_z).unwrap(),
+            PointQ::from_meters(min_x, max_z).unwrap(),
+        ]
+    }
+
+    #[test]
+    fn connected_water_domain_zero_dry_leak_and_blocks_inland_depression() {
+        let surface = build_coastal_with_inland_pit_surface();
+        let bounds = BoundsXZ::from_meters(-40.0, -40.0, 40.0, 40.0).unwrap();
+        let mut portal = WaterPortalSpec::new(
+            "portal_open_sea_south",
+            WaterPortalKind::OpenSea,
+            PointQ::from_meters(0.0, 34.0).unwrap(),
+            Q::ZERO,
+            meters_to_q(12.0).unwrap(),
+        );
+        portal.flow_direction_xz = [0.0, 1.0];
+        portal.flow_speed_mps = 0.65;
+
+        let spec = WaterfrontSpec::new(
+            "test_bay_v07",
+            bounds,
+            meters_to_q(2.0).unwrap(),
+            Q::ZERO,
+            vec![portal],
+        );
+
+        let domain =
+            build_connected_water_domain(&surface, &spec).expect("connected water domain valid");
+
+        // 1. Strict zero dry-land leakage invariant.
+        assert_eq!(domain.stats.dry_leak_cell_count, 0);
+        assert!(domain.stats.wet_cell_count > 300);
+        assert!(domain.stats.dry_cell_count > 200);
+        assert!(
+            domain.stats.isolated_depression_cell_count >= 50,
+            "sunken inland pit below sea level must be detected as isolated dry depression (got {})",
+            domain.stats.isolated_depression_cell_count
+        );
+        assert!(domain.stats.contour_cell_count >= 20);
+        assert!(domain.stats.contour_segment_count >= 20);
+        assert!(domain.stats.wet_rock_band_cell_count > 0);
+        assert!(domain.stats.is_non_constant);
+
+        // 2. Verify inland pit at (0, -28) has seabed < 0 yet STRICTLY ZERO water!
+        let pit = domain.sample_world(0.0, -28.0).expect("pit sample");
+        assert!(pit.seabed_y_m < -2.0, "pit seabed is below sea level");
+        assert!(!pit.connected_wet, "inland pit MUST NOT be connected wet");
+        assert_eq!(pit.water_depth_m, 0.0, "inland pit MUST have 0.0 water depth");
+        assert_eq!(pit.cell_state, WaterDomainCellState::IsolatedDryDepression);
+        assert!(pit.signed_shore_distance_m < 0.0);
+
+        // 3. Verify open bay at (0, 28) is deep connected water with positive SDF and zero dry leak.
+        let bay = domain.sample_world(0.0, 28.0).expect("bay sample");
+        assert!(bay.connected_wet);
+        assert!(bay.water_depth_m > 3.5);
+        assert!(bay.signed_shore_distance_m > 10.0);
+        assert_eq!(bay.wetness_01, 1.0);
+
+        // 4. Verify every single cell obeys `connected_wet => depth > 0` and `!connected_wet => depth == 0`.
+        for idx in 0..domain.cell_states.len() {
+            if domain.connected_wet_mask[idx] {
+                assert!(domain.water_depth_m[idx] > 0.0);
+                assert!(domain.signed_shore_distance_m[idx] > 0.0);
+            } else {
+                assert_eq!(domain.water_depth_m[idx], 0.0);
+                assert!(domain.signed_shore_distance_m[idx] <= 0.0);
+            }
+        }
+    }
+
+    #[test]
+    fn seawall_pier_berth_seabed_seating_grounded_and_rejects_floating_dock() {
+        let surface = build_coastal_with_inland_pit_surface();
+        let bounds = BoundsXZ::from_meters(-40.0, -40.0, 40.0, 40.0).unwrap();
+        let portal = WaterPortalSpec::new(
+            "portal_sea",
+            WaterPortalKind::OpenSea,
+            PointQ::from_meters(0.0, 34.0).unwrap(),
+            Q::ZERO,
+            meters_to_q(12.0).unwrap(),
+        );
+
+        // 1. Grounded seawall + projecting stone pier + berth apron embedded solidly into seabed.
+        let mut spec = WaterfrontSpec::new(
+            "test_grounded_harbor",
+            bounds,
+            meters_to_q(2.0).unwrap(),
+            Q::ZERO,
+            vec![portal.clone()],
+        );
+        spec.structures = vec![
+            WaterfrontStructureSpec {
+                id: "seawall_west".to_string(),
+                kind: WaterfrontStructureKind::Seawall,
+                footprint: rect_poly(-36.0, 2.0, -20.0, 14.0),
+                deck_y_q: meters_to_q(2.2).unwrap(),
+                footing_base_y_q: meters_to_q(-4.5).unwrap(),
+                blocks_water_flow: true,
+                max_seating_gap_q: V07_MAX_BEARING_GAP_Q,
+                required_berth_depth_m: None,
+                owner_id: stable_owner_id("seawall_west"),
+            },
+            WaterfrontStructureSpec {
+                id: "pier_central".to_string(),
+                kind: WaterfrontStructureKind::Pier,
+                footprint: rect_poly(-4.0, 6.0, 4.0, 22.0),
+                deck_y_q: meters_to_q(2.0).unwrap(),
+                footing_base_y_q: meters_to_q(-6.5).unwrap(),
+                blocks_water_flow: true,
+                max_seating_gap_q: V07_MAX_BEARING_GAP_Q,
+                required_berth_depth_m: Some(2.0),
+                owner_id: stable_owner_id("pier_central"),
+            },
+            WaterfrontStructureSpec {
+                id: "breakwater_east".to_string(),
+                kind: WaterfrontStructureKind::Breakwater,
+                footprint: rect_poly(20.0, 12.0, 36.0, 20.0),
+                deck_y_q: meters_to_q(2.5).unwrap(),
+                footing_base_y_q: meters_to_q(-6.0).unwrap(),
+                blocks_water_flow: true,
+                max_seating_gap_q: V07_MAX_BEARING_GAP_Q,
+                required_berth_depth_m: None,
+                owner_id: stable_owner_id("breakwater_east"),
+            },
+        ];
+
+        let domain = build_connected_water_domain(&surface, &spec)
+            .expect("grounded seawall/pier/breakwater must pass");
+        assert!(domain.all_structures_grounded);
+        assert_eq!(domain.structure_contacts.len(), 3);
+        assert!(domain.stats.structure_blocked_cell_count > 10);
+        for sc in &domain.structure_contacts {
+            assert!(sc.grounded, "structure '{}' must be grounded", sc.id);
+            assert_eq!(sc.floating_sample_count, 0);
+            assert!(sc.max_seating_gap_q <= V07_MAX_BEARING_GAP_Q);
+        }
+        let pier_contact = domain
+            .structure_contacts
+            .iter()
+            .find(|c| c.id == "pier_central")
+            .unwrap();
+        assert!(pier_contact.berth_depth_ok);
+        assert!(pier_contact.adjacent_water_depth_m >= 2.0);
+
+        // Inside seawall must be blocked with 0 water depth.
+        let wall_cell = domain.sample_world(-28.0, 8.0).unwrap();
+        assert!(!wall_cell.connected_wet);
+        assert_eq!(wall_cell.water_depth_m, 0.0);
+        assert_eq!(wall_cell.cell_state, WaterDomainCellState::StructureBlocked);
+
+        // 2. Floating dock (`footing_base_y_q = +0.8 m` hovering above `-3.0 m` seabed) MUST fail!
+        let mut floating_spec = WaterfrontSpec::new(
+            "test_floating_dock",
+            bounds,
+            meters_to_q(2.0).unwrap(),
+            Q::ZERO,
+            vec![portal],
+        );
+        floating_spec.structures = vec![WaterfrontStructureSpec {
+            id: "floating_berth_bad".to_string(),
+            kind: WaterfrontStructureKind::Berth,
+            footprint: rect_poly(-6.0, 18.0, 6.0, 26.0),
+            deck_y_q: meters_to_q(2.0).unwrap(),
+            footing_base_y_q: meters_to_q(0.8).unwrap(),
+            blocks_water_flow: true,
+            max_seating_gap_q: V07_MAX_BEARING_GAP_Q,
+            required_berth_depth_m: None,
+            owner_id: stable_owner_id("floating_berth_bad"),
+        }];
+
+        let err = build_connected_water_domain(&surface, &floating_spec)
+            .expect_err("floating dock MUST be rejected by default");
+        assert!(matches!(err, SiteError::UnsupportedBearing { .. }));
+
+        // Diagnostic mode (`reject_floating_structures = false`) still reports exact floating gap.
+        floating_spec.reject_floating_structures = false;
+        let diag = build_connected_water_domain(&surface, &floating_spec).unwrap();
+        assert!(!diag.all_structures_grounded);
+        assert!(!diag.structure_contacts[0].grounded);
+        assert!(diag.structure_contacts[0].floating_sample_count > 0);
+        assert!(diag.structure_contacts[0].max_seating_gap_q > V07_MAX_BEARING_GAP_Q);
+    }
+
+    #[test]
+    fn rejects_visual_layer_protects_fluid_volumes_and_enforces_sluice_close() {
+        let surface = build_coastal_with_inland_pit_surface();
+        let bounds = BoundsXZ::from_meters(-40.0, -40.0, 40.0, 40.0).unwrap();
+
+        // 1. Visual layer is strictly forbidden for authoritative water domain construction.
+        let mut vis_spec = WaterfrontSpec::new(
+            "test_visual_reject",
+            bounds,
+            meters_to_q(2.0).unwrap(),
+            Q::ZERO,
+            vec![WaterPortalSpec::new(
+                "portal_sea",
+                WaterPortalKind::OpenSea,
+                PointQ::from_meters(0.0, 34.0).unwrap(),
+                Q::ZERO,
+                meters_to_q(10.0).unwrap(),
+            )],
+        );
+        vis_spec.sample_layer = SurfaceLayer::Visual;
+        assert!(matches!(
+            build_connected_water_domain(&surface, &vis_spec),
+            Err(SiteError::InvalidLayerForBearing {
+                layer: SurfaceLayer::Visual
+            })
+        ));
+
+        // 2. Protected physical fluid volume (MPM trough / waterwheel) NEVER gets static water overlay.
+        let mut prot_spec = vis_spec.clone();
+        prot_spec.sample_layer = SurfaceLayer::Engineered;
+        prot_spec.protected_fluid_volumes = vec![ProtectedVolume {
+            id: "pv_live_mpm_trough".to_string(),
+            kind: "hydro_flume".to_string(),
+            geometry: crate::relief::types::ProtectedGeometry::aabb(-6.0, 16.0, 6.0, 26.0),
+            min_y: -8.0,
+            max_y: 4.0,
+            clearance_m: 0.5,
+            locked: true,
+        }];
+        let prot_domain = build_connected_water_domain(&surface, &prot_spec).unwrap();
+        assert!(prot_domain.stats.protected_fluid_cell_count >= 16);
+        let mpm_cell = prot_domain.sample_world(0.0, 21.0).unwrap();
+        assert!(!mpm_cell.connected_wet);
+        assert_eq!(mpm_cell.water_depth_m, 0.0);
+        assert_eq!(mpm_cell.cell_state, WaterDomainCellState::ProtectedFluid);
+
+        // 3. Closed sluice-controlled portal produces ZERO active flow and ZERO seeded water.
+        let mut sluice_portal = WaterPortalSpec::new(
+            "portal_sluice_tailrace",
+            WaterPortalKind::RiverInflow,
+            PointQ::from_meters(0.0, 20.0).unwrap(),
+            Q::ZERO,
+            meters_to_q(10.0).unwrap(),
+        );
+        sluice_portal.flow_direction_xz = [0.0, 1.0];
+        sluice_portal.flow_speed_mps = 2.5;
+        sluice_portal.sluice_controlled = true;
+        sluice_portal.sluice_open_fraction = 0.0;
+
+        let closed_spec = WaterfrontSpec::new(
+            "test_closed_sluice",
+            bounds,
+            meters_to_q(2.0).unwrap(),
+            Q::ZERO,
+            vec![sluice_portal.clone()],
+        );
+        let closed_domain = build_connected_water_domain(&surface, &closed_spec).unwrap();
+        assert_eq!(closed_domain.stats.wet_cell_count, 0);
+        assert_eq!(closed_domain.stats.max_flow_speed_mps, 0.0);
+        assert!(closed_domain.active_portal_ids.is_empty());
+        assert_eq!(
+            closed_domain.closed_sluice_portal_ids,
+            vec!["portal_sluice_tailrace".to_string()]
+        );
+
+        // Opening the sluice portal restores connected water & directed flow immediately.
+        sluice_portal.sluice_open_fraction = 1.0;
+        let open_spec = WaterfrontSpec::new(
+            "test_open_sluice",
+            bounds,
+            meters_to_q(2.0).unwrap(),
+            Q::ZERO,
+            vec![sluice_portal],
+        );
+        let open_domain = build_connected_water_domain(&surface, &open_spec).unwrap();
+        assert!(open_domain.stats.wet_cell_count > 200);
+        assert!(open_domain.stats.max_flow_speed_mps > 0.5);
+        assert_eq!(
+            open_domain.active_portal_ids,
+            vec!["portal_sluice_tailrace".to_string()]
+        );
+    }
+
+    #[test]
+    fn water_domain_digest_is_bit_for_bit_order_invariant() {
+        let surface = build_coastal_with_inland_pit_surface();
+        let bounds = BoundsXZ::from_meters(-40.0, -40.0, 40.0, 40.0).unwrap();
+
+        let p_a = WaterPortalSpec {
+            id: "portal_a".to_string(),
+            kind: WaterPortalKind::OpenSea,
+            position_xz: PointQ::from_meters(-12.0, 34.0).unwrap(),
+            water_surface_y_q: Q::ZERO,
+            seed_radius_q: meters_to_q(10.0).unwrap(),
+            flow_direction_xz: [0.2, 0.98],
+            flow_speed_mps: 0.5,
+            channel_width_m: 18.0,
+            sluice_controlled: false,
+            sluice_open_fraction: 1.0,
+        };
+        let p_b = WaterPortalSpec {
+            id: "portal_b".to_string(),
+            kind: WaterPortalKind::HarborChannel,
+            position_xz: PointQ::from_meters(12.0, 34.0).unwrap(),
+            water_surface_y_q: Q::ZERO,
+            seed_radius_q: meters_to_q(10.0).unwrap(),
+            flow_direction_xz: [-0.2, 0.98],
+            flow_speed_mps: 0.7,
+            channel_width_m: 20.0,
+            sluice_controlled: false,
+            sluice_open_fraction: 1.0,
+        };
+        let s_a = WaterfrontStructureSpec {
+            id: "seawall_a".to_string(),
+            kind: WaterfrontStructureKind::Seawall,
+            footprint: rect_poly(-32.0, 4.0, -22.0, 12.0),
+            deck_y_q: meters_to_q(2.0).unwrap(),
+            footing_base_y_q: meters_to_q(-5.0).unwrap(),
+            blocks_water_flow: true,
+            max_seating_gap_q: V07_MAX_BEARING_GAP_Q,
+            required_berth_depth_m: None,
+            owner_id: stable_owner_id("seawall_a"),
+        };
+        let s_b = WaterfrontStructureSpec {
+            id: "pier_b".to_string(),
+            kind: WaterfrontStructureKind::Pier,
+            footprint: rect_poly(16.0, 8.0, 24.0, 20.0),
+            deck_y_q: meters_to_q(2.0).unwrap(),
+            footing_base_y_q: meters_to_q(-6.0).unwrap(),
+            blocks_water_flow: true,
+            max_seating_gap_q: V07_MAX_BEARING_GAP_Q,
+            required_berth_depth_m: Some(1.5),
+            owner_id: stable_owner_id("pier_b"),
+        };
+
+        let mut spec_1 = WaterfrontSpec::new(
+            "det_bay",
+            bounds,
+            meters_to_q(2.0).unwrap(),
+            Q::ZERO,
+            vec![p_a.clone(), p_b.clone()],
+        );
+        spec_1.structures = vec![s_a.clone(), s_b.clone()];
+
+        let mut spec_2 = WaterfrontSpec::new(
+            "det_bay",
+            bounds,
+            meters_to_q(2.0).unwrap(),
+            Q::ZERO,
+            vec![p_b, p_a],
+        );
+        spec_2.structures = vec![s_b, s_a];
+
+        let d1 = build_connected_water_domain(&surface, &spec_1).unwrap();
+        let d2 = build_connected_water_domain(&surface, &spec_2).unwrap();
+        assert_eq!(d1.canonical_digest(), d2.canonical_digest());
+        assert_eq!(d1.canonical_digest_hex().len(), 64);
+        assert_eq!(d1, d2);
+    }
+
+    #[test]
+    fn capital_v06_v07_plan_bridges_into_connected_water_domain_with_zero_dry_leaks() {
+        use crate::relief::site_contract::{BearingHit, SiteSample, SurfaceClass};
+
+        struct CapitalBathymetrySiteSurface {
+            grid: HarborBathymetryGrid,
+            revision: u64,
+        }
+
+        impl SiteSurface for CapitalBathymetrySiteSurface {
+            fn sample(&self, x_q: Q, z_q: Q, layer: SurfaceLayer) -> Result<SiteSample, SiteError> {
+                if layer == SurfaceLayer::Visual {
+                    return Err(SiteError::InvalidLayerForBearing { layer });
+                }
+                let x = q_to_meters(x_q);
+                let z = q_to_meters(z_q);
+                let s = self
+                    .grid
+                    .sample_world(x, z)
+                    .ok_or_else(|| SiteError::OutOfBounds {
+                        field: "capital_surface".to_string(),
+                        reason: format!("({x}, {z}) outside harbor bounds"),
+                    })?;
+                // Under quay decks return the natural seabed beneath the quay masonry footing so
+                // footing seating checks probe the real underlying seabed (non-self-supporting!).
+                let bed_m = if s.cell_kind == WaterCellKind::QuayDeck {
+                    -4.5_f64
+                } else {
+                    f64::from(s.seabed_y_m)
+                };
+                let bed_q = meters_to_q(bed_m)?;
+                Ok(SiteSample {
+                    natural_y_q: bed_q,
+                    engineered_y_q: bed_q,
+                    normal: [0.0, 1.0, 0.0],
+                    slope: 0.02,
+                    curvature: 0.0,
+                    moisture: if s.water_depth_m > 0.0 { 1.0 } else { 0.2 },
+                    road_distance_m: 100.0,
+                    shore_distance_m: s.shore_distance_m,
+                    material: if bed_m < 0.0 {
+                        SurfaceClass::Sand
+                    } else {
+                        SurfaceClass::Limestone
+                    },
+                    owner_id: 1,
+                    revision: self.revision,
+                })
+            }
+
+            fn bearing_below(&self, probe: BearingProbe) -> Result<BearingHit, SiteError> {
+                probe.validate()?;
+                let sample = self.sample(probe.x_q, probe.z_q, probe.layer)?;
+                Ok(BearingHit {
+                    y_q: sample.engineered_y_q,
+                    normal: [0.0, 1.0, 0.0],
+                    material: sample.material,
+                    hit_source: BearingSourceKind::NaturalColumn,
+                    layer: probe.layer,
+                    owner_id: 1,
+                    span_index: 0,
+                    solid_thickness_q: Q(20_000),
+                    clearance_above_q: Q::MAX,
+                    revision: self.revision,
+                })
+            }
+        }
+
+        const COMP_JSON: &str = include_str!("../../../../godot/data/capital_composition_v06.json");
+        const WF_JSON: &str = include_str!("../../../../godot/data/capital_waterfront_v06.json");
+        let comp = CompositionSpec::from_json_str(COMP_JSON).unwrap();
+        let plan = CapitalWaterfrontPlanV06::from_json_str(WF_JSON).unwrap();
+        assert!(plan.v07_continuity.is_some());
+
+        let (_, solved_wf) =
+            solve_capital_waterfront(&comp, &plan, &CapitalCorridorMacroField).unwrap();
+        let spec = WaterfrontSpec::from_capital_waterfront_v06(&comp, &plan).unwrap();
+        let surface = CapitalBathymetrySiteSurface {
+            grid: solved_wf.bathymetry,
+            revision: 707,
+        };
+        let domain = build_connected_water_domain(&surface, &spec)
+            .expect("Capital v0.7 connected water domain must solve cleanly");
+
+        assert_eq!(domain.stats.dry_leak_cell_count, 0);
+        assert!(domain.all_structures_grounded);
+        assert!(domain.structure_contacts.len() >= 8);
+        assert!(domain.stats.wet_cell_count > 1000);
+        assert!(domain.stats.contour_segment_count > 80);
+        assert!(domain.stats.is_non_constant);
+        assert!(domain.active_portal_ids.len() >= 4);
+        assert!(domain.closed_sluice_portal_ids.is_empty());
+
+        // Solid quay deck cell is blocked with 0 water depth; central channel is connected deep water.
+        let quay_pt = domain.sample_world(-260.0, -180.0).unwrap();
+        assert!(!quay_pt.connected_wet);
+        assert_eq!(quay_pt.water_depth_m, 0.0);
+        assert_eq!(quay_pt.cell_state, WaterDomainCellState::StructureBlocked);
+
+        let chan_pt = domain.sample_world(0.0, -140.0).unwrap();
+        assert!(chan_pt.connected_wet);
+        assert!(chan_pt.water_depth_m > 4.5);
+        assert!(chan_pt.signed_shore_distance_m > 20.0);
     }
 }

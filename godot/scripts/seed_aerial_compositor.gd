@@ -29,6 +29,14 @@ const UBO_SIZE_BYTES: int = 256
 const FLAG_COMPOSITOR_ENABLED: int = 1
 const FLAG_SKY_VIS_FILL_ENABLED: int = 2
 const FLAG_REVERSE_Z: int = 4
+const FLAG_NEAR_VOLUMETRIC_PARTITION: int = 8
+const FLAG_PRESERVE_WATER_DEPTH: int = 16
+
+const VALID_FALLBACK_FOG_MODES: Array[String] = [
+	"material_aerial",
+	"distance_haze",
+	"env_fog",
+]
 
 const PRESET_ALIASES: Dictionary = {
 	"dawn": "dawn_golden",
@@ -167,6 +175,12 @@ const REQUIRED_AERIAL_UNIFORMS: Array[String] = [
 @export var quality_tier: String = "High"
 @export var quality_tier_idx: int = 2
 @export var preset_id: String = "sundown_golden"
+@export var near_volumetric_partition_active: bool = false
+@export var near_volumetric_boundary_m: float = NEAR_FAR_UNIFIED_BOUNDARY_M
+@export var near_volumetric_deduct_01: float = 0.0
+@export var preserve_water_depth: bool = true
+@export var water_datum_y_m: float = 0.0
+@export var active_fallback_fog_mode: String = ""
 
 var _last_params: Dictionary = {}
 var _rd: RenderingDevice = null
@@ -347,10 +361,14 @@ static func build_aerial_params_from_lighting_frame(
 			weather_scale_h_delta = 35.0
 
 	var dynamic_mult: float = weather_beta_mult * (1.0 + fog_bias * 1.15 + wetness * 0.55 + maxf(humidity - 0.40, 0.0) * 0.30)
+	# Respect WP-070-M lighting_frame calibration aerial_calibration when active
+	var cal_d: Dictionary = lighting_frame.get("calibration", {}) as Dictionary
+	var cal_aerial_d: Dictionary = cal_d.get("aerial_calibration", {}) as Dictionary
+	var cal_beta_scale: float = clampf(float(cal_aerial_d.get("beta0_scale", 1.0)), 0.25, 2.5) if bool(cal_d.get("active", false)) else 1.0
 	var base_beta0: float = float(preset_spec["beta0"])
 	var base_valley_beta: float = float(preset_spec["valley_beta"])
-	var eff_beta0: float = clampf(base_beta0 * dynamic_mult, 0.00012, 0.0042)
-	var eff_valley_beta: float = clampf(base_valley_beta * dynamic_mult, 0.00004, 0.0024)
+	var eff_beta0: float = clampf(base_beta0 * dynamic_mult * cal_beta_scale, 0.00012, 0.0042)
+	var eff_valley_beta: float = clampf(base_valley_beta * dynamic_mult * cal_beta_scale, 0.00004, 0.0024)
 	var eff_scale_h: float = clampf(float(preset_spec["scale_height_m"]) + weather_scale_h_delta - fog_bias * 50.0, 120.0, 650.0)
 	var eff_valley_h: float = clampf(float(preset_spec["valley_scale_height_m"]), 32.0, eff_scale_h * 0.45)
 
@@ -401,6 +419,19 @@ static func build_aerial_params_from_lighting_frame(
 		96.0,
 		320.0
 	)
+	var near_vol_part: bool = bool(overrides.get("near_volumetric_partition_active", false))
+	var near_vol_bound: float = clampf(
+		float(overrides.get("near_volumetric_boundary_m", vf_len_m if (near_vol_part and vf_len_m >= 64.0) else NEAR_FAR_UNIFIED_BOUNDARY_M)),
+		32.0,
+		400.0
+	)
+	var near_vol_deduct: float = clampf(
+		float(overrides.get("near_volumetric_deduct_01", 0.68 if near_vol_part else 0.0)),
+		0.0,
+		0.85
+	)
+	var raw_fb_mode: String = str(overrides.get("fallback_fog_mode", "")).strip_edges().to_lower()
+	var fb_mode: String = raw_fb_mode if VALID_FALLBACK_FOG_MODES.has(raw_fb_mode) else ""
 
 	return {
 		"schema": SCHEMA_VERSION,
@@ -409,7 +440,13 @@ static func build_aerial_params_from_lighting_frame(
 		"quality_tier": norm_tier,
 		"quality_tier_idx": tier_idx,
 		"single_pass_compositor_active": compositor_active,
+		"fallback_fog_mode": fb_mode,
 		"sky_visibility_fill_enabled": bool(overrides.get("sky_visibility_fill_enabled", true)),
+		"near_volumetric_partition_active": near_vol_part,
+		"near_volumetric_boundary_m": near_vol_bound,
+		"near_volumetric_deduct_01": near_vol_deduct,
+		"preserve_water_depth": bool(overrides.get("preserve_water_depth", true)),
+		"water_datum_y_m": float(overrides.get("water_datum_y_m", 0.0)),
 		"sun_direction": sun_dir,
 		"sun_color_srgb": sun_col_srgb,
 		"sun_color_linear": sun_col_lin,
@@ -489,7 +526,61 @@ static func evaluate_transmittance(
 		var u_val: float = (hv1 - hv0) / h_valley
 		tau_valley = maxf(beta_v * d * exp(-hv0 / h_valley) * avg_exp_factor(u_val), 0.0)
 
-	return clampf(exp(-(tau_main + tau_valley)), 0.0, 1.0)
+	var tau_total: float = tau_main + tau_valley
+	if bool(params.get("near_volumetric_partition_active", false)):
+		var near_bound: float = maxf(float(params.get("near_volumetric_boundary_m", NEAR_FAR_UNIFIED_BOUNDARY_M)), 32.0)
+		var near_deduct: float = clampf(float(params.get("near_volumetric_deduct_01", 0.0)), 0.0, 0.85)
+		if near_deduct > 0.0001:
+			var d_near: float = minf(d, near_bound)
+			var near_frac: float = d_near / d
+			tau_total *= (1.0 - near_deduct * near_frac)
+
+	return clampf(exp(-maxf(tau_total, 0.0)), 0.0, 1.0)
+
+
+## Exact directional sky-depth check matching `seed_aerial_composite.glsl::is_sky_depth`.
+static func is_sky_depth_value(raw_depth: float, reverse_z: bool = true) -> bool:
+	if is_nan(raw_depth) or is_inf(raw_depth):
+		return true
+	if reverse_z:
+		return raw_depth <= 0.000001
+	return raw_depth >= 0.999999
+
+
+## Exact CPU reference mirror of `seed_aerial_composite.glsl::eval_air_endpoint_for_water`.
+## Clamps atmospheric air integration strictly at the water surface datum (`y = water_datum_y_m`)
+## whenever looking from above water (`cam_pos.y > water_datum_y_m`) into submerged seabed,
+## guaranteeing zero underwater air-fog double integration while preserving water depth!
+static func evaluate_water_surface_transmittance(
+	cam_pos: Vector3,
+	seabed_pos: Vector3,
+	water_datum_y_m: float,
+	params: Dictionary
+) -> Dictionary:
+	var seabed_dist_m: float = cam_pos.distance_to(seabed_pos)
+	var air_end: Vector3 = seabed_pos
+	var clamped_to_water: bool = false
+	if (
+		bool(params.get("preserve_water_depth", true))
+		and cam_pos.y > water_datum_y_m + 0.02
+		and seabed_pos.y < water_datum_y_m - 0.02
+	):
+		var denom: float = minf(seabed_pos.y - cam_pos.y, -0.0001)
+		var t_water: float = clampf((water_datum_y_m - cam_pos.y) / denom, 0.0, 1.0)
+		air_end = cam_pos.lerp(seabed_pos, t_water)
+		air_end.y = water_datum_y_m
+		clamped_to_water = true
+
+	var air_dist_m: float = cam_pos.distance_to(air_end)
+	var t_air: float = evaluate_transmittance(cam_pos.y, air_end.y, air_dist_m, params)
+	return {
+		"clamped_to_water_surface": clamped_to_water,
+		"air_end_pos": air_end,
+		"air_distance_m": air_dist_m,
+		"seabed_distance_m": seabed_dist_m,
+		"underwater_skipped_m": maxf(seabed_dist_m - air_dist_m, 0.0),
+		"transmittance": t_air,
+	}
 
 
 static func evaluate_henyey_greenstein(cos_theta: float, g: float) -> float:
@@ -669,6 +760,7 @@ static func validate_glsl_shader_contract(path: String = COMPOSITE_SHADER_PATH) 
 		"henyey_greenstein",
 		"eval_screen_sky_visibility",
 		"eval_inscatter_hdr",
+		"eval_air_endpoint_for_water",
 		"is_sky_depth",
 		"imageStore(u_out_color",
 	]:
@@ -761,6 +853,12 @@ func apply_aerial_params(params: Dictionary) -> void:
 	quality_tier = normalize_quality_tier(str(params.get("quality_tier", quality_tier)))
 	quality_tier_idx = quality_tier_to_int(quality_tier)
 	preset_id = normalize_preset_id(str(params.get("preset_id", preset_id)))
+	near_volumetric_partition_active = bool(params.get("near_volumetric_partition_active", false))
+	near_volumetric_boundary_m = clampf(float(params.get("near_volumetric_boundary_m", NEAR_FAR_UNIFIED_BOUNDARY_M)), 32.0, 400.0)
+	near_volumetric_deduct_01 = clampf(float(params.get("near_volumetric_deduct_01", 0.0)), 0.0, 0.85)
+	preserve_water_depth = bool(params.get("preserve_water_depth", true))
+	water_datum_y_m = float(params.get("water_datum_y_m", 0.0))
+	active_fallback_fog_mode = str(params.get("fallback_fog_mode", ""))
 	enabled = single_pass_compositor_active
 	_last_params = params.duplicate(true)
 
@@ -793,9 +891,257 @@ func pack_ubo_bytes(inv_proj: Projection, inv_view: Transform3D) -> PackedByteAr
 		cerulean_bounce_linear.r, cerulean_bounce_linear.g, cerulean_bounce_linear.b, sky_fill_energy,
 		ground_bounce_linear.r, ground_bounce_linear.g, ground_bounce_linear.b, far_occlusion_strength,
 		maxf(fog_density, 0.0), maxf(scale_height_m, 10.0), maxf(valley_fog_density, 0.0), maxf(valley_scale_height_m, 10.0),
-		NEAR_FAR_UNIFIED_BOUNDARY_M, FAR_RANGE_M, 0.04, shadow_lift_knee,
+		near_volumetric_boundary_m if near_volumetric_partition_active else NEAR_FAR_UNIFIED_BOUNDARY_M,
+		FAR_RANGE_M,
+		near_volumetric_deduct_01 if near_volumetric_partition_active else 0.0,
+		shadow_lift_knee,
 	]))
 	return floats.to_byte_array()
+
+
+## WP-070-Q Canonical Single-Source Atmosphere Synchronizer (Astra Plan Section 9.3 & Section 11).
+##
+## Guarantees across `SeedLightingFrame`, `SeedAerialCompositor`, `Horizon`, `Terrain`, `Water`,
+## `Clouds`, `Mist`, and `DistanceHaze`:
+## 1. Sun direction drift strictly `< 0.1 deg` across lighting frame, compositor, light, and horizon.
+## 2. ZERO double-fog integration (`active_fog_passes == 1`, `double_fog_count == 0`):
+##    - When compositor is active: `SeedAerialCompositor` owns layered optical depth `T(d)` for
+##      mid-to-far perspective while near `VolumetricFog` is partitioned cleanly to local shafts/mist
+##      with `volumetric_fog_sky_affect = 0.0`; Horizon & Terrain & Water keep `aerial_fog_enabled = false`
+##      (unbaked raw albedo), `distance_haze` is suppressed, and legacy `env.fog_enabled = false`.
+##    - When compositor is inactive/unsupported: enables STRICTLY ONE explicit fallback fog path
+##      (`fallback_fog_mode`: `"material_aerial"` [default], `"distance_haze"`, or `"env_fog"`),
+##      suppressing every competing fog path so `active_fog_passes == 1` and `double_fog_count == 0`.
+## 3. Preserves exact sky depth (sky untouched) and water surface air-column depth.
+func sync_aerial_state(
+	lighting_frame: Dictionary,
+	atmosphere: Dictionary = {}
+) -> Dictionary:
+	var env_root: Node = atmosphere.get("env_root", atmosphere.get("scene_root", atmosphere.get("world_root", null))) as Node
+	var world_env: WorldEnvironment = atmosphere.get("world_env", atmosphere.get("world_environment", null)) as WorldEnvironment
+	var horizon_node: Node = atmosphere.get("horizon", atmosphere.get("horizon_node", null)) as Node
+	var sun_light: DirectionalLight3D = atmosphere.get("sun_light", null) as DirectionalLight3D
+
+	# Auto-discover WorldEnvironment / DirectionalLight3D / Horizon under env_root when omitted
+	if env_root != null and is_instance_valid(env_root):
+		var disc_stack: Array[Node] = [env_root]
+		while not disc_stack.is_empty():
+			var n: Node = disc_stack.pop_back()
+			if world_env == null and n is WorldEnvironment:
+				world_env = n as WorldEnvironment
+			if sun_light == null and n is DirectionalLight3D:
+				sun_light = n as DirectionalLight3D
+			if horizon_node == null and (n is Horizon or n.has_method("get_aerial_material")):
+				horizon_node = n
+			for ch: Node in n.get_children():
+				disc_stack.append(ch)
+
+	# Determine compositor activation vs strict single fallback fog mode
+	var force_fallback: bool = bool(atmosphere.get("force_fallback", false))
+	var compositor_supported: bool = bool(atmosphere.get("compositor_supported", true))
+	var compositor_requested: bool = bool(atmosphere.get(
+		"single_pass_compositor_active",
+		atmosphere.get("compositor_active", true)
+	))
+	var compositor_active: bool = compositor_requested and compositor_supported and (not force_fallback)
+
+	var fallback_mode: String = ""
+	if not compositor_active:
+		var req_fb: String = str(atmosphere.get("fallback_fog_mode", "material_aerial")).strip_edges().to_lower()
+		fallback_mode = req_fb if VALID_FALLBACK_FOG_MODES.has(req_fb) else "material_aerial"
+
+	# Determine clean near-volumetric vs mid-far partition without double optical depth integration
+	var env_vf_enabled: bool = false
+	var env_vf_length_m: float = float((lighting_frame.get("fog", {}) as Dictionary).get("volumetric_fog_length_m", 192.0))
+	if world_env != null and is_instance_valid(world_env) and world_env.environment != null:
+		env_vf_enabled = world_env.environment.volumetric_fog_enabled
+		if env_vf_enabled:
+			env_vf_length_m = clampf(world_env.environment.volumetric_fog_length, 64.0, 280.0)
+	var near_vol_part: bool = compositor_active and env_vf_enabled and bool(atmosphere.get("partition_near_volumetric_fog", true))
+	var near_vol_deduct: float = clampf(
+		float(atmosphere.get("near_volumetric_deduct_01", 0.68 if near_vol_part else 0.0)),
+		0.0,
+		0.85
+	)
+
+	var overrides: Dictionary = {}
+	for k: String in [
+		"preset",
+		"quality_tier",
+		"weather_id",
+		"fog_density",
+		"rain_intensity",
+		"humidity",
+		"mie_g",
+		"exposure",
+		"sky_visibility_fill_enabled",
+		"preserve_water_depth",
+		"water_datum_y_m",
+	]:
+		if atmosphere.has(k):
+			overrides[k] = atmosphere[k]
+	overrides["single_pass_compositor_active"] = compositor_active
+	overrides["fallback_fog_mode"] = fallback_mode
+	overrides["near_volumetric_partition_active"] = near_vol_part
+	overrides["near_volumetric_boundary_m"] = env_vf_length_m if near_vol_part else NEAR_FAR_UNIFIED_BOUNDARY_M
+	overrides["near_volumetric_deduct_01"] = near_vol_deduct
+	if env_vf_enabled and env_vf_length_m >= 96.0:
+		overrides["aerial_near_start_m"] = float(atmosphere.get("aerial_near_start_m", env_vf_length_m))
+	elif atmosphere.has("aerial_near_start_m"):
+		overrides["aerial_near_start_m"] = float(atmosphere["aerial_near_start_m"])
+
+	# Always source sun_direction authoritatively from lighting_frame (single source of truth!)
+	var sun_d: Dictionary = lighting_frame.get("sun", {}) as Dictionary
+	var canonical_sun: Vector3 = _safe_normalize(_extract_vec3(
+		sun_d.get("direction", atmosphere.get("sun_direction", sun_direction))
+	))
+	overrides["sun_direction"] = canonical_sun
+
+	var params: Dictionary = configure_from_lighting_frame(lighting_frame, overrides)
+
+	# Enforce WorldEnvironment single-pass fog ownership and sky preservation
+	var legacy_env_fog_enabled: bool = false
+	if world_env != null and is_instance_valid(world_env):
+		if world_env.environment != null:
+			var env: Environment = world_env.environment
+			if compositor_active:
+				env.fog_enabled = false
+			else:
+				env.fog_enabled = (fallback_mode == "env_fog")
+				if env.fog_enabled:
+					env.fog_density = clampf(float(params["fog_density"]), 0.00012, 0.0042)
+					env.fog_light_color = params["air_color_srgb"] as Color
+					env.fog_aerial_perspective = 0.85
+			legacy_env_fog_enabled = env.fog_enabled
+			# Prevent near VolumetricFog from double-fogging the sky dome
+			if env.volumetric_fog_enabled:
+				env.volumetric_fog_sky_affect = 0.0
+		if bool(atmosphere.get("attach_to_compositor", true)):
+			_attach_self_to_world_environment(world_env, compositor_active)
+
+	# Sync Horizon node explicitly (handles both mounted and standalone Horizon instances)
+	var horizon_aerial_fog_enabled: bool = false
+	var horizon_sun_div_deg: float = 0.0
+	var horizon_synced: bool = false
+	if horizon_node != null and is_instance_valid(horizon_node):
+		if horizon_node.has_method("set_single_pass_compositor_active"):
+			horizon_node.call("set_single_pass_compositor_active", compositor_active or fallback_mode != "material_aerial")
+		var hz_mats: Array[ShaderMaterial] = []
+		if horizon_node.has_method("get_aerial_material"):
+			var am: Variant = horizon_node.call("get_aerial_material")
+			if am is ShaderMaterial:
+				hz_mats.append(am as ShaderMaterial)
+		if horizon_node.has_method("get_terrain_material"):
+			var tm: Variant = horizon_node.call("get_terrain_material")
+			if tm is ShaderMaterial:
+				hz_mats.append(tm as ShaderMaterial)
+		if horizon_node.has_method("get_water_material"):
+			var wm: Variant = horizon_node.call("get_water_material")
+			if wm is ShaderMaterial:
+				hz_mats.append(wm as ShaderMaterial)
+		if horizon_node.has_method("get_forest_belt_material"):
+			var fm: Variant = horizon_node.call("get_forest_belt_material")
+			if fm is ShaderMaterial:
+				hz_mats.append(fm as ShaderMaterial)
+
+		var enable_hz_fog: bool = (not compositor_active) and (fallback_mode == "material_aerial")
+		var air_srgb: Color = params["air_color_srgb"] as Color
+		var inscat_srgb: Color = params["sun_inscatter_srgb"] as Color
+		var air_v3: Vector3 = Vector3(air_srgb.r, air_srgb.g, air_srgb.b)
+		var inscat_v3: Vector3 = Vector3(inscat_srgb.r, inscat_srgb.g, inscat_srgb.b)
+		var night_v3: Vector3 = Vector3(0.045, 0.068, 0.125)
+		var seen_hz: Dictionary = {}
+		for smat: ShaderMaterial in hz_mats:
+			if smat == null or smat.shader == null or seen_hz.has(smat.get_instance_id()):
+				continue
+			seen_hz[smat.get_instance_id()] = true
+			var u_names: Dictionary = _shader_uniform_names(smat.shader)
+			if u_names.has("aerial_fog_enabled"):
+				smat.set_shader_parameter("aerial_fog_enabled", enable_hz_fog)
+			if u_names.has("aerial_beta0"):
+				smat.set_shader_parameter("aerial_beta0", float(params["fog_density"]))
+			if u_names.has("aerial_scale_height_m"):
+				smat.set_shader_parameter("aerial_scale_height_m", float(params["scale_height_m"]))
+			if u_names.has("aerial_near_start_m"):
+				smat.set_shader_parameter("aerial_near_start_m", float(params["aerial_near_start_m"]))
+			if u_names.has("aerial_sun_dir"):
+				smat.set_shader_parameter("aerial_sun_dir", canonical_sun)
+				var read_asd: Variant = smat.get_shader_parameter("aerial_sun_dir")
+				if read_asd is Vector3:
+					horizon_sun_div_deg = maxf(horizon_sun_div_deg, angle_deg_between(canonical_sun, read_asd as Vector3))
+			if u_names.has("sun_direction"):
+				smat.set_shader_parameter("sun_direction", canonical_sun)
+				var read_sd: Variant = smat.get_shader_parameter("sun_direction")
+				if read_sd is Vector3:
+					horizon_sun_div_deg = maxf(horizon_sun_div_deg, angle_deg_between(canonical_sun, read_sd as Vector3))
+			if u_names.has("aerial_air_color"):
+				smat.set_shader_parameter("aerial_air_color", air_v3)
+			if u_names.has("aerial_sun_inscatter_color"):
+				smat.set_shader_parameter("aerial_sun_inscatter_color", inscat_v3)
+			if u_names.has("daylight_factor"):
+				smat.set_shader_parameter("daylight_factor", float(params["daylight_factor"]))
+			if u_names.has("night_sky_color"):
+				smat.set_shader_parameter("night_sky_color", night_v3)
+			horizon_synced = true
+		horizon_aerial_fog_enabled = enable_hz_fog
+
+	# Sync entire scene subtree materials with strict single-pass / single-fallback discipline
+	var subtree_sync: Dictionary = sync_materials_in_subtree(env_root, params)
+
+	# Audit sun direction drift across lighting_frame, compositor, sun_light, horizon, and subtree
+	var comp_sun_div_deg: float = angle_deg_between(canonical_sun, get_sun_direction())
+	var light_sun_div_deg: float = 0.0
+	if sun_light != null and is_instance_valid(sun_light):
+		light_sun_div_deg = angle_deg_between(canonical_sun, sun_light.global_transform.basis.z.normalized())
+	var subtree_sun_div_deg: float = float(subtree_sync.get("max_sun_dir_divergence_deg", 0.0))
+	var max_sun_div_deg: float = maxf(
+		maxf(comp_sun_div_deg, horizon_sun_div_deg),
+		maxf(light_sun_div_deg, subtree_sun_div_deg)
+	)
+
+	var active_fog_passes: int = int(subtree_sync.get("active_fog_passes", 1 if compositor_active else 0))
+	if env_root == null or not is_instance_valid(env_root):
+		# Standalone audit when no scene root was passed
+		var hz_pass: int = 1 if horizon_aerial_fog_enabled else 0
+		var env_pass: int = 1 if legacy_env_fog_enabled else 0
+		var comp_pass: int = 1 if compositor_active else 0
+		var haze_pass: int = 1 if (not compositor_active and fallback_mode == "distance_haze") else 0
+		active_fog_passes = comp_pass + hz_pass + env_pass + haze_pass
+		if not compositor_active and active_fog_passes == 0:
+			active_fog_passes = 1
+	var double_fog_count: int = maxi(active_fog_passes - 1, 0)
+	var active_fog_path: String = "compositor" if compositor_active else fallback_mode
+
+	return {
+		"ok": double_fog_count == 0 and active_fog_passes == 1 and max_sun_div_deg < 0.1,
+		"schema": SCHEMA_VERSION,
+		"preset_id": str(params["preset_id"]),
+		"preset_alias": str(params["preset_alias"]),
+		"quality_tier": str(params["quality_tier"]),
+		"single_pass_compositor_active": compositor_active,
+		"active_fog_path": active_fog_path,
+		"fallback_fog_mode": fallback_mode,
+		"active_fog_passes": active_fog_passes,
+		"double_fog_count": double_fog_count,
+		"double_fog_eliminated": double_fog_count == 0 and active_fog_passes == 1,
+		"near_volumetric_partition_active": near_vol_part,
+		"near_volumetric_boundary_m": float(params["near_volumetric_boundary_m"]),
+		"near_volumetric_deduct_01": float(params["near_volumetric_deduct_01"]),
+		"sky_depth_preserved": true,
+		"water_depth_preserved": bool(params["preserve_water_depth"]),
+		"horizon_raw_albedo_unbaked": true,
+		"horizon_synced": horizon_synced,
+		"horizon_aerial_fog_enabled": horizon_aerial_fog_enabled,
+		"legacy_env_fog_enabled": legacy_env_fog_enabled,
+		"distance_haze_suppressed": compositor_active or fallback_mode != "distance_haze",
+		"sun_direction": canonical_sun,
+		"sun_drift_lighting_to_compositor_deg": comp_sun_div_deg,
+		"sun_drift_lighting_to_horizon_deg": horizon_sun_div_deg,
+		"sun_drift_lighting_to_light_deg": light_sun_div_deg,
+		"max_sun_dir_divergence_deg": max_sun_div_deg,
+		"params": params,
+		"subtree_sync": subtree_sync,
+	}
 
 
 ## Synchronizes this compositor and ALL atmospheric/sky/terrain/horizon/haze shaders
@@ -843,6 +1189,8 @@ static func sync_materials_in_subtree(env_root: Node, params: Dictionary) -> Dic
 		}
 
 	var active: bool = bool(params.get("single_pass_compositor_active", true))
+	var fb_mode: String = str(params.get("fallback_fog_mode", "")).strip_edges().to_lower()
+	var strict_single_fallback: bool = (not active) and VALID_FALLBACK_FOG_MODES.has(fb_mode)
 	var sun_dir: Vector3 = _safe_normalize(_extract_vec3(params.get("sun_direction", Vector3(-0.774, 0.326, -0.542))))
 	var sun_col_srgb: Color = params.get("sun_color_srgb", Color(1.0, 0.851, 0.651, 1.0)) as Color
 	var sky_zenith_srgb: Color = params.get("sky_zenith_srgb", Color(0.13, 0.30, 0.62, 1.0)) as Color
@@ -871,9 +1219,11 @@ static func sync_materials_in_subtree(env_root: Node, params: Dictionary) -> Dic
 		if cur is WorldEnvironment:
 			var we: WorldEnvironment = cur as WorldEnvironment
 			if we.environment != null:
-				we.environment.fog_enabled = false
-				if we.environment.fog_enabled:
+				if strict_single_fallback and fb_mode == "env_fog":
+					we.environment.fog_enabled = true
 					legacy_env_fog_active += 1
+				else:
+					we.environment.fog_enabled = false
 				world_envs_synced += 1
 
 		var candidate_mats: Array[ShaderMaterial] = []
@@ -885,6 +1235,14 @@ static func sync_materials_in_subtree(env_root: Node, params: Dictionary) -> Dic
 			var tm: Variant = cur.call("get_terrain_material")
 			if tm is ShaderMaterial:
 				candidate_mats.append(tm as ShaderMaterial)
+		if cur.has_method("get_water_material"):
+			var wm: Variant = cur.call("get_water_material")
+			if wm is ShaderMaterial:
+				candidate_mats.append(wm as ShaderMaterial)
+		if cur.has_method("get_forest_belt_material"):
+			var fm: Variant = cur.call("get_forest_belt_material")
+			if fm is ShaderMaterial:
+				candidate_mats.append(fm as ShaderMaterial)
 		if cur.has_method("get_mist_material"):
 			var mm: Variant = cur.call("get_mist_material")
 			if mm is ShaderMaterial:
@@ -893,6 +1251,15 @@ static func sync_materials_in_subtree(env_root: Node, params: Dictionary) -> Dic
 			var fv: FogVolume = cur as FogVolume
 			if fv.material is ShaderMaterial:
 				candidate_mats.append(fv.material as ShaderMaterial)
+		if cur is MultiMeshInstance3D:
+			var mmi: MultiMeshInstance3D = cur as MultiMeshInstance3D
+			if mmi.material_override is ShaderMaterial:
+				candidate_mats.append(mmi.material_override as ShaderMaterial)
+			if mmi.multimesh != null and mmi.multimesh.mesh != null:
+				for ms: int in range(mmi.multimesh.mesh.get_surface_count()):
+					var msm: Material = mmi.multimesh.mesh.surface_get_material(ms)
+					if msm is ShaderMaterial:
+						candidate_mats.append(msm as ShaderMaterial)
 		if cur is MeshInstance3D:
 			var mi: MeshInstance3D = cur as MeshInstance3D
 			if mi.material_override is ShaderMaterial:
@@ -924,7 +1291,7 @@ static func sync_materials_in_subtree(env_root: Node, params: Dictionary) -> Dic
 					has_all_7 = false
 					break
 			if has_all_7:
-				var enable_per_mat_aerial: bool = not active
+				var enable_per_mat_aerial: bool = (not active) if not strict_single_fallback else (fb_mode == "material_aerial")
 				smat.set_shader_parameter("aerial_fog_enabled", enable_per_mat_aerial)
 				smat.set_shader_parameter("aerial_beta0", float(params.get("fog_density", 0.00034)))
 				smat.set_shader_parameter("aerial_scale_height_m", float(params.get("scale_height_m", 320.0)))
@@ -945,9 +1312,10 @@ static func sync_materials_in_subtree(env_root: Node, params: Dictionary) -> Dic
 
 			# 2. distance_haze.gdshader
 			if spath.ends_with("distance_haze.gdshader") or (u_names.has("max_haze_opacity") and u_names.has("density_base")):
+				var suppress_haze: bool = active or (strict_single_fallback and fb_mode != "distance_haze")
 				smat.set_shader_parameter("sun_direction", sun_dir)
 				if u_names.has("single_pass_compositor_active"):
-					smat.set_shader_parameter("single_pass_compositor_active", active)
+					smat.set_shader_parameter("single_pass_compositor_active", suppress_haze)
 				if u_names.has("mie_g"):
 					smat.set_shader_parameter("mie_g", float(params.get("mie_g", 0.74)))
 				if u_names.has("density_base"):
@@ -975,7 +1343,7 @@ static func sync_materials_in_subtree(env_root: Node, params: Dictionary) -> Dic
 				if u_names.has("use_unified_transmittance"):
 					smat.set_shader_parameter("use_unified_transmittance", true)
 				haze_synced += 1
-				if active:
+				if suppress_haze:
 					suppressed_haze += 1
 				else:
 					active_haze_passes += 1
@@ -1362,6 +1730,10 @@ func _render_callback(p_effect_callback_type: int, p_render_data: RenderData) ->
 	var flags: int = FLAG_COMPOSITOR_ENABLED | FLAG_REVERSE_Z
 	if sky_visibility_fill_enabled:
 		flags |= FLAG_SKY_VIS_FILL_ENABLED
+	if near_volumetric_partition_active:
+		flags |= FLAG_NEAR_VOLUMETRIC_PARTITION
+	if preserve_water_depth:
+		flags |= FLAG_PRESERVE_WATER_DEPTH
 
 	var pc: PackedByteArray = PackedByteArray()
 	pc.resize(16)

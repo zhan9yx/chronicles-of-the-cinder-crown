@@ -1,21 +1,31 @@
-//! Cross-LOD tile border stitcher and transition skirt generator (`WP-050-J`).
+//! Cross-LOD tile border stitcher and transition skirt generator (`WP-050-J`, upgraded in
+//! `WP-070-O` for `0.0625 / 0.125 / 0.25 / 0.5 / 1 / 2 / 4 m` border locking, exact refined hinge
+//! closure, bidirectional coarse/fine exposure sealing, zero duplicate overlapping faces, and
+//! canonical `WP-070-H` `surface::encode_surface` channels).
 //!
-//! Eliminates T-junction cracks and silhouette gaps between adjacent tiles at different LOD
-//! cell resolutions (`0.5 m <-> 1 m`, `1 m <-> 2 m`, `2 m <-> 4 m`) by:
+//! Eliminates T-junction cracks, duplicate overlapping faces, and silhouette gaps between adjacent
+//! tiles at different LOD or sub-voxel refinement resolutions by:
 //! 1. Isolating only the outermost 1-cell border band on the requested [`TileEdge`] via exact
 //!    polygon clipping so interior vertices and walk heights remain bit-for-bit unaltered.
 //! 2. Subdividing border-touching triangles along every elevation/span transition of the coarser
 //!    neighbor to eliminate T-junctions across greedy-merged strips.
 //! 3. Clamping border-plane visual vertices cleanly onto the matching coarse span layer (preserving
 //!    multi-span vertical openings for natural arches, bridges, and overhangs).
-//! 4. Closing perpendicular step transitions and emitting visual-only transition/skirt quads on
-//!    any residual cliff exposure (`fine \ coarse`) without EVER mutating `collider_tris` or
-//!    introducing collision snagging lips.
-//! 5. Re-sealing [`MeshPacket::digest`] deterministically.
+//! 4. Closing perpendicular step transitions using each refined sub-cell's exact hinge depth and
+//!    emitting visual-only transition/skirt quads on any residual uncovered exposure (`fine \ coarse`
+//!    and `coarse \ fine_post_clamp`) without EVER mutating `collider_tris`, emitting duplicate
+//!    overlapping faces, or introducing collision snagging lips.
+//! 5. Routing all newly generated and interpolated vertex material channels through `WP-070-H`
+//!    `surface::encode_surface` / `surface::canonicalize_packed_channels` and re-sealing
+//!    [`MeshPacket::digest`] deterministically.
+
+use std::collections::{BTreeMap, HashMap};
 
 use serde::{Deserialize, Serialize};
 
-use super::mesher::{default_surface_material_sample, pack_surface_material_channels};
+use super::surface::{
+    canonicalize_packed_channels, default_surface_sample, encode_surface, validate_packed_channels,
+};
 use super::types::{
     ColumnSpans, ColumnTile, MeshPacket, Q, ReliefMaterialId, SpanFlags,
 };
@@ -164,13 +174,16 @@ impl FullVertex {
         } else {
             a.norm
         };
+        let raw_c0 = lerp4(a.custom0, b.custom0);
+        let raw_c1 = lerp4(a.custom1, b.custom1);
+        let (custom0, custom1) = canonicalize_packed_channels(raw_c0, raw_c1).as_tuple();
         Self {
             pos: lerp3(a.pos, b.pos),
             norm,
             uv: lerp2(a.uv, b.uv),
             color: lerp4(a.color, b.color),
-            custom0: lerp4(a.custom0, b.custom0),
-            custom1: lerp4(a.custom1, b.custom1),
+            custom0,
+            custom1,
         }
     }
 }
@@ -214,8 +227,8 @@ pub fn stitch_lod_border_with_report(
     let hinge_coord = border_coord + inward * fine_cs;
 
     // Maximum vertical snap delta allowed for clamping border vertices smoothly onto coarse steps
-    // without distorting genuine sheer multi-meter cliffs or collapsing arch/bridge openings.
-    let snap_tolerance_m = (coarse_cs.max(fine_cs) * 1.25).max(1.0);
+    // without distorting genuine sheer cliffs or stretching fine `0.0625-0.125 m` border cells.
+    let snap_tolerance_m = (coarse_cs.max(fine_cs) * 1.25).max(0.25);
 
     let empty_col = ColumnSpans::new();
     let fine_profile = build_fine_border_profile(fine_columns, side, &empty_col);
@@ -376,15 +389,21 @@ pub fn stitch_lod_border_with_report(
         }
     }
 
-    // Record vertical wall rectangles `(u_min, u_max, y_min, y_max)` already present directly on
-    // `border_coord` per fine cell so Step 4 never emits duplicate coplanar border quads and never
-    // leaves a partial sub-voxel border gap uncovered.
+    // Record outward-facing vertical wall triangles already present directly on `border_coord`
+    // per fine cell so Step 4 never emits duplicate coplanar border quads and never lets a lone
+    // triangular sliver mask an uncovered half-quad crack.
+    let outward_n = side.outward_normal();
+    let mut existing_border_wall_tris: Vec<Vec<([f32; 2], [f32; 2], [f32; 2])>> =
+        vec![Vec::new(); fine_n];
     let mut existing_border_walls: Vec<Vec<(f32, f32, f32, f32)>> = vec![Vec::new(); fine_n];
     for t in &out_tris {
         let on_border = t
             .iter()
             .all(|v| (v.pos[b_axis] - border_coord).abs() <= BORDER_EPS);
         if !on_border {
+            continue;
+        }
+        if dot3(t[0].norm, outward_n) <= 0.25 {
             continue;
         }
         let u_min = t[0].pos[u_axis].min(t[1].pos[u_axis]).min(t[2].pos[u_axis]);
@@ -394,22 +413,30 @@ pub fn stitch_lod_border_with_report(
         if y_max - y_min <= 1e-4 || u_max - u_min <= 1e-4 {
             continue;
         }
+        let tri_2d = (
+            [t[0].pos[u_axis], t[0].pos[1]],
+            [t[1].pos[u_axis], t[1].pos[1]],
+            [t[2].pos[u_axis], t[2].pos[1]],
+        );
         let i0 = ((u_min / fine_cs).floor() as isize).clamp(0, (fine_n as isize) - 1) as usize;
         let i1 = (((u_max - 1e-4) / fine_cs).floor() as isize).clamp(0, (fine_n as isize) - 1)
             as usize;
-        for (ci, cell_walls) in existing_border_walls.iter_mut().enumerate().take(i1 + 1).skip(i0) {
-            let cu0 = (ci as f32) * fine_cs;
-            let cu1 = ((ci + 1) as f32) * fine_cs;
-            let clipped_u0 = u_min.max(cu0);
-            let clipped_u1 = u_max.min(cu1);
-            if clipped_u1 - clipped_u0 > 1e-4 {
-                cell_walls.push((clipped_u0, clipped_u1, y_min, y_max));
-            }
+        for ci in i0..=i1 {
+            existing_border_wall_tris[ci].push(tri_2d);
         }
+    }
+    for ci in 0..fine_n {
+        let cu0 = (ci as f32) * fine_cs;
+        let cu1 = ((ci + 1) as f32) * fine_cs;
+        existing_border_walls[ci] =
+            extract_fully_covered_border_rects(&existing_border_wall_tris[ci], cu0, cu1);
     }
 
     // Step 4A: Emit perpendicular step-closure triangles at coarse `u_split` boundaries where a
     // flat fine interior shelf forked to two different coarse heights `y_left != y_right`.
+    // Uses each side's ACTUAL refined border hinge depth (`b_hinge`) so refined `0.0625-0.25 m`
+    // sub-voxel borders never sprout shark-fin protrusions or leave diagonal gaps, and skips any
+    // closure triangle already present from a previous stitch pass.
     for i in 1..fine_n {
         if coarse_profile[i - 1] == coarse_profile[i] {
             continue;
@@ -456,24 +483,120 @@ pub fn stitch_lod_border_with_report(
                 continue;
             }
 
-            let p_hinge = make_edge_pos(b_axis, u_axis, hinge_coord, y_f, u_split);
-            let p_lo = make_edge_pos(b_axis, u_axis, border_coord, y_l.min(y_r), u_split);
-            let p_hi = make_edge_pos(b_axis, u_axis, border_coord, y_l.max(y_r), u_split);
-
-            // Outward normal along `u_axis` points toward the lower side.
+            let h_left = find_actual_border_hinge_b(
+                &out_tris,
+                b_axis,
+                u_axis,
+                border_coord,
+                inward,
+                u_split,
+                -1.0,
+                y_f,
+                hinge_coord,
+            );
+            let h_right = find_actual_border_hinge_b(
+                &out_tris,
+                b_axis,
+                u_axis,
+                border_coord,
+                inward,
+                u_split,
+                1.0,
+                y_f,
+                hinge_coord,
+            );
             let mut desired_n = [0.0f32; 3];
             desired_n[u_axis] = if y_r > y_l { -1.0 } else { 1.0 };
 
-            if let Some(tri) = build_oriented_triangle(
-                p_hinge,
-                p_hi,
-                p_lo,
-                desired_n,
-                span.material,
-                0.86,
-            ) {
-                out_tris.push(tri);
-                report.closure_triangles += 1;
+            let mut candidate_tris: Vec<[FullVertex; 3]> = Vec::with_capacity(3);
+            if (h_left - h_right).abs() <= 1e-4 {
+                let p_hinge = make_edge_pos(b_axis, u_axis, h_left, y_f, u_split);
+                let p_lo = make_edge_pos(b_axis, u_axis, border_coord, y_l.min(y_r), u_split);
+                let p_hi = make_edge_pos(b_axis, u_axis, border_coord, y_l.max(y_r), u_split);
+                if let Some(tri) = build_oriented_triangle(
+                    p_hinge,
+                    p_hi,
+                    p_lo,
+                    desired_n,
+                    span.material,
+                    0.86,
+                ) {
+                    candidate_tris.push(tri);
+                }
+            } else {
+                // Mixed-refinement fork across `u_split`: decompose exact gap between left ramp
+                // `(h_left, y_f)->(border, y_l)` and right ramp `(h_right, y_f)->(border, y_r)`
+                // cleanly at `b_near` so no shark-fin or T-junction forms at the finer hinge.
+                let dist_l = (h_left - border_coord).abs();
+                let dist_r = (h_right - border_coord).abs();
+                let (b_near, b_far, y_far_end) = if dist_l < dist_r {
+                    (h_left, h_right, y_r)
+                } else {
+                    (h_right, h_left, y_l)
+                };
+                let frac = if (b_far - border_coord).abs() > 1e-5 {
+                    ((b_far - b_near).abs() / (b_far - border_coord).abs()).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                let y_mid_far = y_f + (y_far_end - y_f) * frac;
+                let p_far = make_edge_pos(b_axis, u_axis, b_far, y_f, u_split);
+                let p_near_flat = make_edge_pos(b_axis, u_axis, b_near, y_f, u_split);
+                let p_near_ramp = make_edge_pos(b_axis, u_axis, b_near, y_mid_far, u_split);
+                let p_border_l = make_edge_pos(b_axis, u_axis, border_coord, y_l, u_split);
+                let p_border_r = make_edge_pos(b_axis, u_axis, border_coord, y_r, u_split);
+
+                if (y_mid_far - y_f).abs() > 1e-4 {
+                    if let Some(t1) = build_oriented_triangle(
+                        p_far,
+                        p_near_ramp,
+                        p_near_flat,
+                        desired_n,
+                        span.material,
+                        0.86,
+                    ) {
+                        candidate_tris.push(t1);
+                    }
+                }
+                let (p_near_hi, p_near_lo) = if y_mid_far >= y_f {
+                    (p_near_ramp, p_near_flat)
+                } else {
+                    (p_near_flat, p_near_ramp)
+                };
+                let (p_b_hi, p_b_lo) = if y_l >= y_r {
+                    (p_border_l, p_border_r)
+                } else {
+                    (p_border_r, p_border_l)
+                };
+                if let Some(t2) = build_oriented_triangle(
+                    p_near_hi,
+                    p_b_hi,
+                    p_b_lo,
+                    desired_n,
+                    span.material,
+                    0.86,
+                ) {
+                    candidate_tris.push(t2);
+                }
+                if (y_mid_far - y_f).abs() > 1e-4 {
+                    if let Some(t3) = build_oriented_triangle(
+                        p_near_hi,
+                        p_b_lo,
+                        p_near_lo,
+                        desired_n,
+                        span.material,
+                        0.86,
+                    ) {
+                        candidate_tris.push(t3);
+                    }
+                }
+            }
+
+            for tri in candidate_tris {
+                if !has_coplanar_overlapping_tri(&out_tris, &tri) {
+                    out_tris.push(tri);
+                    report.closure_triangles += 1;
+                }
             }
         }
     }
@@ -545,7 +668,11 @@ pub fn stitch_lod_border_with_report(
         }
     }
 
-    // Rebuild visual vertex/index buffers cleanly while preserving `collider_tris` bit-for-bit!
+    // Prune any exact duplicate or degenerate triangles before packing buffers.
+    prune_duplicate_tris(&mut out_tris);
+
+    // Rebuild visual vertex/index buffers cleanly while preserving `collider_tris` bit-for-bit
+    // and guaranteeing every vertex carries valid canonical `encode_surface` channels.
     let vcount = out_tris.len() * 3;
     let mut positions = Vec::with_capacity(vcount);
     let mut normals = Vec::with_capacity(vcount);
@@ -558,12 +685,13 @@ pub fn stitch_lod_border_with_report(
     for tri in out_tris {
         let base = positions.len() as u32;
         for v in tri {
+            let (c0, c1) = ensure_canonical_channels(v.custom0, v.custom1);
             positions.push(v.pos);
             normals.push(v.norm);
             uvs.push(v.uv);
             colors.push(v.color);
-            custom0.push(v.custom0);
-            custom1.push(v.custom1);
+            custom0.push(c0);
+            custom1.push(c1);
         }
         indices.push(base);
         indices.push(base + 1);
@@ -596,8 +724,8 @@ fn append_border_skirt_strip(
     material: ReliefMaterialId,
 ) {
     let normal = side.outward_normal();
-    let sample = default_surface_material_sample(material, normal, std::f32::consts::FRAC_PI_2);
-    let (c0, c1) = pack_surface_material_channels(&sample);
+    let sample = default_surface_sample(material, normal, std::f32::consts::FRAC_PI_2);
+    let (c0, c1) = encode_surface(&sample).as_tuple();
     let rgb = skirt_material_rgb(material, normal);
 
     let (verts, uvs) = match side {
@@ -1003,8 +1131,8 @@ fn build_oriented_triangle(
     } else {
         n
     };
-    let sample = default_surface_material_sample(material, final_n, std::f32::consts::FRAC_PI_2);
-    let (c0, c1) = pack_surface_material_channels(&sample);
+    let sample = default_surface_sample(material, final_n, std::f32::consts::FRAC_PI_2);
+    let (c0, c1) = encode_surface(&sample).as_tuple();
     let rgb = skirt_material_rgb(material, final_n);
     let mk = |p: [f32; 3]| FullVertex {
         pos: p,
@@ -1037,6 +1165,8 @@ pub struct SeamAuditReport {
     /// Cross-tile T-junctions where a vertex on one tile's border lies strictly inside a border
     /// edge of the adjacent tile without a matching vertex (must be `0` after pair stitching).
     pub t_junction_count: usize,
+    /// Duplicate or coplanar overlapping faces detected across both tiles (must be `0`).
+    pub duplicate_face_count: usize,
     /// Maximum vertical seam mismatch in meters among unsealed gaps.
     pub max_unsealed_gap_m: f32,
     /// Degenerate border triangles detected across both tiles (must be `0`).
@@ -1046,11 +1176,13 @@ pub struct SeamAuditReport {
 }
 
 /// Stitch `target` along `side` against an adjacent neighbor tile (`neighbor_columns`, and
-/// optionally its rendered `neighbor_packet`), supporting BOTH cross-LOD seams (`0.125/0.25/0.5 m`
-/// <-> `1/2/4 m`) AND same-LOD mixed-refinement seams (`0.125 m` <-> `0.25 m` / `0.5 m` / `1 m`).
+/// optionally its rendered `neighbor_packet`), supporting BOTH cross-LOD seams (`0.0625/0.125/
+/// 0.25/0.5 m` <-> `0.25/0.5/1/2/4 m`) AND same-LOD mixed-refinement seams (`0.0625/0.125 m`
+/// <-> `0.25/0.5/1 m`).
 ///
-/// Guarantees zero mutation of `target.collider_tris`, zero degenerate triangles, valid Godot CW
-/// front-face winding, and a re-sealed SHA-256 digest.
+/// Guarantees zero mutation of `target.collider_tris`, zero degenerate triangles, zero duplicate
+/// overlapping faces, valid Godot CW front-face winding, canonical `encode_surface` vertex
+/// channels, and a re-sealed SHA-256 digest.
 pub fn stitch_refined_border(
     target: &mut MeshPacket,
     target_columns: &ColumnTile,
@@ -1064,15 +1196,20 @@ pub fn stitch_refined_border(
         return report;
     }
 
-    // Step 1: If neighbor has strictly coarser column cell resolution, run full multi-span LOD
-    // border clamping, step-fork closure, and visual-only skirt sealing.
+    // Step 1A: If neighbor has strictly coarser column cell resolution, run full multi-span LOD
+    // border clamping, exact refined hinge step-fork closure, and visual-only skirt sealing.
     if neighbor_columns.cell_size_m > target_columns.cell_size_m + 1e-5 {
         report.lod_report =
             stitch_lod_border_with_report(target, target_columns, neighbor_columns, side);
+    } else if target_columns.cell_size_m > neighbor_columns.cell_size_m + 1e-5 {
+        // Step 1B: If `target` is the strictly COARSER side, seal any sub-cell vertical wall
+        // intervals (`coarse \ fine_post_clamp`) hidden by coarse single-point neighbor culling.
+        report.lod_report.skirt_quads =
+            seal_coarse_side_exposed_border(target, target_columns, neighbor_columns, side);
     }
 
     // Step 2: Conforming cross-tile T-junction elimination against `neighbor_packet`'s border
-    // vertices (handles `0.125 m <-> 0.25 m`, `0.125 m <-> 0.5 m`, and `0.5 m <-> 1.0 m` seamlessly).
+    // vertices (handles `0.0625 <-> 0.25`, `0.125 <-> 0.5`, `0.5 <-> 1.0`, etc. seamlessly).
     if let Some(nbr_pkt) = neighbor_packet {
         let nbr_pts =
             collect_neighbor_border_uy(target_columns, nbr_pkt, neighbor_columns, side);
@@ -1092,7 +1229,8 @@ pub fn stitch_refined_border(
 
 /// Mutually stitch a pair of adjacent tiles (`pkt_a` on `edge_a` meeting `pkt_b` on
 /// `edge_a.opposite()`) so BOTH sides share exact conforming border vertices with `0` vertical
-/// cracks and `0` cross-tile T-junctions.
+/// cracks, `0` cross-tile T-junctions, and `0` duplicate overlapping faces across any LOD or
+/// refinement combination (`0.5m <-> 0.125m`, `0.25m <-> 0.0625m`, `0.5m <-> 1.0m`, etc.).
 pub fn stitch_refined_tile_pair(
     pkt_a: &mut MeshPacket,
     cols_a: &ColumnTile,
@@ -1104,54 +1242,70 @@ pub fn stitch_refined_tile_pair(
     let mut rep_a = RefinedStitchReport::default();
     let mut rep_b = RefinedStitchReport::default();
 
-    // First run LOD clamping/skirts on whichever side is strictly finer.
+    // Step 1: Run LOD clamping/skirts on whichever side is strictly finer AND seal any uncovered
+    // sub-cell vertical cliff exposure on the strictly coarser side.
     if cols_b.cell_size_m > cols_a.cell_size_m + 1e-5 {
         rep_a.lod_report = stitch_lod_border_with_report(pkt_a, cols_a, cols_b, edge_a);
+        rep_b.lod_report.skirt_quads =
+            seal_coarse_side_exposed_border(pkt_b, cols_b, cols_a, edge_b);
     } else if cols_a.cell_size_m > cols_b.cell_size_m + 1e-5 {
         rep_b.lod_report = stitch_lod_border_with_report(pkt_b, cols_b, cols_a, edge_b);
+        rep_a.lod_report.skirt_quads =
+            seal_coarse_side_exposed_border(pkt_a, cols_a, cols_b, edge_a);
     }
-
-    // Then exchange exact border vertices symmetrically so neither side retains any T-junction.
-    let pts_from_b = collect_neighbor_border_uy(cols_a, pkt_b, cols_b, edge_a);
-    let pts_from_a = collect_neighbor_border_uy(cols_b, pkt_a, cols_a, edge_b);
 
     let span_a = (cols_a.tile_cells as f32) * cols_a.cell_size_m;
     let span_b = (cols_b.tile_cells as f32) * cols_b.cell_size_m;
 
-    rep_a.neighbor_border_vertices = pts_from_b.len();
-    rep_b.neighbor_border_vertices = pts_from_a.len();
+    // Step 2: Fixed-point symmetric border vertex exchange + self-border conforming passes so
+    // neither side retains any cross-tile or internal border T-junctions.
+    for round in 0..2 {
+        let pts_from_b = collect_neighbor_border_uy(cols_a, pkt_b, cols_b, edge_a);
+        let pts_from_a = collect_neighbor_border_uy(cols_b, pkt_a, cols_a, edge_b);
+        if round == 0 {
+            rep_a.neighbor_border_vertices = pts_from_b.len();
+            rep_b.neighbor_border_vertices = pts_from_a.len();
+        }
 
-    if !pts_from_b.is_empty() {
-        rep_a.t_junction_splits =
-            insert_conforming_border_splits(pkt_a, edge_a, span_a, &pts_from_b);
-        if rep_a.t_junction_splits > 0 {
-            pkt_a.seal();
+        let mut changed = false;
+        if !pts_from_b.is_empty() {
+            let splits = insert_conforming_border_splits(pkt_a, edge_a, span_a, &pts_from_b);
+            rep_a.t_junction_splits += splits;
+            if splits > 0 {
+                pkt_a.seal();
+                changed = true;
+            }
         }
-    }
-    if !pts_from_a.is_empty() {
-        rep_b.t_junction_splits =
-            insert_conforming_border_splits(pkt_b, edge_b, span_b, &pts_from_a);
-        if rep_b.t_junction_splits > 0 {
-            pkt_b.seal();
+        if !pts_from_a.is_empty() {
+            let splits = insert_conforming_border_splits(pkt_b, edge_b, span_b, &pts_from_a);
+            rep_b.t_junction_splits += splits;
+            if splits > 0 {
+                pkt_b.seal();
+                changed = true;
+            }
         }
-    }
 
-    // Also run one self-border conforming pass after cross-tile vertex exchange so any newly
-    // emitted skirt strips and neighboring border-band triangles share exact border vertices.
-    let self_pts_a = collect_neighbor_border_uy(cols_a, pkt_a, cols_a, edge_b);
-    if !self_pts_a.is_empty() {
-        let extra = insert_conforming_border_splits(pkt_a, edge_a, span_a, &self_pts_a);
-        rep_a.t_junction_splits += extra;
-        if extra > 0 {
-            pkt_a.seal();
+        let self_pts_a = collect_neighbor_border_uy(cols_a, pkt_a, cols_a, edge_b);
+        if !self_pts_a.is_empty() {
+            let extra = insert_conforming_border_splits(pkt_a, edge_a, span_a, &self_pts_a);
+            rep_a.t_junction_splits += extra;
+            if extra > 0 {
+                pkt_a.seal();
+                changed = true;
+            }
         }
-    }
-    let self_pts_b = collect_neighbor_border_uy(cols_b, pkt_b, cols_b, edge_a);
-    if !self_pts_b.is_empty() {
-        let extra = insert_conforming_border_splits(pkt_b, edge_b, span_b, &self_pts_b);
-        rep_b.t_junction_splits += extra;
-        if extra > 0 {
-            pkt_b.seal();
+        let self_pts_b = collect_neighbor_border_uy(cols_b, pkt_b, cols_b, edge_a);
+        if !self_pts_b.is_empty() {
+            let extra = insert_conforming_border_splits(pkt_b, edge_b, span_b, &self_pts_b);
+            rep_b.t_junction_splits += extra;
+            if extra > 0 {
+                pkt_b.seal();
+                changed = true;
+            }
+        }
+
+        if !changed {
+            break;
         }
     }
 
@@ -1159,7 +1313,7 @@ pub fn stitch_refined_tile_pair(
 }
 
 /// Independently audit the shared border seam between two adjacent tiles for vertical cracks,
-/// cross-tile T-junctions, degenerate triangles, and non-finite coordinates.
+/// cross-tile T-junctions, duplicate overlapping faces, degenerate triangles, and non-finite coords.
 pub fn audit_tile_seam_cracks(
     pkt_a: &MeshPacket,
     cols_a: &ColumnTile,
@@ -1184,6 +1338,7 @@ pub fn audit_tile_seam_cracks(
                 audit.degenerate_border_triangles += 1;
             }
         }
+        audit.duplicate_face_count += count_duplicate_overlapping_faces(pkt);
     }
 
     let span_a = (cols_a.tile_cells as f32) * cols_a.cell_size_m;
@@ -1195,16 +1350,17 @@ pub fn audit_tile_seam_cracks(
     audit.t_junction_count += count_border_t_junctions(pkt_a, edge_a, span_a, &pts_b_in_a);
     audit.t_junction_count += count_border_t_junctions(pkt_b, edge_b, span_b, &pts_a_in_b);
 
-    // 2. Check vertical height sealing along the shared seam at dense `min_cs / 2` samples.
+    // 2. Check vertical height sealing symmetrically in BOTH directions along the shared seam at
+    //    dense `min_cs / 2` samples (down to `0.03125 m` so every `0.0625 m` sub-voxel is tested).
     let sample_step = cols_a.cell_size_m.min(cols_b.cell_size_m).min(0.25) * 0.5;
-    let sample_step = sample_step.max(0.0625);
+    let sample_step = sample_step.max(0.03125);
     let samples = ((span_a / sample_step).floor() as usize).max(1);
     let b_axis = edge_a.border_axis();
     let u_axis = edge_a.edge_axis();
     let border_a = edge_a.border_coord(span_a);
     let border_b = edge_b.border_coord(span_b);
-    let inward_a = edge_a.inward_sign() * 1e-3;
-    let inward_b = edge_b.inward_sign() * 1e-3;
+    let inward_a = edge_a.inward_sign() * 1e-4;
+    let inward_b = edge_b.inward_sign() * 1e-4;
 
     let walls_a = collect_border_wall_rects(pkt_a, b_axis, u_axis, border_a);
     let walls_b = collect_border_wall_rects(pkt_b, b_axis, u_axis, border_b);
@@ -1251,9 +1407,165 @@ pub fn audit_tile_seam_cracks(
                 }
             }
         }
+
+        for &yb in &tops_b {
+            let nearest_a = tops_a
+                .iter()
+                .copied()
+                .min_by(|x, y| (x - yb).abs().total_cmp(&(y - yb).abs()));
+            if let Some(ya) = nearest_a {
+                let gap = (yb - ya).abs();
+                if gap <= 1e-2 {
+                    continue;
+                }
+                let (lo, hi) = (ya.min(yb), ya.max(yb));
+                let sealed = if yb > ya {
+                    interval_covered_by_walls(u_b, lo, hi, &walls_b)
+                } else {
+                    interval_covered_by_walls(u_a, lo, hi, &walls_a)
+                };
+                if !sealed {
+                    audit.vertical_crack_count += 1;
+                    audit.max_unsealed_gap_m = audit.max_unsealed_gap_m.max(gap);
+                }
+            }
+        }
     }
 
     audit
+}
+
+/// Count exact duplicate or coplanar overlapping same-facing triangles inside `packet` using
+/// spatial-hashed coplanar plane bucketing and exact 2D Sutherland-Hodgman polygon intersection.
+/// A clean watertight mesh returns `0`.
+pub fn count_duplicate_overlapping_faces(packet: &MeshPacket) -> usize {
+    if packet.indices.len() < 6 {
+        return 0;
+    }
+
+    struct CoplanarTri {
+        v: [[f32; 2]; 3],
+        min_u: f32,
+        max_u: f32,
+        min_v: f32,
+        max_v: f32,
+    }
+
+    let mut planes: HashMap<(i32, i32, i32, i64), Vec<CoplanarTri>> = HashMap::new();
+
+    for tri in packet.indices.chunks_exact(3) {
+        let p0 = packet.positions[tri[0] as usize];
+        let p1 = packet.positions[tri[1] as usize];
+        let p2 = packet.positions[tri[2] as usize];
+        let Some(n) = compute_cw_geometric_normal(p0, p1, p2) else {
+            continue;
+        };
+        let nq = (
+            (n[0] * 100.0).round() as i32,
+            (n[1] * 100.0).round() as i32,
+            (n[2] * 100.0).round() as i32,
+        );
+        let plane_d = dot3(n, p0);
+        let dq = (f64::from(plane_d) * 2_000.0).round() as i64;
+
+        let (a0, a1) = projection_axes_for_normal(n);
+        let mut pts2 = [[p0[a0], p0[a1]], [p1[a0], p1[a1]], [p2[a0], p2[a1]]];
+        // Ensure CCW 2D winding for half-plane clipping.
+        let area2 = (pts2[1][0] - pts2[0][0]) * (pts2[2][1] - pts2[0][1])
+            - (pts2[1][1] - pts2[0][1]) * (pts2[2][0] - pts2[0][0]);
+        if area2.abs() <= 1e-8 {
+            continue;
+        }
+        if area2 < 0.0 {
+            pts2.swap(1, 2);
+        }
+        let min_u = pts2[0][0].min(pts2[1][0]).min(pts2[2][0]);
+        let max_u = pts2[0][0].max(pts2[1][0]).max(pts2[2][0]);
+        let min_v = pts2[0][1].min(pts2[1][1]).min(pts2[2][1]);
+        let max_v = pts2[0][1].max(pts2[1][1]).max(pts2[2][1]);
+
+        planes
+            .entry((nq.0, nq.1, nq.2, dq))
+            .or_default()
+            .push(CoplanarTri {
+                v: pts2,
+                min_u,
+                max_u,
+                min_v,
+                max_v,
+            });
+    }
+
+    let mut overlaps = 0usize;
+    let mut seen_pairs: HashMap<(usize, usize), ()> = HashMap::new();
+
+    for bucket in planes.values() {
+        if bucket.len() < 2 {
+            continue;
+        }
+        if bucket.len() <= 24 {
+            for i in 0..bucket.len() {
+                let a = &bucket[i];
+                for b in &bucket[(i + 1)..] {
+                    if a.max_u <= b.min_u + 1e-4
+                        || b.max_u <= a.min_u + 1e-4
+                        || a.max_v <= b.min_v + 1e-4
+                        || b.max_v <= a.min_v + 1e-4
+                    {
+                        continue;
+                    }
+                    if tri_2d_intersection_area(a.v, b.v) > 1e-6 {
+                        overlaps += 1;
+                    }
+                }
+            }
+            continue;
+        }
+
+        // Spatial 2D grid hash inside large coplanar plateaus for O(N) performance.
+        let mut grid: HashMap<(i32, i32), Vec<usize>> = HashMap::with_capacity(bucket.len());
+        for (idx, t) in bucket.iter().enumerate() {
+            let gx0 = t.min_u.floor() as i32;
+            let gx1 = t.max_u.floor() as i32;
+            let gy0 = t.min_v.floor() as i32;
+            let gy1 = t.max_v.floor() as i32;
+            for gx in gx0..=gx1 {
+                for gy in gy0..=gy1 {
+                    grid.entry((gx, gy)).or_default().push(idx);
+                }
+            }
+        }
+        seen_pairs.clear();
+        for ids in grid.values() {
+            if ids.len() < 2 {
+                continue;
+            }
+            for ia in 0..ids.len() {
+                let i = ids[ia];
+                let a = &bucket[i];
+                for &j in &ids[(ia + 1)..] {
+                    let pair = if i < j { (i, j) } else { (j, i) };
+                    if seen_pairs.contains_key(&pair) {
+                        continue;
+                    }
+                    let b = &bucket[j];
+                    if a.max_u <= b.min_u + 1e-4
+                        || b.max_u <= a.min_u + 1e-4
+                        || a.max_v <= b.min_v + 1e-4
+                        || b.max_v <= a.min_v + 1e-4
+                    {
+                        continue;
+                    }
+                    seen_pairs.insert(pair, ());
+                    if tri_2d_intersection_area(a.v, b.v) > 1e-6 {
+                        overlaps += 1;
+                    }
+                }
+            }
+        }
+    }
+
+    overlaps
 }
 
 /// Subtract already-covered `(u0, u1, y0, y1)` rectangles on `border_coord` from target `(tu0, tu1, ty0, ty1)`.
@@ -1387,7 +1699,11 @@ fn insert_conforming_border_splits(
                 }
                 if !edge_hits.is_empty() {
                     edge_hits.sort_by(|x, y| x.0.total_cmp(&y.0));
-                    edge_hits.dedup_by(|x, y| (x.0 - y.0).abs() <= 1e-4);
+                    edge_hits.dedup_by(|x, y| {
+                        let du = x.1[0] - y.1[0];
+                        let dy = x.1[1] - y.1[1];
+                        (x.0 - y.0).abs() <= 1e-4 || (du * du + dy * dy) <= 4e-8
+                    });
                     let take = match &chosen_edge {
                         None => true,
                         Some((_, prev)) => edge_hits.len() > prev.len(),
@@ -1468,12 +1784,13 @@ fn insert_conforming_border_splits(
     for tri in tris {
         let base = positions.len() as u32;
         for v in tri {
+            let (c0, c1) = ensure_canonical_channels(v.custom0, v.custom1);
             positions.push(v.pos);
             normals.push(v.norm);
             uvs.push(v.uv);
             colors.push(v.color);
-            custom0.push(v.custom0);
-            custom1.push(v.custom1);
+            custom0.push(c0);
+            custom1.push(c1);
         }
         indices.push(base);
         indices.push(base + 1);
@@ -1673,4 +1990,413 @@ fn skirt_material_rgb(material: ReliefMaterialId, normal: [f32; 3]) -> [f32; 3] 
     };
     let shade = if normal[0].abs() > 0.5 { 0.91 } else { 0.96 };
     [base[0] * shade, base[1] * shade, base[2] * shade]
+}
+
+// ---------------------------------------------------------------------------
+// WP-070-O Border Locking, Bidirectional Sealing & Exact Overlap Helpers
+// ---------------------------------------------------------------------------
+
+#[inline]
+fn ensure_canonical_channels(custom0: [f32; 4], custom1: [f32; 4]) -> ([f32; 4], [f32; 4]) {
+    if validate_packed_channels(custom0, custom1).is_ok() {
+        (custom0, custom1)
+    } else {
+        canonicalize_packed_channels(custom0, custom1).as_tuple()
+    }
+}
+
+/// Seal any sub-cell vertical exposures (`coarse \ fine_post_clamp`) on a strictly coarser tile's
+/// mating border edge when coarse single-point neighbor culling omitted part of a stepped wall.
+fn seal_coarse_side_exposed_border(
+    coarse_pkt: &mut MeshPacket,
+    coarse_cols: &ColumnTile,
+    fine_cols: &ColumnTile,
+    coarse_edge: TileEdge,
+) -> usize {
+    if coarse_pkt.indices.is_empty() || coarse_cols.tile_cells == 0 || fine_cols.tile_cells == 0 {
+        return 0;
+    }
+    let fine_edge = coarse_edge.opposite();
+    let fine_n = fine_cols.tile_cells as usize;
+    let fine_cs = fine_cols.cell_size_m;
+    let coarse_cs = coarse_cols.cell_size_m;
+    let coarse_span = (coarse_cols.tile_cells as f32) * coarse_cs;
+    let border_coord = coarse_edge.border_coord(coarse_span);
+    let b_axis = coarse_edge.border_axis();
+    let u_axis = coarse_edge.edge_axis();
+    let outward_n = coarse_edge.outward_normal();
+
+    let (cx0, cz0) = coarse_cols.origin_q().unwrap_or((Q::ZERO, Q::ZERO));
+    let (fx0, fz0) = fine_cols.origin_q().unwrap_or((Q::ZERO, Q::ZERO));
+    let u_offset_fine_to_coarse = match coarse_edge {
+        TileEdge::West | TileEdge::East => (fz0.to_meters() - cz0.to_meters()) as f32,
+        TileEdge::North | TileEdge::South => (fx0.to_meters() - cx0.to_meters()) as f32,
+    };
+
+    let empty = ColumnSpans::new();
+    let fine_profile = build_fine_border_profile(fine_cols, fine_edge, &empty);
+    let coarse_profile = build_coarse_border_profile(fine_cols, coarse_cols, fine_edge, &empty);
+    let snap_tolerance_m = (coarse_cs.max(fine_cs) * 1.25).max(0.25);
+
+    // Collect existing outward wall triangles on `coarse_pkt`'s `coarse_edge`.
+    let mut existing_tris_2d: Vec<([f32; 2], [f32; 2], [f32; 2])> = Vec::new();
+    for tri in coarse_pkt.indices.chunks_exact(3) {
+        let p0 = coarse_pkt.positions[tri[0] as usize];
+        let p1 = coarse_pkt.positions[tri[1] as usize];
+        let p2 = coarse_pkt.positions[tri[2] as usize];
+        if (p0[b_axis] - border_coord).abs() > BORDER_EPS
+            || (p1[b_axis] - border_coord).abs() > BORDER_EPS
+            || (p2[b_axis] - border_coord).abs() > BORDER_EPS
+        {
+            continue;
+        }
+        let n0 = coarse_pkt.normals[tri[0] as usize];
+        if dot3(n0, outward_n) <= 0.25 {
+            continue;
+        }
+        existing_tris_2d.push((
+            [p0[u_axis], p0[1]],
+            [p1[u_axis], p1[1]],
+            [p2[u_axis], p2[1]],
+        ));
+    }
+
+    let mut new_tris: Vec<[FullVertex; 3]> = Vec::new();
+    let mut emitted_quads = 0usize;
+
+    for i in 0..fine_n {
+        let fine_col = fine_profile[i];
+        let coarse_col = coarse_profile[i];
+        if coarse_col.is_empty() {
+            continue;
+        }
+        let u0 = ((i as f32) * fine_cs + u_offset_fine_to_coarse).clamp(0.0, coarse_span);
+        let u1 = (((i + 1) as f32) * fine_cs + u_offset_fine_to_coarse).clamp(0.0, coarse_span);
+        if u1 - u0 <= 1e-4 {
+            continue;
+        }
+        let covered_rects = extract_fully_covered_border_rects(&existing_tris_2d, u0, u1);
+
+        for exp in coarse_col.exposed_face_intervals(fine_col) {
+            let mut y_lo = exp.lo_q.to_meters_f32();
+            let y_hi = exp.hi_q.to_meters_f32();
+
+            // If the fine side's top below this exposed coarse interval was cleanly clamped up to
+            // `y_hi` during `stitch_lod_border`, no vertical gap remains here.
+            if let Some(clamped_up) = resolve_coarse_target_y(
+                y_lo,
+                [0.0, 1.0, 0.0],
+                fine_col,
+                coarse_col,
+                snap_tolerance_m,
+            ) {
+                if clamped_up > y_lo {
+                    y_lo = clamped_up.min(y_hi);
+                }
+            }
+            if y_hi - y_lo <= 1e-4 {
+                continue;
+            }
+            for (ru0, ru1, ry0, ry1) in
+                subtract_border_rects_f32((u0, u1, y_lo, y_hi), &covered_rects)
+            {
+                if ru1 - ru0 <= 1e-4 || ry1 - ry0 <= 1e-4 {
+                    continue;
+                }
+                append_border_skirt_strip(
+                    &mut new_tris,
+                    coarse_edge,
+                    border_coord,
+                    ru0,
+                    ru1,
+                    ry0,
+                    ry1,
+                    exp.material,
+                );
+                emitted_quads += 1;
+            }
+        }
+    }
+
+    if new_tris.is_empty() {
+        return 0;
+    }
+    for tri in new_tris {
+        let base = coarse_pkt.positions.len() as u32;
+        for v in tri {
+            let (c0, c1) = ensure_canonical_channels(v.custom0, v.custom1);
+            coarse_pkt.positions.push(v.pos);
+            coarse_pkt.normals.push(v.norm);
+            coarse_pkt.uvs.push(v.uv);
+            coarse_pkt.colors.push(v.color);
+            coarse_pkt.custom0.push(c0);
+            coarse_pkt.custom1.push(c1);
+        }
+        coarse_pkt.indices.push(base);
+        coarse_pkt.indices.push(base + 1);
+        coarse_pkt.indices.push(base + 2);
+    }
+    coarse_pkt.seal();
+    emitted_quads
+}
+
+/// Inspect border-touching top triangles adjacent to `u_split` on `side_sign` (`-1` left, `+1` right)
+/// to find the exact inward hinge coordinate `b` where the border ramp meets flat elevation `y_f`.
+#[allow(clippy::too_many_arguments)]
+fn find_actual_border_hinge_b(
+    tris: &[[FullVertex; 3]],
+    b_axis: usize,
+    u_axis: usize,
+    border_coord: f32,
+    inward: f32,
+    u_split: f32,
+    u_side_sign: f32,
+    y_f: f32,
+    fallback_hinge: f32,
+) -> f32 {
+    let mut best_b: Option<f32> = None;
+    let mut best_dist = f32::INFINITY;
+
+    for t in tris {
+        if t[0].norm[1] <= 0.25 {
+            continue;
+        }
+        let u_mid = (t[0].pos[u_axis] + t[1].pos[u_axis] + t[2].pos[u_axis]) / 3.0;
+        if (u_mid - u_split) * u_side_sign <= 0.0 {
+            continue;
+        }
+        let touches_split = t
+            .iter()
+            .any(|v| (v.pos[u_axis] - u_split).abs() <= BORDER_EPS * 4.0);
+        let touches_border = t
+            .iter()
+            .any(|v| (v.pos[b_axis] - border_coord).abs() <= BORDER_EPS);
+        if !touches_split || !touches_border {
+            continue;
+        }
+        for v in t {
+            let d_inward = (v.pos[b_axis] - border_coord) * inward;
+            if d_inward > 1e-4
+                && (v.pos[u_axis] - u_split).abs() <= BORDER_EPS * 4.0
+                && (v.pos[1] - y_f).abs() <= 0.05
+                && d_inward < best_dist
+            {
+                best_dist = d_inward;
+                best_b = Some(v.pos[b_axis]);
+            }
+        }
+    }
+
+    best_b.unwrap_or(fallback_hinge)
+}
+
+/// Extract rectangular `(u0, u1, y0, y1)` strips inside `[cu0, cu1]` that are genuinely covered
+/// (`>= 98%` area) by `wall_tris` so a lone right triangle never masks an uncovered half-quad crack.
+fn extract_fully_covered_border_rects(
+    wall_tris: &[([f32; 2], [f32; 2], [f32; 2])],
+    cu0: f32,
+    cu1: f32,
+) -> Vec<(f32, f32, f32, f32)> {
+    if wall_tris.is_empty() {
+        return Vec::new();
+    }
+    let mut u_breaks = vec![cu0, cu1];
+    let mut y_breaks = Vec::new();
+    let mut relevant: Vec<[[f32; 2]; 3]> = Vec::new();
+
+    for &(a, b, c) in wall_tris {
+        let umin = a[0].min(b[0]).min(c[0]);
+        let umax = a[0].max(b[0]).max(c[0]);
+        if umax <= cu0 + 1e-4 || umin >= cu1 - 1e-4 {
+            continue;
+        }
+        for p in [a, b, c] {
+            if p[0] > cu0 + 1e-4 && p[0] < cu1 - 1e-4 {
+                u_breaks.push(p[0]);
+            }
+            y_breaks.push(p[1]);
+        }
+        let mut pts = [a, b, c];
+        let area2 = (pts[1][0] - pts[0][0]) * (pts[2][1] - pts[0][1])
+            - (pts[1][1] - pts[0][1]) * (pts[2][0] - pts[0][0]);
+        if area2.abs() <= 1e-8 {
+            continue;
+        }
+        if area2 < 0.0 {
+            pts.swap(1, 2);
+        }
+        relevant.push(pts);
+    }
+
+    if relevant.is_empty() || y_breaks.len() < 2 {
+        return Vec::new();
+    }
+    u_breaks.sort_by(|a, b| a.total_cmp(b));
+    u_breaks.dedup_by(|a, b| (*a - *b).abs() <= 1e-4);
+    y_breaks.sort_by(|a, b| a.total_cmp(b));
+    y_breaks.dedup_by(|a, b| (*a - *b).abs() <= 1e-4);
+
+    let mut out = Vec::new();
+    for uw in u_breaks.windows(2) {
+        let su0 = uw[0];
+        let su1 = uw[1];
+        if su1 - su0 <= 1e-4 {
+            continue;
+        }
+        for yw in y_breaks.windows(2) {
+            let sy0 = yw[0];
+            let sy1 = yw[1];
+            if sy1 - sy0 <= 1e-4 {
+                continue;
+            }
+            let cell_area = (su1 - su0) * (sy1 - sy0);
+            let t_a = [[su0, sy0], [su1, sy0], [su1, sy1]];
+            let t_b = [[su0, sy0], [su1, sy1], [su0, sy1]];
+            let mut covered = 0.0_f32;
+            for &tri in &relevant {
+                covered += tri_2d_intersection_area(t_a, tri);
+                covered += tri_2d_intersection_area(t_b, tri);
+                if covered >= cell_area * 0.98 {
+                    break;
+                }
+            }
+            if covered >= cell_area * 0.98 {
+                out.push((su0, su1, sy0, sy1));
+            }
+        }
+    }
+    out
+}
+
+fn has_coplanar_overlapping_tri(existing: &[[FullVertex; 3]], cand: &[FullVertex; 3]) -> bool {
+    let Some(cn) = compute_cw_geometric_normal(cand[0].pos, cand[1].pos, cand[2].pos) else {
+        return true;
+    };
+    let cd = dot3(cn, cand[0].pos);
+    let (a0, a1) = projection_axes_for_normal(cn);
+    let mut c2 = [
+        [cand[0].pos[a0], cand[0].pos[a1]],
+        [cand[1].pos[a0], cand[1].pos[a1]],
+        [cand[2].pos[a0], cand[2].pos[a1]],
+    ];
+    let carea2 =
+        (c2[1][0] - c2[0][0]) * (c2[2][1] - c2[0][1]) - (c2[1][1] - c2[0][1]) * (c2[2][0] - c2[0][0]);
+    if carea2.abs() <= 1e-8 {
+        return true;
+    }
+    if carea2 < 0.0 {
+        c2.swap(1, 2);
+    }
+
+    for t in existing {
+        let Some(tn) = compute_cw_geometric_normal(t[0].pos, t[1].pos, t[2].pos) else {
+            continue;
+        };
+        if dot3(tn, cn) < 0.98 {
+            continue;
+        }
+        if (dot3(cn, t[0].pos) - cd).abs() > 5e-4 {
+            continue;
+        }
+        let mut t2 = [
+            [t[0].pos[a0], t[0].pos[a1]],
+            [t[1].pos[a0], t[1].pos[a1]],
+            [t[2].pos[a0], t[2].pos[a1]],
+        ];
+        let tarea2 = (t2[1][0] - t2[0][0]) * (t2[2][1] - t2[0][1])
+            - (t2[1][1] - t2[0][1]) * (t2[2][0] - t2[0][0]);
+        if tarea2.abs() <= 1e-8 {
+            continue;
+        }
+        if tarea2 < 0.0 {
+            t2.swap(1, 2);
+        }
+        if tri_2d_intersection_area(c2, t2) > 1e-6 {
+            return true;
+        }
+    }
+    false
+}
+
+fn prune_duplicate_tris(tris: &mut Vec<[FullVertex; 3]>) {
+    let mut seen: BTreeMap<([(i64, i64, i64); 3], (i32, i32, i32)), ()> = BTreeMap::new();
+    tris.retain(|t| {
+        let Some(n) = compute_cw_geometric_normal(t[0].pos, t[1].pos, t[2].pos) else {
+            return false;
+        };
+        let qv = |p: [f32; 3]| -> (i64, i64, i64) {
+            (
+                (f64::from(p[0]) * 10_000.0).round() as i64,
+                (f64::from(p[1]) * 10_000.0).round() as i64,
+                (f64::from(p[2]) * 10_000.0).round() as i64,
+            )
+        };
+        let mut verts = [qv(t[0].pos), qv(t[1].pos), qv(t[2].pos)];
+        verts.sort_unstable();
+        let nq = (
+            (n[0] * 100.0).round() as i32,
+            (n[1] * 100.0).round() as i32,
+            (n[2] * 100.0).round() as i32,
+        );
+        seen.insert((verts, nq), ()).is_none()
+    });
+}
+
+#[inline]
+fn projection_axes_for_normal(n: [f32; 3]) -> (usize, usize) {
+    let ax = n[0].abs();
+    let ay = n[1].abs();
+    let az = n[2].abs();
+    if ay >= ax && ay >= az {
+        (0, 2)
+    } else if ax >= az {
+        (2, 1)
+    } else {
+        (0, 1)
+    }
+}
+
+/// Exact 2D convex triangle-triangle intersection area via Sutherland-Hodgman half-plane clipping.
+/// Both `a` and `b` MUST be wound CCW in 2D.
+fn tri_2d_intersection_area(a: [[f32; 2]; 3], b: [[f32; 2]; 3]) -> f32 {
+    let mut poly: Vec<[f32; 2]> = vec![a[0], a[1], a[2]];
+    for i in 0..3 {
+        let e0 = b[i];
+        let e1 = b[(i + 1) % 3];
+        let ex = e1[0] - e0[0];
+        let ey = e1[1] - e0[1];
+        let eval = |p: [f32; 2]| -> f32 { ex * (p[1] - e0[1]) - ey * (p[0] - e0[0]) };
+
+        let mut next: Vec<[f32; 2]> = Vec::with_capacity(poly.len() + 1);
+        let n = poly.len();
+        for j in 0..n {
+            let cur = poly[j];
+            let nxt = poly[(j + 1) % n];
+            let dc = eval(cur);
+            let dn = eval(nxt);
+            let cin = dc >= -1e-7;
+            let nin = dn >= -1e-7;
+            if cin {
+                next.push(cur);
+            }
+            if cin != nin {
+                let denom = dc - dn;
+                if denom.abs() > 1e-12 {
+                    let t = (dc / denom).clamp(0.0, 1.0);
+                    next.push([cur[0] + (nxt[0] - cur[0]) * t, cur[1] + (nxt[1] - cur[1]) * t]);
+                }
+            }
+        }
+        poly = next;
+        if poly.len() < 3 {
+            return 0.0;
+        }
+    }
+    let mut sum = 0.0_f32;
+    for i in 0..poly.len() {
+        let p = poly[i];
+        let q = poly[(i + 1) % poly.len()];
+        sum += p[0] * q[1] - q[0] * p[1];
+    }
+    0.5 * sum.abs()
 }

@@ -1,51 +1,92 @@
-//! Adaptive near-field `0.125-0.25 m` hard-edged voxel surface refinement mesher (`WP-060-K`).
+//! Adaptive near-field `0.0625-0.25 m` hard-edged voxel surface refinement mesher (`WP-060-K`,
+//! upgraded in `WP-070-O` for view-error priority scoring, flat paving micro-detail, seating/road/
+//! shoreline weighting, `<= 16 mm` walkable visual parity, and strict net triangle delta budgeting).
 //!
-//! Bridges the scale discontinuity between `0.5-1.0 m` multi-span terrain columns and `0.0625 m`
-//! sculpted architecture / foliage by selectively refining ONLY high-error near-field boundary
-//! features (cliff edges, terrace steps, street curbs, and rock ledges) down to `0.125-0.25 m`
-//! hard-edged voxel facets while keeping flat interiors greedy-merged and distant terrain untouched.
+//! Bridges the scale discontinuity between `0.25-1.0 m` multi-span terrain columns and `0.0625 m`
+//! sculpted architecture / foliage by selectively refining high-priority near-field features
+//! (cliff edges, building seating contacts, street curbs, shorelines, terrace steps, rock ledges,
+//! and bounded near-field flat paved/plaza zones) down to `0.0625-0.25 m` hard-edged voxel facets
+//! while keeping distant terrain and generic flat interiors greedy-merged.
 //!
 //! Core guarantees:
-//! - Screen-space error prioritization (Astra v0.6 Section 4.2):
-//!   `E = (f_y / d) * (w_h * Delta_h + w_c * kappa * s^2 + w_s * e_silhouette)`.
+//! - Canonical v0.7 screen-space / architectural priority scoring (Astra Plan Section 5.3):
+//!   `E_px = f_y * effective_delta_h / max(d, 1)`
+//!   `P = E_px * (1 + 2 * C_edge + 1.5 * C_contact + C_road + C_shore)`
+//!   exposed via [`score_refinement`].
+//! - Bounded near-field flat paved/plaza micro-detail candidates (flagstone courses, curbs,
+//!   drainage channels, worn stone edges) using global world-coordinate deterministic hashing.
 //! - Hard-edged voxel aesthetic: every refined facet preserves flat axis-aligned normals and crisp
 //!   90-degree voxel ledges/notches/curbstone steps (never smoothed into marching-cubes clay).
 //! - Strict topological watertightness: conforming perimeter fans at refined/unrefined cell
 //!   transitions, unified multi-cell cliff relief runs with 3-rule closure (front, ledge/soffit,
 //!   cheek walls), exact border locking for `stitch.rs`, and spatial-hashed T-junction sealing.
 //! - Authoritative walkable integrity: preserves `collider_tris` bit-for-bit from authoritative
-//!   multi-span columns, clamps all walkable visual top relief strictly within `<= 0.02 m` (2 cm),
+//!   multi-span columns, clamps all walkable visual top relief strictly within `<= 16 mm` (`0.016 m`),
 //!   never intrudes downward into arch/bridge headroom, and leaves protected/water-channel beds exact.
-//! - Deterministic hard triangle budget compliance: prioritizes highest-error features first,
-//!   gracefully degrades `0.125 m -> 0.25 m` under budget pressure, and never truncates triangles.
+//! - Canonical `WP-070-H` surface channel encoding: all generated, inherited, fallback, and
+//!   T-junction-interpolated vertices route through `surface::encode_surface` /
+//!   `surface::canonicalize_packed_channels`.
+//! - Deterministic strict net triangle delta budget compliance:
+//!   `projected_total - old_tile_tris + new_tile_tris <= budget.max_total_tris`
+//!   with graceful subdivision degradation (`0.0625 -> 0.125 -> 0.25 m`) and zero triangle truncation.
 
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashMap};
 
 use serde::{Deserialize, Serialize};
 
 use super::super::composition_spec::RockFormationSpec;
+use super::super::site_contract::{
+    SiteSample, SiteSurface, SurfaceClass, SurfaceLayer, V07_WALKABLE_VISUAL_ERROR_MAX_Q,
+};
 use super::super::stitch::{TileEdge, stitch_lod_border};
+use super::super::surface::{
+    canonicalize_packed_channels, default_surface_sample, encode_surface,
+};
 use super::super::types::{
     ColumnSpans, ColumnTile, MeshPacket, Q, ReliefMaterialId, SolidSpan, SpanFlags,
-    SurfaceMaterialSample, point_in_polygon_xz,
+    SurfaceMaterialSample, meters_to_q, point_in_polygon_xz,
 };
-use super::{
-    AO_LEVEL_FACTOR, NeighborColumns, default_surface_material_sample, material_base_rgb,
-    pack_surface_material_channels,
-};
+use super::{AO_LEVEL_FACTOR, NeighborColumns, material_base_rgb};
+
+/// Authoritative v0.7.0 hard safety ceiling on vertical deviation between refined visual walkable
+/// surfaces and the authoritative walkable collision surface (`16 mm = 0.016 m = 32 Q`).
+pub const V07_MAX_WALKABLE_VISUAL_DEVIATION_M: f32 =
+    (V07_WALKABLE_VISUAL_ERROR_MAX_Q.0 as f32) * 0.0005;
 
 /// Hard safety ceiling on vertical deviation between refined visual walkable surfaces and the
-/// authoritative walkable collision surface (`2 cm = 0.02 m`).
-pub const MAX_AUTHORITATIVE_WALKABLE_DEVIATION_M: f32 = 0.02;
+/// authoritative walkable collision surface (`16 mm = 0.016 m`, matching `V07_WALKABLE_VISUAL_ERROR_MAX_Q`).
+pub const MAX_AUTHORITATIVE_WALKABLE_DEVIATION_M: f32 = V07_MAX_WALKABLE_VISUAL_DEVIATION_M;
 
-/// Finest supported near-field voxel refinement edge length (`0.125 m`).
+/// Finest supported hero focus-band voxel refinement edge length (`0.0625 m`, 1/16 m architecture grid).
+pub const MIN_HERO_FOCUS_VOXEL_M: f32 = 0.0625;
+
+/// Default near-field voxel refinement edge length (`0.125 m`, backward-compatible default).
 pub const MIN_NEAR_FIELD_VOXEL_M: f32 = 0.125;
 
 /// Upper bound of the near-field hero refinement band (`0.25 m`).
 pub const MAX_NEAR_FIELD_VOXEL_M: f32 = 0.25;
 
-/// Default screen-space error threshold in pixels aligned with Astra v0.6 Section 10.2 (`P95 <= 2 px`).
+/// Default screen-space error threshold in pixels aligned with Astra v0.6/v0.7 (`P95 <= 2 px`).
 pub const DEFAULT_ERROR_THRESHOLD_PX: f32 = 2.0;
+
+/// Default global projected triangle ceiling aligned with `WP-070-D` (`250_000` triangles).
+pub const DEFAULT_MAX_TOTAL_TRIS: usize = 250_000;
+
+/// Default maximum distance in meters where completely flat paved/plaza cells qualify for bounded
+/// micro-detail refinement (flagstones, drainage channels, worn stone edges).
+pub const DEFAULT_FLAT_PAVING_MAX_DISTANCE_M: f32 = 24.0;
+
+/// Default virtual micro-relief height amplitude (`12 mm <= 16 mm`) used to score flat paved/plaza
+/// micro-detail cells so they receive bounded non-zero priority rather than scoring zero.
+pub const DEFAULT_FLAT_PAVING_VIRTUAL_DELTA_H_M: f32 = 0.012;
+
+/// Minimum screen-space error threshold in pixels for bounded flat paving micro-detail candidates.
+const FLAT_PAVING_MIN_SCREEN_ERROR_PX: f32 = 0.25;
+
+/// Safety margin subtracted from `V07_MAX_WALKABLE_VISUAL_DEVIATION_M` (`0.5 mm`) so single-precision
+/// `y_auth + dy` arithmetic stays strictly `<= 16 mm` (`0.016 m`) even at high world elevations.
+const WALKABLE_F32_HEADROOM_M: f32 = 0.0005;
 
 const DEGEN_AREA_SQ_EPS: f32 = 1e-10;
 const MICRO_STEP_EPS: f32 = 1e-3;
@@ -65,7 +106,8 @@ pub struct DistanceResolutionBand {
     pub target_cell_size_m: f32,
 }
 
-/// Deterministic screen-error parameters and hard triangle budget for [`refine_surface`].
+/// Deterministic screen-error parameters and strict net triangle delta budget for
+/// [`score_refinement`] and [`refine_surface`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RefinementBudget {
     /// Hard upper bound on total visual triangles in the returned [`MeshPacket`].
@@ -74,7 +116,14 @@ pub struct RefinementBudget {
     pub max_triangles: usize,
     /// Optional cap on additional visual triangles added strictly by refinement.
     pub max_added_triangles: Option<usize>,
-    /// Minimum permitted sub-voxel edge size in meters (clamped to `>= 0.125 m`).
+    /// Global projected triangle ceiling across all resident/staged tiles (`WP-070-O`).
+    /// Replacement tiles strictly enforce:
+    /// `projected_total - old_tile_tris + new_tile_tris <= max_total_tris`.
+    pub max_total_tris: usize,
+    /// Current global projected triangle total prior to replacing this tile (`0` defaults to
+    /// local tile accounting bounded by `min(max_triangles, max_total_tris)`).
+    pub projected_total_tris: usize,
+    /// Minimum permitted sub-voxel edge size in meters (clamped to `>= 0.0625 m`).
     pub min_voxel_size_m: f32,
     /// Maximum sub-voxel size targeted in the near-field hero band (default `0.25 m`).
     pub max_refined_voxel_size_m: f32,
@@ -91,21 +140,32 @@ pub struct RefinementBudget {
     /// Weight `w_s` on silhouette / cliff-rim / curb error `e_silhouette`.
     pub weight_silhouette: f32,
     /// Maximum vertical offset allowed on walkable top surfaces in meters.
-    /// Hard-clamped internally to `[0.0, 0.02]` (`MAX_AUTHORITATIVE_WALKABLE_DEVIATION_M`).
+    /// Hard-clamped internally strictly `<= 0.016 m` (`16 mm`, `V07_MAX_WALKABLE_VISUAL_DEVIATION_M`).
     pub max_walkable_deviation_m: f32,
     /// Maximum horizontal inward voxel relief depth on vertical cliff/rock/curb walls in meters.
     pub max_cliff_relief_depth_m: f32,
     /// Ordered distance bands mapping camera distance to target sub-voxel size.
     pub distance_bands: Vec<DistanceResolutionBand>,
-    /// Minimum distance clamp `d_min` in meters for `E = (f_y / d) * (...)`.
+    /// Minimum distance clamp `d_min` in meters for legacy `evaluate_surface_error_field` scaling.
     pub min_distance_clamp_m: f32,
     /// Enable crisp hard-edged walkable edge micro-faceting (curb copings, terrace nosing, cliff rims)
-    /// strictly within `<= 0.02 m`.
+    /// strictly within `<= 16 mm`.
     pub refine_walkable_edges: bool,
-    /// Enable crisp hard-edged `0.125-0.25 m` geological strata & masonry relief on vertical faces.
+    /// Enable crisp hard-edged `0.0625-0.25 m` geological strata & masonry relief on vertical faces.
     pub refine_cliff_faces: bool,
-    /// Enable crisp hard-edged `0.125-0.25 m` underside vault/overhang ledge articulation (strictly upward).
+    /// Enable crisp hard-edged `0.0625-0.25 m` underside vault/overhang ledge articulation (strictly upward).
     pub refine_rock_ledges: bool,
+    /// Enable bounded near-field micro-detail refinement on completely flat paved/plaza zones
+    /// (flagstones, curbs, drainage channels, worn stone edges) strictly within `<= 16 mm`.
+    pub refine_flat_paving: bool,
+    /// Maximum observer distance in meters within which completely flat paved/plaza cells qualify
+    /// for bounded micro-detail refinement (default `24.0 m`).
+    pub flat_paving_max_distance_m: f32,
+    /// Virtual micro-relief amplitude in meters (`<= 0.016 m`) for flat paved/plaza scoring.
+    pub flat_paving_virtual_delta_h_m: f32,
+    /// Maximum fraction `[0.0, 1.0]` of available tile refinement budget reserved/capped for flat
+    /// paved micro-detail when competing with structural cliff/seating/curb/shore cells (default `0.35`).
+    pub flat_paving_budget_share: f32,
 }
 
 impl Default for RefinementBudget {
@@ -113,6 +173,8 @@ impl Default for RefinementBudget {
         Self {
             max_triangles: 48_000,
             max_added_triangles: None,
+            max_total_tris: DEFAULT_MAX_TOTAL_TRIS,
+            projected_total_tris: 0,
             min_voxel_size_m: MIN_NEAR_FIELD_VOXEL_M,
             max_refined_voxel_size_m: MAX_NEAR_FIELD_VOXEL_M,
             error_threshold_px: DEFAULT_ERROR_THRESHOLD_PX,
@@ -121,7 +183,7 @@ impl Default for RefinementBudget {
             weight_height_step: 0.45,
             weight_curvature: 0.65,
             weight_silhouette: 0.85,
-            max_walkable_deviation_m: 0.016,
+            max_walkable_deviation_m: V07_MAX_WALKABLE_VISUAL_DEVIATION_M,
             max_cliff_relief_depth_m: 0.25,
             distance_bands: vec![
                 DistanceResolutionBand {
@@ -145,17 +207,66 @@ impl Default for RefinementBudget {
             refine_walkable_edges: true,
             refine_cliff_faces: true,
             refine_rock_ledges: true,
+            refine_flat_paving: true,
+            flat_paving_max_distance_m: DEFAULT_FLAT_PAVING_MAX_DISTANCE_M,
+            flat_paving_virtual_delta_h_m: DEFAULT_FLAT_PAVING_VIRTUAL_DELTA_H_M,
+            flat_paving_budget_share: 0.35,
         }
     }
 }
 
 impl RefinementBudget {
-    /// Construct a near-field hero refinement budget with an explicit total triangle ceiling.
+    /// Construct a near-field hero refinement budget with an explicit per-tile triangle ceiling.
     pub fn near_field_hero(max_triangles: usize) -> Self {
         Self {
             max_triangles,
+            max_total_tris: max_triangles.max(DEFAULT_MAX_TOTAL_TRIS),
             ..Self::default()
         }
+    }
+
+    /// Construct a v0.7 multi-scale focus budget aligned with Astra Plan Section 5.3:
+    /// `0-12 m -> 0.0625 m`, `12-40 m -> 0.125 m`, `40-100 m -> 0.25 m`, `100-300 m -> 0.50 m`.
+    pub fn v07_focus_hero(max_tile_tris: usize, max_total_tris: usize) -> Self {
+        Self {
+            max_triangles: max_tile_tris,
+            max_total_tris,
+            min_voxel_size_m: MIN_HERO_FOCUS_VOXEL_M,
+            max_refined_voxel_size_m: MAX_NEAR_FIELD_VOXEL_M,
+            max_walkable_deviation_m: V07_MAX_WALKABLE_VISUAL_DEVIATION_M,
+            distance_bands: vec![
+                DistanceResolutionBand {
+                    max_distance_m: 12.0,
+                    target_cell_size_m: 0.0625,
+                },
+                DistanceResolutionBand {
+                    max_distance_m: 40.0,
+                    target_cell_size_m: 0.125,
+                },
+                DistanceResolutionBand {
+                    max_distance_m: 100.0,
+                    target_cell_size_m: 0.25,
+                },
+                DistanceResolutionBand {
+                    max_distance_m: 300.0,
+                    target_cell_size_m: 0.50,
+                },
+            ],
+            min_distance_clamp_m: 1.0,
+            ..Self::default()
+        }
+    }
+
+    /// Attach explicit global projected triangle accounting for strict net-delta enforcement:
+    /// `projected_total - old_tile_tris + new_tile_tris <= max_total_tris`.
+    pub fn with_net_delta_budget(
+        mut self,
+        max_total_tris: usize,
+        projected_total_tris: usize,
+    ) -> Self {
+        self.max_total_tris = max_total_tris;
+        self.projected_total_tris = projected_total_tris;
+        self
     }
 
     /// Construct a strict zero-addition budget that must leave the input packet unmodified.
@@ -163,8 +274,31 @@ impl RefinementBudget {
         Self {
             max_triangles: 0,
             max_added_triangles: Some(0),
+            max_total_tris: 0,
+            projected_total_tris: 0,
             ..Self::default()
         }
+    }
+
+    /// Compute the strict upper bound on `new_tile_tris` for replacing a tile of `old_tile_tris`
+    /// under BOTH per-tile caps (`max_triangles`, `max_added_triangles`) AND global net triangle
+    /// delta accounting:
+    /// `projected_total - old_tile_tris + new_tile_tris <= self.max_total_tris`.
+    pub fn effective_max_tile_tris(
+        &self,
+        old_tile_tris: usize,
+        projected_total_tris: usize,
+    ) -> usize {
+        if self.max_triangles == 0 || self.max_total_tris == 0 {
+            return 0;
+        }
+        let added_cap = self.max_added_triangles.unwrap_or(usize::MAX);
+        let local_cap = self
+            .max_triangles
+            .min(old_tile_tris.saturating_add(added_cap));
+        let other_tiles_tris = projected_total_tris.saturating_sub(old_tile_tris);
+        let net_global_cap = self.max_total_tris.saturating_sub(other_tiles_tris);
+        local_cap.min(net_global_cap)
     }
 
     /// Compute sanitized vertical pixel focal length `f_y = H / (2 * tan(fov_y / 2))`.
@@ -188,11 +322,7 @@ impl RefinementBudget {
         if !dist_m.is_finite() || dist_m < 0.0 {
             return None;
         }
-        let min_v = if self.min_voxel_size_m.is_finite() {
-            self.min_voxel_size_m.max(MIN_NEAR_FIELD_VOXEL_M)
-        } else {
-            MIN_NEAR_FIELD_VOXEL_M
-        };
+        let min_v = self.effective_min_voxel_size_m();
         let mut best: Option<(f32, f32)> = None;
         for band in &self.distance_bands {
             if !band.max_distance_m.is_finite()
@@ -215,14 +345,25 @@ impl RefinementBudget {
         best.map(|(_, target)| target)
     }
 
-    /// Hard-clamped walkable vertical deviation ceiling, strictly `<= 0.02 m`.
+    /// Sanitized minimum voxel size floor, clamped to `>= MIN_HERO_FOCUS_VOXEL_M` (`0.0625 m`).
+    #[inline]
+    pub fn effective_min_voxel_size_m(&self) -> f32 {
+        if self.min_voxel_size_m.is_finite() {
+            self.min_voxel_size_m.max(MIN_HERO_FOCUS_VOXEL_M)
+        } else {
+            MIN_NEAR_FIELD_VOXEL_M
+        }
+    }
+
+    /// Hard-clamped walkable vertical deviation ceiling, strictly `<= 0.016 m` (`16 mm`) with
+    /// single-precision headroom so `|(y_auth + dy) - y_auth| <= 0.016 m` at any elevation.
     #[inline]
     pub fn effective_max_walkable_deviation_m(&self) -> f32 {
         if !self.max_walkable_deviation_m.is_finite() {
             return 0.0;
         }
         self.max_walkable_deviation_m
-            .clamp(0.0, MAX_AUTHORITATIVE_WALKABLE_DEVIATION_M - 0.002)
+            .clamp(0.0, V07_MAX_WALKABLE_VISUAL_DEVIATION_M - WALKABLE_F32_HEADROOM_M)
     }
 
     #[inline]
@@ -236,10 +377,10 @@ impl RefinementBudget {
 
     #[inline]
     fn effective_min_distance_m(&self) -> f32 {
-        if self.min_distance_clamp_m.is_finite() && self.min_distance_clamp_m > 0.25 {
+        if self.min_distance_clamp_m.is_finite() && self.min_distance_clamp_m >= 1.0 {
             self.min_distance_clamp_m
         } else {
-            2.0
+            1.0
         }
     }
 
@@ -271,13 +412,43 @@ impl RefinementBudget {
             0.25
         }
     }
+
+    #[inline]
+    fn effective_flat_paving_max_distance_m(&self) -> f32 {
+        if self.flat_paving_max_distance_m.is_finite() && self.flat_paving_max_distance_m > 0.0 {
+            self.flat_paving_max_distance_m.clamp(1.0, 64.0)
+        } else {
+            DEFAULT_FLAT_PAVING_MAX_DISTANCE_M
+        }
+    }
+
+    #[inline]
+    fn effective_flat_paving_virtual_delta_h_m(&self) -> f32 {
+        if self.flat_paving_virtual_delta_h_m.is_finite()
+            && self.flat_paving_virtual_delta_h_m > 0.0
+        {
+            self.flat_paving_virtual_delta_h_m
+                .clamp(0.002, V07_MAX_WALKABLE_VISUAL_DEVIATION_M)
+        } else {
+            DEFAULT_FLAT_PAVING_VIRTUAL_DELTA_H_M
+        }
+    }
+
+    #[inline]
+    fn effective_flat_paving_budget_share(&self) -> f32 {
+        if self.flat_paving_budget_share.is_finite() {
+            self.flat_paving_budget_share.clamp(0.05, 1.0)
+        } else {
+            0.35
+        }
+    }
 }
 
-/// Classification of high-error near-field geometric boundaries targeted by `WP-060-K`.
+/// Classification of near-field geometric and architectural features targeted by `WP-060-K`/`WP-070-O`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BoundaryFeatureKind {
-    /// Low-error flat or distant interior; left unrefined as greedy-merged quads.
+    /// Low-error flat natural interior; left unrefined as greedy-merged quads.
     FlatInterior,
     /// Steep vertical cliff rim or cliff wall (`Delta_h >= 0.75 m`).
     CliffEdge,
@@ -287,6 +458,589 @@ pub enum BoundaryFeatureKind {
     StreetCurb,
     /// Rock overhang, natural arch lip, or exposed lithology fracture bench.
     RockLedge,
+    /// Near-field flat paved/plaza stone interior eligible for bounded micro-detail
+    /// (flagstones, mortar seams, drainage channels, worn stone edges <= 16 mm).
+    FlatPavingDetail,
+    /// Building foundation footprint / masonry plinth contact collar (`C_contact`).
+    BuildingSeating,
+    /// Coastal, harbor, or riparian shoreline transition edge (`C_shore`).
+    ShorelineEdge,
+}
+
+// ---------------------------------------------------------------------------
+// Canonical v0.7.0 Priority Scoring Contracts (`WP-070-O`, Astra Plan §5.3)
+// ---------------------------------------------------------------------------
+
+/// Geometric and architectural importance descriptor for a single surface cell evaluated by
+/// [`score_refinement`].
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct SurfaceCell {
+    /// World-space center `[x, y, z]` of this surface cell in meters.
+    pub world_pos_m: [f64; 3],
+    /// Current coarse column cell edge length in meters (e.g. `1.0`, `0.5`, `0.25`).
+    pub cell_size_m: f32,
+    /// Local height discontinuity `|Delta h|` in meters across neighboring columns.
+    pub delta_h_m: f32,
+    /// Optional local discrete curvature term `kappa * s^2` in meters (`>= 0`).
+    pub curvature_s2_m: f32,
+    /// Cliff/step/silhouette edge importance `C_edge in [0, 1]`.
+    pub edge_importance: f32,
+    /// Building foundation seating contact importance `C_contact in [0, 1]`.
+    pub contact_importance: f32,
+    /// Road/curb border importance `C_road in [0, 1]`.
+    pub road_importance: f32,
+    /// Shoreline/waterfront importance `C_shore in [0, 1]`.
+    pub shore_importance: f32,
+    /// Unified semantic surface material classification (`WP-070-A`).
+    pub surface_class: SurfaceClass,
+    /// True iff this cell carries a walkable surface (enforces `<= 16 mm` visual error).
+    pub walkable: bool,
+    /// True iff this cell lies inside a locked protected/hydro volume (`0 mm` displacement).
+    pub protected: bool,
+    /// True iff this cell is architectural paving/plaza eligible for bounded micro-detail even
+    /// when `delta_h_m == 0`.
+    pub is_paved: bool,
+    /// Optional signed horizontal distance in meters to nearest road edge (`<= 0` inside roadbed).
+    pub road_distance_m: Option<f32>,
+    /// Optional signed horizontal distance in meters to nearest shoreline.
+    pub shore_distance_m: Option<f32>,
+}
+
+impl Default for SurfaceCell {
+    fn default() -> Self {
+        Self {
+            world_pos_m: [0.0, 0.0, 0.0],
+            cell_size_m: 0.5,
+            delta_h_m: 0.0,
+            curvature_s2_m: 0.0,
+            edge_importance: 0.0,
+            contact_importance: 0.0,
+            road_importance: 0.0,
+            shore_importance: 0.0,
+            surface_class: SurfaceClass::MeadowGrass,
+            walkable: true,
+            protected: false,
+            is_paved: false,
+            road_distance_m: None,
+            shore_distance_m: None,
+        }
+    }
+}
+
+impl SurfaceCell {
+    /// Construct a [`SurfaceCell`] at `world_pos_m` with coarse spacing `cell_size_m` and height
+    /// discontinuity `delta_h_m`.
+    pub fn new(world_pos_m: [f64; 3], cell_size_m: f32, delta_h_m: f32) -> Self {
+        Self {
+            world_pos_m,
+            cell_size_m,
+            delta_h_m,
+            ..Self::default()
+        }
+    }
+
+    /// Construct a [`SurfaceCell`] directly from a `WP-070-A` / `WP-070-I` [`SiteSample`],
+    /// deriving `C_edge`, `C_contact`, `C_road`, `C_shore`, and paving eligibility deterministically.
+    pub fn from_site_sample(
+        world_x_m: f64,
+        world_z_m: f64,
+        cell_size_m: f32,
+        delta_h_m: f32,
+        sample: &SiteSample,
+        building_contact_dist_m: Option<f32>,
+    ) -> Self {
+        let dh = if delta_h_m.is_finite() {
+            delta_h_m.abs()
+        } else {
+            0.0
+        };
+        let slope = if sample.slope.is_finite() {
+            sample.slope.max(0.0)
+        } else {
+            0.0
+        };
+        let c_edge = if dh >= 0.75 || slope >= 1.0 {
+            1.0
+        } else if dh >= 0.125 || slope >= 0.45 {
+            (0.45 + 0.55 * (dh / 0.75).clamp(0.0, 1.0)).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let c_contact = building_contact_dist_m
+            .map(contact_importance_from_distance)
+            .unwrap_or(0.0);
+        let c_road = road_importance_from_distance(sample.road_distance_m);
+        let c_shore = shore_importance_from_distance(sample.shore_distance_m);
+        let is_paved = is_paved_surface_class(sample.material);
+        let walkable = sample.material != SurfaceClass::WaterSurface && slope < 1.35;
+
+        Self {
+            world_pos_m: [world_x_m, sample.engineered_y_q.to_meters(), world_z_m],
+            cell_size_m,
+            delta_h_m: dh,
+            curvature_s2_m: if sample.curvature.is_finite() {
+                (sample.curvature.abs() * cell_size_m * cell_size_m).min(4.0)
+            } else {
+                0.0
+            },
+            edge_importance: c_edge,
+            contact_importance: c_contact,
+            road_importance: c_road,
+            shore_importance: c_shore,
+            surface_class: sample.material,
+            walkable,
+            protected: false,
+            is_paved,
+            road_distance_m: Some(sample.road_distance_m),
+            shore_distance_m: Some(sample.shore_distance_m),
+        }
+    }
+
+    #[inline]
+    pub fn with_importance(
+        mut self,
+        c_edge: f32,
+        c_contact: f32,
+        c_road: f32,
+        c_shore: f32,
+    ) -> Self {
+        self.edge_importance = c_edge;
+        self.contact_importance = c_contact;
+        self.road_importance = c_road;
+        self.shore_importance = c_shore;
+        self
+    }
+
+    #[inline]
+    pub fn with_surface_class(mut self, class: SurfaceClass) -> Self {
+        self.surface_class = class;
+        self.is_paved = self.is_paved || is_paved_surface_class(class);
+        self
+    }
+
+    #[inline]
+    pub fn with_paved(mut self, is_paved: bool) -> Self {
+        self.is_paved = is_paved;
+        self
+    }
+}
+
+/// Observer view and global triangle budget context passed to [`score_refinement`].
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct RefinementView {
+    /// World-space observer eye position `[x, y, z]` in meters.
+    pub camera_pos_m: [f64; 3],
+    /// Optional unit look direction `[dx, dy, dz]` for gentle view-alignment emphasis.
+    pub forward_xyz: Option<[f32; 3]>,
+    /// Viewport height in pixels (used when `focal_length_px` is `None`).
+    pub viewport_height_px: f32,
+    /// Vertical FOV in degrees (used when `focal_length_px` is `None`).
+    pub fov_y_deg: f32,
+    /// Optional explicit vertical pixel focal length `f_y` (overrides `viewport_height_px`/`fov_y_deg`).
+    pub focal_length_px: Option<f32>,
+    /// Current resident + staged global triangle total prior to replacing this tile (`projected_total`).
+    pub projected_total_tris: usize,
+    /// Triangle count of the existing coarse tile being replaced (`old_tile_tris`).
+    pub old_tile_tris: usize,
+}
+
+impl Default for RefinementView {
+    fn default() -> Self {
+        Self {
+            camera_pos_m: [0.0, 2.0, 0.0],
+            forward_xyz: None,
+            viewport_height_px: 1080.0,
+            fov_y_deg: 60.0,
+            focal_length_px: None,
+            projected_total_tris: 0,
+            old_tile_tris: 0,
+        }
+    }
+}
+
+impl RefinementView {
+    /// Construct a [`RefinementView`] from a [`RefinementCamera`] and [`RefinementBudget`].
+    pub fn from_camera(camera: RefinementCamera, budget: &RefinementBudget) -> Self {
+        Self {
+            camera_pos_m: camera.position_xyz,
+            forward_xyz: camera.forward_xyz,
+            viewport_height_px: budget.viewport_height_px,
+            fov_y_deg: budget.fov_y_deg,
+            focal_length_px: None,
+            projected_total_tris: budget.projected_total_tris,
+            old_tile_tris: 0,
+        }
+    }
+
+    /// Attach resident global triangle context `(projected_total_tris, old_tile_tris)` for strict
+    /// net triangle delta budget checking.
+    #[inline]
+    pub const fn with_budget_context(
+        mut self,
+        projected_total_tris: usize,
+        old_tile_tris: usize,
+    ) -> Self {
+        self.projected_total_tris = projected_total_tris;
+        self.old_tile_tris = old_tile_tris;
+        self
+    }
+
+    /// Compute sanitized vertical pixel focal length `f_y = H / (2 * tan(fov_y / 2))`.
+    pub fn effective_focal_length_px(&self, budget: &RefinementBudget) -> f32 {
+        if let Some(fy) = self.focal_length_px {
+            if fy.is_finite() && fy > 1.0 {
+                return fy;
+            }
+        }
+        let vh = if self.viewport_height_px.is_finite() && self.viewport_height_px > 1.0 {
+            self.viewport_height_px
+        } else {
+            return budget.focal_length_px();
+        };
+        let fov = if self.fov_y_deg.is_finite() {
+            self.fov_y_deg.clamp(10.0, 150.0)
+        } else {
+            return budget.focal_length_px();
+        };
+        let half_tan = (fov.to_radians() * 0.5).tan().max(1e-4);
+        vh / (2.0 * half_tan)
+    }
+}
+
+/// Deterministic screen-space and architectural priority output returned by [`score_refinement`].
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct RefinementPriority {
+    /// Euclidean 3D distance `d` in meters from camera to cell center.
+    pub distance_m: f32,
+    /// Base projected screen-space error `E_px = f_y * effective_delta_h / max(d, 1)`.
+    pub screen_error_px: f32,
+    /// Architectural & topographic multiplier `1 + 2*C_edge + 1.5*C_contact + C_road + C_shore`.
+    pub importance_multiplier: f32,
+    /// Final priority score `P = E_px * importance_multiplier * view_weight`.
+    pub priority_score: f32,
+    /// Recommended target sub-voxel edge length in meters (e.g. `0.0625`, `0.125`, `0.25`, `0.5`).
+    pub target_cell_size_m: f32,
+    /// Recommended power-of-two subdivision factor (`1`, `2`, `4`, `8`) fitting within budget.
+    pub desired_subdiv: u32,
+    /// Estimated additional visual triangles required to refine this cell at `desired_subdiv`.
+    pub estimated_added_tris: usize,
+    /// Remaining net global triangle headroom `max_tile_tris - old_tile_tris`.
+    pub remaining_net_budget_tris: usize,
+    /// Hard vertical deviation cap enforced for this cell (`<= 0.016 m` if walkable, `0.0` if protected).
+    pub max_allowed_deviation_m: f32,
+    /// True iff this cell is a flat paved/plaza micro-detail candidate (`delta_h_m == 0`).
+    pub flat_paving_candidate: bool,
+    /// True iff `desired_subdiv > 1` fits strictly within the net triangle delta budget.
+    pub budget_allowed: bool,
+    /// True iff this cell qualifies for refinement (meets error or flat-paving criteria AND budget).
+    pub eligible: bool,
+}
+
+impl RefinementPriority {
+    /// Deterministic descending priority comparison (higher `priority_score` first).
+    #[inline]
+    pub fn cmp_descending(&self, other: &Self) -> Ordering {
+        other
+            .priority_score
+            .total_cmp(&self.priority_score)
+            .then_with(|| other.screen_error_px.total_cmp(&self.screen_error_px))
+            .then_with(|| self.distance_m.total_cmp(&other.distance_m))
+    }
+}
+
+/// Canonical v0.7.0 screen-space and architectural refinement priority scorer (Astra Plan §5.3,
+/// `WP-070-O`).
+///
+/// Computes:
+/// - `E_px = f_y * effective_delta_h / max(d, 1)`
+/// - `P = E_px * (1 + 2 * C_edge + 1.5 * C_contact + C_road + C_shore)`
+/// - Bounded non-zero micro-detail eligibility for near-field flat paved/plaza cells (`delta_h == 0`)
+/// - Strict net triangle delta budget headroom under
+///   `projected_total - old_tile_tris + new_tile_tris <= budget.max_total_tris`
+/// - Hard `<= 16 mm` (`0.016 m`) walkable visual deviation cap.
+pub fn score_refinement(
+    cell: &SurfaceCell,
+    view: &RefinementView,
+    budget: &RefinementBudget,
+) -> RefinementPriority {
+    let cs = if cell.cell_size_m.is_finite() && cell.cell_size_m > 1e-4 {
+        cell.cell_size_m
+    } else {
+        0.5
+    };
+    let pos_valid = cell.world_pos_m.iter().all(|c| c.is_finite())
+        && view.camera_pos_m.iter().all(|c| c.is_finite());
+
+    let effective_projected = if view.projected_total_tris > 0 {
+        view.projected_total_tris
+    } else {
+        budget.projected_total_tris
+    };
+    let max_tile_tris = budget.effective_max_tile_tris(view.old_tile_tris, effective_projected);
+    let remaining_net_budget_tris = max_tile_tris.saturating_sub(view.old_tile_tris);
+
+    let max_allowed_deviation_m = if cell.protected {
+        0.0
+    } else if cell.walkable {
+        budget.effective_max_walkable_deviation_m()
+    } else {
+        budget.effective_max_cliff_depth_m()
+    };
+
+    if !pos_valid || cell.protected {
+        return RefinementPriority {
+            distance_m: if pos_valid { 0.0 } else { f32::MAX },
+            screen_error_px: 0.0,
+            importance_multiplier: 1.0,
+            priority_score: 0.0,
+            target_cell_size_m: cs,
+            desired_subdiv: 1,
+            estimated_added_tris: 0,
+            remaining_net_budget_tris,
+            max_allowed_deviation_m,
+            flat_paving_candidate: false,
+            budget_allowed: false,
+            eligible: false,
+        };
+    }
+
+    let dx = cell.world_pos_m[0] - view.camera_pos_m[0];
+    let dy = cell.world_pos_m[1] - view.camera_pos_m[1];
+    let dz = cell.world_pos_m[2] - view.camera_pos_m[2];
+    let raw_dist = (dx * dx + dy * dy + dz * dz).sqrt() as f32;
+    let dist_m = if raw_dist.is_finite() {
+        raw_dist
+    } else {
+        f32::MAX
+    };
+    let denom_d = dist_m.max(1.0);
+    let fy = view.effective_focal_length_px(budget);
+
+    let c_edge = sanitize_unit_f32(cell.edge_importance);
+    let c_contact = sanitize_unit_f32(cell.contact_importance);
+    let c_road = sanitize_unit_f32(cell.road_importance).max(
+        cell.road_distance_m
+            .map(road_importance_from_distance)
+            .unwrap_or(0.0),
+    );
+    let c_shore = sanitize_unit_f32(cell.shore_importance).max(
+        cell.shore_distance_m
+            .map(shore_importance_from_distance)
+            .unwrap_or(0.0),
+    );
+
+    // Exact Astra Plan §5.3 importance weighting:
+    //   1 + 2 * C_edge + 1.5 * C_contact + C_road + C_shore
+    let importance_multiplier = 1.0 + 2.0 * c_edge + 1.5 * c_contact + c_road + c_shore;
+
+    let raw_dh = if cell.delta_h_m.is_finite() {
+        cell.delta_h_m.abs()
+    } else {
+        0.0
+    };
+    let raw_curv = if cell.curvature_s2_m.is_finite() && cell.curvature_s2_m > 0.0 {
+        cell.curvature_s2_m.min(4.0)
+    } else {
+        0.0
+    };
+    let (_, wc, _) = budget.effective_weights();
+    let geom_delta_h = raw_dh + wc * raw_curv;
+
+    let is_paved = cell.is_paved || is_paved_surface_class(cell.surface_class);
+    let in_flat_detail_band = dist_m <= budget.effective_flat_paving_max_distance_m();
+    let flat_paving_candidate =
+        geom_delta_h <= 1e-6 && is_paved && budget.refine_flat_paving && in_flat_detail_band;
+    let max_border_c = c_contact.max(c_road).max(c_shore);
+    let flat_border_candidate =
+        geom_delta_h <= 1e-6 && !flat_paving_candidate && max_border_c > 0.0 && in_flat_detail_band;
+
+    let effective_delta_h = if geom_delta_h > 1e-6 {
+        geom_delta_h
+    } else if flat_paving_candidate {
+        budget.effective_flat_paving_virtual_delta_h_m()
+    } else if flat_border_candidate {
+        budget.effective_flat_paving_virtual_delta_h_m() * max_border_c
+    } else {
+        0.0
+    };
+
+    let screen_error_px = if effective_delta_h > 0.0 && denom_d.is_finite() {
+        ((fy * effective_delta_h) / denom_d).max(0.0)
+    } else {
+        0.0
+    };
+
+    let view_weight = if let Some(fwd) = view.forward_xyz {
+        let flen = (fwd[0] * fwd[0] + fwd[1] * fwd[1] + fwd[2] * fwd[2]).sqrt();
+        if flen.is_finite() && flen > 1e-4 && dist_m > 1e-3 && dist_m.is_finite() {
+            let inv_d = 1.0 / dist_m;
+            let to_cell = [
+                (dx as f32) * inv_d,
+                (dy as f32) * inv_d,
+                (dz as f32) * inv_d,
+            ];
+            let cos_ang = ((to_cell[0] * fwd[0] + to_cell[1] * fwd[1] + to_cell[2] * fwd[2]) / flen)
+                .clamp(-1.0, 1.0);
+            if cos_ang > 0.0 {
+                1.0 + 0.20 * cos_ang
+            } else {
+                0.85
+            }
+        } else {
+            1.0
+        }
+    } else {
+        1.0
+    };
+
+    let priority_score = (screen_error_px * importance_multiplier * view_weight).max(0.0);
+
+    let target_cs = budget
+        .target_cell_size_for_distance(dist_m)
+        .unwrap_or(cs)
+        .min(cs);
+    let mut desired_subdiv = if target_cs < cs - 1e-4 {
+        desired_power_of_two_subdiv(cs, target_cs, budget.effective_min_voxel_size_m())
+    } else {
+        1
+    };
+
+    // Bound flat paved/plaza micro-detail subdivision to <= 4x per cell so flat plazas get crisp
+    // flagstone/drainage geometry without unbounded triangle blow-up.
+    if flat_paving_candidate || flat_border_candidate {
+        desired_subdiv = desired_subdiv.min(4);
+    }
+
+    // Check error threshold eligibility.
+    let meets_error = if flat_paving_candidate || flat_border_candidate {
+        priority_score >= FLAT_PAVING_MIN_SCREEN_ERROR_PX
+    } else {
+        priority_score >= budget.effective_error_threshold_px()
+    };
+
+    if !meets_error || desired_subdiv <= 1 {
+        return RefinementPriority {
+            distance_m: dist_m,
+            screen_error_px,
+            importance_multiplier,
+            priority_score,
+            target_cell_size_m: cs,
+            desired_subdiv: 1,
+            estimated_added_tris: 0,
+            remaining_net_budget_tris,
+            max_allowed_deviation_m,
+            flat_paving_candidate,
+            budget_allowed: remaining_net_budget_tris > 0,
+            eligible: false,
+        };
+    }
+
+    // Gracefully downgrade subdivision factor until estimated added triangles fit strictly within
+    // `remaining_net_budget_tris`.
+    let mut chosen_k = desired_subdiv;
+    let mut est_added = estimate_single_cell_tris(chosen_k, !flat_paving_candidate && budget.refine_cliff_faces);
+    while chosen_k > 1 && est_added > remaining_net_budget_tris {
+        chosen_k /= 2;
+        est_added = estimate_single_cell_tris(chosen_k, !flat_paving_candidate && budget.refine_cliff_faces);
+    }
+
+    let budget_allowed = chosen_k > 1 && est_added <= remaining_net_budget_tris;
+    let final_target_cs = if budget_allowed {
+        cs / (chosen_k as f32)
+    } else {
+        cs
+    };
+
+    RefinementPriority {
+        distance_m: dist_m,
+        screen_error_px,
+        importance_multiplier,
+        priority_score,
+        target_cell_size_m: final_target_cs,
+        desired_subdiv: if budget_allowed { chosen_k } else { 1 },
+        estimated_added_tris: if budget_allowed { est_added } else { 0 },
+        remaining_net_budget_tris,
+        max_allowed_deviation_m,
+        flat_paving_candidate,
+        budget_allowed,
+        eligible: budget_allowed,
+    }
+}
+
+#[inline]
+fn sanitize_unit_f32(v: f32) -> f32 {
+    if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.0 }
+}
+
+#[inline]
+fn contact_importance_from_distance(dist_m: f32) -> f32 {
+    if !dist_m.is_finite() || dist_m < 0.0 {
+        return 0.0;
+    }
+    if dist_m <= 0.75 {
+        1.0
+    } else if dist_m >= 3.0 {
+        0.0
+    } else {
+        1.0 - (dist_m - 0.75) / 2.25
+    }
+}
+
+#[inline]
+fn road_importance_from_distance(signed_dist_m: f32) -> f32 {
+    if !signed_dist_m.is_finite() {
+        return 0.0;
+    }
+    let abs_d = signed_dist_m.abs();
+    if abs_d <= 1.0 {
+        1.0
+    } else if signed_dist_m < -1.0 {
+        // Interior paved carriageway still has moderate road importance.
+        0.55
+    } else if abs_d >= 3.5 {
+        0.0
+    } else {
+        1.0 - (abs_d - 1.0) / 2.5
+    }
+}
+
+#[inline]
+fn shore_importance_from_distance(signed_dist_m: f32) -> f32 {
+    if !signed_dist_m.is_finite() {
+        return 0.0;
+    }
+    let abs_d = signed_dist_m.abs();
+    if abs_d <= 1.5 {
+        1.0
+    } else if abs_d >= 5.5 {
+        0.0
+    } else {
+        1.0 - (abs_d - 1.5) / 4.0
+    }
+}
+
+#[inline]
+fn is_paved_surface_class(class: SurfaceClass) -> bool {
+    matches!(
+        class,
+        SurfaceClass::CobblePaving
+            | SurfaceClass::AshlarMasonry
+            | SurfaceClass::BridgeMasonry
+            | SurfaceClass::PlinthMasonry
+            | SurfaceClass::RetainingMasonry
+            | SurfaceClass::TimberDeck
+    )
+}
+
+#[inline]
+fn estimate_single_cell_tris(k: u32, include_wall: bool) -> usize {
+    if k <= 1 {
+        return 0;
+    }
+    let ku = k as usize;
+    let top_tris = ku * ku * 2 + ku * 8;
+    let wall_tris = if include_wall { ku * 12 } else { 0 };
+    top_tris + wall_tris + 16
 }
 
 /// Observer camera pose used to compute Astra's distance-scaled screen-space error `E`.
@@ -323,8 +1077,18 @@ pub struct SurfaceTopology<'a> {
     pub camera: Option<RefinementCamera>,
     /// Optional geological [`RockFormationSpec`] units driving strata & joint-aligned rock faceting.
     pub rock_formations: &'a [RockFormationSpec],
-    /// Optional street curb / cliff rim / building-seam polylines boosting local silhouette error.
+    /// Optional street curb / cliff rim / building-seam / shoreline polylines boosting local priority.
     pub feature_hints: &'a [FeatureEdgeHint],
+    /// Optional unified `WP-070-A` / `WP-070-I` [`SiteSurface`] supplying `road_distance_m`,
+    /// `shore_distance_m`, and `SurfaceClass` directly to [`score_refinement`].
+    pub site_surface: Option<&'a dyn SiteSurface>,
+    /// Optional building foundation footprint polygons in world XZ meters boosting `C_contact`
+    /// along foundation seating perimeters.
+    pub building_footprints_xz: &'a [Vec<[f64; 2]>],
+    /// Optional road curb/edge polylines in world XZ meters boosting `C_road`.
+    pub road_polylines_xz: &'a [Vec<[f64; 2]>],
+    /// Optional shoreline/waterfront polylines in world XZ meters boosting `C_shore`.
+    pub shoreline_polylines_xz: &'a [Vec<[f64; 2]>],
     /// Optional material callback matching `mesher::mesh_tile` for sub-voxel semantic sampling.
     pub material_fn: Option<&'a dyn Fn(f64, f64, f64, ReliefMaterialId) -> SurfaceMaterialSample>,
     /// Lock outer tile perimeter heights and border wall planes to exact authoritative span bounds
@@ -344,6 +1108,10 @@ impl<'a> SurfaceTopology<'a> {
             camera: None,
             rock_formations: &[],
             feature_hints: &[],
+            site_surface: None,
+            building_footprints_xz: &[],
+            road_polylines_xz: &[],
+            shoreline_polylines_xz: &[],
             material_fn: None,
             lock_tile_borders: true,
             seed: 0,
@@ -377,9 +1145,33 @@ impl<'a> SurfaceTopology<'a> {
         self
     }
 
-    /// Attach curb / cliff / building-seam [`FeatureEdgeHint`] polylines.
+    /// Attach curb / cliff / building-seam / shoreline [`FeatureEdgeHint`] polylines.
     pub fn with_feature_hints(mut self, hints: &'a [FeatureEdgeHint]) -> Self {
         self.feature_hints = hints;
+        self
+    }
+
+    /// Attach a unified `WP-070-A` / `WP-070-I` [`SiteSurface`] for road, shore, and surface-class scoring.
+    pub fn with_site_surface(mut self, surface: &'a dyn SiteSurface) -> Self {
+        self.site_surface = Some(surface);
+        self
+    }
+
+    /// Attach building foundation footprint polygons in world XZ meters boosting `C_contact`.
+    pub fn with_building_footprints(mut self, footprints: &'a [Vec<[f64; 2]>]) -> Self {
+        self.building_footprints_xz = footprints;
+        self
+    }
+
+    /// Attach road edge/centerline polylines in world XZ meters boosting `C_road`.
+    pub fn with_road_polylines(mut self, roads: &'a [Vec<[f64; 2]>]) -> Self {
+        self.road_polylines_xz = roads;
+        self
+    }
+
+    /// Attach shoreline polylines in world XZ meters boosting `C_shore`.
+    pub fn with_shoreline_polylines(mut self, shores: &'a [Vec<[f64; 2]>]) -> Self {
+        self.shoreline_polylines_xz = shores;
         self
     }
 
@@ -427,6 +1219,9 @@ pub struct RefinementReport {
     pub refined_terrace_cells: usize,
     pub refined_curb_cells: usize,
     pub refined_ledge_cells: usize,
+    pub refined_flat_paving_cells: usize,
+    pub refined_seating_cells: usize,
+    pub refined_shore_cells: usize,
     pub skipped_flat_cells: usize,
     pub budget_capped_cells: usize,
     pub downgraded_cells: usize,
@@ -441,6 +1236,8 @@ pub struct RefinementReport {
     pub emitted_step_riser_quads: usize,
     pub sealed_t_junction_splits: usize,
     pub stitched_edges: u8,
+    pub net_triangle_delta: isize,
+    pub projected_total_tris_after: usize,
 }
 
 // ---------------------------------------------------------------------------
@@ -487,13 +1284,14 @@ pub fn refine_surface_with_report(
     let cs = tile.cell_size_m;
     let cell_count = (n as usize) * (n as usize);
 
-    // Evaluate Astra Section 4.2 error field across all cells.
+    // Evaluate Astra Section 5.3 priority & screen-error field across all cells via `score_refinement`.
     let error_samples = evaluate_surface_error_field(budget, topology);
     let mut cell_kind = vec![BoundaryFeatureKind::FlatInterior; cell_count];
     let mut cell_desired_subdiv = vec![1u32; cell_count];
     let mut cell_error_before = vec![0.0f32; cell_count];
     let mut error_before_nonzero: Vec<f32> = Vec::with_capacity(error_samples.len());
     let mut candidates: Vec<CellErrorSample> = Vec::new();
+    let base_err_threshold = budget.effective_error_threshold_px();
 
     for sample in &error_samples {
         let idx = (sample.lz as usize) * (n as usize) + (sample.lx as usize);
@@ -508,9 +1306,18 @@ pub fn refine_surface_with_report(
             error_before_nonzero.push(sample.screen_error_px);
             report.max_screen_error_before_px =
                 report.max_screen_error_before_px.max(sample.screen_error_px);
-            if sample.desired_subdiv > 1
-                && sample.screen_error_px >= budget.effective_error_threshold_px()
+            let min_err = if matches!(
+                sample.kind,
+                BoundaryFeatureKind::FlatPavingDetail
+                    | BoundaryFeatureKind::BuildingSeating
+                    | BoundaryFeatureKind::ShorelineEdge
+            ) && sample.delta_h_m <= 1e-4
             {
+                FLAT_PAVING_MIN_SCREEN_ERROR_PX
+            } else {
+                base_err_threshold
+            };
+            if sample.desired_subdiv > 1 && sample.screen_error_px >= min_err {
                 candidates.push(*sample);
             }
         }
@@ -518,14 +1325,16 @@ pub fn refine_surface_with_report(
     report.candidate_high_error_cells = candidates.len();
     report.p95_screen_error_before_px = percentile_95(&mut error_before_nonzero);
 
-    // Determine effective hard triangle ceiling.
+    // Determine effective hard triangle ceiling honoring BOTH per-tile caps AND global net
+    // triangle delta accounting:
+    //   projected_total - old_tile_tris + new_tile_tris <= budget.max_total_tris
     let added_cap = budget.max_added_triangles.unwrap_or(usize::MAX);
-    let max_output_tris = budget
-        .max_triangles
-        .min(input_vis_tris.saturating_add(added_cap));
+    let max_output_tris = budget.effective_max_tile_tris(input_vis_tris, budget.projected_total_tris);
+    let projected_other_tris = budget.projected_total_tris.saturating_sub(input_vis_tris);
 
     if candidates.is_empty()
         || budget.max_triangles == 0
+        || budget.max_total_tris == 0
         || added_cap == 0
         || input_vis_tris >= max_output_tris
     {
@@ -536,11 +1345,15 @@ pub fn refine_surface_with_report(
         report.stitched_edges = apply_topology_coarse_stitches(&mut out, topology);
         report.output_visual_triangles = out.indices.len() / 3;
         report.output_collider_triangles = out.collider_tris.len() / 3;
+        report.net_triangle_delta =
+            report.output_visual_triangles as isize - input_vis_tris as isize;
+        report.projected_total_tris_after =
+            projected_other_tris.saturating_add(report.output_visual_triangles);
         out.seal();
         return (out, report);
     }
 
-    // Deterministic priority ranking: highest screen error first, tie-broken by (lz, lx).
+    // Deterministic priority ranking: highest v0.7 priority score first, tie-broken by (lz, lx).
     candidates.sort_by(|a, b| {
         b.screen_error_px
             .total_cmp(&a.screen_error_px)
@@ -549,24 +1362,47 @@ pub fn refine_surface_with_report(
     });
 
     // Build an initial conservative budget allocation per candidate cell.
+    // Flat paved/plaza micro-detail cells receive a bounded share when competing with structural
+    // cliff/seating/road/shore cells, or the full available tile budget on pure flat plazas.
     let mut cell_subdiv = vec![1u32; cell_count];
     let mut selected_order: Vec<(usize, u32)> = Vec::with_capacity(candidates.len());
     let available_added = max_output_tris.saturating_sub(input_vis_tris);
+    let has_structural = candidates
+        .iter()
+        .any(|c| c.kind != BoundaryFeatureKind::FlatPavingDetail);
+    let flat_paving_cap = if has_structural {
+        ((available_added as f32) * budget.effective_flat_paving_budget_share()).round() as usize
+    } else {
+        available_added
+    };
     let mut est_added = 0usize;
+    let mut est_flat_paving_added = 0usize;
 
     for cand in &candidates {
         let idx = (cand.lz as usize) * (n as usize) + (cand.lx as usize);
+        let is_flat_paving = cand.kind == BoundaryFeatureKind::FlatPavingDetail;
         let mut chosen_k = cand.desired_subdiv;
         let mut chosen_cost = estimate_cell_added_tris(tile, cand.lx, cand.lz, chosen_k, budget);
 
-        while chosen_k > 1 && est_added.saturating_add(chosen_cost) > available_added {
+        while chosen_k > 1
+            && (est_added.saturating_add(chosen_cost) > available_added
+                || (is_flat_paving
+                    && est_flat_paving_added.saturating_add(chosen_cost) > flat_paving_cap))
+        {
             chosen_k /= 2;
             chosen_cost = estimate_cell_added_tris(tile, cand.lx, cand.lz, chosen_k, budget);
         }
 
-        if chosen_k > 1 && est_added.saturating_add(chosen_cost) <= available_added {
+        if chosen_k > 1
+            && est_added.saturating_add(chosen_cost) <= available_added
+            && (!is_flat_paving
+                || est_flat_paving_added.saturating_add(chosen_cost) <= flat_paving_cap)
+        {
             cell_subdiv[idx] = chosen_k;
             est_added = est_added.saturating_add(chosen_cost);
+            if is_flat_paving {
+                est_flat_paving_added = est_flat_paving_added.saturating_add(chosen_cost);
+            }
             selected_order.push((idx, chosen_k));
         }
     }
@@ -579,6 +1415,10 @@ pub fn refine_surface_with_report(
         report.stitched_edges = apply_topology_coarse_stitches(&mut out, topology);
         report.output_visual_triangles = out.indices.len() / 3;
         report.output_collider_triangles = out.collider_tris.len() / 3;
+        report.net_triangle_delta =
+            report.output_visual_triangles as isize - input_vis_tris as isize;
+        report.projected_total_tris_after =
+            projected_other_tris.saturating_add(report.output_visual_triangles);
         out.seal();
         return (out, report);
     }
@@ -590,14 +1430,15 @@ pub fn refine_surface_with_report(
         None
     };
 
-    // Build the watertight refined mesh. If exact triangle count exceeds `max_output_tris` due to
-    // greedy-merge breaks or T-junction splits, deterministically peel back lowest-priority cells
-    // until `output_tris <= max_output_tris` (NEVER truncating individual triangles!).
-    let mut final_build: Option<RefinedBuildOutput> = None;
+    // Build the watertight refined mesh (including coarse-neighbor stitches!). If exact triangle
+    // count exceeds `max_output_tris` due to greedy-merge breaks, T-junction splits, or border
+    // stitches, deterministically peel back lowest-priority cells until `output_tris <= max_output_tris`
+    // (NEVER truncating individual triangles!).
+    let mut final_build: Option<(RefinedBuildOutput, u8)> = None;
     let mut active_count = selected_order.len();
 
     for _attempt in 0..16 {
-        let build = build_refined_mesh_packet(
+        let mut build = build_refined_mesh_packet(
             packet,
             budget,
             topology,
@@ -605,9 +1446,10 @@ pub fn refine_surface_with_report(
             &cell_kind,
             inherited_materials.as_ref(),
         );
+        let stitched_edges = apply_topology_coarse_stitches(&mut build.packet, topology);
         let tri_count = build.packet.indices.len() / 3;
         if tri_count <= max_output_tris {
-            final_build = Some(build);
+            final_build = Some((build, stitched_edges));
             break;
         }
         if active_count == 0 {
@@ -643,7 +1485,7 @@ pub fn refine_surface_with_report(
         }
     }
 
-    let Some(mut build) = final_build else {
+    let Some((mut build, stitched_edges)) = final_build else {
         // Fallback if even minimal refinement exceeded an ultra-tight budget: return intact input.
         report.budget_capped_cells = candidates.len();
         report.max_screen_error_after_px = report.max_screen_error_before_px;
@@ -652,12 +1494,15 @@ pub fn refine_surface_with_report(
         report.stitched_edges = apply_topology_coarse_stitches(&mut out, topology);
         report.output_visual_triangles = out.indices.len() / 3;
         report.output_collider_triangles = out.collider_tris.len() / 3;
+        report.net_triangle_delta =
+            report.output_visual_triangles as isize - input_vis_tris as isize;
+        report.projected_total_tris_after =
+            projected_other_tris.saturating_add(report.output_visual_triangles);
         out.seal();
         return (out, report);
     };
 
-    // Apply coarse neighbor LOD border stitching if supplied in `topology.coarse_neighbors`.
-    report.stitched_edges = apply_topology_coarse_stitches(&mut build.packet, topology);
+    report.stitched_edges = stitched_edges;
     build.packet.seal();
 
     // Populate post-refinement metrics & error reduction telemetry.
@@ -677,13 +1522,26 @@ pub fn refine_surface_with_report(
                 BoundaryFeatureKind::TerraceStep => report.refined_terrace_cells += 1,
                 BoundaryFeatureKind::StreetCurb => report.refined_curb_cells += 1,
                 BoundaryFeatureKind::RockLedge => report.refined_ledge_cells += 1,
+                BoundaryFeatureKind::FlatPavingDetail => report.refined_flat_paving_cells += 1,
+                BoundaryFeatureKind::BuildingSeating => report.refined_seating_cells += 1,
+                BoundaryFeatureKind::ShorelineEdge => report.refined_shore_cells += 1,
                 BoundaryFeatureKind::FlatInterior => {}
             }
-        } else if sample.kind != BoundaryFeatureKind::FlatInterior
-            && sample.desired_subdiv > 1
-            && sample.screen_error_px >= budget.effective_error_threshold_px()
-        {
-            report.budget_capped_cells += 1;
+        } else if sample.kind != BoundaryFeatureKind::FlatInterior && sample.desired_subdiv > 1 {
+            let min_err = if matches!(
+                sample.kind,
+                BoundaryFeatureKind::FlatPavingDetail
+                    | BoundaryFeatureKind::BuildingSeating
+                    | BoundaryFeatureKind::ShorelineEdge
+            ) && sample.delta_h_m <= 1e-4
+            {
+                FLAT_PAVING_MIN_SCREEN_ERROR_PX
+            } else {
+                base_err_threshold
+            };
+            if sample.screen_error_px >= min_err {
+                report.budget_capped_cells += 1;
+            }
         }
 
         if sample.kind != BoundaryFeatureKind::FlatInterior {
@@ -702,6 +1560,9 @@ pub fn refine_surface_with_report(
     report.emitted_refined_wall_quads = build.refined_wall_quads;
     report.emitted_step_riser_quads = build.step_riser_quads;
     report.sealed_t_junction_splits = build.t_junction_splits;
+    report.net_triangle_delta = report.output_visual_triangles as isize - input_vis_tris as isize;
+    report.projected_total_tris_after =
+        projected_other_tris.saturating_add(report.output_visual_triangles);
 
     (build.packet, report)
 }
@@ -752,9 +1613,25 @@ pub fn evaluate_surface_error_field(
         sanitize_f64(cam.position_xyz[2], origin_z_m),
     ];
 
-    let fy = budget.focal_length_px();
+    let view = RefinementView {
+        camera_pos_m: cam_pos,
+        forward_xyz: cam.forward_xyz,
+        viewport_height_px: budget.viewport_height_px,
+        fov_y_deg: budget.fov_y_deg,
+        focal_length_px: None,
+        projected_total_tris: 0,
+        old_tile_tris: 0,
+    };
+    let score_budget = RefinementBudget {
+        max_triangles: usize::MAX,
+        max_added_triangles: None,
+        max_total_tris: usize::MAX,
+        projected_total_tris: 0,
+        ..budget.clone()
+    };
+
     let d_min = budget.effective_min_distance_m();
-    let (wh, wc, ws) = budget.effective_weights();
+    let (_, _, ws) = budget.effective_weights();
 
     let mut out = Vec::with_capacity(tile.columns.len());
 
@@ -774,11 +1651,16 @@ pub fn evaluate_surface_error_field(
             let iz = lz as i32;
 
             // Representative surface Y closest to camera Y (handles multi-span arches/bridges).
-            let rep_y = spans
+            let rep_span = spans
                 .iter()
-                .map(|s| s.hi_q.to_meters())
-                .min_by(|a, b| (a - cam_pos[1]).abs().total_cmp(&(b - cam_pos[1]).abs()))
-                .unwrap_or(0.0);
+                .min_by(|a, b| {
+                    (a.hi_q.to_meters() - cam_pos[1])
+                        .abs()
+                        .total_cmp(&(b.hi_q.to_meters() - cam_pos[1]).abs())
+                })
+                .copied()
+                .unwrap_or(spans[spans.len() - 1]);
+            let rep_y = rep_span.hi_q.to_meters();
 
             let dx = wx - cam_pos[0];
             let dy = rep_y - cam_pos[1];
@@ -790,13 +1672,6 @@ pub fn evaluate_surface_error_field(
                 10_000.0
             };
 
-            let desired_subdiv = match budget.target_cell_size_for_distance(raw_dist) {
-                Some(target_cs) if target_cs < cs - 1e-4 => {
-                    desired_power_of_two_subdiv(cs, target_cs, budget.min_voxel_size_m)
-                }
-                _ => 1,
-            };
-
             // Analyze geometric discontinuities across all exposed spans in this column.
             let mut max_delta_h = 0.0f32;
             let mut max_curv_s2 = 0.0f32;
@@ -805,6 +1680,10 @@ pub fn evaluate_surface_error_field(
             let mut has_terrace_step = false;
             let mut has_curb_edge = false;
             let mut has_rock_ledge = false;
+            let mut has_seating_contact = false;
+            let mut has_shore_edge = false;
+            let mut is_paved_cell = false;
+            let mut is_protected_cell = false;
 
             let mut max_exposed_wall_h = 0.0f32;
             for dir in SideDir::ALL {
@@ -828,13 +1707,23 @@ pub fn evaluate_surface_error_field(
                 if col.clearance_above(s_idx) == Q::ZERO {
                     continue;
                 }
+                if SpanFlags::has(span.flags, SpanFlags::PROTECTED)
+                    || SpanFlags::has(span.flags, SpanFlags::WATER_CHANNEL)
+                {
+                    is_protected_cell = true;
+                }
                 let y_c = span.hi_q.to_meters() as f32;
                 let is_urban_curb_span = is_curb_or_street_span(span);
                 let is_rock_ledge_span = is_rock_or_overhang_span(span, s_idx > 0);
+                let is_shore_span = is_shore_material_or_flag(span);
+                if is_paved_span(span) {
+                    is_paved_cell = true;
+                }
 
                 // Sample same-layer heights of the 4 cardinal neighbors.
                 let mut nbr_ys = [y_c; 4];
                 let mut mat_or_flag_change = false;
+                let mut shore_neighbor_change = false;
                 let mut local_step_max = 0.0f32;
                 for (ni, dir) in SideDir::ALL.iter().enumerate() {
                     let (odx, odz) = dir.offset();
@@ -848,6 +1737,9 @@ pub fn evaluate_surface_error_field(
                                 || is_curb_or_street_span(&nspan) != is_urban_curb_span
                             {
                                 mat_or_flag_change = true;
+                            }
+                            if is_shore_material_or_flag(&nspan) != is_shore_span {
+                                shore_neighbor_change = true;
                             }
                         } else {
                             // Neighbor is empty air -> strong cliff drop!
@@ -895,6 +1787,10 @@ pub fn evaluate_surface_error_field(
                     sil += 0.48 * cs;
                     has_rock_ledge = true;
                 }
+                if shore_neighbor_change {
+                    sil += 0.36 * cs;
+                    has_shore_edge = true;
+                }
                 if mat_or_flag_change && local_step_max < 0.08 {
                     // Pure flat material seam (e.g., cobble road flush with meadow edge).
                     sil += if is_urban_curb_span { 0.28 * cs } else { 0.0 };
@@ -916,7 +1812,87 @@ pub fn evaluate_surface_error_field(
                 }
             }
 
-            // External FeatureEdgeHint polylines (curbs, cliff rims, building seams).
+            // Architectural priority factors `C_edge`, `C_contact`, `C_road`, `C_shore` in `[0, 1]`.
+            let mut c_edge = if has_cliff_drop || has_rock_ledge {
+                1.0_f32
+            } else if has_terrace_step {
+                0.65_f32
+            } else {
+                0.0_f32
+            };
+            let mut c_contact = 0.0_f32;
+            let mut c_road = if has_curb_edge { 1.0_f32 } else { 0.0_f32 };
+            let mut c_shore = if has_shore_edge { 1.0_f32 } else { 0.0_f32 };
+            let mut road_distance_m: Option<f32> = None;
+            let mut shore_distance_m: Option<f32> = None;
+            let mut surface_class = SurfaceClass::from_relief_material(rep_span.material);
+
+            // Optional unified `WP-070-A` / `WP-070-I` SiteSurface enrichment.
+            if let Some(site) = topology.site_surface {
+                if let (Ok(xq), Ok(zq)) = (meters_to_q(wx), meters_to_q(wz)) {
+                    if let Ok(s) = site.sample(xq, zq, SurfaceLayer::Engineered) {
+                        surface_class = s.material;
+                        if is_paved_surface_class(s.material) {
+                            is_paved_cell = true;
+                        }
+                        road_distance_m = Some(s.road_distance_m);
+                        shore_distance_m = Some(s.shore_distance_m);
+                        let r_imp = road_importance_from_distance(s.road_distance_m);
+                        if r_imp > 0.5 {
+                            c_road = c_road.max(r_imp);
+                            if s.road_distance_m.abs() <= 1.0 {
+                                has_curb_edge = true;
+                            }
+                        }
+                        let sh_imp = shore_importance_from_distance(s.shore_distance_m);
+                        if sh_imp > 0.35 {
+                            c_shore = c_shore.max(sh_imp);
+                            has_shore_edge = true;
+                        }
+                    }
+                }
+            }
+
+            // Building foundation seating perimeter polygons (`C_contact`).
+            for footprint in topology.building_footprints_xz {
+                let d_perim = distance_to_closed_polygon_edges_xz(wx, wz, footprint) as f32;
+                let imp = contact_importance_from_distance(d_perim);
+                if imp > c_contact {
+                    c_contact = imp;
+                }
+                if imp >= 0.45 {
+                    has_seating_contact = true;
+                    max_sil_err += 0.32 * cs * imp;
+                }
+            }
+
+            // Explicit road polylines (`C_road`).
+            for road_poly in topology.road_polylines_xz {
+                let d_road = distance_to_polyline_xz(wx, wz, road_poly) as f32;
+                let imp = road_importance_from_distance(d_road);
+                if imp > c_road {
+                    c_road = imp;
+                }
+                if imp >= 0.55 {
+                    has_curb_edge = true;
+                    max_sil_err += 0.25 * cs * imp;
+                }
+            }
+
+            // Explicit shoreline polylines (`C_shore`).
+            for shore_poly in topology.shoreline_polylines_xz {
+                let d_shore = distance_to_polyline_xz(wx, wz, shore_poly) as f32;
+                let imp = shore_importance_from_distance(d_shore);
+                if imp > c_shore {
+                    c_shore = imp;
+                }
+                if imp >= 0.45 {
+                    has_shore_edge = true;
+                    max_sil_err += 0.28 * cs * imp;
+                }
+            }
+
+            // External FeatureEdgeHint polylines (curbs, cliff rims, building seams, shorelines).
             let mut hint_kind: Option<BoundaryFeatureKind> = None;
             for hint in topology.feature_hints {
                 let rad = hint.influence_radius_m.max(0.25);
@@ -929,38 +1905,48 @@ pub fn evaluate_surface_error_field(
                     };
                     max_sil_err += boost;
                     hint_kind = Some(hint.kind);
+                    match hint.kind {
+                        BoundaryFeatureKind::CliffEdge | BoundaryFeatureKind::RockLedge => {
+                            c_edge = c_edge.max(0.90);
+                        }
+                        BoundaryFeatureKind::BuildingSeating => {
+                            c_contact = 1.0;
+                            has_seating_contact = true;
+                        }
+                        BoundaryFeatureKind::StreetCurb => {
+                            c_road = 1.0;
+                            has_curb_edge = true;
+                        }
+                        BoundaryFeatureKind::ShorelineEdge => {
+                            c_shore = 1.0;
+                            has_shore_edge = true;
+                        }
+                        BoundaryFeatureKind::FlatPavingDetail => {
+                            is_paved_cell = true;
+                        }
+                        BoundaryFeatureKind::TerraceStep => {
+                            c_edge = c_edge.max(0.65);
+                        }
+                        BoundaryFeatureKind::FlatInterior => {}
+                    }
                 }
             }
 
-            // Optional view-grazing emphasis when camera look direction is specified.
-            let view_boost = if let Some(fwd) = cam.forward_xyz {
-                let flen = (fwd[0] * fwd[0] + fwd[1] * fwd[1] + fwd[2] * fwd[2]).sqrt();
-                if flen > 1e-4 && raw_dist > 1e-3 {
-                    let inv_d = 1.0 / raw_dist;
-                    let to_cell = [
-                        (dx as f32) * inv_d,
-                        (dy as f32) * inv_d,
-                        (dz as f32) * inv_d,
-                    ];
-                    let cos_ang = ((to_cell[0] * fwd[0] + to_cell[1] * fwd[1] + to_cell[2] * fwd[2])
-                        / flen)
-                        .clamp(-1.0, 1.0);
-                    if cos_ang > 0.0 {
-                        1.0 + 0.20 * cos_ang
-                    } else {
-                        0.85
-                    }
-                } else {
-                    1.0
-                }
-            } else {
-                1.0
-            };
+            let in_flat_detail_band =
+                raw_dist.is_finite() && raw_dist <= budget.effective_flat_paving_max_distance_m();
+            let flat_paving_eligible = !is_protected_cell
+                && is_paved_cell
+                && budget.refine_flat_paving
+                && in_flat_detail_band;
 
             let kind = if let Some(hk) = hint_kind {
                 hk
+            } else if has_seating_contact {
+                BoundaryFeatureKind::BuildingSeating
             } else if has_curb_edge {
                 BoundaryFeatureKind::StreetCurb
+            } else if has_shore_edge {
+                BoundaryFeatureKind::ShorelineEdge
             } else if has_rock_ledge && !has_cliff_drop {
                 BoundaryFeatureKind::RockLedge
             } else if has_cliff_drop {
@@ -971,16 +1957,48 @@ pub fn evaluate_surface_error_field(
                 }
             } else if has_terrace_step {
                 BoundaryFeatureKind::TerraceStep
+            } else if flat_paving_eligible {
+                BoundaryFeatureKind::FlatPavingDetail
             } else {
                 BoundaryFeatureKind::FlatInterior
             };
 
-            let combined_world_err =
-                (wh * max_delta_h + wc * max_curv_s2 + ws * max_sil_err) * view_boost;
+            // Route cell scoring through canonical `score_refinement` (Astra Plan §5.3).
+            let effective_geom_dh = if kind == BoundaryFeatureKind::FlatPavingDetail
+                && max_delta_h <= 1e-4
+                && max_sil_err <= 1e-4
+            {
+                0.0
+            } else {
+                max_delta_h + ws * max_sil_err
+            };
+            let surface_cell = SurfaceCell {
+                world_pos_m: [wx, rep_y, wz],
+                cell_size_m: cs,
+                delta_h_m: effective_geom_dh,
+                curvature_s2_m: max_curv_s2,
+                edge_importance: c_edge,
+                contact_importance: c_contact,
+                road_importance: c_road,
+                shore_importance: c_shore,
+                surface_class,
+                walkable: rep_span.is_walkable(),
+                protected: is_protected_cell,
+                is_paved: is_paved_cell,
+                road_distance_m,
+                shore_distance_m,
+            };
+            let priority = score_refinement(&surface_cell, &view, &score_budget);
+
             let screen_error_px = if kind == BoundaryFeatureKind::FlatInterior {
                 0.0
             } else {
-                ((fy / dist_m) * combined_world_err).max(0.0)
+                priority.priority_score
+            };
+            let desired_subdiv = if kind == BoundaryFeatureKind::FlatInterior {
+                1
+            } else {
+                priority.desired_subdiv
             };
 
             out.push(CellErrorSample {
@@ -992,11 +2010,7 @@ pub fn evaluate_surface_error_field(
                 curvature_s2_m: max_curv_s2,
                 silhouette_error_m: max_sil_err,
                 screen_error_px,
-                desired_subdiv: if kind == BoundaryFeatureKind::FlatInterior {
-                    1
-                } else {
-                    desired_subdiv
-                },
+                desired_subdiv,
             });
         }
     }
@@ -1182,6 +2196,19 @@ impl FullVert {
     #[inline]
     fn lerp(a: Self, b: Self, t: f32) -> Self {
         let u = 1.0 - t;
+        let raw_c0 = [
+            a.custom0[0] * u + b.custom0[0] * t,
+            a.custom0[1] * u + b.custom0[1] * t,
+            a.custom0[2] * u + b.custom0[2] * t,
+            a.custom0[3] * u + b.custom0[3] * t,
+        ];
+        let raw_c1 = [
+            a.custom1[0] * u + b.custom1[0] * t,
+            a.custom1[1] * u + b.custom1[1] * t,
+            a.custom1[2] * u + b.custom1[2] * t,
+            a.custom1[3] * u + b.custom1[3] * t,
+        ];
+        let (custom0, custom1) = canonicalize_packed_channels(raw_c0, raw_c1).as_tuple();
         Self {
             pos: [
                 a.pos[0] * u + b.pos[0] * t,
@@ -1197,18 +2224,8 @@ impl FullVert {
                 a.color[2] * u + b.color[2] * t,
                 a.color[3] * u + b.color[3] * t,
             ],
-            custom0: [
-                a.custom0[0] * u + b.custom0[0] * t,
-                a.custom0[1] * u + b.custom0[1] * t,
-                a.custom0[2] * u + b.custom0[2] * t,
-                a.custom0[3] * u + b.custom0[3] * t,
-            ],
-            custom1: [
-                a.custom1[0] * u + b.custom1[0] * t,
-                a.custom1[1] * u + b.custom1[1] * t,
-                a.custom1[2] * u + b.custom1[2] * t,
-                a.custom1[3] * u + b.custom1[3] * t,
-            ],
+            custom0,
+            custom1,
         }
     }
 }
@@ -2116,7 +3133,7 @@ fn emit_refined_horizontal_slice(
                         let swx = halo.origin_x_m + f64::from(0.5 * (px0 + px1));
                         let swz = halo.origin_z_m + f64::from(0.5 * (pz0 + pz1));
                         let sample = mat_fn(swx, f64::from(y), swz, cell.material);
-                        pack_surface_material_channels(&sample)
+                        encode_surface(&sample).as_tuple()
                     } else {
                         (cell.custom0, cell.custom1)
                     };
@@ -2399,10 +3416,11 @@ fn compute_cell_sub_dy_grid(
     let origin_sub_x = (halo.origin_x_m / (halo.cs_f64 / f64::from(k))).round() as i64;
     let origin_sub_z = (halo.origin_z_m / (halo.cs_f64 / f64::from(k))).round() as i64;
 
-    // Discrete crisp voxel micro-step quanta (e.g. 0.008 m and 0.016 m when max_dev = 0.016 m).
+    // Discrete crisp voxel micro-step quanta strictly bounded <= max_dev <= 16 mm.
     let q_full = max_dev;
     let q_three_quarter = (max_dev * 0.75).max(0.004).min(max_dev);
     let q_half = (max_dev * 0.5).max(0.004).min(max_dev);
+    let q_quarter = (max_dev * 0.25).max(0.002).min(q_half);
 
     for sz in 0..ku {
         for sx in 0..ku {
@@ -2434,6 +3452,7 @@ fn compute_cell_sub_dy_grid(
                 || (touches_n && (seam_mask & 4 != 0))
                 || (touches_s && (seam_mask & 8 != 0));
 
+            // Global world-coordinate sub-voxel indices (shared across tile boundaries, zero per-tile RNG).
             let gsx = origin_sub_x + i64::from(lx * k) + (sx as i64);
             let gsz = origin_sub_z + i64::from(lz * k) + (sz as i64);
             let h = hash_u64(gsx, gsz, y_raw, topology.seed);
@@ -2464,6 +3483,57 @@ fn compute_cell_sub_dy_grid(
                     } else if on_rise {
                         // Crisp roadside gutter channel.
                         -q_three_quarter
+                    } else {
+                        0.0
+                    }
+                }
+                BoundaryFeatureKind::FlatPavingDetail => {
+                    // Millimeter-scale architectural flagstones, mortar seams, and drainage grooves
+                    // driven purely by global world coordinates `(gsx, gsz)` and `topology.seed`.
+                    let course_row = gsz.div_euclid(4);
+                    let z_in_course = gsz.rem_euclid(4);
+                    let stagger = (course_row & 1) * 2;
+                    let x_in_flag = (gsx + stagger).rem_euclid(4);
+                    let is_drainage_channel = gsx.rem_euclid(16) == 0 && z_in_course != 0;
+                    let is_mortar_joint = z_in_course == 0 || x_in_flag == 0;
+
+                    if on_rise || is_drainage_channel {
+                        // Shallow paved drainage channel (`<= 12 mm`).
+                        -q_three_quarter
+                    } else if on_drop || on_seam {
+                        // Crisp dressed paving border stone lip.
+                        q_half
+                    } else if is_mortar_joint {
+                        // Recessed flagstone mortar seam (`<= 8 mm`).
+                        -q_half
+                    } else if (h % 5) == 0 {
+                        // Subtle worn stone crown relief (`<= 4 mm`).
+                        q_quarter
+                    } else {
+                        0.0
+                    }
+                }
+                BoundaryFeatureKind::BuildingSeating => {
+                    if on_rise || on_seam {
+                        // Foundation drip gutter / plinth apron seating seam (`<= 12 mm`).
+                        -q_half
+                    } else if on_drop {
+                        // Raised threshold plinth lip (`<= 12 mm`).
+                        q_three_quarter
+                    } else if (h & 3) == 0 {
+                        q_quarter
+                    } else {
+                        0.0
+                    }
+                }
+                BoundaryFeatureKind::ShorelineEdge => {
+                    if on_drop {
+                        // Stepped wet-stone quay / shoreline coping rim (`<= 12 mm`).
+                        if (h & 1) == 0 { q_three_quarter } else { q_half }
+                    } else if on_rise {
+                        -q_half
+                    } else if (h % 3) == 0 {
+                        -q_quarter
                     } else {
                         0.0
                     }
@@ -2723,7 +3793,12 @@ fn emit_refined_side_row(
                 .find(|rf| point_in_polygon_xz(wx, wz, &rf.polygon_xz));
 
             let is_masonry = is_curb_or_street_span_flags(sc.flags, sc.material)
-                || kind == BoundaryFeatureKind::StreetCurb;
+                || matches!(
+                    kind,
+                    BoundaryFeatureKind::StreetCurb
+                        | BoundaryFeatureKind::FlatPavingDetail
+                        | BoundaryFeatureKind::BuildingSeating
+                );
 
             for iy in 0..ny {
                 // Keep base ground-contact course anchored flush at `plane_coord` (`depth = 0`)
@@ -3329,15 +4404,15 @@ fn resolve_face_channels(
 ) -> ([f32; 4], [f32; 4]) {
     if let Some(f) = material_fn {
         let sample = f(wx, wy, wz, material);
-        return pack_surface_material_channels(&sample);
+        return encode_surface(&sample).as_tuple();
     }
     if let Some(lookup) = inherited {
-        if let Some(pair) = lookup.get(lx, lz, y_raw, dir_tag) {
-            return pair;
+        if let Some((c0, c1)) = lookup.get(lx, lz, y_raw, dir_tag) {
+            return canonicalize_packed_channels(c0, c1).as_tuple();
         }
     }
-    let sample = default_surface_material_sample(material, face_normal, macro_slope_rad);
-    pack_surface_material_channels(&sample)
+    let sample = default_surface_sample(material, face_normal, macro_slope_rad);
+    encode_surface(&sample).as_tuple()
 }
 
 #[inline]
@@ -3718,7 +4793,7 @@ fn compute_post_refinement_screen_error(
 
 fn desired_power_of_two_subdiv(cell_size_m: f32, target_cs_m: f32, min_voxel_m: f32) -> u32 {
     let min_v = if min_voxel_m.is_finite() {
-        min_voxel_m.max(MIN_NEAR_FIELD_VOXEL_M)
+        min_voxel_m.max(MIN_HERO_FOCUS_VOXEL_M)
     } else {
         MIN_NEAR_FIELD_VOXEL_M
     };
@@ -3808,6 +4883,68 @@ fn estimate_tile_median_y(tile: &ColumnTile) -> f64 {
     }
     ys.sort_by(|a, b| a.total_cmp(b));
     ys[ys.len() / 2]
+}
+
+#[inline]
+fn is_paved_span(span: &SolidSpan) -> bool {
+    if SpanFlags::has(span.flags, SpanFlags::PROTECTED)
+        || SpanFlags::has(span.flags, SpanFlags::WATER_CHANNEL)
+    {
+        return false;
+    }
+    SpanFlags::has(span.flags, SpanFlags::STREET_DECK)
+        || SpanFlags::has(span.flags, SpanFlags::PARCEL_PAD)
+        || SpanFlags::has(span.flags, SpanFlags::STAIR_STEP)
+        || matches!(
+            span.material,
+            ReliefMaterialId::COBBLE
+                | ReliefMaterialId::ASHLAR
+                | ReliefMaterialId::BRIDGE_MASONRY
+                | ReliefMaterialId::PLINTH_MASONRY
+                | ReliefMaterialId::TILE
+        )
+}
+
+#[inline]
+fn is_shore_material_or_flag(span: &SolidSpan) -> bool {
+    SpanFlags::has(span.flags, SpanFlags::WATER_CHANNEL)
+        || matches!(
+            span.material,
+            ReliefMaterialId::SAND
+                | ReliefMaterialId::ALLUVIAL_SILT
+                | ReliefMaterialId::WET_ROCK
+                | ReliefMaterialId::WATER_CHANNEL_STONE
+        )
+}
+
+fn distance_to_closed_polygon_edges_xz(x: f64, z: f64, poly: &[[f64; 2]]) -> f64 {
+    if poly.is_empty() {
+        return f64::INFINITY;
+    }
+    if poly.len() == 1 {
+        return ((x - poly[0][0]).powi(2) + (z - poly[0][1]).powi(2)).sqrt();
+    }
+    let mut best_sq = f64::INFINITY;
+    let n = poly.len();
+    for i in 0..n {
+        let a = poly[i];
+        let b = poly[(i + 1) % n];
+        let abx = b[0] - a[0];
+        let abz = b[1] - a[1];
+        let len_sq = abx * abx + abz * abz;
+        let t = if len_sq > 1e-12 {
+            (((x - a[0]) * abx + (z - a[1]) * abz) / len_sq).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let px = a[0] + abx * t;
+        let pz = a[1] + abz * t;
+        let d_sq = (x - px) * (x - px) + (z - pz) * (z - pz);
+        if d_sq < best_sq {
+            best_sq = d_sq;
+        }
+    }
+    best_sq.sqrt()
 }
 
 fn distance_to_polyline_xz(x: f64, z: f64, poly: &[[f64; 2]]) -> f64 {

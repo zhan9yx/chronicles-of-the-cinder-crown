@@ -20,6 +20,8 @@ const float PI = 3.14159265359;
 const int FLAG_COMPOSITOR_ENABLED = 1;
 const int FLAG_SKY_VIS_FILL_ENABLED = 2;
 const int FLAG_REVERSE_Z = 4;
+const int FLAG_NEAR_VOLUMETRIC_PARTITION = 8;
+const int FLAG_PRESERVE_WATER_DEPTH = 16;
 
 // 16-byte std430 push constants
 layout(push_constant, std430) uniform PushConstants {
@@ -77,14 +79,42 @@ vec3 reconstruct_view_pos(vec2 uv, float raw_depth) {
 
 bool is_sky_depth(float raw_depth) {
     if ((pc.flags & FLAG_REVERSE_Z) != 0) {
-        return raw_depth <= 0.000001 || raw_depth >= 0.999999;
+        return raw_depth <= 0.000001;
     }
-    return raw_depth >= 0.999999 || raw_depth <= 0.000001;
+    return raw_depth >= 0.999999;
+}
+
+// WP-070-Q: Water-depth preservation helper.
+// When viewing submerged seabed (`world_pos.y < water_datum_y`) through transparent water from
+// above sea level (`cam_pos.y > water_datum_y`), clamp the atmospheric air column at the water
+// surface intersection so air scattering NEVER double-integrates through underwater depth.
+void eval_air_endpoint_for_water(
+    vec3 cam_pos,
+    vec3 world_pos,
+    float water_datum_y,
+    out float out_dist_m,
+    out float out_end_y
+) {
+    if ((pc.flags & FLAG_PRESERVE_WATER_DEPTH) != 0
+        && cam_pos.y > water_datum_y + 0.02
+        && world_pos.y < water_datum_y - 0.02) {
+        float denom = min(world_pos.y - cam_pos.y, -0.0001);
+        float t_water = clamp((water_datum_y - cam_pos.y) / denom, 0.0, 1.0);
+        vec3 water_hit = mix(cam_pos, world_pos, t_water);
+        out_dist_m = length(water_hit - cam_pos);
+        out_end_y = water_datum_y;
+        return;
+    }
+    out_dist_m = length(world_pos - cam_pos);
+    out_end_y = world_pos.y;
 }
 
 // Closed-form continuous height-exponential Beer-Lambert transmittance over [0, dist_m].
 // Integrates strictly positive density beta(h) = beta0 * exp(-h/H_a) + beta_v * exp(-h/H_v).
 // Identical for city geometry and mountain relief at any equal (dist_m, frag_y).
+// When `FLAG_NEAR_VOLUMETRIC_PARTITION` is active, deducts only the near volumetric fog band
+// `[0, near_boundary_m]` by `near_deduct` (<= 0.85) so near local shafts and mid-to-far aerial
+// perspective never double-integrate the same optical depth while preserving strict monotonicity.
 float eval_unified_transmittance(float cam_y, float frag_y, float dist_m) {
     float d = clamp(dist_m, 0.0, max(u_aerial.range_params.y, 4500.0));
     if (d <= 0.0001) {
@@ -111,7 +141,18 @@ float eval_unified_transmittance(float cam_y, float frag_y, float dist_m) {
         tau_valley = max(beta_v * d * exp(-hv0 / h_valley) * avg_exp_factor(u_val), 0.0);
     }
 
-    return clamp(exp(-(tau_main + tau_valley)), 0.0, 1.0);
+    float tau_total = tau_main + tau_valley;
+    if ((pc.flags & FLAG_NEAR_VOLUMETRIC_PARTITION) != 0) {
+        float near_bound = max(u_aerial.range_params.x, 32.0);
+        float near_deduct = clamp(u_aerial.range_params.z, 0.0, 0.85);
+        if (near_deduct > 0.0001) {
+            float d_near = min(d, near_bound);
+            float near_frac = d_near / d;
+            tau_total *= (1.0 - near_deduct * near_frac);
+        }
+    }
+
+    return clamp(exp(-max(tau_total, 0.0)), 0.0, 1.0);
 }
 
 // Screen-space sky-visibility and far-city architectural canyon occlusion estimate.
@@ -254,8 +295,12 @@ void main() {
     }
 
     // 2. Unified single-pass Beer-Lambert + Henyey-Greenstein linear HDR atmospheric composite
-    float transmittance = eval_unified_transmittance(cam_pos.y, world_pos.y, dist_m);
-    vec3 air_hdr = eval_inscatter_hdr(view_dir, world_pos.y);
+    //    Preserves exact water-surface air-column depth when viewing submerged seabed through bay water.
+    float air_dist_m = dist_m;
+    float air_end_y = world_pos.y;
+    eval_air_endpoint_for_water(cam_pos, world_pos, 0.0, air_dist_m, air_end_y);
+    float transmittance = eval_unified_transmittance(cam_pos.y, air_end_y, air_dist_m);
+    vec3 air_hdr = eval_inscatter_hdr(view_dir, air_end_y);
     vec3 out_hdr = lit_hdr * transmittance + air_hdr * (1.0 - transmittance);
 
     imageStore(u_out_color, px, vec4(max(out_hdr, vec3(0.0)), scene_rgba.a));

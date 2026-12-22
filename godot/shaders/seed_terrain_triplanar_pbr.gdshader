@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_back, depth_draw_opaque, blend_mix;
 
 #include "res://shaders/seed_regional_material.gdshaderinc"
+#include "res://shaders/seed_ground_material_v07.gdshaderinc"
 
 // WP-060-G + WP-050-L + WP-V03-TERRAIN-PBR:
 // Linear-Space Triplanar Geological-Strata PBR Terrain Shader with Post-Lighting HDR FOG
@@ -219,8 +220,8 @@ float eval_cliff_strata_height(
 	return h;
 }
 
-// Decode 8-class v0.5/v0.6 geological lithology palette (converted strictly from sRGB to linear!),
-// bed thickness (1.5-5.0 m), and v0.6 calibrated mineral roughness (0.58-0.78).
+// Decode 8-class v0.5/v0.6/v0.7 geological lithology palette via shared v0.7 include
+// (converted strictly from sRGB to linear), bed thickness (1.5-5.0 m), and calibrated roughness.
 void decode_lithology_palette(
 	int lith_id,
 	out vec3 out_col_light,
@@ -231,83 +232,16 @@ void decode_lithology_palette(
 	out float out_sandstone_w,
 	out float out_dry_rough
 ) {
-	// Default: 0 = Limestone (warm sunlit buff-cream & dove-grey marine bedding, sRGB authored)
-	vec3 srgb_light = vec3(0.64, 0.60, 0.53);
-	vec3 srgb_dark = vec3(0.41, 0.40, 0.37);
-	vec3 srgb_vein = vec3(0.53, 0.49, 0.43);
-	out_bed_thick_m = 2.5;
-	out_basalt_fiss = 0.14;
-	out_sandstone_w = 0.15;
-	out_dry_rough = 0.68;
-
-	if (lith_id == 1) {
-		// 1 = Basalt (dark stratified volcanic slate-blue columnar crags, value-calibrated 0.28-0.44 sRGB)
-		srgb_light = vec3(0.41, 0.43, 0.46);
-		srgb_dark = vec3(0.24, 0.26, 0.30);
-		srgb_vein = vec3(0.33, 0.35, 0.39);
-		out_bed_thick_m = 4.0;
-		out_basalt_fiss = 0.96;
-		out_sandstone_w = 0.0;
-		out_dry_rough = 0.62;
-	} else if (lith_id == 2) {
-		// 2 = Granite (cool alpine silver-grey speckled crystalline massif)
-		srgb_light = vec3(0.58, 0.59, 0.61);
-		srgb_dark = vec3(0.36, 0.38, 0.42);
-		srgb_vein = vec3(0.68, 0.67, 0.68);
-		out_bed_thick_m = 5.0;
-		out_basalt_fiss = 0.32;
-		out_sandstone_w = 0.0;
-		out_dry_rough = 0.66;
-	} else if (lith_id == 3) {
-		// 3 = Shale / Slate (finely laminated blue-slate & olive-charcoal cleavage)
-		srgb_light = vec3(0.45, 0.47, 0.50);
-		srgb_dark = vec3(0.27, 0.29, 0.33);
-		srgb_vein = vec3(0.36, 0.38, 0.38);
-		out_bed_thick_m = 1.5;
-		out_basalt_fiss = 0.48;
-		out_sandstone_w = 0.12;
-		out_dry_rough = 0.64;
-	} else if (lith_id == 4) {
-		// 4 = Sandstone (warm ochre, terracotta & honey cross-bedded strata)
-		srgb_light = vec3(0.71, 0.56, 0.39);
-		srgb_dark = vec3(0.47, 0.33, 0.22);
-		srgb_vein = vec3(0.63, 0.44, 0.28);
-		out_bed_thick_m = 2.0;
-		out_basalt_fiss = 0.12;
-		out_sandstone_w = 0.95;
-		out_dry_rough = 0.73;
-	} else if (lith_id == 5) {
-		// 5 = Alluvium (warm river-stone cobble & damp valley silt conglomerate)
-		srgb_light = vec3(0.55, 0.50, 0.43);
-		srgb_dark = vec3(0.35, 0.32, 0.27);
-		srgb_vein = vec3(0.46, 0.42, 0.36);
-		out_bed_thick_m = 1.5;
-		out_basalt_fiss = 0.08;
-		out_sandstone_w = 0.25;
-		out_dry_rough = 0.74;
-	} else if (lith_id == 6) {
-		// 6 = Scree (fractured angular cliff-toe limestone/slate talus rubble)
-		srgb_light = vec3(0.53, 0.51, 0.47);
-		srgb_dark = vec3(0.32, 0.32, 0.31);
-		srgb_vein = vec3(0.44, 0.42, 0.39);
-		out_bed_thick_m = 1.5;
-		out_basalt_fiss = 0.42;
-		out_sandstone_w = 0.10;
-		out_dry_rough = 0.72;
-	} else if (lith_id == 7) {
-		// 7 = CoastalCliff (salt-bleached sea limestone + dark stratified basalt-granite ledges)
-		srgb_light = vec3(0.56, 0.54, 0.50);
-		srgb_dark = vec3(0.30, 0.32, 0.35);
-		srgb_vein = vec3(0.45, 0.42, 0.38);
-		out_bed_thick_m = 3.0;
-		out_basalt_fiss = 0.52;
-		out_sandstone_w = 0.28;
-		out_dry_rough = 0.66;
-	}
-
-	out_col_light = srgb_to_linear(srgb_light);
-	out_col_dark = srgb_to_linear(srgb_dark);
-	out_col_vein = srgb_to_linear(srgb_vein);
+	seed_gnd_decode_lithology(
+		lith_id,
+		out_col_light,
+		out_col_dark,
+		out_col_vein,
+		out_bed_thick_m,
+		out_basalt_fiss,
+		out_sandstone_w,
+		out_dry_rough
+	);
 
 	// Subtly harmonize cliff lithologies with the active regional style preset (A/B/C)
 	vec3 reg_cliff = seed_regional_cliff_tint_linear(regional_style_preset);
@@ -319,28 +253,40 @@ void decode_lithology_palette(
 	}
 }
 
-// Distance-filtered architectural cobble / ashlar masonry relief for paved roads, plazas & bridges.
+// Distance-filtered architectural cobble / ashlar masonry relief for paved roads, plazas & walls.
+// Unified with `capital_cobble_relief.gdshader` through `seed_gnd_eval_unified_stone()` so stone
+// scale is strictly 1:1 across terrain paving, streets, foundations, and retaining walls.
 float eval_masonry_cobble_pattern(
 	vec2 uv,
+	bool is_wall,
 	float grid_m,
 	float cell_fw_max,
 	float aa_weight,
 	out float out_mortar,
 	out float out_stone_var
 ) {
-	vec2 scaled = uv * vec2(1.45, 2.20);
-	float row = floor(scaled.y);
-	float row_shift = mod(row, 2.0) * 0.50 + (hash21(vec2(row, 31.7)) - 0.5) * 0.18;
-	vec2 cell = vec2(scaled.x + row_shift, scaled.y);
-	vec2 id = floor(cell);
-	vec2 f = fract(cell);
-	vec2 edge = min(f, 1.0 - f);
-	float mortar_x = seed_eval_aa_seam_mask(edge.x, 0.068, cell_fw_max, aa_weight);
-	float mortar_y = seed_eval_aa_seam_mask(edge.y, 0.080, cell_fw_max, aa_weight);
-	out_mortar = clamp(max(mortar_x, mortar_y), 0.0, 1.0);
-	out_stone_var = mix(0.5, hash21(id + vec2(11.3, 57.1)), aa_weight);
-	float micro = mix(0.5, eval_micro_voxel_grain(uv, grid_m), aa_weight);
-	return (1.0 - out_mortar * 0.72) * (0.78 + 0.22 * out_stone_var) * 0.78 + micro * 0.22;
+	float h = 0.8;
+	float micro = 0.5;
+	float eff_grain = clamp(min(v07_ground_voxel_grain_m, max(grid_m * 0.5, 0.03125)), 0.03125, 0.25);
+	seed_gnd_eval_unified_stone(
+		uv,
+		is_wall,
+		v07_ground_style_preset,
+		v07_ground_stone_unit_m,
+		v07_ground_stone_aspect,
+		v07_ground_wall_course_m,
+		v07_ground_mortar_width,
+		eff_grain,
+		v07_ground_antitiling_strength,
+		v07_ground_antitiling_cell_m,
+		cell_fw_max,
+		aa_weight,
+		h,
+		out_mortar,
+		out_stone_var,
+		micro
+	);
+	return h;
 }
 
 // Exact Astra Section 6.2 height-exponential atmospheric aerial perspective integral:
@@ -394,18 +340,39 @@ void fragment() {
 	vec2 xz_fw = max(fwidth(v_world_pos.xz), vec2(1e-5));
 	float wall_h_fw = max(fwidth(v_world_pos.x) + fwidth(v_world_pos.z), 1e-5);
 	float wall_y_fw = max(fwidth(v_world_pos.y), 1e-5);
-	float cobble_aa = seed_eval_procedural_aa_from_fw(xz_fw * vec2(1.45, 2.20), cam_dist);
-	float strata_aa = seed_eval_procedural_aa_from_fw(vec2(wall_h_fw * 0.95, wall_y_fw * 1.35), cam_dist);
-	float cobble_fw_max = max(xz_fw.x * 1.45, xz_fw.y * 2.20);
+	vec2 stone_inv_scale = vec2(
+		1.0 / max(v07_ground_stone_unit_m, 0.25),
+		1.0 / max(v07_ground_stone_unit_m * v07_ground_stone_aspect, 0.18)
+	);
+	float cobble_aa = seed_eval_procedural_aa_from_fw(xz_fw * stone_inv_scale, cam_dist);
+	float strata_aa = seed_eval_procedural_aa_from_fw(vec2(wall_h_fw / max(v07_ground_wall_course_m, 0.25), wall_y_fw / max(v07_ground_wall_course_m * v07_ground_stone_aspect, 0.18)), cam_dist);
+	float cobble_fw_max = max(xz_fw.x * stone_inv_scale.x, xz_fw.y * stone_inv_scale.y);
 
 	// Effective micro-voxel grid scales gently on far horizon rings to avoid aliasing shimmer
 	float eff_grid = voxel_grid_size_m * mix(1.0, 2.5, is_horizon_ring);
 	float eff_step = voxel_step_edge_m * mix(1.0, 2.0, is_horizon_ring);
 
-	// Mid-scale (7-24 m) + macro (> 50 m: 62 / 145 / 270 m) world-space geological breakup
-	float macro_a = fbm3(v_world_pos.xz * 0.042);
-	float macro_b = fbm3(v_world_pos.xz * 0.135 + vec2(31.4, -19.2));
-	float macro_mod = mix(0.90, 1.10, macro_a * 0.65 + macro_b * 0.35);
+	// v0.7 Unified 3-frequency world-space anti-tiling field (12-48 m, 0.8-4 m rotated, 0.03125-0.25 m)
+	float gnd_macro_geo = 0.5;
+	float gnd_macro_wet = 0.5;
+	float gnd_patch_wear = 0.5;
+	float gnd_patch_moss = 0.5;
+	float gnd_patch_intrusion = 0.5;
+	float gnd_voxel_grain = 0.5;
+	seed_gnd_eval_3freq_field(
+		v_world_pos,
+		gnd_macro_geo,
+		gnd_macro_wet,
+		gnd_patch_wear,
+		gnd_patch_moss,
+		gnd_patch_intrusion,
+		gnd_voxel_grain
+	);
+
+	// Mid-scale (0.8-4 m stochastic patches) + macro (12-48 m & >50 m) world-space geological breakup
+	float macro_a = mix(fbm3(v_world_pos.xz * 0.042), gnd_macro_geo, clamp(v07_ground_macro_strength, 0.0, 1.0));
+	float macro_b = mix(fbm3(v_world_pos.xz * 0.135 + vec2(31.4, -19.2)), gnd_patch_intrusion, clamp(v07_ground_patch_strength, 0.0, 1.0));
+	float macro_mod = mix(0.89, 1.11, macro_a * 0.62 + macro_b * 0.38);
 	vec3 geo_macro_breakup = seed_eval_macro_geological_breakup(
 		v_world_pos.xz,
 		v_world_pos.y,
@@ -433,15 +400,26 @@ void fragment() {
 
 	if (semantic_active) {
 		// =====================================================================
-		// v0.6.0 LINEAR SEMANTIC GEOLOGICAL-STRATA TRIPLANAR PBR PATH
-		// Driven strictly by CUSTOM0/CUSTOM1; ALL sRGB inputs linearized cleanly.
+		// v0.7.0 LINEAR SEMANTIC GEOLOGICAL-STRATA TRIPLANAR PBR PATH
+		// Driven strictly by WP-070-H CUSTOM0/CUSTOM1 canonical decoder.
 		// =====================================================================
-		vec4 sem_w = (c1_sum > 0.01) ? (c1_pos / c1_sum) : vec4(0.0, 1.0, 0.0, 0.0);
-		float lith_code_f = clamp(v_custom0.x * 7.0, 0.0, 7.0);
-		int lith_id = int(clamp(floor(lith_code_f + 0.5), 0.0, 7.0));
-		float sem_wetness = clamp(v_custom0.y, 0.0, 1.0);
-		float sem_macro_slope = clamp(v_custom0.z, 0.0, 1.0);
-		float sem_soil_depth = clamp(v_custom0.w, 0.0, 1.0);
+		int lith_id = 0;
+		float sem_wetness = 0.0;
+		float sem_macro_slope = 0.0;
+		float sem_soil_depth = 0.0;
+		vec4 sem_w = vec4(0.0, 1.0, 0.0, 0.0);
+		seed_gnd_decode_wp070h_channels(
+			v_custom0,
+			v_custom1,
+			lith_id,
+			sem_wetness,
+			sem_macro_slope,
+			sem_soil_depth,
+			sem_w
+		);
+		if (v07_ground_use_substrate_override) {
+			lith_id = clamp(v07_ground_substrate_id, 0, 7);
+		}
 
 		// Recover baked per-vertex contact AO (`COLOR.a`) and un-darkened sRGB artistic tint
 		float baked_ao = (v_vert_color.a > 0.005) ? clamp(v_vert_color.a, 0.25, 1.0) : 1.0;
@@ -604,8 +582,9 @@ void fragment() {
 
 		// --- Material Layer 1: Linear Stratified Geological Rock (`w_rock`) ---
 		vec3 rock_col = mix(lith_dark, lith_light, clamp(strata_band * 0.72 + macro_a * 0.28, 0.0, 1.0));
+		float eff_strata_contrast = clamp(strata_contrast * v07_ground_strata_emphasis, 0.0, 1.5);
 		float vein_band = smoothstep(0.38, 0.64, sin(bed_coord * 6.28318 + bed_tone * 4.0) * 0.5 + 0.5);
-		rock_col = mix(rock_col, lith_vein, vein_band * clamp(strata_contrast * 0.45, 0.0, 0.60));
+		rock_col = mix(rock_col, lith_vein, vein_band * clamp(eff_strata_contrast * 0.45, 0.0, 0.65));
 		if (lith_id == 2) {
 			float speck = (step(0.76, ledge_grain) * 0.09 - step(ledge_grain, 0.20) * 0.06) * micro_fade;
 			rock_col = max(rock_col + vec3(speck), vec3(0.008));
@@ -613,11 +592,12 @@ void fragment() {
 		if (lith_id == 6) {
 			rock_col *= mix(0.80, 1.16, eval_micro_voxel_grain(v_world_pos.xz + vec2(v_world_pos.y * 0.7), eff_grid * 0.85));
 		}
-		rock_col *= mix(0.88, 1.12, mix(block_id, ledge_grain, tri_w4.y));
+		float rock_grain_mix = mix(mix(block_id, ledge_grain, tri_w4.y), gnd_voxel_grain, clamp(v07_ground_grain_strength * 0.55, 0.0, 0.55));
+		rock_col *= mix(0.88, 1.12, rock_grain_mix);
 		vec3 art_norm = clamp(art_tint / max(seed_linear_luma(art_tint), 0.06), vec3(0.72), vec3(1.28));
 		rock_col *= mix(vec3(1.0), art_norm, 0.16);
 
-		float eff_crevice = tri_crevice * clamp(strata_contrast, 0.0, 1.25) * detail_fade * mix(0.35, 1.0, strata_aa);
+		float eff_crevice = tri_crevice * clamp(eff_strata_contrast, 0.0, 1.35) * detail_fade * mix(0.35, 1.0, strata_aa);
 		float eff_fissure = tri_fissure * detail_fade * mix(0.35, 1.0, strata_aa);
 		rock_col = mix(rock_col, rock_col * 0.34, clamp(eff_crevice * 0.82, 0.0, 0.85));
 		rock_col = mix(rock_col, srgb_to_linear(vec3(0.11, 0.12, 0.14)), clamp(eff_fissure * 0.68, 0.0, 0.78));
@@ -685,6 +665,8 @@ void fragment() {
 
 		vec3 cobble_col = reg_paving_lin;
 		float cobble_mortar = 0.0;
+		float cobble_wear = 0.0;
+		float cobble_moss = 0.0;
 		if (w_cobble > 0.01) {
 			vec2 cob_uv_y = v_world_pos.xz;
 			vec2 cob_uv_x = vec2(v_world_pos.z, v_world_pos.y);
@@ -695,15 +677,66 @@ void fragment() {
 			float vx = 0.5;
 			float mz = 0.0;
 			float vz = 0.5;
-			float _hy = eval_masonry_cobble_pattern(cob_uv_y, eff_grid, cobble_fw_max, cobble_aa, my, vy);
-			float _hx = eval_masonry_cobble_pattern(cob_uv_x, eff_grid, cobble_fw_max, strata_aa, mx, vx);
-			float _hz = eval_masonry_cobble_pattern(cob_uv_z, eff_grid, cobble_fw_max, strata_aa, mz, vz);
+			float hy = eval_masonry_cobble_pattern(cob_uv_y, false, eff_grid, cobble_fw_max, cobble_aa, my, vy);
+			float hx = eval_masonry_cobble_pattern(cob_uv_x, true, eff_grid, cobble_fw_max, strata_aa, mx, vx);
+			float hz = eval_masonry_cobble_pattern(cob_uv_z, true, eff_grid, cobble_fw_max, strata_aa, mz, vz);
 			cobble_mortar = (my * tri_w4.y + mx * tri_w4.x + mz * tri_w4.z) * detail_fade;
 			float stone_v = vy * tri_w4.y + vx * tri_w4.x + vz * tri_w4.z;
-			vec3 dressed_stone = mix(art_tint, mix(lith_dark, lith_light, 0.65), 0.35);
-			dressed_stone = mix(dressed_stone, reg_paving_lin, clamp(regional_harmony_strength * 0.50, 0.0, 0.50));
-			dressed_stone *= mix(0.88, 1.12, stone_v) * mix(0.94, 1.06, macro_a);
-			cobble_col = mix(dressed_stone, dressed_stone * 0.38, clamp(cobble_mortar * 0.78, 0.0, 0.82));
+			float stone_h = hy * tri_w4.y + hx * tri_w4.x + hz * tri_w4.z;
+
+			// Finite-difference stone relief normal perturbation on paved top surfaces (matches capital_cobble_relief)
+			if (tri_w4.y > 0.25 && detail_fade > 0.01 && w_cobble > 0.15) {
+				float ceps_c = mix(0.08, 0.032, cobble_aa);
+				float dm = 0.0;
+				float dv = 0.0;
+				float hy_x = eval_masonry_cobble_pattern(cob_uv_y + vec2(ceps_c, 0.0), false, eff_grid, cobble_fw_max, cobble_aa, dm, dv);
+				float hy_z = eval_masonry_cobble_pattern(cob_uv_y + vec2(0.0, ceps_c), false, eff_grid, cobble_fw_max, cobble_aa, dm, dv);
+				float cdx = (hy_x - hy) / ceps_c;
+				float cdz = (hy_z - hy) / ceps_c;
+				float cbump_c = 0.052 * relief_strength * v07_ground_stone_relief_scale * detail_fade * cobble_aa * w_cobble;
+				final_world_n = normalize(final_world_n + vec3(-cdx * cbump_c, 0.0, -cdz * cbump_c));
+			}
+
+			// Unified mineral lithology + v0.7 Market style palette (A/B/C) + 3-freq anti-tiling
+			float style_w = clamp(v07_ground_style_blend, 0.0, 1.0);
+			vec3 lith_mid = mix(lith_dark, lith_light, 0.62);
+			vec3 dressed_stone = mix(art_tint, lith_mid, 0.35);
+			dressed_stone = mix(dressed_stone, reg_paving_lin, clamp(regional_harmony_strength * 0.40, 0.0, 0.40));
+			dressed_stone = mix(dressed_stone, mix(v07_ground_stone_tint, lith_mid, 0.24), style_w * 0.72);
+			dressed_stone *= mix(0.88, 1.12, stone_v) * mix(0.92, 1.08, macro_a);
+			dressed_stone += (gnd_voxel_grain - 0.5) * 0.022 * v07_ground_grain_strength * micro_fade * cobble_aa;
+
+			// Astra Section 5.4 environmental GroundCover distribution masks (wear, moss, gravel, soil)
+			float c_gravel = 0.0;
+			float c_soil = 0.0;
+			seed_gnd_eval_cover_masks(
+				wn,
+				sem_wetness,
+				cobble_mortar,
+				stone_h,
+				gnd_patch_wear,
+				gnd_patch_moss,
+				gnd_patch_intrusion,
+				gnd_macro_geo,
+				cobble_wear,
+				cobble_moss,
+				c_gravel,
+				c_soil
+			);
+
+			vec3 mortar_col = mix(dressed_stone * 0.42, v07_ground_mortar_tint, style_w * 0.78);
+			mortar_col = mix(mortar_col, v07_ground_soil_tint, clamp(c_soil * 0.72, 0.0, 0.78));
+			mortar_col = mix(mortar_col, v07_ground_gravel_tint, clamp(c_gravel * 0.58, 0.0, 0.65));
+			mortar_col = mix(mortar_col, v07_ground_moss_tint, clamp(cobble_moss * 0.85, 0.0, 0.85));
+
+			cobble_col = mix(dressed_stone, mortar_col, clamp(cobble_mortar * 0.84, 0.0, 0.88));
+			// Curb soil/gravel & moss intrusion creeping onto stone rims (Style C / weathered edges)
+			float edge_intrude = clamp((1.0 - stone_h) * 0.65 + cobble_mortar * 0.55, 0.0, 1.0);
+			cobble_col = mix(cobble_col, v07_ground_soil_tint * mix(0.86, 1.12, gnd_voxel_grain), clamp(c_soil * edge_intrude * 0.58 * style_w, 0.0, 0.62));
+			cobble_col = mix(cobble_col, v07_ground_gravel_tint * mix(0.88, 1.14, gnd_voxel_grain), clamp(c_gravel * edge_intrude * 0.52 * style_w, 0.0, 0.56));
+			cobble_col = mix(cobble_col, v07_ground_moss_tint * mix(0.85, 1.12, gnd_patch_moss), clamp(cobble_moss * edge_intrude * 0.55 * style_w, 0.0, 0.58));
+			// Foot/route traffic wear subtly polishes crown albedo (zero darkening)
+			cobble_col = mix(cobble_col, cobble_col * 1.07, clamp(cobble_wear * 0.42 * style_w, 0.0, 0.45));
 		}
 
 		// Combine all linear semantic material layers cleanly (weights sum to 1.0)
@@ -733,11 +766,13 @@ void fragment() {
 		final_albedo *= geo_macro_breakup;
 		final_albedo = seed_regional_apply_value_harmony(final_albedo, regional_style_preset, regional_harmony_strength * 0.60);
 
-		// v0.6 Calibrated dry PBR roughness & specular per semantic layer (ZERO dead matte 0.94 clay!)
+		// v0.6/v0.7 Calibrated dry PBR roughness & specular per semantic layer (ZERO dead matte 0.94 clay!)
 		vec2 pbr_grass = seed_calibrate_foliage_pbr(0.75, top_micro, 0.0);
 		vec2 pbr_rock = seed_calibrate_stone_pbr(lith_dry_rough + eff_crevice * 0.05, top_micro, 0.0);
 		vec2 pbr_moss = seed_calibrate_foliage_pbr(mix(0.78, 0.72, moss_blend), top_micro, 0.0);
-		vec2 pbr_cobble = seed_calibrate_stone_pbr(0.66 + cobble_mortar * 0.07, top_micro, 0.0);
+		float cobble_base_r = mix(v07_ground_stone_roughness, v07_ground_stone_roughness - 0.08, cobble_wear * 0.65)
+			+ cobble_mortar * 0.07 + cobble_moss * 0.05;
+		vec2 pbr_cobble = seed_calibrate_stone_pbr(cobble_base_r, gnd_voxel_grain, 0.0);
 
 		final_rough = pbr_grass.x * w_grass
 			+ pbr_rock.x * w_rock
@@ -750,33 +785,54 @@ void fragment() {
 			+ pbr_moss.y * w_moss_duff
 			+ (0.58 + snow_sparkle_spec * 0.35) * w_snow
 			+ 0.40 * w_sand
-			+ pbr_cobble.y * w_cobble;
+			+ mix(pbr_cobble.y, 0.62, cobble_wear * 0.40) * w_cobble;
 
-		// Physically grounded wetness darkening & glossy wet-stone roughness response (0.18-0.32)
-		float shore_band = 1.0 - smoothstep(wet_shore_height_m * 0.15, max(wet_shore_height_m, 0.25), v_world_pos.y);
-		float tide_wave = 0.82 + 0.18 * value_noise(v_world_pos.xz * 0.45);
-		float eff_wet = clamp(
-			max(sem_wetness, max(shore_band * tide_wave, wetness_global * (0.45 + 0.55 * tri_w4.y)))
-			* (1.0 - w_snow * 0.85),
-			0.0, 1.0
+		// Unified v0.7 canal/shore wetness gradient darkening & specular sheen response
+		float eff_wet = 0.0;
+		float wet_albedo_scale = 1.0;
+		float wet_rough_out = final_rough;
+		float wet_spec_out = final_spec;
+		float wet_cc = 0.0;
+		float wet_cc_r = 0.18;
+		float eff_waterline = v07_ground_waterline_y_m;
+		float eff_wet_band = max(v07_ground_wet_band_height_m, wet_shore_height_m);
+		seed_gnd_eval_wetness_response(
+			v_world_pos,
+			wn,
+			sem_wetness,
+			wetness_global,
+			eff_waterline,
+			eff_wet_band,
+			gnd_macro_wet,
+			gnd_patch_moss,
+			final_rough,
+			final_spec,
+			gnd_voxel_grain,
+			eff_wet,
+			wet_albedo_scale,
+			wet_rough_out,
+			wet_spec_out,
+			wet_cc,
+			wet_cc_r
 		);
+		eff_wet *= (1.0 - w_snow * 0.85);
 		if (eff_wet > 0.01) {
-			vec2 wet_stone_pbr = seed_calibrate_stone_pbr(final_rough, top_micro, eff_wet);
-			final_albedo *= mix(1.0, 0.46, eff_wet * 0.82);
-			final_rough = mix(final_rough, wet_stone_pbr.x, eff_wet);
-			final_spec = mix(final_spec, wet_stone_pbr.y, eff_wet * 0.85);
-			final_clearcoat = eff_wet * 0.56;
-			final_clearcoat_rough = mix(0.24, 0.07, eff_wet);
+			final_albedo *= mix(1.0, wet_albedo_scale, 1.0 - w_snow * 0.85);
+			final_rough = mix(final_rough, wet_rough_out, 1.0 - w_snow * 0.85);
+			final_spec = mix(final_spec, wet_spec_out, 1.0 - w_snow * 0.85);
+			final_clearcoat = wet_cc * (1.0 - w_snow * 0.85);
+			final_clearcoat_rough = wet_cc_r;
 		}
 
-		// Single-pass contact + cavity AO (NEVER multiplied into ALBEDO -> ZERO duplicate AO!)
+		// Strictly separate single-pass contact + cavity AO (NEVER multiplied into ALBEDO!)
 		float underside_ao = mix(1.0, 0.72, smoothstep(-0.15, -0.75, wn.y));
-		float proc_cliff_ao = clamp(1.0 - eff_crevice * 0.38 - eff_fissure * 0.34 - cobble_mortar * 0.28, 0.36, 1.0);
-		float proc_top_ao = mix(1.0, top_cavity_ao, edge_weight);
-		float proc_ao = mix(proc_cliff_ao, proc_top_ao, tri_w4.y) * underside_ao;
-		vec2 ao_cal = seed_calibrate_single_pass_ao(baked_ao, proc_ao, semantic_contact_ao_strength);
+		float proc_cliff_ao = seed_gnd_eval_separate_proc_ao(max(eff_crevice, cobble_mortar * 0.75), eff_fissure, 1.0, underside_ao);
+		float proc_top_ao = seed_gnd_eval_separate_proc_ao(cobble_mortar * 0.82, 0.0, mix(1.0, top_cavity_ao, edge_weight), underside_ao);
+		float proc_ao = mix(proc_cliff_ao, proc_top_ao, tri_w4.y);
+		float eff_ao_str = clamp(min(semantic_contact_ao_strength, v07_ground_ao_strength), 0.0, 1.0);
+		vec2 ao_cal = seed_calibrate_single_pass_ao(baked_ao, proc_ao, eff_ao_str);
 		final_ao = ao_cal.x;
-		final_ao_light_affect = ao_cal.y;
+		final_ao_light_affect = min(ao_cal.y, v07_ground_ao_light_affect);
 	} else {
 		// =====================================================================
 		// LEGACY v0.4 BACKWARD-COMPATIBLE LINEAR PATH (Meshes without CUSTOM0/1)
@@ -998,9 +1054,9 @@ void fragment() {
 
 		// Single-pass AO (ZERO duplicate AO in ALBEDO)
 		float legacy_proc_ao = mix(cliff_ao, mix(1.0, top_cavity_ao, edge_weight), top_mask);
-		vec2 legacy_ao_cal = seed_calibrate_single_pass_ao(1.0, legacy_proc_ao, 0.85);
+		vec2 legacy_ao_cal = seed_calibrate_single_pass_ao(1.0, legacy_proc_ao, min(0.85, v07_ground_ao_strength));
 		final_ao = legacy_ao_cal.x;
-		final_ao_light_affect = legacy_ao_cal.y;
+		final_ao_light_affect = min(legacy_ao_cal.y, v07_ground_ao_light_affect);
 
 		vec2 pbr_top_rock = seed_calibrate_stone_pbr(0.68, top_micro, 0.0);
 		vec2 pbr_top_grass = seed_calibrate_foliage_pbr(0.75, top_micro, 0.0);
@@ -1012,16 +1068,37 @@ void fragment() {
 		final_spec = mix(pbr_cliff.y, mix(pbr_top_rock.y, pbr_top_grass.y, grass_w), top_mask);
 		final_spec = mix(final_spec, 0.58, snow_w * top_mask) + snow_sparkle_spec * 0.35;
 
-		float shore_band = 1.0 - smoothstep(wet_shore_height_m * 0.15, max(wet_shore_height_m, 0.25), v_world_pos.y);
-		float tide_wave = 0.82 + 0.18 * value_noise(v_world_pos.xz * 0.45);
-		float local_wet = clamp(max(shore_band * tide_wave, wetness_global * (0.45 + 0.55 * top_mask)), 0.0, 1.0);
-		if (local_wet > 0.01) {
-			vec2 wet_pbr = seed_calibrate_stone_pbr(final_rough, top_micro, local_wet);
-			final_albedo *= mix(1.0, 0.48, local_wet * 0.80);
-			final_rough = mix(final_rough, wet_pbr.x, local_wet);
-			final_spec = mix(final_spec, wet_pbr.y, local_wet * 0.85);
-			final_clearcoat = local_wet * 0.58;
-			final_clearcoat_rough = mix(0.24, 0.07, local_wet);
+		float leg_wet = 0.0;
+		float leg_wet_alb = 1.0;
+		float leg_wet_r = final_rough;
+		float leg_wet_s = final_spec;
+		float leg_cc = 0.0;
+		float leg_cc_r = 0.18;
+		seed_gnd_eval_wetness_response(
+			v_world_pos,
+			wn,
+			0.0,
+			wetness_global,
+			v07_ground_waterline_y_m,
+			max(v07_ground_wet_band_height_m, wet_shore_height_m),
+			gnd_macro_wet,
+			gnd_patch_moss,
+			final_rough,
+			final_spec,
+			gnd_voxel_grain,
+			leg_wet,
+			leg_wet_alb,
+			leg_wet_r,
+			leg_wet_s,
+			leg_cc,
+			leg_cc_r
+		);
+		if (leg_wet > 0.01) {
+			final_albedo *= leg_wet_alb;
+			final_rough = leg_wet_r;
+			final_spec = leg_wet_s;
+			final_clearcoat = leg_cc;
+			final_clearcoat_rough = leg_cc_r;
 		}
 	}
 
