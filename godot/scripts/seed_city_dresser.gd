@@ -560,6 +560,12 @@ var _v5_regrounded_props: int = 0
 var _v5_skipped_cut_props: int = 0
 var _v5_max_grounding_gap_mm: float = 0.0
 
+# WP-PROP-03 opt-in v0.7 SeedPropDresser delegation (OFF by default -> 100% backward compatible)
+var use_prop_placement_v7: bool = false
+var _prop_dresser_v7: SeedPropDresser = null
+var _owns_prop_dresser_v7: bool = false
+var _prop_v7_bearing_provider: Object = null
+
 
 func _exit_tree() -> void:
 	clear_dressing(true)
@@ -610,6 +616,16 @@ func clear_dressing(reset_relief_v5: bool = false) -> void:
 		_v5_parcel_exclusions.clear()
 		_v5_street_edges.clear()
 		_v5_underpass_clearances.clear()
+		if _owns_prop_dresser_v7 and _prop_dresser_v7 != null and is_instance_valid(_prop_dresser_v7):
+			_prop_dresser_v7.cleanup()
+			if _prop_dresser_v7.get_parent() == self:
+				remove_child(_prop_dresser_v7)
+			_prop_dresser_v7.free()
+			_prop_dresser_v7 = null
+			_owns_prop_dresser_v7 = false
+		elif not _owns_prop_dresser_v7:
+			_prop_dresser_v7 = null
+		_prop_v7_bearing_provider = null
 
 
 func configure_relief_v5(
@@ -651,6 +667,70 @@ func configure_relief_v5(
 
 func is_relief_v5_active() -> bool:
 	return _relief_v5_active
+
+
+## Opt-in WP-PROP-03 v0.7 SeedPropDresser delegation hooks (inactive unless explicitly enabled).
+func attach_prop_dresser(dresser: SeedPropDresser, enable_v7: bool = true) -> void:
+	if _owns_prop_dresser_v7 and _prop_dresser_v7 != null and is_instance_valid(_prop_dresser_v7) and _prop_dresser_v7 != dresser:
+		_prop_dresser_v7.cleanup()
+		if _prop_dresser_v7.get_parent() == self:
+			remove_child(_prop_dresser_v7)
+		_prop_dresser_v7.free()
+	_prop_dresser_v7 = dresser
+	_owns_prop_dresser_v7 = false
+	use_prop_placement_v7 = enable_v7 and (dresser != null)
+	if _prop_dresser_v7 != null and _prop_v7_bearing_provider != null:
+		_prop_dresser_v7.set_bearing_provider(_prop_v7_bearing_provider)
+
+
+func detach_prop_dresser() -> void:
+	if _owns_prop_dresser_v7 and _prop_dresser_v7 != null and is_instance_valid(_prop_dresser_v7):
+		_prop_dresser_v7.cleanup()
+		if _prop_dresser_v7.get_parent() == self:
+			remove_child(_prop_dresser_v7)
+		_prop_dresser_v7.free()
+	_prop_dresser_v7 = null
+	_owns_prop_dresser_v7 = false
+	use_prop_placement_v7 = false
+
+
+func get_prop_dresser() -> SeedPropDresser:
+	return _prop_dresser_v7
+
+
+func is_prop_placement_v7_active() -> bool:
+	return use_prop_placement_v7 and _prop_dresser_v7 != null and is_instance_valid(_prop_dresser_v7)
+
+
+func set_prop_placement_v7_bearing_provider(provider: Object) -> void:
+	_prop_v7_bearing_provider = provider
+	if _prop_dresser_v7 != null and is_instance_valid(_prop_dresser_v7):
+		_prop_dresser_v7.set_bearing_provider(provider)
+
+
+## Opt-in v0.7 district dressing via SeedPropDresser (<= 5 static draw calls/district + query_bearing_v7).
+func dress_district_v7(
+	request: Dictionary,
+	bearing_provider: Object = null,
+	hydrator: SeedAssetHydrator = null
+) -> Dictionary:
+	if _prop_dresser_v7 == null or not is_instance_valid(_prop_dresser_v7):
+		_prop_dresser_v7 = SeedPropDresser.new()
+		_prop_dresser_v7.name = "SeedPropDresserV7"
+		add_child(_prop_dresser_v7)
+		_owns_prop_dresser_v7 = true
+		_prop_dresser_v7.configure(hydrator, bearing_provider if bearing_provider != null else _prop_v7_bearing_provider)
+	elif hydrator != null:
+		_prop_dresser_v7.set_hydrator(hydrator)
+	use_prop_placement_v7 = true
+	var eff_bearing: Object = bearing_provider if bearing_provider != null else _prop_v7_bearing_provider
+	return _prop_dresser_v7.dress_exterior_district(request, eff_bearing, true)
+
+
+func update_prop_dresser_v7_viewer(viewer_pos: Vector3, camera: Camera3D = null) -> Dictionary:
+	if not is_prop_placement_v7_active():
+		return {"ok": false, "reason": "prop_dresser_v7_inactive"}
+	return _prop_dresser_v7.update_viewer_distance(viewer_pos, camera)
 
 
 func get_stats() -> Dictionary:
@@ -699,6 +779,8 @@ func apply_quality_tier(quality_tier: String) -> void:
 	for inode: Node3D in _interactive_nodes:
 		if inode != null and is_instance_valid(inode):
 			_apply_visibility_range_recursive(inode, 260.0 * scale_mult, 22.0)
+	if _prop_dresser_v7 != null and is_instance_valid(_prop_dresser_v7):
+		_prop_dresser_v7.set_quality_tier(quality_tier)
 
 
 func _apply_visibility_range_recursive(node: Node, end_m: float, margin_m: float) -> void:

@@ -17,6 +17,102 @@ var _room_revisions: Dictionary = {}
 var _resurvey_required: Dictionary = {}
 var _opening_channels: Dictionary = {}
 
+# WP-PROP-03 opt-in interior prop streaming (< 28 m / 34 m hysteresis) & snapshot hooks
+var _prop_dresser: SeedPropDresser = null
+var _prop_room_digests: Dictionary = {}
+
+
+func _exit_tree() -> void:
+	_prop_dresser = null
+
+
+func attach_prop_dresser(dresser: SeedPropDresser) -> void:
+	_prop_dresser = dresser
+	if _prop_dresser != null and is_instance_valid(_prop_dresser):
+		_prop_dresser.bind_room_stream(self)
+
+
+func bind_prop_dresser(dresser: SeedPropDresser) -> void:
+	attach_prop_dresser(dresser)
+
+
+func detach_prop_dresser() -> void:
+	if _prop_dresser != null and is_instance_valid(_prop_dresser) and _prop_dresser.get_room_stream() == self:
+		_prop_dresser.bind_room_stream(null)
+	_prop_dresser = null
+
+
+func get_prop_dresser() -> SeedPropDresser:
+	return _prop_dresser
+
+
+func get_room_prop_digest(room_id: String) -> String:
+	return str(_prop_room_digests.get(room_id, ""))
+
+
+## Opt-in < 28 m hydrate / > 34 m dehydrate proximity streaming sync with SeedPropDresser.
+func update_proximity_hydration(viewer_pos: Vector3, camera: Camera3D = null) -> Dictionary:
+	if _prop_dresser == null or not is_instance_valid(_prop_dresser):
+		return {"ok": false, "reason": "prop_dresser_not_attached"}
+	return _prop_dresser.update_interior_streaming(viewer_pos, camera)
+
+
+## Export unified RoomStream + SeedPropDresser snapshot for F5 quick-save persistence.
+func export_prop_snapshot() -> Dictionary:
+	var hydrated_copy: Dictionary = {}
+	for rid_raw: Variant in _hydrated_rooms.keys():
+		var rid: String = str(rid_raw)
+		var r: Dictionary = _hydrated_rooms[rid] as Dictionary
+		hydrated_copy[rid] = {
+			"revision": int(r.get("revision", 1)),
+			"cabinet_items": (r.get("cabinet_items", {}) as Dictionary).duplicate(true),
+			"hinge_states": (r.get("hinge_states", {}) as Dictionary).duplicate(true),
+			"hearth_states": (r.get("hearth_states", {}) as Dictionary).duplicate(true),
+			"parts": (r.get("parts", {}) as Dictionary).duplicate(true),
+			"atomic_ports": (r.get("atomic_ports", {}) as Dictionary).duplicate(true),
+			"prop_layout_digest_sha256": str(r.get("prop_layout_digest_sha256", _prop_room_digests.get(rid, ""))),
+		}
+	var snap: Dictionary = {
+		"schema_version": 1,
+		"room_revisions": _room_revisions.duplicate(true),
+		"persisted_snapshots": _persisted_snapshots.duplicate(true),
+		"hydrated_room_states": hydrated_copy,
+		"prop_room_digests": _prop_room_digests.duplicate(true),
+	}
+	if _prop_dresser != null and is_instance_valid(_prop_dresser):
+		snap["prop_dresser_snapshot"] = _prop_dresser.export_state_snapshot()
+	return snap
+
+
+## Restore RoomStream + SeedPropDresser snapshot for F9 quick-load with bit-exact digest parity.
+func import_prop_snapshot(snapshot: Dictionary, remount: bool = true) -> Dictionary:
+	if snapshot.get("persisted_snapshots", null) is Dictionary:
+		_persisted_snapshots = (snapshot["persisted_snapshots"] as Dictionary).duplicate(true)
+	if snapshot.get("room_revisions", null) is Dictionary:
+		_room_revisions = (snapshot["room_revisions"] as Dictionary).duplicate(true)
+	if snapshot.get("prop_room_digests", null) is Dictionary:
+		_prop_room_digests = (snapshot["prop_room_digests"] as Dictionary).duplicate(true)
+	if snapshot.get("hydrated_room_states", null) is Dictionary:
+		var hstates: Dictionary = snapshot["hydrated_room_states"] as Dictionary
+		for rid_raw: Variant in hstates.keys():
+			var rid: String = str(rid_raw)
+			if not _persisted_snapshots.has(rid):
+				_persisted_snapshots[rid] = (hstates[rid] as Dictionary).duplicate(true)
+
+	var dresser_res: Dictionary = {"ok": true, "digest_parity_ok": true}
+	if (
+		_prop_dresser != null
+		and is_instance_valid(_prop_dresser)
+		and (snapshot.get("prop_dresser_snapshot", null) is Dictionary)
+	):
+		dresser_res = _prop_dresser.import_state_snapshot(snapshot["prop_dresser_snapshot"] as Dictionary, remount)
+	return {
+		"ok": bool(dresser_res.get("ok", true)),
+		"digest_parity_ok": bool(dresser_res.get("digest_parity_ok", true)),
+		"persisted_room_count": _persisted_snapshots.size(),
+		"dresser_import": dresser_res,
+	}
+
 
 func hydrate(room: Dictionary, revision: int) -> Dictionary:
 	var room_id: String = str(room.get("room_id", "")).strip_edges()
@@ -83,6 +179,28 @@ func hydrate(room: Dictionary, revision: int) -> Dictionary:
 	_opening_channels[room_id] = coupled_openings
 	_room_revisions[room_id] = revision
 	_resurvey_required[room_id] = false
+
+	# Opt-in v0.7 prop placement hydration hook (strictly no-op unless explicitly requested)
+	if working.has("prop_layout_digest_sha256"):
+		_prop_room_digests[room_id] = str(working.get("prop_layout_digest_sha256", ""))
+	if (
+		_prop_dresser != null
+		and is_instance_valid(_prop_dresser)
+		and bool(working.get("use_prop_placement_v7", false))
+		and (working.get("prop_solve_request", null) is Dictionary)
+	):
+		var pres: Dictionary = _prop_dresser.hydrate_room_from_stream(room_id, working["prop_solve_request"] as Dictionary)
+		if bool(pres.get("ok", false)):
+			var pdigest: String = str(pres.get("layout_digest_sha256", ""))
+			working["prop_layout_digest_sha256"] = pdigest
+			_prop_room_digests[room_id] = pdigest
+			var solved_ports: Dictionary = pres.get("atomic_ports", {}) as Dictionary
+			var existing_ports: Dictionary = working.get("atomic_ports", {}) as Dictionary if (working.get("atomic_ports", null) is Dictionary) else {}
+			for pk: Variant in solved_ports.keys():
+				if not existing_ports.has(pk):
+					existing_ports[pk] = solved_ports[pk]
+			working["atomic_ports"] = existing_ports
+
 	_hydrated_rooms[room_id] = working
 
 	room_hydrated.emit(room_id, revision, loaded_furniture_ids.size())
@@ -114,8 +232,11 @@ func dehydrate(room_id: String, reason: String = "leave") -> Dictionary:
 		"hearth_states": (room.get("hearth_states", {}) as Dictionary).duplicate(true),
 		"parts": (room.get("parts", {}) as Dictionary).duplicate(true),
 		"atomic_ports": (room.get("atomic_ports", {}) as Dictionary).duplicate(true),
+		"prop_layout_digest_sha256": str(room.get("prop_layout_digest_sha256", _prop_room_digests.get(room_id, ""))),
 	}
 	_hydrated_rooms.erase(room_id)
+	if _prop_dresser != null and is_instance_valid(_prop_dresser):
+		_prop_dresser.on_room_stream_dehydrated(room_id)
 
 	room_dehydrated.emit(room_id, rev, preserved_count)
 	return {

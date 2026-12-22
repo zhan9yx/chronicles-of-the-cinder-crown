@@ -1968,6 +1968,9 @@ pub fn verify_interior_invariants(
                 .or_default()
                 .push(p.placement_id.clone());
         }
+        if p.layer == PlacementLayer::Layer3SurfaceClutter {
+            continue;
+        }
         for (idx, ap) in p.approach_world_positions.iter().enumerate() {
             targets.push(NavTarget {
                 id: format!("sock:{}:{}", p.placement_id, idx),
