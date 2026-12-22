@@ -42,6 +42,8 @@ import * as _p45Mod9 from './p4s2_open_smithy_shed.js';
 import * as _p45Mod10 from './p4s2_open_timber_stage.js';
 import * as _p6bMod0 from './p6b_c8_str_guild_crest_pillar.js';
 import * as _p6bMod1 from './p6b_c8_str_sundial_shadow_altar.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c8_str_wallbase_planter_steps.js';
+import * as _w8aMod1 from './standalone/w8_atomic_c8_str_barrel_rain_gutter.js';
 
 export const PACK_ID = 'pack_c8_living_town_streets_and_squares';
 export const PACK_VERSION = '1.0.0';
@@ -134,6 +136,8 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c8_str_open_timber_stage: Object.freeze({ mod: _p45Mod10, vs: 0.1, span: Object.freeze([128, 96, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -6.0, y: 0.0, z: -4.4 }), max: Object.freeze({ x: 6.0, y: 8.5, z: 4.4 }) }) }),
   c8_str_guild_crest_pillar: Object.freeze({ mod: _p6bMod0, vs: 0.007, span: Object.freeze([108, 160, 108]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3185, y: 0, z: -0.3185 }), max: Object.freeze({ x: 0.3185, y: 1.106, z: 0.3185 }) }) }),
   c8_str_sundial_shadow_altar: Object.freeze({ mod: _p6bMod1, vs: 0.01, span: Object.freeze([100, 108, 100]), bounds: Object.freeze({ min: Object.freeze({ x: -0.445, y: 0, z: -0.445 }), max: Object.freeze({ x: 0.445, y: 1, z: 0.445 }) }) }),
+  c8_str_wallbase_planter_steps: Object.freeze({ mod: _w8aMod0, vs: 0.014, span: Object.freeze([88, 81, 51]), bounds: Object.freeze({ min: Object.freeze({ x: -0.616, y: 0, z: -0.357 }), max: Object.freeze({ x: 0.616, y: 1.134, z: 0.357 }) }), interactionSockets: _w8aMod0.interactionSockets }),
+  c8_str_barrel_rain_gutter: Object.freeze({ mod: _w8aMod1, vs: 0.02, span: Object.freeze([43, 93, 47]), bounds: Object.freeze({ min: Object.freeze({ x: -0.43, y: 0, z: -0.47 }), max: Object.freeze({ x: 0.43, y: 1.86, z: 0.47 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

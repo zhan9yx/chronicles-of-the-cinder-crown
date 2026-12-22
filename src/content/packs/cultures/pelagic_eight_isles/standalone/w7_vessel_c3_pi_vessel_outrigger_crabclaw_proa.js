@@ -12,9 +12,9 @@
  *  - Physical windPropulsion + strict v1 atomicSpec + compileRoomKit-valid roomKit
  */
 
+import { VoxelCraftGrid } from '../../../../../core/VoxelCraftKernel.js';
 import {
   finish,
-  grid,
   paint,
   strand,
 } from '../../../../../core/VoxelV3SurfaceCraft.js';
@@ -134,8 +134,14 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
-export function build(id = entryId, ctx = {}) {
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+export function build(idOrOpts = entryId, maybeOpts = {}) {
+  const isOptsObj = idOrOpts !== null && typeof idOrOpts === 'object';
+  const resolvedId = typeof idOrOpts === 'string' && idOrOpts ? idOrOpts : entryId;
+  const opts = isOptsObj ? idOrOpts : (maybeOpts && typeof maybeOpts === 'object' ? maybeOpts : {});
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, {
+    voxelSizeMeters: VS,
+    materialKeys: ['timber', 'thatch', 'fabric'],
+  });
   const koaLight = paint('timber', 0xa47142);
   const koaDark = paint('timber', 0x583820);
   const coralPaint = paint('ashlar', 0xc86d52);
@@ -149,13 +155,13 @@ export function build(id = entryId, ctx = {}) {
     const sheer = Math.round(Math.pow(2 * t - 1, 2) * 14);
     const botY = Math.max(0, Math.round(Math.pow(2 * t - 1, 2) * 8));
     const topY = 24 + sheer;
-    g.box(MAIN_X - hw, botY, z, MAIN_X + hw, botY + 2, z, koaDark);
-    g.box(MAIN_X - hw, botY + 1, z, MAIN_X - Math.max(1, hw - 2), topY, z, z % 12 < 2 ? koaDark : koaLight);
-    g.box(MAIN_X + Math.max(1, hw - 2), botY + 1, z, MAIN_X + hw, topY, z, z % 12 < 2 ? koaDark : koaLight);
-    g.box(MAIN_X - hw, 14, z, MAIN_X - hw, 16, z, coralPaint);
-    g.box(MAIN_X + hw, 14, z, MAIN_X + hw, 16, z, coralPaint);
+    g.box(MAIN_X - hw, botY, z, MAIN_X + hw, botY + 2, z, koaDark, 'timber');
+    g.box(MAIN_X - hw, botY + 1, z, MAIN_X - Math.max(1, hw - 2), topY, z, z % 12 < 2 ? koaDark : koaLight, 'timber');
+    g.box(MAIN_X + Math.max(1, hw - 2), botY + 1, z, MAIN_X + hw, topY, z, z % 12 < 2 ? koaDark : koaLight, 'timber');
+    g.box(MAIN_X - hw, 14, z, MAIN_X - hw, 16, z, coralPaint, 'timber');
+    g.box(MAIN_X + hw, 14, z, MAIN_X + hw, 16, z, coralPaint, 'timber');
     if (z >= 40 && z <= 280 && hw > 4) {
-      g.box(MAIN_X - (hw - 2), DECK_Y - 1, z, MAIN_X + (hw - 2), DECK_Y, z, koaLight);
+      g.box(MAIN_X - (hw - 2), DECK_Y - 1, z, MAIN_X + (hw - 2), DECK_Y, z, koaLight, 'timber');
     }
   }
 
@@ -163,37 +169,37 @@ export function build(id = entryId, ctx = {}) {
   for (let z = 84; z <= 236; z++) {
     const t = (z - 84) / (236 - 84);
     const hw = Math.max(2, Math.round(Math.pow(Math.sin(t * Math.PI), 0.5) * 6));
-    g.box(AMA_X - hw, 2, z, AMA_X + hw, 14, z, koaLight);
-    g.box(AMA_X - hw, 8, z, AMA_X + hw, 10, z, coralPaint);
+    g.box(AMA_X - hw, 2, z, AMA_X + hw, 14, z, koaLight, 'timber');
+    g.box(AMA_X - hw, 8, z, AMA_X + hw, 10, z, coralPaint, 'timber');
   }
 
   // 3. Lashed hardwood crossbeams (akas) & bridged platform deck
   for (let az = 104; az <= 216; az += 28) {
-    g.box(MAIN_X, DECK_Y - 2, az - 2, AMA_X, DECK_Y, az + 2, koaDark);
-    strand(g, [[AMA_X, DECK_Y - 1, az], [AMA_X, 12, az]], koaDark, 0.9);
+    g.box(MAIN_X, DECK_Y - 2, az - 2, AMA_X, DECK_Y, az + 2, koaDark, 'timber');
+    strand(g, [[AMA_X, DECK_Y - 1, az], [AMA_X, 12, az]], koaDark, 0.9, 'timber');
   }
-  g.box(MAIN_X + 10, DECK_Y - 1, 104, AMA_X - 8, DECK_Y, 216, koaLight);
+  g.box(MAIN_X + 10, DECK_Y - 1, 104, AMA_X - 8, DECK_Y, 216, koaLight, 'timber');
 
   // 4. Open woven-shelter frame (2.375m headroom, mat roof in clothParts)
   for (const px of [MAIN_X + 12, AMA_X - 10]) {
     for (const pz of [112, 188]) {
-      g.box(px - 1, DECK_Y, pz - 1, px + 1, DECK_Y + 38, pz + 1, koaDark);
+      g.box(px - 1, DECK_Y, pz - 1, px + 1, DECK_Y + 38, pz + 1, koaDark, 'timber');
     }
   }
-  g.box(MAIN_X + 12, DECK_Y + 36, 112, AMA_X - 10, DECK_Y + 38, 114, koaDark);
-  g.box(MAIN_X + 12, DECK_Y + 36, 186, AMA_X - 10, DECK_Y + 38, 188, koaDark);
+  g.box(MAIN_X + 12, DECK_Y + 36, 112, AMA_X - 10, DECK_Y + 38, 114, koaDark, 'thatch');
+  g.box(MAIN_X + 12, DECK_Y + 36, 186, AMA_X - 10, DECK_Y + 38, 188, koaDark, 'thatch');
 
   // 5. Tall central mast & angled crabclaw yard spar (XPBD sail in clothParts)
-  g.box(MAIN_X - 2, DECK_Y, 158, MAIN_X + 2, 124, 162, koaDark);
-  strand(g, [[MAIN_X, 28, 160], [MAIN_X, 112, 238]], koaLight, 1.0);
-  g.box(MAIN_X - 2, 122, 158, MAIN_X + 2, 126, 162, brass);
+  g.box(MAIN_X - 2, DECK_Y, 158, MAIN_X + 2, 124, 162, koaDark, 'timber');
+  strand(g, [[MAIN_X, 28, 160], [MAIN_X, 112, 238]], koaLight, 1.0, 'timber');
+  g.box(MAIN_X - 2, 122, 158, MAIN_X + 2, 126, 162, brass, 'timber');
 
   // 6. Steering paddle & bow mooring cleat
-  strand(g, [[MAIN_X, 22, 48], [MAIN_X - 6, 4, 28]], koaLight, 1.0);
-  g.box(MAIN_X - 6, 22, 246, MAIN_X - 2, 25, 250, brass);
+  strand(g, [[MAIN_X, 22, 48], [MAIN_X - 6, 4, 28]], koaLight, 1.0, 'timber');
+  g.box(MAIN_X - 6, 22, 246, MAIN_X - 2, 25, 250, brass, 'timber');
 
-  ctx.inspectGrid?.(g, 'root');
-  const handle = finish(id, g, { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 }, {
+  opts?.inspectGrid?.(g, 'root');
+  const handle = finish(resolvedId, g, { ...opts, lodLevel: opts.lodLevel ?? opts.lod ?? 0 }, {
     spec, atomicSpec, interactionSockets, roomKit, fluidContainers, clothParts, riggingLines, windPropulsion, kineticParts, groundOffsetY: 0,
   });
   Object.assign(handle, { spec, atomicSpec, interactionSockets, roomKit, fluidContainers, clothParts, riggingLines, windPropulsion, kineticParts, groundOffsetY: 0 });

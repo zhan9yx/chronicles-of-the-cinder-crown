@@ -1789,7 +1789,7 @@ function finalizeWarfrontLaHandle(handle, mod) {
   return handle;
 }
 
-function la14WarfrontSpec(mod, span) {
+function la14WarfrontSpec(mod, span, forwardAtomic = false) {
   const vs = mod.spec.voxelSizeMeters ?? BLDG_VS;
   return {
     isLa14: true,
@@ -1800,6 +1800,8 @@ function la14WarfrontSpec(mod, span) {
     laSpec: mod.spec,
     facadePlan: mod.facadePlan,
     interiorMeta: mod.interiorMeta,
+    ...(forwardAtomic && mod?.atomicSpec && mod.atomicSpec.version === 1 ? { atomicSpec: mod.atomicSpec } : {}),
+    ...(forwardAtomic && Array.isArray(mod?.interactionSockets) && mod.interactionSockets.length ? { interactionSockets: mod.interactionSockets } : {}),
     build: (id = mod.entryId, ctx = {}) => finalizeWarfrontLaHandle(mod.build(id, ctx), mod),
   };
 }
@@ -1809,11 +1811,11 @@ export const PART1_MASTERCRAFT_SPECS = Object.freeze({
   c8_war_patrol_watch_post: la14WarfrontSpec(la14PatrolWatchPost, [121, 192, 143]),
   c8_war_alarm_bronze_belfry: la14WarfrontSpec(la14AlarmBronzeBelfry, [131, 222, 133]),
   c8_war_postwar_repair_scaffolding: la14WarfrontSpec(la14PostwarRepairScaffolding, [181, 152, 160]),
-  c8_war_frontline_command_camp: la14WarfrontSpec(la14FrontlineCommandCamp, [193, 178, 141]),
-  c8_war_field_triage_pavilion: la14WarfrontSpec(la14FieldTriagePavilion, [207, 134, 171]),
+  c8_war_frontline_command_camp: la14WarfrontSpec(la14FrontlineCommandCamp, [193, 178, 141], true),
+  c8_war_field_triage_pavilion: la14WarfrontSpec(la14FieldTriagePavilion, [207, 134, 171], true),
   c8_war_calamity_observatory_pavilion: la14WarfrontSpec(la14CalamityObservatoryPavilion, [125, 185, 125]),
   c8_war_refugee_relief_shelter: la14WarfrontSpec(la14RefugeeReliefShelter, [183, 130, 135]),
-  c8_war_porridge_cauldron_shed: la14WarfrontSpec(la14PorridgeCauldronShed, [157, 145, 146]),
+  c8_war_porridge_cauldron_shed: la14WarfrontSpec(la14PorridgeCauldronShed, [157, 145, 146], true),
   c8_war_donation_supply_depot: la14WarfrontSpec(la14DonationSupplyDepot, [183, 183, 139]),
   c8_war_iron_spike_chevaux: {
     vs: PROP_VS,
@@ -1978,6 +1980,8 @@ export function upgradeWarfrontPart1Entry(entry) {
           spec: spec.laSpec,
           facadePlan: spec.facadePlan,
           interiorMeta: spec.interiorMeta,
+          ...(spec.atomicSpec ? { atomicSpec: spec.atomicSpec } : {}),
+          ...(spec.interactionSockets ? { interactionSockets: spec.interactionSockets } : {}),
           ...(spec.laSpec.waterBasin ? { waterBasin: spec.laSpec.waterBasin } : {}),
         }
       : {}),

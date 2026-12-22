@@ -20,9 +20,9 @@
  *     `kineticParts = []` + `kineticMetadata` separation.
  */
 
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 import {
   finish,
-  grid,
   paint,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
 
@@ -391,15 +391,15 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
-function setCell(g, x, y, z, col) {
+function setCell(g, x, y, z, col, mat = 'timber') {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
   if (ix < 0 || ix >= g.nx || iy < 0 || iy >= g.ny || iz < 0 || iz >= g.nz) return;
-  g.set(ix, iy, iz, col);
+  g.set(ix, iy, iz, col, mat);
 }
 
-function stampStrand(g, pts, col, r) {
+function stampStrand(g, pts, col, r, mat = 'timber') {
   const ri = Math.ceil(r);
   const r2 = r * r + 0.2;
   for (let i = 0; i < pts.length - 1; i++) {
@@ -415,7 +415,7 @@ function stampStrand(g, pts, col, r) {
         for (let dy = -ri; dy <= ri; dy++) {
           for (let dx = -ri; dx <= ri; dx++) {
             if (dx * dx + dy * dy + dz * dz <= r2) {
-              setCell(g, px + dx, py + dy, pz + dz, col);
+              setCell(g, px + dx, py + dy, pz + dz, col, mat);
             }
           }
         }
@@ -432,13 +432,15 @@ function stampSpokedWheelX(g, cx, cy, cz, radius, width, woodCol, ironCol, brass
     for (let dz = -radius; dz <= radius; dz++) {
       const d = Math.hypot(dy, dz);
       if (d >= rInner && d <= radius + 0.15) {
-        const col = d >= rTire ? ironCol : woodCol;
+        const isTire = d >= rTire;
+        const col = isTire ? ironCol : woodCol;
+        const mat = isTire ? 'brass' : 'timber';
         for (let dx = -halfW; dx <= halfW; dx++) {
-          setCell(g, cx + dx, cy + dy, cz + dz, col);
+          setCell(g, cx + dx, cy + dy, cz + dz, col, mat);
         }
       } else if (d <= 3.2) {
         for (let dx = -halfW - 1; dx <= halfW + 1; dx++) {
-          setCell(g, cx + dx, cy + dy, cz + dz, d <= 1.8 ? brassCol : ironCol);
+          setCell(g, cx + dx, cy + dy, cz + dz, d <= 1.8 ? brassCol : ironCol, 'brass');
         }
       }
     }
@@ -454,13 +456,20 @@ function stampSpokedWheelX(g, cx, cy, cz, radius, width, woodCol, ironCol, brass
         [cx, ey, ez],
       ],
       woodCol,
-      0.85
+      0.85,
+      'timber'
     );
   }
 }
 
-export function build(id = entryId, ctx = {}) {
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+export function build(idOrOpts = entryId, maybeOpts = {}) {
+  const isOptsObj = idOrOpts !== null && typeof idOrOpts === 'object';
+  const resolvedId = typeof idOrOpts === 'string' && idOrOpts ? idOrOpts : entryId;
+  const opts = isOptsObj ? idOrOpts : (maybeOpts && typeof maybeOpts === 'object' ? maybeOpts : {});
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, {
+    voxelSizeMeters: VS,
+    materialKeys: ['timber', 'glass', 'brass', 'fabric'],
+  });
 
   const walnutDark = paint('timber', 0x3b2416);
   const walnutMain = paint('timber', 0x5c3923);
@@ -478,15 +487,15 @@ export function build(id = entryId, ctx = {}) {
   stampSpokedWheelX(g, 7, 18, 44, 18, 4, walnutMain, ironDark, brass);
   stampSpokedWheelX(g, 71, 18, 44, 18, 4, walnutMain, ironDark, brass);
   // Forged-iron main axle & leaf-spring bolsters
-  g.box(6, 17, 43, 72, 19, 45, ironDark);
+  g.box(6, 17, 43, 72, 19, 45, ironDark, 'brass');
   for (const sx of [17, 58]) {
-    g.box(sx, 18, 22, sx + 3, 21, 80, walnutDark);
+    g.box(sx, 18, 22, sx + 3, 21, 80, walnutDark, 'timber');
   }
   // Twin front walnut support legs with iron floor pads strictly flush at Y = 0 (z=74..78)
   for (const lx of [17, 57]) {
-    g.box(lx, 0, 74, lx + 4, 2, 78, ironDark);
-    g.box(lx + 1, 2, 75, lx + 3, 20, 77, walnutDark);
-    g.box(lx, 17, 74, lx + 4, 20, 78, brass);
+    g.box(lx, 0, 74, lx + 4, 2, 78, ironDark, 'brass');
+    g.box(lx + 1, 2, 75, lx + 3, 20, 77, walnutDark, 'timber');
+    g.box(lx, 17, 74, lx + 4, 20, 78, brass, 'brass');
     // Diagonal brace from support leg to axle frame
     stampStrand(
       g,
@@ -495,7 +504,8 @@ export function build(id = entryId, ctx = {}) {
         [lx + 2, 19, 58],
       ],
       walnutMain,
-      1.1
+      1.1,
+      'timber'
     );
   }
 
@@ -509,17 +519,18 @@ export function build(id = entryId, ctx = {}) {
         [hx, 41, 3],
       ],
       walnutMain,
-      1.5
+      1.5,
+      'timber'
     );
-    g.box(hx - 1, 39, 2, hx + 2, 43, 5, brass);
+    g.box(hx - 1, 39, 2, hx + 2, 43, 5, brass, 'brass');
   }
-  g.box(20, 39, 13, 58, 41, 15, walnutDark);
+  g.box(20, 39, 13, 58, 41, 15, walnutDark, 'timber');
 
   // 3. Lower brass-buckled shockproof herb & reagent storage cabinet (x=14..64, y=20..44, z=20..80)
-  g.box(14, 20, 20, 64, 44, 80, walnutDark);
+  g.box(14, 20, 20, 64, 44, 80, walnutDark, 'timber');
   // Decorative recessed plum-velvet side wainscot panels & brass trim studs
-  g.box(13, 25, 25, 15, 39, 75, plumPanel);
-  g.box(63, 25, 25, 65, 39, 75, plumPanel);
+  g.box(13, 25, 25, 15, 39, 75, plumPanel, 'fabric');
+  g.box(63, 25, 25, 65, 39, 75, plumPanel, 'fabric');
   // Forged-iron vertical corner brackets & brass corner rivets
   for (const [cx0, cz0] of [
     [13, 19],
@@ -527,57 +538,57 @@ export function build(id = entryId, ctx = {}) {
     [13, 78],
     [62, 78],
   ]) {
-    g.box(cx0, 20, cz0, cx0 + 3, 45, cz0 + 3, ironDark);
-    setCell(g, cx0 + 1, 24, cz0 + (cz0 > 50 ? 3 : 0), brass);
-    setCell(g, cx0 + 1, 40, cz0 + (cz0 > 50 ? 3 : 0), brass);
+    g.box(cx0, 20, cz0, cx0 + 3, 45, cz0 + 3, ironDark, 'brass');
+    setCell(g, cx0 + 1, 24, cz0 + (cz0 > 50 ? 3 : 0), brass, 'brass');
+    setCell(g, cx0 + 1, 40, cz0 + (cz0 > 50 ? 3 : 0), brass, 'brass');
   }
   // Rear double cabinet doors (`door_herb_cabinet_rear`, z=19..21) with copper-brass buckles
-  g.box(19, 23, 19, 59, 41, 21, walnutMain);
-  g.box(38, 23, 19, 40, 41, 20, walnutDark); // center seam
-  g.box(34, 31, 18, 37, 35, 20, brass);
-  g.box(41, 31, 18, 44, 35, 20, brass);
+  g.box(19, 23, 19, 59, 41, 21, walnutMain, 'timber');
+  g.box(38, 23, 19, 40, 41, 20, walnutDark, 'timber'); // center seam
+  g.box(34, 31, 18, 37, 35, 20, brass, 'brass');
+  g.box(41, 31, 18, 44, 35, 20, brass, 'brass');
   for (const hy of [26, 38]) {
-    g.box(18, hy, 19, 23, hy + 2, 20, copper);
-    g.box(55, hy, 19, 60, hy + 2, 20, copper);
+    g.box(18, hy, 19, 23, hy + 2, 20, copper, 'brass');
+    g.box(55, hy, 19, 60, hy + 2, 20, copper, 'brass');
   }
 
   // 4. Front engraved brass potion price plaque (`text_potion_price_plaque`, z=80..82, x=23..55, y=27..41)
-  g.box(22, 26, 79, 56, 42, 81, ironDark);
-  g.box(24, 28, 81, 54, 40, 82, brass);
-  g.box(26, 37, 82, 52, 39, 83, copper); // header bar
-  g.box(27, 34, 82, 47, 35, 83, ironDark);
-  g.box(27, 32, 82, 49, 33, 83, ironDark);
-  g.box(27, 30, 82, 43, 31, 83, ironDark);
+  g.box(22, 26, 79, 56, 42, 81, ironDark, 'brass');
+  g.box(24, 28, 81, 54, 40, 82, brass, 'brass');
+  g.box(26, 37, 82, 52, 39, 83, copper, 'brass'); // header bar
+  g.box(27, 34, 82, 47, 35, 83, ironDark, 'brass');
+  g.box(27, 32, 82, 49, 33, 83, ironDark, 'brass');
+  g.box(27, 30, 82, 43, 31, 83, ironDark, 'brass');
 
   // 5. Clear waist-height vending counter (`SURFACE_TOP_Y = 46 * VS = 0.92m`)
-  g.box(12, 44, 18, 66, 46, 82, cherryWarm);
-  g.box(11, 44, 17, 67, 45, 83, walnutDark); // chamfered bullnose edge
+  g.box(12, 44, 18, 66, 46, 82, cherryWarm, 'timber');
+  g.box(11, 44, 17, 67, 45, 83, walnutDark, 'timber'); // chamfered bullnose edge
   // Brass counter-front retaining trim lip (z=80..82)
-  g.box(14, 46, 80, 64, 47, 81, brass);
+  g.box(14, 46, 80, 64, 47, 81, brass, 'brass');
 
   // 6. Empty 2-tier stepped perforated anti-slip wooden potion display racks (z=22..52, ZERO baked bottles!)
   // Side walnut cheek walls supporting the stepped rack
-  g.box(15, 46, 22, 18, 66, 52, walnutDark);
-  g.box(60, 46, 22, 63, 66, 52, walnutDark);
+  g.box(15, 46, 22, 18, 66, 52, walnutDark, 'timber');
+  g.box(60, 46, 22, 63, 66, 52, walnutDark, 'timber');
   // Lower rack tier (z=38..50, y=46..54) with 6 carved circular bottle cradles
-  g.box(18, 46, 38, 60, 54, 50, walnutMain);
+  g.box(18, 46, 38, 60, 54, 50, walnutMain, 'timber');
   for (let i = 0; i < 6; i++) {
     const holeX = 22 + i * 7;
     g.clearBox(holeX - 1, 51, 42, holeX + 2, 55, 46);
   }
   // Brass anti-slip front guard rail for lower rack
-  g.box(18, 56, 50, 60, 57, 51, brass);
-  g.box(38, 54, 50, 40, 57, 51, brass);
+  g.box(18, 56, 50, 60, 57, 51, brass, 'brass');
+  g.box(38, 54, 50, 40, 57, 51, brass, 'brass');
   // Upper rack tier (z=24..38, y=46..63) with 6 carved circular bottle cradles
-  g.box(18, 46, 24, 60, 63, 38, walnutMain);
+  g.box(18, 46, 24, 60, 63, 38, walnutMain, 'timber');
   for (let i = 0; i < 6; i++) {
     const holeX = 22 + i * 7;
     g.clearBox(holeX - 1, 60, 29, holeX + 2, 64, 33);
   }
   // Brass anti-slip front guard rail & carved back rail for upper rack
-  g.box(18, 65, 38, 60, 66, 39, brass);
-  g.box(38, 63, 38, 40, 66, 39, brass);
-  g.box(16, 63, 22, 62, 67, 24, walnutDark);
+  g.box(18, 65, 38, 60, 66, 39, brass, 'brass');
+  g.box(38, 63, 38, 40, 66, 39, brass, 'brass');
+  g.box(16, 63, 22, 62, 67, 24, walnutDark, 'timber');
 
   // 7. Four turned walnut corner canopy posts & striped emerald-and-gold pitched fabric awning roof
   for (const [px, pz] of [
@@ -586,15 +597,15 @@ export function build(id = entryId, ctx = {}) {
     [15, 76],
     [60, 76],
   ]) {
-    g.box(px, 46, pz, px + 3, 97, pz + 3, walnutDark);
-    g.box(px - 1, 46, pz - 1, px + 4, 49, pz + 4, brass);
-    g.box(px - 1, 93, pz - 1, px + 4, 96, pz + 4, brass);
+    g.box(px, 46, pz, px + 3, 97, pz + 3, walnutDark, 'timber');
+    g.box(px - 1, 46, pz - 1, px + 4, 49, pz + 4, brass, 'brass');
+    g.box(px - 1, 93, pz - 1, px + 4, 96, pz + 4, brass, 'brass');
   }
   // Top perimeter eaves frame & diagonal walnut corner brackets
-  g.box(14, 95, 19, 64, 98, 22, walnutDark);
-  g.box(14, 95, 75, 64, 98, 78, walnutDark);
-  g.box(14, 95, 19, 17, 98, 78, walnutDark);
-  g.box(61, 95, 19, 64, 98, 78, walnutDark);
+  g.box(14, 95, 19, 64, 98, 22, walnutDark, 'timber');
+  g.box(14, 95, 75, 64, 98, 78, walnutDark, 'timber');
+  g.box(14, 95, 19, 17, 98, 78, walnutDark, 'timber');
+  g.box(61, 95, 19, 64, 98, 78, walnutDark, 'timber');
   // Decorative small corner copper eave bells (structural metalwork, not pickupable goods)
   for (const [bx, bz] of [
     [12, 18],
@@ -602,7 +613,7 @@ export function build(id = entryId, ctx = {}) {
     [12, 80],
     [66, 80],
   ]) {
-    g.box(bx - 1, 91, bz - 1, bx + 1, 94, bz + 1, brass);
+    g.box(bx - 1, 91, bz - 1, bx + 1, 94, bz + 1, brass, 'brass');
   }
   // Pitched striped fabric awning roof (x=9..69, z=15..83, y=95..111)
   for (let z = 15; z <= 83; z++) {
@@ -613,18 +624,18 @@ export function build(id = entryId, ctx = {}) {
       const roofY = Math.round(110 - dist * 0.48);
       const isTrimX = x <= 11 || x >= 67;
       const col = isTrimZ || isTrimX ? awningTrim : stripe ? awningEmerald : awningGold;
-      g.box(x, roofY, z, x, roofY + 1, z, col);
+      g.box(x, roofY, z, x, roofY + 1, z, col, 'fabric');
     }
   }
   // Carved walnut ridge pole & twin brass finial spires atop awning ridge
-  g.box(CX - 1, 110, 15, CX + 1, 112, 83, walnutDark);
-  g.box(CX - 1, 111, 14, CX + 1, 113, 17, brass);
-  g.box(CX - 1, 111, 81, CX + 1, 113, 84, brass);
+  g.box(CX - 1, 110, 15, CX + 1, 112, 83, walnutDark, 'timber');
+  g.box(CX - 1, 111, 14, CX + 1, 113, 17, brass, 'brass');
+  g.box(CX - 1, 111, 81, CX + 1, 113, 84, brass, 'brass');
 
-  ctx.inspectGrid?.(g, 'root');
+  opts?.inspectGrid?.(g, 'root');
 
-  const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
-  const handle = finish(id, g, effectiveCtx, {
+  const effectiveCtx = { ...opts, lodLevel: opts.lodLevel ?? opts.lod ?? 0 };
+  const handle = finish(resolvedId, g, effectiveCtx, {
     spec,
     furnishingMeta,
     atomicSpec,

@@ -110,6 +110,7 @@ import * as _p45Mod34 from './p4s2_star_refraction_plinth.js';
 import * as _p4bMod0 from './p4b_enc_abyss_echo_organ_chapel.js';
 import * as _p4bMod1 from './p4b_enc_cliffwall_cantilever_lodge.js';
 import * as _p4bMod2 from './p4b_enc_geode_scriptorium_vault.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c9_dws_rel_umbral_spider_silksac.js';
 
 export const PACK_ID = 'pack_c9_deepwell_secret_floors_and_bosses';
 export const PACK_VERSION = '1.0.0';
@@ -1543,6 +1544,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c9_dws_enc_abyss_echo_organ_chapel: Object.freeze({ mod: _p4bMod0, vs: 0.0625, span: Object.freeze([180, 236, 216]), bounds: Object.freeze({ min: Object.freeze({ x: -4.7813, y: -0.875, z: -5.9063 }), max: Object.freeze({ x: 4.7813, y: 13.5625, z: 5.9063 }) }) }),
   c9_dws_enc_cliffwall_cantilever_lodge: Object.freeze({ mod: _p4bMod1, vs: 0.0625, span: Object.freeze([200, 200, 192]), bounds: Object.freeze({ min: Object.freeze({ x: -5.3125, y: 0, z: -5.1875 }), max: Object.freeze({ x: 5.3125, y: 11.625, z: 5.1875 }) }) }),
   c9_dws_enc_geode_scriptorium_vault: Object.freeze({ mod: _p4bMod2, vs: 0.0625, span: Object.freeze([188, 212, 188]), bounds: Object.freeze({ min: Object.freeze({ x: -4.8438, y: -0.875, z: -5.0313 }), max: Object.freeze({ x: 4.8438, y: 12.1875, z: 5.0313 }) }) }),
+  c9_dws_rel_umbral_spider_silksac: Object.freeze({ mod: _w8aMod0, vs: 0.008, span: Object.freeze([63, 75, 63]), bounds: Object.freeze({ min: Object.freeze({ x: -0.252, y: 0, z: -0.252 }), max: Object.freeze({ x: 0.252, y: 0.6, z: 0.252 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

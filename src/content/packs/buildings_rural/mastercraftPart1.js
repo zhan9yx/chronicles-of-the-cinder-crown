@@ -3426,13 +3426,15 @@ function laRuralSpec(mod, span, opts = {}) {
     spec: mod.spec,
     facadePlan: mod.facadePlan,
     interiorMeta: mod.interiorMeta,
+    ...(opts.forwardAtomic && mod?.atomicSpec && mod.atomicSpec.version === 1 ? { atomicSpec: mod.atomicSpec } : {}),
+    ...(opts.forwardAtomic && Array.isArray(mod?.interactionSockets) && mod.interactionSockets.length ? { interactionSockets: mod.interactionSockets } : {}),
     build: (id = mod.entryId, ctx = {}) => finalizeLaRuralHandle(invoke(id, ctx), mod),
   };
 }
 
 const LA_RURAL_SPECS = Object.freeze({
   // LA26 (1)
-  c1_rural_shanty_thatch_lean_to_hovel: laRuralSpec(la26ShantyThatchLeanToHovel, [151, 123, 132]),
+  c1_rural_shanty_thatch_lean_to_hovel: laRuralSpec(la26ShantyThatchLeanToHovel, [151, 123, 132], { forwardAtomic: true }),
   // LA27 (10, Session 5 grounded minY = 0, 1-arg build)
   c1_rural_ruined_watchpost_charred_cottage: laRuralSpec(la27RuinedWatchpost, [184, 132, 148], { oneArg: true, minY: 0 }),
   c1_rural_windmill_granary_l_farmstead: laRuralSpec(la27WindmillFarmstead, [204, 192, 161], { oneArg: true, minY: 0 }),
@@ -3442,8 +3444,8 @@ const LA_RURAL_SPECS = Object.freeze({
   c1_rural_copperanvil_kiln_t_stonehouse: laRuralSpec(la27CopperanvilKiln, [216, 152, 184], { oneArg: true, minY: 0 }),
   c1_rural_emeraldbough_apiary_curved_lodge: laRuralSpec(la27EmeraldboughApiary, [189, 171, 147], { oneArg: true, minY: 0 }),
   c1_rural_ironthorn_larch_snowroof_cabin: laRuralSpec(la27IronthornCabin, [200, 154, 168], { oneArg: true, minY: 0 }),
-  c1_rural_steppe_birch_felt_relay_corral: laRuralSpec(la27SteppeCorral, [216, 136, 184], { oneArg: true, minY: 0 }),
-  c1_rural_greyharbor_saltpan_fisher_cot: laRuralSpec(la27GreyharborFisherCot, [200, 146, 168], { oneArg: true, minY: 0 }),
+  c1_rural_steppe_birch_felt_relay_corral: laRuralSpec(la27SteppeCorral, [216, 136, 184], { oneArg: true, minY: 0, forwardAtomic: true }),
+  c1_rural_greyharbor_saltpan_fisher_cot: laRuralSpec(la27GreyharborFisherCot, [200, 146, 168], { oneArg: true, minY: 0, forwardAtomic: true }),
   // LA28-LA29 (9, Session 2 Skill 15 grade=16, minY=-1, 2-arg build)
   c1_rural_mistfen_reed_herb_drying_yard: laRuralSpec(la28RurMistfenReedHerbDryingYard, [161, 154, 123]),
   c5_rur_beekeeper_lavender_apiary_cottage: laRuralSpec(la28RurBeekeeperLavenderApiaryCottage, [178, 165, 147]),
@@ -3569,7 +3571,8 @@ function upgradeLaRuralEntry(entry, cfg) {
   const upgraded = upgrade(entry, cfg.build, voxelM, cfg.span, {
     allowSubmergedBelowZero: minY < -0.001,
     colliders: frozenColliders,
-    ...(interactionSockets ? { interactionSockets } : {}),
+    ...(cfg.interactionSockets ? { interactionSockets: cfg.interactionSockets } : interactionSockets ? { interactionSockets } : {}),
+    ...(cfg.atomicSpec ? { atomicSpec: cfg.atomicSpec } : {}),
     buildingMeta,
     ...(foundationMeta ? { foundationMeta } : {}),
     interiorMode: 'procedural',

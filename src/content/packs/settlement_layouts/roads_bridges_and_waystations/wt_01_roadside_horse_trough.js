@@ -13,7 +13,8 @@
  *   and coiled hemp rope draped across the west rail.
  */
 
-import { finish, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
+import { finish, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c10_rdw_roadside_horse_trough';
 
@@ -148,36 +149,54 @@ function coarsePaint(kind, base, step = 4) {
 }
 
 
-// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+// Dry watertight closed-shell fluid container sidecar
 export const fluidContainers = Object.freeze([
   Object.freeze({
-    id: "bluestone_horse_trough_basin",
+    id: 'main_basin',
     closedShell: true,
     initialMass: 0,
-    capacityL: 30,
-    spillRimY: 0.28,
-    allowedKinds: Object.freeze([
-      "water",
-    ]),
-    ports: Object.freeze([
-      Object.freeze({
-        id: "bluestone_horse_trough_basin_open_top",
-        kind: "open_top",
-        localPos: Object.freeze({
-          x: 0,
-          y: 0.28,
-          z: 0,
-        }),
-        normal: Object.freeze({
-          x: 0,
-          y: 1,
-          z: 0,
-        }),
-        radiusM: 0.15,
-      }),
-    ]),
+    capacityLiters: 210,
+    rimHeightM: 0.75,
+    innerBounds: Object.freeze({
+      min: Object.freeze([-0.65, 0.12, -0.3]),
+      max: Object.freeze([0.65, 0.72, 0.3]),
+    }),
   }),
 ]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'trough_water_basin',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 0.52 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.288, z: 0.22 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 0.58 }), yaw: 0 }),
+  }),
+  Object.freeze({
+    id: 'trough_hitch_ring',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -0.42, y: 0, z: -0.36 }), yaw: 0 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -0.42, y: 0.448, z: -0.18 }), yaw: 0 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -0.42, y: 0, z: -0.42 }), yaw: Math.PI }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'trough_water_port',
+      kind: 'water',
+      socket: 'trough_water_basin',
+      at: Object.freeze([0, 0.288, 0.032]),
+    }),
+    Object.freeze({
+      id: 'trough_hitch_control',
+      kind: 'control',
+      socket: 'trough_hitch_ring',
+      at: Object.freeze([-0.424, 0.448, -0.184]),
+    }),
+  ]),
+});
+
 export const fluidSources = Object.freeze([
   Object.freeze({
     id: "bluestone_horse_trough_basin_source",
@@ -197,8 +216,14 @@ export const fluidSources = Object.freeze([
   }),
 ]);
 
-function _buildDryRaw(ctx = {}) {
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+function _buildDryRaw(idOrOpts = entryId, maybeOpts = {}) {
+  const isObj = idOrOpts && typeof idOrOpts === 'object';
+  const resolvedId = isObj ? entryId : (typeof idOrOpts === 'string' && idOrOpts ? idOrOpts : entryId);
+  const ctx = isObj ? idOrOpts : (maybeOpts && typeof maybeOpts === 'object' ? maybeOpts : {});
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, {
+    voxelSizeMeters: VOXEL_SIZE,
+    materialKeys: ['stone', 'timber', 'forged_metal', 'fabric'],
+  });
 
   const P = {
     cobbleDark: coarsePaint('ashlar', 0x52565c, 4),
@@ -302,18 +327,18 @@ function _buildDryRaw(ctx = {}) {
   for (const px of [15, 121]) {
     // Stone collar footing around post base
     clampBox(g, px - 4, 5, 9, px + 4, 11, 17, P.bluestoneDark);
-    clampBox(g, px - 3, 12, 10, px + 3, 78, 16, P.oakWarm);
+    clampBox(g, px - 3, 12, 10, px + 3, 78, 16, P.oakWarm, 'timber');
     // Forged iron structural bands
     clampBox(g, px - 4, 24, 9, px + 4, 26, 17, P.ironDark, 'forged_metal');
     clampBox(g, px - 4, 66, 9, px + 4, 67, 17, P.ironDark, 'forged_metal');
     clampBox(g, px - 4, 77, 9, px + 4, 79, 17, P.ironMid, 'forged_metal');
     // Carved oak ball finial reaching y = 85
-    clampBox(g, px - 2, 80, 11, px + 2, 83, 15, P.oakHighlight);
+    clampBox(g, px - 2, 80, 11, px + 2, 83, 15, P.oakHighlight, 'timber');
     clampBox(g, px - 1, 84, 12, px + 1, 85, 14, P.bronze, 'forged_metal');
   }
   // Heavy horizontal mortised timber hitching rail (x = 9..127, y = 69..74, z = 11..15)
-  clampBox(g, 9, 69, 11, 127, 74, 15, P.oakDarkFlat);
-  clampBox(g, 10, 74, 12, 126, 74, 14, P.oakHighlight);
+  clampBox(g, 9, 69, 11, 127, 74, 15, P.oakDarkFlat, 'timber');
+  clampBox(g, 10, 74, 12, 126, 74, 14, P.oakHighlight, 'timber');
 
   // Forged-iron tethering rings mounted on both posts and rail
   for (const rx of [15, 38, 98, 121]) {
@@ -329,12 +354,12 @@ function _buildDryRaw(ctx = {}) {
   for (let i = 0; i < 4; i += 1) {
     const cx = 24 + i * 2;
     const col = i % 2 === 0 ? P.hempRopeA : P.hempRopeB;
-    clampBox(g, cx, 68, 10, cx + 1, 75, 10, col);
-    clampBox(g, cx, 68, 16, cx + 1, 75, 16, col);
-    clampBox(g, cx, 75, 10, cx + 1, 76, 16, col);
-    clampBox(g, cx, 67, 10, cx + 1, 68, 16, col);
+    clampBox(g, cx, 68, 10, cx + 1, 75, 10, col, 'fabric');
+    clampBox(g, cx, 68, 16, cx + 1, 75, 16, col, 'fabric');
+    clampBox(g, cx, 75, 10, cx + 1, 76, 16, col, 'fabric');
+    clampBox(g, cx, 67, 10, cx + 1, 68, 16, col, 'fabric');
   }
-  strand(g, [[28, 67, 16], [29, 54, 18], [26, 42, 19]], P.hempRopeA, 1);
+  strand(g, [[28, 67, 16], [29, 54, 18], [26, 42, 19]], P.hempRopeA, 1, 'fabric');
 
   // Re-assert 100% open recessed dry-stone trough basin cavity (ZERO baked water!)
   g.clearBox(26, FLOOR_VY, 32, 110, RIM_VY + 2, 56);
@@ -354,31 +379,45 @@ function _buildDryRaw(ctx = {}) {
 
   
 
-  return finish(entryId, g, ctx, {
+  ctx.inspectGrid?.(g, 'root');
+  return finish(resolvedId, g, { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 }, {
     spec,
     facadePlan,
     interiorMeta,
+    interactionSockets,
+    atomicSpec,
+    fluidContainers,
+    fluidSources,
     kineticParts: Object.freeze([]),
     groundOffsetY: 0,
   });
 }
 
-export default Object.freeze({
-  entryId,
-  facadePlan,
-  interiorMeta,
-  spec,
-  build,
-});
-
-export function build(...args) {
-  const h = _buildDryRaw(...args);
+export function build(idOrOpts = entryId, maybeOpts = {}) {
+  const h = _buildDryRaw(idOrOpts, maybeOpts);
   if (h && typeof h === 'object') {
     h.fluidContainers = fluidContainers;
     h.fluidSources = fluidSources;
+    h.interactionSockets = interactionSockets;
+    h.atomicSpec = atomicSpec;
     if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
       h.interiorMeta.fluidContainers = fluidContainers;
     }
   }
   return h;
 }
+
+export const buildVisual = build;
+
+export default Object.freeze({
+  entryId,
+  facadePlan,
+  interiorMeta,
+  interactionSockets,
+  atomicSpec,
+  fluidContainers,
+  fluidSources,
+  spec,
+  build,
+  buildVisual,
+});

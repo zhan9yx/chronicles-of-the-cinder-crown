@@ -58,6 +58,7 @@ import * as _p6fMod13 from './p6f_c11_sty_royal_bakery_secret_folio.js';
 import * as _p6fMod14 from './p6f_c11_sty_snapped_bolt_lockpick_set.js';
 import * as _p6fMod15 from './p6f_c11_sty_torn_dual_dye_formula.js';
 import * as _p6fMod16 from './p6f_c11_sty_unbroken_wax_home_letter.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c11_sty_mud_torn_greysail_banner.js';
 
 export const PACK_ID = 'pack_c11_living_world_story_props_and_clues';
 export const PACK_VERSION = '1.0.0';
@@ -228,6 +229,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c11_sty_snapped_bolt_lockpick_set: Object.freeze({ mod: _p6fMod14, vs: 0.009, span: Object.freeze([54, 22, 40]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2295, y: 0, z: -0.162 }), max: Object.freeze({ x: 0.2295, y: 0.108, z: 0.162 }) }) }),
   c11_sty_torn_dual_dye_formula: Object.freeze({ mod: _p6fMod15, vs: 0.01, span: Object.freeze([58, 22, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.28, y: 0, z: -0.21 }), max: Object.freeze({ x: 0.28, y: 0.11, z: 0.21 }) }) }),
   c11_sty_unbroken_wax_home_letter: Object.freeze({ mod: _p6fMod16, vs: 0.008, span: Object.freeze([54, 22, 40]), bounds: Object.freeze({ min: Object.freeze({ x: -0.208, y: 0, z: -0.136 }), max: Object.freeze({ x: 0.208, y: 0.152, z: 0.136 }) }) }),
+  c11_sty_mud_torn_greysail_banner: Object.freeze({ mod: _w8aMod0, vs: 0.028, span: Object.freeze([54, 87, 37]), bounds: Object.freeze({ min: Object.freeze({ x: -0.756, y: 0, z: -0.518 }), max: Object.freeze({ x: 0.756, y: 2.436, z: 0.518 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

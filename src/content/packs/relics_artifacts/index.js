@@ -42,6 +42,7 @@ import * as _p45Mod16 from './p5r_cracked_mithril_appraiser_loupe.js';
 import * as _p45Mod17 from './p5r_petrified_heartwood_amber_core.js';
 import * as _p45Mod18 from './p5r_royal_wax_cipher_scroll_case.js';
 import * as _p45Mod19 from './p5r_smuggler_false_bottom_ledger_box.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c2_relic_a_emeraldbough_moonwell_dew_vial.js';
 
 const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
 const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
@@ -308,6 +309,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c5_rel_petrified_heartwood_amber_core: Object.freeze({ mod: _p45Mod17, vs: 0.008, span: Object.freeze([44, 50, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.124, y: 0.0, z: -0.132 }), max: Object.freeze({ x: 0.124, y: 0.376, z: 0.132 }) }) }),
   c5_rel_royal_wax_cipher_scroll_case: Object.freeze({ mod: _p45Mod18, vs: 0.012, span: Object.freeze([54, 28, 34]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3, y: 0.0, z: -0.162 }), max: Object.freeze({ x: 0.3, y: 0.276, z: 0.162 }) }) }),
   c5_rel_smuggler_false_bottom_ledger_box: Object.freeze({ mod: _p45Mod19, vs: 0.005, span: Object.freeze([58, 38, 62]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1125, y: 0.0, z: -0.11 }), max: Object.freeze({ x: 0.1125, y: 0.17, z: 0.11 }) }) }),
+  c2_relic_a_emeraldbough_moonwell_dew_vial: Object.freeze({ mod: _w8aMod0, vs: 0.008, span: Object.freeze([31, 68, 31]), bounds: Object.freeze({ min: Object.freeze({ x: -0.124, y: 0, z: -0.124 }), max: Object.freeze({ x: 0.124, y: 0.544, z: 0.124 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

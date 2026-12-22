@@ -65,6 +65,8 @@ import * as _p6bMod10 from './p6b_c11_trp_pendulum_greataxe_rig.js';
 import * as _p6bMod11 from './p6b_c11_trp_pivoting_statue_facing_base.js';
 import * as _p6bMod12 from './p6b_c11_trp_quicksand_vortex_hopper.js';
 import * as _p6bMod13 from './p6b_c11_trp_weight_balance_scale_bench.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c11_trp_frost_mist_fissure_grate.js';
+import * as _w8aMod1 from './standalone/w8_atomic_c11_trp_wounded_rest_field_cot.js';
 
 export const PACK_ID = 'pack_c11_deepwell_traps_puzzles_and_camps';
 export const PACK_VERSION = '1.0.0';
@@ -511,6 +513,8 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c11_trp_pivoting_statue_facing_base: Object.freeze({ mod: _p6bMod11, vs: 0.0075, span: Object.freeze([112, 148, 112]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3712, y: 0, z: -0.3637 }), max: Object.freeze({ x: 0.3712, y: 1.065, z: 0.3638 }) }) }),
   c11_trp_quicksand_vortex_hopper: Object.freeze({ mod: _p6bMod12, vs: 0.012, span: Object.freeze([104, 44, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -0.588, y: 0, z: -0.606 }), max: Object.freeze({ x: 0.588, y: 0.504, z: 0.606 }) }) }),
   c11_trp_weight_balance_scale_bench: Object.freeze({ mod: _p6bMod13, vs: 0.014, span: Object.freeze([106, 104, 66]), bounds: Object.freeze({ min: Object.freeze({ x: -0.644, y: 0, z: -0.301 }), max: Object.freeze({ x: 0.644, y: 1.4, z: 0.301 }) }) }),
+  c11_trp_frost_mist_fissure_grate: Object.freeze({ mod: _w8aMod0, vs: 0.02, span: Object.freeze([84, 35, 84]), bounds: Object.freeze({ min: Object.freeze({ x: -0.84, y: 0, z: -0.84 }), max: Object.freeze({ x: 0.84, y: 0.7, z: 0.84 }) }) }),
+  c11_trp_wounded_rest_field_cot: Object.freeze({ mod: _w8aMod1, vs: 0.024, span: Object.freeze([73, 26, 40]), bounds: Object.freeze({ min: Object.freeze({ x: -0.876, y: 0, z: -0.48 }), max: Object.freeze({ x: 0.876, y: 0.624, z: 0.48 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

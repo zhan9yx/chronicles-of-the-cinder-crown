@@ -521,6 +521,8 @@ function normalizeMegacityEntry(mod, index) {
     moduleMeta: meta,
     hydraulicSlots: mod.hydraulicSlots,
     megacitySpec: mod.atomicSpec,
+    ...(mod.atomicSpec && mod.atomicSpec.version === 1 ? { atomicSpec: mod.atomicSpec } : {}),
+    ...(Array.isArray(mod.interactionSockets) ? { interactionSockets: mod.interactionSockets } : {}),
     ...(normalizedKinetics.length > 0 ? { kineticParts: normalizedKinetics } : {}),
     createInstance,
     buildVisual,

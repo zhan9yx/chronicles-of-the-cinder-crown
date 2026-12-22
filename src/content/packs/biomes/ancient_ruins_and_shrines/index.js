@@ -52,6 +52,8 @@ import * as _w7bS2Mod10 from './standalone/w7_wonder_c10_run_headless_shield_col
 import * as _w7bS2Mod11 from './standalone/w7_wonder_c10_run_mossy_sacred_altar.js';
 import * as _w7bS2Mod12 from './standalone/w7_wonder_c10_run_weathered_relief_wall.js';
 import * as _w7bS2Mod13 from './standalone/w7_wonder_c10_run_winged_lion_guardian.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c10_run_red_ribbon_wishing_stone.js';
+import * as _w8aMod1 from './standalone/w8_atomic_c10_run_spring_bamboo_water_basin.js';
 export const PACK_ID = 'pack_c10_ancient_ruins_and_shrines';
 export const PACK_VERSION = '1.0.0';
 export const PACK_DOMAIN = 'biomes';
@@ -148,6 +150,8 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c10_run_mossy_sacred_altar: Object.freeze({ mod: _w7bS2Mod11, vs: 0.05, span: Object.freeze([96, 65, 95]), bounds: Object.freeze({ min: Object.freeze({ x: -2.4, y: 0, z: -2.375 }), max: Object.freeze({ x: 2.4, y: 3.25, z: 2.375 }) }) }),
   c10_run_weathered_relief_wall: Object.freeze({ mod: _w7bS2Mod12, vs: 0.05, span: Object.freeze([151, 103, 73]), bounds: Object.freeze({ min: Object.freeze({ x: -3.775, y: 0, z: -1.825 }), max: Object.freeze({ x: 3.775, y: 5.15, z: 1.825 }) }) }),
   c10_run_winged_lion_guardian: Object.freeze({ mod: _w7bS2Mod13, vs: 0.05, span: Object.freeze([97, 119, 113]), bounds: Object.freeze({ min: Object.freeze({ x: -2.425, y: 0, z: -2.825 }), max: Object.freeze({ x: 2.425, y: 5.95, z: 2.825 }) }) }),
+  c10_run_red_ribbon_wishing_stone: Object.freeze({ mod: _w8aMod0, vs: 0.02, span: Object.freeze([51, 75, 51]), bounds: Object.freeze({ min: Object.freeze({ x: -0.51, y: 0, z: -0.51 }), max: Object.freeze({ x: 0.51, y: 1.5, z: 0.51 }) }) }),
+  c10_run_spring_bamboo_water_basin: Object.freeze({ mod: _w8aMod1, vs: 0.016, span: Object.freeze([55, 63, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.44, y: 0, z: -0.432 }), max: Object.freeze({ x: 0.44, y: 1.008, z: 0.432 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

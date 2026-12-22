@@ -15,7 +15,8 @@
  *   gooseneck inlet spout recorded in `fluidSources` (zero baked water voxels).
  */
 
-import { finish, grid, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
+import { finish, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c8_rnch_long_timber_water_trough';
 
@@ -81,6 +82,17 @@ const WATER_BASIN = Object.freeze({
 
 export const fluidContainers = Object.freeze([
   Object.freeze({
+    id: 'main_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityLiters: 180,
+    rimHeightM: 0.65,
+    innerBounds: Object.freeze({
+      min: Object.freeze([-0.6, 0.1, -0.25]),
+      max: Object.freeze([0.6, 0.6, 0.25]),
+    }),
+  }),
+  Object.freeze({
     id: 'long_timber_water_trough_basin',
     closedShell: true,
     initialMass: 0,
@@ -124,6 +136,59 @@ export const fluidContainers = Object.freeze([
     ]),
   }),
 ]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_trough_water',
+    role: 'water_basin',
+    approachLocal: Object.freeze({
+      position: Object.freeze({ x: 0, y: 0, z: r4(-0.62) }),
+      yaw: 0,
+    }),
+    contactLocal: Object.freeze({
+      position: Object.freeze({ x: 0, y: 0, z: r4(-0.34) }),
+      yaw: 0,
+    }),
+    exitLocal: Object.freeze({
+      position: Object.freeze({ x: 0, y: 0, z: r4(-0.68) }),
+      yaw: 0,
+    }),
+  }),
+  Object.freeze({
+    id: 'sock_trough_drain_plug',
+    role: 'drain_plug_control',
+    approachLocal: Object.freeze({
+      position: Object.freeze({ x: r4(0.86), y: 0, z: 0 }),
+      yaw: r4(-Math.PI * 0.5),
+    }),
+    contactLocal: Object.freeze({
+      position: Object.freeze({ x: r4(0.62), y: 0, z: 0 }),
+      yaw: r4(-Math.PI * 0.5),
+    }),
+    exitLocal: Object.freeze({
+      position: Object.freeze({ x: r4(0.92), y: 0, z: 0 }),
+      yaw: r4(-Math.PI * 0.5),
+    }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'water_trough_basin',
+      kind: 'water',
+      socket: 'sock_trough_water',
+      at: Object.freeze([0, r4(WATER_V * VOXEL_SIZE), 0]),
+    }),
+    Object.freeze({
+      id: 'control_drain_plug',
+      kind: 'control',
+      socket: 'sock_trough_drain_plug',
+      at: Object.freeze([r4((134 - CX) * VOXEL_SIZE), r4(20 * VOXEL_SIZE), 0]),
+    }),
+  ]),
+});
 
 export const fluidSources = Object.freeze([
   Object.freeze({
@@ -193,7 +258,7 @@ function measureOccupiedBounds(g) {
   return { minVX, minVY, minVZ, maxVX, maxVY, maxVZ };
 }
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'timber') {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
@@ -214,7 +279,7 @@ function buildRiverStonePad(g, cx, cz, rx, rz, h, P) {
         const nz = (z - cz) / ez;
         if (nx * nx + nz * nz <= 1.04) {
           const c = y === h ? P.riverStoneLight : (x + z) % 7 === 0 ? P.riverStoneDark : P.riverStoneMid;
-          g.set(x, y, z, c, 1);
+          g.set(x, y, z, c, 'stone');
         }
       }
     }
@@ -248,8 +313,14 @@ function buildCradleAssembly(g, xMid, P) {
   clampBox(g, xMid - 5, 11, 48, xMid + 5, 13, 50, P.oakPeg);
 }
 
-export function build(ctx = {}) {
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+export function build(idOrOpts = entryId, maybeOpts = {}) {
+  const isOptsObj = idOrOpts !== null && typeof idOrOpts === 'object';
+  const resolvedId = typeof idOrOpts === 'string' && idOrOpts ? idOrOpts : entryId;
+  const opts = isOptsObj ? idOrOpts : (maybeOpts && typeof maybeOpts === 'object' ? maybeOpts : {});
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, {
+    voxelSizeMeters: VOXEL_SIZE,
+    materialKeys: ['timber', 'stone', 'iron', 'foliage'],
+  });
 
   // Rich 24-color palette across weathered hewn oak, wet waterline oak, wrought iron, river stone, gravel, moss
   const P = {
@@ -298,7 +369,7 @@ export function build(ctx = {}) {
     [62, 54, 88, 59, 0, P.gravelLight],
   ];
   for (const [x0, z0, x1, z1, h, c] of gravelPatches) {
-    clampBox(g, x0, 0, z0, x1, h, z1, c);
+    clampBox(g, x0, 0, z0, x1, h, z1, c, 'stone');
   }
 
   // Scattered splash pebbles & mossy turf tufts around the trough perimeter
@@ -315,7 +386,7 @@ export function build(ctx = {}) {
     [5, 40, 9, 44, 1, P.riverStoneMid],
   ];
   for (const [x0, z0, x1, z1, h, c] of pebbles) {
-    clampBox(g, x0, 0, z0, x1, h, z1, c);
+    clampBox(g, x0, 0, z0, x1, h, z1, c, 'stone');
   }
 
   // Damp moss cushions near stone footings and drip zones
@@ -332,7 +403,7 @@ export function build(ctx = {}) {
     [54, 48, 60, 52, 1, P.lichenPale],
   ];
   for (const [x0, z0, x1, z1, h, c] of mossSpots) {
-    clampBox(g, x0, 0, z0, x1, h, z1, c);
+    clampBox(g, x0, 0, z0, x1, h, z1, c, 'foliage');
   }
 
   // ---------------------------------------------------------------------------
@@ -401,12 +472,12 @@ export function build(ctx = {}) {
   }
 
   // Subtle damp moss streaks clinging to lower exterior plank seams
-  clampBox(g, 48, 18, 11, 56, 22, 12, P.mossMid);
-  clampBox(g, 50, 23, 11, 54, 25, 12, P.mossBright);
-  clampBox(g, 88, 18, 50, 97, 23, 51, P.mossDeep);
-  clampBox(g, 90, 24, 50, 95, 26, 51, P.mossMid);
+  clampBox(g, 48, 18, 11, 56, 22, 12, P.mossMid, 'foliage');
+  clampBox(g, 50, 23, 11, 54, 25, 12, P.mossBright, 'foliage');
+  clampBox(g, 88, 18, 50, 97, 23, 51, P.mossDeep, 'foliage');
+  clampBox(g, 90, 24, 50, 95, 26, 51, P.mossMid, 'foliage');
   clampBox(g, 129, 19, 27, 133, 25, 35, P.oakWetDark);
-  clampBox(g, 132, 16, 29, 133, 19, 33, P.mossBright);
+  clampBox(g, 132, 16, 29, 133, 19, 33, P.mossBright, 'foliage');
 
   // Tapered oak drain bung plug on right end wall (x = 132..135, y = 19..22, z = 29..33)
   clampBox(g, 132, 19, 29, 134, 22, 33, P.oakEndGrain);
@@ -419,17 +490,17 @@ export function build(ctx = {}) {
   for (const by of ironBandsY) {
     // 4 L-shaped wrought-iron corner straps wrapping corners
     // Front-left
-    clampBox(g, 13, by, 11, 24, by + 2, 12, P.ironDark, 'forged_metal');
-    clampBox(g, 13, by, 11, 14, by + 2, 22, P.ironDark, 'forged_metal');
+    clampBox(g, 13, by, 11, 24, by + 2, 12, P.ironDark, 'iron');
+    clampBox(g, 13, by, 11, 14, by + 2, 22, P.ironDark, 'iron');
     // Rear-left
-    clampBox(g, 13, by, 50, 24, by + 2, 51, P.ironDark, 'forged_metal');
-    clampBox(g, 13, by, 40, 14, by + 2, 51, P.ironDark, 'forged_metal');
+    clampBox(g, 13, by, 50, 24, by + 2, 51, P.ironDark, 'iron');
+    clampBox(g, 13, by, 40, 14, by + 2, 51, P.ironDark, 'iron');
     // Front-right
-    clampBox(g, 122, by, 11, 133, by + 2, 12, P.ironDark, 'forged_metal');
-    clampBox(g, 132, by, 11, 133, by + 2, 22, P.ironDark, 'forged_metal');
+    clampBox(g, 122, by, 11, 133, by + 2, 12, P.ironDark, 'iron');
+    clampBox(g, 132, by, 11, 133, by + 2, 22, P.ironDark, 'iron');
     // Rear-right
-    clampBox(g, 122, by, 50, 133, by + 2, 51, P.ironDark, 'forged_metal');
-    clampBox(g, 132, by, 40, 133, by + 2, 51, P.ironDark, 'forged_metal');
+    clampBox(g, 122, by, 50, 133, by + 2, 51, P.ironDark, 'iron');
+    clampBox(g, 132, by, 40, 133, by + 2, 51, P.ironDark, 'iron');
 
     // Raised iron rivets & slight rust accents along each strap
     const rivetPts = [
@@ -439,18 +510,18 @@ export function build(ctx = {}) {
       [124, by + 1, 51], [129, by + 1, 51], [133, by + 1, 45], [133, by + 1, 41],
     ];
     for (const [rx, ry, rz] of rivetPts) {
-      g.set(rx, ry, rz, P.ironHighlight, 'forged_metal');
+      g.set(rx, ry, rz, P.ironHighlight, 'iron');
     }
   }
 
   // Two wrought-iron under-belly tie-bands wrapping trough at x = 58..60 and x = 86..88
   for (const bx of [58, 86]) {
-    clampBox(g, bx, 13, 12, bx + 2, 14, 50, P.ironMid, 'forged_metal');
-    clampBox(g, bx, 14, 11, bx + 2, 42, 12, P.ironMid, 'forged_metal');
-    clampBox(g, bx, 14, 50, bx + 2, 42, 51, P.ironMid, 'forged_metal');
+    clampBox(g, bx, 13, 12, bx + 2, 14, 50, P.ironMid, 'iron');
+    clampBox(g, bx, 14, 11, bx + 2, 42, 12, P.ironMid, 'iron');
+    clampBox(g, bx, 14, 50, bx + 2, 42, 51, P.ironMid, 'iron');
     // Bolt heads on top of tie-bands
-    clampBox(g, bx, 40, 11, bx + 2, 41, 11, P.ironRust, 'forged_metal');
-    clampBox(g, bx, 40, 51, bx + 2, 41, 51, P.ironRust, 'forged_metal');
+    clampBox(g, bx, 40, 11, bx + 2, 41, 11, P.ironRust, 'iron');
+    clampBox(g, bx, 40, 51, bx + 2, 41, 51, P.ironRust, 'iron');
   }
 
   // ---------------------------------------------------------------------------
@@ -464,17 +535,17 @@ export function build(ctx = {}) {
   clampBox(g, 5, 55, CZ - 2, 8, 56, CZ + 2, P.oakWeathered);
 
   // Iron clamping collars holding the supply pipe to the post
-  clampBox(g, 3, 20, CZ - 4, 11, 22, CZ + 4, P.ironMid, 'forged_metal');
-  clampBox(g, 3, 44, CZ - 4, 11, 46, CZ + 4, P.ironMid, 'forged_metal');
+  clampBox(g, 3, 20, CZ - 4, 11, 22, CZ + 4, P.ironMid, 'iron');
+  clampBox(g, 3, 44, CZ - 4, 11, 46, CZ + 4, P.ironMid, 'iron');
 
   // Forged-iron vertical supply riser & gooseneck spout arching over left rim
-  clampBox(g, 9, 1, CZ - 2, 12, 59, CZ + 2, P.ironDark, 'forged_metal');
-  clampBox(g, 10, 58, CZ - 2, 22, 61, CZ + 2, P.ironMid, 'forged_metal');
+  clampBox(g, 9, 1, CZ - 2, 12, 59, CZ + 2, P.ironDark, 'iron');
+  clampBox(g, 10, 58, CZ - 2, 22, 61, CZ + 2, P.ironMid, 'iron');
   // Spout downturned nozzle lip over the left valve bay (x = 19..23, y = 51..58)
-  clampBox(g, 19, 52, CZ - 2, 23, 59, CZ + 2, P.ironDark, 'forged_metal');
-  clampBox(g, 20, 51, CZ - 1, 22, 52, CZ + 1, P.ironHighlight, 'forged_metal');
+  clampBox(g, 19, 52, CZ - 2, 23, 59, CZ + 2, P.ironDark, 'iron');
+  clampBox(g, 20, 51, CZ - 1, 22, 52, CZ + 1, P.ironHighlight, 'iron');
   // Rust collar at valve pivot
-  clampBox(g, 15, 57, CZ - 2, 18, 60, CZ + 2, P.ironRust, 'forged_metal');
+  clampBox(g, 15, 57, CZ - 2, 18, 60, CZ + 2, P.ironRust, 'iron');
 
   // Wooden ball-float valve inside left valve bay (x = 22..28, y = 35..41, z = 28..34)
   // Forged-iron float arm linking spout valve pivot down to wooden ball-float
@@ -488,7 +559,7 @@ export function build(ctx = {}) {
     ],
     P.ironHighlight,
     0,
-    'forged_metal',
+    'iron',
   );
 
   // Carved wooden ball-float resting right on the waterline (WATER_V = 38)
@@ -501,13 +572,13 @@ export function build(ctx = {}) {
         const d2 = (x - floatCx) ** 2 + (y - floatCy) ** 2 + (z - floatCz) ** 2;
         if (d2 <= 10.5) {
           const isBand = Math.abs(y - floatCy) <= 0;
-          g.set(x, y, z, isBand ? P.oakFloatBand : P.oakFloat, 1);
+          g.set(x, y, z, isBand ? P.oakFloatBand : P.oakFloat, 'timber');
         }
       }
     }
   }
   // Iron eye-ring atop wooden float ball
-  g.set(floatCx, floatCy + 4, floatCz, P.ironMid, 'forged_metal');
+  g.set(floatCx, floatCy + 4, floatCz, P.ironMid, 'iron');
 
   // Protective slatted oak float-guard baffle at x = 30..31 separating valve bay from drinking basin
   // Side cleats + horizontal guard rails with open water-pass slots
@@ -521,19 +592,26 @@ export function build(ctx = {}) {
   // 6. Finalize dry watertight timber trough shell with pure fluidContainers & fluidSources
   // ---------------------------------------------------------------------------
   measureOccupiedBounds(g);
-  const handle = finish(entryId, g, ctx, {
+  opts?.inspectGrid?.(g, 'root');
+  const handle = finish(resolvedId, g, { ...opts, lodLevel: opts.lodLevel ?? opts.lod ?? 0 }, {
     spec,
     facadePlan,
     interiorMeta,
     fluidContainers,
     fluidSources,
+    interactionSockets,
+    atomicSpec,
     kineticParts: [],
     groundOffsetY: 0,
   });
   handle.fluidContainers = fluidContainers;
   handle.fluidSources = fluidSources;
+  handle.interactionSockets = interactionSockets;
+  handle.atomicSpec = atomicSpec;
   return handle;
 }
+
+export const buildVisual = build;
 
 export default {
   entryId,
@@ -542,5 +620,8 @@ export default {
   interiorMeta,
   fluidContainers,
   fluidSources,
+  interactionSockets,
+  atomicSpec,
   build,
+  buildVisual,
 };

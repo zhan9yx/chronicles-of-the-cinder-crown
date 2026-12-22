@@ -13,7 +13,8 @@
  *   0.028–0.032m ripple amplitude, and dual 3D cascade flows for unmistakable t=0/1.4s/2.8s motion).
  */
 
-import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
+import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c10_alp_frozen_cascade_brook_rock';
 
@@ -135,7 +136,7 @@ function coarsePaint(kind, base, step = 4) {
  * with horizontal fracture steps and subtle surface roughness (never rectangular slabs).
  */
 function rockMass(g, cx, cy, cz, rx, ry, rz, brush, opts = {}) {
-  const { tiltX = 0, tiltZ = 0, flatBottom = false, seed = 1, mat = 'matte_voxel' } = opts;
+  const { tiltX = 0, tiltZ = 0, flatBottom = false, seed = 1, mat = 'stone' } = opts;
   const x0 = Math.max(2, Math.floor(cx - rx - 3));
   const x1 = Math.min(g.dimX - 3, Math.ceil(cx + rx + 3));
   const y0 = Math.max(0, Math.floor(cy - ry - 2));
@@ -222,7 +223,7 @@ function groundRockSkirt(g, pal) {
       if (hasLowRock) {
         for (let y = 0; y <= 3; y += 1) {
           if (!g.get(x, y, z)) {
-            g.set(x, y, z, pal.graniteBase(x, y, z), 'matte_voxel');
+            g.set(x, y, z, pal.graniteBase(x, y, z), 'stone');
           }
         }
       }
@@ -256,6 +257,17 @@ function measureOccupiedBounds(g) {
 
 // Blueprint 402B: pure-data dry closed-shell fluid container sidecar
 export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'main_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityLiters: 180,
+    rimHeightM: 0.65,
+    innerBounds: Object.freeze({
+      min: Object.freeze([-0.6, 0.1, -0.25]),
+      max: Object.freeze([0.6, 0.6, 0.25]),
+    }),
+  }),
   Object.freeze({
     id: "upper_ledge_trickle_channel",
     closedShell: true,
@@ -341,6 +353,60 @@ export const fluidContainers = Object.freeze([
     ]),
   }),
 ]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_brook_water',
+    role: 'water_basin',
+    approachLocal: Object.freeze({
+      position: Object.freeze({ x: 0, y: 0, z: r4(0.66) }),
+      yaw: r4(Math.PI),
+    }),
+    contactLocal: Object.freeze({
+      position: Object.freeze({ x: 0, y: 0, z: r4(0.38) }),
+      yaw: r4(Math.PI),
+    }),
+    exitLocal: Object.freeze({
+      position: Object.freeze({ x: 0, y: 0, z: r4(0.72) }),
+      yaw: r4(Math.PI),
+    }),
+  }),
+  Object.freeze({
+    id: 'sock_brook_resource',
+    role: 'alpine_resource_gather',
+    approachLocal: Object.freeze({
+      position: Object.freeze({ x: r4(0.66), y: 0, z: 0 }),
+      yaw: r4(-Math.PI * 0.5),
+    }),
+    contactLocal: Object.freeze({
+      position: Object.freeze({ x: r4(0.38), y: 0, z: 0 }),
+      yaw: r4(-Math.PI * 0.5),
+    }),
+    exitLocal: Object.freeze({
+      position: Object.freeze({ x: r4(0.72), y: 0, z: 0 }),
+      yaw: r4(-Math.PI * 0.5),
+    }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'water_brook_basin',
+      kind: 'water',
+      socket: 'sock_brook_water',
+      at: Object.freeze([0, r4(WATER_VY * VOXEL_SIZE), r4((71 - NOMINAL_CZ) * VOXEL_SIZE)]),
+    }),
+    Object.freeze({
+      id: 'resource_alpine_ice_moss',
+      kind: 'resource',
+      socket: 'sock_brook_resource',
+      at: Object.freeze([r4((82 - NOMINAL_CX) * VOXEL_SIZE), r4(32 * VOXEL_SIZE), r4((50 - NOMINAL_CZ) * VOXEL_SIZE)]),
+    }),
+  ]),
+});
+
 export const fluidSources = Object.freeze([
   Object.freeze({
     id: "upper_ledge_trickle_channel_source",
@@ -360,11 +426,16 @@ export const fluidSources = Object.freeze([
   }),
 ]);
 
-function _buildDryRaw(idOrCtx = {}, maybeCtx) {
-  const ctx = (typeof idOrCtx === 'string' ? maybeCtx : idOrCtx) || {};
+function _buildDryRaw(idOrOpts = entryId, maybeOpts = {}) {
+  const isOptsObj = idOrOpts !== null && typeof idOrOpts === 'object';
+  const resolvedId = typeof idOrOpts === 'string' && idOrOpts ? idOrOpts : entryId;
+  const ctx = isOptsObj ? idOrOpts : (maybeOpts && typeof maybeOpts === 'object' ? maybeOpts : {});
   const isLod1 = (ctx.lodLevel ?? ctx.lod ?? 0) >= 1;
   const finishCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, {
+    voxelSizeMeters: VOXEL_SIZE,
+    materialKeys: ['stone', 'ice_crystal', 'snow', 'foliage'],
+  });
 
   const P = {
     graniteDeep: coarsePaint('ashlar', 0x3b4148, 8),
@@ -382,8 +453,8 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
     snowRime: 0xd9e8f5,
     snowShadow: 0xb9d1e6,
     icicleTip: 0xe3f7ff,
-    icicleCore: 0x9fd8f2,
-    icicleDeep: 0x6db5da,
+    icicleCore: 0xdce8f0,
+    icicleDeep: 0xbccbd8,
 
     mossDark: 0x2f4d31,
     mossMid: 0x4a6e3e,
@@ -428,7 +499,7 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
     const halfW = Math.round(16 + t * 4);
     for (let x = 58 - halfW; x <= 58 + halfW; x += 1) {
       const col = (Math.floor(x / 4) + Math.floor(y / 4)) % 3 === 0 ? P.wetSheen(x, y, zFront) : P.wetSlate(x, y, zFront);
-      g.box(x, y, zFront - 3, x, y, zFront, col, 'matte_voxel');
+      g.box(x, y, zFront - 3, x, y, zFront, col, 'stone');
     }
   }
 
@@ -466,8 +537,8 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
     for (let x = 44; x <= 72; x += 1) {
       const dist = Math.abs(x - 58);
       if (dist <= 13 + (z > 44 ? 1 : 0)) {
-        g.set(x, fy, z, P.wetSlate(x, fy, z), 'matte_voxel');
-        g.set(x, fy - 1, z, P.graniteDeep(x, fy - 1, z), 'matte_voxel');
+        g.set(x, fy, z, P.wetSlate(x, fy, z), 'stone');
+        g.set(x, fy - 1, z, P.graniteDeep(x, fy - 1, z), 'stone');
       }
     }
   }
@@ -481,7 +552,7 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
   g.clearBox(54, 17, 84, 66, 26, 96);
   for (let z = 85; z <= 93; z += 1) {
     for (let x = 54; x <= 66; x += 1) {
-      g.set(x, 16, z, P.wetSlate(x, 16, z), 'matte_voxel');
+      g.set(x, 16, z, P.wetSlate(x, 16, z), 'stone');
     }
   }
 
@@ -491,7 +562,7 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
       const dx = (x - 56) / 33;
       const dz = (z - 71) / 18;
       if (dx * dx + dz * dz <= 1.05 && !g.get(x, FLOOR_VY, z)) {
-        g.set(x, FLOOR_VY - 1, z, P.basinBed(x, FLOOR_VY - 1, z), 'matte_voxel');
+        g.set(x, FLOOR_VY - 1, z, P.basinBed(x, FLOOR_VY - 1, z), 'stone');
       }
     }
   }
@@ -504,7 +575,7 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
     [80, 67, 2.6, P.pebbleWarm],
   ];
   for (const [px, pz, pr, col] of cobbles) {
-    g.ellipsoid(px, FLOOR_VY, pz, pr, 1.5, pr * 0.85, col, 'matte_voxel');
+    g.ellipsoid(px, FLOOR_VY, pz, pr, 1.5, pr * 0.85, col, 'stone');
   }
 
   // =========================================================================
@@ -550,7 +621,7 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
                 ? P.snowBright
                 : P.snowRime
               : P.snowShadow;
-          g.set(x, sy, z, col, 'matte_voxel');
+          g.set(x, sy, z, col, 'snow');
         }
       } else if (topY >= 16 && topY <= 44 && driftNoise < -0.15) {
         // Meltwater-fed alpine wet moss & golden-sage crustose lichen on exposed damp ledges
@@ -564,7 +635,7 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
             : driftNoise < -0.45
               ? P.mossBright
               : P.mossMid;
-        g.set(x, topY, z, mCol, 'matte_voxel');
+        g.set(x, topY, z, mCol, 'foliage');
       }
     }
   }
@@ -580,7 +651,7 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
     [84, 18, 86, 4, 2.5, 4, P.mossMid],
   ];
   for (const [mx, my, mz, rx, ry, rz, col] of mossPatches) {
-    g.ellipsoid(mx, my, mz, rx, ry, rz, col, 'matte_voxel');
+    g.ellipsoid(mx, my, mz, rx, ry, rz, col, 'foliage');
   }
 
   // Asymmetric crystalline icicle curtains hanging from the NW overhang & sparser NE lip
@@ -622,33 +693,47 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
 
   // Sanity-check occupied bounds (for metadata alignment)
   measureOccupiedBounds(g);
+  ctx?.inspectGrid?.(g, 'root');
 
-  return finish(entryId, g, finishCtx, {
+  return finish(resolvedId, g, finishCtx, {
     spec,
     facadePlan,
     interiorMeta,
     kineticParts,
+    fluidContainers,
+    fluidSources,
+    interactionSockets,
+    atomicSpec,
     groundOffsetY: 0,
   });
 }
 
-export default Object.freeze({
-  entryId,
-  facadePlan,
-  interiorMeta,
-  kineticParts,
-  spec,
-  build,
-});
-
-export function build(...args) {
-  const h = _buildDryRaw(...args);
+export function build(idOrOpts = entryId, maybeOpts = {}) {
+  const h = _buildDryRaw(idOrOpts, maybeOpts);
   if (h && typeof h === 'object') {
     h.fluidContainers = fluidContainers;
     h.fluidSources = fluidSources;
+    h.interactionSockets = interactionSockets;
+    h.atomicSpec = atomicSpec;
     if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
       h.interiorMeta.fluidContainers = fluidContainers;
     }
   }
   return h;
 }
+
+export const buildVisual = build;
+
+export default Object.freeze({
+  entryId,
+  facadePlan,
+  interiorMeta,
+  kineticParts,
+  fluidContainers,
+  fluidSources,
+  interactionSockets,
+  atomicSpec,
+  spec,
+  build,
+  buildVisual,
+});

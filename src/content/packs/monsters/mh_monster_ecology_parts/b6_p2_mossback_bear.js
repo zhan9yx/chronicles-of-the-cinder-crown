@@ -31,8 +31,42 @@ import { IsekaiMonsterEcologyArchetypeBase } from '../../../../registry/Polymorp
 import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
 
 export const ASSET_ID = 'c6_mhe_part_mossback_bear';
+export const entryId = ASSET_ID;
 export const PACK_ID = 'pack_c6_mh_monster_ecology_parts';
 const VOXEL_SIZE_M = 0.02;
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'bear_trophy_resource',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.95, y: 0, z: 0.1 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.36, y: 0.96, z: 0.1 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.95, y: 0, z: 0.1 }) }),
+  }),
+  Object.freeze({
+    id: 'bear_clue_inspect',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 1.55 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.92, z: 1.02 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 1.55 }) }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'bear_trophy_resource',
+      kind: 'resource',
+      socket: 'bear_trophy_resource',
+      at: Object.freeze([0.36, 0.96, 0.1]),
+    }),
+    Object.freeze({
+      id: 'bear_clue_inspect',
+      kind: 'clue',
+      socket: 'bear_clue_inspect',
+      at: Object.freeze([0, 0.92, 1.02]),
+    }),
+  ]),
+});
 
 function hash3(x, y, z) {
   let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
@@ -303,7 +337,39 @@ function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
   }
 }
 
-export function buildVisual(ctx = {}) {
+const ROCK_PAL_SET = new Set([PAL.rockDark, PAL.rockMid, PAL.rockLight, PAL.rockCrag]);
+const MOSS_PAL_SET = new Set([PAL.mossDeep, PAL.mossMid, PAL.mossBright, PAL.lichen]);
+const CLAW_PAL_SET = new Set([PAL.clawBase, PAL.clawMid, PAL.clawTip]);
+
+function applySemanticBearMaterials(g) {
+  if (!g || !Array.isArray(g.materialKeys) || !g.cells) return;
+  if (g.materialKeys[0]?.startsWith('matte_')) {
+    const oldKey = g.materialKeys[0];
+    g.materialKeys[0] = 'fur';
+    g._matIndexByKey?.delete(oldKey);
+    g._matIndexByKey?.set('fur', 1);
+  }
+  const resolve = (key) => (typeof g._resolveMatId === 'function' ? g._resolveMatId(key) : 1);
+  const cells = g.cells;
+  for (let i = 0; i < cells.length; i += 1) {
+    const v = cells[i];
+    if (!v) continue;
+    const matId = (v >>> 24) & 0xff;
+    if (matId !== 1) continue;
+    const rgb = v & 0xffffff;
+    let nextMat = 1;
+    if (MOSS_PAL_SET.has(rgb)) nextMat = resolve('foliage');
+    else if (ROCK_PAL_SET.has(rgb)) nextMat = resolve('stone');
+    else if (CLAW_PAL_SET.has(rgb)) nextMat = resolve('scale');
+    else if (rgb === PAL.pawPad || rgb === PAL.nosePad) nextMat = resolve('leather');
+    if (nextMat !== matId) {
+      cells[i] = (((nextMat & 0xff) << 24) | rgb) >>> 0;
+    }
+  }
+}
+
+export function buildVisual(idOrCtx = {}, maybeCtx) {
+  const ctx = (typeof idOrCtx === 'string' ? maybeCtx : idOrCtx) || {};
   const jawHinge = [0, 42, 40];
   const mouth = oralSculpt(BEAR_SECTIONS, {
     hinge: jawHinge,
@@ -324,11 +390,27 @@ export function buildVisual(ctx = {}) {
     availableActions: ctx.availableActions ?? MOSSBACK_AVAILABLE_ACTIONS,
   });
 
+  const rawBone = rigHandle.bone.bind(rigHandle);
+  const semanticBone = (name, parent, origin, dims, anchor, sculpt) => {
+    if (!sculpt) return rawBone(name, parent, origin, dims, anchor);
+    return rawBone(name, parent, origin, dims, anchor, (g, ax, ay, az) => {
+      if (Array.isArray(g.materialKeys) && g.materialKeys[0]?.startsWith('matte_')) {
+        const oldKey = g.materialKeys[0];
+        g.materialKeys[0] = 'fur';
+        g._matIndexByKey?.delete(oldKey);
+        g._matIndexByKey?.set('fur', 1);
+      }
+      sculpt(g, ax, ay, az);
+      applySemanticBearMaterials(g);
+    });
+  };
+  rigHandle.bone = semanticBone;
+
   const part = sculptor(rigHandle);
   const partEye = (name, parent, pivot, lo, hi, fn) =>
     rigHandle.bone(name, parent, pivot, lo.map((n, i) => hi[i] - n + 1), pivot.map((v, i) => v - lo[i]), (g) => {
       const rawPart = sculptor({ bone: (_n, _p, _pv, _d, _lp, inner) => { if (typeof inner === 'function') inner(g); } });
-      const setMat = (x, y, z, col, mat = 1) => {
+      const setMat = (x, y, z, col, mat = 'fur') => {
         const c = typeof col === 'function' ? col(x, y, z) : col;
         const ix = Math.round(x) - lo[0];
         const iy = Math.round(y) - lo[1];
@@ -452,7 +534,7 @@ export function buildVisual(ctx = {}) {
         for (let ox = 5; ox <= 7; ox++) {
           for (let oy = 47; oy <= 50; oy++) {
             for (let oz = 48; oz <= 49; oz++) {
-              setMat(s * ox, oy, oz, PAL.eyeRim, 1);
+              setMat(s * ox, oy, oz, PAL.eyeRim, 'fur');
             }
           }
         }
@@ -628,11 +710,16 @@ export function buildVisual(ctx = {}) {
     );
   }
 
-  return rigHandle.complete();
+  const handle = rigHandle.complete();
+  if (handle && typeof handle === 'object') {
+    handle.interactionSockets = interactionSockets;
+    handle.atomicSpec = atomicSpec;
+  }
+  return handle;
 }
 
-export function build(ctx = {}) {
-  return buildVisual(ctx);
+export function build(idOrCtx = {}, maybeCtx) {
+  return buildVisual(idOrCtx, maybeCtx);
 }
 
 export function createInstance() {
@@ -680,6 +767,7 @@ export function createInstance() {
 
 export const ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
+  entryId,
   packId: PACK_ID,
   name: '苔背岩熊',
   nameEn: 'Mossback Boulder Bear',
@@ -694,9 +782,15 @@ export const ASSET_ENTRY = Object.freeze({
   eyeSockets: EYE_SOCKETS,
   motionProfile: MOSSBACK_MOTION_PROFILE,
   availableActions: MOSSBACK_AVAILABLE_ACTIONS,
+  interactionSockets,
+  atomicSpec,
   createInstance,
-  buildVisual(ctx = {}) {
-    const handle = buildVisual(ctx);
+  build(idOrCtx = {}, maybeCtx) {
+    return ASSET_ENTRY.buildVisual(idOrCtx, maybeCtx);
+  },
+  buildVisual(idOrCtx = {}, maybeCtx) {
+    const ctx = (typeof idOrCtx === 'string' ? maybeCtx : idOrCtx) || {};
+    const handle = buildVisual(idOrCtx, maybeCtx);
     if (ctx.scope?.onDispose) {
       const dispose = handle.dispose.bind(handle);
       const cancel = ctx.scope.onDispose(dispose);

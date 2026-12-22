@@ -11,9 +11,9 @@
  *  - Physical windPropulsion metadata + strict v1 atomicSpec + compileRoomKit-valid roomKit
  */
 
+import { VoxelCraftGrid } from '../../../../../core/VoxelCraftKernel.js';
 import {
   finish,
-  grid,
   paint,
   strand,
 } from '../../../../../core/VoxelV3SurfaceCraft.js';
@@ -333,8 +333,16 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
-export function build(id = entryId, ctx = {}) {
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+const CANONICAL_MATERIALS = Object.freeze(['timber', 'thatch', 'fabric']);
+
+export function build(idOrOpts = entryId, maybeOpts = {}) {
+  const isOptsObj = idOrOpts && typeof idOrOpts === 'object' && !Array.isArray(idOrOpts);
+  const id = isOptsObj ? (idOrOpts.entryId || idOrOpts.id || entryId) : (idOrOpts || entryId);
+  const ctx = isOptsObj ? idOrOpts : (maybeOpts && typeof maybeOpts === 'object' ? maybeOpts : {});
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, {
+    voxelSizeMeters: VS,
+    materialKeys: CANONICAL_MATERIALS,
+  });
   const cedarPlank = paint('timber', 0x9b6e44);
   const darkHull = paint('timber', 0x5c3e26);
   const bamboo = paint('timber', 0xb6955a);
@@ -351,33 +359,33 @@ export function build(id = entryId, ctx = {}) {
     const gunwaleY = 16 + sheer;
 
     // Flat river-skiff bottom & keel
-    g.box(CX - Math.max(1, halfBeam - 3), botY, z, CX + Math.max(1, halfBeam - 3), botY + 2, z, darkHull);
-    g.box(CX - 1, Math.max(0, botY - 1), z, CX + 1, botY + 1, z, darkHull);
+    g.box(CX - Math.max(1, halfBeam - 3), botY, z, CX + Math.max(1, halfBeam - 3), botY + 2, z, darkHull, 'timber');
+    g.box(CX - 1, Math.max(0, botY - 1), z, CX + 1, botY + 1, z, darkHull, 'timber');
 
     // Walkable planked deck (hollow bilge cavity underneath)
     if (z >= 14 && z <= 112) {
-      g.box(CX - Math.max(1, halfBeam - 2), DECK_Y - 1, z, CX + Math.max(1, halfBeam - 2), DECK_Y, z, cedarPlank);
+      g.box(CX - Math.max(1, halfBeam - 2), DECK_Y - 1, z, CX + Math.max(1, halfBeam - 2), DECK_Y, z, cedarPlank, 'timber');
     }
 
     // Lapstrake hull side strakes
     const lapOut = (z % 8 === 0) ? 1 : 0;
     const hb = Math.min(22, halfBeam + lapOut);
-    g.box(CX - hb, botY + 1, z, CX - Math.max(1, halfBeam - 2), gunwaleY, z, z % 12 < 2 ? darkHull : cedarPlank);
-    g.box(CX + Math.max(1, halfBeam - 2), botY + 1, z, CX + hb, gunwaleY, z, z % 12 < 2 ? darkHull : cedarPlank);
+    g.box(CX - hb, botY + 1, z, CX - Math.max(1, halfBeam - 2), gunwaleY, z, z % 12 < 2 ? darkHull : cedarPlank, 'timber');
+    g.box(CX + Math.max(1, halfBeam - 2), botY + 1, z, CX + hb, gunwaleY, z, z % 12 < 2 ? darkHull : cedarPlank, 'timber');
     // Gunwale cap rail
-    g.box(CX - hb, gunwaleY, z, CX - Math.max(1, halfBeam - 3), gunwaleY + 1, z, darkHull);
-    g.box(CX + Math.max(1, halfBeam - 3), gunwaleY, z, CX + hb, gunwaleY + 1, z, darkHull);
+    g.box(CX - hb, gunwaleY, z, CX - Math.max(1, halfBeam - 3), gunwaleY + 1, z, darkHull, 'timber');
+    g.box(CX + Math.max(1, halfBeam - 3), gunwaleY, z, CX + hb, gunwaleY + 1, z, darkHull, 'timber');
   }
 
   // Brass mooring cleats on bow port & starboard gunwales
-  g.box(CX - 17, 17, 108, CX - 14, 19, 112, brass);
-  g.box(CX + 14, 17, 108, CX + 17, 19, 112, brass);
+  g.box(CX - 17, 17, 108, CX - 14, 19, 112, brass, 'fabric');
+  g.box(CX + 14, 17, 108, CX + 17, 19, 112, brass, 'fabric');
 
   // 2. Interior passenger bench planks (port & starboard, hollow walk aisle down center)
   for (const bx of [CX - 16, CX + 10]) {
-    g.box(bx, DECK_Y + 4, 38, bx + 6, DECK_Y + 5, 86, cedarPlank);
+    g.box(bx, DECK_Y + 4, 38, bx + 6, DECK_Y + 5, 86, cedarPlank, 'timber');
     for (const lz of [40, 62, 84]) {
-      g.box(bx + 1, DECK_Y + 1, lz, bx + 5, DECK_Y + 4, lz + 2, darkHull);
+      g.box(bx + 1, DECK_Y + 1, lz, bx + 5, DECK_Y + 4, lz + 2, darkHull, 'timber');
     }
   }
 
@@ -392,19 +400,19 @@ export function build(id = entryId, ctx = {}) {
         hz,
       ]);
     }
-    strand(g, pts, bamboo, 0.9);
+    strand(g, pts, bamboo, 0.9, 'thatch');
   }
   // Bamboo ridge pole
-  g.box(CX - 1, 35, 36, CX + 1, 37, 92, bamboo);
+  g.box(CX - 1, 35, 36, CX + 1, 37, 92, bamboo, 'thatch');
 
   // 4. Forward timber mast & horizontal yard spar (sail cloth in clothParts)
-  g.box(CX - 1, DECK_Y, 104, CX + 1, 61, 107, darkHull);
-  g.box(CX - 18, 56, 104, CX + 18, 58, 106, bamboo);
-  g.box(CX - 2, 60, 104, CX + 2, 62, 107, brass);
+  g.box(CX - 1, DECK_Y, 104, CX + 1, 61, 107, darkHull, 'timber');
+  g.box(CX - 18, 56, 104, CX + 18, 58, 106, bamboo, 'thatch');
+  g.box(CX - 2, 60, 104, CX + 2, 62, 107, brass, 'fabric');
 
   // 5. Stern sculling sweep oar & forged iron pintle
-  g.box(CX - 2, 16, 16, CX + 2, 19, 20, ironDark);
-  strand(g, [[CX, 19, 18], [CX + 12, 8, 2]], bamboo, 0.8);
+  g.box(CX - 2, 16, 16, CX + 2, 19, 20, ironDark, 'fabric');
+  strand(g, [[CX, 19, 18], [CX + 12, 8, 2]], bamboo, 0.8, 'thatch');
 
   ctx.inspectGrid?.(g, 'root');
   const handle = finish(id, g, { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 }, {

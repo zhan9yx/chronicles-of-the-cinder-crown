@@ -2143,8 +2143,8 @@ function _upgradeAtFwEntry(entry, cfg) {
 }
 
 const _AT_FW_DELEGATES = Object.freeze({
-  c11_veh_inland_flatbottom_grainbarge: Object.freeze({ mod: _atFwMod0, vs: 0.032, span: Object.freeze([57, 46, 143]), bounds: Object.freeze({ min: Object.freeze({ x: -0.912, y: 0, z: -2.288 }), max: Object.freeze({ x: 0.912, y: 1.472, z: 2.288 }) }), oneArg: false }),
-  c11_veh_royal_ceremonial_skybarge: Object.freeze({ mod: _atFwMod1, vs: 0.03, span: Object.freeze([85, 81, 141]), bounds: Object.freeze({ min: Object.freeze({ x: -1.275, y: 0, z: -2.115 }), max: Object.freeze({ x: 1.275, y: 2.43, z: 2.115 }) }), oneArg: false }),
+  c11_veh_inland_flatbottom_grainbarge: Object.freeze({ mod: _atFwMod0, vs: 0.0625, span: Object.freeze([81, 191, 288]), bounds: Object.freeze({ min: Object.freeze({ x: -2.5313, y: 0, z: -9 }), max: Object.freeze({ x: 2.5313, y: 11.9375, z: 9 }) }), oneArg: false }),
+  c11_veh_royal_ceremonial_skybarge: Object.freeze({ mod: _atFwMod1, vs: 0.0625, span: Object.freeze([88, 95, 320]), bounds: Object.freeze({ min: Object.freeze({ x: -2.75, y: 0, z: -10 }), max: Object.freeze({ x: 2.75, y: 5.9375, z: 10 }) }), oneArg: false }),
 });
 
 

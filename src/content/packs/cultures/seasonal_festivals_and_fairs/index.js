@@ -57,6 +57,8 @@ import * as _p6aMod0 from './p6a_c8_fest_autumn_harvest_sheaf_altar.js';
 import * as _p6aMod1 from './p6a_c8_fest_spring_outing_swing.js';
 import * as _p6aMod2 from './p6a_c8_fest_winter_ice_glazed_pillar.js';
 import * as _p6aMod3 from './p6a_c8_fest_winter_sleigh_gift_mound.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c8_fest_winter_pine_wreath_arch.js';
+import * as _w8aMod1 from './standalone/w8_atomic_c8_fest_spring_blossom_parade_float.js';
 
 export const C8_FESTIVAL_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -483,6 +485,8 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c8_fest_spring_outing_swing: Object.freeze({ mod: _p6aMod1, vs: 0.03, span: Object.freeze([88, 84, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -1.245, y: 0, z: -0.765 }), max: Object.freeze({ x: 1.245, y: 2.37, z: 0.765 }) }) }),
   c8_fest_winter_ice_glazed_pillar: Object.freeze({ mod: _p6aMod2, vs: 0.025, span: Object.freeze([48, 96, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.4875, y: 0, z: -0.4875 }), max: Object.freeze({ x: 0.4875, y: 2.375, z: 0.4875 }) }) }),
   c8_fest_winter_sleigh_gift_mound: Object.freeze({ mod: _p6aMod3, vs: 0.025, span: Object.freeze([76, 52, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.8875, y: 0, z: -0.5625 }), max: Object.freeze({ x: 0.8875, y: 1.25, z: 0.5625 }) }) }),
+  c8_fest_winter_pine_wreath_arch: Object.freeze({ mod: _w8aMod0, vs: 0.02, span: Object.freeze([96, 120, 21]), bounds: Object.freeze({ min: Object.freeze({ x: -0.96, y: 0, z: -0.21 }), max: Object.freeze({ x: 0.96, y: 2.4, z: 0.21 }) }), interactionSockets: _w8aMod0.interactionSockets }),
+  c8_fest_spring_blossom_parade_float: Object.freeze({ mod: _w8aMod1, vs: 0.028, span: Object.freeze([61, 63, 38]), bounds: Object.freeze({ min: Object.freeze({ x: -0.854, y: 0, z: -0.532 }), max: Object.freeze({ x: 0.854, y: 1.764, z: 0.532 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

@@ -11,7 +11,7 @@
  * - Pure VoxelV3SurfaceCraft kernel imports via 3-level relative path
  */
 
-import * as THREE from 'three';
+import { copyVoxelGeometry } from '../../../core/asset_runtime/SpecialMaterialChannels.js';
 import { assembleMonument } from '../../../core/asset_runtime/MonumentalModularAssembler.js';
 import {
   drape,
@@ -804,11 +804,12 @@ function buildSlopedStonePlinth(g, x0, z0, x1, z1, grade, deckY, paver = townCob
 
 function voxelGridToMonumentGeometry(g) {
   const buf = g.meshWithBakedAO().buffers[0];
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(buf.positions), 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(buf.normals, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(buf.colors, 3));
-  geo.setIndex(new THREE.BufferAttribute(buf.indices, 1));
+  const geo = copyVoxelGeometry({
+    positions: new Float32Array(buf.positions),
+    normals: buf.normals,
+    colors: buf.colors,
+    indices: buf.indices,
+  });
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
   return geo;

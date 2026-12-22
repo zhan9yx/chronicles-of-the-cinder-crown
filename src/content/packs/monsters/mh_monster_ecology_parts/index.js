@@ -73,6 +73,8 @@ import * as _p6fMod0 from './p6f_c6_mhe_track_obsidian_boar.js';
 import * as _p6fMod1 from './p6f_c6_mhe_track_sandstone_boa.js';
 import * as _p6fMod2 from './p6f_c6_mhe_track_shadow_strigibear.js';
 import * as _p6fMod3 from './p6f_c6_mhe_track_whitefur_snow_ape.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c6_mhe_track_jadescale_waterbeast.js';
+import * as _w8aMod1 from './standalone/w8_atomic_c6_mhe_track_silversilk_spider.js';
 
 export { MH_MONSTER_SPECS, MH_PART_AND_TRACK_SPECS };
 
@@ -431,7 +433,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c6_mhe_mist_scythe_mantis: Object.freeze({ mod: _p2Mod11, creature: true, vs: 0.022, bounds: Object.freeze({ min: Object.freeze({ x: -0.495, y: 0.0, z: -0.847 }), max: Object.freeze({ x: 0.495, y: 1.342, z: 0.847 }) }) }),
   c6_mhe_mossback_bear: Object.freeze({ mod: _p2Mod12, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.496, y: 0.0, z: -1.072 }), max: Object.freeze({ x: 0.496, y: 1.408, z: 1.072 }) }) }),
   c6_mhe_obsidian_boar: Object.freeze({ mod: _p2Mod13, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.3045, y: 0.0, z: -0.9345 }), max: Object.freeze({ x: 0.3045, y: 1.092, z: 0.9345 }) }) }),
-  c6_mhe_part_mossback_bear: Object.freeze({ mod: _p2Mod14, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.45, y: 0.0, z: -1.05 }), max: Object.freeze({ x: 0.45, y: 1.4, z: 1.05 }) }) }),
+  c6_mhe_part_mossback_bear: Object.freeze({ mod: _p2Mod14, vs: 0.02, span: Object.freeze([45, 70, 105]), bounds: Object.freeze({ min: Object.freeze({ x: -0.45, y: 0.0, z: -1.05 }), max: Object.freeze({ x: 0.45, y: 1.4, z: 1.05 }) }) }),
   c6_mhe_prism_beetle: Object.freeze({ mod: _p2Mod15, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.845, y: 0.0, z: -1.001 }), max: Object.freeze({ x: 0.845, y: 1.222, z: 1.001 }) }) }),
   c6_mhe_redhorn_aurochs: Object.freeze({ mod: _p2Mod16, creature: true, vs: 0.025, bounds: Object.freeze({ min: Object.freeze({ x: -0.6375, y: 0.0, z: -0.95 }), max: Object.freeze({ x: 0.6375, y: 1.325, z: 0.95 }) }) }),
   c6_mhe_redscale_wyvern: Object.freeze({ mod: _p2Mod17, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.53, y: 0.0, z: -1.728 }), max: Object.freeze({ x: 1.53, y: 1.584, z: 1.728 }) }) }),
@@ -463,6 +465,8 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c6_mhe_track_sandstone_boa: Object.freeze({ mod: _p6fMod1, vs: 0.015, span: Object.freeze([62, 28, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.405, y: 0, z: -0.3 }), max: Object.freeze({ x: 0.405, y: 0.315, z: 0.3 }) }) }),
   c6_mhe_track_shadow_strigibear: Object.freeze({ mod: _p6fMod2, vs: 0.012, span: Object.freeze([58, 44, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.306, y: 0, z: -0.306 }), max: Object.freeze({ x: 0.306, y: 0.492, z: 0.306 }) }) }),
   c6_mhe_track_whitefur_snow_ape: Object.freeze({ mod: _p6fMod3, vs: 0.015, span: Object.freeze([56, 34, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3525, y: 0, z: -0.33 }), max: Object.freeze({ x: 0.3525, y: 0.42, z: 0.33 }) }) }),
+  c6_mhe_track_jadescale_waterbeast: Object.freeze({ mod: _w8aMod0, vs: 0.02, span: Object.freeze([67, 26, 67]), bounds: Object.freeze({ min: Object.freeze({ x: -0.67, y: 0, z: -0.67 }), max: Object.freeze({ x: 0.67, y: 0.52, z: 0.67 }) }) }),
+  c6_mhe_track_silversilk_spider: Object.freeze({ mod: _w8aMod1, vs: 0.02, span: Object.freeze([69, 47, 67]), bounds: Object.freeze({ min: Object.freeze({ x: -0.69, y: 0, z: -0.67 }), max: Object.freeze({ x: 0.69, y: 0.94, z: 0.67 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

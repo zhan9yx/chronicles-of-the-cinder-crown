@@ -51,6 +51,10 @@ import * as _w7bS2Mod14 from './standalone/w7_wonder_c10_cst_tidal_starfish_pool
 import * as _w7bS2Mod15 from './standalone/w7_wonder_c10_cst_wave_carved_seastack.js';
 import * as _w7bS2Mod16 from './standalone/w7_wonder_c10_cst_whitesand_conch_bank.js';
 import * as _w7bS2Mod17 from './standalone/w7_wonder_c10_cst_windbent_coastal_palm.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c10_cst_brine_timber_flume.js';
+import * as _w8aMod1 from './standalone/w8_atomic_c10_cst_dune_marram_tuft.js';
+import * as _w8aMod2 from './standalone/w8_atomic_c10_cst_saltbush_scrub_ledge.js';
+import * as _w8aMod3 from './standalone/w8_atomic_c10_cst_swaying_seareed_clump.js';
 const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
 const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
 
@@ -398,6 +402,10 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c10_cst_wave_carved_seastack: Object.freeze({ mod: _w7bS2Mod15, vs: 0.05, span: Object.freeze([57, 90, 53]), bounds: Object.freeze({ min: Object.freeze({ x: -1.425, y: 0, z: -1.325 }), max: Object.freeze({ x: 1.425, y: 4.5, z: 1.325 }) }) }),
   c10_cst_whitesand_conch_bank: Object.freeze({ mod: _w7bS2Mod16, vs: 0.05, span: Object.freeze([62, 22, 57]), bounds: Object.freeze({ min: Object.freeze({ x: -1.55, y: 0, z: -1.425 }), max: Object.freeze({ x: 1.55, y: 1.1, z: 1.425 }) }) }),
   c10_cst_windbent_coastal_palm: Object.freeze({ mod: _w7bS2Mod17, vs: 0.05, span: Object.freeze([73, 86, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -1.825, y: 0, z: -1.1 }), max: Object.freeze({ x: 1.825, y: 4.3, z: 1.1 }) }) }),
+  c10_cst_brine_timber_flume: Object.freeze({ mod: _w8aMod0, vs: 0.02, span: Object.freeze([97, 58, 30]), bounds: Object.freeze({ min: Object.freeze({ x: -0.97, y: 0, z: -0.3 }), max: Object.freeze({ x: 0.97, y: 1.16, z: 0.3 }) }) }),
+  c10_cst_dune_marram_tuft: Object.freeze({ mod: _w8aMod1, vs: 0.016, span: Object.freeze([53, 53, 51]), bounds: Object.freeze({ min: Object.freeze({ x: -0.424, y: 0, z: -0.408 }), max: Object.freeze({ x: 0.424, y: 0.848, z: 0.408 }) }) }),
+  c10_cst_saltbush_scrub_ledge: Object.freeze({ mod: _w8aMod2, vs: 0.018, span: Object.freeze([60, 57, 45]), bounds: Object.freeze({ min: Object.freeze({ x: -0.54, y: 0, z: -0.405 }), max: Object.freeze({ x: 0.54, y: 1.026, z: 0.405 }) }) }),
+  c10_cst_swaying_seareed_clump: Object.freeze({ mod: _w8aMod3, vs: 0.024, span: Object.freeze([43, 78, 37]), bounds: Object.freeze({ min: Object.freeze({ x: -0.516, y: 0, z: -0.444 }), max: Object.freeze({ x: 0.516, y: 1.872, z: 0.444 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

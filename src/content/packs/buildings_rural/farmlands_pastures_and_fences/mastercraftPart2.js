@@ -1691,6 +1691,12 @@ function _upgradeWthmEntry(entry, cfg) {
     mergedFm = Object.freeze(nextFm);
   }
   const hasAtomicV1 = _wthmIsAtomicV1(mod?.atomicSpec);
+  const resolvedSockets =
+    mergedFm?.interactionSockets ??
+    mod?.furnishingMeta?.interactionSockets ??
+    mod?.interactionSockets ??
+    null;
+  const hasFluidContainers = Array.isArray(mod?.fluidContainers);
   const out = {
     ...up,
     spec,
@@ -1702,10 +1708,12 @@ function _upgradeWthmEntry(entry, cfg) {
     ...(hasAtomicV1 ? { atomicSpec: mod.atomicSpec } : {}),
     ...(!hasAtomicV1 && mod?.atomicSpec ? { atomicMetadata: mod.atomicSpec } : {}),
     ...(mergedFm ? { furnishingMeta: mergedFm } : {}),
-    ...(mergedFm?.interactionSockets ? { interactionSockets: mergedFm.interactionSockets } : {}),
-    ...(cfg.waterLayout ? { waterLayout: cfg.waterLayout } : {}),
+    ...(resolvedSockets ? { interactionSockets: resolvedSockets } : {}),
+    ...(hasFluidContainers ? { fluidContainers: mod.fluidContainers } : {}),
+    ...(Array.isArray(mod?.fluidSources) ? { fluidSources: mod.fluidSources } : {}),
+    ...(cfg.waterLayout && !hasFluidContainers ? { waterLayout: cfg.waterLayout } : {}),
   };
-  if (cfg.waterLayout) delete out.waterFeatures;
+  if (cfg.waterLayout || hasFluidContainers) delete out.waterFeatures;
   return Object.freeze(out);
 }
 

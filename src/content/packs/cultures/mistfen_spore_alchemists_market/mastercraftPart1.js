@@ -2984,7 +2984,7 @@ function finalizeLaMistfenHandle(handle, mod, defaultVs = Mistfen_LA_VS, default
   return handle;
 }
 
-function laMistfenSpec(mod, span) {
+function laMistfenSpec(mod, span, forwardAtomic = false) {
   const rawSpec = mod?.spec || {};
   const vs = rawSpec.voxelSizeMeters ?? Mistfen_LA_VS;
   const gradeCells = rawSpec.grade ?? mod?.facadePlan?.grade ?? mod?.interiorMeta?.plan?.grade ?? 14;
@@ -3004,6 +3004,8 @@ function laMistfenSpec(mod, span) {
     spec,
     facadePlan,
     interiorMeta,
+    ...(forwardAtomic && mod?.atomicSpec && mod.atomicSpec.version === 1 ? { atomicSpec: mod.atomicSpec } : {}),
+    ...(forwardAtomic && Array.isArray(mod?.interactionSockets) && mod.interactionSockets.length ? { interactionSockets: mod.interactionSockets } : {}),
     build: (id = mod.entryId, ctx = {}) => finalizeLaMistfenHandle(mod.build(id, ctx), mod, vs, gradeCells),
   });
 }
@@ -3125,6 +3127,8 @@ function buildLaMistfenSpatial(entry, cfg) {
       spec: cfg.spec,
       facadePlan: cfg.facadePlan,
       interiorMeta: cfg.interiorMeta,
+      ...(cfg.atomicSpec ? { atomicSpec: cfg.atomicSpec } : {}),
+      ...(cfg.interactionSockets ? { interactionSockets: cfg.interactionSockets } : {}),
       ...(cfg.spec.waterBasin ? { waterBasin: cfg.spec.waterBasin } : {}),
     },
   };
@@ -3170,7 +3174,7 @@ function mergeMistfenAtSockets(rawSockets, modSockets) {
 }
 
 export const MISTFEN_MARKET_V3_SPECS = Object.freeze({
-  c4_mf_bld_floating_bamboo_herb_bazaar: laMistfenSpec(la34FloatingBambooHerbBazaar, [211, 141, 148]),
+  c4_mf_bld_floating_bamboo_herb_bazaar: laMistfenSpec(la34FloatingBambooHerbBazaar, [211, 141, 148], true),
   c4_mf_prem_alembic_elixir_apothecarion: laMistfenSpec(la34AlembicElixirApothecarion, [137, 170, 125]),
   c4_mf_furn_hundred_herb_drawer_cabinet: {
     build: buildHundredHerbDrawerCabinetV3,

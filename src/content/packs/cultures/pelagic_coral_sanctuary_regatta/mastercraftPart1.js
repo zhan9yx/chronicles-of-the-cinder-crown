@@ -2234,6 +2234,8 @@ function laPelagicSpec(mod, span) {
     spec,
     facadePlan,
     interiorMeta,
+    ...(mod?.atomicSpec && mod.atomicSpec.version === 1 ? { atomicSpec: mod.atomicSpec } : {}),
+    ...(Array.isArray(mod?.interactionSockets) && mod.interactionSockets.length ? { interactionSockets: mod.interactionSockets } : {}),
     build: (id = mod.entryId, ctx = {}) => finalizeLaPelagicHandle(mod.build(id, ctx), mod, vs, gradeCells),
   });
 }
@@ -2355,6 +2357,8 @@ function buildLaPelagicSpatial(entry, cfg) {
       spec: cfg.spec,
       facadePlan: cfg.facadePlan,
       interiorMeta: cfg.interiorMeta,
+      ...(cfg.atomicSpec ? { atomicSpec: cfg.atomicSpec } : {}),
+      ...(cfg.interactionSockets ? { interactionSockets: cfg.interactionSockets } : {}),
       ...(cfg.spec.waterBasin ? { waterBasin: cfg.spec.waterBasin } : {}),
     },
   };

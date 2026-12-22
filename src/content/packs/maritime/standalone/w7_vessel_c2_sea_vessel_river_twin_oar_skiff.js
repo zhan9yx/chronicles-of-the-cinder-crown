@@ -11,9 +11,9 @@
  *  - Physical windPropulsion + strict v1 atomicSpec + compileRoomKit-valid roomKit
  */
 
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 import {
   finish,
-  grid,
   paint,
   strand,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -157,8 +157,14 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
-export function build(id = entryId, ctx = {}) {
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+export function build(idOrOpts = entryId, maybeOpts = {}) {
+  const isOptsObj = idOrOpts !== null && typeof idOrOpts === 'object';
+  const resolvedId = typeof idOrOpts === 'string' && idOrOpts ? idOrOpts : entryId;
+  const opts = isOptsObj ? idOrOpts : (maybeOpts && typeof maybeOpts === 'object' ? maybeOpts : {});
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, {
+    voxelSizeMeters: VS,
+    materialKeys: ['timber', 'iron', 'fabric'],
+  });
   const cedar = paint('timber', 0xa67848);
   const oakDark = paint('timber', 0x5c3e24);
   const ashOar = paint('timber', 0xbe9a68);
@@ -173,40 +179,40 @@ export function build(id = entryId, ctx = {}) {
     const botY = Math.max(0, Math.round(Math.pow(2 * t - 1, 2) * 4));
     const gunwaleY = 16 + sheer;
 
-    g.box(CX - Math.max(1, halfBeam - 3), botY, z, CX + Math.max(1, halfBeam - 3), botY + 2, z, oakDark);
+    g.box(CX - Math.max(1, halfBeam - 3), botY, z, CX + Math.max(1, halfBeam - 3), botY + 2, z, oakDark, 'timber');
     if (z >= 14 && z <= 112) {
-      g.box(CX - Math.max(1, halfBeam - 2), DECK_Y - 1, z, CX + Math.max(1, halfBeam - 2), DECK_Y, z, cedar);
+      g.box(CX - Math.max(1, halfBeam - 2), DECK_Y - 1, z, CX + Math.max(1, halfBeam - 2), DECK_Y, z, cedar, 'timber');
     }
     const lap = (z % 8 === 0) ? 1 : 0;
     const hb = Math.min(22, halfBeam + lap);
-    g.box(CX - hb, botY + 1, z, CX - Math.max(1, halfBeam - 2), gunwaleY, z, z % 12 < 2 ? oakDark : cedar);
-    g.box(CX + Math.max(1, halfBeam - 2), botY + 1, z, CX + hb, gunwaleY, z, z % 12 < 2 ? oakDark : cedar);
-    g.box(CX - hb, gunwaleY, z, CX - Math.max(1, halfBeam - 3), gunwaleY + 1, z, oakDark);
-    g.box(CX + Math.max(1, halfBeam - 3), gunwaleY, z, CX + hb, gunwaleY + 1, z, oakDark);
+    g.box(CX - hb, botY + 1, z, CX - Math.max(1, halfBeam - 2), gunwaleY, z, z % 12 < 2 ? oakDark : cedar, 'timber');
+    g.box(CX + Math.max(1, halfBeam - 2), botY + 1, z, CX + hb, gunwaleY, z, z % 12 < 2 ? oakDark : cedar, 'timber');
+    g.box(CX - hb, gunwaleY, z, CX - Math.max(1, halfBeam - 3), gunwaleY + 1, z, oakDark, 'timber');
+    g.box(CX + Math.max(1, halfBeam - 3), gunwaleY, z, CX + hb, gunwaleY + 1, z, oakDark, 'timber');
   }
 
   // Rowing thwarts
   for (const tz of [38, 62, 82]) {
-    g.box(CX - 16, DECK_Y + 4, tz, CX + 16, DECK_Y + 5, tz + 5, cedar);
+    g.box(CX - 16, DECK_Y + 4, tz, CX + 16, DECK_Y + 5, tz + 5, cedar, 'timber');
   }
   // Twin iron oarlocks & resting wooden oars
   for (const side of [-1, 1]) {
     const ox = CX + side * 21;
-    g.box(ox - 1, 16, 61, ox + 1, 19, 63, ironDark);
-    strand(g, [[ox, 18, 62], [CX + side * 6, 15, 42]], ashOar, 0.7);
+    g.box(ox - 1, 16, 61, ox + 1, 19, 63, ironDark, 'iron');
+    strand(g, [[ox, 18, 62], [CX + side * 6, 15, 42]], ashOar, 0.7, 'timber');
   }
   // Light mast & yard spar (XPBD lugsail in clothParts)
-  g.box(CX - 1, DECK_Y, 87, CX + 1, 59, 89, oakDark);
-  g.box(CX - 18, 54, 87, CX + 18, 56, 89, ashOar);
-  g.box(CX - 2, 58, 87, CX + 2, 60, 89, brass);
+  g.box(CX - 1, DECK_Y, 87, CX + 1, 59, 89, oakDark, 'timber');
+  g.box(CX - 18, 54, 87, CX + 18, 56, 89, ashOar, 'timber');
+  g.box(CX - 2, 58, 87, CX + 2, 60, 89, brass, 'iron');
   // Stern rudder & tiller
-  g.box(CX - 1, 4, 2, CX + 1, 16, 8, oakDark);
-  g.box(CX - 1, 15, 8, CX + 1, 17, 22, ashOar);
+  g.box(CX - 1, 4, 2, CX + 1, 16, 8, oakDark, 'timber');
+  g.box(CX - 1, 15, 8, CX + 1, 17, 22, ashOar, 'timber');
   // Bow mooring cleat
-  g.box(CX - 17, 17, 106, CX - 14, 19, 110, brass);
+  g.box(CX - 17, 17, 106, CX - 14, 19, 110, brass, 'iron');
 
-  ctx.inspectGrid?.(g, 'root');
-  const handle = finish(id, g, { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 }, {
+  opts?.inspectGrid?.(g, 'root');
+  const handle = finish(resolvedId, g, { ...opts, lodLevel: opts.lodLevel ?? opts.lod ?? 0 }, {
     spec, atomicSpec, interactionSockets, roomKit, fluidContainers, clothParts, riggingLines, windPropulsion, kineticParts, groundOffsetY: 0,
   });
   Object.assign(handle, { spec, atomicSpec, interactionSockets, roomKit, fluidContainers, clothParts, riggingLines, windPropulsion, kineticParts, groundOffsetY: 0 });

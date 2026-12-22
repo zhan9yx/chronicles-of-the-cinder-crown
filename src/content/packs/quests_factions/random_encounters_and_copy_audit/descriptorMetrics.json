@@ -4,7 +4,7 @@
   "rows": [
     {
       "id": "c6_enc_abandoned_watchtower",
-      "inputDigest": "0ad0c1cea6ffe894848c9fafc59a20a81e4cab9190f1933e54846eb73489524a",
+      "inputDigest": "84c4421e1bed30dd0ebf3366cdcf7eb6470597cfc14fda920e0e692fb052a012",
       "metrics": {
         "bounds": {
           "min": {
@@ -72,7 +72,7 @@
     },
     {
       "id": "c6_enc_bard_campfire",
-      "inputDigest": "d2772d1372d40a104f75185be425f7dbc240c53f695992f43915ea6e64da8efe",
+      "inputDigest": "095a2e62b51eda9db671c0964c873ae67d3946c6c526e3aed3fc8b22b8ed7ccb",
       "metrics": {
         "bounds": {
           "min": {
@@ -140,7 +140,7 @@
     },
     {
       "id": "c6_enc_black_market_fence",
-      "inputDigest": "db831f04be41b9defcd3a7ca996dfe3636aabeb94fe3e8c97329059a8d333038",
+      "inputDigest": "94b9b9c6f423a9dddb6548cb4e6e652d2a0ad31da998f4b7cc9dd186e05f1d5a",
       "metrics": {
         "bounds": {
           "min": {
@@ -192,7 +192,7 @@
     },
     {
       "id": "c6_enc_blight_fissure",
-      "inputDigest": "387f7b9620efb9e99d2f21fe99a095a20801deda121616bfaa0fe0312cd1146b",
+      "inputDigest": "a1df85c3e6f5132c228cbd9e31fd213688e70a4fc44eca00da4fa5abaaef3657",
       "metrics": {
         "bounds": {
           "min": {
@@ -260,7 +260,7 @@
     },
     {
       "id": "c6_enc_blighted_wheatfield",
-      "inputDigest": "d9107158065422d46ab812fa6e2d514d0033889242532d1b1803128703f4ab8d",
+      "inputDigest": "391080d181a02648b47d3a89a1cb9a2906864c2422f7e35bc0af4e395e7b4271",
       "metrics": {
         "bounds": {
           "min": {
@@ -312,7 +312,7 @@
     },
     {
       "id": "c6_enc_border_knight_patrol",
-      "inputDigest": "b34451bc02a94173eb74b2396dfa95899ff1b1da49b225d9bb65bc363e5a3660",
+      "inputDigest": "27b11e3aa34dd6eff54d1784a5d589221f8a992f9395f7ecb87eb1b04f1e91e3",
       "metrics": {
         "bounds": {
           "min": {
@@ -364,7 +364,7 @@
     },
     {
       "id": "c6_enc_bridge_toll_post",
-      "inputDigest": "9d4c31103f3f38d1c021663e76235ca50fa0754174715bdaf081f4c84efad3c8",
+      "inputDigest": "8276e511243c3ed53ecf540df57b9103dec3b055321a15eb5a101f18888008b1",
       "metrics": {
         "bounds": {
           "min": {
@@ -432,7 +432,7 @@
     },
     {
       "id": "c6_enc_broken_axle_wagon",
-      "inputDigest": "c29cf58553d928ee2442bb894847f8ad5ad3e5b0bf74258246a18e9c0b4ca5df",
+      "inputDigest": "1fbe1593c99fb1cb56abbf3e56211816f0d716a80ea3f7fb777b0eb6395d71ef",
       "metrics": {
         "bounds": {
           "min": {
@@ -500,7 +500,7 @@
     },
     {
       "id": "c6_enc_broken_horn_hunter",
-      "inputDigest": "8d62429bc9023b119fee56e74b7d1c8fcff7a8b5233f8d0fb81aa6b3ebbb7c67",
+      "inputDigest": "5a9b56f7cb9b2d6f443b1cc3daef8231ed84a2f8070af12671d42bdf4c90e5c4",
       "metrics": {
         "bounds": {
           "min": {
@@ -552,7 +552,7 @@
     },
     {
       "id": "c6_enc_clear_beast_den",
-      "inputDigest": "c39b8ccf5341a9e7d7e72de0e9aacd9e7c313134dda55f3b2047cba7a4b464d8",
+      "inputDigest": "3ead1b9ff8d8731da0d466c8505c06f862a9ed03c0d402932b3074c575ebbdcf",
       "metrics": {
         "bounds": {
           "min": {
@@ -620,7 +620,7 @@
     },
     {
       "id": "c6_enc_cliff_herb_picker",
-      "inputDigest": "0f8e0688c85d7e5842ae82153ca561a8bf73afe0242f2eb550d97bd465b05005",
+      "inputDigest": "80aa0362e57739cdb6f19beda7d9d50af64be838a0d2eb6e439ccb00a6c77b6f",
       "metrics": {
         "bounds": {
           "min": {
@@ -672,7 +672,7 @@
     },
     {
       "id": "c6_enc_collapsed_mine",
-      "inputDigest": "abab9f5f038b6fd4b38635c5551dd0ffe722a72c70b61646f48cc1d6183183dc",
+      "inputDigest": "cb27f6c6c45e8044a1a8717e2c7978b9cd1748572ebfe13300a40870b324ff0c",
       "metrics": {
         "bounds": {
           "min": {
@@ -740,7 +740,7 @@
     },
     {
       "id": "c6_enc_dice_peddler_mat",
-      "inputDigest": "ac720ea2a160eb48514e81627d43357267914b24ba9433d7b359f0d2bd7b07db",
+      "inputDigest": "3d91a9b8e5d6d70d600438de6fdee2fd207734788f592445e198b985509ecd30",
       "metrics": {
         "bounds": {
           "min": {
@@ -808,7 +808,7 @@
     },
     {
       "id": "c6_enc_drunken_mercenary",
-      "inputDigest": "d20f0e02a19089309fddc968399e78ea62b24797425c4b61cf5d2cf12f539a75",
+      "inputDigest": "4a2a3d3dcc59dfcbf1eaba2f6b4531105790e1a3b05a383150808a46b7c2211c",
       "metrics": {
         "bounds": {
           "min": {
@@ -860,7 +860,7 @@
     },
     {
       "id": "c6_enc_fog_guide_lantern",
-      "inputDigest": "f6a3e2f4955721c9085c9601f75075eb6314a45459ea3f31fd20283ca5e23d8c",
+      "inputDigest": "5f0ab648be3102dd883465613b2cb101e04b7dab44fbd023760895e21fb9794a",
       "metrics": {
         "bounds": {
           "min": {
@@ -928,7 +928,7 @@
     },
     {
       "id": "c6_enc_grain_thief_goblin",
-      "inputDigest": "c22cda5d17fbc1c8aa49fb5b3a71c81c39b0d81b3e651fe74d4425da49c3b2fb",
+      "inputDigest": "dde3aa7e501d59fe2b6bdc31c4e9c2a5c3c7e599403895be48359a5dec8c44fe",
       "metrics": {
         "bounds": {
           "min": {
@@ -980,7 +980,7 @@
     },
     {
       "id": "c6_enc_hotspring_macaques",
-      "inputDigest": "8546e7031e40f8bad68d1c4557600b0e5409b7c26eaf9ab50314e9592bf2a1d6",
+      "inputDigest": "0f97afa7b8e4989687ad2af59850321e7ec5db7355165d161b331ac5cd8aebaf",
       "metrics": {
         "bounds": {
           "min": {
@@ -1032,7 +1032,7 @@
     },
     {
       "id": "c6_enc_lightning_charred_tree",
-      "inputDigest": "9207350b304076925c56584b3bd12031208f7e1d7b7bb4d3c1dc56a93e71767f",
+      "inputDigest": "73bd4ad6186bc14a70f7d7c70faac34cad07e8d0be5df0855a0692747daa815b",
       "metrics": {
         "bounds": {
           "min": {
@@ -1100,7 +1100,7 @@
     },
     {
       "id": "c6_enc_lost_sheep_herder",
-      "inputDigest": "a4edb46128bd6a408f2d5dd1e2cba73abecaa5d1ecdee861bfb4e440e3391511",
+      "inputDigest": "233aae8e0ac332b42f5297a35fa54dca6ecd414a341fe434990ef31558519ea3",
       "metrics": {
         "bounds": {
           "min": {
@@ -1152,7 +1152,7 @@
     },
     {
       "id": "c6_enc_lost_wayfarer",
-      "inputDigest": "e27a167969a6167ef2648c4cdd175249588afee4abab14e74fc3ab47c1b4f837",
+      "inputDigest": "417d15e1de1865af1987f9243c114579321eca79e0a489d80c59dfab146f4735",
       "metrics": {
         "bounds": {
           "min": {
@@ -1204,7 +1204,7 @@
     },
     {
       "id": "c6_enc_midnight_wolf_pack",
-      "inputDigest": "42fe1b4f5f98c1f04bf8a0e04e5954714146e8d1f065f2705e58bc267459bf56",
+      "inputDigest": "33e03579b6da098c1d29c56f33de45b3f448b7a23d2cf2a44cd86aac192e0ffa",
       "metrics": {
         "bounds": {
           "min": {
@@ -1256,7 +1256,7 @@
     },
     {
       "id": "c6_enc_old_well_rumble",
-      "inputDigest": "e7599c7ae387f57e645f4ca5c5e2bbd5e569c0e6a37719afd4d6760cb7422c55",
+      "inputDigest": "31109a75ec94d28e116f5e0075097396890c00927118ba81d4af072768fff346",
       "metrics": {
         "bounds": {
           "min": {
@@ -1324,7 +1324,7 @@
     },
     {
       "id": "c6_enc_quack_potion_hawker",
-      "inputDigest": "7f911f9226711f1303cdba72890cd2cd7a51ed0dbd0e2b2bcb9d00e32a643451",
+      "inputDigest": "6c784ae9c706be1c07306dddca8d102bb550dd5f37ef8f2ec31645d31a907808",
       "metrics": {
         "bounds": {
           "min": {
@@ -1376,7 +1376,7 @@
     },
     {
       "id": "c6_enc_river_gold_pan",
-      "inputDigest": "0b905d7e4b56e79ba1bce99ec4e6fb34011c485a46de770276a893633b8c272b",
+      "inputDigest": "63e475b3dfe3dcf173ed3274dd8dffe0177f81cf49599360952012ee1a304719",
       "metrics": {
         "bounds": {
           "min": {
@@ -1444,7 +1444,7 @@
     },
     {
       "id": "c6_enc_runaway_apprentice",
-      "inputDigest": "df8bddac8a9bffab905283836790379263f1fc13a8e557f1c3f68edf4f4e5335",
+      "inputDigest": "2e08feae93feced941de6a7bd9044d18ebb64bc7d7dcab4bb95152aca62e6414",
       "metrics": {
         "bounds": {
           "min": {
@@ -1496,7 +1496,7 @@
     },
     {
       "id": "c6_enc_smuggler_camp",
-      "inputDigest": "49e4a54c72a05027c389461d295604b7bf884acf738ea9f529308a869c9980f6",
+      "inputDigest": "954517d10ffbec9a3baf488cafab478cb26614f3f1e6421a1344a73831c2bb76",
       "metrics": {
         "bounds": {
           "min": {
@@ -1564,7 +1564,7 @@
     },
     {
       "id": "c6_enc_snow_night_lodger",
-      "inputDigest": "711ef044d4b97303317f5528864cc1370e66c3929074e5df1e48d6cec2d8e680",
+      "inputDigest": "b2f8816500fb5552d304616efa2d62d56ddafb4c4e68cca9a1b8b0fe0382149f",
       "metrics": {
         "bounds": {
           "min": {
@@ -1616,7 +1616,7 @@
     },
     {
       "id": "c6_enc_spilled_ale_barrels",
-      "inputDigest": "cf35bdd037eab9350f03d0684b521c10fb296fe8bfb81443eea286f4e170594c",
+      "inputDigest": "23d57ea8ad5f3df7c4e7fd9e0ff6b1c6ccbdbebe4b2595b85cdbece800563e25",
       "metrics": {
         "bounds": {
           "min": {
@@ -1684,7 +1684,7 @@
     },
     {
       "id": "c6_enc_stolen_tax_chest",
-      "inputDigest": "1089d7b47f97c7a18d0073dbf5eb59236c4374d6c538b6da38cd47e33268a9a0",
+      "inputDigest": "ae15ed82465dd5160e4ffe3cce7c9a253a0b689fb81450ba470dc089b9ca89c0",
       "metrics": {
         "bounds": {
           "min": {
@@ -1752,7 +1752,7 @@
     },
     {
       "id": "c6_enc_stranded_cargo_skiff",
-      "inputDigest": "243c15c0a41cda0a7b00634e7652f737e5e6ee6d6bad2d42569103b75414f889",
+      "inputDigest": "beeee4c5924fe8334e80e0b855c3532b614785cc1b1e60efc9352bb32d8a2b45",
       "metrics": {
         "bounds": {
           "min": {
@@ -1804,7 +1804,7 @@
     },
     {
       "id": "c6_enc_wandering_smith",
-      "inputDigest": "18a3efaaace1645e6f8df6c80597ebd76131ae7782c35002b215a15799cc84cc",
+      "inputDigest": "5153fec94764ef3064e6d601d206880a43439c3d959d00958ec4aeb37b900194",
       "metrics": {
         "bounds": {
           "min": {
@@ -1872,7 +1872,7 @@
     },
     {
       "id": "c6_enc_wounded_hound",
-      "inputDigest": "73714b45b96e904d8f540cbd246965709ccfce02814cf0f76e2499e4efe0fee6",
+      "inputDigest": "0c14f4a6f2d239f755b3e86f883f28810a34a15c3507cf77de6064c8ba8e5203",
       "metrics": {
         "bounds": {
           "min": {

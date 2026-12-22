@@ -5,7 +5,7 @@
  * for Greysail Grand Freeport (`pack_c9_grand_freeport_landmarks`).
  */
 
-import * as THREE from 'three';
+import { copyVoxelGeometry } from '../../../../core/asset_runtime/SpecialMaterialChannels.js';
 import { assembleMonument } from '../../../../core/asset_runtime/MonumentalModularAssembler.js';
 import {
   drape,
@@ -3911,7 +3911,6 @@ function buildBreakwaterAnglingPierW04(id, ctx) {
 
 function voxelGridToMonumentGeometryW04(g, targetVs = 0.25, yShiftM = 0) {
   const buf = g.meshWithBakedAO().buffers[0];
-  const geo = new THREE.BufferGeometry();
   const pos = new Float32Array(buf.positions);
   const scale = targetVs / g.voxelSizeMeters;
   if (Math.abs(scale - 1) > 1e-6 || yShiftM !== 0) {
@@ -3921,10 +3920,12 @@ function voxelGridToMonumentGeometryW04(g, targetVs = 0.25, yShiftM = 0) {
       pos[i + 2] *= scale;
     }
   }
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(buf.normals, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(buf.colors, 3));
-  geo.setIndex(new THREE.BufferAttribute(buf.indices, 1));
+  const geo = copyVoxelGeometry({
+    positions: pos,
+    normals: buf.normals,
+    colors: buf.colors,
+    indices: buf.indices,
+  });
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
   return geo;

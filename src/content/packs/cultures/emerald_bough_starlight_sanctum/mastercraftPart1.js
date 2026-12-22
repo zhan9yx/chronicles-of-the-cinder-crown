@@ -2517,6 +2517,8 @@ function _la28Spec(mod, span) {
     spec,
     facadePlan,
     interiorMeta,
+    ...(mod?.atomicSpec && mod.atomicSpec.version === 1 ? { atomicSpec: mod.atomicSpec } : {}),
+    ...(Array.isArray(mod?.interactionSockets) && mod.interactionSockets.length ? { interactionSockets: mod.interactionSockets } : {}),
     build: (id = mod.entryId, ctx = {}) => _finalizeLa28Handle(mod.build(id, ctx), mod, vs, gradeCells),
   });
 }
@@ -2647,6 +2649,8 @@ function _upgradeLa28Entry(entry, cfg) {
     spec: cfg.spec,
     facadePlan: cfg.facadePlan,
     interiorMeta: cfg.interiorMeta,
+    ...(cfg.atomicSpec ? { atomicSpec: cfg.atomicSpec } : {}),
+    ...(cfg.interactionSockets ? { interactionSockets: cfg.interactionSockets } : {}),
     ...(cfg.spec.waterBasin ? { waterBasin: cfg.spec.waterBasin } : {}),
   });
 }

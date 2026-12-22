@@ -70,6 +70,7 @@ import * as _p4wMod6 from './p4w_gear_silvercrest_galehawk.js';
 import * as _p4wMod7 from './p4w_gear_storm_azurewyvern.js';
 import * as _p4wMod8 from './p4w_gear_thunderhoof_violetstag.js';
 import * as _p4wMod9 from './p4w_gear_venomfog_plumeserpent.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c8_end_part_venomfog_plumeserpent.js';
 
 export { ENDGAME_MONSTER_SPECS, ENDGAME_PART_SPECS, ENDGAME_GEAR_SPECS };
 
@@ -654,6 +655,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c8_end_gear_storm_azurewyvern: Object.freeze({ mod: _p4wMod7, vs: 0.0125, span: Object.freeze([44, 128, 22]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2437, y: 0, z: -0.0688 }), max: Object.freeze({ x: 0.2438, y: 1.575, z: 0.0688 }) }) }),
   c8_end_gear_thunderhoof_violetstag: Object.freeze({ mod: _p4wMod8, vs: 0.0125, span: Object.freeze([28, 132, 40]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1438, y: 0, z: -0.1688 }), max: Object.freeze({ x: 0.1437, y: 1.5625, z: 0.1688 }) }) }),
   c8_end_gear_venomfog_plumeserpent: Object.freeze({ mod: _p4wMod9, vs: 0.0125, span: Object.freeze([48, 84, 20]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2188, y: 0, z: -0.0437 }), max: Object.freeze({ x: 0.2188, y: 0.9875, z: 0.0438 }) }) }),
+  c8_end_part_venomfog_plumeserpent: Object.freeze({ mod: _w8aMod0, vs: 0.008, span: Object.freeze([67, 62, 67]), bounds: Object.freeze({ min: Object.freeze({ x: -0.268, y: 0, z: -0.268 }), max: Object.freeze({ x: 0.268, y: 0.496, z: 0.268 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

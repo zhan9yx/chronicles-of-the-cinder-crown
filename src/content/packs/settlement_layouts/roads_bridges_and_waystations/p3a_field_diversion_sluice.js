@@ -15,7 +15,8 @@
  *   under-sluice diversion cascades (`west_diversion_cascade`, `east_diversion_cascade`).
  */
 
-import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 
 export const entryId = 'c10_rdw_field_diversion_sluice';
 
@@ -163,7 +164,7 @@ function createScaledOps(g, step) {
   const sHi = (v, max) => Math.max(0, Math.min(max, Math.floor(v / step)));
 
   return {
-    box(x0, y0, z0, x1, y1, z1, color, mat = 1) {
+    box(x0, y0, z0, x1, y1, z1, color, mat = 'stone') {
       const ax = sLo(Math.min(x0, x1), g.dimX - 1);
       const bx = sHi(Math.max(x0, x1), g.dimX - 1);
       const ay = sLo(Math.min(y0, y1), g.dimY - 1);
@@ -181,7 +182,7 @@ function createScaledOps(g, step) {
       const bz = sHi(Math.max(z0, z1), g.dimZ - 1);
       g.clearBox(ax, ay, az, bx, by, bz);
     },
-    ellipsoid(cx, cy, cz, rx, ry, rz, color, mat = 1) {
+    ellipsoid(cx, cy, cz, rx, ry, rz, color, mat = 'stone') {
       g.ellipsoid(
         Math.round(cx / step),
         Math.round(cy / step),
@@ -204,6 +205,17 @@ function coarsePaint(kind, base, block = 4) {
 
 // Blueprint 402B: pure-data dry closed-shell fluid container sidecar
 export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'sluice_channel',
+    closedShell: true,
+    initialMass: 0,
+    capacityLiters: 220,
+    rimHeightM: 0.72,
+    innerBounds: Object.freeze({
+      min: Object.freeze([-0.55, 0.1, -0.45]),
+      max: Object.freeze([0.55, 0.68, 0.45]),
+    }),
+  }),
   Object.freeze({
     id: "upstream_intake_pool",
     closedShell: true,
@@ -350,12 +362,54 @@ export const fluidSources = Object.freeze([
   }),
 ]);
 
-function _buildDryRaw(idOrCtx = {}, maybeCtx) {
-  const ctx = typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : (maybeCtx || {});
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_sluice_gate',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.42, y: 0, z: 0.12 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.36, y: 0.576, z: 0.0 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.48, y: 0, z: 0.24 }) }),
+  }),
+  Object.freeze({
+    id: 'sock_sluice_channel',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: -0.45 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.208, z: -0.208 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: -0.52 }) }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'control_sluice_gate',
+      kind: 'control',
+      socket: 'sock_sluice_gate',
+      at: Object.freeze([0.36, 0.576, 0.0]),
+    }),
+    Object.freeze({
+      id: 'water_sluice_channel',
+      kind: 'water',
+      socket: 'sock_sluice_channel',
+      at: Object.freeze([0, 0.208, -0.208]),
+    }),
+  ]),
+});
+
+function _buildDryRaw(idOrCtx = entryId, maybeCtx = {}) {
+  const resolvedId = typeof idOrCtx === 'string' && idOrCtx ? idOrCtx : entryId;
+  const ctx = (typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : maybeCtx) || {};
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
   const step = lod >= 1 ? 2 : 1;
   const voxelSize = VOXEL_SIZE * step;
-  const g = grid(Math.ceil(DIM_X / step), Math.ceil(DIM_Y / step), Math.ceil(DIM_Z / step), voxelSize);
+  const g = new VoxelCraftGrid(
+    Math.ceil(DIM_X / step),
+    Math.ceil(DIM_Y / step),
+    Math.ceil(DIM_Z / step),
+    {
+      voxelSizeMeters: voxelSize,
+      materialKeys: ['stone', 'timber', 'iron', 'brass', 'foliage'],
+    },
+  );
   const op = createScaledOps(g, step);
 
   const P = {
@@ -454,10 +508,10 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
       [104, 16, 74, 4, 8, P.mossDark],
       [58, 25, 80, 5, 6, P.mossDark],
     ]) {
-      op.ellipsoid(mx, my, mz, rx, 2, rz, col);
+      op.ellipsoid(mx, my, mz, rx, 2, rz, col, 'foliage');
     }
     for (const [idx, gy] of [10, 14, 18, 22].entries()) {
-      op.box(35, gy, 24, 35, gy + 1, 29, idx % 2 === 0 ? P.gaugeWhite : P.bronze, idx % 2 === 0 ? 1 : 'forged_metal');
+      op.box(35, gy, 24, 35, gy + 1, 29, idx % 2 === 0 ? P.gaugeWhite : P.bronze, idx % 2 === 0 ? 'stone' : 'brass');
     }
   }
 
@@ -473,7 +527,7 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
     const gx1 = innerX === 35 ? 35 : 83;
     op.clearBox(gx0, 16, 42, gx1, 76, 46);
     if (lod === 0) {
-      op.box(innerX === 35 ? 32 : 83, 16, 43, innerX === 35 ? 32 : 83, 74, 45, P.iron, 'forged_metal');
+      op.box(innerX === 35 ? 32 : 83, 16, 43, innerX === 35 ? 32 : 83, 74, 45, P.iron, 'iron');
     }
   }
 
@@ -483,54 +537,74 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
   // Partially raised thick elm sluice paddle board (x = 33..82, z = 43..45, y = 22..56)
   // Leaves active underflow slot y = 17..21 cleanly open above the y = 16 weir crest
   for (let y = 22; y <= 54; y += 6) {
-    op.box(33, y, 43, 82, Math.min(56, y + 4), 45, P.elmPlank);
-    op.box(33, Math.min(56, y + 5), 43, 82, Math.min(56, y + 5), 45, P.elmDark);
+    op.box(33, y, 43, 82, Math.min(56, y + 4), 45, P.elmPlank, 'timber');
+    op.box(33, Math.min(56, y + 5), 43, 82, Math.min(56, y + 5), 45, P.elmDark, 'timber');
   }
   for (const bx of [44, 58, 72]) {
-    op.box(bx - 1, 22, 42, bx + 1, 56, 46, P.oakBeamFlat);
+    op.box(bx - 1, 22, 42, bx + 1, 56, 46, P.oakBeamFlat, 'timber');
   }
   for (const iy of [26, 40, 52]) {
-    op.box(35, iy, 42, 80, iy + 1, 46, P.iron, 'forged_metal');
+    op.box(35, iy, 42, 80, iy + 1, 46, P.iron, 'iron');
   }
   for (const lx of [44, 72]) {
-    op.box(lx - 1, 56, 43, lx + 1, 59, 45, P.ironBright, 'forged_metal');
-    op.box(lx, 59, 44, lx, 74, 44, P.iron, 'forged_metal');
+    op.box(lx - 1, 56, 43, lx + 1, 59, 45, P.ironBright, 'iron');
+    op.box(lx, 59, 44, lx, 74, 44, P.iron, 'iron');
   }
 
   // Overhead heavy oak winch crossbeam spanning between cheek-piers (x = 16..99, y = 78..84)
-  op.box(16, 78, 40, 99, 84, 48, P.oakBeam);
+  op.box(16, 78, 40, 99, 84, 48, P.oakBeam, 'timber');
   for (const ix of [26, 89]) {
-    op.box(ix - 2, 76, 39, ix + 2, 85, 49, P.iron, 'forged_metal');
+    op.box(ix - 2, 76, 39, ix + 2, 85, 49, P.iron, 'iron');
   }
   // Pitched timber weather-hood over the winch beam (y = 85..93)
   for (let dy = 0; dy <= 7; dy += step) {
     const halfZ = Math.max(1, 8 - dy);
-    op.box(14, 85 + dy, 44 - halfZ, 101, 85 + dy, 44 + halfZ, dy % 2 === 0 ? P.oakBeamFlat : P.elmDark);
+    op.box(14, 85 + dy, 44 - halfZ, 101, 85 + dy, 44 + halfZ, dy % 2 === 0 ? P.oakBeamFlat : P.elmDark, 'timber');
   }
-  op.box(14, 92, 43, 101, 93, 45, P.bronze, 'forged_metal');
+  op.box(14, 92, 43, 101, 93, 45, P.bronze, 'brass');
 
   // Horizontal oak winch axle drum suspended under crossbeam (y = 69..75, z = 41..47)
-  op.box(18, 71, 43, 103, 73, 45, P.iron, 'forged_metal');
-  op.box(38, 69, 41, 77, 75, 47, P.elmPlank);
+  op.box(18, 71, 43, 103, 73, 45, P.iron, 'iron');
+  op.box(38, 69, 41, 77, 75, 47, P.elmPlank, 'timber');
   for (const rx of [42, 69]) {
-    op.box(rx, 68, 41, rx + 4, 76, 47, P.hempRope);
+    op.box(rx, 68, 41, rx + 4, 76, 47, P.hempRope, 'timber');
   }
   // West-side forged-iron ratchet gear wheel & bronze locking pawl
-  op.ellipsoid(16, 72, 44, 1.5, 6, 6, P.iron, 'forged_metal');
-  op.box(14, 77, 42, 18, 79, 46, P.bronze, 'forged_metal');
+  op.ellipsoid(16, 72, 44, 1.5, 6, 6, P.iron, 'iron');
+  op.box(14, 77, 42, 18, 79, 46, P.bronze, 'brass');
   // East-side L-shaped forged-iron & elm hand crank
-  op.box(101, 70, 43, 103, 72, 52, P.ironBright, 'forged_metal');
-  op.box(103, 70, 50, 109, 72, 52, P.elmPlank);
+  op.box(101, 70, 43, 103, 72, 52, P.ironBright, 'iron');
+  op.box(103, 70, 50, 109, 72, 52, P.elmPlank, 'timber');
 
-  return finish(entryId, g, { ...ctx, lodLevel: 0, lod: 0, lodStep: 1 }, {
+  ctx?.inspectGrid?.(g, 'root');
+
+  return finish(resolvedId, g, { ...ctx, lodLevel: lod, lod, lodStep: step }, {
     spec,
     facadePlan,
     interiorMeta,
     kineticParts,
     kineticMetadata,
+    interactionSockets,
+    atomicSpec,
     groundOffsetY: 0,
   });
 }
+
+export function build(idOrOpts = entryId, maybeOpts = {}) {
+  const h = _buildDryRaw(idOrOpts, maybeOpts);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    h.interactionSockets = interactionSockets;
+    h.atomicSpec = atomicSpec;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}
+
+export const buildVisual = build;
 
 export default Object.freeze({
   entryId,
@@ -539,17 +613,10 @@ export default Object.freeze({
   spec,
   kineticParts,
   kineticMetadata,
+  fluidContainers,
+  fluidSources,
+  interactionSockets,
+  atomicSpec,
   build,
+  buildVisual,
 });
-
-export function build(...args) {
-  const h = _buildDryRaw(...args);
-  if (h && typeof h === 'object') {
-    h.fluidContainers = fluidContainers;
-    h.fluidSources = fluidSources;
-    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
-      h.interiorMeta.fluidContainers = fluidContainers;
-    }
-  }
-  return h;
-}

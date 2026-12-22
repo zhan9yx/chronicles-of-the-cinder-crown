@@ -52,6 +52,8 @@ import * as _p4wMod4 from './p4w_oxhide_double_headed_drum.js';
 import * as _p4wMod5 from './p4w_pearwood_bentneck_lute.js';
 import * as _p4wMod6 from './p4w_purple_bamboo_long_flute.js';
 import * as _p4wMod7 from './p4w_six_chord_classical_guitar.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c8_art_botanical_herbarium_tome.js';
+import * as _w8aMod1 from './standalone/w8_atomic_c8_art_goldthread_brocade_rug.js';
 
 export const ARTISAN_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -687,6 +689,8 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c8_art_pearwood_bentneck_lute: Object.freeze({ mod: _p4wMod5, vs: 0.0125, span: Object.freeze([34, 66, 32]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1812, y: 0, z: -0.1188 }), max: Object.freeze({ x: 0.1813, y: 0.7875, z: 0.1188 }) }) }),
   c8_art_purple_bamboo_long_flute: Object.freeze({ mod: _p4wMod6, vs: 0.007813, span: Object.freeze([112, 14, 36]), bounds: Object.freeze({ min: Object.freeze({ x: -0.4102, y: 0, z: -0.1094 }), max: Object.freeze({ x: 0.4102, y: 0.0703, z: 0.1094 }) }) }),
   c8_art_six_chord_classical_guitar: Object.freeze({ mod: _p4wMod7, vs: 0.01, span: Object.freeze([44, 102, 22]), bounds: Object.freeze({ min: Object.freeze({ x: -0.185, y: 0, z: -0.065 }), max: Object.freeze({ x: 0.185, y: 1, z: 0.065 }) }) }),
+  c8_art_botanical_herbarium_tome: Object.freeze({ mod: _w8aMod0, vs: 0.01, span: Object.freeze([64, 46, 34]), bounds: Object.freeze({ min: Object.freeze({ x: -0.32, y: 0, z: -0.17 }), max: Object.freeze({ x: 0.32, y: 0.46, z: 0.17 }) }) }),
+  c8_art_goldthread_brocade_rug: Object.freeze({ mod: _w8aMod1, vs: 0.014, span: Object.freeze([90, 24, 86]), bounds: Object.freeze({ min: Object.freeze({ x: -0.63, y: 0, z: -0.602 }), max: Object.freeze({ x: 0.63, y: 0.336, z: 0.602 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

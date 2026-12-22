@@ -53,6 +53,7 @@ import * as _p45Mod1 from './p5d_juniper_venison_iron_cauldron.js';
 import * as _p45Mod2 from './p5d_spiced_rye_firewater_horn_cup.js';
 import * as _p45Mod3 from './p5f_ironbound_pine_feast_bench_table.js';
 import * as _p45Mod4 from './p5r_unyielding_bastion_iron_seal.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c3_it_furn_wolfpelt_bunk_alcove_bed.js';
 
 const PACK_ID = 'pack_c3_culture_marches_ironthorn';
 const PACK_DOMAIN = 'cultures';
@@ -2317,6 +2318,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c3_it_dish_spiced_rye_firewater_horn_cup: Object.freeze({ mod: _p45Mod2, vs: 0.006, span: Object.freeze([62, 40, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.162, y: 0.0, z: -0.096 }), max: Object.freeze({ x: 0.162, y: 0.198, z: 0.096 }) }) }),
   c3_it_furn_ironbound_pine_feast_bench_table: Object.freeze({ mod: _p45Mod3, vs: 0.016, span: Object.freeze([132, 86, 92]), bounds: Object.freeze({ min: Object.freeze({ x: -0.96, y: 0.0, z: -0.64 }), max: Object.freeze({ x: 0.96, y: 1.328, z: 0.64 }) }) }),
   c3_it_relic_unyielding_bastion_iron_seal: Object.freeze({ mod: _p45Mod4, vs: 0.008, span: Object.freeze([48, 38, 32]), bounds: Object.freeze({ min: Object.freeze({ x: -0.164, y: 0.0, z: -0.1 }), max: Object.freeze({ x: 0.164, y: 0.296, z: 0.1 }) }) }),
+  c3_it_furn_wolfpelt_bunk_alcove_bed: Object.freeze({ mod: _w8aMod0, vs: 0.024, span: Object.freeze([72, 94, 80]), bounds: Object.freeze({ min: Object.freeze({ x: -0.864, y: 0, z: -0.96 }), max: Object.freeze({ x: 0.864, y: 2.256, z: 0.96 }) }), interactionSockets: _w8aMod0.interactionSockets }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

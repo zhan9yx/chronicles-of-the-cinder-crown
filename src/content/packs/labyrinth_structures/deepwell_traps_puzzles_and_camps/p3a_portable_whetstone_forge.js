@@ -18,10 +18,12 @@
  *   tuyere nozzle feeding into the coal pan.
  */
 
-import { finish, grid, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
+import { finish, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const ITEM_ID = 'c11_trp_portable_whetstone_forge';
 export const entryId = ITEM_ID;
+const CANONICAL_MATERIALS = Object.freeze(['stone', 'timber', 'forged_metal', 'brass', 'fabric', 'emissive_lamp']);
 
 const VOXEL_SIZE = 0.008; // 0.008m V3 small_props standard
 const DIM_X = 128; // 1.024m
@@ -158,7 +160,67 @@ export const machineSpec = Object.freeze({
   mechanismCount: 2,
   emissiveFireGlow: true,
   bakedWater: false,
-  materials: Object.freeze(['opaque_stone_wood_leather', 'forged_metal', 'emissive_lamp']),
+  materials: CANONICAL_MATERIALS,
+});
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'main_basin',
+    closedShell: true,
+    initialMass: 0,
+    capacityLiters: 18,
+    rimHeightM: 0.352,
+    innerBounds: Object.freeze({
+      min: Object.freeze([0.152, 0.28, -0.112]),
+      max: Object.freeze([0.344, 0.352, 0.112]),
+    }),
+  }),
+]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'forge_station_socket',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -0.152, y: 0, z: 0.56 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -0.152, y: 0.368, z: 0.064 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -0.152, y: 0, z: 0.68 }) }),
+  }),
+  Object.freeze({
+    id: 'forge_light_socket',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -0.152, y: 0, z: 0.52 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -0.152, y: 0.42, z: 0.064 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -0.152, y: 0, z: 0.64 }) }),
+  }),
+  Object.freeze({
+    id: 'quench_trough_water_socket',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.248, y: 0, z: 0.48 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.248, y: 0.352, z: 0 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.248, y: 0, z: 0.6 }) }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'forge_station',
+      kind: 'station',
+      domain: 'blacksmithing',
+      socket: 'forge_station_socket',
+      at: Object.freeze([-0.152, 0.368, 0.064]),
+    }),
+    Object.freeze({
+      id: 'forge_fire_light',
+      kind: 'light',
+      socket: 'forge_light_socket',
+      at: Object.freeze([-0.152, 0.42, 0.064]),
+    }),
+    Object.freeze({
+      id: 'quench_trough_water',
+      kind: 'water',
+      socket: 'quench_trough_water_socket',
+      at: Object.freeze([0.248, 0.352, 0]),
+    }),
+  ]),
 });
 
 export const spec = Object.freeze({
@@ -180,7 +242,7 @@ export const spec = Object.freeze({
   tags: Object.freeze(['labyrinth', 'deepwell', 'prop', 'forge', 'whetstone', 'hearth', 'flue']),
 });
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'stone') {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
@@ -193,7 +255,7 @@ function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
 export function build(idOrCtx = {}, maybeCtx) {
   const ctx = (typeof idOrCtx === 'string' ? maybeCtx : idOrCtx) || {};
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, { voxelSizeMeters: VOXEL_SIZE, materialKeys: CANONICAL_MATERIALS });
 
   // Rich 28-color expedition field-smithy palette with warm glowing forge fire
   const P = {
@@ -409,6 +471,8 @@ export function build(idOrCtx = {}, maybeCtx) {
     g.set(9, 54, rz, P.brassBright, 'forged_metal');
   }
 
+  ctx.inspectGrid?.(g, 'root');
+
   return finish(ITEM_ID, g, { ...ctx, lodLevel: lod }, {
     spec,
     machineSpec,
@@ -417,9 +481,14 @@ export function build(idOrCtx = {}, maybeCtx) {
     facilities,
     kineticParts,
     kineticMetadata,
+    fluidContainers,
+    interactionSockets,
+    atomicSpec,
     groundOffsetY: 0,
   });
 }
+
+export const buildVisual = build;
 
 export default Object.freeze({
   ITEM_ID,
@@ -431,5 +500,9 @@ export default Object.freeze({
   facilities,
   kineticParts,
   kineticMetadata,
+  fluidContainers,
+  interactionSockets,
+  atomicSpec,
   build,
+  buildVisual,
 });

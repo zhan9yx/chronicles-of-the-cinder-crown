@@ -66,6 +66,7 @@ import * as _w7Flr1 from './standalone/w7_flora_c7_life_early_sweet_cherry_tree.
 import * as _w7Flr2 from './standalone/w7_flora_c7_life_glen_nectar_tree.js';
 import * as _w7Flr3 from './standalone/w7_flora_c7_life_golden_honey_pear_tree.js';
 import * as _w7Flr4 from './standalone/w7_flora_c7_life_honey_peach_tree.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c7_life_warm_straw_brood_nest.js';
 
 export { VALID_GROWTH_STAGES };
 
@@ -729,6 +730,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c7_life_glen_nectar_tree: Object.freeze({ mod: _w7Flr2, vs: 0.05, span: Object.freeze([68, 82, 75]), bounds: Object.freeze({ min: Object.freeze({ x: -1.7, y: 0, z: -1.875 }), max: Object.freeze({ x: 1.7, y: 4.1, z: 1.875 }) }) }),
   c7_life_golden_honey_pear_tree: Object.freeze({ mod: _w7Flr3, vs: 0.05, span: Object.freeze([67, 82, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -1.675, y: 0, z: -1.5 }), max: Object.freeze({ x: 1.675, y: 4.1, z: 1.5 }) }) }),
   c7_life_honey_peach_tree: Object.freeze({ mod: _w7Flr4, vs: 0.05, span: Object.freeze([67, 83, 68]), bounds: Object.freeze({ min: Object.freeze({ x: -1.675, y: 0, z: -1.7 }), max: Object.freeze({ x: 1.675, y: 4.15, z: 1.7 }) }) }),
+  c7_life_warm_straw_brood_nest: Object.freeze({ mod: _w8aMod0, vs: 0.02, span: Object.freeze([45, 20, 41]), bounds: Object.freeze({ min: Object.freeze({ x: -0.45, y: 0, z: -0.41 }), max: Object.freeze({ x: 0.45, y: 0.4, z: 0.41 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

@@ -23,6 +23,14 @@ import * as _p6aMod0 from './p6a_c6_enc_abandoned_watchtower.js';
 import * as _p6bMod0 from './p6b_c6_enc_bridge_toll_post.js';
 import * as _p6bMod1 from './p6b_c6_enc_collapsed_mine.js';
 import * as _p6aMod1 from './p6a_c6_enc_spilled_ale_barrels.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c6_enc_lightning_charred_tree.js';
+import * as _w8aMod1 from './standalone/w8_atomic_c6_enc_bard_campfire.js';
+import * as _w8aMod2 from './standalone/w8_atomic_c6_enc_blight_fissure.js';
+import * as _w8aMod3 from './standalone/w8_atomic_c6_enc_clear_beast_den.js';
+import * as _w8aMod4 from './standalone/w8_atomic_c6_enc_dice_peddler_mat.js';
+import * as _w8aMod5 from './standalone/w8_atomic_c6_enc_river_gold_pan.js';
+import * as _w8aMod6 from './standalone/w8_atomic_c6_enc_smuggler_camp.js';
+import * as _w8aMod7 from './standalone/w8_atomic_c6_enc_wandering_smith.js';
 
 export const PACK_ID = 'pack_c6_random_encounters_and_copy_audit';
 
@@ -252,6 +260,14 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c6_enc_bridge_toll_post: Object.freeze({ mod: _p6bMod0, vs: 0.024, span: Object.freeze([132, 92, 76]), bounds: Object.freeze({ min: Object.freeze({ x: -1.476, y: 0, z: -0.684 }), max: Object.freeze({ x: 1.476, y: 2.16, z: 0.684 }) }) }),
   c6_enc_collapsed_mine: Object.freeze({ mod: _p6bMod1, vs: 0.024, span: Object.freeze([124, 88, 84]), bounds: Object.freeze({ min: Object.freeze({ x: -1.404, y: 0, z: -0.888 }), max: Object.freeze({ x: 1.404, y: 2.04, z: 0.888 }) }) }),
   c6_enc_spilled_ale_barrels: Object.freeze({ mod: _p6aMod1, vs: 0.02, span: Object.freeze([112, 72, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -0.96, y: 0, z: -0.73 }), max: Object.freeze({ x: 0.96, y: 1.12, z: 0.73 }) }) }),
+  c6_enc_lightning_charred_tree: Object.freeze({ mod: _w8aMod0, vs: 0.032, span: Object.freeze([51, 83, 50]), bounds: Object.freeze({ min: Object.freeze({ x: -0.816, y: 0, z: -0.8 }), max: Object.freeze({ x: 0.816, y: 2.656, z: 0.8 }) }) }),
+  c6_enc_bard_campfire: Object.freeze({ mod: _w8aMod1, vs: 0.028, span: Object.freeze([50, 26, 41]), bounds: Object.freeze({ min: Object.freeze({ x: -0.7, y: 0, z: -0.574 }), max: Object.freeze({ x: 0.7, y: 0.728, z: 0.574 }) }) }),
+  c6_enc_blight_fissure: Object.freeze({ mod: _w8aMod2, vs: 0.028, span: Object.freeze([65, 35, 55]), bounds: Object.freeze({ min: Object.freeze({ x: -0.91, y: 0, z: -0.77 }), max: Object.freeze({ x: 0.91, y: 0.98, z: 0.77 }) }) }),
+  c6_enc_clear_beast_den: Object.freeze({ mod: _w8aMod3, vs: 0.03, span: Object.freeze([63, 32, 53]), bounds: Object.freeze({ min: Object.freeze({ x: -0.945, y: 0, z: -0.795 }), max: Object.freeze({ x: 0.945, y: 0.96, z: 0.795 }) }) }),
+  c6_enc_dice_peddler_mat: Object.freeze({ mod: _w8aMod4, vs: 0.012, span: Object.freeze([92, 38, 72]), bounds: Object.freeze({ min: Object.freeze({ x: -0.552, y: 0, z: -0.432 }), max: Object.freeze({ x: 0.552, y: 0.456, z: 0.432 }) }) }),
+  c6_enc_river_gold_pan: Object.freeze({ mod: _w8aMod5, vs: 0.012, span: Object.freeze([89, 33, 67]), bounds: Object.freeze({ min: Object.freeze({ x: -0.534, y: 0, z: -0.402 }), max: Object.freeze({ x: 0.534, y: 0.396, z: 0.402 }) }) }),
+  c6_enc_smuggler_camp: Object.freeze({ mod: _w8aMod6, vs: 0.02, span: Object.freeze([100, 78, 75]), bounds: Object.freeze({ min: Object.freeze({ x: -1, y: 0, z: -0.75 }), max: Object.freeze({ x: 1, y: 1.56, z: 0.75 }) }) }),
+  c6_enc_wandering_smith: Object.freeze({ mod: _w8aMod7, vs: 0.02, span: Object.freeze([106, 81, 59]), bounds: Object.freeze({ min: Object.freeze({ x: -1.06, y: 0, z: -0.59 }), max: Object.freeze({ x: 1.06, y: 1.62, z: 0.59 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

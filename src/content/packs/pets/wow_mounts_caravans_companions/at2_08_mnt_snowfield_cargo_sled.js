@@ -20,9 +20,9 @@
  *     clean `kineticParts = []` + `kineticMetadata` separation.
  */
 
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 import {
   finish,
-  grid,
   paint,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
 
@@ -34,6 +34,9 @@ const DIM_Y = 56;
 const DIM_Z = 128;
 
 const MAT_METAL = 'forged_metal';
+const MAT_TIMBER = 'timber';
+const MAT_LEATHER = 'leather';
+const MATERIAL_KEYS = Object.freeze(['timber', 'forged_metal', 'fur', 'leather']);
 
 const SURFACE_TOP_Y = 0.384; // Empty slatted birch cargo deck at y = 16 * 0.024m
 
@@ -330,28 +333,28 @@ function buildSledVoxels(g, P) {
   for (const rx of [14, 48]) {
     // Flat bottom steel runner shoe & laminated northern birch beam (z = 26..118)
     g.box(rx - 1, 0, 26, rx + 2, 1, 118, P.steelShoe, MAT_METAL);
-    g.box(rx - 1, 2, 26, rx + 2, 4, 118, P.birchPale);
+    g.box(rx - 1, 2, 26, rx + 2, 4, 118, P.birchPale, MAT_TIMBER);
     // Upturned curved prow ski tip rising smoothly from (z = 26, y = 0) to (z = 8, y = 21)
     for (let step = 0; step <= 18; step += 1) {
       const z = 26 - step;
       const y = Math.round((step * step) / 16);
       g.box(rx - 1, y, z, rx + 2, y + 1, z, P.steelShoe, MAT_METAL);
-      g.box(rx - 1, y + 2, z, rx + 2, y + 3, z, P.birchPale);
+      g.box(rx - 1, y + 2, z, rx + 2, y + 3, z, P.birchPale, MAT_TIMBER);
     }
     // Swept upper bow return brace connecting ski tip back to front cargo frame
-    g.box(rx - 1, 20, 8, rx + 2, 22, 24, P.birchWarm);
+    g.box(rx - 1, 20, 8, rx + 2, 22, 24, P.birchWarm, MAT_TIMBER);
     g.box(rx - 1, 20, 8, rx + 2, 22, 11, P.ironDark, MAT_METAL);
 
     // 5 pairs of angled birch stanchions & iron brackets rising from runners to cargo bed
     for (const sz of [30, 48, 66, 84, 96]) {
-      g.box(rx - 1, 5, sz - 1, rx + 2, 14, sz + 1, P.pineDark);
+      g.box(rx - 1, 5, sz - 1, rx + 2, 14, sz + 1, P.pineDark, MAT_TIMBER);
       g.box(rx - 1, 5, sz - 1, rx + 2, 7, sz + 1, P.ironDark, MAT_METAL);
       g.box(rx - 1, 12, sz - 1, rx + 2, 14, sz + 1, P.ironDark, MAT_METAL);
     }
   }
 
   // 2. Front harness tow crossbar & empty brass hitch rings (z = 9..13, y = 19..22)
-  g.box(10, 19, 10, 53, 22, 13, P.pineDark);
+  g.box(10, 19, 10, 53, 22, 13, P.pineDark, MAT_TIMBER);
   g.box(11, 20, 9, 52, 21, 10, P.ironDark, MAT_METAL);
   for (const hx of [16, 32, 47]) {
     g.box(hx - 1, 19, 6, hx + 1, 22, 9, P.brassBright, MAT_METAL);
@@ -359,16 +362,16 @@ function buildSledVoxels(g, P) {
   }
 
   // 3. Under-deck locked moisture-proof drybox compartment (x = 19..44, y = 8..14, z = 44..78)
-  g.box(19, 8, 44, 44, 14, 78, P.pineDark);
+  g.box(19, 8, 44, 44, 14, 78, P.pineDark, MAT_TIMBER);
   g.box(19, 8, 44, 44, 9, 78, P.ironDark, MAT_METAL);
-  g.box(44, 9, 52, 45, 13, 70, P.birchWarm);
+  g.box(44, 9, 52, 45, 13, 70, P.birchWarm, MAT_TIMBER);
   g.box(45, 10, 60, 46, 12, 62, P.brassBright, MAT_METAL);
 
   // 4. Empty slatted birch cargo bed (y = 14..16 -> surfaceTopY = 0.384m, zero baked crates!)
-  g.box(12, 14, 24, 51, 15, 27, P.pineDark);
-  g.box(12, 14, 93, 51, 15, 96, P.pineDark);
+  g.box(12, 14, 24, 51, 15, 27, P.pineDark, MAT_TIMBER);
+  g.box(12, 14, 93, 51, 15, 96, P.pineDark, MAT_TIMBER);
   for (let sx = 12; sx <= 50; sx += 4) {
-    g.box(sx, 15, 24, sx + 2, 16, 96, P.birchPale);
+    g.box(sx, 15, 24, sx + 2, 16, 96, P.birchPale, MAT_TIMBER);
   }
   // Flush iron wear-strips along left & right deck edges
   g.box(11, 15, 24, 12, 16, 96, P.ironDark, MAT_METAL);
@@ -383,7 +386,7 @@ function buildSledVoxels(g, P) {
     for (const pz of [25, 42, 60, 78, 95]) {
       for (let dy = 0; dy <= 19; dy += 2) {
         const px = sideX + flareDir * Math.floor((dy / 19) * 3);
-        g.box(px, 17 + dy, pz - 1, px + 1, Math.min(36, 18 + dy), pz + 1, P.pineDark);
+        g.box(px, 17 + dy, pz - 1, px + 1, Math.min(36, 18 + dy), pz + 1, P.pineDark, MAT_TIMBER);
       }
     }
     // Three longitudinal open-work birch slats + heavy iron-capped top rail
@@ -394,7 +397,7 @@ function buildSledVoxels(g, P) {
     ]) {
       const rx = sideX + flareDir * flare;
       const mat = ry === 35 ? P.birchWarm : P.birchPale;
-      g.box(rx, ry, 24, rx + 1, ry + 1, 96, mat);
+      g.box(rx, ry, 24, rx + 1, ry + 1, 96, mat, MAT_TIMBER);
       if (ry === 35) {
         g.box(rx, 36, 24, rx + 1, 36, 96, P.ironDark, MAT_METAL);
       }
@@ -407,22 +410,22 @@ function buildSledVoxels(g, P) {
   }
 
   // Front slatted brush-bow headboard (z = 23..25, y = 17..36)
-  g.box(10, 17, 23, 53, 20, 25, P.pineDark);
-  g.box(9, 34, 23, 54, 36, 25, P.birchWarm);
+  g.box(10, 17, 23, 53, 20, 25, P.pineDark, MAT_TIMBER);
+  g.box(9, 34, 23, 54, 36, 25, P.birchWarm, MAT_TIMBER);
   for (const fx of [16, 26, 37, 47]) {
-    g.box(fx, 21, 23, fx + 1, 33, 25, P.birchPale);
+    g.box(fx, 21, 23, fx + 1, 33, 25, P.birchPale, MAT_TIMBER);
   }
 
   // Hinged rear drop-down loading tailgate with iron latch pins (z = 95..97, y = 17..33)
-  g.box(11, 17, 95, 52, 20, 97, P.pineDark);
-  g.box(10, 25, 95, 53, 27, 97, P.birchPale);
-  g.box(10, 31, 95, 53, 33, 97, P.birchWarm);
+  g.box(11, 17, 95, 52, 20, 97, P.pineDark, MAT_TIMBER);
+  g.box(10, 25, 95, 53, 27, 97, P.birchPale, MAT_TIMBER);
+  g.box(10, 31, 95, 53, 33, 97, P.birchWarm, MAT_TIMBER);
   for (const lx of [12, 50]) {
     g.box(lx, 31, 97, lx + 1, 35, 98, P.brassBright, MAT_METAL);
   }
 
   // 6. Rear musher anti-slip standing footboard & spring-loaded iron snow-brake pedal (z = 100..116)
-  g.box(14, 4, 100, 49, 6, 114, P.pineDark);
+  g.box(14, 4, 100, 49, 6, 114, P.pineDark, MAT_TIMBER);
   for (let fx = 16; fx <= 46; fx += 5) {
     g.box(fx, 6, 102, fx + 2, 7, 112, P.steelShoe, MAT_METAL);
   }
@@ -436,16 +439,16 @@ function buildSledVoxels(g, P) {
     for (let s = 0; s <= 16; s += 1) {
       const hy = 36 + s;
       const hz = 96 + s;
-      g.box(hx, hy, hz, hx + 1, hy + 1, hz + 1, P.birchWarm);
+      g.box(hx, hy, hz, hx + 1, hy + 1, hz + 1, P.birchWarm, MAT_TIMBER);
     }
   }
   // Leather-wrapped cross-grip handlebar & brass end-caps (y = 51..53, z = 111..113)
-  g.box(11, 51, 111, 52, 53, 113, P.leatherWrap);
+  g.box(11, 51, 111, 52, 53, 113, P.leatherWrap, MAT_LEATHER);
   g.box(10, 51, 111, 11, 53, 113, P.brassBright, MAT_METAL);
   g.box(52, 51, 111, 53, 53, 113, P.brassBright, MAT_METAL);
 
   // Empty musher instrument/flask tray shelf spanning between handle uprights (y = 39..40, z = 97..103)
-  g.box(14, 39, 97, 49, 40, 103, P.birchPale);
+  g.box(14, 39, 97, 49, 40, 103, P.birchPale, MAT_TIMBER);
   g.box(14, 41, 102, 49, 41, 103, P.brassBright, MAT_METAL);
 }
 
@@ -491,8 +494,11 @@ function alignFloorToZero(handle) {
   handle.groundOffsetY = 0;
 }
 
-export function build(id = entryId, ctx = {}) {
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+export function build(idOrCtx = {}, maybeCtx = {}) {
+  const isObj = idOrCtx && typeof idOrCtx === 'object' && !Array.isArray(idOrCtx);
+  const id = typeof idOrCtx === 'string' && idOrCtx.length > 0 ? idOrCtx : entryId;
+  const ctx = isObj ? idOrCtx : (maybeCtx && typeof maybeCtx === 'object' ? maybeCtx : {});
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, { voxelSizeMeters: VS, materialKeys: [...MATERIAL_KEYS] });
   const P = createPalette();
   buildSledVoxels(g, P);
 

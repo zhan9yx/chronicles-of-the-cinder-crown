@@ -31,6 +31,7 @@ import * as _p3s2Mod1 from './p3b_c3_eb_bld_heartwood_moonwell_pavilion.js';
 import * as _p45Mod0 from './p5d_chanterelle_blossom_clear_broth.js';
 import * as _p45Mod1 from './p5d_honeyed_pinecone_berry_tart.js';
 import * as _p45Mod2 from './p5r_ancient_bough_seed_lantern.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c3_eb_furn_moonstone_lotus_hanging_lamp.js';
 
 const BASE_CLASS_CTORS = Object.freeze({
   ArchitecturalMassingAndDecayBase,
@@ -196,6 +197,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c3_eb_dish_chanterelle_blossom_clear_broth: Object.freeze({ mod: _p45Mod0, vs: 0.006, span: Object.freeze([62, 22, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.168, y: 0.0, z: -0.105 }), max: Object.freeze({ x: 0.168, y: 0.09, z: 0.105 }) }) }),
   c3_eb_dish_honeyed_pinecone_berry_tart: Object.freeze({ mod: _p45Mod1, vs: 0.006, span: Object.freeze([54, 22, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.153, y: 0.0, z: -0.105 }), max: Object.freeze({ x: 0.153, y: 0.09, z: 0.105 }) }) }),
   c3_eb_relic_ancient_bough_seed_lantern: Object.freeze({ mod: _p45Mod2, vs: 0.015, span: Object.freeze([36, 52, 36]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1875, y: 0.0, z: -0.1725 }), max: Object.freeze({ x: 0.1875, y: 0.75, z: 0.1725 }) }) }),
+  c3_eb_furn_moonstone_lotus_hanging_lamp: Object.freeze({ mod: _w8aMod0, vs: 0.02, span: Object.freeze([34, 92, 25]), bounds: Object.freeze({ min: Object.freeze({ x: -0.34, y: 0, z: -0.25 }), max: Object.freeze({ x: 0.34, y: 1.84, z: 0.25 }) }), interactionSockets: _w8aMod0.interactionSockets }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

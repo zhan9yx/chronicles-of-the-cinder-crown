@@ -1404,6 +1404,8 @@ function _upgradeWtHmEntry(entry, cfg) {
   }
   const modSpec = cfg.mod.spec;
   const modAtomic = cfg.mod.atomicSpec;
+  const resolvedSockets = mergedFm?.interactionSockets ?? cfg.mod.interactionSockets ?? null;
+  const hasFluidContainers = Array.isArray(cfg.mod.fluidContainers);
   const waterBasin = modSpec?.waterBasin ?? cfg.waterBasin;
   const out = {
     ...up,
@@ -1416,22 +1418,24 @@ function _upgradeWtHmEntry(entry, cfg) {
     ...(cfg.mod.interiorMeta ? { interiorMeta: cfg.mod.interiorMeta } : {}),
     ...(cfg.mod.facilities ? { facilities: cfg.mod.facilities } : {}),
     ...(cfg.mod.kineticMetadata ? { kineticMetadata: cfg.mod.kineticMetadata } : {}),
+    ...(hasFluidContainers ? { fluidContainers: cfg.mod.fluidContainers } : {}),
+    ...(Array.isArray(cfg.mod.fluidSources) ? { fluidSources: cfg.mod.fluidSources } : {}),
     ...(cfg.atomicV1 && _isWtHmAtomicV1(modAtomic) ? { atomicSpec: modAtomic } : {}),
     ...(!cfg.atomicV1 && modAtomic ? { atomicMetadata: modAtomic } : {}),
     ...(mergedFm ? { furnishingMeta: mergedFm } : {}),
-    ...(mergedFm?.interactionSockets ? { interactionSockets: mergedFm.interactionSockets } : {}),
+    ...(resolvedSockets ? { interactionSockets: resolvedSockets } : {}),
     ...(waterBasin ? { waterBasin } : {}),
-    ...(cfg.waterLayout ? { waterLayout: cfg.waterLayout } : {}),
+    ...(cfg.waterLayout && !hasFluidContainers ? { waterLayout: cfg.waterLayout } : {}),
   };
   if (!cfg.atomicV1) delete out.atomicSpec;
-  if (cfg.waterLayout) delete out.waterFeatures;
+  if (cfg.waterLayout || hasFluidContainers) delete out.waterFeatures;
   return Object.freeze(out);
 }
 
 const _WT_HM_DELEGATES = Object.freeze({
   c10_rdw_field_diversion_sluice: Object.freeze({ mod: _wtHmMod0, vs: 0.008, span: Object.freeze([112, 92, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -0.448, y: 0, z: -0.384 }), max: Object.freeze({ x: 0.448, y: 0.736, z: 0.384 }) }), waterLayout: Object.freeze({ version: 2, pools: Object.freeze([Object.freeze({ id: "upstream_intake_canal", outlineXZ: Object.freeze([Object.freeze([-0.172, -0.376]), Object.freeze([0.172, -0.376]), Object.freeze([0.172, -0.056]), Object.freeze([-0.172, -0.056])]), bottomY: 0.064, levelY: 0.164, rimY: 0.192, waveM: 0.008 }), Object.freeze({ id: "west_diversion_canal", outlineXZ: Object.freeze([Object.freeze([-0.316, 0.044]), Object.freeze([-0.1, 0.044]), Object.freeze([-0.1, 0.372]), Object.freeze([-0.316, 0.372])]), bottomY: 0.048, levelY: 0.132, rimY: 0.176, waveM: 0.008 }), Object.freeze({ id: "east_diversion_canal", outlineXZ: Object.freeze([Object.freeze([0.1, 0.044]), Object.freeze([0.316, 0.044]), Object.freeze([0.316, 0.372]), Object.freeze([0.1, 0.372])]), bottomY: 0.048, levelY: 0.132, rimY: 0.176, waveM: 0.008 })]), flows: Object.freeze([Object.freeze({ id: "west_under_sluice_cascade", kind: "cascade", source: Object.freeze([-0.2, 0.164, -0.04]), receiver: "west_diversion_canal", landingXZ: Object.freeze([-0.208, 0.068]), widthM: 0.16, spanXZ: Object.freeze([1, 0]) }), Object.freeze({ id: "east_under_sluice_cascade", kind: "cascade", source: Object.freeze([0.2, 0.164, -0.04]), receiver: "east_diversion_canal", landingXZ: Object.freeze([0.208, 0.068]), widthM: 0.16, spanXZ: Object.freeze([1, 0]) })]) }) }),
   c10_rdw_mountain_windbreak_hearth: Object.freeze({ mod: _wtHmMod1, vs: 0.008, span: Object.freeze([120, 92, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -0.48, y: 0, z: -0.384 }), max: Object.freeze({ x: 0.48, y: 0.736, z: 0.384 }) }) }),
-  c10_rdw_roadside_horse_trough: Object.freeze({ mod: _wtHmMod2, vs: 0.008, span: Object.freeze([128, 86, 72]), bounds: Object.freeze({ min: Object.freeze({ x: -0.512, y: 0, z: -0.288 }), max: Object.freeze({ x: 0.512, y: 0.688, z: 0.288 }) }) }),
+  c10_rdw_roadside_horse_trough: Object.freeze({ mod: _wtHmMod2, vs: 0.008, span: Object.freeze([128, 86, 72]), bounds: Object.freeze({ min: Object.freeze({ x: -0.512, y: 0, z: -0.288 }), max: Object.freeze({ x: 0.512, y: 0.688, z: 0.288 }) }), atomicV1: true }),
 });
 
 export function upgradePart2RoadwayEntry(entry) {

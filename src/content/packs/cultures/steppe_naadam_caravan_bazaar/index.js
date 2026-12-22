@@ -27,6 +27,8 @@ import * as _p3s2Mod0 from './p3b_c4_sk_bld_caravan_camel_wool_exchange.js';
 import * as _p45Mod0 from './p5d_salted_butter_millet_milk_tea_pot.js';
 import * as _p4wMod0 from './p4w_inst_carved_stallion_morin_khuur.js';
 import * as _p4wMod1 from './p4w_wep_horn_sinew_steppe_composite_bow.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c4_sk_furn_embroidered_felt_wall_divan.js';
+import * as _w8aMod1 from './standalone/w8_atomic_c4_sk_quest_great_sky_eagle_relay_race.js';
 
 export {
   NAADAM_PALETTE,
@@ -90,6 +92,8 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c4_sk_dish_salted_butter_millet_milk_tea_pot: Object.freeze({ mod: _p45Mod0, vs: 0.006, span: Object.freeze([64, 46, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.162, y: 0.0, z: -0.096 }), max: Object.freeze({ x: 0.162, y: 0.264, z: 0.096 }) }) }),
   c4_sk_inst_carved_stallion_morin_khuur: Object.freeze({ mod: _p4wMod0, vs: 0.0125, span: Object.freeze([48, 96, 36]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1813, y: 0, z: -0.0813 }), max: Object.freeze({ x: 0.1813, y: 1.175, z: 0.0812 }) }) }),
   c4_sk_wep_horn_sinew_steppe_composite_bow: Object.freeze({ mod: _p4wMod1, vs: 0.0125, span: Object.freeze([28, 110, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.05, y: 0, z: -0.1688 }), max: Object.freeze({ x: 0.05, y: 1.325, z: 0.1688 }) }) }),
+  c4_sk_furn_embroidered_felt_wall_divan: Object.freeze({ mod: _w8aMod0, vs: 0.028, span: Object.freeze([68, 72, 37]), bounds: Object.freeze({ min: Object.freeze({ x: -0.952, y: 0, z: -0.518 }), max: Object.freeze({ x: 0.952, y: 2.016, z: 0.518 }) }), interactionSockets: _w8aMod0.interactionSockets }),
+  c4_sk_quest_great_sky_eagle_relay_race: Object.freeze({ mod: _w8aMod1, vs: 0.02, span: Object.freeze([118, 141, 29]), bounds: Object.freeze({ min: Object.freeze({ x: -1.18, y: 0, z: -0.29 }), max: Object.freeze({ x: 1.18, y: 2.82, z: 0.29 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

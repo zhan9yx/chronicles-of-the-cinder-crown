@@ -75,6 +75,8 @@ import * as _p6fMod2 from './p6f_c9_har_walnut_tiered_lunchbox.js';
 import * as _w7Flr0 from './standalone/w7_flora_c9_har_oldvine_blood_orange.js';
 import * as _w7Flr1 from './standalone/w7_flora_c9_har_snowline_rockcandy_apple.js';
 import * as _w7Flr2 from './standalone/w7_flora_c9_har_starfrost_crystal_rice.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c9_har_glass_seedling_terrarium.js';
+import * as _w8aMod1 from './standalone/w8_atomic_c9_har_rattan_picnic_hamper.js';
 
 export {
   VALID_GROWTH_STAGES,
@@ -463,6 +465,8 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c9_har_oldvine_blood_orange: Object.freeze({ mod: _w7Flr0, vs: 0.05, span: Object.freeze([60, 84, 66]), bounds: Object.freeze({ min: Object.freeze({ x: -1.5, y: 0, z: -1.65 }), max: Object.freeze({ x: 1.5, y: 4.2, z: 1.65 }) }) }),
   c9_har_snowline_rockcandy_apple: Object.freeze({ mod: _w7Flr1, vs: 0.05, span: Object.freeze([73, 82, 72]), bounds: Object.freeze({ min: Object.freeze({ x: -1.825, y: 0, z: -1.8 }), max: Object.freeze({ x: 1.825, y: 4.1, z: 1.8 }) }) }),
   c9_har_starfrost_crystal_rice: Object.freeze({ mod: _w7Flr2, vs: 0.045, span: Object.freeze([54, 44, 55]), bounds: Object.freeze({ min: Object.freeze({ x: -1.215, y: 0, z: -1.2375 }), max: Object.freeze({ x: 1.215, y: 1.98, z: 1.2375 }) }) }),
+  c9_har_glass_seedling_terrarium: Object.freeze({ mod: _w8aMod0, vs: 0.012, span: Object.freeze([64, 92, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.384, y: 0, z: -0.288 }), max: Object.freeze({ x: 0.384, y: 1.104, z: 0.288 }) }) }),
+  c9_har_rattan_picnic_hamper: Object.freeze({ mod: _w8aMod1, vs: 0.01, span: Object.freeze([84, 56, 73]), bounds: Object.freeze({ min: Object.freeze({ x: -0.42, y: 0, z: -0.365 }), max: Object.freeze({ x: 0.42, y: 0.56, z: 0.365 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

@@ -3355,7 +3355,7 @@ function finalizeLaPart2Handle(handle, mod) {
   return handle;
 }
 
-function laSubmergedPart2Spec(mod, span) {
+function laSubmergedPart2Spec(mod, span, forwardAtomic = false) {
   const vs = mod.spec.voxelSizeMeters ?? VS;
   return {
     isLaSubmerged: true,
@@ -3365,6 +3365,8 @@ function laSubmergedPart2Spec(mod, span) {
     spec: mod.spec,
     facadePlan: mod.facadePlan,
     interiorMeta: mod.interiorMeta,
+    ...(forwardAtomic && mod?.atomicSpec && mod.atomicSpec.version === 1 ? { atomicSpec: mod.atomicSpec } : {}),
+    ...(forwardAtomic && Array.isArray(mod?.interactionSockets) && mod.interactionSockets.length ? { interactionSockets: mod.interactionSockets } : {}),
     build: (id = mod.entryId, ctx = {}) => finalizeLaPart2Handle(mod.build(id, ctx), mod),
   };
 }
@@ -3376,11 +3378,11 @@ export const PART2_BLUEPRINT_SPECS = Object.freeze({
   c9_blp_riverbank_amphibious_depot: laSubmergedPart2Spec(la16RiverbankAmphibiousDepot, [175, 176, 123]),
   c9_blp_renewed_stone_watchtower: la08Part2Spec(la08RenewedWatchtower, [142, 228, 136]),
   c9_blp_rebraced_timber_granary: la08Part2Spec(la08RebracedGranary, [183, 163, 148]),
-  c9_blp_peace_arbor_memorial_arch: laSubmergedPart2Spec(la16PeaceArborMemorialArch, [164, 169, 81]),
+  c9_blp_peace_arbor_memorial_arch: laSubmergedPart2Spec(la16PeaceArborMemorialArch, [164, 169, 81], true),
   c9_blp_reopened_hearth_smithy: la08Part2Spec(la08ReopenedSmithy, [204, 146, 160]),
   c9_blp_redredged_canal_watermill: { ...la01RedredgedCanalWatermill.spec, build: la01RedredgedCanalWatermill.build },
   c9_blp_lantern_gala_tavern: { ...la01LanternGalaTavern.spec, build: la01LanternGalaTavern.build },
-  c9_blp_garland_ribbon_belltower: laSubmergedPart2Spec(la16GarlandRibbonBelltower, [129, 243, 129]),
+  c9_blp_garland_ribbon_belltower: laSubmergedPart2Spec(la16GarlandRibbonBelltower, [129, 243, 129], true),
   c9_blp_wheatsheaf_festive_hall: laSubmergedPart2Spec(la16WheatsheafFestiveHall, [181, 177, 166]),
   c9_blp_pinebough_lantern_waystation: laSubmergedPart2Spec(la16PineboughLanternWaystation, [153, 170, 97]),
   c9_blp_pennant_guild_exchange: { ...la01PennantGuildExchange.spec, build: la01PennantGuildExchange.build },
@@ -3405,6 +3407,8 @@ export function upgradePart2BlueprintEntry(entry) {
       spec: cfg.spec,
       facadePlan: cfg.facadePlan,
       interiorMeta: cfg.interiorMeta,
+      ...(cfg.atomicSpec ? { atomicSpec: cfg.atomicSpec } : {}),
+      ...(cfg.interactionSockets ? { interactionSockets: cfg.interactionSockets } : {}),
       ...(cfg.spec.waterBasin ? { waterBasin: cfg.spec.waterBasin } : {}),
     });
     const halfW = upgraded.bounds.max.x;

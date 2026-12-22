@@ -68,6 +68,7 @@ import * as _p6bMod2 from './p6b_c6_homeland_dwarf_anvil_marker.js';
 import * as _p6bMod3 from './p6b_c6_homeland_harbor_bronze_anchor_stele.js';
 import * as _p6bMod4 from './p6b_c6_homeland_human_bluestone_stele.js';
 import * as _p6bMod5 from './p6b_c6_homeland_orc_horn_totem_post.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c6_homeland_elf_moss_waystone.js';
 
 const PACK_ID = 'pack_c6_homeland_spawns_villages';
 const PACK_DOMAIN = 'buildings_rural';
@@ -2099,6 +2100,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c6_homeland_harbor_bronze_anchor_stele: Object.freeze({ mod: _p6bMod3, vs: 0.024, span: Object.freeze([76, 116, 76]), bounds: Object.freeze({ min: Object.freeze({ x: -0.708, y: 0, z: -0.708 }), max: Object.freeze({ x: 0.708, y: 2.76, z: 0.708 }) }) }),
   c6_homeland_human_bluestone_stele: Object.freeze({ mod: _p6bMod4, vs: 0.016, span: Object.freeze([88, 146, 72]), bounds: Object.freeze({ min: Object.freeze({ x: -0.568, y: 0, z: -0.424 }), max: Object.freeze({ x: 0.568, y: 2.304, z: 0.424 }) }) }),
   c6_homeland_orc_horn_totem_post: Object.freeze({ mod: _p6bMod5, vs: 0.0075, span: Object.freeze([96, 156, 74]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3337, y: 0, z: -0.1988 }), max: Object.freeze({ x: 0.3338, y: 1.155, z: 0.1987 }) }) }),
+  c6_homeland_elf_moss_waystone: Object.freeze({ mod: _w8aMod0, vs: 0.02, span: Object.freeze([45, 93, 45]), bounds: Object.freeze({ min: Object.freeze({ x: -0.45, y: 0, z: -0.45 }), max: Object.freeze({ x: 0.45, y: 1.86, z: 0.45 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

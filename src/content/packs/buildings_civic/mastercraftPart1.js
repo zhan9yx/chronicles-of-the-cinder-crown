@@ -14,7 +14,7 @@
  *  - Preserves the other 10 W07 entries byte-for-byte without modification.
  */
 
-import * as THREE from 'three';
+import { copyVoxelGeometry } from '../../../core/asset_runtime/SpecialMaterialChannels.js';
 import { shadeColorHex } from '../../../core/VoxelCraftKernel.js';
 import { assembleMonument } from '../../../core/asset_runtime/MonumentalModularAssembler.js';
 import {
@@ -1638,15 +1638,16 @@ function buildTwinBelfrySanctuaryV3(id, ctx) {
 
 function voxelGridToCenteredGeometry(g, yShiftM = 0) {
   const buf = g.meshWithBakedAO().buffers[0];
-  const geo = new THREE.BufferGeometry();
   const pos = new Float32Array(buf.positions);
   if (yShiftM !== 0) {
     for (let i = 1; i < pos.length; i += 3) pos[i] += yShiftM;
   }
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(buf.normals, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(buf.colors, 3));
-  geo.setIndex(new THREE.BufferAttribute(buf.indices, 1));
+  const geo = copyVoxelGeometry({
+    positions: pos,
+    normals: buf.normals,
+    colors: buf.colors,
+    indices: buf.indices,
+  });
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
   return geo;

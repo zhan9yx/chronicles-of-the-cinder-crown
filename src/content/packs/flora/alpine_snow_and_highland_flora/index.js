@@ -42,6 +42,8 @@ import * as _w7bS2Mod9 from './standalone/w7_wonder_c10_alp_sulfur_warm_mud_spri
 import * as _w7bS2Mod10 from './standalone/w7_wonder_c10_alp_twin_trunk_black_pine.js';
 import * as _w7bS2Mod11 from './standalone/w7_wonder_c10_alp_wind_twisted_ermans_birch.js';
 import * as _w7bS2Mod12 from './standalone/w7_wonder_c10_alp_windbent_slant_larch.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c10_alp_red_moss_boulder_pile.js';
+import * as _w8aMod1 from './standalone/w8_atomic_c10_alp_snowclad_granite_megalith.js';
 function upgradeAlpineEntry(entry) {
   return upgradeC10AlpineFloraPart2Entry(upgradeC10AlpineFloraPart1Entry(entry));
 }
@@ -130,6 +132,8 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c10_alp_twin_trunk_black_pine: Object.freeze({ mod: _w7bS2Mod10, vs: 0.05, span: Object.freeze([110, 162, 111]), bounds: Object.freeze({ min: Object.freeze({ x: -2.75, y: 0, z: -2.775 }), max: Object.freeze({ x: 2.75, y: 8.1, z: 2.775 }) }) }),
   c10_alp_wind_twisted_ermans_birch: Object.freeze({ mod: _w7bS2Mod11, vs: 0.05, span: Object.freeze([114, 139, 100]), bounds: Object.freeze({ min: Object.freeze({ x: -2.85, y: 0, z: -2.5 }), max: Object.freeze({ x: 2.85, y: 6.95, z: 2.5 }) }) }),
   c10_alp_windbent_slant_larch: Object.freeze({ mod: _w7bS2Mod12, vs: 0.05, span: Object.freeze([113, 120, 109]), bounds: Object.freeze({ min: Object.freeze({ x: -2.825, y: 0, z: -2.725 }), max: Object.freeze({ x: 2.825, y: 6, z: 2.725 }) }) }),
+  c10_alp_red_moss_boulder_pile: Object.freeze({ mod: _w8aMod0, vs: 0.02, span: Object.freeze([77, 46, 67]), bounds: Object.freeze({ min: Object.freeze({ x: -0.77, y: 0, z: -0.67 }), max: Object.freeze({ x: 0.77, y: 0.92, z: 0.67 }) }) }),
+  c10_alp_snowclad_granite_megalith: Object.freeze({ mod: _w8aMod1, vs: 0.02, span: Object.freeze([59, 134, 51]), bounds: Object.freeze({ min: Object.freeze({ x: -0.59, y: 0, z: -0.51 }), max: Object.freeze({ x: 0.59, y: 2.68, z: 0.51 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

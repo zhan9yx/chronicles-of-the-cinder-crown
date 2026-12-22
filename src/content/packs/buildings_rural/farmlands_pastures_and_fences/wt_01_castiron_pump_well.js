@@ -14,10 +14,12 @@
  * - Coopered oak stave water-bucket with forged-iron hoops resting on the stone apron.
  */
 
-import { finish, grid, lathe, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
+import { finish, lathe, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c10_frm_castiron_lever_pump_well';
 
+const MATERIAL_KEYS = Object.freeze(['stone', 'forged_metal', 'timber', 'foliage']);
 const VOXEL_SIZE = 0.008; // 8mm V3 small_props_culinary_relics standard
 const DIM_X = 112; // 0.896m
 const DIM_Y = 128; // 1.024m
@@ -110,7 +112,7 @@ function measureOccupiedBounds(g) {
   return { minVX, minVY, minVZ, maxVX, maxVY, maxVZ };
 }
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'stone') {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
@@ -136,48 +138,51 @@ function octDist(dx, dz) {
 // Blueprint 402B: pure-data dry closed-shell fluid container sidecar
 export const fluidContainers = Object.freeze([
   Object.freeze({
-    id: "pump_stone_catch_trough",
+    id: 'main_basin',
     closedShell: true,
     initialMass: 0,
-    capacityL: 25,
-    spillRimY: 0.16,
-    allowedKinds: Object.freeze([
-      "water",
-    ]),
-    ports: Object.freeze([
-      Object.freeze({
-        id: "pump_stone_catch_trough_open_top",
-        kind: "open_top",
-        localPos: Object.freeze({
-          x: 0,
-          y: 0.16,
-          z: 0,
-        }),
-        normal: Object.freeze({
-          x: 0,
-          y: 1,
-          z: 0,
-        }),
-        radiusM: 0.15,
-      }),
-      Object.freeze({
-        id: "pump_stone_catch_trough_outlet",
-        kind: "outlet",
-        localPos: Object.freeze({
-          x: 0.108,
-          y: 0.552,
-          z: 0,
-        }),
-        normal: Object.freeze({
-          x: 0,
-          y: 0,
-          z: 1,
-        }),
-        radiusM: 0.12,
-      }),
-    ]),
+    capacityLiters: 200,
+    rimHeightM: 0.78,
+    innerBounds: Object.freeze({
+      min: Object.freeze([-0.38, 0.1, -0.38]),
+      max: Object.freeze([0.38, 0.74, 0.38]),
+    }),
   }),
 ]);
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_pump_water',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.42, y: 0, z: 0 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.18, y: r4(WATER_VY * VOXEL_SIZE), z: 0 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.48, y: 0, z: 0 }) }),
+  }),
+  Object.freeze({
+    id: 'sock_pump_lever',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -0.46, y: 0, z: 0 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -0.34, y: r4(88 * VOXEL_SIZE), z: 0 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -0.52, y: 0, z: 0 }) }),
+  }),
+]);
+export const furnishingMeta = Object.freeze({
+  interactionSockets,
+});
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'pump_well_water',
+      kind: 'water',
+      socket: 'sock_pump_water',
+      at: localPos(78, WATER_VY, 48),
+    }),
+    Object.freeze({
+      id: 'pump_lever_control',
+      kind: 'control',
+      socket: 'sock_pump_lever',
+      at: localPos(13, 88, 48),
+    }),
+  ]),
+});
 export const fluidSources = Object.freeze([
   Object.freeze({
     id: "pump_stone_catch_trough_source",
@@ -197,8 +202,9 @@ export const fluidSources = Object.freeze([
   }),
 ]);
 
-function _buildDryRaw(ctx = {}) {
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+function _buildDryRaw(idOrCtx = {}, maybeCtx) {
+  const ctx = (typeof idOrCtx === 'string' ? maybeCtx : idOrCtx) || {};
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, { voxelSizeMeters: VOXEL_SIZE, materialKeys: [...MATERIAL_KEYS] });
 
   const P = {
     apronDark: coarsePaint('ashlar', 0x525861, 4),
@@ -251,8 +257,8 @@ function _buildDryRaw(ctx = {}) {
     [98, 6, 32, 2.5],
     [62, 6, 78, 2.5],
   ]) {
-    g.ellipsoid(mx, my, mz, r, 1.5, r, P.mossDark);
-    g.ellipsoid(mx + 1, my + 1, mz, r * 0.65, 1, r * 0.65, P.mossLight);
+    g.ellipsoid(mx, my, mz, r, 1.5, r, P.mossDark, 'foliage');
+    g.ellipsoid(mx + 1, my + 1, mz, r * 0.65, 1, r * 0.65, P.mossLight, 'foliage');
   }
 
   // =========================================================================
@@ -392,7 +398,8 @@ function _buildDryRaw(ctx = {}) {
       [pumpX - 29, 83, pumpZ],
     ],
     P.oakGrip,
-    2.5
+    2.5,
+    'timber'
   );
   // Heavy curved cast-iron teardrop counterweight bulb at the bottom tip of the handle
   g.ellipsoid(pumpX - 32, 62, pumpZ, 4.5, 6.5, 4.0, P.ironHighlight, 'forged_metal');
@@ -408,7 +415,7 @@ function _buildDryRaw(ctx = {}) {
     [6, 7.5],
     [16, 8.8],
     [25, 10.0],
-  ], P.oakMid);
+  ], P.oakMid, 'timber');
   // Carve hollow interior cavity of the wooden bucket (y = 9..26)
   for (let y = 9; y <= 26; y += 1) {
     const r = 5.5 + ((y - 9) / 17) * 2.2;
@@ -438,7 +445,7 @@ function _buildDryRaw(ctx = {}) {
     1,
     'forged_metal'
   );
-  clampBox(g, bkX - 3, 36, bkZ - 1, bkX + 3, 38, bkZ + 1, P.oakDark);
+  clampBox(g, bkX - 3, 36, bkZ - 1, bkX + 3, 38, bkZ + 1, P.oakDark, 'timber');
 
   // =========================================================================
   // 5. LIVE PROCEDURAL WATER FEATURES & KINETIC METADATA (ZERO BAKED WATER!)
@@ -467,32 +474,47 @@ function _buildDryRaw(ctx = {}) {
     }),
   ]);
 
+  ctx.inspectGrid?.(g, 'root');
   return finish(entryId, g, ctx, {
     spec,
     facadePlan,
     interiorMeta,
     kineticParts,
     kineticMetadata,
+    interactionSockets,
+    atomicSpec,
+    fluidContainers,
+    fluidSources,
     groundOffsetY: 0,
   });
 }
-
-export default Object.freeze({
-  entryId,
-  facadePlan,
-  interiorMeta,
-  spec,
-  build,
-});
 
 export function build(...args) {
   const h = _buildDryRaw(...args);
   if (h && typeof h === 'object') {
     h.fluidContainers = fluidContainers;
     h.fluidSources = fluidSources;
+    h.interactionSockets = interactionSockets;
+    h.atomicSpec = atomicSpec;
     if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
       h.interiorMeta.fluidContainers = fluidContainers;
     }
   }
   return h;
 }
+
+export const buildVisual = build;
+
+export default Object.freeze({
+  entryId,
+  facadePlan,
+  interiorMeta,
+  furnishingMeta,
+  fluidContainers,
+  fluidSources,
+  interactionSockets,
+  atomicSpec,
+  spec,
+  build,
+  buildVisual,
+});

@@ -226,7 +226,7 @@ function _finalizeLa28Handle(handle, mod, defaultVs = _LA28_VS, defaultGrade = 1
   return handle;
 }
 
-function _la28Spec(mod, span, aliasDims = false) {
+function _la28Spec(mod, span, aliasDims = false, forwardAtomic = false) {
   const rawSpec = mod?.spec || {};
   const vs = rawSpec.voxelSizeMeters ?? rawSpec.voxelSize ?? _LA28_VS;
   const gradeCells = rawSpec.grade ?? mod?.facadePlan?.grade ?? mod?.interiorMeta?.plan?.grade ?? 16;
@@ -242,6 +242,8 @@ function _la28Spec(mod, span, aliasDims = false) {
     spec,
     facadePlan,
     interiorMeta,
+    ...(forwardAtomic && mod?.atomicSpec && mod.atomicSpec.version === 1 ? { atomicSpec: mod.atomicSpec } : {}),
+    ...(forwardAtomic && Array.isArray(mod?.interactionSockets) && mod.interactionSockets.length ? { interactionSockets: mod.interactionSockets } : {}),
     build: (id = mod.entryId, ctx = {}) => {
       if (!aliasDims) return _finalizeLa28Handle(mod.build(id, ctx), mod, vs, gradeCells);
       const prevInspect = ctx?.inspectGrid;
@@ -388,12 +390,14 @@ function _upgradeLa28Entry(entry, cfg) {
     spec: cfg.spec,
     facadePlan: cfg.facadePlan,
     interiorMeta: cfg.interiorMeta,
+    ...(cfg.atomicSpec ? { atomicSpec: cfg.atomicSpec } : {}),
+    ...(cfg.interactionSockets ? { interactionSockets: cfg.interactionSockets } : {}),
     ...(cfg.spec.waterBasin ? { waterBasin: cfg.spec.waterBasin } : {}),
   });
 }
 
 const _LA28_SPECS = Object.freeze({
-  c4_gh_bld_drydock_gantry_ropewalk_shed: _la28Spec(_la28_la33GhBldDrydockGantryRopewalkShed, [172, 184, 163]),
+  c4_gh_bld_drydock_gantry_ropewalk_shed: _la28Spec(_la28_la33GhBldDrydockGantryRopewalkShed, [172, 184, 163], false, true),
   c4_gh_bld_maritime_prize_auction_rotunda: _la28Spec(_la28_la33GhBldMaritimePrizeAuctionRotunda, [185, 203, 185], true),
 });
 

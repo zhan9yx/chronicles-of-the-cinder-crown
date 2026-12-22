@@ -58,6 +58,8 @@ import * as _w7bS2Mod17 from './standalone/w7_wonder_c8_lnd_sulfur_fumarole_vent
 import * as _w7bS2Mod18 from './standalone/w7_wonder_c8_lnd_vine_hermit_grotto.js';
 import * as _w7bS2Mod19 from './standalone/w7_wonder_c8_lnd_windcarved_natural_arch.js';
 import * as _w7bS2Mod20 from './standalone/w7_wonder_c8_lnd_woodland_hunter_lean_to.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c8_lnd_deadtree_crow_roost.js';
+import * as _w8aMod1 from './standalone/w8_atomic_c8_lnd_frozen_lake_ice_hole.js';
 const PACK_ID = 'pack_c8_random_biome_landmarks';
 const PACK_DOMAIN = 'biomes';
 
@@ -453,6 +455,8 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c8_lnd_vine_hermit_grotto: Object.freeze({ mod: _w7bS2Mod18, vs: 0.05, span: Object.freeze([103, 73, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -2.575, y: 0, z: -2.6 }), max: Object.freeze({ x: 2.575, y: 3.65, z: 2.6 }) }) }),
   c8_lnd_windcarved_natural_arch: Object.freeze({ mod: _w7bS2Mod19, vs: 0.05, span: Object.freeze([107, 82, 108]), bounds: Object.freeze({ min: Object.freeze({ x: -2.675, y: 0, z: -2.7 }), max: Object.freeze({ x: 2.675, y: 4.1, z: 2.7 }) }) }),
   c8_lnd_woodland_hunter_lean_to: Object.freeze({ mod: _w7bS2Mod20, vs: 0.05, span: Object.freeze([104, 47, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -2.6, y: 0, z: -2.6 }), max: Object.freeze({ x: 2.6, y: 2.35, z: 2.6 }) }) }),
+  c8_lnd_deadtree_crow_roost: Object.freeze({ mod: _w8aMod0, vs: 0.02, span: Object.freeze([62, 103, 45]), bounds: Object.freeze({ min: Object.freeze({ x: -0.62, y: 0, z: -0.45 }), max: Object.freeze({ x: 0.62, y: 2.06, z: 0.45 }) }) }),
+  c8_lnd_frozen_lake_ice_hole: Object.freeze({ mod: _w8aMod1, vs: 0.028, span: Object.freeze([53, 18, 52]), bounds: Object.freeze({ min: Object.freeze({ x: -0.742, y: 0, z: -0.728 }), max: Object.freeze({ x: 0.742, y: 0.504, z: 0.728 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

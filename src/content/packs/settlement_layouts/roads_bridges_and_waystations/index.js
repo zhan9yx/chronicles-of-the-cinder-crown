@@ -46,6 +46,9 @@ import * as _p45Mod16 from './p5p_shaded_traveler_bench.js';
 import * as _p45Mod17 from './p4s2_thatched_roadside_teashed.js';
 import * as _p45Mod18 from './p4s2_twinpier_covered_bridge.js';
 import * as _p45Mod19 from './p5p_uphill_antislip_steps.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c10_rdw_bend_pile_boardwalk.js';
+import * as _w8aMod1 from './standalone/w8_atomic_c10_rdw_border_stream_wood_barrier.js';
+import * as _w8aMod2 from './standalone/w8_atomic_c10_rdw_mossy_bluestone_road.js';
 
 export const PACK_ID = 'pack_c10_roads_bridges_and_waystations';
 export const PACK_VERSION = '1.0.0';
@@ -171,6 +174,9 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c10_rdw_thatched_roadside_teashed: Object.freeze({ mod: _p45Mod17, vs: 0.08, span: Object.freeze([152, 108, 112]), bounds: Object.freeze({ min: Object.freeze({ x: -5.64, y: 0.0, z: -3.88 }), max: Object.freeze({ x: 5.64, y: 7.92, z: 3.88 }) }) }),
   c10_rdw_twinpier_covered_bridge: Object.freeze({ mod: _p45Mod18, vs: 0.1, span: Object.freeze([152, 94, 80]), bounds: Object.freeze({ min: Object.freeze({ x: -7.2, y: 0.0, z: -3.6 }), max: Object.freeze({ x: 7.2, y: 8.8, z: 3.6 }) }) }),
   c10_rdw_uphill_antislip_steps: Object.freeze({ mod: _p45Mod19, vs: 0.035, span: Object.freeze([64, 58, 76]), bounds: Object.freeze({ min: Object.freeze({ x: -1.015, y: 0.0, z: -1.1725 }), max: Object.freeze({ x: 1.015, y: 1.855, z: 1.1725 }) }) }),
+  c10_rdw_bend_pile_boardwalk: Object.freeze({ mod: _w8aMod0, vs: 0.02, span: Object.freeze([136, 59, 84]), bounds: Object.freeze({ min: Object.freeze({ x: -1.36, y: 0, z: -0.84 }), max: Object.freeze({ x: 1.36, y: 1.18, z: 0.84 }) }) }),
+  c10_rdw_border_stream_wood_barrier: Object.freeze({ mod: _w8aMod1, vs: 0.02, span: Object.freeze([102, 66, 19]), bounds: Object.freeze({ min: Object.freeze({ x: -1.02, y: 0, z: -0.19 }), max: Object.freeze({ x: 1.02, y: 1.32, z: 0.19 }) }) }),
+  c10_rdw_mossy_bluestone_road: Object.freeze({ mod: _w8aMod2, vs: 0.02, span: Object.freeze([120, 15, 88]), bounds: Object.freeze({ min: Object.freeze({ x: -1.2, y: 0, z: -0.88 }), max: Object.freeze({ x: 1.2, y: 0.3, z: 0.88 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

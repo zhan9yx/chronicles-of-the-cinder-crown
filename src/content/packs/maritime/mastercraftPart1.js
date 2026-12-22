@@ -2055,6 +2055,8 @@ function _upgradeWtHmEntry(entry, cfg) {
   }
   const modSpec = cfg.mod.spec;
   const modAtomic = cfg.mod.atomicSpec;
+  const resolvedSockets = mergedFm?.interactionSockets ?? cfg.mod.interactionSockets ?? null;
+  const hasFluidContainers = Array.isArray(cfg.mod.fluidContainers);
   const waterBasin = modSpec?.waterBasin ?? cfg.waterBasin;
   const out = {
     ...up,
@@ -2067,20 +2069,27 @@ function _upgradeWtHmEntry(entry, cfg) {
     ...(cfg.mod.interiorMeta ? { interiorMeta: cfg.mod.interiorMeta } : {}),
     ...(cfg.mod.facilities ? { facilities: cfg.mod.facilities } : {}),
     ...(cfg.mod.kineticMetadata ? { kineticMetadata: cfg.mod.kineticMetadata } : {}),
+    ...(Array.isArray(cfg.mod.kineticParts) && cfg.mod.kineticParts.length ? { kineticParts: cfg.mod.kineticParts } : {}),
+    ...(cfg.mod.windPropulsion ? { windPropulsion: cfg.mod.windPropulsion } : {}),
+    ...(Array.isArray(cfg.mod.clothParts) && cfg.mod.clothParts.length ? { clothParts: cfg.mod.clothParts } : {}),
+    ...(Array.isArray(cfg.mod.riggingLines) && cfg.mod.riggingLines.length ? { riggingLines: cfg.mod.riggingLines } : {}),
+    ...(cfg.mod.roomKit ? { roomKit: cfg.mod.roomKit } : {}),
+    ...(hasFluidContainers ? { fluidContainers: cfg.mod.fluidContainers } : {}),
+    ...(Array.isArray(cfg.mod.fluidSources) ? { fluidSources: cfg.mod.fluidSources } : {}),
     ...(cfg.atomicV1 && _isWtHmAtomicV1(modAtomic) ? { atomicSpec: modAtomic } : {}),
     ...(!cfg.atomicV1 && modAtomic ? { atomicMetadata: modAtomic } : {}),
     ...(mergedFm ? { furnishingMeta: mergedFm } : {}),
-    ...(mergedFm?.interactionSockets ? { interactionSockets: mergedFm.interactionSockets } : {}),
+    ...(resolvedSockets ? { interactionSockets: resolvedSockets } : {}),
     ...(waterBasin ? { waterBasin } : {}),
-    ...(cfg.waterLayout ? { waterLayout: cfg.waterLayout } : {}),
+    ...(cfg.waterLayout && !hasFluidContainers ? { waterLayout: cfg.waterLayout } : {}),
   };
   if (!cfg.atomicV1) delete out.atomicSpec;
-  if (cfg.waterLayout) delete out.waterFeatures;
+  if (cfg.waterLayout || hasFluidContainers) delete out.waterFeatures;
   return Object.freeze(out);
 }
 
 const _WT_HM_DELEGATES = Object.freeze({
-  c2_sea_vessel_copperanvil_paddlewheel_ironclad: Object.freeze({ mod: _wtHmMod0, vs: 0.04, span: Object.freeze([89, 115, 176]), bounds: Object.freeze({ min: Object.freeze({ x: -1.78, y: 0, z: -3.52 }), max: Object.freeze({ x: 1.78, y: 4.6, z: 3.52 }) }) }),
+  c2_sea_vessel_copperanvil_paddlewheel_ironclad: Object.freeze({ mod: _wtHmMod0, vs: 0.0625, span: Object.freeze([128, 128, 480]), bounds: Object.freeze({ min: Object.freeze({ x: -4, y: 0, z: -15 }), max: Object.freeze({ x: 4, y: 8, z: 15 }) }), atomicV1: true }),
 });
 
 export function upgradeMaritimeEntry(entry) {

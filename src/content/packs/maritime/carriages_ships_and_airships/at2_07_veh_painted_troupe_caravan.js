@@ -1,4 +1,5 @@
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
+import { finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c11_veh_painted_troupe_caravan';
 
@@ -386,12 +387,20 @@ function clampInt(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v | 0));
 }
 
+function matForColor(col) {
+  const p = spec.palette;
+  if (col === p.lanternGlow) return 'glaze';
+  if (col === p.metalDark || col === p.metalAccent) return 'brass';
+  if (col === p.canopyA || col === p.canopyB || col === p.trimA || col === p.trimB || col === p.bannerRed) return 'fabric';
+  return 'timber';
+}
+
 function setVox(g, x, y, z, col) {
   const ix = x | 0;
   const iy = y | 0;
   const iz = z | 0;
   if (ix < 0 || ix >= DIM_X || iy < 0 || iy >= DIM_Y || iz < 0 || iz >= DIM_Z) return;
-  g.set(ix, iy, iz, col);
+  g.set(ix, iy, iz, col, col === 0 ? 'timber' : matForColor(col));
 }
 
 function fillBox(g, x0, y0, z0, x1, y1, z1, col) {
@@ -401,10 +410,11 @@ function fillBox(g, x0, y0, z0, x1, y1, z1, col) {
   const by = clampInt(y1, 0, DIM_Y - 1);
   const az = clampInt(z0, 0, DIM_Z - 1);
   const bz = clampInt(z1, 0, DIM_Z - 1);
+  const mat = col === 0 ? 'timber' : matForColor(col);
   for (let y = ay; y <= by; y++) {
     for (let z = az; z <= bz; z++) {
       for (let x = ax; x <= bx; x++) {
-        g.set(x, y, z, col);
+        g.set(x, y, z, col, mat);
       }
     }
   }
@@ -664,12 +674,18 @@ function buildPaintedTroupeCaravanVoxels(g, isHi) {
   }
 }
 
-export function build(id = entryId, ctx = {}) {
-  const lodLevel = Number(ctx.lod ?? ctx.lodLevel ?? 0) >= 1 ? 1 : 0;
+export function build(idOrOpts = entryId, maybeOpts = {}) {
+  const isObj = idOrOpts && typeof idOrOpts === 'object';
+  const resolvedId = isObj ? entryId : (typeof idOrOpts === 'string' && idOrOpts ? idOrOpts : entryId);
+  const safeCtx = isObj ? idOrOpts : (maybeOpts && typeof maybeOpts === 'object' ? maybeOpts : {});
+  const lodLevel = Number(safeCtx.lod ?? safeCtx.lodLevel ?? 0) >= 1 ? 1 : 0;
   const isHi = lodLevel === 0;
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, {
+    voxelSizeMeters: VS,
+    materialKeys: ['timber', 'fabric', 'brass', 'glaze'],
+  });
   buildPaintedTroupeCaravanVoxels(g, isHi);
-  ctx.inspectGrid?.(g, 'root');
+  safeCtx.inspectGrid?.(g, 'root');
 
   const glassPanes = [
     {
@@ -692,7 +708,7 @@ export function build(id = entryId, ctx = {}) {
     },
   ];
 
-  const handle = finish(id, g, ctx, {
+  const handle = finish(resolvedId, g, safeCtx, {
     furnishingMeta,
     atomicSpec,
     interactionSockets,

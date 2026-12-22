@@ -2429,6 +2429,8 @@ function _upgradeWtHmEntry(entry, cfg) {
   }
   const modSpec = cfg.mod.spec;
   const modAtomic = cfg.mod.atomicSpec;
+  const resolvedSockets = mergedFm?.interactionSockets ?? cfg.mod.interactionSockets ?? null;
+  const hasFluidContainers = Array.isArray(cfg.mod.fluidContainers);
   const waterBasin = modSpec?.waterBasin ?? cfg.waterBasin;
   const out = {
     ...up,
@@ -2441,20 +2443,22 @@ function _upgradeWtHmEntry(entry, cfg) {
     ...(cfg.mod.interiorMeta ? { interiorMeta: cfg.mod.interiorMeta } : {}),
     ...(cfg.mod.facilities ? { facilities: cfg.mod.facilities } : {}),
     ...(cfg.mod.kineticMetadata ? { kineticMetadata: cfg.mod.kineticMetadata } : {}),
+    ...(hasFluidContainers ? { fluidContainers: cfg.mod.fluidContainers } : {}),
+    ...(Array.isArray(cfg.mod.fluidSources) ? { fluidSources: cfg.mod.fluidSources } : {}),
     ...(cfg.atomicV1 && _isWtHmAtomicV1(modAtomic) ? { atomicSpec: modAtomic } : {}),
     ...(!cfg.atomicV1 && modAtomic ? { atomicMetadata: modAtomic } : {}),
     ...(mergedFm ? { furnishingMeta: mergedFm } : {}),
-    ...(mergedFm?.interactionSockets ? { interactionSockets: mergedFm.interactionSockets } : {}),
+    ...(resolvedSockets ? { interactionSockets: resolvedSockets } : {}),
     ...(waterBasin ? { waterBasin } : {}),
-    ...(cfg.waterLayout ? { waterLayout: cfg.waterLayout } : {}),
+    ...(cfg.waterLayout && !hasFluidContainers ? { waterLayout: cfg.waterLayout } : {}),
   };
   if (!cfg.atomicV1) delete out.atomicSpec;
-  if (cfg.waterLayout) delete out.waterFeatures;
+  if (cfg.waterLayout || hasFluidContainers) delete out.waterFeatures;
   return Object.freeze(out);
 }
 
 const _WT_HM_DELEGATES = Object.freeze({
-  c11_trp_dual_level_sluice_lock: Object.freeze({ mod: _wtHmMod0, vs: 0.008, span: Object.freeze([128, 88, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -0.512, y: 0, z: -0.384 }), max: Object.freeze({ x: 0.512, y: 0.704, z: 0.384 }) }) }),
+  c11_trp_dual_level_sluice_lock: Object.freeze({ mod: _wtHmMod0, vs: 0.008, span: Object.freeze([128, 88, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -0.512, y: 0, z: -0.384 }), max: Object.freeze({ x: 0.512, y: 0.704, z: 0.384 }) }), atomicV1: true }),
   c11_trp_portable_whetstone_forge: Object.freeze({ mod: _wtHmMod1, vs: 0.008, span: Object.freeze([113, 97, 61]), bounds: Object.freeze({ min: Object.freeze({ x: -0.452, y: 0, z: -0.244 }), max: Object.freeze({ x: 0.452, y: 0.776, z: 0.244 }) }) }),
 });
 

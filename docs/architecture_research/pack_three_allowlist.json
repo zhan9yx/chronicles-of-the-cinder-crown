@@ -1,31 +1,9 @@
 {
   "schemaVersion": 1,
-  "baselineSha": "9be5610e20ac4fd4dc69bfbba74590eb731916d0",
-  "policy": "Read-only baseline allowlist for src/content/packs/**/*.js three imports. New files in src/content/packs/** must not import three.",
-  "totalCount": 3,
+  "baselineSha": "6dc89d59",
+  "policy": "Zero-three policy enforced across all src/content/packs/**/*.js files. Final 3 legacy allowlisted mastercraftPart1.js files were migrated to engine-neutral SpecialMaterialChannels in Wave-8D Session 2; zero pack files may import three.",
+  "totalCount": 0,
   "mathOnlyCount": 0,
-  "namespaceCount": 3,
-  "files": [
-    {
-      "path": "src/content/packs/buildings_civic/grand_freeport_landmarks/mastercraftPart1.js",
-      "category": "namespace_or_geometry",
-      "imports": [
-        "* as THREE"
-      ]
-    },
-    {
-      "path": "src/content/packs/buildings_civic/mastercraftPart1.js",
-      "category": "namespace_or_geometry",
-      "imports": [
-        "* as THREE"
-      ]
-    },
-    {
-      "path": "src/content/packs/settlement_layouts/mastercraftPart1.js",
-      "category": "namespace_or_geometry",
-      "imports": [
-        "* as THREE"
-      ]
-    }
-  ]
+  "namespaceCount": 0,
+  "files": []
 }

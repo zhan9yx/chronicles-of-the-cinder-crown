@@ -62,6 +62,13 @@ import * as _p45Mod8 from './p5f_leaning_wall_ladder.js';
 import * as _p45Mod9 from './p5f_nightwatch_brass_gong.js';
 import * as _p45Mod10 from './p5f_twinarm_iron_lamppost.js';
 import * as _p6bMod0 from './p6b_c10_urb_irongrate_storm_drain.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c10_urb_archway_bunting_banner.js';
+import * as _w8aMod1 from './standalone/w8_atomic_c10_urb_bamboo_shade_canopy.js';
+import * as _w8aMod2 from './standalone/w8_atomic_c10_urb_stone_step_planter_pair.js';
+import * as _w8aMod3 from './standalone/w8_atomic_c10_urb_striped_market_awning.js';
+import * as _w8aMod4 from './standalone/w8_atomic_c10_urb_tinbucket_yoke_set.js';
+import * as _w8aMod5 from './standalone/w8_atomic_c10_urb_vine_wood_trellis.js';
+import * as _w8aMod6 from './standalone/w8_atomic_c10_urb_wrought_hanging_basket.js';
 
 export { NINE_POLITY_IDS, URBAN_FAMILY_IDS };
 
@@ -357,6 +364,13 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c10_urb_nightwatch_brass_gong: Object.freeze({ mod: _p45Mod9, vs: 0.02, span: Object.freeze([76, 112, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -0.76, y: 0.0, z: -0.46 }), max: Object.freeze({ x: 0.76, y: 2.24, z: 0.46 }) }) }),
   c10_urb_twinarm_iron_lamppost: Object.freeze({ mod: _p45Mod10, vs: 0.025, span: Object.freeze([72, 140, 32]), bounds: Object.freeze({ min: Object.freeze({ x: -0.7125, y: 0.0, z: -0.2875 }), max: Object.freeze({ x: 0.7125, y: 3.075, z: 0.2875 }) }) }),
   c10_urb_irongrate_storm_drain: Object.freeze({ mod: _p6bMod0, vs: 0.012, span: Object.freeze([112, 44, 84]), bounds: Object.freeze({ min: Object.freeze({ x: -0.624, y: 0, z: -0.456 }), max: Object.freeze({ x: 0.624, y: 0.516, z: 0.456 }) }) }),
+  c10_urb_archway_bunting_banner: Object.freeze({ mod: _w8aMod0, vs: 0.032, span: Object.freeze([94, 92, 15]), bounds: Object.freeze({ min: Object.freeze({ x: -1.504, y: 0, z: -0.24 }), max: Object.freeze({ x: 1.504, y: 2.944, z: 0.24 }) }), interactionSockets: _w8aMod0.interactionSockets }),
+  c10_urb_bamboo_shade_canopy: Object.freeze({ mod: _w8aMod1, vs: 0.032, span: Object.freeze([84, 69, 70]), bounds: Object.freeze({ min: Object.freeze({ x: -1.344, y: 0, z: -1.12 }), max: Object.freeze({ x: 1.344, y: 2.208, z: 1.12 }) }), interactionSockets: _w8aMod1.interactionSockets }),
+  c10_urb_stone_step_planter_pair: Object.freeze({ mod: _w8aMod2, vs: 0.012, span: Object.freeze([92, 70, 40]), bounds: Object.freeze({ min: Object.freeze({ x: -0.552, y: 0, z: -0.24 }), max: Object.freeze({ x: 0.552, y: 0.84, z: 0.24 }) }), interactionSockets: _w8aMod2.interactionSockets }),
+  c10_urb_striped_market_awning: Object.freeze({ mod: _w8aMod3, vs: 0.02, span: Object.freeze([91, 107, 59]), bounds: Object.freeze({ min: Object.freeze({ x: -0.91, y: 0, z: -0.59 }), max: Object.freeze({ x: 0.91, y: 2.14, z: 0.59 }) }), interactionSockets: _w8aMod3.interactionSockets }),
+  c10_urb_tinbucket_yoke_set: Object.freeze({ mod: _w8aMod4, vs: 0.01, span: Object.freeze([104, 64, 31]), bounds: Object.freeze({ min: Object.freeze({ x: -0.52, y: 0, z: -0.155 }), max: Object.freeze({ x: 0.52, y: 0.64, z: 0.155 }) }), interactionSockets: _w8aMod4.interactionSockets }),
+  c10_urb_vine_wood_trellis: Object.freeze({ mod: _w8aMod5, vs: 0.01, span: Object.freeze([100, 192, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.5, y: 0, z: -0.22 }), max: Object.freeze({ x: 0.5, y: 1.92, z: 0.22 }) }), interactionSockets: _w8aMod5.interactionSockets }),
+  c10_urb_wrought_hanging_basket: Object.freeze({ mod: _w8aMod6, vs: 0.01, span: Object.freeze([69, 214, 29]), bounds: Object.freeze({ min: Object.freeze({ x: -0.345, y: 0, z: -0.145 }), max: Object.freeze({ x: 0.345, y: 2.14, z: 0.145 }) }), interactionSockets: _w8aMod6.interactionSockets }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

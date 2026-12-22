@@ -16,10 +16,12 @@
  *   and folded wool travel cloak bundle with brass clasp.
  */
 
-import { finish, grid, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
+import { finish, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const ITEM_ID = 'c9_clu_warm_unattended_hearth';
 export const entryId = ITEM_ID;
+const CANONICAL_MATERIALS = Object.freeze(['stone', 'timber', 'fabric', 'forged_metal', 'brass', 'emissive_lamp']);
 
 const VOXEL_SIZE = 0.008;
 const DIM_X = 120; // 0.960m
@@ -108,7 +110,54 @@ export const machineSpec = Object.freeze({
   grade: 0,
   flueCount: 1,
   hearthCount: 1,
-  materials: Object.freeze(['matte_voxel', 'forged_metal', 'brass', 'emissive_lamp']),
+  materials: CANONICAL_MATERIALS,
+});
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'hearth_firebox_front',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 0.62 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.16, z: 0.24 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 0.68 }) }),
+  }),
+  Object.freeze({
+    id: 'hearth_fuel_mouth',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -0.22, y: 0, z: 0.62 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -0.1, y: 0.12, z: 0.28 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -0.26, y: 0, z: 0.68 }) }),
+  }),
+  Object.freeze({
+    id: 'hearth_clue_rock',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.56, y: 0, z: 0.42 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.3, y: 0.12, z: 0.1 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.62, y: 0, z: 0.48 }) }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'port_hearth_light',
+      kind: 'light',
+      socket: 'hearth_firebox_front',
+      at: Object.freeze([0, 0.12, 0]),
+    }),
+    Object.freeze({
+      id: 'port_hearth_fuel',
+      kind: 'fuel',
+      socket: 'hearth_fuel_mouth',
+      at: Object.freeze([0, 0.08, 0.06]),
+      accepts: Object.freeze(['firewood', 'coal']),
+      slots: 4,
+    }),
+    Object.freeze({
+      id: 'port_hearth_clue',
+      kind: 'clue',
+      socket: 'hearth_clue_rock',
+      at: Object.freeze([0.3, 0.1, 0.1]),
+    }),
+  ]),
 });
 
 export const kineticParts = Object.freeze([]);
@@ -132,7 +181,7 @@ export const spec = Object.freeze({
   tags: Object.freeze(['biome', 'clue_site', 'prop', 'roadside', 'hearth', 'flue']),
 });
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'matte_voxel') {
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'stone') {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
@@ -169,7 +218,10 @@ export function build(idOrCtx = {}, maybeCtx) {
   const isLod1 = lodLevel >= 1;
   const finishCtx = { ...ctx, lodLevel };
 
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, {
+    voxelSizeMeters: VOXEL_SIZE,
+    materialKeys: CANONICAL_MATERIALS,
+  });
 
   const P = {
     earthDark: 0x524538,
@@ -214,14 +266,14 @@ export function build(idOrCtx = {}, maybeCtx) {
       const nz = (z - CZ) / 48;
       const d2 = nx * nx + nz * nz;
       if (d2 > 1.02) continue;
-      g.set(x, 0, z, P.earthDark, 'matte_voxel');
-      g.set(x, 1, z, P.earthMid, 'matte_voxel');
+      g.set(x, 0, z, P.earthDark, 'stone');
+      g.set(x, 1, z, P.earthMid, 'stone');
       if (d2 > 0.72) {
         const mossCol = (Math.floor(x / 6) + Math.floor(z / 6)) % 2 === 0 ? P.mossDeep : P.mossBright;
-        g.set(x, 2, z, mossCol, 'matte_voxel');
+        g.set(x, 2, z, mossCol, 'stone');
       } else {
         const patch = (Math.floor(x / 8) + Math.floor(z / 8)) % 3;
-        g.set(x, 2, z, patch === 0 ? P.earthMid : patch === 1 ? P.gravelTan : P.earthDark, 'matte_voxel');
+        g.set(x, 2, z, patch === 0 ? P.earthMid : patch === 1 ? P.gravelTan : P.earthDark, 'stone');
       }
     }
   }
@@ -317,7 +369,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   for (let dz = -7; dz <= 7; dz += 1) {
     for (let dx = -7; dx <= 7; dx += 1) {
       if (Math.hypot(dx, dz) <= 7.0) {
-        g.set(potCx + dx, 39, potCz + dz, P.stewBroth, 'matte_voxel');
+        g.set(potCx + dx, 39, potCz + dz, P.stewBroth, 'stone');
       }
     }
   }
@@ -354,12 +406,12 @@ export function build(idOrCtx = {}, maybeCtx) {
       for (let dx = -rx; dx <= rx; dx += 1) {
         if ((dx * dx) / (rx * rx) + (dz * dz) / (rz * rz) <= 1.04) {
           const col = y === 11 ? P.stoneLight : y >= 8 ? P.stoneMid : P.stoneDark;
-          g.set(97 + dx, y, 65 + dz, col, 'matte_voxel');
+          g.set(97 + dx, y, 65 + dz, col, 'stone');
         }
       }
     }
   }
-  strand(g, [[91, 12, 60], [102, 12, 70]], P.spoonWood, 0, 'matte_voxel');
+  strand(g, [[91, 12, 60], [102, 12, 70]], P.spoonWood, 0, 'stone');
   clampBox(g, 90, 12, 59, 94, 13, 63, P.spoonWood);
   clampBox(g, 91, 13, 60, 93, 13, 62, P.stewBroth);
 
@@ -376,7 +428,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     }
   }
   clampBox(g, 23, 14, 47, 25, 17, 49, P.brassBright, 'brass');
-  strand(g, [[22, 10, 42], [18, 4, 46], [20, 3, 56], [24, 8, 54]], P.leatherDark, 0, 'matte_voxel');
+  strand(g, [[22, 10, 42], [18, 4, 46], [20, 3, 56], [24, 8, 54]], P.leatherDark, 0, 'fabric');
 
   clampBox(g, 12, 3, 66, 33, 6, 85, P.cloakFold);
   clampBox(g, 13, 7, 67, 32, 10, 84, P.cloakGreen);
@@ -386,6 +438,7 @@ export function build(idOrCtx = {}, maybeCtx) {
 
   // Final authoritative carve of unobstructed rear vertical draft flue (y = 8..76)
   g.clearBox(FLUE_X0, FLUE_BOTTOM_V, FLUE_Z0, FLUE_X1, FLUE_TOP_V + 2, FLUE_Z1);
+  ctx.inspectGrid?.(g, 'root');
 
   return finish(ITEM_ID, g, finishCtx, {
     spec,
@@ -394,9 +447,13 @@ export function build(idOrCtx = {}, maybeCtx) {
     interiorMeta,
     facilities,
     kineticParts,
+    interactionSockets,
+    atomicSpec,
     groundOffsetY: 0,
   });
 }
+
+export const buildVisual = build;
 
 export default Object.freeze({
   ITEM_ID,
@@ -406,6 +463,9 @@ export default Object.freeze({
   facilities,
   machineSpec,
   kineticParts,
+  interactionSockets,
+  atomicSpec,
   spec,
   build,
+  buildVisual,
 });

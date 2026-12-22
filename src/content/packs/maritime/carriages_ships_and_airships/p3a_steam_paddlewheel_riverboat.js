@@ -463,6 +463,56 @@ function combineParts(parts) {
       }
     }
   }
+  let vertexCount = 0;
+  let triangleCount = 0;
+  let quadCount = 0;
+  let rawExposedFaceCount = 0;
+  let solidVoxels = 0;
+  let maxDistinctColors = 0;
+  const distinctColors = new Set();
+  for (const p of parts) {
+    const st = p.handle.stats ?? p.handle.object3D?.userData?.stats ?? null;
+    if (st) {
+      if (Number.isFinite(st.vertexCount)) vertexCount += st.vertexCount;
+      if (Number.isFinite(st.triangleCount)) triangleCount += st.triangleCount;
+      if (Number.isFinite(st.quadCount)) quadCount += st.quadCount;
+      if (Number.isFinite(st.rawExposedFaceCount)) rawExposedFaceCount += st.rawExposedFaceCount;
+      if (Number.isFinite(st.solidVoxels)) solidVoxels += st.solidVoxels;
+      if (Number.isFinite(st.distinctColorCount) && st.distinctColorCount > maxDistinctColors) {
+        maxDistinctColors = st.distinctColorCount;
+      }
+    }
+  }
+  if (vertexCount === 0) {
+    for (const b of buffers) {
+      if (b?.positions) vertexCount += Math.floor(b.positions.length / 3);
+      if (b?.indices) triangleCount += Math.floor(b.indices.length / 3);
+    }
+  }
+  for (const b of buffers) {
+    const cols = b?.colors;
+    if (cols && cols.length >= 3) {
+      for (let i = 0; i < cols.length; i += 3) {
+        const key = (Math.round(cols[i] * 255) << 16) | (Math.round(cols[i + 1] * 255) << 8) | Math.round(cols[i + 2] * 255);
+        distinctColors.add(key);
+      }
+    }
+  }
+  const distinctColorCount = distinctColors.size > 0 ? distinctColors.size : maxDistinctColors;
+  const drawCalls = buffers.length;
+  const greedyCompressionRatio = rawExposedFaceCount > 0 ? +(quadCount / rawExposedFaceCount).toFixed(4) : 1;
+  const stats = Object.freeze({
+    vertexCount,
+    triangleCount,
+    quadCount,
+    rawExposedFaceCount,
+    drawCalls,
+    solidVoxels,
+    distinctColorCount,
+    hasBakedAO: true,
+    greedyCompressionRatio,
+    voxelSizeMeters: VS,
+  });
   const bounds = {
     min: { x: +minX.toFixed(4), y: +minY.toFixed(4), z: +minZ.toFixed(4) },
     max: { x: +maxX.toFixed(4), y: +maxY.toFixed(4), z: +maxZ.toFixed(4) },
@@ -471,7 +521,8 @@ function combineParts(parts) {
     id: ITEM_ID,
     entryId,
     bounds,
-    object3D: { name: ITEM_ID, children, buffers, userData: { assetId: ITEM_ID, bounds } },
+    stats,
+    object3D: { name: ITEM_ID, children, buffers, userData: { assetId: ITEM_ID, bounds, stats } },
     buffers,
     dispose() {
       for (const p of parts) p.handle.dispose?.();

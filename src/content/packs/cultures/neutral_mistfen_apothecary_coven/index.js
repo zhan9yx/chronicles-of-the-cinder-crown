@@ -30,6 +30,7 @@ import * as _p3s2Mod1 from './p3b_c3_mf_bld_stilted_bamboo_apothecary_hall.js';
 import * as _p45Mod0 from './p5d_bamboo_tube_glutinous_lotus_rice.js';
 import * as _p45Mod1 from './p5d_ginseng_cordyceps_turtle_broth.js';
 import * as _p45Mod2 from './p5r_hundred_venom_bezoar_gourd.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c3_mf_furn_bamboo_mugwort_censer_screen.js';
 
 const PACK_ID = 'pack_c3_culture_mistfen_apothecary_coven';
 const DESCRIPTOR_METRICS_SHA256_RE = /^[0-9a-f]{64}$/;
@@ -960,6 +961,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c3_mf_dish_bamboo_tube_glutinous_lotus_rice: Object.freeze({ mod: _p45Mod0, vs: 0.006, span: Object.freeze([64, 22, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -0.171, y: 0.0, z: -0.117 }), max: Object.freeze({ x: 0.171, y: 0.096, z: 0.117 }) }) }),
   c3_mf_dish_ginseng_cordyceps_turtle_broth: Object.freeze({ mod: _p45Mod1, vs: 0.006, span: Object.freeze([58, 30, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.159, y: 0.0, z: -0.111 }), max: Object.freeze({ x: 0.159, y: 0.162, z: 0.111 }) }) }),
   c3_mf_relic_hundred_venom_bezoar_gourd: Object.freeze({ mod: _p45Mod2, vs: 0.014, span: Object.freeze([34, 48, 34]), bounds: Object.freeze({ min: Object.freeze({ x: -0.161, y: 0.0, z: -0.161 }), max: Object.freeze({ x: 0.161, y: 0.672, z: 0.161 }) }) }),
+  c3_mf_furn_bamboo_mugwort_censer_screen: Object.freeze({ mod: _w8aMod0, vs: 0.02, span: Object.freeze([82, 84, 26]), bounds: Object.freeze({ min: Object.freeze({ x: -0.82, y: 0, z: -0.26 }), max: Object.freeze({ x: 0.82, y: 1.68, z: 0.26 }) }), interactionSockets: _w8aMod0.interactionSockets }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

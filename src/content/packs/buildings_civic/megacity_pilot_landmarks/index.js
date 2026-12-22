@@ -482,6 +482,8 @@ function normalizeLandmarkEntry(mod, index) {
     buildingMeta,
     megacity,
     ...(mod.roomKit ? { roomKit: mod.roomKit } : {}),
+    ...(mod.atomicSpec && mod.atomicSpec.version === 1 ? { atomicSpec: mod.atomicSpec } : {}),
+    ...(Array.isArray(mod.interactionSockets) ? { interactionSockets: mod.interactionSockets } : {}),
     ...(fluidContainers ? { fluidContainers } : {}),
     ...(fluidSources ? { fluidSources } : {}),
     ...(hydroRotors ? { hydroRotors } : {}),

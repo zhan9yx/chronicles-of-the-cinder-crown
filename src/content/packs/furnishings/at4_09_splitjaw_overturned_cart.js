@@ -1,4 +1,5 @@
-import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../core/VoxelCraftKernel.js';
+import { finish } from '../../../core/VoxelV3SurfaceCraft.js';
 import { hostSpec } from '../../../core/authoring/PortDeclarations.js';
 
 export const entryId = 'qst_splitjaw_overturned_cart';
@@ -262,9 +263,33 @@ function drawTiltedUpperWheel(g, cx, cy, cz, radius, brokenSpokeMask, isLod1) {
   }
 }
 
-export function build(id = entryId, ctx = {}) {
-  const isLod1 = (ctx && ctx.lodLevel) === 1;
-  const g = grid(W, H, D, VS);
+function matForColor(col) {
+  if (col === PALETTE.ironDark || col === PALETTE.ironRust) return 'iron';
+  if (
+    col === PALETTE.canvasClean ||
+    col === PALETTE.canvasWeathered ||
+    col === PALETTE.canvasMud ||
+    col === PALETTE.woolCream ||
+    col === PALETTE.woolShade ||
+    col === PALETTE.hempRope ||
+    col === PALETTE.burlapTan
+  ) return 'fabric';
+  return 'timber';
+}
+
+export function build(idOrOpts = entryId, maybeOpts = {}) {
+  const isObj = idOrOpts && typeof idOrOpts === 'object';
+  const resolvedId = isObj ? entryId : (typeof idOrOpts === 'string' && idOrOpts ? idOrOpts : entryId);
+  const safeCtx = isObj ? idOrOpts : (maybeOpts && typeof maybeOpts === 'object' ? maybeOpts : {});
+  const isLod1 = Number(safeCtx.lod ?? safeCtx.lodLevel ?? 0) >= 1;
+  const g = new VoxelCraftGrid(W, H, D, {
+    voxelSizeMeters: VS,
+    materialKeys: ['timber', 'iron', 'fabric'],
+  });
+  const _origSet = g.set.bind(g);
+  const _origBox = g.box.bind(g);
+  g.set = (x, y, z, col, mat) => _origSet(x, y, z, col, mat ?? (col === 0 ? 'timber' : matForColor(col)));
+  g.box = (x0, y0, z0, x1, y1, z1, col, mat) => _origBox(x0, y0, z0, x1, y1, z1, col, mat ?? (col === 0 ? 'timber' : matForColor(col)));
   const clothRecords = [];
 
   // 1. Rutted Ditch Ground Contact & Mud Clods (strictly grounded at gy = 0)
@@ -504,7 +529,8 @@ export function build(id = entryId, ctx = {}) {
         phase: idx * 0.58,
       }));
 
-  const handle = finish(id, g, ctx, {
+  safeCtx.inspectGrid?.(g, 'root');
+  const handle = finish(resolvedId, g, { ...safeCtx, lodLevel: safeCtx.lodLevel ?? safeCtx.lod ?? 0 }, {
     clothParts,
     groundOffsetY: 0,
   });

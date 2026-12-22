@@ -2573,7 +2573,7 @@ function finalizeLaNaadamHandle(handle, mod, defaultVs = Naadam_LA_VS, defaultGr
   return handle;
 }
 
-function laNaadamSpec(mod, span) {
+function laNaadamSpec(mod, span, forwardAtomic = false) {
   const rawSpec = mod?.spec || {};
   const vs = rawSpec.voxelSizeMeters ?? Naadam_LA_VS;
   const gradeCells = rawSpec.grade ?? mod?.facadePlan?.grade ?? mod?.interiorMeta?.plan?.grade ?? 14;
@@ -2593,6 +2593,8 @@ function laNaadamSpec(mod, span) {
     spec,
     facadePlan,
     interiorMeta,
+    ...(forwardAtomic && mod?.atomicSpec && mod.atomicSpec.version === 1 ? { atomicSpec: mod.atomicSpec } : {}),
+    ...(forwardAtomic && Array.isArray(mod?.interactionSockets) && mod.interactionSockets.length ? { interactionSockets: mod.interactionSockets } : {}),
     build: (id = mod.entryId, ctx = {}) => finalizeLaNaadamHandle(mod.build(id, ctx), mod, vs, gradeCells),
   });
 }
@@ -2714,6 +2716,8 @@ function buildLaNaadamSpatial(entry, cfg) {
       spec: cfg.spec,
       facadePlan: cfg.facadePlan,
       interiorMeta: cfg.interiorMeta,
+      ...(cfg.atomicSpec ? { atomicSpec: cfg.atomicSpec } : {}),
+      ...(cfg.interactionSockets ? { interactionSockets: cfg.interactionSockets } : {}),
       ...(cfg.spec.waterBasin ? { waterBasin: cfg.spec.waterBasin } : {}),
     },
   };
@@ -2721,7 +2725,7 @@ function buildLaNaadamSpatial(entry, cfg) {
 
 export const NAADAM_BAZAAR_V3_SPECS = Object.freeze({
   c4_sk_bld_caravan_camel_wool_exchange: laNaadamSpec(la34CaravanCamelWoolExchange, [151, 169, 140]),
-  c4_sk_prem_feltweaver_saddle_yurt_shop: laNaadamSpec(la34FeltweaverSaddleYurtShop, [153, 148, 158]),
+  c4_sk_prem_feltweaver_saddle_yurt_shop: laNaadamSpec(la34FeltweaverSaddleYurtShop, [153, 148, 158], true),
   c4_sk_furn_argal_iron_tea_hearth_brazier: {
     build: buildArgalIronTeaHearthBrazierV3,
     vs: 0.016,

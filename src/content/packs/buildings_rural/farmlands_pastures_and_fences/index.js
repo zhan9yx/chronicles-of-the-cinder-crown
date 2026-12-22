@@ -62,6 +62,12 @@ import * as _p45Mod8 from './p5p_stone_roller_thresh_yard.js';
 import * as _p45Mod9 from './p5p_stonepost_hitching_rail.js';
 import * as _p6aMod0 from './p6a_c10_frm_fieldside_waterjar_stand.js';
 import * as _p6bMod0 from './p6b_c10_frm_grain_sunning_stone_yard.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c10_frm_creekside_wash_steps.js';
+import * as _w8aMod1 from './standalone/w8_atomic_c10_frm_domed_tall_haystack.js';
+import * as _w8aMod2 from './standalone/w8_atomic_c10_frm_field_stone_drain_ditch.js';
+import * as _w8aMod3 from './standalone/w8_atomic_c10_frm_morningglory_bamboo_fence.js';
+import * as _w8aMod4 from './standalone/w8_atomic_c10_frm_mossy_drystone_wall.js';
+import * as _w8aMod5 from './standalone/w8_atomic_c10_frm_scarecrow_guard_mound.js';
 
 export { FARMLAND_PLOTS_AND_FENCES_SPECS, RURAL_LABOR_AND_BUILDINGS_SPECS };
 
@@ -740,6 +746,12 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c10_frm_stonepost_hitching_rail: Object.freeze({ mod: _p45Mod9, vs: 0.03, span: Object.freeze([96, 56, 38]), bounds: Object.freeze({ min: Object.freeze({ x: -1.29, y: 0.0, z: -0.345 }), max: Object.freeze({ x: 1.29, y: 1.53, z: 0.345 }) }) }),
   c10_frm_fieldside_waterjar_stand: Object.freeze({ mod: _p6aMod0, vs: 0.03125, span: Object.freeze([56, 60, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.7969, y: 0, z: -0.5156 }), max: Object.freeze({ x: 0.7969, y: 1.875, z: 0.5156 }) }) }),
   c10_frm_grain_sunning_stone_yard: Object.freeze({ mod: _p6bMod0, vs: 0.018, span: Object.freeze([124, 58, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -1.044, y: 0, z: -0.792 }), max: Object.freeze({ x: 1.044, y: 0.954, z: 0.792 }) }) }),
+  c10_frm_creekside_wash_steps: Object.freeze({ mod: _w8aMod0, vs: 0.024, span: Object.freeze([62, 34, 71]), bounds: Object.freeze({ min: Object.freeze({ x: -0.744, y: 0, z: -0.852 }), max: Object.freeze({ x: 0.744, y: 0.816, z: 0.852 }) }) }),
+  c10_frm_domed_tall_haystack: Object.freeze({ mod: _w8aMod1, vs: 0.032, span: Object.freeze([49, 82, 49]), bounds: Object.freeze({ min: Object.freeze({ x: -0.784, y: 0, z: -0.784 }), max: Object.freeze({ x: 0.784, y: 2.624, z: 0.784 }) }) }),
+  c10_frm_field_stone_drain_ditch: Object.freeze({ mod: _w8aMod2, vs: 0.016, span: Object.freeze([92, 28, 102]), bounds: Object.freeze({ min: Object.freeze({ x: -0.736, y: 0, z: -0.816 }), max: Object.freeze({ x: 0.736, y: 0.448, z: 0.816 }) }) }),
+  c10_frm_morningglory_bamboo_fence: Object.freeze({ mod: _w8aMod3, vs: 0.016, span: Object.freeze([104, 83, 15]), bounds: Object.freeze({ min: Object.freeze({ x: -0.832, y: 0, z: -0.12 }), max: Object.freeze({ x: 0.832, y: 1.328, z: 0.12 }) }) }),
+  c10_frm_mossy_drystone_wall: Object.freeze({ mod: _w8aMod4, vs: 0.016, span: Object.freeze([107, 65, 49]), bounds: Object.freeze({ min: Object.freeze({ x: -0.856, y: 0, z: -0.392 }), max: Object.freeze({ x: 0.856, y: 1.04, z: 0.392 }) }) }),
+  c10_frm_scarecrow_guard_mound: Object.freeze({ mod: _w8aMod5, vs: 0.02, span: Object.freeze([57, 114, 49]), bounds: Object.freeze({ min: Object.freeze({ x: -0.57, y: 0, z: -0.49 }), max: Object.freeze({ x: 0.57, y: 2.28, z: 0.49 }) }) }),
 });
 const _phase2Wrapped = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 const FINAL_FARMLAND_ENTRIES = _phase2Wrapped.entries;

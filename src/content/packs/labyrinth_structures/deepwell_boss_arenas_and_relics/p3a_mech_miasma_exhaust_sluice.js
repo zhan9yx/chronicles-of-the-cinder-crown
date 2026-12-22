@@ -15,7 +15,8 @@
  *   and active dual-spout condensate cascades plus a central sluice drain stream.
  */
 
-import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
+import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c8_dwb_mech_miasma_exhaust_sluice';
 
@@ -147,51 +148,54 @@ function coarsePaint(kind, base, block = 6) {
 }
 
 
-// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+// Dry watertight closed-shell fluid container sidecar
 export const fluidContainers = Object.freeze([
   Object.freeze({
-    id: "miasma_sump_pool",
+    id: 'sluice_channel',
     closedShell: true,
     initialMass: 0,
-    capacityL: 45,
-    spillRimY: 0.256,
-    allowedKinds: Object.freeze([
-      "water",
-    ]),
-    ports: Object.freeze([
-      Object.freeze({
-        id: "miasma_sump_pool_open_top",
-        kind: "open_top",
-        localPos: Object.freeze({
-          x: 0,
-          y: 0.256,
-          z: 0,
-        }),
-        normal: Object.freeze({
-          x: 0,
-          y: 1,
-          z: 0,
-        }),
-        radiusM: 0.15,
-      }),
-      Object.freeze({
-        id: "miasma_sump_pool_inlet",
-        kind: "inlet",
-        localPos: Object.freeze({
-          x: 0,
-          y: 0.406,
-          z: -0.034,
-        }),
-        normal: Object.freeze({
-          x: 0,
-          y: -1,
-          z: 0,
-        }),
-        radiusM: 0.15,
-      }),
-    ]),
+    capacityLiters: 320,
+    rimHeightM: 0.9,
+    innerBounds: Object.freeze({
+      min: Object.freeze([-0.6, 0.1, -0.5]),
+      max: Object.freeze([0.6, 0.85, 0.5]),
+    }),
   }),
 ]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sluice_wheel_control',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.62, y: 0, z: -0.02 }), yaw: -Math.PI * 0.5 }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.36, y: 0.46, z: -0.05 }), yaw: -Math.PI * 0.5 }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.68, y: 0, z: -0.02 }), yaw: Math.PI * 0.5 }),
+  }),
+  Object.freeze({
+    id: 'sluice_drain_basin',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 0.56 }), yaw: Math.PI }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.256, z: 0.24 }), yaw: Math.PI }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 0.62 }), yaw: 0 }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'sluice_gate_control',
+      kind: 'control',
+      socket: 'sluice_wheel_control',
+      at: Object.freeze([0.36, 0.46, -0.05]),
+    }),
+    Object.freeze({
+      id: 'sluice_basin_water',
+      kind: 'water',
+      socket: 'sluice_drain_basin',
+      at: Object.freeze([0, 0.256, 0.08]),
+    }),
+  ]),
+});
+
 export const fluidSources = Object.freeze([
   Object.freeze({
     id: "miasma_sump_pool_source",
@@ -211,12 +215,22 @@ export const fluidSources = Object.freeze([
   }),
 ]);
 
-function _buildDryRaw(idOrCtx = {}, maybeCtx) {
-  const ctx = typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : (maybeCtx || {});
-  const lod = ctx.lodLevel ?? ctx.lod ?? 0;
+function _buildDryRaw(idOrOpts = entryId, maybeOpts = {}) {
+  const isObj = idOrOpts && typeof idOrOpts === 'object';
+  const resolvedId = isObj ? entryId : (typeof idOrOpts === 'string' && idOrOpts ? idOrOpts : entryId);
+  const ctx = isObj ? idOrOpts : (maybeOpts && typeof maybeOpts === 'object' ? maybeOpts : {});
+  const lod = Number(ctx.lodLevel ?? ctx.lod ?? 0);
   const step = lod >= 1 ? 2 : 1;
   const voxelSize = VOXEL_SIZE * step;
-  const g = grid(Math.ceil(DIM_X / step), Math.ceil(DIM_Y / step), Math.ceil(DIM_Z / step), voxelSize);
+  const g = new VoxelCraftGrid(
+    Math.ceil(DIM_X / step),
+    Math.ceil(DIM_Y / step),
+    Math.ceil(DIM_Z / step),
+    {
+      voxelSizeMeters: voxelSize,
+      materialKeys: ['stone', 'forged_metal', 'emissive_rune', 'emissive_lamp'],
+    },
+  );
   const op = createScaledOps(g, step);
 
   const P = {
@@ -372,15 +386,36 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
   // Cast-iron manifold pipe feeding from vials down into the sump rim
   op.box(13, 32, 32, 16, 40, 35, P.pipeDark, 'forged_metal');
 
-  return finish(entryId, g, { ...ctx, lodLevel: 0, lod: 0, lodStep: 1 }, {
+  ctx.inspectGrid?.(g, 'root');
+  return finish(resolvedId, g, { ...ctx, lodLevel: 0, lod: 0, lodStep: 1 }, {
     spec,
     facadePlan,
     interiorMeta,
     kineticParts,
     kineticMetadata,
+    interactionSockets,
+    atomicSpec,
+    fluidContainers,
+    fluidSources,
     groundOffsetY: 0,
   });
 }
+
+export function build(idOrOpts = entryId, maybeOpts = {}) {
+  const h = _buildDryRaw(idOrOpts, maybeOpts);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    h.interactionSockets = interactionSockets;
+    h.atomicSpec = atomicSpec;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}
+
+export const buildVisual = build;
 
 export default Object.freeze({
   entryId,
@@ -388,18 +423,11 @@ export default Object.freeze({
   interiorMeta,
   kineticParts,
   kineticMetadata,
+  interactionSockets,
+  atomicSpec,
+  fluidContainers,
+  fluidSources,
   spec,
   build,
+  buildVisual,
 });
-
-export function build(...args) {
-  const h = _buildDryRaw(...args);
-  if (h && typeof h === 'object') {
-    h.fluidContainers = fluidContainers;
-    h.fluidSources = fluidSources;
-    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
-      h.interiorMeta.fluidContainers = fluidContainers;
-    }
-  }
-  return h;
-}

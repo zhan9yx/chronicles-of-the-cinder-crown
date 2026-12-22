@@ -13,8 +13,10 @@
  */
 
 import {
+  VoxelCraftGrid,
+} from '../../../../../core/VoxelCraftKernel.js';
+import {
   finish,
-  grid,
   paint,
   strand,
 } from '../../../../../core/VoxelV3SurfaceCraft.js';
@@ -361,8 +363,14 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
-export function build(id = entryId, ctx = {}) {
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+export function build(idOrOpts = entryId, maybeOpts = {}) {
+  const isObj = idOrOpts && typeof idOrOpts === 'object';
+  const resolvedId = isObj ? entryId : (typeof idOrOpts === 'string' && idOrOpts ? idOrOpts : entryId);
+  const safeCtx = isObj ? idOrOpts : (maybeOpts && typeof maybeOpts === 'object' ? maybeOpts : {});
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, {
+    voxelSizeMeters: VS,
+    materialKeys: ['timber', 'iron', 'fabric'],
+  });
   const oakLight = paint('timber', 0x93663c);
   const oakDark = paint('timber', 0x4c331e);
   const ironDark = paint('metal', 0x3b3f46);
@@ -380,28 +388,28 @@ export function build(id = entryId, ctx = {}) {
     const gunwaleY = 26 + sheer;
 
     // Deep oak keel spine
-    g.box(CX - 2, botY, z, CX + 2, botY + 3, z, oakDark);
+    g.box(CX - 2, botY, z, CX + 2, botY + 3, z, oakDark, 'timber');
     // Clinker stepped hull shell
     const lap = (z % 10 < 2) ? 1 : 0;
     const hb = Math.min(40, halfBeam + lap);
-    g.box(CX - Math.max(2, halfBeam - 2), botY + 1, z, CX + Math.max(2, halfBeam - 2), botY + 3, z, oakDark);
-    g.box(CX - hb, botY + 1, z, CX - Math.max(2, halfBeam - 3), gunwaleY, z, z % 14 < 2 ? oakDark : oakLight);
-    g.box(CX + Math.max(2, halfBeam - 3), botY + 1, z, CX + hb, gunwaleY, z, z % 14 < 2 ? oakDark : oakLight);
+    g.box(CX - Math.max(2, halfBeam - 2), botY + 1, z, CX + Math.max(2, halfBeam - 2), botY + 3, z, oakDark, 'timber');
+    g.box(CX - hb, botY + 1, z, CX - Math.max(2, halfBeam - 3), gunwaleY, z, z % 14 < 2 ? oakDark : oakLight, 'timber');
+    g.box(CX + Math.max(2, halfBeam - 3), botY + 1, z, CX + hb, gunwaleY, z, z % 14 < 2 ? oakDark : oakLight, 'timber');
     // Gunwale cap rail
-    g.box(CX - hb, gunwaleY, z, CX - Math.max(2, halfBeam - 4), gunwaleY + 2, z, oakDark);
-    g.box(CX + Math.max(2, halfBeam - 4), gunwaleY, z, CX + hb, gunwaleY + 2, z, oakDark);
+    g.box(CX - hb, gunwaleY, z, CX - Math.max(2, halfBeam - 4), gunwaleY + 2, z, oakDark, 'timber');
+    g.box(CX + Math.max(2, halfBeam - 4), gunwaleY, z, CX + hb, gunwaleY + 2, z, oakDark, 'timber');
 
     // Removable planked floorboards (dry hollow bilge underneath)
     if (z >= 36 && z <= 284 && halfBeam > 8) {
-      g.box(CX - (halfBeam - 4), DECK_Y - 1, z, CX + (halfBeam - 4), DECK_Y, z, oakLight);
+      g.box(CX - (halfBeam - 4), DECK_Y - 1, z, CX + (halfBeam - 4), DECK_Y, z, oakLight, 'timber');
     }
   }
 
   // Sweeping dragon prow & stern curl finials
-  g.box(CX - 2, 42, 310, CX + 2, 62, 318, oakDark);
-  g.box(CX - 3, 58, 306, CX + 3, 66, 315, brass);
-  g.box(CX - 2, 42, 2, CX + 2, 58, 10, oakDark);
-  g.box(CX - 3, 54, 5, CX + 3, 62, 13, brass);
+  g.box(CX - 2, 42, 310, CX + 2, 62, 318, oakDark, 'timber');
+  g.box(CX - 3, 58, 306, CX + 3, 66, 315, brass, 'iron');
+  g.box(CX - 2, 42, 2, CX + 2, 58, 10, oakDark, 'timber');
+  g.box(CX - 3, 54, 5, CX + 3, 62, 13, brass, 'iron');
 
   // 2. Painted round gunwale shields along midship
   for (let i = 0; i < 8; i++) {
@@ -409,34 +417,34 @@ export function build(id = entryId, ctx = {}) {
     const t = sz / (DIM_Z - 1);
     const hb = Math.round(Math.pow(Math.sin(t * Math.PI), 0.62) * 40);
     const sCol = i % 2 === 0 ? shieldRed : shieldBlue;
-    g.box(CX - hb - 1, 22, sz - 5, CX - hb, 32, sz + 5, sCol);
-    g.box(CX - hb - 1, 26, sz - 1, CX - hb - 1, 28, sz + 1, ironDark);
-    g.box(CX + hb, 22, sz - 5, CX + hb + 1, 32, sz + 5, sCol);
-    g.box(CX + hb + 1, 26, sz - 1, CX + hb + 1, 28, sz + 1, ironDark);
+    g.box(CX - hb - 1, 22, sz - 5, CX - hb, 32, sz + 5, sCol, 'fabric');
+    g.box(CX - hb - 1, 26, sz - 1, CX - hb - 1, 28, sz + 1, ironDark, 'iron');
+    g.box(CX + hb, 22, sz - 5, CX + hb + 1, 32, sz + 5, sCol, 'fabric');
+    g.box(CX + hb + 1, 26, sz - 1, CX + hb + 1, 28, sz + 1, ironDark, 'iron');
   }
 
   // 3. Rower benches (leave center aisle walkable)
   for (let bz = 84; bz <= 236; bz += 24) {
-    g.box(CX - 28, DECK_Y + 4, bz, CX - 10, DECK_Y + 6, bz + 6, oakLight);
-    g.box(CX + 10, DECK_Y + 4, bz, CX + 28, DECK_Y + 6, bz + 6, oakLight);
+    g.box(CX - 28, DECK_Y + 4, bz, CX - 10, DECK_Y + 6, bz + 6, oakLight, 'timber');
+    g.box(CX + 10, DECK_Y + 4, bz, CX + 28, DECK_Y + 6, bz + 6, oakLight, 'timber');
   }
 
   // 4. Central timber mast & horizontal yard spar (XPBD square sail in clothParts)
-  g.box(CX - 3, DECK_Y - 2, 159, CX + 3, DECK_Y + 4, 165, oakDark);
-  g.box(CX - 2, DECK_Y, 160, CX + 2, 124, 164, oakDark);
-  g.box(CX - 38, 108, 160, CX + 38, 112, 164, oakLight);
-  g.box(CX - 2, 122, 160, CX + 2, 126, 164, brass);
+  g.box(CX - 3, DECK_Y - 2, 159, CX + 3, DECK_Y + 4, 165, oakDark, 'timber');
+  g.box(CX - 2, DECK_Y, 160, CX + 2, 124, 164, oakDark, 'timber');
+  g.box(CX - 38, 108, 160, CX + 38, 112, 164, oakLight, 'timber');
+  g.box(CX - 2, 122, 160, CX + 2, 126, 164, brass, 'iron');
 
   // 5. Starboard quarter steering oar & iron boss
-  g.box(CX + 26, 22, 46, CX + 32, 30, 52, ironDark);
-  strand(g, [[CX + 30, 26, 48], [CX + 32, 6, 30]], oakLight, 1.2);
+  g.box(CX + 26, 22, 46, CX + 32, 30, 52, ironDark, 'iron');
+  strand(g, [[CX + 30, 26, 48], [CX + 32, 6, 30]], oakLight, 1.2, 'timber');
 
   // Brass bow mooring cleats
-  g.box(CX - 20, 27, 254, CX - 16, 30, 258, brass);
-  g.box(CX + 16, 27, 254, CX + 20, 30, 258, brass);
+  g.box(CX - 20, 27, 254, CX - 16, 30, 258, brass, 'iron');
+  g.box(CX + 16, 27, 254, CX + 20, 30, 258, brass, 'iron');
 
-  ctx.inspectGrid?.(g, 'root');
-  const handle = finish(id, g, { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 }, {
+  safeCtx.inspectGrid?.(g, 'root');
+  const handle = finish(resolvedId, g, { ...safeCtx, lodLevel: safeCtx.lodLevel ?? safeCtx.lod ?? 0 }, {
     spec,
     atomicSpec,
     interactionSockets,

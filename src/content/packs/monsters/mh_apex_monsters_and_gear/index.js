@@ -77,6 +77,8 @@ import * as _p4wMod6 from './p4w_gear_icecrown_mammoth.js';
 import * as _p4wMod7 from './p4w_gear_ironbeak_hammershark.js';
 import * as _p4wMod8 from './p4w_gear_riptide_seawyrm.js';
 import * as _p4wMod9 from './p4w_gear_sandstorm_hornwhale.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c7_apex_part_ashplume_firebird.js';
+import * as _w8aMod1 from './standalone/w8_atomic_c7_apex_part_riptide_seawyrm.js';
 
 export { APEX_MONSTER_SPECS, APEX_PART_SPECS, APEX_GEAR_SPECS };
 
@@ -641,6 +643,8 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c7_apex_gear_ironbeak_hammershark: Object.freeze({ mod: _p4wMod7, vs: 0.015625, span: Object.freeze([52, 94, 24]), bounds: Object.freeze({ min: Object.freeze({ x: -0.3359, y: 0, z: -0.1016 }), max: Object.freeze({ x: 0.3359, y: 1.4063, z: 0.1016 }) }) }),
   c7_apex_gear_riptide_seawyrm: Object.freeze({ mod: _p4wMod8, vs: 0.0125, span: Object.freeze([24, 114, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.0687, y: 0, z: -0.2 }), max: Object.freeze({ x: 0.0688, y: 1.375, z: 0.2 }) }) }),
   c7_apex_gear_sandstorm_hornwhale: Object.freeze({ mod: _p4wMod9, vs: 0.015625, span: Object.freeze([30, 114, 30]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1953, y: 0, z: -0.1953 }), max: Object.freeze({ x: 0.1953, y: 1.75, z: 0.1953 }) }) }),
+  c7_apex_part_ashplume_firebird: Object.freeze({ mod: _w8aMod0, vs: 0.02, span: Object.freeze([44, 69, 37]), bounds: Object.freeze({ min: Object.freeze({ x: -0.44, y: 0, z: -0.37 }), max: Object.freeze({ x: 0.44, y: 1.38, z: 0.37 }) }) }),
+  c7_apex_part_riptide_seawyrm: Object.freeze({ mod: _w8aMod1, vs: 0.01, span: Object.freeze([56, 74, 40]), bounds: Object.freeze({ min: Object.freeze({ x: -0.28, y: 0, z: -0.2 }), max: Object.freeze({ x: 0.28, y: 0.74, z: 0.2 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

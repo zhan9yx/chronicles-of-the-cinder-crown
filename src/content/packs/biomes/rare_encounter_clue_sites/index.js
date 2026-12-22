@@ -72,6 +72,8 @@ import * as _w7bS2Mod15 from './standalone/w7_wonder_c9_clu_star_chart_ruined_to
 import * as _w7bS2Mod16 from './standalone/w7_wonder_c9_clu_translucent_serpent_slough.js';
 import * as _w7bS2Mod17 from './standalone/w7_wonder_c9_clu_upflow_frost_fount.js';
 import * as _w7bS2Mod18 from './standalone/w7_wonder_c9_clu_vitrified_lightning_pit.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c9_clu_boiling_alchemy_cauldron.js';
+import * as _w8aMod1 from './standalone/w8_atomic_c9_clu_gold_plume_crag_eyrie.js';
 const PACK_ID = 'pack_c9_rare_encounter_clue_sites';
 const EXPECTED_DECLARED_DRAW_CALLS = 1;
 const DESCRIPTOR_METRICS_SHA256_RE = /^[0-9a-f]{64}$/;
@@ -705,6 +707,8 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c9_clu_translucent_serpent_slough: Object.freeze({ mod: _w7bS2Mod16, vs: 0.05, span: Object.freeze([85, 38, 65]), bounds: Object.freeze({ min: Object.freeze({ x: -2.125, y: 0, z: -1.625 }), max: Object.freeze({ x: 2.125, y: 1.9, z: 1.625 }) }) }),
   c9_clu_upflow_frost_fount: Object.freeze({ mod: _w7bS2Mod17, vs: 0.05, span: Object.freeze([83, 49, 82]), bounds: Object.freeze({ min: Object.freeze({ x: -2.075, y: 0, z: -2.05 }), max: Object.freeze({ x: 2.075, y: 2.45, z: 2.05 }) }) }),
   c9_clu_vitrified_lightning_pit: Object.freeze({ mod: _w7bS2Mod18, vs: 0.05, span: Object.freeze([100, 77, 102]), bounds: Object.freeze({ min: Object.freeze({ x: -2.5, y: 0, z: -2.55 }), max: Object.freeze({ x: 2.5, y: 3.85, z: 2.55 }) }) }),
+  c9_clu_boiling_alchemy_cauldron: Object.freeze({ mod: _w8aMod0, vs: 0.02, span: Object.freeze([79, 73, 79]), bounds: Object.freeze({ min: Object.freeze({ x: -0.79, y: 0, z: -0.79 }), max: Object.freeze({ x: 0.79, y: 1.46, z: 0.79 }) }) }),
+  c9_clu_gold_plume_crag_eyrie: Object.freeze({ mod: _w8aMod1, vs: 0.02, span: Object.freeze([78, 76, 73]), bounds: Object.freeze({ min: Object.freeze({ x: -0.78, y: 0, z: -0.73 }), max: Object.freeze({ x: 0.78, y: 1.52, z: 0.73 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

@@ -14,7 +14,8 @@
  * - Forged-iron tripod pot-hanger, hanging soot-darkened cast-iron kettle, and dry stacked pine kindling.
  */
 
-import { finish, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 
 export const ITEM_ID = 'c10_rdw_mountain_windbreak_hearth';
 export const entryId = ITEM_ID;
@@ -133,7 +134,54 @@ export const spec = Object.freeze({
   tags: Object.freeze(['mountain_pass', 'hearth', 'windbreak', 'camp', 'prop', 'waystation']),
 });
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_hearth_light',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 0.44 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.12, z: 0.016 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 0.56 }) }),
+  }),
+  Object.freeze({
+    id: 'sock_hearth_fuel',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.42, y: 0, z: 0.36 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.32, y: 0.12, z: 0.04 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.48, y: 0, z: 0.48 }) }),
+  }),
+  Object.freeze({
+    id: 'sock_hearth_rest',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -0.272, y: 0, z: 0.48 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -0.272, y: 0.152, z: 0.24 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -0.272, y: 0, z: 0.56 }) }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'light_hearth_firepit',
+      kind: 'light',
+      socket: 'sock_hearth_light',
+      at: Object.freeze([0, 0.12, 0.016]),
+    }),
+    Object.freeze({
+      id: 'fuel_hearth_firepit',
+      kind: 'fuel',
+      socket: 'sock_hearth_fuel',
+      at: Object.freeze([0.32, 0.12, 0.04]),
+      accepts: Object.freeze(['firewood', 'coal']),
+      slots: 4,
+    }),
+    Object.freeze({
+      id: 'rest_hearth_sitting_stone',
+      kind: 'rest',
+      socket: 'sock_hearth_rest',
+      at: Object.freeze([-0.272, 0.152, 0.24]),
+    }),
+  ]),
+});
+
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'stone') {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
@@ -164,10 +212,14 @@ function addGraniteStone(g, cx, y0, cz, rx, h, rz, color) {
   }
 }
 
-export function build(idOrCtx = {}, maybeCtx) {
-  const ctx = (typeof idOrCtx === 'string' ? maybeCtx : idOrCtx) || {};
+export function build(idOrOpts = ITEM_ID, maybeOpts = {}) {
+  const resolvedId = typeof idOrOpts === 'string' && idOrOpts ? idOrOpts : ITEM_ID;
+  const ctx = (typeof idOrOpts === 'object' && idOrOpts !== null ? idOrOpts : maybeOpts) || {};
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, {
+    voxelSizeMeters: VOXEL_SIZE,
+    materialKeys: ['stone', 'emissive_lamp', 'iron', 'brass', 'timber', 'foliage'],
+  });
 
   const P = {
     screeDark: coarsePaint('ashlar', 0x4b4f54, 6),
@@ -344,7 +396,7 @@ export function build(idOrCtx = {}, maybeCtx) {
     [100, 12, 45, 3, 4, 3, P.mossHighland],
   ];
   for (const [lx, ly, lz, rx, h, rz, col] of lichenSpots) {
-    clampBox(g, lx - rx, ly, lz - rz, lx + rx, ly + h - 1, lz + rz, col);
+    clampBox(g, lx - rx, ly, lz - rz, lx + rx, ly + h - 1, lz + rz, col, 'foliage');
   }
 
   // =========================================================================
@@ -390,11 +442,11 @@ export function build(idOrCtx = {}, maybeCtx) {
     [64, 11, 75],
   ];
   for (const foot of feet) {
-    strand(g, [foot, apex], P.ironDark, 1.0, 'forged_metal');
-    clampBox(g, foot[0] - 2, foot[1] - 1, foot[2] - 2, foot[0] + 2, foot[1] + 1, foot[2] + 2, P.ironMid, 'forged_metal');
+    strand(g, [foot, apex], P.ironDark, 1.0, 'iron');
+    clampBox(g, foot[0] - 2, foot[1] - 1, foot[2] - 2, foot[0] + 2, foot[1] + 1, foot[2] + 2, P.ironMid, 'iron');
   }
-  clampBox(g, CX - 3, 62, CZ - 3, CX + 3, 66, CZ + 3, P.ironMid, 'forged_metal');
-  clampBox(g, CX - 1, 67, CZ - 1, CX + 1, 69, CZ + 1, P.brassKnob, 'forged_metal');
+  clampBox(g, CX - 3, 62, CZ - 3, CX + 3, 66, CZ + 3, P.ironMid, 'iron');
+  clampBox(g, CX - 1, 67, CZ - 1, CX + 1, 69, CZ + 1, P.brassKnob, 'brass');
 
   for (let y = 37; y <= 61; y += 4) {
     const toggle = (y % 8) === 1;
@@ -407,10 +459,10 @@ export function build(idOrCtx = {}, maybeCtx) {
       y + 3,
       CZ + (toggle ? 0 : 1),
       P.ironMid,
-      'forged_metal',
+      'iron',
     );
   }
-  clampBox(g, CX - 1, 34, CZ - 1, CX + 1, 37, CZ + 1, P.bronzeBail, 'forged_metal');
+  clampBox(g, CX - 1, 34, CZ - 1, CX + 1, 37, CZ + 1, P.bronzeBail, 'brass');
 
   for (let y = 18; y <= 31; y += 1) {
     const dy = (y - 24.5) / 6.5;
@@ -420,22 +472,22 @@ export function build(idOrCtx = {}, maybeCtx) {
         const d = Math.hypot(x - CX, z - CZ);
         if (d <= rad) {
           const kCol = y <= 22 ? P.kettleSoot : y <= 28 ? P.ironDark : P.ironMid;
-          g.set(x, y, z, kCol, 'forged_metal');
+          g.set(x, y, z, kCol, 'iron');
         }
       }
     }
   }
-  clampBox(g, CX - 6, 31, CZ - 6, CX + 6, 32, CZ + 6, P.ironMid, 'forged_metal');
-  clampBox(g, CX - 4, 33, CZ - 4, CX + 4, 33, CZ + 4, P.ironDark, 'forged_metal');
-  clampBox(g, CX - 1, 34, CZ - 1, CX + 1, 35, CZ + 1, P.brassKnob, 'forged_metal');
-  strand(g, [[CX + 7, 23, CZ], [CX + 12, 26, CZ], [CX + 14, 30, CZ]], P.ironDark, 1.3, 'forged_metal');
-  strand(g, [[CX - 8, 29, CZ], [CX - 7, 35, CZ], [CX, 37, CZ], [CX + 7, 35, CZ], [CX + 8, 29, CZ]], P.bronzeBail, 1.0, 'forged_metal');
+  clampBox(g, CX - 6, 31, CZ - 6, CX + 6, 32, CZ + 6, P.ironMid, 'iron');
+  clampBox(g, CX - 4, 33, CZ - 4, CX + 4, 33, CZ + 4, P.ironDark, 'iron');
+  clampBox(g, CX - 1, 34, CZ - 1, CX + 1, 35, CZ + 1, P.brassKnob, 'brass');
+  strand(g, [[CX + 7, 23, CZ], [CX + 12, 26, CZ], [CX + 14, 30, CZ]], P.ironDark, 1.3, 'iron');
+  strand(g, [[CX - 8, 29, CZ], [CX - 7, 35, CZ], [CX, 37, CZ], [CX + 7, 35, CZ], [CX + 8, 29, CZ]], P.bronzeBail, 1.0, 'brass');
 
   // =========================================================================
   // 6. STACKED PINE KINDLING & FLAT SITTING STONES (y = 5..21)
   // =========================================================================
-  clampBox(g, 95, 5, 48, 115, 6, 50, P.pineBark);
-  clampBox(g, 95, 5, 64, 115, 6, 66, P.pineBark);
+  clampBox(g, 95, 5, 48, 115, 6, 50, P.pineBark, 'timber');
+  clampBox(g, 95, 5, 64, 115, 6, 66, P.pineBark, 'timber');
   const logLayers = [
     { y: 7, xs: [96, 102, 108, 113] },
     { y: 12, xs: [98, 104, 110] },
@@ -443,24 +495,24 @@ export function build(idOrCtx = {}, maybeCtx) {
   ];
   for (const layer of logLayers) {
     for (const lx of layer.xs) {
-      clampBox(g, lx, layer.y, 47, lx + 4, layer.y + 4, 67, P.pineBark);
-      clampBox(g, lx + 1, layer.y + 4, 48, lx + 3, layer.y + 4, 66, P.pineSplit);
-      clampBox(g, lx + 1, layer.y + 1, 47, lx + 3, layer.y + 3, 47, P.pineEndgrain);
-      clampBox(g, lx + 1, layer.y + 1, 67, lx + 3, layer.y + 3, 67, P.pineEndgrain);
+      clampBox(g, lx, layer.y, 47, lx + 4, layer.y + 4, 67, P.pineBark, 'timber');
+      clampBox(g, lx + 1, layer.y + 4, 48, lx + 3, layer.y + 4, 66, P.pineSplit, 'timber');
+      clampBox(g, lx + 1, layer.y + 1, 47, lx + 3, layer.y + 3, 47, P.pineEndgrain, 'timber');
+      clampBox(g, lx + 1, layer.y + 1, 67, lx + 3, layer.y + 3, 67, P.pineEndgrain, 'timber');
     }
   }
-  strand(g, [[93, 5, 68], [98, 16, 63]], P.pineSplit, 0.8);
-  strand(g, [[95, 5, 70], [101, 15, 65]], P.pineBark, 0.8);
+  strand(g, [[93, 5, 68], [98, 16, 63]], P.pineSplit, 0.8, 'timber');
+  strand(g, [[95, 5, 70], [101, 15, 65]], P.pineBark, 0.8, 'timber');
 
   addGraniteStone(g, 30, 5, 82, 12, 13, 10, P.graniteBody);
   clampBox(g, 20, 17, 74, 40, 18, 90, P.graniteWarm);
   clampBox(g, 22, 19, 76, 38, 19, 88, P.graniteLight);
-  clampBox(g, 19, 5, 86, 24, 9, 91, P.mossHighland);
+  clampBox(g, 19, 5, 86, 24, 9, 91, P.mossHighland, 'foliage');
 
   addGraniteStone(g, 97, 5, 85, 13, 12, 9, P.graniteDark);
   clampBox(g, 86, 16, 78, 108, 17, 92, P.graniteBody);
   clampBox(g, 88, 18, 80, 106, 18, 90, P.graniteLight);
-  clampBox(g, 104, 5, 88, 109, 9, 93, P.lichenChartreuse);
+  clampBox(g, 104, 5, 88, 109, 9, 93, P.lichenChartreuse, 'foliage');
 
   // Re-assert true hollow unobstructed vertical draft flue as final safety pass
   g.clearBox(
@@ -472,8 +524,10 @@ export function build(idOrCtx = {}, maybeCtx) {
     FLUE_BOUNDS_VOXELS.z1,
   );
 
-  return finish(
-    ITEM_ID,
+  ctx?.inspectGrid?.(g, 'root');
+
+  const h = finish(
+    resolvedId,
     g,
     { ...ctx, lodLevel: lod },
     {
@@ -482,10 +536,19 @@ export function build(idOrCtx = {}, maybeCtx) {
       interiorMeta,
       facilities,
       kineticParts,
+      interactionSockets,
+      atomicSpec,
       groundOffsetY: 0,
     },
   );
+  if (h && typeof h === 'object') {
+    h.interactionSockets = interactionSockets;
+    h.atomicSpec = atomicSpec;
+  }
+  return h;
 }
+
+export const buildVisual = build;
 
 export default Object.freeze({
   ITEM_ID,
@@ -495,5 +558,8 @@ export default Object.freeze({
   interiorMeta,
   facilities,
   kineticParts,
+  interactionSockets,
+  atomicSpec,
   build,
+  buildVisual,
 });

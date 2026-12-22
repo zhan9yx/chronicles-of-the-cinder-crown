@@ -38,6 +38,7 @@ import * as _p6bMod6 from './p6b_c8_war_purifying_brazier_array.js';
 import * as _p6bMod7 from './p6b_c8_war_wall_repair_hoist_frame.js';
 
 import * as _w7bS2Mod0 from './standalone/w7_wonder_c8_war_amethyst_erosion_cluster.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c8_war_temporary_timber_pontoon.js';
 export { WARFRONT_BUILDING_ENTRIES, WARFRONT_SETPIECE_PROP_ENTRIES };
 
 export const WARFRONT_EVENT_TRACKS = Object.freeze([
@@ -142,6 +143,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c8_war_purifying_brazier_array: Object.freeze({ mod: _p6bMod6, vs: 0.022, span: Object.freeze([116, 88, 116]), bounds: Object.freeze({ min: Object.freeze({ x: -1.155, y: 0, z: -1.155 }), max: Object.freeze({ x: 1.155, y: 1.848, z: 1.155 }) }) }),
   c8_war_wall_repair_hoist_frame: Object.freeze({ mod: _p6bMod7, vs: 0.032, span: Object.freeze([88, 112, 84]), bounds: Object.freeze({ min: Object.freeze({ x: -1.232, y: 0, z: -1.232 }), max: Object.freeze({ x: 1.232, y: 3.552, z: 1.232 }) }) }),
   c8_war_amethyst_erosion_cluster: Object.freeze({ mod: _w7bS2Mod0, vs: 0.05, span: Object.freeze([118, 116, 114]), bounds: Object.freeze({ min: Object.freeze({ x: -2.95, y: 0, z: -2.85 }), max: Object.freeze({ x: 2.95, y: 5.8, z: 2.85 }) }) }),
+  c8_war_temporary_timber_pontoon: Object.freeze({ mod: _w8aMod0, vs: 0.03, span: Object.freeze([65, 19, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.975, y: 0, z: -0.72 }), max: Object.freeze({ x: 0.975, y: 0.57, z: 0.72 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

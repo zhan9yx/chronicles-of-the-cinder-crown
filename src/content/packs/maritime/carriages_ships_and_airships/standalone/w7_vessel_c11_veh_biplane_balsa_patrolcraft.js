@@ -11,9 +11,9 @@
  *  - Physical windPropulsion metadata + strict v1 atomicSpec + compileRoomKit-valid roomKit
  */
 
+import { VoxelCraftGrid } from '../../../../../core/VoxelCraftKernel.js';
 import {
   finish,
-  grid,
   paint,
   strand,
 } from '../../../../../core/VoxelV3SurfaceCraft.js';
@@ -407,8 +407,16 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
-export function build(id = entryId, ctx = {}) {
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+const CANONICAL_MATERIALS = Object.freeze(['timber', 'fabric', 'brass', 'iron']);
+
+export function build(idOrOpts = entryId, maybeOpts = {}) {
+  const isOptsObj = idOrOpts && typeof idOrOpts === 'object' && !Array.isArray(idOrOpts);
+  const id = isOptsObj ? (idOrOpts.entryId || idOrOpts.id || entryId) : (idOrOpts || entryId);
+  const ctx = isOptsObj ? idOrOpts : (maybeOpts && typeof maybeOpts === 'object' ? maybeOpts : {});
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, {
+    voxelSizeMeters: VS,
+    materialKeys: CANONICAL_MATERIALS,
+  });
   const balsaLight = paint('timber', 0xc99c68);
   const balsaDark = paint('timber', 0x7d5735);
   const ashFrame = paint('timber', 0x9b7042);
@@ -418,11 +426,11 @@ export function build(id = entryId, ctx = {}) {
 
   // 1. Landing skids resting flush on Y = 0
   for (const sx of [CX - 18, CX + 18]) {
-    g.box(sx - 1, 0, 108, sx + 1, 2, 186, ashFrame);
-    g.box(sx - 1, 2, 184, sx + 1, 6, 192, ashFrame);
+    g.box(sx - 1, 0, 108, sx + 1, 2, 186, ashFrame, 'timber');
+    g.box(sx - 1, 2, 184, sx + 1, 6, 192, ashFrame, 'timber');
     // Skid struts up to fuselage keel
-    strand(g, [[sx, 2, 122], [CX + (sx < CX ? -12 : 12), 18, 126]], ironDark, 1);
-    strand(g, [[sx, 2, 168], [CX + (sx < CX ? -12 : 12), 18, 164]], ironDark, 1);
+    strand(g, [[sx, 2, 122], [CX + (sx < CX ? -12 : 12), 18, 126]], ironDark, 1, 'iron');
+    strand(g, [[sx, 2, 168], [CX + (sx < CX ? -12 : 12), 18, 164]], ironDark, 1, 'iron');
   }
 
   // 2. Dry hollow walkable fuselage gondola (z = 82..204, width tapering toward nose)
@@ -434,32 +442,32 @@ export function build(id = entryId, ctx = {}) {
     const sideMat = isRib ? balsaDark : balsaLight;
 
     // Floor planks (solid deck at DECK_Y)
-    g.box(CX - halfW, 14, z, CX + halfW, DECK_Y, z, balsaLight);
+    g.box(CX - halfW, 14, z, CX + halfW, DECK_Y, z, balsaLight, 'timber');
     // Keel spine
-    g.box(CX - 2, 11, z, CX + 2, 14, z, balsaDark);
+    g.box(CX - 2, 11, z, CX + 2, 14, z, balsaDark, 'timber');
     // Side walls (hollow interior for walkable headroom >= 2.2m)
     if (z >= 84 && z <= 200) {
       const wallTop = z >= 126 && z <= 144 ? 32 : 38;
-      g.box(CX - halfW, DECK_Y, z, CX - halfW + 2, wallTop, z, sideMat);
-      g.box(CX + halfW - 2, DECK_Y, z, CX + halfW, wallTop, z, sideMat);
+      g.box(CX - halfW, DECK_Y, z, CX - halfW + 2, wallTop, z, sideMat, 'timber');
+      g.box(CX + halfW - 2, DECK_Y, z, CX + halfW, wallTop, z, sideMat, 'timber');
       // Red patrol trim stripe
-      g.box(CX - halfW, 28, z, CX - halfW, 30, z, trimRed);
-      g.box(CX + halfW, 28, z, CX + halfW, 30, z, trimRed);
+      g.box(CX - halfW, 28, z, CX - halfW, 30, z, trimRed, 'fabric');
+      g.box(CX + halfW, 28, z, CX + halfW, 30, z, trimRed, 'fabric');
     }
     // Overhead canopy frame ribs (z=86..126 cargo bay & z=146..170 cockpit brow)
     if (isRib && z <= 168) {
-      g.box(CX - halfW, topY, z, CX + halfW, topY + 2, z, balsaDark);
-      g.box(CX - halfW, 38, z, CX - halfW + 2, topY, z, ashFrame);
-      g.box(CX + halfW - 2, 38, z, CX + halfW, topY, z, ashFrame);
+      g.box(CX - halfW, topY, z, CX + halfW, topY + 2, z, balsaDark, 'timber');
+      g.box(CX - halfW, 38, z, CX - halfW + 2, topY, z, ashFrame, 'timber');
+      g.box(CX + halfW - 2, 38, z, CX + halfW, topY, z, ashFrame, 'timber');
     }
   }
   // Forward nose cowling & brass spinner (reaches z=223 for exact 14.00m length)
-  g.box(CX - 10, 22, 200, CX + 10, 44, 212, ironDark);
-  g.box(CX - 6, 26, 212, CX + 6, 40, 218, brass);
-  g.box(CX - 2, 31, 218, CX + 2, 35, 223, brass);
+  g.box(CX - 10, 22, 200, CX + 10, 44, 212, ironDark, 'iron');
+  g.box(CX - 6, 26, 212, CX + 6, 40, 218, brass, 'brass');
+  g.box(CX - 2, 31, 218, CX + 2, 35, 223, brass, 'brass');
   // Twin-blade carved wooden nose propeller (vertical resting pose)
-  g.box(CX - 2, 14, 215, CX + 2, 54, 217, balsaDark);
-  g.box(CX - 1, 14, 216, CX + 1, 54, 216, brass);
+  g.box(CX - 2, 14, 215, CX + 2, 54, 217, balsaDark, 'timber');
+  g.box(CX - 1, 14, 216, CX + 1, 54, 216, brass, 'brass');
 
   // 3. Tapered open-truss tail boom (z=0..82)
   for (let z = 0; z <= 82; z++) {
@@ -468,38 +476,38 @@ export function build(id = entryId, ctx = {}) {
     const botY = Math.round(28 - u * 10);
     const topY = Math.round(38 + u * 8);
     // Four corner longerons
-    g.box(CX - hw, botY, z, CX - hw + 1, botY + 1, z, ashFrame);
-    g.box(CX + hw - 1, botY, z, CX + hw, botY + 1, z, ashFrame);
-    g.box(CX - hw, topY, z, CX - hw + 1, topY + 1, z, ashFrame);
-    g.box(CX + hw - 1, topY, z, CX + hw, topY + 1, z, ashFrame);
+    g.box(CX - hw, botY, z, CX - hw + 1, botY + 1, z, ashFrame, 'timber');
+    g.box(CX + hw - 1, botY, z, CX + hw, botY + 1, z, ashFrame, 'timber');
+    g.box(CX - hw, topY, z, CX - hw + 1, topY + 1, z, ashFrame, 'timber');
+    g.box(CX + hw - 1, topY, z, CX + hw, topY + 1, z, ashFrame, 'timber');
     if (z % 12 === 0 || z === 0) {
-      g.box(CX - hw, botY, z, CX + hw, botY + 1, z + 1, balsaDark);
-      g.box(CX - hw, topY, z, CX + hw, topY + 1, z + 1, balsaDark);
-      g.box(CX - hw, botY, z, CX - hw + 1, topY, z + 1, balsaDark);
-      g.box(CX + hw - 1, botY, z, CX + hw, topY, z + 1, balsaDark);
+      g.box(CX - hw, botY, z, CX + hw, botY + 1, z + 1, balsaDark, 'timber');
+      g.box(CX - hw, topY, z, CX + hw, topY + 1, z + 1, balsaDark, 'timber');
+      g.box(CX - hw, botY, z, CX - hw + 1, topY, z + 1, balsaDark, 'timber');
+      g.box(CX + hw - 1, botY, z, CX + hw, topY, z + 1, balsaDark, 'timber');
     }
   }
   // Tailpost & horizontal stabilizer spars
-  g.box(CX - 1, 24, 0, CX + 1, 62, 4, balsaDark);
-  g.box(CX - 22, 36, 10, CX + 22, 38, 16, balsaLight);
-  g.box(CX - 1, 60, 2, CX + 1, 62, 6, brass);
+  g.box(CX - 1, 24, 0, CX + 1, 62, 4, balsaDark, 'timber');
+  g.box(CX - 22, 36, 10, CX + 22, 38, 16, balsaLight, 'timber');
+  g.box(CX - 1, 60, 2, CX + 1, 62, 6, brass, 'brass');
 
   // 4. Cockpit pilot seat, brass compass pedestal & control yoke
-  g.box(CX - 5, DECK_Y + 1, 146, CX + 5, DECK_Y + 6, 154, balsaDark);
-  g.box(CX - 5, DECK_Y + 6, 145, CX + 5, DECK_Y + 16, 147, trimRed);
-  g.box(CX - 2, DECK_Y + 1, 160, CX + 2, DECK_Y + 14, 164, ironDark);
-  g.box(CX - 7, DECK_Y + 13, 161, CX + 7, DECK_Y + 15, 163, brass);
+  g.box(CX - 5, DECK_Y + 1, 146, CX + 5, DECK_Y + 6, 154, balsaDark, 'timber');
+  g.box(CX - 5, DECK_Y + 6, 145, CX + 5, DECK_Y + 16, 147, trimRed, 'fabric');
+  g.box(CX - 2, DECK_Y + 1, 160, CX + 2, DECK_Y + 14, 164, ironDark, 'iron');
+  g.box(CX - 7, DECK_Y + 13, 161, CX + 7, DECK_Y + 15, 163, brass, 'brass');
 
   // 5. Biplane interplane cabane struts (XPBD wing fabric sits in clothParts)
   for (const sx of [CX - 14, CX + 14]) {
-    strand(g, [[sx, 28, 126], [sx, 60, 126]], ashFrame, 1);
-    strand(g, [[sx, 28, 146], [sx, 60, 146]], ashFrame, 1);
+    strand(g, [[sx, 28, 126], [sx, 60, 126]], ashFrame, 1, 'timber');
+    strand(g, [[sx, 28, 146], [sx, 60, 146]], ashFrame, 1, 'timber');
   }
   // Upper/lower root wing spars
-  g.box(CX - 26, 59, 124, CX + 26, 61, 128, balsaDark);
-  g.box(CX - 26, 59, 144, CX + 26, 61, 148, balsaDark);
-  g.box(CX - 26, 29, 124, CX + 26, 31, 128, balsaDark);
-  g.box(CX - 26, 29, 142, CX + 26, 31, 146, balsaDark);
+  g.box(CX - 26, 59, 124, CX + 26, 61, 128, balsaDark, 'timber');
+  g.box(CX - 26, 59, 144, CX + 26, 61, 148, balsaDark, 'timber');
+  g.box(CX - 26, 29, 124, CX + 26, 31, 128, balsaDark, 'timber');
+  g.box(CX - 26, 29, 142, CX + 26, 31, 146, balsaDark, 'timber');
 
   ctx.inspectGrid?.(g, 'root');
   const handle = finish(id, g, { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 }, {

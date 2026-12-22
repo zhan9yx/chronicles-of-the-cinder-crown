@@ -143,7 +143,10 @@ export const atomicSpec = Object.freeze({
 });
 
 function buildSegment(segmentName, zStartGlobal, lodLevel, ctx, offset) {
-  const g = new VoxelCraftGrid(SEG_X, SEG_Y, SEG_Z, { voxelSizeMeters: VS });
+  const g = new VoxelCraftGrid(SEG_X, SEG_Y, SEG_Z, {
+    voxelSizeMeters: VS,
+    materialKeys: ['timber', 'brass', 'iron', 'fabric'],
+  });
   const mahogany = paint('timber', 0x7b472d);
   const darkOak = paint('timber', 0x422a1b);
   const slateHull = paint('ashlar', 0x4b5563);
@@ -158,46 +161,46 @@ function buildSegment(segmentName, zStartGlobal, lodLevel, ctx, offset) {
     const isSternCabin = gz < 128;
     const gunwaleY = isSternCabin ? QDECK_Y + 12 : DECK_Y + 14;
 
-    g.box(CX - 2, botY, lz, CX + 2, botY + 3, lz, darkOak);
-    g.box(CX - Math.max(3, halfBeam - 4), botY + 2, lz, CX + Math.max(3, halfBeam - 4), botY + 4, lz, darkOak);
+    g.box(CX - 2, botY, lz, CX + 2, botY + 3, lz, darkOak, 'timber');
+    g.box(CX - Math.max(3, halfBeam - 4), botY + 2, lz, CX + Math.max(3, halfBeam - 4), botY + 4, lz, darkOak, 'timber');
     // Solid sealed stern transom & bow stempost (zero open ends or split prow!)
     const isSternEnd = segmentName === 'stern' && lz <= 4;
     const isBowStem = segmentName === 'bow' && (lz >= SEG_Z - 7 || halfBeam <= 8);
     if (isBowStem) {
-      g.box(CX - halfBeam, botY, lz, CX + halfBeam, gunwaleY, lz, darkOak);
+      g.box(CX - halfBeam, botY, lz, CX + halfBeam, gunwaleY, lz, darkOak, 'timber');
       continue;
     }
     if (isSternEnd) {
-      g.box(CX - halfBeam, botY, lz, CX + halfBeam, gunwaleY, lz, darkOak);
-      g.box(CX - Math.max(4, halfBeam - 5), QDECK_Y + 2, lz, CX + Math.max(4, halfBeam - 5), QDECK_Y + 10, lz, brass);
+      g.box(CX - halfBeam, botY, lz, CX + halfBeam, gunwaleY, lz, darkOak, 'timber');
+      g.box(CX - Math.max(4, halfBeam - 5), QDECK_Y + 2, lz, CX + Math.max(4, halfBeam - 5), QDECK_Y + 10, lz, brass, 'brass');
       continue;
     }
 
     const sideCol = (lz % 14 < 2) ? darkOak : mahogany;
-    g.box(CX - halfBeam, botY + 2, lz, CX - Math.max(2, halfBeam - 3), gunwaleY, lz, sideCol);
-    g.box(CX + Math.max(2, halfBeam - 3), botY + 2, lz, CX + halfBeam, gunwaleY, lz, sideCol);
-    g.box(CX - halfBeam, 26, lz, CX - halfBeam, 29, lz, slateHull);
-    g.box(CX + halfBeam, 26, lz, CX + halfBeam, 29, lz, slateHull);
+    g.box(CX - halfBeam, botY + 2, lz, CX - Math.max(2, halfBeam - 3), gunwaleY, lz, sideCol, 'timber');
+    g.box(CX + Math.max(2, halfBeam - 3), botY + 2, lz, CX + halfBeam, gunwaleY, lz, sideCol, 'timber');
+    g.box(CX - halfBeam, 26, lz, CX - halfBeam, 29, lz, slateHull, 'iron');
+    g.box(CX + halfBeam, 26, lz, CX + halfBeam, 29, lz, slateHull, 'iron');
 
-    if (halfBeam > 14) g.box(CX - (halfBeam - 3), HOLD_Y - 1, lz, CX + (halfBeam - 3), HOLD_Y, lz, mahogany);
-    if (halfBeam > 12) g.box(CX - (halfBeam - 3), DECK_Y - 1, lz, CX + (halfBeam - 3), DECK_Y, lz, mahogany);
-    if (isSternCabin && halfBeam > 12) g.box(CX - (halfBeam - 3), QDECK_Y - 1, lz, CX + (halfBeam - 3), QDECK_Y, lz, darkOak);
+    if (halfBeam > 14) g.box(CX - (halfBeam - 3), HOLD_Y - 1, lz, CX + (halfBeam - 3), HOLD_Y, lz, mahogany, 'timber');
+    if (halfBeam > 12) g.box(CX - (halfBeam - 3), DECK_Y - 1, lz, CX + (halfBeam - 3), DECK_Y, lz, mahogany, 'timber');
+    if (isSternCabin && halfBeam > 12) g.box(CX - (halfBeam - 3), QDECK_Y - 1, lz, CX + (halfBeam - 3), QDECK_Y, lz, darkOak, 'timber');
   }
 
   if (segmentName === 'stern') {
-    g.box(CX - 24, QDECK_Y + 4, 2, CX + 24, QDECK_Y + 10, 6, brass);
-    g.box(CX - 2, 10, 0, CX + 2, 44, 6, darkOak);
-    g.box(CX - 3, DECK_Y, 92, CX + 3, SEG_Y - 1, 98, darkOak);
-    g.box(CX - 3, QDECK_Y, 52, CX + 3, QDECK_Y + 16, 58, darkOak);
-    g.box(CX - 6, QDECK_Y + 12, 54, CX + 6, QDECK_Y + 18, 56, brass);
+    g.box(CX - 24, QDECK_Y + 4, 2, CX + 24, QDECK_Y + 10, 6, brass, 'brass');
+    g.box(CX - 2, 10, 0, CX + 2, 44, 6, darkOak, 'timber');
+    g.box(CX - 3, DECK_Y, 92, CX + 3, SEG_Y - 1, 98, darkOak, 'timber');
+    g.box(CX - 3, QDECK_Y, 52, CX + 3, QDECK_Y + 16, 58, darkOak, 'timber');
+    g.box(CX - 6, QDECK_Y + 12, 54, CX + 6, QDECK_Y + 18, 56, brass, 'brass');
   } else if (segmentName === 'mid') {
-    g.box(CX - 4, HOLD_Y, 12, CX + 4, SEG_Y - 1, 20, darkOak);
-    g.box(CX - 4, DECK_Y, 122, CX + 4, SEG_Y - 1, 130, darkOak);
-    g.box(CX - 54, DECK_Y, 104, CX - 48, DECK_Y + 6, 110, brass);
-    g.box(CX + 48, DECK_Y, 104, CX + 54, DECK_Y + 6, 110, brass);
+    g.box(CX - 4, HOLD_Y, 12, CX + 4, SEG_Y - 1, 20, darkOak, 'timber');
+    g.box(CX - 4, DECK_Y, 122, CX + 4, SEG_Y - 1, 130, darkOak, 'timber');
+    g.box(CX - 54, DECK_Y, 104, CX - 48, DECK_Y + 6, 110, brass, 'brass');
+    g.box(CX + 48, DECK_Y, 104, CX + 54, DECK_Y + 6, 110, brass, 'brass');
   } else if (segmentName === 'bow') {
-    g.box(CX - 3, DECK_Y + 12, 100, CX + 3, DECK_Y + 16, SEG_Z - 1, darkOak);
-    g.box(CX - 2, DECK_Y + 10, SEG_Z - 4, CX + 2, DECK_Y + 18, SEG_Z - 1, brass);
+    g.box(CX - 3, DECK_Y + 12, 100, CX + 3, DECK_Y + 16, SEG_Z - 1, darkOak, 'timber');
+    g.box(CX - 2, DECK_Y + 10, SEG_Z - 4, CX + 2, DECK_Y + 18, SEG_Z - 1, brass, 'brass');
   }
 
   ctx?.inspectGrid?.(g, segmentName, offset);
@@ -210,31 +213,35 @@ function buildSchoonerMastRig(rigName, heightVox, gaffLenVox, lodLevel, ctx, off
   const gz = Math.max(40, gaffLenVox + 16);
   const cx = Math.floor(gx / 2);
   const cz = Math.floor(gz / 2);
-  const g = new VoxelCraftGrid(gx, gy, gz, { voxelSizeMeters: VS });
+  const g = new VoxelCraftGrid(gx, gy, gz, {
+    voxelSizeMeters: VS,
+    materialKeys: ['timber', 'brass', 'iron', 'fabric'],
+  });
   const darkOak = paint('timber', 0x422a1b);
   const mahogany = paint('timber', 0x7b472d);
   const brass = paint('metal', 0xcba14a);
   const topY = Math.round(gy * 0.56);
-  g.box(cx - 3, 0, cz - 3, cx + 3, topY + 6, cz + 3, darkOak);
-  g.box(cx - 2, topY, cz - 2, cx + 2, gy - 6, cz + 2, mahogany);
-  g.box(cx - 3, gy - 6, cz - 3, cx + 3, gy - 2, cz + 3, brass);
+  g.box(cx - 3, 0, cz - 3, cx + 3, topY + 6, cz + 3, darkOak, 'timber');
+  g.box(cx - 2, topY, cz - 2, cx + 2, gy - 6, cz + 2, mahogany, 'timber');
+  g.box(cx - 3, gy - 6, cz - 3, cx + 3, gy - 2, cz + 3, brass, 'brass');
   // Schooner crosstrees & angled fore-and-aft gaff boom
-  g.box(cx - 14, topY - 2, cz - 4, cx + 14, topY, cz + 4, darkOak);
-  g.box(cx - 14, topY, cz - 2, cx + 14, topY + 1, cz + 2, brass);
+  g.box(cx - 14, topY - 2, cz - 4, cx + 14, topY, cz + 4, darkOak, 'timber');
+  g.box(cx - 14, topY, cz - 2, cx + 14, topY + 1, cz + 2, brass, 'brass');
   for (let i = 0; i < gaffLenVox; i++) {
     const lz = cz - i;
     const ly = topY - 12 + Math.round(i * 0.28);
     if (lz >= 2 && ly < gy - 4) {
-      g.box(cx - 2, ly, lz, cx + 2, ly + 2, lz, darkOak);
+      g.box(cx - 2, ly, lz, cx + 2, ly + 2, lz, darkOak, 'timber');
     }
   }
   ctx?.inspectGrid?.(g, rigName, offset);
   return buildCraftAssetHandle(`${entryId}_${rigName}`, g, { lodLevel });
 }
 
-export function build(id = entryId, ctx = {}) {
-  const safeCtx = id && typeof id === 'object' ? id : (ctx && typeof ctx === 'object' ? ctx : {});
-  const resolvedId = typeof id === 'string' && id ? id : entryId;
+export function build(idOrOpts = entryId, maybeOpts = {}) {
+  const isOptsObj = idOrOpts !== null && typeof idOrOpts === 'object';
+  const resolvedId = typeof idOrOpts === 'string' && idOrOpts ? idOrOpts : entryId;
+  const safeCtx = isOptsObj ? idOrOpts : (maybeOpts && typeof maybeOpts === 'object' ? maybeOpts : {});
   const lodLevel = safeCtx.lodLevel ?? safeCtx.lod ?? 0;
   const segSpecs = [
     { name: 'stern', zStartGlobal: 0, zOffsetM: -10.0 },
@@ -246,6 +253,11 @@ export function build(id = entryId, ctx = {}) {
   const unionMin = { x: Infinity, y: Infinity, z: Infinity };
   const unionMax = { x: -Infinity, y: -Infinity, z: -Infinity };
   let totalVerts = 0;
+  let totalTriangles = 0;
+  let totalQuads = 0;
+  let totalSolidVoxels = 0;
+  let totalDrawCalls = 0;
+  let maxDistinctColors = 0;
 
   function appendPart(h, ox, oy, oz) {
     for (const buf of (h.object3D?.buffers || [])) {
@@ -259,6 +271,16 @@ export function build(id = entryId, ctx = {}) {
         totalVerts += pos.length / 3;
       }
       mergedBuffers.push(buf);
+    }
+    const st = h.stats;
+    if (st) {
+      totalTriangles += Number.isFinite(st.triangleCount) ? st.triangleCount : 0;
+      totalQuads += Number.isFinite(st.quadCount) ? st.quadCount : 0;
+      totalSolidVoxels += Number.isFinite(st.solidVoxels) ? st.solidVoxels : 0;
+      totalDrawCalls += Number.isFinite(st.drawCalls) ? st.drawCalls : 0;
+      if (Number.isFinite(st.distinctColorCount) && st.distinctColorCount > maxDistinctColors) {
+        maxDistinctColors = st.distinctColorCount;
+      }
     }
     const b = h.bounds;
     if (b) {
@@ -281,6 +303,17 @@ export function build(id = entryId, ctx = {}) {
   appendPart(buildSchoonerMastRig('main_rig', 196, 48, lodLevel, safeCtx, [0, 7.75, mainZ]), 0, 7.75, mainZ);
   appendPart(buildSchoonerMastRig('fore_rig', 184, 44, lodLevel, safeCtx, [0, 7.75, foreZ]), 0, 7.75, foreZ);
 
+  const stats = {
+    vertexCount: totalVerts,
+    triangleCount: totalTriangles,
+    quadCount: totalQuads,
+    solidVoxels: totalSolidVoxels,
+    voxelSizeMeters: VS,
+    drawCalls: totalDrawCalls || mergedBuffers.length,
+    distinctColorCount: maxDistinctColors,
+    segmentCount: 3,
+  };
+
   let disposed = false;
   const bounds = { min: unionMin, max: unionMax };
   const object3D = {
@@ -293,14 +326,14 @@ export function build(id = entryId, ctx = {}) {
     bounds,
     buffers: mergedBuffers,
     children: [],
-    stats: { vertexCount: totalVerts, segmentCount: 3 },
-    userData: { assetId: id, craftTier: 'v2_sculpted', hasBakedAO: true, segmentCount: 3 },
+    stats,
+    userData: { assetId: resolvedId, craftTier: 'v2_sculpted', hasBakedAO: true, segmentCount: 3 },
     disposed: false,
     dispose() { this.disposed = true; this.buffers.length = 0; },
   };
 
   return {
-    assetId: id, craftTier: 'v2_sculpted', object3D, bounds, stats: object3D.stats,
+    assetId: resolvedId, craftTier: 'v2_sculpted', object3D, bounds, stats,
     spec, atomicSpec, interactionSockets, roomKit, fluidContainers, clothParts, riggingLines, windPropulsion, kineticParts, groundOffsetY: 0,
     get disposed() { return disposed; },
     isDisposed() { return disposed; },

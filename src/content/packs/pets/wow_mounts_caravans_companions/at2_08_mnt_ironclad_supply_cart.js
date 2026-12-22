@@ -22,13 +22,14 @@
  *     `kineticParts = []` + `kineticMetadata` separation.
  */
 
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 import {
   finish,
-  grid,
   paint,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c6_mnt_ironclad_supply_cart';
+const MATERIAL_KEYS = Object.freeze(['timber', 'iron', 'fabric']);
 
 const VS = 0.03; // 30mm heavy ironclad military wheelwright and armor-plate grain
 const DIM_X = 76; // 2.28m width
@@ -335,15 +336,15 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
-function setCell(g, x, y, z, col) {
+function setCell(g, x, y, z, col, mat) {
   const ix = Math.round(x);
   const iy = Math.round(y);
   const iz = Math.round(z);
   if (ix < 0 || ix >= g.nx || iy < 0 || iy >= g.ny || iz < 0 || iz >= g.nz) return;
-  g.set(ix, iy, iz, col);
+  g.set(ix, iy, iz, col, mat);
 }
 
-function stampStrand(g, pts, col, r) {
+function stampStrand(g, pts, col, r, mat) {
   const ri = Math.ceil(r);
   const r2 = r * r + 0.2;
   for (let i = 0; i < pts.length - 1; i++) {
@@ -359,7 +360,7 @@ function stampStrand(g, pts, col, r) {
         for (let dy = -ri; dy <= ri; dy++) {
           for (let dx = -ri; dx <= ri; dx++) {
             if (dx * dx + dy * dy + dz * dz <= r2) {
-              setCell(g, px + dx, py + dy, pz + dz, col);
+              setCell(g, px + dx, py + dy, pz + dz, col, mat);
             }
           }
         }
@@ -378,11 +379,11 @@ function stampArtilleryWheelX(g, cx, cy, cz, radius, width, oakCol, ironDarkCol,
       if (d >= rInner && d <= radius + 0.15) {
         const col = d >= rTire ? ironDarkCol : steelCol;
         for (let dx = -halfW; dx <= halfW; dx++) {
-          setCell(g, cx + dx, cy + dy, cz + dz, col);
+          setCell(g, cx + dx, cy + dy, cz + dz, col, 'iron');
         }
       } else if (d <= 3.6) {
         for (let dx = -halfW - 1; dx <= halfW + 1; dx++) {
-          setCell(g, cx + dx, cy + dy, cz + dz, d <= 2.0 ? brassCol : ironDarkCol);
+          setCell(g, cx + dx, cy + dy, cz + dz, d <= 2.0 ? brassCol : ironDarkCol, 'iron');
         }
       }
     }
@@ -398,13 +399,17 @@ function stampArtilleryWheelX(g, cx, cy, cz, radius, width, oakCol, ironDarkCol,
         [cx, ey, ez],
       ],
       oakCol,
-      1.05
+      1.05,
+      'timber'
     );
   }
 }
 
-export function build(id = entryId, ctx = {}) {
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+export function build(idOrCtx = {}, maybeCtx = {}) {
+  const isObj = idOrCtx && typeof idOrCtx === 'object' && !Array.isArray(idOrCtx);
+  const id = typeof idOrCtx === 'string' && idOrCtx.length > 0 ? idOrCtx : entryId;
+  const ctx = isObj ? idOrCtx : (maybeCtx && typeof maybeCtx === 'object' ? maybeCtx : {});
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, { voxelSizeMeters: VS, materialKeys: [...MATERIAL_KEYS] });
 
   const ironDark = paint('metal', 0x242830);
   const ironPlate = paint('metal', 0x454f5e);
@@ -423,8 +428,8 @@ export function build(id = entryId, ctx = {}) {
   stampArtilleryWheelX(g, 69, 13, 92, 13, 5, oakMain, ironDark, ironPlate, brass);
 
   // 2. Heavy forged-iron axles, steel leaf springs, chassis girders & twin front draft shafts
-  g.box(6, 14, 24, 70, 17, 28, ironDark);
-  g.box(6, 12, 90, 70, 15, 94, ironDark);
+  g.box(6, 14, 24, 70, 17, 28, ironDark, 'iron');
+  g.box(6, 12, 90, 70, 15, 94, ironDark, 'iron');
   for (const sx of [18, 56]) {
     stampStrand(
       g,
@@ -434,7 +439,8 @@ export function build(id = entryId, ctx = {}) {
         [sx, 21, 36],
       ],
       steelRivet,
-      1.3
+      1.3,
+      'iron'
     );
     stampStrand(
       g,
@@ -444,39 +450,40 @@ export function build(id = entryId, ctx = {}) {
         [sx, 20, 102],
       ],
       steelRivet,
-      1.3
+      1.3,
+      'iron'
     );
-    g.box(sx - 2, 19, 10, sx + 2, 24, 114, oakDark);
-    g.box(sx - 2, 20, 10, sx + 2, 21, 114, ironDark);
+    g.box(sx - 2, 19, 10, sx + 2, 24, 114, oakDark, 'timber');
+    g.box(sx - 2, 20, 10, sx + 2, 21, 114, ironDark, 'iron');
   }
   for (const bz of [12, 26, 46, 70, 92, 110]) {
-    g.box(14, 21, bz - 1, 62, 24, bz + 2, oakDark);
+    g.box(14, 21, bz - 1, 62, 24, bz + 2, oakDark, 'timber');
   }
   // Under-chassis lockable iron-clad quartermaster locker (`door_quartermaster_locker`, z=44..72)
-  g.box(22, 13, 44, 54, 21, 72, ironPlate);
-  g.box(21, 13, 44, 23, 21, 72, ironDark);
-  g.box(21, 15, 55, 23, 18, 61, brass);
-  g.box(22, 13, 44, 54, 14, 72, ironDark);
+  g.box(22, 13, 44, 54, 21, 72, ironPlate, 'iron');
+  g.box(21, 13, 44, 23, 21, 72, ironDark, 'iron');
+  g.box(21, 15, 55, 23, 18, 61, brass, 'iron');
+  g.box(22, 13, 44, 54, 14, 72, ironDark, 'iron');
   // Twin heavy iron-shod front draft shafts (z=112..142) + singletree bar & brass harness rings
   for (const dx of [22, 54]) {
-    g.box(dx - 1, 20, 112, dx + 2, 24, 142, oakMain);
-    g.box(dx - 1, 20, 137, dx + 2, 24, 142, ironDark);
-    setCell(g, dx, 24, 141, brass);
+    g.box(dx - 1, 20, 112, dx + 2, 24, 142, oakMain, 'timber');
+    g.box(dx - 1, 20, 137, dx + 2, 24, 142, ironDark, 'iron');
+    setCell(g, dx, 24, 141, brass, 'iron');
   }
-  g.box(17, 21, 117, 59, 23, 120, ironPlate);
-  g.box(36, 20, 116, 40, 24, 121, brass);
+  g.box(17, 21, 117, 59, 23, 120, ironPlate, 'iron');
+  g.box(36, 20, 116, 40, 24, 121, brass, 'iron');
 
   // 3. Empty steel-ribbed oak cargo bed deck (`SURFACE_TOP_Y = 27 * VS = 0.81m`)
   for (let px = 13; px <= 61; px += 4) {
-    g.box(px, 24, 11, px + 3, 27, 112, (px / 4) % 2 < 1 ? oakTrim : oakMain);
+    g.box(px, 24, 11, px + 3, 27, 112, (px / 4) % 2 < 1 ? oakTrim : oakMain, 'timber');
   }
   // Longitudinal forged-iron deck wear strips & recessed brass tie-down rings (EMPTY bed!)
   for (const rx of [22, 38, 54]) {
-    g.box(rx, 26, 12, rx + 1, 27, 92, ironDark);
+    g.box(rx, 26, 12, rx + 1, 27, 92, ironDark, 'iron');
   }
   for (const rz of [20, 44, 68, 86]) {
-    setCell(g, 16, 27, rz, brass);
-    setCell(g, 60, 27, rz, brass);
+    setCell(g, 16, 27, rz, brass, 'iron');
+    setCell(g, 60, 27, rz, brass, 'iron');
   }
 
   // 4. Thick riveted iron-plated high-sided cargo walls (x=11..15 & 61..65, y=27..56, z=11..94)
@@ -484,54 +491,54 @@ export function build(id = entryId, ctx = {}) {
     const outerX = wx === 11 ? 11 : 64;
     const ribX = wx === 11 ? 10 : 65;
     // Inner thick oak liner planks
-    g.box(wx + 1, 27, 11, wx + 3, 55, 94, oakMain);
+    g.box(wx + 1, 27, 11, wx + 3, 55, 94, oakMain, 'timber');
     // Outer riveted gunmetal armor plates
-    g.box(outerX, 27, 11, outerX + 1, 56, 94, ironPlate);
+    g.box(outerX, 27, 11, outerX + 1, 56, 94, ironPlate, 'iron');
     // Crimson regiment heraldry stripe along mid-armor
-    g.box(outerX, 40, 13, outerX + 1, 43, 92, crimsonBand);
+    g.box(outerX, 40, 13, outerX + 1, 43, 92, crimsonBand, 'fabric');
     // Top steel armor coping rail
-    g.box(wx, 55, 11, wx + 4, 57, 94, ironDark);
+    g.box(wx, 55, 11, wx + 4, 57, 94, ironDark, 'iron');
     // Vertical steel rib stiffeners & brass rivets
     for (let rz = 13; rz <= 91; rz += 13) {
-      g.box(ribX, 27, rz, ribX + 1, 56, rz + 2, ironDark);
-      setCell(g, ribX, 32, rz + 1, brass);
-      setCell(g, ribX, 49, rz + 1, brass);
+      g.box(ribX, 27, rz, ribX + 1, 56, rz + 2, ironDark, 'iron');
+      setCell(g, ribX, 32, rz + 1, brass, 'iron');
+      setCell(g, ribX, 49, rz + 1, brass, 'iron');
     }
   }
   // Front armored bulkhead wall separating cargo hold from driver's box (z=92..95, y=27..58)
-  g.box(12, 27, 92, 64, 57, 95, ironPlate);
-  g.box(11, 56, 92, 65, 59, 95, ironDark);
+  g.box(12, 27, 92, 64, 57, 95, ironPlate, 'iron');
+  g.box(11, 56, 92, 65, 59, 95, ironDark, 'iron');
   for (const bx of [18, 38, 58]) {
-    g.box(bx - 1, 27, 91, bx + 1, 57, 92, ironDark);
-    setCell(g, bx, 36, 91, brass);
-    setCell(g, bx, 50, 91, brass);
+    g.box(bx - 1, 27, 91, bx + 1, 57, 92, ironDark, 'iron');
+    setCell(g, bx, 36, 91, brass, 'iron');
+    setCell(g, bx, 50, 91, brass, 'iron');
   }
 
   // 5. Empty side-mounted forged-iron tool & cask cradle brackets (ZERO baked tools or barrels!)
   // Left flank (-X, x=8..11) twin U-shaped iron pioneer-tool clamp brackets
   for (const tz of [30, 72]) {
-    g.box(8, 40, tz, 11, 42, tz + 3, ironDark);
-    g.box(7, 40, tz, 9, 46, tz + 3, ironDark);
-    setCell(g, 7, 44, tz + 1, brass);
+    g.box(8, 40, tz, 11, 42, tz + 3, ironDark, 'iron');
+    g.box(7, 40, tz, 9, 46, tz + 3, ironDark, 'iron');
+    setCell(g, 7, 44, tz + 1, brass, 'iron');
   }
   // Right flank (+X, x=65..69) empty iron cradle hoop for optional side cask/pack
   for (const cz of [44, 62]) {
-    g.box(65, 34, cz, 69, 36, cz + 2, ironDark);
-    g.box(68, 34, cz, 70, 44, cz + 2, steelRivet);
+    g.box(65, 34, cz, 69, 36, cz + 2, ironDark, 'iron');
+    g.box(68, 34, cz, 70, 44, cz + 2, steelRivet, 'iron');
   }
 
   // 6. Hinged drop-down iron-bound rear tailgate (`gate_armored_tailgate`, z=9..12, y=27..52)
-  g.box(14, 27, 10, 62, 52, 12, oakMain);
-  g.box(14, 27, 9, 62, 52, 10, ironPlate);
-  g.box(13, 27, 9, 63, 29, 11, ironDark);
-  g.box(13, 50, 9, 63, 52, 11, ironDark);
+  g.box(14, 27, 10, 62, 52, 12, oakMain, 'timber');
+  g.box(14, 27, 9, 62, 52, 10, ironPlate, 'iron');
+  g.box(13, 27, 9, 63, 29, 11, ironDark, 'iron');
+  g.box(13, 50, 9, 63, 52, 11, ironDark, 'iron');
   // 3 heavy forged-iron strap hinges, horizontal sliding steel lock bolt & brass padlock plate
   for (const hx of [20, 38, 56]) {
-    g.box(hx - 1, 26, 8, hx + 1, 50, 10, ironDark);
-    setCell(g, hx, 28, 8, brass);
+    g.box(hx - 1, 26, 8, hx + 1, 50, 10, ironDark, 'iron');
+    setCell(g, hx, 28, 8, brass, 'iron');
   }
-  g.box(24, 44, 8, 52, 46, 9, steelRivet);
-  g.box(36, 42, 7, 40, 47, 9, brass);
+  g.box(24, 44, 8, 52, 46, 9, steelRivet, 'iron');
+  g.box(36, 42, 7, 40, 47, 9, brass, 'iron');
   // Twin steel drop-limit chains on tailgate corners
   stampStrand(
     g,
@@ -540,7 +547,8 @@ export function build(id = entryId, ctx = {}) {
       [13, 45, 16],
     ],
     steelRivet,
-    0.75
+    0.75,
+    'iron'
   );
   stampStrand(
     g,
@@ -549,22 +557,23 @@ export function build(id = entryId, ctx = {}) {
       [63, 45, 16],
     ],
     steelRivet,
-    0.75
+    0.75,
+    'iron'
   );
 
   // 7. Front armored driver's bench (`seat_armored_driver`), glacis shield & brake lever (`lever_wagon_brake`)
   for (const ax of [12, 62]) {
-    g.box(ax, 27, 95, ax + 2, 42, 112, ironPlate);
+    g.box(ax, 27, 95, ax + 2, 42, 112, ironPlate, 'iron');
   }
-  g.box(14, 34, 96, 62, 37, 109, seatLeather);
-  g.box(14, 37, 95, 62, 47, 97, seatLeather);
-  g.box(13, 46, 95, 63, 48, 97, brass);
+  g.box(14, 34, 96, 62, 37, 109, seatLeather, 'timber');
+  g.box(14, 37, 95, 62, 47, 97, seatLeather, 'timber');
+  g.box(13, 46, 95, 63, 48, 97, brass, 'iron');
   // Front armored glacis dash shield (z=110..113, y=27..46) with brass regiment rivets
-  g.box(12, 27, 110, 64, 46, 113, ironPlate);
-  g.box(12, 44, 110, 64, 47, 113, ironDark);
+  g.box(12, 27, 110, 64, 46, 113, ironPlate, 'iron');
+  g.box(12, 44, 110, 64, 47, 113, ironDark, 'iron');
   for (const rx of [18, 30, 46, 58]) {
-    setCell(g, rx, 45, 113, brass);
-    setCell(g, rx, 32, 113, brass);
+    setCell(g, rx, 45, 113, brass, 'iron');
+    setCell(g, rx, 32, 113, brass, 'iron');
   }
   // Empty twin iron convoy-lantern mounting brackets (ZERO baked lanterns!)
   for (const lx of [11, 65]) {
@@ -576,11 +585,12 @@ export function build(id = entryId, ctx = {}) {
         [lx + (lx < 38 ? -3 : 3), 52, 108],
       ],
       ironDark,
-      0.85
+      0.85,
+      'iron'
     );
   }
   // Right-side steel wheel-lock handbrake lever (`lever_wagon_brake`)
-  g.box(63, 31, 101, 66, 34, 105, ironDark);
+  g.box(63, 31, 101, 66, 34, 105, ironDark, 'iron');
   stampStrand(
     g,
     [
@@ -588,9 +598,10 @@ export function build(id = entryId, ctx = {}) {
       [67, 47, 106],
     ],
     steelRivet,
-    1.0
+    1.0,
+    'iron'
   );
-  g.box(66, 46, 105, 69, 49, 108, brass);
+  g.box(66, 46, 105, 69, 49, 108, brass, 'iron');
 
   ctx.inspectGrid?.(g, 'root');
 

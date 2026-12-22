@@ -2716,7 +2716,7 @@ function _finalizeLa28Handle(handle, mod, defaultVs = _LA28_VS, defaultGrade = 1
   return handle;
 }
 
-function _la28Spec(mod, span, aliasDims = false) {
+function _la28Spec(mod, span, aliasDims = false, forwardAtomic = false) {
   const rawSpec = mod?.spec || {};
   const vs = rawSpec.voxelSizeMeters ?? rawSpec.voxelSize ?? _LA28_VS;
   const gradeCells = rawSpec.grade ?? mod?.facadePlan?.grade ?? mod?.interiorMeta?.plan?.grade ?? 16;
@@ -2732,6 +2732,8 @@ function _la28Spec(mod, span, aliasDims = false) {
     spec,
     facadePlan,
     interiorMeta,
+    ...(forwardAtomic && mod?.atomicSpec && mod.atomicSpec.version === 1 ? { atomicSpec: mod.atomicSpec } : {}),
+    ...(forwardAtomic && Array.isArray(mod?.interactionSockets) && mod.interactionSockets.length ? { interactionSockets: mod.interactionSockets } : {}),
     build: (id = mod.entryId, ctx = {}) => {
       if (!aliasDims) return _finalizeLa28Handle(mod.build(id, ctx), mod, vs, gradeCells);
       const prevInspect = ctx?.inspectGrid;
@@ -2878,12 +2880,14 @@ function _upgradeLa28Entry(entry, cfg) {
     spec: cfg.spec,
     facadePlan: cfg.facadePlan,
     interiorMeta: cfg.interiorMeta,
+    ...(cfg.atomicSpec ? { atomicSpec: cfg.atomicSpec } : {}),
+    ...(cfg.interactionSockets ? { interactionSockets: cfg.interactionSockets } : {}),
     ...(cfg.spec.waterBasin ? { waterBasin: cfg.spec.waterBasin } : {}),
   });
 }
 
 const _LA28_SPECS = Object.freeze({
-  c4_ca_bld_blast_furnace_trip_hammer_foundry: _la28Spec(_la28_la33CaBldBlastFurnaceTripHammerFoundry, [173, 189, 176], true),
+  c4_ca_bld_blast_furnace_trip_hammer_foundry: _la28Spec(_la28_la33CaBldBlastFurnaceTripHammerFoundry, [173, 189, 176], true, true),
   c4_ca_lab_minecart_turntable_switchhouse: _la28Spec(_la28_la33CaLabMinecartTurntableSwitchhouse, [169, 189, 165]),
 });
 

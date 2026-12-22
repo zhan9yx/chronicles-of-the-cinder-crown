@@ -16,9 +16,11 @@
  *   pool surfaces + equalizer cascade) and `kineticMetadata`.
  */
 
-import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
+import { finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c11_trp_dual_level_sluice_lock';
+const CANONICAL_MATERIALS = Object.freeze(['stone', 'timber', 'forged_metal', 'brass']);
 
 const VOXEL_SIZE = 0.008; // 0.008m (<= 0.008m V3 small_props_culinary_relics standard)
 const DIM_X = 132; // 1.056m
@@ -174,7 +176,7 @@ function measureOccupiedBounds(g) {
   return { minVX, minVY, minVZ, maxVX, maxVY, maxVZ };
 }
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'stone') {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
@@ -184,68 +186,58 @@ function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
   g.box(ax, ay, az, bx, by, bz, color, mat);
 }
 
-
 // Blueprint 402B: pure-data dry closed-shell fluid container sidecar
 export const fluidContainers = Object.freeze([
   Object.freeze({
-    id: "upper_intake_lock_basin",
+    id: 'main_basin',
     closedShell: true,
     initialMass: 0,
-    capacityL: 25,
-    spillRimY: 0.368,
-    allowedKinds: Object.freeze([
-      "water",
-    ]),
-    ports: Object.freeze([
-      Object.freeze({
-        id: "upper_intake_lock_basin_open_top",
-        kind: "open_top",
-        localPos: Object.freeze({
-          x: 0,
-          y: 0.368,
-          z: 0,
-        }),
-        normal: Object.freeze({
-          x: 0,
-          y: 1,
-          z: 0,
-        }),
-        radiusM: 0.15,
-      }),
-    ]),
-  }),
-  Object.freeze({
-    id: "lower_discharge_lock_basin",
-    closedShell: true,
-    initialMass: 0,
-    capacityL: 25,
-    spillRimY: 0.208,
-    allowedKinds: Object.freeze([
-      "water",
-    ]),
-    ports: Object.freeze([
-      Object.freeze({
-        id: "lower_discharge_lock_basin_open_top",
-        kind: "open_top",
-        localPos: Object.freeze({
-          x: 0,
-          y: 0.208,
-          z: 0,
-        }),
-        normal: Object.freeze({
-          x: 0,
-          y: 1,
-          z: 0,
-        }),
-        radiusM: 0.15,
-      }),
-    ]),
+    capacityLiters: 50,
+    rimHeightM: 0.368,
+    innerBounds: Object.freeze({
+      min: Object.freeze([-0.416, 0.064, -0.24]),
+      max: Object.freeze([0.4, 0.368, 0.24]),
+    }),
   }),
 ]);
+
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sluice_gate_wheel_socket',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -0.008, y: 0, z: 0.62 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -0.008, y: 0.608, z: 0.312 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -0.008, y: 0, z: 0.74 }) }),
+  }),
+  Object.freeze({
+    id: 'sluice_lock_water_socket',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -0.24, y: 0, z: 0.56 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -0.24, y: 0.368, z: 0 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -0.24, y: 0, z: 0.68 }) }),
+  }),
+]);
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'sluice_gate_control',
+      kind: 'control',
+      socket: 'sluice_gate_wheel_socket',
+      at: Object.freeze([-0.008, 0.608, 0.312]),
+    }),
+    Object.freeze({
+      id: 'lock_chamber_water',
+      kind: 'water',
+      socket: 'sluice_lock_water_socket',
+      at: Object.freeze([-0.24, 0.368, 0]),
+    }),
+  ]),
+});
+
 export const fluidSources = Object.freeze([
   Object.freeze({
-    id: "upper_intake_lock_basin_source",
-    kind: "channel_inlet",
+    id: 'upper_intake_lock_basin_source',
+    kind: 'channel_inlet',
     flowRateLs: 18,
     localPos: Object.freeze({
       x: 0,
@@ -261,8 +253,9 @@ export const fluidSources = Object.freeze([
   }),
 ]);
 
-function _buildDryRaw(ctx = {}) {
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+function _buildDryRaw(idOrCtx = {}, maybeCtx) {
+  const ctx = (typeof idOrCtx === 'string' ? maybeCtx : idOrCtx) || {};
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, { voxelSizeMeters: VOXEL_SIZE, materialKeys: CANONICAL_MATERIALS });
 
   const P = {
     flagDark: 0x3f454c,
@@ -480,15 +473,37 @@ function _buildDryRaw(ctx = {}) {
   // 2 horizontal lock pool surfaces (upper & lower) + 1 equalizer culvert cascade curtain
   
 
+  ctx.inspectGrid?.(g, 'root');
+
   return finish(entryId, g, ctx, {
     spec,
     facadePlan,
     interiorMeta,
     kineticParts: Object.freeze([]),
     kineticMetadata,
+    fluidContainers,
+    fluidSources,
+    interactionSockets,
+    atomicSpec,
     groundOffsetY: 0,
   });
 }
+
+export function build(idOrCtx = {}, maybeCtx) {
+  const h = _buildDryRaw(idOrCtx, maybeCtx);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    h.fluidSources = fluidSources;
+    h.interactionSockets = interactionSockets;
+    h.atomicSpec = atomicSpec;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}
+
+export const buildVisual = build;
 
 export default Object.freeze({
   entryId,
@@ -496,17 +511,10 @@ export default Object.freeze({
   interiorMeta,
   spec,
   kineticMetadata,
+  fluidContainers,
+  fluidSources,
+  interactionSockets,
+  atomicSpec,
   build,
+  buildVisual,
 });
-
-export function build(...args) {
-  const h = _buildDryRaw(...args);
-  if (h && typeof h === 'object') {
-    h.fluidContainers = fluidContainers;
-    h.fluidSources = fluidSources;
-    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
-      h.interiorMeta.fluidContainers = fluidContainers;
-    }
-  }
-  return h;
-}

@@ -51,6 +51,10 @@ import * as _p45Mod2 from './p5f_clockwork_alchemical_workbench.js';
 import * as _p45Mod3 from './p5f_dwarven_bellows_forge_anvil.js';
 import * as _p45Mod4 from './p5f_pine_traveler_bunk_bed.js';
 import * as _p45Mod5 from './p5f_wrought_iron_wagonwheel_chandelier_stand.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c1_furn_embroidered_companion_pet_bed.js';
+import * as _w8aMod1 from './standalone/w8_atomic_c1_furn_morningstar_canopy_four_poster_bed.js';
+import * as _w8aMod2 from './standalone/w8_atomic_c5_furn_carved_four_poster_draped_bed.js';
+import * as _w8aMod3 from './standalone/w8_atomic_c5_furn_corner_terracotta_fern_candelabrum.js';
 
 export const NINE_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -2284,6 +2288,10 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c1_furn_dwarven_bellows_forge_anvil: Object.freeze({ mod: _p45Mod3, vs: 0.018, span: Object.freeze([128, 112, 88]), bounds: Object.freeze({ min: Object.freeze({ x: -1.044, y: 0.0, z: -0.684 }), max: Object.freeze({ x: 1.044, y: 1.926, z: 0.684 }) }) }),
   c1_furn_pine_traveler_bunk_bed: Object.freeze({ mod: _p45Mod4, vs: 0.02, span: Object.freeze([112, 108, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -1.04, y: 0.0, z: -0.52 }), max: Object.freeze({ x: 1.04, y: 2.08, z: 0.52 }) }) }),
   c5_furn_wrought_iron_wagonwheel_chandelier_stand: Object.freeze({ mod: _p45Mod5, vs: 0.02, span: Object.freeze([77, 116, 77]), bounds: Object.freeze({ min: Object.freeze({ x: -0.69, y: 0.0, z: -0.69 }), max: Object.freeze({ x: 0.69, y: 2.3, z: 0.69 }) }) }),
+  c1_furn_embroidered_companion_pet_bed: Object.freeze({ mod: _w8aMod0, vs: 0.012, span: Object.freeze([56, 36, 51]), bounds: Object.freeze({ min: Object.freeze({ x: -0.336, y: 0, z: -0.306 }), max: Object.freeze({ x: 0.336, y: 0.432, z: 0.306 }) }), interactionSockets: _w8aMod0.interactionSockets }),
+  c1_furn_morningstar_canopy_four_poster_bed: Object.freeze({ mod: _w8aMod1, vs: 0.024, span: Object.freeze([62, 98, 90]), bounds: Object.freeze({ min: Object.freeze({ x: -0.744, y: 0, z: -1.08 }), max: Object.freeze({ x: 0.744, y: 2.352, z: 1.08 }) }), interactionSockets: _w8aMod1.interactionSockets }),
+  c5_furn_carved_four_poster_draped_bed: Object.freeze({ mod: _w8aMod2, vs: 0.024, span: Object.freeze([70, 94, 103]), bounds: Object.freeze({ min: Object.freeze({ x: -0.84, y: 0, z: -1.236 }), max: Object.freeze({ x: 0.84, y: 2.256, z: 1.236 }) }), interactionSockets: _w8aMod2.interactionSockets }),
+  c5_furn_corner_terracotta_fern_candelabrum: Object.freeze({ mod: _w8aMod3, vs: 0.02, span: Object.freeze([55, 71, 32]), bounds: Object.freeze({ min: Object.freeze({ x: -0.55, y: 0, z: -0.32 }), max: Object.freeze({ x: 0.55, y: 1.42, z: 0.32 }) }), interactionSockets: _w8aMod3.interactionSockets }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

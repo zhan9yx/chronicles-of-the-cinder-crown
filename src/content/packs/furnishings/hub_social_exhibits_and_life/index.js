@@ -52,6 +52,8 @@ import * as _p6aMod0 from './p6a_c9_exh_brass_harbor_spyglass.js';
 import * as _p6bMod0 from './p6b_c9_exh_deepwell_record_stele.js';
 import * as _p6bMod1 from './p6b_c9_exh_quay_bronze_bollard.js';
 import * as _p6bMod2 from './p6b_c9_exh_rare_companion_paddock.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c9_exh_stepped_bloom_planter.js';
+import * as _w8aMod1 from './standalone/w8_atomic_c9_exh_vine_trellis_photo_arch.js';
 
 const PACK_ID = 'pack_c9_hub_social_exhibits_and_life';
 const EXPECTED_DECLARED_DRAW_CALLS = 2;
@@ -670,6 +672,8 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c9_exh_deepwell_record_stele: Object.freeze({ mod: _p6bMod0, vs: 0.018, span: Object.freeze([88, 130, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -0.729, y: 0, z: -0.477 }), max: Object.freeze({ x: 0.729, y: 2.304, z: 0.477 }) }) }),
   c9_exh_quay_bronze_bollard: Object.freeze({ mod: _p6bMod1, vs: 0.015, span: Object.freeze([96, 68, 70]), bounds: Object.freeze({ min: Object.freeze({ x: -0.66, y: 0, z: -0.4875 }), max: Object.freeze({ x: 0.66, y: 0.96, z: 0.4875 }) }) }),
   c9_exh_rare_companion_paddock: Object.freeze({ mod: _p6bMod2, vs: 0.02, span: Object.freeze([138, 72, 114]), bounds: Object.freeze({ min: Object.freeze({ x: -1.3, y: 0, z: -1.07 }), max: Object.freeze({ x: 1.3, y: 1.36, z: 1.07 }) }) }),
+  c9_exh_stepped_bloom_planter: Object.freeze({ mod: _w8aMod0, vs: 0.02, span: Object.freeze([107, 91, 107]), bounds: Object.freeze({ min: Object.freeze({ x: -1.07, y: 0, z: -1.07 }), max: Object.freeze({ x: 1.07, y: 1.82, z: 1.07 }) }), interactionSockets: _w8aMod0.interactionSockets }),
+  c9_exh_vine_trellis_photo_arch: Object.freeze({ mod: _w8aMod1, vs: 0.02, span: Object.freeze([112, 148, 33]), bounds: Object.freeze({ min: Object.freeze({ x: -1.12, y: 0, z: -0.33 }), max: Object.freeze({ x: 1.12, y: 2.96, z: 0.33 }) }), interactionSockets: _w8aMod1.interactionSockets }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

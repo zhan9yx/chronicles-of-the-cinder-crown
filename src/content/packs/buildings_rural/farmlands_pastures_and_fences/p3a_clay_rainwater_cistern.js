@@ -13,10 +13,12 @@
  * - Turn 14 3D `waterLayout` v2 (`pools` + `flows`, `waveM: 0.032`) with zero baked water voxels.
  */
 
-import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
+import { finish, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c10_frm_clay_rainwater_cistern';
 
+const MATERIAL_KEYS = Object.freeze(['ceramic', 'stone', 'timber', 'forged_metal', 'fabric', 'foliage']);
 const VOXEL_SIZE = 0.008;
 const DIM_X = 96;
 const DIM_Y = 112;
@@ -112,7 +114,7 @@ function hash3(x, y, z) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'matte_voxel') {
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 'ceramic') {
   const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
   const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
   const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
@@ -149,48 +151,48 @@ function poly16Dist(dx, dz) {
 // Blueprint 402B: pure-data dry closed-shell fluid container sidecar
 export const fluidContainers = Object.freeze([
   Object.freeze({
-    id: "terracotta_cistern_rainwater_pool",
+    id: 'main_basin',
     closedShell: true,
     initialMass: 0,
-    capacityL: 64,
-    spillRimY: 0.64,
-    allowedKinds: Object.freeze([
-      "water",
-    ]),
-    ports: Object.freeze([
-      Object.freeze({
-        id: "terracotta_cistern_rainwater_pool_open_top",
-        kind: "open_top",
-        localPos: Object.freeze({
-          x: 0.036,
-          y: 0.64,
-          z: -0.024,
-        }),
-        normal: Object.freeze({
-          x: 0,
-          y: 1,
-          z: 0,
-        }),
-        radiusM: 0.15,
-      }),
-      Object.freeze({
-        id: "terracotta_cistern_rainwater_pool_inlet",
-        kind: "inlet",
-        localPos: Object.freeze({
-          x: 0.036,
-          y: 0.79,
-          z: -0.05,
-        }),
-        normal: Object.freeze({
-          x: 0,
-          y: -1,
-          z: 0,
-        }),
-        radiusM: 0.15,
-      }),
-    ]),
+    capacityLiters: 200,
+    rimHeightM: 0.78,
+    innerBounds: Object.freeze({
+      min: Object.freeze([-0.38, 0.1, -0.38]),
+      max: Object.freeze([0.38, 0.74, 0.38]),
+    }),
   }),
 ]);
+export const interactionSockets = Object.freeze([
+  Object.freeze({
+    id: 'sock_cistern_water',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(CZ + 44) }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(CX), y: toLocalY(WATER_VY), z: toLocalZ(CZ + 18) }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(CZ + 48) }) }),
+  }),
+  Object.freeze({
+    id: 'sock_cistern_spout',
+    approachLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(CX + 12), y: 0, z: toLocalZ(CZ + 44) }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(CX), y: toLocalY(SPOUT_VY), z: toLocalZ(CZ + 39) }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: toLocalX(CX + 14), y: 0, z: toLocalZ(CZ + 48) }) }),
+  }),
+]);
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'cistern_water_draw',
+      kind: 'water',
+      socket: 'sock_cistern_water',
+      at: Object.freeze([toLocalX(CX), toLocalY(WATER_VY), toLocalZ(CZ)]),
+    }),
+    Object.freeze({
+      id: 'cistern_spout_control',
+      kind: 'control',
+      socket: 'sock_cistern_spout',
+      at: Object.freeze([toLocalX(CX), toLocalY(SPOUT_VY), toLocalZ(CZ + 39)]),
+    }),
+  ]),
+});
 export const fluidSources = Object.freeze([
   Object.freeze({
     id: "terracotta_cistern_rainwater_pool_source",
@@ -216,7 +218,7 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
   const isLod1 = lodLevel >= 1;
   const finishCtx = { ...ctx, lodLevel };
 
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, { voxelSizeMeters: VOXEL_SIZE, materialKeys: [...MATERIAL_KEYS] });
 
   const P = {
     brickDark: coarsePaint('ashlar', 0x565955, 6),
@@ -256,13 +258,13 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
     const ang = (i * Math.PI * 2) / 3 + Math.PI / 6;
     const bx = Math.round(CX + Math.cos(ang) * 18);
     const bz = Math.round(CZ + Math.sin(ang) * 18);
-    clampBox(g, bx - 8, 0, bz - 8, bx + 8, 2, bz + 8, P.brickDark);
-    clampBox(g, bx - 7, 3, bz - 7, bx + 7, 8, bz + 7, P.brickStone);
-    clampBox(g, bx - 7, 9, bz - 7, bx + 7, 10, bz + 7, P.brickCap);
+    clampBox(g, bx - 8, 0, bz - 8, bx + 8, 2, bz + 8, P.brickDark, 'stone');
+    clampBox(g, bx - 7, 3, bz - 7, bx + 7, 8, bz + 7, P.brickStone, 'stone');
+    clampBox(g, bx - 7, 9, bz - 7, bx + 7, 10, bz + 7, P.brickCap, 'stone');
     // Damp moss strips along lower brick edges
     if (!isLod1) {
-      clampBox(g, bx - 8, 1, bz - 8, bx - 6, 3, bz + 6, P.mossDark);
-      clampBox(g, bx - 7, 8, bz + 5, bx + 5, 9, bz + 7, P.mossMid);
+      clampBox(g, bx - 8, 1, bz - 8, bx - 6, 3, bz + 6, P.mossDark, 'foliage');
+      clampBox(g, bx - 7, 8, bz + 5, bx + 5, 9, bz + 7, P.mossMid, 'foliage');
     }
   }
 
@@ -288,9 +290,10 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
           clampBox(g, CX + dx, y, CZ + dz, CX + dx, y, CZ + dz, P.ironHoop, 'forged_metal');
         } else if (isRopeBand && dist > rOut - 0.5 && dist <= rOut + 1.3) {
           const twist = ((dx + dz + y) & 3) < 2;
-          clampBox(g, CX + dx, y, CZ + dz, CX + dx, y, CZ + dz, twist ? P.ropeLight : P.ropeDark);
+          clampBox(g, CX + dx, y, CZ + dz, CX + dx, y, CZ + dz, twist ? P.ropeLight : P.ropeDark, 'fabric');
         } else if (dist <= rOut) {
           let col = P.clayBody;
+          let mat = 'ceramic';
           if (y <= FLOOR_VY) {
             col = y >= FLOOR_VY - 1 && dist < rOut - 4.4 ? P.clayFloorWet : P.clayBase;
           } else if (dist < rIn + 1.8) {
@@ -309,8 +312,10 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
             const onDampFlank = y >= 36 && y <= 54 && (dx < -10 || dz > 14) && dist > rOut - 1.2;
             if (onLowerBelly && mNoise > 0.62) {
               col = mNoise > 0.84 ? P.mossBright : mNoise > 0.72 ? P.mossMid : P.mossDark;
+              mat = 'foliage';
             } else if (onDampFlank && mNoise > 0.74) {
               col = mNoise > 0.86 ? P.mossMid : P.mossDark;
+              mat = 'foliage';
             } else if (y <= 22) {
               col = P.clayBase;
             } else if (y <= 36) {
@@ -319,7 +324,7 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
               col = P.clayUpper;
             }
           }
-          clampBox(g, CX + dx, y, CZ + dz, CX + dx, y, CZ + dz, col);
+          clampBox(g, CX + dx, y, CZ + dz, CX + dx, y, CZ + dz, col, mat);
         }
       }
     }
@@ -353,16 +358,16 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
   // =========================================================================
   // 4. ANGLED BAMBOO DOWNSPOUT GUTTER & GROUNDED FORKED SUPPORT POST (-X SIDE)
   // =========================================================================
-  clampBox(g, 11, 0, CZ - 5, 17, 5, CZ + 5, P.brickStone);
-  clampBox(g, 13, 6, CZ - 2, 15, 96, CZ + 2, P.cedarDark);
+  clampBox(g, 11, 0, CZ - 5, 17, 5, CZ + 5, P.brickStone, 'stone');
+  clampBox(g, 13, 6, CZ - 2, 15, 96, CZ + 2, P.cedarDark, 'timber');
   // Forked cradle arms at top of post holding the bamboo trough
-  clampBox(g, 12, 95, CZ - 5, 16, 102, CZ - 3, P.cedarDark);
-  clampBox(g, 12, 95, CZ + 3, 16, 102, CZ + 5, P.cedarDark);
+  clampBox(g, 12, 95, CZ - 5, 16, 102, CZ - 3, P.cedarDark, 'timber');
+  clampBox(g, 12, 95, CZ + 3, 16, 102, CZ + 5, P.cedarDark, 'timber');
   // Horizontal iron brace tying support post to the jar's upper iron hoop
   clampBox(g, 15, 55, CZ - 1, 20, 57, CZ + 1, P.ironHoop, 'forged_metal');
   // Moss tuft at damp post footing
   if (!isLod1) {
-    clampBox(g, 11, 5, CZ - 4, 16, 6, CZ + 3, P.mossMid);
+    clampBox(g, 11, 5, CZ - 4, 16, 6, CZ + 3, P.mossMid, 'foliage');
   }
 
   // Angled split-bamboo rainwater gutter trough (x = 4..36, sloping from y = 104 down to y = 84)
@@ -372,10 +377,10 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
     const isNode = (x - 4) % 9 === 0;
     const outerCol = isNode ? P.bambooNode : P.bambooGreen;
     // U-shaped hollow bamboo channel (bottom + north/south walls, open top)
-    clampBox(g, x, by, CZ - 3, x, by + 1, CZ + 3, outerCol);
-    clampBox(g, x, by + 1, CZ - 4, x, by + 4, CZ - 3, outerCol);
-    clampBox(g, x, by + 1, CZ + 3, x, by + 4, CZ + 4, outerCol);
-    clampBox(g, x, by + 1, CZ - 2, x, by + 1, CZ + 2, P.bambooInner);
+    clampBox(g, x, by, CZ - 3, x, by + 1, CZ + 3, outerCol, 'timber');
+    clampBox(g, x, by + 1, CZ - 4, x, by + 4, CZ - 3, outerCol, 'timber');
+    clampBox(g, x, by + 1, CZ + 3, x, by + 4, CZ + 4, outerCol, 'timber');
+    clampBox(g, x, by + 1, CZ - 2, x, by + 1, CZ + 2, P.bambooInner, 'timber');
   }
 
   // =========================================================================
@@ -384,46 +389,60 @@ function _buildDryRaw(idOrCtx = {}, maybeCtx) {
   for (let dz = -32; dz <= 32; dz += 1) {
     for (let dx = 0; dx <= 32; dx += 1) {
       if (poly16Dist(dx, dz) <= 31.5) {
-        clampBox(g, CX + dx, RIM_VY + 1, CZ + dz, CX + dx, RIM_VY + 2, CZ + dz, P.cedarLid);
+        clampBox(g, CX + dx, RIM_VY + 1, CZ + dz, CX + dx, RIM_VY + 2, CZ + dz, P.cedarLid, 'timber');
       }
     }
   }
   // Cross-batten handle cleats on top of the half-lid
-  clampBox(g, CX + 4, RIM_VY + 3, CZ - 24, CX + 8, RIM_VY + 4, CZ + 24, P.cedarDark);
-  clampBox(g, CX + 18, RIM_VY + 3, CZ - 16, CX + 22, RIM_VY + 4, CZ + 16, P.cedarDark);
+  clampBox(g, CX + 4, RIM_VY + 3, CZ - 24, CX + 8, RIM_VY + 4, CZ + 24, P.cedarDark, 'timber');
+  clampBox(g, CX + 18, RIM_VY + 3, CZ - 16, CX + 22, RIM_VY + 4, CZ + 16, P.cedarDark, 'timber');
   // Forged-iron ladle hook mounted on the straight edge of the half-lid
   clampBox(g, CX - 2, RIM_VY + 1, CZ - 2, CX + 1, RIM_VY + 5, CZ + 2, P.ironHoop, 'forged_metal');
   // Carved wooden water ladle resting atop the half-lid
-  clampBox(g, CX + 6, RIM_VY + 3, CZ - 2, CX + 28, RIM_VY + 4, CZ + 1, P.ladleWood);
-  clampBox(g, CX + 8, RIM_VY + 3, CZ - 6, CX + 16, RIM_VY + 8, CZ + 4, P.ladleWood);
+  clampBox(g, CX + 6, RIM_VY + 3, CZ - 2, CX + 28, RIM_VY + 4, CZ + 1, P.ladleWood, 'timber');
+  clampBox(g, CX + 8, RIM_VY + 3, CZ - 6, CX + 16, RIM_VY + 8, CZ + 4, P.ladleWood, 'timber');
   g.clearBox(CX + 10, RIM_VY + 5, CZ - 4, CX + 14, RIM_VY + 9, CZ + 2);
 
+  ctx.inspectGrid?.(g, 'root');
   return finish(entryId, g, finishCtx, {
     spec,
     facadePlan,
     interiorMeta,
     kineticParts,
+    interactionSockets,
+    atomicSpec,
+    fluidContainers,
+    fluidSources,
     groundOffsetY: 0,
   });
 }
-
-export default Object.freeze({
-  entryId,
-  facadePlan,
-  interiorMeta,
-  kineticParts,
-  spec,
-  build,
-});
 
 export function build(...args) {
   const h = _buildDryRaw(...args);
   if (h && typeof h === 'object') {
     h.fluidContainers = fluidContainers;
     h.fluidSources = fluidSources;
+    h.interactionSockets = interactionSockets;
+    h.atomicSpec = atomicSpec;
     if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
       h.interiorMeta.fluidContainers = fluidContainers;
     }
   }
   return h;
 }
+
+export const buildVisual = build;
+
+export default Object.freeze({
+  entryId,
+  facadePlan,
+  interiorMeta,
+  kineticParts,
+  fluidContainers,
+  fluidSources,
+  interactionSockets,
+  atomicSpec,
+  spec,
+  build,
+  buildVisual,
+});

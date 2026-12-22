@@ -64,6 +64,8 @@ import * as _p6fMod2 from './p6f_c11_col_marble_dualtone_chess.js';
 import * as _p6fMod3 from './p6f_c11_col_porcelain_gaiwan_teaset.js';
 import * as _p6fMod4 from './p6f_c11_col_tavern_wood_siege_game.js';
 import * as _p6fMod5 from './p6f_c11_col_walnut_crank_grinder.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c11_col_brass_siphon_brewer.js';
+import * as _w8aMod1 from './standalone/w8_atomic_c11_col_silver_iced_tea_decanter.js';
 
 export {
   INSTRUMENT_COLLECTIBLE_SPECS,
@@ -681,6 +683,8 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c11_col_porcelain_gaiwan_teaset: Object.freeze({ mod: _p6fMod3, vs: 0.009, span: Object.freeze([58, 32, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.243, y: 0, z: -0.171 }), max: Object.freeze({ x: 0.243, y: 0.189, z: 0.171 }) }) }),
   c11_col_tavern_wood_siege_game: Object.freeze({ mod: _p6fMod4, vs: 0.01, span: Object.freeze([60, 36, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.29, y: 0, z: -0.27 }), max: Object.freeze({ x: 0.29, y: 0.3, z: 0.27 }) }) }),
   c11_col_walnut_crank_grinder: Object.freeze({ mod: _p6fMod5, vs: 0.009, span: Object.freeze([38, 54, 38]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1305, y: 0, z: -0.135 }), max: Object.freeze({ x: 0.1305, y: 0.396, z: 0.135 }) }) }),
+  c11_col_brass_siphon_brewer: Object.freeze({ mod: _w8aMod0, vs: 0.012, span: Object.freeze([55, 52, 31]), bounds: Object.freeze({ min: Object.freeze({ x: -0.33, y: 0, z: -0.186 }), max: Object.freeze({ x: 0.33, y: 0.624, z: 0.186 }) }) }),
+  c11_col_silver_iced_tea_decanter: Object.freeze({ mod: _w8aMod1, vs: 0.008, span: Object.freeze([63, 56, 41]), bounds: Object.freeze({ min: Object.freeze({ x: -0.252, y: 0, z: -0.164 }), max: Object.freeze({ x: 0.252, y: 0.448, z: 0.164 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

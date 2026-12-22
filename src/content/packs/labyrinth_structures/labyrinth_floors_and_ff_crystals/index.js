@@ -46,6 +46,7 @@ import * as _w7bS2Mod5 from './standalone/w7_wonder_c6_lab_magma_ironbridge_stra
 import * as _w7bS2Mod6 from './standalone/w7_wonder_c6_lab_skywind_erosion_stratum.js';
 import * as _w7bS2Mod7 from './standalone/w7_wonder_c6_lab_sunken_temple_stratum.js';
 import * as _w7bS2Mod8 from './standalone/w7_wonder_c6_lab_teleport_rune_pad.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c6_lab_crystal_cooling_basin.js';
 export const PACK_ID = 'pack_c6_labyrinth_floors_and_ff_crystals';
 export const PACK_VERSION = '1.0.0';
 export const PACK_DOMAIN = 'labyrinth_structures';
@@ -143,6 +144,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c6_lab_skywind_erosion_stratum: Object.freeze({ mod: _w7bS2Mod6, vs: 0.05, span: Object.freeze([107, 89, 108]), bounds: Object.freeze({ min: Object.freeze({ x: -2.675, y: 0, z: -2.7 }), max: Object.freeze({ x: 2.675, y: 4.45, z: 2.7 }) }) }),
   c6_lab_sunken_temple_stratum: Object.freeze({ mod: _w7bS2Mod7, vs: 0.05, span: Object.freeze([108, 74, 107]), bounds: Object.freeze({ min: Object.freeze({ x: -2.7, y: 0, z: -2.675 }), max: Object.freeze({ x: 2.7, y: 3.7, z: 2.675 }) }) }),
   c6_lab_teleport_rune_pad: Object.freeze({ mod: _w7bS2Mod8, vs: 0.05, span: Object.freeze([113, 71, 113]), bounds: Object.freeze({ min: Object.freeze({ x: -2.825, y: 0, z: -2.825 }), max: Object.freeze({ x: 2.825, y: 3.55, z: 2.825 }) }) }),
+  c6_lab_crystal_cooling_basin: Object.freeze({ mod: _w8aMod0, vs: 0.024, span: Object.freeze([56, 58, 55]), bounds: Object.freeze({ min: Object.freeze({ x: -0.672, y: 0, z: -0.66 }), max: Object.freeze({ x: 0.672, y: 1.392, z: 0.66 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

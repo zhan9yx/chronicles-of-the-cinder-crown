@@ -43,6 +43,15 @@ import * as _p45Mod7 from './p4s2_concentric_royal_capital.js';
 import * as _p45Mod8 from './p4s2_crossroad_market_town.js';
 import * as _p45Mod9 from './p4s2_mountain_bastion_citadel.js';
 import * as _p45Mod10 from './p4s2_pastoral_hamlet.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c1_settle_polity_astral_order.js';
+import * as _w8aMod1 from './standalone/w8_atomic_c1_settle_polity_clockwork_society.js';
+import * as _w8aMod2 from './standalone/w8_atomic_c1_settle_polity_copperanvil.js';
+import * as _w8aMod3 from './standalone/w8_atomic_c1_settle_polity_emerald_bough.js';
+import * as _w8aMod4 from './standalone/w8_atomic_c1_settle_polity_greyharbor_south.js';
+import * as _w8aMod5 from './standalone/w8_atomic_c1_settle_polity_ironthorn.js';
+import * as _w8aMod6 from './standalone/w8_atomic_c1_settle_polity_mistfen_coven.js';
+import * as _w8aMod7 from './standalone/w8_atomic_c1_settle_polity_morningstar.js';
+import * as _w8aMod8 from './standalone/w8_atomic_c1_settle_polity_steppe_khanate.js';
 
 export {
   NINE_CANONICAL_POLITY_IDS,
@@ -136,6 +145,15 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c1_settle_planner_crossroad_market_town: Object.freeze({ mod: _layoutOnly(_p45Mod8), vs: 0.1, span: Object.freeze([152, 144, 152]), bounds: Object.freeze({ min: Object.freeze({ x: -7.2, y: 0.0, z: -7.2 }), max: Object.freeze({ x: 7.2, y: 13.7, z: 7.2 }) }) }),
   c1_settle_planner_mountain_bastion_citadel: Object.freeze({ mod: _layoutOnly(_p45Mod9), vs: 0.08, span: Object.freeze([160, 164, 152]), bounds: Object.freeze({ min: Object.freeze({ x: -5.96, y: 0.0, z: -5.64 }), max: Object.freeze({ x: 5.96, y: 12.8, z: 5.64 }) }) }),
   c1_settle_planner_pastoral_hamlet: Object.freeze({ mod: _layoutOnly(_p45Mod10), vs: 0.1, span: Object.freeze([160, 120, 144]), bounds: Object.freeze({ min: Object.freeze({ x: -7.6, y: 0.0, z: -6.8 }), max: Object.freeze({ x: 7.6, y: 11.2, z: 6.8 }) }) }),
+  c1_settle_polity_astral_order: Object.freeze({ mod: _w8aMod0, vs: 0.02, span: Object.freeze([49, 84, 49]), bounds: Object.freeze({ min: Object.freeze({ x: -0.49, y: 0, z: -0.49 }), max: Object.freeze({ x: 0.49, y: 1.68, z: 0.49 }) }) }),
+  c1_settle_polity_clockwork_society: Object.freeze({ mod: _w8aMod1, vs: 0.02, span: Object.freeze([75, 91, 29]), bounds: Object.freeze({ min: Object.freeze({ x: -0.75, y: 0, z: -0.29 }), max: Object.freeze({ x: 0.75, y: 1.82, z: 0.29 }) }) }),
+  c1_settle_polity_copperanvil: Object.freeze({ mod: _w8aMod2, vs: 0.02, span: Object.freeze([67, 79, 57]), bounds: Object.freeze({ min: Object.freeze({ x: -0.67, y: 0, z: -0.57 }), max: Object.freeze({ x: 0.67, y: 1.58, z: 0.57 }) }) }),
+  c1_settle_polity_emerald_bough: Object.freeze({ mod: _w8aMod3, vs: 0.028, span: Object.freeze([54, 73, 34]), bounds: Object.freeze({ min: Object.freeze({ x: -0.756, y: 0, z: -0.476 }), max: Object.freeze({ x: 0.756, y: 2.044, z: 0.476 }) }) }),
+  c1_settle_polity_greyharbor_south: Object.freeze({ mod: _w8aMod4, vs: 0.024, span: Object.freeze([60, 64, 40]), bounds: Object.freeze({ min: Object.freeze({ x: -0.72, y: 0, z: -0.48 }), max: Object.freeze({ x: 0.72, y: 1.536, z: 0.48 }) }) }),
+  c1_settle_polity_ironthorn: Object.freeze({ mod: _w8aMod5, vs: 0.028, span: Object.freeze([51, 85, 51]), bounds: Object.freeze({ min: Object.freeze({ x: -0.714, y: 0, z: -0.714 }), max: Object.freeze({ x: 0.714, y: 2.38, z: 0.714 }) }) }),
+  c1_settle_polity_mistfen_coven: Object.freeze({ mod: _w8aMod6, vs: 0.016, span: Object.freeze([55, 123, 57]), bounds: Object.freeze({ min: Object.freeze({ x: -0.44, y: 0, z: -0.456 }), max: Object.freeze({ x: 0.44, y: 1.968, z: 0.456 }) }) }),
+  c1_settle_polity_morningstar: Object.freeze({ mod: _w8aMod7, vs: 0.016, span: Object.freeze([50, 135, 41]), bounds: Object.freeze({ min: Object.freeze({ x: -0.4, y: 0, z: -0.328 }), max: Object.freeze({ x: 0.4, y: 2.16, z: 0.328 }) }) }),
+  c1_settle_polity_steppe_khanate: Object.freeze({ mod: _w8aMod8, vs: 0.016, span: Object.freeze([43, 146, 43]), bounds: Object.freeze({ min: Object.freeze({ x: -0.344, y: 0, z: -0.344 }), max: Object.freeze({ x: 0.344, y: 2.336, z: 0.344 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

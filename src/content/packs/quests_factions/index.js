@@ -40,6 +40,20 @@ import * as _p6fMod5 from './p6f_c2_qf_saga_node_3_appraised_hero_chronometer.js
 import * as _p6aMod0 from './p6a_c5_qf_quest_guild_roofed_bounty_noticeboard.js';
 import * as _p6aMod1 from './p6a_c5_qf_saga_weathered_crossroads_oath_stele.js';
 import * as _p6aMod2 from './p6a_c5_qf_staff_town_lantern_night_watchman.js';
+import * as _w8aMod0 from './standalone/w8_atomic_c2_qf_faction_deepforge_artificer_consortium.js';
+import * as _w8aMod1 from './standalone/w8_atomic_c2_qf_faction_emerald_mist_wardens.js';
+import * as _w8aMod2 from './standalone/w8_atomic_c2_qf_faction_southern_free_maritime_syndicate.js';
+import * as _w8aMod3 from './standalone/w8_atomic_c2_qf_faction_wayfarer_cartographer_guild.js';
+import * as _w8aMod4 from './standalone/w8_atomic_c2_qf_quest_mistfen_plague_antidote_feast.js';
+import * as _w8aMod5 from './standalone/w8_atomic_c2_qf_saga_node_4_campfire_mandrake_stew_memory.js';
+import * as _w8aMod6 from './standalone/w8_atomic_c2_qf_saga_node_5_overworld_belfry_resonance.js';
+import * as _w8aMod7 from './standalone/w8_atomic_c2_qf_staff_abacus_shopkeeper_wendell.js';
+import * as _w8aMod8 from './standalone/w8_atomic_c2_qf_staff_anvil_master_artisan_helga.js';
+import * as _w8aMod9 from './standalone/w8_atomic_c2_qf_staff_caravan_herb_buyer_lin.js';
+import * as _w8aMod10 from './standalone/w8_atomic_c2_qf_staff_nightwatch_shield_guard_tor.js';
+import * as _w8aMod11 from './standalone/w8_atomic_c2_qf_staff_nimble_floor_clerk_pip.js';
+import * as _w8aMod12 from './standalone/w8_atomic_c5_qf_faction_free_road_wardens_banner.js';
+import * as _w8aMod13 from './standalone/w8_atomic_c5_qf_quest_missing_grain_convoy_audit.js';
 
 export const PACK_ID = 'pack_c2_quests_factions_contracts';
 export { SAGA_ARC_ID_CINDER_GOLDEN_ECHOES, SAGA_ARC_ID_POST_ROAD_WARDENS_COMPACT };
@@ -218,6 +232,20 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c5_qf_quest_guild_roofed_bounty_noticeboard: Object.freeze({ mod: _p6aMod0, vs: 0.022, span: Object.freeze([112, 124, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -1.133, y: 0, z: -0.484 }), max: Object.freeze({ x: 1.133, y: 2.706, z: 0.484 }) }) }),
   c5_qf_saga_weathered_crossroads_oath_stele: Object.freeze({ mod: _p6aMod1, vs: 0.025, span: Object.freeze([52, 86, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.5625, y: 0, z: -0.4375 }), max: Object.freeze({ x: 0.5625, y: 2.1, z: 0.4375 }) }) }),
   c5_qf_staff_town_lantern_night_watchman: Object.freeze({ mod: _p6aMod2, vs: 0.025, span: Object.freeze([54, 92, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.5, y: 0, z: -0.3125 }), max: Object.freeze({ x: 0.5, y: 2.275, z: 0.3125 }) }) }),
+  c2_qf_faction_deepforge_artificer_consortium: Object.freeze({ mod: _w8aMod0, vs: 0.016, span: Object.freeze([79, 121, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -0.632, y: 0, z: -0.384 }), max: Object.freeze({ x: 0.632, y: 1.936, z: 0.384 }) }) }),
+  c2_qf_faction_emerald_mist_wardens: Object.freeze({ mod: _w8aMod1, vs: 0.016, span: Object.freeze([63, 131, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.504, y: 0, z: -0.352 }), max: Object.freeze({ x: 0.504, y: 2.096, z: 0.352 }) }) }),
+  c2_qf_faction_southern_free_maritime_syndicate: Object.freeze({ mod: _w8aMod2, vs: 0.02, span: Object.freeze([88, 143, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.88, y: 0, z: -0.56 }), max: Object.freeze({ x: 0.88, y: 2.86, z: 0.56 }) }) }),
+  c2_qf_faction_wayfarer_cartographer_guild: Object.freeze({ mod: _w8aMod3, vs: 0.02, span: Object.freeze([96, 108, 60]), bounds: Object.freeze({ min: Object.freeze({ x: -0.96, y: 0, z: -0.6 }), max: Object.freeze({ x: 0.96, y: 2.16, z: 0.6 }) }) }),
+  c2_qf_quest_mistfen_plague_antidote_feast: Object.freeze({ mod: _w8aMod4, vs: 0.02, span: Object.freeze([108, 57, 48]), bounds: Object.freeze({ min: Object.freeze({ x: -1.08, y: 0, z: -0.48 }), max: Object.freeze({ x: 1.08, y: 1.14, z: 0.48 }) }) }),
+  c2_qf_saga_node_4_campfire_mandrake_stew_memory: Object.freeze({ mod: _w8aMod5, vs: 0.02, span: Object.freeze([69, 78, 66]), bounds: Object.freeze({ min: Object.freeze({ x: -0.69, y: 0, z: -0.66 }), max: Object.freeze({ x: 0.69, y: 1.56, z: 0.66 }) }) }),
+  c2_qf_saga_node_5_overworld_belfry_resonance: Object.freeze({ mod: _w8aMod6, vs: 0.02, span: Object.freeze([64, 103, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -0.64, y: 0, z: -0.64 }), max: Object.freeze({ x: 0.64, y: 2.06, z: 0.64 }) }) }),
+  c2_qf_staff_abacus_shopkeeper_wendell: Object.freeze({ mod: _w8aMod7, vs: 0.024, span: Object.freeze([64, 55, 32]), bounds: Object.freeze({ min: Object.freeze({ x: -0.768, y: 0, z: -0.384 }), max: Object.freeze({ x: 0.768, y: 1.32, z: 0.384 }) }) }),
+  c2_qf_staff_anvil_master_artisan_helga: Object.freeze({ mod: _w8aMod8, vs: 0.024, span: Object.freeze([49, 44, 33]), bounds: Object.freeze({ min: Object.freeze({ x: -0.588, y: 0, z: -0.396 }), max: Object.freeze({ x: 0.588, y: 1.056, z: 0.396 }) }) }),
+  c2_qf_staff_caravan_herb_buyer_lin: Object.freeze({ mod: _w8aMod9, vs: 0.024, span: Object.freeze([62, 71, 31]), bounds: Object.freeze({ min: Object.freeze({ x: -0.744, y: 0, z: -0.372 }), max: Object.freeze({ x: 0.744, y: 1.704, z: 0.372 }) }) }),
+  c2_qf_staff_nightwatch_shield_guard_tor: Object.freeze({ mod: _w8aMod10, vs: 0.016, span: Object.freeze([75, 125, 47]), bounds: Object.freeze({ min: Object.freeze({ x: -0.6, y: 0, z: -0.376 }), max: Object.freeze({ x: 0.6, y: 2, z: 0.376 }) }) }),
+  c2_qf_staff_nimble_floor_clerk_pip: Object.freeze({ mod: _w8aMod11, vs: 0.014, span: Object.freeze([91, 84, 51]), bounds: Object.freeze({ min: Object.freeze({ x: -0.637, y: 0, z: -0.357 }), max: Object.freeze({ x: 0.637, y: 1.176, z: 0.357 }) }) }),
+  c5_qf_faction_free_road_wardens_banner: Object.freeze({ mod: _w8aMod12, vs: 0.016, span: Object.freeze([65, 150, 29]), bounds: Object.freeze({ min: Object.freeze({ x: -0.52, y: 0, z: -0.232 }), max: Object.freeze({ x: 0.52, y: 2.4, z: 0.232 }) }) }),
+  c5_qf_quest_missing_grain_convoy_audit: Object.freeze({ mod: _w8aMod13, vs: 0.02, span: Object.freeze([92, 39, 72]), bounds: Object.freeze({ min: Object.freeze({ x: -0.92, y: 0, z: -0.72 }), max: Object.freeze({ x: 0.92, y: 0.78, z: 0.72 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
