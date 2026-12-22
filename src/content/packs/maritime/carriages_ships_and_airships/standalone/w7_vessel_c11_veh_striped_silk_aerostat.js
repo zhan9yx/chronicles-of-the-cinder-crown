@@ -8,7 +8,7 @@
  */
 
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../../core/VoxelCraftKernel.js';
-import { paint } from '../../../../../core/VoxelV3SurfaceCraft.js';
+import { paint, strand } from '../../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c11_veh_striped_silk_aerostat';
 
@@ -255,41 +255,71 @@ function buildAerostatSegment(segName, options = {}, offset = [0, 0, 0]) {
     const endTaper = segName === 'fore' ? Math.max(0, 1 - z / 38) : Math.max(0, 1 - (SEG_Z - 1 - z) / 38);
     const halfW = Math.max(3, Math.round(24 - endTaper * 19));
     // Lower keel rail & upper suspension spine
-    g.box(cx - 2, 4, z, cx + 2, 6, z, oakDark, 1);
-    g.box(cx - 1, 86, z, cx + 1, 89, z, spruce, 1);
+    g.box(cx - 2, 4, z, cx + 2, 6, z, oakDark, 'timber');
+    g.box(cx - 2, 85, z, cx + 2, 89, z, spruce, 'timber');
+    g.box(cx - 1, 89, z, cx + 1, 90, z, brass, 'forged_metal');
     if (z % 16 === 0) {
       g.box(cx - halfW, 7, z, cx + halfW, 8, z, brass, 'forged_metal');
-      g.box(cx - halfW, 8, z, cx - halfW + 1, 46, z, oakDark, 1);
-      g.box(cx + halfW - 1, 8, z, cx + halfW, 46, z, oakDark, 1);
+      g.box(cx - halfW, 8, z, cx - halfW + 1, 46, z, oakDark, 'timber');
+      g.box(cx + halfW - 1, 8, z, cx + halfW, 46, z, oakDark, 'timber');
     }
 
     // Hollow walkable gondola deck & cabin walls on inner 60% of each segment
     const inGondola = segName === 'fore' ? z >= 60 : z <= SEG_Z - 60;
     if (inGondola) {
       const gh = 22;
-      g.box(cx - gh, 8, z, cx + gh, 9, z, spruce, 1);
+      g.box(cx - gh, 8, z, cx + gh, 9, z, spruce, 'timber');
       g.box(cx - gh, 10, z, cx - gh + 1, 46, z, silkCream, 'silk');
       g.box(cx + gh - 1, 10, z, cx + gh, 46, z, silkCream, 'silk');
       // Crimson silk decorative band along gondola side
       g.box(cx - gh, 22, z, cx - gh, 26, z, silkRed, 'silk');
       g.box(cx + gh, 22, z, cx + gh, 26, z, silkRed, 'silk');
       // Overhead cabin roof rail leaving >= 2.35m interior headroom (y = 10..48 -> 2.375m)
-      g.box(cx - gh, 47, z, cx + gh, 48, z, oakDark, 1);
+      g.box(cx - gh, 47, z, cx + gh, 48, z, oakDark, 'timber');
       if (z % 12 === 0) {
         g.box(cx - gh - 1, 16, z, cx + gh + 1, 17, z, brass, 'forged_metal');
+      }
+      // Suspension frame struts connecting cabin roof/gunwales solidly up to upper spine (y = 47..89)
+      if (z % 24 === 0 || (segName === 'fore' && z === 60) || (segName === 'aft' && z === SEG_Z - 60)) {
+        g.box(cx - gh, 47, z, cx - gh + 2, 54, z + 2, brass, 'forged_metal');
+        g.box(cx + gh - 2, 47, z, cx + gh, 54, z + 2, brass, 'forged_metal');
+        strand(g, [[cx - gh + 1, 48, z], [cx - 2, 86, z]], oakDark, 1.3, 'timber');
+        strand(g, [[cx + gh - 1, 48, z], [cx + 2, 86, z]], oakDark, 1.3, 'timber');
+        // Central vertical brass suspension stanchion
+        g.box(cx - 1, 48, z, cx + 1, 86, z + 1, iron, 'forged_metal');
+        // Cross saddle yoke cradling balloon belly keel
+        g.box(cx - 8, 84, z, cx + 8, 87, z + 2, brass, 'forged_metal');
       }
     }
   }
 
-  // Segment-specific fittings
+  // Diagonal longitudinal truss braces linking spine down to end bulkheads
   if (segName === 'fore') {
     g.box(cx - 4, 10, 4, cx + 4, 18, 14, brass, 'forged_metal'); // nose mooring cap
     g.box(cx - 3, 14, 72, cx + 3, 24, 78, iron, 'forged_metal'); // helm binnacle pedestal
+    // Forward cabin bulkhead wall with central doorway and spine riser post
+    g.box(cx - 22, 10, 60, cx - 10, 46, 62, silkCream, 'silk');
+    g.box(cx + 10, 10, 60, cx + 22, 46, 62, silkCream, 'silk');
+    g.box(cx - 10, 38, 60, cx + 10, 46, 62, oakDark, 'timber');
+    // Forward suspension post & diagonal stay anchoring nose mooring cap straight to upper spine
+    strand(g, [[cx, 16, 8], [cx, 86, 16]], oakDark, 1.6, 'timber');
+    strand(g, [[cx, 16, 12], [cx, 86, 56]], iron, 1.2, 'forged_metal');
+    g.box(cx - 2, 82, 0, cx + 2, 92, 8, brass, 'forged_metal');
   } else {
-    // Aft rudder mount & ballast winch drum
+    // Aft cabin bulkhead framing & ballast winch drum
+    g.box(cx - 22, 10, SEG_Z - 62, cx - 10, 46, SEG_Z - 60, silkCream, 'silk');
+    g.box(cx + 10, 10, SEG_Z - 62, cx + 22, 46, SEG_Z - 60, silkCream, 'silk');
+    g.box(cx - 10, 38, SEG_Z - 62, cx + 10, 46, SEG_Z - 60, oakDark, 'timber');
     g.box(cx - 2, 10, 34, cx + 2, 22, 42, iron, 'forged_metal');
     g.box(cx - 6, 12, 36, cx + 6, 16, 40, brass, 'forged_metal');
-    g.box(cx - 2, 50, SEG_Z - 12, cx + 2, 86, SEG_Z - 6, oakDark, 1);
+    // Aft rudder post anchored solidly all the way down into lower keel (y = 4..90) with ZERO gap
+    g.box(cx - 2, 4, SEG_Z - 12, cx + 2, 90, SEG_Z - 6, oakDark, 'timber');
+    g.box(cx - 3, 46, SEG_Z - 14, cx + 3, 50, SEG_Z - 4, brass, 'forged_metal');
+    strand(g, [[cx, 48, SEG_Z - 60], [cx, 86, SEG_Z - 10]], oakDark, 1.4, 'timber');
+    strand(g, [[cx, 6, SEG_Z - 58], [cx, 54, SEG_Z - 10]], iron, 1.2, 'forged_metal');
+    // Sculpted rear silk rudder vane attached directly to rudder post
+    g.box(cx - 1, 52, SEG_Z - 6, cx + 1, 84, SEG_Z - 2, silkRed, 'silk');
+    g.box(cx - 1, 66, SEG_Z - 6, cx + 1, 69, SEG_Z - 1, brass, 'forged_metal');
   }
 
   options?.inspectGrid?.(g, segName, offset);
@@ -301,19 +331,121 @@ function buildAerostatSegment(segName, options = {}, offset = [0, 0, 0]) {
   return handle;
 }
 
+function buildSilkEnvelope(options = {}) {
+  // Hollow thin-shell Renaissance striped silk gasbag envelope at VS_ENV = 0.15625m (exact 20.0m length)
+  // 20.0m long (dimZ = 128), 6.875m wide (dimX = 44), 6.875m tall (dimY = 44)
+  // Seated directly on the upper suspension spine (y_world = 5.125..5.3125m) to stay well under 220K verts.
+  const VS_ENV = 0.15625;
+  const EX = 44;
+  const EY = 44;
+  const EZ = 128;
+  const g = new VoxelCraftGrid(EX, EY, EZ, {
+    voxelSizeMeters: VS_ENV,
+    materialKeys: ['silk', 'forged_metal', 'timber'],
+  });
+  const silkCreamHex = 0xe6d3b3;
+  const silkCrimsonHex = 0xa6322d;
+  const silkGoldHex = 0xd9a743;
+  const brassHex = 0xdcb452;
+  const oakDarkHex = 0x52341f;
+
+  const ecx = Math.floor(EX / 2); // 22
+  const ecy = 18;                 // belly rests at y = 1 -> world y = 5.125m
+  const ecz = Math.floor(EZ / 2); // 64
+  const rxMax = 19;               // ~2.97m radius (~5.94m beam)
+  const ryMax = 16;               // 2.50m vertical radius (5.0m envelope height)
+  const rzMax = 59;               // ~9.22m half-length (18.44m silk hull + nose/tail caps)
+
+  function profileRadius(z) {
+    const t = (z - ecz) / rzMax;
+    if (t < -1 || t > 1) return 0;
+    // Graceful fuller forward, slightly tapered aft Renaissance dirigible profile
+    const asym = t > 0 ? 1 - 0.16 * t * t : 1 + 0.04 * (1 - t * t);
+    return Math.sqrt(Math.max(0, 1 - t * t)) * asym;
+  }
+
+  for (let z = ecz - rzMax; z <= ecz + rzMax; z++) {
+    const p = profileRadius(z);
+    if (p <= 0.02) continue;
+    const rx = Math.max(1.5, rxMax * p);
+    const ry = Math.max(1.5, ryMax * p);
+    const isHoop = z % 19 === 0;
+    for (let y = Math.floor(ecy - ry - 1); y <= Math.ceil(ecy + ry + 1); y++) {
+      const dy = (y - ecy) / ry;
+      if (dy * dy > 1.04) continue;
+      for (let x = Math.floor(ecx - rx - 1); x <= Math.ceil(ecx + rx + 1); x++) {
+        const dx = (x - ecx) / rx;
+        const d2 = dx * dx + dy * dy;
+        // Crisp 1-voxel hollow thin-shell band (outer skin only, hollow interior)
+        if (d2 >= 0.80 && d2 <= 1.01) {
+          const ang = Math.atan2(dy, dx);
+          const goreFloat = ((ang + Math.PI) / (2 * Math.PI)) * 12;
+          const goreIdx = Math.floor(goreFloat) % 12;
+          const nearSeam = Math.abs(goreFloat - Math.round(goreFloat)) < 0.08;
+          const isEquator = Math.abs(dy) < 0.08;
+          if (isHoop || isEquator) {
+            g.set(x, y, z, brassHex, 'forged_metal');
+          } else if (nearSeam) {
+            g.set(x, y, z, silkGoldHex, 'silk');
+          } else if (goreIdx % 2 === 0) {
+            g.set(x, y, z, silkCrimsonHex, 'silk');
+          } else {
+            g.set(x, y, z, silkCreamHex, 'silk');
+          }
+        }
+      }
+    }
+    // Reinforced oak/brass ventral belly keel rail tying gasbag firmly down onto upper truss spine
+    const bellyY = Math.round(ecy - ry);
+    g.box(ecx - 1, Math.max(1, bellyY - 1), z, ecx + 1, bellyY + 1, z, oakDarkHex, 'timber');
+  }
+
+  // Forward brass nose mooring cone, finial spire & downward clamp post joining truss nose collar
+  g.box(ecx - 2, ecy - 2, 2, ecx + 2, ecy + 2, 6, brassHex, 'forged_metal');
+  g.box(ecx - 1, ecy - 1, 0, ecx + 1, ecy + 1, 2, silkGoldHex, 'silk');
+  g.box(ecx - 1, 1, 3, ecx + 1, ecy - 2, 5, brassHex, 'forged_metal');
+  // Aft brass tail cap, dorsal crest rail & downward clamp post joining aft rudder post
+  g.box(ecx - 2, ecy - 2, EZ - 6, ecx + 2, ecy + 2, EZ - 2, brassHex, 'forged_metal');
+  g.box(ecx - 1, 1, EZ - 7, ecx + 1, ecy - 2, EZ - 5, oakDarkHex, 'timber');
+  g.box(ecx - 1, ecy + ryMax, ecz - 28, ecx + 1, ecy + ryMax + 1, ecz + 32, brassHex, 'forged_metal');
+
+  // Cruciform striped silk stern stabilizer fins (dorsal + port/starboard)
+  for (let dz = 0; dz < 22; dz++) {
+    const z = ecz + 34 + dz;
+    const p = profileRadius(z);
+    const finH = Math.round(8 * (dz / 22) + 2);
+    const baseTop = Math.round(ecy + ryMax * p) - 1;
+    // Dorsal fin
+    g.box(ecx, baseTop, z, ecx, Math.min(EY - 2, baseTop + finH), z, dz % 5 < 2 ? silkGoldHex : silkCrimsonHex, 'silk');
+    // Port & starboard horizontal stabilizer fins
+    const baseSide = Math.round(rxMax * p) - 1;
+    const finW = Math.round(6 * (dz / 22) + 2);
+    g.box(Math.max(1, ecx - baseSide - finW), ecy, z, ecx - baseSide, ecy, z, dz % 5 < 2 ? silkGoldHex : silkCrimsonHex, 'silk');
+    g.box(ecx + baseSide, ecy, z, Math.min(EX - 2, ecx + baseSide + finW), ecy, z, dz % 5 < 2 ? silkGoldHex : silkCrimsonHex, 'silk');
+  }
+  // Brass fin trailing edge trim
+  g.box(ecx, ecy + 8, ecz + 54, ecx, EY - 2, ecz + 56, brassHex, 'forged_metal');
+
+  options?.inspectGrid?.(g, 'envelope', [0, 5.125, 0]);
+  return buildCraftAssetHandle(`${entryId}_envelope`, g, {
+    materialKey: 'silk',
+    groundOffsetY: 0,
+    lodLevel: options.lodLevel ?? 0,
+  });
+}
+
 function __origBuildW13(idOrCtx = {}, maybeCtx = {}) {
   const options = idOrCtx && typeof idOrCtx === 'object' ? idOrCtx : (maybeCtx && typeof maybeCtx === 'object' ? maybeCtx : {});
   const segDepthM = SEG_Z * VS; // 10.0m
   const foreHandle = buildAerostatSegment('fore', options, [0, 0, -segDepthM * 0.5]);
   const aftHandle = buildAerostatSegment('aft', options, [0, 0, segDepthM * 0.5]);
+  const envHandle = buildSilkEnvelope(options);
 
   const halfLenM = segDepthM;   // 10.0m -> total 20.0m
-  const halfWidthM = (SEG_X * VS) * 0.5;
-  const maxHeightM = SEG_Y * VS;
-
   const placedSegments = [
     { name: 'fore', position: [0, 0, -segDepthM * 0.5], handle: foreHandle },
     { name: 'aft', position: [0, 0, segDepthM * 0.5], handle: aftHandle },
+    { name: 'envelope', position: [0, 5.125, 0], handle: envHandle },
   ];
 
   const children = [];
@@ -346,9 +478,18 @@ function __origBuildW13(idOrCtx = {}, maybeCtx = {}) {
     solidVoxels += st.solidVoxels || 0;
   }
 
+  const envBounds = envHandle.bounds || { min: { x: -3.2, y: 0, z: -10 }, max: { x: 3.2, y: 6.8, z: 10 } };
   const bounds = {
-    min: { x: -halfWidthM, y: 0, z: -halfLenM },
-    max: { x: halfWidthM, y: maxHeightM, z: halfLenM },
+    min: {
+      x: +Math.min(-((SEG_X * VS) * 0.5), envBounds.min.x).toFixed(4),
+      y: 0,
+      z: +Math.min(-halfLenM, envBounds.min.z).toFixed(4),
+    },
+    max: {
+      x: +Math.max((SEG_X * VS) * 0.5, envBounds.max.x).toFixed(4),
+      y: +Math.max(SEG_Y * VS, 5.125 + envBounds.max.y).toFixed(4),
+      z: +Math.max(halfLenM, envBounds.max.z).toFixed(4),
+    },
   };
 
   const stats = {

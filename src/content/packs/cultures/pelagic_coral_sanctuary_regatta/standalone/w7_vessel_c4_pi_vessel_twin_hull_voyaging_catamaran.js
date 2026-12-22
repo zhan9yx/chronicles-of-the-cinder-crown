@@ -34,9 +34,12 @@ function makeGrid(sx, sy, sz) {
 }
 
 function buildBow(options) {
-  // 5.5m long (z: 88 vox), 5.5m wide (x: 88 vox), 3.75m tall (y: 60 vox)
-  const g = makeGrid(88, 60, 88);
+  // 5.5m long (z: 88 vox), 5.5m wide (x: 88 vox), 7.5m tall (y: 120 vox to carry bowsprit, forestay & jib spars)
+  const g = makeGrid(88, 120, 88);
   const hull = paint('timber', P.hullMain);
+  const darkWood = paint('timber', P.hullDark);
+  const brass = paint('metal', P.brassTrim);
+  const rope = paint('timber', 0x5c4632);
 
   for (const hcx of [16, 72]) {
     for (let z = 0; z < 88; z++) {
@@ -53,7 +56,36 @@ function buildBow(options) {
     }
   }
   // Forward cross-aka bridge beam
-  g.box(16, 16, 62, 72, 20, 74, P.hullDark, 'timber');
+  g.box(16, 16, 62, 72, 20, 74, darkWood, 'timber');
+  // Timber deck knees anchoring bowsprit base into bridge beam and inner hulls
+  g.box(38, 16, 62, 50, 22, 87, darkWood, 'timber');
+  g.box(40, 20, 70, 48, 25, 87, hull, 'timber');
+
+  // Timber bowsprit extending forward from cross-aka bridge beam past both bows to z = 2 (z_world = -9.38m)
+  strand(g, [[44, 20, 86], [44, 30, 4]], darkWood, 2.0, 'timber');
+  g.box(41, 28, 2, 47, 33, 8, brass, 'brass'); // bowsprit tip stay collar
+  g.box(41, 22, 46, 47, 27, 50, brass, 'brass'); // mid lashing band
+  // Lateral whisker stays / knees bracing bowsprit cleanly onto twin hulls
+  strand(g, [[22, 22, 34], [44, 27, 24]], darkWood, 1.3, 'timber');
+  strand(g, [[66, 22, 34], [44, 27, 24]], darkWood, 1.3, 'timber');
+  strand(g, [[20, 21, 66], [44, 24, 56]], darkWood, 1.2, 'timber');
+  strand(g, [[68, 21, 66], [44, 24, 56]], darkWood, 1.2, 'timber');
+  // Forward dolphin-striker stay from bowsprit down to cross-aka bridge
+  strand(g, [[44, 28, 16], [44, 17, 64]], rope, 0.9, 'timber');
+
+  // Taut diagonal forestay rising from bowsprit tip [44,30,6] to bow/mid seam [44,114,87] (continues to masthead)
+  strand(g, [[44, 30, 6], [44, 114, 87]], rope, 1.1, 'timber');
+  // Raked jib spar / luff stay anchored directly onto bowsprit supporting fore_jib_sail ([0, 4.4, -5.8])
+  // fore_jib_sail rotated [0.18,0,0] spans y_vox = 49 (z=55) to y_vox = 96 (z=64) across x = 25..63
+  strand(g, [[44, 24, 48], [44, 49, 55]], darkWood, 1.3, 'timber');
+  strand(g, [[44, 49, 55], [44, 96, 64]], darkWood, 1.2, 'timber');
+  // Upper jib yard & lower jib boom anchoring top and bottom edges of maroon fore_jib_sail
+  g.box(24, 95, 62, 64, 98, 66, darkWood, 'timber');
+  g.box(24, 48, 53, 64, 51, 57, darkWood, 'timber');
+  g.box(41, 94, 61, 47, 99, 67, brass, 'brass');
+  g.box(41, 47, 52, 47, 52, 58, brass, 'brass');
+  // Upper halyard lashing connecting jib head straight into main diagonal forestay
+  strand(g, [[44, 96, 64], [44, 96, 70]], rope, 1.0, 'timber');
 
   options.inspectGrid?.(g, 'bow');
   return buildCraftAssetHandle(`${entryId}_bow`, g, { lodLevel: options.lodLevel ?? 0, pivotOrigin: 'feet_bottom_center' });
@@ -91,6 +123,10 @@ function buildMid(options) {
   // Central voyaging mast rising to y = 140 (8.75m)
   g.box(cx - 3, 16, 20, cx + 3, 140, 26, P.hullDark, 'timber');
   g.box(cx - 4, 132, 19, cx + 4, 140, 27, brass, 'brass');
+  // Continuation of diagonal forestay from bow/mid seam [44, 114, 0] right into masthead brass collar
+  strand(g, [[cx, 114, 0], [cx, 136, 22]], paint('timber', 0x5c4632), 1.1, 'timber');
+  // Timber bowsprit heel scarf joint tying mid cross-deck smoothly into bow segment
+  g.box(cx - 6, 16, 0, cx + 6, 22, 24, P.hullDark, 'timber');
   // Aft cargo crate on deck
   g.box(cx - 10, 16, 98, cx + 10, 26, 112, P.hullDark, 'timber');
   g.box(cx - 10, 25, 98, cx + 10, 27, 112, brass, 'brass');

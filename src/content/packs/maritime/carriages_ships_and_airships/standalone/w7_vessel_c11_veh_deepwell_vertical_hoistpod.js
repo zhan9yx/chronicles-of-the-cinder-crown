@@ -36,32 +36,49 @@ function makeGrid(sx, sy, sz) {
 }
 
 function buildBow(options) {
-  // Fore stabilizer guide boom: 4.0m long (z: 64 vox), 3.0m wide (x: 48 vox), 3.5m tall (y: 56 vox)
-  const g = makeGrid(48, 56, 64);
-  const cx = 24;
+  // Fore stabilizer guide boom: 4.5m long (z: 72 vox), 3.5m wide (x: 56 vox), 3.75m tall (y: 60 vox)
+  // Spans z = -6.50..-2.00m at offset [0, 0, -4.25], meeting mid cabin flush with zero air gap.
+  const g = makeGrid(56, 60, 72);
+  const cx = 28;
   const iron = paint('metal', P.metalDark);
   const timber = paint('timber', P.woodDark);
   const brass = paint('metal', P.metalAccent);
 
-  // Truss boom rails converging to forward guide shoe
-  strand(g, [[cx - 18, 12, 62], [cx - 4, 20, 4]], iron, 1.8, 'iron');
-  strand(g, [[cx + 18, 12, 62], [cx + 4, 20, 4]], iron, 1.8, 'iron');
-  strand(g, [[cx - 16, 44, 62], [cx - 4, 26, 4]], timber, 1.5, 'timber');
-  strand(g, [[cx + 16, 44, 62], [cx + 4, 26, 4]], timber, 1.5, 'timber');
+  // Inner steel coupling yoke bolted flush against mid cabin buffer base & corner stanchions (z = 66..71)
+  g.box(cx - 26, 0, 66, cx + 26, 4, 71, iron, 'iron');
+  g.box(cx - 24, 4, 67, cx - 20, 50, 71, iron, 'iron');
+  g.box(cx + 20, 4, 67, cx + 24, 50, 71, iron, 'iron');
+  g.box(cx - 26, 48, 66, cx + 26, 52, 71, iron, 'iron');
+  // Grounded forward skid/shoe tie under cross brace so bow shares y = 0 datum with mid
+  g.box(cx - 18, 0, 34, cx + 18, 4, 42, iron, 'iron');
+  g.box(cx - 16, 4, 36, cx - 12, 12, 40, iron, 'iron');
+  g.box(cx + 12, 4, 36, cx + 16, 12, 40, iron, 'iron');
+
+  // Truss boom rails converging continuously from coupling yoke corner posts to forward guide shoe
+  strand(g, [[cx - 22, 4, 70], [cx - 4, 20, 4]], iron, 1.8, 'iron');
+  strand(g, [[cx + 22, 4, 70], [cx + 4, 20, 4]], iron, 1.8, 'iron');
+  strand(g, [[cx - 22, 48, 70], [cx - 4, 28, 4]], timber, 1.6, 'timber');
+  strand(g, [[cx + 22, 48, 70], [cx + 4, 28, 4]], timber, 1.6, 'timber');
+  // Secondary diagonal mid-tension struts
+  strand(g, [[cx - 22, 26, 70], [cx - 14, 13, 38]], iron, 1.2, 'iron');
+  strand(g, [[cx + 22, 26, 70], [cx + 14, 13, 38]], iron, 1.2, 'iron');
   // Forward bumper guide wheel & brass hub
-  g.box(cx - 8, 16, 0, cx + 8, 30, 8, iron, 'iron');
-  g.box(cx - 10, 20, 2, cx + 10, 26, 6, brass, 'brass');
+  g.box(cx - 8, 16, 0, cx + 8, 32, 8, iron, 'iron');
+  g.box(cx - 10, 20, 2, cx + 10, 28, 6, brass, 'brass');
+  g.box(cx - 2, 32, 2, cx + 2, 36, 6, brass, 'brass');
   // Cross brace timber plank
-  g.box(cx - 16, 12, 34, cx + 16, 15, 42, timber, 'timber');
+  g.box(cx - 18, 12, 34, cx + 18, 15, 42, timber, 'timber');
+  g.box(cx - 12, 36, 36, cx + 12, 39, 40, iron, 'iron');
 
   options.inspectGrid?.(g, 'bow');
   return buildCraftAssetHandle(`${entryId}_bow`, g, { lodLevel: options.lodLevel ?? 0, pivotOrigin: 'feet_bottom_center' });
 }
 
 function buildMid(options) {
-  // Central octagonal ironbound hoist cabin: 5.0m long (z: 80 vox), 4.25m wide (x: 68 vox), 5.0m tall (y: 80 vox)
-  const g = makeGrid(68, 80, 80);
-  const cx = 34;
+  // Central octagonal ironbound hoist cabin with steel outrigger drogue davits & pennant staff
+  // 5.0m long (z: 80 vox), 4.75m wide (x: 76 vox to reach x = +-2.2m drogue anchors), 5.125m tall (y: 82 vox)
+  const g = makeGrid(76, 82, 80);
+  const cx = 38;
   const cz = 40;
   const timber = paint('timber', P.woodMid);
   const darkTimber = paint('timber', P.woodDark);
@@ -73,9 +90,14 @@ function buildMid(options) {
   g.box(cx - 26, 4, cz - 30, cx + 26, 7, cz + 30, darkTimber, 'timber');
   // Walkable oak cabin floor at y = 8 (0.50m)
   g.box(cx - 24, 7, cz - 28, cx + 24, 8, cz + 28, timber, 'timber');
-  // Ironbound corner stanchions (headroom floor y=8 -> ceiling y=48 => 2.50m >= 2.2m)
-  for (const [sx, sz] of [[-24, -28], [22, -28], [-24, 24], [22, 24]]) {
-    g.box(cx + sx, 8, cz + sz, cx + sx + 4, 52, cz + sz + 4, iron, 'iron');
+  // Symmetrical ironbound corner stanchions (headroom floor y=8 -> ceiling y=48 => 2.50m >= 2.2m)
+  for (const [sx0, sx1, sz0, sz1] of [
+    [-24, -20, -28, -24],
+    [20, 24, -28, -24],
+    [-24, -20, 24, 28],
+    [20, 24, 24, 28],
+  ]) {
+    g.box(cx + sx0, 8, cz + sz0, cx + sx1, 52, cz + sz1, iron, 'iron');
   }
   // Low protective wainscot rails on fore/aft ends & open side doors
   g.box(cx - 24, 8, cz - 28, cx + 24, 24, cz - 25, darkTimber, 'timber');
@@ -89,6 +111,35 @@ function buildMid(options) {
   // Overhead biting gear-crown assembly
   g.box(cx - 18, 66, cz - 14, cx + 18, 72, cz + 14, brass, 'brass');
   g.box(cx - 12, 72, cz - 10, cx + 12, 78, cz + 10, P.trimGold, 'brass');
+
+  // Brass rear signal-pennant staff & stay extending to crown_signal_pennant at [0, 4.9, 1.6] (cz + 26, y = 78)
+  g.box(cx - 1, 74, cz + 10, cx + 1, 76, cz + 27, brass, 'brass');
+  g.box(cx - 1, 71, cz + 25, cx + 1, 81, cz + 27, brass, 'brass');
+  strand(g, [[cx, 56, cz + 26], [cx, 75, cz + 26]], iron, 0.9, 'iron');
+
+  // Port & starboard steel outrigger davit/bracket arms reaching exact drogue anchors at x = +-2.2m (+-35 vox)
+  for (const side of [-1, 1]) {
+    const xInner = cx + side * 24;
+    const xOuter = cx + side * 35;
+    const x0 = Math.min(xInner, xOuter);
+    const x1 = Math.max(xInner, xOuter);
+    // Longitudinal spreader rail holding top_edge of stabilizer drogue at y = 54..55 (~3.4m)
+    g.box(cx + side * 34 - 1, 53, cz - 19, cx + side * 34 + 1, 55, cz + 19, iron, 'iron');
+    g.box(cx + side * 34 - 1, 53, cz - 20, cx + side * 34 + 1, 55, cz - 18, brass, 'brass');
+    g.box(cx + side * 34 - 1, 53, cz + 18, cx + side * 34 + 1, 55, cz + 20, brass, 'brass');
+    // Three upper horizontal steel davit arms from cabin roof/cornice out to spreader rail
+    for (const dz of [-16, 0, 16]) {
+      g.box(x0, 52, cz + dz - 1, x1, 55, cz + dz + 1, iron, 'iron');
+    }
+    // Lower mid-cage guide bracket arms stabilizing drogue center at y = 25..27 (~1.65m)
+    for (const dz of [-16, 16]) {
+      strand(g, [[cx + side * 22, 34, cz + dz], [cx + side * 35, 53, cz + dz]], iron, 1.0, 'iron');
+    }
+    g.box(x0, 25, cz - 2, x1, 27, cz + 2, iron, 'iron');
+    g.box(cx + side * 34 - 1, 24, cz - 3, cx + side * 34 + 1, 28, cz + 3, brass, 'brass');
+    strand(g, [[cx + side * 25, 4, cz], [cx + side * 35, 25, cz]], iron, 1.0, 'iron');
+  }
+
   // Interior hoist brake lever console
   g.box(cx - 18, 8, cz - 6, cx - 12, 24, cz + 6, iron, 'iron');
   g.box(cx - 16, 24, cz - 2, cx - 14, 30, cz + 2, P.trimGold, 'brass');
@@ -98,21 +149,36 @@ function buildMid(options) {
 }
 
 function buildStern(options) {
-  // Aft stabilizer guide boom: 4.0m long (z: 64 vox), 3.0m wide (x: 48 vox), 3.5m tall (y: 56 vox)
-  const g = makeGrid(48, 56, 64);
-  const cx = 24;
+  // Aft stabilizer guide boom: 4.5m long (z: 72 vox), 3.5m wide (x: 56 vox), 3.75m tall (y: 60 vox)
+  // Spans z = +2.00..+6.50m at offset [0, 0, +4.25], meeting mid cabin flush with zero air gap.
+  const g = makeGrid(56, 60, 72);
+  const cx = 28;
   const iron = paint('metal', P.metalDark);
   const timber = paint('timber', P.woodDark);
   const brass = paint('metal', P.metalAccent);
 
-  strand(g, [[cx - 18, 12, 2], [cx - 4, 20, 60]], iron, 1.8, 'iron');
-  strand(g, [[cx + 18, 12, 2], [cx + 4, 20, 60]], iron, 1.8, 'iron');
-  strand(g, [[cx - 16, 44, 2], [cx - 4, 26, 60]], timber, 1.5, 'timber');
-  strand(g, [[cx + 16, 44, 2], [cx + 4, 26, 60]], timber, 1.5, 'timber');
+  // Inner steel coupling yoke bolted flush against mid cabin buffer base & corner stanchions (z = 0..5)
+  g.box(cx - 26, 0, 0, cx + 26, 4, 5, iron, 'iron');
+  g.box(cx - 24, 4, 0, cx - 20, 50, 4, iron, 'iron');
+  g.box(cx + 20, 4, 0, cx + 24, 50, 4, iron, 'iron');
+  g.box(cx - 26, 48, 0, cx + 26, 52, 5, iron, 'iron');
+  // Grounded aft skid/shoe tie under cross brace so stern shares y = 0 datum with mid
+  g.box(cx - 18, 0, 30, cx + 18, 4, 38, iron, 'iron');
+  g.box(cx - 16, 4, 32, cx - 12, 12, 36, iron, 'iron');
+  g.box(cx + 12, 4, 32, cx + 16, 12, 36, iron, 'iron');
+
+  strand(g, [[cx - 22, 4, 1], [cx - 4, 20, 67]], iron, 1.8, 'iron');
+  strand(g, [[cx + 22, 4, 1], [cx + 4, 20, 67]], iron, 1.8, 'iron');
+  strand(g, [[cx - 22, 48, 1], [cx - 4, 28, 67]], timber, 1.6, 'timber');
+  strand(g, [[cx + 22, 48, 1], [cx + 4, 28, 67]], timber, 1.6, 'timber');
+  strand(g, [[cx - 22, 26, 1], [cx - 14, 13, 34]], iron, 1.2, 'iron');
+  strand(g, [[cx + 22, 26, 1], [cx + 14, 13, 34]], iron, 1.2, 'iron');
   // Aft counterweight bumper shoe
-  g.box(cx - 8, 16, 56, cx + 8, 30, 63, iron, 'iron');
-  g.box(cx - 10, 20, 58, cx + 10, 26, 62, brass, 'brass');
-  g.box(cx - 16, 12, 22, cx + 16, 15, 30, timber, 'timber');
+  g.box(cx - 8, 16, 63, cx + 8, 32, 71, iron, 'iron');
+  g.box(cx - 10, 20, 65, cx + 10, 28, 69, brass, 'brass');
+  g.box(cx - 2, 32, 65, cx + 2, 36, 69, brass, 'brass');
+  g.box(cx - 18, 12, 30, cx + 18, 15, 38, timber, 'timber');
+  g.box(cx - 12, 36, 32, cx + 12, 39, 36, iron, 'iron');
 
   options.inspectGrid?.(g, 'stern');
   return buildCraftAssetHandle(`${entryId}_stern`, g, { lodLevel: options.lodLevel ?? 0, pivotOrigin: 'feet_bottom_center' });
@@ -346,9 +412,9 @@ function __origBuildW13(idOrOpts = {}, maybeCtx) {
   const mid = buildMid(options);
   const stern = buildStern(options);
   const handle = combineParts([
-    { handle: bow, offset: [0, 0, -4.5] },
+    { handle: bow, offset: [0, 0, -4.25] },
     { handle: mid, offset: [0, 0, 0.0] },
-    { handle: stern, offset: [0, 0, 4.5] },
+    { handle: stern, offset: [0, 0, 4.25] },
   ]);
   handle.spec = spec;
   handle.roomKit = roomKit;

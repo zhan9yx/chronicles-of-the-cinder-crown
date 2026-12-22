@@ -8,7 +8,7 @@
  */
 
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../../core/VoxelCraftKernel.js';
-import { paint } from '../../../../../core/VoxelV3SurfaceCraft.js';
+import { paint, strand } from '../../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c11_veh_highalt_sounding_aerostat';
 
@@ -252,14 +252,17 @@ export const roomKit = Object.freeze({
 });
 
 function buildAerostatSegment(segName, options = {}, offset = [0, 0, 0]) {
-  const g = new VoxelCraftGrid(SEG_X, SEG_Y, SEG_Z, { voxelSizeMeters: VS });
+  const g = new VoxelCraftGrid(SEG_X, SEG_Y, SEG_Z, {
+    voxelSizeMeters: VS,
+    materialKeys: ['timber', 'iron', 'brass', 'fabric', 'silk'],
+  });
   const oakDark = paint('timber', 0x4b311f);
   const spruce = paint('timber', 0x9c7a4d);
   const iron = paint('metal', 0x3b424a);
   const brass = paint('metal', 0xd6ae4c);
   const cx = Math.floor(SEG_X * 0.5);
 
-  // Rigid overhead truss keel spine spanning full 18.0m (no blocky gas balloon voxels!)
+  // Rigid overhead truss keel spine spanning full 18.0m
   g.box(cx - 2, 74, 0, cx + 2, 78, SEG_Z - 1, iron, 'iron');
   g.box(cx - 3, 78, 0, cx + 3, 81, SEG_Z - 1, brass, 'brass');
 
@@ -271,11 +274,13 @@ function buildAerostatSegment(segName, options = {}, offset = [0, 0, 0]) {
   g.box(cx + 21, 10, gStart, cx + 24, 46, gEnd, spruce, 'timber'); // stbd wall
   g.box(cx - 24, 46, gStart, cx + 24, 49, gEnd, oakDark, 'timber'); // gondola roof deck
 
-  // Vertical brass/iron ribs connecting gondola roof to overhead keel spine
+  // Vertical & diagonal brass/iron ribs connecting gondola roof solidly to overhead keel spine
   for (let rz = gStart + 12; rz <= gEnd - 8; rz += 24) {
     g.box(cx - 22, 48, rz, cx - 20, 74, rz + 2, iron, 'iron');
     g.box(cx + 20, 48, rz, cx + 22, 74, rz + 2, iron, 'iron');
     g.box(cx - 22, 72, rz, cx + 22, 75, rz + 2, brass, 'brass');
+    strand(g, [[cx - 21, 48, rz + 1], [cx - 2, 76, rz + 1]], iron, 1.0, 'iron');
+    strand(g, [[cx + 21, 48, rz + 1], [cx + 2, 76, rz + 1]], iron, 1.0, 'iron');
   }
 
   // Grounded landing skids (y = 0..6)
@@ -283,21 +288,118 @@ function buildAerostatSegment(segName, options = {}, offset = [0, 0, 0]) {
   g.box(cx + 16, 0, gStart + 6, cx + 20, 6, gEnd - 6, oakDark, 'timber');
 
   if (segName === 'fore') {
-    // Nose cone collar at z = 0..16 & front cabin bulkhead
+    // Nose cone collar at z = 0..10 & diagonal bracing back to front cabin bulkhead
     g.box(cx - 6, 70, 0, cx + 6, 86, 10, brass, 'brass');
     g.box(cx - 24, 10, gStart, cx + 24, 46, gStart + 3, oakDark, 'timber');
+    strand(g, [[cx, 44, gStart + 2], [cx, 76, 12]], iron, 1.4, 'iron');
     // Helm pedestal & brass binnacle
     g.box(cx - 4, 11, gStart + 14, cx + 4, 24, gStart + 20, brass, 'brass');
   } else {
-    // Rear cabin bulkhead, sounding winch & tail rudder post at z = 128..143
+    // Rear cabin bulkhead, sounding winch & tail rudder post braced into cabin frame
     g.box(cx - 24, 10, gEnd - 3, cx + 24, 46, gEnd, oakDark, 'timber');
     g.box(cx - 6, 11, 28, cx + 6, 22, 40, iron, 'iron');
     g.box(cx - 8, 15, 32, cx + 8, 20, 36, brass, 'brass');
     g.box(cx - 4, 62, 132, cx + 4, 92, 143, brass, 'brass');
+    strand(g, [[cx, 44, gEnd - 2], [cx, 74, 134]], iron, 1.4, 'iron');
+    strand(g, [[cx, 12, gEnd - 2], [cx, 64, 134]], iron, 1.2, 'iron');
   }
 
   options?.inspectGrid?.(g, segName, offset);
   return buildCraftAssetHandle(`${entryId}_${segName}`, g, { lodLevel: options.lodLevel ?? 0 });
+}
+
+function buildSoundingEnvelope(options = {}) {
+  // Hollow thin-shell high-altitude ivory/parchment & brass ribbed sounding balloon envelope (VS = 0.125m)
+  // 18.0m long (dimZ = 144), 6.25m wide (dimX = 50), 6.0m tall (dimY = 48).
+  // Ventral keel locks flush onto overhead truss spine at y_world = 4.6875m.
+  const VS_ENV = 0.125;
+  const EX = 52;
+  const EY = 52;
+  const EZ = 144;
+  const g = new VoxelCraftGrid(EX, EY, EZ, {
+    voxelSizeMeters: VS_ENV,
+    materialKeys: ['fabric', 'brass', 'iron', 'timber'],
+  });
+  const ivory = paint('silk', 0xd9d2c0);
+  const parchment = paint('silk', 0xcac0aa);
+  const russet = paint('silk', 0xb85239);
+  const brass = paint('metal', 0xd6ae4c);
+  const iron = paint('metal', 0x3b424a);
+
+  const ecx = Math.floor(EX / 2); // 26
+  const ecy = 22;                 // belly rests at y = 2 -> world y = 4.6875m
+  const ecz = Math.floor(EZ / 2); // 72
+  const rxMax = 21;               // 2.625m radius (5.25m beam)
+  const ryMax = 20;               // 2.5m vertical radius (5.0m hull height)
+  const rzMax = 66;               // 8.25m half-length (16.5m envelope + nose/tail fittings)
+
+  function profileRadius(z) {
+    const t = (z - ecz) / rzMax;
+    if (t < -1 || t > 1) return 0;
+    const asym = t > 0 ? 1 - 0.14 * t * t : 1 + 0.05 * (1 - t * t);
+    return Math.sqrt(Math.max(0, 1 - t * t)) * asym;
+  }
+
+  for (let z = ecz - rzMax; z <= ecz + rzMax; z++) {
+    const p = profileRadius(z);
+    if (p <= 0.02) continue;
+    const rx = Math.max(1.5, rxMax * p);
+    const ry = Math.max(1.5, ryMax * p);
+    const isHoop = z % 18 === 0;
+    const isBand = Math.abs(z - (ecz - 18)) <= 2 || Math.abs(z - (ecz + 18)) <= 2;
+    for (let y = Math.floor(ecy - ry - 1); y <= Math.ceil(ecy + ry + 1); y++) {
+      const dy = (y - ecy) / ry;
+      if (dy * dy > 1.05) continue;
+      for (let x = Math.floor(ecx - rx - 1); x <= Math.ceil(ecx + rx + 1); x++) {
+        const dx = (x - ecx) / rx;
+        const d2 = dx * dx + dy * dy;
+        // Crisp 1-voxel hollow thin-shell band
+        if (d2 >= 0.84 && d2 <= 1.01) {
+          const ang = Math.atan2(dy, dx);
+          const panel = Math.floor(((ang + Math.PI) / (2 * Math.PI)) * 10);
+          const isStrake = Math.abs(dy) < 0.08 || Math.abs(dx) < 0.07;
+          if (isHoop) {
+            g.set(x, y, z, brass(x, y, z), 'brass');
+          } else if (isStrake) {
+            g.set(x, y, z, iron(x, y, z), 'iron');
+          } else if (isBand) {
+            g.set(x, y, z, russet(x, y, z), 'fabric');
+          } else {
+            g.set(x, y, z, (panel % 2 === 0 ? ivory : parchment)(x, y, z), 'fabric');
+          }
+        }
+      }
+    }
+    // Ventral brass/iron cradle keel seated onto truss spine
+    const bellyY = Math.round(ecy - ry);
+    g.box(ecx - 1, Math.max(1, bellyY - 1), z, ecx + 1, bellyY + 1, z, iron, 'iron');
+  }
+
+  // Forward brass sounding nose cone, anemometer probe & downward clamp post joining truss nose collar
+  g.box(ecx - 3, ecy - 3, 2, ecx + 3, ecy + 3, 8, brass, 'brass');
+  g.box(ecx - 1, ecy - 1, 0, ecx + 1, ecy + 1, 2, iron, 'iron');
+  g.box(ecx - 1, 1, 4, ecx + 1, ecy - 2, 7, brass, 'brass');
+  // Aft brass cap, dorsal sensor ridge & downward clamp post joining aft rudder collar
+  g.box(ecx - 3, ecy - 3, EZ - 8, ecx + 3, ecy + 3, EZ - 2, brass, 'brass');
+  g.box(ecx - 1, 1, EZ - 9, ecx + 1, ecy - 2, EZ - 6, brass, 'brass');
+  g.box(ecx - 1, ecy + ryMax, ecz - 30, ecx + 1, ecy + ryMax + 1, ecz + 34, brass, 'brass');
+
+  // Cruciform terracotta/russet tail vanes matching clothParts metadata
+  for (let dz = 0; dz < 24; dz++) {
+    const z = ecz + 38 + dz;
+    const p = profileRadius(z);
+    const finH = Math.round(9 * (dz / 24) + 2);
+    const baseTop = Math.round(ecy + ryMax * p) - 1;
+    g.box(ecx, baseTop, z, ecx, Math.min(EY - 2, baseTop + finH), z, russet, 'fabric');
+    const baseSide = Math.round(rxMax * p) - 1;
+    const finW = Math.round(7 * (dz / 24) + 2);
+    g.box(Math.max(1, ecx - baseSide - finW), ecy, z, ecx - baseSide, ecy, z, russet, 'fabric');
+    g.box(ecx + baseSide, ecy, z, Math.min(EX - 2, ecx + baseSide + finW), ecy, z, russet, 'fabric');
+  }
+  g.box(ecx, ecy + 9, ecz + 60, ecx, EY - 2, ecz + 62, brass, 'brass');
+
+  options?.inspectGrid?.(g, 'envelope', [0, 4.6875, 0]);
+  return buildCraftAssetHandle(`${entryId}_envelope`, g, { lodLevel: options.lodLevel ?? 0 });
 }
 
 function assembleSegments(specs) {
@@ -313,6 +415,7 @@ function assembleSegments(specs) {
     position: s.localOffset,
     rotation: [0, 0, 0],
     scale: [1, 1, 1],
+    bounds: s.handle.bounds,
     buffers: s.handle.object3D?.buffers || s.handle.buffers || [],
     children: s.handle.object3D?.children || [],
   }));
@@ -375,6 +478,7 @@ function __origBuildW13(idOrCtx = {}, maybeCtx = {}) {
   const specs = [
     { name: 'fore', localOffset: [0, 0, -4.5], handle: buildAerostatSegment('fore', options, [0, 0, -4.5]) },
     { name: 'aft', localOffset: [0, 0, 4.5], handle: buildAerostatSegment('aft', options, [0, 0, 4.5]) },
+    { name: 'envelope', localOffset: [0, 4.6875, 0], handle: buildSoundingEnvelope(options) },
   ];
   const h = assembleSegments(specs);
   h.spec = spec;
