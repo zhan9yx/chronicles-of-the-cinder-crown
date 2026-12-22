@@ -149,13 +149,13 @@ function addMossyBoulder(g, cx, cy, cz, rx, ry, rz, P) {
 }
 
 function addMapleCloudPad(g, cx, cy, cz, rx, ry, rz, P, seed = 0) {
-  // Terraced horizontal autumn maple foliage cloud-pad with scalloped edges and 6-stop color grading
+  // Wave-22A visual polish: lush volumetric multi-tier maple crown (no flat pancake discs)
+  const vry = ry * 1.42;
   const rxi = Math.ceil(rx + 2);
-  const ryi = Math.ceil(ry + 2);
+  const ryi = Math.ceil(vry + 2);
   const rzi = Math.ceil(rz + 2);
   for (let dy = -ryi; dy <= ryi; dy += 1) {
-    // Flatter bottom, softly pillowed sunlit top characteristic of Japanese maple cloud pads
-    const ny = dy < 0 ? dy / (ry * 0.68) : dy / ry;
+    const ny = dy < 0 ? dy / (vry * 0.88) : dy / vry;
     for (let dz = -rzi; dz <= rzi; dz += 1) {
       for (let dx = -rxi; dx <= rxi; dx += 1) {
         const ang = Math.atan2(dz, dx);
@@ -172,7 +172,7 @@ function addMapleCloudPad(g, cx, cy, cz, rx, ry, rz, P, seed = 0) {
           const vy = Math.round(cy + dy);
           const vz = Math.round(cz + dz);
           // Skip sparse outer edge speckles for airy painterly maple foliage fringe
-          if (d2 > 0.86 && ((vx * 7 + vy * 13 + vz * 11) & 3) === 0) continue;
+          if (d2 > 0.90 && (((vx >> 1) * 7 + (vy >> 1) * 13 + (vz >> 1) * 11) & 3) === 0) continue;
 
           // Vertical + sunlit radial gradient: deep burgundy under -> crimson -> scarlet -> burnt orange -> amber tips
           const radial = Math.hypot(nx, nz);
@@ -407,6 +407,14 @@ export function build(options = {}) {
     }
   }
 
+  _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (gr > r + 4 && gr > b + 4) return y <= 10 ? 'moss' : 'foliage';
+    if (r > gr * 1.35 && r > b * 1.25 && r > 30 && y > 14) return 'foliage';
+    if (r > gr + 22 && r > 115) return 'foliage';
+    if (y <= 8 && r < 110 && gr < 105 && b < 95 && Math.abs(r - b) < 28) return 'stone';
+    if (y <= 5 && r < 95 && gr < 80) return 'soil';
+    return 'bark';
+  });
   return finish(ITEM_ID, g, options, {
     spec,
     facadePlan,
@@ -448,3 +456,42 @@ export const windSwaySpec = Object.freeze({
   gustResponse: 0.85,
   phaseSeed: 948,
 });
+
+
+function _w22aRetagMatte(g, classify) {
+  const matteIdx = g.materialKeys.indexOf('matte_voxel');
+  if (matteIdx === -1) return;
+  const matteId = matteIdx + 1;
+  const oldKeys = g.materialKeys;
+  const newKeys = [];
+  const newIndex = new Map();
+  const getNewId = (key) => {
+    let id = newIndex.get(key);
+    if (!id) {
+      newKeys.push(key);
+      id = newKeys.length;
+      newIndex.set(key, id);
+    }
+    return id;
+  };
+  const { _strideY, _strideZ, cells } = g;
+  for (let idx = 0; idx < cells.length; idx += 1) {
+    const v = cells[idx];
+    if (v === 0) continue;
+    const oldId = (v >>> 24) & 0xff;
+    const rgb = v & 0xffffff;
+    let key;
+    if (oldId === matteId) {
+      const y = (idx / _strideY) | 0;
+      const rem = idx - y * _strideY;
+      const z = (rem / _strideZ) | 0;
+      const x = rem - z * _strideZ;
+      key = classify(x, y, z, (rgb >>> 16) & 255, (rgb >>> 8) & 255, rgb & 255);
+    } else {
+      key = oldKeys[oldId - 1] || 'stone';
+    }
+    cells[idx] = ((getNewId(key) << 24) | rgb) >>> 0;
+  }
+  g.materialKeys = newKeys.length > 0 ? newKeys : ['stone'];
+  g._matIndexByKey = new Map(g.materialKeys.map((k, i) => [k, i + 1]));
+}

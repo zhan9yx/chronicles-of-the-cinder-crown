@@ -7,7 +7,7 @@
  * (`pack_c2_relics_artifacts_curios`):
  * - Two-tier stepped molded walnut display plinth grounded strictly flush at
  *   y = 0 across both LOD0 and LOD1, topped with a quilted indigo-violet velvet
- *   cradle (`matte_voxel`) and fronted with a riveted veinsilver guildmaster
+ *   cradle (`cloth_velvet`) and fronted with a riveted veinsilver guildmaster
  *   memorial plaque (`metallic_forged`).
  * - Upright turned walnut-and-mithril handle with a pierced pommel eye
  *   (`g.clear()`) supporting a three-tier stepped octagonal veinsilver loupe
@@ -101,7 +101,7 @@ function inBounds(x, y, z) {
 /**
  * 1. Builds the two-tier stepped molded walnut display pedestal grounded
  * strictly flush at gy = 0..5 across both LOD0 and LOD1, riveted veinsilver
- * plaque, quilted indigo-violet velvet cradle (`matte_voxel`), and twin
+ * plaque, quilted indigo-violet velvet cradle (`cloth_velvet`), and twin
  * mithril display forks supporting the loupe upright.
  */
 function buildWalnutStandAndVelvet(g, pal) {
@@ -124,7 +124,7 @@ function buildWalnutStandAndVelvet(g, pal) {
           if (y === 0) col = pal.walnutDark;
           else if (isRim && y === tier.y1) col = pal.walnutLight;
           else col = grain <= 4 ? pal.walnutDark : (grain >= 14 ? pal.walnutLight : pal.walnutMid);
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'wood_walnut');
         }
       }
     }
@@ -161,7 +161,7 @@ function buildWalnutStandAndVelvet(g, pal) {
         const col = isTuft
           ? pal.velvetDark
           : (y === 8 ? pal.velvetViolet : pal.velvetIndigo);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'cloth_velvet');
       }
     }
   }
@@ -202,7 +202,7 @@ function buildOctagonalMithrilLoupe(g, pal) {
         if (isRing) {
           g.set(x, y, z, oz > 0 ? pal.mithrilBright : pal.mithrilMid, 'metallic_forged');
         } else {
-          g.set(x, y, z, oz > 0 ? pal.walnutLight : pal.walnutDark, 'matte_voxel');
+          g.set(x, y, z, oz > 0 ? pal.walnutLight : pal.walnutDark, 'wood_walnut');
         }
       }
     }
@@ -401,11 +401,11 @@ export function build(id = ASSET_ID, ctx = {}) {
     rawSet(x, y, z, typeof color === 'function' ? color(x, y, z) : color, mat);
 
   const pal = {
-    // Stepped molded walnut stand & turned handle (matte_voxel)
+    // Stepped molded walnut stand & turned handle (wood_walnut)
     walnutDark: paint('timber', 0x2b1a10),
     walnutMid: paint('timber', 0x4f301e),
     walnutLight: paint('timber', 0x784c30),
-    // Quilted indigo-violet velvet mirror cradle (matte_voxel)
+    // Quilted indigo-violet velvet mirror cradle (cloth_velvet)
     velvetDark: paint('silk', 0x1d1236),
     velvetIndigo: paint('silk', 0x352264),
     velvetViolet: paint('silk', 0x563994),
@@ -504,7 +504,7 @@ export const ASSET_ENTRY = Object.freeze({
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
     sharedMaterialKeys: Object.freeze([
-      'matte_voxel',
+      'wood_walnut', 'cloth_velvet',
       'metallic_forged',
       'translucent_crystal',
       'emissive_glow',

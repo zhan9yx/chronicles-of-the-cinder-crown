@@ -6,7 +6,7 @@
  * Ironthorn Lord-Marshal Unyielding Bastion Black-Iron Tally Seal
  * (铁荆镇北元帅黑铁兵符):
  * - Stepped frost-granite display plinth grounded strictly flush at y = 0
- *   (`matte_voxel`), carved with recessed side grip slots (`g.clear()`), twelve
+ *   (`stone_ashlar`), carved with recessed side grip slots (`g.clear()`), twelve
  *   frost-ridge beacon notches, ancient frost-ward rune channels, and a recessed
  *   dark slate velvet cushion pad cradling the seal.
  * - Heavy black-iron two-part interlocking tiger-wolf bastion tally seal
@@ -168,7 +168,7 @@ function buildFrostGranitePlinth(g, p) {
           } else {
             col = p.graniteDark(x, y, z);
           }
-          setSafe(g, x, y, z, col, 'matte_voxel');
+          setSafe(g, x, y, z, col, 'stone_ashlar');
         }
       }
     }
@@ -245,7 +245,7 @@ function buildFrostGranitePlinth(g, p) {
         8,
         z,
         isBorder ? p.velvetDeep(x, 8, z) : p.velvetMid(x, 8, z),
-        'matte_voxel',
+        'cloth_velvet',
       );
       if (!isBorder && Math.abs(dx) <= 13 && Math.abs(dz) <= 5) {
         const isTuft = (Math.abs(dx) % 4 === 2) && (Math.abs(dz) % 3 === 1);
@@ -255,7 +255,7 @@ function buildFrostGranitePlinth(g, p) {
           9,
           z,
           isTuft ? p.velvetDeep(x, 9, z) : p.velvetPlush(x, 9, z),
-          'matte_voxel',
+          'cloth_velvet',
         );
       }
     }
@@ -506,13 +506,13 @@ export function build(id = ASSET_ID, ctx = {}) {
   const g = grid(GRID_W, GRID_H, GRID_D, VS);
 
   const p = {
-    // Frost-granite stepped display plinth (`matte_voxel`)
+    // Frost-granite stepped display plinth (`stone_ashlar`)
     graniteDark: paint('plaster', 0x38414c),
     graniteMid: paint('plaster', 0x4f5c6b),
     graniteLight: paint('plaster', 0x6b7a8c),
     graniteFrost: paint('plaster', 0x8ea0b2),
 
-    // Dark slate velvet cushion pad (`matte_voxel`)
+    // Dark slate velvet cushion pad (`cloth_velvet`)
     velvetDeep: paint('silk', 0x1b222e),
     velvetMid: paint('silk', 0x263142),
     velvetPlush: paint('silk', 0x334157),
@@ -603,7 +603,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 20000,
     maxDrawCalls: 4,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['stone_ashlar', 'cloth_velvet', 'metallic_forged', 'emissive_glow']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

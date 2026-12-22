@@ -54,6 +54,8 @@ export const windSwaySpec = Object.freeze({
 export function build(id = entryId, ctx = {}) {
   const VS = 0.045;
   const g = grid(72, 42, 54, VS);
+  g.materialKeys = [];
+  g._matIndexByKey.clear();
   const lod1 = (ctx.lodLevel ?? 0) >= 1;
   let _s = 2817392829 >>> 0;
   const rnd = () => { _s = (Math.imul(_s, 1664525) + 1013904223) >>> 0; return _s / 4294967296; };
@@ -123,6 +125,13 @@ export function build(id = entryId, ctx = {}) {
     strand(g, [[fx, 2, fz], [fx + (rnd() - 0.5) * 4, 12, fz + side * 4], [fx + (rnd() - 0.5) * 5, 9, fz + side * 8]], f % 2 === 0 ? mossMid : mossSun, 0.9, 'foliage');
   }
 
+  // Wave-22C: richer layered moss cushions along log crown & flanks
+  const mCount = lod1 ? 8 : 16;
+  for (let mi = 0; mi < mCount; mi++) {
+    const mx = 10 + (mi / mCount) * (g.dimX - 20);
+    const mz = g.dimZ * 0.5 + (rnd() - 0.5) * 8;
+    g.ellipsoid(mx, 7 + rnd() * 4, mz, 3.2 + rnd() * 2.0, 2.0, 2.8 + rnd() * 1.8, mi % 2 === 0 ? mossSun : mossMid, 'moss_tuft');
+  }
   return finish(id, g, ctx);
 }
 

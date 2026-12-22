@@ -67,13 +67,13 @@ export const furnishingMeta = Object.freeze({
 });
 
 const PAL = Object.freeze({
-  // Fractured bluestone plinth tones (matte_voxel)
+  // Fractured bluestone plinth tones (stone_basalt)
   bluestoneDeep: 0x2c3540,
   bluestoneDark: 0x3f4c5c,
   bluestoneMid: 0x566578,
   bluestoneLight: 0x738499,
 
-  // Obsidian monolith body tones (matte_voxel)
+  // Obsidian monolith body tones (stone_obsidian)
   obsidianVoid: 0x13111c,
   obsidianDark: 0x1e1a2b,
   obsidianMid: 0x2d2840,
@@ -103,7 +103,7 @@ function hash3(x, y, z) {
   return ((h ^ (h >> 16)) >>> 0) / 4294967295;
 }
 
-function setMat(g, x, y, z, color, mat = 'matte_voxel') {
+function setMat(g, x, y, z, color, mat = 'stone_basalt') {
   const xi = Math.round(x);
   const yi = Math.round(y);
   const zi = Math.round(z);
@@ -173,7 +173,7 @@ function buildPlinth(g) {
         else if (isEdge && y >= 3) col = n > 0.45 ? PAL.bluestoneLight : PAL.bluestoneMid;
         else col = n > 0.65 ? PAL.bluestoneLight : n < 0.25 ? PAL.bluestoneDark : PAL.bluestoneMid;
 
-        setMat(g, x, y, z, col, 'matte_voxel');
+        setMat(g, x, y, z, col, 'stone_basalt');
       }
     }
   }
@@ -198,7 +198,7 @@ function buildPlinth(g) {
         } else {
           col = n > 0.7 ? PAL.obsidianEdge : n < 0.3 ? PAL.obsidianVoid : PAL.obsidianDark;
         }
-        setMat(g, x, y, z, col, 'matte_voxel');
+        setMat(g, x, y, z, col, 'stone_obsidian');
       }
     }
   }
@@ -219,7 +219,7 @@ function buildPlinth(g) {
         const col = isRim
           ? (n > 0.5 ? PAL.obsidianEdge : PAL.obsidianMid)
           : (n > 0.6 ? PAL.obsidianMid : PAL.obsidianDark);
-        setMat(g, x, y, z, col, 'matte_voxel');
+        setMat(g, x, y, z, col, 'stone_obsidian');
       }
     }
   }
@@ -263,7 +263,7 @@ function buildPlinth(g) {
               : (dx + dz) % 2 === 0
                 ? PAL.ironHighlight
                 : PAL.ironMid;
-          const mat = y <= 6 ? 'matte_voxel' : 'metallic_forged';
+          const mat = y <= 6 ? 'stone_basalt' : 'metallic_forged';
           setMat(g, bx + dx, y, bz + dz, col, mat);
         }
       }
@@ -320,7 +320,7 @@ function buildObeliskAndRift(g) {
         } else {
           col = n > 0.5 ? PAL.obsidianDark : PAL.obsidianVoid;
         }
-        setMat(g, x, y, z, col, 'matte_voxel');
+        setMat(g, x, y, z, col, 'stone_obsidian');
 
         // Carve the jagged vertical calamity rift across front and back
         if (riftHalfW > 0) {

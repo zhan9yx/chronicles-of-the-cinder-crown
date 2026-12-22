@@ -61,13 +61,13 @@ export const furnishingMeta = Object.freeze({
 });
 
 const PAL = Object.freeze({
-  // Slanted oak reading stand tones (matte_voxel)
+  // Slanted oak reading stand tones (wood_oak)
   oakDeep: 0x2b1a0f,
   oakDark: 0x452b18,
   oakMid: 0x694326,
   oakLight: 0x8f5f3a,
 
-  // Embossed burgundy leather book cover (matte_voxel)
+  // Embossed burgundy leather book cover (leather_dark)
   leatherDeep: 0x3b1019,
   leatherMid: 0x631c2b,
   leatherEdge: 0x852a3d,
@@ -78,13 +78,13 @@ const PAL = Object.freeze({
   brassBright: 0xd4a94c,
   brassGleam: 0xf5da84,
 
-  // Layered yellowed parchment page blocks (matte_voxel)
+  // Layered yellowed parchment page blocks (parchment_aged)
   parchmentShadow: 0xb8a37d,
   parchmentAged: 0xd6c39c,
   parchmentCream: 0xebdcb8,
   parchmentBright: 0xf7edd2,
 
-  // Illuminated almanac pigments & sepia calligraphy (matte_voxel)
+  // Illuminated almanac pigments & sepia calligraphy (parchment_aged)
   inkSepia: 0x473626,
   pigmentCrimson: 0xb52432,
   pigmentCobalt: 0x244c8a,
@@ -95,7 +95,7 @@ const PAL = Object.freeze({
   starCore: 0xfef3c7,
 });
 
-function setMat(g, x, y, z, color, mat = 'matte_voxel') {
+function setMat(g, x, y, z, color, mat = 'wood_oak') {
   const xi = Math.round(x);
   const yi = Math.round(y);
   const zi = Math.round(z);
@@ -140,7 +140,7 @@ function buildOakLectern(g) {
               : dx === 1
                 ? PAL.oakMid
                 : PAL.oakLight;
-          setMat(g, sideX + dx, y, z, col, 'matte_voxel');
+          setMat(g, sideX + dx, y, z, col, 'wood_oak');
         }
       }
     }
@@ -161,8 +161,8 @@ function buildOakLectern(g) {
   // Lower horizontal oak stretcher bar & rear brass-pinned support rod tying both cheeks together
   for (let x = 13; x <= 49; x++) {
     for (let y = 2; y <= 4; y++) {
-      setMat(g, x, y, 12, y === 4 ? PAL.oakLight : PAL.oakDark, 'matte_voxel');
-      setMat(g, x, y, 13, PAL.oakMid, 'matte_voxel');
+      setMat(g, x, y, 12, y === 4 ? PAL.oakLight : PAL.oakDark, 'wood_oak');
+      setMat(g, x, y, 13, PAL.oakMid, 'wood_oak');
     }
     // Brass dowel caps on outer sides
     if (x === 12 || x === 50) {
@@ -171,7 +171,7 @@ function buildOakLectern(g) {
     }
     // Front lower tie bar under ledge
     for (let y = 1; y <= 3; y++) {
-      setMat(g, x, y, 34, y === 3 ? PAL.oakLight : PAL.oakDeep, 'matte_voxel');
+      setMat(g, x, y, 34, y === 3 ? PAL.oakLight : PAL.oakDeep, 'wood_oak');
     }
   }
 
@@ -180,8 +180,8 @@ function buildOakLectern(g) {
     const yt = Math.round(deckY(z));
     for (let x = 8; x <= 54; x++) {
       const isBorder = x <= 9 || x >= 53 || z === 9 || z === 37;
-      setMat(g, x, yt - 1, z, PAL.oakDeep, 'matte_voxel');
-      setMat(g, x, yt, z, isBorder ? PAL.oakLight : (x + z) % 4 === 0 ? PAL.oakDark : PAL.oakMid, 'matte_voxel');
+      setMat(g, x, yt - 1, z, PAL.oakDeep, 'wood_oak');
+      setMat(g, x, yt, z, isBorder ? PAL.oakLight : (x + z) % 4 === 0 ? PAL.oakDark : PAL.oakMid, 'wood_oak');
     }
   }
 
@@ -190,9 +190,9 @@ function buildOakLectern(g) {
   for (let x = 8; x <= 54; x++) {
     for (let y = yLip; y <= yLip + 4; y++) {
       const isBrassTrim = y === yLip + 3 && x >= 11 && x <= 51;
-      setMat(g, x, y, 37, isBrassTrim ? PAL.brassBright : PAL.oakMid, isBrassTrim ? 'metallic_forged' : 'matte_voxel');
+      setMat(g, x, y, 37, isBrassTrim ? PAL.brassBright : PAL.oakMid, isBrassTrim ? 'metallic_forged' : 'wood_oak');
       if (y <= yLip + 2) {
-        setMat(g, x, y, 38, y === yLip ? PAL.oakDeep : PAL.oakDark, 'matte_voxel');
+        setMat(g, x, y, 38, y === yLip ? PAL.oakDeep : PAL.oakDark, 'wood_oak');
       }
     }
   }
@@ -232,7 +232,7 @@ function buildOpenAlmanacTome(g) {
       const isBorder = x === xMin || x === xMax || z === zMin || z === zMax;
 
       let col = PAL.leatherMid;
-      let mat = 'matte_voxel';
+      let mat = 'leather_dark';
 
       if (isCorner) {
         col = isBorder ? PAL.brassGleam : PAL.brassMid;
@@ -240,7 +240,7 @@ function buildOpenAlmanacTome(g) {
       } else if (isSpine) {
         const isRib = z === 14 || z === 19 || z === 25 || z === 30;
         col = isRib ? PAL.brassBright : PAL.leatherDeep;
-        mat = isRib ? 'metallic_forged' : 'matte_voxel';
+        mat = isRib ? 'metallic_forged' : 'leather_dark';
       } else if (isBorder) {
         col = PAL.leatherEdge;
       }
@@ -284,14 +284,14 @@ function buildOpenAlmanacTome(g) {
           const col = isForeEdge
             ? (h % 2 === 0 ? PAL.brassBright : PAL.parchmentShadow)
             : (h % 2 === 0 ? PAL.parchmentAged : PAL.parchmentShadow);
-          const mat = isForeEdge && h % 2 === 0 ? 'metallic_forged' : 'matte_voxel';
+          const mat = isForeEdge && h % 2 === 0 ? 'metallic_forged' : 'parchment_aged';
           setMat(g, x, py, z, col, mat);
           continue;
         }
 
         // Top open spread surface: parchment base + illuminated almanac illustrations
         let col = (x + z) % 7 === 0 ? PAL.parchmentAged : PAL.parchmentCream;
-        let mat = 'matte_voxel';
+        let mat = 'parchment_aged';
 
         if (absDx <= 1) {
           // Shaded spine crease gutter
@@ -305,7 +305,7 @@ function buildOpenAlmanacTome(g) {
           if (x === 10 || x === 28 || z === 13 || z === 32) {
             // Double-lined crimson & gold illuminated page border
             col = (x + z) % 2 === 0 ? PAL.pigmentCrimson : PAL.brassMid;
-            mat = (x + z) % 2 === 0 ? 'matte_voxel' : 'metallic_forged';
+            mat = (x + z) % 2 === 0 ? 'parchment_aged' : 'metallic_forged';
           } else if (z === 15 && x >= 13 && x <= 25) {
             // Crimson rubric chapter title
             col = x % 3 === 0 ? PAL.parchmentBright : PAL.pigmentCrimson;
@@ -325,7 +325,7 @@ function buildOpenAlmanacTome(g) {
           } else if (r < 2.2) {
             // Central radiant harvest sun emblem
             col = r < 1.1 ? PAL.starCore : PAL.pigmentCrimson;
-            mat = r < 1.1 ? 'emissive_rune' : 'matte_voxel';
+            mat = r < 1.1 ? 'emissive_rune' : 'parchment_aged';
           } else if (z >= 30 && x >= 12 && x <= 26 && x % 2 === 0) {
             // Lower sepia-ink celestial annotation lines
             col = PAL.inkSepia;
@@ -340,11 +340,11 @@ function buildOpenAlmanacTome(g) {
           if (x === 34 || x === 52 || z === 13 || z === 32) {
             // Illuminated border frame
             col = (x + z) % 2 === 0 ? PAL.pigmentSage : PAL.brassMid;
-            mat = (x + z) % 2 === 0 ? 'matte_voxel' : 'metallic_forged';
+            mat = (x + z) % 2 === 0 ? 'parchment_aged' : 'metallic_forged';
           } else if (z === 15 && x >= 36 && x <= 49) {
             // Illuminated drop-cap + rubric header
             col = x <= 38 ? PAL.brassGleam : x % 3 === 0 ? PAL.parchmentBright : PAL.pigmentCrimson;
-            mat = x <= 38 ? 'metallic_forged' : 'matte_voxel';
+            mat = x <= 38 ? 'metallic_forged' : 'parchment_aged';
           } else if (z >= 17 && z <= 27 && x >= 37 && x <= 49) {
             // Four-season framed agricultural grid
             if (rx === 0 || rz === 0) {
@@ -357,7 +357,7 @@ function buildOpenAlmanacTome(g) {
               // Summer quadrant: golden wheat sheaf
               const isWheat = Math.abs(rx - 3) <= 1 && Math.abs(rz + 3) <= 2;
               col = isWheat ? PAL.starGold : PAL.parchmentBright;
-              mat = isWheat ? 'emissive_rune' : 'matte_voxel';
+              mat = isWheat ? 'emissive_rune' : 'parchment_aged';
             } else if (rx < 0 && rz > 0) {
               // Autumn quadrant: crimson orchard fruit
               col = (Math.hypot(rx + 3, rz - 3) <= 2.1) ? PAL.pigmentCrimson : PAL.parchmentBright;
@@ -391,24 +391,24 @@ function buildBookmarkRibbon(g) {
     const y = Math.round(deckY(z)) + 3;
     const xOff = z > 24 ? Math.round((z - 24) * 0.25) : 0;
     const bx = CX + xOff;
-    setMat(g, bx, y, z, PAL.pigmentCrimson, 'matte_voxel');
-    setMat(g, bx + 1, y, z, PAL.leatherEdge, 'matte_voxel');
+    setMat(g, bx, y, z, PAL.pigmentCrimson, 'silk_cord');
+    setMat(g, bx + 1, y, z, PAL.leatherEdge, 'silk_cord');
   }
 
   // Draping cleanly over the front wooden lip (z = 36..39)
   const yLipTop = Math.round(deckY(37)) + 5;
   const bx = CX + 3;
-  setMat(g, bx, yLipTop, 36, PAL.pigmentCrimson, 'matte_voxel');
-  setMat(g, bx + 1, yLipTop, 36, PAL.leatherEdge, 'matte_voxel');
-  setMat(g, bx, yLipTop, 37, PAL.pigmentCrimson, 'matte_voxel');
-  setMat(g, bx + 1, yLipTop, 37, PAL.leatherEdge, 'matte_voxel');
-  setMat(g, bx, yLipTop, 38, PAL.pigmentCrimson, 'matte_voxel');
-  setMat(g, bx + 1, yLipTop, 38, PAL.leatherEdge, 'matte_voxel');
+  setMat(g, bx, yLipTop, 36, PAL.pigmentCrimson, 'silk_cord');
+  setMat(g, bx + 1, yLipTop, 36, PAL.leatherEdge, 'silk_cord');
+  setMat(g, bx, yLipTop, 37, PAL.pigmentCrimson, 'silk_cord');
+  setMat(g, bx + 1, yLipTop, 37, PAL.leatherEdge, 'silk_cord');
+  setMat(g, bx, yLipTop, 38, PAL.pigmentCrimson, 'silk_cord');
+  setMat(g, bx + 1, yLipTop, 38, PAL.leatherEdge, 'silk_cord');
 
   // Hanging down the front face of the lip (y = yLipTop - 1 down to 4)
   for (let y = yLipTop - 1; y >= 5; y--) {
-    setMat(g, bx, y, 39, PAL.pigmentCrimson, 'matte_voxel');
-    setMat(g, bx + 1, y, 39, PAL.leatherEdge, 'matte_voxel');
+    setMat(g, bx, y, 39, PAL.pigmentCrimson, 'silk_cord');
+    setMat(g, bx + 1, y, 39, PAL.leatherEdge, 'silk_cord');
   }
 
   // Engraved forged-brass bookmark pendant weight at the ribbon tip (y = 2..4)

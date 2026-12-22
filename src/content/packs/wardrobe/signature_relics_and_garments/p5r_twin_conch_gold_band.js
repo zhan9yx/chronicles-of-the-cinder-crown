@@ -62,13 +62,13 @@ export const furnishingMeta = Object.freeze({
 });
 
 const PAL = Object.freeze({
-  // Sea-blue lacquered scallop-ribbed presentation box (matte_voxel)
+  // Sea-blue lacquered scallop-ribbed presentation box (glazed_ceramic)
   lacquerAbyss: 0x0c2238,
   lacquerDeep: 0x133859,
   lacquerBlue: 0x1d5482,
   lacquerHighlight: 0x3378ad,
 
-  // Ring cushion & mother-of-pearl inner lid liner (matte_voxel)
+  // Ring cushion & mother-of-pearl inner lid liner (cloth_velvet)
   cushionDeep: 0x0e2f3d,
   cushionTeal: 0x184e63,
   nacreCream: 0xf2ece1,
@@ -80,7 +80,7 @@ const PAL = Object.freeze({
   redGoldBright: 0xf2a65a,
   goldGleam: 0xffe099,
 
-  // Lustrous white pearl centerpiece (matte_voxel)
+  // Lustrous white pearl centerpiece (pearl_nacre)
   pearlShadow: 0xc9d2de,
   pearlIvory: 0xeaf0f7,
   pearlLuster: 0xfcfdff,
@@ -95,7 +95,7 @@ const PAL = Object.freeze({
   aquaGlow: 0x7dd3fc,
 });
 
-function setMat(g, x, y, z, color, mat = 'matte_voxel') {
+function setMat(g, x, y, z, color, mat = 'glazed_ceramic') {
   const xi = Math.round(x);
   const yi = Math.round(y);
   const zi = Math.round(z);
@@ -180,7 +180,7 @@ function buildLacquerShellBox(g) {
               : r2 > 0.85
                 ? PAL.lacquerBlue
                 : PAL.lacquerDeep;
-          setMat(g, x, y, z, col, 'matte_voxel');
+          setMat(g, x, y, z, col, 'glazed_ceramic');
         }
       }
     }
@@ -211,7 +211,7 @@ function buildLacquerShellBox(g) {
         const maxY = 10.5 + (1 - r2) * 2.8;
         if (y > maxY) continue;
         const col = y >= maxY - 0.9 ? PAL.cushionTeal : PAL.cushionDeep;
-        setMat(g, x, y, z, col, 'matte_voxel');
+        setMat(g, x, y, z, col, 'cloth_velvet');
       }
     }
   }
@@ -267,7 +267,7 @@ function buildLacquerShellBox(g) {
         : isFluteCrest
           ? PAL.lacquerHighlight
           : PAL.lacquerBlue;
-      const outMat = isRim ? 'metallic_forged' : 'matte_voxel';
+      const outMat = isRim ? 'metallic_forged' : 'glazed_ceramic';
       setMat(g, CX + dx, ly, lzBase - 1 - domeDepth, outCol, outMat);
       setMat(g, CX + dx, ly, lzBase - domeDepth, isRim ? PAL.redGoldMid : PAL.lacquerDeep, outMat);
 
@@ -279,7 +279,7 @@ function buildLacquerShellBox(g) {
         if (isRingCrest || isWaveRay) {
           setMat(g, CX + dx, ly, lzBase + 1, PAL.goldGleam, 'metallic_forged');
         } else {
-          setMat(g, CX + dx, ly, lzBase + 1, PAL.nacreCream, 'matte_voxel');
+          setMat(g, CX + dx, ly, lzBase + 1, PAL.nacreCream, 'pearl_nacre');
         }
       } else {
         setMat(g, CX + dx, ly, lzBase + 1, PAL.redGoldBright, 'metallic_forged');
@@ -409,11 +409,11 @@ function buildTwinConchGoldBand(g) {
         if (specDist < 1.35) {
           setMat(g, gx, gy, gz, PAL.pearlSparkle, 'emissive_rune');
         } else if (v + w > 2.0) {
-          setMat(g, gx, gy, gz, PAL.pearlLuster, 'matte_voxel');
+          setMat(g, gx, gy, gz, PAL.pearlLuster, 'pearl_nacre');
         } else if (v + w > -1.2) {
-          setMat(g, gx, gy, gz, PAL.pearlIvory, 'matte_voxel');
+          setMat(g, gx, gy, gz, PAL.pearlIvory, 'pearl_nacre');
         } else {
-          setMat(g, gx, gy, gz, PAL.pearlShadow, 'matte_voxel');
+          setMat(g, gx, gy, gz, PAL.pearlShadow, 'pearl_nacre');
         }
       }
     }

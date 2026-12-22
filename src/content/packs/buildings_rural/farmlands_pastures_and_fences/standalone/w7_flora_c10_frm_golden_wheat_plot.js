@@ -54,6 +54,8 @@ export const windSwaySpec = Object.freeze({
 export function build(id = entryId, ctx = {}) {
   const VS = 0.032;
   const g = grid(70, 42, 58, VS);
+  g.materialKeys = [];
+  g._matIndexByKey.clear();
   const lod1 = (ctx.lodLevel ?? 0) >= 1;
   let _s = 1336417937 >>> 0;
   const rnd = () => { _s = (Math.imul(_s, 1664525) + 1013904223) >>> 0; return _s / 4294967296; };
@@ -159,13 +161,13 @@ export function build(id = entryId, ctx = {}) {
         const ey2 = ey1 + 0.8;
         const ez2 = ez1 + windZ * 2.1;
 
-        strand(g, [[tx, baseY + h - 0.4, tz], [ex1, ey1, ez1]], earDeep, 0.92, 'blossom');
-        strand(g, [[ex1, ey1, ez1], [ex2, ey2, ez2]], earBright, 0.62, 'blossom');
+        strand(g, [[tx, baseY + h - 0.4, tz], [ex1, ey1, ez1]], earDeep, 0.92, 'crop_grain');
+        strand(g, [[ex1, ey1, ez1], [ex2, ey2, ez2]], earBright, 0.62, 'crop_grain');
         // Fine slender awn whisker tip (welded via strand to avoid isolated 1-voxel tips)
         const ax = Math.min(69, Math.max(0, Math.round(ex2 + windX * 1.4)));
         const ay = Math.min(41, Math.max(0, Math.round(ey2 + 1.0)));
         const az = Math.min(57, Math.max(0, Math.round(ez2 + windZ * 1.4)));
-        strand(g, [[ex2, ey2, ez2], [ax, ay, az]], awnTip, 0.5, 'blossom');
+        strand(g, [[ex2, ey2, ez2], [ax, ay, az]], awnTip, 0.5, 'crop_grain');
       }
     }
   }

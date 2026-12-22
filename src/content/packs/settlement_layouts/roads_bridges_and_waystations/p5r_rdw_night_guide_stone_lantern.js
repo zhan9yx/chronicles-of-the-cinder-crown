@@ -6,7 +6,7 @@
  * Night-Guide Carved Stone Lantern (`路引石灯柱`):
  * - Tall (~1.85m) mountain-pass & bridgehead carved bluestone guide lantern
  *   grounded strictly flush at y = 0 on a stepped octagonal plinth with roadside
- *   moss cushions (`matte_voxel`).
+ *   moss cushions (`stone_ashlar` + `foliage_moss`).
  * - Fluted octagonal stone shaft with mid-collar molding and a subtle carved
  *   front wayfarer mile-rune (`emissive_rune`), supporting a flared lotus-petal
  *   middle platform with bronze trim (`metallic_forged`).
@@ -139,7 +139,7 @@ function buildPlinthAndShaft(g, pal) {
         } else {
           col = hash3(x, y, z) > 0.65 ? pal.stoneLight(x, y, z) : pal.stoneBase(x, y, z);
         }
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, isMoss ? 'foliage_moss' : 'stone_ashlar');
       }
     }
   }
@@ -159,7 +159,7 @@ function buildPlinthAndShaft(g, pal) {
         const col = isRingEdge
           ? pal.stoneDark(x, y, z)
           : (hash3(x, y, z) > 0.68 ? pal.stoneLight(x, y, z) : pal.stoneBase(x, y, z));
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'stone_ashlar');
       }
     }
   }
@@ -192,7 +192,7 @@ function buildPlinthAndShaft(g, pal) {
           setSafe(g, x, y, z, pal.bronzeAged(x, y, z), 'metallic_forged');
         } else {
           const col = (y === 40 || petal < 0.2) ? pal.stoneDark(x, y, z) : pal.stoneBase(x, y, z);
-          setSafe(g, x, y, z, col, 'matte_voxel');
+          setSafe(g, x, y, z, col, 'stone_ashlar');
         }
       }
     }
@@ -217,7 +217,7 @@ function buildPiercedFireboxAndFlame(g, pal) {
         const x = CX + dx;
         const z = CZ + dz;
         const col = isTrim ? pal.stoneDark(x, y, z) : pal.stoneBase(x, y, z);
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'stone_ashlar');
       }
     }
   }
@@ -322,7 +322,7 @@ function buildSweepingRoofAndFinial(g, pal) {
         } else {
           col = hash3(x, ry, z) > 0.65 ? pal.stoneDark(x, ry, z) : pal.stoneBase(x, ry, z);
         }
-        setSafe(g, x, ry, z, col, 'matte_voxel');
+        setSafe(g, x, ry, z, col, 'stone_ashlar');
       }
     }
   }
@@ -339,7 +339,7 @@ function buildSweepingRoofAndFinial(g, pal) {
         if (y === 70 || y === 74) {
           setSafe(g, x, y, z, pal.bronzeBright(x, y, z), 'metallic_forged');
         } else {
-          setSafe(g, x, y, z, y >= 71 ? pal.stoneLight(x, y, z) : pal.stoneBase(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, y >= 71 ? pal.stoneLight(x, y, z) : pal.stoneBase(x, y, z), 'stone_ashlar');
         }
       }
     }
@@ -451,7 +451,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 26000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'emissive_glow', 'emissive_rune']),
+    sharedMaterialKeys: Object.freeze(['stone_ashlar', 'foliage_moss', 'metallic_forged', 'emissive_glow', 'emissive_rune']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

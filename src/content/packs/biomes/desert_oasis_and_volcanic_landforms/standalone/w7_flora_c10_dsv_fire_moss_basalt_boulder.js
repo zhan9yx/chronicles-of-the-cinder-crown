@@ -54,6 +54,8 @@ export const windSwaySpec = Object.freeze({
 export function build(id = entryId, ctx = {}) {
   const VS = 0.045;
   const g = grid(62, 44, 58, VS);
+  g.materialKeys = [];
+  g._matIndexByKey.clear();
   const lod1 = (ctx.lodLevel ?? 0) >= 1;
   let _s = 1791234311 >>> 0;
   const rnd = () => { _s = (Math.imul(_s, 1664525) + 1013904223) >>> 0; return _s / 4294967296; };
@@ -118,6 +120,16 @@ export function build(id = entryId, ctx = {}) {
     }
   }
 
+  // Wave-22C: lush fire-moss cushions draped over basalt column crowns & ledges
+  const fmCount = lod1 ? 10 : 18;
+  for (let fi = 0; fi < fmCount; fi++) {
+    const [bx, bz, rx, h, rz] = columns[fi % columns.length];
+    const fa = rnd() * Math.PI * 2;
+    const fx = bx + Math.cos(fa) * rx * 0.45;
+    const fz = bz + Math.sin(fa) * rz * 0.45;
+    const fy = h - 0.8;
+    g.ellipsoid(fx, fy, fz, 3.2 + rnd() * 2.2, 1.8, 3.0 + rnd() * 2.0, fi % 2 === 0 ? mossEmber : mossCrimson, 'moss_tuft');
+  }
   return finish(id, g, ctx);
 }
 

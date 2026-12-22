@@ -10,7 +10,7 @@
  *   corner feet with hollowed under-chest arches (`g.clear()`), recessed panel
  *   moldings (`g.clear()`), dual rear forged-brass strap hinges, hollowed
  *   mithril side carrying handles (`g.clear()`), and a sculpted front mithril
- *   relief lock clasp with hollowed keyhole (`matte_voxel` + `metallic_forged`).
+ *   relief lock clasp with hollowed keyhole (`wood_walnut` + `metallic_forged`).
  * - Recessed geometric spatial-anchor rune grooves carved into both trunk
  *   sides (`g.clear()`) glowing with arcane azure-violet light (`emissive_glow`),
  *   paired with an arcane ward core set into the mithril lock plate.
@@ -112,7 +112,7 @@ function buildCamphorwoodBodyAndVaultedLid(g, pal) {
           const col = y === 4
             ? pal.woodLight(x, y, z)
             : (isOuter || y === 0 ? pal.woodDark(x, y, z) : pal.woodMain(x, y, z));
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'wood_walnut');
         }
       }
     }
@@ -156,7 +156,7 @@ function buildCamphorwoodBodyAndVaultedLid(g, pal) {
         } else {
           const isCarvedBorder = y === 7 || y === 17;
           const col = isCarvedBorder ? pal.woodLight(x, y, z) : pal.woodMain(x, y, z);
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'wood_walnut');
         }
       }
     }
@@ -188,7 +188,7 @@ function buildCamphorwoodBodyAndVaultedLid(g, pal) {
           g.set(x, y, z, pal.mithrilBright(x, y, z), 'metallic_forged');
         } else {
           const col = y >= 26 ? pal.woodLight(x, y, z) : pal.woodMain(x, y, z);
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'wood_walnut');
         }
       }
     }
@@ -321,7 +321,7 @@ function buildWaxSealedCharterScroll(g, pal) {
           g.set(x, y, z, pal.waxMain(x, y, z), 'glazed_ceramic');
         } else {
           const col = y >= 9 ? pal.scrollLight(x, y, z) : pal.scrollShade(x, y, z);
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'parchment_aged');
         }
       }
     }
@@ -343,7 +343,7 @@ function buildWaxSealedCharterScroll(g, pal) {
   for (let y = 17; y <= 22; y += 1) {
     for (let x = 30; x <= 32; x += 1) {
       if (y === 17 && x === 31) continue; // Swallowtail notch at bottom of seal ribbon
-      g.set(x, y, zFront + 1, pal.scrollLight(x, y, zFront + 1), 'matte_voxel');
+      g.set(x, y, zFront + 1, pal.scrollLight(x, y, zFront + 1), 'parchment_aged');
     }
   }
   // Prominent glossy vermilion S-rank lid-seam wax seal (x = 30..32, y = 19..21, z = 29)
@@ -466,7 +466,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 32000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'glazed_ceramic', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['wood_walnut', 'parchment_aged', 'metallic_forged', 'glazed_ceramic', 'emissive_glow']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

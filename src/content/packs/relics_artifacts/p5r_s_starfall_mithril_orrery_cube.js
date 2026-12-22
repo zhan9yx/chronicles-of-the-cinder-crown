@@ -6,8 +6,8 @@
  * `c2_relic_s_starfall_mithril_orrery_cube`
  * (`pack_c2_relics_artifacts_curios`):
  * - Stepped molded dark-indigo plinth grounded strictly flush at y = 0 across
- *   both LOD0 and LOD1 (`matte_voxel`), cradling a plush star-blue velvet
- *   cushion (`matte_voxel`) dusted with tiny gilt constellation pips.
+ *   both LOD0 and LOD1 (`stone_obsidian`), cradling a plush star-blue velvet
+ *   cushion (`cloth_velvet`) dusted with tiny gilt constellation pips.
  * - Openwork four-pillar Starfall Order mithril celestial cube frame
  *   (`metallic_forged`) with its entire interior chamber cleanly hollowed via
  *   `g.clear()`, reinforced at all eight corners with forged-brass hinge
@@ -102,7 +102,7 @@ function setV(g, x, y, z, col, mat) {
 
 /**
  * 1. Builds the stepped molded star-blue plinth grounded strictly flush at
- * gy = 0..8 (`matte_voxel`) with glowing precession-groove waist trim and a
+ * gy = 0..8 (`stone_obsidian`) with glowing precession-groove waist trim and a
  * recessed star-blue velvet cushion (`gy = 7..10`).
  */
 function buildStarBlueVelvetPlinth(g, pal) {
@@ -145,7 +145,7 @@ function buildStarBlueVelvetPlinth(g, pal) {
         if (y === 0) col = pal.plinthDeep;
         else if (y === 7 || y === 8) col = pal.plinthHighlight;
         else if (((x * 5 + y * 7 + z * 3) >>> 0) % 11 === 0) col = pal.plinthDeep;
-        setV(g, x, y, z, col, 'matte_voxel');
+        setV(g, x, y, z, col, 'stone_obsidian');
       }
     }
   }
@@ -173,7 +173,7 @@ function buildStarBlueVelvetPlinth(g, pal) {
         let col = pal.velvetBlueMid;
         if (y === 10 && hash <= 3) col = pal.velvetBlueBright;
         else if (hash <= 2 || Math.abs(dx) >= lim - 1 || Math.abs(dz) >= lim - 1) col = pal.velvetBlueDeep;
-        setV(g, x, y, z, col, 'matte_voxel');
+        setV(g, x, y, z, col, 'cloth_velvet');
       }
     }
   }
@@ -403,11 +403,11 @@ export function build(id = ASSET_ID, ctx = {}) {
   const g = grid(GRID_W, GRID_H, GRID_D, VS, { lodStep: isLod1 ? 2 : 1 });
 
   const pal = {
-    // Stepped molded plinth (`matte_voxel`)
+    // Stepped molded plinth (`stone_obsidian`)
     plinthDeep: paint('ashlar', 0x161a2c),
     plinthMid: paint('ashlar', 0x252c46),
     plinthHighlight: paint('ashlar', 0x3b4568),
-    // Star-blue velvet cushion (`matte_voxel`)
+    // Star-blue velvet cushion (`cloth_velvet`)
     velvetBlueDeep: paint('silk', 0x101d42),
     velvetBlueMid: paint('silk', 0x1e3674),
     velvetBlueBright: paint('silk', 0x3356a6),
@@ -508,7 +508,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 36000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['stone_obsidian', 'cloth_velvet', 'metallic_forged', 'translucent_crystal', 'emissive_glow']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

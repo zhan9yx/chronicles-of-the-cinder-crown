@@ -70,6 +70,8 @@ export function build(id = entryId, ctx = {}) {
   const VS = 0.045;
   const g = grid(56, 56, 56, VS);
   
+  g.materialKeys = [];
+  g._matIndexByKey.clear();
   const lod1 = (ctx.lodLevel ?? 0) >= 1;
   let _s = 3098078497 >>> 0;
   const rnd = () => { _s = (Math.imul(_s, 1664525) + 1013904223) >>> 0; return _s / 4294967296; };
@@ -86,7 +88,7 @@ export function build(id = entryId, ctx = {}) {
   const cx = 28, cz = 28;
   // 100% DRY hollow mud/stone bed rim (ZERO baked static blue water voxels; runtime fluidContainers!)
   for (let y = 0; y <= 5; y++) {
-    g.ellipsoid(cx, y, cz, 22, 0.8, 22, y <= 1 ? soilDark : soilMid, 'stone');
+    g.ellipsoid(cx, y, cz, 22, 0.8, 22, y <= 1 ? soilDark : soilMid, 'soil_loam');
   }
   // Carve dry hollow interior cavity (y = 2..5)
   for (let y = 2; y <= 5; y++) {
@@ -103,8 +105,8 @@ export function build(id = entryId, ctx = {}) {
     const sz = cz + Math.sin(a) * r;
     const sh = 24 + rnd() * 24;
     const lean = 4 + rnd() * 6;
-    strand(g, [[sx, 2, sz], [sx + Math.cos(a) * lean * 0.4, sh * 0.55, sz + Math.sin(a) * lean * 0.4], [sx + Math.cos(a) * lean, sh, sz + Math.sin(a) * lean]], pickLeaf(0.6, 0.6), 0.7, 'foliage');
-    g.ellipsoid(sx + Math.cos(a) * lean, sh, sz + Math.sin(a) * lean, 1.5, 3.2, 1.5, i % 3 === 0 ? acc0 : barkMid, 'foliage');
+    strand(g, [[sx, 2, sz], [sx + Math.cos(a) * lean * 0.4, sh * 0.55, sz + Math.sin(a) * lean * 0.4], [sx + Math.cos(a) * lean, sh, sz + Math.sin(a) * lean]], pickLeaf(0.6, 0.6), 0.7, 'foliage_leaf');
+    g.ellipsoid(sx + Math.cos(a) * lean, sh, sz + Math.sin(a) * lean, 1.5, 3.2, 1.5, i % 3 === 0 ? acc0 : barkMid, 'foliage_leaf');
   }
   return finish(id, g, ctx);
 }

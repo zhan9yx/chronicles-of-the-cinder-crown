@@ -6,7 +6,7 @@
  * `c2_relic_ss_crimson_chimera_dragoncrystal`
  * (`pack_c2_relics_artifacts_curios`):
  * - Heavy three-tier stepped molded octagonal obsidian stone pedestal grounded
- *   strictly flush at y = 0 across both LOD0 and LOD1 (`matte_voxel`), carved
+ *   strictly flush at y = 0 across both LOD0 and LOD1 (`stone_obsidian`), carved
  *   with recessed flame-ward rune grooves (`g.clear()` inlaid with `emissive_glow`),
  *   topped by a gold-threaded crimson velvet pad and fronted with an engraved
  *   SS-rank brass nameplate (`metallic_forged`).
@@ -90,7 +90,7 @@ function inBounds(x, y, z) {
 
 /**
  * 1. Builds the heavy three-tier stepped molded octagonal obsidian stone base
- * grounded strictly flush at gy = 0..8 across both LOD0 and LOD1 (`matte_voxel`),
+ * grounded strictly flush at gy = 0..8 across both LOD0 and LOD1 (`stone_obsidian`),
  * recessed flame-ward rune grooves (`g.clear()` + `emissive_glow`), front
  * engraved SS-rank brass nameplate (`metallic_forged`), and gold-threaded
  * crimson velvet cushion.
@@ -140,7 +140,7 @@ function buildObsidianPlinthAndVelvet(g, pal) {
           if (y === 0) col = pal.obsidianDark;
           else if (isOuterWall && y === tier.y1) col = pal.obsidianEdge;
           else col = hash <= 4 ? pal.obsidianDark : (hash >= 14 ? pal.obsidianEdge : pal.obsidianMid);
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'stone_obsidian');
         }
       }
     }
@@ -187,7 +187,7 @@ function buildObsidianPlinthAndVelvet(g, pal) {
         const col = isTuft
           ? pal.velvetShadow
           : (y === 11 ? pal.velvetPlush : pal.velvetCrimson);
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'cloth_velvet');
       }
     }
   }
@@ -413,11 +413,11 @@ export function build(id = ASSET_ID, ctx = {}) {
     rawSet(x, y, z, typeof color === 'function' ? color(x, y, z) : color, mat);
 
   const pal = {
-    // Heavy stepped molded obsidian stone pedestal (matte_voxel)
+    // Heavy stepped molded obsidian stone pedestal (stone_obsidian)
     obsidianDark: paint('ashlar', 0x16171d),
     obsidianMid: paint('ashlar', 0x262933),
     obsidianEdge: paint('ashlar', 0x414756),
-    // Crimson velvet cushion (matte_voxel)
+    // Crimson velvet cushion (cloth_velvet)
     velvetShadow: paint('silk', 0x3a0a14),
     velvetCrimson: paint('silk', 0x6c1424),
     velvetPlush: paint('silk', 0x981e34),
@@ -520,7 +520,7 @@ export const ASSET_ENTRY = Object.freeze({
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
     sharedMaterialKeys: Object.freeze([
-      'matte_voxel',
+      'stone_obsidian', 'cloth_velvet',
       'metallic_forged',
       'translucent_crystal',
       'emissive_glow',

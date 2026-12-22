@@ -746,59 +746,94 @@ function buildIrrigatedRicePaddyV3(id, ctx) {
   });
 
   const mudBund = dualTonePaint('ashlar', 0x5c4e3d, 'thatch', 0x4f6b32, 4);
-  const paddyWater = dualTonePaint('glaze', 0x0ea5e9, 'glaze', 0x38bdf8, 5);
-  const foam = paint('ashlar', 0xf0f9ff);
   const bamboo = dualTonePaint('thatch', 0x7aa346, 'thatch', 0x9ec25e, 4);
   const timber = paint('timber', 0x5e3e24);
   const riceBlade = dualTonePaint('thatch', 0x3d8c34, 'thatch', 0x5eb344, 2);
   const ricePanicle = paint('thatch', 0xc9cf4e);
   const redCloth = paint('silk', 0xd93829);
 
-  // Two-stepped irrigated terrace basins: upper West paddy (x = 12..68, y = 21) & lower East paddy (x = 72..134, y = 14)
+  // Two-stepped dry terraced paddy container shells (ZERO static baked water; filled at runtime by physics fluid engine)
+  const mudFloor = dualTonePaint('ashlar', 0x4a3d2f, 'ashlar', 0x594a39, 4);
   g.box(10, 14, 10, 72, 24, 109, mudBund);
   g.clearBox(15, 18, 15, 67, 25, 104);
-  g.box(15, 18, 15, 67, 21, 104, paddyWater);
+  g.box(15, 16, 15, 67, 17, 104, mudFloor);
 
   g.box(72, 12, 10, 135, 17, 109, mudBund);
   g.clearBox(74, 12, 15, 130, 18, 104);
-  g.box(74, 11, 15, 130, 14, 104, paddyWater);
+  g.box(74, 10, 15, 130, 11, 104, mudFloor);
 
-  // Stone spillway notch cascading water from upper terrace into lower terrace (x = 67..76, z = 54..66)
+  // Dry stone spillway notch connecting upper terrace into lower terrace (x = 67..76, z = 54..66)
   g.box(67, 15, 53, 75, 21, 67, paint('ashlar', 0x6d7785));
-  g.box(67, 15, 56, 76, 22, 64, paddyWater);
-  g.ellipsoid(76, 15, 60, 4, 2, 5, foam);
+  g.clearBox(67, 18, 56, 75, 22, 64);
 
-  // Elevated split-bamboo irrigation flume on A-frame posts (x = 6..26, y = 15..52) + tall bamboo water-gauge streamer pole (y = 15..70)
+  // Elevated dry split-bamboo irrigation flume on A-frame posts (x = 6..26, y = 15..52) + tall bamboo water-gauge streamer pole (y = 15..70)
   g.box(10, 15, 48, 14, 50, 52, timber);
   g.box(10, 15, 68, 14, 50, 72, timber);
   g.box(10, 46, 48, 14, 49, 72, timber);
   for (let x = 6; x <= 28; x += 1) {
     const fy = Math.round(52 - (x - 6) * 0.35);
     g.box(x, fy - 2, 56, x + 1, fy + 1, 64, bamboo);
-    g.box(x, fy, 58, x + 1, fy + 2, 62, paddyWater);
+    g.clearBox(x, fy, 58, x + 1, fy + 2, 62);
   }
-  g.box(27, 21, 58, 30, 44, 62, paddyWater);
-  g.ellipsoid(29, 22, 60, 4.5, 2, 4.5, foam);
 
   g.box(12, 24, 20, 15, 70, 23, bamboo);
   drape(g, 14, 7, (u, v) => [14 + u, 62 + v, 21 + Math.round(Math.sin(u * 0.35) * 2)], redCloth);
 
-  // Lush heading rice clumps across both flooded terraces
-  const plantRiceGrid = (x0, x1, baseY) => {
+  // Lush heading rice clumps seated firmly in the dry mud floor of both terraces (zero floating)
+  const plantRiceGrid = (x0, x1, floorY, topBaseY) => {
     for (let rx = x0; rx <= x1; rx += 10) {
       for (let rz = 22; rz <= 98; rz += 11) {
-        const h = baseY + 21 + ((rx + rz) % 5);
+        const h = topBaseY + 21 + ((rx + rz) % 5);
         for (const [dx, dz] of [[-3, -2], [3, -2], [-2, 3], [3, 3], [0, 0]]) {
-          sweepTaper(g, [[rx, baseY, rz], [rx + dx, h, rz + dz]], 1.1, 0.8, riceBlade);
+          sweepTaper(g, [[rx, floorY, rz], [rx + dx, h, rz + dz]], 1.1, 0.8, riceBlade);
         }
         sweepTaper(g, [[rx, h - 3, rz], [rx + 4, h + 3, rz + 2], [rx + 6, h + 1, rz + 3]], 1.2, 0.9, ricePanicle);
       }
     }
   };
-  plantRiceGrid(22, 62, 21);
-  plantRiceGrid(82, 124, 14);
+  plantRiceGrid(22, 62, 17, 21);
+  plantRiceGrid(82, 124, 11, 14);
 
-  return finishPart2RuralV3(id, g, ctx);
+  _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (r > 155 && gr < 90 && b < 80 && y > 55) return 'cloth';
+    if (r > 160 && gr > 135 && b < 95 && y > 14) return 'crop_grain';
+    if (gr > r + 8 && gr > b + 6) return 'foliage';
+    if (r > gr + 16 && r > 85 && b < 80 && y > 12) return 'timber';
+    if (Math.abs(r - gr) < 16 && Math.abs(gr - b) < 16 && r > 80) return 'stone';
+    return 'soil';
+  });
+  const handle = finishPart2RuralV3(id, g, ctx);
+  const fc = Object.freeze([
+    Object.freeze({
+      id: 'upper_paddy_basin',
+      kind: 'terraced_paddy_basin',
+      fluidType: 'water',
+      bounds: Object.freeze({ min: [-1.45, 0.45, -1.125], max: [-0.15, 0.6, 1.1] }),
+      fillRatioDefault: 0,
+      dryShell: true,
+    }),
+    Object.freeze({
+      id: 'lower_paddy_basin',
+      kind: 'terraced_paddy_basin',
+      fluidType: 'water',
+      bounds: Object.freeze({ min: [0.025, 0.3, -1.125], max: [1.425, 0.425, 1.1] }),
+      fillRatioDefault: 0,
+      dryShell: true,
+    }),
+  ]);
+  const fs = Object.freeze([
+    Object.freeze({
+      id: 'bamboo_flume_spout',
+      fluidType: 'water',
+      position: Object.freeze([-1.125, 1.1, 0]),
+      targetContainerId: 'upper_paddy_basin',
+    }),
+  ]);
+  if (handle && typeof handle === 'object') {
+    handle.fluidContainers = fc;
+    handle.fluidSources = fs;
+  }
+  return handle;
 }
 
 // 10. c10_frm_cucumber_bamboo_trellis (黄瓜竹架畦, vs = 0.024m, tight Y >= 92)
@@ -861,6 +896,13 @@ function buildCucumberBambooTrellisV3(id, ctx) {
   lathe(g, 126, 56, [[13, 7], [22, 10]], basket);
   sweepTaper(g, [[122, 22, 54], [130, 25, 58]], 2.1, 1.9, cukeSkin);
 
+  _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (r > 180 && gr > 150 && b < 75 && y > 14) return 'blossom';
+    if (gr > r + 12 && gr > b + 14 && y > 16) return 'foliage';
+    if (r > 110 && gr > 105 && b < 85 && y > 10) return 'timber';
+    if (Math.abs(r - gr) < 16 && Math.abs(gr - b) < 16 && r > 80) return 'stone';
+    return 'soil';
+  });
   return finishPart2RuralV3(id, g, ctx);
 }
 
@@ -933,10 +975,20 @@ function buildCabbageGardenRidgeV3(id, ctx) {
 // 12. c10_frm_pumpkin_vine_mound (南瓜藤土垄, vs = 0.024m, tight Y >= 62 >= 48)
 function buildPumpkinVineMoundV3(id, ctx) {
   const g = grid(144, 70, 118, 0.024);
-  sculptTerracedStonePlotBase(g, {
-    soilHexes: [0x473525, 0x5e4732, 0x73573e],
-    wallTopY: 14,
-  });
+  // Wave-22A visual polish: organic tilled dark soil mound (replaces thick rectangular stone plinth slab)
+  const tilledDark = dualTonePaint('ashlar', 0x3f2e1f, 'ashlar', 0x543e2b, 4);
+  const tilledWarm = dualTonePaint('ashlar', 0x5e4732, 'ashlar', 0x73573e, 3);
+  const edgeTurf = dualTonePaint('thatch', 0x456e2d, 'thatch', 0x5a8739, 3);
+  g.ellipsoid(72, 2, 59, 64, 5.5, 50, tilledDark);
+  g.ellipsoid(54, 6, 57, 46, 9.0, 40, tilledWarm);
+  g.ellipsoid(95, 6, 61, 42, 8.5, 38, tilledWarm);
+  g.ellipsoid(72, 8, 60, 44, 7.5, 36, tilledDark);
+  for (let fx = 28; fx <= 116; fx += 9) {
+    g.ellipsoid(fx, 13, 59, 3.2, 2.2, 30, tilledDark);
+  }
+  for (const [gx, gz, grx, grz] of [[20, 42, 11, 9], [122, 46, 10, 9], [28, 92, 12, 8], [116, 94, 11, 9], [72, 18, 14, 7], [74, 101, 14, 7]]) {
+    g.ellipsoid(gx, 2, gz, grx, 2.8, grz, edgeTurf);
+  }
 
   const strawMulch = dualTonePaint('thatch', 0xb8914b, 'thatch', 0x9c7839, 3);
   const vineGreen = dualTonePaint('thatch', 0x2f7532, 'thatch', 0x4b963c, 2);
@@ -1000,6 +1052,14 @@ function buildPumpkinVineMoundV3(id, ctx) {
   g.box(106, 56, 89, 127, 60, 92, oakPost);
   g.box(108, 44, 90, 120, 55, 92, signPlank);
 
+  _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (r > 180 && gr > 140 && b < 70 && y < 30) return 'blossom';
+    if (r > 165 && gr > 60 && gr < 165 && b < 60 && y >= 15 && y <= 42) return 'crop_fruit';
+    if (gr > r + 8 && gr > b + 8) return 'foliage';
+    if (x >= 104 && z >= 84 && y >= 14) return 'timber';
+    if (r > 140 && gr > 105 && b < 85 && y >= 12 && y <= 25) return 'thatch';
+    return 'soil';
+  });
   return finishPart2RuralV3(id, g, ctx);
 }
 
@@ -2239,4 +2299,43 @@ function upgradeW04Part2RuralEntry(entry) {
   }
 
   return upgrade(entry, spec.build, spec.vs, spec.span);
+}
+
+
+function _w22aRetagMatte(g, classify) {
+  const matteIdx = g.materialKeys.indexOf('matte_voxel');
+  if (matteIdx === -1) return;
+  const matteId = matteIdx + 1;
+  const oldKeys = g.materialKeys;
+  const newKeys = [];
+  const newIndex = new Map();
+  const getNewId = (key) => {
+    let id = newIndex.get(key);
+    if (!id) {
+      newKeys.push(key);
+      id = newKeys.length;
+      newIndex.set(key, id);
+    }
+    return id;
+  };
+  const { _strideY, _strideZ, cells } = g;
+  for (let idx = 0; idx < cells.length; idx += 1) {
+    const v = cells[idx];
+    if (v === 0) continue;
+    const oldId = (v >>> 24) & 0xff;
+    const rgb = v & 0xffffff;
+    let key;
+    if (oldId === matteId) {
+      const y = (idx / _strideY) | 0;
+      const rem = idx - y * _strideY;
+      const z = (rem / _strideZ) | 0;
+      const x = rem - z * _strideZ;
+      key = classify(x, y, z, (rgb >>> 16) & 255, (rgb >>> 8) & 255, rgb & 255);
+    } else {
+      key = oldKeys[oldId - 1] || 'stone';
+    }
+    cells[idx] = ((getNewId(key) << 24) | rgb) >>> 0;
+  }
+  g.materialKeys = newKeys.length > 0 ? newKeys : ['stone'];
+  g._matIndexByKey = new Map(g.materialKeys.map((k, i) => [k, i + 1]));
 }

@@ -8,11 +8,11 @@
  * - Twin-pillar carved walnut and forged-brass optical cradle stand grounded
  *   flush at y = 0 across both LOD0 and LOD1, featuring a hollowed central
  *   base arch (`g.clear()`), semicircular brass-lined yokes (`g.clear()`), and
- *   an engraved front brass plaque (`matte_voxel` + `metallic_forged`).
+ *   an engraved front brass plaque (`wood_walnut` + `metallic_forged`).
  * - Octagonal brass-bound walnut kaleidoscope barrel hollowed cleanly via
  *   `g.clear()` to house three angled silvered internal mirrors, fitted at the
  *   rear with a turned forged-brass eyepiece and optical ocular lens
- *   (`matte_voxel` + `metallic_forged` + `translucent_crystal`).
+ *   (`wood_walnut` + `metallic_forged` + `translucent_crystal`).
  * - Rotating front faceted octagonal crystal bead chamber mounted on a knurled
  *   brass rotation collar (`kineticParts`: `front_prism_chamber`, `mode:
  *   'rotate'`), hollowed internally (`g.clear()`) and filled with luminous
@@ -118,7 +118,7 @@ function buildWalnutOpticalCradle(g, pal) {
           const col = y === 3
             ? pal.walnutLight(x, y, z)
             : (isEdge || y === 0 ? pal.walnutDark(x, y, z) : pal.walnutMain(x, y, z));
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'wood_walnut');
         }
       }
     }
@@ -156,7 +156,7 @@ function buildWalnutOpticalCradle(g, pal) {
             g.set(x, y, z, y === 13 ? pal.brassBright(x, y, z) : pal.brassMain(x, y, z), 'metallic_forged');
           } else {
             const isOuter = x === x0 || x === x1 || z === cz - zHalf || z === cz + zHalf;
-            g.set(x, y, z, isOuter ? pal.walnutDark(x, y, z) : pal.walnutMain(x, y, z), 'matte_voxel');
+            g.set(x, y, z, isOuter ? pal.walnutDark(x, y, z) : pal.walnutMain(x, y, z), 'wood_walnut');
           }
         }
       }
@@ -205,7 +205,7 @@ function buildOctagonalBarrelAndEyepiece(g, pal) {
           g.set(x, gy, gz, dy > 0 ? pal.brassBright(x, gy, gz) : pal.brassMain(x, gy, gz), 'metallic_forged');
         } else {
           const col = dy > 2 ? pal.walnutLight(x, gy, gz) : (dy < -2 ? pal.walnutDark(x, gy, gz) : pal.walnutMain(x, gy, gz));
-          g.set(x, gy, gz, col, 'matte_voxel');
+          g.set(x, gy, gz, col, 'wood_walnut');
         }
       }
     }
@@ -467,7 +467,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['wood_walnut', 'metallic_forged', 'translucent_crystal', 'emissive_glow']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

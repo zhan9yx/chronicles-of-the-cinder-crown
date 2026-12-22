@@ -8,10 +8,10 @@
  * - Octagonal forged-iron and aged-bronze relic display cradle grounded flush
  *   at y = 0 across both LOD0 and LOD1, with a hollowed base recess
  *   (`g.clear()`), riveted bronze retention hoop, and four curved claw prongs
- *   clasping the carapace rim (`metallic_forged` + `matte_voxel`).
+ *   clasping the carapace rim (`metallic_forged` + `chitin_shell`).
  * - Domed, three-segment dark-brown chitinous burrow beetle dorsal carapace
  *   with recessed tergite plate seams (`g.clear()`), scalloped lateral flanges,
- *   central keel ridge, and pale mineralized eruption fissures (`matte_voxel`).
+ *   central keel ridge, and pale mineralized eruption fissures (`chitin_shell`).
  * - Symbiotic cluster of seven tilted hexagonal-faceted amethyst crystal spires
  *   bursting from the dorsal shell (`translucent_crystal`), interlaced with
  *   luminous violet-magenta arcane conduction veins along the crystal sockets
@@ -114,7 +114,7 @@ function buildBronzeRelicCradle(g, pal) {
         const isRim = ax >= span - 1 || az >= span - 1 || (ax + az) >= span * 1.44 - 1.3;
 
         if (y === 0) {
-          g.set(gx, y, gz, isRim ? pal.ironDark(gx, y, gz) : pal.slateBase(gx, y, gz), isRim ? 'metallic_forged' : 'matte_voxel');
+          g.set(gx, y, gz, isRim ? pal.ironDark(gx, y, gz) : pal.slateBase(gx, y, gz), isRim ? 'metallic_forged' : 'stone_basalt');
         } else if (y === 4) {
           if (isRim) {
             g.set(gx, y, gz, pal.bronzeBright(gx, y, gz), 'metallic_forged');
@@ -123,7 +123,7 @@ function buildBronzeRelicCradle(g, pal) {
           const col = isRim
             ? (y === 3 ? pal.bronzeMain(gx, y, gz) : pal.ironMain(gx, y, gz))
             : pal.slateBase(gx, y, gz);
-          g.set(gx, y, gz, col, isRim ? 'metallic_forged' : 'matte_voxel');
+          g.set(gx, y, gz, col, isRim ? 'metallic_forged' : 'stone_basalt');
         }
       }
     }
@@ -213,7 +213,7 @@ function buildSegmentedChitinCarapace(g, pal) {
         } else if (y === topY) {
           col = pal.chitinWarm(x, y, z);
         }
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'chitin_shell');
       }
     }
   }
@@ -476,7 +476,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 32000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['stone_basalt', 'chitin_shell', 'metallic_forged', 'translucent_crystal', 'emissive_glow']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

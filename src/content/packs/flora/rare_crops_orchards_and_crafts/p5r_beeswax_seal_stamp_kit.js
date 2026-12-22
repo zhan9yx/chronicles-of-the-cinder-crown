@@ -58,13 +58,13 @@ export const furnishingMeta = Object.freeze({
 });
 
 const PAL = Object.freeze({
-  // Dark walnut dovetail box & inlay tones (matte_voxel)
+  // Dark walnut dovetail box & inlay tones (wood_walnut)
   walnutDeep: 0x3b2316,
   walnutDark: 0x573420,
   walnutMid: 0x784a2d,
   walnutLight: 0xa66d46,
 
-  // Turned rosewood stamp handle & burgundy hard tray lining (matte_voxel)
+  // Turned rosewood stamp handle (wood_rosewood) & burgundy velvet tray lining (cloth_velvet)
   rosewoodDark: 0x4f1c1c,
   rosewoodMid: 0x7a2b28,
   trayBurgundy: 0x6e1f32,
@@ -75,12 +75,12 @@ const PAL = Object.freeze({
   brassBright: 0xd4a94e,
   brassGleam: 0xf2d683,
 
-  // Crimson sealing wax sticks & embossed medallions (matte_voxel)
+  // Crimson sealing wax sticks & embossed medallions (wax_seal)
   waxCrimsonDark: 0x7f141e,
   waxCrimsonMid: 0xb31d2c,
   waxCrimsonBright: 0xd93848,
 
-  // Golden-amber beeswax sticks (translucent_crystal) & cream tea candle (matte_voxel)
+  // Golden-amber beeswax sticks (translucent_crystal) & cream tea candle (wax_seal)
   amberWaxMid: 0xd97706,
   amberWaxBright: 0xfbbf24,
   candleCream: 0xf3e8d2,
@@ -91,7 +91,7 @@ const PAL = Object.freeze({
   flameCore: 0xfffbeb,
 });
 
-function setMat(g, x, y, z, color, mat = 'matte_voxel') {
+function setMat(g, x, y, z, color, mat = 'wood_walnut') {
   const xi = Math.round(x);
   const yi = Math.round(y);
   const zi = Math.round(z);
@@ -137,7 +137,7 @@ function buildWalnutDovetailBox(g) {
         } else {
           col = PAL.walnutDark;
         }
-        setMat(g, x, y, z, col, 'matte_voxel');
+        setMat(g, x, y, z, col, 'wood_walnut');
       }
     }
   }
@@ -154,7 +154,7 @@ function buildWalnutDovetailBox(g) {
   // Rich burgundy-lined tray floor (y = 2)
   for (let x = x0 + 2; x <= x1 - 2; x++) {
     for (let z = z0 + 2; z <= z1 - 2; z++) {
-      setMat(g, x, 2, z, PAL.trayBurgundy, 'matte_voxel');
+      setMat(g, x, 2, z, PAL.trayBurgundy, 'cloth_velvet');
     }
   }
 
@@ -163,7 +163,7 @@ function buildWalnutDovetailBox(g) {
   for (let y = 3; y <= 7; y++) {
     for (let z = z0 + 2; z <= z1 - 2; z++) {
       const col = y === 7 ? PAL.brassMid : PAL.walnutMid;
-      const mat = y === 7 ? 'metallic_forged' : 'matte_voxel';
+      const mat = y === 7 ? 'metallic_forged' : 'wood_walnut';
       setMat(g, 22, y, z, col, mat);
       setMat(g, 38, y, z, col, mat);
     }
@@ -171,7 +171,7 @@ function buildWalnutDovetailBox(g) {
   // Sub-divider inside center bay separating wax sticks from medallions (z = 29)
   for (let y = 3; y <= 6; y++) {
     for (let x = 23; x <= 37; x++) {
-      setMat(g, x, y, 29, y === 6 ? PAL.walnutLight : PAL.walnutMid, 'matte_voxel');
+      setMat(g, x, y, 29, y === 6 ? PAL.walnutLight : PAL.walnutMid, 'wood_walnut');
     }
   }
 
@@ -220,14 +220,14 @@ function buildWalnutDovetailBox(g) {
       const isFrame = x <= x0 + 2 || x >= x1 - 2 || s <= 2 || s >= 22;
       const isOuterBrassRim = x === x0 || x === x1 || s === 24 || s === 23;
       // Outer walnut lid backplate with forged-brass perimeter edge trim
-      setMat(g, x, ly, lzBack - 1, isOuterBrassRim ? PAL.brassBright : isFrame ? PAL.walnutLight : PAL.walnutMid, isOuterBrassRim ? 'metallic_forged' : 'matte_voxel');
-      setMat(g, x, ly, lzBack, isOuterBrassRim ? PAL.brassGleam : isFrame ? PAL.walnutLight : PAL.walnutMid, isOuterBrassRim ? 'metallic_forged' : 'matte_voxel');
+      setMat(g, x, ly, lzBack - 1, isOuterBrassRim ? PAL.brassBright : isFrame ? PAL.walnutLight : PAL.walnutMid, isOuterBrassRim ? 'metallic_forged' : 'wood_walnut');
+      setMat(g, x, ly, lzBack, isOuterBrassRim ? PAL.brassGleam : isFrame ? PAL.walnutLight : PAL.walnutMid, isOuterBrassRim ? 'metallic_forged' : 'wood_walnut');
       // Inner recessed lid frame & burgundy inlay
       if (isFrame) {
-        setMat(g, x, ly, lzBack + 1, isOuterBrassRim ? PAL.brassGleam : PAL.walnutLight, isOuterBrassRim ? 'metallic_forged' : 'matte_voxel');
-        setMat(g, x, ly, lzBack + 2, s >= 23 ? PAL.brassBright : PAL.walnutMid, s >= 23 ? 'metallic_forged' : 'matte_voxel');
+        setMat(g, x, ly, lzBack + 1, isOuterBrassRim ? PAL.brassGleam : PAL.walnutLight, isOuterBrassRim ? 'metallic_forged' : 'wood_walnut');
+        setMat(g, x, ly, lzBack + 2, s >= 23 ? PAL.brassBright : PAL.walnutMid, s >= 23 ? 'metallic_forged' : 'wood_walnut');
       } else {
-        setMat(g, x, ly, lzBack + 1, PAL.trayBurgundy, 'matte_voxel');
+        setMat(g, x, ly, lzBack + 1, PAL.trayBurgundy, 'cloth_velvet');
       }
     }
   }
@@ -291,7 +291,7 @@ function buildWaxSealStamp(g) {
           setMat(g, sx + dx, y, sz + dz, PAL.brassBright, 'metallic_forged');
         } else {
           const col = dx + dz > 1 ? PAL.rosewoodMid : PAL.rosewoodDark;
-          setMat(g, sx + dx, y, sz + dz, col, 'matte_voxel');
+          setMat(g, sx + dx, y, sz + dz, col, 'wood_rosewood');
         }
       }
     }
@@ -344,7 +344,7 @@ function buildBeeswaxSticksAndMedallions(g) {
                 : y === 3
                   ? PAL.waxCrimsonDark
                   : PAL.waxCrimsonMid;
-            setMat(g, x, y, z, col, 'matte_voxel');
+            setMat(g, x, y, z, col, 'wax_seal');
           } else {
             const col = y >= 5 ? PAL.amberWaxBright : PAL.amberWaxMid;
             setMat(g, x, y, z, col, 'translucent_crystal');
@@ -370,7 +370,7 @@ function buildBeeswaxSticksAndMedallions(g) {
         for (let y = 3; y <= h; y++) {
           if (s.kind === 'crimson') {
             const col = isCrest && y === 5 ? PAL.brassGleam : isRim ? PAL.waxCrimsonBright : PAL.waxCrimsonMid;
-            const mat = isCrest && y === 5 ? 'metallic_forged' : 'matte_voxel';
+            const mat = isCrest && y === 5 ? 'metallic_forged' : 'wax_seal';
             setMat(g, s.cx + dx, y, s.cz + dz, col, mat);
           } else {
             const col = y === 5 ? PAL.amberWaxBright : PAL.amberWaxMid;
@@ -436,7 +436,7 @@ function buildCandleWarmerAndSpoon(g) {
     for (let dx = -2; dx <= 2; dx++) {
       for (let dz = -2; dz <= 2; dz++) {
         if (Math.hypot(dx, dz) > 2.3) continue;
-        setMat(g, wx + dx, y, wz + dz, y === 4 ? PAL.brassMid : PAL.candleCream, y === 4 ? 'metallic_forged' : 'matte_voxel');
+        setMat(g, wx + dx, y, wz + dz, y === 4 ? PAL.brassMid : PAL.candleCream, y === 4 ? 'metallic_forged' : 'wax_seal');
       }
     }
   }
@@ -461,7 +461,7 @@ function buildCandleWarmerAndSpoon(g) {
           // Hollow spoon ladle bowl filled with shimmering molten crimson-gold wax at y=17, clear air above
           if (y === 17) {
             const col = d < 1.3 ? PAL.flameGold : PAL.waxCrimsonBright;
-            const mat = d < 1.3 ? 'emissive_rune' : 'matte_voxel';
+            const mat = d < 1.3 ? 'emissive_rune' : 'wax_seal';
             setMat(g, wx + dx, y, wz + dz, col, mat);
           } else {
             clearAt(g, wx + dx, y, wz + dz);
@@ -489,7 +489,7 @@ function buildCandleWarmerAndSpoon(g) {
       // Turned dark walnut grip with brass end-cap
       const isCap = z >= 36;
       const col = isCap ? PAL.brassGleam : z % 3 === 0 ? PAL.walnutLight : PAL.walnutMid;
-      const mat = isCap ? 'metallic_forged' : 'matte_voxel';
+      const mat = isCap ? 'metallic_forged' : 'wood_walnut';
       setMat(g, wx, hy, z, col, mat);
       setMat(g, wx + 1, hy, z, isCap ? PAL.brassMid : PAL.walnutDark, mat);
       setMat(g, wx - 1, hy, z, isCap ? PAL.brassMid : PAL.walnutDark, mat);

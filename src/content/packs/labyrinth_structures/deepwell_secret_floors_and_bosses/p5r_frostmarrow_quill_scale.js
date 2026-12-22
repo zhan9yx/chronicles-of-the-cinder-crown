@@ -61,18 +61,18 @@ export const furnishingMeta = Object.freeze({
 });
 
 const PAL = Object.freeze({
-  // Deep frost-slate plinth & scale shadow tones (matte_voxel)
+  // Deep frost-slate plinth & scale shadow tones (stone_ashlar)
   slateDeep: 0x162030,
   scaleAbyss: 0x102542,
   scaleNavy: 0x1a3b66,
 
-  // Shingled frost-blue armored scale plates (matte_voxel)
+  // Shingled frost-blue armored scale plates (chitin_shell)
   scaleCobalt: 0x255894,
   scaleCerulean: 0x3b82c4,
   scaleFrost: 0x7ab8eb,
   scaleRimIce: 0xbce3fc,
 
-  // Hollow frost-bone quill spines (matte_voxel)
+  // Hollow frost-bone quill spines (bone_antler)
   boneShadow: 0x7d8a96,
   boneDark: 0xa6b3bf,
   boneIvory: 0xd8e0e6,
@@ -100,7 +100,7 @@ function hash3(x, y, z) {
   return ((h ^ (h >> 16)) >>> 0) / 4294967295;
 }
 
-function setMat(g, x, y, z, color, mat = 'matte_voxel') {
+function setMat(g, x, y, z, color, mat = 'stone_ashlar') {
   const xi = Math.round(x);
   const yi = Math.round(y);
   const zi = Math.round(z);
@@ -167,7 +167,7 @@ function buildSilverClaspCradle(g) {
           : isRim
             ? PAL.silverMid
             : PAL.scaleAbyss;
-        const mat = isRim && y >= 1 ? 'metallic_forged' : 'matte_voxel';
+        const mat = isRim && y >= 1 ? 'metallic_forged' : 'stone_ashlar';
         setMat(g, x, y, z, col, mat);
       }
     }
@@ -278,7 +278,7 @@ function buildScalePlate(g, opts) {
         const n = hash3(Math.round(px), Math.round(py), Math.round(pz));
 
         let col;
-        let mat = 'matte_voxel';
+        let mat = 'chitin_shell';
 
         if (isRootSeam && tier >= 1) {
           col = n > 0.5 ? PAL.marrowCyan : PAL.marrowDeep;
@@ -323,10 +323,10 @@ function buildShingledScaleCluster(g) {
         const n = hash3(x, y, z);
         if (r2 > 0.78 && y > 8) {
           const col = n > 0.65 ? PAL.marrowCyan : n > 0.25 ? PAL.marrowDeep : PAL.scaleNavy;
-          const mat = n > 0.25 ? 'emissive_rune' : 'matte_voxel';
+          const mat = n > 0.25 ? 'emissive_rune' : 'chitin_shell';
           setMat(g, x, y, z, col, mat);
         } else {
-          setMat(g, x, y, z, n > 0.5 ? PAL.scaleNavy : PAL.scaleAbyss, 'matte_voxel');
+          setMat(g, x, y, z, n > 0.5 ? PAL.scaleNavy : PAL.scaleAbyss, 'chitin_shell');
         }
       }
     }
@@ -457,7 +457,7 @@ function buildHollowBoneQuill(g, p0, p1, p2, baseRadius, steps) {
               : dist > effR * 0.75
                 ? PAL.boneDark
                 : PAL.boneShadow;
-          setMat(g, px, py, pz, col, 'matte_voxel');
+          setMat(g, px, py, pz, col, 'bone_antler');
         }
       }
     }

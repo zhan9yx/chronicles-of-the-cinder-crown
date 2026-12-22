@@ -5,7 +5,7 @@
  *
  * Otherworld Hero Stopped Pocket Chronometer (异界勇者停摆怀表遗物):
  * - Stepped molded dark-walnut display stand grounded strictly flush at y = 0
- *   (`matte_voxel`), carved with horizontal molding grooves (`g.clear()`) and an
+ *   (`wood_walnut`), carved with horizontal molding grooves (`g.clear()`) and an
  *   inclined backrest cradle hollowed into a deep crimson velvet recess (`g.clear()`).
  * - Octagonal forged-brass pocket chronometer (`metallic_forged`) reclining inside
  *   the velvet cradle, featuring carved chronometric inscription grooves around its
@@ -136,7 +136,7 @@ function buildWalnutStandAndVelvetCradle(g, pal) {
           : isTrim
             ? pal.walnutHighlight
             : pal.walnutMid;
-        setSafe(g, x, y, z, p(x, y, z), 'matte_voxel');
+        setSafe(g, x, y, z, p(x, y, z), 'wood_walnut');
       }
     }
   }
@@ -184,7 +184,7 @@ function buildWalnutStandAndVelvetCradle(g, pal) {
       for (let z = zBack; z <= zFront; z += 1) {
         const isBack = z === zBack;
         const p = isSide || isBack ? pal.walnutHighlight : pal.walnutMid;
-        setSafe(g, x, y, z, p(x, y, z), 'matte_voxel');
+        setSafe(g, x, y, z, p(x, y, z), 'wood_walnut');
       }
     }
   }
@@ -206,11 +206,11 @@ function buildWalnutStandAndVelvetCradle(g, pal) {
         // Line the recessed floor (zFront - 2) with plush deep crimson velvet
         const h = hash3(x, y, zFront - 2);
         const pVel = h > 0.65 ? pal.velvetHighlight : (h < 0.25 ? pal.velvetDeep : pal.velvetCrimson);
-        setSafe(g, x, y, zFront - 2, pVel(x, y, zFront - 2), 'matte_voxel');
+        setSafe(g, x, y, zFront - 2, pVel(x, y, zFront - 2), 'cloth_velvet');
       } else {
         // Beveled velvet-trimmed inner bezel lip around the recess
-        setSafe(g, x, y, zFront, pal.velvetDeep(x, y, zFront), 'matte_voxel');
-        setSafe(g, x, y, zFront - 1, pal.velvetCrimson(x, y, zFront - 1), 'matte_voxel');
+        setSafe(g, x, y, zFront, pal.velvetDeep(x, y, zFront), 'cloth_velvet');
+        setSafe(g, x, y, zFront - 1, pal.velvetCrimson(x, y, zFront - 1), 'cloth_velvet');
       }
     }
   }
@@ -539,7 +539,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 20000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'glazed_ceramic', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['wood_walnut', 'cloth_velvet', 'metallic_forged', 'glazed_ceramic', 'translucent_crystal']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

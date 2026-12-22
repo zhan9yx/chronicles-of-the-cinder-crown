@@ -93,9 +93,9 @@ function stampFlaredRoots(g, cx, cz, rootCount, reachMin, reachMax, collarH, bar
       const pz = cz + Math.sin(ang) * (2.2 + t * reach) + Math.cos(ang) * wiggle;
       const py = Math.max(0, Math.pow(1 - t, 1.55) * kneeH);
       const rad = Math.max(0.85, (1 - t * 0.72) * 2.6);
-      g.ellipsoid(px, py, pz, rad, rad * 0.85, rad, barkFn, 'bark');
+      g.ellipsoid(px, py, pz, rad, rad * 0.85, rad, barkFn, 'bark_rough');
       if (t > 0.25 && t < 0.82 && k % 3 === 0) {
-        g.ellipsoid(px, py + rad * 0.65, pz, rad * 0.75, 0.85, rad * 0.75, mossFn, 'moss');
+        g.ellipsoid(px, py + rad * 0.65, pz, rad * 0.75, 0.85, rad * 0.75, mossFn, 'moss_tuft');
       }
     }
   }
@@ -105,13 +105,71 @@ function stampFlaredRoots(g, cx, cz, rootCount, reachMin, reachMax, collarH, bar
     const mr = 3.2 + rnd() * 3.2;
     const mx = cx + Math.cos(ma) * mr;
     const mz = cz + Math.sin(ma) * mr;
-    g.ellipsoid(mx, 0.8, mz, 2.2 + rnd() * 1.3, 1.1, 1.9 + rnd() * 1.2, mossFn, 'moss');
+    g.ellipsoid(mx, 0.8, mz, 2.2 + rnd() * 1.3, 1.1, 1.9 + rnd() * 1.2, mossFn, 'moss_tuft');
+  }
+}
+
+
+function pruneFloating26CC(g) {
+  const { dimX, dimY, dimZ, cells, _strideY, _strideZ } = g;
+  const n = cells.length;
+  const compId = new Int32Array(n);
+  const stack = new Int32Array(n);
+  let nextId = 0;
+  let bestId = 0;
+  let bestSize = 0;
+  for (let i = 0; i < n; i++) {
+    if (cells[i] === 0 || compId[i] !== 0) continue;
+    const cid = ++nextId;
+    let sp = 0;
+    let size = 0;
+    stack[sp++] = i;
+    compId[i] = cid;
+    while (sp > 0) {
+      const cur = stack[--sp];
+      size++;
+      const y = (cur / _strideY) | 0;
+      const rem = cur - y * _strideY;
+      const z = (rem / _strideZ) | 0;
+      const x = rem - z * _strideZ;
+      for (let dy = -1; dy <= 1; dy++) {
+        const ny = y + dy;
+        if (ny < 0 || ny >= dimY) continue;
+        const nyo = ny * _strideY;
+        for (let dz = -1; dz <= 1; dz++) {
+          const nz = z + dz;
+          if (nz < 0 || nz >= dimZ) continue;
+          const nzo = nyo + nz * _strideZ;
+          for (let dx = -1; dx <= 1; dx++) {
+            if (dx === 0 && dy === 0 && dz === 0) continue;
+            const nx = x + dx;
+            if (nx < 0 || nx >= dimX) continue;
+            const ni = nzo + nx;
+            if (cells[ni] !== 0 && compId[ni] === 0) {
+              compId[ni] = cid;
+              stack[sp++] = ni;
+            }
+          }
+        }
+      }
+    }
+    if (size > bestSize) {
+      bestSize = size;
+      bestId = cid;
+    }
+  }
+  if (bestId > 0 && nextId > 1) {
+    for (let i = 0; i < n; i++) {
+      if (compId[i] !== 0 && compId[i] !== bestId) cells[i] = 0;
+    }
   }
 }
 
 export function build(id = entryId, ctx = {}) {
   const VS = 0.05;
   const g = grid(84, 96, 84, VS);
+  g.materialKeys = [];
+  g._matIndexByKey.clear();
   const lod1 = (ctx.lodLevel ?? 0) >= 1;
   const seed = 910479541;
   let _s = seed >>> 0;
@@ -144,7 +202,7 @@ export function build(id = entryId, ctx = {}) {
         if (Math.hypot(dx, dz) > flute) continue;
         const isGroove = Math.sin(ang * 5 + y * 0.13) < -0.45;
         const col = isGroove || y % 5 === 0 ? barkDark : barkMid;
-        g.set(Math.round(cx + swayX + dx), y, Math.round(cz + swayZ + dz), col, 'bark');
+        g.set(Math.round(cx + swayX + dx), y, Math.round(cz + swayZ + dz), col, 'bark_rough');
       }
     }
   }
@@ -161,19 +219,30 @@ export function build(id = entryId, ctx = {}) {
     const mz = cz + Math.sin(a) * reach * 0.52;
     const ex = cx + Math.cos(a) * reach;
     const ez = cz + Math.sin(a) * reach;
-    strand(g, [[cx, startY, cz], [mx, midY, mz], [ex, endY, ez]], barkMid, 1.55, 'bark');
+    strand(g, [[cx, startY, cz], [mx, midY, mz], [ex, endY, ez]], barkMid, 1.55, 'bark_rough');
     // Secondary forked sub-branch
     const fa = a + (i % 2 === 0 ? 0.58 : -0.58);
     const fx = mx + Math.cos(fa) * (9 + rnd() * 6);
     const fz = mz + Math.sin(fa) * (9 + rnd() * 6);
     const fy = midY + 8 + rnd() * 6;
-    strand(g, [[mx, midY, mz], [fx, fy, fz]], barkDark, 1.0, 'bark');
+    strand(g, [[mx, midY, mz], [fx, fy, fz]], barkDark, 1.0, 'bark_rough');
     clusters.push([ex, endY + 4, ez, 10.5 + rnd() * 4.0, 6.4 + rnd() * 2.6]);
     clusters.push([fx, fy + 4, fz, 9.2 + rnd() * 3.4, 5.8 + rnd() * 2.2]);
   }
   clusters.push([cx - 2, 69, cz + 2, 13.0, 8.2]);
   clusters.push([cx + 5, 74, cz - 4, 10.8, 7.2]);
   clusters.push([cx - 5, 64, cz - 6, 9.8, 6.4]);
+
+  // Wave-22C audit fix: organic branch-anchored sub-clusters routed through 3D noise carving (zero smooth pancakes)
+  const baseClusterLen = clusters.length;
+  for (let sc = 0; sc < 4; sc++) {
+    const [ax, ay, az, arx, ary] = clusters[(sc * 3) % baseClusterLen];
+    const ang = (sc / 4) * Math.PI * 2 + 0.45;
+    const ox = Math.max(10, Math.min(g.dimX - 11, ax + Math.cos(ang) * 4.5));
+    const oz = Math.max(10, Math.min(g.dimZ - 11, az + Math.sin(ang) * 4.5));
+    const oy = Math.max(38, Math.min(g.dimY - 11, ay - 2.0 + (sc % 2) * 3.5));
+    clusters.push([ox, oy, oz, arx * 0.86, ary * 0.88]);
+  }
 
   // Jagged 3D-noise-eroded botanical leaf clusters with sky-light cavities & per-voxel sun-dappled gradients
   const canopyMinY = 34;
@@ -201,7 +270,7 @@ export function build(id = entryId, ctx = {}) {
           const nMacro = vnoise3(x * 0.21, y * 0.23, z * 0.21, seed + ci * 17);
           const nMicro = vnoise3(x * 0.56, y * 0.56, z * 0.56, seed + 991);
           const edge = d + (nMacro - 0.5) * 0.66 + (nMicro - 0.5) * 0.36;
-          if (edge > 0.94) continue;
+          if (edge > 0.97) continue;
 
           const h = hash3(x, y, z, seed + 37);
           // Interior sky-light perforations so light & woody branches peek through airy foliage
@@ -217,15 +286,15 @@ export function build(id = entryId, ctx = {}) {
 
           const col = light > 0.44 ? leafSun : light > 0.06 ? leafMid : light > -0.28 ? leafCore : leafShade;
           if (stride === 1) {
-            g.set(x, y, z, col, 'blossom');
+            g.set(x, y, z, col, 'foliage_leaf');
           } else {
-            g.box(x, y, z, Math.min(g.dimX - 2, x + 1), Math.min(g.dimY - 2, y + 1), Math.min(g.dimZ - 2, z + 1), col, 'blossom');
+            g.box(x, y, z, Math.min(g.dimX - 2, x + 1), Math.min(g.dimY - 2, y + 1), Math.min(g.dimZ - 2, z + 1), col, 'foliage_leaf');
           }
         }
       }
     }
   }
-
+  pruneFloating26CC(g);
 
   return finish(id, g, ctx);
 }

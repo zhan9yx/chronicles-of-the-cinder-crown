@@ -85,7 +85,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   const FUR_SLATE = paint('ashlar', 0x627182)(0, 0, 0);
   const FUR_DARK = paint('ashlar', 0x3e4957)(0, 0, 0);
 
-  const setVox = (x, y, z, col, mat = 'matte_voxel') => {
+  const setVox = (x, y, z, col, mat = 'bone_antler') => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
@@ -146,7 +146,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           const [ox, oy, oz] = prevCenter;
           if (Math.abs(icx - ox) + Math.abs(icy - oy) + Math.abs(icz - oz) > 1) {
             const bridgeCol = tGlobal > frostEnd ? ICE_CYAN : FROST_LIGHT;
-            const bridgeMat = tGlobal > frostEnd ? 'emissive_rune' : 'matte_voxel';
+            const bridgeMat = tGlobal > frostEnd ? 'emissive_rune' : 'translucent_crystal';
             setVox(icx, oy, oz, bridgeCol, bridgeMat);
             setVox(icx, icy, oz, bridgeCol, bridgeMat);
           }
@@ -168,11 +168,11 @@ export function build(idOrCtx = {}, maybeCtx) {
               const isRidgeCrest = ringWave > 1.06 && dist >= r - 0.85;
               const isLit = dy + dz * 0.6 > 0;
               let col;
-              let mat = 'matte_voxel';
+              let mat = 'bone_antler';
 
               if (crystalTip && tGlobal >= 0.86) {
                 col = tGlobal >= 0.94 ? ICE_WHITE : isLit ? ICE_GLOW : ICE_CYAN;
-                mat = tGlobal >= 0.90 || (dx === 0 && dz === 0) ? 'emissive_rune' : 'matte_voxel';
+                mat = tGlobal >= 0.90 || (dx === 0 && dz === 0) ? 'emissive_rune' : 'translucent_crystal';
               } else if (tGlobal >= frostEnd) {
                 col = isLit ? FROST_PALE : FROST_MID;
               } else if (tGlobal >= frostStart) {
@@ -208,10 +208,10 @@ export function build(idOrCtx = {}, maybeCtx) {
       setVox(tx, ty + dirY, tz, ICE_WHITE, 'emissive_rune');
       setVox(tx + dirX, ty + dirY, tz, ICE_WHITE, 'emissive_rune');
       // 周围四向冰晶小棱片
-      setVox(tx + 1, ty, tz, ICE_CYAN, 'matte_voxel');
-      setVox(tx - 1, ty, tz, ICE_CYAN, 'matte_voxel');
-      setVox(tx, ty, tz + 1, ICE_DEEP, 'matte_voxel');
-      setVox(tx, ty, tz - 1, ICE_DEEP, 'matte_voxel');
+      setVox(tx + 1, ty, tz, ICE_CYAN, 'translucent_crystal');
+      setVox(tx - 1, ty, tz, ICE_CYAN, 'translucent_crystal');
+      setVox(tx, ty, tz + 1, ICE_DEEP, 'translucent_crystal');
+      setVox(tx, ty, tz - 1, ICE_DEEP, 'translucent_crystal');
       if (dirZ !== 0) {
         setVox(tx, ty, tz + dirZ, ICE_GLOW, 'emissive_rune');
       }
@@ -237,7 +237,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         else if (y === archH) col = IVORY_BRIGHT;
         else if (y >= archH - 2) col = IVORY_MAIN;
         else col = BONE_SHADE;
-        setVox(cx + dx, y, cz + dz, col, 'matte_voxel');
+        setVox(cx + dx, y, cz + dz, col, 'bone_antler');
       }
     }
   }
@@ -262,7 +262,7 @@ export function build(idOrCtx = {}, maybeCtx) {
                 : d > r - 1.1
                   ? BONE_DEEP
                   : IVORY_WARM;
-          setVox(px + dx, y, cz + dz, col, 'matte_voxel');
+          setVox(px + dx, y, cz + dz, col, 'bone_antler');
         }
       }
     }
@@ -397,10 +397,10 @@ export function build(idOrCtx = {}, maybeCtx) {
     for (const [ix, iy, iz, len] of icicles) {
       for (let k = 0; k < len; k++) {
         const col = k === len - 1 ? ICE_WHITE : k === 0 ? FROST_LIGHT : ICE_GLOW;
-        const mat = k >= len - 2 ? 'emissive_rune' : 'matte_voxel';
+        const mat = k >= len - 2 ? 'emissive_rune' : 'translucent_crystal';
         setVox(ix, iy - k, iz, col, mat);
         if (k === 0) {
-          setVox(ix, iy + 1, iz, FROST_PALE, 'matte_voxel');
+          setVox(ix, iy + 1, iz, FROST_PALE, 'translucent_crystal');
         }
       }
     }

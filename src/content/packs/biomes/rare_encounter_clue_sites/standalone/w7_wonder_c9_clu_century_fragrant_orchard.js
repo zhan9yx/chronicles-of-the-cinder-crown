@@ -118,7 +118,7 @@ function buildGrid() {
           const col = y === wallH
             ? paintWallLight(x, y, z)
             : (v > 0.6 ? paintWallLight(x, y, z) : (v > 0.25 ? paintWallMid(x, y, z) : paintWallDark(x, y, z)));
-          g.set(x, y, z, col, 'wood');
+          g.set(x, y, z, col, 'stone');
         }
       } else {
         const soilY = 6 + Math.round(fbm2(x, z, 9, 47) * 2);
@@ -157,12 +157,12 @@ function buildGrid() {
       for (let dz = -l.rx; dz <= l.rx; dz++) {
         for (let dx = -l.rx; dx <= l.rx; dx++) {
           const nd = Math.hypot(dx / l.rx, dy / l.ry, dz / l.rx);
-          const fuzz = hash3i(tx + dx, ty + dy, tz + dz, 409 + li) * 0.24;
+          const fuzz = fbm2(tx + dx, tz + dz, 5, 409 + li) * 0.14 + hash3i((tx + dx) >> 1, (ty + dy) >> 1, (tz + dz) >> 1, 409 + li) * 0.08;
           if (nd + fuzz > 1.0) continue;
           const px = tx + dx, py = ty + dy, pz = tz + dz;
           if (px < 0 || px >= W || py < 0 || py >= H || pz < 0 || pz >= D) continue;
           const col = dy > 4 ? paintLeafBright(px, py, pz) : (dy > -4 ? paintLeafMid(px, py, pz) : paintLeafDark(px, py, pz));
-          g.set(px, py, pz, col, 'wood');
+          g.set(px, py, pz, col, 'foliage');
         }
       }
     }

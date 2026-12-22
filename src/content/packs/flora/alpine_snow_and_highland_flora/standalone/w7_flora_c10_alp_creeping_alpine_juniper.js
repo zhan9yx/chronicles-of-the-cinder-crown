@@ -102,6 +102,8 @@ export const leafSprigCards = _buildLeafSprigCards();
 export function build(id = entryId, ctx = {}) {
   const VS = 0.05;
   const g = grid(84, 52, 78, VS);
+  g.materialKeys = [];
+  g._matIndexByKey.clear();
   const lod1 = (ctx.lodLevel ?? 0) >= 1;
   let _s = 4258368795 >>> 0;
   const rnd = () => { _s = (Math.imul(_s, 1664525) + 1013904223) >>> 0; return _s / 4294967296; };
@@ -182,6 +184,16 @@ export function build(id = entryId, ctx = {}) {
     g.ellipsoid(kx + 1, ky + kry * 0.68, kz, kr * 0.76, 1.5, kr * 0.7, snowTop, 'foliage');
   }
 
+  // Wave-22C: denser creeping conifer needle pads anchored across branches
+  const jCount = lod1 ? 10 : 22;
+  for (let ji = 0; ji < jCount; ji++) {
+    const ja = (ji / jCount) * Math.PI * 2 + (rnd() - 0.5) * 0.3;
+    const jr = 4 + rnd() * 14;
+    const jx = Math.max(5, Math.min(g.dimX - 6, g.dimX * 0.5 + Math.cos(ja) * jr));
+    const jz = Math.max(5, Math.min(g.dimZ - 6, g.dimZ * 0.5 + Math.sin(ja) * jr));
+    const jy = 5 + rnd() * 16;
+    g.ellipsoid(jx, jy, jz, 3.6 + rnd() * 2.4, 2.0 + rnd() * 1.2, 3.4 + rnd() * 2.2, ji % 3 === 0 ? needleBright : needleMid, 'foliage_leaf');
+  }
   return finish(id, g, ctx);
 }
 

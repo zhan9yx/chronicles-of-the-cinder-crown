@@ -5,12 +5,12 @@
  *
  * Astral Alignment Blade Plinth (星象对位剑台):
  * - Stepped volcanic-obsidian puzzle plinth (~1.38m wide x 1.25m tall) grounded flush at
- *   y = 0 (`matte_voxel` basalt foundation + `glazed_ceramic` polished obsidian panels),
+ *   y = 0 (`stone_basalt` basalt foundation + `glazed_ceramic` polished obsidian panels),
  *   framed with forged-brass corner clamps and an astronomic degree bezel (`metallic_forged`).
  * - Three deep cross-shaped sword slots carved cleanly with `g.clear()`, each housing a
  *   forged-brass mechanical spring-tongue at the base (`metallic_forged`).
  * - Central slot holds an inserted ancient relic broadsword hilt (`metallic_forged` +
- *   `matte_voxel` leather grip), illuminating sapphire-blue and astral-gold constellation
+ *   `leather_dark` leather grip), illuminating sapphire-blue and astral-gold constellation
  *   polylines and star-runes (`emissive_rune`) across the tabletop and front mural face.
  */
 
@@ -120,7 +120,7 @@ function downsampleGrid2x(src) {
       for (let dx = 0; dx < dw; dx += 1) {
         const sx0 = dx * 2;
         let chosenHex = 0;
-        let chosenMatKey = 'matte_voxel';
+        let chosenMatKey = 'stone_basalt';
         let bestScore = -1;
 
         for (let oy = 0; oy < 2; oy += 1) {
@@ -137,7 +137,7 @@ function downsampleGrid2x(src) {
               const hex = cell & 0xffffff;
               if (!hex) continue;
               const matId = cell >>> 24;
-              const matKey = src.materialKeys[matId] || 'matte_voxel';
+              const matKey = (matId > 0 ? src.materialKeys[matId - 1] : null) || 'stone_basalt';
               let score = 1;
               if (dy === 0 && sy === 0) score += 20;
               if (matKey === 'emissive_rune') score += 16;
@@ -180,7 +180,7 @@ function buildObsidianPlinth(g, pal) {
         const onEdge = x === x0 || x === x1 || z === z0 || z === z1;
         const col = onEdge ? pal.basaltLight(x, y, z)
           : (y <= 1 ? pal.basaltDeep(x, y, z) : pal.basaltMid(x, y, z));
-        g.set(x, y, z, col, 'matte_voxel');
+        g.set(x, y, z, col, 'stone_basalt');
       }
     }
   }
@@ -235,7 +235,7 @@ function buildObsidianPlinth(g, pal) {
           const col = isDegreeTick ? pal.brassBright(x, y, z) : pal.brassMid(x, y, z);
           g.set(x, y, z, col, 'metallic_forged');
         } else if (y === 27 || y === 28) {
-          g.set(x, y, z, pal.basaltMid(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.basaltMid(x, y, z), 'stone_basalt');
         } else {
           const h = hash3D(x, y, z, 37);
           const col = h > 0.78 ? pal.obsidianSheen(x, y, z) : pal.obsidianMid(x, y, z);
@@ -358,7 +358,7 @@ function buildInsertedRelicBlade(g, pal) {
         if (isRing) {
           g.set(bx + dx, y, bz + dz, pal.brassMid(bx + dx, y, bz + dz), 'metallic_forged');
         } else {
-          g.set(bx + dx, y, bz + dz, pal.leatherGrip(bx + dx, y, bz + dz), 'matte_voxel');
+          g.set(bx + dx, y, bz + dz, pal.leatherGrip(bx + dx, y, bz + dz), 'leather_dark');
         }
       }
     }

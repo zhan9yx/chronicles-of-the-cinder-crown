@@ -688,7 +688,10 @@ export function buildDawnBriarRoseBush(id, ctx = {}) {
       2.2
     );
   }
-  g.box(cx - 17, 0, cz + 5, cx - 8, 7, cz + 13, F.slateRock);
+  // Wave-22A visual polish: removed stray grey base box; organic loam root collar & lush lower briar skirt
+  g.ellipsoid(cx, 2, cz, 20, 3.2, 18, F.richLoam);
+  g.ellipsoid(cx - 10, 14, cz + 8, 13, 9, 12, (u, v, w) => v > 16 ? F.leafForest(u, v, w) : F.leafShadow(u, v, w));
+  g.ellipsoid(cx + 10, 14, cz - 7, 13, 9, 12, (u, v, w) => v > 16 ? F.leafForest(u, v, w) : F.leafShadow(u, v, w));
 
   // Interlacing thorny arching briar canes & lush serrated deep-green foliage mounds
   for (let i = 0; i < 8; i += 1) {
@@ -742,6 +745,12 @@ export function buildDawnBriarRoseBush(id, ctx = {}) {
   }
 
   ensureSingleComponent(g, cx, 6, cz);
+  _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (r > gr + 28 && r > 140) return 'blossom';
+    if (gr > r + 10 && gr > b + 6) return y <= 5 ? 'moss' : 'foliage';
+    if (y <= 5 && r < 110 && gr < 90) return 'soil';
+    return 'bark';
+  });
   return finish(id, g, ctx);
 }
 
@@ -1504,4 +1513,43 @@ export function upgradeC1FloraPart1Entry(entry) {
     });
   }
   return upgrade(entry, cfg.build, cfg.vs, cfg.span);
+}
+
+
+function _w22aRetagMatte(g, classify) {
+  const matteIdx = g.materialKeys.indexOf('matte_voxel');
+  if (matteIdx === -1) return;
+  const matteId = matteIdx + 1;
+  const oldKeys = g.materialKeys;
+  const newKeys = [];
+  const newIndex = new Map();
+  const getNewId = (key) => {
+    let id = newIndex.get(key);
+    if (!id) {
+      newKeys.push(key);
+      id = newKeys.length;
+      newIndex.set(key, id);
+    }
+    return id;
+  };
+  const { _strideY, _strideZ, cells } = g;
+  for (let idx = 0; idx < cells.length; idx += 1) {
+    const v = cells[idx];
+    if (v === 0) continue;
+    const oldId = (v >>> 24) & 0xff;
+    const rgb = v & 0xffffff;
+    let key;
+    if (oldId === matteId) {
+      const y = (idx / _strideY) | 0;
+      const rem = idx - y * _strideY;
+      const z = (rem / _strideZ) | 0;
+      const x = rem - z * _strideZ;
+      key = classify(x, y, z, (rgb >>> 16) & 255, (rgb >>> 8) & 255, rgb & 255);
+    } else {
+      key = oldKeys[oldId - 1] || 'stone';
+    }
+    cells[idx] = ((getNewId(key) << 24) | rgb) >>> 0;
+  }
+  g.materialKeys = newKeys.length > 0 ? newKeys : ['stone'];
+  g._matIndexByKey = new Map(g.materialKeys.map((k, i) => [k, i + 1]));
 }

@@ -5,12 +5,12 @@
  *
  * Jade Twin-Fish Interlocking Split Map (双鱼拼合图):
  * - Low chamfered dark-rosewood scholar's table tray grounded strictly flush at
- *   y = 0 (`matte_voxel`).
+ *   y = 0 (`wood_rosewood`).
  * - Two aged sheepskin parchment map fragments laid edge-to-edge with a crisp
  *   interlocking zigzag tear seam carved via `g.clear()`, flanked by curled scroll
  *   edges hollowed through their cores (`g.clear()`) and tipped with forged-bronze
  *   scroll-rod end caps (`metallic_forged`).
- * - Rich hand-inked cartography in layered matte tones (`matte_voxel`): a winding
+ * - Rich hand-inked cartography in layered matte tones (`parchment_aged`): a winding
  *   indigo river bridging seamlessly across the split seam into a sepia mountain
  *   valley, where a vermilion ancestral seal marks the hidden stone genealogy vault.
  * - Centered across the tear seam sits an interlocking celadon-jade twin-fish clasp
@@ -145,7 +145,7 @@ function buildRosewoodTray(g, pal) {
           : isFrame
             ? pal.rosewoodWarm
             : pal.rosewoodMid;
-        setSafe(g, x, y, z, painter(x, y, z), 'matte_voxel');
+        setSafe(g, x, y, z, painter(x, y, z), 'wood_rosewood');
       }
     }
   }
@@ -224,7 +224,7 @@ function buildSplitParchmentMap(g, pal) {
         painter = pal.parchmentAged;
       }
 
-      setSafe(g, x, 2, z, painter(x, 2, z), 'matte_voxel');
+      setSafe(g, x, 2, z, painter(x, 2, z), 'parchment_aged');
     }
   }
 
@@ -245,7 +245,7 @@ function buildSplitParchmentMap(g, pal) {
           const x = scx + dx;
           const isOuter = y === 5 || (scx === 7 ? dx === -1 : dx === 1);
           const p = isOuter ? pal.parchmentAged : pal.parchmentEdge;
-          setSafe(g, x, y, z, p(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, p(x, y, z), 'parchment_aged');
         }
       }
       // Hollow out the scroll core explicitly via g.clear()
@@ -501,7 +501,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 16000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal', 'glazed_ceramic']),
+    sharedMaterialKeys: Object.freeze(['wood_rosewood', 'parchment_aged', 'metallic_forged', 'translucent_crystal', 'glazed_ceramic']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

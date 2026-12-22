@@ -62,13 +62,13 @@ export const furnishingMeta = Object.freeze({
 });
 
 const PAL = Object.freeze({
-  // Dark-reef basalt plinth tones (matte_voxel)
+  // Dark-reef basalt plinth tones (stone_basalt)
   basaltVoid: 0x131720,
   basaltDeep: 0x1e2533,
   basaltMid: 0x2e384a,
   basaltEdge: 0x455269,
 
-  // Wyrm fossil bone & chitin stalk/cage tones (matte_voxel)
+  // Wyrm fossil bone & chitin stalk/cage tones (bone_antler)
   boneShadow: 0x5c5347,
   boneTaupe: 0x8a7d6a,
   boneIvory: 0xc9bca4,
@@ -99,7 +99,7 @@ function hash3(x, y, z) {
   return ((h ^ (h >> 16)) >>> 0) / 4294967295;
 }
 
-function setMat(g, x, y, z, color, mat = 'matte_voxel') {
+function setMat(g, x, y, z, color, mat = 'stone_basalt') {
   const xi = Math.round(x);
   const yi = Math.round(y);
   const zi = Math.round(z);
@@ -182,7 +182,7 @@ function buildReefBasaltPedestal(g) {
         } else {
           col = n > 0.65 ? PAL.basaltMid : n < 0.28 ? PAL.basaltVoid : PAL.basaltDeep;
         }
-        setMat(g, x, y, z, col, 'matte_voxel');
+        setMat(g, x, y, z, col, 'stone_basalt');
       }
     }
   }
@@ -255,7 +255,7 @@ function buildReefBasaltPedestal(g) {
         for (let dz = -1; dz <= 1; dz++) {
           if (dx * dx + dz * dz > r * r + 0.1) continue;
           const col = t > 0.78 ? PAL.boneGleam : t > 0.35 ? PAL.boneIvory : PAL.boneTaupe;
-          setMat(g, px + dx, y, pz + dz, col, 'matte_voxel');
+          setMat(g, px + dx, y, pz + dz, col, 'bone_antler');
         }
       }
     }
@@ -364,7 +364,7 @@ function buildAnglerBoneStalk(g) {
               : dist > effR * 0.75
                 ? PAL.boneTaupe
                 : PAL.boneShadow;
-          setMat(g, px, py, pz, col, 'matte_voxel');
+          setMat(g, px, py, pz, col, 'bone_antler');
         }
       }
     }
@@ -376,10 +376,10 @@ function buildAnglerBoneStalk(g) {
         const sy = pos[1] + up[1] * (baseR + s * 0.8) - tang[1] * (s * 0.55);
         const sz = pos[2] + up[2] * (baseR + s * 0.8) - tang[2] * (s * 0.55);
         const col = s >= 4 ? PAL.boneGleam : PAL.boneIvory;
-        setMat(g, sx, sy, sz, col, 'matte_voxel');
+        setMat(g, sx, sy, sz, col, 'bone_antler');
         if (s <= 2) {
-          setMat(g, sx + 1, sy, sz, PAL.boneTaupe, 'matte_voxel');
-          setMat(g, sx - 1, sy, sz, PAL.boneTaupe, 'matte_voxel');
+          setMat(g, sx + 1, sy, sz, PAL.boneTaupe, 'bone_antler');
+          setMat(g, sx - 1, sy, sz, PAL.boneTaupe, 'bone_antler');
         }
       }
     }
@@ -479,7 +479,7 @@ function buildSuspendedAnglerLanternCore(g, tipPos) {
         : k % 2 === 0
           ? (bulge > 0.7 ? PAL.boneGleam : PAL.boneIvory)
           : (bulge > 0.7 ? PAL.bronzeMid : PAL.bronzeDark);
-      const mat = isBand || k % 2 === 1 ? 'metallic_forged' : 'matte_voxel';
+      const mat = isBand || k % 2 === 1 ? 'metallic_forged' : 'bone_antler';
 
       setMat(g, rx, y, rz, col, mat);
       setMat(g, rx + ca * 0.8, y, rz + sa * 0.8, col, mat);

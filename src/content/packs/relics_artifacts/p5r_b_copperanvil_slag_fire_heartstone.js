@@ -10,7 +10,7 @@
  *   heat-conduction rune grooves (`g.clear()`) glowing with steady hearth
  *   warmth (`emissive_glow`), fitted with a riveted front forged-brass
  *   nameplate, bronze corner armor, a hollowed (`g.clear()`) refractory velvet
- *   cushion seat, and four curved forged-bronze claw clamps (`matte_voxel` +
+ *   cushion seat, and four curved forged-bronze claw clamps (`stone_basalt` +
  *   `metallic_forged`).
  * - Three-peak stepped crimson fire-spirit crystal cluster (`translucent_crystal`)
  *   rising from volcanic forge-slag mineral roots, housing an incandescent
@@ -126,7 +126,7 @@ function buildDwarvenBasaltPlinthAndClamps(g, pal) {
           if (y === 0) col = pal.basaltDeep(gx, y, gz);
           else if (isStepPattern) col = pal.basaltEdge(gx, y, gz);
           else if (isOuterBevel) col = pal.basaltSeam(gx, y, gz);
-          g.set(gx, y, gz, col, 'matte_voxel');
+          g.set(gx, y, gz, col, 'stone_basalt');
         }
       }
     }
@@ -195,10 +195,10 @@ function buildDwarvenBasaltPlinthAndClamps(g, pal) {
       const gz = cz + dz;
       const r = Math.hypot(dx, dz);
       const isTuft = (Math.abs(dx) % 4 === 0 && Math.abs(dz) % 4 === 0);
-      g.set(gx, 12, gz, pal.velvetDeep(gx, 12, gz), 'matte_voxel');
-      g.set(gx, 13, gz, isTuft ? pal.velvetDeep(gx, 13, gz) : pal.velvetMain(gx, 13, gz), 'matte_voxel');
+      g.set(gx, 12, gz, pal.velvetDeep(gx, 12, gz), 'cloth_velvet');
+      g.set(gx, 13, gz, isTuft ? pal.velvetDeep(gx, 13, gz) : pal.velvetMain(gx, 13, gz), 'cloth_velvet');
       if (r <= 7.8) {
-        g.set(gx, 14, gz, isTuft ? pal.velvetMain(gx, 14, gz) : pal.velvetHighlight(gx, 14, gz), 'matte_voxel');
+        g.set(gx, 14, gz, isTuft ? pal.velvetMain(gx, 14, gz) : pal.velvetHighlight(gx, 14, gz), 'cloth_velvet');
       }
     }
   }
@@ -317,7 +317,7 @@ function buildThreePeakCrimsonHeartstone(g, pal) {
         if (isEmberCrack) {
           g.set(gx, y, gz, pal.hearthEmber(gx, y, gz), 'emissive_glow');
         } else {
-          g.set(gx, y, gz, y >= 16 ? pal.slagMid(gx, y, gz) : pal.slagDark(gx, y, gz), 'matte_voxel');
+          g.set(gx, y, gz, y >= 16 ? pal.slagMid(gx, y, gz) : pal.slagDark(gx, y, gz), 'stone_basalt');
         }
       }
     }
@@ -457,7 +457,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 32000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['stone_basalt', 'cloth_velvet', 'metallic_forged', 'translucent_crystal', 'emissive_glow']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

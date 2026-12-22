@@ -389,6 +389,15 @@ export function build(options = {}) {
     addWildflowerClump(g, fx, 5, fz, kind, P);
   }
 
+    _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (r > 185 && gr > 175 && b > 170) return 'blossom';
+    if (r > 135 && gr > 105 && b < 70) return 'blossom';
+    if (b > r + 8 && r < 85 && gr < 70) return 'crop_fruit';
+    if (r > gr + 25 && r > 110 && b < 75) return 'crop_fruit';
+    if (gr > r + 8 && gr > b + 6) return y <= 5 ? 'moss' : 'foliage';
+    if (y <= 4 && r < 95 && gr < 78) return 'soil';
+    return 'bark';
+  });
   return finish(ITEM_ID, g, options, {
     spec,
     facadePlan,
@@ -431,3 +440,42 @@ export const windSwaySpec = Object.freeze({
   gustResponse: 0.85,
   phaseSeed: 879,
 });
+
+
+function _w22aRetagMatte(g, classify) {
+  const matteIdx = g.materialKeys.indexOf('matte_voxel');
+  if (matteIdx === -1) return;
+  const matteId = matteIdx + 1;
+  const oldKeys = g.materialKeys;
+  const newKeys = [];
+  const newIndex = new Map();
+  const getNewId = (key) => {
+    let id = newIndex.get(key);
+    if (!id) {
+      newKeys.push(key);
+      id = newKeys.length;
+      newIndex.set(key, id);
+    }
+    return id;
+  };
+  const { _strideY, _strideZ, cells } = g;
+  for (let idx = 0; idx < cells.length; idx += 1) {
+    const v = cells[idx];
+    if (v === 0) continue;
+    const oldId = (v >>> 24) & 0xff;
+    const rgb = v & 0xffffff;
+    let key;
+    if (oldId === matteId) {
+      const y = (idx / _strideY) | 0;
+      const rem = idx - y * _strideY;
+      const z = (rem / _strideZ) | 0;
+      const x = rem - z * _strideZ;
+      key = classify(x, y, z, (rgb >>> 16) & 255, (rgb >>> 8) & 255, rgb & 255);
+    } else {
+      key = oldKeys[oldId - 1] || 'stone';
+    }
+    cells[idx] = ((getNewId(key) << 24) | rgb) >>> 0;
+  }
+  g.materialKeys = newKeys.length > 0 ? newKeys : ['stone'];
+  g._matIndexByKey = new Map(g.materialKeys.map((k, i) => [k, i + 1]));
+}

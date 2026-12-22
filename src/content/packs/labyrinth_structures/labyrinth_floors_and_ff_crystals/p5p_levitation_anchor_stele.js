@@ -80,7 +80,7 @@ export function build(idOrCtx = {}, maybeCtx) {
   const CYAN_MAIN = 0x0284c7;
   const CYAN_DEEP = 0x0369a1;
 
-  const setVox = (x, y, z, col, mat = 'matte_voxel') => {
+  const setVox = (x, y, z, col, mat = 'stone_basalt') => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
@@ -117,7 +117,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         const col = y === 5 && isEdge
           ? TRIM_STONE
           : ashlarTone(cx + dx, y, cz + dz, BEDROCK_DARK, BASALT_DEEP, BASALT_MAIN);
-        setVox(cx + dx, y, cz + dz, col, 'matte_voxel');
+        setVox(cx + dx, y, cz + dz, col, 'stone_basalt');
       }
     }
   }
@@ -134,9 +134,9 @@ export function build(idOrCtx = {}, maybeCtx) {
           const pulse = (dx + dz) % 3 === 0;
           setVox(cx + dx, y, cz + dz, pulse ? CYAN_BRIGHT : EMERALD_MAIN, 'emissive_rune');
         } else if (y === 11 && isRim) {
-          setVox(cx + dx, y, cz + dz, TRIM_STONE, 'matte_voxel');
+          setVox(cx + dx, y, cz + dz, TRIM_STONE, 'stone_basalt');
         } else {
-          setVox(cx + dx, y, cz + dz, ashlarTone(cx + dx, y, cz + dz, BASALT_DEEP, BASALT_MAIN, BASALT_LIGHT), 'matte_voxel');
+          setVox(cx + dx, y, cz + dz, ashlarTone(cx + dx, y, cz + dz, BASALT_DEEP, BASALT_MAIN, BASALT_LIGHT), 'stone_basalt');
         }
       }
     }
@@ -153,7 +153,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         if (y === 16 && isRim) {
           setVox(cx + dx, y, cz + dz, (dx + dz) % 2 === 0 ? BRONZE_MAIN : BRONZE_DEEP, 'metallic_forged');
         } else {
-          setVox(cx + dx, y, cz + dz, isRim ? CAP_STONE : TRIM_STONE, 'matte_voxel');
+          setVox(cx + dx, y, cz + dz, isRim ? CAP_STONE : TRIM_STONE, 'stone_basalt');
         }
       }
     }
@@ -244,7 +244,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         const col = y === 22 && isEdge
           ? BRONZE_MAIN
           : ashlarTone(cx + dx, y, cz + dz, BASALT_DEEP, BASALT_MAIN, BASALT_LIGHT);
-        setVox(cx + dx, y, cz + dz, col, y === 22 && isEdge ? 'metallic_forged' : 'matte_voxel');
+        setVox(cx + dx, y, cz + dz, col, y === 22 && isEdge ? 'metallic_forged' : 'stone_basalt');
       }
     }
   }
@@ -290,7 +290,7 @@ export function build(idOrCtx = {}, maybeCtx) {
           const col = isOuterEdge
             ? TRIM_STONE
             : ashlarTone(cx + dx, y, cz + dz, BASALT_DEEP, BASALT_MAIN, BASALT_LIGHT);
-          setVox(cx + dx, y, cz + dz, col, 'matte_voxel');
+          setVox(cx + dx, y, cz + dz, col, 'stone_basalt');
         }
       }
     }
@@ -328,9 +328,9 @@ export function build(idOrCtx = {}, maybeCtx) {
         } else if (y === 72 && Math.abs(dz) === hd && Math.abs(dx) <= 7) {
           setVox(cx + dx, y, cz + dz, Math.abs(dx) % 2 === 0 ? CYAN_BRIGHT : EMERALD_BRIGHT, 'emissive_rune');
         } else if (y === 77) {
-          setVox(cx + dx, y, cz + dz, isEdge ? CAP_STONE : TRIM_STONE, 'matte_voxel');
+          setVox(cx + dx, y, cz + dz, isEdge ? CAP_STONE : TRIM_STONE, 'stone_basalt');
         } else {
-          setVox(cx + dx, y, cz + dz, isEdge ? TRIM_STONE : ashlarTone(cx + dx, y, cz + dz, BASALT_DEEP, BASALT_MAIN, BASALT_LIGHT), 'matte_voxel');
+          setVox(cx + dx, y, cz + dz, isEdge ? TRIM_STONE : ashlarTone(cx + dx, y, cz + dz, BASALT_DEEP, BASALT_MAIN, BASALT_LIGHT), 'stone_basalt');
         }
       }
     }
@@ -389,7 +389,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         const isRidge = Math.abs(dx) === Math.abs(dz) || dx === 0 || dz === 0;
         const isEquator = dy <= 1;
         let col;
-        let mat = 'matte_voxel';
+        let mat = 'stone_basalt';
         if (isEquator && oct >= rad - 0.8) {
           col = RUNE_GLOW;
           mat = 'emissive_rune';
@@ -442,7 +442,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         } else if (y === 84 && isEdge && (dx === 0 || dz === 0)) {
           setVox(cx + dx, y, cz + dz, CYAN_BRIGHT, 'emissive_rune');
         } else {
-          setVox(cx + dx, y, cz + dz, isEdge ? CAP_STONE : ashlarTone(cx + dx, y, cz + dz, BASALT_DEEP, BASALT_MAIN, BASALT_LIGHT), 'matte_voxel');
+          setVox(cx + dx, y, cz + dz, isEdge ? CAP_STONE : ashlarTone(cx + dx, y, cz + dz, BASALT_DEEP, BASALT_MAIN, BASALT_LIGHT), 'stone_basalt');
         }
       }
     }
@@ -467,7 +467,7 @@ export function build(idOrCtx = {}, maybeCtx) {
         } else if (isRuneVein) {
           setVox(cx + dx, y, cz + dz, y % 2 === 0 ? EMERALD_BRIGHT : CYAN_BRIGHT, 'emissive_rune');
         } else {
-          setVox(cx + dx, y, cz + dz, ashlarTone(cx + dx, y, cz + dz, BASALT_DEEP, BASALT_MAIN, CAP_STONE), 'matte_voxel');
+          setVox(cx + dx, y, cz + dz, ashlarTone(cx + dx, y, cz + dz, BASALT_DEEP, BASALT_MAIN, CAP_STONE), 'stone_basalt');
         }
       }
     }

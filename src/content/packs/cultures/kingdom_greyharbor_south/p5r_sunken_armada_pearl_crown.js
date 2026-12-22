@@ -6,7 +6,7 @@
  * `c3_gh_relic_sunken_armada_pearl_crown`
  * (`pack_c3_culture_greyharbor_south`):
  * - Stepped octagonal deep-navy velvet display plinth grounded strictly flush at
- *   y = 0 across both LOD0 and LOD1 (`matte_voxel`), edged with dark-ebony trim,
+ *   y = 0 across both LOD0 and LOD1 (`cloth_velvet`), edged with dark-ebony trim,
  *   a domed velvet crown-rest cushion, and a front mithril S-rank guild seal plaque.
  * - Hollow rustless sea-gold octagonal wave-crest crown (`metallic_forged`) with
  *   braided circlet bands, eight surging wave arches, a central brow trident crest,
@@ -109,7 +109,7 @@ function octDist(dx, dz) {
 
 /**
  * 1. Builds the stepped octagonal deep-navy velvet display plinth grounded
- * strictly flush at gy = 0..11 (`matte_voxel`), with dark-ebony lower skirt
+ * strictly flush at gy = 0..11 (`cloth_velvet`), with dark-ebony lower skirt
  * molding, sea-gold corner fillet trim, domed velvet crown-rest cushion, and
  * front S-rank mithril guild crest plaque (`metallic_forged` + `emissive_glow`).
  */
@@ -128,7 +128,7 @@ function buildVelvetSteppedPlinth(g, pal) {
             y,
             CZ + dz,
             isRim && y === 2 ? pal.seaGoldDeep : pal.ebonyBase,
-            isRim && y === 2 ? 'metallic_forged' : 'matte_voxel'
+            isRim && y === 2 ? 'metallic_forged' : 'wood_ebony'
           );
         }
       }
@@ -150,7 +150,7 @@ function buildVelvetSteppedPlinth(g, pal) {
             setV(g, CX + dx, y, CZ + dz, pal.seaGoldMid, 'metallic_forged');
           } else {
             const isTopBevel = y === 10 && od >= rOuter - 1.5;
-            setV(g, CX + dx, y, CZ + dz, isTopBevel ? pal.navyVelvetHi : pal.navyVelvet, 'matte_voxel');
+            setV(g, CX + dx, y, CZ + dz, isTopBevel ? pal.navyVelvetHi : pal.navyVelvet, 'cloth_velvet');
           }
         }
       }
@@ -166,7 +166,7 @@ function buildVelvetSteppedPlinth(g, pal) {
         const r = Math.hypot(dx, dz);
         if (r <= rMax) {
           const isCrest = y >= 14 && r <= 7.0;
-          setV(g, CX + dx, y, CZ + dz, isCrest ? pal.navyVelvetHi : pal.navyVelvetDark, 'matte_voxel');
+          setV(g, CX + dx, y, CZ + dz, isCrest ? pal.navyVelvetHi : pal.navyVelvetDark, 'cloth_velvet');
         }
       }
     }
@@ -465,7 +465,7 @@ function buildFiveAbyssalBlackPearls(g, pal) {
 
 function populateCrownGrid(g) {
   const pal = {
-    // Deep-navy velvet stepped display plinth & ebony skirt (`matte_voxel`)
+    // Deep-navy velvet stepped display plinth (`cloth_velvet`) & ebony skirt (`wood_ebony`)
     ebonyBase: paint('timber', 0x221b18),
     navyVelvetDark: paint('silk', 0x151e34),
     navyVelvet: paint('silk', 0x1c2b4a),
@@ -580,7 +580,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 36000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'glazed_ceramic', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['wood_ebony', 'cloth_velvet', 'metallic_forged', 'glazed_ceramic', 'emissive_glow']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

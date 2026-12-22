@@ -578,6 +578,14 @@ export function build(ctx = {}) {
     }),
   ]);
 
+    _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (gr > r + 10 && gr > b + 8) return y <= 14 ? 'moss' : 'foliage';
+    if (r > gr + 26 && r > 130 && y > 18) return 'foliage';
+    if (r > gr + 12 && r < 125 && gr < 90 && y > 10) return 'bark';
+    if (r < 75 && gr < 75 && b < 80) return 'basalt';
+    if (y <= 6 && r < 105 && gr < 90) return 'soil';
+    return 'stone';
+  });
   return finish(entryId, g, ctx, {
     spec,
     facadePlan,
@@ -687,3 +695,42 @@ export default Object.freeze({
   atomicSpec,
   build,
 });
+
+
+function _w22aRetagMatte(g, classify) {
+  const matteIdx = g.materialKeys.indexOf('matte_voxel');
+  if (matteIdx === -1) return;
+  const matteId = matteIdx + 1;
+  const oldKeys = g.materialKeys;
+  const newKeys = [];
+  const newIndex = new Map();
+  const getNewId = (key) => {
+    let id = newIndex.get(key);
+    if (!id) {
+      newKeys.push(key);
+      id = newKeys.length;
+      newIndex.set(key, id);
+    }
+    return id;
+  };
+  const { _strideY, _strideZ, cells } = g;
+  for (let idx = 0; idx < cells.length; idx += 1) {
+    const v = cells[idx];
+    if (v === 0) continue;
+    const oldId = (v >>> 24) & 0xff;
+    const rgb = v & 0xffffff;
+    let key;
+    if (oldId === matteId) {
+      const y = (idx / _strideY) | 0;
+      const rem = idx - y * _strideY;
+      const z = (rem / _strideZ) | 0;
+      const x = rem - z * _strideZ;
+      key = classify(x, y, z, (rgb >>> 16) & 255, (rgb >>> 8) & 255, rgb & 255);
+    } else {
+      key = oldKeys[oldId - 1] || 'stone';
+    }
+    cells[idx] = ((getNewId(key) << 24) | rgb) >>> 0;
+  }
+  g.materialKeys = newKeys.length > 0 ? newKeys : ['stone'];
+  g._matIndexByKey = new Map(g.materialKeys.map((k, i) => [k, i + 1]));
+}

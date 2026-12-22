@@ -1148,14 +1148,27 @@ function buildWisteriaVinePergolaTrellis(id, ctx) {
   strand(g, [[17, 3, 15], [11, 24, 16], [17, 44, 12], [15, 64, 16], [42, 66, 29]], P.mapleBark, 2.4);
   strand(g, [[66, 3, 42], [72, 26, 40], [66, 46, 45], [68, 64, 41], [42, 66, 29]], P.mapleBark, 2.2);
 
-  for (const [lx, lz, lrx, lrz] of [
-    [24, 28, 15, 19],
-    [42, 29, 16, 20],
-    [60, 28, 15, 19],
-  ]) {
-    g.ellipsoid(lx, 68, lz, lrx, 6, lrz, (x, y, z) =>
-      y > 71 ? P.mossBright(x, y, z) : ((x + z) % 5 === 0 ? P.wisteriaPurple(x, y, z) : P.mossDeep(x, y, z))
-    );
+  // Wave-22A visual polish: lush billowing draped wisteria canopy replacing 3 flat ry=6 discs
+  const wisteriaCanopyMounds = [
+    [20, 69, 24, 15, 9.5, 16],
+    [32, 71, 31, 16, 11.0, 17],
+    [42, 72, 27, 17, 11.5, 18],
+    [53, 71, 31, 16, 10.8, 17],
+    [64, 69, 25, 15, 9.5, 16],
+    [24, 66, 14, 12, 7.5, 9],
+    [42, 66, 43, 14, 8.0, 9],
+    [60, 66, 15, 12, 7.5, 9],
+  ];
+  for (const [lx, ly, lz, lrx, lry, lrz] of wisteriaCanopyMounds) {
+    g.ellipsoid(lx, ly, lz, lrx, lry, lrz, (x, y, z) => {
+      if (y > ly + 4) return P.mossBright(x, y, z);
+      if (((x * 3 + y * 5 + z * 7) & 7) === 0) return P.wisteriaPurple(x, y, z);
+      return P.mossDeep(x, y, z);
+    });
+  }
+  for (let ex = 14; ex <= 70; ex += 8) {
+    g.ellipsoid(ex, 62, 10, 5.5, 6.5, 4.5, P.mossDeep);
+    g.ellipsoid(ex, 62, 47, 5.5, 6.5, 4.5, P.mossDeep);
   }
 
   const racemes = [
@@ -1181,6 +1194,13 @@ function buildWisteriaVinePergolaTrellis(id, ctx) {
   }
 
   pruneSingleComponent(g);
+  _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (b > gr + 8 && (r > gr + 2 || b > r) && y > 6) return 'blossom';
+    if (gr > r + 8 && gr > b + 6) return y <= 8 ? 'moss' : 'foliage';
+    if (y <= 14 && Math.abs(r - gr) < 16 && Math.abs(gr - b) < 16) return 'stone';
+    if (r > gr + 12 && r < 145) return y > 56 || (x > 16 && x < 67) ? 'timber' : 'bark';
+    return 'timber';
+  });
   return finish(id, g, ctx);
 }
 
@@ -1638,4 +1658,43 @@ export function upgradeC1FloraPart2Entry(entry) {
     });
   }
   return upgrade(entry, cfg.build, cfg.vs, cfg.span);
+}
+
+
+function _w22aRetagMatte(g, classify) {
+  const matteIdx = g.materialKeys.indexOf('matte_voxel');
+  if (matteIdx === -1) return;
+  const matteId = matteIdx + 1;
+  const oldKeys = g.materialKeys;
+  const newKeys = [];
+  const newIndex = new Map();
+  const getNewId = (key) => {
+    let id = newIndex.get(key);
+    if (!id) {
+      newKeys.push(key);
+      id = newKeys.length;
+      newIndex.set(key, id);
+    }
+    return id;
+  };
+  const { _strideY, _strideZ, cells } = g;
+  for (let idx = 0; idx < cells.length; idx += 1) {
+    const v = cells[idx];
+    if (v === 0) continue;
+    const oldId = (v >>> 24) & 0xff;
+    const rgb = v & 0xffffff;
+    let key;
+    if (oldId === matteId) {
+      const y = (idx / _strideY) | 0;
+      const rem = idx - y * _strideY;
+      const z = (rem / _strideZ) | 0;
+      const x = rem - z * _strideZ;
+      key = classify(x, y, z, (rgb >>> 16) & 255, (rgb >>> 8) & 255, rgb & 255);
+    } else {
+      key = oldKeys[oldId - 1] || 'stone';
+    }
+    cells[idx] = ((getNewId(key) << 24) | rgb) >>> 0;
+  }
+  g.materialKeys = newKeys.length > 0 ? newKeys : ['stone'];
+  g._matIndexByKey = new Map(g.materialKeys.map((k, i) => [k, i + 1]));
 }

@@ -55,6 +55,8 @@ export function build(id = entryId, ctx = {}) {
   const VS = 0.045;
   const g = grid(52, 48, 52, VS);
   
+  g.materialKeys = [];
+  g._matIndexByKey.clear();
   const lod1 = (ctx.lodLevel ?? 0) >= 1;
   let _s = 1903893839 >>> 0;
   const rnd = () => { _s = (Math.imul(_s, 1664525) + 1013904223) >>> 0; return _s / 4294967296; };
@@ -67,8 +69,8 @@ export function build(id = entryId, ctx = {}) {
   const soilDark = paint('ashlar', 0x2e353a);
 
   const cx = 26, cz = 26;
-  g.ellipsoid(cx, 1, cz, 16, 2.5, 16, soilDark, 'stone');
-  g.ellipsoid(cx, 2, cz, 14, 1.8, 14, acc2, 'moss');
+  g.ellipsoid(cx, 1, cz, 16, 2.5, 16, soilDark, 'stone_basalt');
+  g.ellipsoid(cx, 2, cz, 14, 1.8, 14, acc2, 'moss_tuft');
   const caps = [
     [0, 0, Math.round(28 + rnd() * 6), 10.2 + rnd() * 2.2, 6.0 + rnd() * 1.4],
     [-10, 6, Math.round(18 + rnd() * 5), 7.0 + rnd() * 1.6, 4.4 + rnd() * 1.0],
@@ -82,14 +84,19 @@ export function build(id = entryId, ctx = {}) {
     const pts = [[cx + ox, 1, cz + oz], [cx + ox * 0.82, h * 0.5, cz + oz * 0.82], [cx + ox, h - 2, cz + oz]];
     strand(g, pts, barkMid, Math.max(1.3, cr * 0.22), 'bark');
     // Domed mushroom cap with warm/glowing gill underside
-    g.ellipsoid(cx + ox, h - 1, cz + oz, cr * 0.92, ch * 0.45, cr * 0.92, acc0, 'foliage');
-    g.ellipsoid(cx + ox, h + 1, cz + oz, cr, ch, cr, leafMid, 'foliage');
-    g.ellipsoid(cx + ox, h + ch * 0.45, cz + oz, cr * 0.7, ch * 0.55, cr * 0.7, leafSun, 'foliage');
+    g.ellipsoid(cx + ox, h - 1, cz + oz, cr * 0.92, ch * 0.45, cr * 0.92, acc0, 'fungus_cap');
+    g.ellipsoid(cx + ox, h + 1, cz + oz, cr, ch, cr, leafMid, 'fungus_cap');
+    g.ellipsoid(cx + ox, h + ch * 0.45, cz + oz, cr * 0.7, ch * 0.55, cr * 0.7, leafSun, 'fungus_cap');
     const spots = lod1 ? 2 : 5;
     for (let sp = 0; sp < spots; sp++) {
       const sa = rnd() * Math.PI * 2;
-      g.ellipsoid(cx + ox + Math.cos(sa) * cr * 0.55, h + ch * 0.4, cz + oz + Math.sin(sa) * cr * 0.55, 1.2, 1.0, 1.2, acc1, 'foliage');
+      g.ellipsoid(cx + ox + Math.cos(sa) * cr * 0.55, h + ch * 0.4, cz + oz + Math.sin(sa) * cr * 0.55, 1.2, 1.0, 1.2, acc1, 'fungus_cap');
     }
+  }
+  // Wave-22C: organic mossy shelf lobes & glowing spore-gill rims
+  for (let m = 0; m < 5; m++) {
+    const ma = (m / 5) * Math.PI * 2 + 0.3;
+    g.ellipsoid(24 + Math.cos(ma) * 9.5, 1.0, 24 + Math.sin(ma) * 9.5, 4.0, 1.6, 3.6, acc2, 'moss_tuft');
   }
   return finish(id, g, ctx);
 }

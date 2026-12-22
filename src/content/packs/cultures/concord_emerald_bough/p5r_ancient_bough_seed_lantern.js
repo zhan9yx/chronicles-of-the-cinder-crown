@@ -8,7 +8,7 @@
  * - Six-buttress root-molded living-heartwood pedestal base grounded strictly
  *   flush at y = 0 across both LOD0 and LOD1, carved with inter-buttress arches
  *   (`g.clear()`) and banded with a forged-mithril concord rune collar
- *   (`matte_voxel` + `metallic_forged` + `emissive_glow`).
+ *   (`wood_oak` + `metallic_forged` + `emissive_glow`).
  * - Hexagonal lantern cage of six gently spiraling living-heartwood ribs
  *   entwined with forged-mithril filigree, enclosing a hollowed chamber
  *   (`g.clear()`) glazed with six faceted crystal panes (`translucent_crystal`).
@@ -129,7 +129,7 @@ function buildRootMoldedPedestalBase(g, pal) {
           if (y === 0) col = pal.woodDark(gx, y, gz);
           else if (isRim && y >= 5) col = pal.woodLight(gx, y, gz);
           else if (isRim) col = pal.woodBark(gx, y, gz);
-          g.set(gx, y, gz, col, 'matte_voxel');
+          g.set(gx, y, gz, col, 'wood_oak');
         }
       }
     }
@@ -169,7 +169,7 @@ function buildRootMoldedPedestalBase(g, pal) {
             g.set(bx + dx, y, bz + dz, pal.mithrilBright(bx + dx, y, bz + dz), 'metallic_forged');
           } else {
             const col = y >= 6 ? pal.woodLight(bx + dx, y, bz + dz) : pal.woodBark(bx + dx, y, bz + dz);
-            g.set(bx + dx, y, bz + dz, col, 'matte_voxel');
+            g.set(bx + dx, y, bz + dz, col, 'wood_oak');
           }
         }
       }
@@ -240,7 +240,7 @@ function buildLanternCageAndDormantSeedCore(g, pal) {
             g.set(gx, y, gz, (y % 5 === 0) ? pal.mithrilBright(gx, y, gz) : pal.mithrilMain(gx, y, gz), 'metallic_forged');
           } else {
             const col = (dx === 0 && dz === 0) ? pal.woodLight(gx, y, gz) : pal.woodMain(gx, y, gz);
-            g.set(gx, y, gz, col, 'matte_voxel');
+            g.set(gx, y, gz, col, 'wood_oak');
           }
         }
       }
@@ -319,7 +319,7 @@ function buildCupolaCrownFinialAndBail(g, pal) {
           g.set(gx, y, gz, col, 'metallic_forged');
         } else {
           const col = isRim ? pal.woodLight(gx, y, gz) : pal.woodMain(gx, y, gz);
-          g.set(gx, y, gz, col, 'matte_voxel');
+          g.set(gx, y, gz, col, 'wood_oak');
         }
       }
     }
@@ -347,9 +347,9 @@ function buildCupolaCrownFinialAndBail(g, pal) {
         const gx = cx + dx;
         const isWoodGrip = y >= 48 && Math.abs(dx) <= 3;
         if (isWoodGrip) {
-          g.set(gx, y, cz, pal.woodLight(gx, y, cz), 'matte_voxel');
-          g.set(gx, y, cz - 1, pal.woodMain(gx, y, cz - 1), 'matte_voxel');
-          g.set(gx, y, cz + 1, pal.woodMain(gx, y, cz + 1), 'matte_voxel');
+          g.set(gx, y, cz, pal.woodLight(gx, y, cz), 'wood_oak');
+          g.set(gx, y, cz - 1, pal.woodMain(gx, y, cz - 1), 'wood_oak');
+          g.set(gx, y, cz + 1, pal.woodMain(gx, y, cz + 1), 'wood_oak');
         } else {
           g.set(gx, y, cz, y >= 44 ? pal.mithrilBright(gx, y, cz) : pal.mithrilMain(gx, y, cz), 'metallic_forged');
         }
@@ -463,7 +463,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 32000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['wood_oak', 'metallic_forged', 'translucent_crystal', 'emissive_glow']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

@@ -5,12 +5,12 @@
  *
  * Calcified Bioluminescent Slime Magic Core (钙化微光凝胶魔石核):
  * - Stepped molded pale-limestone display plinth grounded strictly flush at y = 0
- *   (`matte_voxel`), carved with horizontal molding channels and Guild F-rank
+ *   (`stone_ashlar`), carved with horizontal molding channels and Guild F-rank
  *   inscription grooves (`g.clear()`), topped with a plush crimson velvet cushion.
  * - Four-corner curved forged-brass holding claws gripping the specimen and a
  *   front riveted brass Guild F-rank plaque (`metallic_forged`).
  * - Multifaceted calcified pale-teal gel crystal shell (`translucent_crystal`)
- *   dusted along its lower seams with chalky calcified mineral crust (`matte_voxel`)
+ *   dusted along its lower seams with chalky calcified mineral crust (`stone_ashlar`)
  *   and hollowed via `g.clear()` to reveal a cool miner-lamp bioluminescent aqua
  *   nucleus glowing vividly from within (`emissive_glow`).
  */
@@ -142,7 +142,7 @@ function buildLimestonePlinthAndClaws(g, pal) {
             : h > 0.78
               ? pal.limeWarm
               : pal.limeMid;
-        setSafe(g, x, y, z, p(x, y, z), 'matte_voxel');
+        setSafe(g, x, y, z, p(x, y, z), 'stone_ashlar');
       }
     }
   }
@@ -171,9 +171,9 @@ function buildLimestonePlinthAndClaws(g, pal) {
         const z = CZ + dz;
         const h = hash3(x, 9, z);
         const pVel = h > 0.65 ? pal.velvetHighlight : (h < 0.25 ? pal.velvetDeep : pal.velvetCrimson);
-        setSafe(g, x, 9, z, pVel(x, 9, z), 'matte_voxel');
+        setSafe(g, x, 9, z, pVel(x, 9, z), 'cloth_velvet');
         if (od <= 8.6) {
-          setSafe(g, x, 10, z, pVel(x, 10, z), 'matte_voxel');
+          setSafe(g, x, 10, z, pVel(x, 10, z), 'cloth_velvet');
         }
       }
     }
@@ -191,7 +191,7 @@ function buildLimestonePlinthAndClaws(g, pal) {
         || (y === 4 && dx >= -1 && dx <= 1);
 
       if (isF) {
-        setSafe(g, x, y, CZ + 13, pal.limeDark(x, y, CZ + 13), 'matte_voxel');
+        setSafe(g, x, y, CZ + 13, pal.limeDark(x, y, CZ + 13), 'stone_ashlar');
       } else {
         const p = isRivet ? pal.brassGold : (isBorder ? pal.brassAged : pal.brassBright);
         setSafe(g, x, y, CZ + 13, p(x, y, CZ + 13), 'metallic_forged');
@@ -239,7 +239,7 @@ function buildLimestonePlinthAndClaws(g, pal) {
  * Sculpts the multifaceted calcified slime magic core:
  * - Faceted pale-teal crystalline gel shell (`translucent_crystal`) with
  *   secondary crystal shoulder buds and chalky calcified mineral crust seams
- *   (`matte_voxel`).
+ *   (`stone_ashlar`).
  * - Hollow interior (`g.clear()`) housing a cool bioluminescent miner-lamp
  *   aqua nucleus (`emissive_glow`).
  */
@@ -277,7 +277,7 @@ function buildCalcifiedSlimeCore(g, pal) {
 
         if (isCalcifiedCrust) {
           const pCrust = h > 0.65 ? pal.calcWhite : pal.calcSage;
-          setSafe(g, x, y, z, pCrust(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pCrust(x, y, z), 'stone_ashlar');
         } else {
           const isFacetEdge = facetDist > rMax - 1.15 && (Math.abs(Math.abs(dx) - Math.abs(dz)) <= 1 || dx === 0 || dz === 0);
           const pGel = isFacetEdge
@@ -453,7 +453,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'translucent_crystal', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['stone_ashlar', 'cloth_velvet', 'metallic_forged', 'translucent_crystal', 'emissive_glow']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

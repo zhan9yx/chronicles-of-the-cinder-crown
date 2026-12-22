@@ -1200,6 +1200,13 @@ function buildHydrangeaShrub(id, ctx) {
   }
 
   pruneDisconnected(g, cx, 2, cz);
+  _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (b > gr + 10 && (r > 95 || b > 140)) return 'blossom';
+    if (r > gr + 18 && b > gr + 12 && r > 140) return 'blossom';
+    if (gr > r + 8 && gr > b + 6) return y <= 4 ? 'moss' : 'foliage';
+    if (y <= 4 && r < 95 && gr < 75) return 'soil';
+    return 'bark';
+  });
   return finish(id, g, ctx);
 }
 
@@ -1223,22 +1230,28 @@ function buildWildBriarRoseHedge(id, ctx) {
   g.ellipsoid(cx, 1, cz, 46, 2.4, 28, paint('thatch', 0x4b7834));
   g.ellipsoid(cx, 0, cz, 48, 1.5, 30, paint('ashlar', 0x3b2d22));
 
-  // Interwoven arching thorny briar canes forming a dense flowering woodland hedge
+  // Wave-22A visual polish: natural dense layered arching briar rose hedge (no lollipop spheres on bare stems)
+  for (let hx = -34; hx <= 34; hx += 11) {
+    const hVar = ((Math.abs(hx) * 7) % 9) - 4;
+    sculptFoliageCloud(g, cx + hx, 16 + (hVar % 4), cz, 14, 13, 19, briarLeaves, hx + 100);
+    sculptFoliageCloud(g, cx + hx + 3, 30 + hVar, cz + (hx % 2 === 0 ? 5 : -5), 14, 12, 16, briarLeaves, hx + 200);
+    sculptFoliageCloud(g, cx + hx - 2, 42 + (hVar % 5), cz, 12, 10, 13, briarLeaves, hx + 300);
+  }
   for (let i = 0; i < 14; i += 1) {
     const xBase = cx - 32 + (i % 7) * 10.5;
     const zDir = i < 7 ? 1 : -1;
-    const archH = 54 + (i % 3) * 8;
-    const tipX = xBase + (i % 2 === 0 ? 12 : -12);
-    const tipZ = cz + zDir * (18 + (i % 3) * 4);
+    const archH = 50 + (i % 3) * 7;
+    const tipX = xBase + (i % 2 === 0 ? 10 : -10);
+    const tipZ = cz + zDir * (16 + (i % 3) * 4);
     sculptTaperedLimb(
       g,
-      [[xBase, 2, cz], [xBase + 3, archH * 0.72, cz + zDir * 9], [tipX, archH, cz + zDir * 14], [tipX, 26 + (i % 3) * 6, tipZ]],
+      [[xBase, 2, cz], [xBase + 3, archH * 0.68, cz + zDir * 8], [tipX, archH, cz + zDir * 12], [tipX, 24 + (i % 3) * 5, tipZ]],
       2.2,
       1.1,
       thornyCane
     );
-    sculptFoliageCloud(g, (xBase + tipX) * 0.5, archH - 6, cz + zDir * 10, 13, 9, 11, briarLeaves, i);
-    sculptFoliageCloud(g, tipX, 28 + (i % 3) * 5, tipZ - zDir * 3, 11, 8, 10, briarLeaves, i + 20);
+    sculptFoliageCloud(g, (xBase + tipX) * 0.5, archH - 5, cz + zDir * 9, 13, 10, 11, briarLeaves, i);
+    sculptFoliageCloud(g, tipX, 24 + (i % 3) * 5, tipZ - zDir * 2, 11, 9, 10, briarLeaves, i + 20);
   }
 
   // 22 open five-petal blush-pink & pearl-white wild briar roses with golden stamen hearts + scarlet rosehips!
@@ -1260,6 +1273,13 @@ function buildWildBriarRoseHedge(id, ctx) {
   }
 
   pruneDisconnected(g, cx, 1, cz);
+  _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (r > gr + 25 && r > 150) return 'blossom';
+    if (r > 180 && gr > 140 && b < 90) return 'blossom';
+    if (gr > r + 8 && gr > b + 6) return y <= 4 ? 'moss' : 'foliage';
+    if (y <= 3 && r < 90 && gr < 70) return 'soil';
+    return 'bark';
+  });
   return finish(id, g, ctx);
 }
 
@@ -2299,4 +2319,43 @@ export function upgradeBirchForestPart1Entry(entry) {
     });
   }
   return upgrade(entry, cfg.build, cfg.vs, cfg.span);
+}
+
+
+function _w22aRetagMatte(g, classify) {
+  const matteIdx = g.materialKeys.indexOf('matte_voxel');
+  if (matteIdx === -1) return;
+  const matteId = matteIdx + 1;
+  const oldKeys = g.materialKeys;
+  const newKeys = [];
+  const newIndex = new Map();
+  const getNewId = (key) => {
+    let id = newIndex.get(key);
+    if (!id) {
+      newKeys.push(key);
+      id = newKeys.length;
+      newIndex.set(key, id);
+    }
+    return id;
+  };
+  const { _strideY, _strideZ, cells } = g;
+  for (let idx = 0; idx < cells.length; idx += 1) {
+    const v = cells[idx];
+    if (v === 0) continue;
+    const oldId = (v >>> 24) & 0xff;
+    const rgb = v & 0xffffff;
+    let key;
+    if (oldId === matteId) {
+      const y = (idx / _strideY) | 0;
+      const rem = idx - y * _strideY;
+      const z = (rem / _strideZ) | 0;
+      const x = rem - z * _strideZ;
+      key = classify(x, y, z, (rgb >>> 16) & 255, (rgb >>> 8) & 255, rgb & 255);
+    } else {
+      key = oldKeys[oldId - 1] || 'stone';
+    }
+    cells[idx] = ((getNewId(key) << 24) | rgb) >>> 0;
+  }
+  g.materialKeys = newKeys.length > 0 ? newKeys : ['stone'];
+  g._matIndexByKey = new Map(g.materialKeys.map((k, i) => [k, i + 1]));
 }
