@@ -205,12 +205,65 @@ function bindScopeDispose(handle, scope) {
   return handle;
 }
 
+function countDistinctColorsFallback(node, bucket = new Uint8Array(32768)) {
+  if (!node || typeof node !== 'object') return 0;
+  let count = 0;
+  const scanColors = (arr) => {
+    if (!arr || arr.length < 3) return;
+    // Step by 4 vertices (1 greedy quad = 12 floats) for O(quads) speed
+    const step = arr.length >= 12 ? 12 : 3;
+    for (let i = 0; i + 2 < arr.length; i += step) {
+      const r = Math.max(0, Math.min(31, Math.round(arr[i] * 31)));
+      const g = Math.max(0, Math.min(31, Math.round(arr[i + 1] * 31)));
+      const b = Math.max(0, Math.min(31, Math.round(arr[i + 2] * 31)));
+      const key = (r << 10) | (g << 5) | b;
+      if (bucket[key] === 0) {
+        bucket[key] = 1;
+        count += 1;
+      }
+    }
+  };
+  if (Array.isArray(node.buffers)) {
+    for (let i = 0; i < node.buffers.length; i += 1) {
+      scanColors(node.buffers[i]?.colors);
+    }
+  } else if (node.geometry?.attributes?.color?.array) {
+    scanColors(node.geometry.attributes.color.array);
+  }
+  if (Array.isArray(node.children)) {
+    for (let i = 0; i < node.children.length; i += 1) {
+      count += countDistinctColorsFallback(node.children[i], bucket);
+    }
+  }
+  return count;
+}
+
+function resolveDistinctColorCount(rawHandle, rawStats) {
+  if (Number.isInteger(rawStats.distinctColorCount) && rawStats.distinctColorCount > 0) {
+    return rawStats.distinctColorCount;
+  }
+  let maxPartDistinct = 0;
+  if (Array.isArray(rawHandle.parts)) {
+    for (let i = 0; i < rawHandle.parts.length; i += 1) {
+      const c = rawHandle.parts[i]?.stats?.distinctColorCount;
+      if (Number.isInteger(c) && c > maxPartDistinct) maxPartDistinct = c;
+    }
+  }
+  if (maxPartDistinct > 0) return maxPartDistinct;
+  return countDistinctColorsFallback(rawHandle.object3D);
+}
+
 function normalizeBuiltHandle(rawHandle, normalizedKinetics, voxelSizeMeters) {
   if (!rawHandle || typeof rawHandle !== 'object') return rawHandle;
   const rawStats = rawHandle.stats && typeof rawHandle.stats === 'object' ? rawHandle.stats : {};
   const existingDraws = Number.isInteger(rawStats.drawCalls) && rawStats.drawCalls > 0 ? rawStats.drawCalls : 0;
   const computedDraws = existingDraws || Math.max(1, countBuffersRecursive(rawHandle.object3D));
-  const needsStatsPatch = existingDraws === 0 || rawStats.hasBakedAO !== true;
+  const existingDistinct =
+    Number.isInteger(rawStats.distinctColorCount) && rawStats.distinctColorCount > 0
+      ? rawStats.distinctColorCount
+      : 0;
+  const computedDistinct = existingDistinct || resolveDistinctColorCount(rawHandle, rawStats);
+  const needsStatsPatch = existingDraws === 0 || existingDistinct === 0 || rawStats.hasBakedAO !== true;
   const needsCraftPatch = rawHandle.craftTier !== 'v3_mastercraft';
   const needsKineticPatch = normalizedKinetics.length > 0;
 
@@ -222,6 +275,7 @@ function normalizeBuiltHandle(rawHandle, normalizedKinetics, voxelSizeMeters) {
     ? Object.freeze({
         ...rawStats,
         drawCalls: computedDraws,
+        distinctColorCount: computedDistinct,
         hasBakedAO: true,
         voxelSizeMeters: Number.isFinite(rawStats.voxelSizeMeters)
           ? rawStats.voxelSizeMeters

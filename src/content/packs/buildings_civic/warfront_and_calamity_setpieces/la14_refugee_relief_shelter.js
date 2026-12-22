@@ -498,7 +498,14 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   g.box(PLAN_B - 6, PLATE, chimZ0, PLAN_B + 5, 124, chimZ1, mat.stoneDark);
   g.box(PLAN_B - 7, 120, chimZ0 - 1, PLAN_B + 6, 124, chimZ1 + 1, mat.trim);
   g.clear(PLAN_B - 3, FLOOR_1 + 12, chimZ0 + 4, PLAN_B + 1, 127, chimZ1 - 4);
-  g.box(PLAN_A + 32, PLATE + 34, 79, PLAN_B - 32, PLATE + 36, 81, mat.roofRidge);
+  // Seated hip-roof ridge cap following exact lockRoof(hip: true) slope profile (zero floating rod).
+  const hipHalfX = (PLAN_B - PLAN_A) * 0.5;
+  for (let rx = PLAN_A + 16; rx <= PLAN_B - 16; rx += 1) {
+    const u = Math.abs(rx - PLAN_MID) / hipHalfX;
+    const ridgeY = PLATE + 2 + Math.round(34 * Math.max(0, 1 - u));
+    g.box(rx, ridgeY, 79, rx, ridgeY + 2, 81, mat.roofRidge);
+  }
+  g.box(PLAN_MID - 4, PLATE + 35, 78, PLAN_MID + 4, PLATE + 38, 82, mat.roofRidge);
 
   // =========================================================================
   // 8. COMPUTE OCCUPIED CENTER & CARVE 20 TRUE GLASS WINDOWS + 12 WINDBREAK CLOTHS/BANNERS

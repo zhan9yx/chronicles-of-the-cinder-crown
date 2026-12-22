@@ -1,5 +1,10 @@
 import { Color, Euler, Vector3 } from 'three';
 import { readLegacyWaterFeature } from '../water/LegacyWaterSurvey.js';
+export {
+  isArchitecturalCategory,
+  sanitizeBuildingClothParts,
+  sanitizeBuildingClothPartsWithReport,
+} from './clothPlacementSanitizer.js';
 
 const tau = Math.PI * 2;
 const cleanZero = n => n === 0 ? 0 : n;

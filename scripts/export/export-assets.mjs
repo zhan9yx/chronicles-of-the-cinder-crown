@@ -32,6 +32,10 @@ import { inspectGlb, validateGlbHeader, writeGlb } from './lib/glb-writer.mjs';
 import { downsampleVoxelGrid, pageFaces } from './lib/atlas-greedy-mesher.mjs';
 import { captureParts } from './lib/part-capture.mjs';
 import { validateBundleIndex, writeBundle } from './lib/asset-manifest.mjs';
+import {
+  isArchitecturalCategory,
+  sanitizeBuildingClothParts,
+} from '../../src/core/asset_runtime/clothPlacementSanitizer.js';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const DEFAULT_MAX_GLB_BYTES = 5 * 1024 * 1024;
@@ -1367,6 +1371,23 @@ function extractKineticParts(handle, activeEntry = null, rawEntry = null, mod = 
   return [];
 }
 
+function extractSurfaceChannelList(channel, handle, activeEntry = null, rawEntry = null, mod = null) {
+  const candidates = [
+    handle?.[channel],
+    handle?.surfaces?.[channel],
+    activeEntry?.[channel],
+    rawEntry?.[channel],
+    mod?.[channel],
+    mod?.default?.[channel],
+  ];
+  for (const list of candidates) {
+    if (Array.isArray(list) && list.length > 0) {
+      return list.filter((item) => item && typeof item === 'object').map((item) => clonePlainJson(item));
+    }
+  }
+  return [];
+}
+
 function extractAtomicSpec(handle, activeEntry = null, rawEntry = null, mod = null) {
   const candidates = [
     handle?.atomicSpec,
@@ -2406,6 +2427,30 @@ export async function exportSingleAsset(targetSpec, options = {}) {
     resolved.rawEntry,
     resolved.mod
   );
+  const rawClothParts = extractSurfaceChannelList(
+    'clothParts',
+    lod0.handle,
+    resolved.entry,
+    resolved.rawEntry,
+    resolved.mod
+  );
+  const rawGlassPanes = extractSurfaceChannelList(
+    'glassPanes',
+    lod0.handle,
+    resolved.entry,
+    resolved.rawEntry,
+    resolved.mod
+  );
+  const clothParts =
+    rawClothParts.length > 0 && isArchitecturalCategory(resolved.category)
+      ? sanitizeBuildingClothParts(rawClothParts, lod0.handle, {
+          category: resolved.category,
+          glassPanes: rawGlassPanes,
+          buildingMeta: resolved.entry?.buildingMeta ?? lod0.handle?.buildingMeta,
+          interactionSockets,
+          furnishingMeta: resolved.entry?.furnishingMeta ?? lod0.handle?.furnishingMeta,
+        })
+      : rawClothParts;
   const atomicSpec = extractAtomicSpec(
     lod0.handle,
     resolved.entry,
@@ -2493,6 +2538,7 @@ export async function exportSingleAsset(targetSpec, options = {}) {
     interactionSockets,
     atomicSpec,
     kineticParts,
+    ...(clothParts.length > 0 ? { clothParts } : {}),
     eyeSockets,
     eyeProfile,
     roomKit,

@@ -23,6 +23,10 @@ import { register } from 'node:module';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { deflateSync } from 'node:zlib';
+import {
+  isArchitecturalCategory,
+  sanitizeBuildingClothParts,
+} from '../../src/core/asset_runtime/clothPlacementSanitizer.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1291,7 +1295,7 @@ function collectEyeSocketSpecs(mod, entry, handle) {
   return [];
 }
 
-function extractGeometryFromHandle(handle, mod, entry, lodLevel) {
+function extractGeometryFromHandle(handle, mod, entry, lodLevel, options = {}) {
   let rootHandle = handle;
   if (typeof handle?.meshWithBakedAO === 'function') {
     const lodStep = lodLevel === 0 ? 1 : lodLevel === 1 ? 2 : 4;
@@ -1459,11 +1463,37 @@ function extractGeometryFromHandle(handle, mod, entry, lodLevel) {
   visit(rootNode, mat4Identity(), 0);
 
   // 3. Optional architectural pure-data surface sheets (clothParts + glassPanes)
-  const clothParts = rootHandle?.clothParts || rootHandle?.surfaces?.clothParts || mod?.clothParts;
-  if (Array.isArray(clothParts)) {
+  const rawClothParts = rootHandle?.clothParts || rootHandle?.surfaces?.clothParts || entry?.clothParts || mod?.clothParts;
+  const glassPanes = rootHandle?.glassPanes || rootHandle?.surfaces?.glassPanes || entry?.glassPanes || mod?.glassPanes;
+  if (Array.isArray(rawClothParts) && rawClothParts.length > 0) {
+    const inferredCategory =
+      entry?.category ??
+      rootHandle?.spec?.category ??
+      mod?.spec?.category ??
+      rootHandle?.category ??
+      null;
+    const isArch =
+      isArchitecturalCategory(inferredCategory) ||
+      Boolean(
+        rootHandle?.facadePlan ||
+        rootHandle?.buildingMeta ||
+        rootHandle?.interiorMeta ||
+        entry?.buildingMeta ||
+        mod?.facadePlan
+      );
+    const clothParts =
+      isArch && !options.rawCloth
+        ? sanitizeBuildingClothParts(rawClothParts, rootHandle, {
+            category: inferredCategory || 'building',
+            force: true,
+            glassPanes: Array.isArray(glassPanes) ? glassPanes : [],
+            buildingMeta: entry?.buildingMeta ?? rootHandle?.buildingMeta,
+            interactionSockets: entry?.interactionSockets ?? rootHandle?.interactionSockets ?? mod?.interactionSockets,
+            furnishingMeta: entry?.furnishingMeta ?? rootHandle?.furnishingMeta ?? mod?.furnishingMeta,
+          })
+        : rawClothParts;
     for (const part of clothParts) builder.addSurfaceSheet(part, true);
   }
-  const glassPanes = rootHandle?.glassPanes || rootHandle?.surfaces?.glassPanes || mod?.glassPanes;
   if (Array.isArray(glassPanes)) {
     for (const pane of glassPanes) builder.addSurfaceSheet(pane, false);
   }
@@ -1557,10 +1587,11 @@ export async function loadAndExtractAsset(filePath, options = {}) {
   const mod = await import(modUrl);
 
   const entryLists = [
+    mod.pack?.entries,
+    mod.default?.pack?.entries,
+    mod.default?.entries,
     mod.ENTRIES,
     mod.entries,
-    mod.pack?.entries,
-    mod.default?.entries,
     Array.isArray(mod.default) ? mod.default : null,
   ].filter(Array.isArray);
 
@@ -1649,7 +1680,9 @@ export async function loadAndExtractAsset(filePath, options = {}) {
     );
   }
 
-  const extracted = extractGeometryFromHandle(handle, mod, targetEntry, lodLevel);
+  const extracted = extractGeometryFromHandle(handle, mod, targetEntry, lodLevel, {
+    rawCloth: Boolean(options.rawCloth),
+  });
   const voxelSizeMeters = extracted.voxelSizeMeters ?? inspectedGrids[0]?.grid?.voxelSizeMeters ?? null;
   const buildMs = performance.now() - t0;
 
@@ -2618,6 +2651,7 @@ export async function renderAssetContactSheet(options) {
   const asset = await loadAndExtractAsset(options.file, {
     entryId: options.entryId || null,
     lodLevel: options.lodLevel ?? 0,
+    rawCloth: Boolean(options.rawCloth),
   });
 
   const tRenderStart = performance.now();
@@ -2760,10 +2794,12 @@ export async function renderCompareSheet(options) {
   const assetA = await loadAndExtractAsset(options.compareA, {
     entryId: options.entryA || options.entryId || null,
     lodLevel: options.lodLevel ?? 0,
+    rawCloth: Boolean(options.rawClothA ?? options.rawCloth),
   });
   const assetB = await loadAndExtractAsset(options.compareB, {
     entryId: options.entryB || options.entryId || null,
     lodLevel: options.lodLevel ?? 0,
+    rawCloth: Boolean(options.rawClothB ?? options.rawCloth),
   });
 
   const tRenderStart = performance.now();
@@ -2935,6 +2971,9 @@ function parseCliArgs(argv) {
     entry: null,
     entryA: null,
     entryB: null,
+    rawCloth: false,
+    rawClothA: null,
+    rawClothB: null,
     eyeOverlay: null,
     showStats: false,
     json: false,
@@ -2947,6 +2986,9 @@ function parseCliArgs(argv) {
     else if (tok === '--show-stats') args.showStats = true;
     else if (tok === '--eye-overlay') args.eyeOverlay = true;
     else if (tok === '--no-eye-overlay') args.eyeOverlay = false;
+    else if (tok === '--raw-cloth') args.rawCloth = true;
+    else if (tok === '--raw-cloth-a') args.rawClothA = true;
+    else if (tok === '--raw-cloth-b') args.rawClothB = true;
     else if (tok === '--file') args.file = argv[++i] || null;
     else if (tok === '--compare-a') args.compareA = argv[++i] || null;
     else if (tok === '--compare-b') args.compareB = argv[++i] || null;
@@ -3024,6 +3066,9 @@ async function main() {
       entryId: args.entry,
       entryA: args.entryA,
       entryB: args.entryB,
+      rawCloth: args.rawCloth,
+      rawClothA: args.rawClothA,
+      rawClothB: args.rawClothB,
       eyeOverlay: args.eyeOverlay,
       showStats: args.showStats,
     });
@@ -3037,6 +3082,7 @@ async function main() {
       lodLevel: args.lod,
       ssaa: args.ssaa,
       entryId: args.entry,
+      rawCloth: args.rawCloth,
       eyeOverlay: args.eyeOverlay,
     });
   }

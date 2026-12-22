@@ -1369,8 +1369,11 @@ export function convertHandleToThreeGroup(builtHandle, wireframe = false, lodLev
   try {
     features = featureSpec(builtHandle,entry);
     if (!isDataOnly && Object.keys(features).length) {
-      binding = driver.bind(group,features,{handle:builtHandle,lod:lodLevel,
+      binding = driver.bind(group,features,{handle:builtHandle,entry,category:entry?.category,lod:lodLevel,
         tier:lodLevel===2?'LOW':lodLevel===1?'MEDIUM':'HIGH'});
+      if (Array.isArray(binding.clothParts) && features.clothParts) {
+        features = { ...features, clothParts: binding.clothParts };
+      }
       for (const m of binding.meshes) m.material.wireframe = wireframe;
     }
   } catch (error) {

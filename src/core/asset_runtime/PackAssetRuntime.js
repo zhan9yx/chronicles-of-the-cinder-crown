@@ -211,7 +211,8 @@ export class PackAssetRuntime {
   bindFeatures(root,meta=root.userData) {
     const spec=featureSpec(meta,meta.packEntry);
     if (!Object.keys(spec).length) return null;
-    return this.driver.bind(root,spec,{fixture:meta.fixture,lod:meta.fixtureLod,
+    return this.driver.bind(root,spec,{entry:meta.packEntry,category:meta.packEntry?.category,
+      fixture:meta.fixture,lod:meta.fixtureLod,
       tier:this.surfaceFrame?.tier ?? this.world?.renderer3d?.getRenderQualityTier?.()});
   }
 

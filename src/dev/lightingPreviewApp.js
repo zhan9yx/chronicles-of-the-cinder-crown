@@ -1240,7 +1240,7 @@ export class LightingPreviewApp {
         converted.group.position.set(spec.position[0], spec.position[1], spec.position[2]);
         converted.group.rotation.y = spec.rotationY;
         converted.group.scale.setScalar(spec.scale);
-        this.fixtures.bind(converted.group,featureSpec(builtHandle,entry),{handle:builtHandle});
+        this.fixtures.bind(converted.group,featureSpec(builtHandle,entry),{handle:builtHandle,entry,category:entry?.category});
         this.landmarksGroup.add(converted.group);
         this._ownedGeometries.push(...converted.geometries);
       }

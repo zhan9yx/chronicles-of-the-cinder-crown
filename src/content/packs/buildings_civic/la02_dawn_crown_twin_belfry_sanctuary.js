@@ -555,10 +555,11 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     wall: mat.stone,
     over: 6,
   });
-  // Gilded cathedral ridge cresting along central roof spine.
-  g.box(PLAN_MID - 2, PLATE + 54, PLAN_C - 4, PLAN_MID + 2, PLATE + 58, PLAN_D + 4, mat.roofRidge, 'forged_metal');
-  for (let rz = PLAN_C + 4; rz <= PLAN_D - 8; rz += 18) {
-    g.box(PLAN_MID - 1, PLATE + 58, rz, PLAN_MID + 1, PLATE + 66, rz + 1, mat.gold, 'forged_metal');
+  // Gilded cathedral ridge cresting seated strictly along the actual X-axis gable spine (zero floating overhang).
+  const naveRidgeZ = Math.round((PLAN_C + PLAN_D) * 0.5);
+  g.box(PLAN_A + 4, PLATE + 55, naveRidgeZ - 2, PLAN_B - 4, PLATE + 58, naveRidgeZ + 2, mat.roofRidge, 'forged_metal');
+  for (let rx = PLAN_A + 12; rx <= PLAN_B - 12; rx += 16) {
+    g.box(rx - 1, PLATE + 58, naveRidgeZ - 1, rx + 1, PLATE + 65, naveRidgeZ + 1, mat.gold, 'forged_metal');
   }
 
   // =========================================================================

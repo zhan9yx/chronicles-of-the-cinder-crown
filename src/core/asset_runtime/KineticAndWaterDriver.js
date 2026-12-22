@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { animationDue } from './DesktopRenderBudgetManager.js';
 import { bindPart } from './PartTransform.js';
 import { inspectSurfaceSpec } from './SurfaceSpec.js';
+import { isArchitecturalCategory, sanitizeBuildingClothParts } from './clothPlacementSanitizer.js';
 
 import { resolveFixtureWater } from '../water/FixtureLayout.js';
 import { buildWaterGeometry } from '../water/WaterGeometry.js';
@@ -144,7 +145,22 @@ export class KineticAndWaterDriver {
         ? RangeError : TypeError;
       throw new Err(bad.channel+'['+bad.index+'].'+bad.field+' '+bad.message);
     }
-    const {lod=0,handle,tier}=options;
+    const {lod=0,handle,tier,entry}=options;
+    const category = options.category ?? entry?.category ?? root?.userData?.packEntry?.category ?? handle?.spec?.category ?? handle?.category ?? null;
+    const shouldSanitizeCloth =
+      clothParts.length > 0 &&
+      options.sanitizeCloth !== false &&
+      (options.sanitizeBuildingCloth === true || isArchitecturalCategory(category));
+    const effectiveClothParts = shouldSanitizeCloth
+      ? sanitizeBuildingClothParts(clothParts, handle ?? root, {
+          category,
+          force: options.sanitizeBuildingCloth === true,
+          glassPanes,
+          buildingMeta: entry?.buildingMeta ?? handle?.buildingMeta,
+          interactionSockets: entry?.interactionSockets ?? handle?.interactionSockets,
+          furnishingMeta: entry?.furnishingMeta ?? handle?.furnishingMeta,
+        })
+      : clothParts;
     const initialWind = validateWindSource(options.wind);
     const fixture=options.fixture??resolveFixtureWater(handle,spec);
     const nodes = train(root,kineticParts);
@@ -159,7 +175,7 @@ export class KineticAndWaterDriver {
       }
     }
     try {
-      for (const [key,parts] of [['cloth_wind',clothParts],['glass_window',glassPanes]]) {
+      for (const [key,parts] of [['cloth_wind',effectiveClothParts],['glass_window',glassPanes]]) {
         if (!parts.length) continue;
         const m = sheet(key,parts,this.materials);
         sheets.push(m);
@@ -178,6 +194,7 @@ export class KineticAndWaterDriver {
       throw error;
     }
     const state = {root,nodes,last:-Infinity,point:new THREE.Vector3(),meshes,water,fixture,surfaceFindings:findings,
+      clothParts:effectiveClothParts,
       wind:initialWind,
       setOpen(name,open) {
         const n = nodes.get(name);
