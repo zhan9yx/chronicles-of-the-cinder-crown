@@ -19,6 +19,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::orography::rock_formation::{RockFormationField, RockFormationSample};
 use super::types::{
     BoundaryMode, CliffEdgeSpec, ColumnSpans, METERS_PER_Q, MIN_ARCH_CLEARANCE_Q,
     MIN_ARCH_ROOF_THICKNESS_Q, MIN_ARCH_WIDTH_Q, MacroSample, PARCEL_QUANT_STEP_Q,
@@ -70,6 +71,7 @@ pub const OWNER_SEA_CAVE: u32 = 10_300;
 pub const OWNER_VAULTED_PASSAGE: u32 = 10_400;
 pub const OWNER_RETAINING_WALL: u32 = 10_500;
 pub const OWNER_PROTECTED_HYDRO: u32 = 10_600;
+pub const OWNER_ROCK_FORMATION: u32 = 10_700;
 pub const OWNER_USER_EDIT_BASE: u32 = 90_000;
 
 // Deterministic 3D noise salts.
@@ -314,6 +316,28 @@ pub enum DensityFeatureKind {
     ArchPillar,
     ArchRoof,
     SeaCave,
+    RockFormation,
+}
+
+/// Hydraulic channel / waterway protection corridor extracted from `ReliefSitePlan.watershed_outlets`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WaterwayCorridor {
+    pub id: String,
+    pub from_xz: [f64; 2],
+    pub to_xz: [f64; 2],
+    pub half_width_m: f64,
+    pub is_point_only: bool,
+}
+
+impl WaterwayCorridor {
+    #[inline]
+    pub fn distance_xz(&self, x: f64, z: f64) -> f64 {
+        if self.is_point_only {
+            ((x - self.to_xz[0]).powi(2) + (z - self.to_xz[1]).powi(2)).sqrt()
+        } else {
+            point_to_segment_distance_2d([x, z], self.from_xz, self.to_xz)
+        }
+    }
 }
 
 /// Point evaluation result of [`sample_density_3d`].
@@ -335,12 +359,32 @@ pub struct DensityContext {
     pub sea_caves: Vec<SeaCaveSpec>,
     pub overhang_cliffs: Vec<OverhangCliffSpec>,
     pub protected_volumes: Vec<ProtectedVolume>,
+    pub waterway_corridors: Vec<WaterwayCorridor>,
+    pub rock_formations: Option<RockFormationField>,
 }
 
 impl DensityContext {
+    /// Attach a v0.6 [`RockFormationField`] to this density context so 3D cliff density shares
+    /// exact strike/dip strata, conjugate fracture joints, 3-tier erosion, and talus aprons.
+    pub fn with_rock_formations(mut self, rock_formations: RockFormationField) -> Self {
+        self.rock_formations = if rock_formations.is_empty() {
+            None
+        } else {
+            Some(rock_formations)
+        };
+        self
+    }
+
+    /// Borrow the optional attached v0.6 [`RockFormationField`].
+    #[inline]
+    pub fn rock_formations(&self) -> Option<&RockFormationField> {
+        self.rock_formations.as_ref()
+    }
+
     /// Return `true` iff `(x, z)` lies within the spatial bounds of any 3D overhang cliff,
-    /// explicit/procedural arch, sea-cave, or steep macro `NaturalCliff` face that requires
-    /// full 3D density column sampling instead of the single-span fast path.
+    /// explicit/procedural arch, sea-cave, active v0.6 [`RockFormation`] cliff face, or steep
+    /// macro `NaturalCliff` face that requires full 3D density column sampling instead of the
+    /// single-span fast path.
     pub fn needs_3d_column_sampling(&self, x: f64, z: f64, macro_sample: &MacroSample) -> bool {
         if self.arches.iter().any(|a| a.contains_bounds_xz(x, z)) {
             return true;
@@ -351,14 +395,30 @@ impl DensityContext {
         if self.overhang_cliffs.iter().any(|o| o.contains_bounds_xz(x, z)) {
             return true;
         }
-        is_steep_overhang_candidate(macro_sample)
+        if is_steep_overhang_candidate(macro_sample) {
+            return true;
+        }
+        if let Some(ref rf) = self.rock_formations {
+            if is_rock_formation_cliff_candidate(macro_sample)
+                && rf.contains_bounds_xz(x, z)
+                && rf.formation_at(x, z).is_some()
+            {
+                return true;
+            }
+        }
+        false
     }
 
     /// Collect all vertical `[lo_q, hi_q)` intervals protected by `ProtectedVolume`s at `(x, z)`
     /// (expanded by `clearance_m + cell_half_m`).
     pub fn protected_y_intervals_q(&self, x: f64, z: f64, cell_half_m: f64) -> Vec<(Q, Q)> {
         let mut out = Vec::new();
-        for vol in &self.protected_volumes {
+        let extra = self
+            .rock_formations
+            .as_ref()
+            .map(RockFormationField::protected_volumes)
+            .unwrap_or(&[]);
+        for vol in self.protected_volumes.iter().chain(extra.iter()) {
             let pad = vol.clearance_m.max(0.0);
             if vol.geometry.contains_xz(x, z, pad + cell_half_m) {
                 let lo_m = vol.min_y - pad;
@@ -375,9 +435,44 @@ impl DensityContext {
 
     /// Return `true` iff `(x, z)` is horizontally inside any `ProtectedVolume` (with clearance).
     pub fn is_xz_protected(&self, x: f64, z: f64, extra_pad_m: f64) -> bool {
+        let extra = self
+            .rock_formations
+            .as_ref()
+            .map(RockFormationField::protected_volumes)
+            .unwrap_or(&[]);
         self.protected_volumes
             .iter()
+            .chain(extra.iter())
             .any(|v| v.geometry.contains_xz(x, z, v.clearance_m.max(0.0) + extra_pad_m))
+    }
+
+    /// Return `true` iff `(x, y, z)` lies inside any protected volume (from plan or composition).
+    pub fn is_point_protected(&self, x: f64, y: f64, z: f64) -> bool {
+        let extra = self
+            .rock_formations
+            .as_ref()
+            .map(RockFormationField::protected_volumes)
+            .unwrap_or(&[]);
+        self.protected_volumes.iter().chain(extra.iter()).any(|vol| {
+            vol.contains_point(x, y, z) || vol.geometry.contains_xz(x, z, vol.clearance_m.max(0.0))
+        })
+    }
+
+    /// Smooth protection mask in `[0.0, 1.0]` returning `1.0` inside any hydraulic channel /
+    /// watershed waterway corridor so rock formations never mutate waterways.
+    pub fn waterway_damp(&self, x: f64, z: f64) -> f64 {
+        let mut damp = 0.0_f64;
+        for corr in &self.waterway_corridors {
+            let d = corr.distance_xz(x, z);
+            if d <= corr.half_width_m {
+                return 1.0;
+            }
+            if d < corr.half_width_m + 5.0 {
+                let w = 1.0 - smootherstep_f64(corr.half_width_m, corr.half_width_m + 5.0, d);
+                damp = damp.max(w);
+            }
+        }
+        damp
     }
 
     /// Find the highest explicit arch/passageway roof top elevation covering `(x, z)` if any.
@@ -540,13 +635,53 @@ pub fn build_density_context(
     sea_caves.sort_by(|a, b| a.id.cmp(&b.id));
     overhang_cliffs.sort_by(|a, b| a.id.cmp(&b.id));
 
+    let mut waterway_corridors: Vec<WaterwayCorridor> = plan
+        .watershed_outlets
+        .iter()
+        .map(|outlet| {
+            let to_xz = [outlet.position_xyz[0], outlet.position_xyz[2]];
+            let (from_xz, is_point_only) = match outlet.headwater_xyz {
+                Some(hw) => ([hw[0], hw[2]], false),
+                None => (to_xz, true),
+            };
+            WaterwayCorridor {
+                id: outlet.id.clone(),
+                from_xz,
+                to_xz,
+                half_width_m: outlet.channel_width_m.max(4.0) * 0.5 + 2.0,
+                is_point_only,
+            }
+        })
+        .collect();
+    waterway_corridors.sort_by(|a, b| a.id.cmp(&b.id));
+
     DensityContext {
         seed,
         arches,
         sea_caves,
         overhang_cliffs,
         protected_volumes: plan.protected_volumes.clone(),
+        waterway_corridors,
+        rock_formations: None,
     }
+}
+
+/// Build a v0.6 [`DensityContext`] coupled with a shared [`RockFormationField`].
+///
+/// Guarantees bit-exact identical output to [`build_density_context`] when `rock_formations` is
+/// `None` or empty, and strictly preserves all v0.5 natural rock arches, sea caves, protected
+/// volumes, and hydraulic channels/waterways.
+pub fn build_density_context_with_rock_formations(
+    seed: u64,
+    plan: &ReliefSitePlan,
+    streets: Option<&StreetGraph>,
+    rock_formations: Option<RockFormationField>,
+) -> DensityContext {
+    let mut ctx = build_density_context(seed, plan, streets);
+    if let Some(rf) = rock_formations {
+        ctx = ctx.with_rock_formations(rf);
+    }
+    ctx
 }
 
 /// Extract explicit arches and vaulted passageways from `plan.cliff_edges` (and optional `streets`).
@@ -872,13 +1007,9 @@ pub fn sample_density_3d(
     let base_mat = classify_rock_material(macro_sample, y, base_height_m);
     let d0 = base_height_m - y;
 
-    // 0. Strict ProtectedVolume lock: NEVER carve overhangs, arches, or caves inside
-    //    any ProtectedVolume (including its clearance shell).
-    if ctx
-        .protected_volumes
-        .iter()
-        .any(|vol| vol.contains_point(x, y, z) || vol.geometry.contains_xz(x, z, vol.clearance_m.max(0.0)))
-    {
+    // 0. Strict ProtectedVolume lock: NEVER carve overhangs, arches, caves, or rock formations
+    //    inside any ProtectedVolume (including its clearance shell).
+    if ctx.is_point_protected(x, y, z) {
         return DensitySample {
             density: d0,
             material: base_mat,
@@ -918,6 +1049,53 @@ pub fn sample_density_3d(
             owner_id = ov.owner_id;
             flags = ov.flags;
             feature_kind = ov.feature_kind;
+        }
+    }
+
+    // 1.5. Optional v0.6 Unified RockFormation 3D strata ledges, conjugate fracture joints,
+    //      3-tier erosion (cliff 3-12m, block 0.6-3m, notch 0.125-0.5m), and talus aprons.
+    //      Strictly suppressed inside waterways, arch bounds, and sea caves so v0.5 arches
+    //      and hydraulic channels experience zero degradation.
+    if let Some(ref rf_field) = ctx.rock_formations {
+        if rf_field.contains_bounds_xz(x, z)
+            && macro_sample.boundary_mode != BoundaryMode::RetainingWall
+            && macro_sample.boundary_mode != BoundaryMode::WalkableBank
+        {
+            let waterway_damp = ctx.waterway_damp(x, z);
+            let arch_damp = arch_proximity_damp(x, z, &ctx.arches);
+            let cave_damp = cave_proximity_damp(x, z, &ctx.sea_caves);
+            let keep = ((1.0 - waterway_damp) * (1.0 - arch_damp) * (1.0 - cave_damp)).clamp(0.0, 1.0);
+            if keep > 1e-4 {
+                let slope = f64::from(macro_sample.slope_6m.max(macro_sample.slope_2m));
+                if let Some(rf_s) = rf_field.sample_3d(
+                    x,
+                    y,
+                    z,
+                    f64::from(macro_sample.fault_offset),
+                    slope,
+                    f64::from(macro_sample.cliff_mask),
+                ) {
+                    if let Some(rf_out) = eval_rock_formation_3d_relief(
+                        &rf_s,
+                        keep,
+                        y,
+                        base_height_m,
+                        macro_sample,
+                        density,
+                        material,
+                        owner_id,
+                        flags,
+                        feature_kind,
+                        applied_explicit_overhang,
+                    ) {
+                        density = rf_out.density;
+                        material = rf_out.material;
+                        owner_id = rf_out.owner_id;
+                        flags = rf_out.flags;
+                        feature_kind = rf_out.feature_kind;
+                    }
+                }
+            }
         }
     }
 
@@ -1198,6 +1376,192 @@ fn is_steep_overhang_candidate(macro_sample: &MacroSample) -> bool {
     macro_sample.boundary_mode == BoundaryMode::NaturalCliff
         && macro_sample.cliff_mask >= OVERHANG_MIN_CLIFF_MASK
         && slope >= OVERHANG_MIN_SLOPE
+}
+
+#[inline]
+fn is_rock_formation_cliff_candidate(macro_sample: &MacroSample) -> bool {
+    let slope = f64::from(macro_sample.slope_6m.max(macro_sample.slope_2m));
+    macro_sample.boundary_mode == BoundaryMode::NaturalCliff
+        && (macro_sample.cliff_mask >= 0.40 || slope >= 0.85)
+}
+
+#[inline]
+fn aabb_distance_xz(x: f64, z: f64, b: [f64; 4]) -> f64 {
+    let dx = if x < b[0] {
+        b[0] - x
+    } else if x > b[2] {
+        x - b[2]
+    } else {
+        0.0
+    };
+    let dz = if z < b[1] {
+        b[1] - z
+    } else if z > b[3] {
+        z - b[3]
+    } else {
+        0.0
+    };
+    (dx * dx + dz * dz).sqrt()
+}
+
+fn arch_proximity_damp(x: f64, z: f64, arches: &[ArchFeatureSpec]) -> f64 {
+    let mut damp = 0.0_f64;
+    for arch in arches {
+        let d = aabb_distance_xz(x, z, arch.bounds_xz);
+        if d <= 0.0 {
+            return 1.0;
+        }
+        if d < 4.0 {
+            damp = damp.max(1.0 - smootherstep_f64(0.0, 4.0, d));
+        }
+    }
+    damp
+}
+
+fn cave_proximity_damp(x: f64, z: f64, caves: &[SeaCaveSpec]) -> f64 {
+    let mut damp = 0.0_f64;
+    for cave in caves {
+        let d = aabb_distance_xz(x, z, cave.bounds_xz);
+        if d <= 0.0 {
+            return 1.0;
+        }
+        if d < 3.0 {
+            damp = damp.max(1.0 - smootherstep_f64(0.0, 3.0, d));
+        }
+    }
+    damp
+}
+
+/// Apply unified v0.6 [`RockFormationSample`] 3D bedding ledges, conjugate fracture joints,
+/// 3-tier erosion (cliff/block/notch), and talus apron sculpting to a steep natural cliff face.
+///
+/// Preserves `>= 2.0 m` caprock roofs and existing explicit overhang cavities.
+#[allow(clippy::too_many_arguments)]
+fn eval_rock_formation_3d_relief(
+    rf: &RockFormationSample,
+    keep_mask: f64,
+    y: f64,
+    base_height_m: f64,
+    macro_sample: &MacroSample,
+    current_density: f64,
+    current_material: ReliefMaterialId,
+    current_owner_id: u32,
+    current_flags: u32,
+    current_feature_kind: DensityFeatureKind,
+    applied_explicit_overhang: bool,
+) -> Option<DensitySample> {
+    let eff_w = (f64::from(rf.formation_weight) * keep_mask).clamp(0.0, 1.0);
+    if eff_w <= 1e-4 {
+        return None;
+    }
+
+    let slope = f64::from(macro_sample.slope_6m.max(macro_sample.slope_2m));
+    let cliff_m = f64::from(macro_sample.cliff_mask);
+    let cliff_gate = smootherstep_f64(0.28, 0.68, cliff_m)
+        .max(smootherstep_f64(0.60, 1.05, slope))
+        .max(if applied_explicit_overhang { 0.85 } else { 0.0 });
+    let talus_w = f64::from(rf.talus_mask);
+
+    if cliff_gate <= 1e-4 && talus_w <= 0.15 {
+        return None;
+    }
+
+    let d0 = base_height_m - y;
+
+    // 1. Cliff-toe talus / scree apron surface rubble (moderate slope near repose angle).
+    if talus_w >= 0.55 && !applied_explicit_overhang && d0 >= -0.8 && d0 <= 1.8 {
+        let d_talus = current_density + eff_w * rf.talus_rubble_m;
+        return Some(DensitySample {
+            density: d_talus,
+            material: ReliefMaterialId::SCREE,
+            owner_id: OWNER_ROCK_FORMATION,
+            flags: current_flags | SpanFlags::WALKABLE | SpanFlags::NATURAL_TERRAIN | SpanFlags::LOAD_BEARING,
+            feature_kind: DensityFeatureKind::RockFormation,
+        });
+    }
+
+    if cliff_gate <= 1e-4 {
+        return None;
+    }
+
+    // 2. Inside an explicit overhang pocket (`eval_explicit_cliff_overhang`), preserve the
+    //    open air recess and >= 2.0 m caprock roof while adding bounded strata/joint/notch detail
+    //    along the solid rock walls and lower face.
+    if applied_explicit_overhang {
+        if current_feature_kind == DensityFeatureKind::CliffOverhang {
+            if current_density <= 0.0 {
+                // Keep carved overhang air cavity completely unobstructed.
+                return None;
+            }
+            if SpanFlags::has(current_flags, SpanFlags::OVERHANG_ROOF) {
+                // Keep caprock roof structurally solid >= 2.0 m; only align rock material.
+                let mat = if y <= 4.5 && macro_sample.wetness >= 0.55 {
+                    ReliefMaterialId::WET_ROCK
+                } else {
+                    rf.lithology.default_material()
+                };
+                return Some(DensitySample {
+                    density: current_density,
+                    material: mat,
+                    owner_id: current_owner_id,
+                    flags: current_flags,
+                    feature_kind: current_feature_kind,
+                });
+            }
+        }
+    }
+
+    // 3. Unified tilted bedding ledges (`b(p)`) + conjugate joint fractures + 3-tier erosion.
+    let grad_scale = (1.0 + slope * slope).sqrt();
+    let d_perp = current_density / grad_scale;
+
+    // Protect top 2.25 m caprock from deep undercut carving so thin unsupported wafers never form.
+    let cap_guard = smootherstep_f64(2.25, 3.75, d0.max(0.0));
+    let toe_guard = 1.0 - smootherstep_f64(14.0, 22.0, d0.max(0.0));
+    let undercut_band = cap_guard * toe_guard;
+
+    // Tilted bedding ledge step aligned strictly to `rf.bedding_normal`.
+    let strata_ledge_m = 0.85 * f64::from(rf.bedding_ledge_bias);
+    let tier1_contrib = undercut_band * (0.55 * rf.tier1_cliff_m + 0.55 * strata_ledge_m);
+    let tier2_contrib = (0.35 + 0.65 * undercut_band) * (0.65 * rf.tier2_block_m);
+    let tier3_contrib = (0.50 + 0.50 * cap_guard) * rf.tier3_notch_m;
+    let face_strata = (1.0 - undercut_band) * 0.35 * strata_ledge_m;
+
+    let mut disp_perp = eff_w * cliff_gate * (tier1_contrib + tier2_contrib + tier3_contrib + face_strata);
+
+    // Prevent carving an isolated void inside the shallow caprock band `0 < d0 < 2.25 m`.
+    if d0 > 0.0 && d0 < 2.25 && d_perp + disp_perp <= 0.05 {
+        disp_perp = (0.05 - d_perp).max(0.0);
+    }
+
+    let d_final = (d_perp + disp_perp) * grad_scale;
+    let rock_mat = if talus_w >= 0.55 {
+        ReliefMaterialId::SCREE
+    } else if y <= 4.5 && macro_sample.wetness >= 0.55 {
+        ReliefMaterialId::WET_ROCK
+    } else {
+        rf.lithology.default_material()
+    };
+
+    Some(DensitySample {
+        density: d_final,
+        material: if current_feature_kind == DensityFeatureKind::CliffOverhang {
+            current_material
+        } else {
+            rock_mat
+        },
+        owner_id: if current_owner_id == OWNER_CLIFF_OVERHANG {
+            OWNER_CLIFF_OVERHANG
+        } else {
+            OWNER_ROCK_FORMATION
+        },
+        flags: current_flags | SpanFlags::NATURAL_TERRAIN,
+        feature_kind: if current_feature_kind == DensityFeatureKind::CliffOverhang {
+            DensityFeatureKind::CliffOverhang
+        } else {
+            DensityFeatureKind::RockFormation
+        },
+    })
 }
 
 /// Evaluate explicit `NaturalCliff` overhang carving (`1.5–6.0 m` undercut) along a

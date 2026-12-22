@@ -9,11 +9,16 @@
 
 use std::f64::consts::SQRT_2;
 
+#[path = "rock_formation.rs"]
+pub mod rock_formation;
+
+use crate::relief::composition_spec::{CompositionSpec, RockFormationSpec};
 use crate::relief::types::{
     BoundaryMode, CliffEdgeSpec, CliffProfileSpec, LithologyId, MacroField, MacroSample,
     ProtectedGeometry, ReliefMaterialId, ReliefSitePlan, RidgeSpline, TaggedProtectedGeometry,
     point_to_polygon_distance_xz, point_to_segment_distance_2d,
 };
+use rock_formation::RockFormationField;
 
 // ---------------------------------------------------------------------------
 // Constants & Deterministic Gradient Table
@@ -264,16 +269,19 @@ const BUILTIN_SOUTH_BLUFFS: &[BuiltinSouthBluff] = &[
 // Public OrographyField & Free Entry Function
 // ---------------------------------------------------------------------------
 
-/// Deterministic v0.5.0 macro terrain generator implementing [`MacroField`].
+/// Deterministic v0.5.0 / v0.6.0 macro terrain generator implementing [`MacroField`].
 ///
-/// Precomputes lightweight spatial bounds for authored `ridge_splines` and `cliff_edges`
-/// while producing bit-exact identical results to the free function [`sample_macro`].
+/// Precomputes lightweight spatial bounds for authored `ridge_splines` and `cliff_edges`,
+/// optionally couples a shared v0.6 [`RockFormationField`] (strike/dip bedding strata,
+/// conjugate fracture joints, 3-tier cliff/block/notch erosion, and talus aprons), and
+/// produces bit-exact identical results to [`sample_macro`] when no rock formations are attached.
 #[derive(Debug, Clone)]
 pub struct OrographyField {
     seed: u64,
     plan: ReliefSitePlan,
     ridge_bounds: Vec<[f64; 4]>,
     cliff_bounds: Vec<[f64; 4]>,
+    rock_formations: Option<RockFormationField>,
 }
 
 impl OrographyField {
@@ -294,7 +302,57 @@ impl OrographyField {
             plan,
             ridge_bounds,
             cliff_bounds,
+            rock_formations: None,
         }
+    }
+
+    /// Construct a v0.6 macro orography field coupled with authored [`RockFormationSpec`]s.
+    pub fn with_rock_formations(
+        seed: u64,
+        plan: ReliefSitePlan,
+        specs: &[RockFormationSpec],
+    ) -> Self {
+        let mut field = Self::new(seed, plan);
+        if !specs.is_empty() {
+            field.rock_formations = Some(RockFormationField::from_specs(seed, specs));
+        }
+        field
+    }
+
+    /// Construct a v0.6 macro orography field coupled with a precompiled [`RockFormationField`].
+    pub fn with_rock_formation_field(
+        seed: u64,
+        plan: ReliefSitePlan,
+        rock_formations: RockFormationField,
+    ) -> Self {
+        let mut field = Self::new(seed, plan);
+        if !rock_formations.is_empty() {
+            field.rock_formations = Some(rock_formations);
+        }
+        field
+    }
+
+    /// Construct a v0.6 macro orography field coupled directly to a [`CompositionSpec`].
+    pub fn from_composition(
+        seed: u64,
+        plan: ReliefSitePlan,
+        composition: &CompositionSpec,
+    ) -> Self {
+        Self::with_rock_formation_field(
+            seed,
+            plan,
+            RockFormationField::from_composition(seed, composition),
+        )
+    }
+
+    /// Attach or replace the optional v0.6 [`RockFormationField`] on an existing `OrographyField`.
+    pub fn attach_rock_formations(mut self, rock_formations: RockFormationField) -> Self {
+        self.rock_formations = if rock_formations.is_empty() {
+            None
+        } else {
+            Some(rock_formations)
+        };
+        self
     }
 
     #[inline]
@@ -305,6 +363,11 @@ impl OrographyField {
     #[inline]
     pub fn plan(&self) -> &ReliefSitePlan {
         &self.plan
+    }
+
+    #[inline]
+    pub fn rock_formations(&self) -> Option<&RockFormationField> {
+        self.rock_formations.as_ref()
     }
 
     /// Fast continuous elevation query (`H'(x, z)` in meters) without computing finite-difference
@@ -319,6 +382,7 @@ impl OrographyField {
             &self.plan,
             Some(&self.ridge_bounds),
             Some(&self.cliff_bounds),
+            self.rock_formations.as_ref(),
         )
         .elevation
     }
@@ -333,6 +397,7 @@ impl OrographyField {
             &self.plan,
             Some(&self.ridge_bounds),
             Some(&self.cliff_bounds),
+            self.rock_formations.as_ref(),
         )
     }
 }
@@ -349,7 +414,22 @@ impl MacroField for OrographyField {
 /// Produces bit-exact identical output to `OrographyField::new(seed, plan.clone()).sample_macro(x, z)`
 /// with zero heap allocations and seamless cross-tile continuity across negative coordinates.
 pub fn sample_macro(seed: u64, x: f64, z: f64, plan: &ReliefSitePlan) -> MacroSample {
-    sample_macro_impl(seed, x, z, plan, None, None)
+    sample_macro_impl(seed, x, z, plan, None, None, None)
+}
+
+/// Authoritative v0.6.0 macro landform query coupled with a shared [`RockFormationField`].
+///
+/// Produces bit-exact identical output to
+/// `OrographyField::with_rock_formation_field(seed, plan.clone(), rf).sample_macro(x, z)`
+/// and bit-exact identical output to [`sample_macro`] when `rock_formations` is `None`.
+pub fn sample_macro_with_rock_formations(
+    seed: u64,
+    x: f64,
+    z: f64,
+    plan: &ReliefSitePlan,
+    rock_formations: Option<&RockFormationField>,
+) -> MacroSample {
+    sample_macro_impl(seed, x, z, plan, None, None, rock_formations)
 }
 
 // ---------------------------------------------------------------------------
@@ -462,25 +542,106 @@ fn sample_macro_impl(
     plan: &ReliefSitePlan,
     ridge_bounds: Option<&[[f64; 4]]>,
     cliff_bounds: Option<&[[f64; 4]]>,
+    rock_formations: Option<&RockFormationField>,
 ) -> MacroSample {
     let (sx, sz) = sanitize_xz(x, z);
-    let center = eval_point_core(seed, sx, sz, plan, ridge_bounds, cliff_bounds);
+    let center = eval_point_core(
+        seed,
+        sx,
+        sz,
+        plan,
+        ridge_bounds,
+        cliff_bounds,
+        rock_formations,
+    );
 
     // True multi-scale central-difference macro slopes on the final stratified/graded surface:
     // - 2 m scale: (H'(x + 1, z) - H'(x - 1, z)) / 2.0
     // - 6 m scale: (H'(x + 3, z) - H'(x - 3, z)) / 6.0
-    let h_e1 = eval_point_core(seed, sx + 1.0, sz, plan, ridge_bounds, cliff_bounds).elevation;
-    let h_w1 = eval_point_core(seed, sx - 1.0, sz, plan, ridge_bounds, cliff_bounds).elevation;
-    let h_s1 = eval_point_core(seed, sx, sz + 1.0, plan, ridge_bounds, cliff_bounds).elevation;
-    let h_n1 = eval_point_core(seed, sx, sz - 1.0, plan, ridge_bounds, cliff_bounds).elevation;
+    let h_e1 = eval_point_core(
+        seed,
+        sx + 1.0,
+        sz,
+        plan,
+        ridge_bounds,
+        cliff_bounds,
+        rock_formations,
+    )
+    .elevation;
+    let h_w1 = eval_point_core(
+        seed,
+        sx - 1.0,
+        sz,
+        plan,
+        ridge_bounds,
+        cliff_bounds,
+        rock_formations,
+    )
+    .elevation;
+    let h_s1 = eval_point_core(
+        seed,
+        sx,
+        sz + 1.0,
+        plan,
+        ridge_bounds,
+        cliff_bounds,
+        rock_formations,
+    )
+    .elevation;
+    let h_n1 = eval_point_core(
+        seed,
+        sx,
+        sz - 1.0,
+        plan,
+        ridge_bounds,
+        cliff_bounds,
+        rock_formations,
+    )
+    .elevation;
     let gx_2m = (h_e1 - h_w1) * 0.5;
     let gz_2m = (h_s1 - h_n1) * 0.5;
     let slope_2m = (gx_2m * gx_2m + gz_2m * gz_2m).sqrt() as f32;
 
-    let h_e3 = eval_point_core(seed, sx + 3.0, sz, plan, ridge_bounds, cliff_bounds).elevation;
-    let h_w3 = eval_point_core(seed, sx - 3.0, sz, plan, ridge_bounds, cliff_bounds).elevation;
-    let h_s3 = eval_point_core(seed, sx, sz + 3.0, plan, ridge_bounds, cliff_bounds).elevation;
-    let h_n3 = eval_point_core(seed, sx, sz - 3.0, plan, ridge_bounds, cliff_bounds).elevation;
+    let h_e3 = eval_point_core(
+        seed,
+        sx + 3.0,
+        sz,
+        plan,
+        ridge_bounds,
+        cliff_bounds,
+        rock_formations,
+    )
+    .elevation;
+    let h_w3 = eval_point_core(
+        seed,
+        sx - 3.0,
+        sz,
+        plan,
+        ridge_bounds,
+        cliff_bounds,
+        rock_formations,
+    )
+    .elevation;
+    let h_s3 = eval_point_core(
+        seed,
+        sx,
+        sz + 3.0,
+        plan,
+        ridge_bounds,
+        cliff_bounds,
+        rock_formations,
+    )
+    .elevation;
+    let h_n3 = eval_point_core(
+        seed,
+        sx,
+        sz - 3.0,
+        plan,
+        ridge_bounds,
+        cliff_bounds,
+        rock_formations,
+    )
+    .elevation;
     let gx_6m = (h_e3 - h_w3) / 6.0;
     let gz_6m = (h_s3 - h_n3) / 6.0;
     let slope_6m = (gx_6m * gx_6m + gz_6m * gz_6m).sqrt() as f32;
@@ -504,8 +665,11 @@ fn sample_macro_impl(
         center.boundary_mode
     };
 
-    // Talus / scree refinement at moderate-steep cliff toes below 28 m where not already cliff rock.
-    let lithology = if !center.explicit_boundary_locked
+    // Talus / scree refinement at moderate-steep cliff toes:
+    // - When a v0.6 RockFormationField covers (sx, sz) outside protected/waterway corridors,
+    //   evaluate its authored talus repose angle (`talus_angle_deg`) and lithology.
+    // - Otherwise retain exact v0.5 scree classification.
+    let mut lithology = if !center.explicit_boundary_locked
         && center.lithology != LithologyId::CoastalCliff
         && center.lithology != LithologyId::Granite
         && center.lithology != LithologyId::Basalt
@@ -520,6 +684,28 @@ fn sample_macro_impl(
     } else {
         center.lithology
     };
+
+    if let Some(rf_field) = rock_formations {
+        if !center.explicit_boundary_locked && rf_field.contains_bounds_xz(sx, sz) {
+            let excl = rock_formation_exclusion_damp(sx, sz, plan, rf_field);
+            if excl < 0.5 {
+                if let Some((rf, poly_w)) = rf_field.formation_at(sx, sz) {
+                    if poly_w >= 0.5 {
+                        let talus_m = rf.eval_talus_mask(
+                            f64::from(slope_6m),
+                            f64::from(cliff_mask),
+                            center.elevation,
+                        );
+                        if talus_m >= 0.52 {
+                            lithology = LithologyId::Scree;
+                        } else if cliff_mask >= 0.35 || slope_6m >= 0.65 {
+                            lithology = rf.lithology;
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     // Wetness slightly drains on steep exposed rock faces unless in the coastal spray zone.
     let drain = if center.elevation > 10.0 {
@@ -550,6 +736,7 @@ fn eval_point_core(
     plan: &ReliefSitePlan,
     ridge_bounds: Option<&[[f64; 4]]>,
     cliff_bounds: Option<&[[f64; 4]]>,
+    rock_formations: Option<&RockFormationField>,
 ) -> CoreEval {
     // 1. Two-stage domain warp shared across macro landform ridged channels.
     let (wx, wz) = domain_warp_2stage(seed, x, z, 0);
@@ -1058,7 +1245,78 @@ fn eval_point_core(
     };
     let alpha_cliff = raw_alpha_cliff * (1.0 - protect_damp);
 
-    let (h_stratified, strata_phase) = strata_terrace(h, base_tilt_m, bed_thickness_m, alpha_cliff);
+    let (h_v05_stratified, v05_strata_phase) =
+        strata_terrace(h, base_tilt_m, bed_thickness_m, alpha_cliff);
+
+    // 13b. Optional v0.6 Unified RockFormation Strata, Conjugate Joints & 3-Tier Erosion.
+    //      Strictly 0.0 perturbation inside ProtectedVolumes, hydraulic channels/waterways,
+    //      arch passageways, explicit RetainingWall/WalkableBank cuts, or when `rock_formations`
+    //      is `None` (100% bit-exact v0.5 backward compatibility).
+    let (h_stratified, strata_phase) = if let Some(rf_field) = rock_formations {
+        if rf_field.contains_bounds_xz(x, z)
+            && !(explicit_boundary_locked && boundary_mode != BoundaryMode::NaturalCliff)
+        {
+            let excl = rock_formation_exclusion_damp(x, z, plan, rf_field);
+            if excl < 1.0 - 1e-6 {
+                if let Some((rf, poly_w)) = rf_field.formation_at(x, z) {
+                    let active_w = (poly_w * (1.0 - excl)).clamp(0.0, 1.0);
+                    let rf_raw_alpha = match boundary_mode {
+                        BoundaryMode::NaturalCliff => {
+                            (0.68 + 0.16 * strata_strength).clamp(0.68, 0.84)
+                        }
+                        BoundaryMode::RetainingWall => 0.0,
+                        BoundaryMode::WalkableBank => (cliff_mask * 0.55).clamp(0.0, 0.18),
+                    };
+                    let rf_alpha = rf_raw_alpha * (1.0 - excl);
+                    let (h_rf_strata, _) =
+                        rf.strata_terrace_elevation(seed, x, h, z, fault_offset, rf_alpha);
+
+                    let rf_sample = rf.eval_sample_3d(
+                        seed,
+                        x,
+                        h_rf_strata,
+                        z,
+                        fault_offset,
+                        active_w,
+                        0.0,
+                        cliff_mask,
+                    );
+                    let cliff_act = smootherstep_f64(0.28, 0.70, cliff_mask);
+                    let cliff_relief_m = cliff_act
+                        * (0.42 * rf_sample.tier1_cliff_m
+                            + 0.36 * rf_sample.tier2_block_m
+                            + 0.35 * rf_sample.tier3_notch_m);
+                    let talus_apron_w = smootherstep_f64(0.18, 0.36, cliff_mask)
+                        * (1.0 - smootherstep_f64(0.60, 0.80, cliff_mask))
+                        * smootherstep_f64(2.0, 6.0, h_rf_strata);
+                    let talus_delta_m = talus_apron_w * rf_sample.talus_rubble_m;
+
+                    let h_rf_total = h_rf_strata + cliff_relief_m + talus_delta_m;
+                    let h_blended = h_v05_stratified * (1.0 - active_w) + h_rf_total * active_w;
+
+                    let (_, _, rf_phase_final, _) =
+                        rf.eval_bedding_3d(seed, x, h_blended, z, fault_offset);
+                    if active_w >= 0.5 && (cliff_mask >= 0.32 || boundary_mode == BoundaryMode::NaturalCliff) {
+                        lithology = rf.lithology;
+                    }
+                    let final_phase = if active_w >= 0.5 {
+                        rf_phase_final
+                    } else {
+                        v05_strata_phase
+                    };
+                    (h_blended, final_phase)
+                } else {
+                    (h_v05_stratified, v05_strata_phase)
+                }
+            } else {
+                (h_v05_stratified, v05_strata_phase)
+            }
+        } else {
+            (h_v05_stratified, v05_strata_phase)
+        }
+    } else {
+        (h_v05_stratified, v05_strata_phase)
+    };
 
     // 14. Riparian / Coastal / Climate Wetness in [0.0, 1.0].
     let coastal_wet = 1.0 - smootherstep_f64(-1.0, 6.5, h_stratified);
@@ -1438,6 +1696,81 @@ fn protected_volume_damp(x: f64, z: f64, plan: &ReliefSitePlan) -> f64 {
         }
     }
     damp
+}
+
+/// Combined exclusion mask in `[0.0, 1.0]` locking rock-formation perturbations strictly to `0.0`
+/// inside all `plan.protected_volumes`, `rf_field.protected_volumes()`, hydraulic channels /
+/// `plan.watershed_outlets`, and explicit arch/passageway cliff corridors.
+fn rock_formation_exclusion_damp(
+    x: f64,
+    z: f64,
+    plan: &ReliefSitePlan,
+    rf_field: &RockFormationField,
+) -> f64 {
+    let mut damp = protected_volume_damp(x, z, plan);
+    if damp >= 1.0 {
+        return 1.0;
+    }
+
+    for vol in rf_field.protected_volumes() {
+        let dist = protected_geometry_distance_xz(x, z, &vol.geometry);
+        let pad = vol.clearance_m.max(0.0);
+        if dist <= pad {
+            return 1.0;
+        }
+        if dist < pad + 6.0 {
+            let w = 1.0 - smootherstep_f64(pad, pad + 6.0, dist);
+            damp = damp.max(w);
+        }
+    }
+
+    // Lock ALL watershed hydraulic channels / waterways (both natural and artificial hydro).
+    for outlet in &plan.watershed_outlets {
+        let ox = outlet.position_xyz[0];
+        let oz = outlet.position_xyz[2];
+        let half_w = outlet.channel_width_m.max(4.0) * 0.5 + 2.0;
+        let dist = if let Some(hw) = outlet.headwater_xyz {
+            point_to_segment_dist_2d(x, z, ox, oz, hw[0], hw[2])
+        } else {
+            ((x - ox).powi(2) + (z - oz).powi(2)).sqrt()
+        };
+        if dist <= half_w {
+            return 1.0;
+        }
+        if dist < half_w + 5.0 {
+            let w = 1.0 - smootherstep_f64(half_w, half_w + 5.0, dist);
+            damp = damp.max(w);
+        }
+    }
+
+    // Keep explicit natural rock arch & vaulted passageway portals/approaches untouched.
+    for edge in &plan.cliff_edges {
+        if edge.polyline_xz.len() < 2 {
+            continue;
+        }
+        let is_arch_edge = edge.id.to_ascii_lowercase().contains("arch")
+            || edge.id.to_ascii_lowercase().contains("sea_gate")
+            || edge
+                .top_profile
+                .preset
+                .as_deref()
+                .map_or(false, |p| p.starts_with("v05_passageways:"));
+        if !is_arch_edge {
+            continue;
+        }
+        let proj = project_polyline_2d(x, z, &edge.polyline_xz, 8.0);
+        if proj.end_taper <= 1e-4 {
+            continue;
+        }
+        if proj.dist <= 10.0 {
+            damp = damp.max(proj.end_taper);
+        } else if proj.dist < 16.0 {
+            let w = (1.0 - smootherstep_f64(10.0, 16.0, proj.dist)) * proj.end_taper;
+            damp = damp.max(w);
+        }
+    }
+
+    damp.clamp(0.0, 1.0)
 }
 
 fn watershed_outlet_wetness(x: f64, z: f64, plan: &ReliefSitePlan) -> f64 {

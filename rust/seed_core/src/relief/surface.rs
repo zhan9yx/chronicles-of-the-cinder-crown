@@ -15,6 +15,10 @@
 
 use std::f32::consts::FRAC_PI_2;
 
+use serde::{Deserialize, Serialize};
+
+pub use super::orography::rock_formation::bedding_normal_deviation_deg;
+use super::orography::rock_formation::RockFormationField;
 use super::types::{
     BasinTile, BoundaryMode, LithologyId, MacroField, MacroSample, ReliefMaterialId,
     SurfaceMaterialSample,
@@ -430,6 +434,310 @@ pub fn sample_surface_with_config(
         weights: custom1,
         custom0,
         custom1,
+    }
+}
+
+/// Unified v0.6.0 geological surface sample pairing shader-ready [`SurfaceMaterialSample`]
+/// (`CUSTOM0`/`CUSTOM1`) with exact bedding-plane normal, conjugate fracture joint directions,
+/// crevice/seam masks, and talus apron state driven by the shared [`RockFormationField`].
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct GeologicalSurfaceSample {
+    pub surface: SurfaceMaterialSample,
+    pub formation_id: Option<u64>,
+    pub formation_weight: f32,
+    /// Unit bedding-plane normal aligned with physical rock ledges (`<= 10 deg` deviation).
+    pub bedding_normal: [f32; 3],
+    /// Conjugate fracture joint plane unit normals in Godot world space.
+    pub joint_directions: [[f32; 3]; 2],
+    /// Stratum thickness / bedding interval in meters.
+    pub bed_thickness_m: f32,
+    /// Recessed bedding-plane parting mask in `[0.0, 1.0]`.
+    pub bedding_seam_mask: f32,
+    /// Conjugate fracture joint crack mask in `[0.0, 1.0]`.
+    pub joint_fracture_mask: f32,
+    /// Combined strata-seam, joint, and Tier-3 notch crevice mask in `[0.0, 1.0]`.
+    pub notch_crevice_mask: f32,
+    /// Talus/scree repose apron mask in `[0.0, 1.0]`.
+    pub talus_mask: f32,
+    /// Weathering/erosion intensity in `[0.0, 1.0]`.
+    pub erosion_strength: f32,
+}
+
+/// Sample v0.6 geological surface attributes + material weights backed by a shared
+/// [`RockFormationField`].
+///
+/// When `rock_formations` is `None` or `(x, z)` lies outside all authored rock formations,
+/// `surface` is bit-exact identical to [`sample_surface_with_config`].
+#[allow(clippy::too_many_arguments)]
+pub fn sample_surface_geological(
+    x: f64,
+    y: f64,
+    z: f64,
+    base_mat: ReliefMaterialId,
+    macro_sample: &MacroSample,
+    basin_wetness: f32,
+    face_normal: [f32; 3],
+    cfg: &SurfaceSamplerConfig,
+    rock_formations: Option<&RockFormationField>,
+) -> GeologicalSurfaceSample {
+    let base_surface = sample_surface_with_config(
+        x,
+        y,
+        z,
+        base_mat,
+        macro_sample,
+        basin_wetness,
+        face_normal,
+        cfg,
+    );
+
+    // Default v0.5 regional bedding normal matching `dip_m = 0.024 * x + 0.016 * z`.
+    let default_bedding_n = sanitize_normal([-0.024, 1.0, -0.016]);
+    let default_joints = [[1.0_f32, 0.0, 0.0], [0.0, 0.0, 1.0]];
+    let default_bed_t = base_surface.lithology.default_strata_thickness_m();
+
+    let Some(rf_field) = rock_formations else {
+        return GeologicalSurfaceSample {
+            surface: base_surface,
+            formation_id: None,
+            formation_weight: 0.0,
+            bedding_normal: default_bedding_n,
+            joint_directions: default_joints,
+            bed_thickness_m: default_bed_t,
+            bedding_seam_mask: 0.0,
+            joint_fracture_mask: 0.0,
+            notch_crevice_mask: 0.0,
+            talus_mask: 0.0,
+            erosion_strength: 0.0,
+        };
+    };
+
+    let sx = if x.is_finite() { x } else { 0.0 };
+    let sy = if y.is_finite() { y } else { 0.0 };
+    let sz = if z.is_finite() { z } else { 0.0 };
+
+    // Respect zero-mutation ProtectedVolume locks carried by the RockFormationField.
+    if rf_field
+        .protected_volumes()
+        .iter()
+        .any(|v| v.contains_point(sx, sy, sz) || v.geometry.contains_xz(sx, sz, v.clearance_m.max(0.0)))
+    {
+        return GeologicalSurfaceSample {
+            surface: base_surface,
+            formation_id: None,
+            formation_weight: 0.0,
+            bedding_normal: default_bedding_n,
+            joint_directions: default_joints,
+            bed_thickness_m: default_bed_t,
+            bedding_seam_mask: 0.0,
+            joint_fracture_mask: 0.0,
+            notch_crevice_mask: 0.0,
+            talus_mask: 0.0,
+            erosion_strength: 0.0,
+        };
+    }
+
+    let fault_offset = if macro_sample.fault_offset.is_finite() {
+        f64::from(macro_sample.fault_offset)
+    } else {
+        0.0
+    };
+    let slope_grad = f64::from(finite_nonneg(macro_sample.slope_6m).max(finite_nonneg(macro_sample.slope_2m) * 0.90));
+    let cliff_mask = clamp01(macro_sample.cliff_mask);
+
+    let Some(rf) = rf_field.sample_3d(sx, sy, sz, fault_offset, slope_grad, f64::from(cliff_mask)) else {
+        return GeologicalSurfaceSample {
+            surface: base_surface,
+            formation_id: None,
+            formation_weight: 0.0,
+            bedding_normal: default_bedding_n,
+            joint_directions: default_joints,
+            bed_thickness_m: default_bed_t,
+            bedding_seam_mask: 0.0,
+            joint_fracture_mask: 0.0,
+            notch_crevice_mask: 0.0,
+            talus_mask: 0.0,
+            erosion_strength: 0.0,
+        };
+    };
+
+    let w = rf.formation_weight.clamp(0.0, 1.0);
+    let blended_bedding_n = sanitize_normal([
+        default_bedding_n[0] * (1.0 - w) + rf.bedding_normal[0] * w,
+        default_bedding_n[1] * (1.0 - w) + rf.bedding_normal[1] * w,
+        default_bedding_n[2] * (1.0 - w) + rf.bedding_normal[2] * w,
+    ]);
+    let crevice = rf.notch_crevice_mask();
+
+    let mut surf = base_surface;
+    // Align strata phase directly to the shared RockFormation bedding coordinate b(p).
+    if w >= 0.5 {
+        surf.strata_phase = rf.bedding_phase.clamp(0.0, 1.0);
+    }
+
+    let normal = sanitize_normal(face_normal);
+    let face_up = normal[1].clamp(-1.0, 1.0);
+    let is_underside = face_up < -0.25;
+    let is_vertical_wall = face_up.abs() < 0.55;
+    let is_steep = cliff_mask >= CLIFF_MASK_EXPOSURE_THRESHOLD
+        || surf.macro_slope_rad >= CLIFF_SLOPE_EXPOSURE_DEG.to_radians();
+
+    // Never mutate explicit architectural masonry, snow/ice, or coastal beach sand spans.
+    if !is_masonry_material(base_mat)
+        && !matches!(
+            base_mat,
+            ReliefMaterialId::SNOW | ReliefMaterialId::ICE | ReliefMaterialId::SAND
+        )
+    {
+        if w >= 0.5 {
+            if rf.talus_mask >= 0.52 && !is_vertical_wall && !is_underside && !is_steep {
+                surf.lithology = LithologyId::Scree;
+            } else if is_steep
+                || is_vertical_wall
+                || is_underside
+                || is_explicit_rock_material(base_mat)
+            {
+                surf.lithology = rf.lithology;
+            }
+        }
+
+        // Moisture collects subtly along recessed bedding seams & conjugate fracture cracks.
+        let crevice_wet_boost =
+            0.14 * w * crevice * (0.35 + 0.65 * surf.wetness) * (1.0 - 0.35 * rf.talus_mask);
+        surf.wetness = (surf.wetness + crevice_wet_boost).clamp(0.0, 1.0);
+
+        // Talus aprons & heavily eroded fracture rims thin soil cover.
+        let talus_thin = 1.0 - 0.55 * w * rf.talus_mask;
+        let seam_thin = 1.0 - 0.25 * w * rf.joint_fracture_mask;
+        surf.soil_depth_m = (surf.soil_depth_m * talus_thin * seam_thin).clamp(0.0, SOIL_DEPTH_MAX_M);
+
+        // Co-modulate semantic weights so fracture joints, strata seams, and talus aprons visibly
+        // reinforce exposed rock vs crevice moss while strictly preserving zero grass on cliffs.
+        let mut weights = surf.weights;
+        let cliff_like = is_steep || is_vertical_wall || is_underside;
+        if cliff_like {
+            // Protruding resistant strata beds expose clean rock; damp seams & joints hold moss.
+            let moss_in_crevice =
+                w * crevice * smoothstep_f32(0.22, 0.85, surf.wetness) * 0.16;
+            let hard_rock_push =
+                w * rf.bedding_ledge_bias.max(0.0) * 0.10;
+            weights[WEIGHT_ROCK_STRATA] =
+                (weights[WEIGHT_ROCK_STRATA] + hard_rock_push).clamp(0.0, 1.0);
+            weights[WEIGHT_DAMP_EARTH_MOSS] =
+                (weights[WEIGHT_DAMP_EARTH_MOSS] + moss_in_crevice).clamp(0.0, 0.42);
+            weights[WEIGHT_GRASS_TURF] = weights[WEIGHT_GRASS_TURF].min(0.04);
+            if is_vertical_wall || is_underside || cliff_mask >= CLIFF_MASK_EXPOSURE_THRESHOLD {
+                weights[WEIGHT_GRASS_TURF] = 0.0;
+            }
+        } else if rf.talus_mask > 0.25 {
+            // Cliff-toe talus/scree apron shifts meadow turf smoothly into angular rock rubble.
+            let scree_push = w * rf.talus_mask * 0.58;
+            let shed_grass = weights[WEIGHT_GRASS_TURF] * scree_push;
+            weights[WEIGHT_GRASS_TURF] = (weights[WEIGHT_GRASS_TURF] - shed_grass).max(0.0);
+            weights[WEIGHT_ROCK_STRATA] += shed_grass * 0.85;
+            weights[WEIGHT_DAMP_EARTH_MOSS] += shed_grass * 0.15;
+        }
+
+        let (c0, c1) = pack_custom_channels(
+            surf.lithology,
+            surf.wetness,
+            surf.macro_slope_rad,
+            surf.soil_depth_m,
+            weights,
+        );
+        surf.weights = c1;
+        surf.custom0 = c0;
+        surf.custom1 = c1;
+    }
+
+    GeologicalSurfaceSample {
+        surface: surf,
+        formation_id: Some(rf.formation_id),
+        formation_weight: w,
+        bedding_normal: blended_bedding_n,
+        joint_directions: rf.joint_directions,
+        bed_thickness_m: rf.bed_thickness_m,
+        bedding_seam_mask: rf.bedding_seam_mask * w,
+        joint_fracture_mask: rf.joint_fracture_mask * w,
+        notch_crevice_mask: crevice * w,
+        talus_mask: rf.talus_mask * w,
+        erosion_strength: rf.erosion_strength,
+    }
+}
+
+/// Sample v0.6 [`SurfaceMaterialSample`] backed by a shared [`RockFormationField`].
+#[allow(clippy::too_many_arguments)]
+pub fn sample_surface_with_rock_formations(
+    x: f64,
+    y: f64,
+    z: f64,
+    base_mat: ReliefMaterialId,
+    macro_sample: &MacroSample,
+    basin_wetness: f32,
+    face_normal: [f32; 3],
+    rock_formations: Option<&RockFormationField>,
+) -> SurfaceMaterialSample {
+    sample_surface_geological(
+        x,
+        y,
+        z,
+        base_mat,
+        macro_sample,
+        basin_wetness,
+        face_normal,
+        &SurfaceSamplerConfig::default(),
+        rock_formations,
+    )
+    .surface
+}
+
+/// Construct a `mesher::mesh_tile` material callback backed by [`MacroField`], optional
+/// [`BasinTile`], and shared v0.6 [`RockFormationField`].
+pub fn make_mesher_material_callback_with_rock_formations<'a, F: MacroField + ?Sized>(
+    macro_field: &'a F,
+    basin: Option<&'a BasinTile>,
+    rock_formations: Option<&'a RockFormationField>,
+) -> impl Fn(f64, f64, f64, ReliefMaterialId) -> SurfaceMaterialSample + 'a {
+    move |x: f64, y: f64, z: f64, base_mat: ReliefMaterialId| {
+        let macro_sample = macro_field.sample_macro(x, z);
+        let basin_wetness = basin.map_or(0.0, |b| sample_basin_wetness(b, x, z));
+        sample_surface_with_rock_formations(
+            x,
+            y,
+            z,
+            base_mat,
+            &macro_sample,
+            basin_wetness,
+            [0.0, 1.0, 0.0],
+            rock_formations,
+        )
+    }
+}
+
+/// Construct a `mesher::mesh_tile` material callback using a custom wetness closure and shared
+/// v0.6 [`RockFormationField`].
+pub fn make_mesher_material_callback_with_wetness_and_rock_formations<'a, F, W>(
+    macro_field: &'a F,
+    wetness_fn: W,
+    rock_formations: Option<&'a RockFormationField>,
+) -> impl Fn(f64, f64, f64, ReliefMaterialId) -> SurfaceMaterialSample + 'a
+where
+    F: MacroField + ?Sized,
+    W: Fn(f64, f64) -> f32 + 'a,
+{
+    move |x: f64, y: f64, z: f64, base_mat: ReliefMaterialId| {
+        let macro_sample = macro_field.sample_macro(x, z);
+        let basin_wetness = wetness_fn(x, z);
+        sample_surface_with_rock_formations(
+            x,
+            y,
+            z,
+            base_mat,
+            &macro_sample,
+            basin_wetness,
+            [0.0, 1.0, 0.0],
+            rock_formations,
+        )
     }
 }
 

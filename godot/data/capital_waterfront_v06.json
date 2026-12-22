@@ -1,0 +1,1168 @@
+{
+  "schemaVersion": 1,
+  "generatorVersion": 6,
+  "coordinateSpace": "godot_world_m",
+  "regionId": "capital_waterfront_and_climbing_streets_v06",
+  "waterfrontId": "wf_grand_harbor_bay",
+  "shoreline": {
+    "polylineXZ": [
+      [-460.0, -268.0],
+      [-310.0, -276.0],
+      [-148.0, -304.0],
+      [24.0, -298.0],
+      [216.0, -286.0],
+      [460.0, -264.0]
+    ],
+    "harborBoundsXZ": [-460.0, -324.0, 460.0, 40.0],
+    "bathymetryCellSizeM": 8.0,
+    "seaGateChannelCenterXM": 0.0,
+    "mainChannelHalfWidthM": 124.0,
+    "mainChannelDepthM": 6.0,
+    "riverInflows": [
+      {
+        "id": "inflow_west_gorge_hydromill_tailrace",
+        "positionXZ": [-327.0, -276.0],
+        "flowDirectionXZ": [0.35, 0.94],
+        "channelWidthM": 16.0,
+        "flowSpeedMps": 0.92,
+        "scourDepthM": 2.8
+      },
+      {
+        "id": "inflow_l05_harbor_canal_mouth",
+        "positionXZ": [-148.0, -304.0],
+        "flowDirectionXZ": [0.22, 0.97],
+        "channelWidthM": 24.0,
+        "flowSpeedMps": 0.68,
+        "scourDepthM": 3.8
+      },
+      {
+        "id": "inflow_east_customs_cove_drain",
+        "positionXZ": [216.0, -286.0],
+        "flowDirectionXZ": [-0.28, 0.96],
+        "channelWidthM": 14.0,
+        "flowSpeedMps": 0.44,
+        "scourDepthM": 2.2
+      }
+    ],
+    "shallowBeaches": [
+      {
+        "id": "beach_west_headland_shoal",
+        "polygonXZ": [
+          [-456.0, -274.0],
+          [-356.0, -278.0],
+          [-356.0, -264.0],
+          [-456.0, -264.0]
+        ],
+        "targetSeabedYM": -0.55,
+        "transitionWidthM": 16.0
+      },
+      {
+        "id": "beach_north_harbor_cobble_cove",
+        "polygonXZ": [
+          [-86.0, -302.0],
+          [112.0, -296.0],
+          [112.0, -270.0],
+          [-86.0, -270.0]
+        ],
+        "targetSeabedYM": -0.75,
+        "transitionWidthM": 22.0
+      },
+      {
+        "id": "beach_east_seawall_shallows",
+        "polygonXZ": [
+          [268.0, -282.0],
+          [452.0, -268.0],
+          [452.0, -258.0],
+          [268.0, -262.0]
+        ],
+        "targetSeabedYM": -0.65,
+        "transitionWidthM": 16.0
+      }
+    ],
+    "stonePiers": [
+      {
+        "id": "pier_west_wharf_brigantine",
+        "quayId": "quay_west_wharf_berths",
+        "polygonXZ": [
+          [-144.0, -204.0],
+          [-136.0, -204.0],
+          [-136.0, -164.0],
+          [-144.0, -164.0]
+        ],
+        "deckYM": 2.0,
+        "targetBerthDepthM": 4.8,
+        "connectedStreetNodeId": "wf_west_wharf_brigantine",
+        "mooringSlots": [
+          {
+            "id": "mooring_west_brigantine_main",
+            "positionXYZ": [-133.5, 0.0, -184.0],
+            "headingDeg": 0.0,
+            "requiredDepthM": 4.2,
+            "maxVesselLengthM": 36.0
+          }
+        ],
+        "assetIds": [
+          "mc02_outer_harbor_seawall_segment",
+          "mc04_harbor_crane_and_drydock_berth"
+        ]
+      },
+      {
+        "id": "pier_west_crane_cargo_jetty",
+        "quayId": "quay_west_wharf_berths",
+        "polygonXZ": [
+          [-144.0, -142.0],
+          [-134.0, -142.0],
+          [-134.0, -106.0],
+          [-144.0, -106.0]
+        ],
+        "deckYM": 2.0,
+        "targetBerthDepthM": 4.6,
+        "connectedStreetNodeId": "wf_seawall_west_gate",
+        "mooringSlots": [
+          {
+            "id": "mooring_west_cargo_berth",
+            "positionXYZ": [-131.0, 0.0, -124.0],
+            "headingDeg": 0.0,
+            "requiredDepthM": 4.0,
+            "maxVesselLengthM": 28.0
+          }
+        ],
+        "assetIds": [
+          "mc04_harbor_crane_and_drydock_berth"
+        ]
+      },
+      {
+        "id": "pier_east_customs_slip",
+        "quayId": "quay_east_customs_frontage",
+        "polygonXZ": [
+          [134.0, -204.0],
+          [144.0, -204.0],
+          [144.0, -164.0],
+          [134.0, -164.0]
+        ],
+        "deckYM": 2.0,
+        "targetBerthDepthM": 5.0,
+        "connectedStreetNodeId": "wf_east_quay_customs",
+        "mooringSlots": [
+          {
+            "id": "mooring_east_customs_galleon",
+            "positionXYZ": [131.0, 0.0, -184.0],
+            "headingDeg": 180.0,
+            "requiredDepthM": 4.5,
+            "maxVesselLengthM": 38.0
+          }
+        ],
+        "assetIds": [
+          "mc02_outer_harbor_seawall_segment",
+          "mc08_customs_colonnade_hall"
+        ]
+      },
+      {
+        "id": "pier_east_ferry_jetty",
+        "quayId": "quay_east_customs_frontage",
+        "polygonXZ": [
+          [134.0, -142.0],
+          [144.0, -142.0],
+          [144.0, -106.0],
+          [134.0, -106.0]
+        ],
+        "deckYM": 2.0,
+        "targetBerthDepthM": 4.8,
+        "connectedStreetNodeId": "wf_seawall_east_gate",
+        "mooringSlots": [
+          {
+            "id": "mooring_east_ferry_sloop",
+            "positionXYZ": [131.0, 0.0, -124.0],
+            "headingDeg": 180.0,
+            "requiredDepthM": 4.2,
+            "maxVesselLengthM": 24.0
+          }
+        ],
+        "assetIds": [
+          "mc02_outer_harbor_seawall_segment"
+        ]
+      }
+    ],
+    "boatLaunchSteps": [
+      {
+        "id": "steps_west_wharf_boat_launch",
+        "quayId": "quay_west_wharf_berths",
+        "fromXYZ": [-162.0, 2.0, -256.0],
+        "toXYZ": [-162.0, 0.0, -270.0],
+        "widthM": 5.0,
+        "submergedToeYM": -0.75,
+        "connectedStreetNodeId": "wf_west_launch_top",
+        "allowsSmallCraftLaunch": true,
+        "assetId": "mc09_grand_processional_stair_spine"
+      },
+      {
+        "id": "steps_east_customs_boat_launch",
+        "quayId": "quay_east_customs_frontage",
+        "fromXYZ": [166.0, 2.0, -256.0],
+        "toXYZ": [166.0, 0.0, -270.0],
+        "widthM": 5.0,
+        "submergedToeYM": -0.75,
+        "connectedStreetNodeId": "wf_east_launch_top",
+        "allowsSmallCraftLaunch": true,
+        "assetId": "mc09_grand_processional_stair_spine"
+      },
+      {
+        "id": "steps_harbor_basin_skiff_slip",
+        "quayId": "quay_west_wharf_berths",
+        "fromXYZ": [-144.0, 2.0, -226.0],
+        "toXYZ": [-134.0, 0.0, -226.0],
+        "widthM": 4.5,
+        "submergedToeYM": -0.85,
+        "connectedStreetNodeId": "wf_west_wharf_brigantine",
+        "allowsSmallCraftLaunch": true,
+        "assetId": "mc09_grand_processional_stair_spine"
+      }
+    ],
+    "bridgeApproaches": [
+      {
+        "id": "app_l05_grand_harbor_three_arch",
+        "bridgeId": "br_l05_grand_harbor_three_arch",
+        "landmarkId": "L05",
+        "southStreetNodeId": "wf_west_quay_north",
+        "northStreetNodeId": "rn_market_west_entry",
+        "streetEdgeId": "e_br_l05_three_arch",
+        "approachGradeLimit": 0.15,
+        "minUnderBridgeDepthM": 2.5
+      },
+      {
+        "id": "app_harbor_canal_east_span",
+        "bridgeId": "br_harbor_canal_east_span",
+        "landmarkId": "L05",
+        "southStreetNodeId": "br_l05_east_abutment",
+        "northStreetNodeId": "rn_market_waterfront_w",
+        "streetEdgeId": "e_br_canal_east_span",
+        "approachGradeLimit": 0.15,
+        "minUnderBridgeDepthM": 2.5
+      }
+    ],
+    "hydraulicPorts": [
+      {
+        "id": "port_l01_seagate_channel",
+        "landmarkId": "L01",
+        "portKind": "sea_gate_channel",
+        "positionXYZ": [0.0, 0.0, -8.0],
+        "clearanceRadiusM": 6.0,
+        "minWaterDepthM": 4.5,
+        "upstreamPortId": null,
+        "downstreamPortId": null,
+        "protectedVolumeId": null,
+        "requiresUnobstructedFlow": true
+      },
+      {
+        "id": "port_l02_west_ship_locks",
+        "landmarkId": "L02",
+        "portKind": "ship_lock_chamber",
+        "positionXYZ": [-560.0, 0.0, -128.0],
+        "clearanceRadiusM": 6.0,
+        "minWaterDepthM": null,
+        "upstreamPortId": "port_west_gorge_harbor_outlet",
+        "downstreamPortId": "port_l01_seagate_channel",
+        "protectedVolumeId": null,
+        "requiresUnobstructedFlow": true
+      },
+      {
+        "id": "port_l04_west_wharf_drydock",
+        "landmarkId": "L04",
+        "portKind": "drydock_basin",
+        "positionXYZ": [-260.0, 0.0, -148.0],
+        "clearanceRadiusM": 4.0,
+        "minWaterDepthM": null,
+        "upstreamPortId": null,
+        "downstreamPortId": "port_l01_seagate_channel",
+        "protectedVolumeId": null,
+        "requiresUnobstructedFlow": true
+      },
+      {
+        "id": "port_mooring_west_brigantine",
+        "landmarkId": "L04",
+        "portKind": "mooring_berth",
+        "positionXYZ": [-133.5, 0.0, -184.0],
+        "clearanceRadiusM": 4.0,
+        "minWaterDepthM": 4.2,
+        "upstreamPortId": null,
+        "downstreamPortId": "port_l01_seagate_channel",
+        "protectedVolumeId": null,
+        "requiresUnobstructedFlow": true
+      },
+      {
+        "id": "port_mooring_west_cargo",
+        "landmarkId": "L04",
+        "portKind": "mooring_berth",
+        "positionXYZ": [-131.0, 0.0, -124.0],
+        "clearanceRadiusM": 4.0,
+        "minWaterDepthM": 4.0,
+        "upstreamPortId": null,
+        "downstreamPortId": "port_l01_seagate_channel",
+        "protectedVolumeId": null,
+        "requiresUnobstructedFlow": true
+      },
+      {
+        "id": "port_mooring_east_customs",
+        "landmarkId": "L06",
+        "portKind": "mooring_berth",
+        "positionXYZ": [131.0, 0.0, -184.0],
+        "clearanceRadiusM": 4.0,
+        "minWaterDepthM": 4.5,
+        "upstreamPortId": null,
+        "downstreamPortId": "port_l01_seagate_channel",
+        "protectedVolumeId": null,
+        "requiresUnobstructedFlow": true
+      },
+      {
+        "id": "port_mooring_east_ferry",
+        "landmarkId": "L03",
+        "portKind": "mooring_berth",
+        "positionXYZ": [131.0, 0.0, -124.0],
+        "clearanceRadiusM": 4.0,
+        "minWaterDepthM": 4.2,
+        "upstreamPortId": null,
+        "downstreamPortId": "port_l01_seagate_channel",
+        "protectedVolumeId": null,
+        "requiresUnobstructedFlow": true
+      },
+      {
+        "id": "fc_harbor_bridge_scuppers",
+        "landmarkId": "L05",
+        "portKind": "bridge_scupper",
+        "positionXYZ": [-148.0, 12.0, -310.0],
+        "clearanceRadiusM": 0.0,
+        "minWaterDepthM": null,
+        "upstreamPortId": null,
+        "downstreamPortId": "port_l01_seagate_channel",
+        "protectedVolumeId": null,
+        "requiresUnobstructedFlow": true
+      },
+      {
+        "id": "fc_market_draw_well",
+        "landmarkId": "L07",
+        "portKind": "well_aquifer",
+        "positionXYZ": [32.0, 12.0, -408.0],
+        "clearanceRadiusM": 2.0,
+        "minWaterDepthM": null,
+        "upstreamPortId": null,
+        "downstreamPortId": null,
+        "protectedVolumeId": null,
+        "requiresUnobstructedFlow": true
+      },
+      {
+        "id": "fs_lower_mill_gorge_weir",
+        "landmarkId": "L08",
+        "portKind": "sluice_gate",
+        "positionXYZ": [-327.0, 34.0, -542.0],
+        "clearanceRadiusM": 3.0,
+        "minWaterDepthM": null,
+        "upstreamPortId": null,
+        "downstreamPortId": "fc_lower_mill_headrace",
+        "protectedVolumeId": "pv_main_mill_canal",
+        "requiresUnobstructedFlow": true
+      },
+      {
+        "id": "fc_lower_mill_headrace",
+        "landmarkId": "L08",
+        "portKind": "mill_flume",
+        "positionXYZ": [-327.0, 34.0, -528.0],
+        "clearanceRadiusM": 3.0,
+        "minWaterDepthM": null,
+        "upstreamPortId": "fs_lower_mill_gorge_weir",
+        "downstreamPortId": "hr_lower_mill_wheel_1",
+        "protectedVolumeId": "pv_main_mill_canal",
+        "requiresUnobstructedFlow": true
+      },
+      {
+        "id": "hr_lower_mill_wheel_1",
+        "landmarkId": "L08",
+        "portKind": "hydro_rotor",
+        "positionXYZ": [-326.0, 34.5, -520.0],
+        "clearanceRadiusM": 4.5,
+        "minWaterDepthM": null,
+        "upstreamPortId": "fc_lower_mill_headrace",
+        "downstreamPortId": "hr_lower_mill_wheel_2",
+        "protectedVolumeId": "pv_waterwheel_1_sweep",
+        "requiresUnobstructedFlow": true
+      },
+      {
+        "id": "hr_lower_mill_wheel_2",
+        "landmarkId": "L08",
+        "portKind": "hydro_rotor",
+        "positionXYZ": [-326.0, 34.5, -508.0],
+        "clearanceRadiusM": 4.5,
+        "minWaterDepthM": null,
+        "upstreamPortId": "hr_lower_mill_wheel_1",
+        "downstreamPortId": "fc_lower_mill_wheel_pits",
+        "protectedVolumeId": "pv_waterwheel_2_sweep",
+        "requiresUnobstructedFlow": true
+      },
+      {
+        "id": "fc_lower_mill_wheel_pits",
+        "landmarkId": "L08",
+        "portKind": "mill_flume",
+        "positionXYZ": [-327.0, 31.0, -500.0],
+        "clearanceRadiusM": 3.0,
+        "minWaterDepthM": null,
+        "upstreamPortId": "hr_lower_mill_wheel_2",
+        "downstreamPortId": "fs_hydro_anchor_mpm_sluice",
+        "protectedVolumeId": "pv_landmark_l08_core",
+        "requiresUnobstructedFlow": true
+      },
+      {
+        "id": "fs_hydro_anchor_mpm_sluice",
+        "landmarkId": "L08",
+        "portKind": "sluice_gate",
+        "positionXYZ": [-318.0, 34.0, -482.0],
+        "clearanceRadiusM": 3.0,
+        "minWaterDepthM": null,
+        "upstreamPortId": "fc_lower_mill_wheel_pits",
+        "downstreamPortId": "port_west_gorge_harbor_outlet",
+        "protectedVolumeId": "pv_hydro_anchor_rig_and_mpm",
+        "requiresUnobstructedFlow": true
+      },
+      {
+        "id": "port_west_gorge_harbor_outlet",
+        "landmarkId": "L08",
+        "portKind": "river_outlet",
+        "positionXYZ": [-327.0, 0.0, -276.0],
+        "clearanceRadiusM": 4.0,
+        "minWaterDepthM": 1.0,
+        "upstreamPortId": "fs_hydro_anchor_mpm_sluice",
+        "downstreamPortId": "port_l01_seagate_channel",
+        "protectedVolumeId": null,
+        "requiresUnobstructedFlow": true
+      },
+      {
+        "id": "fs_acropolis_high_reservoir",
+        "landmarkId": "L19",
+        "portKind": "reservoir_intake",
+        "positionXYZ": [344.0, 148.0, -1280.0],
+        "clearanceRadiusM": 4.0,
+        "minWaterDepthM": null,
+        "upstreamPortId": null,
+        "downstreamPortId": "fc_civic_plaza_reflecting_basin",
+        "protectedVolumeId": null,
+        "requiresUnobstructedFlow": true
+      },
+      {
+        "id": "fc_civic_plaza_reflecting_basin",
+        "landmarkId": "L17",
+        "portKind": "aqueduct_drop",
+        "positionXYZ": [344.0, 136.0, -1158.0],
+        "clearanceRadiusM": 3.0,
+        "minWaterDepthM": null,
+        "upstreamPortId": "fs_acropolis_high_reservoir",
+        "downstreamPortId": "fc_inner_gate_storm_culvert",
+        "protectedVolumeId": null,
+        "requiresUnobstructedFlow": true
+      },
+      {
+        "id": "fc_inner_gate_storm_culvert",
+        "landmarkId": "L15",
+        "portKind": "aqueduct_drop",
+        "positionXYZ": [238.0, 78.0, -864.0],
+        "clearanceRadiusM": 2.5,
+        "minWaterDepthM": null,
+        "upstreamPortId": "fc_civic_plaza_reflecting_basin",
+        "downstreamPortId": "port_l01_seagate_channel",
+        "protectedVolumeId": null,
+        "requiresUnobstructedFlow": true
+      }
+    ],
+    "protectedVolumes": [
+      {
+        "id": "pv_player_spawn_pad",
+        "kind": "player_spawn",
+        "geometry": { "type": "aabb", "boundsXZ": [-330.0, -476.0, -308.0, -462.0] },
+        "minY": 33.5,
+        "maxY": 40.0,
+        "clearanceM": 0.75,
+        "locked": true
+      },
+      {
+        "id": "pv_hydro_anchor_rig_and_mpm",
+        "kind": "hydro_anchor_rig",
+        "geometry": { "type": "aabb", "boundsXZ": [-326.0, -490.0, -310.0, -474.0] },
+        "minY": 30.0,
+        "maxY": 40.0,
+        "clearanceM": 1.0,
+        "locked": true
+      },
+      {
+        "id": "pv_main_mill_canal",
+        "kind": "mill_canal",
+        "geometry": { "type": "aabb", "boundsXZ": [-336.0, -544.0, -318.0, -496.0] },
+        "minY": 30.5,
+        "maxY": 38.0,
+        "clearanceM": 1.0,
+        "locked": true
+      },
+      {
+        "id": "pv_waterwheel_1_sweep",
+        "kind": "waterwheel_sweep",
+        "geometry": { "type": "aabb", "boundsXZ": [-332.0, -526.0, -320.0, -514.0] },
+        "minY": 29.5,
+        "maxY": 40.0,
+        "clearanceM": 0.75,
+        "locked": true
+      },
+      {
+        "id": "pv_waterwheel_2_sweep",
+        "kind": "waterwheel_sweep",
+        "geometry": { "type": "aabb", "boundsXZ": [-332.0, -512.0, -320.0, -500.0] },
+        "minY": 29.5,
+        "maxY": 40.0,
+        "clearanceM": 0.75,
+        "locked": true
+      },
+      {
+        "id": "pv_landmark_l08_core",
+        "kind": "landmark_core",
+        "geometry": { "type": "aabb", "boundsXZ": [-332.0, -544.0, -292.0, -496.0] },
+        "minY": 30.5,
+        "maxY": 52.0,
+        "clearanceM": 1.0,
+        "locked": true
+      }
+    ]
+  },
+  "climbingCorridor": {
+    "milestones": {
+      "harborWestQuayNode": "wf_west_wharf_brigantine",
+      "harborEastQuayNode": "wf_east_quay_customs",
+      "bridgeL05Node": "br_l05_west_abutment",
+      "marketPlazaNode": "rn_market_plaza_l07",
+      "hydromillL08Node": "rn_hydromill_l08_gate",
+      "guildH3Node": "rn_h3_guild_corner",
+      "guildL13Node": "rn_guild_l13_plaza",
+      "innerRampartL15Node": "rn_inner_rampart_l15",
+      "acropolisL17Node": "rn_acropolis_l17",
+      "acropolisL18Node": "rn_acropolis_l18",
+      "keepL20Node": "rn_keep_l20"
+    },
+    "switchbackStreetIds": [
+      "e_sw01_east_quay_switchback",
+      "e_sw02_market_to_hydromill_cart",
+      "e_sw03_hydromill_to_h3_guild",
+      "e_sw04_h3_to_guild_west_descent",
+      "e_sw05_market_to_spine_cart",
+      "e_sw06_guild_h3_to_crescent_west",
+      "e_sw07_l15_to_crescent_upper",
+      "e_sw08_acropolis_carriage_switchback"
+    ],
+    "marketLaneIds": [
+      "e_mkt_lane_west_promenade",
+      "e_mkt_lane_tavern_alley",
+      "e_mkt_lane_customs_arcade",
+      "e_mkt_lane_fishmonger_row",
+      "e_mkt_lane_spine_feeder",
+      "e_mkt_lane_customs_approach"
+    ],
+    "ceremonialAxisEdgeIds": [
+      "e_axis_l05_to_market",
+      "e_axis_market_to_spine_stairs",
+      "e_axis_spine_lower_to_l12",
+      "e_axis_spine_l12_to_upper",
+      "e_axis_spine_upper_to_l15",
+      "e_axis_acropolis_grand_stairs",
+      "e_axis_acropolis_parade_to_l17"
+    ],
+    "roadGraph": {
+      "nodes": [
+        { "id": "wf_seawall_west_gate", "positionXYZ": [-156.0, 2.0, -76.0], "tier": 0, "layer": 0, "locked": true },
+        { "id": "wf_west_wharf_brigantine", "positionXYZ": [-156.0, 2.0, -184.0], "tier": 0, "layer": 0, "locked": true },
+        { "id": "wf_west_wharf_l04", "positionXYZ": [-240.0, 2.0, -184.0], "tier": 0, "layer": 0, "locked": true },
+        { "id": "wf_west_quay_north", "positionXYZ": [-212.0, 2.0, -242.0], "tier": 0, "layer": 0, "locked": true },
+        { "id": "wf_west_launch_top", "positionXYZ": [-162.0, 2.0, -246.0], "tier": 0, "layer": 0, "locked": true },
+        { "id": "wf_west_launch_water", "positionXYZ": [-162.0, 0.0, -256.0], "tier": 0, "layer": 0, "locked": true },
+        { "id": "wf_seawall_east_gate", "positionXYZ": [216.0, 2.0, -76.0], "tier": 0, "layer": 0, "locked": true },
+        { "id": "wf_east_quay_customs", "positionXYZ": [216.0, 2.0, -184.0], "tier": 0, "layer": 0, "locked": true },
+        { "id": "wf_east_quay_north", "positionXYZ": [216.0, 2.0, -242.0], "tier": 0, "layer": 0, "locked": true },
+        { "id": "wf_east_launch_top", "positionXYZ": [166.0, 2.0, -246.0], "tier": 0, "layer": 0, "locked": true },
+        { "id": "wf_east_launch_water", "positionXYZ": [166.0, 0.0, -256.0], "tier": 0, "layer": 0, "locked": true },
+
+        { "id": "br_l05_west_abutment", "positionXYZ": [-180.0, 12.0, -310.0], "tier": 1, "layer": 1, "locked": true },
+        { "id": "br_l05_east_abutment", "positionXYZ": [-116.0, 12.0, -310.0], "tier": 1, "layer": 1, "locked": true },
+        { "id": "br_canal_east_head", "positionXYZ": [-102.0, 12.0, -310.0], "tier": 1, "layer": 1, "locked": true },
+
+        { "id": "rn_market_west_entry", "positionXYZ": [-180.0, 12.0, -370.0], "tier": 1, "layer": 0, "locked": true },
+        { "id": "rn_market_waterfront_w", "positionXYZ": [-64.0, 12.0, -360.0], "tier": 1, "layer": 0, "locked": true },
+        { "id": "rn_market_plaza_l07", "positionXYZ": [48.0, 12.0, -424.0], "tier": 1, "layer": 0, "locked": true },
+        { "id": "rn_market_spine_foot", "positionXYZ": [112.0, 12.0, -496.0], "tier": 1, "layer": 0, "locked": true },
+        { "id": "rn_market_customs_l06", "positionXYZ": [216.0, 12.0, -384.0], "tier": 1, "layer": 0, "locked": true },
+        { "id": "rn_east_quay_landing", "positionXYZ": [216.0, 12.0, -326.0], "tier": 1, "layer": 0, "locked": true },
+        { "id": "rn_east_quay_stair_top", "positionXYZ": [216.0, 12.0, -292.0], "tier": 1, "layer": 0, "locked": true },
+
+        { "id": "rn_hydromill_l08_gate", "positionXYZ": [-270.0, 34.0, -460.0], "tier": 2, "layer": 0, "locked": true },
+        { "id": "rn_hydromill_upper_lane", "positionXYZ": [-272.0, 38.0, -520.0], "tier": 2, "layer": 0, "locked": true },
+        { "id": "rn_h3_guild_corner", "positionXYZ": [-196.0, 54.0, -568.0], "tier": 2, "layer": 0, "locked": true },
+        { "id": "rn_guild_west_entry", "positionXYZ": [-140.0, 42.0, -590.0], "tier": 2, "layer": 0, "locked": true },
+        { "id": "rn_guild_l13_plaza", "positionXYZ": [-48.0, 42.0, -640.0], "tier": 2, "layer": 0, "locked": true },
+        { "id": "rn_spine_lower_t2", "positionXYZ": [136.0, 42.0, -525.0], "tier": 2, "layer": 0, "locked": true },
+        { "id": "rn_spine_l12_plaza", "positionXYZ": [144.0, 54.0, -656.0], "tier": 2, "layer": 0, "locked": true },
+        { "id": "rn_spine_upper_t2", "positionXYZ": [186.0, 68.0, -786.0], "tier": 2, "layer": 0, "locked": true },
+
+        { "id": "rn_inner_rampart_l15", "positionXYZ": [216.0, 78.0, -864.0], "tier": 3, "layer": 0, "locked": true },
+        { "id": "rn_crescent_west_78", "positionXYZ": [-160.0, 78.0, -868.0], "tier": 3, "layer": 0, "locked": true },
+        { "id": "rn_crescent_l16", "positionXYZ": [-40.0, 86.0, -960.0], "tier": 3, "layer": 0, "locked": true },
+        { "id": "rn_crescent_upper_216", "positionXYZ": [216.0, 96.0, -956.0], "tier": 3, "layer": 0, "locked": true },
+
+        { "id": "rn_acropolis_parade_w", "positionXYZ": [192.0, 136.0, -1068.0], "tier": 4, "layer": 0, "locked": true },
+        { "id": "rn_acropolis_l18", "positionXYZ": [192.0, 136.0, -1144.0], "tier": 4, "layer": 0, "locked": true },
+        { "id": "rn_acropolis_l17", "positionXYZ": [344.0, 136.0, -1120.0], "tier": 4, "layer": 0, "locked": true },
+        { "id": "rn_keep_l20", "positionXYZ": [544.0, 152.0, -1184.0], "tier": 5, "layer": 0, "locked": true }
+      ],
+      "edges": [
+        {
+          "id": "e_quay_west_seawall_to_brigantine",
+          "from": "wf_seawall_west_gate",
+          "to": "wf_west_wharf_brigantine",
+          "kind": "normal_street",
+          "widthM": 8.0,
+          "maxGrade": 0.06,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_quay_west_brigantine_to_l04",
+          "from": "wf_west_wharf_brigantine",
+          "to": "wf_west_wharf_l04",
+          "kind": "normal_street",
+          "widthM": 8.0,
+          "maxGrade": 0.06,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_quay_west_l04_to_north",
+          "from": "wf_west_wharf_l04",
+          "to": "wf_west_quay_north",
+          "kind": "normal_street",
+          "widthM": 9.0,
+          "maxGrade": 0.06,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_quay_west_north_to_launch_top",
+          "from": "wf_west_quay_north",
+          "to": "wf_west_launch_top",
+          "kind": "normal_street",
+          "widthM": 6.0,
+          "maxGrade": 0.06,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_ped_west_launch_steps",
+          "from": "wf_west_launch_top",
+          "to": "wf_west_launch_water",
+          "kind": "stair_street",
+          "widthM": 5.0,
+          "maxGrade": 0.50,
+          "modes": ["pedestrian"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_quay_east_seawall_to_customs",
+          "from": "wf_seawall_east_gate",
+          "to": "wf_east_quay_customs",
+          "kind": "normal_street",
+          "widthM": 8.0,
+          "maxGrade": 0.06,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_quay_east_customs_to_north",
+          "from": "wf_east_quay_customs",
+          "to": "wf_east_quay_north",
+          "kind": "normal_street",
+          "widthM": 8.0,
+          "maxGrade": 0.06,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_quay_east_north_to_launch_top",
+          "from": "wf_east_quay_north",
+          "to": "wf_east_launch_top",
+          "kind": "normal_street",
+          "widthM": 6.0,
+          "maxGrade": 0.06,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_ped_east_launch_steps",
+          "from": "wf_east_launch_top",
+          "to": "wf_east_launch_water",
+          "kind": "stair_street",
+          "widthM": 5.0,
+          "maxGrade": 0.50,
+          "modes": ["pedestrian"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_quay_west_to_l05_approach",
+          "from": "wf_west_quay_north",
+          "to": "br_l05_west_abutment",
+          "kind": "steep_street",
+          "widthM": 12.0,
+          "maxGrade": 0.15,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [[-196.0, 7.0, -276.0]],
+          "layer": 0
+        },
+        {
+          "id": "e_br_l05_three_arch",
+          "from": "br_l05_west_abutment",
+          "to": "br_l05_east_abutment",
+          "kind": "switchback_bridge",
+          "widthM": 16.0,
+          "maxGrade": 0.08,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [],
+          "layer": 1
+        },
+        {
+          "id": "e_br_canal_east_span",
+          "from": "br_l05_east_abutment",
+          "to": "br_canal_east_head",
+          "kind": "switchback_bridge",
+          "widthM": 12.0,
+          "maxGrade": 0.08,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [],
+          "layer": 1
+        },
+        {
+          "id": "e_axis_l05_to_market",
+          "from": "br_l05_west_abutment",
+          "to": "rn_market_west_entry",
+          "kind": "main_axis",
+          "widthM": 14.0,
+          "maxGrade": 0.08,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_br_east_to_market_waterfront",
+          "from": "br_canal_east_head",
+          "to": "rn_market_waterfront_w",
+          "kind": "normal_street",
+          "widthM": 7.5,
+          "maxGrade": 0.08,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_sw01_east_quay_switchback",
+          "from": "wf_east_quay_north",
+          "to": "rn_east_quay_landing",
+          "kind": "steep_street",
+          "widthM": 7.5,
+          "maxGrade": 0.15,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [
+            [248.0, 5.2, -268.0],
+            [184.0, 8.6, -298.0]
+          ],
+          "layer": 0
+        },
+        {
+          "id": "e_ped_east_quay_stairs",
+          "from": "wf_east_quay_north",
+          "to": "rn_east_quay_stair_top",
+          "kind": "stair_street",
+          "widthM": 6.0,
+          "maxGrade": 0.50,
+          "modes": ["pedestrian"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_east_stair_top_to_landing",
+          "from": "rn_east_quay_stair_top",
+          "to": "rn_east_quay_landing",
+          "kind": "normal_street",
+          "widthM": 6.0,
+          "maxGrade": 0.06,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_mkt_lane_west_promenade",
+          "from": "rn_market_west_entry",
+          "to": "rn_market_waterfront_w",
+          "kind": "normal_street",
+          "widthM": 7.0,
+          "maxGrade": 0.06,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_mkt_lane_tavern_alley",
+          "from": "rn_market_waterfront_w",
+          "to": "rn_market_plaza_l07",
+          "kind": "normal_street",
+          "widthM": 6.0,
+          "maxGrade": 0.06,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_mkt_lane_customs_arcade",
+          "from": "rn_market_plaza_l07",
+          "to": "rn_market_customs_l06",
+          "kind": "normal_street",
+          "widthM": 7.5,
+          "maxGrade": 0.06,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_mkt_lane_fishmonger_row",
+          "from": "rn_market_waterfront_w",
+          "to": "rn_east_quay_landing",
+          "kind": "normal_street",
+          "widthM": 5.5,
+          "maxGrade": 0.06,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_mkt_lane_spine_feeder",
+          "from": "rn_market_plaza_l07",
+          "to": "rn_market_spine_foot",
+          "kind": "normal_street",
+          "widthM": 8.0,
+          "maxGrade": 0.06,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_mkt_lane_customs_approach",
+          "from": "rn_east_quay_landing",
+          "to": "rn_market_customs_l06",
+          "kind": "normal_street",
+          "widthM": 6.5,
+          "maxGrade": 0.06,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_sw02_market_to_hydromill_cart",
+          "from": "rn_market_west_entry",
+          "to": "rn_hydromill_l08_gate",
+          "kind": "steep_street",
+          "widthM": 7.0,
+          "maxGrade": 0.15,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [
+            [-228.0, 17.5, -384.0],
+            [-192.0, 23.0, -424.0],
+            [-252.0, 28.5, -432.0]
+          ],
+          "layer": 0
+        },
+        {
+          "id": "e_ped_market_to_hydromill_stairs",
+          "from": "rn_market_west_entry",
+          "to": "rn_hydromill_l08_gate",
+          "kind": "stair_street",
+          "widthM": 5.5,
+          "maxGrade": 0.50,
+          "modes": ["pedestrian"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_mill_gate_to_upper",
+          "from": "rn_hydromill_l08_gate",
+          "to": "rn_hydromill_upper_lane",
+          "kind": "normal_street",
+          "widthM": 6.5,
+          "maxGrade": 0.10,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_sw03_hydromill_to_h3_guild",
+          "from": "rn_hydromill_upper_lane",
+          "to": "rn_h3_guild_corner",
+          "kind": "steep_street",
+          "widthM": 6.5,
+          "maxGrade": 0.15,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [
+            [-228.0, 42.5, -524.0],
+            [-256.0, 48.0, -554.0]
+          ],
+          "layer": 0
+        },
+        {
+          "id": "e_ped_hydromill_to_h3_stairs",
+          "from": "rn_hydromill_upper_lane",
+          "to": "rn_h3_guild_corner",
+          "kind": "stair_street",
+          "widthM": 5.0,
+          "maxGrade": 0.50,
+          "modes": ["pedestrian"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_sw04_h3_to_guild_west_descent",
+          "from": "rn_h3_guild_corner",
+          "to": "rn_guild_west_entry",
+          "kind": "steep_street",
+          "widthM": 6.5,
+          "maxGrade": 0.15,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [
+            [-164.0, 50.0, -560.0],
+            [-182.0, 46.0, -594.0]
+          ],
+          "layer": 0
+        },
+        {
+          "id": "e_ped_h3_to_guild_stairs",
+          "from": "rn_h3_guild_corner",
+          "to": "rn_guild_west_entry",
+          "kind": "stair_street",
+          "widthM": 5.0,
+          "maxGrade": 0.50,
+          "modes": ["pedestrian"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_guild_west_to_l13",
+          "from": "rn_guild_west_entry",
+          "to": "rn_guild_l13_plaza",
+          "kind": "normal_street",
+          "widthM": 7.5,
+          "maxGrade": 0.08,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_guild_l13_to_spine_lower",
+          "from": "rn_guild_l13_plaza",
+          "to": "rn_spine_lower_t2",
+          "kind": "normal_street",
+          "widthM": 7.5,
+          "maxGrade": 0.08,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_sw05_market_to_spine_cart",
+          "from": "rn_market_spine_foot",
+          "to": "rn_spine_lower_t2",
+          "kind": "steep_street",
+          "widthM": 7.5,
+          "maxGrade": 0.15,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [
+            [202.0, 19.5, -492.0],
+            [116.0, 27.0, -508.0],
+            [204.0, 34.5, -522.0]
+          ],
+          "layer": 0
+        },
+        {
+          "id": "e_axis_market_to_spine_stairs",
+          "from": "rn_market_plaza_l07",
+          "to": "rn_spine_lower_t2",
+          "kind": "main_axis",
+          "widthM": 14.0,
+          "maxGrade": 0.45,
+          "modes": ["pedestrian"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_axis_spine_lower_to_l12",
+          "from": "rn_spine_lower_t2",
+          "to": "rn_spine_l12_plaza",
+          "kind": "main_axis",
+          "widthM": 14.0,
+          "maxGrade": 0.14,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_axis_spine_l12_to_upper",
+          "from": "rn_spine_l12_plaza",
+          "to": "rn_spine_upper_t2",
+          "kind": "main_axis",
+          "widthM": 14.0,
+          "maxGrade": 0.14,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_axis_spine_upper_to_l15",
+          "from": "rn_spine_upper_t2",
+          "to": "rn_inner_rampart_l15",
+          "kind": "main_axis",
+          "widthM": 14.0,
+          "maxGrade": 0.14,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_sw06_guild_h3_to_crescent_west",
+          "from": "rn_h3_guild_corner",
+          "to": "rn_crescent_west_78",
+          "kind": "steep_street",
+          "widthM": 7.0,
+          "maxGrade": 0.14,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [
+            [-128.0, 60.0, -648.0],
+            [-198.0, 66.0, -728.0],
+            [-126.0, 72.0, -804.0]
+          ],
+          "layer": 0
+        },
+        {
+          "id": "e_crescent_west_to_l16",
+          "from": "rn_crescent_west_78",
+          "to": "rn_crescent_l16",
+          "kind": "normal_street",
+          "widthM": 7.5,
+          "maxGrade": 0.08,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_crescent_l16_to_upper",
+          "from": "rn_crescent_l16",
+          "to": "rn_crescent_upper_216",
+          "kind": "normal_street",
+          "widthM": 7.5,
+          "maxGrade": 0.08,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_sw07_l15_to_crescent_upper",
+          "from": "rn_inner_rampart_l15",
+          "to": "rn_crescent_upper_216",
+          "kind": "steep_street",
+          "widthM": 8.0,
+          "maxGrade": 0.14,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [
+            [276.0, 84.0, -894.0],
+            [156.0, 90.0, -926.0]
+          ],
+          "layer": 0
+        },
+        {
+          "id": "e_ped_l15_to_crescent_upper_stairs",
+          "from": "rn_inner_rampart_l15",
+          "to": "rn_crescent_upper_216",
+          "kind": "stair_street",
+          "widthM": 6.0,
+          "maxGrade": 0.50,
+          "modes": ["pedestrian"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_axis_acropolis_grand_stairs",
+          "from": "rn_crescent_upper_216",
+          "to": "rn_acropolis_l17",
+          "kind": "main_axis",
+          "widthM": 14.0,
+          "maxGrade": 0.45,
+          "modes": ["pedestrian"],
+          "controlPoints": [
+            [248.0, 108.0, -1042.0],
+            [312.0, 126.0, -1096.0]
+          ],
+          "layer": 0
+        },
+        {
+          "id": "e_sw08_acropolis_carriage_switchback",
+          "from": "rn_crescent_upper_216",
+          "to": "rn_acropolis_parade_w",
+          "kind": "steep_street",
+          "widthM": 8.0,
+          "maxGrade": 0.15,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [
+            [312.0, 106.0, -982.0],
+            [148.0, 116.0, -1014.0],
+            [308.0, 126.0, -1042.0]
+          ],
+          "layer": 0
+        },
+        {
+          "id": "e_acropolis_parade_to_l18",
+          "from": "rn_acropolis_parade_w",
+          "to": "rn_acropolis_l18",
+          "kind": "normal_street",
+          "widthM": 9.0,
+          "maxGrade": 0.08,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_axis_acropolis_parade_to_l17",
+          "from": "rn_acropolis_parade_w",
+          "to": "rn_acropolis_l17",
+          "kind": "main_axis",
+          "widthM": 14.0,
+          "maxGrade": 0.08,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [],
+          "layer": 0
+        },
+        {
+          "id": "e_citadel_bridge_l17_to_l20",
+          "from": "rn_acropolis_l17",
+          "to": "rn_keep_l20",
+          "kind": "switchback_bridge",
+          "widthM": 12.0,
+          "maxGrade": 0.12,
+          "modes": ["pedestrian", "cart"],
+          "controlPoints": [],
+          "layer": 0
+        }
+      ]
+    }
+  }
+}

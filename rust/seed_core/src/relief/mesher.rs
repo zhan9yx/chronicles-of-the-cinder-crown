@@ -18,6 +18,15 @@
 
 use std::collections::BTreeMap;
 
+#[path = "refined_surface.rs"]
+pub mod refined_surface;
+
+pub use refined_surface::{
+    BoundaryFeatureKind, CellErrorSample, DistanceResolutionBand, FeatureEdgeHint,
+    RefinementBudget, RefinementCamera, RefinementReport, SurfaceTopology,
+    evaluate_surface_error_field, refine_surface, refine_surface_with_report,
+};
+
 use super::types::{
     ColumnSpans, ColumnTile, LithologyId, MeshPacket, Q, ReliefError, ReliefMaterialId, SolidSpan,
     SpanFlags, SparseColumnWorld, SurfaceMaterialSample,
@@ -27,7 +36,7 @@ use super::types::{
 const SEMANTIC_QUANT_STEPS: f32 = 16.0;
 
 /// Ambient occlusion factors indexed by occlusion count (`0` = fully open, `3` = deeply occluded).
-const AO_LEVEL_FACTOR: [f32; 4] = [1.0, 0.84, 0.68, 0.52];
+pub(super) const AO_LEVEL_FACTOR: [f32; 4] = [1.0, 0.84, 0.68, 0.52];
 
 /// Borrowed adjacent neighbor tiles providing a 1-cell halo around a [`ColumnTile`]
 /// for seamless cross-tile exposed-interval culling and 4-corner ambient occlusion.
@@ -305,7 +314,7 @@ pub fn default_surface_material_sample(
 ///
 /// Vertex colors carry artistic tint multiplied by baked per-vertex AO (`color.a = ao`),
 /// while semantic material classification is conveyed independently via `custom0`/`custom1`.
-fn material_base_rgb(material: ReliefMaterialId, face_normal: [f32; 3]) -> [f32; 3] {
+pub(super) fn material_base_rgb(material: ReliefMaterialId, face_normal: [f32; 3]) -> [f32; 3] {
     let is_wall = face_normal[1].abs() < 0.5;
     let is_underside = face_normal[1] < -0.5;
     let mut rgb = match material {
@@ -706,6 +715,31 @@ pub fn mesh_tile_with_options(
     };
     packet.seal();
     (packet, stats)
+}
+
+/// Convenience helper combining [`mesh_tile_with_options`] with `WP-060-K` adaptive near-field
+/// `0.125-0.25 m` hard-edged voxel refinement ([`refine_surface_with_report`]).
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_tile_refined(
+    columns: &ColumnTile,
+    lod: u8,
+    neighbors: &NeighborColumns<'_>,
+    material_fn: Option<&dyn Fn(f64, f64, f64, ReliefMaterialId) -> SurfaceMaterialSample>,
+    options: MesherOptions,
+    budget: &RefinementBudget,
+    camera: Option<RefinementCamera>,
+) -> (MeshPacket, MesherStats, RefinementReport) {
+    let (base_packet, stats) =
+        mesh_tile_with_options(columns, lod, neighbors, material_fn, options);
+    let mut topology = SurfaceTopology::new(columns).with_neighbors(*neighbors);
+    if let Some(cam) = camera {
+        topology = topology.with_camera(cam.position_xyz, cam.forward_xyz);
+    }
+    if let Some(mat_cb) = material_fn {
+        topology = topology.with_material_fn(mat_cb);
+    }
+    let (refined_packet, report) = refine_surface_with_report(&base_packet, budget, &topology);
+    (refined_packet, stats, report)
 }
 
 // ---------------------------------------------------------------------------

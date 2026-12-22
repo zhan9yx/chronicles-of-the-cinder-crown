@@ -14,14 +14,19 @@ use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+#[path = "waterfront.rs"]
+pub mod waterfront;
+
 pub use crate::city_routes::TravelMode;
 
+use super::composition_spec::CompositionSpec;
 use super::types::{
     AVATAR_MAX_STEP_Q, HARBOR_BRIDGE_NAV_CLEAR_Q, MIN_PEDESTRIAN_CLEARANCE_Q, MacroField,
     PARCEL_QUANT_STEP_Q, ProtectedVolume, Q, ReliefError, ReliefSitePlan, RoadGraphEdgeSpec,
-    RoadGraphNodeSpec, SEA_GATE_ARCH_CLEAR_Q, STAIR_LANDING_MIN_Q, STAIR_MAX_RISERS, STAIR_RISER_Q,
-    STAIR_TREAD_Q, Sha256, StairFlightSpec, StreetEdge, StreetGraph, StreetKind, StreetNode,
-    TerrainRevision, ViewCorridorSpec, meters_to_q, q_to_meters, quantize_step,
+    RoadGraphNodeSpec, RoadGraphPlan, SEA_GATE_ARCH_CLEAR_Q, STAIR_LANDING_MIN_Q,
+    STAIR_MAX_RISERS, STAIR_RISER_Q, STAIR_TREAD_Q, Sha256, StairFlightSpec, StreetEdge,
+    StreetGraph, StreetKind, StreetNode, TerrainRevision, V05_GENERATOR_VERSION,
+    V05_SITE_PLAN_VERSION, ViewCorridorSpec, meters_to_q, q_to_meters, quantize_step,
 };
 
 // ---------------------------------------------------------------------------
@@ -49,6 +54,18 @@ pub const STAIR_SWITCHBACK_TARGET_GRADE: f64 = 0.34;
 
 /// Preserved ceremonial main axis width (`14.0 m = 28000 Q`).
 pub const MAIN_AXIS_MIN_WIDTH_Q: Q = Q(28_000);
+
+/// Regular v0.6 market lane minimum width (`5.0 m`).
+pub const MARKET_LANE_MIN_WIDTH_M: f64 = 5.0;
+
+/// Regular v0.6 market lane maximum width (`8.0 m`).
+pub const MARKET_LANE_MAX_WIDTH_M: f64 = 8.0;
+
+/// Minimum required switchback climbing streets in the v0.6 Harbor-to-Acropolis corridor.
+pub const V06_MIN_SWITCHBACK_CLIMBING_STREETS: usize = 6;
+
+/// Maximum target switchback climbing streets in the v0.6 Harbor-to-Acropolis corridor.
+pub const V06_MAX_SWITCHBACK_CLIMBING_STREETS: usize = 10;
 
 /// Default minimum width for cart / freight traversal (`2.4 m = 4800 Q`).
 pub const CART_MIN_WIDTH_Q: Q = Q(4_800);
@@ -140,6 +157,39 @@ pub struct MultiLayerCrossing {
     pub over_y_q: Q,
     pub clear_headroom_q: Q,
     pub shares_node: bool,
+}
+
+/// Quantitative geometry & mode summary for a v0.6 switchback climbing street edge.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SwitchbackMetrics {
+    pub edge_id: String,
+    pub turn_count: usize,
+    pub horizontal_length_m: f64,
+    pub elevation_delta_m: f64,
+    pub grade: f64,
+    pub width_m: f64,
+    pub allows_pedestrian: bool,
+    pub allows_cart: bool,
+    pub stair_flight_count: usize,
+    pub min_landing_depth_m: Option<f64>,
+}
+
+/// Comprehensive v0.6 climbing-street network compliance report (`WP-060-M`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ClimbingStreetNetworkAudit {
+    pub switchback_climbing_streets: Vec<SwitchbackMetrics>,
+    pub switchback_count_in_band: bool,
+    pub market_lane_widths_m: BTreeMap<String, f64>,
+    pub market_lanes_within_5_to_8m: bool,
+    pub ceremonial_axis_widths_m: BTreeMap<String, f64>,
+    pub ceremonial_axis_preserved_14m: bool,
+    pub max_cart_grade: f64,
+    pub carriage_grades_within_15pct: bool,
+    pub steep_pedestrian_stair_edges: Vec<String>,
+    pub all_steep_pedestrian_climbs_have_landings: bool,
+    pub min_stair_landing_m: Option<f64>,
+    pub protected_volume_intrusions: usize,
+    pub all_checks_passed: bool,
 }
 
 /// Configuration weights for contour-hugging directional A* street alignment.
@@ -998,6 +1048,397 @@ pub fn required_bridge_clearance_q(edge_id: &str, under_y_m: f64) -> Q {
         HARBOR_BRIDGE_NAV_CLEAR_Q
     } else {
         ROAD_OVERPASS_CLEAR_Q
+    }
+}
+
+// ---------------------------------------------------------------------------
+// v0.6.0 Climbing Street Network Solver & Compliance Audit (`WP-060-M`)
+// ---------------------------------------------------------------------------
+
+/// Count distinct horizontal switchback / corner turns (`>= min_turn_deg`) along a 3D polyline,
+/// filtering out tiny micro-segments (`< 1.5 m`) so grid jitter never inflates turn counts.
+pub fn count_polyline_switchback_turns(waypoints_q: &[[Q; 3]], min_turn_deg: f64) -> usize {
+    if waypoints_q.len() < 3 {
+        return 0;
+    }
+    let threshold_deg = min_turn_deg.clamp(15.0, 179.0);
+    // Collect unit XZ directions of substantial legs (>= 1.5 m).
+    let mut dirs: Vec<[f64; 2]> = Vec::new();
+    let mut anchor = waypoints_q[0];
+    for &pt in waypoints_q.iter().skip(1) {
+        let dx = pt[0].to_meters() - anchor[0].to_meters();
+        let dz = pt[2].to_meters() - anchor[2].to_meters();
+        let len = (dx * dx + dz * dz).sqrt();
+        if len >= 1.5 {
+            dirs.push([dx / len, dz / len]);
+            anchor = pt;
+        }
+    }
+    if dirs.len() < 2 {
+        return 0;
+    }
+    let mut turns = 0_usize;
+    let mut prev = dirs[0];
+    for &cur in dirs.iter().skip(1) {
+        let dot = (prev[0] * cur[0] + prev[1] * cur[1]).clamp(-1.0, 1.0);
+        let angle_deg = dot.acos().to_degrees();
+        if angle_deg >= threshold_deg {
+            turns += 1;
+            prev = cur;
+        }
+    }
+    turns
+}
+
+/// Extract deterministic switchback turn, grade, mode, and stair-landing metrics for a solved edge.
+pub fn analyze_switchback_edge(edge: &StreetEdge) -> SwitchbackMetrics {
+    let min_landing_depth_m = edge
+        .stair_flights
+        .iter()
+        .map(|f| f.landing_depth_q.to_meters())
+        .reduce(f64::min);
+    SwitchbackMetrics {
+        edge_id: edge.id.clone(),
+        turn_count: count_polyline_switchback_turns(&edge.waypoints_q, 45.0),
+        horizontal_length_m: edge.horizontal_length_m,
+        elevation_delta_m: edge.elevation_delta_m,
+        grade: edge.grade,
+        width_m: edge.width_q.to_meters(),
+        allows_pedestrian: edge.allows_pedestrian,
+        allows_cart: edge.allows_cart,
+        stair_flight_count: edge.stair_flights.len(),
+        min_landing_depth_m,
+    }
+}
+
+/// Convert v0.6 [`CompositionSpec`] visual corridors into v0.5 [`ViewCorridorSpec`] envelopes for
+/// sightline-aware street A* routing.
+pub fn composition_corridors_to_v05(spec: &CompositionSpec) -> Vec<ViewCorridorSpec> {
+    spec.visual_corridors
+        .iter()
+        .map(|c| ViewCorridorSpec {
+            id: c.id.clone(),
+            camera: c.camera_xyz,
+            target_id: c
+                .target_landmark_ids
+                .first()
+                .cloned()
+                .unwrap_or_else(|| c.id.clone()),
+            target_peak_xyz: Some(c.look_at_xyz),
+            half_angle_deg: c.half_angle_deg,
+            clearance_m: c.clearance_m,
+        })
+        .collect()
+}
+
+/// Solve a deterministic v0.6 multi-layer street network from a [`RoadGraphPlan`], protected
+/// volumes, sightline corridors, and terrain [`MacroField`], preserving 100% of v0.5 stair,
+/// grade, bridge-clearance, and layer-isolation guarantees.
+pub fn solve_v06_corridor_streets(
+    road_graph: &RoadGraphPlan,
+    protected_volumes: &[ProtectedVolume],
+    view_corridors: &[ViewCorridorSpec],
+    bounds_xz: [f64; 4],
+    region_id: &str,
+    field: &dyn MacroField,
+) -> Result<StreetGraph, ReliefError> {
+    let plan = ReliefSitePlan {
+        schema_version: V05_SITE_PLAN_VERSION,
+        generator_version: V05_GENERATOR_VERSION,
+        coordinate_space: "godot_world_m".to_string(),
+        base_plan: "res://data/capital_composition_v06.json".to_string(),
+        region_id: region_id.to_string(),
+        bounds_xz,
+        legacy_terrace_cuts: Vec::new(),
+        protected_volumes: protected_volumes.to_vec(),
+        ridge_splines: Vec::new(),
+        watershed_outlets: Vec::new(),
+        cliff_edges: Vec::new(),
+        road_graph: road_graph.clone(),
+        parcels: Vec::new(),
+        building_bindings: Vec::new(),
+        view_corridors: view_corridors.to_vec(),
+        habitat_zones: Vec::new(),
+    };
+    solve_streets_checked(&plan, field)
+}
+
+/// Solve a v0.6 [`StreetGraph`] directly from a [`CompositionSpec`] (synthesizing road nodes/edges
+/// from `street_frontages` and `waterfronts[*].bridges`, or using an explicit authored
+/// `extra_road_graph` when provided).
+pub fn solve_streets_from_composition(
+    spec: &CompositionSpec,
+    extra_road_graph: Option<&RoadGraphPlan>,
+    field: &dyn MacroField,
+) -> Result<StreetGraph, ReliefError> {
+    spec.validate()?;
+    let road_graph = if let Some(explicit) = extra_road_graph {
+        explicit.clone()
+    } else {
+        road_graph_from_composition_spec(spec)
+    };
+    let corridors = composition_corridors_to_v05(spec);
+    solve_v06_corridor_streets(
+        &road_graph,
+        &spec.protected_volumes,
+        &corridors,
+        spec.corridor_bounds_xz,
+        &spec.region_id,
+        field,
+    )
+}
+
+fn road_graph_from_composition_spec(spec: &CompositionSpec) -> RoadGraphPlan {
+    let mut nodes: Vec<RoadGraphNodeSpec> = Vec::new();
+    let mut edges: Vec<RoadGraphEdgeSpec> = Vec::new();
+
+    for street in &spec.street_frontages {
+        if street.polyline_xz.len() < 2 {
+            continue;
+        }
+        let first = street.polyline_xz[0];
+        let last = street.polyline_xz[street.polyline_xz.len() - 1];
+        let from_id = format!("sf_{}_start", street.id);
+        let to_id = format!("sf_{}_end", street.id);
+        let y0 = street.elevation_band_m[0];
+        let y1 = street.elevation_band_m[1];
+        let tier = elevation_to_tier(0.5 * (y0 + y1));
+        nodes.push(RoadGraphNodeSpec {
+            id: from_id.clone(),
+            position_xyz: [first[0], y0, first[1]],
+            tier,
+            layer: 0,
+            locked: true,
+        });
+        nodes.push(RoadGraphNodeSpec {
+            id: to_id.clone(),
+            position_xyz: [last[0], y1, last[1]],
+            tier,
+            layer: 0,
+            locked: true,
+        });
+
+        let seg_count = (street.polyline_xz.len() - 1).max(1) as f64;
+        let control_points: Vec<[f64; 3]> = street
+            .polyline_xz
+            .iter()
+            .enumerate()
+            .skip(1)
+            .take(street.polyline_xz.len().saturating_sub(2))
+            .map(|(idx, p)| {
+                let t = (idx as f64) / seg_count;
+                [p[0], y0 + (y1 - y0) * t, p[1]]
+            })
+            .collect();
+
+        let modes = if street.kind == StreetKind::StairStreet || street.max_grade > CART_MAX_GRADE {
+            vec!["pedestrian".to_string()]
+        } else {
+            vec!["pedestrian".to_string(), "cart".to_string()]
+        };
+        let width_m = if street.is_ceremonial_axis {
+            street.width_m.max(MAIN_AXIS_MIN_WIDTH_Q.to_meters())
+        } else {
+            street.width_m
+        };
+        let kind = if street.is_ceremonial_axis && street.kind != StreetKind::StairStreet {
+            StreetKind::MainAxis
+        } else {
+            street.kind
+        };
+        edges.push(RoadGraphEdgeSpec {
+            id: street.id.clone(),
+            from: from_id,
+            to: to_id,
+            kind,
+            width_m,
+            max_grade: street.max_grade,
+            modes,
+            control_points,
+            layer: 0,
+        });
+    }
+
+    for wf in &spec.waterfronts {
+        for br in &wf.bridges {
+            let from_id = format!("br_{}_from", br.id);
+            let to_id = format!("br_{}_to", br.id);
+            let tier = elevation_to_tier(0.5 * (br.from_xyz[1] + br.to_xyz[1]));
+            nodes.push(RoadGraphNodeSpec {
+                id: from_id.clone(),
+                position_xyz: br.from_xyz,
+                tier,
+                layer: 1,
+                locked: true,
+            });
+            nodes.push(RoadGraphNodeSpec {
+                id: to_id.clone(),
+                position_xyz: br.to_xyz,
+                tier,
+                layer: 1,
+                locked: true,
+            });
+            edges.push(RoadGraphEdgeSpec {
+                id: br.id.clone(),
+                from: from_id,
+                to: to_id,
+                kind: StreetKind::SwitchbackBridge,
+                width_m: br.width_m,
+                max_grade: 0.12,
+                modes: vec!["pedestrian".to_string(), "cart".to_string()],
+                control_points: Vec::new(),
+                layer: 1,
+            });
+        }
+    }
+
+    RoadGraphPlan { nodes, edges }
+}
+
+fn elevation_to_tier(y_m: f64) -> u8 {
+    if y_m < 8.0 {
+        0
+    } else if y_m < 28.0 {
+        1
+    } else if y_m < 70.0 {
+        2
+    } else if y_m < 118.0 {
+        3
+    } else if y_m < 146.0 {
+        4
+    } else {
+        5
+    }
+}
+
+/// Audit a solved v0.6 [`StreetGraph`] against all `WP-060-M` invariants:
+/// - `6..=10` switchback climbing streets (each carrying explicit turns & valid grades/stairs)
+/// - Market lanes strictly within `5.0..=8.0 m`
+/// - Preserved ceremonial main axis width `>= 14.0 m`
+/// - Every carriage/cart-enabled edge strictly `grade <= 15%` (`CART_MAX_GRADE`)
+/// - Every steeper pedestrian climb (`grade > 15%`) carries validated stair flights with `>= 2.0 m` landings
+/// - Zero intrusion into any [`ProtectedVolume`].
+pub fn audit_climbing_street_network(
+    graph: &StreetGraph,
+    switchback_ids: &[String],
+    market_lane_ids: &[String],
+    ceremonial_axis_ids: &[String],
+    protected_volumes: &[ProtectedVolume],
+) -> ClimbingStreetNetworkAudit {
+    let edges_by_id: BTreeMap<&str, &StreetEdge> =
+        graph.edges.iter().map(|e| (e.id.as_str(), e)).collect();
+
+    let mut switchback_climbing_streets = Vec::new();
+    let mut sorted_sw: Vec<&str> = switchback_ids.iter().map(String::as_str).collect();
+    sorted_sw.sort_unstable();
+    sorted_sw.dedup();
+    for id in sorted_sw {
+        if let Some(&edge) = edges_by_id.get(id) {
+            switchback_climbing_streets.push(analyze_switchback_edge(edge));
+        }
+    }
+    let switchback_count_in_band = (V06_MIN_SWITCHBACK_CLIMBING_STREETS
+        ..=V06_MAX_SWITCHBACK_CLIMBING_STREETS)
+        .contains(&switchback_climbing_streets.len())
+        && switchback_climbing_streets
+            .iter()
+            .all(|m| m.turn_count >= 2 && (!m.allows_cart || m.grade <= CART_MAX_GRADE + GRADE_EPS));
+
+    let mut market_lane_widths_m = BTreeMap::new();
+    let mut market_lanes_ok = !market_lane_ids.is_empty();
+    for id in market_lane_ids {
+        if let Some(&edge) = edges_by_id.get(id.as_str()) {
+            let w = edge.width_q.to_meters();
+            market_lane_widths_m.insert(id.clone(), w);
+            if !(MARKET_LANE_MIN_WIDTH_M - 1e-6..=MARKET_LANE_MAX_WIDTH_M + 1e-6).contains(&w) {
+                market_lanes_ok = false;
+            }
+        } else {
+            market_lanes_ok = false;
+        }
+    }
+
+    let mut ceremonial_axis_widths_m = BTreeMap::new();
+    let mut ceremonial_ok = !ceremonial_axis_ids.is_empty();
+    for id in ceremonial_axis_ids {
+        if let Some(&edge) = edges_by_id.get(id.as_str()) {
+            let w = edge.width_q.to_meters();
+            ceremonial_axis_widths_m.insert(id.clone(), w);
+            if edge.width_q < MAIN_AXIS_MIN_WIDTH_Q {
+                ceremonial_ok = false;
+            }
+        } else {
+            ceremonial_ok = false;
+        }
+    }
+
+    let mut max_cart_grade = 0.0_f64;
+    let mut carriage_grades_within_15pct = true;
+    let mut steep_pedestrian_stair_edges = Vec::new();
+    let mut all_steep_pedestrian_climbs_have_landings = true;
+    let mut min_stair_landing_m: Option<f64> = None;
+    let mut protected_volume_intrusions = 0_usize;
+
+    for edge in &graph.edges {
+        if edge.allows_cart {
+            if edge.grade > max_cart_grade {
+                max_cart_grade = edge.grade;
+            }
+            if edge.grade > CART_MAX_GRADE + GRADE_EPS
+                || !edge.stair_flights.is_empty()
+                || !waypoints_within_max_grade(&edge.waypoints_q, CART_MAX_GRADE + 0.005)
+            {
+                carriage_grades_within_15pct = false;
+            }
+        }
+        if edge.allows_pedestrian && edge.grade > CART_MAX_GRADE + GRADE_EPS {
+            steep_pedestrian_stair_edges.push(edge.id.clone());
+            if edge.stair_flights.is_empty()
+                || edge.allows_cart
+                || edge.stair_flights.iter().any(|f| {
+                    f.validate().is_err() || f.landing_depth_q < STAIR_LANDING_MIN_Q
+                })
+            {
+                all_steep_pedestrian_climbs_have_landings = false;
+            }
+            for f in &edge.stair_flights {
+                let d = f.landing_depth_q.to_meters();
+                min_stair_landing_m = Some(match min_stair_landing_m {
+                    Some(prev) => prev.min(d),
+                    None => d,
+                });
+            }
+        }
+        let half_w = edge.width_q.to_meters() * 0.5;
+        if edge.waypoints_q.windows(2).any(|w| {
+            segment_intrudes_protected_volumes(w[0], w[1], half_w, protected_volumes)
+        }) {
+            protected_volume_intrusions += 1;
+        }
+    }
+    steep_pedestrian_stair_edges.sort();
+
+    let all_checks_passed = switchback_count_in_band
+        && market_lanes_ok
+        && ceremonial_ok
+        && carriage_grades_within_15pct
+        && all_steep_pedestrian_climbs_have_landings
+        && protected_volume_intrusions == 0;
+
+    ClimbingStreetNetworkAudit {
+        switchback_climbing_streets,
+        switchback_count_in_band,
+        market_lane_widths_m,
+        market_lanes_within_5_to_8m: market_lanes_ok,
+        ceremonial_axis_widths_m,
+        ceremonial_axis_preserved_14m: ceremonial_ok,
+        max_cart_grade,
+        carriage_grades_within_15pct,
+        steep_pedestrian_stair_edges,
+        all_steep_pedestrian_climbs_have_landings,
+        min_stair_landing_m,
+        protected_volume_intrusions,
+        all_checks_passed,
     }
 }
 
@@ -2396,6 +2837,15 @@ fn reconcile_multilayer_clearances(edges: &mut [StreetEdge]) {
     for i in 0..n {
         for j in (i + 1)..n {
             if edges[i].layer == edges[j].layer {
+                continue;
+            }
+            // Edges sharing a junction/abutment node connect end-to-end rather than crossing
+            // as an overhead overpass deck above an underpass.
+            let shares_node = edges[i].from_node == edges[j].from_node
+                || edges[i].from_node == edges[j].to_node
+                || edges[i].to_node == edges[j].from_node
+                || edges[i].to_node == edges[j].to_node;
+            if shares_node {
                 continue;
             }
             if let Some((_, yi_q, yj_q)) =

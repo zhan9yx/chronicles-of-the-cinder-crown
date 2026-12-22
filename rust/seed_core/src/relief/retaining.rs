@@ -16,6 +16,17 @@
 
 use serde::{Deserialize, Serialize};
 
+#[path = "arcade.rs"]
+pub mod arcade;
+
+pub use arcade::{
+    ArcadeClearancePolicy, ArcadeOpeningKind, ArcadeOpeningRequest, SolvedArcadeRun,
+    arcade_runs_digest, derive_openings_for_arcade_wall, solve_arcade_runs,
+    solve_arcade_runs_on_field, solve_composition_arcades,
+    verify_no_solid_backing_blocks_passable_arches,
+};
+
+use super::composition_spec::{ArcadeWallSpec, CompositionSpec};
 use super::streets::{BRIDGE_DECK_THICKNESS_Q, detect_multilayer_crossings};
 use super::types::{
     BoundaryMode, CliffEdgeSpec, MIN_PEDESTRIAN_CLEARANCE_Q, MacroField, PLINTH_EMBED_Q,
@@ -123,7 +134,8 @@ pub struct WeepHolePlacement {
     pub diameter_q: Q,
 }
 
-/// Rich companion architectural detail paired with a [`RetainingWallRun`] for `WP-050-N`.
+/// Rich companion architectural detail paired with a [`RetainingWallRun`] for `WP-050-N`
+/// and `WP-060-P` (`seed_plinth_builder.gd` / `seed_arcade_builder.gd`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RetainingWallDetail {
     pub run_id: String,
@@ -134,6 +146,11 @@ pub struct RetainingWallDetail {
     pub buttresses: Vec<WallButtressPlacement>,
     pub weep_holes: Vec<WeepHolePlacement>,
     pub module_hint: String,
+    /// Full v0.6 monumental vaulted arcade facade attached to tall cliff/terrace retaining runs
+    /// (`height >= 6.0 m`, `length >= 10.0 m`) replacing flat blind stickers with `6-12 m` vaults
+    /// and `0.8-1.2 m` physical recess depth.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arcade_facade: Option<arcade::SolvedArcadeRun>,
 }
 
 // ---------------------------------------------------------------------------
@@ -269,6 +286,131 @@ pub fn build_retaining_runs_with_details(
 
     collected.sort_by(|a, b| a.0.id.cmp(&b.0.id));
     collected
+}
+
+/// Solve all monumental vaulted arcade retaining walls declared in a v0.6 [`CompositionSpec`],
+/// cross-referencing street frontages, Citadel grand stairs, optional v0.5 [`StreetGraph`],
+/// protected volumes, and optional terrain [`MacroField`].
+pub fn solve_v06_arcade_retaining_walls(
+    spec: &CompositionSpec,
+    streets: Option<&StreetGraph>,
+    field: Option<&dyn MacroField>,
+) -> Vec<arcade::SolvedArcadeRun> {
+    arcade::solve_composition_arcades(spec, streets, field)
+}
+
+/// Upgrade a qualifying tall [`RetainingWallRun`] (`height >= 6.0 m`, `length >= 10.0 m`) into a
+/// full multi-tier vaulted [`arcade::SolvedArcadeRun`] with `6.0-12.0 m` arch spans and
+/// `0.8-1.2 m` physical recess depth.
+pub fn build_retaining_run_arcade_facade(
+    run: &RetainingWallRun,
+    detail: &RetainingWallDetail,
+    openings: &[arcade::ArcadeOpeningRequest],
+    clearance: &arcade::ArcadeClearancePolicy,
+) -> Option<arcade::SolvedArcadeRun> {
+    if run.points_xz_q.len() < 2
+        || detail.total_length_m < 10.0
+        || detail.max_height_q.to_meters() < 6.0
+    {
+        return None;
+    }
+
+    let poly: Vec<[f64; 2]> = run
+        .points_xz_q
+        .iter()
+        .map(|p| [p[0].to_meters(), p[1].to_meters()])
+        .collect();
+    let base_y = run
+        .base_y_q
+        .iter()
+        .map(|q| q.to_meters())
+        .fold(f64::INFINITY, f64::min)
+        + q_to_meters(PLINTH_EMBED_Q);
+    let top_y = run
+        .top_y_q
+        .iter()
+        .map(|q| q.to_meters())
+        .fold(f64::NEG_INFINITY, f64::max);
+    if !base_y.is_finite() || !top_y.is_finite() || top_y - base_y < 5.5 {
+        return None;
+    }
+
+    let height_m = top_y - base_y;
+    let tier_count: u8 = if height_m >= 24.0 {
+        3
+    } else if height_m >= 14.0 {
+        2
+    } else {
+        1
+    };
+    let arch_span_m = if detail.total_length_m >= 40.0 {
+        9.0
+    } else if detail.total_length_m >= 20.0 {
+        8.0
+    } else {
+        7.0
+    };
+    let recess_depth_m = if height_m >= 18.0 { 1.1 } else { 0.95 };
+
+    let wall_spec = ArcadeWallSpec {
+        id: run.id.clone(),
+        district_id: "retaining_upgrade".to_string(),
+        polyline_xz: poly,
+        base_elevation_m: base_y,
+        top_elevation_m: top_y,
+        max_blank_run_m: arcade::ARCADE_MAX_BLANK_WALL_RUN_M,
+        arch_span_m,
+        recess_depth_m,
+        tier_count,
+        buttress_spacing_m: arch_span_m,
+        passable_arch_ids: Vec::new(),
+        material_palette: "aldermere_warm_limestone".to_string(),
+        module_asset_ids: vec![detail.module_hint.clone()],
+    };
+
+    let mut eff_clearance = clearance.clone();
+    eff_clearance.wall_thickness_m = eff_clearance
+        .wall_thickness_m
+        .max(run.thickness_q.to_meters())
+        .max(arcade::ARCADE_MIN_WALL_THICKNESS_M);
+
+    arcade::solve_arcade_runs(&wall_spec, openings, &eff_clearance)
+        .into_iter()
+        .next()
+}
+
+/// Verify that NO solid backing segment of any [`arcade::SolvedArcadeRun`] blocks the passable
+/// under-bridge / under-vault clearance of any crossing lower-layer street in `streets`.
+pub fn arcade_runs_preserve_underbridge_clearances(
+    runs: &[arcade::SolvedArcadeRun],
+    streets: &StreetGraph,
+    field: &dyn MacroField,
+) -> bool {
+    let mut sorted_edges: Vec<&StreetEdge> = streets.edges.iter().collect();
+    sorted_edges.sort_by(|a, b| a.id.cmp(&b.id));
+    let corridors = collect_underpass_corridors(streets, &sorted_edges, field);
+    if corridors.is_empty() {
+        return true;
+    }
+
+    for run in runs {
+        for seg in &run.solid_backing_segments {
+            let ax = seg.start_xz_q[0].to_meters();
+            let az = seg.start_xz_q[1].to_meters();
+            let bx = seg.end_xz_q[0].to_meters();
+            let bz = seg.end_xz_q[1].to_meters();
+            let lo_y = seg.lo_y_q.to_meters();
+            let hi_y = seg.hi_y_q.to_meters();
+            for frac in [0.0, 0.5, 1.0] {
+                let x = ax + (bx - ax) * frac;
+                let z = az + (bz - az) * frac;
+                if point_blocks_underpass_corridor(x, z, lo_y, hi_y, &corridors, 0.0) {
+                    return false;
+                }
+            }
+        }
+    }
+    true
 }
 
 /// Verify that NO [`RetainingWallRun`] blocks the passable under-bridge / under-vault clearance
@@ -1377,7 +1519,7 @@ fn split_and_emit_runs(
             drain_weep_interval_m,
             owner_id,
         };
-        let detail = RetainingWallDetail {
+        let mut detail = RetainingWallDetail {
             run_id: id,
             category,
             max_height_q,
@@ -1386,7 +1528,15 @@ fn split_and_emit_runs(
             buttresses,
             weep_holes,
             module_hint: module_hint.to_string(),
+            arcade_facade: None,
         };
+        if category == RetainingRunCategory::ExplicitCliffWall
+            && max_height_q.to_meters() >= 6.0
+            && run_len_m >= 10.0
+        {
+            let clearance = arcade::ArcadeClearancePolicy::with_protected_volumes(protected.to_vec());
+            detail.arcade_facade = build_retaining_run_arcade_facade(&run, &detail, &[], &clearance);
+        }
         out.push((run, detail));
     }
 

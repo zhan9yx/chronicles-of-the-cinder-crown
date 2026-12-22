@@ -19,6 +19,10 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use super::composition_spec::{ArcadeWallSpec, BuildingEnvelopeSpec};
+use super::retaining::arcade::{
+    self, ARCADE_MAX_BLANK_WALL_RUN_M, ArcadeClearancePolicy, SolvedArcadeRun,
+};
 use super::streets::build_stair_flights;
 use super::types::{
     BuildingBindingSpec, LithologyId, MIN_ARCH_ROOF_THICKNESS_Q, MIN_PEDESTRIAN_CLEARANCE_Q,
@@ -399,6 +403,40 @@ pub struct CornerBearingProbe {
     pub lithology: LithologyId,
 }
 
+/// Clean ashlar-course stepped footing bay along a sloped building foundation wall (`0.00 mm` gap).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SteppedPlinthTierSpec {
+    pub wall_side: WallSide,
+    pub step_index: u16,
+    pub start_xz_q: [Q; 2],
+    pub end_xz_q: [Q; 2],
+    pub outward_normal_xz: [f64; 2],
+    pub top_y_q: Q,
+    pub terrain_min_y_q: Q,
+    pub footing_base_y_q: Q,
+    pub step_drop_from_prev_q: Q,
+    pub exposed_gap_q: Q,
+    pub course_count: u16,
+    pub material: ReliefMaterialId,
+}
+
+/// Complete v0.6 steep-slope stepped foundation solution with optional vaulted arcade understructure
+/// for tall monumental cliffside edges (`0.00 mm` floating building/pier/buttress gap).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SteppedFoundationSolution {
+    pub placement_id: String,
+    pub kind: PlinthKind,
+    pub floor_y_q: Q,
+    pub base_y_q: Q,
+    pub max_depth_q: Q,
+    pub max_gap_q: Q,
+    pub pier_max_gap_q: Q,
+    pub buttress_max_gap_q: Q,
+    pub steps: Vec<SteppedPlinthTierSpec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deep_arcade_understructure: Option<SolvedArcadeRun>,
+}
+
 /// Complete architectural masonry description paired with a [`PlinthSolution`], ready for
 /// `WP-050-N` (`seed_plinth_builder.gd`) to instantiate with real `MC` stone/arch modules.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -425,6 +463,9 @@ pub struct PlinthGeometrySpec {
     pub back_wall_cuts: Vec<BackWallCutSpec>,
     pub corner_bearing_probes: Vec<CornerBearingProbe>,
     pub trimmed_for_protected_volumes: Vec<String>,
+    /// Ashlar-course stepped footing bays along steep perimeter slopes (`0.00 mm` exposed gap).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stepped_footings: Vec<SteppedPlinthTierSpec>,
 }
 
 // ---------------------------------------------------------------------------
@@ -556,21 +597,23 @@ pub fn solve_plinth_with_geometry(
             samples.push(sample);
         }
 
-        // Midpoint sub-span grounding refinement: ensure no local terrain trough between two
-        // adjacent `<= 0.5 m` samples leaves an exposed gap > 0 Q under the wall segment!
+        // Sub-span quarter-point & midpoint grounding refinement: ensure no sharp cliff step
+        // or terrain trough inside any `<= 0.5 m` span leaves an exposed gap > 0 Q (`0.00 mm`)!
         for k in 0..steps {
-            let mx = 0.5 * (samples[k].x + samples[k + 1].x);
-            let mz = 0.5 * (samples[k].z + samples[k + 1].z);
-            let mid_probe = probe_support(mx, mz, floor_y_q, query, field, true);
-            if mid_probe.support_y_q < min_support_y_q {
-                min_support_y_q = mid_probe.support_y_q;
-            }
-            let req_base_q = Q(mid_probe.support_y_q.min(floor_y_q).0.saturating_sub(embed_q.0));
-            if samples[k].footing_base_q > req_base_q {
-                samples[k].footing_base_q = req_base_q;
-            }
-            if samples[k + 1].footing_base_q > req_base_q {
-                samples[k + 1].footing_base_q = req_base_q;
+            for frac in [0.25_f64, 0.50, 0.75] {
+                let sx = samples[k].x + (samples[k + 1].x - samples[k].x) * frac;
+                let sz = samples[k].z + (samples[k + 1].z - samples[k].z) * frac;
+                let sub_probe = probe_support(sx, sz, floor_y_q, query, field, true);
+                if (frac - 0.50).abs() < 1e-6 && sub_probe.support_y_q < min_support_y_q {
+                    min_support_y_q = sub_probe.support_y_q;
+                }
+                let req_base_q = Q(sub_probe.support_y_q.min(floor_y_q).0.saturating_sub(embed_q.0));
+                if samples[k].footing_base_q > req_base_q {
+                    samples[k].footing_base_q = req_base_q;
+                }
+                if samples[k + 1].footing_base_q > req_base_q {
+                    samples[k + 1].footing_base_q = req_base_q;
+                }
             }
         }
 
@@ -581,6 +624,28 @@ pub fn solve_plinth_with_geometry(
         }
 
         per_wall_samples.push((side, outward, samples));
+    }
+
+    // Synchronize shared corner footing elevations across adjacent walls so corner joints step seamlessly.
+    if per_wall_samples.len() == 4 {
+        let mut wall_offsets = [0usize; 4];
+        let mut cursor = 0usize;
+        for w in 0..4 {
+            wall_offsets[w] = cursor;
+            cursor += per_wall_samples[w].2.len().saturating_sub(1);
+        }
+        for w in 0..4 {
+            let next_w = (w + 1) % 4;
+            let last_idx = per_wall_samples[w].2.len().saturating_sub(1);
+            let corner_base = per_wall_samples[w].2[last_idx]
+                .footing_base_q
+                .min(per_wall_samples[next_w].2[0].footing_base_q);
+            per_wall_samples[w].2[last_idx].footing_base_q = corner_base;
+            per_wall_samples[next_w].2[0].footing_base_q = corner_base;
+            if wall_offsets[next_w] < wall_footings.len() {
+                wall_footings[wall_offsets[next_w]].footing_base_q = corner_base;
+            }
+        }
     }
 
     // 3. Interior support probes at `<= 1.5 m` spacing (catches ravines/caves beneath footprint).
@@ -604,10 +669,15 @@ pub fn solve_plinth_with_geometry(
         min_support_y_q = floor_y_q;
     }
 
-    let base_y_q = Q(min_support_y_q.min(floor_y_q).0.saturating_sub(embed_q.0));
+    let mut base_y_q = Q(min_support_y_q.min(floor_y_q).0.saturating_sub(embed_q.0));
+    for wf in &wall_footings {
+        if wf.footing_base_q < base_y_q {
+            base_y_q = wf.footing_base_q;
+        }
+    }
     let max_depth_q = Q(floor_y_q.0.saturating_sub(min_support_y_q.0).max(0));
 
-    // Verify exact exposed grounding gap across EVERY wall sample AND segment midpoint!
+    // Verify exact exposed grounding gap across EVERY wall sample AND quarter/midpoint sub-span!
     let mut max_gap_q = Q::ZERO;
     for (_, _, samples) in &per_wall_samples {
         for s in samples {
@@ -618,12 +688,14 @@ pub fn solve_plinth_with_geometry(
         }
         for pair in samples.windows(2) {
             let seg_base = pair[0].footing_base_q.min(pair[1].footing_base_q);
-            let mx = 0.5 * (pair[0].x + pair[1].x);
-            let mz = 0.5 * (pair[0].z + pair[1].z);
-            let mid_sup = probe_support(mx, mz, floor_y_q, query, field, true).support_y_q;
-            let gap = Q(seg_base.0.saturating_sub(mid_sup.0).max(0));
-            if gap > max_gap_q {
-                max_gap_q = gap;
+            for frac in [0.25_f64, 0.50, 0.75] {
+                let sx = pair[0].x + (pair[1].x - pair[0].x) * frac;
+                let sz = pair[0].z + (pair[1].z - pair[0].z) * frac;
+                let sub_sup = probe_support(sx, sz, floor_y_q, query, field, true).support_y_q;
+                let gap = Q(seg_base.0.saturating_sub(sub_sup.0).max(0));
+                if gap > max_gap_q {
+                    max_gap_q = gap;
+                }
             }
         }
     }
@@ -765,6 +837,12 @@ pub fn solve_plinth_with_geometry(
         owner_id,
     };
 
+    let stepped_footings = if kind == PlinthKind::Rejected {
+        Vec::new()
+    } else {
+        build_stepped_plinth_tiers(kind, floor_y_q, embed_q, &per_wall_samples, query, field)
+    };
+
     let geometry = PlinthGeometrySpec {
         placement_id: binding.placement_id.clone(),
         parcel_id: parcel.parcel_id.clone(),
@@ -811,9 +889,193 @@ pub fn solve_plinth_with_geometry(
         back_wall_cuts,
         corner_bearing_probes: corner_probes,
         trimmed_for_protected_volumes,
+        stepped_footings,
     };
 
     (solution, geometry)
+}
+
+/// Solve a building foundation together with its v0.6 [`SteppedFoundationSolution`] on steep slopes,
+/// auditing `0.00 mm` footing/pier/buttress grounding and attaching a monumental vaulted arcade
+/// understructure (`arcade.rs`) when a long cliffside frontage drops `>= 6.0 m`.
+pub fn solve_stepped_plinth_on_slope(
+    binding: &BuildingBindingSpec,
+    parcel: &SolvedParcel,
+    footprint_size_xz_m: [f64; 2],
+    query: &dyn SurfaceQuery,
+    field: &dyn MacroField,
+    plan: &ReliefSitePlan,
+    streets: Option<&StreetGraph>,
+) -> (PlinthSolution, PlinthGeometrySpec, SteppedFoundationSolution) {
+    let (solution, geometry) = solve_plinth_with_geometry(
+        binding,
+        parcel,
+        footprint_size_xz_m,
+        query,
+        field,
+        plan,
+        streets,
+    );
+
+    let (pier_max_gap_q, buttress_max_gap_q) =
+        audit_pier_and_buttress_grounding(&geometry, query, field);
+
+    let deep_arcade_understructure = if solution.kind == PlinthKind::VaultedPiers {
+        build_deep_cliff_arcade_understructure(
+            &binding.placement_id,
+            &geometry.stepped_footings,
+            solution.floor_y_q,
+            &plan.protected_volumes,
+            field,
+        )
+    } else {
+        None
+    };
+
+    let stepped_max_gap = geometry
+        .stepped_footings
+        .iter()
+        .map(|s| s.exposed_gap_q)
+        .max()
+        .unwrap_or(Q::ZERO)
+        .max(solution.max_gap_q);
+
+    let stepped = SteppedFoundationSolution {
+        placement_id: solution.placement_id.clone(),
+        kind: solution.kind,
+        floor_y_q: solution.floor_y_q,
+        base_y_q: solution.base_y_q,
+        max_depth_q: solution.max_depth_q,
+        max_gap_q: stepped_max_gap,
+        pier_max_gap_q,
+        buttress_max_gap_q,
+        steps: geometry.stepped_footings.clone(),
+        deep_arcade_understructure,
+    };
+
+    (solution, geometry, stepped)
+}
+
+/// Solve clean stepped masonry plinth footings directly for a v0.6 [`BuildingEnvelopeSpec`] on
+/// steep slopes (`0.00 mm` floating building gaps), emitting a vaulted [`SolvedArcadeRun`]
+/// understructure on long exposed cliffside edges (`>= 10.0 m` wide, `>= 6.0 m` drop).
+pub fn solve_envelope_stepped_foundation(
+    envelope: &BuildingEnvelopeSpec,
+    query: &dyn SurfaceQuery,
+    field: &dyn MacroField,
+    protected_volumes: &[ProtectedVolume],
+) -> SteppedFoundationSolution {
+    let floor_y_q = meters_to_q(envelope.floor_y_m).unwrap_or(Q::ZERO);
+    let embed_q = PLINTH_EMBED_Q;
+    let poly = &envelope.footprint_xz;
+    let n = poly.len();
+    if n < 3 {
+        return SteppedFoundationSolution {
+            placement_id: envelope.placement_id.clone(),
+            kind: PlinthKind::Rejected,
+            floor_y_q,
+            base_y_q: floor_y_q,
+            max_depth_q: Q::ZERO,
+            max_gap_q: Q::ZERO,
+            pier_max_gap_q: Q::ZERO,
+            buttress_max_gap_q: Q::ZERO,
+            steps: Vec::new(),
+            deep_arcade_understructure: None,
+        };
+    }
+
+    let ccw = super::types::polygon_signed_area_xz(poly) > 0.0;
+    let sides = [WallSide::Back, WallSide::Right, WallSide::Front, WallSide::Left];
+    let mut per_wall_samples: Vec<(WallSide, [f64; 2], Vec<RawWallSample>)> = Vec::with_capacity(n);
+    let mut min_sup_q = Q::MAX;
+
+    for e_idx in 0..n {
+        let a = poly[e_idx];
+        let b = poly[(e_idx + 1) % n];
+        let len_m = dist_2d(a, b);
+        if len_m < 0.25 {
+            continue;
+        }
+        let dx = (b[0] - a[0]) / len_m;
+        let dz = (b[1] - a[1]) / len_m;
+        let outward = if ccw { [dz, -dx] } else { [-dz, dx] };
+        let steps = (len_m / PLINTH_PERIMETER_STEP_M).ceil().max(1.0) as usize;
+
+        let mut samples = Vec::with_capacity(steps + 1);
+        for k in 0..=steps {
+            let t = (k as f64) / (steps as f64);
+            let sx = a[0] + (b[0] - a[0]) * t;
+            let sz = a[1] + (b[1] - a[1]) * t;
+            let sup_q = probe_support(sx, sz, floor_y_q, query, field, true).support_y_q;
+            if sup_q < min_sup_q {
+                min_sup_q = sup_q;
+            }
+            let footing_base_q = Q(sup_q.min(floor_y_q).0.saturating_sub(embed_q.0));
+            let depth_q = Q(floor_y_q.0.saturating_sub(sup_q.0).max(0));
+            let cut_q = Q(sup_q.0.saturating_sub(floor_y_q.0).max(0));
+            samples.push(RawWallSample {
+                x: sx,
+                z: sz,
+                x_q: meters_to_q(sx).unwrap_or(Q::ZERO),
+                z_q: meters_to_q(sz).unwrap_or(Q::ZERO),
+                support_y_q: sup_q,
+                footing_base_q,
+                depth_q,
+                cut_q,
+            });
+        }
+        for k in 0..steps {
+            for frac in [0.25_f64, 0.50, 0.75] {
+                let sx = samples[k].x + (samples[k + 1].x - samples[k].x) * frac;
+                let sz = samples[k].z + (samples[k + 1].z - samples[k].z) * frac;
+                let sup_q = probe_support(sx, sz, floor_y_q, query, field, true).support_y_q;
+                if sup_q < min_sup_q {
+                    min_sup_q = sup_q;
+                }
+                let req_base = Q(sup_q.min(floor_y_q).0.saturating_sub(embed_q.0));
+                samples[k].footing_base_q = samples[k].footing_base_q.min(req_base);
+                samples[k + 1].footing_base_q = samples[k + 1].footing_base_q.min(req_base);
+            }
+        }
+        per_wall_samples.push((sides[e_idx % sides.len()], outward, samples));
+    }
+
+    if min_sup_q == Q::MAX {
+        min_sup_q = floor_y_q;
+    }
+    let max_depth_q = Q(floor_y_q.0.saturating_sub(min_sup_q.0).max(0));
+    let kind = PlinthKind::classify_depth_q(max_depth_q, true);
+    let steps = build_stepped_plinth_tiers(kind, floor_y_q, embed_q, &per_wall_samples, query, field);
+    let base_y_q = steps
+        .iter()
+        .map(|s| s.footing_base_y_q)
+        .min()
+        .unwrap_or_else(|| Q(min_sup_q.min(floor_y_q).0.saturating_sub(embed_q.0)));
+    let max_gap_q = steps.iter().map(|s| s.exposed_gap_q).max().unwrap_or(Q::ZERO);
+    let deep_arcade_understructure = if max_depth_q.to_meters() >= 6.0 {
+        build_deep_cliff_arcade_understructure(
+            &envelope.placement_id,
+            &steps,
+            floor_y_q,
+            protected_volumes,
+            field,
+        )
+    } else {
+        None
+    };
+
+    SteppedFoundationSolution {
+        placement_id: envelope.placement_id.clone(),
+        kind,
+        floor_y_q,
+        base_y_q,
+        max_depth_q,
+        max_gap_q,
+        pier_max_gap_q: Q::ZERO,
+        buttress_max_gap_q: Q::ZERO,
+        steps,
+        deep_arcade_understructure,
+    }
 }
 
 /// Batch-solve [`PlinthSolution`]s for all `plan.building_bindings` matching solved parcels,
@@ -2027,6 +2289,13 @@ fn build_vaulted_piers_and_arches(
         let ideal_bays = (wall_len / VAULTED_PIER_TARGET_SPACING_M).round().max(1.0) as usize;
         let bays = ideal_bays.min(max_bays).max(1);
 
+        let wall_tan = if wall_len > 1e-6 {
+            [(b[0] - a[0]) / wall_len, (b[1] - a[1]) / wall_len]
+        } else {
+            [-outward[1], outward[0]]
+        };
+        let half_pier = 0.5 * pier_w_m;
+
         let mut wall_piers: Vec<VaultedPierSpec> = Vec::with_capacity(bays + 1);
         for p_idx in 0..=bays {
             let frac = (p_idx as f64) / (bays as f64);
@@ -2035,9 +2304,23 @@ fn build_vaulted_piers_and_arches(
             let pier_id = format!("{}_pier_{:?}_{:02}", binding.placement_id, side, p_idx)
                 .to_ascii_lowercase();
 
-            let pier_sup_q = s.support_y_q.min(floor_y_q);
+            // Probe all 4 footprint corners of this pier so downhill pier corners NEVER float on steep slopes!
+            let mut pier_sup_q = s.support_y_q.min(floor_y_q);
+            for st_s in [-1.0_f64, 1.0] {
+                for sn_s in [-1.0_f64, 1.0] {
+                    let cx = s.x + wall_tan[0] * (st_s * half_pier) + outward[0] * (sn_s * half_pier);
+                    let cz = s.z + wall_tan[1] * (st_s * half_pier) + outward[1] * (sn_s * half_pier);
+                    let c_sup = probe_support(cx, cz, floor_y_q, query, field, false)
+                        .support_y_q
+                        .min(floor_y_q);
+                    if c_sup < pier_sup_q {
+                        pier_sup_q = c_sup;
+                    }
+                }
+            }
             let pier_base_q = s
                 .footing_base_q
+                .min(Q(pier_sup_q.0.saturating_sub(embed_q.0)))
                 .min(Q(floor_y_q.0.saturating_sub(embed_q.0)));
             let pier = VaultedPierSpec {
                 id: pier_id.clone(),
@@ -2090,20 +2373,35 @@ fn build_vaulted_piers_and_arches(
                     }
                 }
                 if allow_buttress {
-                    let tip = [s.x + outward[0] * proj_m, s.z + outward[1] * proj_m];
-                    let tip_sup = probe_support(tip[0], tip[1], floor_y_q, query, field, false)
-                        .support_y_q;
-                    let buttress_base_q = s
-                        .footing_base_q
-                        .min(Q(tip_sup.0.saturating_sub(embed_q.0)));
+                    let base_cx = s.x + outward[0] * half_pier;
+                    let base_cz = s.z + outward[1] * half_pier;
+                    let tip = [base_cx + outward[0] * proj_m, base_cz + outward[1] * proj_m];
+                    let half_bw = 0.45_f64;
+                    let mut min_bt_sup = pier_sup_q;
+                    for &[px, pz] in &[
+                        tip,
+                        [tip[0] - wall_tan[0] * half_bw, tip[1] - wall_tan[1] * half_bw],
+                        [tip[0] + wall_tan[0] * half_bw, tip[1] + wall_tan[1] * half_bw],
+                        [base_cx - wall_tan[0] * half_bw, base_cz - wall_tan[1] * half_bw],
+                        [base_cx + wall_tan[0] * half_bw, base_cz + wall_tan[1] * half_bw],
+                    ] {
+                        let sup = probe_support(px, pz, floor_y_q, query, field, false)
+                            .support_y_q
+                            .min(floor_y_q);
+                        if sup < min_bt_sup {
+                            min_bt_sup = sup;
+                        }
+                    }
+                    let buttress_base_q = pier_base_q
+                        .min(Q(min_bt_sup.0.saturating_sub(embed_q.0)));
                     let buttress_top_q = Q(floor_y_q.0.saturating_sub(Q(1_500).0))
                         .max(Q(buttress_base_q.0 + Q(2_000).0));
                     buttresses.push(PlinthButtressSpec {
                         id: format!("{pier_id}_buttress"),
                         pier_id: pier_id.clone(),
                         base_xz_q: [
-                            meters_to_q(s.x + outward[0] * 0.5 * pier_w_m).unwrap_or(s.x_q),
-                            meters_to_q(s.z + outward[1] * 0.5 * pier_w_m).unwrap_or(s.z_q),
+                            meters_to_q(base_cx).unwrap_or(s.x_q),
+                            meters_to_q(base_cz).unwrap_or(s.z_q),
                         ],
                         outward_normal_xz: outward,
                         projection_q: meters_to_q(proj_m).unwrap_or(Q(2_000)),
@@ -2326,6 +2624,236 @@ fn build_wall_segments(
     }
 
     segments
+}
+
+// ---------------------------------------------------------------------------
+// Stepped Ashlar Plinth Footings & Cliffside Vaulted Arcade Understructure
+// ---------------------------------------------------------------------------
+
+/// Group dense `<= 0.5 m` perimeter footing samples into clean ashlar-course stepped footing bays
+/// (`0.375 m` vertical course increments, `<= 2.5 m` bay run, strictly `0.00 mm` exposed gap!).
+fn build_stepped_plinth_tiers(
+    kind: PlinthKind,
+    floor_y_q: Q,
+    embed_q: Q,
+    per_wall_samples: &[(WallSide, [f64; 2], Vec<RawWallSample>)],
+    query: &dyn SurfaceQuery,
+    field: &dyn MacroField,
+) -> Vec<SteppedPlinthTierSpec> {
+    let material = match kind {
+        PlinthKind::LowPlinth => ReliefMaterialId::ASHLAR,
+        PlinthKind::VaultedPiers => ReliefMaterialId::RETAINING_MASONRY,
+        _ => ReliefMaterialId::PLINTH_MASONRY,
+    };
+
+    let max_step_run_m = 2.5_f64;
+    let max_course_jump_q = Q(MASONRY_COURSE_HEIGHT_Q.0 * 2); // step cleanly every <= 0.75 m drop
+    let mut out = Vec::new();
+
+    for &(side, outward, ref samples) in per_wall_samples {
+        if samples.len() < 2 {
+            continue;
+        }
+        let mut step_idx = 0_u16;
+        let mut prev_base_q: Option<Q> = None;
+        let mut i = 0_usize;
+
+        while i + 1 < samples.len() {
+            let start_s = samples[i];
+            let mut j = i + 1;
+            let mut min_sup_q = start_s.support_y_q.min(floor_y_q);
+            let mut min_base_q = start_s.footing_base_q;
+
+            while j < samples.len() {
+                let prev = samples[j - 1];
+                let cur = samples[j];
+                let mut span_sup = cur.support_y_q.min(floor_y_q);
+                for frac in [0.25_f64, 0.50, 0.75] {
+                    let sx = prev.x + (cur.x - prev.x) * frac;
+                    let sz = prev.z + (cur.z - prev.z) * frac;
+                    let sub_sup = probe_support(sx, sz, floor_y_q, query, field, true)
+                        .support_y_q
+                        .min(floor_y_q);
+                    if sub_sup < span_sup {
+                        span_sup = sub_sup;
+                    }
+                }
+                let run_len = dist_2d([start_s.x, start_s.z], [cur.x, cur.z]);
+                let candidate_min_sup = min_sup_q.min(span_sup);
+                let elev_spread = Q(start_s
+                    .support_y_q
+                    .min(floor_y_q)
+                    .0
+                    .abs_diff(candidate_min_sup.0) as i64);
+
+                min_sup_q = candidate_min_sup;
+                min_base_q = min_base_q
+                    .min(cur.footing_base_q)
+                    .min(Q(span_sup.0.saturating_sub(embed_q.0)));
+
+                if run_len >= max_step_run_m || elev_spread >= max_course_jump_q || j + 1 == samples.len() {
+                    break;
+                }
+                j += 1;
+            }
+
+            let end_s = samples[j.min(samples.len() - 1)];
+            let req_base_q = min_base_q.min(Q(min_sup_q.0.saturating_sub(embed_q.0)));
+            // Quantize footing bottom downward to an exact ashlar course below `floor_y_q`.
+            let drop_q = floor_y_q
+                .0
+                .saturating_sub(req_base_q.0)
+                .max(MASONRY_COURSE_HEIGHT_Q.0);
+            let course_count = ((drop_q + MASONRY_COURSE_HEIGHT_Q.0 - 1)
+                / MASONRY_COURSE_HEIGHT_Q.0)
+                .clamp(1, 128) as u16;
+            let footing_base_y_q = Q(floor_y_q
+                .0
+                .saturating_sub(i64::from(course_count) * MASONRY_COURSE_HEIGHT_Q.0))
+            .min(req_base_q);
+            let exposed_gap_q = Q(footing_base_y_q.0.saturating_sub(min_sup_q.0).max(0));
+            let step_drop_from_prev_q = prev_base_q
+                .map(|pb| Q((pb.0 - footing_base_y_q.0).abs()))
+                .unwrap_or(Q::ZERO);
+
+            out.push(SteppedPlinthTierSpec {
+                wall_side: side,
+                step_index: step_idx,
+                start_xz_q: [start_s.x_q, start_s.z_q],
+                end_xz_q: [end_s.x_q, end_s.z_q],
+                outward_normal_xz: outward,
+                top_y_q: floor_y_q,
+                terrain_min_y_q: min_sup_q,
+                footing_base_y_q,
+                step_drop_from_prev_q,
+                exposed_gap_q,
+                course_count,
+                material,
+            });
+
+            prev_base_q = Some(footing_base_y_q);
+            step_idx += 1;
+            i = j;
+        }
+    }
+
+    out
+}
+
+fn audit_pier_and_buttress_grounding(
+    geometry: &PlinthGeometrySpec,
+    query: &dyn SurfaceQuery,
+    field: &dyn MacroField,
+) -> (Q, Q) {
+    let mut pier_max_gap = Q::ZERO;
+    for p in &geometry.vaulted_piers {
+        let cx = p.center_xz_q[0].to_meters();
+        let cz = p.center_xz_q[1].to_meters();
+        let hw = 0.5 * p.width_q.to_meters();
+        let hd = 0.5 * p.depth_q.to_meters();
+        let rad = geometry.rotation_deg.to_radians();
+        let ax = [rad.cos(), -rad.sin()];
+        let az = [rad.sin(), rad.cos()];
+        for sx in [-1.0_f64, 0.0, 1.0] {
+            for sz in [-1.0_f64, 0.0, 1.0] {
+                let wx = cx + sx * hw * ax[0] + sz * hd * az[0];
+                let wz = cz + sx * hw * ax[1] + sz * hd * az[1];
+                let sup = probe_support(wx, wz, geometry.floor_y_q, query, field, false)
+                    .support_y_q
+                    .min(geometry.floor_y_q);
+                let gap = Q(p.base_y_q.0.saturating_sub(sup.0).max(0));
+                if gap > pier_max_gap {
+                    pier_max_gap = gap;
+                }
+            }
+        }
+    }
+
+    let mut buttress_max_gap = Q::ZERO;
+    for b in &geometry.buttresses {
+        let bx = b.base_xz_q[0].to_meters();
+        let bz = b.base_xz_q[1].to_meters();
+        let out = b.outward_normal_xz;
+        let tan = [-out[1], out[0]];
+        let proj = b.projection_q.to_meters();
+        let hw = 0.5 * b.width_q.to_meters();
+        for f_out in [0.0_f64, 1.0] {
+            for s_lat in [-1.0_f64, 0.0, 1.0] {
+                let wx = bx + out[0] * (f_out * proj) + tan[0] * (s_lat * hw);
+                let wz = bz + out[1] * (f_out * proj) + tan[1] * (s_lat * hw);
+                let sup = probe_support(wx, wz, geometry.floor_y_q, query, field, false)
+                    .support_y_q
+                    .min(geometry.floor_y_q);
+                let gap = Q(b.base_y_q.0.saturating_sub(sup.0).max(0));
+                if gap > buttress_max_gap {
+                    buttress_max_gap = gap;
+                }
+            }
+        }
+    }
+
+    (pier_max_gap, buttress_max_gap)
+}
+
+/// If a building has a deep exposed downhill cliff facade (`>= 10.0 m` wide, drop `>= 6.0 m`),
+/// solve a genuine vaulted [`SolvedArcadeRun`] understructure via `retaining::arcade`.
+fn build_deep_cliff_arcade_understructure(
+    placement_id: &str,
+    steps: &[SteppedPlinthTierSpec],
+    floor_y_q: Q,
+    protected_volumes: &[ProtectedVolume],
+    field: &dyn MacroField,
+) -> Option<SolvedArcadeRun> {
+    let mut best_side: Option<(WallSide, f64, f64, [f64; 2], [f64; 2])> = None;
+    for side in [WallSide::Back, WallSide::Right, WallSide::Front, WallSide::Left] {
+        let side_steps: Vec<&SteppedPlinthTierSpec> =
+            steps.iter().filter(|s| s.wall_side == side).collect();
+        if side_steps.is_empty() {
+            continue;
+        }
+        let first = side_steps.first().unwrap();
+        let last = side_steps.last().unwrap();
+        let p0 = [first.start_xz_q[0].to_meters(), first.start_xz_q[1].to_meters()];
+        let p1 = [last.end_xz_q[0].to_meters(), last.end_xz_q[1].to_meters()];
+        let len_m = dist_2d(p0, p1);
+        let min_terrain_m = side_steps
+            .iter()
+            .map(|s| s.terrain_min_y_q.to_meters())
+            .fold(f64::INFINITY, f64::min);
+        let drop_m = floor_y_q.to_meters() - min_terrain_m;
+        if len_m >= 10.0 && drop_m >= 6.0 {
+            if best_side.map(|(_, _, bd, _, _)| drop_m > bd).unwrap_or(true) {
+                best_side = Some((side, len_m, drop_m, p0, p1));
+            }
+        }
+    }
+
+    let (side, len_m, drop_m, p0, p1) = best_side?;
+    let top_y = floor_y_q.to_meters();
+    let base_y = top_y - drop_m;
+    let tier_count: u8 = if drop_m >= 15.0 { 2 } else { 1 };
+    let arch_span_m = (len_m * 0.45).clamp(6.0, 10.0);
+
+    let wall = ArcadeWallSpec {
+        id: format!("plinth_arcade_{}_{:?}", placement_id, side).to_ascii_lowercase(),
+        district_id: "plinth_understructure".to_string(),
+        polyline_xz: vec![p0, p1],
+        base_elevation_m: base_y,
+        top_elevation_m: top_y,
+        max_blank_run_m: ARCADE_MAX_BLANK_WALL_RUN_M,
+        arch_span_m,
+        recess_depth_m: 0.95,
+        tier_count,
+        buttress_spacing_m: arch_span_m,
+        passable_arch_ids: Vec::new(),
+        material_palette: "aldermere_warm_limestone".to_string(),
+        module_asset_ids: vec!["mc13_colossal_blind_arcade_retaining_wall".to_string()],
+    };
+    let mut clearance = ArcadeClearancePolicy::with_protected_volumes(protected_volumes.to_vec());
+    clearance.outward_normal_sign = 0.0; // auto-orient downhill using `field`
+    arcade::solve_arcade_runs_on_field(&wall, &[], &clearance, Some(field))
+        .into_iter()
+        .next()
 }
 
 // ---------------------------------------------------------------------------

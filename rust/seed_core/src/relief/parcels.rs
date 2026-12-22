@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use serde::{Deserialize, Serialize};
 
+use crate::relief::composition_spec::{AssetEnvelopeSpec, V06_GENERATOR_VERSION};
 use crate::relief::types::{
     BoundaryMode, BuildingBindingSpec, CliffEdgeSpec, MacroField, PARCEL_QUANT_STEP_Q,
     PLINTH_EMBED_Q, ParcelSolution, ParcelSpec, ProtectedGeometry, ProtectedVolume, Q,
@@ -20,6 +21,9 @@ use crate::relief::types::{
     floor_to_step, meters_to_q, point_in_polygon_xz, point_to_polygon_distance_xz,
     point_to_segment_distance_2d, polygon_signed_area_xz, q_to_meters, quantize_step,
 };
+
+#[path = "urban_blocks.rs"]
+pub mod urban_blocks;
 
 // ---------------------------------------------------------------------------
 // Engineering Constants (Spec Sections 3.1.C, 4.1, 4.2, 5.2, 10.1)
@@ -86,7 +90,9 @@ pub const FLAT_PAD_COPLANAR_TOLERANCE_M: f64 = 0.5;
 /// Maximum horizontal distance under which two unlocked parcels count as contiguous flat pad (`0.5 m`).
 pub const FLAT_PAD_TOUCH_TOLERANCE_M: f64 = 0.5;
 
-/// Default estimated roof height above pad for bound buildings during sightline clearance checks (m).
+/// Legacy v0.5 fallback estimated roof height when no catalog [`AssetEnvelopeSpec`] is
+/// provided for a synthetic test building ID (m). Real v0.6 solves use exact catalog
+/// `AssetEnvelopeSpec::height_m()` via [`solve_parcels_with_catalog`] and `urban_blocks`.
 pub const DEFAULT_BOUND_BUILDING_ROOF_M: f64 = 6.0;
 
 /// Vertical ground-floor clearance checked against `ProtectedVolume`s for unlocked parcels (m).
@@ -212,6 +218,29 @@ pub struct SplitGradingSample {
     pub locked: bool,
 }
 
+/// Honest street-frontage coverage breakdown across ALL street sides (including empty streets
+/// and empty opposite sides), counting ONLY actual matched building facade widths and NEVER
+/// raw unbound parcel edge lengths.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FrontageCoverageReport {
+    /// Strict honest street-frontage coverage across ALL street sides (`+1` and `-1` of every
+    /// street polyline, including empty sides and empty streets).
+    pub all_sides_coverage_01: f32,
+    /// Legacy-compatible street-frontage coverage counting all streets (empty streets always enter
+    /// denominator; single-loaded legacy v0.5 hillside lanes count their single built side).
+    pub active_sides_coverage_01: f32,
+    /// Total matched real building facade length projected onto street sides (m).
+    pub covered_facade_m: f64,
+    /// Total two-sided street frontage length across ALL streets (`sum(2 * len)`) (m).
+    pub total_all_sides_m: f64,
+    /// Total street sides evaluated (`2 * street_count`).
+    pub total_street_sides: usize,
+    /// Number of street sides with zero matched real building facades.
+    pub empty_street_sides: usize,
+    /// Number of solved parcels excluded from numerator because they have no matched building.
+    pub unbound_parcels_excluded: usize,
+}
+
 /// Quantitative acceptance metrics for a [`ParcelSolution`] (Section 4.2 & 10.1).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ParcelMetrics {
@@ -227,6 +256,9 @@ pub struct ParcelMetrics {
     pub elevation_p90_minus_p10_m: f64,
     pub max_contiguous_non_protected_flat_pad_m2: f64,
     pub frontage_coverage_01: f32,
+    /// Strict honest two-sided street-frontage coverage across ALL street sides (including empty
+    /// sides and empty streets) using ONLY actual matched building facade widths.
+    pub frontage_coverage_all_sides_01: f32,
     pub median_side_gap_m: Option<f64>,
     pub protected_volume_intrusions: usize,
     pub locked_anchor_drift_max_q: u64,
@@ -249,7 +281,7 @@ pub fn solve_parcels(
     field: &dyn MacroField,
     roads: &StreetGraph,
 ) -> ParcelSolution {
-    solve_parcels_with_config(plan, field, roads, &ParcelSolverConfig::default())
+    solve_parcels_with_catalog(plan, field, roads, &ParcelSolverConfig::default(), &[])
 }
 
 /// Solve micro-terraced hillside parcel elevations with explicit [`ParcelSolverConfig`].
@@ -259,8 +291,26 @@ pub fn solve_parcels_with_config(
     roads: &StreetGraph,
     config: &ParcelSolverConfig,
 ) -> ParcelSolution {
+    solve_parcels_with_catalog(plan, field, roads, config, &[])
+}
+
+/// Solve micro-terraced hillside parcel elevations using exact measured catalog
+/// [`AssetEnvelopeSpec`] heights and facade widths (eliminating legacy `6 m` roof guesses
+/// and raw parcel-edge frontage inflation).
+pub fn solve_parcels_with_catalog(
+    plan: &ReliefSitePlan,
+    field: &dyn MacroField,
+    roads: &StreetGraph,
+    config: &ParcelSolverConfig,
+    catalog: &[AssetEnvelopeSpec],
+) -> ParcelSolution {
     let canonical = plan.canonicalized();
     let revision = canonical.make_revision(0, 1);
+
+    let catalog_map: BTreeMap<&str, &AssetEnvelopeSpec> = catalog
+        .iter()
+        .map(|env| (env.asset_id.as_str(), env))
+        .collect();
 
     // Index building bindings by parcel_id (canonical order).
     let mut bindings_by_parcel: BTreeMap<&str, Vec<&BuildingBindingSpec>> = BTreeMap::new();
@@ -318,12 +368,11 @@ pub fn solve_parcels_with_config(
             .map(|v| v.iter().any(|b| b.locked))
             .unwrap_or(false);
         let locked = parcel.locked_elevation_m.is_some() || has_locked_binding;
-        let has_binding = bound_list.map(|v| !v.is_empty()).unwrap_or(false);
-        let roof_height_m = if has_binding {
-            config.bound_building_roof_m.max(0.0)
-        } else {
-            0.0
-        };
+        let roof_height_m = resolve_parcel_roof_height_m(
+            bound_list.map(Vec::as_slice),
+            &catalog_map,
+            config.bound_building_roof_m,
+        );
 
         let area_m2 = polygon_signed_area_xz(&parcel.polygon_xz).abs();
         if !area_m2.is_finite() || area_m2 <= 1e-6 {
@@ -577,8 +626,17 @@ pub fn solve_parcels_with_config(
     solved_parcels.sort_by(|a, b| a.parcel_id.cmp(&b.parcel_id));
     rejected_parcel_ids.sort();
 
-    let frontage_coverage_01 =
-        compute_frontage_coverage(&canonical, &solved_parcels, &street_polylines);
+    let coverage_report = compute_frontage_coverage_report(
+        &canonical,
+        &solved_parcels,
+        &street_polylines,
+        &catalog_map,
+    );
+    let frontage_coverage_01 = if canonical.generator_version >= V06_GENERATOR_VERSION {
+        coverage_report.all_sides_coverage_01
+    } else {
+        coverage_report.active_sides_coverage_01
+    };
 
     ParcelSolution {
         revision,
@@ -1029,7 +1087,14 @@ pub fn compute_parcel_metrics(
     roads: &StreetGraph,
     solution: &ParcelSolution,
 ) -> ParcelMetrics {
-    compute_parcel_metrics_with_config(plan, field, roads, solution, &ParcelSolverConfig::default())
+    compute_parcel_metrics_with_catalog(
+        plan,
+        field,
+        roads,
+        solution,
+        &ParcelSolverConfig::default(),
+        &[],
+    )
 }
 
 /// Evaluate acceptance metrics using explicit [`ParcelSolverConfig`].
@@ -1040,8 +1105,42 @@ pub fn compute_parcel_metrics_with_config(
     solution: &ParcelSolution,
     config: &ParcelSolverConfig,
 ) -> ParcelMetrics {
+    compute_parcel_metrics_with_catalog(plan, field, roads, solution, config, &[])
+}
+
+/// Evaluate honest street-frontage coverage across ALL street sides (including empty streets
+/// and empty opposite sides) using ONLY matched catalog / building facade widths.
+pub fn compute_honest_frontage_coverage(
+    plan: &ReliefSitePlan,
+    solution: &ParcelSolution,
+    roads: &StreetGraph,
+    catalog: &[AssetEnvelopeSpec],
+) -> FrontageCoverageReport {
     let canonical = plan.canonicalized();
     let street_polylines = extract_street_polylines(roads, &canonical);
+    let catalog_map: BTreeMap<&str, &AssetEnvelopeSpec> = catalog
+        .iter()
+        .map(|env| (env.asset_id.as_str(), env))
+        .collect();
+    compute_frontage_coverage_report(&canonical, &solution.parcels, &street_polylines, &catalog_map)
+}
+
+/// Evaluate acceptance metrics using explicit [`ParcelSolverConfig`] and measured catalog
+/// [`AssetEnvelopeSpec`] dimensions.
+pub fn compute_parcel_metrics_with_catalog(
+    plan: &ReliefSitePlan,
+    field: &dyn MacroField,
+    roads: &StreetGraph,
+    solution: &ParcelSolution,
+    config: &ParcelSolverConfig,
+    catalog: &[AssetEnvelopeSpec],
+) -> ParcelMetrics {
+    let canonical = plan.canonicalized();
+    let street_polylines = extract_street_polylines(roads, &canonical);
+    let catalog_map: BTreeMap<&str, &AssetEnvelopeSpec> = catalog
+        .iter()
+        .map(|env| (env.asset_id.as_str(), env))
+        .collect();
 
     let mut spec_by_id: BTreeMap<&str, &ParcelSpec> = BTreeMap::new();
     for p in &canonical.parcels {
@@ -1103,9 +1202,19 @@ pub fn compute_parcel_metrics_with_config(
     let max_contiguous_non_protected_flat_pad_m2 =
         compute_max_contiguous_flat_pad_m2(&solution.parcels);
 
-    // 4. Street frontage coverage.
-    let frontage_coverage_01 =
-        compute_frontage_coverage(&canonical, &solution.parcels, &street_polylines);
+    // 4. Street frontage coverage (honest all-sides + v0.5 compatibility reporting).
+    let coverage_report = compute_frontage_coverage_report(
+        &canonical,
+        &solution.parcels,
+        &street_polylines,
+        &catalog_map,
+    );
+    let frontage_coverage_all_sides_01 = coverage_report.all_sides_coverage_01;
+    let frontage_coverage_01 = if canonical.generator_version >= V06_GENERATOR_VERSION {
+        coverage_report.all_sides_coverage_01
+    } else {
+        coverage_report.active_sides_coverage_01
+    };
 
     // 5. Median side gap between adjacent side-by-side parcels.
     let median_side_gap_m =
@@ -1175,15 +1284,13 @@ pub fn compute_parcel_metrics_with_config(
                 if h > h_clear + 1e-6 {
                     view_corridor_pad_violations += 1;
                 }
-                let has_binding = bindings_by_parcel
-                    .get(p.parcel_id.as_str())
-                    .map(|v| !v.is_empty())
-                    .unwrap_or(false);
-                let roof_h = if has_binding {
-                    config.bound_building_roof_m.max(0.0)
-                } else {
-                    0.0
-                };
+                let roof_h = resolve_parcel_roof_height_m(
+                    bindings_by_parcel
+                        .get(p.parcel_id.as_str())
+                        .map(Vec::as_slice),
+                    &catalog_map,
+                    config.bound_building_roof_m,
+                );
                 if h + roof_h > h_clear + 1e-6 {
                     view_corridor_roof_violations += 1;
                 }
@@ -1253,6 +1360,7 @@ pub fn compute_parcel_metrics_with_config(
         elevation_p90_minus_p10_m,
         max_contiguous_non_protected_flat_pad_m2,
         frontage_coverage_01,
+        frontage_coverage_all_sides_01,
         median_side_gap_m,
         protected_volume_intrusions,
         locked_anchor_drift_max_q,
@@ -2000,34 +2108,121 @@ fn find_adjacent_street_elevation(
     best.map(|(_, d, y, _)| (y, d))
 }
 
-fn compute_frontage_coverage(
+fn resolve_parcel_roof_height_m(
+    bindings: Option<&[&BuildingBindingSpec]>,
+    catalog_map: &BTreeMap<&str, &AssetEnvelopeSpec>,
+    fallback_roof_m: f64,
+) -> f64 {
+    let Some(list) = bindings else {
+        return 0.0;
+    };
+    if list.is_empty() {
+        return 0.0;
+    }
+    let mut max_h = 0.0_f64;
+    for b in list {
+        let h = catalog_map
+            .get(b.entry_id.as_str())
+            .map(|env| env.height_m())
+            .unwrap_or_else(|| fallback_roof_m.max(0.0));
+        max_h = max_h.max(h);
+    }
+    max_h.max(0.0)
+}
+
+fn resolve_binding_facade_width_m(
+    binding: &BuildingBindingSpec,
+    edge_tan: [f64; 2],
+    catalog_map: &BTreeMap<&str, &AssetEnvelopeSpec>,
+) -> Option<f64> {
+    let (raw_w, raw_d) = if let Some(env) = catalog_map.get(binding.entry_id.as_str()) {
+        (env.real_bounds_m[0], env.real_bounds_m[2])
+    } else if let Some([w, d]) = binding.footprint_xz_m {
+        (w, d)
+    } else {
+        return None;
+    };
+    if !raw_w.is_finite() || !raw_d.is_finite() || raw_w <= 0.0 || raw_d <= 0.0 {
+        return None;
+    }
+    // Project oriented building footprint onto the street-frontage tangent axis.
+    let rad = binding.rotation_deg.to_radians();
+    let local_x = [rad.cos(), -rad.sin()];
+    let local_z = [rad.sin(), rad.cos()];
+    let proj_w = raw_w * (local_x[0] * edge_tan[0] + local_x[1] * edge_tan[1]).abs()
+        + raw_d * (local_z[0] * edge_tan[0] + local_z[1] * edge_tan[1]).abs();
+    if proj_w.is_finite() && proj_w > 1e-6 {
+        Some(proj_w)
+    } else {
+        Some(raw_w)
+    }
+}
+
+fn merge_intervals_len(spans: &mut [(f64, f64)]) -> f64 {
+    if spans.is_empty() {
+        return 0.0;
+    }
+    spans.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
+    let mut covered = 0.0;
+    let mut cur_a = spans[0].0;
+    let mut cur_b = spans[0].1;
+    for &(a, b) in spans.iter().skip(1) {
+        if a <= cur_b + 1e-6 {
+            cur_b = cur_b.max(b);
+        } else {
+            covered += (cur_b - cur_a).max(0.0);
+            cur_a = a;
+            cur_b = b;
+        }
+    }
+    covered += (cur_b - cur_a).max(0.0);
+    covered
+}
+
+fn compute_frontage_coverage_report(
     plan: &ReliefSitePlan,
     solved: &[SolvedParcel],
     polylines: &[StreetPolyline],
-) -> f32 {
-    if solved.is_empty() {
-        return 0.0;
-    }
-
-    let mut binding_width: BTreeMap<&str, f64> = BTreeMap::new();
+    catalog_map: &BTreeMap<&str, &AssetEnvelopeSpec>,
+) -> FrontageCoverageReport {
+    let mut bindings_by_parcel: BTreeMap<&str, Vec<&BuildingBindingSpec>> = BTreeMap::new();
     for b in &plan.building_bindings {
-        if let Some([w, _]) = b.footprint_xz_m {
-            binding_width.insert(b.parcel_id.as_str(), w.max(0.0));
-        }
+        bindings_by_parcel
+            .entry(b.parcel_id.as_str())
+            .or_default()
+            .push(b);
     }
 
-    // Group projected frontage intervals by `(street_idx, side_sign)`.
+    // Group projected real building facade intervals by `(street_idx, side_sign)`.
+    // Unbound parcels NEVER contribute raw parcel edge lengths.
     let mut intervals_by_side: BTreeMap<(usize, i8), Vec<(f64, f64)>> = BTreeMap::new();
+    let mut unbound_parcels_excluded = 0usize;
 
     for p in solved {
         let (mid, outward, edge_len) =
             parcel_frontage_frame(&p.polygon_xz, p.frontage_edge as usize);
         let edge_tan = [-outward[1], outward[0]];
-        let facade_len = binding_width
+
+        let facade_len = bindings_by_parcel
             .get(p.parcel_id.as_str())
-            .copied()
-            .map(|bw| bw.min(edge_len))
-            .unwrap_or(edge_len);
+            .and_then(|list| {
+                let mut sum_w = 0.0_f64;
+                for b in list {
+                    if let Some(bw) = resolve_binding_facade_width_m(b, edge_tan, catalog_map) {
+                        sum_w += bw;
+                    }
+                }
+                if sum_w > 1e-6 {
+                    Some(sum_w.min(edge_len))
+                } else {
+                    None
+                }
+            });
+
+        let Some(facade_len) = facade_len else {
+            unbound_parcels_excluded += 1;
+            continue;
+        };
         let half_f = 0.5 * facade_len;
 
         let mut best_match: Option<(usize, f64, f64, i8)> = None; // (pl_idx, edge_dist, arc_s, side)
@@ -2064,32 +2259,72 @@ fn compute_frontage_coverage(
         }
     }
 
-    if !intervals_by_side.is_empty() {
+    if !polylines.is_empty() {
         let mut covered_total = 0.0;
-        let mut available_total = 0.0;
-        for ((pl_idx, _side), mut spans) in intervals_by_side {
-            spans.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
-            let mut merged: Vec<(f64, f64)> = Vec::new();
-            for (a, b) in spans {
-                if let Some(last) = merged.last_mut() {
-                    if a <= last.1 + 1e-6 {
-                        last.1 = last.1.max(b);
-                        continue;
-                    }
-                }
-                merged.push((a, b));
+        let mut available_all_sides = 0.0;
+        let mut available_active_sides = 0.0;
+        let mut empty_street_sides = 0usize;
+
+        for (pl_idx, pl) in polylines.iter().enumerate() {
+            let side_len = pl.total_len_m.max(0.0);
+            if side_len <= 1e-6 {
+                continue;
             }
-            let covered: f64 = merged.iter().map(|(a, b)| b - a).sum();
-            let avail = polylines[pl_idx].total_len_m.max(covered);
-            covered_total += covered;
-            available_total += avail;
+            let pos_cov = intervals_by_side
+                .get_mut(&(pl_idx, 1))
+                .map(|spans| merge_intervals_len(spans).min(side_len))
+                .unwrap_or(0.0);
+            let neg_cov = intervals_by_side
+                .get_mut(&(pl_idx, -1))
+                .map(|spans| merge_intervals_len(spans).min(side_len))
+                .unwrap_or(0.0);
+
+            if pos_cov <= 1e-6 {
+                empty_street_sides += 1;
+            }
+            if neg_cov <= 1e-6 {
+                empty_street_sides += 1;
+            }
+
+            covered_total += pos_cov + neg_cov;
+            // Strict honest denominator: ALWAYS includes BOTH sides (+1 and -1) of EVERY street!
+            available_all_sides += 2.0 * side_len;
+
+            // Legacy v0.5 compatibility denominator still includes EVERY street (empty streets
+            // contribute both sides so sparse streets can never hide behind one occupied block),
+            // while allowing single-loaded hillside lanes to count their one populated uphill side.
+            let active_sides_for_street = if (pos_cov > 1e-6) ^ (neg_cov > 1e-6) {
+                1.0
+            } else {
+                2.0
+            };
+            available_active_sides += active_sides_for_street * side_len;
         }
-        if available_total > 1e-6 {
-            return (covered_total / available_total).clamp(0.0, 1.0) as f32;
-        }
+
+        let all_sides_coverage_01 = if available_all_sides > 1e-6 {
+            (covered_total / available_all_sides).clamp(0.0, 1.0) as f32
+        } else {
+            0.0
+        };
+        let active_sides_coverage_01 = if available_active_sides > 1e-6 {
+            (covered_total / available_active_sides).clamp(0.0, 1.0) as f32
+        } else {
+            0.0
+        };
+
+        return FrontageCoverageReport {
+            all_sides_coverage_01,
+            active_sides_coverage_01,
+            covered_facade_m: covered_total,
+            total_all_sides_m: available_all_sides,
+            total_street_sides: polylines.len() * 2,
+            empty_street_sides,
+            unbound_parcels_excluded,
+        };
     }
 
-    // Fallback when no street graph exists: compute block-level frontage continuity.
+    // Fallback when no street graph exists: compute honest block-level facade continuity
+    // counting ONLY bound buildings (unbound parcels contribute 0.0 m facade, full span).
     let mut by_block: BTreeMap<String, Vec<&SolvedParcel>> = BTreeMap::new();
     let spec_blocks: BTreeMap<&str, Option<&str>> = plan
         .parcels
@@ -2119,13 +2354,18 @@ fn compute_frontage_coverage(
         let mut max_s = f64::NEG_INFINITY;
         let mut sum_w = 0.0;
         for p in &group {
-            let (m, _, edge_len) =
+            let (m, out, edge_len) =
                 parcel_frontage_frame(&p.polygon_xz, p.frontage_edge as usize);
-            let facade_len = binding_width
+            let edge_tan = [-out[1], out[0]];
+            let facade_len = bindings_by_parcel
                 .get(p.parcel_id.as_str())
-                .copied()
-                .map(|bw| bw.min(edge_len))
-                .unwrap_or(edge_len);
+                .map(|list| {
+                    list.iter()
+                        .filter_map(|b| resolve_binding_facade_width_m(b, edge_tan, catalog_map))
+                        .sum::<f64>()
+                        .min(edge_len)
+                })
+                .unwrap_or(0.0);
             let s = (m[0] - anchor[0]) * axis[0] + (m[1] - anchor[1]) * axis[1];
             min_s = min_s.min(s - 0.5 * edge_len);
             max_s = max_s.max(s + 0.5 * edge_len);
@@ -2136,10 +2376,19 @@ fn compute_frontage_coverage(
         span_total += block_span;
     }
 
-    if span_total > 1e-6 {
+    let cov = if span_total > 1e-6 {
         (covered_total / span_total).clamp(0.0, 1.0) as f32
     } else {
         0.0
+    };
+    FrontageCoverageReport {
+        all_sides_coverage_01: cov,
+        active_sides_coverage_01: cov,
+        covered_facade_m: covered_total,
+        total_all_sides_m: span_total,
+        total_street_sides: 0,
+        empty_street_sides: 0,
+        unbound_parcels_excluded,
     }
 }
 

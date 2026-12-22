@@ -20,17 +20,29 @@
 //!   negative coordinates (`x = 0`, `z = 0`).
 //! - Stable LOD-independent `instance_id: u64` derived strictly from `(seed, channel_salt, gx, gz)`.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::f64::consts::{SQRT_2, TAU};
 
 use serde::{Deserialize, Serialize};
 
+use crate::relief::composition_spec::V06_MAX_WILD_FLOWER_CAP_PCT;
 use crate::relief::types::{
     BoundaryMode, HabitatInstance, HabitatLayer, HabitatTile, HabitatZoneSpec, LithologyId,
     MacroField, MacroSample, ParcelSpec, ProtectedVolume, Q, Q_PER_METER, ReliefMaterialId,
     ReliefSitePlan, RoadGraphNodeSpec, SpanFlags, SurfaceHit, SurfaceQuery, ViewCorridorSpec,
     meters_to_q, point_in_polygon_xz, point_to_polygon_distance_xz, point_to_segment_distance_2d,
     q_to_meters, world_q_to_cell,
+};
+
+#[path = "habitat_community.rs"]
+pub mod habitat_community;
+
+pub use habitat_community::{
+    CommunityWorldContext, HabitatAssetMetric, HabitatAssetMetricsCatalog,
+    HabitatCommunityMetrics, HabitatCommunityResult, RockScaleClass,
+    generate_all_communities_for_composition, generate_community, generate_community_in_world,
+    place_geological_outcrops, visual_corridor_v06_h_clear,
 };
 
 /// Dedicated deterministic hash channel salt for mineral/ore outcrops, strictly separated
@@ -83,26 +95,26 @@ const TREE_POOL_ALPINE_SNOW: &[&str] = &[
     "c10_alp_snowcap_ironthorn_cypress",
 ];
 
+/// Cohesive spring/summer broadleaf forest species (autumn maples excluded from default spring stands).
 const TREE_POOL_BROADLEAF_FOREST: &[&str] = &[
-    "c10_bir_buttress_giant_whitebirch",
     "c10_bir_mossy_old_beech_tree",
-    "c5_flr_autumn_crimson_maple_tree",
-    "c10_bir_golden_autumn_sugar_maple",
     "c10_bir_tiered_canopy_ancient_oak",
+    "c10_bir_buttress_giant_whitebirch",
+    "c10_bir_vine_draped_ancient_elm",
+    "c10_bir_twin_trunk_silverbirch",
 ];
 
 const TREE_POOL_COASTAL_HEADLAND: &[&str] = &[
     "c10_alp_cliff_welcome_pine",
     "c10_alp_twin_trunk_black_pine",
     "c1_flora_summer_canopy_white_oak",
-    "c10_bir_waterside_weeping_willow",
+    "c10_bir_mossy_old_beech_tree",
 ];
 
 const TREE_POOL_MEADOW: &[&str] = &[
     "c1_flora_summer_canopy_white_oak",
     "c10_bir_tiered_canopy_ancient_oak",
-    "c5_flr_spring_blossom_cherry_tree",
-    "c5_flr_golden_ginkgo_fan_canopy",
+    "c10_bir_mossy_old_beech_tree",
     "c6_home_red_apple_tree",
 ];
 
@@ -112,26 +124,27 @@ const TREE_POOL_RIPARIAN: &[&str] = &[
     "c1_flora_summer_canopy_white_oak",
 ];
 
+/// Woody understory shrubs (high-saturation hydrangeas and bloom bushes strictly segregated to `WILDFLOWER_POOL`).
 const SHRUB_POOL_FOREST_EDGE: &[&str] = &[
-    "c1_flora_dawn_briar_rose_bush",
-    "c10_bir_hydrangea_bloom_shrub",
+    "c10_bir_hazelnut_broadleaf_shrub",
+    "c10_bir_wild_briar_rose_hedge",
     "c10_bir_broadleaf_wood_fern_clump",
 ];
 
 const SHRUB_POOL_STREAMSIDE: &[&str] = &[
     "c10_bir_broadleaf_wood_fern_clump",
     "c5_flr_streamside_cattail_reed_bed",
-    "c10_bir_hydrangea_bloom_shrub",
+    "c10_bir_hazelnut_broadleaf_shrub",
 ];
 
 const SHRUB_POOL_ALPINE_SCREE: &[&str] = &[
-    "c1_flora_dawn_briar_rose_bush",
+    "c10_bir_hazelnut_broadleaf_shrub",
     "c10_bir_broadleaf_wood_fern_clump",
 ];
 
+/// Non-flowering groundcover sward & ferns (`bluebell` strictly segregated to `WILDFLOWER_POOL`).
 const GRASS_POOL_DRY: &[&str] = &[
     "c10_bir_clover_wildflower_sward",
-    "c10_bir_bluebell_meadow_tuft",
     "c10_bir_broadleaf_wood_fern_clump",
 ];
 
@@ -141,26 +154,26 @@ const GRASS_POOL_RIPARIAN: &[&str] = &[
 ];
 
 const WILDFLOWER_POOL: &[&str] = &[
-    "c10_bir_clover_wildflower_sward",
     "c10_bir_bluebell_meadow_tuft",
+    "c1_flora_dawn_briar_rose_bush",
     "c10_bir_hydrangea_bloom_shrub",
 ];
 
+/// Ordinary scree/talus boulder pool (strictly `<= 3.0 m` real span; giant `> 3.0 m` outcrops such as
+/// `c8_lnd_basalt_pillar_cluster` and `c8_lnd_boulder_windbreak_hollow` are permanently banned here!).
 const BOULDER_POOL_SCREE: &[&str] = &[
     "c10_alp_red_moss_boulder_pile",
-    "c8_lnd_boulder_windbreak_hollow",
     "c10_alp_wind_eroded_shale_outcrop",
-    "c8_lnd_basalt_pillar_cluster",
 ];
 
+/// Ordinary forest floor boulder pool (small `0.68 m` boulders safe near trails and clearings).
 const BOULDER_POOL_FOREST: &[&str] = &[
     "c10_alp_red_moss_boulder_pile",
-    "c8_lnd_boulder_windbreak_hollow",
 ];
 
 const ORE_POOL: &[&str] = &[
-    "c8_lnd_basalt_pillar_cluster",
     "c10_alp_wind_eroded_shale_outcrop",
+    "c8_lnd_basalt_pillar_cluster",
 ];
 
 // ---------------------------------------------------------------------------
@@ -468,8 +481,21 @@ pub fn crown_radius_m(entry_id: &str, scale: f32) -> f64 {
 }
 
 /// Vertical silhouette height in meters of an instance above its planted root base,
-/// used to enforce sightline corridor `H_clear(s)` caps accurately.
+/// backed by real measured catalog AABB metrics (`habitat_asset_metrics_v06.json`) so giant
+/// outcrops and boulders are never under-reported during sightline `H_clear(s)` checks.
 pub fn instance_height_m(layer: HabitatLayer, entry_id: &str, scale: f32) -> f64 {
+    let s = f64::from(scale.max(0.1));
+    let metrics = HabitatAssetMetricsCatalog::embedded_v06();
+    if let Some(m) = metrics.get(entry_id) {
+        return match layer {
+            HabitatLayer::CanopyTree => m.silhouette_height_m * s,
+            HabitatLayer::Sapling => (m.height_m.max(4.2)) * s,
+            HabitatLayer::Boulder => m.silhouette_height_m * s,
+            HabitatLayer::Shrub | HabitatLayer::GrassClump | HabitatLayer::Wildflower => {
+                m.height_m * s
+            }
+        };
+    }
     let base = match layer {
         HabitatLayer::CanopyTree => match entry_id {
             "c10_alp_heavy_snow_tower_fir" | "c10_bir_buttress_giant_whitebirch" => 11.5,
@@ -484,12 +510,12 @@ pub fn instance_height_m(layer: HabitatLayer, entry_id: &str, scale: f32) -> f64
             _ => 9.5,
         },
         HabitatLayer::Sapling => 4.2,
-        HabitatLayer::Shrub => 1.35,
-        HabitatLayer::Boulder => 1.45,
-        HabitatLayer::GrassClump => 0.48,
-        HabitatLayer::Wildflower => 0.42,
+        HabitatLayer::Shrub => 1.55,
+        HabitatLayer::Boulder => 1.68,
+        HabitatLayer::GrassClump => 1.02,
+        HabitatLayer::Wildflower => 1.03,
     };
-    base * f64::from(scale.max(0.1))
+    base * s
 }
 
 /// Evaluate Section 5.2 sightline clearance ceiling `H_clear(s)` for a [`ViewCorridorSpec`]
@@ -1047,13 +1073,13 @@ fn layer_poisson_params(layer: HabitatLayer) -> LayerPoissonParams {
             street_margin_m: 0.20,
         },
         HabitatLayer::Boulder => LayerPoissonParams {
-            r_min_m: 2.65,
+            r_min_m: 3.10,
             mis_rounds: 4,
-            scale_range: [0.75, 1.45],
+            scale_range: [0.75, 1.25],
             required_clearance_m: 1.0,
-            protected_footprint_r: 0.90,
+            protected_footprint_r: 0.72,
             parcel_margin_m: 0.5,
-            street_margin_m: 0.70,
+            street_margin_m: 0.72,
         },
         HabitatLayer::Wildflower => LayerPoissonParams {
             r_min_m: 1.05,
@@ -1075,8 +1101,8 @@ enum MisState {
     Rejected,
 }
 
-#[derive(Debug, Clone, Copy)]
-struct PoissonCandidate {
+#[derive(Debug, Clone)]
+struct PoissonCandidate<'a> {
     gx: i64,
     gz: i64,
     wx: f64,
@@ -1088,7 +1114,7 @@ struct PoissonCandidate {
     yaw_rad: f32,
     scale: f32,
     embed_t: f64,
-    entry_id: &'static str,
+    entry_id: Cow<'a, str>,
     macro_sample: MacroSample,
     state: MisState,
 }
@@ -1124,7 +1150,8 @@ fn sample_single_habitat_layer(
     let total_cells = grid_w * grid_h;
 
     let salt = layer.channel_salt();
-    let mut grid: Vec<PoissonCandidate> = Vec::with_capacity(total_cells);
+    let asset_metrics = HabitatAssetMetricsCatalog::embedded_v06();
+    let mut grid: Vec<PoissonCandidate<'_>> = Vec::with_capacity(total_cells);
 
     // Phase 1: Purely local candidate generation & macro ecological eligibility (100% tile-invariant).
     for gz in gz0..=gz1 {
@@ -1182,27 +1209,38 @@ fn sample_single_habitat_layer(
                 continue;
             }
 
-            let entry_id = select_species_entry_id(layer, &macro_sample, zone_opt, species_hash);
-            let inst_h = instance_height_m(layer, entry_id, scale);
-            let corridor_pad = corridor_horizontal_pad(layer, entry_id, scale);
+            let Some(entry_id) = select_species_entry_id(
+                layer,
+                &macro_sample,
+                zone_opt,
+                species_hash,
+                asset_metrics,
+                scale,
+            ) else {
+                grid.push(inactive_candidate(gx, gz));
+                continue;
+            };
+            let inst_h = instance_height_m(layer, &entry_id, scale);
+            let (eff_prot_r, eff_parcel_m, eff_street_m, corridor_pad) =
+                resolve_real_aabb_clearances(layer, &entry_id, scale, &params, asset_metrics);
 
             // Pre-MIS macro static exclusions so invalid candidates inside roads/parcels/protected
             // volumes never steal priority from valid adjacent roadside/edge instances.
             let est_y = macro_sample.elevation;
-            if ctx.intrudes_parcel(wx, wz, params.parcel_margin_m)
+            if ctx.intrudes_parcel(wx, wz, eff_parcel_m)
                 || ctx.intrudes_protected_volume(
                     wx,
                     wz,
                     est_y - 0.25,
                     est_y + inst_h,
-                    params.protected_footprint_r,
+                    eff_prot_r,
                 )
                 || ctx.intrudes_street(
                     wx,
                     wz,
                     est_y - 0.25,
                     est_y + inst_h,
-                    params.street_margin_m,
+                    eff_street_m,
                 )
                 || ctx.violates_view_corridor(wx, wz, est_y + inst_h, corridor_pad)
             {
@@ -1321,17 +1359,24 @@ fn sample_single_habitat_layer(
             let placed_y_q = hit.y_q.saturating_sub(embed_q);
             let placed_y = placed_y_q.to_meters();
             // Hard altitude gate: winter snow-laden species ONLY spawn at alpine altitude y >= 140 m.
-            let final_entry_id = if hit.y_m() < SNOW_TREE_MIN_ELEVATION_M
-                && is_snow_laden_species(cand.entry_id)
+            let final_entry_id: &str = if hit.y_m() < SNOW_TREE_MIN_ELEVATION_M
+                && is_snow_laden_species(&cand.entry_id)
             {
                 TREE_POOL_PINE_HIGHLAND
                     [(cand.instance_id as usize) % TREE_POOL_PINE_HIGHLAND.len()]
             } else {
-                cand.entry_id
+                cand.entry_id.as_ref()
             };
+            // Permanent anti-contamination guard: never emit > 3.0 m giant outcrops in ordinary Boulder layer.
+            if layer == HabitatLayer::Boulder
+                && !asset_metrics.is_allowed_ordinary_boulder(final_entry_id, cand.scale)
+            {
+                continue;
+            }
             let inst_h = instance_height_m(layer, final_entry_id, cand.scale);
             let top_y = placed_y + inst_h;
-            let corridor_pad = corridor_horizontal_pad(layer, final_entry_id, cand.scale);
+            let (eff_prot_r, eff_parcel_m, eff_street_m, corridor_pad) =
+                resolve_real_aabb_clearances(layer, final_entry_id, cand.scale, &params, asset_metrics);
 
             // Final authoritative 3D exclusion gate at the exact grounded coordinates!
             if query.is_protected(cand.wx, hit.y_m(), cand.wz)
@@ -1342,10 +1387,10 @@ fn sample_single_habitat_layer(
                     cand.wz,
                     placed_y,
                     top_y,
-                    params.protected_footprint_r,
+                    eff_prot_r,
                 )
-                || ctx.intrudes_parcel(cand.wx, cand.wz, params.parcel_margin_m)
-                || ctx.intrudes_street(cand.wx, cand.wz, placed_y, top_y, params.street_margin_m)
+                || ctx.intrudes_parcel(cand.wx, cand.wz, eff_parcel_m)
+                || ctx.intrudes_street(cand.wx, cand.wz, placed_y, top_y, eff_street_m)
                 || ctx.violates_view_corridor(cand.wx, cand.wz, top_y, corridor_pad)
             {
                 continue;
@@ -1418,7 +1463,8 @@ fn sample_mineral_outcrops_with_exclusions(
 
     let grid_w = (gx1 - gx0 + 1) as usize;
     let grid_h = (gz1 - gz0 + 1) as usize;
-    let mut grid = Vec::with_capacity(grid_w * grid_h);
+    let asset_metrics = HabitatAssetMetricsCatalog::embedded_v06();
+    let mut grid: Vec<PoissonCandidate<'static>> = Vec::with_capacity(grid_w * grid_h);
 
     for gz in gz0..=gz1 {
         for gx in gx0..=gx1 {
@@ -1470,23 +1516,30 @@ fn sample_mineral_outcrops_with_exclusions(
             }
 
             let entry_id = ORE_POOL[(species_hash as usize) % ORE_POOL.len()];
-            let est_h = 1.6 * f64::from(scale);
-            if ctx.intrudes_parcel(wx, wz, 0.6)
+            let est_h = asset_metrics.silhouette_height_m(entry_id, scale);
+            let real_foot_r = asset_metrics.real_footprint_radius_m(entry_id, scale);
+            let real_clear_r = asset_metrics.real_clearance_radius_m(entry_id, scale);
+            let street_pad = if asset_metrics.is_street_scatter_safe(entry_id) {
+                real_clear_r
+            } else {
+                real_clear_r + 3.0
+            };
+            if ctx.intrudes_parcel(wx, wz, real_clear_r)
                 || ctx.intrudes_protected_volume(
                     wx,
                     wz,
                     macro_sample.elevation - 0.25,
                     macro_sample.elevation + est_h,
-                    0.9,
+                    real_clear_r,
                 )
                 || ctx.intrudes_street(
                     wx,
                     wz,
                     macro_sample.elevation - 0.25,
                     macro_sample.elevation + est_h,
-                    0.7,
+                    street_pad,
                 )
-                || ctx.violates_view_corridor(wx, wz, macro_sample.elevation + est_h, 0.9)
+                || ctx.violates_view_corridor(wx, wz, macro_sample.elevation + est_h, real_foot_r)
             {
                 grid.push(inactive_candidate(gx, gz));
                 continue;
@@ -1504,7 +1557,7 @@ fn sample_mineral_outcrops_with_exclusions(
                 yaw_rad,
                 scale,
                 embed_t,
-                entry_id,
+                entry_id: Cow::Borrowed(entry_id),
                 macro_sample,
                 state: MisState::Active,
             });
@@ -1564,14 +1617,22 @@ fn sample_mineral_outcrops_with_exclusions(
             };
             let placed_y_q = hit.y_q.saturating_sub(embed_q);
             let placed_y = placed_y_q.to_meters();
-            let top_y = placed_y + 1.6 * f64::from(cand.scale);
+            let est_h = asset_metrics.silhouette_height_m(&cand.entry_id, cand.scale);
+            let real_foot_r = asset_metrics.real_footprint_radius_m(&cand.entry_id, cand.scale);
+            let real_clear_r = asset_metrics.real_clearance_radius_m(&cand.entry_id, cand.scale);
+            let street_pad = if asset_metrics.is_street_scatter_safe(&cand.entry_id) {
+                real_clear_r
+            } else {
+                real_clear_r + 3.0
+            };
+            let top_y = placed_y + est_h;
 
             if query.is_protected(cand.wx, hit.y_m(), cand.wz)
                 || query.is_protected(cand.wx, top_y, cand.wz)
-                || ctx.intrudes_protected_volume(cand.wx, cand.wz, placed_y, top_y, 0.9)
-                || ctx.intrudes_parcel(cand.wx, cand.wz, 0.6)
-                || ctx.intrudes_street(cand.wx, cand.wz, placed_y, top_y, 0.7)
-                || ctx.violates_view_corridor(cand.wx, cand.wz, top_y, 0.9)
+                || ctx.intrudes_protected_volume(cand.wx, cand.wz, placed_y, top_y, real_clear_r)
+                || ctx.intrudes_parcel(cand.wx, cand.wz, real_clear_r)
+                || ctx.intrudes_street(cand.wx, cand.wz, placed_y, top_y, street_pad)
+                || ctx.violates_view_corridor(cand.wx, cand.wz, top_y, real_foot_r)
             {
                 continue;
             }
@@ -1601,7 +1662,7 @@ fn sample_mineral_outcrops_with_exclusions(
 /// - Every cell inside the unpadded tile core has an identical `Accepted/Rejected` outcome
 ///   regardless of tile partitioning or negative coordinate boundaries.
 fn run_synchronous_mis(
-    grid: &mut [PoissonCandidate],
+    grid: &mut [PoissonCandidate<'_>],
     grid_w: usize,
     grid_h: usize,
     search_cells: i64,
@@ -1691,12 +1752,12 @@ fn run_synchronous_mis(
 }
 
 #[inline]
-fn candidate_beats(a: &PoissonCandidate, b: &PoissonCandidate) -> bool {
+fn candidate_beats(a: &PoissonCandidate<'_>, b: &PoissonCandidate<'_>) -> bool {
     (a.priority, a.gx, a.gz) > (b.priority, b.gx, b.gz)
 }
 
 #[inline]
-fn inactive_candidate(gx: i64, gz: i64) -> PoissonCandidate {
+fn inactive_candidate<'a>(gx: i64, gz: i64) -> PoissonCandidate<'a> {
     PoissonCandidate {
         gx,
         gz,
@@ -1709,7 +1770,7 @@ fn inactive_candidate(gx: i64, gz: i64) -> PoissonCandidate {
         yaw_rad: 0.0,
         scale: 1.0,
         embed_t: 0.0,
-        entry_id: "",
+        entry_id: Cow::Borrowed(""),
         macro_sample: MacroSample::default(),
         state: MisState::Inactive,
     }
@@ -1888,31 +1949,190 @@ fn compute_macro_spawn_probability(
             if elev <= 0.6 || elev >= 138.0 || slope_deg > 32.0 || est_soil < 0.14 {
                 return 0.0;
             }
-            let f_slope = 1.0 - smoothstep_f64(18.0, 32.0, slope_deg);
-            let f_soil = smoothstep_f64(0.14, 0.40, est_soil);
-            // Wildflowers bloom brightest in sunny glades, meadow clearings, and forest edges.
-            let sunlight = 1.0 - 0.55 * grove_s;
-            let meadow_boost = zone_opt
+            let is_garden = zone_opt.is_some_and(is_garden_zone);
+            let cap_pct = zone_opt
                 .map(|z| {
-                    if z.biome.contains("meadow") || z.biome.contains("flower") {
-                        1.45
+                    if is_garden {
+                        f64::from(z.flower_cap_pct.clamp(0.0, 100.0))
                     } else {
-                        0.85
+                        f64::from(z.flower_cap_pct.clamp(0.0, V06_MAX_WILD_FLOWER_CAP_PCT))
                     }
                 })
-                .unwrap_or(1.0);
-            (0.24 * sunlight * meadow_boost * f_soil * f_slope * (0.55 + 0.45 * edge_n) * total_scale)
-                .clamp(0.0, 0.82)
+                .unwrap_or(f64::from(V06_MAX_WILD_FLOWER_CAP_PCT));
+            if cap_pct <= 0.0 {
+                return 0.0;
+            }
+            let f_slope = 1.0 - smoothstep_f64(18.0, 32.0, slope_deg);
+            let f_soil = smoothstep_f64(0.14, 0.40, est_soil);
+            // Wildflowers form restrained edge patches (<= 3% natural slope cover; gardens exempted).
+            let sunlight = 1.0 - 0.55 * grove_s;
+            let patch = smoothstep_f64(0.55, 0.88, edge_n);
+            let cap_scale = if is_garden {
+                (cap_pct / 3.0).clamp(0.0, 6.0)
+            } else {
+                (cap_pct / 3.0).clamp(0.0, 1.0)
+            };
+            let base = if is_garden {
+                0.18 * cap_scale * (0.45 + 0.55 * edge_n)
+            } else {
+                0.048 * cap_scale * (0.18 + 0.82 * patch)
+            };
+            (base * sunlight * f_soil * f_slope * total_scale).clamp(0.0, 0.78)
         }
     }
 }
 
-fn select_species_entry_id(
+#[inline]
+fn is_garden_zone(zone: &HabitatZoneSpec) -> bool {
+    let b = zone.biome.to_ascii_lowercase();
+    b.contains("garden") || b.contains("courtyard") || b.contains("orchard")
+}
+
+fn resolve_real_aabb_clearances(
+    layer: HabitatLayer,
+    entry_id: &str,
+    scale: f32,
+    params: &LayerPoissonParams,
+    asset_metrics: &HabitatAssetMetricsCatalog,
+) -> (f64, f64, f64, f64) {
+    let foot_r = asset_metrics.real_footprint_radius_m(entry_id, scale);
+    let clear_r = asset_metrics.real_clearance_radius_m(entry_id, scale);
+    let trunk_r = asset_metrics.effective_trunk_radius_m(entry_id, scale);
+    match layer {
+        HabitatLayer::CanopyTree => {
+            let prot_r = params.protected_footprint_r.max(trunk_r + 0.5);
+            let parcel_m = params.parcel_margin_m.max(trunk_r + 0.55);
+            let street_m = params.street_margin_m.max(trunk_r + 0.75);
+            let corr_pad = corridor_horizontal_pad(layer, entry_id, scale).max(foot_r);
+            (prot_r, parcel_m, street_m, corr_pad)
+        }
+        HabitatLayer::Sapling => {
+            let prot_r = params.protected_footprint_r.max(trunk_r + 0.35);
+            let parcel_m = params.parcel_margin_m.max(trunk_r + 0.30);
+            let street_m = params.street_margin_m.max(trunk_r + 0.45);
+            let corr_pad = corridor_horizontal_pad(layer, entry_id, scale);
+            (prot_r, parcel_m, street_m, corr_pad)
+        }
+        HabitatLayer::Boulder => {
+            let prot_r = params.protected_footprint_r.max(clear_r);
+            let parcel_m = params.parcel_margin_m.max(clear_r);
+            let street_m = if asset_metrics.is_street_scatter_safe(entry_id) {
+                params.street_margin_m.max(clear_r)
+            } else {
+                params.street_margin_m.max(clear_r + 3.0)
+            };
+            let corr_pad = corridor_horizontal_pad(layer, entry_id, scale).max(foot_r);
+            (prot_r, parcel_m, street_m, corr_pad)
+        }
+        HabitatLayer::Shrub => {
+            let prot_r = params.protected_footprint_r.max(foot_r);
+            let parcel_m = params.parcel_margin_m.max(foot_r * 0.5);
+            let street_m = params.street_margin_m.max(foot_r);
+            let corr_pad = corridor_horizontal_pad(layer, entry_id, scale).max(foot_r);
+            (prot_r, parcel_m, street_m, corr_pad)
+        }
+        HabitatLayer::GrassClump | HabitatLayer::Wildflower => {
+            let prot_r = params.protected_footprint_r.max(foot_r * 0.35);
+            let parcel_m = params.parcel_margin_m;
+            let street_m = params.street_margin_m.max(foot_r * 0.35);
+            let corr_pad = corridor_horizontal_pad(layer, entry_id, scale);
+            (prot_r, parcel_m, street_m, corr_pad)
+        }
+    }
+}
+
+fn select_species_entry_id<'a>(
     layer: HabitatLayer,
     macro_sample: &MacroSample,
-    zone_opt: Option<&HabitatZoneSpec>,
+    zone_opt: Option<&'a HabitatZoneSpec>,
     species_hash: u64,
-) -> &'static str {
+    asset_metrics: &HabitatAssetMetricsCatalog,
+    scale: f32,
+) -> Option<Cow<'a, str>> {
+    // 1. Honor authored v0.5/v0.6 HabitatZoneSpec pools strictly when provided.
+    if let Some(zone) = zone_opt {
+        let season = zone.season_id.as_deref();
+        let garden = is_garden_zone(zone);
+        match layer {
+            HabitatLayer::CanopyTree | HabitatLayer::Sapling if !zone.species_pool.is_empty() => {
+                let valid: Vec<&str> = zone
+                    .species_pool
+                    .iter()
+                    .map(String::as_str)
+                    .filter(|id| {
+                        asset_metrics.is_altitude_compatible(id, macro_sample.elevation)
+                            && season.map_or(true, |s| asset_metrics.is_season_compatible(id, s))
+                    })
+                    .collect();
+                if valid.is_empty() {
+                    return None;
+                }
+                let dom_opt = zone
+                    .effective_dominant_species()
+                    .filter(|d| valid.contains(d))
+                    .or_else(|| valid.first().copied());
+                let dom = dom_opt?;
+                let secondaries: Vec<&str> =
+                    valid.iter().copied().filter(|&id| id != dom).collect();
+                if secondaries.is_empty() {
+                    return Some(Cow::Borrowed(dom));
+                }
+                let share = f64::from(zone.dominant_share_01.clamp(0.70, 0.85));
+                let roll = u64_to_unit_f64(splitmix64_mix(species_hash ^ 0x9E37_79B9));
+                if roll < share {
+                    return Some(Cow::Borrowed(dom));
+                }
+                return Some(Cow::Borrowed(
+                    secondaries[(species_hash as usize) % secondaries.len()],
+                ));
+            }
+            HabitatLayer::Shrub if !zone.understory_pool.is_empty() => {
+                let valid: Vec<&str> = zone
+                    .understory_pool
+                    .iter()
+                    .map(String::as_str)
+                    .filter(|id| {
+                        (garden || !asset_metrics.is_high_saturation_flower(id))
+                            && season.map_or(true, |s| asset_metrics.is_season_compatible(id, s))
+                    })
+                    .collect();
+                if !valid.is_empty() {
+                    return Some(Cow::Borrowed(valid[(species_hash as usize) % valid.len()]));
+                }
+            }
+            HabitatLayer::GrassClump if !zone.groundcover_pool.is_empty() => {
+                let valid: Vec<&str> = zone
+                    .groundcover_pool
+                    .iter()
+                    .map(String::as_str)
+                    .filter(|id| {
+                        (garden || !asset_metrics.is_high_saturation_flower(id))
+                            && (macro_sample.wetness >= 0.50 || !asset_metrics.is_riparian_species(id))
+                            && season.map_or(true, |s| asset_metrics.is_season_compatible(id, s))
+                    })
+                    .collect();
+                if !valid.is_empty() {
+                    return Some(Cow::Borrowed(valid[(species_hash as usize) % valid.len()]));
+                }
+            }
+            HabitatLayer::Boulder if !zone.boulder_pool.is_empty() => {
+                // Strictly reject > 3.0 m giant outcrops even if listed in zone.boulder_pool!
+                let valid: Vec<&str> = zone
+                    .boulder_pool
+                    .iter()
+                    .map(String::as_str)
+                    .filter(|id| asset_metrics.is_allowed_ordinary_boulder(id, scale))
+                    .collect();
+                if valid.is_empty() {
+                    return None;
+                }
+                return Some(Cow::Borrowed(valid[(species_hash as usize) % valid.len()]));
+            }
+            _ => {}
+        }
+    }
+
+    // 2. Fallback cohesive biome pools (when zone omits explicit pools or in default wilds).
     let biome_str = zone_opt.map(|z| z.biome.as_str()).unwrap_or("");
     let pool: &[&str] = match layer {
         HabitatLayer::CanopyTree | HabitatLayer::Sapling => {
@@ -1972,10 +2192,21 @@ fn select_species_entry_id(
             }
         }
     };
-    pool[(species_hash as usize) % pool.len()]
+    if matches!(layer, HabitatLayer::CanopyTree | HabitatLayer::Sapling) && pool.len() > 1 {
+        let share = zone_opt
+            .map(|z| f64::from(z.dominant_share_01.clamp(0.70, 0.85)))
+            .unwrap_or(0.75);
+        let roll = u64_to_unit_f64(splitmix64_mix(species_hash ^ 0x9E37_79B9));
+        if roll < share {
+            return Some(Cow::Borrowed(pool[0]));
+        }
+        let sec_idx = 1 + ((species_hash as usize) % (pool.len() - 1));
+        return Some(Cow::Borrowed(pool[sec_idx]));
+    }
+    Some(Cow::Borrowed(pool[(species_hash as usize) % pool.len()]))
 }
 
-fn query_authoritative_support(
+pub(crate) fn query_authoritative_support(
     query: &dyn SurfaceQuery,
     x: f64,
     z: f64,
@@ -2006,7 +2237,7 @@ fn query_authoritative_support(
     query.support_below(x, macro_elev_m + 32.0, z, 64.0, required_clearance_m)
 }
 
-fn is_valid_habitat_surface(layer: HabitatLayer, hit: &SurfaceHit) -> bool {
+pub(crate) fn is_valid_habitat_surface(layer: HabitatLayer, hit: &SurfaceHit) -> bool {
     if !hit.is_walkable() || hit.is_protected() {
         return false;
     }
@@ -2047,7 +2278,7 @@ fn is_valid_habitat_surface(layer: HabitatLayer, hit: &SurfaceHit) -> bool {
     }
 }
 
-fn compute_effective_ground_slope_rad(
+pub(crate) fn compute_effective_ground_slope_rad(
     query: &dyn SurfaceQuery,
     x: f64,
     z: f64,
@@ -2095,7 +2326,7 @@ fn compute_effective_ground_slope_rad(
     slope_rad.max(local_grad_rad)
 }
 
-fn estimate_soil_depth_m(
+pub(crate) fn estimate_soil_depth_m(
     macro_sample: &MacroSample,
     surface_material: ReliefMaterialId,
     slope_rad: f32,
@@ -2127,7 +2358,7 @@ fn estimate_soil_depth_m(
     (base_from_mat * (0.20 + 0.80 * slope_retention) * cliff_retention).clamp(0.0, 1.5)
 }
 
-fn passes_grounded_ecology_filter(
+pub(crate) fn passes_grounded_ecology_filter(
     layer: HabitatLayer,
     ground_y_m: f64,
     material: ReliefMaterialId,
@@ -2223,7 +2454,7 @@ fn passes_grounded_ecology_filter(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn compute_root_embedment_m(
+pub(crate) fn compute_root_embedment_m(
     layer: HabitatLayer,
     query: &dyn SurfaceQuery,
     x: f64,
@@ -2280,7 +2511,7 @@ fn compute_root_embedment_m(
     Some(embed.clamp(min_embed_m, max_embed_m))
 }
 
-fn resolve_stable_span_id(query: &dyn SurfaceQuery, x_q: Q, z_q: Q, hit: &SurfaceHit) -> u64 {
+pub(crate) fn resolve_stable_span_id(query: &dyn SurfaceQuery, x_q: Q, z_q: Q, hit: &SurfaceHit) -> u64 {
     let cell_q = Q(Q_PER_METER);
     let cell_x = world_q_to_cell(x_q, cell_q).unwrap_or(0);
     let cell_z = world_q_to_cell(z_q, cell_q).unwrap_or(0);
@@ -2305,17 +2536,20 @@ fn resolve_stable_span_id(query: &dyn SurfaceQuery, x_q: Q, z_q: Q, hit: &Surfac
 
 #[inline]
 fn corridor_horizontal_pad(layer: HabitatLayer, entry_id: &str, scale: f32) -> f64 {
+    let metrics = HabitatAssetMetricsCatalog::embedded_v06();
     match layer {
-        HabitatLayer::CanopyTree => crown_radius_m(entry_id, scale),
+        HabitatLayer::CanopyTree => {
+            crown_radius_m(entry_id, scale).max(metrics.real_footprint_radius_m(entry_id, scale))
+        }
         HabitatLayer::Sapling => crown_radius_m(entry_id, scale) * 0.65,
-        HabitatLayer::Boulder => 0.75 * f64::from(scale.max(0.1)),
-        HabitatLayer::Shrub => 0.45 * f64::from(scale.max(0.1)),
+        HabitatLayer::Boulder => metrics.real_footprint_radius_m(entry_id, scale),
+        HabitatLayer::Shrub => metrics.real_footprint_radius_m(entry_id, scale),
         HabitatLayer::GrassClump | HabitatLayer::Wildflower => 0.15,
     }
 }
 
 #[inline]
-fn macro_slope_rad(sample: &MacroSample) -> f32 {
+pub(crate) fn macro_slope_rad(sample: &MacroSample) -> f32 {
     let s = sample.slope_2m.max(sample.slope_6m).max(0.0);
     s.atan()
 }
@@ -2324,7 +2558,7 @@ fn macro_slope_rad(sample: &MacroSample) -> f32 {
 // Sightline Corridor Geometry & Pure Math Helpers
 // ---------------------------------------------------------------------------
 
-fn resolve_corridor_target_xyz(corr: &ViewCorridorSpec) -> Option<[f64; 3]> {
+pub(crate) fn resolve_corridor_target_xyz(corr: &ViewCorridorSpec) -> Option<[f64; 3]> {
     if let Some(peak) = corr.target_peak_xyz {
         if peak.iter().all(|v| v.is_finite()) {
             return Some(peak);
@@ -2340,7 +2574,7 @@ fn resolve_corridor_target_xyz(corr: &ViewCorridorSpec) -> Option<[f64; 3]> {
 
 #[allow(clippy::too_many_arguments)]
 #[inline]
-fn eval_resolved_corridor_h_clear(
+pub(crate) fn eval_resolved_corridor_h_clear(
     camera: [f64; 3],
     target_y: f64,
     dir_x: f64,
@@ -2367,7 +2601,7 @@ fn eval_resolved_corridor_h_clear(
     Some(h_clear)
 }
 
-fn polygon_aabb(poly: &[[f64; 2]]) -> Option<[f64; 4]> {
+pub(crate) fn polygon_aabb(poly: &[[f64; 2]]) -> Option<[f64; 4]> {
     let first = *poly.first()?;
     let mut min_x = first[0];
     let mut max_x = first[0];
@@ -2390,7 +2624,7 @@ fn polygon_aabb(poly: &[[f64; 2]]) -> Option<[f64; 4]> {
     Some([min_x, min_z, max_x, max_z])
 }
 
-fn protected_volume_aabb(vol: &ProtectedVolume) -> [f64; 4] {
+pub(crate) fn protected_volume_aabb(vol: &ProtectedVolume) -> [f64; 4] {
     use crate::relief::types::{ProtectedGeometry, TaggedProtectedGeometry};
     match &vol.geometry {
         ProtectedGeometry::BoxBounds(b)
@@ -2427,7 +2661,7 @@ fn aabb_contains_pad(aabb: [f64; 4], x: f64, z: f64, pad: f64) -> bool {
 }
 
 #[inline]
-fn point_to_segment_distance_and_t_2d(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> (f64, f64) {
+pub(crate) fn point_to_segment_distance_and_t_2d(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> (f64, f64) {
     let vx = b[0] - a[0];
     let vz = b[1] - a[1];
     let wx = p[0] - a[0];
@@ -2447,7 +2681,7 @@ fn point_to_segment_distance_and_t_2d(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> 
 // ---------------------------------------------------------------------------
 
 #[inline]
-fn splitmix64_mix(mut z: u64) -> u64 {
+pub(crate) fn splitmix64_mix(mut z: u64) -> u64 {
     z = z.wrapping_add(0x9E37_79B9_7F4A_7C15);
     z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
     z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
@@ -2455,7 +2689,7 @@ fn splitmix64_mix(mut z: u64) -> u64 {
 }
 
 #[inline]
-fn hash_cell(seed: u64, channel_salt: u64, gx: i64, gz: i64, draw_index: u64) -> u64 {
+pub(crate) fn hash_cell(seed: u64, channel_salt: u64, gx: i64, gz: i64, draw_index: u64) -> u64 {
     let mut h = seed ^ channel_salt;
     h = splitmix64_mix(h ^ (gx as u64).wrapping_mul(0x9E37_79B1_85EB_CA87));
     h = splitmix64_mix(h ^ (gz as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F));
@@ -2463,12 +2697,12 @@ fn hash_cell(seed: u64, channel_salt: u64, gx: i64, gz: i64, draw_index: u64) ->
 }
 
 #[inline]
-fn u64_to_unit_f64(bits: u64) -> f64 {
+pub(crate) fn u64_to_unit_f64(bits: u64) -> f64 {
     ((bits >> 11) as f64) * (1.0 / ((1_u64 << 53) as f64))
 }
 
 #[inline]
-fn smoothstep_f64(edge0: f64, edge1: f64, x: f64) -> f64 {
+pub(crate) fn smoothstep_f64(edge0: f64, edge1: f64, x: f64) -> f64 {
     if (edge1 - edge0).abs() <= 1e-12 {
         return if x >= edge1 { 1.0 } else { 0.0 };
     }
@@ -2512,7 +2746,7 @@ fn value_noise_2d(seed: u64, salt: u64, wx: f64, wz: f64, wavelength_m: f64) -> 
 
 /// Clustered mountain grove noise `N(p/38)` in `[0.0, 1.0]` (Section 3.4).
 #[inline]
-fn grove_cluster_noise(seed: u64, wx: f64, wz: f64) -> f64 {
+pub(crate) fn grove_cluster_noise(seed: u64, wx: f64, wz: f64) -> f64 {
     let primary = value_noise_2d(seed, GROVE_NOISE_SALT, wx, wz, 38.0);
     let detail = value_noise_2d(seed, GROVE_NOISE_SALT ^ 0x55AA_33CC, wx, wz, 16.5);
     let blended = 0.72 * primary + 0.28 * detail;
@@ -2521,7 +2755,7 @@ fn grove_cluster_noise(seed: u64, wx: f64, wz: f64) -> f64 {
 
 /// Secondary micro-cluster noise for forest edge shrubs, ferns, wildflowers, and scree pockets.
 #[inline]
-fn edge_cluster_noise(seed: u64, wx: f64, wz: f64) -> f64 {
+pub(crate) fn edge_cluster_noise(seed: u64, wx: f64, wz: f64) -> f64 {
     let raw = value_noise_2d(seed, EDGE_NOISE_SALT, wx, wz, 14.0);
     ((raw - 0.5) * 1.40 + 0.5).clamp(0.0, 1.0)
 }

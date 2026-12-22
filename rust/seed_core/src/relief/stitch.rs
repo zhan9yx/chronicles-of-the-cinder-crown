@@ -50,6 +50,17 @@ impl TileEdge {
         }
     }
 
+    /// Opposite cardinal perimeter edge shared by the adjacent neighbor tile.
+    #[inline]
+    pub const fn opposite(self) -> Self {
+        match self {
+            Self::West => Self::East,
+            Self::East => Self::West,
+            Self::North => Self::South,
+            Self::South => Self::North,
+        }
+    }
+
     /// Axis index (`0` = X, `2` = Z) perpendicular to this edge.
     #[inline]
     const fn border_axis(self) -> usize {
@@ -304,8 +315,10 @@ pub fn stitch_lod_border_with_report(
 
                 for v in &mut tmp {
                     if (v.pos[b_axis] - border_coord).abs() <= BORDER_EPS {
-                        let cell_i = if is_perp_riser {
-                            let boundary_idx = (u_mid / fine_cs).round() as isize;
+                        let u_cells = u_mid / fine_cs;
+                        let on_cell_boundary = (u_cells - u_cells.round()).abs() <= 1e-3;
+                        let cell_i = if is_perp_riser && on_cell_boundary {
+                            let boundary_idx = u_cells.round() as isize;
                             let front_dir = if orig_norm[u_axis] > 0.0 { 0isize } else { -1isize };
                             let back_dir = if orig_norm[u_axis] > 0.0 { -1isize } else { 0isize };
                             let chosen = if v.pos[1] >= y_tri_mid {
@@ -315,8 +328,7 @@ pub fn stitch_lod_border_with_report(
                             };
                             chosen.clamp(0, (fine_n as isize) - 1) as usize
                         } else {
-                            ((u_mid / fine_cs).floor() as isize).clamp(0, (fine_n as isize) - 1)
-                                as usize
+                            (u_cells.floor() as isize).clamp(0, (fine_n as isize) - 1) as usize
                         };
                         let coarse_col = coarse_profile[cell_i];
                         let fine_col = fine_profile[cell_i];
@@ -364,9 +376,10 @@ pub fn stitch_lod_border_with_report(
         }
     }
 
-    // Record vertical wall intervals already present directly on `border_coord` per fine cell
-    // so Step 4 never emits duplicate coplanar border quads.
-    let mut existing_border_walls: Vec<Vec<(f32, f32)>> = vec![Vec::new(); fine_n];
+    // Record vertical wall rectangles `(u_min, u_max, y_min, y_max)` already present directly on
+    // `border_coord` per fine cell so Step 4 never emits duplicate coplanar border quads and never
+    // leaves a partial sub-voxel border gap uncovered.
+    let mut existing_border_walls: Vec<Vec<(f32, f32, f32, f32)>> = vec![Vec::new(); fine_n];
     for t in &out_tris {
         let on_border = t
             .iter()
@@ -384,8 +397,14 @@ pub fn stitch_lod_border_with_report(
         let i0 = ((u_min / fine_cs).floor() as isize).clamp(0, (fine_n as isize) - 1) as usize;
         let i1 = (((u_max - 1e-4) / fine_cs).floor() as isize).clamp(0, (fine_n as isize) - 1)
             as usize;
-        for cell_walls in &mut existing_border_walls[i0..=i1] {
-            cell_walls.push((y_min, y_max));
+        for (ci, cell_walls) in existing_border_walls.iter_mut().enumerate().take(i1 + 1).skip(i0) {
+            let cu0 = (ci as f32) * fine_cs;
+            let cu1 = ((ci + 1) as f32) * fine_cs;
+            let clipped_u0 = u_min.max(cu0);
+            let clipped_u1 = u_max.min(cu1);
+            if clipped_u1 - clipped_u0 > 1e-4 {
+                cell_walls.push((clipped_u0, clipped_u1, y_min, y_max));
+            }
         }
     }
 
@@ -503,18 +522,20 @@ pub fn stitch_lod_border_with_report(
                 continue;
             }
 
-            // Subtract any vertical sub-intervals already emitted on `border_coord` by `mesh_tile`.
-            let uncovered = subtract_intervals_f32((y_lo, y_hi), &existing_border_walls[i]);
-            for (seg_lo, seg_hi) in uncovered {
-                if seg_hi - seg_lo <= 1e-4 {
+            // Subtract any vertical sub-rectangles already emitted on `border_coord` by `mesh_tile`
+            // or `refine_surface` so partial sub-voxel border walls never mask an uncovered crack.
+            let uncovered_rects =
+                subtract_border_rects_f32((u0, u1, y_lo, y_hi), &existing_border_walls[i]);
+            for (ru0, ru1, seg_lo, seg_hi) in uncovered_rects {
+                if ru1 - ru0 <= 1e-4 || seg_hi - seg_lo <= 1e-4 {
                     continue;
                 }
                 append_border_skirt_strip(
                     &mut out_tris,
                     side,
                     border_coord,
-                    u0,
-                    u1,
+                    ru0,
+                    ru1,
                     seg_lo,
                     seg_hi,
                     exp.material,
@@ -994,6 +1015,624 @@ fn build_oriented_triangle(
         custom1: c1,
     };
     Some([mk(p0), mk(p1), mk(p2)])
+}
+
+/// Diagnostic summary for `WP-060-K` refined cross-tile / cross-LOD border stitching.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct RefinedStitchReport {
+    /// Underlying cross-LOD clamping, split, and skirt report (zeroed on same-LOD seams).
+    pub lod_report: StitchReport,
+    /// Number of conforming border-edge triangle splits inserted to eliminate cross-tile T-junctions
+    /// between `0.125-0.25 m` refined meshes and coarser/unrefined neighbor tiles.
+    pub t_junction_splits: usize,
+    /// Number of neighbor border vertices evaluated along the shared perimeter seam.
+    pub neighbor_border_vertices: usize,
+}
+
+/// Independent seam-integrity audit produced by [`audit_tile_seam_cracks`].
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct SeamAuditReport {
+    /// Unsealed vertical height cracks between adjacent tile borders (must be `0`).
+    pub vertical_crack_count: usize,
+    /// Cross-tile T-junctions where a vertex on one tile's border lies strictly inside a border
+    /// edge of the adjacent tile without a matching vertex (must be `0` after pair stitching).
+    pub t_junction_count: usize,
+    /// Maximum vertical seam mismatch in meters among unsealed gaps.
+    pub max_unsealed_gap_m: f32,
+    /// Degenerate border triangles detected across both tiles (must be `0`).
+    pub degenerate_border_triangles: usize,
+    /// Non-finite vertex coordinates detected across both tiles (must be `0`).
+    pub non_finite_vertices: usize,
+}
+
+/// Stitch `target` along `side` against an adjacent neighbor tile (`neighbor_columns`, and
+/// optionally its rendered `neighbor_packet`), supporting BOTH cross-LOD seams (`0.125/0.25/0.5 m`
+/// <-> `1/2/4 m`) AND same-LOD mixed-refinement seams (`0.125 m` <-> `0.25 m` / `0.5 m` / `1 m`).
+///
+/// Guarantees zero mutation of `target.collider_tris`, zero degenerate triangles, valid Godot CW
+/// front-face winding, and a re-sealed SHA-256 digest.
+pub fn stitch_refined_border(
+    target: &mut MeshPacket,
+    target_columns: &ColumnTile,
+    neighbor_packet: Option<&MeshPacket>,
+    neighbor_columns: &ColumnTile,
+    side: TileEdge,
+) -> RefinedStitchReport {
+    let mut report = RefinedStitchReport::default();
+    if target.indices.is_empty() || target_columns.tile_cells == 0 || neighbor_columns.tile_cells == 0
+    {
+        return report;
+    }
+
+    // Step 1: If neighbor has strictly coarser column cell resolution, run full multi-span LOD
+    // border clamping, step-fork closure, and visual-only skirt sealing.
+    if neighbor_columns.cell_size_m > target_columns.cell_size_m + 1e-5 {
+        report.lod_report =
+            stitch_lod_border_with_report(target, target_columns, neighbor_columns, side);
+    }
+
+    // Step 2: Conforming cross-tile T-junction elimination against `neighbor_packet`'s border
+    // vertices (handles `0.125 m <-> 0.25 m`, `0.125 m <-> 0.5 m`, and `0.5 m <-> 1.0 m` seamlessly).
+    if let Some(nbr_pkt) = neighbor_packet {
+        let nbr_pts =
+            collect_neighbor_border_uy(target_columns, nbr_pkt, neighbor_columns, side);
+        report.neighbor_border_vertices = nbr_pts.len();
+        if !nbr_pts.is_empty() {
+            let span = (target_columns.tile_cells as f32) * target_columns.cell_size_m;
+            let splits = insert_conforming_border_splits(target, side, span, &nbr_pts);
+            report.t_junction_splits = splits;
+            if splits > 0 {
+                target.seal();
+            }
+        }
+    }
+
+    report
+}
+
+/// Mutually stitch a pair of adjacent tiles (`pkt_a` on `edge_a` meeting `pkt_b` on
+/// `edge_a.opposite()`) so BOTH sides share exact conforming border vertices with `0` vertical
+/// cracks and `0` cross-tile T-junctions.
+pub fn stitch_refined_tile_pair(
+    pkt_a: &mut MeshPacket,
+    cols_a: &ColumnTile,
+    pkt_b: &mut MeshPacket,
+    cols_b: &ColumnTile,
+    edge_a: TileEdge,
+) -> (RefinedStitchReport, RefinedStitchReport) {
+    let edge_b = edge_a.opposite();
+    let mut rep_a = RefinedStitchReport::default();
+    let mut rep_b = RefinedStitchReport::default();
+
+    // First run LOD clamping/skirts on whichever side is strictly finer.
+    if cols_b.cell_size_m > cols_a.cell_size_m + 1e-5 {
+        rep_a.lod_report = stitch_lod_border_with_report(pkt_a, cols_a, cols_b, edge_a);
+    } else if cols_a.cell_size_m > cols_b.cell_size_m + 1e-5 {
+        rep_b.lod_report = stitch_lod_border_with_report(pkt_b, cols_b, cols_a, edge_b);
+    }
+
+    // Then exchange exact border vertices symmetrically so neither side retains any T-junction.
+    let pts_from_b = collect_neighbor_border_uy(cols_a, pkt_b, cols_b, edge_a);
+    let pts_from_a = collect_neighbor_border_uy(cols_b, pkt_a, cols_a, edge_b);
+
+    let span_a = (cols_a.tile_cells as f32) * cols_a.cell_size_m;
+    let span_b = (cols_b.tile_cells as f32) * cols_b.cell_size_m;
+
+    rep_a.neighbor_border_vertices = pts_from_b.len();
+    rep_b.neighbor_border_vertices = pts_from_a.len();
+
+    if !pts_from_b.is_empty() {
+        rep_a.t_junction_splits =
+            insert_conforming_border_splits(pkt_a, edge_a, span_a, &pts_from_b);
+        if rep_a.t_junction_splits > 0 {
+            pkt_a.seal();
+        }
+    }
+    if !pts_from_a.is_empty() {
+        rep_b.t_junction_splits =
+            insert_conforming_border_splits(pkt_b, edge_b, span_b, &pts_from_a);
+        if rep_b.t_junction_splits > 0 {
+            pkt_b.seal();
+        }
+    }
+
+    // Also run one self-border conforming pass after cross-tile vertex exchange so any newly
+    // emitted skirt strips and neighboring border-band triangles share exact border vertices.
+    let self_pts_a = collect_neighbor_border_uy(cols_a, pkt_a, cols_a, edge_b);
+    if !self_pts_a.is_empty() {
+        let extra = insert_conforming_border_splits(pkt_a, edge_a, span_a, &self_pts_a);
+        rep_a.t_junction_splits += extra;
+        if extra > 0 {
+            pkt_a.seal();
+        }
+    }
+    let self_pts_b = collect_neighbor_border_uy(cols_b, pkt_b, cols_b, edge_a);
+    if !self_pts_b.is_empty() {
+        let extra = insert_conforming_border_splits(pkt_b, edge_b, span_b, &self_pts_b);
+        rep_b.t_junction_splits += extra;
+        if extra > 0 {
+            pkt_b.seal();
+        }
+    }
+
+    (rep_a, rep_b)
+}
+
+/// Independently audit the shared border seam between two adjacent tiles for vertical cracks,
+/// cross-tile T-junctions, degenerate triangles, and non-finite coordinates.
+pub fn audit_tile_seam_cracks(
+    pkt_a: &MeshPacket,
+    cols_a: &ColumnTile,
+    pkt_b: &MeshPacket,
+    cols_b: &ColumnTile,
+    edge_a: TileEdge,
+) -> SeamAuditReport {
+    let mut audit = SeamAuditReport::default();
+    let edge_b = edge_a.opposite();
+
+    for pkt in [pkt_a, pkt_b] {
+        for p in &pkt.positions {
+            if !p.iter().all(|c| c.is_finite()) {
+                audit.non_finite_vertices += 1;
+            }
+        }
+        for tri in pkt.indices.chunks_exact(3) {
+            let p0 = pkt.positions[tri[0] as usize];
+            let p1 = pkt.positions[tri[1] as usize];
+            let p2 = pkt.positions[tri[2] as usize];
+            if compute_cw_geometric_normal(p0, p1, p2).is_none() {
+                audit.degenerate_border_triangles += 1;
+            }
+        }
+    }
+
+    let span_a = (cols_a.tile_cells as f32) * cols_a.cell_size_m;
+    let span_b = (cols_b.tile_cells as f32) * cols_b.cell_size_m;
+
+    // 1. Check cross-tile T-junctions in both directions.
+    let pts_b_in_a = collect_neighbor_border_uy(cols_a, pkt_b, cols_b, edge_a);
+    let pts_a_in_b = collect_neighbor_border_uy(cols_b, pkt_a, cols_a, edge_b);
+    audit.t_junction_count += count_border_t_junctions(pkt_a, edge_a, span_a, &pts_b_in_a);
+    audit.t_junction_count += count_border_t_junctions(pkt_b, edge_b, span_b, &pts_a_in_b);
+
+    // 2. Check vertical height sealing along the shared seam at dense `min_cs / 2` samples.
+    let sample_step = cols_a.cell_size_m.min(cols_b.cell_size_m).min(0.25) * 0.5;
+    let sample_step = sample_step.max(0.0625);
+    let samples = ((span_a / sample_step).floor() as usize).max(1);
+    let b_axis = edge_a.border_axis();
+    let u_axis = edge_a.edge_axis();
+    let border_a = edge_a.border_coord(span_a);
+    let border_b = edge_b.border_coord(span_b);
+    let inward_a = edge_a.inward_sign() * 1e-3;
+    let inward_b = edge_b.inward_sign() * 1e-3;
+
+    let walls_a = collect_border_wall_rects(pkt_a, b_axis, u_axis, border_a);
+    let walls_b = collect_border_wall_rects(pkt_b, b_axis, u_axis, border_b);
+
+    let (ax0, az0) = cols_a.origin_q().unwrap_or((Q::ZERO, Q::ZERO));
+    let (bx0, bz0) = cols_b.origin_q().unwrap_or((Q::ZERO, Q::ZERO));
+    let u_shift = match edge_a {
+        TileEdge::West | TileEdge::East => (az0.to_meters() - bz0.to_meters()) as f32,
+        TileEdge::North | TileEdge::South => (ax0.to_meters() - bx0.to_meters()) as f32,
+    };
+
+    for s in 0..samples {
+        let u_a = (s as f32 + 0.5) * sample_step;
+        if u_a <= 1e-3 || u_a >= span_a - 1e-3 {
+            continue;
+        }
+        let u_b = u_a + u_shift;
+        if u_b <= 1e-3 || u_b >= span_b - 1e-3 {
+            continue;
+        }
+
+        let tops_a = raycast_seam_tops(pkt_a, b_axis, u_axis, border_a + inward_a, u_a);
+        let tops_b = raycast_seam_tops(pkt_b, b_axis, u_axis, border_b + inward_b, u_b);
+
+        for &ya in &tops_a {
+            let nearest_b = tops_b
+                .iter()
+                .copied()
+                .min_by(|x, y| (x - ya).abs().total_cmp(&(y - ya).abs()));
+            if let Some(yb) = nearest_b {
+                let gap = (ya - yb).abs();
+                if gap <= 1e-2 {
+                    continue;
+                }
+                let (lo, hi) = (ya.min(yb), ya.max(yb));
+                let sealed = if ya > yb {
+                    interval_covered_by_walls(u_a, lo, hi, &walls_a)
+                } else {
+                    interval_covered_by_walls(u_b, lo, hi, &walls_b)
+                };
+                if !sealed {
+                    audit.vertical_crack_count += 1;
+                    audit.max_unsealed_gap_m = audit.max_unsealed_gap_m.max(gap);
+                }
+            }
+        }
+    }
+
+    audit
+}
+
+/// Subtract already-covered `(u0, u1, y0, y1)` rectangles on `border_coord` from target `(tu0, tu1, ty0, ty1)`.
+fn subtract_border_rects_f32(
+    target: (f32, f32, f32, f32),
+    cuts: &[(f32, f32, f32, f32)],
+) -> Vec<(f32, f32, f32, f32)> {
+    let (tu0, tu1, ty0, ty1) = target;
+    if cuts.is_empty() {
+        return vec![target];
+    }
+
+    // Collect distinct sorted U breakpoints within `[tu0, tu1]`.
+    let mut u_breaks = vec![tu0, tu1];
+    for &(cu0, cu1, _, _) in cuts {
+        if cu0 > tu0 + 1e-4 && cu0 < tu1 - 1e-4 {
+            u_breaks.push(cu0);
+        }
+        if cu1 > tu0 + 1e-4 && cu1 < tu1 - 1e-4 {
+            u_breaks.push(cu1);
+        }
+    }
+    u_breaks.sort_by(|a, b| a.total_cmp(b));
+    u_breaks.dedup_by(|a, b| (*a - *b).abs() <= 1e-4);
+
+    let mut out = Vec::new();
+    for seg in u_breaks.windows(2) {
+        let su0 = seg[0];
+        let su1 = seg[1];
+        if su1 - su0 <= 1e-4 {
+            continue;
+        }
+        let u_mid = 0.5 * (su0 + su1);
+        let y_cuts: Vec<(f32, f32)> = cuts
+            .iter()
+            .filter(|&&(cu0, cu1, _, _)| u_mid >= cu0 - 1e-4 && u_mid <= cu1 + 1e-4)
+            .map(|&(_, _, cy0, cy1)| (cy0, cy1))
+            .collect();
+        for (ry0, ry1) in subtract_intervals_f32((ty0, ty1), &y_cuts) {
+            if ry1 - ry0 > 1e-4 {
+                out.push((su0, su1, ry0, ry1));
+            }
+        }
+    }
+    out
+}
+
+/// Collect unique `(u_target_local, y)` vertices lying on `neighbor`'s mating border plane
+/// `side.opposite()`, mapped into `target_columns`'s local `u` coordinate space.
+fn collect_neighbor_border_uy(
+    target_columns: &ColumnTile,
+    neighbor_packet: &MeshPacket,
+    neighbor_columns: &ColumnTile,
+    side: TileEdge,
+) -> Vec<[f32; 2]> {
+    let opp = side.opposite();
+    let b_axis = opp.border_axis();
+    let u_axis = opp.edge_axis();
+    let nbr_span = (neighbor_columns.tile_cells as f32) * neighbor_columns.cell_size_m;
+    let nbr_border = opp.border_coord(nbr_span);
+    let tgt_span = (target_columns.tile_cells as f32) * target_columns.cell_size_m;
+
+    let (tx0, tz0) = target_columns.origin_q().unwrap_or((Q::ZERO, Q::ZERO));
+    let (nx0, nz0) = neighbor_columns.origin_q().unwrap_or((Q::ZERO, Q::ZERO));
+    let u_offset = match side {
+        TileEdge::West | TileEdge::East => (nz0.to_meters() - tz0.to_meters()) as f32,
+        TileEdge::North | TileEdge::South => (nx0.to_meters() - tx0.to_meters()) as f32,
+    };
+
+    let mut unique: std::collections::BTreeMap<(i64, i64), [f32; 2]> =
+        std::collections::BTreeMap::new();
+    for p in &neighbor_packet.positions {
+        if (p[b_axis] - nbr_border).abs() <= BORDER_EPS {
+            let u_tgt = p[u_axis] + u_offset;
+            if u_tgt >= -BORDER_EPS && u_tgt <= tgt_span + BORDER_EPS {
+                let key = (
+                    (f64::from(u_tgt) * 10_000.0).round() as i64,
+                    (f64::from(p[1]) * 10_000.0).round() as i64,
+                );
+                unique.entry(key).or_insert([u_tgt, p[1]]);
+            }
+        }
+    }
+    unique.into_values().collect()
+}
+
+/// Insert exact conforming splits on border-plane edges of `target` wherever a neighbor vertex
+/// `(u, y)` lies strictly inside a border edge. Preserves `collider_tris`, normals, and CW winding.
+fn insert_conforming_border_splits(
+    target: &mut MeshPacket,
+    side: TileEdge,
+    tile_span: f32,
+    nbr_uy: &[[f32; 2]],
+) -> usize {
+    let b_axis = side.border_axis();
+    let u_axis = side.edge_axis();
+    let border_coord = side.border_coord(tile_span);
+
+    let mut tris: Vec<[FullVertex; 3]> = Vec::with_capacity(target.indices.len() / 3 + nbr_uy.len());
+    for tri_idx in target.indices.chunks_exact(3) {
+        tris.push([
+            FullVertex::from_packet(target, tri_idx[0] as usize),
+            FullVertex::from_packet(target, tri_idx[1] as usize),
+            FullVertex::from_packet(target, tri_idx[2] as usize),
+        ]);
+    }
+
+    let mut total_splits = 0usize;
+    let mut edge_hits: Vec<(f32, [f32; 2])> = Vec::new();
+    for _pass in 0..16 {
+        let mut splits_pass = 0usize;
+        let mut next_tris = Vec::with_capacity(tris.len() + 64);
+
+        for tri in tris {
+            let mut chosen_edge: Option<(usize, Vec<(f32, [f32; 2])>)> = None;
+            for edge_i in 0..3 {
+                let va = tri[edge_i];
+                let vb = tri[(edge_i + 1) % 3];
+                if (va.pos[b_axis] - border_coord).abs() > BORDER_EPS
+                    || (vb.pos[b_axis] - border_coord).abs() > BORDER_EPS
+                {
+                    continue;
+                }
+                let a2 = [va.pos[u_axis], va.pos[1]];
+                let b2 = [vb.pos[u_axis], vb.pos[1]];
+                edge_hits.clear();
+                for &pt in nbr_uy {
+                    if let Some(t) = point_on_segment_2d(pt, a2, b2, 2e-4) {
+                        edge_hits.push((t, pt));
+                    }
+                }
+                if !edge_hits.is_empty() {
+                    edge_hits.sort_by(|x, y| x.0.total_cmp(&y.0));
+                    edge_hits.dedup_by(|x, y| (x.0 - y.0).abs() <= 1e-4);
+                    let take = match &chosen_edge {
+                        None => true,
+                        Some((_, prev)) => edge_hits.len() > prev.len(),
+                    };
+                    if take {
+                        chosen_edge = Some((edge_i, edge_hits.clone()));
+                    }
+                }
+            }
+
+            if let Some((e, pts)) = chosen_edge {
+                let i0 = e;
+                let i1 = (e + 1) % 3;
+                let i2 = (e + 2) % 3;
+                let mut chain: Vec<FullVertex> = Vec::with_capacity(pts.len() + 2);
+                chain.push(tri[i0]);
+                for (t, exact_uy) in pts {
+                    let mut mid = FullVertex::lerp(tri[i0], tri[i1], t);
+                    mid.pos[b_axis] = border_coord;
+                    mid.pos[u_axis] = exact_uy[0];
+                    mid.pos[1] = exact_uy[1];
+                    // Preserve exact flat face normal of the parent triangle.
+                    mid.norm = tri[i0].norm;
+                    // Only keep split points that form a valid non-degenerate sub-triangle with
+                    // the previous accepted vertex and `tri[i2]`.
+                    let prev = *chain.last().unwrap();
+                    if compute_cw_geometric_normal(prev.pos, mid.pos, tri[i2].pos).is_some()
+                        && compute_cw_geometric_normal(mid.pos, tri[i1].pos, tri[i2].pos).is_some()
+                    {
+                        chain.push(mid);
+                    }
+                }
+                chain.push(tri[i1]);
+
+                if chain.len() >= 3 {
+                    let mut sub_tris: Vec<[FullVertex; 3]> = Vec::with_capacity(chain.len() - 1);
+                    let mut all_valid = true;
+                    for seg in chain.windows(2) {
+                        let sub = [seg[0], seg[1], tri[i2]];
+                        if compute_cw_geometric_normal(sub[0].pos, sub[1].pos, sub[2].pos).is_some()
+                        {
+                            sub_tris.push(sub);
+                        } else {
+                            all_valid = false;
+                            break;
+                        }
+                    }
+                    if all_valid && sub_tris.len() >= 2 {
+                        splits_pass += sub_tris.len() - 1;
+                        total_splits += sub_tris.len() - 1;
+                        next_tris.extend(sub_tris);
+                        continue;
+                    }
+                }
+            }
+            next_tris.push(tri);
+        }
+
+        tris = next_tris;
+        if splits_pass == 0 {
+            break;
+        }
+    }
+
+    if total_splits == 0 {
+        return 0;
+    }
+
+    let vcount = tris.len() * 3;
+    let mut positions = Vec::with_capacity(vcount);
+    let mut normals = Vec::with_capacity(vcount);
+    let mut uvs = Vec::with_capacity(vcount);
+    let mut colors = Vec::with_capacity(vcount);
+    let mut custom0 = Vec::with_capacity(vcount);
+    let mut custom1 = Vec::with_capacity(vcount);
+    let mut indices = Vec::with_capacity(vcount);
+
+    for tri in tris {
+        let base = positions.len() as u32;
+        for v in tri {
+            positions.push(v.pos);
+            normals.push(v.norm);
+            uvs.push(v.uv);
+            colors.push(v.color);
+            custom0.push(v.custom0);
+            custom1.push(v.custom1);
+        }
+        indices.push(base);
+        indices.push(base + 1);
+        indices.push(base + 2);
+    }
+
+    target.positions = positions;
+    target.normals = normals;
+    target.uvs = uvs;
+    target.colors = colors;
+    target.custom0 = custom0;
+    target.custom1 = custom1;
+    target.indices = indices;
+    total_splits
+}
+
+fn count_border_t_junctions(
+    pkt: &MeshPacket,
+    side: TileEdge,
+    tile_span: f32,
+    nbr_uy: &[[f32; 2]],
+) -> usize {
+    let b_axis = side.border_axis();
+    let u_axis = side.edge_axis();
+    let border_coord = side.border_coord(tile_span);
+    let mut count = 0usize;
+
+    for tri in pkt.indices.chunks_exact(3) {
+        let pts = [
+            pkt.positions[tri[0] as usize],
+            pkt.positions[tri[1] as usize],
+            pkt.positions[tri[2] as usize],
+        ];
+        for e in 0..3 {
+            let va = pts[e];
+            let vb = pts[(e + 1) % 3];
+            if (va[b_axis] - border_coord).abs() > BORDER_EPS
+                || (vb[b_axis] - border_coord).abs() > BORDER_EPS
+            {
+                continue;
+            }
+            let a2 = [va[u_axis], va[1]];
+            let b2 = [vb[u_axis], vb[1]];
+            for &pt in nbr_uy {
+                if point_on_segment_2d(pt, a2, b2, 2e-4).is_some() {
+                    count += 1;
+                }
+            }
+        }
+    }
+    count
+}
+
+#[inline]
+fn point_on_segment_2d(p: [f32; 2], a: [f32; 2], b: [f32; 2], tol: f32) -> Option<f32> {
+    let ab = [b[0] - a[0], b[1] - a[1]];
+    let len_sq = ab[0] * ab[0] + ab[1] * ab[1];
+    if len_sq <= 1e-8 {
+        return None;
+    }
+    let ap = [p[0] - a[0], p[1] - a[1]];
+    let t = (ap[0] * ab[0] + ap[1] * ab[1]) / len_sq;
+    let margin = (tol / len_sq.sqrt()).clamp(1e-4, 0.05);
+    if t <= margin || t >= 1.0 - margin {
+        return None;
+    }
+    let dx = p[0] - (a[0] + ab[0] * t);
+    let dy = p[1] - (a[1] + ab[1] * t);
+    if dx * dx + dy * dy <= tol * tol {
+        Some(t)
+    } else {
+        None
+    }
+}
+
+fn collect_border_wall_rects(
+    pkt: &MeshPacket,
+    b_axis: usize,
+    u_axis: usize,
+    border_coord: f32,
+) -> Vec<(f32, f32, f32, f32)> {
+    let mut rects = Vec::new();
+    for tri in pkt.indices.chunks_exact(3) {
+        let p = [
+            pkt.positions[tri[0] as usize],
+            pkt.positions[tri[1] as usize],
+            pkt.positions[tri[2] as usize],
+        ];
+        if p.iter().all(|v| (v[b_axis] - border_coord).abs() <= 1e-3) {
+            let u0 = p[0][u_axis].min(p[1][u_axis]).min(p[2][u_axis]);
+            let u1 = p[0][u_axis].max(p[1][u_axis]).max(p[2][u_axis]);
+            let y0 = p[0][1].min(p[1][1]).min(p[2][1]);
+            let y1 = p[0][1].max(p[1][1]).max(p[2][1]);
+            if u1 - u0 > 1e-4 && y1 - y0 > 1e-4 {
+                rects.push((u0, u1, y0, y1));
+            }
+        }
+    }
+    rects
+}
+
+fn interval_covered_by_walls(
+    u: f32,
+    lo: f32,
+    hi: f32,
+    walls: &[(f32, f32, f32, f32)],
+) -> bool {
+    let cuts: Vec<(f32, f32)> = walls
+        .iter()
+        .filter(|&&(u0, u1, _, _)| u >= u0 - 1e-3 && u <= u1 + 1e-3)
+        .map(|&(_, _, y0, y1)| (y0 - 1e-2, y1 + 1e-2))
+        .collect();
+    subtract_intervals_f32((lo, hi), &cuts).is_empty()
+}
+
+fn raycast_seam_tops(
+    pkt: &MeshPacket,
+    b_axis: usize,
+    u_axis: usize,
+    b_sample: f32,
+    u_sample: f32,
+) -> Vec<f32> {
+    let mut hits = Vec::new();
+    let (sx, sz) = if b_axis == 0 {
+        (b_sample, u_sample)
+    } else {
+        (u_sample, b_sample)
+    };
+    let _ = u_axis;
+
+    for tri in pkt.indices.chunks_exact(3) {
+        let a = pkt.positions[tri[0] as usize];
+        let b = pkt.positions[tri[1] as usize];
+        let c = pkt.positions[tri[2] as usize];
+        let v0x = b[0] - a[0];
+        let v0z = b[2] - a[2];
+        let v1x = c[0] - a[0];
+        let v1z = c[2] - a[2];
+        let denom = v0x * v1z - v1x * v0z;
+        if denom.abs() <= 1e-8 {
+            continue;
+        }
+        let px = sx - a[0];
+        let pz = sz - a[2];
+        let u = (px * v1z - v1x * pz) / denom;
+        let v = (v0x * pz - px * v0z) / denom;
+        let w = 1.0 - u - v;
+        if u >= -1e-5 && v >= -1e-5 && w >= -1e-5 {
+            if let Some(n) = compute_cw_geometric_normal(a, b, c) {
+                if n[1] > 0.05 {
+                    let y = w * a[1] + u * b[1] + v * c[1];
+                    hits.push(y);
+                }
+            }
+        }
+    }
+    hits.sort_by(|a, b| a.total_cmp(b));
+    hits.dedup_by(|a, b| (*a - *b).abs() <= 1e-3);
+    hits
 }
 
 /// Subtract a list of already-covered `[a, b]` vertical intervals from `[lo, hi]`.
