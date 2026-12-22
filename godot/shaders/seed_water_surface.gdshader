@@ -1,23 +1,48 @@
 shader_type spatial;
 render_mode cull_disabled, depth_draw_opaque, blend_mix;
 
-// WP-V02-E: Thick Volumetric Interactive Water Surface Shader (Godot 4.7 Forward+)
+// WP-V02-E + WP-060-Q: Physically-Grounded Harbor & Volumetric Water Surface Shader (Godot 4.7 Forward+)
 // Decouples visual rendering style from Rust SWE / MLS-MPM physics:
 //   render_style = 0 -> Optical Caustic Depth (Opt 2)
 //   render_style = 1 -> Stylized Stepped-Voxel Water (Opt 1)
-// Both styles respond identically to physical heightfield/velocity/depth textures,
-// bucket scooping/pouring, splashes, waterwheel impulse, vessel wakes, and water spells.
-// Includes night-safe Fresnel clamping so water never glows artificially at night.
+// WP-060-Q upgrades:
+//   - Real non-constant bathymetry domain texture (`bathymetry_depth_tex`) driving 3-stop
+//     Beer-Lambert absorption (shallow turquoise -> mid teal -> deep slate marine).
+//   - Shoreline distance wave-lap foam + pier/quay contact foam (`shoreline_foam_tex`) +
+//     dynamic vessel/secondary/waterwheel/pier/spell wake ripples.
+//   - Tiered Schlick Fresnel grazing reflections: planar `reflection_tex` on High/Ultra with
+//     edge-feathered fallback to a graded sky + coastal city silhouette reflection band on Low/Medium.
+//   - Unified linear HDR `SeedLightingFrame` sun/sky/exposure uniforms with strict night Fresnel
+//     and sun-glint suppression (zero nighttime neon over-glitter).
+//   - Preserves 100% of legacy uniforms and defaults for zero regression.
+
+#include "res://shaders/seed_horizon_aerial.gdshaderinc"
 
 uniform int render_style : hint_range(0, 1) = 0;
 
-// Authoritative physical textures updated by Rust SWE / MLS-MPM simulation
+// Authoritative physical textures updated by Rust SWE / MLS-MPM simulation or SeedWaterDomainRenderer
 // physical_height_tex: R = surface height offset (m), G = depth (m), B = disturbance/foam, A = obstacle mask
 uniform sampler2D physical_height_tex : filter_linear, repeat_disable;
 // physical_velocity_tex: R = vx (m/s), G = vz (m/s), B = vy splash impulse, A = vorticity
 uniform sampler2D physical_velocity_tex : filter_linear, repeat_disable;
 uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nearest;
 uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_linear_mipmap;
+
+// WP-060-Q non-constant harbor bathymetry & shoreline SDF/foam domain textures
+// bathymetry_depth_tex: R = true water depth (m), G = seabed elevation (m), B = signed shore distance (m), A = wet mask
+uniform bool use_bathymetry_domain = false;
+uniform sampler2D bathymetry_depth_tex : filter_linear, repeat_disable;
+// shoreline_foam_tex: R = shore lap foam [0,1], G = pier/quay contact foam [0,1], B = inflow aeration [0,1], A = shore shadow AO [0,1]
+uniform sampler2D shoreline_foam_tex : filter_linear, repeat_disable;
+uniform float water_datum_y_m = 0.0;
+uniform float max_absorption_depth_m : hint_range(1.0, 24.0) = 6.5;
+
+// WP-060-Q tiered scene / planar reflections (0=Low, 1=Medium, 2=High, 3=Ultra)
+uniform sampler2D reflection_tex : hint_default_black, filter_linear_mipmap, repeat_disable;
+uniform bool has_planar_reflection_tex = false;
+uniform int reflection_tier : hint_range(0, 3) = 2;
+uniform float reflection_distortion : hint_range(0.0, 0.15) = 0.038;
+uniform float reflection_strength : hint_range(0.0, 1.5) = 1.0;
 
 uniform vec2 domain_origin_xz = vec2(-64.0, -64.0);
 uniform vec2 domain_size_xz = vec2(128.0, 128.0);
@@ -39,16 +64,20 @@ uniform vec4 waterwheel_wake = vec4(0.0, 0.0, 0.0, 0.0);
 uniform vec4 vessel_wake = vec4(0.0, 0.0, 0.0, 0.0);
 // spell_ripple: xy = spell XZ, z = intensity, w = age (s)
 uniform vec4 spell_ripple = vec4(0.0, 0.0, 0.0, 0.0);
+// WP-060-Q secondary vessel / ferry wake & pier piling eddy ripple
+uniform vec4 secondary_wake = vec4(0.0, 0.0, 0.0, 0.0);
+uniform vec4 pier_ripple_source = vec4(0.0, 0.0, 0.0, 0.0);
 
 // Wind & wave coupling
 uniform vec2 wind_dir_xz = vec2(0.85, 0.52);
 uniform float wind_speed_mps : hint_range(0.0, 30.0) = 4.0;
 uniform float wave_amplitude_m : hint_range(0.0, 0.6) = 0.055;
 
-// Optical Beer-Lambert depth absorption & night-safe Fresnel lighting
+// Optical Beer-Lambert depth absorption (shallow turquoise -> mid teal -> deep slate marine)
 uniform float water_ior : hint_range(1.01, 1.55) = 1.333;
 uniform vec3 absorption_coeff = vec3(0.46, 0.15, 0.07);
 uniform vec3 shallow_tint : source_color = vec3(0.14, 0.58, 0.62);
+uniform vec3 mid_teal_tint : source_color = vec3(0.055, 0.28, 0.36);
 uniform vec3 deep_tint : source_color = vec3(0.02, 0.11, 0.19);
 uniform vec3 caustic_tint : source_color = vec3(0.68, 0.94, 0.98);
 uniform vec3 foam_color : source_color = vec3(0.90, 0.96, 0.99);
@@ -56,16 +85,29 @@ uniform vec3 refraction_tint : source_color = vec3(0.82, 0.94, 0.96);
 uniform float refraction_strength : hint_range(0.0, 0.12) = 0.032;
 uniform float caustic_strength : hint_range(0.0, 2.0) = 0.85;
 uniform float shore_foam_depth_m : hint_range(0.05, 1.5) = 0.42;
+uniform float shore_foam_distance_m : hint_range(0.2, 8.0) = 2.4;
+uniform float pier_foam_strength : hint_range(0.0, 2.0) = 1.0;
+uniform float wake_foam_gain : hint_range(0.0, 2.0) = 1.0;
 
-// Time-of-day / night Fresnel suppression (prevents glowing water at night)
+// Unified SeedLightingFrame sun, sky gradient, city silhouette reflection & night safety
 uniform float daylight_factor : hint_range(0.0, 1.0) = 1.0;
 uniform vec3 sun_direction = vec3(0.35, 0.80, 0.48);
 uniform vec3 sun_color : source_color = vec3(1.0, 0.96, 0.88);
+uniform float sun_energy : hint_range(0.0, 6.0) = 2.6;
+uniform float ambient_energy : hint_range(0.0, 2.0) = 0.42;
+uniform float lighting_exposure : hint_range(0.2, 3.0) = 1.05;
+uniform float sun_glint_cap : hint_range(0.0, 3.0) = 1.15;
 uniform vec3 sky_day_reflect : source_color = vec3(0.54, 0.76, 0.94);
+uniform vec3 sky_zenith_reflect : source_color = vec3(0.13, 0.30, 0.62);
+uniform vec3 sky_horizon_reflect : source_color = vec3(0.95, 0.69, 0.45);
 uniform vec3 sky_night_reflect : source_color = vec3(0.035, 0.055, 0.105);
+uniform vec3 city_silhouette_color : source_color = vec3(0.20, 0.17, 0.16);
+uniform float city_silhouette_height : hint_range(0.0, 0.6) = 0.24;
+uniform float city_silhouette_strength : hint_range(0.0, 1.0) = 0.72;
 uniform float night_fresnel_cap : hint_range(0.05, 0.45) = 0.22;
 
 varying vec3 v_world_pos;
+varying vec3 v_world_normal;
 varying vec2 v_vel_xz;
 varying float v_phys_depth;
 varying float v_contact_foam;
@@ -122,14 +164,28 @@ float eval_waterwheel_churn(vec2 xz, out float foam_out) {
 	return churn * env;
 }
 
-float eval_vessel_kelvin_wake(vec2 xz, out float foam_out) {
+float eval_pier_eddy_ripple(vec2 xz, out float foam_out) {
 	foam_out = 0.0;
-	float speed = vessel_wake.w;
+	float amp = abs(pier_ripple_source.z);
+	float radius = max(pier_ripple_source.w, 0.5);
+	if (amp <= 1e-4) {
+		return 0.0;
+	}
+	float dist = length(xz - pier_ripple_source.xy);
+	float env = exp(-dist / radius);
+	float ripple = sin(dist * 3.6 - sim_time * 3.1) * amp * 0.08 * env;
+	foam_out = clamp(env * amp * 0.65, 0.0, 1.0);
+	return ripple;
+}
+
+float eval_kelvin_wake_src(vec2 xz, vec4 wake_src, out float foam_out) {
+	foam_out = 0.0;
+	float speed = wake_src.w;
 	if (speed <= 0.1) {
 		return 0.0;
 	}
-	vec2 rel = xz - vessel_wake.xy;
-	float hdg = vessel_wake.z;
+	vec2 rel = xz - wake_src.xy;
+	float hdg = wake_src.z;
 	// Matches Godot / Rust vessel convention: bow forward = (-sin(hdg), -cos(hdg))
 	vec2 fwd = vec2(-sin(hdg), -cos(hdg));
 	vec2 stbd = vec2(cos(hdg), -sin(hdg));
@@ -165,6 +221,18 @@ float eval_physical_surface(
 	out_depth = max(h_samp.g, 0.05);
 	out_vel = v_samp.rg;
 	out_contact = clamp(h_samp.b + h_samp.a, 0.0, 1.0);
+	float depth_wave_atten = 1.0;
+
+	if (use_bathymetry_domain) {
+		vec4 b_samp = textureLod(bathymetry_depth_tex, uv, 0.0);
+		vec4 s_samp = textureLod(shoreline_foam_tex, uv, 0.0);
+		float bathy_depth = max(b_samp.r, 0.0);
+		float wet_mask = clamp(b_samp.a, 0.0, 1.0);
+		out_depth = mix(0.02, max(bathy_depth, 0.05), wet_mask);
+		out_contact = clamp(max(out_contact, max(s_samp.r, s_samp.g)), 0.0, 1.0);
+		// Shoaling attenuation: waves calm subtly right against quay walls & ultra-shallow beach toes
+		depth_wave_atten = mix(0.28, 1.0, smoothstep(0.15, 2.2, bathy_depth)) * mix(0.15, 1.0, wet_mask);
+	}
 
 	float dir_len = length(wind_dir_xz);
 	vec2 w_dir = dir_len > 1e-4 ? (wind_dir_xz / dir_len) : vec2(1.0, 0.0);
@@ -174,22 +242,27 @@ float eval_physical_surface(
 	vec2 advected_xz = world_xz - out_vel * sim_time * 0.45;
 	float p1 = dot(advected_xz, w_dir) * 0.92 + sim_time * (1.85 + wind_speed_mps * 0.14);
 	float p2 = dot(advected_xz, w_perp * 0.78 + w_dir * 0.62) * 1.68 - sim_time * 2.35;
-	float ambient_wave = (sin(p1) * 0.62 + sin(p2) * 0.38) * wave_amplitude_m * wind_gain;
+	float ambient_wave = (sin(p1) * 0.62 + sin(p2) * 0.38) * wave_amplitude_m * wind_gain * depth_wave_atten;
 
 	float f_splash = 0.0;
 	float f_bucket = 0.0;
 	float f_spell = 0.0;
 	float f_wheel = 0.0;
 	float f_vessel = 0.0;
+	float f_vessel2 = 0.0;
+	float f_pier = 0.0;
 
 	float h_splash = eval_radial_ring(world_xz, splash_impulse, 5.4, 7.6, 0.38, 1.25, f_splash);
 	float h_bucket = eval_radial_ring(world_xz, bucket_scoop_impulse, 6.2, 6.4, 0.65, 1.60, f_bucket);
 	float h_spell = eval_radial_ring(world_xz, spell_ripple, 4.2, 8.8, 0.22, 0.95, f_spell);
 	float h_wheel = eval_waterwheel_churn(world_xz, f_wheel);
-	float h_vessel = eval_vessel_kelvin_wake(world_xz, f_vessel);
+	float h_vessel = eval_kelvin_wake_src(world_xz, vessel_wake, f_vessel);
+	float h_vessel2 = eval_kelvin_wake_src(world_xz, secondary_wake, f_vessel2);
+	float h_pier = eval_pier_eddy_ripple(world_xz, f_pier);
 
-	out_interact_foam = clamp(f_splash + f_bucket + f_spell + f_wheel + f_vessel + abs(v_samp.b) * 0.6, 0.0, 1.0);
-	float phys_total = base_h + ambient_wave + h_splash + h_bucket + h_spell + h_wheel + h_vessel;
+	float wake_sum = (f_vessel + f_vessel2 + f_pier) * wake_foam_gain;
+	out_interact_foam = clamp(f_splash + f_bucket + f_spell + f_wheel + wake_sum + abs(v_samp.b) * 0.6, 0.0, 1.0);
+	float phys_total = base_h + ambient_wave + h_splash + h_bucket + h_spell + h_wheel + h_vessel + h_vessel2 + h_pier;
 
 	// Opt 1 (Stylized Stepped-Voxel): visually step height displacement while keeping full physical responsiveness
 	if (render_style == 1) {
@@ -208,6 +281,40 @@ float eval_dual_caustics(vec2 xz, vec2 vel, float t) {
 	float ridge_a = pow(1.0 - abs(n_a * 2.0 - 1.0), 3.2);
 	float ridge_b = pow(1.0 - abs(n_b * 2.0 - 1.0), 3.2);
 	return clamp((ridge_a * 0.58 + ridge_b * 0.52), 0.0, 1.2);
+}
+
+// Graded sky + coastal Capital hillside/roofline silhouette reflection band (Low/Medium + planar edge fallback)
+vec3 eval_sky_and_city_reflection(vec3 refl_dir, vec3 sun_n, float day) {
+	float up_t = clamp(refl_dir.y, 0.0, 1.0);
+	vec3 day_horizon = mix(sky_day_reflect, sky_horizon_reflect, 0.62);
+	vec3 day_zenith = mix(sky_day_reflect * 0.72, sky_zenith_reflect, 0.68);
+	vec3 sky_grad_day = mix(day_horizon, day_zenith, pow(up_t, 0.52));
+
+	// Soft golden solar aureole in sky reflection near sun azimuth (strictly gated by daylight)
+	float sun_align = max(dot(refl_dir, sun_n), 0.0);
+	float sun_elev = clamp(sun_n.y, 0.0, 1.0);
+	float sun_halo = pow(sun_align, 18.0) * 0.42 * day * smoothstep(0.02, 0.22, sun_elev);
+	sky_grad_day += sun_color * sun_halo;
+
+	vec3 sky_grad = mix(sky_night_reflect * (0.72 + 0.38 * up_t), sky_grad_day, day);
+
+	// Coastal city & acropolis silhouette reflection band facing north/landward (-Z in Godot world space)
+	if (city_silhouette_strength > 0.001 && city_silhouette_height > 0.001) {
+		float landward = smoothstep(0.28, -0.35, refl_dir.z);
+		float az = atan(refl_dir.x, -refl_dir.z);
+		// Multi-tier hillside + stepped roofline + central citadel spire silhouette
+		float ridge_macro = 0.48 + 0.30 * cos(az * 1.7 + 0.25) + 0.16 * sin(az * 4.3 - 0.8);
+		float rooftop_steps = floor(value_noise(vec2(az * 11.5, 2.3)) * 5.0) * 0.055;
+		float spire_accent = exp(-pow((az - 0.28) * 7.5, 2.0)) * 0.34;
+		float sil_h = city_silhouette_height * clamp(ridge_macro + rooftop_steps + spire_accent, 0.08, 1.15) * landward;
+		float sil_mask = (1.0 - smoothstep(sil_h - 0.035, sil_h + 0.025, refl_dir.y)) * landward * city_silhouette_strength;
+		// Shade reflected city silhouette with warm sunlit facade vs cool ambient shadow
+		float sun_rim = clamp(dot(vec3(refl_dir.x, 0.25, -abs(refl_dir.z)), sun_n) * 0.5 + 0.5, 0.0, 1.0);
+		vec3 sil_day = city_silhouette_color * mix(0.68, 1.24, sun_rim) * mix(vec3(0.84, 0.90, 1.0), sun_color, 0.35 * sun_rim);
+		vec3 sil_col = mix(sky_night_reflect * 0.55, sil_day, day);
+		sky_grad = mix(sky_grad, sil_col, clamp(sil_mask, 0.0, 0.88));
+	}
+	return sky_grad;
 }
 
 void vertex() {
@@ -245,6 +352,7 @@ void vertex() {
 	NORMAL = normalize((inverse(MODEL_MATRIX) * vec4(world_n, 0.0)).xyz);
 
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_world_normal = world_n;
 	v_vel_xz = vel_c;
 	v_phys_depth = depth_c;
 	v_contact_foam = contact_c;
@@ -258,20 +366,44 @@ void fragment() {
 		eval_xz = floor(v_world_pos.xz / cell) * cell;
 	}
 
-	vec3 n = normalize(NORMAL);
-	if (!FRONT_FACING) {
-		n = -n;
+	// Sample exact per-fragment bathymetry & shoreline SDF/foam when bound
+	vec2 domain_uv = world_to_domain_uv(v_world_pos.xz);
+	float frag_bathy_depth = v_phys_depth;
+	float frag_shore_dist = 999.0;
+	float frag_wet_mask = 1.0;
+	float frag_shore_tex_foam = 0.0;
+	float frag_pier_tex_foam = 0.0;
+	float frag_inflow_foam = 0.0;
+	float frag_shore_ao = 0.0;
+
+	if (use_bathymetry_domain) {
+		vec4 b_frag = texture(bathymetry_depth_tex, domain_uv);
+		vec4 s_frag = texture(shoreline_foam_tex, domain_uv);
+		frag_bathy_depth = max(b_frag.r, 0.0);
+		frag_shore_dist = b_frag.b;
+		frag_wet_mask = clamp(b_frag.a, 0.0, 1.0);
+		frag_shore_tex_foam = clamp(s_frag.r, 0.0, 1.0);
+		frag_pier_tex_foam = clamp(s_frag.g, 0.0, 1.0);
+		frag_inflow_foam = clamp(s_frag.b, 0.0, 1.0);
+		frag_shore_ao = clamp(s_frag.a, 0.0, 1.0);
 	}
 
-	// Micro-ripple normal perturbation (smooth in Opt 2, quantized facets in Opt 1)
-	vec2 ripple_uv = eval_xz * 1.45 - v_vel_xz * sim_time * 0.5 + vec2(sim_time * 0.35, -sim_time * 0.28);
-	float rn_x = value_noise(ripple_uv) - 0.5;
-	float rn_z = value_noise(ripple_uv * 1.37 + vec2(7.3, 3.1)) - 0.5;
-	float micro_amp = render_style == 1 ? 0.06 : 0.11;
-	n = normalize(n + vec3(rn_x * micro_amp, 0.0, rn_z * micro_amp));
+	// World-space micro-ripple normal perturbation (dual-octave flow-advected)
+	vec3 world_n = normalize(v_world_normal);
+	if (!FRONT_FACING) {
+		world_n = -world_n;
+	}
+	vec2 flow_adv = v_vel_xz * 0.45;
+	vec2 ripple_uv_a = eval_xz * 1.45 - flow_adv * sim_time + vec2(sim_time * 0.35, -sim_time * 0.28);
+	vec2 ripple_uv_b = eval_xz * 2.85 - flow_adv * sim_time * 1.25 + vec2(-sim_time * 0.42, sim_time * 0.31);
+	float rn_x = (value_noise(ripple_uv_a) - 0.5) * 0.65 + (value_noise(ripple_uv_b) - 0.5) * 0.35;
+	float rn_z = (value_noise(ripple_uv_a * 1.37 + vec2(7.3, 3.1)) - 0.5) * 0.65 + (value_noise(ripple_uv_b * 1.29 + vec2(2.7, 9.4)) - 0.5) * 0.35;
+	float micro_amp = render_style == 1 ? 0.06 : 0.12;
+	world_n = normalize(world_n + vec3(rn_x * micro_amp, 0.0, rn_z * micro_amp));
 
-	vec3 v = normalize(VIEW);
-	float ndotv = clamp(dot(n, v), 0.0, 1.0);
+	vec3 view_n = normalize((VIEW_MATRIX * vec4(world_n, 0.0)).xyz);
+	vec3 world_v = normalize(CAMERA_POSITION_WORLD - v_world_pos);
+	float ndotv = clamp(dot(world_n, world_v), 0.0, 1.0);
 
 	// Reconstruct scene depth behind water surface (reverse-Z Forward+ safe)
 	float raw_depth = texture(depth_texture, SCREEN_UV).r;
@@ -282,71 +414,119 @@ void fragment() {
 	float water_frag_depth = -VERTEX.z;
 	float screen_thickness = max(scene_depth - water_frag_depth, 0.0);
 
-	// Combine authoritative Rust physical water depth with scene depth for exact optical column
-	float optical_depth = max(v_phys_depth, min(screen_thickness, 18.0));
+	// Authoritative optical water column depth: bathymetry depth combined with submerged geometry thickness
+	float optical_depth = use_bathymetry_domain
+		? max(frag_bathy_depth, min(screen_thickness, max_absorption_depth_m))
+		: max(v_phys_depth, min(screen_thickness, 18.0));
+
 	float day = clamp(daylight_factor, 0.0, 1.0);
-	float sun_elev = clamp(normalize(sun_direction).y, 0.0, 1.0);
+	vec3 sun_n = length(sun_direction) > 1e-4 ? normalize(sun_direction) : vec3(0.0, 1.0, 0.0);
+	float sun_elev = clamp(sun_n.y, 0.0, 1.0);
+	float exposure_norm = clamp(lighting_exposure, 0.5, 2.0);
 
-	// Beer-Lambert exponential absorption: T = exp(-sigma_a * depth)
+	// 3-stop Beer-Lambert exponential absorption: shallow turquoise -> mid teal -> deep slate marine
 	vec3 beer_transmittance = exp(-absorption_coeff * optical_depth);
-	float depth_blend = 1.0 - clamp((beer_transmittance.g + beer_transmittance.b) * 0.5, 0.0, 1.0);
+	float depth_blend = clamp(1.0 - (beer_transmittance.g * 0.55 + beer_transmittance.b * 0.45), 0.0, 1.0);
+	float norm_depth_01 = clamp(optical_depth / max(max_absorption_depth_m, 0.5), 0.0, 1.0);
+	float combined_depth_t = clamp(mix(depth_blend, norm_depth_01, 0.35), 0.0, 1.0);
 
-	// Opt 1 stepped voxel depth banding vs Opt 2 continuous optical absorption
-	float effective_depth_blend = depth_blend;
+	float effective_depth_blend = combined_depth_t;
 	if (render_style == 1) {
 		float bands = float(max(voxel_depth_bands, 3));
-		effective_depth_blend = floor(depth_blend * bands + 0.5) / bands;
+		effective_depth_blend = floor(combined_depth_t * bands + 0.5) / bands;
 	}
 
-	// Screen-space refracted bed color (active in Opt 2; softly stylized in Opt 1)
-	vec2 refract_uv = clamp(SCREEN_UV + n.xz * refraction_strength * (render_style == 1 ? 0.35 : 1.0), vec2(0.001), vec2(0.999));
-	vec3 refracted_scene = texture(screen_texture, refract_uv).rgb * refraction_tint;
-	vec3 volume_tint = mix(shallow_tint, deep_tint, effective_depth_blend);
-	// Darken volume body appropriately at night so deep water stays rich, never glowing
-	volume_tint *= mix(0.24, 1.0, day);
-	vec3 absorbed_water = mix(volume_tint, refracted_scene * beer_transmittance, clamp((1.0 - effective_depth_blend) * (render_style == 1 ? 0.30 : 0.62), 0.0, 0.72));
+	vec3 shallow_to_mid = mix(shallow_tint, mid_teal_tint, smoothstep(0.0, 0.44, effective_depth_blend));
+	vec3 volume_tint = mix(shallow_to_mid, deep_tint, smoothstep(0.36, 1.0, effective_depth_blend));
+	// Apply subtle pier/quay overhang darkening and night luminance scaling
+	volume_tint *= mix(1.0, 0.62, frag_shore_ao) * mix(0.22, 1.0, day);
 
-	// Dual-layer caustics (strictly gated by daylight & shallow-to-mid depth)
+	// Screen-space refracted bed color (active in Opt 2; softly stylized in Opt 1)
+	vec2 refract_uv = clamp(SCREEN_UV + view_n.xz * refraction_strength * (render_style == 1 ? 0.35 : 1.0), vec2(0.001), vec2(0.999));
+	vec3 refracted_scene = texture(screen_texture, refract_uv).rgb * refraction_tint;
+	float refract_weight = clamp((1.0 - effective_depth_blend) * (render_style == 1 ? 0.30 : 0.64), 0.0, 0.72);
+	vec3 absorbed_water = mix(volume_tint, refracted_scene * beer_transmittance, refract_weight);
+
+	// Dual-layer caustics (strictly gated by daylight, shallow-to-mid depth & overhang shadow)
 	float caustic_raw = eval_dual_caustics(eval_xz, v_vel_xz, sim_time);
 	if (render_style == 1) {
 		caustic_raw = step(0.46, caustic_raw) * 0.85;
 	}
 	float caustic_depth_fade = exp(-optical_depth * 0.24) * smoothstep(0.02, 0.18, optical_depth);
-	float caustic_day_gate = day * smoothstep(0.02, 0.25, sun_elev);
+	float caustic_day_gate = day * smoothstep(0.02, 0.25, sun_elev) * (1.0 - frag_shore_ao * 0.75);
 	vec3 caustic_contrib = caustic_tint * sun_color * caustic_raw * caustic_strength * caustic_depth_fade * caustic_day_gate;
 
-	// Schlick Fresnel reflection with strict night-luminance cap (never glowing bright at night!)
+	// Schlick Fresnel grazing reflection with strict night luminance cap
 	float inv_ior = (1.0 - water_ior) / (1.0 + water_ior);
 	float f0 = clamp(inv_ior * inv_ior, 0.02, 0.08);
 	float om = 1.0 - ndotv;
 	float om2 = om * om;
 	float fresnel_raw = f0 + (1.0 - f0) * (om2 * om2 * om);
-	float max_fresnel = mix(night_fresnel_cap, 0.90, day);
-	float fresnel = clamp(fresnel_raw, 0.0, max_fresnel);
-
-	vec3 sky_reflect = mix(sky_night_reflect, sky_day_reflect, day);
+	float max_fresnel = mix(night_fresnel_cap, 0.92, day);
+	float fresnel = clamp(fresnel_raw * reflection_strength, 0.0, max_fresnel);
 	if (render_style == 1) {
 		fresnel = floor(fresnel * 4.0 + 0.5) / 4.0;
 	}
 
-	// Shore, obstacle, velocity, bucket, waterwheel, spell, and vessel-wake contact foam
+	vec3 refl_dir = reflect(-world_v, world_n);
+	vec3 fallback_reflect = eval_sky_and_city_reflection(refl_dir, sun_n, day);
+	vec3 final_reflect = fallback_reflect;
+
+	// High / Ultra planar reflection viewport blend with smooth border feathering
+	if (has_planar_reflection_tex && reflection_tier >= 2) {
+		vec2 planar_uv = vec2(SCREEN_UV.x, 1.0 - SCREEN_UV.y) + vec2(world_n.x, world_n.z) * reflection_distortion;
+		vec2 border = min(planar_uv, vec2(1.0) - planar_uv);
+		float edge_fade = smoothstep(0.0, 0.06, min(border.x, border.y));
+		vec3 planar_col = texture(reflection_tex, clamp(planar_uv, vec2(0.002), vec2(0.998))).rgb;
+		// Clamp planar reflection radiance at night so bright emissives never blow out dark harbor water
+		planar_col = min(planar_col, vec3(mix(0.35, 4.5, day)));
+		float planar_mix = clamp(edge_fade * (reflection_tier >= 3 ? 0.94 : 0.85), 0.0, 0.95);
+		final_reflect = mix(fallback_reflect, planar_col, planar_mix);
+	}
+
+	// Physically bounded sun specular glint (strictly zero at night -> zero neon over-glitter!)
+	vec3 half_vec = normalize(sun_n + world_v);
+	float ndoth = clamp(dot(world_n, half_vec), 0.0, 1.0);
+	float glint_exp = render_style == 1 ? 64.0 : (reflection_tier >= 2 ? 220.0 : 140.0);
+	float glint_gate = day * smoothstep(0.04, 0.24, sun_elev) * clamp(sun_energy / 2.6, 0.0, 1.45) * exposure_norm;
+	float sun_glint_scalar = min(pow(ndoth, glint_exp) * glint_gate * 1.15, sun_glint_cap);
+	vec3 sun_glint = sun_color * sun_glint_scalar;
+
+	// Shore distance wave-lap foam, pier contact foam, inflow aeration, and dynamic wakes
 	float foam_noise = value_noise(eval_xz * 2.35 - v_vel_xz * sim_time * 0.8 + vec2(sim_time * 0.4, -sim_time * 0.35));
-	float shore_proximity = 1.0 - smoothstep(0.0, max(shore_foam_depth_m, 0.05), min(v_phys_depth, max(screen_thickness, 0.05)));
-	float shore_foam = shore_proximity * smoothstep(0.28, 0.72, foam_noise + shore_proximity * 0.42);
-	float flow_foam = clamp((length(v_vel_xz) - 1.35) * 0.26, 0.0, 0.55);
-	float raw_foam = clamp(shore_foam * 0.85 + v_contact_foam * 0.65 + v_interaction_foam * 0.90 + flow_foam, 0.0, 1.0);
+	float depth_shore_prox = 1.0 - smoothstep(0.0, max(shore_foam_depth_m, 0.05), min(frag_bathy_depth, max(screen_thickness, 0.05)));
+	float sdf_shore_foam = 0.0;
+	if (use_bathymetry_domain && frag_wet_mask > 0.05) {
+		float dist_prox = 1.0 - smoothstep(0.0, max(shore_foam_distance_m, 0.25), max(frag_shore_dist, 0.0));
+		float lap_wave = 0.5 + 0.5 * sin(frag_shore_dist * 4.4 - sim_time * 2.5 + foam_noise * 2.6);
+		sdf_shore_foam = dist_prox * (0.48 + 0.52 * lap_wave) * smoothstep(0.20, 0.72, foam_noise + dist_prox * 0.45);
+	}
+	float shore_foam = max(
+		depth_shore_prox * smoothstep(0.28, 0.72, foam_noise + depth_shore_prox * 0.42),
+		max(sdf_shore_foam, frag_shore_tex_foam * smoothstep(0.22, 0.74, foam_noise + frag_shore_tex_foam * 0.5))
+	);
+	float pier_foam = frag_pier_tex_foam * pier_foam_strength * (0.55 + 0.45 * foam_noise);
+	float flow_foam = clamp((length(v_vel_xz) - 1.35) * 0.26 + frag_inflow_foam * 0.72, 0.0, 0.78);
+	float raw_foam = clamp(
+		shore_foam * 0.88 + pier_foam * 0.82 + v_contact_foam * 0.45 + v_interaction_foam * 0.90 + flow_foam,
+		0.0,
+		1.0
+	);
 	float final_foam = render_style == 1 ? step(0.42, raw_foam) * 0.92 : smoothstep(0.18, 0.82, raw_foam);
 
-	// Night-safe foam luminance (foam is lit by ambient/moon, never self-lit neon white!)
-	vec3 shaded_foam = foam_color * mix(0.22, 1.0, day);
+	// Night-safe foam luminance (lit by ambient/moon, never self-lit neon white!)
+	vec3 shaded_foam = foam_color * mix(0.20, 1.0, day) * mix(1.0, 0.72, frag_shore_ao);
 
-	vec3 water_surface_col = mix(absorbed_water + caustic_contrib * 0.55, sky_reflect, fresnel);
+	vec3 water_surface_col = mix(absorbed_water + caustic_contrib * 0.55, final_reflect, fresnel);
 	ALBEDO = mix(water_surface_col, shaded_foam, final_foam);
 
-	// Subtle daytime caustic sparkle only; strictly near-zero emission at night
-	EMISSION = caustic_contrib * 0.14 * (1.0 - final_foam) * day;
+	// Subtle daytime caustic + bounded sun-glint only; strictly near-zero emission at night
+	EMISSION = (caustic_contrib * 0.14 + sun_glint * 0.28) * (1.0 - final_foam) * day;
 	ROUGHNESS = clamp(mix(render_style == 1 ? 0.14 : 0.05, 0.44, final_foam), 0.04, 0.65);
 	METALLIC = 0.0;
-	SPECULAR = clamp(mix(mix(0.28, 0.88, day), 0.25, final_foam), 0.12, 0.92);
+	SPECULAR = clamp(mix(mix(0.24, 0.88, day), 0.25, final_foam), 0.12, 0.92);
 	ALPHA = clamp(mix(0.64, 0.96, max(effective_depth_blend, fresnel)) + final_foam * 0.22, 0.52, 0.98);
+
+	float aerial_t = 1.0;
+	FOG = seed_eval_aerial_fog_output(CAMERA_POSITION_WORLD, v_world_pos, day, sky_night_reflect, aerial_t);
 }

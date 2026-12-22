@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://drtswhteisgl2"
+path="res://.godot/imported/seed_aerial_composite.glsl-270a5f41bed2e5e5a50d34805a493b7c.res"
+
+[deps]
+
+source_file="res://shaders/seed_aerial_composite.glsl"
+dest_files=["res://.godot/imported/seed_aerial_composite.glsl-270a5f41bed2e5e5a50d34805a493b7c.res"]
+
+[params]
+

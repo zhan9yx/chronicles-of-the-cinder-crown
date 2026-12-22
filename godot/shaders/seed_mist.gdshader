@@ -1,7 +1,9 @@
 shader_type fog;
 
 // Godot 4.7 FogVolume volumetric shader for valley mist, buoyant thermal smoke
-// plumes, doorway exchange portals, and indoor shelter masking (Wave 213A).
+// plumes, doorway exchange portals, and indoor shelter masking (Wave 213A + WP-060-R).
+// Supports single_pass_compositor_active guard to prevent double distance fog when
+// SeedAerialCompositor owns the unified 0..4500m linear HDR scattering pass.
 
 uniform float mist_density : hint_range(0.0, 1.0) = 0.08;
 uniform float height_falloff : hint_range(0.05, 4.0) = 0.35;
@@ -24,6 +26,14 @@ uniform float window_draft_01 : hint_range(0.0, 1.0) = 0.0;
 
 uniform int mist_steps : hint_range(16, 96) = 64;
 uniform float detail_scale : hint_range(0.25, 2.0) = 1.0;
+
+// WP-060-R single-source sun, linear HDR, and single-pass compositor guard uniforms
+uniform bool single_pass_compositor_active = false;
+uniform vec3 sun_direction = vec3(-0.774, 0.326, -0.542);
+uniform vec4 sun_color : source_color = vec4(1.0, 0.851, 0.651, 1.0);
+uniform vec4 sky_horizon_color : source_color = vec4(0.95, 0.69, 0.45, 1.0);
+uniform float mie_g : hint_range(0.0, 0.95) = 0.70;
+uniform float compositor_mist_scale : hint_range(0.0, 1.0) = 0.0;
 
 float hash31(vec3 p) {
 	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
@@ -61,12 +71,16 @@ void fog() {
 	float detail_noise = mist_steps >= 48 ? noise3d(advected_pos * 0.34 * detail_scale) : base_noise;
 	float mist_wisp = mix(base_noise, detail_noise, 0.35);
 
-	// 1. Valley mist with vertical falloff and edge fade inside FogVolume bounds
+	// 1. Valley mist with vertical falloff and edge fade inside FogVolume bounds.
+	// When SeedAerialCompositor owns the single linear HDR pass, suppress broad ambient
+	// valley mist (compositor_mist_scale=0.0) so distance fog is never doubled while
+	// preserving localized doorway exchange wisps and buoyant thermal smoke plumes.
 	vec3 edge_dist = min(UVW, vec3(1.0) - UVW);
 	float box_fade = smoothstep(0.0, 0.12, min(edge_dist.x, min(edge_dist.y, edge_dist.z)));
 	float vertical_factor = exp(-UVW.y * (1.5 + height_falloff * 3.0));
 	float outdoor_factor = clamp(1.0 - shelter_mask_01 + window_draft_01, 0.0, 1.0);
-	float local_mist = mist_density * vertical_factor * (0.55 + 0.65 * mist_wisp) * box_fade * outdoor_factor;
+	float ambient_mist_gate = single_pass_compositor_active ? clamp(compositor_mist_scale, 0.0, 1.0) : 1.0;
+	float local_mist = mist_density * vertical_factor * (0.55 + 0.65 * mist_wisp) * box_fade * outdoor_factor * ambient_mist_gate;
 
 	// 2. Doorway exchange wisp when an interior/exterior portal is open
 	float door_dist = length(WORLD_POSITION - doorway_origin);
@@ -94,7 +108,11 @@ void fog() {
 	float total_density = clamp(local_mist + local_smoke, 0.0, 1.0);
 	float smoke_ratio = total_density > 0.0001 ? clamp(local_smoke / total_density, 0.0, 1.0) : 0.0;
 
+	vec3 sun_n = (length(sun_direction) > 1e-4) ? normalize(sun_direction) : vec3(0.0, 1.0, 0.0);
+	float sun_warm_w = clamp(1.0 - smoothstep(0.08, 0.55, abs(sun_n.y)), 0.0, 1.0) * smoothstep(-0.08, 0.12, sun_n.y);
+	vec3 linear_mist_col = mix(mist_albedo.rgb, mix(sky_horizon_color.rgb, sun_color.rgb, clamp(mie_g * 0.45, 0.0, 0.45)), sun_warm_w * 0.32);
+
 	DENSITY = total_density;
-	ALBEDO = mix(mist_albedo.rgb, smoke_albedo.rgb, smoke_ratio);
+	ALBEDO = mix(linear_mist_col, smoke_albedo.rgb, smoke_ratio);
 	EMISSION = smoke_emission.rgb * ember_glow;
 }

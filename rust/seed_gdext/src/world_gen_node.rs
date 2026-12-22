@@ -6,12 +6,25 @@
 
 use godot::prelude::*;
 use seed_core::relief::columns::{EditShape, TerrainEditKind, TerrainEditOp};
+use seed_core::relief::composition_spec::{
+    CompositionSpec, RockFormationSpec, V06_GENERATOR_VERSION,
+};
+use seed_core::relief::mesher::refined_surface::MAX_AUTHORITATIVE_WALKABLE_DEVIATION_M;
+use seed_core::relief::mesher::{
+    BoundaryFeatureKind, DistanceResolutionBand, FeatureEdgeHint, NeighborColumns,
+    RefinementBudget, RefinementReport, SurfaceTopology, refine_surface_with_report,
+};
 use seed_core::relief::pipeline::{
-    CitySolutionSummary, HorizonRingOptions, NeighborLods, ReliefWorldPipeline, TileBuildOutput,
-    TileBuildRequest, parse_relief_site_plan_json,
+    CapitalCompositionResult, CitySolutionSummary, HorizonRingOptions, NeighborLods,
+    ReliefWorldPipeline, TileBuildOutput, TileBuildRequest, parse_relief_site_plan_json,
+    solve_capital_composition, tile_bounds_xz,
+};
+use seed_core::relief::retaining::arcade::arcade_runs_digest;
+use seed_core::relief::streets::waterfront::{
+    ShorelineSpec, SolvedWaterfront, solve_waterfront,
 };
 use seed_core::relief::{
-    MeshPacket, ReliefMaterialId, SpanFlags, TerrainRevision, digest_to_hex,
+    MeshPacket, ReliefMaterialId, Sha256, SpanFlags, TerrainRevision, digest_to_hex,
 };
 use seed_core::serde_json::{self, Map, Value};
 use seed_core::terrain_blend::GroundMaterial;
@@ -34,6 +47,10 @@ pub struct SeedWorldGenNode {
     bound_epoch: u64,
     bound_revision: u64,
     relief_v5: Option<ReliefV5Runtime>,
+    composition_rock_formations: Vec<RockFormationSpec>,
+    composition_feature_hints: Vec<FeatureEdgeHint>,
+    composition_bounds_xz: Option<[f64; 4]>,
+    refinement_focus_xyz: Option<[f64; 3]>,
 }
 
 #[godot_api]
@@ -46,6 +63,10 @@ impl INode for SeedWorldGenNode {
             bound_epoch: 0,
             bound_revision: 0,
             relief_v5: None,
+            composition_rock_formations: Vec::new(),
+            composition_feature_hints: Vec::new(),
+            composition_bounds_xz: None,
+            refinement_focus_xyz: None,
         }
     }
 }
@@ -1759,6 +1780,233 @@ impl SeedWorldGenNode {
         }
         out
     }
+
+    // -------------------------------------------------------------------------
+    // v0.6.0 Native Capital Composition Packet & Near-Field Refined Tile Bridge (WP-060-S)
+    // -------------------------------------------------------------------------
+
+    /// Set the live world-space focus/camera position used by `request_refined_tile` to
+    /// determine near-field refinement distance bands and graceful out-of-range fallback.
+    #[func]
+    pub fn set_refinement_focus_v6(&mut self, focus_pos: Vector3) {
+        if focus_pos.x.is_finite() && focus_pos.y.is_finite() && focus_pos.z.is_finite() {
+            self.refinement_focus_xyz = Some([
+                f64::from(focus_pos.x),
+                f64::from(focus_pos.y),
+                f64::from(focus_pos.z),
+            ]);
+        }
+    }
+
+    /// Clear any explicit v0.6 near-field focus override (reverts to corridor-bounds near-field mode).
+    #[func]
+    pub fn clear_refinement_focus_v6(&mut self) {
+        self.refinement_focus_xyz = None;
+    }
+
+    /// Solve a versioned v0.6.0 Capital Composition packet directly from a `CompositionSpec`
+    /// JSON string or Godot `Dictionary` via the unified `WP-060-O` master pipeline
+    /// `seed_core::relief::pipeline::solve_capital_composition`:
+    /// - `rock_formation::RockFormationField` (strike/dip strata, conjugate joints, outcrops)
+    /// - `streets` & `waterfront::solve_capital_waterfront` (climbing streets, non-constant bathymetry, quays, piers, bridges, steps)
+    /// - `urban_blocks::solve_urban_blocks` (26 continuous terraced blocks & 294 roof-sea buildings)
+    /// - `arcade::solve_composition_arcades` + Citadel vaulted plinths (11 runs, <= 18 m blank wall runs, 0 blocked arches)
+    /// - `citadel::solve_citadel_plan` (52-structure 4-tier Aldermere + Nest hybrid crown preserving L17/L18/L20)
+    /// - `habitat_community::generate_community_in_world` + geological outcrops (real-AABB exclusions, 0 road-boulder intrusions)
+    /// - Dynamic site-plan legacy terrace reconciliation (superseded corridor slabs & horizon exclusions)
+    /// - Deterministic block-level & Citadel HLOD clusters for zero-duplication MultiMesh batching.
+    #[func]
+    pub fn build_composition_packet(
+        &mut self,
+        spec_json_or_dict: Variant,
+        seed: i64,
+    ) -> VarDictionary {
+        let t0 = Instant::now();
+        let comp = match parse_composition_spec_variant(&spec_json_or_dict) {
+            Ok(c) => c.canonicalized(),
+            Err(reason) => {
+                let mut err = VarDictionary::new();
+                err.set("ok", false);
+                err.set("schema_version", i64::from(V06_GENERATOR_VERSION));
+                err.set("generator_version", i64::from(V06_GENERATOR_VERSION));
+                err.set("fallback_v5_ready", true);
+                err.set("relief_v5_configured", self.relief_v5.is_some());
+                err.set("error", &GString::from(reason.as_str()));
+                return err;
+            }
+        };
+
+        let u_seed = seed as u64;
+        let solved = match solve_composition_v6_internal(&comp, u_seed) {
+            Ok(s) => s,
+            Err(reason) => {
+                let mut err = VarDictionary::new();
+                err.set("ok", false);
+                err.set("schema_version", i64::from(V06_GENERATOR_VERSION));
+                err.set("generator_version", i64::from(V06_GENERATOR_VERSION));
+                err.set("fallback_v5_ready", true);
+                err.set("relief_v5_configured", self.relief_v5.is_some());
+                err.set("error", &GString::from(reason.as_str()));
+                return err;
+            }
+        };
+
+        // Cache geological formations & curb/cliff feature hints for subsequent near-field
+        // `request_refined_tile` calls without mutating any v0.5 authoritative state.
+        self.composition_rock_formations = comp.rock_formations.clone();
+        self.composition_bounds_xz = Some(comp.corridor_bounds_xz);
+        self.composition_feature_hints = build_feature_hints_from_composition(&comp);
+
+        let build_ms = t0.elapsed().as_secs_f64() * 1000.0;
+        composition_packet_to_dict(&comp, &solved, seed, self.relief_v5.is_some(), build_ms)
+    }
+
+    /// Request a near-field `0.125-0.25 m` hard-edged voxel-refined `MeshPacket` for tile
+    /// `(cx, cz)` within `budget_tris` and `quality_tier` using Wave-2 `refined_surface::refine_surface_with_report`.
+    ///
+    /// Guarantees `<= 0.02 m` authoritative walkable collision parity (`collider_tris` preserved
+    /// bit-for-bit from authoritative multi-span columns) and graceful fallback to base v0.5 tiles
+    /// when outside near-field or when triangle budget is exhausted.
+    #[func]
+    pub fn request_refined_tile(
+        &self,
+        cx: i32,
+        cz: i32,
+        budget_tris: i32,
+        quality_tier: GString,
+    ) -> VarDictionary {
+        let t0 = Instant::now();
+        let norm_tier = normalize_quality_tier(&quality_tier.to_string());
+
+        let Some(ref rt) = self.relief_v5 else {
+            let mut err = VarDictionary::new();
+            err.set("ok", false);
+            err.set("schema_version", i64::from(V06_GENERATOR_VERSION));
+            err.set("tile_x", cx);
+            err.set("tile_z", cz);
+            err.set("quality_tier", norm_tier);
+            err.set("refined", false);
+            err.set("fallback_used", true);
+            err.set("fallback_reason", "relief_v5_not_configured");
+            err.set("budget_tris", budget_tris.max(0));
+            err.set("collider_parity_ok", true);
+            err.set("max_walkable_deviation_m", 0.0_f64);
+            err.set("error", "relief_v5_not_configured");
+            return err;
+        };
+
+        let tile_aabb = tile_bounds_xz(cx, cz);
+        let near_radius_m = near_field_radius_for_tier(norm_tier);
+        let in_near_field = match self.refinement_focus_xyz {
+            Some(focus) => {
+                point_to_aabb_distance_xz(focus[0], focus[2], tile_aabb) <= near_radius_m
+            }
+            None => {
+                let mut bounds = rt.pipeline.plan().bounds_xz;
+                bounds[0] -= 32.0;
+                bounds[1] -= 32.0;
+                bounds[2] += 32.0;
+                bounds[3] += 32.0;
+                let overlaps_v5 = aabbs_overlap_xz(tile_aabb, bounds);
+                let overlaps_v6 = self
+                    .composition_bounds_xz
+                    .is_some_and(|cb| aabbs_overlap_xz(tile_aabb, cb));
+                overlaps_v5 || overlaps_v6
+            }
+        };
+
+        // Graceful fallback when requested tile lies outside near-field refinement band.
+        if !in_near_field {
+            let fallback_lod = 2_u8;
+            let base_out = rt.pipeline.build_tile_packet_with_timing(
+                cx,
+                cz,
+                fallback_lod,
+                NeighborLods::same(fallback_lod),
+            );
+            let input_tris = base_out.packet.indices.len() / 3;
+            let build_ms = t0.elapsed().as_secs_f64() * 1000.0;
+            let mut d = mesh_packet_to_dict(&base_out.packet, cx, cz, build_ms);
+            let empty_report = RefinementReport {
+                input_visual_triangles: input_tris,
+                output_visual_triangles: input_tris,
+                input_collider_triangles: base_out.packet.collider_tris.len() / 3,
+                output_collider_triangles: base_out.packet.collider_tris.len() / 3,
+                finest_voxel_size_m: 2.0,
+                ..RefinementReport::default()
+            };
+            attach_v6_refinement_metadata(
+                &mut d,
+                norm_tier,
+                budget_tris,
+                false,
+                true,
+                "outside_near_field",
+                true,
+                &empty_report,
+            );
+            return d;
+        }
+
+        // Inside near-field: fetch cached authoritative multi-span column tile + cardinal halo
+        // and base MeshPacket, then run adaptive hard-edged voxel refinement under budget.
+        let base_lod = rt.pipeline.canonical_support_lod(cx, cz);
+        let center = rt.pipeline.get_column_tile(cx, cz, base_lod);
+        let west = rt.pipeline.get_column_tile(cx - 1, cz, base_lod);
+        let east = rt.pipeline.get_column_tile(cx + 1, cz, base_lod);
+        let north = rt.pipeline.get_column_tile(cx, cz - 1, base_lod);
+        let south = rt.pipeline.get_column_tile(cx, cz + 1, base_lod);
+        let neighbors = NeighborColumns::cardinal(
+            Some(west.as_ref()),
+            Some(east.as_ref()),
+            Some(north.as_ref()),
+            Some(south.as_ref()),
+        );
+        let base_pkt = rt
+            .pipeline
+            .build_tile_packet(cx, cz, base_lod, NeighborLods::same(base_lod));
+
+        let budget = build_refinement_budget(budget_tris, norm_tier, near_radius_m);
+        let mut topology = SurfaceTopology::new(center.as_ref())
+            .with_neighbors(neighbors)
+            .with_rock_formations(&self.composition_rock_formations)
+            .with_feature_hints(&self.composition_feature_hints)
+            .with_seed(rt.pipeline.seed());
+        if let Some(focus) = self.refinement_focus_xyz {
+            topology = topology.with_camera(focus, None);
+        }
+
+        let (refined_pkt, report) = refine_surface_with_report(&base_pkt, &budget, &topology);
+        let build_ms = t0.elapsed().as_secs_f64() * 1000.0;
+
+        let collider_parity_ok = report.max_walkable_deviation_m
+            <= MAX_AUTHORITATIVE_WALKABLE_DEVIATION_M + 1e-6
+            && refined_pkt.collider_tris.len() == base_pkt.collider_tris.len();
+        let refined = report.refined_cells > 0;
+        let (fallback_used, fallback_reason) = if refined {
+            (false, "")
+        } else if budget_tris <= 0
+            || report.budget_capped_cells > 0
+            || report.input_visual_triangles >= budget.max_triangles
+        {
+            (true, "budget_exhausted")
+        } else {
+            (true, "low_error_interior")
+        };
+
+        let mut d = mesh_packet_to_dict(&refined_pkt, cx, cz, build_ms);
+        attach_v6_refinement_metadata(
+            &mut d,
+            norm_tier,
+            budget_tris,
+            refined,
+            fallback_used,
+            fallback_reason,
+            collider_parity_ok,
+            &report,
+        );
+        d
+    }
 }
 
 // =============================================================================
@@ -2295,6 +2543,1144 @@ fn json_object_to_dict(map: &Map<String, Value>) -> VarDictionary {
         d.set(k.as_str(), &json_value_to_variant(v));
     }
     d
+}
+
+// =============================================================================
+// v0.6.0 Composition Packet Solver & Near-Field Refinement Helpers (WP-060-O + WP-060-S)
+// =============================================================================
+
+struct SolvedCompositionV6 {
+    composition: CapitalCompositionResult,
+    waterfronts: Vec<SolvedWaterfront>,
+    arcade_digest_hex: String,
+    habitat_exclusions_xz: Vec<[f64; 4]>,
+    hlod_clusters: Vec<HlodClusterV6>,
+    packet_hash: String,
+}
+
+#[derive(Debug, Clone)]
+struct HlodAssetBatchV6 {
+    entry_id: String,
+    placement_ids: Vec<String>,
+}
+
+#[derive(Debug, Clone)]
+struct HlodClusterV6 {
+    cluster_id: String,
+    kind: String,
+    block_id: String,
+    district_id: String,
+    bounds_xz: [f64; 4],
+    center_xyz: [f64; 3],
+    radius_m: f64,
+    elevation_band_m: [f64; 2],
+    roof_palette: String,
+    wall_palette: String,
+    building_count: usize,
+    unique_asset_ids: Vec<String>,
+    asset_batches: Vec<HlodAssetBatchV6>,
+    lod_distances_m: [f64; 4],
+    skyline_protected: bool,
+}
+
+/// Unified pure-Rust v0.6.0 composition assembly powered directly by `WP-060-O`'s
+/// `seed_core::relief::pipeline::solve_capital_composition`.
+fn solve_composition_v6_internal(
+    comp: &CompositionSpec,
+    seed: u64,
+) -> Result<SolvedCompositionV6, String> {
+    // 1. Authoritative master v0.6.0 capital composition solve (`WP-060-O`):
+    //    RockFormationField -> Climbing Streets & Waterfront -> 26 Urban Blocks / 294 Roof-Sea
+    //    Buildings -> 11 Vaulted Arcade Runs -> 52-Structure Citadel Crown (L17/L18/L20 locked) ->
+    //    Ecological Habitat Communities & Outcrops (0 road-boulder intrusions) -> Dynamic Horizon
+    //    Exclusions & Superseded Legacy Terraces.
+    let composition = solve_capital_composition(comp, seed)
+        .map_err(|e| format!("solve_capital_composition failed: {e}"))?;
+
+    // 2. Preserve primary capital waterfront first; solve any secondary waterfront domains if present.
+    let mut waterfronts: Vec<SolvedWaterfront> = Vec::with_capacity(comp.waterfronts.len().max(1));
+    waterfronts.push(composition.waterfront.clone());
+    let mut extra_waterfronts: Vec<SolvedWaterfront> = Vec::new();
+    for wf in &comp.waterfronts {
+        if wf.id == composition.waterfront.waterfront_id {
+            continue;
+        }
+        let mut shoreline = ShorelineSpec::from_waterfront_domain(wf);
+        shoreline.protected_volumes = comp.protected_volumes.clone();
+        let solved_wf = solve_waterfront(wf, &shoreline, &composition.climbing_streets)
+            .map_err(|e| format!("waterfront '{}' solve failed: {e}", wf.id))?;
+        extra_waterfronts.push(solved_wf);
+    }
+    extra_waterfronts.sort_by(|a, b| a.waterfront_id.cmp(&b.waterfront_id));
+    waterfronts.extend(extra_waterfronts);
+
+    // 3. Authoritative arcade digest across corridor + Citadel vaulted plinth runs.
+    let arcade_digest = arcade_runs_digest(&composition.arcade_runs);
+    let arcade_digest_hex = digest_to_hex(&arcade_digest);
+
+    // 4. Unified canonical real-AABB habitat exclusions (blocks, buildings, citadel, quays,
+    //    protected volumes, plus any authored habitat-zone explicit exclusions).
+    let mut habitat_exclusions_xz: Vec<[f64; 4]> =
+        Vec::with_capacity(composition.habitat_exclusions.len() + comp.habitat_communities.len());
+    for reg in &composition.habitat_exclusions {
+        habitat_exclusions_xz.push(reg.bounds_xz);
+    }
+    for zone in &comp.habitat_communities {
+        habitat_exclusions_xz.extend_from_slice(&zone.aabb_exclusions_xz);
+    }
+    canonicalize_aabb_list(&mut habitat_exclusions_xz);
+
+    // 5. Block-level & 52-structure Citadel HLOD clusters with deduplicated MultiMesh batches.
+    let hlod_clusters = build_hlod_clusters_v6(comp, &composition);
+
+    // 6. Canonical order-invariant SHA-256 packet hash over the unified WP-060-O composition
+    //    digest, waterfronts, exclusions, and HLOD clusters.
+    let packet_hash = compute_v6_composition_packet_hash(
+        seed,
+        comp,
+        &composition,
+        &waterfronts,
+        &habitat_exclusions_xz,
+        &hlod_clusters,
+    );
+
+    Ok(SolvedCompositionV6 {
+        composition,
+        waterfronts,
+        arcade_digest_hex,
+        habitat_exclusions_xz,
+        hlod_clusters,
+        packet_hash,
+    })
+}
+
+fn parse_composition_spec_variant(v: &Variant) -> Result<CompositionSpec, String> {
+    if let Ok(gs) = v.try_to::<GString>() {
+        let raw = gs.to_string();
+        if raw.trim().is_empty() {
+            return Err("composition spec JSON string is empty".to_string());
+        }
+        return CompositionSpec::from_json_str(&raw)
+            .map_err(|e| format!("invalid v6 CompositionSpec JSON: {e}"));
+    }
+    if let Ok(dict) = v.try_to::<VarDictionary>() {
+        let json_val = dict_to_json_value(&dict);
+        let spec: CompositionSpec = serde_json::from_value(json_val)
+            .map_err(|e| format!("invalid v6 CompositionSpec Dictionary: {e}"))?;
+        spec.validate()
+            .map_err(|e| format!("v6 CompositionSpec validation failed: {e}"))?;
+        return Ok(spec);
+    }
+    Err("build_composition_packet expects a CompositionSpec JSON String or Dictionary".to_string())
+}
+
+fn variant_to_json_value(val: &Variant) -> Value {
+    match val.get_type() {
+        VariantType::NIL => Value::Null,
+        VariantType::BOOL => Value::Bool(val.try_to::<bool>().unwrap_or(false)),
+        VariantType::INT => Value::from(val.try_to::<i64>().unwrap_or(0)),
+        VariantType::FLOAT => {
+            let f = val.try_to::<f64>().unwrap_or(0.0);
+            // Godot's `JSON.parse_string()` parses all JSON numbers as `FLOAT` (e.g. `2.0`).
+            // Emit exact integral floats as JSON integers so `serde_json` accepts them for
+            // both integer (`u8`/`u32`/`i64`) and floating-point (`f32`/`f64`) schema fields.
+            if f.is_finite()
+                && f.fract() == 0.0
+                && f >= (i64::MIN as f64)
+                && f <= ((i64::MAX - 1024) as f64)
+            {
+                Value::from(f as i64)
+            } else {
+                serde_json::Number::from_f64(f)
+                    .map(Value::Number)
+                    .unwrap_or(Value::Null)
+            }
+        }
+        VariantType::STRING | VariantType::STRING_NAME => {
+            Value::String(val.try_to::<GString>().map(|s| s.to_string()).unwrap_or_default())
+        }
+        VariantType::VECTOR2 => {
+            let v2 = val.try_to::<Vector2>().unwrap_or(Vector2::ZERO);
+            Value::Array(vec![
+                Value::from(f64::from(v2.x)),
+                Value::from(f64::from(v2.y)),
+            ])
+        }
+        VariantType::VECTOR3 => {
+            let v3 = val.try_to::<Vector3>().unwrap_or(Vector3::ZERO);
+            Value::Array(vec![
+                Value::from(f64::from(v3.x)),
+                Value::from(f64::from(v3.y)),
+                Value::from(f64::from(v3.z)),
+            ])
+        }
+        VariantType::ARRAY => {
+            let arr = val.try_to::<VarArray>().unwrap_or_default();
+            let mut out = Vec::with_capacity(arr.len());
+            for item in arr.iter_shared() {
+                out.push(variant_to_json_value(&item));
+            }
+            Value::Array(out)
+        }
+        VariantType::DICTIONARY => {
+            let d = val.try_to::<VarDictionary>().unwrap_or_default();
+            dict_to_json_value(&d)
+        }
+        VariantType::PACKED_FLOAT32_ARRAY => {
+            let arr = val.try_to::<PackedFloat32Array>().unwrap_or_default();
+            Value::Array(arr.as_slice().iter().map(|&f| Value::from(f64::from(f))).collect())
+        }
+        VariantType::PACKED_FLOAT64_ARRAY => {
+            let arr = val.try_to::<PackedFloat64Array>().unwrap_or_default();
+            Value::Array(arr.as_slice().iter().map(|&f| Value::from(f)).collect())
+        }
+        VariantType::PACKED_INT32_ARRAY => {
+            let arr = val.try_to::<PackedInt32Array>().unwrap_or_default();
+            Value::Array(arr.as_slice().iter().map(|&i| Value::from(i)).collect())
+        }
+        VariantType::PACKED_STRING_ARRAY => {
+            let arr = val.try_to::<PackedStringArray>().unwrap_or_default();
+            Value::Array(arr.as_slice().iter().map(|s| Value::String(s.to_string())).collect())
+        }
+        _ => Value::String(val.to_string()),
+    }
+}
+
+fn dict_to_json_value(dict: &VarDictionary) -> Value {
+    let mut map = Map::new();
+    for (k, v) in dict.iter_shared() {
+        let key_str = k
+            .try_to::<GString>()
+            .map(|s| s.to_string())
+            .unwrap_or_else(|_| k.to_string());
+        map.insert(key_str, variant_to_json_value(&v));
+    }
+    Value::Object(map)
+}
+
+fn build_hlod_clusters_v6(
+    comp: &CompositionSpec,
+    cap: &CapitalCompositionResult,
+) -> Vec<HlodClusterV6> {
+    let mut clusters: Vec<HlodClusterV6> = Vec::with_capacity(
+        cap.urban_blocks.blocks.len() + comp.citadel_clusters.len().max(1),
+    );
+    let block_poly_by_id: BTreeMap<&str, &Vec<[f64; 2]>> = comp
+        .urban_blocks
+        .iter()
+        .map(|b| (b.id.as_str(), &b.polygon_xz))
+        .collect();
+    let block_bounds_by_id: BTreeMap<&str, [f64; 4]> = cap
+        .horizon_exclusions
+        .iter()
+        .filter_map(|ez| {
+            ez.id
+                .strip_prefix("v06_blk_")
+                .map(|bid| (bid, ez.bounds_xz))
+        })
+        .collect();
+
+    for blk in &cap.urban_blocks.blocks {
+        let mut min_x = f64::INFINITY;
+        let mut min_z = f64::INFINITY;
+        let mut max_x = f64::NEG_INFINITY;
+        let mut max_z = f64::NEG_INFINITY;
+        let mut min_y = blk.elevation_band_m[0];
+        let mut max_y = blk.elevation_band_m[1];
+
+        if let Some(poly) = block_poly_by_id.get(blk.block_id.as_str()) {
+            for p in *poly {
+                min_x = min_x.min(p[0]);
+                min_z = min_z.min(p[1]);
+                max_x = max_x.max(p[0]);
+                max_z = max_z.max(p[1]);
+            }
+        } else if let Some(&b) = block_bounds_by_id.get(blk.block_id.as_str()) {
+            min_x = min_x.min(b[0]);
+            min_z = min_z.min(b[1]);
+            max_x = max_x.max(b[2]);
+            max_z = max_z.max(b[3]);
+        }
+
+        let mut grouped: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for bld in &blk.buildings {
+            for fp in &bld.envelope.footprint_xz {
+                min_x = min_x.min(fp[0]);
+                min_z = min_z.min(fp[1]);
+                max_x = max_x.max(fp[0]);
+                max_z = max_z.max(fp[1]);
+            }
+            min_y = min_y.min(bld.envelope.floor_y_m);
+            max_y = max_y.max(bld.envelope.ridge_y_m);
+            grouped
+                .entry(bld.envelope.entry_id.clone())
+                .or_default()
+                .push(bld.envelope.placement_id.clone());
+        }
+        if !min_x.is_finite() {
+            min_x = 0.0;
+            max_x = 16.0;
+            min_z = 0.0;
+            max_z = 16.0;
+        }
+        let cx = 0.5 * (min_x + max_x);
+        let cy = 0.5 * (min_y + max_y);
+        let cz = 0.5 * (min_z + max_z);
+        let radius_m = (0.5 * (max_x - min_x)).hypot(0.5 * (max_z - min_z)).max(4.0);
+
+        let mut unique_asset_ids: Vec<String> = Vec::with_capacity(grouped.len());
+        let mut asset_batches: Vec<HlodAssetBatchV6> = Vec::with_capacity(grouped.len());
+        for (entry_id, mut pids) in grouped {
+            pids.sort();
+            unique_asset_ids.push(entry_id.clone());
+            asset_batches.push(HlodAssetBatchV6 {
+                entry_id,
+                placement_ids: pids,
+            });
+        }
+
+        clusters.push(HlodClusterV6 {
+            cluster_id: format!("hlod_block_{}", blk.block_id),
+            kind: "urban_block".to_string(),
+            block_id: blk.block_id.clone(),
+            district_id: blk.district_id.clone(),
+            bounds_xz: [min_x, min_z, max_x, max_z],
+            center_xyz: [cx, cy, cz],
+            radius_m,
+            elevation_band_m: [min_y, max_y],
+            roof_palette: blk.roof_palette.clone(),
+            wall_palette: blk.wall_palette.clone(),
+            building_count: blk.buildings.len(),
+            unique_asset_ids,
+            asset_batches,
+            lod_distances_m: [60.0, 180.0, 600.0, 2500.0],
+            skyline_protected: blk.district_id.contains("acropolis")
+                || blk.district_id.contains("citadel"),
+        });
+    }
+
+    // Primary solved Citadel Crown cluster (`WP-060-O`, all 52 structures across 4 tiers).
+    {
+        let cit = &cap.citadel;
+        let mut min_x = cit.bounds_xz[0];
+        let mut min_z = cit.bounds_xz[1];
+        let mut max_x = cit.bounds_xz[2];
+        let mut max_z = cit.bounds_xz[3];
+        let mut min_y = f64::INFINITY;
+        let mut max_y = cit
+            .crown_height_target_m
+            .max(cit.frustum_audit.crown_peak_y_m);
+        let mut grouped: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for st in &cit.structures {
+            min_x = min_x.min(st.aabb_min_xyz[0]);
+            min_z = min_z.min(st.aabb_min_xyz[2]);
+            max_x = max_x.max(st.aabb_max_xyz[0]);
+            max_z = max_z.max(st.aabb_max_xyz[2]);
+            min_y = min_y.min(st.base_y_m);
+            max_y = max_y.max(st.peak_y_m);
+            grouped
+                .entry(st.asset_id.clone())
+                .or_default()
+                .push(st.id.clone());
+        }
+        if !min_y.is_finite() {
+            min_y = 56.0;
+        }
+        let cx = 0.5 * (min_x + max_x);
+        let cy = 0.5 * (min_y + max_y);
+        let cz = 0.5 * (min_z + max_z);
+        let radius_m = (0.5 * (max_x - min_x)).hypot(0.5 * (max_z - min_z)).max(16.0);
+        let mut unique_asset_ids: Vec<String> = Vec::with_capacity(grouped.len());
+        let mut asset_batches: Vec<HlodAssetBatchV6> = Vec::with_capacity(grouped.len());
+        for (entry_id, mut pids) in grouped {
+            pids.sort();
+            unique_asset_ids.push(entry_id.clone());
+            asset_batches.push(HlodAssetBatchV6 {
+                entry_id,
+                placement_ids: pids,
+            });
+        }
+        clusters.push(HlodClusterV6 {
+            cluster_id: format!("hlod_citadel_{}", cit.cluster_id),
+            kind: "citadel_cluster".to_string(),
+            block_id: cit.cluster_id.clone(),
+            district_id: "dist_acropolis_citadel".to_string(),
+            bounds_xz: [min_x, min_z, max_x, max_z],
+            center_xyz: [cx, cy, cz],
+            radius_m,
+            elevation_band_m: [min_y, max_y],
+            roof_palette: cit.spire_palette.clone(),
+            wall_palette: cit.stone_palette.clone(),
+            building_count: cit.structures.len(),
+            unique_asset_ids,
+            asset_batches,
+            lod_distances_m: [60.0, 180.0, 600.0, 2600.0],
+            skyline_protected: true,
+        });
+    }
+
+    // Any secondary non-primary citadel clusters authored in custom specs.
+    for cit in &comp.citadel_clusters {
+        if cit.id == cap.citadel.cluster_id {
+            continue;
+        }
+        let mut min_x = f64::INFINITY;
+        let mut min_z = f64::INFINITY;
+        let mut max_x = f64::NEG_INFINITY;
+        let mut max_z = f64::NEG_INFINITY;
+        let mut min_y = f64::INFINITY;
+        let mut max_y = cit.crown_height_target_m;
+        let mut grouped: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        let mut count = 0usize;
+
+        for lm in &cit.locked_landmarks {
+            min_x = min_x.min(lm.position_xyz[0] - 0.5 * lm.envelope_m[0]);
+            max_x = max_x.max(lm.position_xyz[0] + 0.5 * lm.envelope_m[0]);
+            min_z = min_z.min(lm.position_xyz[2] - 0.5 * lm.envelope_m[2]);
+            max_z = max_z.max(lm.position_xyz[2] + 0.5 * lm.envelope_m[2]);
+            min_y = min_y.min(lm.position_xyz[1]);
+            max_y = max_y.max(lm.position_xyz[1] + lm.envelope_m[1]);
+            grouped
+                .entry(lm.entry_id.clone())
+                .or_default()
+                .push(lm.landmark_id.clone());
+            count += 1;
+        }
+        for w in &cit.wings {
+            min_x = min_x.min(w.position_xyz[0] - 0.5 * w.size_m[0]);
+            max_x = max_x.max(w.position_xyz[0] + 0.5 * w.size_m[0]);
+            min_z = min_z.min(w.position_xyz[2] - 0.5 * w.size_m[2]);
+            max_z = max_z.max(w.position_xyz[2] + 0.5 * w.size_m[2]);
+            min_y = min_y.min(w.position_xyz[1]);
+            max_y = max_y.max(w.position_xyz[1] + w.size_m[1]);
+            grouped
+                .entry(w.asset_id.clone())
+                .or_default()
+                .push(w.id.clone());
+            count += 1;
+        }
+        for tw in &cit.secondary_towers {
+            min_x = min_x.min(tw.position_xyz[0] - tw.base_radius_m);
+            max_x = max_x.max(tw.position_xyz[0] + tw.base_radius_m);
+            min_z = min_z.min(tw.position_xyz[2] - tw.base_radius_m);
+            max_z = max_z.max(tw.position_xyz[2] + tw.base_radius_m);
+            min_y = min_y.min(tw.position_xyz[1]);
+            max_y = max_y.max(tw.position_xyz[1] + tw.height_m);
+            grouped
+                .entry(tw.asset_id.clone())
+                .or_default()
+                .push(tw.id.clone());
+            count += 1;
+        }
+
+        if !min_x.is_finite() {
+            min_x = 120.0;
+            max_x = 600.0;
+            min_z = -1260.0;
+            max_z = -1030.0;
+            min_y = 136.0;
+        }
+        let cx = 0.5 * (min_x + max_x);
+        let cy = 0.5 * (min_y + max_y);
+        let cz = 0.5 * (min_z + max_z);
+        let radius_m = (0.5 * (max_x - min_x)).hypot(0.5 * (max_z - min_z)).max(16.0);
+        let mut unique_asset_ids: Vec<String> = Vec::with_capacity(grouped.len());
+        let mut asset_batches: Vec<HlodAssetBatchV6> = Vec::with_capacity(grouped.len());
+        for (entry_id, mut pids) in grouped {
+            pids.sort();
+            unique_asset_ids.push(entry_id.clone());
+            asset_batches.push(HlodAssetBatchV6 {
+                entry_id,
+                placement_ids: pids,
+            });
+        }
+
+        clusters.push(HlodClusterV6 {
+            cluster_id: format!("hlod_citadel_{}", cit.id),
+            kind: "citadel_cluster".to_string(),
+            block_id: cit.id.clone(),
+            district_id: "dist_acropolis_citadel".to_string(),
+            bounds_xz: [min_x, min_z, max_x, max_z],
+            center_xyz: [cx, cy, cz],
+            radius_m,
+            elevation_band_m: [min_y, max_y],
+            roof_palette: cit.spire_palette.clone(),
+            wall_palette: cit.stone_palette.clone(),
+            building_count: count,
+            unique_asset_ids,
+            asset_batches,
+            lod_distances_m: [60.0, 180.0, 600.0, 2600.0],
+            skyline_protected: true,
+        });
+    }
+
+    clusters.sort_by(|a, b| a.cluster_id.cmp(&b.cluster_id));
+    clusters
+}
+
+fn compute_v6_composition_packet_hash(
+    seed: u64,
+    comp: &CompositionSpec,
+    cap: &CapitalCompositionResult,
+    waterfronts: &[SolvedWaterfront],
+    habitat_exclusions_xz: &[[f64; 4]],
+    hlod_clusters: &[HlodClusterV6],
+) -> String {
+    let mut h = Sha256::new();
+    h.update(b"SEED_COMPOSITION_PACKET_V6\0");
+    h.update(&V06_GENERATOR_VERSION.to_le_bytes());
+    h.update(&seed.to_le_bytes());
+    h.update(&comp.canonical_digest());
+    h.update(&cap.digest);
+    h.update(&(waterfronts.len() as u32).to_le_bytes());
+    for wf in waterfronts {
+        h.update(&wf.canonical_digest());
+    }
+    h.update(&(habitat_exclusions_xz.len() as u32).to_le_bytes());
+    for ex in habitat_exclusions_xz {
+        for &c in ex {
+            h.update(&((c * 1000.0).round() as i64).to_le_bytes());
+        }
+    }
+    h.update(&(hlod_clusters.len() as u32).to_le_bytes());
+    for cl in hlod_clusters {
+        h.update(&(cl.cluster_id.len() as u32).to_le_bytes());
+        h.update(cl.cluster_id.as_bytes());
+        h.update(&(cl.building_count as u32).to_le_bytes());
+        h.update(&(cl.unique_asset_ids.len() as u32).to_le_bytes());
+        for aid in &cl.unique_asset_ids {
+            h.update(&(aid.len() as u32).to_le_bytes());
+            h.update(aid.as_bytes());
+        }
+    }
+    digest_to_hex(&h.finalize())
+}
+
+fn hash_habitat_instances(instances: &[seed_core::relief::HabitatInstance]) -> [u8; 32] {
+    let mut h = Sha256::new();
+    h.update(b"SEED_HAB_COMM_V6\0");
+    h.update(&(instances.len() as u64).to_le_bytes());
+    for inst in instances {
+        h.update(&inst.instance_id.to_le_bytes());
+        h.update(&inst.position_q[0].0.to_le_bytes());
+        h.update(&inst.position_q[1].0.to_le_bytes());
+        h.update(&inst.position_q[2].0.to_le_bytes());
+        h.update(&(inst.entry_id.len() as u32).to_le_bytes());
+        h.update(inst.entry_id.as_bytes());
+    }
+    h.finalize()
+}
+
+fn build_feature_hints_from_composition(comp: &CompositionSpec) -> Vec<FeatureEdgeHint> {
+    let mut hints = Vec::with_capacity(comp.street_frontages.len() + comp.arcade_walls.len());
+    for st in &comp.street_frontages {
+        if st.polyline_xz.len() >= 2 {
+            hints.push(FeatureEdgeHint {
+                kind: BoundaryFeatureKind::StreetCurb,
+                polyline_xz: st.polyline_xz.clone(),
+                influence_radius_m: (st.width_m as f32 * 0.6).clamp(2.5, 10.0),
+                salience_boost_m: 0.35,
+            });
+        }
+    }
+    for wall in &comp.arcade_walls {
+        if wall.polyline_xz.len() >= 2 {
+            hints.push(FeatureEdgeHint {
+                kind: BoundaryFeatureKind::CliffEdge,
+                polyline_xz: wall.polyline_xz.clone(),
+                influence_radius_m: 4.5,
+                salience_boost_m: 0.55,
+            });
+        }
+    }
+    hints
+}
+
+fn composition_packet_to_dict(
+    comp: &CompositionSpec,
+    solved: &SolvedCompositionV6,
+    seed: i64,
+    relief_v5_configured: bool,
+    build_ms: f64,
+) -> VarDictionary {
+    let cap = &solved.composition;
+    let mut d = VarDictionary::new();
+    d.set("ok", true);
+    d.set("error", "");
+    d.set("schema_version", i64::from(V06_GENERATOR_VERSION));
+    d.set("generator_version", i64::from(V06_GENERATOR_VERSION));
+    d.set("base_generator_version", i64::from(comp.base_generator_version));
+    d.set("region_id", &GString::from(comp.region_id.as_str()));
+    d.set("seed", seed);
+    d.set("packet_hash", &GString::from(solved.packet_hash.as_str()));
+    d.set("composition_digest", &GString::from(cap.digest_hex.as_str()));
+    d.set("fallback_v5_ready", true);
+    d.set("relief_v5_configured", relief_v5_configured);
+    d.set("corridor_bounds_xz", &f64_slice_to_var_array(&comp.corridor_bounds_xz));
+
+    // Districts
+    if let Ok(val) = serde_json::to_value(&comp.districts) {
+        d.set("districts", &json_value_to_variant(&val));
+    }
+
+    // Solved urban blocks (26 terraced blocks enriched with source polygon_xz or resolved bounds)
+    let block_poly_by_id: BTreeMap<&str, &Vec<[f64; 2]>> = comp
+        .urban_blocks
+        .iter()
+        .map(|b| (b.id.as_str(), &b.polygon_xz))
+        .collect();
+    let block_bounds_by_id: BTreeMap<&str, [f64; 4]> = cap
+        .horizon_exclusions
+        .iter()
+        .filter_map(|ez| {
+            ez.id
+                .strip_prefix("v06_blk_")
+                .map(|bid| (bid, ez.bounds_xz))
+        })
+        .collect();
+    let mut blocks_arr = VarArray::new();
+    for blk in &cap.urban_blocks.blocks {
+        let mut bd = VarDictionary::new();
+        bd.set("block_id", &GString::from(blk.block_id.as_str()));
+        bd.set("district_id", &GString::from(blk.district_id.as_str()));
+        bd.set("is_rowhouse_block", blk.is_rowhouse_block);
+        bd.set("side_gap_m", blk.side_gap_m);
+        bd.set("elevation_band_m", &f64_slice_to_var_array(&blk.elevation_band_m));
+        bd.set("roof_palette", &GString::from(blk.roof_palette.as_str()));
+        bd.set("wall_palette", &GString::from(blk.wall_palette.as_str()));
+        bd.set("block_frontage_coverage_01", f64::from(blk.block_frontage_coverage_01));
+        bd.set("roof_coverage_01", f64::from(blk.roof_coverage_01));
+        bd.set("courtyard_area_m2", blk.courtyard_area_m2);
+        bd.set("unassigned_void_area_m2", blk.unassigned_void_area_m2);
+        bd.set("building_count", blk.buildings.len() as i64);
+        bd.set("winning_j", blk.winning_score.total_j);
+        bd.set("hlod_cluster_id", &GString::from(format!("hlod_block_{}", blk.block_id).as_str()));
+        if let Some(poly) = block_poly_by_id.get(blk.block_id.as_str()) {
+            bd.set("polygon_xz", &poly_xz_to_var_array(poly));
+        } else if let Some(&b) = block_bounds_by_id.get(blk.block_id.as_str()) {
+            let rect = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]];
+            bd.set("polygon_xz", &poly_xz_to_var_array(&rect));
+        }
+        if let Some(ref cpoly) = blk.courtyard_polygon_xz {
+            bd.set("courtyard_polygon_xz", &poly_xz_to_var_array(cpoly));
+        }
+        let mut pids = VarArray::new();
+        for b in &blk.buildings {
+            pids.push(&GString::from(b.envelope.placement_id.as_str()).to_variant());
+        }
+        bd.set("building_ids", &pids);
+        blocks_arr.push(&bd.to_variant());
+    }
+    d.set("blocks", &blocks_arr);
+
+    // Solved roof-sea buildings (294 hillside building massings)
+    let mut buildings_arr = VarArray::new();
+    for bld in &cap.roof_sea_buildings {
+        let mut bd = VarDictionary::new();
+        bd.set("placement_id", &GString::from(bld.envelope.placement_id.as_str()));
+        bd.set("block_id", &GString::from(bld.envelope.block_id.as_str()));
+        bd.set("district_id", &GString::from(bld.district_id.as_str()));
+        bd.set("entry_id", &GString::from(bld.envelope.entry_id.as_str()));
+        bd.set("street_edge_id", &GString::from(bld.envelope.street_edge_id.as_str()));
+        bd.set("typology", &GString::from(format!("{:?}", bld.typology).to_ascii_lowercase().as_str()));
+        bd.set("roof_form", &GString::from(format!("{:?}", bld.roof_form).to_ascii_lowercase().as_str()));
+        bd.set("footprint_xz", &poly_xz_to_var_array(&bld.envelope.footprint_xz));
+        let ctr = polygon_centroid_xz(&bld.envelope.footprint_xz);
+        bd.set("center_xz", &f64_slice_to_var_array(&ctr));
+        bd.set("floor_y_m", bld.envelope.floor_y_m);
+        bd.set("eave_y_m", bld.envelope.eave_y_m);
+        bd.set("ridge_y_m", bld.envelope.ridge_y_m);
+        bd.set("entrance_xyz", &f64_slice_to_var_array(&bld.envelope.entrance_xyz));
+        bd.set("yaw_deg", bld.yaw_deg);
+        bd.set("ridge_direction_xz", &f64_slice_to_var_array(&bld.ridge_direction_xz));
+        bd.set("catalog_bounds_m", &f64_slice_to_var_array(&bld.catalog_bounds_m));
+        bd.set("uniform_scale", bld.uniform_scale);
+        bd.set("facade_width_m", bld.facade_width_m);
+        bd.set("depth_m", bld.depth_m);
+        bd.set("storeys", i64::from(bld.storeys));
+        bd.set("terrace_step_index", i64::from(bld.terrace_step_index));
+        bd.set("foundation_depth_m", bld.foundation_depth_m);
+        bd.set("roof_palette", &GString::from(bld.roof_palette.as_str()));
+        bd.set("wall_palette", &GString::from(bld.wall_palette.as_str()));
+        bd.set("lod_group", i64::from(bld.envelope.lod_group));
+        buildings_arr.push(&bd.to_variant());
+    }
+    d.set("buildings", &buildings_arr);
+
+    // Streets (frontages + solved A* climbing StreetGraph nodes/edges + coverage metrics)
+    let mut streets_dict = VarDictionary::new();
+    if let Ok(val) = serde_json::to_value(&comp.street_frontages) {
+        streets_dict.set("frontages", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&cap.climbing_streets.nodes) {
+        streets_dict.set("nodes", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&cap.climbing_streets.edges) {
+        streets_dict.set("edges", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&cap.urban_blocks.metrics.per_street_coverage) {
+        streets_dict.set("coverage", &json_value_to_variant(&val));
+    }
+    streets_dict.set(
+        "core_street_frontage_coverage_01",
+        f64::from(cap.urban_blocks.metrics.core_street_frontage_coverage_01),
+    );
+    d.set("streets", &streets_dict);
+
+    // Waterfront domains + primary capital waterfront convenience mirrors
+    let mut wf_dict = VarDictionary::new();
+    let mut wf_domains = VarArray::new();
+    for wf in &solved.waterfronts {
+        let one = solved_waterfront_to_dict(wf);
+        wf_domains.push(&one.to_variant());
+    }
+    wf_dict.set("domains", &wf_domains);
+    wf_dict.set("domain_count", solved.waterfronts.len() as i64);
+    if let Some(primary) = solved.waterfronts.first() {
+        let pdict = solved_waterfront_to_dict(primary);
+        for (k, v) in pdict.iter_shared() {
+            wf_dict.set(&k, &v);
+        }
+    }
+    d.set("waterfront", &wf_dict);
+
+    // Vaulted arcade retaining wall runs (merged 4 corridor + 7 citadel vaulted plinth runs)
+    let mut arcades_arr = VarArray::new();
+    let mut max_blank_run_m = 0.0_f64;
+    let mut total_arcade_bays = 0_usize;
+    let mut total_passable_arches = 0_usize;
+    for run in &cap.arcade_runs {
+        max_blank_run_m = max_blank_run_m.max(run.metrics.max_contiguous_blank_run_m);
+        total_arcade_bays += run.bays.len();
+        total_passable_arches += run.metrics.passable_arch_count;
+        if let Ok(val) = serde_json::to_value(run) {
+            arcades_arr.push(&json_value_to_variant(&val));
+        }
+    }
+    d.set("arcades", &arcades_arr);
+    if let Ok(val) = serde_json::to_value(&cap.corridor_arcade_runs) {
+        d.set("corridor_arcades", &json_value_to_variant(&val));
+    }
+    d.set("arcade_digest", &GString::from(solved.arcade_digest_hex.as_str()));
+
+    // Habitat communities, geological outcrops & unified real-AABB exclusions (0 road-boulder intrusions)
+    let mut hab_dict = VarDictionary::new();
+    let mut excl_arr = VarArray::new();
+    for ex in &solved.habitat_exclusions_xz {
+        excl_arr.push(&f64_slice_to_var_array(ex).to_variant());
+    }
+    hab_dict.set("aabb_exclusions_xz", &excl_arr);
+    if let Ok(val) = serde_json::to_value(&cap.habitat_exclusions) {
+        hab_dict.set("regions", &json_value_to_variant(&val));
+    }
+    let mut pv_ids = VarArray::new();
+    for pv in &comp.protected_volumes {
+        pv_ids.push(&GString::from(pv.id.as_str()).to_variant());
+    }
+    hab_dict.set("protected_volume_ids", &pv_ids);
+    let mut corr_ids = VarArray::new();
+    for corr in &comp.visual_corridors {
+        corr_ids.push(&GString::from(corr.id.as_str()).to_variant());
+    }
+    hab_dict.set("corridor_ids", &corr_ids);
+
+    let mut comm_arr = VarArray::new();
+    let mut total_hab_instances: usize = 0;
+    let mut total_rejected_boulders: usize = 0;
+    let zone_by_id: BTreeMap<&str, &seed_core::relief::HabitatCommunitySpec> = comp
+        .habitat_communities
+        .iter()
+        .map(|z| (z.id.as_str(), z))
+        .collect();
+    for hc in &cap.habitat_communities {
+        total_hab_instances += hc.instances.len();
+        total_rejected_boulders += hc.metrics.rejected_oversized_boulders;
+        let mut cd = VarDictionary::new();
+        cd.set("community_id", &GString::from(hc.community_id.as_str()));
+        cd.set("biome", &GString::from(hc.biome.as_str()));
+        cd.set("season_id", &GString::from(hc.season_id.as_str()));
+        cd.set("is_garden", hc.is_garden);
+        cd.set("instance_count", hc.instances.len() as i64);
+        cd.set(
+            "instances_digest",
+            &GString::from(digest_to_hex(&hash_habitat_instances(&hc.instances)).as_str()),
+        );
+        if let Some(zspec) = zone_by_id.get(hc.community_id.as_str()) {
+            cd.set("dominant_species", &GString::from(zspec.dominant_species.as_str()));
+            cd.set("polygon_xz", &poly_xz_to_var_array(&zspec.polygon_xz));
+        }
+        if let Ok(mval) = serde_json::to_value(&hc.metrics) {
+            cd.set("metrics", &json_value_to_variant(&mval));
+        }
+        comm_arr.push(&cd.to_variant());
+    }
+    hab_dict.set("communities", &comm_arr);
+    hab_dict.set("community_count", cap.habitat_communities.len() as i64);
+    hab_dict.set("exclusion_count", solved.habitat_exclusions_xz.len() as i64);
+    hab_dict.set("total_habitat_instances", total_hab_instances as i64);
+    hab_dict.set("total_rejected_oversized_boulders", total_rejected_boulders as i64);
+    hab_dict.set("geological_outcrop_count", cap.geological_outcrops.len() as i64);
+    hab_dict.set("road_boulder_intrusions", cap.summary.road_boulder_intrusions as i64);
+    d.set("habitat_exclusions", &hab_dict);
+
+    if let Ok(val) = serde_json::to_value(&cap.geological_outcrops) {
+        d.set("geological_outcrops", &json_value_to_variant(&val));
+    }
+
+    // Geological rock formations & bound outcrop sites
+    let mut rf_dict = VarDictionary::new();
+    rf_dict.set(
+        "digest_hex",
+        &GString::from(cap.rock_formations.canonical_digest_hex().as_str()),
+    );
+    rf_dict.set("formation_count", cap.rock_formations.len() as i64);
+    if let Ok(val) = serde_json::to_value(cap.rock_formations.formations()) {
+        rf_dict.set("formations", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&cap.outcrop_bindings) {
+        rf_dict.set("outcrop_sites", &json_value_to_variant(&val));
+    }
+    d.set("rock_formations", &rf_dict);
+
+    // HLOD clusters (block-level & 52-structure Citadel MultiMesh batches)
+    let mut hlod_arr = VarArray::new();
+    for cl in &solved.hlod_clusters {
+        let mut cd = VarDictionary::new();
+        cd.set("cluster_id", &GString::from(cl.cluster_id.as_str()));
+        cd.set("kind", &GString::from(cl.kind.as_str()));
+        cd.set("block_id", &GString::from(cl.block_id.as_str()));
+        cd.set("district_id", &GString::from(cl.district_id.as_str()));
+        cd.set("bounds_xz", &f64_slice_to_var_array(&cl.bounds_xz));
+        cd.set("center_xyz", &f64_slice_to_var_array(&cl.center_xyz));
+        cd.set("radius_m", cl.radius_m);
+        cd.set("elevation_band_m", &f64_slice_to_var_array(&cl.elevation_band_m));
+        cd.set("roof_palette", &GString::from(cl.roof_palette.as_str()));
+        cd.set("wall_palette", &GString::from(cl.wall_palette.as_str()));
+        cd.set("building_count", cl.building_count as i64);
+        cd.set("lod_distances_m", &f64_slice_to_var_array(&cl.lod_distances_m));
+        cd.set("skyline_protected", cl.skyline_protected);
+
+        let mut u_assets = VarArray::new();
+        for aid in &cl.unique_asset_ids {
+            u_assets.push(&GString::from(aid.as_str()).to_variant());
+        }
+        cd.set("unique_asset_ids", &u_assets);
+
+        let mut batches = VarArray::new();
+        for batch in &cl.asset_batches {
+            let mut bd = VarDictionary::new();
+            bd.set("entry_id", &GString::from(batch.entry_id.as_str()));
+            bd.set("instance_count", batch.placement_ids.len() as i64);
+            let mut pids = VarArray::new();
+            for pid in &batch.placement_ids {
+                pids.push(&GString::from(pid.as_str()).to_variant());
+            }
+            bd.set("placement_ids", &pids);
+            batches.push(&bd.to_variant());
+        }
+        cd.set("asset_batches", &batches);
+        hlod_arr.push(&cd.to_variant());
+    }
+    d.set("hlod_clusters", &hlod_arr);
+
+    // Solved 52-structure Citadel crown (L17/L18/L20 locked), reconciled Horizon exclusions,
+    // superseded legacy terraces, and backwards-compatible spec fields.
+    if let Ok(val) = serde_json::to_value(&cap.citadel) {
+        d.set("citadel", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&comp.citadel_clusters) {
+        d.set("citadel_clusters", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&cap.horizon_exclusions) {
+        d.set("horizon_exclusions", &json_value_to_variant(&val));
+    }
+    let mut superseded_arr = VarArray::new();
+    for tid in &cap.superseded_legacy_terraces {
+        superseded_arr.push(&GString::from(tid.as_str()).to_variant());
+    }
+    d.set("superseded_legacy_terraces", &superseded_arr);
+    if let Ok(val) = serde_json::to_value(&comp.legacy_terrace_cuts) {
+        d.set("legacy_terrace_cuts", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&comp.protected_volumes) {
+        d.set("protected_volumes", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&comp.visual_corridors) {
+        d.set("visual_corridors", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&comp.asset_envelopes) {
+        d.set("asset_envelopes", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&cap.summary) {
+        d.set("composition_summary", &json_value_to_variant(&val));
+    }
+
+    // Summary metrics (all WP-060-S + WP-060-O acceptance diagnostics)
+    let mut summary = VarDictionary::new();
+    summary.set("schema_version", i64::from(V06_GENERATOR_VERSION));
+    summary.set("block_count", cap.urban_blocks.blocks.len() as i64);
+    summary.set("building_count", cap.roof_sea_buildings.len() as i64);
+    summary.set("street_count", comp.street_frontages.len() as i64);
+    summary.set("street_edge_count", cap.climbing_streets.edges.len() as i64);
+    summary.set("waterfront_count", solved.waterfronts.len() as i64);
+    summary.set("harbor_to_acropolis_pedestrian_ok", cap.summary.harbor_to_acropolis_pedestrian_ok);
+    summary.set("harbor_to_acropolis_cart_ok", cap.summary.harbor_to_acropolis_cart_ok);
+    summary.set("hydraulic_ports_preserved", cap.summary.hydraulic_ports_preserved);
+    summary.set("corridor_arcade_run_count", cap.summary.corridor_arcade_run_count as i64);
+    summary.set("citadel_arcade_plinth_count", cap.summary.citadel_arcade_plinth_count as i64);
+    summary.set("arcade_run_count", cap.arcade_runs.len() as i64);
+    summary.set("arcade_bay_count", total_arcade_bays as i64);
+    summary.set("passable_arch_count", total_passable_arches as i64);
+    summary.set("max_arcade_blank_run_m", max_blank_run_m);
+    summary.set("habitat_community_count", cap.habitat_communities.len() as i64);
+    summary.set("habitat_exclusion_count", solved.habitat_exclusions_xz.len() as i64);
+    summary.set("geological_outcrop_instance_count", cap.summary.geological_outcrop_instance_count as i64);
+    summary.set("road_boulder_intrusions", cap.summary.road_boulder_intrusions as i64);
+    summary.set("rock_formation_count", cap.rock_formations.len() as i64);
+    summary.set("outcrop_site_count", cap.outcrop_bindings.len() as i64);
+    summary.set("hlod_cluster_count", solved.hlod_clusters.len() as i64);
+    summary.set("citadel_cluster_count", comp.citadel_clusters.len() as i64);
+    summary.set("citadel_structure_count", cap.summary.citadel_structure_count as i64);
+    summary.set("citadel_visible_tier_count", cap.summary.citadel_visible_tier_count as i64);
+    summary.set("citadel_h3_vertical_frame_fraction", cap.summary.citadel_h3_vertical_frame_fraction);
+    summary.set("citadel_crown_peak_y_m", cap.summary.citadel_crown_peak_y_m);
+    summary.set("citadel_l17_visibility_01", cap.summary.citadel_l17_visibility_01);
+    summary.set("citadel_l18_crown_visibility_01", cap.summary.citadel_l18_crown_visibility_01);
+    summary.set("citadel_l20_crown_visibility_01", cap.summary.citadel_l20_crown_visibility_01);
+    summary.set("horizon_exclusion_count", cap.summary.horizon_exclusion_count as i64);
+    summary.set("superseded_legacy_terrace_count", cap.summary.superseded_legacy_terrace_count as i64);
+    summary.set("duplicate_legacy_terrace_clashes", cap.summary.duplicate_legacy_terrace_clashes as i64);
+    summary.set(
+        "core_street_frontage_coverage_01",
+        f64::from(cap.urban_blocks.metrics.core_street_frontage_coverage_01),
+    );
+    summary.set(
+        "stacked_roof_depth_tiers",
+        cap.urban_blocks.metrics.stacked_roof_depth_tiers as i64,
+    );
+    summary.set(
+        "building_overlap_count",
+        cap.urban_blocks.metrics.building_overlap_count as i64,
+    );
+    summary.set("build_ms", build_ms);
+    d.set("summary", &summary);
+    d.set("build_ms", build_ms);
+    d
+}
+
+fn solved_waterfront_to_dict(wf: &SolvedWaterfront) -> VarDictionary {
+    let mut d = VarDictionary::new();
+    d.set("waterfront_id", &GString::from(wf.waterfront_id.as_str()));
+    d.set("water_datum_y_m", wf.water_datum_y_m);
+    d.set("digest_hex", &GString::from(wf.canonical_digest_hex().as_str()));
+    d.set("harbor_to_acropolis_pedestrian_ok", wf.harbor_to_acropolis_pedestrian_ok);
+    d.set("harbor_to_acropolis_cart_ok", wf.harbor_to_acropolis_cart_ok);
+
+    let mut bath = VarDictionary::new();
+    bath.set("bounds_xz", &f64_slice_to_var_array(&wf.bathymetry.bounds_xz));
+    bath.set("cell_size_m", wf.bathymetry.cell_size_m);
+    bath.set("width", i64::from(wf.bathymetry.width));
+    bath.set("height", i64::from(wf.bathymetry.height));
+    bath.set("water_datum_y_m", wf.bathymetry.water_datum_y_m);
+    bath.set("seabed_y_m", &PackedFloat32Array::from(wf.bathymetry.seabed_y_m.as_slice()));
+    bath.set("water_depth_m", &PackedFloat32Array::from(wf.bathymetry.water_depth_m.as_slice()));
+    bath.set("velocity_x_mps", &PackedFloat32Array::from(wf.bathymetry.velocity_x_mps.as_slice()));
+    bath.set("velocity_z_mps", &PackedFloat32Array::from(wf.bathymetry.velocity_z_mps.as_slice()));
+    bath.set("foam_01", &PackedFloat32Array::from(wf.bathymetry.foam_01.as_slice()));
+    if let Ok(val) = serde_json::to_value(&wf.bathymetry.stats) {
+        bath.set("stats", &json_value_to_variant(&val));
+    }
+    d.set("bathymetry", &bath);
+
+    if let Ok(val) = serde_json::to_value(&wf.quays) {
+        d.set("quays", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&wf.stone_piers) {
+        d.set("stone_piers", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&wf.bridges) {
+        d.set("bridges", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&wf.boat_launch_steps) {
+        d.set("boat_launch_steps", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&wf.hydraulic_report) {
+        d.set("hydraulic_report", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&wf.reflection_foam) {
+        d.set("reflection_foam", &json_value_to_variant(&val));
+    }
+    d
+}
+
+fn normalize_quality_tier(raw: &str) -> &'static str {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "low" => "Low",
+        "medium" | "med" => "Medium",
+        "ultra" => "Ultra",
+        _ => "High",
+    }
+}
+
+fn near_field_radius_for_tier(tier: &str) -> f64 {
+    match tier {
+        "Low" => 48.0,
+        "Medium" => 64.0,
+        "Ultra" => 128.0,
+        _ => 96.0,
+    }
+}
+
+fn build_refinement_budget(
+    budget_tris: i32,
+    tier: &str,
+    near_radius_m: f64,
+) -> RefinementBudget {
+    if budget_tris <= 0 {
+        return RefinementBudget::zero_budget();
+    }
+    let min_voxel = match tier {
+        "Low" | "Medium" => 0.25_f32,
+        _ => 0.125_f32,
+    };
+    let hero_r = (near_radius_m as f32 * 0.45).clamp(20.0, 56.0);
+    let mid_r = (near_radius_m as f32).clamp(48.0, 128.0);
+    RefinementBudget {
+        max_triangles: budget_tris as usize,
+        min_voxel_size_m: min_voxel,
+        max_refined_voxel_size_m: 0.25,
+        max_walkable_deviation_m: 0.016,
+        distance_bands: vec![
+            DistanceResolutionBand {
+                max_distance_m: hero_r,
+                target_cell_size_m: min_voxel,
+            },
+            DistanceResolutionBand {
+                max_distance_m: mid_r,
+                target_cell_size_m: 0.25,
+            },
+            DistanceResolutionBand {
+                max_distance_m: 160.0,
+                target_cell_size_m: 0.50,
+            },
+            DistanceResolutionBand {
+                max_distance_m: 300.0,
+                target_cell_size_m: 1.00,
+            },
+        ],
+        ..RefinementBudget::default()
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn attach_v6_refinement_metadata(
+    d: &mut VarDictionary,
+    quality_tier: &str,
+    budget_tris: i32,
+    refined: bool,
+    fallback_used: bool,
+    fallback_reason: &str,
+    collider_parity_ok: bool,
+    report: &RefinementReport,
+) {
+    let safe_budget = budget_tris.max(0);
+    let out_tris = report.output_visual_triangles as i32;
+    let in_tris = report.input_visual_triangles as i32;
+    let added_tris = (out_tris - in_tris).max(0);
+    let remaining_tris = (safe_budget - out_tris).max(0);
+
+    d.set("schema_version", i64::from(V06_GENERATOR_VERSION));
+    d.set("quality_tier", quality_tier);
+    d.set("refined", refined);
+    d.set("fallback_used", fallback_used);
+    d.set("fallback_reason", fallback_reason);
+    d.set("budget_tris", safe_budget);
+    d.set("remaining_budget_tris", remaining_tris);
+    d.set("input_visual_triangles", in_tris);
+    d.set("output_visual_triangles", out_tris);
+    d.set("added_triangles", added_tris);
+    d.set("refined_cells", report.refined_cells as i64);
+    d.set("refined_cliff_cells", report.refined_cliff_cells as i64);
+    d.set("refined_terrace_cells", report.refined_terrace_cells as i64);
+    d.set("refined_curb_cells", report.refined_curb_cells as i64);
+    d.set("refined_ledge_cells", report.refined_ledge_cells as i64);
+    d.set("budget_capped_cells", report.budget_capped_cells as i64);
+    d.set("finest_voxel_size_m", f64::from(report.finest_voxel_size_m));
+    d.set("max_walkable_deviation_m", f64::from(report.max_walkable_deviation_m));
+    d.set("collider_parity_ok", collider_parity_ok);
+    d.set("p95_screen_error_before_px", f64::from(report.p95_screen_error_before_px));
+    d.set("p95_screen_error_after_px", f64::from(report.p95_screen_error_after_px));
+
+    if let Ok(val) = serde_json::to_value(report) {
+        d.set("refinement_report", &json_value_to_variant(&val));
+    }
+}
+
+fn point_to_aabb_distance_xz(px: f64, pz: f64, aabb: [f64; 4]) -> f64 {
+    let dx = if px < aabb[0] {
+        aabb[0] - px
+    } else if px > aabb[2] {
+        px - aabb[2]
+    } else {
+        0.0
+    };
+    let dz = if pz < aabb[1] {
+        aabb[1] - pz
+    } else if pz > aabb[3] {
+        pz - aabb[3]
+    } else {
+        0.0
+    };
+    dx.hypot(dz)
+}
+
+fn aabbs_overlap_xz(a: [f64; 4], b: [f64; 4]) -> bool {
+    a[2] >= b[0] && a[0] <= b[2] && a[3] >= b[1] && a[1] <= b[3]
+}
+
+fn polygon_centroid_xz(poly: &[[f64; 2]]) -> [f64; 2] {
+    if poly.is_empty() {
+        return [0.0, 0.0];
+    }
+    let mut sx = 0.0;
+    let mut sz = 0.0;
+    for p in poly {
+        sx += p[0];
+        sz += p[1];
+    }
+    let inv = 1.0 / (poly.len() as f64);
+    [sx * inv, sz * inv]
+}
+
+fn canonicalize_aabb_list(list: &mut Vec<[f64; 4]>) {
+    list.sort_by(|a, b| {
+        a[0].total_cmp(&b[0])
+            .then_with(|| a[1].total_cmp(&b[1]))
+            .then_with(|| a[2].total_cmp(&b[2]))
+            .then_with(|| a[3].total_cmp(&b[3]))
+    });
+    list.dedup_by(|a, b| {
+        (a[0] - b[0]).abs() < 1e-4
+            && (a[1] - b[1]).abs() < 1e-4
+            && (a[2] - b[2]).abs() < 1e-4
+            && (a[3] - b[3]).abs() < 1e-4
+    });
+}
+
+fn f64_slice_to_var_array(vals: &[f64]) -> VarArray {
+    let mut arr = VarArray::new();
+    for &v in vals {
+        arr.push(&v.to_variant());
+    }
+    arr
+}
+
+fn poly_xz_to_var_array(poly: &[[f64; 2]]) -> VarArray {
+    let mut arr = VarArray::new();
+    for p in poly {
+        arr.push(&f64_slice_to_var_array(p).to_variant());
+    }
+    arr
 }
 
 // =============================================================================

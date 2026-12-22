@@ -1,0 +1,666 @@
+{
+  "schemaVersion": 1,
+  "generatorVersion": 6,
+  "coordinateSpace": "godot_world_m",
+  "regionId": "capital_acropolis_citadel_v06",
+  "baseCompositionPlan": "res://data/capital_composition_v06.json",
+  "tiers": [
+    {
+      "tierIndex": 0,
+      "id": "tier0_citadel_fore_arcade_and_transition",
+      "name": "Lower Citadel Fore-Arcade Plinth and Urban Transition Belt",
+      "elevationBandM": [56.0, 112.0],
+      "role": "urban_transition_and_lower_arcade"
+    },
+    {
+      "tierIndex": 1,
+      "id": "tier1_acropolis_podium_gatehouse_bastions",
+      "name": "Acropolis Monumental Vaulted Podium, Fore-Stairs, Gatehouse and Corner Bastions",
+      "elevationBandM": [96.0, 152.0],
+      "role": "vaulted_podium_and_bastions"
+    },
+    {
+      "tierIndex": 2,
+      "id": "tier2_civic_plaza_wings_colonnades_roofs",
+      "name": "Civic Plaza Colonnades, Council Wings, Locked L17/L18/L20 Halls and Pitched Roofs",
+      "elevationBandM": [136.0, 198.0],
+      "role": "monumental_halls_and_roof_clusters"
+    },
+    {
+      "tierIndex": 3,
+      "id": "tier3_aldermere_crown_and_belfry_spires",
+      "name": "Aldermere Slate-Blue Crown Spire and Secondary Bell-Watch Towers",
+      "elevationBandM": [180.0, 258.0],
+      "role": "crown_spires"
+    }
+  ],
+  "cluster": {
+    "id": "citadel_acropolis_crown",
+    "style": "aldermere_nest_hybrid",
+    "crownHeightTargetM": 256.0,
+    "stonePalette": "aldermere_warm_limestone",
+    "spirePalette": "aldermere_slate_blue_spires",
+    "roofSeaPalette": "terracotta_warm_sea",
+    "lockedLandmarks": [
+      {
+        "landmarkId": "L17",
+        "name": "Acropolis Colonnaded Civic Plaza and Domed Hall",
+        "positionXYZ": [344.0, 136.0, -1120.0],
+        "envelopeM": [64.0, 36.0, 88.0],
+        "entryId": "l17_acropolis_colonnaded_civic_plaza",
+        "lockedIdentity": true
+      },
+      {
+        "landmarkId": "L18",
+        "name": "Twin Bell and Observatory Spires",
+        "positionXYZ": [192.0, 136.0, -1144.0],
+        "envelopeM": [48.0, 44.0, 32.0],
+        "entryId": "l18_twin_bell_observatory_spires",
+        "lockedIdentity": true
+      },
+      {
+        "landmarkId": "L20",
+        "name": "Eastern Cliffside Keep and Outer Ridge Bastion",
+        "positionXYZ": [544.0, 152.0, -1184.0],
+        "envelopeM": [64.0, 32.0, 56.0],
+        "entryId": "l20_eastern_cliffside_keep_outer",
+        "lockedIdentity": true
+      }
+    ],
+    "wings": [
+      {
+        "id": "wing_council_west_hall",
+        "role": "council_wing",
+        "positionXYZ": [264.0, 136.0, -1134.0],
+        "sizeM": [46.0, 34.0, 30.0],
+        "rotationDeg": 0.0,
+        "roofPalette": "aldermere_slate_blue_spires",
+        "assetId": "mc16_colonnaded_domed_civic_hall"
+      },
+      {
+        "id": "wing_council_east_annex",
+        "role": "council_wing",
+        "positionXYZ": [424.0, 138.0, -1134.0],
+        "sizeM": [44.0, 36.0, 32.0],
+        "rotationDeg": 0.0,
+        "roofPalette": "aldermere_slate_blue_spires",
+        "assetId": "mc16_colonnaded_domed_civic_hall"
+      },
+      {
+        "id": "wing_council_north_chancery",
+        "role": "council_wing",
+        "positionXYZ": [344.0, 142.0, -1188.0],
+        "sizeM": [58.0, 34.0, 28.0],
+        "rotationDeg": 0.0,
+        "roofPalette": "aldermere_slate_blue_spires",
+        "assetId": "mc16_colonnaded_domed_civic_hall"
+      },
+      {
+        "id": "wing_l18_observatory_cloister",
+        "role": "cloister_wing",
+        "positionXYZ": [172.0, 136.0, -1180.0],
+        "sizeM": [42.0, 30.0, 26.0],
+        "rotationDeg": 4.0,
+        "roofPalette": "terracotta_warm_sea",
+        "assetId": "c3_ms_bld_griffin_chancery_manor"
+      },
+      {
+        "id": "wing_keep_curtain_gallery",
+        "role": "bastion_curtain",
+        "positionXYZ": [484.0, 146.0, -1168.0],
+        "sizeM": [48.0, 32.0, 34.0],
+        "rotationDeg": -12.0,
+        "roofPalette": "aldermere_slate_blue_spires",
+        "assetId": "mc18_eastern_cliffside_keep_citadel"
+      }
+    ],
+    "secondaryTowers": [
+      {
+        "id": "twr_acropolis_high_crown_spire",
+        "role": "crown_spire",
+        "positionXYZ": [312.0, 176.0, -1122.0],
+        "baseRadiusM": 12.0,
+        "heightM": 82.0,
+        "spirePalette": "aldermere_slate_blue_spires",
+        "assetId": "mc17_twin_belfry_observatory_spire"
+      },
+      {
+        "id": "twr_council_east_campanile",
+        "role": "secondary_belfry",
+        "positionXYZ": [408.0, 168.0, -1146.0],
+        "baseRadiusM": 9.5,
+        "heightM": 58.0,
+        "spirePalette": "aldermere_slate_blue_spires",
+        "assetId": "mc17_twin_belfry_observatory_spire"
+      },
+      {
+        "id": "twr_l18_west_belfry_companion",
+        "role": "secondary_belfry",
+        "positionXYZ": [152.0, 136.0, -1148.0],
+        "baseRadiusM": 9.5,
+        "heightM": 70.0,
+        "spirePalette": "aldermere_slate_blue_spires",
+        "assetId": "mc17_twin_belfry_observatory_spire"
+      },
+      {
+        "id": "twr_l18_east_observatory_turret",
+        "role": "watch_tower",
+        "positionXYZ": [238.0, 136.0, -1116.0],
+        "baseRadiusM": 8.5,
+        "heightM": 60.0,
+        "spirePalette": "aldermere_slate_blue_spires",
+        "assetId": "c9_blp_renewed_stone_watchtower"
+      },
+      {
+        "id": "twr_l20_ridge_keep_spire",
+        "role": "bastion_spire",
+        "positionXYZ": [544.0, 184.0, -1184.0],
+        "baseRadiusM": 11.0,
+        "heightM": 64.0,
+        "spirePalette": "aldermere_slate_blue_spires",
+        "assetId": "mc17_twin_belfry_observatory_spire"
+      },
+      {
+        "id": "twr_forecourt_bell_watch",
+        "role": "watch_tower",
+        "positionXYZ": [272.0, 136.0, -1096.0],
+        "baseRadiusM": 7.5,
+        "heightM": 52.0,
+        "spirePalette": "aldermere_slate_blue_spires",
+        "assetId": "c9_blp_renewed_stone_watchtower"
+      }
+    ],
+    "grandStairs": [
+      {
+        "id": "stair_acropolis_ceremonial_front",
+        "fromXYZ": [248.0, 100.0, -1026.0],
+        "toXYZ": [312.0, 136.0, -1088.0],
+        "widthM": 14.0,
+        "assetId": "mc09_grand_processional_stair_spine"
+      },
+      {
+        "id": "stair_l18_spires_terrace",
+        "fromXYZ": [224.0, 122.0, -1072.0],
+        "toXYZ": [196.0, 136.0, -1118.0],
+        "widthM": 10.0,
+        "assetId": "mc09_grand_processional_stair_spine"
+      },
+      {
+        "id": "stair_l17_to_l20_keep_ascent",
+        "fromXYZ": [416.0, 136.0, -1134.0],
+        "toXYZ": [508.0, 152.0, -1174.0],
+        "widthM": 10.0,
+        "assetId": "mc09_grand_processional_stair_spine"
+      }
+    ],
+    "colonnades": [
+      {
+        "id": "col_acropolis_south_loggia",
+        "polylineXZ": [[226.0, -1086.0], [316.0, -1086.0], [404.0, -1086.0]],
+        "floorYM": 136.0,
+        "heightM": 16.0,
+        "baySpacingM": 8.0,
+        "tierCount": 2,
+        "assetId": "mc15_acropolis_colonnade_plaza"
+      },
+      {
+        "id": "col_l18_cloister_gallery",
+        "polylineXZ": [[218.0, -1146.0], [244.0, -1146.0], [266.0, -1144.0]],
+        "floorYM": 136.0,
+        "heightM": 14.0,
+        "baySpacingM": 7.0,
+        "tierCount": 2,
+        "assetId": "mc15_acropolis_colonnade_plaza"
+      },
+      {
+        "id": "col_acropolis_l17_to_l20_gallery",
+        "polylineXZ": [[398.0, -1140.0], [462.0, -1158.0], [514.0, -1176.0]],
+        "floorYM": 140.0,
+        "heightM": 16.0,
+        "baySpacingM": 8.0,
+        "tierCount": 2,
+        "assetId": "mc15_acropolis_colonnade_plaza"
+      },
+      {
+        "id": "col_upper_crown_belvedere",
+        "polylineXZ": [[274.0, -1154.0], [344.0, -1158.0], [414.0, -1154.0]],
+        "floorYM": 156.0,
+        "heightM": 16.0,
+        "baySpacingM": 8.0,
+        "tierCount": 2,
+        "assetId": "mc15_acropolis_colonnade_plaza"
+      }
+    ]
+  },
+  "bastionsAndGatehouses": [
+    {
+      "id": "gate_inner_rampart_citadel_entry",
+      "role": "gatehouse",
+      "positionXYZ": [216.0, 78.0, -864.0],
+      "sizeM": [26.0, 22.0, 18.0],
+      "rotationDeg": 0.0,
+      "tierIndex": 0,
+      "stonePalette": "aldermere_warm_limestone",
+      "assetId": "mc14_inner_rampart_check_gatehouse"
+    },
+    {
+      "id": "gate_acropolis_ceremonial_portal",
+      "role": "gatehouse",
+      "positionXYZ": [310.0, 122.0, -1072.0],
+      "sizeM": [24.0, 24.0, 18.0],
+      "rotationDeg": 0.0,
+      "tierIndex": 1,
+      "stonePalette": "aldermere_warm_limestone",
+      "assetId": "mc14_inner_rampart_check_gatehouse"
+    },
+    {
+      "id": "bastion_acropolis_sw_crag",
+      "role": "corner_bastion",
+      "positionXYZ": [98.0, 112.0, -1048.0],
+      "sizeM": [18.0, 24.0, 18.0],
+      "rotationDeg": 15.0,
+      "tierIndex": 1,
+      "stonePalette": "aldermere_warm_limestone",
+      "assetId": "c9_blp_renewed_stone_watchtower"
+    },
+    {
+      "id": "bastion_acropolis_south_prow",
+      "role": "corner_bastion",
+      "positionXYZ": [304.0, 118.0, -1034.0],
+      "sizeM": [18.0, 24.0, 16.0],
+      "rotationDeg": 0.0,
+      "tierIndex": 1,
+      "stonePalette": "aldermere_warm_limestone",
+      "assetId": "mc14_inner_rampart_check_gatehouse"
+    },
+    {
+      "id": "bastion_keep_se_ridge",
+      "role": "corner_bastion",
+      "positionXYZ": [504.0, 134.0, -1140.0],
+      "sizeM": [22.0, 24.0, 22.0],
+      "rotationDeg": -16.0,
+      "tierIndex": 1,
+      "stonePalette": "aldermere_warm_limestone",
+      "assetId": "mc18_eastern_cliffside_keep_citadel"
+    }
+  ],
+  "pitchedRoofClusters": [
+    {
+      "id": "roof_cluster_council_west_gables",
+      "positionXYZ": [264.0, 168.0, -1134.0],
+      "sizeM": [48.0, 20.0, 32.0],
+      "rotationDeg": 0.0,
+      "pitchDeg": 52.0,
+      "gableCount": 4,
+      "roofPalette": "aldermere_slate_blue_spires",
+      "tierIndex": 2,
+      "assetId": "mc16_colonnaded_domed_civic_hall"
+    },
+    {
+      "id": "roof_cluster_council_east_gables",
+      "positionXYZ": [424.0, 172.0, -1134.0],
+      "sizeM": [46.0, 20.0, 34.0],
+      "rotationDeg": 0.0,
+      "pitchDeg": 54.0,
+      "gableCount": 4,
+      "roofPalette": "aldermere_slate_blue_spires",
+      "tierIndex": 2,
+      "assetId": "mc16_colonnaded_domed_civic_hall"
+    },
+    {
+      "id": "roof_cluster_l17_north_hall_ridge",
+      "positionXYZ": [344.0, 174.0, -1184.0],
+      "sizeM": [56.0, 22.0, 30.0],
+      "rotationDeg": 0.0,
+      "pitchDeg": 56.0,
+      "gableCount": 5,
+      "roofPalette": "aldermere_slate_blue_spires",
+      "tierIndex": 2,
+      "assetId": "mc16_colonnaded_domed_civic_hall"
+    },
+    {
+      "id": "roof_cluster_l18_cloister_terracotta",
+      "positionXYZ": [172.0, 164.0, -1180.0],
+      "sizeM": [44.0, 16.0, 28.0],
+      "rotationDeg": 4.0,
+      "pitchDeg": 45.0,
+      "gableCount": 5,
+      "roofPalette": "terracotta_warm_sea",
+      "tierIndex": 2,
+      "assetId": "c3_ms_bld_griffin_chancery_manor"
+    },
+    {
+      "id": "roof_cluster_keep_bailey_slate",
+      "positionXYZ": [484.0, 176.0, -1170.0],
+      "sizeM": [48.0, 18.0, 34.0],
+      "rotationDeg": -12.0,
+      "pitchDeg": 50.0,
+      "gableCount": 4,
+      "roofPalette": "aldermere_slate_blue_spires",
+      "tierIndex": 2,
+      "assetId": "mc18_eastern_cliffside_keep_citadel"
+    }
+  ],
+  "vaultedArcadePlinths": [
+    {
+      "id": "plinth_citadel_rampart_fore_arcade",
+      "districtId": "dist_merchant_crescent_rampart",
+      "polylineXZ": [[184.0, -804.0], [312.0, -802.0], [452.0, -806.0]],
+      "baseElevationM": 56.0,
+      "topElevationM": 82.0,
+      "maxBlankRunM": 16.0,
+      "archSpanM": 9.0,
+      "recessDepthM": 1.1,
+      "tierCount": 2,
+      "buttressSpacingM": 9.0,
+      "passableArchIds": [
+        "arch_citadel_fore_rampart_gate",
+        "arch_citadel_fore_east_passage"
+      ],
+      "materialPalette": "aldermere_warm_limestone",
+      "moduleAssetIds": [
+        "mc13_colossal_blind_arcade_retaining_wall",
+        "mc14_inner_rampart_check_gatehouse"
+      ]
+    },
+    {
+      "id": "plinth_citadel_mid_terrace_arcade",
+      "districtId": "dist_merchant_crescent_rampart",
+      "polylineXZ": [[242.0, -926.0], [344.0, -924.0], [448.0, -928.0]],
+      "baseElevationM": 78.0,
+      "topElevationM": 102.0,
+      "maxBlankRunM": 16.0,
+      "archSpanM": 8.5,
+      "recessDepthM": 1.0,
+      "tierCount": 2,
+      "buttressSpacingM": 8.5,
+      "passableArchIds": [
+        "arch_citadel_mid_stair_undercroft"
+      ],
+      "materialPalette": "aldermere_warm_limestone",
+      "moduleAssetIds": [
+        "mc13_colossal_blind_arcade_retaining_wall",
+        "mc10_switchback_overlook_platform"
+      ]
+    },
+    {
+      "id": "plinth_acropolis_crown_podium_west",
+      "districtId": "dist_acropolis_upper_apron",
+      "polylineXZ": [[112.0, -1026.0], [184.0, -1026.0], [214.0, -1026.0]],
+      "baseElevationM": 96.0,
+      "topElevationM": 124.0,
+      "maxBlankRunM": 16.0,
+      "archSpanM": 9.0,
+      "recessDepthM": 1.1,
+      "tierCount": 2,
+      "buttressSpacingM": 9.0,
+      "passableArchIds": [
+        "arch_citadel_west_postern"
+      ],
+      "materialPalette": "aldermere_warm_limestone",
+      "moduleAssetIds": [
+        "mc13_colossal_blind_arcade_retaining_wall",
+        "mc10_switchback_overlook_platform"
+      ]
+    },
+    {
+      "id": "plinth_acropolis_crown_podium_center",
+      "districtId": "dist_acropolis_upper_apron",
+      "polylineXZ": [[214.0, -1026.0], [274.0, -1026.0], [318.0, -1026.0]],
+      "baseElevationM": 98.0,
+      "topElevationM": 134.0,
+      "maxBlankRunM": 16.0,
+      "archSpanM": 10.0,
+      "recessDepthM": 1.15,
+      "tierCount": 3,
+      "buttressSpacingM": 10.0,
+      "passableArchIds": [
+        "arch_citadel_grand_stair_portal"
+      ],
+      "materialPalette": "aldermere_warm_limestone",
+      "moduleAssetIds": [
+        "mc13_colossal_blind_arcade_retaining_wall",
+        "mc14_inner_rampart_check_gatehouse"
+      ]
+    },
+    {
+      "id": "plinth_acropolis_vista_terrace",
+      "districtId": "dist_acropolis_upper_apron",
+      "polylineXZ": [[318.0, -1026.0], [394.0, -1026.0]],
+      "baseElevationM": 98.0,
+      "topElevationM": 128.0,
+      "maxBlankRunM": 16.0,
+      "archSpanM": 9.5,
+      "recessDepthM": 1.1,
+      "tierCount": 2,
+      "buttressSpacingM": 9.5,
+      "passableArchIds": [
+        "arch_citadel_vista_gallery_arch"
+      ],
+      "materialPalette": "aldermere_warm_limestone",
+      "moduleAssetIds": [
+        "mc13_colossal_blind_arcade_retaining_wall",
+        "mc10_switchback_overlook_platform"
+      ]
+    },
+    {
+      "id": "plinth_acropolis_crown_podium_east",
+      "districtId": "dist_acropolis_upper_apron",
+      "polylineXZ": [[394.0, -1028.0], [472.0, -1028.0]],
+      "baseElevationM": 100.0,
+      "topElevationM": 134.0,
+      "maxBlankRunM": 16.0,
+      "archSpanM": 10.0,
+      "recessDepthM": 1.15,
+      "tierCount": 3,
+      "buttressSpacingM": 10.0,
+      "passableArchIds": [
+        "arch_citadel_east_concourse"
+      ],
+      "materialPalette": "aldermere_warm_limestone",
+      "moduleAssetIds": [
+        "mc13_colossal_blind_arcade_retaining_wall",
+        "mc14_inner_rampart_check_gatehouse"
+      ]
+    },
+    {
+      "id": "plinth_keep_l20_cliff_base",
+      "districtId": "dist_acropolis_upper_apron",
+      "polylineXZ": [[484.0, -1148.0], [548.0, -1152.0], [606.0, -1156.0]],
+      "baseElevationM": 118.0,
+      "topElevationM": 152.0,
+      "maxBlankRunM": 16.0,
+      "archSpanM": 9.0,
+      "recessDepthM": 1.1,
+      "tierCount": 3,
+      "buttressSpacingM": 9.0,
+      "passableArchIds": [
+        "arch_citadel_keep_sally_port"
+      ],
+      "materialPalette": "aldermere_warm_limestone",
+      "moduleAssetIds": [
+        "mc13_colossal_blind_arcade_retaining_wall",
+        "mc18_eastern_cliffside_keep_citadel"
+      ]
+    }
+  ],
+  "urbanTransitionBelt": [
+    {
+      "id": "tr_east_lower_01",
+      "districtId": "dist_merchant_crescent_rampart",
+      "positionXYZ": [256.0, 80.0, -844.0],
+      "sizeM": [12.88, 10.69, 8.31],
+      "rotationDeg": 0.0,
+      "storeys": 3,
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "tierIndex": 0,
+      "assetId": "c7_town_housing_rowhouse_t2"
+    },
+    {
+      "id": "tr_east_lower_02",
+      "districtId": "dist_merchant_crescent_rampart",
+      "positionXYZ": [294.0, 82.0, -844.0],
+      "sizeM": [12.0, 12.0, 10.0],
+      "rotationDeg": 0.0,
+      "storeys": 3,
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "tierIndex": 0,
+      "assetId": "mc11_lower_town_arcaded_shophouse"
+    },
+    {
+      "id": "tr_east_lower_03",
+      "districtId": "dist_merchant_crescent_rampart",
+      "positionXYZ": [336.0, 84.0, -848.0],
+      "sizeM": [13.98, 13.05, 9.45],
+      "rotationDeg": 0.0,
+      "storeys": 3,
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "tierIndex": 0,
+      "assetId": "c5_civ_vaulted_colonnade_arcade_market"
+    },
+    {
+      "id": "tr_east_lower_04",
+      "districtId": "dist_merchant_crescent_rampart",
+      "positionXYZ": [382.0, 86.0, -852.0],
+      "sizeM": [11.38, 11.38, 9.56],
+      "rotationDeg": -4.0,
+      "storeys": 3,
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "tierIndex": 0,
+      "assetId": "c3_gh_bld_coral_arcade_customs_house"
+    },
+    {
+      "id": "tr_east_mid_05",
+      "districtId": "dist_merchant_crescent_rampart",
+      "positionXYZ": [256.0, 94.0, -954.0],
+      "sizeM": [10.88, 9.69, 8.0],
+      "rotationDeg": 0.0,
+      "storeys": 3,
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "tierIndex": 0,
+      "assetId": "c3_ms_bld_griffin_chancery_manor"
+    },
+    {
+      "id": "tr_east_mid_06",
+      "districtId": "dist_merchant_crescent_rampart",
+      "positionXYZ": [296.0, 96.0, -956.0],
+      "sizeM": [12.0, 12.0, 10.0],
+      "rotationDeg": 0.0,
+      "storeys": 3,
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "tierIndex": 0,
+      "assetId": "mc11_lower_town_arcaded_shophouse"
+    },
+    {
+      "id": "tr_east_mid_07",
+      "districtId": "dist_merchant_crescent_rampart",
+      "positionXYZ": [338.0, 98.0, -960.0],
+      "sizeM": [12.88, 10.69, 8.31],
+      "rotationDeg": 0.0,
+      "storeys": 3,
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "tierIndex": 0,
+      "assetId": "c7_town_housing_rowhouse_t2"
+    },
+    {
+      "id": "tr_east_mid_08",
+      "districtId": "dist_merchant_crescent_rampart",
+      "positionXYZ": [386.0, 100.0, -964.0],
+      "sizeM": [9.775, 9.2, 8.625],
+      "rotationDeg": -3.0,
+      "storeys": 3,
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "tierIndex": 0,
+      "assetId": "c9_blp_fountain_atrium_courtyard"
+    },
+    {
+      "id": "tr_east_upper_09",
+      "districtId": "dist_merchant_crescent_rampart",
+      "positionXYZ": [316.0, 114.0, -1004.0],
+      "sizeM": [10.88, 9.69, 8.0],
+      "rotationDeg": 0.0,
+      "storeys": 3,
+      "roofPalette": "aldermere_slate_blue_and_terracotta",
+      "wallPalette": "aldermere_warm_limestone",
+      "tierIndex": 1,
+      "assetId": "c3_ms_bld_griffin_chancery_manor"
+    },
+    {
+      "id": "tr_east_upper_10",
+      "districtId": "dist_merchant_crescent_rampart",
+      "positionXYZ": [362.0, 116.0, -1006.0],
+      "sizeM": [12.0, 12.0, 10.0],
+      "rotationDeg": 0.0,
+      "storeys": 3,
+      "roofPalette": "aldermere_slate_blue_and_terracotta",
+      "wallPalette": "aldermere_warm_limestone",
+      "tierIndex": 1,
+      "assetId": "mc11_lower_town_arcaded_shophouse"
+    },
+    {
+      "id": "tr_east_upper_11",
+      "districtId": "dist_merchant_crescent_rampart",
+      "positionXYZ": [412.0, 118.0, -1008.0],
+      "sizeM": [13.98, 13.05, 9.45],
+      "rotationDeg": -4.0,
+      "storeys": 4,
+      "roofPalette": "aldermere_slate_blue_and_terracotta",
+      "wallPalette": "aldermere_warm_limestone",
+      "tierIndex": 1,
+      "assetId": "c5_civ_vaulted_colonnade_arcade_market"
+    },
+    {
+      "id": "tr_east_apron_12",
+      "districtId": "dist_acropolis_upper_apron",
+      "positionXYZ": [326.0, 124.0, -1054.0],
+      "sizeM": [10.88, 9.69, 8.0],
+      "rotationDeg": 0.0,
+      "storeys": 3,
+      "roofPalette": "aldermere_slate_blue_and_terracotta",
+      "wallPalette": "aldermere_warm_limestone",
+      "tierIndex": 1,
+      "assetId": "c3_ms_bld_griffin_chancery_manor"
+    },
+    {
+      "id": "tr_east_apron_13",
+      "districtId": "dist_acropolis_upper_apron",
+      "positionXYZ": [424.0, 126.0, -1058.0],
+      "sizeM": [9.775, 9.2, 8.625],
+      "rotationDeg": -5.0,
+      "storeys": 3,
+      "roofPalette": "aldermere_slate_blue_and_terracotta",
+      "wallPalette": "aldermere_warm_limestone",
+      "tierIndex": 1,
+      "assetId": "c9_blp_fountain_atrium_courtyard"
+    },
+    {
+      "id": "tr_west_apron_14",
+      "districtId": "dist_acropolis_upper_apron",
+      "positionXYZ": [136.0, 112.0, -998.0],
+      "sizeM": [8.625, 8.855, 7.705],
+      "rotationDeg": 6.0,
+      "storeys": 3,
+      "roofPalette": "aldermere_slate_blue_and_terracotta",
+      "wallPalette": "aldermere_warm_limestone",
+      "tierIndex": 1,
+      "assetId": "c9_blp_glasshouse_tea_parlor"
+    }
+  ],
+  "protectedLandmarkExclusions": [
+    {
+      "landmarkId": "L19",
+      "name": "High Acropolis Reservoir and Master Sluice House",
+      "boundsXZ": [318.0, -1306.0, 370.0, -1254.0],
+      "minYM": 144.0,
+      "maxYM": 164.0
+    }
+  ]
+}

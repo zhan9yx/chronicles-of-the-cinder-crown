@@ -14,6 +14,7 @@ extends RefCounted
 ## end-to-end even when Rust `050-M` bindings are not yet merged.
 
 const DEFAULT_RELIEF_PLAN_PATH: String = "res://data/capital_relief_v05.json"
+const DEFAULT_COMPOSITION_V6_PATH: String = "res://data/capital_composition_v06.json"
 
 const Q_PER_METER: float = 2000.0
 const METERS_PER_Q: float = 0.0005
@@ -21,12 +22,60 @@ const PLINTH_EMBED_M: float = 0.25
 const PERIMETER_STEP_M: float = 0.5
 const RETAINING_STEP_M: float = 2.0
 
+# v0.6.0 Shared Deduplicated Asset & Material Cache (WP-060-S: duplicate_model_loads == 0)
+static var _v6_asset_parts_cache: Dictionary = {}   # entry_id -> {parts, bounds, hydrated_from}
+static var _v6_asset_load_counts: Dictionary = {}   # entry_id -> int
+static var _v6_duplicate_model_loads: int = 0
+static var _v6_shared_materials: Dictionary = {}    # palette_key -> StandardMaterial3D
+
 
 # ============================================================================
-# Public Static API (Consumed by WP-050-R & SeedReliefProbe)
+# Public Static API (Consumed by WP-050-R, SeedReliefProbe & WP-060-S/T)
 # ============================================================================
+
+static func is_v6_composition_packet(solution: Dictionary) -> bool:
+	if solution.is_empty():
+		return false
+	var sv: int = int(solution.get("schema_version", 0))
+	var gv: int = int(solution.get("generator_version", solution.get("generatorVersion", 0)))
+	if sv >= 6 or gv >= 6:
+		return (
+			solution.has("blocks")
+			or solution.has("buildings")
+			or solution.has("arcades")
+			or solution.has("hlod_clusters")
+			or solution.has("waterfront")
+		)
+	return false
+
+
+static func clear_v6_asset_cache() -> void:
+	_v6_asset_parts_cache.clear()
+	_v6_asset_load_counts.clear()
+	_v6_shared_materials.clear()
+	_v6_duplicate_model_loads = 0
+
+
+static func get_v6_asset_cache_stats() -> Dictionary:
+	return {
+		"unique_assets_cached": _v6_asset_parts_cache.size(),
+		"load_counts": _v6_asset_load_counts.duplicate(true),
+		"duplicate_model_loads": _v6_duplicate_model_loads,
+		"shared_materials": _v6_shared_materials.size(),
+	}
+
 
 static func build_city_patch(
+	solution: Dictionary,
+	hydrator: Object = null,
+	options: Dictionary = {}
+) -> Node3D:
+	if not bool(options.get("force_v5_fallback", false)) and is_v6_composition_packet(solution):
+		return build_v6_composition_patch(solution, hydrator, options)
+	return _build_v5_city_patch(solution, hydrator, options)
+
+
+static func _build_v5_city_patch(
 	solution: Dictionary,
 	hydrator: Object = null,
 	options: Dictionary = {}
@@ -216,8 +265,341 @@ static func build_city_patch(
 		"triangle_count": total_tris,
 		"collider_count": total_colliders,
 		"mc_accents_hydrated": mc_accents,
+		"schema_version": 5,
+		"fallback_v5_used": bool(options.get("_from_v6_fallback", false)),
+		"duplicate_model_loads": 0,
 	}
 
+	root.set_meta("schema_version", 5)
+	root.set_meta("fallback_v5_used", bool(options.get("_from_v6_fallback", false)))
+	root.set_meta("underpass_clearances", all_clearances)
+	root.set_meta("hollow_apertures", hollow_apertures)
+	root.set_meta("bridge_underpasses", bridge_underpasses)
+	root.set_meta("stats", summary_stats)
+	return root
+
+
+static func build_v6_composition_patch(
+	packet: Dictionary,
+	hydrator: Object = null,
+	options: Dictionary = {}
+) -> Node3D:
+	# Clean automatic fallback to v5 layout when given a legacy v5 solution packet
+	if not is_v6_composition_packet(packet) or bool(options.get("force_v5_fallback", false)):
+		var fb_opts: Dictionary = options.duplicate(true)
+		fb_opts["_from_v6_fallback"] = true
+		fb_opts["force_v5_fallback"] = true
+		return _build_v5_city_patch(packet, hydrator, fb_opts)
+
+	var root := Node3D.new()
+	root.name = SeedPlinthBuilder.sanitize_node_name(str(options.get("node_name", "MountainCityPatchV6")))
+	root.set_meta("relief_category", "plinth")
+	root.set_meta("owner_id", int(options.get("owner_id", 60000)))
+	root.set_meta("region_id", str(packet.get("region_id", "capital_h3_acropolis_corridor_v06")))
+	root.set_meta("schema_version", 6)
+	root.set_meta("packet_hash", str(packet.get("packet_hash", "")))
+	root.set_meta("fallback_v5_used", false)
+	if packet.has("revision"):
+		root.set_meta("revision", packet["revision"])
+
+	var plinths_group := Node3D.new()
+	plinths_group.name = "Plinths"
+	plinths_group.set_meta("relief_category", "plinth")
+	plinths_group.set_meta("owner_id", 51000)
+	root.add_child(plinths_group)
+
+	var retaining_group := Node3D.new()
+	retaining_group.name = "RetainingWalls"
+	retaining_group.set_meta("relief_category", "retaining")
+	retaining_group.set_meta("owner_id", 52000)
+	root.add_child(retaining_group)
+
+	var blocks_group := Node3D.new()
+	blocks_group.name = "UrbanBlocks"
+	blocks_group.set_meta("relief_category", "building")
+	blocks_group.set_meta("owner_id", 61000)
+	root.add_child(blocks_group)
+
+	var arcades_group := Node3D.new()
+	arcades_group.name = "VaultedArcades"
+	arcades_group.set_meta("relief_category", "retaining")
+	arcades_group.set_meta("owner_id", 62000)
+	root.add_child(arcades_group)
+
+	var waterfront_group := Node3D.new()
+	waterfront_group.name = "WaterfrontConnectors"
+	waterfront_group.set_meta("relief_category", "plinth")
+	waterfront_group.set_meta("owner_id", 63000)
+	root.add_child(waterfront_group)
+
+	var citadel_group := Node3D.new()
+	citadel_group.name = "CitadelCrown"
+	citadel_group.set_meta("relief_category", "landmark")
+	citadel_group.set_meta("owner_id", 64000)
+	citadel_group.set_meta("skyline_silhouette_protected", true)
+	root.add_child(citadel_group)
+
+	var all_clearances: Array[Dictionary] = []
+	var hollow_apertures: Array[Dictionary] = []
+	var bridge_underpasses: Array[Dictionary] = []
+	var total_tris: int = 0
+	var total_colliders: int = 0
+	var unique_ids_used: Dictionary = {}
+
+	# 1. Climbing streets & bridges from v6 packet (via SeedStreetBuilder for full v5 parity)
+	var street_graph: Dictionary = {}
+	if packet.get("streets", null) is Dictionary:
+		street_graph = packet["streets"] as Dictionary
+	elif packet.get("street_graph", null) is Dictionary:
+		street_graph = packet["street_graph"] as Dictionary
+	var street_net: Node3D = SeedStreetBuilder.build_street_network(street_graph, hydrator)
+	var streets_group: Node3D = street_net.get_node_or_null("ClimbingStreets") as Node3D
+	var bridges_group: Node3D = street_net.get_node_or_null("VaultedBridges") as Node3D
+	var street_stats: Dictionary = street_net.get_meta("stats", {}) as Dictionary
+	var raw_bu: Variant = street_net.get_meta("underpass_clearances", [])
+	if raw_bu is Array:
+		for bu_raw: Variant in (raw_bu as Array):
+			if bu_raw is Dictionary:
+				var bu_copy: Dictionary = (bu_raw as Dictionary).duplicate(true)
+				bridge_underpasses.append(bu_copy)
+				all_clearances.append(bu_copy.duplicate(true))
+	if streets_group != null:
+		street_net.remove_child(streets_group)
+		streets_group.set_meta("owner_id", 53000)
+		root.add_child(streets_group)
+	if bridges_group != null:
+		street_net.remove_child(bridges_group)
+		bridges_group.set_meta("owner_id", 54000)
+		root.add_child(bridges_group)
+	street_net.free()
+	total_tris += int(street_stats.get("triangle_count", 0))
+	total_colliders += int(street_stats.get("collider_count", 0))
+
+	# 2. Index solved buildings by placement_id & block_id for block-level HLOD MultiMesh batching
+	var buildings_arr: Array = packet.get("buildings", []) as Array if (packet.get("buildings", null) is Array) else []
+	var buildings_by_block: Dictionary = {}
+	for b_raw: Variant in buildings_arr:
+		if not (b_raw is Dictionary):
+			continue
+		var bd: Dictionary = b_raw as Dictionary
+		var bid: String = str(bd.get("block_id", "block_default"))
+		if not buildings_by_block.has(bid):
+			buildings_by_block[bid] = []
+		(buildings_by_block[bid] as Array).append(bd)
+
+	var blocks_arr: Array = packet.get("blocks", []) as Array if (packet.get("blocks", null) is Array) else []
+	var hlod_by_block: Dictionary = {}
+	var hlod_clusters_arr: Array = packet.get("hlod_clusters", []) as Array if (packet.get("hlod_clusters", null) is Array) else []
+	for cl_raw: Variant in hlod_clusters_arr:
+		if cl_raw is Dictionary:
+			var cld: Dictionary = cl_raw as Dictionary
+			hlod_by_block[str(cld.get("block_id", ""))] = cld
+
+	var block_count: int = 0
+	var building_count: int = 0
+	var multimesh_batch_count: int = 0
+	var plinth_count: int = 0
+	var registered_hlod_clusters: Array[Dictionary] = []
+
+	for blk_raw: Variant in blocks_arr:
+		if not (blk_raw is Dictionary):
+			continue
+		var blk: Dictionary = blk_raw as Dictionary
+		var block_id: String = str(blk.get("block_id", "blk_%02d" % block_count))
+		var district_id: String = str(blk.get("district_id", "dist_default"))
+		var roof_pal: String = str(blk.get("roof_palette", "terracotta_warm_sea"))
+		var wall_pal: String = str(blk.get("wall_palette", "aldermere_warm_limestone"))
+		var blk_buildings: Array = buildings_by_block.get(block_id, []) as Array if buildings_by_block.has(block_id) else []
+		var cl_meta: Dictionary = hlod_by_block.get(block_id, {}) as Dictionary if hlod_by_block.has(block_id) else {}
+		var lod_dists: Array = cl_meta.get("lod_distances_m", [60.0, 180.0, 600.0, 2500.0]) as Array if (cl_meta.get("lod_distances_m", null) is Array) else [60.0, 180.0, 600.0, 2500.0]
+		var lod_end_m: float = float(lod_dists[2]) if lod_dists.size() >= 3 else 600.0
+
+		var block_node := Node3D.new()
+		block_node.name = SeedPlinthBuilder.sanitize_node_name("Block_%s" % block_id)
+		block_node.set_meta("relief_category", "building")
+		block_node.set_meta("block_id", block_id)
+		block_node.set_meta("district_id", district_id)
+		block_node.set_meta("roof_palette", roof_pal)
+		block_node.set_meta("wall_palette", wall_pal)
+		block_node.set_meta("building_count", blk_buildings.size())
+		block_node.set_meta("hlod_cluster_id", str(cl_meta.get("cluster_id", "hlod_block_%s" % block_id)))
+		blocks_group.add_child(block_node)
+
+		# Group block buildings by unique entry_id -> ONE deduplicated MultiMeshInstance3D batch per asset
+		var by_entry: Dictionary = {}
+		for b_item: Variant in blk_buildings:
+			if not (b_item is Dictionary):
+				continue
+			var bd: Dictionary = b_item as Dictionary
+			var eid: String = str(bd.get("entry_id", "v6_terraced_rowhouse"))
+			if not by_entry.has(eid):
+				by_entry[eid] = []
+			(by_entry[eid] as Array).append(bd)
+
+		var block_batches: int = 0
+		var sorted_eids: Array = by_entry.keys()
+		sorted_eids.sort()
+		for eid_v: Variant in sorted_eids:
+			var eid: String = str(eid_v)
+			var inst_list: Array = by_entry[eid] as Array
+			if inst_list.is_empty():
+				continue
+			unique_ids_used[eid] = true
+			var sample_b: Dictionary = inst_list[0] as Dictionary
+			var cbounds: Vector3 = _parse_v6_bounds3(sample_b.get("catalog_bounds_m", [10.0, 10.0, 8.5]))
+			var asset_rec: Dictionary = _get_or_load_v6_asset_parts(eid, cbounds, roof_pal, wall_pal, hydrator)
+			var parts: Array = asset_rec.get("parts", []) as Array if (asset_rec.get("parts", null) is Array) else []
+
+			for pi: int in range(parts.size()):
+				var part: Dictionary = parts[pi] as Dictionary
+				var pmesh: Mesh = part.get("mesh", null) as Mesh
+				if pmesh == null or pmesh.get_surface_count() == 0:
+					continue
+				var local_xf: Transform3D = part.get("local_xform", Transform3D.IDENTITY) as Transform3D
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				mm.mesh = pmesh
+				mm.instance_count = inst_list.size()
+
+				for ii: int in range(inst_list.size()):
+					var bd: Dictionary = inst_list[ii] as Dictionary
+					var ctr2: Vector2 = _parse_v6_xz(bd.get("center_xz", [0.0, 0.0]))
+					var floor_y: float = float(bd.get("floor_y_m", 0.0))
+					var yaw_rad: float = deg_to_rad(float(bd.get("yaw_deg", 0.0)))
+					var uscale: float = clampf(float(bd.get("uniform_scale", 1.0)), 0.5, 2.0)
+					var basis: Basis = Basis(Vector3.UP, yaw_rad).scaled(Vector3.ONE * uscale)
+					var world_xf := Transform3D(basis, Vector3(ctr2.x, floor_y, ctr2.y))
+					mm.set_instance_transform(ii, world_xf * local_xf)
+
+				var mmi := MultiMeshInstance3D.new()
+				mmi.name = SeedPlinthBuilder.sanitize_node_name("HLOD_%s_P%d" % [eid, pi])
+				mmi.multimesh = mm
+				mmi.visibility_range_begin = 0.0
+				mmi.visibility_range_end = lod_end_m
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				mmi.set_meta("relief_category", "building")
+				mmi.set_meta("entry_id", eid)
+				mmi.set_meta("block_id", block_id)
+				mmi.set_meta("instance_count", inst_list.size())
+				block_node.add_child(mmi)
+				block_batches += 1
+				multimesh_batch_count += 1
+				total_tris += _estimate_mesh_triangles(pmesh) * inst_list.size()
+
+			building_count += inst_list.size()
+
+		# Build consolidated stepped masonry plinth skirt for the block perimeter (zero floating buildings!)
+		var plinth_out: Dictionary = _build_v6_block_plinth_node(block_id, blk_buildings, wall_pal)
+		if plinth_out.get("node", null) is Node3D:
+			plinths_group.add_child(plinth_out["node"] as Node3D)
+			plinth_count += 1
+			total_tris += int(plinth_out.get("triangles", 0))
+			total_colliders += int(plinth_out.get("colliders", 0))
+
+		block_node.set_meta("multimesh_batch_count", block_batches)
+		registered_hlod_clusters.append({
+			"cluster_id": str(cl_meta.get("cluster_id", "hlod_block_%s" % block_id)),
+			"block_id": block_id,
+			"district_id": district_id,
+			"building_count": blk_buildings.size(),
+			"multimesh_batch_count": block_batches,
+			"unique_asset_count": sorted_eids.size(),
+			"skyline_protected": bool(cl_meta.get("skyline_protected", false)),
+		})
+		block_count += 1
+
+	# 3. Vaulted monumental arcade retaining runs (0 solid backing behind PassableArch!)
+	var arcades_arr: Array = packet.get("arcades", []) as Array if (packet.get("arcades", null) is Array) else []
+	var arcade_run_count: int = 0
+	var arcade_bay_count: int = 0
+	var passable_arcade_count: int = 0
+	for run_raw: Variant in arcades_arr:
+		if not (run_raw is Dictionary):
+			continue
+		var run_d: Dictionary = run_raw as Dictionary
+		var arc_out: Dictionary = _build_v6_arcade_run_node(run_d)
+		var arc_node: Node3D = arc_out.get("node", null) as Node3D
+		if arc_node == null:
+			continue
+		arcades_group.add_child(arc_node)
+		arcade_run_count += 1
+		arcade_bay_count += int(arc_out.get("bay_count", 0))
+		passable_arcade_count += int(arc_out.get("passable_count", 0))
+		total_tris += int(arc_out.get("triangles", 0))
+		total_colliders += int(arc_out.get("colliders", 0))
+		for clr: Dictionary in (arc_out.get("clearances", []) as Array):
+			hollow_apertures.append(clr.duplicate(true))
+			all_clearances.append(clr.duplicate(true))
+
+	# 4. Harbor waterfront connectors (quays, stone piers, multi-arch bridges & boat-launch steps)
+	var wf_stats: Dictionary = _build_v6_waterfront_connectors(
+		packet.get("waterfront", {}) as Dictionary if (packet.get("waterfront", null) is Dictionary) else {},
+		waterfront_group,
+		bridge_underpasses,
+		all_clearances
+	)
+	total_tris += int(wf_stats.get("triangles", 0))
+	total_colliders += int(wf_stats.get("colliders", 0))
+
+	# 5. Citadel crown clusters (prefers WP-060-O solved 52-structure Citadel with locked L17/L18/L20;
+	#    falls back cleanly to citadel_clusters — deduplicated via shared asset cache)
+	var solved_citadel: Dictionary = packet.get("citadel", {}) as Dictionary if (packet.get("citadel", null) is Dictionary) else {}
+	var cit_stats: Dictionary = _build_v6_citadel_clusters(
+		packet.get("citadel_clusters", []) as Array if (packet.get("citadel_clusters", null) is Array) else [],
+		citadel_group,
+		hydrator,
+		unique_ids_used,
+		solved_citadel
+	)
+	total_tris += int(cit_stats.get("triangles", 0))
+	multimesh_batch_count += int(cit_stats.get("multimesh_batches", 0))
+	var superseded_arr: Array = packet.get("superseded_legacy_terraces", []) as Array if (packet.get("superseded_legacy_terraces", null) is Array) else []
+	var pkt_summary: Dictionary = packet.get("summary", {}) as Dictionary if (packet.get("summary", null) is Dictionary) else {}
+
+	var summary_stats: Dictionary = {
+		"schema_version": 6,
+		"packet_hash": str(packet.get("packet_hash", "")),
+		"composition_digest": str(packet.get("composition_digest", "")),
+		"fallback_v5_used": false,
+		"plinth_count": plinth_count,
+		"plinths_by_kind": {"v6_block_plinth": plinth_count},
+		"skipped_rejected_plinths": 0,
+		"max_plinth_gap_m": 0.0,
+		"retaining_wall_count": arcade_run_count,
+		"retaining_buttress_count": arcade_bay_count,
+		"retaining_weep_hole_count": 0,
+		"street_edge_count": int(street_stats.get("street_edge_count", 0)),
+		"bridge_edge_count": int(street_stats.get("bridge_edge_count", 0)) + int(wf_stats.get("bridge_count", 0)),
+		"streets_by_kind": street_stats.get("by_kind", {}),
+		"stair_edge_count": int(street_stats.get("stair_edge_count", 0)),
+		"total_stair_steps": int(street_stats.get("total_stair_steps", 0)),
+		"hollow_aperture_count": hollow_apertures.size(),
+		"bridge_underpass_count": bridge_underpasses.size(),
+		"total_underpass_clearances": all_clearances.size(),
+		"block_count": block_count,
+		"building_count": building_count,
+		"hlod_cluster_count": registered_hlod_clusters.size(),
+		"multimesh_batch_count": multimesh_batch_count,
+		"arcade_run_count": arcade_run_count,
+		"arcade_bay_count": arcade_bay_count,
+		"passable_arcade_count": passable_arcade_count,
+		"waterfront_quay_count": int(wf_stats.get("quay_count", 0)),
+		"waterfront_pier_count": int(wf_stats.get("pier_count", 0)),
+		"waterfront_bridge_count": int(wf_stats.get("bridge_count", 0)),
+		"waterfront_launch_step_count": int(wf_stats.get("launch_step_count", 0)),
+		"citadel_structure_count": int(cit_stats.get("structure_count", 0)),
+		"citadel_solved_structure_count": int(cit_stats.get("solved_structure_count", int(cit_stats.get("structure_count", 0)))),
+		"citadel_visible_tier_count": int(pkt_summary.get("citadel_visible_tier_count", 0)),
+		"superseded_legacy_terrace_count": superseded_arr.size(),
+		"road_boulder_intrusions": int(pkt_summary.get("road_boulder_intrusions", 0)),
+		"unique_assets_loaded": unique_ids_used.size(),
+		"duplicate_model_loads": _v6_duplicate_model_loads,
+		"triangle_count": total_tris,
+		"collider_count": total_colliders,
+		"mc_accents_hydrated": 0,
+	}
+
+	root.set_meta("hlod_clusters", registered_hlod_clusters)
 	root.set_meta("underpass_clearances", all_clearances)
 	root.set_meta("hollow_apertures", hollow_apertures)
 	root.set_meta("bridge_underpasses", bridge_underpasses)
@@ -1293,3 +1675,758 @@ static func _tier_num(raw: Variant) -> int:
 	if s.begins_with("tier "):
 		return int(s.substr(5).to_int())
 	return int(s.to_int())
+
+
+# ============================================================================
+# v0.6.0 Composition Builders & Shared Deduplicated Asset Cache Helpers
+# ============================================================================
+
+static func _get_or_load_v6_asset_parts(
+	entry_id: String,
+	catalog_bounds: Vector3,
+	roof_palette: String,
+	wall_palette: String,
+	hydrator: Object
+) -> Dictionary:
+	if _v6_asset_parts_cache.has(entry_id):
+		return _v6_asset_parts_cache[entry_id] as Dictionary
+
+	var prev_loads: int = int(_v6_asset_load_counts.get(entry_id, 0))
+	_v6_asset_load_counts[entry_id] = prev_loads + 1
+	if prev_loads >= 1:
+		_v6_duplicate_model_loads += 1
+
+	var extracted_parts: Array[Dictionary] = []
+	var hydrated_from: String = "procedural_v6"
+	var bounds := AABB(Vector3(-catalog_bounds.x * 0.5, 0.0, -catalog_bounds.z * 0.5), catalog_bounds)
+
+	if hydrator != null:
+		if hydrator.has_method("extract_multimesh_parts"):
+			var ex_v: Variant = hydrator.call("extract_multimesh_parts", entry_id, {})
+			if ex_v is Dictionary:
+				var ex: Dictionary = ex_v as Dictionary
+				var src: String = str(ex.get("hydrated_from", "fallback"))
+				var raw_parts: Variant = ex.get("parts", [])
+				if src != "fallback" and raw_parts is Array and not (raw_parts as Array).is_empty():
+					for pr: Variant in (raw_parts as Array):
+						if pr is Dictionary:
+							extracted_parts.append(pr as Dictionary)
+					hydrated_from = src
+					if ex.get("bounds", null) is AABB:
+						bounds = ex["bounds"] as AABB
+		elif hydrator.has_method("hydrate_asset"):
+			var hr_v: Variant = hydrator.call("hydrate_asset", entry_id, null, Transform3D.IDENTITY, {"collision": false})
+			if hr_v is Dictionary:
+				var hr: Dictionary = hr_v as Dictionary
+				var src2: String = str(hr.get("hydrated_from", "fallback"))
+				var hnode: Node3D = hr.get("node", null) as Node3D
+				if hnode != null and is_instance_valid(hnode):
+					if src2 != "fallback":
+						_extract_meshes_from_node_recursive(hnode, Transform3D.IDENTITY, extracted_parts)
+						if not extracted_parts.is_empty():
+							hydrated_from = src2
+					if hnode.get_parent() != null:
+						hnode.get_parent().remove_child(hnode)
+					hnode.free()
+
+	if extracted_parts.is_empty():
+		var proc_mesh: ArrayMesh = _build_v6_pitched_building_mesh(catalog_bounds, roof_palette, wall_palette)
+		extracted_parts.append({
+			"name": "ProceduralV6Massing",
+			"mesh": proc_mesh,
+			"local_xform": Transform3D.IDENTITY,
+		})
+
+	var rec: Dictionary = {
+		"entry_id": entry_id,
+		"parts": extracted_parts,
+		"bounds": bounds,
+		"hydrated_from": hydrated_from,
+	}
+	_v6_asset_parts_cache[entry_id] = rec
+	return rec
+
+
+static func _extract_meshes_from_node_recursive(
+	node: Node,
+	acc_xf: Transform3D,
+	out_parts: Array[Dictionary]
+) -> void:
+	var cur_xf: Transform3D = acc_xf
+	if node is Node3D:
+		var n3: Node3D = node as Node3D
+		if not n3.visible:
+			return
+		cur_xf = acc_xf * n3.transform
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null and mi.mesh.get_surface_count() > 0:
+			out_parts.append({
+				"name": mi.name,
+				"mesh": mi.mesh,
+				"local_xform": cur_xf,
+			})
+	for ch: Node in node.get_children():
+		_extract_meshes_from_node_recursive(ch, cur_xf, out_parts)
+
+
+static func _get_shared_v6_material(key: String, albedo: Color, roughness: float = 0.85) -> StandardMaterial3D:
+	if _v6_shared_materials.has(key):
+		return _v6_shared_materials[key] as StandardMaterial3D
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_color = albedo
+	mat.roughness = roughness
+	mat.metallic = 0.0
+	_v6_shared_materials[key] = mat
+	return mat
+
+
+static func _palette_roof_color(palette: String) -> Color:
+	var p: String = palette.to_lower()
+	if p.contains("slate") or p.contains("blue") or p.contains("spire"):
+		return Color(0.24, 0.34, 0.46, 1.0)
+	if p.contains("copper") or p.contains("verdigris"):
+		return Color(0.28, 0.50, 0.44, 1.0)
+	return Color(0.68, 0.31, 0.21, 1.0)
+
+
+static func _palette_wall_color(palette: String) -> Color:
+	var p: String = palette.to_lower()
+	if p.contains("basalt") or p.contains("dark"):
+		return Color(0.36, 0.37, 0.40, 1.0)
+	return Color(0.79, 0.75, 0.67, 1.0)
+
+
+static func _build_v6_pitched_building_mesh(
+	bounds: Vector3,
+	roof_palette: String,
+	wall_palette: String
+) -> ArrayMesh:
+	var w: float = clampf(bounds.x, 4.0, 48.0)
+	var h: float = clampf(bounds.y, 4.0, 48.0)
+	var d: float = clampf(bounds.z, 4.0, 48.0)
+	var hw: float = w * 0.5
+	var hd: float = d * 0.5
+	var eave_h: float = h * 0.68
+	var ridge_h: float = h
+	var over: float = 0.38
+
+	var wall_col: Color = _palette_wall_color(wall_palette)
+	var trim_col: Color = wall_col.darkened(0.14)
+	var roof_col: Color = _palette_roof_color(roof_palette)
+	var roof_dark: Color = roof_col.darkened(0.12)
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	# 4 walls + plinth band
+	_st_push_box_v6(st, Vector3(0.0, eave_h * 0.5, 0.0), Vector3(w, eave_h, d), wall_col)
+	_st_push_box_v6(st, Vector3(0.0, eave_h - 0.16, 0.0), Vector3(w + 0.24, 0.32, d + 0.24), trim_col)
+
+	# Pitched gable roof slopes (two slopes + two triangular gables)
+	var p_fl := Vector3(-hw - over, eave_h, hd + over)
+	var p_fr := Vector3(hw + over, eave_h, hd + over)
+	var p_bl := Vector3(-hw - over, eave_h, -hd - over)
+	var p_br := Vector3(hw + over, eave_h, -hd - over)
+	var r_l := Vector3(-hw - over, ridge_h, 0.0)
+	var r_r := Vector3(hw + over, ridge_h, 0.0)
+
+	_st_push_quad_v6(st, p_fl, p_fr, r_r, r_l, roof_col)
+	_st_push_quad_v6(st, p_br, p_bl, r_l, r_r, roof_dark)
+	# Gable triangles (-X and +X ends)
+	_st_push_tri_v6(st, Vector3(-hw, eave_h, -hd), Vector3(-hw, eave_h, hd), Vector3(-hw, ridge_h, 0.0), wall_col)
+	_st_push_tri_v6(st, Vector3(hw, eave_h, hd), Vector3(hw, eave_h, -hd), Vector3(hw, ridge_h, 0.0), wall_col)
+
+	var amesh: ArrayMesh = st.commit()
+	var mat: StandardMaterial3D = _get_shared_v6_material("v6_bld_%s_%s" % [wall_palette, roof_palette], Color.WHITE, 0.84)
+	if amesh.get_surface_count() > 0:
+		amesh.surface_set_material(0, mat)
+	return amesh
+
+
+static func _build_v6_block_plinth_node(
+	block_id: String,
+	buildings: Array,
+	wall_palette: String
+) -> Dictionary:
+	if buildings.is_empty():
+		return {"node": null, "triangles": 0, "colliders": 0}
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var stone_col: Color = _palette_wall_color(wall_palette).darkened(0.18)
+	var tri_count: int = 0
+	var body := StaticBody3D.new()
+	body.name = "BlockPlinthCollision"
+	body.set_meta("relief_category", "plinth")
+	var col_count: int = 0
+
+	for b_raw: Variant in buildings:
+		if not (b_raw is Dictionary):
+			continue
+		var bd: Dictionary = b_raw as Dictionary
+		var ctr2: Vector2 = _parse_v6_xz(bd.get("center_xz", [0.0, 0.0]))
+		var floor_y: float = float(bd.get("floor_y_m", 0.0))
+		var fdepth: float = clampf(float(bd.get("foundation_depth_m", 1.2)), 0.45, 8.0)
+		var cbounds: Vector3 = _parse_v6_bounds3(bd.get("catalog_bounds_m", [9.0, 8.0, 8.0]))
+		var pw: float = clampf(cbounds.x + 0.4, 3.0, 44.0)
+		var pd: float = clampf(cbounds.z + 0.4, 3.0, 44.0)
+		var center_y: float = floor_y - fdepth * 0.5
+		_st_push_box_v6(st, Vector3(ctr2.x, center_y, ctr2.y), Vector3(pw, fdepth, pd), stone_col)
+		tri_count += 12
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = Vector3(pw, fdepth, pd)
+		cs.shape = bs
+		cs.position = Vector3(ctr2.x, center_y, ctr2.y)
+		body.add_child(cs)
+		col_count += 1
+
+	var amesh: ArrayMesh = st.commit()
+	if amesh.get_surface_count() == 0:
+		body.free()
+		return {"node": null, "triangles": 0, "colliders": 0}
+	amesh.surface_set_material(0, _get_shared_v6_material("v6_plinth_%s" % wall_palette, Color.WHITE, 0.88))
+
+	var root := Node3D.new()
+	root.name = SeedPlinthBuilder.sanitize_node_name("BlockPlinth_%s" % block_id)
+	root.set_meta("relief_category", "plinth")
+	root.set_meta("block_id", block_id)
+	var mi := MeshInstance3D.new()
+	mi.name = "BlockPlinthMasonryMesh"
+	mi.mesh = amesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	root.add_child(mi)
+	root.add_child(body)
+	return {"node": root, "triangles": tri_count, "colliders": col_count}
+
+
+static func _build_v6_arcade_run_node(run_d: Dictionary) -> Dictionary:
+	var run_id: String = str(run_d.get("id", "arcade_run"))
+	var pal: String = str(run_d.get("material_palette", "aldermere_warm_limestone"))
+	var stone_col: Color = _palette_wall_color(pal)
+	var recess_col: Color = stone_col.darkened(0.24)
+	var trim_col: Color = stone_col.lightened(0.06)
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var body := StaticBody3D.new()
+	body.name = "ArcadeCollisionBody"
+	body.set_meta("relief_category", "retaining")
+
+	var tri_count: int = 0
+	var col_count: int = 0
+	var bay_count: int = 0
+	var passable_count: int = 0
+	var clearances: Array[Dictionary] = []
+
+	# 1. Emit ONLY non-blocking solid backing segments (0 segments behind PassableArch!)
+	var backing_arr: Array = run_d.get("solid_backing_segments", []) as Array if (run_d.get("solid_backing_segments", null) is Array) else []
+	for seg_raw: Variant in backing_arr:
+		if not (seg_raw is Dictionary):
+			continue
+		var seg: Dictionary = seg_raw as Dictionary
+		var p0: Vector2 = SeedPlinthBuilder.parse_xz_point(seg.get("start_xz_q", [0, 0]), true)
+		var p1: Vector2 = SeedPlinthBuilder.parse_xz_point(seg.get("end_xz_q", [0, 0]), true)
+		var lo_y: float = float(seg.get("lo_y_q", 0)) * METERS_PER_Q
+		var hi_y: float = float(seg.get("hi_y_q", 2000)) * METERS_PER_Q
+		var seg_h: float = maxf(hi_y - lo_y, 0.25)
+		var seg_len: float = p0.distance_to(p1)
+		if seg_len < 0.2:
+			continue
+		var thick: float = clampf(float(seg.get("thickness_m", 1.8)), 0.4, 6.0)
+		var inset: float = float(seg.get("front_inset_m", 0.0))
+		var out_n: Vector2 = _parse_v6_xz(seg.get("outward_normal_xz", [0.0, 1.0])).normalized()
+		if out_n.length_squared() < 1e-4:
+			out_n = Vector2(0.0, 1.0)
+		var mid2: Vector2 = (p0 + p1) * 0.5 - out_n * (inset + thick * 0.5)
+		var mid3 := Vector3(mid2.x, lo_y + seg_h * 0.5, mid2.y)
+		var yaw: float = atan2(p1.y - p0.y, p1.x - p0.x)
+		_st_push_oriented_box_v6(st, mid3, Vector3(seg_len, seg_h, thick), -yaw, recess_col if inset > 0.1 else stone_col)
+		tri_count += 12
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = Vector3(seg_len, seg_h, thick)
+		cs.shape = bs
+		cs.transform = Transform3D(Basis(Vector3.UP, -yaw), mid3)
+		body.add_child(cs)
+		col_count += 1
+
+	# 2. Emit pilasters, buttresses, stringcourses & record PassableArch clearance volumes
+	var bays_arr: Array = run_d.get("bays", []) as Array if (run_d.get("bays", null) is Array) else []
+	for bay_raw: Variant in bays_arr:
+		if not (bay_raw is Dictionary):
+			continue
+		var bd: Dictionary = bay_raw as Dictionary
+		bay_count += 1
+		var bkind: String = str(bd.get("kind", "")).to_lower()
+		var crown_y: float = float(bd.get("crown_y_q", 4000)) * METERS_PER_Q
+		var top_y: float = float(bd.get("extrados_top_y_q", 6000)) * METERS_PER_Q
+		var p0: Vector2 = SeedPlinthBuilder.parse_xz_point(bd.get("span_start_xz_q", [0, 0]), true)
+		var p1: Vector2 = SeedPlinthBuilder.parse_xz_point(bd.get("span_end_xz_q", [0, 0]), true)
+		var span_l: float = p0.distance_to(p1)
+		if span_l >= 0.5 and top_y > crown_y + 0.15:
+			var sp_h: float = top_y - crown_y
+			var yaw_b: float = atan2(p1.y - p0.y, p1.x - p0.x)
+			var mid_b: Vector2 = (p0 + p1) * 0.5
+			_st_push_oriented_box_v6(st, Vector3(mid_b.x, crown_y + sp_h * 0.5, mid_b.y), Vector3(span_l, sp_h, 0.9), -yaw_b, trim_col)
+			tri_count += 12
+		if bkind == "passable_arch":
+			passable_count += 1
+			var pc_v: Variant = bd.get("passable_clearance", null)
+			if pc_v is Dictionary:
+				var pc: Dictionary = pc_v as Dictionary
+				var entry_p: Vector3 = SeedPlinthBuilder.parse_xyz_point(pc.get("entry_center_xyz_q", [0, 0, 0]), true)
+				clearances.append({
+					"kind": "vaulted_pier_arch_bay",
+					"opening_id": str(pc.get("opening_id", bd.get("id", ""))),
+					"center_xyz": [entry_p.x, entry_p.y, entry_p.z],
+					"floor_y_m": float(pc.get("floor_y_q", 0)) * METERS_PER_Q,
+					"soffit_y_m": float(pc.get("crown_y_q", 9000)) * METERS_PER_Q,
+					"clear_width_m": float(pc.get("clear_width_q", 12000)) * METERS_PER_Q,
+					"depth_m": float(pc.get("clear_through_depth_q", 6000)) * METERS_PER_Q,
+					"outward_normal_xz": bd.get("outward_normal_xz", [0.0, 1.0]),
+					"tangent_xz": bd.get("tangent_xz", [1.0, 0.0]),
+				})
+
+	var pil_arr: Array = run_d.get("pilasters", []) as Array if (run_d.get("pilasters", null) is Array) else []
+	for p_raw: Variant in pil_arr:
+		if not (p_raw is Dictionary):
+			continue
+		var pd: Dictionary = p_raw as Dictionary
+		var c2: Vector2 = SeedPlinthBuilder.parse_xz_point(pd.get("center_xz_q", [0, 0]), true)
+		var base_y: float = float(pd.get("base_y_q", 0)) * METERS_PER_Q
+		var top_y: float = float(pd.get("top_y_q", 4000)) * METERS_PER_Q
+		var pw: float = maxf(float(pd.get("width_q", 2400)) * METERS_PER_Q, 0.6)
+		var proj: float = maxf(float(pd.get("projection_q", 700)) * METERS_PER_Q, 0.35)
+		var ph: float = maxf(top_y - base_y, 0.5)
+		_st_push_box_v6(st, Vector3(c2.x, base_y + ph * 0.5, c2.y), Vector3(pw, ph, proj + 0.6), trim_col)
+		tri_count += 12
+
+	var amesh: ArrayMesh = st.commit()
+	if amesh.get_surface_count() == 0:
+		body.free()
+		return {"node": null, "triangles": 0, "colliders": 0, "bay_count": bay_count, "passable_count": passable_count, "clearances": clearances}
+	amesh.surface_set_material(0, _get_shared_v6_material("v6_arcade_%s" % pal, Color.WHITE, 0.86))
+
+	var root := Node3D.new()
+	root.name = SeedPlinthBuilder.sanitize_node_name("ArcadeRun_%s" % run_id)
+	root.set_meta("relief_category", "retaining")
+	root.set_meta("arcade_run_id", run_id)
+	root.set_meta("bay_count", bay_count)
+	root.set_meta("passable_arch_count", passable_count)
+	var mi := MeshInstance3D.new()
+	mi.name = "VaultedArcadeMesh"
+	mi.mesh = amesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	root.add_child(mi)
+	root.add_child(body)
+	return {
+		"node": root,
+		"triangles": tri_count,
+		"colliders": col_count,
+		"bay_count": bay_count,
+		"passable_count": passable_count,
+		"clearances": clearances,
+	}
+
+
+static func _build_v6_waterfront_connectors(
+	wf_dict: Dictionary,
+	parent_group: Node3D,
+	bridge_underpasses_out: Array[Dictionary],
+	all_clearances_out: Array[Dictionary]
+) -> Dictionary:
+	var quay_count: int = 0
+	var pier_count: int = 0
+	var bridge_count: int = 0
+	var launch_step_count: int = 0
+	var total_tris: int = 0
+	var total_colliders: int = 0
+
+	if wf_dict.is_empty():
+		return {
+			"quay_count": 0,
+			"pier_count": 0,
+			"bridge_count": 0,
+			"launch_step_count": 0,
+			"triangles": 0,
+			"colliders": 0,
+		}
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var body := StaticBody3D.new()
+	body.name = "WaterfrontCollisionBody"
+	body.set_meta("relief_category", "plinth")
+	var quay_col := Color(0.56, 0.55, 0.52, 1.0)
+	var bridge_col := Color(0.70, 0.66, 0.58, 1.0)
+
+	var quays: Array = wf_dict.get("quays", []) as Array if (wf_dict.get("quays", null) is Array) else []
+	for q_raw: Variant in quays:
+		if not (q_raw is Dictionary):
+			continue
+		var qd: Dictionary = q_raw as Dictionary
+		var poly: Array = qd.get("polygon_xz", []) as Array if (qd.get("polygon_xz", null) is Array) else []
+		var aabb2: Array = _poly_bounds_xz_v6(poly)
+		var deck_y: float = float(qd.get("deck_y_m", 2.0))
+		var w_x: float = maxf(float(aabb2[2]) - float(aabb2[0]), 2.0)
+		var d_z: float = maxf(float(aabb2[3]) - float(aabb2[1]), 2.0)
+		var cx: float = 0.5 * (float(aabb2[0]) + float(aabb2[2]))
+		var cz: float = 0.5 * (float(aabb2[1]) + float(aabb2[3]))
+		var h_q: float = 4.0
+		_st_push_box_v6(st, Vector3(cx, deck_y - h_q * 0.5, cz), Vector3(w_x, h_q, d_z), quay_col)
+		total_tris += 12
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = Vector3(w_x, h_q, d_z)
+		cs.shape = bs
+		cs.position = Vector3(cx, deck_y - h_q * 0.5, cz)
+		body.add_child(cs)
+		total_colliders += 1
+		quay_count += 1
+
+	var piers: Array = wf_dict.get("stone_piers", []) as Array if (wf_dict.get("stone_piers", null) is Array) else []
+	for p_raw: Variant in piers:
+		if not (p_raw is Dictionary):
+			continue
+		var pd: Dictionary = p_raw as Dictionary
+		var poly: Array = pd.get("polygon_xz", []) as Array if (pd.get("polygon_xz", null) is Array) else []
+		var aabb2: Array = _poly_bounds_xz_v6(poly)
+		var deck_y: float = float(pd.get("deck_y_m", 2.0))
+		var w_x: float = maxf(float(aabb2[2]) - float(aabb2[0]), 2.0)
+		var d_z: float = maxf(float(aabb2[3]) - float(aabb2[1]), 2.0)
+		var cx: float = 0.5 * (float(aabb2[0]) + float(aabb2[2]))
+		var cz: float = 0.5 * (float(aabb2[1]) + float(aabb2[3]))
+		_st_push_box_v6(st, Vector3(cx, deck_y - 1.5, cz), Vector3(w_x, 3.0, d_z), quay_col.darkened(0.08))
+		total_tris += 12
+		pier_count += 1
+
+	var bridges: Array = wf_dict.get("bridges", []) as Array if (wf_dict.get("bridges", null) is Array) else []
+	for br_raw: Variant in bridges:
+		if not (br_raw is Dictionary):
+			continue
+		var bd: Dictionary = br_raw as Dictionary
+		var p0: Vector3 = SeedPlinthBuilder.parse_xyz_point(bd.get("from_xyz", [0, 0, 0]), false)
+		var p1: Vector3 = SeedPlinthBuilder.parse_xyz_point(bd.get("to_xyz", [0, 0, 0]), false)
+		var span: float = Vector2(p1.x - p0.x, p1.z - p0.z).length()
+		if span < 1.0:
+			continue
+		var bw: float = clampf(float(bd.get("width_m", 10.0)), 3.0, 24.0)
+		var deck_y: float = float(bd.get("deck_y_m", maxf(p0.y, p1.y)))
+		var soffit_y: float = float(bd.get("soffit_y_m", deck_y - 1.25))
+		var mid: Vector3 = (p0 + p1) * 0.5
+		var yaw: float = atan2(p1.z - p0.z, p1.x - p0.x)
+		_st_push_oriented_box_v6(st, Vector3(mid.x, deck_y - 0.625, mid.z), Vector3(span, 1.25, bw), -yaw, bridge_col)
+		total_tris += 12
+		var dir2 := Vector2(p1.x - p0.x, p1.z - p0.z).normalized()
+		var clr: Dictionary = {
+			"kind": "under_bridge_passage",
+			"bridge_id": str(bd.get("id", "wf_bridge")),
+			"center_xyz": [mid.x, soffit_y * 0.5, mid.z],
+			"floor_y_m": 0.0,
+			"soffit_y_m": soffit_y,
+			"clear_width_m": float(bd.get("arch_clear_span_m", span * 0.3)),
+			"bridge_width_m": bw,
+			"bridge_axis_xz": [dir2.x, dir2.y],
+			"passage_dir_xz": [-dir2.y, dir2.x],
+		}
+		bridge_underpasses_out.append(clr)
+		all_clearances_out.append(clr.duplicate(true))
+		bridge_count += 1
+
+	var steps: Array = wf_dict.get("boat_launch_steps", []) as Array if (wf_dict.get("boat_launch_steps", null) is Array) else []
+	for st_raw: Variant in steps:
+		if not (st_raw is Dictionary):
+			continue
+		var sd: Dictionary = st_raw as Dictionary
+		var p0: Vector3 = SeedPlinthBuilder.parse_xyz_point(sd.get("from_xyz", [0, 0, 0]), false)
+		var p1: Vector3 = SeedPlinthBuilder.parse_xyz_point(sd.get("to_xyz", [0, 0, 0]), false)
+		var mid: Vector3 = (p0 + p1) * 0.5
+		var len_s: float = maxf(Vector2(p1.x - p0.x, p1.z - p0.z).length(), 1.5)
+		var sw: float = maxf(float(sd.get("width_m", 3.0)), 1.5)
+		var yaw: float = atan2(p1.z - p0.z, p1.x - p0.x)
+		_st_push_oriented_box_v6(st, mid, Vector3(len_s, 0.5, sw), -yaw, quay_col.lightened(0.05))
+		total_tris += 12
+		launch_step_count += 1
+
+	var amesh: ArrayMesh = st.commit()
+	if amesh.get_surface_count() > 0:
+		amesh.surface_set_material(0, _get_shared_v6_material("v6_waterfront_stone", Color.WHITE, 0.86))
+		var mi := MeshInstance3D.new()
+		mi.name = "WaterfrontMasonryMesh"
+		mi.mesh = amesh
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		parent_group.add_child(mi)
+		parent_group.add_child(body)
+	else:
+		body.free()
+
+	return {
+		"quay_count": quay_count,
+		"pier_count": pier_count,
+		"bridge_count": bridge_count,
+		"launch_step_count": launch_step_count,
+		"triangles": total_tris,
+		"colliders": total_colliders,
+	}
+
+
+static func _build_v6_citadel_clusters(
+	clusters_arr: Array,
+	parent_group: Node3D,
+	hydrator: Object,
+	unique_ids_used: Dictionary,
+	solved_citadel: Dictionary = {}
+) -> Dictionary:
+	var structure_count: int = 0
+	var solved_structure_count: int = 0
+	var multimesh_batches: int = 0
+	var total_tris: int = 0
+
+	# Prefer authoritative WP-060-O SolvedCitadelCluster (`structures` array with locked L17/L18/L20,
+	# council wings, secondary towers, bastions, gatehouses, colonnades, grand stairs, pitched roofs,
+	# and urban transition belt; arcade_plinth runs are already built in VaultedArcades).
+	var solved_structs: Array = solved_citadel.get("structures", []) as Array if (solved_citadel.get("structures", null) is Array) else []
+	if not solved_structs.is_empty():
+		solved_structure_count = solved_structs.size()
+		var stone_pal: String = str(solved_citadel.get("stonePalette", solved_citadel.get("stone_palette", "aldermere_warm_limestone")))
+		var spire_pal: String = str(solved_citadel.get("spirePalette", solved_citadel.get("spire_palette", "aldermere_slate_blue_spires")))
+		var by_asset: Dictionary = {}
+		for st_raw: Variant in solved_structs:
+			if not (st_raw is Dictionary):
+				continue
+			var sd: Dictionary = st_raw as Dictionary
+			var role_s: String = str(sd.get("role", "")).to_lower()
+			if role_s == "arcade_plinth":
+				continue
+			var eid: String = str(sd.get("assetId", sd.get("asset_id", "citadel_structure")))
+			var pos: Vector3 = SeedPlinthBuilder.parse_xyz_point(sd.get("positionXYZ", sd.get("position_xyz", [0, 136, 0])), false)
+			var sz: Vector3 = _parse_v6_bounds3(sd.get("sizeM", sd.get("size_m", [20, 22, 16])))
+			var rot: float = deg_to_rad(float(sd.get("rotationDeg", sd.get("rotation_deg", 0.0))))
+			if not by_asset.has(eid):
+				by_asset[eid] = {"bounds": sz, "xforms": []}
+			(by_asset[eid]["xforms"] as Array).append(Transform3D(Basis(Vector3.UP, rot), pos))
+			structure_count += 1
+
+		var sorted_ids: Array = by_asset.keys()
+		sorted_ids.sort()
+		for eid_v: Variant in sorted_ids:
+			var eid: String = str(eid_v)
+			unique_ids_used[eid] = true
+			var entry: Dictionary = by_asset[eid] as Dictionary
+			var xforms: Array = entry["xforms"] as Array
+			var asset_rec: Dictionary = _get_or_load_v6_asset_parts(eid, entry["bounds"] as Vector3, spire_pal, stone_pal, hydrator)
+			var parts: Array = asset_rec.get("parts", []) as Array if (asset_rec.get("parts", null) is Array) else []
+			for pi: int in range(parts.size()):
+				var part: Dictionary = parts[pi] as Dictionary
+				var pmesh: Mesh = part.get("mesh", null) as Mesh
+				if pmesh == null or pmesh.get_surface_count() == 0:
+					continue
+				var local_xf: Transform3D = part.get("local_xform", Transform3D.IDENTITY) as Transform3D
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				mm.mesh = pmesh
+				mm.instance_count = xforms.size()
+				for ii: int in range(xforms.size()):
+					mm.set_instance_transform(ii, (xforms[ii] as Transform3D) * local_xf)
+				var mmi := MultiMeshInstance3D.new()
+				mmi.name = SeedPlinthBuilder.sanitize_node_name("CitadelHLOD_%s_P%d" % [eid, pi])
+				mmi.multimesh = mm
+				mmi.visibility_range_begin = 0.0
+				mmi.visibility_range_end = 2600.0
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				mmi.set_meta("relief_category", "landmark")
+				mmi.set_meta("skyline_silhouette_protected", true)
+				mmi.set_meta("entry_id", eid)
+				parent_group.add_child(mmi)
+				multimesh_batches += 1
+				total_tris += _estimate_mesh_triangles(pmesh) * xforms.size()
+
+		return {
+			"structure_count": structure_count,
+			"solved_structure_count": solved_structure_count,
+			"multimesh_batches": multimesh_batches,
+			"triangles": total_tris,
+		}
+
+	for cit_raw: Variant in clusters_arr:
+		if not (cit_raw is Dictionary):
+			continue
+		var cit: Dictionary = cit_raw as Dictionary
+		var stone_pal: String = str(cit.get("stonePalette", cit.get("stone_palette", "aldermere_warm_limestone")))
+		var spire_pal: String = str(cit.get("spirePalette", cit.get("spire_palette", "aldermere_slate_blue_spires")))
+
+		# Group landmarks, wings & towers by unique asset_id -> deduplicated MultiMesh batches
+		var by_asset: Dictionary = {}
+		for lm_raw: Variant in (cit.get("lockedLandmarks", cit.get("locked_landmarks", [])) as Array):
+			if lm_raw is Dictionary:
+				var lm: Dictionary = lm_raw as Dictionary
+				var eid: String = str(lm.get("entryId", lm.get("entry_id", "citadel_landmark")))
+				var pos: Vector3 = SeedPlinthBuilder.parse_xyz_point(lm.get("positionXYZ", lm.get("position_xyz", [0, 136, 0])), false)
+				var env: Vector3 = _parse_v6_bounds3(lm.get("envelopeM", lm.get("envelope_m", [32, 36, 32])))
+				if not by_asset.has(eid):
+					by_asset[eid] = {"bounds": env, "xforms": []}
+				(by_asset[eid]["xforms"] as Array).append(Transform3D(Basis.IDENTITY, pos))
+				structure_count += 1
+		for w_raw: Variant in (cit.get("wings", []) as Array):
+			if w_raw is Dictionary:
+				var wd: Dictionary = w_raw as Dictionary
+				var eid: String = str(wd.get("assetId", wd.get("asset_id", "citadel_wing")))
+				var pos: Vector3 = SeedPlinthBuilder.parse_xyz_point(wd.get("positionXYZ", wd.get("position_xyz", [0, 136, 0])), false)
+				var sz: Vector3 = _parse_v6_bounds3(wd.get("sizeM", wd.get("size_m", [20, 22, 14])))
+				var rot: float = deg_to_rad(float(wd.get("rotationDeg", wd.get("rotation_deg", 0.0))))
+				if not by_asset.has(eid):
+					by_asset[eid] = {"bounds": sz, "xforms": []}
+				(by_asset[eid]["xforms"] as Array).append(Transform3D(Basis(Vector3.UP, rot), pos))
+				structure_count += 1
+		for tw_raw: Variant in (cit.get("secondaryTowers", cit.get("secondary_towers", [])) as Array):
+			if tw_raw is Dictionary:
+				var td: Dictionary = tw_raw as Dictionary
+				var eid: String = str(td.get("assetId", td.get("asset_id", "citadel_tower")))
+				var pos: Vector3 = SeedPlinthBuilder.parse_xyz_point(td.get("positionXYZ", td.get("position_xyz", [0, 136, 0])), false)
+				var rad: float = maxf(float(td.get("baseRadiusM", td.get("base_radius_m", 6.0))), 3.0)
+				var th: float = maxf(float(td.get("heightM", td.get("height_m", 32.0))), 12.0)
+				var sz := Vector3(rad * 2.0, th, rad * 2.0)
+				if not by_asset.has(eid):
+					by_asset[eid] = {"bounds": sz, "xforms": []}
+				(by_asset[eid]["xforms"] as Array).append(Transform3D(Basis.IDENTITY, pos))
+				structure_count += 1
+
+		var sorted_ids: Array = by_asset.keys()
+		sorted_ids.sort()
+		for eid_v: Variant in sorted_ids:
+			var eid: String = str(eid_v)
+			unique_ids_used[eid] = true
+			var entry: Dictionary = by_asset[eid] as Dictionary
+			var xforms: Array = entry["xforms"] as Array
+			var asset_rec: Dictionary = _get_or_load_v6_asset_parts(eid, entry["bounds"] as Vector3, spire_pal, stone_pal, hydrator)
+			var parts: Array = asset_rec.get("parts", []) as Array if (asset_rec.get("parts", null) is Array) else []
+			for pi: int in range(parts.size()):
+				var part: Dictionary = parts[pi] as Dictionary
+				var pmesh: Mesh = part.get("mesh", null) as Mesh
+				if pmesh == null or pmesh.get_surface_count() == 0:
+					continue
+				var local_xf: Transform3D = part.get("local_xform", Transform3D.IDENTITY) as Transform3D
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				mm.mesh = pmesh
+				mm.instance_count = xforms.size()
+				for ii: int in range(xforms.size()):
+					mm.set_instance_transform(ii, (xforms[ii] as Transform3D) * local_xf)
+				var mmi := MultiMeshInstance3D.new()
+				mmi.name = SeedPlinthBuilder.sanitize_node_name("CitadelHLOD_%s_P%d" % [eid, pi])
+				mmi.multimesh = mm
+				mmi.visibility_range_begin = 0.0
+				mmi.visibility_range_end = 2600.0
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				mmi.set_meta("relief_category", "landmark")
+				mmi.set_meta("skyline_silhouette_protected", true)
+				mmi.set_meta("entry_id", eid)
+				parent_group.add_child(mmi)
+				multimesh_batches += 1
+				total_tris += _estimate_mesh_triangles(pmesh) * xforms.size()
+
+	return {
+		"structure_count": structure_count,
+		"multimesh_batches": multimesh_batches,
+		"triangles": total_tris,
+	}
+
+
+static func _parse_v6_bounds3(raw: Variant) -> Vector3:
+	if raw is Vector3:
+		return raw as Vector3
+	if raw is Array and (raw as Array).size() >= 3:
+		var a: Array = raw as Array
+		return Vector3(maxf(float(a[0]), 1.0), maxf(float(a[1]), 1.0), maxf(float(a[2]), 1.0))
+	return Vector3(10.0, 10.0, 8.5)
+
+
+static func _parse_v6_xz(raw: Variant) -> Vector2:
+	if raw is Vector2:
+		return raw as Vector2
+	if raw is Array and (raw as Array).size() >= 2:
+		var a: Array = raw as Array
+		return Vector2(float(a[0]), float(a[1]))
+	return Vector2.ZERO
+
+
+static func _poly_bounds_xz_v6(poly: Array) -> Array:
+	if poly.is_empty():
+		return [0.0, 0.0, 4.0, 4.0]
+	var min_x: float = INF
+	var min_z: float = INF
+	var max_x: float = -INF
+	var max_z: float = -INF
+	for p_raw: Variant in poly:
+		var p: Vector2 = _parse_v6_xz(p_raw)
+		min_x = minf(min_x, p.x)
+		min_z = minf(min_z, p.y)
+		max_x = maxf(max_x, p.x)
+		max_z = maxf(max_z, p.y)
+	return [min_x, min_z, max_x, max_z]
+
+
+static func _estimate_mesh_triangles(mesh: Mesh) -> int:
+	var total: int = 0
+	for s: int in range(mesh.get_surface_count()):
+		var arrs: Array = mesh.surface_get_arrays(s)
+		if arrs.size() > Mesh.ARRAY_INDEX and arrs[Mesh.ARRAY_INDEX] is PackedInt32Array and not (arrs[Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty():
+			total += (arrs[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+		elif arrs.size() > Mesh.ARRAY_VERTEX and arrs[Mesh.ARRAY_VERTEX] is PackedVector3Array:
+			total += (arrs[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	return total
+
+
+static func _st_push_tri_v6(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
+	var n: Vector3 = (c - a).cross(b - a)
+	if n.length_squared() < 1e-10:
+		n = Vector3.UP
+	else:
+		n = n.normalized()
+	st.set_color(col)
+	st.set_normal(n)
+	st.add_vertex(a)
+	st.set_color(col)
+	st.set_normal(n)
+	st.add_vertex(b)
+	st.set_color(col)
+	st.set_normal(n)
+	st.add_vertex(c)
+
+
+static func _st_push_quad_v6(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
+	_st_push_tri_v6(st, a, b, c, col)
+	_st_push_tri_v6(st, a, c, d, col)
+
+
+static func _st_push_box_v6(st: SurfaceTool, center: Vector3, size: Vector3, col: Color) -> void:
+	_st_push_oriented_box_v6(st, center, size, 0.0, col)
+
+
+static func _st_push_oriented_box_v6(
+	st: SurfaceTool,
+	center: Vector3,
+	size: Vector3,
+	yaw_rad: float,
+	col: Color
+) -> void:
+	var hx: float = size.x * 0.5
+	var hy: float = size.y * 0.5
+	var hz: float = size.z * 0.5
+	var rot: Basis = Basis(Vector3.UP, yaw_rad)
+	var v000: Vector3 = center + rot * Vector3(-hx, -hy, -hz)
+	var v100: Vector3 = center + rot * Vector3(hx, -hy, -hz)
+	var v110: Vector3 = center + rot * Vector3(hx, hy, -hz)
+	var v010: Vector3 = center + rot * Vector3(-hx, hy, -hz)
+	var v001: Vector3 = center + rot * Vector3(-hx, -hy, hz)
+	var v101: Vector3 = center + rot * Vector3(hx, -hy, hz)
+	var v111: Vector3 = center + rot * Vector3(hx, hy, hz)
+	var v011: Vector3 = center + rot * Vector3(-hx, hy, hz)
+	_st_push_quad_v6(st, v010, v110, v111, v011, col.lightened(0.04))
+	_st_push_quad_v6(st, v001, v101, v100, v000, col.darkened(0.16))
+	_st_push_quad_v6(st, v001, v011, v111, v101, col)
+	_st_push_quad_v6(st, v100, v110, v010, v000, col.darkened(0.06))
+	_st_push_quad_v6(st, v101, v111, v110, v100, col.darkened(0.04))
+	_st_push_quad_v6(st, v000, v010, v011, v001, col.darkened(0.08))

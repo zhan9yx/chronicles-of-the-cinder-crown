@@ -18,33 +18,70 @@
 //!   meshes (`Ring 1: 4->2 m`, `Ring 2: 16->4-8 m`, `Ring 3: 48->12-24 m`) strictly from
 //!   `OrographyField` with ZERO vertex fog color baking and crisp Ring 1 city/sightline trimming.
 
-use std::collections::{BTreeMap, HashMap, VecDeque};
-use std::sync::{Arc, RwLock};
+use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
+use std::sync::{Arc, OnceLock, RwLock};
 use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+#[path = "citadel.rs"]
+pub mod citadel;
+
+pub use citadel::{
+    AUTHORITATIVE_LOCKED_LANDMARKS, CANONICAL_H3_CAMERA_XYZ, CANONICAL_H3_FOV_Y_DEG,
+    CANONICAL_H3_LOOK_AT_XYZ, CITADEL_MIN_CROWN_VISIBILITY_01, CITADEL_MIN_VISIBLE_TIERS,
+    CITADEL_TARGET_FRAME_MAX_01, CITADEL_TARGET_FRAME_MIN_01, CapitalCitadelPlanV06,
+    CitadelBastionSpec, CitadelFrustumAudit, CitadelPitchedRoofSpec,
+    CitadelProtectedLandmarkExclusion, CitadelStructureRole, CitadelTierBandSpec,
+    CitadelTransitionBuildingSpec, EMBEDDED_CAPITAL_CITADEL_V06_JSON, ExternalOccluderAabb,
+    SolvedCitadelCluster, SolvedCitadelStructure, SolvedCitadelTier, V06_CITADEL_GENERATOR_VERSION,
+    V06_CITADEL_SCHEMA_VERSION, solve_citadel_from_composition, solve_citadel_plan,
+};
+
 use super::columns::{
     TerrainEditOp, build_columns_with_context, edit_intrudes_protected, parse_relief_site_plan_v05,
 };
-use super::density::{ArchFeatureSpec, DensityContext, SeaCaveSpec, build_density_context};
+use super::composition_spec::{CompositionSpec, V06_GENERATOR_VERSION};
+use super::density::{
+    ArchFeatureSpec, DensityContext, SeaCaveSpec, build_density_context,
+    build_density_context_with_rock_formations,
+};
 use super::foundation::{
     MacroFieldSurfaceQuery, PlinthGeometrySpec, solve_all_plinths_with_geometry,
 };
+use super::habitat::habitat_community::{
+    CommunityWorldContext, HabitatAssetMetricsCatalog, HabitatCommunityResult,
+    generate_community_in_world, place_geological_outcrops,
+};
 use super::mesher::{NeighborColumns, mesh_tile, pack_surface_material_channels};
 use super::orography::OrographyField;
+use super::orography::rock_formation::{OutcropBindingSite, RockFormationField};
 use super::parcels::solve_parcels;
+use super::parcels::urban_blocks::{
+    SolvedBuildingEnvelope, UrbanBlocksPlan, UrbanBlocksSolution, solve_urban_blocks,
+};
+use super::retaining::arcade::{
+    ARCADE_MAX_BLANK_WALL_RUN_M, SolvedArcadeRun, arcade_runs_digest, solve_composition_arcades,
+};
 use super::retaining::{RetainingWallDetail, build_retaining_runs_with_details};
 use super::stitch::{TileEdge, stitch_lod_border};
-use super::streets::solve_streets;
-use super::surface::{make_mesher_material_callback, sample_surface};
+use super::streets::waterfront::{
+    CapitalCorridorMacroField, CapitalWaterfrontPlanV06, ShorelineSpec, SolvedWaterfront,
+    solve_capital_waterfront, solve_waterfront,
+};
+use super::streets::{solve_streets, solve_streets_from_composition, street_graph_digest};
+use super::surface::{
+    make_mesher_material_callback, make_mesher_material_callback_with_rock_formations,
+    sample_surface,
+};
 use super::types::{
-    BuildingBindingSpec, ColumnTile, HabitatZoneSpec, LegacyTerraceCut, LithologyId, MacroField,
-    MeshPacket, ParcelSolution, PlinthKind, PlinthSolution, ProtectedVolume, ReliefError,
-    ReliefMaterialId, ReliefSitePlan, RetainingWallRun, Sha256, SolidSpan, StreetGraph, StreetKind,
-    SurfaceHit, SurfaceQuery, TerrainRevision, ViewCorridorSpec, digest_to_hex,
-    point_to_segment_distance_2d,
+    BuildingBindingSpec, ColumnTile, HabitatInstance, HabitatLayer, HabitatZoneSpec,
+    LegacyTerraceCut, LithologyId, MacroField, MeshPacket, ParcelSolution, PlinthKind,
+    PlinthSolution, ProtectedGeometry, ProtectedVolume, Q, ReliefError, ReliefMaterialId,
+    ReliefSitePlan, RetainingWallRun, Sha256, SolidSpan, SpanFlags, StreetGraph, StreetKind,
+    SurfaceHit, SurfaceQuery, TaggedProtectedGeometry, TerrainRevision, ViewCorridorSpec,
+    digest_to_hex, meters_to_q, point_to_segment_distance_2d,
 };
 use super::watershed::{MACRO_WATERSHED_SIZE_M, MacroWatershed, solve_macro_watershed};
 
@@ -187,6 +224,23 @@ pub struct TileBuildOutput {
     pub build_ms: f64,
 }
 
+fn default_true() -> bool {
+    true
+}
+
+/// Authoritative Horizon exclusion rectangle derived dynamically from active v0.6 composition
+/// geometry (urban blocks, vaulted arcades, citadel crown, quays) or uncut site-plan terraces.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HorizonExclusionZone {
+    pub id: String,
+    #[serde(rename = "boundsXZ")]
+    pub bounds_xz: [f64; 4],
+    #[serde(default, skip_serializing_if = "Option::is_none", rename = "topYM")]
+    pub top_y_m: Option<f64>,
+    pub owner: String,
+}
+
 /// Tuning options for adaptive quadtree Horizon ring generation (`build_horizon_ring_with_options`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct HorizonRingOptions {
@@ -209,6 +263,15 @@ pub struct HorizonRingOptions {
     pub include_skirts: bool,
     /// Trim Ring 1 triangles that would intrude into `plan.view_corridors` sightlines (`L18`/`L20`).
     pub trim_city_sightline: bool,
+    /// Optional dynamic exclusion zones supplied by v0.6 `CapitalCompositionResult` (blocks,
+    /// vaulted arcades, citadel crown, waterfront quays, and trimmed uncut outer terraces).
+    #[serde(default)]
+    pub extra_exclusions: Vec<HorizonExclusionZone>,
+    /// Include uncut built outer Capital terraces parsed dynamically from `capital_site_plan.json`
+    /// (never hardcoded; automatically subtracts `plan.legacy_terrace_cuts`). Set `false` when
+    /// `extra_exclusions` already supplies the complete reconciled v0.6 exclusion set.
+    #[serde(default = "default_true")]
+    pub include_uncut_site_plan_terraces: bool,
 }
 
 impl Default for HorizonRingOptions {
@@ -223,6 +286,8 @@ impl Default for HorizonRingOptions {
             error_threshold_px: 4.2,
             include_skirts: true,
             trim_city_sightline: true,
+            extra_exclusions: Vec::new(),
+            include_uncut_site_plan_terraces: true,
         }
     }
 }
@@ -433,6 +498,8 @@ pub struct ReliefWorldPipeline {
     plan: ReliefSitePlan,
     field: OrographyField,
     density_ctx: DensityContext,
+    rock_formations: Option<Arc<RockFormationField>>,
+    composition: Option<Arc<CapitalCompositionResult>>,
     city: Arc<CitySolution>,
     city_json_cached: String,
     macro_watersheds: RwLock<BTreeMap<(i32, i32), Arc<MacroWatershed>>>,
@@ -603,6 +670,8 @@ impl ReliefWorldPipeline {
             plan: canonical_plan,
             field,
             density_ctx,
+            rock_formations: None,
+            composition: None,
             city: Arc::new(city),
             city_json_cached,
             macro_watersheds: RwLock::new(macro_map),
@@ -613,6 +682,214 @@ impl ReliefWorldPipeline {
             column_cache: RwLock::new(BTreeMap::new()),
             mesh_cache: RwLock::new(BTreeMap::new()),
         })
+    }
+
+    /// Construct a v0.6-aware [`ReliefWorldPipeline`] integrating a validated [`CompositionSpec`]:
+    /// wires [`RockFormationField`] into [`OrographyField`], [`DensityContext`], and surface
+    /// triplanar callbacks, runs [`solve_capital_composition`], and binds dynamic v0.6 Horizon
+    /// exclusions (zero duplicated legacy slab clashes).
+    pub fn new_with_composition(
+        seed: u64,
+        plan: ReliefSitePlan,
+        composition: &CompositionSpec,
+    ) -> Result<Self, ReliefError> {
+        plan.validate()?;
+        composition.validate()?;
+        composition.validate_against_v05_plan(&plan)?;
+
+        let canonical_plan = normalize_v05_preset_foundation_rules(&plan.canonicalized());
+        canonical_plan.validate()?;
+        let initial_revision = canonical_plan.make_revision(0, 1);
+
+        let rock_field = Arc::new(RockFormationField::from_composition(seed, composition));
+        let field = OrographyField::with_rock_formation_field(
+            seed,
+            canonical_plan.clone(),
+            (*rock_field).clone(),
+        );
+
+        let mut macro_map: BTreeMap<(i32, i32), Arc<MacroWatershed>> = BTreeMap::new();
+        let min_mtx = (canonical_plan.bounds_xz[0] / MACRO_WATERSHED_SIZE_M).floor() as i32;
+        let max_mtx = (canonical_plan.bounds_xz[2] / MACRO_WATERSHED_SIZE_M).floor() as i32;
+        let min_mtz = (canonical_plan.bounds_xz[1] / MACRO_WATERSHED_SIZE_M).floor() as i32;
+        let max_mtz = (canonical_plan.bounds_xz[3] / MACRO_WATERSHED_SIZE_M).floor() as i32;
+        for mtz in min_mtz..=max_mtz {
+            for mtx in min_mtx..=max_mtx {
+                let ws = solve_macro_watershed(mtx, mtz, &[], &field, &canonical_plan);
+                macro_map.insert((mtx, mtz), Arc::new(ws));
+            }
+        }
+
+        let streets = solve_streets(&canonical_plan, &field);
+        let parcels = solve_parcels(&canonical_plan, &field, &streets);
+
+        let macro_query =
+            MacroFieldSurfaceQuery::with_protected_volumes(&field, &canonical_plan.protected_volumes);
+        let plinth_pairs = solve_all_plinths_with_geometry(
+            &canonical_plan,
+            &parcels,
+            Some(&streets),
+            &macro_query,
+            &field,
+        );
+        let mut plinths = Vec::with_capacity(plinth_pairs.len());
+        let mut plinth_geometries = Vec::with_capacity(plinth_pairs.len());
+        for (sol, geom) in plinth_pairs {
+            plinths.push(sol);
+            plinth_geometries.push(geom);
+        }
+
+        let retaining_pairs =
+            build_retaining_runs_with_details(&canonical_plan, &parcels, &streets, &field);
+        let mut retaining_runs = Vec::with_capacity(retaining_pairs.len());
+        let mut retaining_details = Vec::with_capacity(retaining_pairs.len());
+        for (run, detail) in retaining_pairs {
+            retaining_runs.push(run);
+            retaining_details.push(detail);
+        }
+
+        let density_ctx = build_density_context_with_rock_formations(
+            seed,
+            &canonical_plan,
+            Some(&streets),
+            Some((*rock_field).clone()),
+        );
+
+        let city_digest = compute_city_solution_digest(
+            seed,
+            initial_revision,
+            &parcels,
+            &streets,
+            &plinths,
+            &retaining_runs,
+        );
+        let digest_hex = digest_to_hex(&city_digest);
+
+        let mut plinth_low_count = 0usize;
+        let mut plinth_skirt_count = 0usize;
+        let mut plinth_semi_basement_count = 0usize;
+        let mut plinth_vaulted_piers_count = 0usize;
+        let mut rejected_plinth_count = 0usize;
+        for p in &plinths {
+            match p.kind {
+                PlinthKind::LowPlinth => plinth_low_count += 1,
+                PlinthKind::MasonrySkirt => plinth_skirt_count += 1,
+                PlinthKind::SemiBasement => plinth_semi_basement_count += 1,
+                PlinthKind::VaultedPiers => plinth_vaulted_piers_count += 1,
+                PlinthKind::Rejected => rejected_plinth_count += 1,
+            }
+        }
+        let stair_edge_count = streets
+            .edges
+            .iter()
+            .filter(|e| e.kind == StreetKind::StairStreet || !e.stair_flights.is_empty())
+            .count();
+        let bridge_edge_count = streets
+            .edges
+            .iter()
+            .filter(|e| e.kind == StreetKind::SwitchbackBridge || e.layer > 0)
+            .count();
+
+        let summary = CitySolutionSummary {
+            region_id: canonical_plan.region_id.clone(),
+            parcel_count: parcels.parcels.len(),
+            rejected_parcel_count: parcels.rejected_parcel_ids.len(),
+            street_node_count: streets.nodes.len(),
+            street_edge_count: streets.edges.len(),
+            stair_edge_count,
+            bridge_edge_count,
+            plinth_count: plinths.len(),
+            rejected_plinth_count,
+            plinth_low_count,
+            plinth_skirt_count,
+            plinth_semi_basement_count,
+            plinth_vaulted_piers_count,
+            retaining_run_count: retaining_runs.len(),
+            arch_count: density_ctx.arches.len(),
+            sea_cave_count: density_ctx.sea_caves.len(),
+            legacy_terrace_cut_count: canonical_plan.legacy_terrace_cuts.len(),
+            protected_volume_count: canonical_plan.protected_volumes.len(),
+            view_corridor_count: canonical_plan.view_corridors.len(),
+            habitat_zone_count: canonical_plan.habitat_zones.len(),
+            total_cut_m3: parcels.total_cut_m3,
+            total_fill_m3: parcels.total_fill_m3,
+            frontage_coverage_01: parcels.frontage_coverage_01,
+            revision: initial_revision,
+            digest_hex: digest_hex.clone(),
+        };
+
+        let city = CitySolution {
+            region_id: canonical_plan.region_id.clone(),
+            bounds_xz: canonical_plan.bounds_xz,
+            revision: initial_revision,
+            digest_hex,
+            summary,
+            parcels,
+            streets,
+            plinths,
+            plinth_geometries,
+            retaining_runs,
+            retaining_details,
+            arches: density_ctx.arches.clone(),
+            sea_caves: density_ctx.sea_caves.clone(),
+            building_bindings: canonical_plan.building_bindings.clone(),
+            legacy_terrace_cuts: canonical_plan.legacy_terrace_cuts.clone(),
+            protected_volumes: canonical_plan.protected_volumes.clone(),
+            view_corridors: canonical_plan.view_corridors.clone(),
+            habitat_zones: canonical_plan.habitat_zones.clone(),
+        };
+        let city_json_cached =
+            serde_json::to_string(&city).map_err(|err| ReliefError::JsonError {
+                reason: err.to_string(),
+            })?;
+
+        let comp_inputs = CapitalCompositionInputs {
+            base_relief_plan: Some(&canonical_plan),
+            ..CapitalCompositionInputs::default()
+        };
+        let solved_comp = solve_capital_composition_with_inputs(composition, seed, &comp_inputs)?;
+
+        Ok(Self {
+            seed,
+            plan: canonical_plan,
+            field,
+            density_ctx,
+            rock_formations: Some(rock_field),
+            composition: Some(Arc::new(solved_comp)),
+            city: Arc::new(city),
+            city_json_cached,
+            macro_watersheds: RwLock::new(macro_map),
+            edit_state: RwLock::new(EditState {
+                revision: initial_revision,
+                edits: Vec::new(),
+            }),
+            column_cache: RwLock::new(BTreeMap::new()),
+            mesh_cache: RwLock::new(BTreeMap::new()),
+        })
+    }
+
+    /// Construct a v0.6-aware [`ReliefWorldPipeline`] directly from v0.5 relief JSON and v0.6
+    /// composition JSON strings.
+    pub fn from_json_with_composition(
+        seed: u64,
+        relief_v05_json: &str,
+        composition_v06_json: &str,
+    ) -> Result<Self, ReliefError> {
+        let plan = parse_relief_site_plan_json(relief_v05_json)?;
+        let composition = CompositionSpec::from_json_str(composition_v06_json)?;
+        Self::new_with_composition(seed, plan, &composition)
+    }
+
+    /// Optional solved v0.6 [`CapitalCompositionResult`] attached to this pipeline.
+    #[inline]
+    pub fn composition_solution(&self) -> Option<&CapitalCompositionResult> {
+        self.composition.as_deref()
+    }
+
+    /// Optional compiled v0.6 [`RockFormationField`] attached to this pipeline.
+    #[inline]
+    pub fn rock_formations(&self) -> Option<&RockFormationField> {
+        self.rock_formations.as_deref()
     }
 
     /// Construct a [`ReliefWorldPipeline`] directly from a Godot v0.5 sidecar or canonical JSON string.
@@ -802,14 +1079,24 @@ impl ReliefWorldPipeline {
             Some(south_same.as_ref()),
         );
 
-        // 2. Semantic triplanar material callback backed by Orography + MacroWatershed (`WP-050-L`).
+        // 2. Semantic triplanar material callback backed by Orography + MacroWatershed
+        //    (and v0.6 RockFormationField when attached).
         let tile_center_x = (f64::from(tile_x) + 0.5) * TILE_SPAN_M;
         let tile_center_z = (f64::from(tile_z) + 0.5) * TILE_SPAN_M;
         let macro_ws = self.macro_watershed_for_world(tile_center_x, tile_center_z);
-        let mat_cb = make_mesher_material_callback(&self.field, Some(&macro_ws.tile));
 
         // 3. Greedy multi-span meshing + single-source-of-truth collider emission (`WP-050-J`).
-        let mut packet = mesh_tile(center.as_ref(), clamped_lod, &neighbors, Some(&mat_cb));
+        let mut packet = if let Some(ref rf) = self.rock_formations {
+            let mat_cb = make_mesher_material_callback_with_rock_formations(
+                &self.field,
+                Some(&macro_ws.tile),
+                Some(rf.as_ref()),
+            );
+            mesh_tile(center.as_ref(), clamped_lod, &neighbors, Some(&mat_cb))
+        } else {
+            let mat_cb = make_mesher_material_callback(&self.field, Some(&macro_ws.tile));
+            mesh_tile(center.as_ref(), clamped_lod, &neighbors, Some(&mat_cb))
+        };
 
         // 4. Cross-LOD border stitching on every cardinal edge facing a strictly coarser neighbor.
         let edge_specs = [
@@ -967,13 +1254,26 @@ impl ReliefWorldPipeline {
         camera_pos: [f64; 3],
         options: &HorizonRingOptions,
     ) -> MeshPacket {
+        let mut effective_opts;
+        let opts_ref = if options.extra_exclusions.is_empty() {
+            if let Some(ref comp) = self.composition {
+                effective_opts = options.clone();
+                effective_opts.extra_exclusions = comp.horizon_exclusions.clone();
+                effective_opts.include_uncut_site_plan_terraces = false;
+                &effective_opts
+            } else {
+                options
+            }
+        } else {
+            options
+        };
         build_adaptive_horizon_ring_mesh(
             &self.field,
             &self.plan,
             self.revision(),
             ring_idx.clamp(1, 3),
             camera_pos,
-            options,
+            opts_ref,
         )
     }
 
@@ -1374,27 +1674,197 @@ struct HorizonTerraceExclusion {
     top_y_m: Option<f64>,
 }
 
-/// Authoritative built outer Capital terraces from `capital_site_plan.json` (excluding open seabed & wilderness),
-/// ensuring Horizon Rings 1-2 NEVER poke green terrain triangles through vertical grey stone city walls.
-const CAPITAL_OUTER_TERRACE_FOOTPRINTS: &[([f64; 4], f64)] = &[
-    ([-460.0, -64.0, 460.0, 24.0], 0.0),      // t0_seawall_apron
-    ([-660.0, -260.0, -460.0, -40.0], 0.0),   // t0_west_locks_quay
-    ([-460.0, -265.0, -140.0, -64.0], 2.0),   // t0_west_wharf_deck
-    ([140.0, -265.0, 460.0, -64.0], 2.0),     // t0_east_quay_deck
-    ([300.0, -92.0, 430.0, -8.0], 4.0),       // t0_east_bastion_pad
-    ([-220.0, -520.0, 780.0, -296.0], 12.0),  // t1_port_market_terrace
-    ([-620.0, -660.0, -280.0, -600.0], 38.0), // t2_lower_aqueduct_bank
-    ([-700.0, -740.0, -570.0, -640.0], 44.0), // t2_west_cliff_forge
-    ([-610.0, -930.0, -260.0, -830.0], 50.0), // t2_upper_aqueduct_bank
-    ([-210.0, -800.0, 80.0, -520.0], 42.0),   // t2_guild_terrace_west
-    ([80.0, -800.0, 480.0, -520.0], 44.0),    // t2_spine_switchback_deck
-    ([480.0, -780.0, 780.0, -520.0], 40.0),   // t2_east_cove_terrace
-    ([60.0, -1020.0, 720.0, -800.0], 78.0),   // t3_inner_rampart_terrace
-    ([-220.0, -1060.0, 60.0, -820.0], 86.0),  // t3_merchant_crescent_deck
-    ([120.0, -1220.0, 470.0, -1030.0], 136.0), // t4_acropolis_civic_plaza
-    ([260.0, -1360.0, 440.0, -1220.0], 148.0), // t5_high_reservoir_deck
-    ([470.0, -1280.0, 660.0, -1090.0], 152.0), // t5_eastern_keep_bailey
-];
+/// Embedded authoritative Capital site plan (`godot/data/capital_site_plan.json`) parsed
+/// dynamically for uncut outer terrace boundaries — ZERO hardcoded duplicate coordinate lists!
+const EMBEDDED_CAPITAL_SITE_PLAN_JSON: &str =
+    include_str!("../../../../godot/data/capital_site_plan.json");
+
+/// Embedded authoritative v0.6 26-block urban corridor specification (`godot/data/capital_blocks_v06.json`).
+const EMBEDDED_CAPITAL_BLOCKS_V06_JSON: &str =
+    include_str!("../../../../godot/data/capital_blocks_v06.json");
+
+/// Embedded authoritative v0.6 waterfront & climbing street specification (`godot/data/capital_waterfront_v06.json`).
+const EMBEDDED_CAPITAL_WATERFRONT_V06_JSON: &str =
+    include_str!("../../../../godot/data/capital_waterfront_v06.json");
+
+#[derive(Debug, Clone)]
+struct SitePlanTerraceRecord {
+    id: String,
+    zone_id: String,
+    bounds_xz: [f64; 4],
+    top_y_m: f64,
+}
+
+static SITE_PLAN_TERRACES_CACHE: OnceLock<Vec<SitePlanTerraceRecord>> = OnceLock::new();
+
+fn load_authoritative_site_plan_terraces() -> &'static [SitePlanTerraceRecord] {
+    SITE_PLAN_TERRACES_CACHE
+        .get_or_init(|| {
+            let Ok(root) = serde_json::from_str::<Value>(EMBEDDED_CAPITAL_SITE_PLAN_JSON) else {
+                return Vec::new();
+            };
+            let Some(arr) = root.get("terraces").and_then(Value::as_array) else {
+                return Vec::new();
+            };
+            let mut out = Vec::new();
+            for item in arr {
+                let Some(id) = item.get("id").and_then(Value::as_str) else {
+                    continue;
+                };
+                let zone_id = item
+                    .get("zone_id")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default();
+                let (Some(x0), Some(x1), Some(z0), Some(z1), Some(top_y)) = (
+                    item.get("x_min").and_then(Value::as_f64),
+                    item.get("x_max").and_then(Value::as_f64),
+                    item.get("z_min").and_then(Value::as_f64),
+                    item.get("z_max").and_then(Value::as_f64),
+                    item.get("top_y").and_then(Value::as_f64),
+                ) else {
+                    continue;
+                };
+                // Skip open seabed and outer wilderness slabs; retain only built Capital terraces.
+                if id.starts_with("seabed_") || top_y < 0.0 || zone_id == "Zone W" || id.starts_with("w_") {
+                    continue;
+                }
+                if x0 < x1 && z0 < z1 {
+                    out.push(SitePlanTerraceRecord {
+                        id: id.to_string(),
+                        zone_id: zone_id.to_string(),
+                        bounds_xz: [x0, z0, x1, z1],
+                        top_y_m: top_y,
+                    });
+                }
+            }
+            out
+        })
+        .as_slice()
+}
+
+fn polygon_aabb_xz(poly: &[[f64; 2]]) -> Option<[f64; 4]> {
+    if poly.is_empty() {
+        return None;
+    }
+    let mut b = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+    for p in poly {
+        b[0] = b[0].min(p[0]);
+        b[1] = b[1].min(p[1]);
+        b[2] = b[2].max(p[0]);
+        b[3] = b[3].max(p[1]);
+    }
+    if b[0] < b[2] && b[1] < b[3] {
+        Some(b)
+    } else {
+        None
+    }
+}
+
+fn aabb_area_xz(b: [f64; 4]) -> f64 {
+    ((b[2] - b[0]).max(0.0)) * ((b[3] - b[1]).max(0.0))
+}
+
+fn aabb_intersection_area_xz(a: [f64; 4], b: [f64; 4]) -> f64 {
+    let ix = (a[2].min(b[2]) - a[0].max(b[0])).max(0.0);
+    let iz = (a[3].min(b[3]) - a[1].max(b[1])).max(0.0);
+    ix * iz
+}
+
+/// Subtract an axis-aligned cut rectangle `cut` from `rect`, returning up to 4 non-overlapping
+/// uncut remainder rectangles (`>= 100 m^2`).
+fn subtract_aabb_xz(rect: [f64; 4], cut: [f64; 4]) -> Vec<[f64; 4]> {
+    if !aabb_overlaps(rect, cut) {
+        return vec![rect];
+    }
+    let ix0 = rect[0].max(cut[0]);
+    let iz0 = rect[1].max(cut[1]);
+    let ix1 = rect[2].min(cut[2]);
+    let iz1 = rect[3].min(cut[3]);
+    let mut parts = Vec::new();
+    let candidates = [
+        [rect[0], rect[1], ix0, rect[3]], // West strip
+        [ix1, rect[1], rect[2], rect[3]], // East strip
+        [ix0, rect[1], ix1, iz0],         // North strip
+        [ix0, iz1, ix1, rect[3]],         // South strip
+    ];
+    for c in candidates {
+        if c[2] - c[0] >= 4.0 && c[3] - c[1] >= 4.0 && aabb_area_xz(c) >= 100.0 {
+            parts.push(c);
+        }
+    }
+    parts
+}
+
+/// Resolve remaining uncut built Capital terraces dynamically from `capital_site_plan.json`
+/// after removing any terrace superseded (`>= 85%` covered) by `legacy_cuts`.
+fn resolve_uncut_site_plan_terraces(
+    legacy_cuts: &[LegacyTerraceCut],
+    trim_partial_cuts: bool,
+) -> (Vec<HorizonExclusionZone>, Vec<String>) {
+    let mut zones = Vec::new();
+    let mut superseded = Vec::new();
+    for t in load_authoritative_site_plan_terraces() {
+        let t_area = aabb_area_xz(t.bounds_xz).max(1.0);
+        let matching_cuts: Vec<[f64; 4]> = legacy_cuts
+            .iter()
+            .filter(|c| c.terrace_id == t.id)
+            .filter_map(|c| polygon_aabb_xz(&c.polygon_xz))
+            .collect();
+
+        if matching_cuts.is_empty() {
+            zones.push(HorizonExclusionZone {
+                id: t.id.clone(),
+                bounds_xz: t.bounds_xz,
+                top_y_m: Some(t.top_y_m),
+                owner: format!("site_plan_uncut_{}", t.zone_id.replace(' ', "_").to_ascii_lowercase()),
+            });
+            continue;
+        }
+
+        let covered_area: f64 = matching_cuts
+            .iter()
+            .map(|c| aabb_intersection_area_xz(t.bounds_xz, *c))
+            .sum::<f64>()
+            .min(t_area);
+        let cover_ratio = covered_area / t_area;
+
+        if cover_ratio >= 0.85 {
+            superseded.push(t.id.clone());
+            continue;
+        }
+
+        if trim_partial_cuts {
+            let mut remainders = vec![t.bounds_xz];
+            for cut in &matching_cuts {
+                let mut next = Vec::new();
+                for r in remainders {
+                    next.extend(subtract_aabb_xz(r, *cut));
+                }
+                remainders = next;
+            }
+            superseded.push(t.id.clone());
+            for (idx, rem) in remainders.into_iter().enumerate() {
+                zones.push(HorizonExclusionZone {
+                    id: format!("{}_uncut_rem_{idx}", t.id),
+                    bounds_xz: rem,
+                    top_y_m: Some(t.top_y_m),
+                    owner: "site_plan_uncut_remainder".to_string(),
+                });
+            }
+        } else {
+            // Preserve full uncut outer boundary for v0.5 pilot plans where partial cuts lie inside `plan.bounds_xz`.
+            zones.push(HorizonExclusionZone {
+                id: t.id.clone(),
+                bounds_xz: t.bounds_xz,
+                top_y_m: Some(t.top_y_m),
+                owner: format!("site_plan_uncut_{}", t.zone_id.replace(' ', "_").to_ascii_lowercase()),
+            });
+        }
+    }
+    superseded.sort();
+    superseded.dedup();
+    (zones, superseded)
+}
 
 fn build_horizon_exclusions(
     plan: &ReliefSitePlan,
@@ -1417,11 +1887,13 @@ fn build_horizon_exclusions(
         });
     }
 
-    let is_capital_world = plan.region_id == "hydromill_mountain_pilot"
-        || plan.base_plan.contains("capital_site_plan");
-    if ring_idx <= 2 && is_capital_world {
-        let pad_m = if ring_idx == 1 { 6.0 } else { 8.0 };
-        for &(raw, top_y) in CAPITAL_OUTER_TERRACE_FOOTPRINTS {
+    let pad_m = if ring_idx == 1 { 6.0 } else { 8.0 };
+
+    // 1. Dynamic v0.6 composition exclusions (blocks, vaulted arcades, citadel crown, quays,
+    //    and trimmed uncut outer terraces — zero hardcoded slab duplication).
+    if ring_idx <= 2 && !options.extra_exclusions.is_empty() {
+        for ez in &options.extra_exclusions {
+            let raw = ez.bounds_xz;
             out.push(HorizonTerraceExclusion {
                 raw_bounds: raw,
                 padded_bounds: [
@@ -1430,7 +1902,28 @@ fn build_horizon_exclusions(
                     raw[2] + pad_m,
                     raw[3] + pad_m,
                 ],
-                top_y_m: Some(top_y),
+                top_y_m: ez.top_y_m,
+            });
+        }
+    }
+
+    // 2. Dynamic uncut Capital site-plan terraces for v0.5 compatibility (loaded straight from
+    //    `capital_site_plan.json`, subtracting `plan.legacy_terrace_cuts`).
+    let is_capital_world = plan.region_id == "hydromill_mountain_pilot"
+        || plan.base_plan.contains("capital_site_plan");
+    if ring_idx <= 2 && options.include_uncut_site_plan_terraces && is_capital_world {
+        let (uncut, _) = resolve_uncut_site_plan_terraces(&plan.legacy_terrace_cuts, false);
+        for ez in uncut {
+            let raw = ez.bounds_xz;
+            out.push(HorizonTerraceExclusion {
+                raw_bounds: raw,
+                padded_bounds: [
+                    raw[0] - pad_m,
+                    raw[1] - pad_m,
+                    raw[2] + pad_m,
+                    raw[3] + pad_m,
+                ],
+                top_y_m: ez.top_y_m,
             });
         }
     }
@@ -1791,14 +2284,54 @@ fn build_adaptive_horizon_ring_mesh(
                     let is_steep_cliff = span_h / step.max(1.0) >= 0.65;
                     let is_high_peak = max_h >= 490.0;
 
-                    // Depth-progressive screen-space error threshold keeps total Ring 1-3 geometry
-                    // inside the <= 120k triangle budget while preserving sharp 2 m / 4-8 m / 12-24 m
-                    // cliffs, ridges, peaks, and coastlines where silhouette curvature matters most.
+                    // Depth-progressive screen-space error threshold tightened at depth 3 (WP-060-H/O)
+                    // from 3.80x down to 1.70x-2.15x (<= 2.20x) along visible grazing convex ridge
+                    // silhouettes and high alpine peaks (governing skyline silhouette error P95 <= 2.0 px),
+                    // while relaxing back-facing hidden slopes and concave valley interiors with smooth
+                    // grazing-angle + distance falloff so Rings 1-3 remain cleanly inside <= 120k tris.
+                    let dh_dx = ((h10 + h11) - (h00 + h01)) / (2.0 * step.max(1.0));
+                    let dh_dz = ((h01 + h11) - (h00 + h10)) / (2.0 * step.max(1.0));
+                    let inv_n = 1.0 / (dh_dx * dh_dx + 1.0 + dh_dz * dh_dz).sqrt();
+                    let nx = -dh_dx * inv_n;
+                    let ny = inv_n;
+                    let nz = -dh_dz * inv_n;
+                    let vx = (cam_x - cx) / dist;
+                    let vy = (cam_y - hc) / dist;
+                    let vz = (cam_z - cz) / dist;
+                    let ndotv = nx * vx + ny * vy + nz * vz;
+
+                    let convex_crest_h = (hc - 0.25 * (h00 + h10 + h11 + h01))
+                        .max(hn - 0.5 * (h00 + h10))
+                        .max(hs - 0.5 * (h01 + h11))
+                        .max(hw - 0.5 * (h00 + h01))
+                        .max(he - 0.5 * (h10 + h11));
+                    let grazing_w = 1.0 - horizon_smoothstep(0.16, 0.50, ndotv.abs());
+                    let front_vis_w = horizon_smoothstep(-0.20, 0.02, ndotv);
+                    let crest_w = horizon_smoothstep(0.15, 1.35, convex_crest_h);
+                    let elev_w = horizon_smoothstep(90.0, 280.0, max_h);
+                    let sil_w = if is_high_peak {
+                        1.0
+                    } else {
+                        (grazing_w * front_vis_w * crest_w * (0.35 + 0.65 * elev_w)).clamp(0.0, 1.0)
+                    };
+                    let dist_t = horizon_smoothstep(1300.0, 4200.0, dist);
                     let level_thresh = match k.depth {
-                        0 => err_thresh * 0.65,
-                        1 => err_thresh * 1.25,
-                        2 => err_thresh * 2.20,
-                        _ => err_thresh * 3.80,
+                        0 => err_thresh * (0.80 + 0.22 * dist_t),
+                        1 => {
+                            let sil_1 = 1.25 + 0.25 * dist_t;
+                            let non_sil_1 = 1.85 + 0.50 * dist_t;
+                            err_thresh * (non_sil_1 + (sil_1 - non_sil_1) * sil_w)
+                        }
+                        2 => {
+                            let sil_2 = 1.65 + 0.25 * dist_t;
+                            let non_sil_2 = 3.35 + 1.00 * dist_t;
+                            err_thresh * (non_sil_2 + (sil_2 - non_sil_2) * sil_w)
+                        }
+                        _ => {
+                            let sil_3 = 1.60 + 0.35 * dist_t;
+                            let non_sil_3 = 4.85 + 1.80 * dist_t;
+                            err_thresh * (non_sil_3 + (sil_3 - non_sil_3) * sil_w)
+                        }
                     };
 
                     if e_px > level_thresh {
@@ -2233,4 +2766,914 @@ fn build_adaptive_horizon_ring_mesh(
     };
     packet.seal();
     packet
+}
+
+// ---------------------------------------------------------------------------
+// Master v0.6.0 Capital Composition Pipeline Solver (`WP-060-O`)
+// ---------------------------------------------------------------------------
+
+static EMBEDDED_BLOCKS_V06_CACHE: OnceLock<UrbanBlocksPlan> = OnceLock::new();
+static EMBEDDED_WATERFRONT_V06_CACHE: OnceLock<CapitalWaterfrontPlanV06> = OnceLock::new();
+
+fn embedded_blocks_plan_v06() -> &'static UrbanBlocksPlan {
+    EMBEDDED_BLOCKS_V06_CACHE.get_or_init(|| {
+        UrbanBlocksPlan::from_json_str(EMBEDDED_CAPITAL_BLOCKS_V06_JSON)
+            .expect("embedded godot/data/capital_blocks_v06.json must be valid")
+    })
+}
+
+fn embedded_waterfront_plan_v06() -> &'static CapitalWaterfrontPlanV06 {
+    EMBEDDED_WATERFRONT_V06_CACHE.get_or_init(|| {
+        CapitalWaterfrontPlanV06::from_json_str(EMBEDDED_CAPITAL_WATERFRONT_V06_JSON)
+            .expect("embedded godot/data/capital_waterfront_v06.json must be valid")
+    })
+}
+
+/// Optional explicit companion plans passed to [`solve_capital_composition_with_inputs`].
+#[derive(Debug, Clone, Default)]
+pub struct CapitalCompositionInputs<'a> {
+    pub blocks_plan: Option<&'a UrbanBlocksPlan>,
+    pub waterfront_plan: Option<&'a CapitalWaterfrontPlanV06>,
+    pub citadel_plan: Option<&'a CapitalCitadelPlanV06>,
+    pub habitat_metrics: Option<&'a HabitatAssetMetricsCatalog>,
+    pub base_relief_plan: Option<&'a ReliefSitePlan>,
+}
+
+/// Explicit horizontal exclusion zone keeping ecological habitat scatter & boulders cleanly
+/// clear of solved urban blocks, buildings, citadel structures, quays, and protected volumes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HabitatExclusionRegion {
+    pub id: String,
+    pub source_kind: String,
+    #[serde(rename = "boundsXZ")]
+    pub bounds_xz: [f64; 4],
+}
+
+/// Quantitative acceptance diagnostics across every solved v0.6 subsystem.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CapitalCompositionSummary {
+    pub region_id: String,
+    pub generator_version: u32,
+    pub seed: u64,
+    pub urban_block_count: usize,
+    pub roof_sea_building_count: usize,
+    pub core_street_frontage_coverage_01: f32,
+    pub stacked_roof_depth_tiers: usize,
+    pub climbing_street_node_count: usize,
+    pub climbing_street_edge_count: usize,
+    pub harbor_to_acropolis_pedestrian_ok: bool,
+    pub harbor_to_acropolis_cart_ok: bool,
+    pub waterfront_quay_count: usize,
+    pub waterfront_pier_count: usize,
+    pub waterfront_bridge_count: usize,
+    pub hydraulic_ports_preserved: bool,
+    pub corridor_arcade_run_count: usize,
+    pub citadel_arcade_plinth_count: usize,
+    pub total_arcade_run_count: usize,
+    pub max_arcade_blank_run_m: f64,
+    pub citadel_structure_count: usize,
+    pub citadel_visible_tier_count: usize,
+    pub citadel_h3_vertical_frame_fraction: f64,
+    pub citadel_crown_peak_y_m: f64,
+    pub citadel_l17_visibility_01: f64,
+    pub citadel_l18_crown_visibility_01: f64,
+    pub citadel_l20_crown_visibility_01: f64,
+    pub rock_formation_count: usize,
+    pub outcrop_binding_count: usize,
+    pub habitat_community_count: usize,
+    pub habitat_instance_count: usize,
+    pub geological_outcrop_instance_count: usize,
+    pub habitat_exclusion_count: usize,
+    pub horizon_exclusion_count: usize,
+    pub superseded_legacy_terrace_count: usize,
+    pub duplicate_legacy_terrace_clashes: usize,
+    pub road_boulder_intrusions: usize,
+    pub digest_hex: String,
+}
+
+/// Complete deterministic output of [`solve_capital_composition`], unifying Wave 2 (`060-I..N`)
+/// and Wave 3 (`060-O` Citadel) into one canonical pure-Rust world composition payload.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CapitalCompositionResult {
+    pub schema_version: u32,
+    pub generator_version: u32,
+    pub region_id: String,
+    pub seed: u64,
+    pub rock_formations: RockFormationField,
+    pub outcrop_bindings: Vec<OutcropBindingSite>,
+    pub climbing_streets: StreetGraph,
+    pub waterfront: SolvedWaterfront,
+    pub urban_blocks: UrbanBlocksSolution,
+    pub roof_sea_buildings: Vec<SolvedBuildingEnvelope>,
+    pub corridor_arcade_runs: Vec<SolvedArcadeRun>,
+    pub arcade_runs: Vec<SolvedArcadeRun>,
+    pub citadel: SolvedCitadelCluster,
+    pub habitat_communities: Vec<HabitatCommunityResult>,
+    pub geological_outcrops: Vec<HabitatInstance>,
+    pub habitat_exclusions: Vec<HabitatExclusionRegion>,
+    pub horizon_exclusions: Vec<HorizonExclusionZone>,
+    pub superseded_legacy_terraces: Vec<String>,
+    pub summary: CapitalCompositionSummary,
+    pub digest: [u8; 32],
+    pub digest_hex: String,
+}
+
+/// Master deterministic v0.6.0 Capital Composition Solver (`WP-060-O`).
+///
+/// Wires together:
+/// - `rock_formation.rs` (`RockFormationField` + geological outcrop bindings)
+/// - `waterfront.rs` & `streets.rs` (`solve_capital_waterfront` / `solve_waterfront`)
+/// - `urban_blocks.rs` (`solve_urban_blocks` -> 26 terraced blocks & 220..360 roof-sea massings)
+/// - `arcade.rs` (`solve_composition_arcades` -> monumental vaulted retaining walls `<= 18 m` blank)
+/// - `citadel.rs` (`solve_citadel_plan` -> 4-tier Aldermere + Nest hybrid crown preserving `L17`/`L18`/`L20`)
+/// - `habitat_community.rs` (`generate_community_in_world` + `place_geological_outcrops` with real AABB exclusions)
+/// - Dynamic site-plan terrace reconciliation removing duplicated legacy flat-slab clashes.
+pub fn solve_capital_composition(
+    spec: &CompositionSpec,
+    seed: u64,
+) -> Result<CapitalCompositionResult, ReliefError> {
+    solve_capital_composition_with_inputs(spec, seed, &CapitalCompositionInputs::default())
+}
+
+/// Master v0.6.0 Capital Composition Solver accepting explicit companion plans and metrics.
+pub fn solve_capital_composition_with_inputs(
+    spec: &CompositionSpec,
+    seed: u64,
+    inputs: &CapitalCompositionInputs<'_>,
+) -> Result<CapitalCompositionResult, ReliefError> {
+    spec.validate()?;
+    let canonical_spec = spec.canonicalized();
+
+    // 1. Geological RockFormationField (`WP-060-J`) + deterministic outcrop binding sites.
+    let rock_formations = RockFormationField::from_composition(seed, &canonical_spec);
+    let outcrop_bindings =
+        rock_formations.sample_outcrop_bindings(canonical_spec.corridor_bounds_xz, 48.0);
+
+    // Authoritative macro terrain & surface query backing corridor street/arcade/habitat solvers.
+    let macro_field = CapitalCorridorMacroField;
+    let surface_query = CompositionMacroSurfaceQuery {
+        macro_field,
+        protected_volumes: &canonical_spec.protected_volumes,
+    };
+
+    // 2. Climbing Streets & Harbor Waterfront (`WP-060-M`).
+    let (climbing_streets, waterfront, active_road_graph) =
+        solve_composition_waterfront_stage(&canonical_spec, inputs.waterfront_plan, &macro_field)?;
+
+    // 3. Continuous Terraced Urban Blocks & Roof-Sea Massings (`WP-060-L`).
+    let blocks_plan = resolve_urban_blocks_plan(&canonical_spec, seed, inputs.blocks_plan);
+    let urban_blocks = solve_urban_blocks(
+        &blocks_plan,
+        &blocks_plan.street_frontages,
+        &canonical_spec.asset_envelopes,
+    )?;
+    let roof_sea_buildings = urban_blocks.buildings.clone();
+
+    // 4. Monumental Vaulted Arcade Retaining Walls (`WP-060-N`).
+    let corridor_arcade_runs =
+        solve_composition_arcades(&canonical_spec, Some(&climbing_streets), Some(&macro_field));
+    for run in &corridor_arcade_runs {
+        run.validate()?;
+    }
+
+    // 5. Aldermere + Nest Capital Hybrid Citadel Crown (`WP-060-O`, `citadel.rs`).
+    let citadel_plan = match inputs.citadel_plan {
+        Some(p) => {
+            p.validate_against_composition(&canonical_spec)?;
+            p.clone()
+        }
+        None => CapitalCitadelPlanV06::resolve_for_composition(&canonical_spec)?,
+    };
+    let building_occluders = build_external_building_occluders(&urban_blocks.buildings);
+    let citadel = solve_citadel_plan(
+        &citadel_plan,
+        &canonical_spec,
+        Some(&macro_field),
+        &building_occluders,
+        seed,
+    )?;
+
+    // Merge corridor arcade runs and citadel vaulted plinth runs cleanly (deduped by id).
+    let mut arcade_by_id: BTreeMap<String, SolvedArcadeRun> = BTreeMap::new();
+    for run in &corridor_arcade_runs {
+        arcade_by_id.insert(run.id.clone(), run.clone());
+    }
+    for run in &citadel.arcade_plinth_runs {
+        arcade_by_id.insert(run.id.clone(), run.clone());
+    }
+    let arcade_runs: Vec<SolvedArcadeRun> = arcade_by_id.into_values().collect();
+    let max_arcade_blank_run_m = arcade_runs
+        .iter()
+        .map(|r| r.metrics.max_contiguous_blank_run_m)
+        .fold(0.0_f64, f64::max);
+    if max_arcade_blank_run_m > ARCADE_MAX_BLANK_WALL_RUN_M + 1e-6 {
+        return Err(ReliefError::InvalidSitePlan {
+            reason: format!(
+                "solved arcade run max blank wall {:.2}m exceeds {:.1}m ceiling",
+                max_arcade_blank_run_m, ARCADE_MAX_BLANK_WALL_RUN_M
+            ),
+        });
+    }
+
+    // 6. Real Ecological Habitat Communities & Geological Outcrops (`WP-060-I`).
+    let metrics_catalog = match inputs.habitat_metrics {
+        Some(m) => m.merged_with_composition(&canonical_spec)?,
+        None => HabitatAssetMetricsCatalog::embedded_v06()
+            .merged_with_composition(&canonical_spec)?,
+    };
+
+    let habitat_exclusions = collect_habitat_exclusions(
+        &canonical_spec,
+        &blocks_plan,
+        &urban_blocks,
+        &citadel,
+        &waterfront,
+    );
+    let extra_aabb_exclusions: Vec<[f64; 4]> =
+        habitat_exclusions.iter().map(|e| e.bounds_xz).collect();
+
+    // Merge v0.6 composition streets, urban block streets, AND every solved A* climbing street
+    // polyline (including switchback curves!) so habitat communities & geological outcrops exclude
+    // 100% of actual solved road carriageways with zero road-boulder intrusions.
+    let mut all_street_frontages_map: BTreeMap<String, super::composition_spec::StreetFrontageSpec> =
+        BTreeMap::new();
+    for st in &canonical_spec.street_frontages {
+        all_street_frontages_map.insert(st.id.clone(), st.clone());
+    }
+    for st in &blocks_plan.street_frontages {
+        all_street_frontages_map
+            .entry(st.id.clone())
+            .or_insert_with(|| st.clone());
+    }
+    let default_district = canonical_spec
+        .districts
+        .first()
+        .map(|d| d.id.clone())
+        .unwrap_or_else(|| "dist_hydromill_bluff".to_string());
+    for edge in &climbing_streets.edges {
+        if edge.waypoints_q.len() < 2 {
+            continue;
+        }
+        let poly_xz: Vec<[f64; 2]> = edge
+            .waypoints_q
+            .iter()
+            .map(|p| [p[0].to_meters(), p[2].to_meters()])
+            .collect();
+        let min_y = edge
+            .waypoints_q
+            .iter()
+            .map(|p| p[1].to_meters())
+            .fold(f64::INFINITY, f64::min);
+        let max_y = edge
+            .waypoints_q
+            .iter()
+            .map(|p| p[1].to_meters())
+            .fold(f64::NEG_INFINITY, f64::max);
+        let sid = format!("solved_street_{}", edge.id);
+        all_street_frontages_map.insert(
+            sid.clone(),
+            super::composition_spec::StreetFrontageSpec {
+                id: sid,
+                district_id: default_district.clone(),
+                polyline_xz: poly_xz,
+                elevation_band_m: [min_y, max_y.max(min_y)],
+                width_m: edge.width_q.to_meters().max(2.0),
+                kind: edge.kind,
+                max_grade: edge.grade.clamp(0.0, 0.60),
+                is_ceremonial_axis: edge.kind == StreetKind::MainAxis,
+                frontage_coverage_target: 0.0,
+            },
+        );
+    }
+    let merged_street_frontages: Vec<_> = all_street_frontages_map.into_values().collect();
+
+    let mut world_ctx = match inputs.base_relief_plan {
+        Some(base_plan) => CommunityWorldContext::from_composition_and_plan(
+            &canonical_spec,
+            base_plan,
+            &surface_query,
+            &macro_field,
+        ),
+        None => CommunityWorldContext::from_composition(
+            &canonical_spec,
+            &surface_query,
+            &macro_field,
+        ),
+    }
+    .with_streets(&merged_street_frontages)
+    .with_urban_blocks(&blocks_plan.urban_blocks)
+    .with_extra_aabb_exclusions(extra_aabb_exclusions);
+
+    if let Some(ref rg) = active_road_graph {
+        world_ctx = world_ctx.with_road_graph(rg);
+    }
+
+    let mut habitat_communities: Vec<HabitatCommunityResult> =
+        Vec::with_capacity(canonical_spec.habitat_communities.len());
+    for zone in &canonical_spec.habitat_communities {
+        habitat_communities.push(generate_community_in_world(
+            zone,
+            &metrics_catalog,
+            &world_ctx,
+            seed,
+        ));
+    }
+    habitat_communities.sort_by(|a, b| a.community_id.cmp(&b.community_id));
+
+    let mut geological_outcrops: Vec<HabitatInstance> = Vec::new();
+    for rf in &canonical_spec.rock_formations {
+        geological_outcrops.extend(place_geological_outcrops(
+            rf,
+            &metrics_catalog,
+            &world_ctx,
+            seed,
+        ));
+    }
+    geological_outcrops.sort_by(|a, b| a.instance_id.cmp(&b.instance_id));
+
+    let road_boulder_intrusions = count_road_boulder_intrusions(
+        &habitat_communities,
+        &geological_outcrops,
+        &merged_street_frontages,
+        &climbing_streets,
+        &metrics_catalog,
+    );
+
+    // 7. Reconcile v0.6 Horizon exclusions dynamically (zero duplicated legacy slab clashes).
+    let (horizon_exclusions, superseded_legacy_terraces, duplicate_legacy_terrace_clashes) =
+        build_composition_horizon_exclusions(
+            &canonical_spec,
+            &blocks_plan,
+            &arcade_runs,
+            &citadel,
+            &waterfront,
+        );
+
+    // 8. Assemble summary & deterministic FIPS 180-4 SHA-256 digest.
+    let habitat_instance_count: usize = habitat_communities
+        .iter()
+        .map(|c| c.instances.len())
+        .sum();
+
+    let mut result = CapitalCompositionResult {
+        schema_version: canonical_spec.schema_version,
+        generator_version: V06_GENERATOR_VERSION,
+        region_id: canonical_spec.region_id.clone(),
+        seed,
+        rock_formations,
+        outcrop_bindings,
+        climbing_streets,
+        waterfront,
+        urban_blocks,
+        roof_sea_buildings,
+        corridor_arcade_runs,
+        arcade_runs,
+        citadel,
+        habitat_communities,
+        geological_outcrops,
+        habitat_exclusions,
+        horizon_exclusions,
+        superseded_legacy_terraces,
+        summary: CapitalCompositionSummary {
+            region_id: canonical_spec.region_id.clone(),
+            generator_version: V06_GENERATOR_VERSION,
+            seed,
+            urban_block_count: 0,
+            roof_sea_building_count: 0,
+            core_street_frontage_coverage_01: 0.0,
+            stacked_roof_depth_tiers: 0,
+            climbing_street_node_count: 0,
+            climbing_street_edge_count: 0,
+            harbor_to_acropolis_pedestrian_ok: false,
+            harbor_to_acropolis_cart_ok: false,
+            waterfront_quay_count: 0,
+            waterfront_pier_count: 0,
+            waterfront_bridge_count: 0,
+            hydraulic_ports_preserved: false,
+            corridor_arcade_run_count: 0,
+            citadel_arcade_plinth_count: 0,
+            total_arcade_run_count: 0,
+            max_arcade_blank_run_m,
+            citadel_structure_count: 0,
+            citadel_visible_tier_count: 0,
+            citadel_h3_vertical_frame_fraction: 0.0,
+            citadel_crown_peak_y_m: 0.0,
+            citadel_l17_visibility_01: 0.0,
+            citadel_l18_crown_visibility_01: 0.0,
+            citadel_l20_crown_visibility_01: 0.0,
+            rock_formation_count: 0,
+            outcrop_binding_count: 0,
+            habitat_community_count: 0,
+            habitat_instance_count,
+            geological_outcrop_instance_count: 0,
+            habitat_exclusion_count: 0,
+            horizon_exclusion_count: 0,
+            superseded_legacy_terrace_count: 0,
+            duplicate_legacy_terrace_clashes,
+            road_boulder_intrusions,
+            digest_hex: String::new(),
+        },
+        digest: [0u8; 32],
+        digest_hex: String::new(),
+    };
+
+    result.summary.urban_block_count = result.urban_blocks.blocks.len();
+    result.summary.roof_sea_building_count = result.roof_sea_buildings.len();
+    result.summary.core_street_frontage_coverage_01 =
+        result.urban_blocks.metrics.core_street_frontage_coverage_01;
+    result.summary.stacked_roof_depth_tiers = result.urban_blocks.metrics.stacked_roof_depth_tiers;
+    result.summary.climbing_street_node_count = result.climbing_streets.nodes.len();
+    result.summary.climbing_street_edge_count = result.climbing_streets.edges.len();
+    result.summary.harbor_to_acropolis_pedestrian_ok =
+        result.waterfront.harbor_to_acropolis_pedestrian_ok;
+    result.summary.harbor_to_acropolis_cart_ok = result.waterfront.harbor_to_acropolis_cart_ok;
+    result.summary.waterfront_quay_count = result.waterfront.quays.len();
+    result.summary.waterfront_pier_count = result.waterfront.stone_piers.len();
+    result.summary.waterfront_bridge_count = result.waterfront.bridges.len();
+    result.summary.hydraulic_ports_preserved =
+        result.waterfront.hydraulic_report.all_ports_preserved;
+    result.summary.corridor_arcade_run_count = result.corridor_arcade_runs.len();
+    result.summary.citadel_arcade_plinth_count = result.citadel.arcade_plinth_runs.len();
+    result.summary.total_arcade_run_count = result.arcade_runs.len();
+    result.summary.citadel_structure_count = result.citadel.structures.len();
+    result.summary.citadel_visible_tier_count = result.citadel.frustum_audit.visible_tier_count;
+    result.summary.citadel_h3_vertical_frame_fraction =
+        result.citadel.frustum_audit.vertical_frame_fraction;
+    result.summary.citadel_crown_peak_y_m = result.citadel.frustum_audit.crown_peak_y_m;
+    result.summary.citadel_l17_visibility_01 = result.citadel.frustum_audit.l17_visibility_01;
+    result.summary.citadel_l18_crown_visibility_01 =
+        result.citadel.frustum_audit.l18_crown_visibility_01;
+    result.summary.citadel_l20_crown_visibility_01 =
+        result.citadel.frustum_audit.l20_crown_visibility_01;
+    result.summary.rock_formation_count = result.rock_formations.len();
+    result.summary.outcrop_binding_count = result.outcrop_bindings.len();
+    result.summary.habitat_community_count = result.habitat_communities.len();
+    result.summary.geological_outcrop_instance_count = result.geological_outcrops.len();
+    result.summary.habitat_exclusion_count = result.habitat_exclusions.len();
+    result.summary.horizon_exclusion_count = result.horizon_exclusions.len();
+    result.summary.superseded_legacy_terrace_count = result.superseded_legacy_terraces.len();
+
+    let digest = compute_capital_composition_digest(&canonical_spec, &result);
+    let digest_hex = digest_to_hex(&digest);
+    result.digest = digest;
+    result.digest_hex = digest_hex.clone();
+    result.summary.digest_hex = digest_hex;
+
+    Ok(result)
+}
+
+fn solve_composition_waterfront_stage(
+    spec: &CompositionSpec,
+    explicit_plan: Option<&CapitalWaterfrontPlanV06>,
+    field: &dyn MacroField,
+) -> Result<(StreetGraph, SolvedWaterfront, Option<super::types::RoadGraphPlan>), ReliefError> {
+    if let Some(wf_plan) = explicit_plan {
+        let (streets, wf) = solve_capital_waterfront(spec, wf_plan, field)?;
+        return Ok((streets, wf, Some(wf_plan.climbing_corridor.road_graph.clone())));
+    }
+    let embedded = embedded_waterfront_plan_v06();
+    if embedded.validate_against_composition(spec).is_ok() {
+        let (streets, wf) = solve_capital_waterfront(spec, embedded, field)?;
+        return Ok((streets, wf, Some(embedded.climbing_corridor.road_graph.clone())));
+    }
+    let streets = solve_streets_from_composition(spec, None, field)?;
+    let wf_spec = spec.waterfronts.first().ok_or_else(|| {
+        ReliefError::InvalidSitePlan {
+            reason: "CompositionSpec.waterfronts cannot be empty".to_string(),
+        }
+    })?;
+    let mut shoreline = ShorelineSpec::from_waterfront_domain(wf_spec);
+    shoreline.protected_volumes = spec.protected_volumes.clone();
+    let wf = solve_waterfront(wf_spec, &shoreline, &streets)?;
+    Ok((streets, wf, None))
+}
+
+fn resolve_urban_blocks_plan(
+    spec: &CompositionSpec,
+    seed: u64,
+    explicit_plan: Option<&UrbanBlocksPlan>,
+) -> UrbanBlocksPlan {
+    if let Some(plan) = explicit_plan {
+        let mut p = plan.clone();
+        p.world_seed = seed;
+        return p;
+    }
+    if spec.region_id == "capital_h3_acropolis_corridor_v06" {
+        let embedded = embedded_blocks_plan_v06();
+        let all_assets_known = embedded.urban_blocks.iter().all(|b| {
+            b.allowed_asset_ids
+                .iter()
+                .all(|aid| spec.envelope_for(aid).is_some())
+                && b.anchor_envelopes
+                    .iter()
+                    .all(|anc| spec.envelope_for(&anc.entry_id).is_some())
+        });
+        if all_assets_known {
+            let mut p = embedded.clone();
+            p.world_seed = seed;
+            return p;
+        }
+    }
+    UrbanBlocksPlan::from_composition_spec(spec, seed)
+}
+
+fn build_external_building_occluders(
+    buildings: &[SolvedBuildingEnvelope],
+) -> Vec<ExternalOccluderAabb> {
+    let mut out = Vec::with_capacity(buildings.len());
+    for b in buildings {
+        let Some(aabb_xz) = polygon_aabb_xz(&b.envelope.footprint_xz) else {
+            continue;
+        };
+        out.push(ExternalOccluderAabb {
+            min_xyz: [aabb_xz[0], b.envelope.floor_y_m, aabb_xz[1]],
+            max_xyz: [aabb_xz[2], b.envelope.ridge_y_m, aabb_xz[3]],
+        });
+    }
+    out
+}
+
+fn collect_habitat_exclusions(
+    spec: &CompositionSpec,
+    blocks_plan: &UrbanBlocksPlan,
+    urban_blocks: &UrbanBlocksSolution,
+    citadel: &SolvedCitadelCluster,
+    waterfront: &SolvedWaterfront,
+) -> Vec<HabitatExclusionRegion> {
+    let mut regions = Vec::new();
+    for blk in &blocks_plan.urban_blocks {
+        if let Some(b) = polygon_aabb_xz(&blk.polygon_xz) {
+            regions.push(HabitatExclusionRegion {
+                id: format!("excl_blk_{}", blk.id),
+                source_kind: "urban_block".to_string(),
+                bounds_xz: b,
+            });
+        }
+    }
+    for bld in &urban_blocks.buildings {
+        if let Some(b) = polygon_aabb_xz(&bld.envelope.footprint_xz) {
+            regions.push(HabitatExclusionRegion {
+                id: format!("excl_bld_{}", bld.envelope.placement_id),
+                source_kind: "roof_sea_building".to_string(),
+                bounds_xz: b,
+            });
+        }
+    }
+    for cs in &citadel.structures {
+        regions.push(HabitatExclusionRegion {
+            id: format!("excl_cit_{}", cs.id),
+            source_kind: "citadel_structure".to_string(),
+            bounds_xz: [
+                cs.aabb_min_xyz[0],
+                cs.aabb_min_xyz[2],
+                cs.aabb_max_xyz[0],
+                cs.aabb_max_xyz[2],
+            ],
+        });
+    }
+    for q in &waterfront.quays {
+        if let Some(b) = polygon_aabb_xz(&q.polygon_xz) {
+            regions.push(HabitatExclusionRegion {
+                id: format!("excl_quay_{}", q.id),
+                source_kind: "waterfront_quay".to_string(),
+                bounds_xz: b,
+            });
+        }
+    }
+    for (idx, pv) in spec.protected_volumes.iter().enumerate() {
+        let Some(b) = protected_volume_bounds_xz(pv) else {
+            continue;
+        };
+        let pad = pv.clearance_m.max(0.0);
+        regions.push(HabitatExclusionRegion {
+            id: format!("excl_pv_{}_{idx}", pv.id),
+            source_kind: "protected_volume".to_string(),
+            bounds_xz: [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad],
+        });
+    }
+    regions.sort_by(|a, b| a.id.cmp(&b.id));
+    regions
+}
+
+fn protected_volume_bounds_xz(pv: &ProtectedVolume) -> Option<[f64; 4]> {
+    match &pv.geometry {
+        ProtectedGeometry::BoxBounds(b) => Some(*b),
+        ProtectedGeometry::Polygon(pts) => polygon_aabb_xz(pts),
+        ProtectedGeometry::Tagged(t) => match t {
+            TaggedProtectedGeometry::Aabb { bounds_xz } => Some(*bounds_xz),
+            TaggedProtectedGeometry::Polygon { polygon_xz } => polygon_aabb_xz(polygon_xz),
+            TaggedProtectedGeometry::Cylinder {
+                center_xz,
+                radius_m,
+            } => Some([
+                center_xz[0] - radius_m,
+                center_xz[1] - radius_m,
+                center_xz[0] + radius_m,
+                center_xz[1] + radius_m,
+            ]),
+            TaggedProtectedGeometry::Capsule {
+                from_xz,
+                to_xz,
+                radius_m,
+            } => Some([
+                from_xz[0].min(to_xz[0]) - radius_m,
+                from_xz[1].min(to_xz[1]) - radius_m,
+                from_xz[0].max(to_xz[0]) + radius_m,
+                from_xz[1].max(to_xz[1]) + radius_m,
+            ]),
+        },
+    }
+}
+
+fn count_road_boulder_intrusions(
+    communities: &[HabitatCommunityResult],
+    outcrops: &[HabitatInstance],
+    street_frontages: &[super::composition_spec::StreetFrontageSpec],
+    climbing_streets: &StreetGraph,
+    metrics: &HabitatAssetMetricsCatalog,
+) -> usize {
+    let mut intrusions = 0usize;
+    let all_boulders = communities
+        .iter()
+        .flat_map(|c| c.instances.iter())
+        .filter(|i| i.layer == HabitatLayer::Boulder)
+        .chain(outcrops.iter());
+
+    for inst in all_boulders {
+        let bx = inst.position_q[0].to_meters();
+        let bz = inst.position_q[2].to_meters();
+        let clear_r = metrics.real_clearance_radius_m(&inst.entry_id, inst.scale);
+        let mut hit = false;
+
+        for st in street_frontages {
+            let half_w = 0.5 * st.width_m;
+            for seg in st.polyline_xz.windows(2) {
+                if point_to_segment_distance_2d([bx, bz], seg[0], seg[1]) + 1e-4 < half_w + clear_r {
+                    hit = true;
+                    break;
+                }
+            }
+            if hit {
+                break;
+            }
+        }
+        if !hit {
+            for edge in &climbing_streets.edges {
+                let half_w = 0.5 * edge.width_q.to_meters();
+                for seg in edge.waypoints_q.windows(2) {
+                    let a = [seg[0][0].to_meters(), seg[0][2].to_meters()];
+                    let b = [seg[1][0].to_meters(), seg[1][2].to_meters()];
+                    if point_to_segment_distance_2d([bx, bz], a, b) + 1e-4 < half_w + clear_r {
+                        hit = true;
+                        break;
+                    }
+                }
+                if hit {
+                    break;
+                }
+            }
+        }
+        if hit {
+            intrusions += 1;
+        }
+    }
+    intrusions
+}
+
+fn build_composition_horizon_exclusions(
+    spec: &CompositionSpec,
+    blocks_plan: &UrbanBlocksPlan,
+    arcade_runs: &[SolvedArcadeRun],
+    citadel: &SolvedCitadelCluster,
+    waterfront: &SolvedWaterfront,
+) -> (Vec<HorizonExclusionZone>, Vec<String>, usize) {
+    // 1. Dynamically load site-plan terraces, cleanly removing or trimming every terrace superseded
+    //    by `spec.legacy_terrace_cuts` (ZERO hardcoded duplicate terrace coordinates!).
+    let (uncut_site_terraces, superseded) =
+        resolve_uncut_site_plan_terraces(&spec.legacy_terrace_cuts, true);
+
+    // Audit zero duplicate legacy terrace clashes: no uncut site-plan terrace may share an ID
+    // with `superseded` or overlap any authored `spec.legacy_terrace_cuts` AABB by >= 100 m^2.
+    let superseded_set: BTreeSet<&str> = superseded.iter().map(String::as_str).collect();
+    let cut_aabbs: Vec<[f64; 4]> = spec
+        .legacy_terrace_cuts
+        .iter()
+        .filter_map(|c| polygon_aabb_xz(&c.polygon_xz))
+        .collect();
+    let mut clashes = 0usize;
+    for tz in &uncut_site_terraces {
+        if superseded_set.contains(tz.id.as_str()) {
+            clashes += 1;
+            continue;
+        }
+        if cut_aabbs
+            .iter()
+            .any(|cut| aabb_intersection_area_xz(tz.bounds_xz, *cut) >= 100.0)
+        {
+            clashes += 1;
+        }
+    }
+
+    let mut zones = uncut_site_terraces;
+
+    // 2. Active v0.6 Urban Blocks.
+    for blk in &blocks_plan.urban_blocks {
+        if let Some(b) = polygon_aabb_xz(&blk.polygon_xz) {
+            zones.push(HorizonExclusionZone {
+                id: format!("v06_blk_{}", blk.id),
+                bounds_xz: b,
+                top_y_m: Some(blk.elevation_band_m[1]),
+                owner: "v06_urban_block".to_string(),
+            });
+        }
+    }
+
+    // 3. Active v0.6 Monumental Vaulted Arcade Runs.
+    for run in arcade_runs {
+        let mut min_x = f64::INFINITY;
+        let mut max_x = f64::NEG_INFINITY;
+        let mut min_z = f64::INFINITY;
+        let mut max_z = f64::NEG_INFINITY;
+        for pt in &run.polyline_xz_q {
+            let x = pt[0].to_meters();
+            let z = pt[1].to_meters();
+            min_x = min_x.min(x);
+            max_x = max_x.max(x);
+            min_z = min_z.min(z);
+            max_z = max_z.max(z);
+        }
+        if min_x.is_finite() && min_z.is_finite() {
+            let pad = 0.5 * run.wall_thickness_q.to_meters().max(3.0);
+            zones.push(HorizonExclusionZone {
+                id: format!("v06_arcade_{}", run.id),
+                bounds_xz: [min_x - pad, min_z - pad, max_x + pad, max_z + pad],
+                top_y_m: Some(run.top_elevation_q.to_meters()),
+                owner: "v06_arcade_wall".to_string(),
+            });
+        }
+    }
+
+    // 4. Active v0.6 Citadel Cluster Footprint.
+    zones.push(HorizonExclusionZone {
+        id: format!("v06_citadel_{}", citadel.cluster_id),
+        bounds_xz: citadel.bounds_xz,
+        top_y_m: Some(152.0),
+        owner: "v06_citadel_crown".to_string(),
+    });
+
+    // 5. Active v0.6 Waterfront Quays.
+    for q in &waterfront.quays {
+        if let Some(b) = polygon_aabb_xz(&q.polygon_xz) {
+            zones.push(HorizonExclusionZone {
+                id: format!("v06_quay_{}", q.id),
+                bounds_xz: b,
+                top_y_m: Some(q.deck_y_m),
+                owner: "v06_waterfront_quay".to_string(),
+            });
+        }
+    }
+
+    zones.sort_by(|a, b| a.id.cmp(&b.id));
+    (zones, superseded, clashes)
+}
+
+fn compute_capital_composition_digest(
+    spec: &CompositionSpec,
+    res: &CapitalCompositionResult,
+) -> [u8; 32] {
+    let mut h = Sha256::new();
+    h.update(b"SEED_CAPITAL_COMPOSITION_V6\0");
+    h.update(&res.seed.to_le_bytes());
+    h.update(&spec.canonical_digest());
+    h.update(&res.rock_formations.canonical_digest());
+    h.update(&street_graph_digest(&res.climbing_streets));
+    h.update(&res.waterfront.canonical_digest());
+    h.update(&res.urban_blocks.digest);
+    h.update(&arcade_runs_digest(&res.arcade_runs));
+    h.update(&res.citadel.digest);
+
+    h.update(&(res.habitat_communities.len() as u32).to_le_bytes());
+    for hc in &res.habitat_communities {
+        h.update(hc.community_id.as_bytes());
+        h.update(&(hc.instances.len() as u32).to_le_bytes());
+        for inst in &hc.instances {
+            h.update(&inst.instance_id.to_le_bytes());
+            h.update(&inst.position_q[0].0.to_le_bytes());
+            h.update(&inst.position_q[1].0.to_le_bytes());
+            h.update(&inst.position_q[2].0.to_le_bytes());
+        }
+    }
+    h.update(&(res.geological_outcrops.len() as u32).to_le_bytes());
+    for out in &res.geological_outcrops {
+        h.update(&out.instance_id.to_le_bytes());
+        h.update(&out.position_q[0].0.to_le_bytes());
+        h.update(&out.position_q[2].0.to_le_bytes());
+    }
+    h.update(&(res.horizon_exclusions.len() as u32).to_le_bytes());
+    for ez in &res.horizon_exclusions {
+        h.update(ez.id.as_bytes());
+        for v in ez.bounds_xz {
+            h.update(&((v * 1000.0).round() as i64).to_le_bytes());
+        }
+    }
+    h.finalize()
+}
+
+/// Smooth natural-terrain [`SurfaceQuery`] backed by [`CapitalCorridorMacroField`] for standalone
+/// v0.6 [`solve_capital_composition`] ecological grounding.
+struct CompositionMacroSurfaceQuery<'a> {
+    macro_field: CapitalCorridorMacroField,
+    protected_volumes: &'a [ProtectedVolume],
+}
+
+impl CompositionMacroSurfaceQuery<'_> {
+    fn hit_at(&self, x: f64, z: f64) -> Option<SurfaceHit> {
+        let s = self.macro_field.sample_macro(x, z);
+        if !s.elevation.is_finite() {
+            return None;
+        }
+        let y_q = meters_to_q(s.elevation).ok()?;
+        let eps = 1.0;
+        let gx = (self.macro_field.sample_macro(x + eps, z).elevation
+            - self.macro_field.sample_macro(x - eps, z).elevation)
+            / (2.0 * eps);
+        let gz = (self.macro_field.sample_macro(x, z + eps).elevation
+            - self.macro_field.sample_macro(x, z - eps).elevation)
+            / (2.0 * eps);
+        let len = (gx * gx + 1.0 + gz * gz).sqrt().max(1e-6);
+        let material = if s.cliff_mask >= 0.45 {
+            s.lithology.default_material()
+        } else if s.elevation <= 2.5 {
+            ReliefMaterialId::SAND
+        } else {
+            ReliefMaterialId::FOREST_DUFF
+        };
+        Some(SurfaceHit {
+            y_q,
+            span_index: 0,
+            material,
+            owner_id: 1,
+            flags: SpanFlags::WALKABLE | SpanFlags::NATURAL_TERRAIN | SpanFlags::LOAD_BEARING,
+            clearance_above_q: Q::MAX,
+            normal_approx: [(-gx / len) as f32, (1.0 / len) as f32, (-gz / len) as f32],
+        })
+    }
+}
+
+impl SurfaceQuery for CompositionMacroSurfaceQuery<'_> {
+    fn support_below(
+        &self,
+        x: f64,
+        y: f64,
+        z: f64,
+        max_drop_m: f64,
+        required_clearance_m: f64,
+    ) -> Option<SurfaceHit> {
+        if !x.is_finite()
+            || !y.is_finite()
+            || !z.is_finite()
+            || max_drop_m < 0.0
+            || required_clearance_m < 0.0
+        {
+            return None;
+        }
+        let hit = self.hit_at(x, z)?;
+        let drop = y - hit.y_m();
+        if drop < -1e-4 || drop > max_drop_m + 1e-4 {
+            return None;
+        }
+        Some(hit)
+    }
+
+    fn highest_walkable(&self, x: f64, z: f64) -> Option<SurfaceHit> {
+        if !x.is_finite() || !z.is_finite() {
+            return None;
+        }
+        self.hit_at(x, z)
+    }
+
+    fn spans_at(&self, x: f64, z: f64) -> Vec<SolidSpan> {
+        let Some(hit) = self.hit_at(x, z) else {
+            return Vec::new();
+        };
+        match SolidSpan::new(
+            Q(hit.y_q.0.saturating_sub(20_000)),
+            hit.y_q,
+            hit.material,
+            hit.owner_id,
+            hit.flags,
+        ) {
+            Ok(span) => vec![span],
+            Err(_) => Vec::new(),
+        }
+    }
+
+    fn is_protected(&self, x: f64, y: f64, z: f64) -> bool {
+        self.protected_volumes
+            .iter()
+            .any(|pv| pv.contains_point(x, y, z))
+    }
 }

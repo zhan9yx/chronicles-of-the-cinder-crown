@@ -28,6 +28,8 @@ const STAIR_TREAD_M: float = 0.375
 const STAIR_MAX_RISERS_PER_FLIGHT: int = 16
 const STAIR_MIN_LANDING_M: float = 2.0
 const MAX_BACK_WALL_CUT_HEIGHT_M: float = 3.8
+const ARCADE_DELEGATION_MIN_LENGTH_M: float = 18.0
+const ARCADE_DELEGATION_MIN_HEIGHT_M: float = 3.5
 
 const MODULE_HINT_TO_CATALOG_ID: Dictionary = {
 	"mc05_bridge_abutment_wingwall": "mc05_three_arch_stone_bridge",
@@ -287,6 +289,27 @@ static func build_plinth_node(
 					continue
 			_build_back_wall_cut(st_stone, st_trim, body, bcut_d, zone_mat_id, stats, floor_y)
 
+	# 6b. Optional v0.6 deep vaulted arcade understructure (WP-060-N/P SteppedFoundationSolution)
+	var deep_arcade_raw: Variant = plinth_dict.get("deep_arcade_understructure", eff_geom.get("deep_arcade_understructure", null))
+	var delegated_arcade_tris: int = 0
+	var delegated_arcade_cols: int = 0
+	var delegated_arcade_bays: int = 0
+	if deep_arcade_raw is Dictionary and not (deep_arcade_raw as Dictionary).is_empty():
+		var arc_built: Dictionary = SeedArcadeBuilder.build_arcade_run(deep_arcade_raw as Dictionary)
+		var arc_node: Node3D = arc_built.get("node", null) as Node3D
+		if arc_node != null:
+			arc_node.name = "PlinthDeepArcadeUnderstructure"
+			root.add_child(arc_node)
+			root.set_meta("arcade_articulated", true)
+			root.set_meta("is_vaulted_arcade", true)
+			var arc_diag: Dictionary = arc_built.get("diagnostics", {}) as Dictionary
+			delegated_arcade_tris = int(arc_diag.get("triangle_count", 0))
+			delegated_arcade_cols = int(arc_diag.get("collider_count", 0))
+			delegated_arcade_bays = int(arc_built.get("bay_count", 0))
+			for po_raw: Variant in (arc_built.get("passable_openings", []) as Array):
+				if po_raw is Dictionary:
+					hollow_apertures.append((po_raw as Dictionary).duplicate(true))
+
 	# Commit multi-part visual meshes (distinct named sub-nodes -> zero single-box placeholder!)
 	var stone_mat: Material = create_masonry_material(zone_mat_id, 0.86)
 	var trim_mat: Material = create_masonry_material(9.0, 0.78)
@@ -321,13 +344,22 @@ static func build_plinth_node(
 		total_tris += count_mesh_tris(mi_iron.mesh)
 
 	stats["mc_accents_hydrated"] = mc_accents_hydrated
-	stats["mesh_part_count"] = mesh_parts_created
-	stats["triangle_count"] = total_tris
+	stats["mesh_part_count"] = mesh_parts_created + (1 if delegated_arcade_tris > 0 else 0)
+	stats["triangle_count"] = total_tris + delegated_arcade_tris
+	stats["collider_count"] = int(stats["collider_count"]) + delegated_arcade_cols
+	stats["arch_bay_count"] = int(stats["arch_bay_count"]) + delegated_arcade_bays
 	stats["hollow_aperture_count"] = hollow_apertures.size()
+	stats["delegated_arcade_understructure"] = delegated_arcade_tris > 0
 	root.set_meta("hollow_apertures", hollow_apertures)
 	root.set_meta("underpass_clearances", hollow_apertures)
 	root.set_meta("stats", stats)
 	return root
+
+
+## Direct WP-060-P delegation entry point for multi-tier vaulted arcade retaining walls
+## and H3/Market terrace facades (eliminates flat blank grey terrace boxes).
+static func build_arcade_retaining_wall(run: Dictionary, materials: Dictionary = {}) -> Dictionary:
+	return SeedArcadeBuilder.build_arcade_run(run, materials)
 
 
 static func build_retaining_wall_run(
@@ -338,6 +370,24 @@ static func build_retaining_wall_run(
 	var raw_pts: Array = run_dict.get("points_xz_q", run_dict.get("points_xz", [])) as Array
 	var raw_tops: Array = run_dict.get("top_y_q", run_dict.get("top_y_m", [])) as Array
 	var raw_bases: Array = run_dict.get("base_y_q", run_dict.get("base_y_m", [])) as Array
+
+	# WP-060-P: Direct delegation when caller passes an explicit v0.6 SolvedArcadeRun or ArcadeWallSpec
+	var explicit_arcade_raw: Variant = detail_dict.get("arcade_facade", run_dict.get("arcade_facade", null))
+	if explicit_arcade_raw is Dictionary and not (explicit_arcade_raw as Dictionary).is_empty():
+		var explicit_spec: Dictionary = (explicit_arcade_raw as Dictionary).duplicate(false)
+		if run_dict.has("retaining_contact_y") and not explicit_spec.has("retaining_contact_y"):
+			explicit_spec["retaining_contact_y"] = run_dict["retaining_contact_y"]
+		if detail_dict.has("retaining_contact_y") and not explicit_spec.has("retaining_contact_y"):
+			explicit_spec["retaining_contact_y"] = detail_dict["retaining_contact_y"]
+		var delegated_explicit: Node3D = _build_delegated_arcade_retaining_node(explicit_spec, run_dict, detail_dict)
+		if delegated_explicit != null:
+			return delegated_explicit
+
+	if run_dict.has("bays") or run_dict.has("polylineXZ") or run_dict.has("polyline_xz_q") or run_dict.has("archSpanM") or run_dict.has("arch_span_m"):
+		var delegated_direct: Node3D = _build_delegated_arcade_retaining_node(run_dict, run_dict, detail_dict)
+		if delegated_direct != null:
+			return delegated_direct
+
 	if raw_pts.size() < 2 or raw_tops.size() < raw_pts.size() or raw_bases.size() < raw_pts.size():
 		return null
 
@@ -356,6 +406,7 @@ static func build_retaining_wall_run(
 	var bases: PackedFloat32Array = PackedFloat32Array()
 	var max_wall_h: float = 0.0
 	var avg_y: float = 0.0
+	var pre_total_len_m: float = 0.0
 
 	for i: int in range(raw_pts.size()):
 		var p2: Vector2 = parse_xz_point(raw_pts[i], pts_is_q)
@@ -363,12 +414,30 @@ static func build_retaining_wall_run(
 		var by: float = (float(raw_bases[i]) * METERS_PER_Q) if y_is_q else float(raw_bases[i])
 		if by > ty - 0.35:
 			by = ty - 0.35
+		if i > 0:
+			pre_total_len_m += pts[i - 1].distance_to(p2)
 		pts.append(p2)
 		tops.append(ty)
 		bases.append(by)
 		max_wall_h = maxf(max_wall_h, ty - by)
 		avg_y += ty
 	avg_y /= float(maxi(pts.size(), 1))
+
+	# WP-060-P: Delegate long retaining walls / multi-bay terrace walls (> 18.0 m, tall enough for
+	# monumental vaulted arches) cleanly to SeedArcadeBuilder to eliminate flat grey terrace slabs!
+	var disable_arcade: bool = bool(detail_dict.get("disable_arcade_delegation", run_dict.get("disable_arcade_delegation", false)))
+	var force_arcade: bool = bool(detail_dict.get("force_arcade", run_dict.get("force_arcade", false)))
+	var should_delegate_arcade: bool = (not disable_arcade) and (
+		force_arcade
+		or (pre_total_len_m > ARCADE_DELEGATION_MIN_LENGTH_M and max_wall_h >= ARCADE_DELEGATION_MIN_HEIGHT_M)
+	)
+	if should_delegate_arcade:
+		var synth_spec: Dictionary = _synthesize_arcade_spec_from_retaining_run(
+			run_id, run_dict, detail_dict, pts, tops, bases, thickness_m, max_wall_h, pre_total_len_m, owner_id
+		)
+		var delegated_long: Node3D = _build_delegated_arcade_retaining_node(synth_spec, run_dict, detail_dict)
+		if delegated_long != null:
+			return delegated_long
 
 	var root := Node3D.new()
 	root.name = sanitize_node_name("RetainingWall_%s" % run_id)
@@ -2737,3 +2806,121 @@ static func _nearest_polyline_vertex(pts: Array[Vector2], target: Vector2) -> in
 			best_d = d
 			best_i = i
 	return best_i
+
+
+# ============================================================================
+# WP-060-P Retaining Wall -> SeedArcadeBuilder Delegation Helpers
+# ============================================================================
+
+static func _synthesize_arcade_spec_from_retaining_run(
+	run_id: String,
+	run_dict: Dictionary,
+	detail_dict: Dictionary,
+	pts: Array[Vector2],
+	tops: PackedFloat32Array,
+	bases: PackedFloat32Array,
+	thickness_m: float,
+	max_wall_h: float,
+	total_len_m: float,
+	owner_id: int
+) -> Dictionary:
+	var min_base_y: float = INF
+	var max_top_y: float = -INF
+	for i: int in range(pts.size()):
+		min_base_y = minf(min_base_y, bases[i])
+		max_top_y = maxf(max_top_y, tops[i])
+	if is_inf(min_base_y):
+		min_base_y = 0.0
+	if is_inf(max_top_y):
+		max_top_y = min_base_y + maxf(max_wall_h, 4.0)
+
+	var eff_h: float = maxf(max_top_y - min_base_y, 3.5)
+	var tier_count: int = 3 if eff_h >= 24.0 else (2 if eff_h >= 14.0 else 1)
+	var arch_span_m: float = 9.0 if total_len_m >= 40.0 else (8.0 if total_len_m >= 24.0 else 7.0)
+	var recess_depth_m: float = 1.10 if eff_h >= 18.0 else 0.95
+	var eff_thick_m: float = maxf(thickness_m, SeedArcadeBuilder.ARCADE_MIN_WALL_THICKNESS_M)
+	var outward_sign: float = float(run_dict.get("outward_normal_sign", detail_dict.get("outward_normal_sign", 1.0)))
+	outward_sign = -1.0 if outward_sign < 0.0 else 1.0
+
+	# Shift outer facade polyline forward by +0.5 * eff_thick_m along outward normal so the
+	# vaulted arcade core stays symmetrically centered on the legacy retaining wall spine!
+	var poly_centered: Array = []
+	for i: int in range(pts.size()):
+		var tang: Vector2 = _polyline_tangent_at(pts, i)
+		var out_n := Vector2(-tang.y * outward_sign, tang.x * outward_sign)
+		var shifted: Vector2 = pts[i] + out_n * (eff_thick_m * 0.5)
+		poly_centered.append([shifted.x, shifted.y])
+
+	var spec: Dictionary = {
+		"id": run_id,
+		"source_wall_id": run_id,
+		"district_id": str(detail_dict.get("district_id", run_dict.get("district_id", "retaining_upgrade"))),
+		"material_palette": str(detail_dict.get("material_palette", run_dict.get("material_palette", "aldermere_warm_limestone"))),
+		"polyline_xz": poly_centered,
+		"base_elevation_m": min_base_y,
+		"top_elevation_m": max_top_y,
+		"max_blank_run_m": SeedArcadeBuilder.ARCADE_MAX_BLANK_WALL_RUN_M,
+		"arch_span_m": arch_span_m,
+		"recess_depth_m": recess_depth_m,
+		"tier_count": tier_count,
+		"buttress_spacing_m": arch_span_m,
+		"wall_thickness_m": eff_thick_m,
+		"outward_normal_sign": outward_sign,
+		"owner_id": owner_id,
+	}
+
+	for opt_k: String in [
+		"openings",
+		"passable_arch_ids",
+		"passableArchIds",
+		"arch_profile",
+		"archStyle",
+		"retaining_contact_y",
+		"retaining_contact_y_q",
+		"natural_rock_contact_y",
+		"rock_outcrop_exclusions",
+	]:
+		if run_dict.has(opt_k):
+			spec[opt_k] = run_dict[opt_k]
+		elif detail_dict.has(opt_k):
+			spec[opt_k] = detail_dict[opt_k]
+
+	return spec
+
+
+static func _build_delegated_arcade_retaining_node(
+	arcade_spec: Dictionary,
+	run_dict: Dictionary,
+	detail_dict: Dictionary
+) -> Node3D:
+	var materials: Dictionary = {}
+	if detail_dict.get("materials", null) is Dictionary:
+		materials = detail_dict["materials"] as Dictionary
+	elif run_dict.get("materials", null) is Dictionary:
+		materials = run_dict["materials"] as Dictionary
+
+	var built: Dictionary = SeedArcadeBuilder.build_arcade_run(arcade_spec, materials)
+	var node: Node3D = built.get("node", null) as Node3D
+	if node == null:
+		return null
+
+	var run_id: String = str(run_dict.get("id", arcade_spec.get("id", "rw_arcade")))
+	var category: String = str(detail_dict.get("category", "vaulted_arcade")).to_lower()
+	var module_hint: String = str(detail_dict.get("module_hint", "mc13_colossal_blind_arcade_retaining_wall"))
+	var owner_id: int = int(run_dict.get("owner_id", arcade_spec.get("owner_id", 0)))
+
+	node.set_meta("relief_category", "retaining")
+	node.set_meta("retaining_category", category)
+	node.set_meta("run_id", run_id)
+	node.set_meta("owner_id", owner_id)
+	node.set_meta("module_hint", module_hint)
+	node.set_meta("arcade_articulated", true)
+	node.set_meta("is_vaulted_arcade", true)
+
+	var st: Dictionary = (built.get("stats", {}) as Dictionary).duplicate(true)
+	st["run_id"] = run_id
+	st["category"] = category
+	st["delegated_to_arcade_builder"] = true
+	st["weep_hole_count"] = maxi(int(st.get("scupper_count", 0)), 1)
+	node.set_meta("stats", st)
+	return node

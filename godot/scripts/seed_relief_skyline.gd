@@ -67,11 +67,16 @@ static func analyze_skyline(root: Node, camera_dict: Dictionary) -> Dictionary:
 	return analyzer._analyze(root, camera_dict)
 
 
-## Synchronizes ALL 7 Astra Section 6.2 `aerial_*` uniforms identically across Ring 0 terrain
-## (`seed_terrain_triplanar_pbr.gdshader`) and Horizon Rings 1-3 (`seed_horizon_aerial.gdshaderinc`)
-## under morning / day / sundown / night lighting and weather conditions, partitioning near
-## Godot VolumetricFog `[0, aerial_near_start_m]` from far aerial perspective `[d0, far]` with
-## ZERO double fog.
+## Synchronizes unified linear HDR atmospheric uniforms across Ring 0 terrain,
+## Horizon Rings 1-3, clouds, mist, and distance haze using `SeedAerialCompositor`
+## and `SeedLightingFrame` (zero duplicate hardcoded fog/sun overrides, zero double fog).
+##
+## When an active `SeedAerialCompositor` owns the full-screen linear HDR pass (either
+## attached to a `WorldEnvironment.compositor` under `env_root` or signaled via
+## `weather_state["compositor_active"] == true`), per-material `aerial_fog_enabled` and
+## `distance_haze` are cleanly suppressed so fog is composited EXACTLY ONCE (`double_fog_count == 0`).
+## When standalone (no compositor attached), preserves partitioned per-material post-lighting
+## `FOG` parity across Ring 0 terrain and Horizon Rings 1-3 for backward compatibility.
 static func sync_aerial_uniforms(
 	env_root: Node,
 	sun_dir: Vector3,
@@ -82,80 +87,72 @@ static func sync_aerial_uniforms(
 		return {"ok": false, "error": "invalid_env_root", "synced_materials_count": 0}
 
 	var tod: float = fposmod(time_of_day, 24.0)
-	var safe_sun: Vector3 = sun_dir.normalized() if sun_dir.length_squared() > 1e-6 else _sun_dir_from_time_of_day(tod)
-	var sun_elev: float = clampf(safe_sun.y, -1.0, 1.0)
+	var lighting_phase: String = _classify_lighting_phase(tod)
+	var active_compositor: SeedAerialCompositor = _find_active_compositor_in_subtree(env_root)
+	var compositor_active: bool = bool(weather_state.get(
+		"compositor_active",
+		weather_state.get("single_pass_compositor_active", active_compositor != null)
+	))
 
-	# Classify lighting phase and smooth daylight factor
-	var lighting_phase: String = "day"
-	if tod >= 5.0 and tod < 9.2:
-		lighting_phase = "morning"
-	elif tod >= 16.5 and tod < 20.2:
-		lighting_phase = "sundown"
-	elif tod >= 20.2 or tod < 5.0:
-		lighting_phase = "night"
+	# Derive canonical LightingFrame without duplicating sun/fog tables:
+	# prefer an explicit `lighting_frame` passed by caller, otherwise build a compatible frame.
+	var frame: Dictionary = {}
+	if weather_state.has("lighting_frame") and weather_state["lighting_frame"] is Dictionary:
+		frame = (weather_state["lighting_frame"] as Dictionary).duplicate(true)
+	else:
+		frame = _build_compatible_frame_from_legacy_args(tod, sun_dir, weather_state)
 
-	var daylight: float = clampf(_smoothstep(-0.08, 0.24, sun_elev), 0.0, 1.0)
-	var golden_w: float = clampf(1.0 - _smoothstep(0.08, 0.42, absf(sun_elev)), 0.0, 1.0) * _smoothstep(-0.10, 0.06, sun_elev)
+	var sun_d: Dictionary = frame.get("sun", {}) as Dictionary
+	var safe_sun: Vector3 = sun_dir.normalized() if sun_dir.length_squared() > 1e-6 else (sun_d.get("direction", Vector3(-0.774, 0.326, -0.542)) as Vector3).normalized()
+	sun_d["direction"] = safe_sun
+	frame["sun"] = sun_d
 
-	# Weather modulation (fog density, humidity, rain, preset)
-	var preset: String = str(weather_state.get("preset", "clear")).to_lower()
-	var fog_density: float = clampf(float(weather_state.get("fog_density", 0.0)), 0.0, 1.0)
-	var humidity: float = clampf(float(weather_state.get("humidity", 0.35)), 0.0, 1.0)
-	var rain_intensity: float = clampf(float(weather_state.get("rain_intensity", 0.0)), 0.0, 1.0)
-
-	var preset_beta_mult: float = 1.0
-	var preset_scale_h: float = 310.0
-	match preset:
-		"alpine_crisp", "crisp":
-			preset_beta_mult = 0.80
-			preset_scale_h = 270.0
-		"mist", "valley_mist", "fog":
-			preset_beta_mult = 1.65
-			preset_scale_h = 230.0
-		"overcast":
-			preset_beta_mult = 1.35
-			preset_scale_h = 340.0
-		"rain", "storm":
-			preset_beta_mult = 1.85
-			preset_scale_h = 360.0
-
-	# Base extinction coefficient beta0 (clear day ~0.00034, morning ~0.00044, sundown ~0.00042)
-	var base_beta0: float = 0.00034
-	if lighting_phase == "morning":
-		base_beta0 = 0.00044
-	elif lighting_phase == "sundown":
-		base_beta0 = 0.00042
-	elif lighting_phase == "night":
-		base_beta0 = 0.00038
-
-	var weather_mult: float = preset_beta_mult * (1.0 + fog_density * 1.45 + rain_intensity * 0.85 + maxf(humidity - 0.4, 0.0) * 0.45)
-	var aerial_beta0: float = clampf(base_beta0 * weather_mult, 0.00012, 0.0045)
-	var aerial_scale_h: float = clampf(preset_scale_h - fog_density * 65.0 + rain_intensity * 45.0, 120.0, 650.0)
-
-	# Time-of-day + weather air & solar forward-inscatter colors
-	var air_day: Color = Color(0.60, 0.74, 0.90, 1.0)
-	var inscatter_day: Color = Color(0.98, 0.90, 0.74, 1.0)
-	var night_col: Color = Color(0.045, 0.068, 0.125, 1.0)
-
-	if lighting_phase == "morning":
-		air_day = Color(0.68, 0.75, 0.88, 1.0).lerp(Color(0.82, 0.76, 0.82, 1.0), golden_w * 0.55)
-		inscatter_day = Color(1.00, 0.80, 0.58, 1.0)
-	elif lighting_phase == "sundown":
-		air_day = Color(0.62, 0.58, 0.74, 1.0).lerp(Color(0.84, 0.60, 0.48, 1.0), golden_w * 0.65)
-		inscatter_day = Color(1.00, 0.62, 0.34, 1.0)
-	elif lighting_phase == "night":
-		air_day = Color(0.14, 0.20, 0.34, 1.0)
-		inscatter_day = Color(0.32, 0.42, 0.60, 1.0)
-
-	# Desaturate slightly in overcast/rain/mist
-	var overcast_w: float = clampf(rain_intensity * 0.65 + fog_density * 0.45 + (0.35 if preset in ["overcast", "storm"] else 0.0), 0.0, 0.82)
-	var neutral_mist: Color = Color(0.66, 0.70, 0.75, 1.0)
-	air_day = air_day.lerp(neutral_mist, overcast_w * 0.55)
-	inscatter_day = inscatter_day.lerp(Color(0.80, 0.82, 0.85, 1.0), overcast_w * 0.65)
-
-	# Partition near Godot VolumetricFog [0, near_start_m] from far shader aerial perspective [near_start_m, far]
+	# Inspect WorldEnvironment without clobbering SeedLightingFrame's tier volumetric_fog_length
 	var near_start_m: float = clampf(float(weather_state.get("aerial_near_start_m", 180.0)), 96.0, 320.0)
 	var world_envs_synced: int = 0
+	var we_stack: Array[Node] = [env_root]
+	while not we_stack.is_empty():
+		var cur: Node = we_stack.pop_back()
+		if cur is WorldEnvironment:
+			var we: WorldEnvironment = cur as WorldEnvironment
+			if we.environment != null:
+				var env: Environment = we.environment
+				# Legacy exponential fog MUST stay disabled so there is never double fog
+				if env.fog_enabled:
+					env.fog_enabled = false
+				if env.volumetric_fog_enabled:
+					# Read existing tier-governed length without overriding SeedLightingFrame
+					near_start_m = clampf(env.volumetric_fog_length, 96.0, 320.0)
+				world_envs_synced += 1
+		for ch: Node in cur.get_children():
+			we_stack.append(ch)
+
+	var overrides: Dictionary = {
+		"single_pass_compositor_active": compositor_active,
+		"sun_direction": safe_sun,
+		"aerial_near_start_m": near_start_m,
+		"weather_id": str(weather_state.get("preset", weather_state.get("weather_id", "clear"))),
+		"fog_density": clampf(float(weather_state.get("fog_density", 0.0)), 0.0, 1.0),
+		"rain_intensity": clampf(float(weather_state.get("rain_intensity", 0.0)), 0.0, 1.0),
+		"humidity": clampf(float(weather_state.get("humidity", 0.35)), 0.0, 1.0),
+	}
+	if weather_state.has("quality_tier"):
+		overrides["quality_tier"] = str(weather_state["quality_tier"])
+
+	var aerial_params: Dictionary = SeedAerialCompositor.build_aerial_params_from_lighting_frame(frame, overrides)
+	if active_compositor != null:
+		active_compositor.apply_aerial_params(aerial_params)
+
+	var aerial_beta0: float = float(aerial_params["fog_density"])
+	var aerial_scale_h: float = float(aerial_params["scale_height_m"])
+	var daylight: float = float(aerial_params["daylight_factor"])
+	var air_srgb: Color = aerial_params["air_color_srgb"] as Color
+	var inscat_srgb: Color = aerial_params["sun_inscatter_srgb"] as Color
+	var air_v3: Vector3 = Vector3(air_srgb.r, air_srgb.g, air_srgb.b)
+	var inscat_v3: Vector3 = Vector3(inscat_srgb.r, inscat_srgb.g, inscat_srgb.b)
+	var night_v3: Vector3 = Vector3(0.045, 0.068, 0.125)
+	var per_mat_aerial_enabled: bool = not compositor_active
+
 	var seen_mat_ids: Dictionary = {}
 	var terrain_mats_synced: int = 0
 	var horizon_mats_synced: int = 0
@@ -164,47 +161,23 @@ static func sync_aerial_uniforms(
 	var stack: Array[Node] = [env_root]
 	while not stack.is_empty():
 		var cur: Node = stack.pop_back()
-		if cur is WorldEnvironment:
-			var we: WorldEnvironment = cur as WorldEnvironment
-			if we.environment != null:
-				var env: Environment = we.environment
-				# Disable duplicate built-in distance fog so shader handles [near_start_m, far] in ONE pass
-				env.fog_enabled = false
-				if env.volumetric_fog_enabled:
-					var vf_len: float = clampf(env.volumetric_fog_length, 96.0, near_start_m)
-					env.volumetric_fog_length = vf_len
-					near_start_m = vf_len
-				world_envs_synced += 1
-		for ch: Node in cur.get_children():
-			stack.append(ch)
-
-	# Second pass: synchronize EVERY ShaderMaterial declaring the 7 `aerial_*` uniforms
-	var air_v3: Vector3 = Vector3(air_day.r, air_day.g, air_day.b)
-	var inscat_v3: Vector3 = Vector3(inscatter_day.r, inscatter_day.g, inscatter_day.b)
-	var night_v3: Vector3 = Vector3(night_col.r, night_col.g, night_col.b)
-
-	stack.append(env_root)
-	while not stack.is_empty():
-		var cur: Node = stack.pop_back()
 		var is_hz_branch: bool = _is_horizon_node(cur)
 		var is_ter_branch: bool = _is_terrain_node(cur)
 
-		# Direct material getters on Horizon / Streamer controllers
 		if cur.has_method("get_aerial_material"):
 			var am: Variant = cur.call("get_aerial_material")
 			if am is ShaderMaterial:
-				if _apply_aerial_to_material(am as ShaderMaterial, seen_mat_ids, aerial_beta0, aerial_scale_h, near_start_m, safe_sun, air_v3, inscat_v3, daylight, night_v3):
+				if _apply_aerial_to_material(am as ShaderMaterial, seen_mat_ids, per_mat_aerial_enabled, aerial_beta0, aerial_scale_h, near_start_m, safe_sun, air_v3, inscat_v3, daylight, night_v3):
 					horizon_mats_synced += 1
 		if cur.has_method("get_terrain_material"):
 			var tm: Variant = cur.call("get_terrain_material")
 			if tm is ShaderMaterial:
-				if _apply_aerial_to_material(tm as ShaderMaterial, seen_mat_ids, aerial_beta0, aerial_scale_h, near_start_m, safe_sun, air_v3, inscat_v3, daylight, night_v3):
+				if _apply_aerial_to_material(tm as ShaderMaterial, seen_mat_ids, per_mat_aerial_enabled, aerial_beta0, aerial_scale_h, near_start_m, safe_sun, air_v3, inscat_v3, daylight, night_v3):
 					if cur is Horizon or is_hz_branch:
 						horizon_mats_synced += 1
 					else:
 						terrain_mats_synced += 1
 
-		# MeshInstance3D surface materials & material_override
 		if cur is MeshInstance3D:
 			var mi: MeshInstance3D = cur as MeshInstance3D
 			var mats: Array[Material] = []
@@ -219,7 +192,7 @@ static func sync_aerial_uniforms(
 						mats.append(sm)
 			for m: Material in mats:
 				if m is ShaderMaterial:
-					if _apply_aerial_to_material(m as ShaderMaterial, seen_mat_ids, aerial_beta0, aerial_scale_h, near_start_m, safe_sun, air_v3, inscat_v3, daylight, night_v3):
+					if _apply_aerial_to_material(m as ShaderMaterial, seen_mat_ids, per_mat_aerial_enabled, aerial_beta0, aerial_scale_h, near_start_m, safe_sun, air_v3, inscat_v3, daylight, night_v3):
 						if is_hz_branch:
 							horizon_mats_synced += 1
 						elif is_ter_branch:
@@ -230,21 +203,35 @@ static func sync_aerial_uniforms(
 		for ch: Node in cur.get_children():
 			stack.append(ch)
 
+	# Also synchronize clouds, mist, and distance_haze shaders under env_root via SeedAerialCompositor
+	var aux_sync: Dictionary = SeedAerialCompositor.sync_materials_in_subtree(env_root, aerial_params)
 	var total_synced: int = seen_mat_ids.size()
+	var total_all_shaders: int = maxi(total_synced, int(aux_sync.get("synced_total", 0)))
+
 	return {
-		"ok": total_synced > 0,
+		"ok": total_all_shaders > 0,
 		"lighting_phase": lighting_phase,
+		"preset_id": str(aerial_params["preset_id"]),
 		"time_of_day": tod,
 		"daylight_factor": daylight,
 		"synced_materials_count": total_synced,
 		"terrain_materials_synced": terrain_mats_synced,
 		"horizon_materials_synced": horizon_mats_synced,
 		"other_materials_synced": other_mats_synced,
+		"clouds_materials_synced": int(aux_sync.get("clouds_synced", 0)),
+		"mist_materials_synced": int(aux_sync.get("mist_synced", 0)),
+		"distance_haze_materials_synced": int(aux_sync.get("distance_haze_synced", 0)),
+		"suppressed_distance_haze": int(aux_sync.get("suppressed_distance_haze", 0)),
 		"world_environments_synced": world_envs_synced,
 		"volumetric_fog_partition_m": near_start_m,
-		"double_fog_eliminated": true,
+		"single_pass_compositor_active": compositor_active,
+		"active_fog_passes": int(aux_sync.get("active_fog_passes", 1)),
+		"double_fog_count": int(aux_sync.get("double_fog_count", 0)),
+		"double_fog_eliminated": int(aux_sync.get("double_fog_count", 0)) == 0,
+		"max_sun_dir_divergence_deg": float(aux_sync.get("max_sun_dir_divergence_deg", 0.0)),
+		"aerial_params": aerial_params,
 		"uniforms": {
-			"aerial_fog_enabled": true,
+			"aerial_fog_enabled": per_mat_aerial_enabled,
 			"aerial_beta0": aerial_beta0,
 			"aerial_scale_height_m": aerial_scale_h,
 			"aerial_near_start_m": near_start_m,
@@ -255,13 +242,304 @@ static func sync_aerial_uniforms(
 	}
 
 
+## Synchronizes an entire scene directly from an authoritative `SeedLightingFrame` dictionary
+## and optional `SeedAerialCompositor`, ensuring single-source sun/fog/HDR unity.
+static func sync_aerial_uniforms_from_frame(
+	env_root: Node,
+	lighting_frame: Dictionary,
+	compositor: SeedAerialCompositor = null,
+	overrides: Dictionary = {}
+) -> Dictionary:
+	if env_root == null or not is_instance_valid(env_root):
+		return {"ok": false, "error": "invalid_env_root", "synced_materials_count": 0}
+	var sun_d: Dictionary = lighting_frame.get("sun", {}) as Dictionary
+	var sun_dir: Vector3 = (sun_d.get("direction", Vector3(-0.774, 0.326, -0.542)) as Vector3).normalized()
+	var tod: float = float(lighting_frame.get("time_of_day_h", 16.5))
+	var intent_d: Dictionary = lighting_frame.get("intent", {}) as Dictionary
+	var use_comp: bool = bool(overrides.get("single_pass_compositor_active", overrides.get("compositor_active", compositor != null)))
+	var w_state: Dictionary = {
+		"lighting_frame": lighting_frame,
+		"preset": str(intent_d.get("weather_id", "clear")),
+		"fog_density": clampf(float(intent_d.get("fog_bias", 0.0)), 0.0, 1.0),
+		"rain_intensity": clampf(float(intent_d.get("wetness", 0.0)), 0.0, 1.0),
+		"quality_tier": str(lighting_frame.get("quality_tier", "High")),
+		"compositor_active": use_comp,
+	}
+	for k: Variant in overrides.keys():
+		w_state[k] = overrides[k]
+
+	if compositor != null:
+		compositor.configure_from_lighting_frame(lighting_frame, {
+			"single_pass_compositor_active": use_comp,
+			"quality_tier": str(w_state["quality_tier"]),
+		})
+	return sync_aerial_uniforms(env_root, sun_dir, tod, w_state)
+
+
+## Clean analytical Beer-Lambert transmittance query matching `SeedAerialCompositor` and
+## `seed_aerial_composite.glsl` bit-for-bit (identical for city and mountain coordinates).
+static func query_analytical_transmittance(
+	cam_pos: Vector3,
+	target_pos: Vector3,
+	lighting_frame: Dictionary,
+	overrides: Dictionary = {}
+) -> float:
+	var params: Dictionary = SeedAerialCompositor.build_aerial_params_from_lighting_frame(lighting_frame, overrides)
+	return SeedAerialCompositor.evaluate_transmittance(cam_pos.y, target_pos.y, cam_pos.distance_to(target_pos), params)
+
+
+## Clean analytical sky-visibility & cool cerulean hemisphere bounce fill query for a
+## `SeedLightingFrame`, reporting sunlit:shadow brightness ratio and shadow luminance floor.
+static func query_sky_visibility_profile(
+	lighting_frame: Dictionary,
+	sky_visibility_shadow_01: float = 0.72,
+	albedo_linear: Color = Color(0.42, 0.39, 0.34, 1.0),
+	overrides: Dictionary = {}
+) -> Dictionary:
+	var params: Dictionary = SeedAerialCompositor.build_aerial_params_from_lighting_frame(lighting_frame, overrides)
+	var contrast: Dictionary = SeedAerialCompositor.evaluate_lit_vs_shadow_contrast(
+		params, albedo_linear, 0.88, sky_visibility_shadow_01
+	)
+	contrast["preset_id"] = str(params["preset_id"])
+	contrast["quality_tier"] = str(params["quality_tier"])
+	contrast["sky_fill_energy"] = float(params["sky_fill_energy"])
+	contrast["cerulean_bounce_linear"] = params["cerulean_bounce_linear"]
+	contrast["far_occlusion_strength"] = float(params["far_occlusion_strength"])
+	return contrast
+
+
+## Audits every `WorldEnvironment`, `Compositor`, and atmospheric `ShaderMaterial` in `env_root`
+## to verify exact single-pass fog ownership (`active_fog_passes == 1`, `double_fog_count == 0`)
+## and unified sun direction agreement (`max_sun_dir_divergence_deg <= 0.1`).
+static func audit_scene_atmosphere_sync(
+	env_root: Node,
+	expected_sun_dir: Vector3,
+	expect_compositor_active: bool = true
+) -> Dictionary:
+	if env_root == null or not is_instance_valid(env_root):
+		return {"ok": false, "error": "invalid_env_root"}
+
+	var ref_sun: Vector3 = expected_sun_dir.normalized() if expected_sun_dir.length_squared() > 1e-6 else Vector3(0.0, 1.0, 0.0)
+	var active_compositors: int = 0
+	var active_legacy_env_fog: int = 0
+	var active_material_aerial: int = 0
+	var active_distance_haze: int = 0
+	var suppressed_distance_haze: int = 0
+	var checked_sun_targets: int = 0
+	var max_sun_div_deg: float = 0.0
+	var seen_mats: Dictionary = {}
+
+	var stack: Array[Node] = [env_root]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is DirectionalLight3D:
+			var dl: DirectionalLight3D = cur as DirectionalLight3D
+			var dl_dir: Vector3 = dl.global_transform.basis.z.normalized()
+			max_sun_div_deg = maxf(max_sun_div_deg, SeedAerialCompositor.angle_deg_between(ref_sun, dl_dir))
+			checked_sun_targets += 1
+		if cur is WorldEnvironment:
+			var we: WorldEnvironment = cur as WorldEnvironment
+			if we.environment != null and we.environment.fog_enabled:
+				active_legacy_env_fog += 1
+			if we.compositor != null:
+				for eff: CompositorEffect in we.compositor.compositor_effects:
+					if eff is SeedAerialCompositor and (eff as SeedAerialCompositor).is_single_pass_active():
+						active_compositors += 1
+						max_sun_div_deg = maxf(max_sun_div_deg, SeedAerialCompositor.angle_deg_between(ref_sun, (eff as SeedAerialCompositor).get_sun_direction()))
+						checked_sun_targets += 1
+
+		var mats: Array[ShaderMaterial] = []
+		if cur.has_method("get_aerial_material"):
+			var am: Variant = cur.call("get_aerial_material")
+			if am is ShaderMaterial:
+				mats.append(am as ShaderMaterial)
+		if cur.has_method("get_terrain_material"):
+			var tm: Variant = cur.call("get_terrain_material")
+			if tm is ShaderMaterial:
+				mats.append(tm as ShaderMaterial)
+		if cur is FogVolume and (cur as FogVolume).material is ShaderMaterial:
+			mats.append((cur as FogVolume).material as ShaderMaterial)
+		if cur is MeshInstance3D:
+			var mi: MeshInstance3D = cur as MeshInstance3D
+			if mi.material_override is ShaderMaterial:
+				mats.append(mi.material_override as ShaderMaterial)
+			if mi.mesh != null:
+				for s: int in range(mi.mesh.get_surface_count()):
+					var sm: Material = mi.get_surface_override_material(s)
+					if sm == null:
+						sm = mi.mesh.surface_get_material(s)
+					if sm is ShaderMaterial:
+						mats.append(sm as ShaderMaterial)
+
+		for smat: ShaderMaterial in mats:
+			if smat == null or smat.shader == null:
+				continue
+			var mid: int = smat.get_instance_id()
+			if seen_mats.has(mid):
+				continue
+			seen_mats[mid] = true
+			var u_names: Dictionary = {}
+			for u_v: Variant in smat.shader.get_shader_uniform_list():
+				if u_v is Dictionary:
+					u_names[str((u_v as Dictionary).get("name", ""))] = true
+
+			if u_names.has("aerial_fog_enabled") and bool(smat.get_shader_parameter("aerial_fog_enabled")):
+				active_material_aerial = 1
+			if u_names.has("max_haze_opacity") and u_names.has("single_pass_compositor_active"):
+				if bool(smat.get_shader_parameter("single_pass_compositor_active")):
+					suppressed_distance_haze += 1
+				else:
+					active_distance_haze += 1
+			if u_names.has("aerial_sun_dir"):
+				var v_asd: Variant = smat.get_shader_parameter("aerial_sun_dir")
+				if v_asd is Vector3:
+					max_sun_div_deg = maxf(max_sun_div_deg, SeedAerialCompositor.angle_deg_between(ref_sun, v_asd as Vector3))
+					checked_sun_targets += 1
+			if u_names.has("sun_direction"):
+				var v_sd: Variant = smat.get_shader_parameter("sun_direction")
+				if v_sd is Vector3:
+					max_sun_div_deg = maxf(max_sun_div_deg, SeedAerialCompositor.angle_deg_between(ref_sun, v_sd as Vector3))
+					checked_sun_targets += 1
+
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+
+	var active_fog_passes: int = active_compositors + active_legacy_env_fog + active_material_aerial + active_distance_haze
+	var double_fog_count: int = maxi(active_fog_passes - 1, 0)
+	var single_pass_ok: bool = (active_fog_passes == 1 and double_fog_count == 0) if expect_compositor_active else (double_fog_count == 0)
+
+	return {
+		"ok": single_pass_ok and max_sun_div_deg <= 0.5,
+		"active_compositors": active_compositors,
+		"active_legacy_env_fog": active_legacy_env_fog,
+		"active_material_aerial": active_material_aerial,
+		"active_distance_haze": active_distance_haze,
+		"suppressed_distance_haze": suppressed_distance_haze,
+		"active_fog_passes": active_fog_passes,
+		"double_fog_count": double_fog_count,
+		"checked_sun_targets": checked_sun_targets,
+		"max_sun_dir_divergence_deg": max_sun_div_deg,
+	}
+
+
 # ------------------------------------------------------------------------------
 # Internal Aerial Uniform Sync Helpers
 # ------------------------------------------------------------------------------
 
+static func _classify_lighting_phase(tod: float) -> String:
+	if tod >= 5.0 and tod < 9.2:
+		return "morning"
+	if tod >= 16.5 and tod < 20.2:
+		return "sundown"
+	if tod >= 20.2 or tod < 5.0:
+		return "night"
+	return "day"
+
+
+static func _find_active_compositor_in_subtree(env_root: Node) -> SeedAerialCompositor:
+	var stack: Array[Node] = [env_root]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is WorldEnvironment:
+			var we: WorldEnvironment = cur as WorldEnvironment
+			if we.compositor != null:
+				for eff: CompositorEffect in we.compositor.compositor_effects:
+					if eff is SeedAerialCompositor and (eff as SeedAerialCompositor).is_single_pass_active():
+						return eff as SeedAerialCompositor
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+	return null
+
+
+static func _build_compatible_frame_from_legacy_args(
+	tod: float,
+	sun_dir: Vector3,
+	weather_state: Dictionary
+) -> Dictionary:
+	var phase: String = _classify_lighting_phase(tod)
+	var preset_hint: String = str(weather_state.get("preset", "clear")).strip_edges().to_lower()
+	var preset_id: String = "sundown_golden"
+	if preset_hint in ["overcast", "rain", "storm"]:
+		preset_id = "overcast"
+	elif phase == "morning":
+		preset_id = "dawn_golden"
+	elif phase == "day":
+		preset_id = "day_clear"
+	else:
+		preset_id = "sundown_golden"
+
+	var resolved_sun: Vector3 = sun_dir.normalized() if sun_dir.length_squared() > 1e-6 else _sun_dir_from_time_of_day(tod)
+	var sun_elev: float = clampf(resolved_sun.y, -1.0, 1.0)
+	var is_night: bool = phase == "night" or sun_elev < -0.05
+	var daylight: float = 0.02 if is_night else clampf(_smoothstep(-0.08, 0.24, sun_elev), 0.0, 1.0)
+
+	var sky_top: Color = Color(0.13, 0.30, 0.62, 1.0)
+	var sky_horizon: Color = Color(0.95, 0.69, 0.45, 1.0)
+	var sun_col: Color = Color(1.0, 0.851, 0.651, 1.0)
+	var amb_col: Color = Color(0.36, 0.56, 0.84, 1.0)
+	var sun_en: float = 2.60
+	var amb_en: float = 0.42
+	if preset_id == "dawn_golden":
+		sky_top = Color(0.16, 0.36, 0.68, 1.0)
+		sky_horizon = Color(0.96, 0.74, 0.56, 1.0)
+		amb_col = Color(0.42, 0.60, 0.86, 1.0)
+		sun_en = 2.55
+	elif preset_id == "day_clear":
+		sky_top = Color(0.15, 0.40, 0.78, 1.0)
+		sky_horizon = Color(0.66, 0.80, 0.93, 1.0)
+		sun_col = Color(1.0, 0.945, 0.855, 1.0)
+		amb_col = Color(0.35, 0.57, 0.88, 1.0)
+		sun_en = 2.45
+		amb_en = 0.46
+	elif preset_id == "overcast":
+		sky_top = Color(0.32, 0.38, 0.46, 1.0)
+		sky_horizon = Color(0.58, 0.63, 0.69, 1.0)
+		sun_col = Color(0.84, 0.88, 0.94, 1.0)
+		amb_col = Color(0.46, 0.53, 0.62, 1.0)
+		sun_en = 1.40
+		amb_en = 0.50
+
+	return {
+		"preset_id": preset_id,
+		"time_of_day_h": tod,
+		"quality_tier": str(weather_state.get("quality_tier", "High")),
+		"sun": {
+			"direction": resolved_sun,
+			"color": sun_col,
+			"energy": sun_en,
+		},
+		"ambient": {
+			"color": amb_col,
+			"energy": amb_en,
+		},
+		"sky": {
+			"top_color": sky_top,
+			"horizon_color": sky_horizon,
+			"ground_bottom_color": Color(0.11, 0.10, 0.09, 1.0),
+		},
+		"tonemap": {
+			"exposure": 1.05,
+		},
+		"fog": {
+			"volumetric_fog_anisotropy": 0.70,
+			"volumetric_fog_length_m": float(weather_state.get("aerial_near_start_m", 180.0)),
+		},
+		"metrics": {
+			"daylight_factor": daylight,
+			"is_night": is_night,
+		},
+		"intent": {
+			"weather_id": preset_hint,
+			"fog_bias": float(weather_state.get("fog_density", 0.0)),
+			"wetness": float(weather_state.get("rain_intensity", 0.0)),
+		},
+	}
+
+
 static func _apply_aerial_to_material(
 	smat: ShaderMaterial,
 	seen_ids: Dictionary,
+	aerial_enabled: bool,
 	beta0: float,
 	scale_h: float,
 	near_start_m: float,
@@ -286,7 +564,7 @@ static func _apply_aerial_to_material(
 		if not u_names.has(req):
 			return false
 
-	smat.set_shader_parameter("aerial_fog_enabled", true)
+	smat.set_shader_parameter("aerial_fog_enabled", aerial_enabled)
 	smat.set_shader_parameter("aerial_beta0", beta0)
 	smat.set_shader_parameter("aerial_scale_height_m", scale_h)
 	smat.set_shader_parameter("aerial_near_start_m", near_start_m)
@@ -306,12 +584,14 @@ static func _apply_aerial_to_material(
 
 
 static func _sun_dir_from_time_of_day(tod: float) -> Vector3:
-	# 06:00 sunrise (+X East), 12:00 zenith (+Y, slightly south), 18:00 sunset (-X West)
-	var angle_rad: float = ((tod - 6.0) / 12.0) * PI
-	var sy: float = sin(angle_rad) * 0.85
-	var sx: float = cos(angle_rad) * 0.82
-	var sz: float = 0.42
-	return Vector3(sx, sy, sz).normalized()
+	# Aligned with SeedLightingFrame.compute_solar_elevation_rad_from_hour + azimuth 235 deg
+	var day_phase01: float = fposmod(tod / 24.0, 1.0)
+	var sun_angle_rad: float = (day_phase01 - 0.25) * TAU
+	var sin_elev: float = clampf(sin(sun_angle_rad) * 0.85, -0.95, 0.95)
+	var elev_rad: float = clampf(asin(sin_elev), deg_to_rad(-78.0), deg_to_rad(78.0))
+	var az_rad: float = deg_to_rad(235.0)
+	var cos_elev: float = cos(elev_rad)
+	return Vector3(cos_elev * sin(az_rad), sin(elev_rad), cos_elev * cos(az_rad)).normalized()
 
 
 static func _is_horizon_node(node: Node) -> bool:

@@ -1,13 +1,14 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
 
-// Wind-advected volumetric cloud deck for Chronicles of the Cinder Crown (Wave 213A).
+// Wind-advected volumetric cloud deck for Chronicles of the Cinder Crown (Wave 213A + WP-060-R).
 // Quality-tier raymarch step budget: Low=4, Medium=8, High=16, Ultra=24.
+// Synchronized single-source sun direction and linear HDR sky-bounce radiance.
 
 uniform float cloud_cover : hint_range(0.0, 1.0) = 0.45;
 uniform vec2 wind_offset = vec2(0.0, 0.0);
 uniform vec3 wind_direction = vec3(1.0, 0.0, 0.0);
-uniform vec3 sun_direction = vec3(0.35, 0.80, 0.48);
+uniform vec3 sun_direction = vec3(-0.774, 0.326, -0.542);
 uniform vec4 sun_color : source_color = vec4(1.0, 0.95, 0.86, 1.0);
 uniform vec4 cloud_lit_color : source_color = vec4(0.96, 0.97, 0.99, 1.0);
 uniform vec4 cloud_shadow_color : source_color = vec4(0.32, 0.38, 0.48, 1.0);
@@ -17,6 +18,14 @@ uniform float time_sec = 0.0;
 uniform int cloud_steps : hint_range(4, 24) = 16;
 uniform int shadow_quality : hint_range(0, 3) = 2;
 uniform float scattering_anisotropy : hint_range(0.0, 0.95) = 0.65;
+
+// WP-060-R linear HDR & single-pass compositor synchronization uniforms
+uniform bool single_pass_compositor_active = false;
+uniform vec4 sky_zenith_color : source_color = vec4(0.13, 0.30, 0.62, 1.0);
+uniform vec4 sky_horizon_color : source_color = vec4(0.95, 0.69, 0.45, 1.0);
+uniform float sun_energy : hint_range(0.0, 8.0) = 1.0;
+uniform float ambient_sky_fill : hint_range(0.0, 2.0) = 0.42;
+uniform float exposure_scale : hint_range(0.1, 4.0) = 1.0;
 
 varying vec3 v_world_pos;
 
@@ -72,7 +81,7 @@ void vertex() {
 
 void fragment() {
 	vec3 view_dir = normalize(v_world_pos - CAMERA_POSITION_WORLD);
-	vec3 sun_dir = normalize(sun_direction);
+	vec3 sun_dir = (length(sun_direction) > 1e-4) ? normalize(sun_direction) : vec3(0.0, 1.0, 0.0);
 
 	float horizon_fade = smoothstep(0.02, 0.22, view_dir.y);
 	vec2 projected_xz = view_dir.xz / max(view_dir.y, 0.14);
@@ -118,9 +127,21 @@ void fragment() {
 	}
 
 	float cloud_alpha = (1.0 - transmittance) * horizon_fade;
-	vec3 lit_tint = mix(cloud_lit_color.rgb, cloud_lit_color.rgb * 0.52, rain_darkening) * sun_color.rgb;
-	vec3 shadow_tint = mix(cloud_shadow_color.rgb, cloud_shadow_color.rgb * 0.55, rain_darkening);
+	float sun_rad_scale = clamp(mix(1.0, sun_energy * 0.48, single_pass_compositor_active ? 1.0 : 0.0), 0.35, 2.4);
+	vec3 lit_tint = mix(cloud_lit_color.rgb, cloud_lit_color.rgb * 0.52, rain_darkening) * sun_color.rgb * sun_rad_scale;
+	vec3 sky_bounce = mix(sky_horizon_color.rgb, sky_zenith_color.rgb, 0.45) * clamp(ambient_sky_fill, 0.12, 1.5);
+	vec3 shadow_base = mix(cloud_shadow_color.rgb, cloud_shadow_color.rgb * 0.55, rain_darkening);
+	vec3 shadow_tint = single_pass_compositor_active ? mix(shadow_base, sky_bounce, 0.58) : shadow_base;
 	vec3 final_col = mix(shadow_tint, lit_tint, clamp(scattered_light * 1.4, 0.0, 1.0));
+
+	// Smooth linear HDR horizon atmosphere convergence when unified compositor is active
+	// (clouds do not write scene depth, so they blend once cleanly with horizon radiance)
+	if (single_pass_compositor_active) {
+		float dist_horizon_blend = 1.0 - smoothstep(0.04, 0.30, view_dir.y);
+		vec3 horizon_rad = mix(sky_horizon_color.rgb, sun_color.rgb, clamp(max(cos_sun, 0.0) * 0.35, 0.0, 0.45));
+		final_col = mix(final_col, horizon_rad, dist_horizon_blend * 0.55);
+		final_col *= clamp(exposure_scale, 0.5, 2.0);
+	}
 
 	// Secondary rainbow arc near ~51 deg around anti-solar vector when active
 	if (secondary_rainbow_strength > 0.001 && view_dir.y > 0.02) {
@@ -133,6 +154,6 @@ void fragment() {
 		cloud_alpha = max(cloud_alpha, rb_mask * 0.65);
 	}
 
-	ALBEDO = final_col;
+	ALBEDO = max(final_col, vec3(0.0));
 	ALPHA = clamp(cloud_alpha, 0.0, 1.0);
 }
