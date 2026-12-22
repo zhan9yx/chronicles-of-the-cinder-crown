@@ -18,6 +18,7 @@ const SLOT_SCHEMA_VERSION: int = 4
 
 var save_dir: String = "user://seed_saves"
 var _save_node: Object = null
+var _character_adapter: CharacterSaveAdapter = null
 
 
 func _ready() -> void:
@@ -40,6 +41,13 @@ func cleanup() -> void:
 		if _save_node is Node:
 			(_save_node as Node).free()
 	_save_node = null
+	_character_adapter = null
+
+
+func get_character_adapter() -> CharacterSaveAdapter:
+	if _character_adapter == null:
+		_character_adapter = CharacterSaveAdapter.new()
+	return _character_adapter
 
 
 func _is_valid_slot_name(slot: String) -> bool:
@@ -306,3 +314,158 @@ func cold_start_repair(dir_path: String = "") -> Dictionary:
 		"recovered_from_backup": recovered_from_backup,
 		"unrecoverable_slots": unrecoverable_slots,
 	}
+
+
+# =============================================================================
+# WP-AC29: Versioned v2 Character Save/Load, Slot Isolation & Legacy Migration
+# =============================================================================
+
+func save_character_slot(
+	slot: String,
+	hub: Node = null,
+	extra_progress: Dictionary = {},
+	adapter: CharacterSaveAdapter = null
+) -> Dictionary:
+	if not _is_valid_slot_name(slot):
+		return {"ok": false, "code": "invalid_slot_name", "reason": "invalid_slot_name", "slot": slot}
+
+	var active_adapter: CharacterSaveAdapter = adapter if adapter != null else get_character_adapter()
+	var exported: Dictionary = active_adapter.export_character_snapshot(hub, slot, extra_progress)
+	if not bool(exported.get("ok", false)):
+		return exported
+
+	var snapshot_payload: Dictionary = exported["snapshot"] as Dictionary
+	var staged: Dictionary = stage_save(slot, snapshot_payload)
+	if not bool(staged.get("ok", false)):
+		return staged
+
+	var verified: Dictionary = verify_temp(slot)
+	if not bool(verified.get("ok", false)):
+		return {
+			"ok": false,
+			"code": "temp_verification_failed",
+			"reason": "temp_verification_failed",
+			"slot": slot,
+			"detail": verified,
+		}
+
+	var activated: Dictionary = activate(slot)
+	if not bool(activated.get("ok", false)):
+		return activated
+
+	return {
+		"ok": true,
+		"slot": slot,
+		"character_schema_version": int(exported.get("character_schema_version", CharacterSaveAdapter.CHARACTER_SCHEMA_VERSION)),
+		"actor_count": int(exported.get("actor_count", 0)),
+		"npc_count": int(exported.get("npc_count", 0)),
+		"duplicate_npc_count": int(exported.get("duplicate_npc_count", 0)),
+		"character_digest_sha256": str(exported.get("character_digest_sha256", "")),
+		"snapshot_digest_sha256": str(exported.get("snapshot_digest_sha256", "")),
+		"rust_hub_digest": str(exported.get("rust_hub_digest", "")),
+		"payload_sha256": str(activated.get("payload_sha256", "")),
+		"backup_created": bool(activated.get("backup_created", false)),
+		"live_path": str(activated.get("live_path", "")),
+	}
+
+
+func load_character_slot(
+	slot: String,
+	hub: Node = null,
+	adapter: CharacterSaveAdapter = null
+) -> Dictionary:
+	if not _is_valid_slot_name(slot):
+		return {"ok": false, "code": "invalid_slot_name", "reason": "invalid_slot_name", "slot": slot, "state_mutated": false}
+
+	var active_adapter: CharacterSaveAdapter = adapter if adapter != null else get_character_adapter()
+	var live_path: String = _slot_path(save_dir, slot, "seed")
+	var slot_read: Dictionary = _verify_file(live_path, slot)
+
+	if bool(slot_read.get("ok", false)):
+		var payload: Dictionary = slot_read["payload"] as Dictionary
+		var imported: Dictionary = active_adapter.import_character_snapshot(payload, hub)
+		if not bool(imported.get("ok", false)):
+			imported["slot"] = slot
+			return imported
+		imported["slot"] = slot
+		imported["outer_payload_sha256"] = str(slot_read.get("payload_sha256", ""))
+		return imported
+
+	# Support loading raw v0.1-v0.5 legacy JSON files stored directly in <slot>.seed
+	# ONLY when outer SEED_SLOT_V1 magic is absent and payload is a legitimate legacy save.
+	var fail_reason: String = str(slot_read.get("reason", "read_failed"))
+	if fail_reason == "invalid_magic" and FileAccess.file_exists(live_path):
+		var raw_text: String = FileAccess.get_file_as_string(live_path)
+		var parsed: Variant = JSON.parse_string(raw_text)
+		if parsed is Dictionary:
+			var raw_dict: Dictionary = parsed as Dictionary
+			if not raw_dict.has("magic"):
+				var ver: int = CharacterSaveAdapter._extract_character_schema_version(raw_dict)
+				if ver > CharacterSaveAdapter.CHARACTER_SCHEMA_VERSION:
+					return {
+						"ok": false,
+						"code": "unsupported_future_schema_version",
+						"reason": "unsupported_future_schema_version",
+						"slot": slot,
+						"found_version": ver,
+						"state_mutated": false,
+					}
+				if CharacterSaveAdapter.is_legacy_payload(raw_dict):
+					var mig_import: Dictionary = active_adapter.import_character_snapshot(raw_dict, hub, slot)
+					mig_import["slot"] = slot
+					return mig_import
+
+	return {
+		"ok": false,
+		"code": fail_reason,
+		"reason": fail_reason,
+		"slot": slot,
+		"detail": slot_read,
+		"state_mutated": false,
+	}
+
+
+func migrate_legacy_save_into_slot(
+	slot: String,
+	legacy_payload: Dictionary,
+	hub: Node = null,
+	adapter: CharacterSaveAdapter = null
+) -> Dictionary:
+	if not _is_valid_slot_name(slot):
+		return {"ok": false, "code": "invalid_slot_name", "reason": "invalid_slot_name", "slot": slot, "state_mutated": false}
+
+	var active_adapter: CharacterSaveAdapter = adapter if adapter != null else get_character_adapter()
+	var imported: Dictionary = active_adapter.import_character_snapshot(legacy_payload, hub, slot)
+	if not bool(imported.get("ok", false)):
+		imported["slot"] = slot
+		return imported
+
+	var saved: Dictionary = save_character_slot(slot, hub, {}, active_adapter)
+	if not bool(saved.get("ok", false)):
+		return saved
+
+	var out: Dictionary = imported.duplicate(true)
+	out["slot"] = slot
+	out["live_path"] = str(saved.get("live_path", ""))
+	out["payload_sha256"] = str(saved.get("payload_sha256", ""))
+	out["backup_created"] = bool(saved.get("backup_created", false))
+	return out
+
+
+func inspect_character_slot(slot: String, adapter: CharacterSaveAdapter = null) -> Dictionary:
+	if not _is_valid_slot_name(slot):
+		return {"ok": false, "code": "invalid_slot_name", "slot": slot}
+	var slot_read: Dictionary = read_slot(slot)
+	if not bool(slot_read.get("ok", false)):
+		return {
+			"ok": false,
+			"code": str(slot_read.get("reason", "read_failed")),
+			"slot": slot,
+			"detail": slot_read,
+		}
+	var active_adapter: CharacterSaveAdapter = adapter if adapter != null else get_character_adapter()
+	var payload: Dictionary = slot_read["payload"] as Dictionary
+	var val_res: Dictionary = active_adapter.validate_v2_snapshot(payload)
+	val_res["slot"] = slot
+	val_res["outer_payload_sha256"] = str(slot_read.get("payload_sha256", ""))
+	return val_res

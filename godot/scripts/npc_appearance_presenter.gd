@@ -1,0 +1,3502 @@
+class_name NpcAppearancePresenter
+extends RefCounted
+
+## WP-AC28: Authoritative NPC Appearance & Real Equipment Projection Controller.
+##
+## Replaces legacy hardcoded single-surcoat NPC spawning with deterministic,
+## culturally authentic, modular character assembly backed by:
+## - `data/characters/{cultural_wardrobes,palette_sets,steppe_outfits,body_profiles,rig_profiles}.json`
+## - `SeedSubsystemHub` v2 authoritative identity, inventory & 2PC equipment transactions
+##   (untyped `Node` bridge; works seamlessly both with and without a live Rust hub bound)
+## - `AvatarRig` v2 (20 body + 5 facial + 2 split-skirt bones, non-destructive hair coexistence,
+##   per-instance shader palette isolation)
+## - `CharacterAssembler` + `WearableFitter` v2 (4 concentric shell layers L1..L4,
+##   refcount `bodyMask`, protected zone enforcement, split-skirt & XPBD `ClothRig` garments)
+##
+## Zero hardcoded `c3_ms_garment_suncrest_chancellor_surcoat` defaults for general town citizens.
+## Preserves named NPC story identity, roles, dialogue hooks, and pinned signature items.
+## Handles all 5 live equipment lifecycle events:
+##   `purchase`, `gift`, `unequip`, `replace`, `break`.
+
+const GENERATOR_VERSION: int = 1
+const DEFAULT_WORLD_SEED: int = 20261222
+const MAX_SAFE_SEED_INT: int = 9007199254740991
+
+const CHANCELLOR_SURCOAT_ID: String = "c3_ms_garment_suncrest_chancellor_surcoat"
+const FORBIDDEN_GENERAL_GARMENT_IDS: Array[String] = [
+	"c3_ms_garment_suncrest_chancellor_surcoat",
+]
+const FORBIDDEN_GENERAL_OUTFIT_IDS: Array[String] = [
+	"morningstar_chancellor_regalia",
+]
+
+const PROTECTED_BODY_MASK_REGIONS: Array[String] = [
+	"HEAD",
+	"NECK",
+	"HAND_L",
+	"HAND_R",
+]
+
+const CULLABLE_BODY_MASK_REGIONS: Array[String] = [
+	"CHEST",
+	"BACK",
+	"ABDOMEN",
+	"PELVIS",
+	"UPPER_ARM_L",
+	"UPPER_ARM_R",
+	"FOREARM_L",
+	"FOREARM_R",
+	"THIGH_L",
+	"THIGH_R",
+	"SHIN_L",
+	"SHIN_R",
+	"FOOT_L",
+	"FOOT_R",
+]
+
+const LAYER_DEFAULT_CLEARANCE_M: Dictionary = {
+	1: 0.012,
+	2: 0.020,
+	3: 0.034,
+	4: 0.056,
+}
+
+const LAYER_CLEARANCE_BOUNDS_M: Dictionary = {
+	1: [0.008, 0.015],
+	2: [0.018, 0.030],
+	3: [0.032, 0.050],
+	4: [0.052, 0.090],
+}
+
+## Named story NPC pins preserve canonical identity, race, role, and signature items.
+const NAMED_NPC_STORY_PINS: Dictionary = {
+	"npc_blacksmith_bren": {
+		"is_named_npc": true,
+		"story_role": "blacksmith",
+		"culture_id": "copperanvil",
+		"pool_role": "smith",
+		"race_id": "c2_rc_race_copperanvil_shield_dwarf",
+		"outfit_id": "freeport_smith_runesmith_coat",
+		"dye_palette_id": "copperanvil_forge_amber",
+		"face_preset_id": "dwarf_broad_01",
+		"hairstyle_id": "hair_tied_forge_04",
+		"beard_id": "beard_dwarf_double_braid",
+		"pinned_garments": [
+			{
+				"garment_id": "c3_ca_garment_runesmith_leather_apron_coat",
+				"host_slot": "upper_outfit",
+				"mount_slots": ["outer_top"],
+				"layer": 2,
+			},
+		],
+		"pinned_weapons": [
+			{
+				"item_id": "c2_wep_copperanvil_runic_warhammer",
+				"weapon_slot": "main_hand",
+				"socket_id": "grip.R",
+			},
+		],
+	},
+	"npc_mill_overseer_tomas": {
+		"is_named_npc": true,
+		"story_role": "mill_overseer",
+		"culture_id": "freeport",
+		"pool_role": "smith",
+		"race_id": "c2_rc_race_clockwork_rock_gnome",
+		"outfit_id": "freeport_smith_riveted_forgecoat",
+		"dye_palette_id": "clockwork_brass_umber",
+		"face_preset_id": "face_narrow_scholar_11",
+		"hairstyle_id": "hair_short_curl_03",
+		"beard_id": "beard_neat_trimmed",
+		"pinned_garments": [
+			{
+				"garment_id": "c2_ward_upper_copperanvil_riveted_forgecoat",
+				"host_slot": "upper_outfit",
+				"mount_slots": ["outer_top"],
+				"layer": 2,
+			},
+			{
+				"garment_id": "c2_ward_face_clockwork_brass_monocle",
+				"host_slot": "face_accessory",
+				"mount_slots": ["eyes"],
+				"layer": 3,
+			},
+		],
+		"pinned_weapons": [],
+	},
+	"npc_harbor_merchant_selene": {
+		"is_named_npc": true,
+		"story_role": "harbor_merchant",
+		"culture_id": "freeport",
+		"pool_role": "harbor",
+		"race_id": "c2_rc_race_rivervale_lightfoot_halfling",
+		"outfit_id": "freeport_harbor_captain",
+		"dye_palette_id": "freeport_gilded_teal",
+		"face_preset_id": "face_heart_youthful_09",
+		"hairstyle_id": "c7_cloth_hair_wavy_flowing_locks",
+		"beard_id": "",
+		"pinned_garments": [
+			{
+				"garment_id": "c3_gh_garment_corsair_admiral_sea_coat",
+				"host_slot": "upper_outfit",
+				"mount_slots": ["outer_top"],
+				"layer": 2,
+			},
+		],
+		"pinned_weapons": [],
+	},
+	"npc_guild_master_aldric": {
+		"is_named_npc": true,
+		"story_role": "guild_master",
+		"culture_id": "morningstar",
+		"pool_role": "chancellor",
+		"race_id": "c2_rc_race_morningstar_human",
+		"outfit_id": "morningstar_chancellor_regalia",
+		"dye_palette_id": "morningstar_cobalt",
+		"face_preset_id": "face_aquiline_noble_08",
+		"hairstyle_id": "hair_swept_merchant_02",
+		"beard_id": "beard_neat_trimmed",
+		"pinned_garments": [
+			{
+				"garment_id": "c3_ms_garment_suncrest_chancellor_surcoat",
+				"host_slot": "upper_outfit",
+				"mount_slots": ["outer_top"],
+				"layer": 2,
+			},
+		],
+		"pinned_weapons": [],
+	},
+	"npc_guard_harbor_01": {
+		"is_named_npc": true,
+		"story_role": "town_guard",
+		"culture_id": "freeport",
+		"pool_role": "guard",
+		"race_id": "c2_rc_race_ironthorn_half_orc",
+		"outfit_id": "freeport_guard_watch_doublet",
+		"dye_palette_id": "freeport_harbor_navy",
+		"face_preset_id": "orc_tusked_01",
+		"hairstyle_id": "hair_close_crop_05",
+		"beard_id": "beard_weathered_short",
+		"pinned_garments": [
+			{
+				"garment_id": "c2_ward_cloak_morningstar_heraldic_halfcape",
+				"host_slot": "cloak_backpiece",
+				"mount_slots": ["cape"],
+				"layer": 4,
+			},
+		],
+		"pinned_weapons": [],
+	},
+	"npc_guard_market_02": {
+		"is_named_npc": true,
+		"story_role": "town_guard",
+		"culture_id": "freeport",
+		"pool_role": "guard",
+		"race_id": "c2_rc_race_dawn_aasimar",
+		"outfit_id": "freeport_guard_watch_capelet",
+		"dye_palette_id": "morningstar_cobalt",
+		"face_preset_id": "face_high_cheek_03",
+		"hairstyle_id": "c6_rc_hair_high_ponytail",
+		"beard_id": "",
+		"pinned_garments": [
+			{
+				"garment_id": "c2_ward_cloak_morningstar_heraldic_halfcape",
+				"host_slot": "cloak_backpiece",
+				"mount_slots": ["cape"],
+				"layer": 4,
+			},
+		],
+		"pinned_weapons": [],
+	},
+	"npc_guard_citadel_03": {
+		"is_named_npc": true,
+		"story_role": "town_guard",
+		"culture_id": "freeport",
+		"pool_role": "guard",
+		"race_id": "c2_rc_race_morningstar_human",
+		"outfit_id": "freeport_guard_iron_pauldron",
+		"dye_palette_id": "ironthorn_frost_charcoal",
+		"face_preset_id": "face_square_jaw_02",
+		"hairstyle_id": "c6_rc_hair_sidepart_fringe",
+		"beard_id": "beard_short_stubble",
+		"pinned_garments": [
+			{
+				"garment_id": "c2_ward_cloak_morningstar_heraldic_halfcape",
+				"host_slot": "cloak_backpiece",
+				"mount_slots": ["cape"],
+				"layer": 4,
+			},
+		],
+		"pinned_weapons": [],
+	},
+}
+
+const VALID_PUPIL_STYLES: Array[String] = [
+	"round",
+	"vertical_slit",
+	"horizontal_rect",
+	"glowing_core",
+]
+
+var _subsystem_hub: Node = null
+var _world_seed: int = DEFAULT_WORLD_SEED
+var _catalogs_loaded: bool = false
+
+var _outfit_defs_by_id: Dictionary = {}
+var _cultural_pools: Array = []
+var _accessory_pools: Dictionary = {}
+var _steppe_outfits: Dictionary = {}
+var _steppe_wearables: Dictionary = {}
+var _skin_palettes: Array = []
+var _hair_palettes: Array = []
+var _iris_palettes: Array = []
+var _brow_palettes: Array = []
+var _dye_palettes_by_id: Dictionary = {}
+var _face_presets: Array = []
+var _hairstyles: Array = []
+var _eyebrows: Array = []
+var _beards: Array = []
+var _surface_marks: Array = []
+var _race_profiles_by_id: Dictionary = {}
+
+var _registered_hub_garments: Dictionary = {}
+var _identities: Dictionary = {} # npc_id -> identity Dictionary
+var _actors: Dictionary = {} # npc_id -> presentation state Dictionary
+var _cmd_seq: int = 0
+
+
+func configure(world_seed: int = DEFAULT_WORLD_SEED, subsystem_hub: Node = null) -> void:
+	_world_seed = world_seed if world_seed > 0 else DEFAULT_WORLD_SEED
+	_ensure_catalogs_loaded()
+	if subsystem_hub != null:
+		bind_subsystem_hub(subsystem_hub, false)
+
+
+func set_world_seed(world_seed: int) -> void:
+	if world_seed > 0:
+		_world_seed = world_seed
+
+
+func get_world_seed() -> int:
+	return _world_seed
+
+
+func get_subsystem_hub() -> Node:
+	return _subsystem_hub
+
+
+func bind_subsystem_hub(subsystem_hub: Node, sync_existing_actors: bool = true) -> Dictionary:
+	if _subsystem_hub != subsystem_hub:
+		_registered_hub_garments.clear()
+	_subsystem_hub = subsystem_hub
+	var synced_count: int = 0
+	var errors: Array[String] = []
+	if sync_existing_actors and _is_hub_ready():
+		for npc_id_raw: Variant in _actors.keys():
+			var npc_id: String = str(npc_id_raw)
+			var actor: Dictionary = _actors[npc_id] as Dictionary
+			var res: Dictionary = _sync_actor_to_hub(actor)
+			if bool(res.get("ok", false)):
+				synced_count += 1
+			else:
+				errors.append("%s:%s" % [npc_id, str(res.get("error", "sync_failed"))])
+	return {
+		"ok": errors.is_empty(),
+		"hub_bound": _is_hub_ready(),
+		"synced_actors": synced_count,
+		"errors": errors,
+	}
+
+
+func get_resolved_identity(npc_id: String) -> Dictionary:
+	if not _identities.has(npc_id):
+		return {}
+	return (_identities[npc_id] as Dictionary).duplicate(true)
+
+
+func get_npc_presentation(npc_id: String) -> Dictionary:
+	if not _actors.has(npc_id):
+		return {}
+	return _actors[npc_id] as Dictionary
+
+
+func get_npc_loadout_summary(npc_id: String) -> Dictionary:
+	if not _actors.has(npc_id):
+		return {"ok": false, "reason": "unknown_npc", "npc_id": npc_id}
+	var actor: Dictionary = _actors[npc_id] as Dictionary
+	var identity: Dictionary = actor.get("identity", {}) as Dictionary
+	var assembler: CharacterAssembler = actor.get("assembler", null) as CharacterAssembler
+	var avatar_rig: AvatarRig = actor.get("avatar_rig", null) as AvatarRig
+	var mounted_garments: Array[String] = []
+	var mounted_records: Dictionary = {}
+	var masked_refcounts: Dictionary = {}
+	var assembly_snapshot: Dictionary = {}
+	if assembler != null and is_instance_valid(assembler):
+		assembly_snapshot = assembler.get_assembly_snapshot()
+		mounted_records = assembler.get_mounted_records()
+		masked_refcounts = assembler.get_body_mask_refcounts()
+		for inst_id_raw: Variant in mounted_records.keys():
+			var rec: Dictionary = mounted_records[inst_id_raw] as Dictionary
+			mounted_garments.append(str(rec.get("item_id", rec.get("garment_id", ""))))
+
+	var hub_view: Dictionary = {}
+	if _is_hub_ready():
+		var hv: Variant = _subsystem_hub.call("get_character_appearance", npc_id)
+		if hv is Dictionary and bool((hv as Dictionary).get("ok", false)):
+			hub_view = hv as Dictionary
+
+	var hair_state: Dictionary = avatar_rig.get_hair_coexistence_state() if (avatar_rig != null and is_instance_valid(avatar_rig)) else {}
+	var palette_channels: Dictionary = avatar_rig.get_palette_channels() if (avatar_rig != null and is_instance_valid(avatar_rig)) else {}
+
+	return {
+		"ok": true,
+		"npc_id": npc_id,
+		"is_named_npc": bool(identity.get("is_named_npc", false)),
+		"culture_id": str(identity.get("culture_id", "")),
+		"role": str(identity.get("role", "")),
+		"outfit_id": str(identity.get("outfit_id", "")),
+		"outfit_plan": str(identity.get("outfit_plan", "")),
+		"dye_palette_id": str(identity.get("dye_palette_id", "")),
+		"face_preset_id": str(identity.get("face_preset_id", "")),
+		"hairstyle_id": str(identity.get("hairstyle_id", "")),
+		"height_cm": int(identity.get("height_cm", 176)),
+		"visual_signature": str(actor.get("visual_signature", identity.get("visual_signature", ""))),
+		"has_chancellor_surcoat": mounted_garments.has(CHANCELLOR_SURCOAT_ID),
+		"mounted_garment_ids": mounted_garments,
+		"mounted_count": mounted_garments.size(),
+		"mounted_weapons": (actor.get("mounted_weapons", {}) as Dictionary).duplicate(true),
+		"pinned_signature_items": (identity.get("pinned_signature_items", []) as Array).duplicate(true),
+		"masked_zone_refcount": masked_refcounts,
+		"hair_state": hair_state,
+		"palette_channels": palette_channels,
+		"item_durability": (actor.get("item_durability", {}) as Dictionary).duplicate(true),
+		"broken_items": (actor.get("broken_items", {}) as Dictionary).duplicate(true),
+		"damaged_slots": (actor.get("damaged_slots", {}) as Dictionary).duplicate(true),
+		"hub_synced": bool(actor.get("hub_synced", false)),
+		"hub_loadout_revision": int(actor.get("hub_loadout_revision", 0)),
+		"hub_worn_item_count": int(hub_view.get("worn_item_count", -1)),
+		"hub_appearance_revision": int(hub_view.get("appearance_revision", -1)),
+		"assembly_revision": int(assembly_snapshot.get("revision", 0)),
+		"mount_errors": (actor.get("mount_errors", []) as Array).duplicate(),
+	}
+
+
+func get_crowd_diversity_report(exclude_named_from_surcoat_check: bool = true) -> Dictionary:
+	var total_actors: int = _actors.size()
+	var general_count: int = 0
+	var named_count: int = 0
+	var general_chancellor_surcoat_count: int = 0
+	var unique_signatures: Dictionary = {}
+	var unique_faces: Dictionary = {}
+	var unique_hairs: Dictionary = {}
+	var unique_heights: Dictionary = {}
+	var unique_dyes: Dictionary = {}
+	var unique_outfits: Dictionary = {}
+	var unique_skins: Dictionary = {}
+	var steppe_plan_a_count: int = 0
+	var steppe_plan_b_count: int = 0
+	var by_culture: Dictionary = {}
+
+	for npc_id_raw: Variant in _actors.keys():
+		var npc_id: String = str(npc_id_raw)
+		var summary: Dictionary = get_npc_loadout_summary(npc_id)
+		var actor: Dictionary = _actors[npc_id] as Dictionary
+		var identity: Dictionary = actor.get("identity", {}) as Dictionary
+		var is_named: bool = bool(identity.get("is_named_npc", false))
+		if is_named:
+			named_count += 1
+		else:
+			general_count += 1
+		if bool(summary.get("has_chancellor_surcoat", false)):
+			if (not exclude_named_from_surcoat_check) or (not is_named):
+				general_chancellor_surcoat_count += 1
+		unique_signatures[str(summary.get("visual_signature", ""))] = true
+		unique_faces[str(identity.get("face_preset_id", ""))] = true
+		unique_hairs[str(identity.get("hairstyle_id", ""))] = true
+		unique_heights[int(identity.get("height_cm", 176))] = true
+		unique_dyes[str(identity.get("dye_palette_id", ""))] = true
+		unique_outfits[str(identity.get("outfit_id", ""))] = true
+		unique_skins[str(identity.get("skin_palette_id", ""))] = true
+		var outfit_id: String = str(identity.get("outfit_id", ""))
+		if outfit_id == "steppe_deel_a":
+			steppe_plan_a_count += 1
+		elif outfit_id == "steppe_falconer_b":
+			steppe_plan_b_count += 1
+		var cult: String = str(identity.get("culture_id", "freeport"))
+		by_culture[cult] = int(by_culture.get(cult, 0)) + 1
+
+	return {
+		"total_actors": total_actors,
+		"general_count": general_count,
+		"named_count": named_count,
+		"general_chancellor_surcoat_count": general_chancellor_surcoat_count,
+		"unique_visual_signatures": unique_signatures.size(),
+		"all_signatures_unique": unique_signatures.size() == total_actors,
+		"unique_faces": unique_faces.size(),
+		"unique_hairstyles": unique_hairs.size(),
+		"unique_heights": unique_heights.size(),
+		"unique_dye_palettes": unique_dyes.size(),
+		"unique_outfits": unique_outfits.size(),
+		"unique_skin_palettes": unique_skins.size(),
+		"steppe_plan_a_count": steppe_plan_a_count,
+		"steppe_plan_b_count": steppe_plan_b_count,
+		"by_culture": by_culture,
+	}
+
+
+# ============================================================================
+# Deterministic Identity & Settlement Crowd Resolution (Order-Invariant)
+# ============================================================================
+
+func resolve_settlement_identities(
+	specs: Array,
+	world_seed_override: int = -1
+) -> Dictionary:
+	_ensure_catalogs_loaded()
+	var seed_val: int = world_seed_override if world_seed_override > 0 else _world_seed
+
+	# Canonical sort by stable_npc_id guarantees strict order invariance across any input permutation.
+	var sorted_specs: Array[Dictionary] = []
+	for s_raw: Variant in specs:
+		if s_raw is Dictionary:
+			sorted_specs.append((s_raw as Dictionary).duplicate(true))
+	sorted_specs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return _extract_stable_id(a) < _extract_stable_id(b)
+	)
+
+	var out: Dictionary = {}
+	var used_signatures: Dictionary = {}
+	var used_face_outfit_dye: Dictionary = {}
+	for spec: Dictionary in sorted_specs:
+		var npc_id: String = _extract_stable_id(spec)
+		var chosen: Dictionary = {}
+		for cand_idx: int in range(32):
+			var candidate: Dictionary = resolve_npc_identity(spec, seed_val, cand_idx)
+			var sig: String = str(candidate.get("visual_signature", ""))
+			var combo_key: String = "%s|%s|%s|%s" % [
+				str(candidate.get("face_preset_id", "")),
+				str(candidate.get("hairstyle_id", "")),
+				str(candidate.get("outfit_id", "")),
+				str(candidate.get("dye_palette_id", "")),
+			]
+			if not used_signatures.has(sig) and (cand_idx >= 16 or not used_face_outfit_dye.has(combo_key)):
+				chosen = candidate
+				used_signatures[sig] = true
+				used_face_outfit_dye[combo_key] = true
+				break
+		if chosen.is_empty():
+			chosen = resolve_npc_identity(spec, seed_val, 0)
+			used_signatures[str(chosen.get("visual_signature", ""))] = true
+		out[npc_id] = chosen
+		_identities[npc_id] = chosen
+	return out
+
+
+func resolve_npc_identity(
+	spec: Dictionary,
+	world_seed_override: int = -1,
+	candidate_index: int = 0
+) -> Dictionary:
+	_ensure_catalogs_loaded()
+	var seed_val: int = world_seed_override if world_seed_override > 0 else _world_seed
+	var stable_id: String = _extract_stable_id(spec)
+	var actor_slug: String = _sanitize_slug(stable_id, "npc_actor")
+
+	var story_pin: Dictionary = {}
+	var is_named: bool = bool(spec.get("is_named_npc", false))
+	var story_pin_id: String = ""
+	if NAMED_NPC_STORY_PINS.has(stable_id):
+		story_pin = (NAMED_NPC_STORY_PINS[stable_id] as Dictionary).duplicate(true)
+		is_named = true
+		story_pin_id = stable_id
+	elif spec.has("plot_override") and spec["plot_override"] is Dictionary:
+		story_pin = (spec["plot_override"] as Dictionary).duplicate(true)
+		is_named = true
+		story_pin_id = stable_id
+
+	var district_id: String = str(spec.get("district", spec.get("district_id", ""))).strip_edges().to_lower()
+	var raw_role: String = str(spec.get("role", story_pin.get("story_role", "civilian"))).strip_edges().to_lower()
+	var culture_id: String = str(spec.get("culture_id", story_pin.get("culture_id", ""))).strip_edges().to_lower()
+	if culture_id.is_empty():
+		culture_id = _infer_culture_from_context(district_id, raw_role, str(spec.get("entry_id", "")))
+	var pool_role: String = str(story_pin.get("pool_role", "")).strip_edges().to_lower()
+	if pool_role.is_empty():
+		pool_role = _normalize_pool_role(raw_role, culture_id, is_named)
+
+	var pool: Dictionary = _resolve_cultural_pool(culture_id, pool_role, is_named)
+	var faction_id: String = str(pool.get("factionId", "kingdom_greyharbor_south"))
+	var uniform_policy: String = str(pool.get("uniformPolicy", "none"))
+
+	var master_key: String = "wp_ac28:v%d|ws=%d|npc=%s|cand=%d" % [
+		GENERATOR_VERSION,
+		seed_val,
+		stable_id,
+		candidate_index,
+	]
+	var appearance_seed: int = _hash_safe_int(master_key)
+
+	# 1. Race & body profile resolution
+	var race_id: String = str(story_pin.get("race_id", "")).strip_edges()
+	if race_id.is_empty():
+		var spec_entry: String = str(spec.get("race_id", spec.get("entry_id", ""))).strip_edges()
+		if _race_profiles_by_id.has(spec_entry) and (is_named or bool(spec.get("pin_race", false))):
+			race_id = spec_entry
+	if race_id.is_empty():
+		var race_weights: Array = pool.get("raceWeights", []) as Array
+		if not race_weights.is_empty():
+			var picked_race: Dictionary = _pick_weighted_dict(race_weights, "weight", "%s|race" % master_key)
+			race_id = str(picked_race.get("raceId", "c2_rc_race_morningstar_human"))
+		else:
+			race_id = "c2_rc_race_steppe_nomad_human" if culture_id == "steppe_nomad" else "c2_rc_race_morningstar_human"
+	if not _race_profiles_by_id.has(race_id):
+		race_id = "c2_rc_race_steppe_nomad_human" if culture_id == "steppe_nomad" else "c2_rc_race_morningstar_human"
+
+	var race_prof: Dictionary = _race_profiles_by_id.get(race_id, {}) as Dictionary
+	var parent_race_id: String = str(race_prof.get("parentRaceId", "human"))
+	var rig_profile_id: String = str(race_prof.get("rigProfileId", "human_morningstar"))
+	var traits: Array = race_prof.get("anatomicalTraits", []) as Array
+	var ref_body: Dictionary = race_prof.get("referenceBodyM", {}) as Dictionary
+	var base_stature_m: float = float(ref_body.get("stature", 1.76))
+
+	var morph_bounds: Dictionary = race_prof.get("morphBounds", {}) as Dictionary
+	var def_body: Dictionary = race_prof.get("defaultBodyProfile", {}) as Dictionary
+	var h_range: Array = morph_bounds.get("heightPermilleRange", [880, 1140]) as Array
+	var s_range: Array = morph_bounds.get("shoulderPermilleRange", [880, 1160]) as Array
+	var w_range: Array = morph_bounds.get("waistPermilleRange", [860, 1160]) as Array
+	var hip_range: Array = morph_bounds.get("hipPermilleRange", [860, 1160]) as Array
+	var m_range: Array = morph_bounds.get("musclePermilleRange", [850, 1200]) as Array
+
+	var h_min: int = clampi(int(h_range[0]) if h_range.size() >= 2 else 880, 920 if base_stature_m < 1.50 else 900, 1140)
+	var h_max: int = clampi(int(h_range[1]) if h_range.size() >= 2 else 1140, h_min, 1140)
+	var height_permille: int = _hash_range_int("%s|body|height" % master_key, h_min, h_max)
+	# Keep torso/limb morphs inside anatomically verified clearance envelopes across all 17 races
+	# so synthesized reference-cage shells never self-intersect armpits, collars, or inner calves.
+	var shoulder_permille: int = _hash_range_int(
+		"%s|body|shoulder" % master_key,
+		clampi(int(s_range[0]) if s_range.size() >= 2 else 950, 950, 1040),
+		clampi(int(s_range[1]) if s_range.size() >= 2 else 1060, 980, 1065)
+	)
+	var waist_permille: int = _hash_range_int(
+		"%s|body|waist" % master_key,
+		clampi(int(w_range[0]) if w_range.size() >= 2 else 920, 920, 1000),
+		mini(clampi(int(w_range[1]) if w_range.size() >= 2 else 1030, 950, 1030), shoulder_permille)
+	)
+	var hip_permille: int = _hash_range_int(
+		"%s|body|hip" % master_key,
+		clampi(int(hip_range[0]) if hip_range.size() >= 2 else 940, 940, 1010),
+		clampi(int(hip_range[1]) if hip_range.size() >= 2 else 1040, 970, 1040)
+	)
+	var muscle_permille: int = _hash_range_int(
+		"%s|body|muscle" % master_key,
+		clampi(int(m_range[0]) if m_range.size() >= 2 else 940, 940, 1020),
+		clampi(int(m_range[1]) if m_range.size() >= 2 else 1060, 980, 1060)
+	)
+	var height_scale: float = clampf(float(height_permille) / 1000.0, 0.88, 1.14)
+	var height_cm: int = clampi(int(round(base_stature_m * 100.0 * height_scale)), 80, 260)
+	var body_archetype: String = "petite" if height_permille <= 940 else ("stout" if (height_permille >= 1065 or shoulder_permille >= 1090) else "standard")
+
+	# 2. Face, hair, brow, beard & surface mark resolution
+	var face_preset_id: String = str(story_pin.get("face_preset_id", "")).strip_edges()
+	if face_preset_id.is_empty():
+		var eligible_faces: Array = _filter_by_parent_race(_face_presets, parent_race_id)
+		var picked_face: Dictionary = _pick_weighted_dict(eligible_faces, "weight", "%s|face|preset" % master_key)
+		face_preset_id = str(picked_face.get("id", "face_oval_balanced_01"))
+
+	var hairstyle_id: String = str(story_pin.get("hairstyle_id", "")).strip_edges()
+	if hairstyle_id.is_empty():
+		var weighted_hairs: Array = []
+		for h_raw: Variant in _hairstyles:
+			if not (h_raw is Dictionary):
+				continue
+			var h: Dictionary = h_raw as Dictionary
+			var h_copy: Dictionary = h.duplicate()
+			var tags: Array = h.get("cultureTags", []) as Array
+			var w: int = int(h.get("weight", 10))
+			if tags.has(culture_id):
+				w *= 3
+			h_copy["_eff_w"] = w
+			weighted_hairs.append(h_copy)
+		var picked_hair: Dictionary = _pick_weighted_dict(weighted_hairs, "_eff_w", "%s|hair|style" % master_key)
+		hairstyle_id = str(picked_hair.get("id", "c6_rc_hair_wavy_short"))
+
+	var picked_brow: Dictionary = _pick_weighted_dict(_eyebrows, "weight", "%s|face|brow" % master_key)
+	var eyebrow_id: String = str(picked_brow.get("id", "brow_straight_02"))
+
+	var beard_id: String = ""
+	if story_pin.has("beard_id"):
+		beard_id = str(story_pin.get("beard_id", "")).strip_edges()
+	else:
+		var eligible_beards: Array = _filter_by_parent_race(_beards, parent_race_id)
+		var picked_beard: Dictionary = _pick_weighted_dict(eligible_beards, "weight", "%s|hair|beard" % master_key)
+		var b_raw: Variant = picked_beard.get("id", null)
+		beard_id = str(b_raw).strip_edges() if b_raw != null else ""
+
+	var picked_mark: Dictionary = _pick_weighted_dict(_surface_marks, "weight", "%s|face|mark" % master_key)
+	var m_raw: Variant = picked_mark.get("id", null)
+	var surface_mark_id: String = str(m_raw).strip_edges() if m_raw != null else ""
+
+	# 3. Skin, hair, iris & brow palettes
+	var eligible_skins: Array = _filter_by_parent_race(_skin_palettes, parent_race_id)
+	var skin_pal: Dictionary = _pick_weighted_dict(eligible_skins, "weight", "%s|pal|skin" % master_key)
+	var skin_palette_id: String = str(skin_pal.get("id", "skin_warm_ochre_04"))
+	var skin_tone_hex: String = _ensure_hex(str(skin_pal.get("skinBase", "#dfb18b")), "#dfb18b")
+	var skin_warm_hex: String = _ensure_hex(str(skin_pal.get("skinWarm", skin_tone_hex)), skin_tone_hex)
+	var skin_shadow_hex: String = _ensure_hex(str(skin_pal.get("skinShadow", skin_tone_hex)), skin_tone_hex)
+
+	var eligible_hair_pals: Array = _filter_by_parent_race(_hair_palettes, parent_race_id)
+	var hair_pal: Dictionary = _pick_weighted_dict(eligible_hair_pals, "weight", "%s|pal|hair" % master_key)
+	var hair_palette_id: String = str(hair_pal.get("id", "hair_iron_grey"))
+	var hair_color_hex: String = _ensure_hex(str(hair_pal.get("hairBase", "#2a201b")), "#2a201b")
+	var hair_hi_hex: String = _ensure_hex(str(hair_pal.get("hairHighlight", hair_color_hex)), hair_color_hex)
+	var eyebrow_color_hex: String = _ensure_hex(str(hair_pal.get("browColor", hair_color_hex)), hair_color_hex)
+	var beard_color_hex: String = _ensure_hex(str(hair_pal.get("beardColor", hair_color_hex)), hair_color_hex)
+
+	var eligible_irises: Array = _filter_by_parent_race(_iris_palettes, parent_race_id)
+	var iris_pal: Dictionary = _pick_weighted_dict(eligible_irises, "weight", "%s|pal|iris" % master_key)
+	var iris_palette_id: String = str(iris_pal.get("id", "iris_deep_amber"))
+	var eye_iris_hex: String = _ensure_hex(str(iris_pal.get("irisDark", "#8f511c")), "#8f511c")
+	var eye_iris_bright_hex: String = _ensure_hex(str(iris_pal.get("irisBright", eye_iris_hex)), eye_iris_hex)
+
+	var eye_pupil_style: String = str(race_prof.get("defaultEyePupilStyle", "round")).strip_edges().to_lower()
+	if not VALID_PUPIL_STYLES.has(eye_pupil_style):
+		eye_pupil_style = "round"
+
+	# 4. Culturally weighted outfit & dye palette (ZERO chancellor surcoat on general citizens!)
+	var outfit_id: String = str(story_pin.get("outfit_id", spec.get("outfit_id", ""))).strip_edges()
+	var allow_chancellor: bool = is_named or pool_role == "chancellor"
+	if not allow_chancellor and FORBIDDEN_GENERAL_OUTFIT_IDS.has(outfit_id):
+		outfit_id = ""
+	if outfit_id.is_empty() or not _outfit_defs_by_id.has(outfit_id):
+		var pool_outfits: Array = pool.get("outfits", []) as Array
+		var filtered_outfits: Array = []
+		for o_raw: Variant in pool_outfits:
+			if not (o_raw is Dictionary):
+				continue
+			var od: Dictionary = o_raw as Dictionary
+			var oid: String = str(od.get("id", ""))
+			if not _outfit_defs_by_id.has(oid):
+				continue
+			if (not allow_chancellor) and FORBIDDEN_GENERAL_OUTFIT_IDS.has(oid):
+				continue
+			filtered_outfits.append(od)
+		if filtered_outfits.is_empty():
+			outfit_id = "steppe_deel_a" if culture_id == "steppe_nomad" else "freeport_civilian_linen_tunic"
+		else:
+			var picked_outfit: Dictionary = _pick_weighted_dict(filtered_outfits, "weight", "%s|wardrobe|outfit" % master_key)
+			outfit_id = str(picked_outfit.get("id", "freeport_civilian_linen_tunic"))
+
+	var outfit_def: Dictionary = _outfit_defs_by_id.get(outfit_id, {}) as Dictionary
+	var silhouette_tag: String = str(outfit_def.get("silhouetteTag", outfit_id))
+	var outfit_plan: String = "A" if outfit_id == "steppe_deel_a" else ("B" if outfit_id == "steppe_falconer_b" else "")
+
+	var dye_palette_id: String = str(story_pin.get("dye_palette_id", spec.get("dye_palette_id", ""))).strip_edges()
+	if dye_palette_id.is_empty() or not _dye_palettes_by_id.has(dye_palette_id):
+		var pool_dyes: Array = pool.get("paletteSets", []) as Array
+		var dye_choices: Array = []
+		for d_id_raw: Variant in pool_dyes:
+			var did: String = str(d_id_raw)
+			if _dye_palettes_by_id.has(did):
+				dye_choices.append(_dye_palettes_by_id[did])
+		if dye_choices.is_empty():
+			for d_raw: Variant in _dye_palettes_by_id.values():
+				dye_choices.append(d_raw)
+		var picked_dye: Dictionary = _pick_weighted_dict(dye_choices, "weight", "%s|wardrobe|dye" % master_key)
+		dye_palette_id = str(picked_dye.get("id", "freeport_harbor_navy"))
+
+	var dye_pal: Dictionary = _dye_palettes_by_id.get(dye_palette_id, {
+		"id": dye_palette_id,
+		"fabricPrimary": "#284c7a",
+		"fabricTrim": "#d9a441",
+		"leather": "#593b25",
+		"metal": "#b8bfc9",
+	}) as Dictionary
+	var fabric_primary_hex: String = _ensure_hex(str(dye_pal.get("fabricPrimary", "#284c7a")), "#284c7a")
+	var fabric_trim_hex: String = _ensure_hex(str(dye_pal.get("fabricTrim", "#d9a441")), "#d9a441")
+	var leather_hex: String = _ensure_hex(str(dye_pal.get("leather", "#593b25")), "#593b25")
+	var metal_hex: String = _ensure_hex(str(dye_pal.get("metal", "#b8bfc9")), "#b8bfc9")
+
+	# 5. Assemble modular garment pieces (outfit pieces + headwear/face accessories + story pins)
+	var pieces_by_key: Dictionary = {} # mount_slot_key -> piece dict
+	var ordered_pieces: Array[Dictionary] = []
+	var pinned_signature_items: Array[String] = []
+
+	var outfit_pieces: Array = outfit_def.get("pieces", []) as Array
+	for p_raw: Variant in outfit_pieces:
+		if not (p_raw is Dictionary):
+			continue
+		var p: Dictionary = p_raw as Dictionary
+		var gid: String = str(p.get("garmentId", "")).strip_edges()
+		if gid.is_empty():
+			continue
+		if (not allow_chancellor) and FORBIDDEN_GENERAL_GARMENT_IDS.has(gid):
+			continue
+		var is_opt: bool = bool(p.get("optional", false))
+		if is_opt:
+			var keep_roll: int = _hash_range_int("%s|opt|%s" % [master_key, gid], 0, 99)
+			if keep_roll >= 62:
+				continue
+		var norm_layer: int = int(p.get("layer", 2))
+		var p_host: String = str(p.get("hostSlot", "upper_outfit"))
+		var p_mounts: Array = p.get("mountSlots", ["outer_top"]) as Array
+		# Keep outer_top & waist_ornament on L2 shell so compact races maintain zero cross-layer forearm/waist overlap,
+		# and use L1 tight boot fit for dwarves so stout calves maintain clean inter-leg separation.
+		if p_host == "upper_outfit" and p_mounts.has("outer_top") and norm_layer > 2:
+			norm_layer = 2
+		elif p_host == "waist_ornament" and norm_layer > 2:
+			norm_layer = 2
+		elif p_host == "footwear_shoes" and parent_race_id == "dwarf":
+			norm_layer = 1
+		var norm_piece: Dictionary = _normalize_piece_spec(
+			gid,
+			p_host,
+			p_mounts,
+			norm_layer,
+			false,
+			"cultural_outfit"
+		)
+		_insert_piece_non_conflicting(ordered_pieces, pieces_by_key, norm_piece, false)
+
+	# Headwear variation from pool if outfit didn't already mount headwear
+	var headwear_id: String = ""
+	for ep: Dictionary in ordered_pieces:
+		if str(ep.get("host_slot", "")) == "headwear_hat":
+			headwear_id = str(ep.get("garment_id", ""))
+			break
+	if headwear_id.is_empty():
+		var hw_pool_id: String = str(pool.get("headwearPool", ""))
+		var hw_entry: Dictionary = _pick_accessory_from_pool(hw_pool_id, traits, "%s|acc|headwear" % master_key)
+		var hw_gid_raw: Variant = hw_entry.get("garmentId", null)
+		if hw_gid_raw != null and not str(hw_gid_raw).strip_edges().is_empty():
+			headwear_id = str(hw_gid_raw).strip_edges()
+			var hw_piece: Dictionary = _normalize_piece_spec(
+				headwear_id,
+				str(hw_entry.get("hostSlot", "headwear_hat")),
+				hw_entry.get("mountSlots", ["hat"]) as Array,
+				int(hw_entry.get("layer", 2)),
+				false,
+				"cultural_headwear"
+			)
+			_insert_piece_non_conflicting(ordered_pieces, pieces_by_key, hw_piece, false)
+
+	# Face accessory variation from pool
+	var face_accessory_id: String = ""
+	var fa_pool_id: String = str(pool.get("faceAccessoryPool", ""))
+	var fa_entry: Dictionary = _pick_accessory_from_pool(fa_pool_id, traits, "%s|acc|face" % master_key)
+	var fa_gid_raw: Variant = fa_entry.get("garmentId", null)
+	if fa_gid_raw != null and not str(fa_gid_raw).strip_edges().is_empty():
+		face_accessory_id = str(fa_gid_raw).strip_edges()
+		var fa_piece: Dictionary = _normalize_piece_spec(
+			face_accessory_id,
+			str(fa_entry.get("hostSlot", "face_accessory")),
+			fa_entry.get("mountSlots", ["eyes"]) as Array,
+			int(fa_entry.get("layer", 2)),
+			false,
+			"cultural_face_accessory"
+		)
+		_insert_piece_non_conflicting(ordered_pieces, pieces_by_key, fa_piece, false)
+
+	# Named NPC story pinned garments ALWAYS take precedence and are never stripped!
+	var pinned_garments_list: Array = []
+	if story_pin.has("pinned_garments") and story_pin["pinned_garments"] is Array:
+		pinned_garments_list.append_array(story_pin["pinned_garments"] as Array)
+	if spec.has("pinned_items") and spec["pinned_items"] is Array:
+		pinned_garments_list.append_array(spec["pinned_items"] as Array)
+	if spec.has("pinned_signature_items") and spec["pinned_signature_items"] is Array:
+		pinned_garments_list.append_array(spec["pinned_signature_items"] as Array)
+	# Backwards-compat: if a named NPC spec explicitly supplies wearable_id, honor it as a story pin!
+	var explicit_wearable: String = str(spec.get("wearable_id", "")).strip_edges()
+	if is_named and not explicit_wearable.is_empty():
+		var already_listed: bool = false
+		for pg_raw: Variant in pinned_garments_list:
+			if pg_raw is Dictionary and str((pg_raw as Dictionary).get("garment_id", "")) == explicit_wearable:
+				already_listed = true
+				break
+			elif pg_raw is String and str(pg_raw) == explicit_wearable:
+				already_listed = true
+				break
+		if not already_listed:
+			var mapped_slot: Dictionary = _map_legacy_slot_to_v2(
+				str(spec.get("wearable_slot", "torso")),
+				explicit_wearable
+			)
+			pinned_garments_list.append({
+				"garment_id": explicit_wearable,
+				"host_slot": str(mapped_slot["host_slot"]),
+				"mount_slots": mapped_slot["mount_slots"],
+				"layer": int(mapped_slot["layer"]),
+			})
+
+	for pg_raw: Variant in pinned_garments_list:
+		var pg_gid: String = ""
+		var pg_host: String = "upper_outfit"
+		var pg_mounts: Array = ["outer_top"]
+		var pg_layer: int = 2
+		if pg_raw is String:
+			pg_gid = str(pg_raw).strip_edges()
+			var inf: Dictionary = _infer_garment_slots(pg_gid)
+			pg_host = str(inf["host_slot"])
+			pg_mounts = inf["mount_slots"] as Array
+			pg_layer = int(inf["layer"])
+		elif pg_raw is Dictionary:
+			var pgd: Dictionary = pg_raw as Dictionary
+			pg_gid = str(pgd.get("garment_id", pgd.get("item_id", ""))).strip_edges()
+			var inf: Dictionary = _infer_garment_slots(pg_gid)
+			pg_host = str(pgd.get("host_slot", inf["host_slot"]))
+			pg_mounts = (pgd.get("mount_slots", inf["mount_slots"]) as Array)
+			pg_layer = int(pgd.get("layer", inf["layer"]))
+		if pg_gid.is_empty():
+			continue
+		if (not is_named) and FORBIDDEN_GENERAL_GARMENT_IDS.has(pg_gid):
+			continue
+		var pin_piece: Dictionary = _normalize_piece_spec(pg_gid, pg_host, pg_mounts, pg_layer, true, "story_pin")
+		_insert_piece_non_conflicting(ordered_pieces, pieces_by_key, pin_piece, true)
+		if not pinned_signature_items.has(pg_gid):
+			pinned_signature_items.append(pg_gid)
+		if pg_host == "headwear_hat":
+			headwear_id = pg_gid
+		elif pg_host == "face_accessory":
+			face_accessory_id = pg_gid
+
+	var weapon_pieces: Array[Dictionary] = []
+	if story_pin.has("pinned_weapons") and story_pin["pinned_weapons"] is Array:
+		for pw_raw: Variant in (story_pin["pinned_weapons"] as Array):
+			if pw_raw is Dictionary:
+				var pwd: Dictionary = (pw_raw as Dictionary).duplicate(true)
+				var wid: String = str(pwd.get("item_id", "")).strip_edges()
+				if not wid.is_empty():
+					pwd["pinned"] = true
+					weapon_pieces.append(pwd)
+					if not pinned_signature_items.has(wid):
+						pinned_signature_items.append(wid)
+
+	# Hard safety invariant: general citizens NEVER carry the chancellor surcoat!
+	var has_chancellor_surcoat: bool = false
+	for p_check: Dictionary in ordered_pieces:
+		if str(p_check.get("garment_id", "")) == CHANCELLOR_SURCOAT_ID:
+			has_chancellor_surcoat = true
+			break
+
+	# Build canonical Rust AppearanceRecipeV2 payload (exact camelCase contract)
+	var palette_channels: Dictionary = {
+		"skin_base": skin_tone_hex,
+		"skin_warm": skin_warm_hex,
+		"skin_shadow": skin_shadow_hex,
+		"hair_base": hair_color_hex,
+		"hair_highlight": hair_hi_hex,
+		"iris_dark": eye_iris_hex,
+		"iris_bright": eye_iris_bright_hex,
+		"brow": eyebrow_color_hex,
+		"fabric_primary": fabric_primary_hex,
+		"fabric_trim": fabric_trim_hex,
+		"leather": leather_hex,
+		"metal": metal_hex,
+	}
+	if not beard_id.is_empty():
+		palette_channels["beard"] = beard_color_hex
+
+	var appearance_recipe: Dictionary = {
+		"schemaVersion": 2,
+		"actorId": actor_slug,
+		"raceId": race_id,
+		"rigVersion": "avatar20_face5_v2",
+		"rigProfileId": rig_profile_id,
+		"bodyProfile": {
+			"profileId": _sanitize_slug(rig_profile_id, "standard"),
+			"archetype": body_archetype,
+			"heightPermille": height_permille,
+			"shoulderPermille": shoulder_permille,
+			"waistPermille": waist_permille,
+			"hipPermille": hip_permille,
+			"musclePermille": muscle_permille,
+		},
+		"heightScale": height_scale,
+		"heightCm": height_cm,
+		"facePresetId": _sanitize_slug(face_preset_id, "face_oval_balanced_01"),
+		"hairstyleId": _sanitize_slug(hairstyle_id, "c6_rc_hair_wavy_short"),
+		"eyebrowId": _sanitize_slug(eyebrow_id, "brow_straight_02"),
+		"earHornAttachmentId": _sanitize_slug(str(race_prof.get("defaultEarHornAttachmentId", "human_default")), "human_default"),
+		"speciesAttachments": [],
+		"skinToneHex": skin_tone_hex,
+		"hairColorHex": hair_color_hex,
+		"eyeIrisHex": eye_iris_hex,
+		"eyePupilStyle": eye_pupil_style,
+		"eyebrowColorHex": eyebrow_color_hex,
+		"marks": [],
+		"paletteIds": {
+			"skin": _sanitize_slug(skin_palette_id, "skin_warm_ochre_04"),
+			"hair": _sanitize_slug(hair_palette_id, "hair_iron_grey"),
+			"iris": _sanitize_slug(iris_palette_id, "iris_deep_amber"),
+			"brow": _sanitize_slug(hair_palette_id, "hair_iron_grey"),
+		},
+		"paletteChannels": palette_channels,
+		"culturalWardrobeSeed": appearance_seed,
+		"generatorVersion": GENERATOR_VERSION,
+		"revision": 1,
+	}
+	if not beard_id.is_empty():
+		appearance_recipe["beardId"] = _sanitize_slug(beard_id, "beard_neat_trimmed")
+		appearance_recipe["beardColorHex"] = beard_color_hex
+
+	# Per-actor Godot shader palette overrides (isolated per instance!)
+	var palette_overrides: Dictionary = {
+		"skin_living": Color.html(skin_tone_hex),
+		"hair": Color.html(hair_color_hex),
+		"eye_iris": Color.html(eye_iris_hex),
+		"cloth_primary": Color.html(fabric_primary_hex),
+		"cloth_secondary": Color.html(fabric_trim_hex),
+		"cloth_accent": Color.html(metal_hex),
+	}
+
+	var piece_ids_sorted: Array[String] = []
+	for p_item: Dictionary in ordered_pieces:
+		piece_ids_sorted.append(str(p_item.get("garment_id", "")))
+	piece_ids_sorted.sort()
+
+	var visual_signature: String = "%s|%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%s" % [
+		race_id,
+		face_preset_id,
+		hairstyle_id,
+		height_cm,
+		skin_palette_id,
+		hair_palette_id,
+		iris_palette_id,
+		outfit_id,
+		dye_palette_id,
+		headwear_id,
+		beard_id,
+		",".join(piece_ids_sorted),
+	]
+
+	var identity: Dictionary = {
+		"npc_id": stable_id,
+		"stable_npc_id": stable_id,
+		"actor_slug": actor_slug,
+		"world_seed": seed_val,
+		"generator_version": GENERATOR_VERSION,
+		"candidate_index": candidate_index,
+		"appearance_seed": appearance_seed,
+		"is_named_npc": is_named,
+		"story_pin_id": story_pin_id,
+		"pinned_signature_items": pinned_signature_items,
+		"culture_id": culture_id,
+		"faction_id": faction_id,
+		"role": raw_role,
+		"resolved_pool_role": pool_role,
+		"district_id": district_id,
+		"uniform_policy": uniform_policy,
+		"race_id": race_id,
+		"parent_race_id": parent_race_id,
+		"rig_profile_id": rig_profile_id,
+		"body_archetype": body_archetype,
+		"height_scale": height_scale,
+		"height_cm": height_cm,
+		"height_permille": height_permille,
+		"shoulder_permille": shoulder_permille,
+		"waist_permille": waist_permille,
+		"hip_permille": hip_permille,
+		"muscle_permille": muscle_permille,
+		"face_preset_id": face_preset_id,
+		"hairstyle_id": hairstyle_id,
+		"eyebrow_id": eyebrow_id,
+		"beard_id": beard_id,
+		"surface_mark_id": surface_mark_id,
+		"eye_pupil_style": eye_pupil_style,
+		"skin_palette_id": skin_palette_id,
+		"skin_tone_hex": skin_tone_hex,
+		"hair_palette_id": hair_palette_id,
+		"hair_color_hex": hair_color_hex,
+		"iris_palette_id": iris_palette_id,
+		"eye_iris_hex": eye_iris_hex,
+		"eyebrow_color_hex": eyebrow_color_hex,
+		"beard_color_hex": beard_color_hex,
+		"outfit_id": outfit_id,
+		"outfit_plan": outfit_plan,
+		"silhouette_tag": silhouette_tag,
+		"dye_palette_id": dye_palette_id,
+		"dye_palette": {
+			"fabricPrimary": fabric_primary_hex,
+			"fabricTrim": fabric_trim_hex,
+			"leather": leather_hex,
+			"metal": metal_hex,
+		},
+		"headwear_id": headwear_id,
+		"face_accessory_id": face_accessory_id,
+		"garment_pieces": ordered_pieces,
+		"weapon_pieces": weapon_pieces,
+		"appearance_recipe": appearance_recipe,
+		"palette_overrides": palette_overrides,
+		"visual_signature": visual_signature,
+		"has_chancellor_surcoat": has_chancellor_surcoat,
+	}
+	return identity
+
+
+# ============================================================================
+# Authoritative 3D Projection (AvatarRig v2 + CharacterAssembler + Hub Sync)
+# ============================================================================
+
+func project_npc_actor(
+	npc_id: String,
+	host_node: Node3D,
+	spec_or_identity: Dictionary,
+	options: Dictionary = {}
+) -> Dictionary:
+	_ensure_catalogs_loaded()
+	if host_node == null or not is_instance_valid(host_node):
+		return {"ok": false, "reason": "invalid_host_node", "npc_id": npc_id}
+
+	var stable_id: String = npc_id.strip_edges()
+	if stable_id.is_empty():
+		stable_id = _extract_stable_id(spec_or_identity)
+
+	if _actors.has(stable_id):
+		teardown_npc(stable_id)
+
+	var identity: Dictionary = {}
+	if spec_or_identity.has("appearance_recipe") and spec_or_identity.has("garment_pieces"):
+		identity = spec_or_identity.duplicate(true)
+	elif _identities.has(stable_id) and not bool(options.get("force_recompute", false)):
+		identity = (_identities[stable_id] as Dictionary).duplicate(true)
+	else:
+		var spec_copy: Dictionary = spec_or_identity.duplicate(true)
+		spec_copy["id"] = stable_id
+		identity = resolve_npc_identity(spec_copy, int(options.get("world_seed", -1)), 0)
+	_identities[stable_id] = identity
+
+	# Mount modular v2 visual root under host_node
+	var visual_root: Node3D = Node3D.new()
+	visual_root.name = "NpcAppearanceV2Root"
+	host_node.add_child(visual_root)
+
+	var avatar_rig: AvatarRig = AvatarRig.new()
+	avatar_rig.name = "NpcAvatarRigV2"
+	visual_root.add_child(avatar_rig)
+	var rig_profile_id: String = str(identity.get("rig_profile_id", "standard"))
+	var rig_init: Dictionary = avatar_rig.initialize_rig_v2(
+		rig_profile_id,
+		{
+			"include_facial_bones": true,
+			"include_split_skirt_bones": true,
+			"enable_motion_v2": false,
+		}
+	)
+	if not bool(rig_init.get("ok", false)):
+		avatar_rig.initialize_rig_v2(
+			"standard",
+			{
+				"include_facial_bones": true,
+				"include_split_skirt_bones": true,
+				"enable_motion_v2": false,
+			}
+		)
+
+	var h_scale: float = float(identity.get("height_scale", 1.0))
+	var shoulder_scale: float = float(identity.get("shoulder_permille", 1000)) / 1000.0
+	avatar_rig.scale = Vector3(
+		clampf(0.5 + 0.5 * shoulder_scale, 0.85, 1.18),
+		clampf(h_scale, 0.85, 1.16),
+		clampf(0.5 + 0.5 * shoulder_scale, 0.85, 1.18)
+	)
+
+	var palette_overrides: Dictionary = (identity.get("palette_overrides", {}) as Dictionary).duplicate(true)
+	var body_probes: Dictionary = _attach_body_region_probes(avatar_rig, palette_overrides)
+	var face_nodes: Dictionary = _attach_modular_face_and_eyes(avatar_rig, identity, palette_overrides)
+	var hair_nodes: Dictionary = _attach_modular_hair_variants(avatar_rig, identity, palette_overrides)
+
+	var assembler: CharacterAssembler = CharacterAssembler.new()
+	assembler.name = "NpcCharacterAssembler"
+	visual_root.add_child(assembler)
+	var bind_res: Dictionary = assembler.bind_avatar(avatar_rig, null, stable_id)
+	if not bool(bind_res.get("ok", false)):
+		teardown_npc(stable_id)
+		return {"ok": false, "reason": "assembler_bind_failed", "npc_id": stable_id}
+
+	avatar_rig.set_palette_overrides(palette_overrides, true)
+	assembler.set_actor_palette(palette_overrides)
+
+	var actor: Dictionary = {
+		"npc_id": stable_id,
+		"host_node": host_node,
+		"visual_root": visual_root,
+		"avatar_rig": avatar_rig,
+		"assembler": assembler,
+		"wearable_fitter": assembler.wearable_fitter,
+		"identity": identity,
+		"palette_overrides": palette_overrides,
+		"body_probes": body_probes,
+		"face_nodes": face_nodes,
+		"hair_nodes": hair_nodes,
+		"mounted_items": {}, # item_instance_id -> metadata dict
+		"mounted_weapons": {}, # weapon_slot -> metadata dict
+		"item_durability": {}, # item_instance_id -> {current, max, garment_id, host_slot}
+		"broken_items": {}, # item_instance_id -> break record
+		"damaged_slots": {}, # host_slot -> break record
+		"purchase_history": [],
+		"gift_history": [],
+		"hub_synced": false,
+		"hub_loadout_revision": 0,
+		"event_seq": 0,
+		"visual_signature": str(identity.get("visual_signature", "")),
+	}
+	_actors[stable_id] = actor
+
+	# Sync actor identity record to SeedSubsystemHub when bound
+	if _is_hub_ready():
+		var reg_res: Dictionary = _register_actor_in_hub(actor)
+		actor["hub_synced"] = bool(reg_res.get("ok", false))
+		actor["hub_loadout_revision"] = int(reg_res.get("loadout_revision", 0))
+
+	# Mount every modular garment piece through 2PC (Hub + CharacterAssembler)
+	var garment_pieces: Array = identity.get("garment_pieces", []) as Array
+	var mounted_count: int = 0
+	var mount_errors: Array[String] = []
+	for idx: int in range(garment_pieces.size()):
+		var piece: Dictionary = garment_pieces[idx] as Dictionary
+		var gid: String = str(piece.get("garment_id", "")).strip_edges()
+		if gid.is_empty():
+			continue
+		var inst_id: String = "inst_%s_%02d_%s" % [
+			_sanitize_slug(stable_id, "npc"),
+			idx + 1,
+			_sanitize_slug(gid, "garment").left(36),
+		]
+		var m_res: Dictionary = _mount_garment_atomic(actor, {
+			"item_instance_id": inst_id,
+			"garment_id": gid,
+			"host_slot": str(piece.get("host_slot", "upper_outfit")),
+			"mount_slots": piece.get("mount_slots", ["outer_top"]),
+			"layer": int(piece.get("layer", 2)),
+			"pinned": bool(piece.get("pinned", false)),
+			"source": str(piece.get("source", "initial_loadout")),
+			"allow_replace": true,
+			"max_durability": 100,
+		})
+		if bool(m_res.get("ok", false)):
+			mounted_count += 1
+		else:
+			mount_errors.append("%s:%s(%s)" % [gid, str(m_res.get("reason", "mount_failed")), str(m_res.get("error", ""))])
+
+	# Mount pinned/initial weapons cleanly on grip.R / grip.L
+	var weapon_pieces: Array = identity.get("weapon_pieces", []) as Array
+	for wp_raw: Variant in weapon_pieces:
+		if not (wp_raw is Dictionary):
+			continue
+		var wp: Dictionary = wp_raw as Dictionary
+		_mount_weapon_on_socket(
+			actor,
+			str(wp.get("item_id", "")),
+			str(wp.get("weapon_slot", "main_hand")),
+			str(wp.get("socket_id", "grip.R")),
+			bool(wp.get("pinned", false)),
+			100
+		)
+
+	actor["mount_errors"] = mount_errors
+	_refresh_actor_metadata(actor)
+
+	return {
+		"ok": mounted_count >= 1,
+		"npc_id": stable_id,
+		"identity": identity,
+		"avatar_rig": avatar_rig,
+		"assembler": assembler,
+		"wearable_fitter": assembler.wearable_fitter,
+		"mounted_count": mounted_count,
+		"mount_errors": mount_errors,
+		"hub_synced": bool(actor.get("hub_synced", false)),
+		"visual_signature": str(actor.get("visual_signature", "")),
+		"has_chancellor_surcoat": bool(get_npc_loadout_summary(stable_id).get("has_chancellor_surcoat", false)),
+	}
+
+
+# ============================================================================
+# Live Equipment Lifecycle Events: purchase, gift, unequip, replace, break
+# ============================================================================
+
+func on_npc_equipment_event(
+	npc_id: String,
+	event_type: String,
+	payload: Dictionary = {}
+) -> Dictionary:
+	var stable_id: String = npc_id.strip_edges()
+	var ev: String = event_type.strip_edges().to_lower()
+	if not _actors.has(stable_id):
+		return {
+			"ok": false,
+			"reason": "unknown_npc_actor",
+			"npc_id": stable_id,
+			"event_type": ev,
+		}
+	var actor: Dictionary = _actors[stable_id] as Dictionary
+	actor["event_seq"] = int(actor.get("event_seq", 0)) + 1
+
+	match ev:
+		"purchase":
+			return _handle_purchase_or_gift(actor, "purchase", payload)
+		"gift":
+			return _handle_purchase_or_gift(actor, "gift", payload)
+		"unequip":
+			return _handle_unequip(actor, payload)
+		"replace":
+			return _handle_replace(actor, payload)
+		"break":
+			return _handle_break(actor, payload)
+		_:
+			return {
+				"ok": false,
+				"reason": "unsupported_equipment_event",
+				"npc_id": stable_id,
+				"event_type": ev,
+			}
+
+
+func _handle_purchase_or_gift(
+	actor: Dictionary,
+	event_type: String,
+	payload: Dictionary
+) -> Dictionary:
+	var npc_id: String = str(actor.get("npc_id", ""))
+	var item_id: String = str(payload.get("garment_id", payload.get("item_id", ""))).strip_edges()
+	if item_id.is_empty():
+		return {"ok": false, "reason": "empty_item_id", "npc_id": npc_id, "event_type": event_type}
+
+	var is_weapon: bool = bool(payload.get("is_weapon", false)) or _looks_like_weapon(item_id, str(payload.get("slot", "")))
+	if is_weapon:
+		var w_slot: String = str(payload.get("weapon_slot", payload.get("slot", "main_hand"))).strip_edges().to_lower()
+		var socket_id: String = "grip.L" if w_slot == "off_hand" else "grip.R"
+		var w_res: Dictionary = _mount_weapon_on_socket(
+			actor,
+			item_id,
+			w_slot,
+			socket_id,
+			false,
+			int(payload.get("max_durability", 100))
+		)
+		if bool(w_res.get("ok", false)):
+			_record_provenance(actor, event_type, item_id, str(w_res.get("item_instance_id", "")), payload)
+			_refresh_actor_metadata(actor)
+		w_res["event_type"] = event_type
+		w_res["npc_id"] = npc_id
+		w_res["loadout_summary"] = get_npc_loadout_summary(npc_id)
+		return w_res
+
+	var inferred: Dictionary = _infer_garment_slots(item_id)
+	var host_slot: String = str(payload.get("host_slot", "")).strip_edges()
+	if host_slot.is_empty():
+		var legacy_slot: String = str(payload.get("slot", "")).strip_edges()
+		if not legacy_slot.is_empty():
+			var mapped: Dictionary = _map_legacy_slot_to_v2(legacy_slot, item_id)
+			host_slot = str(mapped["host_slot"])
+			if not payload.has("mount_slots"):
+				inferred["mount_slots"] = mapped["mount_slots"]
+			if not payload.has("layer"):
+				inferred["layer"] = mapped["layer"]
+		else:
+			host_slot = str(inferred["host_slot"])
+	var mount_slots: Array = (payload.get("mount_slots", inferred["mount_slots"]) as Array)
+	var layer: int = int(payload.get("layer", inferred["layer"]))
+	var inst_id: String = str(payload.get("item_instance_id", "")).strip_edges()
+	if inst_id.is_empty():
+		inst_id = "inst_%s_%s_%d_%s" % [
+			_sanitize_slug(npc_id, "npc"),
+			event_type,
+			int(actor.get("event_seq", 1)),
+			_sanitize_slug(item_id, "item").left(28),
+		]
+
+	# Protect named NPC pinned story items from silent displacement unless explicitly allowed
+	var conflict_pinned: Dictionary = _find_conflicting_pinned_item(actor, mount_slots, layer)
+	if not conflict_pinned.is_empty() and not bool(payload.get("force_override_story_pin", false)):
+		return {
+			"ok": false,
+			"reason": "story_pin_protected",
+			"npc_id": npc_id,
+			"event_type": event_type,
+			"protected_garment_id": str(conflict_pinned.get("garment_id", "")),
+		}
+
+	var mount_res: Dictionary = _mount_garment_atomic(actor, {
+		"item_instance_id": inst_id,
+		"garment_id": item_id,
+		"host_slot": host_slot,
+		"mount_slots": mount_slots,
+		"layer": layer,
+		"pinned": false,
+		"source": event_type,
+		"allow_replace": true,
+		"dye_override": payload.get("dye_override", {}),
+		"max_durability": int(payload.get("max_durability", 100)),
+	})
+	if not bool(mount_res.get("ok", false)):
+		mount_res["event_type"] = event_type
+		mount_res["npc_id"] = npc_id
+		return mount_res
+
+	# Clear damaged marker for the re-equipped slot
+	var damaged_slots: Dictionary = actor.get("damaged_slots", {}) as Dictionary
+	damaged_slots.erase(host_slot)
+
+	_record_provenance(actor, event_type, item_id, inst_id, payload)
+	_refresh_actor_metadata(actor)
+
+	return {
+		"ok": true,
+		"event_type": event_type,
+		"npc_id": npc_id,
+		"item_instance_id": inst_id,
+		"garment_id": item_id,
+		"host_slot": host_slot,
+		"mount_slots": mount_slots.duplicate(),
+		"layer": layer,
+		"replaced_item_ids": mount_res.get("replaced_item_ids", []),
+		"hub_loadout_revision": int(actor.get("hub_loadout_revision", 0)),
+		"loadout_summary": get_npc_loadout_summary(npc_id),
+	}
+
+
+func _handle_unequip(actor: Dictionary, payload: Dictionary) -> Dictionary:
+	var npc_id: String = str(actor.get("npc_id", ""))
+	var weapon_slot: String = str(payload.get("weapon_slot", "")).strip_edges().to_lower()
+	if weapon_slot.is_empty():
+		var slot_hint: String = str(payload.get("slot", "")).strip_edges().to_lower()
+		if slot_hint == "main_hand" or slot_hint == "off_hand":
+			weapon_slot = slot_hint
+	if not weapon_slot.is_empty():
+		var w_removed: Dictionary = _unmount_weapon_on_socket(
+			actor,
+			weapon_slot,
+			bool(payload.get("force_override_story_pin", false))
+		)
+		if bool(w_removed.get("ok", false)):
+			_refresh_actor_metadata(actor)
+		w_removed["event_type"] = "unequip"
+		w_removed["npc_id"] = npc_id
+		w_removed["loadout_summary"] = get_npc_loadout_summary(npc_id)
+		return w_removed
+
+	var target: Dictionary = _resolve_mounted_item_target(actor, payload)
+	if target.is_empty():
+		return {
+			"ok": false,
+			"reason": "mounted_item_not_found",
+			"npc_id": npc_id,
+			"event_type": "unequip",
+		}
+	if bool(target.get("pinned", false)) and not bool(payload.get("force_override_story_pin", false)):
+		return {
+			"ok": false,
+			"reason": "story_pin_protected",
+			"npc_id": npc_id,
+			"event_type": "unequip",
+			"protected_garment_id": str(target.get("garment_id", "")),
+		}
+
+	var inst_id: String = str(target.get("item_instance_id", ""))
+	var un_res: Dictionary = _unmount_garment_atomic(actor, inst_id)
+	if not bool(un_res.get("ok", false)):
+		un_res["event_type"] = "unequip"
+		un_res["npc_id"] = npc_id
+		return un_res
+
+	_refresh_actor_metadata(actor)
+	return {
+		"ok": true,
+		"event_type": "unequip",
+		"npc_id": npc_id,
+		"unequipped_instance_id": inst_id,
+		"unequipped_garment_id": str(target.get("garment_id", "")),
+		"host_slot": str(target.get("host_slot", "")),
+		"restored_body_regions": un_res.get("restored_body_regions", []),
+		"hair_state": un_res.get("hair_state", {}),
+		"hub_loadout_revision": int(actor.get("hub_loadout_revision", 0)),
+		"loadout_summary": get_npc_loadout_summary(npc_id),
+	}
+
+
+func _handle_replace(actor: Dictionary, payload: Dictionary) -> Dictionary:
+	var npc_id: String = str(actor.get("npc_id", ""))
+	var new_item_id: String = str(payload.get("new_garment_id", payload.get("garment_id", payload.get("item_id", "")))).strip_edges()
+	if new_item_id.is_empty():
+		return {"ok": false, "reason": "empty_replacement_item_id", "npc_id": npc_id, "event_type": "replace"}
+
+	var is_weapon: bool = bool(payload.get("is_weapon", false)) or _looks_like_weapon(new_item_id, str(payload.get("slot", "")))
+	if is_weapon:
+		var w_slot: String = str(payload.get("weapon_slot", payload.get("slot", "main_hand"))).strip_edges().to_lower()
+		var old_weapons: Dictionary = actor.get("mounted_weapons", {}) as Dictionary
+		var prev_id: String = str((old_weapons.get(w_slot, {}) as Dictionary).get("item_id", ""))
+		var socket_id: String = "grip.L" if w_slot == "off_hand" else "grip.R"
+		var w_res: Dictionary = _mount_weapon_on_socket(
+			actor,
+			new_item_id,
+			w_slot,
+			socket_id,
+			false,
+			int(payload.get("max_durability", 100))
+		)
+		if bool(w_res.get("ok", false)):
+			_refresh_actor_metadata(actor)
+		w_res["event_type"] = "replace"
+		w_res["npc_id"] = npc_id
+		w_res["replaced_item_id"] = prev_id
+		w_res["loadout_summary"] = get_npc_loadout_summary(npc_id)
+		return w_res
+
+	var inferred: Dictionary = _infer_garment_slots(new_item_id)
+	var host_slot: String = str(payload.get("host_slot", "")).strip_edges()
+	if host_slot.is_empty():
+		var legacy_slot: String = str(payload.get("slot", "")).strip_edges()
+		if not legacy_slot.is_empty():
+			var mapped: Dictionary = _map_legacy_slot_to_v2(legacy_slot, new_item_id)
+			host_slot = str(mapped["host_slot"])
+			if not payload.has("mount_slots"):
+				inferred["mount_slots"] = mapped["mount_slots"]
+			if not payload.has("layer"):
+				inferred["layer"] = mapped["layer"]
+		else:
+			host_slot = str(inferred["host_slot"])
+	var mount_slots: Array = (payload.get("mount_slots", inferred["mount_slots"]) as Array)
+	var layer: int = int(payload.get("layer", inferred["layer"]))
+
+	# Resolve old item explicitly or by slot/exclusive group occupancy
+	var old_target: Dictionary = {}
+	if payload.has("old_item_instance_id") or payload.has("old_garment_id"):
+		old_target = _resolve_mounted_item_target(actor, {
+			"item_instance_id": str(payload.get("old_item_instance_id", "")),
+			"garment_id": str(payload.get("old_garment_id", "")),
+		})
+	else:
+		old_target = _find_conflicting_mounted_item(actor, mount_slots, layer)
+		if old_target.is_empty():
+			old_target = _resolve_mounted_item_target(actor, {"host_slot": host_slot})
+
+	if not old_target.is_empty() and bool(old_target.get("pinned", false)) and not bool(payload.get("force_override_story_pin", false)):
+		return {
+			"ok": false,
+			"reason": "story_pin_protected",
+			"npc_id": npc_id,
+			"event_type": "replace",
+			"protected_garment_id": str(old_target.get("garment_id", "")),
+		}
+
+	var new_inst_id: String = str(payload.get("item_instance_id", "")).strip_edges()
+	if new_inst_id.is_empty():
+		new_inst_id = "inst_%s_replace_%d_%s" % [
+			_sanitize_slug(npc_id, "npc"),
+			int(actor.get("event_seq", 1)),
+			_sanitize_slug(new_item_id, "item").left(28),
+		]
+
+	var swap_res: Dictionary = _swap_garment_atomic(
+		actor,
+		str(old_target.get("item_instance_id", "")),
+		{
+			"item_instance_id": new_inst_id,
+			"garment_id": new_item_id,
+			"host_slot": host_slot,
+			"mount_slots": mount_slots,
+			"layer": layer,
+			"pinned": false,
+			"source": "replace",
+			"dye_override": payload.get("dye_override", {}),
+			"max_durability": int(payload.get("max_durability", 100)),
+		}
+	)
+	if not bool(swap_res.get("ok", false)):
+		swap_res["event_type"] = "replace"
+		swap_res["npc_id"] = npc_id
+		return swap_res
+
+	var damaged_slots: Dictionary = actor.get("damaged_slots", {}) as Dictionary
+	damaged_slots.erase(host_slot)
+	_refresh_actor_metadata(actor)
+
+	return {
+		"ok": true,
+		"event_type": "replace",
+		"npc_id": npc_id,
+		"old_item_instance_id": str(old_target.get("item_instance_id", "")),
+		"old_garment_id": str(old_target.get("garment_id", "")),
+		"new_item_instance_id": new_inst_id,
+		"new_garment_id": new_item_id,
+		"host_slot": host_slot,
+		"hub_loadout_revision": int(actor.get("hub_loadout_revision", 0)),
+		"loadout_summary": get_npc_loadout_summary(npc_id),
+	}
+
+
+func _handle_break(actor: Dictionary, payload: Dictionary) -> Dictionary:
+	var npc_id: String = str(actor.get("npc_id", ""))
+	var reason: String = str(payload.get("reason", "durability_depleted"))
+	var weapon_slot: String = str(payload.get("weapon_slot", "")).strip_edges().to_lower()
+	if weapon_slot.is_empty():
+		var slot_hint: String = str(payload.get("slot", "")).strip_edges().to_lower()
+		if slot_hint == "main_hand" or slot_hint == "off_hand":
+			weapon_slot = slot_hint
+
+	if not weapon_slot.is_empty():
+		var mounted_weapons: Dictionary = actor.get("mounted_weapons", {}) as Dictionary
+		if not mounted_weapons.has(weapon_slot):
+			return {"ok": false, "reason": "weapon_slot_empty", "npc_id": npc_id, "event_type": "break"}
+		var wrec: Dictionary = mounted_weapons[weapon_slot] as Dictionary
+		var w_inst: String = str(wrec.get("item_instance_id", ""))
+		var w_id: String = str(wrec.get("item_id", ""))
+		var w_un: Dictionary = _unmount_weapon_on_socket(actor, weapon_slot, true)
+		if not bool(w_un.get("ok", false)):
+			w_un["event_type"] = "break"
+			return w_un
+		var break_rec: Dictionary = {
+			"item_instance_id": w_inst,
+			"garment_id": w_id,
+			"host_slot": weapon_slot,
+			"durability": 0,
+			"reason": reason,
+			"event_seq": int(actor.get("event_seq", 0)),
+		}
+		(actor.get("broken_items", {}) as Dictionary)[w_inst] = break_rec
+		(actor.get("damaged_slots", {}) as Dictionary)[weapon_slot] = break_rec
+		var dur_map: Dictionary = actor.get("item_durability", {}) as Dictionary
+		if dur_map.has(w_inst):
+			(dur_map[w_inst] as Dictionary)["current"] = 0
+		_refresh_actor_metadata(actor)
+		return {
+			"ok": true,
+			"event_type": "break",
+			"npc_id": npc_id,
+			"broken_instance_id": w_inst,
+			"broken_garment_id": w_id,
+			"host_slot": weapon_slot,
+			"fallback_equipped": false,
+			"loadout_summary": get_npc_loadout_summary(npc_id),
+		}
+
+	var target: Dictionary = _resolve_mounted_item_target(actor, payload)
+	if target.is_empty():
+		return {
+			"ok": false,
+			"reason": "mounted_item_not_found",
+			"npc_id": npc_id,
+			"event_type": "break",
+		}
+	if bool(target.get("pinned", false)) and not bool(payload.get("force_override_story_pin", false)):
+		return {
+			"ok": false,
+			"reason": "story_pin_protected",
+			"npc_id": npc_id,
+			"event_type": "break",
+			"protected_garment_id": str(target.get("garment_id", "")),
+		}
+
+	var inst_id: String = str(target.get("item_instance_id", ""))
+	var gid: String = str(target.get("garment_id", ""))
+	var host_slot: String = str(target.get("host_slot", ""))
+
+	var un_res: Dictionary = _unmount_garment_atomic(actor, inst_id)
+	if not bool(un_res.get("ok", false)):
+		un_res["event_type"] = "break"
+		un_res["npc_id"] = npc_id
+		return un_res
+
+	var break_record: Dictionary = {
+		"item_instance_id": inst_id,
+		"garment_id": gid,
+		"host_slot": host_slot,
+		"durability": 0,
+		"reason": reason,
+		"event_seq": int(actor.get("event_seq", 0)),
+	}
+	(actor.get("broken_items", {}) as Dictionary)[inst_id] = break_record
+	(actor.get("damaged_slots", {}) as Dictionary)[host_slot] = break_record
+	var dur_table: Dictionary = actor.get("item_durability", {}) as Dictionary
+	if dur_table.has(inst_id):
+		(dur_table[inst_id] as Dictionary)["current"] = 0
+
+	var fallback_equipped: bool = false
+	var fallback_inst_id: String = ""
+	var fallback_gid: String = str(payload.get("fallback_garment_id", "")).strip_edges()
+	if not fallback_gid.is_empty() and not FORBIDDEN_GENERAL_GARMENT_IDS.has(fallback_gid):
+		var fb_inf: Dictionary = _infer_garment_slots(fallback_gid)
+		fallback_inst_id = "inst_%s_fallback_%d_%s" % [
+			_sanitize_slug(npc_id, "npc"),
+			int(actor.get("event_seq", 1)),
+			_sanitize_slug(fallback_gid, "fallback").left(24),
+		]
+		var fb_res: Dictionary = _mount_garment_atomic(actor, {
+			"item_instance_id": fallback_inst_id,
+			"garment_id": fallback_gid,
+			"host_slot": str(fb_inf["host_slot"]),
+			"mount_slots": fb_inf["mount_slots"],
+			"layer": int(fb_inf["layer"]),
+			"pinned": false,
+			"source": "break_fallback",
+			"allow_replace": true,
+			"max_durability": 50,
+		})
+		fallback_equipped = bool(fb_res.get("ok", false))
+
+	_refresh_actor_metadata(actor)
+
+	return {
+		"ok": true,
+		"event_type": "break",
+		"npc_id": npc_id,
+		"broken_instance_id": inst_id,
+		"broken_garment_id": gid,
+		"host_slot": host_slot,
+		"restored_body_regions": un_res.get("restored_body_regions", []),
+		"hair_state": un_res.get("hair_state", {}),
+		"fallback_equipped": fallback_equipped,
+		"fallback_instance_id": fallback_inst_id,
+		"fallback_garment_id": fallback_gid if fallback_equipped else "",
+		"hub_loadout_revision": int(actor.get("hub_loadout_revision", 0)),
+		"loadout_summary": get_npc_loadout_summary(npc_id),
+	}
+
+
+# ============================================================================
+# Frame Stepping & Zero-Leak Teardown
+# ============================================================================
+
+func step_actor(npc_id: String, dt: float, body_vel: Vector3 = Vector3.ZERO, wind_vec: Vector3 = Vector3.ZERO) -> void:
+	if not _actors.has(npc_id):
+		return
+	var actor: Dictionary = _actors[npc_id] as Dictionary
+	var assembler: CharacterAssembler = actor.get("assembler", null) as CharacterAssembler
+	if assembler != null and is_instance_valid(assembler):
+		assembler.step(dt, body_vel, wind_vec)
+
+
+func teardown_npc(npc_id: String) -> void:
+	if not _actors.has(npc_id):
+		return
+	var actor: Dictionary = _actors[npc_id] as Dictionary
+	_actors.erase(npc_id)
+
+	var mounted_weapons: Dictionary = actor.get("mounted_weapons", {}) as Dictionary
+	for w_raw: Variant in mounted_weapons.values():
+		if w_raw is Dictionary:
+			var wnode: Variant = (w_raw as Dictionary).get("node", null)
+			if wnode is Node and is_instance_valid(wnode):
+				var wn: Node = wnode as Node
+				if wn.get_parent() != null:
+					wn.get_parent().remove_child(wn)
+				wn.free()
+	mounted_weapons.clear()
+
+	var assembler: CharacterAssembler = actor.get("assembler", null) as CharacterAssembler
+	if assembler != null and is_instance_valid(assembler):
+		assembler.teardown()
+		if assembler.get_parent() != null:
+			assembler.get_parent().remove_child(assembler)
+		assembler.free()
+
+	var visual_root: Node3D = actor.get("visual_root", null) as Node3D
+	if visual_root != null and is_instance_valid(visual_root):
+		if visual_root.get_parent() != null:
+			visual_root.get_parent().remove_child(visual_root)
+		visual_root.free()
+
+
+func teardown_all() -> void:
+	var ids: Array = _actors.keys().duplicate()
+	for id_raw: Variant in ids:
+		teardown_npc(str(id_raw))
+	_actors.clear()
+
+
+# ============================================================================
+# Atomic 2PC Mounting / Swapping / Unmounting (Hub + CharacterAssembler)
+# ============================================================================
+
+func _mount_garment_atomic(actor: Dictionary, cfg: Dictionary) -> Dictionary:
+	var npc_id: String = str(actor.get("npc_id", ""))
+	var inst_id: String = str(cfg.get("item_instance_id", "")).strip_edges()
+	var gid: String = str(cfg.get("garment_id", "")).strip_edges()
+	var host_slot: String = str(cfg.get("host_slot", "upper_outfit")).strip_edges()
+	var mount_slots: Array = (cfg.get("mount_slots", ["outer_top"]) as Array).duplicate()
+	var layer: int = clampi(int(cfg.get("layer", 2)), 1, 4)
+	var allow_replace: bool = bool(cfg.get("allow_replace", true))
+	var dye_override: Dictionary = cfg.get("dye_override", {}) as Dictionary
+
+	var assembler: CharacterAssembler = actor.get("assembler", null) as CharacterAssembler
+	if assembler == null or not is_instance_valid(assembler):
+		return {"ok": false, "reason": "missing_assembler"}
+
+	var plan: Dictionary = _build_garment_mount_plan(actor, inst_id, gid, host_slot, mount_slots, layer, dye_override)
+	var conflict_item: Dictionary = _find_conflicting_mounted_item(actor, mount_slots, layer)
+	var replaced_ids: Array[String] = []
+
+	# Phase 1: Rust SeedSubsystemHub 2PC (if bound & synced)
+	var hub_tx_id: String = ""
+	if _is_hub_ready() and bool(actor.get("hub_synced", false)):
+		var actor_identity: Dictionary = actor.get("identity", {}) as Dictionary
+		var is_tapered_hub_torso: bool = int(actor_identity.get("height_cm", 176)) < 125 or str(actor_identity.get("parent_race_id", "")) == "half_orc"
+		var reg_g: Dictionary = _ensure_hub_garment_registered(gid, plan, is_tapered_hub_torso)
+		if not bool(reg_g.get("ok", false)):
+			return {
+				"ok": false,
+				"reason": "hub_garment_register_failed",
+				"error": str(reg_g.get("error", "")),
+			}
+		var grant_res: Variant = _subsystem_hub.call("grant_inventory_item_v2", npc_id, {
+			"item_instance_id": inst_id,
+			"garment_id": gid,
+			"owner_actor_id": npc_id,
+			"host_slot": host_slot,
+			"quantity": 1,
+		})
+		if grant_res is Dictionary and not bool((grant_res as Dictionary).get("ok", false)):
+			return {
+				"ok": false,
+				"reason": "hub_inventory_grant_failed",
+				"error": str((grant_res as Dictionary).get("error", "")),
+			}
+		_cmd_seq += 1
+		var cmd_id: String = "wp_ac28_mount_%d_%s" % [_cmd_seq, _sanitize_slug(inst_id, "item").left(24)]
+		var op: Dictionary = {
+			"op": "swap" if (not conflict_item.is_empty() and allow_replace) else "equip",
+			"item_instance_id": inst_id,
+			"target_host_slot": host_slot,
+		}
+		if str(op["op"]) == "equip":
+			op["allow_replace"] = allow_replace
+		var prep_hub: Variant = _subsystem_hub.call(
+			"prepare_equipment_v2",
+			cmd_id,
+			npc_id,
+			int(actor.get("hub_loadout_revision", 0)),
+			op
+		)
+		if not (prep_hub is Dictionary) or not bool((prep_hub as Dictionary).get("ok", false)):
+			return {
+				"ok": false,
+				"reason": "hub_prepare_failed",
+				"error": str((prep_hub as Dictionary).get("error", "unknown")) if prep_hub is Dictionary else "invalid_reply",
+			}
+		hub_tx_id = str((prep_hub as Dictionary).get("tx_id", ""))
+
+	# Phase 2: Godot CharacterAssembler 2PC
+	var gd_ok: bool = false
+	var gd_err: String = ""
+	if not conflict_item.is_empty() and allow_replace:
+		var old_inst: String = str(conflict_item.get("item_instance_id", ""))
+		var swap_gd: Dictionary = assembler.swap_garment_plan(plan)
+		gd_ok = bool(swap_gd.get("ok", false))
+		gd_err = str(swap_gd.get("error", swap_gd.get("detail", "")))
+		if gd_ok:
+			replaced_ids.append(old_inst)
+			(actor.get("mounted_items", {}) as Dictionary).erase(old_inst)
+			var rep_raw2: Variant = swap_gd.get("replaced_ids", swap_gd.get("replaced_item_ids", []))
+			if rep_raw2 is Array:
+				for r2_id: Variant in (rep_raw2 as Array):
+					var r2s: String = str(r2_id)
+					if not replaced_ids.has(r2s):
+						replaced_ids.append(r2s)
+					(actor.get("mounted_items", {}) as Dictionary).erase(r2s)
+	else:
+		var prep_gd: Dictionary = assembler.prepare_equip(plan, allow_replace)
+		if bool(prep_gd.get("ok", false)):
+			var tx_id: String = str(prep_gd.get("tx_id", ""))
+			var commit_gd: Dictionary = assembler.commit_tx(tx_id)
+			gd_ok = bool(commit_gd.get("ok", false))
+			gd_err = str(commit_gd.get("error", commit_gd.get("detail", "")))
+			if gd_ok:
+				var rep_raw: Variant = commit_gd.get("replaced_ids", commit_gd.get("replaced_item_ids", []))
+				if rep_raw is Array:
+					for r_id: Variant in (rep_raw as Array):
+						var rs: String = str(r_id)
+						replaced_ids.append(rs)
+						(actor.get("mounted_items", {}) as Dictionary).erase(rs)
+		else:
+			gd_err = str(prep_gd.get("error", prep_gd.get("detail", "prepare_failed")))
+
+	if not gd_ok:
+		if not hub_tx_id.is_empty() and _is_hub_ready():
+			_subsystem_hub.call("abort_equipment_v2", hub_tx_id, npc_id)
+		return {"ok": false, "reason": "assembler_mount_failed", "error": gd_err}
+
+	if not hub_tx_id.is_empty() and _is_hub_ready():
+		var commit_hub: Variant = _subsystem_hub.call("commit_equipment_v2", hub_tx_id, npc_id)
+		if commit_hub is Dictionary and bool((commit_hub as Dictionary).get("ok", false)):
+			actor["hub_loadout_revision"] = int((commit_hub as Dictionary).get("committed_revision", int(actor.get("hub_loadout_revision", 0)) + 1))
+
+	var max_dur: int = maxi(1, int(cfg.get("max_durability", 100)))
+	var mounted_rec: Dictionary = {
+		"item_instance_id": inst_id,
+		"garment_id": gid,
+		"host_slot": host_slot,
+		"mount_slots": mount_slots.duplicate(),
+		"layer": layer,
+		"pinned": bool(cfg.get("pinned", false)),
+		"source": str(cfg.get("source", "mount")),
+		"coverage_mask": (plan.get("coverage_mask", []) as Array).duplicate(),
+	}
+	(actor.get("mounted_items", {}) as Dictionary)[inst_id] = mounted_rec
+	(actor.get("item_durability", {}) as Dictionary)[inst_id] = {
+		"current": max_dur,
+		"max": max_dur,
+		"garment_id": gid,
+		"host_slot": host_slot,
+	}
+
+	return {
+		"ok": true,
+		"item_instance_id": inst_id,
+		"garment_id": gid,
+		"replaced_item_ids": replaced_ids,
+	}
+
+
+func _swap_garment_atomic(actor: Dictionary, old_inst_id: String, new_cfg: Dictionary) -> Dictionary:
+	var npc_id: String = str(actor.get("npc_id", ""))
+	var new_inst: String = str(new_cfg.get("item_instance_id", "")).strip_edges()
+	var new_gid: String = str(new_cfg.get("garment_id", "")).strip_edges()
+	var host_slot: String = str(new_cfg.get("host_slot", "upper_outfit")).strip_edges()
+	var mount_slots: Array = (new_cfg.get("mount_slots", ["outer_top"]) as Array).duplicate()
+	var layer: int = clampi(int(new_cfg.get("layer", 2)), 1, 4)
+	var dye_override: Dictionary = new_cfg.get("dye_override", {}) as Dictionary
+
+	if old_inst_id.is_empty():
+		var fallback_cfg: Dictionary = new_cfg.duplicate(true)
+		fallback_cfg["allow_replace"] = true
+		return _mount_garment_atomic(actor, fallback_cfg)
+
+	var assembler: CharacterAssembler = actor.get("assembler", null) as CharacterAssembler
+	if assembler == null or not is_instance_valid(assembler):
+		return {"ok": false, "reason": "missing_assembler"}
+
+	var plan: Dictionary = _build_garment_mount_plan(actor, new_inst, new_gid, host_slot, mount_slots, layer, dye_override)
+
+	# Check whether old item occupies a different mount slot/layer (if so, unequip old cleanly before/with swap)
+	var old_rec: Dictionary = (actor.get("mounted_items", {}) as Dictionary).get(old_inst_id, {}) as Dictionary
+	var same_slot_swap: bool = _shares_exclusive_group(
+		old_rec.get("mount_slots", []) as Array,
+		mount_slots
+	)
+
+	var hub_tx_id: String = ""
+	if _is_hub_ready() and bool(actor.get("hub_synced", false)):
+		var actor_identity2: Dictionary = actor.get("identity", {}) as Dictionary
+		var is_tapered_hub_torso2: bool = int(actor_identity2.get("height_cm", 176)) < 125 or str(actor_identity2.get("parent_race_id", "")) == "half_orc"
+		var reg_g: Dictionary = _ensure_hub_garment_registered(new_gid, plan, is_tapered_hub_torso2)
+		if not bool(reg_g.get("ok", false)):
+			return {"ok": false, "reason": "hub_garment_register_failed", "error": str(reg_g.get("error", ""))}
+		if not same_slot_swap and not old_inst_id.is_empty():
+			var pre_un: Dictionary = _hub_unequip_instance(actor, old_inst_id)
+			if not bool(pre_un.get("ok", false)):
+				return pre_un
+		var grant_res: Variant = _subsystem_hub.call("grant_inventory_item_v2", npc_id, {
+			"item_instance_id": new_inst,
+			"garment_id": new_gid,
+			"owner_actor_id": npc_id,
+			"host_slot": host_slot,
+			"quantity": 1,
+		})
+		if grant_res is Dictionary and not bool((grant_res as Dictionary).get("ok", false)):
+			return {"ok": false, "reason": "hub_inventory_grant_failed", "error": str((grant_res as Dictionary).get("error", ""))}
+		_cmd_seq += 1
+		var cmd_id: String = "wp_ac28_swap_%d_%s" % [_cmd_seq, _sanitize_slug(new_inst, "item").left(24)]
+		var op: Dictionary = {
+			"op": "swap" if same_slot_swap else "equip",
+			"item_instance_id": new_inst,
+			"target_host_slot": host_slot,
+		}
+		if str(op["op"]) == "equip":
+			op["allow_replace"] = true
+		var prep_hub: Variant = _subsystem_hub.call(
+			"prepare_equipment_v2",
+			cmd_id,
+			npc_id,
+			int(actor.get("hub_loadout_revision", 0)),
+			op
+		)
+		if not (prep_hub is Dictionary) or not bool((prep_hub as Dictionary).get("ok", false)):
+			return {
+				"ok": false,
+				"reason": "hub_swap_prepare_failed",
+				"error": str((prep_hub as Dictionary).get("error", "unknown")) if prep_hub is Dictionary else "invalid_reply",
+			}
+		hub_tx_id = str((prep_hub as Dictionary).get("tx_id", ""))
+
+	var gd_swap_ok: bool = false
+	var gd_swap_err: String = ""
+	if same_slot_swap:
+		var swap_gd: Dictionary = assembler.swap_garment_plan(plan)
+		gd_swap_ok = bool(swap_gd.get("ok", false))
+		gd_swap_err = str(swap_gd.get("error", swap_gd.get("detail", "")))
+	else:
+		var prep_batch: Dictionary = assembler.prepare_batch([plan], [old_inst_id], true)
+		if bool(prep_batch.get("ok", false)):
+			var commit_batch: Dictionary = assembler.commit_tx(str(prep_batch.get("tx_id", "")))
+			gd_swap_ok = bool(commit_batch.get("ok", false))
+			gd_swap_err = str(commit_batch.get("error", commit_batch.get("detail", "")))
+		else:
+			gd_swap_err = str(prep_batch.get("error", prep_batch.get("detail", "")))
+	if not gd_swap_ok:
+		if not hub_tx_id.is_empty() and _is_hub_ready():
+			_subsystem_hub.call("abort_equipment_v2", hub_tx_id, npc_id)
+		return {"ok": false, "reason": "assembler_swap_failed", "error": gd_swap_err}
+
+	if not hub_tx_id.is_empty() and _is_hub_ready():
+		var commit_hub: Variant = _subsystem_hub.call("commit_equipment_v2", hub_tx_id, npc_id)
+		if commit_hub is Dictionary and bool((commit_hub as Dictionary).get("ok", false)):
+			actor["hub_loadout_revision"] = int((commit_hub as Dictionary).get("committed_revision", int(actor.get("hub_loadout_revision", 0)) + 1))
+
+	var mounted_items: Dictionary = actor.get("mounted_items", {}) as Dictionary
+	mounted_items.erase(old_inst_id)
+	var max_dur: int = maxi(1, int(new_cfg.get("max_durability", 100)))
+	mounted_items[new_inst] = {
+		"item_instance_id": new_inst,
+		"garment_id": new_gid,
+		"host_slot": host_slot,
+		"mount_slots": mount_slots.duplicate(),
+		"layer": layer,
+		"pinned": bool(new_cfg.get("pinned", false)),
+		"source": str(new_cfg.get("source", "replace")),
+		"coverage_mask": (plan.get("coverage_mask", []) as Array).duplicate(),
+	}
+	(actor.get("item_durability", {}) as Dictionary)[new_inst] = {
+		"current": max_dur,
+		"max": max_dur,
+		"garment_id": new_gid,
+		"host_slot": host_slot,
+	}
+
+	return {
+		"ok": true,
+		"old_item_instance_id": old_inst_id,
+		"new_item_instance_id": new_inst,
+	}
+
+
+func _unmount_garment_atomic(actor: Dictionary, inst_id: String) -> Dictionary:
+	var assembler: CharacterAssembler = actor.get("assembler", null) as CharacterAssembler
+	if assembler == null or not is_instance_valid(assembler):
+		return {"ok": false, "reason": "missing_assembler"}
+
+	var refcounts_before: Dictionary = assembler.get_body_mask_refcounts()
+
+	if _is_hub_ready() and bool(actor.get("hub_synced", false)):
+		var hub_un: Dictionary = _hub_unequip_instance(actor, inst_id)
+		if not bool(hub_un.get("ok", false)):
+			return hub_un
+
+	var gd_un: Dictionary = assembler.unequip_garment(inst_id)
+	if not bool(gd_un.get("ok", false)):
+		return {"ok": false, "reason": "assembler_unequip_failed", "error": str(gd_un.get("error", gd_un.get("detail", "")))}
+
+	(actor.get("mounted_items", {}) as Dictionary).erase(inst_id)
+
+	var refcounts_after: Dictionary = assembler.get_body_mask_refcounts()
+	var restored_regions: Array[String] = []
+	for reg_raw: Variant in refcounts_before.keys():
+		var reg: String = str(reg_raw)
+		if int(refcounts_before.get(reg, 0)) > 0 and int(refcounts_after.get(reg, 0)) == 0:
+			restored_regions.append(reg)
+
+	var avatar_rig: AvatarRig = actor.get("avatar_rig", null) as AvatarRig
+	var hair_state: Dictionary = avatar_rig.get_hair_coexistence_state() if (avatar_rig != null and is_instance_valid(avatar_rig)) else {}
+
+	return {
+		"ok": true,
+		"unequipped_instance_id": inst_id,
+		"restored_body_regions": restored_regions,
+		"hair_state": hair_state,
+	}
+
+
+func _hub_unequip_instance(actor: Dictionary, inst_id: String) -> Dictionary:
+	var npc_id: String = str(actor.get("npc_id", ""))
+	_cmd_seq += 1
+	var cmd_id: String = "wp_ac28_unequip_%d_%s" % [_cmd_seq, _sanitize_slug(inst_id, "item").left(24)]
+	var prep_hub: Variant = _subsystem_hub.call(
+		"prepare_equipment_v2",
+		cmd_id,
+		npc_id,
+		int(actor.get("hub_loadout_revision", 0)),
+		{
+			"op": "unequip_by_instance",
+			"item_instance_id": inst_id,
+		}
+	)
+	if not (prep_hub is Dictionary) or not bool((prep_hub as Dictionary).get("ok", false)):
+		return {
+			"ok": false,
+			"reason": "hub_unequip_prepare_failed",
+			"error": str((prep_hub as Dictionary).get("error", "unknown")) if prep_hub is Dictionary else "invalid_reply",
+		}
+	var tx_id: String = str((prep_hub as Dictionary).get("tx_id", ""))
+	var commit_hub: Variant = _subsystem_hub.call("commit_equipment_v2", tx_id, npc_id)
+	if not (commit_hub is Dictionary) or not bool((commit_hub as Dictionary).get("ok", false)):
+		return {
+			"ok": false,
+			"reason": "hub_unequip_commit_failed",
+			"error": str((commit_hub as Dictionary).get("error", "unknown")) if commit_hub is Dictionary else "invalid_reply",
+		}
+	actor["hub_loadout_revision"] = int((commit_hub as Dictionary).get("committed_revision", int(actor.get("hub_loadout_revision", 0)) + 1))
+	return {"ok": true}
+
+
+func _get_or_create_socket_anchor(avatar_rig: AvatarRig, socket_id: String) -> Node3D:
+	if avatar_rig == null or not is_instance_valid(avatar_rig):
+		return null
+	var skel: Skeleton3D = avatar_rig.skeleton
+	if skel == null:
+		return null
+	var anchor_name: String = "NpcSocketAnchor_%s" % socket_id.replace(".", "_")
+	var existing: Node = skel.get_node_or_null(anchor_name)
+	if existing is Node3D and is_instance_valid(existing):
+		var inner: Node = existing.get_node_or_null("SocketOrigin")
+		return inner as Node3D if inner is Node3D else (existing as Node3D)
+	var sock_def: Dictionary = avatar_rig.get_socket_definition(socket_id)
+	var bone_name: String = str(sock_def.get("bone", "head" if socket_id.begins_with("head.") else "hand.R"))
+	if skel.find_bone(bone_name) < 0:
+		var fb: String = str(sock_def.get("fallback_bone", "head"))
+		if skel.find_bone(fb) >= 0:
+			bone_name = fb
+		else:
+			return null
+	var att: BoneAttachment3D = BoneAttachment3D.new()
+	att.name = anchor_name
+	att.bone_name = bone_name
+	skel.add_child(att)
+	var origin: Node3D = Node3D.new()
+	origin.name = "SocketOrigin"
+	var pos_raw: Variant = sock_def.get("pos", Vector3.ZERO)
+	if pos_raw is Vector3:
+		origin.position = pos_raw as Vector3
+	elif pos_raw is Array and (pos_raw as Array).size() >= 3:
+		var pa: Array = pos_raw as Array
+		origin.position = Vector3(float(pa[0]), float(pa[1]), float(pa[2]))
+	att.add_child(origin)
+	return origin
+
+
+func _mount_weapon_on_socket(
+	actor: Dictionary,
+	weapon_id: String,
+	weapon_slot: String,
+	socket_id: String,
+	pinned: bool,
+	max_durability: int
+) -> Dictionary:
+	var avatar_rig: AvatarRig = actor.get("avatar_rig", null) as AvatarRig
+	if avatar_rig == null or not is_instance_valid(avatar_rig):
+		return {"ok": false, "reason": "missing_avatar_rig"}
+	var sock_node: Node3D = _get_or_create_socket_anchor(avatar_rig, socket_id)
+	if sock_node == null or not is_instance_valid(sock_node):
+		return {"ok": false, "reason": "missing_weapon_socket", "socket_id": socket_id}
+
+	var mounted_weapons: Dictionary = actor.get("mounted_weapons", {}) as Dictionary
+	if mounted_weapons.has(weapon_slot):
+		var old_w: Dictionary = mounted_weapons[weapon_slot] as Dictionary
+		var old_node: Variant = old_w.get("node", null)
+		if old_node is Node and is_instance_valid(old_node):
+			var on: Node = old_node as Node
+			if on.get_parent() != null:
+				on.get_parent().remove_child(on)
+			on.free()
+		mounted_weapons.erase(weapon_slot)
+
+	var npc_id: String = str(actor.get("npc_id", ""))
+	var inst_id: String = "inst_%s_wpn_%s_%d" % [
+		_sanitize_slug(npc_id, "npc"),
+		_sanitize_slug(weapon_id, "weapon").left(24),
+		int(actor.get("event_seq", 0)),
+	]
+	var w_root: Node3D = Node3D.new()
+	w_root.name = "Weapon_%s_%s" % [weapon_slot, _sanitize_slug(weapon_id, "wpn").left(24)]
+	w_root.set_meta("item_instance_id", inst_id)
+	w_root.set_meta("weapon_id", weapon_id)
+	w_root.set_meta("weapon_slot", weapon_slot)
+
+	var dye_pal: Dictionary = (actor.get("identity", {}) as Dictionary).get("dye_palette", {}) as Dictionary
+	var metal_col: Color = Color.html(_ensure_hex(str(dye_pal.get("metal", "#b8bfc9")), "#b8bfc9"))
+	var leather_col: Color = Color.html(_ensure_hex(str(dye_pal.get("leather", "#593b25")), "#593b25"))
+
+	var mesh_inst: MeshInstance3D = MeshInstance3D.new()
+	mesh_inst.name = "WeaponMesh"
+	var is_hammer: bool = weapon_id.to_lower().contains("hammer") or weapon_id.to_lower().contains("mace")
+	mesh_inst.mesh = _build_sculpted_weapon_mesh(is_hammer)
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_color = metal_col if not is_hammer else metal_col.lerp(leather_col, 0.25)
+	mat.metallic = 0.72
+	mat.roughness = 0.34
+	mesh_inst.material_override = mat
+	w_root.add_child(mesh_inst)
+	sock_node.add_child(w_root)
+
+	var safe_dur: int = maxi(1, max_durability)
+	mounted_weapons[weapon_slot] = {
+		"item_instance_id": inst_id,
+		"item_id": weapon_id,
+		"weapon_slot": weapon_slot,
+		"socket_id": socket_id,
+		"pinned": pinned,
+		"node": w_root,
+	}
+	(actor.get("item_durability", {}) as Dictionary)[inst_id] = {
+		"current": safe_dur,
+		"max": safe_dur,
+		"garment_id": weapon_id,
+		"host_slot": weapon_slot,
+	}
+
+	return {
+		"ok": true,
+		"item_instance_id": inst_id,
+		"item_id": weapon_id,
+		"weapon_slot": weapon_slot,
+		"socket_id": socket_id,
+	}
+
+
+func _unmount_weapon_on_socket(
+	actor: Dictionary,
+	weapon_slot: String,
+	force_override_story_pin: bool
+) -> Dictionary:
+	var mounted_weapons: Dictionary = actor.get("mounted_weapons", {}) as Dictionary
+	if not mounted_weapons.has(weapon_slot):
+		return {"ok": false, "reason": "weapon_slot_empty", "weapon_slot": weapon_slot}
+	var wrec: Dictionary = mounted_weapons[weapon_slot] as Dictionary
+	if bool(wrec.get("pinned", false)) and not force_override_story_pin:
+		return {
+			"ok": false,
+			"reason": "story_pin_protected",
+			"protected_garment_id": str(wrec.get("item_id", "")),
+		}
+	var wnode: Variant = wrec.get("node", null)
+	if wnode is Node and is_instance_valid(wnode):
+		var wn: Node = wnode as Node
+		if wn.get_parent() != null:
+			wn.get_parent().remove_child(wn)
+		wn.free()
+	mounted_weapons.erase(weapon_slot)
+	return {
+		"ok": true,
+		"unequipped_instance_id": str(wrec.get("item_instance_id", "")),
+		"unequipped_garment_id": str(wrec.get("item_id", "")),
+		"weapon_slot": weapon_slot,
+	}
+
+
+# ============================================================================
+# Rust SeedSubsystemHub Synchronization Helpers
+# ============================================================================
+
+func _is_hub_ready() -> bool:
+	return (
+		_subsystem_hub != null
+		and is_instance_valid(_subsystem_hub)
+		and _subsystem_hub.has_method("register_character_v2")
+		and _subsystem_hub.has_method("prepare_equipment_v2")
+		and _subsystem_hub.has_method("commit_equipment_v2")
+	)
+
+
+func _register_actor_in_hub(actor: Dictionary) -> Dictionary:
+	var identity: Dictionary = actor.get("identity", {}) as Dictionary
+	var recipe: Dictionary = (identity.get("appearance_recipe", {}) as Dictionary).duplicate(true)
+	var res: Variant = _subsystem_hub.call("register_character_v2", recipe)
+	if res is Dictionary:
+		return res as Dictionary
+	return {"ok": false, "error": "invalid_register_reply"}
+
+
+func _sync_actor_to_hub(actor: Dictionary) -> Dictionary:
+	if not _is_hub_ready():
+		return {"ok": false, "error": "hub_not_ready"}
+	var reg: Dictionary = _register_actor_in_hub(actor)
+	if not bool(reg.get("ok", false)):
+		return reg
+	actor["hub_synced"] = true
+	actor["hub_loadout_revision"] = int(reg.get("loadout_revision", 0))
+	var npc_id: String = str(actor.get("npc_id", ""))
+	var mounted_items: Dictionary = actor.get("mounted_items", {}) as Dictionary
+	for inst_id_raw: Variant in mounted_items.keys():
+		var inst_id: String = str(inst_id_raw)
+		var rec: Dictionary = mounted_items[inst_id] as Dictionary
+		var gid: String = str(rec.get("garment_id", ""))
+		var host_slot: String = str(rec.get("host_slot", "upper_outfit"))
+		var mount_slots: Array = rec.get("mount_slots", ["outer_top"]) as Array
+		var layer: int = int(rec.get("layer", 2))
+		var plan: Dictionary = _build_garment_mount_plan(actor, inst_id, gid, host_slot, mount_slots, layer, {})
+		var sync_id: Dictionary = actor.get("identity", {}) as Dictionary
+		var g_reg: Dictionary = _ensure_hub_garment_registered(gid, plan, int(sync_id.get("height_cm", 176)) < 125 or str(sync_id.get("parent_race_id", "")) == "half_orc")
+		if not bool(g_reg.get("ok", false)):
+			return g_reg
+		_subsystem_hub.call("grant_inventory_item_v2", npc_id, {
+			"item_instance_id": inst_id,
+			"garment_id": gid,
+			"owner_actor_id": npc_id,
+			"host_slot": host_slot,
+			"quantity": 1,
+		})
+		_cmd_seq += 1
+		var cmd_id: String = "wp_ac28_sync_%d_%s" % [_cmd_seq, _sanitize_slug(inst_id, "item").left(24)]
+		var prep: Variant = _subsystem_hub.call(
+			"prepare_equipment_v2",
+			cmd_id,
+			npc_id,
+			int(actor.get("hub_loadout_revision", 0)),
+			{
+				"op": "equip",
+				"item_instance_id": inst_id,
+				"target_host_slot": host_slot,
+				"allow_replace": true,
+			}
+		)
+		if prep is Dictionary and bool((prep as Dictionary).get("ok", false)):
+			var commit: Variant = _subsystem_hub.call("commit_equipment_v2", str((prep as Dictionary).get("tx_id", "")), npc_id)
+			if commit is Dictionary and bool((commit as Dictionary).get("ok", false)):
+				actor["hub_loadout_revision"] = int((commit as Dictionary).get("committed_revision", int(actor.get("hub_loadout_revision", 0)) + 1))
+	return {"ok": true, "npc_id": npc_id, "loadout_revision": int(actor.get("hub_loadout_revision", 0))}
+
+
+func _ensure_hub_garment_registered(
+	garment_id: String,
+	plan: Dictionary,
+	is_small_stature: bool = false
+) -> Dictionary:
+	if not _is_hub_ready():
+		return {"ok": false, "error": "hub_not_ready"}
+	var reg_mode: String = "%s_L%d" % ["small" if is_small_stature else "standard", clampi(int(plan.get("layer", 2)), 1, 4)]
+	if str(_registered_hub_garments.get(garment_id, "")) == reg_mode:
+		return {"ok": true, "cached": true}
+
+	var layer: int = clampi(int(plan.get("layer", 2)), 1, 4)
+	var bounds: Array = LAYER_CLEARANCE_BOUNDS_M.get(layer, [0.018, 0.030]) as Array
+	var offset_m: float = clampf(
+		float(plan.get("shell_offset_m", LAYER_DEFAULT_CLEARANCE_M.get(layer, 0.023))),
+		float(bounds[0]),
+		float(bounds[1])
+	)
+	var host_slot: String = str(plan.get("host_slot", "upper_outfit"))
+	var mount_slots: Array = (plan.get("mount_slots", ["outer_top"]) as Array).duplicate()
+	var req_bones: Array = []
+	for b_raw: Variant in (plan.get("required_bones", ["chest"]) as Array):
+		var bs: String = str(b_raw)
+		if bs == "skirt_F" or bs == "skirt_B":
+			continue
+		if not req_bones.has(bs):
+			req_bones.append(bs)
+	if req_bones.is_empty():
+		req_bones.append("chest")
+	var req_sockets: Array = (plan.get("required_sockets", []) as Array).duplicate()
+	var cov_mask: Array = []
+	var clearance_map: Dictionary = {}
+	for r_raw: Variant in (plan.get("coverage_mask", []) as Array):
+		var rs: String = str(r_raw)
+		if PROTECTED_BODY_MASK_REGIONS.has(rs):
+			continue
+		# Small-stature races (gnome/halfling, stature ~1.02-1.06m) require small_hem_taper
+		# around the collar junction, and L1 tight underlayers use ABDOMEN core on the Hub cage
+		# to avoid 1mm clavicle/neck seam inversions at low stature tiers.
+		if is_small_stature and host_slot == "upper_outfit" and (rs == "CHEST" or rs == "BACK"):
+			continue
+		if host_slot == "upper_outfit" and layer == 1 and rs == "CHEST":
+			continue
+		if not cov_mask.has(rs):
+			cov_mask.append(rs)
+			clearance_map[rs] = offset_m
+	if host_slot == "upper_outfit" and cov_mask.is_empty():
+		cov_mask.append("ABDOMEN")
+		clearance_map["ABDOMEN"] = offset_m
+
+	var desc: Dictionary = {
+		"schemaVersion": 2,
+		"id": garment_id,
+		"entryId": garment_id,
+		"hostSlot": host_slot,
+		"mountSlots": mount_slots,
+		"layer": layer,
+		"optTier": "G-OPT1",
+		"voxelSizeMeters": 0.010,
+		"requiredBones": req_bones,
+		"requiredSockets": req_sockets,
+		"coverageMask": cov_mask,
+		"preserveMask": PROTECTED_BODY_MASK_REGIONS.duplicate(),
+		"clearanceByRegionM": clearance_map,
+		"shellOffsetMeters": offset_m,
+		"compatibleRigProfiles": ["all_humanoids", "steppe_standard", "human_morningstar"],
+		"excludedTraits": [],
+		"accommodationIds": ["small_hem_taper", "ear_slit_hood_or_helm", "beard_collar_clearance"],
+		"garmentParts": [
+			{
+				"partId": _sanitize_slug("part_%s" % garment_id, "part_garment").left(64),
+				"bone": str(req_bones[0]),
+				"rigidity": "rigid" if (host_slot == "headwear_hat" or host_slot == "face_accessory") else "semi_rigid",
+				"layer": layer,
+				"clearanceM": offset_m,
+				"voxelSizeMeters": 0.010,
+				"materialId": str(plan.get("material_id", "fabric")),
+				"cuffThicknessM": 0.008,
+				"requiresClosedCrown": host_slot == "headwear_hat",
+				"declaredOpenings": [],
+				"firstPersonVisible": host_slot != "headwear_hat" and host_slot != "face_accessory",
+			},
+		],
+		"clothParts": [],
+		"paletteSlots": ["fabric_primary", "fabric_trim"],
+		"hasSplitSkirt": false,
+		"hasDynamicCloth": false,
+	}
+
+	var hair_spec_raw: Variant = plan.get("hair_interaction", {})
+	if hair_spec_raw is Dictionary and not (hair_spec_raw as Dictionary).is_empty():
+		var hs: Dictionary = hair_spec_raw as Dictionary
+		var mode_str: String = str(hs.get("render_variant", "hair.under_hat"))
+		if mode_str in ["hair.default", "hair.under_hat", "hair.under_helmet", "hair.hidden_regions"]:
+			desc["hairInteraction"] = {
+				"mode": mode_str,
+				"hiddenRegions": (hs.get("hidden_regions", ["scalp_crown"]) as Array).duplicate(),
+			}
+
+	var res: Variant = _subsystem_hub.call("register_garment_v2", desc)
+	if res is Dictionary and bool((res as Dictionary).get("ok", false)):
+		_registered_hub_garments[garment_id] = reg_mode
+		return {"ok": true}
+	return {
+		"ok": false,
+		"error": str((res as Dictionary).get("error", "register_failed")) if res is Dictionary else "invalid_reply",
+	}
+
+
+# ============================================================================
+# Modular Sculpted 3D Geometry Builders (ZERO BoxMesh Primitives!)
+# ============================================================================
+
+func _build_garment_mount_plan(
+	actor: Dictionary,
+	item_instance_id: String,
+	garment_id: String,
+	host_slot: String,
+	mount_slots: Array,
+	layer: int,
+	dye_override: Dictionary
+) -> Dictionary:
+	var identity: Dictionary = actor.get("identity", {}) as Dictionary
+	var dye_pal: Dictionary = (identity.get("dye_palette", {}) as Dictionary).duplicate(true)
+	if not dye_override.is_empty():
+		for dk: Variant in dye_override.keys():
+			dye_pal[str(dk)] = str(dye_override[dk])
+
+	var primary_col: Color = Color.html(_ensure_hex(str(dye_pal.get("fabricPrimary", "#284c7a")), "#284c7a"))
+	var trim_col: Color = Color.html(_ensure_hex(str(dye_pal.get("fabricTrim", "#d9a441")), "#d9a441"))
+	var leather_col: Color = Color.html(_ensure_hex(str(dye_pal.get("leather", "#593b25")), "#593b25"))
+	var metal_col: Color = Color.html(_ensure_hex(str(dye_pal.get("metal", "#b8bfc9")), "#b8bfc9"))
+
+	var offset_m: float = float(LAYER_DEFAULT_CLEARANCE_M.get(layer, 0.023))
+	var primary_mount: String = str(mount_slots[0]) if not mount_slots.is_empty() else "outer_top"
+	var gid_low: String = garment_id.to_lower()
+	var steppe_meta: Dictionary = _steppe_wearables.get(garment_id, {}) as Dictionary
+
+	var required_bones: Array = []
+	var required_sockets: Array = []
+	var coverage_mask: Array = []
+	var bone_parts: Array = []
+	var rigid_sockets: Array = []
+	var split_skirt_panels: Array = []
+	var cloth_parts: Array = []
+	var hair_interaction: Dictionary = {}
+	var material_id: String = "fabric"
+
+	var shell_col: Color = primary_col
+	if host_slot == "footwear_shoes" or host_slot == "waist_ornament" or gid_low.contains("leather") or gid_low.contains("apron") or gid_low.contains("boot"):
+		shell_col = leather_col
+		material_id = "leather"
+	elif gid_low.contains("iron") or gid_low.contains("steel") or gid_low.contains("brass") or gid_low.contains("pauldron") or gid_low.contains("helm") or gid_low.contains("brigandine"):
+		shell_col = metal_col.lerp(primary_col, 0.35)
+		material_id = "forged_metal"
+	elif host_slot == "cloak_backpiece":
+		shell_col = primary_col.lerp(trim_col, 0.18)
+		material_id = "fabric"
+
+	match host_slot:
+		"upper_outfit":
+			if primary_mount == "under_top":
+				required_bones = ["spine", "chest"]
+				coverage_mask = ["CHEST", "ABDOMEN"]
+				bone_parts.append(_make_bone_part("chest", _build_sculpted_shell_mesh(0.21 + offset_m, 0.36, 0.14 + offset_m, 12), Vector3(0.0, 0.02, 0.0), shell_col.lightened(0.14)))
+			elif primary_mount == "armor_chest":
+				required_bones = ["spine", "chest", "shoulder.L", "shoulder.R"]
+				coverage_mask = ["CHEST", "BACK"]
+				material_id = "leather" if gid_low.contains("falconer") or gid_low.contains("zodog") else "forged_metal"
+				bone_parts.append(_make_bone_part("chest", _build_sculpted_shell_mesh(0.225 + offset_m, 0.34, 0.15 + offset_m, 12), Vector3(0.0, 0.03, 0.0), shell_col))
+				bone_parts.append(_make_bone_part("shoulder.L", _build_sculpted_shell_mesh(0.085, 0.11, 0.085, 10), Vector3(-0.02, 0.01, 0.0), trim_col))
+				bone_parts.append(_make_bone_part("shoulder.R", _build_sculpted_shell_mesh(0.085, 0.11, 0.085, 10), Vector3(0.02, 0.01, 0.0), trim_col))
+			else:
+				var is_deel_split: bool = gid_low.contains("steppe_deel_outer") or gid_low.contains("steppe_deel_coat_a") or bool(steppe_meta.get("hasSplitSkirt", false))
+				required_bones = ["chest", "spine", "pelvis", "upperArm.L", "upperArm.R"]
+				coverage_mask = ["CHEST", "BACK", "ABDOMEN"]
+				bone_parts.append(_make_bone_part("chest", _build_sculpted_shell_mesh(0.22 + offset_m, 0.40, 0.15 + offset_m, 14), Vector3(0.0, 0.02, 0.0), shell_col))
+				bone_parts.append(_make_bone_part("upperArm.L", _build_sculpted_shell_mesh(0.068 + offset_m * 0.5, 0.24, 0.068 + offset_m * 0.5, 10), Vector3(0.0, -0.11, 0.0), shell_col.darkened(0.08)))
+				bone_parts.append(_make_bone_part("upperArm.R", _build_sculpted_shell_mesh(0.068 + offset_m * 0.5, 0.24, 0.068 + offset_m * 0.5, 10), Vector3(0.0, -0.11, 0.0), shell_col.darkened(0.08)))
+				if is_deel_split:
+					required_bones.append("skirt_F")
+					required_bones.append("skirt_B")
+					split_skirt_panels.append({
+						"part_id": "%s_skirt_front" % garment_id,
+						"side": "front",
+						"bone": "skirt_F",
+						"mesh": _build_sculpted_panel_mesh(0.26, 0.34, 0.018),
+						"local_offset": Vector3(0.0, -0.16, 0.03),
+						"palette_channel": "cloth_primary",
+					})
+					split_skirt_panels.append({
+						"part_id": "%s_skirt_back" % garment_id,
+						"side": "back",
+						"bone": "skirt_B",
+						"mesh": _build_sculpted_panel_mesh(0.26, 0.34, 0.018),
+						"local_offset": Vector3(0.0, -0.16, -0.03),
+						"palette_channel": "cloth_primary",
+					})
+		"lower_outfit":
+			required_bones = ["pelvis", "thigh.L", "thigh.R"]
+			if primary_mount == "greaves":
+				required_bones = ["shin.L", "shin.R"]
+				coverage_mask = ["SHIN_L", "SHIN_R"]
+				bone_parts.append(_make_bone_part("shin.L", _build_sculpted_shell_mesh(0.068 + offset_m * 0.5, 0.30, 0.072 + offset_m * 0.5, 10), Vector3(0.0, -0.16, 0.0), metal_col, "cloth_accent"))
+				bone_parts.append(_make_bone_part("shin.R", _build_sculpted_shell_mesh(0.068 + offset_m * 0.5, 0.30, 0.072 + offset_m * 0.5, 10), Vector3(0.0, -0.16, 0.0), metal_col, "cloth_accent"))
+			else:
+				coverage_mask = ["PELVIS", "THIGH_L", "THIGH_R"]
+				var pants_col: Color = shell_col.darkened(0.18)
+				bone_parts.append(_make_bone_part("pelvis", _build_sculpted_shell_mesh(0.185 + offset_m, 0.16, 0.135 + offset_m, 12), Vector3(0.0, -0.02, 0.0), pants_col, "cloth_secondary"))
+				bone_parts.append(_make_bone_part("thigh.L", _build_sculpted_shell_mesh(0.082 + offset_m * 0.5, 0.32, 0.082 + offset_m * 0.5, 10), Vector3(0.0, -0.16, 0.0), pants_col, "cloth_secondary"))
+				bone_parts.append(_make_bone_part("thigh.R", _build_sculpted_shell_mesh(0.082 + offset_m * 0.5, 0.32, 0.082 + offset_m * 0.5, 10), Vector3(0.0, -0.16, 0.0), pants_col, "cloth_secondary"))
+		"waist_ornament":
+			required_bones = ["pelvis"]
+			required_sockets = ["pelvis"]
+			coverage_mask = []
+			if primary_mount == "belt.L" or primary_mount == "belt.R":
+				required_sockets = [primary_mount]
+				rigid_sockets.append({
+					"part_id": "%s_pouch" % garment_id,
+					"socket_id": primary_mount,
+					"mesh": _build_sculpted_shell_mesh(0.055, 0.11, 0.045, 10),
+					"offset": Vector3(0.0, -0.03, 0.0),
+					"palette_channel": "cloth_accent",
+				})
+			else:
+				bone_parts.append(_make_bone_part("pelvis", _build_sculpted_shell_mesh(0.195 + offset_m, 0.085, 0.145 + offset_m, 14), Vector3(0.0, 0.05, 0.0), trim_col.lerp(leather_col, 0.5), "cloth_secondary"))
+		"footwear_shoes":
+			offset_m = 0.008 if layer == 1 else (0.018 if layer == 2 else offset_m)
+			required_bones = ["shin.L", "shin.R", "foot.L", "foot.R"]
+			coverage_mask = ["SHIN_L", "SHIN_R", "FOOT_L", "FOOT_R"]
+			bone_parts.append(_make_bone_part("foot.L", _build_sculpted_shell_mesh(0.062 + offset_m * 0.4, 0.13, 0.115 + offset_m * 0.4, 10), Vector3(0.0, 0.04, 0.02), leather_col, "cloth_secondary"))
+			bone_parts.append(_make_bone_part("foot.R", _build_sculpted_shell_mesh(0.062 + offset_m * 0.4, 0.13, 0.115 + offset_m * 0.4, 10), Vector3(0.0, 0.04, 0.02), leather_col, "cloth_secondary"))
+		"gloves":
+			required_bones = ["forearm.L", "forearm.R"]
+			coverage_mask = ["FOREARM_L", "FOREARM_R"]
+			bone_parts.append(_make_bone_part("forearm.L", _build_sculpted_shell_mesh(0.058 + offset_m * 0.4, 0.18, 0.058 + offset_m * 0.4, 10), Vector3(0.0, -0.10, 0.0), leather_col.lerp(trim_col, 0.25), "cloth_accent"))
+			bone_parts.append(_make_bone_part("forearm.R", _build_sculpted_shell_mesh(0.058 + offset_m * 0.4, 0.18, 0.058 + offset_m * 0.4, 10), Vector3(0.0, -0.10, 0.0), leather_col.lerp(trim_col, 0.25), "cloth_accent"))
+		"cloak_backpiece":
+			required_bones = ["chest", "shoulder.L", "shoulder.R"]
+			coverage_mask = []
+			if primary_mount == "back_accessory":
+				required_sockets = ["back.high"]
+				rigid_sockets.append({
+					"part_id": "%s_back" % garment_id,
+					"socket_id": "back.high",
+					"mesh": _build_sculpted_shell_mesh(0.08, 0.34, 0.065, 10),
+					"offset": Vector3(0.0, -0.06, -0.04),
+					"palette_channel": "cloth_accent",
+				})
+			else:
+				required_sockets = ["cape.root"]
+				cloth_parts.append({
+					"panel_id": "%s_cape" % garment_id,
+					"socket_id": "cape.root",
+					"anchor_bones": ["chest", "shoulder.L", "shoulder.R"],
+					"anchor_offset": Vector3(0.0, 0.02, -0.04),
+					"width_m": 0.44,
+					"height_m": 0.72,
+					"pinned_edge": "top",
+					"grid_size": [5, 7],
+					"thickness_m": 0.016,
+					"min_clearance_m": 0.032,
+					"max_backward_penetration_m": 0.0,
+					"material_id": "fabric",
+					"primary_hex": _ensure_hex(str(dye_pal.get("fabricPrimary", "#284c7a")), "#284c7a"),
+					"trim_hex": _ensure_hex(str(dye_pal.get("fabricTrim", "#d9a441")), "#d9a441"),
+				})
+		"headwear_hat":
+			required_bones = ["head"]
+			required_sockets = ["head.crown"]
+			coverage_mask = [] # Protected HEAD/NECK are strictly forbidden from coverage_mask
+			var is_helmet: bool = primary_mount == "helmet" or gid_low.contains("helm")
+			var is_crown: bool = primary_mount == "crown" or gid_low.contains("circlet")
+			if is_helmet:
+				hair_interaction = {
+					"render_variant": "hair.under_helmet",
+					"hidden_regions": ["scalp_crown", "scalp_sides"],
+				}
+			elif not is_crown:
+				hair_interaction = {
+					"render_variant": "hair.under_hat",
+					"hidden_regions": ["scalp_crown"],
+				}
+			var hat_mesh: ArrayMesh = _build_sculpted_hat_mesh(is_helmet, is_crown)
+			rigid_sockets.append({
+				"part_id": "%s_hat" % garment_id,
+				"socket_id": "head.crown",
+				"mesh": hat_mesh,
+				"offset": Vector3(0.0, 0.015, 0.0),
+				"palette_channel": "cloth_accent" if (is_helmet or is_crown) else "cloth_primary",
+			})
+		"face_accessory":
+			required_bones = ["head"]
+			var acc_socket: String = "head.face"
+			if primary_mount == "ear.L":
+				acc_socket = "head.ear.L"
+			elif primary_mount == "ear.R":
+				acc_socket = "head.ear.R"
+			required_sockets = [acc_socket]
+			coverage_mask = []
+			rigid_sockets.append({
+				"part_id": "%s_face_acc" % garment_id,
+				"socket_id": acc_socket,
+				"mesh": _build_sculpted_shell_mesh(0.045, 0.026, 0.024, 10),
+				"offset": Vector3(0.0, 0.0, 0.012),
+				"palette_channel": "cloth_accent",
+			})
+		_:
+			required_bones = ["chest"]
+			coverage_mask = ["CHEST"]
+			bone_parts.append(_make_bone_part("chest", _build_sculpted_shell_mesh(0.22, 0.34, 0.15, 12), Vector3(0.0, 0.02, 0.0), shell_col))
+
+	return {
+		"item_instance_id": item_instance_id,
+		"item_id": garment_id,
+		"garment_id": garment_id,
+		"host_slot": host_slot,
+		"mount_slots": mount_slots.duplicate(),
+		"layer": layer,
+		"shell_offset_m": offset_m,
+		"material_id": material_id,
+		"required_bones": required_bones,
+		"required_sockets": required_sockets,
+		"body_mask": coverage_mask,
+		"coverage_mask": coverage_mask,
+		"preserve_mask": PROTECTED_BODY_MASK_REGIONS.duplicate(),
+		"bone_parts": bone_parts,
+		"rigid_sockets": rigid_sockets,
+		"split_skirt_panels": split_skirt_panels,
+		"cloth_parts": cloth_parts,
+		"hair_coexistence": hair_interaction,
+		"hair_interaction": hair_interaction,
+		"palette_overrides": {
+			"cloth_primary": primary_col,
+			"cloth_secondary": trim_col,
+			"cloth_accent": metal_col,
+		},
+	}
+
+
+func _make_bone_part(
+	bone_name: String,
+	mesh: ArrayMesh,
+	offset: Vector3,
+	_col: Color,
+	palette_channel: String = "cloth_primary"
+) -> Dictionary:
+	return {
+		"part_id": "bone_%s" % bone_name.replace(".", "_"),
+		"bone": bone_name,
+		"mesh": mesh,
+		"local_offset": offset,
+		"palette_channel": palette_channel,
+	}
+
+
+func _attach_body_region_probes(avatar_rig: AvatarRig, palette_overrides: Dictionary) -> Dictionary:
+	var probes: Dictionary = {}
+	var skel: Skeleton3D = avatar_rig.skeleton
+	if skel == null:
+		return probes
+	var skin_col: Color = palette_overrides.get("skin_living", Color(0.85, 0.68, 0.54, 1.0)) as Color
+	var region_specs: Dictionary = {
+		"HEAD": ["head", Vector3(0.11, 0.13, 0.11), Vector3(0.0, 0.12, 0.0)],
+		"NECK": ["neck", Vector3(0.055, 0.075, 0.055), Vector3(0.0, 0.03, 0.0)],
+		"CHEST": ["chest", Vector3(0.19, 0.25, 0.13), Vector3(0.0, 0.03, 0.0)],
+		"BACK": ["chest", Vector3(0.18, 0.24, 0.06), Vector3(0.0, 0.03, -0.07)],
+		"ABDOMEN": ["spine", Vector3(0.15, 0.18, 0.11), Vector3(0.0, 0.04, 0.0)],
+		"PELVIS": ["pelvis", Vector3(0.165, 0.14, 0.12), Vector3(0.0, -0.01, 0.0)],
+		"UPPER_ARM_L": ["upperArm.L", Vector3(0.055, 0.23, 0.055), Vector3(0.0, -0.11, 0.0)],
+		"UPPER_ARM_R": ["upperArm.R", Vector3(0.055, 0.23, 0.055), Vector3(0.0, -0.11, 0.0)],
+		"FOREARM_L": ["forearm.L", Vector3(0.048, 0.21, 0.048), Vector3(0.0, -0.10, 0.0)],
+		"FOREARM_R": ["forearm.R", Vector3(0.048, 0.21, 0.048), Vector3(0.0, -0.10, 0.0)],
+		"HAND_L": ["hand.L", Vector3(0.042, 0.085, 0.048), Vector3(0.0, -0.03, 0.02)],
+		"HAND_R": ["hand.R", Vector3(0.042, 0.085, 0.048), Vector3(0.0, -0.03, 0.02)],
+		"THIGH_L": ["thigh.L", Vector3(0.072, 0.32, 0.072), Vector3(0.0, -0.16, 0.0)],
+		"THIGH_R": ["thigh.R", Vector3(0.072, 0.32, 0.072), Vector3(0.0, -0.16, 0.0)],
+		"SHIN_L": ["shin.L", Vector3(0.058, 0.32, 0.058), Vector3(0.0, -0.16, 0.0)],
+		"SHIN_R": ["shin.R", Vector3(0.058, 0.32, 0.058), Vector3(0.0, -0.16, 0.0)],
+		"FOOT_L": ["foot.L", Vector3(0.052, 0.075, 0.095), Vector3(0.0, 0.03, 0.02)],
+		"FOOT_R": ["foot.R", Vector3(0.052, 0.075, 0.095), Vector3(0.0, 0.03, 0.02)],
+	}
+	for reg_raw: Variant in region_specs.keys():
+		var reg: String = str(reg_raw)
+		var spec: Array = region_specs[reg] as Array
+		var bone_name: String = str(spec[0])
+		if skel.find_bone(bone_name) < 0:
+			continue
+		var dims: Vector3 = spec[1] as Vector3
+		var offset: Vector3 = spec[2] as Vector3
+		var ba: BoneAttachment3D = BoneAttachment3D.new()
+		ba.name = "BodyProbe_%s" % reg
+		ba.bone_name = bone_name
+		skel.add_child(ba)
+		var mi: MeshInstance3D = MeshInstance3D.new()
+		mi.name = "BodyMesh_%s" % reg
+		mi.mesh = _build_sculpted_shell_mesh(dims.x, dims.y, dims.z, 10)
+		mi.position = offset
+		mi.set_meta("body_region", reg)
+		mi.set_meta("palette_channel", "skin_living")
+		var mat: StandardMaterial3D = StandardMaterial3D.new()
+		mat.albedo_color = skin_col
+		mat.roughness = 0.72
+		mi.material_override = mat
+		ba.add_child(mi)
+		probes[reg] = mi
+	return probes
+
+
+func _attach_modular_face_and_eyes(
+	avatar_rig: AvatarRig,
+	identity: Dictionary,
+	palette_overrides: Dictionary
+) -> Dictionary:
+	var out: Dictionary = {}
+	var face_sock: Node3D = _get_or_create_socket_anchor(avatar_rig, "head.face")
+	if face_sock != null and is_instance_valid(face_sock):
+		var iris_col: Color = palette_overrides.get("eye_iris", Color(0.56, 0.32, 0.11, 1.0)) as Color
+		for side: Array in [["L", -0.034], ["R", 0.034]]:
+			var eye_mi: MeshInstance3D = MeshInstance3D.new()
+			eye_mi.name = "ModularEye_%s" % str(side[0])
+			eye_mi.mesh = _build_sculpted_shell_mesh(0.014, 0.012, 0.010, 8)
+			eye_mi.position = Vector3(float(side[1]), 0.008, 0.004)
+			eye_mi.set_meta("palette_channel", "eye_iris")
+			var emat: StandardMaterial3D = StandardMaterial3D.new()
+			emat.albedo_color = iris_col
+			emat.roughness = 0.18
+			eye_mi.material_override = emat
+			face_sock.add_child(eye_mi)
+			out["eye_%s" % str(side[0])] = eye_mi
+
+	var beard_id: String = str(identity.get("beard_id", "")).strip_edges()
+	var beard_sock: Node3D = _get_or_create_socket_anchor(avatar_rig, "head.beard")
+	if not beard_id.is_empty() and beard_sock != null and is_instance_valid(beard_sock):
+		var hair_col: Color = palette_overrides.get("hair", Color(0.18, 0.13, 0.10, 1.0)) as Color
+		var beard_mi: MeshInstance3D = MeshInstance3D.new()
+		beard_mi.name = "ModularBeard_%s" % _sanitize_slug(beard_id, "beard").left(24)
+		var is_long_beard: bool = beard_id.contains("dwarf") or beard_id.contains("full") or beard_id.contains("braid")
+		beard_mi.mesh = _build_sculpted_shell_mesh(0.068, 0.13 if is_long_beard else 0.055, 0.052, 10)
+		beard_mi.position = Vector3(0.0, -0.04 if is_long_beard else -0.015, 0.012)
+		beard_mi.set_meta("palette_channel", "hair")
+		var bmat: StandardMaterial3D = StandardMaterial3D.new()
+		bmat.albedo_color = hair_col
+		bmat.roughness = 0.78
+		beard_mi.material_override = bmat
+		beard_sock.add_child(beard_mi)
+		out["beard"] = beard_mi
+
+	return out
+
+
+func _attach_modular_hair_variants(
+	avatar_rig: AvatarRig,
+	identity: Dictionary,
+	palette_overrides: Dictionary
+) -> Dictionary:
+	var scalp_sock: Node3D = _get_or_create_socket_anchor(avatar_rig, "head.scalp")
+	if scalp_sock == null or not is_instance_valid(scalp_sock):
+		return {}
+	var hairstyle_id: String = str(identity.get("hairstyle_id", "c6_rc_hair_wavy_short"))
+	var hair_col: Color = palette_overrides.get("hair", Color(0.18, 0.14, 0.11, 1.0)) as Color
+
+	var hair_default: Node3D = Node3D.new()
+	hair_default.name = "HairDefault_%s" % _sanitize_slug(hairstyle_id, "hair").left(20)
+	var default_mi: MeshInstance3D = MeshInstance3D.new()
+	default_mi.name = "HairDefaultMesh"
+	default_mi.mesh = _build_sculpted_shell_mesh(0.122, 0.115, 0.128, 12)
+	default_mi.position = Vector3(0.0, -0.015, -0.01)
+	default_mi.set_meta("palette_channel", "hair")
+	var hmat: StandardMaterial3D = StandardMaterial3D.new()
+	hmat.albedo_color = hair_col
+	hmat.roughness = 0.76
+	default_mi.material_override = hmat
+	hair_default.add_child(default_mi)
+	scalp_sock.add_child(hair_default)
+
+	var scalp_crown: MeshInstance3D = MeshInstance3D.new()
+	scalp_crown.name = "HairRegion_ScalpCrown"
+	scalp_crown.mesh = _build_sculpted_shell_mesh(0.105, 0.055, 0.105, 10)
+	scalp_crown.position = Vector3(0.0, 0.032, -0.008)
+	scalp_crown.set_meta("palette_channel", "hair")
+	scalp_crown.material_override = hmat
+	scalp_sock.add_child(scalp_crown)
+
+	var scalp_sides: MeshInstance3D = MeshInstance3D.new()
+	scalp_sides.name = "HairRegion_ScalpSides"
+	scalp_sides.mesh = _build_sculpted_shell_mesh(0.128, 0.065, 0.085, 10)
+	scalp_sides.position = Vector3(0.0, -0.035, -0.01)
+	scalp_sides.set_meta("palette_channel", "hair")
+	scalp_sides.material_override = hmat
+	scalp_sock.add_child(scalp_sides)
+
+	var hair_under_hat: MeshInstance3D = MeshInstance3D.new()
+	hair_under_hat.name = "HairUnderHat"
+	hair_under_hat.mesh = _build_sculpted_shell_mesh(0.112, 0.068, 0.116, 10)
+	hair_under_hat.position = Vector3(0.0, -0.048, -0.014)
+	hair_under_hat.set_meta("palette_channel", "hair")
+	hair_under_hat.material_override = hmat
+	hair_under_hat.visible = false
+	scalp_sock.add_child(hair_under_hat)
+
+	var hair_under_helmet: MeshInstance3D = MeshInstance3D.new()
+	hair_under_helmet.name = "HairUnderHelmet"
+	hair_under_helmet.mesh = _build_sculpted_shell_mesh(0.102, 0.045, 0.106, 10)
+	hair_under_helmet.position = Vector3(0.0, -0.062, -0.018)
+	hair_under_helmet.set_meta("palette_channel", "hair")
+	hair_under_helmet.material_override = hmat
+	hair_under_helmet.visible = false
+	scalp_sock.add_child(hair_under_helmet)
+
+	avatar_rig.register_hair_variants(
+		hairstyle_id,
+		{
+			"hair.default": hair_default,
+			"hair.under_hat": hair_under_hat,
+			"hair.under_helmet": hair_under_helmet,
+		},
+		{
+			"scalp_crown": scalp_crown,
+			"scalp_sides": scalp_sides,
+		}
+	)
+
+	return {
+		"hair.default": hair_default,
+		"hair.under_hat": hair_under_hat,
+		"hair.under_helmet": hair_under_helmet,
+		"scalp_crown": scalp_crown,
+		"scalp_sides": scalp_sides,
+	}
+
+
+## Builds a non-BoxMesh sculpted closed ovoid/ellipsoid ArrayMesh shell.
+func _build_sculpted_shell_mesh(rx: float, height_y: float, rz: float, segs: int = 10) -> ArrayMesh:
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings: int = 6
+	var half_h: float = height_y * 0.5
+	var grid: Array = []
+	for r: int in range(rings + 1):
+		var v: float = float(r) / float(rings)
+		var phi: float = v * PI
+		var sin_p: float = sin(phi)
+		var cos_p: float = cos(phi)
+		var row: Array[Vector3] = []
+		for s: int in range(segs + 1):
+			var u: float = float(s) / float(segs)
+			var theta: float = u * TAU
+			var p: Vector3 = Vector3(
+				rx * sin_p * cos(theta),
+				half_h * cos_p,
+				rz * sin_p * sin(theta)
+			)
+			row.append(p)
+		grid.append(row)
+
+	for r: int in range(rings):
+		var row0: Array = grid[r] as Array
+		var row1: Array = grid[r + 1] as Array
+		for s: int in range(segs):
+			var p00: Vector3 = row0[s] as Vector3
+			var p01: Vector3 = row0[s + 1] as Vector3
+			var p10: Vector3 = row1[s] as Vector3
+			var p11: Vector3 = row1[s + 1] as Vector3
+			st.add_vertex(p00)
+			st.add_vertex(p10)
+			st.add_vertex(p01)
+			st.add_vertex(p01)
+			st.add_vertex(p10)
+			st.add_vertex(p11)
+	st.generate_normals()
+	return st.commit()
+
+
+## Builds a sculpted conical/domed headwear ArrayMesh (zero BoxMesh).
+func _build_sculpted_hat_mesh(is_helmet: bool, is_crown: bool) -> ArrayMesh:
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs: int = 12
+	var profile: Array = []
+	if is_crown:
+		profile = [
+			[0.118, 0.00],
+			[0.122, 0.024],
+			[0.112, 0.045],
+			[0.095, 0.045],
+		]
+	elif is_helmet:
+		profile = [
+			[0.132, -0.055],
+			[0.136, 0.01],
+			[0.125, 0.068],
+			[0.072, 0.108],
+			[0.004, 0.124],
+		]
+	else:
+		# Conical / brimmed steppe felt cap or tricorn silhouette
+		profile = [
+			[0.168, -0.01],
+			[0.142, 0.015],
+			[0.122, 0.048],
+			[0.078, 0.102],
+			[0.004, 0.145],
+		]
+	var rings: Array = []
+	for pt_raw: Variant in profile:
+		var pt: Array = pt_raw as Array
+		var rad: float = float(pt[0])
+		var py: float = float(pt[1])
+		var ring: Array[Vector3] = []
+		for s: int in range(segs + 1):
+			var theta: float = (float(s) / float(segs)) * TAU
+			ring.append(Vector3(rad * cos(theta), py, rad * sin(theta)))
+		rings.append(ring)
+
+	for r: int in range(rings.size() - 1):
+		var r0: Array = rings[r] as Array
+		var r1: Array = rings[r + 1] as Array
+		for s: int in range(segs):
+			var p00: Vector3 = r0[s] as Vector3
+			var p01: Vector3 = r0[s + 1] as Vector3
+			var p10: Vector3 = r1[s] as Vector3
+			var p11: Vector3 = r1[s + 1] as Vector3
+			st.add_vertex(p00)
+			st.add_vertex(p01)
+			st.add_vertex(p10)
+			st.add_vertex(p01)
+			st.add_vertex(p11)
+			st.add_vertex(p10)
+	st.generate_normals()
+	return st.commit()
+
+
+## Builds a sculpted double-sided split-skirt coat panel ArrayMesh (zero BoxMesh).
+func _build_sculpted_panel_mesh(width_x: float, height_y: float, depth_z: float) -> ArrayMesh:
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cols: int = 4
+	var rows: int = 4
+	var grid_f: Array = []
+	var grid_b: Array = []
+	for r: int in range(rows + 1):
+		var v: float = float(r) / float(rows)
+		var y: float = (0.5 - v) * height_y
+		var flare: float = 1.0 + v * 0.22
+		var rf: Array[Vector3] = []
+		var rb: Array[Vector3] = []
+		for c: int in range(cols + 1):
+			var u: float = (float(c) / float(cols)) - 0.5
+			var x: float = u * width_x * flare
+			var curve_z: float = -absf(u) * 0.03
+			rf.append(Vector3(x, y, curve_z + depth_z * 0.5))
+			rb.append(Vector3(x, y, curve_z - depth_z * 0.5))
+		grid_f.append(rf)
+		grid_b.append(rb)
+	for r: int in range(rows):
+		var f0: Array = grid_f[r] as Array
+		var f1: Array = grid_f[r + 1] as Array
+		var b0: Array = grid_b[r] as Array
+		var b1: Array = grid_b[r + 1] as Array
+		for c: int in range(cols):
+			st.add_vertex(f0[c] as Vector3)
+			st.add_vertex(f1[c] as Vector3)
+			st.add_vertex(f0[c + 1] as Vector3)
+			st.add_vertex(f0[c + 1] as Vector3)
+			st.add_vertex(f1[c] as Vector3)
+			st.add_vertex(f1[c + 1] as Vector3)
+			st.add_vertex(b0[c] as Vector3)
+			st.add_vertex(b0[c + 1] as Vector3)
+			st.add_vertex(b1[c] as Vector3)
+			st.add_vertex(b0[c + 1] as Vector3)
+			st.add_vertex(b1[c + 1] as Vector3)
+			st.add_vertex(b1[c] as Vector3)
+	st.generate_normals()
+	return st.commit()
+
+
+func _build_sculpted_weapon_mesh(is_hammer: bool) -> ArrayMesh:
+	if is_hammer:
+		return _build_sculpted_shell_mesh(0.085, 0.34, 0.065, 10)
+	return _build_sculpted_shell_mesh(0.028, 0.56, 0.016, 8)
+
+
+# ============================================================================
+# Target Resolution, Metadata Sync & Catalog Helpers
+# ============================================================================
+
+func _resolve_mounted_item_target(actor: Dictionary, payload: Dictionary) -> Dictionary:
+	var mounted_items: Dictionary = actor.get("mounted_items", {}) as Dictionary
+	var req_inst: String = str(payload.get("item_instance_id", "")).strip_edges()
+	if not req_inst.is_empty() and mounted_items.has(req_inst):
+		return mounted_items[req_inst] as Dictionary
+
+	var req_gid: String = str(payload.get("garment_id", payload.get("item_id", ""))).strip_edges()
+	if not req_gid.is_empty():
+		for rec_raw: Variant in mounted_items.values():
+			var rec: Dictionary = rec_raw as Dictionary
+			if str(rec.get("garment_id", "")) == req_gid:
+				return rec
+
+	var req_mount: String = str(payload.get("mount_slot", "")).strip_edges()
+	if not req_mount.is_empty():
+		for rec_raw: Variant in mounted_items.values():
+			var rec: Dictionary = rec_raw as Dictionary
+			if (rec.get("mount_slots", []) as Array).has(req_mount):
+				return rec
+
+	var req_host: String = str(payload.get("host_slot", "")).strip_edges()
+	if req_host.is_empty():
+		var leg: String = str(payload.get("slot", "")).strip_edges()
+		if not leg.is_empty():
+			req_host = str(_map_legacy_slot_to_v2(leg, "").get("host_slot", ""))
+	if not req_host.is_empty():
+		var best: Dictionary = {}
+		var best_layer: int = -1
+		for rec_raw: Variant in mounted_items.values():
+			var rec: Dictionary = rec_raw as Dictionary
+			if str(rec.get("host_slot", "")) == req_host:
+				var lyr: int = int(rec.get("layer", 0))
+				if lyr >= best_layer:
+					best_layer = lyr
+					best = rec
+		if not best.is_empty():
+			return best
+
+	return {}
+
+
+func _find_conflicting_mounted_item(actor: Dictionary, mount_slots: Array, layer: int) -> Dictionary:
+	var mounted_items: Dictionary = actor.get("mounted_items", {}) as Dictionary
+	for rec_raw: Variant in mounted_items.values():
+		var rec: Dictionary = rec_raw as Dictionary
+		var existing_mounts: Array = rec.get("mount_slots", []) as Array
+		if _shares_exclusive_group(existing_mounts, mount_slots):
+			return rec
+		if int(rec.get("layer", 0)) == layer:
+			for ms: Variant in mount_slots:
+				if existing_mounts.has(ms):
+					return rec
+	return {}
+
+
+func _find_conflicting_pinned_item(actor: Dictionary, mount_slots: Array, layer: int) -> Dictionary:
+	var mounted_items: Dictionary = actor.get("mounted_items", {}) as Dictionary
+	for rec_raw: Variant in mounted_items.values():
+		var rec: Dictionary = rec_raw as Dictionary
+		if not bool(rec.get("pinned", false)):
+			continue
+		var existing_mounts: Array = rec.get("mount_slots", []) as Array
+		if _shares_exclusive_group(existing_mounts, mount_slots):
+			return rec
+		if int(rec.get("layer", 0)) == layer:
+			for ms: Variant in mount_slots:
+				if existing_mounts.has(ms):
+					return rec
+	return {}
+
+
+func _shares_exclusive_group(mounts_a: Array, mounts_b: Array) -> bool:
+	var groups_a: Dictionary = {}
+	for ma_raw: Variant in mounts_a:
+		var ma: String = str(ma_raw)
+		var pol: Dictionary = CharacterAssembler.MOUNT_SLOT_POLICIES.get(ma, {}) as Dictionary
+		var eg: String = str(pol.get("exclusive_group", ma))
+		groups_a[eg] = true
+	for mb_raw: Variant in mounts_b:
+		var mb: String = str(mb_raw)
+		var pol_b: Dictionary = CharacterAssembler.MOUNT_SLOT_POLICIES.get(mb, {}) as Dictionary
+		var eg_b: String = str(pol_b.get("exclusive_group", mb))
+		if groups_a.has(eg_b):
+			return true
+	return false
+
+
+func _record_provenance(
+	actor: Dictionary,
+	event_type: String,
+	item_id: String,
+	inst_id: String,
+	payload: Dictionary
+) -> void:
+	var rec: Dictionary = {
+		"event_seq": int(actor.get("event_seq", 0)),
+		"item_instance_id": inst_id,
+		"item_id": item_id,
+		"price_gold": int(payload.get("price_gold", 0)),
+		"giver_id": str(payload.get("giver_id", "")),
+	}
+	if event_type == "purchase":
+		(actor.get("purchase_history", []) as Array).append(rec)
+	elif event_type == "gift":
+		(actor.get("gift_history", []) as Array).append(rec)
+
+
+func _refresh_actor_metadata(actor: Dictionary) -> void:
+	var identity: Dictionary = actor.get("identity", {}) as Dictionary
+	var mounted_items: Dictionary = actor.get("mounted_items", {}) as Dictionary
+	var piece_ids: Array[String] = []
+	var has_surcoat: bool = false
+	var active_headwear: String = ""
+	for rec_raw: Variant in mounted_items.values():
+		var rec: Dictionary = rec_raw as Dictionary
+		var gid: String = str(rec.get("garment_id", ""))
+		piece_ids.append(gid)
+		if gid == CHANCELLOR_SURCOAT_ID:
+			has_surcoat = true
+		if str(rec.get("host_slot", "")) == "headwear_hat":
+			active_headwear = gid
+	piece_ids.sort()
+
+	var weapon_ids: Array[String] = []
+	for w_raw: Variant in (actor.get("mounted_weapons", {}) as Dictionary).values():
+		if w_raw is Dictionary:
+			weapon_ids.append(str((w_raw as Dictionary).get("item_id", "")))
+	weapon_ids.sort()
+
+	var sig: String = "%s|%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%s" % [
+		str(identity.get("race_id", "")),
+		str(identity.get("face_preset_id", "")),
+		str(identity.get("hairstyle_id", "")),
+		int(identity.get("height_cm", 176)),
+		str(identity.get("skin_palette_id", "")),
+		str(identity.get("hair_palette_id", "")),
+		str(identity.get("iris_palette_id", "")),
+		str(identity.get("outfit_id", "")),
+		str(identity.get("dye_palette_id", "")),
+		active_headwear,
+		str(identity.get("beard_id", "")),
+		",".join(piece_ids) + (";" + ",".join(weapon_ids) if not weapon_ids.is_empty() else ""),
+	]
+	actor["visual_signature"] = sig
+
+	var host_node: Node3D = actor.get("host_node", null) as Node3D
+	if host_node != null and is_instance_valid(host_node):
+		host_node.set_meta("appearance_v2", true)
+		host_node.set_meta("npc_id", str(actor.get("npc_id", "")))
+		host_node.set_meta("is_named_npc", bool(identity.get("is_named_npc", false)))
+		host_node.set_meta("culture_id", str(identity.get("culture_id", "")))
+		host_node.set_meta("outfit_id", str(identity.get("outfit_id", "")))
+		host_node.set_meta("outfit_plan", str(identity.get("outfit_plan", "")))
+		host_node.set_meta("dye_palette_id", str(identity.get("dye_palette_id", "")))
+		host_node.set_meta("face_preset_id", str(identity.get("face_preset_id", "")))
+		host_node.set_meta("hairstyle_id", str(identity.get("hairstyle_id", "")))
+		host_node.set_meta("height_cm", int(identity.get("height_cm", 176)))
+		host_node.set_meta("visual_signature", sig)
+		host_node.set_meta("outfitted", mounted_items.size() >= 1)
+		host_node.set_meta("wearable_count", mounted_items.size())
+		host_node.set_meta("has_chancellor_surcoat", has_surcoat)
+		host_node.set_meta("pinned_signature_items", (identity.get("pinned_signature_items", []) as Array).duplicate())
+
+
+func _ensure_catalogs_loaded() -> void:
+	if _catalogs_loaded:
+		return
+	_catalogs_loaded = true
+
+	var cw: Dictionary = _load_character_json("cultural_wardrobes.json")
+	for od_raw: Variant in (cw.get("outfitDefinitions", []) as Array):
+		if od_raw is Dictionary:
+			var od: Dictionary = od_raw as Dictionary
+			var oid: String = str(od.get("id", "")).strip_edges()
+			if not oid.is_empty():
+				_outfit_defs_by_id[oid] = od
+	_cultural_pools = (cw.get("culturalPools", []) as Array).duplicate(true)
+	_accessory_pools = (cw.get("accessoryPools", {}) as Dictionary).duplicate(true)
+
+	var ps: Dictionary = _load_character_json("palette_sets.json")
+	_skin_palettes = (ps.get("skinPalettes", []) as Array).duplicate(true)
+	_hair_palettes = (ps.get("hairPalettes", []) as Array).duplicate(true)
+	_iris_palettes = (ps.get("eyeIrisPalettes", []) as Array).duplicate(true)
+	_brow_palettes = (ps.get("browPalettes", []) as Array).duplicate(true)
+	for dp_raw: Variant in (ps.get("regionalDyePalettes", []) as Array):
+		if dp_raw is Dictionary:
+			var dp: Dictionary = dp_raw as Dictionary
+			var dpid: String = str(dp.get("id", "")).strip_edges()
+			if not dpid.is_empty():
+				_dye_palettes_by_id[dpid] = dp
+	_face_presets = (ps.get("facePresets", []) as Array).duplicate(true)
+	_hairstyles = (ps.get("hairstyles", []) as Array).duplicate(true)
+	_eyebrows = (ps.get("eyebrows", []) as Array).duplicate(true)
+	_beards = (ps.get("beards", []) as Array).duplicate(true)
+	_surface_marks = (ps.get("surfaceMarks", []) as Array).duplicate(true)
+
+	var so: Dictionary = _load_character_json("steppe_outfits.json")
+	_steppe_outfits = (so.get("outfitPresets", {}) as Dictionary).duplicate(true)
+	_steppe_wearables = (so.get("wearablePieces", {}) as Dictionary).duplicate(true)
+
+	var bp: Dictionary = _load_character_json("body_profiles.json")
+	var rps: Dictionary = bp.get("raceProfiles", {}) as Dictionary
+	for rid_raw: Variant in rps.keys():
+		var rid: String = str(rid_raw).strip_edges()
+		if rps[rid_raw] is Dictionary:
+			_race_profiles_by_id[rid] = (rps[rid_raw] as Dictionary).duplicate(true)
+
+	var rp: Dictionary = _load_character_json("rig_profiles.json")
+	for pr_raw: Variant in (rp.get("playableRaces", []) as Array):
+		if pr_raw is Dictionary:
+			var pr: Dictionary = pr_raw as Dictionary
+			var rid: String = str(pr.get("raceId", "")).strip_edges()
+			if not rid.is_empty() and not _race_profiles_by_id.has(rid):
+				_race_profiles_by_id[rid] = pr
+
+
+func _load_character_json(filename: String) -> Dictionary:
+	var candidates: Array[String] = [
+		ProjectSettings.globalize_path("res://../data/characters/" + filename),
+		ProjectSettings.globalize_path("res://data/characters/" + filename),
+		"res://../data/characters/" + filename,
+		"res://data/characters/" + filename,
+	]
+	for path: String in candidates:
+		if FileAccess.file_exists(path):
+			var raw: String = FileAccess.get_file_as_string(path)
+			var parsed: Variant = JSON.parse_string(raw)
+			if parsed is Dictionary:
+				return parsed as Dictionary
+	return {}
+
+
+func _extract_stable_id(spec: Dictionary) -> String:
+	for k: String in ["stable_npc_id", "npc_id", "id", "actor_id"]:
+		if spec.has(k):
+			var v: String = str(spec[k]).strip_edges()
+			if not v.is_empty():
+				return v
+	return "npc_unnamed"
+
+
+func _infer_culture_from_context(district_id: String, role: String, entry_id: String) -> String:
+	var d: String = district_id.to_lower()
+	var r: String = role.to_lower()
+	var e: String = entry_id.to_lower()
+	if d.contains("steppe") or d.contains("khanate") or d.contains("nomad") or e.contains("steppe") or r == "falconer" or r == "scout":
+		return "steppe_nomad"
+	if d.contains("copper") or r == "blacksmith" or e.contains("copperanvil"):
+		return "copperanvil"
+	if d.contains("emerald") or r == "ranger":
+		return "emerald_bough"
+	if d.contains("ironthorn") or e.contains("ironthorn"):
+		return "ironthorn"
+	if d.contains("mistfen") or r == "alchemist":
+		return "mistfen"
+	if d.contains("morningstar") or d.contains("citadel"):
+		return "freeport"
+	return "freeport"
+
+
+func _normalize_pool_role(raw_role: String, culture_id: String, is_named: bool) -> String:
+	var r: String = raw_role.strip_edges().to_lower()
+	match r:
+		"blacksmith", "mill_overseer", "smith", "artisan", "forge":
+			return "smith"
+		"harbor_merchant", "harbor", "sailor", "dockwright", "boatman", "fisher":
+			return "harbor" if culture_id == "freeport" else "merchant"
+		"merchant", "trader", "shopkeeper", "innkeeper", "caravan":
+			return "merchant"
+		"town_guard", "guard", "watch", "sentinel", "warden":
+			return "guard" if culture_id != "steppe_nomad" else "scout"
+		"scholar", "scribe", "mage", "archivist":
+			return "scholar" if culture_id == "freeport" else "civilian"
+		"falconer":
+			return "falconer" if culture_id == "steppe_nomad" else "guard"
+		"scout", "rider", "nomad_scout":
+			return "scout" if culture_id == "steppe_nomad" else "guard"
+		"guild_master", "chancellor":
+			return "chancellor" if is_named else "merchant"
+		"ranger":
+			return "ranger" if culture_id == "emerald_bough" else "scout"
+		"alchemist":
+			return "alchemist" if culture_id == "mistfen" else "scholar"
+		_:
+			return "civilian"
+
+
+func _resolve_cultural_pool(culture_id: String, pool_role: String, allow_chancellor: bool) -> Dictionary:
+	var safe_role: String = pool_role
+	if safe_role == "chancellor" and not allow_chancellor:
+		safe_role = "merchant"
+	for p_raw: Variant in _cultural_pools:
+		var p: Dictionary = p_raw as Dictionary
+		if str(p.get("cultureId", "")) == culture_id and str(p.get("role", "")) == safe_role:
+			return p
+	for p_raw: Variant in _cultural_pools:
+		var p: Dictionary = p_raw as Dictionary
+		if str(p.get("cultureId", "")) == culture_id:
+			if str(p.get("role", "")) == "chancellor" and not allow_chancellor:
+				continue
+			return p
+	for p_raw: Variant in _cultural_pools:
+		var p: Dictionary = p_raw as Dictionary
+		if str(p.get("cultureId", "")) == "freeport" and str(p.get("role", "")) == "civilian":
+			return p
+	return _cultural_pools[0] as Dictionary if not _cultural_pools.is_empty() else {}
+
+
+func _pick_accessory_from_pool(pool_id: String, traits: Array, hash_tag: String) -> Dictionary:
+	if pool_id.is_empty() or not _accessory_pools.has(pool_id):
+		return {}
+	var raw_pool: Array = _accessory_pools[pool_id] as Array
+	var eligible: Array = []
+	for item_raw: Variant in raw_pool:
+		if not (item_raw is Dictionary):
+			continue
+		var item: Dictionary = item_raw as Dictionary
+		var excl: Array = item.get("excludedTraits", []) as Array
+		var blocked: bool = false
+		for t: Variant in excl:
+			if traits.has(t):
+				blocked = true
+				break
+		if not blocked:
+			eligible.append(item)
+	if eligible.is_empty():
+		return {}
+	return _pick_weighted_dict(eligible, "weight", hash_tag)
+
+
+func _filter_by_parent_race(items: Array, parent_race_id: String) -> Array:
+	var out: Array = []
+	for item_raw: Variant in items:
+		if not (item_raw is Dictionary):
+			continue
+		var item: Dictionary = item_raw as Dictionary
+		var allowed: Array = item.get("allowedParentRaces", []) as Array
+		if allowed.is_empty() or allowed.has(parent_race_id):
+			out.append(item)
+	if out.is_empty():
+		return items.duplicate()
+	return out
+
+
+func _normalize_piece_spec(
+	garment_id: String,
+	host_slot: String,
+	mount_slots: Array,
+	layer: int,
+	pinned: bool,
+	source: String
+) -> Dictionary:
+	var norm_mounts: Array = []
+	for ms: Variant in mount_slots:
+		var s: String = str(ms).strip_edges()
+		if not s.is_empty():
+			norm_mounts.append(s)
+	if norm_mounts.is_empty():
+		norm_mounts = ["outer_top"]
+	return {
+		"garment_id": garment_id,
+		"host_slot": host_slot,
+		"mount_slots": norm_mounts,
+		"layer": clampi(layer, 1, 4),
+		"pinned": pinned,
+		"source": source,
+	}
+
+
+func _insert_piece_non_conflicting(
+	ordered_pieces: Array[Dictionary],
+	pieces_by_key: Dictionary,
+	piece: Dictionary,
+	replace_existing: bool
+) -> void:
+	var mount_slots: Array = piece.get("mount_slots", []) as Array
+	var layer: int = int(piece.get("layer", 2))
+	var conflicting_indices: Array[int] = []
+	for i: int in range(ordered_pieces.size()):
+		var existing: Dictionary = ordered_pieces[i]
+		var ex_mounts: Array = existing.get("mount_slots", []) as Array
+		if _shares_exclusive_group(ex_mounts, mount_slots) or (int(existing.get("layer", 0)) == layer and _arrays_intersect(ex_mounts, mount_slots)):
+			conflicting_indices.append(i)
+	if not conflicting_indices.is_empty():
+		if not replace_existing:
+			return
+		conflicting_indices.reverse()
+		for idx: int in conflicting_indices:
+			ordered_pieces.remove_at(idx)
+	ordered_pieces.append(piece)
+	for ms: Variant in mount_slots:
+		pieces_by_key[str(ms)] = piece
+
+
+func _arrays_intersect(a: Array, b: Array) -> bool:
+	for x: Variant in a:
+		if b.has(x):
+			return true
+	return false
+
+
+func _looks_like_weapon(item_id: String, slot_hint: String) -> bool:
+	var s: String = slot_hint.strip_edges().to_lower()
+	if s == "main_hand" or s == "off_hand" or s == "weapon":
+		return true
+	var low: String = item_id.to_lower()
+	return low.contains("_wpn_") or low.contains("_wep_") or low.contains("sword") or low.contains("warhammer") or low.contains("dagger") or low.contains("bow") or low.contains("spear")
+
+
+func _map_legacy_slot_to_v2(legacy_slot: String, garment_id: String) -> Dictionary:
+	var s: String = legacy_slot.strip_edges().to_lower()
+	var g: String = garment_id.to_lower()
+	match s:
+		"cloak", "cape", "back":
+			return {"host_slot": "cloak_backpiece", "mount_slots": ["cape"], "layer": 4}
+		"head", "hat", "headwear", "headwear_hat":
+			if g.contains("helm"):
+				return {"host_slot": "headwear_hat", "mount_slots": ["helmet"], "layer": 3}
+			return {"host_slot": "headwear_hat", "mount_slots": ["hat"], "layer": 2}
+		"helmet":
+			return {"host_slot": "headwear_hat", "mount_slots": ["helmet"], "layer": 3}
+		"feet", "boots", "shoes", "footwear", "footwear_shoes":
+			return {"host_slot": "footwear_shoes", "mount_slots": ["foot.L", "foot.R"], "layer": 2}
+		"legs", "lower", "pants", "trousers", "lower_outfit":
+			return {"host_slot": "lower_outfit", "mount_slots": ["outer_bottom"], "layer": 2}
+		"waist", "belt", "sash", "waist_ornament":
+			return {"host_slot": "waist_ornament", "mount_slots": ["belt"], "layer": 3}
+		"gloves", "bracers", "hands":
+			if g.contains("bracer"):
+				return {"host_slot": "gloves", "mount_slots": ["bracer.L", "bracer.R"], "layer": 3}
+			return {"host_slot": "gloves", "mount_slots": ["glove.L", "glove.R"], "layer": 2}
+		"face", "face_accessory":
+			return {"host_slot": "face_accessory", "mount_slots": ["eyes"], "layer": 2}
+		"under_top":
+			return {"host_slot": "upper_outfit", "mount_slots": ["under_top"], "layer": 1}
+		"armor_chest":
+			return {"host_slot": "upper_outfit", "mount_slots": ["armor_chest"], "layer": 3}
+		_:
+			return _infer_garment_slots(garment_id)
+
+
+func _infer_garment_slots(garment_id: String) -> Dictionary:
+	if _steppe_wearables.has(garment_id):
+		var sw: Dictionary = _steppe_wearables[garment_id] as Dictionary
+		return {
+			"host_slot": str(sw.get("hostSlot", "upper_outfit")),
+			"mount_slots": (sw.get("mountSlots", ["outer_top"]) as Array).duplicate(),
+			"layer": int(sw.get("layer", 2)),
+		}
+	for od_raw: Variant in _outfit_defs_by_id.values():
+		var od: Dictionary = od_raw as Dictionary
+		for p_raw: Variant in (od.get("pieces", []) as Array):
+			var p: Dictionary = p_raw as Dictionary
+			if str(p.get("garmentId", "")) == garment_id:
+				return {
+					"host_slot": str(p.get("hostSlot", "upper_outfit")),
+					"mount_slots": (p.get("mountSlots", ["outer_top"]) as Array).duplicate(),
+					"layer": int(p.get("layer", 2)),
+				}
+	var low: String = garment_id.to_lower()
+	if low.contains("helm"):
+		return {"host_slot": "headwear_hat", "mount_slots": ["helmet"], "layer": 3}
+	if low.contains("hat") or low.contains("cap") or low.contains("beret") or low.contains("hood") or low.contains("cowl") or low.contains("ushanka") or low.contains("tricorn") or low.contains("headband"):
+		return {"host_slot": "headwear_hat", "mount_slots": ["hat"], "layer": 2}
+	if low.contains("circlet") or low.contains("crown"):
+		return {"host_slot": "headwear_hat", "mount_slots": ["crown"], "layer": 2}
+	if low.contains("cape") or low.contains("cloak") or low.contains("mantle") or low.contains("slicker") or low.contains("windrobe"):
+		return {"host_slot": "cloak_backpiece", "mount_slots": ["cape"], "layer": 4}
+	if low.contains("quiver"):
+		return {"host_slot": "cloak_backpiece", "mount_slots": ["back_accessory"], "layer": 4}
+	if low.contains("boot") or low.contains("shoe") or low.contains("sandal") or low.contains("brogue") or low.contains("wader"):
+		return {"host_slot": "footwear_shoes", "mount_slots": ["foot.L", "foot.R"], "layer": 2}
+	if low.contains("trouser") or low.contains("breeches") or low.contains("pants") or low.contains("chap") or low.contains("slacks"):
+		return {"host_slot": "lower_outfit", "mount_slots": ["outer_bottom"], "layer": 2}
+	if low.contains("skirt") or low.contains("kilt"):
+		return {"host_slot": "lower_outfit", "mount_slots": ["skirt"], "layer": 2}
+	if low.contains("greaves"):
+		return {"host_slot": "lower_outfit", "mount_slots": ["greaves"], "layer": 3}
+	if low.contains("belt") or low.contains("sash") or low.contains("holster") or low.contains("flask") or low.contains("pendant"):
+		return {"host_slot": "waist_ornament", "mount_slots": ["belt"], "layer": 3}
+	if low.contains("bracer"):
+		return {"host_slot": "gloves", "mount_slots": ["bracer.L", "bracer.R"], "layer": 3}
+	if low.contains("glove") or low.contains("gauntlet"):
+		return {"host_slot": "gloves", "mount_slots": ["glove.L", "glove.R"], "layer": 2}
+	if low.contains("goggle") or low.contains("glasses") or low.contains("monocle") or low.contains("spectacles") or low.contains("eyepatch"):
+		return {"host_slot": "face_accessory", "mount_slots": ["eyes"], "layer": 2}
+	if low.contains("earring") or low.contains("_ear_"):
+		return {"host_slot": "face_accessory", "mount_slots": ["ear.L"], "layer": 2}
+	if low.contains("veil") or low.contains("mask") or low.contains("kerchief"):
+		return {"host_slot": "face_accessory", "mount_slots": ["mask"], "layer": 2}
+	if low.contains("_inner") or low.contains("under"):
+		return {"host_slot": "upper_outfit", "mount_slots": ["under_top"], "layer": 1}
+	if low.contains("vest") or low.contains("brigandine") or low.contains("pauldron") or low.contains("cuirass"):
+		return {"host_slot": "upper_outfit", "mount_slots": ["armor_chest"], "layer": 3}
+	return {"host_slot": "upper_outfit", "mount_slots": ["outer_top"], "layer": 2}
+
+
+func _hash_safe_int(tag: String) -> int:
+	var digest: PackedByteArray = tag.sha256_buffer()
+	var acc: int = 0
+	for i: int in range(7):
+		acc = (acc << 8) | int(digest[i])
+	return acc & MAX_SAFE_SEED_INT
+
+
+func _hash_range_int(tag: String, lo: int, hi_inclusive: int) -> int:
+	if hi_inclusive <= lo:
+		return lo
+	var span: int = (hi_inclusive - lo) + 1
+	return lo + int(_hash_safe_int(tag) % span)
+
+
+func _pick_weighted_dict(items: Array, weight_key: String, hash_tag: String) -> Dictionary:
+	if items.is_empty():
+		return {}
+	var total: int = 0
+	for it_raw: Variant in items:
+		if it_raw is Dictionary:
+			total += maxi(1, int((it_raw as Dictionary).get(weight_key, 1)))
+	if total <= 0:
+		return items[0] as Dictionary
+	var roll: int = int(_hash_safe_int(hash_tag) % total)
+	var acc: int = 0
+	for it_raw: Variant in items:
+		if not (it_raw is Dictionary):
+			continue
+		var d: Dictionary = it_raw as Dictionary
+		acc += maxi(1, int(d.get(weight_key, 1)))
+		if roll < acc:
+			return d
+	return items[items.size() - 1] as Dictionary
+
+
+func _ensure_hex(raw: String, fallback: String) -> String:
+	var s: String = raw.strip_edges().to_lower()
+	if s.length() == 7 and s.begins_with("#"):
+		return s
+	return fallback.to_lower()
+
+
+func _sanitize_slug(raw: String, fallback: String) -> String:
+	var low: String = raw.strip_edges().to_lower()
+	var out: String = ""
+	for i: int in range(low.length()):
+		var ch: String = low.substr(i, 1)
+		var code: int = ch.unicode_at(0)
+		var ok: bool = (
+			(code >= 97 and code <= 122)
+			or (code >= 48 and code <= 57)
+			or ch == "_" or ch == "." or ch == ":" or ch == "-"
+		)
+		out += ch if ok else "_"
+	while out.length() > 0:
+		var c0: int = out.unicode_at(0)
+		if (c0 >= 97 and c0 <= 122) or (c0 >= 48 and c0 <= 57):
+			break
+		out = out.substr(1)
+	if out.length() < 2:
+		return fallback
+	return out.left(96)

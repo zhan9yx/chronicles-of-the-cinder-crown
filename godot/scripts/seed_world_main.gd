@@ -6540,8 +6540,14 @@ func quick_save(custom_path: String = "") -> Dictionary:
 		"quality_tier": _quality_tier,
 	}
 
-	var payload_sha: String = _compute_canonical_save_digest(state_body)
-	var envelope: Dictionary = state_body.duplicate(true)
+	# Round-trip state_body through JSON before hashing so the stored payload_sha256 is computed
+	# over the exact decimal representation written to disk, eliminating IEEE-754 half-microunit
+	# rounding-boundary flips between raw in-memory doubles and JSON.stringify/JSON.parse.
+	var serialized_body: String = JSON.stringify(state_body)
+	var parsed_body: Variant = JSON.parse_string(serialized_body)
+	var digest_source: Dictionary = parsed_body as Dictionary if (parsed_body is Dictionary) else state_body
+	var payload_sha: String = _compute_canonical_save_digest(digest_source)
+	var envelope: Dictionary = digest_source.duplicate(true)
 	envelope["payload_sha256"] = payload_sha
 	envelope["saved_at_unix"] = int(Time.get_unix_time_from_system())
 
@@ -6879,9 +6885,10 @@ func _canonicalize_for_digest(v: Variant) -> Variant:
 		var f: float = float(v)
 		if is_nan(f) or is_inf(f):
 			return 0
-		if absf(f - round(f)) < 1e-9 and absf(f) < 9.0e15:
-			return int(round(f))
-		return snappedf(f, 1e-6)
+		var snapped_f: float = snappedf(f, 1e-6)
+		if absf(snapped_f - round(snapped_f)) < 1e-9 and absf(snapped_f) < 9.0e15:
+			return int(round(snapped_f))
+		return snapped_f
 	if t == TYPE_ARRAY:
 		var out_arr: Array = []
 		for item: Variant in (v as Array):

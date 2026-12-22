@@ -1,10 +1,24 @@
 /**
  * @file src/content/packs/races_classes/raceSpecs.js
- * Declarative anatomical, D&D 5e stat, and micro-voxel morph specifications for the
- * 17 playable races and subraces in `pack_c2_races_classes_builds`.
+ * Declarative anatomical, D&D 5e stat, micro-voxel morph, and WP-AC26 appearance
+ * profile + modularity status specifications for the 17 playable races and
+ * subraces in `pack_c2_races_classes_builds`.
+ *
+ * Zero `three` imports. Pure deterministic data descriptors.
  */
 
-export const RACE_SPECS = Object.freeze([
+import raceAppearanceProfilesData from '../../../../data/characters/race_appearance_profiles.json' with { type: 'json' };
+
+function deepFreeze(value, seen = new WeakSet()) {
+  if (!value || typeof value !== 'object' || seen.has(value)) return value;
+  seen.add(value);
+  for (const key of Object.keys(value)) {
+    deepFreeze(value[key], seen);
+  }
+  return Object.freeze(value);
+}
+
+const RAW_RACE_SPECS = [
   {
     id: 'c2_rc_race_morningstar_human',
     name: '晨星王冠人类',
@@ -1214,7 +1228,35 @@ export const RACE_SPECS = Object.freeze([
     },
     declaredPrimitives: 122,
   },
-]);
+];
+
+export const RACE_APPEARANCE_PROFILES = deepFreeze(
+  Object.fromEntries(
+    RAW_RACE_SPECS.map((spec) => {
+      const profile = raceAppearanceProfilesData.races?.[spec.id];
+      if (!profile) {
+        throw new Error(`Missing race_appearance_profiles.json entry for "${spec.id}"`);
+      }
+      return [spec.id, profile];
+    })
+  )
+);
+
+export const RACE_MODULARITY_STATUS = deepFreeze(
+  Object.fromEntries(
+    RAW_RACE_SPECS.map((spec) => [spec.id, RACE_APPEARANCE_PROFILES[spec.id].modularity])
+  )
+);
+
+export const RACE_SPECS = Object.freeze(
+  RAW_RACE_SPECS.map((spec) =>
+    Object.freeze({
+      ...spec,
+      appearanceProfile: RACE_APPEARANCE_PROFILES[spec.id],
+      modularityStatus: RACE_MODULARITY_STATUS[spec.id],
+    })
+  )
+);
 
 export const RACE_EYE_PROFILES = Object.freeze(
   Object.fromEntries(

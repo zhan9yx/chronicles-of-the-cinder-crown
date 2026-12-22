@@ -47,11 +47,14 @@ const CLADE_FORBIDDEN_ACTIONS: Dictionary = {
 	"herbivore": ["tantrum", "frustrated_stomp", "pack_howl", "wing_mantle", "cackle_taunt", "roar", "bipedal_stand_roar", "combat_lunge", "canid_lunge_bite", "bear_maul", "fire_huddle"],
 }
 
+## Deprecated legacy single-garment lookup kept only for backwards metadata queries;
+## live NPC spawning routes exclusively through NpcAppearancePresenter (WP-AC28)
+## with zero hardcoded chancellor surcoat defaults on general citizens.
 const ROLE_DEFAULT_WEARABLES: Dictionary = {
 	"blacksmith": {"entry_id": "c3_ca_garment_runesmith_leather_apron_coat", "slot": "torso"},
 	"mill_overseer": {"entry_id": "c2_ward_upper_copperanvil_riveted_forgecoat", "slot": "torso"},
 	"harbor_merchant": {"entry_id": "c3_gh_garment_corsair_admiral_sea_coat", "slot": "torso"},
-	"guild_master": {"entry_id": "c3_ms_garment_suncrest_chancellor_surcoat", "slot": "torso"},
+	"guild_master": {"entry_id": "c2_ward_upper_morningstar_brocade_doublet", "slot": "torso"},
 	"town_guard": {"entry_id": "c2_ward_cloak_morningstar_heraldic_halfcape", "slot": "cape"},
 }
 
@@ -159,9 +162,13 @@ const NPC_DIALOGUE_PROFILES: Dictionary = {
 var _npcs_root: Node3D = null
 var _creatures_root: Node3D = null
 var _runtime_node: Object = null
+var _subsystem_hub: Node = null
+var _world_seed: int = NpcAppearancePresenter.DEFAULT_WORLD_SEED
+var _appearance_presenter: NpcAppearancePresenter = NpcAppearancePresenter.new()
 var _world_interactables: Array = []
 
 var _npcs: Array[Dictionary] = []
+var _npc_index: Dictionary = {}
 var _creatures: Array[Dictionary] = []
 var _creature_index: Dictionary = {}
 var _runtime_cmd_seq: int = 0
@@ -173,7 +180,109 @@ func _exit_tree() -> void:
 	clear_actors()
 
 
+func set_world_seed(world_seed: int) -> void:
+	if world_seed > 0:
+		_world_seed = world_seed
+		if _appearance_presenter != null:
+			_appearance_presenter.set_world_seed(_world_seed)
+
+
+func get_world_seed() -> int:
+	return _world_seed
+
+
+func bind_subsystem_hub(subsystem_hub: Node, sync_existing: bool = true) -> Dictionary:
+	_subsystem_hub = subsystem_hub
+	if _appearance_presenter == null:
+		_appearance_presenter = NpcAppearancePresenter.new()
+	_appearance_presenter.set_world_seed(_world_seed)
+	return _appearance_presenter.bind_subsystem_hub(subsystem_hub, sync_existing)
+
+
+func get_appearance_presenter() -> NpcAppearancePresenter:
+	if _appearance_presenter == null:
+		_appearance_presenter = NpcAppearancePresenter.new()
+		_appearance_presenter.configure(_world_seed, _subsystem_hub)
+	return _appearance_presenter
+
+
+func get_npc_by_id(npc_id: String) -> Dictionary:
+	var clean: String = npc_id.strip_edges()
+	if clean.is_empty():
+		return {}
+	if _npc_index.has(clean):
+		return _npc_index[clean] as Dictionary
+	for npc: Dictionary in _npcs:
+		if str(npc.get("id", "")) == clean:
+			_npc_index[clean] = npc
+			return npc
+	return {}
+
+
+func on_npc_equipment_event(
+	npc_id: String,
+	event_type: String,
+	payload: Dictionary = {}
+) -> Dictionary:
+	var presenter: NpcAppearancePresenter = get_appearance_presenter()
+	var res: Dictionary = presenter.on_npc_equipment_event(npc_id, event_type, payload)
+	if bool(res.get("ok", false)) and _npc_index.has(npc_id):
+		var npc_rec: Dictionary = _npc_index[npc_id] as Dictionary
+		var summary: Dictionary = presenter.get_npc_loadout_summary(npc_id)
+		var m_cnt: int = int(summary.get("mounted_count", 0))
+		npc_rec["outfitted"] = m_cnt >= 1
+		npc_rec["wearable_count"] = m_cnt
+		npc_rec["visual_signature"] = str(summary.get("visual_signature", ""))
+		npc_rec["has_chancellor_surcoat"] = bool(summary.get("has_chancellor_surcoat", false))
+	return res
+
+
+func spawn_npc_crowd(
+	hydrator: SeedAssetHydrator,
+	crowd_specs: Array,
+	options: Dictionary = {}
+) -> Dictionary:
+	if options.has("world_seed"):
+		set_world_seed(int(options["world_seed"]))
+	if options.has("subsystem_hub") and options["subsystem_hub"] is Node:
+		bind_subsystem_hub(options["subsystem_hub"] as Node, false)
+	if _npcs_root == null or not is_instance_valid(_npcs_root):
+		_npcs_root = Node3D.new()
+		_npcs_root.name = "LivingVoxelNpcs"
+		add_child(_npcs_root)
+
+	var effective_hydrator: SeedAssetHydrator = hydrator if hydrator != null else SeedAssetHydrator.new()
+	var presenter: NpcAppearancePresenter = get_appearance_presenter()
+	presenter.configure(_world_seed, _subsystem_hub)
+
+	var resolved_map: Dictionary = presenter.resolve_settlement_identities(crowd_specs, _world_seed)
+	var hydrated_stats: Dictionary = {"catalog": 0, "m1_samples": 0, "spike": 0, "fallback": 0}
+	var spawned: Array[Dictionary] = []
+
+	for spec_raw: Variant in crowd_specs:
+		if not (spec_raw is Dictionary):
+			continue
+		var spec: Dictionary = spec_raw as Dictionary
+		var nid: String = str(spec.get("stable_npc_id", spec.get("id", ""))).strip_edges()
+		var resolved_id: Dictionary = resolved_map.get(nid, {}) as Dictionary
+		var npc_rec: Dictionary = _spawn_npc(effective_hydrator, spec, hydrated_stats, resolved_id)
+		if not npc_rec.is_empty():
+			_npcs.append(npc_rec)
+			_npc_index[str(npc_rec.get("id", ""))] = npc_rec
+			spawned.append(npc_rec)
+
+	return {
+		"ok": true,
+		"spawned_count": spawned.size(),
+		"npcs": spawned,
+		"hydrated_stats": hydrated_stats,
+		"diversity_report": presenter.get_crowd_diversity_report(),
+	}
+
+
 func clear_actors() -> void:
+	if _appearance_presenter != null:
+		_appearance_presenter.teardown_all()
 	for root_node: Node3D in [_npcs_root, _creatures_root]:
 		if root_node != null and is_instance_valid(root_node):
 			if root_node.get_parent() == self:
@@ -182,6 +291,7 @@ func clear_actors() -> void:
 	_npcs_root = null
 	_creatures_root = null
 	_npcs.clear()
+	_npc_index.clear()
 	_creatures.clear()
 	_creature_index.clear()
 	_world_interactables.clear()
@@ -565,8 +675,15 @@ func _apply_creature_emissive_aura(c: Dictionary, aura_col: Color, aura_energy: 
 func get_ecology_summary() -> Dictionary:
 	var outfitted_npcs: int = 0
 	for npc: Dictionary in _npcs:
+		var is_outfitted: bool = bool(npc.get("outfitted", false))
+		var assembler: CharacterAssembler = npc.get("character_assembler", null) as CharacterAssembler
+		if assembler != null and is_instance_valid(assembler) and assembler.get_mounted_records().size() >= 1:
+			is_outfitted = true
 		var fitter: WearableFitter = npc.get("wearable_fitter", null) as WearableFitter
-		if fitter != null and is_instance_valid(fitter) and fitter.get_fitted_count() >= 1:
+		if fitter != null and is_instance_valid(fitter):
+			if fitter.get_fitted_count() >= 1 or int(fitter.get_v2_mounted_summary().get("mounted_count", 0)) >= 1:
+				is_outfitted = true
+		if is_outfitted:
 			outfitted_npcs += 1
 
 	var habit_counts: Dictionary = {}
@@ -588,6 +705,7 @@ func get_ecology_summary() -> Dictionary:
 		"habit_counts": habit_counts,
 		"rank_counts": rank_counts,
 		"role_counts": role_counts,
+		"appearance_diversity": _appearance_presenter.get_crowd_diversity_report() if _appearance_presenter != null else {},
 	}
 
 
@@ -601,6 +719,13 @@ func populate_world(
 	var effective_hydrator: SeedAssetHydrator = hydrator if hydrator != null else SeedAssetHydrator.new()
 	_runtime_node = runtime_node
 	_world_interactables = (world_layout.get("interactables", []) as Array).duplicate(false)
+	if world_layout.has("world_seed"):
+		set_world_seed(int(world_layout["world_seed"]))
+	if world_layout.has("subsystem_hub") and world_layout["subsystem_hub"] is Node:
+		_subsystem_hub = world_layout["subsystem_hub"] as Node
+
+	var presenter: NpcAppearancePresenter = get_appearance_presenter()
+	presenter.configure(_world_seed, _subsystem_hub)
 
 	_npcs_root = Node3D.new()
 	_npcs_root.name = "LivingVoxelNpcs"
@@ -612,15 +737,19 @@ func populate_world(
 
 	var hydrated_stats: Dictionary = {"catalog": 0, "m1_samples": 0, "spike": 0, "fallback": 0}
 
-	# 1. Spawn Real Exported Voxel NPCs (ZERO CapsuleMesh or BoxMesh humans)
+	# 1. Spawn Authoritative Modular NPCs via NpcAppearancePresenter (ZERO hardcoded surcoat clones!)
 	var npc_specs: Array = _resolve_npc_specs(world_layout)
+	var resolved_identities: Dictionary = presenter.resolve_settlement_identities(npc_specs, _world_seed)
 	for spec_raw: Variant in npc_specs:
 		if not (spec_raw is Dictionary):
 			continue
 		var spec: Dictionary = spec_raw as Dictionary
-		var npc_rec: Dictionary = _spawn_npc(effective_hydrator, spec, hydrated_stats)
+		var stable_id: String = str(spec.get("stable_npc_id", spec.get("id", ""))).strip_edges()
+		var resolved_id: Dictionary = resolved_identities.get(stable_id, {}) as Dictionary
+		var npc_rec: Dictionary = _spawn_npc(effective_hydrator, spec, hydrated_stats, resolved_id)
 		if not npc_rec.is_empty():
 			_npcs.append(npc_rec)
+			_npc_index[str(npc_rec.get("id", ""))] = npc_rec
 
 	# 2. Spawn Real Exported Option B Creatures & Monsters across authentic ecology zones
 	var creature_specs: Array = _build_ecology_roster(world_layout)
@@ -686,7 +815,10 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 			_sync_eye_materials(npc, anim.get_eye_state(), ambient_light, false)
 
 		var fitter: WearableFitter = npc.get("wearable_fitter", null) as WearableFitter
-		if fitter != null and is_instance_valid(fitter):
+		var assembler: CharacterAssembler = npc.get("character_assembler", null) as CharacterAssembler
+		if assembler != null and is_instance_valid(assembler):
+			assembler.step(dt, Vector3.ZERO, wind_vec)
+		elif fitter != null and is_instance_valid(fitter):
 			fitter.step_secondary_motion(dt, Vector3.ZERO, wind_vec)
 
 	# 2. Step Option B Creatures & Monsters (emergent ecology habits, pack-call, spatial steering, combat, Option B eyes)
@@ -1233,29 +1365,25 @@ func _kill_creature(c: Dictionary) -> Dictionary:
 func _spawn_npc(
 	hydrator: SeedAssetHydrator,
 	spec: Dictionary,
-	hydrated_stats: Dictionary
+	hydrated_stats: Dictionary,
+	pre_resolved_identity: Dictionary = {}
 ) -> Dictionary:
-	var npc_id: String = str(spec.get("id", "npc_0"))
-	var entry_id: String = str(spec.get("entry_id", "c2_rc_race_morningstar_human"))
-	var role: String = str(spec.get("role", "town_guard"))
+	var npc_id: String = str(spec.get("stable_npc_id", spec.get("id", "npc_0"))).strip_edges()
+	var presenter: NpcAppearancePresenter = get_appearance_presenter()
+	var identity: Dictionary = pre_resolved_identity
+	if identity.is_empty():
+		var spec_copy: Dictionary = spec.duplicate(true)
+		spec_copy["id"] = npc_id
+		identity = presenter.resolve_npc_identity(spec_copy, _world_seed, 0)
+
+	var entry_id: String = str(identity.get("race_id", spec.get("entry_id", "c2_rc_race_morningstar_human")))
+	var role: String = str(spec.get("role", identity.get("role", "town_guard")))
 	var pos: Vector3 = _vec3_from_variant(spec.get("pos", Vector3.ZERO))
 	var yaw: float = deg_to_rad(float(spec.get("rot_y_deg", 0.0)))
 	var xform: Transform3D = Transform3D(Basis(Vector3.UP, yaw), pos)
 
-	var wearables: Array = []
-	var w_id: String = str(spec.get("wearable_id", "")).strip_edges()
-	var w_slot: String = str(spec.get("wearable_slot", "torso")).strip_edges().to_lower()
-	if w_id.is_empty():
-		var default_w: Dictionary = ROLE_DEFAULT_WEARABLES.get(role, ROLE_DEFAULT_WEARABLES["town_guard"]) as Dictionary
-		w_id = str(default_w.get("entry_id", "c2_ward_cloak_morningstar_heraldic_halfcape"))
-		w_slot = str(default_w.get("slot", "cape"))
-	wearables.append({
-		"entry_id": w_id,
-		"slot": w_slot,
-		"body_radius": 0.28,
-	})
-
 	var profile: Dictionary = NPC_DIALOGUE_PROFILES.get(role, NPC_DIALOGUE_PROFILES["town_guard"]) as Dictionary
+	var is_compact_race: bool = entry_id.contains("dwarf") or entry_id.contains("halfling") or entry_id.contains("gnome")
 	var hres: Dictionary = hydrator.hydrate_asset(
 		entry_id,
 		_npcs_root,
@@ -1265,8 +1393,8 @@ func _spawn_npc(
 			"as_creature": true,
 			"family_id": "dwarf" if entry_id.contains("dwarf") else "human",
 			"archetype": "biped",
-			"fallback_size": Vector3(0.68, 1.48 if entry_id.contains("dwarf") or entry_id.contains("halfling") or entry_id.contains("gnome") else 1.75, 0.50),
-			"wearables": wearables,
+			"fallback_size": Vector3(0.68, 1.48 if is_compact_race else 1.75, 0.50),
+			"wearables": [],
 			"collision": false,
 			"interactable_id": npc_id,
 			"interactable_kind": str(profile.get("interact_kind", "npc")),
@@ -1280,6 +1408,15 @@ func _spawn_npc(
 	var node: Node3D = hres.get("node", null) as Node3D
 	if node == null:
 		return {}
+
+	# Project authoritative modular v2 appearance & real layered equipment via NpcAppearancePresenter
+	var proj: Dictionary = presenter.project_npc_actor(npc_id, node, identity)
+	var avatar_rig_res: AvatarRig = proj.get("avatar_rig", null) as AvatarRig
+	var assembler_res: CharacterAssembler = proj.get("assembler", null) as CharacterAssembler
+	var fitter_res: WearableFitter = proj.get("wearable_fitter", hres.get("wearable_fitter", null)) as WearableFitter
+	var mounted_cnt: int = int(proj.get("mounted_count", 0))
+	if mounted_cnt <= 0 and fitter_res != null and is_instance_valid(fitter_res):
+		mounted_cnt = maxi(fitter_res.get_fitted_count(), int(fitter_res.get_v2_mounted_summary().get("mounted_count", 0)))
 
 	# Add Jolt interaction collider (no visual mesh) for InteractionRay detection
 	var ibody: StaticBody3D = StaticBody3D.new()
@@ -1297,15 +1434,16 @@ func _spawn_npc(
 	ibody.add_child(icol)
 	node.add_child(ibody)
 
-	var fitter_res: WearableFitter = hres.get("wearable_fitter", null) as WearableFitter
-	var fitted_cnt: int = fitter_res.get_fitted_count() if (fitter_res != null and is_instance_valid(fitter_res)) else 0
 	node.set_meta("npc_role", role)
-	node.set_meta("outfitted", fitted_cnt >= 1)
+	node.set_meta("outfitted", mounted_cnt >= 1)
 
 	return {
 		"id": npc_id,
 		"entry_id": entry_id,
 		"role": role,
+		"culture_id": str(identity.get("culture_id", "freeport")),
+		"is_named_npc": bool(identity.get("is_named_npc", false)),
+		"pinned_signature_items": (identity.get("pinned_signature_items", []) as Array).duplicate(true),
 		"name_zh": str(spec.get("name_zh", npc_id)),
 		"name_en": str(spec.get("name_en", npc_id)),
 		"district": str(spec.get("district", "")),
@@ -1313,9 +1451,14 @@ func _spawn_npc(
 		"hydrated_from": src,
 		"node": node,
 		"animator": hres.get("animator", null),
+		"avatar_rig": avatar_rig_res,
+		"character_assembler": assembler_res,
 		"wearable_fitter": fitter_res,
-		"outfitted": fitted_cnt >= 1,
-		"wearable_count": fitted_cnt,
+		"appearance_identity": identity,
+		"visual_signature": str(proj.get("visual_signature", identity.get("visual_signature", ""))),
+		"has_chancellor_surcoat": bool(proj.get("has_chancellor_surcoat", false)),
+		"outfitted": mounted_cnt >= 1,
+		"wearable_count": mounted_cnt,
 		"eye_materials": hres.get("eye_materials", []),
 		"home_pos": pos,
 		"home_yaw": yaw,
@@ -1615,13 +1758,13 @@ func _resolve_npc_specs(world_layout: Dictionary) -> Array:
 	var citadel_p: Vector3 = _vec3_from_variant(spawns.get("citadel_crown", Vector3(344.0, 136.0, -1066.0)))
 
 	return [
-		{"id": "npc_blacksmith_bren", "role": "blacksmith", "name_zh": "铜砧铁匠布伦", "name_en": "Bren the Smith", "entry_id": "c2_rc_race_copperanvil_shield_dwarf", "wearable_id": "c3_ca_garment_runesmith_leather_apron_coat", "wearable_slot": "torso", "district": "hydro_mill", "pos": mill_p + Vector3(40.0, 0.0, -25.5), "rot_y_deg": 145.0},
-		{"id": "npc_mill_overseer_tomas", "role": "mill_overseer", "name_zh": "磨坊总监托马斯", "name_en": "Overseer Tomas", "entry_id": "c2_rc_race_clockwork_rock_gnome", "wearable_id": "c2_ward_upper_copperanvil_riveted_forgecoat", "wearable_slot": "torso", "district": "hydro_mill", "pos": mill_p + Vector3(12.0, 0.0, -11.0), "rot_y_deg": -35.0},
-		{"id": "npc_harbor_merchant_selene", "role": "harbor_merchant", "name_zh": "灰港海商塞琳", "name_en": "Merchant Selene", "entry_id": "c2_rc_race_rivervale_lightfoot_halfling", "wearable_id": "c3_gh_garment_corsair_admiral_sea_coat", "wearable_slot": "torso", "district": "harbor_quay", "pos": harbor_p + Vector3(4.0, 0.0, 8.0), "rot_y_deg": 180.0},
-		{"id": "npc_guild_master_aldric", "role": "guild_master", "name_zh": "行会大掌柜奥德里克", "name_en": "Guild Master Aldric", "entry_id": "c2_rc_race_morningstar_human", "wearable_id": "c3_ms_garment_suncrest_chancellor_surcoat", "wearable_slot": "torso", "district": "guild_terrace", "pos": guild_p + Vector3(6.0, 0.0, 6.0), "rot_y_deg": -115.0},
-		{"id": "npc_guard_harbor_01", "role": "town_guard", "name_zh": "港门卫队长卡斯", "name_en": "Guard Captain Cass", "entry_id": "c2_rc_race_ironthorn_half_orc", "wearable_id": "c2_ward_cloak_morningstar_heraldic_halfcape", "wearable_slot": "cape", "district": "harbor_quay", "pos": harbor_p + Vector3(-2.0, 0.0, -8.0), "rot_y_deg": 60.0},
-		{"id": "npc_guard_market_02", "role": "town_guard", "name_zh": "市集巡城卫兵琳", "name_en": "Market Watch Lin", "entry_id": "c2_rc_race_dawn_aasimar", "wearable_id": "c2_ward_cloak_morningstar_heraldic_halfcape", "wearable_slot": "cape", "district": "market_plaza", "pos": market_p + Vector3(4.0, 0.0, 6.0), "rot_y_deg": -25.0},
-		{"id": "npc_guard_citadel_03", "role": "town_guard", "name_zh": "上城禁卫雷恩", "name_en": "Citadel Sentinel Raine", "entry_id": "c2_rc_race_morningstar_human", "wearable_id": "c2_ward_cloak_morningstar_heraldic_halfcape", "wearable_slot": "cape", "district": "citadel_crown", "pos": citadel_p + Vector3(-10.0, 0.0, 2.0), "rot_y_deg": 165.0},
+		{"id": "npc_blacksmith_bren", "is_named_npc": true, "culture_id": "copperanvil", "role": "blacksmith", "name_zh": "铜砧铁匠布伦", "name_en": "Bren the Smith", "entry_id": "c2_rc_race_copperanvil_shield_dwarf", "wearable_id": "c3_ca_garment_runesmith_leather_apron_coat", "wearable_slot": "torso", "district": "hydro_mill", "pos": mill_p + Vector3(40.0, 0.0, -25.5), "rot_y_deg": 145.0},
+		{"id": "npc_mill_overseer_tomas", "is_named_npc": true, "culture_id": "freeport", "role": "mill_overseer", "name_zh": "磨坊总监托马斯", "name_en": "Overseer Tomas", "entry_id": "c2_rc_race_clockwork_rock_gnome", "wearable_id": "c2_ward_upper_copperanvil_riveted_forgecoat", "wearable_slot": "torso", "district": "hydro_mill", "pos": mill_p + Vector3(12.0, 0.0, -11.0), "rot_y_deg": -35.0},
+		{"id": "npc_harbor_merchant_selene", "is_named_npc": true, "culture_id": "freeport", "role": "harbor_merchant", "name_zh": "灰港海商塞琳", "name_en": "Merchant Selene", "entry_id": "c2_rc_race_rivervale_lightfoot_halfling", "wearable_id": "c3_gh_garment_corsair_admiral_sea_coat", "wearable_slot": "torso", "district": "harbor_quay", "pos": harbor_p + Vector3(4.0, 0.0, 8.0), "rot_y_deg": 180.0},
+		{"id": "npc_guild_master_aldric", "is_named_npc": true, "culture_id": "morningstar", "role": "guild_master", "name_zh": "行会大掌柜奥德里克", "name_en": "Guild Master Aldric", "entry_id": "c2_rc_race_morningstar_human", "wearable_id": "c3_ms_garment_suncrest_chancellor_surcoat", "wearable_slot": "torso", "district": "guild_terrace", "pos": guild_p + Vector3(6.0, 0.0, 6.0), "rot_y_deg": -115.0},
+		{"id": "npc_guard_harbor_01", "is_named_npc": true, "culture_id": "freeport", "role": "town_guard", "name_zh": "港门卫队长卡斯", "name_en": "Guard Captain Cass", "entry_id": "c2_rc_race_ironthorn_half_orc", "wearable_id": "c2_ward_cloak_morningstar_heraldic_halfcape", "wearable_slot": "cape", "district": "harbor_quay", "pos": harbor_p + Vector3(-2.0, 0.0, -8.0), "rot_y_deg": 60.0},
+		{"id": "npc_guard_market_02", "is_named_npc": true, "culture_id": "freeport", "role": "town_guard", "name_zh": "市集巡城卫兵琳", "name_en": "Market Watch Lin", "entry_id": "c2_rc_race_dawn_aasimar", "wearable_id": "c2_ward_cloak_morningstar_heraldic_halfcape", "wearable_slot": "cape", "district": "market_plaza", "pos": market_p + Vector3(4.0, 0.0, 6.0), "rot_y_deg": -25.0},
+		{"id": "npc_guard_citadel_03", "is_named_npc": true, "culture_id": "freeport", "role": "town_guard", "name_zh": "上城禁卫雷恩", "name_en": "Citadel Sentinel Raine", "entry_id": "c2_rc_race_morningstar_human", "wearable_id": "c2_ward_cloak_morningstar_heraldic_halfcape", "wearable_slot": "cape", "district": "citadel_crown", "pos": citadel_p + Vector3(-10.0, 0.0, 2.0), "rot_y_deg": 165.0},
 	]
 
 

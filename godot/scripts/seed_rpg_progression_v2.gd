@@ -24,6 +24,7 @@ signal skill_executed(result: Dictionary)
 signal elemental_synergy_triggered(synergy_id: String, target_id: String, bonus_damage: int)
 signal equipment_changed(slot: String, item_id: String, stats: Dictionary)
 signal evolution_committed(entity_id: String, new_species: String, given_name: String)
+signal npc_equipment_lifecycle_changed(npc_id: String, event_type: String, result: Dictionary)
 
 const SCHEMA_VERSION: int = 2
 
@@ -156,7 +157,73 @@ const EQUIPMENT_CATALOG: Dictionary = {
 	},
 	"c2_ward_cloak_morningstar_heraldic_halfcape": {
 		"item_id": "c2_ward_cloak_morningstar_heraldic_halfcape", "slot": "cloak",
+		"host_slot": "cloak_backpiece", "mount_slots": ["cape"], "layer": 4, "max_durability": 90,
 		"name_zh": "晨星半披风", "atk": 1, "def": 5, "mag": 4, "hp": 10, "mana": 10, "stamina": 8,
+	},
+	"steppe_deel_inner": {
+		"item_id": "steppe_deel_inner", "slot": "under_top",
+		"host_slot": "upper_outfit", "mount_slots": ["under_top"], "layer": 1, "max_durability": 85,
+		"name_zh": "草原贴身衬衣", "atk": 0, "def": 4, "mag": 2, "hp": 10, "mana": 5, "stamina": 10,
+	},
+	"steppe_deel_outer": {
+		"item_id": "steppe_deel_outer", "slot": "torso",
+		"host_slot": "upper_outfit", "mount_slots": ["outer_top"], "layer": 2, "max_durability": 100,
+		"name_zh": "金帐斜襟游牧长袍", "atk": 2, "def": 10, "mag": 4, "hp": 18, "mana": 8, "stamina": 14,
+	},
+	"steppe_falconer_vest": {
+		"item_id": "steppe_falconer_vest", "slot": "armor_chest",
+		"host_slot": "upper_outfit", "mount_slots": ["armor_chest"], "layer": 3, "max_durability": 120,
+		"name_zh": "猎鹰札甲游骑马甲", "atk": 4, "def": 14, "mag": 2, "hp": 22, "mana": 4, "stamina": 12,
+	},
+	"steppe_fur_felt_hat": {
+		"item_id": "steppe_fur_felt_hat", "slot": "head",
+		"host_slot": "headwear_hat", "mount_slots": ["hat"], "layer": 2, "max_durability": 75,
+		"name_zh": "狐毛边草原毡帽", "atk": 0, "def": 4, "mag": 3, "hp": 8, "mana": 6, "stamina": 6,
+	},
+	"steppe_iron_helm": {
+		"item_id": "steppe_iron_helm", "slot": "helmet",
+		"host_slot": "headwear_hat", "mount_slots": ["helmet"], "layer": 3, "max_durability": 130,
+		"name_zh": "草原铁盔", "atk": 0, "def": 11, "mag": 0, "hp": 16, "mana": 0, "stamina": 2,
+	},
+	"steppe_deel_boots": {
+		"item_id": "steppe_deel_boots", "slot": "feet",
+		"host_slot": "footwear_shoes", "mount_slots": ["foot.L", "foot.R"], "layer": 2, "max_durability": 95,
+		"name_zh": "翘尖草原骑马靴", "atk": 1, "def": 5, "mag": 0, "hp": 8, "mana": 0, "stamina": 14,
+	},
+	"steppe_falconer_halfcape": {
+		"item_id": "steppe_falconer_halfcape", "slot": "cloak",
+		"host_slot": "cloak_backpiece", "mount_slots": ["cape"], "layer": 4, "max_durability": 85,
+		"name_zh": "狼毛领半幅风斗篷", "atk": 1, "def": 6, "mag": 3, "hp": 12, "mana": 6, "stamina": 12,
+	},
+	"steppe_falconer_gauntlet_b": {
+		"item_id": "steppe_falconer_gauntlet_b", "slot": "gloves",
+		"host_slot": "gloves", "mount_slots": ["glove.L", "glove.R"], "layer": 2, "max_durability": 90,
+		"name_zh": "猎鹰驯雕皮护手", "atk": 4, "def": 6, "mag": 0, "hp": 6, "mana": 0, "stamina": 8,
+	},
+	"steppe_riding_trousers": {
+		"item_id": "steppe_riding_trousers", "slot": "legs",
+		"host_slot": "lower_outfit", "mount_slots": ["outer_bottom"], "layer": 2, "max_durability": 95,
+		"name_zh": "草原刺绣骑马裤", "atk": 0, "def": 6, "mag": 0, "hp": 12, "mana": 0, "stamina": 10,
+	},
+	"c2_ward_hat_morningstar_plumed_beret": {
+		"item_id": "c2_ward_hat_morningstar_plumed_beret", "slot": "head",
+		"host_slot": "headwear_hat", "mount_slots": ["hat"], "layer": 2, "max_durability": 70,
+		"name_zh": "晨星羽饰贝雷帽", "atk": 0, "def": 3, "mag": 5, "hp": 6, "mana": 10, "stamina": 4,
+	},
+	"c7_wzone_trade_silk_collar_coat": {
+		"item_id": "c7_wzone_trade_silk_collar_coat", "slot": "torso",
+		"host_slot": "upper_outfit", "mount_slots": ["outer_top"], "layer": 2, "max_durability": 90,
+		"name_zh": "灰港丝领商袍", "atk": 1, "def": 8, "mag": 7, "hp": 14, "mana": 14, "stamina": 10,
+	},
+	"c2_ward_cloak_greyharbor_storm_oilskin_cape": {
+		"item_id": "c2_ward_cloak_greyharbor_storm_oilskin_cape", "slot": "cloak",
+		"host_slot": "cloak_backpiece", "mount_slots": ["cape"], "layer": 4, "max_durability": 100,
+		"name_zh": "灰港防雨油布披风", "atk": 0, "def": 7, "mag": 2, "hp": 12, "mana": 4, "stamina": 14,
+	},
+	"c7_wzone_forge_oxhide_apron": {
+		"item_id": "c7_wzone_forge_oxhide_apron", "slot": "waist",
+		"host_slot": "waist_ornament", "mount_slots": ["apron"], "layer": 3, "max_durability": 110,
+		"name_zh": "锻炉牛皮围裙", "atk": 2, "def": 9, "mag": 0, "hp": 14, "mana": 0, "stamina": 8,
 	},
 }
 
@@ -198,6 +265,8 @@ const EVOLUTION_EDGES: Dictionary = {
 }
 
 var _subsystem_hub: Node = null
+var _npc_appearance_presenter: NpcAppearancePresenter = null
+var _npc_ecology_runtime: Node = null
 var _main_class: String = "cinder_warden"
 var _sub_profession: String = "Blacksmith"
 var _sub_prof_xp: Dictionary = {}
@@ -207,6 +276,8 @@ var _cooldowns_s: Dictionary = {}
 var _encounters: Dictionary = {} # unit_id -> Dictionary
 var _authorized_namers: Dictionary = {"player_hero": true, "npc_guild_master_aldric": true}
 var _evolution_log: Array[Dictionary] = []
+var _npc_equipment_history: Array[Dictionary] = []
+var _npc_durability_overrides: Dictionary = {} # npc_id -> { item_instance_id -> dur dict }
 
 var _hp: int = 160
 var _mana: int = 120
@@ -232,6 +303,33 @@ func initialize(subsystem_hub: Node = null) -> void:
 
 func bind_subsystem_hub(subsystem_hub: Node) -> void:
 	_subsystem_hub = subsystem_hub
+	if _npc_appearance_presenter != null and _subsystem_hub != null:
+		_npc_appearance_presenter.bind_subsystem_hub(_subsystem_hub, false)
+
+
+func bind_npc_appearance_presenter(presenter: NpcAppearancePresenter) -> void:
+	_npc_appearance_presenter = presenter
+	if _npc_appearance_presenter != null and _subsystem_hub != null and _npc_appearance_presenter.get_subsystem_hub() == null:
+		_npc_appearance_presenter.bind_subsystem_hub(_subsystem_hub, false)
+
+
+func bind_npc_ecology_runtime(ecology_runtime: Node) -> void:
+	_npc_ecology_runtime = ecology_runtime
+	if _npc_ecology_runtime != null and is_instance_valid(_npc_ecology_runtime) and _npc_ecology_runtime.has_method("get_appearance_presenter"):
+		var pres_raw: Variant = _npc_ecology_runtime.call("get_appearance_presenter")
+		if pres_raw is NpcAppearancePresenter:
+			bind_npc_appearance_presenter(pres_raw as NpcAppearancePresenter)
+
+
+func get_npc_appearance_presenter() -> NpcAppearancePresenter:
+	if _npc_appearance_presenter != null:
+		return _npc_appearance_presenter
+	if _npc_ecology_runtime != null and is_instance_valid(_npc_ecology_runtime) and _npc_ecology_runtime.has_method("get_appearance_presenter"):
+		var pres_raw: Variant = _npc_ecology_runtime.call("get_appearance_presenter")
+		if pres_raw is NpcAppearancePresenter:
+			_npc_appearance_presenter = pres_raw as NpcAppearancePresenter
+			return _npc_appearance_presenter
+	return null
 
 
 func _reset_defaults() -> void:
@@ -249,6 +347,8 @@ func _reset_defaults() -> void:
 	}
 	_cooldowns_s.clear()
 	_evolution_log.clear()
+	_npc_equipment_history.clear()
+	_npc_durability_overrides.clear()
 	var stats: Dictionary = compute_hero_stats()
 	_hp = int(stats["max_hp"])
 	_mana = int(stats["max_mana"])
@@ -342,6 +442,229 @@ func equip_item(item_id: String) -> Dictionary:
 		_subsystem_hub.call("equip_item", slot, item_id)
 	equipment_changed.emit(slot, item_id, stats)
 	return {"ok": true, "slot": slot, "item_id": item_id, "stats": stats}
+
+
+# ============================================================================
+# Authoritative NPC Equipment Progression Lifecycle (WP-AC28)
+# Events: purchase, gift, unequip, replace, break
+# ============================================================================
+
+func process_npc_shop_purchase(
+	npc_id: String,
+	item_id: String,
+	price_gold: int = 0,
+	extra: Dictionary = {}
+) -> Dictionary:
+	var payload: Dictionary = _build_npc_item_payload(item_id, extra)
+	payload["price_gold"] = maxi(0, price_gold)
+	return _dispatch_npc_equipment_event(npc_id, "purchase", payload)
+
+
+func gift_item_to_npc(
+	npc_id: String,
+	item_id: String,
+	giver_id: String = "player_hero",
+	extra: Dictionary = {}
+) -> Dictionary:
+	var payload: Dictionary = _build_npc_item_payload(item_id, extra)
+	payload["giver_id"] = giver_id.strip_edges() if not giver_id.strip_edges().is_empty() else "player_hero"
+	return _dispatch_npc_equipment_event(npc_id, "gift", payload)
+
+
+func unequip_npc_item(
+	npc_id: String,
+	target: Dictionary = {}
+) -> Dictionary:
+	return _dispatch_npc_equipment_event(npc_id, "unequip", target.duplicate(true))
+
+
+func replace_npc_item(
+	npc_id: String,
+	new_item_id: String,
+	extra: Dictionary = {}
+) -> Dictionary:
+	var payload: Dictionary = _build_npc_item_payload(new_item_id, extra)
+	payload["new_garment_id"] = new_item_id.strip_edges()
+	return _dispatch_npc_equipment_event(npc_id, "replace", payload)
+
+
+func apply_npc_equipment_wear(
+	npc_id: String,
+	target: Dictionary,
+	durability_damage: int,
+	extra: Dictionary = {}
+) -> Dictionary:
+	var dmg: int = maxi(0, durability_damage)
+	var presenter: NpcAppearancePresenter = get_npc_appearance_presenter()
+	if presenter == null:
+		return {"ok": false, "reason": "no_npc_appearance_presenter", "npc_id": npc_id}
+	var summary: Dictionary = presenter.get_npc_loadout_summary(npc_id)
+	if not bool(summary.get("ok", false)):
+		return {"ok": false, "reason": "unknown_npc", "npc_id": npc_id}
+
+	var dur_table: Dictionary = summary.get("item_durability", {}) as Dictionary
+	var target_inst: String = _resolve_npc_durability_instance(dur_table, target)
+	if target_inst.is_empty():
+		return {"ok": false, "reason": "target_item_not_found", "npc_id": npc_id}
+
+	var npc_dur_map: Dictionary = _npc_durability_overrides.get(npc_id, {}) as Dictionary
+	var entry: Dictionary = (dur_table.get(target_inst, {}) as Dictionary).duplicate(true)
+	if npc_dur_map.has(target_inst):
+		entry = (npc_dur_map[target_inst] as Dictionary).duplicate(true)
+	var cur_dur: int = int(entry.get("current", 100))
+	var next_dur: int = maxi(0, cur_dur - dmg)
+	entry["current"] = next_dur
+	entry["broken"] = next_dur <= 0
+	npc_dur_map[target_inst] = entry
+	_npc_durability_overrides[npc_id] = npc_dur_map
+
+	var pres_actor: Dictionary = presenter.get_npc_presentation(npc_id)
+	var pres_dur: Dictionary = pres_actor.get("item_durability", {}) as Dictionary
+	if pres_dur.has(target_inst):
+		(pres_dur[target_inst] as Dictionary)["current"] = next_dur
+
+	if next_dur <= 0:
+		var break_target: Dictionary = target.duplicate(true)
+		break_target["item_instance_id"] = target_inst
+		return break_npc_equipment(
+			npc_id,
+			break_target,
+			str(extra.get("reason", "durability_depleted")),
+			extra
+		)
+
+	return {
+		"ok": true,
+		"npc_id": npc_id,
+		"item_instance_id": target_inst,
+		"durability_remaining": next_dur,
+		"broken": false,
+	}
+
+
+func break_npc_equipment(
+	npc_id: String,
+	target: Dictionary = {},
+	reason: String = "durability_depleted",
+	extra: Dictionary = {}
+) -> Dictionary:
+	var payload: Dictionary = target.duplicate(true)
+	for k: Variant in extra.keys():
+		if not payload.has(k):
+			payload[k] = extra[k]
+	payload["reason"] = reason
+	return _dispatch_npc_equipment_event(npc_id, "break", payload)
+
+
+func get_npc_equipment_history(npc_id: String = "") -> Array[Dictionary]:
+	var clean: String = npc_id.strip_edges()
+	if clean.is_empty():
+		return _npc_equipment_history.duplicate(true)
+	var filtered: Array[Dictionary] = []
+	for rec: Dictionary in _npc_equipment_history:
+		if str(rec.get("npc_id", "")) == clean:
+			filtered.append(rec.duplicate(true))
+	return filtered
+
+
+func get_npc_durability_state(npc_id: String) -> Dictionary:
+	var out: Dictionary = {}
+	var presenter: NpcAppearancePresenter = get_npc_appearance_presenter()
+	if presenter != null:
+		var summary: Dictionary = presenter.get_npc_loadout_summary(npc_id)
+		if bool(summary.get("ok", false)):
+			out = (summary.get("item_durability", {}) as Dictionary).duplicate(true)
+	if _npc_durability_overrides.has(npc_id):
+		var ovr: Dictionary = _npc_durability_overrides[npc_id] as Dictionary
+		for k: Variant in ovr.keys():
+			out[str(k)] = (ovr[k] as Dictionary).duplicate(true)
+	return out
+
+
+func _build_npc_item_payload(item_id: String, extra: Dictionary) -> Dictionary:
+	var payload: Dictionary = extra.duplicate(true)
+	var clean_id: String = item_id.strip_edges()
+	payload["garment_id"] = clean_id
+	payload["item_id"] = clean_id
+	if EQUIPMENT_CATALOG.has(clean_id):
+		var cat: Dictionary = EQUIPMENT_CATALOG[clean_id] as Dictionary
+		if not payload.has("slot") and cat.has("slot"):
+			payload["slot"] = str(cat["slot"])
+		if not payload.has("host_slot") and cat.has("host_slot"):
+			payload["host_slot"] = str(cat["host_slot"])
+		if not payload.has("mount_slots") and cat.has("mount_slots"):
+			payload["mount_slots"] = (cat["mount_slots"] as Array).duplicate()
+		if not payload.has("layer") and cat.has("layer"):
+			payload["layer"] = int(cat["layer"])
+		if not payload.has("max_durability") and cat.has("max_durability"):
+			payload["max_durability"] = int(cat["max_durability"])
+	return payload
+
+
+func _resolve_npc_durability_instance(dur_table: Dictionary, target: Dictionary) -> String:
+	var req_inst: String = str(target.get("item_instance_id", "")).strip_edges()
+	if not req_inst.is_empty() and dur_table.has(req_inst):
+		return req_inst
+	var req_gid: String = str(target.get("garment_id", target.get("item_id", ""))).strip_edges()
+	if not req_gid.is_empty():
+		for inst_k: Variant in dur_table.keys():
+			var d: Dictionary = dur_table[inst_k] as Dictionary
+			if str(d.get("garment_id", "")) == req_gid and int(d.get("current", 0)) > 0:
+				return str(inst_k)
+	var req_slot: String = str(target.get("host_slot", target.get("weapon_slot", target.get("slot", "")))).strip_edges()
+	if not req_slot.is_empty():
+		for inst_k: Variant in dur_table.keys():
+			var d: Dictionary = dur_table[inst_k] as Dictionary
+			if str(d.get("host_slot", "")) == req_slot and int(d.get("current", 0)) > 0:
+				return str(inst_k)
+	return ""
+
+
+func _dispatch_npc_equipment_event(
+	npc_id: String,
+	event_type: String,
+	payload: Dictionary
+) -> Dictionary:
+	var res: Dictionary = {}
+	if _npc_ecology_runtime != null and is_instance_valid(_npc_ecology_runtime) and _npc_ecology_runtime.has_method("on_npc_equipment_event"):
+		var raw: Variant = _npc_ecology_runtime.call("on_npc_equipment_event", npc_id, event_type, payload)
+		if raw is Dictionary:
+			res = raw as Dictionary
+	else:
+		var presenter: NpcAppearancePresenter = get_npc_appearance_presenter()
+		if presenter == null:
+			return {
+				"ok": false,
+				"reason": "no_npc_appearance_presenter",
+				"npc_id": npc_id,
+				"event_type": event_type,
+			}
+		res = presenter.on_npc_equipment_event(npc_id, event_type, payload)
+
+	if bool(res.get("ok", false)):
+		var hist_entry: Dictionary = {
+			"npc_id": npc_id,
+			"event_type": event_type,
+			"item_id": str(res.get("garment_id", res.get("new_garment_id", res.get("broken_garment_id", res.get("unequipped_garment_id", res.get("item_id", "")))))),
+			"item_instance_id": str(res.get("item_instance_id", res.get("new_item_instance_id", res.get("broken_instance_id", res.get("unequipped_instance_id", ""))))),
+			"hub_loadout_revision": int(res.get("hub_loadout_revision", 0)),
+		}
+		_npc_equipment_history.append(hist_entry)
+		if event_type == "break":
+			var broken_inst: String = str(res.get("broken_instance_id", ""))
+			if not broken_inst.is_empty():
+				var npc_dur_map: Dictionary = _npc_durability_overrides.get(npc_id, {}) as Dictionary
+				npc_dur_map[broken_inst] = {
+					"current": 0,
+					"max": 100,
+					"garment_id": str(res.get("broken_garment_id", "")),
+					"host_slot": str(res.get("host_slot", "")),
+					"broken": true,
+				}
+				_npc_durability_overrides[npc_id] = npc_dur_map
+		npc_equipment_lifecycle_changed.emit(npc_id, event_type, res)
+
+	return res
 
 
 func compute_hero_stats() -> Dictionary:
@@ -627,6 +950,8 @@ func export_state() -> Dictionary:
 		"cooldowns_s": _cooldowns_s.duplicate(true),
 		"encounters": _encounters.duplicate(true),
 		"evolution_log": _evolution_log.duplicate(true),
+		"npc_equipment_history": _npc_equipment_history.duplicate(true),
+		"npc_durability_overrides": _npc_durability_overrides.duplicate(true),
 		"hp": _hp,
 		"mana": _mana,
 		"stamina": _stamina,
@@ -658,6 +983,14 @@ func import_state(data: Dictionary) -> bool:
 		for item in data["evolution_log"]:
 			if item is Dictionary:
 				_evolution_log.append((item as Dictionary).duplicate(true))
+	_npc_equipment_history.clear()
+	if data.has("npc_equipment_history") and data["npc_equipment_history"] is Array:
+		for h_item in data["npc_equipment_history"]:
+			if h_item is Dictionary:
+				_npc_equipment_history.append((h_item as Dictionary).duplicate(true))
+	_npc_durability_overrides.clear()
+	if data.has("npc_durability_overrides") and data["npc_durability_overrides"] is Dictionary:
+		_npc_durability_overrides = (data["npc_durability_overrides"] as Dictionary).duplicate(true)
 	_hp = int(data.get("hp", 160))
 	_mana = int(data.get("mana", 120))
 	_stamina = int(data.get("stamina", 110))

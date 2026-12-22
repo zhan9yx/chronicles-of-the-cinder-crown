@@ -2,10 +2,15 @@
  * @file src/content/packs/fauna/hero_avatar_exemplars/index.js
  * Sculpted Hero Avatar Exemplars Pack (`pack_hero_avatar_exemplars`).
  * Pure zero-Three.js lazy aggregation wrapper exposing the 4 Turn-24 sculpted
- * 0.018 m micro-voxel hero avatar exemplars (standard sculpted head + Petite 0.88,
- * Standard 1.00, and Stout 1.14 full-body humanoid rigs with per-bone garments).
+ * 0.018 m micro-voxel calibration reference exemplars:
+ *   - 1 sculpted head reference (`hero_head_standard`)
+ *   - 3 stature body references (`hero_body_petite_088` 0.88 bare,
+ *     `hero_body_standard_100` 1.00 with per-bone tunic, and
+ *     `hero_body_stout_114` 1.14 with per-bone vanguard armor)
+ * These are anatomical calibration exemplars, NOT 4 full swappable heroes.
  */
 
+import heroAppearanceProfilesData from '../../../../../data/characters/hero_appearance_profiles.json' with { type: 'json' };
 import {
   ASSET_BUDGETS,
   CANONICAL_COORDINATES,
@@ -41,6 +46,18 @@ const DEFAULT_GEOMETRY_PRIMITIVES = Object.freeze(['greedy_voxel_quads', 'steppe
 const DEFAULT_MATERIAL_KEYS = Object.freeze(['opaque_voxel', 'skin_living', 'eye_cornea', 'eyelid_skin']);
 const DEFAULT_TINT_CHANNELS = Object.freeze(['primary', 'secondary', 'fixed']);
 const PROP_CAP = ASSET_BUDGETS.prop;
+
+function deepFreeze(value, seen = new WeakSet()) {
+  if (!value || typeof value !== 'object' || seen.has(value)) return value;
+  seen.add(value);
+  for (const key of Object.keys(value)) {
+    deepFreeze(value[key], seen);
+  }
+  return Object.freeze(value);
+}
+
+export const HERO_EXEMPLAR_CLASSIFICATION = deepFreeze(heroAppearanceProfilesData.classificationSummary);
+export const HERO_APPEARANCE_PROFILES = deepFreeze(heroAppearanceProfilesData.exemplars);
 
 const STATIC_EXEMPLAR_META = Object.freeze({
   hero_head_standard: Object.freeze({
@@ -237,6 +254,26 @@ function normalizeHeroExemplarEntry(mod) {
   }
 
   const availableActions = staticSpec?.availableActions ?? raw.availableActions ?? Object.freeze(['idle']);
+  const appearanceProfile = HERO_APPEARANCE_PROFILES[id];
+  if (!appearanceProfile) {
+    throw new Error(`Missing hero_appearance_profiles.json entry for "${id}"`);
+  }
+  const modularityStatus = Object.freeze({
+    exemplarId: id,
+    exemplarRole: appearanceProfile.exemplarRole,
+    isFullSwappableHero: false,
+    isHeadOnlyExemplar: appearanceProfile.isHeadOnlyExemplar,
+    isBodyReferenceExemplar: appearanceProfile.isBodyReferenceExemplar,
+    statureScaleTier: appearanceProfile.statureScaleTier,
+    mappedBuildId: appearanceProfile.mappedBuildId,
+    mappedArchetype: appearanceProfile.mappedArchetype,
+    mappedBodyProfilePreset: appearanceProfile.mappedBodyProfilePreset,
+    rigBoneConvention: appearanceProfile.rigBoneConvention,
+    boneCount: appearanceProfile.boneCount,
+    hasPerBoneGarment: appearanceProfile.hasPerBoneGarment,
+    embeddedGarmentId: appearanceProfile.embeddedGarmentId,
+    characterAssemblerCompatibility: appearanceProfile.characterAssemblerCompatibility,
+  });
 
   return Object.freeze({
     ...raw,
@@ -245,6 +282,10 @@ function normalizeHeroExemplarEntry(mod) {
     packId: PACK_ID,
     category: 'prop',
     subCategory: 'avatar_hero_exemplar',
+    exemplarRole: appearanceProfile.exemplarRole,
+    isFullSwappableHero: false,
+    appearanceProfile,
+    modularityStatus,
     domain: PACK_DOMAIN,
     baseClass: 'ArticulatedCreatureSculptBase',
     craftTier: 'v3_mastercraft',

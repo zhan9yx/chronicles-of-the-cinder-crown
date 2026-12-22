@@ -36,7 +36,10 @@ signal equipment_changed(slot_name: String, item_id: String)
 signal profession_selected(kind: String, prof_id: String)
 signal combat_mode_changed(in_combat: bool)
 signal end_turn_requested()
+signal character_customizer_confirmed(receipt: Dictionary)
+signal character_customizer_closed(committed: bool)
 
+const CHARACTER_CUSTOMIZER_SCENE_PATH: String = "res://scenes/character_customizer.tscn"
 const MAX_LOG_LINES: int = 3
 const MAX_ACTIVE_POPUPS: int = 24
 
@@ -314,6 +317,8 @@ class FirstPersonReticleCanvas extends Control:
 var _root: Control = null
 var _popup_layer: Control = null
 var _panels: SeedGamePanels = null
+var _character_customizer: CharacterCustomizer = null
+var _customizer_open: bool = false
 var _bound_player: Node = null
 var _font_display: SystemFont = null
 var _font_copy: SystemFont = null
@@ -495,14 +500,18 @@ func _unhandled_input(event: InputEvent) -> void:
 			toggle_debug_telemetry()
 			get_viewport().set_input_as_handled()
 			return
+		if _customizer_open and kev.physical_keycode == KEY_ESCAPE:
+			close_character_customizer(true)
+			get_viewport().set_input_as_handled()
+			return
 		if _dialogue_open and kev.physical_keycode == KEY_ESCAPE:
 			close_npc_dialogue()
 			get_viewport().set_input_as_handled()
 			return
-		if _panels != null and _panels.handle_hotkey(kev.physical_keycode):
+		if not _customizer_open and _panels != null and _panels.handle_hotkey(kev.physical_keycode):
 			get_viewport().set_input_as_handled()
 			return
-		if not is_panel_open() and not _dialogue_open:
+		if not is_panel_open() and not _dialogue_open and not _customizer_open:
 			match kev.physical_keycode:
 				KEY_6:
 					set_active_hotbar_slot(6)
@@ -524,6 +533,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _exit_tree() -> void:
+	if _character_customizer != null and is_instance_valid(_character_customizer):
+		_character_customizer.cleanup()
+	_character_customizer = null
+	_customizer_open = false
 	_clear_floating_popups()
 	_party_cards.clear()
 	_party_hp_bars.clear()
@@ -578,12 +591,12 @@ func is_debug_telemetry_visible() -> bool:
 func set_quest_tracker_visible(vis: bool) -> void:
 	_quest_popover_visible = vis
 	if _quest_tracker_panel != null:
-		_quest_tracker_panel.visible = vis and not _dialogue_open and not is_panel_open()
+		_quest_tracker_panel.visible = vis and not _dialogue_open and not is_panel_open() and not _customizer_open
 
 
 func set_combat_mode(in_combat: bool) -> void:
 	_is_turn_based = in_combat
-	var show_world_hud: bool = (not _dialogue_open and not is_panel_open())
+	var show_world_hud: bool = (not _dialogue_open and not is_panel_open() and not _customizer_open)
 	if _init_ribbon_panel != null:
 		_init_ribbon_panel.visible = in_combat and show_world_hud
 	if _tactical_strip != null:
@@ -818,6 +831,8 @@ func reflow_for_viewport(vp_sz: Vector2) -> void:
 
 	if _panels != null:
 		_panels.set_viewport_bounds(Vector2(w, h))
+	if _character_customizer != null and is_instance_valid(_character_customizer):
+		_character_customizer.set_viewport_bounds(Vector2(w, h))
 
 
 func get_hud_island_rects() -> Dictionary:
@@ -903,10 +918,13 @@ func handle_hotkey(keycode: Key) -> bool:
 	if keycode == KEY_F3:
 		toggle_debug_telemetry()
 		return true
+	if _customizer_open and keycode == KEY_ESCAPE:
+		close_character_customizer(true)
+		return true
 	if _dialogue_open and keycode == KEY_ESCAPE:
 		close_npc_dialogue()
 		return true
-	if _panels != null:
+	if not _customizer_open and _panels != null:
 		return _panels.handle_hotkey(keycode)
 	return false
 
@@ -1273,7 +1291,7 @@ func close_npc_dialogue() -> void:
 	_dialogue_choices.clear()
 	if _dialogue_panel != null:
 		_dialogue_panel.visible = false
-	_set_world_hud_visibility(not is_panel_open())
+	_set_world_hud_visibility(not is_panel_open() and not _customizer_open)
 
 
 func is_npc_dialogue_open() -> bool:
@@ -1466,6 +1484,8 @@ func unregister_world_pack_content(pack_id: String) -> void:
 func toggle_panel(panel_name: String) -> bool:
 	if _panels == null:
 		return false
+	if _customizer_open:
+		close_character_customizer(true)
 	if _dialogue_open:
 		close_npc_dialogue()
 	return _panels.toggle_panel(panel_name)
@@ -1474,6 +1494,8 @@ func toggle_panel(panel_name: String) -> bool:
 func open_panel(panel_name: String) -> void:
 	if _panels == null:
 		return
+	if _customizer_open:
+		close_character_customizer(true)
 	if _dialogue_open:
 		close_npc_dialogue()
 	_panels.open_panel(panel_name)
@@ -1490,6 +1512,107 @@ func is_panel_open() -> bool:
 
 func get_active_panel() -> String:
 	return _panels.get_active_panel() if _panels != null else ""
+
+
+func open_character_customizer(
+	hub: Node = null,
+	actor_id: String = "player_hero",
+	preview_assembler: CharacterAssembler = null,
+	initial_recipe: Dictionary = {}
+) -> Dictionary:
+	if _dialogue_open:
+		close_npc_dialogue()
+	if is_panel_open():
+		close_panels()
+
+	_ensure_character_customizer_mounted()
+	if _character_customizer == null or not is_instance_valid(_character_customizer):
+		return {"ok": false, "code": "customizer_init_failed", "error": "Failed to instantiate CharacterCustomizer"}
+
+	_character_customizer.set_viewport_bounds(_get_logical_viewport_size())
+	var open_res: Dictionary = _character_customizer.open_customizer(hub, actor_id, preview_assembler, initial_recipe)
+	_customizer_open = true
+	_set_world_hud_visibility(false)
+	modal_visibility_changed.emit(true, "character_customizer")
+	return open_res
+
+
+func close_character_customizer(cancel_draft: bool = true) -> void:
+	if not _customizer_open and (_character_customizer == null or not is_instance_valid(_character_customizer) or not _character_customizer.visible):
+		return
+	_customizer_open = false
+	if _character_customizer != null and is_instance_valid(_character_customizer) and _character_customizer.visible:
+		_character_customizer.close_customizer(cancel_draft)
+	_set_world_hud_visibility(not is_panel_open() and not _dialogue_open)
+	modal_visibility_changed.emit(false, "character_customizer")
+	character_customizer_closed.emit(not cancel_draft)
+
+
+func toggle_character_customizer(
+	hub: Node = null,
+	actor_id: String = "player_hero",
+	preview_assembler: CharacterAssembler = null,
+	initial_recipe: Dictionary = {}
+) -> bool:
+	if is_character_customizer_open():
+		close_character_customizer(true)
+		return false
+	open_character_customizer(hub, actor_id, preview_assembler, initial_recipe)
+	return true
+
+
+func is_character_customizer_open() -> bool:
+	return (
+		_customizer_open
+		and _character_customizer != null
+		and is_instance_valid(_character_customizer)
+		and _character_customizer.visible
+	)
+
+
+func get_character_customizer() -> CharacterCustomizer:
+	return _character_customizer
+
+
+func _ensure_character_customizer_mounted() -> void:
+	if _character_customizer != null and is_instance_valid(_character_customizer):
+		return
+	var inst: CharacterCustomizer = null
+	if ResourceLoader.exists(CHARACTER_CUSTOMIZER_SCENE_PATH):
+		var packed: PackedScene = ResourceLoader.load(CHARACTER_CUSTOMIZER_SCENE_PATH) as PackedScene
+		if packed != null:
+			inst = packed.instantiate() as CharacterCustomizer
+	if inst == null:
+		inst = CharacterCustomizer.new()
+	inst.name = "CharacterCustomizerOverlay"
+	inst.visible = false
+	if _root != null:
+		_root.add_child(inst)
+	else:
+		add_child(inst)
+	inst.confirmed.connect(_on_character_customizer_confirmed)
+	inst.closed.connect(_on_character_customizer_closed_internal)
+	_character_customizer = inst
+
+
+func _on_character_customizer_confirmed(receipt: Dictionary) -> void:
+	var rec: Dictionary = receipt.get("recipe", {}) as Dictionary
+	var new_race: String = str(rec.get("raceId", "")).strip_edges()
+	if not new_race.is_empty():
+		_active_race_id = new_race
+		_refresh_character_tag()
+		_refresh_leader_portrait()
+		race_selected.emit(new_race)
+	character_customizer_confirmed.emit(receipt)
+
+
+func _on_character_customizer_closed_internal(was_committed: bool) -> void:
+	if not _customizer_open:
+		return
+	_customizer_open = false
+	_set_world_hud_visibility(not is_panel_open() and not _dialogue_open)
+	modal_visibility_changed.emit(false, "character_customizer")
+	character_customizer_closed.emit(was_committed)
 
 
 func get_hud_snapshot() -> Dictionary:
@@ -2702,7 +2825,7 @@ func _on_hotbar_slot_clicked(slot_num: int) -> void:
 
 
 func _on_panels_visibility_changed(is_open: bool, panel_name: String) -> void:
-	_set_world_hud_visibility(not is_open and not _dialogue_open)
+	_set_world_hud_visibility(not is_open and not _dialogue_open and not _customizer_open)
 	modal_visibility_changed.emit(is_open, panel_name)
 
 

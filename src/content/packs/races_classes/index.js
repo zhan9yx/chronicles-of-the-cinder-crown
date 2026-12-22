@@ -18,7 +18,11 @@ import {
   PART2_RACE_IDS,
   upgradeRacesClassesPart2Entry,
 } from './mastercraftPart2.js';
-import { RACE_SPECS } from './raceSpecs.js';
+import {
+  RACE_APPEARANCE_PROFILES,
+  RACE_MODULARITY_STATUS,
+  RACE_SPECS,
+} from './raceSpecs.js';
 import {
   buildLazyVoxelHandle,
   sculptClassEmblemVolume,
@@ -223,7 +227,11 @@ function createRaceEntryDescriptor(spec) {
       colliders,
       plainNamingVerified: true,
       animateStates: CANONICAL_ANIMATE_STATES,
+      appearanceProfile: spec.appearanceProfile,
+      modularityStatus: spec.modularityStatus,
     }),
+    appearanceProfile: spec.appearanceProfile,
+    modularityStatus: spec.modularityStatus,
     createInstance() {
       return new RaceAndSubraceBase({
         id: spec.id,
@@ -511,6 +519,8 @@ export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export {
   PART2_RACE_IDS,
+  RACE_APPEARANCE_PROFILES,
+  RACE_MODULARITY_STATUS,
   upgradeRacesClassesPart1Entry,
   upgradeRacesClassesPart2Entry,
 };
