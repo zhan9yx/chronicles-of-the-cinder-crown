@@ -21,8 +21,8 @@
 
 ### 1.2 目标模型、防降级与云端/本地边界（`Session 0` 暂停/退役）
 - **全栈彻底停用 `Hydrogen`（`hydr` / `gemini-4-hydrogen-*`），云端批量资产会话 100% 独占 `Gemini · Neon`**（不再使用 Carbon，**严禁在任何云端或本地环节向 `Hydrogen` 派发重型或轻量任务**；`Session 2 / 4 new / 5` 云端批量资产生产**100% 保持 `Gemini · Neon`，绝不切至 Helium**；本地 `Gemini Helium` 负责轻量信息收集/检视及经 2026-12-21 试点批准的 Tier-1 资产作业与回包抽检/直修，详见 §4 / `CLAUDE.md` §6）。
-- **云端批量资产保留 vs. `Session 0` 暂停/退役（2026-12-21 用户强制规范，取代 2026-12-17 临时 `Session 0` 派发规则）**：
-  - **批量资产生产继续留在 Gemini Web 云端会话（`Session 2 / 4 new / 5`，100% `Gemini · Neon`）**：仍按 §1.1 一次性全队列自推进、离线出图 + 识图自查直接修复、单卡合并大 ZIP 交付；收回后由本地 Neon XHigh subagent 做快速确定性入库门禁与接线，并可由本地 **Helium** subagents 做离线多角度抽检（`scripts/engineering/render-voxel-contact-sheet.mjs`），发现问题**直接本地修复**（Tier-1 交 Helium XHigh，复杂/精雕交 Neon XHigh），不打回云端返工循环。
+- **云端批量资产保留 vs. `Session 0` 暂停/退役（2026-12-21 用户强制规范，2026-12-22 补充 Token 纪律）**：
+  - **批量资产生产继续留在 Gemini Web 云端会话（`Session 2 / 4 / 5 / QA`，100% `Gemini Neon`，绝不降级）**：仍按 §1.1 一次性全队列自推进、离线出图 + 识图自查直接修复、单卡合并大 ZIP 交付；收回后由本地 Neon XHigh subagent 仅做快速确定性入库门禁与主干串行接线，并可由本地 **Helium** subagents 做离线多角度抽检（`scripts/engineering/render-voxel-contact-sheet.mjs`）。**轻微/局部资产瑕疵与云端回包小缺陷严禁消耗本地 `Gemini Neon (XHigh)`**，一律二选一分流：① 派发本地 `Gemini Helium (High / XHigh)` 原地直修并离线 PNG 复验，或 ② 合并打包进下一批云端 Web Session（100% `Gemini Neon`）队列。
   - **云端 `Session 0` 现已暂停/退役**：不再向 Gemini Web `Session 0` 派发源码或核心引擎实现任务；**全部项目源码实现（*The Seed* 核心引擎、Godot 4.7 / Rust `gdext`、JS 运行时、展馆前端与工程工具脚本等）统一在本地由 Neon XHigh subagents（`Gemini Neon (XHigh)` 隔离 `share` worktree，零重叠 `writePaths`，重型全库门禁/构建串行）直接执行**；深度架构/疑难审计统一走本地 **`agy-sg --model claude-opus-5-5-high`**；信息收集/检视交本地 **Helium subagents**（详见 §4.3 与 `CLAUDE.md` §6.3）。
 - 每次提交 prompt 前必须显式核对/切换模式选择器为 **`Gemini · Neon`**。
 - 若触发配额冷却被迫降级至 `Hydrogen`，**严禁继续在 `Hydrogen` 下发单**；改为取消高频巡检、定一次性闹钟于**重置时间 +2 分钟**恢复，切回 `Gemini · Neon` 后先对在途/刚产出组件做防降级质量抽检再继续推进。
@@ -38,7 +38,7 @@
 - **不打断在跑回合**：只要 `stopCount > 0` 或存在运行中的子智能体 / 左侧栏旋转加载指示器，**绝不打断**。
 - **彻底停用 `Hydrogen` 且停用重型本地 Playwright 视觉复审（云端前置识图 + 回包本地 Helium 抽检直修）**：`Hydrogen`（`hydr` / `gemini-4-hydrogen-*` / 原 `flash` 氢模型复审）已全栈彻底停用，亦不再执行重型本地 Playwright 浏览器批量截图复审；各 Gemini Web 会话在打包前仍**必须**完成离线出图 + 识图自查与原地修复并写入云端 memory。本地端分工如下：
   1. **核心世界模型与全部项目源码（*The Seed* / Godot 4.7 / Rust `gdext` / JS 运行时）**：由 Astra（单线程架构）与本地 **Neon XHigh subagents** 推进实现与验收；
-  2. **确定性入库门禁（本地 Neon XHigh）+ 云端回包离线抽检与直接本地修复（本地 Helium / Neon XHigh）**：收回云端 ZIP 后先由 Neon XHigh 执行快速自动化校验与接线（`testzip`、SHA-256、大小写/路径碰撞、`--match`、`node --check`、实建探针、`eng:contracts/packs/routes/atoms/health/copy-ip`、懒加载接线与 **carry-forward `gh-pages`** 构建部署，即 `npm run build:pages` 后执行 `node scripts/build/carry-forward-pages-assets.mjs --previous <gh-pages dir> --out dist-pages --keep 2`）；同时允许本地 **Helium** subagents 通过 `scripts/engineering/render-voxel-contact-sheet.mjs` 对云端回包做离线多角度 PNG 抽检，**发现问题直接本地修复**（Tier-1 机械/侧车/骨骼交本地 `Gemini Helium (XHigh)`，复杂/精雕缺陷交本地 `Gemini Neon (XHigh)`），不再打回云端返工循环（详见 §4.4）。
+  2. **确定性入库门禁（本地 Neon XHigh）+ 云端回包离线抽检与分流修复（2026-12-22 Token 纪律）**：收回云端 ZIP 后先由 Neon XHigh 执行快速自动化校验与串行主干接线（`testzip`、SHA-256、大小写/路径碰撞、`--match`、`node --check`、实建探针、`eng:contracts/packs/routes/atoms/health/copy-ip`、懒加载接线与 **carry-forward `gh-pages`** 构建部署，即 `npm run build:pages` 后执行 `node scripts/build/carry-forward-pages-assets.mjs --previous <gh-pages dir> --out dist-pages --keep 2`）；同时由本地 **Helium** subagents 通过 `scripts/engineering/render-voxel-contact-sheet.mjs` 做离线多角度 PNG 抽检。轻微/局部资产问题或小缺陷**严禁占用本地 `Gemini Neon (XHigh)`**，必须二选一：① 交本地 `Gemini Helium (High / XHigh)` 即时修复并离线 PNG 复验，或 ② 并入下一批云端 Web Session（100% `Gemini Neon`）统一处理（详见 §4.4）。
 
 ---
 
@@ -83,7 +83,7 @@
 
 ---
 
-## 4. 本地角色分工、模型政策、`agy-sg` CLI 路由与 Helium 建模分级（2026-12-21 用户强制规范）
+## 4. 本地角色分工、模型政策、`agy-sg` CLI 路由与 Helium 建模分级（2026-12-21 / 2026-12-22 Token 纪律）
 
 ### 4.1 全面停用 `Hydrogen`，改用 `Gemini Helium`
 - **全栈彻底停用 `Hydrogen`**（`hydr` / `gemini-4-hydrogen-{low,medium,high,xhigh}` / 原 `flash` 轻量回退）：无论是云端会话还是本地 subagent / CLI，均**严禁再向 `Hydrogen` 派发任何重型或轻量任务**。
@@ -113,13 +113,14 @@
 - **云端批量资产生产（Gemini Web `Session 2 / 4 new / 5`，100% `Gemini · Neon`）**：大批量体素资产生产继续留在 Gemini Web 云端会话且 **100% 独占 `Gemini · Neon`**（不切 Helium），按 §1.1 一次性全队列自推进、离线出图识图自查修复与单卡合并大 ZIP 交付。
 - **云端 `Session 0` 暂停/退役 → 全部源码实现归本地**：原云端源码席 `Session 0` 现已暂停/退役，不再派发任何源码/引擎任务；**全部项目源码实现（*The Seed* 核心引擎、Godot 4.7 / Rust `gdext`、JS 运行时、展馆前端与工程工具脚本等）均在本地执行**。
 - **前台主控会话（Foreground Coordinator）**：**仅负责与用户沟通、同步决策/状态以及编排调度 subagent / 外部工具**；严禁在前台直接执行重度编码、大范围代码检索、分支/ZIP 合并、全量构建或长耗时门禁。
-- **本地源码实现 / 合并 / 构建 / 验收与复杂修模（Neon XHigh）**：全部项目源码实现（*The Seed* 核心引擎、Godot 4.7 / Rust `gdext`、JS 运行时、工具脚本等）、Tier-2/Tier-3 精雕资产、云端回包复杂/精雕缺陷本地直修、ZIP/分支合并、构建与确定性验收一律委派给本地 **Neon XHigh subagent**（`Gemini Neon (XHigh)` 隔离 `share` worktree，或 `agy-sg --model gemini-4-neon-xhigh --effort xhigh` 独立 `git worktree`），严守并发席位 **零重叠 `writePaths`** 与 **重型全库门禁/构建串行**。
-- **信息收集 / 检视 / Tier-1 本地资产与回包抽检直修（Helium）**：信息收集、状态检视与简单只读任务委派给本地 **Helium subagent**（`Gemini Helium (High)` / `Medium`，或 `agy-sg --model gemini-helium-high` / `gemini-helium-medium`）；经批准的 **Tier-1 体素资产作业**与**云端回包离线多角度 PNG 抽检 + Tier-1 本地直修**委派给本地 **`Gemini Helium (XHigh)`**（`gemini-helium-xhigh`，见 §4.4）；严禁交给 `Hydrogen`。
+- **本地核心工程编码 / 串行主干合入（Neon XHigh，2026-12-22 严格限定范围）**：本地 **`Gemini Neon (XHigh)`**（隔离 `share` worktree，或 `agy-sg --model gemini-4-neon-xhigh --effort xhigh` 独立 `git worktree`）**严格仅限核心引擎、运行时、架构、工具脚本与串行主干合入/构建/确定性验收编码**，严守并发席位 **零重叠 `writePaths`** 与 **重型全库门禁/构建串行**。**严禁消耗本地 `Gemini Neon (XHigh)` 处理轻微/局部资产润色或单件小修**。
+- **信息收集 / 检视 / Tier-1 本地资产与轻微资产修复（Helium）**：信息收集、状态检视与简单只读任务委派给本地 **Helium subagent**（`Gemini Helium (High)` / `Medium`，或 `agy-sg --model gemini-helium-high` / `gemini-helium-medium`）；经批准的 **Tier-1 体素资产作业**、**云端回包离线多角度 PNG 抽检**以及**轻微/局部资产修复**委派给本地 **`Gemini Helium (High / XHigh)`**（`gemini-helium-high` / `gemini-helium-xhigh`，见 §4.4）；严禁交给 `Hydrogen`。
 - **深度架构设计 / 疑难审计（Opus 5.5）**：统一通过本地 **`agy-sg` CLI**（`agy-sg --model claude-opus-5-5-high --print ...`）调用，严禁使用 `claude` CLI。
 - **核心代码库架构（Astra）**：`gpt-6.3-astra xhigh`（Codex CLI 必传 `-c 'model_auto_compact_token_limit=230000'`）继续负责核心引擎架构与 `src/{core,app,domain,network,ai,features,world,save,physics,contracts}/**` 所有权（见 §2 与 `CLAUDE.md` §1、§2.4、§4）。
 
-### 4.4 Gemini Helium 体素建模分级与云端回包抽检直修政策（2026-12-21 3 资产 A/B 试点定版）
-- **云端 Web 批量会话 100% 保持 `Gemini · Neon`**：`Session 2 / 4 new / 5` 继续独占运行在 `Gemini · Neon` 进行批量资产生产，**不得将云端批量会话切换为 Helium**。
+### 4.4 Gemini Helium 体素建模分级、云端回包抽检与 Token 纪律（2026-12-21 定版，2026-12-22 强化）
+- **云端 Web 会话 100% 保持 `Gemini Neon`**：`Session 2 / 4 / 5 / QA` 一律独占运行在 `Gemini Neon` 进行批量资产生产与审查，**不得降级或切换云端 Web 会话至 Helium**。
+- **本地 `Gemini Neon (XHigh)` 严格 Token 纪律（2026-12-22 用户强制规范）**：本地 **`Gemini Neon (XHigh)`** 仅用于**核心引擎、运行时、架构、工程工具链与串行主干集成编码**；**严禁将其用于轻微/局部资产润色、细节微调或单件回包小修**。
 - **本地 `Gemini Helium (XHigh)` Tier-1 建模正式放行**：依据 2026-12-21 三资产 A/B 对比试点结论（`HELIUM_VS_NEON_PILOT_REPORT.md`），正式批准**本地 `Gemini Helium (XHigh)`**（`gemini-helium-xhigh`）承接 **Tier-1 体素/资产工作**：
   - 纯数据侧车补全与规范化（`atomicSpec` / `fluidContainers` / `eyeSockets`）；
   - 干容器改造（移除静态水体、补闭合容器壳与流体端口元数据）；
@@ -127,5 +128,7 @@
   - 确定性骨骼/绑定（rig）与门禁 Bug 修复；
   - 小型刚体实用道具（small rigid utility props）。
   - 所有 Tier-1 产出均须过 `scripts/engineering/check-asset-quality-regression.mjs` 与 `scripts/engineering/render-voxel-contact-sheet.mjs` 离线多角度渲染复验（遵守 [`docs/voxel_v3_skills/21_UNIFIED_ASSET_STANDARD.md`](docs/voxel_v3_skills/21_UNIFIED_ASSET_STANDARD.md)、Option B 眼部规范与零 `three` 导入）。
-- **Tier-2 / Tier-3 精雕资产锁定 Neon**：新建建筑、建筑立面浮雕、主城地标、新关节生物与英雄道具一律锁定 **Neon**（云端 `Gemini · Neon` 或本地 `Gemini Neon (XHigh)`）。未来若拟将 Helium 扩档至 Tier-1 之外，仍须先走 §1.1 小批量 A/B 出样并经用户拍板。
-- **云端回包本地 Helium 抽检与本地直修**：当 Gemini Web 会话（`Session 2 / 4 new / 5`）交付 ZIP 回包后，允许本地 **Helium** subagents 对回包资产进行抽检（含 `scripts/engineering/render-voxel-contact-sheet.mjs` 离线多角度 PNG 检查）；检出的任何问题一律**在本地直接修复**（Tier-1 机械/侧车/绑定问题由本地 `Gemini Helium (XHigh)` 修复，复杂/精雕问题由本地 `Gemini Neon (XHigh)` 修复），不再打回云端陷入多轮返工循环。
+- **Tier-2 / Tier-3 精雕资产锁定云端 `Gemini Neon`**：新建建筑、建筑立面浮雕、主城地标、新关节生物与英雄道具一律锁定 **Neon**（优先走 100% `Gemini Neon` 的云端 Web Session 批量队列）。未来若拟将 Helium 扩档至 Tier-1 之外，仍须先走 §1.1 小批量 A/B 出样并经用户拍板。
+- **轻微资产问题 / 云端回包局部缺陷唯一双路由（2026-12-22）**：当云端 Web 会话（`Session 2 / 4 / 5 / QA`）交付 ZIP 后，允许本地 **Helium** subagents 通过 `scripts/engineering/render-voxel-contact-sheet.mjs` 离线多角度 PNG 抽检；检出的任何轻微/局部资产问题或小缺陷**必须且只能**走以下两条路由之一（**禁止消耗本地 `Gemini Neon (XHigh)`**）：
+  1. **本地即时修复**：派发给本地 **`Gemini Helium (High / XHigh)`** 原地修复，并强制附离线 PNG 视觉复验；
+  2. **批次合并返修**：直接并入**下一批云端 Web Session 队列**（100% `Gemini Neon`）统一处理。
