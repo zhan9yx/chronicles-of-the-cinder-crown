@@ -403,13 +403,17 @@ func apply_visual_style(style_key: String, show_toast_flag: bool = true) -> Dict
 					var hd: Dictionary = hook_res as Dictionary
 					if bool(hd.get("ok", true)):
 						world_handled_lighting = bool(hd.get("lighting_applied", true))
-						world_handled_ground = bool(hd.get("ground_applied", true))
+						world_handled_ground = bool(hd.get("ground_applied", hd.get("ground_bind_ok", true)))
 						if world_handled_lighting:
 							lighting_applied = true
 							lighting_method = "world." + hook_name
 						if world_handled_ground:
 							ground_applied = true
 							ground_method = "world." + hook_name
+							ground_materials_bound = maxi(
+								ground_materials_bound,
+								int(hd.get("ground_materials_bound", hd.get("ground_bind_count", 1)))
+							)
 				elif hook_res is bool and bool(hook_res):
 					world_handled_lighting = true
 					world_handled_ground = true
@@ -417,6 +421,7 @@ func apply_visual_style(style_key: String, show_toast_flag: bool = true) -> Dict
 					lighting_method = "world." + hook_name
 					ground_applied = true
 					ground_method = "world." + hook_name
+					ground_materials_bound = maxi(ground_materials_bound, 1)
 				break
 
 		# 2. Apply SeedLightingFrame preset
@@ -1279,6 +1284,9 @@ func _sync_quality_from_world(world: Node) -> void:
 
 
 func _sync_initial_style_from_world(world: Node) -> void:
+	if world != null and world.has_method("get_active_visual_style_preset"):
+		_active_style_code = normalize_style_code(str(world.call("get_active_visual_style_preset")))
+		return
 	if world != null and world.has_method("get_active_style_preset"):
 		_active_style_code = normalize_style_code(str(world.call("get_active_style_preset")))
 		return
@@ -1359,7 +1367,15 @@ func _on_world_quality_tier_changed(tier: String) -> void:
 	if _user_selected_style:
 		var world: Node = get_bound_world()
 		if world != null:
-			_apply_lighting_preset_to_world(world, get_style_definition(_active_style_code))
+			var def: Dictionary = get_style_definition(_active_style_code)
+			if world.has_method("apply_visual_style_preset"):
+				var sun_light: DirectionalLight3D = _resolve_sun_light(world)
+				var world_env: WorldEnvironment = _resolve_world_env(world)
+				var last_frame: Dictionary = SeedLightingFrame.get_last_applied_frame(world_env, sun_light)
+				var cur_cal: String = str((last_frame.get("calibration", {}) as Dictionary).get("preset_id", ""))
+				if cur_cal == str(def["lighting_preset"]):
+					return
+			_apply_lighting_preset_to_world(world, def)
 
 
 static func _parse_vec3(raw: Variant) -> Vector3:

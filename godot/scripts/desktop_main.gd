@@ -35,6 +35,7 @@ var _live_controls: SeedDesktopLiveControls = null
 var _last_boot_report: Dictionary = {}
 var _interactive_booted: bool = false
 var _visual_capture: SeedNativeVisualCapture = null
+var _visual_tour_world_ref: WeakRef = null
 var _visual_tour_quit_on_done: bool = false
 var _last_visual_tour_receipt: Dictionary = {}
 
@@ -69,6 +70,14 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	var delegated_world: Node = _get_delegated_visual_tour_world()
+	if delegated_world != null:
+		var w_step: Dictionary = delegated_world.call("poll_visual_tour_v7") as Dictionary
+		if bool(w_step.get("done", false)):
+			if not w_step.has("receipt") or not (w_step["receipt"] is Dictionary) or (w_step["receipt"] as Dictionary).is_empty():
+				w_step["receipt"] = delegated_world.call("get_visual_tour_v7_receipt")
+			_finish_visual_tour(w_step)
+		return
 	if _visual_capture == null or not _visual_capture.is_active():
 		set_process(false)
 		return
@@ -290,8 +299,9 @@ func get_boot_report() -> Dictionary:
 	report["live_controls_attached"] = (_live_controls != null and is_instance_valid(_live_controls))
 	report["legacy_game_mounted"] = (_mounted_game != null and is_instance_valid(_mounted_game))
 	report["capital_slice_mounted"] = (_mounted_city != null and is_instance_valid(_mounted_city))
-	report["visual_tour_active"] = (_visual_capture != null and _visual_capture.is_active())
-	report["visual_tour_status"] = str(_last_visual_tour_receipt.get("status", "idle")) if _visual_capture == null else str(_visual_capture.build_receipt().get("status", "idle"))
+	var tour_st: Dictionary = get_visual_tour_status()
+	report["visual_tour_active"] = bool(tour_st.get("active", false))
+	report["visual_tour_status"] = str(tour_st.get("status", "idle"))
 	return report
 
 
@@ -430,6 +440,7 @@ func mount_seed_world(opts: Dictionary = {}) -> Dictionary:
 			"world_seed": int(opts.get("world_seed", 202604)),
 			"world_seed_id": str(opts.get("world_seed_id", "cinder_crown_202604")),
 			"selected_character_id": str(opts.get("selected_character_id", "char_cinder")),
+			"managed_by_desktop_main": true,
 		}
 		if opts.has("generator_version"):
 			launch_cfg["generator_version"] = int(opts["generator_version"])
@@ -710,6 +721,15 @@ func _resolve_visual_tour_config_path(tour_arg: String) -> String:
 	return VISUAL_TOUR_V07_CONFIG_PATH
 
 
+func _get_delegated_visual_tour_world() -> Node:
+	if _visual_tour_world_ref == null:
+		return null
+	var obj: Variant = _visual_tour_world_ref.get_ref()
+	if obj is Node and is_instance_valid(obj):
+		return obj as Node
+	return null
+
+
 func start_visual_tour(opts: Dictionary = {}) -> Dictionary:
 	cancel_visual_tour()
 	var target_world: Node = opts.get("world", _mounted_world) as Node
@@ -723,7 +743,6 @@ func start_visual_tour(opts: Dictionary = {}) -> Dictionary:
 		return fail_rec
 
 	_visual_tour_quit_on_done = bool(opts.get("quit_on_complete", false))
-	var cap := SeedNativeVisualCapture.new()
 	var cap_opts: Dictionary = {
 		"tour_id": str(opts.get("tour_id", "v07")),
 		"tour_config_path": str(opts.get("tour_config_path", VISUAL_TOUR_V07_CONFIG_PATH)),
@@ -742,6 +761,49 @@ func start_visual_tour(opts: Dictionary = {}) -> Dictionary:
 		if opts.has(opt_k):
 			cap_opts[opt_k] = opts[opt_k]
 
+	# Forward directly to SeedWorldMain.start_visual_tour_v7 when available so world clock,
+	# streaming focus, and get_v07_release_status() share one authoritative capture session.
+	if target_world.has_method("start_visual_tour_v7") and target_world.has_method("poll_visual_tour_v7"):
+		var world_opts: Dictionary = cap_opts.duplicate(true)
+		world_opts["quit_on_complete"] = false
+		world_opts["external_poll"] = true
+		var wres: Dictionary = target_world.call("start_visual_tour_v7", world_opts) as Dictionary
+		var wrec: Dictionary = (wres.get("receipt", {}) as Dictionary).duplicate(true)
+		if not bool(wres.get("ok", false)):
+			_last_visual_tour_receipt = wrec
+			_visual_tour_world_ref = null
+			set_process(false)
+			push_warning("DesktopMain: Visual tour unavailable (status=%s, backend=%s)" % [
+				str(wres.get("status", wrec.get("status", "error"))),
+				str(wres.get("proof_backend", wrec.get("proof_backend", "dummy_headless"))),
+			])
+			if _visual_tour_quit_on_done and get_tree() != null:
+				call_deferred("_quit_after_visual_tour", 1)
+			return {
+				"ok": false,
+				"error_code": int(wres.get("error_code", ERR_UNAVAILABLE)),
+				"status": str(wres.get("status", wrec.get("status", "error"))),
+				"proof_backend": str(wres.get("proof_backend", wrec.get("proof_backend", "dummy_headless"))),
+				"native_godot_forward_plus": bool(wres.get("native_godot_forward_plus", false)),
+				"delegated_to_world": true,
+				"receipt": wrec,
+			}
+
+		_visual_tour_world_ref = weakref(target_world)
+		if _live_controls != null and is_instance_valid(_live_controls):
+			_live_controls.set_visual_tour_active(true)
+		set_process(true)
+		return {
+			"ok": true,
+			"error_code": OK,
+			"status": "running",
+			"state": str(wres.get("state", "PREPARE")),
+			"proof_backend": str(wres.get("proof_backend", "")),
+			"native_godot_forward_plus": bool(wres.get("native_godot_forward_plus", false)),
+			"delegated_to_world": true,
+		}
+
+	var cap := SeedNativeVisualCapture.new()
 	var err: Error = cap.begin_capture(target_world, cap_opts)
 	if err != OK:
 		var rec: Dictionary = cap.build_receipt()
@@ -779,6 +841,13 @@ func start_visual_tour(opts: Dictionary = {}) -> Dictionary:
 
 func cancel_visual_tour() -> void:
 	set_process(false)
+	var delegated_world: Node = _get_delegated_visual_tour_world()
+	if delegated_world != null:
+		if delegated_world.has_method("cancel_visual_tour_v7"):
+			delegated_world.call("cancel_visual_tour_v7")
+		if delegated_world.has_method("get_visual_tour_v7_receipt"):
+			_last_visual_tour_receipt = (delegated_world.call("get_visual_tour_v7_receipt") as Dictionary).duplicate(true)
+	_visual_tour_world_ref = null
 	if _visual_capture != null:
 		_visual_capture.cancel_capture()
 		_last_visual_tour_receipt = _visual_capture.build_receipt()
@@ -789,6 +858,9 @@ func cancel_visual_tour() -> void:
 
 
 func get_visual_tour_status() -> Dictionary:
+	var delegated_world: Node = _get_delegated_visual_tour_world()
+	if delegated_world != null and delegated_world.has_method("get_visual_tour_v7_status"):
+		return (delegated_world.call("get_visual_tour_v7_status") as Dictionary).duplicate(true)
 	if _visual_capture != null:
 		var rec: Dictionary = _visual_capture.build_receipt()
 		return {
@@ -812,6 +884,9 @@ func get_visual_tour_status() -> Dictionary:
 
 
 func get_visual_tour_receipt() -> Dictionary:
+	var delegated_world: Node = _get_delegated_visual_tour_world()
+	if delegated_world != null and delegated_world.has_method("get_visual_tour_v7_receipt"):
+		return (delegated_world.call("get_visual_tour_v7_receipt") as Dictionary).duplicate(true)
 	if _visual_capture != null:
 		return _visual_capture.build_receipt()
 	return _last_visual_tour_receipt.duplicate(true)
@@ -820,10 +895,14 @@ func get_visual_tour_receipt() -> Dictionary:
 func _finish_visual_tour(step: Dictionary) -> void:
 	set_process(false)
 	var rec: Dictionary = step.get("receipt", {}) as Dictionary
+	var delegated_world: Node = _get_delegated_visual_tour_world()
+	if rec.is_empty() and delegated_world != null and delegated_world.has_method("get_visual_tour_v7_receipt"):
+		rec = delegated_world.call("get_visual_tour_v7_receipt") as Dictionary
 	if rec.is_empty() and _visual_capture != null:
 		rec = _visual_capture.build_receipt()
 	_last_visual_tour_receipt = rec.duplicate(true)
 	_visual_capture = null
+	_visual_tour_world_ref = null
 	if _live_controls != null and is_instance_valid(_live_controls):
 		_live_controls.set_visual_tour_active(false)
 

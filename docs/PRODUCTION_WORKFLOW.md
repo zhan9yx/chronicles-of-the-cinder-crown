@@ -619,3 +619,46 @@ node --test tests/wp/W8-B6-05/*.test.js tests/wp/W8-B7-03/*.test.js \
 [详细实现与拒收条件](TURN23_WORLD_MODEL_PLAN.md) 和 [53 席逐文件授权表](engineering/astra_turn23_fleet.json) 是唯一派工入口。六波 18、16、13、3、2、1，宿主隔离 share 按依赖执行前 52 席，不限四席，前波核验合入后再开下一波。末席 BA 单线程接线，按门禁、导出与阻塞摘要验收。优先主循环、房间居民及招募、战斗 UI、长时恢复、本机对话许可，另接 A9 剩余 21 包、气象底座、适用的实时预览、区域隐私与性能证据。
 
 **建筑精度与冻结。** 宿主查明 p3b 140、p4s2 140、p5b 5 共 285 栋切换了展馆覆盖，旧 laXX 仍在。前两批从 0.0625 米降到多为 0.08 至 0.10 米，个别 0.125 米，抽样顶点减少 71% 至 83%，浮雕与 paint 肌理有丢失。后续必须在原精雕上增量修改或证明精度、纹理和细节不退化。23AX 只做通用入库检查，是否撤回覆盖等用户确认。本轮不排建筑返工、主城或 CX 整址。两座 lab 未拍板，真水不选型，五类 Delay 按最新 134、42、218、287、41 共 722 件及大水景大布料仍冻结。扩展包 29/38 仍阻断，禁止启包。
+
+<a id="v070-visual-gates"></a>
+
+## v0.7.0 Visual & Engineering Closure Gates (`WP-070-V`)
+
+`v0.7.0` 在 `SeedWorldMain` 完成单一不可变 `SiteRevision` 闭环（`solve_capital_site_v7` -> `prepare_visual_site` -> `mount_visual_site`）、实时/拍图统一流式就绪等待（`request_visual_focus` / `pump_visual_work` / `has_pending_visual_work` / `get_visual_readiness`）、旧固定矩形海面平面退役（`HarborChannelWater` / `OuterSeaHorizonWater` -> `WaterfrontShorelineV7` + `retired_legacy_records[]`）、实机风格切换（`apply_visual_style_preset("A"|"B"|"C")` 联动 `SeedLightingFrame` 与 `SeedGroundMaterialBinding`）、锁定原始 `H1/H2/H3/Market` 基准机位与阈值，以及诚实收据门禁。
+
+### 1. 自动化无头门禁（Agent 执行强制 `--headless`，零桌面弹窗）
+
+```bash
+# 1. 资源导入预检
+godot --headless --path godot --import --quit
+
+# 2. v0.7.0 主入口闭环集成门禁（统一 SiteRevision、混合修订拒收、静止机位流式收敛、A/B/C 风格切换、4 项消融、旧港面退役、F2/F5-F9、0 泄漏）
+godot --headless --path godot --script res://tests/headless_v07_integration.gd
+
+# 3. v0.7.0 诚实几何与构图验收（H1/H2/H3/Market 双证探针 + Horizon P95 <= 2.0 px + 零简化代理 + 诚实标注 native_visual_pending）
+godot --headless --path godot --script res://tests/headless_v07_visual_acceptance.gd
+
+# 4. v0.6 / 桌面实玩 / WP-AC30 角色 v2 回归门禁
+godot --headless --path godot --script res://tests/headless_v06_integration.gd
+godot --headless --path godot --script res://tests/live_desktop_playable_e2e.gd
+godot --headless --path godot --script res://tests/character_world_integration_v2.gd
+
+# 5. 诚实视觉与性能收据门禁（严禁将 headless Dummy 或 WebGL 伪装成原生 Forward+ GPU / 60 FPS 签收）
+node scripts/engineering/check-v07-visual-receipts.mjs --self-check
+node scripts/engineering/check-v07-visual-receipts.mjs --json
+```
+
+### 2. 原生 Forward+ GPU 实机巡游采证（仅限用户本人手动运行桌面窗口）
+
+自动化无头门禁仅可签收 `passed_geometry_and_runtime`；`native_gpu_visual_pending`（`H1/H2/H3/Market/Overview/Walkthrough` 与 `A/B/C` 实机观感）及 `native_gpu_perf_pending`（RTX 3060 / Apple M5 Pro 1080p High 真实 GPU 60 FPS `<= 16.67 ms`）必须由用户在真实 Forward+ GPU 桌面窗口执行以下命令采证后，再运行 `check-v07-visual-receipts.mjs --require-native-gpu` 验收：
+
+```bash
+# 运行完整 v0.7.0 原生 Forward+ GPU 视觉巡游（按 visual_tour_v07.json 采集 post-draw PNG + 完整收据）
+./scripts/run-desktop.sh -- --visual-tour=v07
+
+# 指定输出目录并在完成后自动退出（便于 CI / 本机归档收据）
+./scripts/run-desktop.sh -- --visual-tour=v07 --visual-tour-out=user://visual_tours/v07 --visual-tour-quit
+
+# 采证完成后执行严格收据门禁
+node scripts/engineering/check-v07-visual-receipts.mjs --receipts-dir <tour_output_dir> --require-native-gpu
+```

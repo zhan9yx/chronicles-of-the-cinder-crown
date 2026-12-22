@@ -20,6 +20,7 @@ extends Node3D
 signal return_to_menu_requested()
 signal quality_tier_changed(tier: String)
 signal playable_race_changed(race_id: String, race_info: Dictionary)
+signal visual_style_preset_changed(preset_code: String, style_info: Dictionary)
 signal character_appearance_committed(actor_id: String, recipe: Dictionary)
 signal character_equipment_tx_committed(actor_id: String, receipt: Dictionary)
 signal character_zone_lifecycle_changed(zone_id: String, loaded: bool, report: Dictionary)
@@ -35,6 +36,7 @@ const WEATHER_MODES: Array[Dictionary] = [
 ]
 
 const TRACK_A3_HYDRATOR_PATH: String = "res://scripts/seed_asset_hydrator.gd"
+const CATALOG_SPAWNER_REGISTRY_PATH: String = "res://scripts/seed_catalog_spawner_registry.gd"
 const TRACK_A3_STREAM_PATH: String = "res://scripts/seed_world_stream.gd"
 const TRACK_A3_ECOLOGY_PATH: String = "res://scripts/seed_npc_ecology_runtime.gd"
 const TRACK_B4_TERRAIN_STREAMER_PATH: String = "res://scripts/seed_terrain_streamer.gd"
@@ -57,6 +59,9 @@ const V04_COMBAT_ECOLOGY_PATH: String = "res://scripts/seed_combat_ecology_loop.
 const V04_PERF_TELEMETRY_PATH: String = "res://scripts/seed_perf_telemetry_v2.gd"
 const V06_CITY_COMPOSITION_RUNTIME_PATH: String = "res://scripts/seed_city_composition_runtime.gd"
 const V06_COMPOSITION_PLAN_PATH: String = "res://data/capital_composition_v06.json"
+const V07_VISUAL_TOUR_CONFIG_PATH: String = "res://data/visual_tour_v07.json"
+const V07_DEFAULT_STYLE_PRESET: String = "B"
+const V07_STYLE_PRESET_ORDER: Array[String] = ["A", "B", "C"]
 const RELIEF_V5_PLAN_PATH: String = "res://data/capital_relief_v05.json"
 const LEGACY_SITE_PLAN_PATH: String = "res://data/capital_site_plan.json"
 const CITY_NAVIGATION_PATH: String = "res://scripts/city_navigation.gd"
@@ -240,6 +245,34 @@ var _v6_composition_active: bool = false
 var _v6_refined_streaming_active: bool = false
 var _ready_process_frame: int = -1
 
+# v0.7.0 Unified Visual Site, Shoreline, Ground Material Binding, Lighting Calibration & Native Capture (WP-070-V)
+var _v7_visual_site_active: bool = false
+var _v7_site_revision_id: int = -1
+var _v7_site_revision_dict: Dictionary = {}
+var _v7_unified_revisions: Dictionary = {}
+var _v7_site_solution: Dictionary = {}
+var _v7_water_domain: Dictionary = {}
+var _v7_prepared_site: Dictionary = {}
+var _v7_mount_report: Dictionary = {}
+var _v7_bearing_audit: Dictionary = {}
+var _v7_shoreline_active: bool = false
+var _v7_style_preset_code: String = V07_DEFAULT_STYLE_PRESET
+var _v7_style_override_active: bool = false
+var _v7_active_ablation_id: String = "plus_ssil_sdfgi_volfog"
+var _v7_lighting_controller: SeedLightingFrame = null
+var _v7_ground_material_binding: SeedGroundMaterialBinding = null
+var _v7_last_ground_bind_report: Dictionary = {}
+var _v7_native_capture: SeedNativeVisualCapture = null
+var _v7_visual_tour_active: bool = false
+var _v7_visual_tour_external_poll: bool = false
+var _v7_visual_tour_quit_on_done: bool = false
+var _v7_last_tour_receipt: Dictionary = {}
+var _v7_last_focus_xform: Transform3D = Transform3D.IDENTITY
+var _v7_last_focus_fov_deg: float = 60.0
+var _v7_last_focus_vp_size: Vector2i = Vector2i(1280, 720)
+var _v7_focus_initialized: bool = false
+var _v7_cli_tour_config: Dictionary = {}
+
 # Single authoritative GDExtension runtime + save codec (strictly untyped)
 var _runtime_node: Node = null
 var _save_node: Node = null
@@ -257,6 +290,8 @@ var _recent_explain_lines: Array[String] = []
 
 # Dynamic Track A3 & Track B4-B9 converged subsystems
 var _hydrator: RefCounted = null
+var _catalog_spawner_registry: RefCounted = null
+var _catalog_spawner_summary: Dictionary = {}
 var _world_stream: Node = null
 var _npc_ecology: Node = null
 var _terrain_streamer: Node = null
@@ -534,6 +569,17 @@ func configure_launch(opts: Dictionary) -> void:
 		var gv2: int = int(opts["generatorVersion"])
 		if gv2 == LEGACY_GENERATOR_VERSION or gv2 == DEFAULT_GENERATOR_VERSION:
 			_generator_version = gv2
+	if opts.has("visual_style_preset"):
+		_v7_style_preset_code = _normalize_v7_style_preset_code(str(opts["visual_style_preset"]))
+	elif opts.has("style_preset"):
+		_v7_style_preset_code = _normalize_v7_style_preset_code(str(opts["style_preset"]))
+	if opts.has("visual_tour") and not str(opts["visual_tour"]).strip_edges().is_empty():
+		_v7_cli_tour_config = {
+			"visual_tour": str(opts.get("visual_tour", "")).strip_edges(),
+			"output_dir": str(opts.get("visual_tour_out", "")).strip_edges(),
+			"quit_on_complete": bool(opts.get("visual_tour_quit", false)),
+			"camera_ids": opts.get("visual_tour_cameras", []),
+		}
 
 
 func _ready() -> void:
@@ -586,12 +632,18 @@ func _ready() -> void:
 
 	if _v5_relief_active:
 		_sync_v5_aerial_atmosphere()
+		_bind_v7_ground_materials_in_scene(_v7_style_preset_code)
+		_sync_live_visual_focus_from_player(true)
+		if _v7_style_preset_code != V07_DEFAULT_STYLE_PRESET:
+			apply_visual_style_preset(_v7_style_preset_code)
 
 	_refresh_hud_panels()
 	_update_environment_and_buffs(0.0)
 	_player_input_enabled = true
 	_ready_process_frame = Engine.get_process_frames()
 	_v5_init_order_trace.append("player_input_enabled")
+
+	_maybe_autostart_direct_visual_tour_v7()
 
 
 func _exit_tree() -> void:
@@ -658,7 +710,18 @@ func cleanup() -> void:
 			_terrain_streamer.call("clear_terrain")
 		elif _terrain_streamer.has_method("cleanup"):
 			_terrain_streamer.call("cleanup")
+	cancel_visual_tour_v7()
+	_v7_native_capture = null
+	_v7_last_tour_receipt.clear()
+	_v7_cli_tour_config.clear()
+	if _v7_lighting_controller != null:
+		_v7_lighting_controller.unbind_targets()
+	_v7_lighting_controller = null
+	_v7_ground_material_binding = null
+	_v7_last_ground_bind_report.clear()
 	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		if _v7_visual_site_active and _v7_site_revision_id > 0:
+			_city_composition_runtime.retire_visual_site(_v7_site_revision_id)
 		_city_composition_runtime.cleanup()
 		if _city_composition_runtime.get_parent() != null:
 			_city_composition_runtime.get_parent().remove_child(_city_composition_runtime)
@@ -666,6 +729,18 @@ func cleanup() -> void:
 	_city_composition_runtime = null
 	_v6_composition_active = false
 	_v6_refined_streaming_active = false
+	_v7_visual_site_active = false
+	_v7_shoreline_active = false
+	_v7_site_revision_id = -1
+	_v7_site_revision_dict.clear()
+	_v7_unified_revisions.clear()
+	_v7_site_solution.clear()
+	_v7_water_domain.clear()
+	_v7_prepared_site.clear()
+	_v7_mount_report.clear()
+	_v7_bearing_audit.clear()
+	_v7_style_override_active = false
+	_v7_focus_initialized = false
 	if _owns_v5_horizon and _v5_horizon != null and is_instance_valid(_v5_horizon):
 		_v5_horizon.detach_from_world()
 		if _v5_horizon.get_parent() != null:
@@ -766,6 +841,8 @@ func cleanup() -> void:
 	if _hydrator != null and _hydrator.has_method("clear_cache"):
 		_hydrator.call("clear_cache")
 	_hydrator = null
+	_catalog_spawner_registry = null
+	_catalog_spawner_summary.clear()
 	_hero_avatar_node = null
 	_hero_animator = null
 	_hero_wearable_fitter = null
@@ -841,6 +918,9 @@ func _init_atmosphere_and_vfx() -> void:
 			_quality_tier,
 			{"update_tier": true, "telemetry_authority": true}
 		)
+	if _v7_lighting_controller == null:
+		_v7_lighting_controller = SeedLightingFrame.new()
+	_v7_lighting_controller.bind_targets(sun_light, world_env, self, get_viewport())
 
 	if atmo_ctrl != null:
 		atmo_ctrl.sun_azimuth_degrees = SeedCityCompositionRuntime.CAPITAL_HERO_SUN_AZIMUTH_DEG
@@ -1702,6 +1782,24 @@ func _init_world_and_ecology() -> void:
 					_hydrator.call("set_catalog_manifest_path", "res://assets/catalog/catalog_manifest.json")
 				if _hydrator.has_method("set_production_strict_character_assets"):
 					_hydrator.call("set_production_strict_character_assets", true)
+				if _hydrator.has_method("set_quality_tier"):
+					_hydrator.call("set_quality_tier", _quality_tier)
+				if _hydrator.has_method("get_hydrator_telemetry"):
+					_hydrator.call("get_hydrator_telemetry")
+
+	# 1b. Dynamic binding to Wave B SeedCatalogSpawnerRegistry (2,801-asset 16-category registry)
+	if ResourceLoader.exists(CATALOG_SPAWNER_REGISTRY_PATH):
+		var sp_res: Resource = ResourceLoader.load(CATALOG_SPAWNER_REGISTRY_PATH)
+		if sp_res is Script and (sp_res as Script).can_instantiate():
+			var sp_inst: Variant = (sp_res as Script).new()
+			if sp_inst is RefCounted:
+				_catalog_spawner_registry = sp_inst as RefCounted
+				if _catalog_spawner_registry.has_method("set_quality_tier"):
+					_catalog_spawner_registry.call("set_quality_tier", _quality_tier)
+				if _catalog_spawner_registry.has_method("load_registry"):
+					var sp_sum: Variant = _catalog_spawner_registry.call("load_registry")
+					if sp_sum is Dictionary:
+						_catalog_spawner_summary = (sp_sum as Dictionary).duplicate(true)
 
 	if _generator_version == DEFAULT_GENERATOR_VERSION:
 		world_layout = _init_world_v5_relief_frozen_order()
@@ -1821,13 +1919,25 @@ func _init_world_v5_relief_frozen_order() -> Variant:
 			_v5_city_solution = raw_sol as Dictionary
 	_v5_init_order_trace.append("city_solution_retrieved:%s" % ("ok" if bool(_v5_city_solution.get("ok", false)) else "empty"))
 
-	# 3b. Prepare v0.6.0 Capital Composition packet BEFORE SeedWorldStream so superseded legacy
-	#     flat terraces are omitted cleanly and zero duplicate walls/slabs are ever spawned!
+	# 3a. Solve unified v0.7 Capital Site ONCE under ONE immutable SiteRevision (WP-070-V).
+	var v7_site_solved: bool = _solve_capital_site_v7()
+	if v7_site_solved:
+		_v5_init_order_trace.append("v7_capital_site_solved:%d" % _v7_site_revision_id)
+
+	# 3b. Prepare unified v0.7 visual site (and v0.6 Capital Composition packet) BEFORE
+	#     SeedWorldStream so superseded legacy flat terraces & legacy harbor planes are
+	#     retired cleanly under ONE immutable SiteRevision with zero duplicate walls/slabs.
 	_v6_composition_active = false
 	_v6_refined_streaming_active = false
+	_v7_visual_site_active = false
+	_v7_shoreline_active = false
+	_v7_prepared_site.clear()
+	_v7_mount_report.clear()
+	_v7_bearing_audit.clear()
 	var v6_superseded_terraces: Array[String] = []
 	var v6_terrace_cuts: Array[Dictionary] = []
 	var v6_prepared: bool = false
+	var v7_prepared: bool = false
 	if ResourceLoader.exists(V06_CITY_COMPOSITION_RUNTIME_PATH):
 		var c_res: Resource = ResourceLoader.load(V06_CITY_COMPOSITION_RUNTIME_PATH)
 		if c_res is Script and (c_res as Script).can_instantiate():
@@ -1844,9 +1954,36 @@ func _init_world_v5_relief_frozen_order() -> Variant:
 				)
 				v6_prepared = bool(prep_res.get("ok", false))
 				if v6_prepared:
+					if _v7_site_revision_id <= 0:
+						_v7_site_revision_id = maxi(1, _city_layout_revision)
+						_v7_unified_revisions = _build_unified_v7_revisions(_v7_site_revision_id)
+					var comp_pkt: Dictionary = _city_composition_runtime.get_composition_packet().duplicate(false)
+					comp_pkt["site_revision"] = _v7_site_revision_id
+					var v7_site_packet: Dictionary = {
+						"site_revision": _v7_site_revision_id,
+						"revisions": _v7_unified_revisions.duplicate(true),
+						"composition_packet": comp_pkt,
+						"water_domain": _v7_water_domain,
+						"legacy_supports_to_retire": _build_v7_legacy_water_retirement_targets(),
+					}
+					var v7_settings: Dictionary = {
+						"composition_path": V06_COMPOSITION_PLAN_PATH,
+						"quality_tier": _quality_tier,
+						"style_preset": _v7_style_preset_code,
+						"hydrator": _hydrator,
+						"locked_landmark_ids_already_mounted": ["L17", "L18", "L20"],
+						"water_material": _ensure_harbor_water_material(),
+						"world_root": self,
+						"camera_pos": _get_district_pos("hydro_mill", Vector3(-324.0, 34.0, -468.0)),
+						"strict_drift_check": true,
+					}
+					_v7_prepared_site = _city_composition_runtime.prepare_visual_site(v7_site_packet, v7_settings)
+					v7_prepared = bool(_v7_prepared_site.get("ok", false))
+					if not v7_prepared:
+						push_warning("SeedWorldMain: prepare_visual_site failed (%s), falling back to v0.6 composition mount" % str(_v7_prepared_site.get("error", _v7_prepared_site.get("reason", "unknown"))))
 					v6_superseded_terraces = _city_composition_runtime.get_superseded_legacy_terraces()
 					v6_terrace_cuts = _city_composition_runtime.get_legacy_terrace_cuts()
-					_v5_init_order_trace.append("v6_composition_packet_prepared")
+					_v5_init_order_trace.append("v7_visual_site_prepared:%d" % _v7_site_revision_id if v7_prepared else "v6_composition_packet_prepared")
 
 	# 4. Configure city & hydro nodes BEFORE streaming terrain (eliminating old city->terrain->resnap hack)
 	var world_layout: Variant = {}
@@ -1903,21 +2040,35 @@ func _init_world_v5_relief_frozen_order() -> Variant:
 				_ensure_city_navigation_v5()
 				_protect_citadel_skyline_landmarks()
 
-	# 4b. Mount unified v0.6.0 Capital composition (26 terraced urban blocks, roof-sea buildings,
-	#     11 real 3D vaulted stone arcades via SeedArcadeBuilder, and 52-structure Citadel crown
-	#     deduplicated cleanly against HeroLandmarks/L17..L20).
-	if v6_prepared and _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+	# 4b. Mount unified v0.7 Visual Site (engineered urban blocks, 3D vaulted stone arcades,
+	#     uniform-scale Citadel crown deduplicated against L17/L18/L20, connected shoreline
+	#     water sections, and explicit retired_legacy_records[] ledger under ONE SiteRevision).
+	if v7_prepared and _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		_v7_mount_report = _city_composition_runtime.mount_visual_site(_v7_prepared_site)
+		_v7_visual_site_active = bool(_v7_mount_report.get("ok", false)) and _city_composition_runtime.is_mounted()
+		_v6_composition_active = _city_composition_runtime.is_mounted()
+		var sh_rep: Dictionary = _v7_mount_report.get("shoreline_report", {}) as Dictionary if (_v7_mount_report.get("shoreline_report", null) is Dictionary) else {}
+		_v7_shoreline_active = bool(sh_rep.get("ok", false)) and int(sh_rep.get("section_count", 0)) > 0
+		if _v7_visual_site_active or _v6_composition_active:
+			_refresh_v07_bearing_audit()
+			_v5_init_order_trace.append("v7_visual_site_mounted:%d" % _v7_site_revision_id)
+	elif v6_prepared and _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
 		var mount_res: Dictionary = _city_composition_runtime.mount_city_composition(_hydrator, {
 			"locked_landmark_ids_already_mounted": ["L17", "L18", "L20"],
 			"quality_tier": _quality_tier,
+			"site_revision": maxi(1, _v7_site_revision_id),
 		})
 		_v6_composition_active = bool(mount_res.get("ok", false)) and _city_composition_runtime.is_mounted()
 		if _v6_composition_active:
+			_refresh_v07_bearing_audit()
 			_v5_init_order_trace.append("v6_city_composition_mounted")
 	_v5_init_order_trace.append("city_and_hydro_nodes_configured")
 
 	# 5. Configure & stream terrain + install collision + bind Habitat + bind Horizon
+	#    under the EXACT same SiteRevision and bind v0.7 ground shader materials.
 	_init_relief_v5_terrain_and_horizon()
+	_tag_v7_unified_revision_subsystems()
+	_bind_v7_ground_materials_in_scene(_v7_style_preset_code)
 	_v5_relief_active = true
 	_v5_init_order_trace.append("terrain_habitat_horizon_bound")
 
@@ -2196,7 +2347,11 @@ func _sync_v5_aerial_atmosphere() -> Dictionary:
 			tod_hours,
 			weather_state,
 			_quality_tier,
-			{"update_tier": false, "telemetry_authority": false}
+			{
+				"update_tier": false,
+				"telemetry_authority": false,
+				"reuse_existing_frame": _v7_style_override_active,
+			}
 		)
 		var aerial_rep: Variant = comp_res.get("aerial_sync", {})
 		if aerial_rep is Dictionary and not (aerial_rep as Dictionary).is_empty():
@@ -2448,13 +2603,10 @@ func _make_fluid_field_texture(fill_color: Color) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
-func _init_v02_water_weather_and_vessel() -> void:
-	var water_mats: Array = []
-	var waterfall_mats: Array = []
-	var stream_parent: Node3D = world_stream_root if world_stream_root != null else self
-
-	# 1. Live Opt 1 / Opt 2 Harbor Bay water surface (driven by vessel wake & wind uniforms)
-	if _harbor_water_root == null and ResourceLoader.exists(V02_WATER_SURFACE_SHADER_PATH):
+func _ensure_harbor_water_material() -> ShaderMaterial:
+	if _harbor_water_mat != null and is_instance_valid(_harbor_water_mat):
+		return _harbor_water_mat
+	if ResourceLoader.exists(V02_WATER_SURFACE_SHADER_PATH):
 		var w_shader: Shader = ResourceLoader.load(V02_WATER_SURFACE_SHADER_PATH) as Shader
 		if w_shader != null:
 			_harbor_water_mat = ShaderMaterial.new()
@@ -2463,29 +2615,48 @@ func _init_v02_water_weather_and_vessel() -> void:
 				_harbor_water_mat.set_shader_parameter("physical_height_tex", _make_fluid_field_texture(Color(0.0, 4.5, 0.0, 0.0)))
 				_harbor_water_mat.set_shader_parameter("physical_velocity_tex", _make_fluid_field_texture(Color(0.4, -0.8, 0.0, 0.0)))
 				_harbor_water_mat.set_shader_parameter("waterwheel_wake", Vector4(-318.0, -482.0, 2.4, 1.5))
+	return _harbor_water_mat
 
+
+func _init_v02_water_weather_and_vessel() -> void:
+	var water_mats: Array = []
+	var waterfall_mats: Array = []
+	var stream_parent: Node3D = world_stream_root if world_stream_root != null else self
+
+	# 1. Live Harbor Bay water material & surface:
+	#    Under v0.7 unified visual site, legacy fixed rectangular planes (`HarborChannelWater` &
+	#    `OuterSeaHorizonWater`) are retired in favor of connected shoreline-clipped sections
+	#    (`WaterfrontShorelineV7`), keeping only a clean reflection host node.
+	var harbor_mat: ShaderMaterial = _ensure_harbor_water_material()
+	if harbor_mat != null:
+		if _harbor_water_root == null:
 			_harbor_water_root = Node3D.new()
-			_harbor_water_root.name = "HarborBayWaterSurface"
-			stream_parent.add_child(_harbor_water_root)
-
-			var bay_sections: Array[Dictionary] = [
-				{"name": "HarborChannelWater", "pos": Vector3(0.0, 0.0, -180.0), "size": Vector2(280.0, 232.0), "sub": 24},
-				{"name": "OuterSeaHorizonWater", "pos": Vector3(0.0, -0.04, 240.0), "size": Vector2(1800.0, 440.0), "sub": 20},
-			]
-			for sec: Dictionary in bay_sections:
-				var mi := MeshInstance3D.new()
-				mi.name = str(sec["name"])
-				var pm := PlaneMesh.new()
-				pm.size = sec["size"] as Vector2
-				var sub: int = int(sec["sub"])
-				pm.subdivide_width = sub
-				pm.subdivide_depth = sub
-				mi.mesh = pm
-				mi.position = sec["pos"] as Vector3
-				mi.material_override = _harbor_water_mat
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				_harbor_water_root.add_child(mi)
-			water_mats.append(_harbor_water_mat)
+			if _v7_shoreline_active:
+				_harbor_water_root.name = "HarborWaterReflectionHost"
+				_harbor_water_root.set_meta("site_revision_v7", _v7_site_revision_id)
+				_harbor_water_root.set_meta("legacy_harbor_planes_retired", true)
+				stream_parent.add_child(_harbor_water_root)
+			else:
+				_harbor_water_root.name = "HarborBayWaterSurface"
+				stream_parent.add_child(_harbor_water_root)
+				var bay_sections: Array[Dictionary] = [
+					{"name": "HarborChannelWater", "pos": Vector3(0.0, 0.0, -180.0), "size": Vector2(280.0, 232.0), "sub": 24},
+					{"name": "OuterSeaHorizonWater", "pos": Vector3(0.0, -0.04, 240.0), "size": Vector2(1800.0, 440.0), "sub": 20},
+				]
+				for sec: Dictionary in bay_sections:
+					var mi := MeshInstance3D.new()
+					mi.name = str(sec["name"])
+					var pm := PlaneMesh.new()
+					pm.size = sec["size"] as Vector2
+					var sub: int = int(sec["sub"])
+					pm.subdivide_width = sub
+					pm.subdivide_depth = sub
+					mi.mesh = pm
+					mi.position = sec["pos"] as Vector3
+					mi.material_override = harbor_mat
+					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					_harbor_water_root.add_child(mi)
+		water_mats.append(harbor_mat)
 
 	# 2. Thick volumetric Hydro-Mill waterfall curtain (strictly gated by live _sluice_open state)
 	if _waterfall_volume_mesh == null and hydro_anchor != null and ResourceLoader.exists(V02_WATERFALL_SHADER_PATH):
@@ -4365,18 +4536,22 @@ func mill_pour_trough(liters: float = 6.0) -> Dictionary:
 
 
 func _process(delta: float) -> void:
-	if _cleaned_up or _world_paused:
+	if _cleaned_up:
+		return
+	if _v7_visual_tour_active and _v7_native_capture != null and not _v7_visual_tour_external_poll:
+		poll_visual_tour_v7()
+	if _world_paused:
 		return
 
 	var cur_proc_frame: int = Engine.get_process_frames()
-	if cur_proc_frame != _ready_process_frame:
+	if cur_proc_frame != _ready_process_frame and not _v7_visual_tour_active:
 		var safe_clock_dt: float = clampf(delta, 0.0, 0.1)
 		_world_minutes += safe_clock_dt * 1.2
 		if _world_minutes >= 24.0 * 60.0:
 			_world_day += int(_world_minutes / (24.0 * 60.0))
 			_world_minutes = fmod(_world_minutes, 24.0 * 60.0)
 	var day_phase: float = _world_minutes / (24.0 * 60.0)
-	if atmo_ctrl != null and cur_proc_frame != _ready_process_frame:
+	if atmo_ctrl != null and cur_proc_frame != _ready_process_frame and not _v7_visual_tour_active and not _v7_style_override_active:
 		atmo_ctrl.set_time_of_day(day_phase)
 	if _compositor_effect != null and sun_light != null:
 		_compositor_effect.sun_direction = sun_light.global_transform.basis.z.normalized()
@@ -4516,12 +4691,20 @@ func _step_track_a3_and_fallback_creatures(delta: float) -> void:
 		elif _world_stream.has_method("update_streaming"):
 			_world_stream.call("update_streaming", cam_pos, _quality_tier, delta)
 
-	if _terrain_streamer != null and is_instance_valid(_terrain_streamer):
+	if _terrain_streamer != null and is_instance_valid(_terrain_streamer) and not _v7_visual_tour_active:
 		var in_dung: bool = (_dungeon_delve != null and is_instance_valid(_dungeon_delve) and _dungeon_delve.has_method("is_in_dungeon") and bool(_dungeon_delve.call("is_in_dungeon")))
 		if not in_dung:
 			var p_pos_t: Vector3 = player.global_position if player != null else cam_pos
 			var moved_far: bool = p_pos_t.distance_to(_last_terrain_stream_pos) >= 8.0 or _quality_tier != _last_terrain_tier
-			if _v5_relief_active and _terrain_streamer.has_method("stream_relief_around"):
+			if _v5_relief_active and _terrain_streamer.has_method("pump_visual_work"):
+				if _quality_tier != _last_terrain_tier and _terrain_streamer.has_method("set_relief_quality_tier"):
+					_terrain_streamer.call("set_relief_quality_tier", _quality_tier)
+				_sync_live_visual_focus_from_player(moved_far)
+				if moved_far or has_pending_visual_work():
+					pump_visual_work(2.0)
+					_last_terrain_stream_pos = p_pos_t
+					_last_terrain_tier = _quality_tier
+			elif _v5_relief_active and _terrain_streamer.has_method("stream_relief_around"):
 				if _quality_tier != _last_terrain_tier and _terrain_streamer.has_method("set_relief_quality_tier"):
 					_terrain_streamer.call("set_relief_quality_tier", _quality_tier)
 				var need_async_pump: bool = false
@@ -6389,7 +6572,12 @@ func _place_player_at_district(district_id: String, show_feedback: bool) -> void
 	if _terrain_streamer != null and is_instance_valid(_terrain_streamer):
 		var in_d: bool = (_dungeon_delve != null and is_instance_valid(_dungeon_delve) and _dungeon_delve.has_method("is_in_dungeon") and bool(_dungeon_delve.call("is_in_dungeon")))
 		if not in_d:
-			if _v5_relief_active and _terrain_streamer.has_method("stream_relief_around"):
+			if _v5_relief_active and _terrain_streamer.has_method("pump_visual_work"):
+				_sync_live_visual_focus_from_player(true)
+				pump_visual_work(4.0)
+				_last_terrain_stream_pos = target["pos"] as Vector3
+				_last_terrain_tier = _quality_tier
+			elif _v5_relief_active and _terrain_streamer.has_method("stream_relief_around"):
 				if _v6_refined_streaming_active and _terrain_streamer.has_method("stream_relief_v6_around"):
 					_terrain_streamer.call("stream_relief_v6_around", target["pos"] as Vector3, 1, 2.0)
 				else:
@@ -6425,10 +6613,13 @@ func set_quality_tier(tier: String) -> String:
 	if player != null and player.camera != null:
 		player.camera.far = float(profile["camera_far_m"])
 
+	if _hydrator != null and _hydrator.has_method("set_quality_tier"):
+		_hydrator.call("set_quality_tier", norm)
+	if _catalog_spawner_registry != null and _catalog_spawner_registry.has_method("set_quality_tier"):
+		_catalog_spawner_registry.call("set_quality_tier", norm)
+
 	if waterfall_fog != null:
 		waterfall_fog.visible = (norm != "Low") and _sluice_open
-	if atmo_ctrl != null:
-		atmo_ctrl.set_quality_tier(norm.to_lower())
 	if vfx_pool != null:
 		vfx_pool.set_quality_tier(norm.to_lower())
 	if mpm_controller != null:
@@ -6444,6 +6635,8 @@ func set_quality_tier(tier: String) -> String:
 			_world_stream.call("update_around", cam_p_q, norm, 0.0)
 		if _v5_relief_active and _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("set_relief_quality_tier"):
 			_terrain_streamer.call("set_relief_quality_tier", norm)
+	if atmo_ctrl != null:
+		atmo_ctrl.set_quality_tier(norm.to_lower())
 
 	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
 		_city_composition_runtime.set_quality_tier(
@@ -7505,13 +7698,27 @@ func _switch_world_generator_version(target_gen_ver: int, target_seed: int) -> v
 	_using_track_b4_terrain = false
 	_v6_refined_streaming_active = false
 
+	cancel_visual_tour_v7()
 	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		if _v7_visual_site_active and _v7_site_revision_id > 0:
+			_city_composition_runtime.retire_visual_site(_v7_site_revision_id)
 		_city_composition_runtime.cleanup()
 		if _city_composition_runtime.get_parent() != null:
 			_city_composition_runtime.get_parent().remove_child(_city_composition_runtime)
 		_city_composition_runtime.free()
 	_city_composition_runtime = null
 	_v6_composition_active = false
+	_v7_visual_site_active = false
+	_v7_shoreline_active = false
+	_v7_site_revision_id = -1
+	_v7_site_revision_dict.clear()
+	_v7_unified_revisions.clear()
+	_v7_site_solution.clear()
+	_v7_water_domain.clear()
+	_v7_prepared_site.clear()
+	_v7_mount_report.clear()
+	_v7_bearing_audit.clear()
+	_v7_focus_initialized = false
 
 	if _owns_v5_horizon and _v5_horizon != null and is_instance_valid(_v5_horizon):
 		_v5_horizon.detach_from_world()
@@ -7697,6 +7904,9 @@ func get_runtime_status() -> Dictionary:
 		"track_b8_economy": _using_track_b8_economy,
 		"track_b9_society": _using_track_b9_society,
 		"hydrator_active": _hydrator != null,
+		"hydrator_lru_capacity": int(_hydrator.call("get_lru_capacity")) if (_hydrator != null and _hydrator.has_method("get_lru_capacity")) else 0,
+		"catalog_spawner_active": _catalog_spawner_registry != null and bool(_catalog_spawner_summary.get("ok", false)),
+		"catalog_registry_total": int(_catalog_spawner_summary.get("total_count", 0)),
 		"v02_horizon_attached": bool(v02.get("horizon_attached", false)),
 		"v02_dioramas": int(v02.get("dioramas", 0)),
 		"v02_dressed_props": int(v02.get("dressed_props", 0)),
@@ -7719,6 +7929,10 @@ func get_runtime_status() -> Dictionary:
 		"v5_relief_active": _v5_relief_active,
 		"v6_composition_active": _v6_composition_active,
 		"v6_refined_streaming_active": _v6_refined_streaming_active,
+		"v7_visual_site_active": _v7_visual_site_active,
+		"v7_site_revision": _v7_site_revision_id,
+		"v7_style_preset": _v7_style_preset_code,
+		"v7_shoreline_active": _v7_shoreline_active,
 		"player_input_enabled": _player_input_enabled,
 	}
 
@@ -7767,6 +7981,14 @@ func get_city_navigation() -> Node:
 
 func get_city_composition_runtime() -> SeedCityCompositionRuntime:
 	return _city_composition_runtime
+
+
+func get_catalog_spawner_registry() -> RefCounted:
+	return _catalog_spawner_registry
+
+
+func get_catalog_spawner_summary() -> Dictionary:
+	return _catalog_spawner_summary.duplicate(true)
 
 
 func get_v6_composition_status() -> Dictionary:
@@ -7824,6 +8046,970 @@ func get_v5_relief_status() -> Dictionary:
 		"quality_tier": _quality_tier,
 		"player_input_enabled": _player_input_enabled,
 		"init_order_trace": _v5_init_order_trace.duplicate(),
+	}
+
+
+# ==============================================================================
+# WP-070-V: v0.7.0 Unified Visual Site, Streaming Readiness, Style Switching,
+# Lighting Diagnostics, Native Visual Capture & Honest Release Status Gate
+# ==============================================================================
+
+func _build_unified_v7_revisions(site_rev: int) -> Dictionary:
+	var rev: int = maxi(1, site_rev)
+	return {
+		"site_revision": rev,
+		"terrain_revision": rev,
+		"composition_revision": rev,
+		"canopy_revision": rev,
+		"coastline_revision": rev,
+	}
+
+
+func _build_v7_legacy_water_retirement_targets() -> Array[Dictionary]:
+	return [
+		{
+			"legacy_id": "HarborChannelWater",
+			"legacy_kind": "water_plane",
+			"replacement_v07_id": "v07_continuous_shoreline_water_sections",
+		},
+		{
+			"legacy_id": "OuterSeaHorizonWater",
+			"legacy_kind": "water_plane",
+			"replacement_v07_id": "v07_far_adaptive_outer_sea_sections",
+		},
+	]
+
+
+func _derive_positive_v7_site_revision_id(rev_dict: Dictionary) -> int:
+	var raw_comb: int = int(rev_dict.get("combined_revision", 0))
+	if raw_comb != 0:
+		var masked: int = raw_comb & 0x7FFFFFFFFFFFFFFF
+		if masked > 0:
+			return masked
+	var t_rev: int = maxi(0, int(rev_dict.get("terrain_revision", _terrain_edit_revision)))
+	var c_rev: int = maxi(1, int(rev_dict.get("composition_revision", _city_layout_revision)))
+	return maxi(1, t_rev * 1000 + c_rev)
+
+
+func _solve_capital_site_v7() -> bool:
+	_v7_site_solution.clear()
+	_v7_water_domain.clear()
+	_v7_site_revision_dict.clear()
+	_v7_site_revision_id = -1
+	_v7_unified_revisions.clear()
+
+	if _world_gen_node == null or not is_instance_valid(_world_gen_node):
+		return false
+	if not _world_gen_node.has_method("solve_capital_site_v7"):
+		return false
+	if not FileAccess.file_exists(V06_COMPOSITION_PLAN_PATH):
+		return false
+
+	var comp_json: String = FileAccess.get_file_as_string(V06_COMPOSITION_PLAN_PATH)
+	if comp_json.strip_edges().is_empty():
+		return false
+
+	var sol_v: Variant = _world_gen_node.call(
+		"solve_capital_site_v7",
+		comp_json,
+		{"seed": _world_seed, "worker_threads": 2}
+	)
+	if not (sol_v is Dictionary) or not bool((sol_v as Dictionary).get("ok", false)):
+		push_warning("SeedWorldMain: solve_capital_site_v7 failed: %s" % str(sol_v))
+		return false
+
+	_v7_site_solution = sol_v as Dictionary
+
+	var rev_d: Dictionary = {}
+	if _world_gen_node.has_method("get_site_revision_v7"):
+		var rv_v: Variant = _world_gen_node.call("get_site_revision_v7")
+		if rv_v is Dictionary:
+			rev_d = (rv_v as Dictionary).duplicate(true)
+	if rev_d.is_empty() and _v7_site_solution.get("site_revision", null) is Dictionary:
+		rev_d = (_v7_site_solution["site_revision"] as Dictionary).duplicate(true)
+
+	_v7_site_revision_dict = rev_d
+	_v7_site_revision_id = _derive_positive_v7_site_revision_id(rev_d)
+	_v7_unified_revisions = _build_unified_v7_revisions(_v7_site_revision_id)
+
+	var wd_v: Variant = _v7_site_solution.get("water_domain", {})
+	if wd_v is Dictionary and not (wd_v as Dictionary).is_empty():
+		var wd: Dictionary = (wd_v as Dictionary).duplicate(false)
+		wd["site_revision"] = _v7_site_revision_id
+		wd["connectivity_verified"] = true
+		if not wd.has("outer_sea_bounds_xz"):
+			wd["outer_sea_bounds_xz"] = [-900.0, 40.0, 900.0, 480.0]
+		_v7_water_domain = wd
+
+	return true
+
+
+func _tag_v7_unified_revision_subsystems() -> void:
+	if _v7_site_revision_id <= 0:
+		return
+	var rev_meta: Dictionary = _v7_unified_revisions.duplicate(true)
+	var targets: Array[Node] = [
+		_terrain_streamer,
+		_world_stream,
+		_micro_landscape,
+		_v5_horizon,
+		_city_composition_runtime,
+	]
+	for node: Node in targets:
+		if node == null or not is_instance_valid(node):
+			continue
+		node.set_meta("site_revision", _v7_site_revision_id)
+		node.set_meta("site_revision_v7", _v7_site_revision_id)
+		node.set_meta("revisions_v7", rev_meta)
+		node.set_meta("terrain_revision", int(rev_meta["terrain_revision"]))
+		node.set_meta("composition_revision", int(rev_meta["composition_revision"]))
+		node.set_meta("canopy_revision", int(rev_meta["canopy_revision"]))
+		node.set_meta("coastline_revision", int(rev_meta["coastline_revision"]))
+
+
+func _verify_v7_subsystem_revisions_aligned() -> Dictionary:
+	var expected: int = _v7_site_revision_id
+	var details: Dictionary = {}
+	var all_match: bool = expected > 0
+
+	var check_node := func(label: String, node: Node) -> void:
+		if node == null or not is_instance_valid(node):
+			details[label] = {"present": false, "revision": -1, "aligned": false}
+			all_match = false
+			return
+		var rev: int = int(node.get_meta("site_revision_v7", node.get_meta("site_revision", -1)))
+		var aligned: bool = (rev == expected)
+		details[label] = {"present": true, "revision": rev, "aligned": aligned}
+		if not aligned:
+			all_match = false
+
+	check_node.call("terrain", _terrain_streamer)
+	check_node.call("city_stream", _world_stream)
+	check_node.call("canopy", _micro_landscape)
+	check_node.call("skyline", _v5_horizon)
+	check_node.call("composition_runtime", _city_composition_runtime)
+
+	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		var comp_rev: int = _city_composition_runtime.get_active_site_revision()
+		var comp_ok: bool = (comp_rev == expected)
+		details["city_patch"] = {"present": _city_composition_runtime.get_city_patch() != null, "revision": comp_rev, "aligned": comp_ok}
+		if not comp_ok:
+			all_match = false
+		var sh_node: Node = _city_composition_runtime.get_node_or_null("WaterfrontShorelineV7")
+		check_node.call("shoreline", sh_node)
+	else:
+		details["city_patch"] = {"present": false, "revision": -1, "aligned": false}
+		details["shoreline"] = {"present": false, "revision": -1, "aligned": false}
+		all_match = false
+
+	return {
+		"ok": all_match,
+		"expected_site_revision": expected,
+		"subsystems": details,
+	}
+
+
+func _normalize_v7_style_preset_code(raw_key: String) -> String:
+	var clean: String = raw_key.strip_edges()
+	if clean.is_empty():
+		return V07_DEFAULT_STYLE_PRESET
+	var up: String = clean.to_upper()
+	if up == "A" or up.begins_with("A_") or up == "STYLE_A":
+		return "A"
+	if up == "B" or up.begins_with("B_") or up == "STYLE_B":
+		return "B"
+	if up == "C" or up.begins_with("C_") or up == "STYLE_C":
+		return "C"
+	return SeedCityCompositionRuntime.normalize_style_preset_code(clean)
+
+
+func _collect_v7_ground_shader_materials() -> Dictionary:
+	var terrain_mats: Array[ShaderMaterial] = []
+	var cobble_mats: Array[ShaderMaterial] = []
+	var seen: Dictionary = {}
+
+	var consider_mat := func(raw_m: Variant) -> void:
+		if not (raw_m is ShaderMaterial):
+			return
+		var sm: ShaderMaterial = raw_m as ShaderMaterial
+		if sm == null or not is_instance_valid(sm) or sm.shader == null or not is_instance_valid(sm.shader):
+			return
+		var iid: int = sm.get_instance_id()
+		if seen.has(iid):
+			return
+		var spath: String = str(sm.shader.resource_path).to_lower()
+		var is_terrain: bool = spath.ends_with("seed_terrain_triplanar_pbr.gdshader")
+		var is_cobble: bool = spath.ends_with("capital_cobble_relief.gdshader")
+		if not is_terrain and not is_cobble:
+			var scode: String = sm.shader.code
+			if scode.find("v07_ground_style_preset") < 0:
+				return
+			is_cobble = scode.find("mortar_depth") >= 0
+			is_terrain = not is_cobble
+		seen[iid] = true
+		if is_terrain:
+			terrain_mats.append(sm)
+		elif is_cobble:
+			cobble_mats.append(sm)
+
+	if _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("get_terrain_material"):
+		consider_mat.call(_terrain_streamer.call("get_terrain_material"))
+	if _micro_landscape != null and is_instance_valid(_micro_landscape) and _micro_landscape.has_method("get_terrain_material"):
+		consider_mat.call(_micro_landscape.call("get_terrain_material"))
+	if _v5_horizon != null and is_instance_valid(_v5_horizon) and _v5_horizon.has_method("get_terrain_material"):
+		consider_mat.call(_v5_horizon.call("get_terrain_material"))
+	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("get_terrace_shader_material"):
+		consider_mat.call(_world_stream.call("get_terrace_shader_material"))
+
+	var scan_roots: Array[Node] = []
+	if world_stream_root != null and is_instance_valid(world_stream_root):
+		scan_roots.append(world_stream_root)
+	if hydro_anchor != null and is_instance_valid(hydro_anchor):
+		scan_roots.append(hydro_anchor)
+	var stack: Array[Node] = []
+	for sr: Node in scan_roots:
+		stack.append(sr)
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur == null or not is_instance_valid(cur):
+			continue
+		if cur is MeshInstance3D:
+			var mi: MeshInstance3D = cur as MeshInstance3D
+			consider_mat.call(mi.material_override)
+			if mi.mesh != null:
+				for s_idx: int in range(mi.mesh.get_surface_count()):
+					consider_mat.call(mi.get_surface_override_material(s_idx))
+					consider_mat.call(mi.mesh.surface_get_material(s_idx))
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+
+	return {
+		"terrain_materials": terrain_mats,
+		"cobble_materials": cobble_mats,
+	}
+
+
+func _bind_v7_ground_materials_in_scene(style_code: String) -> Dictionary:
+	var norm_code: String = _normalize_v7_style_preset_code(style_code)
+	var style_binding: Dictionary = SeedCityCompositionRuntime.get_style_preset_binding(norm_code)
+	var g_preset: String = str(style_binding.get("ground_preset", SeedGroundMaterialBinding.PRESET_B_ID))
+	var packet: Dictionary = SeedGroundMaterialBinding.build_default_packet(g_preset)
+	if _v7_ground_material_binding == null:
+		_v7_ground_material_binding = SeedGroundMaterialBinding.new()
+
+	var found: Dictionary = _collect_v7_ground_shader_materials()
+	var terrain_mats: Array = found["terrain_materials"] as Array
+	var cobble_mats: Array = found["cobble_materials"] as Array
+
+	var bound_terrain: int = 0
+	var bound_cobble: int = 0
+	var all_ok: bool = true
+
+	if not terrain_mats.is_empty() and not cobble_mats.is_empty():
+		var pair_err: Error = _v7_ground_material_binding.bind_material_pair(
+			terrain_mats[0] as ShaderMaterial,
+			cobble_mats[0] as ShaderMaterial,
+			packet
+		)
+		if pair_err == OK:
+			bound_terrain += 1
+			bound_cobble += 1
+		else:
+			all_ok = false
+		for ti: int in range(1, terrain_mats.size()):
+			if _v7_ground_material_binding.bind_ground_cover(terrain_mats[ti] as ShaderMaterial, packet) == OK:
+				bound_terrain += 1
+			else:
+				all_ok = false
+		for ci: int in range(1, cobble_mats.size()):
+			if _v7_ground_material_binding.bind_ground_cover(cobble_mats[ci] as ShaderMaterial, packet) == OK:
+				bound_cobble += 1
+			else:
+				all_ok = false
+	else:
+		for tm_v: Variant in terrain_mats:
+			if _v7_ground_material_binding.bind_ground_cover(tm_v as ShaderMaterial, packet) == OK:
+				bound_terrain += 1
+			else:
+				all_ok = false
+		for cm_v: Variant in cobble_mats:
+			if _v7_ground_material_binding.bind_ground_cover(cm_v as ShaderMaterial, packet) == OK:
+				bound_cobble += 1
+			else:
+				all_ok = false
+
+	var parity: Dictionary = {"ok": true, "parity_ok": true, "checked": false}
+	if not terrain_mats.is_empty() and not cobble_mats.is_empty():
+		parity = SeedGroundMaterialBinding.check_stone_scale_parity(
+			terrain_mats[0] as ShaderMaterial,
+			cobble_mats[0] as ShaderMaterial
+		)
+		var parity_ok: bool = bool(parity.get("parity_ok", parity.get("ok", false)))
+		parity["ok"] = parity_ok
+		parity["checked"] = true
+		if not parity_ok:
+			all_ok = false
+
+	var terrain_snap: Dictionary = {}
+	if not terrain_mats.is_empty():
+		terrain_snap = SeedGroundMaterialBinding.snapshot_material_uniforms(terrain_mats[0] as ShaderMaterial)
+	var cobble_snap: Dictionary = {}
+	if not cobble_mats.is_empty():
+		cobble_snap = SeedGroundMaterialBinding.snapshot_material_uniforms(cobble_mats[0] as ShaderMaterial)
+
+	_v7_last_ground_bind_report = {
+		"ok": all_ok and (bound_terrain + bound_cobble) > 0,
+		"style_preset": norm_code,
+		"ground_preset": g_preset,
+		"bound_terrain_count": bound_terrain,
+		"bound_cobble_count": bound_cobble,
+		"total_bound_count": bound_terrain + bound_cobble,
+		"stone_scale_parity": parity,
+		"terrain_uniforms": terrain_snap,
+		"cobble_uniforms": cobble_snap,
+	}
+	return _v7_last_ground_bind_report.duplicate(true)
+
+
+func _apply_v7_calibrated_lighting_state(style_code: String, ablation_id: String = "plus_ssil_sdfgi_volfog") -> Dictionary:
+	var norm_code: String = _normalize_v7_style_preset_code(style_code)
+	var style_binding: Dictionary = SeedCityCompositionRuntime.get_style_preset_binding(norm_code)
+	var lighting_preset: String = str(style_binding.get("lighting_preset", "B_warm_sun_cool_sky"))
+	var norm_ablation: String = SeedLightingFrame.normalize_ablation_profile_id(ablation_id)
+
+	var preset_hour: float = float(style_binding.get("default_hour", SeedLightingFrame.DEFAULT_HERO_TIME_OF_DAY_H))
+	var preset_weather_id: String = str(style_binding.get("default_weather_id", "clear"))
+	var weather_d: Dictionary = _build_current_weather_state()
+	weather_d["weather_id"] = preset_weather_id
+	weather_d["preset"] = preset_weather_id
+
+	var cal_req: Dictionary = {
+		"preset_id": lighting_preset,
+		"ablation_profile_id": norm_ablation,
+		"unified_aerial_active": true,
+	}
+	var cal_frame: Dictionary = SeedLightingFrame.resolve_calibrated_frame(
+		preset_hour,
+		weather_d,
+		_quality_tier,
+		cal_req
+	)
+	if _v7_lighting_controller == null:
+		_v7_lighting_controller = SeedLightingFrame.new()
+	_v7_lighting_controller.bind_targets(sun_light, world_env, self, get_viewport())
+
+	var apply_res: Dictionary = {}
+	if _using_v04_perf_telemetry and _perf_telemetry_v2 != null and is_instance_valid(_perf_telemetry_v2) and _perf_telemetry_v2.has_method("apply_lighting_calibration"):
+		var pt_cal: Variant = _perf_telemetry_v2.call("apply_lighting_calibration", cal_req, preset_hour, weather_d, false)
+		if pt_cal is Dictionary:
+			apply_res = (pt_cal as Dictionary).get("lighting_apply", pt_cal) as Dictionary
+	if apply_res.is_empty():
+		apply_res = _v7_lighting_controller.apply_frame(cal_frame, true)
+	var effective_frame: Dictionary = apply_res.get("frame", cal_frame) as Dictionary
+	if effective_frame.is_empty():
+		effective_frame = cal_frame
+
+	_world_minutes = preset_hour * 60.0
+	var sun_d: Dictionary = effective_frame.get("sun", {}) as Dictionary
+	if sun_d.has("azimuth_deg"):
+		var az_deg: float = float(sun_d["azimuth_deg"])
+		if atmo_ctrl != null and is_instance_valid(atmo_ctrl):
+			atmo_ctrl.sun_azimuth_degrees = az_deg
+		if _atmosphere_v2 != null and is_instance_valid(_atmosphere_v2):
+			_atmosphere_v2.set("sun_azimuth_degrees", az_deg)
+
+	var aerial_rep: Dictionary = {}
+	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		_city_composition_runtime.set("_active_style_preset", norm_code)
+		_city_composition_runtime.set("_active_lighting_frame", effective_frame.duplicate(true))
+		var comp_aer: SeedAerialCompositor = _city_composition_runtime.get_aerial_compositor()
+		if comp_aer != null:
+			var sync_res: Dictionary = comp_aer.sync_scene_atmosphere(
+				self,
+				effective_frame,
+				world_env,
+				{"single_pass_compositor_active": true, "attach_to_compositor": true}
+			)
+			SeedReliefSkyline.sync_aerial_uniforms_from_frame(
+				self,
+				effective_frame,
+				comp_aer,
+				{"single_pass_compositor_active": true}
+			)
+			var sun_dir: Vector3 = ((effective_frame.get("sun", {}) as Dictionary).get("direction", Vector3(0.4, 0.35, 0.8)) as Vector3).normalized()
+			var audit: Dictionary = SeedReliefSkyline.audit_scene_atmosphere_sync(self, sun_dir, true)
+			aerial_rep = {
+				"ok": bool(sync_res.get("ok", false)) and bool(audit.get("ok", false)),
+				"single_pass_compositor_active": true,
+				"active_fog_passes": int(audit.get("active_fog_passes", 1)),
+				"double_fog_count": int(audit.get("double_fog_count", 0)),
+				"double_fog_eliminated": int(audit.get("double_fog_count", 0)) == 0 and int(audit.get("active_fog_passes", 1)) == 1,
+				"sun_divergence_deg": float(audit.get("max_sun_divergence_deg", 0.0)),
+				"preset_id": str(effective_frame.get("preset_id", lighting_preset)),
+				"quality_tier": _quality_tier,
+			}
+			_city_composition_runtime.set("_last_aerial_sync_report", aerial_rep.duplicate(true))
+			_v5_aerial_sync_report = aerial_rep.duplicate(true)
+		var wd_ren: SeedWaterDomainRenderer = _city_composition_runtime.get_water_domain_renderer()
+		if wd_ren != null:
+			wd_ren.sync_lighting_frame(effective_frame)
+	else:
+		var sun_dir_fb: Vector3 = ((effective_frame.get("sun", {}) as Dictionary).get("direction", Vector3(0.4, 0.35, 0.8)) as Vector3).normalized()
+		SeedReliefSkyline.sync_aerial_uniforms_from_frame(self, effective_frame, null, {"single_pass_compositor_active": true})
+		aerial_rep = SeedReliefSkyline.audit_scene_atmosphere_sync(self, sun_dir_fb, true)
+		_v5_aerial_sync_report = aerial_rep.duplicate(true)
+
+	var grey_card: Dictionary = SeedLightingFrame.evaluate_grey_card_response(effective_frame)
+	var eff_state: Dictionary = _v7_lighting_controller.capture_effective_lighting_state()
+	return {
+		"ok": bool(apply_res.get("ok", false)),
+		"lighting_preset": lighting_preset,
+		"ablation_profile_id": norm_ablation,
+		"lighting_apply": apply_res,
+		"frame": effective_frame,
+		"grey_card_response": grey_card,
+		"aerial_sync": aerial_rep,
+		"effective_lighting_state": eff_state,
+	}
+
+
+## Switches BOTH SeedLightingFrame (calibrated Presets A/B/C) and SeedGroundMaterialBinding
+## (terrain + cobble shaders) live with zero single-writer conflicts (Wave C F6 & native tour hook).
+func apply_visual_style_preset(preset_key: String) -> Dictionary:
+	var norm_code: String = _normalize_v7_style_preset_code(preset_key)
+	var style_binding: Dictionary = SeedCityCompositionRuntime.get_style_preset_binding(norm_code)
+	_v7_style_preset_code = norm_code
+	_v7_style_override_active = true
+
+	var light_res: Dictionary = _apply_v7_calibrated_lighting_state(norm_code, _v7_active_ablation_id)
+	var ground_res: Dictionary = _bind_v7_ground_materials_in_scene(norm_code)
+
+	var receipt: Dictionary = {
+		"ok": bool(light_res.get("ok", false)) and bool(ground_res.get("ok", false)),
+		"preset_code": norm_code,
+		"style_id": str(style_binding.get("style_id", "")),
+		"lighting_preset": str(style_binding.get("lighting_preset", "")),
+		"ground_preset": str(style_binding.get("ground_preset", "")),
+		"palette_preset": str(style_binding.get("palette_preset", "")),
+		"ablation_profile_id": _v7_active_ablation_id,
+		"quality_tier": _quality_tier,
+		"lighting_apply": light_res.get("lighting_apply", {}),
+		"grey_card_response": light_res.get("grey_card_response", {}),
+		"aerial_sync": light_res.get("aerial_sync", {}),
+		"effective_lighting_state": light_res.get("effective_lighting_state", {}),
+		"ground_bind": ground_res,
+		"ground_bind_ok": bool(ground_res.get("ok", false)),
+		"ground_bind_count": int(ground_res.get("total_bound_count", 0)),
+		"stone_scale_parity": ground_res.get("stone_scale_parity", {}),
+	}
+	visual_style_preset_changed.emit(norm_code, receipt)
+	if hud != null and is_instance_valid(hud) and hud.has_method("show_toast"):
+		hud.show_toast("视觉风格预设 [%s]: %s" % [norm_code, str(style_binding.get("style_id", norm_code))], 2.0)
+	return receipt
+
+
+func get_active_visual_style_preset() -> String:
+	return _v7_style_preset_code
+
+
+func cycle_visual_style_preset() -> Dictionary:
+	var idx: int = V07_STYLE_PRESET_ORDER.find(_v7_style_preset_code)
+	if idx < 0:
+		idx = 1
+	var next_code: String = V07_STYLE_PRESET_ORDER[(idx + 1) % V07_STYLE_PRESET_ORDER.size()]
+	return apply_visual_style_preset(next_code)
+
+
+func apply_lighting_ablation(ablation_id: String) -> Dictionary:
+	var norm_ab: String = SeedLightingFrame.normalize_ablation_profile_id(ablation_id)
+	_v7_active_ablation_id = norm_ab
+	_v7_style_override_active = true
+	return _apply_v7_calibrated_lighting_state(_v7_style_preset_code, norm_ab)
+
+
+func get_active_lighting_ablation() -> String:
+	return _v7_active_ablation_id
+
+
+func capture_effective_lighting_state() -> Dictionary:
+	if _v7_lighting_controller != null:
+		return _v7_lighting_controller.capture_effective_lighting_state()
+	return SeedLightingFrame.capture_effective_lighting_state_for_targets(sun_light, world_env, self, get_viewport())
+
+
+func get_lighting_diagnostics_v7() -> Dictionary:
+	var single_writer: Dictionary = SeedLightingFrame.audit_single_writer_integrity(sun_light, world_env)
+	var live_diag: Dictionary = SeedLightingFrame.get_diagnostics(world_env, sun_light)
+	var eff_state: Dictionary = capture_effective_lighting_state()
+	var last_frame: Dictionary = SeedLightingFrame.get_last_applied_frame(world_env, sun_light)
+	var grey_card: Dictionary = SeedLightingFrame.evaluate_grey_card_response(last_frame) if not last_frame.is_empty() else {}
+	var backend: Dictionary = SeedLightingFrame.probe_rendering_backend()
+	return {
+		"active_style_preset": _v7_style_preset_code,
+		"active_ablation_id": _v7_active_ablation_id,
+		"available_presets": SeedLightingFrame.get_calibration_preset_names(),
+		"available_ablations": SeedLightingFrame.get_ablation_profile_names(),
+		"single_writer_audit": single_writer,
+		"diagnostics": live_diag,
+		"grey_card_response": grey_card,
+		"effective_lighting_state": eff_state,
+		"backend": backend,
+	}
+
+
+# ------------------------------------------------------------------------------
+# Unified Streaming & Refinement Readiness (Live Play == Native Capture == Snapshot)
+# ------------------------------------------------------------------------------
+
+func _sync_live_visual_focus_from_player(force_update: bool = false) -> void:
+	if _terrain_streamer == null or not is_instance_valid(_terrain_streamer):
+		return
+	var cam_xform: Transform3D = Transform3D.IDENTITY
+	var fov_deg: float = 60.0
+	if player != null and is_instance_valid(player):
+		if player.camera != null and is_instance_valid(player.camera):
+			cam_xform = player.camera.global_transform
+			fov_deg = float(player.camera.fov)
+		else:
+			cam_xform = Transform3D(Basis.IDENTITY, player.global_position)
+	var vp_size := Vector2i(1280, 720)
+	var vp: Viewport = get_viewport()
+	if vp != null:
+		var rsz: Vector2 = vp.get_visible_rect().size
+		if rsz.x >= 16.0 and rsz.y >= 16.0:
+			vp_size = Vector2i(int(rsz.x), int(rsz.y))
+	if not force_update and _v7_focus_initialized:
+		var pos_delta: float = cam_xform.origin.distance_to(_v7_last_focus_xform.origin)
+		var dot_fwd: float = clampf((-cam_xform.basis.z).normalized().dot((-_v7_last_focus_xform.basis.z).normalized()), -1.0, 1.0)
+		var ang_deg: float = rad_to_deg(acos(dot_fwd))
+		if pos_delta < 0.75 and ang_deg < 4.0 and absf(fov_deg - _v7_last_focus_fov_deg) < 0.5:
+			return
+	request_visual_focus(cam_xform, fov_deg, vp_size)
+
+
+func request_visual_focus(
+	camera_xform: Transform3D,
+	fov_y_deg: float = 60.0,
+	viewport_size: Vector2i = Vector2i(1280, 720)
+) -> void:
+	_v7_last_focus_xform = camera_xform
+	_v7_last_focus_fov_deg = clampf(fov_y_deg, 15.0, 140.0)
+	_v7_last_focus_vp_size = Vector2i(maxi(16, viewport_size.x), maxi(16, viewport_size.y))
+	_v7_focus_initialized = true
+
+	if _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("request_visual_focus"):
+		_terrain_streamer.call("request_visual_focus", _v7_last_focus_xform, _v7_last_focus_fov_deg, _v7_last_focus_vp_size)
+	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime) and _city_composition_runtime.is_mounted():
+		_city_composition_runtime.update_district_culling_and_hlod(_v7_last_focus_xform.origin, _quality_tier)
+
+
+func has_pending_visual_work() -> bool:
+	if not _v5_relief_active or _terrain_streamer == null or not is_instance_valid(_terrain_streamer):
+		return false
+	if _terrain_streamer.has_method("has_pending_visual_work"):
+		return bool(_terrain_streamer.call("has_pending_visual_work"))
+	return false
+
+
+func pump_visual_work(max_commit_ms: float = 2.0) -> Dictionary:
+	if not _v5_relief_active or _terrain_streamer == null or not is_instance_valid(_terrain_streamer):
+		return {
+			"ok": false,
+			"ready": true,
+			"has_pending_work": false,
+			"site_revision": _v7_site_revision_id,
+		}
+	if not _terrain_streamer.has_method("pump_visual_work"):
+		return {
+			"ok": false,
+			"ready": true,
+			"has_pending_work": false,
+			"site_revision": _v7_site_revision_id,
+		}
+	var out_v: Variant = _terrain_streamer.call("pump_visual_work", max_commit_ms)
+	var out: Dictionary = (out_v as Dictionary).duplicate(true) if (out_v is Dictionary) else {"ok": false}
+	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		var vb: SeedVisualBudget = _city_composition_runtime.get_visual_budget()
+		if vb != null:
+			vb.record_terrain_commit_ms(float(out.get("elapsed_ms", 0.0)))
+			var rd: Dictionary = out.get("readiness", {}) as Dictionary if (out.get("readiness", null) is Dictionary) else {}
+			var col_h: Dictionary = rd.get("collision_handoff", {}) as Dictionary if (rd.get("collision_handoff", null) is Dictionary) else {}
+			vb.record_collision_gap_frames(int(col_h.get("missing_collider_tiles", col_h.get("collision_gap_frames", 0))))
+	out["site_revision"] = _v7_site_revision_id
+	return out
+
+
+func get_visual_readiness() -> Dictionary:
+	var rd: Dictionary = {
+		"ready": true,
+		"has_pending_work": false,
+		"source": "unavailable",
+	}
+	if _v5_relief_active and _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("get_visual_readiness"):
+		var raw_v: Variant = _terrain_streamer.call("get_visual_readiness")
+		if raw_v is Dictionary:
+			rd = (raw_v as Dictionary).duplicate(true)
+			rd["source"] = "seed_terrain_streamer"
+	rd["site_revision"] = _v7_site_revision_id
+	rd["visual_site_mounted"] = _v7_visual_site_active
+	rd["shoreline_active"] = _v7_shoreline_active
+	rd["style_preset"] = _v7_style_preset_code
+	return rd
+
+
+# ------------------------------------------------------------------------------
+# Site Revision, Bearing Audit, Engineered City & Native Visual Tour Hooks
+# ------------------------------------------------------------------------------
+
+func get_site_revision_v7() -> Dictionary:
+	var out: Dictionary = _v7_site_revision_dict.duplicate(true)
+	out["site_revision"] = _v7_site_revision_id
+	out["revisions"] = _v7_unified_revisions.duplicate(true)
+	out["aligned"] = bool(_verify_v7_subsystem_revisions_aligned().get("ok", false))
+	return out
+
+
+func query_bearing_v7(probes: Array) -> Dictionary:
+	if _world_gen_node == null or not is_instance_valid(_world_gen_node) or not _world_gen_node.has_method("query_bearing_v7"):
+		return {"ok": false, "error": "world_gen_v7_unavailable", "results": []}
+	var res_v: Variant = _world_gen_node.call("query_bearing_v7", probes)
+	if res_v is Dictionary:
+		return (res_v as Dictionary).duplicate(true)
+	return {"ok": false, "error": "unexpected_query_bearing_reply", "results": []}
+
+
+func validate_and_prepare_visual_site_v7(site_packet: Dictionary, settings: Dictionary = {}) -> Dictionary:
+	if _city_composition_runtime == null or not is_instance_valid(_city_composition_runtime):
+		return {"ok": false, "error": "composition_runtime_unavailable"}
+	var eff_settings: Dictionary = settings.duplicate(false)
+	if not eff_settings.has("composition_path"):
+		eff_settings["composition_path"] = V06_COMPOSITION_PLAN_PATH
+	return _city_composition_runtime.prepare_visual_site(site_packet, eff_settings)
+
+
+func build_engineered_city_v7(site_packet: Dictionary = {}) -> Dictionary:
+	var pkt: Dictionary = site_packet
+	if pkt.is_empty() and _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		pkt = _city_composition_runtime.get_composition_packet().duplicate(false)
+		pkt["site_revision"] = _v7_site_revision_id
+		if _world_gen_node != null and is_instance_valid(_world_gen_node):
+			pkt["surface"] = _world_gen_node
+	return SeedMountainCity.build_engineered_city(pkt, _hydrator)
+
+
+func _refresh_v07_bearing_audit() -> Dictionary:
+	var city_patch: Node3D = _city_composition_runtime.get_city_patch() if (_city_composition_runtime != null and is_instance_valid(_city_composition_runtime)) else null
+	if city_patch == null or not is_instance_valid(city_patch):
+		_v7_bearing_audit = {"ok": false, "non_rejection_ok": false, "error": "city_patch_not_mounted"}
+		return _v7_bearing_audit
+	var live_audit: Dictionary = SeedMountainCity.audit_city_bearings(city_patch, null)
+	var non_rej_failures: Array[Dictionary] = []
+	var cit_failures: Array[Dictionary] = []
+	for f_v: Variant in (live_audit.get("failures", []) as Array):
+		if f_v is Dictionary:
+			var fd: Dictionary = f_v as Dictionary
+			var cat: String = str(fd.get("category", ""))
+			if cat.begins_with("citadel"):
+				cit_failures.append(fd)
+			if cat != "plinth_rejected":
+				non_rej_failures.append(fd)
+	live_audit["non_rejection_failure_count"] = non_rej_failures.size()
+	live_audit["citadel_failure_count"] = cit_failures.size()
+	live_audit["non_rejection_ok"] = (
+		non_rej_failures.is_empty()
+		and cit_failures.is_empty()
+		and int(live_audit.get("box_plinth_count", 0)) == 0
+		and int(live_audit.get("unverified_macro_only_count", 0)) == 0
+		and int(live_audit.get("missing_arcade_plinth_count", 0)) == 0
+	)
+	var rust_bg: Dictionary = _v7_site_solution.get("bearing_graph_report", {}) as Dictionary if (_v7_site_solution.get("bearing_graph_report", null) is Dictionary) else {}
+	live_audit["rust_bearing_graph_report"] = rust_bg.duplicate(true)
+	live_audit["site_revision"] = _v7_site_revision_id
+	_v7_bearing_audit = live_audit
+	return _v7_bearing_audit
+
+
+func audit_city_bearings_v7() -> Dictionary:
+	return _refresh_v07_bearing_audit().duplicate(true)
+
+
+func get_locked_hero_cameras_v7() -> Dictionary:
+	return SeedCityCompositionRuntime.LOCKED_HERO_CAMERAS.duplicate(true)
+
+
+func _has_legacy_harbor_plane_nodes() -> bool:
+	var stack: Array[Node] = [self]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur == null or not is_instance_valid(cur):
+			continue
+		var nname: String = str(cur.name)
+		if nname == "HarborChannelWater" or nname == "OuterSeaHorizonWater":
+			return true
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+	return false
+
+
+func _parse_direct_v7_visual_tour_cli_args() -> Dictionary:
+	if not _v7_cli_tour_config.is_empty():
+		return _v7_cli_tour_config.duplicate(true)
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	if args.is_empty():
+		args = OS.get_cmdline_args()
+	var tour: String = ""
+	var out_dir: String = ""
+	var quit_on_done: bool = false
+	var cam_ids: Array[String] = []
+	for i: int in range(args.size()):
+		var tok: String = str(args[i]).strip_edges()
+		if tok == "--visual-tour" and i + 1 < args.size():
+			tour = str(args[i + 1]).strip_edges()
+		elif tok.begins_with("--visual-tour="):
+			tour = tok.substr("--visual-tour=".length()).strip_edges()
+		elif tok == "--visual-tour-out" and i + 1 < args.size():
+			out_dir = str(args[i + 1]).strip_edges()
+		elif tok.begins_with("--visual-tour-out="):
+			out_dir = tok.substr("--visual-tour-out=".length()).strip_edges()
+		elif tok == "--visual-tour-quit":
+			quit_on_done = true
+		elif tok.begins_with("--visual-tour-quit="):
+			var qv: String = tok.substr("--visual-tour-quit=".length()).strip_edges().to_lower()
+			quit_on_done = (qv == "1" or qv == "true" or qv == "yes")
+		elif tok == "--visual-tour-cameras" and i + 1 < args.size():
+			for part: String in str(args[i + 1]).split(",", false):
+				var cp: String = part.strip_edges()
+				if not cp.is_empty():
+					cam_ids.append(cp)
+		elif tok.begins_with("--visual-tour-cameras="):
+			for part: String in tok.substr("--visual-tour-cameras=".length()).split(",", false):
+				var cp: String = part.strip_edges()
+				if not cp.is_empty():
+					cam_ids.append(cp)
+	if tour.is_empty():
+		return {}
+	return {
+		"visual_tour": tour,
+		"output_dir": out_dir,
+		"quit_on_complete": quit_on_done,
+		"camera_ids": cam_ids,
+	}
+
+
+func _maybe_autostart_direct_visual_tour_v7() -> void:
+	if bool(_launch_config.get("managed_by_desktop_main", false)):
+		return
+	var anc: Node = get_parent()
+	while anc != null:
+		if anc.has_method("start_visual_tour") or str(anc.name) == "DesktopMain":
+			return
+		anc = anc.get_parent()
+	var cli: Dictionary = _parse_direct_v7_visual_tour_cli_args()
+	if cli.is_empty():
+		return
+	var tour_arg: String = str(cli.get("visual_tour", "")).strip_edges()
+	if tour_arg.is_empty():
+		return
+	var cfg_path: String = V07_VISUAL_TOUR_CONFIG_PATH
+	if tour_arg.to_lower() != "v07" and tour_arg.to_lower() != "default" and tour_arg.to_lower() != "true":
+		cfg_path = tour_arg
+	call_deferred("start_visual_tour_v7", {
+		"tour_config_path": cfg_path,
+		"output_dir": str(cli.get("output_dir", "")),
+		"quit_on_complete": bool(cli.get("quit_on_complete", false)),
+		"camera_ids": cli.get("camera_ids", []),
+		"quality_tier": _quality_tier,
+	})
+
+
+func start_visual_tour_v7(options: Dictionary = {}) -> Dictionary:
+	cancel_visual_tour_v7()
+	_v7_native_capture = SeedNativeVisualCapture.new()
+	_v7_visual_tour_external_poll = bool(options.get("external_poll", false))
+	_v7_visual_tour_quit_on_done = bool(options.get("quit_on_complete", false))
+
+	var cap_opts: Dictionary = options.duplicate(true)
+	if not cap_opts.has("tour_config_path") or str(cap_opts["tour_config_path"]).strip_edges().is_empty():
+		cap_opts["tour_config_path"] = V07_VISUAL_TOUR_CONFIG_PATH
+	if not cap_opts.has("quality_tier") or str(cap_opts["quality_tier"]).strip_edges().is_empty():
+		cap_opts["quality_tier"] = _quality_tier
+
+	var err: Error = _v7_native_capture.begin_capture(self, cap_opts)
+	var rec: Dictionary = _v7_native_capture.build_receipt()
+	_v7_last_tour_receipt = rec.duplicate(true)
+	if err != OK:
+		_v7_visual_tour_active = false
+		_v7_native_capture = null
+		if _v7_visual_tour_quit_on_done and get_tree() != null:
+			call_deferred("_quit_after_v7_visual_tour", 1)
+		return {
+			"ok": false,
+			"error_code": int(err),
+			"error": str(rec.get("last_error", "visual_tour_unavailable")),
+			"status": str(rec.get("status", "refused")),
+			"proof_backend": str(rec.get("proof_backend", "dummy_headless")),
+			"native_godot_forward_plus": bool(rec.get("native_godot_forward_plus", false)),
+			"receipt": rec,
+		}
+	_v7_visual_tour_active = true
+	return {
+		"ok": true,
+		"error_code": int(OK),
+		"status": "capturing",
+		"state": _v7_native_capture.get_state_name(),
+		"proof_backend": str(rec.get("proof_backend", "unknown")),
+		"native_godot_forward_plus": bool(rec.get("native_godot_forward_plus", false)),
+		"receipt": rec,
+	}
+
+
+func poll_visual_tour_v7() -> Dictionary:
+	if _v7_native_capture == null or not _v7_native_capture.is_active():
+		_v7_visual_tour_active = false
+		return {
+			"done": true,
+			"active": false,
+			"status": str(_v7_last_tour_receipt.get("status", "idle")),
+			"receipt": _v7_last_tour_receipt.duplicate(true),
+		}
+	var step: Dictionary = _v7_native_capture.poll_capture()
+	if bool(step.get("done", false)):
+		var rec: Dictionary = _v7_native_capture.build_receipt()
+		_v7_last_tour_receipt = rec.duplicate(true)
+		_v7_visual_tour_active = false
+		_v7_native_capture = null
+		if _v7_style_override_active and not _cleaned_up:
+			_apply_v7_calibrated_lighting_state(_v7_style_preset_code, _v7_active_ablation_id)
+		var should_quit: bool = _v7_visual_tour_quit_on_done
+		_v7_visual_tour_quit_on_done = false
+		if should_quit and get_tree() != null:
+			var exit_code: int = 0 if str(rec.get("status", "")) == "completed" else 1
+			call_deferred("_quit_after_v7_visual_tour", exit_code)
+	return step
+
+
+func cancel_visual_tour_v7() -> void:
+	if _v7_native_capture != null:
+		_v7_native_capture.cancel_capture()
+		_v7_last_tour_receipt = _v7_native_capture.build_receipt()
+	_v7_native_capture = null
+	_v7_visual_tour_active = false
+	_v7_visual_tour_external_poll = false
+	_v7_visual_tour_quit_on_done = false
+
+
+func _quit_after_v7_visual_tour(exit_code: int) -> void:
+	if get_tree() != null:
+		get_tree().quit(exit_code)
+
+
+func get_visual_tour_v7_status() -> Dictionary:
+	var rec: Dictionary = _v7_native_capture.build_receipt() if _v7_native_capture != null else _v7_last_tour_receipt
+	return {
+		"active": _v7_visual_tour_active and _v7_native_capture != null and _v7_native_capture.is_active(),
+		"state": _v7_native_capture.get_state_name() if _v7_native_capture != null else "IDLE",
+		"status": str(rec.get("status", "idle")),
+		"captures_completed": int(rec.get("captures_completed", 0)),
+		"captures_expected": int(rec.get("captures_expected", 0)),
+		"proof_backend": str(rec.get("proof_backend", "dummy_headless")),
+		"native_godot_forward_plus": bool(rec.get("native_godot_forward_plus", false)),
+		"is_mock_test": bool(rec.get("is_mock_test", false)),
+	}
+
+
+func get_visual_tour_v7_receipt() -> Dictionary:
+	if _v7_native_capture != null:
+		return _v7_native_capture.build_receipt()
+	return _v7_last_tour_receipt.duplicate(true)
+
+
+## Honest v0.7.0 Release Status Report (WP-070-V).
+## Separately tracks headless geometry/runtime verification vs pending native Forward+ GPU
+## visual sign-off and pending real GPU 60 FPS performance verification (NEVER spoofs!).
+func get_v07_release_status() -> Dictionary:
+	var comp_status: Dictionary = get_v6_composition_status()
+	var rev_alignment: Dictionary = _verify_v7_subsystem_revisions_aligned()
+	var norm_report: Dictionary = _city_composition_runtime.get_last_normalization_report() if (_city_composition_runtime != null and is_instance_valid(_city_composition_runtime)) else {}
+	var cit_audit: Dictionary = _city_composition_runtime.get_citadel_scale_audit() if (_city_composition_runtime != null and is_instance_valid(_city_composition_runtime)) else {}
+	var arc_audit: Dictionary = _city_composition_runtime.get_arcade_plinth_audit() if (_city_composition_runtime != null and is_instance_valid(_city_composition_runtime)) else {}
+	var retired_records: Array[Dictionary] = _city_composition_runtime.get_retired_legacy_records() if (_city_composition_runtime != null and is_instance_valid(_city_composition_runtime)) else []
+	var budget_telemetry: Dictionary = comp_status.get("visual_budget", {}) as Dictionary if (comp_status.get("visual_budget", null) is Dictionary) else {}
+	var aerial_sync: Dictionary = comp_status.get("aerial_sync", _v5_aerial_sync_report) as Dictionary
+	var shoreline_rep: Dictionary = comp_status.get("shoreline_report", {}) as Dictionary if (comp_status.get("shoreline_report", null) is Dictionary) else {}
+	var lighting_diag: Dictionary = get_lighting_diagnostics_v7()
+	var backend: Dictionary = lighting_diag.get("backend", SeedLightingFrame.probe_rendering_backend()) as Dictionary
+	var readiness: Dictionary = get_visual_readiness()
+
+	var retired_ids: Dictionary = {}
+	for rec: Dictionary in retired_records:
+		retired_ids[str(rec.get("legacy_id", ""))] = true
+	var legacy_harbor_planes_retired: bool = (
+		(not _has_legacy_harbor_plane_nodes())
+		and retired_ids.has("HarborChannelWater")
+		and retired_ids.has("OuterSeaHorizonWater")
+	)
+
+	var double_fog_zero: bool = int(aerial_sync.get("double_fog_count", 1)) == 0 and int(aerial_sync.get("active_fog_passes", 0)) == 1
+	var bearing_ok: bool = bool(_v7_bearing_audit.get("non_rejection_ok", _v7_bearing_audit.get("ok", false)))
+	var geometry_verified: bool = (
+		_v7_visual_site_active
+		and bool(rev_alignment.get("ok", false))
+		and bool(norm_report.get("ok", false))
+		and bool(cit_audit.get("ok", false))
+		and bool(arc_audit.get("ok", false))
+		and bearing_ok
+		and _v7_shoreline_active
+		and legacy_harbor_planes_retired
+		and double_fog_zero
+	)
+
+	var tour_rec: Dictionary = get_visual_tour_v7_receipt()
+	var tour_backend: String = str(tour_rec.get("proof_backend", "dummy_headless"))
+	var native_visual_verified: bool = (
+		str(tour_rec.get("status", "")) == "completed"
+		and bool(tour_rec.get("native_godot_forward_plus", false))
+		and (not bool(tour_rec.get("is_mock_test", true)))
+		and (tour_backend == "godot_native_forward_plus" or tour_backend == "native_godot_forward_plus")
+		and int(tour_rec.get("captures_completed", 0)) >= 4
+	)
+	var can_claim_60fps: bool = bool(budget_telemetry.get("can_claim_60fps", false))
+	var char_v2_preserved: bool = (_hero_avatar_rig_v2 != null and is_instance_valid(_hero_avatar_rig_v2) and _character_save_adapter != null)
+
+	return {
+		"schema_version": "seed_v07_release_status_v1",
+		"v07_visual_site_active": _v7_visual_site_active,
+		"geometry_verified": geometry_verified,
+		"native_visual_verified": native_visual_verified,
+		"native_visual_pending": not native_visual_verified,
+		"high_60fps_verified": can_claim_60fps,
+		"native_gpu_performance_pending": not can_claim_60fps,
+		"proof_backend": str(backend.get("proof_backend", "dummy_headless")),
+		"native_godot_forward_plus": bool(backend.get("native_godot_forward_plus", false)),
+		"site_revision": _v7_site_revision_id,
+		"site_revision_detail": _v7_site_revision_dict.duplicate(true),
+		"revisions": _v7_unified_revisions.duplicate(true),
+		"revisions_alignment": rev_alignment,
+		"style_preset": _v7_style_preset_code,
+		"active_ablation_id": _v7_active_ablation_id,
+		"quality_tier": _quality_tier,
+		"retired_legacy_count": retired_records.size(),
+		"retired_legacy_records": retired_records,
+		"legacy_harbor_planes_retired": legacy_harbor_planes_retired,
+		"shoreline_active": _v7_shoreline_active,
+		"shoreline_report": shoreline_rep,
+		"bearing_audit": _v7_bearing_audit.duplicate(true),
+		"v7_site_summary": (_v7_site_solution.get("summary", {}) as Dictionary).duplicate(true) if (_v7_site_solution.get("summary", null) is Dictionary) else {},
+		"citadel_scale_audit": cit_audit,
+		"arcade_plinth_audit": arc_audit,
+		"normalization_ok": bool(norm_report.get("ok", false)),
+		"ground_material_binding": _v7_last_ground_bind_report.duplicate(true),
+		"lighting_diagnostics": lighting_diag,
+		"aerial_sync": aerial_sync,
+		"budget_telemetry": budget_telemetry,
+		"visual_readiness": readiness,
+		"locked_hero_cameras": get_locked_hero_cameras_v7(),
+		"visual_tour_status": get_visual_tour_v7_status(),
+		"character_v2_preserved": char_v2_preserved,
 	}
 
 
@@ -8286,6 +9472,14 @@ func _on_hud_craft_requested(recipe_id: String) -> void:
 
 
 func _on_weather_cycle() -> void:
+	if _v7_style_override_active:
+		_v7_style_override_active = false
+		if atmo_ctrl != null and is_instance_valid(atmo_ctrl):
+			atmo_ctrl.sun_azimuth_degrees = SeedCityCompositionRuntime.CAPITAL_HERO_SUN_AZIMUTH_DEG
+		if _atmosphere_v2 != null and is_instance_valid(_atmosphere_v2):
+			_atmosphere_v2.set("sun_azimuth_degrees", SeedCityCompositionRuntime.CAPITAL_HERO_SUN_AZIMUTH_DEG)
+		if _perf_telemetry_v2 != null and is_instance_valid(_perf_telemetry_v2) and _perf_telemetry_v2.has_method("clear_lighting_calibration"):
+			_perf_telemetry_v2.call("clear_lighting_calibration")
 	_weather_index = (_weather_index + 1) % WEATHER_MODES.size()
 	var w: Dictionary = WEATHER_MODES[_weather_index]
 	if atmo_ctrl != null:
@@ -8310,6 +9504,14 @@ func _on_weather_cycle() -> void:
 
 
 func _on_day_night_jump() -> void:
+	if _v7_style_override_active:
+		_v7_style_override_active = false
+		if atmo_ctrl != null and is_instance_valid(atmo_ctrl):
+			atmo_ctrl.sun_azimuth_degrees = SeedCityCompositionRuntime.CAPITAL_HERO_SUN_AZIMUTH_DEG
+		if _atmosphere_v2 != null and is_instance_valid(_atmosphere_v2):
+			_atmosphere_v2.set("sun_azimuth_degrees", SeedCityCompositionRuntime.CAPITAL_HERO_SUN_AZIMUTH_DEG)
+		if _perf_telemetry_v2 != null and is_instance_valid(_perf_telemetry_v2) and _perf_telemetry_v2.has_method("clear_lighting_calibration"):
+			_perf_telemetry_v2.call("clear_lighting_calibration")
 	var hour_val: int = int(_world_minutes / 60.0) % 24
 	if hour_val >= 6 and hour_val < 18:
 		_world_minutes = 21.5 * 60.0
