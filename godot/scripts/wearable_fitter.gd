@@ -101,6 +101,79 @@ const BODY_ARCHETYPE_SCALES: Dictionary = {
 
 const PROTECTED_BODY_REGIONS: Array = ["HEAD", "NECK", "HAND_L", "HAND_R"]
 
+const V2_ERROR_MISSING_RESOURCE: String = "missing_garment_resource"
+const V2_ERROR_PROTECTED_MASK: String = "forbidden_protected_body_mask"
+const V2_ERROR_MISSING_BONES: String = "missing_required_bones"
+const V2_ERROR_MISSING_SOCKETS: String = "missing_required_sockets"
+const V2_ERROR_INVALID_SKIRT: String = "invalid_split_skirt"
+const V2_ERROR_INVALID_CLOTH: String = "invalid_cloth_panel"
+const V2_ERROR_RIGID_SHEAR: String = "rigid_socket_shear_detected"
+
+const V2_SOCKET_SPECS: Dictionary = {
+	"grip.L": {"bone": "hand.L", "pos": Vector3(0.0, -0.048, 0.016), "rot": Vector3.ZERO},
+	"grip.R": {"bone": "hand.R", "pos": Vector3(0.0, -0.048, 0.016), "rot": Vector3.ZERO},
+	"belt.L": {"bone": "pelvis", "pos": Vector3(-0.185, 0.08, 0.0), "rot": Vector3.ZERO},
+	"belt.R": {"bone": "pelvis", "pos": Vector3(0.185, 0.08, 0.0), "rot": Vector3.ZERO},
+	"back.high": {"bone": "chest", "pos": Vector3(0.0, 0.10, -0.14), "rot": Vector3.ZERO},
+	"back.low": {"bone": "spine", "pos": Vector3(0.0, 0.02, -0.13), "rot": Vector3.ZERO},
+	"cape.root": {"bone": "chest", "pos": Vector3(0.0, 0.15, -0.115), "rot": Vector3.ZERO},
+	"head.crown": {"bone": "head", "pos": Vector3(0.0, 0.255, -0.01), "rot": Vector3.ZERO},
+	"head.face": {"bone": "head", "pos": Vector3(0.0, 0.115, 0.105), "rot": Vector3.ZERO},
+	"head.scalp": {"bone": "head", "pos": Vector3(0.0, 0.235, -0.012), "rot": Vector3.ZERO},
+	"head.beard": {"bone": "jaw", "fallback_bone": "head", "pos": Vector3(0.0, -0.028, 0.048), "rot": Vector3.ZERO},
+	"head.ear.L": {"bone": "head", "pos": Vector3(-0.10, 0.11, -0.01), "rot": Vector3.ZERO},
+	"head.ear.R": {"bone": "head", "pos": Vector3(0.10, 0.11, -0.01), "rot": Vector3.ZERO},
+	"head.horn.L": {"bone": "head", "pos": Vector3(-0.068, 0.215, 0.032), "rot": Vector3.ZERO},
+	"head.horn.R": {"bone": "head", "pos": Vector3(0.068, 0.215, 0.032), "rot": Vector3.ZERO},
+	"face.cheek.L": {"bone": "head", "pos": Vector3(-0.056, 0.082, 0.092), "rot": Vector3.ZERO},
+	"face.cheek.R": {"bone": "head", "pos": Vector3(0.056, 0.082, 0.092), "rot": Vector3.ZERO},
+	"pelvis": {"bone": "pelvis", "pos": Vector3.ZERO, "rot": Vector3.ZERO},
+	"neck": {"bone": "neck", "pos": Vector3.ZERO, "rot": Vector3.ZERO},
+	"chest": {"bone": "chest", "pos": Vector3.ZERO, "rot": Vector3.ZERO},
+	"spine": {"bone": "spine", "pos": Vector3.ZERO, "rot": Vector3.ZERO},
+	"shoulder.L": {"bone": "shoulder.L", "pos": Vector3.ZERO, "rot": Vector3.ZERO},
+	"shoulder.R": {"bone": "shoulder.R", "pos": Vector3.ZERO, "rot": Vector3.ZERO},
+	"forearm.L": {"bone": "forearm.L", "pos": Vector3.ZERO, "rot": Vector3.ZERO},
+	"forearm.R": {"bone": "forearm.R", "pos": Vector3.ZERO, "rot": Vector3.ZERO},
+	"hand.L": {"bone": "hand.L", "pos": Vector3.ZERO, "rot": Vector3.ZERO},
+	"hand.R": {"bone": "hand.R", "pos": Vector3.ZERO, "rot": Vector3.ZERO},
+}
+
+const V2_MOUNT_SLOT_DEFAULT_BONES: Dictionary = {
+	"hair": ["head"],
+	"hat": ["head"],
+	"helmet": ["head"],
+	"crown": ["head"],
+	"eyes": ["head"],
+	"mask": ["head"],
+	"ear.L": ["head"],
+	"ear.R": ["head"],
+	"horn.L": ["head"],
+	"horn.R": ["head"],
+	"under_top": ["chest"],
+	"outer_top": ["chest"],
+	"armor_chest": ["chest"],
+	"under_bottom": ["pelvis"],
+	"outer_bottom": ["pelvis"],
+	"skirt": ["pelvis"],
+	"greaves": ["shin.L", "shin.R"],
+	"belt": ["pelvis"],
+	"belt.L": ["pelvis"],
+	"belt.R": ["pelvis"],
+	"apron": ["pelvis"],
+	"cape": ["chest"],
+	"shawl": ["chest"],
+	"back_accessory": ["chest"],
+	"foot.L": ["foot.L"],
+	"foot.R": ["foot.R"],
+	"bracer.L": ["forearm.L"],
+	"bracer.R": ["forearm.R"],
+	"glove.L": ["hand.L"],
+	"glove.R": ["hand.R"],
+	"skirt_F": ["skirt_F"],
+	"skirt_B": ["skirt_B"],
+}
+
 const SLOT_FALLBACK_OFFSETS: Dictionary = {
 	"head": Vector3(0.0, 1.55, 0.0),
 	"helmet": Vector3(0.0, 1.55, 0.0),
@@ -158,10 +231,24 @@ const CLOTH_SLOTS: Array = [
 var _fitted_entries: Array[Dictionary] = []
 var _suppress_outfit_signal: bool = false
 
+# WP-AC23 V2 Mounted Garment Registry & Bounded LRU Mesh/Material Cache
+var _v2_mounted_garments: Dictionary = {} # mount_key -> mounted_record
+var _v2_mount_seq: int = 0
+var _v2_cache_capacity: int = 48
+var _v2_resource_cache: Dictionary = {} # key -> Resource (Mesh or PackedScene)
+var _v2_resource_lru: Array[String] = []
+var _v2_material_cache: Dictionary = {} # key -> Material
+var _v2_material_lru: Array[String] = []
+var _v2_cache_hits: int = 0
+var _v2_cache_misses: int = 0
+var _v2_cache_evictions: int = 0
+
 
 func _exit_tree() -> void:
 	_fitted_entries.clear()
 	_active_mount_leases.clear()
+	_v2_mounted_garments.clear()
+	clear_cache()
 
 
 func fit_wearable(
@@ -863,3 +950,1310 @@ func step_lease_soft_zones(
 		"wearable_state": state,
 		"pivots_intact": bool(pose_info.get("pivots_intact", true)),
 	}
+
+
+# ============================================================================
+# WP-AC23: Real FittedGarmentPlan V2 Staging, Mounting, Topologies & LRU Cache
+# ============================================================================
+
+func set_cache_capacity(capacity: int) -> void:
+	_v2_cache_capacity = maxi(1, capacity)
+	_evict_lru_if_needed(_v2_resource_cache, _v2_resource_lru)
+	_evict_lru_if_needed(_v2_material_cache, _v2_material_lru)
+
+
+func get_cache_stats() -> Dictionary:
+	return {
+		"hits": _v2_cache_hits,
+		"misses": _v2_cache_misses,
+		"evictions": _v2_cache_evictions,
+		"mesh_cache_size": _v2_resource_cache.size(),
+		"material_cache_size": _v2_material_cache.size(),
+		"capacity": _v2_cache_capacity,
+	}
+
+
+func clear_cache() -> Dictionary:
+	var cleared_res: int = _v2_resource_cache.size()
+	var cleared_mat: int = _v2_material_cache.size()
+	_v2_resource_cache.clear()
+	_v2_resource_lru.clear()
+	_v2_material_cache.clear()
+	_v2_material_lru.clear()
+	return {
+		"cleared_resources": cleared_res,
+		"cleared_materials": cleared_mat,
+	}
+
+
+func _lru_get(cache: Dictionary, order: Array[String], key: String) -> Variant:
+	if not cache.has(key):
+		return null
+	var idx: int = order.find(key)
+	if idx >= 0:
+		order.remove_at(idx)
+	order.append(key)
+	_v2_cache_hits += 1
+	return cache[key]
+
+
+func _lru_put(cache: Dictionary, order: Array[String], key: String, value: Variant) -> void:
+	var idx: int = order.find(key)
+	if idx >= 0:
+		order.remove_at(idx)
+	cache[key] = value
+	order.append(key)
+	_v2_cache_misses += 1
+	_evict_lru_if_needed(cache, order)
+
+
+func _evict_lru_if_needed(cache: Dictionary, order: Array[String]) -> void:
+	while order.size() > _v2_cache_capacity:
+		var victim: String = order[0]
+		order.remove_at(0)
+		cache.erase(victim)
+		_v2_cache_evictions += 1
+
+
+func get_or_cache_material(cache_key: String, builder: Callable) -> Material:
+	var cached: Variant = _lru_get(_v2_material_cache, _v2_material_lru, cache_key)
+	if cached is Material:
+		return cached as Material
+	var built: Variant = builder.call()
+	if built is Material:
+		_lru_put(_v2_material_cache, _v2_material_lru, cache_key, built)
+		return built as Material
+	return null
+
+
+static func extract_plan_item_id(plan: Dictionary) -> String:
+	return str(plan.get("item_id", plan.get("itemId", plan.get("garment_id", plan.get("garmentId", plan.get("id", "")))))).strip_edges()
+
+
+static func extract_plan_instance_id(plan: Dictionary) -> String:
+	var inst_id: String = str(plan.get("item_instance_id", plan.get("itemInstanceId", ""))).strip_edges()
+	if not inst_id.is_empty():
+		return inst_id
+	return extract_plan_item_id(plan)
+
+
+static func extract_plan_layer(plan: Dictionary) -> int:
+	var raw_layer: Variant = plan.get("layer", 2)
+	if raw_layer is int or raw_layer is float:
+		return clampi(int(raw_layer), 1, 4)
+	var s: String = str(raw_layer).strip_edges().to_upper()
+	if s == "L1" or s == "1" or s == "UNDERLAYER":
+		return 1
+	if s == "L2" or s == "2" or s == "OUTERWEAR" or s == "OUTERGARMENT":
+		return 2
+	if s == "L3" or s == "3" or s == "HEAVYARMOR" or s == "ARMOR":
+		return 3
+	if s == "L4" or s == "4" or s == "OVERDRAPE" or s == "CLOAK":
+		return 4
+	return 2
+
+
+static func extract_plan_body_mask(plan: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var seen: Dictionary = {}
+	var raw: Variant = plan.get("body_mask", plan.get("bodyMask", plan.get("coverage_mask", plan.get("coverageMask", plan.get("hidden_body_regions", plan.get("hiddenBodyRegions", []))))))
+	var list_src: Variant = raw
+	if raw is Dictionary:
+		var rd: Dictionary = raw as Dictionary
+		if rd.has("coverageMask"):
+			list_src = rd["coverageMask"]
+		elif rd.has("coverage_mask"):
+			list_src = rd["coverage_mask"]
+		else:
+			for k_v: Variant in rd.keys():
+				var cov: float = float(rd[k_v])
+				if cov >= 1.0:
+					var rk: String = str(k_v).strip_edges().to_upper()
+					if not rk.is_empty() and not seen.has(rk):
+						seen[rk] = true
+						out.append(rk)
+			return out
+	if list_src is Array or list_src is PackedStringArray:
+		for item: Variant in list_src:
+			var rk2: String = str(item).strip_edges().to_upper()
+			if not rk2.is_empty() and not seen.has(rk2):
+				seen[rk2] = true
+				out.append(rk2)
+	return out
+
+
+## Validates a `FittedGarmentPlan` / `PreparedLoadout` garment dictionary fail-closed WITHOUT
+## mutating the scene tree. Never fabricates success on missing/empty/BoxMesh resources.
+func validate_garment_plan(plan: Dictionary, target_root: Node3D = null) -> Dictionary:
+	if plan.is_empty():
+		return {"ok": false, "error": V2_ERROR_MISSING_RESOURCE, "detail": "FittedGarmentPlan is empty"}
+
+	var item_id: String = extract_plan_item_id(plan)
+	if item_id.is_empty():
+		return {"ok": false, "error": "invalid_garment_id", "detail": "Missing item_id / garment_id"}
+
+	var body_mask: Array[String] = extract_plan_body_mask(plan)
+	for reg: String in body_mask:
+		if PROTECTED_BODY_REGIONS.has(reg):
+			return {
+				"ok": false,
+				"error": V2_ERROR_PROTECTED_MASK,
+				"garment_id": item_id,
+				"region": reg,
+				"detail": "Garment '%s' illegally masks protected body region '%s'" % [item_id, reg],
+			}
+
+	var skel: Skeleton3D = _find_skeleton(target_root) if target_root != null else null
+	var can_ensure_skirt: bool = target_root != null and target_root.has_method("ensure_split_skirt_bones")
+	var can_ensure_facial: bool = target_root != null and target_root.has_method("ensure_facial_bones")
+
+	var req_bones_raw: Variant = plan.get("required_bones", plan.get("requiredBones", []))
+	var missing_bones: Array[String] = []
+	if skel != null and (req_bones_raw is Array or req_bones_raw is PackedStringArray):
+		for b_raw: Variant in req_bones_raw:
+			var bn: String = str(b_raw).strip_edges()
+			if bn.is_empty():
+				continue
+			if _find_exact_or_alias_bone(skel, bn) < 0:
+				if (bn == "skirt_F" or bn == "skirt_B") and can_ensure_skirt:
+					continue
+				if (bn in ["jaw", "eyelid.L", "eyelid.R", "brow.L", "brow.R"]) and can_ensure_facial:
+					continue
+				missing_bones.append(bn)
+	if not missing_bones.is_empty():
+		return {
+			"ok": false,
+			"error": V2_ERROR_MISSING_BONES,
+			"garment_id": item_id,
+			"missing_bones": missing_bones,
+			"detail": "Missing required skeleton bones: %s" % str(missing_bones),
+		}
+
+	var req_sockets_raw: Variant = plan.get("required_sockets", plan.get("requiredSockets", []))
+	var missing_sockets: Array[String] = []
+	if req_sockets_raw is Array or req_sockets_raw is PackedStringArray:
+		for s_raw: Variant in req_sockets_raw:
+			var sn: String = str(s_raw).strip_edges()
+			if sn.is_empty():
+				continue
+			if not _is_known_socket_or_bone(sn, target_root, skel):
+				missing_sockets.append(sn)
+	if not missing_sockets.is_empty():
+		return {
+			"ok": false,
+			"error": V2_ERROR_MISSING_SOCKETS,
+			"garment_id": item_id,
+			"missing_sockets": missing_sockets,
+			"detail": "Missing required sockets: %s" % str(missing_sockets),
+		}
+
+	# Check formal resource presence fail-closed
+	var has_explicit_res_key: bool = (
+		plan.has("mesh_resource_or_glb")
+		or plan.has("meshResourceOrGlb")
+		or plan.has("glb_path")
+		or plan.has("glbPath")
+		or plan.has("mesh_resource")
+		or plan.has("meshResource")
+	)
+	var raw_res: Variant = plan.get(
+		"mesh_resource_or_glb",
+		plan.get(
+			"meshResourceOrGlb",
+			plan.get("glb_path", plan.get("glbPath", plan.get("mesh_resource", plan.get("meshResource", null))))
+		)
+	)
+	var bone_parts: Array = plan.get("bone_parts", plan.get("fitted_parts", plan.get("fittedParts", []))) as Array
+	var rigid_sockets: Array = plan.get("rigid_sockets", plan.get("rigidSockets", [])) as Array
+	var split_skirts: Array = plan.get("split_skirt_panels", plan.get("splitSkirtPanels", [])) as Array
+	var cloth_parts: Array = plan.get("cloth_parts", plan.get("clothParts", plan.get("cloth_anchors", plan.get("clothAnchors", [])))) as Array
+
+	if has_explicit_res_key and raw_res != null:
+		var res_probe: Dictionary = _validate_resource_reference_only(raw_res)
+		if not bool(res_probe.get("ok", false)):
+			return {
+				"ok": false,
+				"error": V2_ERROR_MISSING_RESOURCE,
+				"garment_id": item_id,
+				"detail": str(res_probe.get("detail", "Invalid mesh_resource_or_glb")),
+			}
+	elif has_explicit_res_key and raw_res == null and bone_parts.is_empty() and rigid_sockets.is_empty() and split_skirts.is_empty() and cloth_parts.is_empty():
+		return {
+			"ok": false,
+			"error": V2_ERROR_MISSING_RESOURCE,
+			"garment_id": item_id,
+			"detail": "Formal mesh_resource_or_glb is null and no part meshes/cloth parts provided",
+		}
+
+	if raw_res == null and bone_parts.is_empty() and rigid_sockets.is_empty() and split_skirts.is_empty() and cloth_parts.is_empty():
+		return {
+			"ok": false,
+			"error": V2_ERROR_MISSING_RESOURCE,
+			"garment_id": item_id,
+			"detail": "Garment '%s' has no formal mesh resource, part geometry, rigid socket mesh, split-skirt panel, or cloth panel" % item_id,
+		}
+
+	return {
+		"ok": true,
+		"garment_id": item_id,
+		"item_instance_id": extract_plan_instance_id(plan),
+		"layer": extract_plan_layer(plan),
+		"body_mask": body_mask,
+	}
+
+
+## Stages ALL garment nodes (multi-bone shells, rigid sockets, split-skirt panels, XPBD ClothRig)
+## strictly OFF-TREE with zero mutation to `target_root`. Caller must either call
+## `commit_staged_mount(staged)` or `discard_staged_mount(staged)`.
+func stage_fitted_garment_plan(
+	target_root: Node3D,
+	plan: Dictionary,
+	options: Dictionary = {}
+) -> Dictionary:
+	if target_root == null or not is_instance_valid(target_root):
+		return {"ok": false, "error": "invalid_target_root", "detail": "Target root is null or freed"}
+
+	var validation: Dictionary = validate_garment_plan(plan, target_root)
+	if not bool(validation.get("ok", false)):
+		return validation
+
+	var skel: Skeleton3D = _find_skeleton(target_root)
+	if skel == null:
+		return {"ok": false, "error": V2_ERROR_MISSING_BONES, "detail": "Target root has no Skeleton3D"}
+
+	var item_id: String = str(validation["garment_id"])
+	var inst_id: String = str(validation["item_instance_id"])
+	var layer: int = int(validation["layer"])
+	var body_mask: Array[String] = validation["body_mask"] as Array[String]
+	var host_slot: String = str(plan.get("host_slot", plan.get("hostSlot", "upper_outfit"))).strip_edges()
+	var opt_tier: String = str(plan.get("opt_tier", plan.get("optTier", "G-OPT1"))).strip_edges()
+	var mount_slots: Array[String] = []
+	var ms_raw: Variant = plan.get("mount_slots", plan.get("mountSlots", []))
+	if ms_raw is Array or ms_raw is PackedStringArray:
+		for m_v: Variant in ms_raw:
+			var ms_s: String = str(m_v).strip_edges()
+			if not ms_s.is_empty():
+				mount_slots.append(ms_s)
+	var palette_overrides: Dictionary = plan.get("palette_overrides", plan.get("paletteOverrides", plan.get("dye_channels", plan.get("dyeChannels", {})))) as Dictionary
+	var hair_coex: Dictionary = plan.get("hair_coexistence", plan.get("hairCoexistence", plan.get("hair_interaction", plan.get("hairInteraction", {})))) as Dictionary
+
+	var staged: Dictionary = {
+		"ok": false,
+		"staged": true,
+		"committed": false,
+		"target_root": target_root,
+		"skeleton": skel,
+		"item_id": item_id,
+		"garment_id": item_id,
+		"item_instance_id": inst_id,
+		"mount_key": str(options.get("mount_key", inst_id)),
+		"host_slot": host_slot,
+		"mount_slots": mount_slots,
+		"layer": layer,
+		"opt_tier": opt_tier,
+		"body_mask": body_mask,
+		"hair_coexistence": hair_coex.duplicate(true),
+		"palette_overrides": palette_overrides.duplicate(true),
+		"needs_facial_bones": false,
+		"needs_split_skirt_bones": false,
+		"skeleton_children": [], # Array[Dictionary] -> {"node": Node3D, "bone_name": String, "kind": String}
+		"root_children": [], # Array[Node3D] (e.g., ClothRig instances)
+		"cloth_rigs": [], # Array[ClothRig]
+		"attached_bones": [], # Array[String]
+		"attached_sockets": [], # Array[String]
+		"split_skirt_bones": [], # Array[String]
+		"mesh_count": 0,
+		"root_fallback_count": 0,
+	}
+
+	var bone_parts: Array = plan.get("bone_parts", plan.get("fitted_parts", plan.get("fittedParts", []))) as Array
+	var rigid_sockets: Array = plan.get("rigid_sockets", plan.get("rigidSockets", [])) as Array
+	var split_skirts: Array = plan.get("split_skirt_panels", plan.get("splitSkirtPanels", [])) as Array
+	var cloth_parts: Array = plan.get("cloth_parts", plan.get("clothParts", plan.get("cloth_anchors", plan.get("clothAnchors", [])))) as Array
+	var raw_top_res: Variant = plan.get(
+		"mesh_resource_or_glb",
+		plan.get("meshResourceOrGlb", plan.get("glb_path", plan.get("glbPath", plan.get("mesh_resource", plan.get("meshResource", null)))))
+	)
+
+	# 1. Stage Multi-Bone Skinned / Segmented Shell Parts
+	for part_raw: Variant in bone_parts:
+		if not (part_raw is Dictionary):
+			discard_staged_mount(staged)
+			return {"ok": false, "error": V2_ERROR_MISSING_RESOURCE, "garment_id": item_id, "detail": "Invalid bone_part entry"}
+		var part: Dictionary = part_raw as Dictionary
+		var p_err: Dictionary = _stage_bone_part(staged, part, skel, target_root, item_id)
+		if not bool(p_err.get("ok", false)):
+			discard_staged_mount(staged)
+			return p_err
+
+	# 2. Stage Multi-Socket Rigid Hardware Attachments (strictly SE(3), zero rubbery shear)
+	for sock_raw: Variant in rigid_sockets:
+		if not (sock_raw is Dictionary):
+			discard_staged_mount(staged)
+			return {"ok": false, "error": V2_ERROR_MISSING_RESOURCE, "garment_id": item_id, "detail": "Invalid rigid_socket entry"}
+		var sdict: Dictionary = sock_raw as Dictionary
+		var s_err: Dictionary = _stage_rigid_socket_part(staged, sdict, skel, target_root, item_id)
+		if not bool(s_err.get("ok", false)):
+			discard_staged_mount(staged)
+			return s_err
+
+	# 3. Stage Opt 2 Split-Skirt Panels (`skirt_F` and `skirt_B` separate articulation)
+	if not split_skirts.is_empty():
+		var sk_err: Dictionary = _stage_split_skirt_panels(staged, split_skirts, skel, target_root, item_id)
+		if not bool(sk_err.get("ok", false)):
+			discard_staged_mount(staged)
+			return sk_err
+	elif opt_tier == "G-OPT12" or opt_tier == "G-OPT123":
+		# If opt_tier requires split-skirt and bone_parts didn't bind skirt_F/skirt_B, verify skirt parts exist
+		var has_sf: bool = (staged["split_skirt_bones"] as Array).has("skirt_F") or (staged["attached_bones"] as Array).has("skirt_F")
+		var has_sb: bool = (staged["split_skirt_bones"] as Array).has("skirt_B") or (staged["attached_bones"] as Array).has("skirt_B")
+		if raw_top_res != null and not (has_sf and has_sb):
+			# Split top resource mount across torso + skirt_F/skirt_B if explicit panels omitted
+			pass
+
+	# 4. Stage Opt 3 XPBD Wind Cloth Panels (`ClothRig`)
+	for cloth_raw: Variant in cloth_parts:
+		if not (cloth_raw is Dictionary):
+			discard_staged_mount(staged)
+			return {"ok": false, "error": V2_ERROR_INVALID_CLOTH, "garment_id": item_id, "detail": "Invalid cloth_part entry"}
+		var cdict: Dictionary = cloth_raw as Dictionary
+		var c_rig := ClothRig.new()
+		var c_panel_id: String = str(cdict.get("panel_id", cdict.get("id", "panel")))
+		c_rig.name = "ClothRig_%s_%s" % [item_id, c_panel_id]
+		var c_res: Dictionary = c_rig.setup_from_cloth_plan(cdict, target_root)
+		if not bool(c_res.get("ok", false)):
+			c_rig.unequip_and_release()
+			c_rig.free()
+			discard_staged_mount(staged)
+			return {
+				"ok": false,
+				"error": str(c_res.get("error", V2_ERROR_INVALID_CLOTH)),
+				"garment_id": item_id,
+				"detail": str(c_res.get("detail", "ClothRig setup_from_cloth_plan failed")),
+			}
+		c_rig.set_meta("garment_id", item_id)
+		c_rig.set_meta("item_instance_id", inst_id)
+		c_rig.set_meta("mount_key", str(staged["mount_key"]))
+		(staged["cloth_rigs"] as Array).append(c_rig)
+		(staged["root_children"] as Array).append(c_rig)
+		var csock: String = str(c_res.get("socket_id", "cape.root"))
+		if not (staged["attached_sockets"] as Array).has(csock):
+			(staged["attached_sockets"] as Array).append(csock)
+		staged["mesh_count"] = int(staged["mesh_count"]) + 1
+
+	# 5. Stage Root `mesh_resource_or_glb` when provided (either as primary shell or companion rigid yoke)
+	if raw_top_res != null:
+		var has_non_cloth_visuals: bool = not bone_parts.is_empty() or not rigid_sockets.is_empty() or not split_skirts.is_empty()
+		if not has_non_cloth_visuals:
+			var top_err: Dictionary = _stage_top_level_resource(staged, raw_top_res, plan, skel, target_root, item_id)
+			if not bool(top_err.get("ok", false)):
+				discard_staged_mount(staged)
+				return top_err
+
+	# Fail-closed final check: MUST have produced at least one real mesh or ClothRig panel!
+	if int(staged["mesh_count"]) <= 0 and (staged["cloth_rigs"] as Array).is_empty():
+		discard_staged_mount(staged)
+		return {
+			"ok": false,
+			"error": V2_ERROR_MISSING_RESOURCE,
+			"garment_id": item_id,
+			"detail": "Staging produced zero real meshes and zero valid cloth panels (empty Node3D placeholder forbidden)",
+		}
+
+	staged["ok"] = true
+	return staged
+
+
+func commit_staged_mount(staged: Dictionary) -> Dictionary:
+	if not bool(staged.get("ok", false)) or not bool(staged.get("staged", false)):
+		return {"ok": false, "error": "invalid_staged_mount"}
+	if bool(staged.get("committed", false)):
+		return {"ok": true, "mount_key": str(staged.get("mount_key", "")), "already_committed": true}
+
+	var target_root: Node3D = staged.get("target_root", null) as Node3D
+	var skel: Skeleton3D = staged.get("skeleton", null) as Skeleton3D
+	if target_root == null or not is_instance_valid(target_root) or skel == null or not is_instance_valid(skel):
+		discard_staged_mount(staged)
+		return {"ok": false, "error": "invalid_target_root"}
+
+	if bool(staged.get("needs_facial_bones", false)) and target_root.has_method("ensure_facial_bones"):
+		target_root.call("ensure_facial_bones")
+	if bool(staged.get("needs_split_skirt_bones", false)) and target_root.has_method("ensure_split_skirt_bones"):
+		target_root.call("ensure_split_skirt_bones")
+
+	var mount_key: String = str(staged.get("mount_key", ""))
+	if mount_key.is_empty():
+		_v2_mount_seq += 1
+		mount_key = "%s_%d" % [str(staged.get("item_id", "garment")), _v2_mount_seq]
+		staged["mount_key"] = mount_key
+
+	if _v2_mounted_garments.has(mount_key):
+		unmount_garment_v2(mount_key)
+
+	var pal_ovr: Dictionary = staged.get("palette_overrides", {}) as Dictionary
+	var mounted_nodes: Array[Node] = []
+
+	for rec_v: Variant in staged.get("skeleton_children", []) as Array:
+		var rec: Dictionary = rec_v as Dictionary
+		var node: Node3D = rec.get("node", null) as Node3D
+		if node == null or not is_instance_valid(node):
+			continue
+		skel.add_child(node)
+		if node is MeshInstance3D and bool(rec.get("is_skinned", false)):
+			(node as MeshInstance3D).skeleton = NodePath("..")
+		if target_root.has_method("apply_palette_to_subtree"):
+			target_root.call("apply_palette_to_subtree", node, pal_ovr)
+		mounted_nodes.append(node)
+
+	for rc_v: Variant in staged.get("root_children", []) as Array:
+		if rc_v is Node3D and is_instance_valid(rc_v):
+			var rnode: Node3D = rc_v as Node3D
+			target_root.add_child(rnode)
+			if target_root.has_method("apply_palette_to_subtree"):
+				target_root.call("apply_palette_to_subtree", rnode, pal_ovr)
+			mounted_nodes.append(rnode)
+
+	staged["committed"] = true
+	staged["mounted_nodes"] = mounted_nodes
+	_v2_mounted_garments[mount_key] = staged
+	_emit_outfit_changed_if_enabled()
+
+	return {
+		"ok": true,
+		"mount_key": mount_key,
+		"item_id": str(staged["item_id"]),
+		"item_instance_id": str(staged["item_instance_id"]),
+		"layer": int(staged["layer"]),
+		"mesh_count": int(staged["mesh_count"]),
+		"cloth_count": (staged["cloth_rigs"] as Array).size(),
+		"attached_bones": (staged["attached_bones"] as Array).duplicate(),
+		"attached_sockets": (staged["attached_sockets"] as Array).duplicate(),
+		"split_skirt_bones": (staged["split_skirt_bones"] as Array).duplicate(),
+		"root_fallback_count": int(staged["root_fallback_count"]),
+	}
+
+
+func discard_staged_mount(staged: Dictionary) -> int:
+	if staged.is_empty():
+		return 0
+	var freed: int = 0
+	for cr_v: Variant in staged.get("cloth_rigs", []) as Array:
+		if cr_v is ClothRig and is_instance_valid(cr_v):
+			(cr_v as ClothRig).unequip_and_release()
+	for rec_v: Variant in staged.get("skeleton_children", []) as Array:
+		if rec_v is Dictionary:
+			var n: Variant = (rec_v as Dictionary).get("node", null)
+			if n is Node and is_instance_valid(n):
+				var nn: Node = n as Node
+				if nn.get_parent() != null:
+					nn.get_parent().remove_child(nn)
+				if not nn.is_queued_for_deletion():
+					nn.free()
+					freed += 1
+	for rc_v: Variant in staged.get("root_children", []) as Array:
+		if rc_v is Node and is_instance_valid(rc_v):
+			var rn: Node = rc_v as Node
+			if rn.get_parent() != null:
+				rn.get_parent().remove_child(rn)
+			if not rn.is_queued_for_deletion():
+				rn.free()
+				freed += 1
+	staged["skeleton_children"] = []
+	staged["root_children"] = []
+	staged["cloth_rigs"] = []
+	staged["mounted_nodes"] = []
+	staged["staged"] = false
+	staged["committed"] = false
+	return freed
+
+
+func fit_garment_plan(
+	target_root: Node3D,
+	plan: Dictionary,
+	options: Dictionary = {}
+) -> Dictionary:
+	var staged: Dictionary = stage_fitted_garment_plan(target_root, plan, options)
+	if not bool(staged.get("ok", false)):
+		return staged
+	return commit_staged_mount(staged)
+
+
+func unmount_garment_v2(
+	mount_key: String,
+	rd: RenderingDevice = null,
+	lifetime: RdLifetime = null
+) -> Dictionary:
+	if not _v2_mounted_garments.has(mount_key):
+		return {"ok": false, "error": "mount_not_found", "mount_key": mount_key}
+	var rec: Dictionary = _v2_mounted_garments[mount_key] as Dictionary
+	_v2_mounted_garments.erase(mount_key)
+
+	var freed_rids: int = 0
+	for cr_v: Variant in rec.get("cloth_rigs", []) as Array:
+		if cr_v is ClothRig and is_instance_valid(cr_v):
+			var crep: Dictionary = (cr_v as ClothRig).unequip_and_release(rd, lifetime)
+			freed_rids += int(crep.get("freed_rids", 0))
+
+	var freed_nodes: int = 0
+	for mn_v: Variant in rec.get("mounted_nodes", []) as Array:
+		if mn_v is Node and is_instance_valid(mn_v):
+			var mn: Node = mn_v as Node
+			if mn.get_parent() != null:
+				mn.get_parent().remove_child(mn)
+			if not mn.is_queued_for_deletion():
+				mn.free()
+				freed_nodes += 1
+
+	rec["mounted_nodes"] = []
+	rec["skeleton_children"] = []
+	rec["root_children"] = []
+	rec["cloth_rigs"] = []
+	rec["committed"] = false
+	_emit_outfit_changed_if_enabled()
+	return {
+		"ok": true,
+		"mount_key": mount_key,
+		"item_id": str(rec.get("item_id", "")),
+		"freed_nodes": freed_nodes,
+		"freed_rids": freed_rids,
+	}
+
+
+func unmount_all_v2(rd: RenderingDevice = null, lifetime: RdLifetime = null) -> Dictionary:
+	var total_unmounted: int = 0
+	var total_nodes: int = 0
+	var total_rids: int = 0
+	for mk: Variant in _v2_mounted_garments.keys().duplicate():
+		var ures: Dictionary = unmount_garment_v2(str(mk), rd, lifetime)
+		if bool(ures.get("ok", false)):
+			total_unmounted += 1
+			total_nodes += int(ures.get("freed_nodes", 0))
+			total_rids += int(ures.get("freed_rids", 0))
+	return {
+		"ok": true,
+		"unmounted_count": total_unmounted,
+		"freed_nodes": total_nodes,
+		"freed_rids": total_rids,
+	}
+
+
+func get_v2_mount_record(mount_key: String) -> Dictionary:
+	if not _v2_mounted_garments.has(mount_key):
+		return {}
+	return _v2_mounted_garments[mount_key] as Dictionary
+
+
+func get_v2_mounted_summary() -> Dictionary:
+	var items_out: Dictionary = {}
+	var total_meshes: int = 0
+	var total_cloth: int = 0
+	var total_root_fb: int = 0
+	for mk: Variant in _v2_mounted_garments.keys():
+		var rec: Dictionary = _v2_mounted_garments[mk] as Dictionary
+		var mc: int = int(rec.get("mesh_count", 0))
+		var cc: int = (rec.get("cloth_rigs", []) as Array).size()
+		var rfb: int = int(rec.get("root_fallback_count", 0))
+		total_meshes += mc
+		total_cloth += cc
+		total_root_fb += rfb
+		items_out[str(mk)] = {
+			"item_id": str(rec.get("item_id", "")),
+			"item_instance_id": str(rec.get("item_instance_id", "")),
+			"layer": int(rec.get("layer", 2)),
+			"host_slot": str(rec.get("host_slot", "")),
+			"mount_slots": (rec.get("mount_slots", []) as Array).duplicate(),
+			"mesh_count": mc,
+			"cloth_count": cc,
+			"attached_bones": (rec.get("attached_bones", []) as Array).duplicate(),
+			"attached_sockets": (rec.get("attached_sockets", []) as Array).duplicate(),
+			"split_skirt_bones": (rec.get("split_skirt_bones", []) as Array).duplicate(),
+		}
+	return {
+		"mounted_count": items_out.size(),
+		"total_meshes": total_meshes,
+		"total_cloth_rigs": total_cloth,
+		"root_fallback_count": total_root_fb,
+		"items": items_out,
+		"cache": get_cache_stats(),
+	}
+
+
+func step_v2_mounts(
+	target_root: Node3D,
+	delta: float,
+	velocity: Vector3 = Vector3.ZERO,
+	wind: Vector3 = Vector3.ZERO
+) -> Dictionary:
+	step_secondary_motion(delta, velocity, wind)
+	var rel_wind: Vector3 = wind - velocity * 0.45
+	var cloth_reports: Array[Dictionary] = []
+	var max_pin_drift: float = 0.0
+	var total_wall_pens: int = 0
+	var total_leg_pens: int = 0
+	var max_stretch: float = 1.0
+
+	for mk: Variant in _v2_mounted_garments.keys():
+		var rec: Dictionary = _v2_mounted_garments[mk] as Dictionary
+		for cr_v: Variant in rec.get("cloth_rigs", []) as Array:
+			if cr_v is ClothRig and is_instance_valid(cr_v):
+				var diag: Dictionary = (cr_v as ClothRig).step_on_actor(target_root, rel_wind, delta)
+				diag["mount_key"] = str(mk)
+				cloth_reports.append(diag)
+				max_pin_drift = maxf(max_pin_drift, float(diag.get("pin_drift_m", 0.0)))
+				total_wall_pens += int(diag.get("wall_penetrations", 0))
+				total_leg_pens += int(diag.get("leg_penetrations", 0))
+				max_stretch = maxf(max_stretch, float(diag.get("max_stretch_ratio", 1.0)))
+
+	return {
+		"cloth_stepped": cloth_reports.size(),
+		"max_pin_drift_m": max_pin_drift,
+		"total_wall_penetrations": total_wall_pens,
+		"total_leg_penetrations": total_leg_pens,
+		"max_stretch_ratio": max_stretch,
+		"cloth_reports": cloth_reports,
+	}
+
+
+# Internal V2 Resource Resolution & Topology Staging Helpers
+
+func _find_exact_or_alias_bone(skel: Skeleton3D, bone_name: String) -> int:
+	if skel == null or bone_name.is_empty():
+		return -1
+	var exact: int = skel.find_bone(bone_name)
+	if exact >= 0:
+		return exact
+	var norm_req: String = _normalize_bone_key(bone_name)
+	var comp_req: String = _compact_bone_key(bone_name)
+	for i: int in range(skel.get_bone_count()):
+		var bn: String = skel.get_bone_name(i)
+		if _normalize_bone_key(bn) == norm_req or _compact_bone_key(bn) == comp_req:
+			return i
+	return -1
+
+
+func _is_known_socket_or_bone(socket_id: String, target_root: Node3D, skel: Skeleton3D) -> bool:
+	if V2_SOCKET_SPECS.has(socket_id):
+		return true
+	if target_root != null and target_root.has_method("get_socket_definition"):
+		var def: Variant = target_root.call("get_socket_definition", socket_id)
+		if def is Dictionary and not (def as Dictionary).is_empty():
+			return true
+	if skel != null and _find_exact_or_alias_bone(skel, socket_id) >= 0:
+		return true
+	return false
+
+
+func _validate_resource_reference_only(raw_res: Variant) -> Dictionary:
+	if raw_res == null:
+		return {"ok": false, "detail": "Resource is null"}
+	if raw_res is Mesh:
+		var m: Mesh = raw_res as Mesh
+		if m is BoxMesh:
+			return {"ok": false, "detail": "BoxMesh placeholder rejected for formal garment"}
+		if m.get_surface_count() <= 0:
+			return {"ok": false, "detail": "Mesh has 0 surfaces"}
+		return {"ok": true}
+	if raw_res is PackedScene:
+		return {"ok": true}
+	if raw_res is Node3D:
+		var audit: Dictionary = _audit_node3d_real_meshes(raw_res as Node3D)
+		if int(audit["real_mesh_count"]) <= 0 or int(audit["box_mesh_count"]) > 0:
+			return {"ok": false, "detail": "Node3D lacks real non-BoxMesh geometry (real=%d box=%d)" % [int(audit["real_mesh_count"]), int(audit["box_mesh_count"])]}
+		return {"ok": true}
+	if raw_res is String:
+		var path_s: String = (raw_res as String).strip_edges()
+		if path_s.is_empty():
+			return {"ok": false, "detail": "Empty resource path"}
+		var abs_p: String = ProjectSettings.globalize_path(path_s)
+		if FileAccess.file_exists(path_s) or FileAccess.file_exists(abs_p) or ResourceLoader.exists(path_s):
+			return {"ok": true}
+		return {"ok": false, "detail": "Formal garment resource does not exist: %s" % path_s}
+	if raw_res is Dictionary:
+		var rd: Dictionary = raw_res as Dictionary
+		var verts: Variant = rd.get("vertices", [])
+		var tris: Variant = rd.get("triangles", [])
+		if (verts is Array or verts is PackedVector3Array) and (tris is Array or tris is PackedInt32Array):
+			if verts.size() >= 3 and tris.size() >= 1:
+				return {"ok": true}
+		return {"ok": false, "detail": "Geometry dict lacks valid vertices/triangles"}
+	return {"ok": false, "detail": "Unsupported formal resource type"}
+
+
+func _audit_node3d_real_meshes(node: Node) -> Dictionary:
+	var real_count: int = 0
+	var box_count: int = 0
+	var stack: Array[Node] = [node]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is MeshInstance3D:
+			var m: Mesh = (cur as MeshInstance3D).mesh
+			if m != null:
+				if m is BoxMesh:
+					box_count += 1
+				elif m.get_surface_count() > 0:
+					real_count += 1
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+	return {"real_mesh_count": real_count, "box_mesh_count": box_count}
+
+
+func _instantiate_formal_resource(raw_res: Variant, cache_tag: String = "") -> Dictionary:
+	if raw_res == null:
+		return {"ok": false, "error": V2_ERROR_MISSING_RESOURCE, "detail": "Null formal garment resource"}
+
+	if raw_res is Mesh:
+		var m: Mesh = raw_res as Mesh
+		if m is BoxMesh or m.get_surface_count() <= 0:
+			return {"ok": false, "error": V2_ERROR_MISSING_RESOURCE, "detail": "Invalid or BoxMesh garment resource"}
+		if not cache_tag.is_empty():
+			var c_hit: Variant = _lru_get(_v2_resource_cache, _v2_resource_lru, cache_tag)
+			if c_hit is Mesh:
+				m = c_hit as Mesh
+			else:
+				_lru_put(_v2_resource_cache, _v2_resource_lru, cache_tag, m)
+		var mi := MeshInstance3D.new()
+		mi.name = "GarmentMesh_%s" % (cache_tag.replace("/", "_").replace(":", "_") if not cache_tag.is_empty() else "part")
+		mi.mesh = m
+		return {"ok": true, "node": mi, "mesh_count": 1}
+
+	if raw_res is PackedScene:
+		var ps: PackedScene = raw_res as PackedScene
+		var inst: Node = ps.instantiate()
+		if not (inst is Node3D):
+			if inst != null:
+				inst.free()
+			return {"ok": false, "error": V2_ERROR_MISSING_RESOURCE, "detail": "PackedScene root is not Node3D"}
+		var audit: Dictionary = _audit_node3d_real_meshes(inst)
+		if int(audit["real_mesh_count"]) <= 0 or int(audit["box_mesh_count"]) > 0:
+			inst.free()
+			return {"ok": false, "error": V2_ERROR_MISSING_RESOURCE, "detail": "PackedScene contains no real non-BoxMesh geometry"}
+		return {"ok": true, "node": inst as Node3D, "mesh_count": int(audit["real_mesh_count"])}
+
+	if raw_res is Node3D:
+		var n3: Node3D = raw_res as Node3D
+		var audit_n: Dictionary = _audit_node3d_real_meshes(n3)
+		if int(audit_n["real_mesh_count"]) <= 0 or int(audit_n["box_mesh_count"]) > 0:
+			return {"ok": false, "error": V2_ERROR_MISSING_RESOURCE, "detail": "Empty Node3D or BoxMesh placeholder strictly rejected"}
+		var dup_node: Node = n3.duplicate()
+		if dup_node is Node3D:
+			return {"ok": true, "node": dup_node as Node3D, "mesh_count": int(audit_n["real_mesh_count"])}
+		if dup_node != null:
+			dup_node.free()
+		return {"ok": false, "error": V2_ERROR_MISSING_RESOURCE, "detail": "Failed to duplicate Node3D garment"}
+
+	if raw_res is String:
+		var path_s: String = (raw_res as String).strip_edges()
+		if path_s.is_empty():
+			return {"ok": false, "error": V2_ERROR_MISSING_RESOURCE, "detail": "Empty garment resource path"}
+		var cached_res: Variant = _lru_get(_v2_resource_cache, _v2_resource_lru, path_s)
+		if cached_res is PackedScene:
+			return _instantiate_formal_resource(cached_res, "")
+		if cached_res is Mesh:
+			var mi_c := MeshInstance3D.new()
+			mi_c.name = "GarmentMesh_" + path_s.get_file().get_basename()
+			mi_c.mesh = cached_res as Mesh
+			return {"ok": true, "node": mi_c, "mesh_count": 1}
+
+		var abs_p: String = ProjectSettings.globalize_path(path_s)
+		var exists_file: bool = FileAccess.file_exists(path_s) or FileAccess.file_exists(abs_p)
+		if not exists_file and not ResourceLoader.exists(path_s):
+			return {"ok": false, "error": V2_ERROR_MISSING_RESOURCE, "detail": "Formal garment file not found: %s" % path_s}
+
+		# GLB / GLTF runtime-safe loader via GLTFDocument + PackedScene cache
+		if path_s.to_lower().ends_with(".glb") or path_s.to_lower().ends_with(".gltf"):
+			var raw_bytes: PackedByteArray = FileAccess.get_file_as_bytes(abs_p if FileAccess.file_exists(abs_p) else path_s)
+			if not raw_bytes.is_empty():
+				var gltf_doc := GLTFDocument.new()
+				var gltf_state := GLTFState.new()
+				var err: Error = gltf_doc.append_from_buffer(raw_bytes, abs_p.get_base_dir(), gltf_state)
+				if err == OK:
+					var gen_node: Node = gltf_doc.generate_scene(gltf_state)
+					if gen_node is Node3D:
+						var glb_audit: Dictionary = _audit_node3d_real_meshes(gen_node)
+						if int(glb_audit["real_mesh_count"]) > 0 and int(glb_audit["box_mesh_count"]) == 0:
+							# Pack template into cache for zero-reparse LRU hits!
+							var packed := PackedScene.new()
+							_set_owner_recursive(gen_node, gen_node)
+							if packed.pack(gen_node) == OK:
+								_lru_put(_v2_resource_cache, _v2_resource_lru, path_s, packed)
+							return {"ok": true, "node": gen_node as Node3D, "mesh_count": int(glb_audit["real_mesh_count"])}
+					if gen_node != null:
+						gen_node.free()
+					return {"ok": false, "error": V2_ERROR_MISSING_RESOURCE, "detail": "GLB contained no valid meshes: %s" % path_s}
+
+		if ResourceLoader.exists(path_s):
+			var loaded: Resource = ResourceLoader.load(path_s)
+			if loaded is PackedScene or loaded is Mesh:
+				_lru_put(_v2_resource_cache, _v2_resource_lru, path_s, loaded)
+				return _instantiate_formal_resource(loaded, "")
+
+		return {"ok": false, "error": V2_ERROR_MISSING_RESOURCE, "detail": "Failed to load formal garment resource: %s" % path_s}
+
+	if raw_res is Dictionary:
+		var built: Dictionary = _build_array_mesh_from_part_dict(raw_res as Dictionary, null, cache_tag)
+		if not bool(built.get("ok", false)):
+			return built
+		var mi_d := MeshInstance3D.new()
+		mi_d.name = "GarmentPart_" + str((raw_res as Dictionary).get("part_id", "mesh"))
+		mi_d.mesh = built["mesh"] as Mesh
+		return {"ok": true, "node": mi_d, "mesh_count": 1}
+
+	return {"ok": false, "error": V2_ERROR_MISSING_RESOURCE, "detail": "Unsupported garment resource type"}
+
+
+static func _set_owner_recursive(node: Node, owner_root: Node) -> void:
+	for ch: Node in node.get_children():
+		ch.owner = owner_root
+		_set_owner_recursive(ch, owner_root)
+
+
+func _build_array_mesh_from_part_dict(
+	part: Dictionary,
+	skel: Skeleton3D = null,
+	cache_key: String = ""
+) -> Dictionary:
+	if not cache_key.is_empty():
+		var cached: Variant = _lru_get(_v2_resource_cache, _v2_resource_lru, cache_key)
+		if cached is Mesh:
+			return {"ok": true, "mesh": cached as Mesh, "is_skinned": bool(part.get("skinned", false))}
+
+	var raw_verts: Variant = part.get("vertices", [])
+	var raw_tris: Variant = part.get("triangles", [])
+	var verts := PackedVector3Array()
+	if raw_verts is PackedVector3Array:
+		verts = raw_verts as PackedVector3Array
+	elif raw_verts is Array:
+		for v_raw: Variant in raw_verts as Array:
+			if v_raw is Vector3:
+				verts.append(v_raw as Vector3)
+			elif v_raw is Array and (v_raw as Array).size() >= 3:
+				var va: Array = v_raw as Array
+				verts.append(Vector3(float(va[0]), float(va[1]), float(va[2])))
+
+	var indices := PackedInt32Array()
+	if raw_tris is PackedInt32Array:
+		indices = raw_tris as PackedInt32Array
+	elif raw_tris is Array:
+		for t_raw: Variant in raw_tris as Array:
+			if t_raw is Array and (t_raw as Array).size() >= 3:
+				var ta: Array = t_raw as Array
+				indices.append(int(ta[0]))
+				indices.append(int(ta[1]))
+				indices.append(int(ta[2]))
+			elif t_raw is int or t_raw is float:
+				indices.append(int(t_raw))
+
+	if verts.size() < 3 or indices.size() < 3:
+		return {"ok": false, "error": V2_ERROR_MISSING_RESOURCE, "detail": "Part mesh requires >= 3 vertices and >= 1 triangle"}
+
+	var normals := PackedVector3Array()
+	normals.resize(verts.size())
+	var raw_norms: Variant = part.get("normals", null)
+	if raw_norms is PackedVector3Array and (raw_norms as PackedVector3Array).size() == verts.size():
+		normals = raw_norms as PackedVector3Array
+	elif raw_norms is Array and (raw_norms as Array).size() == verts.size():
+		for i: int in range(verts.size()):
+			var nv: Variant = (raw_norms as Array)[i]
+			if nv is Vector3:
+				normals[i] = nv as Vector3
+			elif nv is Array and (nv as Array).size() >= 3:
+				normals[i] = Vector3(float(nv[0]), float(nv[1]), float(nv[2])).normalized()
+	else:
+		for t: int in range(indices.size() / 3):
+			var ia: int = indices[t * 3 + 0]
+			var ib: int = indices[t * 3 + 1]
+			var ic: int = indices[t * 3 + 2]
+			if ia < verts.size() and ib < verts.size() and ic < verts.size():
+				var fn: Vector3 = (verts[ib] - verts[ia]).cross(verts[ic] - verts[ia])
+				if fn.length_squared() > 1e-10:
+					normals[ia] += fn
+					normals[ib] += fn
+					normals[ic] += fn
+		for i: int in range(normals.size()):
+			normals[i] = normals[i].normalized() if normals[i].length_squared() > 1e-10 else Vector3.UP
+
+	var colors := PackedColorArray()
+	colors.resize(verts.size())
+	for i: int in range(verts.size()):
+		colors[i] = Color(0.92, 0.92, 0.92, 1.0)
+
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+
+	var is_skinned: bool = false
+	var raw_weights: Variant = part.get("weights", null)
+	if skel != null and bool(part.get("skinned", false)) and raw_weights is Array and (raw_weights as Array).size() == verts.size():
+		var bone_arr := PackedInt32Array()
+		var weight_arr := PackedFloat32Array()
+		bone_arr.resize(verts.size() * 4)
+		weight_arr.resize(verts.size() * 4)
+		for vi: int in range(verts.size()):
+			var wlist: Variant = (raw_weights as Array)[vi]
+			var slots_written: int = 0
+			var wsum: float = 0.0
+			if wlist is Array:
+				for inf_v: Variant in wlist as Array:
+					if slots_written >= 4:
+						break
+					if inf_v is Dictionary:
+						var bn: String = str((inf_v as Dictionary).get("bone", ""))
+						var wv: float = float((inf_v as Dictionary).get("weight", 0.0))
+						var bidx: int = _find_exact_or_alias_bone(skel, bn)
+						if bidx >= 0 and wv > 0.0:
+							bone_arr[vi * 4 + slots_written] = bidx
+							weight_arr[vi * 4 + slots_written] = wv
+							wsum += wv
+							slots_written += 1
+			if wsum > 1e-6:
+				for s: int in range(slots_written):
+					weight_arr[vi * 4 + s] /= wsum
+			else:
+				var p_idx: int = maxi(0, _find_exact_or_alias_bone(skel, str(part.get("primary_bone", "chest"))))
+				bone_arr[vi * 4 + 0] = p_idx
+				weight_arr[vi * 4 + 0] = 1.0
+		arrays[Mesh.ARRAY_BONES] = bone_arr
+		arrays[Mesh.ARRAY_WEIGHTS] = weight_arr
+		is_skinned = true
+
+	var arr_mesh := ArrayMesh.new()
+	arr_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	if not cache_key.is_empty():
+		_lru_put(_v2_resource_cache, _v2_resource_lru, cache_key, arr_mesh)
+	return {"ok": true, "mesh": arr_mesh, "is_skinned": is_skinned}
+
+
+func _resolve_v2_target_bone_name(skel: Skeleton3D, requested_bone: String, target_root: Node3D, staged: Dictionary) -> String:
+	var clean: String = requested_bone.strip_edges()
+	if clean.is_empty():
+		return ""
+	var exact: int = _find_exact_or_alias_bone(skel, clean)
+	if exact >= 0:
+		return skel.get_bone_name(exact)
+	if (clean == "skirt_F" or clean == "skirt_B") and target_root != null and target_root.has_method("ensure_split_skirt_bones"):
+		staged["needs_split_skirt_bones"] = true
+		return clean
+	if (clean in ["jaw", "eyelid.L", "eyelid.R", "brow.L", "brow.R"]) and target_root != null and target_root.has_method("ensure_facial_bones"):
+		staged["needs_facial_bones"] = true
+		return clean
+	var slot_idx: int = _resolve_bone_index(skel, _normalize_slot_key(clean))
+	if slot_idx >= 0 and slot_idx < skel.get_bone_count():
+		var resolved: String = skel.get_bone_name(slot_idx)
+		if resolved.to_lower() == "root" and clean.to_lower() != "root":
+			return ""
+		return resolved
+	return ""
+
+
+func _stage_bone_part(
+	staged: Dictionary,
+	part: Dictionary,
+	skel: Skeleton3D,
+	target_root: Node3D,
+	item_id: String
+) -> Dictionary:
+	var part_id: String = str(part.get("part_id", part.get("partId", "part"))).strip_edges()
+	var req_bone: String = str(part.get("primary_bone", part.get("primaryBone", part.get("bone", "")))).strip_edges()
+	var resolved_bone: String = _resolve_v2_target_bone_name(skel, req_bone, target_root, staged)
+	if resolved_bone.is_empty():
+		return {
+			"ok": false,
+			"error": V2_ERROR_MISSING_BONES,
+			"garment_id": item_id,
+			"missing_bones": [req_bone],
+			"detail": "Bone part '%s' could not resolve bone '%s'" % [part_id, req_bone],
+		}
+
+	var part_res: Variant = part.get("mesh_resource_or_glb", part.get("mesh", part.get("node", null)))
+	var inst_res: Dictionary = {}
+	var is_skinned: bool = false
+	var cache_key: String = "%s::%s" % [item_id, part_id]
+
+	if part_res != null:
+		inst_res = _instantiate_formal_resource(part_res, cache_key if part_res is Mesh else "")
+	elif part.has("vertices") and part.has("triangles"):
+		var built: Dictionary = _build_array_mesh_from_part_dict(part, skel, cache_key)
+		if not bool(built.get("ok", false)):
+			return built
+		is_skinned = bool(built.get("is_skinned", false))
+		var mi := MeshInstance3D.new()
+		mi.name = "Part_%s_%s" % [item_id, part_id]
+		mi.mesh = built["mesh"] as Mesh
+		inst_res = {"ok": true, "node": mi, "mesh_count": 1}
+	else:
+		return {
+			"ok": false,
+			"error": V2_ERROR_MISSING_RESOURCE,
+			"garment_id": item_id,
+			"detail": "Bone part '%s' has no valid mesh or vertices/triangles" % part_id,
+		}
+
+	if not bool(inst_res.get("ok", false)):
+		return inst_res
+
+	var part_node: Node3D = inst_res["node"] as Node3D
+	var ch_hint: String = str(part.get("palette_channel", part.get("paletteChannel", "cloth_primary")))
+	part_node.set_meta("palette_channel", ch_hint)
+	part_node.set_meta("garment_id", item_id)
+	part_node.set_meta("part_id", part_id)
+
+	if is_skinned and part_node is MeshInstance3D:
+		(staged["skeleton_children"] as Array).append({
+			"node": part_node,
+			"bone_name": resolved_bone,
+			"kind": "skinned_shell",
+			"is_skinned": true,
+		})
+	else:
+		var att := BoneAttachment3D.new()
+		att.name = "V2Bone_%s_%s" % [item_id, part_id]
+		att.bone_name = resolved_bone
+		var off_raw: Variant = part.get("local_offset", part.get("localOffset", Vector3.ZERO))
+		part_node.position = _vec3_from_variant_v2(off_raw, Vector3.ZERO)
+		att.add_child(part_node)
+		(staged["skeleton_children"] as Array).append({
+			"node": att,
+			"bone_name": resolved_bone,
+			"kind": "segmented_shell",
+			"is_skinned": false,
+		})
+
+	if not (staged["attached_bones"] as Array).has(resolved_bone):
+		(staged["attached_bones"] as Array).append(resolved_bone)
+	if resolved_bone == "skirt_F" or resolved_bone == "skirt_B":
+		if not (staged["split_skirt_bones"] as Array).has(resolved_bone):
+			(staged["split_skirt_bones"] as Array).append(resolved_bone)
+	staged["mesh_count"] = int(staged["mesh_count"]) + int(inst_res.get("mesh_count", 1))
+	return {"ok": true}
+
+
+func _stage_rigid_socket_part(
+	staged: Dictionary,
+	sdict: Dictionary,
+	skel: Skeleton3D,
+	target_root: Node3D,
+	item_id: String
+) -> Dictionary:
+	var socket_id: String = str(sdict.get("socket_id", sdict.get("socketId", sdict.get("anchor_id", "")))).strip_edges()
+	if socket_id.is_empty() or not _is_known_socket_or_bone(socket_id, target_root, skel):
+		return {
+			"ok": false,
+			"error": V2_ERROR_MISSING_SOCKETS,
+			"garment_id": item_id,
+			"missing_sockets": [socket_id],
+			"detail": "Unknown rigid attachment socket '%s'" % socket_id,
+		}
+
+	# Enforce pure rigid SE(3) + uniform scale only (zero rubbery shear!)
+	var scale_raw: Variant = sdict.get("scale", sdict.get("uniform_scale", sdict.get("uniformScale", 1.0)))
+	var uniform_s: float = 1.0
+	if scale_raw is Vector3:
+		var sv: Vector3 = scale_raw as Vector3
+		if absf(sv.x - sv.y) > 1e-4 or absf(sv.y - sv.z) > 1e-4 or sv.x <= 0.0:
+			return {
+				"ok": false,
+				"error": V2_ERROR_RIGID_SHEAR,
+				"garment_id": item_id,
+				"detail": "Rigid socket '%s' forbids non-uniform scale/shear (%s)" % [socket_id, str(sv)],
+			}
+		uniform_s = sv.x
+	elif scale_raw is float or scale_raw is int:
+		uniform_s = float(scale_raw)
+		if not is_finite(uniform_s) or uniform_s <= 0.0:
+			return {"ok": false, "error": V2_ERROR_RIGID_SHEAR, "garment_id": item_id, "detail": "Invalid uniform scale"}
+
+	var part_res: Variant = sdict.get("mesh_resource_or_glb", sdict.get("mesh", sdict.get("node", null)))
+	var part_id: String = str(sdict.get("part_id", sdict.get("id", socket_id))).strip_edges()
+	var cache_key: String = "%s::socket::%s" % [item_id, part_id]
+	var inst_res: Dictionary = {}
+	if part_res != null:
+		inst_res = _instantiate_formal_resource(part_res, cache_key if part_res is Mesh else "")
+	elif sdict.has("vertices") and sdict.has("triangles"):
+		var built: Dictionary = _build_array_mesh_from_part_dict(sdict, null, cache_key)
+		if not bool(built.get("ok", false)):
+			return built
+		var mi := MeshInstance3D.new()
+		mi.name = "SocketMesh_%s_%s" % [item_id, part_id]
+		mi.mesh = built["mesh"] as Mesh
+		inst_res = {"ok": true, "node": mi, "mesh_count": 1}
+	else:
+		return {
+			"ok": false,
+			"error": V2_ERROR_MISSING_RESOURCE,
+			"garment_id": item_id,
+			"detail": "Rigid socket '%s' has no valid formal resource" % socket_id,
+		}
+
+	if not bool(inst_res.get("ok", false)):
+		return inst_res
+
+	var sock_def: Dictionary = V2_SOCKET_SPECS.get(socket_id, {}) as Dictionary
+	if sock_def.is_empty() and target_root != null and target_root.has_method("get_socket_definition"):
+		sock_def = target_root.call("get_socket_definition", socket_id) as Dictionary
+	var bone_req: String = str(sock_def.get("bone", socket_id))
+	var resolved_bone: String = _resolve_v2_target_bone_name(skel, bone_req, target_root, staged)
+	if resolved_bone.is_empty() and sock_def.has("fallback_bone"):
+		resolved_bone = _resolve_v2_target_bone_name(skel, str(sock_def["fallback_bone"]), target_root, staged)
+	if resolved_bone.is_empty():
+		var dead_n: Node = inst_res["node"] as Node
+		if dead_n != null and is_instance_valid(dead_n):
+			dead_n.free()
+		return {"ok": false, "error": V2_ERROR_MISSING_BONES, "garment_id": item_id, "missing_bones": [bone_req]}
+
+	var sock_node: Node3D = inst_res["node"] as Node3D
+	var base_off: Vector3 = sock_def.get("pos", Vector3.ZERO) as Vector3
+	var extra_off: Vector3 = _vec3_from_variant_v2(sdict.get("offset", sdict.get("translation_m", sdict.get("translationM", Vector3.ZERO))), Vector3.ZERO)
+	var q_rot: Quaternion = Quaternion.IDENTITY
+	if sdict.has("rotation_quat") or sdict.has("rotationQuat"):
+		q_rot = _quat_from_variant_v2(sdict.get("rotation_quat", sdict.get("rotationQuat")))
+	elif sdict.has("rotation_euler") or sdict.has("rotationEuler"):
+		var eul: Vector3 = _vec3_from_variant_v2(sdict.get("rotation_euler", sdict.get("rotationEuler")), Vector3.ZERO)
+		q_rot = Quaternion.from_euler(eul)
+
+	# Strictly orthonormal rotation * uniform scale (zero rubbery shear)
+	sock_node.transform = Transform3D(Basis(q_rot.normalized()).scaled(Vector3.ONE * uniform_s), base_off + extra_off)
+	sock_node.set_meta("rigid_socket_id", socket_id)
+	sock_node.set_meta("rigid_uniform_scale", uniform_s)
+	sock_node.set_meta("garment_id", item_id)
+	sock_node.set_meta("palette_channel", str(sdict.get("palette_channel", "cloth_accent")))
+
+	var att := BoneAttachment3D.new()
+	att.name = "V2Socket_%s_%s" % [item_id, socket_id.replace(".", "_")]
+	att.bone_name = resolved_bone
+	att.set_meta("socket_id", socket_id)
+	att.add_child(sock_node)
+	(staged["skeleton_children"] as Array).append({
+		"node": att,
+		"bone_name": resolved_bone,
+		"kind": "rigid_socket",
+		"is_skinned": false,
+	})
+	if not (staged["attached_bones"] as Array).has(resolved_bone):
+		(staged["attached_bones"] as Array).append(resolved_bone)
+	if not (staged["attached_sockets"] as Array).has(socket_id):
+		(staged["attached_sockets"] as Array).append(socket_id)
+	staged["mesh_count"] = int(staged["mesh_count"]) + int(inst_res.get("mesh_count", 1))
+	return {"ok": true}
+
+
+func _stage_split_skirt_panels(
+	staged: Dictionary,
+	split_skirts: Array,
+	skel: Skeleton3D,
+	target_root: Node3D,
+	item_id: String
+) -> Dictionary:
+	var seen_front: bool = false
+	var seen_back: bool = false
+	for panel_raw: Variant in split_skirts:
+		if not (panel_raw is Dictionary):
+			return {"ok": false, "error": V2_ERROR_INVALID_SKIRT, "garment_id": item_id, "detail": "Invalid split_skirt panel"}
+		var panel: Dictionary = panel_raw as Dictionary
+		if bool(panel.get("welded_cylinder", false)):
+			return {"ok": false, "error": V2_ERROR_INVALID_SKIRT, "garment_id": item_id, "detail": "Welded rigid cylinder skirt is forbidden; use separate skirt_F and skirt_B panels"}
+		var side: String = str(panel.get("side", panel.get("split_skirt_side", panel.get("splitSkirtSide", "")))).strip_edges().to_lower()
+		var target_bone: String = str(panel.get("bone", panel.get("primary_bone", ""))).strip_edges()
+		if target_bone.is_empty():
+			if side == "front" or side == "f" or side == "skirt_f":
+				target_bone = "skirt_F"
+			elif side == "back" or side == "b" or side == "skirt_b":
+				target_bone = "skirt_B"
+		if target_bone == "skirt_F":
+			seen_front = true
+		elif target_bone == "skirt_B":
+			seen_back = true
+		else:
+			return {"ok": false, "error": V2_ERROR_INVALID_SKIRT, "garment_id": item_id, "detail": "Split skirt panel must target 'skirt_F' or 'skirt_B' (got '%s')" % target_bone}
+
+		var part_copy: Dictionary = panel.duplicate(true)
+		part_copy["primary_bone"] = target_bone
+		if not part_copy.has("part_id"):
+			part_copy["part_id"] = "panel_%s" % target_bone
+		var perr: Dictionary = _stage_bone_part(staged, part_copy, skel, target_root, item_id)
+		if not bool(perr.get("ok", false)):
+			return perr
+
+	if not (seen_front and seen_back):
+		return {
+			"ok": false,
+			"error": V2_ERROR_INVALID_SKIRT,
+			"garment_id": item_id,
+			"detail": "Split skirt requires BOTH front (skirt_F) and back (skirt_B) articulated panels",
+		}
+	return {"ok": true}
+
+
+func _stage_top_level_resource(
+	staged: Dictionary,
+	raw_res: Variant,
+	plan: Dictionary,
+	skel: Skeleton3D,
+	target_root: Node3D,
+	item_id: String
+) -> Dictionary:
+	var mount_slots: Array = staged.get("mount_slots", []) as Array
+	var target_bones: Array[String] = []
+	for ms_v: Variant in mount_slots:
+		var ms: String = str(ms_v)
+		if V2_MOUNT_SLOT_DEFAULT_BONES.has(ms):
+			for b_v: Variant in V2_MOUNT_SLOT_DEFAULT_BONES[ms] as Array:
+				var bn: String = str(b_v)
+				if not target_bones.has(bn):
+					target_bones.append(bn)
+	if target_bones.is_empty():
+		var req_b: Variant = plan.get("required_bones", plan.get("requiredBones", []))
+		if req_b is Array and not (req_b as Array).is_empty():
+			target_bones.append(str((req_b as Array)[0]))
+		else:
+			target_bones.append("chest")
+
+	for idx: int in range(target_bones.size()):
+		var b_req: String = target_bones[idx]
+		var resolved_bone: String = _resolve_v2_target_bone_name(skel, b_req, target_root, staged)
+		if resolved_bone.is_empty():
+			return {"ok": false, "error": V2_ERROR_MISSING_BONES, "garment_id": item_id, "missing_bones": [b_req]}
+		var c_tag: String = "%s::top" % item_id if raw_res is Mesh else ""
+		var inst_res: Dictionary = _instantiate_formal_resource(raw_res, c_tag)
+		if not bool(inst_res.get("ok", false)):
+			return inst_res
+		var g_node: Node3D = inst_res["node"] as Node3D
+		g_node.set_meta("garment_id", item_id)
+		g_node.set_meta("palette_channel", str(plan.get("palette_channel", "cloth_primary")))
+		var att := BoneAttachment3D.new()
+		att.name = "V2Garment_%s_%s" % [item_id, resolved_bone.replace(".", "_")]
+		att.bone_name = resolved_bone
+		att.add_child(g_node)
+		(staged["skeleton_children"] as Array).append({
+			"node": att,
+			"bone_name": resolved_bone,
+			"kind": "garment_shell",
+			"is_skinned": false,
+		})
+		if not (staged["attached_bones"] as Array).has(resolved_bone):
+			(staged["attached_bones"] as Array).append(resolved_bone)
+		staged["mesh_count"] = int(staged["mesh_count"]) + int(inst_res.get("mesh_count", 1))
+	return {"ok": true}
+
+
+static func _vec3_from_variant_v2(raw: Variant, fallback: Vector3 = Vector3.ZERO) -> Vector3:
+	if raw is Vector3:
+		return raw as Vector3
+	if raw is Array and (raw as Array).size() >= 3:
+		var a: Array = raw as Array
+		return Vector3(float(a[0]), float(a[1]), float(a[2]))
+	if raw is PackedFloat32Array and (raw as PackedFloat32Array).size() >= 3:
+		var pf: PackedFloat32Array = raw as PackedFloat32Array
+		return Vector3(pf[0], pf[1], pf[2])
+	return fallback
+
+
+static func _quat_from_variant_v2(raw: Variant) -> Quaternion:
+	if raw is Quaternion:
+		return (raw as Quaternion).normalized()
+	if raw is Array and (raw as Array).size() >= 4:
+		var a: Array = raw as Array
+		return Quaternion(float(a[0]), float(a[1]), float(a[2]), float(a[3])).normalized()
+	return Quaternion.IDENTITY

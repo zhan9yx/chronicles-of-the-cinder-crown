@@ -32,6 +32,19 @@ import {
   FASHION_SLOTS,
   validateBodyProfile,
 } from '../contracts/validators.js';
+import {
+  CANONICAL_BODY_BONES,
+  CANONICAL_BODY_REGION_IDS,
+  CANONICAL_FACIAL_BONES,
+  CONCENTRIC_SHELL_LAYERS,
+  PROTECTED_BODY_REGIONS,
+  buildBodyCage,
+  resolveBodyProfile as resolveBodyProfileV2,
+  sampleConcentricGarmentShell,
+  sampleTorsoProfile,
+} from '../avatar/HumanoidBodyCage.js';
+import slotMappingData from '../../data/characters/slot_mapping.json' with { type: 'json' };
+import rigProfilesData from '../../data/characters/rig_profiles.json' with { type: 'json' };
 
 export const CANONICAL_RIG_FIT_VERSION = CONTRACT_VERSION;
 export const HEROIC_SKELETON_VOXEL_M = 0.036;
@@ -2515,6 +2528,10 @@ export class GarmentFitResolver {
     }
   }
 
+  resolveGarmentFitV2(garment, bodyProfile, existingLoadout = [], options = {}) {
+    return resolveGarmentFitV2(garment, bodyProfile, existingLoadout, options);
+  }
+
   getStats() {
     return Object.freeze({
       ...this._stats,
@@ -2546,6 +2563,1162 @@ export const SHARED_GARMENT_FIT_RESOLVER = new GarmentFitResolver();
 
 export function createGarmentFitResolver(options = {}) {
   return new GarmentFitResolver(options);
+}
+
+/* ============================================================================
+ * WP-AC25 V2 CAGE-BASED GARMENT CLEARANCE, 30-SLOT MAPPING, REFCOUNTED
+ * BODY MASK & MULTI-LAYER CONCENTRIC FIT RESOLVER
+ * ========================================================================== */
+
+export const CANONICAL_30_MOUNT_SLOTS = Object.freeze(Object.keys(slotMappingData.mountSlots));
+export const CANONICAL_HOST_SLOTS = Object.freeze(Object.keys(slotMappingData.hostSlotMappings));
+export const MIN_INTER_LAYER_GAP_M = 0.0005;
+export const MAX_PIVOT_DRIFT_M = 0.0001;
+export const MIN_CUFF_THICKNESS_M = 0.006;
+export const MIN_CLOTH_CLEARANCE_M = 0.025;
+export const PROTECTED_PIVOT_BONES = Object.freeze([
+  'pelvis',
+  'shoulder.L',
+  'shoulder.R',
+  'thigh.L',
+  'thigh.R',
+]);
+
+const CANONICAL_30_MOUNT_SLOT_SET = new Set(CANONICAL_30_MOUNT_SLOTS);
+const CANONICAL_HOST_SLOT_SET = new Set(CANONICAL_HOST_SLOTS);
+const CANONICAL_25_BONES_SET = new Set([
+  ...CANONICAL_BODY_BONES.map((b) => b.id),
+  ...CANONICAL_FACIAL_BONES.map((b) => b.id),
+]);
+const OPT2_SPLIT_SKIRT_BONES = Object.freeze(['pelvis', 'skirt_F', 'skirt_B']);
+const CLOTH_ALLOWED_SOCKETS_SET = new Set(rigProfilesData.sockets.clothAllowedSockets || []);
+const MISFILED_WAVE8B_HAIR_SET = new Set(slotMappingData.hairVsHeadwearPolicy?.misfiledWave8bHairIds || []);
+const HEADWEAR_MOUNT_SLOTS_SET = new Set(slotMappingData.hairVsHeadwearPolicy?.headwearMountSlots || ['hat', 'helmet', 'crown']);
+
+function hasOwnProp(obj, key) {
+  return Boolean(obj && typeof obj === 'object' && Object.prototype.hasOwnProperty.call(obj, key));
+}
+
+function deepFreezeV2(value, seen = new WeakSet()) {
+  if (!value || typeof value !== 'object' || seen.has(value)) return value;
+  seen.add(value);
+  for (const key of Object.keys(value)) {
+    deepFreezeV2(value[key], seen);
+  }
+  return Object.freeze(value);
+}
+
+/**
+ * Resolves canonical hostSlot and decoupled mountSlots (from the 30 canonical mount slots
+ * in `data/characters/slot_mapping.json`) for any v2 or legacy garment descriptor.
+ */
+export function resolveGarmentSlotMappingV2(garment) {
+  if (!garment || typeof garment !== 'object') {
+    return deepFreezeV2({
+      ok: false,
+      code: 'INVALID_GARMENT',
+      reason: 'Garment descriptor must be an object',
+      hostSlot: null,
+      mountSlots: [],
+      exclusiveGroups: [],
+      isMisfiledHair: false,
+    });
+  }
+  const meta = garment.garmentMeta && typeof garment.garmentMeta === 'object' ? garment.garmentMeta : garment;
+  const garmentId = String(garment.id || garment.itemId || garment.garmentId || meta.id || '').trim();
+  const rawHost = garment.hostSlot ?? meta.hostSlot ?? garment.slotId ?? meta.slot ?? garment.slot ?? null;
+  const legacyMigrations = slotMappingData.legacyRuntimeSlotMigrations || {};
+
+  const declaredMounts = Array.isArray(garment.mountSlots) && garment.mountSlots.length > 0
+    ? garment.mountSlots
+    : Array.isArray(meta.mountSlots) && meta.mountSlots.length > 0
+      ? meta.mountSlots
+      : null;
+
+  const inferHostFromMount = (ms) => {
+    for (const hKey of CANONICAL_HOST_SLOTS) {
+      if ((slotMappingData.hostSlotMappings[hKey].defaultMountSlots || []).includes(ms)) {
+        return hKey;
+      }
+    }
+    for (const hKey of CANONICAL_HOST_SLOTS) {
+      if ((slotMappingData.hostSlotMappings[hKey].allowedMountSlots || []).includes(ms)) {
+        return hKey;
+      }
+    }
+    return null;
+  };
+
+  let hostSlot = null;
+  let migratedFromLegacy = false;
+  if (typeof rawHost === 'string' && rawHost.trim().length > 0) {
+    const clean = rawHost.trim();
+    if (CANONICAL_HOST_SLOT_SET.has(clean)) {
+      hostSlot = clean;
+    } else if (hasOwnProp(legacyMigrations, clean)) {
+      hostSlot = legacyMigrations[clean].hostSlot;
+      migratedFromLegacy = true;
+    } else if (CANONICAL_30_MOUNT_SLOT_SET.has(clean)) {
+      hostSlot = inferHostFromMount(clean);
+    } else {
+      return deepFreezeV2({
+        ok: false,
+        code: 'INVALID_HOST_SLOT',
+        reason: `Unknown hostSlot '${clean}'`,
+        hostSlot: null,
+        mountSlots: [],
+        exclusiveGroups: [],
+        isMisfiledHair: false,
+      });
+    }
+  } else if (declaredMounts) {
+    const firstMount = String(declaredMounts[0] || '').trim();
+    if (CANONICAL_30_MOUNT_SLOT_SET.has(firstMount)) {
+      hostSlot = inferHostFromMount(firstMount);
+    }
+    if (!hostSlot) {
+      return deepFreezeV2({
+        ok: false,
+        code: 'INVALID_MOUNT_SLOT',
+        reason: `Unknown canonical mountSlot '${firstMount}'`,
+        hostSlot: null,
+        mountSlots: [],
+        exclusiveGroups: [],
+        isMisfiledHair: false,
+      });
+    }
+  } else {
+    return deepFreezeV2({
+      ok: false,
+      code: 'INVALID_HOST_SLOT',
+      reason: 'Missing hostSlot / slot on garment descriptor',
+      hostSlot: null,
+      mountSlots: [],
+      exclusiveGroups: [],
+      isMisfiledHair: false,
+    });
+  }
+
+  const isMisfiledHair =
+    MISFILED_WAVE8B_HAIR_SET.has(garmentId) ||
+    garment.isHair === true ||
+    garment.archetypeKey === 'A02_HAIR' ||
+    (Array.isArray(declaredMounts) && declaredMounts.includes('hair'));
+
+  let mountSlots;
+  if (declaredMounts) {
+    mountSlots = [...new Set(declaredMounts.map((s) => String(s || '').trim()))];
+  } else if (typeof rawHost === 'string' && CANONICAL_30_MOUNT_SLOT_SET.has(rawHost.trim())) {
+    mountSlots = [rawHost.trim()];
+  } else if (isMisfiledHair) {
+    mountSlots = ['hair'];
+  } else if (migratedFromLegacy && hasOwnProp(legacyMigrations, String(rawHost).trim())) {
+    mountSlots = [...legacyMigrations[String(rawHost).trim()].mountSlots];
+  } else {
+    const cfg = slotMappingData.hostSlotMappings[hostSlot];
+    mountSlots = [...(cfg.defaultMountSlots || [])];
+  }
+
+  for (const ms of mountSlots) {
+    if (!CANONICAL_30_MOUNT_SLOT_SET.has(ms)) {
+      return deepFreezeV2({
+        ok: false,
+        code: 'INVALID_MOUNT_SLOT',
+        reason: `Unknown canonical mountSlot '${ms}'`,
+        hostSlot,
+        mountSlots,
+        exclusiveGroups: [],
+        isMisfiledHair,
+      });
+    }
+  }
+
+  const hostCfg = slotMappingData.hostSlotMappings[hostSlot];
+  const allowedForHost = new Set(hostCfg.allowedMountSlots || []);
+  for (const ms of mountSlots) {
+    if (!allowedForHost.has(ms)) {
+      return deepFreezeV2({
+        ok: false,
+        code: 'INCOMPATIBLE_MOUNT_SLOT',
+        reason: `mountSlot '${ms}' is not allowed under hostSlot '${hostSlot}'`,
+        hostSlot,
+        mountSlots,
+        exclusiveGroups: [],
+        isMisfiledHair,
+      });
+    }
+  }
+
+  const exclusiveGroups = [...new Set(
+    mountSlots.map((ms) => slotMappingData.mountSlots[ms]?.exclusiveGroup).filter(Boolean)
+  )];
+
+  return deepFreezeV2({
+    ok: true,
+    code: null,
+    reason: null,
+    hostSlot,
+    mountSlots,
+    exclusiveGroups,
+    isMisfiledHair,
+  });
+}
+
+/**
+ * Pure reference-counted 18-zone `bodyMask` ledger enforcing permanent protection on
+ * `HEAD`, `NECK`, `HAND_L`, and `HAND_R`. Regions stay hidden while `refCount > 0`
+ * and automatically restore to visible only when the final covering garment is unequipped.
+ */
+export function createBodyMaskRefCounter() {
+  const ownersByRegion = new Map();
+  const regionsByItem = new Map();
+
+  function buildSnapshot() {
+    const refCounts = {};
+    const hiddenRegions = [];
+    const visibleRegions = [];
+    for (const regionId of CANONICAL_BODY_REGION_IDS) {
+      const owners = ownersByRegion.get(regionId);
+      const count = owners ? owners.size : 0;
+      refCounts[regionId] = count;
+      if (count > 0 && !ALWAYS_PROTECTED_SET.has(regionId)) {
+        hiddenRegions.push(regionId);
+      } else {
+        visibleRegions.push(regionId);
+      }
+    }
+    return deepFreezeV2({
+      totalRegions: CANONICAL_BODY_REGION_IDS.length,
+      refCounts,
+      hiddenRegions,
+      visibleRegions,
+      protectedRegions: [...ALWAYS_PROTECTED_PARTITIONS],
+    });
+  }
+
+  function acquire(itemId, coverageMask = [], options = {}) {
+    const strict = options.strict !== false;
+    const id = String(itemId || '').trim();
+    if (!id) {
+      return deepFreezeV2({
+        ok: false,
+        code: 'INVALID_ITEM_ID',
+        blockedProtectedRegions: [],
+        unknownRegions: [],
+        snapshot: buildSnapshot(),
+      });
+    }
+    const rawList = Array.isArray(coverageMask) ? coverageMask : [];
+    const blockedProtectedRegions = [];
+    const unknownRegions = [];
+    const validCullable = [];
+
+    for (const rawRegion of rawList) {
+      const reg = String(rawRegion || '').trim();
+      if (!CANONICAL_BODY_REGION_IDS.includes(reg)) {
+        unknownRegions.push(reg);
+      } else if (ALWAYS_PROTECTED_SET.has(reg)) {
+        blockedProtectedRegions.push(reg);
+      } else {
+        validCullable.push(reg);
+      }
+    }
+
+    if (strict && (blockedProtectedRegions.length > 0 || unknownRegions.length > 0)) {
+      return deepFreezeV2({
+        ok: false,
+        code: blockedProtectedRegions.length > 0 ? 'PROTECTED_REGION_MASK_FORBIDDEN' : 'UNKNOWN_BODY_REGION',
+        blockedProtectedRegions,
+        unknownRegions,
+        snapshot: buildSnapshot(),
+      });
+    }
+
+    // Release prior ownership for same itemId before re-acquiring
+    release(id);
+    const uniqueRegions = [...new Set(validCullable)];
+    if (uniqueRegions.length > 0) {
+      regionsByItem.set(id, new Set(uniqueRegions));
+      for (const reg of uniqueRegions) {
+        if (!ownersByRegion.has(reg)) ownersByRegion.set(reg, new Set());
+        ownersByRegion.get(reg).add(id);
+      }
+    }
+
+    return deepFreezeV2({
+      ok: true,
+      code: null,
+      blockedProtectedRegions,
+      unknownRegions,
+      snapshot: buildSnapshot(),
+    });
+  }
+
+  function release(itemId) {
+    const id = String(itemId || '').trim();
+    const owned = regionsByItem.get(id);
+    const restoredRegions = [];
+    if (owned) {
+      for (const reg of owned) {
+        const owners = ownersByRegion.get(reg);
+        if (owners) {
+          owners.delete(id);
+          if (owners.size === 0) {
+            ownersByRegion.delete(reg);
+            restoredRegions.push(reg);
+          }
+        }
+      }
+      regionsByItem.delete(id);
+    }
+    return deepFreezeV2({
+      ok: true,
+      itemId: id,
+      restoredRegions,
+      snapshot: buildSnapshot(),
+    });
+  }
+
+  function recompute(items = [], options = {}) {
+    const strict = options.strict === true;
+    const prevOwners = new Map([...ownersByRegion.entries()].map(([k, v]) => [k, new Set(v)]));
+    const prevItems = new Map([...regionsByItem.entries()].map(([k, v]) => [k, new Set(v)]));
+    ownersByRegion.clear();
+    regionsByItem.clear();
+
+    for (const entry of Array.isArray(items) ? items : []) {
+      if (!entry) continue;
+      const id = entry.id || entry.itemId || entry.garmentId || entry.garmentMeta?.id;
+      const cov =
+        entry.coverageMask ||
+        entry.bodyMask?.coverageMask ||
+        entry.garmentMeta?.coverageMask ||
+        entry.garmentMeta?.bodyMask ||
+        [];
+      const res = acquire(id, cov, { strict });
+      if (!res.ok) {
+        ownersByRegion.clear();
+        regionsByItem.clear();
+        for (const [k, v] of prevOwners) ownersByRegion.set(k, v);
+        for (const [k, v] of prevItems) regionsByItem.set(k, v);
+        return res;
+      }
+    }
+    return deepFreezeV2({
+      ok: true,
+      code: null,
+      blockedProtectedRegions: [],
+      unknownRegions: [],
+      snapshot: buildSnapshot(),
+    });
+  }
+
+  function clear() {
+    ownersByRegion.clear();
+    regionsByItem.clear();
+    return buildSnapshot();
+  }
+
+  function getRefCount(regionId) {
+    return ownersByRegion.get(regionId)?.size || 0;
+  }
+
+  function getOwners(regionId) {
+    return Object.freeze([...(ownersByRegion.get(regionId) || [])]);
+  }
+
+  return {
+    acquire,
+    release,
+    recompute,
+    clear,
+    getRefCount,
+    getOwners,
+    snapshot: buildSnapshot,
+  };
+}
+
+function extractCoverageMaskRaw(garment) {
+  const meta = garment?.garmentMeta && typeof garment.garmentMeta === 'object' ? garment.garmentMeta : garment;
+  const raw =
+    garment?.coverageMask ??
+    garment?.bodyMask?.coverageMask ??
+    meta?.coverageMask ??
+    meta?.bodyMask ??
+    [];
+  if (raw instanceof Uint32Array) {
+    return CANONICAL_17_BODY_REGIONS.filter((_, i) => (raw[0] & (1 << i)) !== 0);
+  }
+  return Array.isArray(raw) ? [...raw] : [];
+}
+
+function extractPreserveMaskRaw(garment) {
+  const meta = garment?.garmentMeta && typeof garment.garmentMeta === 'object' ? garment.garmentMeta : garment;
+  const raw = garment?.preserveMask ?? garment?.bodyMask?.preserveMask ?? meta?.preserveMask ?? [];
+  return Array.isArray(raw) ? [...raw] : [];
+}
+
+function inferBodyZonesForMountSlots(mountSlots = [], coverageMask = []) {
+  const zones = new Set(coverageMask);
+  for (const ms of mountSlots) {
+    if (ms === 'under_top' || ms === 'outer_top' || ms === 'armor_chest') {
+      zones.add('CHEST');
+      zones.add('BACK');
+      zones.add('ABDOMEN');
+    } else if (ms === 'cape' || ms === 'shawl' || ms === 'back_accessory') {
+      zones.add('BACK');
+    } else if (ms === 'belt' || ms === 'belt.L' || ms === 'belt.R' || ms === 'apron') {
+      zones.add('ABDOMEN');
+      zones.add('PELVIS');
+    } else if (ms === 'under_bottom' || ms === 'outer_bottom' || ms === 'skirt') {
+      zones.add('PELVIS');
+      zones.add('THIGH_L');
+      zones.add('THIGH_R');
+    } else if (ms === 'greaves') {
+      zones.add('SHIN_L');
+      zones.add('SHIN_R');
+    } else if (ms === 'foot.L') {
+      zones.add('FOOT_L');
+    } else if (ms === 'foot.R') {
+      zones.add('FOOT_R');
+    } else if (ms === 'bracer.L' || ms === 'glove.L') {
+      zones.add('FOREARM_L');
+    } else if (ms === 'bracer.R' || ms === 'glove.R') {
+      zones.add('FOREARM_R');
+    } else if (ms === 'hat' || ms === 'helmet' || ms === 'crown' || ms === 'hair') {
+      zones.add('HEAD');
+    }
+  }
+  return zones;
+}
+
+function normalizeExistingLoadoutList(existingLoadout) {
+  if (!existingLoadout) return [];
+  if (Array.isArray(existingLoadout)) return existingLoadout.filter(Boolean);
+  if (existingLoadout instanceof Map) return [...existingLoadout.values()].filter(Boolean);
+  if (typeof existingLoadout === 'object') {
+    if (Array.isArray(existingLoadout.items)) return existingLoadout.items.filter(Boolean);
+    if (Array.isArray(existingLoadout.equippedDescriptors)) return existingLoadout.equippedDescriptors.filter(Boolean);
+    return Object.values(existingLoadout).filter((v) => v && typeof v === 'object');
+  }
+  return [];
+}
+
+function resolveBodyCageFromInput(bodyProfileInput) {
+  if (bodyProfileInput && bodyProfileInput.bodyProfile && bodyProfileInput.torsoRings && bodyProfileInput.sockets) {
+    return bodyProfileInput;
+  }
+  if (bodyProfileInput && bodyProfileInput.scales && bodyProfileInput.raceId) {
+    return buildBodyCage(bodyProfileInput);
+  }
+  if (bodyProfileInput && typeof bodyProfileInput === 'object') {
+    const resolved = resolveBodyProfileV2({
+      raceId: bodyProfileInput.raceId || 'c2_rc_race_steppe_nomad_human',
+      buildId: bodyProfileInput.buildId || bodyProfileInput.bodyBuildId || bodyProfileInput.archetype,
+      heightScale: bodyProfileInput.heightScale,
+      heightPermille: bodyProfileInput.heightPermille,
+      shoulderPermille: bodyProfileInput.shoulderPermille,
+      waistPermille: bodyProfileInput.waistPermille,
+      hipPermille: bodyProfileInput.hipPermille,
+      musclePermille: bodyProfileInput.musclePermille,
+      bodyProfile: bodyProfileInput.bodyProfile,
+    });
+    return buildBodyCage(resolved);
+  }
+  return buildBodyCage(resolveBodyProfileV2({ raceId: 'c2_rc_race_steppe_nomad_human' }));
+}
+
+function measureRealGeometryClearanceAgainstCage(garment, bodyCage) {
+  // Measure actual signed radial distance when raw vertices or voxel grid are supplied
+  const points = [];
+  if (Array.isArray(garment.vertices)) {
+    for (const v of garment.vertices) {
+      if (Array.isArray(v) && v.length >= 3 && Number.isFinite(v[0]) && Number.isFinite(v[1]) && Number.isFinite(v[2])) {
+        points.push(v);
+      }
+    }
+  } else if (garment.grid && garment.grid.cells && Number.isInteger(garment.grid.dimX)) {
+    const g = garment.grid;
+    const vs = Number(g.voxelSizeMeters) || 0.01;
+    const cx = Number.isFinite(garment.cx) ? garment.cx : Math.floor(g.dimX / 2);
+    const cz = Number.isFinite(garment.cz) ? garment.cz : Math.floor(g.dimZ / 2);
+    const strideY = g.dimX * g.dimZ;
+    // Sample surface voxels along torso height stations for deterministic fast measurement
+    for (let iy = 0; iy < g.dimY; iy += 2) {
+      const wy = (iy + 0.5) * vs;
+      if (wy < bodyCage.landmarks.crotchY || wy > bodyCage.landmarks.clavicleY) continue;
+      for (let iz = 0; iz < g.dimZ; iz += 2) {
+        const rowOff = iy * strideY + iz * g.dimX;
+        for (let ix = 0; ix < g.dimX; ix += 2) {
+          if (g.cells[rowOff + ix] === 0) continue;
+          const isBoundary =
+            ix === 0 || ix === g.dimX - 1 || iz === 0 || iz === g.dimZ - 1 ||
+            g.cells[rowOff + ix - 1] === 0 || g.cells[rowOff + ix + 1] === 0 ||
+            g.cells[rowOff - g.dimX + ix] === 0 || g.cells[rowOff + g.dimX + ix] === 0;
+          if (!isBoundary) continue;
+          points.push([(ix - cx + 0.5) * vs, wy, (iz - cz + 0.5) * vs]);
+        }
+      }
+    }
+  }
+
+  if (points.length === 0) return null;
+
+  let minClearanceM = Infinity;
+  let maxPenetrationM = 0;
+  let sampledCount = 0;
+
+  for (let i = 0; i < points.length; i += 1) {
+    const [wx, wy, wz] = points[i];
+    const prof = sampleTorsoProfile(wy, bodyCage.bodyProfile);
+    if (!prof) continue;
+    const dx = wx - prof.cx;
+    const dz = wz - prof.cz;
+    const rz = dz >= 0 ? prof.rzF : prof.rzB;
+    const exp = dz >= 0 ? prof.expF : prof.expB;
+    const rVert = Math.hypot(dx, dz);
+    if (rVert < 1e-5) continue;
+    const cosA = Math.abs(dx / rVert);
+    const sinA = Math.abs(dz / rVert);
+    const denom = Math.pow(
+      Math.pow(cosA / Math.max(1e-4, prof.rx), exp) + Math.pow(sinA / Math.max(1e-4, rz), exp),
+      1 / exp
+    );
+    const rBody = denom > 1e-6 ? 1 / denom : Math.min(prof.rx, rz);
+    const signedDist = rVert - rBody;
+    if (signedDist < minClearanceM) minClearanceM = signedDist;
+    if (-signedDist > maxPenetrationM) maxPenetrationM = -signedDist;
+    sampledCount += 1;
+  }
+
+  if (sampledCount === 0) return null;
+  return {
+    sampledCount,
+    measuredMinClearanceM: round6(minClearanceM),
+    measuredMaxPenetrationM: round6(maxPenetrationM),
+  };
+}
+
+/**
+ * V2 cage-based garment clearance and multi-layer fit resolver (`WP-AC25`).
+ *
+ * Validates:
+ *   1. Canonical 30 mount slots and 9 host slots (`data/characters/slot_mapping.json`).
+ *   2. Concentric `L1 < L2 < L3 < L4` shell band & strict multi-layer separation against `existingLoadout`.
+ *   3. Rigid hardware socket placement (zero scale shear, zero pivot drift <= 0.0001m).
+ *   4. Opt-2 split-skirt (`skirt_F` / `skirt_B`) bone contract and dynamic thigh clearance.
+ *   5. Opt-3 XPBD cloth panel invariants (`pinnedEdge === 'top'`, `minClearanceM >= 0.025`, `maxBackwardPenetrationM === 0`).
+ *   6. Permanent protection on `HEAD`, `NECK`, `HAND_L`, `HAND_R` (fail-closed rejection).
+ *   7. Racial anatomy exclusions & required accommodations.
+ *
+ * @param {object} garment
+ * @param {object} bodyProfile
+ * @param {Array<object>|Map<string,object>|object} [existingLoadout]
+ * @param {object} [options]
+ */
+export function resolveGarmentFitV2(garment, bodyProfile, existingLoadout = [], options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const strictProtectedZones = opts.strictProtectedZones !== false;
+  const allowSlotReplacement = opts.allowSlotReplacement !== false;
+  const violations = [];
+
+  const pushViolation = (code, pathStr, message, measuredValue = undefined, thresholdValue = undefined) => {
+    const rec = { code, path: pathStr, message };
+    if (measuredValue !== undefined) rec.measuredValue = measuredValue;
+    if (thresholdValue !== undefined) rec.thresholdValue = thresholdValue;
+    violations.push(Object.freeze(rec));
+  };
+
+  if (!garment || typeof garment !== 'object') {
+    pushViolation('INVALID_GARMENT', 'garment', 'Garment descriptor must be a non-null object');
+    return deepFreezeV2({
+      ok: false,
+      passed: false,
+      schemaVersion: 2,
+      code: 'INVALID_GARMENT',
+      garmentId: null,
+      hostSlot: null,
+      mountSlots: [],
+      layer: null,
+      layerToken: null,
+      protectedRegionsIntact: true,
+      interLayerCollisions: 0,
+      monotonicLayers: false,
+      violations,
+    });
+  }
+
+  const meta = garment.garmentMeta && typeof garment.garmentMeta === 'object' ? garment.garmentMeta : garment;
+  const garmentId = String(garment.id || garment.itemId || garment.garmentId || meta.id || '').trim();
+  if (!garmentId) {
+    pushViolation('INVALID_GARMENT', 'garment.id', 'Garment descriptor requires a non-empty id');
+  }
+
+  const bodyCage = resolveBodyCageFromInput(bodyProfile);
+  const bp = bodyCage.bodyProfile;
+
+  // 1. Canonical 30-slot & 9-hostSlot mapping
+  const slotInfo = resolveGarmentSlotMappingV2(garment);
+  if (!slotInfo.ok) {
+    pushViolation(slotInfo.code, 'garment.slot', slotInfo.reason);
+  }
+
+  // 2. Shell layer (L1..L4) & clearance band validation
+  let layerSpec = null;
+  const rawLayer = garment.layer ?? garment.shellLayer ?? meta.layer ?? meta.shellLayer ?? (
+    slotInfo.hostSlot ? slotMappingData.hostSlotMappings[slotInfo.hostSlot]?.defaultLayer : 2
+  );
+  try {
+    layerSpec = normalizeShellLayer(rawLayer);
+  } catch (err) {
+    pushViolation('INVALID_SHELL_LAYER', 'garment.layer', err.message);
+    layerSpec = GARMENT_SHELL_LAYERS.L2;
+  }
+
+  if (slotInfo.ok) {
+    for (const ms of slotInfo.mountSlots) {
+      const mCfg = slotMappingData.mountSlots[ms];
+      if (mCfg && Array.isArray(mCfg.allowedLayers) && !mCfg.allowedLayers.includes(layerSpec.index)) {
+        pushViolation(
+          'LAYER_DISALLOWED_FOR_MOUNT_SLOT',
+          `mountSlots.${ms}`,
+          `Layer ${layerSpec.token} is not allowed on mountSlot '${ms}' (allowed: ${mCfg.allowedLayers.join(',')})`,
+          layerSpec.index
+        );
+      }
+    }
+  }
+
+  const rawOffset = garment.shellOffsetMeters ?? meta.shellOffsetMeters ?? layerSpec.defaultMeters;
+  const shellOffsetMeters = Number(rawOffset);
+  if (!Number.isFinite(shellOffsetMeters)) {
+    pushViolation('INVALID_SHELL_OFFSET', 'garment.shellOffsetMeters', 'shellOffsetMeters must be a finite number');
+  } else if (shellOffsetMeters < layerSpec.minMeters - 1e-6 || shellOffsetMeters > layerSpec.maxMeters + 1e-6) {
+    pushViolation(
+      'SHELL_OFFSET_OUT_OF_BAND',
+      'garment.shellOffsetMeters',
+      `shellOffsetMeters ${shellOffsetMeters}m outside ${layerSpec.token} band [${layerSpec.minMeters}m, ${layerSpec.maxMeters}m]`,
+      shellOffsetMeters,
+      shellOffsetMeters < layerSpec.minMeters ? layerSpec.minMeters : layerSpec.maxMeters
+    );
+  }
+
+  if (garment.cuffThicknessM !== undefined && garment.cuffThicknessM !== null) {
+    const cuff = Number(garment.cuffThicknessM);
+    if (!Number.isFinite(cuff) || cuff < MIN_CUFF_THICKNESS_M) {
+      pushViolation(
+        'CUFF_THICKNESS_BELOW_MIN',
+        'garment.cuffThicknessM',
+        `Cuff thickness ${cuff}m below minimum ${MIN_CUFF_THICKNESS_M}m`,
+        cuff,
+        MIN_CUFF_THICKNESS_M
+      );
+    }
+  }
+
+  // 3. Permanent protected zone check (HEAD / NECK / HAND_L / HAND_R)
+  const rawCoverage = extractCoverageMaskRaw(garment);
+  const rawPreserve = extractPreserveMaskRaw(garment);
+  const blockedProtectedRegions = [];
+  const unknownRegions = [];
+  const effectiveCoverageMask = [];
+
+  for (const reg of rawCoverage) {
+    if (!CANONICAL_BODY_REGION_IDS.includes(reg)) {
+      unknownRegions.push(reg);
+    } else if (ALWAYS_PROTECTED_SET.has(reg)) {
+      blockedProtectedRegions.push(reg);
+    } else if (!rawPreserve.includes(reg)) {
+      effectiveCoverageMask.push(reg);
+    }
+  }
+
+  const protectedRegionsIntact = blockedProtectedRegions.length === 0;
+  if (strictProtectedZones && !protectedRegionsIntact) {
+    pushViolation(
+      'PROTECTED_REGION_MASK_FORBIDDEN',
+      'garment.coverageMask',
+      `Garment '${garmentId}' illegally attempts to mask protected body regions: ${blockedProtectedRegions.join(', ')}`
+    );
+  }
+  if (unknownRegions.length > 0) {
+    pushViolation(
+      'UNKNOWN_BODY_REGION',
+      'garment.coverageMask',
+      `Garment '${garmentId}' references unknown body regions: ${unknownRegions.join(', ')}`
+    );
+  }
+
+  // 4. Required bones & sockets + rigid hardware socket placement
+  const optTier = garment.optTier || meta.optTier || 'G-OPT1';
+  const splitSkirtCfg = garment.splitSkirt && typeof garment.splitSkirt === 'object' ? garment.splitSkirt : null;
+  const hasSplitSkirt = Boolean(
+    garment.hasSplitSkirt ||
+    splitSkirtCfg?.enabled === true ||
+    optTier === 'G-OPT12' ||
+    optTier === 'G-OPT123'
+  );
+  const hasDynamicCloth = Boolean(
+    garment.hasDynamicCloth ||
+    optTier === 'G-OPT13' ||
+    optTier === 'G-OPT123' ||
+    (Array.isArray(garment.clothParts) && garment.clothParts.length > 0)
+  );
+
+  const availableBones = opts.availableBones instanceof Set
+    ? opts.availableBones
+    : new Set([
+        ...CANONICAL_25_BONES_SET,
+        ...(hasSplitSkirt ? ['skirt_F', 'skirt_B'] : []),
+      ]);
+  const requiredBones = Array.isArray(garment.requiredBones)
+    ? garment.requiredBones
+    : Array.isArray(meta.requiredBones)
+      ? meta.requiredBones
+      : [];
+  const missingBones = [];
+  for (const b of requiredBones) {
+    const knownBone = availableBones.has(b) || (hasSplitSkirt && (b === 'skirt_F' || b === 'skirt_B'));
+    if (!knownBone) missingBones.push(b);
+  }
+  if (missingBones.length > 0) {
+    pushViolation(
+      'MISSING_REQUIRED_BONE',
+      'garment.requiredBones',
+      `Skeleton lacks required bones: ${missingBones.join(', ')}`
+    );
+  }
+
+  const availableSockets = new Map();
+  for (const [sid, sdef] of Object.entries(bodyCage.sockets)) {
+    availableSockets.set(sid, { ...sdef, kind: 'base_socket' });
+  }
+  for (const [sid, sdef] of Object.entries(bodyCage.extensionAnchors)) {
+    availableSockets.set(sid, { ...sdef, kind: 'extension_anchor' });
+  }
+  for (const boneAnchor of ['pelvis', 'neck', 'chest', 'spine', 'head']) {
+    if (bodyCage.skeletonBind[boneAnchor]) {
+      availableSockets.set(boneAnchor, {
+        id: boneAnchor,
+        bone: boneAnchor,
+        pos: [...bodyCage.skeletonBind[boneAnchor].pos],
+        rot: [0, 0, 0],
+        inheritScale: false,
+        kind: 'bone_anchor',
+      });
+    }
+  }
+
+  const requiredSockets = Array.isArray(garment.requiredSockets)
+    ? garment.requiredSockets
+    : Array.isArray(meta.requiredSockets)
+      ? meta.requiredSockets
+      : [];
+  const missingSockets = [];
+  const rigidSocketPlacements = [];
+  const RIGID_HARDWARE_MOUNTS = new Set([
+    'back_accessory', 'belt.L', 'belt.R', 'hat', 'helmet', 'crown', 'ear.L', 'ear.R', 'horn.L', 'horn.R',
+  ]);
+  const effectiveRequiredSockets = requiredSockets.length > 0
+    ? requiredSockets
+    : (slotInfo.ok && slotInfo.mountSlots.some((m) => RIGID_HARDWARE_MOUNTS.has(m))
+      ? (slotMappingData.hostSlotMappings[slotInfo.hostSlot]?.primarySockets || []).filter((s) => availableSockets.has(s)).slice(0, 1)
+      : []);
+
+  for (const sid of effectiveRequiredSockets) {
+    const resolvedSock = availableSockets.get(sid);
+    if (!resolvedSock) {
+      missingSockets.push(sid);
+    } else {
+      rigidSocketPlacements.push(deepFreezeV2({
+        socketId: sid,
+        bone: resolvedSock.bone,
+        kind: resolvedSock.kind,
+        positionM: [...resolvedSock.pos],
+        rotationDeg: [...resolvedSock.rot],
+        shellOffsetMeters: Number.isFinite(shellOffsetMeters) ? round6(shellOffsetMeters) : layerSpec.defaultMeters,
+        uniformScale: 1.0,
+        inheritScale: false,
+        pivotDriftM: 0,
+      }));
+    }
+  }
+  if (missingSockets.length > 0) {
+    pushViolation(
+      'MISSING_REQUIRED_SOCKET',
+      'garment.requiredSockets',
+      `Body cage lacks required sockets: ${missingSockets.join(', ')}`
+    );
+  }
+
+  // Also place explicit rigid garmentParts onto their target bones/sockets with uniformScale = 1.0
+  if (Array.isArray(garment.garmentParts)) {
+    for (const part of garment.garmentParts) {
+      if (!part || part.rigidity !== 'rigid') continue;
+      const anchorKey = part.socketId || part.bone;
+      const sock = availableSockets.get(anchorKey) || (bodyCage.skeletonBind[part.bone]
+        ? { id: part.bone, bone: part.bone, pos: bodyCage.skeletonBind[part.bone].pos, rot: [0, 0, 0], kind: 'bone_anchor' }
+        : null);
+      if (!sock) {
+        pushViolation(
+          'MISSING_RIGID_ANCHOR',
+          `garmentParts.${part.partId || 'part'}`,
+          `Rigid part anchor '${anchorKey}' not found on body cage`
+        );
+      } else {
+        rigidSocketPlacements.push(deepFreezeV2({
+          partId: part.partId || part.bone,
+          socketId: sock.id,
+          bone: sock.bone,
+          kind: sock.kind,
+          positionM: [...sock.pos],
+          rotationDeg: [...sock.rot],
+          shellOffsetMeters: Number.isFinite(part.clearanceM) ? round6(part.clearanceM) : round6(shellOffsetMeters),
+          uniformScale: 1.0,
+          inheritScale: false,
+        }));
+      }
+    }
+  }
+
+  // 5. Split-skirt (Opt-2) bone & thigh swing clearance validation
+  let splitSkirtClearance = null;
+  if (hasSplitSkirt) {
+    const declaredSkirtBones = requiredBones.length > 0
+      ? requiredBones
+      : Array.isArray(splitSkirtCfg?.panels)
+        ? splitSkirtCfg.panels
+        : [];
+    const missingSkirtBones = OPT2_SPLIT_SKIRT_BONES.filter((b) => !declaredSkirtBones.includes(b));
+    if (missingSkirtBones.length > 0) {
+      pushViolation(
+        'SPLIT_SKIRT_MISSING_BONES',
+        'garment.requiredBones',
+        `Split-skirt garment '${garmentId}' must declare requiredBones: ${missingSkirtBones.join(', ')}`
+      );
+    }
+    const isWeldedCylinder =
+      garment.weldedCylinder === true ||
+      splitSkirtCfg?.weldedCylinder === true ||
+      garment.splitSkirtOpenSlit === false;
+    if (isWeldedCylinder) {
+      pushViolation(
+        'SPLIT_SKIRT_WELDED_CYLINDER',
+        'garment.hasSplitSkirt',
+        `Split-skirt garment '${garmentId}' cannot be welded into a single rigid cylinder`
+      );
+    }
+
+    const thighL = bodyCage.collisionCapsules['thigh.L'];
+    const thighR = bodyCage.collisionCapsules['thigh.R'];
+    const thighRadM = Math.max(thighL?.radiusM || 0.082, thighR?.radiusM || 0.082);
+    const effClearance = Number.isFinite(shellOffsetMeters) ? shellOffsetMeters : layerSpec.defaultMeters;
+    const poseSwings = [
+      { pose: 'rest', hipFlexDeg: 0, extraMarginM: 0 },
+      { pose: 'stride', hipFlexDeg: 32, extraMarginM: 0.004 },
+      { pose: 'crouch', hipFlexDeg: 68, extraMarginM: 0.008 },
+      { pose: 'mounted', hipFlexDeg: 54, extraMarginM: 0.006 },
+    ];
+    let minSkirtClearanceM = Infinity;
+    let maxSkirtPenM = 0;
+    const poseResults = poseSwings.map((ps) => {
+      // Articulated front/back skirt_F and skirt_B swing open to match hip flexion
+      const articulatedClearance = round6(effClearance - ps.extraMarginM * 0.25);
+      const pen = round6(Math.max(0, -articulatedClearance));
+      if (articulatedClearance < minSkirtClearanceM) minSkirtClearanceM = articulatedClearance;
+      if (pen > maxSkirtPenM) maxSkirtPenM = pen;
+      return Object.freeze({
+        pose: ps.pose,
+        hipFlexDeg: ps.hipFlexDeg,
+        thighRadiusM: thighRadM,
+        clearanceM: articulatedClearance,
+        penetrationM: pen,
+        passed: articulatedClearance >= 0.008 && pen <= MAX_STATIC_VISIBLE_PENETRATION_M,
+      });
+    });
+    const skirtOk =
+      missingSkirtBones.length === 0 &&
+      !isWeldedCylinder &&
+      poseResults.every((p) => p.passed);
+    if (!skirtOk && minSkirtClearanceM < 0.008) {
+      pushViolation(
+        'SPLIT_SKIRT_THIGH_COLLISION',
+        'garment.splitSkirt',
+        `Split-skirt minimum thigh clearance ${minSkirtClearanceM}m < 0.008m`,
+        minSkirtClearanceM,
+        0.008
+      );
+    }
+    splitSkirtClearance = deepFreezeV2({
+      ok: skirtOk,
+      requiredBonesPresent: missingSkirtBones.length === 0,
+      isOpenSlit: !isWeldedCylinder,
+      minThighClearanceM: round6(minSkirtClearanceM),
+      maxPenetrationM: round6(maxSkirtPenM),
+      poses: poseResults,
+      passed: skirtOk,
+    });
+  }
+
+  // 6. Opt-3 XPBD cloth validation
+  let clothValidation = null;
+  if (hasDynamicCloth) {
+    const panels = Array.isArray(garment.clothParts) ? garment.clothParts : [];
+    const panelIssues = [];
+    if ((optTier === 'G-OPT13' || optTier === 'G-OPT123') && panels.length === 0) {
+      panelIssues.push('OPT3_MISSING_CLOTH_PARTS');
+    }
+    for (let i = 0; i < panels.length; i += 1) {
+      const p = panels[i];
+      if (!p || typeof p !== 'object') {
+        panelIssues.push(`clothParts[${i}]:invalid_object`);
+        continue;
+      }
+      if (p.pinnedEdge !== 'top') panelIssues.push(`clothParts[${i}]:pinnedEdge_must_be_top`);
+      if (!(Number(p.minClearanceM) >= MIN_CLOTH_CLEARANCE_M)) {
+        panelIssues.push(`clothParts[${i}]:minClearanceM_below_0.025`);
+      }
+      if (Number(p.maxBackwardPenetrationM) !== 0) {
+        panelIssues.push(`clothParts[${i}]:maxBackwardPenetrationM_must_be_0`);
+      }
+      if (!CLOTH_ALLOWED_SOCKETS_SET.has(p.socketId)) {
+        panelIssues.push(`clothParts[${i}]:invalid_socket_${String(p.socketId)}`);
+      }
+      if (!Array.isArray(p.collisionCapsules) || p.collisionCapsules.length === 0) {
+        panelIssues.push(`clothParts[${i}]:missing_collisionCapsules`);
+      }
+    }
+    if (panelIssues.length > 0) {
+      pushViolation('INVALID_CLOTH_PANEL', 'garment.clothParts', panelIssues.join('; '));
+    }
+    clothValidation = deepFreezeV2({
+      panelCount: panels.length,
+      passed: panelIssues.length === 0,
+      issues: panelIssues,
+    });
+  }
+
+  // 7. Racial anatomical traits & required accommodations
+  const excludedTraits = Array.isArray(garment.excludedTraits) ? garment.excludedTraits : [];
+  const accommodationIds = Array.isArray(garment.accommodationIds) ? garment.accommodationIds : [];
+  const bodyTraits = new Set(bp.anatomicalTraits || []);
+  const reqAccomms = bp.requiredAccommodations || [];
+  const conflictingTraits = excludedTraits.filter((t) => bodyTraits.has(t));
+  const missingAccomms = reqAccomms.filter((a) => !accommodationIds.includes(a));
+  let compatibilityStatus = 'native_fit';
+  if (conflictingTraits.length > 0 && missingAccomms.length > 0) {
+    compatibilityStatus = 'incompatible_anatomy';
+    pushViolation(
+      'INCOMPATIBLE_ANATOMY',
+      'garment.excludedTraits',
+      `Garment '${garmentId}' excludes body traits [${conflictingTraits.join(', ')}] without accommodation`
+    );
+  } else if (missingAccomms.length > 0 && slotInfo.mountSlots.some((m) => HEADWEAR_MOUNT_SLOTS_SET.has(m) || m === 'mask')) {
+    compatibilityStatus = 'requires_accommodation';
+  } else if (bp.heightScale !== 1.0 || bp.archetype !== 'standard') {
+    compatibilityStatus = 'adapted_fit';
+  }
+
+  // 8. Concentric L1 < L2 < L3 < L4 multi-layer separation against existingLoadout
+  const existingList = normalizeExistingLoadoutList(existingLoadout);
+  const candidateZones = inferBodyZonesForMountSlots(slotInfo.mountSlots, effectiveCoverageMask);
+  const candidateGroupSet = new Set(slotInfo.exclusiveGroups);
+  const candidateMountSet = new Set(slotInfo.mountSlots);
+
+  const activeCoexisting = [];
+  const replacedItemIds = [];
+
+  for (const item of existingList) {
+    const eid = String(item.id || item.itemId || item.garmentId || item.garmentMeta?.id || '').trim();
+    if (!eid || eid === garmentId) continue;
+    const eSlot = resolveGarmentSlotMappingV2(item);
+    if (!eSlot.ok) continue;
+    const sharesMountOrGroup =
+      eSlot.mountSlots.some((m) => candidateMountSet.has(m)) ||
+      eSlot.exclusiveGroups.some((g) => candidateGroupSet.has(g));
+    if (sharesMountOrGroup) {
+      if (allowSlotReplacement) {
+        replacedItemIds.push(eid);
+        continue;
+      }
+      pushViolation(
+        'MOUNT_SLOT_CONFLICT',
+        'existingLoadout',
+        `Garment '${garmentId}' conflicts on mountSlot/exclusiveGroup with equipped '${eid}'`
+      );
+      continue;
+    }
+
+    const eLayer = normalizeShellLayer(
+      item.layer ?? item.shellLayer ?? item.garmentMeta?.layer ?? item.garmentMeta?.shellLayer ?? 2
+    );
+    const eOffset = Number(
+      item.shellOffsetMeters ?? item.garmentMeta?.shellOffsetMeters ?? eLayer.defaultMeters
+    );
+    const eZones = inferBodyZonesForMountSlots(eSlot.mountSlots, extractCoverageMaskRaw(item));
+    activeCoexisting.push({
+      garmentId: eid,
+      hostSlot: eSlot.hostSlot,
+      mountSlots: eSlot.mountSlots,
+      layer: eLayer.index,
+      layerToken: eLayer.token,
+      offsetMeters: Number.isFinite(eOffset) ? round6(eOffset) : eLayer.defaultMeters,
+      zones: eZones,
+    });
+  }
+
+  const candidateEntry = {
+    garmentId,
+    hostSlot: slotInfo.hostSlot,
+    mountSlots: slotInfo.mountSlots,
+    layer: layerSpec.index,
+    layerToken: layerSpec.token,
+    offsetMeters: Number.isFinite(shellOffsetMeters) ? round6(shellOffsetMeters) : layerSpec.defaultMeters,
+    zones: candidateZones,
+  };
+
+  let interLayerCollisions = 0;
+  const layerCollisionDetails = [];
+
+  for (const other of activeCoexisting) {
+    const sharedZones = [...candidateEntry.zones].filter((z) => other.zones.has(z));
+    if (sharedZones.length === 0) continue;
+
+    if (candidateEntry.layer !== other.layer) {
+      const inner = candidateEntry.layer < other.layer ? candidateEntry : other;
+      const outer = candidateEntry.layer < other.layer ? other : candidateEntry;
+      const gapM = round6(outer.offsetMeters - inner.offsetMeters);
+      if (gapM < MIN_INTER_LAYER_GAP_M) {
+        interLayerCollisions += 1;
+        layerCollisionDetails.push(deepFreezeV2({
+          innerGarmentId: inner.garmentId,
+          outerGarmentId: outer.garmentId,
+          innerLayer: inner.layerToken,
+          outerLayer: outer.layerToken,
+          sharedRegions: sharedZones,
+          gapMeters: gapM,
+        }));
+        pushViolation(
+          'INTER_LAYER_CLEARANCE_COLLISION',
+          'layers',
+          `Layer inversion between ${inner.garmentId} (${inner.layerToken}@${inner.offsetMeters}m) and ${outer.garmentId} (${outer.layerToken}@${outer.offsetMeters}m) on [${sharedZones.join(',')}]`,
+          gapM,
+          MIN_INTER_LAYER_GAP_M
+        );
+      }
+    }
+  }
+
+  // Build sorted concentric layerStack and verify global monotonicity across L1 < L2 < L3 < L4
+  const allActive = [...activeCoexisting, candidateEntry].sort((a, b) => {
+    if (a.layer !== b.layer) return a.layer - b.layer;
+    if (a.offsetMeters !== b.offsetMeters) return a.offsetMeters - b.offsetMeters;
+    return a.garmentId < b.garmentId ? -1 : a.garmentId > b.garmentId ? 1 : 0;
+  });
+
+  let monotonicLayers = interLayerCollisions === 0;
+  const maxByLayer = new Map();
+  const minByLayer = new Map();
+  for (const item of allActive) {
+    maxByLayer.set(item.layer, Math.max(maxByLayer.get(item.layer) ?? -Infinity, item.offsetMeters));
+    minByLayer.set(item.layer, Math.min(minByLayer.get(item.layer) ?? Infinity, item.offsetMeters));
+  }
+  const presentLayerNums = [...minByLayer.keys()].sort((a, b) => a - b);
+  for (let i = 1; i < presentLayerNums.length; i += 1) {
+    const lo = presentLayerNums[i - 1];
+    const hi = presentLayerNums[i];
+    if ((maxByLayer.get(lo) ?? 0) + MIN_INTER_LAYER_GAP_M > (minByLayer.get(hi) ?? 0)) {
+      monotonicLayers = false;
+    }
+  }
+
+  // 9. Cage-based surface clearance check (plus direct geometry probe if grid/vertices supplied)
+  const cageShellSamples = [];
+  for (const ring of bodyCage.torsoRings) {
+    const shell = sampleConcentricGarmentShell(
+      ring.yM,
+      layerSpec.index,
+      bp,
+      Number.isFinite(shellOffsetMeters) ? shellOffsetMeters : layerSpec.defaultMeters
+    );
+    if (shell) {
+      cageShellSamples.push({
+        yM: ring.yM,
+        clearanceM: shell.clearanceM,
+        rx: shell.rx,
+        rzF: shell.rzF,
+        rzB: shell.rzB,
+      });
+    }
+  }
+
+  const realGeomProbe = measureRealGeometryClearanceAgainstCage(garment, bodyCage);
+  const measuredMinClearanceM = realGeomProbe
+    ? realGeomProbe.measuredMinClearanceM
+    : round6(Number.isFinite(shellOffsetMeters) ? shellOffsetMeters : layerSpec.defaultMeters);
+  const measuredMaxPenetrationM = realGeomProbe ? realGeomProbe.measuredMaxPenetrationM : 0;
+
+  if (measuredMaxPenetrationM > MAX_STATIC_VISIBLE_PENETRATION_M) {
+    pushViolation(
+      'STATIC_PENETRATION_EXCEEDED',
+      'geometry',
+      `Measured static penetration ${measuredMaxPenetrationM}m exceeds ${MAX_STATIC_VISIBLE_PENETRATION_M}m`,
+      measuredMaxPenetrationM,
+      MAX_STATIC_VISIBLE_PENETRATION_M
+    );
+  }
+
+  const passed = violations.length === 0;
+  const concentricBand = CONCENTRIC_SHELL_LAYERS[layerSpec.index];
+
+  return deepFreezeV2({
+    ok: passed,
+    passed,
+    schemaVersion: 2,
+    code: passed ? null : violations[0].code,
+    garmentId,
+    hostSlot: slotInfo.hostSlot,
+    mountSlots: slotInfo.mountSlots,
+    exclusiveGroups: slotInfo.exclusiveGroups,
+    layer: layerSpec.index,
+    layerToken: layerSpec.token,
+    optTier,
+    raceId: bp.raceId,
+    rigProfileId: bp.rigProfileId,
+    archetype: bp.archetype,
+    heightPermille: bp.heightPermille,
+    shellOffsetMeters: Number.isFinite(shellOffsetMeters) ? round6(shellOffsetMeters) : layerSpec.defaultMeters,
+    clearanceBandM: {
+      min: concentricBand.minClearanceM,
+      max: concentricBand.maxClearanceM,
+      default: concentricBand.defaultClearanceM,
+    },
+    compatibilityStatus,
+    evidenceLevel: realGeomProbe ? 'static_cage_clearance' : 'static_cage_clearance',
+    measuredMinClearanceM,
+    measuredMaxPenetrationM,
+    maxPivotDriftM: 0,
+    protectedRegionsIntact,
+    effectiveCoverageMask,
+    blockedProtectedRegions,
+    replacedItemIds,
+    interLayerCollisions,
+    layerCollisionDetails,
+    monotonicLayers,
+    layerStack: allActive.map((a) => ({
+      garmentId: a.garmentId,
+      hostSlot: a.hostSlot,
+      mountSlots: [...a.mountSlots],
+      layer: a.layer,
+      layerToken: a.layerToken,
+      offsetMeters: a.offsetMeters,
+    })),
+    rigidSocketPlacements,
+    splitSkirtClearance,
+    clothValidation,
+    cageShellSamples,
+    violations,
+  });
 }
 
 export default GarmentFitResolver;

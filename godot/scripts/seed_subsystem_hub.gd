@@ -57,6 +57,7 @@ const REF_SUBSYSTEM_MANIFEST: Array[Dictionary] = [
 var _seed_runtime: Node = null
 var _hydrator: RefCounted = null
 var _rust_hub_node: Node = null
+var _character_motion_node: Node = null
 var _living_society: Node = null
 var _rpg_progression: Node = null
 var _node_subsystems: Dictionary = {} # key -> Node
@@ -122,6 +123,16 @@ func _initialize_subsystems(seed_runtime: Node, hydrator: RefCounted) -> void:
 			add_child(_rust_hub_node)
 			if _rust_hub_node.has_method("open_hub"):
 				_rust_hub_node.call("open_hub", 20261221)
+
+	# 1b. Dynamically instantiate Rust SeedCharacterMotionNode and bind to the single authoritative hub
+	if ClassDB.class_exists(&"SeedCharacterMotionNode"):
+		var cm_inst: Variant = ClassDB.instantiate(&"SeedCharacterMotionNode")
+		if cm_inst is Node:
+			_character_motion_node = cm_inst as Node
+			_character_motion_node.name = "SeedCharacterMotionNode"
+			add_child(_character_motion_node)
+			if _rust_hub_node != null and is_instance_valid(_rust_hub_node) and _character_motion_node.has_method("bind_subsystem_hub"):
+				_character_motion_node.call("bind_subsystem_hub", _rust_hub_node)
 
 	# 2. Attach Expanded Living Society v2 (26 living NPCs across all 6 districts)
 	var soc_script: Script = load(LIVING_SOCIETY_SCRIPT_PATH) as Script
@@ -243,6 +254,160 @@ func get_rust_hub_node() -> Node:
 	return _rust_hub_node
 
 
+func get_character_motion_node() -> Node:
+	return _character_motion_node
+
+
+func _v2_bridge_node() -> Node:
+	if _character_motion_node != null and is_instance_valid(_character_motion_node):
+		return _character_motion_node
+	if _rust_hub_node != null and is_instance_valid(_rust_hub_node):
+		return _rust_hub_node
+	return null
+
+
+func _bridge_unavailable_error(method_name: String) -> Dictionary:
+	return {
+		"ok": false,
+		"code": "bridge_unavailable",
+		"error": "Authoritative Rust character/motion v2 bridge unavailable for %s" % method_name,
+	}
+
+
+func resolve_motion_v2(request: Dictionary) -> Dictionary:
+	var bridge: Node = _v2_bridge_node()
+	if bridge == null or not bridge.has_method("resolve_motion_v2"):
+		return _bridge_unavailable_error("resolve_motion_v2")
+	var out: Variant = bridge.call("resolve_motion_v2", request)
+	return out if out is Dictionary else _bridge_unavailable_error("resolve_motion_v2")
+
+
+func sample_motion_v2(request: Dictionary) -> Dictionary:
+	var bridge: Node = _v2_bridge_node()
+	if bridge == null or not bridge.has_method("sample_motion_v2"):
+		return _bridge_unavailable_error("sample_motion_v2")
+	var out: Variant = bridge.call("sample_motion_v2", request)
+	return out if out is Dictionary else _bridge_unavailable_error("sample_motion_v2")
+
+
+func sample_motion_v2_packed(request: Dictionary) -> PackedFloat32Array:
+	var bridge: Node = _v2_bridge_node()
+	if bridge == null or not bridge.has_method("sample_motion_v2_packed"):
+		return PackedFloat32Array()
+	var out: Variant = bridge.call("sample_motion_v2_packed", request)
+	return out if out is PackedFloat32Array else PackedFloat32Array()
+
+
+func get_last_packed_bone_names() -> PackedStringArray:
+	var bridge: Node = _v2_bridge_node()
+	if bridge == null or not bridge.has_method("get_last_packed_bone_names"):
+		return PackedStringArray()
+	var out: Variant = bridge.call("get_last_packed_bone_names")
+	return out if out is PackedStringArray else PackedStringArray()
+
+
+func get_last_packed_error() -> String:
+	var bridge: Node = _v2_bridge_node()
+	if bridge == null or not bridge.has_method("get_last_packed_error"):
+		return "bridge_unavailable"
+	return str(bridge.call("get_last_packed_error"))
+
+
+func prepare_equipment_v2(
+	cmd_id: String,
+	actor_id: String,
+	expected_revision: int,
+	op: Dictionary
+) -> Dictionary:
+	var bridge: Node = _v2_bridge_node()
+	if bridge == null or not bridge.has_method("prepare_equipment_v2"):
+		return _bridge_unavailable_error("prepare_equipment_v2")
+	var out: Variant = bridge.call("prepare_equipment_v2", cmd_id, actor_id, expected_revision, op)
+	return out if out is Dictionary else _bridge_unavailable_error("prepare_equipment_v2")
+
+
+func commit_equipment_v2(tx_id: String, actor_id: String) -> Dictionary:
+	var bridge: Node = _v2_bridge_node()
+	if bridge == null or not bridge.has_method("commit_equipment_v2"):
+		return _bridge_unavailable_error("commit_equipment_v2")
+	var out: Variant = bridge.call("commit_equipment_v2", tx_id, actor_id)
+	return out if out is Dictionary else _bridge_unavailable_error("commit_equipment_v2")
+
+
+func abort_equipment_v2(tx_id: String, actor_id: String) -> Dictionary:
+	var bridge: Node = _v2_bridge_node()
+	if bridge == null or not bridge.has_method("abort_equipment_v2"):
+		return _bridge_unavailable_error("abort_equipment_v2")
+	var out: Variant = bridge.call("abort_equipment_v2", tx_id, actor_id)
+	return out if out is Dictionary else _bridge_unavailable_error("abort_equipment_v2")
+
+
+func get_character_appearance(actor_id: String) -> Dictionary:
+	var bridge: Node = _v2_bridge_node()
+	if bridge == null or not bridge.has_method("get_character_appearance"):
+		return _bridge_unavailable_error("get_character_appearance")
+	var out: Variant = bridge.call("get_character_appearance", actor_id)
+	return out if out is Dictionary else _bridge_unavailable_error("get_character_appearance")
+
+
+func update_character_appearance(
+	cmd_id: String,
+	actor_id: String,
+	edit: Dictionary
+) -> Dictionary:
+	var bridge: Node = _v2_bridge_node()
+	if bridge == null or not bridge.has_method("update_character_appearance"):
+		return _bridge_unavailable_error("update_character_appearance")
+	var out: Variant = bridge.call("update_character_appearance", cmd_id, actor_id, edit)
+	return out if out is Dictionary else _bridge_unavailable_error("update_character_appearance")
+
+
+func equip_item(slot: String, item_id: String) -> Dictionary:
+	if _rust_hub_node == null or not is_instance_valid(_rust_hub_node) or not _rust_hub_node.has_method("equip_item"):
+		return _bridge_unavailable_error("equip_item")
+	var out: Variant = _rust_hub_node.call("equip_item", slot, item_id)
+	return out if out is Dictionary else _bridge_unavailable_error("equip_item")
+
+
+func register_character_v2(recipe: Dictionary) -> Dictionary:
+	var bridge: Node = _v2_bridge_node()
+	if bridge == null or not bridge.has_method("register_character_v2"):
+		return _bridge_unavailable_error("register_character_v2")
+	var out: Variant = bridge.call("register_character_v2", recipe)
+	return out if out is Dictionary else _bridge_unavailable_error("register_character_v2")
+
+
+func grant_inventory_item_v2(actor_id: String, item: Dictionary) -> Dictionary:
+	var bridge: Node = _v2_bridge_node()
+	if bridge == null or not bridge.has_method("grant_inventory_item_v2"):
+		return _bridge_unavailable_error("grant_inventory_item_v2")
+	var out: Variant = bridge.call("grant_inventory_item_v2", actor_id, item)
+	return out if out is Dictionary else _bridge_unavailable_error("grant_inventory_item_v2")
+
+
+func get_inventory_item_quantity_v2(actor_id: String, item_instance_id: String) -> int:
+	var bridge: Node = _v2_bridge_node()
+	if bridge == null or not bridge.has_method("get_inventory_item_quantity_v2"):
+		return -1
+	return int(bridge.call("get_inventory_item_quantity_v2", actor_id, item_instance_id))
+
+
+func register_garment_v2(descriptor: Dictionary) -> Dictionary:
+	var bridge: Node = _v2_bridge_node()
+	if bridge == null or not bridge.has_method("register_garment_v2"):
+		return _bridge_unavailable_error("register_garment_v2")
+	var out: Variant = bridge.call("register_garment_v2", descriptor)
+	return out if out is Dictionary else _bridge_unavailable_error("register_garment_v2")
+
+
+func register_garment_unchecked_for_audit_v2(descriptor: Dictionary) -> Dictionary:
+	var bridge: Node = _v2_bridge_node()
+	if bridge == null or not bridge.has_method("register_garment_unchecked_for_audit_v2"):
+		return _bridge_unavailable_error("register_garment_unchecked_for_audit_v2")
+	var out: Variant = bridge.call("register_garment_unchecked_for_audit_v2", descriptor)
+	return out if out is Dictionary else _bridge_unavailable_error("register_garment_unchecked_for_audit_v2")
+
+
 func get_living_society() -> Node:
 	return _living_society
 
@@ -277,6 +442,7 @@ func get_diagnostics() -> Dictionary:
 	return {
 		"attached": _is_attached,
 		"rust_hub_loaded": _rust_hub_node != null and is_instance_valid(_rust_hub_node),
+		"character_motion_loaded": _character_motion_node != null and is_instance_valid(_character_motion_node),
 		"activated_rust_module_count": get_activated_rust_module_count(),
 		"activated_godot_script_count": _activated_godot_scripts.size(),
 		"activated_godot_scripts": _activated_godot_scripts.duplicate(),
@@ -328,6 +494,7 @@ func cleanup() -> void:
 	_node_subsystems.clear()
 	_ref_subsystems.clear()
 	_rust_hub_node = null
+	_character_motion_node = null
 	_living_society = null
 	_rpg_progression = null
 	_seed_runtime = null

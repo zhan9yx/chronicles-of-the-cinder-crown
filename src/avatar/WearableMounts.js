@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import {
   GarmentFitResolver, createContractCharacterRig3D, resolveMonotonicSlotOffsets,
-  ALL_18_BODY_PARTITIONS, CANONICAL_17_BODY_REGIONS, normalizeShellLayer,
+  ALL_18_BODY_PARTITIONS, CANONICAL_17_BODY_REGIONS, ALWAYS_PROTECTED_PARTITIONS,
+  CANONICAL_30_MOUNT_SLOTS, CANONICAL_HOST_SLOTS, normalizeShellLayer,
+  createBodyMaskRefCounter, resolveGarmentSlotMappingV2, resolveGarmentFitV2,
 } from '../physics/GarmentFitResolver.js';
 import {
   EXCLUSIVE_ATTACH_CHANNELS, RigAttachmentResolver, extractRigidBoneMatrix4,
@@ -10,8 +12,23 @@ import {
 import { SoftClothSim } from '../engine/hybrid/SoftClothAttachment3D.js';
 import { copyVoxelGeometry } from '../core/asset_runtime/SpecialMaterialChannels.js';
 import { inspectWearableDescriptor, validateWearableBuffer } from '../core/creature_motion/BodyBindings.js';
+import { resolveHairCoexistenceState } from './AppearanceComponents.js';
 import { compileDrapeZones } from './DrapeZones.js';
 import { selectDrapeMode } from './DrapeCadence.js';
+import slotMappingData from '../../data/characters/slot_mapping.json' with { type: 'json' };
+
+export {
+  CANONICAL_30_MOUNT_SLOTS,
+  CANONICAL_HOST_SLOTS,
+  createBodyMaskRefCounter,
+  resolveGarmentSlotMappingV2,
+  resolveGarmentFitV2,
+};
+
+export const HEADWEAR_MOUNT_SLOTS = Object.freeze([
+  ...(slotMappingData.hairVsHeadwearPolicy?.headwearMountSlots || ['hat', 'helmet', 'crown']),
+]);
+const HEADWEAR_MOUNT_SLOT_SET = new Set(HEADWEAR_MOUNT_SLOTS);
 
 const fail = (code,reasonZh,target = null,detail = null,reason = code.toLowerCase()) =>
   Object.freeze({ok:false,code,reason,reasonZh,target,detail});
@@ -254,7 +271,7 @@ function fitShell(owner, item, part, geometry, clearance, index) {
 function release(entry) {
   for (const {mesh} of entry.nodes) {
     mesh.removeFromParent();
-    mesh.geometry.dispose();
+    mesh.geometry?.dispose?.();
   }
   entry.nodes.length = 0;
   entry.cloth.length = 0;
@@ -277,13 +294,29 @@ function syncRigid(entry) {
 }
 
 export class WearableMounts {
-  constructor({avatar,fitResolver,attachmentResolver,channels}) {
+  constructor({avatar,fitResolver,attachmentResolver,channels,recipeHairstyleId}) {
     this.avatar = avatar;
     this.channels = channels ?? avatar.channels;
     this.fitResolver = fitResolver ?? new GarmentFitResolver();
     this.ownsFit = !fitResolver;
     this.attachmentResolver = attachmentResolver ?? new RigAttachmentResolver();
     this.equipped = new Map();
+    this._v2Items = new Map();
+    this.mountSlots = new Map();
+    this.layers = new Map([
+      ['L1', new Map()],
+      ['L2', new Map()],
+      ['L3', new Map()],
+      ['L4', new Map()],
+    ]);
+    this.bodyMaskRefCounter = createBodyMaskRefCounter();
+    this.recipeHairstyleId =
+      recipeHairstyleId !== undefined
+        ? recipeHairstyleId
+        : (avatar?.recipe?.hairstyleId ?? avatar?.root?.userData?.appearanceRecipe?.hairstyleId ?? null);
+    this.hairCoexistence = resolveHairCoexistenceState({
+      hairstyleId: this.recipeHairstyleId,
+    });
     this.disposed = false;
     const rig = avatar.root.userData.rig;
     this.reference = createContractCharacterRig3D({raceId:rig.raceId,
@@ -297,6 +330,342 @@ export class WearableMounts {
     this.mask = this.fitResolver.applyBodyMaskToRig(avatar.root,[]);
   }
 
+  _recomputeV2IndicesAndHair() {
+    this.mountSlots.clear();
+    for (const map of this.layers.values()) map.clear();
+
+    const allEntries = [];
+    for (const entry of this.equipped.values()) {
+      const slotInfo = resolveGarmentSlotMappingV2(entry.item.descriptor);
+      const mounts = slotInfo.ok ? slotInfo.mountSlots : [entry.item.slot];
+      const layerTok = entry.item.shellLayer || 'L2';
+      allEntries.push({
+        itemId: entry.item.id,
+        hostSlot: slotInfo.ok ? slotInfo.hostSlot : entry.item.slot,
+        mountSlots: mounts,
+        layerToken: layerTok,
+        descriptor: entry.item.descriptor,
+        entry,
+      });
+    }
+    for (const v2Entry of this._v2Items.values()) {
+      allEntries.push({
+        itemId: v2Entry.itemId,
+        hostSlot: v2Entry.hostSlot,
+        mountSlots: v2Entry.mountSlots,
+        layerToken: v2Entry.layerToken,
+        descriptor: v2Entry.descriptor,
+        entry: v2Entry,
+      });
+    }
+
+    let headwearMountSlot = null;
+    let activeHeadwearItemId = null;
+    let requestedVariant = null;
+    let hiddenHairRegions = null;
+    const headwearPriority = { crown: 1, hat: 2, helmet: 3 };
+
+    for (const rec of allEntries) {
+      const layerMap = this.layers.get(rec.layerToken);
+      if (layerMap) layerMap.set(rec.itemId, rec.entry);
+      for (const ms of rec.mountSlots) {
+        this.mountSlots.set(ms, rec.entry);
+        if (HEADWEAR_MOUNT_SLOT_SET.has(ms)) {
+          const curPrio = headwearPriority[headwearMountSlot] || 0;
+          const nextPrio = headwearPriority[ms] || 0;
+          if (nextPrio >= curPrio) {
+            const descHair = rec.descriptor?.hairCoexistence || rec.descriptor?.hairInteraction || null;
+            const effectiveMount = descHair?.mountSlot && HEADWEAR_MOUNT_SLOT_SET.has(descHair.mountSlot)
+              ? descHair.mountSlot
+              : ms;
+            headwearMountSlot = effectiveMount;
+            activeHeadwearItemId = rec.itemId;
+            requestedVariant = descHair?.renderVariant || descHair?.mode || null;
+            hiddenHairRegions = Array.isArray(descHair?.hiddenHairRegions) && descHair.hiddenHairRegions.length > 0
+              ? descHair.hiddenHairRegions
+              : Array.isArray(descHair?.hiddenRegions) && descHair.hiddenRegions.length > 0
+                ? descHair.hiddenRegions
+                : null;
+          }
+        }
+      }
+    }
+
+    // Never mutates this.recipeHairstyleId when equipping or removing hats/helmets!
+    this.hairCoexistence = resolveHairCoexistenceState({
+      hairstyleId: this.recipeHairstyleId,
+      headwearMountSlot,
+      activeHeadwearItemId,
+      requestedVariant,
+      hiddenRegions: hiddenHairRegions,
+    });
+  }
+
+  _applyCombinedBodyMaskToRig() {
+    const combinedDescriptors = [];
+    for (const entry of this.equipped.values()) {
+      combinedDescriptors.push({
+        id: entry.item.id,
+        slot: entry.item.slot,
+        coverageMask: entry.item.coverageMask,
+      });
+    }
+    for (const v2Entry of this._v2Items.values()) {
+      combinedDescriptors.push({
+        id: v2Entry.itemId,
+        slot: v2Entry.hostSlot,
+        coverageMask: v2Entry.coverageMask,
+      });
+    }
+    this.bodyMaskRefCounter.recompute(combinedDescriptors, { strict: false });
+    this.mask = this.fitResolver.applyBodyMaskToRig(this.avatar.root, combinedDescriptors);
+    return this.bodyMaskRefCounter.snapshot();
+  }
+
+  setRecipeHairstyle(hairstyleId) {
+    this.recipeHairstyleId = hairstyleId ?? null;
+    this._recomputeV2IndicesAndHair();
+    return this.hairCoexistence;
+  }
+
+  getHairCoexistenceState() {
+    return this.hairCoexistence;
+  }
+
+  getBodyMaskState() {
+    return this.bodyMaskRefCounter.snapshot();
+  }
+
+  getBodyMaskRefCounts() {
+    return this.bodyMaskRefCounter.snapshot().refCounts;
+  }
+
+  getMountedBySlot(mountSlot) {
+    return this.mountSlots.get(mountSlot) ?? this.equipped.get(mountSlot) ?? null;
+  }
+
+  getMountedByLayer(layer) {
+    const token = typeof layer === 'number' ? `L${layer}` : String(layer || '').trim().toUpperCase();
+    const bucket = this.layers.get(token);
+    return Object.freeze(bucket ? [...bucket.values()] : []);
+  }
+
+  /**
+   * V2 modular garment mount supporting all 30 canonical mount slots, concentric L1..L4 layers,
+   * strict permanent protection on HEAD/NECK/HAND_L/HAND_R, refcounted bodyMask, and
+   * non-mutating hair-vs-headwear coexistence.
+   */
+  equipV2(descriptor, options = {}) {
+    if (this.disposed) return fail('DISPOSED', '穿戴组件已释放');
+    const opts = options && typeof options === 'object' ? options : {};
+    const existingDescriptors = [
+      ...[...this.equipped.values()].map((e) => e.item.descriptor),
+      ...[...this._v2Items.values()].map((e) => e.descriptor),
+    ];
+    const bodyProfileInput = opts.bodyProfile || this.avatar?.bodyProfile || this.avatar?.root?.userData?.bodyProfile || {};
+    const fitReport = resolveGarmentFitV2(descriptor, bodyProfileInput, existingDescriptors, {
+      allowSlotReplacement: opts.allowSlotReplacement !== false,
+      strictProtectedZones: opts.strictProtectedZones !== false,
+    });
+    if (!fitReport.ok) {
+      return Object.freeze({
+        ok: false,
+        code: fitReport.code || 'GARMENT_FIT_FAILED',
+        reason: (fitReport.code || 'garment_fit_failed').toLowerCase(),
+        reasonZh: fitReport.violations[0]?.message || '衣物拟合校验失败',
+        target: fitReport.garmentId || null,
+        detail: fitReport.violations[0]?.message || null,
+        fitReport,
+      });
+    }
+
+    const itemId = fitReport.garmentId;
+    const mountSlots = [...fitReport.mountSlots];
+    const exclusiveGroups = new Set(fitReport.exclusiveGroups || []);
+    const mountSet = new Set(mountSlots);
+
+    // Collect conflicting v2 items to replace atomically after new nodes are constructed
+    const replacedItemIds = [];
+    for (const [eid, existing] of this._v2Items) {
+      const conflicts =
+        eid === itemId ||
+        existing.mountSlots.some((m) => mountSet.has(m)) ||
+        existing.exclusiveGroups.some((g) => exclusiveGroups.has(g));
+      if (conflicts) replacedItemIds.push(eid);
+    }
+
+    // Build owned scene nodes cleanly before committing
+    const createdNodes = [];
+    const createdCloth = [];
+    try {
+      const buffersBySocket = [];
+      if (descriptor.wearableParts && typeof descriptor.wearableParts === 'object' && !Array.isArray(descriptor.wearableParts)) {
+        for (const [sockId, list] of Object.entries(descriptor.wearableParts)) {
+          if (!Array.isArray(list)) continue;
+          for (const buf of list) {
+            buffersBySocket.push({ socketId: sockId, buffer: buf });
+          }
+        }
+      } else if (Array.isArray(descriptor.buffers)) {
+        const primarySock = fitReport.rigidSocketPlacements[0]?.socketId || 'chest';
+        for (const buf of descriptor.buffers) {
+          buffersBySocket.push({ socketId: primarySock, buffer: buf });
+        }
+      }
+
+      if (buffersBySocket.length > 0) {
+        for (let i = 0; i < buffersBySocket.length; i += 1) {
+          const { socketId, buffer } = buffersBySocket[i];
+          const parent = this.avatar.sockets?.[socketId] || this.avatar.bones?.[socketId] || this.avatar.root;
+          const geometry = copyVoxelGeometry(buffer);
+          let material;
+          const matKey = buffer.materialKey || 'opaque_voxel';
+          try {
+            material = this.channels?.get ? this.channels.get(matKey) : new THREE.MeshStandardMaterial({ vertexColors: true });
+          } catch (err) {
+            geometry.dispose();
+            throw err;
+          }
+          const mesh = new THREE.Mesh(geometry, material);
+          mesh.name = `${itemId}/${socketId}/${i}`;
+          mesh.userData = {
+            itemId,
+            slot: fitReport.hostSlot,
+            hostSlot: fitReport.hostSlot,
+            mountSlots,
+            shellLayer: fitReport.layerToken,
+            socketId,
+            isV2WearableMountNode: true,
+          };
+          if (this.channels?.bind) this.channels.bind(mesh, matKey);
+          createdNodes.push({ mesh, parent });
+        }
+      } else {
+        // Pure declarative v2 wearable anchor node (tracked & cleaned on unmount/dispose)
+        const primarySock = fitReport.rigidSocketPlacements[0]?.socketId || fitReport.mountSlots[0] || 'chest';
+        const parent = this.avatar.sockets?.[primarySock] || this.avatar.bones?.[primarySock] || this.avatar.root;
+        const anchor = new THREE.Group();
+        anchor.name = `${itemId}/${primarySock}`;
+        anchor.userData = {
+          itemId,
+          slot: fitReport.hostSlot,
+          hostSlot: fitReport.hostSlot,
+          mountSlots,
+          shellLayer: fitReport.layerToken,
+          socketId: primarySock,
+          isV2WearableMountNode: true,
+        };
+        createdNodes.push({ mesh: anchor, parent });
+      }
+    } catch (error) {
+      for (const { mesh } of createdNodes) {
+        mesh.removeFromParent();
+        mesh.geometry?.dispose?.();
+      }
+      return fail(error.code ?? 'BUILD_FAILED', error.message || '穿戴节点构建失败', itemId);
+    }
+
+    // Commit: release replaced v2 entries, mount new nodes, update refcounted bodyMask & hairCoexistence
+    for (const rid of replacedItemIds) {
+      const oldEntry = this._v2Items.get(rid);
+      if (oldEntry) {
+        release(oldEntry);
+        this._v2Items.delete(rid);
+      }
+    }
+
+    const v2Entry = {
+      itemId,
+      hostSlot: fitReport.hostSlot,
+      mountSlots,
+      exclusiveGroups: [...exclusiveGroups],
+      layer: fitReport.layer,
+      layerToken: fitReport.layerToken,
+      shellOffsetMeters: fitReport.shellOffsetMeters,
+      coverageMask: [...fitReport.effectiveCoverageMask],
+      descriptor,
+      fitReport,
+      nodes: createdNodes,
+      cloth: createdCloth,
+    };
+    this._v2Items.set(itemId, v2Entry);
+    for (const { mesh, parent } of createdNodes) {
+      parent.add(mesh);
+    }
+
+    const bodyMask = this._applyCombinedBodyMaskToRig();
+    this._recomputeV2IndicesAndHair();
+    this.avatar.root.updateWorldMatrix(true, true);
+    this.avatar.root.dispatchEvent({ type: 'avatar-outfit' });
+
+    return Object.freeze({
+      ok: true,
+      itemId,
+      hostSlot: fitReport.hostSlot,
+      mountSlots: Object.freeze(mountSlots),
+      layer: fitReport.layer,
+      layerToken: fitReport.layerToken,
+      fitReport,
+      bodyMask,
+      hairCoexistence: this.hairCoexistence,
+      replacedItemIds: Object.freeze(replacedItemIds),
+    });
+  }
+
+  /**
+   * Cleanly unmounts a v2 garment by `itemId`, any of its 30 canonical `mountSlots`, or `hostSlot`,
+   * releasing all owned scene nodes (0 leftover), decrementing bodyMask refcounts, and restoring hair state.
+   */
+  unequipV2(slotOrItemId) {
+    if (this.disposed) return fail('DISPOSED', '穿戴组件已释放');
+    const target = String(slotOrItemId || '').trim();
+    if (!target) return fail('INVALID_TARGET', '卸载目标无效');
+
+    const toRemove = [];
+    if (this._v2Items.has(target)) {
+      toRemove.push(target);
+    } else {
+      for (const [eid, entry] of this._v2Items) {
+        if (entry.mountSlots.includes(target) || entry.hostSlot === target) {
+          toRemove.push(eid);
+        }
+      }
+    }
+
+    if (toRemove.length === 0) {
+      return fail('NOT_MOUNTED', `未找到已穿戴物件或槽位: ${target}`, target);
+    }
+
+    for (const eid of toRemove) {
+      const entry = this._v2Items.get(eid);
+      if (entry) {
+        release(entry);
+        this._v2Items.delete(eid);
+      }
+    }
+
+    const bodyMask = this._applyCombinedBodyMaskToRig();
+    this._recomputeV2IndicesAndHair();
+    this.avatar.root.updateWorldMatrix(true, true);
+    this.avatar.root.dispatchEvent({ type: 'avatar-outfit' });
+
+    let leftoverNodes = 0;
+    const removedSet = new Set(toRemove);
+    this.avatar.root.traverse((node) => {
+      if (node.userData && removedSet.has(node.userData.itemId)) {
+        leftoverNodes += 1;
+      }
+    });
+
+    return Object.freeze({
+      ok: true,
+      removedItemIds: Object.freeze(toRemove),
+      bodyMask,
+      hairCoexistence: this.hairCoexistence,
+      leftoverNodes,
+    });
+  }
+
   equip(descriptor) {
     const slot = descriptor?.garmentMeta?.slot ?? descriptor?.slot;
     const list = [...this.equipped.values()].filter(e => e.item.slot !== slot).map(e => e.item.descriptor);
@@ -306,9 +675,14 @@ export class WearableMounts {
   }
 
   unequip(slot) {
-    if (!this.equipped.has(slot)) return false;
-    return this.replace([...this.equipped.values()].filter(e => e.item.slot !== slot)
-      .map(e => e.item.descriptor)).ok;
+    if (this.equipped.has(slot)) {
+      return this.replace([...this.equipped.values()].filter(e => e.item.slot !== slot)
+        .map(e => e.item.descriptor)).ok;
+    }
+    if (this._v2Items.size > 0) {
+      return this.unequipV2(slot).ok;
+    }
+    return false;
   }
 
   applyAppearance(appearance,lookup) {
@@ -369,7 +743,13 @@ export class WearableMounts {
     }
     for (const [slot,entry] of this.equipped) if (next.get(slot) !== entry) release(entry);
     this.equipped = next;
-    this.mask = mask;
+    if (this._v2Items.size > 0) {
+      this._applyCombinedBodyMaskToRig();
+    } else {
+      this.bodyMaskRefCounter.recompute([...next.values()].map((e) => e.item), { strict: false });
+      this.mask = mask;
+    }
+    this._recomputeV2IndicesAndHair();
     for (const entry of created) for (const {mesh,parent} of entry.nodes) parent.add(mesh);
     this.avatar.root.updateWorldMatrix(true,true);
     this.onPose();
@@ -447,6 +827,12 @@ export class WearableMounts {
     root.removeEventListener('avatar-dispose',this.onDispose);
     for (const entry of this.equipped.values()) release(entry);
     this.equipped.clear();
+    for (const v2Entry of this._v2Items.values()) release(v2Entry);
+    this._v2Items.clear();
+    this.mountSlots.clear();
+    for (const map of this.layers.values()) map.clear();
+    this.bodyMaskRefCounter.clear();
+    this.hairCoexistence = resolveHairCoexistenceState({ hairstyleId: this.recipeHairstyleId });
     this.mask = this.fitResolver.applyBodyMaskToRig(root,[]);
     root.dispatchEvent({type:'avatar-outfit'});
     for (const mesh of Object.values(this.reference.regionNodes)) mesh.geometry.dispose();

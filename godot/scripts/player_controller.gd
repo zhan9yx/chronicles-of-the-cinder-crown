@@ -24,6 +24,8 @@ signal buffered_attack_executed()
 signal buffered_interact_executed()
 signal dodge_cancelled_attack()
 signal lock_on_target_changed(locked: bool, target_id: String, target_pos: Vector3)
+signal equipment_instance_changed(hand_slot: String, instance_id: String, item_id: String, hand_pose: String)
+signal motion_v2_combat_hint(hint: Dictionary)
 
 enum LocomotionState {
 	GROUNDED = 0,
@@ -74,6 +76,181 @@ enum LocomotionState {
 @export var soft_lock_max_distance: float = 28.0
 
 const FP_GRIP_PROFILES_PATH: String = "res://data/fp_grip_profiles.json"
+
+const FP_HAND_POSES_8: Array[String] = [
+	"weapon_grip",
+	"bucket_carry",
+	"staff_channel",
+	"pickaxe_grip",
+	"lantern_hold",
+	"bow_draw",
+	"item_hold",
+	"open_idle",
+]
+
+const FP_GLOVE_TIERS_3: Array[String] = [
+	"none",
+	"half_finger",
+	"full_leather",
+]
+
+# Motion v2 canonical 14 combat sets aligned with data/motion_library/v2/combat_sets.json
+const MOTION_V2_COMBAT_SETS: Dictionary = {
+	"unarmed": {
+		"set_id": "unarmed",
+		"weapon_class": "unarmed",
+		"grip": "unarmed",
+		"delivery": "physical",
+		"fp_hand_pose": "open_idle",
+		"default_technique": "jab",
+		"techniques": ["jab", "hook", "roundhouse", "palm_strike"],
+		"requires_offhand_shield": false,
+		"accepted_weapon_classes": ["unarmed", "none", "caestus", "knuckle", "fist", "empty"],
+	},
+	"1h_sword": {
+		"set_id": "1h_sword",
+		"weapon_class": "sword",
+		"grip": "one_hand",
+		"delivery": "physical",
+		"fp_hand_pose": "weapon_grip",
+		"default_technique": "slash_horizontal",
+		"techniques": ["slash_horizontal", "thrust", "backhand_slash", "recovery"],
+		"requires_offhand_shield": false,
+		"accepted_weapon_classes": ["sword", "1h_sword", "shortsword", "longsword_1h", "longsword", "scimitar", "rapier", "sabre", "katana_1h"],
+	},
+	"sword_shield": {
+		"set_id": "sword_shield",
+		"weapon_class": "shield",
+		"grip": "one_hand",
+		"delivery": "physical",
+		"fp_hand_pose": "weapon_grip",
+		"default_technique": "counter_slash",
+		"techniques": ["shield_bash", "raised_guard", "counter_slash", "parry"],
+		"requires_offhand_shield": true,
+		"accepted_weapon_classes": ["shield", "sword_shield", "buckler", "kite_shield", "tower_shield", "round_shield"],
+	},
+	"2h_greatsword": {
+		"set_id": "2h_greatsword",
+		"weapon_class": "greatsword",
+		"grip": "two_hand",
+		"delivery": "physical",
+		"fp_hand_pose": "weapon_grip",
+		"default_technique": "2h_cleave",
+		"techniques": ["2h_cleave", "overhead_cleave", "charged_sweep", "side_cleave"],
+		"requires_offhand_shield": false,
+		"accepted_weapon_classes": ["greatsword", "greatsword_or_axe", "2h_sword", "greataxe", "battleaxe", "claymore", "zweihander"],
+	},
+	"2h_hammer": {
+		"set_id": "2h_hammer",
+		"weapon_class": "hammer",
+		"grip": "two_hand",
+		"delivery": "physical",
+		"fp_hand_pose": "pickaxe_grip",
+		"default_technique": "overhead_smash",
+		"techniques": ["overhead_smash", "ground_impact_smash", "charged_smash"],
+		"requires_offhand_shield": false,
+		"accepted_weapon_classes": ["hammer", "warhammer", "maul", "mace", "greatclub", "pickaxe", "2h_hammer"],
+	},
+	"polearm_spear": {
+		"set_id": "polearm_spear",
+		"weapon_class": "spear",
+		"grip": "two_hand",
+		"delivery": "physical",
+		"fp_hand_pose": "weapon_grip",
+		"default_technique": "braced_forward_thrust",
+		"techniques": ["braced_forward_thrust", "thrust", "brace", "sweep"],
+		"requires_offhand_shield": false,
+		"accepted_weapon_classes": ["spear", "polearm", "halberd", "lance", "pike", "glaive", "trident"],
+	},
+	"1h_axe": {
+		"set_id": "1h_axe",
+		"weapon_class": "axe_1h",
+		"grip": "one_hand",
+		"delivery": "physical",
+		"fp_hand_pose": "weapon_grip",
+		"default_technique": "heavy_downward_chop",
+		"techniques": ["heavy_downward_chop", "side_cleave", "club_bash"],
+		"requires_offhand_shield": false,
+		"accepted_weapon_classes": ["axe_1h", "1h_axe", "axe", "handaxe", "hatchet", "club", "1h_club", "cudgel", "mace_1h", "flail"],
+	},
+	"dagger_dual": {
+		"set_id": "dagger_dual",
+		"weapon_class": "dagger",
+		"grip": "dual",
+		"delivery": "physical",
+		"fp_hand_pose": "weapon_grip",
+		"default_technique": "dual_flurry",
+		"techniques": ["dual_flurry", "alternating_slash", "double_stab", "cross_flurry"],
+		"requires_offhand_shield": false,
+		"accepted_weapon_classes": ["dagger", "dagger_dual", "knife", "dirk", "stiletto", "short_blade", "kukri"],
+	},
+	"bow_ranged": {
+		"set_id": "bow_ranged",
+		"weapon_class": "bow",
+		"grip": "bow",
+		"delivery": "physical",
+		"fp_hand_pose": "bow_draw",
+		"default_technique": "bow_draw",
+		"techniques": ["bow_draw", "draw_anchor_aim_release", "aim_hold", "charged_arrow"],
+		"requires_offhand_shield": false,
+		"accepted_weapon_classes": ["bow", "shortbow", "longbow", "recurve_bow", "crossbow", "bow_ranged"],
+	},
+	"magic_staff": {
+		"set_id": "magic_staff",
+		"weapon_class": "staff",
+		"grip": "two_hand",
+		"delivery": "magic",
+		"fp_hand_pose": "staff_channel",
+		"default_technique": "magic_staff_channel",
+		"techniques": ["magic_staff_channel", "point_bolt", "channel_beam", "aoe_raise"],
+		"requires_offhand_shield": false,
+		"accepted_weapon_classes": ["staff", "magic_staff", "water_staff", "fire_staff", "arcane_staff", "frost_staff"],
+	},
+	"staff_melee": {
+		"set_id": "staff_melee",
+		"weapon_class": "staff",
+		"grip": "two_hand",
+		"delivery": "physical",
+		"fp_hand_pose": "staff_channel",
+		"default_technique": "staff_bonk",
+		"techniques": ["staff_bonk", "quarterstaff_sweep", "staff_parry"],
+		"requires_offhand_shield": false,
+		"accepted_weapon_classes": ["quarterstaff", "bo_staff", "staff_melee"],
+	},
+	"magic_wand": {
+		"set_id": "magic_wand",
+		"weapon_class": "wand",
+		"grip": "one_hand",
+		"delivery": "magic",
+		"fp_hand_pose": "staff_channel",
+		"default_technique": "magic_wand_flick",
+		"techniques": ["magic_wand_flick", "wrist_sigil_cast", "flick_bolt", "snap_ward"],
+		"requires_offhand_shield": false,
+		"accepted_weapon_classes": ["wand", "magic_wand", "rod", "scepter", "baton"],
+	},
+	"magic_hands": {
+		"set_id": "magic_hands",
+		"weapon_class": "unarmed",
+		"grip": "unarmed",
+		"delivery": "magic",
+		"fp_hand_pose": "open_idle",
+		"default_technique": "magic_hands_chant",
+		"techniques": ["magic_hands_chant", "dual_palm_gather", "single_palm_channel", "burst_release"],
+		"requires_offhand_shield": false,
+		"accepted_weapon_classes": ["magic_hands", "tome", "focus_orb"],
+	},
+	"hybrid_spellsword": {
+		"set_id": "hybrid_spellsword",
+		"weapon_class": "sword",
+		"grip": "one_hand",
+		"delivery": "hybrid",
+		"fp_hand_pose": "weapon_grip",
+		"default_technique": "spellsword_slash_bolt",
+		"techniques": ["spellsword_slash_bolt", "enchanted_slash", "offhand_spell_weave", "sword_tip_release"],
+		"requires_offhand_shield": false,
+		"accepted_weapon_classes": ["spellsword", "runeblade", "hybrid_spellsword"],
+	},
+}
 
 const VIEWMODEL_SLOT_ITEMS: Dictionary = {
 	0: {"id": "empty", "name_zh": "空手"},
@@ -186,6 +363,12 @@ var _fp_active_slot: int = 1
 var _fp_active_item_id: String = "sword"
 var _fp_active_item_name_zh: String = "晨曦长剑"
 var _fp_active_hand_pose: String = "weapon_grip"
+var _fp_mainhand_instance_id: String = ""
+var _fp_mainhand_weapon_class: String = "sword"
+var _fp_offhand_item_id: String = ""
+var _fp_offhand_instance_id: String = ""
+var _fp_offhand_weapon_class: String = ""
+var _last_motion_v2_combat_hint: Dictionary = {}
 var _fp_bucket_liters: float = 0.0
 var _fp_bucket_max_liters: float = 28.0
 var _fp_action_kind: String = ""
@@ -246,6 +429,12 @@ func _exit_tree() -> void:
 	_fp_glove_style = "none"
 	_fp_grip_profiles.clear()
 	_fp_action_timeline.clear()
+	_fp_mainhand_instance_id = ""
+	_fp_mainhand_weapon_class = "sword"
+	_fp_offhand_item_id = ""
+	_fp_offhand_instance_id = ""
+	_fp_offhand_weapon_class = ""
+	_last_motion_v2_combat_hint.clear()
 	if _fp_hydrator != null:
 		_fp_hydrator.clear_cache()
 		_fp_hydrator = null
@@ -688,6 +877,8 @@ func set_viewmodel_item(item_id: String) -> Dictionary:
 	var norm: String = _normalize_viewmodel_item_id(item_id)
 	_fp_active_item_id = norm
 	_fp_active_item_name_zh = _viewmodel_name_for_id(norm)
+	_fp_active_slot = _slot_index_for_viewmodel_item(norm)
+	_fp_mainhand_weapon_class = _infer_weapon_class_for_item(item_id, norm)
 
 	var slot_cfg: Dictionary = _get_slot_grip_profile(norm)
 	_fp_rest_pos = _parse_fp_vec3(slot_cfg.get("rig_rest_offset", null), Vector3.ZERO)
@@ -718,6 +909,12 @@ func set_viewmodel_item(item_id: String) -> Dictionary:
 		var active_res: Dictionary = _fp_slot_resolved_assets.get(norm, {}) as Dictionary
 		_fp_viewmodel_root.set_meta("held_weapon_glb", str(active_res.get("glb_path", "")))
 		_fp_viewmodel_root.set_meta("held_weapon_asset_id", str(active_res.get("asset_id", "")))
+		_fp_viewmodel_root.set_meta("mainhand_instance_id", _fp_mainhand_instance_id)
+		_fp_viewmodel_root.set_meta("mainhand_weapon_class", _fp_mainhand_weapon_class)
+		_fp_viewmodel_root.set_meta("offhand_item_id", _fp_offhand_item_id)
+		_fp_viewmodel_root.set_meta("offhand_instance_id", _fp_offhand_instance_id)
+		_fp_viewmodel_root.set_meta("offhand_weapon_class", _fp_offhand_weapon_class)
+		_fp_viewmodel_root.set_meta("active_hand_pose", _fp_active_hand_pose)
 		if not _fp_hands_glb_path.is_empty():
 			_fp_viewmodel_root.set_meta("fp_hands_glb", _fp_hands_glb_path)
 			_fp_viewmodel_root.set_meta("fp_hands_asset_id", _fp_hands_asset_id)
@@ -747,8 +944,250 @@ func set_viewmodel_item(item_id: String) -> Dictionary:
 	_fp_action_kick_pos = Vector3(0.0, -0.072, 0.042)
 	_fp_action_kick_rot = Vector3(deg_to_rad(-14.0), 0.0, 0.0)
 	_apply_viewmodel_transform_now()
+	_emit_motion_v2_combat_hint("equip")
 	viewmodel_changed.emit(_fp_active_slot, _fp_active_item_id, _fp_active_item_name_zh)
 	return get_viewmodel_state()
+
+
+## WP-AC24: Equips a concrete mainhand (and optional offhand) weapon/item instance ID
+## onto the 1P viewmodel rig, updates grip pose & Motion v2 combat hint, and emits
+## `equipment_instance_changed` so SeedWardrobe1pSync keeps 3P grip sockets 1:1 in sync.
+func set_held_equipment_instance(
+	item_id: String,
+	instance_id: String = "",
+	weapon_class: String = "",
+	offhand_item_id: String = "",
+	offhand_instance_id: String = "",
+	offhand_weapon_class: String = ""
+) -> Dictionary:
+	_ensure_fp_viewmodel_rig()
+	var norm_item: String = _normalize_viewmodel_item_id(item_id)
+	_fp_mainhand_instance_id = instance_id.strip_edges()
+	var explicit_wc: String = weapon_class.strip_edges().to_lower()
+	_fp_mainhand_weapon_class = explicit_wc if not explicit_wc.is_empty() else _infer_weapon_class_for_item(item_id, norm_item)
+
+	var offhand_updated: bool = false
+	if not offhand_item_id.is_empty() or not offhand_instance_id.is_empty() or not offhand_weapon_class.is_empty():
+		_fp_offhand_item_id = offhand_item_id.strip_edges()
+		_fp_offhand_instance_id = offhand_instance_id.strip_edges()
+		var explicit_off_wc: String = offhand_weapon_class.strip_edges().to_lower()
+		_fp_offhand_weapon_class = explicit_off_wc if not explicit_off_wc.is_empty() else _infer_offhand_weapon_class(_fp_offhand_item_id)
+		offhand_updated = true
+
+	var st: Dictionary = set_viewmodel_item(item_id)
+	# Preserve explicit weapon_class override after set_viewmodel_item normalized slot
+	if not explicit_wc.is_empty():
+		_fp_mainhand_weapon_class = explicit_wc
+		if _fp_viewmodel_root != null and is_instance_valid(_fp_viewmodel_root):
+			_fp_viewmodel_root.set_meta("mainhand_weapon_class", _fp_mainhand_weapon_class)
+	_emit_motion_v2_combat_hint("equip")
+	equipment_instance_changed.emit("main_hand", _fp_mainhand_instance_id, _fp_active_item_id, _fp_active_hand_pose)
+	if offhand_updated:
+		equipment_instance_changed.emit("off_hand", _fp_offhand_instance_id, _fp_offhand_item_id, _fp_active_hand_pose)
+	st = get_viewmodel_state()
+	st["held_equipment"] = get_held_equipment_state()
+	return st
+
+
+func set_offhand_equipment_instance(
+	offhand_item_id: String,
+	offhand_instance_id: String = "",
+	offhand_weapon_class: String = ""
+) -> Dictionary:
+	_ensure_fp_viewmodel_rig()
+	_fp_offhand_item_id = offhand_item_id.strip_edges()
+	_fp_offhand_instance_id = offhand_instance_id.strip_edges()
+	var explicit_off_wc: String = offhand_weapon_class.strip_edges().to_lower()
+	_fp_offhand_weapon_class = explicit_off_wc if not explicit_off_wc.is_empty() else _infer_offhand_weapon_class(_fp_offhand_item_id)
+	if _fp_viewmodel_root != null and is_instance_valid(_fp_viewmodel_root):
+		_fp_viewmodel_root.set_meta("offhand_item_id", _fp_offhand_item_id)
+		_fp_viewmodel_root.set_meta("offhand_instance_id", _fp_offhand_instance_id)
+		_fp_viewmodel_root.set_meta("offhand_weapon_class", _fp_offhand_weapon_class)
+	_emit_motion_v2_combat_hint("equip")
+	equipment_instance_changed.emit("off_hand", _fp_offhand_instance_id, _fp_offhand_item_id, _fp_active_hand_pose)
+	return get_held_equipment_state()
+
+
+func get_held_equipment_state() -> Dictionary:
+	var slot_cfg: Dictionary = _get_slot_grip_profile(_fp_active_item_id)
+	var socket_name: String = str(slot_cfg.get("grip_socket", "weapon_grip_R"))
+	var resolved: Dictionary = _fp_slot_resolved_assets.get(_fp_active_item_id, {}) as Dictionary
+	var hint: Dictionary = _last_motion_v2_combat_hint if not _last_motion_v2_combat_hint.is_empty() else resolve_motion_v2_combat_hint("swing")
+	return {
+		"slot": _fp_active_slot,
+		"item_id": _fp_active_item_id,
+		"item_name_zh": _fp_active_item_name_zh,
+		"asset_id": str(resolved.get("asset_id", "")),
+		"glb_path": str(resolved.get("glb_path", "")),
+		"mainhand_instance_id": _fp_mainhand_instance_id,
+		"mainhand_weapon_class": _fp_mainhand_weapon_class,
+		"offhand_item_id": _fp_offhand_item_id,
+		"offhand_instance_id": _fp_offhand_instance_id,
+		"offhand_weapon_class": _fp_offhand_weapon_class,
+		"hand_pose": _fp_active_hand_pose,
+		"grip_socket": socket_name,
+		"grip_side": _get_grip_socket_side(socket_name),
+		"glove_style": _fp_glove_style,
+		"combat_set_id": str(hint.get("set_id", "unarmed")),
+	}
+
+
+## Directly activates any of the 8 canonical 0.004m 1P hand poses cleanly (0 rebuilds).
+func set_fp_hand_pose(pose_name: String) -> Dictionary:
+	_ensure_fp_viewmodel_rig()
+	var clean: String = pose_name.strip_edges().to_lower()
+	if not FP_HAND_POSES_8.has(clean):
+		return {
+			"ok": false,
+			"reason": "invalid_hand_pose",
+			"requested": pose_name,
+			"hand_pose": _fp_active_hand_pose,
+		}
+	_fp_active_hand_pose = clean
+	_apply_fp_hand_pose(_fp_active_hand_pose, 0.0)
+	_apply_fp_glove_visibility()
+	if _fp_viewmodel_root != null and is_instance_valid(_fp_viewmodel_root):
+		_fp_viewmodel_root.set_meta("active_hand_pose", _fp_active_hand_pose)
+	return {
+		"ok": true,
+		"hand_pose": _fp_active_hand_pose,
+		"glove_style": _fp_glove_style,
+		"v2_modular": _fp_hands_is_v2_modular,
+	}
+
+
+func get_fp_hand_pose() -> String:
+	return _fp_active_hand_pose
+
+
+static func get_supported_fp_hand_poses() -> Array[String]:
+	return FP_HAND_POSES_8.duplicate()
+
+
+static func get_supported_fp_glove_tiers() -> Array[String]:
+	return FP_GLOVE_TIERS_3.duplicate()
+
+
+static func get_motion_v2_combat_set_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for k_raw: Variant in MOTION_V2_COMBAT_SETS.keys():
+		ids.append(str(k_raw))
+	return ids
+
+
+## Resolves the authoritative Motion v2 combat set (all 14 sets) from held weapon class,
+## offhand class, and action delivery without breaking any legacy PlayerController API.
+func resolve_motion_v2_combat_hint(
+	action_kind: String = "",
+	weapon_class_override: String = "",
+	offhand_class_override: String = "",
+	delivery_override: String = ""
+) -> Dictionary:
+	var act: String = action_kind.strip_edges().to_lower()
+	if act.is_empty():
+		act = _fp_action_kind if not _fp_action_kind.is_empty() else "swing"
+	var wc: String = weapon_class_override.strip_edges().to_lower()
+	if wc.is_empty():
+		wc = _fp_mainhand_weapon_class if not _fp_mainhand_weapon_class.is_empty() else _infer_weapon_class_for_item(_fp_active_item_id, _fp_active_item_id)
+	var off_wc: String = offhand_class_override.strip_edges().to_lower()
+	if off_wc.is_empty():
+		off_wc = _fp_offhand_weapon_class.strip_edges().to_lower()
+	var deliv: String = delivery_override.strip_edges().to_lower()
+
+	var is_magic_action: bool = (
+		deliv == "magic"
+		or act in ["cast", "channel", "chant", "spell", "magic_cast", "bolt", "beam", "aoe_raise"]
+	)
+	var is_hybrid_action: bool = (
+		deliv == "hybrid"
+		or act in ["spellsword", "enchanted_slash", "spellsword_slash_bolt", "offhand_spell_weave"]
+	)
+	var has_shield_offhand: bool = off_wc in ["shield", "buckler", "kite_shield", "tower_shield", "round_shield", "sword_shield"]
+	var has_magic_offhand: bool = off_wc in ["focus_orb", "tome", "spell_focus", "wand", "magic_focus"]
+	var has_dagger_offhand: bool = off_wc in ["dagger", "knife", "dirk", "stiletto", "short_blade", "kukri"]
+
+	var chosen_id: String = "unarmed"
+	if MOTION_V2_COMBAT_SETS.has(wc) and deliv.is_empty() and not is_magic_action and not is_hybrid_action and not has_shield_offhand:
+		chosen_id = wc
+	elif wc in ["bow", "shortbow", "longbow", "recurve_bow", "crossbow", "bow_ranged"]:
+		chosen_id = "bow_ranged"
+	elif wc in ["wand", "magic_wand", "rod", "scepter", "baton"]:
+		chosen_id = "magic_wand"
+	elif wc in ["staff", "magic_staff", "water_staff", "fire_staff", "arcane_staff", "frost_staff", "quarterstaff", "bo_staff", "staff_melee"]:
+		if deliv == "physical" or wc in ["quarterstaff", "bo_staff", "staff_melee"] or act in ["bonk", "staff_bonk", "melee", "sweep", "parry", "quarterstaff_sweep"]:
+			chosen_id = "staff_melee"
+		else:
+			chosen_id = "magic_staff"
+	elif wc in ["greatsword", "greatsword_or_axe", "2h_sword", "greataxe", "battleaxe", "claymore", "zweihander", "2h_greatsword"]:
+		chosen_id = "2h_greatsword"
+	elif wc in ["hammer", "warhammer", "maul", "mace", "greatclub", "pickaxe", "2h_hammer"]:
+		chosen_id = "2h_hammer"
+	elif wc in ["spear", "polearm", "halberd", "lance", "pike", "glaive", "trident", "polearm_spear"]:
+		chosen_id = "polearm_spear"
+	elif wc in ["axe_1h", "1h_axe", "axe", "handaxe", "hatchet", "club", "1h_club", "cudgel", "mace_1h", "flail"]:
+		chosen_id = "1h_axe"
+	elif wc in ["dagger", "dagger_dual", "knife", "dirk", "stiletto", "short_blade", "kukri"] or has_dagger_offhand:
+		chosen_id = "dagger_dual"
+	elif wc in ["spellsword", "runeblade", "hybrid_spellsword"]:
+		chosen_id = "hybrid_spellsword"
+	elif wc in ["shield", "sword_shield", "buckler", "kite_shield", "tower_shield", "round_shield"]:
+		chosen_id = "sword_shield"
+	elif wc in ["sword", "1h_sword", "shortsword", "longsword_1h", "longsword", "scimitar", "rapier", "sabre", "katana_1h"]:
+		if is_hybrid_action or (is_magic_action and not has_shield_offhand) or has_magic_offhand:
+			chosen_id = "hybrid_spellsword"
+		elif has_shield_offhand or act in ["shield_bash", "guard", "raised_guard", "parry"]:
+			chosen_id = "sword_shield"
+		else:
+			chosen_id = "1h_sword"
+	elif wc in ["magic_hands", "tome", "focus_orb"]:
+		chosen_id = "magic_hands"
+	elif wc in ["unarmed", "none", "empty", "caestus", "knuckle", "fist", "bucket", "lantern", "ration", "map"]:
+		if is_magic_action or has_magic_offhand:
+			chosen_id = "magic_hands"
+		else:
+			chosen_id = "unarmed"
+
+	var set_spec: Dictionary = MOTION_V2_COMBAT_SETS.get(chosen_id, MOTION_V2_COMBAT_SETS["unarmed"]) as Dictionary
+	var techniques: Array = set_spec.get("techniques", []) as Array
+	var chosen_tech: String = str(set_spec.get("default_technique", "jab"))
+	if techniques.has(act):
+		chosen_tech = act
+	elif act == "guard" and techniques.has("raised_guard"):
+		chosen_tech = "raised_guard"
+	elif act == "release" and techniques.has("draw_anchor_aim_release"):
+		chosen_tech = "draw_anchor_aim_release"
+	elif act == "cast" and techniques.has("magic_staff_channel"):
+		chosen_tech = "magic_staff_channel"
+
+	return {
+		"schema": "motion_v2_combat_hint_v1",
+		"set_id": str(set_spec.get("set_id", chosen_id)),
+		"combat_set_id": str(set_spec.get("set_id", chosen_id)),
+		"weapon_class": str(set_spec.get("weapon_class", wc)),
+		"input_weapon_class": wc,
+		"offhand_class": off_wc,
+		"grip": str(set_spec.get("grip", "unarmed")),
+		"delivery": str(set_spec.get("delivery", "physical")),
+		"technique": chosen_tech,
+		"fp_hand_pose": _fp_active_hand_pose,
+		"recommended_fp_pose": str(set_spec.get("fp_hand_pose", _fp_active_hand_pose)),
+		"action_kind": act,
+		"dominant_hand": "R",
+		"mainhand_instance_id": _fp_mainhand_instance_id,
+		"offhand_instance_id": _fp_offhand_instance_id,
+		"valid": MOTION_V2_COMBAT_SETS.has(chosen_id),
+	}
+
+
+func get_last_motion_v2_combat_hint() -> Dictionary:
+	return _last_motion_v2_combat_hint.duplicate(true)
+
+
+func _emit_motion_v2_combat_hint(action_kind: String, delivery_override: String = "") -> Dictionary:
+	var hint: Dictionary = resolve_motion_v2_combat_hint(action_kind, "", "", delivery_override)
+	_last_motion_v2_combat_hint = hint
+	motion_v2_combat_hint.emit(hint.duplicate(true))
+	return hint
 
 
 func update_viewmodel_bucket_water(liters: float, max_liters: float = 28.0) -> Dictionary:
@@ -789,6 +1228,7 @@ func trigger_viewmodel_action(action_kind: String = "swing") -> Dictionary:
 	# Apply frame-0 kick synchronously right now (<1-frame latency!)
 	_apply_viewmodel_transform_now()
 	_sync_fp_focal_lights()
+	_emit_motion_v2_combat_hint(kind)
 	return get_viewmodel_state()
 
 
@@ -810,6 +1250,12 @@ func get_viewmodel_state() -> Dictionary:
 		"used_fallback_asset": bool(resolved.get("used_fallback", false)),
 		"hand_pose": _fp_active_hand_pose,
 		"glove_style": _fp_glove_style,
+		"mainhand_instance_id": _fp_mainhand_instance_id,
+		"mainhand_weapon_class": _fp_mainhand_weapon_class,
+		"offhand_item_id": _fp_offhand_item_id,
+		"offhand_instance_id": _fp_offhand_instance_id,
+		"offhand_weapon_class": _fp_offhand_weapon_class,
+		"motion_v2_combat_set": str(_last_motion_v2_combat_hint.get("set_id", "")),
 		"hands_v2_modular": _fp_hands_is_v2_modular,
 		"hands_source": _fp_hands_source,
 		"hands_asset_id": _fp_hands_asset_id,
@@ -923,6 +1369,8 @@ func get_fp_viewmodel_snapshot() -> Dictionary:
 			"active_mesh_instances": _count_mesh_instances(active_mount, true) + _count_mesh_instances(_fp_hands_root, true),
 			"collider_count": _count_colliders(_fp_viewmodel_root),
 		},
+		"held_equipment": get_held_equipment_state(),
+		"motion_v2_hint": _last_motion_v2_combat_hint.duplicate(true),
 	}
 
 
@@ -2629,26 +3077,111 @@ func _count_colliders(root_node: Node) -> int:
 func _normalize_viewmodel_item_id(raw_id: String) -> String:
 	var k: String = raw_id.strip_edges().to_lower()
 	match k:
-		"sword", "longsword", "长剑", "晨曦长剑", "1":
+		"sword", "longsword", "1h_sword", "shortsword", "longsword_1h", "scimitar", "rapier", "sabre", "katana_1h", "greatsword", "2h_sword", "2h_greatsword", "greataxe", "battleaxe", "claymore", "zweihander", "spear", "polearm", "polearm_spear", "halberd", "lance", "pike", "glaive", "trident", "axe", "1h_axe", "axe_1h", "handaxe", "hatchet", "club", "1h_club", "dagger", "dagger_dual", "knife", "dirk", "stiletto", "spellsword", "runeblade", "hybrid_spellsword", "sword_shield", "c9_wpn_dawn_giltridge_longsword", "c2_wep_morningstar_fluted_longsword", "长剑", "晨曦长剑", "1":
 			return "sword"
-		"bucket", "木桶", "橡木水桶", "2":
+		"bucket", "pi_item_wooden_bucket", "c10_urb_tinbucket_yoke_set", "木桶", "橡木水桶", "2":
 			return "bucket"
-		"water_staff", "water", "水法杖", "涌泉水术", "涌泉水法杖", "3":
+		"water_staff", "water", "staff", "magic_staff", "staff_melee", "quarterstaff", "bo_staff", "arcane_staff", "frost_staff", "wand", "magic_wand", "rod", "scepter", "c9_wpn_tidalshell_nautilus_staff", "c9_wpn_azurecluster_geode_staff", "水法杖", "涌泉水术", "涌泉水法杖", "3":
 			return "water_staff"
-		"fire_staff", "fire", "火法杖", "烬焰火术", "烬焰火法杖", "4":
+		"fire_staff", "fire", "c6_mhg_wep_magmacore_staff", "c9_wpn_astrolabe_brasshoop_staff", "火法杖", "烬焰火术", "烬焰火法杖", "4":
 			return "fire_staff"
-		"pickaxe", "pick", "镐", "矿镐", "精铁矿镐", "5":
+		"pickaxe", "pick", "hammer", "warhammer", "2h_hammer", "maul", "greatclub", "c2_wep_tool_mithril_tip_mining_pickaxe", "c5_wt_tool_prospector_compass_geode_pick", "c2_wep_copperanvil_runic_warhammer", "镐", "矿镐", "精铁矿镐", "5":
 			return "pickaxe"
-		"ration", "bread", "干粮", "热麦饼", "6":
+		"ration", "bread", "potion", "item", "c6_feast_wheat_ear_round_boule", "c11_snk_honey_oat_trailcake", "干粮", "热麦饼", "6":
 			return "ration"
-		"lantern", "提灯", "烬火提灯", "7":
+		"lantern", "lamp", "pi_item_lantern_small", "c10_urb_brass_windproof_lamp", "提灯", "烬火提灯", "7":
 			return "lantern"
-		"map", "舆图", "王城舆图", "8":
+		"map", "scroll", "book", "c11_col_parchment_map_scrollcase", "pi_item_parchment_sheet", "pi_item_ledger_book", "舆图", "王城舆图", "8":
 			return "map"
-		"bow", "longbow", "shortbow", "弓", "长弓", "翠枝长弓", "9":
+		"bow", "longbow", "shortbow", "recurve_bow", "crossbow", "bow_ranged", "c2_wep_emeraldbough_heartwood_longbow", "弓", "长弓", "翠枝长弓", "9":
 			return "bow"
 		_:
+			if k.contains("bow"):
+				return "bow"
+			if k.contains("fire") and k.contains("staff"):
+				return "fire_staff"
+			if k.contains("staff") or k.contains("wand") or k.contains("scepter"):
+				return "water_staff"
+			if k.contains("bucket") or k.contains("pail"):
+				return "bucket"
+			if k.contains("pick") or k.contains("hammer") or k.contains("maul"):
+				return "pickaxe"
+			if k.contains("lantern") or k.contains("lamp"):
+				return "lantern"
+			if k.contains("sword") or k.contains("blade") or k.contains("axe") or k.contains("spear") or k.contains("dagger") or k.contains("halberd") or k.contains("lance"):
+				return "sword"
+			if k.contains("map") or k.contains("scroll") or k.contains("ledger"):
+				return "map"
+			if k.contains("ration") or k.contains("bread") or k.contains("boule") or k.contains("potion") or k.contains("cake"):
+				return "ration"
 			return "empty"
+
+
+func _slot_index_for_viewmodel_item(norm_id: String) -> int:
+	if norm_id == "bow":
+		return 9
+	for k_raw: Variant in VIEWMODEL_SLOT_ITEMS.keys():
+		var spec: Dictionary = VIEWMODEL_SLOT_ITEMS[k_raw] as Dictionary
+		if str(spec.get("id", "")) == norm_id:
+			return int(k_raw)
+	return 0
+
+
+func _infer_weapon_class_for_item(raw_id: String, norm_id: String) -> String:
+	var k: String = raw_id.strip_edges().to_lower()
+	if MOTION_V2_COMBAT_SETS.has(k):
+		return str((MOTION_V2_COMBAT_SETS[k] as Dictionary).get("weapon_class", k))
+	for set_raw: Variant in MOTION_V2_COMBAT_SETS.values():
+		var set_d: Dictionary = set_raw as Dictionary
+		var acc: Array = set_d.get("accepted_weapon_classes", []) as Array
+		if acc.has(k):
+			return k
+	if k.contains("greatsword") or k.contains("claymore") or k.contains("zweihander") or k.contains("greataxe"):
+		return "greatsword"
+	if k.contains("hammer") or k.contains("maul") or k.contains("pickaxe") or k.contains("pick"):
+		return "hammer"
+	if k.contains("spear") or k.contains("polearm") or k.contains("halberd") or k.contains("lance") or k.contains("glaive"):
+		return "spear"
+	if k.contains("axe") or k.contains("hatchet"):
+		return "axe_1h"
+	if k.contains("dagger") or k.contains("knife") or k.contains("dirk") or k.contains("stiletto"):
+		return "dagger"
+	if k.contains("bow"):
+		return "bow"
+	if k.contains("wand") or k.contains("scepter") or k.contains("rod"):
+		return "wand"
+	if k.contains("quarterstaff") or k.contains("bo_staff"):
+		return "quarterstaff"
+	if k.contains("staff"):
+		return "staff"
+	if k.contains("spellsword") or k.contains("runeblade"):
+		return "spellsword"
+	if k.contains("sword") or k.contains("blade") or k.contains("scimitar") or k.contains("rapier"):
+		return "sword"
+	match norm_id:
+		"sword":
+			return "sword"
+		"pickaxe":
+			return "pickaxe"
+		"water_staff", "fire_staff":
+			return "staff"
+		"bow":
+			return "bow"
+		_:
+			return "unarmed"
+
+
+func _infer_offhand_weapon_class(raw_id: String) -> String:
+	var k: String = raw_id.strip_edges().to_lower()
+	if k.is_empty() or k == "none" or k == "empty":
+		return ""
+	if k.contains("shield") or k.contains("buckler"):
+		return "shield"
+	if k.contains("dagger") or k.contains("knife") or k.contains("dirk"):
+		return "dagger"
+	if k.contains("tome") or k.contains("focus") or k.contains("orb") or k.contains("wand"):
+		return "focus_orb"
+	return k
 
 
 func _viewmodel_name_for_id(norm_id: String) -> String:
@@ -3100,6 +3633,8 @@ func cast_skill(slot_index: int) -> bool:
 	_trigger_avatar_flash()
 	if is_first_person():
 		trigger_viewmodel_action("cast" if slot_index == 3 else "swing")
+	else:
+		_emit_motion_v2_combat_hint("cast" if slot_index == 3 else "swing")
 	player_status_changed.emit(_hp, _max_hp, _stamina, _max_stamina)
 	skill_cast_requested.emit(slot_index, str(skill.get("name", "技能")))
 	return true

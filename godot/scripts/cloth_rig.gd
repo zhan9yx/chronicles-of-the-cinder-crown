@@ -19,12 +19,25 @@ const MAX_VERTEX_SPEED_MPS: float = 25.0
 const GRAVITY: Vector3 = Vector3(0.0, -9.81, 0.0)
 
 const SOFT_ZONES: Array[String] = ["cape", "cloak", "skirt", "ribbon", "scarf"]
+const MIN_CLOTH_CLEARANCE_V2_M: float = 0.025
 
 var soft_zone: String = "cape"
 var socket_id: String = "cape.root"
 var thickness_m: float = 0.015
+var min_clearance_m: float = 0.0
+var max_backward_penetration_m: float = 0.0
+var plan_stiffness: float = 0.62
+var plan_damping: float = 0.24
+var plan_wind_drag: float = 0.78
+var material_id: String = "fabric"
+var anchor_bones: PackedStringArray = PackedStringArray()
+var anchor_offset_m: Vector3 = Vector3.ZERO
+var collision_capsule_ids: PackedStringArray = PackedStringArray()
 var wet_mass_factor: float = 2.5
 var frozen_stiffness_factor: float = 18.0
+var _using_plan_v2: bool = false
+var _panel_id: String = ""
+var _cloth_material: Material = null
 
 var _lod_mode: int = LOD_NEAR_XPBD
 var _wetness_01: float = 0.0
@@ -198,6 +211,205 @@ func setup_grid_cloth(
 	_rebuild_visual_mesh()
 
 
+## WP-AC23: Fail-closed setup from a `ClothPanelDescriptorV2` / `ValidatedClothAnchorPlan` dict
+## (Astra §16.5: enforces `pinnedEdge == "top"`, `minClearanceM >= 0.025`, `maxBackwardPenetrationM == 0`).
+func setup_from_cloth_plan(
+	plan: Dictionary,
+	target_actor: Node = null,
+	initial_pose: Transform3D = Transform3D.IDENTITY
+) -> Dictionary:
+	if plan.is_empty():
+		return {"ok": false, "error": "invalid_cloth_plan", "detail": "Cloth plan dictionary is empty"}
+
+	var pinned_edge: String = str(plan.get("pinned_edge", plan.get("pinnedEdge", ""))).strip_edges().to_lower()
+	if pinned_edge != "top":
+		return {
+			"ok": false,
+			"error": "invalid_cloth_pinned_edge",
+			"detail": "Cloth panel pinned_edge '%s' must be 'top'" % pinned_edge,
+		}
+
+	var req_clearance: float = float(plan.get("min_clearance_m", plan.get("minClearanceM", -1.0)))
+	if not is_finite(req_clearance) or req_clearance < MIN_CLOTH_CLEARANCE_V2_M:
+		return {
+			"ok": false,
+			"error": "cloth_clearance_below_minimum",
+			"detail": "Cloth panel min_clearance_m %.4f < %.4fm floor" % [req_clearance, MIN_CLOTH_CLEARANCE_V2_M],
+		}
+
+	var max_back_pen: float = float(plan.get("max_backward_penetration_m", plan.get("maxBackwardPenetrationM", 0.0)))
+	if not is_finite(max_back_pen) or absf(max_back_pen) > 1e-6:
+		return {
+			"ok": false,
+			"error": "cloth_nonzero_backward_penetration",
+			"detail": "Cloth panel max_backward_penetration_m %.4f must equal 0.0" % max_back_pen,
+		}
+
+	var w_m: float = float(plan.get("width_m", plan.get("widthM", 0.0)))
+	var h_m: float = float(plan.get("height_m", plan.get("heightM", 0.0)))
+	if not is_finite(w_m) or w_m <= 0.02 or not is_finite(h_m) or h_m <= 0.02:
+		return {
+			"ok": false,
+			"error": "invalid_cloth_dimensions",
+			"detail": "Cloth panel requires positive width_m and height_m",
+		}
+
+	var grid_raw: Variant = plan.get("grid_size", plan.get("gridSize", [7, 9]))
+	var cols: int = 7
+	var rows: int = 9
+	if grid_raw is Array and (grid_raw as Array).size() >= 2:
+		cols = int((grid_raw as Array)[0])
+		rows = int((grid_raw as Array)[1])
+	elif grid_raw is PackedInt32Array and (grid_raw as PackedInt32Array).size() >= 2:
+		cols = int((grid_raw as PackedInt32Array)[0])
+		rows = int((grid_raw as PackedInt32Array)[1])
+	if cols < 2 or rows < 2:
+		return {
+			"ok": false,
+			"error": "invalid_cloth_grid_size",
+			"detail": "Cloth panel grid_size must be at least [2, 2]",
+		}
+
+	var sock_id: String = str(plan.get("socket_id", plan.get("socketId", ""))).strip_edges()
+	if sock_id.is_empty():
+		return {
+			"ok": false,
+			"error": "missing_cloth_socket",
+			"detail": "Cloth panel requires a non-empty socket_id",
+		}
+
+	_panel_id = str(plan.get("panel_id", plan.get("panelId", plan.get("id", "cloth_panel")))).strip_edges()
+	var zone_hint: String = str(plan.get("soft_zone", plan.get("softZone", ""))).strip_edges().to_lower()
+	if zone_hint.is_empty():
+		if _panel_id.contains("scarf") or sock_id == "neck":
+			zone_hint = "scarf"
+		elif _panel_id.contains("skirt") or sock_id == "pelvis":
+			zone_hint = "skirt"
+		elif _panel_id.contains("cloak"):
+			zone_hint = "cloak"
+		elif _panel_id.contains("ribbon") or _panel_id.contains("sash"):
+			zone_hint = "ribbon"
+		else:
+			zone_hint = "cape"
+
+	thickness_m = maxf(0.004, float(plan.get("thickness_m", plan.get("thicknessM", 0.016))))
+	min_clearance_m = req_clearance
+	max_backward_penetration_m = 0.0
+	plan_stiffness = clampf(float(plan.get("stiffness", 0.62)), 0.05, 1.0)
+	plan_damping = clampf(float(plan.get("damping", 0.24)), 0.02, 1.0)
+	plan_wind_drag = clampf(float(plan.get("wind_drag", plan.get("windDrag", 0.78))), 0.05, 2.0)
+	material_id = str(plan.get("material_id", plan.get("materialId", "fabric"))).strip_edges()
+	_using_plan_v2 = true
+
+	anchor_bones = PackedStringArray()
+	var ab_raw: Variant = plan.get("anchor_bones", plan.get("anchorBones", []))
+	if ab_raw is Array:
+		for b_v: Variant in ab_raw as Array:
+			anchor_bones.append(str(b_v))
+	elif ab_raw is PackedStringArray:
+		anchor_bones = (ab_raw as PackedStringArray).duplicate()
+
+	collision_capsule_ids = PackedStringArray()
+	var cc_raw: Variant = plan.get("collision_capsules", plan.get("collisionCapsules", []))
+	if cc_raw is Array:
+		for c_v: Variant in cc_raw as Array:
+			collision_capsule_ids.append(str(c_v))
+	elif cc_raw is PackedStringArray:
+		collision_capsule_ids = (cc_raw as PackedStringArray).duplicate()
+
+	var off_raw: Variant = plan.get("scaled_anchor_offset_m", plan.get("scaledAnchorOffsetM", plan.get("anchor_offset", plan.get("anchorOffset", Vector3.ZERO))))
+	anchor_offset_m = _vec3_from_variant(off_raw, Vector3.ZERO)
+
+	var anchor_pose: Transform3D = _resolve_actor_socket_pose(target_actor, sock_id, initial_pose)
+	# Ensure top pinned edge starts cleanly outside torso/upper_back + min_clearance_m
+	var back_clear_z: float = minf(anchor_offset_m.z, -(min_clearance_m + 0.14))
+	var top_local_y: float = anchor_offset_m.y
+	setup_grid_cloth(zone_hint, sock_id, cols, rows, w_m, h_m, top_local_y, back_clear_z, anchor_pose)
+
+	# Apply horizontal anchor offset cleanly to rest positions & pins
+	if absf(anchor_offset_m.x) > 1e-5:
+		for i: int in range(_rest_positions.size()):
+			_rest_positions[i].x += anchor_offset_m.x
+			_positions[i] = anchor_pose * _rest_positions[i]
+			_prev_positions[i] = _positions[i]
+		for pin: Dictionary in _pins:
+			var loff: Vector3 = pin["local_offset"] as Vector3
+			loff.x += anchor_offset_m.x
+			pin["local_offset"] = loff
+
+	# Project initial cloth particles outside live actor body colliders
+	var init_colliders: Array = _build_actor_colliders(target_actor, [])
+	if not init_colliders.is_empty():
+		_project_colliders_strict(init_colliders, maxf(thickness_m, min_clearance_m))
+		for i: int in range(_positions.size()):
+			_prev_positions[i] = _positions[i]
+		_rebuild_visual_mesh()
+
+	# Apply optional per-instance material styling from cloth plan
+	var primary_hex: String = str(plan.get("primary_hex", plan.get("primaryHex", ""))).strip_edges()
+	var mat := StandardMaterial3D.new()
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.roughness = 0.84 if material_id == "fabric" else 0.72
+	mat.metallic = 0.0
+	if not primary_hex.is_empty():
+		mat.albedo_color = Color.from_string(primary_hex, Color(0.45, 0.26, 0.16, 1.0))
+	else:
+		mat.albedo_color = Color(0.45, 0.26, 0.16, 1.0)
+	_cloth_material = mat
+	if _mesh_instance != null and is_instance_valid(_mesh_instance):
+		_mesh_instance.material_override = _cloth_material
+		_mesh_instance.set_meta("palette_channel", "cloth_primary")
+		_mesh_instance.set_meta("cloth_panel_id", _panel_id)
+
+	return {
+		"ok": true,
+		"panel_id": _panel_id,
+		"socket_id": socket_id,
+		"soft_zone": soft_zone,
+		"vertex_count": _positions.size(),
+		"pin_count": _pins.size(),
+		"min_clearance_m": min_clearance_m,
+	}
+
+
+## Steps XPBD wind cloth synced live to the target actor's animated anchor socket & body capsules.
+func step_on_actor(
+	target_actor: Node,
+	wind: Vector3,
+	dt: float,
+	extra_colliders: Array = []
+) -> Dictionary:
+	var live_pose: Transform3D = _resolve_actor_socket_pose(target_actor, socket_id, _last_pose)
+	var colliders: Array = _build_actor_colliders(target_actor, extra_colliders)
+	var diag: Dictionary = advance(live_pose, wind, colliders, dt)
+	diag["socket_id"] = socket_id
+	diag["panel_id"] = _panel_id
+	diag["collider_count"] = colliders.size()
+	return diag
+
+
+func get_cloth_mesh_instance() -> MeshInstance3D:
+	return _mesh_instance
+
+
+func get_cloth_plan_summary() -> Dictionary:
+	return {
+		"panel_id": _panel_id,
+		"soft_zone": soft_zone,
+		"socket_id": socket_id,
+		"using_plan_v2": _using_plan_v2,
+		"vertex_count": _positions.size(),
+		"pin_count": _pins.size(),
+		"min_clearance_m": min_clearance_m,
+		"thickness_m": thickness_m,
+		"stiffness": plan_stiffness,
+		"damping": plan_damping,
+		"wind_drag": plan_wind_drag,
+		"material_id": material_id,
+		"lod_mode": _lod_mode,
+	}
+
+
 func set_lod_mode(mode: int, pose: Transform3D = Transform3D.IDENTITY) -> void:
 	_lod_mode = LOD_FAR_BONE_WIND if mode == LOD_FAR_BONE_WIND else LOD_NEAR_XPBD
 	var active_pose: Transform3D = pose if pose != Transform3D.IDENTITY else _last_pose
@@ -259,10 +471,18 @@ func advance(
 	else:
 		_step_near_xpbd(pose, wind, colliders, eff_mass, eff_stiff, clamped_dt)
 
-	for _guard: int in range(2):
-		_project_colliders(colliders)
-		_enforce_strain_limit(MAX_ALLOWED_STRETCH_RATIO)
+	var guard_iters: int = 4 if _using_plan_v2 else 2
+	for _guard: int in range(guard_iters):
 		_enforce_exact_pins(pose)
+		_enforce_strain_limit(MAX_ALLOWED_STRETCH_RATIO, 4 if _using_plan_v2 else 2)
+		_project_colliders(colliders)
+		_enforce_exact_pins(pose)
+	if _using_plan_v2:
+		# Final convergence sweep preserving both 0 penetrations and XPBD strain limit
+		for _final: int in range(3):
+			_enforce_strain_limit(MAX_ALLOWED_STRETCH_RATIO, 3)
+			_project_colliders(colliders)
+			_enforce_exact_pins(pose)
 
 	_last_pose = pose
 	_rebuild_visual_mesh()
@@ -409,7 +629,7 @@ func readback_gpu_positions(rd: RenderingDevice) -> PackedVector3Array:
 	return out
 
 
-func unequip_and_release(rd: RenderingDevice, lifetime: RdLifetime) -> Dictionary:
+func unequip_and_release(rd: RenderingDevice = null, lifetime: RdLifetime = null) -> Dictionary:
 	var gpu_report: Dictionary = _release_gpu_only(rd, lifetime)
 
 	if _mesh_instance != null and is_instance_valid(_mesh_instance):
@@ -418,6 +638,11 @@ func unequip_and_release(rd: RenderingDevice, lifetime: RdLifetime) -> Dictionar
 		_mesh_instance.free()
 	_mesh_instance = null
 	_array_mesh = null
+	_cloth_material = null
+	_using_plan_v2 = false
+	_panel_id = ""
+	anchor_bones = PackedStringArray()
+	collision_capsule_ids = PackedStringArray()
 
 	_rest_positions = PackedVector3Array()
 	_positions = PackedVector3Array()
@@ -471,10 +696,16 @@ func _step_near_xpbd(
 	var inv_sub_dt: float = 1.0 / sub_dt
 	var inv_sub_dt2: float = inv_sub_dt * inv_sub_dt
 	var inv_mass_scale: float = 1.0 / eff_mass
-	var wind_gain: float = (0.42 / eff_mass) * (1.0 - 0.55 * _frozen_01)
-	var damp: float = clampf(1.0 - (1.6 + 2.4 * _wetness_01 + 4.5 * _frozen_01) * sub_dt, 0.25, 1.0)
+	var wind_mult: float = plan_wind_drag if _using_plan_v2 else 0.42
+	var wind_gain: float = (wind_mult / eff_mass) * (1.0 - 0.55 * _frozen_01)
+	var base_damp: float = (1.2 + plan_damping * 3.5) if _using_plan_v2 else 1.6
+	var damp: float = clampf(1.0 - (base_damp + 2.4 * _wetness_01 + 4.5 * _frozen_01) * sub_dt, 0.25, 1.0)
+	var eff_stiff_v2: float = eff_stiff * (0.65 + plan_stiffness * 0.70) if _using_plan_v2 else eff_stiff
 
-	for _sub: int in range(substeps):
+	var start_pose: Transform3D = _last_pose if _using_plan_v2 else pose
+	for sub: int in range(substeps):
+		var sub_u: float = float(sub + 1) / float(substeps)
+		var sub_pose: Transform3D = start_pose.interpolate_with(pose, sub_u) if _using_plan_v2 else pose
 		for i: int in range(n):
 			_prev_positions[i] = _positions[i]
 			if _inv_masses[i] <= 0.0:
@@ -486,16 +717,16 @@ func _step_near_xpbd(
 				vel = vel.normalized() * MAX_VERTEX_SPEED_MPS
 			_positions[i] = _positions[i] + vel * sub_dt
 
-		_enforce_exact_pins(pose)
+		_enforce_exact_pins(sub_pose)
 
 		for _iter: int in range(6):
 			for c: Dictionary in _stretch_constraints:
-				_project_distance(c, inv_mass_scale, eff_stiff, inv_sub_dt2)
+				_project_distance(c, inv_mass_scale, eff_stiff_v2, inv_sub_dt2)
 			for c: Dictionary in _bend_constraints:
-				_project_distance(c, inv_mass_scale, eff_stiff, inv_sub_dt2)
-			_enforce_strain_limit(MAX_ALLOWED_STRETCH_RATIO)
+				_project_distance(c, inv_mass_scale, eff_stiff_v2, inv_sub_dt2)
+			_enforce_strain_limit(MAX_ALLOWED_STRETCH_RATIO, 2 if _using_plan_v2 else 1)
 			_project_colliders(colliders)
-			_enforce_exact_pins(pose)
+			_enforce_exact_pins(sub_pose)
 
 		for i: int in range(n):
 			if _inv_masses[i] <= 0.0:
@@ -573,41 +804,54 @@ func _project_distance(c: Dictionary, inv_mass_scale: float, eff_stiff: float, i
 		_positions[b] = _positions[b] - dir * (corr * w2)
 
 
-func _enforce_strain_limit(max_ratio: float) -> void:
-	for c: Dictionary in _stretch_constraints:
-		var a: int = int(c["a"])
-		var b: int = int(c["b"])
-		var rest_len: float = float(c["rest_length"])
-		var w1: float = _inv_masses[a]
-		var w2: float = _inv_masses[b]
-		var w_sum: float = w1 + w2
-		if w_sum <= 0.0 or rest_len <= 1e-6:
-			continue
-		var delta: Vector3 = _positions[b] - _positions[a]
-		var dist: float = delta.length()
-		var max_len: float = rest_len * max_ratio
-		if dist > max_len and dist > 1e-6:
-			var excess: float = dist - max_len
-			var dir: Vector3 = delta / dist
-			if w1 > 0.0:
-				_positions[a] = _positions[a] + dir * (excess * (w1 / w_sum))
-			if w2 > 0.0:
-				_positions[b] = _positions[b] - dir * (excess * (w2 / w_sum))
+func _enforce_strain_limit(max_ratio: float, sweeps: int = 1) -> void:
+	var c_count: int = _stretch_constraints.size()
+	if c_count <= 0:
+		return
+	for sweep: int in range(maxi(1, sweeps)):
+		var reverse_order: bool = (sweep % 2) == 1
+		for idx_i: int in range(c_count):
+			var c: Dictionary = _stretch_constraints[c_count - 1 - idx_i if reverse_order else idx_i]
+			var a: int = int(c["a"])
+			var b: int = int(c["b"])
+			var rest_len: float = float(c["rest_length"])
+			var w1: float = _inv_masses[a]
+			var w2: float = _inv_masses[b]
+			var w_sum: float = w1 + w2
+			if w_sum <= 0.0 or rest_len <= 1e-6:
+				continue
+			var delta: Vector3 = _positions[b] - _positions[a]
+			var dist: float = delta.length()
+			var max_len: float = rest_len * max_ratio
+			if dist > max_len and dist > 1e-6:
+				var excess: float = dist - max_len
+				var dir: Vector3 = delta / dist
+				if w1 > 0.0:
+					_positions[a] = _positions[a] + dir * (excess * (w1 / w_sum))
+				if w2 > 0.0:
+					_positions[b] = _positions[b] - dir * (excess * (w2 / w_sum))
 
 
 func _project_colliders(colliders: Array) -> void:
+	var margin: float = maxf(thickness_m, min_clearance_m) if _using_plan_v2 else maxf(thickness_m, 0.002)
+	_project_colliders_strict(colliders, margin)
+
+
+func _project_colliders_strict(colliders: Array, margin: float) -> void:
 	var n: int = _positions.size()
-	var thick: float = maxf(thickness_m, 0.002)
-	for i: int in range(n):
-		if _inv_masses[i] <= 0.0:
-			continue
-		var p: Vector3 = _positions[i]
-		for col_raw: Variant in colliders:
-			if not (col_raw is Dictionary):
+	var thick: float = maxf(margin, 0.002)
+	for _pass: int in range(2 if _using_plan_v2 else 1):
+		for i: int in range(n):
+			if _inv_masses[i] <= 0.0:
 				continue
-			var col: Dictionary = col_raw as Dictionary
-			p = _project_point_collider(p, col, thick)
-		_positions[i] = p
+			var p: Vector3 = _positions[i]
+			for col_raw: Variant in colliders:
+				if not (col_raw is Dictionary):
+					continue
+				var col: Dictionary = col_raw as Dictionary
+				var col_margin: float = maxf(thick, float(col.get("safety_margin_m", 0.0)))
+				p = _project_point_collider(p, col, col_margin)
+			_positions[i] = p
 
 
 func _project_point_collider(p: Vector3, col: Dictionary, thick: float) -> Vector3:
@@ -686,6 +930,8 @@ func _compute_diagnostics(
 
 	var wall_pens: int = 0
 	var neck_pens: int = 0
+	var leg_pens: int = 0
+	var min_col_clearance: float = INF
 	for i: int in range(_positions.size()):
 		var p: Vector3 = _positions[i]
 		for col_raw: Variant in colliders:
@@ -693,6 +939,7 @@ func _compute_diagnostics(
 				continue
 			var col: Dictionary = col_raw as Dictionary
 			var kind: String = str(col.get("kind", "capsule")).to_lower()
+			var cid: String = str(col.get("id", "")).to_lower()
 			if kind == "neck_keepout":
 				var c_pos: Vector3 = col.get("center", Vector3.ZERO) as Vector3
 				var r: float = float(col.get("radius", 0.12))
@@ -703,12 +950,18 @@ func _compute_diagnostics(
 					var a_pos: Vector3 = col.get("a", Vector3.ZERO) as Vector3
 					var b_pos: Vector3 = col.get("b", Vector3.UP) as Vector3
 					var r: float = float(col.get("radius", 0.2))
-					if p.distance_to(_closest_point_on_segment(p, a_pos, b_pos)) < r - 1e-4:
+					var dist_c: float = p.distance_to(_closest_point_on_segment(p, a_pos, b_pos))
+					min_col_clearance = minf(min_col_clearance, dist_c - r)
+					if dist_c < r - 1e-4:
 						wall_pens += 1
+						if cid.begins_with("thigh") or cid.begins_with("shin"):
+							leg_pens += 1
 				elif kind == "sphere":
 					var c_pos: Vector3 = col.get("center", Vector3.ZERO) as Vector3
 					var r: float = float(col.get("radius", 0.12))
-					if p.distance_to(c_pos) < r - 1e-4:
+					var dist_s: float = p.distance_to(c_pos)
+					min_col_clearance = minf(min_col_clearance, dist_s - r)
+					if dist_s < r - 1e-4:
 						wall_pens += 1
 
 	return {
@@ -716,6 +969,8 @@ func _compute_diagnostics(
 		"max_stretch_ratio": max_stretch,
 		"wall_penetrations": wall_pens,
 		"neck_penetrations": neck_pens,
+		"leg_penetrations": leg_pens,
+		"min_clearance_m": min_col_clearance if min_col_clearance < INF else min_clearance_m,
 		"lod_mode": _lod_mode,
 		"wetness_01": _wetness_01,
 		"frozen_01": _frozen_01,
@@ -735,11 +990,30 @@ func _rebuild_visual_mesh() -> void:
 		_array_mesh = ArrayMesh.new()
 		_mesh_instance.mesh = _array_mesh
 	_array_mesh.clear_surfaces()
+	var normals := PackedVector3Array()
+	normals.resize(_positions.size())
+	for i: int in range(_positions.size()):
+		normals[i] = Vector3(0.0, 0.0, -1.0)
+	var tri_count: int = _triangles.size() / 3
+	for t: int in range(tri_count):
+		var ia: int = _triangles[t * 3 + 0]
+		var ib: int = _triangles[t * 3 + 1]
+		var ic: int = _triangles[t * 3 + 2]
+		var n: Vector3 = (_positions[ib] - _positions[ia]).cross(_positions[ic] - _positions[ia])
+		if n.length_squared() > 1e-10:
+			normals[ia] += n
+			normals[ib] += n
+			normals[ic] += n
+	for i: int in range(normals.size()):
+		normals[i] = normals[i].normalized() if normals[i].length_squared() > 1e-10 else Vector3(0.0, 0.0, -1.0)
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = _positions
+	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_INDEX] = _triangles
 	_array_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	if _cloth_material != null and _mesh_instance.material_override == null:
+		_mesh_instance.material_override = _cloth_material
 
 
 func _pack_params_ubo(mode: int, dt: float) -> PackedByteArray:
@@ -860,3 +1134,48 @@ func _closest_point_on_segment(p: Vector3, a: Vector3, b: Vector3) -> Vector3:
 		return a
 	var t: float = clampf((p - a).dot(ab) / denom, 0.0, 1.0)
 	return a + ab * t
+
+
+func _resolve_actor_socket_pose(target_actor: Node, req_socket_id: String, fallback: Transform3D) -> Transform3D:
+	if target_actor == null or not is_instance_valid(target_actor):
+		return fallback
+	if target_actor.has_method("get_socket_world_transform"):
+		var xf_v: Variant = target_actor.call("get_socket_world_transform", req_socket_id)
+		if xf_v is Transform3D:
+			return xf_v as Transform3D
+	var root_xf: Transform3D = Transform3D.IDENTITY
+	if target_actor is Node3D:
+		var n3: Node3D = target_actor as Node3D
+		root_xf = n3.global_transform if n3.is_inside_tree() else n3.transform
+	var skel: Skeleton3D = target_actor.get("skeleton") as Skeleton3D if target_actor.get("skeleton") is Skeleton3D else null
+	if skel != null:
+		var posed: Dictionary = XpbdClothCollider.compute_posed_bone_transforms(skel, root_xf)
+		for b_cand: String in ["chest", "spine", "neck", "pelvis"]:
+			if posed.has(b_cand):
+				return posed[b_cand] as Transform3D
+	return root_xf
+
+
+func _build_actor_colliders(target_actor: Node, extra_colliders: Array) -> Array:
+	var out: Array = []
+	if target_actor != null and is_instance_valid(target_actor):
+		var margin: float = maxf(min_clearance_m, MIN_CLOTH_CLEARANCE_V2_M)
+		var body_cols: Array[Dictionary] = XpbdClothCollider.build_body_colliders_from_avatar(target_actor, true, margin)
+		for col: Dictionary in body_cols:
+			out.append(col)
+	for ex: Variant in extra_colliders:
+		if ex is Dictionary:
+			out.append(ex)
+	return out
+
+
+static func _vec3_from_variant(raw: Variant, fallback: Vector3 = Vector3.ZERO) -> Vector3:
+	if raw is Vector3:
+		return raw as Vector3
+	if raw is Array and (raw as Array).size() >= 3:
+		var a: Array = raw as Array
+		return Vector3(float(a[0]), float(a[1]), float(a[2]))
+	if raw is PackedFloat32Array and (raw as PackedFloat32Array).size() >= 3:
+		var pf: PackedFloat32Array = raw as PackedFloat32Array
+		return Vector3(pf[0], pf[1], pf[2])
+	return fallback

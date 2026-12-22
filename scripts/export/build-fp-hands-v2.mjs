@@ -18,6 +18,9 @@
  *
  * Usage:
  *   node scripts/export/build-fp-hands-v2.mjs [--out godot/assets/catalog] [--poses all|weapon_grip,...] [--report path.json]
+ *   node scripts/export/build-fp-hands-v2.mjs --check [--catalog-dir godot/assets/catalog] [--json]
+ *   node scripts/export/build-fp-hands-v2.mjs --dry-run [--poses all|...] [--json]
+ *   node scripts/export/build-fp-hands-v2.mjs --matrix [--report path.json]
  */
 
 import crypto from 'node:crypto';
@@ -1353,6 +1356,169 @@ export const ALL_POSE_KEYS = [
   'item_hold',
   'open_idle',
 ];
+
+export const ALL_GLOVE_TIERS = [
+  'none',
+  'half_finger',
+  'full_leather',
+];
+
+export const EXPECTED_BONE_NAMES = [
+  'root',
+  'forearm_R', 'wrist_R', 'hand_R', 'thumb_R', 'fingers_R',
+  'forearm_L', 'wrist_L', 'hand_L', 'thumb_L', 'fingers_L',
+];
+
+export const FP_HANDS_V2_SYNC_CHANNELS = Object.freeze({
+  skin_living: {
+    channelIndex: 1,
+    semanticMaterialIds: [32],
+    layerPrefixes: ['BareHands_'],
+    shaderUniforms: ['skin_override_enabled', 'skin_living_tint'],
+    tpTarget: 'avatar_head_hands_skin_living',
+    neverTagWardrobeChannel: true,
+  },
+  sleeve_cuff: {
+    channelIndex: 2,
+    semanticMaterialIds: [12, 13, 10],
+    layerPrefixes: ['SleeveCuff_', 'LinenCuff_', 'SleeveTrim_'],
+    shaderUniforms: ['wardrobe_sleeve_tint', 'wardrobe_trim_tint'],
+    tpTarget: 'torso_outer_garment',
+    supportsRegionalDyePalette: true,
+  },
+  bracer_lr: {
+    channelIndex: 3,
+    semanticMaterialIds: [14, 10, 9],
+    layerPrefixes: [
+      'BareWristStrap_',
+      'BareWristBuckle_',
+      'GloveHalfFinger_Cuff_',
+      'GloveFullLeather_Cuff_',
+    ],
+    asymmetricSides: ['L', 'R'],
+    shaderUniforms: ['wardrobe_vambrace_tint', 'wardrobe_trim_tint'],
+    tpTarget: 'forearm_l_and_forearm_r_bracers',
+    supportsAsymmetricSteppeFalconer: true,
+  },
+  glove_tier: {
+    channelIndex: 4,
+    tiers: ALL_GLOVE_TIERS,
+    layerPrefixes: ['BareWristStrap_', 'GloveHalfFinger_', 'GloveFullLeather_'],
+    mutuallyExclusive: true,
+    supportsCustomDyePalette: true,
+    tpTarget: 'hand_l_and_hand_r_gloves',
+  },
+  equipment_instance: {
+    channelIndex: 5,
+    poses: ALL_POSE_KEYS,
+    tpSockets: ['grip.R', 'grip.L'],
+    motionV2CombatSetCount: 14,
+    tpTarget: 'WeaponSocket_grip_R_and_WeaponSocket_grip_L',
+  },
+  wetness_film: {
+    channelIndex: 6,
+    range: [0.0, 1.0],
+    shaderUniforms: ['wetness_factor', 'instance_wetness'],
+    standardMaterialProperties: ['albedo_color', 'roughness', 'clearcoat', 'clearcoat_roughness'],
+    tpTarget: 'body_garments_and_held_weapons',
+  },
+});
+
+export function getGloveLayerVisibility(gloveTier) {
+  if (!ALL_GLOVE_TIERS.includes(gloveTier)) {
+    throw new Error(`Unsupported glove tier: ${gloveTier}`);
+  }
+  const alwaysVisible = ['BareHands_', 'SleeveCuff_', 'LinenCuff_', 'SleeveTrim_'];
+  if (gloveTier === 'none') {
+    return {
+      visiblePrefixes: [...alwaysVisible, 'BareWristStrap_', 'BareWristBuckle_'],
+      hiddenPrefixes: ['GloveHalfFinger_', 'GloveFullLeather_'],
+    };
+  }
+  if (gloveTier === 'half_finger') {
+    return {
+      visiblePrefixes: [...alwaysVisible, 'GloveHalfFinger_'],
+      hiddenPrefixes: ['BareWristStrap_', 'BareWristBuckle_', 'GloveFullLeather_'],
+    };
+  }
+  return {
+    visiblePrefixes: [...alwaysVisible, 'GloveFullLeather_'],
+    hiddenPrefixes: ['BareWristStrap_', 'BareWristBuckle_', 'GloveHalfFinger_'],
+  };
+}
+
+export function buildFpHandsMatrix24() {
+  const poses = [];
+  const combos = [];
+  const channelKeys = Object.keys(FP_HANDS_V2_SYNC_CHANNELS);
+
+  for (const poseKey of ALL_POSE_KEYS) {
+    const spec = buildPoseSpec(poseKey);
+    const gripAnchor = spec.weapon
+      ? {
+          assetId: spec.weapon.assetId,
+          slotKey: spec.weapon.slotKey,
+          gripSocket: spec.weapon.gripSocket,
+          gripSide: spec.weapon.gripSide,
+          anchorPos: spec.weapon.anchorPos.map(r4),
+          localPosition: spec.weapon.localPosition,
+          localRotationDeg: spec.weapon.localRotationDeg,
+          localScale: spec.weapon.localScale,
+        }
+      : {
+          assetId: null,
+          slotKey: 'empty',
+          gripSocket: 'none',
+          gripSide: 'both',
+          anchorPos: [0, 0, 0],
+          localPosition: [0, 0, 0],
+          localRotationDeg: [0, 0, 0],
+          localScale: [1, 1, 1],
+        };
+
+    poses.push({
+      poseKey,
+      assetId: spec.assetId,
+      voxelSizeMeters: VOXEL_SIZE,
+      nearClipMaxZM: NEAR_CLIP_MAX_Z_M,
+      boneCount: EXPECTED_BONE_NAMES.length,
+      gripAnchor,
+    });
+
+    for (const gloveTier of ALL_GLOVE_TIERS) {
+      const layerVis = getGloveLayerVisibility(gloveTier);
+      combos.push({
+        comboId: `${poseKey}__${gloveTier}`,
+        poseKey,
+        assetId: spec.assetId,
+        gloveTier,
+        voxelSizeMeters: VOXEL_SIZE,
+        visibleLayerPrefixes: layerVis.visiblePrefixes,
+        hiddenLayerPrefixes: layerVis.hiddenPrefixes,
+        gripAnchor,
+        syncChannels: channelKeys,
+        supportsSkinLivingOverride: true,
+        supportsAsymmetricBracerLR: true,
+        supportsGloveDyePalette: true,
+        supportsWetnessFilm: true,
+      });
+    }
+  }
+
+  return {
+    schema: 'seed_fp_hands_v2_matrix_24',
+    version: 2,
+    voxelSizeMeters: VOXEL_SIZE,
+    nearClipMaxZM: NEAR_CLIP_MAX_Z_M,
+    poseCount: poses.length,
+    gloveTierCount: ALL_GLOVE_TIERS.length,
+    comboCount: combos.length,
+    poses,
+    gloveTiers: [...ALL_GLOVE_TIERS],
+    syncChannels: FP_HANDS_V2_SYNC_CHANNELS,
+    combos,
+  };
+}
 
 /* ==========================================================================
  * 6. BASE ANATOMICAL SCULPTING (SEPARATED INTO MODULAR LAYERS & BONES)
@@ -2902,8 +3068,16 @@ export function buildAndExportPose(poseKey, outDir) {
       sleeveTrimPrefix: 'SleeveTrim_',
       gloveHalfFingerPrefix: 'GloveHalfFinger_',
       gloveFullLeatherPrefix: 'GloveFullLeather_',
-      supportedGloveStyles: ['none', 'half_finger', 'full_leather'],
+      supportedGloveStyles: [...ALL_GLOVE_TIERS],
       defaultGloveStyle: 'none',
+    },
+    syncChannelsV2: {
+      schema: 'seed_fp_wardrobe_sync_v2',
+      channelCount: Object.keys(FP_HANDS_V2_SYNC_CHANNELS).length,
+      channels: Object.keys(FP_HANDS_V2_SYNC_CHANNELS),
+      skinSemanticId: 32,
+      asymmetricBracerSides: ['L', 'R'],
+      wetnessUniforms: ['wetness_factor', 'instance_wetness'],
     },
     bounds: {
       min: { x: r4(boundsMin[0]), y: r4(boundsMin[1]), z: r4(boundsMin[2]) },
@@ -2986,21 +3160,459 @@ export function buildAndExportPose(poseKey, outDir) {
   };
 }
 
+function resolveCatalogDirForCheck(requestedDir) {
+  const candidates = [];
+  if (requestedDir) {
+    candidates.push(path.resolve(requestedDir));
+  }
+  candidates.push(path.join(REPO_ROOT, 'godot', 'assets', 'catalog'));
+
+  // In a git worktree where gitignored godot/assets/catalog is not populated, also probe the main repo root
+  try {
+    const gitPath = path.join(REPO_ROOT, '.git');
+    if (fs.existsSync(gitPath) && fs.statSync(gitPath).isFile()) {
+      const gitPtr = fs.readFileSync(gitPath, 'utf8').trim();
+      const m = gitPtr.match(/^gitdir:\s*(.+)$/);
+      if (m) {
+        const worktreeGitDir = path.resolve(REPO_ROOT, m[1].trim());
+        const commonDirFile = path.join(worktreeGitDir, 'commondir');
+        if (fs.existsSync(commonDirFile)) {
+          const commonGitDir = path.resolve(worktreeGitDir, fs.readFileSync(commonDirFile, 'utf8').trim());
+          const mainRepoRoot = path.dirname(commonGitDir);
+          candidates.push(path.join(mainRepoRoot, 'godot', 'assets', 'catalog'));
+        }
+      }
+    }
+  } catch {
+    // Best-effort worktree fallback only
+  }
+
+  for (const dir of candidates) {
+    const probe = path.join(dir, 'fp_first_person_arms_hands.glb');
+    if (fs.existsSync(probe)) {
+      return { dir, foundCatalog: true };
+    }
+  }
+  return { dir: candidates[0], foundCatalog: false };
+}
+
+export function validateFpHandsV2Contract(options = {}) {
+  const errors = [];
+  const warnings = [];
+  const summary = {
+    ok: false,
+    voxelSizeMeters: VOXEL_SIZE,
+    zeroThreeImports: false,
+    posesExpected: ALL_POSE_KEYS.length,
+    gloveTiersExpected: ALL_GLOVE_TIERS.length,
+    combosExpected: ALL_POSE_KEYS.length * ALL_GLOVE_TIERS.length,
+    combosVerified: 0,
+    syncChannelsVerified: 0,
+    gripProfilesAligned: false,
+    catalogDir: null,
+    catalogGlbsVerified: 0,
+    characterSchemasAligned: false,
+    gdscriptContractAligned: false,
+    errors,
+    warnings,
+  };
+
+  // 1. Zero Three.js import check on this exporter module
+  const selfSource = fs.readFileSync(__filename, 'utf8');
+  const nonCommentLines = selfSource
+    .split(/\r?\n/)
+    .filter((line) => !line.trim().startsWith('*') && !line.trim().startsWith('//'))
+    .join('\n');
+  const hasThreeImport = /\bfrom\s+['"]three(?:\/[^'"]*)?['"]|\brequire\(\s*['"]three(?:\/[^'"]*)?['"]\s*\)/.test(nonCommentLines);
+  if (hasThreeImport) {
+    errors.push('build-fp-hands-v2.mjs must have zero three imports');
+  } else {
+    summary.zeroThreeImports = true;
+  }
+
+  // 2. Build and exhaustively validate the 8 x 3 = 24 matrix + 6 sync channels
+  const matrix = buildFpHandsMatrix24();
+  const channelKeys = Object.keys(matrix.syncChannels);
+  if (channelKeys.length !== 6) {
+    errors.push(`Expected 6 sync channels, found ${channelKeys.length}`);
+  } else {
+    summary.syncChannelsVerified = channelKeys.length;
+  }
+
+  const seenComboIds = new Set();
+  const seenPoseKeys = new Set();
+  const seenAssetIds = new Set();
+  let combosOk = 0;
+
+  for (const combo of matrix.combos) {
+    const comboErrors = [];
+    if (seenComboIds.has(combo.comboId)) {
+      comboErrors.push(`Duplicate comboId ${combo.comboId}`);
+    }
+    seenComboIds.add(combo.comboId);
+    seenPoseKeys.add(combo.poseKey);
+    seenAssetIds.add(combo.assetId);
+
+    if (combo.voxelSizeMeters !== 0.004) {
+      comboErrors.push(`Combo ${combo.comboId} voxelSizeMeters must be 0.004`);
+    }
+    const visSet = new Set(combo.visibleLayerPrefixes);
+    const hidSet = new Set(combo.hiddenLayerPrefixes);
+    for (const p of visSet) {
+      if (hidSet.has(p)) {
+        comboErrors.push(`Combo ${combo.comboId} layer prefix ${p} is both visible and hidden`);
+      }
+    }
+    if (!visSet.has('BareHands_') || !visSet.has('SleeveCuff_') || !visSet.has('LinenCuff_') || !visSet.has('SleeveTrim_')) {
+      comboErrors.push(`Combo ${combo.comboId} missing required always-visible base prefixes`);
+    }
+    if (combo.gloveTier === 'none' && (!visSet.has('BareWristStrap_') || !hidSet.has('GloveHalfFinger_') || !hidSet.has('GloveFullLeather_'))) {
+      comboErrors.push(`Combo ${combo.comboId} none tier layer exclusion violated`);
+    }
+    if (combo.gloveTier === 'half_finger' && (!visSet.has('GloveHalfFinger_') || !hidSet.has('BareWristStrap_') || !hidSet.has('GloveFullLeather_'))) {
+      comboErrors.push(`Combo ${combo.comboId} half_finger tier layer exclusion violated`);
+    }
+    if (combo.gloveTier === 'full_leather' && (!visSet.has('GloveFullLeather_') || !hidSet.has('BareWristStrap_') || !hidSet.has('GloveHalfFinger_'))) {
+      comboErrors.push(`Combo ${combo.comboId} full_leather tier layer exclusion violated`);
+    }
+    if (combo.poseKey !== 'open_idle' && (!combo.gripAnchor || !combo.gripAnchor.assetId || !combo.gripAnchor.gripSocket)) {
+      comboErrors.push(`Combo ${combo.comboId} missing weapon/item gripAnchor calibration`);
+    }
+    if (combo.syncChannels.length !== 6) {
+      comboErrors.push(`Combo ${combo.comboId} expected 6 syncChannels, got ${combo.syncChannels.length}`);
+    }
+
+    if (comboErrors.length === 0) {
+      combosOk += 1;
+    } else {
+      errors.push(...comboErrors);
+    }
+  }
+  summary.combosVerified = combosOk;
+  if (seenPoseKeys.size !== 8) {
+    errors.push(`Expected 8 unique poses, got ${seenPoseKeys.size}`);
+  }
+  if (seenAssetIds.size !== 8) {
+    errors.push(`Expected 8 unique pose assetIds, got ${seenAssetIds.size}`);
+  }
+  if (combosOk !== 24) {
+    errors.push(`Expected 24/24 verified pose x glove combos, got ${combosOk}/24`);
+  }
+
+  // 3. Validate alignment with godot/data/fp_grip_profiles.json
+  const gripProfilesPath = path.join(REPO_ROOT, 'godot', 'data', 'fp_grip_profiles.json');
+  if (!fs.existsSync(gripProfilesPath)) {
+    errors.push(`Missing grip profiles file: ${gripProfilesPath}`);
+  } else {
+    const gp = JSON.parse(fs.readFileSync(gripProfilesPath, 'utf8'));
+    const rig = gp.hands_rig || {};
+    const mods = rig.modular_layers || {};
+    const poseAssets = rig.pose_assets || {};
+    const handPoses = gp.hand_poses || {};
+    const sockets = rig.sockets || {};
+    const slots = gp.slots || {};
+    const gpErrStart = errors.length;
+
+    if (rig.voxel_size_m !== VOXEL_SIZE) {
+      errors.push(`fp_grip_profiles.json hands_rig.voxel_size_m=${rig.voxel_size_m} != ${VOXEL_SIZE}`);
+    }
+    const tiers = Array.isArray(mods.supported_glove_styles) ? mods.supported_glove_styles : [];
+    for (const tier of ALL_GLOVE_TIERS) {
+      if (!tiers.includes(tier)) {
+        errors.push(`fp_grip_profiles.json missing supported_glove_styles entry: ${tier}`);
+      }
+    }
+    for (const pose of matrix.poses) {
+      if (poseAssets[pose.poseKey] !== pose.assetId) {
+        errors.push(`fp_grip_profiles.json pose_assets[${pose.poseKey}]=${poseAssets[pose.poseKey]} != ${pose.assetId}`);
+      }
+      if (!handPoses[pose.poseKey]) {
+        errors.push(`fp_grip_profiles.json hand_poses missing pose: ${pose.poseKey}`);
+      } else if (handPoses[pose.poseKey].pose_asset_id !== pose.assetId) {
+        errors.push(`fp_grip_profiles.json hand_poses[${pose.poseKey}].pose_asset_id mismatch`);
+      }
+      if (pose.poseKey !== 'open_idle' && !sockets[pose.gripAnchor.gripSocket]) {
+        errors.push(`fp_grip_profiles.json sockets missing ${pose.gripAnchor.gripSocket} for pose ${pose.poseKey}`);
+      }
+    }
+    for (const [slotKey, slotCfg] of Object.entries(slots)) {
+      if (!ALL_POSE_KEYS.includes(slotCfg.hand_pose)) {
+        errors.push(`fp_grip_profiles.json slot ${slotKey} references unknown hand_pose ${slotCfg.hand_pose}`);
+      }
+      if (slotCfg.grip_socket && !sockets[slotCfg.grip_socket]) {
+        errors.push(`fp_grip_profiles.json slot ${slotKey} references unknown grip_socket ${slotCfg.grip_socket}`);
+      }
+    }
+    summary.gripProfilesAligned = errors.length === gpErrStart;
+  }
+
+  // 4. Validate alignment with Wave 0-3 character & motion v2 schemas
+  const charErrStart = errors.length;
+  const steppePath = path.join(REPO_ROOT, 'data', 'characters', 'steppe_outfits.json');
+  const palettesPath = path.join(REPO_ROOT, 'data', 'characters', 'palette_sets.json');
+  const combatSetsPath = path.join(REPO_ROOT, 'data', 'motion_library', 'v2', 'combat_sets.json');
+  if (fs.existsSync(steppePath)) {
+    const steppe = JSON.parse(fs.readFileSync(steppePath, 'utf8'));
+    const presets = steppe.outfitPresets || {};
+    const planA = presets.steppe_deel_a;
+    const planB = presets.steppe_falconer_b;
+    if (!planA || !planB) {
+      errors.push('data/characters/steppe_outfits.json missing outfitPresets.steppe_deel_a or outfitPresets.steppe_falconer_b');
+    } else {
+      const piecesA = Array.isArray(planA.pieces) ? planA.pieces : [];
+      const piecesB = Array.isArray(planB.pieces) ? planB.pieces : [];
+      if (!piecesA.includes('steppe_deel_coat_a') || !piecesA.includes('steppe_deel_bracers_a')) {
+        errors.push('steppe_outfits.json steppe_deel_a missing steppe_deel_coat_a or steppe_deel_bracers_a');
+      }
+      if (!piecesB.includes('steppe_falconer_brigandine_b') || !piecesB.includes('steppe_falconer_gauntlet_b')) {
+        errors.push('steppe_outfits.json steppe_falconer_b missing steppe_falconer_brigandine_b or steppe_falconer_gauntlet_b');
+      }
+    }
+  } else {
+    errors.push(`Missing ${steppePath}`);
+  }
+  if (fs.existsSync(palettesPath)) {
+    const palettes = JSON.parse(fs.readFileSync(palettesPath, 'utf8'));
+    const skinArr = Array.isArray(palettes.skinPalettes) ? palettes.skinPalettes : [];
+    if (skinArr.length < 12) {
+      errors.push(`data/characters/palette_sets.json expected >= 12 skinPalettes, found ${skinArr.length}`);
+    }
+  } else {
+    errors.push(`Missing ${palettesPath}`);
+  }
+  if (fs.existsSync(combatSetsPath)) {
+    const cs = JSON.parse(fs.readFileSync(combatSetsPath, 'utf8'));
+    const setCount = Array.isArray(cs.combatSets) ? cs.combatSets.length : 0;
+    if (setCount !== 14) {
+      errors.push(`data/motion_library/v2/combat_sets.json expected 14 combatSets, found ${setCount}`);
+    }
+  } else {
+    errors.push(`Missing ${combatSetsPath}`);
+  }
+  summary.characterSchemasAligned = errors.length === charErrStart;
+
+  // 5. Validate on-disk catalog GLBs & sidecar meta.json (all 8 poses)
+  const cat = resolveCatalogDirForCheck(options.catalogDir);
+  summary.catalogDir = cat.dir;
+  if (cat.foundCatalog) {
+    let glbsOk = 0;
+    for (const pose of matrix.poses) {
+      const glbPath = path.join(cat.dir, `${pose.assetId}.glb`);
+      const metaPath = path.join(cat.dir, `${pose.assetId}.meta.json`);
+      const poseErrStart = errors.length;
+      if (!fs.existsSync(glbPath)) {
+        errors.push(`Missing catalog GLB for pose ${pose.poseKey}: ${glbPath}`);
+        continue;
+      }
+      if (!fs.existsSync(metaPath)) {
+        errors.push(`Missing catalog sidecar meta.json for pose ${pose.poseKey}: ${metaPath}`);
+        continue;
+      }
+      const glbBytes = fs.readFileSync(glbPath);
+      const inspected = inspectGlb(glbBytes);
+      if (!inspected.valid) {
+        errors.push(`Invalid GLB ${pose.assetId}.glb: ${JSON.stringify(inspected.errors)}`);
+      }
+      const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+      if (meta.voxelSizeMeters !== VOXEL_SIZE) {
+        errors.push(`${pose.assetId}.meta.json voxelSizeMeters=${meta.voxelSizeMeters} != ${VOXEL_SIZE}`);
+      }
+      if (meta.poseKey !== pose.poseKey) {
+        errors.push(`${pose.assetId}.meta.json poseKey=${meta.poseKey} != ${pose.poseKey}`);
+      }
+      const rigBones = meta.rig && Array.isArray(meta.rig.boneNames) ? meta.rig.boneNames : [];
+      if (rigBones.length !== EXPECTED_BONE_NAMES.length) {
+        errors.push(`${pose.assetId}.meta.json expected ${EXPECTED_BONE_NAMES.length} bones, got ${rigBones.length}`);
+      }
+      const modTiers = meta.modularLayers && Array.isArray(meta.modularLayers.supportedGloveStyles)
+        ? meta.modularLayers.supportedGloveStyles
+        : [];
+      for (const tier of ALL_GLOVE_TIERS) {
+        if (!modTiers.includes(tier)) {
+          errors.push(`${pose.assetId}.meta.json missing glove tier ${tier}`);
+        }
+      }
+      const nearClear = meta.audits ? Number(meta.audits.nearPlaneClearanceM) : -1;
+      if (!(nearClear > 0.04)) {
+        errors.push(`${pose.assetId}.meta.json nearPlaneClearanceM=${nearClear} must be > 0.04m`);
+      }
+      if (pose.poseKey === 'bucket_carry') {
+        const bw = meta.audits && meta.audits.bucketWater;
+        if (!bw || bw.inWaterCylR !== 0 || bw.overWater2DR !== 0) {
+          errors.push(`${pose.assetId}.meta.json bucket_carry water clearance audit failed`);
+        }
+      }
+      if (errors.length === poseErrStart) {
+        glbsOk += 1;
+      }
+    }
+    summary.catalogGlbsVerified = glbsOk;
+  } else if (options.requireCatalog) {
+    errors.push(`Catalog directory does not contain baked FP hand GLBs: ${cat.dir}`);
+  } else {
+    warnings.push(`Catalog directory not populated locally (${cat.dir}); schema and 24-combo contract verified without disk GLB inspection`);
+  }
+
+  // 6. Cross-check GDScript runtime sync contracts (seed_wardrobe_1p_sync.gd & player_controller.gd)
+  const gdErrStart = errors.length;
+  const syncGdPath = path.join(REPO_ROOT, 'godot', 'scripts', 'seed_wardrobe_1p_sync.gd');
+  const pcGdPath = path.join(REPO_ROOT, 'godot', 'scripts', 'player_controller.gd');
+  if (!fs.existsSync(syncGdPath) || !fs.existsSync(pcGdPath)) {
+    errors.push('Missing godot/scripts/seed_wardrobe_1p_sync.gd or player_controller.gd');
+  } else {
+    const syncGd = fs.readFileSync(syncGdPath, 'utf8');
+    const pcGd = fs.readFileSync(pcGdPath, 'utf8');
+    const requiredSyncTokens = [
+      'semantic_mat_id != 32',
+      'skin_living_tint',
+      'wetness_factor',
+      'steppe_deel_coat_a',
+      'steppe_falconer_gauntlet_b',
+      'apply_appearance_recipe_v2',
+      'apply_character_loadout_v2',
+      'equip_weapon_instance',
+      'set_wetness_01',
+    ];
+    for (const tok of requiredSyncTokens) {
+      if (!syncGd.includes(tok)) {
+        errors.push(`seed_wardrobe_1p_sync.gd missing required v2 sync token: ${tok}`);
+      }
+    }
+    for (const poseKey of ALL_POSE_KEYS) {
+      if (!syncGd.includes(`"${poseKey}"`) || !pcGd.includes(`"${poseKey}"`)) {
+        errors.push(`GDScript contract missing pose key: ${poseKey}`);
+      }
+    }
+    for (const tier of ALL_GLOVE_TIERS) {
+      if (!syncGd.includes(`"${tier}"`) || !pcGd.includes(`"${tier}"`)) {
+        errors.push(`GDScript contract missing glove tier: ${tier}`);
+      }
+    }
+    if (!pcGd.includes('MOTION_V2_COMBAT_SETS') || !pcGd.includes('motion_v2_combat_hint')) {
+      errors.push('player_controller.gd missing Motion v2 combat hint contract');
+    }
+  }
+  summary.gdscriptContractAligned = errors.length === gdErrStart;
+
+  summary.ok = errors.length === 0;
+  return { summary, matrix };
+}
+
 function main() {
   const args = process.argv.slice(2);
   let outDir = path.join(REPO_ROOT, 'godot', 'assets', 'catalog');
+  let catalogDir = null;
   let poseFilter = ALL_POSE_KEYS;
   let reportPath = null;
+  let checkMode = false;
+  let dryRunMode = false;
+  let matrixMode = false;
+  let jsonOutput = false;
+  let requireCatalog = false;
 
   for (let i = 0; i < args.length; i += 1) {
     if (args[i] === '--out' && args[i + 1]) {
       outDir = path.resolve(args[++i]);
+    } else if (args[i] === '--catalog-dir' && args[i + 1]) {
+      catalogDir = path.resolve(args[++i]);
     } else if (args[i] === '--poses' && args[i + 1]) {
       const val = args[++i];
       poseFilter = val === 'all' ? ALL_POSE_KEYS : val.split(',').map((s) => s.trim()).filter(Boolean);
     } else if (args[i] === '--report' && args[i + 1]) {
       reportPath = path.resolve(args[++i]);
+    } else if (args[i] === '--check') {
+      checkMode = true;
+    } else if (args[i] === '--dry-run') {
+      dryRunMode = true;
+    } else if (args[i] === '--matrix') {
+      matrixMode = true;
+    } else if (args[i] === '--json') {
+      jsonOutput = true;
+    } else if (args[i] === '--require-catalog') {
+      requireCatalog = true;
     }
+  }
+
+  if (matrixMode) {
+    const matrix = buildFpHandsMatrix24();
+    const payload = JSON.stringify(matrix, null, 2) + '\n';
+    if (reportPath) {
+      fs.mkdirSync(path.dirname(reportPath), { recursive: true });
+      fs.writeFileSync(reportPath, payload);
+      console.log(`[FP-HANDS-V2] Matrix written: ${matrix.comboCount} combos (${matrix.poseCount} poses x ${matrix.gloveTierCount} glove tiers) -> ${reportPath}`);
+    } else {
+      process.stdout.write(payload);
+    }
+    return;
+  }
+
+  if (checkMode) {
+    const { summary, matrix } = validateFpHandsV2Contract({
+      catalogDir: catalogDir || outDir,
+      requireCatalog,
+    });
+    if (reportPath) {
+      fs.mkdirSync(path.dirname(reportPath), { recursive: true });
+      fs.writeFileSync(reportPath, JSON.stringify({ summary, matrix }, null, 2) + '\n');
+    }
+    if (jsonOutput) {
+      process.stdout.write(JSON.stringify(summary, null, 2) + '\n');
+    } else {
+      const statusTag = summary.ok ? 'PASS' : 'FAIL';
+      console.log(
+        `[FP-HANDS-V2][CHECK] ${statusTag} combos=${summary.combosVerified}/${summary.combosExpected} ` +
+        `channels=${summary.syncChannelsVerified}/6 catalogGlbs=${summary.catalogGlbsVerified}/${summary.posesExpected} ` +
+        `voxelSize=${summary.voxelSizeMeters}m zeroThree=${summary.zeroThreeImports} ` +
+        `gripProfiles=${summary.gripProfilesAligned} charSchemas=${summary.characterSchemasAligned} ` +
+        `gdContract=${summary.gdscriptContractAligned} errors=${summary.errors.length}`
+      );
+      for (const warn of summary.warnings) {
+        console.log(`[FP-HANDS-V2][WARN] ${warn}`);
+      }
+      for (const err of summary.errors) {
+        console.error(`[FP-HANDS-V2][ERROR] ${err}`);
+      }
+    }
+    process.exitCode = summary.ok ? 0 : 1;
+    return;
+  }
+
+  if (dryRunMode) {
+    const matrix = buildFpHandsMatrix24();
+    const selectedPoses = matrix.poses.filter((p) => poseFilter.includes(p.poseKey));
+    const selectedCombos = matrix.combos.filter((c) => poseFilter.includes(c.poseKey));
+    const plan = {
+      dryRun: true,
+      outDir,
+      voxelSizeMeters: VOXEL_SIZE,
+      poseCount: selectedPoses.length,
+      gloveTierCount: ALL_GLOVE_TIERS.length,
+      comboCount: selectedCombos.length,
+      syncChannels: Object.keys(FP_HANDS_V2_SYNC_CHANNELS),
+      outputs: selectedPoses.map((p) => ({
+        poseKey: p.poseKey,
+        assetId: p.assetId,
+        glbPath: path.join(outDir, `${p.assetId}.glb`),
+        metaPath: path.join(outDir, `${p.assetId}.meta.json`),
+        gripSocket: p.gripAnchor.gripSocket,
+      })),
+    };
+    if (reportPath) {
+      fs.mkdirSync(path.dirname(reportPath), { recursive: true });
+      fs.writeFileSync(reportPath, JSON.stringify(plan, null, 2) + '\n');
+    }
+    if (jsonOutput) {
+      process.stdout.write(JSON.stringify(plan, null, 2) + '\n');
+    } else {
+      console.log(
+        `[FP-HANDS-V2][DRY-RUN] poses=${plan.poseCount} gloveTiers=${plan.gloveTierCount} ` +
+        `combos=${plan.comboCount} channels=${plan.syncChannels.length} outDir=${outDir}`
+      );
+      for (const item of plan.outputs) {
+        console.log(`  - ${item.poseKey.padEnd(14)} -> ${item.assetId.padEnd(32)} socket=${item.gripSocket}`);
+      }
+    }
+    return;
   }
 
   const results = [];
@@ -3027,6 +3639,7 @@ function main() {
       stats: st,
       audits: au,
       weaponCalibration: res.meta.weaponCalibration,
+      syncChannelsV2: res.meta.syncChannelsV2,
     });
   }
 

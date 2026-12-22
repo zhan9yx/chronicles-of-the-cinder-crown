@@ -52,6 +52,14 @@ import {
 } from './showcase/Turn24ShowcaseExtensions.js';
 import { ShowcaseSoftIkRig } from './showcase/ShowcaseSoftIk.js';
 import {
+  CURATED_SHOWCASE_COMBAT_SET_IDS,
+  HUMANOID_COMBAT_SET_OPTIONS,
+  MotionStageV2,
+  PRESENTATION_MODES,
+  PRESENTATION_MODE_OPTIONS,
+  getRegisteredMotionProgramV2,
+} from './showcase/MotionStageV2.js';
+import {
   loadNeutral,
   loadNeutralIndex,
   normalizeSourceMode,
@@ -1482,6 +1490,14 @@ export class AssetMuseumViewer {
     this._activeClipIsExtended = false;
     this._eyeLightingButton = null;
     this._eyeMoodButton = null;
+    this._motionStageV2 = null;
+    this.motionPresentationMode = PRESENTATION_MODES.IN_PLACE;
+    this._motionModePinnedByUser = false;
+    this._treadmillFloorOffsetM = 0;
+    this._treadmillGridWrapZ = 0;
+    this._activeCombatSetId = null;
+    this._motionModeButtons = [];
+    this._combatSetButtons = [];
 
     this.allEntries = [];
     this.filteredEntries = [];
@@ -2730,6 +2746,14 @@ export class AssetMuseumViewer {
     if (!this.paused && typeof this.activeBuiltHandle?.animate === 'function' && !this.activeBuiltHandle.disposed) {
       return true;
     }
+    if (
+      !this.paused &&
+      !this.activeBuiltHandle?.disposed &&
+      this._motionStageV2 &&
+      this._motionStageV2.getDiagnostics().route === 'v2'
+    ) {
+      return true;
+    }
     if (!this.paused && this.activeConverted?.hasAnimatedSurfaces) return true;
     if (!this.paused && this.activeConverted?.stage?.active) return true;
     return false;
@@ -3487,7 +3511,113 @@ export class AssetMuseumViewer {
     gauge?.dispose?.();
   }
 
+  _disposeMotionStageV2() {
+    const stage = this._motionStageV2;
+    this._motionStageV2 = null;
+    stage?.dispose?.();
+    this._treadmillFloorOffsetM = 0;
+    this._treadmillGridWrapZ = 0;
+    if (this.metricGridGroup?.position) {
+      this.metricGridGroup.position.z = 0;
+    }
+    this._activeCombatSetId = null;
+    this._motionModeButtons = [];
+    this._combatSetButtons = [];
+  }
+
+  getMotionStageV2() {
+    return this._motionStageV2 ?? null;
+  }
+
+  _syncTreadmillFloor(beltOffsetM = 0, presentationMode = PRESENTATION_MODES.IN_PLACE) {
+    if (presentationMode === PRESENTATION_MODES.TREADMILL && Number.isFinite(beltOffsetM)) {
+      const mod = beltOffsetM % 1;
+      const wrappedZ = Object.is(mod, -0) ? 0 : mod;
+      this._treadmillFloorOffsetM = beltOffsetM;
+      this._treadmillGridWrapZ = wrappedZ;
+      if (this.metricGridGroup?.position) {
+        this.metricGridGroup.position.z = wrappedZ;
+      }
+      return wrappedZ;
+    }
+    this._treadmillFloorOffsetM = 0;
+    this._treadmillGridWrapZ = 0;
+    if (this.metricGridGroup?.position) {
+      this.metricGridGroup.position.z = 0;
+    }
+    return 0;
+  }
+
+  _syncMotionStageUiButtons() {
+    const activeMode = this._motionStageV2?.getPresentationMode?.() ?? this.motionPresentationMode ?? PRESENTATION_MODES.IN_PLACE;
+    this.motionPresentationMode = activeMode;
+    const modeOpt = PRESENTATION_MODE_OPTIONS.find((o) => o.id === activeMode) || PRESENTATION_MODE_OPTIONS[0];
+    if (Array.isArray(this._motionModeButtons)) {
+      for (let i = 0; i < this._motionModeButtons.length; i += 1) {
+        const btn = this._motionModeButtons[i];
+        const on = btn.dataset?.presentationMode === activeMode;
+        btn.classList?.toggle('active', on);
+        btn.setAttribute?.('aria-pressed', String(on));
+      }
+    }
+    this.stageActionBar?.syncExtraToggle?.('motion_v2_mode', {
+      label: modeOpt.label,
+      pressed: activeMode !== PRESENTATION_MODES.IN_PLACE,
+    });
+
+    const activeCombat = this._activeCombatSetId || null;
+    if (Array.isArray(this._combatSetButtons)) {
+      for (let i = 0; i < this._combatSetButtons.length; i += 1) {
+        const btn = this._combatSetButtons[i];
+        const on = Boolean(activeCombat && btn.dataset?.combatSet === activeCombat);
+        btn.classList?.toggle('active', on);
+        btn.setAttribute?.('aria-pressed', String(on));
+      }
+    }
+    const combatOpt = activeCombat
+      ? HUMANOID_COMBAT_SET_OPTIONS.find((o) => o.id === activeCombat)
+      : null;
+    this.stageActionBar?.syncExtraToggle?.('motion_v2_combat_set', {
+      label: combatOpt ? combatOpt.label : '武器招式',
+      pressed: Boolean(combatOpt),
+    });
+  }
+
+  setMotionPresentationMode(mode, { userPinned = true } = {}) {
+    const valid = PRESENTATION_MODE_OPTIONS.some((o) => o.id === mode);
+    if (!valid) return null;
+    this.motionPresentationMode = mode;
+    if (userPinned) this._motionModePinnedByUser = true;
+    if (this._motionStageV2) {
+      this._motionStageV2.setPresentationMode(mode, { userPinned });
+    }
+    if (mode !== PRESENTATION_MODES.TREADMILL) {
+      this._syncTreadmillFloor(0, mode);
+    }
+    this._syncMotionStageUiButtons();
+    this._syncStageStatus?.();
+    this.requestRender?.({ shadow: true });
+    return mode;
+  }
+
+  setHumanoidCombatSet(setId, equipmentOverride = null) {
+    if (!this._motionStageV2 || !setId) return null;
+    const cleanId = String(setId).trim().toLowerCase();
+    this._disposePostureGauge();
+    this._motionStageV2.setCombatSet(cleanId, equipmentOverride, { activate: true, loop: true });
+    this.activeClip = cleanId;
+    this._activeCombatSetId = cleanId;
+    this._activeClipIsExtended = false;
+    this.clipTime = 0;
+    this._applyPreviewPausedState(false);
+    this._syncMotionStageUiButtons();
+    this._syncStageStatus?.();
+    this.requestRender?.({ shadow: true });
+    return cleanId;
+  }
+
   _disposeTurn24CreatureExtensions() {
+    this._disposeMotionStageV2();
     const eyes = this._livingEyeController;
     this._livingEyeController = null;
     if (this.activeConverted && this.activeConverted._turn24ActiveEyes === eyes) {
@@ -3510,6 +3640,14 @@ export class AssetMuseumViewer {
     this._activeClipIsExtended = false;
     this._eyeLightingButton = null;
     this._eyeMoodButton = null;
+    this._motionStageV2 = null;
+    this.motionPresentationMode = PRESENTATION_MODES.IN_PLACE;
+    this._motionModePinnedByUser = false;
+    this._treadmillFloorOffsetM = 0;
+    this._treadmillGridWrapZ = 0;
+    this._activeCombatSetId = null;
+    this._motionModeButtons = [];
+    this._combatSetButtons = [];
   }
 
   _disposeExpressionSpecController() {
@@ -3591,6 +3729,14 @@ export class AssetMuseumViewer {
     this._activeClipIsExtended = false;
     this._eyeLightingButton = null;
     this._eyeMoodButton = null;
+    this._motionStageV2 = null;
+    this.motionPresentationMode = PRESENTATION_MODES.IN_PLACE;
+    this._motionModePinnedByUser = false;
+    this._treadmillFloorOffsetM = 0;
+    this._treadmillGridWrapZ = 0;
+    this._activeCombatSetId = null;
+    this._motionModeButtons = [];
+    this._combatSetButtons = [];
     const isEphemeral = Boolean(this.activeBuiltHandle?.ephemeralPreview);
     if (isEphemeral) {
       this.activeConverted?.stage?.reset?.();
@@ -4218,6 +4364,7 @@ export class AssetMuseumViewer {
 
   _applyPreviewPausedState(nextPaused, { fromExternalBar = false } = {}) {
     this.paused = Boolean(nextPaused);
+    this._motionStageV2?.setPaused?.(this.paused);
     this.activeConverted?.stage?.setSuspended?.(this.paused || this._isHidden);
     this._syncStageStatus();
     if (this._previewPauseButton) {
@@ -4335,6 +4482,21 @@ export class AssetMuseumViewer {
         <div class="k">临时量具</div>
         <div class="v">仅用于预览</div>
         <div class="subv">不作为生产可用证据</div>
+      </div>`);
+    }
+    const stageV2Diag = this._motionStageV2?.getDiagnostics?.();
+    if (stageV2Diag && stageV2Diag.programLoaded) {
+      const modeOpt =
+        PRESENTATION_MODE_OPTIONS.find((o) => o.id === stageV2Diag.presentationMode) ||
+        PRESENTATION_MODE_OPTIONS[0];
+      const routeLabel = stageV2Diag.route === 'v2' ? '统一动作管线' : '兼容动作通道';
+      const distStr = `${stageV2Diag.travelDistanceM.toFixed(2)} m`;
+      const resMm = `${(stageV2Diag.maxFootResidualM * 1000).toFixed(2)} mm`;
+      const combatPart = stageV2Diag.combatPhaseLabelZh ? ` | 阶段 ${stageV2Diag.combatPhaseLabelZh}` : '';
+      blocks.push(`<div class="stat-box">
+        <div class="k">动作舞台状态</div>
+        <div class="v">${escapeHtml(routeLabel)} | ${escapeHtml(modeOpt.label)}</div>
+        <div class="subv">行进 ${escapeHtml(distStr)} | 足端残差 ${escapeHtml(resMm)}${escapeHtml(combatPart)}</div>
       </div>`);
     }
     const motionDiags = Array.isArray(this.activeMotionPlan?.diagnostics) ? this.activeMotionPlan.diagnostics : [];
@@ -4663,14 +4825,17 @@ export class AssetMuseumViewer {
         }
       } else {
         const gaugeMode = Boolean(this.postureGaugeMode);
+        const activeProgramV2 = handle?.motionProgram ?? getRegisteredMotionProgramV2();
         const plan = previewClips(handle, {
           gaugeMode,
           allowPreviewGauge: gaugeMode,
           surface: this.previewSurface ?? undefined,
+          motionProgram: activeProgramV2,
         });
         this.activeMotionPlan = plan;
         if (plan.primary.length > 0) this.activeClip = plan.primary[0].key;
         this._activeClipIsExtended = false;
+        this._activeCombatSetId = null;
 
         const creatureGroup = this.activeConverted?.group || null;
         const activeVariantEntry = resolveStyleVariantEntry(this.currentItem?.entry, this.activeStyleVariant);
@@ -4706,21 +4871,45 @@ export class AssetMuseumViewer {
           }
         }
 
+        const initialPresentationMode = this.motionPresentationMode || PRESENTATION_MODES.IN_PLACE;
+        this._motionStageV2 = new MotionStageV2({
+          program: activeProgramV2,
+          rootGroup: creatureGroup,
+          handle,
+          subject: creatureSubject,
+          presentationMode: initialPresentationMode,
+          autoTreadmillForLocomotion: !this._motionModePinnedByUser,
+          initialClip: this.activeClip || 'idle',
+          paused: Boolean(this.paused),
+          legacyHooks: {
+            stabilizer: this._anatomicalStabilizer,
+            softIkRig: this._softIkRig,
+            crossfader: this._creatureCrossfader,
+            cueDriver: this._creatureCueDriver,
+          },
+        });
+
         const selectClip = (choice) => () => {
           this._disposePostureGauge();
-          if (this.activeClip !== choice.key || this._activeClipIsExtended) {
-            this._creatureCrossfader?.beginTransition(0.22);
-          }
+          this._activeCombatSetId = null;
           if (choice.requiresGauge && this.postureGaugeMode && !this.previewSurface) {
             this.postureGauge = postureGauge(handle, this.activeConverted?.group, choice.key, () => {
               this.postureGauge = null;
               this._syncStageStatus();
             }) ?? null;
           }
+          const routeRes = this._motionStageV2?.setClip(choice.key, {
+            hasPreviewGauge: Boolean(this.postureGauge),
+          });
+          const isV2 = routeRes?.route === 'v2';
+          if (!isV2 && (this.activeClip !== choice.key || this._activeClipIsExtended)) {
+            this._creatureCrossfader?.beginTransition(0.22);
+          }
           this.activeClip = choice.key;
           this._activeClipIsExtended = false;
           this.clipTime = 0;
           this._applyPreviewPausedState(false);
+          this._syncMotionStageUiButtons();
           this._syncStageStatus();
           this.requestRender?.({ shadow: true });
         };
@@ -4764,13 +4953,17 @@ export class AssetMuseumViewer {
             ext.label,
             () => {
               this._disposePostureGauge();
-              if (this.activeClip !== ext.key || !this._activeClipIsExtended) {
+              this._activeCombatSetId = null;
+              const routeRes = this._motionStageV2?.setClip(ext.key, { hasPreviewGauge: false });
+              const isV2 = routeRes?.route === 'v2';
+              if (!isV2 && (this.activeClip !== ext.key || !this._activeClipIsExtended)) {
                 this._creatureCrossfader?.beginTransition(0.22);
               }
               this.activeClip = ext.key;
               this._activeClipIsExtended = true;
               this.clipTime = 0;
               this._applyPreviewPausedState(false);
+              this._syncMotionStageUiButtons();
               this._syncStageStatus();
               this.requestRender?.({ shadow: true });
             },
@@ -4784,6 +4977,85 @@ export class AssetMuseumViewer {
             btn.dataset.turn24Extended = 'true';
             btn.dataset.clade = cladePack.clade;
           }
+        }
+
+        // Compact Apple Liquid Glass presentation mode selector (原地 / 跑步机 / 实走)
+        const modeRow = document.createElement('div');
+        modeRow.className = 'segmented-row segmented-row--3';
+        modeRow.setAttribute('role', 'group');
+        modeRow.setAttribute('aria-label', '运动展示模式');
+        if (modeRow.dataset) modeRow.dataset.motionModeGroup = '1';
+        if (modeRow.style) modeRow.style.width = '100%';
+        this._motionModeButtons = [];
+        const currentMode = this._motionStageV2?.getPresentationMode?.() ?? PRESENTATION_MODES.IN_PLACE;
+        for (let i = 0; i < PRESENTATION_MODE_OPTIONS.length; i += 1) {
+          const opt = PRESENTATION_MODE_OPTIONS[i];
+          const mBtn = document.createElement('button');
+          mBtn.type = 'button';
+          mBtn.className = 'btn';
+          mBtn.textContent = opt.label;
+          if (mBtn.dataset) mBtn.dataset.presentationMode = opt.id;
+          const isActive = opt.id === currentMode;
+          mBtn.classList.toggle('active', isActive);
+          mBtn.setAttribute('aria-pressed', String(isActive));
+          mBtn.onclick = () => {
+            this.setMotionPresentationMode(opt.id, { userPinned: true });
+          };
+          modeRow.appendChild(mBtn);
+          this._motionModeButtons.push(mBtn);
+        }
+        bar.appendChild(modeRow);
+        const initModeOpt =
+          PRESENTATION_MODE_OPTIONS.find((o) => o.id === currentMode) || PRESENTATION_MODE_OPTIONS[0];
+        extraToggles.push({
+          id: 'motion_v2_mode',
+          label: initModeOpt.label,
+          pressed: currentMode !== PRESENTATION_MODES.IN_PLACE,
+          onToggle: () => {
+            const next = this._motionStageV2?.cyclePresentationMode?.() ?? PRESENTATION_MODES.TREADMILL;
+            this.setMotionPresentationMode(next, { userPinned: true });
+          },
+        });
+
+        // Compact humanoid weapon / magic combat set switcher (shown ONLY for humanoids)
+        this._combatSetButtons = [];
+        if (this._motionStageV2?.isHumanoid) {
+          const combatRow = document.createElement('div');
+          combatRow.className = 'domain-chips';
+          combatRow.setAttribute('role', 'group');
+          combatRow.setAttribute('aria-label', '武器与法术招式');
+          if (combatRow.dataset) combatRow.dataset.combatSetGroup = '1';
+          if (combatRow.style) combatRow.style.width = '100%';
+          const curatedList = CURATED_SHOWCASE_COMBAT_SET_IDS.map((id) =>
+            HUMANOID_COMBAT_SET_OPTIONS.find((o) => o.id === id)
+          ).filter(Boolean);
+          for (let i = 0; i < curatedList.length; i += 1) {
+            const opt = curatedList[i];
+            const cBtn = document.createElement('button');
+            cBtn.type = 'button';
+            cBtn.className = 'btn';
+            cBtn.textContent = opt.label;
+            if (cBtn.dataset) cBtn.dataset.combatSet = opt.id;
+            cBtn.setAttribute('aria-pressed', 'false');
+            cBtn.onclick = () => {
+              this.setHumanoidCombatSet(opt.id);
+            };
+            combatRow.appendChild(cBtn);
+            this._combatSetButtons.push(cBtn);
+          }
+          bar.appendChild(combatRow);
+          extraToggles.push({
+            id: 'motion_v2_combat_set',
+            label: '武器招式',
+            pressed: false,
+            onToggle: () => {
+              const idx = this._activeCombatSetId
+                ? CURATED_SHOWCASE_COMBAT_SET_IDS.indexOf(this._activeCombatSetId)
+                : -1;
+              const nextId = CURATED_SHOWCASE_COMBAT_SET_IDS[(idx + 1) % CURATED_SHOWCASE_COMBAT_SET_IDS.length];
+              this.setHumanoidCombatSet(nextId);
+            },
+          });
         }
 
         if (this._livingEyeController?.mounted) {
@@ -4980,38 +5252,64 @@ export class AssetMuseumViewer {
       moved = true;
       if (converted.hasAnimatedShadowCasters || converted.stage?.active && converted.binding) shadowDirty = true;
     }
-    if (!this.paused && typeof handle?.animate === 'function' && !handle.disposed) {
+    if (
+      !this.paused &&
+      !handle?.disposed &&
+      (typeof handle?.animate === 'function' ||
+        (!handle?.avatar && this._motionStageV2 && this._motionStageV2.getDiagnostics().programLoaded))
+    ) {
       this.clipTime = (this.clipTime ?? 0) + dt;
-      const curatedCueKey = !handle.avatar ? this._curatedClipOverrides?.get(this.activeClip) : null;
+      const curatedCueKey = !handle?.avatar ? this._curatedClipOverrides?.get(this.activeClip) : null;
       const effectiveClipKey = curatedCueKey || this.activeClip;
-      if ((this._activeClipIsExtended || curatedCueKey) && this._creatureCueDriver && !handle.avatar) {
-        this._creatureCueDriver.apply(effectiveClipKey, this.clipTime);
-      } else {
-        if (!handle.nativePreview && handle.craftTier === 'v2_sculpted') handle.animate(this.activeClip, this.clipTime);
-        else if (handle.nativePreview) {
-          const once = /^(attack|hit_|stagger|cast|parry|dodge|special)/.test(this.activeClip);
-          handle.animate(this.clipTime, this.activeClip, {
-            actionElapsed: once ? this.clipTime % 1.55 : this.clipTime,
-            distanceM: this.distance,
-            hour: STUDIO_LIGHT_PRESETS[this.lightPresetIdx ?? 0].hour ?? 12,
-          });
+      const stageV2 = !handle?.avatar ? this._motionStageV2 : null;
+      if (stageV2 && this.activeClip && stageV2.getActiveClip() !== this.activeClip) {
+        stageV2.setClip(this.activeClip, { hasPreviewGauge: Boolean(this.postureGauge) });
+      }
+      const stageRes = stageV2
+        ? stageV2.tick(dt, { hasPreviewGauge: Boolean(this.postureGauge) })
+        : null;
+
+      if (stageRes && stageRes.route === 'v2') {
+        // Authoritative Motion v2 single-pass commit:
+        // legacy handle.animate, cueDriver, stabilizer, ShowcaseSoftIk, and Crossfader are STRICTLY skipped!
+        this._syncTreadmillFloor(stageRes.beltOffsetM, stageRes.presentationMode);
+      } else if (typeof handle?.animate === 'function') {
+        this._syncTreadmillFloor(0, PRESENTATION_MODES.IN_PLACE);
+        if ((this._activeClipIsExtended || curatedCueKey) && this._creatureCueDriver && !handle.avatar) {
+          this._creatureCueDriver.apply(effectiveClipKey, this.clipTime);
         } else {
-          const activeSurface = this.postureGauge?.surface ?? this.previewSurface;
-          handle.animate(
-            this.clipTime,
-            this.activeClip,
-            previewTiming(handle, this.activeClip, this.clipTime, activeSurface, {
-              allowPreviewGauge: Boolean(this.postureGauge),
-            })
-          );
+          if (!handle.nativePreview && handle.craftTier === 'v2_sculpted') handle.animate(this.activeClip, this.clipTime);
+          else if (handle.nativePreview) {
+            const once = /^(attack|hit_|stagger|cast|parry|dodge|special)/.test(this.activeClip);
+            const nativeTiming = previewTiming(handle, this.activeClip, this.clipTime, this.previewSurface ?? undefined);
+            const actionElapsed = Number.isFinite(nativeTiming?.actionElapsed)
+              ? nativeTiming.actionElapsed
+              : once
+                ? this.clipTime % 1.55
+                : this.clipTime;
+            handle.animate(this.clipTime, this.activeClip, {
+              actionElapsed,
+              distanceM: this.distance,
+              hour: STUDIO_LIGHT_PRESETS[this.lightPresetIdx ?? 0].hour ?? 12,
+            });
+          } else {
+            const activeSurface = this.postureGauge?.surface ?? this.previewSurface;
+            handle.animate(
+              this.clipTime,
+              this.activeClip,
+              previewTiming(handle, this.activeClip, this.clipTime, activeSurface, {
+                allowPreviewGauge: Boolean(this.postureGauge),
+              })
+            );
+          }
+          if (!handle.rigSchema) converted?.syncPose?.();
         }
-        if (!handle.rigSchema) converted?.syncPose?.();
+        if (!handle.avatar) {
+          this._anatomicalStabilizer?.stabilize(effectiveClipKey, dt, this.clipTime);
+          this._softIkRig?.applySoftIk(converted?.group, this.clipTime, effectiveClipKey, dt, 0);
+        }
+        this._creatureCrossfader?.applyBlend(dt);
       }
-      if (!handle.avatar) {
-        this._anatomicalStabilizer?.stabilize(effectiveClipKey, dt, this.clipTime);
-        this._softIkRig?.applySoftIk(converted?.group, this.clipTime, effectiveClipKey, dt, 0);
-      }
-      this._creatureCrossfader?.applyBlend(dt);
       this._expressionSpecController?.applyOverlay?.();
       this._livingEyeController?.update(dt, {
         primitive: effectiveClipKey,
@@ -5021,7 +5319,10 @@ export class AssetMuseumViewer {
       moved = true;
       shadowDirty = true;
     }
-    if (this.autoSpin && converted) {
+    const suppressSpinForRealMove =
+      this._motionStageV2?.getPresentationMode?.() === PRESENTATION_MODES.REAL_MOVE &&
+      this._motionStageV2?.getDiagnostics?.().route === 'v2';
+    if (this.autoSpin && converted && !suppressSpinForRealMove) {
       // 0.3 rad/s matches legacy 0.005 rad/frame at 60 FPS and stays steady on 120 Hz displays.
       this.turntableGroup.rotation.y += 0.3 * (dt > 0 ? dt : 1 / 60);
       moved = true;

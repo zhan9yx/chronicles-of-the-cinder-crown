@@ -754,11 +754,22 @@ export class ShowcaseSoftIkRig {
     this.legChains = [];
     this.armChains = [];
     this.lastReport = null;
+    this.v2BypassActive = false;
+    this.v2BypassSkipCount = 0;
     this._disposed = false;
 
     if (rootGroup) {
       this._bindRoot(rootGroup);
     }
+  }
+
+  setV2Bypass(active) {
+    this.v2BypassActive = Boolean(active);
+    return this.v2BypassActive;
+  }
+
+  isV2Bypassed() {
+    return this.v2BypassActive;
   }
 
   _bindRoot(rootGroup) {
@@ -884,8 +895,32 @@ export class ShowcaseSoftIkRig {
    * @param {number} [dt=0.016]
    * @param {number} [groundY=0]
    */
-  applySoftIk(root = this.rootGroup, phase = 0, clipName = 'idle', dt = 0.016, groundY = 0) {
+  applySoftIk(root = this.rootGroup, phase = 0, clipName = 'idle', dt = 0.016, groundY = 0, options = null) {
     if (this._disposed) return null;
+    if (
+      this.v2BypassActive ||
+      options?.isV2Migrated === true ||
+      options?.route === 'v2' ||
+      options?.skipLegacySoftIk === true
+    ) {
+      this.v2BypassSkipCount += 1;
+      return {
+        ok: true,
+        skipped: true,
+        reason: 'v2_authoritative_pose',
+        route: 'v2',
+        clip: String(clipName || 'idle').trim().toLowerCase(),
+        phase,
+        dt,
+        groundedCount: 0,
+        maxGroundResidualM: 0,
+        maxPelvisDropM: 0,
+        kneeInversions: 0,
+        bellyClips: 0,
+        boneWrites: 0,
+        chains: [],
+      };
+    }
     if (root && root !== this.rootGroup) {
       this._bindRoot(root);
     }
@@ -1116,6 +1151,7 @@ export class ShowcaseSoftIkRig {
   dispose() {
     if (this._disposed) return;
     this._disposed = true;
+    this.v2BypassActive = false;
     this.legChains.length = 0;
     this.armChains.length = 0;
     this.pelvisNode = null;

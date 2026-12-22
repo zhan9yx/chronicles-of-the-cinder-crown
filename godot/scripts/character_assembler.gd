@@ -1,0 +1,668 @@
+class_name CharacterAssembler
+extends Node
+
+## WP-AC23: Authoritative Godot Modular Character & Layered Wardrobe Assembler.
+## Coordinates `AvatarRig`, `WearableFitter`, `ClothRig`, and `GarmentMountTransaction` to provide:
+## - Concentric 4-layer (`L1..L4`) garment occupancy and `hostSlot -> mountSlot` routing
+##   matching `data/characters/slot_mapping.json` & Rust `character_v2/loadout.rs`.
+## - Reference-counted `bodyMask` (`masked_zone_refcount`) across stacked `L1..L4` garments:
+##   unequipping an outer layer decrements counts and restores underlying body visibility ONLY
+##   when a region's refcount reaches `0`, while permanently forbidding masking `HEAD`/`NECK`/`HAND_L`/`HAND_R`.
+## - Non-destructive hair coexistence (`hair.default` / `hair.under_hat` / `hair.under_helmet`)
+##   preserving `AvatarRig.saved_hairstyle_id` across all hat/helmet equip/unequip transitions.
+## - Per-instance shader palette isolation (`skin_living`, `hair`, `eye_iris`,
+##   `cloth_primary`, `cloth_secondary`, `cloth_accent`) across multiple actors sharing the same asset.
+## - Deterministic 2-phase `prepare / commit / abort` mounting and zero-leak teardown.
+
+signal assembly_changed(snapshot: Dictionary)
+
+const PROTECTED_BODY_MASK_REGIONS: Array = ["HEAD", "NECK", "HAND_L", "HAND_R"]
+
+const HOST_SLOT_ALLOWED_MOUNTS: Dictionary = {
+	"headwear_hat": ["hair", "hat", "helmet", "crown"],
+	"face_accessory": ["eyes", "mask", "ear.L", "ear.R", "horn.L", "horn.R"],
+	"upper_outfit": ["under_top", "outer_top", "armor_chest", "shawl"],
+	"lower_outfit": ["under_bottom", "outer_bottom", "skirt", "greaves"],
+	"waist_ornament": ["belt", "belt.L", "belt.R", "apron"],
+	"cloak_backpiece": ["cape", "shawl", "back_accessory", "outer_top"],
+	"footwear_shoes": ["foot.L", "foot.R"],
+	"gloves": ["glove.L", "glove.R", "bracer.L", "bracer.R"],
+	"hair": ["hair"],
+}
+
+const MOUNT_SLOT_POLICIES: Dictionary = {
+	"hair": {"exclusive_group": "scalp_hair", "allowed_layers": [1, 2], "primary_socket": "head.scalp"},
+	"hat": {"exclusive_group": "head_crown_wear", "allowed_layers": [2, 3], "primary_socket": "head.crown"},
+	"helmet": {"exclusive_group": "head_crown_wear", "allowed_layers": [2, 3], "primary_socket": "head.crown"},
+	"crown": {"exclusive_group": "head_crown_wear", "allowed_layers": [2, 3], "primary_socket": "head.crown"},
+	"eyes": {"exclusive_group": "face_eyes", "allowed_layers": [1, 2, 3], "primary_socket": "head.face"},
+	"mask": {"exclusive_group": "face_lower_mask", "allowed_layers": [1, 2, 3], "primary_socket": "head.face"},
+	"ear.L": {"exclusive_group": "ear_L", "allowed_layers": [1, 2], "primary_socket": "head.ear.L"},
+	"ear.R": {"exclusive_group": "ear_R", "allowed_layers": [1, 2], "primary_socket": "head.ear.R"},
+	"horn.L": {"exclusive_group": "horn_L", "allowed_layers": [1, 2, 3], "primary_socket": "head.horn.L"},
+	"horn.R": {"exclusive_group": "horn_R", "allowed_layers": [1, 2, 3], "primary_socket": "head.horn.R"},
+	"under_top": {"exclusive_group": "torso_L1", "allowed_layers": [1], "primary_socket": ""},
+	"outer_top": {"exclusive_group": "torso_L2", "allowed_layers": [2, 3], "primary_socket": ""},
+	"armor_chest": {"exclusive_group": "torso_L3", "allowed_layers": [3], "primary_socket": ""},
+	"under_bottom": {"exclusive_group": "legs_L1", "allowed_layers": [1], "primary_socket": "pelvis"},
+	"outer_bottom": {"exclusive_group": "legs_L2", "allowed_layers": [2, 3], "primary_socket": "pelvis"},
+	"skirt": {"exclusive_group": "pelvis_skirt", "allowed_layers": [2, 3], "primary_socket": "pelvis"},
+	"greaves": {"exclusive_group": "legs_L3_greaves", "allowed_layers": [3], "primary_socket": ""},
+	"belt": {"exclusive_group": "waist_center", "allowed_layers": [2, 3, 4], "primary_socket": "pelvis"},
+	"belt.L": {"exclusive_group": "waist_L", "allowed_layers": [2, 3, 4], "primary_socket": "belt.L"},
+	"belt.R": {"exclusive_group": "waist_R", "allowed_layers": [2, 3, 4], "primary_socket": "belt.R"},
+	"apron": {"exclusive_group": "waist_apron", "allowed_layers": [2, 3, 4], "primary_socket": "pelvis"},
+	"cape": {"exclusive_group": "back_cape", "allowed_layers": [4], "primary_socket": "cape.root"},
+	"shawl": {"exclusive_group": "shoulder_shawl", "allowed_layers": [2, 3, 4], "primary_socket": "cape.root"},
+	"back_accessory": {"exclusive_group": "back_pack", "allowed_layers": [3, 4], "primary_socket": "back.high"},
+	"foot.L": {"exclusive_group": "foot_L", "allowed_layers": [1, 2, 3], "primary_socket": ""},
+	"foot.R": {"exclusive_group": "foot_R", "allowed_layers": [1, 2, 3], "primary_socket": ""},
+	"bracer.L": {"exclusive_group": "bracer_L", "allowed_layers": [2, 3], "primary_socket": ""},
+	"bracer.R": {"exclusive_group": "bracer_R", "allowed_layers": [2, 3], "primary_socket": ""},
+	"glove.L": {"exclusive_group": "glove_L", "allowed_layers": [1, 2, 3], "primary_socket": ""},
+	"glove.R": {"exclusive_group": "glove_R", "allowed_layers": [1, 2, 3], "primary_socket": ""},
+}
+
+var actor_id: String = ""
+var avatar_rig: AvatarRig = null
+var wearable_fitter: WearableFitter = null
+var tx_manager: GarmentMountTransaction = null
+
+var _owns_fitter: bool = false
+var _revision: int = 0
+var _mounted_records: Dictionary = {} # item_instance_id -> metadata dict
+var _slot_occupancy: Dictionary = {} # "L{layer}:{mount_slot}" -> item_instance_id
+var _exclusive_group_occupancy: Dictionary = {} # exclusive_group -> item_instance_id
+var masked_zone_refcount: Dictionary = {} # BodyMaskRegion -> int (> 0)
+var _actor_palette: Dictionary = {}
+
+
+func _init() -> void:
+	tx_manager = GarmentMountTransaction.new()
+
+
+func _exit_tree() -> void:
+	if tx_manager != null:
+		tx_manager.abort_all()
+
+
+func bind_avatar(
+	rig: AvatarRig,
+	fitter: WearableFitter = null,
+	p_actor_id: String = ""
+) -> Dictionary:
+	avatar_rig = rig
+	actor_id = p_actor_id.strip_edges() if not p_actor_id.strip_edges().is_empty() else (rig.name if rig != null else "actor")
+
+	if _owns_fitter and wearable_fitter != null and is_instance_valid(wearable_fitter) and wearable_fitter != fitter:
+		wearable_fitter.unmount_all_v2()
+		if wearable_fitter.get_parent() != null:
+			wearable_fitter.get_parent().remove_child(wearable_fitter)
+		wearable_fitter.free()
+		_owns_fitter = false
+
+	if fitter != null:
+		wearable_fitter = fitter
+		_owns_fitter = false
+	else:
+		wearable_fitter = WearableFitter.new()
+		wearable_fitter.name = "AssemblerWearableFitter"
+		add_child(wearable_fitter)
+		_owns_fitter = true
+
+	if tx_manager == null:
+		tx_manager = GarmentMountTransaction.new()
+
+	_revision = 0
+	_mounted_records.clear()
+	_slot_occupancy.clear()
+	_exclusive_group_occupancy.clear()
+	masked_zone_refcount.clear()
+	if avatar_rig != null:
+		_actor_palette = avatar_rig.get_palette_channels()
+
+	return {
+		"ok": avatar_rig != null and wearable_fitter != null,
+		"actor_id": actor_id,
+		"revision": _revision,
+	}
+
+
+func get_avatar_rig() -> AvatarRig:
+	return avatar_rig
+
+
+func get_wearable_fitter() -> WearableFitter:
+	return wearable_fitter
+
+
+func get_revision() -> int:
+	return _revision
+
+
+func get_body_mask_refcounts() -> Dictionary:
+	return masked_zone_refcount.duplicate(true)
+
+
+func get_masked_zone_refcount(region: String) -> int:
+	return int(masked_zone_refcount.get(region.strip_edges().to_upper(), 0))
+
+
+func get_mounted_records() -> Dictionary:
+	return _mounted_records.duplicate(true)
+
+
+func get_hair_coexistence_state() -> Dictionary:
+	if avatar_rig == null or not is_instance_valid(avatar_rig):
+		return {}
+	return avatar_rig.get_hair_coexistence_state()
+
+
+## Sets per-actor palette channels (`skin_living`, `hair`, `eye_iris`, `cloth_primary`,
+## `cloth_secondary`, `cloth_accent`, etc.) and pushes isolated shader uniforms to the
+## actor's body, modular parts, and all currently mounted garments.
+func set_actor_palette(overrides: Dictionary) -> Dictionary:
+	if avatar_rig == null or not is_instance_valid(avatar_rig):
+		return {}
+	_actor_palette = avatar_rig.set_palette_overrides(overrides, true)
+	# Re-apply per-garment dye overrides on top of the updated actor base palette
+	if wearable_fitter != null and is_instance_valid(wearable_fitter):
+		for inst_id_v: Variant in _mounted_records.keys():
+			var rec: Dictionary = _mounted_records[inst_id_v] as Dictionary
+			var g_ovr: Dictionary = rec.get("palette_overrides", {}) as Dictionary
+			if not g_ovr.is_empty():
+				var mrec: Dictionary = wearable_fitter.get_v2_mount_record(str(inst_id_v))
+				for mn_v: Variant in mrec.get("mounted_nodes", []) as Array:
+					if mn_v is Node and is_instance_valid(mn_v):
+						avatar_rig.apply_palette_to_subtree(mn_v as Node, g_ovr)
+	return _actor_palette.duplicate(true)
+
+
+# ============================================================================
+# 2-Phase Transaction Entry Points (`prepare / commit / abort`)
+# ============================================================================
+
+func prepare_equip(
+	plan: Dictionary,
+	allow_replace: bool = false,
+	cmd_id: String = ""
+) -> Dictionary:
+	return tx_manager.prepare(self, {
+		"op": "swap" if allow_replace else "equip",
+		"plan": plan,
+		"allow_replace": allow_replace,
+		"cmd_id": cmd_id,
+	})
+
+
+func prepare_batch(
+	plans: Array,
+	remove_ids: Array = [],
+	allow_replace: bool = true,
+	cmd_id: String = ""
+) -> Dictionary:
+	return tx_manager.prepare(self, {
+		"op": "apply_loadout",
+		"plans": plans,
+		"remove_ids": remove_ids,
+		"allow_replace": allow_replace,
+		"cmd_id": cmd_id,
+	})
+
+
+func commit_tx(
+	tx_id: String,
+	rd: RenderingDevice = null,
+	lifetime: RdLifetime = null
+) -> Dictionary:
+	var res: Dictionary = tx_manager.commit(tx_id, rd, lifetime)
+	if bool(res.get("ok", false)):
+		assembly_changed.emit(get_assembly_snapshot())
+	return res
+
+
+func abort_tx(tx_id: String) -> Dictionary:
+	return tx_manager.abort(tx_id)
+
+
+func equip_garment_plan(
+	plan: Dictionary,
+	allow_replace: bool = false,
+	cmd_id: String = "",
+	rd: RenderingDevice = null,
+	lifetime: RdLifetime = null
+) -> Dictionary:
+	var prep: Dictionary = prepare_equip(plan, allow_replace, cmd_id)
+	if not bool(prep.get("ok", false)):
+		return prep
+	return commit_tx(str(prep["tx_id"]), rd, lifetime)
+
+
+func swap_garment_plan(
+	plan: Dictionary,
+	cmd_id: String = "",
+	rd: RenderingDevice = null,
+	lifetime: RdLifetime = null
+) -> Dictionary:
+	return equip_garment_plan(plan, true, cmd_id, rd, lifetime)
+
+
+func unequip_garment(
+	item_instance_or_id: String,
+	cmd_id: String = "",
+	rd: RenderingDevice = null,
+	lifetime: RdLifetime = null
+) -> Dictionary:
+	var key: String = _resolve_mounted_instance_key(item_instance_or_id)
+	if key.is_empty():
+		return {
+			"ok": false,
+			"state": GarmentMountTransaction.STATE_REJECTED,
+			"error": "worn_item_not_found",
+			"detail": "Item '%s' is not currently mounted" % item_instance_or_id,
+		}
+	var prep: Dictionary = tx_manager.prepare(self, {
+		"op": "unequip",
+		"remove_ids": [key],
+		"cmd_id": cmd_id,
+	})
+	if not bool(prep.get("ok", false)):
+		return prep
+	return commit_tx(str(prep["tx_id"]), rd, lifetime)
+
+
+## Consumes a Rust-compatible `PreparedLoadout` dictionary (`active_garments` / `activeGarments`,
+## `body_mask_ref_counts` / `bodyMaskRefCounts`, `hair_state` / `hairState`) and atomically
+## transitions the scene tree to match via a single 2-phase `GarmentMountTransaction`.
+func apply_prepared_loadout(
+	prepared_loadout: Dictionary,
+	garment_plans_by_id: Dictionary = {},
+	rd: RenderingDevice = null,
+	lifetime: RdLifetime = null
+) -> Dictionary:
+	var active_raw: Variant = prepared_loadout.get("active_garments", prepared_loadout.get("activeGarments", []))
+	if not (active_raw is Array):
+		return {"ok": false, "error": "invalid_prepared_loadout", "detail": "Missing active_garments array"}
+
+	var target_ids: Dictionary = {}
+	var plans_to_mount: Array = []
+	for entry_v: Variant in active_raw as Array:
+		if not (entry_v is Dictionary):
+			continue
+		var entry: Dictionary = entry_v as Dictionary
+		var gid: String = WearableFitter.extract_plan_item_id(entry)
+		var iid: String = WearableFitter.extract_plan_instance_id(entry)
+		target_ids[iid] = true
+		if _mounted_records.has(iid) and str((_mounted_records[iid] as Dictionary).get("item_id", "")) == gid:
+			continue
+		var merged_plan: Dictionary = entry.duplicate(true)
+		if garment_plans_by_id.has(iid) and garment_plans_by_id[iid] is Dictionary:
+			var extra: Dictionary = garment_plans_by_id[iid] as Dictionary
+			for k: Variant in extra.keys():
+				merged_plan[k] = extra[k]
+		elif garment_plans_by_id.has(gid) and garment_plans_by_id[gid] is Dictionary:
+			var extra2: Dictionary = garment_plans_by_id[gid] as Dictionary
+			for k2: Variant in extra2.keys():
+				merged_plan[k2] = extra2[k2]
+		merged_plan["item_instance_id"] = iid
+		merged_plan["item_id"] = gid
+		plans_to_mount.append(merged_plan)
+
+	var remove_ids: Array[String] = []
+	for cur_id_v: Variant in _mounted_records.keys():
+		var cur_id: String = str(cur_id_v)
+		if not target_ids.has(cur_id):
+			remove_ids.append(cur_id)
+
+	var cmd_id: String = str(prepared_loadout.get("command_id", prepared_loadout.get("commandId", ""))).strip_edges()
+	var prep: Dictionary = prepare_batch(plans_to_mount, remove_ids, true, cmd_id)
+	if not bool(prep.get("ok", false)):
+		return prep
+	return commit_tx(str(prep["tx_id"]), rd, lifetime)
+
+
+# ============================================================================
+# Pure Transition Simulation & Atomic Commit Hooks (Called by GarmentMountTransaction)
+# ============================================================================
+
+## Pure, side-effect-free simulation on cloned maps; returns projected refcounts,
+## slot occupancy, replaced/removed IDs, and hair coexistence state.
+func simulate_loadout_transition(
+	add_plans: Array,
+	remove_ids: Array[String],
+	allow_replace: bool
+) -> Dictionary:
+	var next_records: Dictionary = _mounted_records.duplicate(true)
+	var next_slots: Dictionary = _slot_occupancy.duplicate(true)
+	var next_groups: Dictionary = _exclusive_group_occupancy.duplicate(true)
+	var effective_removes: Array[String] = []
+	var replaced_ids: Array[String] = []
+
+	# 1. Simulate explicit removals first
+	for rid: String in remove_ids:
+		if not next_records.has(rid):
+			return {
+				"ok": false,
+				"error": "worn_item_not_found",
+				"detail": "Cannot unequip '%s': not currently worn" % rid,
+			}
+		_sim_remove_record(rid, next_records, next_slots, next_groups)
+		if not effective_removes.has(rid):
+			effective_removes.append(rid)
+
+	# 2. Simulate every addition/swap plan
+	for plan_v: Variant in add_plans:
+		var plan: Dictionary = plan_v as Dictionary
+		var item_id: String = WearableFitter.extract_plan_item_id(plan)
+		var inst_id: String = WearableFitter.extract_plan_instance_id(plan)
+		if item_id.is_empty():
+			return {"ok": false, "error": "invalid_garment_id", "detail": "Missing item_id in plan"}
+
+		var layer: int = WearableFitter.extract_plan_layer(plan)
+		var host_slot: String = str(plan.get("host_slot", plan.get("hostSlot", ""))).strip_edges()
+		var mount_slots: Array[String] = _extract_mount_slots(plan, host_slot)
+		if mount_slots.is_empty():
+			return {"ok": false, "error": "missing_mount_slots", "detail": "Garment '%s' has no mount_slots" % item_id}
+
+		# Validate hostSlot -> mountSlot compatibility when host_slot provided
+		if not host_slot.is_empty() and HOST_SLOT_ALLOWED_MOUNTS.has(host_slot):
+			var allowed_ms: Array = HOST_SLOT_ALLOWED_MOUNTS[host_slot] as Array
+			for ms: String in mount_slots:
+				if not allowed_ms.has(ms):
+					return {
+						"ok": false,
+						"error": "incompatible_host_mount_slot",
+						"detail": "mountSlot '%s' is not allowed for hostSlot '%s'" % [ms, host_slot],
+					}
+
+		# Validate protected bodyMask regions strictly fail-closed!
+		var body_mask: Array[String] = WearableFitter.extract_plan_body_mask(plan)
+		for reg: String in body_mask:
+			if PROTECTED_BODY_MASK_REGIONS.has(reg):
+				return {
+					"ok": false,
+					"error": WearableFitter.V2_ERROR_PROTECTED_MASK,
+					"region": reg,
+					"detail": "Garment '%s' illegally attempts to mask protected zone '%s'" % [item_id, reg],
+				}
+
+		# Validate layer vs mountSlot policy and detect conflicts
+		var conflicting_ids: Array[String] = []
+		for ms: String in mount_slots:
+			if MOUNT_SLOT_POLICIES.has(ms):
+				var pol: Dictionary = MOUNT_SLOT_POLICIES[ms] as Dictionary
+				var allowed_layers: Array = pol["allowed_layers"] as Array
+				if not allowed_layers.has(layer):
+					return {
+						"ok": false,
+						"error": "layer_slot_incompatible",
+						"detail": "Layer L%d is not allowed on mountSlot '%s' (allowed: %s)" % [layer, ms, str(allowed_layers)],
+					}
+				var ex_group: String = str(pol["exclusive_group"])
+				if next_groups.has(ex_group):
+					var occ: String = str(next_groups[ex_group])
+					if occ != inst_id and not conflicting_ids.has(occ):
+						conflicting_ids.append(occ)
+			var skey: String = "L%d:%s" % [layer, ms]
+			if next_slots.has(skey):
+				var occ2: String = str(next_slots[skey])
+				if occ2 != inst_id and not conflicting_ids.has(occ2):
+					conflicting_ids.append(occ2)
+
+		if not conflicting_ids.is_empty() and not allow_replace:
+			return {
+				"ok": false,
+				"error": "layer_or_slot_conflict",
+				"conflicting_ids": conflicting_ids,
+				"detail": "Slot/layer conflict with existing item(s): %s" % str(conflicting_ids),
+			}
+
+		# Replace conflicting items if allow_replace is true
+		for cid: String in conflicting_ids:
+			_sim_remove_record(cid, next_records, next_slots, next_groups)
+			if not replaced_ids.has(cid):
+				replaced_ids.append(cid)
+			if not effective_removes.has(cid):
+				effective_removes.append(cid)
+
+		# Also handle re-equipping same instance ID cleanly
+		if next_records.has(inst_id):
+			_sim_remove_record(inst_id, next_records, next_slots, next_groups)
+			if not effective_removes.has(inst_id):
+				effective_removes.append(inst_id)
+
+		var hair_coex: Dictionary = plan.get("hair_coexistence", plan.get("hairCoexistence", plan.get("hair_interaction", plan.get("hairInteraction", {})))) as Dictionary
+		var pal_ovr: Dictionary = plan.get("palette_overrides", plan.get("paletteOverrides", plan.get("dye_channels", plan.get("dyeChannels", {})))) as Dictionary
+		var rec: Dictionary = {
+			"item_instance_id": inst_id,
+			"item_id": item_id,
+			"host_slot": host_slot,
+			"mount_slots": mount_slots,
+			"layer": layer,
+			"body_mask": body_mask,
+			"hair_coexistence": hair_coex.duplicate(true),
+			"palette_overrides": pal_ovr.duplicate(true),
+		}
+		next_records[inst_id] = rec
+		for ms2: String in mount_slots:
+			next_slots["L%d:%s" % [layer, ms2]] = inst_id
+			if MOUNT_SLOT_POLICIES.has(ms2):
+				var grp: String = str((MOUNT_SLOT_POLICIES[ms2] as Dictionary)["exclusive_group"])
+				next_groups[grp] = inst_id
+
+	# 3. Recompute exact integer refcounts (`masked_zone_refcount`) across ALL active worn items
+	var next_refcounts: Dictionary = {}
+	for iid_v: Variant in next_records.keys():
+		var rdict: Dictionary = next_records[iid_v] as Dictionary
+		for reg_v: Variant in rdict.get("body_mask", []) as Array:
+			var reg: String = str(reg_v).strip_edges().to_upper()
+			if reg.is_empty():
+				continue
+			if PROTECTED_BODY_MASK_REGIONS.has(reg):
+				return {"ok": false, "error": WearableFitter.V2_ERROR_PROTECTED_MASK, "region": reg}
+			next_refcounts[reg] = int(next_refcounts.get(reg, 0)) + 1
+
+	# 4. Derive non-destructive hair coexistence state (NEVER mutates saved_hairstyle_id!)
+	var next_hair: Dictionary = _derive_hair_coexistence_state(next_records)
+
+	return {
+		"ok": true,
+		"next_records": next_records,
+		"next_slots": next_slots,
+		"next_groups": next_groups,
+		"projected_refcounts": next_refcounts,
+		"projected_hair_state": next_hair,
+		"replaced_ids": replaced_ids,
+		"effective_remove_ids": effective_removes,
+	}
+
+
+func _apply_committed_transaction_state(sim_state: Dictionary, next_revision: int) -> Dictionary:
+	var prev_refcounts: Dictionary = masked_zone_refcount.duplicate(true)
+	_mounted_records = (sim_state["next_records"] as Dictionary).duplicate(true)
+	_slot_occupancy = (sim_state["next_slots"] as Dictionary).duplicate(true)
+	_exclusive_group_occupancy = (sim_state["next_groups"] as Dictionary).duplicate(true)
+	masked_zone_refcount = (sim_state["projected_refcounts"] as Dictionary).duplicate(true)
+	_revision = next_revision
+
+	# Update AvatarRig body patch visibility strictly by refcount == 0 vs > 0!
+	if avatar_rig != null and is_instance_valid(avatar_rig):
+		var touched_regions: Dictionary = {}
+		for k_old: Variant in prev_refcounts.keys():
+			touched_regions[str(k_old)] = true
+		for k_new: Variant in masked_zone_refcount.keys():
+			touched_regions[str(k_new)] = true
+		for reg_v: Variant in touched_regions.keys():
+			var reg: String = str(reg_v)
+			if PROTECTED_BODY_MASK_REGIONS.has(reg):
+				continue
+			var cnt: int = int(masked_zone_refcount.get(reg, 0))
+			avatar_rig.set_patch_visible(reg, cnt <= 0)
+
+		# Apply non-destructive hair coexistence without touching saved_hairstyle_id
+		var next_hair: Dictionary = sim_state.get("projected_hair_state", {}) as Dictionary
+		avatar_rig.apply_hair_coexistence(
+			str(next_hair.get("render_variant", "hair.default")),
+			str(next_hair.get("active_headwear_item_id", "")),
+			next_hair.get("hidden_regions", []) as Array
+		)
+
+	return {
+		"revision": _revision,
+		"masked_zone_refcount": masked_zone_refcount.duplicate(true),
+		"hair_state": get_hair_coexistence_state(),
+	}
+
+
+func step(delta: float, velocity: Vector3 = Vector3.ZERO, wind: Vector3 = Vector3.ZERO) -> Dictionary:
+	if wearable_fitter == null or not is_instance_valid(wearable_fitter) or avatar_rig == null or not is_instance_valid(avatar_rig):
+		return {"cloth_stepped": 0}
+	return wearable_fitter.step_v2_mounts(avatar_rig, delta, velocity, wind)
+
+
+func get_assembly_snapshot() -> Dictionary:
+	return {
+		"actor_id": actor_id,
+		"revision": _revision,
+		"mounted_count": _mounted_records.size(),
+		"mounted_items": _mounted_records.duplicate(true),
+		"slot_occupancy": _slot_occupancy.duplicate(true),
+		"masked_zone_refcount": masked_zone_refcount.duplicate(true),
+		"hair_state": get_hair_coexistence_state(),
+		"fitter_v2": wearable_fitter.get_v2_mounted_summary() if (wearable_fitter != null and is_instance_valid(wearable_fitter)) else {},
+		"pending_tx_count": tx_manager.get_pending_count() if tx_manager != null else 0,
+	}
+
+
+func teardown(rd: RenderingDevice = null, lifetime: RdLifetime = null) -> Dictionary:
+	var aborted: int = tx_manager.abort_all() if tx_manager != null else 0
+	var unmount_rep: Dictionary = {"unmounted_count": 0, "freed_nodes": 0, "freed_rids": 0}
+	if wearable_fitter != null and is_instance_valid(wearable_fitter):
+		unmount_rep = wearable_fitter.unmount_all_v2(rd, lifetime)
+		wearable_fitter.clear_cache()
+
+	_mounted_records.clear()
+	_slot_occupancy.clear()
+	_exclusive_group_occupancy.clear()
+	masked_zone_refcount.clear()
+
+	if avatar_rig != null and is_instance_valid(avatar_rig):
+		avatar_rig.restore_all_patches()
+		avatar_rig.apply_hair_coexistence("hair.default", "", [])
+
+	return {
+		"ok": true,
+		"aborted_pending_txs": aborted,
+		"unmounted_count": int(unmount_rep.get("unmounted_count", 0)),
+		"freed_nodes": int(unmount_rep.get("freed_nodes", 0)),
+		"freed_rids": int(unmount_rep.get("freed_rids", 0)),
+	}
+
+
+# Internal Helpers
+
+func _resolve_mounted_instance_key(item_instance_or_id: String) -> String:
+	var key: String = item_instance_or_id.strip_edges()
+	if _mounted_records.has(key):
+		return key
+	for iid_v: Variant in _mounted_records.keys():
+		var rec: Dictionary = _mounted_records[iid_v] as Dictionary
+		if str(rec.get("item_id", "")) == key:
+			return str(iid_v)
+	return ""
+
+
+func _extract_mount_slots(plan: Dictionary, host_slot: String) -> Array[String]:
+	var out: Array[String] = []
+	var ms_raw: Variant = plan.get("mount_slots", plan.get("mountSlots", []))
+	if ms_raw is Array or ms_raw is PackedStringArray:
+		for m_v: Variant in ms_raw:
+			var ms: String = str(m_v).strip_edges()
+			if not ms.is_empty() and not out.has(ms):
+				out.append(ms)
+	if out.is_empty() and not host_slot.is_empty():
+		if host_slot == "upper_outfit":
+			out.append("outer_top")
+		elif host_slot == "lower_outfit":
+			out.append("outer_bottom")
+		elif host_slot == "cloak_backpiece":
+			out.append("cape")
+		elif host_slot == "headwear_hat":
+			out.append("hat")
+		elif host_slot == "waist_ornament":
+			out.append("belt")
+		elif host_slot == "face_accessory":
+			out.append("mask")
+		elif host_slot == "footwear_shoes":
+			out.append("foot.L")
+			out.append("foot.R")
+		elif host_slot == "gloves":
+			out.append("glove.L")
+			out.append("glove.R")
+		elif host_slot == "hair":
+			out.append("hair")
+	return out
+
+
+func _sim_remove_record(
+	inst_id: String,
+	records: Dictionary,
+	slots: Dictionary,
+	groups: Dictionary
+) -> void:
+	if not records.has(inst_id):
+		return
+	var rec: Dictionary = records[inst_id] as Dictionary
+	var layer: int = int(rec.get("layer", 2))
+	for ms_v: Variant in rec.get("mount_slots", []) as Array:
+		var ms: String = str(ms_v)
+		var skey: String = "L%d:%s" % [layer, ms]
+		if str(slots.get(skey, "")) == inst_id:
+			slots.erase(skey)
+		if MOUNT_SLOT_POLICIES.has(ms):
+			var grp: String = str((MOUNT_SLOT_POLICIES[ms] as Dictionary)["exclusive_group"])
+			if str(groups.get(grp, "")) == inst_id:
+				groups.erase(grp)
+	records.erase(inst_id)
+
+
+func _derive_hair_coexistence_state(records: Dictionary) -> Dictionary:
+	var saved_hair: String = avatar_rig.get_saved_hairstyle_id() if (avatar_rig != null and is_instance_valid(avatar_rig)) else ""
+	var chosen_variant: String = "hair.default"
+	var chosen_hw_id: String = ""
+	var hidden_regs: Array[String] = []
+
+	for iid_v: Variant in records.keys():
+		var rec: Dictionary = records[iid_v] as Dictionary
+		var ms_list: Array = rec.get("mount_slots", []) as Array
+		var is_helmet: bool = ms_list.has("helmet")
+		var is_hat: bool = ms_list.has("hat")
+		var is_crown: bool = ms_list.has("crown")
+		if not (is_helmet or is_hat or is_crown):
+			continue
+		chosen_hw_id = str(rec.get("item_id", iid_v))
+		var hc: Dictionary = rec.get("hair_coexistence", {}) as Dictionary
+		var explicit_var: String = str(hc.get("render_variant", hc.get("renderVariant", hc.get("mode", "")))).strip_edges()
+		if not explicit_var.is_empty() and AvatarRig.HAIR_RENDER_VARIANTS.has(explicit_var):
+			chosen_variant = explicit_var
+		elif is_helmet:
+			chosen_variant = "hair.under_helmet"
+		elif is_hat:
+			chosen_variant = "hair.under_hat"
+		else:
+			chosen_variant = "hair.default"
+		var hr_raw: Variant = hc.get("hidden_regions", hc.get("hiddenRegions", hc.get("hiddenHairRegions", [])))
+		if hr_raw is Array or hr_raw is PackedStringArray:
+			for r_v: Variant in hr_raw:
+				var rs: String = str(r_v).strip_edges()
+				if not rs.is_empty() and not hidden_regs.has(rs):
+					hidden_regs.append(rs)
+		break
+
+	return {
+		"saved_hairstyle_id": saved_hair,
+		"active_hairstyle_id": saved_hair,
+		"render_variant": chosen_variant,
+		"hidden_regions": hidden_regs,
+		"active_headwear_item_id": chosen_hw_id,
+	}

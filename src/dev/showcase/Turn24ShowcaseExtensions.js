@@ -3142,9 +3142,20 @@ export class ShowcaseAnatomicalStabilizer {
     this._lastClipKey = '';
     this._seenNegativeHindFlex = new Map();
     this._tmpEuler = new THREE.Euler(0, 0, 0, 'XYZ');
+    this.v2BypassActive = false;
+    this.v2BypassSkipCount = 0;
     this._disposed = false;
 
     this._captureBindState();
+  }
+
+  setV2Bypass(active) {
+    this.v2BypassActive = Boolean(active);
+    return this.v2BypassActive;
+  }
+
+  isV2Bypassed() {
+    return this.v2BypassActive;
   }
 
   _inferBendSign(node, role) {
@@ -3255,8 +3266,17 @@ export class ShowcaseAnatomicalStabilizer {
     };
   }
 
-  stabilize(clipKey = 'idle', _dt = 0, _elapsed = 0) {
+  stabilize(clipKey = 'idle', _dt = 0, _elapsed = 0, options = null) {
     if (this._disposed || this.bones.length === 0) return;
+    if (
+      this.v2BypassActive ||
+      options?.isV2Migrated === true ||
+      options?.route === 'v2' ||
+      options?.skipLegacyStabilizer === true
+    ) {
+      this.v2BypassSkipCount += 1;
+      return { skipped: true, reason: 'v2_authoritative_pose', route: 'v2', boneWrites: 0 };
+    }
     const key = normalizeToken(clipKey || 'idle');
     if (key !== this._lastClipKey) {
       this._lastClipKey = key;
@@ -3422,6 +3442,7 @@ export class ShowcaseAnatomicalStabilizer {
 
   dispose() {
     this._disposed = true;
+    this.v2BypassActive = false;
     this.bones.length = 0;
     this.byNode.clear();
     this._seenNegativeHindFlex.clear();
@@ -3449,8 +3470,23 @@ export class CreaturePoseCrossfader {
     this._duration = 0;
     this._elapsed = 0;
     this._active = false;
+    this.v2BypassActive = false;
+    this.v2BypassSkipCount = 0;
     this._disposed = false;
     this.captureRestPose();
+  }
+
+  setV2Bypass(active) {
+    this.v2BypassActive = Boolean(active);
+    if (this.v2BypassActive) {
+      this._active = false;
+      this._fromPoses.clear();
+    }
+    return this.v2BypassActive;
+  }
+
+  isV2Bypassed() {
+    return this.v2BypassActive;
   }
 
   captureRestPose() {
@@ -3475,7 +3511,18 @@ export class CreaturePoseCrossfader {
     }
   }
 
-  beginTransition(durationSec = this.defaultDurationSec) {
+  beginTransition(durationSec = this.defaultDurationSec, options = null) {
+    if (
+      this.v2BypassActive ||
+      options?.isV2Migrated === true ||
+      options?.route === 'v2' ||
+      options?.skipLegacyCrossfade === true
+    ) {
+      this._active = false;
+      this._fromPoses.clear();
+      this.v2BypassSkipCount += 1;
+      return false;
+    }
     if (this._disposed || this.restPoses.size === 0) return;
     this._fromPoses.clear();
     for (const node of this.restPoses.keys()) {
@@ -3502,7 +3549,18 @@ export class CreaturePoseCrossfader {
   /**
    * Call immediately AFTER the new clip (and stabilizer) has written its target pose.
    */
-  applyBlend(dt) {
+  applyBlend(dt, options = null) {
+    if (
+      this.v2BypassActive ||
+      options?.isV2Migrated === true ||
+      options?.route === 'v2' ||
+      options?.skipLegacyCrossfade === true
+    ) {
+      this._active = false;
+      this._fromPoses.clear();
+      this.v2BypassSkipCount += 1;
+      return false;
+    }
     if (this._disposed || !this._active) return false;
     const safeDt = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.1) : 0;
     this._elapsed = Math.min(this._duration, this._elapsed + safeDt);
@@ -3528,6 +3586,7 @@ export class CreaturePoseCrossfader {
   dispose() {
     this._disposed = true;
     this._active = false;
+    this.v2BypassActive = false;
     this.restPoses.clear();
     this._fromPoses.clear();
     this.rootGroup = null;
@@ -3608,7 +3667,18 @@ export class ExtendedCreatureCueDriver {
     this.wingBindFolded = false;
     this._deltaEuler = new THREE.Euler(0, 0, 0, 'XYZ');
     this._deltaQuat = new THREE.Quaternion();
+    this.v2BypassActive = false;
+    this.v2BypassSkipCount = 0;
     this._indexBones();
+  }
+
+  setV2Bypass(active) {
+    this.v2BypassActive = Boolean(active);
+    return this.v2BypassActive;
+  }
+
+  isV2Bypassed() {
+    return this.v2BypassActive;
   }
 
   _indexBones() {
@@ -3922,7 +3992,16 @@ export class ExtendedCreatureCueDriver {
     return true;
   }
 
-  apply(cueKey, timeSec = 0) {
+  apply(cueKey, timeSec = 0, options = null) {
+    if (
+      this.v2BypassActive ||
+      options?.isV2Migrated === true ||
+      options?.route === 'v2' ||
+      options?.skipLegacyCueDriver === true
+    ) {
+      this.v2BypassSkipCount += 1;
+      return false;
+    }
     this._lastTemplateSample = null;
     if (_motionLibraryRuntime?.templateMap?.has(normalizeToken(cueKey))) {
       return this._applyMotionLibraryTemplate(cueKey, timeSec);
@@ -5347,6 +5426,7 @@ export class ExtendedCreatureCueDriver {
   }
 
   dispose() {
+    this.v2BypassActive = false;
     this.rootGroup = null;
     this.crossfader = null;
     this.subject = null;

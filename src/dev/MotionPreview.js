@@ -3,6 +3,11 @@ import { getProvenLegacyWrappers } from '../content/packs/index.js';
 import { resolveAppendages } from '../core/creature_motion/AppendageChains.js';
 import { actionKey, actionNames } from '../core/creature_motion/CreatureActions.js';
 import { creatureVocabulary } from '../core/creature_motion/CreatureVocabulary.js';
+import {
+  PRESENTATION_MODES,
+  isMigratedV2Action,
+  sampleTimelineCombatPhaseV2,
+} from '../core/creature_motion/MotionProgramRuntime.js';
 import { variantNames } from '../core/creature_motion/MotionVariants.js';
 
 const hasOwn = (obj, key) => obj != null && Object.prototype.hasOwnProperty.call(obj, key);
@@ -42,6 +47,29 @@ const LEGACY_SLOT_SET = new Set(LEGACY_SLOTS);
 const LEGACY_SPECIAL_SET = new Set(['fly', 'scuttle', 'roll', 'pulse']);
 const COMPOSITE_CHAINS = new Set(['legs', 'hind_legs', 'arms', 'ears', 'wings']);
 const POSTURE_KEYS = new Set(['crouch', 'sit', 'lie_down']);
+const LOCOMOTION_PREVIEW_KEYS = new Set([
+  'walk',
+  'walk_cycle',
+  'quadruped_walk',
+  'humanoid_walk',
+  'avian_stride_walk',
+  'trot',
+  'quadruped_trot',
+  'canter',
+  'run',
+  'humanoid_run',
+  'gallop',
+  'gallop_bound',
+  'quadruped_gallop_transverse',
+  'quadruped_gallop_rotary',
+  'rotary_gallop',
+  'bound',
+]);
+const PRESENTATION_MODE_CHOICES = Object.freeze([
+  Object.freeze({ id: PRESENTATION_MODES.IN_PLACE, label: '原地' }),
+  Object.freeze({ id: PRESENTATION_MODES.TREADMILL, label: '跑步机' }),
+  Object.freeze({ id: PRESENTATION_MODES.REAL_MOVE, label: '实走' }),
+]);
 const GAUGE_ANCHOR_BY_KEY = Object.freeze({ sit: 'seat', lie_down: 'back' });
 const POSTURE_PREVIEW_TIMING = Object.freeze({ enter: 1, hold: 2, exit: 1, duration: 4 });
 const DEFAULT_LOOP_TIMING = Object.freeze({ enter: 0, hold: 2, exit: 0, duration: 2 });
@@ -931,6 +959,33 @@ function readAttackTiming(handle, customMapping, entry) {
   return makeTiming(windup, strike, recovery);
 }
 
+function resolveChoiceRouteMeta(key, routeCtx) {
+  const recommendedPresentationMode = LOCOMOTION_PREVIEW_KEYS.has(key)
+    ? PRESENTATION_MODES.TREADMILL
+    : PRESENTATION_MODES.IN_PLACE;
+  if (!routeCtx?.motionProgram) {
+    return {
+      route: 'legacy',
+      isV2Migrated: false,
+      legacyOverrideSkipped: false,
+      recommendedPresentationMode,
+    };
+  }
+  const migrated = isMigratedV2Action(routeCtx.motionProgram, key, {
+    topology: routeCtx.topology,
+    speciesId: routeCtx.speciesId,
+    archetype: routeCtx.archetype,
+    preset: routeCtx.preset,
+    preferV2Posture: routeCtx.preferV2Posture === true,
+  });
+  return {
+    route: migrated ? 'v2' : 'legacy',
+    isV2Migrated: migrated,
+    legacyOverrideSkipped: migrated,
+    recommendedPresentationMode,
+  };
+}
+
 function makeChoice({
   key,
   label,
@@ -948,6 +1003,10 @@ function makeChoice({
   fallback = null,
   resolvedFrom = null,
   usesPreviewTimeline = false,
+  route = 'legacy',
+  isV2Migrated = false,
+  legacyOverrideSkipped = false,
+  recommendedPresentationMode = PRESENTATION_MODES.IN_PLACE,
 }) {
   return Object.freeze({
     key,
@@ -962,6 +1021,10 @@ function makeChoice({
     slot,
     previewOnly: Boolean(previewOnly),
     requiresGauge: Boolean(requiresGauge),
+    route: route === 'v2' ? 'v2' : 'legacy',
+    isV2Migrated: Boolean(isV2Migrated),
+    legacyOverrideSkipped: Boolean(legacyOverrideSkipped),
+    recommendedPresentationMode,
     ...(reason ? { reason } : {}),
     ...(isSafeKey(fallback) ? { fallback } : {}),
     ...(isSafeKey(resolvedFrom) && resolvedFrom !== key ? { resolvedFrom } : {}),
@@ -1142,6 +1205,15 @@ export function previewClips(handle, rawOptions) {
   }
   const hasExplicitTimeline = baseContext.timeline !== undefined && baseContext.timeline !== null;
   const requireTimeline = options.requireTimeline === true;
+  const motionProgram = options.motionProgram ?? handle.motionProgram ?? null;
+  const routeCtx = {
+    motionProgram,
+    topology: options.topology ?? handle.topology ?? undefined,
+    speciesId: options.speciesId ?? handle.speciesId ?? binding.entryId ?? undefined,
+    archetype: binding.archetype,
+    preset: motionFit?.preset,
+    preferV2Posture: !gaugeMode && Boolean(options.preferV2Posture),
+  };
 
   const seen = new Set();
   const gaugeSeen = new Set();
@@ -1266,6 +1338,7 @@ export function previewClips(handle, rawOptions) {
       channels: res?.channels ?? entry?.channels ?? EMPTY_ARRAY,
       slot: 'primary',
       resolvedFrom,
+      ...resolveChoiceRouteMeta(candidate, routeCtx),
     }));
   }
 
@@ -1399,6 +1472,7 @@ export function previewClips(handle, rawOptions) {
         requiresGauge: isGaugeBacked && hasOwn(GAUGE_ANCHOR_BY_KEY, res.key),
         resolvedFrom: raw !== res.key ? raw : null,
         usesPreviewTimeline,
+        ...resolveChoiceRouteMeta(res.key, routeCtx),
       });
       extra.push(choice);
       if (choice.requiresGauge) recordGaugeOnly(choice);
@@ -1483,6 +1557,7 @@ export function previewClips(handle, rawOptions) {
     diagnostics: Object.freeze(diagnostics),
     aliases: Object.freeze(activeAliases),
     gaugeMode,
+    presentationModes: PRESENTATION_MODE_CHOICES,
   });
 }
 
@@ -1593,7 +1668,37 @@ export function previewTiming(handle, clip, t, surface, rawOptions) {
 
   if (handle?.avatar) {
     const once = /^(attack|hit_|stagger|cast|parry|dodge|special)/.test(clip);
-    return once ? { actionElapsed: repeat ? safeT % 1.55 : Math.min(safeT, 1.55), ...surfaceExtra } : { ...surfaceExtra };
+    if (options.timeline !== undefined && options.timeline !== null) {
+      if (isPlainRecord(options.timeline) && options.timeline.cancelled === true) {
+        return { ok: false, reason: 'timeline_cancelled', key: clip };
+      }
+      const startMs = Number.isFinite(options.timeline.startMs) ? options.timeline.startMs : 0;
+      const simMs = Number.isFinite(options.simMs)
+        ? options.simMs
+        : Number.isFinite(options.timeline.elapsedMs)
+          ? startMs + options.timeline.elapsedMs
+          : Math.round(safeT * 1000);
+      const sampled = sampleTimelineCombatPhaseV2(
+        options.timeline,
+        simMs,
+        options.prevSimMs ?? null,
+        options.timeline.cancelAfterMs ?? null,
+        options.interruptStartedMs ?? null,
+      );
+      return {
+        actionElapsed: Math.max(0, (simMs - startMs) / 1000),
+        stage: sampled.phase,
+        phase: sampled.phase,
+        combatPhase: sampled.phase,
+        u: sampled.phaseU,
+        done: sampled.done,
+        timeline: options.timeline,
+        ...surfaceExtra,
+      };
+    }
+    const customTiming = readCustomTiming(options.timing);
+    const period = customTiming?.duration ?? 1.55;
+    return once ? { actionElapsed: repeat ? safeT % period : Math.min(safeT, period), ...surfaceExtra } : { ...surfaceExtra };
   }
 
   const bodyBinding = isPlainRecord(options.bodyBinding)
@@ -1792,10 +1897,23 @@ export function previewTiming(handle, clip, t, surface, rawOptions) {
       if (!sampled.ok) {
         return { ok: false, reason: sampled.reason, key: entry.key };
       }
+      const startMs = Number.isFinite(options.timeline.startMs) ? options.timeline.startMs : 0;
+      const simMs = Number.isFinite(options.simMs)
+        ? options.simMs
+        : startMs + (Number.isFinite(options.timeline.elapsedMs) ? options.timeline.elapsedMs : 0);
+      const combatSampled = sampleTimelineCombatPhaseV2(
+        options.timeline,
+        simMs,
+        options.prevSimMs ?? null,
+        options.timeline.cancelAfterMs ?? null,
+        options.interruptStartedMs ?? null,
+      );
       return {
         actionElapsed: options.timeline.elapsedMs / 1000,
         stage: sampled.phase,
         phase: sampled.phase,
+        combatPhase: combatSampled.phase,
+        combatPhaseU: combatSampled.phaseU,
         u: sampled.u,
         done: sampled.done,
         mode: 'once',
