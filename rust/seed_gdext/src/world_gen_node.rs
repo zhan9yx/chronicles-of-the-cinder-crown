@@ -14,17 +14,25 @@ use seed_core::relief::mesher::{
     BoundaryFeatureKind, DistanceResolutionBand, FeatureEdgeHint, NeighborColumns,
     RefinementBudget, RefinementReport, SurfaceTopology, refine_surface_with_report,
 };
+use seed_core::relief::parcels::urban_blocks::urban_visibility::ViewConstraint;
 use seed_core::relief::pipeline::{
-    CapitalCompositionResult, CitySolutionSummary, HorizonRingOptions, NeighborLods,
-    ReliefWorldPipeline, TileBuildOutput, TileBuildRequest, parse_relief_site_plan_json,
-    solve_capital_composition, tile_bounds_xz,
+    BearingQueryResultV7, CapitalCompositionResult, CitySolutionSummary, HorizonRingOptions,
+    NeighborLods, ReliefWorldPipeline, SavedEntityAnchor, SavedWorldTerrainState, SiteOptions,
+    SiteSolutionV7, SurfaceTileOptionsV7, SurfaceTilePacketV7, TerrainMigrationPolicy,
+    TileBuildOutput, TileBuildRequest, V07_SITE_GENERATOR_VERSION, parse_relief_site_plan_json,
+    site_error_code, solve_capital_composition, tile_bounds_xz,
 };
 use seed_core::relief::retaining::arcade::arcade_runs_digest;
+use seed_core::relief::site_contract::{
+    BearingProbe, BearingSourceKind, SiteError, SiteRevision, SurfaceClass, SurfaceLayer,
+    V07_SITE_CONTRACT_SCHEMA_VERSION,
+};
 use seed_core::relief::streets::waterfront::{
-    ShorelineSpec, SolvedWaterfront, solve_waterfront,
+    ShorelineSpec, SolvedWaterfront, WaterDomain, WaterDomainCellState, solve_waterfront,
 };
 use seed_core::relief::{
-    MeshPacket, ReliefMaterialId, Sha256, SpanFlags, TerrainRevision, digest_to_hex,
+    MeshPacket, Q, ReliefMaterialId, Sha256, SpanFlags, TerrainRevision, digest_to_hex,
+    meters_to_q, q_to_meters,
 };
 use seed_core::serde_json::{self, Map, Value};
 use seed_core::terrain_blend::GroundMaterial;
@@ -38,6 +46,9 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::thread::JoinHandle;
 use std::time::Instant;
 
+const EMBEDDED_CAPITAL_RELIEF_V05_JSON: &str =
+    include_str!("../../../godot/data/capital_relief_v05.json");
+
 #[derive(GodotClass)]
 #[class(base=Node)]
 pub struct SeedWorldGenNode {
@@ -47,6 +58,7 @@ pub struct SeedWorldGenNode {
     bound_epoch: u64,
     bound_revision: u64,
     relief_v5: Option<ReliefV5Runtime>,
+    site_v7: Option<Arc<SiteSolutionV7>>,
     composition_rock_formations: Vec<RockFormationSpec>,
     composition_feature_hints: Vec<FeatureEdgeHint>,
     composition_bounds_xz: Option<[f64; 4]>,
@@ -63,6 +75,7 @@ impl INode for SeedWorldGenNode {
             bound_epoch: 0,
             bound_revision: 0,
             relief_v5: None,
+            site_v7: None,
             composition_rock_formations: Vec::new(),
             composition_feature_hints: Vec::new(),
             composition_bounds_xz: None,
@@ -1412,6 +1425,7 @@ impl SeedWorldGenNode {
 
         // Drop previous runtime cleanly (joins old worker threads) before installing the new one.
         self.relief_v5 = None;
+        self.site_v7 = None;
         let pool = ReliefWorkerPool::new(worker_threads);
         let rev = pipeline.revision();
         let summary = pipeline.city_solution_summary();
@@ -2005,6 +2019,401 @@ impl SeedWorldGenNode {
             collider_parity_ok,
             &report,
         );
+        d
+    }
+
+    // -------------------------------------------------------------------------
+    // v0.7.0 Unified Master World Pipeline & GDExtension Bridge (WP-070-S)
+    // -------------------------------------------------------------------------
+
+    /// Solve the complete unified v0.7.0 Capital site under ONE single immutable `SiteRevision`
+    /// combining Wave 0..3 subsystems (`WP-070-H..R`), forbidding mixed-revision assembly, and
+    /// preserving legacy (`v0.5`/`v0.6`) save terrain revisions unless explicit migration is
+    /// requested in `options`.
+    #[func]
+    pub fn solve_capital_site_v7(
+        &mut self,
+        plan_json: GString,
+        options: VarDictionary,
+    ) -> VarDictionary {
+        let t0 = Instant::now();
+        let raw_plan = plan_json.to_string();
+        if raw_plan.trim().is_empty() {
+            return v7_error_dict(
+                "invalid_plan_json",
+                "plan_json must be a non-empty CompositionSpec JSON string",
+                None,
+            );
+        }
+
+        let spec = match CompositionSpec::from_json_str(&raw_plan) {
+            Ok(s) => s.canonicalized(),
+            Err(err) => {
+                return v7_error_dict(
+                    "invalid_plan_json",
+                    &format!("invalid CompositionSpec JSON: {err}"),
+                    None,
+                );
+            }
+        };
+
+        let site_opts = match parse_site_options_dict(&options) {
+            Ok(o) => o,
+            Err(reason) => {
+                return v7_error_dict("invalid_options", &reason, None);
+            }
+        };
+
+        // Ensure an authoritative ReliefWorldPipeline is initialized; bootstrap cleanly from
+        // `options["relief_plan_json"]` or the embedded canonical capital relief plan if absent.
+        let force_reconfigure = dict_bool(&options, "reconfigure_relief").unwrap_or(false);
+        let custom_relief_json = dict_string(&options, "relief_plan_json");
+        if self.relief_v5.is_none() || force_reconfigure || custom_relief_json.is_some() {
+            let boot_seed = site_opts
+                .seed_override
+                .or_else(|| {
+                    dict_i64(&options, "seed").map(|s| s as u64)
+                })
+                .unwrap_or(if self.world_gen.world_seed != 0 {
+                    self.world_gen.world_seed
+                } else {
+                    42
+                });
+            let relief_src = custom_relief_json
+                .as_deref()
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or(EMBEDDED_CAPITAL_RELIEF_V05_JSON);
+            let relief_plan = match parse_relief_site_plan_json(relief_src) {
+                Ok(p) => p,
+                Err(err) => {
+                    return v7_error_dict(
+                        "invalid_relief_plan",
+                        &format!("failed to parse relief site plan: {err}"),
+                        None,
+                    );
+                }
+            };
+            let pipeline = match ReliefWorldPipeline::new(boot_seed, relief_plan) {
+                Ok(p) => Arc::new(p),
+                Err(err) => {
+                    return v7_error_dict(
+                        "pipeline_init_failed",
+                        &format!("failed to initialize ReliefWorldPipeline: {err}"),
+                        None,
+                    );
+                }
+            };
+            let worker_threads = dict_i64(&options, "worker_threads")
+                .map(|n| n.clamp(1, 4) as usize)
+                .unwrap_or(2);
+            self.relief_v5 = None;
+            self.site_v7 = None;
+            self.relief_v5 = Some(ReliefV5Runtime {
+                pipeline,
+                pool: ReliefWorkerPool::new(worker_threads),
+                dropped_stale_count: 0,
+            });
+        }
+
+        let pipeline = match self.relief_v5.as_ref() {
+            Some(rt) => Arc::clone(&rt.pipeline),
+            None => {
+                return v7_error_dict(
+                    "not_configured",
+                    "ReliefWorldPipeline failed to initialize",
+                    None,
+                );
+            }
+        };
+
+        let solved = match pipeline.solve_site_v7(&spec, &site_opts) {
+            Ok(s) => Arc::new(s),
+            Err(err) => {
+                return site_error_to_dict(&err, Some(pipeline.site_revision_v7()));
+            }
+        };
+
+        if let Err(err) = pipeline.install_site_v7(Arc::clone(&solved)) {
+            return site_error_to_dict(&err, Some(pipeline.site_revision_v7()));
+        }
+
+        self.site_v7 = Some(Arc::clone(&solved));
+        self.composition_rock_formations = spec.rock_formations.clone();
+        self.composition_bounds_xz = Some(spec.corridor_bounds_xz);
+        self.composition_feature_hints = build_feature_hints_from_composition(&spec);
+
+        let build_ms = sanitize_f64(t0.elapsed().as_secs_f64() * 1000.0);
+        site_solution_v7_to_dict(&spec, &solved, build_ms)
+    }
+
+    /// Build or refine a single v0.7.0 surface tile packet `(cx, cz)` under the active single
+    /// `SiteRevision`, enforcing canonical `WP-070-H` surface channels, cross-LOD stitch lock,
+    /// `0.0625 m` hero focus band support, and mixed-revision rejection.
+    #[func]
+    pub fn request_surface_tile_v7(
+        &self,
+        cx: i32,
+        cz: i32,
+        options: VarDictionary,
+    ) -> VarDictionary {
+        let Some(ref rt) = self.relief_v5 else {
+            return v7_error_dict(
+                "not_configured",
+                "relief_v5_not_configured: call configure_relief_v5 or solve_capital_site_v7 first",
+                None,
+            );
+        };
+
+        let tile_opts = parse_surface_tile_options_v7(&options, self.refinement_focus_xyz);
+        match rt.pipeline.build_surface_tile_v7(cx, cz, &tile_opts) {
+            Ok(pkt) => surface_tile_packet_v7_to_dict(&pkt, &tile_opts),
+            Err(err) => site_error_to_dict(&err, Some(rt.pipeline.site_revision_v7())),
+        }
+    }
+
+    /// Duck-typed `WP-070-D` (`SeedTerrainStreamer`) v0.7.0 view-error-driven refined tile bridge
+    /// supporting `0.0625 m` hero focus bands, cross-LOD border stitch lock, and `SiteRevision`
+    /// verification.
+    #[func]
+    pub fn request_refined_tile_v7(
+        &self,
+        cx: i32,
+        cz: i32,
+        budget_tris: i32,
+        quality_tier: GString,
+        focus_spec: VarDictionary,
+    ) -> VarDictionary {
+        let norm_tier = normalize_quality_tier(&quality_tier.to_string());
+        let Some(ref rt) = self.relief_v5 else {
+            let mut err = v7_error_dict(
+                "not_configured",
+                "relief_v5_not_configured",
+                None,
+            );
+            err.set("tile_x", cx);
+            err.set("tile_z", cz);
+            err.set("quality_tier", norm_tier);
+            err.set("refined", false);
+            err.set("fallback_used", true);
+            err.set("fallback_reason", "relief_v5_not_configured");
+            err.set("budget_tris", budget_tris.max(0));
+            err.set("collider_parity_ok", true);
+            err.set("max_walkable_deviation_m", 0.0_f64);
+            return err;
+        };
+
+        let mut tile_opts = parse_surface_tile_options_v7(&focus_spec, self.refinement_focus_xyz);
+        tile_opts.refine = true;
+        tile_opts.budget_tris = budget_tris.max(0) as usize;
+        tile_opts.quality_tier = norm_tier.to_string();
+
+        // Respect distance_m / near-field horizon band for graceful fallback outside near-field.
+        let tile_aabb = tile_bounds_xz(cx, cz);
+        let near_radius_m = near_field_radius_for_tier(norm_tier);
+        let dist_m = dict_f64(&focus_spec, "distance_m")
+            .filter(|d| d.is_finite() && *d >= 0.0)
+            .or_else(|| {
+                tile_opts
+                    .focus_pos
+                    .map(|fp| point_to_aabb_distance_xz(fp[0], fp[2], tile_aabb))
+            });
+        let outside_near = dist_m.is_some_and(|d| d > near_radius_m && !tile_opts.in_focus_band);
+        if outside_near {
+            tile_opts.refine = false;
+            tile_opts.lod = Some(2);
+            tile_opts.neighbor_lods = NeighborLods::same(2);
+        }
+
+        match rt.pipeline.build_surface_tile_v7(cx, cz, &tile_opts) {
+            Ok(mut pkt) => {
+                if outside_near {
+                    pkt.refined = false;
+                    pkt.fallback_used = true;
+                    pkt.fallback_reason = "outside_near_field".to_string();
+                }
+                surface_tile_packet_v7_to_dict(&pkt, &tile_opts)
+            }
+            Err(err) => {
+                let mut d = site_error_to_dict(&err, Some(rt.pipeline.site_revision_v7()));
+                d.set("tile_x", cx);
+                d.set("tile_z", cz);
+                d.set("quality_tier", norm_tier);
+                d.set("refined", false);
+                d.set("fallback_used", true);
+                d.set("fallback_reason", site_error_code(&err));
+                d.set("budget_tris", budget_tris.max(0));
+                d.set("collider_parity_ok", false);
+                d
+            }
+        }
+    }
+
+    /// Batch structural bearing query under the active v0.7.0 `SiteRevision`.
+    ///
+    /// Rejects `SurfaceLayer::Visual` probes and revision mismatches with structured error codes,
+    /// and reports truthful `bearing_source` provenance (NEVER spoofing `MacroFallback` as
+    /// `authoritative_verified = true`).
+    #[func]
+    pub fn query_bearing_v7(&self, probes: VarArray) -> VarDictionary {
+        let Some(ref rt) = self.relief_v5 else {
+            return v7_error_dict(
+                "not_configured",
+                "relief_v5_not_configured: call configure_relief_v5 or solve_capital_site_v7 first",
+                None,
+            );
+        };
+
+        let active_sol = rt.pipeline.active_site_v7().or_else(|| self.site_v7.clone());
+        if let Some(ref sol) = active_sol {
+            if let Err(err) = rt.pipeline.verify_site_revision(sol) {
+                return site_error_to_dict(&err, Some(rt.pipeline.site_revision_v7()));
+            }
+        }
+
+        let site_rev = rt.pipeline.site_revision_v7();
+        let mut results_arr = VarArray::new();
+        let mut verified_count: i64 = 0;
+        let mut macro_fallback_count: i64 = 0;
+        let mut rejected_count: i64 = 0;
+
+        for (idx, item) in probes.iter_shared().enumerate() {
+            let probe_id_default = format!("probe_{idx}");
+            let Ok(pdict) = item.try_to::<VarDictionary>() else {
+                rejected_count += 1;
+                let mut rd = VarDictionary::new();
+                rd.set("probe_index", idx as i64);
+                rd.set("probe_id", &GString::from(probe_id_default.as_str()));
+                rd.set("found", false);
+                rd.set("authoritative_verified", false);
+                rd.set("is_macro_fallback", false);
+                rd.set("bearing_source", "none");
+                rd.set("hit_source", "none");
+                rd.set("ok", false);
+                rd.set("error_code", "invalid_probe");
+                rd.set("error", "probe entry must be a Dictionary");
+                results_arr.push(&rd.to_variant());
+                continue;
+            };
+
+            let probe_id = dict_string(&pdict, "probe_id")
+                .or_else(|| dict_string(&pdict, "id"))
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or(probe_id_default);
+            let require_authoritative = dict_bool(&pdict, "require_authoritative").unwrap_or(true);
+
+            let res = match parse_bearing_probe_dict(&pdict, &probe_id) {
+                Ok(probe) => rt.pipeline.query_single_bearing_v7(
+                    probe,
+                    &probe_id,
+                    require_authoritative,
+                    active_sol.as_deref(),
+                ),
+                Err(err) => BearingQueryResultV7 {
+                    found: false,
+                    authoritative_verified: false,
+                    hit: None,
+                    error: Some(err),
+                },
+            };
+
+            if res.authoritative_verified {
+                verified_count += 1;
+            }
+            if res
+                .hit
+                .is_some_and(|h| h.hit_source == BearingSourceKind::MacroFallback)
+            {
+                macro_fallback_count += 1;
+            }
+            if res.error.is_some() || !res.found {
+                rejected_count += 1;
+            }
+
+            let rd = bearing_result_v7_to_dict(idx, &probe_id, &res);
+            results_arr.push(&rd.to_variant());
+        }
+
+        let probe_count = probes.len() as i64;
+        let mut out = VarDictionary::new();
+        out.set("ok", true);
+        out.set("error", "");
+        out.set("error_code", "");
+        out.set("site_revision", &site_revision_to_dict(site_rev));
+        out.set("site_revision_v7", &site_revision_to_dict(site_rev));
+        out.set("combined_revision", site_rev.combined_revision_u64() as i64);
+        out.set("probe_count", probe_count);
+        out.set("verified_count", verified_count);
+        out.set("macro_fallback_count", macro_fallback_count);
+        out.set("rejected_count", rejected_count);
+        out.set(
+            "all_verified",
+            probe_count > 0 && verified_count == probe_count && rejected_count == 0,
+        );
+        out.set("results", &results_arr);
+        out
+    }
+
+    /// Return the active authoritative v0.7.0 `SiteRevision` metadata envelope for snapshot
+    /// exporters, visual capture verification, and Godot stream revision lock checks.
+    #[func]
+    pub fn get_site_revision_v7(&self) -> VarDictionary {
+        let Some(ref rt) = self.relief_v5 else {
+            let mut d = VarDictionary::new();
+            d.set("ok", false);
+            d.set("configured", false);
+            d.set("v7_solved", false);
+            d.set("seed", self.world_gen.world_seed as i64);
+            d.set("terrain_revision", 0_i64);
+            d.set("composition_revision", 0_i64);
+            d.set("schema_version", i64::from(V07_SITE_CONTRACT_SCHEMA_VERSION));
+            d.set("generator_version", i64::from(V07_SITE_GENERATOR_VERSION));
+            d.set("combined_revision", 0_i64);
+            d.set("digest_hex", "");
+            d.set("solution_digest_hex", "");
+            d.set("terrain_edit_revision", 0_i64);
+            d.set("preserved_legacy_terrain", false);
+            d.set("migration_available", false);
+            return d;
+        };
+
+        let site_rev = rt.pipeline.site_revision_v7();
+        let active_sol = rt.pipeline.active_site_v7().or_else(|| self.site_v7.clone());
+        let revision_stale = active_sol
+            .as_ref()
+            .is_some_and(|s| rt.pipeline.verify_site_revision(s).is_err());
+
+        let mut d = site_revision_to_dict(site_rev);
+        d.set("ok", !revision_stale);
+        d.set("configured", true);
+        d.set("v7_solved", active_sol.is_some());
+        d.set("revision_stale", revision_stale);
+        d.set("generator_version", i64::from(V07_SITE_GENERATOR_VERSION));
+        d.set(
+            "terrain_edit_revision",
+            rt.pipeline.revision().terrain_edit_revision as i64,
+        );
+        d.set(
+            "solution_digest_hex",
+            &GString::from(
+                active_sol
+                    .as_ref()
+                    .map(|s| s.digest_hex.as_str())
+                    .unwrap_or(""),
+            ),
+        );
+        d.set(
+            "preserved_legacy_terrain",
+            active_sol
+                .as_ref()
+                .is_some_and(|s| s.migration_report.preserved_legacy_terrain),
+        );
+        d.set(
+            "migration_available",
+            active_sol
+                .as_ref()
+                .is_some_and(|s| s.migration_report.migration_available),
+        );
+        d.set("site_revision_v7", &site_revision_to_dict(site_rev));
         d
     }
 }
@@ -4405,4 +4814,958 @@ fn ground_material_label(mat: GroundMaterial) -> &'static str {
         GroundMaterial::ShoreSand => "shore_sand",
         GroundMaterial::WetSilt => "wet_silt",
     }
+}
+
+// =============================================================================
+// v0.7.0 GDExtension Marshaling, Revision Guards & Provenance Helpers (WP-070-S)
+// =============================================================================
+
+#[inline]
+fn sanitize_f64(v: f64) -> f64 {
+    if v.is_finite() { v } else { 0.0 }
+}
+
+#[inline]
+fn sanitize_f32(v: f32) -> f32 {
+    if v.is_finite() { v } else { 0.0 }
+}
+
+fn sanitize_f32_slice(vals: &[f32]) -> Vec<f32> {
+    vals.iter().map(|&v| sanitize_f32(v)).collect()
+}
+
+fn site_revision_to_dict(rev: SiteRevision) -> VarDictionary {
+    let mut d = VarDictionary::new();
+    d.set("seed", rev.seed as i64);
+    d.set("terrain_revision", rev.terrain_revision as i64);
+    d.set("composition_revision", rev.composition_revision as i64);
+    d.set("schema_version", i64::from(rev.schema_version));
+    d.set("combined_revision", rev.combined_revision_u64() as i64);
+    d.set("digest_hex", &GString::from(rev.digest_hex().as_str()));
+    d
+}
+
+fn v7_error_dict(code: &str, message: &str, site_rev: Option<SiteRevision>) -> VarDictionary {
+    let mut d = VarDictionary::new();
+    d.set("ok", false);
+    d.set("error_code", &GString::from(code));
+    d.set("error", &GString::from(message));
+    if let Some(rev) = site_rev {
+        d.set("site_revision", &site_revision_to_dict(rev));
+        d.set("site_revision_v7", &site_revision_to_dict(rev));
+    }
+    d
+}
+
+fn site_error_to_dict(err: &SiteError, site_rev: Option<SiteRevision>) -> VarDictionary {
+    let mut d = v7_error_dict(site_error_code(err), &err.to_string(), site_rev);
+    if let SiteError::RevisionMismatch { expected, actual } = err {
+        d.set("expected_revision", &site_revision_to_dict(*expected));
+        d.set("actual_revision", &site_revision_to_dict(*actual));
+    }
+    d
+}
+
+fn parse_site_revision_dict(dict: &VarDictionary) -> Result<SiteRevision, String> {
+    let seed = dict_i64(dict, "seed")
+        .ok_or_else(|| "site_revision missing 'seed'".to_string())? as u64;
+    let terrain_revision = dict_i64(dict, "terrain_revision")
+        .ok_or_else(|| "site_revision missing 'terrain_revision'".to_string())?
+        .max(0) as u64;
+    let composition_revision = dict_i64(dict, "composition_revision")
+        .ok_or_else(|| "site_revision missing 'composition_revision'".to_string())?
+        .max(0) as u64;
+    let schema_version = dict_i64(dict, "schema_version")
+        .unwrap_or(i64::from(V07_SITE_CONTRACT_SCHEMA_VERSION))
+        .clamp(0, i64::from(u16::MAX)) as u16;
+    let rev = SiteRevision {
+        seed,
+        terrain_revision,
+        composition_revision,
+        schema_version,
+    };
+    rev.validate().map_err(|e| e.to_string())?;
+    Ok(rev)
+}
+
+fn parse_migration_policy_str(raw: &str) -> TerrainMigrationPolicy {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "explicit_migrate" | "explicit_migrate_to_v7" | "migrate" | "migrate_to_v7" => {
+            TerrainMigrationPolicy::ExplicitMigrateToV7
+        }
+        "require_exact" | "require_exact_revision" | "exact" | "strict" => {
+            TerrainMigrationPolicy::RequireExactRevision
+        }
+        _ => TerrainMigrationPolicy::PreserveLegacyRevision,
+    }
+}
+
+fn parse_saved_world_dict(dict: &VarDictionary) -> Result<SavedWorldTerrainState, String> {
+    let json_val = dict_to_json_value(dict);
+    if let Ok(parsed) = serde_json::from_value::<SavedWorldTerrainState>(json_val) {
+        parsed.validate().map_err(|e| e.to_string())?;
+        return Ok(parsed);
+    }
+
+    let saved_generator_version = dict_i64(dict, "saved_generator_version")
+        .or_else(|| dict_i64(dict, "generator_version"))
+        .unwrap_or(6)
+        .clamp(1, i64::from(u32::MAX)) as u32;
+
+    let saved_site_revision = dict
+        .get("saved_site_revision")
+        .or_else(|| dict.get("site_revision"))
+        .and_then(|v| v.try_to::<VarDictionary>().ok())
+        .map(|d| parse_site_revision_dict(&d))
+        .transpose()?;
+
+    let mut plan_digest = [0u8; 32];
+    if let Some(hex) = dict_string(dict, "terrain_plan_digest")
+        .or_else(|| dict_string(dict, "saved_plan_digest_hex"))
+    {
+        let bytes = hex.trim().as_bytes();
+        if bytes.len() == 64 {
+            for i in 0..32 {
+                if let Ok(b) = u8::from_str_radix(&hex[i * 2..i * 2 + 2], 16) {
+                    plan_digest[i] = b;
+                }
+            }
+        }
+    }
+
+    let saved_terrain_revision = if let Some(tr_d) = dict
+        .get("saved_terrain_revision")
+        .and_then(|v| v.try_to::<VarDictionary>().ok())
+    {
+        let gen_v = dict_i64(&tr_d, "generator_version")
+            .unwrap_or(i64::from(saved_generator_version))
+            .clamp(1, i64::from(u32::MAX)) as u32;
+        let sp_v = dict_i64(&tr_d, "site_plan_version")
+            .unwrap_or(1)
+            .clamp(0, i64::from(u32::MAX)) as u32;
+        let edit_r = dict_i64(&tr_d, "terrain_edit_revision").unwrap_or(0).max(0) as u64;
+        let city_r = dict_i64(&tr_d, "city_layout_revision").unwrap_or(1).max(0) as u64;
+        TerrainRevision {
+            generator_version: gen_v,
+            site_plan_version: sp_v,
+            terrain_plan_digest: plan_digest,
+            terrain_edit_revision: edit_r,
+            city_layout_revision: city_r,
+        }
+    } else {
+        let edit_r = dict_i64(dict, "terrain_edit_revision").unwrap_or(0).max(0) as u64;
+        let city_r = dict_i64(dict, "city_layout_revision").unwrap_or(1).max(0) as u64;
+        TerrainRevision {
+            generator_version: saved_generator_version,
+            site_plan_version: 1,
+            terrain_plan_digest: plan_digest,
+            terrain_edit_revision: edit_r,
+            city_layout_revision: city_r,
+        }
+    };
+
+    let mut preserved_edits: Vec<TerrainEditOp> = Vec::new();
+    if let Some(ev) = dict.get("preserved_edits") {
+        for ed in parse_dict_list(&ev) {
+            if let Ok(op) = parse_terrain_edit_dict(&ed) {
+                preserved_edits.push(op);
+            }
+        }
+    }
+
+    let mut entity_anchors: Vec<SavedEntityAnchor> = Vec::new();
+    if let Some(arr_v) = dict.get("entity_anchors") {
+        for ad in parse_dict_list(&arr_v) {
+            let entity_id = dict_string(&ad, "entity_id")
+                .or_else(|| dict_string(&ad, "id"))
+                .unwrap_or_else(|| format!("entity_{}", entity_anchors.len()));
+            let role = dict_string(&ad, "role").unwrap_or_else(|| "npc".to_string());
+            let pos = ad
+                .get("position_xyz")
+                .or_else(|| ad.get("position"))
+                .and_then(|v| variant_to_f64_3(&v))
+                .unwrap_or([0.0, 0.0, 0.0]);
+            let required_clearance_m = dict_f64(&ad, "required_clearance_m")
+                .or_else(|| dict_f64(&ad, "clearance_m"))
+                .filter(|v| v.is_finite() && *v >= 0.0)
+                .unwrap_or(2.0);
+            let max_relocation_radius_m = dict_f64(&ad, "max_relocation_radius_m")
+                .filter(|v| v.is_finite() && *v >= 0.0)
+                .unwrap_or(24.0);
+            entity_anchors.push(SavedEntityAnchor {
+                entity_id,
+                role,
+                position_xyz: pos,
+                required_clearance_m,
+                max_relocation_radius_m,
+            });
+        }
+    }
+
+    let state = SavedWorldTerrainState {
+        saved_generator_version,
+        saved_terrain_revision,
+        saved_site_revision,
+        preserved_edits,
+        entity_anchors,
+    };
+    state.validate().map_err(|e| e.to_string())?;
+    Ok(state)
+}
+
+fn parse_site_options_dict(options: &VarDictionary) -> Result<SiteOptions, String> {
+    let mut opts = SiteOptions::default();
+
+    if let Some(seed) = dict_i64(options, "seed").or_else(|| dict_i64(options, "seed_override")) {
+        opts.seed_override = Some(seed as u64);
+    }
+    if let Some(ep) = dict_i64(options, "composition_epoch") {
+        opts.composition_epoch = ep.max(0) as u64;
+    }
+    if let Some(exp_v) = options
+        .get("expected_site_revision")
+        .or_else(|| options.get("expectedSiteRevision"))
+    {
+        if let Ok(exp_d) = exp_v.try_to::<VarDictionary>() {
+            opts.expected_site_revision = Some(parse_site_revision_dict(&exp_d)?);
+        }
+    }
+    if let Some(et) = dict_i64(options, "expected_terrain_revision") {
+        if et > 0 {
+            opts.expected_terrain_revision = Some(et as u64);
+        }
+    }
+    if let Some(ec) = dict_i64(options, "expected_composition_revision") {
+        if ec > 0 {
+            opts.expected_composition_revision = Some(ec as u64);
+        }
+    }
+    if let Some(sw_v) = options
+        .get("saved_world")
+        .or_else(|| options.get("savedWorld"))
+    {
+        if let Ok(sw_d) = sw_v.try_to::<VarDictionary>() {
+            opts.saved_world = Some(parse_saved_world_dict(&sw_d)?);
+        }
+    }
+    if let Some(mp) = dict_string(options, "migration_policy")
+        .or_else(|| dict_string(options, "migrationPolicy"))
+    {
+        opts.migration_policy = parse_migration_policy_str(&mp);
+    }
+    if let Some(step_m) = dict_f64(options, "grading_sample_step_m") {
+        if !step_m.is_finite() || step_m <= 0.0 {
+            return Err("grading_sample_step_m must be finite and > 0".to_string());
+        }
+        opts.grading_sample_step_q =
+            Some(meters_to_q(step_m).map_err(|e| format!("invalid grading_sample_step_m: {e}"))?);
+    }
+    if let Some(expand) = dict_bool(options, "expand_h3_neighborhood") {
+        opts.expand_h3_neighborhood = expand;
+    }
+    if let Some(strict_seats) = dict_bool(options, "strict_all_building_seats") {
+        opts.strict_all_building_seats = strict_seats;
+    }
+    if let Some(max_seats) = dict_i64(options, "max_building_seats") {
+        if max_seats >= 0 {
+            opts.max_building_seats = Some(max_seats as usize);
+        }
+    }
+    if let Some(sluice) = dict_f64(options, "sluice_open_fraction")
+        .or_else(|| dict_f64(options, "sluice_open_fraction_override"))
+    {
+        if !sluice.is_finite() || !(0.0..=1.0).contains(&sluice) {
+            return Err("sluice_open_fraction must be finite and in [0.0, 1.0]".to_string());
+        }
+        opts.sluice_open_fraction_override = Some(sluice as f32);
+    }
+    if let Some(vc_v) = options.get("view_constraints") {
+        let jval = variant_to_json_value(&vc_v);
+        if let Ok(vcs) = serde_json::from_value::<Vec<ViewConstraint>>(jval) {
+            opts.view_constraints = vcs;
+        }
+    }
+
+    opts.validate().map_err(|e| e.to_string())?;
+    Ok(opts)
+}
+
+fn parse_surface_tile_options_v7(
+    options: &VarDictionary,
+    fallback_focus_xyz: Option<[f64; 3]>,
+) -> SurfaceTileOptionsV7 {
+    let mut opts = SurfaceTileOptionsV7::default();
+
+    if let Some(lod) = dict_i64(options, "lod") {
+        opts.lod = Some(lod.clamp(0, 3) as u8);
+    }
+    if options.contains_key("neighbor_lods") {
+        let default_lod = opts.lod.unwrap_or(1);
+        opts.neighbor_lods = parse_neighbor_lods_dict(options, default_lod);
+    } else {
+        opts.neighbor_lods = NeighborLods::default();
+    }
+
+    if let Some(exp_v) = options
+        .get("expected_site_revision")
+        .or_else(|| options.get("expectedSiteRevision"))
+    {
+        if let Ok(exp_d) = exp_v.try_to::<VarDictionary>() {
+            if let Ok(rev) = parse_site_revision_dict(&exp_d) {
+                opts.expected_site_revision = Some(rev);
+            }
+        }
+    }
+
+    if let Some(refine) = dict_bool(options, "refine") {
+        opts.refine = refine;
+    }
+    if let Some(budget) = dict_i64(options, "budget_tris") {
+        opts.budget_tris = budget.max(0) as usize;
+    }
+    if let Some(tier) = dict_string(options, "quality_tier") {
+        opts.quality_tier = normalize_quality_tier(&tier).to_string();
+    }
+    opts.focus_pos = options
+        .get("focus_pos")
+        .or_else(|| options.get("camera_pos"))
+        .and_then(|v| variant_to_f64_3(&v))
+        .filter(|p| p.iter().all(|c| c.is_finite()))
+        .or(fallback_focus_xyz);
+
+    opts.camera_forward = options
+        .get("camera_forward")
+        .and_then(|v| variant_to_f64_3(&v))
+        .filter(|p| p.iter().all(|c| c.is_finite()))
+        .map(|p| [p[0] as f32, p[1] as f32, p[2] as f32]);
+
+    if let Some(fov) = dict_f64(options, "fov_y_deg") {
+        if fov.is_finite() && (20.0..=120.0).contains(&fov) {
+            opts.fov_y_deg = fov as f32;
+        }
+    }
+    if let Some(vh) = dict_f64(options, "viewport_height_px") {
+        if vh.is_finite() && vh >= 240.0 {
+            opts.viewport_height_px = vh as f32;
+        }
+    } else if let Some(vs_v) = options.get("viewport_size") {
+        if let Ok(v2i) = vs_v.try_to::<Vector2i>() {
+            if v2i.y >= 240 {
+                opts.viewport_height_px = v2i.y as f32;
+            }
+        } else if let Some(v2) = variant_to_f64_2(&vs_v) {
+            if v2[1].is_finite() && v2[1] >= 240.0 {
+                opts.viewport_height_px = v2[1] as f32;
+            }
+        }
+    }
+
+    if let Some(tv) = dict_f64(options, "target_voxel_size_m") {
+        if tv.is_finite() && tv >= 0.0625 && tv <= 2.0 {
+            opts.target_voxel_size_m = Some(tv as f32);
+        }
+    }
+    if let Some(in_fb) = dict_bool(options, "in_focus_band") {
+        opts.in_focus_band = in_fb;
+    }
+    if let Some(pt) = dict_i64(options, "projected_total_tris") {
+        opts.projected_total_tris = pt.max(0) as usize;
+    }
+    if let Some(ot) = dict_i64(options, "old_tile_tris") {
+        opts.old_tile_tris = ot.max(0) as usize;
+    }
+    opts
+}
+
+fn parse_surface_layer_str(raw: &str) -> SurfaceLayer {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "natural" | "s0" => SurfaceLayer::Natural,
+        "engineered" | "s1" => SurfaceLayer::Engineered,
+        "visual" | "s2" => SurfaceLayer::Visual,
+        _ => SurfaceLayer::Bearing,
+    }
+}
+
+fn parse_bearing_probe_dict(dict: &VarDictionary, probe_id: &str) -> Result<BearingProbe, SiteError> {
+    let pos_from_vec = dict
+        .get("position")
+        .or_else(|| dict.get("pos"))
+        .and_then(|v| variant_to_f64_3(&v));
+    let x_m = dict_f64(dict, "x")
+        .or_else(|| dict_f64(dict, "x_m"))
+        .or_else(|| pos_from_vec.map(|p| p[0]))
+        .ok_or_else(|| SiteError::NonFiniteValue {
+            field: format!("{probe_id}.x"),
+        })?;
+    let z_m = dict_f64(dict, "z")
+        .or_else(|| dict_f64(dict, "z_m"))
+        .or_else(|| pos_from_vec.map(|p| p[2]))
+        .ok_or_else(|| SiteError::NonFiniteValue {
+            field: format!("{probe_id}.z"),
+        })?;
+    let start_y_m = dict_f64(dict, "start_y")
+        .or_else(|| dict_f64(dict, "start_y_m"))
+        .or_else(|| dict_f64(dict, "y"))
+        .or_else(|| pos_from_vec.map(|p| p[1]))
+        .ok_or_else(|| SiteError::NonFiniteValue {
+            field: format!("{probe_id}.start_y"),
+        })?;
+    let max_drop_m = dict_f64(dict, "max_drop_m")
+        .or_else(|| dict_f64(dict, "max_drop"))
+        .unwrap_or(64.0);
+    let min_clearance_m = dict_f64(dict, "min_clearance_m")
+        .or_else(|| dict_f64(dict, "min_clearance"))
+        .unwrap_or(0.0);
+
+    if !x_m.is_finite()
+        || !z_m.is_finite()
+        || !start_y_m.is_finite()
+        || !max_drop_m.is_finite()
+        || !min_clearance_m.is_finite()
+    {
+        return Err(SiteError::NonFiniteValue {
+            field: format!("{probe_id}.coords"),
+        });
+    }
+
+    let layer = dict_string(dict, "layer")
+        .map(|s| parse_surface_layer_str(&s))
+        .unwrap_or(SurfaceLayer::Bearing);
+    let exclude_owner_id = dict_i64(dict, "exclude_owner_id").unwrap_or(0).max(0) as u64;
+    let expected_revision = dict_i64(dict, "expected_revision")
+        .or_else(|| dict_i64(dict, "combined_revision"))
+        .unwrap_or(0)
+        .max(0) as u64;
+
+    let x_q = meters_to_q(x_m).map_err(|_| SiteError::NonFiniteValue {
+        field: format!("{probe_id}.x"),
+    })?;
+    let z_q = meters_to_q(z_m).map_err(|_| SiteError::NonFiniteValue {
+        field: format!("{probe_id}.z"),
+    })?;
+    let start_y_q = meters_to_q(start_y_m).map_err(|_| SiteError::NonFiniteValue {
+        field: format!("{probe_id}.start_y"),
+    })?;
+    let max_drop_q = meters_to_q(max_drop_m).map_err(|_| SiteError::NonFiniteValue {
+        field: format!("{probe_id}.max_drop_m"),
+    })?;
+    let min_clearance_q = meters_to_q(min_clearance_m).map_err(|_| SiteError::NonFiniteValue {
+        field: format!("{probe_id}.min_clearance_m"),
+    })?;
+
+    Ok(BearingProbe {
+        x_q,
+        z_q,
+        start_y_q,
+        max_drop_q,
+        min_clearance_q,
+        layer,
+        exclude_owner_id,
+        expected_revision,
+    })
+}
+
+fn bearing_source_label(src: BearingSourceKind) -> &'static str {
+    match src {
+        BearingSourceKind::NaturalColumn => "natural_column",
+        BearingSourceKind::EngineeredColumn => "engineered_column",
+        BearingSourceKind::MasonryPlinth => "masonry_plinth",
+        BearingSourceKind::ArcadeDeck => "arcade_deck",
+        BearingSourceKind::BridgeStructure => "bridge_structure",
+        BearingSourceKind::StructuralDeck => "structural_deck",
+        BearingSourceKind::MacroFallback => "macro_fallback",
+    }
+}
+
+fn surface_layer_label(layer: SurfaceLayer) -> &'static str {
+    match layer {
+        SurfaceLayer::Natural => "natural",
+        SurfaceLayer::Engineered => "engineered",
+        SurfaceLayer::Bearing => "bearing",
+        SurfaceLayer::Visual => "visual",
+    }
+}
+
+fn surface_class_label(sc: SurfaceClass) -> &'static str {
+    match sc {
+        SurfaceClass::Bedrock => "bedrock",
+        SurfaceClass::Limestone => "limestone",
+        SurfaceClass::Basalt => "basalt",
+        SurfaceClass::Granite => "granite",
+        SurfaceClass::Sandstone => "sandstone",
+        SurfaceClass::Shale => "shale",
+        SurfaceClass::Scree => "scree",
+        SurfaceClass::Soil => "soil",
+        SurfaceClass::MeadowGrass => "meadow_grass",
+        SurfaceClass::ForestDuff => "forest_duff",
+        SurfaceClass::MossRock => "moss_rock",
+        SurfaceClass::WetRock => "wet_rock",
+        SurfaceClass::Sand => "sand",
+        SurfaceClass::AlluvialSilt => "alluvial_silt",
+        SurfaceClass::Snow => "snow",
+        SurfaceClass::Ice => "ice",
+        SurfaceClass::CobblePaving => "cobble_paving",
+        SurfaceClass::AshlarMasonry => "ashlar_masonry",
+        SurfaceClass::RetainingMasonry => "retaining_masonry",
+        SurfaceClass::BridgeMasonry => "bridge_masonry",
+        SurfaceClass::PlinthMasonry => "plinth_masonry",
+        SurfaceClass::TimberDeck => "timber_deck",
+        SurfaceClass::WaterChannelStone => "water_channel_stone",
+        SurfaceClass::WaterSurface => "water_surface",
+        SurfaceClass::Unknown => "unknown",
+    }
+}
+
+fn bearing_result_v7_to_dict(
+    idx: usize,
+    probe_id: &str,
+    res: &BearingQueryResultV7,
+) -> VarDictionary {
+    let mut d = VarDictionary::new();
+    d.set("probe_index", idx as i64);
+    d.set("probe_id", &GString::from(probe_id));
+    d.set("ok", res.found && res.error.is_none());
+    d.set("found", res.found);
+    d.set("authoritative_verified", res.authoritative_verified);
+
+    if let Some(hit) = res.hit {
+        let is_macro = hit.hit_source == BearingSourceKind::MacroFallback;
+        let clear_m = if hit.clearance_above_q == Q::MAX {
+            1_000_000.0_f64
+        } else {
+            sanitize_f64(q_to_meters(hit.clearance_above_q))
+        };
+        let src_label = bearing_source_label(hit.hit_source);
+        d.set("is_macro_fallback", is_macro);
+        d.set("bearing_source", src_label);
+        d.set("hit_source", src_label);
+        d.set("y_m", sanitize_f64(q_to_meters(hit.y_q)));
+        d.set("y_q", hit.y_q.0);
+        d.set(
+            "normal",
+            Vector3::new(
+                sanitize_f32(hit.normal[0]),
+                sanitize_f32(hit.normal[1]),
+                sanitize_f32(hit.normal[2]),
+            ),
+        );
+        d.set("material", surface_class_label(hit.material));
+        d.set("material_code", i64::from(hit.material.as_u8()));
+        d.set("layer", surface_layer_label(hit.layer));
+        d.set("owner_id", hit.owner_id as i64);
+        d.set("span_index", i32::from(hit.span_index));
+        d.set(
+            "solid_thickness_m",
+            sanitize_f64(q_to_meters(hit.solid_thickness_q)),
+        );
+        d.set("clearance_above_m", clear_m);
+        d.set("revision", hit.revision as i64);
+    } else {
+        d.set("is_macro_fallback", false);
+        d.set("bearing_source", "none");
+        d.set("hit_source", "none");
+        d.set("y_m", 0.0_f64);
+        d.set("y_q", 0_i64);
+        d.set("normal", Vector3::UP);
+        d.set("material", "unknown");
+        d.set("material_code", 0_i64);
+        d.set("layer", "bearing");
+        d.set("owner_id", 0_i64);
+        d.set("span_index", -1_i32);
+        d.set("solid_thickness_m", 0.0_f64);
+        d.set("clearance_above_m", 0.0_f64);
+        d.set("revision", 0_i64);
+    }
+
+    if let Some(ref err) = res.error {
+        d.set("error_code", site_error_code(err));
+        d.set("error", &GString::from(err.to_string().as_str()));
+    } else {
+        d.set("error_code", "");
+        d.set("error", "");
+    }
+    d
+}
+
+fn water_domain_to_dict(wd: &WaterDomain) -> VarDictionary {
+    let mut d = VarDictionary::new();
+    let bounds = wd.bounds.to_meters();
+    let wet_bytes: Vec<u8> = wd.connected_wet_mask.iter().map(|&b| u8::from(b)).collect();
+    let blocked_bytes: Vec<u8> = wd
+        .cell_states
+        .iter()
+        .map(|s| u8::from(*s == WaterDomainCellState::StructureBlocked))
+        .collect();
+    let protected_bytes: Vec<u8> = wd
+        .cell_states
+        .iter()
+        .map(|s| u8::from(*s == WaterDomainCellState::ProtectedFluid))
+        .collect();
+    let state_bytes: Vec<u8> = wd.cell_states.iter().map(|s| s.as_u8()).collect();
+
+    d.set("domain_id", &GString::from(wd.domain_id.as_str()));
+    d.set("schema_version", i64::from(wd.schema_version));
+    d.set("site_revision", wd.site_revision as i64);
+    d.set("sample_layer", surface_layer_label(wd.sample_layer));
+    d.set("bounds_xz", &f64_slice_to_var_array(&bounds));
+    d.set("cell_size_m", sanitize_f64(wd.cell_size_m));
+    d.set("width", i64::from(wd.width));
+    d.set("height", i64::from(wd.height));
+    d.set("water_datum_y_m", sanitize_f64(wd.water_datum_y_m));
+    d.set("min_water_depth_m", 0.02_f64);
+    d.set("wetness_band_width_m", sanitize_f64(f64::from(wd.wetness_band_width_m)));
+    d.set("wetness_rise_m", sanitize_f64(f64::from(wd.wetness_rise_m)));
+    d.set("shore_foam_width_m", sanitize_f64(f64::from(wd.shore_foam_width_m)));
+    d.set(
+        "near_shore_refinement_band_m",
+        sanitize_f64(f64::from(wd.near_shore_refinement_band_m)),
+    );
+    d.set(
+        "max_absorption_depth_m",
+        sanitize_f64(f64::from(wd.max_absorption_depth_m)),
+    );
+    d.set(
+        "domain_digest",
+        &GString::from(wd.canonical_digest_hex().as_str()),
+    );
+    d.set(
+        "seabed_y_m",
+        &PackedFloat32Array::from(sanitize_f32_slice(&wd.seabed_y_m).as_slice()),
+    );
+    d.set(
+        "water_depth_m",
+        &PackedFloat32Array::from(sanitize_f32_slice(&wd.water_depth_m).as_slice()),
+    );
+    d.set(
+        "signed_shore_distance_m",
+        &PackedFloat32Array::from(sanitize_f32_slice(&wd.signed_shore_distance_m).as_slice()),
+    );
+    d.set(
+        "wetness_01",
+        &PackedFloat32Array::from(sanitize_f32_slice(&wd.wetness_01).as_slice()),
+    );
+    d.set(
+        "shore_foam_01",
+        &PackedFloat32Array::from(sanitize_f32_slice(&wd.shore_foam_01).as_slice()),
+    );
+    d.set(
+        "pier_foam_01",
+        &PackedFloat32Array::from(sanitize_f32_slice(&wd.pier_foam_01).as_slice()),
+    );
+    d.set(
+        "velocity_x_mps",
+        &PackedFloat32Array::from(sanitize_f32_slice(&wd.velocity_x_mps).as_slice()),
+    );
+    d.set(
+        "velocity_z_mps",
+        &PackedFloat32Array::from(sanitize_f32_slice(&wd.velocity_z_mps).as_slice()),
+    );
+    d.set(
+        "connected_wet_mask",
+        &PackedByteArray::from(wet_bytes.as_slice()),
+    );
+    d.set(
+        "blocked_mask",
+        &PackedByteArray::from(blocked_bytes.as_slice()),
+    );
+    d.set(
+        "protected_mask",
+        &PackedByteArray::from(protected_bytes.as_slice()),
+    );
+    d.set("cell_states", &PackedByteArray::from(state_bytes.as_slice()));
+    d.set("all_structures_grounded", wd.all_structures_grounded);
+    d.set("contour_segment_count", wd.contour_segments.len() as i64);
+    if let Ok(val) = serde_json::to_value(&wd.structure_contacts) {
+        d.set("structure_contacts", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&wd.stats) {
+        d.set("stats", &json_value_to_variant(&val));
+    }
+    d
+}
+
+fn surface_tile_packet_v7_to_dict(
+    pkt: &SurfaceTilePacketV7,
+    opts: &SurfaceTileOptionsV7,
+) -> VarDictionary {
+    let mut d = mesh_packet_to_dict(
+        &pkt.packet,
+        pkt.tile_x,
+        pkt.tile_z,
+        sanitize_f64(pkt.build_ms),
+    );
+    attach_v6_refinement_metadata(
+        &mut d,
+        &opts.quality_tier,
+        opts.budget_tris as i32,
+        pkt.refined,
+        pkt.fallback_used,
+        &pkt.fallback_reason,
+        pkt.collider_parity_ok,
+        &pkt.refinement_report,
+    );
+    // Upgrade schema_version (5 -> 6 -> 7) & attach unified v0.7 revision, layer, ground cover, and ridge data.
+    d.set("schema_version", i64::from(V07_SITE_GENERATOR_VERSION));
+    d.set(
+        "site_contract_schema_version",
+        i64::from(pkt.site_revision.schema_version),
+    );
+    d.set("generator_version", i64::from(V07_SITE_GENERATOR_VERSION));
+    d.set("site_revision", &site_revision_to_dict(pkt.site_revision));
+    d.set("site_revision_v7", &site_revision_to_dict(pkt.site_revision));
+    d.set(
+        "combined_revision",
+        pkt.site_revision.combined_revision_u64() as i64,
+    );
+    d.set("surface_layer", surface_layer_label(pkt.surface_layer));
+    d.set(
+        "channels_canonicalized_count",
+        pkt.channels_canonicalized_count as i64,
+    );
+    if let Ok(val) = serde_json::to_value(&pkt.center_priority) {
+        d.set("refinement_priority", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&pkt.center_ground_cover) {
+        d.set("ground_cover_center", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&pkt.center_ridge_sample) {
+        d.set("ridge_sample_center", &json_value_to_variant(&val));
+    }
+    let mut stitch_arr = VarArray::new();
+    let edge_names = ["west", "east", "north", "south"];
+    for (idx, sr) in pkt.stitch_reports.iter().enumerate() {
+        let mut sd = VarDictionary::new();
+        sd.set("edge", edge_names[idx]);
+        sd.set("t_junction_splits", sr.t_junction_splits as i64);
+        sd.set(
+            "neighbor_border_vertices",
+            sr.neighbor_border_vertices as i64,
+        );
+        sd.set("split_triangles", sr.lod_report.split_triangles as i64);
+        sd.set("clamped_vertices", sr.lod_report.clamped_vertices as i64);
+        sd.set("skirt_quads", sr.lod_report.skirt_quads as i64);
+        sd.set("closure_triangles", sr.lod_report.closure_triangles as i64);
+        sd.set(
+            "removed_degenerate_triangles",
+            sr.lod_report.removed_degenerate_triangles as i64,
+        );
+        stitch_arr.push(&sd.to_variant());
+    }
+    d.set("stitch_reports", &stitch_arr);
+    d
+}
+
+fn site_solution_v7_to_dict(
+    spec: &CompositionSpec,
+    sol: &SiteSolutionV7,
+    build_ms: f64,
+) -> VarDictionary {
+    let mut d = VarDictionary::new();
+    d.set("ok", true);
+    d.set("error", "");
+    d.set("error_code", "");
+    d.set("schema_version", i64::from(sol.schema_version));
+    d.set("generator_version", i64::from(sol.generator_version));
+    d.set("region_id", &GString::from(sol.region_id.as_str()));
+    d.set("seed", sol.revision.seed as i64);
+    d.set("site_revision", &site_revision_to_dict(sol.revision));
+    d.set("site_revision_v7", &site_revision_to_dict(sol.revision));
+    d.set("combined_revision", sol.combined_revision_u64() as i64);
+    d.set("digest", &GString::from(sol.digest_hex.as_str()));
+    d.set("digest_hex", &GString::from(sol.digest_hex.as_str()));
+    d.set("packet_hash", &GString::from(sol.digest_hex.as_str()));
+    d.set(
+        "corridor_bounds_xz",
+        &f64_slice_to_var_array(&spec.corridor_bounds_xz),
+    );
+    d.set("build_ms", sanitize_f64(build_ms));
+
+    // Grading plan summary (WP-070-I)
+    let mut grading_d = VarDictionary::new();
+    grading_d.set(
+        "bounds_xz",
+        &f64_slice_to_var_array(&sol.grading_plan.bounds.to_meters()),
+    );
+    grading_d.set(
+        "sample_step_m",
+        sanitize_f64(sol.grading_plan.config.sample_step_q.to_meters()),
+    );
+    grading_d.set("node_count", sol.grading_plan.nodes.len() as i64);
+    grading_d.set("road_count", sol.grading_plan.roads.len() as i64);
+    grading_d.set("parcel_count", sol.grading_plan.parcels.len() as i64);
+    grading_d.set(
+        "protected_yield_count",
+        sol.grading_plan.diagnostics.protected_yields.len() as i64,
+    );
+    grading_d.set(
+        "digest_hex",
+        &GString::from(digest_to_hex(&sol.grading_plan.canonical_digest()).as_str()),
+    );
+    d.set("grading_summary", &grading_d);
+
+    // Urban blocks & buildings (WP-070-K)
+    let mut blocks_arr = VarArray::new();
+    for blk in &sol.urban_blocks.blocks {
+        let mut bd = VarDictionary::new();
+        bd.set("block_id", &GString::from(blk.block_id.as_str()));
+        bd.set("district_id", &GString::from(blk.district_id.as_str()));
+        bd.set("is_rowhouse_block", blk.is_rowhouse_block);
+        bd.set("side_gap_m", sanitize_f64(blk.side_gap_m));
+        bd.set(
+            "elevation_band_m",
+            &f64_slice_to_var_array(&[
+                sanitize_f64(blk.elevation_band_m[0]),
+                sanitize_f64(blk.elevation_band_m[1]),
+            ]),
+        );
+        bd.set("roof_palette", &GString::from(blk.roof_palette.as_str()));
+        bd.set("wall_palette", &GString::from(blk.wall_palette.as_str()));
+        bd.set("building_count", blk.buildings.len() as i64);
+        bd.set("winning_j", sanitize_f64(blk.winning_score.total_j));
+        blocks_arr.push(&bd.to_variant());
+    }
+    d.set("blocks", &blocks_arr);
+
+    let mut buildings_arr = VarArray::new();
+    for bld in &sol.urban_blocks.buildings {
+        let mut bd = VarDictionary::new();
+        bd.set("placement_id", &GString::from(bld.envelope.placement_id.as_str()));
+        bd.set("block_id", &GString::from(bld.envelope.block_id.as_str()));
+        bd.set("district_id", &GString::from(bld.district_id.as_str()));
+        bd.set("entry_id", &GString::from(bld.envelope.entry_id.as_str()));
+        bd.set("street_edge_id", &GString::from(bld.envelope.street_edge_id.as_str()));
+        bd.set("footprint_xz", &poly_xz_to_var_array(&bld.envelope.footprint_xz));
+        bd.set("floor_y_m", sanitize_f64(bld.envelope.floor_y_m));
+        bd.set("eave_y_m", sanitize_f64(bld.envelope.eave_y_m));
+        bd.set("ridge_y_m", sanitize_f64(bld.envelope.ridge_y_m));
+        bd.set(
+            "entrance_xyz",
+            &f64_slice_to_var_array(&[
+                sanitize_f64(bld.envelope.entrance_xyz[0]),
+                sanitize_f64(bld.envelope.entrance_xyz[1]),
+                sanitize_f64(bld.envelope.entrance_xyz[2]),
+            ]),
+        );
+        bd.set("yaw_deg", sanitize_f64(bld.yaw_deg));
+        bd.set("foundation_depth_m", sanitize_f64(bld.foundation_depth_m));
+        bd.set("roof_palette", &GString::from(bld.roof_palette.as_str()));
+        bd.set("wall_palette", &GString::from(bld.wall_palette.as_str()));
+        buildings_arr.push(&bd.to_variant());
+    }
+    d.set("buildings", &buildings_arr);
+
+    // Streets
+    let mut streets_d = VarDictionary::new();
+    if let Ok(val) = serde_json::to_value(&sol.climbing_streets.nodes) {
+        streets_d.set("nodes", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&sol.climbing_streets.edges) {
+        streets_d.set("edges", &json_value_to_variant(&val));
+    }
+    d.set("streets", &streets_d);
+
+    // Building seats, foundations, shared-wall merges, & bearing graph (WP-070-J)
+    if let Ok(val) = serde_json::to_value(&sol.building_seats) {
+        d.set("building_seats", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&sol.foundation_plans) {
+        d.set("foundations", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&sol.rejected_building_seats) {
+        d.set("rejected_building_seats", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&sol.shared_wall_merges) {
+        d.set("shared_wall_merges", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&sol.bearing_graph_report) {
+        d.set("bearing_graph_report", &json_value_to_variant(&val));
+    }
+    let mut bg_d = VarDictionary::new();
+    bg_d.set("link_count", sol.bearing_graph.links.len() as i64);
+    bg_d.set(
+        "all_sources_authoritative",
+        sol.bearing_graph_report.all_sources_authoritative,
+    );
+    bg_d.set(
+        "digest_hex",
+        &GString::from(digest_to_hex(&sol.bearing_graph_report.digest).as_str()),
+    );
+    d.set("bearing_graph", &bg_d);
+
+    // H3 visibility report (WP-070-K)
+    if let Ok(val) = serde_json::to_value(&sol.visibility_report) {
+        d.set("visibility_report", &json_value_to_variant(&val));
+    }
+
+    // Citadel crown & vaulted arcade support (WP-070-L)
+    if let Ok(val) = serde_json::to_value(&sol.citadel) {
+        d.set("citadel", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&sol.citadel_support_report) {
+        d.set("citadel_support_report", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&sol.arcade_plinth_report) {
+        d.set("arcade_plinth_report", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&sol.arcade_runs) {
+        d.set("arcades", &json_value_to_variant(&val));
+    }
+
+    // Connected water domain (WP-070-R) & v0.6 waterfront
+    d.set("water_domain", &water_domain_to_dict(&sol.water_domain));
+    d.set("waterfront", &solved_waterfront_to_dict(&sol.waterfront_v06));
+
+    // Canopy patches, 5-band habitat communities & spatial exclusions (WP-070-N)
+    if let Ok(val) = serde_json::to_value(&sol.canopy_patches) {
+        d.set("canopy_patches", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&sol.habitat_exclusions) {
+        d.set("habitat_exclusions", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&sol.geological_outcrops) {
+        d.set("geological_outcrops", &json_value_to_variant(&val));
+    }
+    let mut hab_v7_arr = VarArray::new();
+    for hc in &sol.habitat_communities_v07 {
+        let mut hcd = VarDictionary::new();
+        hcd.set("community_id", &GString::from(hc.base.community_id.as_str()));
+        hcd.set("biome", &GString::from(hc.base.biome.as_str()));
+        hcd.set("strata_instance_count", hc.strata_instances.len() as i64);
+        if let Ok(val) = serde_json::to_value(&hc.canopy_patch) {
+            hcd.set("canopy_patch", &json_value_to_variant(&val));
+        }
+        if let Ok(val) = serde_json::to_value(&hc.base.metrics) {
+            hcd.set("metrics", &json_value_to_variant(&val));
+        }
+        hab_v7_arr.push(&hcd.to_variant());
+    }
+    d.set("habitat_communities_v07", &hab_v7_arr);
+
+    // Geological ridge anchors (WP-070-Q), surface channels (WP-070-H), refinement profile (WP-070-O)
+    if let Ok(val) = serde_json::to_value(&sol.ridge_anchors) {
+        d.set("ridge_anchors", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&sol.surface_channel_probes) {
+        d.set("surface_channel_probes", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&sol.refinement_profile) {
+        d.set("refinement_profile", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&sol.horizon_exclusions) {
+        d.set("horizon_exclusions", &json_value_to_variant(&val));
+    }
+    let mut sup_arr = VarArray::new();
+    for tid in &sol.superseded_legacy_terraces {
+        sup_arr.push(&GString::from(tid.as_str()).to_variant());
+    }
+    d.set("superseded_legacy_terraces", &sup_arr);
+
+    // Save-compatibility & terrain-revision migration report
+    if let Ok(val) = serde_json::to_value(&sol.migration_report) {
+        d.set("migration", &json_value_to_variant(&val));
+    }
+    if let Ok(val) = serde_json::to_value(&sol.summary) {
+        d.set("summary", &json_value_to_variant(&val));
+    }
+    d
 }

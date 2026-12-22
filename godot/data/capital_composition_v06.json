@@ -1501,7 +1501,7 @@
     {
       "id": "citadel_acropolis_crown",
       "style": "aldermere_nest_hybrid",
-      "crownHeightTargetM": 248.0,
+      "crownHeightTargetM": 256.0,
       "stonePalette": "aldermere_warm_limestone",
       "spirePalette": "aldermere_slate_blue_spires",
       "roofSeaPalette": "terracotta_warm_sea",
@@ -1536,7 +1536,7 @@
           "id": "wing_council_west_hall",
           "role": "council_wing",
           "positionXYZ": [264.0, 136.0, -1134.0],
-          "sizeM": [46.0, 34.0, 30.0],
+          "sizeM": [40.0, 36.0, 32.0],
           "rotationDeg": 0.0,
           "roofPalette": "aldermere_slate_blue_spires",
           "assetId": "mc16_colonnaded_domed_civic_hall"
@@ -1544,19 +1544,37 @@
         {
           "id": "wing_council_east_annex",
           "role": "council_wing",
-          "positionXYZ": [424.0, 138.0, -1134.0],
-          "sizeM": [44.0, 36.0, 32.0],
+          "positionXYZ": [424.0, 136.0, -1134.0],
+          "sizeM": [40.0, 36.0, 32.0],
           "rotationDeg": 0.0,
           "roofPalette": "aldermere_slate_blue_spires",
           "assetId": "mc16_colonnaded_domed_civic_hall"
         },
         {
+          "id": "wing_council_north_chancery",
+          "role": "council_wing",
+          "positionXYZ": [344.0, 136.0, -1188.0],
+          "sizeM": [80.0, 36.0, 32.0],
+          "rotationDeg": 0.0,
+          "roofPalette": "aldermere_slate_blue_spires",
+          "assetId": "mc16_colonnaded_domed_civic_hall"
+        },
+        {
+          "id": "wing_l18_observatory_cloister",
+          "role": "cloister_wing",
+          "positionXYZ": [172.0, 136.0, -1182.0],
+          "sizeM": [32.64, 19.38, 16.0],
+          "rotationDeg": 0.0,
+          "roofPalette": "terracotta_warm_sea",
+          "assetId": "c3_ms_bld_griffin_chancery_manor"
+        },
+        {
           "id": "wing_keep_curtain_gallery",
           "role": "bastion_curtain",
-          "positionXYZ": [484.0, 146.0, -1168.0],
-          "sizeM": [48.0, 32.0, 34.0],
-          "rotationDeg": -12.0,
-          "roofPalette": "terracotta_warm_sea",
+          "positionXYZ": [484.0, 152.0, -1172.0],
+          "sizeM": [48.0, 32.0, 40.0],
+          "rotationDeg": 0.0,
+          "roofPalette": "aldermere_slate_blue_spires",
           "assetId": "mc18_eastern_cliffside_keep_citadel"
         }
       ],
@@ -1564,38 +1582,56 @@
         {
           "id": "twr_acropolis_high_crown_spire",
           "role": "crown_spire",
-          "positionXYZ": [344.0, 172.0, -1156.0],
-          "baseRadiusM": 12.0,
-          "heightM": 76.0,
+          "positionXYZ": [344.0, 226.0, -1136.0],
+          "baseRadiusM": 6.0,
+          "heightM": 33.0,
+          "spirePalette": "aldermere_slate_blue_spires",
+          "assetId": "mc17_twin_belfry_observatory_spire"
+        },
+        {
+          "id": "twr_council_east_campanile",
+          "role": "secondary_belfry",
+          "positionXYZ": [424.0, 182.0, -1134.0],
+          "baseRadiusM": 8.0,
+          "heightM": 44.0,
           "spirePalette": "aldermere_slate_blue_spires",
           "assetId": "mc17_twin_belfry_observatory_spire"
         },
         {
           "id": "twr_l18_west_belfry_companion",
           "role": "secondary_belfry",
-          "positionXYZ": [152.0, 136.0, -1132.0],
-          "baseRadiusM": 9.5,
-          "heightM": 64.0,
+          "positionXYZ": [148.0, 146.0, -1148.0],
+          "baseRadiusM": 8.0,
+          "heightM": 44.0,
           "spirePalette": "aldermere_slate_blue_spires",
           "assetId": "mc17_twin_belfry_observatory_spire"
         },
         {
           "id": "twr_l18_east_observatory_turret",
-          "role": "corner_turret",
-          "positionXYZ": [238.0, 136.0, -1104.0],
-          "baseRadiusM": 8.5,
-          "heightM": 56.0,
+          "role": "watch_tower",
+          "positionXYZ": [236.0, 155.845, -1116.0],
+          "baseRadiusM": 4.1975,
+          "heightM": 11.845,
           "spirePalette": "aldermere_slate_blue_spires",
           "assetId": "c9_blp_renewed_stone_watchtower"
         },
         {
           "id": "twr_l20_ridge_keep_spire",
           "role": "bastion_spire",
-          "positionXYZ": [544.0, 184.0, -1184.0],
-          "baseRadiusM": 11.0,
-          "heightM": 60.0,
+          "positionXYZ": [544.0, 194.0, -1184.0],
+          "baseRadiusM": 8.0,
+          "heightM": 44.0,
           "spirePalette": "aldermere_slate_blue_spires",
           "assetId": "mc17_twin_belfry_observatory_spire"
+        },
+        {
+          "id": "twr_forecourt_bell_watch",
+          "role": "watch_tower",
+          "positionXYZ": [272.0, 155.845, -1096.0],
+          "baseRadiusM": 4.1975,
+          "heightM": 11.845,
+          "spirePalette": "aldermere_slate_blue_spires",
+          "assetId": "c9_blp_renewed_stone_watchtower"
         }
       ],
       "grandStairs": [
@@ -1610,25 +1646,50 @@
           "id": "stair_l18_spires_terrace",
           "fromXYZ": [224.0, 122.0, -1072.0],
           "toXYZ": [196.0, 136.0, -1118.0],
-          "widthM": 10.0,
+          "widthM": 14.0,
+          "assetId": "mc09_grand_processional_stair_spine"
+        },
+        {
+          "id": "stair_l17_to_l20_keep_ascent",
+          "fromXYZ": [416.0, 136.0, -1134.0],
+          "toXYZ": [508.0, 152.0, -1174.0],
+          "widthM": 14.0,
           "assetId": "mc09_grand_processional_stair_spine"
         }
       ],
       "colonnades": [
         {
           "id": "col_acropolis_south_loggia",
-          "polylineXZ": [[156.0, -1086.0], [290.0, -1086.0], [444.0, -1086.0]],
+          "polylineXZ": [[226.0, -1086.0], [316.0, -1086.0], [404.0, -1086.0]],
           "floorYM": 136.0,
-          "heightM": 16.0,
+          "heightM": 12.0,
+          "baySpacingM": 8.0,
+          "tierCount": 2,
+          "assetId": "mc15_acropolis_colonnade_plaza"
+        },
+        {
+          "id": "col_l18_cloister_gallery",
+          "polylineXZ": [[218.0, -1146.0], [242.0, -1146.0], [266.0, -1146.0]],
+          "floorYM": 136.0,
+          "heightM": 12.0,
           "baySpacingM": 8.0,
           "tierCount": 2,
           "assetId": "mc15_acropolis_colonnade_plaza"
         },
         {
           "id": "col_acropolis_l17_to_l20_gallery",
-          "polylineXZ": [[388.0, -1134.0], [462.0, -1154.0], [516.0, -1172.0]],
-          "floorYM": 140.0,
-          "heightM": 18.0,
+          "polylineXZ": [[398.0, -1140.0], [449.0, -1156.0], [500.0, -1172.0]],
+          "floorYM": 136.0,
+          "heightM": 12.0,
+          "baySpacingM": 8.0,
+          "tierCount": 2,
+          "assetId": "mc15_acropolis_colonnade_plaza"
+        },
+        {
+          "id": "col_upper_crown_belvedere",
+          "polylineXZ": [[312.0, -1188.0], [344.0, -1188.0], [376.0, -1188.0]],
+          "floorYM": 172.0,
+          "heightM": 12.0,
           "baySpacingM": 8.0,
           "tierCount": 2,
           "assetId": "mc15_acropolis_colonnade_plaza"
@@ -2034,7 +2095,7 @@
     },
     {
       "id": "vc_h2_south_bluff_harbor_vista",
-      "cameraXYZ": [-321.0, 35.62, -452.0],
+      "cameraXYZ": [-321.0, 35.74, -452.0],
       "lookAtXYZ": [-92.0, 6.0, -168.0],
       "fovDeg": 72.0,
       "targetLandmarkIds": ["L01", "L04", "L05"],

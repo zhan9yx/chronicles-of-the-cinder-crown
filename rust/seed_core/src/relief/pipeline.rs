@@ -33,47 +33,83 @@ pub use citadel::{
     CANONICAL_H3_LOOK_AT_XYZ, CITADEL_MIN_CROWN_VISIBILITY_01, CITADEL_MIN_VISIBLE_TIERS,
     CITADEL_TARGET_FRAME_MAX_01, CITADEL_TARGET_FRAME_MIN_01, CapitalCitadelPlanV06,
     CitadelBastionSpec, CitadelFrustumAudit, CitadelPitchedRoofSpec,
-    CitadelProtectedLandmarkExclusion, CitadelStructureRole, CitadelTierBandSpec,
-    CitadelTransitionBuildingSpec, EMBEDDED_CAPITAL_CITADEL_V06_JSON, ExternalOccluderAabb,
-    SolvedCitadelCluster, SolvedCitadelStructure, SolvedCitadelTier, V06_CITADEL_GENERATOR_VERSION,
+    CitadelProtectedLandmarkExclusion, CitadelStructure, CitadelStructureRole,
+    CitadelSupportTier, CitadelTierBandSpec, CitadelTransitionBuildingSpec,
+    EMBEDDED_CAPITAL_CITADEL_V06_JSON, ExternalOccluderAabb, SolvedCitadelCluster,
+    SolvedCitadelStructure, SolvedCitadelTier, SupportReport, V06_CITADEL_GENERATOR_VERSION,
     V06_CITADEL_SCHEMA_VERSION, solve_citadel_from_composition, solve_citadel_plan,
+    validate_citadel_arcade_bindings, validate_structure_support,
 };
 
+use super::columns::site_grading::{
+    GradingConfig, GradingPlan, ParcelConstraint, ParcelEdgeStyle, ProtectedConflictPolicy,
+    RoadPointQ, RoadSection, RoadTransitionProfile, solve_engineered_surface_with_config,
+};
 use super::columns::{
-    TerrainEditOp, build_columns_with_context, edit_intrudes_protected, parse_relief_site_plan_v05,
+    TerrainEditOp, build_columns_from_grading_plan, build_columns_with_context,
+    edit_intrudes_protected, extract_road_sections_from_street_graph, parse_relief_site_plan_v05,
 };
 use super::composition_spec::{CompositionSpec, V06_GENERATOR_VERSION};
 use super::density::{
     ArchFeatureSpec, DensityContext, SeaCaveSpec, build_density_context,
     build_density_context_with_rock_formations,
 };
+use super::foundation::bearing_graph::{
+    BearingGraph, BearingGraphPolicy, BearingGraphReport, SupportNodeSpec, solve_bearing_graph,
+};
 use super::foundation::{
-    MacroFieldSurfaceQuery, PlinthGeometrySpec, solve_all_plinths_with_geometry,
+    BearingLimits, FoundationPlan, MacroFieldSurfaceQuery, PlinthGeometrySpec,
+    SharedWallMergePolicy, SharedWallMergeResult, building_seat_from_envelope,
+    merge_adjacent_shared_wall_terraces, solve_all_plinths_with_geometry, solve_building_seat,
 };
 use super::habitat::habitat_community::{
-    CommunityWorldContext, HabitatAssetMetricsCatalog, HabitatCommunityResult,
-    generate_community_in_world, place_geological_outcrops,
+    CommunityV07Result, CommunityWorldContext, HabitatAssetMetricsCatalog, HabitatCommunityResult,
+    HabitatExclusionMask, RetainingWallFootingMask, WaterBodyMask, generate_community_in_world,
+    generate_community_v07, place_geological_outcrops,
 };
-use super::mesher::{NeighborColumns, mesh_tile, pack_surface_material_channels};
-use super::orography::OrographyField;
+use super::mesher::refined_surface::{
+    BoundaryFeatureKind, DistanceResolutionBand, FeatureEdgeHint,
+    MAX_AUTHORITATIVE_WALKABLE_DEVIATION_M, MIN_HERO_FOCUS_VOXEL_M, RefinementBudget,
+    RefinementPriority, RefinementReport, RefinementView, SurfaceCell, SurfaceTopology,
+    refine_surface_with_report, score_refinement,
+};
+use super::mesher::{
+    NeighborColumns, canonicalize_packet_surface_channels, mesh_tile,
+    pack_surface_material_channels,
+};
 use super::orography::rock_formation::{OutcropBindingSite, RockFormationField};
-use super::parcels::solve_parcels;
+use super::orography::{OrographyField, RidgeSample, sample_ridge_canopy_patch, sample_ridge_system};
+use super::parcels::urban_blocks::urban_visibility::{
+    UrbanVisibilityReport, ViewConstraint, VisibilityResolution, VisibilitySceneContext,
+    build_citadel_visibility_volumes, evaluate_blocks_visibility,
+    optimize_visible_blocks_with_context,
+};
 use super::parcels::urban_blocks::{
     SolvedBuildingEnvelope, UrbanBlocksPlan, UrbanBlocksSolution, solve_urban_blocks,
 };
+use super::parcels::{parcel_solution_to_constraints, solve_parcels};
 use super::retaining::arcade::{
-    ARCADE_MAX_BLANK_WALL_RUN_M, SolvedArcadeRun, arcade_runs_digest, solve_composition_arcades,
+    ARCADE_MAX_BLANK_WALL_RUN_M, ArcadePlinthResolutionReport, SolvedArcadeRun,
+    arcade_runs_digest, resolve_arcade_plinth_bindings, solve_composition_arcades,
 };
 use super::retaining::{RetainingWallDetail, build_retaining_runs_with_details};
-use super::stitch::{TileEdge, stitch_lod_border};
+use super::site_contract::{
+    BearingHit, BearingProbe, BearingSourceKind, BoundsXZ, BuildingSeat, CanopyPatch, GroundCover,
+    PointQ, SiteError, SiteRevision, SiteSample, SiteSurface, SupportKind, SupportLink,
+    SupportMode, SurfaceClass, SurfaceLayer, V07_STRUCTURAL_ROOT_ID, compute_site_contract_digest,
+    query_verified_bearing, stable_owner_id,
+};
+use super::stitch::{RefinedStitchReport, TileEdge, stitch_lod_border, stitch_refined_border};
 use super::streets::waterfront::{
-    CapitalCorridorMacroField, CapitalWaterfrontPlanV06, ShorelineSpec, SolvedWaterfront,
-    solve_capital_waterfront, solve_waterfront,
+    CapitalCorridorMacroField, CapitalWaterfrontPlanV06, HarborBathymetryGrid, ShorelineSpec,
+    SolvedWaterfront, WaterCellKind, WaterDomain, WaterPortalKind,
+    WaterPortalSpec, WaterfrontSpec, build_connected_water_domain, solve_capital_waterfront,
+    solve_waterfront,
 };
 use super::streets::{solve_streets, solve_streets_from_composition, street_graph_digest};
 use super::surface::{
-    make_mesher_material_callback, make_mesher_material_callback_with_rock_formations,
-    sample_surface,
+    PackedSurfaceChannels, encode_ground_cover, encode_surface, make_mesher_material_callback,
+    make_mesher_material_callback_with_rock_formations, sample_surface, validate_packed_channels,
 };
 use super::types::{
     BuildingBindingSpec, ColumnTile, HabitatInstance, HabitatLayer, HabitatZoneSpec,
@@ -81,7 +117,7 @@ use super::types::{
     PlinthSolution, ProtectedGeometry, ProtectedVolume, Q, ReliefError, ReliefMaterialId,
     ReliefSitePlan, RetainingWallRun, Sha256, SolidSpan, SpanFlags, StreetGraph, StreetKind,
     SurfaceHit, SurfaceQuery, TaggedProtectedGeometry, TerrainRevision, ViewCorridorSpec,
-    digest_to_hex, meters_to_q, point_to_segment_distance_2d,
+    digest_to_hex, meters_to_q, point_to_segment_distance_2d, q_to_meters,
 };
 use super::watershed::{MACRO_WATERSHED_SIZE_M, MacroWatershed, solve_macro_watershed};
 
@@ -506,6 +542,7 @@ pub struct ReliefWorldPipeline {
     edit_state: RwLock<EditState>,
     column_cache: RwLock<BTreeMap<(i32, i32, u8), Arc<ColumnTile>>>,
     mesh_cache: RwLock<BTreeMap<MeshCacheKey, Arc<MeshPacket>>>,
+    site_v7: RwLock<Option<Arc<SiteSolutionV7>>>,
 }
 
 // Compile-time proof that ReliefWorldPipeline is safe to share across background worker threads.
@@ -681,6 +718,7 @@ impl ReliefWorldPipeline {
             }),
             column_cache: RwLock::new(BTreeMap::new()),
             mesh_cache: RwLock::new(BTreeMap::new()),
+            site_v7: RwLock::new(None),
         })
     }
 
@@ -865,6 +903,7 @@ impl ReliefWorldPipeline {
             }),
             column_cache: RwLock::new(BTreeMap::new()),
             mesh_cache: RwLock::new(BTreeMap::new()),
+            site_v7: RwLock::new(None),
         })
     }
 
@@ -3676,4 +3715,3511 @@ impl SurfaceQuery for CompositionMacroSurfaceQuery<'_> {
             .iter()
             .any(|pv| pv.contains_point(x, y, z))
     }
+}
+
+// ===========================================================================
+// Master v0.7.0 World Pipeline Assembly (`WP-070-S`)
+// ===========================================================================
+
+/// Generator version stamped on v0.7.0 unified world site solutions.
+pub const V07_SITE_GENERATOR_VERSION: u32 = 7;
+
+/// Domain-separation tag for canonical SHA-256 digests of [`SiteSolutionV7`].
+pub const V07_SITE_PIPELINE_DOMAIN_TAG: &[u8] = b"SEED_SITE_SOLUTION_V07";
+
+/// Schema version for versioned terrain-revision migration deltas.
+pub const V07_TERRAIN_DELTA_SCHEMA_VERSION: u32 = 1;
+
+/// Deterministic 48-bit positive mask so every revision ID fits cleanly in both signed 64-bit
+/// Godot `int` and IEEE-754 `f64` JSON round-trips with zero precision loss.
+const V07_REVISION_MASK_48: u64 = 0x0000_FFFF_FFFF_FFFF;
+
+/// Policy controlling previous-version (`v0.5`/`v0.6`) save terrain revisions on load.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum TerrainMigrationPolicy {
+    /// Default safe policy: preserve loaded `v0.5`/`v0.6` saved terrain revisions verbatim;
+    /// NEVER silently overwrite or regenerate user worlds without explicit opt-in.
+    #[default]
+    PreserveLegacyRevision,
+    /// Explicitly requested upgrade from a legacy `v0.5`/`v0.6` terrain revision to `v0.7`,
+    /// emitting versioned elevation/material deltas and safe player/NPC landing relocations.
+    ExplicitMigrateToV7,
+    /// Fail closed with [`SiteError::RevisionMismatch`] if the saved terrain revision differs
+    /// from the live `v0.7` revision.
+    RequireExactRevision,
+}
+
+/// Persisted player, NPC, or quest entity anchor checked during terrain-revision migration so
+/// no character falls into void or becomes embedded inside raised ground.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedEntityAnchor {
+    pub entity_id: String,
+    pub role: String,
+    #[serde(rename = "positionXYZ")]
+    pub position_xyz: [f64; 3],
+    #[serde(default = "default_entity_clearance_m")]
+    pub required_clearance_m: f64,
+    #[serde(default = "default_relocation_radius_m")]
+    pub max_relocation_radius_m: f64,
+}
+
+fn default_entity_clearance_m() -> f64 {
+    2.0
+}
+
+fn default_relocation_radius_m() -> f64 {
+    24.0
+}
+
+impl SavedEntityAnchor {
+    pub fn validate(&self) -> Result<(), SiteError> {
+        if self.entity_id.trim().is_empty() {
+            return Err(SiteError::OutOfBounds {
+                field: "saved_entity_anchor.entity_id".to_string(),
+                reason: "entity_id cannot be empty".to_string(),
+            });
+        }
+        for (i, &c) in self.position_xyz.iter().enumerate() {
+            if !c.is_finite() {
+                return Err(SiteError::NonFiniteValue {
+                    field: format!("saved_entity_anchor.{}.position_xyz[{i}]", self.entity_id),
+                });
+            }
+        }
+        if !self.required_clearance_m.is_finite() || self.required_clearance_m < 0.0 {
+            return Err(SiteError::OutOfBounds {
+                field: format!("saved_entity_anchor.{}.required_clearance_m", self.entity_id),
+                reason: "required_clearance_m must be finite and >= 0".to_string(),
+            });
+        }
+        if !self.max_relocation_radius_m.is_finite() || self.max_relocation_radius_m < 0.0 {
+            return Err(SiteError::OutOfBounds {
+                field: format!(
+                    "saved_entity_anchor.{}.max_relocation_radius_m",
+                    self.entity_id
+                ),
+                reason: "max_relocation_radius_m must be finite and >= 0".to_string(),
+            });
+        }
+        Ok(())
+    }
+}
+
+/// Persisted world terrain revision metadata loaded from a `v0.5`, `v0.6`, or `v0.7` save slot.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedWorldTerrainState {
+    pub saved_generator_version: u32,
+    pub saved_terrain_revision: TerrainRevision,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saved_site_revision: Option<SiteRevision>,
+    #[serde(default)]
+    pub preserved_edits: Vec<TerrainEditOp>,
+    #[serde(default)]
+    pub entity_anchors: Vec<SavedEntityAnchor>,
+}
+
+impl SavedWorldTerrainState {
+    pub fn validate(&self) -> Result<(), SiteError> {
+        if self.saved_generator_version == 0 {
+            return Err(SiteError::OutOfBounds {
+                field: "saved_world.saved_generator_version".to_string(),
+                reason: "saved_generator_version must be >= 1".to_string(),
+            });
+        }
+        if let Some(sr) = self.saved_site_revision {
+            sr.validate()?;
+        }
+        for edit in &self.preserved_edits {
+            validate_edit_op(edit)?;
+        }
+        for anchor in &self.entity_anchors {
+            anchor.validate()?;
+        }
+        Ok(())
+    }
+}
+
+/// Versioned terrain delta record emitted whenever a world explicitly migrates across terrain
+/// revisions (`v0.5`/`v0.6` -> `v0.7`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TerrainRevisionDelta {
+    pub delta_id: String,
+    pub tile_x: i32,
+    pub tile_z: i32,
+    pub sample_xz: PointQ,
+    pub from_y_q: Q,
+    pub to_y_q: Q,
+    pub delta_y_q: Q,
+    pub from_material: SurfaceClass,
+    pub to_material: SurfaceClass,
+    pub reason: String,
+}
+
+/// Safe grounded landing relocation computed for a saved player or NPC anchor when terrain
+/// revision changes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SafeLandingRelocation {
+    pub entity_id: String,
+    pub role: String,
+    #[serde(rename = "originalXYZ")]
+    pub original_xyz: [f64; 3],
+    #[serde(rename = "safeLandingXYZ")]
+    pub safe_landing_xyz: [f64; 3],
+    pub vertical_shift_m: f64,
+    pub horizontal_shift_m: f64,
+    pub relocated: bool,
+    pub bearing_source: BearingSourceKind,
+    pub clearance_above_m: f64,
+    pub reason: String,
+}
+
+/// Deterministic save-compatibility & terrain-revision migration report carried inside
+/// [`SiteSolutionV7`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TerrainMigrationReport {
+    pub policy: TerrainMigrationPolicy,
+    pub source_generator_version: u32,
+    pub target_generator_version: u32,
+    pub source_terrain_revision: u64,
+    pub active_terrain_revision: u64,
+    pub preserved_legacy_terrain: bool,
+    pub migrated: bool,
+    pub migration_available: bool,
+    pub preserved_edit_count: usize,
+    pub delta_version: u32,
+    pub deltas: Vec<TerrainRevisionDelta>,
+    pub relocations: Vec<SafeLandingRelocation>,
+    pub digest_hex: String,
+}
+
+/// Explicit rejection record for a building envelope that could not pass structural bearing
+/// limits (never silently clamped or masked as zero gap).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BuildingSeatRejection {
+    pub placement_id: String,
+    pub block_id: String,
+    pub error_code: String,
+    pub reason: String,
+}
+
+/// Geological horizon ridge anchor sampled via `WP-070-Q` [`sample_ridge_system`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteRidgeAnchor {
+    pub id: String,
+    pub x_m: f64,
+    pub z_m: f64,
+    pub sample: RidgeSample,
+}
+
+/// Canonical `WP-070-H` visual surface channel probe verified during site assembly.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteSurfaceChannelProbe {
+    pub id: String,
+    pub point_xz: PointQ,
+    pub surface_class: SurfaceClass,
+    pub ground_cover: GroundCover,
+    pub packed: PackedSurfaceChannels,
+    pub weight_sum_error: f32,
+}
+
+/// Single `WP-070-O` refinement priority diagnostic evaluated during site assembly.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteRefinementProbe {
+    pub id: String,
+    pub cell: SurfaceCell,
+    pub priority: RefinementPriority,
+}
+
+/// Aggregated `WP-070-O` refinement priority profile bound to [`SiteSolutionV7`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteRefinementProfile {
+    pub view: RefinementView,
+    pub probes: Vec<SiteRefinementProbe>,
+    pub eligible_count: usize,
+    pub flat_paving_eligible_count: usize,
+    pub max_priority_score: f32,
+    pub finest_target_cell_size_m: f32,
+}
+
+/// Options governing [`ReliefWorldPipeline::solve_site_v7`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteOptions {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seed_override: Option<u64>,
+    #[serde(default)]
+    pub composition_epoch: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expected_site_revision: Option<SiteRevision>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expected_terrain_revision: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expected_composition_revision: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saved_world: Option<SavedWorldTerrainState>,
+    #[serde(default)]
+    pub migration_policy: TerrainMigrationPolicy,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grading_sample_step_q: Option<Q>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grading_bounds: Option<BoundsXZ>,
+    #[serde(default)]
+    pub view_constraints: Vec<ViewConstraint>,
+    #[serde(default = "default_true")]
+    pub expand_h3_neighborhood: bool,
+    #[serde(default)]
+    pub bearing_limits: BearingLimits,
+    #[serde(default)]
+    pub shared_wall_policy: SharedWallMergePolicy,
+    #[serde(default)]
+    pub strict_all_building_seats: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_building_seats: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refinement_view: Option<RefinementView>,
+    #[serde(default)]
+    pub refinement_budget: RefinementBudget,
+    #[serde(default)]
+    pub ridge_anchor_coords_xz: Vec<(String, [f64; 2])>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sluice_open_fraction_override: Option<f32>,
+}
+
+impl Default for SiteOptions {
+    fn default() -> Self {
+        Self {
+            seed_override: None,
+            composition_epoch: 0,
+            expected_site_revision: None,
+            expected_terrain_revision: None,
+            expected_composition_revision: None,
+            saved_world: None,
+            migration_policy: TerrainMigrationPolicy::PreserveLegacyRevision,
+            grading_sample_step_q: None,
+            grading_bounds: None,
+            view_constraints: Vec::new(),
+            expand_h3_neighborhood: true,
+            bearing_limits: BearingLimits::default(),
+            shared_wall_policy: SharedWallMergePolicy::default(),
+            strict_all_building_seats: false,
+            max_building_seats: None,
+            refinement_view: None,
+            refinement_budget: RefinementBudget::v07_focus_hero(48_000, 250_000),
+            ridge_anchor_coords_xz: Vec::new(),
+            sluice_open_fraction_override: None,
+        }
+    }
+}
+
+impl SiteOptions {
+    pub fn validate(&self) -> Result<(), SiteError> {
+        if let Some(exp) = self.expected_site_revision {
+            exp.validate()?;
+        }
+        if let Some(ref sw) = self.saved_world {
+            sw.validate()?;
+        }
+        if let Some(step) = self.grading_sample_step_q {
+            if step.0 <= 0 {
+                return Err(SiteError::OutOfBounds {
+                    field: "site_options.grading_sample_step_q".to_string(),
+                    reason: format!("grading_sample_step_q {} must be > 0", step.0),
+                });
+            }
+        }
+        if let Some(bounds) = self.grading_bounds {
+            bounds.validate()?;
+        }
+        for cam in &self.view_constraints {
+            cam.validate()?;
+        }
+        self.bearing_limits.validate()?;
+        if let Some(sluice) = self.sluice_open_fraction_override {
+            if !sluice.is_finite() {
+                return Err(SiteError::NonFiniteValue {
+                    field: "site_options.sluice_open_fraction_override".to_string(),
+                });
+            }
+            if !(0.0..=1.0).contains(&sluice) {
+                return Err(SiteError::OutOfBounds {
+                    field: "site_options.sluice_open_fraction_override".to_string(),
+                    reason: format!("sluice_open_fraction_override {sluice} must be in [0.0, 1.0]"),
+                });
+            }
+        }
+        for (idx, (id, pt)) in self.ridge_anchor_coords_xz.iter().enumerate() {
+            if id.trim().is_empty() {
+                return Err(SiteError::OutOfBounds {
+                    field: format!("site_options.ridge_anchor_coords_xz[{idx}].id"),
+                    reason: "ridge anchor id cannot be empty".to_string(),
+                });
+            }
+            if !pt[0].is_finite() || !pt[1].is_finite() {
+                return Err(SiteError::NonFiniteValue {
+                    field: format!("site_options.ridge_anchor_coords_xz[{idx}]"),
+                });
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Quantitative cross-subsystem summary for [`SiteSolutionV7`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteSolutionSummaryV7 {
+    pub region_id: String,
+    pub generator_version: u32,
+    pub revision: SiteRevision,
+    pub combined_revision: u64,
+    pub grading_node_count: usize,
+    pub grading_road_count: usize,
+    pub grading_parcel_count: usize,
+    pub grading_protected_yield_count: usize,
+    pub urban_block_count: usize,
+    pub roof_sea_building_count: usize,
+    pub solved_foundation_count: usize,
+    pub rejected_building_seat_count: usize,
+    pub shared_wall_merge_count: usize,
+    pub merged_terrace_group_count: usize,
+    pub bearing_graph_link_count: usize,
+    pub bearing_graph_all_authoritative: bool,
+    pub max_foundation_air_gap_m: f64,
+    pub h3_visibility_all_gates_passed: bool,
+    pub h3_roof_area_pct: f64,
+    pub h3_building_and_citadel_pct: f64,
+    pub h3_citadel_screen_height_pct: f64,
+    pub h3_visible_roof_depth_layers: usize,
+    pub h3_neighborhood_pass_rate_01: f64,
+    pub citadel_structure_count: usize,
+    pub citadel_support_link_count: usize,
+    pub citadel_missing_arcade_plinth_count: usize,
+    pub citadel_resolved_vault_bay_count: usize,
+    pub arcade_run_count: usize,
+    pub water_wet_cell_count: usize,
+    pub water_dry_leak_cell_count: usize,
+    pub water_contour_segment_count: usize,
+    pub water_all_structures_grounded: bool,
+    pub habitat_community_v07_count: usize,
+    pub canopy_patch_count: usize,
+    pub geological_outcrop_count: usize,
+    pub ridge_anchor_count: usize,
+    pub ridge_distinct_depth_bands: usize,
+    pub surface_channel_probe_count: usize,
+    pub max_surface_weight_sum_error: f32,
+    pub refinement_eligible_probe_count: usize,
+    pub preserved_legacy_terrain: bool,
+    pub terrain_migrated: bool,
+    pub migration_delta_count: usize,
+    pub migration_relocation_count: usize,
+    pub digest_hex: String,
+}
+
+/// Complete unified v0.7.0 world site solution produced by [`ReliefWorldPipeline::solve_site_v7`].
+///
+/// Binds every Wave 0..3 subsystem (`site_grading`, `foundation`/`bearing_graph`,
+/// `urban_blocks`/`urban_visibility`, `citadel`/`arcade`, `habitat_community`, `refined_surface`,
+/// `surface::encode_surface`, `orography::sample_ridge_system`, `waterfront::WaterDomain`, and
+/// save-compatibility migration) under ONE single immutable [`SiteRevision`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteSolutionV7 {
+    pub schema_version: u16,
+    pub generator_version: u32,
+    pub region_id: String,
+    pub revision: SiteRevision,
+    pub grading_plan: GradingPlan,
+    pub climbing_streets: StreetGraph,
+    pub waterfront_v06: SolvedWaterfront,
+    pub water_domain: WaterDomain,
+    pub urban_blocks: UrbanBlocksSolution,
+    pub visibility_report: UrbanVisibilityReport,
+    pub building_seats: Vec<BuildingSeat>,
+    pub foundation_plans: Vec<FoundationPlan>,
+    pub rejected_building_seats: Vec<BuildingSeatRejection>,
+    pub shared_wall_merges: SharedWallMergeResult,
+    pub bearing_graph: BearingGraph,
+    pub bearing_graph_report: BearingGraphReport,
+    pub corridor_arcade_runs: Vec<SolvedArcadeRun>,
+    pub arcade_runs: Vec<SolvedArcadeRun>,
+    pub citadel: SolvedCitadelCluster,
+    pub citadel_structures: Vec<CitadelStructure>,
+    pub citadel_support_links: Vec<SupportLink>,
+    pub citadel_support_report: SupportReport,
+    pub arcade_plinth_report: ArcadePlinthResolutionReport,
+    pub rock_formations: RockFormationField,
+    pub rock_formation_specs: Vec<super::composition_spec::RockFormationSpec>,
+    pub outcrop_bindings: Vec<OutcropBindingSite>,
+    pub habitat_communities_v07: Vec<CommunityV07Result>,
+    pub canopy_patches: Vec<CanopyPatch>,
+    pub habitat_exclusion_mask: HabitatExclusionMask,
+    pub habitat_exclusions: Vec<HabitatExclusionRegion>,
+    pub geological_outcrops: Vec<HabitatInstance>,
+    pub ridge_anchors: Vec<SiteRidgeAnchor>,
+    pub surface_channel_probes: Vec<SiteSurfaceChannelProbe>,
+    pub refinement_profile: SiteRefinementProfile,
+    pub horizon_exclusions: Vec<HorizonExclusionZone>,
+    pub superseded_legacy_terraces: Vec<String>,
+    pub migration_report: TerrainMigrationReport,
+    pub summary: SiteSolutionSummaryV7,
+    pub digest: [u8; 32],
+    pub digest_hex: String,
+}
+
+impl SiteSolutionV7 {
+    /// Combined non-zero 64-bit revision stamp shared across every [`SiteSample`], [`BearingHit`],
+    /// [`GradingPlan`], and [`WaterDomain`] in this solution.
+    #[inline]
+    pub fn combined_revision_u64(&self) -> u64 {
+        self.revision.combined_revision_u64()
+    }
+
+    /// Verify that all internal subsystems carry this solution's exact single [`SiteRevision`].
+    pub fn validate_revision_consistency(&self) -> Result<(), SiteError> {
+        self.revision.validate()?;
+        self.grading_plan.revision.require_match(&self.revision)?;
+        let expected_combined = self.revision.combined_revision_u64();
+        if self.water_domain.site_revision != expected_combined {
+            return Err(SiteError::RevisionMismatch {
+                expected: self.revision,
+                actual: SiteRevision {
+                    seed: self.revision.seed,
+                    terrain_revision: self.water_domain.site_revision,
+                    composition_revision: self.revision.composition_revision,
+                    schema_version: self.revision.schema_version,
+                },
+            });
+        }
+        if self.migration_report.active_terrain_revision != self.revision.terrain_revision {
+            return Err(SiteError::RevisionMismatch {
+                expected: self.revision,
+                actual: SiteRevision {
+                    seed: self.revision.seed,
+                    terrain_revision: self.migration_report.active_terrain_revision,
+                    composition_revision: self.revision.composition_revision,
+                    schema_version: self.revision.schema_version,
+                },
+            });
+        }
+        Ok(())
+    }
+
+    /// Reject any attempt to pair this solution with an external mismatched [`SiteRevision`].
+    #[inline]
+    pub fn verify_revision_match(&self, expected: &SiteRevision) -> Result<(), SiteError> {
+        self.revision.require_match(expected)
+    }
+
+    /// Sample [`GroundCover`] + `WP-070-H` [`PackedSurfaceChannels`] at `(x_q, z_q)` using this
+    /// solution's unified engineered surface & shoreline wetness field.
+    pub fn sample_ground_cover_and_channels(
+        &self,
+        x_q: Q,
+        z_q: Q,
+    ) -> Result<(GroundCover, PackedSurfaceChannels), SiteError> {
+        if self.grading_plan.bounds.contains_point(PointQ::new(x_q, z_q)) {
+            let mut cover = self.grading_plan.sample_ground_cover(x_q, z_q)?;
+            let sample = self.sample(x_q, z_q, SurfaceLayer::Engineered)?;
+            if let Some(ws) = self
+                .water_domain
+                .sample_world(q_to_meters(x_q), q_to_meters(z_q))
+            {
+                cover.runoff = cover.runoff.max(ws.wetness_01).clamp(0.0, 1.0);
+                cover = cover.clamped_finite()?;
+            }
+            let slope_rad = sample.slope.atan().clamp(0.0, std::f32::consts::FRAC_PI_2);
+            let packed = encode_ground_cover(&cover, sample.normal, slope_rad)?;
+            validate_packed_channels(packed.custom0, packed.custom1)?;
+            return Ok((cover, packed));
+        }
+
+        let x_m = q_to_meters(x_q);
+        let z_m = q_to_meters(z_q);
+        let ridge = sample_ridge_system(x_m, z_m, self.revision.seed);
+        let cover = GroundCover {
+            substrate: ridge.lithology.as_u8(),
+            paving: 0.0,
+            soil: (1.0 - ridge.rock_face_sharpness).clamp(0.0, 1.0) * (1.0 - ridge.snow_coverage),
+            moss: (0.25 * (1.0 - ridge.snow_coverage) * (1.0 - ridge.rock_face_sharpness))
+                .clamp(0.0, 1.0),
+            gravel: (ridge.erosion_factor * 0.5).clamp(0.0, 1.0),
+            wear: 0.0,
+            runoff: (ridge.erosion_factor * 0.35).clamp(0.0, 1.0),
+            snow: ridge.snow_coverage.clamp(0.0, 1.0),
+        }
+        .clamped_finite()?;
+        let slope_rad = ridge
+            .slope_gradient
+            .atan()
+            .clamp(0.0, std::f32::consts::FRAC_PI_2);
+        let ny = slope_rad.cos().max(0.05);
+        let nx = (1.0 - ny * ny).max(0.0).sqrt();
+        let packed = encode_ground_cover(&cover, [nx, ny, 0.0], slope_rad)?;
+        validate_packed_channels(packed.custom0, packed.custom1)?;
+        Ok((cover, packed))
+    }
+
+    /// Sample `WP-070-Q` geological ridge metadata at world `(x_m, z_m)` under this solution's seed.
+    #[inline]
+    pub fn sample_ridge(&self, x_m: f64, z_m: f64) -> RidgeSample {
+        sample_ridge_system(x_m, z_m, self.revision.seed)
+    }
+
+    /// Query `WP-070-R` connected water-domain state at world `(x_m, z_m)`.
+    #[inline]
+    pub fn sample_water(&self, x_m: f64, z_m: f64) -> Option<super::streets::waterfront::WaterDomainSample> {
+        self.water_domain.sample_world(x_m, z_m)
+    }
+}
+
+impl SiteSurface for SiteSolutionV7 {
+    fn sample(&self, x_q: Q, z_q: Q, layer: SurfaceLayer) -> Result<SiteSample, SiteError> {
+        let pt = PointQ::new(x_q, z_q);
+        // When a previous-version save is loaded under PreserveLegacyRevision, serve frozen
+        // natural/legacy terrain elevations without silently applying v0.7 engineered overrides.
+        let effective_layer = if self.migration_report.preserved_legacy_terrain
+            && matches!(layer, SurfaceLayer::Engineered | SurfaceLayer::Bearing)
+        {
+            SurfaceLayer::Natural
+        } else {
+            layer
+        };
+
+        if self.grading_plan.bounds.contains_point(pt) {
+            let mut s = self.grading_plan.sample(x_q, z_q, effective_layer)?;
+            if self.migration_report.preserved_legacy_terrain && !layer.is_visual_only() {
+                s.engineered_y_q = s.natural_y_q;
+            }
+            if let Some(ws) = self
+                .water_domain
+                .sample_world(q_to_meters(x_q), q_to_meters(z_q))
+            {
+                // SiteSample shore_distance_m: < 0 submerged, > 0 inland.
+                // WaterDomain signed_shore_distance_m: > 0 water, < 0 land.
+                s.shore_distance_m = -ws.signed_shore_distance_m;
+                s.moisture = s.moisture.max(ws.wetness_01).clamp(0.0, 1.0);
+            }
+            s.revision = self.revision.combined_revision_u64();
+            s.validate()?;
+            return Ok(s);
+        }
+
+        // Outside the baked grading domain: fall back cleanly to WP-070-Q geological ridge system.
+        let x_m = q_to_meters(x_q);
+        let z_m = q_to_meters(z_q);
+        let ridge = sample_ridge_system(x_m, z_m, self.revision.seed);
+        let y_q = meters_to_q(ridge.elevation_m)?;
+        let slope = ridge.slope_gradient.max(0.0);
+        let eps = 4.0;
+        let gx = (sample_ridge_system(x_m + eps, z_m, self.revision.seed).elevation_m
+            - sample_ridge_system(x_m - eps, z_m, self.revision.seed).elevation_m)
+            / (2.0 * eps);
+        let gz = (sample_ridge_system(x_m, z_m + eps, self.revision.seed).elevation_m
+            - sample_ridge_system(x_m, z_m - eps, self.revision.seed).elevation_m)
+            / (2.0 * eps);
+        let nlen = (gx * gx + 1.0 + gz * gz).sqrt().max(1e-6);
+        let normal = [(-gx / nlen) as f32, (1.0 / nlen) as f32, (-gz / nlen) as f32];
+        let material = if ridge.snow_coverage >= 0.55 {
+            SurfaceClass::Snow
+        } else if ridge.elevation_m <= 0.5 {
+            SurfaceClass::Sand
+        } else {
+            SurfaceClass::from_relief_material(ridge.lithology.default_material())
+        };
+        let s = SiteSample {
+            natural_y_q: y_q,
+            engineered_y_q: y_q,
+            normal,
+            slope,
+            curvature: ridge.ridge_curvature,
+            moisture: if ridge.elevation_m <= 2.0 { 0.85 } else { 0.25 },
+            road_distance_m: 100.0,
+            shore_distance_m: ridge.elevation_m as f32,
+            material,
+            owner_id: 1,
+            revision: self.revision.combined_revision_u64(),
+        };
+        s.validate()?;
+        Ok(s)
+    }
+
+    fn bearing_below(&self, probe: BearingProbe) -> Result<BearingHit, SiteError> {
+        probe.validate()?;
+        let expected_rev = self.revision.combined_revision_u64();
+        if probe.expected_revision != 0 && probe.expected_revision != expected_rev {
+            return Err(SiteError::RevisionMismatch {
+                expected: SiteRevision {
+                    seed: self.revision.seed,
+                    terrain_revision: probe.expected_revision,
+                    composition_revision: self.revision.composition_revision,
+                    schema_version: self.revision.schema_version,
+                },
+                actual: self.revision,
+            });
+        }
+
+        let pt = PointQ::new(probe.x_q, probe.z_q);
+        if self.grading_plan.bounds.contains_point(pt) {
+            let mut eff_probe = probe;
+            if self.migration_report.preserved_legacy_terrain {
+                eff_probe.layer = SurfaceLayer::Natural;
+            }
+            let mut hit = self.grading_plan.bearing_below(eff_probe)?;
+            hit.layer = probe.layer;
+            hit.revision = expected_rev;
+            return Ok(hit);
+        }
+
+        // Outside the baked grading domain: honestly report `BearingSourceKind::MacroFallback`
+        // (NEVER spoofing macro terrain as an authoritative column!).
+        let sample = self.sample(probe.x_q, probe.z_q, probe.layer)?;
+        if probe.exclude_owner_id != 0 && sample.owner_id == probe.exclude_owner_id {
+            return Err(SiteError::UnsupportedBearing {
+                id: format!("macro({},{})", probe.x_q.0, probe.z_q.0),
+                reason: "self-support excluded".to_string(),
+            });
+        }
+        if sample.natural_y_q > probe.start_y_q {
+            return Err(SiteError::UnsupportedBearing {
+                id: format!("macro({},{})", probe.x_q.0, probe.z_q.0),
+                reason: format!(
+                    "probe start_y_q {} is below macro elevation {}",
+                    probe.start_y_q.0, sample.natural_y_q.0
+                ),
+            });
+        }
+        let drop_u64 = probe.start_y_q.abs_diff(sample.natural_y_q);
+        if drop_u64 > (probe.max_drop_q.0 as u64) {
+            return Err(SiteError::UnsupportedBearing {
+                id: format!("macro({},{})", probe.x_q.0, probe.z_q.0),
+                reason: format!(
+                    "macro drop {} Q exceeds max_drop_q {} Q",
+                    drop_u64, probe.max_drop_q.0
+                ),
+            });
+        }
+        let hit = BearingHit {
+            y_q: sample.natural_y_q,
+            normal: sample.normal,
+            material: sample.material,
+            hit_source: BearingSourceKind::MacroFallback,
+            layer: probe.layer,
+            owner_id: sample.owner_id,
+            span_index: 0,
+            solid_thickness_q: Q(32_000),
+            clearance_above_q: Q::MAX,
+            revision: expected_rev,
+        };
+        hit.validate_for_probe(&probe)?;
+        Ok(hit)
+    }
+}
+
+/// Strictly verify that terrain data and city composition data share ONE identical
+/// [`SiteRevision`], forbidding mixed-revision assembly with [`SiteError::RevisionMismatch`].
+pub fn assemble_verified_site_v7(
+    terrain_revision: SiteRevision,
+    composition_revision: SiteRevision,
+    solution: &SiteSolutionV7,
+) -> Result<[u8; 32], SiteError> {
+    terrain_revision.validate()?;
+    composition_revision.validate()?;
+    terrain_revision.require_match(&composition_revision)?;
+    solution.validate_revision_consistency()?;
+    solution.verify_revision_match(&terrain_revision)?;
+    Ok(solution.digest)
+}
+
+/// Request options for [`ReliefWorldPipeline::build_surface_tile_v7`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SurfaceTileOptionsV7 {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lod: Option<u8>,
+    #[serde(default)]
+    pub neighbor_lods: NeighborLods,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expected_site_revision: Option<SiteRevision>,
+    #[serde(default)]
+    pub refine: bool,
+    #[serde(default)]
+    pub budget_tris: usize,
+    #[serde(default = "default_quality_tier_str")]
+    pub quality_tier: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub focus_pos: Option<[f64; 3]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera_forward: Option<[f32; 3]>,
+    #[serde(default = "default_fov_y_deg_f32")]
+    pub fov_y_deg: f32,
+    #[serde(default = "default_viewport_height_f32")]
+    pub viewport_height_px: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_voxel_size_m: Option<f32>,
+    #[serde(default)]
+    pub in_focus_band: bool,
+    #[serde(default)]
+    pub projected_total_tris: usize,
+    #[serde(default)]
+    pub old_tile_tris: usize,
+}
+
+fn default_quality_tier_str() -> String {
+    "High".to_string()
+}
+
+fn default_fov_y_deg_f32() -> f32 {
+    60.0
+}
+
+fn default_viewport_height_f32() -> f32 {
+    1080.0
+}
+
+impl Default for SurfaceTileOptionsV7 {
+    fn default() -> Self {
+        Self {
+            lod: None,
+            neighbor_lods: NeighborLods::default(),
+            expected_site_revision: None,
+            refine: false,
+            budget_tris: 0,
+            quality_tier: default_quality_tier_str(),
+            focus_pos: None,
+            camera_forward: None,
+            fov_y_deg: default_fov_y_deg_f32(),
+            viewport_height_px: default_viewport_height_f32(),
+            target_voxel_size_m: None,
+            in_focus_band: false,
+            projected_total_tris: 0,
+            old_tile_tris: 0,
+        }
+    }
+}
+
+/// Unified v0.7.0 surface tile packet carrying `MeshPacket`, [`SiteRevision`], canonical
+/// `WP-070-H` channels, `WP-070-O` refinement diagnostics, `WP-070-P` ground cover, and `WP-070-Q`
+/// ridge metadata.
+#[derive(Debug, Clone)]
+pub struct SurfaceTilePacketV7 {
+    pub tile_x: i32,
+    pub tile_z: i32,
+    pub lod: u8,
+    pub site_revision: SiteRevision,
+    pub surface_layer: SurfaceLayer,
+    pub packet: MeshPacket,
+    pub refined: bool,
+    pub fallback_used: bool,
+    pub fallback_reason: String,
+    pub collider_parity_ok: bool,
+    pub channels_canonicalized_count: usize,
+    pub stitch_reports: [RefinedStitchReport; 4],
+    pub refinement_report: RefinementReport,
+    pub center_priority: RefinementPriority,
+    pub center_ground_cover: GroundCover,
+    pub center_ridge_sample: RidgeSample,
+    pub build_ms: f64,
+}
+
+/// Result of evaluating a single probe in [`ReliefWorldPipeline::query_bearing_v7`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BearingQueryResultV7 {
+    pub found: bool,
+    pub authoritative_verified: bool,
+    pub hit: Option<BearingHit>,
+    pub error: Option<SiteError>,
+}
+
+impl ReliefWorldPipeline {
+    /// Canonical `WP-070-S` master v0.7.0 world pipeline entry point.
+    ///
+    /// Unifies ALL Wave 0..3 subsystems under ONE single immutable [`SiteRevision`]:
+    /// - Frozen natural terrain (`S0`) & engineered quintic grading (`WP-070-I` `solve_engineered_surface`)
+    /// - Connected water domain & signed shoreline field (`WP-070-R` `build_connected_water_domain`)
+    /// - H3 true depth-buffer visibility urban blocks (`WP-070-K` `optimize_visible_blocks`)
+    /// - Signed cut/fill building bearing, stepped foundations, shared-wall terraces, & support DAG (`WP-070-J`)
+    /// - Citadel 7-tier crown & arcade vault support (`WP-070-L` `validate_structure_support`)
+    /// - 5-band canopy patches & spatial exclusion masks (`WP-070-N`)
+    /// - Unified `WP-070-H` `encode_surface` / `encode_ground_cover` visual material channels
+    /// - View-error-driven refinement priority scoring (`WP-070-O` `score_refinement`)
+    /// - Geological ridge skeleton & strata (`WP-070-Q` `sample_ridge_system`)
+    /// - Save-compatibility preservation & explicit versioned terrain-revision migration with safe
+    ///   player/NPC landing relocations.
+    ///
+    /// Rejects any mixed-revision terrain/composition assembly with [`SiteError::RevisionMismatch`].
+    pub fn solve_site_v7(
+        &self,
+        spec: &CompositionSpec,
+        options: &SiteOptions,
+    ) -> Result<SiteSolutionV7, SiteError> {
+        spec.validate()?;
+        options.validate()?;
+        let canonical_spec = spec.canonicalized();
+
+        let seed = options.seed_override.unwrap_or(self.seed);
+        let live_terrain_rev = self.revision();
+        let target_v7_terrain_rev =
+            derive_terrain_revision_u64(seed, live_terrain_rev, V07_SITE_GENERATOR_VERSION);
+        let composition_rev =
+            derive_composition_revision_u64(&canonical_spec, options.composition_epoch);
+
+        // 1. Evaluate save-compatibility & terrain-revision policy BEFORE modifying or solving.
+        let (
+            source_gen_ver,
+            source_terrain_rev,
+            active_terrain_rev,
+            preserved_legacy_terrain,
+            do_migrate,
+            migration_available,
+            preserved_edit_count,
+        ) = if let Some(ref sw) = options.saved_world {
+            let src_rev = derive_terrain_revision_u64(
+                seed,
+                sw.saved_terrain_revision,
+                sw.saved_generator_version,
+            );
+            if sw.saved_generator_version < V07_SITE_GENERATOR_VERSION {
+                match options.migration_policy {
+                    TerrainMigrationPolicy::PreserveLegacyRevision => (
+                        sw.saved_generator_version,
+                        src_rev,
+                        src_rev,
+                        true,
+                        false,
+                        true,
+                        sw.preserved_edits.len(),
+                    ),
+                    TerrainMigrationPolicy::ExplicitMigrateToV7 => (
+                        sw.saved_generator_version,
+                        src_rev,
+                        target_v7_terrain_rev,
+                        false,
+                        true,
+                        false,
+                        sw.preserved_edits.len(),
+                    ),
+                    TerrainMigrationPolicy::RequireExactRevision => {
+                        return Err(SiteError::RevisionMismatch {
+                            expected: SiteRevision::new(
+                                seed,
+                                target_v7_terrain_rev,
+                                composition_rev,
+                            ),
+                            actual: SiteRevision::new(seed, src_rev, composition_rev),
+                        });
+                    }
+                }
+            } else {
+                // Already v0.7+ save: verify revision if strict.
+                let saved_sr = sw
+                    .saved_site_revision
+                    .unwrap_or_else(|| SiteRevision::new(seed, src_rev, composition_rev));
+                if options.migration_policy == TerrainMigrationPolicy::RequireExactRevision
+                    && saved_sr.terrain_revision != target_v7_terrain_rev
+                {
+                    return Err(SiteError::RevisionMismatch {
+                        expected: SiteRevision::new(
+                            seed,
+                            target_v7_terrain_rev,
+                            composition_rev,
+                        ),
+                        actual: saved_sr,
+                    });
+                }
+                (
+                    sw.saved_generator_version,
+                    saved_sr.terrain_revision,
+                    target_v7_terrain_rev,
+                    false,
+                    false,
+                    false,
+                    sw.preserved_edits.len(),
+                )
+            }
+        } else {
+            (
+                V07_SITE_GENERATOR_VERSION,
+                target_v7_terrain_rev,
+                target_v7_terrain_rev,
+                false,
+                false,
+                false,
+                self.edit_count(),
+            )
+        };
+
+        let site_revision = SiteRevision::new(seed, active_terrain_rev, composition_rev);
+        site_revision.validate()?;
+        let combined_rev_u64 = site_revision.combined_revision_u64();
+
+        // 2. Hard mixed-revision rejection gate (forbids mixing mismatched terrain & city revisions).
+        if let Some(expected_rev) = options.expected_site_revision {
+            site_revision.require_match(&expected_rev)?;
+        }
+        if let Some(exp_t) = options.expected_terrain_revision {
+            if exp_t != site_revision.terrain_revision {
+                return Err(SiteError::RevisionMismatch {
+                    expected: SiteRevision::new(seed, exp_t, site_revision.composition_revision),
+                    actual: site_revision,
+                });
+            }
+        }
+        if let Some(exp_c) = options.expected_composition_revision {
+            if exp_c != site_revision.composition_revision {
+                return Err(SiteError::RevisionMismatch {
+                    expected: SiteRevision::new(seed, site_revision.terrain_revision, exp_c),
+                    actual: site_revision,
+                });
+            }
+        }
+
+        // 3. Geological RockFormations + Macro Corridor Streets & Bathymetry.
+        let rock_formations = RockFormationField::from_composition(seed, &canonical_spec);
+        let outcrop_bindings =
+            rock_formations.sample_outcrop_bindings(canonical_spec.corridor_bounds_xz, 48.0);
+        let macro_field = CapitalCorridorMacroField;
+        let is_capital_corridor = canonical_spec.region_id == "capital_h3_acropolis_corridor_v06";
+
+        let (climbing_streets, waterfront_v06, active_road_graph) =
+            solve_composition_waterfront_stage(&canonical_spec, None, &macro_field)?;
+
+        // 4. Frozen Natural Surface (`S0`) + Engineered Quintic Grading (`WP-070-I`).
+        let grading_bounds = resolve_v7_grading_bounds(
+            options.grading_bounds,
+            canonical_spec.corridor_bounds_xz,
+            waterfront_v06.bathymetry.bounds_xz,
+            self.plan.bounds_xz,
+        )?;
+        let domain_area_m2 = grading_bounds.width_m() * grading_bounds.depth_m();
+        let sample_step_q = options.grading_sample_step_q.unwrap_or(if domain_area_m2 > 250_000.0 {
+            Q(16_000) // 8.0 m world-aligned grid for full 1.1 km x 1.3 km capital corridor
+        } else {
+            Q(4_000) // 2.0 m grid for compact synthetic sites
+        });
+
+        let natural_s0 = FrozenNaturalSiteSurfaceV7 {
+            seed,
+            revision_u64: combined_rev_u64,
+            is_capital_corridor,
+            orography: &self.field,
+            bathymetry: &waterfront_v06.bathymetry,
+            pilot_bounds_xz: self.plan.bounds_xz,
+            arches: &self.density_ctx.arches,
+        };
+
+        let road_sections = build_v7_road_sections(
+            &climbing_streets,
+            &waterfront_v06.bathymetry,
+            grading_bounds,
+        )?;
+        let parcel_constraints = build_v7_parcel_constraints(
+            &self.city.parcels,
+            is_capital_corridor,
+            grading_bounds,
+        )?;
+        let merged_protected = merge_protected_volumes(&self.plan, &canonical_spec);
+
+        let grading_cfg = GradingConfig {
+            sample_step_q,
+            explicit_bounds: Some(grading_bounds),
+            revision: site_revision,
+            ..GradingConfig::default()
+        };
+        let grading_plan = solve_engineered_surface_with_config(
+            &natural_s0,
+            &road_sections,
+            &parcel_constraints,
+            &merged_protected,
+            &grading_cfg,
+        )?;
+
+        // 5. Connected Water Domain & Exact Euclidean Signed Shoreline (`WP-070-R`).
+        let mut wf_spec = build_v7_waterfront_spec(
+            &canonical_spec,
+            &waterfront_v06,
+            &merged_protected,
+            combined_rev_u64,
+            options.sluice_open_fraction_override,
+        )?;
+        wf_spec.expected_revision = Some(combined_rev_u64);
+        wf_spec.sample_layer = SurfaceLayer::Natural;
+        let water_domain = build_connected_water_domain(&grading_plan, &wf_spec)?;
+
+        // 6. H3 True Depth-Buffer Visibility Urban Blocks (`WP-070-K`).
+        let blocks_plan = resolve_urban_blocks_plan(&canonical_spec, seed, None);
+        let citadel_plan = CapitalCitadelPlanV06::resolve_for_composition(&canonical_spec)?;
+        let cameras = resolve_v7_view_constraints(&canonical_spec, &options.view_constraints);
+        let vis_ctx = VisibilitySceneContext {
+            catalog: canonical_spec.asset_envelopes.clone(),
+            arcade_walls: canonical_spec.arcade_walls.clone(),
+            blank_walls: Vec::new(),
+            citadel_volumes: build_citadel_visibility_volumes(&citadel_plan),
+            prototype_resolution: VisibilityResolution::Prototype320x180,
+            verification_resolution: VisibilityResolution::Verification640x360,
+            expand_h3_neighborhood: options.expand_h3_neighborhood,
+            apply_v07_rowhouse_spacing: true,
+        };
+        let urban_blocks =
+            optimize_visible_blocks_with_context(&blocks_plan, &grading_plan, &cameras, &vis_ctx)?;
+        let visibility_report = evaluate_blocks_visibility(
+            &urban_blocks,
+            &blocks_plan,
+            &grading_plan,
+            &cameras,
+            &vis_ctx,
+        )?;
+
+        // 7. Signed Cut/Fill Building Bearing, Stepped Foundations, Shared-Wall Terraces &
+        //    Support DAG (`WP-070-J`).
+        let mut bearing_limits = options.bearing_limits.clone();
+        bearing_limits.expected_revision = combined_rev_u64;
+        bearing_limits.require_authoritative_source = true;
+        if bearing_limits.protected_volumes.is_empty() {
+            bearing_limits.protected_volumes = merged_protected.clone();
+        }
+
+        let mut building_seats: Vec<BuildingSeat> = Vec::new();
+        let mut foundation_plans: Vec<FoundationPlan> = Vec::new();
+        let mut rejected_building_seats: Vec<BuildingSeatRejection> = Vec::new();
+
+        let seat_limit = options
+            .max_building_seats
+            .unwrap_or(urban_blocks.buildings.len());
+        for bld in urban_blocks.buildings.iter().take(seat_limit) {
+            let mut seat = match building_seat_from_envelope(&bld.envelope, bld.support_mode) {
+                Ok(s) => s,
+                Err(err) => {
+                    if options.strict_all_building_seats {
+                        return Err(err);
+                    }
+                    rejected_building_seats.push(BuildingSeatRejection {
+                        placement_id: bld.envelope.placement_id.clone(),
+                        block_id: bld.envelope.block_id.clone(),
+                        error_code: site_error_code(&err).to_string(),
+                        reason: err.to_string(),
+                    });
+                    continue;
+                }
+            };
+
+            let solved = match solve_building_seat(&seat, &grading_plan, &bearing_limits) {
+                Ok(plan) => Ok(plan),
+                Err(SiteError::RequiresArcade { drop_q, .. })
+                    if drop_q <= bearing_limits.arcade_max_drop_q =>
+                {
+                    seat.support_mode = SupportMode::VaultedArcade;
+                    solve_building_seat(&seat, &grading_plan, &bearing_limits)
+                }
+                Err(err) => Err(err),
+            };
+
+            match solved {
+                Ok(plan) => {
+                    building_seats.push(seat);
+                    foundation_plans.push(plan);
+                }
+                Err(err) => {
+                    if options.strict_all_building_seats {
+                        return Err(err);
+                    }
+                    rejected_building_seats.push(BuildingSeatRejection {
+                        placement_id: bld.envelope.placement_id.clone(),
+                        block_id: bld.envelope.block_id.clone(),
+                        error_code: site_error_code(&err).to_string(),
+                        reason: err.to_string(),
+                    });
+                }
+            }
+        }
+        building_seats.sort_by(|a, b| a.placement_id.cmp(&b.placement_id));
+        foundation_plans.sort_by(|a, b| a.placement_id.cmp(&b.placement_id));
+        rejected_building_seats.sort_by(|a, b| a.placement_id.cmp(&b.placement_id));
+
+        let shared_wall_merges =
+            merge_adjacent_shared_wall_terraces(&mut foundation_plans, &options.shared_wall_policy);
+
+        let mut bearing_graph = BearingGraph::with_bedrock_root();
+        let seat_by_id: BTreeMap<&str, &BuildingSeat> = building_seats
+            .iter()
+            .map(|s| (s.placement_id.as_str(), s))
+            .collect();
+        let mut observed_foundation_sources: BTreeSet<BearingSourceKind> = BTreeSet::new();
+        let mut max_foundation_gap_q = Q::ZERO;
+        for fplan in &foundation_plans {
+            if !fplan.all_sources_authoritative || fplan.used_macro_fallback {
+                return Err(SiteError::UnsupportedBearing {
+                    id: fplan.placement_id.clone(),
+                    reason: "MacroFallback bearing hit is forbidden in unified bearing graph"
+                        .to_string(),
+                });
+            }
+            for &src in &fplan.bearing_sources {
+                observed_foundation_sources.insert(src);
+            }
+            if fplan.max_air_gap_q > max_foundation_gap_q {
+                max_foundation_gap_q = fplan.max_air_gap_q;
+            }
+            if let Some(&seat) = seat_by_id.get(fplan.placement_id.as_str()) {
+                let mut node = SupportNodeSpec::from_building_seat(seat, fplan.floor_y_q);
+                node.floor_y_q = fplan.ground_support_link.socket_y_q;
+                bearing_graph.add_node(node);
+                bearing_graph.add_link(fplan.ground_support_link.clone());
+            }
+        }
+        let bg_policy = BearingGraphPolicy {
+            expected_revision: combined_rev_u64,
+            require_authoritative_source: true,
+            surface_layer: SurfaceLayer::Bearing,
+            ..BearingGraphPolicy::default()
+        };
+        // Every building perimeter was already live-verified at 0.25-0.50 m spacing against
+        // `&grading_plan` by `solve_building_seat` (including hillside embedded footings whose
+        // `base_y_q` sits inside solid bedrock). Validate the full structural DAG here without
+        // re-probing embedded `base_y_q` planes, then fold in the observed authoritative sources.
+        let mut bearing_graph_report = solve_bearing_graph(
+            &bearing_graph.nodes,
+            &bearing_graph.links,
+            None,
+            &bg_policy,
+        )?;
+        for &src in &bearing_graph_report.observed_bearing_sources {
+            observed_foundation_sources.insert(src);
+        }
+        bearing_graph_report.observed_bearing_sources =
+            observed_foundation_sources.into_iter().collect();
+        bearing_graph_report.all_sources_authoritative = bearing_graph_report
+            .observed_bearing_sources
+            .iter()
+            .all(|s| s.is_authoritative_acceptance_source());
+        if max_foundation_gap_q > bearing_graph_report.max_air_gap_q {
+            bearing_graph_report.max_air_gap_q = max_foundation_gap_q;
+        }
+
+        // 8. Citadel 7-Tier Crown & Arcade Vault Support (`WP-070-L`).
+        let corridor_arcade_runs =
+            solve_composition_arcades(&canonical_spec, Some(&climbing_streets), Some(&macro_field));
+        for run in &corridor_arcade_runs {
+            run.validate()?;
+        }
+        let building_occluders = build_external_building_occluders(&urban_blocks.buildings);
+        let citadel = solve_citadel_plan(
+            &citadel_plan,
+            &canonical_spec,
+            Some(&macro_field),
+            &building_occluders,
+            seed,
+        )?;
+        let mut arcade_by_id: BTreeMap<String, SolvedArcadeRun> = BTreeMap::new();
+        for run in &corridor_arcade_runs {
+            arcade_by_id.insert(run.id.clone(), run.clone());
+        }
+        for run in &citadel.arcade_plinth_runs {
+            arcade_by_id.insert(run.id.clone(), run.clone());
+        }
+        let arcade_runs: Vec<SolvedArcadeRun> = arcade_by_id.into_values().collect();
+
+        let (citadel_structures, citadel_support_links, citadel_support_report, arcade_plinth_report) =
+            if citadel_plan.structural_support.is_some() {
+                let (structs, links) =
+                    citadel_plan.build_v07_support_model(&arcade_runs, Some(&canonical_spec))?;
+                let sup_rep = validate_structure_support(&structs, &links)?;
+                let arc_rep = validate_citadel_arcade_bindings(&structs, &arcade_runs)?;
+                (structs, links, sup_rep, arc_rep)
+            } else {
+                let (structs, links) = build_fallback_citadel_support_model(&citadel)?;
+                let sup_rep = validate_structure_support(&structs, &links)?;
+                let arc_rep = resolve_arcade_plinth_bindings(&[], &arcade_runs)?;
+                (structs, links, sup_rep, arc_rep)
+            };
+
+        // 9. 5-Band Canopy Patches & Spatial Exclusion Masks (`WP-070-N`).
+        let metrics_catalog =
+            HabitatAssetMetricsCatalog::embedded_v06().merged_with_composition(&canonical_spec)?;
+        let habitat_exclusions = collect_habitat_exclusions(
+            &canonical_spec,
+            &blocks_plan,
+            &urban_blocks,
+            &citadel,
+            &waterfront_v06,
+        );
+        let extra_aabb_exclusions: Vec<[f64; 4]> =
+            habitat_exclusions.iter().map(|e| e.bounds_xz).collect();
+
+        let mut exclusion_mask = HabitatExclusionMask::from_composition(&canonical_spec);
+        exclusion_mask.water_datum_y_m = Some(water_domain.water_datum_y_m);
+        for run in &arcade_runs {
+            if run.polyline_xz_q.len() >= 2
+                && !exclusion_mask
+                    .retaining_walls
+                    .iter()
+                    .any(|rw| rw.id == run.id || rw.id == run.source_wall_id)
+            {
+                exclusion_mask.retaining_walls.push(RetainingWallFootingMask {
+                    id: run.id.clone(),
+                    polyline_xz: run
+                        .polyline_xz_q
+                        .iter()
+                        .map(|p| [p[0].to_meters(), p[1].to_meters()])
+                        .collect(),
+                    footing_half_width_m: (0.5 * run.wall_thickness_q.to_meters()).max(1.35),
+                    base_y_m: run.base_elevation_q.to_meters(),
+                    top_y_m: run.top_elevation_q.to_meters(),
+                });
+            }
+        }
+        if !exclusion_mask
+            .water_bodies
+            .iter()
+            .any(|wb| wb.id == water_domain.domain_id)
+        {
+            let shoreline_polyline_xz: Vec<[f64; 2]> = water_domain
+                .contour_segments
+                .iter()
+                .take(256)
+                .map(|seg| seg.a_xz_m)
+                .collect();
+            exclusion_mask.water_bodies.push(WaterBodyMask {
+                id: water_domain.domain_id.clone(),
+                polygon_xz: Vec::new(),
+                shoreline_polyline_xz,
+                water_datum_y_m: water_domain.water_datum_y_m,
+                shore_buffer_m: 0.35,
+            });
+        }
+
+        let mut all_street_frontages_map: BTreeMap<
+            String,
+            super::composition_spec::StreetFrontageSpec,
+        > = BTreeMap::new();
+        for st in &canonical_spec.street_frontages {
+            all_street_frontages_map.insert(st.id.clone(), st.clone());
+        }
+        for st in &blocks_plan.street_frontages {
+            all_street_frontages_map
+                .entry(st.id.clone())
+                .or_insert_with(|| st.clone());
+        }
+        let merged_street_frontages: Vec<_> = all_street_frontages_map.into_values().collect();
+        let grading_query_adapter = GradingSurfaceQueryAdapter {
+            grading: &grading_plan,
+            protected: &merged_protected,
+        };
+        let mut world_ctx = CommunityWorldContext::from_composition_and_plan(
+            &canonical_spec,
+            &self.plan,
+            &grading_query_adapter,
+            &macro_field,
+        )
+        .with_streets(&merged_street_frontages)
+        .with_urban_blocks(&blocks_plan.urban_blocks)
+        .with_extra_aabb_exclusions(extra_aabb_exclusions)
+        .with_exclusion_mask(exclusion_mask.clone());
+        if let Some(ref rg) = active_road_graph {
+            world_ctx = world_ctx.with_road_graph(rg);
+        }
+
+        let mut sorted_hab_zones: Vec<&super::composition_spec::HabitatCommunitySpec> =
+            canonical_spec.habitat_communities.iter().collect();
+        sorted_hab_zones.sort_by(|a, b| a.id.cmp(&b.id));
+        let mut habitat_communities_v07: Vec<CommunityV07Result> =
+            Vec::with_capacity(sorted_hab_zones.len());
+        let mut canopy_patches: Vec<CanopyPatch> = Vec::with_capacity(sorted_hab_zones.len() + 4);
+        for zone in sorted_hab_zones {
+            let comm = generate_community_v07(zone, &metrics_catalog, &world_ctx, seed)?;
+            canopy_patches.push(comm.canopy_patch);
+            habitat_communities_v07.push(comm);
+        }
+
+        let mut geological_outcrops: Vec<HabitatInstance> = Vec::new();
+        for rf in &canonical_spec.rock_formations {
+            geological_outcrops.extend(place_geological_outcrops(
+                rf,
+                &metrics_catalog,
+                &world_ctx,
+                seed,
+            ));
+        }
+        geological_outcrops.sort_by(|a, b| a.instance_id.cmp(&b.instance_id));
+
+        // 10. Geological Ridge Skeleton (`WP-070-Q` `sample_ridge_system` + ridge `CanopyPatch`es).
+        let ridge_coords = if options.ridge_anchor_coords_xz.is_empty() {
+            default_v7_ridge_anchor_coords()
+        } else {
+            let mut sorted = options.ridge_anchor_coords_xz.clone();
+            sorted.sort_by(|a, b| a.0.cmp(&b.0));
+            sorted
+        };
+        let mut ridge_anchors: Vec<SiteRidgeAnchor> = Vec::with_capacity(ridge_coords.len());
+        let mut distinct_ridge_bands: BTreeSet<u8> = BTreeSet::new();
+        for (id, pt) in ridge_coords {
+            let sample = sample_ridge_system(pt[0], pt[1], seed);
+            if sample.silhouette_layer_band > 0 {
+                distinct_ridge_bands.insert(sample.silhouette_layer_band);
+            }
+            ridge_anchors.push(SiteRidgeAnchor {
+                id,
+                x_m: pt[0],
+                z_m: pt[1],
+                sample,
+            });
+        }
+        for ridge_box in [
+            [-900.0_f64, -1700.0, -300.0, -900.0],
+            [300.0, -1700.0, 900.0, -900.0],
+            [-900.0, -900.0, -480.0, -320.0],
+            [520.0, -900.0, 980.0, -320.0],
+        ] {
+            if let Ok(b) = BoundsXZ::from_meters(ridge_box[0], ridge_box[1], ridge_box[2], ridge_box[3]) {
+                if let Ok(patch) = sample_ridge_canopy_patch(b, seed) {
+                    canopy_patches.push(patch);
+                }
+            }
+        }
+
+        // 11. Unified `WP-070-H` `encode_surface` / `encode_ground_cover` material channel audit.
+        let surface_channel_probes = build_v7_surface_channel_probes(
+            &grading_plan,
+            &water_domain,
+            &canonical_spec,
+        )?;
+        let max_surface_weight_sum_error = surface_channel_probes
+            .iter()
+            .map(|p| p.weight_sum_error)
+            .fold(0.0_f32, f32::max);
+
+        // 12. View-Error-Driven Refinement Priority Profile (`WP-070-O` `score_refinement`).
+        let refinement_view = options.refinement_view.unwrap_or_else(|| RefinementView {
+            camera_pos_m: CANONICAL_H3_CAMERA_XYZ,
+            forward_xyz: Some(normalize_dir3([
+                (CANONICAL_H3_LOOK_AT_XYZ[0] - CANONICAL_H3_CAMERA_XYZ[0]) as f32,
+                (CANONICAL_H3_LOOK_AT_XYZ[1] - CANONICAL_H3_CAMERA_XYZ[1]) as f32,
+                (CANONICAL_H3_LOOK_AT_XYZ[2] - CANONICAL_H3_CAMERA_XYZ[2]) as f32,
+            ])),
+            viewport_height_px: 1080.0,
+            fov_y_deg: CANONICAL_H3_FOV_Y_DEG as f32,
+            focal_length_px: None,
+            projected_total_tris: 0,
+            old_tile_tris: 0,
+        });
+        let refinement_profile = build_v7_refinement_profile(
+            &grading_plan,
+            &water_domain,
+            &urban_blocks.buildings,
+            refinement_view,
+            &options.refinement_budget,
+        )?;
+
+        // 13. Horizon Exclusions & Superseded Legacy Terraces.
+        let (horizon_exclusions, superseded_legacy_terraces, _) =
+            build_composition_horizon_exclusions(
+                &canonical_spec,
+                &blocks_plan,
+                &arcade_runs,
+                &citadel,
+                &waterfront_v06,
+            );
+
+        // 14. Save-Compatibility & Explicit Terrain-Revision Migration Deltas + Safe Landings.
+        let entity_anchors: &[SavedEntityAnchor] = options
+            .saved_world
+            .as_ref()
+            .map(|sw| sw.entity_anchors.as_slice())
+            .unwrap_or(&[]);
+        let migration_report = build_terrain_migration_report(
+            options.migration_policy,
+            source_gen_ver,
+            V07_SITE_GENERATOR_VERSION,
+            source_terrain_rev,
+            active_terrain_rev,
+            preserved_legacy_terrain,
+            do_migrate,
+            migration_available,
+            preserved_edit_count,
+            &grading_plan,
+            &water_domain,
+            entity_anchors,
+        )?;
+
+        // 15. Summary Metrics & Master Canonical SHA-256 Digest.
+        let primary_h3_metrics = visibility_report
+            .camera_reports
+            .first()
+            .map(|r| (&r.primary_metrics_verify, r.neighborhood_pass_rate_01));
+        let (h3_roof_pct, h3_bld_cit_pct, h3_cit_h_pct, h3_depth_layers, h3_nb_rate) =
+            match primary_h3_metrics {
+                Some((m, nb)) => (
+                    m.roof_area_pct,
+                    m.building_and_citadel_pct,
+                    m.citadel_screen_height_pct,
+                    m.true_building_roof_depth_layers,
+                    nb,
+                ),
+                None => (0.0, 0.0, 0.0, 0, 0.0),
+            };
+        let max_foundation_air_gap_m = foundation_plans
+            .iter()
+            .map(|p| p.max_air_gap_q.to_meters())
+            .fold(0.0_f64, f64::max);
+
+        let mut solution = SiteSolutionV7 {
+            schema_version: site_revision.schema_version,
+            generator_version: V07_SITE_GENERATOR_VERSION,
+            region_id: canonical_spec.region_id.clone(),
+            revision: site_revision,
+            grading_plan,
+            climbing_streets,
+            waterfront_v06,
+            water_domain,
+            urban_blocks,
+            visibility_report,
+            building_seats,
+            foundation_plans,
+            rejected_building_seats,
+            shared_wall_merges,
+            bearing_graph,
+            bearing_graph_report,
+            corridor_arcade_runs,
+            arcade_runs,
+            citadel,
+            citadel_structures,
+            citadel_support_links,
+            citadel_support_report,
+            arcade_plinth_report,
+            rock_formations,
+            rock_formation_specs: canonical_spec.rock_formations.clone(),
+            outcrop_bindings,
+            habitat_communities_v07,
+            canopy_patches,
+            habitat_exclusion_mask: exclusion_mask,
+            habitat_exclusions,
+            geological_outcrops,
+            ridge_anchors,
+            surface_channel_probes,
+            refinement_profile,
+            horizon_exclusions,
+            superseded_legacy_terraces,
+            migration_report,
+            summary: SiteSolutionSummaryV7 {
+                region_id: canonical_spec.region_id.clone(),
+                generator_version: V07_SITE_GENERATOR_VERSION,
+                revision: site_revision,
+                combined_revision: combined_rev_u64,
+                grading_node_count: 0,
+                grading_road_count: 0,
+                grading_parcel_count: 0,
+                grading_protected_yield_count: 0,
+                urban_block_count: 0,
+                roof_sea_building_count: 0,
+                solved_foundation_count: 0,
+                rejected_building_seat_count: 0,
+                shared_wall_merge_count: 0,
+                merged_terrace_group_count: 0,
+                bearing_graph_link_count: 0,
+                bearing_graph_all_authoritative: false,
+                max_foundation_air_gap_m,
+                h3_visibility_all_gates_passed: false,
+                h3_roof_area_pct: h3_roof_pct,
+                h3_building_and_citadel_pct: h3_bld_cit_pct,
+                h3_citadel_screen_height_pct: h3_cit_h_pct,
+                h3_visible_roof_depth_layers: h3_depth_layers,
+                h3_neighborhood_pass_rate_01: h3_nb_rate,
+                citadel_structure_count: 0,
+                citadel_support_link_count: 0,
+                citadel_missing_arcade_plinth_count: 0,
+                citadel_resolved_vault_bay_count: 0,
+                arcade_run_count: 0,
+                water_wet_cell_count: 0,
+                water_dry_leak_cell_count: 0,
+                water_contour_segment_count: 0,
+                water_all_structures_grounded: false,
+                habitat_community_v07_count: 0,
+                canopy_patch_count: 0,
+                geological_outcrop_count: 0,
+                ridge_anchor_count: 0,
+                ridge_distinct_depth_bands: distinct_ridge_bands.len(),
+                surface_channel_probe_count: 0,
+                max_surface_weight_sum_error,
+                refinement_eligible_probe_count: 0,
+                preserved_legacy_terrain,
+                terrain_migrated: do_migrate,
+                migration_delta_count: 0,
+                migration_relocation_count: 0,
+                digest_hex: String::new(),
+            },
+            digest: [0u8; 32],
+            digest_hex: String::new(),
+        };
+
+        solution.summary.grading_node_count = solution.grading_plan.nodes.len();
+        solution.summary.grading_road_count = solution.grading_plan.roads.len();
+        solution.summary.grading_parcel_count = solution.grading_plan.parcels.len();
+        solution.summary.grading_protected_yield_count =
+            solution.grading_plan.diagnostics.protected_yields.len();
+        solution.summary.urban_block_count = solution.urban_blocks.blocks.len();
+        solution.summary.roof_sea_building_count = solution.urban_blocks.buildings.len();
+        solution.summary.solved_foundation_count = solution.foundation_plans.len();
+        solution.summary.rejected_building_seat_count = solution.rejected_building_seats.len();
+        solution.summary.shared_wall_merge_count = solution.shared_wall_merges.merges.len();
+        solution.summary.merged_terrace_group_count =
+            solution.shared_wall_merges.terrace_groups.len();
+        solution.summary.bearing_graph_link_count = solution.bearing_graph.links.len();
+        solution.summary.bearing_graph_all_authoritative =
+            solution.bearing_graph_report.all_sources_authoritative;
+        solution.summary.h3_visibility_all_gates_passed =
+            solution.visibility_report.all_hard_gates_passed;
+        solution.summary.citadel_structure_count = solution.citadel_structures.len();
+        solution.summary.citadel_support_link_count = solution.citadel_support_links.len();
+        solution.summary.citadel_missing_arcade_plinth_count =
+            solution.citadel_support_report.missing_arcade_plinth_count;
+        solution.summary.citadel_resolved_vault_bay_count =
+            solution.citadel_support_report.resolved_arcade_vault_bay_count;
+        solution.summary.arcade_run_count = solution.arcade_runs.len();
+        solution.summary.water_wet_cell_count = solution.water_domain.stats.wet_cell_count;
+        solution.summary.water_dry_leak_cell_count =
+            solution.water_domain.stats.dry_leak_cell_count;
+        solution.summary.water_contour_segment_count =
+            solution.water_domain.stats.contour_segment_count;
+        solution.summary.water_all_structures_grounded =
+            solution.water_domain.all_structures_grounded;
+        solution.summary.habitat_community_v07_count = solution.habitat_communities_v07.len();
+        solution.summary.canopy_patch_count = solution.canopy_patches.len();
+        solution.summary.geological_outcrop_count = solution.geological_outcrops.len();
+        solution.summary.ridge_anchor_count = solution.ridge_anchors.len();
+        solution.summary.surface_channel_probe_count = solution.surface_channel_probes.len();
+        solution.summary.refinement_eligible_probe_count =
+            solution.refinement_profile.eligible_count;
+        solution.summary.migration_delta_count = solution.migration_report.deltas.len();
+        solution.summary.migration_relocation_count = solution.migration_report.relocations.len();
+
+        let digest = compute_site_solution_v7_digest(&canonical_spec, &solution);
+        let digest_hex = digest_to_hex(&digest);
+        solution.digest = digest;
+        solution.digest_hex = digest_hex.clone();
+        solution.summary.digest_hex = digest_hex;
+
+        solution.validate_revision_consistency()?;
+        Ok(solution)
+    }
+
+    /// Derive the live v0.7 terrain revision identifier for this pipeline's current edit state.
+    pub fn live_terrain_revision_v7(&self) -> u64 {
+        derive_terrain_revision_u64(self.seed, self.revision(), V07_SITE_GENERATOR_VERSION)
+    }
+
+    /// Return the active installed [`SiteSolutionV7`], if `install_site_v7` has been called.
+    pub fn active_site_v7(&self) -> Option<Arc<SiteSolutionV7>> {
+        self.site_v7
+            .read()
+            .expect("site_v7 lock poisoned")
+            .clone()
+    }
+
+    /// Install a solved [`SiteSolutionV7`] onto this pipeline after verifying single-revision
+    /// consistency against the live terrain revision (or legacy-save preservation lock).
+    pub fn install_site_v7(&self, solution: Arc<SiteSolutionV7>) -> Result<(), SiteError> {
+        solution.validate_revision_consistency()?;
+        if !solution.migration_report.preserved_legacy_terrain {
+            let live_t = self.live_terrain_revision_v7();
+            if solution.revision.terrain_revision != live_t
+                && solution.revision.seed == self.seed
+            {
+                return Err(SiteError::RevisionMismatch {
+                    expected: SiteRevision::new(
+                        self.seed,
+                        live_t,
+                        solution.revision.composition_revision,
+                    ),
+                    actual: solution.revision,
+                });
+            }
+        }
+        let mut guard = self.site_v7.write().expect("site_v7 lock poisoned");
+        *guard = Some(solution);
+        Ok(())
+    }
+
+    /// Verify that a previously solved [`SiteSolutionV7`] still matches this pipeline's live
+    /// terrain revision (rejects stale city/terrain combinations after edits).
+    pub fn verify_site_revision(&self, solution: &SiteSolutionV7) -> Result<(), SiteError> {
+        solution.validate_revision_consistency()?;
+        if solution.migration_report.preserved_legacy_terrain {
+            return Ok(());
+        }
+        let live_t = derive_terrain_revision_u64(
+            solution.revision.seed,
+            self.revision(),
+            V07_SITE_GENERATOR_VERSION,
+        );
+        if solution.revision.terrain_revision != live_t {
+            return Err(SiteError::RevisionMismatch {
+                expected: SiteRevision::new(
+                    solution.revision.seed,
+                    live_t,
+                    solution.revision.composition_revision,
+                ),
+                actual: solution.revision,
+            });
+        }
+        Ok(())
+    }
+
+    /// Return the active v0.7 [`SiteRevision`] (from installed [`SiteSolutionV7`], or synthesized
+    /// deterministically from this pipeline's live terrain state when no v0.7 site is installed).
+    pub fn site_revision_v7(&self) -> SiteRevision {
+        if let Some(sol) = self.active_site_v7() {
+            return sol.revision;
+        }
+        let t_rev = self.live_terrain_revision_v7();
+        let c_rev = self
+            .composition
+            .as_ref()
+            .map(|c| hash_bytes_48(b"SEED_V07_COMP_REV\0", &c.digest))
+            .unwrap_or(1);
+        SiteRevision::new(self.seed, t_rev, c_rev)
+    }
+
+    /// Build a unified v0.7.0 surface tile packet (`request_surface_tile_v7` backend) with
+    /// single-revision enforcement, `WP-070-H` canonical `encode_surface` channels, cross-LOD
+    /// border lock (`stitch_refined_border`), optional `WP-070-O` hero focus (`0.0625 m`)
+    /// refinement, `WP-070-P` ground cover, and `WP-070-Q` ridge metadata.
+    pub fn build_surface_tile_v7(
+        &self,
+        tile_x: i32,
+        tile_z: i32,
+        options: &SurfaceTileOptionsV7,
+    ) -> Result<SurfaceTilePacketV7, SiteError> {
+        let t0 = Instant::now();
+        let active_sol = self.active_site_v7();
+        let site_rev = self.site_revision_v7();
+
+        if let Some(exp) = options.expected_site_revision {
+            site_rev.require_match(&exp)?;
+        }
+        if let Some(ref sol) = active_sol {
+            self.verify_site_revision(sol)?;
+        }
+
+        let clamped_lod = options
+            .lod
+            .unwrap_or_else(|| self.canonical_support_lod(tile_x, tile_z))
+            .min(MAX_TILE_LOD);
+        let resolved_nbrs = options.neighbor_lods.resolved(clamped_lod);
+        let (cell_size_m, cells_per_side) = lod_grid_params(clamped_lod);
+        let (rev, edits) = self.snapshot_edit_state();
+
+        let tile_aabb = tile_bounds_xz(tile_x, tile_z);
+        let tile_cx = 0.5 * (tile_aabb[0] + tile_aabb[2]);
+        let tile_cz = 0.5 * (tile_aabb[1] + tile_aabb[3]);
+        let in_pilot = aabb_overlaps(tile_aabb, self.plan.bounds_xz);
+
+        // Fetch or build authoritative multi-span column tile + cardinal halo.
+        // Inside the pilot (arches/caves/volumetric edits) or legacy-preserved saves, keep full
+        // multi-span column synthesis; outside the pilot inside the v0.7 GradingPlan domain,
+        // materialize directly from WP-070-I `build_columns_from_grading_plan`!
+        let get_col = |tx: i32, tz: i32, lod: u8| -> Result<Arc<ColumnTile>, SiteError> {
+            let b = tile_bounds_xz(tx, tz);
+            let overlaps_pilot = aabb_overlaps(b, self.plan.bounds_xz);
+            if !overlaps_pilot {
+                if let Some(ref sol) = active_sol {
+                    if !sol.migration_report.preserved_legacy_terrain {
+                        if let Ok(tb) = BoundsXZ::from_meters(b[0], b[1], b[2], b[3]) {
+                            if sol.grading_plan.bounds.contains_point(PointQ::new(tb.min_x_q, tb.min_z_q))
+                                && sol
+                                    .grading_plan
+                                    .bounds
+                                    .contains_point(PointQ::new(tb.max_x_q, tb.max_z_q))
+                            {
+                                let (cs, cps) = lod_grid_params(lod);
+                                let col_tile = build_columns_from_grading_plan(
+                                    tx,
+                                    tz,
+                                    cs,
+                                    cps,
+                                    lod,
+                                    &sol.grading_plan,
+                                    rev,
+                                )?;
+                                return Ok(Arc::new(col_tile));
+                            }
+                        }
+                    }
+                }
+            }
+            Ok(self.get_or_build_column_tile(tx, tz, lod, rev, &edits))
+        };
+
+        let center = get_col(tile_x, tile_z, clamped_lod)?;
+        let west_same = get_col(tile_x - 1, tile_z, clamped_lod)?;
+        let east_same = get_col(tile_x + 1, tile_z, clamped_lod)?;
+        let north_same = get_col(tile_x, tile_z - 1, clamped_lod)?;
+        let south_same = get_col(tile_x, tile_z + 1, clamped_lod)?;
+        let neighbors = NeighborColumns::cardinal(
+            Some(west_same.as_ref()),
+            Some(east_same.as_ref()),
+            Some(north_same.as_ref()),
+            Some(south_same.as_ref()),
+        );
+
+        let macro_ws = self.macro_watershed_for_world(tile_cx, tile_cz);
+        let mut base_pkt = if let Some(ref rf) = self.rock_formations {
+            let mat_cb = make_mesher_material_callback_with_rock_formations(
+                &self.field,
+                Some(&macro_ws.tile),
+                Some(rf.as_ref()),
+            );
+            mesh_tile(center.as_ref(), clamped_lod, &neighbors, Some(&mat_cb))
+        } else if let Some(ref sol) = active_sol {
+            let mat_cb = make_mesher_material_callback_with_rock_formations(
+                &self.field,
+                Some(&macro_ws.tile),
+                Some(&sol.rock_formations),
+            );
+            mesh_tile(center.as_ref(), clamped_lod, &neighbors, Some(&mat_cb))
+        } else {
+            let mat_cb = make_mesher_material_callback(&self.field, Some(&macro_ws.tile));
+            mesh_tile(center.as_ref(), clamped_lod, &neighbors, Some(&mat_cb))
+        };
+
+        let edge_specs = [
+            (TileEdge::West, tile_x - 1, tile_z, resolved_nbrs[0]),
+            (TileEdge::East, tile_x + 1, tile_z, resolved_nbrs[1]),
+            (TileEdge::North, tile_x, tile_z - 1, resolved_nbrs[2]),
+            (TileEdge::South, tile_x, tile_z + 1, resolved_nbrs[3]),
+        ];
+        let mut coarse_cols: [Option<Arc<ColumnTile>>; 4] = [None, None, None, None];
+        for (idx, &(_, nx, nz, nbr_lod)) in edge_specs.iter().enumerate() {
+            if nbr_lod > clamped_lod {
+                coarse_cols[idx] = Some(get_col(nx, nz, nbr_lod)?);
+            }
+        }
+
+        // Compute WP-070-P ground cover & WP-070-Q ridge sample + WP-070-O priority at tile center.
+        let cx_q = meters_to_q(tile_cx)?;
+        let cz_q = meters_to_q(tile_cz)?;
+        let center_ridge_sample = sample_ridge_system(tile_cx, tile_cz, site_rev.seed);
+        let (center_ground_cover, center_site_sample) = if let Some(ref sol) = active_sol {
+            let (gc, _) = sol.sample_ground_cover_and_channels(cx_q, cz_q)?;
+            let ss = sol.sample(cx_q, cz_q, SurfaceLayer::Engineered)?;
+            (gc, ss)
+        } else {
+            let y_q = meters_to_q(center_ridge_sample.elevation_m)?;
+            let gc = GroundCover {
+                substrate: center_ridge_sample.lithology.as_u8(),
+                paving: 0.0,
+                soil: 0.5,
+                moss: 0.2,
+                gravel: 0.2,
+                wear: 0.0,
+                runoff: 0.2,
+                snow: center_ridge_sample.snow_coverage.clamp(0.0, 1.0),
+            }
+            .clamped_finite()?;
+            let ss = SiteSample {
+                natural_y_q: y_q,
+                engineered_y_q: y_q,
+                normal: [0.0, 1.0, 0.0],
+                slope: center_ridge_sample.slope_gradient.max(0.0),
+                curvature: center_ridge_sample.ridge_curvature,
+                moisture: 0.25,
+                road_distance_m: 100.0,
+                shore_distance_m: center_ridge_sample.elevation_m as f32,
+                material: SurfaceClass::from_relief_material(
+                    center_ridge_sample.lithology.default_material(),
+                ),
+                owner_id: 1,
+                revision: site_rev.combined_revision_u64(),
+            };
+            (gc, ss)
+        };
+
+        let ref_budget = build_v7_refinement_budget(options);
+        let ref_view = RefinementView {
+            camera_pos_m: options
+                .focus_pos
+                .unwrap_or([tile_cx, center_site_sample.engineered_y_q.to_meters() + 8.0, tile_cz + 8.0]),
+            forward_xyz: options.camera_forward,
+            viewport_height_px: if options.viewport_height_px.is_finite()
+                && options.viewport_height_px > 1.0
+            {
+                options.viewport_height_px
+            } else {
+                1080.0
+            },
+            fov_y_deg: if options.fov_y_deg.is_finite() {
+                options.fov_y_deg.clamp(10.0, 150.0)
+            } else {
+                60.0
+            },
+            focal_length_px: None,
+            projected_total_tris: options.projected_total_tris,
+            old_tile_tris: if options.old_tile_tris > 0 {
+                options.old_tile_tris
+            } else {
+                base_pkt.indices.len() / 3
+            },
+        };
+        let center_cell = SurfaceCell::from_site_sample(
+            tile_cx,
+            tile_cz,
+            cell_size_m as f32,
+            0.25,
+            &center_site_sample,
+            None,
+        );
+        let center_priority = score_refinement(&center_cell, &ref_view, &ref_budget);
+
+        let base_collider_tris_len = base_pkt.collider_tris.len();
+        let mut stitch_reports = [RefinedStitchReport::default(); 4];
+        let (mut final_pkt, refinement_report, refined, fallback_used, fallback_reason, surface_layer) =
+            if options.refine {
+                let empty_rf: &[super::composition_spec::RockFormationSpec] = &[];
+                let rock_specs: &[super::composition_spec::RockFormationSpec] = active_sol
+                    .as_ref()
+                    .map(|s| s.rock_formation_specs.as_slice())
+                    .unwrap_or(empty_rf);
+
+                // Extract local building footprints, roads, & shorelines overlapping this tile for
+                // WP-070-O architectural contact/road/shore importance boosts.
+                let mut local_footprints: Vec<Vec<[f64; 2]>> = Vec::new();
+                let mut local_roads: Vec<Vec<[f64; 2]>> = Vec::new();
+                let mut local_shores: Vec<Vec<[f64; 2]>> = Vec::new();
+                let mut feature_hints: Vec<FeatureEdgeHint> = Vec::new();
+                let padded_aabb = [
+                    tile_aabb[0] - 12.0,
+                    tile_aabb[1] - 12.0,
+                    tile_aabb[2] + 12.0,
+                    tile_aabb[3] + 12.0,
+                ];
+                if let Some(ref sol) = active_sol {
+                    for bld in &sol.urban_blocks.buildings {
+                        if let Some(bb) = polygon_aabb_xz(&bld.envelope.footprint_xz) {
+                            if aabb_overlaps(bb, padded_aabb) {
+                                local_footprints.push(bld.envelope.footprint_xz.clone());
+                            }
+                        }
+                    }
+                    for r in &sol.grading_plan.roads {
+                        let pts: Vec<[f64; 2]> = r
+                            .centerline
+                            .iter()
+                            .map(|p| [p.x_q.to_meters(), p.z_q.to_meters()])
+                            .collect();
+                        if pts.iter().any(|p| {
+                            p[0] >= padded_aabb[0]
+                                && p[0] <= padded_aabb[2]
+                                && p[1] >= padded_aabb[1]
+                                && p[1] <= padded_aabb[3]
+                        }) {
+                            feature_hints.push(FeatureEdgeHint {
+                                kind: BoundaryFeatureKind::StreetCurb,
+                                polyline_xz: pts.clone(),
+                                influence_radius_m: (r.width_q.to_meters() as f32 * 0.6)
+                                    .clamp(2.0, 8.0),
+                                salience_boost_m: 0.35,
+                            });
+                            local_roads.push(pts);
+                        }
+                    }
+                    for seg in &sol.water_domain.contour_segments {
+                        let a = seg.a_xz_m;
+                        let b = seg.b_xz_m;
+                        if (a[0] >= padded_aabb[0]
+                            && a[0] <= padded_aabb[2]
+                            && a[1] >= padded_aabb[1]
+                            && a[1] <= padded_aabb[3])
+                            || (b[0] >= padded_aabb[0]
+                                && b[0] <= padded_aabb[2]
+                                && b[1] >= padded_aabb[1]
+                                && b[1] <= padded_aabb[3])
+                        {
+                            local_shores.push(vec![a, b]);
+                        }
+                    }
+                }
+
+                let mut topology = SurfaceTopology::new(center.as_ref())
+                    .with_neighbors(neighbors)
+                    .with_rock_formations(rock_specs)
+                    .with_feature_hints(&feature_hints)
+                    .with_building_footprints(&local_footprints)
+                    .with_road_polylines(&local_roads)
+                    .with_shoreline_polylines(&local_shores)
+                    .with_seed(site_rev.seed);
+                if let Some(ref sol) = active_sol {
+                    topology = topology.with_site_surface(sol.as_ref());
+                }
+                if let Some(focus) = options.focus_pos {
+                    topology = topology.with_camera(focus, options.camera_forward);
+                }
+                for (idx, (edge, _, _, _)) in edge_specs.iter().enumerate() {
+                    if let Some(ref coarse) = coarse_cols[idx] {
+                        topology = topology.with_coarse_neighbor(*edge, coarse.as_ref());
+                    }
+                }
+
+                let (mut rpkt, report) = refine_surface_with_report(&base_pkt, &ref_budget, &topology);
+                for (idx, &(edge, _, _, _)) in edge_specs.iter().enumerate() {
+                    if let Some(ref coarse) = coarse_cols[idx] {
+                        stitch_reports[idx] = stitch_refined_border(
+                            &mut rpkt,
+                            center.as_ref(),
+                            None,
+                            coarse.as_ref(),
+                            edge,
+                        );
+                    }
+                }
+                let is_refined = report.refined_cells > 0;
+                let (fb_used, fb_reason) = if is_refined {
+                    (false, String::new())
+                } else if options.budget_tris == 0
+                    || report.budget_capped_cells > 0
+                    || report.input_visual_triangles >= ref_budget.max_triangles
+                {
+                    (true, "budget_exhausted".to_string())
+                } else {
+                    (true, "low_error_interior".to_string())
+                };
+                (
+                    rpkt,
+                    report,
+                    is_refined,
+                    fb_used,
+                    fb_reason,
+                    SurfaceLayer::Visual,
+                )
+            } else {
+                for (idx, &(edge, _, _, _)) in edge_specs.iter().enumerate() {
+                    if let Some(ref coarse) = coarse_cols[idx] {
+                        stitch_reports[idx] = stitch_refined_border(
+                            &mut base_pkt,
+                            center.as_ref(),
+                            None,
+                            coarse.as_ref(),
+                            edge,
+                        );
+                    }
+                }
+                let tris = base_pkt.indices.len() / 3;
+                let ctris = base_pkt.collider_tris.len() / 3;
+                let rep = RefinementReport {
+                    input_visual_triangles: tris,
+                    output_visual_triangles: tris,
+                    input_collider_triangles: ctris,
+                    output_collider_triangles: ctris,
+                    finest_voxel_size_m: cell_size_m as f32,
+                    ..RefinementReport::default()
+                };
+                (base_pkt, rep, false, false, String::new(), SurfaceLayer::Bearing)
+            };
+
+        // Enforce WP-070-H canonical visual material channel encoding across all vertices.
+        let channels_canonicalized_count = canonicalize_packet_surface_channels(&mut final_pkt);
+        final_pkt.seal();
+
+        let collider_parity_ok = refinement_report.max_walkable_deviation_m
+            <= MAX_AUTHORITATIVE_WALKABLE_DEVIATION_M + 1e-6
+            && (!options.refine || final_pkt.collider_tris.len() == base_collider_tris_len)
+            && (cells_per_side > 0)
+            && (in_pilot || !final_pkt.positions.is_empty());
+
+        Ok(SurfaceTilePacketV7 {
+            tile_x,
+            tile_z,
+            lod: clamped_lod,
+            site_revision: site_rev,
+            surface_layer,
+            packet: final_pkt,
+            refined,
+            fallback_used,
+            fallback_reason,
+            collider_parity_ok,
+            channels_canonicalized_count,
+            stitch_reports,
+            refinement_report,
+            center_priority,
+            center_ground_cover,
+            center_ridge_sample,
+            build_ms: t0.elapsed().as_secs_f64() * 1000.0,
+        })
+    }
+
+    /// Execute a batch of v0.7.0 structural bearing probes (`query_bearing_v7` backend).
+    ///
+    /// Enforces `SurfaceLayer::Visual` rejection, single-revision matching, non-self-support,
+    /// and truthful `bearing_source` provenance (NEVER spoofing `MacroFallback` as verified).
+    pub fn query_bearing_v7(
+        &self,
+        probes: &[BearingProbe],
+        require_authoritative: bool,
+    ) -> Result<Vec<BearingQueryResultV7>, SiteError> {
+        let active_sol = self.active_site_v7();
+        if let Some(ref sol) = active_sol {
+            self.verify_site_revision(sol)?;
+        }
+
+        let mut results = Vec::with_capacity(probes.len());
+        for (idx, &probe) in probes.iter().enumerate() {
+            let req_id = format!("probe_{idx}");
+            let res = self.query_single_bearing_v7(
+                probe,
+                &req_id,
+                require_authoritative,
+                active_sol.as_deref(),
+            );
+            results.push(res);
+        }
+        Ok(results)
+    }
+
+    /// Execute a single structural bearing probe with truthful provenance reporting.
+    pub fn query_single_bearing_v7(
+        &self,
+        probe: BearingProbe,
+        requester_id: &str,
+        require_authoritative: bool,
+        active_sol: Option<&SiteSolutionV7>,
+    ) -> BearingQueryResultV7 {
+        if let Err(err) = probe.validate() {
+            return BearingQueryResultV7 {
+                found: false,
+                authoritative_verified: false,
+                hit: None,
+                error: Some(err),
+            };
+        }
+
+        // First consult authoritative v0.7 SiteSolutionV7 when installed.
+        if let Some(sol) = active_sol {
+            match sol.bearing_below(probe) {
+                Ok(hit) => {
+                    let is_auth = hit.hit_source.is_authoritative_acceptance_source()
+                        && hit.material.is_structural_bearing()
+                        && (probe.exclude_owner_id == 0 || hit.owner_id != probe.exclude_owner_id);
+                    if require_authoritative && !is_auth {
+                        let err = hit
+                            .validate_for_acceptance(requester_id, probe.exclude_owner_id)
+                            .err()
+                            .unwrap_or_else(|| SiteError::UnsupportedBearing {
+                                id: requester_id.to_string(),
+                                reason: format!(
+                                    "bearing_source {:?} is not authoritative",
+                                    hit.hit_source
+                                ),
+                            });
+                        return BearingQueryResultV7 {
+                            found: true,
+                            authoritative_verified: false,
+                            hit: Some(hit),
+                            error: Some(err),
+                        };
+                    }
+                    return BearingQueryResultV7 {
+                        found: true,
+                        authoritative_verified: is_auth,
+                        hit: Some(hit),
+                        error: None,
+                    };
+                }
+                Err(err) => {
+                    return BearingQueryResultV7 {
+                        found: false,
+                        authoritative_verified: false,
+                        hit: None,
+                        error: Some(err),
+                    };
+                }
+            }
+        }
+
+        // Fallback when `solve_site_v7` has not yet been installed: query authoritative
+        // multi-span `ColumnTile`s inside the active pipeline revision!
+        let site_rev = self.site_revision_v7();
+        let expected_rev = site_rev.combined_revision_u64();
+        if probe.expected_revision != 0 && probe.expected_revision != expected_rev {
+            return BearingQueryResultV7 {
+                found: false,
+                authoritative_verified: false,
+                hit: None,
+                error: Some(SiteError::RevisionMismatch {
+                    expected: SiteRevision {
+                        seed: site_rev.seed,
+                        terrain_revision: probe.expected_revision,
+                        composition_revision: site_rev.composition_revision,
+                        schema_version: site_rev.schema_version,
+                    },
+                    actual: site_rev,
+                }),
+            };
+        }
+
+        let x_m = q_to_meters(probe.x_q);
+        let z_m = q_to_meters(probe.z_q);
+        let y_m = q_to_meters(probe.start_y_q);
+        let drop_m = q_to_meters(probe.max_drop_q);
+        let clear_m = q_to_meters(probe.min_clearance_q);
+
+        if let Some(sh) = self.sample_support(x_m, y_m, z_m, drop_m, clear_m) {
+            if probe.exclude_owner_id != 0 && u64::from(sh.owner_id) == probe.exclude_owner_id {
+                return BearingQueryResultV7 {
+                    found: false,
+                    authoritative_verified: false,
+                    hit: None,
+                    error: Some(SiteError::UnsupportedBearing {
+                        id: requester_id.to_string(),
+                        reason: "self-support excluded".to_string(),
+                    }),
+                };
+            }
+            let hit_source = if SpanFlags::has(sh.flags, SpanFlags::BRIDGE_DECK) {
+                BearingSourceKind::BridgeStructure
+            } else if SpanFlags::has(sh.flags, SpanFlags::MASONRY_PLINTH)
+                || SpanFlags::has(sh.flags, SpanFlags::RETAINING_WALL)
+            {
+                BearingSourceKind::MasonryPlinth
+            } else if SpanFlags::has(sh.flags, SpanFlags::PARCEL_PAD)
+                || SpanFlags::has(sh.flags, SpanFlags::STREET_DECK)
+            {
+                BearingSourceKind::EngineeredColumn
+            } else {
+                BearingSourceKind::NaturalColumn
+            };
+            let hit = BearingHit {
+                y_q: sh.y_q,
+                normal: sh.normal_approx,
+                material: SurfaceClass::from_relief_material(sh.material),
+                hit_source,
+                layer: probe.layer,
+                owner_id: u64::from(sh.owner_id),
+                span_index: sh.span_index,
+                solid_thickness_q: Q(4_000),
+                clearance_above_q: sh.clearance_above_q,
+                revision: expected_rev,
+            };
+            let is_auth = hit.validate_for_acceptance(requester_id, probe.exclude_owner_id).is_ok();
+            return BearingQueryResultV7 {
+                found: true,
+                authoritative_verified: is_auth,
+                hit: Some(hit),
+                error: if require_authoritative && !is_auth {
+                    hit.validate_for_acceptance(requester_id, probe.exclude_owner_id).err()
+                } else {
+                    None
+                },
+            };
+        }
+
+        BearingQueryResultV7 {
+            found: false,
+            authoritative_verified: false,
+            hit: None,
+            error: Some(SiteError::UnsupportedBearing {
+                id: requester_id.to_string(),
+                reason: "no solid bearing span found beneath probe".to_string(),
+            }),
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Internal v0.7.0 Pipeline Helpers (Pure Rust, Deterministic)
+// ---------------------------------------------------------------------------
+
+fn hash_bytes_48(domain_tag: &[u8], payload: &[u8]) -> u64 {
+    let mut h = Sha256::new();
+    h.update(domain_tag);
+    h.update(payload);
+    let d = h.finalize();
+    let raw = u64::from_le_bytes([d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7]])
+        & V07_REVISION_MASK_48;
+    if raw == 0 { 1 } else { raw }
+}
+
+fn derive_terrain_revision_u64(seed: u64, rev: TerrainRevision, generator_tag: u32) -> u64 {
+    let mut buf = Vec::with_capacity(44);
+    buf.extend_from_slice(&seed.to_le_bytes());
+    buf.extend_from_slice(&generator_tag.to_le_bytes());
+    buf.extend_from_slice(&rev.canonical_digest());
+    hash_bytes_48(b"SEED_V07_TERRAIN_REV\0", &buf)
+}
+
+fn derive_composition_revision_u64(spec: &CompositionSpec, epoch: u64) -> u64 {
+    let mut buf = Vec::with_capacity(44);
+    buf.extend_from_slice(&V07_SITE_GENERATOR_VERSION.to_le_bytes());
+    buf.extend_from_slice(&epoch.to_le_bytes());
+    buf.extend_from_slice(&spec.canonical_digest());
+    hash_bytes_48(b"SEED_V07_COMP_REV\0", &buf)
+}
+
+/// Stable snake_case error code for structured [`SiteError`] reporting.
+pub fn site_error_code(err: &SiteError) -> &'static str {
+    match err {
+        SiteError::NonFiniteValue { .. } => "non_finite_value",
+        SiteError::EmptyPolygon { .. } => "empty_polygon",
+        SiteError::SelfIntersectingFootprint { .. } => "self_intersecting_footprint",
+        SiteError::InvalidLayerForBearing { .. } => "invalid_layer_for_bearing",
+        SiteError::UnsupportedBearing { .. } => "unsupported_bearing",
+        SiteError::ProtectedVolumeConflict { .. } => "protected_volume_conflict",
+        SiteError::EntranceDisconnected { .. } => "entrance_disconnected",
+        SiteError::ExcessiveCut { .. } => "excessive_cut",
+        SiteError::RequiresArcade { .. } => "requires_arcade",
+        SiteError::ReplanParcel { .. } => "replan_parcel",
+        SiteError::CyclicSupportGraph { .. } => "cyclic_support_graph",
+        SiteError::MissingSupportRoot { .. } => "missing_support_root",
+        SiteError::RevisionMismatch { .. } => "revision_mismatch",
+        SiteError::OutOfBounds { .. } => "out_of_bounds",
+    }
+}
+
+fn resolve_v7_grading_bounds(
+    explicit: Option<BoundsXZ>,
+    corridor_xz: [f64; 4],
+    waterfront_xz: [f64; 4],
+    pilot_xz: [f64; 4],
+) -> Result<BoundsXZ, SiteError> {
+    if let Some(b) = explicit {
+        b.validate()?;
+        return Ok(b);
+    }
+    let min_x = corridor_xz[0].min(waterfront_xz[0]).min(pilot_xz[0]);
+    let min_z = corridor_xz[1].min(waterfront_xz[1]).min(pilot_xz[1]);
+    let max_x = corridor_xz[2].max(waterfront_xz[2]).max(pilot_xz[2]);
+    let max_z = corridor_xz[3].max(waterfront_xz[3]).max(pilot_xz[3]);
+    BoundsXZ::from_meters(min_x, min_z, max_x, max_z)
+}
+
+/// Frozen `S0` natural seabed + hillside + arch multi-span surface fed into `WP-070-I`
+/// [`solve_engineered_surface_with_config`].
+struct FrozenNaturalSiteSurfaceV7<'a> {
+    seed: u64,
+    revision_u64: u64,
+    is_capital_corridor: bool,
+    orography: &'a OrographyField,
+    bathymetry: &'a HarborBathymetryGrid,
+    pilot_bounds_xz: [f64; 4],
+    arches: &'a [ArchFeatureSpec],
+}
+
+impl FrozenNaturalSiteSurfaceV7<'_> {
+    fn raw_elevation_and_material(&self, x_m: f64, z_m: f64) -> (f64, SurfaceClass, f32, f32) {
+        if let Some(bs) = self.bathymetry.sample_world(x_m, z_m) {
+            if bs.cell_kind == WaterCellKind::QuayDeck {
+                // Return underlying solid seabed beneath quay masonry so quay footings never
+                // self-support on their own deck elevation.
+                return (-4.5, SurfaceClass::Sand, 1.0, -bs.shore_distance_m);
+            }
+            if bs.seabed_y_m < 0.0 || bs.water_depth_m > 0.0 {
+                return (
+                    f64::from(bs.seabed_y_m),
+                    if bs.seabed_y_m < -2.0 {
+                        SurfaceClass::AlluvialSilt
+                    } else {
+                        SurfaceClass::Sand
+                    },
+                    1.0,
+                    -bs.shore_distance_m,
+                );
+            }
+        }
+
+        if self.is_capital_corridor {
+            let ms = CapitalCorridorMacroField.sample_macro(x_m, z_m);
+            let mat = if ms.elevation <= 1.5 {
+                SurfaceClass::Sand
+            } else if ms.cliff_mask >= 0.45 {
+                SurfaceClass::from_relief_material(ms.lithology.default_material())
+            } else {
+                SurfaceClass::Limestone
+            };
+            (ms.elevation, mat, ms.wetness, ms.elevation as f32)
+        } else {
+            let ms = if x_m >= self.pilot_bounds_xz[0]
+                && x_m <= self.pilot_bounds_xz[2]
+                && z_m >= self.pilot_bounds_xz[1]
+                && z_m <= self.pilot_bounds_xz[3]
+            {
+                self.orography.sample_macro(x_m, z_m)
+            } else {
+                let r = sample_ridge_system(x_m, z_m, self.seed);
+                super::types::MacroSample {
+                    elevation: r.elevation_m,
+                    ridge_weight: r.ridge_crest_weight,
+                    cliff_mask: r.rock_face_sharpness,
+                    lithology: r.lithology,
+                    fault_offset: r.fault_offset_m,
+                    strata_phase: r.strata_phase,
+                    slope_2m: r.slope_gradient,
+                    slope_6m: r.slope_gradient,
+                    wetness: if r.elevation_m <= 2.0 { 0.85 } else { 0.25 },
+                    boundary_mode: super::types::BoundaryMode::WalkableBank,
+                }
+            };
+            let mat = if ms.elevation <= 1.5 {
+                SurfaceClass::Sand
+            } else if ms.cliff_mask >= 0.45 {
+                SurfaceClass::from_relief_material(ms.lithology.default_material())
+            } else {
+                SurfaceClass::MeadowGrass
+            };
+            (ms.elevation, mat, ms.wetness, ms.elevation as f32)
+        }
+    }
+
+    fn arch_at(&self, x_m: f64, z_m: f64) -> Option<&ArchFeatureSpec> {
+        self.arches.iter().find(|a| {
+            x_m >= a.bounds_xz[0]
+                && x_m <= a.bounds_xz[2]
+                && z_m >= a.bounds_xz[1]
+                && z_m <= a.bounds_xz[3]
+        })
+    }
+}
+
+impl SiteSurface for FrozenNaturalSiteSurfaceV7<'_> {
+    fn sample(&self, x_q: Q, z_q: Q, _layer: SurfaceLayer) -> Result<SiteSample, SiteError> {
+        let x_m = q_to_meters(x_q);
+        let z_m = q_to_meters(z_q);
+        let (h, material, moisture, shore_dist) = self.raw_elevation_and_material(x_m, z_m);
+        let eps = 2.0;
+        let hl = self.raw_elevation_and_material(x_m - eps, z_m).0;
+        let hr = self.raw_elevation_and_material(x_m + eps, z_m).0;
+        let hd = self.raw_elevation_and_material(x_m, z_m - eps).0;
+        let hu = self.raw_elevation_and_material(x_m, z_m + eps).0;
+        let dx = (hr - hl) / (2.0 * eps);
+        let dz = (hu - hd) / (2.0 * eps);
+        let nlen = (dx * dx + 1.0 + dz * dz).sqrt().max(1e-6);
+        let normal = [(-dx / nlen) as f32, (1.0 / nlen) as f32, (-dz / nlen) as f32];
+        let slope = (dx * dx + dz * dz).sqrt() as f32;
+        let y_q = meters_to_q(h)?;
+        Ok(SiteSample {
+            natural_y_q: y_q,
+            engineered_y_q: y_q,
+            normal,
+            slope,
+            curvature: 0.0,
+            moisture: moisture.clamp(0.0, 1.0),
+            road_distance_m: 100.0,
+            shore_distance_m: shore_dist,
+            material,
+            owner_id: 1,
+            revision: self.revision_u64,
+        })
+    }
+
+    fn bearing_below(&self, probe: BearingProbe) -> Result<BearingHit, SiteError> {
+        probe.validate()?;
+        let x_m = q_to_meters(probe.x_q);
+        let z_m = q_to_meters(probe.z_q);
+        let sample = self.sample(probe.x_q, probe.z_q, probe.layer)?;
+
+        // Support multi-span natural arch layers when probing underneath an arch roof.
+        if let Some(arch) = self.arch_at(x_m, z_m) {
+            let floor_q = meters_to_q(arch.walkable_floor_y_m)?;
+            let roof_lo_m = arch.walkable_floor_y_m + arch.clear_height_m;
+            let roof_lo_q = meters_to_q(roof_lo_m)?;
+            let roof_hi_q = meters_to_q(
+                arch.upper_deck_y_m
+                    .max(roof_lo_m + arch.min_roof_thickness_m),
+            )?;
+            if probe.start_y_q < roof_lo_q && probe.start_y_q >= floor_q {
+                let drop_u64 = probe.start_y_q.abs_diff(floor_q);
+                if drop_u64 <= (probe.max_drop_q.0 as u64) {
+                    let clear_q = Q(roof_lo_q.0.saturating_sub(floor_q.0).max(0));
+                    if clear_q >= probe.min_clearance_q {
+                        return Ok(BearingHit {
+                            y_q: floor_q,
+                            normal: [0.0, 1.0, 0.0],
+                            material: SurfaceClass::Limestone,
+                            hit_source: BearingSourceKind::NaturalColumn,
+                            layer: probe.layer,
+                            owner_id: 2,
+                            span_index: 0,
+                            solid_thickness_q: Q(20_000),
+                            clearance_above_q: clear_q,
+                            revision: self.revision_u64,
+                        });
+                    }
+                }
+            } else if probe.start_y_q >= roof_hi_q {
+                let drop_u64 = probe.start_y_q.abs_diff(roof_hi_q);
+                if drop_u64 <= (probe.max_drop_q.0 as u64) {
+                    return Ok(BearingHit {
+                        y_q: roof_hi_q,
+                        normal: [0.0, 1.0, 0.0],
+                        material: SurfaceClass::Limestone,
+                        hit_source: BearingSourceKind::NaturalColumn,
+                        layer: probe.layer,
+                        owner_id: 2,
+                        span_index: 1,
+                        solid_thickness_q: Q(roof_hi_q.0.saturating_sub(roof_lo_q.0).max(2_000)),
+                        clearance_above_q: Q::MAX,
+                        revision: self.revision_u64,
+                    });
+                }
+            }
+        }
+
+        if sample.natural_y_q > probe.start_y_q {
+            return Err(SiteError::UnsupportedBearing {
+                id: format!("s0({},{})", probe.x_q.0, probe.z_q.0),
+                reason: "probe start_y_q is embedded beneath frozen S0 surface".to_string(),
+            });
+        }
+        let drop_u64 = probe.start_y_q.abs_diff(sample.natural_y_q);
+        if drop_u64 > (probe.max_drop_q.0 as u64) {
+            return Err(SiteError::UnsupportedBearing {
+                id: format!("s0({},{})", probe.x_q.0, probe.z_q.0),
+                reason: "drop exceeds max_drop_q".to_string(),
+            });
+        }
+        Ok(BearingHit {
+            y_q: sample.natural_y_q,
+            normal: sample.normal,
+            material: sample.material,
+            hit_source: BearingSourceKind::NaturalColumn,
+            layer: probe.layer,
+            owner_id: sample.owner_id,
+            span_index: 0,
+            solid_thickness_q: Q(32_000),
+            clearance_above_q: Q::MAX,
+            revision: self.revision_u64,
+        })
+    }
+}
+
+fn build_v7_road_sections(
+    streets: &StreetGraph,
+    bathymetry: &HarborBathymetryGrid,
+    bounds: BoundsXZ,
+) -> Result<Vec<RoadSection>, SiteError> {
+    let mut sections: Vec<RoadSection> = Vec::new();
+    let mut seen_ids: BTreeSet<String> = BTreeSet::new();
+
+    // First try direct canonical extraction from solved street edges, sanitizing consecutive
+    // duplicate waypoints and skipping surface roads that sit over open submerged water so
+    // seabed bathymetry remains untouched beneath harbor water & quay footings.
+    if let Ok(raw) = extract_road_sections_from_street_graph(streets) {
+        for r in raw {
+            let over_water = !r.is_elevated_deck()
+                && r.centerline.iter().any(|p| {
+                    bathymetry
+                        .sample_world(p.x_q.to_meters(), p.z_q.to_meters())
+                        .is_some_and(|bs| {
+                            bs.water_depth_m > 0.0 || bs.cell_kind == WaterCellKind::QuayDeck
+                        })
+                });
+            if over_water {
+                continue;
+            }
+            if seen_ids.insert(r.id.clone()) {
+                sections.push(r);
+            }
+        }
+    } else {
+        for edge in &streets.edges {
+            if edge.waypoints_q.len() < 2 || !seen_ids.insert(edge.id.clone()) {
+                continue;
+            }
+            let mut clean_pts: Vec<RoadPointQ> = Vec::with_capacity(edge.waypoints_q.len());
+            for wp in &edge.waypoints_q {
+                let rp = RoadPointQ::new(wp[0], wp[1], wp[2]);
+                if let Some(prev) = clean_pts.last() {
+                    let dx = rp.x_q.to_meters() - prev.x_q.to_meters();
+                    let dz = rp.z_q.to_meters() - prev.z_q.to_meters();
+                    if dx.hypot(dz) <= 0.05 {
+                        continue;
+                    }
+                }
+                clean_pts.push(rp);
+            }
+            if clean_pts.len() < 2 {
+                continue;
+            }
+            let is_elevated = edge.layer > 0 || edge.kind == StreetKind::SwitchbackBridge;
+            let over_water = !is_elevated
+                && clean_pts.iter().any(|p| {
+                    bathymetry
+                        .sample_world(p.x_q.to_meters(), p.z_q.to_meters())
+                        .is_some_and(|bs| {
+                            bs.water_depth_m > 0.0 || bs.cell_kind == WaterCellKind::QuayDeck
+                        })
+                });
+            if over_water {
+                continue;
+            }
+            let in_bounds = clean_pts
+                .iter()
+                .any(|p| bounds.contains_point(PointQ::new(p.x_q, p.z_q)));
+            if !in_bounds {
+                continue;
+            }
+
+            // Compute max segment grade to classify stair vs standard street cleanly.
+            let mut max_grade = 0.0_f64;
+            for seg in clean_pts.windows(2) {
+                let horiz = (seg[1].x_q.to_meters() - seg[0].x_q.to_meters())
+                    .hypot(seg[1].z_q.to_meters() - seg[0].z_q.to_meters());
+                let dy = (seg[1].y_q.to_meters() - seg[0].y_q.to_meters()).abs();
+                if horiz > 1e-6 {
+                    max_grade = max_grade.max(dy / horiz);
+                }
+            }
+            if max_grade > 0.495 {
+                // Clamp vertical jumps smoothly along steep segments so declared stair grade <= 0.48.
+                for i in 1..clean_pts.len() {
+                    let prev = clean_pts[i - 1];
+                    let curr = clean_pts[i];
+                    let horiz = (curr.x_q.to_meters() - prev.x_q.to_meters())
+                        .hypot(curr.z_q.to_meters() - prev.z_q.to_meters());
+                    let max_dy = horiz * 0.48;
+                    let dy = curr.y_q.to_meters() - prev.y_q.to_meters();
+                    if dy.abs() > max_dy {
+                        let clamped_y = prev.y_q.to_meters() + dy.signum() * max_dy;
+                        clean_pts[i].y_q = meters_to_q(clamped_y)?;
+                    }
+                }
+            }
+            let kind = if is_elevated {
+                StreetKind::SwitchbackBridge
+            } else if max_grade > 0.29 || edge.kind == StreetKind::StairStreet {
+                StreetKind::StairStreet
+            } else {
+                edge.kind
+            };
+            let profile = match kind {
+                StreetKind::MainAxis => RoadTransitionProfile::MountainArterial,
+                StreetKind::StairStreet => RoadTransitionProfile::FlagstoneAlley,
+                StreetKind::SwitchbackBridge => RoadTransitionProfile::RetainingShoulder,
+                _ => RoadTransitionProfile::GrassSlope,
+            };
+            let surface_class = match kind {
+                StreetKind::StairStreet => SurfaceClass::AshlarMasonry,
+                StreetKind::SwitchbackBridge => SurfaceClass::BridgeMasonry,
+                _ => SurfaceClass::CobblePaving,
+            };
+            let sec = RoadSection {
+                id: edge.id.clone(),
+                centerline: clean_pts,
+                width_q: edge.width_q.max(Q(4_000)),
+                transition_width_q: profile.default_transition_width_q(),
+                kind,
+                profile,
+                layer: edge.layer,
+                max_walkable_step_q: Q(600),
+                max_geologic_slope: 1.15,
+                deck_thickness_q: Q(2_500),
+                min_under_clearance_q: Q(4_000),
+                surface_class,
+                conflict_policy: ProtectedConflictPolicy::YieldToProtected,
+                owner_id: stable_owner_id(&edge.id),
+            };
+            if sec.validate().is_ok() {
+                sections.push(sec);
+            }
+        }
+    }
+
+    sections.sort_by(|a, b| a.id.cmp(&b.id));
+    Ok(sections)
+}
+
+fn build_v7_parcel_constraints(
+    parcel_sol: &ParcelSolution,
+    is_capital_corridor: bool,
+    bounds: BoundsXZ,
+) -> Result<Vec<ParcelConstraint>, SiteError> {
+    let mut constraints: Vec<ParcelConstraint> = Vec::new();
+    let mut seen_ids: BTreeSet<String> = BTreeSet::new();
+
+    if let Ok(base_parcels) = parcel_solution_to_constraints(parcel_sol, 2.0) {
+        for mut p in base_parcels {
+            p.max_cut_depth_q = None;
+            p.conflict_policy = ProtectedConflictPolicy::YieldToProtected;
+            if let Ok(pb) = BoundsXZ::from_points(&p.footprint) {
+                if bounds.intersects(&pb) && seen_ids.insert(p.id.clone()) {
+                    constraints.push(p);
+                }
+            }
+        }
+    }
+
+    if is_capital_corridor {
+        // Canonical Spine Artisan Terrace apron (`z in [-804..-676], x in [96..478]` at 56.0 m)
+        // and Acropolis Crown Podium (`z in [-1260..-1022], x in [112..472]` at 136.0 m) unified
+        // directly into WP-070-I `GradingPlan` with C2 quintic transitions.
+        let spine_id = "v07_capital_spine_artisan_terrace".to_string();
+        if seen_ids.insert(spine_id.clone()) {
+            let mut spine = ParcelConstraint::new(
+                spine_id,
+                vec![
+                    PointQ::from_meters(96.0, -804.0)?,
+                    PointQ::from_meters(478.0, -804.0)?,
+                    PointQ::from_meters(478.0, -676.0)?,
+                    PointQ::from_meters(96.0, -676.0)?,
+                ],
+                meters_to_q(56.0)?,
+                meters_to_q(20.0)?,
+            );
+            spine.edge_style = ParcelEdgeStyle::Adaptive;
+            spine.surface_class = SurfaceClass::PlinthMasonry;
+            spine.max_cut_depth_q = None;
+            spine.conflict_policy = ProtectedConflictPolicy::YieldToProtected;
+            constraints.push(spine);
+        }
+
+        let podium_id = "v07_capital_acropolis_crown_podium".to_string();
+        if seen_ids.insert(podium_id.clone()) {
+            let mut podium = ParcelConstraint::new(
+                podium_id,
+                vec![
+                    PointQ::from_meters(112.0, -1260.0)?,
+                    PointQ::from_meters(472.0, -1260.0)?,
+                    PointQ::from_meters(472.0, -1022.0)?,
+                    PointQ::from_meters(112.0, -1022.0)?,
+                ],
+                meters_to_q(136.0)?,
+                meters_to_q(24.0)?,
+            );
+            podium.edge_style = ParcelEdgeStyle::RetainingWall;
+            podium.surface_class = SurfaceClass::PlinthMasonry;
+            podium.max_cut_depth_q = None;
+            podium.conflict_policy = ProtectedConflictPolicy::YieldToProtected;
+            constraints.push(podium);
+        }
+    }
+
+    constraints.sort_by(|a, b| a.id.cmp(&b.id));
+    Ok(constraints)
+}
+
+fn merge_protected_volumes(
+    plan: &ReliefSitePlan,
+    spec: &CompositionSpec,
+) -> Vec<ProtectedVolume> {
+    let mut by_id: BTreeMap<String, ProtectedVolume> = BTreeMap::new();
+    for pv in &plan.protected_volumes {
+        by_id.insert(pv.id.clone(), pv.clone());
+    }
+    for pv in &spec.protected_volumes {
+        by_id.insert(pv.id.clone(), pv.clone());
+    }
+    by_id.into_values().collect()
+}
+
+fn build_v7_waterfront_spec(
+    comp: &CompositionSpec,
+    waterfront_v06: &SolvedWaterfront,
+    protected_volumes: &[ProtectedVolume],
+    expected_revision: u64,
+    sluice_override: Option<f32>,
+) -> Result<WaterfrontSpec, SiteError> {
+    let embedded = embedded_waterfront_plan_v06();
+    let mut wf_spec = if embedded.validate_against_composition(comp).is_ok() {
+        WaterfrontSpec::from_capital_waterfront_v06(comp, embedded)?
+    } else {
+        let b = waterfront_v06.bathymetry.bounds_xz;
+        let bounds = BoundsXZ::from_meters(b[0], b[1], b[2], b[3])?;
+        let cell_size_q = meters_to_q(waterfront_v06.bathymetry.cell_size_m.max(2.0))?;
+        let datum_q = meters_to_q(waterfront_v06.water_datum_y_m)?;
+        let portal = WaterPortalSpec::new(
+            format!("portal_{}", waterfront_v06.waterfront_id),
+            WaterPortalKind::HarborChannel,
+            PointQ::from_meters(0.5 * (b[0] + b[2]), b[3] - 12.0)?,
+            datum_q,
+            meters_to_q(32.0)?,
+        );
+        let mut s = WaterfrontSpec::new(
+            waterfront_v06.waterfront_id.clone(),
+            bounds,
+            cell_size_q,
+            datum_q,
+            vec![portal],
+        );
+        s.protected_fluid_volumes = protected_volumes.to_vec();
+        s
+    };
+
+    wf_spec.expected_revision = Some(expected_revision);
+    if let Some(open_frac) = sluice_override {
+        for p in &mut wf_spec.seed_portals {
+            if p.sluice_controlled {
+                p.sluice_open_fraction = open_frac.clamp(0.0, 1.0);
+            }
+        }
+    }
+    wf_spec.validate()?;
+    Ok(wf_spec)
+}
+
+fn resolve_v7_view_constraints(
+    spec: &CompositionSpec,
+    explicit: &[ViewConstraint],
+) -> Vec<ViewConstraint> {
+    if !explicit.is_empty() {
+        return explicit.to_vec();
+    }
+    if spec.region_id == "capital_h3_acropolis_corridor_v06" {
+        return vec![ViewConstraint::h3_canonical()];
+    }
+    let from_spec: Vec<ViewConstraint> = spec
+        .visual_corridors
+        .iter()
+        .map(ViewConstraint::from_corridor)
+        .collect();
+    if from_spec.is_empty() {
+        vec![ViewConstraint::h3_canonical()]
+    } else {
+        from_spec
+    }
+}
+
+fn build_fallback_citadel_support_model(
+    citadel: &SolvedCitadelCluster,
+) -> Result<(Vec<CitadelStructure>, Vec<SupportLink>), SiteError> {
+    let b = citadel.bounds_xz;
+    let bedrock_poly = vec![
+        PointQ::from_meters(b[0] - 8.0, b[1] - 8.0)?,
+        PointQ::from_meters(b[2] + 8.0, b[1] - 8.0)?,
+        PointQ::from_meters(b[2] + 8.0, b[3] + 8.0)?,
+        PointQ::from_meters(b[0] - 8.0, b[3] + 8.0)?,
+    ];
+    let plinth_poly = vec![
+        PointQ::from_meters(b[0], b[1])?,
+        PointQ::from_meters(b[2], b[1])?,
+        PointQ::from_meters(b[2], b[3])?,
+        PointQ::from_meters(b[0], b[3])?,
+    ];
+    let bedrock_y_q = meters_to_q(118.0)?;
+    let plinth_top_q = meters_to_q(136.0)?;
+    let structures = vec![
+        CitadelStructure {
+            id: V07_STRUCTURAL_ROOT_ID.to_string(),
+            role: CitadelStructureRole::BedrockSubstrate,
+            support_tier: CitadelSupportTier::Bedrock,
+            asset_id: "c8_lnd_boulder_windbreak_hollow".to_string(),
+            landmark_id: None,
+            locked_identity: false,
+            footprint_polygon: bedrock_poly.clone(),
+            bearing_polygon: bedrock_poly,
+            base_y_q: meters_to_q(0.0)?,
+            top_y_q: bedrock_y_q,
+            scale_xyz: [1.0, 1.0, 1.0],
+            scale_policy: citadel::ScalePolicy::Uniform,
+            modular_assembly: citadel::ModularAssemblySpec::single_unit(None),
+            arcade_plinth_ref: None,
+        },
+        CitadelStructure {
+            id: format!("{}_main_plinth", citadel.cluster_id),
+            role: CitadelStructureRole::MainPlinth,
+            support_tier: CitadelSupportTier::MountainCityMainPlinth,
+            asset_id: "mc10_switchback_overlook_platform".to_string(),
+            landmark_id: None,
+            locked_identity: false,
+            footprint_polygon: plinth_poly.clone(),
+            bearing_polygon: plinth_poly.clone(),
+            base_y_q: bedrock_y_q,
+            top_y_q: plinth_top_q,
+            scale_xyz: [1.0, 1.0, 1.0],
+            scale_policy: citadel::ScalePolicy::Uniform,
+            modular_assembly: citadel::ModularAssemblySpec::modular(1.0, 4, 2, 4, None),
+            arcade_plinth_ref: None,
+        },
+    ];
+    let links = vec![SupportLink {
+        child_id: format!("{}_main_plinth", citadel.cluster_id),
+        parent_id: V07_STRUCTURAL_ROOT_ID.to_string(),
+        bearing_polygon: plinth_poly,
+        socket_y_q: bedrock_y_q,
+        kind: SupportKind::BedrockAnchor,
+    }];
+    Ok((structures, links))
+}
+
+/// Adapter letting `habitat_community::generate_community_v07` ground vegetation directly on
+/// `WP-070-I` [`GradingPlan`].
+struct GradingSurfaceQueryAdapter<'a> {
+    grading: &'a GradingPlan,
+    protected: &'a [ProtectedVolume],
+}
+
+impl SurfaceQuery for GradingSurfaceQueryAdapter<'_> {
+    fn support_below(
+        &self,
+        x: f64,
+        y: f64,
+        z: f64,
+        max_drop_m: f64,
+        required_clearance_m: f64,
+    ) -> Option<SurfaceHit> {
+        let x_q = meters_to_q(x).ok()?;
+        let z_q = meters_to_q(z).ok()?;
+        let start_y_q = meters_to_q(y).ok()?;
+        let max_drop_q = meters_to_q(max_drop_m.max(0.0)).ok()?;
+        let min_clear_q = meters_to_q(required_clearance_m.max(0.0)).ok()?;
+        let probe = BearingProbe::new(
+            x_q,
+            z_q,
+            start_y_q,
+            max_drop_q,
+            min_clear_q,
+            SurfaceLayer::Bearing,
+            0,
+        );
+        if let Ok(hit) = self.grading.bearing_below(probe) {
+            return Some(SurfaceHit {
+                y_q: hit.y_q,
+                span_index: hit.span_index,
+                material: hit.material.to_relief_material(),
+                owner_id: hit.owner_id as u32,
+                flags: SpanFlags::WALKABLE | SpanFlags::LOAD_BEARING,
+                clearance_above_q: hit.clearance_above_q,
+                normal_approx: hit.normal,
+            });
+        }
+        let s = CapitalCorridorMacroField.sample_macro(x, z);
+        let y_q = meters_to_q(s.elevation).ok()?;
+        let drop = y - s.elevation;
+        if drop < -1e-4 || drop > max_drop_m + 1e-4 {
+            return None;
+        }
+        Some(SurfaceHit {
+            y_q,
+            span_index: 0,
+            material: ReliefMaterialId::FOREST_DUFF,
+            owner_id: 1,
+            flags: SpanFlags::WALKABLE | SpanFlags::NATURAL_TERRAIN | SpanFlags::LOAD_BEARING,
+            clearance_above_q: Q::MAX,
+            normal_approx: [0.0, 1.0, 0.0],
+        })
+    }
+
+    fn highest_walkable(&self, x: f64, z: f64) -> Option<SurfaceHit> {
+        let x_q = meters_to_q(x).ok()?;
+        let z_q = meters_to_q(z).ok()?;
+        if let Ok(sample) = self.grading.sample(x_q, z_q, SurfaceLayer::Bearing) {
+            return Some(SurfaceHit {
+                y_q: sample.engineered_y_q,
+                span_index: 0,
+                material: sample.material.to_relief_material(),
+                owner_id: sample.owner_id as u32,
+                flags: SpanFlags::WALKABLE | SpanFlags::LOAD_BEARING,
+                clearance_above_q: Q::MAX,
+                normal_approx: sample.normal,
+            });
+        }
+        let s = CapitalCorridorMacroField.sample_macro(x, z);
+        let y_q = meters_to_q(s.elevation).ok()?;
+        Some(SurfaceHit {
+            y_q,
+            span_index: 0,
+            material: ReliefMaterialId::FOREST_DUFF,
+            owner_id: 1,
+            flags: SpanFlags::WALKABLE | SpanFlags::NATURAL_TERRAIN | SpanFlags::LOAD_BEARING,
+            clearance_above_q: Q::MAX,
+            normal_approx: [0.0, 1.0, 0.0],
+        })
+    }
+
+    fn spans_at(&self, x: f64, z: f64) -> Vec<SolidSpan> {
+        let (Ok(x_q), Ok(z_q)) = (meters_to_q(x), meters_to_q(z)) else {
+            return Vec::new();
+        };
+        if let Ok(col) = self.grading.column_spans_at_xz_q(x_q, z_q, SurfaceLayer::Bearing) {
+            return col.spans().to_vec();
+        }
+        Vec::new()
+    }
+
+    fn is_protected(&self, x: f64, y: f64, z: f64) -> bool {
+        self.protected.iter().any(|pv| pv.contains_point(x, y, z))
+    }
+}
+
+fn default_v7_ridge_anchor_coords() -> Vec<(String, [f64; 2])> {
+    vec![
+        ("band1_east_harbor_cape".to_string(), [520.0, -380.0]),
+        ("band1_near_nw_spur".to_string(), [-420.0, -440.0]),
+        ("band2_mid_east_flank".to_string(), [760.0, -1040.0]),
+        ("band2_mid_west_flank".to_string(), [-720.0, -980.0]),
+        ("band3_east_alpine_massif".to_string(), [1450.0, -2100.0]),
+        ("band3_far_north_cordillera".to_string(), [180.0, -2850.0]),
+        ("band3_nw_sovereign_peak".to_string(), [-640.0, -2450.0]),
+    ]
+}
+
+fn build_v7_surface_channel_probes(
+    grading: &GradingPlan,
+    water_domain: &WaterDomain,
+    spec: &CompositionSpec,
+) -> Result<Vec<SiteSurfaceChannelProbe>, SiteError> {
+    let b = grading.bounds.to_meters();
+    let cx = 0.5 * (b[0] + b[2]);
+    let cz = 0.5 * (b[1] + b[3]);
+    let mut candidates: Vec<(String, [f64; 2])> = vec![
+        ("site_center".to_string(), [cx, cz]),
+        ("harbor_shore_band".to_string(), [0.0, -280.0]),
+        ("market_terrace".to_string(), [-120.0, -460.0]),
+        ("spine_artisan_terrace".to_string(), [240.0, -740.0]),
+        ("acropolis_podium".to_string(), [260.0, -1120.0]),
+    ];
+    if let Some(first_st) = spec.street_frontages.first() {
+        if let Some(pt) = first_st.polyline_xz.first() {
+            candidates.push(("primary_street_anchor".to_string(), *pt));
+        }
+    }
+
+    let mut probes = Vec::new();
+    for (id, pt) in candidates {
+        let pq = PointQ::from_meters(pt[0], pt[1])?;
+        if !grading.bounds.contains_point(pq) {
+            continue;
+        }
+        let sample = grading.sample(pq.x_q, pq.z_q, SurfaceLayer::Engineered)?;
+        let mut cover = grading.sample_ground_cover(pq.x_q, pq.z_q)?;
+        if let Some(ws) = water_domain.sample_world(pt[0], pt[1]) {
+            cover.runoff = cover.runoff.max(ws.wetness_01).clamp(0.0, 1.0);
+            cover = cover.clamped_finite()?;
+        }
+        let slope_rad = sample.slope.atan().clamp(0.0, std::f32::consts::FRAC_PI_2);
+        let packed = encode_ground_cover(&cover, sample.normal, slope_rad)?;
+        validate_packed_channels(packed.custom0, packed.custom1)?;
+        let wsum: f32 = packed.custom1.iter().sum();
+        let err = (wsum - 1.0).abs();
+
+        // Also cross-verify direct `encode_surface` consistency on the same coordinates.
+        let ms = CapitalCorridorMacroField.sample_macro(pt[0], pt[1]);
+        let direct_surf = sample_surface(
+            pt[0],
+            sample.engineered_y_q.to_meters(),
+            pt[1],
+            sample.material.to_relief_material(),
+            &ms,
+            sample.moisture,
+            sample.normal,
+        );
+        let direct_packed = encode_surface(&direct_surf);
+        validate_packed_channels(direct_packed.custom0, direct_packed.custom1)?;
+
+        probes.push(SiteSurfaceChannelProbe {
+            id,
+            point_xz: pq,
+            surface_class: sample.material,
+            ground_cover: cover,
+            packed,
+            weight_sum_error: err,
+        });
+    }
+    probes.sort_by(|a, b| a.id.cmp(&b.id));
+    Ok(probes)
+}
+
+fn build_v7_refinement_profile(
+    grading: &GradingPlan,
+    water_domain: &WaterDomain,
+    buildings: &[SolvedBuildingEnvelope],
+    view: RefinementView,
+    budget: &RefinementBudget,
+) -> Result<SiteRefinementProfile, SiteError> {
+    let mut probe_pts: Vec<(String, [f64; 2], f32, Option<f32>, bool)> = Vec::new();
+    // 1. Near-field flat paving directly in front of camera (proves flat-paving micro-detail).
+    let near_pt = [view.camera_pos_m[0] + 6.0, view.camera_pos_m[2] - 6.0];
+    probe_pts.push(("near_flat_paving".to_string(), near_pt, 0.0, Some(1.0), true));
+
+    // 2. First solved building contact corner.
+    if let Some(first_bld) = buildings.first() {
+        if let Some(corner) = first_bld.envelope.footprint_xz.first() {
+            probe_pts.push(("building_contact_edge".to_string(), *corner, 0.65, Some(0.25), false));
+        }
+    }
+
+    // 3. First shoreline contour segment midpoint.
+    if let Some(seg) = water_domain.contour_segments.first() {
+        let mid = [
+            0.5 * (seg.a_xz_m[0] + seg.b_xz_m[0]),
+            0.5 * (seg.a_xz_m[1] + seg.b_xz_m[1]),
+        ];
+        probe_pts.push(("shoreline_contour".to_string(), mid, 0.45, None, false));
+    }
+
+    // 4. Primary road curb sample.
+    if let Some(road) = grading.roads.first() {
+        if let Some(rp) = road.centerline.first() {
+            probe_pts.push((
+                "road_curb_anchor".to_string(),
+                [rp.x_q.to_meters(), rp.z_q.to_meters()],
+                0.35,
+                None,
+                true,
+            ));
+        }
+    }
+
+    let mut probes = Vec::new();
+    let mut eligible_count = 0usize;
+    let mut flat_paving_eligible_count = 0usize;
+    let mut max_priority_score = 0.0_f32;
+    let mut finest_target_cell_size_m = 4.0_f32;
+
+    for (id, pt, dh, contact_d, force_paved) in probe_pts {
+        let pq = PointQ::from_meters(pt[0], pt[1])?;
+        let mut cell = if grading.bounds.contains_point(pq) {
+            let sample = grading.sample(pq.x_q, pq.z_q, SurfaceLayer::Engineered)?;
+            SurfaceCell::from_site_sample(pt[0], pt[1], 0.5, dh, &sample, contact_d)
+        } else {
+            SurfaceCell::new([pt[0], 10.0, pt[1]], 0.5, dh)
+        };
+        if force_paved {
+            cell = cell.with_paved(true).with_surface_class(SurfaceClass::CobblePaving);
+        }
+        let prio = score_refinement(&cell, &view, budget);
+        if prio.eligible {
+            eligible_count += 1;
+        }
+        if prio.flat_paving_candidate && prio.eligible {
+            flat_paving_eligible_count += 1;
+        }
+        if prio.priority_score > max_priority_score {
+            max_priority_score = prio.priority_score;
+        }
+        if prio.target_cell_size_m < finest_target_cell_size_m {
+            finest_target_cell_size_m = prio.target_cell_size_m;
+        }
+        probes.push(SiteRefinementProbe {
+            id,
+            cell,
+            priority: prio,
+        });
+    }
+    probes.sort_by(|a, b| a.id.cmp(&b.id));
+
+    Ok(SiteRefinementProfile {
+        view,
+        probes,
+        eligible_count,
+        flat_paving_eligible_count,
+        max_priority_score,
+        finest_target_cell_size_m,
+    })
+}
+
+fn build_v7_refinement_budget(options: &SurfaceTileOptionsV7) -> RefinementBudget {
+    if options.budget_tris == 0 {
+        return RefinementBudget::zero_budget();
+    }
+    let tier_l = options.quality_tier.trim().to_ascii_lowercase();
+    let high_or_ultra = matches!(tier_l.as_str(), "high" | "ultra");
+    let want_hero_0625 = high_or_ultra
+        && (options.in_focus_band
+            || options
+                .target_voxel_size_m
+                .is_some_and(|v| v.is_finite() && v <= MIN_HERO_FOCUS_VOXEL_M + 1e-4));
+
+    if want_hero_0625 {
+        let mut b = RefinementBudget::v07_focus_hero(
+            options.budget_tris,
+            options.budget_tris.max(250_000),
+        );
+        b.projected_total_tris = options.projected_total_tris;
+        b.viewport_height_px = options.viewport_height_px.clamp(360.0, 4320.0);
+        b.fov_y_deg = options.fov_y_deg.clamp(15.0, 140.0);
+        return b;
+    }
+
+    let min_vox = if high_or_ultra { 0.125_f32 } else { 0.25_f32 };
+    let near_r = match tier_l.as_str() {
+        "low" => 48.0_f32,
+        "medium" | "med" => 64.0_f32,
+        "ultra" => 128.0_f32,
+        _ => 96.0_f32,
+    };
+    RefinementBudget {
+        max_triangles: options.budget_tris,
+        max_total_tris: options.budget_tris.max(250_000),
+        projected_total_tris: options.projected_total_tris,
+        min_voxel_size_m: min_vox,
+        max_refined_voxel_size_m: 0.25,
+        viewport_height_px: options.viewport_height_px.clamp(360.0, 4320.0),
+        fov_y_deg: options.fov_y_deg.clamp(15.0, 140.0),
+        distance_bands: vec![
+            DistanceResolutionBand {
+                max_distance_m: (near_r * 0.45).clamp(20.0, 56.0),
+                target_cell_size_m: min_vox,
+            },
+            DistanceResolutionBand {
+                max_distance_m: near_r,
+                target_cell_size_m: 0.25,
+            },
+            DistanceResolutionBand {
+                max_distance_m: 160.0,
+                target_cell_size_m: 0.50,
+            },
+            DistanceResolutionBand {
+                max_distance_m: 300.0,
+                target_cell_size_m: 1.00,
+            },
+        ],
+        ..RefinementBudget::default()
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_terrain_migration_report(
+    policy: TerrainMigrationPolicy,
+    source_generator_version: u32,
+    target_generator_version: u32,
+    source_terrain_revision: u64,
+    active_terrain_revision: u64,
+    preserved_legacy_terrain: bool,
+    migrated: bool,
+    migration_available: bool,
+    preserved_edit_count: usize,
+    grading_plan: &GradingPlan,
+    water_domain: &WaterDomain,
+    entity_anchors: &[SavedEntityAnchor],
+) -> Result<TerrainMigrationReport, SiteError> {
+    let mut deltas: Vec<TerrainRevisionDelta> = Vec::new();
+    let mut relocations: Vec<SafeLandingRelocation> = Vec::new();
+
+    if migrated {
+        // 1. Emit versioned terrain deltas across every graded node whose elevation or material
+        //    changed between frozen legacy `S0` and new v0.7 `Bearing`/`Engineered` terrain
+        //    (capped deterministically to representative changed tiles/anchors for bounded size).
+        let step_q = grading_plan.config.sample_step_q.0;
+        let mut seen_tile_delta: BTreeSet<(i32, i32)> = BTreeSet::new();
+        for iz in 0..grading_plan.nz {
+            let gz = grading_plan.origin_gz + (iz as i64);
+            let z_q = Q(gz.saturating_mul(step_q));
+            let z_m = q_to_meters(z_q);
+            for ix in 0..grading_plan.nx {
+                let gx = grading_plan.origin_gx + (ix as i64);
+                let x_q = Q(gx.saturating_mul(step_q));
+                let x_m = q_to_meters(x_q);
+                let node = &grading_plan.nodes[iz * grading_plan.nx + ix];
+                let dy = Q(node.engineered_y_q.0.saturating_sub(node.natural_y_q.0));
+                if dy.0.unsigned_abs() < 20 && node.engineered_material == node.natural_material {
+                    continue;
+                }
+                let (tx, tz) = world_xz_to_tile(x_m, z_m);
+                if !seen_tile_delta.insert((tx, tz)) {
+                    continue;
+                }
+                deltas.push(TerrainRevisionDelta {
+                    delta_id: format!("delta_v{V07_SITE_GENERATOR_VERSION}_{tx}_{tz}"),
+                    tile_x: tx,
+                    tile_z: tz,
+                    sample_xz: PointQ::new(x_q, z_q),
+                    from_y_q: node.natural_y_q,
+                    to_y_q: node.engineered_y_q,
+                    delta_y_q: dy,
+                    from_material: node.natural_material,
+                    to_material: node.engineered_material,
+                    reason: format!("cross_section:{:?}", node.cross_section),
+                });
+            }
+        }
+
+        // Also record exact deltas at every saved entity anchor position!
+        for anchor in entity_anchors {
+            let ax_q = meters_to_q(anchor.position_xyz[0])?;
+            let az_q = meters_to_q(anchor.position_xyz[2])?;
+            let pt = PointQ::new(ax_q, az_q);
+            if grading_plan.bounds.contains_point(pt) {
+                let nat = grading_plan.sample(ax_q, az_q, SurfaceLayer::Natural)?;
+                let eng = grading_plan.sample(ax_q, az_q, SurfaceLayer::Bearing)?;
+                let dy = Q(eng.engineered_y_q.0.saturating_sub(nat.natural_y_q.0));
+                let (tx, tz) = world_xz_to_tile(anchor.position_xyz[0], anchor.position_xyz[2]);
+                deltas.push(TerrainRevisionDelta {
+                    delta_id: format!("anchor_delta_{}", anchor.entity_id),
+                    tile_x: tx,
+                    tile_z: tz,
+                    sample_xz: pt,
+                    from_y_q: nat.natural_y_q,
+                    to_y_q: eng.engineered_y_q,
+                    delta_y_q: dy,
+                    from_material: nat.material,
+                    to_material: eng.material,
+                    reason: format!("entity_anchor:{}", anchor.role),
+                });
+            }
+        }
+        deltas.sort_by(|a, b| a.delta_id.cmp(&b.delta_id));
+
+        // 2. Compute safe dry grounded landing relocation for every player / NPC anchor.
+        let mut sorted_anchors: Vec<&SavedEntityAnchor> = entity_anchors.iter().collect();
+        sorted_anchors.sort_by(|a, b| a.entity_id.cmp(&b.entity_id));
+        for anchor in sorted_anchors {
+            relocations.push(resolve_safe_entity_landing(anchor, grading_plan, water_domain)?);
+        }
+    } else {
+        // Legacy revision preserved (or same-revision load): keep entity positions untouched!
+        let mut sorted_anchors: Vec<&SavedEntityAnchor> = entity_anchors.iter().collect();
+        sorted_anchors.sort_by(|a, b| a.entity_id.cmp(&b.entity_id));
+        for anchor in sorted_anchors {
+            relocations.push(SafeLandingRelocation {
+                entity_id: anchor.entity_id.clone(),
+                role: anchor.role.clone(),
+                original_xyz: anchor.position_xyz,
+                safe_landing_xyz: anchor.position_xyz,
+                vertical_shift_m: 0.0,
+                horizontal_shift_m: 0.0,
+                relocated: false,
+                bearing_source: BearingSourceKind::NaturalColumn,
+                clearance_above_m: anchor.required_clearance_m.max(2.0),
+                reason: if preserved_legacy_terrain {
+                    "preserved_legacy_terrain_revision".to_string()
+                } else {
+                    "unchanged_same_revision".to_string()
+                },
+            });
+        }
+    }
+
+    let mut h = Sha256::new();
+    h.update(b"SEED_TERRAIN_MIGRATION_V07\0");
+    h.update(&source_generator_version.to_le_bytes());
+    h.update(&target_generator_version.to_le_bytes());
+    h.update(&source_terrain_revision.to_le_bytes());
+    h.update(&active_terrain_revision.to_le_bytes());
+    h.update(&[
+        u8::from(preserved_legacy_terrain),
+        u8::from(migrated),
+        u8::from(migration_available),
+    ]);
+    h.update(&(deltas.len() as u64).to_le_bytes());
+    for d in &deltas {
+        h.update(d.delta_id.as_bytes());
+        h.update(&d.sample_xz.x_q.0.to_le_bytes());
+        h.update(&d.sample_xz.z_q.0.to_le_bytes());
+        h.update(&d.from_y_q.0.to_le_bytes());
+        h.update(&d.to_y_q.0.to_le_bytes());
+    }
+    h.update(&(relocations.len() as u64).to_le_bytes());
+    for r in &relocations {
+        h.update(r.entity_id.as_bytes());
+        h.update(&[u8::from(r.relocated), r.bearing_source.as_u8()]);
+        for &c in &r.safe_landing_xyz {
+            h.update(&((c * 1000.0).round() as i64).to_le_bytes());
+        }
+    }
+    let digest_hex = digest_to_hex(&h.finalize());
+
+    Ok(TerrainMigrationReport {
+        policy,
+        source_generator_version,
+        target_generator_version,
+        source_terrain_revision,
+        active_terrain_revision,
+        preserved_legacy_terrain,
+        migrated,
+        migration_available,
+        preserved_edit_count,
+        delta_version: V07_TERRAIN_DELTA_SCHEMA_VERSION,
+        deltas,
+        relocations,
+        digest_hex,
+    })
+}
+
+fn resolve_safe_entity_landing(
+    anchor: &SavedEntityAnchor,
+    grading_plan: &GradingPlan,
+    water_domain: &WaterDomain,
+) -> Result<SafeLandingRelocation, SiteError> {
+    let min_clear_q = meters_to_q(anchor.required_clearance_m.max(0.0))?;
+    let expected_rev = grading_plan.revision.combined_revision_u64();
+
+    let try_column = |cx: f64, cz: f64| -> Option<(BearingHit, f64)> {
+        if water_domain.is_connected_water_at(cx, cz) {
+            return None;
+        }
+        let x_q = meters_to_q(cx).ok()?;
+        let z_q = meters_to_q(cz).ok()?;
+        if !grading_plan.bounds.contains_point(PointQ::new(x_q, z_q)) {
+            return None;
+        }
+        let s = grading_plan.sample(x_q, z_q, SurfaceLayer::Bearing).ok()?;
+        let top_y_m = s.engineered_y_q.to_meters();
+        // Probe from above whichever is higher (original height or new surface + 4 m) to guarantee
+        // an entity is never left buried inside raised terrain or floating above carved terrain.
+        let start_y_m = anchor.position_xyz[1].max(top_y_m) + 4.0;
+        let start_y_q = meters_to_q(start_y_m).ok()?;
+        let probe = BearingProbe::new(
+            x_q,
+            z_q,
+            start_y_q,
+            Q(128_000),
+            min_clear_q,
+            SurfaceLayer::Bearing,
+            0,
+        )
+        .with_expected_revision(expected_rev);
+        let hit = query_verified_bearing(grading_plan, probe, &anchor.entity_id, true).ok()?;
+        let clear_m = if hit.clearance_above_q == Q::MAX {
+            100.0
+        } else {
+            hit.clearance_above_q.to_meters()
+        };
+        if hit.material.is_structural_bearing() && clear_m >= anchor.required_clearance_m - 1e-4 {
+            Some((hit, clear_m))
+        } else {
+            None
+        }
+    };
+
+    // 1. Try exact saved XZ column first (vertical snap only).
+    if let Some((hit, clear_m)) = try_column(anchor.position_xyz[0], anchor.position_xyz[2]) {
+        let safe_y = hit.y_q.to_meters();
+        let dy = safe_y - anchor.position_xyz[1];
+        let relocated = dy.abs() > 0.025;
+        return Ok(SafeLandingRelocation {
+            entity_id: anchor.entity_id.clone(),
+            role: anchor.role.clone(),
+            original_xyz: anchor.position_xyz,
+            safe_landing_xyz: [anchor.position_xyz[0], safe_y, anchor.position_xyz[2]],
+            vertical_shift_m: dy,
+            horizontal_shift_m: 0.0,
+            relocated,
+            bearing_source: hit.hit_source,
+            clearance_above_m: clear_m,
+            reason: if relocated {
+                "vertical_reground_to_v07_bearing".to_string()
+            } else {
+                "already_grounded_within_25mm".to_string()
+            },
+        });
+    }
+
+    // 2. Deterministic spiral search for nearest dry, clear, authoritative landing point.
+    let max_r = anchor.max_relocation_radius_m.max(4.0);
+    let mut r = 1.0_f64;
+    while r <= max_r + 1e-6 {
+        for dir_idx in 0..16 {
+            let ang = (dir_idx as f64) * std::f64::consts::TAU / 16.0;
+            let cx = anchor.position_xyz[0] + r * ang.cos();
+            let cz = anchor.position_xyz[2] + r * ang.sin();
+            if let Some((hit, clear_m)) = try_column(cx, cz) {
+                let safe_y = hit.y_q.to_meters();
+                return Ok(SafeLandingRelocation {
+                    entity_id: anchor.entity_id.clone(),
+                    role: anchor.role.clone(),
+                    original_xyz: anchor.position_xyz,
+                    safe_landing_xyz: [cx, safe_y, cz],
+                    vertical_shift_m: safe_y - anchor.position_xyz[1],
+                    horizontal_shift_m: r,
+                    relocated: true,
+                    bearing_source: hit.hit_source,
+                    clearance_above_m: clear_m,
+                    reason: "horizontal_spiral_relocation_to_dry_authoritative_bearing".to_string(),
+                });
+            }
+        }
+        r += if r < 8.0 { 1.0 } else { 2.0 };
+    }
+
+    Err(SiteError::UnsupportedBearing {
+        id: anchor.entity_id.clone(),
+        reason: format!(
+            "no dry authoritative landing point found within {:.1} m of ({:.2}, {:.2}, {:.2})",
+            max_r, anchor.position_xyz[0], anchor.position_xyz[1], anchor.position_xyz[2]
+        ),
+    })
+}
+
+fn normalize_dir3(v: [f32; 3]) -> [f32; 3] {
+    let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+    if len.is_finite() && len > 1e-6 {
+        [v[0] / len, v[1] / len, v[2] / len]
+    } else {
+        [0.0, 0.0, -1.0]
+    }
+}
+
+fn compute_site_solution_v7_digest(
+    spec: &CompositionSpec,
+    sol: &SiteSolutionV7,
+) -> [u8; 32] {
+    let mut h = Sha256::new();
+    h.update(V07_SITE_PIPELINE_DOMAIN_TAG);
+    h.update(&sol.generator_version.to_le_bytes());
+    h.update(&sol.revision.canonical_digest());
+    h.update(&spec.canonical_digest());
+    h.update(&sol.grading_plan.canonical_digest());
+    h.update(&street_graph_digest(&sol.climbing_streets));
+    h.update(&sol.waterfront_v06.canonical_digest());
+    h.update(&sol.water_domain.canonical_digest());
+    h.update(&sol.urban_blocks.digest);
+
+    let mut all_links: Vec<SupportLink> = Vec::with_capacity(
+        sol.bearing_graph.links.len() + sol.citadel_support_links.len(),
+    );
+    all_links.extend(sol.bearing_graph.links.iter().cloned());
+    all_links.extend(sol.citadel_support_links.iter().cloned());
+    h.update(&compute_site_contract_digest(
+        &sol.revision,
+        &sol.building_seats,
+        &all_links,
+        &sol.canopy_patches,
+    ));
+
+    h.update(&sol.bearing_graph_report.digest);
+    h.update(&(sol.foundation_plans.len() as u64).to_le_bytes());
+    for fp in &sol.foundation_plans {
+        h.update(&fp.digest);
+    }
+    h.update(&(sol.rejected_building_seats.len() as u64).to_le_bytes());
+    for rej in &sol.rejected_building_seats {
+        h.update(rej.placement_id.as_bytes());
+        h.update(rej.error_code.as_bytes());
+    }
+
+    h.update(&arcade_runs_digest(&sol.arcade_runs));
+    h.update(&sol.citadel.digest);
+    h.update(sol.citadel_support_report.digest_hex.as_bytes());
+    h.update(&sol.rock_formations.canonical_digest());
+
+    h.update(&(sol.habitat_communities_v07.len() as u64).to_le_bytes());
+    for hc in &sol.habitat_communities_v07 {
+        h.update(hc.base.community_id.as_bytes());
+        h.update(&(hc.strata_instances.len() as u64).to_le_bytes());
+        h.update(&hc.canopy_patch.canonical_digest());
+    }
+    h.update(&(sol.ridge_anchors.len() as u64).to_le_bytes());
+    for ra in &sol.ridge_anchors {
+        h.update(ra.id.as_bytes());
+        h.update(&((ra.sample.elevation_m * 1000.0).round() as i64).to_le_bytes());
+        h.update(&ra.sample.peak_silhouette_id.to_le_bytes());
+        h.update(&[ra.sample.silhouette_layer_band, u8::from(ra.sample.hard_edge_normal_split)]);
+    }
+    h.update(&(sol.surface_channel_probes.len() as u64).to_le_bytes());
+    for sp in &sol.surface_channel_probes {
+        h.update(sp.id.as_bytes());
+        for c in sp.packed.custom0 {
+            h.update(&((c * 10_000.0).round() as i32).to_le_bytes());
+        }
+        for c in sp.packed.custom1 {
+            h.update(&((c * 10_000.0).round() as i32).to_le_bytes());
+        }
+    }
+    h.update(&(sol.refinement_profile.probes.len() as u64).to_le_bytes());
+    for rp in &sol.refinement_profile.probes {
+        h.update(rp.id.as_bytes());
+        h.update(&((rp.priority.priority_score * 1000.0).round() as i32).to_le_bytes());
+        h.update(&rp.priority.desired_subdiv.to_le_bytes());
+    }
+    h.update(sol.migration_report.digest_hex.as_bytes());
+    h.finalize()
 }

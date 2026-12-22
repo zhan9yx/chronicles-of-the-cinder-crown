@@ -97,6 +97,7 @@ var _relief_v5_bounds_xz: Array[float] = []
 var _legacy_terrace_cuts_cache: Array[Dictionary] = []
 var _protected_volumes_cache: Array[Dictionary] = []
 var _mountain_city_patch: Node3D = null
+var _pilot_v5_plinths_root: Node3D = null
 var _pilot_buildings_v5_records: Array[Dictionary] = []
 var _relief_v5_city_stats: Dictionary = {}
 
@@ -161,6 +162,12 @@ func clear_world(reset_relief_v5: bool = false) -> void:
 			remove_child(_mountain_city_patch)
 		_mountain_city_patch.free()
 	_mountain_city_patch = null
+
+	if _pilot_v5_plinths_root != null and is_instance_valid(_pilot_v5_plinths_root):
+		if _pilot_v5_plinths_root.get_parent() == self:
+			remove_child(_pilot_v5_plinths_root)
+		_pilot_v5_plinths_root.free()
+	_pilot_v5_plinths_root = null
 
 	_terrace_shader_mat = null
 
@@ -334,6 +341,10 @@ func get_relief_v5_city_stats() -> Dictionary:
 
 func get_mountain_city_patch() -> Node3D:
 	return _mountain_city_patch
+
+
+func get_pilot_v5_plinths_root() -> Node3D:
+	return _pilot_v5_plinths_root
 
 
 func get_pilot_buildings_v5() -> Array[Dictionary]:
@@ -764,6 +775,14 @@ func build_true_scale_world(
 				patch_stats = SeedMountainCity.query_patch_stats(_mountain_city_patch)
 				v5_underpass_clearances = SeedMountainCity.get_underpass_clearances(_mountain_city_patch)
 				enriched_v5_solution["underpass_clearances"] = v5_underpass_clearances
+		else:
+			# WP-070-T: Keep legacy MountainCityPatch absent under v6/v7 composition while still
+			# mounting real engineered stepped plinths for every V5 Pilot building (including
+			# Market courtyard cottage & alchemy apothecarion) so zero V5 pilots float.
+			_pilot_v5_plinths_root = _build_pilot_v5_plinths_group(enriched_v5_solution)
+			if _pilot_v5_plinths_root != null:
+				add_child(_pilot_v5_plinths_root)
+				patch_stats = (_pilot_v5_plinths_root.get_meta("stats", {}) as Dictionary).duplicate(true)
 		pilot_buildings_stats = _place_relief_v5_pilot_buildings(
 			enriched_v5_solution,
 			effective_hydrator,
@@ -919,6 +938,7 @@ func build_true_scale_world(
 			"suppressed_legacy_v1_count": suppressed_legacy_v1_count,
 			"suppressed_legacy_kit_count": suppressed_legacy_kit_count,
 			"mountain_city_patch_mounted": _mountain_city_patch != null,
+			"pilot_v5_plinths_mounted": _pilot_v5_plinths_root != null,
 			"plinth_count": int(patch_stats.get("plinth_count", 0)),
 			"retaining_run_count": int(patch_stats.get("retaining_wall_count", patch_stats.get("retaining_run_count", 0))),
 			"street_edge_count": int(patch_stats.get("street_edge_count", 0)),
@@ -928,6 +948,10 @@ func build_true_scale_world(
 			"pilot_building_count": int(pilot_buildings_stats.get("placed_count", 0)),
 			"pilot_locked_count": int(pilot_buildings_stats.get("locked_count", 0)),
 			"pilot_fallback_count": int(pilot_buildings_stats.get("fallback_count", 0)),
+			"pilot_verified_count": int(pilot_buildings_stats.get("verified_count", 0)),
+			"pilot_unverified_count": int(pilot_buildings_stats.get("unverified_count", 0)),
+			"pilot_unclosed_bearing_chains": int(pilot_buildings_stats.get("unclosed_bearing_chains", 0)),
+			"pilot_failing_placement_ids": (pilot_buildings_stats.get("failing_placement_ids", []) as Array).duplicate(),
 			"distinct_pilot_tier_count": int(pilot_buildings_stats.get("distinct_tier_count", 0)),
 			"distinct_pilot_elevations_m": (pilot_buildings_stats.get("distinct_elevations_m", []) as Array).duplicate(),
 			"pilot_elevation_min_m": float(pilot_buildings_stats.get("min_elevation_m", 0.0)),
@@ -936,6 +960,8 @@ func build_true_scale_world(
 			"pilot_elevation_p90_m": float(pilot_buildings_stats.get("p90_elevation_m", 0.0)),
 			"pilot_elevation_p90_minus_p10_m": float(pilot_buildings_stats.get("p90_minus_p10_m", 0.0)),
 			"max_building_gap_mm": float(pilot_buildings_stats.get("max_gap_mm", 0.0)),
+			"max_plinth_gap_m": maxf(float(patch_stats.get("max_plinth_gap_m", 0.0)), float(pilot_buildings_stats.get("max_support_gap_m", 0.0))),
+			"skipped_rejected_plinths": int(patch_stats.get("skipped_rejected_plinths", 0)),
 			"hydromill_slice_v5": slice_stats.duplicate(true),
 			"city_dresser_v5": {
 				"v05_regrounded_props": int(dressing_stats.get("v05_regrounded_props", 0)),
@@ -3358,12 +3384,281 @@ func _build_enriched_relief_v5_solution() -> Dictionary:
 	return sol
 
 
+func _build_pilot_v5_plinths_group(city_solution: Dictionary) -> Node3D:
+	var group := Node3D.new()
+	group.name = "PilotV5Plinths"
+	group.set_meta("relief_category", "plinth")
+	group.set_meta("is_plinth_group", true)
+	group.set_meta("owner_id", 51500)
+
+	var geom_by_pid: Dictionary = {}
+	var geom_by_parcel: Dictionary = {}
+	var raw_geoms: Variant = city_solution.get("plinth_geometries", [])
+	if raw_geoms is Array:
+		for g_raw: Variant in (raw_geoms as Array):
+			if not (g_raw is Dictionary):
+				continue
+			var gd: Dictionary = g_raw as Dictionary
+			var g_pid: String = str(gd.get("placement_id", ""))
+			var g_parcel: String = str(gd.get("parcel_id", ""))
+			if not g_pid.is_empty():
+				geom_by_pid[g_pid] = gd
+			if not g_parcel.is_empty():
+				geom_by_parcel[g_parcel] = gd
+
+	var plinth_items: Array = city_solution.get("plinths", []) as Array if (city_solution.get("plinths", null) is Array) else []
+	var plinth_count: int = 0
+	var skipped_rejected: int = 0
+	var max_plinth_gap_m: float = 0.0
+	var total_tris: int = 0
+	var total_colliders: int = 0
+	var by_kind: Dictionary = {
+		"low_plinth": 0,
+		"masonry_skirt": 0,
+		"semi_basement": 0,
+		"vaulted_piers": 0,
+	}
+
+	for item_raw: Variant in plinth_items:
+		if not (item_raw is Dictionary):
+			continue
+		var item: Dictionary = item_raw as Dictionary
+		var p_sol: Dictionary = item
+		var p_geom: Dictionary = {}
+		if item.has("solution") and item["solution"] is Dictionary:
+			p_sol = item["solution"] as Dictionary
+			if item.get("geometry", null) is Dictionary:
+				p_geom = item["geometry"] as Dictionary
+		else:
+			var pid: String = str(item.get("placement_id", ""))
+			var parcel_id: String = str(item.get("parcel_id", ""))
+			if geom_by_pid.has(pid):
+				p_geom = geom_by_pid[pid] as Dictionary
+			elif geom_by_parcel.has(parcel_id):
+				p_geom = geom_by_parcel[parcel_id] as Dictionary
+
+		var pnode: Node3D = SeedPlinthBuilder.build_plinth_node(p_sol, p_geom, null)
+		if pnode == null:
+			skipped_rejected += 1
+			continue
+		if not pnode.has_meta("bearing_source") or str(pnode.get_meta("bearing_source", "")).is_empty():
+			pnode.set_meta("bearing_source", "engineered_column")
+			pnode.set_meta("bearing_sources", ["engineered_column"])
+		if not pnode.has_meta("bearing_verified"):
+			pnode.set_meta("bearing_verified", not bool(pnode.get_meta("used_macro_fallback", false)))
+		if not pnode.has_meta("support_state"):
+			pnode.set_meta("support_state", "seated_on_plinth")
+		group.add_child(pnode)
+		plinth_count += 1
+		var pkind: String = str(pnode.get_meta("plinth_kind", "masonry_skirt"))
+		by_kind[pkind] = int(by_kind.get(pkind, 0)) + 1
+		var pstats: Dictionary = pnode.get_meta("stats", {}) as Dictionary
+		total_tris += int(pstats.get("triangle_count", 0))
+		total_colliders += int(pstats.get("collider_count", 0))
+		max_plinth_gap_m = maxf(
+			max_plinth_gap_m,
+			maxf(float(pnode.get_meta("max_gap_m", 0.0)), float(pstats.get("max_exposed_gap_m", 0.0)))
+		)
+
+	group.set_meta("plinth_count", plinth_count)
+	group.set_meta("by_kind", by_kind)
+	group.set_meta("stats", {
+		"plinth_count": plinth_count,
+		"plinths_by_kind": by_kind,
+		"skipped_rejected_plinths": skipped_rejected,
+		"max_plinth_gap_m": max_plinth_gap_m,
+		"triangle_count": total_tris,
+		"collider_count": total_colliders,
+	})
+	return group
+
+
+func _index_mounted_v5_plinth_nodes() -> Dictionary:
+	var by_pid: Dictionary = {}
+	var by_parcel: Dictionary = {}
+	var roots_to_scan: Array[Node] = []
+	if _mountain_city_patch != null and is_instance_valid(_mountain_city_patch):
+		var pg: Node = _mountain_city_patch.get_node_or_null("Plinths")
+		if pg != null:
+			roots_to_scan.append(pg)
+	if _pilot_v5_plinths_root != null and is_instance_valid(_pilot_v5_plinths_root):
+		roots_to_scan.append(_pilot_v5_plinths_root)
+	for rg: Node in roots_to_scan:
+		for ch: Node in rg.get_children():
+			if not (ch is Node3D):
+				continue
+			var n3: Node3D = ch as Node3D
+			var pid: String = str(n3.get_meta("placement_id", ""))
+			var parcel_id: String = str(n3.get_meta("parcel_id", ""))
+			if not pid.is_empty():
+				by_pid[pid] = n3
+			if not parcel_id.is_empty():
+				by_parcel[parcel_id] = n3
+	return {"by_pid": by_pid, "by_parcel": by_parcel}
+
+
+func _verify_v5_pilot_true_bearing(
+	placement_id: String,
+	parcel_id: String,
+	actual_bottom_y: float,
+	floor_y: float,
+	cx: float,
+	cz: float,
+	rot_deg: float,
+	env_sz: Vector3,
+	mounted_plinth_idx: Dictionary,
+	is_locked: bool
+) -> Dictionary:
+	var by_pid: Dictionary = mounted_plinth_idx.get("by_pid", {}) as Dictionary
+	var by_parcel: Dictionary = mounted_plinth_idx.get("by_parcel", {}) as Dictionary
+	var pnode: Node3D = by_pid.get(placement_id, by_parcel.get(parcel_id, null)) as Node3D
+
+	var footprint_xz: Array = []
+	if pnode != null and is_instance_valid(pnode) and pnode.has_meta("footprint_xz") and pnode.get_meta("footprint_xz") is Array:
+		footprint_xz = (pnode.get_meta("footprint_xz") as Array).duplicate(true)
+	if footprint_xz.size() < 3:
+		var fp_v2: Array[Vector2] = SeedPlinthBuilder.compute_rotated_footprint_xz({
+			"center_xz": [cx, cz],
+			"yaw_deg": rot_deg,
+			"uniform_scale": 1.0,
+			"catalog_bounds_m": [env_sz.x, env_sz.y, env_sz.z],
+		})
+		for pt: Vector2 in fp_v2:
+			footprint_xz.append([pt.x, pt.y])
+
+	var sample_pts: Array[Vector2] = [Vector2(cx, cz)]
+	for fp_raw: Variant in footprint_xz:
+		sample_pts.append(SeedPlinthBuilder.parse_xz_point(fp_raw, false))
+
+	var gap_limit_m: float = SeedPlinthBuilder.PLINTH_MAX_GAP_M
+	if pnode != null and is_instance_valid(pnode):
+		var deck_y: float = float(pnode.get_meta("floor_y_m", floor_y)) + pnode.position.y
+		var seating_gap_m: float = maxf(0.0, actual_bottom_y - deck_y)
+		var plinth_gap_m: float = float(pnode.get_meta("max_gap_m", 0.0))
+		var p_used_macro: bool = bool(pnode.get_meta("used_macro_fallback", false))
+		var p_src: String = SeedPlinthBuilder.normalize_bearing_source(pnode.get_meta("bearing_source", "engineered_column"))
+		if p_src == "macro_fallback":
+			p_used_macro = true
+		var eff_gap_m: float = maxf(seating_gap_m, plinth_gap_m)
+		var ok_plinth: bool = (eff_gap_m <= gap_limit_m) and (not p_used_macro) and bool(pnode.get_meta("bearing_verified", true))
+		var state_s: String = "seated_on_plinth" if ok_plinth else ("unverified_macro_only" if p_used_macro else "floating")
+		return {
+			"ok": ok_plinth,
+			"seating_gap_m": seating_gap_m,
+			"support_gap_m": eff_gap_m,
+			"gap_mm": eff_gap_m * 1000.0,
+			"bearing_source": "macro_fallback" if p_used_macro else "masonry_plinth",
+			"used_macro_fallback": p_used_macro,
+			"bearing_verified": ok_plinth,
+			"support_state": state_s,
+			"footprint_xz": footprint_xz,
+			"plinth_node": pnode,
+		}
+
+	# No mounted plinth node: probe actual downward bearing surface (query_bearing_v7 -> sample_support_v5 -> active terrace)
+	var probes: Array = []
+	for sp: Vector2 in sample_pts:
+		probes.append({
+			"x": sp.x,
+			"z": sp.y,
+			"start_y": actual_bottom_y + 1.5,
+			"max_drop_m": 28.0,
+			"min_clearance_m": 0.0,
+			"layer": "bearing",
+		})
+	var hits: Array = query_bearing_v7(probes)
+	var hit_count: int = 0
+	var max_air_gap_m: float = 0.0
+	var used_macro: bool = false
+	var primary_source: String = ""
+	for h_raw: Variant in hits:
+		if not (h_raw is Dictionary):
+			continue
+		var hd: Dictionary = h_raw as Dictionary
+		var hsrc: String = SeedPlinthBuilder.normalize_bearing_source(hd.get("hit_source", hd.get("bearing_source", "")))
+		if hsrc == "macro_fallback":
+			used_macro = true
+		if bool(hd.get("found", false)):
+			hit_count += 1
+			if primary_source.is_empty():
+				primary_source = hsrc
+			var by_m: float = float(hd.get("y_m", actual_bottom_y))
+			max_air_gap_m = maxf(max_air_gap_m, maxf(0.0, actual_bottom_y - by_m))
+
+	# If unlocked pilot building floats above ground while PilotV5Plinths is mounted, synthesize
+	# a real stepped masonry plinth so Market & hillside V5 pilots never float under v6/v7!
+	if (not is_locked) and _pilot_v5_plinths_root != null and is_instance_valid(_pilot_v5_plinths_root) and hit_count > 0 and max_air_gap_m > gap_limit_m and (not used_macro):
+		var surf_obj: Object = _relief_v5_world_gen if (_relief_v5_world_gen != null and is_instance_valid(_relief_v5_world_gen)) else self
+		var synth_res: Dictionary = SeedPlinthBuilder.build_engineered_building_plinth({
+			"placement_id": placement_id,
+			"parcel_id": parcel_id,
+			"center_xz": [cx, cz],
+			"floor_y_m": floor_y,
+			"yaw_deg": rot_deg,
+			"uniform_scale": 1.0,
+			"catalog_bounds_m": [env_sz.x, env_sz.y, env_sz.z],
+			"footprint_xz": footprint_xz,
+		}, surf_obj, null, {})
+		if not bool(synth_res.get("rejected", false)) and synth_res.get("node", null) is Node3D:
+			var synth_plinth: Node3D = synth_res["node"] as Node3D
+			_pilot_v5_plinths_root.add_child(synth_plinth)
+			by_pid[placement_id] = synth_plinth
+			if not parcel_id.is_empty():
+				by_parcel[parcel_id] = synth_plinth
+			var s_gap_m: float = maxf(maxf(0.0, actual_bottom_y - floor_y), float(synth_res.get("max_gap_m", 0.0)))
+			var s_macro: bool = bool(synth_res.get("used_macro_fallback", false))
+			var s_ok: bool = (s_gap_m <= gap_limit_m) and (not s_macro) and bool(synth_res.get("bearing_verified", true))
+			return {
+				"ok": s_ok,
+				"seating_gap_m": maxf(0.0, actual_bottom_y - floor_y),
+				"support_gap_m": s_gap_m,
+				"gap_mm": s_gap_m * 1000.0,
+				"bearing_source": "macro_fallback" if s_macro else "masonry_plinth",
+				"used_macro_fallback": s_macro,
+				"bearing_verified": s_ok,
+				"support_state": "seated_on_plinth" if s_ok else ("unverified_macro_only" if s_macro else "floating"),
+				"footprint_xz": synth_res.get("footprint_xz", footprint_xz),
+				"plinth_node": synth_plinth,
+			}
+
+	if hit_count == 0:
+		var unv_gap_m: float = maxf(absf(actual_bottom_y - floor_y), 0.5)
+		return {
+			"ok": false,
+			"seating_gap_m": unv_gap_m,
+			"support_gap_m": unv_gap_m,
+			"gap_mm": unv_gap_m * 1000.0,
+			"bearing_source": "unverified",
+			"used_macro_fallback": false,
+			"bearing_verified": false,
+			"support_state": "unverified_support",
+			"footprint_xz": footprint_xz,
+			"plinth_node": null,
+		}
+
+	var is_auth: bool = SeedPlinthBuilder.is_authoritative_bearing_source(primary_source) and (not used_macro)
+	var surf_ok: bool = is_auth and (max_air_gap_m <= gap_limit_m)
+	return {
+		"ok": surf_ok,
+		"seating_gap_m": max_air_gap_m,
+		"support_gap_m": max_air_gap_m,
+		"gap_mm": max_air_gap_m * 1000.0,
+		"bearing_source": "macro_fallback" if used_macro else primary_source,
+		"used_macro_fallback": used_macro,
+		"bearing_verified": surf_ok,
+		"support_state": "seated_on_terrain" if surf_ok else ("unverified_macro_only" if used_macro else "floating"),
+		"footprint_xz": footprint_xz,
+		"plinth_node": null,
+	}
+
+
 func _place_relief_v5_pilot_buildings(
 	city_solution: Dictionary,
 	hydrator: SeedAssetHydrator,
 	source_counts: Dictionary
 ) -> Dictionary:
 	_pilot_buildings_v5_records.clear()
+	var mounted_plinth_idx: Dictionary = _index_mounted_v5_plinth_nodes()
 
 	# Index both plan parcels (id + polygonXZ) and Rust SolvedParcels (parcel_id + elevation_q + polygon_xz)
 	var plan_parcels_by_id: Dictionary = {}
@@ -3426,7 +3721,12 @@ func _place_relief_v5_pilot_buildings(
 	var placed_count: int = 0
 	var locked_count: int = 0
 	var fallback_count: int = 0
+	var verified_count: int = 0
+	var unverified_count: int = 0
+	var unclosed_chains: int = 0
+	var failing_placement_ids: Array[String] = []
 	var max_gap_mm: float = 0.0
+	var max_support_gap_m: float = 0.0
 	var elevations: Array[float] = []
 	var distinct_tier_bins: Dictionary = {}
 	var distinct_exact_elevs: Dictionary = {}
@@ -3534,7 +3834,7 @@ func _place_relief_v5_pilot_buildings(
 		var env_sz: Vector3 = _vec3_from_array(bd.get("footprintSizeM", bd.get("footprint_size_m", [10.0, 8.0, 10.0])))
 		var plinth_kind: String = str(pl_dict.get("kind", pl_geom_dict.get("kind", "low_plinth")))
 
-		# Locked L08 Hydro-Mill core: bind directly to locked HeroLandmarks/L08 (0 duplicate, 0.000 m drift!)
+		# Locked L08 Hydro-Mill core: bind directly to locked HeroLandmarks/L08 (0 duplicate, real bearing verification!)
 		if is_locked and (placement_id == "bld_l08_hydro_mill_core" or entry_id == "l08_lower_gorge_waterwheel_millhouse"):
 			var l08_rec: Dictionary = _landmarks_map.get("L08", {}) as Dictionary
 			var l08_node: Node3D = l08_rec.get("node", null) as Node3D
@@ -3542,12 +3842,52 @@ func _place_relief_v5_pilot_buildings(
 			var l08_src: String = str(l08_rec.get("hydrated_from", "catalog"))
 			if l08_src == "fallback":
 				fallback_count += 1
+			var l08_bottom_y: float = l08_pos.y
+			if l08_node != null and is_instance_valid(l08_node):
+				var l08_aabb: AABB = _compute_local_visual_mesh_aabb(l08_node)
+				if l08_aabb.size.y > 0.05:
+					l08_bottom_y = l08_node.position.y + l08_aabb.position.y
+			var l08_bear: Dictionary = _verify_v5_pilot_true_bearing(
+				placement_id,
+				parcel_id,
+				l08_bottom_y,
+				l08_pos.y,
+				l08_pos.x,
+				l08_pos.z,
+				0.0,
+				env_sz,
+				mounted_plinth_idx,
+				true
+			)
+			var l08_gap_m: float = float(l08_bear.get("support_gap_m", 0.0))
+			var l08_gap_mm: float = float(l08_bear.get("gap_mm", 0.0))
+			var l08_ok: bool = bool(l08_bear.get("ok", false))
+			if l08_ok:
+				verified_count += 1
+			else:
+				unverified_count += 1
+				unclosed_chains += 1
+				failing_placement_ids.append(placement_id)
+			max_gap_mm = maxf(max_gap_mm, l08_gap_mm)
+			max_support_gap_m = maxf(max_support_gap_m, l08_gap_m)
 			if l08_node != null and is_instance_valid(l08_node):
 				l08_node.set_meta("relief_v5_pilot", true)
 				l08_node.set_meta("placement_id", placement_id)
+				l08_node.set_meta("building_id", placement_id)
 				l08_node.set_meta("parcel_id", parcel_id)
 				l08_node.set_meta("floor_y_m", l08_pos.y)
+				l08_node.set_meta("actual_bottom_y_m", l08_bottom_y)
+				l08_node.set_meta("yaw_deg", 0.0)
+				l08_node.set_meta("uniform_scale", 1.0)
+				l08_node.set_meta("footprint_xz", l08_bear.get("footprint_xz", []))
 				l08_node.set_meta("plinth_kind", plinth_kind)
+				l08_node.set_meta("seating_gap_m", float(l08_bear.get("seating_gap_m", 0.0)))
+				l08_node.set_meta("support_gap_m", l08_gap_m)
+				l08_node.set_meta("grounding_gap_mm", l08_gap_mm)
+				l08_node.set_meta("bearing_source", str(l08_bear.get("bearing_source", "unverified")))
+				l08_node.set_meta("used_macro_fallback", bool(l08_bear.get("used_macro_fallback", false)))
+				l08_node.set_meta("bearing_verified", l08_ok)
+				l08_node.set_meta("support_state", str(l08_bear.get("support_state", "unverified_support")))
 			_pilot_buildings_v5_records.append({
 				"placement_id": placement_id,
 				"entry_id": entry_id,
@@ -3558,7 +3898,11 @@ func _place_relief_v5_pilot_buildings(
 				"locked": true,
 				"plinth_kind": plinth_kind,
 				"hydrated_from": l08_src,
-				"gap_mm": 0.0,
+				"gap_mm": l08_gap_mm,
+				"support_gap_m": l08_gap_m,
+				"bearing_source": str(l08_bear.get("bearing_source", "unverified")),
+				"bearing_verified": l08_ok,
+				"support_state": str(l08_bear.get("support_state", "unverified_support")),
 				"node": l08_node,
 			})
 			placed_count += 1
@@ -3569,6 +3913,7 @@ func _place_relief_v5_pilot_buildings(
 			continue
 
 		# Unlocked multi-tier pilot building: hydrate REAL baked catalog .glb seated flush on plinth deck
+		# and verify via TRUE downward bearing check (plinth deck + real surface provenance, never floor-delta-only!)
 		var xform := Transform3D(Basis(Vector3.UP, rot_y), Vector3(cx, floor_y, cz))
 		var hres: Dictionary = hydrator.hydrate_asset(
 			entry_id,
@@ -3585,7 +3930,7 @@ func _place_relief_v5_pilot_buildings(
 			fallback_count += 1
 		var bnode: Node3D = hres.get("node", null) as Node3D
 		var bounds: AABB = hres.get("bounds", AABB()) as AABB
-		var gap_mm: float = 0.0
+		var actual_bottom_y: float = floor_y
 		if bnode != null and is_instance_valid(bnode):
 			var visual_aabb: AABB = _compute_local_visual_mesh_aabb(bnode)
 			var seat_aabb: AABB = visual_aabb if visual_aabb.size.y > 0.05 else bounds
@@ -3593,18 +3938,52 @@ func _place_relief_v5_pilot_buildings(
 				bnode.position.y = floor_y - seat_aabb.position.y
 			else:
 				bnode.position.y = floor_y
-			var actual_bottom_y: float = bnode.position.y + (seat_aabb.position.y if seat_aabb.size.y > 0.05 else 0.0)
-			gap_mm = absf(actual_bottom_y - floor_y) * 1000.0
+			actual_bottom_y = bnode.position.y + (seat_aabb.position.y if seat_aabb.size.y > 0.05 else 0.0)
+		var b_bear: Dictionary = _verify_v5_pilot_true_bearing(
+			placement_id,
+			parcel_id,
+			actual_bottom_y,
+			floor_y,
+			cx,
+			cz,
+			rot_deg,
+			env_sz,
+			mounted_plinth_idx,
+			is_locked
+		)
+		var support_gap_m: float = float(b_bear.get("support_gap_m", 0.0))
+		var gap_mm: float = float(b_bear.get("gap_mm", 0.0))
+		var b_ok: bool = bool(b_bear.get("ok", false))
+		if b_ok:
+			verified_count += 1
+		else:
+			unverified_count += 1
+			unclosed_chains += 1
+			failing_placement_ids.append(placement_id)
+		if bnode != null and is_instance_valid(bnode):
 			bnode.set_meta("relief_category", "building")
 			bnode.set_meta("relief_v5_pilot", true)
 			bnode.set_meta("placement_id", placement_id)
+			bnode.set_meta("building_id", placement_id)
 			bnode.set_meta("parcel_id", parcel_id)
+			bnode.set_meta("entry_id", entry_id)
 			bnode.set_meta("floor_y_m", floor_y)
+			bnode.set_meta("actual_bottom_y_m", actual_bottom_y)
+			bnode.set_meta("yaw_deg", rot_deg)
+			bnode.set_meta("uniform_scale", 1.0)
+			bnode.set_meta("footprint_xz", b_bear.get("footprint_xz", []))
 			bnode.set_meta("plinth_kind", plinth_kind)
+			bnode.set_meta("seating_gap_m", float(b_bear.get("seating_gap_m", 0.0)))
+			bnode.set_meta("support_gap_m", support_gap_m)
 			bnode.set_meta("grounding_gap_mm", gap_mm)
+			bnode.set_meta("bearing_source", str(b_bear.get("bearing_source", "unverified")))
+			bnode.set_meta("used_macro_fallback", bool(b_bear.get("used_macro_fallback", false)))
+			bnode.set_meta("bearing_verified", b_ok)
+			bnode.set_meta("support_state", str(b_bear.get("support_state", "unverified_support")))
 			bnode.set_meta("hydrated_from", src)
 		_record_hydrated_placement(hres, source_counts, true, false, "Zone C")
 		max_gap_mm = maxf(max_gap_mm, gap_mm)
+		max_support_gap_m = maxf(max_support_gap_m, support_gap_m)
 		_pilot_buildings_v5_records.append({
 			"placement_id": placement_id,
 			"entry_id": entry_id,
@@ -3616,6 +3995,10 @@ func _place_relief_v5_pilot_buildings(
 			"plinth_kind": plinth_kind,
 			"hydrated_from": src,
 			"gap_mm": gap_mm,
+			"support_gap_m": support_gap_m,
+			"bearing_source": str(b_bear.get("bearing_source", "unverified")),
+			"bearing_verified": b_ok,
+			"support_state": str(b_bear.get("support_state", "unverified_support")),
 			"node": bnode,
 		})
 		placed_count += 1
@@ -3635,6 +4018,10 @@ func _place_relief_v5_pilot_buildings(
 		"placed_count": placed_count,
 		"locked_count": locked_count,
 		"fallback_count": fallback_count,
+		"verified_count": verified_count,
+		"unverified_count": unverified_count,
+		"unclosed_bearing_chains": unclosed_chains,
+		"failing_placement_ids": failing_placement_ids,
 		"distinct_tier_count": distinct_tier_bins.size(),
 		"distinct_elevations_m": distinct_elevs_sorted,
 		"min_elevation_m": min_elev,
@@ -3643,6 +4030,7 @@ func _place_relief_v5_pilot_buildings(
 		"p90_elevation_m": p90_elev,
 		"p90_minus_p10_m": p90_elev - p10_elev,
 		"max_gap_mm": max_gap_mm,
+		"max_support_gap_m": max_support_gap_m,
 	}
 
 
@@ -3743,12 +4131,13 @@ func _sample_relief_v5_support_from_world_gen(
 	clearance_m: float = 1.6
 ) -> Dictionary:
 	if _relief_v5_world_gen == null or not is_instance_valid(_relief_v5_world_gen):
-		return {"ok": false, "found": false, "y_m": 0.0, "y": 0.0, "normal": Vector3.UP}
+		return {"ok": false, "found": false, "y_m": 0.0, "y": 0.0, "normal": Vector3.UP, "hit_source": "unverified"}
 	var res_var: Variant = _relief_v5_world_gen.call("sample_support_v5", x, y, z, max_drop_m, clearance_m)
 	if res_var is Dictionary:
 		var d: Dictionary = res_var as Dictionary
 		var found: bool = bool(d.get("found", false))
 		var ym: float = float(d.get("y_m", 0.0))
+		var hsrc: String = str(d.get("hit_source", "engineered_column" if found else "unverified"))
 		return {
 			"ok": found,
 			"found": found,
@@ -3756,8 +4145,10 @@ func _sample_relief_v5_support_from_world_gen(
 			"y": ym,
 			"normal": d.get("normal", Vector3.UP),
 			"clearance_above_m": float(d.get("clearance_above_m", 0.0)),
+			"hit_source": hsrc,
+			"layer": str(d.get("layer", "bearing")),
 		}
-	return {"ok": false, "found": false, "y_m": 0.0, "y": 0.0, "normal": Vector3.UP}
+	return {"ok": false, "found": false, "y_m": 0.0, "y": 0.0, "normal": Vector3.UP, "hit_source": "unverified"}
 
 
 func _sample_relief_v5_support(
@@ -3769,7 +4160,7 @@ func _sample_relief_v5_support(
 ) -> Dictionary:
 	var cb: Callable = _get_effective_relief_v5_support_callable()
 	if not cb.is_valid():
-		return {"ok": false, "found": false, "y_m": 0.0, "y": 0.0, "normal": Vector3.UP}
+		return {"ok": false, "found": false, "y_m": 0.0, "y": 0.0, "normal": Vector3.UP, "hit_source": "unverified"}
 	var argc: int = cb.get_argument_count()
 	var res: Variant = null
 	if argc == 1:
@@ -3784,11 +4175,128 @@ func _sample_relief_v5_support(
 		var d: Dictionary = res as Dictionary
 		var found: bool = bool(d.get("found", d.get("ok", false)))
 		var ym: float = float(d.get("y_m", d.get("y", d.get("height_m", 0.0))))
-		return {"ok": found, "found": found, "y_m": ym, "y": ym, "normal": d.get("normal", Vector3.UP)}
+		var hsrc: String = str(d.get("hit_source", "engineered_column" if found else "unverified"))
+		return {
+			"ok": found,
+			"found": found,
+			"y_m": ym,
+			"y": ym,
+			"normal": d.get("normal", Vector3.UP),
+			"hit_source": hsrc,
+			"layer": str(d.get("layer", "bearing")),
+		}
 	if res is float or res is int:
 		var yf: float = float(res)
-		return {"ok": true, "found": true, "y_m": yf, "y": yf, "normal": Vector3.UP}
-	return {"ok": false, "found": false, "y_m": 0.0, "y": 0.0, "normal": Vector3.UP}
+		return {"ok": true, "found": true, "y_m": yf, "y": yf, "normal": Vector3.UP, "hit_source": "engineered_column", "layer": "bearing"}
+	return {"ok": false, "found": false, "y_m": 0.0, "y": 0.0, "normal": Vector3.UP, "hit_source": "unverified"}
+
+
+## WP-070-T canonical v0.7 downward bearing query adapter on SeedWorldStream.
+## Delegates to live WP-070-S SeedWorldGenNode.query_bearing_v7 when present; otherwise
+## queries relief v5 support or active non-cut terrace decks with truthful hit_source provenance.
+func query_bearing_v7(probes: Array) -> Array:
+	if _relief_v5_world_gen != null and is_instance_valid(_relief_v5_world_gen) and _relief_v5_world_gen.has_method("query_bearing_v7"):
+		var raw_v7: Variant = _relief_v5_world_gen.call("query_bearing_v7", probes)
+		if raw_v7 is Array:
+			return raw_v7 as Array
+		if raw_v7 is Dictionary:
+			var rvd: Dictionary = raw_v7 as Dictionary
+			if bool(rvd.get("ok", false)):
+				if rvd.get("results", null) is Array:
+					return rvd["results"] as Array
+				if rvd.get("hits", null) is Array:
+					return rvd["hits"] as Array
+
+	var out: Array = []
+	for p_raw: Variant in probes:
+		var pd: Dictionary = p_raw as Dictionary if (p_raw is Dictionary) else {}
+		var px: float = float(pd.get("x", float(pd.get("x_q", 0)) * 0.0005))
+		var pz: float = float(pd.get("z", float(pd.get("z_q", 0)) * 0.0005))
+		var sy: float = float(pd.get("start_y", pd.get("start_y_m", 200.0)))
+		var max_drop: float = float(pd.get("max_drop_m", 48.0))
+		var min_clr: float = float(pd.get("min_clearance_m", 0.0))
+
+		var sup: Dictionary = _sample_relief_v5_support(px, sy, pz, max_drop, min_clr)
+		if bool(sup.get("found", false)):
+			var ym: float = float(sup.get("y_m", 0.0))
+			if ym <= sy + 0.05 and (sy - ym) <= max_drop:
+				out.append({
+					"found": true,
+					"ok": true,
+					"y_m": ym,
+					"y_q": int(round(ym * 2000.0)),
+					"normal": sup.get("normal", Vector3.UP),
+					"hit_source": str(sup.get("hit_source", "engineered_column")),
+					"layer": str(sup.get("layer", "bearing")),
+					"clearance_above_m": maxf(sy - ym, 0.0),
+				})
+				continue
+
+		# Check active non-cut engineered terrace pads
+		var best_ty: float = -INF
+		var found_t: bool = false
+		for t_raw: Variant in _terraces_cache:
+			if not (t_raw is Dictionary):
+				continue
+			var t: Dictionary = t_raw as Dictionary
+			if (
+				px >= float(t.get("x_min", 0.0)) - 0.1
+				and px <= float(t.get("x_max", 0.0)) + 0.1
+				and pz >= float(t.get("z_min", 0.0)) - 0.1
+				and pz <= float(t.get("z_max", 0.0)) + 0.1
+			):
+				var ty: float = float(t.get("top_y", 0.0))
+				if ty <= sy + 0.05 and (sy - ty) <= max_drop and ((not found_t) or ty > best_ty):
+					best_ty = ty
+					found_t = true
+		if found_t:
+			out.append({
+				"found": true,
+				"ok": true,
+				"y_m": best_ty,
+				"y_q": int(round(best_ty * 2000.0)),
+				"normal": Vector3.UP,
+				"hit_source": "terrace_deck",
+				"layer": "bearing",
+				"clearance_above_m": maxf(sy - best_ty, 0.0),
+			})
+		else:
+			out.append({
+				"found": false,
+				"ok": false,
+				"y_m": 0.0,
+				"hit_source": "unverified",
+				"layer": "bearing",
+				"error": "bearing_miss",
+			})
+	return out
+
+
+## Canonical WP-070-T runtime assembly entrypoint on SeedWorldStream.
+func build_engineered_city(
+	site_packet: Dictionary,
+	hydrator: Object = null
+) -> Dictionary:
+	var eff_hydrator: Object = hydrator if hydrator != null else _relief_v5_hydrator_ref
+	return SeedMountainCity.build_engineered_city(site_packet, eff_hydrator)
+
+
+## Canonical WP-070-T unified bearing audit entrypoint on SeedWorldStream.
+## Audits V5 Pilot buildings (including Market courtyard cottage & alchemy apothecarion),
+## V6 Urban Block buildings, Plinths, Vaulted Arcades, and Citadel Crown support chains
+## through the exact same real downward bearing verifier.
+func audit_city_bearings(
+	root_node: Node = null,
+	surface: Object = null
+) -> Dictionary:
+	var target_root: Node = root_node if (root_node != null and is_instance_valid(root_node)) else self
+	var target_surface: Object = surface
+	if target_surface == null:
+		if _relief_v5_world_gen != null and is_instance_valid(_relief_v5_world_gen) and _relief_v5_world_gen.has_method("query_bearing_v7"):
+			target_surface = _relief_v5_world_gen
+		elif _relief_v5_support_fn.is_valid() or (_relief_v5_world_gen != null and is_instance_valid(_relief_v5_world_gen)) or (not _terraces_cache.is_empty()):
+			target_surface = self
+	return SeedMountainCity.audit_city_bearings(target_root, target_surface)
 
 
 func _v5_point_in_bounds_xz(px: float, pz: float, pad: float = 0.0) -> bool:

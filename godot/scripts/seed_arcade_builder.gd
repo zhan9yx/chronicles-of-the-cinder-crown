@@ -322,6 +322,13 @@ static func build_arcade_run(run: Dictionary, materials: Dictionary = {}) -> Dic
 	if is_inf(contact_y_max):
 		contact_y_max = base_y
 
+	var bay_ids: Array[String] = []
+	for pb: Dictionary in parsed_bays:
+		var bid_s: String = str(pb.get("id", "")).strip_edges()
+		if not bid_s.is_empty():
+			bay_ids.append(bid_s)
+	var bearing_polygon_xz: Array = compute_arcade_bearing_polygon_xz(poly, outward_sign, wall_thick_m)
+
 	var tier_count_out: int = maxi(raw_tiers.size(), _count_distinct_tiers(parsed_bays))
 	var diagnostics: Dictionary = {
 		"run_id": run_id,
@@ -330,10 +337,14 @@ static func build_arcade_run(run: Dictionary, materials: Dictionary = {}) -> Dic
 		"material_palette": material_palette,
 		"regional_style_preset": preset_idx,
 		"arch_profile": arch_profile,
+		"base_y_m": base_y,
+		"top_y_m": top_y,
+		"wall_thickness_m": wall_thick_m,
 		"total_length_m": poly_len,
 		"total_height_m": top_y - base_y,
 		"tier_count": tier_count_out,
 		"bay_count": parsed_bays.size(),
+		"bay_ids": bay_ids,
 		"monumental_arch_count": monumental_arch_count,
 		"passable_arch_count": passable_arch_count,
 		"recessed_arch_count": recessed_arch_count,
@@ -370,6 +381,7 @@ static func build_arcade_run(run: Dictionary, materials: Dictionary = {}) -> Dic
 
 	var stats: Dictionary = {
 		"run_id": run_id,
+		"source_wall_id": source_wall_id,
 		"category": "vaulted_arcade",
 		"segment_count": maxi(poly.size() - 1, 1),
 		"blind_arcade_niche_count": recessed_arch_count,
@@ -390,15 +402,31 @@ static func build_arcade_run(run: Dictionary, materials: Dictionary = {}) -> Dic
 		"scupper_count": scuppers_built,
 		"has_parapet": balustrades_built > 0,
 		"has_crenellations": balustrades_built > 0,
+		"base_y_m": base_y,
+		"top_y_m": top_y,
 		"max_height_m": top_y - base_y,
 		"total_length_m": poly_len,
 		"collider_count": col_shapes.size(),
 		"mesh_part_count": mesh_instances.size(),
 		"triangle_count": total_tris,
+		"voussoir_total_count": int(build_ctx["voussoir_total_count"]),
+		"keystone_count": int(build_ctx["keystone_count"]),
 		"mc_accents_hydrated": 0,
 		"delegated_to_arcade_builder": true,
 	}
 
+	root.set_meta("arcade_run_id", run_id)
+	root.set_meta("bay_count", parsed_bays.size())
+	root.set_meta("bay_ids", bay_ids)
+	root.set_meta("monumental_arch_count", monumental_arch_count)
+	root.set_meta("passable_arch_count", passable_arch_count)
+	root.set_meta("recessed_arch_count", recessed_arch_count)
+	root.set_meta("voussoir_total_count", int(build_ctx["voussoir_total_count"]))
+	root.set_meta("base_y_m", base_y)
+	root.set_meta("top_y_m", top_y)
+	root.set_meta("wall_thickness_m", wall_thick_m)
+	root.set_meta("bearing_polygon_xz", bearing_polygon_xz)
+	root.set_meta("bearing_source", "arcade_deck")
 	root.set_meta("diagnostics", diagnostics)
 	root.set_meta("passable_openings", passable_out)
 	root.set_meta("underpass_clearances", passable_out)
@@ -408,6 +436,8 @@ static func build_arcade_run(run: Dictionary, materials: Dictionary = {}) -> Dic
 	return {
 		"node": root,
 		"root": root,
+		"run_id": run_id,
+		"source_wall_id": source_wall_id,
 		"mesh_instance": primary_mi,
 		"mesh_instances": mesh_instances,
 		"collision_body": body,
@@ -415,9 +445,14 @@ static func build_arcade_run(run: Dictionary, materials: Dictionary = {}) -> Dic
 		"diagnostics": diagnostics,
 		"passable_openings": passable_out,
 		"bay_count": parsed_bays.size(),
+		"bay_ids": bay_ids,
 		"monumental_arch_count": monumental_arch_count,
 		"passable_arch_count": passable_arch_count,
 		"recessed_arch_count": recessed_arch_count,
+		"voussoir_total_count": int(build_ctx["voussoir_total_count"]),
+		"base_y_m": base_y,
+		"top_y_m": top_y,
+		"bearing_polygon_xz": bearing_polygon_xz,
 		"blank_run_max_m": blank_run_max_m,
 		"stats": stats,
 	}
@@ -429,6 +464,362 @@ static func build_arcade_run_node(run: Dictionary, materials: Dictionary = {}) -
 	var built: Dictionary = build_arcade_run(run, materials)
 	var n: Variant = built.get("node", null)
 	return (n as Node3D) if (n is Node3D) else null
+
+
+## Compute the top horizontal bearing deck polygon in world XZ for an arcade run
+## (outer facade polyline extruded inward by wall_thick_m along -outward_normal).
+static func compute_arcade_bearing_polygon_xz(
+	poly: Array[Vector2],
+	outward_sign: float,
+	wall_thick_m: float
+) -> Array:
+	if poly.size() < 2:
+		return []
+	var s_sign: float = -1.0 if outward_sign < 0.0 else 1.0
+	var thick: float = maxf(wall_thick_m, ARCADE_MIN_WALL_THICKNESS_M)
+	var front_pts: Array[Vector2] = []
+	var back_pts: Array[Vector2] = []
+	var n: int = poly.size()
+	for i: int in range(n):
+		var a: Vector2 = poly[0] if i <= 0 else poly[i - 1]
+		var b: Vector2 = poly[1] if i <= 0 else (poly[n - 1] if i >= n - 1 else poly[i + 1])
+		var d: Vector2 = b - a
+		var tan2: Vector2 = d.normalized() if d.length_squared() > 1e-8 else Vector2(1.0, 0.0)
+		var out_n := Vector2(-tan2.y * s_sign, tan2.x * s_sign)
+		front_pts.append(poly[i])
+		back_pts.append(poly[i] - out_n * thick)
+	var out_poly: Array = []
+	for fp: Vector2 in front_pts:
+		out_poly.append([fp.x, fp.y])
+	for bi: int in range(back_pts.size() - 1, -1, -1):
+		var bp: Vector2 = back_pts[bi]
+		out_poly.append([bp.x, bp.y])
+	return out_poly
+
+
+## WP-070-T: Build a canonical index of concrete generated SeedArcadeBuilder runs
+## from a SceneTree root Node, VaultedArcades group Node, or Array of built run Nodes/Dictionaries.
+static func build_arcade_run_index(arcade_source: Variant) -> Dictionary:
+	var by_id: Dictionary = {}
+	var runs_list: Array[Dictionary] = []
+	var seen_nodes: Dictionary = {}
+
+	if arcade_source is Node:
+		var stack: Array[Node] = [arcade_source as Node]
+		while not stack.is_empty():
+			var cur: Node = stack.pop_back() as Node
+			if cur == null or not is_instance_valid(cur):
+				continue
+			if bool(cur.get_meta("is_vaulted_arcade", false)) and cur.has_meta("run_id"):
+				var nid: int = cur.get_instance_id()
+				if not seen_nodes.has(nid):
+					seen_nodes[nid] = true
+					var rec: Dictionary = _extract_arcade_index_record_from_node(cur)
+					if not rec.is_empty():
+						runs_list.append(rec)
+						_register_arcade_index_record(by_id, rec)
+				continue
+			for ch: Node in cur.get_children():
+				stack.append(ch)
+	elif arcade_source is Array:
+		for item: Variant in (arcade_source as Array):
+			var rec: Dictionary = {}
+			if item is Node:
+				rec = _extract_arcade_index_record_from_node(item as Node)
+			elif item is Dictionary:
+				var d: Dictionary = item as Dictionary
+				if d.get("node", null) is Node:
+					rec = _extract_arcade_index_record_from_node(d["node"] as Node)
+				else:
+					rec = _extract_arcade_index_record_from_dict(d)
+			if not rec.is_empty():
+				runs_list.append(rec)
+				_register_arcade_index_record(by_id, rec)
+	elif arcade_source is Dictionary:
+		var sd: Dictionary = arcade_source as Dictionary
+		if sd.has("by_id") and sd["by_id"] is Dictionary:
+			return sd
+		var rec: Dictionary = _extract_arcade_index_record_from_dict(sd)
+		if not rec.is_empty():
+			runs_list.append(rec)
+			_register_arcade_index_record(by_id, rec)
+
+	return {
+		"by_id": by_id,
+		"runs": runs_list,
+		"run_count": runs_list.size(),
+	}
+
+
+static func _register_arcade_index_record(by_id: Dictionary, rec: Dictionary) -> void:
+	var rid: String = str(rec.get("run_id", "")).strip_edges()
+	var swid: String = str(rec.get("source_wall_id", "")).strip_edges()
+	if not rid.is_empty():
+		by_id[rid] = rec
+	if not swid.is_empty() and not by_id.has(swid):
+		by_id[swid] = rec
+
+
+static func _extract_arcade_index_record_from_node(node: Node) -> Dictionary:
+	if node == null or not is_instance_valid(node):
+		return {}
+	var diag: Dictionary = node.get_meta("diagnostics", {}) as Dictionary if (node.get_meta("diagnostics", null) is Dictionary) else {}
+	var st: Dictionary = node.get_meta("stats", {}) as Dictionary if (node.get_meta("stats", null) is Dictionary) else {}
+	var run_id: String = str(node.get_meta("run_id", node.get_meta("arcade_run_id", diag.get("run_id", "")))).strip_edges()
+	if run_id.is_empty():
+		return {}
+	var source_wall_id: String = str(node.get_meta("source_wall_id", diag.get("source_wall_id", run_id))).strip_edges()
+	var bay_ids_raw: Variant = node.get_meta("bay_ids", diag.get("bay_ids", []))
+	var bay_ids: Array[String] = []
+	if bay_ids_raw is Array:
+		for bv: Variant in (bay_ids_raw as Array):
+			var bs: String = str(bv).strip_edges()
+			if not bs.is_empty():
+				bay_ids.append(bs)
+	var col_count: int = int(diag.get("collider_count", st.get("collider_count", 0)))
+	if col_count <= 0:
+		var cbody: Node = node.get_node_or_null("ArcadeRunCollisionBody")
+		if cbody != null:
+			col_count = cbody.get_child_count()
+	return {
+		"run_id": run_id,
+		"source_wall_id": source_wall_id,
+		"node": node,
+		"node_path": str(node.get_path()) if node.is_inside_tree() else str(node.name),
+		"arcade_articulated": bool(node.get_meta("arcade_articulated", false)) and bool(node.get_meta("is_vaulted_arcade", false)),
+		"bay_count": int(node.get_meta("bay_count", diag.get("bay_count", st.get("bay_count", 0)))),
+		"bay_ids": bay_ids,
+		"monumental_arch_count": int(node.get_meta("monumental_arch_count", diag.get("monumental_arch_count", st.get("monumental_arch_count", 0)))),
+		"passable_arch_count": int(node.get_meta("passable_arch_count", diag.get("passable_arch_count", st.get("passable_arch_count", 0)))),
+		"recessed_arch_count": int(node.get_meta("recessed_arch_count", diag.get("recessed_arch_count", st.get("recessed_arch_count", 0)))),
+		"voussoir_total_count": int(node.get_meta("voussoir_total_count", diag.get("voussoir_total_count", st.get("voussoir_total_count", 0)))),
+		"triangle_count": int(diag.get("triangle_count", st.get("triangle_count", 0))),
+		"collider_count": col_count,
+		"base_y_m": float(node.get_meta("base_y_m", diag.get("base_y_m", st.get("base_y_m", 0.0)))),
+		"top_y_m": float(node.get_meta("top_y_m", diag.get("top_y_m", st.get("top_y_m", 0.0)))),
+		"bearing_polygon_xz": node.get_meta("bearing_polygon_xz", []) as Array if (node.get_meta("bearing_polygon_xz", null) is Array) else [],
+	}
+
+
+static func _extract_arcade_index_record_from_dict(d: Dictionary) -> Dictionary:
+	var diag: Dictionary = d.get("diagnostics", {}) as Dictionary if (d.get("diagnostics", null) is Dictionary) else {}
+	var st: Dictionary = d.get("stats", {}) as Dictionary if (d.get("stats", null) is Dictionary) else {}
+	var run_id: String = str(d.get("run_id", d.get("id", diag.get("run_id", "")))).strip_edges()
+	if run_id.is_empty():
+		return {}
+	var source_wall_id: String = str(d.get("source_wall_id", diag.get("source_wall_id", run_id))).strip_edges()
+	var bay_ids: Array[String] = []
+	var raw_bids: Variant = d.get("bay_ids", diag.get("bay_ids", []))
+	if raw_bids is Array:
+		for bv: Variant in (raw_bids as Array):
+			var bs: String = str(bv).strip_edges()
+			if not bs.is_empty():
+				bay_ids.append(bs)
+	return {
+		"run_id": run_id,
+		"source_wall_id": source_wall_id,
+		"node": d.get("node", null),
+		"node_path": "",
+		"arcade_articulated": bool(d.get("arcade_articulated", int(diag.get("voussoir_total_count", d.get("voussoir_total_count", 0))) > 0)),
+		"bay_count": int(d.get("bay_count", diag.get("bay_count", st.get("bay_count", 0)))),
+		"bay_ids": bay_ids,
+		"monumental_arch_count": int(d.get("monumental_arch_count", diag.get("monumental_arch_count", st.get("monumental_arch_count", 0)))),
+		"passable_arch_count": int(d.get("passable_arch_count", diag.get("passable_arch_count", st.get("passable_arch_count", 0)))),
+		"recessed_arch_count": int(d.get("recessed_arch_count", diag.get("recessed_arch_count", st.get("recessed_arch_count", 0)))),
+		"voussoir_total_count": int(d.get("voussoir_total_count", diag.get("voussoir_total_count", st.get("voussoir_total_count", 0)))),
+		"triangle_count": int(diag.get("triangle_count", st.get("triangle_count", 0))),
+		"collider_count": int(diag.get("collider_count", st.get("collider_count", 0))),
+		"base_y_m": float(d.get("base_y_m", diag.get("base_y_m", 0.0))),
+		"top_y_m": float(d.get("top_y_m", diag.get("top_y_m", 0.0))),
+		"bearing_polygon_xz": d.get("bearing_polygon_xz", []) as Array if (d.get("bearing_polygon_xz", null) is Array) else [],
+	}
+
+
+## WP-070-T: Strictly resolve every required `arcade_plinth` against concrete generated
+## SeedArcadeBuilder runs. NEVER silently accepts a missing, 0-bay, or unarticulated arcade plinth!
+static func resolve_arcade_plinth_bindings(
+	required_plinths: Array,
+	arcade_index: Dictionary,
+	options: Dictionary = {}
+) -> Dictionary:
+	var by_id: Dictionary = arcade_index.get("by_id", arcade_index) as Dictionary if (arcade_index.get("by_id", null) is Dictionary) else arcade_index
+	var require_colliders: bool = bool(options.get("require_colliders", true))
+	var require_voussoirs: bool = bool(options.get("require_voussoirs", true))
+
+	var bound_plinths: Dictionary = {}
+	var missing_ids: Array[String] = []
+	var empty_vault_ids: Array[String] = []
+	var unverified_ids: Array[String] = []
+	var failures: Array[Dictionary] = []
+	var seen_plinth_ids: Dictionary = {}
+	var total_resolved_bays: int = 0
+	var total_required: int = 0
+
+	for req_raw: Variant in required_plinths:
+		var plinth_id: String = ""
+		var target_wall_ids: Array[String] = []
+		var min_bays: int = 1
+		var required_bay_ids: Array[String] = []
+
+		if req_raw is String:
+			plinth_id = str(req_raw).strip_edges()
+			if not plinth_id.is_empty():
+				target_wall_ids.append(plinth_id)
+		elif req_raw is Dictionary:
+			var rd: Dictionary = req_raw as Dictionary
+			plinth_id = str(rd.get("plinth_id", rd.get("plinthId", rd.get("id", "")))).strip_edges()
+			for tw_key: String in ["target_arcade_wall_id", "targetArcadeWallId", "arcade_run_id", "arcadeRunId"]:
+				var twid: String = str(rd.get(tw_key, "")).strip_edges()
+				if not twid.is_empty() and not target_wall_ids.has(twid):
+					target_wall_ids.append(twid)
+			min_bays = maxi(int(rd.get("min_vault_bay_count", rd.get("minVaultBayCount", rd.get("min_bay_count", rd.get("minBayCount", 1))))), 1)
+			var aref_v: Variant = rd.get("arcade_plinth_ref", rd.get("arcadePlinthRef", null))
+			if aref_v is Dictionary:
+				var aref: Dictionary = aref_v as Dictionary
+				var rr_v: Variant = aref.get("resolved_run_ids", aref.get("resolvedRunIds", []))
+				if rr_v is Array:
+					for rrid_v: Variant in (rr_v as Array):
+						var rrid: String = str(rrid_v).strip_edges()
+						if not rrid.is_empty() and not target_wall_ids.has(rrid):
+							target_wall_ids.append(rrid)
+				var vb_v: Variant = aref.get("vault_bay_ids", aref.get("vaultBayIds", []))
+				if vb_v is Array:
+					for vbid_v: Variant in (vb_v as Array):
+						var vbid: String = str(vbid_v).strip_edges()
+						if not vbid.is_empty():
+							required_bay_ids.append(vbid)
+			if not plinth_id.is_empty() and not target_wall_ids.has(plinth_id):
+				target_wall_ids.append(plinth_id)
+
+		if plinth_id.is_empty():
+			continue
+		if seen_plinth_ids.has(plinth_id):
+			continue
+		seen_plinth_ids[plinth_id] = true
+		total_required += 1
+
+		var matched_runs: Array[Dictionary] = []
+		var matched_seen: Dictionary = {}
+		for tid: String in target_wall_ids:
+			if by_id.has(tid) and by_id[tid] is Dictionary:
+				var mrec: Dictionary = by_id[tid] as Dictionary
+				var mrid: String = str(mrec.get("run_id", tid))
+				if not matched_seen.has(mrid):
+					matched_seen[mrid] = true
+					matched_runs.append(mrec)
+
+		if matched_runs.is_empty():
+			missing_ids.append(plinth_id)
+			failures.append({
+				"plinth_id": plinth_id,
+				"code": "missing_arcade_plinth",
+				"reason": "arcade_plinth '%s' has no concrete generated SeedArcadeBuilder run (looked for %s)" % [plinth_id, str(target_wall_ids)],
+			})
+			continue
+
+		var sum_bays: int = 0
+		var sum_monumental: int = 0
+		var sum_passable: int = 0
+		var sum_recessed: int = 0
+		var sum_voussoirs: int = 0
+		var sum_tris: int = 0
+		var sum_cols: int = 0
+		var all_articulated: bool = true
+		var resolved_run_ids: Array[String] = []
+		var all_bay_ids_map: Dictionary = {}
+		var all_bay_ids: Array[String] = []
+		var best_top_y: float = -INF
+		var best_base_y: float = INF
+		var bearing_poly: Array = []
+
+		for mr: Dictionary in matched_runs:
+			resolved_run_ids.append(str(mr.get("run_id", "")))
+			sum_bays += int(mr.get("bay_count", 0))
+			sum_monumental += int(mr.get("monumental_arch_count", 0))
+			sum_passable += int(mr.get("passable_arch_count", 0))
+			sum_recessed += int(mr.get("recessed_arch_count", 0))
+			sum_voussoirs += int(mr.get("voussoir_total_count", 0))
+			sum_tris += int(mr.get("triangle_count", 0))
+			sum_cols += int(mr.get("collider_count", 0))
+			if not bool(mr.get("arcade_articulated", false)):
+				all_articulated = false
+			best_top_y = maxf(best_top_y, float(mr.get("top_y_m", 0.0)))
+			best_base_y = minf(best_base_y, float(mr.get("base_y_m", 0.0)))
+			if bearing_poly.is_empty() and mr.get("bearing_polygon_xz", null) is Array:
+				bearing_poly = (mr["bearing_polygon_xz"] as Array).duplicate(true)
+			for b_id_v: Variant in (mr.get("bay_ids", []) as Array):
+				var b_id_s: String = str(b_id_v)
+				if not all_bay_ids_map.has(b_id_s):
+					all_bay_ids_map[b_id_s] = true
+					all_bay_ids.append(b_id_s)
+
+		if sum_bays < min_bays or sum_monumental <= 0:
+			empty_vault_ids.append(plinth_id)
+			failures.append({
+				"plinth_id": plinth_id,
+				"code": "empty_arcade_plinth_bays",
+				"reason": "arcade_plinth '%s' resolved only %d bays (%d monumental), below required minimum %d" % [plinth_id, sum_bays, sum_monumental, min_bays],
+			})
+			continue
+
+		if not all_articulated or (require_voussoirs and sum_voussoirs <= 0) or sum_tris <= 0 or (require_colliders and sum_cols <= 0):
+			unverified_ids.append(plinth_id)
+			failures.append({
+				"plinth_id": plinth_id,
+				"code": "unarticulated_arcade_plinth",
+				"reason": "arcade_plinth '%s' failed articulated stonework verification (articulated=%s, voussoirs=%d, tris=%d, colliders=%d)" % [plinth_id, str(all_articulated), sum_voussoirs, sum_tris, sum_cols],
+			})
+			continue
+
+		var missing_bays: Array[String] = []
+		if not required_bay_ids.is_empty():
+			for req_bid: String in required_bay_ids:
+				if not all_bay_ids_map.has(req_bid):
+					missing_bays.append(req_bid)
+		if not missing_bays.is_empty():
+			unverified_ids.append(plinth_id)
+			failures.append({
+				"plinth_id": plinth_id,
+				"code": "missing_arcade_vault_bay_ids",
+				"reason": "arcade_plinth '%s' missing concrete bay IDs %s" % [plinth_id, str(missing_bays)],
+			})
+			continue
+
+		total_resolved_bays += sum_bays
+		bound_plinths[plinth_id] = {
+			"plinth_id": plinth_id,
+			"resolved_run_ids": resolved_run_ids,
+			"bay_count": sum_bays,
+			"bay_ids": all_bay_ids,
+			"monumental_arch_count": sum_monumental,
+			"passable_arch_count": sum_passable,
+			"recessed_arch_count": sum_recessed,
+			"voussoir_total_count": sum_voussoirs,
+			"triangle_count": sum_tris,
+			"collider_count": sum_cols,
+			"base_y_m": best_base_y if not is_inf(best_base_y) else 0.0,
+			"top_y_m": best_top_y if not is_inf(best_top_y) else 0.0,
+			"bearing_polygon_xz": bearing_poly,
+			"verified": true,
+		}
+
+	missing_ids.sort()
+	empty_vault_ids.sort()
+	unverified_ids.sort()
+	return {
+		"ok": missing_ids.is_empty() and empty_vault_ids.is_empty() and unverified_ids.is_empty(),
+		"total_required": total_required,
+		"bound_count": bound_plinths.size(),
+		"missing_count": missing_ids.size(),
+		"empty_vault_count": empty_vault_ids.size(),
+		"unverified_count": unverified_ids.size(),
+		"total_resolved_bays": total_resolved_bays,
+		"bound_plinths": bound_plinths,
+		"missing_plinth_ids": missing_ids,
+		"empty_vault_plinth_ids": empty_vault_ids,
+		"unverified_plinth_ids": unverified_ids,
+		"failures": failures,
+	}
 
 
 ## Deterministic GDScript mirror of `rust/seed_core/src/relief/arcade.rs::solve_arcade_runs`
@@ -3838,6 +4229,10 @@ static func _parse_polyline(d: Dictionary) -> Array[Vector2]:
 		is_q = true
 	elif d.has("points_xz") and d["points_xz"] is Array:
 		raw = d["points_xz"]
+	elif d.has("start_xz") and d.has("end_xz"):
+		raw = [d["start_xz"], d["end_xz"]]
+	elif d.has("startXZ") and d.has("endXZ"):
+		raw = [d["startXZ"], d["endXZ"]]
 	if not (raw is Array):
 		return pts
 	for item: Variant in (raw as Array):

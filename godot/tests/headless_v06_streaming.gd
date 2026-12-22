@@ -421,6 +421,10 @@ func _phase_2_terrain_streamer_v6_tick() -> void:
 			return
 		_check(not _streamer.is_tile_staging(HERO_TILE_X, HERO_TILE_Z), "v5 LOD1 staged handover must complete cleanly")
 		# Step 2: Upgrade LOD1 -> v6 refined LOD 0 under budget using time-sliced staging -> P95 <= 2ms & 0 collision gap!
+		# Restore POS_ARCH_UNDER focus (tick 2 shifted focus to POS_HYDRO_MILL while tick 0/1 now uses v7 0.0625m path)
+		# so Step 2 installs & caches the exact POS_ARCH_UNDER v6 refined tile re-used in Step 5.
+		if _wg.has_method("set_refinement_focus_v6"):
+			_wg.call("set_refinement_focus_v6", POS_ARCH_UNDER)
 		var r2: Dictionary = _streamer.request_and_install_refined_tile_v6(HERO_TILE_X, HERO_TILE_Z, REFINED_BUDGET_TRIS, "High", true)
 		_check(bool(r2.get("ok", false)), "LOD1 -> v6 refined staged upgrade must succeed")
 		_check(bool(r2.get("refined", false)), "upgraded hero tile must be refined")

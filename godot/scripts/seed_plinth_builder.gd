@@ -31,6 +31,17 @@ const MAX_BACK_WALL_CUT_HEIGHT_M: float = 3.8
 const ARCADE_DELEGATION_MIN_LENGTH_M: float = 18.0
 const ARCADE_DELEGATION_MIN_HEIGHT_M: float = 3.5
 
+# v0.7.0 Architectural Bearing, Segmentation & Shared-Wall Contracts (Astra Plan §6.3)
+const V07_SEGMENTATION_EXPOSED_HEIGHT_M: float = 3.0
+const V07_PILASTER_SPACING_M: float = 3.6
+const V07_STRINGCOURSE_STEP_M: float = 2.25
+const V07_MAX_DIRECT_PLINTH_DEPTH_M: float = 10.0
+const V07_MAX_HILLSIDE_CUT_M: float = 10.0
+const V07_SHARED_WALL_MAX_GAP_M: float = 1.50
+const V07_SHARED_WALL_MAX_FLOOR_DELTA_M: float = 0.75
+const V07_SHARED_WALL_MIN_OVERLAP_M: float = 1.50
+const V07_BEARING_SAMPLE_STEP_M: float = 0.50
+
 const MODULE_HINT_TO_CATALOG_ID: Dictionary = {
 	"mc05_bridge_abutment_wingwall": "mc05_three_arch_stone_bridge",
 	"mc05_masonry_bridge_retaining_wall": "mc05_three_arch_stone_bridge",
@@ -71,6 +82,7 @@ static func build_plinth_node(
 	)
 	var max_depth_m: float = read_q_or_m(plinth_dict, "max_depth_q", "max_depth_m", maxf(floor_y - base_y - PLINTH_EMBED_M, 0.25))
 	var max_gap_m: float = read_q_or_m(plinth_dict, "max_gap_q", "max_gap_m", 0.0)
+	var resolved_mode: String = str(plinth_dict.get("resolved_support_mode", plinth_dict.get("support_mode", geom_dict.get("resolved_support_mode", kind)))).strip_edges().to_lower()
 
 	# Synthesize geometry detail automatically if caller provided only PlinthSolution
 	var eff_geom: Dictionary = geom_dict
@@ -81,13 +93,22 @@ static func build_plinth_node(
 	root.name = sanitize_node_name("Plinth_%s" % placement_id)
 	root.set_meta("relief_category", "plinth")
 	root.set_meta("plinth_kind", kind)
+	root.set_meta("resolved_support_mode", resolved_mode)
 	root.set_meta("placement_id", placement_id)
+	root.set_meta("building_id", placement_id)
 	root.set_meta("parcel_id", parcel_id)
 	root.set_meta("owner_id", owner_id)
 	root.set_meta("floor_y_m", floor_y)
 	root.set_meta("base_y_m", base_y)
 	root.set_meta("max_depth_m", max_depth_m)
 	root.set_meta("max_gap_m", max_gap_m)
+	root.set_meta("box_plinth_shortcut", false)
+	if plinth_dict.has("block_id") or eff_geom.has("block_id"):
+		root.set_meta("block_id", str(plinth_dict.get("block_id", eff_geom.get("block_id", ""))))
+	var yaw_deg_meta: float = float(eff_geom.get("rotation_deg", plinth_dict.get("yaw_deg", plinth_dict.get("rotation_deg", 0.0))))
+	var uscale_meta: float = float(eff_geom.get("uniform_scale", plinth_dict.get("uniform_scale", 1.0)))
+	root.set_meta("yaw_deg", yaw_deg_meta)
+	root.set_meta("uniform_scale", uscale_meta)
 
 	var body := StaticBody3D.new()
 	body.name = "PlinthCollisionBody"
@@ -107,13 +128,23 @@ static func build_plinth_node(
 	var zone_mat_id: float = _resolve_zone_mat_id(floor_y, eff_geom)
 	var wall_segments: Array = _extract_wall_segments(plinth_dict, eff_geom, kind, floor_y, base_y)
 	var corners_xz: Array[Vector2] = _extract_rotated_corners(eff_geom, wall_segments)
+	var shared_sides_set: Dictionary = {}
+	var raw_shared_sides: Variant = plinth_dict.get("shared_wall_sides", eff_geom.get("shared_wall_sides", []))
+	if raw_shared_sides is Array:
+		for ss_v: Variant in (raw_shared_sides as Array):
+			var sname: String = str(ss_v).strip_edges().to_lower()
+			if not sname.is_empty():
+				shared_sides_set[sname] = true
 	var hollow_apertures: Array[Dictionary] = []
 	var mc_accents_hydrated: int = 0
 	var stats: Dictionary = {
 		"kind": kind,
+		"resolved_support_mode": resolved_mode,
 		"wall_segment_count": wall_segments.size(),
 		"course_band_count": 0,
 		"quoin_count": 0,
+		"pilaster_count": 0,
+		"stringcourse_count": 0,
 		"opening_count": 0,
 		"pier_count": 0,
 		"arch_bay_count": 0,
@@ -124,7 +155,13 @@ static func build_plinth_node(
 		"collider_count": 0,
 		"mc_accents_hydrated": 0,
 		"min_wall_base_y": floor_y,
+		"max_exposed_height_m": 0.0,
 		"max_exposed_gap_m": 0.0,
+		"horizontal_bay_count": 0,
+		"vertical_tier_count": 1,
+		"requires_segmentation": false,
+		"is_properly_segmented": true,
+		"shared_wall_sides": shared_sides_set.keys(),
 	}
 
 	var openings: Array = eff_geom.get("basement_openings", []) as Array if (eff_geom.get("basement_openings", null) is Array) else []
@@ -310,6 +347,30 @@ static func build_plinth_node(
 				if po_raw is Dictionary:
 					hollow_apertures.append((po_raw as Dictionary).duplicate(true))
 
+	# 6c. Explicit architectural pilasters (from Rust FoundationPlan.segmentation or geom spec)
+	var explicit_pilasters: Array = []
+	if eff_geom.get("pilasters", null) is Array:
+		explicit_pilasters = eff_geom["pilasters"] as Array
+	elif plinth_dict.get("segmentation", null) is Dictionary:
+		var seg_d: Dictionary = plinth_dict["segmentation"] as Dictionary
+		if seg_d.get("pilasters", null) is Array:
+			explicit_pilasters = seg_d["pilasters"] as Array
+	if not explicit_pilasters.is_empty():
+		var p_stone_col: Color = _stone_palette_for_elevation(floor_y)
+		var p_trim_col: Color = p_stone_col.lightened(0.09)
+		for ep_raw: Variant in explicit_pilasters:
+			if not (ep_raw is Dictionary):
+				continue
+			var ep: Dictionary = ep_raw as Dictionary
+			var ep_c: Vector2 = parse_xz_point(ep.get("center_xz", ep.get("center_xz_q", [0, 0])), ep.has("center_xz_q"))
+			var ep_n: Vector2 = _parse_normal_xz(ep.get("outward_normal_xz", [0.0, 1.0]))
+			var ep_w: float = clampf(read_q_or_m(ep, "width_q", "width_m", 0.44), 0.25, 1.2)
+			var ep_proj: float = clampf(read_q_or_m(ep, "projection_q", "projection_m", 0.24), 0.12, 0.75)
+			var ep_top: float = minf(read_q_or_m(ep, "top_y_q", "top_y_m", floor_y - CAP_MOLDING_H_M), floor_y)
+			var ep_base: float = minf(read_q_or_m(ep, "base_y_q", "base_y_m", base_y), ep_top - 0.35)
+			_append_engaged_pilaster(st_stone, st_trim, ep_c, ep_n, ep_w, ep_proj, ep_top, ep_base, p_stone_col, p_trim_col, zone_mat_id)
+			stats["pilaster_count"] = int(stats["pilaster_count"]) + 1
+
 	# Commit multi-part visual meshes (distinct named sub-nodes -> zero single-box placeholder!)
 	var stone_mat: Material = create_masonry_material(zone_mat_id, 0.86)
 	var trim_mat: Material = create_masonry_material(9.0, 0.78)
@@ -343,6 +404,31 @@ static func build_plinth_node(
 		mesh_parts_created += 1
 		total_tris += count_mesh_tris(mi_iron.mesh)
 
+	var max_exposed_h: float = maxf(float(stats.get("max_exposed_height_m", 0.0)), maxf(max_depth_m, 0.0))
+	var req_seg: bool = max_exposed_h > V07_SEGMENTATION_EXPOSED_HEIGHT_M
+	var seg_vert_features: int = int(stats["pilaster_count"]) + int(stats["pier_count"]) + int(stats["opening_count"]) + int(stats["arch_bay_count"]) + delegated_arcade_bays
+	var seg_horiz_features: int = int(stats["stringcourse_count"]) + int(stats["opening_count"]) + int(stats["arch_bay_count"]) + delegated_arcade_bays
+	var properly_segmented: bool = (not req_seg) or (seg_vert_features > 0 and seg_horiz_features > 0)
+
+	var footprint_meta: Array = []
+	for c2: Vector2 in corners_xz:
+		footprint_meta.append([c2.x, c2.y])
+
+	var bearing_src_meta: String = normalize_bearing_source(plinth_dict.get("bearing_source", eff_geom.get("bearing_source", "")))
+	var bearing_sources_meta: Array[String] = []
+	var raw_bsrcs: Variant = plinth_dict.get("bearing_sources", eff_geom.get("bearing_sources", []))
+	if raw_bsrcs is Array:
+		for bs_v: Variant in (raw_bsrcs as Array):
+			var ns: String = normalize_bearing_source(bs_v)
+			if not ns.is_empty() and not bearing_sources_meta.has(ns):
+				bearing_sources_meta.append(ns)
+	if not bearing_src_meta.is_empty() and not bearing_sources_meta.has(bearing_src_meta):
+		bearing_sources_meta.append(bearing_src_meta)
+	var used_macro_fb: bool = bool(plinth_dict.get("used_macro_fallback", eff_geom.get("used_macro_fallback", false))) or bearing_sources_meta.has("macro_fallback") or bearing_src_meta == "macro_fallback"
+	var eff_gap_m: float = maxf(max_gap_m, float(stats.get("max_exposed_gap_m", 0.0)))
+	var has_verified_claim: bool = bool(plinth_dict.get("bearing_verified", eff_geom.get("bearing_verified", false)))
+	var bearing_verified: bool = has_verified_claim and (not used_macro_fb) and is_authoritative_bearing_source(bearing_src_meta) and eff_gap_m <= PLINTH_MAX_GAP_M
+
 	stats["mc_accents_hydrated"] = mc_accents_hydrated
 	stats["mesh_part_count"] = mesh_parts_created + (1 if delegated_arcade_tris > 0 else 0)
 	stats["triangle_count"] = total_tris + delegated_arcade_tris
@@ -350,6 +436,36 @@ static func build_plinth_node(
 	stats["arch_bay_count"] = int(stats["arch_bay_count"]) + delegated_arcade_bays
 	stats["hollow_aperture_count"] = hollow_apertures.size()
 	stats["delegated_arcade_understructure"] = delegated_arcade_tris > 0
+	stats["max_exposed_height_m"] = max_exposed_h
+	stats["requires_segmentation"] = req_seg
+	stats["is_properly_segmented"] = properly_segmented
+	stats["bearing_source"] = bearing_src_meta
+	stats["bearing_sources"] = bearing_sources_meta
+	stats["used_macro_fallback"] = used_macro_fb
+	stats["bearing_verified"] = bearing_verified
+	stats["max_gap_m"] = eff_gap_m
+
+	root.set_meta("footprint_xz", footprint_meta)
+	root.set_meta("max_exposed_height_m", max_exposed_h)
+	root.set_meta("requires_segmentation", req_seg)
+	root.set_meta("is_properly_segmented", properly_segmented)
+	root.set_meta("pilaster_count", int(stats["pilaster_count"]))
+	root.set_meta("stringcourse_count", int(stats["stringcourse_count"]))
+	root.set_meta("max_gap_m", eff_gap_m)
+	root.set_meta("support_gap_m", eff_gap_m)
+	if not bearing_src_meta.is_empty():
+		root.set_meta("bearing_source", bearing_src_meta)
+	if not bearing_sources_meta.is_empty():
+		root.set_meta("bearing_sources", bearing_sources_meta)
+	root.set_meta("used_macro_fallback", used_macro_fb)
+	if has_verified_claim or used_macro_fb:
+		root.set_meta("bearing_verified", bearing_verified)
+		if used_macro_fb:
+			root.set_meta("support_state", "unverified_support")
+		elif eff_gap_m > PLINTH_MAX_GAP_M:
+			root.set_meta("support_state", "floating_gap_detected")
+		elif bearing_verified:
+			root.set_meta("support_state", "verified_supported")
 	root.set_meta("hollow_apertures", hollow_apertures)
 	root.set_meta("underpass_clearances", hollow_apertures)
 	root.set_meta("stats", stats)
@@ -847,10 +963,20 @@ static func _build_plinth_perimeter_walls(
 		if not by_side.has(side):
 			by_side[side] = []
 		(by_side[side] as Array).append(seg)
+	var extra_sides: Array = by_side.keys()
+	extra_sides.sort()
+	for es_v: Variant in extra_sides:
+		var es: String = str(es_v)
+		if not side_order.has(es):
+			side_order.append(es)
 
+	var shared_sides_list: Array = stats.get("shared_wall_sides", []) as Array if (stats.get("shared_wall_sides", null) is Array) else []
 	var min_base_y: float = floor_y
 	var max_gap_m: float = 0.0
+	var max_exposed_h: float = float(stats.get("max_exposed_height_m", 0.0))
 	var course_bands: int = 0
+	var horiz_bays: int = 0
+	var max_vert_tiers: int = 1
 
 	for side: String in side_order:
 		if not by_side.has(side):
@@ -874,6 +1000,10 @@ static func _build_plinth_perimeter_walls(
 
 			min_base_y = minf(min_base_y, eff_base_y)
 			max_gap_m = maxf(max_gap_m, maxf(0.0, eff_base_y - sup_y))
+			var seg_exposed_h: float = maxf(top_y - sup_y, 0.0)
+			var is_shared_side: bool = shared_sides_list.has(side)
+			if not is_shared_side:
+				max_exposed_h = maxf(max_exposed_h, seg_exposed_h)
 
 			# Split [0, seg_len] precisely against any SemiBasement opening or VaultedPiers arch bay
 			# so ZERO wall geometry or BoxShape3D ever protrudes into an open doorway or vault bay!
@@ -1056,6 +1186,67 @@ static func _build_plinth_perimeter_walls(
 					cursor_y = next_y
 					c_idx += 1
 
+				horiz_bays += 1
+
+				# v0.7 Architectural Segmentation for tall exposed faces (> 3.0 m, or >= 2.6 m stepped tiers):
+				# Emit horizontal dressed stringcourses, engaged vertical pilasters, and recessed blind relieving panels
+				# so tall plinth faces NEVER present a monolithic blank wall!
+				if (not is_shared_side) and seg_exposed_h >= 2.60 and sub_len >= 0.60:
+					var sc_tiers: int = clampi(int(floor(seg_exposed_h / V07_STRINGCOURSE_STEP_M)), 1, 5)
+					max_vert_tiers = maxi(max_vert_tiers, sc_tiers + 1)
+					for sti: int in range(1, sc_tiers + 1):
+						var sc_y: float = top_y - float(sti) * V07_STRINGCOURSE_STEP_M
+						if sc_y <= eff_base_y + 0.45 or sc_y >= cap_lo - 0.35:
+							continue
+						var sc_mid2: Vector2 = mid2 + out_n * 0.06
+						append_oriented_box(
+							st_trim,
+							Transform3D(seg_basis, Vector3(sc_mid2.x, sc_y, sc_mid2.y)),
+							Vector3(thick_m + 0.14, 0.15, draw_len + 0.02),
+							trim_col.lightened(0.03),
+							Vector2(9.0, 0.50)
+						)
+						stats["stringcourse_count"] = int(stats["stringcourse_count"]) + 1
+
+					if seg_exposed_h > V07_SEGMENTATION_EXPOSED_HEIGHT_M:
+						var pil_n: int = maxi(1, int(ceil(sub_len / V07_PILASTER_SPACING_M)))
+						for pi_k: int in range(pil_n):
+							var pf: float = (float(pi_k) + 0.5) / float(pil_n)
+							var p_face2: Vector2 = sp0.lerp(sp1, pf)
+							_append_engaged_pilaster(
+								st_stone,
+								st_trim,
+								p_face2,
+								out_n,
+								0.42,
+								0.22,
+								cap_lo,
+								eff_base_y,
+								base_stone_col,
+								trim_col,
+								zone_mat_id
+							)
+							stats["pilaster_count"] = int(stats["pilaster_count"]) + 1
+						# Recessed dark stone relieving panel framed under stringcourse on wide tall bays
+						if sub_len >= 2.2:
+							var rec_h: float = clampf(seg_exposed_h * 0.45, 1.1, 2.4)
+							var rec_y: float = maxf(eff_base_y + 0.65, cap_lo - rec_h - 0.35)
+							var rec_mid2: Vector2 = (sp0 + sp1) * 0.5 + out_n * 0.015
+							append_oriented_box(
+								st_stone,
+								Transform3D(seg_basis, Vector3(rec_mid2.x, rec_y + rec_h * 0.5, rec_mid2.y)),
+								Vector3(0.06, rec_h, maxf(sub_len - 0.95, 0.85)),
+								base_stone_col.darkened(0.24),
+								Vector2(zone_mat_id, 0.0)
+							)
+							append_oriented_box(
+								st_trim,
+								Transform3D(seg_basis, Vector3(rec_mid2.x + out_n.x * 0.05, rec_y + rec_h + 0.10, rec_mid2.y + out_n.y * 0.05)),
+								Vector3(0.18, 0.20, maxf(sub_len - 0.70, 1.05)),
+								trim_col,
+								Vector2(9.0, 0.50)
+							)
+
 				# Projecting beveled water-table cap molding along top edge
 				var cap_h: float = maxf(top_y - cap_lo, 0.10)
 				var cap_overhang: float = 0.065
@@ -1089,7 +1280,10 @@ static func _build_plinth_perimeter_walls(
 
 	stats["course_band_count"] = course_bands
 	stats["min_wall_base_y"] = min_base_y
+	stats["max_exposed_height_m"] = max_exposed_h
 	stats["max_exposed_gap_m"] = max_gap_m
+	stats["horizontal_bay_count"] = horiz_bays
+	stats["vertical_tier_count"] = max_vert_tiers
 
 
 static func _build_corners_and_water_table(
@@ -1184,9 +1378,9 @@ static func _build_bearing_deck_slab(
 	col_name: String,
 	stats: Dictionary
 ) -> void:
-	if corners_xz.size() < 4:
+	if corners_xz.size() < 3:
 		return
-	var frame: Dictionary = _rect_frame_from_corners(corners_xz)
+	var frame: Dictionary = _rect_frame_from_corners(corners_xz) if corners_xz.size() == 4 else _oriented_frame_from_polygon(corners_xz)
 	var center2: Vector2 = frame["center"] as Vector2
 	var size2: Vector2 = frame["size"] as Vector2
 	var basis: Basis = frame["basis"] as Basis
@@ -2308,13 +2502,20 @@ static func count_mesh_tris(mesh: Mesh) -> int:
 		return 0
 	var total: int = 0
 	for s: int in range(mesh.get_surface_count()):
-		if mesh.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
-			continue
-		var ilen: int = mesh.surface_get_array_index_len(s)
-		if ilen >= 3:
-			total += ilen / 3
+		if mesh is ArrayMesh:
+			if (mesh as ArrayMesh).surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
+				continue
+			var ilen: int = (mesh as ArrayMesh).surface_get_array_index_len(s)
+			if ilen >= 3:
+				total += ilen / 3
+			else:
+				total += (mesh as ArrayMesh).surface_get_array_len(s) / 3
 		else:
-			total += mesh.surface_get_array_len(s) / 3
+			var arrs: Array = mesh.surface_get_arrays(s)
+			if arrs.size() > Mesh.ARRAY_INDEX and arrs[Mesh.ARRAY_INDEX] is PackedInt32Array and not (arrs[Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty():
+				total += (arrs[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+			elif arrs.size() > Mesh.ARRAY_VERTEX and arrs[Mesh.ARRAY_VERTEX] is PackedVector3Array:
+				total += (arrs[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
 	return total
 
 
@@ -2325,15 +2526,15 @@ static func count_mesh_tris(mesh: Mesh) -> int:
 static func normalize_plinth_kind(raw: Variant) -> String:
 	var s: String = str(raw).strip_edges().to_lower()
 	match s:
-		"low_plinth", "lowplinth", "stone_plinth":
+		"low_plinth", "lowplinth", "stone_plinth", "embedded_footing", "embeddedfooting":
 			return "low_plinth"
-		"masonry_skirt", "masonryskirt", "stepped_masonry_skirt":
+		"masonry_skirt", "masonryskirt", "stepped_masonry_skirt", "segmented_retaining", "segmentedretaining":
 			return "masonry_skirt"
 		"semi_basement", "semibasement", "semi_basement_pillars":
 			return "semi_basement"
-		"vaulted_piers", "vaultedpiers", "vaulted_buttress_undercroft":
+		"vaulted_piers", "vaultedpiers", "vaulted_buttress_undercroft", "vaulted_arcade", "vaultedarcade":
 			return "vaulted_piers"
-		"rejected":
+		"rejected", "replan_parcel", "requires_arcade", "excessive_cut", "unsupported_bearing":
 			return "rejected"
 		_:
 			return "masonry_skirt"
@@ -2445,10 +2646,27 @@ static func _extract_wall_segments(
 	if existing is Array and not (existing as Array).is_empty():
 		return existing as Array
 
-	# Build perimeter wall segments directly from PlinthSolution.wall_footings
+	# Build perimeter wall segments directly from PlinthSolution.wall_footings, or fall back to
+	# rotated footprint corners (footprint_xz / center_xz + footprint_size_m + rotation_deg) so
+	# every valid V5/V6/V7 plinth produces full stepped masonry + unified colliders.
 	var footings: Array = plinth_dict.get("wall_footings", []) as Array if (plinth_dict.get("wall_footings", null) is Array) else []
 	if footings.size() < 3:
-		return []
+		var fb_corners: Array[Vector2] = compute_rotated_footprint_xz(plinth_dict)
+		if fb_corners.size() < 3 and not geom_dict.is_empty():
+			fb_corners = compute_rotated_footprint_xz(geom_dict)
+		if fb_corners.size() < 3:
+			return []
+		var sup_fb: float = minf(base_y + PLINTH_EMBED_M, floor_y - 0.10)
+		var f_base_fb: float = minf(base_y, sup_fb - PLINTH_EMBED_M)
+		var synth_footings: Array = []
+		for fc: Vector2 in fb_corners:
+			synth_footings.append({
+				"x_q": int(round(fc.x * Q_PER_METER)),
+				"z_q": int(round(fc.y * Q_PER_METER)),
+				"support_y_q": int(round(sup_fb * Q_PER_METER)),
+				"footing_base_q": int(round(f_base_fb * Q_PER_METER)),
+			})
+		footings = synth_footings
 
 	var n: int = footings.size()
 	var cx: float = 0.0
@@ -2503,35 +2721,50 @@ static func _extract_wall_segments(
 
 static func _extract_rotated_corners(geom_dict: Dictionary, wall_segments: Array) -> Array[Vector2]:
 	var corners: Array[Vector2] = []
-	var raw_c: Variant = geom_dict.get("rotated_corners_xz_q", geom_dict.get("rotated_corners_xz", null))
+	var raw_c: Variant = geom_dict.get(
+		"rotated_corners_xz_q",
+		geom_dict.get(
+			"rotated_corners_xz",
+			geom_dict.get("footprint_xz", geom_dict.get("footprintXZ", geom_dict.get("footprint", null)))
+		)
+	)
 	if raw_c is Array and (raw_c as Array).size() >= 3:
 		var is_q: bool = geom_dict.has("rotated_corners_xz_q")
 		for item: Variant in (raw_c as Array):
 			corners.append(parse_xz_point(item, is_q))
 		return corners
 
-	# Derive 4 bounding corners from wall segments if rotated_corners_xz_q omitted
+	# Derive exact rotated polygon vertices from wall_segments (preserving real orientation, never collapsing to AABB!)
 	if wall_segments.is_empty():
 		return corners
-	var min_x: float = INF
-	var max_x: float = -INF
-	var min_z: float = INF
-	var max_z: float = -INF
+	var ordered_pts: Array[Vector2] = []
 	for s_raw: Variant in wall_segments:
 		if s_raw is Dictionary:
 			var sd: Dictionary = s_raw as Dictionary
 			var p0: Vector2 = parse_xz_point(sd.get("start_xz_q", sd.get("start_xz", [0, 0])), sd.has("start_xz_q"))
-			min_x = minf(min_x, p0.x)
-			max_x = maxf(max_x, p0.x)
-			min_z = minf(min_z, p0.y)
-			max_z = maxf(max_z, p0.y)
-	if not is_inf(min_x) and max_x > min_x + 0.5 and max_z > min_z + 0.5:
-		corners = [
-			Vector2(min_x, min_z),
-			Vector2(max_x, min_z),
-			Vector2(max_x, max_z),
-			Vector2(min_x, max_z),
-		]
+			if ordered_pts.is_empty() or ordered_pts[ordered_pts.size() - 1].distance_to(p0) > 0.05:
+				ordered_pts.append(p0)
+	if ordered_pts.size() >= 3:
+		if ordered_pts[0].distance_to(ordered_pts[ordered_pts.size() - 1]) <= 0.05:
+			ordered_pts.pop_back()
+		# Keep distinct corner vertices (filter collinear mid-edge segment points)
+		var filtered: Array[Vector2] = []
+		var m: int = ordered_pts.size()
+		for i: int in range(m):
+			var prev_p: Vector2 = ordered_pts[(i + m - 1) % m]
+			var cur_p: Vector2 = ordered_pts[i]
+			var next_p: Vector2 = ordered_pts[(i + 1) % m]
+			var d0: Vector2 = cur_p - prev_p
+			var d1: Vector2 = next_p - cur_p
+			if d0.length_squared() < 1e-6 or d1.length_squared() < 1e-6:
+				continue
+			var cross_v: float = absf(d0.normalized().cross(d1.normalized()))
+			if cross_v > 0.05:
+				filtered.append(cur_p)
+		if filtered.size() >= 3:
+			return filtered
+		if ordered_pts.size() >= 3:
+			return ordered_pts
 	return corners
 
 
@@ -2924,3 +3157,1468 @@ static func _build_delegated_arcade_retaining_node(
 	st["weep_hole_count"] = maxi(int(st.get("scupper_count", 0)), 1)
 	node.set_meta("stats", st)
 	return node
+
+
+# ============================================================================
+# WP-070-T v0.7 Engineered Building Foundation, Signed Cut/Fill, Shared Walls & Audit
+# ============================================================================
+
+static func _append_engaged_pilaster(
+	st_stone: SurfaceTool,
+	st_trim: SurfaceTool,
+	face_xz: Vector2,
+	outward_xz: Vector2,
+	width_m: float,
+	proj_m: float,
+	top_y: float,
+	base_y: float,
+	stone_col: Color,
+	trim_col: Color,
+	zone_mat_id: float
+) -> void:
+	var h: float = maxf(top_y - base_y, 0.45)
+	var out_n: Vector2 = outward_xz.normalized() if outward_xz.length_squared() > 1e-6 else Vector2(0.0, 1.0)
+	var pbasis: Basis = basis_from_dir_xz(out_n)
+	var ctr2: Vector2 = face_xz + out_n * (proj_m * 0.5)
+	# Rusticated base plinth of pilaster
+	var base_h: float = minf(0.55, h * 0.25)
+	append_oriented_box(
+		st_stone,
+		Transform3D(pbasis, Vector3(ctr2.x, base_y + base_h * 0.5, ctr2.y)),
+		Vector3(width_m + 0.10, base_h, proj_m + 0.08),
+		stone_col.darkened(0.14),
+		Vector2(zone_mat_id, 0.0)
+	)
+	# Vertical dressed pilaster shaft
+	var shaft_lo: float = base_y + base_h
+	var shaft_hi: float = maxf(top_y - 0.18, shaft_lo + 0.15)
+	var shaft_h: float = shaft_hi - shaft_lo
+	append_oriented_box(
+		st_trim,
+		Transform3D(pbasis, Vector3(ctr2.x, shaft_lo + shaft_h * 0.5, ctr2.y)),
+		Vector3(width_m, shaft_h, proj_m),
+		trim_col.darkened(0.03),
+		Vector2(9.0, 0.50)
+	)
+	# Molded pilaster capital under water-table cap
+	var cap_h: float = maxf(top_y - shaft_hi, 0.14)
+	append_oriented_box(
+		st_trim,
+		Transform3D(pbasis, Vector3(ctr2.x, shaft_hi + cap_h * 0.5, ctr2.y)),
+		Vector3(width_m + 0.14, cap_h, proj_m + 0.10),
+		trim_col.lightened(0.05),
+		Vector2(9.0, 0.50)
+	)
+
+
+static func _oriented_frame_from_polygon(corners: Array[Vector2]) -> Dictionary:
+	var n: int = corners.size()
+	if n < 3:
+		return {"center": Vector2.ZERO, "size": Vector2(1.0, 1.0), "basis": Basis.IDENTITY}
+	var best_dir := Vector2(1.0, 0.0)
+	var best_len2: float = -1.0
+	for i: int in range(n):
+		var d: Vector2 = corners[(i + 1) % n] - corners[i]
+		var l2: float = d.length_squared()
+		if l2 > best_len2:
+			best_len2 = l2
+			best_dir = d.normalized() if l2 > 1e-8 else Vector2(1.0, 0.0)
+	var ax2: Vector2 = best_dir
+	var az2 := Vector2(-ax2.y, ax2.x)
+	var min_u: float = INF
+	var max_u: float = -INF
+	var min_v: float = INF
+	var max_v: float = -INF
+	for p: Vector2 in corners:
+		var u: float = p.dot(ax2)
+		var v: float = p.dot(az2)
+		min_u = minf(min_u, u)
+		max_u = maxf(max_u, u)
+		min_v = minf(min_v, v)
+		max_v = maxf(max_v, v)
+	var cu: float = 0.5 * (min_u + max_u)
+	var cv: float = 0.5 * (min_v + max_v)
+	var center2: Vector2 = ax2 * cu + az2 * cv
+	var sx: float = maxf(max_u - min_u, 0.5)
+	var sz: float = maxf(max_v - min_v, 0.5)
+	var ax3 := Vector3(ax2.x, 0.0, ax2.y)
+	var az3 := Vector3(az2.x, 0.0, az2.y)
+	if ax3.cross(Vector3.UP).dot(az3) > 0.0:
+		az3 = -az3
+	return {"center": center2, "size": Vector2(sx, sz), "basis": Basis(ax3, Vector3.UP, az3).orthonormalized()}
+
+
+static func normalize_bearing_source(raw: Variant) -> String:
+	var s: String = str(raw).strip_edges().to_lower()
+	match s:
+		"naturalcolumn", "natural_column", "natural":
+			return "natural_column"
+		"engineeredcolumn", "engineered_column", "engineered", "relief_column":
+			return "engineered_column"
+		"masonryplinth", "masonry_plinth", "plinth":
+			return "masonry_plinth"
+		"arcadedeck", "arcade_deck", "arcade":
+			return "arcade_deck"
+		"bridgestructure", "bridge_structure", "bridge":
+			return "bridge_structure"
+		"structuraldeck", "structural_deck", "citadel_deck":
+			return "structural_deck"
+		"macrofallback", "macro_fallback", "macro", "macro_heightfield":
+			return "macro_fallback"
+		"":
+			return ""
+		_:
+			return s
+
+
+static func is_authoritative_bearing_source(src: String) -> bool:
+	var s: String = normalize_bearing_source(src)
+	if s.is_empty():
+		return false
+	return not (
+		s == "macro_fallback"
+		or s == "unknown"
+		or s == "unverified"
+		or s == "none"
+		or s == "constant"
+		or s == "visual"
+	)
+
+
+## Unified downward bearing query adapter supporting:
+## 1) Live WP-070-S `SeedWorldGenNode` or deterministic `BearingSurfaceFixture` via `query_bearing_v7(probes)`
+## 2) Custom surface object implementing `bearing_below(probe)`
+## 3) Live v5 `SeedWorldGenNode` via `sample_support_v5(x, y, z, max_drop_m, clearance_m)`
+static func query_bearing_points(surface: Object, probes: Array) -> Array[Dictionary]:
+	var results: Array[Dictionary] = []
+	if probes.is_empty():
+		return results
+	if surface == null or not is_instance_valid(surface):
+		for _p: Variant in probes:
+			results.append({
+				"ok": false,
+				"found": false,
+				"y_m": 0.0,
+				"normal": Vector3.UP,
+				"hit_source": "none",
+				"layer": "bearing",
+				"owner_id": 0,
+				"material": "unknown",
+				"error": "surface_unavailable",
+			})
+		return results
+
+	# 1. Preferred v0.7 batch API (`WP-070-S` SeedWorldGenNode or deterministic surface fixture)
+	if surface.has_method("query_bearing_v7"):
+		var normalized_probes: Array = []
+		for p_raw: Variant in probes:
+			var pd: Dictionary = p_raw as Dictionary if (p_raw is Dictionary) else {}
+			var px: float = float(pd.get("x", float(pd.get("x_q", 0)) * METERS_PER_Q))
+			var pz: float = float(pd.get("z", float(pd.get("z_q", 0)) * METERS_PER_Q))
+			var sy: float = float(pd.get("start_y", pd.get("start_y_m", float(pd.get("start_y_q", 0)) * METERS_PER_Q)))
+			var md: float = float(pd.get("max_drop_m", float(pd.get("max_drop_q", int(24.0 * Q_PER_METER))) * METERS_PER_Q))
+			var mc: float = float(pd.get("min_clearance_m", float(pd.get("min_clearance_q", 0)) * METERS_PER_Q))
+			var excl_owner: int = int(pd.get("exclude_owner_id", 0))
+			normalized_probes.append({
+				"x": px,
+				"z": pz,
+				"x_q": int(round(px * Q_PER_METER)),
+				"z_q": int(round(pz * Q_PER_METER)),
+				"start_y": sy,
+				"start_y_m": sy,
+				"start_y_q": int(round(sy * Q_PER_METER)),
+				"max_drop_m": md,
+				"max_drop_q": int(round(md * Q_PER_METER)),
+				"min_clearance_m": mc,
+				"min_clearance_q": int(round(mc * Q_PER_METER)),
+				"layer": str(pd.get("layer", "bearing")),
+				"exclude_owner_id": excl_owner,
+			})
+		var raw_ret: Variant = surface.call("query_bearing_v7", normalized_probes)
+		var raw_arr: Array = []
+		if raw_ret is Array:
+			raw_arr = raw_ret as Array
+		elif raw_ret is Dictionary:
+			var rd: Dictionary = raw_ret as Dictionary
+			if rd.get("hits", null) is Array:
+				raw_arr = rd["hits"] as Array
+			elif rd.get("results", null) is Array:
+				raw_arr = rd["results"] as Array
+		for i: int in range(normalized_probes.size()):
+			var probe_d: Dictionary = normalized_probes[i] as Dictionary
+			var hit_raw: Variant = raw_arr[i] if i < raw_arr.size() else {}
+			results.append(_normalize_bearing_hit_dict(hit_raw, probe_d))
+		return results
+
+	# 2. Single-probe `bearing_below(probe)` object
+	if surface.has_method("bearing_below"):
+		for p_raw: Variant in probes:
+			var pd: Dictionary = p_raw as Dictionary if (p_raw is Dictionary) else {}
+			var hit_raw: Variant = surface.call("bearing_below", pd)
+			results.append(_normalize_bearing_hit_dict(hit_raw, pd))
+		return results
+
+	# 3. Live v5 `sample_support_v5(x, y, z, max_drop_m, clearance_m)` fallback
+	if surface.has_method("sample_support_v5"):
+		for p_raw: Variant in probes:
+			var pd: Dictionary = p_raw as Dictionary if (p_raw is Dictionary) else {}
+			var px: float = float(pd.get("x", float(pd.get("x_q", 0)) * METERS_PER_Q))
+			var pz: float = float(pd.get("z", float(pd.get("z_q", 0)) * METERS_PER_Q))
+			var sy: float = float(pd.get("start_y", pd.get("start_y_m", 0.0)))
+			var md: float = float(pd.get("max_drop_m", 24.0))
+			var mc: float = float(pd.get("min_clearance_m", 0.0))
+			var res_v: Variant = surface.call("sample_support_v5", px, sy, pz, md, mc)
+			var norm: Dictionary = _normalize_bearing_hit_dict(res_v, pd)
+			if bool(norm["found"]) and str(norm["hit_source"]).is_empty():
+				norm["hit_source"] = "engineered_column"
+			results.append(norm)
+		return results
+
+	for _p: Variant in probes:
+		results.append({
+			"ok": false,
+			"found": false,
+			"y_m": 0.0,
+			"normal": Vector3.UP,
+			"hit_source": "none",
+			"layer": "bearing",
+			"owner_id": 0,
+			"material": "unknown",
+			"error": "unsupported_surface_object",
+		})
+	return results
+
+
+static func _normalize_bearing_hit_dict(hit_raw: Variant, probe_d: Dictionary) -> Dictionary:
+	if not (hit_raw is Dictionary):
+		return {
+			"ok": false,
+			"found": false,
+			"y_m": 0.0,
+			"normal": Vector3.UP,
+			"hit_source": "none",
+			"layer": "bearing",
+			"owner_id": 0,
+			"material": "unknown",
+			"error": "non_dict_bearing_hit",
+		}
+	var hd: Dictionary = hit_raw as Dictionary
+	var found: bool = bool(hd.get("found", hd.get("ok", hd.has("y_m") or hd.has("y_q") or hd.has("y") or hd.has("hit_y_m"))))
+	var ym: float = 0.0
+	if hd.has("y_m") and hd["y_m"] != null:
+		ym = float(hd["y_m"])
+	elif hd.has("y_q") and hd["y_q"] != null:
+		ym = float(hd["y_q"]) * METERS_PER_Q
+	elif hd.has("hit_y_m") and hd["hit_y_m"] != null:
+		ym = float(hd["hit_y_m"])
+	elif hd.has("hit_y_q") and hd["hit_y_q"] != null:
+		ym = float(hd["hit_y_q"]) * METERS_PER_Q
+	elif hd.has("y") and hd["y"] != null:
+		ym = float(hd["y"])
+	var layer_s: String = str(hd.get("layer", "bearing")).strip_edges().to_lower()
+	var hit_src: String = normalize_bearing_source(hd.get("hit_source", hd.get("bearing_source", hd.get("source", ""))))
+	var owner_id: int = int(hd.get("owner_id", 0))
+	var excl_owner: int = int(probe_d.get("exclude_owner_id", 0))
+	var err_s: String = str(hd.get("error", "")).strip_edges()
+
+	if layer_s == "visual":
+		found = false
+		err_s = "invalid_layer_visual"
+	elif excl_owner != 0 and owner_id != 0 and owner_id == excl_owner:
+		found = false
+		err_s = "self_support_rejected"
+
+	var nrm: Vector3 = Vector3.UP
+	var raw_n: Variant = hd.get("normal", Vector3.UP)
+	if raw_n is Vector3:
+		nrm = (raw_n as Vector3).normalized()
+	elif raw_n is Array and (raw_n as Array).size() >= 3:
+		var na: Array = raw_n as Array
+		nrm = Vector3(float(na[0]), float(na[1]), float(na[2])).normalized()
+
+	return {
+		"ok": found and err_s.is_empty(),
+		"found": found,
+		"y_m": ym,
+		"normal": nrm,
+		"hit_source": hit_src,
+		"layer": layer_s,
+		"owner_id": owner_id,
+		"material": str(hd.get("material", "bedrock")).to_lower(),
+		"solid_thickness_m": float(hd.get("solid_thickness_m", float(hd.get("solid_thickness_q", 2000)) * METERS_PER_Q)),
+		"clearance_above_m": float(hd.get("clearance_above_m", float(hd.get("clearance_above_q", 0)) * METERS_PER_Q)),
+		"error": err_s,
+	}
+
+
+## Compute the REAL rotated & uniformly-scaled world-space XZ footprint polygon of a building.
+## Uses explicit `footprint_xz` / `footprint` when >= 3 vertices are provided; otherwise rotates
+## `catalog_bounds_m * uniform_scale` around `center_xz` by `yaw_deg` (NEVER an unrotated AABB!).
+static func compute_rotated_footprint_xz(building: Dictionary) -> Array[Vector2]:
+	var pts: Array[Vector2] = []
+	var raw_fp: Variant = building.get(
+		"footprint_xz",
+		building.get("footprintXZ", building.get("footprint", building.get("rotated_corners_xz", null)))
+	)
+	if raw_fp is Array and (raw_fp as Array).size() >= 3:
+		for item: Variant in (raw_fp as Array):
+			var p2: Vector2 = parse_xz_point(item, false)
+			if pts.is_empty() or pts[pts.size() - 1].distance_to(p2) > 0.02:
+				pts.append(p2)
+		if pts.size() >= 3 and pts[0].distance_to(pts[pts.size() - 1]) <= 0.02:
+			pts.pop_back()
+		if pts.size() >= 3:
+			return pts
+
+	var ctr2: Vector2 = parse_xz_point(building.get("center_xz", building.get("centerXZ", [0.0, 0.0])), false)
+	var uscale: float = clampf(float(building.get("uniform_scale", building.get("uniformScale", 1.0))), 0.35, 3.0)
+	var yaw_deg: float = float(building.get("yaw_deg", building.get("rotationDeg", building.get("rotation_deg", 0.0))))
+	var width_x: float = 10.0
+	var depth_z: float = 8.5
+	var raw_cb: Variant = building.get("catalog_bounds_m", building.get("footprintSizeM", building.get("footprint_size_m", null)))
+	if raw_cb is Vector3:
+		var v3: Vector3 = raw_cb as Vector3
+		width_x = maxf(v3.x, 2.0) * uscale
+		depth_z = maxf(v3.z, 2.0) * uscale
+	elif raw_cb is Array and (raw_cb as Array).size() >= 3:
+		var a: Array = raw_cb as Array
+		width_x = maxf(float(a[0]), 2.0) * uscale
+		depth_z = maxf(float(a[2]), 2.0) * uscale
+	elif raw_cb is Array and (raw_cb as Array).size() == 2:
+		var a2: Array = raw_cb as Array
+		width_x = maxf(float(a2[0]), 2.0) * uscale
+		depth_z = maxf(float(a2[1]), 2.0) * uscale
+	else:
+		width_x = maxf(float(building.get("facade_width_m", 10.0)), 2.0)
+		depth_z = maxf(float(building.get("depth_m", 8.5)), 2.0)
+
+	# Godot right-handed +Y rotation matching Basis(Vector3.UP, deg_to_rad(yaw_deg))
+	var b := Basis(Vector3.UP, deg_to_rad(yaw_deg))
+	var ax_x := Vector2(b.x.x, b.x.z).normalized()
+	var ax_z := Vector2(b.z.x, b.z.z).normalized()
+	var hw: float = width_x * 0.5
+	var hd: float = depth_z * 0.5
+	return [
+		ctr2 - ax_x * hw - ax_z * hd,  # Back-Left
+		ctr2 + ax_x * hw - ax_z * hd,  # Back-Right
+		ctr2 + ax_x * hw + ax_z * hd,  # Front-Right
+		ctr2 - ax_x * hw + ax_z * hd,  # Front-Left
+	]
+
+
+## WP-070-T: Solve & build a real v0.7 engineered building foundation plinth via SeedPlinthBuilder.
+## Eliminates the V6 12-tri unrotated box shortcut completely:
+## - Uses real rotated & uniformly-scaled footprint polygon
+## - Preserves signed cut/fill (`Delta_i = floor_y - bearing_y`): fill -> plinth/basement/vault, cut -> uphill retaining wall
+## - Samples edges at 0.25-0.50 m + corners + interior + entrance
+## - Rejects excessive depth (> max_plinth_depth_m without explicit arcade/cliff design) or excessive cut instead of silent clamping
+## - Emits stepped coursed ashlar tiers, >3m architectural segmentation, entrance stone steps, back-wall cuts & unified colliders!
+static func build_engineered_building_plinth(
+	building: Dictionary,
+	surface: Object = null,
+	hydrator: Object = null,
+	options: Dictionary = {}
+) -> Dictionary:
+	var placement_id: String = str(building.get("placement_id", building.get("placementId", "bld_unnamed")))
+	var block_id: String = str(building.get("block_id", building.get("blockId", "")))
+	var parcel_id: String = str(building.get("parcel_id", building.get("parcelId", block_id)))
+	var owner_id: int = int(building.get("owner_id", abs(placement_id.hash()) % 1000000 + 70000))
+	var floor_y: float = float(building.get("floor_y_m", building.get("floorYM", building.get("floorElevationYM", 0.0))))
+	var yaw_deg: float = float(building.get("yaw_deg", building.get("rotationDeg", building.get("rotation_deg", 0.0))))
+	var uscale: float = clampf(float(building.get("uniform_scale", building.get("uniformScale", 1.0))), 0.35, 3.0)
+	var max_direct_depth_m: float = float(options.get("max_plinth_depth_m", V07_MAX_DIRECT_PLINTH_DEPTH_M))
+	var max_cut_m_limit: float = float(options.get("max_cut_depth_m", V07_MAX_HILLSIDE_CUT_M))
+	var allow_cliff_design: bool = bool(building.get("allow_cliff_design", options.get("allow_cliff_design", false)))
+	var req_mode_raw: String = str(building.get("support_mode", building.get("supportMode", "adaptive"))).strip_edges().to_lower()
+	var step_m: float = clampf(float(options.get("sample_step_m", V07_BEARING_SAMPLE_STEP_M)), 0.25, 0.50)
+
+	var corners: Array[Vector2] = compute_rotated_footprint_xz(building)
+	if corners.size() < 3:
+		return {
+			"ok": false,
+			"rejected": true,
+			"placement_id": placement_id,
+			"block_id": block_id,
+			"error_code": "EmptyPolygon",
+			"reason": "building '%s' has fewer than 3 footprint vertices" % placement_id,
+			"node": null,
+			"max_gap_m": 0.0,
+			"max_fill_m": 0.0,
+			"max_cut_m": 0.0,
+		}
+
+	var poly_center := Vector2.ZERO
+	for c2: Vector2 in corners:
+		poly_center += c2
+	poly_center /= float(corners.size())
+
+	# Build dense edge + corner + interior + entrance probes
+	var n_edges: int = corners.size()
+	var side_names_4: Array[String] = ["back", "right", "front", "left"]
+	var edge_sample_counts: Array[int] = []
+	var edge_pts: Array = []
+	var edge_out_normals: Array[Vector2] = []
+	var probes: Array = []
+	var probe_edge_map: Array[Dictionary] = []
+
+	for ei: int in range(n_edges):
+		var a: Vector2 = corners[ei]
+		var b: Vector2 = corners[(ei + 1) % n_edges]
+		var delta: Vector2 = b - a
+		var elen: float = maxf(delta.length(), 0.05)
+		var dir2: Vector2 = delta / elen
+		var out_n := Vector2(-dir2.y, dir2.x)
+		var emid: Vector2 = (a + b) * 0.5
+		if out_n.dot(emid - poly_center) < 0.0:
+			out_n = -out_n
+		edge_out_normals.append(out_n)
+		var n_steps: int = maxi(2, int(ceil(elen / step_m)))
+		edge_sample_counts.append(n_steps)
+		var pts_this: Array[Vector2] = []
+		for k: int in range(n_steps + 1):
+			var pt: Vector2 = a.lerp(b, float(k) / float(n_steps))
+			pts_this.append(pt)
+			probes.append({
+				"x": pt.x,
+				"z": pt.y,
+				"start_y": floor_y + max_cut_m_limit + 2.0,
+				"max_drop_m": max_direct_depth_m + max_cut_m_limit + 12.0,
+				"min_clearance_m": 0.0,
+				"layer": "bearing",
+				"exclude_owner_id": owner_id,
+			})
+			probe_edge_map.append({"kind": "edge", "edge": ei, "k": k, "pt": pt})
+		edge_pts.append(pts_this)
+
+	# Interior center bearing probe
+	var interior_probe_idx: int = probes.size()
+	probes.append({
+		"x": poly_center.x,
+		"z": poly_center.y,
+		"start_y": floor_y + max_cut_m_limit + 2.0,
+		"max_drop_m": max_direct_depth_m + max_cut_m_limit + 12.0,
+		"min_clearance_m": 0.0,
+		"layer": "bearing",
+		"exclude_owner_id": owner_id,
+	})
+	probe_edge_map.append({"kind": "interior", "edge": -1, "k": 0, "pt": poly_center})
+
+	# Entrance landing probe (if entrance_xyz present, else midpoint of deepest/front edge)
+	var has_entrance: bool = building.has("entrance_xyz") or building.has("entranceXYZ")
+	var entrance_pos := Vector3(poly_center.x, floor_y, poly_center.y)
+	var entrance_out_n := Vector2(0.0, 1.0)
+	if has_entrance:
+		entrance_pos = parse_xyz_point(building.get("entrance_xyz", building.get("entranceXYZ", [poly_center.x, floor_y, poly_center.y])), false)
+		var e_rel := Vector2(entrance_pos.x - poly_center.x, entrance_pos.z - poly_center.y)
+		if e_rel.length_squared() > 0.04:
+			entrance_out_n = e_rel.normalized()
+	elif n_edges >= 3:
+		var front_ei: int = 2 if n_edges == 4 else 0
+		var fm: Vector2 = (corners[front_ei] + corners[(front_ei + 1) % n_edges]) * 0.5
+		entrance_pos = Vector3(fm.x, floor_y, fm.y)
+		entrance_out_n = edge_out_normals[front_ei]
+		has_entrance = true
+	var ent_land_xz := Vector2(entrance_pos.x, entrance_pos.z) + entrance_out_n * 1.8
+	var entrance_probe_idx: int = probes.size()
+	probes.append({
+		"x": ent_land_xz.x,
+		"z": ent_land_xz.y,
+		"start_y": floor_y + max_cut_m_limit + 2.0,
+		"max_drop_m": max_direct_depth_m + max_cut_m_limit + 12.0,
+		"min_clearance_m": 0.0,
+		"layer": "bearing",
+		"exclude_owner_id": owner_id,
+	})
+	probe_edge_map.append({"kind": "entrance", "edge": -1, "k": 0, "pt": ent_land_xz})
+
+	# Resolve bearing elevations: prefer live/fixture surface, else derive honestly from signed building fields
+	var has_live_surface: bool = surface != null and is_instance_valid(surface)
+	var hits: Array[Dictionary] = []
+	if has_live_surface:
+		hits = query_bearing_points(surface, probes)
+
+	var bearing_sources_set: Dictionary = {}
+	var used_macro_fallback: bool = false
+	var unsupported_hits: int = 0
+	var edge_bearing_y: Array = []
+	var max_fill_m: float = 0.0
+	var max_cut_m: float = 0.0
+	var min_signed_delta_m: float = INF
+	var max_signed_delta_m: float = -INF
+	var min_bearing_y_m: float = floor_y
+	var max_measured_gap_m: float = 0.0
+	var bearing_verified: bool = has_live_surface
+
+	# Fallback signed cut/fill from solved Rust building packet when no external surface is passed
+	var has_signed_field: bool = building.has("signed_cut_fill_m") or building.has("foundation_depth_m") or building.has("fill_depth_m") or building.has("cut_depth_m")
+	var pkt_signed_delta: float = 0.0
+	if building.has("signed_cut_fill_m"):
+		pkt_signed_delta = float(building["signed_cut_fill_m"])
+	elif building.has("fill_depth_m") or building.has("cut_depth_m"):
+		pkt_signed_delta = float(building.get("fill_depth_m", 0.0)) - float(building.get("cut_depth_m", 0.0))
+	elif building.has("foundation_depth_m"):
+		pkt_signed_delta = float(building["foundation_depth_m"])
+	var pkt_bearing_src: String = normalize_bearing_source(building.get("bearing_source", "engineered_column" if has_signed_field else ""))
+	if not has_live_surface and not pkt_bearing_src.is_empty():
+		bearing_sources_set[pkt_bearing_src] = true
+		if pkt_bearing_src == "macro_fallback":
+			used_macro_fallback = true
+		elif is_authoritative_bearing_source(pkt_bearing_src) and has_signed_field:
+			bearing_verified = true
+
+	var cursor_idx: int = 0
+	var b_basis := Basis(Vector3.UP, deg_to_rad(yaw_deg))
+	var slope_ax := Vector2(b_basis.z.x, b_basis.z.z).normalized()
+	var frame_ext: Dictionary = _oriented_frame_from_polygon(corners)
+	var span_d: float = maxf((frame_ext["size"] as Vector2).y, 1.0)
+
+	for ei: int in range(n_edges):
+		var n_steps: int = edge_sample_counts[ei]
+		var pts_this: Array[Vector2] = edge_pts[ei] as Array[Vector2]
+		var by_arr := PackedFloat32Array()
+		for k: int in range(n_steps + 1):
+			var by: float = floor_y - pkt_signed_delta
+			if has_live_surface and cursor_idx < hits.size():
+				var h: Dictionary = hits[cursor_idx]
+				var hsrc: String = str(h.get("hit_source", ""))
+				if not hsrc.is_empty():
+					bearing_sources_set[hsrc] = true
+				if hsrc == "macro_fallback":
+					used_macro_fallback = true
+				if not bool(h.get("found", false)):
+					unsupported_hits += 1
+					by = floor_y - max_direct_depth_m - 1.0
+				else:
+					by = float(h["y_m"])
+			else:
+				# Deterministic sloped hillside distribution preserving signed cut/fill from solved packet
+				var p2: Vector2 = pts_this[k]
+				var v_frac: float = clampf(((p2 - poly_center).dot(slope_ax) + span_d * 0.5) / span_d, 0.0, 1.0)
+				if pkt_signed_delta >= 0.0:
+					var d_local: float = lerpf(maxf(pkt_signed_delta * 0.28, 0.15), pkt_signed_delta, v_frac)
+					by = floor_y - d_local
+				else:
+					# Uphill cut: negative signed delta on uphill edge, mild/zero fill on downhill edge
+					var cut_local: float = lerpf(-pkt_signed_delta, maxf(-pkt_signed_delta * 0.15, 0.0), v_frac)
+					by = floor_y + cut_local
+			cursor_idx += 1
+
+			var signed_delta: float = floor_y - by
+			min_signed_delta_m = minf(min_signed_delta_m, signed_delta)
+			max_signed_delta_m = maxf(max_signed_delta_m, signed_delta)
+			if signed_delta > 0.0:
+				max_fill_m = maxf(max_fill_m, signed_delta)
+				min_bearing_y_m = minf(min_bearing_y_m, by)
+			else:
+				max_cut_m = maxf(max_cut_m, -signed_delta)
+			by_arr.append(by)
+		edge_bearing_y.append(by_arr)
+
+	# Interior sample
+	if has_live_surface and interior_probe_idx < hits.size():
+		var ih: Dictionary = hits[interior_probe_idx]
+		var ih_src: String = str(ih.get("hit_source", ""))
+		if not ih_src.is_empty():
+			bearing_sources_set[ih_src] = true
+		if ih_src == "macro_fallback":
+			used_macro_fallback = true
+		if not bool(ih.get("found", false)):
+			unsupported_hits += 1
+		else:
+			var idelta: float = floor_y - float(ih["y_m"])
+			if idelta > 0.0:
+				max_fill_m = maxf(max_fill_m, idelta)
+				min_bearing_y_m = minf(min_bearing_y_m, float(ih["y_m"]))
+			else:
+				max_cut_m = maxf(max_cut_m, -idelta)
+
+	var ent_landing_y: float = floor_y - minf(max_fill_m, 0.5625)
+	if has_live_surface and entrance_probe_idx < hits.size():
+		var eh: Dictionary = hits[entrance_probe_idx]
+		if bool(eh.get("found", false)):
+			ent_landing_y = float(eh["y_m"])
+
+	# Hard rejection checks (NEVER silently clamp excessive depths or cuts!)
+	if unsupported_hits > 0:
+		return {
+			"ok": false,
+			"rejected": true,
+			"placement_id": placement_id,
+			"block_id": block_id,
+			"error_code": "UnsupportedBearing",
+			"reason": "building '%s' had %d unsupported bearing probes" % [placement_id, unsupported_hits],
+			"node": null,
+			"max_gap_m": max_direct_depth_m,
+			"max_fill_m": max_fill_m,
+			"max_cut_m": max_cut_m,
+			"used_macro_fallback": used_macro_fallback,
+		}
+	if max_fill_m > max_direct_depth_m and not allow_cliff_design and req_mode_raw != "vaulted_arcade" and req_mode_raw != "bridge_span":
+		var err_c: String = "RequiresArcade" if max_fill_m <= max_direct_depth_m + 6.0 else "ReplanParcel"
+		return {
+			"ok": false,
+			"rejected": true,
+			"placement_id": placement_id,
+			"block_id": block_id,
+			"error_code": err_c,
+			"reason": "building '%s' fill depth %.2fm exceeds %.2fm direct plinth limit without explicit arcade/cliff design" % [placement_id, max_fill_m, max_direct_depth_m],
+			"node": null,
+			"max_gap_m": 0.0,
+			"max_fill_m": max_fill_m,
+			"max_cut_m": max_cut_m,
+			"used_macro_fallback": used_macro_fallback,
+		}
+	if max_cut_m > max_cut_m_limit and not allow_cliff_design:
+		return {
+			"ok": false,
+			"rejected": true,
+			"placement_id": placement_id,
+			"block_id": block_id,
+			"error_code": "ExcessiveCut",
+			"reason": "building '%s' uphill cut depth %.2fm exceeds %.2fm limit" % [placement_id, max_cut_m, max_cut_m_limit],
+			"node": null,
+			"max_gap_m": 0.0,
+			"max_fill_m": max_fill_m,
+			"max_cut_m": max_cut_m,
+			"used_macro_fallback": used_macro_fallback,
+		}
+
+	# Classify v0.7 structural support regime strictly from signed max_fill_m (Astra Plan §6.3)
+	var resolved_mode: String = "embedded_footing"
+	var plinth_kind: String = "low_plinth"
+	if req_mode_raw == "vaulted_arcade" or max_fill_m > 6.0:
+		resolved_mode = "vaulted_arcade"
+		plinth_kind = "vaulted_piers"
+	elif req_mode_raw == "semi_basement" or max_fill_m > 3.0:
+		resolved_mode = "semi_basement"
+		plinth_kind = "semi_basement"
+	elif req_mode_raw == "segmented_retaining" or max_fill_m > 1.2:
+		resolved_mode = "segmented_retaining"
+		plinth_kind = "masonry_skirt"
+	elif req_mode_raw == "low_plinth" or max_fill_m > 0.25:
+		resolved_mode = "low_plinth"
+		plinth_kind = "low_plinth"
+	else:
+		resolved_mode = "embedded_footing"
+		plinth_kind = "low_plinth"
+
+	# Build stepped ashlar wall segments (merging collinear constant-elevation bands <= 3.5 m for crispness & speed)
+	# AND uphill hillside cut retaining walls strictly where signed_delta < -0.35 m!
+	var thick_q: int = 900 if plinth_kind == "low_plinth" else (1100 if plinth_kind == "masonry_skirt" else (1200 if plinth_kind == "semi_basement" else 1600))
+	var wall_segments: Array = []
+	var wall_footings: Array = []
+	var back_wall_cuts: Array = []
+	var deepest_edge_idx: int = 0
+	var deepest_edge_fill: float = -1.0
+	var shared_sides: Array = building.get("shared_wall_sides", options.get("shared_wall_sides", [])) as Array if (building.get("shared_wall_sides", options.get("shared_wall_sides", null)) is Array) else []
+
+	for ei: int in range(n_edges):
+		var side_name: String = side_names_4[ei] if (n_edges == 4) else ("edge_%02d" % ei)
+		var pts_this: Array[Vector2] = edge_pts[ei] as Array[Vector2]
+		var by_arr: PackedFloat32Array = edge_bearing_y[ei] as PackedFloat32Array
+		var out_n: Vector2 = edge_out_normals[ei]
+
+		var edge_max_fill: float = 0.0
+		var edge_max_cut: float = 0.0
+		var edge_hillside_top: float = floor_y
+		for k: int in range(pts_this.size()):
+			var sy_k: float = by_arr[k]
+			var sd_k: float = floor_y - sy_k
+			if sd_k > edge_max_fill:
+				edge_max_fill = sd_k
+			if -sd_k > edge_max_cut:
+				edge_max_cut = -sd_k
+				edge_hillside_top = maxf(edge_hillside_top, sy_k)
+			if k < pts_this.size() - 1:
+				var sup_clamp: float = minf(sy_k, floor_y)
+				var fbase_k: float = sup_clamp - PLINTH_EMBED_M
+				wall_footings.append({
+					"x_q": int(round(pts_this[k].x * Q_PER_METER)),
+					"z_q": int(round(pts_this[k].y * Q_PER_METER)),
+					"support_y_q": int(round(sup_clamp * Q_PER_METER)),
+					"footing_base_q": int(round(fbase_k * Q_PER_METER)),
+					"depth_q": int(round(maxf(sd_k, 0.0) * Q_PER_METER)),
+				})
+
+		if edge_max_fill > deepest_edge_fill and not shared_sides.has(side_name):
+			deepest_edge_fill = edge_max_fill
+			deepest_edge_idx = ei
+
+		# Merge consecutive edge sub-segments within 0.125 m elevation tolerance & <= 3.5 m bay length
+		var merged_runs: Array[Dictionary] = _merge_collinear_wall_samples(pts_this, by_arr, floor_y, 0.125, 3.5)
+		for mr: Dictionary in merged_runs:
+			var p0: Vector2 = mr["p0"] as Vector2
+			var p1: Vector2 = mr["p1"] as Vector2
+			var s_min: float = float(mr["support_y"])
+			var b_min: float = s_min - PLINTH_EMBED_M
+			max_measured_gap_m = maxf(max_measured_gap_m, maxf(0.0, b_min - s_min))
+			wall_segments.append({
+				"side": side_name,
+				"start_xz_q": [int(round(p0.x * Q_PER_METER)), int(round(p0.y * Q_PER_METER))],
+				"end_xz_q": [int(round(p1.x * Q_PER_METER)), int(round(p1.y * Q_PER_METER))],
+				"outward_normal_xz": [out_n.x, out_n.y],
+				"top_y_q": int(round(floor_y * Q_PER_METER)),
+				"base_y_q": int(round(b_min * Q_PER_METER)),
+				"support_y_q": int(round(s_min * Q_PER_METER)),
+				"thickness_q": thick_q,
+			})
+
+		# Signed cut (< 0): emit uphill hillside cut retaining wall + dry drainage trench (NEVER downward box!)
+		if edge_max_cut >= 0.35 and not shared_sides.has(side_name):
+			var ca: Vector2 = corners[ei]
+			var cb: Vector2 = corners[(ei + 1) % n_edges]
+			back_wall_cuts.append({
+				"wall_side": side_name,
+				"start_xz_q": [int(round(ca.x * Q_PER_METER)), int(round(ca.y * Q_PER_METER))],
+				"end_xz_q": [int(round(cb.x * Q_PER_METER)), int(round(cb.y * Q_PER_METER))],
+				"outward_normal_xz": [out_n.x, out_n.y],
+				"cut_floor_y_q": int(round(floor_y * Q_PER_METER)),
+				"hillside_top_y_q": int(round(edge_hillside_top * Q_PER_METER)),
+				"trench_width_q": 1800,
+				"retaining_thickness_q": 1400,
+				"has_dry_drain_channel": true,
+			})
+
+	var base_y_m: float = minf(min_bearing_y_m - PLINTH_EMBED_M, floor_y - PLINTH_EMBED_M)
+	var corners_q: Array = []
+	for c2: Vector2 in corners:
+		corners_q.append([int(round(c2.x * Q_PER_METER)), int(round(c2.y * Q_PER_METER))])
+
+	# Stepped entrance stone porch stairs whenever entrance drop >= 0.20 m.
+	# If caller did not explicitly pin `entrance_xyz` and the default front edge faces a steep
+	# downhill drop (> 2.8 m), automatically place the entrance steps on the best walkable edge
+	# whose landing drop falls within [0.20 m, 2.80 m] (standard hillside street-side entry!).
+	var porch_stairs: Variant = null
+	var ent_drop: float = floor_y - ent_landing_y
+	if not building.has("entrance_xyz") and not building.has("entranceXYZ") and (ent_drop > 2.8 or ent_drop < 0.20) and n_edges >= 3:
+		var best_e_drop: float = INF
+		var best_e_pos: Vector3 = entrance_pos
+		var best_e_out: Vector2 = entrance_out_n
+		var best_e_land: float = ent_landing_y
+		for ei_c: int in range(n_edges):
+			var side_c: String = side_names_4[ei_c] if (n_edges == 4) else ("edge_%02d" % ei_c)
+			if shared_sides.has(side_c):
+				continue
+			var by_c: PackedFloat32Array = edge_bearing_y[ei_c] as PackedFloat32Array
+			if by_c.is_empty():
+				continue
+			var mid_k: int = by_c.size() / 2
+			var land_c: float = by_c[mid_k]
+			var drop_c: float = floor_y - land_c
+			if drop_c >= 0.20 and drop_c <= 2.80 and drop_c < best_e_drop:
+				best_e_drop = drop_c
+				var ca_c: Vector2 = corners[ei_c]
+				var cb_c: Vector2 = corners[(ei_c + 1) % n_edges]
+				var mid_c: Vector2 = (ca_c + cb_c) * 0.5
+				best_e_pos = Vector3(mid_c.x, floor_y, mid_c.y)
+				best_e_out = edge_out_normals[ei_c]
+				best_e_land = land_c
+		if best_e_drop < INF:
+			entrance_pos = best_e_pos
+			entrance_out_n = best_e_out
+			ent_landing_y = best_e_land
+			ent_drop = best_e_drop
+	if has_entrance and ent_drop >= 0.20 and ent_drop <= 3.2:
+		var porch_w: float = clampf(minf((frame_ext["size"] as Vector2).x * 0.30, 2.4), 1.6, 2.8)
+		var risers_n: int = clampi(int(round(ent_drop / STAIR_RISER_M)), 1, 14)
+		var proj_d: float = 1.10 + float(risers_n) * STAIR_TREAD_M
+		porch_stairs = {
+			"threshold_xyz_q": [
+				int(round(entrance_pos.x * Q_PER_METER)),
+				int(round(floor_y * Q_PER_METER)),
+				int(round(entrance_pos.z * Q_PER_METER)),
+			],
+			"street_target_xyz_q": [
+				int(round((entrance_pos.x + entrance_out_n.x * proj_d) * Q_PER_METER)),
+				int(round(ent_landing_y * Q_PER_METER)),
+				int(round((entrance_pos.z + entrance_out_n.y * proj_d) * Q_PER_METER)),
+			],
+			"outward_dir_xz": [entrance_out_n.x, entrance_out_n.y],
+			"width_q": int(round(porch_w * Q_PER_METER)),
+			"landing_depth_q": 2200,
+			"rise_q": int(round(ent_drop * Q_PER_METER)),
+			"flights": [{
+				"riser_count": risers_n,
+				"riser_q": int(round(STAIR_RISER_M * Q_PER_METER)),
+				"tread_q": int(round(STAIR_TREAD_M * Q_PER_METER)),
+			}],
+		}
+
+	# Semi-basement doorway/lightwell openings for 3.0-6.0 m exposed downhill face
+	var basement_openings: Array = []
+	var basement_floor: Variant = null
+	var vaulted_piers: Array = []
+	var vault_arches: Array = []
+	var buttresses: Array = []
+	var drainage_culverts: Array = []
+
+	var deep_side_name: String = side_names_4[deepest_edge_idx] if (n_edges == 4) else ("edge_%02d" % deepest_edge_idx)
+	var deep_a: Vector2 = corners[deepest_edge_idx]
+	var deep_b: Vector2 = corners[(deepest_edge_idx + 1) % n_edges]
+	var deep_out: Vector2 = edge_out_normals[deepest_edge_idx]
+	var deep_len: float = deep_a.distance_to(deep_b)
+	var deep_mid: Vector2 = (deep_a + deep_b) * 0.5
+
+	if plinth_kind == "semi_basement" and deep_len >= 2.8:
+		var bfloor_y: float = floor_y - maxf(minf(max_fill_m, 4.2), 2.75)
+		var bceil_y: float = floor_y - FLOOR_SLAB_THICK_M
+		basement_openings.append({
+			"id": "%s_cellar_door" % placement_id,
+			"kind": "doorway",
+			"wall_side": deep_side_name,
+			"center_xz_q": [int(round(deep_mid.x * Q_PER_METER)), int(round(deep_mid.y * Q_PER_METER))],
+			"outward_normal_xz": [deep_out.x, deep_out.y],
+			"sill_y_q": int(round(bfloor_y * Q_PER_METER)),
+			"lintel_y_q": int(round(minf(bfloor_y + 2.28, bceil_y - 0.05) * Q_PER_METER)),
+			"width_q": int(round(clampf(deep_len * 0.28, 1.5, 2.2) * Q_PER_METER)),
+			"reveal_depth_q": 1200,
+			"walkable_collision_cutout": true,
+		})
+		basement_floor = {
+			"floor_y_q": int(round(bfloor_y * Q_PER_METER)),
+			"ceiling_y_q": int(round(bceil_y * Q_PER_METER)),
+		}
+	elif plinth_kind == "vaulted_piers" and deep_len >= 3.0:
+		var deep_dir: Vector2 = (deep_b - deep_a) / maxf(deep_len, 0.001)
+		var bays: int = clampi(int(round(deep_len / 4.0)), 1, 4)
+		var bay_floor_y: float = min_bearing_y_m
+		var arch_crown_y: float = floor_y - 0.95
+		var arch_spring_y: float = maxf(arch_crown_y - 0.85, bay_floor_y + 1.5)
+		for pi: int in range(bays + 1):
+			var p2: Vector2 = deep_a.lerp(deep_b, float(pi) / float(bays))
+			vaulted_piers.append({
+				"id": "%s_pier_%02d" % [placement_id, pi],
+				"wall_side": deep_side_name,
+				"center_xz_q": [int(round(p2.x * Q_PER_METER)), int(round(p2.y * Q_PER_METER))],
+				"width_q": 2000,
+				"depth_q": 2000,
+				"top_y_q": int(round(floor_y * Q_PER_METER)),
+				"base_y_q": int(round((bay_floor_y - PLINTH_EMBED_M) * Q_PER_METER)),
+				"support_y_q": int(round(bay_floor_y * Q_PER_METER)),
+			})
+			buttresses.append({
+				"id": "%s_buttress_%02d" % [placement_id, pi],
+				"base_xz_q": [int(round((p2.x + deep_out.x * 0.5) * Q_PER_METER)), int(round((p2.y + deep_out.y * 0.5) * Q_PER_METER))],
+				"outward_normal_xz": [deep_out.x, deep_out.y],
+				"projection_q": 2000,
+				"width_q": 1600,
+				"top_y_q": int(round((floor_y - 0.75) * Q_PER_METER)),
+				"base_y_q": int(round((bay_floor_y - PLINTH_EMBED_M) * Q_PER_METER)),
+			})
+		for bi: int in range(bays):
+			var p0: Vector2 = deep_a.lerp(deep_b, float(bi) / float(bays)) + deep_dir * 0.50
+			var p1: Vector2 = deep_a.lerp(deep_b, float(bi + 1) / float(bays)) - deep_dir * 0.50
+			if p0.distance_to(p1) >= 1.6:
+				vault_arches.append({
+					"id": "%s_arch_%02d" % [placement_id, bi],
+					"wall_side": deep_side_name,
+					"span_start_xz_q": [int(round(p0.x * Q_PER_METER)), int(round(p0.y * Q_PER_METER))],
+					"span_end_xz_q": [int(round(p1.x * Q_PER_METER)), int(round(p1.y * Q_PER_METER))],
+					"outward_normal_xz": [deep_out.x, deep_out.y],
+					"floor_y_q": int(round(bay_floor_y * Q_PER_METER)),
+					"springing_y_q": int(round(arch_spring_y * Q_PER_METER)),
+					"crown_y_q": int(round(arch_crown_y * Q_PER_METER)),
+					"arch_thickness_q": 1100,
+					"passable_under_vault": true,
+				})
+
+	var bearing_sources_arr: Array[String] = []
+	for bk_v: Variant in bearing_sources_set.keys():
+		bearing_sources_arr.append(str(bk_v))
+	bearing_sources_arr.sort()
+	var primary_source: String = "macro_fallback" if used_macro_fallback else (bearing_sources_arr[0] if not bearing_sources_arr.is_empty() else "unverified")
+	var final_verified: bool = bearing_verified and (not used_macro_fallback) and is_authoritative_bearing_source(primary_source) and max_measured_gap_m <= PLINTH_MAX_GAP_M
+
+	var plinth_sol: Dictionary = {
+		"placement_id": placement_id,
+		"block_id": block_id,
+		"parcel_id": parcel_id,
+		"kind": plinth_kind,
+		"resolved_support_mode": resolved_mode,
+		"floor_y_q": int(round(floor_y * Q_PER_METER)),
+		"base_y_q": int(round(base_y_m * Q_PER_METER)),
+		"max_depth_q": int(round(max_fill_m * Q_PER_METER)),
+		"max_gap_q": int(round(max_measured_gap_m * Q_PER_METER)),
+		"wall_footings": wall_footings,
+		"door_threshold_q": [int(round(entrance_pos.x * Q_PER_METER)), int(round(floor_y * Q_PER_METER)), int(round(entrance_pos.z * Q_PER_METER))],
+		"owner_id": owner_id,
+		"yaw_deg": yaw_deg,
+		"uniform_scale": uscale,
+		"shared_wall_sides": shared_sides,
+		"bearing_source": primary_source,
+		"bearing_sources": bearing_sources_arr,
+		"used_macro_fallback": used_macro_fallback,
+		"bearing_verified": final_verified,
+	}
+	var plinth_geom: Dictionary = {
+		"placement_id": placement_id,
+		"block_id": block_id,
+		"parcel_id": parcel_id,
+		"kind": plinth_kind,
+		"resolved_support_mode": resolved_mode,
+		"rotation_deg": yaw_deg,
+		"uniform_scale": uscale,
+		"rotated_corners_xz_q": corners_q,
+		"floor_y_q": int(round(floor_y * Q_PER_METER)),
+		"base_y_q": int(round(base_y_m * Q_PER_METER)),
+		"owner_id": owner_id,
+		"wall_segments": wall_segments,
+		"porch_stairs": porch_stairs,
+		"basement_openings": basement_openings,
+		"basement_floor": basement_floor,
+		"vaulted_piers": vaulted_piers,
+		"vault_arches": vault_arches,
+		"buttresses": buttresses,
+		"drainage_culverts": drainage_culverts,
+		"back_wall_cuts": back_wall_cuts,
+		"shared_wall_sides": shared_sides,
+	}
+
+	var pnode: Node3D = build_plinth_node(plinth_sol, plinth_geom, hydrator)
+	if pnode == null:
+		return {
+			"ok": false,
+			"rejected": true,
+			"placement_id": placement_id,
+			"block_id": block_id,
+			"error_code": "PlinthBuildFailed",
+			"reason": "SeedPlinthBuilder.build_plinth_node returned null for '%s'" % placement_id,
+			"node": null,
+			"max_gap_m": max_measured_gap_m,
+			"max_fill_m": max_fill_m,
+			"max_cut_m": max_cut_m,
+			"used_macro_fallback": used_macro_fallback,
+		}
+
+	pnode.set_meta("max_fill_m", max_fill_m)
+	pnode.set_meta("max_cut_m", max_cut_m)
+	pnode.set_meta("min_signed_delta_m", min_signed_delta_m if not is_inf(min_signed_delta_m) else 0.0)
+	pnode.set_meta("max_signed_delta_m", max_signed_delta_m if not is_inf(max_signed_delta_m) else 0.0)
+
+	var pstats: Dictionary = pnode.get_meta("stats", {}) as Dictionary
+	var corners_arr: Array = []
+	for c2: Vector2 in corners:
+		corners_arr.append([c2.x, c2.y])
+
+	return {
+		"ok": not used_macro_fallback,
+		"rejected": false,
+		"placement_id": placement_id,
+		"block_id": block_id,
+		"node": pnode,
+		"plinth_kind": plinth_kind,
+		"resolved_support_mode": resolved_mode,
+		"floor_y_m": floor_y,
+		"base_y_m": base_y_m,
+		"footprint_xz": corners_arr,
+		"corners_v2": corners,
+		"yaw_deg": yaw_deg,
+		"uniform_scale": uscale,
+		"max_fill_m": max_fill_m,
+		"max_cut_m": max_cut_m,
+		"max_exposed_height_m": float(pstats.get("max_exposed_height_m", max_fill_m)),
+		"max_gap_m": max_measured_gap_m,
+		"bearing_source": primary_source,
+		"bearing_sources": bearing_sources_arr,
+		"used_macro_fallback": used_macro_fallback,
+		"bearing_verified": final_verified,
+		"support_state": "unverified_support" if used_macro_fallback else ("verified_supported" if final_verified else "unverified_support"),
+		"is_properly_segmented": bool(pstats.get("is_properly_segmented", true)),
+		"triangle_count": int(pstats.get("triangle_count", 0)),
+		"collider_count": int(pstats.get("collider_count", 0)),
+		"stats": pstats,
+	}
+
+
+static func _merge_collinear_wall_samples(
+	pts: Array[Vector2],
+	bearing_ys: PackedFloat32Array,
+	floor_y: float,
+	elev_tol_m: float,
+	max_bay_len_m: float
+) -> Array[Dictionary]:
+	var runs: Array[Dictionary] = []
+	if pts.size() < 2 or bearing_ys.size() != pts.size():
+		return runs
+	var run_start_idx: int = 0
+	var run_min_sup: float = minf(minf(bearing_ys[0], bearing_ys[1]), floor_y)
+	var run_max_sup: float = run_min_sup
+	for i: int in range(1, pts.size()):
+		var cur_sup: float = minf(bearing_ys[i], floor_y)
+		var next_min: float = minf(run_min_sup, cur_sup)
+		var next_max: float = maxf(run_max_sup, cur_sup)
+		var cur_len: float = pts[run_start_idx].distance_to(pts[i])
+		var must_split: bool = (i == pts.size() - 1) or ((next_max - next_min) > elev_tol_m) or (cur_len >= max_bay_len_m)
+		if must_split:
+			runs.append({
+				"p0": pts[run_start_idx],
+				"p1": pts[i],
+				"support_y": next_min,
+			})
+			run_start_idx = i
+			if i + 1 < pts.size():
+				run_min_sup = minf(minf(bearing_ys[i], bearing_ys[i + 1]), floor_y)
+				run_max_sup = run_min_sup
+		else:
+			run_min_sup = next_min
+			run_max_sup = next_max
+	return runs
+
+
+## Detect adjacent buildings on similar terrace elevations that qualify for shared continuous
+## street-wall masonry merging (matches Rust `foundation.rs::SharedWallMergePolicy`).
+static func detect_shared_wall_merges(
+	building_footprints: Array,
+	options: Dictionary = {}
+) -> Dictionary:
+	var max_gap_m: float = float(options.get("max_wall_gap_m", V07_SHARED_WALL_MAX_GAP_M))
+	var max_floor_delta_m: float = float(options.get("max_floor_delta_m", V07_SHARED_WALL_MAX_FLOOR_DELTA_M))
+	var min_overlap_m: float = float(options.get("min_overlap_length_m", V07_SHARED_WALL_MIN_OVERLAP_M))
+	var side_names_4: Array[String] = ["back", "right", "front", "left"]
+
+	var merges: Array[Dictionary] = []
+	var shared_sides_by_pid: Dictionary = {}
+	var n: int = building_footprints.size()
+
+	for i: int in range(n):
+		var ba: Dictionary = building_footprints[i] as Dictionary
+		var pid_a: String = str(ba.get("placement_id", "b_%d" % i))
+		var floor_a: float = float(ba.get("floor_y_m", 0.0))
+		var base_a: float = float(ba.get("base_y_m", floor_a - 1.0))
+		var poly_a: Array[Vector2] = ba.get("corners_v2", []) as Array[Vector2]
+		if poly_a.size() < 3:
+			continue
+		var ctr_a := Vector2.ZERO
+		for p: Vector2 in poly_a:
+			ctr_a += p
+		ctr_a /= float(poly_a.size())
+
+		for j: int in range(i + 1, n):
+			var bb: Dictionary = building_footprints[j] as Dictionary
+			var pid_b: String = str(bb.get("placement_id", "b_%d" % j))
+			var floor_b: float = float(bb.get("floor_y_m", 0.0))
+			if absf(floor_a - floor_b) > max_floor_delta_m:
+				continue
+			var base_b: float = float(bb.get("base_y_m", floor_b - 1.0))
+			var poly_b: Array[Vector2] = bb.get("corners_v2", []) as Array[Vector2]
+			if poly_b.size() < 3:
+				continue
+			var ctr_b := Vector2.ZERO
+			for p: Vector2 in poly_b:
+				ctr_b += p
+			ctr_b /= float(poly_b.size())
+			if ctr_a.distance_to(ctr_b) > 48.0:
+				continue
+
+			for ea: int in range(poly_a.size()):
+				var a0: Vector2 = poly_a[ea]
+				var a1: Vector2 = poly_a[(ea + 1) % poly_a.size()]
+				var da: Vector2 = a1 - a0
+				var la: float = da.length()
+				if la < min_overlap_m:
+					continue
+				var ta: Vector2 = da / la
+				var na := Vector2(-ta.y, ta.x)
+				if na.dot((a0 + a1) * 0.5 - ctr_a) < 0.0:
+					na = -na
+
+				for eb: int in range(poly_b.size()):
+					var b0: Vector2 = poly_b[eb]
+					var b1: Vector2 = poly_b[(eb + 1) % poly_b.size()]
+					var db: Vector2 = b1 - b0
+					var lb: float = db.length()
+					if lb < min_overlap_m:
+						continue
+					var tb: Vector2 = db / lb
+					var nb := Vector2(-tb.y, tb.x)
+					if nb.dot((b0 + b1) * 0.5 - ctr_b) < 0.0:
+						nb = -nb
+					# Opposing outward wall normals (anti-parallel)
+					if na.dot(nb) > -0.85:
+						continue
+					# Perpendicular gap distance along na from edge A toward edge B
+					var gap_0: float = (b0 - a0).dot(na)
+					var gap_1: float = (b1 - a0).dot(na)
+					var gap_m: float = 0.5 * (gap_0 + gap_1)
+					if gap_m < -0.25 or gap_m > max_gap_m:
+						continue
+					if absf(gap_0 - gap_1) > 0.45:
+						continue
+					# Longitudinal overlap interval along ta
+					var u_b0: float = (b0 - a0).dot(ta)
+					var u_b1: float = (b1 - a0).dot(ta)
+					var ov_lo: float = maxf(0.0, minf(u_b0, u_b1))
+					var ov_hi: float = minf(la, maxf(u_b0, u_b1))
+					var ov_len: float = ov_hi - ov_lo
+					if ov_len < min_overlap_m:
+						continue
+
+					var ov_s: Vector2 = a0 + ta * ov_lo + na * (maxf(gap_m, 0.0) * 0.5)
+					var ov_e: Vector2 = a0 + ta * ov_hi + na * (maxf(gap_m, 0.0) * 0.5)
+					var side_a: String = side_names_4[ea] if poly_a.size() == 4 else ("edge_%02d" % ea)
+					var side_b: String = side_names_4[eb] if poly_b.size() == 4 else ("edge_%02d" % eb)
+					if not shared_sides_by_pid.has(pid_a):
+						shared_sides_by_pid[pid_a] = []
+					if not (shared_sides_by_pid[pid_a] as Array).has(side_a):
+						(shared_sides_by_pid[pid_a] as Array).append(side_a)
+					if not shared_sides_by_pid.has(pid_b):
+						shared_sides_by_pid[pid_b] = []
+					if not (shared_sides_by_pid[pid_b] as Array).has(side_b):
+						(shared_sides_by_pid[pid_b] as Array).append(side_b)
+
+					merges.append({
+						"merge_id": "swm_%s_%s_%d_%d" % [pid_a, pid_b, ea, eb],
+						"building_a_id": pid_a,
+						"building_b_id": pid_b,
+						"edge_index_a": ea,
+						"edge_index_b": eb,
+						"side_a": side_a,
+						"side_b": side_b,
+						"overlap_start_xz": [ov_s.x, ov_s.y],
+						"overlap_end_xz": [ov_e.x, ov_e.y],
+						"overlap_length_m": ov_len,
+						"gap_width_m": maxf(gap_m, 0.0),
+						"floor_elevation_delta_m": absf(floor_a - floor_b),
+						"continuous_top_y_m": minf(floor_a, floor_b),
+						"continuous_base_y_m": minf(base_a, base_b),
+					})
+
+	return {
+		"merges": merges,
+		"shared_sides_by_pid": shared_sides_by_pid,
+		"merge_count": merges.size(),
+	}
+
+
+## Build continuous coursed-ashlar terrace masonry bridges & matching colliders across detected
+## adjacent shared-wall merges so neighboring rowhouses share one continuous street-wall foundation.
+static func build_shared_wall_terrace_merges(
+	merges: Array,
+	options: Dictionary = {}
+) -> Dictionary:
+	if merges.is_empty():
+		return {"node": null, "merge_count": 0, "triangle_count": 0, "collider_count": 0}
+
+	var block_id: String = str(options.get("block_id", "block"))
+	var owner_id: int = int(options.get("owner_id", 65000))
+	var root := Node3D.new()
+	root.name = sanitize_node_name("SharedWallTerrace_%s" % block_id)
+	root.set_meta("relief_category", "plinth")
+	root.set_meta("plinth_kind", "shared_wall_terrace")
+	root.set_meta("is_shared_wall_terrace", true)
+	root.set_meta("block_id", block_id)
+	root.set_meta("box_plinth_shortcut", false)
+
+	var body := StaticBody3D.new()
+	body.name = "SharedWallCollisionBody"
+	body.set_meta("relief_category", "plinth")
+	body.set_meta("owner_id", owner_id)
+	root.add_child(body)
+
+	var st_stone := SurfaceTool.new()
+	st_stone.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st_trim := SurfaceTool.new()
+	st_trim.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var col_count: int = 0
+	var avg_y: float = 0.0
+	var built_cnt: int = 0
+	var max_exposed_h: float = 0.0
+
+	for mi: int in range(merges.size()):
+		if not (merges[mi] is Dictionary):
+			continue
+		var md: Dictionary = merges[mi] as Dictionary
+		var p0: Vector2 = parse_xz_point(md.get("overlap_start_xz", [0.0, 0.0]), false)
+		var p1: Vector2 = parse_xz_point(md.get("overlap_end_xz", [0.0, 0.0]), false)
+		var d2: Vector2 = p1 - p0
+		var slen: float = d2.length()
+		if slen < 0.5:
+			continue
+		var dir2: Vector2 = d2 / slen
+		var seg_basis: Basis = basis_from_dir_xz(dir2)
+		var mid2: Vector2 = (p0 + p1) * 0.5
+		var top_y: float = float(md.get("continuous_top_y_m", 0.0))
+		var base_y: float = minf(float(md.get("continuous_base_y_m", top_y - 1.0)), top_y - PLINTH_EMBED_M)
+		var gap_w: float = maxf(float(md.get("gap_width_m", 0.4)), 0.45) + 0.36
+		var h: float = maxf(top_y - base_y, 0.35)
+		avg_y += top_y
+		max_exposed_h = maxf(max_exposed_h, maxf(h - PLINTH_EMBED_M, 0.0))
+
+		var stone_col: Color = _stone_palette_for_elevation(top_y)
+		var trim_col: Color = stone_col.lightened(0.08)
+		var zone_mat: float = _resolve_zone_mat_id(top_y, {})
+
+		# Multi-course ashlar infill masonry + dressed coping slab connecting both foundations
+		var cap_lo: float = maxf(top_y - CAP_MOLDING_H_M, base_y + 0.12)
+		var yc: float = base_y
+		var ci: int = 0
+		while yc < cap_lo - 0.01 and ci < 24:
+			var yn: float = minf(yc + MASONRY_COURSE_H_M, cap_lo)
+			var ch: float = yn - yc
+			var tint: Color = stone_col.darkened(0.08) if (ci % 2 == 0) else stone_col.darkened(0.03)
+			append_oriented_box(
+				st_stone,
+				Transform3D(seg_basis, Vector3(mid2.x, yc + ch * 0.5, mid2.y)),
+				Vector3(gap_w, ch, slen + 0.06),
+				tint,
+				Vector2(zone_mat, 0.0)
+			)
+			yc = yn
+			ci += 1
+		append_oriented_box(
+			st_trim,
+			Transform3D(seg_basis, Vector3(mid2.x, cap_lo + (top_y - cap_lo) * 0.5, mid2.y)),
+			Vector3(gap_w + 0.08, maxf(top_y - cap_lo, 0.10), slen + 0.10),
+			trim_col,
+			Vector2(9.0, 0.50)
+		)
+		add_box_collider(
+			body,
+			"SharedWallCol_%02d" % mi,
+			Transform3D(seg_basis, Vector3(mid2.x, base_y + h * 0.5, mid2.y)),
+			Vector3(gap_w, h, slen)
+		)
+		col_count += 1
+		built_cnt += 1
+
+	if built_cnt == 0:
+		root.free()
+		return {"node": null, "merge_count": 0, "triangle_count": 0, "collider_count": 0}
+
+	avg_y /= float(built_cnt)
+	var zm: float = _resolve_zone_mat_id(avg_y, {})
+	var mi_stone: MeshInstance3D = commit_surface_mesh(st_stone, "SharedWallAshlarMesh", create_masonry_material(zm, 0.86), "plinth", owner_id)
+	var mi_trim: MeshInstance3D = commit_surface_mesh(st_trim, "SharedWallCopingMesh", create_masonry_material(9.0, 0.78), "plinth", owner_id)
+	var total_tris: int = 0
+	if mi_stone != null:
+		root.add_child(mi_stone)
+		total_tris += count_mesh_tris(mi_stone.mesh)
+	if mi_trim != null:
+		root.add_child(mi_trim)
+		total_tris += count_mesh_tris(mi_trim.mesh)
+
+	root.set_meta("shared_wall_merges", merges.duplicate(true))
+	root.set_meta("max_exposed_height_m", max_exposed_h)
+	root.set_meta("is_properly_segmented", true)
+	root.set_meta("bearing_verified", true)
+	root.set_meta("bearing_source", "masonry_plinth")
+	root.set_meta("support_state", "verified_supported")
+	root.set_meta("support_gap_m", 0.0)
+	root.set_meta("stats", {
+		"merge_count": built_cnt,
+		"triangle_count": total_tris,
+		"collider_count": col_count,
+		"mesh_part_count": (1 if mi_stone != null else 0) + (1 if mi_trim != null else 0),
+	})
+	return {
+		"node": root,
+		"merge_count": built_cnt,
+		"triangle_count": total_tris,
+		"collider_count": col_count,
+	}
+
+
+## Audit a single Plinth Node3D for box-plinth shortcuts, missing colliders, >3m architectural
+## segmentation, authoritative bearing source (no macro_fallback), and real footing air gap <= 25mm.
+static func audit_plinth_node(
+	plinth_node: Node3D,
+	surface: Object = null,
+	options: Dictionary = {}
+) -> Dictionary:
+	var pid: String = str(plinth_node.get_meta("placement_id", plinth_node.name))
+	var pkind: String = str(plinth_node.get_meta("plinth_kind", ""))
+	var st: Dictionary = (plinth_node.get_meta("stats") as Dictionary) if (plinth_node.has_meta("stats") and plinth_node.get_meta("stats") is Dictionary) else {}
+	var failures: Array[Dictionary] = []
+
+	# Measure live geometry & collision counts directly from SceneTree children
+	var tri_total: int = 0
+	var mesh_parts: int = 0
+	var col_count: int = 0
+	var min_y_mesh: float = INF
+	var max_y_mesh: float = -INF
+	var world_min_x: float = INF
+	var world_max_x: float = -INF
+	var world_min_z: float = INF
+	var world_max_z: float = -INF
+	var stack: Array[Node] = [plinth_node]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back() as Node
+		if cur is MeshInstance3D:
+			var mi: MeshInstance3D = cur as MeshInstance3D
+			if mi.mesh != null and mi.mesh.get_surface_count() > 0:
+				mesh_parts += 1
+				tri_total += count_mesh_tris(mi.mesh)
+				var xf: Transform3D = _relative_transform_to_ancestor(mi, plinth_node)
+				if plinth_node.is_inside_tree():
+					xf = mi.global_transform
+				else:
+					xf = plinth_node.transform * xf
+				var aabb: AABB = xf * mi.mesh.get_aabb()
+				min_y_mesh = minf(min_y_mesh, aabb.position.y)
+				max_y_mesh = maxf(max_y_mesh, aabb.end.y)
+				world_min_x = minf(world_min_x, aabb.position.x)
+				world_max_x = maxf(world_max_x, aabb.end.x)
+				world_min_z = minf(world_min_z, aabb.position.z)
+				world_max_z = maxf(world_max_z, aabb.end.z)
+		elif cur is CollisionShape3D:
+			if (cur as CollisionShape3D).shape != null:
+				col_count += 1
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+
+	# 1. Box-plinth shortcut detection (forbids 12-tri unrotated V6 box plinths!)
+	var is_box_shortcut: bool = (
+		bool(plinth_node.get_meta("box_plinth_shortcut", false))
+		or pkind == "v6_block_plinth"
+		or (mesh_parts == 1 and tri_total <= 12)
+	)
+	if is_box_shortcut:
+		failures.append({
+			"placement_id": pid,
+			"code": "box_plinth_shortcut",
+			"detail": "plinth '%s' uses forbidden 12-tri box shortcut (parts=%d, tris=%d, kind=%s)" % [pid, mesh_parts, tri_total, pkind],
+		})
+
+	# 2. Unified collision shapes present
+	if col_count <= 0:
+		failures.append({
+			"placement_id": pid,
+			"code": "missing_plinth_collision",
+			"detail": "plinth '%s' has 0 CollisionShape3D nodes" % pid,
+		})
+
+	# 3. Architectural segmentation for unobstructed > 3.0 m exposed height
+	var floor_y: float = float(plinth_node.get_meta("floor_y_m", max_y_mesh if not is_inf(max_y_mesh) else 0.0))
+	var base_y: float = float(plinth_node.get_meta("base_y_m", min_y_mesh if not is_inf(min_y_mesh) else floor_y))
+	var live_offset_y: float = plinth_node.position.y
+	var eff_floor_y: float = floor_y + live_offset_y
+	var eff_base_y: float = min_y_mesh if not is_inf(min_y_mesh) else (base_y + live_offset_y)
+	var exposed_h: float = maxf(
+		float(plinth_node.get_meta("max_exposed_height_m", float(st.get("max_exposed_height_m", 0.0)))),
+		maxf(eff_floor_y - eff_base_y - PLINTH_EMBED_M, 0.0)
+	)
+	var pil_cnt: int = int(plinth_node.get_meta("pilaster_count", st.get("pilaster_count", 0)))
+	var sc_cnt: int = int(plinth_node.get_meta("stringcourse_count", st.get("stringcourse_count", 0)))
+	var op_cnt: int = int(st.get("opening_count", 0))
+	var arch_cnt: int = int(st.get("arch_bay_count", 0))
+	var pier_cnt: int = int(st.get("pier_count", 0))
+	var meta_seg_ok: bool = bool(plinth_node.get_meta("is_properly_segmented", st.get("is_properly_segmented", true)))
+	var is_unsegmented_tall: bool = false
+	if exposed_h > V07_SEGMENTATION_EXPOSED_HEIGHT_M:
+		var has_vert_seg: bool = (pil_cnt + pier_cnt + op_cnt + arch_cnt) > 0
+		var has_horiz_seg: bool = (sc_cnt + op_cnt + arch_cnt) > 0
+		if (not meta_seg_ok) or (not has_vert_seg) or (not has_horiz_seg) or (mesh_parts <= 1 and tri_total <= 36):
+			is_unsegmented_tall = true
+			failures.append({
+				"placement_id": pid,
+				"code": "unsegmented_tall_plinth",
+				"detail": "plinth '%s' exposed height %.2fm > 3.0m lacks architectural segmentation (pilasters=%d, stringcourses=%d, openings=%d, arches=%d, parts=%d, tris=%d)" % [pid, exposed_h, pil_cnt, sc_cnt, op_cnt, arch_cnt, mesh_parts, tri_total],
+			})
+
+	# 4. Real downward footing bearing audit (rejects macro_fallback, visual layer, and > 25 mm air gap)
+	var max_gap_m: float = 0.0
+	var used_macro_only: bool = bool(plinth_node.get_meta("used_macro_fallback", false))
+	var meta_bsrc: String = normalize_bearing_source(plinth_node.get_meta("bearing_source", ""))
+	if meta_bsrc == "macro_fallback":
+		used_macro_only = true
+	var observed_sources: Array[String] = []
+	if not meta_bsrc.is_empty():
+		observed_sources.append(meta_bsrc)
+
+	var sample_pts: Array[Vector2] = []
+	var raw_fp: Variant = plinth_node.get_meta("footprint_xz", [])
+	if raw_fp is Array and (raw_fp as Array).size() >= 3:
+		var fp_ctr := Vector2.ZERO
+		for item: Variant in (raw_fp as Array):
+			var p2: Vector2 = parse_xz_point(item, false) + Vector2(plinth_node.position.x, plinth_node.position.z)
+			sample_pts.append(p2)
+			fp_ctr += p2
+		sample_pts.append(fp_ctr / float((raw_fp as Array).size()))
+	elif not is_inf(world_min_x):
+		var cx: float = 0.5 * (world_min_x + world_max_x)
+		var cz: float = 0.5 * (world_min_z + world_max_z)
+		sample_pts = [
+			Vector2(cx, cz),
+			Vector2(world_min_x, world_min_z),
+			Vector2(world_max_x, world_min_z),
+			Vector2(world_max_x, world_max_z),
+			Vector2(world_min_x, world_max_z),
+		]
+
+	if surface != null and is_instance_valid(surface) and not sample_pts.is_empty():
+		var owner_id: int = int(plinth_node.get_meta("owner_id", 0))
+		var probes: Array = []
+		for sp: Vector2 in sample_pts:
+			probes.append({
+				"x": sp.x,
+				"z": sp.y,
+				"start_y": eff_floor_y + 6.0,
+				"max_drop_m": 48.0,
+				"min_clearance_m": 0.0,
+				"layer": "bearing",
+				"exclude_owner_id": owner_id,
+			})
+		var hits: Array[Dictionary] = query_bearing_points(surface, probes)
+		var any_auth: bool = false
+		for h: Dictionary in hits:
+			var hs: String = str(h.get("hit_source", ""))
+			if not hs.is_empty() and not observed_sources.has(hs):
+				observed_sources.append(hs)
+			if hs == "macro_fallback":
+				used_macro_only = true
+			elif is_authoritative_bearing_source(hs) and bool(h.get("found", false)):
+				any_auth = true
+			if not bool(h.get("found", false)):
+				failures.append({
+					"placement_id": pid,
+					"code": "unsupported_plinth_footing",
+					"detail": "plinth '%s' footing has no bearing hit (%s)" % [pid, str(h.get("error", "miss"))],
+				})
+				max_gap_m = maxf(max_gap_m, maxf(eff_floor_y - eff_base_y, 1.0))
+			else:
+				var by_m: float = float(h["y_m"])
+				var g_m: float = maxf(0.0, eff_base_y - by_m)
+				max_gap_m = maxf(max_gap_m, g_m)
+		if any_auth and not observed_sources.has("macro_fallback"):
+			used_macro_only = false
+
+	if used_macro_only:
+		failures.append({
+			"placement_id": pid,
+			"code": "unverified_macro_only_bearing",
+			"detail": "plinth '%s' relies on forbidden macro_fallback bearing source" % pid,
+		})
+	var gap_limit_m: float = float(options.get("max_gap_m", PLINTH_MAX_GAP_M))
+	if max_gap_m > gap_limit_m:
+		failures.append({
+			"placement_id": pid,
+			"code": "plinth_floating_gap",
+			"detail": "plinth '%s' footing air gap %.4fm exceeds %.4fm limit" % [pid, max_gap_m, gap_limit_m],
+		})
+
+	return {
+		"ok": failures.is_empty(),
+		"placement_id": pid,
+		"plinth_kind": pkind,
+		"is_box_shortcut": is_box_shortcut,
+		"is_unsegmented_tall": is_unsegmented_tall,
+		"used_macro_only": used_macro_only,
+		"exposed_height_m": exposed_h,
+		"max_gap_m": max_gap_m,
+		"triangle_count": tri_total,
+		"mesh_part_count": mesh_parts,
+		"collider_count": col_count,
+		"observed_bearing_sources": observed_sources,
+		"failures": failures,
+	}
+
+
+static func _relative_transform_to_ancestor(node: Node3D, ancestor: Node) -> Transform3D:
+	var acc := Transform3D.IDENTITY
+	var cur: Node = node
+	while cur != null and cur != ancestor:
+		if cur is Node3D:
+			acc = (cur as Node3D).transform * acc
+		cur = cur.get_parent()
+	return acc

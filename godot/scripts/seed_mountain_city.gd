@@ -339,6 +339,7 @@ static func build_v6_composition_patch(
 	citadel_group.set_meta("skyline_silhouette_protected", true)
 	root.add_child(citadel_group)
 
+	var surface_obj: Object = options.get("surface", packet.get("surface", packet.get("world_gen", null))) as Object
 	var all_clearances: Array[Dictionary] = []
 	var hollow_apertures: Array[Dictionary] = []
 	var bridge_underpasses: Array[Dictionary] = []
@@ -375,19 +376,26 @@ static func build_v6_composition_patch(
 	total_tris += int(street_stats.get("triangle_count", 0))
 	total_colliders += int(street_stats.get("collider_count", 0))
 
-	# 2. Index solved buildings by placement_id & block_id for block-level HLOD MultiMesh batching
+	# 2. Index solved buildings by block_id and route EVERY V6 block building through
+	#    SeedPlinthBuilder (ZERO 12-tri unrotated box plinth shortcut!) + shared-wall terrace merges.
 	var buildings_arr: Array = packet.get("buildings", []) as Array if (packet.get("buildings", null) is Array) else []
 	var buildings_by_block: Dictionary = {}
 	for b_raw: Variant in buildings_arr:
 		if not (b_raw is Dictionary):
 			continue
 		var bd: Dictionary = b_raw as Dictionary
-		var bid: String = str(bd.get("block_id", "block_default"))
+		var bid: String = str(bd.get("block_id", bd.get("blockId", "block_default")))
 		if not buildings_by_block.has(bid):
 			buildings_by_block[bid] = []
 		(buildings_by_block[bid] as Array).append(bd)
 
 	var blocks_arr: Array = packet.get("blocks", []) as Array if (packet.get("blocks", null) is Array) else []
+	if blocks_arr.is_empty() and not buildings_by_block.is_empty():
+		var synth_bids: Array = buildings_by_block.keys()
+		synth_bids.sort()
+		for sb_v: Variant in synth_bids:
+			blocks_arr.append({"block_id": str(sb_v), "district_id": "dist_default"})
+
 	var hlod_by_block: Dictionary = {}
 	var hlod_clusters_arr: Array = packet.get("hlod_clusters", []) as Array if (packet.get("hlod_clusters", null) is Array) else []
 	for cl_raw: Variant in hlod_clusters_arr:
@@ -399,16 +407,27 @@ static func build_v6_composition_patch(
 	var building_count: int = 0
 	var multimesh_batch_count: int = 0
 	var plinth_count: int = 0
+	var plinths_by_kind: Dictionary = {
+		"low_plinth": 0,
+		"masonry_skirt": 0,
+		"semi_basement": 0,
+		"vaulted_piers": 0,
+	}
+	var skipped_rejected_plinths: int = 0
+	var rejected_plinths: Array[Dictionary] = []
+	var measured_max_plinth_gap_m: float = 0.0
+	var unverified_macro_plinth_ids: Array[String] = []
+	var shared_wall_merges_all: Array[Dictionary] = []
 	var registered_hlod_clusters: Array[Dictionary] = []
 
 	for blk_raw: Variant in blocks_arr:
 		if not (blk_raw is Dictionary):
 			continue
 		var blk: Dictionary = blk_raw as Dictionary
-		var block_id: String = str(blk.get("block_id", "blk_%02d" % block_count))
-		var district_id: String = str(blk.get("district_id", "dist_default"))
-		var roof_pal: String = str(blk.get("roof_palette", "terracotta_warm_sea"))
-		var wall_pal: String = str(blk.get("wall_palette", "aldermere_warm_limestone"))
+		var block_id: String = str(blk.get("block_id", blk.get("id", "blk_%02d" % block_count)))
+		var district_id: String = str(blk.get("district_id", blk.get("districtId", "dist_default")))
+		var roof_pal: String = str(blk.get("roof_palette", blk.get("roofPalette", "terracotta_warm_sea")))
+		var wall_pal: String = str(blk.get("wall_palette", blk.get("wallPalette", "aldermere_warm_limestone")))
 		var blk_buildings: Array = buildings_by_block.get(block_id, []) as Array if buildings_by_block.has(block_id) else []
 		var cl_meta: Dictionary = hlod_by_block.get(block_id, {}) as Dictionary if hlod_by_block.has(block_id) else {}
 		var lod_dists: Array = cl_meta.get("lod_distances_m", [60.0, 180.0, 600.0, 2500.0]) as Array if (cl_meta.get("lod_distances_m", null) is Array) else [60.0, 180.0, 600.0, 2500.0]
@@ -425,16 +444,82 @@ static func build_v6_composition_patch(
 		block_node.set_meta("hlod_cluster_id", str(cl_meta.get("cluster_id", "hlod_block_%s" % block_id)))
 		blocks_group.add_child(block_node)
 
-		# Group block buildings by unique entry_id -> ONE deduplicated MultiMeshInstance3D batch per asset
+		# 2a. Build real rotated & uniformly-scaled SeedPlinthBuilder engineered foundations
+		#     + shared-wall terrace merges for EVERY building in this block!
+		var blk_plinth_res: Dictionary = _build_v7_block_engineered_plinths(
+			block_id,
+			blk_buildings,
+			wall_pal,
+			surface_obj,
+			options
+		)
+		var blk_plinth_group: Node3D = blk_plinth_res.get("node", null) as Node3D
+		if blk_plinth_group != null:
+			plinths_group.add_child(blk_plinth_group)
+		var plinth_by_pid: Dictionary = blk_plinth_res.get("by_placement_id", {}) as Dictionary
+		plinth_count += int(blk_plinth_res.get("plinth_count", 0))
+		skipped_rejected_plinths += int(blk_plinth_res.get("rejected_count", 0))
+		measured_max_plinth_gap_m = maxf(measured_max_plinth_gap_m, float(blk_plinth_res.get("max_gap_m", 0.0)))
+		total_tris += int(blk_plinth_res.get("triangles", 0))
+		total_colliders += int(blk_plinth_res.get("colliders", 0))
+		var blk_by_kind: Dictionary = blk_plinth_res.get("by_kind", {}) as Dictionary
+		for pk_v: Variant in blk_by_kind.keys():
+			var pk_s: String = str(pk_v)
+			plinths_by_kind[pk_s] = int(plinths_by_kind.get(pk_s, 0)) + int(blk_by_kind[pk_v])
+		for rej_v: Variant in (blk_plinth_res.get("rejected_plinths", []) as Array):
+			if rej_v is Dictionary:
+				rejected_plinths.append((rej_v as Dictionary).duplicate(true))
+		for mac_id: Variant in (blk_plinth_res.get("unverified_macro_ids", []) as Array):
+			unverified_macro_plinth_ids.append(str(mac_id))
+		for swm_v: Variant in (blk_plinth_res.get("shared_wall_merges", []) as Array):
+			if swm_v is Dictionary:
+				shared_wall_merges_all.append((swm_v as Dictionary).duplicate(true))
+		for ha_v: Variant in (blk_plinth_res.get("hollow_apertures", []) as Array):
+			if ha_v is Dictionary:
+				hollow_apertures.append((ha_v as Dictionary).duplicate(true))
+				all_clearances.append((ha_v as Dictionary).duplicate(true))
+
+		# 2b. Group block buildings by unique entry_id -> ONE deduplicated MultiMeshInstance3D batch per asset
 		var by_entry: Dictionary = {}
-		for b_item: Variant in blk_buildings:
+		var block_building_records: Array[Dictionary] = []
+		for b_idx: int in range(blk_buildings.size()):
+			var b_item: Variant = blk_buildings[b_idx]
 			if not (b_item is Dictionary):
 				continue
 			var bd: Dictionary = b_item as Dictionary
-			var eid: String = str(bd.get("entry_id", "v6_terraced_rowhouse"))
+			var eid: String = str(bd.get("entry_id", bd.get("entryId", "v6_terraced_rowhouse")))
+			var pid: String = str(bd.get("placement_id", bd.get("placementId", "%s_b%03d" % [block_id, b_idx])))
 			if not by_entry.has(eid):
 				by_entry[eid] = []
 			(by_entry[eid] as Array).append(bd)
+
+			var pr: Dictionary = plinth_by_pid.get(pid, {}) as Dictionary
+			var fp_v2: Array[Vector2] = SeedPlinthBuilder.compute_rotated_footprint_xz(bd)
+			var fp_arr: Array = []
+			for c2: Vector2 in fp_v2:
+				fp_arr.append([c2.x, c2.y])
+			block_building_records.append({
+				"placement_id": pid,
+				"block_id": block_id,
+				"district_id": district_id,
+				"entry_id": eid,
+				"center_xz": [float(_parse_v6_xz(bd.get("center_xz", [0.0, 0.0])).x), float(_parse_v6_xz(bd.get("center_xz", [0.0, 0.0])).y)],
+				"footprint_xz": fp_arr,
+				"floor_y_m": float(bd.get("floor_y_m", bd.get("floorYM", 0.0))),
+				"yaw_deg": float(bd.get("yaw_deg", bd.get("rotationDeg", 0.0))),
+				"uniform_scale": clampf(float(bd.get("uniform_scale", bd.get("uniformScale", 1.0))), 0.5, 2.0),
+				"plinth_rejected": bool(pr.get("rejected", false)),
+				"plinth_error_code": str(pr.get("error_code", "")),
+				"plinth_kind": str(pr.get("plinth_kind", "")),
+				"resolved_support_mode": str(pr.get("resolved_support_mode", "")),
+				"bearing_source": str(pr.get("bearing_source", "")),
+				"used_macro_fallback": bool(pr.get("used_macro_fallback", false)),
+				"bearing_verified": bool(pr.get("bearing_verified", false)),
+				"support_state": str(pr.get("support_state", "unverified_support")),
+				"max_gap_m": float(pr.get("max_gap_m", 0.0)),
+			})
+
+		block_node.set_meta("building_records", block_building_records)
 
 		var block_batches: int = 0
 		var sorted_eids: Array = by_entry.keys()
@@ -450,26 +535,43 @@ static func build_v6_composition_patch(
 			var asset_rec: Dictionary = _get_or_load_v6_asset_parts(eid, cbounds, roof_pal, wall_pal, hydrator)
 			var parts: Array = asset_rec.get("parts", []) as Array if (asset_rec.get("parts", null) is Array) else []
 
+			var inst_pids: Array[String] = []
+			var inst_sup_states: Array[String] = []
+			var inst_bear_srcs: Array[String] = []
+			var inst_max_gaps: PackedFloat32Array = PackedFloat32Array()
+			for ii_m: int in range(inst_list.size()):
+				var bd_m: Dictionary = inst_list[ii_m] as Dictionary
+				var pid_m: String = str(bd_m.get("placement_id", bd_m.get("placementId", "%s_%s_%03d" % [block_id, eid, ii_m])))
+				var pr_m: Dictionary = plinth_by_pid.get(pid_m, {}) as Dictionary
+				inst_pids.append(pid_m)
+				inst_sup_states.append(str(pr_m.get("support_state", "unverified_support")))
+				inst_bear_srcs.append(str(pr_m.get("bearing_source", "")))
+				inst_max_gaps.append(float(pr_m.get("max_gap_m", 0.0)))
+
 			for pi: int in range(parts.size()):
 				var part: Dictionary = parts[pi] as Dictionary
 				var pmesh: Mesh = part.get("mesh", null) as Mesh
 				if pmesh == null or pmesh.get_surface_count() == 0:
 					continue
 				var local_xf: Transform3D = part.get("local_xform", Transform3D.IDENTITY) as Transform3D
+				var local_aabb: AABB = local_xf * pmesh.get_aabb()
 				var mm := MultiMesh.new()
 				mm.transform_format = MultiMesh.TRANSFORM_3D
 				mm.mesh = pmesh
 				mm.instance_count = inst_list.size()
+				var inst_xforms: Array[Transform3D] = []
 
 				for ii: int in range(inst_list.size()):
 					var bd: Dictionary = inst_list[ii] as Dictionary
 					var ctr2: Vector2 = _parse_v6_xz(bd.get("center_xz", [0.0, 0.0]))
-					var floor_y: float = float(bd.get("floor_y_m", 0.0))
-					var yaw_rad: float = deg_to_rad(float(bd.get("yaw_deg", 0.0)))
-					var uscale: float = clampf(float(bd.get("uniform_scale", 1.0)), 0.5, 2.0)
+					var floor_y: float = float(bd.get("floor_y_m", bd.get("floorYM", 0.0)))
+					var yaw_rad: float = deg_to_rad(float(bd.get("yaw_deg", bd.get("rotationDeg", 0.0))))
+					var uscale: float = clampf(float(bd.get("uniform_scale", bd.get("uniformScale", 1.0))), 0.5, 2.0)
 					var basis: Basis = Basis(Vector3.UP, yaw_rad).scaled(Vector3.ONE * uscale)
 					var world_xf := Transform3D(basis, Vector3(ctr2.x, floor_y, ctr2.y))
-					mm.set_instance_transform(ii, world_xf * local_xf)
+					var final_inst_xf: Transform3D = world_xf * local_xf
+					mm.set_instance_transform(ii, final_inst_xf)
+					inst_xforms.append(final_inst_xf)
 
 				var mmi := MultiMeshInstance3D.new()
 				mmi.name = SeedPlinthBuilder.sanitize_node_name("HLOD_%s_P%d" % [eid, pi])
@@ -480,21 +582,21 @@ static func build_v6_composition_patch(
 				mmi.set_meta("relief_category", "building")
 				mmi.set_meta("entry_id", eid)
 				mmi.set_meta("block_id", block_id)
+				mmi.set_meta("district_id", district_id)
 				mmi.set_meta("instance_count", inst_list.size())
+				mmi.set_meta("instance_placement_ids", inst_pids)
+				mmi.set_meta("instance_transforms", inst_xforms)
+				mmi.set_meta("instance_support_states", inst_sup_states)
+				mmi.set_meta("instance_bearing_sources", inst_bear_srcs)
+				mmi.set_meta("instance_max_gaps_m", inst_max_gaps)
+				mmi.set_meta("local_min_y_m", local_aabb.position.y)
+				mmi.set_meta("local_xform_origin_y_m", local_xf.origin.y)
 				block_node.add_child(mmi)
 				block_batches += 1
 				multimesh_batch_count += 1
 				total_tris += _estimate_mesh_triangles(pmesh) * inst_list.size()
 
 			building_count += inst_list.size()
-
-		# Build consolidated stepped masonry plinth skirt for the block perimeter (zero floating buildings!)
-		var plinth_out: Dictionary = _build_v6_block_plinth_node(block_id, blk_buildings, wall_pal)
-		if plinth_out.get("node", null) is Node3D:
-			plinths_group.add_child(plinth_out["node"] as Node3D)
-			plinth_count += 1
-			total_tris += int(plinth_out.get("triangles", 0))
-			total_colliders += int(plinth_out.get("colliders", 0))
 
 		block_node.set_meta("multimesh_batch_count", block_batches)
 		registered_hlod_clusters.append({
@@ -508,12 +610,40 @@ static func build_v6_composition_patch(
 		})
 		block_count += 1
 
-	# 3. Vaulted monumental arcade retaining runs (0 solid backing behind PassableArch!)
-	var arcades_arr: Array = packet.get("arcades", []) as Array if (packet.get("arcades", null) is Array) else []
+	# 3. Vaulted monumental arcade retaining runs built via REAL 3D SeedArcadeBuilder
+	#    (merges packet.arcades + citadel.arcade_plinth_runs / vaultedArcadePlinths deduplicated by ID!)
+	var solved_citadel: Dictionary = packet.get("citadel", {}) as Dictionary if (packet.get("citadel", null) is Dictionary) else {}
+	var arcade_specs_to_build: Array = []
+	var seen_arcade_ids: Dictionary = {}
+	var raw_arcades: Variant = packet.get("arcades", [])
+	if raw_arcades is Array:
+		for run_raw: Variant in (raw_arcades as Array):
+			if run_raw is Dictionary:
+				var rd: Dictionary = run_raw as Dictionary
+				var rid: String = str(rd.get("id", "")).strip_edges()
+				if rid.is_empty() or not seen_arcade_ids.has(rid):
+					if not rid.is_empty():
+						seen_arcade_ids[rid] = true
+					arcade_specs_to_build.append(rd)
+	for cit_arc_key: String in ["arcadePlinthRuns", "arcade_plinth_runs", "vaultedArcadePlinths", "vaulted_arcade_plinths"]:
+		var extra_arcs: Variant = solved_citadel.get(cit_arc_key, [])
+		if extra_arcs is Array:
+			for er_v: Variant in (extra_arcs as Array):
+				if er_v is Dictionary:
+					var erd: Dictionary = er_v as Dictionary
+					var erid: String = str(erd.get("id", "")).strip_edges()
+					if erid.is_empty() or not seen_arcade_ids.has(erid):
+						if not erid.is_empty():
+							seen_arcade_ids[erid] = true
+						arcade_specs_to_build.append(erd)
+
 	var arcade_run_count: int = 0
 	var arcade_bay_count: int = 0
 	var passable_arcade_count: int = 0
-	for run_raw: Variant in arcades_arr:
+	var arcade_voussoir_count: int = 0
+	arcades_group.set_meta("arcade_articulated", true)
+	arcades_group.set_meta("is_vaulted_arcade", true)
+	for run_raw: Variant in arcade_specs_to_build:
 		if not (run_raw is Dictionary):
 			continue
 		var run_d: Dictionary = run_raw as Dictionary
@@ -525,11 +655,14 @@ static func build_v6_composition_patch(
 		arcade_run_count += 1
 		arcade_bay_count += int(arc_out.get("bay_count", 0))
 		passable_arcade_count += int(arc_out.get("passable_count", 0))
+		arcade_voussoir_count += int(arc_out.get("voussoir_count", 0))
 		total_tris += int(arc_out.get("triangles", 0))
 		total_colliders += int(arc_out.get("colliders", 0))
 		for clr: Dictionary in (arc_out.get("clearances", []) as Array):
 			hollow_apertures.append(clr.duplicate(true))
 			all_clearances.append(clr.duplicate(true))
+
+	var arcade_index: Dictionary = SeedArcadeBuilder.build_arcade_run_index(arcades_group)
 
 	# 4. Harbor waterfront connectors (quays, stone piers, multi-arch bridges & boat-launch steps)
 	var wf_stats: Dictionary = _build_v6_waterfront_connectors(
@@ -541,30 +674,87 @@ static func build_v6_composition_patch(
 	total_tris += int(wf_stats.get("triangles", 0))
 	total_colliders += int(wf_stats.get("colliders", 0))
 
-	# 5. Citadel crown clusters (prefers WP-060-O solved 52-structure Citadel with locked L17/L18/L20;
-	#    falls back cleanly to citadel_clusters — deduplicated via shared asset cache)
-	var solved_citadel: Dictionary = packet.get("citadel", {}) as Dictionary if (packet.get("citadel", null) is Dictionary) else {}
+	# 5. Citadel crown clusters with STRICT concrete arcade_plinth binding verification (ZERO blind skips!)
 	var cit_stats: Dictionary = _build_v6_citadel_clusters(
 		packet.get("citadel_clusters", []) as Array if (packet.get("citadel_clusters", null) is Array) else [],
 		citadel_group,
 		hydrator,
 		unique_ids_used,
-		solved_citadel
+		solved_citadel,
+		arcade_index
 	)
 	total_tris += int(cit_stats.get("triangles", 0))
 	multimesh_batch_count += int(cit_stats.get("multimesh_batches", 0))
+	var arcade_binding_report: Dictionary = cit_stats.get("arcade_plinth_report", {}) as Dictionary
+	var missing_arcade_plinths: Array = arcade_binding_report.get("missing_plinth_ids", []) as Array
+	var empty_arcade_plinths: Array = arcade_binding_report.get("empty_vault_plinth_ids", []) as Array
+	var unverified_arcade_plinths: Array = arcade_binding_report.get("unverified_plinth_ids", []) as Array
+	var unclosed_chains_init: int = skipped_rejected_plinths + unverified_macro_plinth_ids.size() + missing_arcade_plinths.size() + empty_arcade_plinths.size() + unverified_arcade_plinths.size()
+
+	# 6. Optional unified V5 Pilot buildings included inside an engineered city packet
+	var pilot_buildings_in: Array = packet.get("pilot_buildings", []) as Array if (packet.get("pilot_buildings", null) is Array) else []
+	var pilot_built_count: int = 0
+	if not pilot_buildings_in.is_empty():
+		var pilot_group := Node3D.new()
+		pilot_group.name = "PilotV5Buildings"
+		pilot_group.set_meta("relief_category", "building")
+		root.add_child(pilot_group)
+		var pilot_res: Dictionary = _build_v7_pilot_buildings_in_city(
+			pilot_buildings_in,
+			pilot_group,
+			plinths_group,
+			hydrator,
+			surface_obj,
+			options
+		)
+		pilot_built_count = int(pilot_res.get("placed_count", 0))
+		plinth_count += int(pilot_res.get("plinth_count", 0))
+		skipped_rejected_plinths += int(pilot_res.get("rejected_count", 0))
+		measured_max_plinth_gap_m = maxf(measured_max_plinth_gap_m, float(pilot_res.get("max_gap_m", 0.0)))
+		total_tris += int(pilot_res.get("triangles", 0))
+		total_colliders += int(pilot_res.get("colliders", 0))
+		for rej_p: Variant in (pilot_res.get("rejected_plinths", []) as Array):
+			if rej_p is Dictionary:
+				rejected_plinths.append((rej_p as Dictionary).duplicate(true))
+		for pm_id: Variant in (pilot_res.get("unverified_macro_ids", []) as Array):
+			unverified_macro_plinth_ids.append(str(pm_id))
+
 	var superseded_arr: Array = packet.get("superseded_legacy_terraces", []) as Array if (packet.get("superseded_legacy_terraces", null) is Array) else []
 	var pkt_summary: Dictionary = packet.get("summary", {}) as Dictionary if (packet.get("summary", null) is Dictionary) else {}
 
+	var failing_ids_set: Dictionary = {}
+	for rj: Dictionary in rejected_plinths:
+		failing_ids_set[str(rj.get("placement_id", ""))] = true
+	for mid: String in unverified_macro_plinth_ids:
+		failing_ids_set[mid] = true
+	for m_arc: Variant in missing_arcade_plinths:
+		failing_ids_set[str(m_arc)] = true
+	for e_arc: Variant in empty_arcade_plinths:
+		failing_ids_set[str(e_arc)] = true
+	for u_arc: Variant in unverified_arcade_plinths:
+		failing_ids_set[str(u_arc)] = true
+	failing_ids_set.erase("")
+	var failing_ids_sorted: Array[String] = []
+	for fk_v: Variant in failing_ids_set.keys():
+		failing_ids_sorted.append(str(fk_v))
+	failing_ids_sorted.sort()
+
+	var eff_schema_ver: int = int(packet.get("schema_version", 6))
 	var summary_stats: Dictionary = {
-		"schema_version": 6,
+		"schema_version": eff_schema_ver,
 		"packet_hash": str(packet.get("packet_hash", "")),
 		"composition_digest": str(packet.get("composition_digest", "")),
 		"fallback_v5_used": false,
 		"plinth_count": plinth_count,
-		"plinths_by_kind": {"v6_block_plinth": plinth_count},
-		"skipped_rejected_plinths": 0,
-		"max_plinth_gap_m": 0.0,
+		"plinths_by_kind": plinths_by_kind,
+		"skipped_rejected_plinths": skipped_rejected_plinths,
+		"rejected_plinths": rejected_plinths,
+		"max_plinth_gap_m": measured_max_plinth_gap_m,
+		"unclosed_bearing_chains": unclosed_chains_init,
+		"failing_placement_ids": failing_ids_sorted,
+		"unverified_macro_plinth_ids": unverified_macro_plinth_ids,
+		"shared_wall_merge_count": shared_wall_merges_all.size(),
+		"box_plinth_count": 0,
 		"retaining_wall_count": arcade_run_count,
 		"retaining_buttress_count": arcade_bay_count,
 		"retaining_weep_hole_count": 0,
@@ -578,11 +768,16 @@ static func build_v6_composition_patch(
 		"total_underpass_clearances": all_clearances.size(),
 		"block_count": block_count,
 		"building_count": building_count,
+		"pilot_building_count": pilot_built_count,
 		"hlod_cluster_count": registered_hlod_clusters.size(),
 		"multimesh_batch_count": multimesh_batch_count,
 		"arcade_run_count": arcade_run_count,
 		"arcade_bay_count": arcade_bay_count,
 		"passable_arcade_count": passable_arcade_count,
+		"arcade_voussoir_count": arcade_voussoir_count,
+		"arcade_articulated": arcade_run_count > 0 and arcade_voussoir_count > 0,
+		"bound_arcade_plinth_count": int(arcade_binding_report.get("bound_count", 0)),
+		"missing_arcade_plinth_count": missing_arcade_plinths.size() + empty_arcade_plinths.size() + unverified_arcade_plinths.size(),
 		"waterfront_quay_count": int(wf_stats.get("quay_count", 0)),
 		"waterfront_pier_count": int(wf_stats.get("pier_count", 0)),
 		"waterfront_bridge_count": int(wf_stats.get("bridge_count", 0)),
@@ -603,6 +798,9 @@ static func build_v6_composition_patch(
 	root.set_meta("underpass_clearances", all_clearances)
 	root.set_meta("hollow_apertures", hollow_apertures)
 	root.set_meta("bridge_underpasses", bridge_underpasses)
+	root.set_meta("shared_wall_merges", shared_wall_merges_all)
+	root.set_meta("rejected_plinths", rejected_plinths)
+	root.set_meta("arcade_plinth_report", arcade_binding_report)
 	root.set_meta("stats", summary_stats)
 	return root
 
@@ -1845,189 +2043,181 @@ static func _build_v6_pitched_building_mesh(
 	return amesh
 
 
-static func _build_v6_block_plinth_node(
+static func _build_v7_block_engineered_plinths(
 	block_id: String,
 	buildings: Array,
-	wall_palette: String
+	wall_palette: String,
+	surface: Object,
+	options: Dictionary
 ) -> Dictionary:
 	if buildings.is_empty():
-		return {"node": null, "triangles": 0, "colliders": 0}
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var stone_col: Color = _palette_wall_color(wall_palette).darkened(0.18)
-	var tri_count: int = 0
-	var body := StaticBody3D.new()
-	body.name = "BlockPlinthCollision"
-	body.set_meta("relief_category", "plinth")
-	var col_count: int = 0
+		return {
+			"node": null,
+			"plinth_count": 0,
+			"rejected_count": 0,
+			"rejected_plinths": [],
+			"by_kind": {},
+			"by_placement_id": {},
+			"max_gap_m": 0.0,
+			"unverified_macro_ids": [],
+			"shared_wall_merges": [],
+			"hollow_apertures": [],
+			"triangles": 0,
+			"colliders": 0,
+		}
 
-	for b_raw: Variant in buildings:
-		if not (b_raw is Dictionary):
+	var block_plinths := Node3D.new()
+	block_plinths.name = SeedPlinthBuilder.sanitize_node_name("BlockPlinths_%s" % block_id)
+	block_plinths.set_meta("relief_category", "plinth")
+	block_plinths.set_meta("is_plinth_group", true)
+	block_plinths.set_meta("block_id", block_id)
+	block_plinths.set_meta("wall_palette", wall_palette)
+
+	# 1. Pre-compute rotated footprints across the block to detect adjacent shared-wall terraces
+	var fp_entries: Array = []
+	for bi: int in range(buildings.size()):
+		if not (buildings[bi] is Dictionary):
 			continue
-		var bd: Dictionary = b_raw as Dictionary
-		var ctr2: Vector2 = _parse_v6_xz(bd.get("center_xz", [0.0, 0.0]))
-		var floor_y: float = float(bd.get("floor_y_m", 0.0))
-		var fdepth: float = clampf(float(bd.get("foundation_depth_m", 1.2)), 0.45, 8.0)
-		var cbounds: Vector3 = _parse_v6_bounds3(bd.get("catalog_bounds_m", [9.0, 8.0, 8.0]))
-		var pw: float = clampf(cbounds.x + 0.4, 3.0, 44.0)
-		var pd: float = clampf(cbounds.z + 0.4, 3.0, 44.0)
-		var center_y: float = floor_y - fdepth * 0.5
-		_st_push_box_v6(st, Vector3(ctr2.x, center_y, ctr2.y), Vector3(pw, fdepth, pd), stone_col)
-		tri_count += 12
-		var cs := CollisionShape3D.new()
-		var bs := BoxShape3D.new()
-		bs.size = Vector3(pw, fdepth, pd)
-		cs.shape = bs
-		cs.position = Vector3(ctr2.x, center_y, ctr2.y)
-		body.add_child(cs)
-		col_count += 1
+		var bd: Dictionary = buildings[bi] as Dictionary
+		var pid: String = str(bd.get("placement_id", bd.get("placementId", "%s_b%03d" % [block_id, bi])))
+		var floor_y: float = float(bd.get("floor_y_m", bd.get("floorYM", 0.0)))
+		var fdepth_signed: float = float(bd.get("signed_cut_fill_m", bd.get("foundation_depth_m", 1.0)))
+		var est_base: float = floor_y - maxf(fdepth_signed, 0.25) - PLINTH_EMBED_M
+		fp_entries.append({
+			"placement_id": pid,
+			"floor_y_m": floor_y,
+			"base_y_m": est_base,
+			"corners_v2": SeedPlinthBuilder.compute_rotated_footprint_xz(bd),
+		})
+	var merge_detect: Dictionary = SeedPlinthBuilder.detect_shared_wall_merges(fp_entries, options)
+	var shared_sides_by_pid: Dictionary = merge_detect.get("shared_sides_by_pid", {}) as Dictionary
+	var detected_merges: Array = merge_detect.get("merges", []) as Array
 
-	var amesh: ArrayMesh = st.commit()
-	if amesh.get_surface_count() == 0:
-		body.free()
-		return {"node": null, "triangles": 0, "colliders": 0}
-	amesh.surface_set_material(0, _get_shared_v6_material("v6_plinth_%s" % wall_palette, Color.WHITE, 0.88))
+	var plinth_count: int = 0
+	var rejected_count: int = 0
+	var rejected_plinths: Array[Dictionary] = []
+	var by_kind: Dictionary = {}
+	var by_pid: Dictionary = {}
+	var max_gap_m: float = 0.0
+	var unverified_macro_ids: Array[String] = []
+	var hollow_apertures: Array[Dictionary] = []
+	var total_tris: int = 0
+	var total_cols: int = 0
+	var solved_base_by_pid: Dictionary = {}
 
-	var root := Node3D.new()
-	root.name = SeedPlinthBuilder.sanitize_node_name("BlockPlinth_%s" % block_id)
-	root.set_meta("relief_category", "plinth")
-	root.set_meta("block_id", block_id)
-	var mi := MeshInstance3D.new()
-	mi.name = "BlockPlinthMasonryMesh"
-	mi.mesh = amesh
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	root.add_child(mi)
-	root.add_child(body)
-	return {"node": root, "triangles": tri_count, "colliders": col_count}
+	# 2. Route EVERY building through real SeedPlinthBuilder (zero 12-tri unrotated box shortcut!)
+	for bi: int in range(buildings.size()):
+		if not (buildings[bi] is Dictionary):
+			continue
+		var bd: Dictionary = (buildings[bi] as Dictionary).duplicate(false)
+		var pid: String = str(bd.get("placement_id", bd.get("placementId", "%s_b%03d" % [block_id, bi])))
+		bd["placement_id"] = pid
+		bd["block_id"] = block_id
+		var p_opts: Dictionary = options.duplicate(false)
+		if shared_sides_by_pid.has(pid):
+			p_opts["shared_wall_sides"] = shared_sides_by_pid[pid]
+
+		var res: Dictionary = SeedPlinthBuilder.build_engineered_building_plinth(bd, surface, null, p_opts)
+		by_pid[pid] = res
+		if bool(res.get("rejected", false)) or res.get("node", null) == null:
+			rejected_count += 1
+			rejected_plinths.append({
+				"placement_id": pid,
+				"block_id": block_id,
+				"error_code": str(res.get("error_code", "Rejected")),
+				"reason": str(res.get("reason", "plinth_rejected")),
+				"max_fill_m": float(res.get("max_fill_m", 0.0)),
+				"max_cut_m": float(res.get("max_cut_m", 0.0)),
+			})
+			max_gap_m = maxf(max_gap_m, float(res.get("max_gap_m", 0.0)))
+			continue
+
+		var pnode: Node3D = res["node"] as Node3D
+		block_plinths.add_child(pnode)
+		plinth_count += 1
+		var pkind: String = str(res.get("plinth_kind", "masonry_skirt"))
+		by_kind[pkind] = int(by_kind.get(pkind, 0)) + 1
+		total_tris += int(res.get("triangle_count", 0))
+		total_cols += int(res.get("collider_count", 0))
+		max_gap_m = maxf(max_gap_m, float(res.get("max_gap_m", 0.0)))
+		solved_base_by_pid[pid] = float(res.get("base_y_m", 0.0))
+		if bool(res.get("used_macro_fallback", false)):
+			unverified_macro_ids.append(pid)
+
+		var ha_list: Variant = pnode.get_meta("hollow_apertures", [])
+		if ha_list is Array:
+			for h_v: Variant in (ha_list as Array):
+				if h_v is Dictionary:
+					var hc: Dictionary = (h_v as Dictionary).duplicate(true)
+					hc["placement_id"] = pid
+					hollow_apertures.append(hc)
+
+	# 3. Emit continuous shared-wall terrace masonry across qualifying adjacent pairs
+	var valid_merges: Array = []
+	for m_v: Variant in detected_merges:
+		if not (m_v is Dictionary):
+			continue
+		var md: Dictionary = (m_v as Dictionary).duplicate(true)
+		var pa: String = str(md.get("building_a_id", ""))
+		var pb: String = str(md.get("building_b_id", ""))
+		if not solved_base_by_pid.has(pa) or not solved_base_by_pid.has(pb):
+			continue
+		md["continuous_base_y_m"] = minf(float(solved_base_by_pid[pa]), float(solved_base_by_pid[pb]))
+		valid_merges.append(md)
+
+	if not valid_merges.is_empty():
+		var swm_built: Dictionary = SeedPlinthBuilder.build_shared_wall_terrace_merges(valid_merges, {"block_id": block_id})
+		var swm_node: Node3D = swm_built.get("node", null) as Node3D
+		if swm_node != null:
+			block_plinths.add_child(swm_node)
+			total_tris += int(swm_built.get("triangle_count", 0))
+			total_cols += int(swm_built.get("collider_count", 0))
+
+	if block_plinths.get_child_count() == 0:
+		block_plinths.free()
+		block_plinths = null
+
+	return {
+		"node": block_plinths,
+		"plinth_count": plinth_count,
+		"rejected_count": rejected_count,
+		"rejected_plinths": rejected_plinths,
+		"by_kind": by_kind,
+		"by_placement_id": by_pid,
+		"max_gap_m": max_gap_m,
+		"unverified_macro_ids": unverified_macro_ids,
+		"shared_wall_merges": valid_merges,
+		"hollow_apertures": hollow_apertures,
+		"triangles": total_tris,
+		"colliders": total_cols,
+	}
 
 
 static func _build_v6_arcade_run_node(run_d: Dictionary) -> Dictionary:
-	var run_id: String = str(run_d.get("id", "arcade_run"))
-	var pal: String = str(run_d.get("material_palette", "aldermere_warm_limestone"))
-	var stone_col: Color = _palette_wall_color(pal)
-	var recess_col: Color = stone_col.darkened(0.24)
-	var trim_col: Color = stone_col.lightened(0.06)
-
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var body := StaticBody3D.new()
-	body.name = "ArcadeCollisionBody"
-	body.set_meta("relief_category", "retaining")
-
-	var tri_count: int = 0
-	var col_count: int = 0
-	var bay_count: int = 0
-	var passable_count: int = 0
-	var clearances: Array[Dictionary] = []
-
-	# 1. Emit ONLY non-blocking solid backing segments (0 segments behind PassableArch!)
-	var backing_arr: Array = run_d.get("solid_backing_segments", []) as Array if (run_d.get("solid_backing_segments", null) is Array) else []
-	for seg_raw: Variant in backing_arr:
-		if not (seg_raw is Dictionary):
-			continue
-		var seg: Dictionary = seg_raw as Dictionary
-		var p0: Vector2 = SeedPlinthBuilder.parse_xz_point(seg.get("start_xz_q", [0, 0]), true)
-		var p1: Vector2 = SeedPlinthBuilder.parse_xz_point(seg.get("end_xz_q", [0, 0]), true)
-		var lo_y: float = float(seg.get("lo_y_q", 0)) * METERS_PER_Q
-		var hi_y: float = float(seg.get("hi_y_q", 2000)) * METERS_PER_Q
-		var seg_h: float = maxf(hi_y - lo_y, 0.25)
-		var seg_len: float = p0.distance_to(p1)
-		if seg_len < 0.2:
-			continue
-		var thick: float = clampf(float(seg.get("thickness_m", 1.8)), 0.4, 6.0)
-		var inset: float = float(seg.get("front_inset_m", 0.0))
-		var out_n: Vector2 = _parse_v6_xz(seg.get("outward_normal_xz", [0.0, 1.0])).normalized()
-		if out_n.length_squared() < 1e-4:
-			out_n = Vector2(0.0, 1.0)
-		var mid2: Vector2 = (p0 + p1) * 0.5 - out_n * (inset + thick * 0.5)
-		var mid3 := Vector3(mid2.x, lo_y + seg_h * 0.5, mid2.y)
-		var yaw: float = atan2(p1.y - p0.y, p1.x - p0.x)
-		_st_push_oriented_box_v6(st, mid3, Vector3(seg_len, seg_h, thick), -yaw, recess_col if inset > 0.1 else stone_col)
-		tri_count += 12
-		var cs := CollisionShape3D.new()
-		var bs := BoxShape3D.new()
-		bs.size = Vector3(seg_len, seg_h, thick)
-		cs.shape = bs
-		cs.transform = Transform3D(Basis(Vector3.UP, -yaw), mid3)
-		body.add_child(cs)
-		col_count += 1
-
-	# 2. Emit pilasters, buttresses, stringcourses & record PassableArch clearance volumes
-	var bays_arr: Array = run_d.get("bays", []) as Array if (run_d.get("bays", null) is Array) else []
-	for bay_raw: Variant in bays_arr:
-		if not (bay_raw is Dictionary):
-			continue
-		var bd: Dictionary = bay_raw as Dictionary
-		bay_count += 1
-		var bkind: String = str(bd.get("kind", "")).to_lower()
-		var crown_y: float = float(bd.get("crown_y_q", 4000)) * METERS_PER_Q
-		var top_y: float = float(bd.get("extrados_top_y_q", 6000)) * METERS_PER_Q
-		var p0: Vector2 = SeedPlinthBuilder.parse_xz_point(bd.get("span_start_xz_q", [0, 0]), true)
-		var p1: Vector2 = SeedPlinthBuilder.parse_xz_point(bd.get("span_end_xz_q", [0, 0]), true)
-		var span_l: float = p0.distance_to(p1)
-		if span_l >= 0.5 and top_y > crown_y + 0.15:
-			var sp_h: float = top_y - crown_y
-			var yaw_b: float = atan2(p1.y - p0.y, p1.x - p0.x)
-			var mid_b: Vector2 = (p0 + p1) * 0.5
-			_st_push_oriented_box_v6(st, Vector3(mid_b.x, crown_y + sp_h * 0.5, mid_b.y), Vector3(span_l, sp_h, 0.9), -yaw_b, trim_col)
-			tri_count += 12
-		if bkind == "passable_arch":
-			passable_count += 1
-			var pc_v: Variant = bd.get("passable_clearance", null)
-			if pc_v is Dictionary:
-				var pc: Dictionary = pc_v as Dictionary
-				var entry_p: Vector3 = SeedPlinthBuilder.parse_xyz_point(pc.get("entry_center_xyz_q", [0, 0, 0]), true)
-				clearances.append({
-					"kind": "vaulted_pier_arch_bay",
-					"opening_id": str(pc.get("opening_id", bd.get("id", ""))),
-					"center_xyz": [entry_p.x, entry_p.y, entry_p.z],
-					"floor_y_m": float(pc.get("floor_y_q", 0)) * METERS_PER_Q,
-					"soffit_y_m": float(pc.get("crown_y_q", 9000)) * METERS_PER_Q,
-					"clear_width_m": float(pc.get("clear_width_q", 12000)) * METERS_PER_Q,
-					"depth_m": float(pc.get("clear_through_depth_q", 6000)) * METERS_PER_Q,
-					"outward_normal_xz": bd.get("outward_normal_xz", [0.0, 1.0]),
-					"tangent_xz": bd.get("tangent_xz", [1.0, 0.0]),
-				})
-
-	var pil_arr: Array = run_d.get("pilasters", []) as Array if (run_d.get("pilasters", null) is Array) else []
-	for p_raw: Variant in pil_arr:
-		if not (p_raw is Dictionary):
-			continue
-		var pd: Dictionary = p_raw as Dictionary
-		var c2: Vector2 = SeedPlinthBuilder.parse_xz_point(pd.get("center_xz_q", [0, 0]), true)
-		var base_y: float = float(pd.get("base_y_q", 0)) * METERS_PER_Q
-		var top_y: float = float(pd.get("top_y_q", 4000)) * METERS_PER_Q
-		var pw: float = maxf(float(pd.get("width_q", 2400)) * METERS_PER_Q, 0.6)
-		var proj: float = maxf(float(pd.get("projection_q", 700)) * METERS_PER_Q, 0.35)
-		var ph: float = maxf(top_y - base_y, 0.5)
-		_st_push_box_v6(st, Vector3(c2.x, base_y + ph * 0.5, c2.y), Vector3(pw, ph, proj + 0.6), trim_col)
-		tri_count += 12
-
-	var amesh: ArrayMesh = st.commit()
-	if amesh.get_surface_count() == 0:
-		body.free()
-		return {"node": null, "triangles": 0, "colliders": 0, "bay_count": bay_count, "passable_count": passable_count, "clearances": clearances}
-	amesh.surface_set_material(0, _get_shared_v6_material("v6_arcade_%s" % pal, Color.WHITE, 0.86))
-
-	var root := Node3D.new()
-	root.name = SeedPlinthBuilder.sanitize_node_name("ArcadeRun_%s" % run_id)
-	root.set_meta("relief_category", "retaining")
-	root.set_meta("arcade_run_id", run_id)
-	root.set_meta("bay_count", bay_count)
-	root.set_meta("passable_arch_count", passable_count)
-	var mi := MeshInstance3D.new()
-	mi.name = "VaultedArcadeMesh"
-	mi.mesh = amesh
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	root.add_child(mi)
-	root.add_child(body)
+	# Route ALL arcade retaining runs directly through SeedArcadeBuilder (true 3D voussoirs,
+	# recessed barrel vaults, hollow passable openings, and concrete bay IDs for arcade_plinth binding!).
+	var built: Dictionary = SeedArcadeBuilder.build_arcade_run(run_d)
+	var arc_node: Node3D = built.get("node", null) as Node3D
+	if arc_node == null:
+		return {
+			"node": null,
+			"triangles": 0,
+			"colliders": 0,
+			"bay_count": 0,
+			"passable_count": 0,
+			"voussoir_count": 0,
+			"clearances": [],
+		}
+	var diag: Dictionary = built.get("diagnostics", {}) as Dictionary
+	var popens: Array = built.get("passable_openings", []) as Array if (built.get("passable_openings", null) is Array) else []
 	return {
-		"node": root,
-		"triangles": tri_count,
-		"colliders": col_count,
-		"bay_count": bay_count,
-		"passable_count": passable_count,
-		"clearances": clearances,
+		"node": arc_node,
+		"triangles": int(diag.get("triangle_count", 0)),
+		"colliders": int(diag.get("collider_count", 0)),
+		"bay_count": int(built.get("bay_count", 0)),
+		"passable_count": int(built.get("passable_arch_count", 0)),
+		"voussoir_count": int(diag.get("voussoir_total_count", 0)),
+		"clearances": popens,
 	}
 
 
@@ -2177,17 +2367,92 @@ static func _build_v6_citadel_clusters(
 	parent_group: Node3D,
 	hydrator: Object,
 	unique_ids_used: Dictionary,
-	solved_citadel: Dictionary = {}
+	solved_citadel: Dictionary = {},
+	arcade_index: Dictionary = {}
 ) -> Dictionary:
 	var structure_count: int = 0
 	var solved_structure_count: int = 0
 	var multimesh_batches: int = 0
 	var total_tris: int = 0
 
-	# Prefer authoritative WP-060-O SolvedCitadelCluster (`structures` array with locked L17/L18/L20,
-	# council wings, secondary towers, bastions, gatehouses, colonnades, grand stairs, pitched roofs,
-	# and urban transition belt; arcade_plinth runs are already built in VaultedArcades).
+	# Collect ALL required arcade_plinth entries & structuralSupport DAG metadata so we NEVER
+	# blindly skip an `arcade_plinth` without concrete verified SeedArcadeBuilder vault bays!
+	var structural_support: Dictionary = {}
+	if solved_citadel.get("structuralSupport", null) is Dictionary:
+		structural_support = solved_citadel["structuralSupport"] as Dictionary
+	elif solved_citadel.get("structural_support", null) is Dictionary:
+		structural_support = solved_citadel["structural_support"] as Dictionary
+
+	var bedrock_root_id: String = str(
+		structural_support.get("bedrockRootId", structural_support.get("bedrock_root_id", "natural_bedrock"))
+	)
+	var support_links_raw: Array = []
+	if structural_support.get("supportLinks", null) is Array:
+		support_links_raw = structural_support["supportLinks"] as Array
+	elif structural_support.get("support_links", null) is Array:
+		support_links_raw = structural_support["support_links"] as Array
+	elif solved_citadel.get("supportLinks", null) is Array:
+		support_links_raw = solved_citadel["supportLinks"] as Array
+	elif solved_citadel.get("support_links", null) is Array:
+		support_links_raw = solved_citadel["support_links"] as Array
+
+	var support_structs_raw: Array = []
+	if structural_support.get("structures", null) is Array:
+		support_structs_raw = structural_support["structures"] as Array
+
+	var required_arcade_plinths: Array = []
+	var req_arc_seen: Dictionary = {}
+	var explicit_arc_bindings: Array = []
+	for bk_key: String in ["arcadePlinthBindings", "arcade_plinth_bindings"]:
+		if structural_support.get(bk_key, null) is Array:
+			explicit_arc_bindings = structural_support[bk_key] as Array
+			break
+		elif solved_citadel.get(bk_key, null) is Array:
+			explicit_arc_bindings = solved_citadel[bk_key] as Array
+			break
+	for ab_v: Variant in explicit_arc_bindings:
+		if ab_v is Dictionary:
+			var abd: Dictionary = ab_v as Dictionary
+			var pid_a: String = str(abd.get("plinthId", abd.get("plinth_id", ""))).strip_edges()
+			if not pid_a.is_empty() and not req_arc_seen.has(pid_a):
+				req_arc_seen[pid_a] = true
+				required_arcade_plinths.append(abd.duplicate(true))
+
 	var solved_structs: Array = solved_citadel.get("structures", []) as Array if (solved_citadel.get("structures", null) is Array) else []
+	for st_check_v: Variant in solved_structs:
+		if st_check_v is Dictionary:
+			var scd: Dictionary = st_check_v as Dictionary
+			if str(scd.get("role", "")).strip_edges().to_lower() == "arcade_plinth":
+				var spid: String = str(scd.get("id", "")).strip_edges()
+				if not spid.is_empty() and not req_arc_seen.has(spid):
+					req_arc_seen[spid] = true
+					required_arcade_plinths.append(scd.duplicate(true))
+	for ss_check_v: Variant in support_structs_raw:
+		if ss_check_v is Dictionary:
+			var sscd: Dictionary = ss_check_v as Dictionary
+			if str(sscd.get("role", "")).strip_edges().to_lower() == "arcade_plinth":
+				var sspid: String = str(sscd.get("id", "")).strip_edges()
+				if not sspid.is_empty() and not req_arc_seen.has(sspid):
+					req_arc_seen[sspid] = true
+					required_arcade_plinths.append(sscd.duplicate(true))
+
+	var arcade_binding_report: Dictionary = SeedArcadeBuilder.resolve_arcade_plinth_bindings(
+		required_arcade_plinths,
+		arcade_index
+	)
+	var bound_arcade_plinths: Dictionary = arcade_binding_report.get("bound_plinths", {}) as Dictionary
+
+	parent_group.set_meta("citadel_bedrock_root_id", bedrock_root_id)
+	parent_group.set_meta("citadel_support_links", support_links_raw.duplicate(true))
+	parent_group.set_meta("citadel_structures_meta", (support_structs_raw if not support_structs_raw.is_empty() else solved_structs).duplicate(true))
+	parent_group.set_meta("arcade_plinth_bindings", required_arcade_plinths.duplicate(true))
+	parent_group.set_meta("arcade_plinth_report", arcade_binding_report)
+	parent_group.set_meta("bound_arcade_plinths", bound_arcade_plinths)
+	parent_group.set_meta("missing_arcade_plinth_ids", (arcade_binding_report.get("missing_plinth_ids", []) as Array).duplicate())
+
+	# Prefer authoritative WP-060-O/070-L SolvedCitadelCluster (`structures` array with locked L17/L18/L20,
+	# council wings, secondary towers, bastions, gatehouses, colonnades, grand stairs, pitched roofs,
+	# and urban transition belt). NEVER blindly skip `arcade_plinth`: skip ONLY when bound & verified in SeedArcadeBuilder!
 	if not solved_structs.is_empty():
 		solved_structure_count = solved_structs.size()
 		var stone_pal: String = str(solved_citadel.get("stonePalette", solved_citadel.get("stone_palette", "aldermere_warm_limestone")))
@@ -2197,16 +2462,30 @@ static func _build_v6_citadel_clusters(
 			if not (st_raw is Dictionary):
 				continue
 			var sd: Dictionary = st_raw as Dictionary
-			var role_s: String = str(sd.get("role", "")).to_lower()
+			var sid: String = str(sd.get("id", "cit_struct_%d" % structure_count))
+			var role_s: String = str(sd.get("role", "")).strip_edges().to_lower()
 			if role_s == "arcade_plinth":
+				# Strict WP-070-T gate: skip ONLY when explicitly bound to concrete generated SeedArcadeBuilder vault bays!
+				if bound_arcade_plinths.has(sid):
+					continue
+				# Unbound arcade_plinth is NOT silently accepted: it stays recorded in arcade_plinth_report failures
+				# so audit_city_bearings() fails closed with exact failing plinth ID!
 				continue
 			var eid: String = str(sd.get("assetId", sd.get("asset_id", "citadel_structure")))
 			var pos: Vector3 = SeedPlinthBuilder.parse_xyz_point(sd.get("positionXYZ", sd.get("position_xyz", [0, 136, 0])), false)
 			var sz: Vector3 = _parse_v6_bounds3(sd.get("sizeM", sd.get("size_m", [20, 22, 16])))
 			var rot: float = deg_to_rad(float(sd.get("rotationDeg", sd.get("rotation_deg", 0.0))))
+			var uscale_c: float = 1.0
+			if sd.get("modularAssembly", null) is Dictionary:
+				uscale_c = clampf(float((sd["modularAssembly"] as Dictionary).get("uniformScale", 1.0)), 0.25, 4.0)
+			elif sd.get("scaleXYZ", null) is Array and (sd["scaleXYZ"] as Array).size() >= 3:
+				var sx3: Array = sd["scaleXYZ"] as Array
+				uscale_c = clampf(float(sx3[0]), 0.25, 4.0)
 			if not by_asset.has(eid):
-				by_asset[eid] = {"bounds": sz, "xforms": []}
-			(by_asset[eid]["xforms"] as Array).append(Transform3D(Basis(Vector3.UP, rot), pos))
+				by_asset[eid] = {"bounds": sz, "xforms": [], "ids": [], "base_ys": []}
+			(by_asset[eid]["xforms"] as Array).append(Transform3D(Basis(Vector3.UP, rot).scaled(Vector3.ONE * uscale_c), pos))
+			(by_asset[eid]["ids"] as Array).append(sid)
+			(by_asset[eid]["base_ys"] as Array).append(float(sd.get("baseYM", sd.get("base_y_m", pos.y))))
 			structure_count += 1
 
 		var sorted_ids: Array = by_asset.keys()
@@ -2216,6 +2495,8 @@ static func _build_v6_citadel_clusters(
 			unique_ids_used[eid] = true
 			var entry: Dictionary = by_asset[eid] as Dictionary
 			var xforms: Array = entry["xforms"] as Array
+			var sids: Array = entry["ids"] as Array
+			var base_ys: Array = entry["base_ys"] as Array
 			var asset_rec: Dictionary = _get_or_load_v6_asset_parts(eid, entry["bounds"] as Vector3, spire_pal, stone_pal, hydrator)
 			var parts: Array = asset_rec.get("parts", []) as Array if (asset_rec.get("parts", null) is Array) else []
 			for pi: int in range(parts.size()):
@@ -2228,8 +2509,11 @@ static func _build_v6_citadel_clusters(
 				mm.transform_format = MultiMesh.TRANSFORM_3D
 				mm.mesh = pmesh
 				mm.instance_count = xforms.size()
+				var cit_inst_xforms: Array[Transform3D] = []
 				for ii: int in range(xforms.size()):
-					mm.set_instance_transform(ii, (xforms[ii] as Transform3D) * local_xf)
+					var cxf_i: Transform3D = (xforms[ii] as Transform3D) * local_xf
+					mm.set_instance_transform(ii, cxf_i)
+					cit_inst_xforms.append(cxf_i)
 				var mmi := MultiMeshInstance3D.new()
 				mmi.name = SeedPlinthBuilder.sanitize_node_name("CitadelHLOD_%s_P%d" % [eid, pi])
 				mmi.multimesh = mm
@@ -2239,6 +2523,10 @@ static func _build_v6_citadel_clusters(
 				mmi.set_meta("relief_category", "landmark")
 				mmi.set_meta("skyline_silhouette_protected", true)
 				mmi.set_meta("entry_id", eid)
+				mmi.set_meta("instance_structure_ids", sids)
+				mmi.set_meta("instance_expected_base_ys", base_ys)
+				mmi.set_meta("instance_transforms", cit_inst_xforms)
+				mmi.set_meta("local_xform_origin_y_m", local_xf.origin.y)
 				parent_group.add_child(mmi)
 				multimesh_batches += 1
 				total_tris += _estimate_mesh_triangles(pmesh) * xforms.size()
@@ -2248,6 +2536,7 @@ static func _build_v6_citadel_clusters(
 			"solved_structure_count": solved_structure_count,
 			"multimesh_batches": multimesh_batches,
 			"triangles": total_tris,
+			"arcade_plinth_report": arcade_binding_report,
 		}
 
 	for cit_raw: Variant in clusters_arr:
@@ -2331,6 +2620,7 @@ static func _build_v6_citadel_clusters(
 		"structure_count": structure_count,
 		"multimesh_batches": multimesh_batches,
 		"triangles": total_tris,
+		"arcade_plinth_report": arcade_binding_report,
 	}
 
 
@@ -2430,3 +2720,1609 @@ static func _st_push_oriented_box_v6(
 	_st_push_quad_v6(st, v100, v110, v010, v000, col.darkened(0.06))
 	_st_push_quad_v6(st, v101, v111, v110, v100, col.darkened(0.04))
 	_st_push_quad_v6(st, v000, v010, v011, v001, col.darkened(0.08))
+
+
+# ============================================================================
+# WP-070-T Canonical v0.7 Engineered City Runtime Assembly & Bearing Audit APIs
+# ============================================================================
+
+## Deterministic Bearing Surface Fixture implementing `query_bearing_v7(probes: Array) -> Array`
+## (exact same wire contract as WP-070-S `SeedWorldGenNode.query_bearing_v7`).
+class BearingSurfaceFixture:
+	extends RefCounted
+
+	var base_y: float = 0.0
+	var slope_x: float = 0.0
+	var slope_z: float = 0.0
+	var origin_xz: Vector2 = Vector2.ZERO
+	var hit_source: String = "engineered_column"
+	var layer: String = "bearing"
+	var material: String = "bedrock"
+	var owner_id: int = 1
+	var regions: Array = []          # [{min_x, max_x, min_z, max_z, y_m, slope_x, slope_z, origin_xz, hit_source, layer, material, missing}]
+	var height_fn: Callable = Callable()
+	var probe_fn: Callable = Callable()
+
+	func _init(config: Dictionary = {}) -> void:
+		base_y = float(config.get("base_y", 0.0))
+		slope_x = float(config.get("slope_x", 0.0))
+		slope_z = float(config.get("slope_z", 0.0))
+		var orig_v: Variant = config.get("origin_xz", [0.0, 0.0])
+		if orig_v is Vector2:
+			origin_xz = orig_v as Vector2
+		elif orig_v is Array and (orig_v as Array).size() >= 2:
+			origin_xz = Vector2(float((orig_v as Array)[0]), float((orig_v as Array)[1]))
+		hit_source = str(config.get("hit_source", "engineered_column"))
+		layer = str(config.get("layer", "bearing"))
+		material = str(config.get("material", "bedrock"))
+		owner_id = int(config.get("owner_id", 1))
+		if config.get("regions", null) is Array:
+			regions = (config["regions"] as Array).duplicate(true)
+		if config.get("height_fn", null) is Callable:
+			height_fn = config["height_fn"] as Callable
+		if config.get("probe_fn", null) is Callable:
+			probe_fn = config["probe_fn"] as Callable
+
+	func query_bearing_v7(probes: Array) -> Array:
+		var out: Array = []
+		for p_raw: Variant in probes:
+			var pd: Dictionary = p_raw as Dictionary if (p_raw is Dictionary) else {}
+			if probe_fn.is_valid():
+				out.append(probe_fn.call(pd))
+				continue
+			var px: float = float(pd.get("x", float(pd.get("x_q", 0)) * 0.0005))
+			var pz: float = float(pd.get("z", float(pd.get("z_q", 0)) * 0.0005))
+			var sy: float = float(pd.get("start_y", pd.get("start_y_m", 1000.0)))
+			var max_drop: float = float(pd.get("max_drop_m", 100.0))
+			var eff_y: float = base_y + (px - origin_xz.x) * slope_x + (pz - origin_xz.y) * slope_z
+			var eff_src: String = hit_source
+			var eff_layer: String = layer
+			var eff_mat: String = material
+			var eff_owner: int = owner_id
+			var eff_missing: bool = false
+
+			if height_fn.is_valid():
+				eff_y = float(height_fn.call(px, pz))
+
+			for r_raw: Variant in regions:
+				if not (r_raw is Dictionary):
+					continue
+				var rd: Dictionary = r_raw as Dictionary
+				if (
+					px >= float(rd.get("min_x", -INF))
+					and px <= float(rd.get("max_x", INF))
+					and pz >= float(rd.get("min_z", -INF))
+					and pz <= float(rd.get("max_z", INF))
+				):
+					if bool(rd.get("missing", false)):
+						eff_missing = true
+					else:
+						eff_missing = false
+						var rox: float = float(rd.get("origin_x", 0.5 * (float(rd.get("min_x", 0.0)) + float(rd.get("max_x", 0.0)))))
+						var roz: float = float(rd.get("origin_z", 0.5 * (float(rd.get("min_z", 0.0)) + float(rd.get("max_z", 0.0)))))
+						if rd.has("y_m"):
+							eff_y = float(rd["y_m"]) + (px - rox) * float(rd.get("slope_x", 0.0)) + (pz - roz) * float(rd.get("slope_z", 0.0))
+						if rd.has("hit_source"):
+							eff_src = str(rd["hit_source"])
+						if rd.has("layer"):
+							eff_layer = str(rd["layer"])
+						if rd.has("material"):
+							eff_mat = str(rd["material"])
+						if rd.has("owner_id"):
+							eff_owner = int(rd["owner_id"])
+
+			if eff_missing or eff_y > sy + 0.05 or (sy - eff_y) > max_drop:
+				out.append({
+					"found": false,
+					"ok": false,
+					"y_m": 0.0,
+					"hit_source": eff_src,
+					"layer": eff_layer,
+					"owner_id": eff_owner,
+					"material": eff_mat,
+					"error": "bearing_miss",
+				})
+			else:
+				out.append({
+					"found": true,
+					"ok": true,
+					"y_m": eff_y,
+					"y_q": int(round(eff_y * 2000.0)),
+					"normal": Vector3.UP,
+					"hit_source": eff_src,
+					"layer": eff_layer,
+					"owner_id": eff_owner,
+					"material": eff_mat,
+					"solid_thickness_m": 4.0,
+					"clearance_above_m": maxf(sy - eff_y, 0.0),
+				})
+		return out
+
+
+static func create_surface_fixture(config: Dictionary = {}) -> RefCounted:
+	return BearingSurfaceFixture.new(config)
+
+
+## Helper to read/write live MultiMesh instance transforms consistently on both GPU RenderingServer
+## and `--headless` RenderingServerDummy (where MultiMesh.get_instance_transform returns IDENTITY).
+static func get_v6_multimesh_instance_transform(mmi: MultiMeshInstance3D, idx: int) -> Transform3D:
+	if mmi == null or mmi.multimesh == null or idx < 0 or idx >= mmi.multimesh.instance_count:
+		return Transform3D.IDENTITY
+	var live_xf: Transform3D = mmi.multimesh.get_instance_transform(idx)
+	if not live_xf.is_equal_approx(Transform3D.IDENTITY):
+		return live_xf
+	if mmi.has_meta("instance_transforms"):
+		var raw_arr: Variant = mmi.get_meta("instance_transforms")
+		if raw_arr is Array and idx < (raw_arr as Array).size() and (raw_arr as Array)[idx] is Transform3D:
+			return (raw_arr as Array)[idx] as Transform3D
+	return live_xf
+
+
+static func set_v6_multimesh_instance_transform(mmi: MultiMeshInstance3D, idx: int, xf: Transform3D) -> void:
+	if mmi == null or mmi.multimesh == null or idx < 0 or idx >= mmi.multimesh.instance_count:
+		return
+	mmi.multimesh.set_instance_transform(idx, xf)
+	if mmi.has_meta("instance_transforms"):
+		var raw_arr: Variant = mmi.get_meta("instance_transforms")
+		if raw_arr is Array and idx < (raw_arr as Array).size():
+			(raw_arr as Array)[idx] = xf
+
+
+## Canonical WP-070-T public runtime assembly API.
+## Builds an engineered v0.7 city patch (zero 12-tri box plinths, real rotated stepped plinths,
+## shared-wall terrace merges, articulated SeedArcadeBuilder arcades, verified arcade_plinth
+## bindings, unified V5 Pilot + V6 Block + Citadel Crown support) and runs immediate bearing audit.
+static func build_engineered_city(
+	site_packet: Dictionary,
+	hydrator: Object = null
+) -> Dictionary:
+	if site_packet.is_empty():
+		return {
+			"ok": false,
+			"root": null,
+			"node": null,
+			"error": "empty_site_packet",
+			"stats": {},
+			"bearing_audit": {},
+			"max_plinth_gap_m": 0.0,
+			"skipped_rejected_plinths": 0,
+			"unclosed_bearing_chains": 1,
+			"failing_placement_ids": [],
+		}
+
+	var opts: Dictionary = {}
+	if site_packet.get("options", null) is Dictionary:
+		opts = (site_packet["options"] as Dictionary).duplicate(false)
+	if not opts.has("node_name"):
+		opts["node_name"] = "EngineeredCityV07"
+	var surface: Object = opts.get("surface", site_packet.get("surface", site_packet.get("world_gen", null))) as Object
+	if surface != null:
+		opts["surface"] = surface
+
+	var normalized_packet: Dictionary = site_packet
+	# Auto-normalize raw capital_blocks_v06 + capital_citadel_v06 fixture dictionaries if supplied
+	if (site_packet.has("urbanBlocks") or site_packet.has("citadel_plan") or site_packet.has("blocks_plan")) and not site_packet.has("buildings"):
+		var b_json: Dictionary = site_packet.get("blocks_plan", site_packet) as Dictionary if (site_packet.get("blocks_plan", null) is Dictionary) else site_packet
+		var c_json: Dictionary = site_packet.get("citadel_plan", {}) as Dictionary if (site_packet.get("citadel_plan", null) is Dictionary) else {}
+		normalized_packet = normalize_raw_capital_data_to_site_packet(b_json, c_json, opts)
+		if surface != null:
+			normalized_packet["surface"] = surface
+		if site_packet.has("pilot_buildings"):
+			normalized_packet["pilot_buildings"] = site_packet["pilot_buildings"]
+
+	var is_v6_or_v7: bool = (
+		is_v6_composition_packet(normalized_packet)
+		or normalized_packet.has("blocks")
+		or normalized_packet.has("buildings")
+		or normalized_packet.has("citadel")
+		or normalized_packet.has("pilot_buildings")
+	)
+	var root: Node3D = null
+	if is_v6_or_v7:
+		if not normalized_packet.has("schema_version"):
+			normalized_packet = normalized_packet.duplicate(false)
+			normalized_packet["schema_version"] = 7
+		root = build_v6_composition_patch(normalized_packet, hydrator, opts)
+	else:
+		root = _build_v5_city_patch(normalized_packet, hydrator, opts)
+
+	if root == null:
+		return {
+			"ok": false,
+			"root": null,
+			"node": null,
+			"error": "city_patch_build_failed",
+			"stats": {},
+			"bearing_audit": {},
+			"max_plinth_gap_m": 0.0,
+			"skipped_rejected_plinths": 0,
+			"unclosed_bearing_chains": 1,
+			"failing_placement_ids": [],
+		}
+
+	var raw_site_rev: Variant = normalized_packet.get("site_revision", normalized_packet.get("revision_v7", 0))
+	var site_rev: int = 0
+	if raw_site_rev is Dictionary:
+		var rsd: Dictionary = raw_site_rev as Dictionary
+		site_rev = int(rsd.get("combined_revision", rsd.get("terrain_revision", rsd.get("terrain_edit_revision", 0))))
+	elif raw_site_rev is int or raw_site_rev is float:
+		site_rev = int(raw_site_rev)
+	if surface != null and is_instance_valid(surface) and surface.has_method("get_site_revision_v7"):
+		var srev_v: Variant = surface.call("get_site_revision_v7")
+		if srev_v is Dictionary:
+			var srev_d: Dictionary = srev_v as Dictionary
+			site_rev = int(srev_d.get("combined_revision", srev_d.get("terrain_revision", srev_d.get("terrain_edit_revision", site_rev))))
+		elif srev_v is int or srev_v is float:
+			site_rev = int(srev_v)
+	root.set_meta("site_revision_v7", site_rev)
+	root.set_meta("engineered_city_v07", true)
+
+	var audit: Dictionary = audit_city_bearings(root, surface)
+	var st: Dictionary = (root.get_meta("stats", {}) as Dictionary).duplicate(true)
+	st["max_plinth_gap_m"] = float(audit.get("max_plinth_gap_m", st.get("max_plinth_gap_m", 0.0)))
+	st["skipped_rejected_plinths"] = int(audit.get("skipped_rejected_plinths", st.get("skipped_rejected_plinths", 0)))
+	st["unclosed_bearing_chains"] = int(audit.get("unclosed_bearing_chains", 0))
+	st["failing_placement_ids"] = audit.get("failing_placement_ids", [])
+	st["box_plinth_count"] = int(audit.get("box_plinth_count", 0))
+	st["unsegmented_tall_plinth_count"] = int(audit.get("unsegmented_tall_plinth_count", 0))
+	st["unverified_macro_only_count"] = int(audit.get("unverified_macro_only_count", 0))
+	st["missing_arcade_plinth_count"] = int(audit.get("missing_arcade_plinth_count", 0))
+	st["bearing_audit_ok"] = bool(audit.get("ok", false))
+	st["gap_status"] = str(audit.get("gap_status", "unknown"))
+	root.set_meta("stats", st)
+	root.set_meta("bearing_audit", audit)
+
+	return {
+		"ok": bool(audit.get("ok", false)),
+		"root": root,
+		"node": root,
+		"schema_version": int(st.get("schema_version", 7)),
+		"site_revision": site_rev,
+		"stats": st,
+		"bearing_audit": audit,
+		"arcade_plinth_report": root.get_meta("arcade_plinth_report", {}),
+		"shared_wall_merges": root.get_meta("shared_wall_merges", []),
+		"rejected_plinths": root.get_meta("rejected_plinths", []),
+		"failing_placement_ids": audit.get("failing_placement_ids", []),
+		"max_plinth_gap_m": float(audit.get("max_plinth_gap_m", 0.0)),
+		"skipped_rejected_plinths": int(audit.get("skipped_rejected_plinths", 0)),
+		"unclosed_bearing_chains": int(audit.get("unclosed_bearing_chains", 0)),
+		"box_plinth_count": int(audit.get("box_plinth_count", 0)),
+	}
+
+
+## Helper for building V5 Pilot buildings directly inside an engineered city assembly.
+static func _build_v7_pilot_buildings_in_city(
+	pilot_buildings: Array,
+	pilot_group: Node3D,
+	plinths_group: Node3D,
+	hydrator: Object,
+	surface: Object,
+	options: Dictionary
+) -> Dictionary:
+	var placed: int = 0
+	var plinth_cnt: int = 0
+	var rej_cnt: int = 0
+	var rej_list: Array[Dictionary] = []
+	var mac_ids: Array[String] = []
+	var max_gap_m: float = 0.0
+	var total_tris: int = 0
+	var total_cols: int = 0
+
+	for idx: int in range(pilot_buildings.size()):
+		if not (pilot_buildings[idx] is Dictionary):
+			continue
+		var pb: Dictionary = (pilot_buildings[idx] as Dictionary).duplicate(false)
+		var pid: String = str(pb.get("placement_id", pb.get("placementId", "pilot_%02d" % idx)))
+		var eid: String = str(pb.get("entry_id", pb.get("entryId", "pilot_house")))
+		var ctr2: Vector2 = _parse_v6_xz(pb.get("center_xz", pb.get("centerXZ", [0.0, 0.0])))
+		var floor_y: float = float(pb.get("floor_y_m", pb.get("floorElevationYM", 38.5)))
+		var yaw_deg: float = float(pb.get("yaw_deg", pb.get("rotationDeg", 0.0)))
+		var uscale: float = clampf(float(pb.get("uniform_scale", 1.0)), 0.5, 2.0)
+		var cbounds: Vector3 = _parse_v6_bounds3(pb.get("catalog_bounds_m", pb.get("footprintSizeM", [10.0, 8.0, 9.0])))
+		pb["placement_id"] = pid
+		pb["center_xz"] = [ctr2.x, ctr2.y]
+		pb["floor_y_m"] = floor_y
+		pb["yaw_deg"] = yaw_deg
+		pb["uniform_scale"] = uscale
+		pb["catalog_bounds_m"] = [cbounds.x, cbounds.y, cbounds.z]
+
+		var pres: Dictionary = SeedPlinthBuilder.build_engineered_building_plinth(pb, surface, null, options)
+		if bool(pres.get("rejected", false)) or pres.get("node", null) == null:
+			rej_cnt += 1
+			rej_list.append({
+				"placement_id": pid,
+				"block_id": "pilot_v5",
+				"error_code": str(pres.get("error_code", "Rejected")),
+				"reason": str(pres.get("reason", "pilot_plinth_rejected")),
+			})
+		else:
+			var pnode: Node3D = pres["node"] as Node3D
+			plinths_group.add_child(pnode)
+			plinth_cnt += 1
+			total_tris += int(pres.get("triangle_count", 0))
+			total_cols += int(pres.get("collider_count", 0))
+			max_gap_m = maxf(max_gap_m, float(pres.get("max_gap_m", 0.0)))
+			if bool(pres.get("used_macro_fallback", false)):
+				mac_ids.append(pid)
+
+		var bnode := Node3D.new()
+		bnode.name = SeedPlinthBuilder.sanitize_node_name("PilotV5_%s" % pid)
+		bnode.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(yaw_deg)).scaled(Vector3.ONE * uscale), Vector3(ctr2.x, floor_y, ctr2.y))
+		var bmesh: ArrayMesh = _build_v6_pitched_building_mesh(cbounds, "terracotta_warm_sea", "aldermere_warm_limestone")
+		var mi := MeshInstance3D.new()
+		mi.name = "PilotMesh"
+		mi.mesh = bmesh
+		bnode.add_child(mi)
+		bnode.set_meta("relief_category", "building")
+		bnode.set_meta("relief_v5_pilot", true)
+		bnode.set_meta("placement_id", pid)
+		bnode.set_meta("building_id", pid)
+		bnode.set_meta("entry_id", eid)
+		bnode.set_meta("floor_y_m", floor_y)
+		bnode.set_meta("yaw_deg", yaw_deg)
+		bnode.set_meta("uniform_scale", uscale)
+		bnode.set_meta("footprint_xz", pres.get("footprint_xz", []))
+		bnode.set_meta("bearing_source", str(pres.get("bearing_source", "masonry_plinth")))
+		bnode.set_meta("used_macro_fallback", bool(pres.get("used_macro_fallback", false)))
+		bnode.set_meta("bearing_verified", bool(pres.get("bearing_verified", false)))
+		bnode.set_meta("support_state", str(pres.get("support_state", "unverified_support")))
+		bnode.set_meta("support_gap_m", float(pres.get("max_gap_m", 0.0)))
+		pilot_group.add_child(bnode)
+		placed += 1
+		total_tris += _estimate_mesh_triangles(bmesh)
+
+	return {
+		"placed_count": placed,
+		"plinth_count": plinth_cnt,
+		"rejected_count": rej_cnt,
+		"rejected_plinths": rej_list,
+		"unverified_macro_ids": mac_ids,
+		"max_gap_m": max_gap_m,
+		"triangles": total_tris,
+		"colliders": total_cols,
+	}
+
+
+## Canonical WP-070-T unified bearing audit for V5 Pilot buildings, V6 Urban Block buildings,
+## Plinths, Vaulted Arcades, and Citadel Crown support chains.
+## Strictly measures REAL air gaps from live transforms/meshes/surfaces (NEVER fake 0.0!),
+## rejects macro_fallback, detects unsegmented > 3m plinths, detects missing arcade_plinths,
+## and reports exact failing placement IDs.
+static func audit_city_bearings(
+	root: Node,
+	surface: Object = null
+) -> Dictionary:
+	if root == null or not is_instance_valid(root):
+		return {
+			"ok": false,
+			"max_plinth_gap_m": 0.0,
+			"max_building_gap_m": 0.0,
+			"max_citadel_socket_gap_m": 0.0,
+			"gap_status": "invalid_root",
+			"skipped_rejected_plinths": 0,
+			"unclosed_bearing_chains": 1,
+			"total_audited_structures": 0,
+			"failing_placement_ids": [],
+			"failures": [{"placement_id": "root", "category": "root", "code": "invalid_root", "measured_gap_m": 0.0, "detail": "root node is null"}],
+		}
+
+	var gap_limit_m: float = SeedPlinthBuilder.PLINTH_MAX_GAP_M
+	var has_surface: bool = surface != null and is_instance_valid(surface)
+
+	# 1. Discover all scene nodes in a single deterministic traversal
+	var plinth_nodes: Array[Node3D] = []
+	var v5_pilot_nodes: Array[Node3D] = []
+	var v6_block_nodes: Array[Node3D] = []
+	var citadel_groups: Array[Node3D] = []
+	var rejected_plinths_meta: Array[Dictionary] = []
+	var shared_wall_merge_count: int = 0
+
+	var seen_ids: Dictionary = {}
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back() as Node
+		if cur == null or not is_instance_valid(cur):
+			continue
+		var iid: int = cur.get_instance_id()
+		if seen_ids.has(iid):
+			continue
+		seen_ids[iid] = true
+
+		if cur.has_meta("rejected_plinths") and cur.get_meta("rejected_plinths") is Array:
+			for rj_v: Variant in (cur.get_meta("rejected_plinths") as Array):
+				if rj_v is Dictionary:
+					rejected_plinths_meta.append((rj_v as Dictionary).duplicate(true))
+		if cur.has_meta("shared_wall_merges") and cur.get_meta("shared_wall_merges") is Array:
+			shared_wall_merge_count = maxi(shared_wall_merge_count, (cur.get_meta("shared_wall_merges") as Array).size())
+
+		if cur is Node3D:
+			var n3: Node3D = cur as Node3D
+			var nname: String = str(n3.name)
+			var rcat: String = str(n3.get_meta("relief_category", "")).to_lower()
+			var is_group_container: bool = (
+				nname == "Plinths"
+				or nname == "PilotV5Plinths"
+				or nname == "WaterfrontConnectors"
+				or nname.begins_with("MountainCityPatch")
+				or nname.begins_with("EngineeredCity")
+				or bool(n3.get_meta("engineered_city_v07", false))
+				or bool(n3.get_meta("is_plinth_group", false))
+				or bool(n3.get_meta("is_shared_wall_terrace", false))
+			)
+			if not is_group_container and (
+				nname.begins_with("Plinth_")
+				or nname.begins_with("BlockPlinth_")
+				or (rcat == "plinth" and (n3.has_meta("plinth_kind") or n3.has_meta("placement_id")))
+			):
+				plinth_nodes.append(n3)
+				continue
+
+			if bool(n3.get_meta("relief_v5_pilot", false)) or nname.begins_with("PilotV5_"):
+				v5_pilot_nodes.append(n3)
+				continue
+
+			if nname.begins_with("Block_") and (n3.has_meta("building_records") or n3.has_meta("block_id")):
+				v6_block_nodes.append(n3)
+
+			if nname == "CitadelCrown" or n3.has_meta("citadel_support_links") or n3.has_meta("arcade_plinth_bindings"):
+				citadel_groups.append(n3)
+
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+
+	# 2. Index concrete generated SeedArcadeBuilder runs across the entire root
+	var arcade_index: Dictionary = SeedArcadeBuilder.build_arcade_run_index(root)
+
+	# 3. Audit every Plinth node & index plinth bearing decks by placement_id and spatial footprint
+	var failures: Array[Dictionary] = []
+	var failing_set: Dictionary = {}
+	var floating_set: Dictionary = {}
+	var missing_arc_set: Dictionary = {}
+	var unseg_set: Dictionary = {}
+	var macro_set: Dictionary = {}
+	var box_set: Dictionary = {}
+	var rejected_set: Dictionary = {}
+	var observed_sources_set: Dictionary = {}
+	var structure_audits: Dictionary = {}
+
+	var max_plinth_gap_m: float = 0.0
+	var max_building_gap_m: float = 0.0
+	var max_citadel_socket_gap_m: float = 0.0
+	var unclosed_chains: int = 0
+
+	var plinth_verified_count: int = 0
+	var plinth_by_pid: Dictionary = {}
+	var plinth_decks: Array[Dictionary] = []
+
+	for rj: Dictionary in rejected_plinths_meta:
+		var rpid: String = str(rj.get("placement_id", "rejected_unknown"))
+		if not rejected_set.has(rpid):
+			rejected_set[rpid] = true
+			failing_set[rpid] = true
+			unclosed_chains += 1
+			failures.append({
+				"placement_id": rpid,
+				"category": "plinth_rejected",
+				"code": str(rj.get("error_code", "Rejected")),
+				"measured_gap_m": float(rj.get("max_gap_m", 0.0)),
+				"bearing_source": "rejected",
+				"detail": str(rj.get("reason", "plinth rejected without silent clamping")),
+			})
+
+	for pnode: Node3D in plinth_nodes:
+		var pa: Dictionary = SeedPlinthBuilder.audit_plinth_node(pnode, surface, {"max_gap_m": gap_limit_m})
+		var pid: String = str(pa["placement_id"])
+		var pgap: float = float(pa.get("max_gap_m", 0.0))
+		max_plinth_gap_m = maxf(max_plinth_gap_m, pgap)
+		for bs_v: Variant in (pa.get("observed_bearing_sources", []) as Array):
+			var bs: String = str(bs_v)
+			if not bs.is_empty():
+				observed_sources_set[bs] = true
+
+		var p_ok: bool = bool(pa.get("ok", false))
+		if p_ok:
+			plinth_verified_count += 1
+		else:
+			failing_set[pid] = true
+			if bool(pa.get("is_box_shortcut", false)):
+				box_set[pid] = true
+			if bool(pa.get("is_unsegmented_tall", false)):
+				unseg_set[pid] = true
+			if bool(pa.get("used_macro_only", false)):
+				macro_set[pid] = true
+				unclosed_chains += 1
+			if pgap > gap_limit_m:
+				floating_set[pid] = true
+				unclosed_chains += 1
+			for pf_v: Variant in (pa.get("failures", []) as Array):
+				if pf_v is Dictionary:
+					var pfd: Dictionary = pf_v as Dictionary
+					var fcode: String = str(pfd.get("code", "plinth_audit_failed"))
+					if fcode == "unsupported_plinth_footing" or fcode == "missing_plinth_collision":
+						unclosed_chains += 1
+					failures.append({
+						"placement_id": pid,
+						"category": "plinth",
+						"code": fcode,
+						"measured_gap_m": pgap,
+						"bearing_source": ",".join(pa.get("observed_bearing_sources", [])),
+						"detail": str(pfd.get("detail", "")),
+					})
+
+		var deck_y: float = float(pnode.get_meta("floor_y_m", 0.0)) + pnode.position.y
+		var fp_v2: Array[Vector2] = []
+		var raw_fp: Variant = pnode.get_meta("footprint_xz", [])
+		if raw_fp is Array:
+			for pt_v: Variant in (raw_fp as Array):
+				fp_v2.append(SeedPlinthBuilder.parse_xz_point(pt_v, false) + Vector2(pnode.position.x, pnode.position.z))
+		var deck_rec: Dictionary = {
+			"placement_id": pid,
+			"node": pnode,
+			"deck_y_m": deck_y,
+			"footprint_v2": fp_v2,
+			"audit_ok": p_ok,
+			"used_macro_only": bool(pa.get("used_macro_only", false)),
+			"plinth_gap_m": pgap,
+		}
+		plinth_by_pid[pid] = deck_rec
+		plinth_decks.append(deck_rec)
+		structure_audits["plinth:" + pid] = pa
+
+	# 4. Audit EVERY V5 Pilot Building via live world bottom Y against concrete plinth deck + bearing surface
+	var v5_audited: int = 0
+	var v5_verified: int = 0
+	for bnode: Node3D in v5_pilot_nodes:
+		v5_audited += 1
+		var pid: String = str(bnode.get_meta("placement_id", bnode.name))
+		var live_xf: Transform3D = bnode.global_transform if bnode.is_inside_tree() else bnode.transform
+		var local_aabb: AABB = _compute_local_mesh_aabb_v7(bnode)
+		var actual_bottom_y: float = live_xf.origin.y + (local_aabb.position.y * live_xf.basis.y.length() if local_aabb.size.y > 0.02 else 0.0)
+		var sample_xz: Array[Vector2] = _building_sample_points_from_node(bnode, live_xf, local_aabb)
+
+		var b_res: Dictionary = _audit_single_building_bearing(
+			pid,
+			"v5_pilot",
+			actual_bottom_y,
+			sample_xz,
+			plinth_by_pid,
+			plinth_decks,
+			surface,
+			bnode,
+			gap_limit_m
+		)
+		var bgap: float = float(b_res.get("measured_gap_m", 0.0))
+		max_building_gap_m = maxf(max_building_gap_m, bgap)
+		max_plinth_gap_m = maxf(max_plinth_gap_m, bgap)
+		var bsrc: String = str(b_res.get("bearing_source", ""))
+		if not bsrc.is_empty():
+			observed_sources_set[bsrc] = true
+		structure_audits[pid] = b_res
+
+		if bool(b_res.get("ok", false)):
+			v5_verified += 1
+		else:
+			failing_set[pid] = true
+			unclosed_chains += 1
+			if bool(b_res.get("is_floating", false)):
+				floating_set[pid] = true
+			if bool(b_res.get("is_macro_only", false)):
+				macro_set[pid] = true
+			failures.append({
+				"placement_id": pid,
+				"category": "v5_pilot",
+				"code": str(b_res.get("code", "unsupported_bearing")),
+				"measured_gap_m": bgap,
+				"bearing_source": bsrc,
+				"detail": str(b_res.get("detail", "")),
+			})
+
+	# 5. Audit EVERY V6 Urban Block Building via LIVE MultiMesh transforms + building_records
+	var v6_audited: int = 0
+	var v6_verified: int = 0
+	for blk_node: Node3D in v6_block_nodes:
+		# Build live MultiMesh bottom-Y map by placement_id (catches live lifted MultiMesh instances!)
+		var live_mm_by_pid: Dictionary = {}
+		var blk_xf: Transform3D = blk_node.global_transform if blk_node.is_inside_tree() else blk_node.transform
+		for ch: Node in blk_node.get_children():
+			if not (ch is MultiMeshInstance3D):
+				continue
+			var mmi: MultiMeshInstance3D = ch as MultiMeshInstance3D
+			if mmi.multimesh == null:
+				continue
+			var pids_m: Variant = mmi.get_meta("instance_placement_ids", [])
+			if not (pids_m is Array):
+				continue
+			var pids_arr: Array = pids_m as Array
+			var mmi_xf: Transform3D = mmi.global_transform if mmi.is_inside_tree() else (blk_xf * mmi.transform)
+			var loc_orig_y: float = float(mmi.get_meta("local_xform_origin_y_m", 0.0))
+			var cnt: int = mini(pids_arr.size(), mmi.multimesh.instance_count)
+			for ii: int in range(cnt):
+				var pid_i: String = str(pids_arr[ii])
+				if live_mm_by_pid.has(pid_i):
+					continue
+				var inst_xf: Transform3D = mmi_xf * get_v6_multimesh_instance_transform(mmi, ii)
+				var base_y_live: float = inst_xf.origin.y - loc_orig_y * inst_xf.basis.y.length()
+				live_mm_by_pid[pid_i] = {
+					"base_y": base_y_live,
+					"pos_xz": Vector2(inst_xf.origin.x, inst_xf.origin.z),
+				}
+
+		var brecs: Array = blk_node.get_meta("building_records", []) as Array if (blk_node.get_meta("building_records", null) is Array) else []
+		for br_v: Variant in brecs:
+			if not (br_v is Dictionary):
+				continue
+			var br: Dictionary = br_v as Dictionary
+			var pid: String = str(br.get("placement_id", ""))
+			if pid.is_empty():
+				continue
+			v6_audited += 1
+			if bool(br.get("plinth_rejected", false)):
+				failing_set[pid] = true
+				rejected_set[pid] = true
+				continue
+
+			var live_info: Dictionary = live_mm_by_pid.get(pid, {}) as Dictionary
+			var actual_bottom_y: float = float(live_info.get("base_y", float(br.get("floor_y_m", 0.0))))
+			var sample_xz: Array[Vector2] = []
+			var fp_raw: Variant = br.get("footprint_xz", [])
+			if fp_raw is Array and (fp_raw as Array).size() >= 3:
+				var ctr_s := Vector2.ZERO
+				for pt_v: Variant in (fp_raw as Array):
+					var p2: Vector2 = SeedPlinthBuilder.parse_xz_point(pt_v, false)
+					sample_xz.append(p2)
+					ctr_s += p2
+				sample_xz.append(ctr_s / float((fp_raw as Array).size()))
+			else:
+				sample_xz.append(_parse_v6_xz(br.get("center_xz", [0.0, 0.0])))
+
+			var b_res: Dictionary = _audit_single_building_bearing(
+				pid,
+				"v6_block",
+				actual_bottom_y,
+				sample_xz,
+				plinth_by_pid,
+				plinth_decks,
+				surface,
+				null,
+				gap_limit_m,
+				br
+			)
+			var bgap: float = float(b_res.get("measured_gap_m", 0.0))
+			max_building_gap_m = maxf(max_building_gap_m, bgap)
+			max_plinth_gap_m = maxf(max_plinth_gap_m, bgap)
+			var bsrc: String = str(b_res.get("bearing_source", ""))
+			if not bsrc.is_empty():
+				observed_sources_set[bsrc] = true
+			structure_audits[pid] = b_res
+
+			if bool(b_res.get("ok", false)):
+				v6_verified += 1
+			else:
+				failing_set[pid] = true
+				unclosed_chains += 1
+				if bool(b_res.get("is_floating", false)):
+					floating_set[pid] = true
+				if bool(b_res.get("is_macro_only", false)):
+					macro_set[pid] = true
+				failures.append({
+					"placement_id": pid,
+					"category": "v6_block",
+					"code": str(b_res.get("code", "unsupported_bearing")),
+					"measured_gap_m": bgap,
+					"bearing_source": bsrc,
+					"detail": str(b_res.get("detail", "")),
+				})
+
+	# 6. Audit Citadel Crown support DAG, arcade_plinth concrete bindings, and live spire/hall transforms
+	var cit_audited: int = 0
+	var cit_verified: int = 0
+	var cit_link_count: int = 0
+	var bound_arc_count: int = 0
+	for cg: Node3D in citadel_groups:
+		var cit_res: Dictionary = _audit_citadel_support_group(cg, arcade_index, surface, gap_limit_m)
+		cit_audited += int(cit_res.get("structure_count", 0))
+		cit_verified += int(cit_res.get("verified_count", 0))
+		cit_link_count += int(cit_res.get("link_count", 0))
+		bound_arc_count += int(cit_res.get("bound_arcade_plinth_count", 0))
+		var cgap: float = float(cit_res.get("max_socket_gap_m", 0.0))
+		max_citadel_socket_gap_m = maxf(max_citadel_socket_gap_m, cgap)
+		max_plinth_gap_m = maxf(max_plinth_gap_m, cgap)
+		unclosed_chains += int(cit_res.get("unclosed_chains", 0))
+		for cbs_v: Variant in (cit_res.get("observed_bearing_sources", []) as Array):
+			var cbs: String = str(cbs_v)
+			if not cbs.is_empty():
+				observed_sources_set[cbs] = true
+		for ma_v: Variant in (cit_res.get("missing_arcade_plinth_ids", []) as Array):
+			var mas: String = str(ma_v)
+			missing_arc_set[mas] = true
+			failing_set[mas] = true
+		for cf_v: Variant in (cit_res.get("failures", []) as Array):
+			if cf_v is Dictionary:
+				var cfd: Dictionary = cf_v as Dictionary
+				var cfid: String = str(cfd.get("placement_id", "citadel"))
+				failing_set[cfid] = true
+				var ccode: String = str(cfd.get("code", ""))
+				if ccode.contains("floating") or ccode.contains("gap"):
+					floating_set[cfid] = true
+				if ccode.contains("macro"):
+					macro_set[cfid] = true
+				failures.append(cfd)
+
+	# 7. Finalize deterministic sorted outputs & honest verdict
+	var failing_ids: Array[String] = _sorted_dict_keys(failing_set)
+	var floating_ids: Array[String] = _sorted_dict_keys(floating_set)
+	var missing_arc_ids: Array[String] = _sorted_dict_keys(missing_arc_set)
+	var unseg_ids: Array[String] = _sorted_dict_keys(unseg_set)
+	var macro_ids: Array[String] = _sorted_dict_keys(macro_set)
+	var box_ids: Array[String] = _sorted_dict_keys(box_set)
+	var rejected_ids: Array[String] = _sorted_dict_keys(rejected_set)
+	var observed_sources: Array[String] = _sorted_dict_keys(observed_sources_set)
+
+	var total_audited: int = v5_audited + v6_audited + cit_audited
+	var all_sources_auth: bool = macro_ids.is_empty() and (not observed_sources.has("macro_fallback"))
+	var gap_status: String = "verified"
+	if total_audited == 0 and plinth_nodes.is_empty():
+		gap_status = "no_structures"
+	elif not macro_ids.is_empty():
+		gap_status = "unverified_macro_only"
+	elif not floating_ids.is_empty() or max_plinth_gap_m > gap_limit_m:
+		gap_status = "floating_gap_detected"
+	elif unclosed_chains > 0 or not failing_ids.is_empty():
+		gap_status = "unclosed_chain"
+
+	var all_ok: bool = (
+		failures.is_empty()
+		and failing_ids.is_empty()
+		and unclosed_chains == 0
+		and missing_arc_ids.is_empty()
+		and unseg_ids.is_empty()
+		and macro_ids.is_empty()
+		and box_ids.is_empty()
+		and rejected_ids.is_empty()
+		and max_plinth_gap_m <= gap_limit_m
+		and (total_audited > 0 or not plinth_nodes.is_empty())
+	)
+
+	return {
+		"ok": all_ok,
+		"max_plinth_gap_m": max_plinth_gap_m,
+		"max_building_gap_m": max_building_gap_m,
+		"max_citadel_socket_gap_m": max_citadel_socket_gap_m,
+		"gap_status": gap_status,
+		"skipped_rejected_plinths": rejected_ids.size(),
+		"unclosed_bearing_chains": unclosed_chains,
+		"total_audited_structures": total_audited,
+		"v5_pilot_audited": v5_audited,
+		"v5_pilot_verified": v5_verified,
+		"v6_block_audited": v6_audited,
+		"v6_block_verified": v6_verified,
+		"citadel_audited": cit_audited,
+		"citadel_verified": cit_verified,
+		"citadel_link_count": cit_link_count,
+		"plinth_audited": plinth_nodes.size(),
+		"plinth_verified": plinth_verified_count,
+		"shared_wall_merge_count": shared_wall_merge_count,
+		"bound_arcade_plinth_count": bound_arc_count,
+		"missing_arcade_plinth_count": missing_arc_ids.size(),
+		"box_plinth_count": box_ids.size(),
+		"unsegmented_tall_plinth_count": unseg_ids.size(),
+		"unverified_macro_only_count": macro_ids.size(),
+		"observed_bearing_sources": observed_sources,
+		"all_sources_authoritative": all_sources_auth,
+		"has_surface": has_surface,
+		"failing_placement_ids": failing_ids,
+		"floating_placement_ids": floating_ids,
+		"missing_arcade_plinth_ids": missing_arc_ids,
+		"unsegmented_tall_plinth_ids": unseg_ids,
+		"unverified_macro_only_ids": macro_ids,
+		"box_plinth_ids": box_ids,
+		"rejected_placement_ids": rejected_ids,
+		"failures": failures,
+		"structure_audits": structure_audits,
+	}
+
+
+static func _audit_single_building_bearing(
+	pid: String,
+	category: String,
+	actual_bottom_y: float,
+	sample_xz: Array[Vector2],
+	plinth_by_pid: Dictionary,
+	plinth_decks: Array[Dictionary],
+	surface: Object,
+	bnode: Node3D,
+	gap_limit_m: float,
+	record_meta: Dictionary = {}
+) -> Dictionary:
+	var meta_macro: bool = bool(record_meta.get("used_macro_fallback", false))
+	var meta_src: String = SeedPlinthBuilder.normalize_bearing_source(record_meta.get("bearing_source", ""))
+	if bnode != null:
+		if bool(bnode.get_meta("used_macro_fallback", false)):
+			meta_macro = true
+		var ns: String = SeedPlinthBuilder.normalize_bearing_source(bnode.get_meta("bearing_source", ""))
+		if not ns.is_empty():
+			meta_src = ns
+	if meta_src == "macro_fallback":
+		meta_macro = true
+
+	# 1. Check matching concrete Plinth deck supporting this building
+	var matched_deck: Dictionary = {}
+	if plinth_by_pid.has(pid):
+		matched_deck = plinth_by_pid[pid] as Dictionary
+	elif not sample_xz.is_empty():
+		var ctr_pt: Vector2 = sample_xz[sample_xz.size() - 1]
+		for dk: Dictionary in plinth_decks:
+			var dpoly: Array[Vector2] = dk["footprint_v2"] as Array[Vector2]
+			if dpoly.size() >= 3 and _point_in_polygon_2d_eps(ctr_pt, dpoly, 0.35):
+				matched_deck = dk
+				break
+
+	if not matched_deck.is_empty():
+		var deck_y: float = float(matched_deck["deck_y_m"])
+		var seat_gap: float = maxf(0.0, actual_bottom_y - deck_y)
+		var plinth_gap: float = float(matched_deck.get("plinth_gap_m", 0.0))
+		var total_gap: float = maxf(seat_gap, plinth_gap)
+		var deck_macro: bool = bool(matched_deck.get("used_macro_only", false)) or meta_macro
+		if deck_macro:
+			return {
+				"ok": false,
+				"placement_id": pid,
+				"category": category,
+				"code": "unverified_macro_only_bearing",
+				"is_floating": seat_gap > gap_limit_m,
+				"is_macro_only": true,
+				"measured_gap_m": total_gap,
+				"bearing_source": "macro_fallback",
+				"detail": "%s '%s' bearing relies on forbidden macro_fallback source" % [category, pid],
+			}
+		if seat_gap > gap_limit_m:
+			return {
+				"ok": false,
+				"placement_id": pid,
+				"category": category,
+				"code": "floating_building_above_plinth",
+				"is_floating": true,
+				"is_macro_only": false,
+				"measured_gap_m": seat_gap,
+				"bearing_source": "masonry_plinth",
+				"detail": "%s '%s' bottom %.3fm floats %.3fm above plinth deck %.3fm (limit %.3fm)" % [category, pid, actual_bottom_y, seat_gap, deck_y, gap_limit_m],
+			}
+		if not bool(matched_deck.get("audit_ok", false)):
+			return {
+				"ok": false,
+				"placement_id": pid,
+				"category": category,
+				"code": "unclosed_plinth_bearing_chain",
+				"is_floating": plinth_gap > gap_limit_m,
+				"is_macro_only": false,
+				"measured_gap_m": total_gap,
+				"bearing_source": "masonry_plinth",
+				"detail": "%s '%s' sits on plinth '%s' whose downward bearing audit failed (gap=%.3fm)" % [category, pid, str(matched_deck["placement_id"]), plinth_gap],
+			}
+		return {
+			"ok": true,
+			"placement_id": pid,
+			"category": category,
+			"code": "ok",
+			"is_floating": false,
+			"is_macro_only": false,
+			"measured_gap_m": total_gap,
+			"bearing_source": "masonry_plinth",
+			"detail": "verified seated on plinth '%s'" % str(matched_deck["placement_id"]),
+		}
+
+	# 2. No plinth under building: probe downward directly against live bearing surface!
+	if surface != null and is_instance_valid(surface) and not sample_xz.is_empty():
+		var probes: Array = []
+		var owner_id: int = int(bnode.get_meta("owner_id", 0)) if bnode != null else 0
+		for sp: Vector2 in sample_xz:
+			probes.append({
+				"x": sp.x,
+				"z": sp.y,
+				"start_y": actual_bottom_y + 2.0,
+				"max_drop_m": 48.0,
+				"min_clearance_m": 0.0,
+				"layer": "bearing",
+				"exclude_owner_id": owner_id,
+			})
+		var hits: Array[Dictionary] = SeedPlinthBuilder.query_bearing_points(surface, probes)
+		var worst_gap: float = 0.0
+		var saw_macro: bool = meta_macro
+		var best_src: String = ""
+		var misses: int = 0
+		for h: Dictionary in hits:
+			var hs: String = str(h.get("hit_source", ""))
+			if hs == "macro_fallback":
+				saw_macro = true
+			elif best_src.is_empty() and SeedPlinthBuilder.is_authoritative_bearing_source(hs):
+				best_src = hs
+			if not bool(h.get("found", false)):
+				misses += 1
+				worst_gap = maxf(worst_gap, 1.0)
+			else:
+				worst_gap = maxf(worst_gap, maxf(0.0, actual_bottom_y - float(h["y_m"])))
+		if saw_macro:
+			return {
+				"ok": false,
+				"placement_id": pid,
+				"category": category,
+				"code": "unverified_macro_only_bearing",
+				"is_floating": worst_gap > gap_limit_m,
+				"is_macro_only": true,
+				"measured_gap_m": worst_gap,
+				"bearing_source": "macro_fallback",
+				"detail": "%s '%s' downward probe returned forbidden macro_fallback" % [category, pid],
+			}
+		if misses > 0:
+			return {
+				"ok": false,
+				"placement_id": pid,
+				"category": category,
+				"code": "unsupported_bearing_miss",
+				"is_floating": true,
+				"is_macro_only": false,
+				"measured_gap_m": worst_gap,
+				"bearing_source": best_src if not best_src.is_empty() else "none",
+				"detail": "%s '%s' missed downward bearing on %d/%d footprint points" % [category, pid, misses, sample_xz.size()],
+			}
+		if worst_gap > gap_limit_m:
+			return {
+				"ok": false,
+				"placement_id": pid,
+				"category": category,
+				"code": "floating_building_above_surface",
+				"is_floating": true,
+				"is_macro_only": false,
+				"measured_gap_m": worst_gap,
+				"bearing_source": best_src if not best_src.is_empty() else "engineered_column",
+				"detail": "%s '%s' floats %.3fm above bearing surface (limit %.3fm)" % [category, pid, worst_gap, gap_limit_m],
+			}
+		return {
+			"ok": true,
+			"placement_id": pid,
+			"category": category,
+			"code": "ok",
+			"is_floating": false,
+			"is_macro_only": false,
+			"measured_gap_m": worst_gap,
+			"bearing_source": best_src if not best_src.is_empty() else "engineered_column",
+			"detail": "verified direct downward bearing",
+		}
+
+	# 3. Neither a concrete plinth nor a live surface verified this building -> fail closed!
+	return {
+		"ok": false,
+		"placement_id": pid,
+		"category": category,
+		"code": "unverified_macro_only_bearing" if meta_macro else "unverified_missing_bearing",
+		"is_floating": false,
+		"is_macro_only": meta_macro,
+		"measured_gap_m": 0.0,
+		"bearing_source": "macro_fallback" if meta_macro else "none",
+		"detail": "%s '%s' has no verified plinth deck and no bearing surface" % [category, pid],
+	}
+
+
+static func _audit_citadel_support_group(
+	cg: Node3D,
+	arcade_index: Dictionary,
+	surface: Object,
+	gap_limit_m: float
+) -> Dictionary:
+	var failures: Array[Dictionary] = []
+	var observed_sources: Array[String] = []
+	var missing_arc_ids: Array[String] = []
+	var unclosed_chains: int = 0
+	var max_socket_gap_m: float = 0.0
+
+	var bedrock_root_id: String = str(cg.get_meta("citadel_bedrock_root_id", "natural_bedrock"))
+	var structs_raw: Array = cg.get_meta("citadel_structures_meta", []) as Array if (cg.get_meta("citadel_structures_meta", null) is Array) else []
+	var links_raw: Array = cg.get_meta("citadel_support_links", []) as Array if (cg.get_meta("citadel_support_links", null) is Array) else []
+	var req_arcs_raw: Array = cg.get_meta("arcade_plinth_bindings", []) as Array if (cg.get_meta("arcade_plinth_bindings", null) is Array) else []
+
+	# 1. Strictly re-verify ALL required arcade_plinths against LIVE concrete SeedArcadeBuilder runs in root!
+	var arc_report: Dictionary = SeedArcadeBuilder.resolve_arcade_plinth_bindings(req_arcs_raw, arcade_index)
+	var bound_arcs: Dictionary = arc_report.get("bound_plinths", {}) as Dictionary
+	if not bound_arcs.is_empty():
+		observed_sources.append("arcade_deck")
+	for af_v: Variant in (arc_report.get("failures", []) as Array):
+		if af_v is Dictionary:
+			var afd: Dictionary = af_v as Dictionary
+			var apid: String = str(afd.get("plinth_id", "arcade_plinth"))
+			missing_arc_ids.append(apid)
+			unclosed_chains += 1
+			failures.append({
+				"placement_id": apid,
+				"category": "citadel_arcade_plinth",
+				"code": str(afd.get("code", "missing_arcade_plinth")),
+				"measured_gap_m": 0.0,
+				"bearing_source": "none",
+				"detail": str(afd.get("reason", "missing concrete SeedArcadeBuilder vault bays")),
+			})
+
+	# Index structures by ID
+	var struct_by_id: Dictionary = {}
+	for sr_v: Variant in structs_raw:
+		if not (sr_v is Dictionary):
+			continue
+		var sd: Dictionary = sr_v as Dictionary
+		var sid: String = str(sd.get("id", "")).strip_edges()
+		if sid.is_empty():
+			continue
+		var fpoly: Array[Vector2] = _parse_poly2_any(sd.get("footprintXZ", sd.get("footprint_polygon", sd.get("footprint_xz", []))))
+		var bpoly: Array[Vector2] = _parse_poly2_any(sd.get("bearingXZ", sd.get("bearing_polygon", sd.get("bearing_xz", []))))
+		if bpoly.is_empty():
+			bpoly = fpoly
+		var base_y: float = float(sd.get("baseYM", sd.get("base_y_m", float(sd.get("base_y_q", 0)) * METERS_PER_Q)))
+		var top_y: float = float(sd.get("topYM", sd.get("top_y_m", sd.get("peakYM", sd.get("peak_y_m", float(sd.get("top_y_q", 0)) * METERS_PER_Q)))))
+		if top_y <= base_y and sd.get("aabbMaxXYZ", null) is Array and (sd["aabbMaxXYZ"] as Array).size() >= 2:
+			top_y = maxf(top_y, float((sd["aabbMaxXYZ"] as Array)[1]))
+		if top_y <= base_y and sd.get("sizeM", sd.get("size_m", null)) is Array and (sd.get("sizeM", sd.get("size_m")) as Array).size() >= 2:
+			top_y = base_y + maxf(float((sd.get("sizeM", sd.get("size_m")) as Array)[1]), 0.5)
+		var role_s: String = str(sd.get("role", "")).strip_edges().to_lower()
+		var tier_s: String = str(sd.get("supportTier", sd.get("support_tier", ""))).strip_edges().to_lower()
+		var scale_pol: String = str(sd.get("scalePolicy", sd.get("scale_policy", "uniform"))).strip_edges().to_lower()
+		var sxyz: Array = sd.get("scaleXYZ", sd.get("scale_xyz", [1.0, 1.0, 1.0])) as Array if (sd.get("scaleXYZ", sd.get("scale_xyz", null)) is Array) else [1.0, 1.0, 1.0]
+		struct_by_id[sid] = {
+			"id": sid,
+			"role": role_s,
+			"tier": tier_s,
+			"is_bedrock": tier_s == "bedrock" or role_s == "bedrock_substrate" or sid == bedrock_root_id,
+			"footprint": fpoly,
+			"bearing": bpoly,
+			"base_y": base_y,
+			"top_y": top_y,
+			"scale_policy": scale_pol,
+			"scale_xyz": sxyz,
+		}
+		# Uniform scale proportion discipline
+		if scale_pol == "uniform" and sxyz.size() >= 3:
+			var sx: float = float(sxyz[0])
+			var sy: float = float(sxyz[1])
+			var sz: float = float(sxyz[2])
+			var smin: float = minf(sx, minf(sy, sz))
+			var smax: float = maxf(sx, maxf(sy, sz))
+			if smax > 1e-6 and ((smax - smin) / smax) > 0.002:
+				failures.append({
+					"placement_id": sid,
+					"category": "citadel_scale",
+					"code": "non_uniform_citadel_scale",
+					"measured_gap_m": 0.0,
+					"bearing_source": "structural_deck",
+					"detail": "citadel structure '%s' violates uniform scale policy: %s" % [sid, str(sxyz)],
+				})
+
+	# Check live MultiMesh transforms inside CitadelCrown for lifted/drifted structures
+	var live_cit_y: Dictionary = {}
+	var cg_xf: Transform3D = cg.global_transform if cg.is_inside_tree() else cg.transform
+	for ch: Node in cg.get_children():
+		if not (ch is MultiMeshInstance3D):
+			continue
+		var mmi: MultiMeshInstance3D = ch as MultiMeshInstance3D
+		if mmi.multimesh == null:
+			continue
+		var sids_m: Variant = mmi.get_meta("instance_structure_ids", [])
+		var exp_ys_m: Variant = mmi.get_meta("instance_expected_base_ys", [])
+		if not (sids_m is Array) or not (exp_ys_m is Array):
+			continue
+		var loc_oy: float = float(mmi.get_meta("local_xform_origin_y_m", 0.0))
+		var mmi_xf: Transform3D = mmi.global_transform if mmi.is_inside_tree() else (cg_xf * mmi.transform)
+		var cnt: int = mini(mini((sids_m as Array).size(), (exp_ys_m as Array).size()), mmi.multimesh.instance_count)
+		for ii: int in range(cnt):
+			var sid_i: String = str((sids_m as Array)[ii])
+			if live_cit_y.has(sid_i):
+				continue
+			var ixf: Transform3D = mmi_xf * get_v6_multimesh_instance_transform(mmi, ii)
+			live_cit_y[sid_i] = ixf.origin.y - loc_oy * ixf.basis.y.length()
+
+	# 2. Parse & validate support links, acyclicity, root reachability, containment & vertical sockets
+	var parents_of: Dictionary = {}
+	var links_by_child: Dictionary = {}
+	var link_count: int = 0
+	for lk_v: Variant in links_raw:
+		if not (lk_v is Dictionary):
+			continue
+		var ld: Dictionary = lk_v as Dictionary
+		var cid: String = str(ld.get("childId", ld.get("child_id", ""))).strip_edges()
+		var pid_parent: String = str(ld.get("parentId", ld.get("parent_id", ""))).strip_edges()
+		if cid.is_empty() or pid_parent.is_empty():
+			continue
+		link_count += 1
+		var lkind: String = str(ld.get("kind", ld.get("socketKind", ld.get("socket_kind", "bedrock_anchor")))).strip_edges().to_lower()
+		var sock_y: float = 0.0
+		if ld.has("socketYM"):
+			sock_y = float(ld["socketYM"])
+		elif ld.has("socket_y_m"):
+			sock_y = float(ld["socket_y_m"])
+		elif ld.has("socketYQ"):
+			sock_y = float(ld["socketYQ"]) * METERS_PER_Q
+		elif ld.has("socket_y_q"):
+			sock_y = float(ld["socket_y_q"]) * METERS_PER_Q
+		var lpoly: Array[Vector2] = _parse_poly2_any(ld.get("bearingXZ", ld.get("bearing_polygon", ld.get("bearing_xz", []))))
+		var norm_link: Dictionary = {
+			"child_id": cid,
+			"parent_id": pid_parent,
+			"kind": lkind,
+			"socket_y": sock_y,
+			"bearing": lpoly,
+		}
+		if not parents_of.has(cid):
+			parents_of[cid] = []
+		if not (parents_of[cid] as Array).has(pid_parent):
+			(parents_of[cid] as Array).append(pid_parent)
+		if not links_by_child.has(cid):
+			links_by_child[cid] = []
+		(links_by_child[cid] as Array).append(norm_link)
+
+	# 3-color DFS acyclicity & root reachability for EVERY registered non-bedrock structure and link child
+	var all_nodes_check: Dictionary = {}
+	for sid_v: Variant in struct_by_id.keys():
+		all_nodes_check[str(sid_v)] = true
+	for cid_v: Variant in links_by_child.keys():
+		all_nodes_check[str(cid_v)] = true
+
+	var visit_state: Dictionary = {}  # 0=unvisited, 1=visiting, 2=visited
+	var reaches_root: Dictionary = {}
+	var verified_count: int = 0
+
+	for nid_v: Variant in all_nodes_check.keys():
+		var nid: String = str(nid_v)
+		var is_root_node: bool = (nid == bedrock_root_id) or (struct_by_id.has(nid) and bool((struct_by_id[nid] as Dictionary)["is_bedrock"]))
+		if is_root_node:
+			reaches_root[nid] = true
+			continue
+		var chain_res: Dictionary = _dfs_check_citadel_root(nid, bedrock_root_id, struct_by_id, parents_of, visit_state, reaches_root)
+		var node_ok: bool = bool(chain_res["reaches_root"]) and (not bool(chain_res["has_cycle"]))
+		if not node_ok:
+			unclosed_chains += 1
+			failures.append({
+				"placement_id": nid,
+				"category": "citadel_support_dag",
+				"code": "cyclic_support_graph" if bool(chain_res["has_cycle"]) else "missing_support_root",
+				"measured_gap_m": 0.0,
+				"bearing_source": "none",
+				"detail": "citadel structure '%s' failed root reachability to '%s' (%s)" % [nid, bedrock_root_id, str(chain_res["reason"])],
+			})
+			continue
+
+		# Check all outgoing support links for this child
+		var clinks: Array = links_by_child.get(nid, []) as Array
+		var is_multi_parent: bool = clinks.size() >= 2
+		var child_meta: Dictionary = struct_by_id.get(nid, {}) as Dictionary
+		var child_base_y: float = float(child_meta.get("base_y", 0.0))
+		var child_top_y: float = float(child_meta.get("top_y", child_base_y))
+		var live_y_lift: float = 0.0
+		if live_cit_y.has(nid) and not child_meta.is_empty():
+			live_y_lift = maxf(0.0, float(live_cit_y[nid]) - child_base_y)
+			if live_y_lift > gap_limit_m:
+				max_socket_gap_m = maxf(max_socket_gap_m, live_y_lift)
+				node_ok = false
+				unclosed_chains += 1
+				failures.append({
+					"placement_id": nid,
+					"category": "citadel_live_transform",
+					"code": "citadel_floating_gap",
+					"measured_gap_m": live_y_lift,
+					"bearing_source": "structural_deck",
+					"detail": "citadel structure '%s' live transform lifted %.3fm above socket %.3fm" % [nid, live_y_lift, child_base_y],
+				})
+
+		for lk: Dictionary in clinks:
+			var par_id: String = str(lk["parent_id"])
+			var lkind: String = str(lk["kind"])
+			var sock_y: float = float(lk["socket_y"])
+			var lpoly: Array[Vector2] = lk["bearing"] as Array[Vector2]
+
+			if lkind == "bedrock_anchor":
+				if not observed_sources.has("natural_column"):
+					observed_sources.append("natural_column")
+				if surface != null and is_instance_valid(surface) and not lpoly.is_empty():
+					var bprobes: Array = []
+					for lp: Vector2 in lpoly:
+						bprobes.append({
+							"x": lp.x,
+							"z": lp.y,
+							"start_y": sock_y + 24.0,
+							"max_drop_m": 96.0,
+							"min_clearance_m": 0.0,
+							"layer": "bearing",
+							"exclude_owner_id": 0,
+						})
+					var bhits: Array[Dictionary] = SeedPlinthBuilder.query_bearing_points(surface, bprobes)
+					for bh: Dictionary in bhits:
+						var bhs: String = str(bh.get("hit_source", ""))
+						if not bhs.is_empty() and not observed_sources.has(bhs):
+							observed_sources.append(bhs)
+						if bhs == "macro_fallback":
+							node_ok = false
+							unclosed_chains += 1
+							failures.append({
+								"placement_id": nid,
+								"category": "citadel_bedrock",
+								"code": "unverified_macro_only_bearing",
+								"measured_gap_m": 0.0,
+								"bearing_source": "macro_fallback",
+								"detail": "citadel bedrock anchor '%s' received macro_fallback" % nid,
+							})
+							break
+			else:
+				if not observed_sources.has("structural_deck"):
+					observed_sources.append("structural_deck")
+				# If parent is an arcade_plinth, it MUST be bound in SeedArcadeBuilder!
+				if struct_by_id.has(par_id) and str((struct_by_id[par_id] as Dictionary)["role"]) == "arcade_plinth":
+					if not bound_arcs.has(par_id):
+						node_ok = false
+						unclosed_chains += 1
+						failures.append({
+							"placement_id": nid,
+							"category": "citadel_arcade_dependency",
+							"code": "missing_parent_arcade_plinth",
+							"measured_gap_m": 0.0,
+							"bearing_source": "none",
+							"detail": "citadel structure '%s' depends on unbound arcade_plinth '%s'" % [nid, par_id],
+						})
+				if struct_by_id.has(par_id):
+					var par_m: Dictionary = struct_by_id[par_id] as Dictionary
+					var par_bpoly: Array[Vector2] = par_m["bearing"] as Array[Vector2]
+					if not lpoly.is_empty() and par_bpoly.size() >= 3:
+						for lp: Vector2 in lpoly:
+							if not _point_in_polygon_2d_eps(lp, par_bpoly, 0.08):
+								node_ok = false
+								unclosed_chains += 1
+								failures.append({
+									"placement_id": nid,
+									"category": "citadel_containment",
+									"code": "bearing_polygon_overhang",
+									"measured_gap_m": 0.0,
+									"bearing_source": "structural_deck",
+									"detail": "citadel '%s' bearing polygon overhangs parent '%s'" % [nid, par_id],
+								})
+								break
+					var par_top_y: float = float(par_m["top_y"])
+					var par_base_y: float = float(par_m["base_y"])
+					var sock_above_par: float = maxf(0.0, sock_y - par_top_y)
+					max_socket_gap_m = maxf(max_socket_gap_m, sock_above_par)
+					if sock_above_par > gap_limit_m or sock_y < par_base_y - 0.05:
+						node_ok = false
+						unclosed_chains += 1
+						failures.append({
+							"placement_id": nid,
+							"category": "citadel_socket",
+							"code": "citadel_socket_floating_gap",
+							"measured_gap_m": sock_above_par,
+							"bearing_source": "structural_deck",
+							"detail": "citadel '%s' socket %.3fm misaligned vs parent '%s' [%.3f, %.3f]" % [nid, sock_y, par_id, par_base_y, par_top_y],
+						})
+
+			if not child_meta.is_empty():
+				if not is_multi_parent:
+					var c_float: float = maxf(0.0, child_base_y - sock_y)
+					max_socket_gap_m = maxf(max_socket_gap_m, c_float)
+					if c_float > gap_limit_m:
+						node_ok = false
+						unclosed_chains += 1
+						failures.append({
+							"placement_id": nid,
+							"category": "citadel_socket",
+							"code": "citadel_floating_gap",
+							"measured_gap_m": c_float,
+							"bearing_source": "structural_deck",
+							"detail": "citadel '%s' base %.3fm floats %.3fm above socket %.3fm" % [nid, child_base_y, c_float, sock_y],
+						})
+				else:
+					if sock_y < child_base_y - gap_limit_m or sock_y > child_top_y + gap_limit_m:
+						node_ok = false
+						unclosed_chains += 1
+						failures.append({
+							"placement_id": nid,
+							"category": "citadel_socket",
+							"code": "citadel_span_socket_miss",
+							"measured_gap_m": maxf(child_base_y - sock_y, sock_y - child_top_y),
+							"bearing_source": "bridge_structure",
+							"detail": "spanning citadel '%s' [%.3f, %.3f] misses socket %.3fm" % [nid, child_base_y, child_top_y, sock_y],
+						})
+
+		if node_ok:
+			verified_count += 1
+
+	return {
+		"structure_count": struct_by_id.size(),
+		"verified_count": verified_count,
+		"link_count": link_count,
+		"bound_arcade_plinth_count": bound_arcs.size(),
+		"missing_arcade_plinth_ids": missing_arc_ids,
+		"max_socket_gap_m": max_socket_gap_m,
+		"unclosed_chains": unclosed_chains,
+		"observed_bearing_sources": observed_sources,
+		"failures": failures,
+	}
+
+
+static func _dfs_check_citadel_root(
+	nid: String,
+	bedrock_root_id: String,
+	struct_by_id: Dictionary,
+	parents_of: Dictionary,
+	visit_state: Dictionary,
+	reaches_root: Dictionary
+) -> Dictionary:
+	if nid == bedrock_root_id or (struct_by_id.has(nid) and bool((struct_by_id[nid] as Dictionary)["is_bedrock"])):
+		reaches_root[nid] = true
+		return {"reaches_root": true, "has_cycle": false, "reason": "root"}
+	var st: int = int(visit_state.get(nid, 0))
+	if st == 1:
+		return {"reaches_root": false, "has_cycle": true, "reason": "cycle_at_%s" % nid}
+	if st == 2:
+		return {"reaches_root": bool(reaches_root.get(nid, false)), "has_cycle": false, "reason": "cached"}
+	visit_state[nid] = 1
+	var pars: Array = parents_of.get(nid, []) as Array
+	if pars.is_empty():
+		visit_state[nid] = 2
+		reaches_root[nid] = false
+		return {"reaches_root": false, "has_cycle": false, "reason": "no_parent_links"}
+	var any_ok: bool = false
+	for p_v: Variant in pars:
+		var par_id: String = str(p_v)
+		var sub: Dictionary = _dfs_check_citadel_root(par_id, bedrock_root_id, struct_by_id, parents_of, visit_state, reaches_root)
+		if bool(sub["has_cycle"]):
+			visit_state[nid] = 2
+			reaches_root[nid] = false
+			return sub
+		if bool(sub["reaches_root"]):
+			any_ok = true
+	visit_state[nid] = 2
+	reaches_root[nid] = any_ok
+	return {"reaches_root": any_ok, "has_cycle": false, "reason": "ok" if any_ok else "dangling_ancestor"}
+
+
+## Convert raw `capital_blocks_v06.json` + `capital_citadel_v06.json` JSON dictionaries into a
+## canonical v0.7 site_packet for `build_engineered_city` (enabling deterministic direct tests
+## on real live capital data without requiring any manual pre-processing!).
+static func normalize_raw_capital_data_to_site_packet(
+	blocks_json: Dictionary,
+	citadel_json: Dictionary,
+	options: Dictionary = {}
+) -> Dictionary:
+	var blocks_out: Array = []
+	var buildings_out: Array = []
+	var raw_blocks: Array = blocks_json.get("urbanBlocks", []) as Array if (blocks_json.get("urbanBlocks", null) is Array) else []
+	var max_blocks: int = int(options.get("max_blocks", 0))
+
+	for bi: int in range(raw_blocks.size()):
+		if max_blocks > 0 and blocks_out.size() >= max_blocks:
+			break
+		if not (raw_blocks[bi] is Dictionary):
+			continue
+		var ub: Dictionary = raw_blocks[bi] as Dictionary
+		var bid: String = str(ub.get("id", "blk_%02d" % bi))
+		var did: String = str(ub.get("districtId", "dist_default"))
+		var rpal: String = str(ub.get("roofPalette", "terracotta_warm_sea"))
+		var wpal: String = str(ub.get("wallPalette", "aldermere_warm_limestone"))
+		var eband: Array = ub.get("elevationBandM", [24.0, 28.0]) as Array if (ub.get("elevationBandM", null) is Array) else [24.0, 28.0]
+		var elev_lo: float = float(eband[0]) if eband.size() >= 1 else 24.0
+		var elev_hi: float = float(eband[1]) if eband.size() >= 2 else elev_lo
+		var poly: Array = ub.get("polygonXZ", []) as Array if (ub.get("polygonXZ", null) is Array) else []
+		var allowed: Array = ub.get("allowedAssetIds", ["c7_town_housing_rowhouse_t2"]) as Array if (ub.get("allowedAssetIds", null) is Array) else ["c7_town_housing_rowhouse_t2"]
+
+		blocks_out.append({
+			"block_id": bid,
+			"district_id": did,
+			"roof_palette": rpal,
+			"wall_palette": wpal,
+			"polygon_xz": poly,
+		})
+
+		# First include authored anchorEnvelopes verbatim
+		var anchors: Array = ub.get("anchorEnvelopes", []) as Array if (ub.get("anchorEnvelopes", null) is Array) else []
+		for ai: int in range(anchors.size()):
+			if not (anchors[ai] is Dictionary):
+				continue
+			var anc: Dictionary = anchors[ai] as Dictionary
+			var afp: Array = anc.get("footprintXZ", []) as Array if (anc.get("footprintXZ", null) is Array) else []
+			var ctr_a := Vector2.ZERO
+			for p_v: Variant in afp:
+				ctr_a += SeedPlinthBuilder.parse_xz_point(p_v, false)
+			if not afp.is_empty():
+				ctr_a /= float(afp.size())
+			buildings_out.append({
+				"placement_id": str(anc.get("placementId", "%s_anc_%02d" % [bid, ai])),
+				"block_id": bid,
+				"district_id": did,
+				"entry_id": str(anc.get("entryId", allowed[0])),
+				"footprint_xz": afp,
+				"center_xz": [ctr_a.x, ctr_a.y],
+				"floor_y_m": float(anc.get("floorYM", elev_lo)),
+				"yaw_deg": 0.0,
+				"uniform_scale": 1.0,
+				"catalog_bounds_m": [12.0, 10.0, 10.0],
+				"foundation_depth_m": 1.4,
+				"signed_cut_fill_m": 1.4,
+				"bearing_source": "engineered_column",
+				"roof_palette": rpal,
+				"wall_palette": wpal,
+			})
+
+		# Also place deterministic terraced row buildings along the block polygon matching targetBuildingCount
+		if poly.size() >= 4:
+			var aabb2: Array = _poly_bounds_xz_v6(poly)
+			var x0: float = float(aabb2[0])
+			var z0: float = float(aabb2[1])
+			var x1: float = float(aabb2[2])
+			var z1: float = float(aabb2[3])
+			var side_gap: float = clampf(float(ub.get("sideGapM", 0.35)), 0.0, 0.55)
+			var target_cnt: int = maxi(int(ub.get("targetBuildingCount", ub.get("target_building_count", 10))), 6)
+			var b_w: float = clampf((x1 - x0 - 2.0) / maxf(float(maxi(target_cnt / 2, 3)), 3.0) - side_gap, 6.2, 10.0)
+			var b_d: float = clampf((z1 - z0) * 0.38, 6.0, 9.2)
+			var step_x: float = b_w + side_gap
+			var per_row: int = clampi(int(floor((x1 - x0 - 1.0) / maxf(step_x, 4.0))), 2, 12)
+			var rows_n: int = 2 if (target_cnt > per_row and (z1 - z0) >= b_d * 2.0 + 1.5) else 1
+			var placed_in_blk: int = 0
+			for ri: int in range(rows_n):
+				var row_z: float = z0 + b_d * 0.5 + 0.5 + float(ri) * (b_d + 1.4)
+				var row_y: float = lerpf(elev_lo, elev_hi, float(ri) / float(maxi(rows_n, 1)))
+				for ci: int in range(per_row):
+					if placed_in_blk >= target_cnt:
+						break
+					var cx: float = x0 + 0.8 + b_w * 0.5 + float(ci) * step_x
+					var fy: float = row_y + 0.15 * float(ci % 2)
+					var eid_b: String = str(allowed[placed_in_blk % allowed.size()])
+					buildings_out.append({
+						"placement_id": "%s_row_%02d" % [bid, placed_in_blk],
+						"block_id": bid,
+						"district_id": did,
+						"entry_id": eid_b,
+						"center_xz": [cx, row_z],
+						"floor_y_m": fy,
+						"yaw_deg": 0.0,
+						"uniform_scale": 1.0,
+						"catalog_bounds_m": [b_w, 9.0, b_d],
+						"foundation_depth_m": 1.5 if (placed_in_blk % 2 == 0) else 3.4,
+						"signed_cut_fill_m": 1.5 if (placed_in_blk % 2 == 0) else 3.4,
+						"bearing_source": "engineered_column",
+						"roof_palette": rpal,
+						"wall_palette": wpal,
+					})
+					placed_in_blk += 1
+
+	var arcades_out: Array = []
+	var cit_out: Dictionary = {}
+	if not citadel_json.is_empty():
+		var v_plinths: Array = citadel_json.get("vaultedArcadePlinths", []) as Array if (citadel_json.get("vaultedArcadePlinths", null) is Array) else []
+		for vp_v: Variant in v_plinths:
+			if vp_v is Dictionary:
+				arcades_out.append((vp_v as Dictionary).duplicate(true))
+		var ss: Dictionary = citadel_json.get("structuralSupport", {}) as Dictionary if (citadel_json.get("structuralSupport", null) is Dictionary) else {}
+		var cit_structs: Array = []
+		for ss_v: Variant in (ss.get("structures", []) as Array):
+			if ss_v is Dictionary:
+				var ssd: Dictionary = (ss_v as Dictionary).duplicate(true)
+				var fpoly: Array[Vector2] = _parse_poly2_any(ssd.get("footprintXZ", []))
+				var cx_s: float = 0.0
+				var cz_s: float = 0.0
+				for fp: Vector2 in fpoly:
+					cx_s += fp.x
+					cz_s += fp.y
+				if not fpoly.is_empty():
+					cx_s /= float(fpoly.size())
+					cz_s /= float(fpoly.size())
+				ssd["positionXYZ"] = [cx_s, float(ssd.get("baseYM", 136.0)), cz_s]
+				ssd["sizeM"] = [16.0, maxf(float(ssd.get("topYM", 150.0)) - float(ssd.get("baseYM", 136.0)), 4.0), 16.0]
+				cit_structs.append(ssd)
+		cit_out = {
+			"structures": cit_structs,
+			"structuralSupport": ss,
+			"arcadePlinthRuns": arcades_out,
+			"stonePalette": str((citadel_json.get("cluster", {}) as Dictionary).get("stonePalette", "aldermere_warm_limestone")),
+			"spirePalette": str((citadel_json.get("cluster", {}) as Dictionary).get("spirePalette", "aldermere_slate_blue_spires")),
+		}
+
+	return {
+		"schema_version": 7,
+		"generator_version": 7,
+		"region_id": str(blocks_json.get("regionId", "capital_v07")),
+		"blocks": blocks_out,
+		"buildings": buildings_out,
+		"arcades": arcades_out,
+		"citadel": cit_out,
+		"streets": {"nodes": [], "edges": []},
+	}
+
+
+static func _compute_local_mesh_aabb_v7(root_node: Node3D) -> AABB:
+	var has_any: bool = false
+	var acc := AABB()
+	var stack: Array = [{"node": root_node, "xf": Transform3D.IDENTITY}]
+	while not stack.is_empty():
+		var item: Dictionary = stack.pop_back() as Dictionary
+		var n: Node = item["node"] as Node
+		var pxf: Transform3D = item["xf"] as Transform3D
+		var cxf: Transform3D = pxf
+		if n != root_node and n is Node3D:
+			var n3: Node3D = n as Node3D
+			if not n3.visible:
+				continue
+			cxf = pxf * n3.transform
+		if n is MeshInstance3D:
+			var mi: MeshInstance3D = n as MeshInstance3D
+			if mi.mesh != null:
+				var lb: AABB = mi.mesh.get_aabb()
+				if lb.size.length_squared() > 1e-7:
+					var xb: AABB = cxf * lb
+					if not has_any:
+						acc = xb
+						has_any = true
+					else:
+						acc = acc.merge(xb)
+		for ch: Node in n.get_children():
+			stack.append({"node": ch, "xf": cxf})
+	return acc if has_any else AABB()
+
+
+static func _building_sample_points_from_node(bnode: Node3D, live_xf: Transform3D, local_aabb: AABB) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var raw_fp: Variant = bnode.get_meta("footprint_xz", [])
+	if raw_fp is Array and (raw_fp as Array).size() >= 3:
+		var ctr := Vector2.ZERO
+		for pt_v: Variant in (raw_fp as Array):
+			var p2: Vector2 = SeedPlinthBuilder.parse_xz_point(pt_v, false)
+			out.append(p2)
+			ctr += p2
+		out.append(ctr / float((raw_fp as Array).size()))
+		return out
+	if local_aabb.size.x > 0.2 and local_aabb.size.z > 0.2:
+		var corners_l: Array[Vector3] = [
+			Vector3(local_aabb.position.x, local_aabb.position.y, local_aabb.position.z),
+			Vector3(local_aabb.end.x, local_aabb.position.y, local_aabb.position.z),
+			Vector3(local_aabb.end.x, local_aabb.position.y, local_aabb.end.z),
+			Vector3(local_aabb.position.x, local_aabb.position.y, local_aabb.end.z),
+			Vector3(local_aabb.get_center().x, local_aabb.position.y, local_aabb.get_center().z),
+		]
+		for cl: Vector3 in corners_l:
+			var wp: Vector3 = live_xf * cl
+			out.append(Vector2(wp.x, wp.z))
+		return out
+	out.append(Vector2(live_xf.origin.x, live_xf.origin.z))
+	return out
+
+
+static func _parse_poly2_any(raw: Variant) -> Array[Vector2]:
+	var pts: Array[Vector2] = []
+	if not (raw is Array):
+		return pts
+	for item: Variant in (raw as Array):
+		if item is Dictionary and (item as Dictionary).has("x_q"):
+			pts.append(SeedPlinthBuilder.parse_xz_point(item, true))
+		else:
+			pts.append(SeedPlinthBuilder.parse_xz_point(item, false))
+	return pts
+
+
+static func _point_in_polygon_2d_eps(pt: Vector2, poly: Array[Vector2], eps: float = 0.05) -> bool:
+	var n: int = poly.size()
+	if n < 3:
+		return false
+	for i: int in range(n):
+		if _point_to_seg_2d(pt, poly[i], poly[(i + 1) % n]) <= eps:
+			return true
+	var inside: bool = false
+	var j: int = n - 1
+	for i: int in range(n):
+		var pi: Vector2 = poly[i]
+		var pj: Vector2 = poly[j]
+		if ((pi.y > pt.y) != (pj.y > pt.y)):
+			var x_int: float = (pj.x - pi.x) * (pt.y - pi.y) / (pj.y - pi.y) + pi.x
+			if pt.x < x_int:
+				inside = not inside
+		j = i
+	return inside
+
+
+static func _sorted_dict_keys(d: Dictionary) -> Array[String]:
+	var arr: Array[String] = []
+	for k_v: Variant in d.keys():
+		var ks: String = str(k_v).strip_edges()
+		if not ks.is_empty():
+			arr.append(ks)
+	arr.sort()
+	return arr
