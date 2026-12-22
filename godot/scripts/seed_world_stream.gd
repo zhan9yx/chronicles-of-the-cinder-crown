@@ -25,7 +25,7 @@ const QUALITY_LOD_DISTANCES: Dictionary = {
 }
 
 const QUALITY_MONUMENTAL_HORIZON_M: Dictionary = {
-	"Low": 950.0,
+	"Low": 650.0,
 	"Medium": 1300.0,
 	"High": 1650.0,
 	"Ultra": 2200.0,
@@ -83,6 +83,10 @@ var _border_corridor_stats: Dictionary = {}
 var _border_placed_props: Array[Dictionary] = []
 var _stream_clock: float = 0.0
 var _last_layout: Dictionary = {}
+var _shadow_lod_records: Array[Dictionary] = []
+var _stream_decimated_mesh_cache: Dictionary = {}
+var _last_shadow_lod_cam_pos: Vector3 = Vector3(1e9, 1e9, 1e9)
+var _last_shadow_lod_tier: String = ""
 
 # WP-050-R v0.5 Hillside-City Relief & Geometric Terrace Difference state
 # (inactive by default -> 100% v0.4 legacy behavior preserved!)
@@ -209,6 +213,10 @@ func clear_world(reset_relief_v5: bool = false) -> void:
 	_wilds_anchors.clear()
 	_border_corridor_stats.clear()
 	_border_placed_props.clear()
+	_shadow_lod_records.clear()
+	_stream_decimated_mesh_cache.clear()
+	_last_shadow_lod_cam_pos = Vector3(1e9, 1e9, 1e9)
+	_last_shadow_lod_tier = ""
 	_pilot_buildings_v5_records.clear()
 	_relief_v5_city_stats.clear()
 	_last_layout.clear()
@@ -912,7 +920,9 @@ func build_true_scale_world(
 		if runtime_node.has_method("get_revision"):
 			runtime_rev = int(runtime_node.call("get_revision"))
 
-	# 10. Attach hysteresis-buffered 7-zone SeedDistrictStreamerV2 & run initial pass at player_spawn
+	# 10. Index WorldStream meshes for distance-tiered shadow culling & real BorderMM HLOD,
+	#     attach hysteresis-buffered 7-zone SeedDistrictStreamerV2, and run initial pass at player_spawn.
+	_build_world_stream_shadow_lod_index()
 	_district_streamer = SeedDistrictStreamerV2.new()
 	_district_streamer.name = "SeedDistrictStreamerV2"
 	_owns_district_streamer = true
@@ -1068,6 +1078,8 @@ func update_streaming(camera_pos: Vector3, quality_tier: String, delta: float) -
 	if _district_streamer != null and is_instance_valid(_district_streamer):
 		_district_streamer.update_streaming(camera_pos, _active_quality_tier, delta)
 
+	_update_world_stream_shadow_and_lod_budget(camera_pos, _active_quality_tier, false)
+
 	var dt: float = clampf(delta, 0.0, 0.1)
 	if dt <= 0.0:
 		return
@@ -1120,6 +1132,10 @@ func _apply_quality_tier(quality_tier: String) -> void:
 		_city_dresser.apply_quality_tier(norm)
 	if _district_streamer != null and is_instance_valid(_district_streamer):
 		_district_streamer.set_quality_tier(norm)
+	var ref_cam: Vector3 = _last_shadow_lod_cam_pos if _last_shadow_lod_cam_pos.x < 1e8 else get_district_spawn("hydro_mill")
+	_hlod.update_for_camera(ref_cam)
+	if not _shadow_lod_records.is_empty():
+		_update_world_stream_shadow_and_lod_budget(ref_cam, norm, true)
 
 
 func _record_hydrated_placement(
@@ -1347,10 +1363,14 @@ func _build_terraced_terrain(
 	border_buttress_count += int(border_arch.get("buttresses", 0))
 
 	st.generate_normals()
+	st.index()
 	var terrain_mesh: ArrayMesh = st.commit()
 	var terrain_mi: MeshInstance3D = MeshInstance3D.new()
 	terrain_mi.name = "CapitalTerraceMesh"
 	terrain_mi.mesh = terrain_mesh
+	terrain_mi.visibility_range_begin = 0.0
+	terrain_mi.visibility_range_end = 2800.0
+	terrain_mi.visibility_range_end_margin = 48.0
 
 	var cobble_shader_active: bool = false
 	var loaded_shader: Shader = null
@@ -2697,12 +2717,14 @@ func _build_border_corridor_dressing(
 			continue
 
 		if not proto_cache.has(eid):
-			proto_cache[eid] = hydrator.extract_multimesh_parts(eid, {"node_name": "BorderProto_%s" % _sanitize_border_name(eid)})
+			proto_cache[eid] = _extract_border_multimesh_lods(hydrator, eid)
 		var proto: Dictionary = proto_cache[eid] as Dictionary
 		var src: String = str(proto.get("hydrated_from", "fallback"))
 		if src == "fallback":
 			fallback_count += items.size()
 		var parts: Array = proto.get("parts", []) as Array
+		var lod1_parts: Array = proto.get("lod1_parts", []) as Array
+		var lod2_parts: Array = proto.get("lod2_parts", []) as Array
 		var bounds: AABB = proto.get("bounds", AABB(Vector3(-0.5, 0.0, -0.5), Vector3(1.0, 1.0, 1.0))) as AABB
 		var ground_lift: float = (-bounds.position.y + 0.012) if (bounds.size.length_squared() > 1e-4 and absf(bounds.position.y) <= 2.0) else 0.012
 
@@ -2748,18 +2770,26 @@ func _build_border_corridor_dressing(
 				cs.transform = Transform3D(Basis(Vector3.UP, rot_y), pos + Vector3(0.0, col_h * 0.5, 0.0))
 				_border_collision_body.add_child(cs)
 
-		var vis_end_m: float = 400.0 if tree_species_counts.has(eid) else 320.0
+		var is_border_tree: bool = tree_species_counts.has(eid)
+		var is_outer_ring: bool = zid in ["Zone A", "Zone B", "Zone D", "Zone W"]
+		var is_small_prop: bool = (not is_border_tree) and (bounds.size.y < 3.5)
+		var vis_end_m: float = 210.0 if is_border_tree else (100.0 if is_small_prop else 185.0)
 		for part_idx: int in range(parts.size()):
 			var part: Dictionary = parts[part_idx] as Dictionary
 			var part_mesh: Mesh = part.get("mesh", null) as Mesh
 			if part_mesh == null:
 				continue
 			var part_local_xf: Transform3D = part.get("local_xform", Transform3D.IDENTITY) as Transform3D
+			var lod1_mesh: Mesh = _match_border_lod_mesh(part_mesh, part_local_xf, part_idx, lod1_parts)
+			var lod2_mesh: Mesh = _match_border_lod_mesh(lod1_mesh, part_local_xf, part_idx, lod2_parts)
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.mesh = part_mesh
 			mm.instance_count = items.size()
 
+			var part_local_aabb: AABB = part_mesh.get_aabb()
+			var batch_aabb: AABB = AABB()
+			var has_batch_aabb: bool = false
 			for inst_i: int in range(items.size()):
 				var srec: Dictionary = items[inst_i] as Dictionary
 				var pos: Vector3 = srec["pos"] as Vector3
@@ -2769,18 +2799,40 @@ func _build_border_corridor_dressing(
 					Basis(Vector3.UP, rot_y).scaled(Vector3(scale_f, scale_f, scale_f)),
 					pos + Vector3(0.0, ground_lift, 0.0)
 				)
-				mm.set_instance_transform(inst_i, inst_xf * part_local_xf)
+				var final_xf: Transform3D = inst_xf * part_local_xf
+				mm.set_instance_transform(inst_i, final_xf)
+				var wb: AABB = final_xf * part_local_aabb
+				if not has_batch_aabb:
+					batch_aabb = wb
+					has_batch_aabb = true
+				else:
+					batch_aabb = batch_aabb.merge(wb)
 
 			var mmi := MultiMeshInstance3D.new()
 			mmi.name = "BorderMM_%s_%s_p%d" % [_sanitize_border_name(zid), _sanitize_border_name(eid).left(20), part_idx]
 			mmi.multimesh = mm
+			mmi.visibility_range_begin = 0.0
 			mmi.visibility_range_end = vis_end_m
-			mmi.visibility_range_end_margin = 24.0
+			mmi.visibility_range_end_margin = 16.0
+			# Disable shadow casting by default on dense outer-ring voxel canopy trees & small border props
+			var default_shadow_on: bool = (not is_outer_ring) and (not is_small_prop)
+			mmi.cast_shadow = (
+				GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				if default_shadow_on
+				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			)
 			mmi.set_meta("district_zone", zid)
 			mmi.set_meta("is_border_transition", true)
 			mmi.set_meta("entry_id", eid)
 			mmi.set_meta("hydrated_from", src)
 			mmi.set_meta("instance_count", items.size())
+			mmi.set_meta("border_is_tree", is_border_tree)
+			mmi.set_meta("border_is_outer_ring", is_outer_ring)
+			mmi.set_meta("border_is_small_prop", is_small_prop)
+			mmi.set_meta("batch_world_aabb", batch_aabb if has_batch_aabb else AABB(Vector3.ZERO, Vector3.ONE))
+			mmi.set_meta("hlod_mesh_lod0", part_mesh)
+			mmi.set_meta("hlod_mesh_lod1", lod1_mesh)
+			mmi.set_meta("hlod_mesh_lod2", lod2_mesh)
 			_borders_root.add_child(mmi)
 			mm_batches += 1
 
@@ -2999,6 +3051,450 @@ func _find_walkable_terrace_for_border(px: float, pz: float, ref_y: float, terra
 func _sanitize_border_name(raw: String) -> String:
 	var out: String = raw.replace("/", "_").replace(":", "_").replace(" ", "_").replace(".", "_")
 	return out if not out.is_empty() else "border"
+
+
+# ============================================================================
+# WP-PERF-D Real BorderMM LOD Extraction + Distance-Tiered Shadow & Range Culling
+# ============================================================================
+
+func _extract_border_multimesh_lods(hydrator: SeedAssetHydrator, entry_id: String) -> Dictionary:
+	var opts: Dictionary = {
+		"collision": false,
+		"as_creature": false,
+		"node_name": "BorderProto_%s" % _sanitize_border_name(entry_id),
+	}
+	var hres: Dictionary = hydrator.hydrate_asset(entry_id, null, Transform3D.IDENTITY, opts)
+	var src: String = str(hres.get("hydrated_from", "fallback"))
+	var bounds: AABB = hres.get("bounds", AABB(Vector3(-0.5, 0.0, -0.5), Vector3(1.0, 1.0, 1.0))) as AABB
+	var parts: Array[Dictionary] = []
+	var lod1_parts: Array[Dictionary] = []
+	var lod2_parts: Array[Dictionary] = []
+	var root_node: Node3D = hres.get("node", null) as Node3D
+	if root_node != null and is_instance_valid(root_node):
+		_collect_border_visible_parts(root_node, Transform3D.IDENTITY, parts)
+		_collect_border_lod_tier_parts(root_node, 1, lod1_parts)
+		_collect_border_lod_tier_parts(root_node, 2, lod2_parts)
+		if root_node.get_parent() != null:
+			root_node.get_parent().remove_child(root_node)
+		root_node.free()
+	return {
+		"ok": bool(hres.get("ok", false)),
+		"entry_id": entry_id,
+		"hydrated_from": src,
+		"bounds": bounds,
+		"parts": parts,
+		"lod1_parts": lod1_parts,
+		"lod2_parts": lod2_parts,
+	}
+
+
+func _collect_border_lod_tier_parts(root_node: Node3D, tier: int, out_parts: Array[Dictionary]) -> void:
+	if root_node == null or not root_node.has_meta("lod_nodes"):
+		return
+	var lod_map_raw: Variant = root_node.get_meta("lod_nodes")
+	if not (lod_map_raw is Dictionary):
+		return
+	var lod_map: Dictionary = lod_map_raw as Dictionary
+	var target_grp: Variant = lod_map.get(tier, [])
+	if not (target_grp is Array) or (target_grp as Array).is_empty():
+		return
+	var saved_vis: Array = []
+	for k: int in [0, 1, 2]:
+		var g: Variant = lod_map.get(k, [])
+		if g is Array:
+			for n_raw: Variant in (g as Array):
+				if typeof(n_raw) == TYPE_OBJECT and is_instance_valid(n_raw) and n_raw is Node3D:
+					var n3: Node3D = n_raw as Node3D
+					saved_vis.append([n3, n3.visible])
+					n3.visible = (k == tier)
+	_collect_border_visible_parts(root_node, Transform3D.IDENTITY, out_parts)
+	for sv: Variant in saved_vis:
+		var pair: Array = sv as Array
+		(pair[0] as Node3D).visible = bool(pair[1])
+
+
+func _collect_border_visible_parts(node: Node, acc_xf: Transform3D, out_parts: Array[Dictionary]) -> void:
+	var cur_xf: Transform3D = acc_xf
+	if node is Node3D:
+		var n3: Node3D = node as Node3D
+		if not n3.visible:
+			return
+		cur_xf = acc_xf * n3.transform
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null and mi.mesh.get_surface_count() > 0:
+			var dup_mesh: Mesh = mi.mesh.duplicate(false) as Mesh
+			if dup_mesh != null:
+				for s_idx: int in range(dup_mesh.get_surface_count()):
+					var active_mat: Material = mi.material_override if mi.material_override != null else mi.get_active_material(s_idx)
+					if active_mat != null:
+						dup_mesh.surface_set_material(s_idx, active_mat)
+				out_parts.append({
+					"name": mi.name,
+					"mesh": dup_mesh,
+					"local_xform": cur_xf,
+				})
+	for ch: Node in node.get_children():
+		_collect_border_visible_parts(ch, cur_xf, out_parts)
+
+
+static func _estimate_stream_mesh_tris(mesh: Mesh) -> int:
+	if mesh == null:
+		return 0
+	var total: int = 0
+	for s: int in range(mesh.get_surface_count()):
+		if mesh.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
+			continue
+		var il: int = mesh.surface_get_array_index_len(s)
+		if il >= 3:
+			total += il / 3
+		else:
+			total += mesh.surface_get_array_len(s) / 3
+	return total
+
+
+static func _match_border_lod_mesh(
+	fallback_mesh: Mesh,
+	lod0_local_xf: Transform3D,
+	part_idx: int,
+	lod_parts: Array
+) -> Mesh:
+	if lod_parts.is_empty():
+		return fallback_mesh
+	var cand_dict: Dictionary = {}
+	if part_idx >= 0 and part_idx < lod_parts.size() and lod_parts[part_idx] is Dictionary:
+		cand_dict = lod_parts[part_idx] as Dictionary
+	elif part_idx == 0 and lod_parts[0] is Dictionary:
+		cand_dict = lod_parts[0] as Dictionary
+	else:
+		return fallback_mesh
+	var cand_mesh: Mesh = cand_dict.get("mesh", null) as Mesh
+	if cand_mesh == null or cand_mesh.get_surface_count() == 0:
+		return fallback_mesh
+	var cand_xf: Transform3D = cand_dict.get("local_xform", Transform3D.IDENTITY) as Transform3D
+	if cand_xf.origin.distance_to(lod0_local_xf.origin) > 0.15:
+		return fallback_mesh
+	if _estimate_stream_mesh_tris(cand_mesh) >= _estimate_stream_mesh_tris(fallback_mesh):
+		return fallback_mesh
+	return cand_mesh
+
+
+static func _stream_distance_point_to_aabb(p: Vector3, aabb: AABB) -> float:
+	var bmin: Vector3 = aabb.position
+	var bmax: Vector3 = aabb.position + aabb.size
+	var dx: float = maxf(bmin.x - p.x, maxf(0.0, p.x - bmax.x))
+	var dy: float = maxf(bmin.y - p.y, maxf(0.0, p.y - bmax.y))
+	var dz: float = maxf(bmin.z - p.z, maxf(0.0, p.z - bmax.z))
+	return sqrt(dx * dx + dy * dy + dz * dz)
+
+
+func _build_world_stream_shadow_lod_index() -> void:
+	_shadow_lod_records.clear()
+	_stream_decimated_mesh_cache.clear()
+	_last_shadow_lod_cam_pos = Vector3(1e9, 1e9, 1e9)
+	_last_shadow_lod_tier = ""
+
+	var roots_spec: Array[Array] = [
+		[_landmarks_root, "landmark"],
+		[_kit_root, "kit"],
+		[_buildings_root, "building"],
+		[_props_root, "prop"],
+		[_borders_root, "border"],
+		[_city_dresser, "dresser"],
+		[_hydromill_composer, "hydromill"],
+		[_pilot_v5_plinths_root, "plinth"],
+		[_mountain_city_patch, "plinth"],
+		[_terrain_root, "terrain"],
+	]
+	for rs: Array in roots_spec:
+		var rnode: Node = rs[0] as Node
+		var kind_s: String = str(rs[1])
+		if rnode != null and is_instance_valid(rnode):
+			_collect_stream_shadow_lod_records(rnode, Transform3D.IDENTITY, kind_s, false, false)
+
+
+func _get_or_build_stream_decimated_mesh(src_mesh: Mesh, cell_size_m: float) -> Mesh:
+	if src_mesh == null:
+		return null
+	var ckey: String = "%d_%.2f" % [src_mesh.get_instance_id(), cell_size_m]
+	if _stream_decimated_mesh_cache.has(ckey):
+		return _stream_decimated_mesh_cache[ckey] as Mesh
+	var dec: Mesh = SeedMountainCity._build_decimated_voxel_hlod_mesh(src_mesh, cell_size_m)
+	if dec == null:
+		dec = src_mesh
+	_stream_decimated_mesh_cache[ckey] = dec
+	return dec
+
+
+func _collect_stream_shadow_lod_records(
+	node: Node,
+	acc_xf: Transform3D,
+	kind_s: String,
+	monumental_inherited: bool,
+	has_baked_lods_inherited: bool,
+	skyline_protected_inherited: bool = false
+) -> void:
+	var cur_xf: Transform3D = acc_xf
+	var is_mon: bool = monumental_inherited or bool(node.get_meta("hlod_monumental", false))
+	var is_sky_prot: bool = skyline_protected_inherited or MegacityHlod.is_skyline_protected_landmark(node)
+	var has_baked_lods: bool = has_baked_lods_inherited
+	if not has_baked_lods and node.has_meta("lod_nodes"):
+		var lm: Variant = node.get_meta("lod_nodes")
+		if lm is Dictionary:
+			var l1: Variant = (lm as Dictionary).get(1, [])
+			var l2: Variant = (lm as Dictionary).get(2, [])
+			if (l1 is Array and not (l1 as Array).is_empty()) or (l2 is Array and not (l2 as Array).is_empty()):
+				has_baked_lods = true
+
+	if node is Node3D:
+		var n3: Node3D = node as Node3D
+		# Never unhide hidden baked LOD1/LOD2 children on prop/plinth/border interactive subtrees
+		if (kind_s == "prop" or kind_s == "plinth" or kind_s == "border") and not n3.visible:
+			return
+		cur_xf = acc_xf * n3.transform
+
+	if node is MultiMeshInstance3D:
+		var mmi: MultiMeshInstance3D = node as MultiMeshInstance3D
+		if mmi.multimesh != null and mmi.multimesh.mesh != null:
+			var aabb_w: AABB = mmi.get_meta("batch_world_aabb", AABB()) as AABB
+			if aabb_w.size.length_squared() < 1e-4:
+				aabb_w = cur_xf * mmi.get_aabb()
+			var sub_kind: String = kind_s
+			if kind_s == "border":
+				if bool(mmi.get_meta("border_is_tree", false)):
+					sub_kind = "border_tree"
+				elif bool(mmi.get_meta("border_is_small_prop", false)):
+					sub_kind = "border_prop_small"
+				else:
+					sub_kind = "border_prop_medium"
+			var lod0: Mesh = mmi.get_meta("hlod_mesh_lod0", mmi.multimesh.mesh) as Mesh
+			var lod1: Mesh = mmi.get_meta("hlod_mesh_lod1", lod0) as Mesh
+			var lod2: Mesh = mmi.get_meta("hlod_mesh_lod2", lod1) as Mesh
+			_shadow_lod_records.append({
+				"node": mmi,
+				"is_mmi": true,
+				"kind": sub_kind,
+				"aabb": aabb_w,
+				"monumental": is_mon,
+				"is_outer_ring": bool(mmi.get_meta("border_is_outer_ring", false)),
+				"lod0": lod0,
+				"lod1": lod1,
+				"lod2": lod2,
+			})
+	elif node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null and mi.mesh.get_surface_count() > 0:
+			var aabb_w: AABB = cur_xf * mi.mesh.get_aabb()
+			var sub_kind: String = kind_s
+			if kind_s == "prop" or kind_s == "border":
+				sub_kind = "prop_small" if aabb_w.size.length() < 3.5 else "prop_medium"
+			var rec: Dictionary = {
+				"node": mi,
+				"is_mmi": false,
+				"kind": sub_kind,
+				"aabb": aabb_w,
+				"monumental": is_mon,
+				"skyline_protected": is_sky_prot,
+				"is_outer_ring": false,
+			}
+			# Synthesize multi-surface coarse-voxel HLOD1/HLOD2 ArrayMesh (preserving exact
+			# voxel_atlas materials & silhouette, ZERO BoxMesh proxies!) for non-skyline un-LOD'd
+			# high-poly buildings/landmarks/kits. NEVER decimate skyline-protected L17..L20 spires!
+			if (not has_baked_lods) and (not is_sky_prot) and (sub_kind == "building" or sub_kind == "landmark" or sub_kind == "kit"):
+				var src_tris: int = _estimate_stream_mesh_tris(mi.mesh)
+				if src_tris > 5500:
+					var lod0_m: Mesh = mi.mesh
+					var lod1_m: Mesh = _get_or_build_stream_decimated_mesh(lod0_m, 0.90) if src_tris > 18000 else lod0_m
+					var lod2_m: Mesh = _get_or_build_stream_decimated_mesh(lod0_m, 1.45)
+					if lod2_m != lod0_m or lod1_m != lod0_m:
+						rec["swap_mesh_lod0"] = lod0_m
+						rec["swap_mesh_lod1"] = lod1_m
+						rec["swap_mesh_lod2"] = lod2_m
+			_shadow_lod_records.append(rec)
+
+	for ch: Node in node.get_children():
+		_collect_stream_shadow_lod_records(ch, cur_xf, kind_s, is_mon, has_baked_lods, is_sky_prot)
+
+
+func _update_world_stream_shadow_and_lod_budget(
+	camera_pos: Vector3,
+	quality_tier: String,
+	force: bool = false
+) -> void:
+	if _shadow_lod_records.is_empty():
+		return
+	var norm_tier: String = SeedVisualBudget.normalize_quality_tier(quality_tier)
+	if (not force) and norm_tier == _last_shadow_lod_tier and camera_pos.distance_squared_to(_last_shadow_lod_cam_pos) < 16.0:
+		return
+	_last_shadow_lod_cam_pos = camera_pos
+	_last_shadow_lod_tier = norm_tier
+
+	var policy: Dictionary = SeedVisualBudget.get_tier_visual_policy(norm_tier)
+	var dist_cull_m: float = float(policy.get("district_cull_distance_m", 1800.0))
+	var mon_horizon_m: float = float(QUALITY_MONUMENTAL_HORIZON_M.get(norm_tier, 1650.0))
+	var district_sh_m: float = float(policy.get("district_shadow_distance_m", 140.0))
+	var plinth_vis_m: float = float(policy.get("plinth_vis_end_m", 380.0))
+	var plinth_sh_m: float = float(policy.get("plinth_shadow_distance_m", 130.0))
+	var prop_med_vis_m: float = float(policy.get("prop_medium_vis_end_m", 190.0))
+	var prop_small_vis_m: float = float(policy.get("prop_small_vis_end_m", 100.0))
+	var prop_sh_m: float = float(policy.get("prop_shadow_distance_m", 110.0))
+
+	# BorderMM real LOD distance thresholds (strictly monotonic Low < Med < High < Ultra)
+	var tree_d0: float = 18.0
+	var tree_d1: float = 55.0
+	var tree_vis_m: float = 130.0
+	var tree_sh_m: float = 48.0
+	match norm_tier:
+		"Low":
+			tree_d0 = 18.0
+			tree_d1 = 55.0
+			tree_vis_m = 130.0
+			tree_sh_m = 48.0
+		"Medium":
+			tree_d0 = 32.0
+			tree_d1 = 95.0
+			tree_vis_m = 170.0
+			tree_sh_m = 72.0
+		"High":
+			tree_d0 = 48.0
+			tree_d1 = 135.0
+			tree_vis_m = 215.0
+			tree_sh_m = 95.0
+		"Ultra":
+			tree_d0 = 85.0
+			tree_d1 = 210.0
+			tree_vis_m = 290.0
+			tree_sh_m = 140.0
+
+	for rec: Dictionary in _shadow_lod_records:
+		var node_v: Variant = rec.get("node", null)
+		if node_v == null or not is_instance_valid(node_v):
+			continue
+		var gi: GeometryInstance3D = node_v as GeometryInstance3D
+		var kind_s: String = str(rec["kind"])
+		var aabb_w: AABB = rec["aabb"] as AABB
+		var dist_m: float = _stream_distance_point_to_aabb(camera_pos, aabb_w)
+		var is_mon: bool = bool(rec.get("monumental", false))
+
+		if kind_s == "terrain":
+			gi.visibility_range_begin = 0.0
+			gi.visibility_range_end = 2800.0
+			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			continue
+
+		if kind_s == "border_tree" or kind_s == "border_prop_small" or kind_s == "border_prop_medium":
+			var mmi: MultiMeshInstance3D = gi as MultiMeshInstance3D
+			var is_tree: bool = (kind_s == "border_tree")
+			var is_small: bool = (kind_s == "border_prop_small")
+			var is_outer: bool = bool(rec.get("is_outer_ring", false))
+			var eff_vis_end: float = tree_vis_m if is_tree else (prop_small_vis_m if is_small else prop_med_vis_m)
+			var m_vis: bool = dist_m <= eff_vis_end
+			mmi.visible = m_vis
+			mmi.visibility_range_begin = 0.0
+			mmi.visibility_range_end = eff_vis_end
+			if mmi.multimesh != null:
+				var target_m: Mesh = rec.get("lod0", null) as Mesh
+				if is_outer and norm_tier != "Ultra":
+					target_m = rec.get("lod2", target_m) as Mesh if dist_m > tree_d0 else (rec.get("lod1", target_m) as Mesh)
+				elif dist_m > tree_d1:
+					target_m = rec.get("lod2", target_m) as Mesh
+				elif dist_m > tree_d0:
+					target_m = rec.get("lod1", target_m) as Mesh
+				if target_m != null and mmi.multimesh.mesh != target_m:
+					mmi.multimesh.mesh = target_m
+			var want_sh: bool = false
+			if m_vis:
+				if is_tree:
+					want_sh = (not is_outer) and (dist_m <= tree_sh_m)
+				elif is_small:
+					want_sh = (not is_outer) and (dist_m <= minf(prop_sh_m * 0.45, 42.0))
+				else:
+					want_sh = (not is_outer) and (dist_m <= prop_sh_m)
+			mmi.cast_shadow = (
+				GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				if want_sh
+				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			)
+			continue
+
+		if kind_s == "prop_small" or kind_s == "prop_medium":
+			var eff_vis_p: float = prop_small_vis_m if kind_s == "prop_small" else prop_med_vis_m
+			var p_vis: bool = dist_m <= eff_vis_p
+			gi.visible = p_vis
+			gi.visibility_range_begin = 0.0
+			gi.visibility_range_end = eff_vis_p
+			var p_sh: bool = p_vis and (dist_m <= (minf(prop_sh_m * 0.55, 55.0) if kind_s == "prop_small" else prop_sh_m))
+			gi.cast_shadow = (
+				GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				if p_sh
+				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			)
+			continue
+
+		if kind_s == "plinth":
+			var pl_vis: bool = dist_m <= plinth_vis_m
+			gi.visible = pl_vis
+			gi.visibility_range_begin = 0.0
+			gi.visibility_range_end = plinth_vis_m
+			gi.cast_shadow = (
+				GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				if (pl_vis and dist_m <= plinth_sh_m)
+				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			)
+			continue
+
+		if kind_s == "hydromill":
+			var hm_vis_end: float = maxf(prop_med_vis_m + 60.0, 220.0)
+			gi.visibility_range_begin = 0.0
+			gi.visibility_range_end = hm_vis_end
+			gi.cast_shadow = (
+				GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				if dist_m <= prop_sh_m
+				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			)
+			continue
+
+		if kind_s == "dresser":
+			# SeedCityDresser manages its own LOD/visibility; enforce finite range + shadow distance only
+			if gi.visibility_range_end <= 0.0:
+				gi.visibility_range_end = prop_med_vis_m
+			gi.cast_shadow = (
+				GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				if dist_m <= prop_sh_m
+				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			)
+			continue
+
+		# Landmarks, MegacityKitModules, and DistrictBuildingsV1: MegacityHlod owns baked LOD0/LOD1/LOD2
+		# child visibility; enforce finite visibility_range_end aligned with HLOD lod2 / monumental horizon
+		# (while keeping skyline-protected L17..L20 spires visible >= 2200m), distance-tiered shadow culling,
+		# and real far coarse-voxel HLOD mesh swaps for un-LOD'd high-poly meshes (> 5.5K tris).
+		var hlod_d: Array = QUALITY_LOD_DISTANCES.get(norm_tier, [72.0, 220.0, 650.0]) as Array
+		var is_sky_p: bool = bool(rec.get("skyline_protected", false))
+		var eff_struct_vis: float = (
+			maxf(mon_horizon_m, 2200.0)
+			if is_sky_p
+			else (mon_horizon_m if is_mon else minf(dist_cull_m, float(hlod_d[2])))
+		)
+		gi.visibility_range_begin = 0.0
+		gi.visibility_range_end = eff_struct_vis
+		var eff_struct_sh: float = district_sh_m
+		gi.cast_shadow = (
+			GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			if dist_m <= eff_struct_sh
+			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		)
+		if rec.has("swap_mesh_lod0") and gi is MeshInstance3D:
+			var smi: MeshInstance3D = gi as MeshInstance3D
+			var sd0: float = float(hlod_d[0]) * 1.4
+			var sd1: float = float(hlod_d[1])
+			var target_sm: Mesh = rec["swap_mesh_lod0"] as Mesh
+			if dist_m > sd1:
+				target_sm = rec["swap_mesh_lod2"] as Mesh
+			elif dist_m > sd0:
+				target_sm = rec["swap_mesh_lod1"] as Mesh
+			if target_sm != null and smi.mesh != target_sm:
+				smi.mesh = target_sm
 
 
 # ============================================================================

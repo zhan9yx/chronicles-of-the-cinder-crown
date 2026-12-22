@@ -247,6 +247,7 @@ var _rpg_progression: Node = null
 var _audio_director: Node = null
 var _hud: Node = null
 var _attached: bool = false
+var manage_npc_visuals_stepping: bool = true
 
 var _sim_clock_ms: int = 0
 var _hitstop_remaining_s: float = 0.0
@@ -876,8 +877,10 @@ func step_ecology_and_combat(delta: float, context: Dictionary = {}) -> Dictiona
 		u["active_primitive"] = str(ov_res.get("active_primitive", next_state))
 		_unit_state[cid] = u
 
-	# Advance underlying CreatureAnimator + Option B eye shaders cleanly
-	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("step_visuals"):
+	# Advance underlying CreatureAnimator + Option B eye shaders only when standalone
+	# (when mounted inside SeedWorldMain, SeedWorldMain invokes _npc_ecology.step_visuals() ONCE per frame).
+	var should_step_visuals: bool = manage_npc_visuals_stepping and not bool(context.get("skip_npc_visuals", false))
+	if should_step_visuals and _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("step_visuals"):
 		_npc_ecology.call("step_visuals", dt, {"ambient_light": ambient_light, "hour": hour_val}, player_pos)
 
 	if _rpg_progression != null and is_instance_valid(_rpg_progression) and _rpg_progression.has_method("step_rpg"):

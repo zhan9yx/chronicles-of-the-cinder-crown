@@ -246,7 +246,7 @@ const TIER_LIGHTING_PROFILES: Dictionary = {
 		"directional_shadow_size": 2048,
 		"directional_atlas_16_bits": true,
 		"positional_shadow_atlas_size": 2048,
-		"directional_shadow_max_distance_m": 260.0,
+		"directional_shadow_max_distance_m": 180.0,
 		"directional_shadow_splits": 2,
 		"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
 		"shadow_split_1": 0.12,
@@ -298,22 +298,22 @@ const TIER_LIGHTING_PROFILES: Dictionary = {
 	},
 	"High": {
 		"quality_tier": "High",
-		"directional_shadow_size": 4096,
+		"directional_shadow_size": 2048,
 		"directional_atlas_16_bits": true,
 		"positional_shadow_atlas_size": 2048,
-		"directional_shadow_max_distance_m": 600.0,
+		"directional_shadow_max_distance_m": 240.0,
 		"directional_shadow_splits": 4,
 		"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS,
-		"shadow_split_1": 0.06,
-		"shadow_split_2": 0.16,
-		"shadow_split_3": 0.40,
-		"shadow_blend_splits": true,
+		"shadow_split_1": 0.083333,
+		"shadow_split_2": 0.333333,
+		"shadow_split_3": 0.625,
+		"shadow_blend_splits": false,
 		"shadow_fade_start": 0.85,
 		"shadow_bias": 0.03,
 		"shadow_normal_bias": 1.2,
 		"shadow_blur": 1.2,
 		"shadow_pancake_size": 24.0,
-		"shadow_soft_quality": 3,
+		"shadow_soft_quality": 2,
 		"volumetric_fog_enabled": true,
 		"volumetric_fog_density_scale": 1.0,
 		"volumetric_fog_length_m": 192.0,
@@ -330,9 +330,9 @@ const TIER_LIGHTING_PROFILES: Dictionary = {
 		"ssao_sharpness": 0.98,
 		"ssao_light_affect": 0.15,
 		"ssao_ao_channel_affect": 0.6,
-		"ssil_enabled": true,
+		"ssil_enabled": false,
 		"ssil_radius": 6.0,
-		"ssil_intensity": 1.2,
+		"ssil_intensity": 0.0,
 		"ssil_sharpness": 0.98,
 		"ssil_normal_rejection": 1.0,
 		"sdfgi_enabled": false,
@@ -341,7 +341,7 @@ const TIER_LIGHTING_PROFILES: Dictionary = {
 		"sdfgi_use_occlusion": true,
 		"sdfgi_energy": 0.9,
 		"sdfgi_bounce_feedback": 0.4,
-		"ssr_enabled": true,
+		"ssr_enabled": false,
 		"ssr_max_steps": 64,
 		"ssr_fade_in": 0.15,
 		"ssr_fade_out": 2.0,
@@ -469,6 +469,9 @@ const ANOMALOUS_PROFILES: Dictionary = {
 	},
 }
 
+# Minimum sun-angle delta (deg) required to push routine ToD lighting updates when all non-sun fields match.
+const MIN_SUN_ANGLE_DELTA_DEG: float = 0.08
+
 # Static instance-ID keyed registry (strictly stores plain data; NEVER strong Node/Resource refs).
 static var _target_states: Dictionary = {}
 static var _explicit_tick_id: int = -1
@@ -479,6 +482,10 @@ static var _calibration_config_cache_path: String = ""
 static var _last_sun_light_ref: WeakRef = null
 static var _last_world_env_ref: WeakRef = null
 static var _last_env_root_ref: WeakRef = null
+static var _hw_directional_atlas_size: int = -1
+static var _hw_directional_atlas_16_bits: bool = false
+static var _hw_directional_atlas_initialized: bool = false
+static var _hw_soft_shadow_quality: int = -1
 
 # Instance weak bindings for `capture_effective_lighting_state()` and calibrated application
 # (strictly WeakRef, NEVER strong Node/Resource references -> 0 orphan leaks).
@@ -2332,24 +2339,40 @@ static func apply_lighting_frame(
 	if bool(state["tier_locked_by_telemetry"]) and incoming_tier != str(state["quality_tier"]) and not is_cal_transition:
 		state["tier_clobber_count"] = int(state["tier_clobber_count"]) + 1
 
-	# Idempotent deduplication: if target already has this exact LightingFrame, avoid duplicate hardware writes
+	# Idempotent deduplication: if target already has this exact LightingFrame, OR if only
+	# the sun angle shifted below MIN_SUN_ANGLE_DELTA_DEG while preset/ablation/tier/weather/FX match,
+	# avoid duplicate hardware writes, shadow atlas churn, and sky radiance cubemap rebuilds.
+	var last_frame_dict: Dictionary = state.get("last_applied_frame", {}) as Dictionary
 	var target_matches_live: bool = _live_targets_match_frame(frame, sun_light, world_env)
-	if str(state["last_frame_signature"]) == incoming_sig and target_matches_live:
+	var is_exact_dup: bool = (str(state["last_frame_signature"]) == incoming_sig and target_matches_live)
+	var is_micro_sun_dup: bool = false
+	if (
+		not is_exact_dup
+		and not is_cal_transition
+		and not bool(state.get("_allow_tier_transition_this_apply", false))
+		and not last_frame_dict.is_empty()
+		and _is_micro_sun_only_delta(last_frame_dict, frame, MIN_SUN_ANGLE_DELTA_DEG)
+		and _live_targets_match_frame(last_frame_dict, sun_light, world_env)
+	):
+		is_micro_sun_dup = true
+	if is_exact_dup or is_micro_sun_dup:
 		state["skipped_duplicate_applies"] = int(state["skipped_duplicate_applies"]) + 1
 		state["last_writer"] = WRITER_ID
 		_last_target_key = target_key
+		var ret_frame: Dictionary = last_frame_dict if is_micro_sun_dup else frame
+		var ret_sun_dir: Vector3 = _extract_vector3((ret_frame.get("sun", {}) as Dictionary).get("direction", incoming_sun_dir))
 		return {
 			"ok": true,
 			"applied": false,
 			"deduplicated": true,
 			"last_writer": WRITER_ID,
 			"quality_tier": incoming_tier,
-			"preset_id": str(frame.get("preset_id", DEFAULT_PRESET_ID)),
+			"preset_id": str(ret_frame.get("preset_id", DEFAULT_PRESET_ID)),
 			"frame_apply_count_per_tick": int(state["frame_apply_count_per_tick"]),
 			"conflicting_overwrite_count": int(state["conflicting_overwrite_count"]),
 			"tier_clobber_count": int(state["tier_clobber_count"]),
-			"sun_direction": incoming_sun_dir,
-			"frame": frame,
+			"sun_direction": ret_sun_dir,
+			"frame": ret_frame,
 		}
 
 	# Conflict accounting if a second distinct write occurs in the exact same tick
@@ -2397,9 +2420,15 @@ static func apply_lighting_frame(
 	state["applied_positional_atlas_size"] = pos_atlas_sz
 	state["applied_soft_shadow_quality"] = soft_q
 	if not is_headless_now and RenderingServer.get_rendering_device() != null:
-		RenderingServer.directional_shadow_atlas_set_size(dir_atlas_sz, dir_atlas_16)
-		RenderingServer.directional_soft_shadow_filter_set_quality(soft_q)
-		RenderingServer.positional_soft_shadow_filter_set_quality(soft_q)
+		if not _hw_directional_atlas_initialized or _hw_directional_atlas_size != dir_atlas_sz or _hw_directional_atlas_16_bits != dir_atlas_16:
+			RenderingServer.directional_shadow_atlas_set_size(dir_atlas_sz, dir_atlas_16)
+			_hw_directional_atlas_size = dir_atlas_sz
+			_hw_directional_atlas_16_bits = dir_atlas_16
+			_hw_directional_atlas_initialized = true
+		if _hw_soft_shadow_quality != soft_q:
+			RenderingServer.directional_soft_shadow_filter_set_quality(soft_q)
+			RenderingServer.positional_soft_shadow_filter_set_quality(soft_q)
+			_hw_soft_shadow_quality = soft_q
 		state["hardware_atlas_applied"] = true
 	else:
 		state["hardware_atlas_applied"] = false
@@ -2408,7 +2437,7 @@ static func apply_lighting_frame(
 		target_vp = world_env.get_viewport()
 	elif sun_light != null and is_instance_valid(sun_light) and sun_light.is_inside_tree():
 		target_vp = sun_light.get_viewport()
-	if target_vp != null and pos_atlas_sz > 0:
+	if target_vp != null and pos_atlas_sz > 0 and target_vp.positional_shadow_atlas_size != pos_atlas_sz:
 		target_vp.positional_shadow_atlas_size = pos_atlas_sz
 
 	# 2. Mutate WorldEnvironment (Sky, Ambient, Tonemap, Fog, VolumetricFog, Glow, SSAO/SSIL/SDFGI/SSR)
@@ -2855,6 +2884,10 @@ static func reset_diagnostics() -> void:
 	_last_sun_light_ref = null
 	_last_world_env_ref = null
 	_last_env_root_ref = null
+	_hw_directional_atlas_size = -1
+	_hw_directional_atlas_16_bits = false
+	_hw_directional_atlas_initialized = false
+	_hw_soft_shadow_quality = -1
 
 
 # ------------------------------------------------------------------------------
@@ -2915,10 +2948,10 @@ static func _ensure_target_state(target_key: int) -> Dictionary:
 			"tick_first_tier": "",
 			"_allow_tier_transition_this_apply": false,
 			"_allow_calibration_transition_this_apply": false,
-			"applied_directional_atlas_size": 4096,
+			"applied_directional_atlas_size": 2048,
 			"applied_directional_atlas_16_bits": true,
 			"applied_positional_atlas_size": 2048,
-			"applied_soft_shadow_quality": 3,
+			"applied_soft_shadow_quality": 2,
 			"hardware_atlas_applied": false,
 		}
 	return _target_states[target_key] as Dictionary
@@ -2943,16 +2976,101 @@ static func _apply_sky_material(env: Environment, sky_d: Dictionary) -> void:
 		return
 
 	var proc: ProceduralSkyMaterial = env.sky.sky_material as ProceduralSkyMaterial
+	var created_proc: bool = false
 	if proc == null:
 		proc = ProceduralSkyMaterial.new()
 		env.sky.sky_material = proc
-	proc.sky_top_color = sky_d.get("top_color", Color(0.13, 0.30, 0.62, 1.0)) as Color
-	proc.sky_horizon_color = sky_d.get("horizon_color", Color(0.95, 0.69, 0.45, 1.0)) as Color
-	proc.ground_bottom_color = sky_d.get("ground_bottom_color", Color(0.11, 0.10, 0.09, 1.0)) as Color
-	proc.ground_horizon_color = sky_d.get("ground_horizon_color", Color(0.42, 0.35, 0.29, 1.0)) as Color
-	proc.sky_energy_multiplier = float(sky_d.get("energy_multiplier", 0.95))
-	proc.sun_angle_max = float(sky_d.get("sun_angle_max", 30.0))
-	proc.sun_curve = float(sky_d.get("sun_curve", 0.12))
+		created_proc = true
+	var want_top: Color = sky_d.get("top_color", Color(0.13, 0.30, 0.62, 1.0)) as Color
+	var want_hor: Color = sky_d.get("horizon_color", Color(0.95, 0.69, 0.45, 1.0)) as Color
+	var want_gbot: Color = sky_d.get("ground_bottom_color", Color(0.11, 0.10, 0.09, 1.0)) as Color
+	var want_ghor: Color = sky_d.get("ground_horizon_color", Color(0.42, 0.35, 0.29, 1.0)) as Color
+	var want_emult: float = float(sky_d.get("energy_multiplier", 0.95))
+	var want_smax: float = float(sky_d.get("sun_angle_max", 30.0))
+	var want_scurve: float = float(sky_d.get("sun_curve", 0.12))
+	if created_proc or not _colors_close(proc.sky_top_color, want_top, 0.0002):
+		proc.sky_top_color = want_top
+	if created_proc or not _colors_close(proc.sky_horizon_color, want_hor, 0.0002):
+		proc.sky_horizon_color = want_hor
+	if created_proc or not _colors_close(proc.ground_bottom_color, want_gbot, 0.0002):
+		proc.ground_bottom_color = want_gbot
+	if created_proc or not _colors_close(proc.ground_horizon_color, want_ghor, 0.0002):
+		proc.ground_horizon_color = want_ghor
+	if created_proc or absf(proc.sky_energy_multiplier - want_emult) > 0.0002:
+		proc.sky_energy_multiplier = want_emult
+	if created_proc or absf(proc.sun_angle_max - want_smax) > 0.001:
+		proc.sun_angle_max = want_smax
+	if created_proc or absf(proc.sun_curve - want_scurve) > 0.0002:
+		proc.sun_curve = want_scurve
+
+
+static func _is_micro_sun_only_delta(prev_frame: Dictionary, next_frame: Dictionary, min_sun_deg: float) -> bool:
+	if str(prev_frame.get("preset_id", "")) != str(next_frame.get("preset_id", "")):
+		return false
+	if str(prev_frame.get("quality_tier", "")) != str(next_frame.get("quality_tier", "")):
+		return false
+	var p_cal: Dictionary = prev_frame.get("calibration", {}) as Dictionary
+	var n_cal: Dictionary = next_frame.get("calibration", {}) as Dictionary
+	if (
+		str(p_cal.get("preset_id", "")) != str(n_cal.get("preset_id", ""))
+		or str(p_cal.get("ablation_profile_id", "")) != str(n_cal.get("ablation_profile_id", ""))
+		or str(p_cal.get("shadow_experiment_id", "")) != str(n_cal.get("shadow_experiment_id", ""))
+	):
+		return false
+	var p_sun: Dictionary = prev_frame.get("sun", {}) as Dictionary
+	var n_sun: Dictionary = next_frame.get("sun", {}) as Dictionary
+	var p_dir: Vector3 = _extract_vector3(p_sun.get("direction", Vector3.UP))
+	var n_dir: Vector3 = _extract_vector3(n_sun.get("direction", Vector3.UP))
+	if _angle_deg_between(p_dir, n_dir) >= min_sun_deg:
+		return false
+	if absf(float(p_sun.get("energy", 0.0)) - float(n_sun.get("energy", 0.0))) > 0.002:
+		return false
+	if not _colors_close(p_sun.get("color", Color.WHITE) as Color, n_sun.get("color", Color.WHITE) as Color, 0.002):
+		return false
+	if (
+		bool(p_sun.get("shadow_enabled", true)) != bool(n_sun.get("shadow_enabled", true))
+		or int(p_sun.get("shadow_size", 0)) != int(n_sun.get("shadow_size", 0))
+		or int(p_sun.get("shadow_mode", 0)) != int(n_sun.get("shadow_mode", 0))
+		or absf(float(p_sun.get("shadow_max_distance_m", 0.0)) - float(n_sun.get("shadow_max_distance_m", 0.0))) > 0.05
+	):
+		return false
+	var p_fog: Dictionary = prev_frame.get("fog", {}) as Dictionary
+	var n_fog: Dictionary = next_frame.get("fog", {}) as Dictionary
+	if (
+		bool(p_fog.get("fog_enabled", false)) != bool(n_fog.get("fog_enabled", false))
+		or bool(p_fog.get("volumetric_fog_enabled", true)) != bool(n_fog.get("volumetric_fog_enabled", true))
+		or absf(float(p_fog.get("volumetric_fog_density", 0.0)) - float(n_fog.get("volumetric_fog_density", 0.0))) > 0.00005
+		or absf(float(p_fog.get("volumetric_fog_length_m", 0.0)) - float(n_fog.get("volumetric_fog_length_m", 0.0))) > 0.05
+		or absf(float(p_fog.get("volumetric_fog_temporal_reprojection_amount", 0.0)) - float(n_fog.get("volumetric_fog_temporal_reprojection_amount", 0.0))) > 0.01
+	):
+		return false
+	var p_sky: Dictionary = prev_frame.get("sky", {}) as Dictionary
+	var n_sky: Dictionary = next_frame.get("sky", {}) as Dictionary
+	if (
+		not _colors_close(p_sky.get("top_color", Color.BLACK) as Color, n_sky.get("top_color", Color.BLACK) as Color, 0.002)
+		or not _colors_close(p_sky.get("horizon_color", Color.BLACK) as Color, n_sky.get("horizon_color", Color.BLACK) as Color, 0.002)
+		or absf(float(p_sky.get("energy_multiplier", 1.0)) - float(n_sky.get("energy_multiplier", 1.0))) > 0.002
+	):
+		return false
+	var p_fx: Dictionary = prev_frame.get("post_fx", {}) as Dictionary
+	var n_fx: Dictionary = next_frame.get("post_fx", {}) as Dictionary
+	if (
+		bool(p_fx.get("ssao_enabled", true)) != bool(n_fx.get("ssao_enabled", true))
+		or bool(p_fx.get("ssil_enabled", false)) != bool(n_fx.get("ssil_enabled", false))
+		or bool(p_fx.get("sdfgi_enabled", false)) != bool(n_fx.get("sdfgi_enabled", false))
+		or bool(p_fx.get("ssr_enabled", false)) != bool(n_fx.get("ssr_enabled", false))
+	):
+		return false
+	var p_tm: Dictionary = prev_frame.get("tonemap", {}) as Dictionary
+	var n_tm: Dictionary = next_frame.get("tonemap", {}) as Dictionary
+	if (
+		int(p_tm.get("mode", 0)) != int(n_tm.get("mode", 0))
+		or absf(float(p_tm.get("exposure", 1.0)) - float(n_tm.get("exposure", 1.0))) > 0.001
+		or absf(float(p_tm.get("contrast", 1.0)) - float(n_tm.get("contrast", 1.0))) > 0.002
+		or absf(float(p_tm.get("saturation", 1.0)) - float(n_tm.get("saturation", 1.0))) > 0.002
+	):
+		return false
+	return true
 
 
 static func _live_targets_match_frame(

@@ -38,6 +38,7 @@ const WATER_STYLE_STEPPED_VOXEL: int = 1   # Opt 1
 const PARTICLE_PROCESS_SHADER_PATH: String = "res://shaders/seed_particles.gdshader"
 const PARTICLE_DRAW_SHADER_PATH: String = "res://shaders/seed_soft_particle.gdshader"
 const MIST_SHADER_PATH: String = "res://shaders/seed_mist.gdshader"
+const MIST_VISIBILITY_DENSITY_EPSILON: float = 0.0005
 
 @export_range(0.0, 1.0, 0.001) var day_phase01: float = SeedLightingFrame.DEFAULT_HERO_DAY_PHASE01
 @export var sun_azimuth_degrees: float = SeedLightingFrame.DEFAULT_SUN_AZIMUTH_DEG
@@ -53,6 +54,7 @@ var _owns_env: bool = false
 
 var _valley_fog_volume: FogVolume = null
 var _valley_fog_material: ShaderMaterial = null
+var _sibling_weather_volume: Node = null
 var _lantern_lift_light: OmniLight3D = null
 
 # Custom-shader GPUParticles3D (strictly avoiding ParticleProcessMaterial RID leak)
@@ -126,6 +128,7 @@ func attach_to_world(
 
 	_sun_light = sun
 	_world_env = world_env
+	_sibling_weather_volume = null
 	_owns_sun = false
 	_owns_env = false
 
@@ -329,7 +332,8 @@ func step_atmosphere(dt_s: float, focus_world_pos: Vector3 = Vector3.ZERO) -> Di
 	if _lantern_lift_light != null and is_instance_valid(_lantern_lift_light):
 		_lantern_lift_light.global_position = focus_world_pos + Vector3(0.0, 3.6, 0.0)
 
-	if _valley_fog_material != null:
+	_sync_fog_volumes_visibility()
+	if _valley_fog_material != null and _valley_fog_volume != null and is_instance_valid(_valley_fog_volume) and _valley_fog_volume.visible:
 		_valley_fog_material.set_shader_parameter("wind_vector", _wind_vector)
 		_valley_fog_material.set_shader_parameter("advection_time", _sim_time_s)
 
@@ -431,6 +435,9 @@ func get_weather_state() -> Dictionary:
 		"lantern_lift_multiplier": _lantern_lift_multiplier,
 		"precip_particles_emitting": precip_emitting,
 		"anomalous_particles_emitting": anom_emitting,
+		"precip_particles_cast_shadow": int(_precip_particles.cast_shadow) if (_precip_particles != null and is_instance_valid(_precip_particles)) else int(GeometryInstance3D.SHADOW_CASTING_SETTING_OFF),
+		"anomalous_particles_cast_shadow": int(_anomalous_particles.cast_shadow) if (_anomalous_particles != null and is_instance_valid(_anomalous_particles)) else int(GeometryInstance3D.SHADOW_CASTING_SETTING_OFF),
+		"valley_mist_volume_visible": _valley_fog_volume != null and is_instance_valid(_valley_fog_volume) and _valley_fog_volume.visible,
 		"uses_particle_process_material": false,
 		"water_render_style": _water_render_style,
 		"snow_dusting_01": _snow_dusting_01,
@@ -467,6 +474,7 @@ func shutdown() -> Dictionary:
 	if _valley_fog_material != null:
 		_valley_fog_material.shader = null
 	_valley_fog_material = null
+	_sibling_weather_volume = null
 
 	if _lantern_lift_light != null and is_instance_valid(_lantern_lift_light):
 		if _lantern_lift_light.get_parent() != null:
@@ -567,6 +575,7 @@ func _ensure_volumetric_and_particle_nodes() -> void:
 		_precip_particles.one_shot = false
 		_precip_particles.amount = 320
 		_precip_particles.lifetime = 1.35
+		_precip_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_precip_particles.visibility_aabb = AABB(Vector3(-32.0, -24.0, -32.0), Vector3(64.0, 32.0, 64.0))
 		_precip_process_mat = ShaderMaterial.new()
 		_precip_process_mat.shader = _process_shader
@@ -586,6 +595,7 @@ func _ensure_volumetric_and_particle_nodes() -> void:
 		_anomalous_particles.one_shot = false
 		_anomalous_particles.amount = 180
 		_anomalous_particles.lifetime = 3.2
+		_anomalous_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_anomalous_particles.visibility_aabb = AABB(Vector3(-28.0, -6.0, -28.0), Vector3(56.0, 22.0, 56.0))
 		_anomalous_process_mat = ShaderMaterial.new()
 		_anomalous_process_mat.shader = _process_shader
@@ -632,6 +642,7 @@ func _sync_from_authoritative_frame() -> void:
 		_daylight_factor = float(metrics_d["daylight_factor"])
 	if metrics_d.has("lantern_lift_multiplier"):
 		_lantern_lift_multiplier = float(metrics_d["lantern_lift_multiplier"])
+	_sync_fog_volumes_visibility()
 
 
 ## Routes ALL SunLight / WorldEnvironment mutations exclusively through SeedLightingFrame.
@@ -691,11 +702,84 @@ func _apply_atmosphere_state(
 		_valley_fog_material.set_shader_parameter("mist_density", clampf(local_mist_density, 0.0, 0.45))
 		_valley_fog_material.set_shader_parameter("mist_albedo", vol_albedo)
 		_valley_fog_material.set_shader_parameter("wind_vector", _wind_vector)
+	_sync_fog_volumes_visibility(local_mist_density)
 
 	_apply_lantern_lift()
 	_configure_precipitation_particles()
 	_configure_anomalous_particles()
 	_sync_downstream_materials()
+
+
+func _is_single_pass_compositor_active_on_env() -> bool:
+	if _world_env == null or not is_instance_valid(_world_env) or _world_env.compositor == null:
+		return false
+	for eff: CompositorEffect in _world_env.compositor.compositor_effects:
+		if eff != null and eff.enabled and eff.has_method("is_single_pass_active"):
+			if bool(eff.call("is_single_pass_active")):
+				return true
+	return false
+
+
+func _compute_fog_volume_effective_density(fv: FogVolume, raw_mist_override: float = -1.0) -> float:
+	if fv == null or not is_instance_valid(fv):
+		return 0.0
+	if _environment != null and not _environment.volumetric_fog_enabled:
+		return 0.0
+	var mat: Material = fv.material
+	if mat == null:
+		return 0.0
+	if mat is FogMaterial:
+		return maxf(0.0, (mat as FogMaterial).density)
+	if mat is ShaderMaterial:
+		var sm: ShaderMaterial = mat as ShaderMaterial
+		var raw_d: float = clampf(raw_mist_override, 0.0, 1.0) if raw_mist_override >= 0.0 else 0.0
+		if raw_mist_override < 0.0:
+			var md_v: Variant = sm.get_shader_parameter("mist_density")
+			if typeof(md_v) == TYPE_FLOAT or typeof(md_v) == TYPE_INT:
+				raw_d = clampf(float(md_v), 0.0, 1.0)
+			else:
+				raw_d = 0.08
+		var sp_v: Variant = sm.get_shader_parameter("single_pass_compositor_active")
+		var sp_active: bool = (bool(sp_v) if typeof(sp_v) == TYPE_BOOL else false) or _is_single_pass_compositor_active_on_env()
+		var comp_scale: float = 0.0
+		var cs_v: Variant = sm.get_shader_parameter("compositor_mist_scale")
+		if typeof(cs_v) == TYPE_FLOAT or typeof(cs_v) == TYPE_INT:
+			comp_scale = clampf(float(cs_v), 0.0, 1.0)
+		var ambient_gate: float = comp_scale if sp_active else 1.0
+		var eff_ambient: float = raw_d * ambient_gate
+		var door_ex: float = 0.0
+		var door_v: Variant = sm.get_shader_parameter("doorway_exchange_01")
+		if typeof(door_v) == TYPE_FLOAT or typeof(door_v) == TYPE_INT:
+			door_ex = maxf(0.0, float(door_v))
+		var plume_d: float = 0.0
+		var plume_v: Variant = sm.get_shader_parameter("plume_density")
+		if typeof(plume_v) == TYPE_FLOAT or typeof(plume_v) == TYPE_INT:
+			plume_d = maxf(0.0, float(plume_v))
+		return maxf(eff_ambient, maxf(raw_d * door_ex, plume_d))
+	return 0.0
+
+
+## Hides SeedValleyMistVolume (and any suppressed sibling/child FogVolume) whenever effective
+## mist density is <= MIST_VISIBILITY_DENSITY_EPSILON so Forward+ skips wasted 3D FBM froxels.
+func _sync_fog_volumes_visibility(valley_mist_density: float = -1.0) -> void:
+	if _valley_fog_volume != null and is_instance_valid(_valley_fog_volume):
+		var eff_v: float = _compute_fog_volume_effective_density(_valley_fog_volume, valley_mist_density)
+		_valley_fog_volume.visible = (eff_v > MIST_VISIBILITY_DENSITY_EPSILON)
+
+	for ch: Node in get_children():
+		if ch is FogVolume and ch != _valley_fog_volume:
+			var cfv: FogVolume = ch as FogVolume
+			cfv.visible = (_compute_fog_volume_effective_density(cfv) > MIST_VISIBILITY_DENSITY_EPSILON)
+
+	if _sibling_weather_volume == null or not is_instance_valid(_sibling_weather_volume):
+		var parent_n: Node = get_parent()
+		if parent_n != null and is_instance_valid(parent_n):
+			_sibling_weather_volume = parent_n.get_node_or_null("WeatherVolumeController")
+	if _sibling_weather_volume != null and is_instance_valid(_sibling_weather_volume) and _sibling_weather_volume.has_method("get_mist_volume"):
+		var sib_fv_v: Variant = _sibling_weather_volume.call("get_mist_volume")
+		if sib_fv_v is FogVolume and is_instance_valid(sib_fv_v):
+			var sib_fv: FogVolume = sib_fv_v as FogVolume
+			sib_fv.visible = (_compute_fog_volume_effective_density(sib_fv) > MIST_VISIBILITY_DENSITY_EPSILON)
 
 
 func _apply_lantern_lift() -> void:

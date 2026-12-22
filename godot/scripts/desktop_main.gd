@@ -20,6 +20,9 @@ const SEED_WORLD_SCENE_PATH: String = "res://scenes/seed_world_main.tscn"
 const QUICKSAVE_PATH: String = "user://saves/quicksave.json"
 const VISUAL_TOUR_V07_CONFIG_PATH: String = "res://data/visual_tour_v07.json"
 const REQUIRED_EXTENSION_CLASSES: Array[String] = ["SeedRuntimeNode", "SeedSaveNode"]
+const HIDPI_3D_CAP_MAX_HEIGHT_PX: int = 1080
+const HIDPI_3D_CAP_MIN_SCALE: float = 0.5
+const HIDPI_3D_CAP_MAX_SCALE: float = 1.0
 
 @export var force_auto_boot: bool = false
 
@@ -38,6 +41,13 @@ var _visual_capture: SeedNativeVisualCapture = null
 var _visual_tour_world_ref: WeakRef = null
 var _visual_tour_quit_on_done: bool = false
 var _last_visual_tour_receipt: Dictionary = {}
+var _hidpi_3d_cap_enabled: bool = false
+var _hidpi_3d_cap_applied_scale: float = 1.0
+var _hidpi_3d_cap_applied_mode: int = int(Viewport.SCALING_3D_MODE_BILINEAR)
+var _hidpi_3d_cap_last_vp_size: Vector2i = Vector2i.ZERO
+var _visual_tour_scaling_bypass: bool = false
+var _viewport_size_signal_connected: bool = false
+var _connected_viewport: Viewport = null
 
 
 func _ready() -> void:
@@ -87,6 +97,7 @@ func _process(_delta: float) -> void:
 
 
 func _exit_tree() -> void:
+	_disconnect_viewport_resize_signal()
 	cancel_visual_tour()
 	_detach_and_free_live_controls(true)
 	_disconnect_launch_menu_signals()
@@ -302,6 +313,9 @@ func get_boot_report() -> Dictionary:
 	var tour_st: Dictionary = get_visual_tour_status()
 	report["visual_tour_active"] = bool(tour_st.get("active", false))
 	report["visual_tour_status"] = str(tour_st.get("status", "idle"))
+	var scale_summary: Dictionary = get_viewport_3d_scaling_summary()
+	report["scaling_3d_scale"] = float(scale_summary.get("scaling_3d_scale", 1.0))
+	report["viewport_3d_scaling"] = scale_summary
 	return report
 
 
@@ -316,6 +330,9 @@ func boot_interactive(opts: Dictionary = {}) -> Dictionary:
 		(banner as CanvasItem).visible = false
 
 	var requested_tour: String = str(opts.get("visual_tour", "")).strip_edges()
+	_visual_tour_scaling_bypass = not requested_tour.is_empty()
+	_connect_viewport_resize_signal()
+	apply_hidpi_3d_resolution_cap()
 	if not requested_tour.is_empty():
 		var cfg_path: String = _resolve_visual_tour_config_path(requested_tour)
 		var tour_cfg: Dictionary = SeedNativeVisualCapture.load_tour_config(cfg_path)
@@ -453,8 +470,18 @@ func mount_seed_world(opts: Dictionary = {}) -> Dictionary:
 		add_child(inst)
 	_mounted_world = inst
 	_connect_world_signals()
-	_attach_live_controls_for_world(inst, bool(opts.get("visual_tour_mode", false)))
-	return {"ok": true, "scene": SEED_WORLD_SCENE_PATH, "quality_tier": active_quality_tier}
+	var is_visual_tour_mount: bool = bool(opts.get("visual_tour_mode", false))
+	if is_visual_tour_mount:
+		_visual_tour_scaling_bypass = true
+	_connect_viewport_resize_signal()
+	apply_hidpi_3d_resolution_cap()
+	_attach_live_controls_for_world(inst, is_visual_tour_mount)
+	return {
+		"ok": true,
+		"scene": SEED_WORLD_SCENE_PATH,
+		"quality_tier": active_quality_tier,
+		"scaling_3d_scale": get_scaling_3d_scale(),
+	}
 
 
 func unmount_seed_world(immediate: bool = false) -> void:
@@ -520,10 +547,14 @@ func set_quality_tier(tier: String) -> String:
 	var sb: Node = get_node_or_null("StreamBudget")
 	if sb != null and sb.has_method("allocate_frame_budget"):
 		sb.call("allocate_frame_budget", _policy_tier_name(active_quality_tier), 1024.0)
+	if active_quality_tier == "Ultra":
+		apply_hidpi_3d_resolution_cap()
 	if _mounted_launch_menu != null and is_instance_valid(_mounted_launch_menu) and _mounted_launch_menu.has_method("set_quality_tier"):
 		_mounted_launch_menu.call("set_quality_tier", active_quality_tier)
 	if _mounted_world != null and is_instance_valid(_mounted_world) and _mounted_world.has_method("set_quality_tier"):
 		_mounted_world.call("set_quality_tier", active_quality_tier)
+	if active_quality_tier != "Ultra":
+		apply_hidpi_3d_resolution_cap()
 	if _live_controls != null and is_instance_valid(_live_controls):
 		_live_controls.sync_quality_tier(active_quality_tier)
 	return active_quality_tier
@@ -582,6 +613,8 @@ func pause_session(next_paused: bool) -> Dictionary:
 
 
 func shutdown_clean() -> Dictionary:
+	_disconnect_viewport_resize_signal()
+	_visual_tour_scaling_bypass = false
 	cancel_visual_tour()
 	unmount_seed_world(true)
 	unmount_launch_menu(true)
@@ -606,6 +639,7 @@ func shutdown_clean() -> Dictionary:
 
 	paused = false
 	_interactive_booted = false
+	_restore_native_3d_scaling()
 	boot_mode = "shutdown_complete"
 	return {"ok": true, "boot_mode": boot_mode}
 
@@ -706,8 +740,154 @@ func _on_world_quality_changed(tier: String) -> void:
 	var qp: Node = get_node_or_null("QualityPolicy")
 	if qp != null and qp.has_method("select"):
 		qp.call("select", {"p95_frame_ms": 14.0}, _detect_gpu_backend(), _policy_tier_name(active_quality_tier))
+	apply_hidpi_3d_resolution_cap()
 	if _live_controls != null and is_instance_valid(_live_controls):
 		_live_controls.sync_quality_tier(active_quality_tier)
+
+
+# ============================================================================
+# WP-PERF-F: Windows / Desktop HiDPI 3D Backbuffer 1080p Cap (2D UI Native)
+# ============================================================================
+
+static func compute_hidpi_3d_scaling_plan(
+	viewport_size: Vector2i,
+	quality_tier: String,
+	visual_tour_active: bool = false
+) -> Dictionary:
+	var vp_w: int = maxi(viewport_size.x, 0)
+	var vp_h: int = maxi(viewport_size.y, 0)
+	var norm_tier: String = quality_tier.strip_edges().to_lower()
+	var is_ultra: bool = (norm_tier == "ultra")
+	var should_cap: bool = (not visual_tour_active) and (not is_ultra) and (vp_h > HIDPI_3D_CAP_MAX_HEIGHT_PX)
+	var scale_val: float = 1.0
+	var mode_val: Viewport.Scaling3DMode = Viewport.SCALING_3D_MODE_BILINEAR
+	var mode_name: String = "bilinear"
+	if should_cap:
+		scale_val = clampf(float(HIDPI_3D_CAP_MAX_HEIGHT_PX) / float(vp_h), HIDPI_3D_CAP_MIN_SCALE, HIDPI_3D_CAP_MAX_SCALE)
+		mode_val = Viewport.SCALING_3D_MODE_FSR2
+		mode_name = "fsr2"
+	var eff_w: int = int(round(float(vp_w) * scale_val))
+	var eff_h: int = int(round(float(vp_h) * scale_val))
+	return {
+		"cap_active": should_cap,
+		"cap_max_height_px": HIDPI_3D_CAP_MAX_HEIGHT_PX,
+		"quality_tier": "Ultra" if is_ultra else quality_tier,
+		"visual_tour_bypass": visual_tour_active,
+		"viewport_size": [vp_w, vp_h],
+		"effective_3d_size": [eff_w, eff_h],
+		"scaling_3d_mode": int(mode_val),
+		"scaling_3d_mode_name": mode_name,
+		"scaling_3d_scale": snappedf(scale_val, 0.0001),
+	}
+
+
+func apply_hidpi_3d_resolution_cap(
+	viewport_override: Viewport = null,
+	size_override: Vector2i = Vector2i.ZERO
+) -> Dictionary:
+	var vp: Viewport = viewport_override if viewport_override != null else (get_viewport() if is_inside_tree() else null)
+	var vp_size: Vector2i = size_override
+	if vp_size.x <= 0 or vp_size.y <= 0:
+		if vp is Window:
+			vp_size = (vp as Window).size
+		elif vp is SubViewport:
+			vp_size = (vp as SubViewport).size
+		elif vp != null:
+			var rsz: Vector2 = vp.get_visible_rect().size
+			vp_size = Vector2i(int(rsz.x), int(rsz.y))
+
+	var tour_active: bool = _visual_tour_scaling_bypass or bool(get_visual_tour_status().get("active", false))
+	var plan: Dictionary = compute_hidpi_3d_scaling_plan(vp_size, active_quality_tier, tour_active)
+	var want_mode: Viewport.Scaling3DMode = int(plan["scaling_3d_mode"]) as Viewport.Scaling3DMode
+	var want_scale: float = float(plan["scaling_3d_scale"])
+
+	_hidpi_3d_cap_enabled = bool(plan["cap_active"])
+	_hidpi_3d_cap_applied_scale = want_scale
+	_hidpi_3d_cap_applied_mode = int(want_mode)
+	_hidpi_3d_cap_last_vp_size = vp_size
+
+	if vp != null and is_instance_valid(vp):
+		if want_mode == Viewport.SCALING_3D_MODE_FSR2 and vp.msaa_3d != Viewport.MSAA_DISABLED:
+			vp.msaa_3d = Viewport.MSAA_DISABLED
+		if vp.scaling_3d_mode != want_mode:
+			vp.scaling_3d_mode = want_mode
+		if absf(vp.scaling_3d_scale - want_scale) > 0.0005:
+			vp.scaling_3d_scale = want_scale
+
+	return get_viewport_3d_scaling_summary()
+
+
+func get_scaling_3d_scale() -> float:
+	var vp: Viewport = get_viewport() if is_inside_tree() else null
+	if vp != null and is_instance_valid(vp):
+		return vp.scaling_3d_scale
+	return _hidpi_3d_cap_applied_scale
+
+
+func get_viewport_3d_scaling_summary() -> Dictionary:
+	var vp: Viewport = get_viewport() if is_inside_tree() else null
+	var live_scale: float = vp.scaling_3d_scale if (vp != null and is_instance_valid(vp)) else _hidpi_3d_cap_applied_scale
+	var live_mode: int = int(vp.scaling_3d_mode) if (vp != null and is_instance_valid(vp)) else _hidpi_3d_cap_applied_mode
+	var mode_name: String = "fsr2" if live_mode == int(Viewport.SCALING_3D_MODE_FSR2) else ("fsr" if live_mode == int(Viewport.SCALING_3D_MODE_FSR) else "bilinear")
+	var vp_w: int = _hidpi_3d_cap_last_vp_size.x
+	var vp_h: int = _hidpi_3d_cap_last_vp_size.y
+	if (vp_w <= 0 or vp_h <= 0) and vp != null and is_instance_valid(vp):
+		if vp is Window:
+			vp_w = (vp as Window).size.x
+			vp_h = (vp as Window).size.y
+		elif vp is SubViewport:
+			vp_w = (vp as SubViewport).size.x
+			vp_h = (vp as SubViewport).size.y
+	return {
+		"cap_active": _hidpi_3d_cap_enabled,
+		"cap_max_height_px": HIDPI_3D_CAP_MAX_HEIGHT_PX,
+		"quality_tier": active_quality_tier,
+		"visual_tour_bypass": _visual_tour_scaling_bypass,
+		"viewport_size": [vp_w, vp_h],
+		"effective_3d_size": [int(round(float(vp_w) * live_scale)), int(round(float(vp_h) * live_scale))],
+		"scaling_3d_mode": live_mode,
+		"scaling_3d_mode_name": mode_name,
+		"scaling_3d_scale": snappedf(live_scale, 0.0001),
+	}
+
+
+func _restore_native_3d_scaling() -> void:
+	_hidpi_3d_cap_enabled = false
+	_hidpi_3d_cap_applied_scale = 1.0
+	_hidpi_3d_cap_applied_mode = int(Viewport.SCALING_3D_MODE_BILINEAR)
+	_hidpi_3d_cap_last_vp_size = Vector2i.ZERO
+	var vp: Viewport = get_viewport() if is_inside_tree() else null
+	if vp != null and is_instance_valid(vp):
+		if vp.scaling_3d_mode != Viewport.SCALING_3D_MODE_BILINEAR:
+			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+		if absf(vp.scaling_3d_scale - 1.0) > 0.0005:
+			vp.scaling_3d_scale = 1.0
+
+
+func _connect_viewport_resize_signal() -> void:
+	var vp: Viewport = get_viewport() if is_inside_tree() else null
+	if vp == null or not is_instance_valid(vp):
+		return
+	if _connected_viewport == vp and _viewport_size_signal_connected:
+		return
+	_disconnect_viewport_resize_signal()
+	if not vp.size_changed.is_connected(_on_viewport_size_changed):
+		vp.size_changed.connect(_on_viewport_size_changed)
+	_connected_viewport = vp
+	_viewport_size_signal_connected = true
+
+
+func _disconnect_viewport_resize_signal() -> void:
+	if _connected_viewport != null and is_instance_valid(_connected_viewport):
+		if _connected_viewport.size_changed.is_connected(_on_viewport_size_changed):
+			_connected_viewport.size_changed.disconnect(_on_viewport_size_changed)
+	_connected_viewport = null
+	_viewport_size_signal_connected = false
+
+
+func _on_viewport_size_changed() -> void:
+	if _interactive_booted:
+		apply_hidpi_3d_resolution_cap()
 
 
 # ============================================================================
@@ -742,6 +922,8 @@ func start_visual_tour(opts: Dictionary = {}) -> Dictionary:
 		_last_visual_tour_receipt = fail_rec
 		return fail_rec
 
+	_visual_tour_scaling_bypass = true
+	apply_hidpi_3d_resolution_cap()
 	_visual_tour_quit_on_done = bool(opts.get("quit_on_complete", false))
 	var cap_opts: Dictionary = {
 		"tour_id": str(opts.get("tour_id", "v07")),
@@ -772,6 +954,9 @@ func start_visual_tour(opts: Dictionary = {}) -> Dictionary:
 		if not bool(wres.get("ok", false)):
 			_last_visual_tour_receipt = wrec
 			_visual_tour_world_ref = null
+			_visual_tour_scaling_bypass = false
+			if _interactive_booted:
+				apply_hidpi_3d_resolution_cap()
 			set_process(false)
 			push_warning("DesktopMain: Visual tour unavailable (status=%s, backend=%s)" % [
 				str(wres.get("status", wrec.get("status", "error"))),
@@ -809,6 +994,9 @@ func start_visual_tour(opts: Dictionary = {}) -> Dictionary:
 		var rec: Dictionary = cap.build_receipt()
 		_last_visual_tour_receipt = rec.duplicate(true)
 		_visual_capture = null
+		_visual_tour_scaling_bypass = false
+		if _interactive_booted:
+			apply_hidpi_3d_resolution_cap()
 		set_process(false)
 		push_warning("DesktopMain: Visual tour unavailable (status=%s, backend=%s)" % [
 			str(rec.get("status", "error")),
@@ -853,6 +1041,9 @@ func cancel_visual_tour() -> void:
 		_last_visual_tour_receipt = _visual_capture.build_receipt()
 		_visual_capture = null
 	_visual_tour_quit_on_done = false
+	_visual_tour_scaling_bypass = false
+	if _interactive_booted and _mounted_world != null and is_instance_valid(_mounted_world):
+		apply_hidpi_3d_resolution_cap()
 	if _live_controls != null and is_instance_valid(_live_controls):
 		_live_controls.set_visual_tour_active(false)
 
@@ -903,6 +1094,9 @@ func _finish_visual_tour(step: Dictionary) -> void:
 	_last_visual_tour_receipt = rec.duplicate(true)
 	_visual_capture = null
 	_visual_tour_world_ref = null
+	_visual_tour_scaling_bypass = false
+	if _interactive_booted and _mounted_world != null and is_instance_valid(_mounted_world):
+		apply_hidpi_3d_resolution_cap()
 	if _live_controls != null and is_instance_valid(_live_controls):
 		_live_controls.set_visual_tour_active(false)
 

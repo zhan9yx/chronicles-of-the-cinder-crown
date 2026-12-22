@@ -352,6 +352,19 @@ var _v7_horizon_stable_frames: int = 0
 var _v7_foliage_stable_frames: int = 0
 var _v7_aerial_synced: bool = false
 var _v7_near_field_radius_override: int = -1
+var _v5_enqueued_ring_valid: bool = false
+var _v5_last_enqueued_focus_tile: Vector2i = Vector2i(2147483647, 2147483647)
+var _v5_last_enqueued_revision: int = -1
+var _v5_last_enqueued_tier: String = ""
+var _v7_cached_desired_base_r: int = -1
+var _v7_cached_desired_base_cnt: int = 0
+var _v7_cached_col_commits: int = -1
+var _v7_cached_col_res_sz: int = -1
+var _v7_cached_col_in_tree: bool = false
+var _v7_cached_active_col_tiles: int = 0
+var _v7_cached_missing_col_tiles: int = 0
+var _v7_last_readiness_cache_valid: bool = false
+var _v7_last_readiness_has_pending: bool = true
 
 
 func _process(delta: float) -> void:
@@ -3336,6 +3349,16 @@ func stream_relief_around(
 	sync_immediate_radius_tiles: int = 1,
 	max_commit_ms: float = 2.0
 ) -> Dictionary:
+	return _stream_relief_around_core(focus_pos, sync_immediate_radius_tiles, max_commit_ms, Time.get_ticks_usec(), true)
+
+
+func _stream_relief_around_core(
+	focus_pos: Vector3,
+	sync_immediate_radius_tiles: int,
+	max_commit_ms: float,
+	frame_t0_usec: int,
+	include_full_stats: bool
+) -> Dictionary:
 	if not _relief_v5_active or _v5_world_gen_node == null or not is_instance_valid(_v5_world_gen_node) or _v5_queue == null:
 		return {
 			"ok": false,
@@ -3343,9 +3366,13 @@ func stream_relief_around(
 			"error": "relief_v5_not_configured",
 		}
 
+	var budget_ms: float = maxf(max_commit_ms, 0.25)
+	var interactive_mode: bool = budget_ms <= 3.0
+
 	_lru_tick += 1
 	_last_camera_pos = focus_pos
 	var focus_tile: Vector2i = world_to_chunk(focus_pos)
+	var focus_tile_changed: bool = (focus_tile != _last_center_chunk)
 	_last_center_chunk = focus_tile
 
 	# Update movement / view heading vector for directional priority boost
@@ -3365,11 +3392,19 @@ func stream_relief_around(
 	var outer_r_sq: int = outer_r * outer_r
 	var imm_r: int = clampi(sync_immediate_radius_tiles, -1, 3)
 
-	# 1. Touch all resident tiles inside active keep radius so LRU stays strictly accurate
-	for dz: int in range(-outer_r, outer_r + 1):
-		for dx: int in range(-outer_r, outer_r + 1):
-			if dx * dx + dz * dz <= outer_r_sq:
-				_v5_queue.touch_resident(focus_tile.x + dx, focus_tile.y + dz, _lru_tick)
+	var ring_needs_enqueue: bool = (
+		not _v5_enqueued_ring_valid
+		or focus_tile != _v5_last_enqueued_focus_tile
+		or _v5_revision != _v5_last_enqueued_revision
+		or _quality_tier != _v5_last_enqueued_tier
+	)
+
+	# 1. Touch all resident tiles inside active keep radius when focus moved or ring refreshed
+	if ring_needs_enqueue or focus_tile_changed:
+		for dz: int in range(-outer_r, outer_r + 1):
+			for dx: int in range(-outer_r, outer_r + 1):
+				if dx * dx + dz * dz <= outer_r_sq:
+					_v5_queue.touch_resident(focus_tile.x + dx, focus_tile.y + dz, _lru_tick)
 
 	# 2. Synchronous immediate ring on spawn / missing underfoot guarantee (NEVER spawn over void!)
 	var sync_built_this_call: int = 0
@@ -3401,24 +3436,34 @@ func stream_relief_around(
 			if _install_v5_tile_atomic(pkt_v as Dictionary, same_nl, true):
 				sync_built_this_call += 1
 				_v5_sync_builds += 1
+				_v7_last_readiness_cache_valid = false
 
-	# 3. Poll completed async packets from Rust worker pool and stage non-stale packets
-	var polled_v: Variant = _v5_world_gen_node.call("poll_relief_tiles", 48)
-	var polled: Array = polled_v as Array if (polled_v is Array) else []
-	var stage_res: Dictionary = _v5_queue.stage_polled_packets(polled, focus_tile)
-	_sync_v5_revision_from_rust()
-	_purge_stale_v5_staging_jobs()
-	_prune_distant_v5_staging_jobs(focus_tile, outer_r + 1)
+	# 3. Poll completed async packets from Rust worker pool only when workers have inflight jobs
+	var polled: Array = []
+	var stage_res: Dictionary = {"staged": 0, "dropped_stale": 0}
+	if _v5_queue.get_inflight_count() > 0:
+		var polled_v: Variant = _v5_world_gen_node.call("poll_relief_tiles", 48)
+		polled = polled_v as Array if (polled_v is Array) else []
+		if not polled.is_empty():
+			stage_res = _v5_queue.stage_polled_packets(polled, focus_tile)
+			_v7_last_readiness_cache_valid = false
+		_sync_v5_revision_from_rust()
+	if not _v5_staging_tiles.is_empty():
+		_purge_stale_v5_staging_jobs()
+		if ring_needs_enqueue or focus_tile_changed:
+			_prune_distant_v5_staging_jobs(focus_tile, outer_r + 1)
 
-	# 4. Budgeted main-thread atomic installation (`P95 <= max_commit_ms`, default <= 2.0 ms/frame).
-	# Heavy LOD 0/1 Jolt ConcavePolygonShape3D colliders (>2000 tris) are time-sliced at <=1600 tris/frame
-	# inside dormant `_v5_staging_root` (visible=false, layer=0) while the old tile stays 100% live,
-	# then swapped into `_v5_tiles_root` in ~0.06 ms on the final slice!
+	# 4. Budgeted main-thread atomic installation with strict wall-clock Time.get_ticks_usec() guard.
 	var commit_t0_usec: int = Time.get_ticks_usec()
 	var committed_this_call: int = 0
 	var commit_work_units: int = 0
-	var max_loop_steps: int = 24
+	var max_loop_steps: int = 2 if interactive_mode else 24
 	for _step_i: int in range(max_loop_steps):
+		var wall_elapsed_ms: float = float(Time.get_ticks_usec() - frame_t0_usec) / 1000.0
+		if commit_work_units > 0 and wall_elapsed_ms >= budget_ms * (0.75 if interactive_mode else 0.85):
+			break
+		if commit_work_units == 0 and sync_built_this_call > 0 and wall_elapsed_ms >= budget_ms:
+			break
 		var advanced_any: bool = false
 		if not _v5_staging_tiles.is_empty():
 			var best_sk: String = _pick_best_v5_staging_key(focus_tile)
@@ -3426,12 +3471,13 @@ func stream_relief_around(
 				var sjob: Dictionary = _v5_staging_tiles[best_sk] as Dictionary
 				var job_urgent: bool = bool(sjob.get("urgent", false))
 				var est_slice_ms: float = _estimate_v5_staging_step_ms(sjob)
-				if _v5_queue.should_continue_commit(commit_t0_usec, max_commit_ms, commit_work_units, job_urgent, est_slice_ms):
+				if _v5_queue.should_continue_commit(frame_t0_usec, budget_ms, commit_work_units, job_urgent, est_slice_ms):
 					var step_t0_usec: int = Time.get_ticks_usec()
 					var step_out: Dictionary = _step_v5_staging_job(best_sk)
 					if bool(step_out.get("advanced", false)):
 						commit_work_units += 1
 						advanced_any = true
+						_v7_last_readiness_cache_valid = false
 						var step_ms: float = float(Time.get_ticks_usec() - step_t0_usec) / 1000.0
 						_v5_queue.record_tile_install_ms(step_ms)
 						if bool(step_out.get("finalized", false)):
@@ -3443,7 +3489,7 @@ func stream_relief_around(
 			break
 		var next_urgent: bool = _v5_queue.peek_next_ready_is_urgent(focus_tile)
 		var est_ready_ms: float = _v5_queue.peek_next_ready_estimate_ms(focus_tile, V5_COLLIDER_SLICE_THRESHOLD_TRIS)
-		if not _v5_queue.should_continue_commit(commit_t0_usec, max_commit_ms, commit_work_units, next_urgent, est_ready_ms):
+		if not _v5_queue.should_continue_commit(frame_t0_usec, budget_ms, commit_work_units, next_urgent, est_ready_ms):
 			break
 		var staged_rec: Dictionary = _v5_queue.pop_next_ready_packet(focus_tile)
 		if staged_rec.is_empty():
@@ -3461,6 +3507,7 @@ func stream_relief_around(
 			if _begin_v5_staging_tile(pkt, nl_sig, bool(staged_rec.get("urgent", false))):
 				commit_work_units += 1
 				advanced_any = true
+				_v7_last_readiness_cache_valid = false
 				var begin_ms: float = float(Time.get_ticks_usec() - tile_t0_usec) / 1000.0
 				_v5_queue.record_tile_install_ms(begin_ms)
 		else:
@@ -3469,6 +3516,7 @@ func stream_relief_around(
 				committed_this_call += 1
 				_v5_async_commits += 1
 				advanced_any = true
+				_v7_last_readiness_cache_valid = false
 				var tile_ms: float = float(Time.get_ticks_usec() - tile_t0_usec) / 1000.0
 				_v5_queue.record_tile_install_ms(tile_ms)
 		if not advanced_any:
@@ -3478,130 +3526,159 @@ func stream_relief_around(
 	if commit_work_units > 0:
 		_v5_queue.record_commit_duration_ms(commit_elapsed_ms)
 
-	# 5. Build desired 4-LOD ring requests with exact cardinal neighbor_lods and dispatch async batch
-	_v5_queue.prune_pending_outside(focus_tile, outer_r + 1)
-	var desired_reqs: Array[Dictionary] = []
-	for dz: int in range(-outer_r, outer_r + 1):
-		for dx: int in range(-outer_r, outer_r + 1):
-			var d2: int = dx * dx + dz * dz
-			if d2 > outer_r_sq:
-				continue
-			var tx: int = focus_tile.x + dx
-			var tz: int = focus_tile.y + dz
-			var tkey_req: String = RELIEF_TILE_QUEUE_SCRIPT.tile_key(tx, tz)
-			# Protect resident or actively-staging refined near-field tiles at current revision/tier
-			# from being overwritten back to unrefined base v5 tiles on subsequent ticks.
-			if _v6_refinement_enabled and _v7_scheduler != null and _v7_scheduler.is_tile_in_active_refinement_zone(tx, tz):
-				if _v5_resident_tiles.has(tkey_req):
-					var r_cur: Dictionary = _v5_resident_tiles[tkey_req] as Dictionary
-					if (
-						bool(r_cur.get("refined", false))
-						and int(r_cur.get("revision", -1)) == _v5_revision
-						and str(r_cur.get("quality_tier", "")) == _quality_tier
-					):
-						continue
-				if _v5_staging_tiles.has(tkey_req):
-					var s_cur: Dictionary = _v5_staging_tiles[tkey_req] as Dictionary
-					if bool(s_cur.get("refined", false)) and int(s_cur.get("revision", -1)) == _v5_revision:
-						continue
-			var lod: int = _compute_v5_target_lod(tx, tz, focus_tile, qcfg)
-			var nl: Array[int] = _compute_v5_neighbor_lods(tx, tz, focus_tile, qcfg)
-			desired_reqs.append({
-				"tile_x": tx,
-				"tile_z": tz,
-				"lod": lod,
-				"neighbor_lods": nl,
-				"urgent": d2 <= 1,
-			})
-
-	var enqueued_local: int = _v5_queue.enqueue_requests(desired_reqs, focus_tile, _v5_last_heading_xz)
-	var dispatch_batch: Array = _v5_queue.pop_dispatch_batch(
-		_v5_max_dispatch_per_call,
-		focus_tile,
-		_v5_last_heading_xz
-	)
+	# 5. Build desired 4-LOD ring requests ONLY when focus tile / revision / tier changed (avoids O(113*5) AABB scans/frame)
+	var enqueued_local: int = 0
 	var dispatched_rust: int = 0
-	if not dispatch_batch.is_empty():
-		dispatched_rust = int(_v5_world_gen_node.call("request_relief_tiles", dispatch_batch))
+	if ring_needs_enqueue:
+		_v5_queue.prune_pending_outside(focus_tile, outer_r + 1)
+		var desired_reqs: Array[Dictionary] = []
+		for dz: int in range(-outer_r, outer_r + 1):
+			for dx: int in range(-outer_r, outer_r + 1):
+				var d2: int = dx * dx + dz * dz
+				if d2 > outer_r_sq:
+					continue
+				var tx: int = focus_tile.x + dx
+				var tz: int = focus_tile.y + dz
+				var tkey_req: String = RELIEF_TILE_QUEUE_SCRIPT.tile_key(tx, tz)
+				# Protect resident or actively-staging refined near-field tiles at current revision/tier
+				# from being overwritten back to unrefined base v5 tiles on subsequent ticks.
+				if _v6_refinement_enabled and _v7_scheduler != null and _v7_scheduler.is_tile_in_active_refinement_zone(tx, tz):
+					if _v5_resident_tiles.has(tkey_req):
+						var r_cur: Dictionary = _v5_resident_tiles[tkey_req] as Dictionary
+						if (
+							bool(r_cur.get("refined", false))
+							and int(r_cur.get("revision", -1)) == _v5_revision
+							and str(r_cur.get("quality_tier", "")) == _quality_tier
+						):
+							continue
+					if _v5_staging_tiles.has(tkey_req):
+						var s_cur: Dictionary = _v5_staging_tiles[tkey_req] as Dictionary
+						if bool(s_cur.get("refined", false)) and int(s_cur.get("revision", -1)) == _v5_revision:
+							continue
+				var lod: int = _compute_v5_target_lod(tx, tz, focus_tile, qcfg)
+				var nl: Array[int] = _compute_v5_neighbor_lods(tx, tz, focus_tile, qcfg)
+				desired_reqs.append({
+					"tile_x": tx,
+					"tile_z": tz,
+					"lod": lod,
+					"neighbor_lods": nl,
+					"urgent": d2 <= 1,
+				})
+		enqueued_local = _v5_queue.enqueue_requests(desired_reqs, focus_tile, _v5_last_heading_xz)
+		_v5_enqueued_ring_valid = true
+		_v5_last_enqueued_focus_tile = focus_tile
+		_v5_last_enqueued_revision = _v5_revision
+		_v5_last_enqueued_tier = _quality_tier
+		if enqueued_local > 0:
+			_v7_last_readiness_cache_valid = false
 
-	# 6. Safe LRU eviction STRICTLY OUTSIDE active keep radius (never evicts underfoot or 3x3 ring!)
-	var protected_evict: Dictionary = {need_underfoot_key: true}
-	for dirty_hk_v: Variant in _v5_dirty_habitat_keys.keys():
-		var parts: PackedStringArray = str(dirty_hk_v).split("_")
-		if parts.size() == 2:
-			protected_evict[RELIEF_TILE_QUEUE_SCRIPT.tile_key(int(parts[0]), int(parts[1]))] = true
+	if _v5_queue.get_queued_count() > 0:
+		var dispatch_batch: Array = _v5_queue.pop_dispatch_batch(
+			_v5_max_dispatch_per_call,
+			focus_tile,
+			_v5_last_heading_xz
+		)
+		if not dispatch_batch.is_empty():
+			dispatched_rust = int(_v5_world_gen_node.call("request_relief_tiles", dispatch_batch))
 
-	var evict_keys: Array[String] = _v5_queue.collect_eviction_keys(
-		focus_tile,
-		outer_r,
-		outer_r + evict_pad,
-		protected_evict
-	)
-	var evict_set: Dictionary = {}
-	for ek0: String in evict_keys:
-		evict_set[ek0] = true
-	# Also reclaim off-focus refined tiles & excess hysteresis tiles strictly outside `outer_r`
-	# so moving between distant viewpoints immediately frees triangle budget for the new camera.
-	if _v6_refinement_enabled:
-		var projected_tris_ev: int = _v5_queue.get_total_terrain_tris()
-		var off_ring_candidates: Array[Dictionary] = []
-		for rk_v: Variant in _v5_resident_tiles.keys():
-			var rk: String = str(rk_v)
-			if evict_set.has(rk) or protected_evict.has(rk):
-				continue
-			var rrec: Dictionary = _v5_resident_tiles[rk] as Dictionary
-			var rtx: int = int(rrec.get("tile_x", 0))
-			var rtz: int = int(rrec.get("tile_z", 0))
-			var rdx: int = rtx - focus_tile.x
-			var rdz: int = rtz - focus_tile.y
-			if absi(rdx) <= 1 and absi(rdz) <= 1:
-				continue
-			var rd2: int = rdx * rdx + rdz * rdz
-			if rd2 > outer_r_sq:
-				if bool(rrec.get("refined", false)):
-					evict_keys.append(rk)
-					evict_set[rk] = true
-					projected_tris_ev = maxi(0, projected_tris_ev - int(rrec.get("triangle_count", 0)))
-				else:
-					off_ring_candidates.append({
-						"key": rk,
-						"d2": rd2,
-						"tris": int(rrec.get("triangle_count", 0)),
-					})
-		var soft_tri_cap: int = int(float(_v6_total_tri_budget) * 0.72)
-		if projected_tris_ev > soft_tri_cap and not off_ring_candidates.is_empty():
-			off_ring_candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-				var da: int = int(a["d2"])
-				var db: int = int(b["d2"])
-				if da != db:
-					return da > db
-				return str(a["key"]) < str(b["key"])
-			)
-			for oc: Dictionary in off_ring_candidates:
-				if projected_tris_ev <= soft_tri_cap:
-					break
-				var okey: String = str(oc["key"])
-				evict_keys.append(okey)
-				evict_set[okey] = true
-				projected_tris_ev = maxi(0, projected_tris_ev - int(oc["tris"]))
+	# 6. Safe LRU eviction STRICTLY OUTSIDE active keep radius (only when focus/resident set changed)
 	var evicted_this_call: int = 0
-	for ev_key: String in evict_keys:
-		if _evict_v5_tile(ev_key, true):
-			evicted_this_call += 1
+	var max_res_cfg: int = int(_v5_overrides.get("max_resident_tiles", qcfg["max_resident_tiles"]))
+	if ring_needs_enqueue or committed_this_call > 0 or sync_built_this_call > 0 or _v5_resident_tiles.size() > max_res_cfg:
+		var protected_evict: Dictionary = {need_underfoot_key: true}
+		for dirty_hk_v: Variant in _v5_dirty_habitat_keys.keys():
+			var parts: PackedStringArray = str(dirty_hk_v).split("_")
+			if parts.size() == 2:
+				protected_evict[RELIEF_TILE_QUEUE_SCRIPT.tile_key(int(parts[0]), int(parts[1]))] = true
+
+		var evict_keys: Array[String] = _v5_queue.collect_eviction_keys(
+			focus_tile,
+			outer_r,
+			outer_r + evict_pad,
+			protected_evict
+		)
+		var evict_set: Dictionary = {}
+		for ek0: String in evict_keys:
+			evict_set[ek0] = true
+		# Also reclaim off-focus refined tiles & excess hysteresis tiles strictly outside `outer_r`
+		# so moving between distant viewpoints immediately frees triangle budget for the new camera.
+		if _v6_refinement_enabled:
+			var projected_tris_ev: int = _v5_queue.get_total_terrain_tris()
+			var off_ring_candidates: Array[Dictionary] = []
+			for rk_v: Variant in _v5_resident_tiles.keys():
+				var rk: String = str(rk_v)
+				if evict_set.has(rk) or protected_evict.has(rk):
+					continue
+				var rrec: Dictionary = _v5_resident_tiles[rk] as Dictionary
+				var rtx: int = int(rrec.get("tile_x", 0))
+				var rtz: int = int(rrec.get("tile_z", 0))
+				var rdx: int = rtx - focus_tile.x
+				var rdz: int = rtz - focus_tile.y
+				if absi(rdx) <= 1 and absi(rdz) <= 1:
+					continue
+				var rd2: int = rdx * rdx + rdz * rdz
+				if rd2 > outer_r_sq:
+					if bool(rrec.get("refined", false)):
+						evict_keys.append(rk)
+						evict_set[rk] = true
+						projected_tris_ev = maxi(0, projected_tris_ev - int(rrec.get("triangle_count", 0)))
+					else:
+						off_ring_candidates.append({
+							"key": rk,
+							"d2": rd2,
+							"tris": int(rrec.get("triangle_count", 0)),
+						})
+			var soft_tri_cap: int = int(float(_v6_total_tri_budget) * 0.72)
+			if projected_tris_ev > soft_tri_cap and not off_ring_candidates.is_empty():
+				off_ring_candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+					var da: int = int(a["d2"])
+					var db: int = int(b["d2"])
+					if da != db:
+						return da > db
+					return str(a["key"]) < str(b["key"])
+				)
+				for oc: Dictionary in off_ring_candidates:
+					if projected_tris_ev <= soft_tri_cap:
+						break
+					var okey: String = str(oc["key"])
+					evict_keys.append(okey)
+					evict_set[okey] = true
+					projected_tris_ev = maxi(0, projected_tris_ev - int(oc["tris"]))
+		for ev_key: String in evict_keys:
+			if _evict_v5_tile(ev_key, true):
+				evicted_this_call += 1
+		if evicted_this_call > 0:
+			_v7_last_readiness_cache_valid = false
 
 	# 7. Trigger atomic Horizon recenter when focus drift exceeds threshold
 	var horizon_rebuilt: bool = _maybe_rebuild_v5_horizon(focus_pos)
 	if horizon_rebuilt:
 		_v7_horizon_stable_frames = 0
+		_v7_last_readiness_cache_valid = false
 	elif _v5_horizon_built:
 		_v7_horizon_stable_frames += 1
 
 	# 8. Stream & reground matching habitat tiles via SeedMicroLandscapeRuntime on non-saturated frames
 	var habitat_streamed: int = 0
-	if sync_built_this_call == 0 and not horizon_rebuilt and commit_elapsed_ms <= max_commit_ms * 0.75:
-		habitat_streamed = _stream_v5_habitat_around(focus_pos, focus_tile, qcfg)
+	var pre_hab_ms: float = float(Time.get_ticks_usec() - frame_t0_usec) / 1000.0
+	var hab_tile_cap: int = -1
+	var allow_hab_here: bool = false
+	if sync_built_this_call == 0 and not horizon_rebuilt:
+		if not interactive_mode:
+			allow_hab_here = pre_hab_ms <= budget_ms * 0.75
+		elif commit_work_units == 0:
+			allow_hab_here = pre_hab_ms <= budget_ms * 0.65
+		elif pre_hab_ms <= budget_ms * 0.50:
+			allow_hab_here = true
+			hab_tile_cap = 1
+		elif include_full_stats and _v5_queue.get_pending_count() == 0 and _v5_staging_tiles.is_empty() and _v5_loaded_habitat_keys.is_empty() and pre_hab_ms <= budget_ms * 0.85:
+			allow_hab_here = true
+			hab_tile_cap = 1
+	if allow_hab_here:
+		habitat_streamed = _stream_v5_habitat_around(focus_pos, focus_tile, qcfg, frame_t0_usec, budget_ms, hab_tile_cap)
 	if habitat_streamed > 0:
 		_v7_foliage_stable_frames = 0
+		_v7_last_readiness_cache_valid = false
 	elif _v5_dirty_habitat_keys.is_empty():
 		_v7_foliage_stable_frames += 1
 
@@ -3610,15 +3687,22 @@ func stream_relief_around(
 	if not underfoot_ok:
 		_v5_underfoot_missing_count += 1
 
-	var stats: Dictionary = get_relief_streaming_stats()
-	# Preserve pure base-queue pending_tiles on stream_relief_around() so legacy v5-only settle loops never spin
-	stats["pending_tiles"] = int(stats.get("base_pending_tiles", stats.get("pending_tiles", 0)))
+	var stats: Dictionary = {}
+	if include_full_stats:
+		stats = get_relief_streaming_stats()
+		# Preserve pure base-queue pending_tiles on stream_relief_around() so legacy v5-only settle loops never spin
+		stats["pending_tiles"] = int(stats.get("base_pending_tiles", stats.get("pending_tiles", 0)))
+	else:
+		stats["pending_tiles"] = _v5_queue.get_pending_count()
+		stats["last_commit_ms"] = _v5_queue.get_last_commit_ms()
+		stats["staging_tiles"] = _v5_staging_tiles.size()
 	stats["ok"] = true
 	stats["focus_tile"] = focus_tile
 	stats["sync_built"] = sync_built_this_call
 	stats["polled_count"] = polled.size()
 	stats["staged_count"] = int(stage_res.get("staged", 0))
 	stats["committed_this_call"] = committed_this_call
+	stats["commit_work_units"] = commit_work_units
 	stats["enqueued_local"] = enqueued_local
 	stats["dispatched_rust"] = dispatched_rust
 	stats["evicted_this_call"] = evicted_this_call
@@ -3655,6 +3739,8 @@ func apply_relief_edit_v5(edit_dict: Dictionary) -> Dictionary:
 	var rev_d: Dictionary = res.get("revision", {}) as Dictionary
 	var new_rev: int = int(rev_d.get("terrain_edit_revision", _v5_revision + 1))
 	_v5_revision = new_rev
+	_v5_enqueued_ring_valid = false
+	_v7_last_readiness_cache_valid = false
 	_v5_attempted_empty_habitat_keys.clear()
 	if _v7_scheduler != null:
 		_v7_scheduler.set_revision(_v5_revision)
@@ -3740,6 +3826,8 @@ func sample_support_v5(world_pos: Vector3, max_drop_m: float = 8.0, clearance_m:
 func set_relief_quality_tier(tier: String) -> void:
 	var norm: String = _normalize_quality(tier)
 	_quality_tier = norm
+	_v5_enqueued_ring_valid = false
+	_v7_last_readiness_cache_valid = false
 	if not _relief_v5_active:
 		return
 
@@ -3917,6 +4005,19 @@ func _clear_relief_v5_state() -> void:
 	_v7_foliage_stable_frames = 0
 	_v7_aerial_synced = false
 	_v7_near_field_radius_override = -1
+	_v5_enqueued_ring_valid = false
+	_v5_last_enqueued_focus_tile = Vector2i(2147483647, 2147483647)
+	_v5_last_enqueued_revision = -1
+	_v5_last_enqueued_tier = ""
+	_v7_cached_desired_base_r = -1
+	_v7_cached_desired_base_cnt = 0
+	_v7_cached_col_commits = -1
+	_v7_cached_col_res_sz = -1
+	_v7_cached_col_in_tree = false
+	_v7_cached_active_col_tiles = 0
+	_v7_cached_missing_col_tiles = 0
+	_v7_last_readiness_cache_valid = false
+	_v7_last_readiness_has_pending = true
 	_relief_v5_active = false
 	_clear_v6_streaming_state()
 
@@ -4768,7 +4869,14 @@ func _v5_habitat_support_callback(x: float, y: float, z: float) -> Dictionary:
 	}
 
 
-func _stream_v5_habitat_around(focus_pos: Vector3, focus_tile: Vector2i, qcfg: Dictionary) -> int:
+func _stream_v5_habitat_around(
+	focus_pos: Vector3,
+	focus_tile: Vector2i,
+	qcfg: Dictionary,
+	deadline_t0_usec: int = -1,
+	budget_ms: float = 0.0,
+	max_tiles_override: int = -1
+) -> int:
 	if _v5_micro_runtime == null or not is_instance_valid(_v5_micro_runtime):
 		return 0
 	if not _v5_micro_runtime.has_method("stream_habitat_tile_v5"):
@@ -4830,8 +4938,13 @@ func _stream_v5_habitat_around(focus_pos: Vector3, focus_tile: Vector2i, qcfg: D
 
 	var streamed: int = 0
 	var support_cb: Callable = Callable(self, "_v5_habitat_support_callback")
-	var limit: int = mini(_v5_max_habitat_per_call, missing.size())
+	var eff_max_hab: int = _v5_max_habitat_per_call if max_tiles_override < 0 else mini(_v5_max_habitat_per_call, max_tiles_override)
+	var limit: int = mini(eff_max_hab, missing.size())
 	for i: int in range(limit):
+		if i > 0 and deadline_t0_usec > 0 and budget_ms > 0.0:
+			var hab_el_ms: float = float(Time.get_ticks_usec() - deadline_t0_usec) / 1000.0
+			if hab_el_ms >= budget_ms:
+				break
 		var m: Vector3i = missing[i]
 		var hnode_v: Variant = _v5_micro_runtime.call(
 			"stream_habitat_tile_v5",
@@ -4883,6 +4996,23 @@ func _sync_v5_aerial_uniforms() -> Dictionary:
 	var target_root: Node = _v5_env_root
 	if target_root == null or not is_instance_valid(target_root):
 		target_root = get_parent() if get_parent() != null else self
+
+	# Register freshly created terrain & rebuilt horizon materials directly in O(1)
+	if _terrain_material is ShaderMaterial:
+		RELIEF_SKYLINE_SCRIPT.register_aerial_material(target_root, _terrain_material as ShaderMaterial, "terrain")
+	if _v5_horizon_node != null and is_instance_valid(_v5_horizon_node):
+		if _v5_horizon_node.has_method("get_aerial_material"):
+			var ham: Variant = _v5_horizon_node.call("get_aerial_material")
+			if ham is ShaderMaterial:
+				RELIEF_SKYLINE_SCRIPT.register_aerial_material(target_root, ham as ShaderMaterial, "horizon")
+		if _v5_horizon_node.has_method("get_forest_belt_material"):
+			var hfm: Variant = _v5_horizon_node.call("get_forest_belt_material")
+			if hfm is ShaderMaterial:
+				RELIEF_SKYLINE_SCRIPT.register_aerial_material(target_root, hfm as ShaderMaterial, "horizon")
+		if _v5_horizon_node.has_method("get_water_material"):
+			var hwm: Variant = _v5_horizon_node.call("get_water_material")
+			if hwm is ShaderMaterial:
+				RELIEF_SKYLINE_SCRIPT.register_aerial_material(target_root, hwm as ShaderMaterial, "horizon")
 
 	var res: Dictionary = RELIEF_SKYLINE_SCRIPT.sync_aerial_uniforms(
 		target_root,
@@ -5360,6 +5490,8 @@ func request_visual_focus(camera: Transform3D, fov_y: float, viewport_size: Vect
 	if bool(res.get("changed", false)):
 		_v7_horizon_stable_frames = 0
 		_v7_foliage_stable_frames = 0
+		_v5_enqueued_ring_valid = false
+		_v7_last_readiness_cache_valid = false
 
 	if _v5_world_gen_node != null and is_instance_valid(_v5_world_gen_node) and _v5_world_gen_node.has_method("set_refinement_focus_v6"):
 		_v5_world_gen_node.call("set_refinement_focus_v6", focus_pos)
@@ -5377,6 +5509,24 @@ func request_visual_focus(camera: Transform3D, fov_y: float, viewport_size: Vect
 func has_pending_visual_work() -> bool:
 	if not _relief_v5_active:
 		return false
+	# O(1) fast path: check active queues/staging/dirty/focus before falling back to full readiness scan
+	if not _v5_staging_tiles.is_empty() or not _v5_dirty_habitat_keys.is_empty():
+		return true
+	if _v5_queue != null and _v5_queue.get_pending_count() > 0:
+		return true
+	if _v7_scheduler != null and _v7_scheduler.has_focus() and _v7_scheduler._pumps_for_focus <= 0:
+		return true
+	if _v6_refinement_enabled and _v7_scheduler != null and _v7_scheduler.get_refinement_pending_count() > 0:
+		return true
+	if _v5_horizon_node != null and is_instance_valid(_v5_horizon_node) and _v5_horizon_node.has_method("rebuild_relief_rings_atomic"):
+		if not _v5_horizon_built:
+			return true
+		var fp_hz: Vector3 = _v7_scheduler.get_focus_pos() if (_v7_scheduler != null and _v7_scheduler.has_focus()) else (_v5_last_focus_pos if _v5_has_focus else _last_camera_pos)
+		var hz_d: float = maxf(absf(fp_hz.x - _v5_horizon_anchor_xz.x), absf(fp_hz.z - _v5_horizon_anchor_xz.y))
+		if hz_d >= _v5_horizon_recenter_m or absf(_get_v5_ring0_outer_m() - _v5_horizon_last_ring0_m) > 8.0:
+			return true
+	if _v7_last_readiness_cache_valid:
+		return _v7_last_readiness_has_pending
 	var readiness: Dictionary = get_visual_readiness()
 	return bool(readiness.get("has_pending_work", false))
 
@@ -5392,6 +5542,7 @@ func pump_visual_work(max_commit_ms: float) -> Dictionary:
 
 	_ensure_v7_scheduler()
 	var budget_ms: float = maxf(max_commit_ms, 0.25)
+	var interactive_mode: bool = budget_ms <= 3.0
 	var t0_usec: int = Time.get_ticks_usec()
 
 	if not _v7_scheduler.has_focus():
@@ -5415,38 +5566,60 @@ func pump_visual_work(max_commit_ms: float) -> Dictionary:
 			if need_sync_ring:
 				break
 	var sync_r: int = 1 if need_sync_ring else 0
-	var base_res: Dictionary = stream_relief_around(focus_pos, sync_r, budget_ms)
+	var base_res: Dictionary = _stream_relief_around_core(focus_pos, sync_r, budget_ms, t0_usec, false)
 	if not bool(base_res.get("ok", false)):
 		return base_res
 
 	var base_committed: int = int(base_res.get("committed_this_call", 0))
+	var base_work_units: int = int(base_res.get("commit_work_units", 0))
+	var base_pending_now: int = int(base_res.get("pending_tiles", 0))
 	var habitat_streamed: int = int(base_res.get("habitat_streamed", 0))
 	var horizon_rebuilt: bool = bool(base_res.get("horizon_rebuilt", false))
 
-	# 2. Additional staging budget step if time remains and staging jobs are active
+	# 2. Additional staging budget step ONLY if wall-clock budget remains
 	var staging_finalized: int = 0
 	var elapsed_ms: float = float(Time.get_ticks_usec() - t0_usec) / 1000.0
-	if not _v5_staging_tiles.is_empty() and elapsed_ms < budget_ms * 0.85:
-		var st_out: Dictionary = pump_v6_staging_budget(focus_pos, maxf(0.25, budget_ms - elapsed_ms))
-		staging_finalized += int(st_out.get("finalized", 0))
+	if not _v5_staging_tiles.is_empty() and elapsed_ms < budget_ms * (0.65 if interactive_mode else 0.85):
+		if not interactive_mode or base_work_units == 0:
+			var st_out: Dictionary = pump_v6_staging_budget(focus_pos, maxf(0.25, budget_ms - elapsed_ms))
+			staging_finalized += int(st_out.get("finalized", 0))
+			if int(st_out.get("advanced", 0)) > 0:
+				_v7_last_readiness_cache_valid = false
 
-	# 3. Ensure Horizon stability around current focus
+	# 3. Ensure Horizon stability around current focus (respecting budget unless unbuilt)
+	elapsed_ms = float(Time.get_ticks_usec() - t0_usec) / 1000.0
 	if not horizon_rebuilt and _v5_horizon_node != null and is_instance_valid(_v5_horizon_node):
-		if _maybe_rebuild_v5_horizon(focus_pos):
-			horizon_rebuilt = true
-			_v7_horizon_stable_frames = 0
+		if not _v5_horizon_built or elapsed_ms < budget_ms:
+			if _maybe_rebuild_v5_horizon(focus_pos):
+				horizon_rebuilt = true
+				_v7_horizon_stable_frames = 0
+				_v7_last_readiness_cache_valid = false
 
-	# 4. Ensure Foliage / Habitat stability & dirty reground flush when base queue isn't saturating frame
+	# 4. Ensure Foliage / Habitat stability & dirty reground flush within wall-clock budget
 	elapsed_ms = float(Time.get_ticks_usec() - t0_usec) / 1000.0
 	var qcfg: Dictionary = _get_v5_quality_config()
-	if habitat_streamed == 0 and (elapsed_ms < budget_ms * 0.85 or int(base_res.get("pending_tiles", 0)) == 0):
-		var extra_hab: int = _stream_v5_habitat_around(focus_pos, focus_tile, qcfg)
+	var did_work_so_far: bool = (base_work_units > 0 or base_committed > 0 or staging_finalized > 0 or horizon_rebuilt)
+	var allow_extra_hab: bool = (
+		habitat_streamed == 0
+		and (
+			(not interactive_mode and (elapsed_ms < budget_ms * 0.80 or (base_pending_now == 0 and elapsed_ms < budget_ms)))
+			or (interactive_mode and elapsed_ms < budget_ms * 0.55 and (not did_work_so_far or base_pending_now == 0))
+		)
+	)
+	if allow_extra_hab:
+		var extra_hab: int = _stream_v5_habitat_around(focus_pos, focus_tile, qcfg, t0_usec, budget_ms)
 		if extra_hab > 0:
 			habitat_streamed += extra_hab
 			_v7_foliage_stable_frames = 0
+			_v7_last_readiness_cache_valid = false
+			did_work_so_far = true
 	if not _v5_dirty_habitat_keys.is_empty() and _v5_micro_runtime != null and is_instance_valid(_v5_micro_runtime) and _v5_micro_runtime.has_method("reground_habitat_tile_v5"):
+		var regrounded: int = 0
 		var dirty_keys: Array = _v5_dirty_habitat_keys.keys()
 		for hk_v: Variant in dirty_keys:
+			elapsed_ms = float(Time.get_ticks_usec() - t0_usec) / 1000.0
+			if (regrounded > 0 or did_work_so_far) and elapsed_ms >= budget_ms:
+				break
 			var hk: String = str(hk_v)
 			var parts: PackedStringArray = hk.split("_")
 			if parts.size() == 2:
@@ -5455,28 +5628,51 @@ func pump_visual_work(max_commit_ms: float) -> Dictionary:
 					_v5_dirty_habitat_keys.erase(hk)
 					_v5_micro_runtime.call("reground_habitat_tile_v5", hk, Callable(self, "_v5_habitat_support_callback"))
 					_v7_foliage_stable_frames = 0
+					_v7_last_readiness_cache_valid = false
+					regrounded += 1
 
 	# 5. Advance near-field refinement candidates (works on 100% stationary cameras!)
-	# Wait until base ring requests finish streaming so global base `terrain_tris` is exact
-	# and late-arriving base tiles cannot push refined geometry over `_v6_total_tri_budget`.
+	# Wait until base ring requests finish streaming and strictly respect wall-clock budget.
 	elapsed_ms = float(Time.get_ticks_usec() - t0_usec) / 1000.0
-	var rem_ms: float = maxf(0.25, budget_ms - elapsed_ms)
-	var max_ref_promotions: int = 1 if budget_ms <= 2.5 else clampi(int(budget_ms / 2.0), 1, 6)
 	var ref_step: Dictionary = {"evaluated": 0, "refined_started": 0, "skipped": 0, "failed": 0}
-	if int(base_res.get("pending_tiles", 0)) == 0:
+	if base_pending_now == 0 and (elapsed_ms < budget_ms * 0.80 or not did_work_so_far):
+		var rem_ms: float = maxf(0.25, budget_ms - elapsed_ms)
+		var max_ref_promotions: int = 1 if budget_ms <= 3.0 else clampi(int(budget_ms / 2.0), 1, 6)
 		ref_step = _pump_v7_refinement_candidates(rem_ms, max_ref_promotions)
+		if int(ref_step.get("evaluated", 0)) > 0:
+			_v7_last_readiness_cache_valid = false
 
 	# 6. If a newly staged refined tile fits in remaining time budget, step it immediately
 	elapsed_ms = float(Time.get_ticks_usec() - t0_usec) / 1000.0
-	if not _v5_staging_tiles.is_empty() and elapsed_ms < budget_ms * 0.90:
+	if not _v5_staging_tiles.is_empty() and elapsed_ms < budget_ms * (0.75 if interactive_mode else 0.88):
 		var st_out2: Dictionary = pump_v6_staging_budget(focus_pos, maxf(0.25, budget_ms - elapsed_ms))
 		staging_finalized += int(st_out2.get("finalized", 0))
+		if int(st_out2.get("advanced", 0)) > 0:
+			_v7_last_readiness_cache_valid = false
 
 	_v7_scheduler.mark_pump_executed()
-	_sync_v7_candidate_window_now()
 
 	var total_elapsed_ms: float = float(Time.get_ticks_usec() - t0_usec) / 1000.0
-	var readiness: Dictionary = get_visual_readiness()
+	# Fast interactive readiness summary when base tiles are still actively draining; full audit when settled or non-interactive
+	var readiness: Dictionary = {}
+	var is_ready_out: bool = false
+	var has_pend_out: bool = true
+	if interactive_mode and base_pending_now > 0:
+		readiness = {
+			"ok": true,
+			"ready": false,
+			"has_pending_work": true,
+			"collision_handoff": {
+				"missing_collider_tiles": _v7_cached_missing_col_tiles if _v7_cached_col_commits == _v7_total_commits else 0,
+			},
+		}
+		is_ready_out = false
+		has_pend_out = true
+		_v7_last_readiness_cache_valid = false
+	else:
+		readiness = get_visual_readiness()
+		is_ready_out = bool(readiness.get("ready", false))
+		has_pend_out = bool(readiness.get("has_pending_work", false))
 	return {
 		"ok": true,
 		"elapsed_ms": total_elapsed_ms,
@@ -5486,8 +5682,8 @@ func pump_visual_work(max_commit_ms: float) -> Dictionary:
 		"evaluated_candidates": int(ref_step.get("evaluated", 0)),
 		"habitat_streamed": habitat_streamed,
 		"horizon_rebuilt": horizon_rebuilt,
-		"ready": bool(readiness.get("ready", false)),
-		"has_pending_work": bool(readiness.get("has_pending_work", false)),
+		"ready": is_ready_out,
+		"has_pending_work": has_pend_out,
 		"readiness": readiness,
 	}
 
@@ -5523,27 +5719,44 @@ func get_visual_readiness() -> Dictionary:
 			queued_tiles + inflight_tiles + ready_to_commit
 		)
 
-	# Compute desired base tile count in active ring
+	# Compute desired base tile count in active ring (cached by outer_r)
 	var outer_r: int = int(qcfg.get("lod3_radius", 6))
-	var outer_r_sq: int = outer_r * outer_r
-	var desired_base: int = 0
-	for dz: int in range(-outer_r, outer_r + 1):
-		for dx: int in range(-outer_r, outer_r + 1):
-			if dx * dx + dz * dz <= outer_r_sq:
-				desired_base += 1
+	var desired_base: int = _v7_cached_desired_base_cnt
+	if outer_r != _v7_cached_desired_base_r:
+		var outer_r_sq: int = outer_r * outer_r
+		desired_base = 0
+		for dz: int in range(-outer_r, outer_r + 1):
+			for dx: int in range(-outer_r, outer_r + 1):
+				if dx * dx + dz * dz <= outer_r_sq:
+					desired_base += 1
+		_v7_cached_desired_base_r = outer_r
+		_v7_cached_desired_base_cnt = desired_base
 
 	var underfoot_ok: bool = _verify_v5_underfoot_resident(focus_tile) if _relief_v5_active else false
 
-	# Audit active colliders across resident tiles
-	var active_col_tiles: int = 0
-	var missing_col_tiles: int = 0
-	for rec_v: Variant in _v5_resident_tiles.values():
-		var rec: Dictionary = rec_v as Dictionary
-		var body: StaticBody3D = rec.get("body", null) as StaticBody3D
-		if _is_body_collider_active(body):
-			active_col_tiles += 1
-		elif bool(rec.get("has_physics", false)) or int(rec.get("collider_triangle_count", 0)) > 0:
-			missing_col_tiles += 1
+	# Audit active colliders across resident tiles (cached while commit/resident count & tree state unchanged)
+	var in_tree_now: bool = is_inside_tree()
+	var active_col_tiles: int = _v7_cached_active_col_tiles
+	var missing_col_tiles: int = _v7_cached_missing_col_tiles
+	if (
+		_v7_cached_col_commits != _v7_total_commits
+		or _v7_cached_col_res_sz != _v5_resident_tiles.size()
+		or _v7_cached_col_in_tree != in_tree_now
+	):
+		active_col_tiles = 0
+		missing_col_tiles = 0
+		for rec_v: Variant in _v5_resident_tiles.values():
+			var rec: Dictionary = rec_v as Dictionary
+			var body: StaticBody3D = rec.get("body", null) as StaticBody3D
+			if _is_body_collider_active(body):
+				active_col_tiles += 1
+			elif bool(rec.get("has_physics", false)) or int(rec.get("collider_triangle_count", 0)) > 0:
+				missing_col_tiles += 1
+		_v7_cached_col_commits = _v7_total_commits
+		_v7_cached_col_res_sz = _v5_resident_tiles.size()
+		_v7_cached_col_in_tree = in_tree_now
+		_v7_cached_active_col_tiles = active_col_tiles
+		_v7_cached_missing_col_tiles = missing_col_tiles
 
 	# Foliage / habitat stability telemetry
 	var hab_configured: bool = (
@@ -5650,7 +5863,10 @@ func get_visual_readiness() -> Dictionary:
 			"stable_frames": _v7_horizon_stable_frames,
 		},
 	}
-	return _v7_scheduler.build_visual_readiness(snapshot)
+	var rd_out: Dictionary = _v7_scheduler.build_visual_readiness(snapshot)
+	_v7_last_readiness_has_pending = bool(rd_out.get("has_pending_work", false))
+	_v7_last_readiness_cache_valid = true
+	return rd_out
 
 
 func _ensure_v7_scheduler() -> void:

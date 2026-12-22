@@ -534,6 +534,10 @@ static func build_v6_composition_patch(
 			var cbounds: Vector3 = _parse_v6_bounds3(sample_b.get("catalog_bounds_m", [10.0, 10.0, 8.5]))
 			var asset_rec: Dictionary = _get_or_load_v6_asset_parts(eid, cbounds, roof_pal, wall_pal, hydrator)
 			var parts: Array = asset_rec.get("parts", []) as Array if (asset_rec.get("parts", null) is Array) else []
+			var lod1_parts: Array = asset_rec.get("lod1_parts", []) as Array if (asset_rec.get("lod1_parts", null) is Array) else []
+			var lod2_parts: Array = asset_rec.get("lod2_parts", []) as Array if (asset_rec.get("lod2_parts", null) is Array) else []
+			var lod3_parts: Array = asset_rec.get("lod3_parts", []) as Array if (asset_rec.get("lod3_parts", null) is Array) else []
+			var primary_part_vol: float = _estimate_primary_part_volume(parts)
 
 			var inst_pids: Array[String] = []
 			var inst_sup_states: Array[String] = []
@@ -555,6 +559,13 @@ static func build_v6_composition_patch(
 					continue
 				var local_xf: Transform3D = part.get("local_xform", Transform3D.IDENTITY) as Transform3D
 				var local_aabb: AABB = local_xf * pmesh.get_aabb()
+				var lod1_mesh: Mesh = _match_hlod_part_mesh(pmesh, local_xf, pi, lod1_parts)
+				var lod2_mesh: Mesh = _match_hlod_part_mesh(lod1_mesh, local_xf, pi, lod2_parts)
+				var lod3_mesh: Mesh = _match_hlod_part_mesh(lod2_mesh, local_xf, pi, lod3_parts)
+				var is_minor_subpart: bool = (pi > 0) and (
+					(not lod2_parts.is_empty() and pi >= lod2_parts.size())
+					or (local_aabb.get_volume() < primary_part_vol * 0.15)
+				)
 				var mm := MultiMesh.new()
 				mm.transform_format = MultiMesh.TRANSFORM_3D
 				mm.mesh = pmesh
@@ -591,6 +602,16 @@ static func build_v6_composition_patch(
 				mmi.set_meta("instance_max_gaps_m", inst_max_gaps)
 				mmi.set_meta("local_min_y_m", local_aabb.position.y)
 				mmi.set_meta("local_xform_origin_y_m", local_xf.origin.y)
+				mmi.set_meta("hlod_mesh_lod0", pmesh)
+				mmi.set_meta("hlod_mesh_lod1", lod1_mesh)
+				mmi.set_meta("hlod_mesh_lod2", lod2_mesh)
+				mmi.set_meta("hlod_mesh_lod3", lod3_mesh)
+				mmi.set_meta("hlod_part_index", pi)
+				mmi.set_meta("hlod_is_minor_subpart", is_minor_subpart)
+				mmi.set_meta("hlod_tris_lod0", _estimate_mesh_triangles(pmesh))
+				mmi.set_meta("hlod_tris_lod1", _estimate_mesh_triangles(lod1_mesh))
+				mmi.set_meta("hlod_tris_lod2", _estimate_mesh_triangles(lod2_mesh))
+				mmi.set_meta("hlod_tris_lod3", _estimate_mesh_triangles(lod3_mesh))
 				block_node.add_child(mmi)
 				block_batches += 1
 				multimesh_batch_count += 1
@@ -1895,11 +1916,39 @@ static func _get_or_load_v6_asset_parts(
 		_v6_duplicate_model_loads += 1
 
 	var extracted_parts: Array[Dictionary] = []
+	var extracted_lod1_parts: Array[Dictionary] = []
+	var extracted_lod2_parts: Array[Dictionary] = []
 	var hydrated_from: String = "procedural_v6"
 	var bounds := AABB(Vector3(-catalog_bounds.x * 0.5, 0.0, -catalog_bounds.z * 0.5), catalog_bounds)
 
 	if hydrator != null:
-		if hydrator.has_method("extract_multimesh_parts"):
+		# Prefer single-load hydrate_asset() so we extract real baked LOD0/LOD1/LOD2 meshes
+		# in ONE load (duplicate_model_loads == 0, orphan_delta == 0).
+		if hydrator.has_method("hydrate_asset"):
+			var hr_v: Variant = hydrator.call(
+				"hydrate_asset",
+				entry_id,
+				null,
+				Transform3D.IDENTITY,
+				{"collision": false, "as_creature": false, "node_name": "V6Extract_%s" % entry_id}
+			)
+			if hr_v is Dictionary:
+				var hr: Dictionary = hr_v as Dictionary
+				var src2: String = str(hr.get("hydrated_from", "fallback"))
+				var hnode: Node3D = hr.get("node", null) as Node3D
+				if hnode != null and is_instance_valid(hnode):
+					if src2 != "fallback":
+						_extract_meshes_from_node_recursive(hnode, Transform3D.IDENTITY, extracted_parts)
+						if not extracted_parts.is_empty():
+							hydrated_from = src2
+							if hr.get("bounds", null) is AABB and (hr["bounds"] as AABB).size.length_squared() > 1e-4:
+								bounds = hr["bounds"] as AABB
+							_extract_v6_lod_tier_parts(hnode, 1, extracted_lod1_parts)
+							_extract_v6_lod_tier_parts(hnode, 2, extracted_lod2_parts)
+					if hnode.get_parent() != null:
+						hnode.get_parent().remove_child(hnode)
+					hnode.free()
+		elif hydrator.has_method("extract_multimesh_parts"):
 			var ex_v: Variant = hydrator.call("extract_multimesh_parts", entry_id, {})
 			if ex_v is Dictionary:
 				var ex: Dictionary = ex_v as Dictionary
@@ -1912,20 +1961,6 @@ static func _get_or_load_v6_asset_parts(
 					hydrated_from = src
 					if ex.get("bounds", null) is AABB:
 						bounds = ex["bounds"] as AABB
-		elif hydrator.has_method("hydrate_asset"):
-			var hr_v: Variant = hydrator.call("hydrate_asset", entry_id, null, Transform3D.IDENTITY, {"collision": false})
-			if hr_v is Dictionary:
-				var hr: Dictionary = hr_v as Dictionary
-				var src2: String = str(hr.get("hydrated_from", "fallback"))
-				var hnode: Node3D = hr.get("node", null) as Node3D
-				if hnode != null and is_instance_valid(hnode):
-					if src2 != "fallback":
-						_extract_meshes_from_node_recursive(hnode, Transform3D.IDENTITY, extracted_parts)
-						if not extracted_parts.is_empty():
-							hydrated_from = src2
-					if hnode.get_parent() != null:
-						hnode.get_parent().remove_child(hnode)
-					hnode.free()
 
 	if extracted_parts.is_empty():
 		var proc_mesh: ArrayMesh = _build_v6_pitched_building_mesh(catalog_bounds, roof_palette, wall_palette)
@@ -1935,14 +1970,97 @@ static func _get_or_load_v6_asset_parts(
 			"local_xform": Transform3D.IDENTITY,
 		})
 
+	# Synthesize coarse-voxel silhouette HLOD1/HLOD2 ArrayMeshes (preserving original voxel_atlas
+	# material + UVs + exact stepped roofline silhouette, ZERO BoxMesh proxies!) for high-poly
+	# un-LOD'd assets so distant blocks and Citadel rings never render 45K-133K tris at 500m+.
+	var lod0_total_tris: int = 0
+	for p_v: Dictionary in extracted_parts:
+		var pm0: Mesh = p_v.get("mesh", null) as Mesh
+		if pm0 != null:
+			lod0_total_tris += _estimate_mesh_triangles(pm0)
+
+	if extracted_lod1_parts.is_empty() and lod0_total_tris > 16000:
+		for p_v: Dictionary in extracted_parts:
+			var pm0: Mesh = p_v.get("mesh", null) as Mesh
+			var p_tris: int = _estimate_mesh_triangles(pm0) if pm0 != null else 0
+			var dec1: Mesh = _build_decimated_voxel_hlod_mesh(pm0, 0.72) if p_tris > 8000 else pm0
+			extracted_lod1_parts.append({
+				"name": "%s_HLOD1" % str(p_v.get("name", "Part")),
+				"mesh": dec1 if dec1 != null else pm0,
+				"local_xform": p_v.get("local_xform", Transform3D.IDENTITY),
+			})
+
+	if extracted_lod2_parts.is_empty() and lod0_total_tris > 7500:
+		for p_v: Dictionary in extracted_parts:
+			var pm0: Mesh = p_v.get("mesh", null) as Mesh
+			var p_tris: int = _estimate_mesh_triangles(pm0) if pm0 != null else 0
+			var dec2: Mesh = _build_decimated_voxel_hlod_mesh(pm0, 1.35) if p_tris > 4000 else pm0
+			extracted_lod2_parts.append({
+				"name": "%s_HLOD2" % str(p_v.get("name", "Part")),
+				"mesh": dec2 if dec2 != null else pm0,
+				"local_xform": p_v.get("local_xform", Transform3D.IDENTITY),
+			})
+
+	# Far-distance coarse voxel HLOD3 (for blocks > 300m / distant skyline) when baked LOD2
+	# still exceeds 1,800 tris per building (e.g. 5.6K-6.4K baked LOD2 multiplied across 9-70 insts).
+	var extracted_lod3_parts: Array[Dictionary] = []
+	var lod2_src_parts: Array[Dictionary] = extracted_lod2_parts if not extracted_lod2_parts.is_empty() else extracted_parts
+	var lod2_total_tris: int = 0
+	for p2_v: Dictionary in lod2_src_parts:
+		var pm2: Mesh = p2_v.get("mesh", null) as Mesh
+		if pm2 != null:
+			lod2_total_tris += _estimate_mesh_triangles(pm2)
+	if lod2_total_tris > 1800:
+		for p2_v: Dictionary in lod2_src_parts:
+			var pm2: Mesh = p2_v.get("mesh", null) as Mesh
+			var p2_tris: int = _estimate_mesh_triangles(pm2) if pm2 != null else 0
+			var dec3: Mesh = _build_decimated_voxel_hlod_mesh(pm2, 1.75) if p2_tris > 1800 else pm2
+			extracted_lod3_parts.append({
+				"name": "%s_HLOD3" % str(p2_v.get("name", "Part")),
+				"mesh": dec3 if dec3 != null else pm2,
+				"local_xform": p2_v.get("local_xform", Transform3D.IDENTITY),
+			})
+
 	var rec: Dictionary = {
 		"entry_id": entry_id,
 		"parts": extracted_parts,
+		"lod1_parts": extracted_lod1_parts,
+		"lod2_parts": extracted_lod2_parts,
+		"lod3_parts": extracted_lod3_parts,
 		"bounds": bounds,
 		"hydrated_from": hydrated_from,
 	}
 	_v6_asset_parts_cache[entry_id] = rec
 	return rec
+
+
+static func _extract_v6_lod_tier_parts(
+	root_node: Node3D,
+	tier: int,
+	out_parts: Array[Dictionary]
+) -> void:
+	if root_node == null or not root_node.has_meta("lod_nodes"):
+		return
+	var lod_map_raw: Variant = root_node.get_meta("lod_nodes")
+	if not (lod_map_raw is Dictionary):
+		return
+	var lod_map: Dictionary = lod_map_raw as Dictionary
+	var target_grp: Variant = lod_map.get(tier, [])
+	if not (target_grp is Array) or (target_grp as Array).is_empty():
+		return
+	var saved_vis: Array = []
+	for k: int in [0, 1, 2]:
+		var g: Variant = lod_map.get(k, [])
+		if g is Array:
+			for n_raw: Variant in (g as Array):
+				if typeof(n_raw) == TYPE_OBJECT and is_instance_valid(n_raw) and n_raw is Node3D:
+					var n3: Node3D = n_raw as Node3D
+					saved_vis.append([n3, n3.visible])
+					n3.visible = (k == tier)
+	_extract_meshes_from_node_recursive(root_node, Transform3D.IDENTITY, out_parts)
+	for sv: Variant in saved_vis:
+		var pair: Array = sv as Array
+		(pair[0] as Node3D).visible = bool(pair[1])
 
 
 static func _extract_meshes_from_node_recursive(
@@ -1959,13 +2077,240 @@ static func _extract_meshes_from_node_recursive(
 	if node is MeshInstance3D:
 		var mi: MeshInstance3D = node as MeshInstance3D
 		if mi.mesh != null and mi.mesh.get_surface_count() > 0:
-			out_parts.append({
-				"name": mi.name,
-				"mesh": mi.mesh,
-				"local_xform": cur_xf,
-			})
+			var baked_mesh: Mesh = mi.mesh.duplicate(false) as Mesh
+			if baked_mesh != null:
+				var sc: int = baked_mesh.get_surface_count()
+				for s_idx: int in range(sc):
+					var active_mat: Material = mi.material_override if mi.material_override != null else mi.get_active_material(s_idx)
+					if active_mat != null:
+						baked_mesh.surface_set_material(s_idx, active_mat)
+				out_parts.append({
+					"name": mi.name,
+					"mesh": baked_mesh,
+					"local_xform": cur_xf,
+				})
 	for ch: Node in node.get_children():
 		_extract_meshes_from_node_recursive(ch, cur_xf, out_parts)
+
+
+static func _estimate_primary_part_volume(parts: Array) -> float:
+	var best_vol: float = 0.01
+	for p_v: Variant in parts:
+		if p_v is Dictionary:
+			var pm: Mesh = (p_v as Dictionary).get("mesh", null) as Mesh
+			if pm != null and pm.get_surface_count() > 0:
+				var lxf: Transform3D = (p_v as Dictionary).get("local_xform", Transform3D.IDENTITY) as Transform3D
+				best_vol = maxf(best_vol, (lxf * pm.get_aabb()).get_volume())
+	return best_vol
+
+
+static func _match_hlod_part_mesh(
+	fallback_mesh: Mesh,
+	lod0_local_xf: Transform3D,
+	part_idx: int,
+	lod_parts: Array
+) -> Mesh:
+	if lod_parts.is_empty():
+		return fallback_mesh
+	var cand_dict: Dictionary = {}
+	if part_idx >= 0 and part_idx < lod_parts.size() and lod_parts[part_idx] is Dictionary:
+		cand_dict = lod_parts[part_idx] as Dictionary
+	elif part_idx == 0 and lod_parts[0] is Dictionary:
+		cand_dict = lod_parts[0] as Dictionary
+	else:
+		return fallback_mesh
+	var cand_mesh: Mesh = cand_dict.get("mesh", null) as Mesh
+	if cand_mesh == null or cand_mesh.get_surface_count() == 0:
+		return fallback_mesh
+	var cand_xf: Transform3D = cand_dict.get("local_xform", Transform3D.IDENTITY) as Transform3D
+	if cand_xf.origin.distance_to(lod0_local_xf.origin) > 0.15:
+		return fallback_mesh
+	if _estimate_mesh_triangles(cand_mesh) >= _estimate_mesh_triangles(fallback_mesh):
+		return fallback_mesh
+	return cand_mesh
+
+
+static func _build_decimated_voxel_hlod_mesh(src_mesh: Mesh, cell_size_m: float) -> Mesh:
+	if src_mesh == null or src_mesh.get_surface_count() == 0:
+		return src_mesh
+	var src_tris: int = _estimate_mesh_triangles(src_mesh)
+	if src_tris <= 1200:
+		return src_mesh
+
+	var src_aabb: AABB = src_mesh.get_aabb()
+	var aabb_min: Vector3 = src_aabb.position
+	var aabb_max: Vector3 = src_aabb.position + src_aabb.size
+	var cell: float = maxf(cell_size_m, 0.35)
+	var inv_cell: float = 1.0 / cell
+
+	var out_mesh := ArrayMesh.new()
+	var out_tris_total: int = 0
+	var sc: int = src_mesh.get_surface_count()
+	for s_idx: int in range(sc):
+		var prim_type: Mesh.PrimitiveType = src_mesh.surface_get_primitive_type(s_idx)
+		var arrs: Array = src_mesh.surface_get_arrays(s_idx)
+		var src_mat: Material = src_mesh.surface_get_material(s_idx)
+		if arrs.size() <= Mesh.ARRAY_VERTEX or not (arrs[Mesh.ARRAY_VERTEX] is PackedVector3Array):
+			continue
+		var verts: PackedVector3Array = arrs[Mesh.ARRAY_VERTEX] as PackedVector3Array
+		if verts.size() < 3:
+			continue
+
+		var has_idx: bool = arrs.size() > Mesh.ARRAY_INDEX and (arrs[Mesh.ARRAY_INDEX] is PackedInt32Array) and not (arrs[Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty()
+		var idxs: PackedInt32Array = arrs[Mesh.ARRAY_INDEX] as PackedInt32Array if has_idx else PackedInt32Array()
+		var surf_tris: int = ((idxs.size() / 3) if has_idx else (verts.size() / 3)) if prim_type == Mesh.PRIMITIVE_TRIANGLES else 0
+
+		# Preserve small / non-triangle surfaces (emissive windows, roof caps, thin spires, trims) verbatim!
+		if prim_type != Mesh.PRIMITIVE_TRIANGLES or surf_tris <= 800:
+			var new_s: int = out_mesh.get_surface_count()
+			out_mesh.add_surface_from_arrays(prim_type, arrs)
+			if src_mat != null:
+				out_mesh.surface_set_material(new_s, src_mat)
+			out_tris_total += surf_tris
+			continue
+
+		var has_uv: bool = arrs.size() > Mesh.ARRAY_TEX_UV and (arrs[Mesh.ARRAY_TEX_UV] is PackedVector2Array) and (arrs[Mesh.ARRAY_TEX_UV] as PackedVector2Array).size() == verts.size()
+		var uvs: PackedVector2Array = arrs[Mesh.ARRAY_TEX_UV] as PackedVector2Array if has_uv else PackedVector2Array()
+		var has_col: bool = arrs.size() > Mesh.ARRAY_COLOR and (arrs[Mesh.ARRAY_COLOR] is PackedColorArray) and (arrs[Mesh.ARRAY_COLOR] as PackedColorArray).size() == verts.size()
+		var cols: PackedColorArray = arrs[Mesh.ARRAY_COLOR] as PackedColorArray if has_col else PackedColorArray()
+
+		var cells: Dictionary = {}
+		for ti: int in range(surf_tris):
+			var i0: int = idxs[ti * 3] if has_idx else (ti * 3)
+			var i1: int = idxs[ti * 3 + 1] if has_idx else (ti * 3 + 1)
+			var i2: int = idxs[ti * 3 + 2] if has_idx else (ti * 3 + 2)
+			var v0: Vector3 = verts[i0]
+			var v1: Vector3 = verts[i1]
+			var v2: Vector3 = verts[i2]
+			var tn: Vector3 = (v2 - v0).cross(v1 - v0)
+			var is_top: bool = tn.y > 0.0 and (tn.y * tn.y) > (tn.x * tn.x + tn.z * tn.z) * 0.45
+			var uv_rep: Vector2 = uvs[i0] if has_uv else Vector2.ZERO
+			var col_rep: Color = cols[i0] if has_col else Color.WHITE
+
+			var e01: float = v0.distance_to(v1)
+			var e12: float = v1.distance_to(v2)
+			var e20: float = v2.distance_to(v0)
+			var max_e: float = maxf(e01, maxf(e12, e20))
+			if max_e <= cell * 1.15:
+				var vc: Vector3 = (v0 + v1 + v2) * 0.33333334
+				var k: Vector3i = Vector3i(int(floor((vc.x - aabb_min.x) * inv_cell)), int(floor((vc.y - aabb_min.y) * inv_cell)), int(floor((vc.z - aabb_min.z) * inv_cell)))
+				_record_hlod_voxel_cell(cells, k, uv_rep, col_rep, is_top)
+			else:
+				var steps: int = clampi(int(ceil(max_e * inv_cell)), 2, 18)
+				var inv_s: float = 1.0 / float(steps)
+				for ia: int in range(steps + 1):
+					var fa: float = float(ia) * inv_s
+					for ib: int in range(steps + 1 - ia):
+						var fb: float = float(ib) * inv_s
+						var fc: float = 1.0 - fa - fb
+						var vp: Vector3 = v0 * fa + v1 * fb + v2 * fc
+						var k2: Vector3i = Vector3i(int(floor((vp.x - aabb_min.x) * inv_cell)), int(floor((vp.y - aabb_min.y) * inv_cell)), int(floor((vp.z - aabb_min.z) * inv_cell)))
+						_record_hlod_voxel_cell(cells, k2, uv_rep, col_rep, is_top)
+
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var face_count: int = 0
+		for k_v: Variant in cells.keys():
+			var k: Vector3i = k_v as Vector3i
+			var rec: Dictionary = cells[k] as Dictionary
+			var top_uv: Vector2 = rec["top_uv"] as Vector2 if bool(rec["has_top"]) else (rec["any_uv"] as Vector2)
+			var side_uv: Vector2 = rec["side_uv"] as Vector2 if bool(rec["has_side"]) else (rec["any_uv"] as Vector2)
+			var c_col: Color = rec["col"] as Color
+
+			var x0: float = aabb_min.x + float(k.x) * cell
+			var y0: float = aabb_min.y + float(k.y) * cell
+			var z0: float = aabb_min.z + float(k.z) * cell
+			var x1: float = minf(x0 + cell, aabb_max.x)
+			var y1: float = minf(y0 + cell, aabb_max.y)
+			var z1: float = minf(z0 + cell, aabb_max.z)
+			if x1 <= x0 + 1e-4 or y1 <= y0 + 1e-4 or z1 <= z0 + 1e-4:
+				continue
+
+			if not cells.has(Vector3i(k.x, k.y + 1, k.z)):
+				_st_push_hlod_quad(st, Vector3(x0, y1, z0), Vector3(x1, y1, z0), Vector3(x1, y1, z1), Vector3(x0, y1, z1), Vector3.UP, top_uv, c_col, has_uv, has_col)
+				face_count += 1
+			if not cells.has(Vector3i(k.x, k.y - 1, k.z)):
+				_st_push_hlod_quad(st, Vector3(x0, y0, z1), Vector3(x1, y0, z1), Vector3(x1, y0, z0), Vector3(x0, y0, z0), Vector3.DOWN, side_uv, c_col, has_uv, has_col)
+				face_count += 1
+			if not cells.has(Vector3i(k.x, k.y, k.z + 1)):
+				_st_push_hlod_quad(st, Vector3(x0, y0, z1), Vector3(x0, y1, z1), Vector3(x1, y1, z1), Vector3(x1, y0, z1), Vector3.BACK, side_uv, c_col, has_uv, has_col)
+				face_count += 1
+			if not cells.has(Vector3i(k.x, k.y, k.z - 1)):
+				_st_push_hlod_quad(st, Vector3(x1, y0, z0), Vector3(x1, y1, z0), Vector3(x0, y1, z0), Vector3(x0, y0, z0), Vector3.FORWARD, side_uv, c_col, has_uv, has_col)
+				face_count += 1
+			if not cells.has(Vector3i(k.x + 1, k.y, k.z)):
+				_st_push_hlod_quad(st, Vector3(x1, y0, z1), Vector3(x1, y1, z1), Vector3(x1, y1, z0), Vector3(x1, y0, z0), Vector3.RIGHT, side_uv, c_col, has_uv, has_col)
+				face_count += 1
+			if not cells.has(Vector3i(k.x - 1, k.y, k.z)):
+				_st_push_hlod_quad(st, Vector3(x0, y0, z0), Vector3(x0, y1, z0), Vector3(x0, y1, z1), Vector3(x0, y0, z1), Vector3.LEFT, side_uv, c_col, has_uv, has_col)
+				face_count += 1
+
+		var dec_tris: int = face_count * 2
+		if face_count == 0 or dec_tris >= int(float(surf_tris) * 0.85):
+			var keep_s: int = out_mesh.get_surface_count()
+			out_mesh.add_surface_from_arrays(prim_type, arrs)
+			if src_mat != null:
+				out_mesh.surface_set_material(keep_s, src_mat)
+			out_tris_total += surf_tris
+		else:
+			st.index()
+			var new_s2: int = out_mesh.get_surface_count()
+			st.commit(out_mesh)
+			if src_mat != null and new_s2 < out_mesh.get_surface_count():
+				out_mesh.surface_set_material(new_s2, src_mat)
+			out_tris_total += dec_tris
+
+	if out_mesh.get_surface_count() == 0 or out_tris_total >= int(float(src_tris) * 0.85):
+		return src_mesh
+	return out_mesh
+
+
+static func _record_hlod_voxel_cell(
+	cells: Dictionary,
+	key: Vector3i,
+	uv: Vector2,
+	col: Color,
+	is_top: bool
+) -> void:
+	if not cells.has(key):
+		cells[key] = {
+			"any_uv": uv,
+			"top_uv": uv,
+			"side_uv": uv,
+			"has_top": is_top,
+			"has_side": not is_top,
+			"col": col,
+		}
+		return
+	var rec: Dictionary = cells[key] as Dictionary
+	if is_top and not bool(rec["has_top"]):
+		rec["top_uv"] = uv
+		rec["has_top"] = true
+	elif (not is_top) and not bool(rec["has_side"]):
+		rec["side_uv"] = uv
+		rec["has_side"] = true
+
+
+static func _st_push_hlod_quad(
+	st: SurfaceTool,
+	a: Vector3,
+	b: Vector3,
+	c: Vector3,
+	d: Vector3,
+	normal: Vector3,
+	uv: Vector2,
+	col: Color,
+	use_uv: bool,
+	use_col: bool
+) -> void:
+	var quad_verts: Array[Vector3] = [a, b, c, a, c, d]
+	for v: Vector3 in quad_verts:
+		st.set_normal(normal)
+		if use_uv:
+			st.set_uv(uv)
+		if use_col:
+			st.set_color(col)
+		st.add_vertex(v)
 
 
 static func _get_shared_v6_material(key: String, albedo: Color, roughness: float = 0.85) -> StandardMaterial3D:
@@ -2036,6 +2381,7 @@ static func _build_v6_pitched_building_mesh(
 	_st_push_tri_v6(st, Vector3(-hw, eave_h, -hd), Vector3(-hw, eave_h, hd), Vector3(-hw, ridge_h, 0.0), wall_col)
 	_st_push_tri_v6(st, Vector3(hw, eave_h, hd), Vector3(hw, eave_h, -hd), Vector3(hw, ridge_h, 0.0), wall_col)
 
+	st.index()
 	var amesh: ArrayMesh = st.commit()
 	var mat: StandardMaterial3D = _get_shared_v6_material("v6_bld_%s_%s" % [wall_palette, roof_palette], Color.WHITE, 0.84)
 	if amesh.get_surface_count() > 0:
@@ -2340,12 +2686,16 @@ static func _build_v6_waterfront_connectors(
 		total_tris += 12
 		launch_step_count += 1
 
+	st.index()
 	var amesh: ArrayMesh = st.commit()
 	if amesh.get_surface_count() > 0:
 		amesh.surface_set_material(0, _get_shared_v6_material("v6_waterfront_stone", Color.WHITE, 0.86))
 		var mi := MeshInstance3D.new()
 		mi.name = "WaterfrontMasonryMesh"
 		mi.mesh = amesh
+		mi.visibility_range_begin = 0.0
+		mi.visibility_range_end = 650.0
+		mi.visibility_range_end_margin = 32.0
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		parent_group.add_child(mi)
 		parent_group.add_child(body)
@@ -2499,12 +2849,25 @@ static func _build_v6_citadel_clusters(
 			var base_ys: Array = entry["base_ys"] as Array
 			var asset_rec: Dictionary = _get_or_load_v6_asset_parts(eid, entry["bounds"] as Vector3, spire_pal, stone_pal, hydrator)
 			var parts: Array = asset_rec.get("parts", []) as Array if (asset_rec.get("parts", null) is Array) else []
+			var lod1_parts: Array = asset_rec.get("lod1_parts", []) as Array if (asset_rec.get("lod1_parts", null) is Array) else []
+			var lod2_parts: Array = asset_rec.get("lod2_parts", []) as Array if (asset_rec.get("lod2_parts", null) is Array) else []
+			var lod3_parts: Array = asset_rec.get("lod3_parts", []) as Array if (asset_rec.get("lod3_parts", null) is Array) else []
+			var primary_part_vol: float = _estimate_primary_part_volume(parts)
 			for pi: int in range(parts.size()):
 				var part: Dictionary = parts[pi] as Dictionary
 				var pmesh: Mesh = part.get("mesh", null) as Mesh
 				if pmesh == null or pmesh.get_surface_count() == 0:
 					continue
 				var local_xf: Transform3D = part.get("local_xform", Transform3D.IDENTITY) as Transform3D
+				var local_aabb: AABB = local_xf * pmesh.get_aabb()
+				var lod1_mesh: Mesh = _match_hlod_part_mesh(pmesh, local_xf, pi, lod1_parts)
+				var lod2_mesh: Mesh = _match_hlod_part_mesh(lod1_mesh, local_xf, pi, lod2_parts)
+				var lod3_mesh: Mesh = _match_hlod_part_mesh(lod2_mesh, local_xf, pi, lod3_parts)
+				var is_minor_subpart: bool = (pi > 0) and (
+					(not lod2_parts.is_empty() and pi >= lod2_parts.size())
+					or (local_aabb.get_volume() < primary_part_vol * 0.15)
+				)
+				var is_primary_silhouette: bool = (pi == 0) and (xforms.size() <= 12)
 				var mm := MultiMesh.new()
 				mm.transform_format = MultiMesh.TRANSFORM_3D
 				mm.mesh = pmesh
@@ -2519,14 +2882,29 @@ static func _build_v6_citadel_clusters(
 				mmi.multimesh = mm
 				mmi.visibility_range_begin = 0.0
 				mmi.visibility_range_end = 2600.0
-				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				mmi.cast_shadow = (
+					GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+					if is_primary_silhouette
+					else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				)
 				mmi.set_meta("relief_category", "landmark")
 				mmi.set_meta("skyline_silhouette_protected", true)
+				mmi.set_meta("is_citadel_primary_silhouette", is_primary_silhouette)
 				mmi.set_meta("entry_id", eid)
 				mmi.set_meta("instance_structure_ids", sids)
 				mmi.set_meta("instance_expected_base_ys", base_ys)
 				mmi.set_meta("instance_transforms", cit_inst_xforms)
 				mmi.set_meta("local_xform_origin_y_m", local_xf.origin.y)
+				mmi.set_meta("hlod_mesh_lod0", pmesh)
+				mmi.set_meta("hlod_mesh_lod1", lod1_mesh)
+				mmi.set_meta("hlod_mesh_lod2", lod2_mesh)
+				mmi.set_meta("hlod_mesh_lod3", lod3_mesh)
+				mmi.set_meta("hlod_part_index", pi)
+				mmi.set_meta("hlod_is_minor_subpart", is_minor_subpart)
+				mmi.set_meta("hlod_tris_lod0", _estimate_mesh_triangles(pmesh))
+				mmi.set_meta("hlod_tris_lod1", _estimate_mesh_triangles(lod1_mesh))
+				mmi.set_meta("hlod_tris_lod2", _estimate_mesh_triangles(lod2_mesh))
+				mmi.set_meta("hlod_tris_lod3", _estimate_mesh_triangles(lod3_mesh))
 				parent_group.add_child(mmi)
 				multimesh_batches += 1
 				total_tris += _estimate_mesh_triangles(pmesh) * xforms.size()
@@ -2591,12 +2969,25 @@ static func _build_v6_citadel_clusters(
 			var xforms: Array = entry["xforms"] as Array
 			var asset_rec: Dictionary = _get_or_load_v6_asset_parts(eid, entry["bounds"] as Vector3, spire_pal, stone_pal, hydrator)
 			var parts: Array = asset_rec.get("parts", []) as Array if (asset_rec.get("parts", null) is Array) else []
+			var lod1_parts: Array = asset_rec.get("lod1_parts", []) as Array if (asset_rec.get("lod1_parts", null) is Array) else []
+			var lod2_parts: Array = asset_rec.get("lod2_parts", []) as Array if (asset_rec.get("lod2_parts", null) is Array) else []
+			var lod3_parts: Array = asset_rec.get("lod3_parts", []) as Array if (asset_rec.get("lod3_parts", null) is Array) else []
+			var primary_part_vol: float = _estimate_primary_part_volume(parts)
 			for pi: int in range(parts.size()):
 				var part: Dictionary = parts[pi] as Dictionary
 				var pmesh: Mesh = part.get("mesh", null) as Mesh
 				if pmesh == null or pmesh.get_surface_count() == 0:
 					continue
 				var local_xf: Transform3D = part.get("local_xform", Transform3D.IDENTITY) as Transform3D
+				var local_aabb: AABB = local_xf * pmesh.get_aabb()
+				var lod1_mesh: Mesh = _match_hlod_part_mesh(pmesh, local_xf, pi, lod1_parts)
+				var lod2_mesh: Mesh = _match_hlod_part_mesh(lod1_mesh, local_xf, pi, lod2_parts)
+				var lod3_mesh: Mesh = _match_hlod_part_mesh(lod2_mesh, local_xf, pi, lod3_parts)
+				var is_minor_subpart: bool = (pi > 0) and (
+					(not lod2_parts.is_empty() and pi >= lod2_parts.size())
+					or (local_aabb.get_volume() < primary_part_vol * 0.15)
+				)
+				var is_primary_silhouette: bool = (pi == 0) and (xforms.size() <= 12)
 				var mm := MultiMesh.new()
 				mm.transform_format = MultiMesh.TRANSFORM_3D
 				mm.mesh = pmesh
@@ -2608,10 +2999,25 @@ static func _build_v6_citadel_clusters(
 				mmi.multimesh = mm
 				mmi.visibility_range_begin = 0.0
 				mmi.visibility_range_end = 2600.0
-				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				mmi.cast_shadow = (
+					GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+					if is_primary_silhouette
+					else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				)
 				mmi.set_meta("relief_category", "landmark")
 				mmi.set_meta("skyline_silhouette_protected", true)
+				mmi.set_meta("is_citadel_primary_silhouette", is_primary_silhouette)
 				mmi.set_meta("entry_id", eid)
+				mmi.set_meta("hlod_mesh_lod0", pmesh)
+				mmi.set_meta("hlod_mesh_lod1", lod1_mesh)
+				mmi.set_meta("hlod_mesh_lod2", lod2_mesh)
+				mmi.set_meta("hlod_mesh_lod3", lod3_mesh)
+				mmi.set_meta("hlod_part_index", pi)
+				mmi.set_meta("hlod_is_minor_subpart", is_minor_subpart)
+				mmi.set_meta("hlod_tris_lod0", _estimate_mesh_triangles(pmesh))
+				mmi.set_meta("hlod_tris_lod1", _estimate_mesh_triangles(lod1_mesh))
+				mmi.set_meta("hlod_tris_lod2", _estimate_mesh_triangles(lod2_mesh))
+				mmi.set_meta("hlod_tris_lod3", _estimate_mesh_triangles(lod3_mesh))
 				parent_group.add_child(mmi)
 				multimesh_batches += 1
 				total_tris += _estimate_mesh_triangles(pmesh) * xforms.size()
@@ -2659,13 +3065,17 @@ static func _poly_bounds_xz_v6(poly: Array) -> Array:
 
 
 static func _estimate_mesh_triangles(mesh: Mesh) -> int:
+	if mesh == null:
+		return 0
 	var total: int = 0
 	for s: int in range(mesh.get_surface_count()):
-		var arrs: Array = mesh.surface_get_arrays(s)
-		if arrs.size() > Mesh.ARRAY_INDEX and arrs[Mesh.ARRAY_INDEX] is PackedInt32Array and not (arrs[Mesh.ARRAY_INDEX] as PackedInt32Array).is_empty():
-			total += (arrs[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
-		elif arrs.size() > Mesh.ARRAY_VERTEX and arrs[Mesh.ARRAY_VERTEX] is PackedVector3Array:
-			total += (arrs[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+		if mesh.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
+			continue
+		var il: int = mesh.surface_get_array_index_len(s)
+		if il >= 3:
+			total += il / 3
+		else:
+			total += mesh.surface_get_array_len(s) / 3
 	return total
 
 

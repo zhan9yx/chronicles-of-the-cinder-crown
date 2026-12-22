@@ -25,6 +25,8 @@ const COMPOSITE_SHADER_PATH: String = "res://shaders/seed_aerial_composite.glsl"
 const NEAR_FAR_UNIFIED_BOUNDARY_M: float = 300.0
 const FAR_RANGE_M: float = 4500.0
 const UBO_SIZE_BYTES: int = 256
+const MAX_CACHED_SIZES: int = 3
+const DEFAULT_MIN_VIEWPORT_WIDTH: int = 640
 
 const FLAG_COMPOSITOR_ENABLED: int = 1
 const FLAG_SKY_VIS_FILL_ENABLED: int = 2
@@ -181,9 +183,15 @@ const REQUIRED_AERIAL_UNIFORMS: Array[String] = [
 @export var preserve_water_depth: bool = true
 @export var water_datum_y_m: float = 0.0
 @export var active_fallback_fog_mode: String = ""
+@export var skip_small_viewports: bool = true
+@export var min_viewport_width: int = DEFAULT_MIN_VIEWPORT_WIDTH
+
+# Static cache for Shader.get_shader_uniform_list() (primitive ints/dicts only, zero object refs)
+static var _shader_uniform_cache: Dictionary = {}
 
 var _last_params: Dictionary = {}
 var _rd: RenderingDevice = null
+var _direct_rd_mode: bool = false
 var _lifetime: RdLifetime = RdLifetime.new()
 var _shaders_ready: bool = false
 var _is_cleaned_up: bool = false
@@ -198,7 +206,26 @@ var _nearest_sampler: RID = RID()
 var _aerial_ubo: RID = RID()
 var _color_copy_tex: RID = RID()
 var _cached_size: Vector2i = Vector2i.ZERO
+var _size_caches: Dictionary = {}
+var _cache_lru_tick: int = 0
+var _screen_alloc_count: int = 0
+var _screen_cache_hits: int = 0
+var _screen_cache_evictions: int = 0
+var _view_set_alloc_count: int = 0
+var _view_set_cache_hits: int = 0
+var _skipped_small_viewport_callbacks: int = 0
+var _dispatched_frames: int = 0
 var _view_uniform_sets: Dictionary = {}
+
+# Pre-registered & cached atmospheric materials (WeakRefs only -> 0 leaked refs, 0 full-tree walks)
+var _registered_material_refs: Dictionary = {}
+var _registered_world_env_refs: Dictionary = {}
+var _cached_sync_root_id: int = 0
+var _cached_sync_tree_node_count: int = -1
+var _cached_subtree_material_refs: Array[WeakRef] = []
+var _cached_subtree_world_env_refs: Array[WeakRef] = []
+var _subtree_sync_cache_hits: int = 0
+var _subtree_sync_full_walks: int = 0
 
 var _last_capability_info: Dictionary = {
 	"status": "uninitialized",
@@ -922,8 +949,8 @@ func sync_aerial_state(
 	var horizon_node: Node = atmosphere.get("horizon", atmosphere.get("horizon_node", null)) as Node
 	var sun_light: DirectionalLight3D = atmosphere.get("sun_light", null) as DirectionalLight3D
 
-	# Auto-discover WorldEnvironment / DirectionalLight3D / Horizon under env_root when omitted
-	if env_root != null and is_instance_valid(env_root):
+	# Auto-discover WorldEnvironment / DirectionalLight3D / Horizon under env_root ONLY when omitted
+	if env_root != null and is_instance_valid(env_root) and (world_env == null or sun_light == null or horizon_node == null):
 		var disc_stack: Array[Node] = [env_root]
 		while not disc_stack.is_empty():
 			var n: Node = disc_stack.pop_back()
@@ -933,6 +960,8 @@ func sync_aerial_state(
 				sun_light = n as DirectionalLight3D
 			if horizon_node == null and (n is Horizon or n.has_method("get_aerial_material")):
 				horizon_node = n
+			if world_env != null and sun_light != null and horizon_node != null:
+				break
 			for ch: Node in n.get_children():
 				disc_stack.append(ch)
 
@@ -1085,8 +1114,8 @@ func sync_aerial_state(
 			horizon_synced = true
 		horizon_aerial_fog_enabled = enable_hz_fog
 
-	# Sync entire scene subtree materials with strict single-pass / single-fallback discipline
-	var subtree_sync: Dictionary = sync_materials_in_subtree(env_root, params)
+	# Sync scene subtree materials via fast cached/registered list (avoids 27K-node walks)
+	var subtree_sync: Dictionary = _sync_scene_materials_fast(env_root, params, atmosphere)
 
 	# Audit sun direction drift across lighting_frame, compositor, sun_light, horizon, and subtree
 	var comp_sun_div_deg: float = angle_deg_between(canonical_sun, get_sun_direction())
@@ -1144,6 +1173,77 @@ func sync_aerial_state(
 	}
 
 
+## Register an atmospheric `ShaderMaterial` for O(K) updates without walking the SceneTree.
+func register_atmospheric_material(mat: ShaderMaterial) -> void:
+	if mat == null or mat.shader == null:
+		return
+	_registered_material_refs[mat.get_instance_id()] = weakref(mat)
+
+
+func register_atmospheric_world_environment(world_env: WorldEnvironment) -> void:
+	if world_env == null or not is_instance_valid(world_env):
+		return
+	_registered_world_env_refs[world_env.get_instance_id()] = weakref(world_env)
+
+
+func clear_registered_materials() -> void:
+	_registered_material_refs.clear()
+	_registered_world_env_refs.clear()
+	invalidate_material_cache()
+
+
+func invalidate_material_cache() -> void:
+	_cached_sync_root_id = 0
+	_cached_sync_tree_node_count = -1
+	_cached_subtree_material_refs.clear()
+	_cached_subtree_world_env_refs.clear()
+
+
+## Scan `env_root` once and register all discovered atmospheric materials & WorldEnvironments.
+func register_atmospheric_materials_from_subtree(env_root: Node) -> int:
+	if env_root == null or not is_instance_valid(env_root):
+		return 0
+	var disc: Dictionary = _collect_atmospheric_targets_in_subtree(env_root)
+	var mats: Array[ShaderMaterial] = disc["materials"] as Array[ShaderMaterial]
+	var wenvs: Array[WorldEnvironment] = disc["world_envs"] as Array[WorldEnvironment]
+	for smat: ShaderMaterial in mats:
+		register_atmospheric_material(smat)
+	for we: WorldEnvironment in wenvs:
+		register_atmospheric_world_environment(we)
+	_cache_discovered_targets(env_root, mats, wenvs)
+	return mats.size()
+
+
+## Fast O(K) sync over pre-registered atmospheric materials (0 SceneTree traversal).
+func sync_registered_materials(params: Dictionary = {}) -> Dictionary:
+	var eff_params: Dictionary = params if not params.is_empty() else get_aerial_params()
+	var live_mats: Array[ShaderMaterial] = []
+	var dead_mat_keys: Array = []
+	for k: Variant in _registered_material_refs.keys():
+		var wr: WeakRef = _registered_material_refs[k] as WeakRef
+		var obj: Variant = wr.get_ref() if wr != null else null
+		if obj is ShaderMaterial:
+			live_mats.append(obj as ShaderMaterial)
+		else:
+			dead_mat_keys.append(k)
+	for dk: Variant in dead_mat_keys:
+		_registered_material_refs.erase(dk)
+
+	var live_wenvs: Array[WorldEnvironment] = []
+	var dead_we_keys: Array = []
+	for k: Variant in _registered_world_env_refs.keys():
+		var wr: WeakRef = _registered_world_env_refs[k] as WeakRef
+		var obj: Variant = wr.get_ref() if wr != null else null
+		if obj is WorldEnvironment and is_instance_valid(obj as Object):
+			live_wenvs.append(obj as WorldEnvironment)
+		else:
+			dead_we_keys.append(k)
+	for dk: Variant in dead_we_keys:
+		_registered_world_env_refs.erase(dk)
+
+	return _apply_params_to_targets(live_mats, live_wenvs, eff_params)
+
+
 ## Synchronizes this compositor and ALL atmospheric/sky/terrain/horizon/haze shaders
 ## under `env_root` from ONE canonical `SeedLightingFrame` with zero double fog.
 func sync_scene_atmosphere(
@@ -1161,7 +1261,7 @@ func sync_scene_atmosphere(
 		if bool(overrides.get("attach_to_compositor", true)):
 			_attach_self_to_world_environment(world_env, active)
 
-	var sync_stats: Dictionary = sync_materials_in_subtree(env_root, params)
+	var sync_stats: Dictionary = _sync_scene_materials_fast(env_root, params, overrides)
 	sync_stats["ok"] = true
 	sync_stats["preset_id"] = str(params["preset_id"])
 	sync_stats["preset_alias"] = str(params["preset_alias"])
@@ -1172,59 +1272,122 @@ func sync_scene_atmosphere(
 	return sync_stats
 
 
-## Static subtree synchronizer shared by `SeedAerialCompositor` and `SeedReliefSkyline`.
-static func sync_materials_in_subtree(env_root: Node, params: Dictionary) -> Dictionary:
+func _sync_scene_materials_fast(
+	env_root: Node,
+	params: Dictionary,
+	options: Dictionary = {}
+) -> Dictionary:
+	# 1. Explicit pre-supplied material list in options (0 tree walks)
+	if options.has("materials") and options["materials"] is Array:
+		var supplied_mats: Array[ShaderMaterial] = []
+		for item: Variant in (options["materials"] as Array):
+			if item is ShaderMaterial:
+				supplied_mats.append(item as ShaderMaterial)
+		var supplied_wenvs: Array[WorldEnvironment] = []
+		var opt_we: Variant = options.get("world_env", options.get("world_environment", null))
+		if opt_we is WorldEnvironment and is_instance_valid(opt_we as Object):
+			supplied_wenvs.append(opt_we as WorldEnvironment)
+		_subtree_sync_cache_hits += 1
+		return _apply_params_to_targets(supplied_mats, supplied_wenvs, params)
+
+	# 2. Explicit registered-only mode (0 tree walks even when SceneTree mutates)
+	if bool(options.get("use_registered_materials_only", false)):
+		_subtree_sync_cache_hits += 1
+		return sync_registered_materials(params)
+
 	if env_root == null or not is_instance_valid(env_root):
-		return {
-			"synced_total": 0,
-			"terrain_horizon_synced": 0,
-			"clouds_synced": 0,
-			"mist_synced": 0,
-			"distance_haze_synced": 0,
-			"suppressed_distance_haze": 0,
-			"world_envs_synced": 0,
-			"active_fog_passes": 1 if bool(params.get("single_pass_compositor_active", true)) else 0,
-			"double_fog_count": 0,
-			"max_sun_dir_divergence_deg": 0.0,
-		}
+		return _empty_sync_stats(params)
 
-	var active: bool = bool(params.get("single_pass_compositor_active", true))
-	var fb_mode: String = str(params.get("fallback_fog_mode", "")).strip_edges().to_lower()
-	var strict_single_fallback: bool = (not active) and VALID_FALLBACK_FOG_MODES.has(fb_mode)
-	var sun_dir: Vector3 = _safe_normalize(_extract_vec3(params.get("sun_direction", Vector3(-0.774, 0.326, -0.542))))
-	var sun_col_srgb: Color = params.get("sun_color_srgb", Color(1.0, 0.851, 0.651, 1.0)) as Color
-	var sky_zenith_srgb: Color = params.get("sky_zenith_srgb", Color(0.13, 0.30, 0.62, 1.0)) as Color
-	var sky_horizon_srgb: Color = params.get("sky_horizon_srgb", Color(0.95, 0.69, 0.45, 1.0)) as Color
-	var air_srgb: Color = params.get("air_color_srgb", Color(0.60, 0.74, 0.90, 1.0)) as Color
-	var inscatter_srgb: Color = params.get("sun_inscatter_srgb", Color(0.98, 0.86, 0.68, 1.0)) as Color
-	var night_v3: Vector3 = Vector3(0.045, 0.068, 0.125)
-	var air_v3: Vector3 = Vector3(air_srgb.r, air_srgb.g, air_srgb.b)
-	var inscat_v3: Vector3 = Vector3(inscatter_srgb.r, inscatter_srgb.g, inscatter_srgb.b)
+	# 3. Automatic cached-target fast path when SceneTree node count for env_root is unchanged
+	var force_rescan: bool = bool(options.get("force_rescan", false))
+	var root_id: int = env_root.get_instance_id()
+	var in_tree: bool = env_root.is_inside_tree()
+	var tree_nodes: int = env_root.get_tree().get_node_count() if in_tree else -1
+	if (
+		not force_rescan
+		and in_tree
+		and root_id == _cached_sync_root_id
+		and tree_nodes == _cached_sync_tree_node_count
+		and (not _cached_subtree_material_refs.is_empty() or not _cached_subtree_world_env_refs.is_empty())
+	):
+		var cached_mats: Array[ShaderMaterial] = []
+		var cache_valid: bool = true
+		for wr: WeakRef in _cached_subtree_material_refs:
+			var obj: Variant = wr.get_ref() if wr != null else null
+			if obj is ShaderMaterial:
+				cached_mats.append(obj as ShaderMaterial)
+			else:
+				cache_valid = false
+				break
+		var cached_wenvs: Array[WorldEnvironment] = []
+		if cache_valid:
+			for wr: WeakRef in _cached_subtree_world_env_refs:
+				var obj: Variant = wr.get_ref() if wr != null else null
+				if obj is WorldEnvironment and is_instance_valid(obj as Object):
+					cached_wenvs.append(obj as WorldEnvironment)
+				else:
+					cache_valid = false
+					break
+		if cache_valid:
+			_subtree_sync_cache_hits += 1
+			return _apply_params_to_targets(cached_mats, cached_wenvs, params)
 
+	# 4. Cache miss or topology changed: perform one subtree discovery and cache targets
+	_subtree_sync_full_walks += 1
+	var disc: Dictionary = _collect_atmospheric_targets_in_subtree(env_root)
+	var disc_mats: Array[ShaderMaterial] = disc["materials"] as Array[ShaderMaterial]
+	var disc_wenvs: Array[WorldEnvironment] = disc["world_envs"] as Array[WorldEnvironment]
+	_cache_discovered_targets(env_root, disc_mats, disc_wenvs)
+	return _apply_params_to_targets(disc_mats, disc_wenvs, params)
+
+
+func _cache_discovered_targets(
+	env_root: Node,
+	mats: Array[ShaderMaterial],
+	wenvs: Array[WorldEnvironment]
+) -> void:
+	_cached_sync_root_id = env_root.get_instance_id()
+	_cached_sync_tree_node_count = env_root.get_tree().get_node_count() if env_root.is_inside_tree() else -1
+	_cached_subtree_material_refs.clear()
+	_cached_subtree_world_env_refs.clear()
+	for smat: ShaderMaterial in mats:
+		if smat != null:
+			_cached_subtree_material_refs.append(weakref(smat))
+	for we: WorldEnvironment in wenvs:
+		if we != null and is_instance_valid(we):
+			_cached_subtree_world_env_refs.append(weakref(we))
+
+
+static func _empty_sync_stats(params: Dictionary) -> Dictionary:
+	return {
+		"synced_total": 0,
+		"terrain_horizon_synced": 0,
+		"clouds_synced": 0,
+		"mist_synced": 0,
+		"distance_haze_synced": 0,
+		"suppressed_distance_haze": 0,
+		"world_envs_synced": 0,
+		"active_fog_passes": 1 if bool(params.get("single_pass_compositor_active", true)) else 0,
+		"double_fog_count": 0,
+		"max_sun_dir_divergence_deg": 0.0,
+	}
+
+
+static func _collect_atmospheric_targets_in_subtree(env_root: Node) -> Dictionary:
+	var materials: Array[ShaderMaterial] = []
+	var world_envs: Array[WorldEnvironment] = []
 	var seen_mats: Dictionary = {}
-	var terrain_horizon_synced: int = 0
-	var clouds_synced: int = 0
-	var mist_synced: int = 0
-	var haze_synced: int = 0
-	var suppressed_haze: int = 0
-	var world_envs_synced: int = 0
-	var legacy_env_fog_active: int = 0
-	var active_haze_passes: int = 0
-	var active_material_aerial_passes: int = 0
-	var max_sun_div: float = 0.0
+	var seen_wenvs: Dictionary = {}
 
 	var stack: Array[Node] = [env_root]
 	while not stack.is_empty():
 		var cur: Node = stack.pop_back()
 		if cur is WorldEnvironment:
 			var we: WorldEnvironment = cur as WorldEnvironment
-			if we.environment != null:
-				if strict_single_fallback and fb_mode == "env_fog":
-					we.environment.fog_enabled = true
-					legacy_env_fog_active += 1
-				else:
-					we.environment.fog_enabled = false
-				world_envs_synced += 1
+			var wid: int = we.get_instance_id()
+			if not seen_wenvs.has(wid):
+				seen_wenvs[wid] = true
+				world_envs.append(we)
 
 		var candidate_mats: Array[ShaderMaterial] = []
 		if cur.has_method("get_aerial_material"):
@@ -1279,131 +1442,217 @@ static func sync_materials_in_subtree(env_root: Node, params: Dictionary) -> Dic
 			if seen_mats.has(mid):
 				continue
 			seen_mats[mid] = true
-
-			var u_names: Dictionary = _shader_uniform_names(smat.shader)
-			var spath: String = smat.shader.resource_path.to_lower()
-			var matched_any: bool = false
-
-			# 1. Unified 7-uniform terrain / horizon aerial contract
-			var has_all_7: bool = true
-			for req: String in REQUIRED_AERIAL_UNIFORMS:
-				if not u_names.has(req):
-					has_all_7 = false
-					break
-			if has_all_7:
-				var enable_per_mat_aerial: bool = (not active) if not strict_single_fallback else (fb_mode == "material_aerial")
-				smat.set_shader_parameter("aerial_fog_enabled", enable_per_mat_aerial)
-				smat.set_shader_parameter("aerial_beta0", float(params.get("fog_density", 0.00034)))
-				smat.set_shader_parameter("aerial_scale_height_m", float(params.get("scale_height_m", 320.0)))
-				smat.set_shader_parameter("aerial_near_start_m", float(params.get("aerial_near_start_m", 180.0)))
-				smat.set_shader_parameter("aerial_sun_dir", sun_dir)
-				smat.set_shader_parameter("aerial_air_color", air_v3)
-				smat.set_shader_parameter("aerial_sun_inscatter_color", inscat_v3)
-				if u_names.has("daylight_factor"):
-					smat.set_shader_parameter("daylight_factor", float(params.get("daylight_factor", 0.78)))
-				if u_names.has("night_sky_color"):
-					smat.set_shader_parameter("night_sky_color", night_v3)
-				if u_names.has("sun_direction"):
-					smat.set_shader_parameter("sun_direction", sun_dir)
-				terrain_horizon_synced += 1
-				if enable_per_mat_aerial:
-					active_material_aerial_passes = 1
-				matched_any = true
-
-			# 2. distance_haze.gdshader
-			if spath.ends_with("distance_haze.gdshader") or (u_names.has("max_haze_opacity") and u_names.has("density_base")):
-				var suppress_haze: bool = active or (strict_single_fallback and fb_mode != "distance_haze")
-				smat.set_shader_parameter("sun_direction", sun_dir)
-				if u_names.has("single_pass_compositor_active"):
-					smat.set_shader_parameter("single_pass_compositor_active", suppress_haze)
-				if u_names.has("mie_g"):
-					smat.set_shader_parameter("mie_g", float(params.get("mie_g", 0.74)))
-				if u_names.has("density_base"):
-					smat.set_shader_parameter("density_base", float(params.get("fog_density", 0.00034)))
-				if u_names.has("scale_height_m"):
-					smat.set_shader_parameter("scale_height_m", float(params.get("scale_height_m", 320.0)))
-				if u_names.has("valley_density_base"):
-					smat.set_shader_parameter("valley_density_base", float(params.get("valley_fog_density", 0.00018)))
-				if u_names.has("valley_scale_height_m"):
-					smat.set_shader_parameter("valley_scale_height_m", float(params.get("valley_scale_height_m", 90.0)))
-				if u_names.has("rayleigh_color"):
-					smat.set_shader_parameter("rayleigh_color", sky_zenith_srgb.lerp(sky_horizon_srgb, 0.45))
-				if u_names.has("mie_color"):
-					smat.set_shader_parameter("mie_color", sun_col_srgb)
-				if u_names.has("horizon_tint"):
-					smat.set_shader_parameter("horizon_tint", sky_horizon_srgb)
-				if u_names.has("sky_zenith_color"):
-					smat.set_shader_parameter("sky_zenith_color", sky_zenith_srgb)
-				if u_names.has("sun_color_linear"):
-					smat.set_shader_parameter("sun_color_linear", sun_col_srgb)
-				if u_names.has("exposure_scale"):
-					smat.set_shader_parameter("exposure_scale", float(params.get("exposure", 1.05)))
-				if u_names.has("quality_tier"):
-					smat.set_shader_parameter("quality_tier", int(params.get("quality_tier_idx", 2)))
-				if u_names.has("use_unified_transmittance"):
-					smat.set_shader_parameter("use_unified_transmittance", true)
-				haze_synced += 1
-				if suppress_haze:
-					suppressed_haze += 1
-				else:
-					active_haze_passes += 1
-				matched_any = true
-
-			# 3. seed_clouds.gdshader
-			if spath.ends_with("seed_clouds.gdshader") or (u_names.has("cloud_steps") and u_names.has("cloud_cover")):
-				smat.set_shader_parameter("sun_direction", sun_dir)
-				if u_names.has("sun_color"):
-					smat.set_shader_parameter("sun_color", sun_col_srgb)
-				if u_names.has("scattering_anisotropy"):
-					smat.set_shader_parameter("scattering_anisotropy", float(params.get("mie_g", 0.74)))
-				if u_names.has("single_pass_compositor_active"):
-					smat.set_shader_parameter("single_pass_compositor_active", active)
-				if u_names.has("sky_zenith_color"):
-					smat.set_shader_parameter("sky_zenith_color", sky_zenith_srgb)
-				if u_names.has("sky_horizon_color"):
-					smat.set_shader_parameter("sky_horizon_color", sky_horizon_srgb)
-				if u_names.has("sun_energy"):
-					smat.set_shader_parameter("sun_energy", float(params.get("sun_energy", 2.60)))
-				if u_names.has("ambient_sky_fill"):
-					smat.set_shader_parameter("ambient_sky_fill", float(params.get("ambient_energy", 0.42)))
-				if u_names.has("exposure_scale"):
-					smat.set_shader_parameter("exposure_scale", float(params.get("exposure", 1.05)))
-				if u_names.has("cloud_steps"):
-					smat.set_shader_parameter("cloud_steps", int(params.get("cloud_steps", 16)))
-				if u_names.has("shadow_quality"):
-					smat.set_shader_parameter("shadow_quality", int(params.get("cloud_shadow_quality", 2)))
-				clouds_synced += 1
-				matched_any = true
-
-			# 4. seed_mist.gdshader
-			if spath.ends_with("seed_mist.gdshader") or (u_names.has("mist_density") and u_names.has("mist_steps")):
-				if u_names.has("single_pass_compositor_active"):
-					smat.set_shader_parameter("single_pass_compositor_active", active)
-				if u_names.has("sun_direction"):
-					smat.set_shader_parameter("sun_direction", sun_dir)
-				if u_names.has("sun_color"):
-					smat.set_shader_parameter("sun_color", sun_col_srgb)
-				if u_names.has("sky_horizon_color"):
-					smat.set_shader_parameter("sky_horizon_color", sky_horizon_srgb)
-				if u_names.has("mie_g"):
-					smat.set_shader_parameter("mie_g", float(params.get("mie_g", 0.74)))
-				if u_names.has("mist_steps"):
-					smat.set_shader_parameter("mist_steps", int(params.get("mist_steps", 64)))
-				mist_synced += 1
-				matched_any = true
-
-			if matched_any:
-				if u_names.has("sun_direction"):
-					var read_sd: Variant = smat.get_shader_parameter("sun_direction")
-					if read_sd is Vector3:
-						max_sun_div = maxf(max_sun_div, angle_deg_between(sun_dir, read_sd as Vector3))
-				if u_names.has("aerial_sun_dir"):
-					var read_asd: Variant = smat.get_shader_parameter("aerial_sun_dir")
-					if read_asd is Vector3:
-						max_sun_div = maxf(max_sun_div, angle_deg_between(sun_dir, read_asd as Vector3))
+			if _is_atmospheric_shader(smat.shader):
+				materials.append(smat)
 
 		for ch: Node in cur.get_children():
 			stack.append(ch)
+
+	return {
+		"materials": materials,
+		"world_envs": world_envs,
+	}
+
+
+static func _is_atmospheric_shader(sh: Shader) -> bool:
+	if sh == null:
+		return false
+	var u_names: Dictionary = _shader_uniform_names(sh)
+	var spath: String = sh.resource_path.to_lower()
+	if spath.ends_with("distance_haze.gdshader") or (u_names.has("max_haze_opacity") and u_names.has("density_base")):
+		return true
+	if spath.ends_with("seed_clouds.gdshader") or (u_names.has("cloud_steps") and u_names.has("cloud_cover")):
+		return true
+	if spath.ends_with("seed_mist.gdshader") or (u_names.has("mist_density") and u_names.has("mist_steps")):
+		return true
+	for req: String in REQUIRED_AERIAL_UNIFORMS:
+		if not u_names.has(req):
+			return false
+	return true
+
+
+## Static subtree synchronizer shared by `SeedAerialCompositor` and `SeedReliefSkyline`.
+static func sync_materials_in_subtree(env_root: Node, params: Dictionary) -> Dictionary:
+	if env_root == null or not is_instance_valid(env_root):
+		return _empty_sync_stats(params)
+	var disc: Dictionary = _collect_atmospheric_targets_in_subtree(env_root)
+	return _apply_params_to_targets(
+		disc["materials"] as Array[ShaderMaterial],
+		disc["world_envs"] as Array[WorldEnvironment],
+		params
+	)
+
+
+static func _apply_params_to_targets(
+	materials: Array[ShaderMaterial],
+	world_envs: Array[WorldEnvironment],
+	params: Dictionary
+) -> Dictionary:
+	var active: bool = bool(params.get("single_pass_compositor_active", true))
+	var fb_mode: String = str(params.get("fallback_fog_mode", "")).strip_edges().to_lower()
+	var strict_single_fallback: bool = (not active) and VALID_FALLBACK_FOG_MODES.has(fb_mode)
+	var sun_dir: Vector3 = _safe_normalize(_extract_vec3(params.get("sun_direction", Vector3(-0.774, 0.326, -0.542))))
+	var sun_col_srgb: Color = params.get("sun_color_srgb", Color(1.0, 0.851, 0.651, 1.0)) as Color
+	var sky_zenith_srgb: Color = params.get("sky_zenith_srgb", Color(0.13, 0.30, 0.62, 1.0)) as Color
+	var sky_horizon_srgb: Color = params.get("sky_horizon_srgb", Color(0.95, 0.69, 0.45, 1.0)) as Color
+	var air_srgb: Color = params.get("air_color_srgb", Color(0.60, 0.74, 0.90, 1.0)) as Color
+	var inscatter_srgb: Color = params.get("sun_inscatter_srgb", Color(0.98, 0.86, 0.68, 1.0)) as Color
+	var night_v3: Vector3 = Vector3(0.045, 0.068, 0.125)
+	var air_v3: Vector3 = Vector3(air_srgb.r, air_srgb.g, air_srgb.b)
+	var inscat_v3: Vector3 = Vector3(inscatter_srgb.r, inscatter_srgb.g, inscatter_srgb.b)
+
+	var seen_mats: Dictionary = {}
+	var terrain_horizon_synced: int = 0
+	var clouds_synced: int = 0
+	var mist_synced: int = 0
+	var haze_synced: int = 0
+	var suppressed_haze: int = 0
+	var world_envs_synced: int = 0
+	var legacy_env_fog_active: int = 0
+	var active_haze_passes: int = 0
+	var active_material_aerial_passes: int = 0
+	var max_sun_div: float = 0.0
+
+	for we: WorldEnvironment in world_envs:
+		if we == null or not is_instance_valid(we):
+			continue
+		if we.environment != null:
+			if strict_single_fallback and fb_mode == "env_fog":
+				we.environment.fog_enabled = true
+				legacy_env_fog_active += 1
+			else:
+				we.environment.fog_enabled = false
+			world_envs_synced += 1
+
+	for smat: ShaderMaterial in materials:
+		if smat == null or smat.shader == null:
+			continue
+		var mid: int = smat.get_instance_id()
+		if seen_mats.has(mid):
+			continue
+		seen_mats[mid] = true
+
+		var u_names: Dictionary = _shader_uniform_names(smat.shader)
+		var spath: String = smat.shader.resource_path.to_lower()
+		var matched_any: bool = false
+
+		# 1. Unified 7-uniform terrain / horizon aerial contract
+		var has_all_7: bool = true
+		for req: String in REQUIRED_AERIAL_UNIFORMS:
+			if not u_names.has(req):
+				has_all_7 = false
+				break
+		if has_all_7:
+			var enable_per_mat_aerial: bool = (not active) if not strict_single_fallback else (fb_mode == "material_aerial")
+			smat.set_shader_parameter("aerial_fog_enabled", enable_per_mat_aerial)
+			smat.set_shader_parameter("aerial_beta0", float(params.get("fog_density", 0.00034)))
+			smat.set_shader_parameter("aerial_scale_height_m", float(params.get("scale_height_m", 320.0)))
+			smat.set_shader_parameter("aerial_near_start_m", float(params.get("aerial_near_start_m", 180.0)))
+			smat.set_shader_parameter("aerial_sun_dir", sun_dir)
+			smat.set_shader_parameter("aerial_air_color", air_v3)
+			smat.set_shader_parameter("aerial_sun_inscatter_color", inscat_v3)
+			if u_names.has("daylight_factor"):
+				smat.set_shader_parameter("daylight_factor", float(params.get("daylight_factor", 0.78)))
+			if u_names.has("night_sky_color"):
+				smat.set_shader_parameter("night_sky_color", night_v3)
+			if u_names.has("sun_direction"):
+				smat.set_shader_parameter("sun_direction", sun_dir)
+			terrain_horizon_synced += 1
+			if enable_per_mat_aerial:
+				active_material_aerial_passes = 1
+			matched_any = true
+
+		# 2. distance_haze.gdshader
+		if spath.ends_with("distance_haze.gdshader") or (u_names.has("max_haze_opacity") and u_names.has("density_base")):
+			var suppress_haze: bool = active or (strict_single_fallback and fb_mode != "distance_haze")
+			smat.set_shader_parameter("sun_direction", sun_dir)
+			if u_names.has("single_pass_compositor_active"):
+				smat.set_shader_parameter("single_pass_compositor_active", suppress_haze)
+			if u_names.has("mie_g"):
+				smat.set_shader_parameter("mie_g", float(params.get("mie_g", 0.74)))
+			if u_names.has("density_base"):
+				smat.set_shader_parameter("density_base", float(params.get("fog_density", 0.00034)))
+			if u_names.has("scale_height_m"):
+				smat.set_shader_parameter("scale_height_m", float(params.get("scale_height_m", 320.0)))
+			if u_names.has("valley_density_base"):
+				smat.set_shader_parameter("valley_density_base", float(params.get("valley_fog_density", 0.00018)))
+			if u_names.has("valley_scale_height_m"):
+				smat.set_shader_parameter("valley_scale_height_m", float(params.get("valley_scale_height_m", 90.0)))
+			if u_names.has("rayleigh_color"):
+				smat.set_shader_parameter("rayleigh_color", sky_zenith_srgb.lerp(sky_horizon_srgb, 0.45))
+			if u_names.has("mie_color"):
+				smat.set_shader_parameter("mie_color", sun_col_srgb)
+			if u_names.has("horizon_tint"):
+				smat.set_shader_parameter("horizon_tint", sky_horizon_srgb)
+			if u_names.has("sky_zenith_color"):
+				smat.set_shader_parameter("sky_zenith_color", sky_zenith_srgb)
+			if u_names.has("sun_color_linear"):
+				smat.set_shader_parameter("sun_color_linear", sun_col_srgb)
+			if u_names.has("exposure_scale"):
+				smat.set_shader_parameter("exposure_scale", float(params.get("exposure", 1.05)))
+			if u_names.has("quality_tier"):
+				smat.set_shader_parameter("quality_tier", int(params.get("quality_tier_idx", 2)))
+			if u_names.has("use_unified_transmittance"):
+				smat.set_shader_parameter("use_unified_transmittance", true)
+			haze_synced += 1
+			if suppress_haze:
+				suppressed_haze += 1
+			else:
+				active_haze_passes += 1
+			matched_any = true
+
+		# 3. seed_clouds.gdshader
+		if spath.ends_with("seed_clouds.gdshader") or (u_names.has("cloud_steps") and u_names.has("cloud_cover")):
+			smat.set_shader_parameter("sun_direction", sun_dir)
+			if u_names.has("sun_color"):
+				smat.set_shader_parameter("sun_color", sun_col_srgb)
+			if u_names.has("scattering_anisotropy"):
+				smat.set_shader_parameter("scattering_anisotropy", float(params.get("mie_g", 0.74)))
+			if u_names.has("single_pass_compositor_active"):
+				smat.set_shader_parameter("single_pass_compositor_active", active)
+			if u_names.has("sky_zenith_color"):
+				smat.set_shader_parameter("sky_zenith_color", sky_zenith_srgb)
+			if u_names.has("sky_horizon_color"):
+				smat.set_shader_parameter("sky_horizon_color", sky_horizon_srgb)
+			if u_names.has("sun_energy"):
+				smat.set_shader_parameter("sun_energy", float(params.get("sun_energy", 2.60)))
+			if u_names.has("ambient_sky_fill"):
+				smat.set_shader_parameter("ambient_sky_fill", float(params.get("ambient_energy", 0.42)))
+			if u_names.has("exposure_scale"):
+				smat.set_shader_parameter("exposure_scale", float(params.get("exposure", 1.05)))
+			if u_names.has("cloud_steps"):
+				smat.set_shader_parameter("cloud_steps", int(params.get("cloud_steps", 16)))
+			if u_names.has("shadow_quality"):
+				smat.set_shader_parameter("shadow_quality", int(params.get("cloud_shadow_quality", 2)))
+			clouds_synced += 1
+			matched_any = true
+
+		# 4. seed_mist.gdshader
+		if spath.ends_with("seed_mist.gdshader") or (u_names.has("mist_density") and u_names.has("mist_steps")):
+			if u_names.has("single_pass_compositor_active"):
+				smat.set_shader_parameter("single_pass_compositor_active", active)
+			if u_names.has("sun_direction"):
+				smat.set_shader_parameter("sun_direction", sun_dir)
+			if u_names.has("sun_color"):
+				smat.set_shader_parameter("sun_color", sun_col_srgb)
+			if u_names.has("sky_horizon_color"):
+				smat.set_shader_parameter("sky_horizon_color", sky_horizon_srgb)
+			if u_names.has("mie_g"):
+				smat.set_shader_parameter("mie_g", float(params.get("mie_g", 0.74)))
+			if u_names.has("mist_steps"):
+				smat.set_shader_parameter("mist_steps", int(params.get("mist_steps", 64)))
+			mist_synced += 1
+			matched_any = true
+
+		if matched_any:
+			if u_names.has("sun_direction"):
+				var read_sd: Variant = smat.get_shader_parameter("sun_direction")
+				if read_sd is Vector3:
+					max_sun_div = maxf(max_sun_div, angle_deg_between(sun_dir, read_sd as Vector3))
+			if u_names.has("aerial_sun_dir"):
+				var read_asd: Variant = smat.get_shader_parameter("aerial_sun_dir")
+				if read_asd is Vector3:
+					max_sun_div = maxf(max_sun_div, angle_deg_between(sun_dir, read_asd as Vector3))
 
 	var compositor_pass: int = 1 if active else 0
 	var active_fog_passes: int = compositor_pass + legacy_env_fog_active + active_haze_passes + active_material_aerial_passes
@@ -1437,6 +1686,40 @@ func get_lifetime_counts() -> Dictionary:
 
 func get_last_capability_info() -> Dictionary:
 	return _last_capability_info.duplicate(true)
+
+
+func get_static_generation() -> int:
+	return _static_generation
+
+
+func get_screen_generation() -> int:
+	return _screen_generation
+
+
+func get_cache_stats() -> Dictionary:
+	return {
+		"cached_size_count": _size_caches.size(),
+		"max_cached_sizes": MAX_CACHED_SIZES,
+		"cached_sizes": _size_caches.keys(),
+		"screen_alloc_count": _screen_alloc_count,
+		"screen_cache_hits": _screen_cache_hits,
+		"screen_cache_evictions": _screen_cache_evictions,
+		"view_set_alloc_count": _view_set_alloc_count,
+		"view_set_cache_hits": _view_set_cache_hits,
+		"dispatched_frames": _dispatched_frames,
+		"skipped_small_viewport_callbacks": _skipped_small_viewport_callbacks,
+		"subtree_sync_cache_hits": _subtree_sync_cache_hits,
+		"subtree_sync_full_walks": _subtree_sync_full_walks,
+		"registered_material_count": _registered_material_refs.size(),
+	}
+
+
+func attach_rendering_device(rd: RenderingDevice, direct_mode: bool = true) -> bool:
+	if _is_cleaned_up or rd == null:
+		return false
+	_rd = rd
+	_direct_rd_mode = direct_mode
+	return true
 
 
 func acquire(view: int, size: Vector2i, color_tex: RID, epoch: int = 0) -> Dictionary:
@@ -1504,25 +1787,64 @@ func acquire(view: int, size: Vector2i, color_tex: RID, epoch: int = 0) -> Dicti
 func retire(generation: int = -1) -> Dictionary:
 	var retiring_all: bool = (generation < 0)
 	var retiring_static: bool = retiring_all or (generation == _static_generation and _static_generation > 0)
-	var retiring_screen: bool = retiring_all or (generation == _screen_generation and _screen_generation > 0)
+	var matched_size_keys: Array[Vector2i] = []
+	if retiring_all:
+		for sk: Variant in _size_caches.keys():
+			matched_size_keys.append(sk as Vector2i)
+	elif generation > 0:
+		for sk: Variant in _size_caches.keys():
+			var s_entry: Dictionary = _size_caches[sk] as Dictionary
+			if int(s_entry.get("generation", -1)) == generation:
+				matched_size_keys.append(sk as Vector2i)
+	var retiring_screen: bool = retiring_all or not matched_size_keys.is_empty() or (generation == _screen_generation and _screen_generation > 0)
 
 	if retiring_all or retiring_static:
 		_dispatch_suspended = true
 		_shaders_ready = false
 
-	if retiring_all or retiring_screen:
+	if retiring_all:
 		for vk: Variant in _view_uniform_sets.keys():
 			var entry: Dictionary = _view_uniform_sets[vk] as Dictionary
 			var v_gen: int = int(entry.get("generation", -1))
 			if v_gen > 0:
 				if _rd != null:
-					_lifetime.retire_on_render_thread(_rd, v_gen)
+					if _direct_rd_mode:
+						_lifetime.retire(_rd, v_gen)
+					else:
+						_lifetime.retire_on_render_thread(_rd, v_gen)
 				else:
 					_lifetime.retire(null, v_gen)
 		_view_uniform_sets.clear()
+		_size_caches.clear()
 		_color_copy_tex = RID()
 		_cached_size = Vector2i.ZERO
 		_screen_generation = 0
+	elif retiring_screen:
+		var erase_vkeys: Array = []
+		for vk: Variant in _view_uniform_sets.keys():
+			var entry: Dictionary = _view_uniform_sets[vk] as Dictionary
+			var v_size: Vector2i = entry.get("size", Vector2i.ZERO) as Vector2i
+			if matched_size_keys.has(v_size) or int(entry.get("generation", -1)) == generation:
+				var v_gen: int = int(entry.get("generation", -1))
+				if v_gen > 0:
+					if _rd != null:
+						if _direct_rd_mode:
+							_lifetime.retire(_rd, v_gen)
+						else:
+							_lifetime.retire_on_render_thread(_rd, v_gen)
+					else:
+						_lifetime.retire(null, v_gen)
+				erase_vkeys.append(vk)
+		for ek: Variant in erase_vkeys:
+			_view_uniform_sets.erase(ek)
+		for sk: Vector2i in matched_size_keys:
+			_size_caches.erase(sk)
+		if _size_caches.is_empty():
+			_color_copy_tex = RID()
+			_cached_size = Vector2i.ZERO
+			_screen_generation = 0
+		elif not _size_caches.has(_cached_size):
+			_activate_most_recent_size_cache()
 
 	if retiring_static:
 		_composite_pipeline = RID()
@@ -1534,7 +1856,7 @@ func retire(generation: int = -1) -> Dictionary:
 
 	var report: Dictionary = {}
 	if _rd != null:
-		report = _lifetime.retire_on_render_thread(_rd, generation)
+		report = _lifetime.retire(_rd, generation) if _direct_rd_mode else _lifetime.retire_on_render_thread(_rd, generation)
 	else:
 		report = _lifetime.retire(null, generation)
 
@@ -1549,6 +1871,7 @@ func cleanup() -> void:
 	_is_cleaned_up = true
 	_dispatch_suspended = true
 	enabled = false
+	clear_registered_materials()
 	retire(-1)
 	_rd = null
 
@@ -1560,6 +1883,11 @@ func _notification(what: int) -> void:
 		_is_cleaned_up = true
 		_dispatch_suspended = true
 		_shaders_ready = false
+		_registered_material_refs.clear()
+		_registered_world_env_refs.clear()
+		_cached_subtree_material_refs.clear()
+		_cached_subtree_world_env_refs.clear()
+		_size_caches.clear()
 		_view_uniform_sets.clear()
 		_color_copy_tex = RID()
 		_cached_size = Vector2i.ZERO
@@ -1639,22 +1967,60 @@ func _compile_compute_shader(path: String) -> RID:
 	return RID()
 
 
-func _ensure_screen_resources(size: Vector2i, epoch: int) -> void:
-	if size == _cached_size and _color_copy_tex.is_valid():
+func _is_generation_in_size_cache(gen: int) -> bool:
+	for sk: Variant in _size_caches.keys():
+		var entry: Dictionary = _size_caches[sk] as Dictionary
+		if int(entry.get("generation", -1)) == gen:
+			return true
+	return false
+
+
+func _activate_size_cache_entry(entry: Dictionary) -> void:
+	_cached_size = entry["size"] as Vector2i
+	_screen_generation = int(entry["generation"])
+	_color_copy_tex = entry["color_copy_tex"] as RID
+
+
+func _activate_most_recent_size_cache() -> void:
+	var best_tick: int = -1
+	var best_entry: Dictionary = {}
+	for sk: Variant in _size_caches.keys():
+		var entry: Dictionary = _size_caches[sk] as Dictionary
+		var t: int = int(entry.get("last_used_tick", 0))
+		if t > best_tick:
+			best_tick = t
+			best_entry = entry
+	if best_entry.is_empty():
+		_color_copy_tex = RID()
+		_cached_size = Vector2i.ZERO
+		_screen_generation = 0
+	else:
+		_activate_size_cache_entry(best_entry)
+
+
+func _evict_size_cache_key(evict_size: Vector2i) -> void:
+	if not _size_caches.has(evict_size):
 		return
-	if _screen_generation > 0:
-		for vk: Variant in _view_uniform_sets.keys():
-			var entry: Dictionary = _view_uniform_sets[vk] as Dictionary
-			var v_gen: int = int(entry.get("generation", -1))
+	var evict_entry: Dictionary = _size_caches[evict_size] as Dictionary
+	var erase_vkeys: Array = []
+	for vk: Variant in _view_uniform_sets.keys():
+		var v_entry: Dictionary = _view_uniform_sets[vk] as Dictionary
+		if (v_entry.get("size", Vector2i.ZERO) as Vector2i) == evict_size:
+			var v_gen: int = int(v_entry.get("generation", -1))
 			if v_gen > 0:
 				_lifetime.retire(_rd, v_gen)
-		_view_uniform_sets.clear()
-		_lifetime.retire(_rd, _screen_generation)
-		_color_copy_tex = RID()
+			erase_vkeys.append(vk)
+	for ek: Variant in erase_vkeys:
+		_view_uniform_sets.erase(ek)
 
-	_screen_generation = epoch if epoch > 0 else _lifetime.acquire_epoch()
-	_cached_size = size
+	var evict_gen: int = int(evict_entry.get("generation", -1))
+	if evict_gen > 0:
+		_lifetime.retire(_rd, evict_gen)
+	_size_caches.erase(evict_size)
+	_screen_cache_evictions += 1
 
+
+func _allocate_color_copy_tex_rid(size: Vector2i) -> RID:
 	var fmt: RDTextureFormat = RDTextureFormat.new()
 	fmt.width = size.x
 	fmt.height = size.y
@@ -1664,35 +2030,85 @@ func _ensure_screen_resources(size: Vector2i, epoch: int) -> void:
 		RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT |
 		RenderingDevice.TEXTURE_USAGE_STORAGE_BIT
 	)
-	_color_copy_tex = _rd.texture_create(fmt, RDTextureView.new())
-	_lifetime.track_rid(RdLifetime.CATEGORY_TEXTURE, _color_copy_tex, _screen_generation)
+	return _rd.texture_create(fmt, RDTextureView.new())
 
 
-func _get_or_create_view_set(view: int, color_image: RID, depth_image: RID, size: Vector2i) -> RID:
-	if _view_uniform_sets.has(view):
-		var existing: Dictionary = _view_uniform_sets[view] as Dictionary
-		if (
-			existing.get("color", RID()) == color_image and
-			existing.get("depth", RID()) == depth_image and
-			existing.get("copy", RID()) == _color_copy_tex and
-			existing.get("size", Vector2i.ZERO) == size
-		):
-			return existing["set"] as RID
-		var old_gen: int = int(existing.get("generation", -1))
-		if old_gen > 0:
-			_lifetime.retire(_rd, old_gen)
-		_view_uniform_sets.erase(view)
-
-	var v_gen: int = _lifetime.acquire_epoch()
+func _create_view_uniform_set_rid(color_image: RID, depth_image: RID) -> RID:
 	var uniforms: Array[RDUniform] = [
 		_make_uniform(RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, 0, [_aerial_ubo]),
 		_make_uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 1, [_linear_sampler, _color_copy_tex]),
 		_make_uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 2, [_nearest_sampler, depth_image]),
 		_make_uniform(RenderingDevice.UNIFORM_TYPE_IMAGE, 3, [color_image]),
 	]
-	var uset: RID = _rd.uniform_set_create(uniforms, _composite_shader, 0)
+	return _rd.uniform_set_create(uniforms, _composite_shader, 0)
+
+
+func _ensure_screen_resources(size: Vector2i, epoch: int) -> void:
+	if _size_caches.has(size):
+		var cached: Dictionary = _size_caches[size] as Dictionary
+		var copy_rid: RID = cached.get("color_copy_tex", RID()) as RID
+		if copy_rid.is_valid():
+			_cache_lru_tick += 1
+			cached["last_used_tick"] = _cache_lru_tick
+			_activate_size_cache_entry(cached)
+			_screen_cache_hits += 1
+			return
+		_evict_size_cache_key(size)
+
+	# Evict least-recently-used viewport size ONLY when cache exceeds MAX_CACHED_SIZES
+	while _size_caches.size() >= MAX_CACHED_SIZES:
+		var lru_size: Vector2i = Vector2i.ZERO
+		var lru_tick: int = 1 << 62
+		for sk: Variant in _size_caches.keys():
+			var s_entry: Dictionary = _size_caches[sk] as Dictionary
+			var t: int = int(s_entry.get("last_used_tick", 0))
+			if t < lru_tick:
+				lru_tick = t
+				lru_size = sk as Vector2i
+		if lru_size == Vector2i.ZERO:
+			break
+		_evict_size_cache_key(lru_size)
+
+	var entry_gen: int = epoch
+	if entry_gen <= 0 or _is_generation_in_size_cache(entry_gen):
+		entry_gen = _lifetime.acquire_epoch()
+
+	var copy_tex: RID = _allocate_color_copy_tex_rid(size)
+	_lifetime.track_rid(RdLifetime.CATEGORY_TEXTURE, copy_tex, entry_gen)
+
+	_cache_lru_tick += 1
+	var new_entry: Dictionary = {
+		"size": size,
+		"generation": entry_gen,
+		"last_used_tick": _cache_lru_tick,
+		"color_copy_tex": copy_tex,
+	}
+	_size_caches[size] = new_entry
+	_screen_alloc_count += 1
+	_activate_size_cache_entry(new_entry)
+
+
+func _get_or_create_view_set(view: int, color_image: RID, depth_image: RID, size: Vector2i) -> RID:
+	var view_key: String = "%d:%dx%d" % [view, size.x, size.y]
+	if _view_uniform_sets.has(view_key):
+		var existing: Dictionary = _view_uniform_sets[view_key] as Dictionary
+		if (
+			existing.get("color", RID()) == color_image and
+			existing.get("depth", RID()) == depth_image and
+			existing.get("copy", RID()) == _color_copy_tex and
+			existing.get("size", Vector2i.ZERO) == size
+		):
+			_view_set_cache_hits += 1
+			return existing["set"] as RID
+		var old_gen: int = int(existing.get("generation", -1))
+		if old_gen > 0:
+			_lifetime.retire(_rd, old_gen)
+		_view_uniform_sets.erase(view_key)
+
+	var v_gen: int = _lifetime.acquire_epoch()
+	var uset: RID = _create_view_uniform_set_rid(color_image, depth_image)
 	_lifetime.track_rid(RdLifetime.CATEGORY_UNIFORM_SET, uset, v_gen)
-	_view_uniform_sets[view] = {
+	_view_uniform_sets[view_key] = {
 		"generation": v_gen,
 		"color": color_image,
 		"depth": depth_image,
@@ -1700,6 +2116,7 @@ func _get_or_create_view_set(view: int, color_image: RID, depth_image: RID, size
 		"size": size,
 		"set": uset,
 	}
+	_view_set_alloc_count += 1
 	return uset
 
 
@@ -1721,6 +2138,9 @@ func _render_callback(p_effect_callback_type: int, p_render_data: RenderData) ->
 	var size: Vector2i = render_scene_buffers.get_internal_size()
 	if size.x <= 0 or size.y <= 0:
 		return
+	if skip_small_viewports and (size.x < min_viewport_width or size.y < mini(min_viewport_width / 2, 320)):
+		_skipped_small_viewport_callbacks += 1
+		return
 
 	var view_count: int = render_scene_buffers.get_view_count()
 	var tile_x: int = int(ceil(float(size.x) / 8.0))
@@ -1741,6 +2161,7 @@ func _render_callback(p_effect_callback_type: int, p_render_data: RenderData) ->
 	pc.encode_s32(4, size.y)
 	pc.encode_s32(8, quality_tier_idx)
 	pc.encode_s32(12, flags)
+	var did_dispatch: bool = false
 
 	for view: int in range(view_count):
 		var color_image: RID = render_scene_buffers.get_color_layer(view)
@@ -1750,7 +2171,7 @@ func _render_callback(p_effect_callback_type: int, p_render_data: RenderData) ->
 
 		_lifetime.register_borrowed_rid(color_image)
 		_lifetime.register_borrowed_rid(depth_image)
-		var acq: Dictionary = acquire(view, size, color_image, _screen_generation)
+		var acq: Dictionary = acquire(view, size, color_image, 0)
 		if str(acq.get("status", "unsupported")) != "ok":
 			continue
 
@@ -1777,6 +2198,10 @@ func _render_callback(p_effect_callback_type: int, p_render_data: RenderData) ->
 		_rd.compute_list_set_push_constant(cl, pc, pc.size())
 		_rd.compute_list_dispatch(cl, tile_x, tile_y, 1)
 		_rd.compute_list_end()
+		did_dispatch = true
+
+	if did_dispatch:
+		_dispatched_frames += 1
 
 
 # ------------------------------------------------------------------------------
@@ -1856,12 +2281,21 @@ static func _pack_transform3d(t: Transform3D) -> PackedFloat32Array:
 
 
 static func _shader_uniform_names(sh: Shader) -> Dictionary:
-	var out: Dictionary = {}
 	if sh == null:
-		return out
+		return {}
+	var sid: int = sh.get_instance_id()
+	var clen: int = sh.code.length()
+	if _shader_uniform_cache.has(sid):
+		var entry: Dictionary = _shader_uniform_cache[sid] as Dictionary
+		if int(entry.get("code_len", -1)) == clen:
+			return entry["names"] as Dictionary
+	var out: Dictionary = {}
 	for u_v: Variant in sh.get_shader_uniform_list():
 		if u_v is Dictionary:
 			out[str((u_v as Dictionary).get("name", ""))] = true
+	if _shader_uniform_cache.size() >= 256:
+		_shader_uniform_cache.clear()
+	_shader_uniform_cache[sid] = {"code_len": clen, "names": out}
 	return out
 
 

@@ -34,6 +34,13 @@ const SLUICE_DRY_EPSILON: float = 0.0001
 const MIN_NON_CONSTANT_DEPTH_RANGE_M: float = 0.5
 const MIN_NON_CONSTANT_DEPTH_STDDEV_M: float = 0.10
 
+# WP-PERF-C Ultra-only planar reflection budgets & isolation bounds
+const PLANAR_REFLECTION_MAX_FAR_M: float = 350.0
+const PLANAR_REFLECTION_MAX_CAM_DIST_M: float = 160.0
+const PLANAR_REFLECTION_UPDATE_STRIDE: int = 2
+## Restrict planar reflection camera away from upper clutter/foliage/particle layers (bits 2..19).
+const PLANAR_REFLECTION_CULL_MASK: int = 0x00003
+
 const QUALITY_TIERS: Array[String] = [
 	"Low",
 	"Medium",
@@ -75,15 +82,15 @@ const REFLECTION_TIER_CONFIGS: Dictionary = {
 		"quality_tier": "High",
 		"tier_id": 2,
 		"optics_tier_id": 3,
-		"planar_reflection_enabled": true,
-		"planar_resolution": 512,
-		"ssr_enabled": true,
+		"planar_reflection_enabled": false,
+		"planar_resolution": 0,
+		"ssr_enabled": false,
 		"reflection_probe_enabled": true,
 		"silhouette_band_enabled": true,
-		"reflection_strength": 1.0,
-		"reflection_distortion": 0.038,
-		"city_silhouette_strength": 0.72,
-		"reflection_mode": "planar_viewport_plus_ssr",
+		"reflection_strength": 0.96,
+		"reflection_distortion": 0.036,
+		"city_silhouette_strength": 0.78,
+		"reflection_mode": "sky_city_silhouette_probe",
 	},
 	"Ultra": {
 		"quality_tier": "Ultra",
@@ -160,6 +167,13 @@ var _reflection_parent: Node3D = null
 var _reflection_rig_root: Node3D = null
 var _planar_viewport: SubViewport = null
 var _planar_camera: Camera3D = null
+var _planar_env: Environment = null
+var _planar_sky: Sky = null
+var _planar_sky_mat: ProceduralSkyMaterial = null
+var _planar_compositor: Compositor = null
+var _planar_sync_frame: int = 0
+var _planar_viewport_updates: int = 0
+var _planar_last_was_active: bool = false
 var _reflection_probe: ReflectionProbe = null
 var _external_reflection_tex: Texture2D = null
 
@@ -846,8 +860,9 @@ func set_external_reflection_texture(tex: Texture2D) -> void:
 
 
 ## Optional live planar reflection SubViewport / ReflectionProbe rig mounted under `parent_node`.
-## On `High/Ultra`, mounts a mirrored SubViewport + Camera3D + ReflectionProbe.
-## On `Medium`, mounts only a lightweight ReflectionProbe + sky/city silhouette band.
+## On `Ultra`, mounts an isolated half-rate mirrored SubViewport + Camera3D (lightweight Environment +
+## empty Compositor, far capped at 350m, restricted cull_mask) + ReflectionProbe.
+## On `Medium` and `High`, mounts only a lightweight UPDATE_ONCE ReflectionProbe + sky/city silhouette Fresnel.
 ## On `Low`, detaches all viewport/probe nodes and uses graded sky + city silhouette Fresnel.
 func attach_reflection_rig(parent_node: Node3D, tier: String = "") -> Dictionary:
 	if not tier.is_empty():
@@ -888,7 +903,49 @@ func sync_planar_reflection_camera(main_camera: Camera3D, water_plane_y: float =
 	_planar_camera.global_transform = Transform3D(mirrored_basis, mirrored_pos)
 	_planar_camera.fov = main_camera.fov
 	_planar_camera.near = main_camera.near
-	_planar_camera.far = main_camera.far
+	_planar_camera.far = minf(main_camera.far, PLANAR_REFLECTION_MAX_FAR_M)
+
+	# Proximity, view-direction, and half-rate throttling for Ultra planar SubViewport
+	var clamped_x: float = clampf(src_pos.x, _bounds_xz[0], _bounds_xz[2])
+	var clamped_z: float = clampf(src_pos.z, _bounds_xz[1], _bounds_xz[3])
+	var nearest_water_pt := Vector3(clamped_x, plane_y, clamped_z)
+	var dist_to_water: float = src_pos.distance_to(nearest_water_pt)
+	var inside_water_xz: bool = (
+		src_pos.x >= _bounds_xz[0] and src_pos.x <= _bounds_xz[2]
+		and src_pos.z >= _bounds_xz[1] and src_pos.z <= _bounds_xz[3]
+	)
+	var looking_toward_water: bool = false
+	if inside_water_xz:
+		looking_toward_water = (fwd.y <= 0.35)
+	else:
+		var to_nearest: Vector3 = nearest_water_pt - src_pos
+		var dir_nearest: Vector3 = to_nearest.normalized() if to_nearest.length_squared() > 1e-6 else Vector3(0.0, -1.0, 0.0)
+		var harbor_center := Vector3(
+			0.5 * (_bounds_xz[0] + _bounds_xz[2]),
+			plane_y,
+			0.5 * (_bounds_xz[1] + _bounds_xz[3])
+		)
+		var to_center: Vector3 = harbor_center - src_pos
+		var dir_center: Vector3 = to_center.normalized() if to_center.length_squared() > 1e-6 else dir_nearest
+		looking_toward_water = (fwd.y <= 0.35) and (fwd.dot(dir_nearest) > -0.15 or fwd.dot(dir_center) > 0.15)
+
+	var within_range_and_view: bool = (dist_to_water <= PLANAR_REFLECTION_MAX_CAM_DIST_M) and looking_toward_water
+	_planar_sync_frame += 1
+	var viewport_updated: bool = false
+	if _planar_viewport != null and is_instance_valid(_planar_viewport):
+		if DisplayServer.get_name() == "headless":
+			_planar_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		elif within_range_and_view:
+			var wake_from_idle: bool = not _planar_last_was_active
+			if wake_from_idle or (_planar_sync_frame % PLANAR_REFLECTION_UPDATE_STRIDE) == 0:
+				_planar_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+				_planar_viewport_updates += 1
+				viewport_updated = true
+			else:
+				_planar_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		else:
+			_planar_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_planar_last_was_active = within_range_and_view
 
 	return {
 		"ok": true,
@@ -896,10 +953,19 @@ func sync_planar_reflection_camera(main_camera: Camera3D, water_plane_y: float =
 		"water_plane_y": plane_y,
 		"mirrored_position": mirrored_pos,
 		"mirrored_forward": mirrored_fwd,
+		"far_capped_m": _planar_camera.far,
+		"dist_to_water_m": dist_to_water,
+		"looking_toward_water": looking_toward_water,
+		"within_range_and_view": within_range_and_view,
+		"viewport_updated": viewport_updated,
+		"planar_viewport_updates": _planar_viewport_updates,
 	}
 
 
 func detach_reflection_rig() -> void:
+	if _planar_camera != null and is_instance_valid(_planar_camera):
+		_planar_camera.environment = null
+		_planar_camera.compositor = null
 	if _reflection_rig_root != null and is_instance_valid(_reflection_rig_root):
 		if _reflection_rig_root.get_parent() != null:
 			_reflection_rig_root.get_parent().remove_child(_reflection_rig_root)
@@ -907,6 +973,12 @@ func detach_reflection_rig() -> void:
 	_reflection_rig_root = null
 	_planar_viewport = null
 	_planar_camera = null
+	_planar_env = null
+	_planar_sky = null
+	_planar_sky_mat = null
+	_planar_compositor = null
+	_planar_sync_frame = 0
+	_planar_last_was_active = false
 	_reflection_probe = null
 	_reflection_parent = null
 	_push_reflection_uniforms()
@@ -918,6 +990,12 @@ func get_reflection_rig_status() -> Dictionary:
 	var has_cam: bool = _planar_camera != null and is_instance_valid(_planar_camera)
 	var has_probe: bool = _reflection_probe != null and is_instance_valid(_reflection_probe)
 	var active_tex: Texture2D = _get_active_reflection_texture()
+	var has_iso_env: bool = has_cam and _planar_camera.environment != null
+	var has_empty_comp: bool = (
+		has_cam
+		and _planar_camera.compositor != null
+		and _planar_camera.compositor.compositor_effects.is_empty()
+	)
 	return {
 		"ok": true,
 		"quality_tier": _quality_tier,
@@ -929,6 +1007,13 @@ func get_reflection_rig_status() -> Dictionary:
 		"has_planar_camera": has_cam,
 		"has_reflection_probe": has_probe,
 		"has_reflection_texture": active_tex != null,
+		"has_isolated_environment": has_iso_env,
+		"has_empty_compositor": has_empty_comp,
+		"planar_far_m": _planar_camera.far if has_cam else 0.0,
+		"planar_cull_mask": _planar_camera.cull_mask if has_cam else 0,
+		"planar_positional_shadow_atlas_size": _planar_viewport.positional_shadow_atlas_size if has_vp else 0,
+		"planar_update_mode": int(_planar_viewport.render_target_update_mode) if has_vp else int(SubViewport.UPDATE_DISABLED),
+		"planar_viewport_updates": _planar_viewport_updates,
 	}
 
 
@@ -1736,6 +1821,9 @@ func _rebuild_domain_textures() -> void:
 # ------------------------------------------------------------------------------
 
 func _rebuild_reflection_rig_for_tier() -> void:
+	if _planar_camera != null and is_instance_valid(_planar_camera):
+		_planar_camera.environment = null
+		_planar_camera.compositor = null
 	if _reflection_rig_root != null and is_instance_valid(_reflection_rig_root):
 		if _reflection_rig_root.get_parent() != null:
 			_reflection_rig_root.get_parent().remove_child(_reflection_rig_root)
@@ -1743,6 +1831,12 @@ func _rebuild_reflection_rig_for_tier() -> void:
 	_reflection_rig_root = null
 	_planar_viewport = null
 	_planar_camera = null
+	_planar_env = null
+	_planar_sky = null
+	_planar_sky_mat = null
+	_planar_compositor = null
+	_planar_sync_frame = 0
+	_planar_last_was_active = false
 	_reflection_probe = null
 
 	if _reflection_parent == null or not is_instance_valid(_reflection_parent):
@@ -1766,16 +1860,56 @@ func _rebuild_reflection_rig_for_tier() -> void:
 		_planar_viewport.transparent_bg = false
 		_planar_viewport.positional_shadow_atlas_size = 0
 		_planar_viewport.msaa_3d = Viewport.MSAA_DISABLED
+		_planar_viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+		_planar_viewport.use_taa = false
+		_planar_viewport.mesh_lod_threshold = 4.0
+		# NEVER UPDATE_ALWAYS: scheduled via UPDATE_ONCE at half-rate when near harbor water
 		_planar_viewport.render_target_update_mode = (
 			SubViewport.UPDATE_DISABLED
 			if DisplayServer.get_name() == "headless"
-			else SubViewport.UPDATE_ALWAYS
+			else SubViewport.UPDATE_ONCE
 		)
 		_reflection_rig_root.add_child(_planar_viewport)
+
+		# Isolated lightweight Environment (no SSAO/SSIL/SSR/SDFGI/VolumetricFog/Fog/Glow)
+		_planar_sky_mat = ProceduralSkyMaterial.new()
+		_planar_sky_mat.sky_top_color = _lighting_sync["sky_top_color"] as Color
+		_planar_sky_mat.sky_horizon_color = _lighting_sync["sky_horizon_color"] as Color
+		_planar_sky_mat.ground_bottom_color = Color(0.08, 0.11, 0.14, 1.0)
+		_planar_sky_mat.ground_horizon_color = _lighting_sync["sky_horizon_color"] as Color
+		_planar_sky = Sky.new()
+		_planar_sky.sky_material = _planar_sky_mat
+		_planar_sky.radiance_size = Sky.RADIANCE_SIZE_32
+
+		_planar_env = Environment.new()
+		_planar_env.background_mode = Environment.BG_SKY
+		_planar_env.sky = _planar_sky
+		_planar_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		_planar_env.ambient_light_color = _lighting_sync["ambient_color"] as Color
+		_planar_env.ambient_light_energy = float(_lighting_sync["ambient_energy"])
+		_planar_env.tonemap_mode = Environment.TONE_MAPPER_ACES
+		_planar_env.tonemap_exposure = float(_lighting_sync["tonemap_exposure"])
+		_planar_env.ssao_enabled = false
+		_planar_env.ssil_enabled = false
+		_planar_env.ssr_enabled = false
+		_planar_env.sdfgi_enabled = false
+		_planar_env.volumetric_fog_enabled = false
+		_planar_env.fog_enabled = false
+		_planar_env.glow_enabled = false
+
+		# Explicit empty Compositor so reflection camera NEVER inherits WorldEnvironment's
+		# FluidCompositorEffect or SeedAerialCompositor (prevents per-frame VRAM thrash!)
+		_planar_compositor = Compositor.new()
+		var empty_effects: Array[CompositorEffect] = []
+		_planar_compositor.compositor_effects = empty_effects
 
 		_planar_camera = Camera3D.new()
 		_planar_camera.name = "PlanarReflectionCamera"
 		_planar_camera.current = true
+		_planar_camera.far = PLANAR_REFLECTION_MAX_FAR_M
+		_planar_camera.cull_mask = PLANAR_REFLECTION_CULL_MASK
+		_planar_camera.environment = _planar_env
+		_planar_camera.compositor = _planar_compositor
 		_planar_viewport.add_child(_planar_camera)
 
 	if want_probe:
@@ -1891,6 +2025,21 @@ func _push_lighting_uniforms() -> void:
 	var glint_cap: float = 0.0 if is_night else 1.15
 	var aerial_on: bool = bool(_lighting_sync.get("aerial_fog_enabled", false))
 	var aerial_start: float = float(_lighting_sync.get("aerial_near_start_m", 192.0))
+
+	# Keep Ultra planar camera's isolated lightweight sky & ambient synced without touching post-FX
+	if _planar_env != null:
+		if not _planar_env.ambient_light_color.is_equal_approx(amb_col):
+			_planar_env.ambient_light_color = amb_col
+		if absf(_planar_env.ambient_light_energy - amb_en) > 0.005:
+			_planar_env.ambient_light_energy = amb_en
+		if absf(_planar_env.tonemap_exposure - exposure) > 0.005:
+			_planar_env.tonemap_exposure = exposure
+	if _planar_sky_mat != null:
+		if not _planar_sky_mat.sky_top_color.is_equal_approx(sky_top):
+			_planar_sky_mat.sky_top_color = sky_top
+		if not _planar_sky_mat.sky_horizon_color.is_equal_approx(sky_hor):
+			_planar_sky_mat.sky_horizon_color = sky_hor
+			_planar_sky_mat.ground_horizon_color = sky_hor
 
 	for mat: ShaderMaterial in _water_materials:
 		if mat == null:

@@ -238,6 +238,13 @@ var _city_navigation: Node = null
 var _owns_city_navigation: bool = false
 var _v5_aerial_sync_report: Dictionary = {}
 var _v5_aerial_sync_accum: float = 0.0
+var _v5_aerial_last_synced_signature: String = ""
+var _v5_aerial_cache_dirty: bool = true
+var _v5_water_last_synced_tier: String = ""
+var _last_atmo_sun_elev_deg: float = -999.0
+var _last_atmo_preset_id: String = ""
+var _last_atmo_weather_index: int = -1
+var _last_atmo_quality_tier: String = ""
 var _player_input_enabled: bool = false
 var _v5_init_order_trace: Array[String] = []
 var _city_composition_runtime: SeedCityCompositionRuntime = null
@@ -631,7 +638,8 @@ func _ready() -> void:
 	_v5_init_order_trace.append("quests_characters_edits_restored")
 
 	if _v5_relief_active:
-		_sync_v5_aerial_atmosphere()
+		_v5_aerial_cache_dirty = true
+		_sync_v5_aerial_atmosphere(true)
 		_bind_v7_ground_materials_in_scene(_v7_style_preset_code)
 		_sync_live_visual_focus_from_player(true)
 		if _v7_style_preset_code != V07_DEFAULT_STYLE_PRESET:
@@ -765,6 +773,14 @@ func cleanup() -> void:
 	_v5_protected_volumes.clear()
 	_v5_relief_edits.clear()
 	_v5_aerial_sync_report.clear()
+	_v5_aerial_last_synced_signature = ""
+	_v5_aerial_cache_dirty = true
+	_v5_water_last_synced_tier = ""
+	_last_atmo_sun_elev_deg = -999.0
+	_last_atmo_preset_id = ""
+	_last_atmo_weather_index = -1
+	_last_atmo_quality_tier = ""
+	SeedReliefSkyline.invalidate_aerial_material_cache(self)
 	_v5_init_order_trace.clear()
 	_player_input_enabled = false
 	if _audio_director != null and is_instance_valid(_audio_director) and _audio_director.has_method("clear_audio"):
@@ -927,6 +943,7 @@ func _init_atmosphere_and_vfx() -> void:
 		atmo_ctrl.bind_targets(sun_light, world_env)
 		atmo_ctrl.set_time_of_day(_world_minutes / (24.0 * 60.0))
 		atmo_ctrl.set_weather(str(WEATHER_MODES[_weather_index]["id"]))
+		_record_atmo_quantized_state(_world_minutes / (24.0 * 60.0))
 
 	if weather_vol != null:
 		var mill_center: Vector3 = hydro_anchor.global_position if hydro_anchor != null else Vector3(-4.0, 0.0, -2.0)
@@ -2336,10 +2353,94 @@ func _build_current_weather_state() -> Dictionary:
 	}
 
 
-func _sync_v5_aerial_atmosphere() -> Dictionary:
+func _record_atmo_quantized_state(day_phase: float) -> void:
+	var tod_h: float = fposmod(day_phase * 24.0, 24.0)
+	_last_atmo_sun_elev_deg = rad_to_deg(SeedLightingFrame.compute_solar_elevation_rad_from_hour(tod_h))
+	_last_atmo_preset_id = SeedLightingFrame.resolve_preset_id(tod_h, _build_current_weather_state())
+	_last_atmo_weather_index = _weather_index
+	_last_atmo_quality_tier = _quality_tier
+
+
+func _is_compositor_attached_to_world_env(comp: SeedAerialCompositor) -> bool:
+	if comp == null or world_env == null or not is_instance_valid(world_env) or world_env.compositor == null:
+		return false
+	for eff: CompositorEffect in world_env.compositor.compositor_effects:
+		if eff == comp:
+			return true
+	return false
+
+
+func _sync_v5_aerial_atmosphere_cached(live_frame: Dictionary, force_rescan: bool = false, runtime_fast_tick: bool = false) -> Dictionary:
+	var frame: Dictionary = live_frame
+	if frame.is_empty():
+		frame = SeedLightingFrame.get_last_applied_frame(world_env, sun_light)
+	if frame.is_empty():
+		var tod_h: float = fposmod(_world_minutes / 60.0, 24.0)
+		frame = SeedLightingFrame.resolve_lighting_frame(tod_h, _build_current_weather_state(), _quality_tier, {"unified_aerial_active": true})
+
+	var comp_aer: SeedAerialCompositor = null
+	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		comp_aer = _city_composition_runtime.get_aerial_compositor()
+
+	var use_comp: bool = comp_aer != null and _is_compositor_attached_to_world_env(comp_aer)
+	if force_rescan:
+		SeedReliefSkyline.invalidate_aerial_material_cache(self)
+	var sky_sync: Dictionary = SeedReliefSkyline.sync_aerial_uniforms_from_frame(
+		self,
+		frame,
+		comp_aer if use_comp else null,
+		{
+			"single_pass_compositor_active": use_comp,
+			"force_rescan": force_rescan,
+			"runtime_fast_tick": runtime_fast_tick,
+		}
+	)
+	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		_city_composition_runtime.set("_active_lighting_frame", frame.duplicate(true))
+		var wd_ren: SeedWaterDomainRenderer = _city_composition_runtime.get_water_domain_renderer()
+		if wd_ren != null:
+			var wd_frame: Dictionary = frame.duplicate(false)
+			if _v5_water_last_synced_tier == _quality_tier:
+				# Prevent SeedWaterDomainRenderer from destroying & rebuilding its SubViewport/ReflectionProbe rig on every sun tick
+				wd_frame.erase("quality_tier")
+			wd_ren.sync_lighting_frame(wd_frame)
+			_v5_water_last_synced_tier = _quality_tier
+		var aer_rep: Dictionary = {
+			"ok": bool(sky_sync.get("ok", false)) or use_comp,
+			"single_pass_compositor_active": use_comp,
+			"active_fog_passes": int(sky_sync.get("active_fog_passes", 1 if use_comp else 0)),
+			"double_fog_count": int(sky_sync.get("double_fog_count", 0)),
+			"double_fog_eliminated": int(sky_sync.get("double_fog_count", 0)) == 0 and int(sky_sync.get("active_fog_passes", 1)) == 1,
+			"sun_divergence_deg": float(sky_sync.get("max_sun_dir_divergence_deg", 0.0)),
+			"preset_id": str(frame.get("preset_id", SeedLightingFrame.DEFAULT_PRESET_ID)),
+			"quality_tier": _quality_tier,
+		}
+		_city_composition_runtime.set("_last_aerial_sync_report", aer_rep.duplicate(true))
+		_v5_aerial_sync_report = aer_rep
+	else:
+		_v5_aerial_sync_report = sky_sync
+
+	_v5_aerial_last_synced_signature = "%s|%d|%s" % [str(frame.get("frame_signature", "")), _weather_index, _quality_tier]
+	_v5_aerial_cache_dirty = false
+	return _v5_aerial_sync_report
+
+
+func _sync_v5_aerial_atmosphere_runtime_fast() -> void:
+	var live_frame: Dictionary = SeedLightingFrame.get_last_applied_frame(world_env, sun_light)
+	var cur_sig: String = "%s|%d|%s" % [str(live_frame.get("frame_signature", "")), _weather_index, _quality_tier]
+	if not _v5_aerial_cache_dirty and not live_frame.is_empty() and cur_sig == _v5_aerial_last_synced_signature:
+		return
+	_sync_v5_aerial_atmosphere_cached(live_frame, _v5_aerial_cache_dirty, true)
+
+
+func _sync_v5_aerial_atmosphere(force_full_rescan: bool = false) -> Dictionary:
 	var tod_hours: float = fposmod(_world_minutes / 60.0, 24.0)
 	var weather_state: Dictionary = _build_current_weather_state()
 	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+		var existing_comp: SeedAerialCompositor = _city_composition_runtime.get_aerial_compositor()
+		if existing_comp != null and _is_compositor_attached_to_world_env(existing_comp):
+			var live_f: Dictionary = SeedLightingFrame.get_last_applied_frame(world_env, sun_light)
+			return _sync_v5_aerial_atmosphere_cached(live_f, force_full_rescan or _v5_aerial_cache_dirty)
 		var comp_res: Dictionary = _city_composition_runtime.configure_lighting_and_atmosphere(
 			self,
 			sun_light,
@@ -2356,6 +2457,10 @@ func _sync_v5_aerial_atmosphere() -> Dictionary:
 		var aerial_rep: Variant = comp_res.get("aerial_sync", {})
 		if aerial_rep is Dictionary and not (aerial_rep as Dictionary).is_empty():
 			_v5_aerial_sync_report = (aerial_rep as Dictionary).duplicate(true)
+		var live_f2: Dictionary = SeedLightingFrame.get_last_applied_frame(world_env, sun_light)
+		_v5_aerial_last_synced_signature = "%s|%d|%s" % [str(live_f2.get("frame_signature", "")), _weather_index, _quality_tier]
+		_v5_aerial_cache_dirty = false
+		_v5_water_last_synced_tier = _quality_tier
 		return _v5_aerial_sync_report
 
 	var sun_dir: Vector3 = Vector3(0.42, 0.78, 0.46).normalized()
@@ -2363,7 +2468,12 @@ func _sync_v5_aerial_atmosphere() -> Dictionary:
 		var raw_s: Vector3 = sun_light.global_transform.basis.z
 		if raw_s.length_squared() > 1e-6:
 			sun_dir = raw_s.normalized()
+	if force_full_rescan:
+		weather_state["force_rescan"] = true
 	_v5_aerial_sync_report = SeedReliefSkyline.sync_aerial_uniforms(self, sun_dir, tod_hours, weather_state)
+	var live_f3: Dictionary = SeedLightingFrame.get_last_applied_frame(world_env, sun_light)
+	_v5_aerial_last_synced_signature = "%s|%d|%s" % [str(live_f3.get("frame_signature", "")), _weather_index, _quality_tier]
+	_v5_aerial_cache_dirty = false
 	return _v5_aerial_sync_report
 
 
@@ -2801,6 +2911,8 @@ func _init_v04_subsystems() -> void:
 					var ce_attach: Variant = _combat_ecology_loop.call("attach_to_world", self, _npc_ecology, rpg_prog, _audio_director, hud)
 					if ce_attach is Dictionary and bool((ce_attach as Dictionary).get("ok", false)):
 						_using_v04_combat_ecology = true
+						# SeedWorldMain drives _npc_ecology.step_visuals() ONCE per frame directly.
+						_combat_ecology_loop.set("manage_npc_visuals_stepping", false)
 						var wilds_pos: Vector3 = _get_district_pos("wilds_camp", Vector3(-740.0, 34.0, -620.0))
 						if _combat_ecology_loop.has_method("register_campfire"):
 							_combat_ecology_loop.call("register_campfire", "wilds_campfire", wilds_pos + Vector3(2.0, 0.2, -4.0), true)
@@ -4552,7 +4664,21 @@ func _process(delta: float) -> void:
 			_world_minutes = fmod(_world_minutes, 24.0 * 60.0)
 	var day_phase: float = _world_minutes / (24.0 * 60.0)
 	if atmo_ctrl != null and cur_proc_frame != _ready_process_frame and not _v7_visual_tour_active and not _v7_style_override_active:
-		atmo_ctrl.set_time_of_day(day_phase)
+		var tod_h_now: float = fposmod(day_phase * 24.0, 24.0)
+		var cur_elev_deg: float = rad_to_deg(SeedLightingFrame.compute_solar_elevation_rad_from_hour(tod_h_now))
+		var cur_preset_id: String = SeedLightingFrame.resolve_preset_id(tod_h_now, _build_current_weather_state())
+		if (
+			_last_atmo_sun_elev_deg < -900.0
+			or absf(cur_elev_deg - _last_atmo_sun_elev_deg) >= 0.15
+			or cur_preset_id != _last_atmo_preset_id
+			or _weather_index != _last_atmo_weather_index
+			or _quality_tier != _last_atmo_quality_tier
+		):
+			atmo_ctrl.set_time_of_day(day_phase)
+			_last_atmo_sun_elev_deg = cur_elev_deg
+			_last_atmo_preset_id = cur_preset_id
+			_last_atmo_weather_index = _weather_index
+			_last_atmo_quality_tier = _quality_tier
 	if _compositor_effect != null and sun_light != null:
 		_compositor_effect.sun_direction = sun_light.global_transform.basis.z.normalized()
 
@@ -4599,12 +4725,17 @@ func _step_hero_animation_and_cloth(delta: float) -> void:
 		if _atmosphere_v2 != null and is_instance_valid(_atmosphere_v2) and _atmosphere_v2.has_method("get_wind_vector"):
 			wind_vec = _atmosphere_v2.call("get_wind_vector") as Vector3
 		_hero_wearable_fitter.step_secondary_motion(delta, player.velocity, wind_vec)
-		if _using_v02_xpbd_cloth and _hero_xpbd_collider_script != null and _hero_avatar_node != null and is_instance_valid(_hero_avatar_node) and not _hero_cape_sheet.is_empty():
-			var audit_v: Variant = _hero_xpbd_collider_script.call("step_xpbd_sheet", _hero_cape_sheet, _hero_avatar_node, delta, wind_vec, 2, 2)
-			if audit_v is Dictionary:
-				_hero_xpbd_last_audit = audit_v as Dictionary
-		if _using_v04_wardrobe_sync and _wardrobe_1p_sync != null and is_instance_valid(_wardrobe_1p_sync) and _wardrobe_1p_sync.has_method("step_cape_cloth"):
-			_wardrobe_1p_sync.call("step_cape_cloth", delta, wind_vec)
+		var in_first_person: bool = player.has_method("is_first_person") and bool(player.call("is_first_person"))
+		var wardrobe_owns_cape: bool = _using_v04_wardrobe_sync and _wardrobe_1p_sync != null and is_instance_valid(_wardrobe_1p_sync) and _wardrobe_1p_sync.has_method("step_cape_cloth")
+		if not in_first_person:
+			if wardrobe_owns_cape:
+				var w_audit_v: Variant = _wardrobe_1p_sync.call("step_cape_cloth", delta, wind_vec)
+				if w_audit_v is Dictionary:
+					_hero_xpbd_last_audit = w_audit_v as Dictionary
+			elif _using_v02_xpbd_cloth and _hero_xpbd_collider_script != null and _hero_avatar_node != null and is_instance_valid(_hero_avatar_node) and not _hero_cape_sheet.is_empty():
+				var audit_v: Variant = _hero_xpbd_collider_script.call("step_xpbd_sheet", _hero_cape_sheet, _hero_avatar_node, delta, wind_vec, 2, 2)
+				if audit_v is Dictionary:
+					_hero_xpbd_last_audit = audit_v as Dictionary
 
 
 func _step_v02_subsystems(delta: float, day_phase: float) -> void:
@@ -4620,10 +4751,7 @@ func _step_v02_subsystems(delta: float, day_phase: float) -> void:
 			_city_composition_runtime.sync_water_reflection_camera(player.camera, 0.0)
 
 	if _v5_relief_active:
-		_v5_aerial_sync_accum += maxf(delta, 0.0)
-		if _v5_aerial_sync_accum >= 0.5:
-			_v5_aerial_sync_accum = 0.0
-			_sync_v5_aerial_atmosphere()
+		_sync_v5_aerial_atmosphere_runtime_fast()
 
 	if _waterfall_volume_mesh != null and is_instance_valid(_waterfall_volume_mesh):
 		_waterfall_volume_mesh.visible = _sluice_open
@@ -4733,14 +4861,16 @@ func _step_track_a3_and_fallback_creatures(delta: float) -> void:
 	_last_sim_state["day"] = _world_day
 	_last_sim_state["weather"] = str(WEATHER_MODES[_weather_index]["id"])
 	if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("step_visuals"):
-		_npc_ecology.call("step_visuals", delta, _last_sim_state, player.global_position if player != null else Vector3.ZERO)
+		var p_pos_eco: Vector3 = player.global_position if player != null else Vector3.ZERO
 		if _using_v04_combat_ecology and _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop) and _combat_ecology_loop.has_method("step_ecology_and_combat"):
 			_combat_ecology_loop.call("step_ecology_and_combat", delta, {
-				"player_pos": player.global_position if player != null else Vector3.ZERO,
+				"player_pos": p_pos_eco,
 				"player_forward": _get_player_forward(),
 				"weather": str(WEATHER_MODES[_weather_index]["id"]),
 				"hour": _world_minutes / 60.0,
+				"skip_npc_visuals": true,
 			})
+		_npc_ecology.call("step_visuals", delta, _last_sim_state, p_pos_eco)
 		return
 
 	var t_sec: float = float(Time.get_ticks_msec()) * 0.001
@@ -6647,9 +6777,14 @@ func set_quality_tier(tier: String) -> String:
 			fposmod(_world_minutes / 60.0, 24.0),
 			_build_current_weather_state()
 		)
+		var post_tier_f: Dictionary = SeedLightingFrame.get_last_applied_frame(world_env, sun_light)
+		_v5_aerial_last_synced_signature = "%s|%d|%s" % [str(post_tier_f.get("frame_signature", "")), _weather_index, _quality_tier]
+		_v5_aerial_cache_dirty = false
+		_v5_water_last_synced_tier = _quality_tier
 	elif _v5_relief_active:
 		# Re-assert single-pass unified aerial perspective (0 double fog) after tier env update
 		_sync_v5_aerial_atmosphere()
+	_record_atmo_quantized_state(_world_minutes / (24.0 * 60.0))
 
 	quality_tier_changed.emit(norm)
 	if hud != null:
@@ -7120,7 +7255,9 @@ func quick_load(custom_path: String = "") -> Dictionary:
 				_braziers[i] = b
 
 	if _v5_relief_active:
-		_sync_v5_aerial_atmosphere()
+		_v5_aerial_cache_dirty = true
+		_sync_v5_aerial_atmosphere(true)
+	_record_atmo_quantized_state(_world_minutes / (24.0 * 60.0))
 
 	_refresh_hud_panels()
 	if hud != null:
@@ -8424,40 +8561,17 @@ func _apply_v7_calibrated_lighting_state(style_code: String, ablation_id: String
 		_city_composition_runtime.set("_active_lighting_frame", effective_frame.duplicate(true))
 		var comp_aer: SeedAerialCompositor = _city_composition_runtime.get_aerial_compositor()
 		if comp_aer != null:
-			var sync_res: Dictionary = comp_aer.sync_scene_atmosphere(
-				self,
-				effective_frame,
-				world_env,
-				{"single_pass_compositor_active": true, "attach_to_compositor": true}
-			)
-			SeedReliefSkyline.sync_aerial_uniforms_from_frame(
-				self,
-				effective_frame,
-				comp_aer,
-				{"single_pass_compositor_active": true}
-			)
-			var sun_dir: Vector3 = ((effective_frame.get("sun", {}) as Dictionary).get("direction", Vector3(0.4, 0.35, 0.8)) as Vector3).normalized()
-			var audit: Dictionary = SeedReliefSkyline.audit_scene_atmosphere_sync(self, sun_dir, true)
-			aerial_rep = {
-				"ok": bool(sync_res.get("ok", false)) and bool(audit.get("ok", false)),
-				"single_pass_compositor_active": true,
-				"active_fog_passes": int(audit.get("active_fog_passes", 1)),
-				"double_fog_count": int(audit.get("double_fog_count", 0)),
-				"double_fog_eliminated": int(audit.get("double_fog_count", 0)) == 0 and int(audit.get("active_fog_passes", 1)) == 1,
-				"sun_divergence_deg": float(audit.get("max_sun_divergence_deg", 0.0)),
-				"preset_id": str(effective_frame.get("preset_id", lighting_preset)),
-				"quality_tier": _quality_tier,
-			}
-			_city_composition_runtime.set("_last_aerial_sync_report", aerial_rep.duplicate(true))
-			_v5_aerial_sync_report = aerial_rep.duplicate(true)
-		var wd_ren: SeedWaterDomainRenderer = _city_composition_runtime.get_water_domain_renderer()
-		if wd_ren != null:
-			wd_ren.sync_lighting_frame(effective_frame)
+			if not _is_compositor_attached_to_world_env(comp_aer):
+				comp_aer.sync_scene_atmosphere(
+					self,
+					effective_frame,
+					world_env,
+					{"single_pass_compositor_active": true, "attach_to_compositor": true}
+				)
+			aerial_rep = _sync_v5_aerial_atmosphere_cached(effective_frame, false)
 	else:
-		var sun_dir_fb: Vector3 = ((effective_frame.get("sun", {}) as Dictionary).get("direction", Vector3(0.4, 0.35, 0.8)) as Vector3).normalized()
-		SeedReliefSkyline.sync_aerial_uniforms_from_frame(self, effective_frame, null, {"single_pass_compositor_active": true})
-		aerial_rep = SeedReliefSkyline.audit_scene_atmosphere_sync(self, sun_dir_fb, true)
-		_v5_aerial_sync_report = aerial_rep.duplicate(true)
+		aerial_rep = _sync_v5_aerial_atmosphere_cached(effective_frame, false)
+	_record_atmo_quantized_state(_world_minutes / (24.0 * 60.0))
 
 	var grey_card: Dictionary = SeedLightingFrame.evaluate_grey_card_response(effective_frame)
 	var eff_state: Dictionary = _v7_lighting_controller.capture_effective_lighting_state()
@@ -9498,6 +9612,7 @@ func _on_weather_cycle() -> void:
 		)
 	if _v5_relief_active:
 		_sync_v5_aerial_atmosphere()
+	_record_atmo_quantized_state(_world_minutes / (24.0 * 60.0))
 	submit_runtime_command("set_weather", {"weather": str(w["id"])})
 	if hud != null:
 		hud.show_toast("天气已切换为: %s" % str(w["label"]), 1.8)
@@ -9523,6 +9638,7 @@ func _on_day_night_jump() -> void:
 		_atmosphere_v2.call("set_day_phase", _world_minutes / (24.0 * 60.0))
 	if _v5_relief_active:
 		_sync_v5_aerial_atmosphere()
+	_record_atmo_quantized_state(_world_minutes / (24.0 * 60.0))
 	if hud != null:
 		var label: String = "静谧夜晚 (生物微光眼瞳与城灯亮起)" if int(_world_minutes / 60.0) >= 18 else "晨光晴昼"
 		hud.show_toast("昼夜切换: " + label, 2.2)

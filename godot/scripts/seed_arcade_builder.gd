@@ -279,28 +279,64 @@ static func build_arcade_run(run: Dictionary, materials: Dictionary = {}) -> Dic
 	var total_tris: int = 0
 	var total_verts: int = 0
 
-	var mi_ashlar: MeshInstance3D = _commit_arcade_mesh(st_ashlar, "ArcadeRunAshlarMesh", ashlar_mat, owner_id)
+	var mi_ashlar: MeshInstance3D = _commit_arcade_mesh(
+		st_ashlar,
+		"ArcadeRunAshlarMesh",
+		ashlar_mat,
+		owner_id,
+		GeometryInstance3D.SHADOW_CASTING_SETTING_ON,
+		900.0,
+		32.0,
+		"macro"
+	)
 	if mi_ashlar != null:
 		root.add_child(mi_ashlar)
 		mesh_instances.append(mi_ashlar)
 		total_tris += SeedPlinthBuilder.count_mesh_tris(mi_ashlar.mesh)
 		total_verts += _count_mesh_verts(mi_ashlar.mesh)
 
-	var mi_trim: MeshInstance3D = _commit_arcade_mesh(st_trim, "ArcadeRunVoussoirAndTrimMesh", trim_mat, owner_id)
+	var mi_trim: MeshInstance3D = _commit_arcade_mesh(
+		st_trim,
+		"ArcadeRunVoussoirAndTrimMesh",
+		trim_mat,
+		owner_id,
+		GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
+		200.0,
+		20.0,
+		"trim"
+	)
 	if mi_trim != null:
 		root.add_child(mi_trim)
 		mesh_instances.append(mi_trim)
 		total_tris += SeedPlinthBuilder.count_mesh_tris(mi_trim.mesh)
 		total_verts += _count_mesh_verts(mi_trim.mesh)
 
-	var mi_vault: MeshInstance3D = _commit_arcade_mesh(st_vault, "ArcadeRunVaultSoffitMesh", vault_mat, owner_id)
+	var mi_vault: MeshInstance3D = _commit_arcade_mesh(
+		st_vault,
+		"ArcadeRunVaultSoffitMesh",
+		vault_mat,
+		owner_id,
+		GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
+		260.0,
+		24.0,
+		"vault"
+	)
 	if mi_vault != null:
 		root.add_child(mi_vault)
 		mesh_instances.append(mi_vault)
 		total_tris += SeedPlinthBuilder.count_mesh_tris(mi_vault.mesh)
 		total_verts += _count_mesh_verts(mi_vault.mesh)
 
-	var mi_iron: MeshInstance3D = _commit_arcade_mesh(st_iron, "ArcadeRunDrainHardwareMesh", iron_mat, owner_id)
+	var mi_iron: MeshInstance3D = _commit_arcade_mesh(
+		st_iron,
+		"ArcadeRunDrainHardwareMesh",
+		iron_mat,
+		owner_id,
+		GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
+		140.0,
+		16.0,
+		"hardware"
+	)
 	if mi_iron != null:
 		root.add_child(mi_iron)
 		mesh_instances.append(mi_iron)
@@ -3336,8 +3372,13 @@ static func _commit_arcade_mesh(
 	st: SurfaceTool,
 	node_name: String,
 	mat: Material,
-	owner_id: int
+	owner_id: int,
+	cast_shadow_setting: GeometryInstance3D.ShadowCastingSetting = GeometryInstance3D.SHADOW_CASTING_SETTING_ON,
+	vis_range_end_m: float = 240.0,
+	vis_range_margin_m: float = 20.0,
+	mesh_role: String = "macro"
 ) -> MeshInstance3D:
+	st.index()
 	var mesh: ArrayMesh = st.commit()
 	if mesh == null or mesh.get_surface_count() == 0:
 		return null
@@ -3347,9 +3388,16 @@ static func _commit_arcade_mesh(
 	mi.name = SeedPlinthBuilder.sanitize_node_name(node_name)
 	mi.mesh = mesh
 	mi.material_override = mat
+	mi.cast_shadow = cast_shadow_setting
+	mi.visibility_range_begin = 0.0
+	mi.visibility_range_end = maxf(vis_range_end_m, 0.0)
+	mi.visibility_range_end_margin = maxf(vis_range_margin_m, 0.0)
 	mi.set_meta("relief_category", "retaining")
 	mi.set_meta("arcade_articulated", true)
 	mi.set_meta("is_vaulted_arcade", true)
+	mi.set_meta("arcade_mesh_role", mesh_role)
+	mi.set_meta("base_vis_end_m", vis_range_end_m)
+	mi.set_meta("mesh_indexed", true)
 	mi.set_meta("owner_id", owner_id)
 	return mi
 

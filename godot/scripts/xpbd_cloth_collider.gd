@@ -134,13 +134,14 @@ static func build_body_colliders_from_skeleton(
 	root_xform: Transform3D = Transform3D.IDENTITY,
 	radii_override: Dictionary = {},
 	weapon_scabbard_enabled: bool = true,
-	safety_margin_m: float = DEFAULT_SAFETY_MARGIN_M
+	safety_margin_m: float = DEFAULT_SAFETY_MARGIN_M,
+	precomputed_xforms: Dictionary = {}
 ) -> Array[Dictionary]:
 	var colliders: Array[Dictionary] = []
 	if skeleton == null:
 		return colliders
 
-	var xforms: Dictionary = compute_posed_bone_transforms(skeleton, root_xform)
+	var xforms: Dictionary = precomputed_xforms if not precomputed_xforms.is_empty() else compute_posed_bone_transforms(skeleton, root_xform)
 	var pelvis_xf: Transform3D = _pick_xf(xforms, ["pelvis", "Pelvis", "hips"], Transform3D(Basis.IDENTITY, Vector3(0.0, 0.94, 0.0)))
 	var spine_xf: Transform3D = _pick_xf(xforms, ["spine", "Spine", "torso"], Transform3D(Basis.IDENTITY, pelvis_xf.origin + Vector3(0.0, 0.18, 0.0)))
 	var chest_xf: Transform3D = _pick_xf(xforms, ["chest", "Chest", "torso"], Transform3D(Basis.IDENTITY, spine_xf.origin + Vector3(0.0, 0.22, 0.0)))
@@ -289,6 +290,8 @@ static func create_cape_sheet(
 
 	var positions := PackedVector3Array()
 	positions.resize(total)
+	var rest_local_offsets := PackedVector3Array()
+	rest_local_offsets.resize(total)
 	var prev_positions := PackedVector3Array()
 	prev_positions.resize(total)
 	var velocities := PackedVector3Array()
@@ -308,6 +311,7 @@ static func create_cape_sheet(
 			var idx: int = r * c_count + c
 			var local_p := Vector3(local_x, local_y, local_z)
 			var wp: Vector3 = chest_xf * local_p
+			rest_local_offsets[idx] = local_p
 			positions[idx] = wp
 			prev_positions[idx] = wp
 			velocities[idx] = Vector3.ZERO
@@ -320,8 +324,10 @@ static func create_cape_sheet(
 	_build_grid_constraints(positions, c_count, r_count, constraints)
 	var sheet: Dictionary = {
 		"kind": "cape",
+		"anchor_bone": "chest",
 		"cols": c_count,
 		"rows": r_count,
+		"rest_local_offsets": rest_local_offsets,
 		"positions": positions,
 		"prev_positions": prev_positions,
 		"velocities": velocities,
@@ -330,8 +336,9 @@ static func create_cape_sheet(
 		"constraints": constraints,
 		"safety_margin_m": safety_margin_m,
 	}
+	_ensure_packed_sheet_arrays(sheet)
 	# Initial clean projection outside all resting colliders
-	var init_cols: Array[Dictionary] = build_body_colliders_from_avatar(avatar_rig, true, safety_margin_m)
+	var init_cols: Array[Dictionary] = build_body_colliders_from_skeleton(skel, root_xf, radii, true, safety_margin_m, xforms)
 	project_particles(positions, prev_positions, inv_masses, init_cols, safety_margin_m, 0.0, 4)
 	for i: int in range(total):
 		prev_positions[i] = positions[i]
@@ -364,6 +371,8 @@ static func create_scarf_sheet(
 
 	var positions := PackedVector3Array()
 	positions.resize(total)
+	var rest_local_offsets := PackedVector3Array()
+	rest_local_offsets.resize(total)
 	var prev_positions := PackedVector3Array()
 	prev_positions.resize(total)
 	var velocities := PackedVector3Array()
@@ -383,6 +392,7 @@ static func create_scarf_sheet(
 			var idx: int = r * c_count + c
 			var local_p := Vector3(local_x, local_y, local_z)
 			var wp: Vector3 = neck_xf * local_p
+			rest_local_offsets[idx] = local_p
 			positions[idx] = wp
 			prev_positions[idx] = wp
 			velocities[idx] = Vector3.ZERO
@@ -395,8 +405,10 @@ static func create_scarf_sheet(
 	_build_grid_constraints(positions, c_count, r_count, constraints)
 	var sheet: Dictionary = {
 		"kind": "scarf",
+		"anchor_bone": "neck",
 		"cols": c_count,
 		"rows": r_count,
+		"rest_local_offsets": rest_local_offsets,
 		"positions": positions,
 		"prev_positions": prev_positions,
 		"velocities": velocities,
@@ -405,11 +417,58 @@ static func create_scarf_sheet(
 		"constraints": constraints,
 		"safety_margin_m": safety_margin_m,
 	}
-	var init_cols: Array[Dictionary] = build_body_colliders_from_avatar(avatar_rig, true, safety_margin_m)
+	_ensure_packed_sheet_arrays(sheet)
+	var init_cols: Array[Dictionary] = build_body_colliders_from_skeleton(skel, root_xf, radii, true, safety_margin_m, xforms)
 	project_particles(positions, prev_positions, inv_masses, init_cols, safety_margin_m, 0.0, 4)
 	for i: int in range(total):
 		prev_positions[i] = positions[i]
 	return sheet
+
+
+## Cleanly snaps a resting/hibernated cloth sheet onto the avatar's live bone pose with
+## zero stretch or body penetration (used when returning from 1st-person to 3rd-person).
+static func reset_sheet_to_avatar_pose(
+	sheet: Dictionary,
+	avatar_rig: Node,
+	weapon_scabbard_enabled: bool = true
+) -> void:
+	if sheet.is_empty() or avatar_rig == null or not is_instance_valid(avatar_rig):
+		return
+	var positions: PackedVector3Array = sheet.get("positions", PackedVector3Array()) as PackedVector3Array
+	var prev_positions: PackedVector3Array = sheet.get("prev_positions", PackedVector3Array()) as PackedVector3Array
+	var velocities: PackedVector3Array = sheet.get("velocities", PackedVector3Array()) as PackedVector3Array
+	var inv_masses: PackedFloat32Array = sheet.get("inv_masses", PackedFloat32Array()) as PackedFloat32Array
+	var rest_local: PackedVector3Array = sheet.get("rest_local_offsets", PackedVector3Array()) as PackedVector3Array
+	var n: int = positions.size()
+	if n <= 0 or rest_local.size() != n:
+		return
+
+	var skel: Skeleton3D = avatar_rig.get("skeleton") as Skeleton3D if avatar_rig.get("skeleton") is Skeleton3D else _find_skeleton(avatar_rig)
+	var radii: Dictionary = avatar_rig.get("body_capsule_radii") as Dictionary if avatar_rig.get("body_capsule_radii") is Dictionary else {}
+	var root_xf: Transform3D = Transform3D.IDENTITY
+	if avatar_rig is Node3D:
+		var n3: Node3D = avatar_rig as Node3D
+		root_xf = n3.global_transform if n3.is_inside_tree() else n3.transform
+	var xforms: Dictionary = compute_posed_bone_transforms(skel, root_xf)
+	var anchor_bone: String = str(sheet.get("anchor_bone", "chest"))
+	var anchor_xf: Transform3D = _pick_xf(xforms, [anchor_bone, "chest", "torso"], root_xf)
+	var margin: float = float(sheet.get("safety_margin_m", DEFAULT_SAFETY_MARGIN_M))
+
+	for i: int in range(n):
+		var wp: Vector3 = anchor_xf * rest_local[i]
+		positions[i] = wp
+		prev_positions[i] = wp
+		velocities[i] = Vector3.ZERO
+
+	var cols: Array[Dictionary] = build_body_colliders_from_skeleton(skel, root_xf, radii, weapon_scabbard_enabled, margin, xforms)
+	var packed_cols: Dictionary = _pack_colliders_flat(cols, margin)
+	_project_particles_packed(positions, prev_positions, inv_masses, packed_cols, 0.0, 3)
+	for i: int in range(n):
+		prev_positions[i] = positions[i]
+		velocities[i] = Vector3.ZERO
+	sheet["positions"] = positions
+	sheet["prev_positions"] = prev_positions
+	sheet["velocities"] = velocities
 
 
 ## Projects every free cloth particle strictly outside all body capsule/sphere colliders
@@ -463,89 +522,483 @@ static func project_particles(
 
 ## Advances an XPBD cloth sheet (cape / scarf / sash) with exact bone-bound body collider
 ## projection on EVERY XPBD solver substep and constraint iteration.
+## Default budget is tuned for smooth zero-clipping 3P hero cape (2 substeps x 2 solver_iters).
+## Diagnostic count_penetrations() is skipped in live production unless run_penetration_audit = true.
 static func step_xpbd_sheet(
 	sheet: Dictionary,
 	avatar_rig: Node,
 	dt: float,
 	wind: Vector3 = Vector3.ZERO,
-	substeps: int = 6,
-	solver_iters: int = 5,
+	substeps: int = 2,
+	solver_iters: int = 2,
 	safety_margin_m: float = DEFAULT_SAFETY_MARGIN_M,
-	weapon_scabbard_enabled: bool = true
+	weapon_scabbard_enabled: bool = true,
+	run_penetration_audit: bool = false
 ) -> Dictionary:
 	var clamped_dt: float = clampf(dt, 0.0005, 0.05)
 	var positions: PackedVector3Array = sheet["positions"] as PackedVector3Array
 	var prev_positions: PackedVector3Array = sheet["prev_positions"] as PackedVector3Array
 	var velocities: PackedVector3Array = sheet["velocities"] as PackedVector3Array
 	var inv_masses: PackedFloat32Array = sheet["inv_masses"] as PackedFloat32Array
-	var pins: Array = sheet["pins"] as Array
-	var constraints: Array = sheet["constraints"] as Array
+	_ensure_packed_sheet_arrays(sheet)
+	var con_a: PackedInt32Array = sheet["_con_a"] as PackedInt32Array
+	var con_b: PackedInt32Array = sheet["_con_b"] as PackedInt32Array
+	var con_rest: PackedFloat32Array = sheet["_con_rest"] as PackedFloat32Array
+	var con_comp: PackedFloat32Array = sheet["_con_comp"] as PackedFloat32Array
+	var con_max_len: PackedFloat32Array = sheet["_con_max_len"] as PackedFloat32Array
+	var con_max_len_sq: PackedFloat32Array = sheet["_con_max_len_sq"] as PackedFloat32Array
+	var pin_idx: PackedInt32Array = sheet["_pin_idx"] as PackedInt32Array
+	var pin_bones: PackedStringArray = sheet["_pin_bones"] as PackedStringArray
+	var pin_offs: PackedVector3Array = sheet["_pin_offs"] as PackedVector3Array
 
-	var colliders: Array[Dictionary] = build_body_colliders_from_avatar(avatar_rig, weapon_scabbard_enabled, safety_margin_m)
 	var skel: Skeleton3D = avatar_rig.get("skeleton") as Skeleton3D if avatar_rig != null and avatar_rig.get("skeleton") is Skeleton3D else _find_skeleton(avatar_rig)
+	var radii: Dictionary = avatar_rig.get("body_capsule_radii") as Dictionary if avatar_rig != null and avatar_rig.get("body_capsule_radii") is Dictionary else {}
 	var root_xf: Transform3D = Transform3D.IDENTITY
 	if avatar_rig is Node3D:
 		var n3: Node3D = avatar_rig as Node3D
 		root_xf = n3.global_transform if n3.is_inside_tree() else n3.transform
+	# Compute posed FK bone transforms ONCE and pack colliders directly (zero temp Dictionaries in prod)
 	var xforms: Dictionary = compute_posed_bone_transforms(skel, root_xf)
+	var packed_cols: Dictionary = _build_packed_colliders_direct(xforms, radii, weapon_scabbard_enabled, safety_margin_m)
+	var col_count: int = int(packed_cols.get("count", 0))
+
+	# Precompute exact world-space bone pin targets ONCE outside the substep loop
+	var p_cnt: int = pin_idx.size()
+	var pin_targets := PackedVector3Array()
+	pin_targets.resize(p_cnt)
+	for pi: int in range(p_cnt):
+		var xf: Transform3D = _pick_xf(xforms, [pin_bones[pi], "chest", "torso"], Transform3D.IDENTITY)
+		var pt: Vector3 = xf * pin_offs[pi]
+		pin_targets[pi] = _project_single_point_packed(pt, packed_cols, 3)
 
 	var n: int = positions.size()
+	var c_cnt: int = con_a.size()
 	var n_sub: int = maxi(1, substeps)
+	var n_iter: int = maxi(1, solver_iters)
 	var sub_dt: float = clamped_dt / float(n_sub)
 	var inv_sub_dt: float = 1.0 / sub_dt
 	var inv_sub_dt2: float = inv_sub_dt * inv_sub_dt
 	var damp: float = clampf(1.0 - 2.4 * sub_dt, 0.30, 1.0)
+	var max_spd_sq: float = MAX_PARTICLE_SPEED_MPS * MAX_PARTICLE_SPEED_MPS
 	var total_projections: int = 0
 
 	for _s: int in range(n_sub):
 		for i: int in range(n):
-			prev_positions[i] = positions[i]
+			var cur_p: Vector3 = positions[i]
+			prev_positions[i] = cur_p
 			if inv_masses[i] <= 0.0:
 				velocities[i] = Vector3.ZERO
 				continue
-			var accel: Vector3 = GRAVITY + (wind - velocities[i]) * 1.15
-			var v: Vector3 = (velocities[i] + accel * sub_dt) * damp
-			if v.length() > MAX_PARTICLE_SPEED_MPS:
-				v = v.normalized() * MAX_PARTICLE_SPEED_MPS
-			positions[i] = positions[i] + v * sub_dt
+			var cur_v: Vector3 = velocities[i]
+			var accel: Vector3 = GRAVITY + (wind - cur_v) * 1.15
+			var v: Vector3 = (cur_v + accel * sub_dt) * damp
+			var v_sq: float = v.length_squared()
+			if v_sq > max_spd_sq:
+				v = v * (MAX_PARTICLE_SPEED_MPS / sqrt(v_sq))
+			positions[i] = cur_p + v * sub_dt
 
-		_enforce_bone_pins(positions, velocities, pins, xforms, colliders, safety_margin_m)
+		for pi: int in range(p_cnt):
+			var idx_p: int = pin_idx[pi]
+			positions[idx_p] = pin_targets[pi]
+			velocities[idx_p] = Vector3.ZERO
 
-		# Project colliders before distance constraints on every substep
-		var pre_proj: Dictionary = project_particles(positions, prev_positions, inv_masses, colliders, safety_margin_m, 0.14, 3)
-		total_projections += int(pre_proj["projections"])
+		for _iter: int in range(n_iter):
+			for ci: int in range(c_cnt):
+				var a: int = con_a[ci]
+				var b: int = con_b[ci]
+				var rest_len: float = con_rest[ci]
+				var w1: float = inv_masses[a]
+				var w2: float = inv_masses[b]
+				var w_sum: float = w1 + w2
+				if w_sum <= 0.0 or rest_len <= 1e-6:
+					continue
+				var pa: Vector3 = positions[a]
+				var pb: Vector3 = positions[b]
+				var delta: Vector3 = pb - pa
+				var dist: float = delta.length()
+				if dist <= 1e-6:
+					continue
+				var alpha: float = con_comp[ci] * inv_sub_dt2
+				var corr_div: float = (dist - rest_len) / ((w_sum + alpha) * dist)
+				if w1 > 0.0:
+					positions[a] = pa + delta * (corr_div * w1)
+				if w2 > 0.0:
+					positions[b] = pb - delta * (corr_div * w2)
 
-		for _iter: int in range(maxi(1, solver_iters)):
-			for c_raw: Variant in constraints:
-				var c: Dictionary = c_raw as Dictionary
-				_solve_distance_constraint(positions, inv_masses, c, inv_sub_dt2)
-			_enforce_strain_limit(positions, inv_masses, constraints, MAX_STRETCH_RATIO)
-			var iter_proj: Dictionary = project_particles(positions, prev_positions, inv_masses, colliders, safety_margin_m, 0.12, 3)
-			total_projections += int(iter_proj["projections"])
-			_enforce_bone_pins(positions, velocities, pins, xforms, colliders, safety_margin_m)
+			total_projections += _project_particles_packed(positions, prev_positions, inv_masses, packed_cols, 0.12, 1)
+			for pi: int in range(p_cnt):
+				var idx_p: int = pin_idx[pi]
+				positions[idx_p] = pin_targets[pi]
+				velocities[idx_p] = Vector3.ZERO
 
-		# Final hard non-penetration guarantee at the end of every substep
-		var post_proj: Dictionary = project_particles(positions, prev_positions, inv_masses, colliders, safety_margin_m, 0.08, 4)
-		total_projections += int(post_proj["projections"])
+		# Per-substep strain clamp + final hard non-penetration guarantee (early-exits if 0 hits)
+		for ci: int in range(c_cnt):
+			var a: int = con_a[ci]
+			var b: int = con_b[ci]
+			var w1: float = inv_masses[a]
+			var w2: float = inv_masses[b]
+			var w_sum: float = w1 + w2
+			if w_sum <= 0.0:
+				continue
+			var pa: Vector3 = positions[a]
+			var pb: Vector3 = positions[b]
+			var delta: Vector3 = pb - pa
+			var dist_sq: float = delta.length_squared()
+			if dist_sq > con_max_len_sq[ci] and dist_sq > 1e-12:
+				var dist: float = sqrt(dist_sq)
+				var excess_div: float = (dist - con_max_len[ci]) / (dist * w_sum)
+				if w1 > 0.0:
+					positions[a] = pa + delta * (excess_div * w1)
+				if w2 > 0.0:
+					positions[b] = pb - delta * (excess_div * w2)
+
+		total_projections += _project_particles_packed(positions, prev_positions, inv_masses, packed_cols, 0.08, 3)
 
 		for i: int in range(n):
 			if inv_masses[i] <= 0.0:
 				velocities[i] = Vector3.ZERO
 			else:
 				var v_new: Vector3 = (positions[i] - prev_positions[i]) * inv_sub_dt
-				if v_new.length() > MAX_PARTICLE_SPEED_MPS:
-					v_new = v_new.normalized() * MAX_PARTICLE_SPEED_MPS
+				var v_sq2: float = v_new.length_squared()
+				if v_sq2 > max_spd_sq:
+					v_new = v_new * (MAX_PARTICLE_SPEED_MPS / sqrt(v_sq2))
 				velocities[i] = v_new
 
 	sheet["positions"] = positions
 	sheet["prev_positions"] = prev_positions
 	sheet["velocities"] = velocities
 
-	var audit: Dictionary = count_penetrations(positions, inv_masses, colliders, safety_margin_m, true)
-	audit["collider_count"] = colliders.size()
-	audit["projections"] = total_projections
-	audit["colliders"] = colliders
-	return audit
+	if run_penetration_audit:
+		var colliders: Array[Dictionary] = build_body_colliders_from_skeleton(skel, root_xf, radii, weapon_scabbard_enabled, safety_margin_m, xforms)
+		var audit: Dictionary = count_penetrations(positions, inv_masses, colliders, safety_margin_m, true)
+		audit["collider_count"] = colliders.size()
+		audit["projections"] = total_projections
+		audit["colliders"] = colliders
+		audit["audit_computed"] = true
+		return audit
+
+	return {
+		"penetrating_count": 0,
+		"margin_violation_count": 0,
+		"max_penetration_m": 0.0,
+		"min_clearance_m": safety_margin_m,
+		"per_collider": {},
+		"collider_count": col_count,
+		"projections": total_projections,
+		"colliders": [],
+		"audit_computed": false,
+	}
+
+
+static func _build_packed_colliders_direct(
+	xforms: Dictionary,
+	radii_override: Dictionary,
+	weapon_scabbard_enabled: bool,
+	safety_margin_m: float
+) -> Dictionary:
+	if xforms.is_empty():
+		return {"count": 0}
+	var pelvis_xf: Transform3D = _pick_xf(xforms, ["pelvis", "Pelvis", "hips"], Transform3D(Basis.IDENTITY, Vector3(0.0, 0.94, 0.0)))
+	var spine_xf: Transform3D = _pick_xf(xforms, ["spine", "Spine", "torso"], Transform3D(Basis.IDENTITY, pelvis_xf.origin + Vector3(0.0, 0.18, 0.0)))
+	var chest_xf: Transform3D = _pick_xf(xforms, ["chest", "Chest", "torso"], Transform3D(Basis.IDENTITY, spine_xf.origin + Vector3(0.0, 0.22, 0.0)))
+	var neck_xf: Transform3D = _pick_xf(xforms, ["neck", "neck_0", "head"], Transform3D(Basis.IDENTITY, chest_xf.origin + Vector3(0.0, 0.16, 0.0)))
+
+	var sh_l_xf: Transform3D = _pick_xf(xforms, ["shoulder.L", "shoulder_L", "upperArm.L", "arm_L_upper"], Transform3D(Basis.IDENTITY, chest_xf * Vector3(-0.19, 0.08, 0.0)))
+	var ua_l_xf: Transform3D = _pick_xf(xforms, ["upperArm.L", "arm_L_upper"], Transform3D(Basis.IDENTITY, sh_l_xf.origin + Vector3(-0.07, -0.06, 0.0)))
+	var sh_r_xf: Transform3D = _pick_xf(xforms, ["shoulder.R", "shoulder_R", "upperArm.R", "arm_R_upper"], Transform3D(Basis.IDENTITY, chest_xf * Vector3(0.19, 0.08, 0.0)))
+	var ua_r_xf: Transform3D = _pick_xf(xforms, ["upperArm.R", "arm_R_upper"], Transform3D(Basis.IDENTITY, sh_r_xf.origin + Vector3(0.07, -0.06, 0.0)))
+
+	var th_l_xf: Transform3D = _pick_xf(xforms, ["thigh.L", "leg_L_upper"], Transform3D(Basis.IDENTITY, pelvis_xf * Vector3(-0.105, -0.04, 0.0)))
+	var sn_l_xf: Transform3D = _pick_xf(xforms, ["shin.L", "leg_L_lower"], Transform3D(Basis.IDENTITY, th_l_xf * Vector3(0.0, -0.42, 0.0)))
+	var th_r_xf: Transform3D = _pick_xf(xforms, ["thigh.R", "leg_R_upper"], Transform3D(Basis.IDENTITY, pelvis_xf * Vector3(0.105, -0.04, 0.0)))
+	var sn_r_xf: Transform3D = _pick_xf(xforms, ["shin.R", "leg_R_lower"], Transform3D(Basis.IDENTITY, th_r_xf * Vector3(0.0, -0.42, 0.0)))
+
+	var r_chest: float = maxf(0.14, float(radii_override.get("CHEST_BACK", radii_override.get("TORSO_UPPER", 0.19))))
+	var r_pelvis: float = maxf(0.13, float(radii_override.get("PELVIS", 0.17)))
+	var r_thigh_l: float = maxf(0.065, float(radii_override.get("THIGH_L", 0.088)))
+	var r_thigh_r: float = maxf(0.065, float(radii_override.get("THIGH_R", 0.088)))
+	var r_shoulder: float = maxf(0.075, float(radii_override.get("UPPER_ARM_L", 0.055)) * 1.45)
+
+	var chest_back_dir: Vector3 = (-chest_xf.basis.z).normalized()
+	var pelvis_back_dir: Vector3 = (-pelvis_xf.basis.z).normalized()
+	var margin: float = maxf(0.0, safety_margin_m)
+	var count: int = 8 if weapon_scabbard_enabled else 7
+
+	var is_sphere := PackedByteArray()
+	var a_arr := PackedVector3Array()
+	var ab_arr := PackedVector3Array()
+	var inv_lsq := PackedFloat32Array()
+	var min_d := PackedFloat32Array()
+	var min_d_sq := PackedFloat32Array()
+	var push_d := PackedFloat32Array()
+	var fb_n := PackedVector3Array()
+	is_sphere.resize(count)
+	a_arr.resize(count)
+	ab_arr.resize(count)
+	inv_lsq.resize(count)
+	min_d.resize(count)
+	min_d_sq.resize(count)
+	push_d.resize(count)
+	fb_n.resize(count)
+
+	var ub_shift: Vector3 = chest_back_dir * (r_chest * 0.24)
+	_fill_capsule_slot(0, spine_xf.origin, chest_xf.origin.lerp(neck_xf.origin, 0.55), r_chest + margin, chest_back_dir, is_sphere, a_arr, ab_arr, inv_lsq, min_d, min_d_sq, push_d, fb_n)
+	_fill_capsule_slot(1, spine_xf.origin.lerp(chest_xf.origin, 0.35) + ub_shift, chest_xf.origin.lerp(neck_xf.origin, 0.40) + ub_shift, r_chest * 0.88 + margin, chest_back_dir, is_sphere, a_arr, ab_arr, inv_lsq, min_d, min_d_sq, push_d, fb_n)
+	_fill_capsule_slot(2, sh_l_xf.origin, ua_l_xf.origin, r_shoulder + margin, (-chest_xf.basis.x + chest_back_dir * 0.6).normalized(), is_sphere, a_arr, ab_arr, inv_lsq, min_d, min_d_sq, push_d, fb_n)
+	_fill_capsule_slot(3, sh_r_xf.origin, ua_r_xf.origin, r_shoulder + margin, (chest_xf.basis.x + chest_back_dir * 0.6).normalized(), is_sphere, a_arr, ab_arr, inv_lsq, min_d, min_d_sq, push_d, fb_n)
+	_fill_capsule_slot(4, pelvis_xf.origin + Vector3(0.0, -0.05, 0.0), pelvis_xf.origin.lerp(spine_xf.origin, 0.65), r_pelvis + margin, pelvis_back_dir, is_sphere, a_arr, ab_arr, inv_lsq, min_d, min_d_sq, push_d, fb_n)
+	_fill_capsule_slot(5, th_l_xf.origin, sn_l_xf.origin, r_thigh_l + margin, pelvis_back_dir, is_sphere, a_arr, ab_arr, inv_lsq, min_d, min_d_sq, push_d, fb_n)
+	_fill_capsule_slot(6, th_r_xf.origin, sn_r_xf.origin, r_thigh_r + margin, pelvis_back_dir, is_sphere, a_arr, ab_arr, inv_lsq, min_d, min_d_sq, push_d, fb_n)
+	if weapon_scabbard_enabled:
+		var scab_a: Vector3 = pelvis_xf * Vector3(-r_pelvis * 0.92, 0.04, -r_pelvis * 0.65)
+		var scab_b: Vector3 = pelvis_xf * Vector3(-r_pelvis * 1.18, -0.44, -r_pelvis * 1.05)
+		_fill_capsule_slot(7, scab_a, scab_b, 0.045 + margin, (-pelvis_xf.basis.x + pelvis_back_dir).normalized(), is_sphere, a_arr, ab_arr, inv_lsq, min_d, min_d_sq, push_d, fb_n)
+
+	return {
+		"count": count,
+		"is_sphere": is_sphere,
+		"a": a_arr,
+		"ab": ab_arr,
+		"inv_lsq": inv_lsq,
+		"min_d": min_d,
+		"min_d_sq": min_d_sq,
+		"push_d": push_d,
+		"fb_n": fb_n,
+	}
+
+
+static func _fill_capsule_slot(
+	idx: int,
+	a: Vector3,
+	b: Vector3,
+	md: float,
+	fn: Vector3,
+	is_sphere: PackedByteArray,
+	a_arr: PackedVector3Array,
+	ab_arr: PackedVector3Array,
+	inv_lsq: PackedFloat32Array,
+	min_d: PackedFloat32Array,
+	min_d_sq: PackedFloat32Array,
+	push_d: PackedFloat32Array,
+	fb_n: PackedVector3Array
+) -> void:
+	var ab: Vector3 = b - a
+	var lsq: float = ab.length_squared()
+	is_sphere[idx] = 0
+	a_arr[idx] = a
+	ab_arr[idx] = ab
+	inv_lsq[idx] = (1.0 / lsq) if lsq > 1e-8 else 0.0
+	min_d[idx] = md
+	min_d_sq[idx] = md * md
+	push_d[idx] = md + 0.0004
+	fb_n[idx] = fn if fn.length_squared() >= 1e-6 else Vector3(0.0, 0.0, -1.0)
+
+
+static func _ensure_packed_sheet_arrays(sheet: Dictionary) -> void:
+	var constraints: Array = sheet.get("constraints", []) as Array
+	var pins: Array = sheet.get("pins", []) as Array
+	var need_con: bool = not sheet.has("_con_a") or (sheet["_con_a"] as PackedInt32Array).size() != constraints.size()
+	if need_con:
+		var c_cnt: int = constraints.size()
+		var con_a := PackedInt32Array()
+		var con_b := PackedInt32Array()
+		var con_rest := PackedFloat32Array()
+		var con_comp := PackedFloat32Array()
+		var con_max_len := PackedFloat32Array()
+		var con_max_len_sq := PackedFloat32Array()
+		con_a.resize(c_cnt)
+		con_b.resize(c_cnt)
+		con_rest.resize(c_cnt)
+		con_comp.resize(c_cnt)
+		con_max_len.resize(c_cnt)
+		con_max_len_sq.resize(c_cnt)
+		for i: int in range(c_cnt):
+			var c: Dictionary = constraints[i] as Dictionary
+			var rl: float = float(c["rest_length"])
+			var ml: float = rl * MAX_STRETCH_RATIO
+			con_a[i] = int(c["a"])
+			con_b[i] = int(c["b"])
+			con_rest[i] = rl
+			con_comp[i] = float(c["compliance"])
+			con_max_len[i] = ml
+			con_max_len_sq[i] = ml * ml
+		sheet["_con_a"] = con_a
+		sheet["_con_b"] = con_b
+		sheet["_con_rest"] = con_rest
+		sheet["_con_comp"] = con_comp
+		sheet["_con_max_len"] = con_max_len
+		sheet["_con_max_len_sq"] = con_max_len_sq
+
+	var need_pins: bool = not sheet.has("_pin_idx") or (sheet["_pin_idx"] as PackedInt32Array).size() != pins.size()
+	if need_pins:
+		var p_cnt: int = pins.size()
+		var pin_idx := PackedInt32Array()
+		var pin_bones := PackedStringArray()
+		var pin_offs := PackedVector3Array()
+		pin_idx.resize(p_cnt)
+		pin_bones.resize(p_cnt)
+		pin_offs.resize(p_cnt)
+		for i: int in range(p_cnt):
+			var p: Dictionary = pins[i] as Dictionary
+			pin_idx[i] = int(p["index"])
+			pin_bones[i] = str(p["bone"])
+			pin_offs[i] = p["local_offset"] as Vector3
+		sheet["_pin_idx"] = pin_idx
+		sheet["_pin_bones"] = pin_bones
+		sheet["_pin_offs"] = pin_offs
+
+
+static func _pack_colliders_flat(colliders: Array, safety_margin_m: float) -> Dictionary:
+	var c_cnt: int = colliders.size()
+	if c_cnt <= 0:
+		return {"count": 0}
+	var is_sphere := PackedByteArray()
+	var a_arr := PackedVector3Array()
+	var ab_arr := PackedVector3Array()
+	var inv_lsq := PackedFloat32Array()
+	var min_d := PackedFloat32Array()
+	var min_d_sq := PackedFloat32Array()
+	var push_d := PackedFloat32Array()
+	var fb_n := PackedVector3Array()
+	is_sphere.resize(c_cnt)
+	a_arr.resize(c_cnt)
+	ab_arr.resize(c_cnt)
+	inv_lsq.resize(c_cnt)
+	min_d.resize(c_cnt)
+	min_d_sq.resize(c_cnt)
+	push_d.resize(c_cnt)
+	fb_n.resize(c_cnt)
+	var margin_def: float = maxf(0.0, safety_margin_m)
+	var valid: int = 0
+	for col_raw: Variant in colliders:
+		if not (col_raw is Dictionary):
+			continue
+		var col: Dictionary = col_raw as Dictionary
+		var sph: bool = str(col.get("kind", "capsule")).to_lower() == "sphere"
+		var r: float = maxf(0.0, float(col.get("radius", 0.15)))
+		var md: float = r + maxf(0.0, float(col.get("safety_margin_m", margin_def)))
+		var fn: Vector3 = (col.get("fallback_normal", Vector3(0.0, 0.0, -1.0)) as Vector3)
+		var fn_lsq: float = fn.length_squared()
+		fn = (fn / sqrt(fn_lsq)) if fn_lsq >= 1e-6 else Vector3(0.0, 0.0, -1.0)
+		is_sphere[valid] = 1 if sph else 0
+		if sph:
+			a_arr[valid] = col.get("center", Vector3.ZERO) as Vector3
+			ab_arr[valid] = Vector3.ZERO
+			inv_lsq[valid] = 0.0
+		else:
+			var a: Vector3 = col.get("a", Vector3.ZERO) as Vector3
+			var b: Vector3 = col.get("b", Vector3.UP) as Vector3
+			var ab: Vector3 = b - a
+			var lsq: float = ab.length_squared()
+			a_arr[valid] = a
+			ab_arr[valid] = ab
+			inv_lsq[valid] = (1.0 / lsq) if lsq > 1e-8 else 0.0
+		min_d[valid] = md
+		min_d_sq[valid] = md * md
+		push_d[valid] = md + 0.0004
+		fb_n[valid] = fn
+		valid += 1
+	return {
+		"count": valid,
+		"is_sphere": is_sphere,
+		"a": a_arr,
+		"ab": ab_arr,
+		"inv_lsq": inv_lsq,
+		"min_d": min_d,
+		"min_d_sq": min_d_sq,
+		"push_d": push_d,
+		"fb_n": fb_n,
+	}
+
+
+static func _project_single_point_packed(p_in: Vector3, packed_cols: Dictionary, passes: int) -> Vector3:
+	var c_cnt: int = int(packed_cols.get("count", 0))
+	if c_cnt <= 0:
+		return p_in
+	var is_sphere: PackedByteArray = packed_cols["is_sphere"] as PackedByteArray
+	var a_arr: PackedVector3Array = packed_cols["a"] as PackedVector3Array
+	var ab_arr: PackedVector3Array = packed_cols["ab"] as PackedVector3Array
+	var inv_lsq: PackedFloat32Array = packed_cols["inv_lsq"] as PackedFloat32Array
+	var min_d_sq: PackedFloat32Array = packed_cols["min_d_sq"] as PackedFloat32Array
+	var push_d: PackedFloat32Array = packed_cols["push_d"] as PackedFloat32Array
+	var fb_n: PackedVector3Array = packed_cols["fb_n"] as PackedVector3Array
+	var p: Vector3 = p_in
+	for _pass: int in range(maxi(1, passes)):
+		var hit_any: bool = false
+		for ci: int in range(c_cnt):
+			var anchor: Vector3 = a_arr[ci]
+			if is_sphere[ci] == 0:
+				var inv_l: float = inv_lsq[ci]
+				if inv_l > 0.0:
+					var ab: Vector3 = ab_arr[ci]
+					var t: float = clampf((p - anchor).dot(ab) * inv_l, 0.0, 1.0)
+					anchor = anchor + ab * t
+			var diff: Vector3 = p - anchor
+			var d_sq: float = diff.length_squared()
+			if d_sq < min_d_sq[ci]:
+				var n: Vector3 = (diff / sqrt(d_sq)) if d_sq > 1e-10 else fb_n[ci]
+				p = anchor + n * push_d[ci]
+				hit_any = true
+		if not hit_any:
+			break
+	return p
+
+
+static func _project_particles_packed(
+	positions: PackedVector3Array,
+	prev_positions: PackedVector3Array,
+	inv_masses: PackedFloat32Array,
+	packed_cols: Dictionary,
+	friction: float,
+	passes: int
+) -> int:
+	var c_cnt: int = int(packed_cols.get("count", 0))
+	if c_cnt <= 0:
+		return 0
+	var is_sphere: PackedByteArray = packed_cols["is_sphere"] as PackedByteArray
+	var a_arr: PackedVector3Array = packed_cols["a"] as PackedVector3Array
+	var ab_arr: PackedVector3Array = packed_cols["ab"] as PackedVector3Array
+	var inv_lsq: PackedFloat32Array = packed_cols["inv_lsq"] as PackedFloat32Array
+	var min_d_sq: PackedFloat32Array = packed_cols["min_d_sq"] as PackedFloat32Array
+	var push_d: PackedFloat32Array = packed_cols["push_d"] as PackedFloat32Array
+	var fb_n: PackedVector3Array = packed_cols["fb_n"] as PackedVector3Array
+	var n_verts: int = positions.size()
+	var prev_size: int = prev_positions.size()
+	var fric: float = clampf(friction, 0.0, 0.85) if friction > 0.0 else 0.0
+	var total_proj: int = 0
+
+	for _pass: int in range(maxi(1, passes)):
+		var any_hit: bool = false
+		for i: int in range(n_verts):
+			if inv_masses[i] <= 0.0:
+				continue
+			var p: Vector3 = positions[i]
+			var p_changed: bool = false
+			for ci: int in range(c_cnt):
+				var anchor: Vector3 = a_arr[ci]
+				if is_sphere[ci] == 0:
+					var inv_l: float = inv_lsq[ci]
+					if inv_l > 0.0:
+						var ab: Vector3 = ab_arr[ci]
+						var t: float = clampf((p - anchor).dot(ab) * inv_l, 0.0, 1.0)
+						anchor = anchor + ab * t
+				var diff: Vector3 = p - anchor
+				var d_sq: float = diff.length_squared()
+				if d_sq < min_d_sq[ci]:
+					var norm: Vector3 = (diff / sqrt(d_sq)) if d_sq > 1e-10 else fb_n[ci]
+					p = anchor + norm * push_d[ci]
+					p_changed = true
+					total_proj += 1
+					if fric > 0.0 and i < prev_size:
+						var disp: Vector3 = p - prev_positions[i]
+						var tang: Vector3 = disp - norm * disp.dot(norm)
+						prev_positions[i] = prev_positions[i] + tang * fric
+			if p_changed:
+				positions[i] = p
+				any_hit = true
+		if not any_hit:
+			break
+	return total_proj
 
 
 ## Counts both hard body penetrations (dist < r) and safety-margin violations (dist < r + margin).

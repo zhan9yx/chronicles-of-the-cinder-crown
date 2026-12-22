@@ -82,6 +82,8 @@ const TIER_PROFILES: Dictionary = {
 		"sdfgi_enabled": false,
 		"glow_enabled": false,
 		"msaa_3d": 0,
+		"screen_space_aa": 0,
+		"use_taa": false,
 		"particle_budget_scale": 0.35,
 		"prop_visibility_range_m": 110.0,
 		"prop_visibility_margin_m": 12.0,
@@ -97,7 +99,7 @@ const TIER_PROFILES: Dictionary = {
 		"tier_index": 1,
 		"shadow_atlas_size": 2048,
 		"directional_shadow_size": 2048,
-		"directional_shadow_max_distance_m": 260.0,
+		"directional_shadow_max_distance_m": 180.0,
 		"directional_shadow_splits": 2,
 		"shadow_soft_quality": 1,
 		"shadow_small_prop_cutoff_m": 28.0,
@@ -125,7 +127,9 @@ const TIER_PROFILES: Dictionary = {
 		"ssil_enabled": false,
 		"sdfgi_enabled": false,
 		"glow_enabled": true,
-		"msaa_3d": 1,
+		"msaa_3d": 0,
+		"screen_space_aa": 1,
+		"use_taa": false,
 		"particle_budget_scale": 0.65,
 		"prop_visibility_range_m": 175.0,
 		"prop_visibility_margin_m": 18.0,
@@ -140,10 +144,10 @@ const TIER_PROFILES: Dictionary = {
 	"High": {
 		"tier_index": 2,
 		"shadow_atlas_size": 2048,
-		"directional_shadow_size": 4096,
-		"directional_shadow_max_distance_m": 600.0,
+		"directional_shadow_size": 2048,
+		"directional_shadow_max_distance_m": 240.0,
 		"directional_shadow_splits": 4,
-		"shadow_soft_quality": 3,
+		"shadow_soft_quality": 2,
 		"shadow_small_prop_cutoff_m": 42.0,
 		"horizon_ring_density": 1.00,
 		"horizon_max_distance_m": 3800.0,
@@ -154,8 +158,8 @@ const TIER_PROFILES: Dictionary = {
 		"foliage_draw_distance_m": 180.0,
 		"foliage_density_scale": 1.00,
 		"water_reflection_detail": 2,
-		"water_ssr_enabled": true,
-		"ssr_enabled": true,
+		"water_ssr_enabled": false,
+		"ssr_enabled": false,
 		"water_caustic_strength_scale": 1.00,
 		"water_refraction_strength_scale": 1.00,
 		"volumetric_fog_enabled": true,
@@ -166,10 +170,12 @@ const TIER_PROFILES: Dictionary = {
 		"ssao_enabled": true,
 		"ssao_radius": 2.5,
 		"ssao_intensity": 1.8,
-		"ssil_enabled": true,
+		"ssil_enabled": false,
 		"sdfgi_enabled": false,
 		"glow_enabled": true,
-		"msaa_3d": 1,
+		"msaa_3d": 0,
+		"screen_space_aa": 1,
+		"use_taa": false,
 		"particle_budget_scale": 1.00,
 		"prop_visibility_range_m": 250.0,
 		"prop_visibility_margin_m": 24.0,
@@ -213,7 +219,9 @@ const TIER_PROFILES: Dictionary = {
 		"ssil_enabled": true,
 		"sdfgi_enabled": true,
 		"glow_enabled": true,
-		"msaa_3d": 2,
+		"msaa_3d": 1,
+		"screen_space_aa": 1,
+		"use_taa": false,
 		"particle_budget_scale": 1.25,
 		"prop_visibility_range_m": 360.0,
 		"prop_visibility_margin_m": 32.0,
@@ -266,6 +274,11 @@ var _active_calibration_weather: Dictionary = {}
 var _lighting_preset_switch_count: int = 0
 var _last_lighting_preset_sig: String = ""
 var _last_effective_lighting_state: Dictionary = {}
+
+# WP-PERF-F: Guarded directional shadow atlas resize cache (0 redundant RenderingServer calls)
+var _last_applied_dir_shadow_atlas_size: int = -1
+var _last_applied_dir_shadow_atlas_16bit: bool = true
+var _dir_shadow_atlas_apply_count: int = 0
 
 
 func _init() -> void:
@@ -334,6 +347,9 @@ func attach_to_world(
 	_lighting_preset_switch_count = 0
 	_last_lighting_preset_sig = ""
 	_last_effective_lighting_state.clear()
+	_last_applied_dir_shadow_atlas_size = -1
+	_last_applied_dir_shadow_atlas_16bit = true
+	_dir_shadow_atlas_apply_count = 0
 	_bind_lighting_controller()
 	reset_frame_samples()
 	_attached = true
@@ -386,6 +402,9 @@ func detach_and_cleanup() -> Dictionary:
 	_lighting_preset_switch_count = 0
 	_last_lighting_preset_sig = ""
 	_last_effective_lighting_state.clear()
+	_last_applied_dir_shadow_atlas_size = -1
+	_last_applied_dir_shadow_atlas_16bit = true
+	_dir_shadow_atlas_apply_count = 0
 	reset_frame_samples()
 	return {
 		"ok": true,
@@ -613,6 +632,7 @@ static func verify_tier_budget_monotonicity() -> Dictionary:
 		"shadow_soft_quality",
 		"water_refraction_strength_scale",
 		"msaa_3d",
+		"screen_space_aa",
 		"max_horizon_triangles_budget",
 	]
 
@@ -714,13 +734,26 @@ func apply_quality_tier(tier: String, notify_hud: bool = true) -> Dictionary:
 	applied_targets["world_env"] = (_world_env != null and is_instance_valid(_world_env) and _world_env.environment != null)
 	applied_targets["lighting_writer"] = str(lighting_res.get("last_writer", SeedLightingFrame.WRITER_ID))
 
-	if not _is_headless:
-		var vp: Viewport = get_viewport()
-		if vp != null:
-			if _active_calibration_request.is_empty():
-				vp.positional_shadow_atlas_size = int(profile["shadow_atlas_size"])
-			var msaa_idx: int = int(profile["msaa_3d"])
-			vp.msaa_3d = Viewport.MSAA_4X if msaa_idx >= 2 else (Viewport.MSAA_2X if msaa_idx == 1 else Viewport.MSAA_DISABLED)
+	if _active_calibration_request.is_empty():
+		apply_directional_shadow_atlas_if_changed(int(profile["directional_shadow_size"]), true)
+
+	var vp: Viewport = get_viewport() if is_inside_tree() else null
+	if vp != null:
+		if not _is_headless and _active_calibration_request.is_empty():
+			var want_pos_atlas: int = int(profile["shadow_atlas_size"])
+			if vp.positional_shadow_atlas_size != want_pos_atlas:
+				vp.positional_shadow_atlas_size = want_pos_atlas
+		var msaa_idx: int = int(profile["msaa_3d"])
+		var want_msaa: Viewport.MSAA = Viewport.MSAA_4X if msaa_idx >= 2 else (Viewport.MSAA_2X if msaa_idx == 1 else Viewport.MSAA_DISABLED)
+		if vp.msaa_3d != want_msaa:
+			vp.msaa_3d = want_msaa
+		var ssaa_idx: int = int(profile.get("screen_space_aa", 0))
+		var want_ssaa: Viewport.ScreenSpaceAA = Viewport.SCREEN_SPACE_AA_SMAA if ssaa_idx >= 2 else (Viewport.SCREEN_SPACE_AA_FXAA if ssaa_idx == 1 else Viewport.SCREEN_SPACE_AA_DISABLED)
+		if vp.screen_space_aa != want_ssaa:
+			vp.screen_space_aa = want_ssaa
+		var want_taa: bool = bool(profile.get("use_taa", false))
+		if vp.use_taa != want_taa:
+			vp.use_taa = want_taa
 
 	# 3. Camera far clip plane
 	if _camera != null and is_instance_valid(_camera):
@@ -891,6 +924,11 @@ func sample_telemetry(opts: Dictionary = {}) -> Dictionary:
 	var l_atmo: Dictionary = eff_lighting.get("atmosphere", {}) as Dictionary
 	var l_verif: Dictionary = eff_lighting.get("verification", {}) as Dictionary
 	var l_sw: Dictionary = eff_lighting.get("single_writer", {}) as Dictionary
+	var vp_snap: Viewport = get_viewport() if is_inside_tree() else null
+	var vp_scale_3d: float = vp_snap.scaling_3d_scale if vp_snap != null else 1.0
+	var vp_scale_mode: int = int(vp_snap.scaling_3d_mode) if vp_snap != null else int(Viewport.SCALING_3D_MODE_BILINEAR)
+	var vp_msaa_3d: int = int(vp_snap.msaa_3d) if vp_snap != null else int(profile["msaa_3d"])
+	var vp_ssaa: int = int(vp_snap.screen_space_aa) if vp_snap != null else int(profile.get("screen_space_aa", 0))
 
 	var snapshot: Dictionary = {
 		"schema": TELEMETRY_SCHEMA,
@@ -944,6 +982,11 @@ func sample_telemetry(opts: Dictionary = {}) -> Dictionary:
 		"horizon_triangles": int(scene_counts["horizon_triangles"]),
 		"foliage_triangles": int(scene_counts["foliage_triangles"]),
 		"camera_far_m": float(profile["camera_far_m"]),
+		"scaling_3d_scale": snappedf(vp_scale_3d, 0.001),
+		"scaling_3d_mode": vp_scale_mode,
+		"viewport_msaa_3d": vp_msaa_3d,
+		"viewport_screen_space_aa": vp_ssaa,
+		"directional_shadow_atlas_apply_count": _dir_shadow_atlas_apply_count,
 		"active_chunks": int(scene_counts["active_chunks"]),
 		"hydrated_glbs": int(scene_counts["hydrated_glbs"]),
 		"multimesh_instances": int(scene_counts["multimesh_instances"]),
@@ -1029,6 +1072,32 @@ func push_to_hud(
 
 func get_last_snapshot() -> Dictionary:
 	return _last_snapshot.duplicate(true)
+
+
+## Guarded directional shadow atlas resize so RenderingServer is only invoked when
+## the target atlas size or 16-bit depth format actually changed.
+func apply_directional_shadow_atlas_if_changed(target_size: int, is_16_bits: bool = true) -> bool:
+	var clamped_size: int = clampi(target_size, 512, 8192)
+	if clamped_size == _last_applied_dir_shadow_atlas_size and is_16_bits == _last_applied_dir_shadow_atlas_16bit:
+		return false
+	_last_applied_dir_shadow_atlas_size = clamped_size
+	_last_applied_dir_shadow_atlas_16bit = is_16_bits
+	_dir_shadow_atlas_apply_count += 1
+	if not _is_headless and RenderingServer.get_rendering_device() != null:
+		RenderingServer.directional_shadow_atlas_set_size(clamped_size, is_16_bits)
+		return true
+	return false
+
+
+func get_directional_shadow_atlas_apply_count() -> int:
+	return _dir_shadow_atlas_apply_count
+
+
+func get_viewport_scaling_3d_scale() -> float:
+	var vp: Viewport = get_viewport() if is_inside_tree() else null
+	if vp != null:
+		return vp.scaling_3d_scale
+	return 1.0
 
 
 ## Deterministic SHA-256 helper for simulation-invariance proofs across quality tiers.
@@ -1432,7 +1501,7 @@ func _collect_scene_accounting(profile: Dictionary) -> Dictionary:
 					var dist_mi: float = 0.0 if is_origin_ring else cam_pos.distance_to(pos_m)
 					var is_hz_mi: bool = _is_horizon_mesh_node(mi)
 					var default_vis_limit: float = far_clip_m if is_hz_mi else (monumental_far_m if _is_skyline_or_monumental_node(mi) else lod2_m)
-					var vis_limit: float = mi.visibility_range_end if mi.visibility_range_end > 0.0 else default_vis_limit
+					var vis_limit: float = minf(mi.visibility_range_end, default_vis_limit) if mi.visibility_range_end > 0.0 else default_vis_limit
 					var in_dist_mi: bool = is_origin_ring or (dist_mi <= vis_limit + mi.visibility_range_end_margin)
 					var in_frustum_mi: bool = true
 					if not is_origin_ring and dist_mi > 24.0:

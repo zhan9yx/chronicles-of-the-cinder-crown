@@ -220,6 +220,21 @@ var _arcade_plinth_audit: Dictionary = {}
 var _district_hlod_index: Dictionary = {}
 var _last_district_cull_report: Dictionary = {}
 var _mounted_anchor_ids: Dictionary = {}
+var _last_cull_camera_pos: Vector3 = Vector3(-324.0, 34.0, -468.0)
+var _arcade_cull_records: Array[Dictionary] = []
+var _infrastructure_cull_records: Array[Dictionary] = []
+
+# Cached atmosphere sync state (eliminates 27K-node full scene walks on 0.5s updates)
+var _atmosphere_cache_dirty: bool = true
+var _cached_atmo_world_root_id: int = 0
+var _cached_atmo_root_children: int = -1
+var _cached_atmo_stream_children: int = -1
+var _cached_atmo_mount_cycle: int = -1
+var _cached_atmo_materials: Array[Dictionary] = []
+var _cached_atmo_mat_ids: Dictionary = {}
+var _cached_atmo_world_envs: Array[WorldEnvironment] = []
+var _cached_atmo_providers: Array[Node] = []
+var _cached_atmo_sun_lights: Array[DirectionalLight3D] = []
 
 var _active_composition_digest: String = ""
 var _building_placements_digest: String = ""
@@ -780,6 +795,7 @@ func mount_visual_site(
 	_arcade_upgrade_stats = _upgrade_vaulted_arcades_to_real_stonework()
 	_upgrade_urban_blocks_and_citadel_metadata(locked_mounted)
 	_build_district_hlod_index()
+	_invalidate_atmosphere_cache()
 
 	# 4. Bind revision-locked continuous shoreline water sections if a water domain is supplied
 	_last_shoreline_report.clear()
@@ -843,6 +859,7 @@ func mount_visual_site(
 	_active_site_revision = site_rev
 	_mounted = true
 	_mount_cycle_count += 1
+	_cached_atmo_mount_cycle = _mount_cycle_count
 
 	var integrity: Dictionary = audit_mounted_site_integrity()
 	_active_composition_digest = _compute_active_tier_invariant_digest()
@@ -942,6 +959,9 @@ func _retire_active_visual_site_internal(revision: int, record_revision: bool) -
 
 	_mounted_anchor_ids.clear()
 	_district_hlod_index.clear()
+	_arcade_cull_records.clear()
+	_infrastructure_cull_records.clear()
+	_invalidate_atmosphere_cache()
 	_last_district_cull_report.clear()
 	_citadel_scale_audit.clear()
 	_arcade_plinth_audit.clear()
@@ -1092,7 +1112,9 @@ func mount_city_composition(hydrator: Object, options: Dictionary = {}) -> Dicti
 	var locked_mounted: Array = options.get("locked_landmark_ids_already_mounted", ["L17", "L18", "L20"]) as Array
 	_upgrade_urban_blocks_and_citadel_metadata(locked_mounted)
 	_build_district_hlod_index()
-	_apply_block_visibility_for_tier(_quality_tier)
+	_invalidate_atmosphere_cache()
+	var init_cam_pos: Vector3 = options.get("camera_pos", _last_cull_camera_pos) as Vector3
+	update_district_culling_and_hlod(init_cam_pos, _quality_tier)
 
 	_active_site_revision = eff_rev
 	_active_revisions = eff_revs
@@ -1639,6 +1661,13 @@ func _upgrade_urban_blocks_and_citadel_metadata(locked_mounted_ids: Array) -> vo
 			mmi.set_meta("is_citadel", true)
 			mmi.set_meta("citadel_spire_protected", true)
 			mmi.set_meta("district_id", "Zone F")
+			var is_cit_primary: bool = (p_idx == 0) and (xfs_typed.size() <= 12)
+			mmi.set_meta("is_citadel_primary_silhouette", is_cit_primary)
+			mmi.cast_shadow = (
+				GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				if is_cit_primary
+				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			)
 			mmi.visibility_range_begin = 0.0
 			mmi.visibility_range_end = float(SeedVisualBudget.get_tier_visual_policy(_quality_tier).get("citadel_cull_distance_m", 2800.0))
 			var c_glb: String = _resolve_catalog_glb_path(ceid)
@@ -1811,6 +1840,8 @@ func _resolve_citadel_uniform_segments(
 
 func _build_district_hlod_index() -> void:
 	_district_hlod_index.clear()
+	_arcade_cull_records.clear()
+	_infrastructure_cull_records.clear()
 	if _city_patch == null or not is_instance_valid(_city_patch):
 		return
 
@@ -1846,38 +1877,194 @@ func _build_district_hlod_index() -> void:
 					"aabb": blk_aabb,
 					"skyline_protected": false,
 					"block_nodes": [],
+					"block_entries": [],
 					"multimeshes": [],
 				}
 			var drec: Dictionary = _district_hlod_index[district_id] as Dictionary
 			drec["aabb"] = (drec["aabb"] as AABB).merge(blk_aabb)
 			(drec["block_nodes"] as Array).append(block_node)
+			var blk_mmi_entries: Array[Dictionary] = []
 			for ch: Node in block_node.get_children():
 				if ch is MultiMeshInstance3D:
-					(drec["multimeshes"] as Array).append(ch)
+					var mmi: MultiMeshInstance3D = ch as MultiMeshInstance3D
+					(drec["multimeshes"] as Array).append(mmi)
+					blk_mmi_entries.append(_make_hlod_mmi_record(mmi, false))
+			(drec["block_entries"] as Array).append({
+				"block_id": block_id,
+				"aabb": blk_aabb,
+				"mmi_records": blk_mmi_entries,
+			})
 			block_node.set_meta("district_id", district_id)
 			block_node.set_meta("district_aabb", blk_aabb)
 
 	var citadel_group: Node3D = _city_patch.get_node_or_null("CitadelCrown") as Node3D
 	if citadel_group != null:
+		var cit_aabb := AABB(Vector3(80.0, 112.0, -1240.0), Vector3(540.0, 150.0, 230.0))
 		var cit_mmis: Array = []
+		var cit_records: Array[Dictionary] = []
 		for ch: Node in citadel_group.get_children():
 			if ch is MultiMeshInstance3D:
-				cit_mmis.append(ch)
+				var cmmi: MultiMeshInstance3D = ch as MultiMeshInstance3D
+				cit_mmis.append(cmmi)
+				cit_records.append(_make_hlod_mmi_record(cmmi, true))
 		_district_hlod_index["Zone F"] = {
 			"district_id": "Zone F",
-			"aabb": AABB(Vector3(80.0, 112.0, -1240.0), Vector3(540.0, 150.0, 230.0)),
+			"aabb": cit_aabb,
 			"skyline_protected": true,
 			"block_nodes": [citadel_group],
+			"block_entries": [{
+				"block_id": "citadel_crown",
+				"aabb": cit_aabb,
+				"mmi_records": cit_records,
+			}],
 			"multimeshes": cit_mmis,
 		}
 
+	# Index VaultedArcades runs for distance-based trim culling & shadow culling
+	var arcades_group: Node3D = _city_patch.get_node_or_null("VaultedArcades") as Node3D
+	if arcades_group != null:
+		for run_node: Node in arcades_group.get_children():
+			if not (run_node is Node3D):
+				continue
+			var run_aabb: AABB = AABB()
+			var has_aabb: bool = false
+			var meshes: Array[Dictionary] = []
+			var r_stack: Array[Node] = [run_node]
+			while not r_stack.is_empty():
+				var cur: Node = r_stack.pop_back()
+				if cur is MeshInstance3D:
+					var mi: MeshInstance3D = cur as MeshInstance3D
+					if mi.mesh != null and mi.mesh.get_surface_count() > 0:
+						var mb: AABB = mi.transform * mi.mesh.get_aabb()
+						if mi.get_parent() is Node3D and mi.get_parent() != arcades_group:
+							mb = (run_node as Node3D).transform * mb
+						if not has_aabb:
+							run_aabb = mb
+							has_aabb = true
+						else:
+							run_aabb = run_aabb.merge(mb)
+						var role: String = str(mi.get_meta("arcade_mesh_role", ""))
+						if role.is_empty():
+							var nm: String = str(mi.name)
+							if nm.contains("Voussoir") or nm.contains("Trim"):
+								role = "trim"
+							elif nm.contains("Vault") or nm.contains("Soffit"):
+								role = "vault"
+							elif nm.contains("Drain") or nm.contains("Hardware"):
+								role = "hardware"
+							else:
+								role = "macro"
+						meshes.append({
+							"mi": mi,
+							"role": role,
+							"tris": _estimate_mesh_tris_fast(mi.mesh),
+						})
+				for rch: Node in cur.get_children():
+					r_stack.append(rch)
+			if not meshes.is_empty():
+				_arcade_cull_records.append({
+					"node": run_node,
+					"aabb": run_aabb if has_aabb else AABB(Vector3.ZERO, Vector3.ONE),
+					"meshes": meshes,
+				})
 
-## Evaluates visual-only district-level distance culling and HLOD band selection for `camera_pos`.
+	# Index Plinths, ClimbingStreets, VaultedBridges, and WaterfrontConnectors for finite vis-range + shadow culling
+	var infra_groups: Array[Array] = [
+		["Plinths", "plinth"],
+		["ClimbingStreets", "street"],
+		["VaultedBridges", "bridge"],
+		["WaterfrontConnectors", "waterfront"],
+	]
+	for ig: Array in infra_groups:
+		var grp: Node3D = _city_patch.get_node_or_null(str(ig[0])) as Node3D
+		if grp == null:
+			continue
+		var kind_s: String = str(ig[1])
+		_collect_infrastructure_cull_records(grp, Transform3D.IDENTITY, kind_s)
+
+
+func _make_hlod_mmi_record(mmi: MultiMeshInstance3D, is_citadel: bool) -> Dictionary:
+	var lod0: Mesh = mmi.get_meta("hlod_mesh_lod0", null) as Mesh
+	if lod0 == null and mmi.multimesh != null:
+		lod0 = mmi.multimesh.mesh
+	var lod1: Mesh = mmi.get_meta("hlod_mesh_lod1", lod0) as Mesh
+	var lod2: Mesh = mmi.get_meta("hlod_mesh_lod2", lod1) as Mesh
+	var lod3: Mesh = mmi.get_meta("hlod_mesh_lod3", lod2) as Mesh
+	if lod1 == null:
+		lod1 = lod0
+	if lod2 == null:
+		lod2 = lod1
+	if lod3 == null:
+		lod3 = lod2
+	var tris0: int = int(mmi.get_meta("hlod_tris_lod0", _estimate_mesh_tris_fast(lod0)))
+	var tris1: int = int(mmi.get_meta("hlod_tris_lod1", _estimate_mesh_tris_fast(lod1)))
+	var tris2: int = int(mmi.get_meta("hlod_tris_lod2", _estimate_mesh_tris_fast(lod2)))
+	var tris3: int = int(mmi.get_meta("hlod_tris_lod3", _estimate_mesh_tris_fast(lod3)))
+	var p_idx: int = int(mmi.get_meta("hlod_part_index", _parse_part_suffix_index(str(mmi.name))))
+	var inst_cnt: int = mmi.multimesh.instance_count if mmi.multimesh != null else int(mmi.get_meta("instance_count", 0))
+	var is_minor: bool = bool(mmi.get_meta("hlod_is_minor_subpart", p_idx > 0))
+	var is_cit_primary: bool = bool(mmi.get_meta("is_citadel_primary_silhouette", (p_idx == 0 and inst_cnt <= 12))) if is_citadel else false
+	return {
+		"mmi": mmi,
+		"lod0": lod0,
+		"lod1": lod1,
+		"lod2": lod2,
+		"lod3": lod3,
+		"tris0": tris0,
+		"tris1": tris1,
+		"tris2": tris2,
+		"tris3": tris3,
+		"part_idx": p_idx,
+		"inst_count": inst_cnt,
+		"is_minor_subpart": is_minor,
+		"is_citadel_primary": is_cit_primary,
+	}
+
+
+func _collect_infrastructure_cull_records(node: Node, acc_xf: Transform3D, kind_s: String) -> void:
+	var cur_xf: Transform3D = acc_xf
+	if node is Node3D:
+		var n3: Node3D = node as Node3D
+		if not n3.visible:
+			return
+		cur_xf = acc_xf * n3.transform
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null and mi.mesh.get_surface_count() > 0:
+			var world_aabb: AABB = cur_xf * mi.mesh.get_aabb()
+			_infrastructure_cull_records.append({
+				"mi": mi,
+				"kind": kind_s,
+				"aabb": world_aabb,
+				"tris": _estimate_mesh_tris_fast(mi.mesh),
+			})
+	for ch: Node in node.get_children():
+		_collect_infrastructure_cull_records(ch, cur_xf, kind_s)
+
+
+static func _estimate_mesh_tris_fast(mesh: Mesh) -> int:
+	if mesh == null:
+		return 0
+	var total: int = 0
+	for s: int in range(mesh.get_surface_count()):
+		if mesh.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
+			continue
+		var il: int = mesh.surface_get_array_index_len(s)
+		if il >= 3:
+			total += il / 3
+		else:
+			total += mesh.surface_get_array_len(s) / 3
+	return total
+
+
+## Evaluates REAL visual-only district-level distance culling, real MultiMesh LOD0/LOD1/LOD2
+## mesh swapping, detail/trim distance culling, and distance-tiered shadow culling for `camera_pos`.
 ## Never modifies colliders, building positions, foundations, or composition invariants.
 func update_district_culling_and_hlod(
 	camera_pos: Vector3,
 	quality_tier: String = ""
 ) -> Dictionary:
+	_last_cull_camera_pos = camera_pos
 	var eff_tier: String = SeedVisualBudget.normalize_quality_tier(quality_tier if not quality_tier.is_empty() else _quality_tier)
 	var policy: Dictionary = SeedVisualBudget.get_tier_visual_policy(eff_tier)
 	var cull_dist_m: float = float(policy.get("district_cull_distance_m", 1800.0))
@@ -1886,11 +2073,25 @@ func update_district_culling_and_hlod(
 	var d0: float = float(hlod_d[0]) if hlod_d.size() >= 1 else 72.0
 	var d1: float = float(hlod_d[1]) if hlod_d.size() >= 2 else 220.0
 	var d2: float = float(hlod_d[2]) if hlod_d.size() >= 3 else 650.0
+	var district_shadow_m: float = float(policy.get("district_shadow_distance_m", 140.0))
+	var citadel_shadow_m: float = float(policy.get("citadel_shadow_distance_m", 260.0))
+	var detail_trim_cull_m: float = float(policy.get("detail_trim_cull_distance_m", 220.0))
+	var arcade_trim_vis_m: float = float(policy.get("arcade_trim_vis_end_m", 200.0))
+	var arcade_macro_vis_m: float = float(policy.get("arcade_macro_vis_end_m", 900.0))
+	var plinth_vis_m: float = float(policy.get("plinth_vis_end_m", 380.0))
+	var plinth_shadow_m: float = float(policy.get("plinth_shadow_distance_m", 130.0))
+	var cit_far_lod_tier: int = int(policy.get("citadel_far_lod_tier", 2))
 
 	var districts_out: Dictionary = {}
 	var visible_districts: int = 0
 	var culled_districts: int = 0
 	var hlod_counts: Dictionary = {"LOD0": 0, "LOD1": 0, "LOD2": 0, "CULLED": 0}
+	var total_vis_tris: int = 0
+	var total_sh_tris: int = 0
+	var total_vis_dc: int = 0
+	var total_sh_dc: int = 0
+	var swapped_batches: int = 0
+	var shadow_culled_batches: int = 0
 
 	var dkeys: Array = _district_hlod_index.keys()
 	dkeys.sort()
@@ -1918,15 +2119,98 @@ func update_district_culling_and_hlod(
 				hlod_band = "LOD2"
 		hlod_counts[hlod_band] = int(hlod_counts[hlod_band]) + 1
 
-		var mmis: Array = drec.get("multimeshes", []) as Array
-		for m_v: Variant in mmis:
-			if m_v is MultiMeshInstance3D and is_instance_valid(m_v):
-				var mmi: MultiMeshInstance3D = m_v as MultiMeshInstance3D
-				mmi.visible = is_vis
+		var dist_mmis_count: int = 0
+		var block_entries: Array = drec.get("block_entries", []) as Array
+		for be_v: Variant in block_entries:
+			var be: Dictionary = be_v as Dictionary
+			var blk_aabb: AABB = be["aabb"] as AABB
+			var blk_dist_m: float = _distance_point_to_aabb(camera_pos, blk_aabb)
+			var blk_vis: bool = is_vis and (sky_prot or blk_dist_m <= eff_cull)
+
+			var target_lod: int = 2
+			var blk_band: String = "CULLED"
+			var lod3_dist_m: float = maxf(d1 * 1.65, 360.0) if eff_tier == "High" else (d1 * 1.55)
+			if blk_vis:
+				if blk_dist_m <= d0:
+					target_lod = 0
+					blk_band = "LOD0"
+				elif blk_dist_m <= d1:
+					target_lod = 1
+					blk_band = "LOD1"
+				elif sky_prot:
+					if cit_far_lod_tier == 1:
+						target_lod = 1
+						blk_band = "LOD1"
+					elif blk_dist_m > maxf(lod3_dist_m, 450.0):
+						target_lod = 3
+						blk_band = "LOD2"
+					else:
+						target_lod = 2
+						blk_band = "LOD2"
+				elif blk_dist_m > lod3_dist_m:
+					target_lod = 3
+					blk_band = "LOD2"
+				else:
+					target_lod = 2
+					blk_band = "LOD2"
+
+			var mmi_records: Array = be.get("mmi_records", []) as Array
+			for mr_v: Variant in mmi_records:
+				var mr: Dictionary = mr_v as Dictionary
+				var mmi: MultiMeshInstance3D = mr.get("mmi", null) as MultiMeshInstance3D
+				if mmi == null or not is_instance_valid(mmi) or mmi.multimesh == null:
+					continue
+				dist_mmis_count += 1
+				var is_minor: bool = bool(mr.get("is_minor_subpart", false))
+				var mmi_vis: bool = blk_vis
+				if mmi_vis and is_minor and (not sky_prot):
+					if blk_dist_m > detail_trim_cull_m:
+						mmi_vis = false
+
+				var target_mesh: Mesh = mr["lod0"] as Mesh
+				var active_tris: int = int(mr["tris0"])
+				if target_lod == 1:
+					target_mesh = mr["lod1"] as Mesh
+					active_tris = int(mr["tris1"])
+				elif target_lod == 2:
+					target_mesh = mr["lod2"] as Mesh
+					active_tris = int(mr["tris2"])
+				elif target_lod >= 3:
+					target_mesh = mr["lod3"] as Mesh
+					active_tris = int(mr["tris3"])
+
+				if target_mesh != null and mmi.multimesh.mesh != target_mesh:
+					mmi.multimesh.mesh = target_mesh
+					swapped_batches += 1
+
+				var want_shadow: bool = false
+				if mmi_vis:
+					if sky_prot:
+						want_shadow = (blk_dist_m <= citadel_shadow_m) and bool(mr.get("is_citadel_primary", false))
+					else:
+						want_shadow = (blk_dist_m <= district_shadow_m) and (not is_minor)
+
+				mmi.visible = mmi_vis
 				mmi.visibility_range_begin = 0.0
-				mmi.visibility_range_end = eff_cull
-				mmi.set_meta("active_hlod_band", hlod_band)
-				mmi.set_meta("district_distance_m", snappedf(dist_m, 0.01))
+				mmi.visibility_range_end = detail_trim_cull_m if (is_minor and not sky_prot) else eff_cull
+				mmi.cast_shadow = (
+					GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+					if want_shadow
+					else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				)
+				mmi.set_meta("active_hlod_band", blk_band if mmi_vis else "CULLED")
+				mmi.set_meta("district_distance_m", snappedf(blk_dist_m, 0.01))
+
+				if not want_shadow:
+					shadow_culled_batches += 1
+				if mmi_vis:
+					var inst_cnt: int = mmi.multimesh.instance_count
+					var batch_tris: int = active_tris * inst_cnt
+					total_vis_tris += batch_tris
+					total_vis_dc += 1
+					if want_shadow:
+						total_sh_tris += batch_tris
+						total_sh_dc += 1
 
 		districts_out[dk] = {
 			"district_id": dk,
@@ -1935,19 +2219,114 @@ func update_district_culling_and_hlod(
 			"skyline_protected": sky_prot,
 			"hlod_band": hlod_band,
 			"visible": is_vis,
-			"multimesh_count": mmis.size(),
+			"multimesh_count": dist_mmis_count,
 		}
+
+	# Apply real distance + role culling & shadow culling to VaultedArcades runs
+	for arc_rec: Dictionary in _arcade_cull_records:
+		var arc_aabb: AABB = arc_rec["aabb"] as AABB
+		var arc_dist_m: float = _distance_point_to_aabb(camera_pos, arc_aabb)
+		var meshes: Array = arc_rec.get("meshes", []) as Array
+		for m_v: Variant in meshes:
+			var md: Dictionary = m_v as Dictionary
+			var mi: MeshInstance3D = md.get("mi", null) as MeshInstance3D
+			if mi == null or not is_instance_valid(mi):
+				continue
+			var role: String = str(md.get("role", "macro"))
+			var m_tris: int = int(md.get("tris", 0))
+			var vis_end: float = arcade_macro_vis_m
+			var want_shadow: bool = false
+			if role == "trim":
+				vis_end = arcade_trim_vis_m
+				want_shadow = false
+			elif role == "vault":
+				vis_end = minf(arcade_trim_vis_m * 1.3, 300.0)
+				want_shadow = false
+			elif role == "hardware":
+				vis_end = minf(arcade_trim_vis_m * 0.75, 160.0)
+				want_shadow = false
+			else:
+				vis_end = arcade_macro_vis_m
+				want_shadow = (arc_dist_m <= district_shadow_m)
+
+			var m_vis: bool = arc_dist_m <= vis_end
+			mi.visible = m_vis
+			mi.visibility_range_begin = 0.0
+			mi.visibility_range_end = vis_end
+			mi.cast_shadow = (
+				GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				if (m_vis and want_shadow)
+				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			)
+			if m_vis:
+				total_vis_tris += m_tris
+				total_vis_dc += 1
+				if want_shadow:
+					total_sh_tris += m_tris
+					total_sh_dc += 1
+
+	# Apply real finite visibility range + shadow culling to Plinths, ClimbingStreets, Bridges, Waterfront
+	for inf_rec: Dictionary in _infrastructure_cull_records:
+		var mi: MeshInstance3D = inf_rec.get("mi", null) as MeshInstance3D
+		if mi == null or not is_instance_valid(mi):
+			continue
+		var kind_s: String = str(inf_rec.get("kind", "plinth"))
+		var inf_dist_m: float = _distance_point_to_aabb(camera_pos, inf_rec["aabb"] as AABB)
+		var m_tris: int = int(inf_rec.get("tris", 0))
+		var vis_end: float = cull_dist_m
+		var sh_dist: float = district_shadow_m
+		if kind_s == "plinth":
+			vis_end = plinth_vis_m
+			sh_dist = plinth_shadow_m
+		elif kind_s == "street":
+			vis_end = cull_dist_m
+			sh_dist = minf(plinth_shadow_m, 95.0)
+		elif kind_s == "waterfront":
+			vis_end = minf(cull_dist_m, 750.0)
+			sh_dist = district_shadow_m
+
+		var m_vis: bool = inf_dist_m <= vis_end
+		var want_shadow: bool = m_vis and (inf_dist_m <= sh_dist)
+		mi.visible = m_vis
+		mi.visibility_range_begin = 0.0
+		mi.visibility_range_end = vis_end
+		mi.cast_shadow = (
+			GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			if want_shadow
+			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		)
+		if m_vis:
+			total_vis_tris += m_tris
+			total_vis_dc += 1
+			if want_shadow:
+				total_sh_tris += m_tris
+				total_sh_dc += 1
+
+	_visual_budget.record_geometry_metrics(
+		total_vis_tris,
+		total_sh_tris,
+		total_vis_dc,
+		total_sh_dc
+	)
 
 	var report: Dictionary = {
 		"ok": true,
 		"quality_tier": eff_tier,
 		"district_cull_distance_m": cull_dist_m,
 		"citadel_cull_distance_m": cit_cull_m,
+		"district_shadow_distance_m": district_shadow_m,
+		"citadel_shadow_distance_m": citadel_shadow_m,
 		"hlod_thresholds_m": [d0, d1, d2],
 		"district_count": dkeys.size(),
 		"visible_district_count": visible_districts,
 		"culled_district_count": culled_districts,
 		"hlod_counts": hlod_counts,
+		"swapped_hlod_batches": swapped_batches,
+		"shadow_culled_batches": shadow_culled_batches,
+		"visible_triangles": total_vis_tris,
+		"shadow_triangles": total_sh_tris,
+		"visible_draw_calls": total_vis_dc,
+		"shadow_draw_calls": total_sh_dc,
 		"districts": districts_out,
 	}
 	_last_district_cull_report = report
@@ -2206,32 +2585,14 @@ func configure_lighting_and_atmosphere(
 		frame = SeedLightingFrame.resolve_lighting_frame(tod_hours, intent, _quality_tier, {"unified_aerial_active": true})
 	_active_lighting_frame = frame.duplicate(true)
 
-	var sync_res: Dictionary = {}
 	if world_root != null and is_instance_valid(world_root):
-		sync_res = _aerial_compositor.sync_scene_atmosphere(
+		_last_aerial_sync_report = _sync_cached_scene_atmosphere(
 			world_root,
-			frame,
+			sun_light,
 			world_env,
-			{"single_pass_compositor_active": true, "attach_to_compositor": true}
-		)
-		SeedReliefSkyline.sync_aerial_uniforms_from_frame(
-			world_root,
 			frame,
-			_aerial_compositor,
-			{"single_pass_compositor_active": true}
+			options
 		)
-		var sun_dir: Vector3 = ((frame.get("sun", {}) as Dictionary).get("direction", Vector3(0.4, 0.35, 0.8)) as Vector3).normalized()
-		var audit: Dictionary = SeedReliefSkyline.audit_scene_atmosphere_sync(world_root, sun_dir, true)
-		_last_aerial_sync_report = {
-			"ok": bool(sync_res.get("ok", false)) and bool(audit.get("ok", false)),
-			"single_pass_compositor_active": true,
-			"active_fog_passes": int(audit.get("active_fog_passes", 1)),
-			"double_fog_count": int(audit.get("double_fog_count", 0)),
-			"double_fog_eliminated": int(audit.get("double_fog_count", 0)) == 0 and int(audit.get("active_fog_passes", 1)) == 1,
-			"sun_divergence_deg": float(audit.get("max_sun_divergence_deg", 0.0)),
-			"preset_id": str(frame.get("preset_id", SeedLightingFrame.DEFAULT_PRESET_ID)),
-			"quality_tier": _quality_tier,
-		}
 
 	if _water_domain_renderer != null and _water_bound:
 		_water_domain_renderer.sync_lighting_frame(frame)
@@ -2242,6 +2603,398 @@ func configure_lighting_and_atmosphere(
 		"lighting_apply": apply_res,
 		"aerial_sync": _last_aerial_sync_report.duplicate(true),
 		"frame": _active_lighting_frame.duplicate(true),
+	}
+
+
+func _invalidate_atmosphere_cache() -> void:
+	_atmosphere_cache_dirty = true
+	_cached_atmo_world_root_id = 0
+	_cached_atmo_root_children = -1
+	_cached_atmo_stream_children = -1
+	_cached_atmo_mount_cycle = -1
+	_cached_atmo_materials.clear()
+	_cached_atmo_mat_ids.clear()
+	_cached_atmo_world_envs.clear()
+	_cached_atmo_providers.clear()
+	_cached_atmo_sun_lights.clear()
+
+
+func _ensure_compositor_attached(world_env: WorldEnvironment, active: bool) -> void:
+	if world_env == null or not is_instance_valid(world_env) or _aerial_compositor == null:
+		return
+	if world_env.compositor == null:
+		world_env.compositor = Compositor.new()
+	var effects: Array[CompositorEffect] = world_env.compositor.compositor_effects
+	var found: bool = false
+	for eff: CompositorEffect in effects:
+		if eff == _aerial_compositor:
+			found = true
+			break
+	if not found:
+		effects.append(_aerial_compositor)
+		world_env.compositor.compositor_effects = effects
+	_aerial_compositor.enabled = active
+
+
+func _register_atmosphere_shader_material(
+	smat: ShaderMaterial,
+	shader_uniform_cache: Dictionary
+) -> void:
+	if smat == null or smat.shader == null:
+		return
+	var mid: int = smat.get_instance_id()
+	if _cached_atmo_mat_ids.has(mid):
+		return
+	var sid: int = smat.shader.get_instance_id()
+	var u_names: Dictionary = {}
+	if shader_uniform_cache.has(sid):
+		u_names = shader_uniform_cache[sid] as Dictionary
+	else:
+		for u_v: Variant in smat.shader.get_shader_uniform_list():
+			if u_v is Dictionary:
+				u_names[str((u_v as Dictionary).get("name", ""))] = true
+		shader_uniform_cache[sid] = u_names
+
+	var spath: String = smat.shader.resource_path.to_lower()
+	var has_all_7: bool = true
+	for req: String in SeedAerialCompositor.REQUIRED_AERIAL_UNIFORMS:
+		if not u_names.has(req):
+			has_all_7 = false
+			break
+	var is_haze: bool = spath.ends_with("distance_haze.gdshader") or (u_names.has("max_haze_opacity") and u_names.has("density_base"))
+	var is_clouds: bool = spath.ends_with("seed_clouds.gdshader") or (u_names.has("cloud_steps") and u_names.has("cloud_cover"))
+	var is_mist: bool = spath.ends_with("seed_mist.gdshader") or (u_names.has("mist_density") and u_names.has("mist_steps"))
+	if not (has_all_7 or is_haze or is_clouds or is_mist):
+		return
+
+	_cached_atmo_mat_ids[mid] = true
+	_cached_atmo_materials.append({
+		"mat": smat,
+		"u_names": u_names,
+		"has_all_7": has_all_7,
+		"is_haze": is_haze,
+		"is_clouds": is_clouds,
+		"is_mist": is_mist,
+	})
+
+
+func _rebuild_atmosphere_cache(world_root: Node) -> void:
+	_cached_atmo_materials.clear()
+	_cached_atmo_mat_ids.clear()
+	_cached_atmo_world_envs.clear()
+	_cached_atmo_providers.clear()
+	_cached_atmo_sun_lights.clear()
+
+	if world_root == null or not is_instance_valid(world_root):
+		_atmosphere_cache_dirty = true
+		return
+
+	var shader_uniform_cache: Dictionary = {}
+	var seen_shader_mats: Dictionary = {}
+	var stack: Array[Node] = [world_root]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is WorldEnvironment:
+			_cached_atmo_world_envs.append(cur as WorldEnvironment)
+		elif cur is DirectionalLight3D:
+			_cached_atmo_sun_lights.append(cur as DirectionalLight3D)
+
+		var has_provider: bool = false
+		for mname: String in [
+			"get_aerial_material",
+			"get_terrain_material",
+			"get_water_material",
+			"get_forest_belt_material",
+			"get_mist_material",
+		]:
+			if cur.has_method(mname):
+				has_provider = true
+				var mv: Variant = cur.call(mname)
+				if mv is ShaderMaterial:
+					var sm: ShaderMaterial = mv as ShaderMaterial
+					var sm_id: int = sm.get_instance_id()
+					if not seen_shader_mats.has(sm_id):
+						seen_shader_mats[sm_id] = true
+						_register_atmosphere_shader_material(sm, shader_uniform_cache)
+		if has_provider:
+			_cached_atmo_providers.append(cur)
+
+		if cur is FogVolume:
+			var fvm: Material = (cur as FogVolume).material
+			if fvm is ShaderMaterial:
+				var fmid: int = fvm.get_instance_id()
+				if not seen_shader_mats.has(fmid):
+					seen_shader_mats[fmid] = true
+					_register_atmosphere_shader_material(fvm as ShaderMaterial, shader_uniform_cache)
+		elif cur is MeshInstance3D:
+			var mi: MeshInstance3D = cur as MeshInstance3D
+			if mi.material_override is ShaderMaterial:
+				var omid: int = mi.material_override.get_instance_id()
+				if not seen_shader_mats.has(omid):
+					seen_shader_mats[omid] = true
+					_register_atmosphere_shader_material(mi.material_override as ShaderMaterial, shader_uniform_cache)
+			if mi.mesh != null:
+				for s: int in range(mi.mesh.get_surface_count()):
+					var sm2: Material = mi.get_surface_override_material(s)
+					if sm2 == null:
+						sm2 = mi.mesh.surface_get_material(s)
+					if sm2 is ShaderMaterial:
+						var s2id: int = sm2.get_instance_id()
+						if not seen_shader_mats.has(s2id):
+							seen_shader_mats[s2id] = true
+							_register_atmosphere_shader_material(sm2 as ShaderMaterial, shader_uniform_cache)
+		elif cur is MultiMeshInstance3D:
+			var mmi: MultiMeshInstance3D = cur as MultiMeshInstance3D
+			if mmi.material_override is ShaderMaterial:
+				var moid: int = mmi.material_override.get_instance_id()
+				if not seen_shader_mats.has(moid):
+					seen_shader_mats[moid] = true
+					_register_atmosphere_shader_material(mmi.material_override as ShaderMaterial, shader_uniform_cache)
+			if mmi.multimesh != null and mmi.multimesh.mesh != null:
+				for ms: int in range(mmi.multimesh.mesh.get_surface_count()):
+					var msm: Material = mmi.multimesh.mesh.surface_get_material(ms)
+					if msm is ShaderMaterial:
+						var msid: int = msm.get_instance_id()
+						if not seen_shader_mats.has(msid):
+							seen_shader_mats[msid] = true
+							_register_atmosphere_shader_material(msm as ShaderMaterial, shader_uniform_cache)
+
+		# Skip walking inside pure static voxel/prop subtrees whose materials never use aerial/haze/cloud shaders
+		var cname: String = str(cur.name)
+		if cname in [
+			"UrbanBlocks",
+			"CitadelCrown",
+			"VaultedArcades",
+			"Plinths",
+			"ClimbingStreets",
+			"VaultedBridges",
+			"SnapshotGlbAnchors",
+			"HeroLandmarks",
+			"MegacityKitModules",
+			"DistrictBuildingsV1",
+			"FluidAndAtomicProps",
+			"BorderCorridorProps",
+			"CapitalCityDresser",
+			"HydromillVerticalSlice",
+			"PilotV5Plinths",
+			"SeedNpcEcologyRuntime",
+			"SeedMicroLandscapeRuntime",
+		]:
+			continue
+
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+
+	_cached_atmo_world_root_id = world_root.get_instance_id()
+	_cached_atmo_root_children = world_root.get_child_count()
+	var ws_node: Node = world_root.get_node_or_null("WorldStreamRoot")
+	_cached_atmo_stream_children = ws_node.get_child_count() if ws_node != null else -1
+	_cached_atmo_mount_cycle = _mount_cycle_count
+	_atmosphere_cache_dirty = false
+
+
+func _sync_cached_scene_atmosphere(
+	world_root: Node,
+	sun_light: DirectionalLight3D,
+	world_env: WorldEnvironment,
+	frame: Dictionary,
+	options: Dictionary
+) -> Dictionary:
+	var ws_node: Node = world_root.get_node_or_null("WorldStreamRoot")
+	var cur_stream_children: int = ws_node.get_child_count() if ws_node != null else -1
+	var needs_rebuild: bool = (
+		_atmosphere_cache_dirty
+		or bool(options.get("force_rescan", false))
+		or world_root.get_instance_id() != _cached_atmo_world_root_id
+		or world_root.get_child_count() != _cached_atmo_root_children
+		or cur_stream_children != _cached_atmo_stream_children
+		or _mount_cycle_count != _cached_atmo_mount_cycle
+	)
+	if needs_rebuild:
+		_rebuild_atmosphere_cache(world_root)
+	else:
+		# O(1) poll of cached provider nodes (e.g. SeedTerrainStreamer / Horizon) in case a shader material was created lazily
+		var lazy_u_cache: Dictionary = {}
+		for prov: Node in _cached_atmo_providers:
+			if prov == null or not is_instance_valid(prov):
+				continue
+			for mname: String in [
+				"get_aerial_material",
+				"get_terrain_material",
+				"get_water_material",
+				"get_forest_belt_material",
+				"get_mist_material",
+			]:
+				if prov.has_method(mname):
+					var mv: Variant = prov.call(mname)
+					if mv is ShaderMaterial:
+						var sm: ShaderMaterial = mv as ShaderMaterial
+						if not _cached_atmo_mat_ids.has(sm.get_instance_id()):
+							_register_atmosphere_shader_material(sm, lazy_u_cache)
+
+	var params: Dictionary = _aerial_compositor.configure_from_lighting_frame(
+		frame,
+		{"single_pass_compositor_active": true, "attach_to_compositor": true, "quality_tier": _quality_tier}
+	)
+	var active: bool = bool(params.get("single_pass_compositor_active", true))
+
+	if world_env != null and is_instance_valid(world_env):
+		if world_env.environment != null:
+			world_env.environment.fog_enabled = false
+			if world_env.environment.volumetric_fog_enabled:
+				world_env.environment.volumetric_fog_sky_affect = 0.0
+		_ensure_compositor_attached(world_env, active)
+
+	var active_legacy_env_fog: int = 0
+	for we: WorldEnvironment in _cached_atmo_world_envs:
+		if we == null or not is_instance_valid(we):
+			continue
+		if we.environment != null:
+			we.environment.fog_enabled = false
+			if we.environment.volumetric_fog_enabled:
+				we.environment.volumetric_fog_sky_affect = 0.0
+			if we.environment.fog_enabled:
+				active_legacy_env_fog += 1
+
+	var sun_dir: Vector3 = ((frame.get("sun", {}) as Dictionary).get("direction", Vector3(0.4, 0.35, 0.8)) as Vector3).normalized()
+	var sun_col_srgb: Color = params.get("sun_color_srgb", Color(1.0, 0.851, 0.651, 1.0)) as Color
+	var sky_zenith_srgb: Color = params.get("sky_zenith_srgb", Color(0.13, 0.30, 0.62, 1.0)) as Color
+	var sky_horizon_srgb: Color = params.get("sky_horizon_srgb", Color(0.95, 0.69, 0.45, 1.0)) as Color
+	var air_srgb: Color = params.get("air_color_srgb", Color(0.60, 0.74, 0.90, 1.0)) as Color
+	var inscatter_srgb: Color = params.get("sun_inscatter_srgb", Color(0.98, 0.86, 0.68, 1.0)) as Color
+	var air_v3: Vector3 = Vector3(air_srgb.r, air_srgb.g, air_srgb.b)
+	var inscat_v3: Vector3 = Vector3(inscatter_srgb.r, inscatter_srgb.g, inscatter_srgb.b)
+	var night_v3: Vector3 = Vector3(0.045, 0.068, 0.125)
+	var beta0: float = float(params.get("fog_density", 0.00034))
+	var scale_h: float = float(params.get("scale_height_m", 320.0))
+	var near_start_m: float = float(params.get("aerial_near_start_m", 180.0))
+	var daylight: float = float(params.get("daylight_factor", 0.78))
+	var mie_g_val: float = float(params.get("mie_g", 0.74))
+	var exposure_val: float = float(params.get("exposure", 1.05))
+	var q_tier_idx: int = int(params.get("quality_tier_idx", 2))
+
+	var active_material_aerial: int = 0
+	var active_distance_haze: int = 0
+	var max_sun_div_deg: float = SeedAerialCompositor.angle_deg_between(sun_dir, _aerial_compositor.get_sun_direction())
+
+	if sun_light != null and is_instance_valid(sun_light):
+		max_sun_div_deg = maxf(max_sun_div_deg, SeedAerialCompositor.angle_deg_between(sun_dir, sun_light.global_transform.basis.z.normalized()))
+	for dl: DirectionalLight3D in _cached_atmo_sun_lights:
+		if dl != null and is_instance_valid(dl) and dl != sun_light:
+			max_sun_div_deg = maxf(max_sun_div_deg, SeedAerialCompositor.angle_deg_between(sun_dir, dl.global_transform.basis.z.normalized()))
+
+	for rec: Dictionary in _cached_atmo_materials:
+		var smat: ShaderMaterial = rec.get("mat", null) as ShaderMaterial
+		if smat == null or smat.shader == null:
+			continue
+		var u_names: Dictionary = rec["u_names"] as Dictionary
+		if bool(rec["has_all_7"]):
+			var enable_per_mat: bool = not active
+			smat.set_shader_parameter("aerial_fog_enabled", enable_per_mat)
+			smat.set_shader_parameter("aerial_beta0", beta0)
+			smat.set_shader_parameter("aerial_scale_height_m", scale_h)
+			smat.set_shader_parameter("aerial_near_start_m", near_start_m)
+			smat.set_shader_parameter("aerial_sun_dir", sun_dir)
+			smat.set_shader_parameter("aerial_air_color", air_v3)
+			smat.set_shader_parameter("aerial_sun_inscatter_color", inscat_v3)
+			if u_names.has("daylight_factor"):
+				smat.set_shader_parameter("daylight_factor", daylight)
+			if u_names.has("night_sky_color"):
+				smat.set_shader_parameter("night_sky_color", night_v3)
+			if u_names.has("sun_direction"):
+				smat.set_shader_parameter("sun_direction", sun_dir)
+			if enable_per_mat:
+				active_material_aerial = 1
+		if bool(rec["is_haze"]):
+			smat.set_shader_parameter("sun_direction", sun_dir)
+			if u_names.has("single_pass_compositor_active"):
+				smat.set_shader_parameter("single_pass_compositor_active", active)
+			if u_names.has("mie_g"):
+				smat.set_shader_parameter("mie_g", mie_g_val)
+			if u_names.has("density_base"):
+				smat.set_shader_parameter("density_base", beta0)
+			if u_names.has("scale_height_m"):
+				smat.set_shader_parameter("scale_height_m", scale_h)
+			if u_names.has("valley_density_base"):
+				smat.set_shader_parameter("valley_density_base", float(params.get("valley_fog_density", 0.00018)))
+			if u_names.has("valley_scale_height_m"):
+				smat.set_shader_parameter("valley_scale_height_m", float(params.get("valley_scale_height_m", 90.0)))
+			if u_names.has("rayleigh_color"):
+				smat.set_shader_parameter("rayleigh_color", sky_zenith_srgb.lerp(sky_horizon_srgb, 0.45))
+			if u_names.has("mie_color"):
+				smat.set_shader_parameter("mie_color", sun_col_srgb)
+			if u_names.has("horizon_tint"):
+				smat.set_shader_parameter("horizon_tint", sky_horizon_srgb)
+			if u_names.has("sky_zenith_color"):
+				smat.set_shader_parameter("sky_zenith_color", sky_zenith_srgb)
+			if u_names.has("sun_color_linear"):
+				smat.set_shader_parameter("sun_color_linear", sun_col_srgb)
+			if u_names.has("exposure_scale"):
+				smat.set_shader_parameter("exposure_scale", exposure_val)
+			if u_names.has("quality_tier"):
+				smat.set_shader_parameter("quality_tier", q_tier_idx)
+			if u_names.has("use_unified_transmittance"):
+				smat.set_shader_parameter("use_unified_transmittance", true)
+			if not active:
+				active_distance_haze += 1
+		if bool(rec["is_clouds"]):
+			smat.set_shader_parameter("sun_direction", sun_dir)
+			if u_names.has("sun_color"):
+				smat.set_shader_parameter("sun_color", sun_col_srgb)
+			if u_names.has("scattering_anisotropy"):
+				smat.set_shader_parameter("scattering_anisotropy", mie_g_val)
+			if u_names.has("single_pass_compositor_active"):
+				smat.set_shader_parameter("single_pass_compositor_active", active)
+			if u_names.has("sky_zenith_color"):
+				smat.set_shader_parameter("sky_zenith_color", sky_zenith_srgb)
+			if u_names.has("sky_horizon_color"):
+				smat.set_shader_parameter("sky_horizon_color", sky_horizon_srgb)
+			if u_names.has("sun_energy"):
+				smat.set_shader_parameter("sun_energy", float(params.get("sun_energy", 2.60)))
+			if u_names.has("ambient_sky_fill"):
+				smat.set_shader_parameter("ambient_sky_fill", float(params.get("ambient_energy", 0.42)))
+			if u_names.has("exposure_scale"):
+				smat.set_shader_parameter("exposure_scale", exposure_val)
+			if u_names.has("cloud_steps"):
+				smat.set_shader_parameter("cloud_steps", int(params.get("cloud_steps", 16)))
+			if u_names.has("shadow_quality"):
+				smat.set_shader_parameter("shadow_quality", int(params.get("cloud_shadow_quality", 2)))
+		if bool(rec["is_mist"]):
+			if u_names.has("single_pass_compositor_active"):
+				smat.set_shader_parameter("single_pass_compositor_active", active)
+			if u_names.has("sun_direction"):
+				smat.set_shader_parameter("sun_direction", sun_dir)
+			if u_names.has("sun_color"):
+				smat.set_shader_parameter("sun_color", sun_col_srgb)
+			if u_names.has("sky_horizon_color"):
+				smat.set_shader_parameter("sky_horizon_color", sky_horizon_srgb)
+			if u_names.has("mie_g"):
+				smat.set_shader_parameter("mie_g", mie_g_val)
+			if u_names.has("mist_steps"):
+				smat.set_shader_parameter("mist_steps", int(params.get("mist_steps", 64)))
+
+	var active_fog_passes: int = (1 if active else 0) + active_legacy_env_fog + active_material_aerial + active_distance_haze
+	var double_fog_count: int = maxi(active_fog_passes - 1, 0)
+	var sync_ok: bool = (active_fog_passes == 1 and double_fog_count == 0 and max_sun_div_deg <= 0.5)
+
+	if bool(options.get("run_full_audit", false)):
+		var full_audit: Dictionary = SeedReliefSkyline.audit_scene_atmosphere_sync(world_root, sun_dir, active)
+		active_fog_passes = int(full_audit.get("active_fog_passes", active_fog_passes))
+		double_fog_count = int(full_audit.get("double_fog_count", double_fog_count))
+		max_sun_div_deg = maxf(max_sun_div_deg, float(full_audit.get("max_sun_dir_divergence_deg", 0.0)))
+		sync_ok = sync_ok and bool(full_audit.get("ok", false))
+
+	return {
+		"ok": sync_ok,
+		"single_pass_compositor_active": active,
+		"active_fog_passes": active_fog_passes,
+		"double_fog_count": double_fog_count,
+		"double_fog_eliminated": double_fog_count == 0 and active_fog_passes == 1,
+		"sun_divergence_deg": max_sun_div_deg,
+		"cached_materials_synced": _cached_atmo_materials.size(),
+		"cache_rebuilt": needs_rebuild,
+		"preset_id": str(frame.get("preset_id", SeedLightingFrame.DEFAULT_PRESET_ID)),
+		"quality_tier": _quality_tier,
 	}
 
 
@@ -2260,7 +3013,7 @@ func set_quality_tier(
 	var norm: String = SeedVisualBudget.normalize_quality_tier(tier)
 	_quality_tier = norm
 	var tier_policy: Dictionary = _visual_budget.set_quality_tier(norm)
-	_apply_block_visibility_for_tier(norm)
+	update_district_culling_and_hlod(_last_cull_camera_pos, norm)
 
 	var eff_root: Node = world_root if world_root != null else _bound_world_root
 	var eff_sun: DirectionalLight3D = sun_light if sun_light != null else _bound_sun_light
@@ -2302,24 +3055,7 @@ func set_quality_tier(
 
 
 func _apply_block_visibility_for_tier(tier: String) -> void:
-	if _city_patch == null or not is_instance_valid(_city_patch):
-		return
-	var policy: Dictionary = SeedVisualBudget.get_tier_visual_policy(tier)
-	var vis_end: float = float(policy.get("district_cull_distance_m", float(TIER_BLOCK_VISIBILITY_M.get(tier, 1800.0))))
-	var cit_vis_end: float = float(policy.get("citadel_cull_distance_m", 2800.0))
-
-	var blocks_group: Node3D = _city_patch.get_node_or_null("UrbanBlocks") as Node3D
-	if blocks_group != null:
-		for blk_ch: Node in blocks_group.get_children():
-			for ch: Node in blk_ch.get_children():
-				if ch is MultiMeshInstance3D:
-					(ch as MultiMeshInstance3D).visibility_range_end = vis_end
-
-	var citadel_group: Node3D = _city_patch.get_node_or_null("CitadelCrown") as Node3D
-	if citadel_group != null:
-		for ch: Node in citadel_group.get_children():
-			if ch is MultiMeshInstance3D:
-				(ch as MultiMeshInstance3D).visibility_range_end = cit_vis_end
+	update_district_culling_and_hlod(_last_cull_camera_pos, tier)
 
 
 # ============================================================================

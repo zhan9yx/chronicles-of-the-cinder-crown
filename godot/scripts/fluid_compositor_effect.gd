@@ -14,8 +14,13 @@ extends CompositorEffect
 @export var fog_color: Color = Color(0.74, 0.82, 0.88, 1.0)
 @export var fog_density: float = 0.014
 @export var fog_enabled: bool = true
+@export var skip_small_viewports: bool = true
+@export var min_viewport_width: int = 640
+
+const MAX_CACHED_SIZES: int = 3
 
 var _rd: RenderingDevice = null
+var _direct_rd_mode: bool = false
 var _lifetime: RdLifetime = RdLifetime.new()
 var _shaders_ready: bool = false
 var _is_cleaned_up: bool = false
@@ -27,6 +32,8 @@ var _screen_generation: int = 0
 
 var _particle_buffer_rid: RID = RID()
 var _particle_count: int = 0
+var _active_particle_count: int = 0
+var _dispatch_particle_limit: int = 0
 
 var _color_copy_shader: RID = RID()
 var _color_copy_pipeline: RID = RID()
@@ -50,6 +57,18 @@ var _depth_tex_b: RID = RID()
 var _thick_foam_tex: RID = RID()
 var _color_ping_tex: RID = RID()
 var _color_pong_tex: RID = RID()
+
+# Bounded per-viewport-size LRU cache (prevents VRAM destroy/realloc thrash across viewports)
+var _size_caches: Dictionary = {}
+var _cache_lru_tick: int = 0
+var _screen_alloc_count: int = 0
+var _screen_cache_hits: int = 0
+var _screen_cache_evictions: int = 0
+var _view_set_alloc_count: int = 0
+var _view_set_cache_hits: int = 0
+var _dispatched_frames: int = 0
+var _skipped_idle_callbacks: int = 0
+var _skipped_small_viewport_callbacks: int = 0
 
 var _view_uniform_sets: Dictionary = {}
 var _last_capability_info: Dictionary = {
@@ -88,13 +107,73 @@ func _init() -> void:
 	RenderingServer.call_on_render_thread(_initialize_render_resources)
 
 
-func set_particle_buffer(buffer_rid: RID, count: int) -> void:
+func set_particle_buffer(buffer_rid: RID, count: int, dispatch_limit: int = -1) -> void:
 	if _is_cleaned_up:
 		return
 	if buffer_rid.is_valid():
 		_lifetime.register_borrowed_rid(buffer_rid)
 	_particle_buffer_rid = buffer_rid
-	_particle_count = count
+	var active_cnt: int = maxi(count, 0)
+	_active_particle_count = active_cnt
+	_particle_count = active_cnt
+	if active_cnt <= 0:
+		_dispatch_particle_limit = 0
+	elif dispatch_limit > 0:
+		_dispatch_particle_limit = maxi(dispatch_limit, active_cnt)
+	else:
+		_dispatch_particle_limit = active_cnt
+
+
+func set_active_particle_count(active_count: int, dispatch_limit: int = -1) -> void:
+	if _is_cleaned_up:
+		return
+	var active_cnt: int = maxi(active_count, 0)
+	_active_particle_count = active_cnt
+	_particle_count = active_cnt
+	if active_cnt <= 0:
+		_dispatch_particle_limit = 0
+	elif dispatch_limit > 0:
+		_dispatch_particle_limit = maxi(dispatch_limit, active_cnt)
+	else:
+		_dispatch_particle_limit = active_cnt
+
+
+func get_active_particle_count() -> int:
+	return _active_particle_count
+
+
+func get_dispatch_particle_limit() -> int:
+	return _dispatch_particle_limit
+
+
+func will_early_out_idle() -> bool:
+	return _is_cleaned_up or _dispatch_suspended or not _particle_buffer_rid.is_valid() or _active_particle_count <= 0 or _dispatch_particle_limit <= 0
+
+
+func get_cache_stats() -> Dictionary:
+	return {
+		"cached_size_count": _size_caches.size(),
+		"max_cached_sizes": MAX_CACHED_SIZES,
+		"cached_sizes": _size_caches.keys(),
+		"screen_alloc_count": _screen_alloc_count,
+		"screen_cache_hits": _screen_cache_hits,
+		"screen_cache_evictions": _screen_cache_evictions,
+		"view_set_alloc_count": _view_set_alloc_count,
+		"view_set_cache_hits": _view_set_cache_hits,
+		"dispatched_frames": _dispatched_frames,
+		"skipped_idle_callbacks": _skipped_idle_callbacks,
+		"skipped_small_viewport_callbacks": _skipped_small_viewport_callbacks,
+		"active_particle_count": _active_particle_count,
+		"dispatch_particle_limit": _dispatch_particle_limit,
+	}
+
+
+func attach_rendering_device(rd: RenderingDevice, direct_mode: bool = true) -> bool:
+	if _is_cleaned_up or rd == null:
+		return false
+	_rd = rd
+	_direct_rd_mode = direct_mode
+	return true
 
 
 func set_fog_enabled(enabled_state: bool) -> void:
@@ -243,7 +322,16 @@ func acquire(view: int, size: Vector2i, color_tex: RID, epoch: int) -> Dictionar
 func retire(generation: int = -1) -> Dictionary:
 	var retiring_all: bool = (generation < 0)
 	var retiring_static: bool = retiring_all or (generation == _static_generation and _static_generation > 0)
-	var retiring_screen: bool = retiring_all or (generation == _screen_generation and _screen_generation > 0)
+	var matched_size_keys: Array[Vector2i] = []
+	if retiring_all:
+		for sk: Variant in _size_caches.keys():
+			matched_size_keys.append(sk as Vector2i)
+	elif generation > 0:
+		for sk: Variant in _size_caches.keys():
+			var s_entry: Dictionary = _size_caches[sk] as Dictionary
+			if int(s_entry.get("generation", -1)) == generation:
+				matched_size_keys.append(sk as Vector2i)
+	var retiring_screen: bool = retiring_all or not matched_size_keys.is_empty() or (generation == _screen_generation and _screen_generation > 0)
 
 	# 1. Stop dispatching new work for the retired scope
 	if retiring_all or retiring_static:
@@ -254,19 +342,36 @@ func retire(generation: int = -1) -> Dictionary:
 	if retiring_all or retiring_static:
 		_particle_buffer_rid = RID()
 		_particle_count = 0
+		_active_particle_count = 0
+		_dispatch_particle_limit = 0
 
 	var view_reports: Array[Dictionary] = []
-	if retiring_all or retiring_screen:
+	if retiring_all:
 		var view_keys: Array = _view_uniform_sets.keys()
 		for vk: Variant in view_keys:
 			var entry: Dictionary = _view_uniform_sets[vk] as Dictionary
 			var v_gen: int = int(entry.get("generation", -1))
-			if v_gen > 0 and (retiring_all or retiring_screen):
+			if v_gen > 0:
 				if _rd != null:
-					view_reports.append(_lifetime.retire_on_render_thread(_rd, v_gen))
+					view_reports.append(_lifetime.retire(_rd, v_gen) if _direct_rd_mode else _lifetime.retire_on_render_thread(_rd, v_gen))
 				else:
 					view_reports.append(_lifetime.retire(null, v_gen))
 		_view_uniform_sets.clear()
+	elif retiring_screen and not matched_size_keys.is_empty():
+		var erase_vkeys: Array = []
+		for vk: Variant in _view_uniform_sets.keys():
+			var entry: Dictionary = _view_uniform_sets[vk] as Dictionary
+			var v_size: Vector2i = entry.get("size", Vector2i.ZERO) as Vector2i
+			if matched_size_keys.has(v_size) or int(entry.get("generation", -1)) == generation:
+				var v_gen: int = int(entry.get("generation", -1))
+				if v_gen > 0:
+					if _rd != null:
+						view_reports.append(_lifetime.retire(_rd, v_gen) if _direct_rd_mode else _lifetime.retire_on_render_thread(_rd, v_gen))
+					else:
+						view_reports.append(_lifetime.retire(null, v_gen))
+				erase_vkeys.append(vk)
+		for ek: Variant in erase_vkeys:
+			_view_uniform_sets.erase(ek)
 	else:
 		var erase_keys: Array = []
 		for vk: Variant in _view_uniform_sets.keys():
@@ -279,20 +384,29 @@ func retire(generation: int = -1) -> Dictionary:
 	# 3. Wait for any in-flight readbacks to finish before freeing GPU resources
 	_wait_inflight_readbacks()
 
-	# 4. Clear local handles for retired generations
-	if retiring_screen:
+	# 4. Clear local handles & size cache entries for retired generations
+	if retiring_all:
+		_size_caches.clear()
 		_clear_screen_handles()
 		_screen_generation = 0
+	elif retiring_screen:
+		for sk: Vector2i in matched_size_keys:
+			_size_caches.erase(sk)
+		if _size_caches.is_empty():
+			_clear_screen_handles()
+			_screen_generation = 0
+		elif not _size_caches.has(_cached_size):
+			_activate_most_recent_size_cache()
 
 	if retiring_static:
 		_clear_static_handles()
 		_static_generation = 0
 
-	# 5. Release owned RIDs on render thread in dependency-reverse order
+	# 5. Release owned RIDs on render thread (or directly when using a local RD) in dependency-reverse order
 	var rd_ref: RenderingDevice = _rd
 	var report: Dictionary = {}
 	if rd_ref != null:
-		report = _lifetime.retire_on_render_thread(rd_ref, generation)
+		report = _lifetime.retire(rd_ref, generation) if _direct_rd_mode else _lifetime.retire_on_render_thread(rd_ref, generation)
 	else:
 		report = _lifetime.retire(null, generation)
 
@@ -322,6 +436,9 @@ func _notification(what: int) -> void:
 		_shaders_ready = false
 		_particle_buffer_rid = RID()
 		_particle_count = 0
+		_active_particle_count = 0
+		_dispatch_particle_limit = 0
+		_size_caches.clear()
 		_view_uniform_sets.clear()
 		_atomic_depth_buf = RID()
 		_atomic_thick_buf = RID()
@@ -473,56 +590,86 @@ func _compile_compute_shader(path: String) -> RID:
 	return _rd.shader_create_from_spirv(spirv)
 
 
-func _ensure_screen_resources(size: Vector2i, epoch: int) -> void:
-	if (
-		size == _cached_size and
-		_depth_tex_a.is_valid() and
-		_color_ping_tex.is_valid() and
-		_color_pong_tex.is_valid()
-	):
-		return
+func _is_generation_in_size_cache(gen: int) -> bool:
+	for sk: Variant in _size_caches.keys():
+		var entry: Dictionary = _size_caches[sk] as Dictionary
+		if int(entry.get("generation", -1)) == gen:
+			return true
+	return false
 
-	# Retire prior screen-dependent generation and view uniform sets first
-	if _screen_generation > 0:
-		var view_keys: Array = _view_uniform_sets.keys()
-		for vk: Variant in view_keys:
-			var entry: Dictionary = _view_uniform_sets[vk] as Dictionary
-			var v_gen: int = int(entry.get("generation", -1))
+
+func _activate_size_cache_entry(entry: Dictionary) -> void:
+	_cached_size = entry["size"] as Vector2i
+	_screen_generation = int(entry["generation"])
+	_atomic_depth_buf = entry["atomic_depth_buf"] as RID
+	_atomic_thick_buf = entry["atomic_thick_buf"] as RID
+	_atomic_foam_buf = entry["atomic_foam_buf"] as RID
+	_depth_tex_a = entry["depth_tex_a"] as RID
+	_depth_tex_b = entry["depth_tex_b"] as RID
+	_thick_foam_tex = entry["thick_foam_tex"] as RID
+	_color_ping_tex = entry["color_ping_tex"] as RID
+	_color_pong_tex = entry["color_pong_tex"] as RID
+
+
+func _activate_most_recent_size_cache() -> void:
+	var best_tick: int = -1
+	var best_entry: Dictionary = {}
+	for sk: Variant in _size_caches.keys():
+		var entry: Dictionary = _size_caches[sk] as Dictionary
+		var t: int = int(entry.get("last_used_tick", 0))
+		if t > best_tick:
+			best_tick = t
+			best_entry = entry
+	if best_entry.is_empty():
+		_clear_screen_handles()
+		_screen_generation = 0
+	else:
+		_activate_size_cache_entry(best_entry)
+
+
+func _evict_size_cache_key(evict_size: Vector2i) -> void:
+	if not _size_caches.has(evict_size):
+		return
+	var evict_entry: Dictionary = _size_caches[evict_size] as Dictionary
+	var erase_vkeys: Array = []
+	for vk: Variant in _view_uniform_sets.keys():
+		var v_entry: Dictionary = _view_uniform_sets[vk] as Dictionary
+		if (v_entry.get("size", Vector2i.ZERO) as Vector2i) == evict_size:
+			var v_gen: int = int(v_entry.get("generation", -1))
 			if v_gen > 0:
 				_lifetime.retire(_rd, v_gen)
-		_view_uniform_sets.clear()
-		_lifetime.retire(_rd, _screen_generation)
-		_clear_screen_handles()
+			erase_vkeys.append(vk)
+	for ek: Variant in erase_vkeys:
+		_view_uniform_sets.erase(ek)
 
-	_screen_generation = epoch if epoch > 0 else _lifetime.acquire_epoch()
-	_cached_size = size
+	var evict_gen: int = int(evict_entry.get("generation", -1))
+	if evict_gen > 0:
+		_lifetime.retire(_rd, evict_gen)
+	_size_caches.erase(evict_size)
+	_screen_cache_evictions += 1
 
+
+func _allocate_screen_entry_rids(size: Vector2i) -> Dictionary:
 	var pixel_count: int = maxi(size.x * size.y, 1)
 	var ssbo_bytes: int = pixel_count * 4
-	_atomic_depth_buf = _rd.storage_buffer_create(ssbo_bytes)
-	_atomic_thick_buf = _rd.storage_buffer_create(ssbo_bytes)
-	_atomic_foam_buf = _rd.storage_buffer_create(ssbo_bytes)
-	_lifetime.track_rid(RdLifetime.CATEGORY_BUFFER, _atomic_depth_buf, _screen_generation)
-	_lifetime.track_rid(RdLifetime.CATEGORY_BUFFER, _atomic_thick_buf, _screen_generation)
-	_lifetime.track_rid(RdLifetime.CATEGORY_BUFFER, _atomic_foam_buf, _screen_generation)
+	var atomic_depth_buf: RID = _rd.storage_buffer_create(ssbo_bytes)
+	var atomic_thick_buf: RID = _rd.storage_buffer_create(ssbo_bytes)
+	var atomic_foam_buf: RID = _rd.storage_buffer_create(ssbo_bytes)
 
 	var depth_fmt: RDTextureFormat = RDTextureFormat.new()
 	depth_fmt.width = size.x
 	depth_fmt.height = size.y
 	depth_fmt.format = RenderingDevice.DATA_FORMAT_R32_SFLOAT
 	depth_fmt.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
-	_depth_tex_a = _rd.texture_create(depth_fmt, RDTextureView.new())
-	_depth_tex_b = _rd.texture_create(depth_fmt, RDTextureView.new())
-	_lifetime.track_rid(RdLifetime.CATEGORY_TEXTURE, _depth_tex_a, _screen_generation)
-	_lifetime.track_rid(RdLifetime.CATEGORY_TEXTURE, _depth_tex_b, _screen_generation)
+	var depth_tex_a: RID = _rd.texture_create(depth_fmt, RDTextureView.new())
+	var depth_tex_b: RID = _rd.texture_create(depth_fmt, RDTextureView.new())
 
 	var tf_fmt: RDTextureFormat = RDTextureFormat.new()
 	tf_fmt.width = size.x
 	tf_fmt.height = size.y
 	tf_fmt.format = RenderingDevice.DATA_FORMAT_R16G16_SFLOAT
 	tf_fmt.usage_bits = RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
-	_thick_foam_tex = _rd.texture_create(tf_fmt, RDTextureView.new())
-	_lifetime.track_rid(RdLifetime.CATEGORY_TEXTURE, _thick_foam_tex, _screen_generation)
+	var thick_foam_tex: RID = _rd.texture_create(tf_fmt, RDTextureView.new())
 
 	var color_fmt: RDTextureFormat = RDTextureFormat.new()
 	color_fmt.width = size.x
@@ -532,45 +679,28 @@ func _ensure_screen_resources(size: Vector2i, epoch: int) -> void:
 		RenderingDevice.TEXTURE_USAGE_STORAGE_BIT |
 		RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT
 	)
-	_color_ping_tex = _rd.texture_create(color_fmt, RDTextureView.new())
-	_color_pong_tex = _rd.texture_create(color_fmt, RDTextureView.new())
-	_lifetime.track_rid(RdLifetime.CATEGORY_TEXTURE, _color_ping_tex, _screen_generation)
-	_lifetime.track_rid(RdLifetime.CATEGORY_TEXTURE, _color_pong_tex, _screen_generation)
+	var color_ping_tex: RID = _rd.texture_create(color_fmt, RDTextureView.new())
+	var color_pong_tex: RID = _rd.texture_create(color_fmt, RDTextureView.new())
+
+	return {
+		"atomic_depth_buf": atomic_depth_buf,
+		"atomic_thick_buf": atomic_thick_buf,
+		"atomic_foam_buf": atomic_foam_buf,
+		"depth_tex_a": depth_tex_a,
+		"depth_tex_b": depth_tex_b,
+		"thick_foam_tex": thick_foam_tex,
+		"color_ping_tex": color_ping_tex,
+		"color_pong_tex": color_pong_tex,
+	}
 
 
-func _get_or_create_view_sets(
-	view: int,
-	color_image: RID,
-	depth_image: RID,
-	size: Vector2i,
-	can_write_back_storage: bool
-) -> Dictionary:
-	var comp_out_tex: RID = color_image if can_write_back_storage else _color_pong_tex
-
-	if _view_uniform_sets.has(view):
-		var existing: Dictionary = _view_uniform_sets[view] as Dictionary
-		if (
-			existing.get("color", RID()) == color_image and
-			existing.get("depth", RID()) == depth_image and
-			existing.get("particle", RID()) == _particle_buffer_rid and
-			existing.get("size", Vector2i.ZERO) == size and
-			existing.get("comp_out", RID()) == comp_out_tex
-		):
-			return existing
-		var old_gen: int = int(existing.get("generation", -1))
-		if old_gen > 0:
-			_lifetime.retire(_rd, old_gen)
-		_view_uniform_sets.erase(view)
-
-	var view_gen: int = _lifetime.acquire_epoch()
-
+func _create_view_uniform_sets(color_image: RID, depth_image: RID, comp_out_tex: RID) -> Dictionary:
 	# Pass 0 copy: reads borrowed color_image via sampler2D, writes owned _color_ping_tex via image2D
 	var copy_uniforms: Array[RDUniform] = [
 		_make_uniform(RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE, 0, [_nearest_sampler, color_image]),
 		_make_uniform(RenderingDevice.UNIFORM_TYPE_IMAGE, 1, [_color_ping_tex])
 	]
 	var copy_set: RID = _rd.uniform_set_create(copy_uniforms, _color_copy_shader, 0)
-	_lifetime.track_rid(RdLifetime.CATEGORY_UNIFORM_SET, copy_set, view_gen)
 
 	var splat_uniforms: Array[RDUniform] = [
 		_make_uniform(RenderingDevice.UNIFORM_TYPE_UNIFORM_BUFFER, 0, [_camera_ubo]),
@@ -583,7 +713,6 @@ func _get_or_create_view_sets(
 		_make_uniform(RenderingDevice.UNIFORM_TYPE_IMAGE, 7, [_thick_foam_tex])
 	]
 	var splat_set: RID = _rd.uniform_set_create(splat_uniforms, _splat_shader, 0)
-	_lifetime.track_rid(RdLifetime.CATEGORY_UNIFORM_SET, splat_set, view_gen)
 
 	var blur_h_uniforms: Array[RDUniform] = [
 		_make_uniform(RenderingDevice.UNIFORM_TYPE_IMAGE, 0, [_depth_tex_a]),
@@ -595,8 +724,6 @@ func _get_or_create_view_sets(
 	]
 	var blur_h_set: RID = _rd.uniform_set_create(blur_h_uniforms, _blur_shader, 0)
 	var blur_v_set: RID = _rd.uniform_set_create(blur_v_uniforms, _blur_shader, 0)
-	_lifetime.track_rid(RdLifetime.CATEGORY_UNIFORM_SET, blur_h_set, view_gen)
-	_lifetime.track_rid(RdLifetime.CATEGORY_UNIFORM_SET, blur_v_set, view_gen)
 
 	# Pass 3 composite: reads owned _color_ping_tex (sampler2D), writes comp_out_tex (never same texture!)
 	var comp_uniforms: Array[RDUniform] = [
@@ -608,6 +735,124 @@ func _get_or_create_view_sets(
 		_make_uniform(RenderingDevice.UNIFORM_TYPE_IMAGE, 5, [comp_out_tex])
 	]
 	var comp_set: RID = _rd.uniform_set_create(comp_uniforms, _composite_shader, 0)
+
+	return {
+		"copy": copy_set,
+		"splat": splat_set,
+		"blur_h": blur_h_set,
+		"blur_v": blur_v_set,
+		"comp": comp_set,
+	}
+
+
+func _ensure_screen_resources(size: Vector2i, epoch: int) -> void:
+	if _size_caches.has(size):
+		var cached: Dictionary = _size_caches[size] as Dictionary
+		var d_a: RID = cached.get("depth_tex_a", RID()) as RID
+		var c_ping: RID = cached.get("color_ping_tex", RID()) as RID
+		var c_pong: RID = cached.get("color_pong_tex", RID()) as RID
+		if d_a.is_valid() and c_ping.is_valid() and c_pong.is_valid():
+			_cache_lru_tick += 1
+			cached["last_used_tick"] = _cache_lru_tick
+			_activate_size_cache_entry(cached)
+			_screen_cache_hits += 1
+			return
+		_evict_size_cache_key(size)
+
+	# Evict least-recently-used viewport size ONLY when cache exceeds MAX_CACHED_SIZES
+	while _size_caches.size() >= MAX_CACHED_SIZES:
+		var lru_size: Vector2i = Vector2i.ZERO
+		var lru_tick: int = 1 << 62
+		for sk: Variant in _size_caches.keys():
+			var s_entry: Dictionary = _size_caches[sk] as Dictionary
+			var t: int = int(s_entry.get("last_used_tick", 0))
+			if t < lru_tick:
+				lru_tick = t
+				lru_size = sk as Vector2i
+		if lru_size == Vector2i.ZERO:
+			break
+		_evict_size_cache_key(lru_size)
+
+	var entry_gen: int = epoch
+	if entry_gen <= 0 or _is_generation_in_size_cache(entry_gen):
+		entry_gen = _lifetime.acquire_epoch()
+
+	var rids: Dictionary = _allocate_screen_entry_rids(size)
+	var atomic_depth_buf: RID = rids["atomic_depth_buf"] as RID
+	var atomic_thick_buf: RID = rids["atomic_thick_buf"] as RID
+	var atomic_foam_buf: RID = rids["atomic_foam_buf"] as RID
+	var depth_tex_a: RID = rids["depth_tex_a"] as RID
+	var depth_tex_b: RID = rids["depth_tex_b"] as RID
+	var thick_foam_tex: RID = rids["thick_foam_tex"] as RID
+	var color_ping_tex: RID = rids["color_ping_tex"] as RID
+	var color_pong_tex: RID = rids["color_pong_tex"] as RID
+
+	_lifetime.track_rid(RdLifetime.CATEGORY_BUFFER, atomic_depth_buf, entry_gen)
+	_lifetime.track_rid(RdLifetime.CATEGORY_BUFFER, atomic_thick_buf, entry_gen)
+	_lifetime.track_rid(RdLifetime.CATEGORY_BUFFER, atomic_foam_buf, entry_gen)
+	_lifetime.track_rid(RdLifetime.CATEGORY_TEXTURE, depth_tex_a, entry_gen)
+	_lifetime.track_rid(RdLifetime.CATEGORY_TEXTURE, depth_tex_b, entry_gen)
+	_lifetime.track_rid(RdLifetime.CATEGORY_TEXTURE, thick_foam_tex, entry_gen)
+	_lifetime.track_rid(RdLifetime.CATEGORY_TEXTURE, color_ping_tex, entry_gen)
+	_lifetime.track_rid(RdLifetime.CATEGORY_TEXTURE, color_pong_tex, entry_gen)
+
+	_cache_lru_tick += 1
+	var new_entry: Dictionary = {
+		"size": size,
+		"generation": entry_gen,
+		"last_used_tick": _cache_lru_tick,
+		"atomic_depth_buf": atomic_depth_buf,
+		"atomic_thick_buf": atomic_thick_buf,
+		"atomic_foam_buf": atomic_foam_buf,
+		"depth_tex_a": depth_tex_a,
+		"depth_tex_b": depth_tex_b,
+		"thick_foam_tex": thick_foam_tex,
+		"color_ping_tex": color_ping_tex,
+		"color_pong_tex": color_pong_tex,
+	}
+	_size_caches[size] = new_entry
+	_screen_alloc_count += 1
+	_activate_size_cache_entry(new_entry)
+
+
+func _get_or_create_view_sets(
+	view: int,
+	color_image: RID,
+	depth_image: RID,
+	size: Vector2i,
+	can_write_back_storage: bool
+) -> Dictionary:
+	var comp_out_tex: RID = color_image if can_write_back_storage else _color_pong_tex
+	var view_key: String = "%d:%dx%d" % [view, size.x, size.y]
+
+	if _view_uniform_sets.has(view_key):
+		var existing: Dictionary = _view_uniform_sets[view_key] as Dictionary
+		if (
+			existing.get("color", RID()) == color_image and
+			existing.get("depth", RID()) == depth_image and
+			existing.get("particle", RID()) == _particle_buffer_rid and
+			existing.get("size", Vector2i.ZERO) == size and
+			existing.get("comp_out", RID()) == comp_out_tex and
+			existing.get("ping", RID()) == _color_ping_tex
+		):
+			_view_set_cache_hits += 1
+			return existing
+		var old_gen: int = int(existing.get("generation", -1))
+		if old_gen > 0:
+			_lifetime.retire(_rd, old_gen)
+		_view_uniform_sets.erase(view_key)
+
+	var view_gen: int = _lifetime.acquire_epoch()
+	var sets: Dictionary = _create_view_uniform_sets(color_image, depth_image, comp_out_tex)
+	var copy_set: RID = sets["copy"] as RID
+	var splat_set: RID = sets["splat"] as RID
+	var blur_h_set: RID = sets["blur_h"] as RID
+	var blur_v_set: RID = sets["blur_v"] as RID
+	var comp_set: RID = sets["comp"] as RID
+	_lifetime.track_rid(RdLifetime.CATEGORY_UNIFORM_SET, copy_set, view_gen)
+	_lifetime.track_rid(RdLifetime.CATEGORY_UNIFORM_SET, splat_set, view_gen)
+	_lifetime.track_rid(RdLifetime.CATEGORY_UNIFORM_SET, blur_h_set, view_gen)
+	_lifetime.track_rid(RdLifetime.CATEGORY_UNIFORM_SET, blur_v_set, view_gen)
 	_lifetime.track_rid(RdLifetime.CATEGORY_UNIFORM_SET, comp_set, view_gen)
 
 	var new_entry: Dictionary = {
@@ -617,13 +862,15 @@ func _get_or_create_view_sets(
 		"particle": _particle_buffer_rid,
 		"size": size,
 		"comp_out": comp_out_tex,
+		"ping": _color_ping_tex,
 		"copy": copy_set,
 		"splat": splat_set,
 		"blur_h": blur_h_set,
 		"blur_v": blur_v_set,
 		"comp": comp_set
 	}
-	_view_uniform_sets[view] = new_entry
+	_view_uniform_sets[view_key] = new_entry
+	_view_set_alloc_count += 1
 	return new_entry
 
 
@@ -681,11 +928,13 @@ func _render_callback(p_effect_callback_type: int, p_render_data: RenderData) ->
 		return
 	if p_effect_callback_type != EFFECT_CALLBACK_TYPE_POST_OPAQUE:
 		return
+	# Fast early-out: 0 compute dispatches, 0 barriers, 0 texture copies when no live fluid particles exist
+	if not _particle_buffer_rid.is_valid() or _active_particle_count <= 0 or _dispatch_particle_limit <= 0:
+		_skipped_idle_callbacks += 1
+		return
 	if not _shaders_ready:
 		_initialize_render_resources()
 	if _is_cleaned_up or _dispatch_suspended or not _shaders_ready or _rd == null:
-		return
-	if not _particle_buffer_rid.is_valid() or _particle_count <= 0:
 		return
 
 	var render_scene_buffers: RenderSceneBuffersRD = p_render_data.get_render_scene_buffers() as RenderSceneBuffersRD
@@ -696,11 +945,15 @@ func _render_callback(p_effect_callback_type: int, p_render_data: RenderData) ->
 	var size: Vector2i = render_scene_buffers.get_internal_size()
 	if size.x <= 0 or size.y <= 0:
 		return
+	if skip_small_viewports and (size.x < min_viewport_width or size.y < mini(min_viewport_width / 2, 320)):
+		_skipped_small_viewport_callbacks += 1
+		return
 
 	var view_count: int = render_scene_buffers.get_view_count()
 	var total_pixels: int = size.x * size.y
 	var pixel_groups: int = int(ceil(float(total_pixels) / 64.0))
-	var particle_groups: int = int(ceil(float(_particle_count) / 64.0))
+	var dispatch_count: int = _dispatch_particle_limit
+	var particle_groups: int = int(ceil(float(dispatch_count) / 64.0))
 	var tile_x: int = int(ceil(float(size.x) / 8.0))
 	var tile_y: int = int(ceil(float(size.y) / 8.0))
 
@@ -709,6 +962,7 @@ func _render_callback(p_effect_callback_type: int, p_render_data: RenderData) ->
 	var enable_blur: bool = bool(_stage_config.get("enable_blur", true))
 	var enable_comp: bool = bool(_stage_config.get("enable_composite", true))
 	var copy_mode: int = int(_stage_config.get("color_copy_mode", 0))
+	var did_dispatch: bool = false
 
 	for view: int in range(view_count):
 		var color_image: RID = render_scene_buffers.get_color_layer(view)
@@ -719,7 +973,7 @@ func _render_callback(p_effect_callback_type: int, p_render_data: RenderData) ->
 		_lifetime.register_borrowed_rid(color_image)
 		_lifetime.register_borrowed_rid(depth_image)
 
-		var acq: Dictionary = acquire(view, size, color_image, _screen_generation)
+		var acq: Dictionary = acquire(view, size, color_image, 0)
 		if str(acq.get("status", "unsupported")) != "ok":
 			# Unsupported color layer capability: skip pass cleanly without error/crash
 			continue
@@ -729,6 +983,7 @@ func _render_callback(p_effect_callback_type: int, p_render_data: RenderData) ->
 		var view_sets: Dictionary = _get_or_create_view_sets(
 			view, color_image, depth_image, size, can_write_back_storage
 		)
+		did_dispatch = true
 
 		# Pass 0: Compute-based sampler2D color copy to owned ping texture
 		if enable_copy:
@@ -753,7 +1008,7 @@ func _render_callback(p_effect_callback_type: int, p_render_data: RenderData) ->
 			pc_clear.encode_u32(0, 0)
 			pc_clear.encode_u32(4, size.x)
 			pc_clear.encode_u32(8, size.y)
-			pc_clear.encode_u32(12, _particle_count)
+			pc_clear.encode_u32(12, dispatch_count)
 			pc_clear.encode_float(16, particle_radius)
 
 			var pc_splat: PackedByteArray = pc_clear.duplicate()
@@ -820,3 +1075,6 @@ func _render_callback(p_effect_callback_type: int, p_render_data: RenderData) ->
 			_rd.compute_list_set_push_constant(cl_comp, pc_comp, pc_comp.size())
 			_rd.compute_list_dispatch(cl_comp, tile_x, tile_y, 1)
 			_rd.compute_list_end()
+
+	if did_dispatch:
+		_dispatched_frames += 1

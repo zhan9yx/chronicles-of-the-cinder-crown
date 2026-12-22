@@ -54,6 +54,11 @@ var _horizon_water_tris: int = 0
 var _horizon_tris_by_ring: Dictionary = {"ring_1": 0, "ring_2": 0, "ring_3": 0}
 var _total_scene_tris: int = 0
 
+# Static zero-leak atmospheric material & shader-uniform caches (strictly WeakRef + plain data;
+# NEVER strong Node/Resource refs -> 0 orphan leaks). Eliminates repeated O(27,443) scene walks.
+static var _aerial_cache_by_root: Dictionary = {}  # root_id -> Dictionary
+static var _shader_uniform_cache: Dictionary = {}  # shader_id -> Dictionary
+
 
 # ------------------------------------------------------------------------------
 # Public Static API
@@ -67,16 +72,151 @@ static func analyze_skyline(root: Node, camera_dict: Dictionary) -> Dictionary:
 	return analyzer._analyze(root, camera_dict)
 
 
+## Registers an atmospheric/aerial `ShaderMaterial` into `env_root`'s cached list in O(1)
+## so newly mounted chunks/horizons/sites receive uniform updates without full scene walks.
+static func register_aerial_material(env_root: Node, smat: ShaderMaterial, category: String = "other") -> void:
+	if env_root == null or not is_instance_valid(env_root) or smat == null or smat.shader == null:
+		return
+	var root_id: int = env_root.get_instance_id()
+	if not _aerial_cache_by_root.has(root_id):
+		return
+	var entry: Dictionary = _aerial_cache_by_root[root_id] as Dictionary
+	var mid: int = smat.get_instance_id()
+	var info: Dictionary = _classify_aerial_shader_material(smat, category == "horizon", category == "terrain")
+	if bool(info.get("matched", false)):
+		var is_core: bool = _is_core_aerial_record(info)
+		if is_core:
+			var core_map: Dictionary = entry.get("core_materials", {}) as Dictionary
+			core_map[mid] = info
+			entry["core_materials"] = core_map
+		else:
+			var other_map: Dictionary = entry.get("other_materials", {}) as Dictionary
+			other_map[mid] = info
+			entry["other_materials"] = other_map
+			entry["other_all_suppressed"] = false
+
+
+## Invalidates the cached atmospheric material registry for `env_root` (or all roots if null).
+static func invalidate_aerial_material_cache(env_root: Node = null) -> void:
+	if env_root == null:
+		_aerial_cache_by_root.clear()
+		_shader_uniform_cache.clear()
+		return
+	var root_id: int = env_root.get_instance_id()
+	_aerial_cache_by_root.erase(root_id)
+	_prune_dead_aerial_cache_entries()
+
+
+## Refreshes `env_root`'s cached atmospheric `WorldEnvironment` and unique `ShaderMaterial` list
+## using ONE single-pass iterative traversal (top-down branch classification, zero parent walks).
+static func refresh_aerial_material_cache(env_root: Node) -> Dictionary:
+	if env_root == null or not is_instance_valid(env_root):
+		return {}
+	_prune_dead_aerial_cache_entries()
+
+	var root_id: int = env_root.get_instance_id()
+	var world_envs: Array[WeakRef] = []
+	var core_mats: Dictionary = {}
+	var other_mats: Dictionary = {}
+	var seen_mats: Dictionary = {}
+
+	# Iterative DFS stack carrying [node, is_hz_branch, is_ter_branch] top-down
+	var stack_nodes: Array[Node] = [env_root]
+	var stack_hz: Array[bool] = [_is_horizon_node_self(env_root)]
+	var stack_ter: Array[bool] = [_is_terrain_node_self(env_root)]
+
+	while not stack_nodes.is_empty():
+		var cur: Node = stack_nodes.pop_back()
+		var is_hz_branch: bool = stack_hz.pop_back()
+		var is_ter_branch: bool = stack_ter.pop_back()
+
+		if cur is WorldEnvironment:
+			world_envs.append(weakref(cur))
+
+		var candidate_mats: Array[ShaderMaterial] = []
+		if cur.has_method("get_aerial_material"):
+			var am: Variant = cur.call("get_aerial_material")
+			if am is ShaderMaterial:
+				candidate_mats.append(am as ShaderMaterial)
+		if cur.has_method("get_terrain_material"):
+			var tm: Variant = cur.call("get_terrain_material")
+			if tm is ShaderMaterial:
+				candidate_mats.append(tm as ShaderMaterial)
+		if cur.has_method("get_water_material"):
+			var wm: Variant = cur.call("get_water_material")
+			if wm is ShaderMaterial:
+				candidate_mats.append(wm as ShaderMaterial)
+		if cur.has_method("get_forest_belt_material"):
+			var fm: Variant = cur.call("get_forest_belt_material")
+			if fm is ShaderMaterial:
+				candidate_mats.append(fm as ShaderMaterial)
+		if cur.has_method("get_mist_material"):
+			var mm: Variant = cur.call("get_mist_material")
+			if mm is ShaderMaterial:
+				candidate_mats.append(mm as ShaderMaterial)
+		if cur is FogVolume:
+			var fv: FogVolume = cur as FogVolume
+			if fv.material is ShaderMaterial:
+				candidate_mats.append(fv.material as ShaderMaterial)
+		if cur is MultiMeshInstance3D:
+			var mmi: MultiMeshInstance3D = cur as MultiMeshInstance3D
+			if mmi.material_override is ShaderMaterial:
+				candidate_mats.append(mmi.material_override as ShaderMaterial)
+			if mmi.multimesh != null and mmi.multimesh.mesh != null:
+				for ms: int in range(mmi.multimesh.mesh.get_surface_count()):
+					var msm: Material = mmi.multimesh.mesh.surface_get_material(ms)
+					if msm is ShaderMaterial:
+						candidate_mats.append(msm as ShaderMaterial)
+		if cur is MeshInstance3D:
+			var mi: MeshInstance3D = cur as MeshInstance3D
+			if mi.material_override is ShaderMaterial:
+				candidate_mats.append(mi.material_override as ShaderMaterial)
+			if mi.mesh != null:
+				for s: int in range(mi.mesh.get_surface_count()):
+					var sm: Material = mi.get_surface_override_material(s)
+					if sm == null:
+						sm = mi.mesh.surface_get_material(s)
+					if sm is ShaderMaterial:
+						candidate_mats.append(sm as ShaderMaterial)
+
+		for smat: ShaderMaterial in candidate_mats:
+			if smat == null or smat.shader == null:
+				continue
+			var mid: int = smat.get_instance_id()
+			if seen_mats.has(mid):
+				continue
+			seen_mats[mid] = true
+			var cls: Dictionary = _classify_aerial_shader_material(smat, is_hz_branch or (cur is Horizon), is_ter_branch)
+			if bool(cls.get("matched", false)):
+				if _is_core_aerial_record(cls):
+					core_mats[mid] = cls
+				else:
+					other_mats[mid] = cls
+
+		for ch: Node in cur.get_children():
+			stack_nodes.append(ch)
+			stack_hz.append(is_hz_branch or _is_horizon_node_self(ch))
+			stack_ter.append(is_ter_branch or _is_terrain_node_self(ch))
+
+	var entry: Dictionary = {
+		"root_ref": weakref(env_root),
+		"direct_child_count": env_root.get_child_count(),
+		"world_envs": world_envs,
+		"core_materials": core_mats,
+		"other_materials": other_mats,
+		"other_all_suppressed": false,
+		"dirty": false,
+	}
+	_aerial_cache_by_root[root_id] = entry
+	return entry
+
+
 ## Synchronizes unified linear HDR atmospheric uniforms across Ring 0 terrain,
 ## Horizon Rings 1-3, clouds, mist, and distance haze using `SeedAerialCompositor`
 ## and `SeedLightingFrame` (zero duplicate hardcoded fog/sun overrides, zero double fog).
 ##
-## When an active `SeedAerialCompositor` owns the full-screen linear HDR pass (either
-## attached to a `WorldEnvironment.compositor` under `env_root` or signaled via
-## `weather_state["compositor_active"] == true`), per-material `aerial_fog_enabled` and
-## `distance_haze` are cleanly suppressed so fog is composited EXACTLY ONCE (`double_fog_count == 0`).
-## When standalone (no compositor attached), preserves partitioned per-material post-lighting
-## `FOG` parity across Ring 0 terrain and Horizon Rings 1-3 for backward compatibility.
+## Uses the per-root cached unique atmospheric `ShaderMaterial` list (`O(unique materials ~10-30)`,
+## `< 0.08 ms`) rather than traversing the entire scene tree on every update.
 static func sync_aerial_uniforms(
 	env_root: Node,
 	sun_dir: Vector3,
@@ -86,13 +226,22 @@ static func sync_aerial_uniforms(
 	if env_root == null or not is_instance_valid(env_root):
 		return {"ok": false, "error": "invalid_env_root", "synced_materials_count": 0}
 
+	var force_rescan: bool = bool(weather_state.get("force_rescan", false))
+	var runtime_fast_tick: bool = bool(weather_state.get("runtime_fast_tick", false))
+	var cache_entry: Dictionary = _get_or_refresh_aerial_cache(env_root, force_rescan)
+	var cached_envs: Array = cache_entry.get("world_envs", []) as Array
+	var core_mats: Dictionary = cache_entry.get("core_materials", {}) as Dictionary
+	var other_mats: Dictionary = cache_entry.get("other_materials", {}) as Dictionary
+
 	var tod: float = fposmod(time_of_day, 24.0)
 	var lighting_phase: String = _classify_lighting_phase(tod)
-	var active_compositor: SeedAerialCompositor = _find_active_compositor_in_subtree(env_root)
+	var active_compositor: SeedAerialCompositor = _find_active_compositor_in_cached_envs(cached_envs)
 	var compositor_active: bool = bool(weather_state.get(
 		"compositor_active",
 		weather_state.get("single_pass_compositor_active", active_compositor != null)
 	))
+	var fb_mode: String = str(weather_state.get("fallback_fog_mode", "")).strip_edges().to_lower()
+	var strict_single_fallback: bool = (not compositor_active) and (fb_mode in ["material_aerial", "distance_haze", "env_fog"])
 
 	# Derive canonical LightingFrame without duplicating sun/fog tables:
 	# prefer an explicit `lighting_frame` passed by caller, otherwise build a compatible frame.
@@ -107,25 +256,31 @@ static func sync_aerial_uniforms(
 	sun_d["direction"] = safe_sun
 	frame["sun"] = sun_d
 
-	# Inspect WorldEnvironment without clobbering SeedLightingFrame's tier volumetric_fog_length
+	# Inspect cached WorldEnvironments without clobbering SeedLightingFrame's tier volumetric_fog_length
 	var near_start_m: float = clampf(float(weather_state.get("aerial_near_start_m", 180.0)), 96.0, 320.0)
 	var world_envs_synced: int = 0
-	var we_stack: Array[Node] = [env_root]
-	while not we_stack.is_empty():
-		var cur: Node = we_stack.pop_back()
-		if cur is WorldEnvironment:
-			var we: WorldEnvironment = cur as WorldEnvironment
+	var legacy_env_fog_active: int = 0
+	var live_envs: Array[WeakRef] = []
+	for we_ref_v: Variant in cached_envs:
+		if not (we_ref_v is WeakRef):
+			continue
+		var we_obj: Variant = (we_ref_v as WeakRef).get_ref()
+		if we_obj is WorldEnvironment and is_instance_valid(we_obj):
+			var we: WorldEnvironment = we_obj as WorldEnvironment
+			live_envs.append(we_ref_v as WeakRef)
 			if we.environment != null:
 				var env: Environment = we.environment
-				# Legacy exponential fog MUST stay disabled so there is never double fog
-				if env.fog_enabled:
+				if strict_single_fallback and fb_mode == "env_fog":
+					env.fog_enabled = true
+					legacy_env_fog_active += 1
+				elif env.fog_enabled:
+					# Legacy exponential fog MUST stay disabled so there is never double fog
 					env.fog_enabled = false
 				if env.volumetric_fog_enabled:
 					# Read existing tier-governed length without overriding SeedLightingFrame
 					near_start_m = clampf(env.volumetric_fog_length, 96.0, 320.0)
 				world_envs_synced += 1
-		for ch: Node in cur.get_children():
-			we_stack.append(ch)
+	cache_entry["world_envs"] = live_envs
 
 	var overrides: Dictionary = {
 		"single_pass_compositor_active": compositor_active,
@@ -148,65 +303,202 @@ static func sync_aerial_uniforms(
 	var daylight: float = float(aerial_params["daylight_factor"])
 	var air_srgb: Color = aerial_params["air_color_srgb"] as Color
 	var inscat_srgb: Color = aerial_params["sun_inscatter_srgb"] as Color
+	var sun_col_srgb: Color = aerial_params.get("sun_color_srgb", Color(1.0, 0.851, 0.651, 1.0)) as Color
+	var sky_zenith_srgb: Color = aerial_params.get("sky_zenith_srgb", Color(0.13, 0.30, 0.62, 1.0)) as Color
+	var sky_horizon_srgb: Color = aerial_params.get("sky_horizon_srgb", Color(0.95, 0.69, 0.45, 1.0)) as Color
 	var air_v3: Vector3 = Vector3(air_srgb.r, air_srgb.g, air_srgb.b)
 	var inscat_v3: Vector3 = Vector3(inscat_srgb.r, inscat_srgb.g, inscat_srgb.b)
 	var night_v3: Vector3 = Vector3(0.045, 0.068, 0.125)
-	var per_mat_aerial_enabled: bool = not compositor_active
+	var per_mat_aerial_enabled: bool = (not compositor_active) if not strict_single_fallback else (fb_mode == "material_aerial")
 
-	var seen_mat_ids: Dictionary = {}
 	var terrain_mats_synced: int = 0
 	var horizon_mats_synced: int = 0
 	var other_mats_synced: int = 0
+	var clouds_synced: int = 0
+	var mist_synced: int = 0
+	var haze_synced: int = 0
+	var suppressed_haze: int = 0
+	var active_haze_passes: int = 0
+	var active_material_aerial_passes: int = 0
+	var max_sun_div: float = 0.0
+	var total_7u_synced: int = 0
+	var skip_suppressed_other: bool = (
+		runtime_fast_tick
+		and not per_mat_aerial_enabled
+		and bool(cache_entry.get("other_all_suppressed", false))
+	)
+	var buckets: Array[Dictionary] = [core_mats]
+	if not skip_suppressed_other:
+		buckets.append(other_mats)
+	else:
+		other_mats_synced += other_mats.size()
+		total_7u_synced += other_mats.size()
 
-	var stack: Array[Node] = [env_root]
-	while not stack.is_empty():
-		var cur: Node = stack.pop_back()
-		var is_hz_branch: bool = _is_horizon_node(cur)
-		var is_ter_branch: bool = _is_terrain_node(cur)
+	for bucket: Dictionary in buckets:
+		var dead_mids: Array = []
+		for mid_v: Variant in bucket.keys():
+			var rec: Dictionary = bucket[mid_v] as Dictionary
+			var mref: WeakRef = rec.get("ref", null) as WeakRef
+			var mobj: Variant = mref.get_ref() if mref != null else null
+			if not (mobj is ShaderMaterial) or not is_instance_valid(mobj):
+				dead_mids.append(mid_v)
+				continue
+			var smat: ShaderMaterial = mobj as ShaderMaterial
+			if smat.shader == null:
+				dead_mids.append(mid_v)
+				continue
 
-		if cur.has_method("get_aerial_material"):
-			var am: Variant = cur.call("get_aerial_material")
-			if am is ShaderMaterial:
-				if _apply_aerial_to_material(am as ShaderMaterial, seen_mat_ids, per_mat_aerial_enabled, aerial_beta0, aerial_scale_h, near_start_m, safe_sun, air_v3, inscat_v3, daylight, night_v3):
+			var u_info: Dictionary = _get_shader_uniform_info(smat.shader)
+			var u_names: Dictionary = u_info.get("uniforms", {}) as Dictionary
+			var matched_any: bool = false
+
+			# 1. Unified 7-uniform terrain / horizon / city aerial contract
+			if bool(rec.get("has_all_7", false)):
+				var cat: String = str(rec.get("category", "other"))
+				var prev_en_v: Variant = rec.get("_last_aerial_en", null)
+				var prev_sun_v: Variant = rec.get("_last_sun_dir", null)
+				var already_suppressed_other: bool = (
+					not per_mat_aerial_enabled
+					and cat == "other"
+					and prev_en_v is bool
+					and (prev_en_v as bool) == false
+				)
+				if already_suppressed_other:
+					var sun_changed: bool = not (prev_sun_v is Vector3) or SeedAerialCompositor.angle_deg_between(prev_sun_v as Vector3, safe_sun) > 0.01
+					if sun_changed:
+						smat.set_shader_parameter("aerial_sun_dir", safe_sun)
+						if u_names.has("sun_direction"):
+							smat.set_shader_parameter("sun_direction", safe_sun)
+						rec["_last_sun_dir"] = safe_sun
+				else:
+					smat.set_shader_parameter("aerial_fog_enabled", per_mat_aerial_enabled)
+					smat.set_shader_parameter("aerial_beta0", aerial_beta0)
+					smat.set_shader_parameter("aerial_scale_height_m", aerial_scale_h)
+					smat.set_shader_parameter("aerial_near_start_m", near_start_m)
+					smat.set_shader_parameter("aerial_sun_dir", safe_sun)
+					smat.set_shader_parameter("aerial_air_color", air_v3)
+					smat.set_shader_parameter("aerial_sun_inscatter_color", inscat_v3)
+					if u_names.has("daylight_factor"):
+						smat.set_shader_parameter("daylight_factor", daylight)
+					if u_names.has("night_sky_color"):
+						smat.set_shader_parameter("night_sky_color", night_v3)
+					if u_names.has("sun_direction"):
+						smat.set_shader_parameter("sun_direction", safe_sun)
+					rec["_last_aerial_en"] = per_mat_aerial_enabled
+					rec["_last_sun_dir"] = safe_sun
+				total_7u_synced += 1
+				if cat == "horizon":
 					horizon_mats_synced += 1
-		if cur.has_method("get_terrain_material"):
-			var tm: Variant = cur.call("get_terrain_material")
-			if tm is ShaderMaterial:
-				if _apply_aerial_to_material(tm as ShaderMaterial, seen_mat_ids, per_mat_aerial_enabled, aerial_beta0, aerial_scale_h, near_start_m, safe_sun, air_v3, inscat_v3, daylight, night_v3):
-					if cur is Horizon or is_hz_branch:
-						horizon_mats_synced += 1
-					else:
-						terrain_mats_synced += 1
+				elif cat == "terrain":
+					terrain_mats_synced += 1
+				else:
+					other_mats_synced += 1
+				if per_mat_aerial_enabled:
+					active_material_aerial_passes = 1
+				matched_any = true
 
-		if cur is MeshInstance3D:
-			var mi: MeshInstance3D = cur as MeshInstance3D
-			var mats: Array[Material] = []
-			if mi.material_override != null:
-				mats.append(mi.material_override)
-			if mi.mesh != null:
-				for s: int in range(mi.mesh.get_surface_count()):
-					var sm: Material = mi.get_surface_override_material(s)
-					if sm == null:
-						sm = mi.mesh.surface_get_material(s)
-					if sm != null:
-						mats.append(sm)
-			for m: Material in mats:
-				if m is ShaderMaterial:
-					if _apply_aerial_to_material(m as ShaderMaterial, seen_mat_ids, per_mat_aerial_enabled, aerial_beta0, aerial_scale_h, near_start_m, safe_sun, air_v3, inscat_v3, daylight, night_v3):
-						if is_hz_branch:
-							horizon_mats_synced += 1
-						elif is_ter_branch:
-							terrain_mats_synced += 1
-						else:
-							other_mats_synced += 1
+			# 2. distance_haze.gdshader
+			if bool(rec.get("is_haze", false)):
+				var suppress_haze: bool = compositor_active or (strict_single_fallback and fb_mode != "distance_haze")
+				smat.set_shader_parameter("sun_direction", safe_sun)
+				if u_names.has("single_pass_compositor_active"):
+					smat.set_shader_parameter("single_pass_compositor_active", suppress_haze)
+				if u_names.has("mie_g"):
+					smat.set_shader_parameter("mie_g", float(aerial_params.get("mie_g", 0.74)))
+				if u_names.has("density_base"):
+					smat.set_shader_parameter("density_base", aerial_beta0)
+				if u_names.has("scale_height_m"):
+					smat.set_shader_parameter("scale_height_m", aerial_scale_h)
+				if u_names.has("valley_density_base"):
+					smat.set_shader_parameter("valley_density_base", float(aerial_params.get("valley_fog_density", 0.00018)))
+				if u_names.has("valley_scale_height_m"):
+					smat.set_shader_parameter("valley_scale_height_m", float(aerial_params.get("valley_scale_height_m", 90.0)))
+				if u_names.has("rayleigh_color"):
+					smat.set_shader_parameter("rayleigh_color", sky_zenith_srgb.lerp(sky_horizon_srgb, 0.45))
+				if u_names.has("mie_color"):
+					smat.set_shader_parameter("mie_color", sun_col_srgb)
+				if u_names.has("horizon_tint"):
+					smat.set_shader_parameter("horizon_tint", sky_horizon_srgb)
+				if u_names.has("sky_zenith_color"):
+					smat.set_shader_parameter("sky_zenith_color", sky_zenith_srgb)
+				if u_names.has("sun_color_linear"):
+					smat.set_shader_parameter("sun_color_linear", sun_col_srgb)
+				if u_names.has("exposure_scale"):
+					smat.set_shader_parameter("exposure_scale", float(aerial_params.get("exposure", 1.05)))
+				if u_names.has("quality_tier"):
+					smat.set_shader_parameter("quality_tier", int(aerial_params.get("quality_tier_idx", 2)))
+				if u_names.has("use_unified_transmittance"):
+					smat.set_shader_parameter("use_unified_transmittance", true)
+				haze_synced += 1
+				if suppress_haze:
+					suppressed_haze += 1
+				else:
+					active_haze_passes += 1
+				matched_any = true
 
-		for ch: Node in cur.get_children():
-			stack.append(ch)
+			# 3. seed_clouds.gdshader
+			if bool(rec.get("is_clouds", false)):
+				smat.set_shader_parameter("sun_direction", safe_sun)
+				if u_names.has("sun_color"):
+					smat.set_shader_parameter("sun_color", sun_col_srgb)
+				if u_names.has("scattering_anisotropy"):
+					smat.set_shader_parameter("scattering_anisotropy", float(aerial_params.get("mie_g", 0.74)))
+				if u_names.has("single_pass_compositor_active"):
+					smat.set_shader_parameter("single_pass_compositor_active", compositor_active)
+				if u_names.has("sky_zenith_color"):
+					smat.set_shader_parameter("sky_zenith_color", sky_zenith_srgb)
+				if u_names.has("sky_horizon_color"):
+					smat.set_shader_parameter("sky_horizon_color", sky_horizon_srgb)
+				if u_names.has("sun_energy"):
+					smat.set_shader_parameter("sun_energy", float(aerial_params.get("sun_energy", 2.60)))
+				if u_names.has("ambient_sky_fill"):
+					smat.set_shader_parameter("ambient_sky_fill", float(aerial_params.get("ambient_energy", 0.42)))
+				if u_names.has("exposure_scale"):
+					smat.set_shader_parameter("exposure_scale", float(aerial_params.get("exposure", 1.05)))
+				if u_names.has("cloud_steps"):
+					smat.set_shader_parameter("cloud_steps", int(aerial_params.get("cloud_steps", 16)))
+				if u_names.has("shadow_quality"):
+					smat.set_shader_parameter("shadow_quality", int(aerial_params.get("cloud_shadow_quality", 2)))
+				clouds_synced += 1
+				matched_any = true
 
-	# Also synchronize clouds, mist, and distance_haze shaders under env_root via SeedAerialCompositor
-	var aux_sync: Dictionary = SeedAerialCompositor.sync_materials_in_subtree(env_root, aerial_params)
-	var total_synced: int = seen_mat_ids.size()
-	var total_all_shaders: int = maxi(total_synced, int(aux_sync.get("synced_total", 0)))
+			# 4. seed_mist.gdshader
+			if bool(rec.get("is_mist", false)):
+				if u_names.has("single_pass_compositor_active"):
+					smat.set_shader_parameter("single_pass_compositor_active", compositor_active)
+				if u_names.has("sun_direction"):
+					smat.set_shader_parameter("sun_direction", safe_sun)
+				if u_names.has("sun_color"):
+					smat.set_shader_parameter("sun_color", sun_col_srgb)
+				if u_names.has("sky_horizon_color"):
+					smat.set_shader_parameter("sky_horizon_color", sky_horizon_srgb)
+				if u_names.has("mie_g"):
+					smat.set_shader_parameter("mie_g", float(aerial_params.get("mie_g", 0.74)))
+				if u_names.has("mist_steps"):
+					smat.set_shader_parameter("mist_steps", int(aerial_params.get("mist_steps", 64)))
+				mist_synced += 1
+				matched_any = true
+
+			if matched_any and (str(rec.get("category", "other")) != "other" or bool(rec.get("is_haze", false)) or bool(rec.get("is_clouds", false)) or bool(rec.get("is_mist", false))):
+				if u_names.has("sun_direction"):
+					var read_sd: Variant = smat.get_shader_parameter("sun_direction")
+					if read_sd is Vector3:
+						max_sun_div = maxf(max_sun_div, SeedAerialCompositor.angle_deg_between(safe_sun, read_sd as Vector3))
+				if u_names.has("aerial_sun_dir"):
+					var read_asd: Variant = smat.get_shader_parameter("aerial_sun_dir")
+					if read_asd is Vector3:
+						max_sun_div = maxf(max_sun_div, SeedAerialCompositor.angle_deg_between(safe_sun, read_asd as Vector3))
+
+		for dm: Variant in dead_mids:
+			bucket.erase(dm)
+
+	if not skip_suppressed_other:
+		cache_entry["other_all_suppressed"] = not per_mat_aerial_enabled
+
+	var compositor_pass: int = 1 if compositor_active else 0
+	var active_fog_passes: int = compositor_pass + legacy_env_fog_active + active_haze_passes + active_material_aerial_passes
+	var double_fog_count: int = maxi(active_fog_passes - 1, 0)
+	var total_all_shaders: int = maxi(total_7u_synced, total_7u_synced + clouds_synced + mist_synced + haze_synced)
 
 	return {
 		"ok": total_all_shaders > 0,
@@ -214,21 +506,21 @@ static func sync_aerial_uniforms(
 		"preset_id": str(aerial_params["preset_id"]),
 		"time_of_day": tod,
 		"daylight_factor": daylight,
-		"synced_materials_count": total_synced,
+		"synced_materials_count": total_7u_synced,
 		"terrain_materials_synced": terrain_mats_synced,
 		"horizon_materials_synced": horizon_mats_synced,
 		"other_materials_synced": other_mats_synced,
-		"clouds_materials_synced": int(aux_sync.get("clouds_synced", 0)),
-		"mist_materials_synced": int(aux_sync.get("mist_synced", 0)),
-		"distance_haze_materials_synced": int(aux_sync.get("distance_haze_synced", 0)),
-		"suppressed_distance_haze": int(aux_sync.get("suppressed_distance_haze", 0)),
+		"clouds_materials_synced": clouds_synced,
+		"mist_materials_synced": mist_synced,
+		"distance_haze_materials_synced": haze_synced,
+		"suppressed_distance_haze": suppressed_haze,
 		"world_environments_synced": world_envs_synced,
 		"volumetric_fog_partition_m": near_start_m,
 		"single_pass_compositor_active": compositor_active,
-		"active_fog_passes": int(aux_sync.get("active_fog_passes", 1)),
-		"double_fog_count": int(aux_sync.get("double_fog_count", 0)),
-		"double_fog_eliminated": int(aux_sync.get("double_fog_count", 0)) == 0,
-		"max_sun_dir_divergence_deg": float(aux_sync.get("max_sun_dir_divergence_deg", 0.0)),
+		"active_fog_passes": active_fog_passes,
+		"double_fog_count": double_fog_count,
+		"double_fog_eliminated": double_fog_count == 0,
+		"max_sun_dir_divergence_deg": max_sun_div,
 		"aerial_params": aerial_params,
 		"uniforms": {
 			"aerial_fog_enabled": per_mat_aerial_enabled,
@@ -378,10 +670,7 @@ static func audit_scene_atmosphere_sync(
 			if seen_mats.has(mid):
 				continue
 			seen_mats[mid] = true
-			var u_names: Dictionary = {}
-			for u_v: Variant in smat.shader.get_shader_uniform_list():
-				if u_v is Dictionary:
-					u_names[str((u_v as Dictionary).get("name", ""))] = true
+			var u_names: Dictionary = (_get_shader_uniform_info(smat.shader).get("uniforms", {}) as Dictionary)
 
 			if u_names.has("aerial_fog_enabled") and smat.get_shader_parameter("aerial_fog_enabled") == true:
 				active_material_aerial = 1
@@ -434,6 +723,132 @@ static func _classify_lighting_phase(tod: float) -> String:
 	if tod >= 20.2 or tod < 5.0:
 		return "night"
 	return "day"
+
+
+static func _get_or_refresh_aerial_cache(env_root: Node, force_rescan: bool = false) -> Dictionary:
+	var root_id: int = env_root.get_instance_id()
+	if not force_rescan and _aerial_cache_by_root.has(root_id):
+		var entry: Dictionary = _aerial_cache_by_root[root_id] as Dictionary
+		var rref: WeakRef = entry.get("root_ref", null) as WeakRef
+		var robj: Variant = rref.get_ref() if rref != null else null
+		if (
+			robj == env_root
+			and not bool(entry.get("dirty", true))
+			and int(entry.get("direct_child_count", -1)) == env_root.get_child_count()
+		):
+			return entry
+	return refresh_aerial_material_cache(env_root)
+
+
+static func _prune_dead_aerial_cache_entries() -> void:
+	var dead_roots: Array = []
+	for rk_v: Variant in _aerial_cache_by_root.keys():
+		var ent: Dictionary = _aerial_cache_by_root[rk_v] as Dictionary
+		var rref: WeakRef = ent.get("root_ref", null) as WeakRef
+		var robj: Variant = rref.get_ref() if rref != null else null
+		if robj == null or not is_instance_valid(robj):
+			dead_roots.append(rk_v)
+	for dk: Variant in dead_roots:
+		_aerial_cache_by_root.erase(dk)
+
+	if _shader_uniform_cache.size() > 128:
+		var dead_shaders: Array = []
+		for sk_v: Variant in _shader_uniform_cache.keys():
+			var sent: Dictionary = _shader_uniform_cache[sk_v] as Dictionary
+			var sref: WeakRef = sent.get("shader_ref", null) as WeakRef
+			var sobj: Variant = sref.get_ref() if sref != null else null
+			if sobj == null or not is_instance_valid(sobj):
+				dead_shaders.append(sk_v)
+		for dsk: Variant in dead_shaders:
+			_shader_uniform_cache.erase(dsk)
+
+
+static func _get_shader_uniform_info(shader: Shader) -> Dictionary:
+	if shader == null:
+		return {"uniforms": {}, "path": ""}
+	var sid: int = shader.get_instance_id()
+	if _shader_uniform_cache.has(sid):
+		var cached: Dictionary = _shader_uniform_cache[sid] as Dictionary
+		var sref: WeakRef = cached.get("shader_ref", null) as WeakRef
+		if sref != null and sref.get_ref() == shader:
+			return cached
+	var u_names: Dictionary = {}
+	for u_v: Variant in shader.get_shader_uniform_list():
+		if u_v is Dictionary:
+			u_names[str((u_v as Dictionary).get("name", ""))] = true
+	var info: Dictionary = {
+		"shader_ref": weakref(shader),
+		"uniforms": u_names,
+		"path": shader.resource_path.to_lower(),
+	}
+	_shader_uniform_cache[sid] = info
+	return info
+
+
+static func _is_core_aerial_record(rec: Dictionary) -> bool:
+	var cat: String = str(rec.get("category", "other"))
+	if cat == "terrain" or cat == "horizon":
+		return true
+	return bool(rec.get("is_haze", false)) or bool(rec.get("is_clouds", false)) or bool(rec.get("is_mist", false))
+
+
+static func _classify_aerial_shader_material(smat: ShaderMaterial, is_hz: bool, is_ter: bool) -> Dictionary:
+	if smat == null or smat.shader == null:
+		return {"matched": false}
+	var u_info: Dictionary = _get_shader_uniform_info(smat.shader)
+	var u_names: Dictionary = u_info.get("uniforms", {}) as Dictionary
+	var spath: String = str(u_info.get("path", ""))
+
+	var has_all_7: bool = true
+	for req: String in REQUIRED_AERIAL_UNIFORMS:
+		if not u_names.has(req):
+			has_all_7 = false
+			break
+	var is_haze: bool = spath.ends_with("distance_haze.gdshader") or (u_names.has("max_haze_opacity") and u_names.has("density_base"))
+	var is_clouds: bool = spath.ends_with("seed_clouds.gdshader") or (u_names.has("cloud_steps") and u_names.has("cloud_cover"))
+	var is_mist: bool = spath.ends_with("seed_mist.gdshader") or (u_names.has("mist_density") and u_names.has("mist_steps"))
+	if not (has_all_7 or is_haze or is_clouds or is_mist):
+		return {"matched": false}
+	var cat: String = "horizon" if is_hz else ("terrain" if is_ter else "other")
+	return {
+		"matched": true,
+		"ref": weakref(smat),
+		"category": cat,
+		"has_all_7": has_all_7,
+		"is_haze": is_haze,
+		"is_clouds": is_clouds,
+		"is_mist": is_mist,
+	}
+
+
+static func _find_active_compositor_in_cached_envs(cached_envs: Array) -> SeedAerialCompositor:
+	for we_ref_v: Variant in cached_envs:
+		if not (we_ref_v is WeakRef):
+			continue
+		var we_obj: Variant = (we_ref_v as WeakRef).get_ref()
+		if we_obj is WorldEnvironment and is_instance_valid(we_obj):
+			var we: WorldEnvironment = we_obj as WorldEnvironment
+			if we.compositor != null:
+				for eff: CompositorEffect in we.compositor.compositor_effects:
+					if eff is SeedAerialCompositor and (eff as SeedAerialCompositor).is_single_pass_active():
+						return eff as SeedAerialCompositor
+	return null
+
+
+static func _is_horizon_node_self(node: Node) -> bool:
+	if node is Horizon:
+		return true
+	if node.has_meta("relief_category") and str(node.get_meta("relief_category", "")) == "horizon":
+		return true
+	var nname: String = str(node.name)
+	return nname == "ContinuousHorizon4Ring" or nname.begins_with("HorizonRing") or nname == "TerrainSkirtMesh"
+
+
+static func _is_terrain_node_self(node: Node) -> bool:
+	if node.has_meta("relief_category") and str(node.get_meta("relief_category", "")) == "terrain":
+		return true
+	var nname: String = str(node.name)
+	return nname == "SeedTerrainStreamer" or nname == "ProceduralTerrainChunks" or nname.begins_with("TerrainChunk_") or nname == "VoxelSurfaceMesh"
 
 
 static func _find_active_compositor_in_subtree(env_root: Node) -> SeedAerialCompositor:

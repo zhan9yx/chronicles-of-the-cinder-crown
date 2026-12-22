@@ -112,6 +112,17 @@ const TIER_VISUAL_POLICIES: Dictionary = {
 		"district_cull_distance_m": 900.0,
 		"citadel_cull_distance_m": 2800.0,
 		"hlod_distances_m": [40.0, 110.0, 280.0],
+		"district_shadow_distance_m": 90.0,
+		"citadel_shadow_distance_m": 160.0,
+		"detail_trim_cull_distance_m": 140.0,
+		"arcade_trim_vis_end_m": 140.0,
+		"arcade_macro_vis_end_m": 450.0,
+		"plinth_vis_end_m": 180.0,
+		"plinth_shadow_distance_m": 75.0,
+		"prop_medium_vis_end_m": 120.0,
+		"prop_small_vis_end_m": 65.0,
+		"prop_shadow_distance_m": 60.0,
+		"citadel_far_lod_tier": 2,
 		"shadow_max_distance_m": 120.0,
 		"shadow_splits": 1,
 		"volumetric_fog_enabled": false,
@@ -121,6 +132,9 @@ const TIER_VISUAL_POLICIES: Dictionary = {
 		"shared_material_atlas_required": true,
 		"soft_draw_call_target": 550,
 		"soft_triangle_target": 700000,
+		"soft_visible_triangle_target": 2600000,
+		"soft_shadow_triangle_target": 1200000,
+		"soft_shadow_draw_call_target": 700,
 		"stage_budget_ms": {
 			"base_geometry": 3.2,
 			"shadows": 1.1,
@@ -152,6 +166,17 @@ const TIER_VISUAL_POLICIES: Dictionary = {
 		"district_cull_distance_m": 1250.0,
 		"citadel_cull_distance_m": 2800.0,
 		"hlod_distances_m": [56.0, 160.0, 420.0],
+		"district_shadow_distance_m": 115.0,
+		"citadel_shadow_distance_m": 210.0,
+		"detail_trim_cull_distance_m": 180.0,
+		"arcade_trim_vis_end_m": 170.0,
+		"arcade_macro_vis_end_m": 650.0,
+		"plinth_vis_end_m": 260.0,
+		"plinth_shadow_distance_m": 100.0,
+		"prop_medium_vis_end_m": 155.0,
+		"prop_small_vis_end_m": 85.0,
+		"prop_shadow_distance_m": 85.0,
+		"citadel_far_lod_tier": 2,
 		"shadow_max_distance_m": 240.0,
 		"shadow_splits": 2,
 		"volumetric_fog_enabled": true,
@@ -161,6 +186,9 @@ const TIER_VISUAL_POLICIES: Dictionary = {
 		"shared_material_atlas_required": true,
 		"soft_draw_call_target": 950,
 		"soft_triangle_target": 1050000,
+		"soft_visible_triangle_target": 3600000,
+		"soft_shadow_triangle_target": 1800000,
+		"soft_shadow_draw_call_target": 950,
 		"stage_budget_ms": {
 			"base_geometry": 3.9,
 			"shadows": 1.6,
@@ -192,6 +220,17 @@ const TIER_VISUAL_POLICIES: Dictionary = {
 		"district_cull_distance_m": 1800.0,
 		"citadel_cull_distance_m": 2800.0,
 		"hlod_distances_m": [72.0, 220.0, 650.0],
+		"district_shadow_distance_m": 140.0,
+		"citadel_shadow_distance_m": 260.0,
+		"detail_trim_cull_distance_m": 220.0,
+		"arcade_trim_vis_end_m": 200.0,
+		"arcade_macro_vis_end_m": 900.0,
+		"plinth_vis_end_m": 380.0,
+		"plinth_shadow_distance_m": 130.0,
+		"prop_medium_vis_end_m": 190.0,
+		"prop_small_vis_end_m": 100.0,
+		"prop_shadow_distance_m": 110.0,
+		"citadel_far_lod_tier": 2,
 		"shadow_max_distance_m": 420.0,
 		"shadow_splits": 4,
 		"volumetric_fog_enabled": true,
@@ -201,6 +240,9 @@ const TIER_VISUAL_POLICIES: Dictionary = {
 		"shared_material_atlas_required": true,
 		"soft_draw_call_target": 1500,
 		"soft_triangle_target": 1500000,
+		"soft_visible_triangle_target": 5000000,
+		"soft_shadow_triangle_target": 2500000,
+		"soft_shadow_draw_call_target": 1200,
 		"stage_budget_ms": {
 			"base_geometry": 4.5,
 			"shadows": 2.0,
@@ -232,6 +274,17 @@ const TIER_VISUAL_POLICIES: Dictionary = {
 		"district_cull_distance_m": 2600.0,
 		"citadel_cull_distance_m": 3200.0,
 		"hlod_distances_m": [110.0, 320.0, 1100.0],
+		"district_shadow_distance_m": 190.0,
+		"citadel_shadow_distance_m": 360.0,
+		"detail_trim_cull_distance_m": 320.0,
+		"arcade_trim_vis_end_m": 260.0,
+		"arcade_macro_vis_end_m": 1400.0,
+		"plinth_vis_end_m": 600.0,
+		"plinth_shadow_distance_m": 180.0,
+		"prop_medium_vis_end_m": 240.0,
+		"prop_small_vis_end_m": 130.0,
+		"prop_shadow_distance_m": 150.0,
+		"citadel_far_lod_tier": 1,
 		"shadow_max_distance_m": 600.0,
 		"shadow_splits": 4,
 		"volumetric_fog_enabled": true,
@@ -241,6 +294,9 @@ const TIER_VISUAL_POLICIES: Dictionary = {
 		"shared_material_atlas_required": true,
 		"soft_draw_call_target": 2600,
 		"soft_triangle_target": 2600000,
+		"soft_visible_triangle_target": 7500000,
+		"soft_shadow_triangle_target": 4200000,
+		"soft_shadow_draw_call_target": 1700,
 		"stage_budget_ms": {
 			"base_geometry": 4.5,
 			"shadows": 2.0,
@@ -301,6 +357,10 @@ var _collision_gap_frames_total: int = 0
 var _active_degradation_level: int = 0
 var _last_degradation_report: Dictionary = {}
 var _last_site_metrics: Dictionary = {}
+var _last_visible_triangles: int = 0
+var _last_shadow_triangles: int = 0
+var _last_visible_draw_calls: int = 0
+var _last_shadow_draw_calls: int = 0
 
 
 # ============================================================================
@@ -452,6 +512,44 @@ func reset_samples() -> void:
 	_active_degradation_level = 0
 	_last_degradation_report.clear()
 	_last_site_metrics.clear()
+	_last_visible_triangles = 0
+	_last_shadow_triangles = 0
+	_last_visible_draw_calls = 0
+	_last_shadow_draw_calls = 0
+
+
+func record_geometry_metrics(
+	visible_triangles: int,
+	shadow_triangles: int,
+	visible_draw_calls: int = 0,
+	shadow_draw_calls: int = 0
+) -> void:
+	_last_visible_triangles = maxi(visible_triangles, 0)
+	_last_shadow_triangles = maxi(shadow_triangles, 0)
+	_last_visible_draw_calls = maxi(visible_draw_calls, 0)
+	_last_shadow_draw_calls = maxi(shadow_draw_calls, 0)
+
+
+func get_geometry_budget_summary() -> Dictionary:
+	var policy: Dictionary = get_tier_visual_policy(_quality_tier)
+	var vis_budget: int = int(policy.get("soft_visible_triangle_target", 5000000))
+	var sh_budget: int = int(policy.get("soft_shadow_triangle_target", 2500000))
+	var sh_dc_budget: int = int(policy.get("soft_shadow_draw_call_target", 1200))
+	var sh_ratio: float = (float(_last_shadow_triangles) / float(maxi(_last_visible_triangles, 1))) if _last_visible_triangles > 0 else 0.0
+	return {
+		"quality_tier": _quality_tier,
+		"visible_triangles": _last_visible_triangles,
+		"shadow_triangles": _last_shadow_triangles,
+		"visible_draw_calls": _last_visible_draw_calls,
+		"shadow_draw_calls": _last_shadow_draw_calls,
+		"visible_triangle_budget": vis_budget,
+		"shadow_triangle_budget": sh_budget,
+		"shadow_draw_call_budget": sh_dc_budget,
+		"visible_within_budget": _last_visible_triangles <= vis_budget,
+		"shadow_within_budget": _last_shadow_triangles <= sh_budget,
+		"shadow_draw_calls_within_budget": _last_shadow_draw_calls <= sh_dc_budget,
+		"shadow_ratio": snappedf(sh_ratio, 0.0001),
+	}
 
 
 func record_cpu_frame_ms(frame_ms: float) -> void:
@@ -578,11 +676,19 @@ func evaluate_degradation(metrics: Dictionary = {}) -> Dictionary:
 		overrun_stages.append("terrain_commit")
 		_append_unique_actions(recommended_actions, action_seen, DEGRADATION_ACTIONS_BY_STAGE["terrain_commit"])
 
-	var active_tris: int = int(metrics.get("active_triangles", 0))
-	var draw_calls: int = int(metrics.get("draw_calls", 0))
+	var active_tris: int = int(metrics.get("visible_triangles", metrics.get("active_triangles", _last_visible_triangles)))
+	var shadow_tris: int = int(metrics.get("shadow_triangles", _last_shadow_triangles))
+	var draw_calls: int = int(metrics.get("visible_draw_calls", metrics.get("draw_calls", _last_visible_draw_calls)))
+	var shadow_dc: int = int(metrics.get("shadow_draw_calls", _last_shadow_draw_calls))
+	if metrics.has("visible_triangles") or metrics.has("shadow_triangles") or metrics.has("shadow_draw_calls"):
+		record_geometry_metrics(active_tris, shadow_tris, draw_calls, shadow_dc)
 	var tri_target: int = int(policy.get("soft_triangle_target", 1500000))
+	var vis_tri_budget: int = int(policy.get("soft_visible_triangle_target", 5000000))
+	var sh_tri_budget: int = int(policy.get("soft_shadow_triangle_target", 2500000))
+	var sh_dc_budget: int = int(policy.get("soft_shadow_draw_call_target", 1200))
 	var dc_target: int = int(policy.get("soft_draw_call_target", 1500))
-	if active_tris > tri_target:
+	var eff_tri_limit: int = tri_target if metrics.has("active_triangles") and not metrics.has("visible_triangles") else vis_tri_budget
+	if active_tris > eff_tri_limit:
 		if not overrun_stages.has("base_geometry"):
 			overrun_stages.append("base_geometry")
 		_append_unique_actions(recommended_actions, action_seen, DEGRADATION_ACTIONS_BY_STAGE["base_geometry"])
@@ -590,6 +696,10 @@ func evaluate_degradation(metrics: Dictionary = {}) -> Dictionary:
 		if not overrun_stages.has("base_geometry"):
 			overrun_stages.append("base_geometry")
 		_append_unique_actions(recommended_actions, action_seen, ["merge_district_multimesh_batches", "tighten_district_hlod_distance"])
+	if shadow_tris > sh_tri_budget or shadow_dc > sh_dc_budget:
+		if not overrun_stages.has("shadows"):
+			overrun_stages.append("shadows")
+		_append_unique_actions(recommended_actions, action_seen, DEGRADATION_ACTIONS_BY_STAGE["shadows"])
 
 	var deg_level: int = clampi(overrun_stages.size(), 0, 4)
 	if deg_level >= 3 and _quality_tier != "Low":
@@ -650,6 +760,19 @@ func evaluate_degradation(metrics: Dictionary = {}) -> Dictionary:
 			"collision_gap_frames_total": _collision_gap_frames_total,
 			"collision_gap_zero": collision_ok,
 		},
+		"geometry_measured": {
+			"visible_triangles": active_tris,
+			"shadow_triangles": shadow_tris,
+			"visible_draw_calls": draw_calls,
+			"shadow_draw_calls": shadow_dc,
+			"visible_triangle_budget": vis_tri_budget,
+			"shadow_triangle_budget": sh_tri_budget,
+			"shadow_draw_call_budget": sh_dc_budget,
+			"visible_within_budget": active_tris <= vis_tri_budget,
+			"shadow_within_budget": shadow_tris <= sh_tri_budget,
+			"shadow_draw_calls_within_budget": shadow_dc <= sh_dc_budget,
+			"shadow_ratio": snappedf(float(shadow_tris) / float(maxi(active_tris, 1)), 0.0001) if active_tris > 0 else 0.0,
+		},
 		"degradation_level": deg_level,
 		"overrun_stages": overrun_stages,
 		"recommended_actions": recommended_actions,
@@ -676,6 +799,7 @@ func build_telemetry_report(site_snapshot: Dictionary = {}) -> Dictionary:
 		"high_stage_budget_total_ms": get_stage_budget_sum_ms(HIGH_STAGE_BUDGET_MS),
 		"cpu_budget_targets": CPU_BUDGET_TARGETS.duplicate(true),
 		"degradation": deg,
+		"geometry_budget": deg.get("geometry_measured", get_geometry_budget_summary()),
 		"gpu_frame_time_unverified": bool(deg.get("gpu_frame_time_unverified", true)),
 		"gpu_verification_status": str(deg.get("gpu_verification_status", "gpu_frame_time_unverified")),
 		"can_claim_60fps": bool(deg.get("can_claim_60fps", false)),

@@ -120,12 +120,26 @@ vec2 seed_gnd_rot2(vec2 p, float angle_rad) {
 	return vec2(ca * p.x - sa * p.y, sa * p.x + ca * p.y);
 }
 
+float seed_gnd_fbm2(vec2 p) {
+	// Precomputed cos(0.618), sin(0.618) avoids per-octave trig ALU
+	const float CA = 0.81503542;
+	const float SA = 0.57941113;
+	float v = 0.6666667 * seed_gnd_noise2(p);
+	vec2 p2 = p * 2.03;
+	p2 = vec2(CA * p2.x - SA * p2.y, SA * p2.x + CA * p2.y) + vec2(17.31, -11.47);
+	v += 0.3333333 * seed_gnd_noise2(p2);
+	return v;
+}
+
 float seed_gnd_fbm3(vec2 p) {
+	const float CA = 0.81503542;
+	const float SA = 0.57941113;
 	float v = 0.0;
 	float amp = 0.5;
 	for (int i = 0; i < 3; i++) {
 		v += amp * seed_gnd_noise2(p);
-		p = seed_gnd_rot2(p * 2.03, 0.618) + vec2(17.31, -11.47);
+		vec2 ps = p * 2.03;
+		p = vec2(CA * ps.x - SA * ps.y, SA * ps.x + CA * ps.y) + vec2(17.31, -11.47);
 		amp *= 0.5;
 	}
 	return v;
@@ -304,7 +318,7 @@ vec2 seed_gnd_stochastic_variant_uv(vec2 world_xy, vec2 cell_id, float antitile_
 float seed_gnd_eval_stochastic_patch_noise(vec2 world_xy, float patch_scale_m, float cell_m, float antitile_str, float seed_offset) {
 	float inv_patch = 1.0 / clamp(patch_scale_m, 0.8, 4.0);
 	if (antitile_str <= 0.001) {
-		return seed_gnd_fbm3(world_xy * inv_patch + vec2(seed_offset, -seed_offset * 0.7));
+		return seed_gnd_fbm2(world_xy * inv_patch + vec2(seed_offset, -seed_offset * 0.7));
 	}
 	vec2 v0;
 	vec2 v1;
@@ -316,9 +330,9 @@ float seed_gnd_eval_stochastic_patch_noise(vec2 world_xy, float patch_scale_m, f
 	vec2 uv1 = seed_gnd_stochastic_variant_uv(world_xy * inv_patch, v1, antitile_str, seed_offset);
 	vec2 uv2 = seed_gnd_stochastic_variant_uv(world_xy * inv_patch, v2, antitile_str, seed_offset);
 
-	float n0 = seed_gnd_fbm3(uv0);
-	float n1 = seed_gnd_fbm3(uv1);
-	float n2 = seed_gnd_fbm3(uv2);
+	float n0 = seed_gnd_fbm2(uv0);
+	float n1 = seed_gnd_fbm2(uv1);
+	float n2 = seed_gnd_fbm2(uv2);
 	// Contrast-preserving variance blend around 0.5
 	float blended = 0.5 + (w.x * (n0 - 0.5) + w.y * (n1 - 0.5) + w.z * (n2 - 0.5)) / sqrt(max(dot(w, w), 0.15));
 	return clamp(blended, 0.0, 1.0);
@@ -329,7 +343,87 @@ float seed_gnd_eval_stochastic_patch_noise(vec2 world_xy, float patch_scale_m, f
 //    Freq 1: Macro geology & wetness regions           (12.0 - 48.0 m)
 //    Freq 2: Patches, wear, curb gravel/soil & moss    (0.8  - 4.0  m)
 //    Freq 3: Crisp voxel grain & micro stone speckles  (0.03125 - 0.25 m)
+//    WP-PERF-E Diet: collapsed from 12 fbm3 (38 noise2, 96 trig) down to
+//    4 cheap 2-octave fbm2 lookups near (2 far > 110 m), zero trig, and
+//    distance-gated micro voxel grain (smooth fade 35-45 m, branch-skipped > 45 m).
 // -----------------------------------------------------------------------------
+void seed_gnd_eval_3freq_field(
+	vec3 world_pos,
+	float cam_dist,
+	out float out_macro_geo,
+	out float out_macro_wet,
+	out float out_patch_wear,
+	out float out_patch_moss,
+	out float out_patch_intrusion,
+	out float out_voxel_grain
+) {
+	// Precomputed constant rotations (0.645 rad, 0.510 rad, -0.830 rad, atan(0.5)) -> 0 trig ALU
+	const float C_M2 = 0.79909450;
+	const float S_M2 = 0.60120544;
+	const float C_P1 = 0.87274410;
+	const float S_P1 = 0.48817796;
+	const float C_P2 = 0.67487576;
+	const float S_P2 = -0.73793137;
+	const float C_PY = 0.89442719;
+	const float S_PY = 0.44721360;
+
+	// Frequency 1: Macro geology & wetness regions (12-48 m, golden-ratio dual 2-octave bands)
+	float macro_m = clamp(v07_ground_macro_scale_m, 12.0, 48.0);
+	float inv_m1 = 1.0 / macro_m;
+	float inv_m2 = 1.0 / clamp(macro_m * 1.6180339, 12.0, 48.0);
+	vec2 mp1 = world_pos.xz * inv_m1 + vec2(world_pos.y * 0.015, -world_pos.y * 0.011);
+	float mg_a = seed_gnd_fbm2(mp1);
+	vec2 wp2 = world_pos.xz * inv_m2 + vec2((mg_a - 0.5) * 0.32, (0.5 - mg_a) * 0.26);
+	vec2 mp2 = vec2(C_M2 * wp2.x - S_M2 * wp2.y, S_M2 * wp2.x + C_M2 * wp2.y) + vec2(27.4, -19.8);
+	float mg_b = seed_gnd_fbm2(mp2);
+
+	out_macro_geo = clamp(mg_a * 0.58 + mg_b * 0.42, 0.0, 1.0);
+	out_macro_wet = clamp(mg_b * 0.66 + (1.0 - mg_a) * 0.34, 0.0, 1.0);
+
+	// Frequency 2: Domain-warped, rotated mid-scale patches (0.8-4.0 m)
+	// Fades cleanly into macro geology beyond 90-110 m where 1-4 m patches are sub-pixel.
+	float meso_w = 1.0 - smoothstep(90.0, 110.0, cam_dist);
+	if (cam_dist < 110.0 && meso_w > 0.001) {
+		float patch_m = clamp(v07_ground_patch_scale_m, 0.8, 4.0);
+		float inv_p1 = 1.0 / patch_m;
+		float inv_p2 = 1.0 / clamp(patch_m * 0.78, 0.8, 4.0);
+		float at_str = clamp(v07_ground_antitiling_strength, 0.0, 1.0);
+		vec2 warp_vec = vec2(mg_a - 0.5, mg_b - 0.5) * (1.85 * at_str);
+
+		vec2 uv_p1 = world_pos.xz * inv_p1 + warp_vec;
+		vec2 rp1 = vec2(C_P1 * uv_p1.x - S_P1 * uv_p1.y, S_P1 * uv_p1.x + C_P1 * uv_p1.y) + vec2(5.1, -3.57);
+		float p_wear = seed_gnd_fbm2(rp1);
+
+		vec2 uv_p2 = world_pos.xz * inv_p2 + vec2(warp_vec.y, -warp_vec.x);
+		vec2 rp2 = vec2(C_P2 * uv_p2.x - S_P2 * uv_p2.y, S_P2 * uv_p2.x + C_P2 * uv_p2.y) + vec2(23.7, -16.59);
+		float p_moss = seed_gnd_fbm2(rp2);
+
+		float p_intr = clamp(p_wear * 0.46 + p_moss * 0.54, 0.0, 1.0);
+		out_patch_wear = mix(out_macro_geo, p_wear, meso_w);
+		out_patch_moss = mix(out_macro_wet, p_moss, meso_w);
+		out_patch_intrusion = mix(clamp(mg_a * 0.42 + mg_b * 0.58, 0.0, 1.0), p_intr, meso_w);
+	} else {
+		out_patch_wear = out_macro_geo;
+		out_patch_moss = out_macro_wet;
+		out_patch_intrusion = clamp(mg_a * 0.42 + mg_b * 0.58, 0.0, 1.0);
+	}
+
+	// Frequency 3: Crisp voxel grain (0.03125-0.25 m), smoothly faded 35-45 m & skipped > 45 m
+	if (cam_dist <= 45.0) {
+		float micro_w = 1.0 - smoothstep(35.0, 45.0, cam_dist);
+		float grain_m = clamp(v07_ground_voxel_grain_m, 0.03125, 0.25);
+		float inv_g = 1.0 / grain_m;
+		vec2 g_cell_a = floor(world_pos.xz * inv_g + vec2(floor(world_pos.y * inv_g * 0.5) * 0.37));
+		vec2 rot_g = vec2(C_PY * world_pos.x - S_PY * world_pos.z, S_PY * world_pos.x + C_PY * world_pos.z);
+		vec2 g_cell_b = floor(rot_g * (inv_g * 1.5));
+		float ga = seed_gnd_hash21(g_cell_a + vec2(3.7, 19.1));
+		float gb = seed_gnd_hash21(g_cell_b + vec2(41.2, 7.3));
+		out_voxel_grain = mix(0.5, clamp(ga * 0.62 + gb * 0.38, 0.0, 1.0), micro_w);
+	} else {
+		out_voxel_grain = 0.5;
+	}
+}
+
 void seed_gnd_eval_3freq_field(
 	vec3 world_pos,
 	out float out_macro_geo,
@@ -339,42 +433,16 @@ void seed_gnd_eval_3freq_field(
 	out float out_patch_intrusion,
 	out float out_voxel_grain
 ) {
-	// Frequency 1: Macro geology & wetness regions (12-48 m, golden-ratio dual bands)
-	float macro_m = clamp(v07_ground_macro_scale_m, 12.0, 48.0);
-	float inv_m1 = 1.0 / macro_m;
-	float inv_m2 = 1.0 / clamp(macro_m * 1.6180339, 12.0, 48.0);
-	vec2 macro_warp = vec2(
-		seed_gnd_noise2(world_pos.xz * (inv_m2 * 0.85) + vec2(3.7, -14.2)) - 0.5,
-		seed_gnd_noise2(world_pos.xz * (inv_m2 * 0.85) + vec2(-19.1, 8.4)) - 0.5
-	) * (macro_m * 0.22);
-	vec2 mp = world_pos.xz + macro_warp;
-	float mg_a = seed_gnd_fbm3(mp * inv_m1 + vec2(world_pos.y * 0.015, -world_pos.y * 0.011));
-	float mg_b = seed_gnd_fbm3(seed_gnd_rot2(mp * inv_m2, 0.645) + vec2(27.4, -19.8));
-	out_macro_geo = clamp(mg_a * 0.58 + mg_b * 0.42, 0.0, 1.0);
-	out_macro_wet = clamp(
-		seed_gnd_fbm3(seed_gnd_rot2(mp * inv_m1, -0.52) + vec2(-41.2, 13.6)) * 0.64
-		+ mg_b * 0.36,
+	seed_gnd_eval_3freq_field(
+		world_pos,
 		0.0,
-		1.0
+		out_macro_geo,
+		out_macro_wet,
+		out_patch_wear,
+		out_patch_moss,
+		out_patch_intrusion,
+		out_voxel_grain
 	);
-
-	// Frequency 2: Stochastically rotated mid-scale patches (0.8-4.0 m)
-	float patch_m = clamp(v07_ground_patch_scale_m, 0.8, 4.0);
-	float cell_m = clamp(v07_ground_antitiling_cell_m, 2.5, 16.0);
-	float at_str = clamp(v07_ground_antitiling_strength, 0.0, 1.0);
-	out_patch_wear = seed_gnd_eval_stochastic_patch_noise(world_pos.xz, patch_m, cell_m, at_str, 5.1);
-	out_patch_moss = seed_gnd_eval_stochastic_patch_noise(world_pos.xz, clamp(patch_m * 0.78, 0.8, 4.0), cell_m * 1.13, at_str, 23.7);
-	out_patch_intrusion = seed_gnd_eval_stochastic_patch_noise(world_pos.xz, clamp(patch_m * 1.18, 0.8, 4.0), cell_m * 0.89, at_str, 51.3);
-
-	// Frequency 3: Voxel grain (0.03125-0.25 m) combining orthogonal + Pythagorean-rotated voxel lattices
-	float grain_m = clamp(v07_ground_voxel_grain_m, 0.03125, 0.25);
-	float inv_g = 1.0 / grain_m;
-	vec2 g_cell_a = floor(world_pos.xz * inv_g + vec2(floor(world_pos.y * inv_g * 0.5) * 0.37));
-	vec2 rot_g = seed_gnd_rot2(world_pos.xz, 0.4636476); // atan(0.5) Pythagorean lattice
-	vec2 g_cell_b = floor(rot_g * (inv_g * 1.5));
-	float ga = seed_gnd_hash21(g_cell_a + vec2(3.7, 19.1));
-	float gb = seed_gnd_hash21(g_cell_b + vec2(41.2, 7.3));
-	out_voxel_grain = clamp(ga * 0.62 + gb * 0.38, 0.0, 1.0);
 }
 
 // -----------------------------------------------------------------------------
@@ -455,7 +523,8 @@ vec3 seed_gnd_eval_voronoi_stone(
 	float jitter_amp,
 	bool quantized_voxel_step,
 	float cell_fw_max,
-	float aa_w
+	float aa_w,
+	float cam_dist
 ) {
 	vec2 safe_cell = max(base_cell_m, vec2(0.18));
 	vec2 p = uv / safe_cell;
@@ -464,31 +533,37 @@ vec3 seed_gnd_eval_voronoi_stone(
 
 	float d1 = 8.0;
 	float d2 = 8.0;
-	float best_id = 0.5;
+	vec2 best_cell = ip;
 	vec2 best_delta = vec2(0.0);
+	float j_amp = clamp(jitter_amp, 0.15, 0.88);
 
 	for (int gy = -1; gy <= 1; gy++) {
 		for (int gx = -1; gx <= 1; gx++) {
 			vec2 g = vec2(float(gx), float(gy));
 			vec2 cell = ip + g;
 			vec2 rnd = seed_gnd_hash22(cell + vec2(3.1, 17.9));
-			vec2 pt = g + vec2(0.5) + (rnd - vec2(0.5)) * clamp(jitter_amp, 0.15, 0.88);
+			vec2 pt = g + vec2(0.5) + (rnd - vec2(0.5)) * j_amp;
 			vec2 diff = pt - fp;
 			float dist = dot(diff, diff);
 			if (dist < d1) {
 				d2 = d1;
 				d1 = dist;
 				best_delta = diff;
-				best_id = seed_gnd_hash21(cell + vec2(29.7, 11.3));
+				best_cell = cell;
 			} else if (dist < d2) {
 				d2 = dist;
 			}
 		}
 	}
 
+	float best_id = seed_gnd_hash21(best_cell + vec2(29.7, 11.3));
 	float edge_dist = max(sqrt(d2) - sqrt(d1), 0.0);
-	// Slight organic edge chip wobble in rough stone mode
-	float chip = (seed_gnd_noise2(p * 3.8 + best_id * 11.0) - 0.5) * (quantized_voxel_step ? 0.048 : 0.018);
+	// Slight organic edge chip wobble close up (< 28 m), zero extra noise beyond
+	float chip = 0.0;
+	if (cam_dist < 28.0) {
+		float chip_fade = 1.0 - smoothstep(20.0, 28.0, cam_dist);
+		chip = (seed_gnd_noise2(p * 3.8 + best_id * 11.0) - 0.5) * (quantized_voxel_step ? 0.048 : 0.018) * chip_fade;
+	}
 	float eff_edge = max(edge_dist + chip, 0.0);
 
 	float seam_thresh = mortar_w * (quantized_voxel_step ? 1.55 : 1.35);
@@ -511,7 +586,10 @@ vec3 seed_gnd_eval_stone_cell_domain(
 	float mortar_w,
 	float at_s,
 	float cell_fw_max,
-	float aa_w
+	float aa_w,
+	float cam_dist,
+	float voronoi_lod,
+	float patch_mix_in
 ) {
 	float ang_hash = seed_gnd_hash21(cell_id + vec2(17.3, 41.9));
 	float scl_hash = seed_gnd_hash21(cell_id + vec2(61.7, 9.1));
@@ -524,23 +602,34 @@ vec3 seed_gnd_eval_stone_cell_domain(
 		vec2 p_uv = seed_gnd_rot2(uv + gentle_warp * (0.28 * at_s), bay_ang) + off * (0.45 * at_s);
 		return seed_gnd_eval_irregular_flagstone(p_uv, base_cell * bay_scl, mortar_w * 0.85, at_s, cell_fw_max, aa_w, false);
 	} else if (style_preset == 1) {
-		// Style B: Weathered cobblestone (rotated organic setts blended with arched irregular courses)
+		// Style B: Weathered cobblestone (3x3 Voronoi gated to < 42 m, smooth cross-fade 32..42 m to clean courses)
 		float cob_ang = ang_hash * 6.2831853 * at_s;
 		float cob_scl = mix(1.0, mix(0.86, 1.18, scl_hash), at_s);
 		vec2 p_uv = seed_gnd_rot2(uv + gentle_warp * (0.65 * at_s), cob_ang) + off * at_s;
-		vec3 vor = seed_gnd_eval_voronoi_stone(p_uv, base_cell * vec2(0.76, 0.76) * cob_scl, mortar_w * 1.05, 0.74, false, cell_fw_max, aa_w);
 		vec3 crs = seed_gnd_eval_irregular_flagstone(p_uv, base_cell * vec2(0.88, 0.78) * cob_scl, mortar_w * 1.10, at_s, cell_fw_max, aa_w, false);
-		float patch_mix = smoothstep(0.28, 0.74, seed_gnd_fbm3(uv * 0.24 + vec2(9.2, -15.4)));
-		return mix(vor, crs, patch_mix * 0.38);
+		if (cam_dist < 42.0 && voronoi_lod > 0.001) {
+			vec3 vor = seed_gnd_eval_voronoi_stone(p_uv, base_cell * vec2(0.76, 0.76) * cob_scl, mortar_w * 1.05, 0.74, false, cell_fw_max, aa_w, cam_dist);
+			vec3 blended = mix(vor, crs, patch_mix_in * 0.38);
+			return mix(crs, blended, voronoi_lod);
+		}
+		return crs;
 	}
-	// Style C: Rough-hewn voxel stone interlocking with rich soil & gravel
+	// Style C: Rough-hewn voxel stone interlocking with rich soil & gravel (3x3 Voronoi gated < 42 m)
 	float rough_ang = ang_hash * 6.2831853 * at_s;
 	float rough_scl = mix(1.0, mix(0.84, 1.22, scl_hash), at_s);
 	vec2 p_uv = seed_gnd_rot2(uv + gentle_warp * (0.82 * at_s), rough_ang) + off * at_s;
-	return seed_gnd_eval_voronoi_stone(p_uv, base_cell * vec2(0.96, 0.92) * rough_scl, mortar_w * 1.22, 0.84, true, cell_fw_max, aa_w);
+	if (cam_dist < 42.0 && voronoi_lod > 0.001) {
+		vec3 vor_c = seed_gnd_eval_voronoi_stone(p_uv, base_cell * vec2(0.96, 0.92) * rough_scl, mortar_w * 1.22, 0.84, true, cell_fw_max, aa_w, cam_dist);
+		if (voronoi_lod < 0.999) {
+			vec3 crs_c = seed_gnd_eval_irregular_flagstone(p_uv, base_cell * vec2(0.96, 0.92) * rough_scl, mortar_w * 1.22, at_s, cell_fw_max, aa_w, false);
+			return mix(crs_c, vor_c, voronoi_lod);
+		}
+		return vor_c;
+	}
+	return seed_gnd_eval_irregular_flagstone(p_uv, base_cell * vec2(0.96, 0.92) * rough_scl, mortar_w * 1.22, at_s, cell_fw_max, aa_w, false);
 }
 
-// Unified world-space stochastic stone evaluator shared across terrain, plazas, streets, foundations & walls.
+// Unified world-space stochastic stone evaluator with distance-LOD Voronoi/micro-grain gating.
 void seed_gnd_eval_unified_stone(
 	vec2 uv,
 	bool is_wall,
@@ -554,6 +643,7 @@ void seed_gnd_eval_unified_stone(
 	float antitile_cell_m,
 	float cell_fw_max,
 	float aa_w,
+	float cam_dist,
 	out float out_height,
 	out float out_mortar,
 	out float out_stone_id,
@@ -564,24 +654,51 @@ void seed_gnd_eval_unified_stone(
 	vec2 base_cell = vec2(eff_unit, eff_unit * eff_aspect);
 	float at_s = clamp(antitile_str, 0.0, 1.0);
 
-	// Crisp micro-voxel mineral grain strictly in 0.03125-0.25 m band
-	float g_m = clamp(voxel_grain_m, 0.03125, 0.25);
-	float inv_g = 1.0 / g_m;
-	float ga = seed_gnd_hash21(floor(uv * inv_g) + vec2(5.3, 21.7));
-	float gb = seed_gnd_hash21(floor(seed_gnd_rot2(uv, 0.4636476) * (inv_g * 1.5)) + vec2(37.1, 9.4));
-	out_micro_grain = mix(0.5, ga * 0.62 + gb * 0.38, aa_w);
+	// Fast far path (>= 56 m or fully AA-attenuated): 1-tap macro stone tint, 0 Voronoi, 0 micro grain
+	if (cam_dist >= 56.0 || aa_w <= 0.005) {
+		float macro_id = seed_gnd_noise2(uv * (0.35 / eff_unit) + vec2(7.3, -11.9));
+		out_micro_grain = 0.5;
+		out_height = mix(0.74, 0.84, macro_id);
+		out_mortar = 0.0;
+		out_stone_id = mix(0.5, macro_id, aa_w);
+		return;
+	}
+
+	// Crisp micro-voxel mineral grain strictly in 0.03125-0.25 m band, branch-skipped > 45 m
+	if (cam_dist <= 45.0) {
+		const float C_PY = 0.89442719;
+		const float S_PY = 0.44721360;
+		float micro_lod = (1.0 - smoothstep(35.0, 45.0, cam_dist)) * aa_w;
+		float g_m = clamp(voxel_grain_m, 0.03125, 0.25);
+		float inv_g = 1.0 / g_m;
+		float ga = seed_gnd_hash21(floor(uv * inv_g) + vec2(5.3, 21.7));
+		vec2 ruv = vec2(C_PY * uv.x - S_PY * uv.y, S_PY * uv.x + C_PY * uv.y);
+		float gb = seed_gnd_hash21(floor(ruv * (inv_g * 1.5)) + vec2(37.1, 9.4));
+		out_micro_grain = mix(0.5, ga * 0.62 + gb * 0.38, micro_lod);
+	} else {
+		out_micro_grain = 0.5;
+	}
+
+	float voronoi_lod = 1.0 - smoothstep(32.0, 42.0, cam_dist);
+	float stone_detail_lod = 1.0 - smoothstep(46.0, 56.0, cam_dist);
 
 	if (is_wall) {
 		// Vertical foundations & retaining walls keep gravity-aligned horizontal beds at exact wall_course_m scale
 		vec3 wall_res = seed_gnd_eval_irregular_flagstone(uv, base_cell, mortar_w, at_s, cell_fw_max, aa_w, true);
-		if (style_preset == 2) {
-			// Style C: rough-hewn voxel strata wall blends polygonal rock cleavage into courses
-			vec3 rough_res = seed_gnd_eval_voronoi_stone(uv, base_cell * vec2(0.95, 0.90), mortar_w * 1.15, 0.68, true, cell_fw_max, aa_w);
-			wall_res = mix(wall_res, rough_res, 0.42);
+		if (style_preset == 2 && cam_dist < 42.0 && voronoi_lod > 0.001) {
+			// Style C: rough-hewn voxel strata wall blends polygonal rock cleavage into courses (< 42 m)
+			vec3 rough_res = seed_gnd_eval_voronoi_stone(uv, base_cell * vec2(0.95, 0.90), mortar_w * 1.15, 0.68, true, cell_fw_max, aa_w, cam_dist);
+			wall_res = mix(wall_res, rough_res, 0.42 * voronoi_lod);
 		}
 		out_height = clamp(wall_res.x * 0.84 + out_micro_grain * 0.16, 0.0, 1.0);
 		out_mortar = clamp(wall_res.y, 0.0, 1.0);
 		out_stone_id = clamp(wall_res.z, 0.0, 1.0);
+		if (stone_detail_lod < 0.999) {
+			float macro_id = seed_gnd_noise2(uv * (0.35 / eff_unit) + vec2(7.3, -11.9));
+			out_height = mix(mix(0.74, 0.84, macro_id), out_height, stone_detail_lod);
+			out_mortar *= stone_detail_lod;
+			out_stone_id = mix(mix(0.5, macro_id, aa_w), out_stone_id, stone_detail_lod);
+		}
 		return;
 	}
 
@@ -615,25 +732,74 @@ void seed_gnd_eval_unified_stone(
 		w_b = w.z;
 	}
 
-	// Smooth domain warp prevents straight periodic runs across 1-8 m spans
+	// Smooth low-frequency domain warp (single-octave value noise replaces 2x fbm3)
 	vec2 gentle_warp = vec2(
-		seed_gnd_fbm3(uv * 0.17 + vec2(4.1, -9.3)) - 0.5,
-		seed_gnd_fbm3(uv * 0.17 + vec2(-12.7, 6.8)) - 0.5
+		seed_gnd_noise2(uv * 0.17 + vec2(4.1, -9.3)) - 0.5,
+		seed_gnd_noise2(uv * 0.17 + vec2(-12.7, 6.8)) - 0.5
 	);
+	float patch_mix_shared = (style_preset == 1 && cam_dist < 42.0)
+		? smoothstep(0.28, 0.74, seed_gnd_noise2(uv * 0.24 + vec2(9.2, -15.4)))
+		: 0.5;
 
-	vec3 res_a = seed_gnd_eval_stone_cell_domain(uv, c_a, gentle_warp, base_cell, style_preset, mortar_w, at_s, cell_fw_max, aa_w);
+	vec3 res_a = seed_gnd_eval_stone_cell_domain(uv, c_a, gentle_warp, base_cell, style_preset, mortar_w, at_s, cell_fw_max, aa_w, cam_dist, voronoi_lod, patch_mix_shared);
 	vec3 res = res_a;
-	// Symmetric height-aware C1 transition strictly within narrow boundary band (w_a - w_b < 0.28)
-	if ((w_a - w_b) < 0.28 && at_s > 0.001) {
-		vec3 res_b = seed_gnd_eval_stone_cell_domain(uv, c_b, gentle_warp, base_cell, style_preset, mortar_w, at_s, cell_fw_max, aa_w);
-		float delta_w = (w_a - w_b) + (res_a.x - res_b.x) * 0.12;
-		float alpha_a = smoothstep(-0.14, 0.14, delta_w);
+	// Symmetric height-aware C1 transition strictly within narrow boundary band (w_a - w_b < 0.22)
+	if ((w_a - w_b) < 0.22 && at_s > 0.001) {
+		vec3 res_b = seed_gnd_eval_stone_cell_domain(uv, c_b, gentle_warp, base_cell, style_preset, mortar_w, at_s, cell_fw_max, aa_w, cam_dist, voronoi_lod, patch_mix_shared);
+		float delta_w = (w_a - w_b) + (res_a.x - res_b.x) * 0.10;
+		float alpha_a = smoothstep(-0.11, 0.11, delta_w);
 		res = mix(res_b, res_a, alpha_a);
 	}
 
 	out_height = clamp(res.x * 0.82 + out_micro_grain * 0.18, 0.0, 1.0);
 	out_mortar = clamp(res.y, 0.0, 1.0);
 	out_stone_id = clamp(res.z, 0.0, 1.0);
+	if (stone_detail_lod < 0.999) {
+		float macro_id = seed_gnd_noise2(uv * (0.35 / eff_unit) + vec2(7.3, -11.9));
+		out_height = mix(mix(0.74, 0.84, macro_id), out_height, stone_detail_lod);
+		out_mortar *= stone_detail_lod;
+		out_stone_id = mix(mix(0.5, macro_id, aa_w), out_stone_id, stone_detail_lod);
+	}
+}
+
+// Backward-compatible 16-argument overload (cam_dist = 0.0)
+void seed_gnd_eval_unified_stone(
+	vec2 uv,
+	bool is_wall,
+	int style_preset,
+	float stone_unit_m,
+	float stone_aspect,
+	float wall_course_m,
+	float mortar_w,
+	float voxel_grain_m,
+	float antitile_str,
+	float antitile_cell_m,
+	float cell_fw_max,
+	float aa_w,
+	out float out_height,
+	out float out_mortar,
+	out float out_stone_id,
+	out float out_micro_grain
+) {
+	seed_gnd_eval_unified_stone(
+		uv,
+		is_wall,
+		style_preset,
+		stone_unit_m,
+		stone_aspect,
+		wall_course_m,
+		mortar_w,
+		voxel_grain_m,
+		antitile_str,
+		antitile_cell_m,
+		cell_fw_max,
+		aa_w,
+		0.0,
+		out_height,
+		out_mortar,
+		out_stone_id,
+		out_micro_grain
+	);
 }
 
 // -----------------------------------------------------------------------------

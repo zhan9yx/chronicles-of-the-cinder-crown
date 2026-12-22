@@ -550,9 +550,9 @@ func _run_tiers_lighting_and_physics_readonly_checks() -> void:
 	for tier_name: String in ["Low", "Medium", "High", "Ultra"]:
 		var cfg: Dictionary = renderer.set_quality_tier(tier_name)
 		var rig: Dictionary = renderer.get_reflection_rig_status()
-		var want_planar: bool = tier_name in ["High", "Ultra"]
+		var want_planar: bool = tier_name == "Ultra"
 		var want_probe: bool = tier_name in ["Medium", "High", "Ultra"]
-		var want_res: int = 512 if tier_name == "High" else (1024 if tier_name == "Ultra" else 0)
+		var want_res: int = 1024 if tier_name == "Ultra" else 0
 
 		_expect(str(cfg["quality_tier"]) == tier_name, "Tier switched cleanly to %s" % tier_name)
 		_expect(bool(rig["planar_reflection_enabled"]) == want_planar, "Tier %s planar_reflection_enabled == %s" % [tier_name, str(want_planar)])

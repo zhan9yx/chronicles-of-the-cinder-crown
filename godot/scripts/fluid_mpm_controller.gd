@@ -168,6 +168,8 @@ var _last_trough_particles: int = 0
 var _last_active_particles: int = 0
 var _last_overflow_particles: int = 0
 var _last_dt: float = 1.0 / 60.0
+var _max_written_particle_slot: int = 0
+var _pending_spawn_particles: int = 0
 
 # Dynamic GDExtension handles (NEVER statically typed as Seed*Node)
 var _gdext_ledger: Object = null
@@ -233,8 +235,20 @@ func bind_scene_actors(
 	bucket_controller = p_bucket
 	compositor_effect = p_effect
 	dynamic_crates = p_crates
-	if _gpu_ready and not _is_cleaned_up and compositor_effect != null and _particle_buffer.is_valid():
-		compositor_effect.set_particle_buffer(_particle_buffer, max_particles)
+	_sync_compositor_particle_state()
+
+
+func _sync_compositor_particle_state() -> void:
+	if _is_cleaned_up or compositor_effect == null:
+		return
+	if not _gpu_ready or not _particle_buffer.is_valid():
+		compositor_effect.set_particle_buffer(RID(), 0, 0)
+		return
+	var live_active: int = maxi(_last_active_particles, _pending_spawn_particles)
+	var scan_limit: int = 0
+	if live_active > 0:
+		scan_limit = mini(maxi(_max_written_particle_slot, live_active), max_particles)
+	compositor_effect.set_particle_buffer(_particle_buffer, live_active, scan_limit)
 
 
 func initialize_with_rd(rd: RenderingDevice, config: Dictionary = {}) -> bool:
@@ -474,8 +488,7 @@ func _allocate_gpu_resources() -> bool:
 		_lifetime.track_rid(RdLifetime.CATEGORY_UNIFORM_SET, set_rid, _static_generation)
 
 	_gpu_ready = true
-	if compositor_effect != null:
-		compositor_effect.set_particle_buffer(_particle_buffer, max_particles)
+	_sync_compositor_particle_state()
 	return true
 
 
@@ -525,6 +538,9 @@ func dispatch_step_ticket(
 	var collider_count: int = _upload_colliders_and_accums(bodies)
 	var spawn_start: int = int(ticket.get("spawn_range_start", 0))
 	var spawn_count: int = _upload_spawns(spawns)
+	if spawn_count > 0:
+		_pending_spawn_particles = mini(_pending_spawn_particles + spawn_count, max_particles)
+		_sync_compositor_particle_state()
 
 	var dim_halo: int = tile_interior_dim + 2 * halo_cells
 	var cells_per_tile: int = dim_halo * dim_halo * dim_halo
@@ -662,7 +678,11 @@ func _apply_reduction_bytes(raw: PackedByteArray, expected_epoch: int, expected_
 	var recs: Array = unpacked.get("records", []) as Array
 	_last_reduction_header = hdr.duplicate(true)
 	_last_reduction_flags = int(hdr.get("flags", FluidGpuContract.FLAG_OK))
-	_last_active_particles = int(hdr.get("count", _last_active_particles))
+	_last_active_particles = maxi(int(hdr.get("count", _last_active_particles)), 0)
+	_pending_spawn_particles = 0
+	if _last_active_particles <= 0:
+		_max_written_particle_slot = 0
+	_sync_compositor_particle_state()
 
 	if not recs.is_empty():
 		var summary: Dictionary = recs[0] as Dictionary
@@ -747,7 +767,11 @@ func _upload_spawns(spawns: Array) -> int:
 	var bytes := PackedByteArray()
 	bytes.resize(count * FluidGpuContract.SPAWN_PARTICLE_BYTES)
 	for i: int in range(count):
-		var packed: PackedByteArray = FluidGpuContract.pack_spawn(spawns[i] as Dictionary)
+		var sp_dict: Dictionary = spawns[i] as Dictionary
+		var target_slot: int = int(sp_dict.get("target_particle_slot", 0))
+		if target_slot >= 0:
+			_max_written_particle_slot = mini(maxi(_max_written_particle_slot, target_slot + 1), max_particles)
+		var packed: PackedByteArray = FluidGpuContract.pack_spawn(sp_dict)
 		var off: int = i * FluidGpuContract.SPAWN_PARTICLE_BYTES
 		for b: int in range(packed.size()):
 			bytes[off + b] = packed[b]
@@ -766,6 +790,15 @@ func _physics_process(delta: float) -> void:
 	poll_completed_steps(_frame_index)
 
 	if not _gpu_ready or _direct_rd_mode:
+		return
+
+	# Skip idle 60Hz MPM GPU compute ticks when 0 particles are live and no spawns are queued/in-flight
+	if (
+		_last_active_particles <= 0
+		and _pending_spawn_particles <= 0
+		and _authorized_spawn_queue.is_empty()
+		and _step_queue.get_inflight_count() == 0
+	):
 		return
 
 	_sim_seq += 1
@@ -923,6 +956,9 @@ func cleanup() -> void:
 
 	_clear_local_handles()
 	_authorized_spawn_queue.clear()
+	_last_active_particles = 0
+	_pending_spawn_particles = 0
+	_max_written_particle_slot = 0
 
 
 func _exit_tree() -> void:

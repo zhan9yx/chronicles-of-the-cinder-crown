@@ -511,8 +511,8 @@ const GARMENT_REGISTRY: Dictionary = {
 			"length_m": 0.80,
 			"safety_margin_m": 0.025,
 			"weapon_scabbard_enabled": true,
-			"substeps": 6,
-			"solver_iters": 5,
+			"substeps": 2,
+			"solver_iters": 2,
 		},
 		"fp_override": {
 			"cuff_accent_blend": 0.0,
@@ -561,8 +561,8 @@ const GARMENT_REGISTRY: Dictionary = {
 			"length_m": 0.92,
 			"safety_margin_m": 0.030,
 			"weapon_scabbard_enabled": true,
-			"substeps": 6,
-			"solver_iters": 5,
+			"substeps": 2,
+			"solver_iters": 2,
 		},
 		"fp_override": {
 			"cuff_secondary_tint": [0.865, 0.855, 0.825, 1.0],
@@ -1290,8 +1290,8 @@ const GARMENT_REGISTRY: Dictionary = {
 			"length_m": 0.76,
 			"safety_margin_m": 0.036,
 			"weapon_scabbard_enabled": true,
-			"substeps": 6,
-			"solver_iters": 5,
+			"substeps": 2,
+			"solver_iters": 2,
 		},
 		"fp_override": {
 			"cuff_secondary_tint": [0.659, 0.616, 0.557, 1.0],
@@ -1450,6 +1450,8 @@ var _managed_3p_weapon_sockets: Dictionary = {} # "grip.R"|"grip.L" -> Dictionar
 var _active_cape_sheet: Dictionary = {}
 var _active_cape_config: Dictionary = {"enabled": false}
 var _last_cape_audit: Dictionary = {}
+var _cape_was_first_person: bool = false
+var _cape_needs_pose_resnap: bool = false
 var _active_fp_overrides: Dictionary = {}
 var _active_stats: Dictionary = {}
 var _active_glove_style: String = "none"
@@ -2380,7 +2382,13 @@ func sync_all(emit_hud_toast: bool = false) -> Dictionary:
 
 ## Steps the active 3P XPBD cape cloth against live AvatarRig / Skeleton3D body capsules
 ## with mandatory >= 0.025m safety margin and zero body penetration.
-func step_cape_cloth(dt: float, wind: Vector3 = Vector3(0.4, 0.0, -1.6)) -> Dictionary:
+## Skips XPBD stepping in 1st-person mode (cape is hidden behind camera) and cleanly
+## re-snaps to the live 3P pose when returning to 3rd-person view.
+func step_cape_cloth(
+	dt: float,
+	wind: Vector3 = Vector3(0.4, 0.0, -1.6),
+	force_step: bool = false
+) -> Dictionary:
 	if not bool(_active_cape_config.get("enabled", false)) or _active_cape_sheet.is_empty():
 		return {
 			"active": false,
@@ -2396,10 +2404,31 @@ func step_cape_cloth(dt: float, wind: Vector3 = Vector3(0.4, 0.0, -1.6)) -> Dict
 			"collider_count": 0,
 		}
 
-	var substeps: int = int(_active_cape_config.get("substeps", 6))
-	var solver_iters: int = int(_active_cape_config.get("solver_iters", 5))
 	var safety_margin_m: float = float(_active_cape_config.get("safety_margin_m", XpbdClothCollider.DEFAULT_SAFETY_MARGIN_M))
 	var scabbard_on: bool = bool(_active_cape_config.get("weapon_scabbard_enabled", true))
+
+	if not force_step and _is_player_first_person():
+		_cape_was_first_person = true
+		_cape_needs_pose_resnap = true
+		_last_cape_audit = {
+			"active": true,
+			"skipped_first_person": true,
+			"penetrating_count": 0,
+			"margin_violation_count": 0,
+			"max_penetration_m": 0.0,
+			"min_clearance_m": safety_margin_m,
+			"collider_count": 8 if scabbard_on else 7,
+			"projections": 0,
+		}
+		return _last_cape_audit.duplicate(true)
+
+	if _cape_needs_pose_resnap or _cape_was_first_person:
+		XpbdClothCollider.reset_sheet_to_avatar_pose(_active_cape_sheet, _avatar_root, scabbard_on)
+		_cape_needs_pose_resnap = false
+		_cape_was_first_person = false
+
+	var substeps: int = int(_active_cape_config.get("substeps", 2))
+	var solver_iters: int = int(_active_cape_config.get("solver_iters", 2))
 
 	var audit: Dictionary = XpbdClothCollider.step_xpbd_sheet(
 		_active_cape_sheet,
@@ -2409,10 +2438,12 @@ func step_cape_cloth(dt: float, wind: Vector3 = Vector3(0.4, 0.0, -1.6)) -> Dict
 		substeps,
 		solver_iters,
 		safety_margin_m,
-		scabbard_on
+		scabbard_on,
+		false
 	)
 	_last_cape_audit = {
 		"active": true,
+		"skipped_first_person": false,
 		"penetrating_count": int(audit.get("penetrating_count", 0)),
 		"margin_violation_count": int(audit.get("margin_violation_count", 0)),
 		"max_penetration_m": float(audit.get("max_penetration_m", 0.0)),
@@ -2421,6 +2452,29 @@ func step_cape_cloth(dt: float, wind: Vector3 = Vector3(0.4, 0.0, -1.6)) -> Dict
 		"projections": int(audit.get("projections", 0)),
 	}
 	return _last_cape_audit.duplicate(true)
+
+
+## On-demand diagnostic penetration check (never invoked inside live per-frame stepping).
+func audit_cape_cloth_penetrations() -> Dictionary:
+	if not bool(_active_cape_config.get("enabled", false)) or _active_cape_sheet.is_empty():
+		return {"active": false, "penetrating_count": 0, "margin_violation_count": 0, "collider_count": 0}
+	if _avatar_root == null or not is_instance_valid(_avatar_root):
+		return {"active": false, "penetrating_count": 0, "margin_violation_count": 0, "collider_count": 0}
+	var safety_margin_m: float = float(_active_cape_config.get("safety_margin_m", XpbdClothCollider.DEFAULT_SAFETY_MARGIN_M))
+	var scabbard_on: bool = bool(_active_cape_config.get("weapon_scabbard_enabled", true))
+	var cols: Array[Dictionary] = XpbdClothCollider.build_body_colliders_from_avatar(_avatar_root, scabbard_on, safety_margin_m)
+	var pos: PackedVector3Array = _active_cape_sheet.get("positions", PackedVector3Array()) as PackedVector3Array
+	var inv_m: PackedFloat32Array = _active_cape_sheet.get("inv_masses", PackedFloat32Array()) as PackedFloat32Array
+	var res: Dictionary = XpbdClothCollider.count_penetrations(pos, inv_m, cols, safety_margin_m, true)
+	res["active"] = true
+	res["collider_count"] = cols.size()
+	return res
+
+
+func _is_player_first_person() -> bool:
+	if _player_controller != null and is_instance_valid(_player_controller) and _player_controller.has_method("is_first_person"):
+		return bool(_player_controller.call("is_first_person"))
+	return false
 
 
 func compute_effective_fp_overrides() -> Dictionary:
@@ -3668,6 +3722,8 @@ func _rebuild_xpbd_cape_sheet() -> void:
 	var length_m: float = float(cfg.get("length_m", 0.84))
 	var margin_m: float = float(cfg.get("safety_margin_m", XpbdClothCollider.DEFAULT_SAFETY_MARGIN_M))
 	_active_cape_sheet = XpbdClothCollider.create_cape_sheet(_avatar_root, cols, rows, width_m, length_m, margin_m)
+	_cape_needs_pose_resnap = false
+	_cape_was_first_person = _is_player_first_person()
 	_last_cape_audit = step_cape_cloth(0.016, Vector3(0.3, 0.0, -1.2))
 
 
@@ -5102,8 +5158,8 @@ func _register_dynamic_garment_descriptor(garment_id: String, desc: Dictionary, 
 			"length_m": 0.80,
 			"safety_margin_m": 0.030,
 			"weapon_scabbard_enabled": true,
-			"substeps": 6,
-			"solver_iters": 5,
+			"substeps": 2,
+			"solver_iters": 2,
 		}
 	_dynamic_garment_specs[clean] = spec
 	return clean

@@ -30,6 +30,10 @@ const MAX_DEBRIS_SHARDS: int = 48
 const MAX_STEAM_PUFFS: int = 40
 const DEFAULT_DEBRIS_LIFETIME_S: float = 7.5
 const DEFAULT_STEAM_LIFETIME_S: float = 2.2
+const BANNER_NEAR_DIST_M: float = 35.0
+const BANNER_SWAY_MAX_DIST_M: float = 160.0
+const BANNER_NEAR_STEP_INTERVAL_S: float = 1.0 / 30.0
+const BANNER_FAR_SWAY_INTERVAL_S: float = 0.10
 
 # Semantic material IDs aligned with rust/seed_core/src/structure.rs
 const MAT_STONE: int = 1
@@ -357,6 +361,7 @@ func attach_guild_banner(
 	crossbar.mesh = _make_chamfered_box_array_mesh(Vector3(1.18, 0.09, 0.09), 0.015)
 	crossbar.position = Vector3(0.0, 3.92, 0.14)
 	crossbar.material_override = iron_mat
+	crossbar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pole_root.add_child(crossbar)
 
 	var finial := MeshInstance3D.new()
@@ -364,11 +369,16 @@ func attach_guild_banner(
 	finial.mesh = _make_chamfered_box_array_mesh(Vector3(0.18, 0.26, 0.18), 0.03)
 	finial.position = Vector3(0.0, 4.30, 0.0)
 	finial.material_override = iron_mat
+	finial.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pole_root.add_child(finial)
 
 	# Real ClothRig XPBD cloth panel anchored at the banner crossbar
 	var rig := ClothRig.new()
 	rig.name = "ClothRig_" + banner_id
+	rig.auto_distance_lod_enabled = false
+	rig.near_substeps = 2
+	rig.near_solver_iters = 2
+	rig.diagnostics_enabled = false
 	_banners_root.add_child(rig)
 
 	var banner_pose := Transform3D(Basis(Vector3.UP, deg_to_rad(rot_y_deg)), safe_pos)
@@ -411,6 +421,10 @@ func attach_guild_banner(
 		"pin_drift_m": 0.0,
 		"wetness_01": 0.0,
 		"frozen_01": 0.0,
+		"step_accum_s": BANNER_NEAR_STEP_INTERVAL_S,
+		"sway_accum_s": 0.0,
+		"lod_state": "near",
+		"shadow_culled": -1,
 	}
 	_cloth_banners.append(entry)
 	return {
@@ -839,8 +853,8 @@ func step_runtime(
 	# 3. Step temporary debris shards and free expired nodes
 	_step_debris_shards(dt)
 
-	# 4. Step wind-responsive guild ClothRig banners synced to live weather & wind_vec
-	_step_cloth_banners(dt, norm_weather, wind_vec, is_raining, is_freezing)
+	# 4. Step wind-responsive guild ClothRig banners synced to live weather, wind_vec & camera distance
+	_step_cloth_banners(dt, norm_weather, wind_vec, is_raining, is_freezing, player_pos)
 
 	# 5. Evaluate optional player proximity heat state and sync Burning status to runtime_node
 	var summary: Dictionary = _build_step_summary(norm_weather, wind_vec, player_pos, step_spreads, step_quenched, step_steam)
@@ -1869,7 +1883,8 @@ func _step_cloth_banners(
 	norm_weather: String,
 	wind_vec: Vector3,
 	is_raining: bool,
-	is_freezing: bool
+	is_freezing: bool,
+	player_pos: Vector3 = Vector3(1e9, 1e9, 1e9)
 ) -> void:
 	var wet_01: float = 0.78 if is_raining else 0.0
 	var frz_01: float = 0.72 if is_freezing else 0.0
@@ -1881,14 +1896,77 @@ func _step_cloth_banners(
 	) * gust_mul
 	var eff_wind: Vector3 = wind_vec * gust_mul + gust_wave
 
+	var has_ref_pos: bool = player_pos.length_squared() < 1e14
+	var ref_pos: Vector3 = player_pos
+	if not has_ref_pos and is_inside_tree():
+		var vp: Viewport = get_viewport()
+		if vp != null:
+			var cam: Camera3D = vp.get_camera_3d()
+			if cam != null and is_instance_valid(cam):
+				has_ref_pos = true
+				ref_pos = cam.global_position
+
 	for i: int in range(_cloth_banners.size()):
 		var b: Dictionary = _cloth_banners[i]
 		var rig: ClothRig = b.get("rig", null) as ClothRig
 		if rig == null or not is_instance_valid(rig):
 			continue
-		rig.set_wetness_frozen(wet_01, frz_01)
+		b["wetness_01"] = wet_01
+		b["frozen_01"] = frz_01
+
+		var bpos: Vector3 = b["pos"] as Vector3
+		var dist: float = bpos.distance_to(ref_pos) if has_ref_pos else 0.0
+		var is_far: bool = has_ref_pos and dist > BANNER_NEAR_DIST_M
+
+		# Disable shadow casting on distant banner cloth (> 35m)
+		var want_shadow_off: int = 1 if is_far else 0
+		if int(b.get("shadow_culled", -1)) != want_shadow_off:
+			var cmi: MeshInstance3D = rig.get_cloth_mesh_instance()
+			if cmi != null and is_instance_valid(cmi):
+				cmi.cast_shadow = (
+					GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					if want_shadow_off == 1
+					else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				)
+			b["shadow_culled"] = want_shadow_off
+
+		if is_far:
+			# Distant banner (> 35m): put ClothRig XPBD to sleep (0.0 ms) and apply 10Hz crossbar pivot wind sway
+			if str(b.get("lod_state", "near")) == "near":
+				rig.set_wetness_frozen(wet_01, frz_01)
+				rig.set_lod_mode(ClothRig.LOD_SLEEP, b["pose"] as Transform3D)
+			if dist <= BANNER_SWAY_MAX_DIST_M:
+				var sway_accum: float = float(b.get("sway_accum_s", 0.0)) + dt
+				if sway_accum >= BANNER_FAR_SWAY_INTERVAL_S:
+					b["sway_accum_s"] = 0.0
+					var crossbar_far: MeshInstance3D = b.get("crossbar_node", null) as MeshInstance3D
+					if crossbar_far != null and is_instance_valid(crossbar_far):
+						var sway_rad_far: float = clampf(eff_wind.length() * 0.014, 0.0, 0.16) * sin(_sim_clock_s * 3.1 + float(i))
+						crossbar_far.rotation.x = sway_rad_far
+				else:
+					b["sway_accum_s"] = sway_accum
+				b["lod_state"] = "far_sway"
+			else:
+				b["lod_state"] = "sleep"
+			_cloth_banners[i] = b
+			continue
+
+		# Near banner (<= 35m or unit test without camera/player_pos): throttle to <= 30Hz max
 		var pose: Transform3D = b["pose"] as Transform3D
-		var diag: Dictionary = rig.advance(pose, eff_wind, [], dt)
+		if str(b.get("lod_state", "near")) != "near":
+			rig.set_lod_mode(ClothRig.LOD_NEAR_XPBD, pose)
+			b["lod_state"] = "near"
+			b["step_accum_s"] = BANNER_NEAR_STEP_INTERVAL_S
+
+		var step_accum: float = float(b.get("step_accum_s", 0.0)) + dt
+		if step_accum < BANNER_NEAR_STEP_INTERVAL_S:
+			b["step_accum_s"] = step_accum
+			_cloth_banners[i] = b
+			continue
+		b["step_accum_s"] = 0.0
+
+		rig.set_wetness_frozen(wet_01, frz_01)
+		var diag: Dictionary = rig.advance(pose, eff_wind, [], step_accum)
 
 		var positions: PackedVector3Array = rig.get_positions()
 		var tip_pos: Vector3 = positions[positions.size() - 1] if not positions.is_empty() else (b["rest_tip_pos"] as Vector3)
@@ -1897,8 +1975,6 @@ func _step_cloth_banners(
 		b["wind_displacement_m"] = tip_pos.distance_to(rest_tip)
 		b["max_stretch_ratio"] = float(diag.get("max_stretch_ratio", 1.0))
 		b["pin_drift_m"] = float(diag.get("pin_drift_m", 0.0))
-		b["wetness_01"] = wet_01
-		b["frozen_01"] = frz_01
 
 		# Subtle physical wind sway on banner crossbar
 		var crossbar: MeshInstance3D = b.get("crossbar_node", null) as MeshInstance3D

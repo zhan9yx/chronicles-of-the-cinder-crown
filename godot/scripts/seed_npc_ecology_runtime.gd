@@ -25,6 +25,17 @@ const SUPPORTED_ECOLOGY_HABITS: Array[String] = [
 	"pack_call",
 ]
 
+# Distance LOD, animation throttling, and shadow-culling thresholds (WP-PERF-B)
+const NPC_CLOTH_NEAR_DIST_M: float = 18.0
+const NPC_CLOTH_SLEEP_DIST_M: float = 45.0
+const ACTOR_SHADOW_CULL_DIST_M: float = 35.0
+const ACTOR_SHADOW_CULL_HYSTERESIS_M: float = 2.0
+const ACTOR_TINY_SHADOW_DIM_M: float = 0.35
+const DISTANT_ANIM_THROTTLE_DIST_M: float = 35.0
+const DISTANT_ANIM_STEP_INTERVAL_S: float = 0.10
+const VERY_FAR_ANIM_DIST_M: float = 85.0
+const VERY_FAR_ANIM_STEP_INTERVAL_S: float = 0.25
+
 const EMERGENT_ANIM_STATES: Dictionary = {
 	"graze": {"primitive": "graze", "channel": "forage", "loop_mode": "loop", "intensity": 0.62, "habit": "forage"},
 	"ear_flick_alert": {"primitive": "grazing_alert", "channel": "head_look", "loop_mode": "loop", "intensity": 0.72, "habit": "alert"},
@@ -234,6 +245,7 @@ func on_npc_equipment_event(
 		npc_rec["wearable_count"] = m_cnt
 		npc_rec["visual_signature"] = str(summary.get("visual_signature", ""))
 		npc_rec["has_chancellor_surcoat"] = bool(summary.get("has_chancellor_surcoat", false))
+		_refresh_actor_render_caches(npc_rec)
 	return res
 
 
@@ -658,6 +670,7 @@ func _apply_creature_emissive_aura(c: Dictionary, aura_col: Color, aura_energy: 
 		torus.ring_segments = 10
 		ring.mesh = torus
 		ring.position = Vector3(0.0, 0.08, 0.0)
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		c_node.add_child(ring)
 
 	var mat := StandardMaterial3D.new()
@@ -789,37 +802,71 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 	var ambient_light: float = _resolve_ambient_light(sim_state)
 	var wind_vec: Vector3 = _resolve_wind_vector(sim_state)
 
-	# 1. Step Living Voxel NPCs (idle breathing, turn-to-player, Option B eye blink, wearable cloth)
+	# 1. Step Living Voxel NPCs (idle breathing, turn-to-player, Option B eye blink, camera-distance LOD cloth)
 	for npc: Dictionary in _npcs:
 		var n_node: Node3D = npc.get("node", null) as Node3D
 		if n_node == null or not is_instance_valid(n_node):
 			continue
 
 		var to_player: Vector3 = player_pos - n_node.position
+		var dist_3d: float = to_player.length()
 		var horiz: Vector3 = Vector3(to_player.x, 0.0, to_player.z)
 		var dist: float = horiz.length()
+
+		_update_actor_distance_shadows(npc, dist_3d)
+
 		var target_yaw: float = float(npc.get("home_yaw", 0.0))
 		var alertness: float = 0.18
 		if dist < 7.5 and dist > 0.2:
 			target_yaw = atan2(horiz.x, horiz.z)
 			alertness = 0.55
 		var curr_yaw: float = n_node.rotation.y
-		n_node.rotation.y = lerp_angle(curr_yaw, target_yaw, clampf(dt * 4.5, 0.0, 1.0))
+		if absf(angle_difference(curr_yaw, target_yaw)) > 0.002:
+			n_node.rotation.y = lerp_angle(curr_yaw, target_yaw, clampf(dt * 4.5, 0.0, 1.0))
 
 		var anim: CreatureAnimator = npc.get("animator", null) as CreatureAnimator
 		if anim != null and is_instance_valid(anim):
-			anim.set("_base_root_pos", n_node.position)
-			anim.set("_base_root_rot", Vector3(0.0, n_node.rotation.y, 0.0))
-			anim.set_creature_context(str(npc.get("family_id", "human")), ambient_light, alertness)
-			anim.step_animation(dt)
-			_sync_eye_materials(npc, anim.get_eye_state(), ambient_light, false)
+			var should_step_anim: bool = true
+			var anim_dt: float = dt
+			if dist_3d > DISTANT_ANIM_THROTTLE_DIST_M and bool(npc.get("_anim_stepped_once", false)):
+				var anim_accum: float = float(npc.get("_anim_accum", 0.0)) + dt
+				var anim_interval: float = VERY_FAR_ANIM_STEP_INTERVAL_S if dist_3d > VERY_FAR_ANIM_DIST_M else DISTANT_ANIM_STEP_INTERVAL_S
+				if anim_accum < anim_interval:
+					npc["_anim_accum"] = anim_accum
+					should_step_anim = false
+				else:
+					npc["_anim_accum"] = 0.0
+					anim_dt = minf(anim_accum, 0.1)
+			else:
+				npc["_anim_accum"] = 0.0
+			if should_step_anim:
+				npc["_anim_stepped_once"] = true
+				anim.set("_base_root_pos", n_node.position)
+				anim.set("_base_root_rot", Vector3(0.0, n_node.rotation.y, 0.0))
+				anim.set_creature_context(str(npc.get("family_id", "human")), ambient_light, alertness)
+				anim.step_animation(anim_dt)
+				_sync_eye_materials(npc, anim.get_eye_state(), ambient_light, false)
 
-		var fitter: WearableFitter = npc.get("wearable_fitter", null) as WearableFitter
-		var assembler: CharacterAssembler = npc.get("character_assembler", null) as CharacterAssembler
-		if assembler != null and is_instance_valid(assembler):
-			assembler.step(dt, Vector3.ZERO, wind_vec)
-		elif fitter != null and is_instance_valid(fitter):
-			fitter.step_secondary_motion(dt, Vector3.ZERO, wind_vec)
+		# Pass live camera/player distance to NPC ClothRigs and sleep cloth beyond 45m
+		var cloth_rigs_raw: Variant = npc.get("_cloth_rigs", null)
+		if cloth_rigs_raw is Array:
+			for cr_v: Variant in (cloth_rigs_raw as Array):
+				if cr_v is ClothRig and is_instance_valid(cr_v):
+					(cr_v as ClothRig).set_camera_distance(dist_3d)
+
+		if dist_3d <= NPC_CLOTH_SLEEP_DIST_M:
+			var fitter: WearableFitter = npc.get("wearable_fitter", null) as WearableFitter
+			var assembler: CharacterAssembler = npc.get("character_assembler", null) as CharacterAssembler
+			if assembler != null and is_instance_valid(assembler):
+				assembler.step(dt, Vector3.ZERO, wind_vec)
+			elif fitter != null and is_instance_valid(fitter):
+				fitter.step_secondary_motion(dt, Vector3.ZERO, wind_vec)
+		elif cloth_rigs_raw is Array:
+			for cr_v: Variant in (cloth_rigs_raw as Array):
+				if cr_v is ClothRig and is_instance_valid(cr_v):
+					var cr_sleep: ClothRig = cr_v as ClothRig
+					cr_sleep._lod_mode = ClothRig.LOD_SLEEP
+					cr_sleep._is_sleeping = true
 
 	# 2. Step Option B Creatures & Monsters (emergent ecology habits, pack-call, spatial steering, combat, Option B eyes)
 	var fresh_pack_alerts: Dictionary = {}
@@ -879,8 +926,10 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 		var next_habit: String = str(c.get("ecology_habit", "patrol"))
 
 		var to_player: Vector3 = player_pos - c_node.position
+		var dist_3d_c: float = to_player.length()
 		var horiz_player: Vector3 = Vector3(to_player.x, 0.0, to_player.z)
 		var dist_player: float = horiz_player.length()
+		_update_actor_distance_shadows(c, dist_3d_c)
 		var hp_ratio: float = float(c.get("hp", 50.0)) / maxf(float(c.get("max_hp", 50.0)), 1.0)
 		var rank_id: String = str(c.get("rank_id", "normal"))
 		var pack_group: String = str(c.get("pack_group", ""))
@@ -1009,10 +1058,9 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 		c["knockback_vel"] = kb_vel.lerp(Vector3.ZERO, clampf(dt * 7.5, 0.0, 1.0))
 
 		if anim != null and is_instance_valid(anim):
-			anim.set("_base_root_pos", base_pos)
-			anim.set("_base_root_rot", Vector3(0.0, base_yaw, 0.0))
 			var prev_prim: String = str(c.get("active_primitive", "idle"))
-			if desired_prim != prev_prim:
+			var prim_changed: bool = (desired_prim != prev_prim)
+			if prim_changed:
 				c["active_primitive"] = desired_prim
 				var cue_chan: String = "combat" if desired_prim == "attack" else (
 					"social" if next_habit == "pack_call" else (
@@ -1032,11 +1080,30 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 					"loop_mode": "once" if desired_prim == "attack" else "loop",
 					"variant_seed": int(c.get("seed", 1)),
 				}, 0.18)
-			anim.set_creature_context(str(c.get("family_id", "wolf")), ambient_light, alertness)
-			anim.step_animation(dt)
-			var eye_st: Dictionary = anim.get_eye_state()
-			c["last_eye_state"] = eye_st
-			_sync_eye_materials(c, eye_st, ambient_light, hostile_glow)
+
+			var should_step_c_anim: bool = true
+			var c_anim_dt: float = dt
+			if not prim_changed and dist_3d_c > DISTANT_ANIM_THROTTLE_DIST_M and bool(c.get("_anim_stepped_once", false)):
+				var c_accum: float = float(c.get("_anim_accum", 0.0)) + dt
+				var c_interval: float = VERY_FAR_ANIM_STEP_INTERVAL_S if dist_3d_c > VERY_FAR_ANIM_DIST_M else DISTANT_ANIM_STEP_INTERVAL_S
+				if c_accum < c_interval:
+					c["_anim_accum"] = c_accum
+					should_step_c_anim = false
+				else:
+					c["_anim_accum"] = 0.0
+					c_anim_dt = minf(c_accum, 0.1)
+			else:
+				c["_anim_accum"] = 0.0
+
+			if should_step_c_anim:
+				c["_anim_stepped_once"] = true
+				anim.set("_base_root_pos", base_pos)
+				anim.set("_base_root_rot", Vector3(0.0, base_yaw, 0.0))
+				anim.set_creature_context(str(c.get("family_id", "wolf")), ambient_light, alertness)
+				anim.step_animation(c_anim_dt)
+				var eye_st: Dictionary = anim.get_eye_state()
+				c["last_eye_state"] = eye_st
+				_sync_eye_materials(c, eye_st, ambient_light, hostile_glow)
 
 	# Propagate pack_call rally alerts to nearby packmates within 28m
 	if not fresh_pack_alerts.is_empty():
@@ -1437,7 +1504,7 @@ func _spawn_npc(
 	node.set_meta("npc_role", role)
 	node.set_meta("outfitted", mounted_cnt >= 1)
 
-	return {
+	var npc_rec: Dictionary = {
 		"id": npc_id,
 		"entry_id": entry_id,
 		"role": role,
@@ -1464,7 +1531,14 @@ func _spawn_npc(
 		"home_yaw": yaw,
 		"dialogue_step": 0,
 		"quest_offered": false,
+		"_anim_accum": 0.0,
+		"_anim_stepped_once": false,
+		"_shadow_culled_state": -1,
+		"_cloth_rigs": [],
+		"_macro_shadow_meshes": [],
 	}
+	_refresh_actor_render_caches(npc_rec)
+	return npc_rec
 
 
 func _spawn_creature(
@@ -1606,13 +1680,100 @@ func _spawn_creature(
 		"wander_target": pos,
 		"seed": abs(cid.hash()) % 97,
 		"last_eye_state": {},
+		"_anim_accum": 0.0,
+		"_anim_stepped_once": false,
+		"_shadow_culled_state": -1,
+		"_cloth_rigs": [],
+		"_macro_shadow_meshes": [],
 	}
 	rec["clade"] = classify_creature_clade(rec)
 	node.set_meta("clade", str(rec["clade"]))
 	node.set_meta("is_commander", bool(rec["is_commander"]))
 	node.set_meta("evolved", false)
 	_update_creature_hp_label(rec)
+	_refresh_actor_render_caches(rec)
 	return rec
+
+
+func _refresh_actor_render_caches(actor: Dictionary) -> void:
+	var root_n: Node3D = actor.get("node", null) as Node3D
+	var cloth_rigs: Array = []
+	var macro_meshes: Array = []
+	if root_n != null and is_instance_valid(root_n):
+		var stack: Array[Node] = [root_n]
+		while not stack.is_empty():
+			var cur: Node = stack.pop_back()
+			if cur is ClothRig:
+				var cr: ClothRig = cur as ClothRig
+				cr.auto_distance_lod_enabled = true
+				cr.near_lod_distance_m = NPC_CLOTH_NEAR_DIST_M
+				cr.far_lod_distance_m = NPC_CLOTH_SLEEP_DIST_M
+				cr.diagnostics_enabled = false
+				cloth_rigs.append(cr)
+				var cmi: MeshInstance3D = cr.get_cloth_mesh_instance()
+				if cmi != null and is_instance_valid(cmi):
+					cmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			elif cur is MeshInstance3D:
+				var mi: MeshInstance3D = cur as MeshInstance3D
+				if _is_tiny_or_accessory_shadow_mesh(mi):
+					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				else:
+					macro_meshes.append(mi)
+			for ch: Node in cur.get_children():
+				stack.append(ch)
+	actor["_cloth_rigs"] = cloth_rigs
+	actor["_macro_shadow_meshes"] = macro_meshes
+	actor["_shadow_culled_state"] = -1
+
+
+func _is_tiny_or_accessory_shadow_mesh(mi: MeshInstance3D) -> bool:
+	if mi == null or not is_instance_valid(mi):
+		return true
+	var parent_n: Node = mi.get_parent()
+	if parent_n is ClothRig:
+		return true
+	var n_low: String = mi.name.to_lower()
+	for kw: String in [
+		"eye", "cornea", "pupil", "iris", "eyelid", "brow",
+		"clothmesh", "ribbon", "scarf", "tassel", "buckle",
+		"badge", "ear_", "aura", "finial", "feather", "plume", "collar", "cuff", "hem",
+	]:
+		if n_low.contains(kw):
+			return true
+	if mi.has_meta("cloth_panel_id"):
+		return true
+	if mi.mesh != null:
+		var aabb_sz: Vector3 = mi.mesh.get_aabb().size
+		var sc: Vector3 = mi.scale.abs()
+		var max_dim: float = maxf(aabb_sz.x * sc.x, maxf(aabb_sz.y * sc.y, aabb_sz.z * sc.z))
+		if max_dim < ACTOR_TINY_SHADOW_DIM_M:
+			return true
+	return false
+
+
+func _update_actor_distance_shadows(actor: Dictionary, dist_3d: float) -> void:
+	var prev_state: int = int(actor.get("_shadow_culled_state", -1))
+	var want_culled: bool
+	if prev_state < 0:
+		want_culled = dist_3d > ACTOR_SHADOW_CULL_DIST_M
+	elif prev_state == 0:
+		want_culled = dist_3d > (ACTOR_SHADOW_CULL_DIST_M + ACTOR_SHADOW_CULL_HYSTERESIS_M)
+	else:
+		want_culled = dist_3d >= (ACTOR_SHADOW_CULL_DIST_M - ACTOR_SHADOW_CULL_HYSTERESIS_M)
+	var next_state: int = 1 if want_culled else 0
+	if next_state == prev_state:
+		return
+	var target_mode: GeometryInstance3D.ShadowCastingSetting = (
+		GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if want_culled
+		else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	)
+	var macro_raw: Variant = actor.get("_macro_shadow_meshes", [])
+	if macro_raw is Array:
+		for m_v: Variant in (macro_raw as Array):
+			if m_v is MeshInstance3D and is_instance_valid(m_v):
+				(m_v as MeshInstance3D).cast_shadow = target_mode
+	actor["_shadow_culled_state"] = next_state
 
 
 func _step_ecology_patrol(

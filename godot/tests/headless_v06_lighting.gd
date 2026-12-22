@@ -279,6 +279,8 @@ func _run_quality_tier_persistence_check() -> void:
 	var expected_specs: Dictionary = {
 		"Low": {
 			"shadow_dist": 120.0,
+			"shadow_size": 1024,
+			"shadow_blend_splits": false,
 			"shadow_mode": DirectionalLight3D.SHADOW_ORTHOGONAL,
 			"vf_enabled": false,
 			"vf_length": 0.0,
@@ -289,7 +291,9 @@ func _run_quality_tier_persistence_check() -> void:
 			"glow": false,
 		},
 		"Medium": {
-			"shadow_dist": 260.0,
+			"shadow_dist": 180.0,
+			"shadow_size": 2048,
+			"shadow_blend_splits": true,
 			"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
 			"vf_enabled": true,
 			"vf_length": 128.0,
@@ -300,18 +304,22 @@ func _run_quality_tier_persistence_check() -> void:
 			"glow": true,
 		},
 		"High": {
-			"shadow_dist": 600.0,
+			"shadow_dist": 240.0,
+			"shadow_size": 2048,
+			"shadow_blend_splits": false,
 			"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS,
 			"vf_enabled": true,
 			"vf_length": 192.0,
 			"ssao": true,
-			"ssil": true,
+			"ssil": false,
 			"sdfgi": false,
-			"ssr": true,
+			"ssr": false,
 			"glow": true,
 		},
 		"Ultra": {
 			"shadow_dist": 900.0,
+			"shadow_size": 4096,
+			"shadow_blend_splits": true,
 			"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS,
 			"vf_enabled": true,
 			"vf_length": 240.0,
@@ -333,8 +341,11 @@ func _run_quality_tier_persistence_check() -> void:
 		var env: Environment = world_env.environment
 
 		# Verify immediate application
+		var tier_prof: Dictionary = SeedLightingFrame.get_tier_lighting_profile(tier_name)
+		_expect(int(tier_prof.get("directional_shadow_size", 0)) == int(spec["shadow_size"]), "Tier %s directional_shadow_size == %d (got %d)" % [tier_name, int(spec["shadow_size"]), int(tier_prof.get("directional_shadow_size", 0))])
 		_expect(absf(sun.directional_shadow_max_distance - float(spec["shadow_dist"])) < 0.01, "Tier %s shadow_max_distance == %.1f (got %.1f)" % [tier_name, float(spec["shadow_dist"]), sun.directional_shadow_max_distance])
 		_expect(sun.directional_shadow_mode == int(spec["shadow_mode"]), "Tier %s shadow_mode matches spec" % tier_name)
+		_expect(sun.directional_shadow_blend_splits == bool(spec["shadow_blend_splits"]), "Tier %s shadow_blend_splits == %s" % [tier_name, str(spec["shadow_blend_splits"])])
 		_expect(env.volumetric_fog_enabled == bool(spec["vf_enabled"]), "Tier %s volumetric_fog_enabled == %s" % [tier_name, str(spec["vf_enabled"])])
 		if bool(spec["vf_enabled"]):
 			_expect(absf(env.volumetric_fog_length - float(spec["vf_length"])) < 0.01, "Tier %s volumetric_fog_length == %.1f (got %.1f)" % [tier_name, float(spec["vf_length"]), env.volumetric_fog_length])

@@ -66,53 +66,100 @@ float noise3d(vec3 p) {
 }
 
 void fog() {
-	vec3 advected_pos = WORLD_POSITION - wind_vector * (advection_time * 0.25);
-	float base_noise = noise3d(advected_pos * 0.14 * detail_scale);
-	float detail_noise = mist_steps >= 48 ? noise3d(advected_pos * 0.34 * detail_scale) : base_noise;
-	float mist_wisp = mix(base_noise, detail_noise, 0.35);
-
-	// 1. Valley mist with vertical falloff and edge fade inside FogVolume bounds.
-	// When SeedAerialCompositor owns the single linear HDR pass, suppress broad ambient
-	// valley mist (compositor_mist_scale=0.0) so distance fog is never doubled while
-	// preserving localized doorway exchange wisps and buoyant thermal smoke plumes.
-	vec3 edge_dist = min(UVW, vec3(1.0) - UVW);
-	float box_fade = smoothstep(0.0, 0.12, min(edge_dist.x, min(edge_dist.y, edge_dist.z)));
-	float vertical_factor = exp(-UVW.y * (1.5 + height_falloff * 3.0));
-	float outdoor_factor = clamp(1.0 - shelter_mask_01 + window_draft_01, 0.0, 1.0);
+	// WP-PERF-E: Cheap uniform, compositor-suppression, vertical-band & bounds pre-gates
+	// BEFORE running any 3D noise/FBM loops!
+	// When SeedAerialCompositor owns the single linear HDR pass (compositor_mist_scale == 0.0),
+	// or mist_density <= 0.0005, or the froxel is outside the active vertical mist band / box,
+	// early-return DENSITY = 0.0 with ZERO 3D hash/noise evaluations.
 	float ambient_mist_gate = single_pass_compositor_active ? clamp(compositor_mist_scale, 0.0, 1.0) : 1.0;
-	float local_mist = mist_density * vertical_factor * (0.55 + 0.65 * mist_wisp) * box_fade * outdoor_factor * ambient_mist_gate;
+	float outdoor_factor = clamp(1.0 - shelter_mask_01 + window_draft_01, 0.0, 1.0);
+	float mist_base_gate = mist_density * outdoor_factor * ambient_mist_gate;
 
-	// 2. Doorway exchange wisp when an interior/exterior portal is open
-	float door_dist = length(WORLD_POSITION - doorway_origin);
-	float door_mask = (1.0 - smoothstep(0.4, 3.2, door_dist)) * doorway_exchange_01;
-	local_mist += door_mask * mist_density * 0.65 * (0.6 + 0.4 * mist_wisp);
-
-	// 3. Buoyant thermal smoke plume advected by wind
-	float local_smoke = 0.0;
-	float ember_glow = 0.0;
-	if (plume_density > 0.001 && plume_height > 0.05) {
-		vec3 rel = WORLD_POSITION - plume_origin;
-		float h_norm = clamp(rel.y / max(plume_height, 0.1), 0.0, 1.0);
-		if (rel.y >= -0.35 && rel.y <= plume_height) {
-			vec2 wind_tilt = wind_vector.xz * (h_norm * 0.38);
-			float radial_dist = length(rel.xz - wind_tilt);
-			float expanded_radius = max(plume_radius, 0.25) * (1.0 + h_norm * 1.45);
-			float radial_mask = 1.0 - smoothstep(expanded_radius * 0.35, expanded_radius, radial_dist);
-			float top_fade = 1.0 - smoothstep(0.72, 1.0, h_norm);
-			float plume_turbulence = noise3d((WORLD_POSITION - vec3(0.0, advection_time * 1.2, 0.0)) * 0.55 * detail_scale);
-			local_smoke = plume_density * radial_mask * top_fade * (0.55 + 0.65 * plume_turbulence);
-			ember_glow = local_smoke * (1.0 - smoothstep(0.0, 0.22, h_norm)) * plume_buoyancy_01 * 0.6;
+	float box_fade = 0.0;
+	float vertical_factor = 0.0;
+	float ambient_mist_coeff = 0.0;
+	bool has_ambient_mist = false;
+	if (mist_base_gate > 0.0005 && UVW.y >= 0.0 && UVW.y <= 1.0) {
+		vec3 edge_dist = min(UVW, vec3(1.0) - UVW);
+		float min_edge = min(edge_dist.x, min(edge_dist.y, edge_dist.z));
+		if (min_edge > 0.0) {
+			box_fade = smoothstep(0.0, 0.12, min_edge);
+			vertical_factor = exp(-UVW.y * (1.5 + height_falloff * 3.0));
+			ambient_mist_coeff = mist_base_gate * vertical_factor * box_fade;
+			// Maximum possible wisp multiplier is (0.55 + 0.65 * 1.0) = 1.20
+			has_ambient_mist = (ambient_mist_coeff * 1.20) > 0.0005;
 		}
 	}
 
-	float total_density = clamp(local_mist + local_smoke, 0.0, 1.0);
-	float smoke_ratio = total_density > 0.0001 ? clamp(local_smoke / total_density, 0.0, 1.0) : 0.0;
+	// 2. Doorway exchange portal pre-gate (0 3D noise calls unless within 3.2 m of active portal)
+	float door_mask = 0.0;
+	bool has_door_mist = false;
+	if (doorway_exchange_01 > 0.0005 && mist_density > 0.0005) {
+		float door_dist = length(WORLD_POSITION - doorway_origin);
+		if (door_dist < 3.2) {
+			door_mask = (1.0 - smoothstep(0.4, 3.2, door_dist)) * doorway_exchange_01;
+			has_door_mist = (door_mask * mist_density * 0.65) > 0.0005;
+		}
+	}
 
-	vec3 sun_n = (length(sun_direction) > 1e-4) ? normalize(sun_direction) : vec3(0.0, 1.0, 0.0);
-	float sun_warm_w = clamp(1.0 - smoothstep(0.08, 0.55, abs(sun_n.y)), 0.0, 1.0) * smoothstep(-0.08, 0.12, sun_n.y);
-	vec3 linear_mist_col = mix(mist_albedo.rgb, mix(sky_horizon_color.rgb, sun_color.rgb, clamp(mie_g * 0.45, 0.0, 0.45)), sun_warm_w * 0.32);
+	// 3. Buoyant thermal smoke plume pre-gate (0 3D noise calls unless inside plume cylinder)
+	bool has_plume = false;
+	float plume_h_norm = 0.0;
+	float plume_radial_mask = 0.0;
+	float plume_top_fade = 0.0;
+	if (plume_density > 0.001 && plume_height > 0.05) {
+		vec3 rel = WORLD_POSITION - plume_origin;
+		if (rel.y >= -0.35 && rel.y <= plume_height) {
+			plume_h_norm = clamp(rel.y / max(plume_height, 0.1), 0.0, 1.0);
+			vec2 wind_tilt = wind_vector.xz * (plume_h_norm * 0.38);
+			float radial_dist = length(rel.xz - wind_tilt);
+			float expanded_radius = max(plume_radius, 0.25) * (1.0 + plume_h_norm * 1.45);
+			if (radial_dist < expanded_radius) {
+				plume_radial_mask = 1.0 - smoothstep(expanded_radius * 0.35, expanded_radius, radial_dist);
+				plume_top_fade = 1.0 - smoothstep(0.72, 1.0, plume_h_norm);
+				has_plume = (plume_density * plume_radial_mask * plume_top_fade * 1.20) > 0.0005;
+			}
+		}
+	}
 
-	DENSITY = total_density;
-	ALBEDO = mix(linear_mist_col, smoke_albedo.rgb, smoke_ratio);
-	EMISSION = smoke_emission.rgb * ember_glow;
+	// Immediate zero-cost branch-skip BEFORE any 3D noise evaluations!
+	// (Godot 4 fog() disallows bare `return;`, so wrap the heavy 3D FBM body in `else`.)
+	if (!has_ambient_mist && !has_door_mist && !has_plume) {
+		DENSITY = 0.0;
+		ALBEDO = mist_albedo.rgb;
+		EMISSION = vec3(0.0);
+	} else {
+		float local_mist = 0.0;
+		if (has_ambient_mist || has_door_mist) {
+			vec3 advected_pos = WORLD_POSITION - wind_vector * (advection_time * 0.25);
+			float base_noise = noise3d(advected_pos * 0.14 * detail_scale);
+			float detail_noise = mist_steps >= 48 ? noise3d(advected_pos * 0.34 * detail_scale) : base_noise;
+			float mist_wisp = mix(base_noise, detail_noise, 0.35);
+			if (has_ambient_mist) {
+				local_mist += ambient_mist_coeff * (0.55 + 0.65 * mist_wisp);
+			}
+			if (has_door_mist) {
+				local_mist += door_mask * mist_density * 0.65 * (0.6 + 0.4 * mist_wisp);
+			}
+		}
+
+		float local_smoke = 0.0;
+		float ember_glow = 0.0;
+		if (has_plume) {
+			float plume_turbulence = noise3d((WORLD_POSITION - vec3(0.0, advection_time * 1.2, 0.0)) * 0.55 * detail_scale);
+			local_smoke = plume_density * plume_radial_mask * plume_top_fade * (0.55 + 0.65 * plume_turbulence);
+			ember_glow = local_smoke * (1.0 - smoothstep(0.0, 0.22, plume_h_norm)) * plume_buoyancy_01 * 0.6;
+		}
+
+		float total_density = clamp(local_mist + local_smoke, 0.0, 1.0);
+		float smoke_ratio = total_density > 0.0001 ? clamp(local_smoke / total_density, 0.0, 1.0) : 0.0;
+
+		vec3 sun_n = (length(sun_direction) > 1e-4) ? normalize(sun_direction) : vec3(0.0, 1.0, 0.0);
+		float sun_warm_w = clamp(1.0 - smoothstep(0.08, 0.55, abs(sun_n.y)), 0.0, 1.0) * smoothstep(-0.08, 0.12, sun_n.y);
+		vec3 linear_mist_col = mix(mist_albedo.rgb, mix(sky_horizon_color.rgb, sun_color.rgb, clamp(mie_g * 0.45, 0.0, 0.45)), sun_warm_w * 0.32);
+
+		DENSITY = total_density;
+		ALBEDO = mix(linear_mist_col, smoke_albedo.rgb, smoke_ratio);
+		EMISSION = smoke_emission.rgb * ember_glow;
+	}
 }
