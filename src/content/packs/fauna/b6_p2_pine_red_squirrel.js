@@ -5,6 +5,157 @@ import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
 import { MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
 import { CANONICAL_COORDINATES, CANONICAL_UNITS, CONTRACT_VERSION } from '../../../contracts/validators.js';
 import { ArticulatedCreatureSculptBase } from '../../../registry/PolymorphicBaseClasses.js';
+import {
+  createDefaultHumanoidExpressionSpec,
+  validateExpressionSpec,
+} from '../shared/FacialExpressionContract.js';
+
+// --- Wave-8A Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: "rodent_lagomorph",
+  archetype: "digitigrade_predator",
+  intelligenceTier: "Low",
+  dignityTier: "SkittishPrey",
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.006,
+  channels: {
+    eyelids: {
+      eyeWidthV: 4,
+      eyeHeightV: 2,
+      lashHex: '#221b18',
+      eyelidHex: "#58483c",
+    },
+    mouth: {
+      bone: 'jaw',
+      lipHex: '#3b2c22',
+      backingHex: '#1f1612',
+    },
+    overlays: {
+      eyeGlow01: 0.05,
+      eyeGlowHex: "#f0bc52",
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
+export const EYE_SOCKETS = Object.freeze([
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.024,
+        0.006,
+        0.018
+      ],
+      "max": [
+        -0.018,
+        0.018,
+        0.03
+      ]
+    },
+    "center": [
+      -0.021,
+      0.012,
+      0.024
+    ],
+    "facing": [
+      -1,
+      0,
+      0
+    ],
+    "voxelSize": 0.006,
+    "pupilShape": "Round",
+    "irisHex": "#f0bc52",
+    "eyelidHex": "#b04822",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris",
+    "nightEyeStyle": {
+      "mode": "luminous_iris_ring",
+      "ringHex": "#f0bc52",
+      "catchlightHex": "#eef6ff",
+      "maxPupilFillRatio": 0.6
+    }
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.024,
+        0.006,
+        0.018
+      ],
+      "max": [
+        0.03,
+        0.018,
+        0.03
+      ]
+    },
+    "center": [
+      0.027,
+      0.012,
+      0.024
+    ],
+    "facing": [
+      1,
+      0,
+      0
+    ],
+    "voxelSize": 0.006,
+    "pupilShape": "Round",
+    "irisHex": "#f0bc52",
+    "eyelidHex": "#b04822",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris",
+    "nightEyeStyle": {
+      "mode": "luminous_iris_ring",
+      "ringHex": "#f0bc52",
+      "catchlightHex": "#eef6ff",
+      "maxPupilFillRatio": 0.6
+    }
+  }
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+function _w8aAttachContracts(handle) {
+  if (!handle || typeof handle !== 'object') return handle;
+  if (Object.isFrozen(handle)) {
+    return Object.freeze({
+      ...handle,
+      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
+      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
+      eyeSockets: EYE_SOCKETS,
+    });
+  }
+  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
+  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  handle.eyeSockets = EYE_SOCKETS;
+  return handle;
+}
+
+function _w8aWrapAssetEntry(entry) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const patched = {
+    ...entry,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    eyeSockets: EYE_SOCKETS,
+  };
+  for (const key of ['buildVisual', 'build', 'createInstance']) {
+    if (typeof entry[key] === 'function') {
+      const orig = entry[key].bind(entry);
+      patched[key] = (...args) => _w8aAttachContracts(orig(...args));
+    }
+  }
+  return Object.freeze(patched);
+}
+
 
 export const ASSET_ID = 'c2_fauna_pine_red_squirrel';
 export const ITEM_ID = ASSET_ID;
@@ -97,7 +248,7 @@ export const EYE_PROFILE = Object.freeze({
 });
 export const eyeProfile = EYE_PROFILE;
 
-export const EYE_SOCKETS = Object.freeze([
+const _W8A_LEGACY_EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
     bone: 'head',
@@ -129,7 +280,7 @@ export const EYE_SOCKETS = Object.freeze([
     nocturnal: false,
   }),
 ]);
-export const eyeSockets = EYE_SOCKETS;
+const _W8A_LEGACY_eyeSockets = EYE_SOCKETS;
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
@@ -227,7 +378,7 @@ const PAL = Object.freeze({
   eyeGlint: 0xf8f6f0,
   eyeRing: 0xe8d9c2,
   noseDark: 0x70383e,
-  gum: 0xb86670,
+  gum: 0x2e2420,
   palate: 0x823e49,
   tongue: 0xd97b86,
   pawPad: 0x5e3c30,
@@ -599,7 +750,7 @@ function buildPineRedSquirrelRig(id = ASSET_ID, ctx = {}) {
   return handle;
 }
 
-export function buildVisual(ctx = {}) {
+function _w8aOrig_buildVisual(ctx = {}) {
   const handle = buildPineRedSquirrelRig(ASSET_ID, ctx);
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);
@@ -612,11 +763,11 @@ export function buildVisual(ctx = {}) {
   return handle;
 }
 
-export function createInstance(ctx = {}) {
+function _w8aOrig_createInstance(ctx = {}) {
   return buildVisual(ctx);
 }
 
-export function build(ctx = {}) {
+function _w8aOrig_build(ctx = {}) {
   return buildVisual(ctx);
 }
 
@@ -641,7 +792,7 @@ const SQUIRREL_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({
   },
 });
 
-export const ASSET_ENTRY = Object.freeze({
+export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
   id: ASSET_ID,
   itemId: ASSET_ID,
   packId: PACK_ID,
@@ -681,7 +832,19 @@ export const ASSET_ENTRY = Object.freeze({
   buildVisual,
   createInstance,
   build,
-});
+}));
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
+
+export function buildVisual(...args) {
+  return _w8aAttachContracts(_w8aOrig_buildVisual(...args));
+}
+
+export function build(...args) {
+  return _w8aAttachContracts(_w8aOrig_build(...args));
+}
+
+export function createInstance(...args) {
+  return _w8aAttachContracts(_w8aOrig_createInstance(...args));
+}

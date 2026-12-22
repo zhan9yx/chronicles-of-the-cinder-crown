@@ -24,6 +24,157 @@ import {
   CONTRACT_VERSION,
 } from '../../../../contracts/validators.js';
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import {
+  createDefaultHumanoidExpressionSpec,
+  validateExpressionSpec,
+} from '../../shared/FacialExpressionContract.js';
+
+// --- Wave-8A Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: "amorphous_slime_elemental",
+  archetype: "amorphous_slime",
+  intelligenceTier: "Instinct",
+  dignityTier: "SkittishPrey",
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.012,
+  channels: {
+    eyelids: {
+      eyeWidthV: 4,
+      eyeHeightV: 2,
+      lashHex: '#221b18',
+      eyelidHex: "#3a6644",
+    },
+    mouth: {
+      bone: 'jaw',
+      lipHex: '#3b2c22',
+      backingHex: '#1f1612',
+    },
+    overlays: {
+      eyeGlow01: 0.45,
+      eyeGlowHex: "#7ef0a8",
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
+export const EYE_SOCKETS = Object.freeze([
+  {
+    "side": "L",
+    "bone": "torso",
+    "bounds": {
+      "min": [
+        -0.105,
+        0.21,
+        0.255
+      ],
+      "max": [
+        -0.06,
+        0.255,
+        0.285
+      ]
+    },
+    "center": [
+      -0.0825,
+      0.2325,
+      0.285
+    ],
+    "facing": [
+      0,
+      0,
+      1
+    ],
+    "voxelSize": 0.015,
+    "pupilShape": "GlowingCore",
+    "irisHex": "#7ef0a8",
+    "eyelidHex": "#3a6644",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris",
+    "nightEyeStyle": {
+      "mode": "luminous_iris_ring",
+      "ringHex": "#7ef0a8",
+      "catchlightHex": "#f5f7fa",
+      "maxPupilFillRatio": 0.6
+    }
+  },
+  {
+    "side": "R",
+    "bone": "torso",
+    "bounds": {
+      "min": [
+        0.075,
+        0.21,
+        0.255
+      ],
+      "max": [
+        0.12,
+        0.255,
+        0.285
+      ]
+    },
+    "center": [
+      0.0975,
+      0.2325,
+      0.285
+    ],
+    "facing": [
+      0,
+      0,
+      1
+    ],
+    "voxelSize": 0.015,
+    "pupilShape": "GlowingCore",
+    "irisHex": "#7ef0a8",
+    "eyelidHex": "#3a6644",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris",
+    "nightEyeStyle": {
+      "mode": "luminous_iris_ring",
+      "ringHex": "#7ef0a8",
+      "catchlightHex": "#f5f7fa",
+      "maxPupilFillRatio": 0.6
+    }
+  }
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+function _w8aAttachContracts(handle) {
+  if (!handle || typeof handle !== 'object') return handle;
+  if (Object.isFrozen(handle)) {
+    return Object.freeze({
+      ...handle,
+      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
+      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
+      eyeSockets: EYE_SOCKETS,
+    });
+  }
+  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
+  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  handle.eyeSockets = EYE_SOCKETS;
+  return handle;
+}
+
+function _w8aWrapAssetEntry(entry) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const patched = {
+    ...entry,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    eyeSockets: EYE_SOCKETS,
+  };
+  for (const key of ['buildVisual', 'build', 'createInstance']) {
+    if (typeof entry[key] === 'function') {
+      const orig = entry[key].bind(entry);
+      patched[key] = (...args) => _w8aAttachContracts(orig(...args));
+    }
+  }
+  return Object.freeze(patched);
+}
+
 
 export const ITEM_ID = 'cfam_slime_mire_gel';
 export const PACK_ID = 'pack_fauna_creature_families_core';
@@ -47,7 +198,7 @@ export const creatureFamily = Object.freeze({
   forms: Object.freeze(['base', 'dense_core']),
 });
 
-export const EYE_SOCKETS = Object.freeze([
+const _W8A_LEGACY_EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
     bone: 'torso',
@@ -79,7 +230,7 @@ export const EYE_SOCKETS = Object.freeze([
     nocturnal: false,
   }),
 ]);
-export const eyeSockets = EYE_SOCKETS;
+const _W8A_LEGACY_eyeSockets = EYE_SOCKETS;
 
 // Turn 25 sidecars forwarded by phase2Wire (the base entry keeps its own floating_ethereal motionProfile).
 export const anatomicalPreset = 'gel';
@@ -178,7 +329,9 @@ function makePalette(isVeteran, isDenseCore) {
     coreFacet: isDenseCore ? 0xf5d76e : 0xbef7a8,
     coreShard: isDenseCore ? 0x8c5a2b : 0x3f7856,
     eyeDark: 0x102820,
-    eyeGlow: 0xaef7c0,
+    eyeIris: 0x7ef0a8,
+    eyeIrisBright: 0x9cf7be,
+    eyeGlow: 0xf5f7fa,
   });
 }
 
@@ -307,27 +460,34 @@ function sculptSurfaceDetails(draw, pal) {
   ]) {
     draw.rod([[bx, by, bz, 1.35], [bx, by + 1.0, bz, 0.95]], pal.dewDrop);
   }
-  // Option B recessed bioluminescent eyespots flush within the curved front (+Z) gel dome: clear 1-vox outer recess at z=18, dark backing at z=15, 2x2x2 cornea at z=16..17, flush upper/lower gel brow rims
+  // Option B bioluminescent eyespots flush within the curved front (+Z) gel dome: clear outer recess at z=19..20, dark backing at z=16, 3x3x2 luminous emerald-mint iris ring (#7ef0a8) at z=17..18, crisp center pupil & catchlight, overhanging gel brow rims
   for (const s of [-1, 1]) {
-    for (const dx of [6, 7]) {
-      for (const dy of [15, 16]) {
+    for (const dx of [5, 6, 7]) {
+      for (const dy of [14, 15, 16]) {
         if (typeof draw.clear === 'function') {
-          draw.clear(s * dx, dy, 18);
           draw.clear(s * dx, dy, 19);
+          draw.clear(s * dx, dy, 20);
         }
-        draw.point(s * dx, dy, 15, 0x101812);
-        draw.point(s * dx, dy, 16, pal.eyeDark, 'eye_cornea');
-        draw.point(s * dx, dy, 17, (dy === 16 && dx === 6) ? pal.eyeGlow : pal.eyeDark, 'eye_cornea');
+        draw.point(s * dx, dy, 16, 0x101812);
+        const isPupil = dx === 6 && dy === 15;
+        const isCatchlight = dx === 5 && dy === 16;
+        const eyeCol = isCatchlight
+          ? pal.eyeGlow
+          : isPupil
+            ? pal.eyeDark
+            : (dy === 16 ? pal.eyeIrisBright : pal.eyeIris);
+        draw.point(s * dx, dy, 17, eyeCol, 'eye_cornea');
+        draw.point(s * dx, dy, 18, eyeCol, 'eye_cornea');
       }
-      // Flush upper brow rim following the curved dome contour (z=16..17 at y=18, z=16..18 at y=17)
-      draw.point(s * dx, 18, 16, pal.gelRim, 'eyelid_skin');
+      // Overhanging upper brow rim following the curved dome contour (z=17..18 at y=18, z=17..19 at y=17)
       draw.point(s * dx, 18, 17, pal.gelRim, 'eyelid_skin');
-      draw.point(s * dx, 17, 16, pal.gelRim, 'eyelid_skin');
+      draw.point(s * dx, 18, 18, pal.gelRim, 'eyelid_skin');
       draw.point(s * dx, 17, 17, pal.gelRim, 'eyelid_skin');
       draw.point(s * dx, 17, 18, pal.gelRim, 'eyelid_skin');
-      // Flush lower orbital rim at y=14, z=17..18
-      draw.point(s * dx, 14, 17, pal.gelRim, 'eyelid_skin');
-      draw.point(s * dx, 14, 18, pal.gelRim, 'eyelid_skin');
+      draw.point(s * dx, 17, 19, pal.gelRim, 'eyelid_skin');
+      // Flush lower orbital rim at y=13, z=17..18
+      draw.point(s * dx, 13, 17, pal.gelRim, 'eyelid_skin');
+      draw.point(s * dx, 13, 18, pal.gelRim, 'eyelid_skin');
     }
   }
 }
@@ -382,7 +542,7 @@ function applyMireGelMotion(n, t, clip) {
   }
 }
 
-export function buildVisual(ctx = {}) {
+function _w8aOrig_buildVisual(ctx = {}) {
   const look = ctx.look ?? {};
   const isVeteran = look.rank === 'veteran';
   const isDenseCore = look.form === 'dense_core';
@@ -483,7 +643,7 @@ function sculptBoneWithMat(model, name, parent, pivot, lo, hi, draw) {
   });
 }
 
-export function build(ctx = {}) {
+function _w8aOrig_build(ctx = {}) {
   return buildVisual(ctx);
 }
 
@@ -498,7 +658,7 @@ const DEFAULT_COLLIDER = Object.freeze({
   center: Object.freeze({ x: 0, y: 0.32, z: 0 }),
 });
 
-export function createInstance() {
+function _w8aOrig_createInstance() {
   return new ArticulatedCreatureSculptBase({
     id: ITEM_ID,
     name: '泥沼凝胶史莱姆',
@@ -519,7 +679,7 @@ export function createInstance() {
   });
 }
 
-export const ASSET_ENTRY = Object.freeze({
+export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   id: ITEM_ID,
@@ -567,8 +727,20 @@ export const ASSET_ENTRY = Object.freeze({
   createInstance,
   buildVisual,
   build,
-});
+}));
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 
 export default ASSET_ENTRY;
+
+export function buildVisual(...args) {
+  return _w8aAttachContracts(_w8aOrig_buildVisual(...args));
+}
+
+export function build(...args) {
+  return _w8aAttachContracts(_w8aOrig_build(...args));
+}
+
+export function createInstance(...args) {
+  return _w8aAttachContracts(_w8aOrig_createInstance(...args));
+}

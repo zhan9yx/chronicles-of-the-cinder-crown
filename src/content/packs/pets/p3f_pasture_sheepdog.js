@@ -26,6 +26,157 @@ import {
   CONTRACT_VERSION,
 } from '../../../contracts/validators.js';
 import { TameablePetArchetypeBase } from '../../../registry/PolymorphicBaseClasses.js';
+import {
+  createDefaultHumanoidExpressionSpec,
+  validateExpressionSpec,
+} from '../shared/FacialExpressionContract.js';
+
+// --- Wave-8A Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: "wolf_canid",
+  archetype: "digitigrade_predator",
+  intelligenceTier: "Medium",
+  dignityTier: "MischievousSocial",
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.0115,
+  channels: {
+    eyelids: {
+      eyeWidthV: 4,
+      eyeHeightV: 2,
+      lashHex: '#221b18',
+      eyelidHex: "#544234",
+    },
+    mouth: {
+      bone: 'jaw',
+      lipHex: '#3b2c22',
+      backingHex: '#1f1612',
+    },
+    overlays: {
+      eyeGlow01: 0.2,
+      eyeGlowHex: "#f0b848",
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
+export const EYE_SOCKETS = Object.freeze([
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.069,
+        0,
+        0.069
+      ],
+      "max": [
+        -0.0345,
+        0.069,
+        0.1035
+      ]
+    },
+    "center": [
+      -0.0575,
+      0.02875,
+      0.08625
+    ],
+    "facing": [
+      -1,
+      0,
+      0
+    ],
+    "voxelSize": 0.0115,
+    "pupilShape": "HorizontalRect",
+    "irisHex": "#f0b848",
+    "eyelidHex": 4537654,
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris",
+    "nightEyeStyle": {
+      "mode": "luminous_iris_ring",
+      "ringHex": "#f0b848",
+      "catchlightHex": "#eef6ff",
+      "maxPupilFillRatio": 0.6
+    }
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.046,
+        0,
+        0.069
+      ],
+      "max": [
+        0.0805,
+        0.069,
+        0.1035
+      ]
+    },
+    "center": [
+      0.069,
+      0.02875,
+      0.08625
+    ],
+    "facing": [
+      1,
+      0,
+      0
+    ],
+    "voxelSize": 0.0115,
+    "pupilShape": "HorizontalRect",
+    "irisHex": "#f0b848",
+    "eyelidHex": 4537654,
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris",
+    "nightEyeStyle": {
+      "mode": "luminous_iris_ring",
+      "ringHex": "#f0b848",
+      "catchlightHex": "#eef6ff",
+      "maxPupilFillRatio": 0.6
+    }
+  }
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+function _w8aAttachContracts(handle) {
+  if (!handle || typeof handle !== 'object') return handle;
+  if (Object.isFrozen(handle)) {
+    return Object.freeze({
+      ...handle,
+      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
+      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
+      eyeSockets: EYE_SOCKETS,
+    });
+  }
+  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
+  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  handle.eyeSockets = EYE_SOCKETS;
+  return handle;
+}
+
+function _w8aWrapAssetEntry(entry) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const patched = {
+    ...entry,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    eyeSockets: EYE_SOCKETS,
+  };
+  for (const key of ['buildVisual', 'build', 'createInstance']) {
+    if (typeof entry[key] === 'function') {
+      const orig = entry[key].bind(entry);
+      patched[key] = (...args) => _w8aAttachContracts(orig(...args));
+    }
+  }
+  return Object.freeze(patched);
+}
+
 
 export const ASSET_ID = 'c5_pet_pasture_sheepdog';
 export const ITEM_ID = ASSET_ID;
@@ -55,7 +206,7 @@ export const EYE_PROFILE = Object.freeze({
   moodTint: "warm_amber",
 });
 
-export const EYE_SOCKETS = Object.freeze([
+const _W8A_LEGACY_EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
     bone: 'head',
@@ -87,7 +238,7 @@ export const EYE_SOCKETS = Object.freeze([
     nocturnal: false,
   }),
 ]);
-export const eyeSockets = EYE_SOCKETS;
+const _W8A_LEGACY_eyeSockets = EYE_SOCKETS;
 
 export const eyeProfile = EYE_PROFILE;
 
@@ -214,7 +365,7 @@ const PAL = Object.freeze({
   brassHi: 0xf4d678,
   pawPad: 0x2a2726,
   clawDark: 0x353230,
-  gum: 0xd27a7a,
+  gum: 0x2e2420,
   palate: 0xb66062,
   tongue: 0xe48c8e,
 });
@@ -370,8 +521,10 @@ export function buildPastureSheepdogRig(id = ASSET_ID, ctx = {}) {
           for (let ox = 0; ox <= 1; ox++) {
             for (let oy = 0; oy <= 2; oy++) {
               for (let oz = 0; oz <= 2; oz++) {
-                const isPupil = oy === 1 && oz === 2;
-                stampSem(ex + s * ox, 49 + oy, 30 + oz, isPupil ? 0x181410 : 0xc97e24, 'eye_cornea');
+                const isCatchlight = oy === 2 && oz === 2;
+                const isPupil = oy === 1 && oz === 1;
+                const eyeCol = isCatchlight ? 0xf5f7fa : (isPupil ? 0x161210 : (oy === 2 ? 0xf5c84c : 0xebb63c));
+                stampSem(ex + s * ox, 49 + oy, 30 + oz, eyeCol, 'eye_cornea');
               }
             }
           }
@@ -612,7 +765,7 @@ export function buildPastureSheepdogRig(id = ASSET_ID, ctx = {}) {
   return handle;
 }
 
-export function buildVisual(ctx = {}) {
+function _w8aOrig_buildVisual(ctx = {}) {
   const handle = buildPastureSheepdogRig(ASSET_ID, ctx);
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);
@@ -625,11 +778,11 @@ export function buildVisual(ctx = {}) {
   return handle;
 }
 
-export function createInstance(ctx = {}) {
+function _w8aOrig_createInstance(ctx = {}) {
   return buildVisual(ctx);
 }
 
-export function build(ctx = {}) {
+function _w8aOrig_build(ctx = {}) {
   return buildVisual(ctx);
 }
 
@@ -654,7 +807,7 @@ const SHEEPDOG_ARCHETYPE_INSTANCE = new TameablePetArchetypeBase({
   },
 });
 
-export const ASSET_ENTRY = Object.freeze({
+export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
   id: ASSET_ID,
@@ -701,7 +854,19 @@ export const ASSET_ENTRY = Object.freeze({
   buildVisual,
   createInstance,
   build,
-});
+}));
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
+
+export function buildVisual(...args) {
+  return _w8aAttachContracts(_w8aOrig_buildVisual(...args));
+}
+
+export function build(...args) {
+  return _w8aAttachContracts(_w8aOrig_build(...args));
+}
+
+export function createInstance(...args) {
+  return _w8aAttachContracts(_w8aOrig_createInstance(...args));
+}

@@ -25,6 +25,157 @@ import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { axialProfile, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+import {
+  createDefaultHumanoidExpressionSpec,
+  validateExpressionSpec,
+} from '../../shared/FacialExpressionContract.js';
+
+// --- Wave-8A Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: "poultry_waterfowl_songbird",
+  archetype: "avian_percher_and_raptor",
+  intelligenceTier: "Medium",
+  dignityTier: "MischievousSocial",
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.011,
+  channels: {
+    eyelids: {
+      eyeWidthV: 4,
+      eyeHeightV: 2,
+      lashHex: '#221b18',
+      eyelidHex: "#5a4e44",
+    },
+    mouth: {
+      bone: 'jaw',
+      lipHex: '#3b2c22',
+      backingHex: '#1f1612',
+    },
+    overlays: {
+      eyeGlow01: 0.05,
+      eyeGlowHex: "#e8c468",
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
+export const EYE_SOCKETS = Object.freeze([
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.033,
+        0.022,
+        0.033
+      ],
+      "max": [
+        -0.022,
+        0.044,
+        0.055
+      ]
+    },
+    "center": [
+      -0.0275,
+      0.033,
+      0.044
+    ],
+    "facing": [
+      -1,
+      0,
+      0
+    ],
+    "voxelSize": 0.011,
+    "pupilShape": "Round",
+    "irisHex": "#e8c468",
+    "eyelidHex": "#181a24",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris",
+    "nightEyeStyle": {
+      "mode": "luminous_iris_ring",
+      "ringHex": "#e8c468",
+      "catchlightHex": "#eef6ff",
+      "maxPupilFillRatio": 0.6
+    }
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.033,
+        0.022,
+        0.033
+      ],
+      "max": [
+        0.044,
+        0.044,
+        0.055
+      ]
+    },
+    "center": [
+      0.0385,
+      0.033,
+      0.044
+    ],
+    "facing": [
+      1,
+      0,
+      0
+    ],
+    "voxelSize": 0.011,
+    "pupilShape": "Round",
+    "irisHex": "#e8c468",
+    "eyelidHex": "#181a24",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris",
+    "nightEyeStyle": {
+      "mode": "luminous_iris_ring",
+      "ringHex": "#e8c468",
+      "catchlightHex": "#eef6ff",
+      "maxPupilFillRatio": 0.6
+    }
+  }
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+function _w8aAttachContracts(handle) {
+  if (!handle || typeof handle !== 'object') return handle;
+  if (Object.isFrozen(handle)) {
+    return Object.freeze({
+      ...handle,
+      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
+      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
+      eyeSockets: EYE_SOCKETS,
+    });
+  }
+  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
+  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  handle.eyeSockets = EYE_SOCKETS;
+  return handle;
+}
+
+function _w8aWrapAssetEntry(entry) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const patched = {
+    ...entry,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    eyeSockets: EYE_SOCKETS,
+  };
+  for (const key of ['buildVisual', 'build', 'createInstance']) {
+    if (typeof entry[key] === 'function') {
+      const orig = entry[key].bind(entry);
+      patched[key] = (...args) => _w8aAttachContracts(orig(...args));
+    }
+  }
+  return Object.freeze(patched);
+}
+
 
 export const ASSET_ID = 'cfam_crow_base';
 export const ITEM_ID = ASSET_ID;
@@ -100,7 +251,7 @@ export const MOTION_PROFILE = Object.freeze({
 
 // Pure-data Option B eye socket descriptors (head-bone local meters relative to head pivot [0, 33, 10])
 // Matches exact sculpted 1-voxel recessed `eye_cornea` cells at x = +/-3, y = 35..36, z = 13..14.
-export const EYE_SOCKETS = Object.freeze([
+const _W8A_LEGACY_EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
     bone: 'head',
@@ -132,7 +283,7 @@ export const EYE_SOCKETS = Object.freeze([
     nocturnal: false,
   }),
 ]);
-export const eyeSockets = EYE_SOCKETS;
+const _W8A_LEGACY_eyeSockets = EYE_SOCKETS;
 
 const UP_VEC = Object.freeze([0, 1, 0]);
 const FWD_VEC = Object.freeze([0, 0, 1]);
@@ -263,7 +414,7 @@ function makePalette(look) {
     pupilBlack: 0x07070a,
     eyeGlint: 0xe8edf5,
     eyelidObsidian: 0x181a24,
-    gum: 0x6b2c32,
+    gum: 0x222026,
     tongue: 0x8f3a40,
     throat: 0x32141a,
   };
@@ -387,7 +538,7 @@ function makePartBuilder(r) {
   };
 }
 
-export function buildVisual(ctx = {}) {
+function _w8aOrig_buildVisual(ctx = {}) {
   const id = ctx.id ?? ASSET_ID;
   const lodLevel = ctx.lodLevel ?? 0;
   const look = resolveLook(ctx.look ?? DEFAULT_LOOK);
@@ -474,9 +625,16 @@ export function buildVisual(ctx = {}) {
   // 4. Head (corvid cranium, heavy charcoal upper beak, native Option B recessed eye sockets)
   part('head', 'neck_0', [0, 33, 10], [-7, 30, 6], [7, 42, 25], ({ point, loft, rod }) => {
     // Loft skull & upper beak, carving a true 1-voxel recessed orbital socket cavity on outer lateral faces (|x| >= 4)
+    // and keeping maroon oral palate/throat colors strictly inside the enclosed beak cavity (zero exterior chin/hinge bleed)
     loft(HEAD_PROFILE, 8, 24, (x, y, z, ny, nx, depth) => {
       if (Math.abs(x) >= 4 && y >= 35 && y <= 36 && z >= 13 && z <= 14) return null;
-      return mouth.upper(x, y, z, ny, nx, depth);
+      const c = mouth.upper(x, y, z, ny, nx, depth);
+      if (c === pal.throat || c === pal.tongue || c === mouth.meta.throat) {
+        if (z <= 16 || z >= 20 || y <= 33 || Math.abs(x) >= 2) {
+          return z >= 16 ? pal.beakDark(x, y, z) : pal.plumageJet(x, y, z);
+        }
+      }
+      return c;
     });
 
     // Subtle alert crown crest ridge
@@ -519,23 +677,24 @@ export function buildVisual(ctx = {}) {
       point(s * 1, 36, 17, pal.beakRidge);
     }
 
-    // Seal dark throat wall behind beak gape (`mouth.meta.throat` across full ray grid y = 31..35, x = -2..2 at z = 15)
+    // Seal throat wall strictly interior behind beak gape (x=-1..1, y=34..35 at z=15) and wrap lower beak hinge/chin cleanly in black plumage
     for (let x = -2; x <= 2; x++) {
       for (let y = 31; y <= 35; y++) {
-        point(x, y, 15, mouth.meta.throat);
+        const isInteriorThroat = Math.abs(x) <= 1 && y >= 34 && y <= 35;
+        point(x, y, 15, isInteriorThroat ? mouth.meta.throat : pal.plumageJet(x, y, 15));
         if (Math.abs(x) <= 1 || y <= 33) {
-          point(x, y, 14, mouth.meta.throat);
+          point(x, y, 14, pal.plumageJet(x, y, 14));
         }
       }
     }
-    // Vaulted upper palate arch & outer beak tomia rims (z = 17..22) for clear oral relief
+    // Vaulted upper palate arch & outer beak tomia rims (z = 17..22); cap beak tip (z >= 20) in solid charcoal beak
     for (let z = 17; z <= 22; z++) {
       point(0, 36, z, pal.beakRidge(0, 36, z));
-      point(0, 35, z, pal.throat);
+      point(0, 35, z, z <= 19 ? pal.throat : pal.beakDark(0, 35, z));
       for (const s of [-1, 1]) {
         point(s * 1, 35, z, pal.beakDark(s, 35, z));
         point(s * 1, 34, z, pal.beakDark(s, 34, z));
-        if (z <= 20) point(s * 1, 33, z, pal.gum);
+        if (z <= 20) point(s * 1, 33, z, pal.beakDark(s, 33, z));
       }
     }
   });
@@ -544,12 +703,18 @@ export function buildVisual(ctx = {}) {
   part('jaw', 'head', [0, 33, 11], [-3, 30, 12], [3, 35, 24], ({ point, loft }) => {
     loft(HEAD_PROFILE, 12, 23, (x, y, z, ny, nx, depth) => {
       if (x === 0 && z >= 18 && z <= 21 && y >= 32) return null;
-      return mouth.lower(x, y, z, ny, nx, depth);
+      const c = mouth.lower(x, y, z, ny, nx, depth);
+      if (c === pal.throat || c === pal.tongue || c === mouth.meta.throat) {
+        if (z <= 15 || z >= 20 || Math.abs(x) >= 1) {
+          return z >= 16 ? pal.beakDark(x, y, z) : pal.plumageJet(x, y, z);
+        }
+      }
+      return c;
     });
-    // Sculpted corvid lower mandible trough (y=31 central tongue channel, y=33 raised lateral tomia rims)
+    // Sculpted corvid lower mandible trough (y=31 central tongue strictly enclosed z=16..19; z=15 hinge & z>=20 tip sealed charcoal beak)
     for (let z = 15; z <= 22; z++) {
       point(0, 30, z, pal.beakDark(0, 30, z));
-      point(0, 31, z, z <= 21 ? pal.tongue : pal.beakDark(0, 31, z));
+      point(0, 31, z, (z >= 16 && z <= 19) ? pal.tongue : pal.beakDark(0, 31, z));
       for (const s of [-1, 1]) {
         point(s * 1, 31, z, pal.beakDark(s, 31, z));
         point(s * 1, 32, z, pal.beakDark(s, 32, z));
@@ -723,7 +888,7 @@ export const SOCKETS = Object.freeze([
   Object.freeze({ id: 'crown_socket', bone: 'head', offset: Object.freeze({ x: 0, y: 0.077, z: 0.011 }) }),
 ]);
 
-export function createInstance(ctx = {}) {
+function _w8aOrig_createInstance(ctx = {}) {
   return new ArticulatedCreatureSculptBase({
     ...ASSET_ENTRY,
     ...ctx,
@@ -735,11 +900,11 @@ export function createInstance(ctx = {}) {
   });
 }
 
-export function build(ctx = {}) {
+function _w8aOrig_build(ctx = {}) {
   return buildVisual(ctx);
 }
 
-export const ASSET_ENTRY = Object.freeze({
+export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
   id: ASSET_ID,
   itemId: ITEM_ID,
   packId: PACK_ID,
@@ -837,7 +1002,19 @@ export const ASSET_ENTRY = Object.freeze({
   createInstance,
   buildVisual,
   build,
-});
+}));
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
+
+export function buildVisual(...args) {
+  return _w8aAttachContracts(_w8aOrig_buildVisual(...args));
+}
+
+export function build(...args) {
+  return _w8aAttachContracts(_w8aOrig_build(...args));
+}
+
+export function createInstance(...args) {
+  return _w8aAttachContracts(_w8aOrig_createInstance(...args));
+}

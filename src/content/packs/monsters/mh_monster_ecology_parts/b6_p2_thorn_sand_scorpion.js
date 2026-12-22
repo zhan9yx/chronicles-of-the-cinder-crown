@@ -28,6 +28,157 @@ import {
   CONTRACT_VERSION,
 } from '../../../../contracts/validators.js';
 import { IsekaiMonsterEcologyArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import {
+  createDefaultHumanoidExpressionSpec,
+  validateExpressionSpec,
+} from '../../shared/FacialExpressionContract.js';
+
+// --- Wave-8A Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: "arachnid_insect",
+  archetype: "arachnid_multileg",
+  intelligenceTier: "Instinct",
+  dignityTier: "WildPredator",
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.012,
+  channels: {
+    eyelids: {
+      eyeWidthV: 4,
+      eyeHeightV: 2,
+      lashHex: '#221b18',
+      eyelidHex: "#3b322e",
+    },
+    mouth: {
+      bone: 'jaw',
+      lipHex: '#3b2c22',
+      backingHex: '#1f1612',
+    },
+    overlays: {
+      eyeGlow01: 0.55,
+      eyeGlowHex: "#ffbe44",
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
+export const EYE_SOCKETS = Object.freeze([
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.14,
+        0.028,
+        0.056
+      ],
+      "max": [
+        -0.028,
+        0.112,
+        0.112
+      ]
+    },
+    "center": [
+      -0.084,
+      0.07,
+      0.084
+    ],
+    "facing": [
+      0,
+      0,
+      1
+    ],
+    "voxelSize": 0.028,
+    "pupilShape": "Compound",
+    "irisHex": "#ffbe44",
+    "eyelidHex": "#6b4c2a",
+    "nocturnal": true,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris",
+    "nightEyeStyle": {
+      "mode": "luminous_iris_ring",
+      "ringHex": "#ffbe44",
+      "catchlightHex": "#eef6ff",
+      "maxPupilFillRatio": 0.6
+    }
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.056,
+        0.028,
+        0.056
+      ],
+      "max": [
+        0.168,
+        0.112,
+        0.112
+      ]
+    },
+    "center": [
+      0.112,
+      0.07,
+      0.084
+    ],
+    "facing": [
+      0,
+      0,
+      1
+    ],
+    "voxelSize": 0.028,
+    "pupilShape": "Compound",
+    "irisHex": "#ffbe44",
+    "eyelidHex": "#6b4c2a",
+    "nocturnal": true,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris",
+    "nightEyeStyle": {
+      "mode": "luminous_iris_ring",
+      "ringHex": "#ffbe44",
+      "catchlightHex": "#eef6ff",
+      "maxPupilFillRatio": 0.6
+    }
+  }
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+function _w8aAttachContracts(handle) {
+  if (!handle || typeof handle !== 'object') return handle;
+  if (Object.isFrozen(handle)) {
+    return Object.freeze({
+      ...handle,
+      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
+      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
+      eyeSockets: EYE_SOCKETS,
+    });
+  }
+  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
+  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  handle.eyeSockets = EYE_SOCKETS;
+  return handle;
+}
+
+function _w8aWrapAssetEntry(entry) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const patched = {
+    ...entry,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    eyeSockets: EYE_SOCKETS,
+  };
+  for (const key of ['buildVisual', 'build', 'createInstance']) {
+    if (typeof entry[key] === 'function') {
+      const orig = entry[key].bind(entry);
+      patched[key] = (...args) => _w8aAttachContracts(orig(...args));
+    }
+  }
+  return Object.freeze(patched);
+}
+
 
 export const ITEM_ID = 'c6_mhe_thorn_sand_scorpion';
 export const PACK_ID = 'pack_c6_mh_monster_ecology_parts';
@@ -93,7 +244,7 @@ export const EYE_PROFILE = Object.freeze({
   moodTint: Object.freeze([0.78, 0.56, 0.24]),
 });
 
-export const EYE_SOCKETS = Object.freeze([
+const _W8A_LEGACY_EYE_SOCKETS = Object.freeze([
   { side: 'L', bone: 'head', bounds: { min: [-0.14, 0.028, 0.056], max: [-0.028, 0.112, 0.112] }, center: [-0.084, 0.07, 0.084], facing: [0, 0, 1], voxelSize: 0.028, pupilShape: 'Compound', irisHex: '#121010', eyelidHex: '#6b4c2a', nocturnal: true },
   { side: 'R', bone: 'head', bounds: { min: [0.056, 0.028, 0.056], max: [0.168, 0.112, 0.112] }, center: [0.112, 0.07, 0.084], facing: [0, 0, 1], voxelSize: 0.028, pupilShape: 'Compound', irisHex: '#121010', eyelidHex: '#6b4c2a', nocturnal: true },
 ]);
@@ -184,7 +335,9 @@ const PALETTE = Object.freeze({
   venomAmberGlow: 0xe8891a,
   venomStinger: 0x401c0c,
   eyeBlack: 0x121010,
-  eyeGlint: 0x8c7b65,
+  eyeIris: 0xffc444,
+  eyeIrisRim: 0xebb034,
+  eyeGlint: 0xf5f7fa,
   gum: 0x7a4236,
   palate: 0x592d24,
   tongue: 0x965748,
@@ -320,7 +473,7 @@ function sculptArachnidLegFoot(draw, fx, fz) {
   }
 }
 
-export function buildVisual(ctx = {}) {
+function _w8aOrig_buildVisual(ctx = {}) {
   const hinge = [0, 11, 12];
   const mouth = oralSculpt(headProfile, {
     hinge,
@@ -412,13 +565,24 @@ export function buildVisual(ctx = {}) {
       }
       for (let bx = 2; bx <= 3; bx++) {
         for (let by = 15; by <= 16; by++) {
-          draw.point(s * bx, by, 15, by === 16 && bx === 2 ? PALETTE.eyeGlint : PALETTE.eyeBlack, 'eye_cornea');
-          draw.point(s * bx, by, 16, PALETTE.eyeBlack, 'eye_cornea');
+          const col = (by === 16 && bx === 2)
+            ? PALETTE.eyeGlint
+            : (by === 15 && bx === 3)
+              ? PALETTE.eyeBlack
+              : PALETTE.eyeIris;
+          draw.point(s * bx, by, 15, col, 'eye_cornea');
+          draw.point(s * bx, by, 16, col, 'eye_cornea');
         }
       }
       for (let bx = 4; bx <= 5; bx++) {
         for (let by = 14; by <= 15; by++) {
-          draw.point(s * bx, by, 16, PALETTE.eyeBlack, 'eye_cornea');
+          const col = (by === 15 && bx === 4)
+            ? PALETTE.eyeGlint
+            : (by === 14 && bx === 5)
+              ? PALETTE.eyeBlack
+              : PALETTE.eyeIrisRim;
+          draw.point(s * bx, by, 15, col, 'eye_cornea');
+          draw.point(s * bx, by, 16, col, 'eye_cornea');
         }
       }
       for (let bx = 2; bx <= 5; bx++) {
@@ -662,7 +826,7 @@ export function buildVisual(ctx = {}) {
   return handle;
 }
 
-export function build(ctx = {}) {
+function _w8aOrig_build(ctx = {}) {
   return buildVisual(ctx);
 }
 
@@ -678,7 +842,7 @@ const DEFAULT_COLLIDER = Object.freeze({
   center: Object.freeze({ x: 0, y: 0.65, z: 0.08 }),
 });
 
-export function createInstance() {
+function _w8aOrig_createInstance() {
   const inst = new IsekaiMonsterEcologyArchetypeBase({
     id: ITEM_ID,
     name: '棘尾沙蝎',
@@ -721,7 +885,7 @@ export function createInstance() {
   return inst;
 }
 
-export const ASSET_ENTRY = Object.freeze({
+export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   id: ITEM_ID,
@@ -770,8 +934,20 @@ export const ASSET_ENTRY = Object.freeze({
   createInstance,
   buildVisual,
   build,
-});
+}));
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 
 export default ASSET_ENTRY;
+
+export function buildVisual(...args) {
+  return _w8aAttachContracts(_w8aOrig_buildVisual(...args));
+}
+
+export function build(...args) {
+  return _w8aAttachContracts(_w8aOrig_build(...args));
+}
+
+export function createInstance(...args) {
+  return _w8aAttachContracts(_w8aOrig_createInstance(...args));
+}
