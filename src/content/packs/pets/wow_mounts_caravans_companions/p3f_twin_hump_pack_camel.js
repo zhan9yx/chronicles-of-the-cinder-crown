@@ -1,882 +1,433 @@
 /**
  * @file src/content/packs/pets/wow_mounts_caravans_companions/p3f_twin_hump_pack_camel.js
- * Session 5 Phase 3 (Wave P3F04 / Seat neon03) standalone Creature V3.2 module:
- * `c6_mnt_twin_hump_pack_camel` (pack_c6_wow_mounts_caravans_companions).
- *
- * Sculpted Twin-Hump Caravan Pack Camel (`双峰驮驼`):
- * - Continuous `axialProfile` + `loft` + `loftSocketPlug` Bactrian camel
- *   body, twin wool-capped humps, U-curved shaggy neck, and hooded-brow head.
- * - `oralSculpt` articulated herbivore muzzle & jaw (`oral: mouth.meta`).
- * - Geometric crimson-gold-teal woven desert carpet draped across the saddle
- *   valley, willow wood pack frame with rolled carpet/bales, side cargo crates,
- *   sealed water casks, crimson halter, and hanging brass caravan bell.
- * - Four tall knobby-kneed legs with broad cushioned 2-toed sand-pads flush
- *   at y = 0, wired with `JointConstraints` and `ungulate` `MOTION_FIT`.
+ * Wave-9B (W9B-04) Quadruped Anatomy V2 upgrade:
+ * `c6_mnt_twin_hump_pack_camel` (Twin-Hump Caravan Pack Camel / 双峰驮驼).
  */
 
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import {
+  anatomicalProfile,
+  coatFlowRelief,
+  createAnatomicalSculptor,
+  sculptOptionBLateralEyes,
+} from '../../../../core/creature_motion/AnatomyLoft.js';
+import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import {
   createDefaultHumanoidExpressionSpec,
   validateExpressionSpec,
 } from '../../shared/FacialExpressionContract.js';
-import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
-import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
-import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
-import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
-import {
-  CANONICAL_COORDINATES,
-  CANONICAL_UNITS,
-  CONTRACT_VERSION,
-} from '../../../../contracts/validators.js';
-import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
-
-// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
-export const SPECIES_TAXONOMY = Object.freeze({
-  clade: "horse_cattle_swine",
-  archetype: "ungulate_quadruped",
-  intelligenceTier: "Low",
-  dignityTier: "SkittishPrey",
-});
-export const speciesTaxonomy = SPECIES_TAXONOMY;
-
-export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: 0.012,
-  channels: {
-    eyelids: {
-      eyeWidthV: 4,
-      eyeHeightV: 2,
-      lashHex: "#221b18",
-      eyelidHex: "#523e2e",
-    },
-    mouth: {
-      bone: 'jaw',
-      lipHex: "#3b2c22",
-      backingHex: "#1f1612",
-    },
-    overlays: {
-      eyeGlow01: 0.15,
-      eyeGlowHex: "#dea84c",
-    },
-  },
-});
-export const expressionSpec = EXPRESSION_SPEC;
-
-export const EYE_SOCKETS = Object.freeze([
-  {
-    "side": "L",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        -0.11,
-        0.044,
-        0.066
-      ],
-      "max": [
-        -0.088,
-        0.11,
-        0.132
-      ]
-    },
-    "center": [
-      -0.099,
-      0.077,
-      0.099
-    ],
-    "facing": [
-      -1,
-      0,
-      0
-    ],
-    "voxelSize": 0.022,
-    "pupilShape": "HorizontalRect",
-    "irisHex": "#dea84c",
-    "eyelidHex": "#7c5b3e",
-    "nocturnal": false,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris"
-  },
-  {
-    "side": "R",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        0.11,
-        0.044,
-        0.066
-      ],
-      "max": [
-        0.132,
-        0.11,
-        0.132
-      ]
-    },
-    "center": [
-      0.121,
-      0.077,
-      0.099
-    ],
-    "facing": [
-      1,
-      0,
-      0
-    ],
-    "voxelSize": 0.022,
-    "pupilShape": "HorizontalRect",
-    "irisHex": "#dea84c",
-    "eyelidHex": "#7c5b3e",
-    "nocturnal": false,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris"
-  }
-]);
-export const eyeSockets = EYE_SOCKETS;
-
-function _w7bAttachContracts(handle) {
-  if (!handle || typeof handle !== 'object') return handle;
-  if (Object.isFrozen(handle)) {
-    return Object.freeze({
-      ...handle,
-      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
-      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
-      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
-    });
-  }
-  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
-  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
-  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
-  return handle;
-}
-
-function _w7bWrapAssetEntry(entry) {
-  if (!entry || typeof entry !== 'object') return entry;
-  const patched = {
-    ...entry,
-    expressionSpec: EXPRESSION_SPEC,
-    speciesTaxonomy: SPECIES_TAXONOMY,
-    eyeSockets: EYE_SOCKETS,
-  };
-  for (const key of ['buildVisual', 'build', 'createInstance']) {
-    if (typeof entry[key] === 'function') {
-      const orig = entry[key].bind(entry);
-      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
-    }
-  }
-  return Object.freeze(patched);
-}
-// --- End Wave-7B Canonical Block ---
-
 
 export const ASSET_ID = 'c6_mnt_twin_hump_pack_camel';
 export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_c6_wow_mounts_caravans_companions';
-export const VOXEL_SIZE = 0.022;
+export const VOXEL_SIZE = 0.016;
 
-export const AVAILABLE_ACTIONS = Object.freeze([
-  'idle',
-  'walk',
-  'run',
-  'attack',
-  'special',
-  'prowl',
-  'backstep',
-  'attack_pounce',
-  'hit_flinch',
-  'stagger',
-  'graze',
-  'sleep',
-  'death',
-]);
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: 'horse_cattle_swine',
+  archetype: 'ungulate_quadruped',
+  intelligenceTier: 'Low',
+  dignityTier: 'SkittishPrey',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
 
 export const EYE_PROFILE = Object.freeze({
   pupilShape: 'HorizontalRect',
   nocturnalDilate: false,
-  nightGlow: 0.08,
-  moodTint: Object.freeze([0.28, 0.22, 0.16]),
+  nightGlow: 0.1,
+  moodTint: Object.freeze([0.85, 0.65, 0.35]),
 });
+export const eyeProfile = EYE_PROFILE;
 
-const _W7B_LEGACY_EYE_SOCKETS = Object.freeze([
-  { side: 'L', bone: 'head', bounds: { min: [-0.11, 0.044, 0.066], max: [-0.088, 0.11, 0.132] }, center: [-0.099, 0.077, 0.099], facing: [-1, 0, 0], voxelSize: 0.022, pupilShape: 'HorizontalRect', irisHex: '#1d1916', eyelidHex: '#7c5b3e', nocturnal: false },
-  { side: 'R', bone: 'head', bounds: { min: [0.11, 0.044, 0.066], max: [0.132, 0.11, 0.132] }, center: [0.121, 0.077, 0.099], facing: [1, 0, 0], voxelSize: 0.022, pupilShape: 'HorizontalRect', irisHex: '#1d1916', eyelidHex: '#7c5b3e', nocturnal: false },
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  eyeProfile: EYE_PROFILE,
+  browHex: '#634328',
+  lipHex: '#4f3828',
+  backingHex: '#201610',
+});
+export const expressionSpec = EXPRESSION_SPEC;
+if (!validateExpressionSpec(EXPRESSION_SPEC).ok) {
+  throw new Error('TwinHumpPackCamel invalid EXPRESSION_SPEC');
+}
+
+const HEAD_PIVOT = [0, 114, 62];
+const EYE_X = 7.6;
+const EYE_Y = 117;
+const EYE_Z = 71;
+
+export const EYE_SOCKETS = Object.freeze([
+  Object.freeze({
+    side: 'L',
+    bone: 'head',
+    center: Object.freeze([-EYE_X * VOXEL_SIZE, (EYE_Y - HEAD_PIVOT[1]) * VOXEL_SIZE, (EYE_Z - HEAD_PIVOT[2]) * VOXEL_SIZE]),
+    facing: Object.freeze([-1, 0, 0]),
+    voxelSize: VOXEL_SIZE,
+    pupilShape: 'HorizontalRect',
+    irisHex: '#6b4420',
+    eyelidHex: '#94724a',
+    nocturnal: false,
+    lod0Style: 'optionB_lateral',
+    lod1Style: 'option1_micro_iris',
+  }),
+  Object.freeze({
+    side: 'R',
+    bone: 'head',
+    center: Object.freeze([EYE_X * VOXEL_SIZE, (EYE_Y - HEAD_PIVOT[1]) * VOXEL_SIZE, (EYE_Z - HEAD_PIVOT[2]) * VOXEL_SIZE]),
+    facing: Object.freeze([1, 0, 0]),
+    voxelSize: VOXEL_SIZE,
+    pupilShape: 'HorizontalRect',
+    irisHex: '#6b4420',
+    eyelidHex: '#94724a',
+    nocturnal: false,
+    lod0Style: 'optionB_lateral',
+    lod1Style: 'option1_micro_iris',
+  }),
 ]);
+export const eyeSockets = EYE_SOCKETS;
 
 export const INTELLIGENCE_TIER = 'Low';
 export const ATTACK_STYLE = 'horn_butt';
 export const EMERGENT_ACTIONS = Object.freeze(['doze', 'sleep', 'flee_panic']);
+export const AVAILABLE_ACTIONS = Object.freeze(['idle', 'walk', 'run', 'attack', 'attack_charge', 'graze', 'hit_flinch', 'stagger', 'sleep', 'death']);
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
-  hearing: 'deer',
-  idle: 'graze',
-  strideHz: 1.48,
-  breathHz: 0.40,
-  breath: 0.015,
-  sway: 0.036,
-  lateral: 0.020,
-  counter: 0.030,
-  tailLag: 0.42,
-  crestLag: 0.22,
-  curiosity: 0.18,
-  windup: 0.36,
-  strike: 0.20,
-  recovery: 0.44,
+  idle: 'forage',
+  strideHz: 1.35,
+  sway: 0.044,
+  lateral: 0.032,
+  counter: 0.042,
+  tailLag: 0.36,
+  breathHz: 0.38,
+  breath: 0.014,
   anatomicalPreset: 'ungulate',
   bendSign: 1,
   eyeProfile: EYE_PROFILE,
-  intelligenceTier: INTELLIGENCE_TIER,
-  attackStyle: ATTACK_STYLE,
-  emergentActions: EMERGENT_ACTIONS,
-});
-
-const UP_VEC = Object.freeze([0, 1, 0]);
-const FWD_VEC = Object.freeze([0, 0, 1]);
-
-export const MOTION_FIT = Object.freeze({
-  version: 1,
-  preset: 'ungulate',
-  contacts: Object.freeze([
-    Object.freeze({
-      id: 'FL',
-      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'leg_FL_foot']),
-      at: Object.freeze([0, -0.11, 0.022]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
-    Object.freeze({
-      id: 'FR',
-      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'leg_FR_foot']),
-      at: Object.freeze([0, -0.11, 0.022]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
-    Object.freeze({
-      id: 'BL',
-      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'leg_BL_foot']),
-      at: Object.freeze([0, -0.11, 0.022]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
-    Object.freeze({
-      id: 'BR',
-      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'leg_BR_foot']),
-      at: Object.freeze([0, -0.11, 0.022]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
-  ]),
-  anchors: Object.freeze([
-    Object.freeze({
-      id: 'saddle',
-      bone: 'torso',
-      at: Object.freeze([0, 0.32, 0.04]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
-    Object.freeze({
-      id: 'snout',
-      bone: 'head',
-      at: Object.freeze([0, -0.04, 0.38]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
-    Object.freeze({
-      id: 'caravan_bell',
-      bone: 'neck_0',
-      at: Object.freeze([0, -0.24, 0.22]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
-  ]),
+  eyeSockets: EYE_SOCKETS,
 });
 
 const CAMEL_JOINT_LIMITS = Object.freeze({
   pelvis: jointLimits('pelvis', true, { rx: [-0.22, 0.22], ry: [-0.24, 0.24], rz: [-0.18, 0.18] }),
   torso: jointLimits('torso', false, { rx: [-0.18, 0.18], ry: [-0.22, 0.22], rz: [-0.16, 0.16] }),
   neck_0: jointLimits('neck_0', false, { rx: [-0.38, 0.65], ry: [-0.48, 0.48], rz: [-0.25, 0.25] }),
-  neck_1: jointLimits('neck_1', false, { rx: [-0.42, 0.68], ry: [-0.48, 0.48], rz: [-0.24, 0.24] }),
   head: jointLimits('head', false, { rx: [-0.38, 0.58], ry: [-0.52, 0.52], rz: [-0.26, 0.26] }),
   jaw: jointLimits('jaw', false, { rx: [0, 0.44], ry: [-0.08, 0.08], rz: [-0.05, 0.05] }),
   ear_L: jointLimits('ear_L', false, { rx: [-0.22, 0.22], ry: [-0.25, 0.25], rz: [-0.32, 0.32] }),
   ear_R: jointLimits('ear_R', false, { rx: [-0.22, 0.22], ry: [-0.25, 0.25], rz: [-0.32, 0.32] }),
   tail_0: jointLimits('tail_0', false, { rx: [-0.35, 0.45], ry: [-0.45, 0.45], rz: [-0.35, 0.35] }),
-  tail_1: jointLimits('tail_1', false, { rx: [-0.4, 0.5], ry: [-0.52, 0.52], rz: [-0.4, 0.4] }),
   leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.65, 0.65], ry: [-0.16, 0.16], rz: [-0.18, 0.18] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.18, 0.96], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
-  leg_FL_foot: jointLimits('leg_FL_foot', false, { rx: [-0.45, 0.45], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.96], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  hoof_FL: jointLimits('hoof_FL', false, { rx: [-0.45, 0.45], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
   leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.65, 0.65], ry: [-0.16, 0.16], rz: [-0.18, 0.18] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.18, 0.96], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
-  leg_FR_foot: jointLimits('leg_FR_foot', false, { rx: [-0.45, 0.45], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.96], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  hoof_FR: jointLimits('hoof_FR', false, { rx: [-0.45, 0.45], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
   leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.65, 0.65], ry: [-0.16, 0.16], rz: [-0.18, 0.18] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.18, 0.96], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
-  leg_BL_foot: jointLimits('leg_BL_foot', false, { rx: [-0.45, 0.45], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.96, 0], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  hoof_BL: jointLimits('hoof_BL', false, { rx: [-0.45, 0.45], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
   leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.65, 0.65], ry: [-0.16, 0.16], rz: [-0.18, 0.18] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.18, 0.96], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
-  leg_BR_foot: jointLimits('leg_BR_foot', false, { rx: [-0.45, 0.45], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.96, 0], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+  hoof_BR: jointLimits('hoof_BR', false, { rx: [-0.45, 0.45], ry: [-0.1, 0.1], rz: [-0.12, 0.12] }),
+});
+export const JOINT_LIMITS = CAMEL_JOINT_LIMITS;
+
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'ungulate',
+  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
+  contacts: Object.freeze([
+    Object.freeze({ id: 'FL', chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']), at: Object.freeze([0, -0.096, 0.02]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'FR', chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']), at: Object.freeze([0, -0.096, 0.02]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'BL', chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']), at: Object.freeze([0, -0.096, 0.02]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']), at: Object.freeze([0, -0.096, 0.02]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, -0.03, 0.28]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+  ]),
 });
 
 const PAL = Object.freeze({
-  coatMain: 0xc69b63,
-  coatDark: 0x99703e,
-  coatLight: 0xe3c698,
-  wool: 0x6f4b27,
-  woolDeep: 0x52351a,
-  hoof: 0x483627,
-  padSole: 0x33251a,
-  sclera: 0xf3ecdc,
-  eye: 0x1d1916,
-  nostril: 0x38281c,
-  rug: 0x962222,
-  rugDeep: 0x6e1616,
-  trim: 0xdfaf44,
-  teal: 0x1e6b68,
-  leather: 0x5f3d22,
-  leatherDark: 0x422915,
-  wood: 0x8a5b34,
-  woodDark: 0x633f22,
-  bale: 0xd4be98,
-  baleShade: 0xb39b74,
-  metal: 0xc89632,
-  metalBright: 0xebbf54,
-  gum: 0x2e2420,
-  palate: 0x6e3636,
-  tongue: 0xc77575,
+  coat: 0xc9a06a,
+  coatDark: 0x997044,
+  belly: 0xe1c596,
+  crest: 0x73502c,
+  cloth: 0x9e2b25,
+  clothTrim: 0xdca83b,
+  leather: 0x5c3a22,
+  bag: 0x7d5434,
+  pad: 0x584c40,
+  nose: 0x423226,
+  irisDark: 0x4b2f16,
+  irisBright: 0x996532,
+  pupil: 0x130e0a,
+  sclera: 0xece6d9,
+  catchlight: 0xfff8e2,
+  eyelid: 0x94724a,
 });
 
 function hash3(x, y, z) {
-  let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647);
+  let n = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 2147483647)) | 0;
   n = Math.imul(n ^ (n >>> 13), 1274126177);
-  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
 }
 
-// Continuous trunk & lower neck profile (z = -34..33)
-const TRUNK_PROFILE = axialProfile([
-  [-34, 53.0, 5.2, 6.2],
-  [-28, 54.0, 11.2, 11.5],
-  [-17, 55.0, 13.0, 13.2],
-  [-6, 54.0, 12.8, 12.8],
-  [6, 54.2, 14.0, 14.6],
-  [18, 53.0, 12.6, 13.4],
-  [24, 49.0, 8.8, 9.6],
-  [33, 44.5, 6.8, 8.0],
+const TORSO = anatomicalProfile([
+  { z: -42, cy: 76, rx: 10, ryTop: 10, ryBot: 9 },
+  { z: -26, cy: 78, rx: 17, ryTop: 16, ryBot: 16 },
+  { z: -2, cy: 79, rx: 19.5, ryTop: 19, ryBot: 19 },
+  { z: 22, cy: 80, rx: 19, ryTop: 18, ryBot: 18 },
+  { z: 38, cy: 81, rx: 14, ryTop: 15, ryBot: 14 },
 ]);
 
-// Continuous Bactrian head & elongated camel muzzle profile (z = 38..58)
-const HEAD_PROFILE = axialProfile([
-  [38, 69.2, 5.0, 5.2],
-  [43, 69.8, 5.8, 5.8],
-  [49, 68.0, 4.6, 4.5],
-  [54, 66.8, 3.8, 3.6],
-  [58, 66.2, 3.0, 2.8],
+const HEAD = anatomicalProfile([
+  { z: 62, cy: 114, rx: 8.6, ryTop: 8.4, ryBot: 7.4 },
+  { z: 72, cy: 114, rx: 8.0, ryTop: 7.8, ryBot: 7.0 },
+  { z: 82, cy: 112, rx: 5.8, ryTop: 5.6, ryBot: 5.2 },
+  { z: 89, cy: 111, rx: 4.5, ryTop: 4.4, ryBot: 4.2 },
 ]);
 
-function camelCoatShade(x, y, z, v = 0) {
-  const n = hash3(x + 7, y + 19, z + 31);
-  if (v < -0.52 && z > -10 && z < 34) {
-    return n > 0.62 ? PAL.woolDeep : PAL.wool;
-  }
-  if (v > 0.62) {
-    return n > 0.58 ? PAL.coatLight : PAL.coatMain;
-  }
-  return n > 0.72 ? PAL.coatLight : n < 0.25 ? PAL.coatDark : PAL.coatMain;
+const coatRel = coatFlowRelief({ scale: 0.24, amplitude: 1.1 });
+
+function shadeCamel(x, y, z) {
+  if (y < 66) return { color: PAL.belly, mat: 'fur' };
+  if (y > 96) return { color: PAL.crest, mat: 'fur' };
+  return { color: hash3(x, y, z) > 0.62 ? PAL.coatDark : PAL.coat, mat: 'fur' };
 }
 
-function fillBox(draw, x0, y0, z0, x1, y1, z1, shadeFn) {
-  const ix0 = Math.floor(Math.min(x0, x1));
-  const ix1 = Math.ceil(Math.max(x0, x1));
-  const iy0 = Math.floor(Math.min(y0, y1));
-  const iy1 = Math.ceil(Math.max(y0, y1));
-  const iz0 = Math.floor(Math.min(z0, z1));
-  const iz1 = Math.ceil(Math.max(z0, z1));
-  for (let z = iz0; z <= iz1; z++) {
-    for (let y = iy0; y <= iy1; y++) {
-      for (let x = ix0; x <= ix1; x++) {
-        const col = typeof shadeFn === 'function' ? shadeFn(x, y, z) : shadeFn;
-        if (col) draw.point(x, y, z, col);
-      }
-    }
-  }
-}
+function buildPackCamelRig(assetId = ASSET_ID, ctx = {}) {
+  const jawPivot = [0, 110, 70];
+  const mouth = oralSculpt(
+    (z) => {
+      const s = HEAD(Math.max(62, Math.min(89, z)));
+      return [s.cy, s.rx, (s.ryTop + s.ryBot) * 0.5];
+    },
+    { hinge: jawPivot, lip: () => 110.5, tip: 87, baleen: false, skin: () => PAL.nose, gum: PAL.nose, palate: 0x5c2c34, tongue: 0xa4525c }
+  );
 
-function sculptCamelHump(draw, zCenter, yBase, yTop, rxBase, rzBase) {
-  // Continuous lofted vertical camel hump dome with thick shaggy wool cap
-  for (let y = yBase; y <= yTop; y++) {
-    const t = (y - yBase) / Math.max(1, yTop - yBase);
-    const taper = Math.sqrt(Math.max(0.06, 1 - t * t * 0.92));
-    const rx = rxBase * taper;
-    const rz = rzBase * taper;
-    const zShift = (t - 0.3) * 1.2;
-    const ix0 = Math.floor(-rx);
-    const ix1 = Math.ceil(rx);
-    const iz0 = Math.floor(zCenter + zShift - rz);
-    const iz1 = Math.ceil(zCenter + zShift + rz);
-    for (let z = iz0; z <= iz1; z++) {
-      for (let x = ix0; x <= ix1; x++) {
-        const nx = x / Math.max(0.5, rx);
-        const nz = (z - (zCenter + zShift)) / Math.max(0.5, rz);
-        if (nx * nx + nz * nz > 1) continue;
-        const n = hash3(x + 3, y + 11, z + 23);
-        const col = t > 0.65
-          ? (n > 0.55 ? PAL.wool : PAL.woolDeep)
-          : t > 0.38
-            ? (n > 0.6 ? PAL.coatDark : PAL.coatMain)
-            : (n > 0.65 ? PAL.coatLight : PAL.coatMain);
-        draw.point(x, y, z, col);
-      }
-    }
-  }
-}
-
-function buildTwinHumpPackCamelRig(id = ASSET_ID, ctx = {}) {
-  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
-  const rigCtx = { ...ctx, lodLevel };
-
-  // Articulated herbivore split-lip camel muzzle via oralSculpt
-  const mouth = oralSculpt(HEAD_PROFILE, {
-    hinge: [0, 65.4, 46],
-    lip: (z) => 65.8 - 0.08 * (z - 46),
-    tip: 57,
-    skin: (x, y, z, ny) => (ny > 0.55 ? PAL.coatLight : PAL.coatMain),
-    gum: PAL.gum,
-    palate: PAL.palate,
-    tongue: PAL.tongue,
-  });
-
-  // Seamless socket plugs across trunk & neck joints
-  const plugTorso = loftSocketPlug(TRUNK_PROFILE, -6, -1, 0.36, 3);
-  const plugNeck0 = loftSocketPlug(TRUNK_PROFILE, 20, -1, 0.38, 3);
-
-  const kernel = rig(id, VOXEL_SIZE, 'quadruped', rigCtx, {
+  const rigH = rig(assetId, VOXEL_SIZE, 'quadruped', ctx, {
+    lodStep: 2,
     oral: mouth.meta,
     limits: CAMEL_JOINT_LIMITS,
-    motionProfile: MOTION_PROFILE,
     motionFit: ctx.motionFit ?? MOTION_FIT,
-    availableActions: AVAILABLE_ACTIONS,
-    lodStep: 2,
-    solve(n, t, clip) {
-      if (clip === 'graze') {
-        if (n.name === 'neck_0') n.rotation.x += 0.34;
-        else if (n.name === 'neck_1') n.rotation.x += 0.42;
-        else if (n.name === 'head') n.rotation.x += 0.24 + 0.06 * Math.sin(3.0 * t);
-      }
-    },
+    motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
   });
 
-  const part = sculptor(kernel);
+  const part = createAnatomicalSculptor(rigH);
+  let sockets = EYE_SOCKETS;
 
-  // 1. PELVIS + REAR BACTRIAN HUMP (z = -34..-6)
-  part('pelvis', 'root', [0, 54, -20], [-18, 38, -36], [18, 84, -2], (draw) => {
-    draw.loft(TRUNK_PROFILE, -34, -6, camelCoatShade);
-    sculptCamelHump(draw, -17, 63, 81, 8.6, 9.2);
-  });
-
-  // 2. TORSO + FRONT HUMP + GEOMETRIC CARAVAN CARPET + WILLOW PACK FRAME, CRATES & WATER CASKS
-  part('torso', 'pelvis', [0, 54, -6], [-26, 36, -12], [26, 86, 24], (draw) => {
-    plugTorso.draw(draw.loft, PAL.coatMain);
-    draw.loft(TRUNK_PROFILE, -6, 20, camelCoatShade);
-    sculptCamelHump(draw, 13, 64, 83, 8.8, 9.0);
-
-    // Geometric crimson-gold-teal woven desert caravan blanket draped across saddle valley
-    for (let z = -9; z <= 8; z++) {
-      const [cy, rx, ry] = TRUNK_PROFILE(z);
-      const topY = Math.round(cy + ry);
-      for (let x = -16; x <= 16; x++) {
-        const ax = Math.abs(x);
-        if (ax > Math.ceil(rx + 2)) continue;
-        const drop = Math.max(0, Math.round((ax - rx * 0.42) * 0.95));
-        const ySurf = topY - drop;
-        const isEdge = z === -9 || z === 8 || ax >= Math.ceil(rx + 1);
-        const isDiamond = (Math.abs(x) + Math.abs(z)) % 5 === 0;
-        const col = isEdge ? PAL.trim : isDiamond ? PAL.teal : (Math.abs(x + z) % 3 === 0 ? PAL.rugDeep : PAL.rug);
-        draw.point(x, ySurf + 1, z, col);
-        draw.point(x, ySurf + 2, z, isEdge ? PAL.trim : col);
-      }
-    }
-
-    // Willow wood pack frame & rolled desert carpet resting in saddle valley between humps
-    fillBox(draw, -11, 68, -6, 11, 71, 5, (x, y, z) => (
-      hash3(x, y, z) > 0.55 ? PAL.wood : PAL.woodDark
-    ));
-    draw.rod([[-12.0, 72.5, -1.0, 3.2], [0.0, 72.8, -1.0, 3.3], [12.0, 72.5, -1.0, 3.2]], (x, y, z) => (
-      Math.abs(x) % 5 === 0 ? PAL.trim : Math.abs(z) % 2 === 0 ? PAL.rug : PAL.bale
-    ));
-
-    // Twin side spice cargo crates & sealed cylindrical desert water casks strapped to flanks
-    for (const s of [-1, 1]) {
-      const x0 = s < 0 ? -22 : 16;
-      const x1 = s < 0 ? -16 : 22;
-      fillBox(draw, x0, 47, -8, x1, 61, 7, (x, y, z) => {
-        if (y === 53 || y === 54 || Math.abs(z) === 5) return PAL.leatherDark;
-        return hash3(x, y, z) > 0.6 ? PAL.wood : PAL.woodDark;
-      });
-      // Sealed desert water-skin / wooden cask lashed forward of each crate
-      draw.rod(
-        [
-          [s * 17.5, 46.5, 11.5, 4.0],
-          [s * 17.5, 52.0, 11.5, 4.4],
-          [s * 17.5, 57.5, 11.5, 4.0],
-        ],
-        (x, y) => (y === 49 || y === 55 ? PAL.metal : PAL.leather),
-      );
-    }
-  });
-
-  // 3. NECK_0 (sweeping downward U-curve of Bactrian neck + hanging brass caravan bell)
-  part('neck_0', 'torso', [0, 51, 20], [-11, 34, 15], [11, 61, 37], (draw) => {
-    plugNeck0.draw(draw.loft, PAL.coatMain);
-    draw.loft(TRUNK_PROFILE, 20, 33, camelCoatShade);
-    // Shaggy throat wool fringe under lower neck curve
-    draw.rod([[0, 43.0, 24.0, 3.2], [0, 39.0, 30.0, 3.0]], PAL.wool);
-    // Hanging brass caravan bell on leather strap
-    draw.rod(
+  part('pelvis', 'root', [0, 77, -24], [-26, 52, -48], [26, 122, -2], ({ loft, sweep }) => {
+    loft(TORSO, -42, -4, shadeCamel, { relief: coatRel, maxReliefPad: 1.6 });
+    sweep(
       [
-        [0, 40.5, 31.0, 1.8],
-        [0, 37.5, 31.2, 2.5],
-        [0, 35.5, 31.4, 2.8],
+        { x: 0, y: 92, z: -20, rx: 11.5, ry: 11.5 },
+        { x: 0, y: 105, z: -20, rx: 9.0, ry: 9.0 },
+        { x: 0, y: 116, z: -20, rx: 5.2, ry: 5.2 },
       ],
-      (x, y) => (y <= 36 ? PAL.metalBright : PAL.metal),
+      (x, y) => ({ color: y > 107 ? PAL.crest : PAL.coatDark, mat: 'fur' }),
+      { capStart: true, capEnd: true }
     );
   });
 
-  // 4. NECK_1 (proudly rising upper curve of Bactrian neck with thick shaggy wool mane)
-  part('neck_1', 'neck_0', [0, 45, 33], [-10, 40, 28], [10, 73, 46], (draw) => {
-    draw.rod(
+  part('torso', 'pelvis', [0, 79, -4], [-30, 52, -16], [30, 126, 42], ({ loft, plug, sweep, point }) => {
+    plug(TORSO, -4, -1, 0.35, PAL.coatDark, 2);
+    loft(TORSO, -4, 38, shadeCamel, { relief: coatRel, maxReliefPad: 1.6 });
+    // Front hump
+    sweep(
       [
-        [0, 45.0, 33.0, 6.8],
-        [0, 52.0, 36.5, 6.2],
-        [0, 60.5, 39.2, 5.6],
-        [0, 68.5, 41.0, 5.2],
+        { x: 0, y: 94, z: 14, rx: 12.0, ry: 12.0 },
+        { x: 0, y: 108, z: 14, rx: 9.5, ry: 9.5 },
+        { x: 0, y: 119, z: 14, rx: 5.5, ry: 5.5 },
       ],
-      (x, y, z) => {
-        if (y < 55 && z > 35) return PAL.wool;
-        return hash3(x, y, z) > 0.65 ? PAL.coatLight : PAL.coatMain;
-      },
+      (x, y) => ({ color: y > 110 ? PAL.crest : PAL.coatDark, mat: 'fur' }),
+      { capStart: true, capEnd: true }
     );
-    // Thick woolly throat beard along anterior rising neck
-    draw.rod([[0, 47.0, 39.0, 3.0], [0, 55.0, 42.0, 2.6], [0, 62.0, 43.0, 2.0]], PAL.woolDeep);
-  });
-
-
-function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
-  const dims = lo.map((n, i) => hi[i] - n + 1);
-  rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
-    const [a, b, c] = lo;
-    const clear = (x, y, z) => {
-      if (typeof g.clear === 'function') g.clear(x - a, y - b, z - c);
-      else g.set(x - a, y - b, z - c, 0);
-    };
-    const point = (x, y, z, color, mat = 1) => {
-      if (color != null) g.set(x - a, y - b, z - c, color, mat);
-    };
-    const rod = (nodes, color, mat = 1) => {
-      g.sculptTaperedSpine(
-        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-        { color, material: mat, stepsPerSeg: 44 },
-      );
-    };
-    const loft = (profile, from, to, colorFn, mat = 1) => {
-      const z0 = Math.min(from, to);
-      const z1 = Math.max(from, to);
-      for (let z = z0; z <= z1; z++) {
-        const [cy, rx, ry] = profile(z);
-        const m = Math.ceil(rx);
-        const n = Math.ceil(ry);
-        for (let dy = -n; dy <= n; dy++) {
-          for (let dx = -m; dx <= m; dx++) {
-            const x = dx;
-            const y = Math.round(cy) + dy;
-            const d = Math.hypot(dx / Math.max(0.5, rx), dy / Math.max(0.5, ry));
-            if (d > 1) continue;
-            const res = typeof colorFn === 'function' ? colorFn(x, y, z, dy / Math.max(0.5, ry), dx / Math.max(0.5, rx), 1 - d) : colorFn;
-            if (res == null) continue;
-            if (Array.isArray(res)) g.set(x - a, y - b, z - c, res[0], res[1] ?? mat);
-            else g.set(x - a, y - b, z - c, res, mat);
+    // Crimson & gold caravan saddle cloth draped between humps
+    for (let z = -12; z <= 8; z++) {
+      for (let x = -22; x <= 22; x++) {
+        for (let y = 76; y <= 98; y++) {
+          if (Math.abs(x) >= 18 && y >= 78 && y <= 93) {
+            const isTrim = z === -12 || z === 8 || y === 78;
+            point(x, y, z, isTrim ? PAL.clothTrim : PAL.cloth, 'fabric');
+          }
+          if (y >= 94 && y <= 98 && Math.abs(x) <= 16) {
+            point(x, y, z, z === -12 || z === 8 ? PAL.clothTrim : PAL.cloth, 'fabric');
           }
         }
       }
-    };
-    draw({ point, rod, loft, clear });
-  });
-}
-
-  // 5. HEAD (noble camel head, hooded brow ridges, Option B living eyes, crimson halter, oralSculpt muzzle)
-  sculptBoneWithMat(kernel, 'head', 'neck_1', [0, 68, 41], [-11, 62, 36], [11, 78, 60], (draw) => {
-    draw.loft(HEAD_PROFILE, 38, 58, (x, y, z, v, u, depth) => {
-      const col = mouth.upper(x, y, z, v, u, depth);
-      if (col == null) return null;
-      if (col === mouth.meta.throat || col === PAL.palate || col === PAL.gum) {
-        return PAL.coatMain;
-      }
-      return col;
-    });
-    mouth.dentition(draw, true);
-    // Seal interior-only oral throat back-wall (z = 46..47) wrapped in natural sand-camel coat
-    for (let z = 45; z <= 47; z++) {
-      for (let x = -3; x <= 3; x++) draw.point(x, 62, z, PAL.coatDark);
-      for (let y = 63; y <= 67; y++) {
-        for (const sx of [-3, 3]) draw.point(sx, y, z, PAL.coatMain);
-        for (let x = -2; x <= 2; x++) {
-          draw.point(x, y, z, z >= 46 ? mouth.meta.throat : PAL.coatMain);
-        }
-      }
     }
-    // Interior-only vaulted palate roof (z = 53..54)
-    for (let z = 53; z <= 54; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const roofY = ax <= 1 ? 68 : 66;
-        for (let y = 62; y < roofY; y++) draw.clear(x, y, z);
-        if (ax === 2) {
-          for (let y = 66; y <= 68; y++) draw.point(x, y, z, PAL.coatMain);
-        } else {
-          draw.point(x, 68, z, ax === 0 ? PAL.palate : PAL.coatMain);
-          draw.point(x, 69, z, PAL.coatMain);
-        }
-      }
-    }
-
-    // Woolly crown tuft between ears
-    draw.rod([[0, 74.0, 40.5, 3.2], [0, 75.2, 42.5, 2.8]], PAL.wool);
-
-    // Option B micro-recessed camel eyes (eye_cornea) + hooded desert upper eyelid shutter (eyelid_skin)
+    // Twin leather caravan saddlebags anchored tightly to cloth flanks
     for (const s of [-1, 1]) {
-      for (let z = 44; z <= 46; z++) {
-        for (let y = 70; y <= 72; y++) {
-          draw.clear(s * 6, y, z);
-          draw.point(s * 4, y, z, PAL.eye, 1);
-          const col = (z === 44 && y === 71) ? PAL.sclera : PAL.eye;
-          draw.point(s * 5, y, z, col, 'eye_cornea');
+      for (let z = -9; z <= 5; z++) {
+        for (let y = 77; y <= 91; y++) {
+          for (let dx = 0; dx < 6; dx++) {
+            const x = s * (19 + dx);
+            const isStrap = z === -4 || z === 1;
+            point(x, y, z, isStrap ? PAL.clothTrim : PAL.bag, isStrap ? 'fabric' : 'leather');
+          }
         }
       }
-      for (let z = 43; z <= 47; z++) {
-        for (const y of [73, 74]) {
-          draw.point(s * 5, y, z, PAL.coatDark, 'eyelid_skin');
-          draw.point(s * 6, y, z, PAL.coatDark, 'eyelid_skin');
-        }
-      }
-      // Crimson desert halter cheek straps
-      draw.rod([[s * 5.2, 70.5, 41.0, 0.9], [s * 4.4, 67.2, 52.0, 0.9]], PAL.rug);
-    }
-    // Crimson halter noseband with brass ring
-    draw.rod([[-4.4, 67.4, 52.0, 0.9], [4.4, 67.4, 52.0, 0.9]], PAL.rug);
-    draw.point(0, 68, 53, PAL.metalBright);
-
-    // Slanted desert nostrils at muzzle tip
-    for (const s of [-1, 1]) {
-      draw.point(s * 2, 67, 58, PAL.nostril);
     }
   });
 
-  // 6. JAW (articulated lower camel jaw carved by oralSculpt)
-  sculptBoneWithMat(kernel, 'jaw', 'head', [0, 65, 46], [-6, 61, 44], [6, 68, 58], (draw) => {
-    draw.loft(HEAD_PROFILE, 45, 57, (x, y, z, v, u, depth) => {
-      const col = mouth.lower(x, y, z, v, u, depth);
-      if (col == null) return null;
-      if (col === mouth.meta.throat || col === PAL.tongue || col === PAL.gum) {
-        return PAL.coatMain;
-      }
-      return col;
+  part('neck_0', 'torso', [0, 78, 34], [-18, 54, 28], [18, 122, 68], ({ sweep }) => {
+    sweep(
+      [
+        { x: 0, y: 78, z: 32, rx: 12.6, ry: 13.5 },
+        { x: 0, y: 72, z: 46, rx: 10.2, ry: 11.4 },
+        { x: 0, y: 88, z: 56, rx: 8.8, ry: 9.5 },
+        { x: 0, y: 106, z: 60, rx: 8.2, ry: 8.6 },
+        { x: 0, y: 114, z: 62, rx: 7.6, ry: 8.0 },
+      ],
+      (x, y) => ({ color: y < 74 || y > 108 ? PAL.crest : PAL.coat, mat: 'fur' }),
+      { startCollar: { length: 5, bendRad: 0.36 }, endCollar: { length: 4, bendRad: 0.34 } }
+    );
+  });
+
+  part('head', 'neck_0', HEAD_PIVOT, [-12, 102, 56], [12, 128, 92], ({ point, clear, loft }) => {
+    loft(HEAD, 62, 89, (x, y, z) => ({
+      color: z >= 76 && z <= 78 && y < 119 ? PAL.leather : (z > 84 ? PAL.nose : y > 120 ? PAL.crest : PAL.coat),
+      mat: z >= 76 && z <= 78 ? 'leather' : 'fur',
+    }), { maxReliefPad: 1.4 });
+    sockets = sculptOptionBLateralEyes({
+      point, clear, headPivot: HEAD_PIVOT, voxelSize: VOXEL_SIZE,
+      eyeXAbs: EYE_X, eyeY: EYE_Y, eyeZ: EYE_Z, bone: 'head',
+      halfLenZ: 2, halfH: 1, pupilShape: 'HorizontalRect',
+      irisHex: PAL.irisDark, irisBrightHex: PAL.irisBright,
+      pupilHex: PAL.pupil, scleraHex: PAL.sclera,
+      catchlightHex: PAL.catchlight, eyelidHex: PAL.eyelid,
+      browHex: PAL.crest, nocturnal: false,
     });
-    mouth.dentition(draw, false);
-    for (let z = 53; z <= 54; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        const floorY = ax === 2 ? 65 : 63;
-        for (let y = floorY + 1; y <= 68; y++) draw.clear(x, y, z);
-        if (ax === 2) {
-          for (let y = 62; y <= 65; y++) draw.point(x, y, z, PAL.coatMain);
-        } else {
-          draw.point(x, 62, z, PAL.coatDark);
-          draw.point(x, 63, z, ax === 0 ? PAL.tongue : PAL.coatMain);
-        }
-      }
-    }
-    for (let z = 55; z <= 57; z++) {
-      for (let x = -1; x <= 1; x++) draw.point(x, 63, z, PAL.coatMain);
-    }
   });
 
-  // 7. SMALL ROUNDED CAMEL EARS (`ear_L`, `ear_R`)
+  part('jaw', 'head', jawPivot, [-7, 102, 66], [7, 114, 90], ({ sweep }) => {
+    sweep(
+      [
+        { x: 0, y: 109, z: 70, rx: 4.8, ry: 2.6 },
+        { x: 0, y: 108, z: 80, rx: 3.9, ry: 2.1 },
+        { x: 0, y: 107.5, z: 87, rx: 3.3, ry: 1.8 },
+      ],
+      () => ({ color: PAL.nose, mat: 'fur' }),
+      { capStart: true, capEnd: true }
+    );
+  });
+
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    const eLoX = s < 0 ? -10 : 1;
-    const eHiX = s < 0 ? -1 : 10;
-    part(`ear_${side}`, 'head', [s * 5, 73, 40], [eLoX, 69, 36], [eHiX, 79, 43], (draw) => {
-      draw.rod([[s * 3.0, 71.5, 40.0, 2.2], [s * 5.0, 73.2, 40.0, 1.8], [s * 7.2, 76.0, 39.2, 1.5]], PAL.wool);
+    part(`ear_${side}`, 'head', [s * 6, 121, 63], [s < 0 ? -14 : 2, 116, 58], [s < 0 ? -2 : 14, 128, 68], ({ sweep }) => {
+      sweep(
+        [
+          { x: s * 6, y: 121, z: 63, rx: 2.2, ry: 2.2 },
+          { x: s * 9, y: 124, z: 62, rx: 1.8, ry: 1.8 },
+        ],
+        () => ({ color: PAL.coatDark, mat: 'fur' }),
+        { capStart: true, capEnd: true }
+      );
     });
   }
 
-  // 8. TUFTED CAMEL TAIL (`tail_0` -> `tail_1`)
-  part('tail_0', 'pelvis', [0, 52, -33], [-4, 38, -39], [4, 55, -29], (draw) => {
-    draw.rod([[0, 52.5, -31.0, 2.6], [0, 52.0, -33.0, 2.2], [0, 41.0, -36.0, 1.8]], PAL.coatDark);
+  part('tail_0', 'pelvis', [0, 75, -40], [-8, 42, -52], [8, 82, -34], ({ sweep }) => {
+    sweep(
+      [
+        { x: 0, y: 76, z: -38, rx: 2.8, ry: 2.8 },
+        { x: 0, y: 63, z: -45, rx: 2.2, ry: 2.2 },
+        { x: 0, y: 50, z: -47, rx: 3.0, ry: 3.0 },
+      ],
+      (x, y) => ({ color: y < 58 ? PAL.crest : PAL.coatDark, mat: 'fur' }),
+      { capStart: true, capEnd: true }
+    );
   });
-  part('tail_1', 'tail_0', [0, 41, -36], [-5, 29, -40], [5, 45, -33], (draw) => {
-    draw.rod([[0, 42.5, -35.5, 2.2], [0, 41.0, -36.0, 1.9], [0, 32.0, -36.8, 2.8]], PAL.woolDeep);
-  });
 
-  // 9. FOUR TALL KNOBBY-KNEED LEGS WITH BROAD CUSHIONED 2-TOED SAND-PADS AT y = 0
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    for (const front of [true, false]) {
-      const tag = (front ? 'F' : 'B') + side;
-      const lx = s * 8;
-      const lz = front ? 17 : -22;
-      const kneeZ = lz + (front ? -2 : 4);
+  const limbs = [
+    { id: 'FL', s: -1, parent: 'torso', topZ: 24, midZ: 20, kneeZ: 21, footZ: 22, front: true },
+    { id: 'FR', s: 1, parent: 'torso', topZ: 24, midZ: 20, kneeZ: 21, footZ: 22, front: true },
+    { id: 'BL', s: -1, parent: 'pelvis', topZ: -26, midZ: -32, kneeZ: -31, footZ: -26, front: false },
+    { id: 'BR', s: 1, parent: 'pelvis', topZ: -26, midZ: -32, kneeZ: -31, footZ: -26, front: false },
+  ];
 
-      part(`leg_${tag}_upper`, front ? 'torso' : 'pelvis', [lx, 46, lz], [lx - 7, 22, lz - 7], [lx + 7, 56, lz + 7], (draw) => {
-        draw.rod(
-          [
-            [s * 6.5, 52.0, lz, 5.4],
-            [lx, 48.0, lz, 4.8],
-            [lx, 36.0, (lz + kneeZ) * 0.5, 3.8],
-            [lx, 25.0, kneeZ, 3.4],
+  for (const { id, s, parent, topZ, midZ, kneeZ, footZ, front } of limbs) {
+    const x = s * 13;
+    part(`leg_${id}_upper`, parent, [x, 66, topZ], [x - 11, 34, Math.min(topZ, midZ) - 11], [x + 11, 80, Math.max(topZ, midZ) + 11], ({ limb }) => {
+      limb(
+        front
+          ? [
+            { x, y: 71, z: topZ, rxLat: 7.4, rxMed: 6.6, rFront: 7.8, rBack: 8.0 },
+            { x, y: 54, z: midZ + 1, rxLat: 5.5, rxMed: 5.0, rFront: 5.8, rBack: 6.0 },
+            { x, y: 38, z: kneeZ, rxLat: 4.5, rxMed: 4.2, rFront: 4.5, rBack: 4.7 },
+          ]
+          : [
+            { x, y: 69, z: topZ, rxLat: 8.2, rxMed: 7.2, rFront: 8.8, rBack: 9.0 },
+            { x, y: 53, z: midZ + 2, rxLat: 5.6, rxMed: 5.0, rFront: 6.0, rBack: 6.2 },
+            { x, y: 38, z: kneeZ, rxLat: 4.6, rxMed: 4.3, rFront: 4.6, rBack: 4.8 },
           ],
-          (x, y) => (y <= 28 ? PAL.wool : PAL.coatMain),
-        );
-        // Knobby wool-tufted camel knee callus
-        draw.rod([[lx, 25.2, kneeZ - 0.5, 3.8], [lx, 25.2, kneeZ + 1.0, 3.4]], PAL.wool);
-      });
-
-      part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 25, kneeZ], [lx - 5, 4, lz - 6], [lx + 5, 30, lz + 7], (draw) => {
-        draw.rod(
-          [
-            [lx, 26.8, kneeZ, 3.2],
-            [lx, 25.2, kneeZ, 2.8],
-            [lx, 15.0, (kneeZ + lz + 1) * 0.5, 2.5],
-            [lx, 5.2, lz + 1, 2.4],
-          ],
-          PAL.coatLight,
-        );
-      });
-
-      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 5, lz + 1], [lx - 6, 0, lz - 4], [lx + 6, 10, lz + 8], (draw) => {
-        // Broad cushioned 2-toed desert sand-pad resting flat at y = 0
-        fillBox(draw, lx - 4, 0, lz - 2, lx + 4, 3, lz + 5, (x, y, z) => {
-          if (y === 0) return PAL.padSole;
-          if (x === Math.round(lx) && z >= lz + 3) return PAL.padSole; // twin-toe cleft
-          return PAL.hoof;
-        });
-        draw.rod([[lx, 6.8, lz + 1.0, 2.8], [lx, 5.2, lz + 1.0, 2.5], [lx, 3.2, lz + 1.5, 3.2]], PAL.coatDark);
-      });
-    }
-  }
-
-  const handle = kernel.complete();
-  handle.groundOffsetY = 0;
-  handle.lodLevel = lodLevel;
-  handle.lodStep = lodLevel >= 1 ? 2 : 1;
-  handle.availableActions = AVAILABLE_ACTIONS;
-  return handle;
-}
-
-function _w7b_orig_buildVisual(ctx = {}) {
-  const handle = buildTwinHumpPackCamelRig(ASSET_ID, ctx);
-  if (ctx.scope?.onDispose) {
-    const dispose = handle.dispose.bind(handle);
-    const cancel = ctx.scope.onDispose(dispose);
-    handle.dispose = () => {
-      cancel?.();
-      dispose();
-    };
-  }
-  return handle;
-}
-
-function _w7b_orig_createInstance(ctx = {}) {
-  return buildVisual(ctx);
-}
-
-function _w7b_orig_build(ctx = {}) {
-  return buildVisual(ctx);
-}
-
-const CAMEL_ARCHETYPE_INSTANCE = new NaturalFaunaSizeTierArchetypeBase({
-  id: ASSET_ID,
-  name: '双峰驮驼',
-  nameEn: 'Twin-Hump Caravan Pack Camel',
-  rigCategory: 'quadruped',
-  sizeTier: 'large_beast',
-  voxelSizeMeters: VOXEL_SIZE,
-  packId: PACK_ID,
-  buildRigFn(materials, voxelSize = VOXEL_SIZE) {
-    return buildTwinHumpPackCamelRig(ASSET_ID, {
-      lodLevel: 0,
-      voxelSizeMeters: voxelSize,
-      materials,
+        () => ({ color: PAL.coat, mat: 'fur' }),
+        { sideSign: s, capStart: true, capEnd: true }
+      );
     });
-  },
-  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
-    if (rigHandle && typeof rigHandle.animate === 'function') {
-      rigHandle.animate(elapsed, animState);
-    }
-  },
-});
 
-export const ASSET_ENTRY = _w7bWrapAssetEntry({
+    part(`leg_${id}_lower`, `leg_${id}_upper`, [x, 38, kneeZ], [x - 9, 5, Math.min(kneeZ, footZ) - 9], [x + 9, 42, Math.max(kneeZ, footZ) + 9], ({ limb }) => {
+      limb(
+        [
+          { x, y: 39, z: kneeZ, rxLat: 4.4, rxMed: 4.2, rFront: 4.4, rBack: 4.6 },
+          { x, y: 24, z: (kneeZ + footZ) * 0.5, rxLat: 4.0, rxMed: 3.8, rFront: 4.0, rBack: 4.2 },
+          { x, y: 10, z: footZ, rxLat: 4.2, rxMed: 4.0, rFront: 4.2, rBack: 4.4 },
+        ],
+        () => ({ color: PAL.coatDark, mat: 'fur' }),
+        { sideSign: s, capStart: true, capEnd: true }
+      );
+    });
+
+    part(`hoof_${id}`, `leg_${id}_lower`, [x, 10, footZ], [x - 10, 0, footZ - 10], [x + 10, 14, footZ + 10], ({ hoof }) => {
+      hoof({
+        cx: x, cz: footZ, fetlockY: 11, pasternR: 4.1,
+        hoofRadiusX: 6.0, hoofLenBack: 5.8, hoofLenFront: 6.4, hoofHeight: 5,
+        pasternFwd: 0.7, cloven: true, dewclaws: false,
+        horseshoe: false, fetlockTuft: false, sideSign: s,
+        colors: {
+          pastern: { color: PAL.coatDark, mat: 'fur' },
+          coronet: { color: PAL.pad, mat: 'hoof' },
+          hoofWall: { color: PAL.pad, mat: 'hoof' },
+          hoofEdge: { color: PAL.pad, mat: 'hoof' },
+        },
+      });
+    });
+  }
+
+  const out = rigH.complete();
+  out.speciesTaxonomy = SPECIES_TAXONOMY;
+  out.expressionSpec = EXPRESSION_SPEC;
+  out.eyeProfile = EYE_PROFILE;
+  out.eyeSockets = sockets;
+  out.availableActions = AVAILABLE_ACTIONS;
+  out.motionProfile = MOTION_PROFILE;
+  out.motionFit = MOTION_FIT;
+  return out;
+}
+
+export function buildVisual(ctx = {}) { return buildPackCamelRig(ASSET_ID, ctx); }
+export function build(ctx = {}) { return buildPackCamelRig(ASSET_ID, ctx); }
+export function createInstance(ctx = {}) { return buildPackCamelRig(ASSET_ID, ctx); }
+
+export const ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
-  itemId: ASSET_ID,
   packId: PACK_ID,
   name: '双峰驮驼',
   nameEn: 'Twin-Hump Caravan Pack Camel',
-  lore: '荒漠商队主力双峰驮兽，两峰间架设柳木货鞍并挂载四只密封水桶，宽厚肉掌踩踏流沙不陷且数日耐渴。',
-  category: 'fauna',
   domain: 'pets',
-  baseClass: 'NaturalFaunaSizeTierArchetypeBase',
-  contractVersion: CONTRACT_VERSION,
-  canonicalCoordinates: CANONICAL_COORDINATES,
-  canonicalUnits: CANONICAL_UNITS,
-  craftTier: MASTER,
-  defaultPolityId: 'neutral_steppe_nomad_khanate',
-  tags: Object.freeze(['pets', 'mount', 'fauna', 'pack_camel', 'caravan_beast', 'desert_freight']),
-  geometrySpec: Object.freeze({
-    geometryId: `geom_${ASSET_ID}`,
-    geometryMode: 'greedy_micro_voxel',
-    usesSmoothPrimitives: false,
-    declaredPrimitives: 62,
-    maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'woven_cloth', 'metallic_forged']),
-    instanced: false,
-    voxelSizeMeters: VOXEL_SIZE,
-    geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
-  }),
-  creatureMeta: Object.freeze({
-    rigCategory: 'quadruped',
-    sizeTier: 'large_beast',
-    bodySizeM: 2.35,
-    habitatMedium: 'terrestrial',
-    dietType: 'herbivore',
-    voxelSizeMeters: VOXEL_SIZE,
-    plainNamingVerified: true,
-    speciesId: 'twin_hump_pack_camel',
-    animateStates: AVAILABLE_ACTIONS,
-  }),
-  interactionSockets: Object.freeze([
-    Object.freeze({
-      socketId: 'saddle_rider_primary',
-      socketType: 'mount_saddle',
-      localPosition: Object.freeze({ x: 0, y: 0.858, z: 0 }),
-    }),
-    Object.freeze({
-      socketId: 'flank_pack_pannier',
-      socketType: 'cargo_pannier',
-      localPosition: Object.freeze({ x: 0.36, y: 1.05, z: 0 }),
-    }),
-  ]),
+  rigCategory: 'quadruped',
+  sizeTier: 'large',
+  voxelSizeMeters: VOXEL_SIZE,
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  expressionSpec: EXPRESSION_SPEC,
   eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
-  intelligenceTier: INTELLIGENCE_TIER,
-  attackStyle: ATTACK_STYLE,
-  emergentActions: EMERGENT_ACTIONS,
+  availableActions: AVAILABLE_ACTIONS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
-  availableActions: AVAILABLE_ACTIONS,
-  polymorphicInstance: CAMEL_ARCHETYPE_INSTANCE,
+  jointLimits: CAMEL_JOINT_LIMITS,
   buildVisual,
-  createInstance,
   build,
+  createInstance,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
-
-export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
-export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
-export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }

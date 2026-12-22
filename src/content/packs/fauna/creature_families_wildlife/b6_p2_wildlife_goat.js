@@ -1,894 +1,446 @@
 /**
  * @file src/content/packs/fauna/creature_families_wildlife/b6_p2_wildlife_goat.js
- * S5_PHASE2 | Wave P2F14 | Seat neon04
+ * Wave-9B W9B-02 | Seat session2 | Quadruped Anatomy V2
  *
  * Asset: `c4_wildlife_goat`
  * Pack: `pack_fauna_creature_families_wildlife`
- * Name: 岩坡山羊 / Crag Mountain Goat
+ * Name: 荒野山羊 / Wild Mountain Goat
  *
- * V3.2 Agile Ungulate Craft & Rig Highlights:
- * - Nimble crag mountain goat lofted continuously via `axialProfile` + `loft` + `loftSocketPlug`:
- *   shaggy cream-ivory and stone-taupe coat with darker dorsal ridge, curved ridged scimitar
- *   horns (`horn_L`, `horn_R`), alert horizontal ears (`ear_L`, `ear_R`), golden eyes with
- *   characteristic horizontal pupils, articulated grazing muzzle (`oralSculpt`, `oral: mouth.meta`)
- *   with a shaggy chin beard hanging beneath the hinged `jaw`, and short upturned tail (`tail_0`).
- * - Sturdy agile four-legged ungulate limbs (`leg_{FL,FR,BL,BR}_upper -> lower -> hoof_{FL,FR,BL,BR}`)
- *   ending in dark cloven hooves flush at y = 0 on both LOD0 and LOD1, paired with
- *   `JointConstraints` (`jointLimits`) and native ungulate `motionFit` (`preset: 'ungulate'`).
+ * Agile alpine goat at 0.010m/v (withers ~0.73m, bellyRatio ~0.48, cannon >= 6v):
+ * trim angular caprine torso with flat ribcage (`coatFlowRelief`), pied cream-and-
+ * chestnut hide, chin beard, upswept ridged scimitar horns, erect ears, upturned
+ * stub tail, cloven hooves flush at y=0, and pale-amber Option B lateral eyes.
  */
 
-import {
-  createDefaultHumanoidExpressionSpec,
-  validateExpressionSpec,
-} from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import {
-  axialProfile,
-  sculptor,
-  loftSocketPlug,
+  ANATOMY_STATIONS,
+  anatomicalProfile,
+  coatFlowRelief,
+  createAnatomicalSculptor,
+  sculptOptionBLateralEyes,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
-import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
-
-// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
-export const SPECIES_TAXONOMY = Object.freeze({
-  clade: "horse_cattle_swine",
-  archetype: "ungulate_quadruped",
-  intelligenceTier: "Low",
-  dignityTier: "SkittishPrey",
-});
-export const speciesTaxonomy = SPECIES_TAXONOMY;
-
-export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: 0.012,
-  channels: {
-    eyelids: {
-      eyeWidthV: 4,
-      eyeHeightV: 2,
-      lashHex: "#221b18",
-      eyelidHex: "#523e2e",
-    },
-    mouth: {
-      bone: 'jaw',
-      lipHex: "#3b2c22",
-      backingHex: "#1f1612",
-    },
-    overlays: {
-      eyeGlow01: 0.15,
-      eyeGlowHex: "#dea84c",
-    },
-  },
-});
-export const expressionSpec = EXPRESSION_SPEC;
-
-export const EYE_SOCKETS = Object.freeze([
-  {
-    "side": "L",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        -0.096,
-        0.032,
-        0.096
-      ],
-      "max": [
-        -0.064,
-        0.112,
-        0.144
-      ]
-    },
-    "center": [
-      -0.08,
-      0.064,
-      0.12
-    ],
-    "facing": [
-      -1,
-      0,
-      0
-    ],
-    "voxelSize": 0.016,
-    "pupilShape": "HorizontalRect",
-    "irisHex": "#d6ae38",
-    "eyelidHex": "#5d534a",
-    "nocturnal": false,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris"
-  },
-  {
-    "side": "R",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        0.08,
-        0.032,
-        0.096
-      ],
-      "max": [
-        0.112,
-        0.112,
-        0.144
-      ]
-    },
-    "center": [
-      0.096,
-      0.064,
-      0.12
-    ],
-    "facing": [
-      1,
-      0,
-      0
-    ],
-    "voxelSize": 0.016,
-    "pupilShape": "HorizontalRect",
-    "irisHex": "#d6ae38",
-    "eyelidHex": "#5d534a",
-    "nocturnal": false,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris"
-  }
-]);
-export const eyeSockets = EYE_SOCKETS;
-
-function _w7bAttachContracts(handle) {
-  if (!handle || typeof handle !== 'object') return handle;
-  if (Object.isFrozen(handle)) {
-    return Object.freeze({
-      ...handle,
-      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
-      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
-      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
-    });
-  }
-  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
-  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
-  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
-  return handle;
-}
-
-function _w7bWrapAssetEntry(entry) {
-  if (!entry || typeof entry !== 'object') return entry;
-  const patched = {
-    ...entry,
-    expressionSpec: EXPRESSION_SPEC,
-    speciesTaxonomy: SPECIES_TAXONOMY,
-    eyeSockets: EYE_SOCKETS,
-  };
-  for (const key of ['buildVisual', 'build', 'createInstance']) {
-    if (typeof entry[key] === 'function') {
-      const orig = entry[key].bind(entry);
-      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
-    }
-  }
-  return Object.freeze(patched);
-}
-// --- End Wave-7B Canonical Block ---
-
+import { createDefaultHumanoidExpressionSpec } from '../../shared/FacialExpressionContract.js';
 
 export const ASSET_ID = 'c4_wildlife_goat';
+export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_fauna_creature_families_wildlife';
-const VOXEL_SIZE_M = 0.016;
+export const VOXEL_SIZE = 0.01;
+export const RANKS = Object.freeze(['adult']);
+export const FORMS = Object.freeze(['base', 'scimitar_horn']);
 
-function hash3(x, y, z) {
-  let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+function hashGoat(x, y, z) {
+  let s = (Math.imul(x, 374761393) ^ Math.imul(y, 1274126177) ^ Math.imul(z, 668265263)) | 0;
+  s = Math.imul(s ^ (s >>> 13), 2654435761);
+  return ((s ^ (s >>> 16)) >>> 0) / 4294967296;
 }
 
-function evenLo(v) {
-  return v - (Math.abs(v) % 2);
-}
-
-// Crag Mountain Goat palette (never 0)
-const PAL = Object.freeze({
-  // Shaggy cream-ivory & warm stone-grey fleece
-  coatBright: 0xebe6db,
-  coatCream: 0xd9d1c1,
-  coatTaupe: 0xb8ae9c,
-  coatDorsal: 0x7d7468,
-  underCore: 0x6b6359,
-  // Chin beard & inner ears
-  beardCream: 0xd4cbb8,
-  beardTip: 0x9e9585,
-  earInner: 0xd9bfb0,
-  // Curved ridged scimitar horns
-  hornBase: 0x524940,
-  hornRidge: 0x36302a,
-  hornMid: 0x73675b,
-  hornTip: 0x998c7c,
-  // Face, eyes & cloven hooves
-  noseDark: 0x3b3533,
-  eyeGold: 0xe3b432,
-  eyePupil: 0x181515,
-  eyeGlint: 0xf0f4f8,
-  sockDark: 0x453f3a,
-  hoofDark: 0x222024,
-  hoofEdge: 0x3b383d,
-  // Oral cavity anatomy (matching oralSculpt throat 0x351d29)
-  throat: 0x351d29,
-  palate: 0x8f434a,
-  gum: 0x2e2420,
-  tongue: 0xd97a7e,
+const GOAT = Object.freeze({
+  cream: 0xe6dfd0,
+  ivory: 0xf4efe4,
+  chestnut: 0x7c5436,
+  umber: 0x523624,
+  darkStripe: 0x2d201a,
+  beardLight: 0xd0c6b4,
+  hornBase: 0x453b32,
+  hornMid: 0x6e6050,
+  hornTip: 0x241e19,
+  irisDark: 0x9b7a22,
+  irisBright: 0xdfba46,
+  pupil: 0x101114,
+  sclera: 0xdcd4c6,
+  catchlight: 0xf6faff,
+  eyelid: 0x2b221e,
+  hoofDark: 0x1c1a1c,
+  hoofRim: 0x3b3636,
 });
 
-function shadeGoatBody(x, y, z, v = 0) {
-  const n = hash3(x >> 1, y >> 1, z >> 1);
-  // Shaggy dark-taupe dorsal ridge along spine & shoulders
-  if (v > 0.65 && Math.abs(x) <= 3) {
-    return n > 0.45 ? PAL.coatDorsal : PAL.coatTaupe;
+function shadeGoatCoat(x, y, z, v = 0) {
+  const n = hashGoat(x, y, z);
+  // Dorsal dark stripe
+  if (Math.abs(x) <= 2 && v > 0.55) return { color: GOAT.darkStripe, mat: 'fur' };
+  // Pied chestnut saddle / shoulders
+  const patch = Math.sin(z * 0.14 + 0.8) + Math.cos(y * 0.16) * 0.45;
+  if (patch > 0.42 || (z > 10 && y > 48)) {
+    return { color: n > 0.48 ? GOAT.chestnut : GOAT.umber, mat: 'fur' };
   }
-  // Shaggy hanging flank coat texture
-  if (v < -0.35) {
-    return ((x + z) & 2) === 0 ? PAL.coatCream : PAL.coatTaupe;
-  }
-  if (n > 0.62) return PAL.coatBright;
-  return n > 0.25 ? PAL.coatCream : PAL.coatTaupe;
-}
-
-function shadeGoatHead(x, y, z) {
-  const ax = Math.abs(x);
-  const n = hash3(x, y, z);
-  // Dark muzzle tip & nostrils
-  if (z >= 38 && y >= 50 && ax <= 2) return PAL.noseDark;
-  // Subtle dark facial blaze down forehead & bridge of nose
-  if (ax <= 1 && y >= 53 && z >= 26 && z <= 37) return PAL.coatDorsal;
-  // Soft cream cheeks & forehead
-  return n > 0.4 ? PAL.coatBright : PAL.coatCream;
+  if (v < -0.5) return { color: GOAT.umber, mat: 'fur' };
+  return { color: n > 0.5 ? GOAT.ivory : GOAT.cream, mat: 'fur' };
 }
 
 export const eyeProfile = Object.freeze({
   pupilShape: 'HorizontalRect',
-  nocturnalDilate: false,
-  nightGlow: 0.14,
-  moodTint: Object.freeze([0.84, 0.68, 0.20]),
+  nocturnalDilate: 0.35,
+  nightGlow: 0.1,
+  moodTint: 'gold',
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
 });
-const _W7B_LEGACY_EYE_SOCKETS = Object.freeze([
-  Object.freeze({
-    side: 'L',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([-0.096, 0.032, 0.096]),
-      max: Object.freeze([-0.064, 0.112, 0.144]),
-    }),
-    center: Object.freeze([-0.08, 0.064, 0.12]),
-    facing: Object.freeze([-1, 0, 0]),
-    voxelSize: 0.016,
-    pupilShape: 'HorizontalRect',
-    irisHex: 0xd6ae38,
-    eyelidHex: 0x5d534a,
-    nocturnal: false,
-  }),
-  Object.freeze({
-    side: 'R',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([0.08, 0.032, 0.096]),
-      max: Object.freeze([0.112, 0.112, 0.144]),
-    }),
-    center: Object.freeze([0.096, 0.064, 0.12]),
-    facing: Object.freeze([1, 0, 0]),
-    voxelSize: 0.016,
-    pupilShape: 'HorizontalRect',
-    irisHex: 0xd6ae38,
-    eyelidHex: 0x5d534a,
-    nocturnal: false,
-  }),
-]);
-const _W7B_LEGACY_eyeSockets = EYE_SOCKETS;
-export const intelligenceTier = 'Low';
-export const emergentActions = Object.freeze(['doze', 'sleep', 'flee_panic']);
 
-export const GOAT_MOTION_PROFILE = Object.freeze({
+const G_HEAD_PIVOT = [0, 62, 41];
+const G_EYE_X = 8;
+const G_EYE_Y = 66;
+const G_EYE_Z = 50;
+
+function gSock(side, s) {
+  const m = (v, p) => Math.round((v - p) * VOXEL_SIZE * 10000) / 10000;
+  const cx = s * (G_EYE_X - 1);
+  const ox = s * G_EYE_X;
+  return Object.freeze({
+    side,
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([m(Math.min(cx, ox), G_HEAD_PIVOT[0]), m(G_EYE_Y - 1, G_HEAD_PIVOT[1]), m(G_EYE_Z - 2, G_HEAD_PIVOT[2])]),
+      max: Object.freeze([m(Math.max(cx, ox) + 1, G_HEAD_PIVOT[0]), m(G_EYE_Y + 2, G_HEAD_PIVOT[1]), m(G_EYE_Z + 3, G_HEAD_PIVOT[2])]),
+    }),
+    center: Object.freeze([m(cx + 0.5, G_HEAD_PIVOT[0]), m(G_EYE_Y + 0.5, G_HEAD_PIVOT[1]), m(G_EYE_Z + 0.5, G_HEAD_PIVOT[2])]),
+    facing: Object.freeze([s, 0, 0]),
+    voxelSize: VOXEL_SIZE,
+    pupilShape: 'HorizontalRect',
+    irisHex: '#dfba46',
+    eyelidHex: '#2b221e',
+    nocturnal: false,
+    lod0Style: 'option2_flush_rpg',
+    lod1Style: 'option1_micro_iris',
+  });
+}
+
+export const EYE_SOCKETS = Object.freeze([gSock('L', -1), gSock('R', 1)]);
+export const eyeSockets = EYE_SOCKETS;
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle', 'walk', 'run', 'attack', 'attack_charge', 'graze', 'hit_flinch', 'stagger', 'sleep', 'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
-  idle: 'graze',
-  strideHz: 1.75,
-  sway: 0.055,
-  lateral: 0.05,
-  counter: 0.068,
-  tailLag: 0.42,
-  crestLag: 0.2,
-  breathHz: 0.52,
-  breath: 0.01,
-  curiosity: 0.34,
+  idle: 'forage',
+  strideHz: 1.95,
+  sway: 0.036,
+  lateral: 0.025,
+  counter: 0.035,
+  tailLag: 0.35,
+  breathHz: 0.5,
+  breath: 0.011,
   anatomicalPreset: 'ungulate',
-  bendSign: -1,
-  attackStyle: 'horn_butt',
-  intelligenceTier: 'Low',
-  windup: 0.34,
-  strike: 0.17,
-  recovery: 0.4,
+  bendSign: 1,
   eyeProfile,
   eyeSockets: EYE_SOCKETS,
-  emergentActions,
 });
 
-export const GOAT_AVAILABLE_ACTIONS = Object.freeze([
-  'idle',
-  'walk',
-  'run',
-  'graze',
-  'attack',
-  'attack_charge',
-  'backstep',
-  'hit_flinch',
-  'sleep',
-  'death',
-]);
-
-export const GOAT_JOINT_LIMITS = Object.freeze({
-  neck_0: jointLimits('neck_0', false, { rx: [-0.45, 0.72], ry: [-0.55, 0.55], rz: [-0.25, 0.25] }),
-  head: jointLimits('head', false, { rx: [-0.4, 0.58], ry: [-0.6, 0.6], rz: [-0.25, 0.25] }),
-  ear_L: jointLimits('ear_L', false, { rx: [-0.3, 0.3], ry: [-0.4, 0.4], rz: [-0.3, 0.3] }),
-  ear_R: jointLimits('ear_R', false, { rx: [-0.3, 0.3], ry: [-0.4, 0.4], rz: [-0.3, 0.3] }),
-  tail_0: jointLimits('tail_0', false, { rx: [-0.45, 0.45], ry: [-0.4, 0.4], rz: [-0.2, 0.2] }),
-});
-
-// Continuous sturdy crag goat axial profile [z, centreY, rx, ry] from upturned tail (-31) to muzzle (+40)
-const GOAT_SECTIONS = axialProfile([
-  [-31, 42.5, 2.2, 2.4],
-  [-24, 38.5, 5.4, 5.6],
-  [-16, 36.5, 10.2, 9.4],
-  [-2, 35.8, 10.6, 9.6],
-  [12, 37.5, 10.4, 9.8],
-  [18, 44.5, 6.8, 7.0],
-  [24, 51.5, 7.2, 7.2],
-  [31, 51.2, 5.6, 5.6],
-  [36, 50.8, 4.4, 4.2],
-  [40, 50.4, 3.0, 2.8],
-]);
-
-// Native quadrupedal ungulate motionFit (`preset: 'ungulate'`, FL/FR/BL/BR cloven hoof contacts + muzzle anchor)
-const FIT_FRAME = Object.freeze({
-  up: Object.freeze([0, 1, 0]),
-  forward: Object.freeze([0, 0, 1]),
-});
-
-export const GOAT_MOTION_FIT = Object.freeze({
+const UP = Object.freeze({ up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) });
+export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'ungulate',
+  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
   contacts: Object.freeze([
-    Object.freeze({
-      id: 'FL',
-      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']),
-      at: Object.freeze([0, -5 * VOXEL_SIZE_M, 0.01]),
-      ...FIT_FRAME,
-    }),
-    Object.freeze({
-      id: 'FR',
-      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']),
-      at: Object.freeze([0, -5 * VOXEL_SIZE_M, 0.01]),
-      ...FIT_FRAME,
-    }),
-    Object.freeze({
-      id: 'BL',
-      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']),
-      at: Object.freeze([0, -5 * VOXEL_SIZE_M, 0.01]),
-      ...FIT_FRAME,
-    }),
-    Object.freeze({
-      id: 'BR',
-      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']),
-      at: Object.freeze([0, -5 * VOXEL_SIZE_M, 0.01]),
-      ...FIT_FRAME,
-    }),
+    Object.freeze({ id: 'FL', chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']), at: Object.freeze([0, -0.08, 0.02]), ...UP }),
+    Object.freeze({ id: 'FR', chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']), at: Object.freeze([0, -0.08, 0.02]), ...UP }),
+    Object.freeze({ id: 'BL', chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']), at: Object.freeze([0, -0.08, 0.02]), ...UP }),
+    Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']), at: Object.freeze([0, -0.08, 0.02]), ...UP }),
   ]),
   anchors: Object.freeze([
-    Object.freeze({
-      id: 'muzzle',
-      bone: 'head',
-      at: Object.freeze([0, 0.0, 0.28]),
-      ...FIT_FRAME,
-    }),
+    Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, -0.025, 0.24]), ...UP }),
   ]),
 });
 
-function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
-  const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
-  for (let z = Math.floor(cz - rz); z <= Math.ceil(cz + rz); z++) {
-    const dz = (z - cz) / rz;
-    for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
-      const dy = (y - cy) / ry;
-      for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
-        const dx = (x - cx) / rx;
-        if (dx * dx + dy * dy + dz * dz <= 1) {
-          const c = fn(x, y, z);
-          if (c != null) point(x, y, z, c);
-        }
-      }
-    }
-  }
-}
+// Sleek angular caprine torso at 0.010m/v: withers ~71v (0.71m), belly ~36v (bel ~0.50)
+const GOAT_TORSO = anatomicalProfile([
+  { z: -40, cy: 52.0, rx: 9.0, ryTop: 8.5, ryBot: 8.0, station: ANATOMY_STATIONS.muscular_croup, croupGroove: 0.25 },
+  { z: -26, cy: 53.0, rx: 14.5, ryTop: 13.0, ryBot: 12.2, station: ANATOMY_STATIONS.tucked_flank, flankFlat: 0.55 },
+  { z: -6, cy: 53.4, rx: 15.8, ryTop: 14.2, ryBot: 14.6, station: ANATOMY_STATIONS.deep_ribcage, dorsalKeel: 0.25, flankFlat: 0.58 },
+  { z: 14, cy: 54.0, rx: 16.0, ryTop: 16.5, ryBot: 15.8, station: ANATOMY_STATIONS.withers_crest, dorsalKeel: 0.3, ventralKeel: 0.22 },
+  { z: 28, cy: 54.8, rx: 12.0, ryTop: 12.2, ryBot: 12.4, station: ANATOMY_STATIONS.chest_keel },
+]);
 
+const GOAT_HEAD = anatomicalProfile([
+  { z: 39, cy: 63.0, rx: 8.8, ryTop: 8.2, ryBot: 7.4, station: ANATOMY_STATIONS.head_cranium },
+  { z: 49, cy: 63.2, rx: 8.2, ryTop: 7.4, ryBot: 6.2, station: ANATOMY_STATIONS.head_cranium, flankFlat: 0.45 },
+  { z: 58, cy: 60.8, rx: 5.8, ryTop: 5.0, ryBot: 4.5, station: ANATOMY_STATIONS.head_muzzle },
+  { z: 65, cy: 59.0, rx: 4.2, ryTop: 3.6, ryBot: 3.4, station: ANATOMY_STATIONS.head_muzzle },
+]);
 
-/* Option B in-place recessed eye socket sculptor (LOD0 + LOD1 resilient) */
-function carveOptionBEyeSocket(draw, cfg) {
-  const { s, ex, ey, ez, irisHex, pupilHex, glintHex, eyelidHex } = cfg;
-  const backHex = 0x161214;
-  const xOuter = s * ex;
-  const xInner = s * Math.max(1, ex - 1);
-  const xBack = s * Math.max(0, ex - 2);
-  // 1. Clear outer eye recess 1 voxel inward
-  if (typeof draw.clear === 'function') {
-    for (let dy = 0; dy <= 1; dy += 1) {
-      for (let dz = -1; dz <= 1; dz += 1) {
-        draw.clear(xOuter, ey + dy, ez + dz);
-      }
-    }
-  }
-  // 2. Solid dark socket backing behind cornea
-  for (let dy = -1; dy <= 2; dy += 1) {
-    for (let dz = -1; dz <= 1; dz += 1) {
-      draw.point(xBack, ey + dy, ez + dz, backHex);
-    }
-  }
-  // 3. Layered eye_cornea (ID 30) 2x2x3 block for crisp LOD0 & LOD1 survival
-  for (let dy = 0; dy <= 1; dy += 1) {
-    for (let dz = -1; dz <= 1; dz += 1) {
-      const col = (dy === 1 && dz === 1) ? glintHex : (dy === 0 && dz === 0) ? pupilHex : irisHex;
-      draw.point(xInner, ey + dy, ez + dz, col, 'eye_cornea');
-      draw.point(xOuter, ey + dy, ez + dz, col, 'eye_cornea');
-    }
-  }
-  // 4. Sculpted brow overhang + lower shutter rim (eyelid_skin ID 31, 2x2+ for LOD1 survival)
-  for (let dz = -1; dz <= 1; dz += 1) {
-    for (let by = 2; by <= 3; by += 1) {
-      draw.point(xOuter, ey + by, ez + dz, eyelidHex, 'eyelid_skin');
-      draw.point(xInner, ey + by, ez + dz, eyelidHex, 'eyelid_skin');
-    }
-    draw.point(xOuter, ey - 1, ez + dz, eyelidHex, 'eyelid_skin');
-    draw.point(xInner, ey - 1, ez + dz, eyelidHex, 'eyelid_skin');
-  }
-}
+const goatRelief = (x, y, z) => coatFlowRelief(x, y, z, 0.85, 0.18, 101);
 
-function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
-  const dims = lo.map((n, i) => hi[i] - n + 1);
-  model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
-    const [a, b, c] = lo;
-    const clear = (x, y, z) => g.clear(Math.round(x) - a, Math.round(y) - b, Math.round(z) - c);
-    const point = (x, y, z, color, matKey) => (
-      matKey === undefined ? g.set(x - a, y - b, z - c, color) : g.set(x - a, y - b, z - c, color, matKey)
-    );
-    const rod = (nodes, color) => g.sculptTaperedSpine(
-      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-      { color, stepsPerSeg: 44 },
-    );
-    function loft(profile, start, end, shade) {
-      for (let z = start; z <= end; z++) {
-        const [cy, rx, ry] = profile(z);
-        for (let x = -Math.floor(rx); x <= rx; x++) {
-          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
-          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
-            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
-            if (color != null) point(x, y, z, color);
-          }
-        }
-      }
-    }
-    draw({ point, clear, rod, loft, grid: g });
-  });
-}
+export const JOINT_LIMITS = Object.freeze({
+  neck_0: jointLimits('neck_0', false, { rx: [-0.45, 0.72], ry: [-0.55, 0.55], rz: [-0.25, 0.25] }),
+  head: jointLimits('head', false, { rx: [-0.35, 0.62], ry: [-0.5, 0.5], rz: [-0.22, 0.22] }),
+});
 
-function _w7b_orig_buildVisual(ctx = {}) {
-  const jawHinge = [0, 50, 22];
-  const mouth = oralSculpt(GOAT_SECTIONS, {
-    hinge: jawHinge,
-    lip: () => 51,
-    tip: 39,
-    baleen: false,
-    skin: shadeGoatHead,
-    gum: PAL.gum,
-    palate: PAL.palate,
-    tongue: PAL.tongue,
-  });
+export function buildVisual(ctx = {}) {
+  const jawPivot = [0, 57, 46];
+  const mouth = oralSculpt(
+    (z) => {
+      const s = GOAT_HEAD(Math.max(39, Math.min(65, z)));
+      return [s.cy, s.rx, (s.ryTop + s.ryBot) * 0.5];
+    },
+    { hinge: jawPivot, lip: () => 57.5, tip: 63, baleen: false, skin: () => GOAT.umber, gum: GOAT.umber, palate: 0x723842, tongue: 0xbd6e78 }
+  );
 
-  const rigHandle = rig(ASSET_ID, VOXEL_SIZE_M, 'quadruped', ctx, {
+  const rigH = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
     lodStep: 2,
     oral: mouth.meta,
-    limits: GOAT_JOINT_LIMITS,
-    motionFit: ctx.motionFit ?? GOAT_MOTION_FIT,
-    motionProfile: ctx.motionProfile ?? GOAT_MOTION_PROFILE,
-    availableActions: ctx.availableActions ?? GOAT_AVAILABLE_ACTIONS,
-    solve(n, t, clip) {
-      // Alert horizontal ear twitch
-      if (n.name === 'ear_L' || n.name === 'ear_R') {
-        const s = n.name === 'ear_L' ? -1 : 1;
-        n.rotation.z = s * (0.08 * Math.sin(t * 3.1 + s));
-      }
-      // Grazing chew & headbutt horn-lowering charge
-      if (clip === 'graze') {
-        if (n.name === 'neck_0') n.rotation.x += 0.42;
-        if (n.name === 'jaw') n.rotation.x = 0.16 * Math.max(0, Math.sin(t * 5.8));
-      } else if (clip === 'attack' || clip === 'attack_charge') {
-        const butt = Math.max(0, Math.sin(t * 6.5));
-        if (n.name === 'neck_0') n.rotation.x += 0.35 * butt;
-        if (n.name === 'head') n.rotation.x += 0.3 * butt;
-      }
-    },
+    limits: JOINT_LIMITS,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
+    motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
   });
 
-  const part = sculptor(rigHandle);
+  const part = createAnatomicalSculptor(rigH);
+  let sockets = EYE_SOCKETS;
 
-  // 1. AXIAL SHAGGY BODY: pelvis -> torso -> neck_0 + short upturned goat tail_0
-  const axialSpecs = [
-    { name: 'pelvis', parent: 'root', from: -24, to: -3, pivot: -14, bend: 0.28 },
-    { name: 'torso', parent: 'pelvis', from: -3, to: 14, pivot: -3, bend: 0.26 },
-    { name: 'neck_0', parent: 'torso', from: 14, to: 23, pivot: 14, bend: 0.42 },
-    { name: 'tail_0', parent: 'pelvis', from: -31, to: -24, pivot: -24, bend: 0.45 },
-  ];
+  part('pelvis', 'root', [0, 52, -22], [-22, 34, -44], [22, 72, -4], ({ loft }) => {
+    loft(GOAT_TORSO, -40, -6, shadeGoatCoat, { relief: goatRelief, maxReliefPad: 1.5 });
+  });
 
-  for (const { name, parent, from, to, pivot, bend } of axialSpecs) {
-    const isTail = name === 'tail_0';
-    const plug =
-      parent === 'root'
-        ? null
-        : loftSocketPlug(GOAT_SECTIONS, pivot, isTail ? 1 : -1, bend, 2);
-    const [pivotCy] = GOAT_SECTIONS(pivot);
-    const zLo = evenLo(Math.min(from - 4, plug?.from ?? from));
-    const zHi = Math.max(to + 4, plug?.to ?? to);
-    const [cyFrom] = GOAT_SECTIONS(from);
-    const [cyTo] = GOAT_SECTIONS(to);
-    const yLo = evenLo(Math.min(cyFrom, cyTo, pivotCy) - 13);
-    const yHi = Math.ceil(Math.max(cyFrom, cyTo, pivotCy) + 13);
+  part('torso', 'pelvis', [0, 53, -6], [-22, 34, -18], [22, 76, 32], ({ loft, plug }) => {
+    plug(GOAT_TORSO, -6, -1, 0.34, GOAT.umber, 2);
+    loft(GOAT_TORSO, -6, 28, shadeGoatCoat, { relief: goatRelief, maxReliefPad: 1.6 });
+  });
 
-    part(
-      name,
-      parent,
-      [0, Math.round(pivotCy), pivot],
-      [evenLo(-14), Math.max(22, yLo), zLo],
-      [14, Math.min(62, yHi), zHi],
-      ({ loft, rod }) => {
-        plug?.draw(loft, PAL.underCore);
-        if (parent !== 'root') {
-          const [cy, w, h] = GOAT_SECTIONS(pivot);
-          const hubR = Math.max(2.2, Math.min(w, h) - 0.8);
-          const dir = isTail ? 1 : -1;
-          const pZ = Math.max(-31, Math.min(40, pivot + dir * 3));
-          const [pCy] = GOAT_SECTIONS(pZ);
-          rod(
-            [
-              [0, cy, pivot, hubR],
-              [0, pCy, pZ, hubR * 0.9],
-            ],
-            PAL.underCore
-          );
-        }
-
-        loft(GOAT_SECTIONS, from, to, (x, y, z, v) => {
-          if (isTail) {
-            return v > 0.25 ? PAL.coatDorsal : PAL.coatBright;
-          }
-          return shadeGoatBody(x, y, z, v);
-        });
-
-        // Crisp short upturned goat tail tuft
-        if (isTail) {
-          rod(
-            [
-              [0, 41, -28, 2.0],
-              [0, 45, -31, 1.3],
-            ],
-            (x, y) => (y >= 44 ? PAL.coatDorsal : PAL.coatBright)
-          );
-        }
-      }
+  // Rising alert goat neck
+  part('neck_0', 'torso', [0, 55, 24], [-14, 42, 18], [14, 74, 46], ({ sweep }) => {
+    sweep(
+      [
+        { x: 0, y: 55, z: 23, rx: 10.6, ry: 11.2 },
+        { x: 0, y: 58, z: 30, rx: 9.2, ry: 9.8 },
+        { x: 0, y: 61, z: 37, rx: 8.2, ry: 8.8 },
+        { x: 0, y: 63, z: 42, rx: 7.4, ry: 7.8 },
+      ],
+      shadeGoatCoat,
+      { startCollar: { length: 5, bendRad: 0.36 }, endCollar: { length: 4, bendRad: 0.34 }, relief: goatRelief }
     );
-  }
+  });
 
-  // 2. HEAD: Rugged mountain goat skull, golden eyes with horizontal pupils, upper muzzle (`oralSculpt.upper`)
-  const headPlug = loftSocketPlug(GOAT_SECTIONS, 22, -1, 0.36, 2);
-  sculptMatBone(
-    rigHandle,
-    'head',
-    'neck_0',
-    [0, 51, 22],
-    [evenLo(-11), evenLo(42), evenLo(Math.min(14, headPlug.from))],
-    [11, 61, 42],
-    ({ point, clear, loft }) => {
-      headPlug.draw(loft, PAL.coatTaupe);
-      // Compact cranial throat housing strictly clipped inside skull/neck envelope (zero protrusion)
-      fillEllipsoid(point, 0, 50.5, 21, 5.6, 5.2, 5.0, (x, y, z) => {
-        if (z > jawHinge[2]) return null;
-        const [scy, srx, sry] = GOAT_SECTIONS(z);
-        const nx = x / Math.max(1, srx - 0.5);
-        const ny = (y - scy) / Math.max(1, sry - 0.5);
-        if (nx * nx + ny * ny > 1) return null;
-        return Math.abs(x) <= 3 && z >= 19 && y >= 47 && y <= 53 ? PAL.throat : PAL.coatTaupe;
-      });
+  // Upright stub goat tail
+  part('tail_0', 'pelvis', [0, 53, -38], [-6, 48, -50], [6, 68, -32], ({ sweep }) => {
+    sweep(
+      [
+        { x: 0, y: 53, z: -36, rx: 3.4, ry: 3.2 },
+        { x: 0, y: 57, z: -42, rx: 2.8, ry: 3.0 },
+        { x: 0, y: 62, z: -45, rx: 1.8, ry: 2.0 },
+      ],
+      () => ({ color: GOAT.darkStripe, mat: 'fur' }),
+      { capEnd: true, startCollar: { length: 3, bendRad: 0.38 } }
+    );
+  });
 
-      loft(GOAT_SECTIONS, 22, 40, (x, y, z, v, u, depth) => {
-        if (z >= jawHinge[2] && z <= 39) {
-          const c = mouth.upper(x, y, z, v, u, depth);
-          if (c === PAL.gum) {
-            const [, srx] = GOAT_SECTIONS(z);
-            if (Math.abs(x) >= srx - 1.2) return shadeGoatHead(x, y, z);
-          }
-          return c;
-        }
-        return shadeGoatHead(x, y, z);
-      });
+  part('head', 'neck_0', G_HEAD_PIVOT, [-12, 50, 35], [12, 75, 68], ({ point, clear, loft, sweep }) => {
+    loft(GOAT_HEAD, 40, 65, (x, y, z, v) => {
+      if (Math.abs(x) <= 2 && y > 64) return { color: GOAT.cream, mat: 'fur' };
+      return { color: v > 0.2 ? GOAT.umber : GOAT.chestnut, mat: 'fur' };
+    });
+    sweep(
+      [
+        { x: 0, y: 62, z: 38, rx: 6.6, ry: 6.2 },
+        { x: 0, y: 62.5, z: 45, rx: 6.0, ry: 5.6 },
+      ],
+      () => ({ color: GOAT.umber, mat: 'fur' }),
+      { capStart: true, capEnd: true }
+    );
+    sockets = sculptOptionBLateralEyes({
+      point,
+      clear,
+      headPivot: G_HEAD_PIVOT,
+      voxelSize: VOXEL_SIZE,
+      eyeXAbs: G_EYE_X,
+      eyeY: G_EYE_Y,
+      eyeZ: G_EYE_Z,
+      bone: 'head',
+      halfLenZ: 2,
+      halfH: 1,
+      pupilShape: 'HorizontalRect',
+      irisHex: GOAT.irisDark,
+      irisBrightHex: GOAT.irisBright,
+      pupilHex: GOAT.pupil,
+      scleraHex: GOAT.sclera,
+      catchlightHex: GOAT.catchlight,
+      eyelidHex: GOAT.eyelid,
+      browHex: GOAT.darkStripe,
+      nocturnal: false,
+    });
+  });
 
-      mouth.dentition({ point }, true);
+  // Jaw with signature hanging chin beard
+  part('jaw', 'head', jawPivot, [-8, 45, 42], [8, 61, 66], ({ sweep }) => {
+    sweep(
+      [
+        { x: 0, y: 57, z: 45, rx: 4.8, ry: 2.8 },
+        { x: 0, y: 56.2, z: 52, rx: 3.9, ry: 2.2 },
+        { x: 0, y: 55.8, z: 60, rx: 3.0, ry: 1.7 },
+        { x: 0, y: 56.0, z: 63.5, rx: 2.2, ry: 1.3 },
+      ],
+      () => ({ color: GOAT.umber, mat: 'fur' }),
+      { capStart: true, capEnd: true }
+    );
+    // Chin beard
+    sweep(
+      [
+        { x: 0, y: 54.5, z: 60, rx: 2.0, ry: 2.0 },
+        { x: 0, y: 51, z: 61, rx: 1.8, ry: 1.8 },
+        { x: 0, y: 47.5, z: 60.5, rx: 1.1, ry: 1.2 },
+      ],
+      () => ({ color: GOAT.beardLight, mat: 'fur' }),
+      { capStart: true, capEnd: true }
+    );
+  });
 
-      // Characteristic golden goat eyes with front-visible gold iris, horizontal dark pupil bar, and orbital lid rim
-      for (const s of [-1, 1]) {
-        point(s * 6, 54, 28, PAL.eyeGold, 'eye_cornea');
-        point(s * 6, 53, 29, PAL.eyeGold, 'eye_cornea');
-        point(s * 6, 53, 30, PAL.eyeGold, 'eye_cornea');
-        point(s * 5, 54, 30, PAL.eyeGold, 'eye_cornea');
-        point(s * 6, 54, 29, PAL.eyePupil, 'eye_cornea');
-        point(s * 6, 54, 30, PAL.eyePupil, 'eye_cornea');
-        point(s * 6, 55, 29, PAL.eyeGlint, 'eye_cornea');
-        point(s * 6, 55, 28, PAL.coatDark, 'eyelid_skin');
-        point(s * 6, 55, 30, PAL.coatDark, 'eyelid_skin');
-      }
-    
-    for (const s of [-1, 1]) {
-      carveOptionBEyeSocket({ point, clear }, {
-        s, ex: 6, ey: 54, ez: 29,
-        irisHex: 0xd6ae38, pupilHex: 0x161214,
-        glintHex: 0xf8fbff, eyelidHex: 0x5d534a,
-      });
-    }
-  }
-  );
-
-  // 3. JAW: Independent hinged grazing lower jaw (`oralSculpt.lower` + condyle) + signature shaggy chin beard
-  part(
-    'jaw',
-    'head',
-    jawHinge,
-    [evenLo(-9), evenLo(38), evenLo(17)],
-    [9, 55, 41],
-    ({ point, loft, rod }) => {
-      // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-      rod([[-1.646, 50, 22, 3.25], [1.646, 50, 22, 3.25]], mouth.meta.gum);
-      loft(GOAT_SECTIONS, jawHinge[2], 39, (x, y, z, v, u, depth) => {
-        const c = mouth.lower(x, y, z, v, u, depth);
-        if (c === PAL.gum) {
-          const [, srx] = GOAT_SECTIONS(z);
-          if (Math.abs(x) >= srx - 1.2) return shadeGoatHead(x, y, z);
-        }
-        return c;
-      });
-      mouth.dentition({ point }, false);
-
-      // Signature shaggy mountain goat chin beard hanging under the lower jaw
-      rod(
+  // Upswept ridged scimitar goat horns
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    part(`horn_${side}`, 'head', [s * 4, 70, 46], [s < 0 ? -18 : 1, 66, 20], [s < 0 ? -1 : 18, 92, 52], ({ sweep }) => {
+      sweep(
         [
-          [0, 47.0, 35.0, 2.2],
-          [0, 43.0, 35.5, 1.7],
-          [0, 39.5, 34.5, 1.1],
+          { x: s * 3.5, y: 70, z: 45, rx: 2.3, ry: 2.8 },
+          { x: s * 5.5, y: 77, z: 39, rx: 2.0, ry: 2.4 },
+          { x: s * 8.0, y: 83, z: 32, rx: 1.7, ry: 2.0 },
+          { x: s * 10.5, y: 85, z: 25, rx: 1.1, ry: 1.3 },
         ],
-        (x, y) => (y <= 41 ? PAL.beardTip : PAL.beardCream)
+        (x, y, z) => ({
+          color: z <= 27 ? GOAT.hornTip : (((y + z) & 2) === 0 ? GOAT.hornMid : GOAT.hornBase),
+          mat: 'horn',
+        }),
+        { capStart: true, capEnd: true }
       );
-    }
-  );
-
-  // 4. ALERT HORIZONTAL EARS (`ear_L`, `ear_R`)
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    const ex = s * 6;
-    part(
-      `ear_${side}`,
-      'head',
-      [ex, 55, 23],
-      [evenLo(Math.min(ex, s * 14) - 2), evenLo(52), evenLo(20)],
-      [Math.max(ex, s * 14) + 2, 59, 27],
-      ({ point }) => {
-        for (let i = 0; i <= 7; i++) {
-          const x = ex + s * i;
-          const yBase = 55 - Math.floor(i / 4);
-          const h = i <= 1 || i >= 6 ? 1 : 2;
-          for (let dy = 0; dy <= h; dy++) {
-            point(x, yBase + dy, 22, PAL.coatTaupe);
-            point(x, yBase + dy, 23, PAL.coatCream);
-            if (i <= 5 && dy === 1) point(x, yBase + dy, 24, PAL.earInner);
-          }
-        }
-      }
-    );
+    });
   }
 
-  // 5. CURVED RIDGED SCIMITAR HORNS (`horn_L`, `horn_R`)
+  // Erect alert goat ears
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    const hx = s * 3;
-    part(
-      `horn_${side}`,
-      'head',
-      [hx, 57, 25],
-      [evenLo(Math.min(hx, s * 13) - 3), evenLo(55), evenLo(10)],
-      [Math.max(hx, s * 13) + 3, 71, 29],
-      ({ rod }) => {
-        // Swept ridged scimitar horn curving upward, outward and backward
-        rod(
-          [
-            [hx, 57.5, 25.0, 2.1],
-            [s * 5.5, 62.5, 22.0, 1.85],
-            [s * 8.5, 66.5, 17.5, 1.55],
-            [s * 10.5, 68.0, 13.0, 1.15],
-            [s * 11.5, 66.5, 10.5, 0.8],
-          ],
-          (x, y, z) => {
-            if (y <= 59) return PAL.hornBase;
-            if (z <= 12) return PAL.hornTip;
-            // Alternating transverse horn growth ridges
-            return ((Math.round(y) + Math.round(z)) & 1) === 0 ? PAL.hornRidge : PAL.hornMid;
-          }
-        );
-      }
-    );
+    const ex = s * 7;
+    part(`ear_${side}`, 'head', [ex, 67, 44], [Math.min(ex, ex + s * 10) - 2, 62, 38], [Math.max(ex, ex + s * 10) + 2, 76, 50], ({ sweep }) => {
+      sweep(
+        [
+          { x: ex, y: 67, z: 44, rx: 1.8, ry: 2.1 },
+          { x: ex + s * 4.5, y: 70, z: 43, rx: 1.6, ry: 1.9 },
+          { x: ex + s * 8, y: 72, z: 42.5, rx: 1.0, ry: 1.2 },
+        ],
+        () => ({ color: GOAT.umber, mat: 'fur' }),
+        { capStart: true, capEnd: true }
+      );
+    });
   }
 
-  // 6. STURDY AGILE FOUR UNGULATE LEGS & CLOVEN HOOVES:
-  // leg_{FL,FR,BL,BR}_upper -> lower -> hoof_{FL,FR,BL,BR} (grounded flush at y = 0)
-  const legSpecs = [
-    { id: 'FL', parent: 'torso', sx: -7, z: 10 },
-    { id: 'FR', parent: 'torso', sx: 7, z: 10 },
-    { id: 'BL', parent: 'pelvis', sx: -7, z: -15 },
-    { id: 'BR', parent: 'pelvis', sx: 7, z: -15 },
+  const legs = [
+    { id: 'FL', s: -1, parent: 'torso', topZ: 18, midZ: 15, kneeZ: 16, footZ: 17, front: true },
+    { id: 'FR', s: 1, parent: 'torso', topZ: 18, midZ: 15, kneeZ: 16, footZ: 17, front: true },
+    { id: 'BL', s: -1, parent: 'pelvis', topZ: -25, midZ: -31, kneeZ: -29, footZ: -24, front: false },
+    { id: 'BR', s: 1, parent: 'pelvis', topZ: -25, midZ: -31, kneeZ: -29, footZ: -24, front: false },
   ];
 
-  for (const { id, parent, sx, z } of legSpecs) {
-    const isRear = id.startsWith('B');
-    const kneeZ = isRear ? z - 2 : z - 1;
-    const hoofZ = isRear ? z - 1 : z;
-
-    // Upper limb (shaggy shoulder / haunch tapering to knee/hock)
-    part(
-      `leg_${id}_upper`,
-      parent,
-      [sx, 31, z],
-      [evenLo(sx - 5), evenLo(16), evenLo(Math.min(z, kneeZ) - 5)],
-      [sx + 5, 36, Math.max(z, kneeZ) + 5],
-      ({ rod }) => {
-        rod(
-          [
-            [sx, 33, z, isRear ? 3.8 : 3.4],
-            [sx, 25, z - (isRear ? 1 : 0), 2.8],
-            [sx, 18, kneeZ, 2.3],
+  for (const { id, s, parent, topZ, midZ, kneeZ, footZ, front } of legs) {
+    const x = s * 9.5;
+    part(`leg_${id}_upper`, parent, [x, 45, topZ], [x - 8, 22, Math.min(topZ, midZ) - 8], [x + 8, 54, Math.max(topZ, midZ) + 8], ({ limb }) => {
+      limb(
+        front
+          ? [
+            { x, y: 49, z: topZ, rxLat: 5.0, rxMed: 4.6, rFront: 5.4, rBack: 5.6 },
+            { x, y: 37, z: midZ + 1, rxLat: 4.1, rxMed: 3.8, rFront: 4.2, rBack: 4.5 },
+            { x, y: 26, z: kneeZ, rxLat: 3.5, rxMed: 3.3, rFront: 3.6, rBack: 3.6 },
+          ]
+          : [
+            { x, y: 48, z: topZ, rxLat: 5.8, rxMed: 5.0, rFront: 6.4, rBack: 6.2 },
+            { x, y: 37, z: midZ + 2, rxLat: 4.4, rxMed: 3.9, rFront: 4.7, rBack: 5.1 },
+            { x, y: 26, z: kneeZ, rxLat: 3.6, rxMed: 3.4, rFront: 3.8, rBack: 4.1 },
           ],
-          (x, y) => (y >= 24 ? PAL.coatCream : PAL.coatTaupe)
-        );
-      }
-    );
+        (lx, ly, lz) => (ly >= 34 ? shadeGoatCoat(lx, ly, lz, 0) : { color: GOAT.umber, mat: 'fur' }),
+        { sideSign: s, capStart: true, capEnd: true }
+      );
+    });
 
-    // Lower limb (sturdy dark crag-climbing cannon bone)
-    part(
-      `leg_${id}_lower`,
-      `leg_${id}_upper`,
-      [sx, 18, kneeZ],
-      [evenLo(sx - 4), evenLo(4), evenLo(Math.min(kneeZ, hoofZ) - 4)],
-      [sx + 4, 21, Math.max(kneeZ, hoofZ) + 4],
-      ({ rod }) => {
-        rod(
-          [
-            [sx, 19, kneeZ, 2.2],
-            [sx, 11, hoofZ, 1.9],
-            [sx, 5, hoofZ, 1.9],
-          ],
-          (x, y) => (y >= 13 ? PAL.coatTaupe : PAL.sockDark)
-        );
-      }
-    );
+    part(`leg_${id}_lower`, `leg_${id}_upper`, [x, 26, kneeZ], [x - 6, 5, Math.min(kneeZ, footZ) - 6], [x + 6, 30, Math.max(kneeZ, footZ) + 6], ({ limb }) => {
+      limb(
+        [
+          { x, y: 27, z: kneeZ, rxLat: 3.5, rxMed: 3.3, rFront: 3.5, rBack: 3.7 },
+          { x, y: 17, z: (kneeZ + footZ) * 0.5, rxLat: 3.3, rxMed: 3.1, rFront: 3.3, rBack: 3.5 },
+          { x, y: 8, z: footZ, rxLat: 3.4, rxMed: 3.2, rFront: 3.5, rBack: 3.7 },
+        ],
+        () => ({ color: GOAT.umber, mat: 'fur' }),
+        { sideSign: s, capStart: true, capEnd: true }
+      );
+    });
 
-    // Grippy dark cloven crag hoof resting flush at y = 0..1 (survives LOD1 step=2 at y = 0)
-    part(
-      `hoof_${id}`,
-      `leg_${id}_lower`,
-      [sx, 5, hoofZ],
-      [evenLo(sx - 4), 0, evenLo(hoofZ - 4)],
-      [sx + 4, 7, hoofZ + 5],
-      ({ point, rod }) => {
-        rod(
-          [
-            [sx, 5, hoofZ, 1.9],
-            [sx, 2, hoofZ, 1.9],
-          ],
-          (x, y) => (y >= 4 ? PAL.sockDark : PAL.hoofDark)
-        );
-        // Cloven hoof base at y = 0..1 with crisp front cleft highlight
-        for (let dz = -2; dz <= 3; dz++) {
-          for (let dx = -2; dx <= 2; dx++) {
-            const isCleft = dz === 3 && dx === 0;
-            const col = isCleft ? PAL.hoofEdge : PAL.hoofDark;
-            point(sx + dx, 0, hoofZ + dz, col);
-            point(sx + dx, 1, hoofZ + dz, col);
-          }
-        }
-      }
-    );
+    part(`hoof_${id}`, `leg_${id}_lower`, [x, 8, footZ], [x - 6, 0, footZ - 6], [x + 6, 11, footZ + 6], ({ hoof }) => {
+      hoof({
+        cx: x,
+        cz: footZ,
+        fetlockY: 9,
+        pasternR: 3.2,
+        hoofRadiusX: 3.8,
+        hoofLenBack: 3.6,
+        hoofLenFront: 4.4,
+        hoofHeight: 4,
+        pasternFwd: 0.7,
+        cloven: true,
+        dewclaws: true,
+        horseshoe: false,
+        fetlockTuft: false,
+        sideSign: s,
+        colors: {
+          pastern: { color: GOAT.umber, mat: 'fur' },
+          coronet: { color: GOAT.hoofRim, mat: 'hoof' },
+          hoofWall: { color: GOAT.hoofDark, mat: 'hoof' },
+          hoofEdge: { color: GOAT.hoofRim, mat: 'hoof' },
+        },
+      });
+    });
   }
 
-  return rigHandle.complete();
+  const h = rigH.complete();
+  h.eyeSockets = sockets;
+  h.expressionSpec = EXPRESSION_SPEC;
+  return h;
 }
 
-function _w7b_orig_build(ctx = {}) {
-  return buildVisual(ctx);
+export function build(idOrCtx, maybeCtx) {
+  return buildVisual(typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : (maybeCtx || {}));
 }
 
-function _w7b_orig_createInstance() {
-  return new NaturalFaunaSizeTierArchetypeBase({
-    id: ASSET_ID,
-    name: '岩坡山羊',
-    nameEn: 'Crag Mountain Goat',
-    lore: '矫健攀行于险峻岩坡与高山草甸的山羊，披覆蓬松米白长毛与标志性长须，头顶一对向后弯展的环棱弯角，双蹄分趾有力，受惊时会低角冲撞。',
-    icon: `icon_${ASSET_ID}`,
-    tags: ['fauna', 'wildlife', 'goat', 'ungulate', 'mountain', 'crag'],
-    sizeTier: 'medium_fauna',
-    bodySizeM: 1.15,
-    rigCategory: 'quadruped',
-    voxelSize: VOXEL_SIZE_M,
-    habitatMedium: 'terrestrial',
-    dietType: 'herbivore',
-    buildRigFn() {
-      return buildVisual({
-        lodLevel: 0,
-        motionProfile: GOAT_MOTION_PROFILE,
-        availableActions: GOAT_AVAILABLE_ACTIONS,
-      });
-    },
-  });
+export function createInstance(overrides = {}) {
+  return { id: ASSET_ID, packId: PACK_ID, contractVersion: CONTRACT_VERSION, voxelSizeMeters: VOXEL_SIZE, ...overrides };
 }
 
-export const ASSET_ENTRY = _w7bWrapAssetEntry({
-  id: ASSET_ID,
-  packId: PACK_ID,
-  name: '岩坡山羊',
-  nameEn: 'Crag Mountain Goat',
-  category: 'fauna',
-  subCategory: 'mountain_ungulate',
-  baseClass: 'NaturalFaunaSizeTierArchetypeBase',
-  rigCategory: 'quadruped',
-  sizeTier: 'medium_fauna',
-  contractVersion: CONTRACT_VERSION,
-  voxelSizeMeters: VOXEL_SIZE_M,
-  creatureFamily: Object.freeze({
-    version: 1,
-    id: 'goat',
-    ranks: Object.freeze(['adult']),
-    forms: Object.freeze(['base', 'swept_horns']),
-  }),
-  tags: Object.freeze(['fauna', 'wildlife', 'goat', 'ungulate', 'mountain', 'crag']),
-  motionProfile: GOAT_MOTION_PROFILE,
-  motionFit: GOAT_MOTION_FIT,
-  availableActions: GOAT_AVAILABLE_ACTIONS,
+export const SPECIES_TAXONOMY = Object.freeze({
+  class: 'mammal',
+  family: 'bovidae',
+  species: 'mountain_goat',
+  clade: 'ungulate',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
   eyeProfile,
-  intelligenceTier,
-  emergentActions,
-  creatureMeta: Object.freeze({
-    rigCategory: 'quadruped',
-    sizeTier: 'medium_fauna',
-    voxelSizeMeters: VOXEL_SIZE_M,
-    animateStates: GOAT_AVAILABLE_ACTIONS,
-    eyeProfile,
-    intelligenceTier,
-    emergentActions,
-  }),
+  browHex: '#2d201a',
+  lipHex: '#523624',
+  backingHex: '#181414',
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
+export const ASSET_ENTRY = Object.freeze({
+  id: ASSET_ID,
+  itemId: ASSET_ID,
+  packId: PACK_ID,
+  name: '荒野山羊',
+  nameEn: 'Wild Mountain Goat',
+  category: 'fauna',
+  rigCategory: 'quadruped',
+  contractVersion: CONTRACT_VERSION,
+  voxelSizeMeters: VOXEL_SIZE,
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  expressionSpec: EXPRESSION_SPEC,
+  eyeSockets: EYE_SOCKETS,
+  motionProfile: MOTION_PROFILE,
+  availableActions: AVAILABLE_ACTIONS,
   createInstance,
-  buildVisual(ctx = {}) {
-    const handle = buildVisual(ctx);
-    if (ctx.scope?.onDispose) {
-      const dispose = handle.dispose.bind(handle);
-      const cancel = ctx.scope.onDispose(dispose);
-      handle.dispose = () => {
-        cancel?.();
-        dispose();
-      };
-    }
-    return handle;
-  },
+  build,
+  buildVisual,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
-
 export default ASSET_ENTRY;
-
-export const MOTION_PROFILE = GOAT_MOTION_PROFILE;
-
-export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
-export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
-export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }

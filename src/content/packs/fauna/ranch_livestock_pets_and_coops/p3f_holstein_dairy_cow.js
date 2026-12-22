@@ -1,969 +1,467 @@
 /**
  * @file src/content/packs/fauna/ranch_livestock_pets_and_coops/p3f_holstein_dairy_cow.js
- * Session 5 Phase 3 (Wave P3F10 / Seat neon04) standalone Creature V3.2 module:
- * `c8_rnch_holstein_dairy_cow` (pack_c8_ranch_livestock_pets_and_coops).
+ * Wave-9B W9B-02 | Seat session2 | Quadruped Anatomy V2
  *
- * Holstein Pied Dairy Cow:
- * - Continuous `axialProfile` + `loft` + `loftSocketPlug` bovine anatomy:
- *   broad deep-chested piebald barrel pelvis & torso with dairy hip pins and
- *   withers, warm pink udder with four teats beneath rear belly, sturdy
- *   two-stage neck (`neck_0` -> `neck_1`) with dewlap, leather neck strap and
- *   brass cowbell, sculpted bovine head with short curved ivory horns, wide
- *   ears (`ear_L`, `ear_R`, brass ranch ear tag on right ear), warm pink
- *   muzzle with articulated `oralSculpt` jaw, and long swishing tufted tail
- *   (`tail_0` -> `tail_1` -> `tail_2`).
- * - Sturdy 3-segment bovine legs (`leg_{FL,FR,BL,BR}_upper` -> `_lower` ->
- *   `hoof_{FL,FR,BL,BR}`) with dark cloven hooves grounded flush at y = 0,
- *   `JointConstraints`, and `motionFit` (`preset: 'ungulate'`, `muzzle` anchor)
- *   so `graze` lowers the muzzle cleanly toward the ground.
+ * Asset: `c8_rnch_holstein_dairy_cow`
+ * Pack: `pack_c8_ranch_livestock_pets_and_coops`
+ * Name: 荷斯坦奶牛 / Holstein Dairy Cow
+ *
+ * Large classic black-and-white spotted Holstein dairy cow at 0.015m/v
+ * (withers ~1.43m, bellyRatio ~0.44, cannon >= 8v): deep angular ribcage with
+ * flat flanks, broad flat rump, soft pink-tan broad muzzle pad, short cream
+ * horn buds, rear belly udder, tufted switch tail, cloven hooves flush at y=0,
+ * and recessed Option B lateral dark-brown/amber eyes.
  */
 
-import {
-  createDefaultHumanoidExpressionSpec,
-  validateExpressionSpec,
-} from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+import {
+  ANATOMY_STATIONS,
+  anatomicalProfile,
+  coatFlowRelief,
+  createAnatomicalSculptor,
+  sculptOptionBLateralEyes,
+} from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
-import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
-import {
-  CANONICAL_COORDINATES,
-  CANONICAL_UNITS,
-  CONTRACT_VERSION,
-} from '../../../../contracts/validators.js';
-import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
+import { createDefaultHumanoidExpressionSpec } from '../../shared/FacialExpressionContract.js';
 
-// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
+export const ASSET_ID = 'c8_rnch_holstein_dairy_cow';
+export const ITEM_ID = ASSET_ID;
+export const PACK_ID = 'pack_c8_ranch_livestock_pets_and_coops';
+export const VOXEL_SIZE = 0.015;
+
+function hashCow(x, y, z) {
+  let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 1274126177)) | 0;
+  h = Math.imul(h ^ (h >>> 15), 2246822519);
+  return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
+}
+
+const COW = Object.freeze({
+  whiteHi: 0xf4f1ea,
+  whiteMid: 0xe4dfd4,
+  whiteShadow: 0xcbc4b8,
+  blackDeep: 0x1e1f24,
+  blackSlate: 0x2e3038,
+  muzzlePink: 0xd09ea0,
+  muzzleShade: 0xb07c80,
+  udderPink: 0xd8a8a8,
+  udderShade: 0xba888a,
+  hornIvory: 0xd0c2a4,
+  hornBase: 0x928268,
+  irisDark: 0x5c3c20,
+  irisBright: 0x9c6838,
+  pupil: 0x101114,
+  sclera: 0xe2dcd0,
+  catchlight: 0xf8fbff,
+  eyelid: 0x242429,
+  hoofDark: 0x1c1b1e,
+  hoofEdge: 0x3b383c,
+});
+
+function isHolsteinBlackPatch(x, y, z) {
+  const f1 = Math.sin(z * 0.08 + x * 0.05) + Math.cos(y * 0.09 - z * 0.06);
+  const f2 = Math.cos(z * 0.055 - x * 0.09 + 1.4);
+  return (f1 > 0.65 && y > 48) || (f2 > 0.72 && z < 8 && z > -38);
+}
+
+function shadeHolstein(x, y, z, v = 0) {
+  const n = hashCow(x, y, z);
+  if (isHolsteinBlackPatch(x, y, z)) {
+    return { color: n > 0.5 ? COW.blackSlate : COW.blackDeep, mat: 'hide' };
+  }
+  if (v < -0.5) return { color: COW.whiteShadow, mat: 'hide' };
+  return { color: n > 0.45 ? COW.whiteHi : COW.whiteMid, mat: 'hide' };
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: 0.25,
+  nightGlow: 0.06,
+  moodTint: 'calm_brown',
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
+});
+
+const C_HEAD_PIVOT = [0, 74, 52];
+const CW_EYE_X = 12;
+const CW_EYE_Y = 78;
+const CW_EYE_Z = 62;
+
+function cowSock(side, s) {
+  const m = (v, p) => Math.round((v - p) * VOXEL_SIZE * 10000) / 10000;
+  const cx = s * (CW_EYE_X - 1);
+  const ox = s * CW_EYE_X;
+  return Object.freeze({
+    side,
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([m(Math.min(cx, ox), C_HEAD_PIVOT[0]), m(CW_EYE_Y - 1, C_HEAD_PIVOT[1]), m(CW_EYE_Z - 2, C_HEAD_PIVOT[2])]),
+      max: Object.freeze([m(Math.max(cx, ox) + 1, C_HEAD_PIVOT[0]), m(CW_EYE_Y + 2, C_HEAD_PIVOT[1]), m(CW_EYE_Z + 3, C_HEAD_PIVOT[2])]),
+    }),
+    center: Object.freeze([m(cx + 0.5, C_HEAD_PIVOT[0]), m(CW_EYE_Y + 0.5, C_HEAD_PIVOT[1]), m(CW_EYE_Z + 0.5, C_HEAD_PIVOT[2])]),
+    facing: Object.freeze([s, 0, 0]),
+    voxelSize: VOXEL_SIZE,
+    pupilShape: 'HorizontalRect',
+    irisHex: '#9c6838',
+    eyelidHex: '#242429',
+    nocturnal: false,
+    lod0Style: 'option2_flush_rpg',
+    lod1Style: 'option1_micro_iris',
+  });
+}
+
+export const EYE_SOCKETS = Object.freeze([cowSock('L', -1), cowSock('R', 1)]);
+export const eyeSockets = EYE_SOCKETS;
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle', 'walk', 'run', 'graze', 'hit_flinch', 'stagger', 'sleep', 'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'forage',
+  strideHz: 1.38,
+  sway: 0.036,
+  lateral: 0.024,
+  counter: 0.03,
+  tailLag: 0.62,
+  breathHz: 0.34,
+  breath: 0.014,
+  anatomicalPreset: 'ungulate',
+  bendSign: 1,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+});
+
+export const JOINT_LIMITS = Object.freeze({
+  neck_0: jointLimits('neck_0', false, { rx: [-0.38, 0.6], ry: [-0.42, 0.42], rz: [-0.18, 0.18] }),
+  head: jointLimits('head', false, { rx: [-0.3, 0.5], ry: [-0.42, 0.42], rz: [-0.18, 0.18] }),
+});
+
+const UP = Object.freeze({ up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) });
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'ungulate',
+  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
+  contacts: Object.freeze([
+    Object.freeze({ id: 'FL', chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']), at: Object.freeze([0, -0.12, 0.03]), ...UP }),
+    Object.freeze({ id: 'FR', chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']), at: Object.freeze([0, -0.12, 0.03]), ...UP }),
+    Object.freeze({ id: 'BL', chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']), at: Object.freeze([0, -0.12, 0.03]), ...UP }),
+    Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']), at: Object.freeze([0, -0.12, 0.03]), ...UP }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, -0.05, 0.36]), ...UP }),
+  ]),
+});
+
+// Holstein dairy cow at 0.015m/v: withers ~94v (1.41m), belly ~42v (bel ~0.45)
+const COW_TORSO = anatomicalProfile([
+  { z: -61, cy: 67.2, rx: 5.4, ryTop: 5.6, ryBot: 4.8, station: ANATOMY_STATIONS.muscular_croup, croupGroove: 0.08 },
+  { z: -57, cy: 67.4, rx: 12.2, ryTop: 12.0, ryBot: 10.8, station: ANATOMY_STATIONS.muscular_croup, croupGroove: 0.18 },
+  { z: -52, cy: 67.6, rx: 17.6, ryTop: 16.5, ryBot: 15.8, station: ANATOMY_STATIONS.muscular_croup, croupGroove: 0.24 },
+  { z: -40, cy: 68.0, rx: 22.8, ryTop: 19.5, ryBot: 20.0, station: ANATOMY_STATIONS.muscular_croup, flankFlat: 0.55 },
+  { z: -12, cy: 68.5, rx: 25.0, ryTop: 21.0, ryBot: 24.8, station: ANATOMY_STATIONS.deep_ribcage, dorsalKeel: 0.22, flankFlat: 0.58 },
+  { z: 16, cy: 69.0, rx: 25.6, ryTop: 23.0, ryBot: 25.5, station: ANATOMY_STATIONS.deep_ribcage, dorsalKeel: 0.24, flankFlat: 0.52 },
+  { z: 34, cy: 69.5, rx: 23.0, ryTop: 23.8, ryBot: 22.8, station: ANATOMY_STATIONS.withers_crest, ventralKeel: 0.3 },
+  { z: 44, cy: 70.0, rx: 17.0, ryTop: 17.5, ryBot: 17.5, station: ANATOMY_STATIONS.chest_keel },
+]);
+
+const COW_HEAD = anatomicalProfile([
+  { z: 50, cy: 75.5, rx: 13.0, ryTop: 11.8, ryBot: 10.6, station: ANATOMY_STATIONS.head_cranium },
+  { z: 62, cy: 75.2, rx: 12.6, ryTop: 10.8, ryBot: 9.2, station: ANATOMY_STATIONS.head_cranium, flankFlat: 0.48 },
+  { z: 72, cy: 71.0, rx: 9.8, ryTop: 8.2, ryBot: 7.4, station: ANATOMY_STATIONS.head_muzzle },
+  { z: 80, cy: 68.2, rx: 8.4, ryTop: 6.4, ryBot: 5.8, station: ANATOMY_STATIONS.head_muzzle },
+]);
+
+const cowRelief = (x, y, z) => coatFlowRelief(x, y, z, 0.75, 0.14, 131);
+
+export function buildVisual(ctx = {}) {
+  const jawPivot = [0, 67, 56];
+  const mouth = oralSculpt(
+    (z) => {
+      const s = COW_HEAD(Math.max(50, Math.min(80, z)));
+      return [s.cy, s.rx, (s.ryTop + s.ryBot) * 0.5];
+    },
+    { hinge: jawPivot, lip: () => 67.5, tip: 78, baleen: false, skin: () => COW.whiteMid, gum: COW.muzzleShade, palate: 0x8a464e, tongue: 0xc27078 }
+  );
+
+  const rigH = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
+    lodStep: 2,
+    oral: mouth.meta,
+    limits: JOINT_LIMITS,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
+    motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
+  });
+
+  const part = createAnatomicalSculptor(rigH);
+  let sockets = EYE_SOCKETS;
+
+  part('pelvis', 'root', [0, 67, -34], [-30, 32, -68], [30, 96, -8], ({ loft, sweep }) => {
+    loft(COW_TORSO, -61, -12, shadeHolstein, { relief: cowRelief, maxReliefPad: 1.8 });
+    // Smooth tapered rounded hindquarters dome + tail dock transition (zero flat cap)
+    sweep(
+      [
+        { x: 0, y: 67.5, z: -55, rx: 13.5, ry: 12.8 },
+        { x: 0, y: 67.3, z: -60, rx: 8.2, ry: 7.8 },
+        { x: 0, y: 67.8, z: -63, rx: 3.8, ry: 3.6 },
+      ],
+      (x, y, z) => shadeHolstein(x, y, z, (y - 67.5) / 10),
+      { capStart: true, capEnd: 'dome', relief: cowRelief, maxReliefPad: 1.4 }
+    );
+    // Grounded soft pink dairy udder tucked firmly beneath rear belly
+    sweep(
+      [
+        { x: 0, y: 47, z: -26, rx: 9.8, ry: 5.2 },
+        { x: 0, y: 43, z: -30, rx: 9.2, ry: 4.8 },
+        { x: 0, y: 39, z: -32, rx: 6.4, ry: 3.4 },
+      ],
+      (_x, y) => ({ color: y <= 41 ? COW.udderShade : COW.udderPink, mat: 'hide' }),
+      { capStart: true, capEnd: true }
+    );
+  });
+
+  part('torso', 'pelvis', [0, 68, -12], [-30, 38, -26], [30, 98, 48], ({ loft, plug }) => {
+    plug(COW_TORSO, -12, -1, 0.32, COW.whiteShadow, 2);
+    loft(COW_TORSO, -12, 44, shadeHolstein, { relief: cowRelief, maxReliefPad: 1.8 });
+  });
+
+  part('neck_0', 'torso', [0, 70, 36], [-19, 46, 26], [19, 92, 58], ({ sweep }) => {
+    sweep(
+      [
+        { x: 0, y: 70, z: 34, rx: 16.5, ry: 17.5 },
+        { x: 0, y: 72, z: 42, rx: 14.5, ry: 15.8 },
+        { x: 0, y: 74, z: 50, rx: 12.6, ry: 13.8 },
+        { x: 0, y: 75, z: 55, rx: 11.4, ry: 12.2 },
+      ],
+      (x, y, z) => shadeHolstein(x, y, z, 0.1),
+      { startCollar: { length: 6, bendRad: 0.34 }, endCollar: { length: 4, bendRad: 0.32 }, relief: cowRelief }
+    );
+  });
+
+  // Slender drooping cow switch tail emerging organically from rounded tail dock
+  part('tail_0', 'pelvis', [0, 69, -60], [-8, 22, -74], [8, 76, -52], ({ sweep }) => {
+    sweep(
+      [
+        { x: 0, y: 69, z: -58, rx: 3.4, ry: 3.2 },
+        { x: 0, y: 58, z: -65, rx: 2.2, ry: 2.2 },
+        { x: 0, y: 42, z: -67, rx: 1.9, ry: 1.9 },
+        { x: 0, y: 31, z: -66, rx: 3.0, ry: 3.2 },
+        { x: 0, y: 25, z: -65, rx: 2.0, ry: 2.0 },
+      ],
+      (_x, y) => ({ color: y <= 34 ? COW.blackDeep : COW.whiteMid, mat: y <= 34 ? 'fur' : 'hide' }),
+      { capEnd: true, startCollar: { length: 4, bendRad: 0.35 } }
+    );
+  });
+
+  part('head', 'neck_0', C_HEAD_PIVOT, [-16, 58, 46], [16, 92, 85], ({ point, clear, loft, sweep }) => {
+    loft(COW_HEAD, 50, 80, (x, y, z) => {
+      if (z >= 75) return { color: z >= 78 ? COW.muzzleShade : COW.muzzlePink, mat: 'hide' };
+      if (Math.abs(x) <= 4 && y >= 76) return { color: COW.whiteHi, mat: 'hide' };
+      return { color: Math.abs(x) > 6 && z < 70 ? COW.blackDeep : COW.whiteMid, mat: 'hide' };
+    });
+    sweep(
+      [
+        { x: 0, y: 73, z: 48, rx: 9.8, ry: 9.0 },
+        { x: 0, y: 74, z: 56, rx: 9.0, ry: 8.2 },
+      ],
+      () => ({ color: COW.blackDeep, mat: 'hide' }),
+      { capStart: true, capEnd: true }
+    );
+    // Broad flat muzzle pad
+    sweep(
+      [
+        { x: 0, y: 69.5, z: 77, rx: 7.4, ry: 5.0 },
+        { x: 0, y: 68.5, z: 81.2, rx: 6.2, ry: 4.2 },
+      ],
+      () => ({ color: COW.muzzlePink, mat: 'hide' }),
+      { capStart: true, capEnd: true }
+    );
+    sockets = sculptOptionBLateralEyes({
+      point,
+      clear,
+      headPivot: C_HEAD_PIVOT,
+      voxelSize: VOXEL_SIZE,
+      eyeXAbs: CW_EYE_X,
+      eyeY: CW_EYE_Y,
+      eyeZ: CW_EYE_Z,
+      bone: 'head',
+      halfLenZ: 2,
+      halfH: 1,
+      pupilShape: 'HorizontalRect',
+      irisHex: COW.irisDark,
+      irisBrightHex: COW.irisBright,
+      pupilHex: COW.pupil,
+      scleraHex: COW.sclera,
+      catchlightHex: COW.catchlight,
+      eyelidHex: COW.eyelid,
+      browHex: COW.blackDeep,
+      nocturnal: false,
+    });
+  });
+
+  part('jaw', 'head', jawPivot, [-11, 59, 52], [11, 71, 80], ({ sweep }) => {
+    sweep(
+      [
+        { x: 0, y: 67, z: 55, rx: 7.2, ry: 3.8 },
+        { x: 0, y: 66.2, z: 65, rx: 6.0, ry: 3.0 },
+        { x: 0, y: 65.5, z: 74, rx: 5.0, ry: 2.5 },
+        { x: 0, y: 65.6, z: 78.5, rx: 4.0, ry: 2.0 },
+      ],
+      () => ({ color: COW.whiteMid, mat: 'hide' }),
+      { capStart: true, capEnd: true }
+    );
+  });
+
+  // Short sturdy cream horn buds
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    part(`horn_${side}`, 'head', [s * 8, 84, 55], [s < 0 ? -20 : 4, 80, 48], [s < 0 ? -4 : 20, 96, 62], ({ sweep }) => {
+      sweep(
+        [
+          { x: s * 7, y: 84, z: 54, rx: 2.6, ry: 2.4 },
+          { x: s * 12, y: 88, z: 55, rx: 2.0, ry: 1.9 },
+          { x: s * 15, y: 92, z: 57, rx: 1.2, ry: 1.2 },
+        ],
+        (_x, y) => ({ color: y >= 87 ? COW.hornIvory : COW.hornBase, mat: 'horn' }),
+        { capStart: true, capEnd: true }
+      );
+    });
+  }
+
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const ex = s * 11;
+    part(`ear_${side}`, 'head', [ex, 80, 53], [Math.min(ex, ex + s * 12) - 3, 72, 46], [Math.max(ex, ex + s * 12) + 3, 86, 60], ({ sweep }) => {
+      sweep(
+        [
+          { x: ex, y: 80, z: 53, rx: 2.8, ry: 3.0 },
+          { x: ex + s * 5.5, y: 79, z: 53, rx: 2.5, ry: 2.6 },
+          { x: ex + s * 9.5, y: 77, z: 54, rx: 1.7, ry: 1.8 },
+        ],
+        () => ({ color: COW.blackSlate, mat: 'hide' }),
+        { capStart: true, capEnd: true }
+      );
+    });
+  }
+
+  const legs = [
+    { id: 'FL', s: -1, parent: 'torso', topZ: 28, midZ: 23, kneeZ: 24, footZ: 25, front: true },
+    { id: 'FR', s: 1, parent: 'torso', topZ: 28, midZ: 23, kneeZ: 24, footZ: 25, front: true },
+    { id: 'BL', s: -1, parent: 'pelvis', topZ: -38, midZ: -46, kneeZ: -43, footZ: -37, front: false },
+    { id: 'BR', s: 1, parent: 'pelvis', topZ: -38, midZ: -46, kneeZ: -43, footZ: -37, front: false },
+  ];
+
+  for (const { id, s, parent, topZ, midZ, kneeZ, footZ, front } of legs) {
+    const x = s * 15;
+    part(`leg_${id}_upper`, parent, [x, 56, topZ], [x - 12, 28, Math.min(topZ, midZ) - 12], [x + 12, 68, Math.max(topZ, midZ) + 12], ({ limb }) => {
+      limb(
+        front
+          ? [
+            { x, y: 61, z: topZ, rxLat: 8.0, rxMed: 7.4, rFront: 8.2, rBack: 8.4 },
+            { x, y: 45, z: midZ + 1, rxLat: 6.2, rxMed: 5.8, rFront: 6.4, rBack: 6.6 },
+            { x, y: 32, z: kneeZ, rxLat: 5.0, rxMed: 4.8, rFront: 5.2, rBack: 5.2 },
+          ]
+          : [
+            { x, y: 60, z: topZ, rxLat: 8.8, rxMed: 7.8, rFront: 9.2, rBack: 9.0 },
+            { x, y: 45, z: midZ + 2, rxLat: 6.5, rxMed: 5.8, rFront: 6.8, rBack: 7.2 },
+            { x, y: 32, z: kneeZ, rxLat: 5.2, rxMed: 4.8, rFront: 5.4, rBack: 5.8 },
+          ],
+        (lx, ly, lz) => shadeHolstein(lx, ly, lz, 0),
+        { sideSign: s, capStart: true, capEnd: true }
+      );
+    });
+
+    part(`leg_${id}_lower`, `leg_${id}_upper`, [x, 32, kneeZ], [x - 9, 6, Math.min(kneeZ, footZ) - 9], [x + 9, 36, Math.max(kneeZ, footZ) + 9], ({ limb }) => {
+      limb(
+        [
+          { x, y: 33, z: kneeZ, rxLat: 5.0, rxMed: 4.8, rFront: 5.2, rBack: 5.4 },
+          { x, y: 21, z: (kneeZ + footZ) * 0.5, rxLat: 4.6, rxMed: 4.4, rFront: 4.7, rBack: 5.0 },
+          { x, y: 10, z: footZ, rxLat: 4.8, rxMed: 4.6, rFront: 5.0, rBack: 5.2 },
+        ],
+        (lx, ly, lz) => ({ color: ly > 20 ? COW.whiteMid : COW.blackSlate, mat: 'hide' }),
+        { sideSign: s, capStart: true, capEnd: true }
+      );
+    });
+
+    part(`hoof_${id}`, `leg_${id}_lower`, [x, 10, footZ], [x - 9, 0, footZ - 9], [x + 9, 13, footZ + 9], ({ hoof }) => {
+      hoof({
+        cx: x,
+        cz: footZ,
+        fetlockY: 11,
+        pasternR: 4.5,
+        hoofRadiusX: 5.4,
+        hoofLenBack: 5.2,
+        hoofLenFront: 6.2,
+        hoofHeight: 5,
+        pasternFwd: 0.9,
+        cloven: true,
+        dewclaws: true,
+        horseshoe: false,
+        fetlockTuft: false,
+        sideSign: s,
+        colors: {
+          pastern: { color: COW.blackDeep, mat: 'hide' },
+          coronet: { color: COW.hoofEdge, mat: 'hoof' },
+          hoofWall: { color: COW.hoofDark, mat: 'hoof' },
+          hoofEdge: { color: COW.hoofEdge, mat: 'hoof' },
+        },
+      });
+    });
+  }
+
+  const h = rigH.complete();
+  h.eyeSockets = sockets;
+  h.expressionSpec = EXPRESSION_SPEC;
+  return h;
+}
+
+export function build(idOrCtx, maybeCtx) {
+  return buildVisual(typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : (maybeCtx || {}));
+}
+
+export function createInstance(overrides = {}) {
+  return { id: ASSET_ID, packId: PACK_ID, contractVersion: CONTRACT_VERSION, voxelSizeMeters: VOXEL_SIZE, ...overrides };
+}
+
 export const SPECIES_TAXONOMY = Object.freeze({
-  clade: "horse_cattle_swine",
-  archetype: "ungulate_quadruped",
-  intelligenceTier: "Low",
-  dignityTier: "SkittishPrey",
+  class: 'mammal',
+  family: 'bovidae',
+  species: 'holstein_dairy_cow',
+  clade: 'ungulate',
 });
 export const speciesTaxonomy = SPECIES_TAXONOMY;
 
 export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: 0.012,
-  channels: {
-    eyelids: {
-      eyeWidthV: 4,
-      eyeHeightV: 2,
-      lashHex: "#221b18",
-      eyelidHex: "#523e2e",
-    },
-    mouth: {
-      bone: 'jaw',
-      lipHex: "#3b2c22",
-      backingHex: "#1f1612",
-    },
-    overlays: {
-      eyeGlow01: 0.15,
-      eyeGlowHex: "#dea84c",
-    },
-  },
+  eyeProfile: EYE_PROFILE,
+  browHex: '#2e3038',
+  lipHex: '#b07c80',
+  backingHex: '#181414',
 });
 export const expressionSpec = EXPRESSION_SPEC;
 
-export const EYE_SOCKETS = Object.freeze([
-  {
-    "side": "L",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        -0.133,
-        0,
-        0.114
-      ],
-      "max": [
-        -0.076,
-        0.076,
-        0.171
-      ]
-    },
-    "center": [
-      -0.095,
-      0.038,
-      0.1425
-    ],
-    "facing": [
-      -1,
-      0,
-      0
-    ],
-    "voxelSize": 0.019,
-    "pupilShape": "HorizontalRect",
-    "irisHex": "#dea84c",
-    "eyelidHex": "#2a2220",
-    "nocturnal": false,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris"
-  },
-  {
-    "side": "R",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        0.095,
-        0,
-        0.114
-      ],
-      "max": [
-        0.152,
-        0.076,
-        0.171
-      ]
-    },
-    "center": [
-      0.114,
-      0.038,
-      0.1425
-    ],
-    "facing": [
-      1,
-      0,
-      0
-    ],
-    "voxelSize": 0.019,
-    "pupilShape": "HorizontalRect",
-    "irisHex": "#dea84c",
-    "eyelidHex": "#2a2220",
-    "nocturnal": false,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris"
-  }
-]);
-export const eyeSockets = EYE_SOCKETS;
-
-function _w7bAttachContracts(handle) {
-  if (!handle || typeof handle !== 'object') return handle;
-  if (Object.isFrozen(handle)) {
-    return Object.freeze({
-      ...handle,
-      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
-      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
-      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
-    });
-  }
-  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
-  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
-  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
-  return handle;
-}
-
-function _w7bWrapAssetEntry(entry) {
-  if (!entry || typeof entry !== 'object') return entry;
-  const patched = {
-    ...entry,
-    expressionSpec: EXPRESSION_SPEC,
-    speciesTaxonomy: SPECIES_TAXONOMY,
-    eyeSockets: EYE_SOCKETS,
-  };
-  for (const key of ['buildVisual', 'build', 'createInstance']) {
-    if (typeof entry[key] === 'function') {
-      const orig = entry[key].bind(entry);
-      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
-    }
-  }
-  return Object.freeze(patched);
-}
-// --- End Wave-7B Canonical Block ---
-
-
-export const ASSET_ID = 'c8_rnch_holstein_dairy_cow';
-export const PACK_ID = 'pack_c8_ranch_livestock_pets_and_coops';
-export const VOXEL_SIZE = 0.019;
-
-export const eyeProfile = Object.freeze({
-  pupilShape: 'HorizontalRect',
-  nocturnalDilate: false,
-  nightGlow: 0.12,
-  moodTint: Object.freeze([0.24, 0.18, 0.14]),
-});
-
-export const intelligenceTier = 'Low';
-
-export const emergentActions = Object.freeze(['doze', 'sleep', 'flee_panic']);
-
-const _W7B_LEGACY_eyeSockets = Object.freeze([
-  Object.freeze({
-    side: 'L',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([-0.133, 0, 0.114]),
-      max: Object.freeze([-0.076, 0.076, 0.171]),
-    }),
-    center: Object.freeze([-0.095, 0.038, 0.1425]),
-    facing: Object.freeze([-1, 0, 0]),
-    voxelSize: 0.019,
-    pupilShape: 'HorizontalRect',
-    irisHex: '#1e1612',
-    eyelidHex: '#2a2220',
-    nocturnal: false,
-  }),
-  Object.freeze({
-    side: 'R',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([0.095, 0, 0.114]),
-      max: Object.freeze([0.152, 0.076, 0.171]),
-    }),
-    center: Object.freeze([0.114, 0.038, 0.1425]),
-    facing: Object.freeze([1, 0, 0]),
-    voxelSize: 0.019,
-    pupilShape: 'HorizontalRect',
-    irisHex: '#1e1612',
-    eyelidHex: '#2a2220',
-    nocturnal: false,
-  }),
-]);
-
-export const motionProfile = Object.freeze({
-  archetype: 'quadruped',
-  anatomicalPreset: 'ungulate',
-  bendSign: -1,
-  attackStyle: 'horn_butt',
-  intelligenceTier,
-  eyeProfile,
-  emergentActions,
-  idle: 'graze',
-  strideHz: 1.24,
-  breathHz: 0.30,
-  breath: 0.008,
-  sway: 0.056,
-  counter: 0.052,
-  curiosity: 0.14,
-  tailLag: 0.55,
-  crestLag: 0.18,
-});
-
-// Strictly whitelisted from CreatureActions.actionNames
-export const availableActions = Object.freeze([
-  'idle',
-  'walk',
-  'run',
-  'attack',
-  'special',
-  'backstep',
-  'attack_charge',
-  'attack_stomp',
-  'hit_flinch',
-  'stagger',
-  'roar',
-  'graze',
-  'sleep',
-  'death',
-]);
-
-const UP_VEC = Object.freeze([0, 1, 0]);
-const FWD_VEC = Object.freeze([0, 0, 1]);
-
-// Cloven hoof pivot sits at y = 6 voxels (0.114m); sole rests flush at y = 0.
-// Head pivot sits at [0, 58, 42]; pink muzzle tip sits at [0, 48, 66] -> local [0, -10, 24] vox.
-
-export const motionFit = Object.freeze({
-  version: 1,
-  preset: 'ungulate',
-  contacts: Object.freeze([
-    Object.freeze({
-      id: 'FL',
-      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']),
-      at: Object.freeze([0, -6 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
-    Object.freeze({
-      id: 'FR',
-      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']),
-      at: Object.freeze([0, -6 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
-    Object.freeze({
-      id: 'BL',
-      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']),
-      at: Object.freeze([0, -6 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
-    Object.freeze({
-      id: 'BR',
-      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']),
-      at: Object.freeze([0, -6 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
-  ]),
-  anchors: Object.freeze([
-    Object.freeze({
-      id: 'muzzle',
-      bone: 'head',
-      at: Object.freeze([0, -10 * VOXEL_SIZE, 24 * VOXEL_SIZE]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
-  ]),
-});
-
-const COW_JOINT_LIMITS = Object.freeze({
-  torso: jointLimits('torso', false, { rx: [-0.18, 0.18], ry: [-0.20, 0.20], rz: [-0.14, 0.14], bend: 0.20 }),
-  neck_0: jointLimits('neck_0', false, { rx: [-0.30, 0.52], ry: [-0.32, 0.32], rz: [-0.18, 0.18], bend: 0.38 }),
-  neck_1: jointLimits('neck_1', false, { rx: [-0.30, 0.48], ry: [-0.32, 0.32], rz: [-0.18, 0.18], bend: 0.36 }),
-  head: jointLimits('head', false, { rx: [-0.34, 0.42], ry: [-0.38, 0.38], rz: [-0.20, 0.20], bend: 0.40 }),
-  jaw: jointLimits('jaw', false, { rx: [0, 0.66], ry: [0, 0], rz: [0, 0] }),
-  tail_0: jointLimits('tail_0', false, { rx: [-0.30, 0.34], ry: [-0.46, 0.46], rz: [-0.24, 0.24], bend: 0.44 }),
-  tail_1: jointLimits('tail_1', false, { rx: [-0.34, 0.36], ry: [-0.52, 0.52], rz: [-0.28, 0.28], bend: 0.48 }),
-});
-
-const PALETTE = Object.freeze({
-  coatWhite: 0xf3f0e6,
-  coatCream: 0xe7e2d4,
-  coatShade: 0xd4cfc2,
-  patchBlack: 0x24252a,
-  patchCharcoal: 0x35373e,
-  snoutPink: 0xe59d97,
-  snoutLight: 0xf0b5af,
-  snoutShade: 0xc97f79,
-  nostrilDark: 0x6b3b38,
-  udderPink: 0xe9a6a1,
-  udderShade: 0xd18a85,
-  hornBase: 0xc7b392,
-  hornIvory: 0xdfd0b2,
-  hornTip: 0x5c4f41,
-  hoofDark: 0x2c2724,
-  hoofRim: 0x47403b,
-  strapLeather: 0x8f2e28,
-  strapDark: 0x67201c,
-  bellBrass: 0xdba944,
-  bellShade: 0xa97d29,
-  eyeDark: 0x1a1716,
-  eyeRim: 0x383432,
-  sclera: 0xf7f5ee,
-  earInner: 0xdba49d,
-  gum: 0x2e2420,
-  palate: 0x9b555a,
-  tongue: 0xd28084,
-});
-
-function coatHash(x, y, z) {
-  let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647);
-  n = Math.imul(n ^ (n >>> 13), 1274126177);
-  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
-}
-
-function isBlackPatch(x, y, z) {
-  const wave = Math.sin(x * 0.16 + z * 0.115 + 0.4) + Math.cos(y * 0.145 - z * 0.135);
-  return wave > 0.32;
-}
-
-// Broad, deep-barreled Holstein dairy cow trunk: prominent rump/hips, full milk belly, stout chest.
-const trunkProfile = axialProfile([
-  [-36, 48.0, 4.8, 5.0],
-  [-32, 49.8, 10.6, 10.4],
-  [-25, 50.6, 14.6, 14.0],
-  [-16, 49.8, 15.6, 15.2],
-  [-6, 49.0, 16.0, 15.6],
-  [4, 49.2, 15.6, 15.4],
-  [14, 50.2, 14.8, 15.0],
-  [22, 51.0, 13.0, 13.8],
-  [28, 51.4, 9.2, 10.2],
-  [31, 51.6, 5.2, 6.0],
-]);
-
-// Sturdy bovine neck arching gently forward and up from shoulders to poll.
-const neckProfile = axialProfile([
-  [18, 50.8, 8.6, 9.6],
-  [24, 52.4, 8.2, 9.2],
-  [30, 54.4, 7.6, 8.6],
-  [36, 56.6, 7.0, 7.8],
-  [41, 58.4, 6.4, 7.2],
-  [44, 59.4, 5.8, 6.4],
-]);
-
-// Broad bovine skull sloping down to a wide, gentle warm-pink dairy muzzle.
-const headProfile = axialProfile([
-  [36, 60.2, 5.2, 5.4],
-  [40, 60.8, 6.8, 7.0],
-  [44, 59.8, 7.6, 7.8],
-  [48, 57.8, 7.2, 7.4],
-  [52, 55.4, 6.4, 6.6],
-  [56, 53.0, 5.8, 5.8],
-  [60, 50.8, 5.2, 5.0],
-  [63, 49.0, 4.6, 4.2],
-  [66, 47.6, 3.8, 3.2],
-  [68, 46.8, 2.6, 2.2],
-]);
-
-// Upper dock of long dairy tail extending backward and curving downward from rump.
-const tailProfile = axialProfile([
-  [-41, 46.2, 2.0, 2.0],
-  [-39, 49.0, 2.3, 2.3],
-  [-36, 51.2, 2.6, 2.6],
-  [-32, 51.6, 2.8, 2.8],
-]);
-
-function shadePied(x, y, z, v) {
-  const fine = coatHash(x, y, z);
-  if (isBlackPatch(x, y, z)) {
-    return fine > 0.72 ? PALETTE.patchCharcoal : PALETTE.patchBlack;
-  }
-  if (v < -0.52) return PALETTE.coatShade;
-  return fine > 0.58 ? PALETTE.coatWhite : PALETTE.coatCream;
-}
-
-function shadeNeck(x, y, z, v, u) {
-  // Crimson-brown leather cowbell strap wrapped snugly around mid-neck
-  if (z >= 29 && z <= 33) {
-    if (z === 29 || z === 33) return PALETTE.strapDark;
-    if (v < -0.78 && Math.abs(u) < 0.25) return PALETTE.bellBrass;
-    return PALETTE.strapLeather;
-  }
-  return shadePied(x, y, z, v);
-}
-
-function shadeHead(x, y, z, v, u) {
-  // Broad warm pink dairy cow muzzle with darker nostrils
-  if (z >= 59) {
-    if (z >= 64 && Math.abs(u) > 0.24 && Math.abs(u) < 0.56 && v > -0.15 && v < 0.35) {
-      return PALETTE.nostrilDark;
-    }
-    if (v < -0.40) return PALETTE.snoutShade;
-    return coatHash(x, y, z) > 0.55 ? PALETTE.snoutLight : PALETTE.snoutPink;
-  }
-  // Classic Holstein white blaze down forehead bridge flanked by black eye patches
-  if (Math.abs(u) < 0.32 && v > 0.15) {
-    return PALETTE.coatWhite;
-  }
-  if (z >= 41 && z <= 52 && Math.abs(u) >= 0.32) {
-    return coatHash(x, y, z) > 0.7 ? PALETTE.patchCharcoal : PALETTE.patchBlack;
-  }
-  return shadePied(x, y, z, v);
-}
-
-function sculptBovineHoof(draw, cx, cz) {
-  // Sturdy pastern & coronet band
-  draw.rod(
-    [
-      [cx, 8.6, cz, 2.7],
-      [cx, 5.4, cz + 0.4, 2.8],
-      [cx, 3.0, cz + 0.8, 3.0],
-    ],
-    PALETTE.coatCream,
-  );
-  // Dark cloven bovine hoof toes flush at y = 0
-  for (const toeS of [-1, 1]) {
-    draw.rod(
-      [
-        [cx + toeS * 1.15, 3.2, cz + 0.4, 1.55],
-        [cx + toeS * 1.35, 1.5, cz + 2.2, 1.55],
-        [cx + toeS * 1.30, 1.0, cz + 3.4, 1.25],
-      ],
-      PALETTE.hoofDark,
-    );
-    // Ground-flush hoof sole at y = 0
-    for (let dx = -1; dx <= 1; dx++) {
-      for (let dz = -1; dz <= 3; dz++) {
-        draw.point(
-          Math.round(cx + toeS * 1.25) + dx,
-          0,
-          Math.round(cz) + dz,
-          dz === 3 ? PALETTE.hoofRim : PALETTE.hoofDark,
-        );
-      }
-    }
-  }
-}
-
-function _w7b_orig_buildVisual(ctx = {}) {
-  const mouth = oralSculpt(headProfile, {
-    hinge: [0, 56, 46],
-    lip: (z) => Math.round(56.0 - Math.max(0, z - 46) * 0.42),
-    tip: 66,
-    skin: shadeHead,
-    gum: PALETTE.gum,
-    palate: PALETTE.palate,
-    tongue: PALETTE.tongue,
-  });
-
-  const model = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
-    oral: mouth.meta,
-    limits: COW_JOINT_LIMITS,
-    motionProfile,
-    motionFit,
-    availableActions,
-  });
-  const part = sculptor(model);
-
-  // 1. Pelvis / Hindquarters + Full Warm-Pink Dairy Udder with 4 Teats
-  part('pelvis', 'root', [0, 49, -18], [-17, 29, -38], [17, 67, 2], (draw) => {
-    draw.loft(trunkProfile, -36, 0, shadePied);
-    // Angular dairy hip hook bones & haunch blend
-    for (const s of [-1, 1]) {
-      draw.rod(
-        [
-          [s * 8.0, 50.0, -22.0, 5.6],
-          [s * 10.5, 47.0, -22.0, 4.6],
-        ],
-        isBlackPatch(s * 9, 49, -22) ? PALETTE.patchBlack : PALETTE.coatWhite,
-      );
-      draw.rod(
-        [
-          [s * 9.5, 58.0, -23.0, 3.2],
-          [s * 10.5, 56.0, -29.0, 2.8],
-        ],
-        PALETTE.coatWhite,
-      );
-    }
-    // Full warm-pink dairy udder tucked under rear belly between hind legs
-    draw.rod(
-      [
-        [0, 36.2, -16.5, 5.4],
-        [0, 35.4, -12.5, 5.8],
-        [0, 36.6, -8.5, 4.8],
-      ],
-      PALETTE.udderPink,
-    );
-    // Four symmetrical teats
-    for (const sx of [-2.4, 2.4]) {
-      for (const sz of [-15.8, -10.8]) {
-        draw.rod(
-          [
-            [sx, 33.0, sz, 1.2],
-            [sx, 30.2, sz, 0.95],
-          ],
-          PALETTE.udderShade,
-        );
-      }
-    }
-  });
-
-  // 2. Torso / Broad Ribcage Barrel, Withers & Chest Brisket
-  const torsoPlug = loftSocketPlug(trunkProfile, -2, -1, 0.24, 2);
-  part('torso', 'pelvis', [0, 49, -2], [-17, 32, -14], [17, 68, 33], (draw) => {
-    draw.loft(trunkProfile, -2, 31, shadePied);
-    torsoPlug.draw(draw.loft, PALETTE.coatShade);
-
-    // Dairy cow withers ridge
-    draw.rod(
-      [
-        [0, 62.0, 12.0, 4.4],
-        [0, 63.4, 19.0, 4.6],
-        [0, 61.8, 25.0, 4.0],
-      ],
-      PALETTE.patchBlack,
-    );
-    // Deep bovine brisket
-    draw.rod(
-      [
-        [0, 39.0, 21.0, 5.0],
-        [0, 41.0, 27.5, 4.2],
-      ],
-      PALETTE.coatCream,
-    );
-    for (const s of [-1, 1]) {
-      draw.rod(
-        [
-          [s * 8.0, 49.0, 20.0, 5.6],
-          [s * 10.2, 46.5, 20.0, 4.6],
-        ],
-        PALETTE.coatWhite,
-      );
-    }
-  });
-
-  // 3. Long Swishing Tufted Bovine Tail (`tail_0` -> `tail_1` -> `tail_2`)
-  const tail0Plug = loftSocketPlug(trunkProfile, -35, 1, 0.36, 2);
-  part('tail_0', 'pelvis', [0, 51, -35], [-5, 41, -43], [5, 56, -30], (draw) => {
-    draw.loft(tailProfile, -41, -34, () => PALETTE.coatWhite);
-    tail0Plug.draw(draw.loft, PALETTE.coatWhite);
-    draw.rod(
-      [
-        [0, 47.0, -40.2, 1.9],
-        [0, 42.6, -40.8, 1.7],
-      ],
-      PALETTE.coatWhite,
-    );
-  });
-
-  part('tail_1', 'tail_0', [0, 42, -41], [-5, 19, -45], [5, 45, -37], (draw) => {
-    draw.rod(
-      [
-        [0, 43.2, -40.8, 1.8],
-        [0, 37.0, -41.0, 1.55],
-        [0, 30.8, -41.0, 1.45],
-      ],
-      PALETTE.coatCream,
-    );
-    draw.rod(
-      [
-        [0, 31.8, -41.0, 1.5],
-        [0, 27.4, -41.0, 2.2],
-        [0, 23.6, -41.0, 2.8],
-        [0, 20.6, -41.0, 1.9],
-      ],
-      PALETTE.patchBlack,
-    );
-  });
-
-  // 4. Lower Neck (`neck_0`) + Leather Strap & Gleaming Brass Cowbell
-  const neck0Plug = loftSocketPlug(neckProfile, 24, -1, 0.36, 2);
-  part('neck_0', 'torso', [0, 52, 24], [-11, 33, 18], [11, 66, 37], (draw) => {
-    draw.loft(neckProfile, 23, 35, shadeNeck);
-    neck0Plug.draw(draw.loft, PALETTE.coatWhite);
-    // Soft bovine dewlap fold under neck
-    draw.rod(
-      [
-        [0, 44.0, 24.5, 3.2],
-        [0, 45.8, 30.5, 2.8],
-      ],
-      PALETTE.coatCream,
-    );
-    // Gleaming brass cowbell hanging beneath the leather neck strap
-    draw.rod(
-      [
-        [0, 43.8, 31.5, 1.4],
-        [0, 41.2, 31.8, 2.4],
-        [0, 38.0, 32.0, 3.2],
-        [0, 36.2, 32.0, 3.6],
-      ],
-      PALETTE.bellBrass,
-    );
-    // Bell clapper
-    draw.rod(
-      [
-        [0, 36.4, 32.0, 1.5],
-        [0, 34.8, 32.0, 1.2],
-      ],
-      PALETTE.bellShade,
-    );
-  });
-
-  // 5. Upper Neck (`neck_1`)
-  const neck1Plug = loftSocketPlug(neckProfile, 35, -1, 0.36, 2);
-  part('neck_1', 'neck_0', [0, 56, 35], [-10, 46, 29], [10, 68, 46], (draw) => {
-    draw.loft(neckProfile, 34, 44, shadePied);
-    neck1Plug.draw(draw.loft, PALETTE.patchBlack);
-  });
-
-  // 6. Head: cheek housing before loft (OralSculpt zero-leak rule), short curved ivory horns, eyes
-  const headPlug = loftSocketPlug(headProfile, 42, -1, 0.44, 2);
-  sculptMatBone(model, 'head', 'neck_1', [0, 58, 42], [-14, 44, 35], [14, 74, 70], (draw) => {
-    // Cheek/jowl housing rod BEFORE headPlug & draw.loft(..., mouth.upper)
-    draw.rod([[-6.6, 56.5, 44.0, 4.4], [6.6, 56.5, 44.0, 4.4]], PALETTE.patchBlack);
-    headPlug.draw(draw.loft, PALETTE.patchBlack);
-    draw.loft(headProfile, 38, 68, (x, y, z, v, u, depth) => {
-      const c = mouth.upper(x, y, z, v, u, depth);
-      if (c === null) return null;
-      if ((Math.abs(u) >= 0.62 || z >= 63) && (c === PALETTE.gum || c === PALETTE.palate || c === PALETTE.tongue)) {
-        return shadeHead(x, y, z, v, u);
-      }
-      return c;
-    });
-
-    // Short curved ivory dairy cow horns
-    for (const s of [-1, 1]) {
-      draw.rod(
-        [
-          [s * 4.4, 65.2, 41.5, 2.1],
-          [s * 7.8, 67.2, 42.0, 1.85],
-          [s * 10.2, 69.8, 44.0, 1.5],
-        ],
-        PALETTE.hornIvory,
-      );
-      draw.rod(
-        [
-          [s * 10.0, 69.6, 43.8, 1.4],
-          [s * 10.4, 72.0, 46.2, 0.95],
-        ],
-        PALETTE.hornTip,
-      );
-
-      // Option B recessed bovine eye socket with dark backing, cornea, eyelid shutter & brow overhang
-      for (let y = 59; y <= 60; y++) {
-        for (let z = 48; z <= 50; z++) {
-          draw.clear(s * 7, y, z);
-          draw.clear(s * 8, y, z);
-          draw.point(s * 4, y, z, 0x141218);
-          const isPupil = y === 59 && (z === 48 || z === 49);
-          const isSclera = y === 60 && z === 48;
-          const col = isSclera ? PALETTE.sclera : isPupil ? 0x100c0a : PALETTE.eyeDark;
-          draw.point(s * 5, y, z, col, 'eye_cornea');
-          draw.point(s * 6, y, z, col, 'eye_cornea');
-        }
-      }
-      for (let z = 48; z <= 50; z++) {
-        for (const ox of [6, 7]) {
-          draw.point(s * ox, 61, z, PALETTE.eyeRim, 'eyelid_skin');
-          draw.point(s * ox, 58, z, PALETTE.eyeRim, 'eyelid_skin');
-        }
-      }
-      for (let z = 47; z <= 51; z++) {
-        draw.point(s * 7, 62, z, PALETTE.patchBlack);
-        draw.point(s * 8, 62, z, PALETTE.patchBlack);
-      }
-    }
-  });
-
-  // 7. Articulated Lower Jaw (`jaw`, OralSculpt)
-  part('jaw', 'head', [0, 56, 46], [-9, 43, 42], [9, 60, 67], (draw) => {
-    draw.loft(headProfile, 45, 67, (x, y, z, v, u, depth) => {
-      const c = mouth.lower(x, y, z, v, u, depth);
-      if (c === null) return null;
-      if ((Math.abs(u) >= 0.62 || z >= 63) && (c === PALETTE.gum || c === PALETTE.palate || c === PALETTE.tongue)) {
-        return shadeHead(x, y, z, v, u);
-      }
-      return c;
-    });
-  });
-
-  // 8 & 9. Wide Bovine Ears (`ear_L`, `ear_R`, brass ranch ear tag on right ear)
-  for (const [earName, s] of [['ear_L', -1], ['ear_R', 1]]) {
-    const xLo = s < 0 ? -16 : 4;
-    const xHi = s < 0 ? -4 : 16;
-    part(earName, 'head', [s * 6, 62, 41], [xLo, 56, 37], [xHi, 67, 45], (draw) => {
-      draw.rod(
-        [
-          [s * 5.6, 61.8, 41.0, 2.2],
-          [s * 9.5, 62.4, 40.4, 2.1],
-          [s * 13.4, 62.0, 40.0, 1.5],
-        ],
-        PALETTE.patchBlack,
-      );
-      draw.rod(
-        [
-          [s * 8.2, 61.8, 41.6, 1.1],
-          [s * 11.8, 61.6, 41.2, 0.9],
-        ],
-        PALETTE.earInner,
-      );
-      // Small brass ranch ear tag on right ear
-      if (s === 1) {
-        draw.rod(
-          [
-            [10.2, 60.2, 41.2, 1.0],
-            [10.8, 58.2, 41.5, 1.1],
-          ],
-          PALETTE.bellBrass,
-        );
-      }
-    });
-  }
-
-  // 10-15. Forelegs: Sturdy Upper Shoulder -> Cannon (y >= 6) -> Dark Cloven Hoof (y = 0)
-  for (const [sideTag, s] of [['FL', -1], ['FR', 1]]) {
-    const cx = s * 10;
-    const cz = 20;
-    const upperName = `leg_${sideTag}_upper`;
-    const lowerName = `leg_${sideTag}_lower`;
-    const hoofName = `hoof_${sideTag}`;
-
-    part(upperName, 'torso', [cx, 42, cz], [cx - 6, 21, cz - 6], [cx + 6, 49, cz + 6], (draw) => {
-      draw.rod(
-        [
-          [cx - s * 1.4, 46.5, cz, 5.2],
-          [cx, 40.0, cz + 0.4, 4.5],
-          [cx, 31.0, cz, 3.4],
-          [cx, 23.6, cz, 2.9],
-        ],
-        PALETTE.coatWhite,
-      );
-    });
-
-    part(lowerName, upperName, [cx, 24, cz], [cx - 4, 6, cz - 4], [cx + 4, 27, cz + 4], (draw) => {
-      draw.rod(
-        [
-          [cx, 25.8, cz, 2.9],
-          [cx, 19.0, cz, 2.5],
-          [cx, 12.5, cz - 0.2, 2.3],
-          [cx, 7.8, cz, 2.5],
-        ],
-        s < 0 ? PALETTE.patchBlack : PALETTE.coatWhite,
-      );
-    });
-
-    part(hoofName, lowerName, [cx, 6, cz], [cx - 4, 0, cz - 4], [cx + 4, 10, cz + 6], (draw) => {
-      sculptBovineHoof(draw, cx, cz);
-    });
-  }
-
-  // 16-21. Hindlegs: Muscular Haunch -> Angled Hock & Cannon (y >= 6) -> Dark Cloven Hoof (y = 0)
-  for (const [sideTag, s] of [['BL', -1], ['BR', 1]]) {
-    const cx = s * 10;
-    const hipZ = -22;
-    const hockZ = -26;
-    const hoofZ = -23;
-    const upperName = `leg_${sideTag}_upper`;
-    const lowerName = `leg_${sideTag}_lower`;
-    const hoofName = `hoof_${sideTag}`;
-
-    part(upperName, 'pelvis', [cx, 42, hipZ], [cx - 6, 21, hockZ - 5], [cx + 6, 49, hipZ + 6], (draw) => {
-      draw.rod(
-        [
-          [cx - s * 1.4, 46.5, hipZ, 5.4],
-          [cx, 40.0, hipZ - 0.6, 4.7],
-          [cx, 31.0, hipZ - 2.2, 3.6],
-          [cx, 23.6, hockZ, 3.0],
-        ],
-        s > 0 ? PALETTE.patchBlack : PALETTE.coatWhite,
-      );
-    });
-
-    part(lowerName, upperName, [cx, 24, hockZ], [cx - 4, 6, hockZ - 4], [cx + 4, 27, hoofZ + 4], (draw) => {
-      draw.rod(
-        [
-          [cx, 25.8, hockZ, 3.0],
-          [cx, 19.0, hockZ + 1.0, 2.5],
-          [cx, 12.5, hoofZ + 0.4, 2.3],
-          [cx, 7.8, hoofZ, 2.5],
-        ],
-        PALETTE.coatWhite,
-      );
-    });
-
-    part(hoofName, lowerName, [cx, 6, hoofZ], [cx - 4, 0, hoofZ - 4], [cx + 4, 10, hoofZ + 6], (draw) => {
-      sculptBovineHoof(draw, cx, hoofZ);
-    });
-  }
-
-  const handle = model.complete();
-  if (ctx.scope?.onDispose) {
-    const dispose = handle.dispose.bind(handle);
-    const cancel = ctx.scope.onDispose(dispose);
-    handle.dispose = () => {
-      cancel?.();
-      dispose();
-    };
-  }
-  return handle;
-}
-
-function _w7b_orig_createInstance(ctx = {}) {
-  return buildVisual(ctx);
-}
-
-function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
-  const dims = lo.map((n, i) => hi[i] - n + 1);
-  model.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
-    const [a, b, c] = lo;
-    const point = (x, y, z, color, matKey) => (
-      matKey === undefined ? g.set(x - a, y - b, z - c, color) : g.set(x - a, y - b, z - c, color, matKey)
-    );
-    const rod = (nodes, color) => g.sculptTaperedSpine(
-      nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-      { color, stepsPerSeg: 44 },
-    );
-    function loft(profile, start, end, shade) {
-      for (let z = start; z <= end; z++) {
-        const [cy, rx, ry] = profile(z);
-        for (let x = -Math.floor(rx); x <= rx; x++) {
-          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
-          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
-            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
-            if (color != null) point(x, y, z, color);
-          }
-        }
-      }
-    }
-    const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
-    draw({ point, rod, loft, clear, grid: g });
-  });
-}
-
-function _w7b_orig_build(ctx = {}) {
-  return buildVisual(ctx);
-}
-
-const DEFAULT_BOUNDS = Object.freeze({
-  min: Object.freeze({ x: -0.34, y: 0, z: -0.84 }),
-  max: Object.freeze({ x: 0.34, y: 1.42, z: 1.32 }),
-});
-
-const DEFAULT_COLLIDER = Object.freeze({
-  type: 'capsule',
-  radius: 0.44,
-  height: 1.42,
-  center: Object.freeze({ x: 0, y: 0.71, z: 0.14 }),
-});
-
-export function createArchetypeMeta() {
-  return new NaturalFaunaSizeTierArchetypeBase({
-    id: ASSET_ID,
-    name: '黑白花奶牛',
-    nameEn: 'Pied Dairy Cow',
-    lore: '喜食甜苜蓿干草与温盐水，清晨挤奶一次可得满桶鲜乳，雨夜需归入干燥木棚避寒。',
-    icon: `icon_${ASSET_ID}`,
-    tags: ['fauna', 'ranch', 'livestock', 'dairy', 'cattle', 'slow_life'],
-    rigCategory: 'quadruped',
-    sizeTier: 'large_beast',
-    bodySizeM: 2.15,
-    voxelSize: VOXEL_SIZE,
-    habitatMedium: 'terrestrial',
-    dietType: 'herbivore',
-    enforcePlainNaming: true,
-  });
-}
-
-export const ASSET_ENTRY = _w7bWrapAssetEntry({
-  contractVersion: CONTRACT_VERSION,
-  packId: PACK_ID,
+export const ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
   itemId: ASSET_ID,
-  i18nKey: `pack.fauna.ranch_livestock_pets_and_coops.${ASSET_ID}.name`,
-  i18nLoreKey: `pack.fauna.ranch_livestock_pets_and_coops.${ASSET_ID}.lore`,
-  name: '黑白花奶牛',
-  nameEn: 'Pied Dairy Cow',
-  lore: '喜食甜苜蓿干草与温盐水，清晨挤奶一次可得满桶鲜乳，雨夜需归入干燥木棚避寒。',
+  packId: PACK_ID,
+  name: '荷斯坦奶牛',
+  nameEn: 'Holstein Dairy Cow',
   category: 'fauna',
-  domain: 'fauna',
-  baseClass: 'NaturalFaunaSizeTierArchetypeBase',
-  craftTier: MASTER,
-  tags: Object.freeze([
-    'fauna',
-    'ranch',
-    'livestock',
-    'dairy',
-    'cattle',
-    'slow_life',
-  ]),
-  units: CANONICAL_UNITS.length,
-  upAxis: CANONICAL_COORDINATES.up,
-  forwardAxis: CANONICAL_COORDINATES.characterForward,
-  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
-  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
-  bounds: DEFAULT_BOUNDS,
-  colliders: Object.freeze([DEFAULT_COLLIDER]),
-  motionProfile,
-  motionFit,
-  availableActions,
-  eyeProfile,
-  eyeSockets,
-  intelligenceTier,
-  emergentActions,
-  creatureMeta: Object.freeze({
-    eyeProfile,
-    intelligenceTier,
-    emergentActions,
-    rigCategory: 'quadruped',
-    sizeTier: 'large_beast',
-    bodySizeM: 2.15,
-    withersHeightM: 1.24,
-    crownHeightM: 1.40,
-    voxelSizeMeters: VOXEL_SIZE,
-    habitatMedium: 'terrestrial',
-    dietType: 'herbivore',
-    plainNamingVerified: true,
-    animateStates: availableActions,
-  }),
+  rigCategory: 'quadruped',
+  contractVersion: CONTRACT_VERSION,
+  voxelSizeMeters: VOXEL_SIZE,
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  expressionSpec: EXPRESSION_SPEC,
+  eyeSockets: EYE_SOCKETS,
+  motionProfile: MOTION_PROFILE,
+  availableActions: AVAILABLE_ACTIONS,
   createInstance,
-  createArchetypeMeta,
-  buildVisual,
   build,
+  buildVisual,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
-
 export default ASSET_ENTRY;
-
-export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
-export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
-export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }

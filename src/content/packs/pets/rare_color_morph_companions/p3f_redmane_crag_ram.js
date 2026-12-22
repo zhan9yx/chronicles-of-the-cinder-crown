@@ -1,932 +1,437 @@
 /**
  * @file src/content/packs/pets/rare_color_morph_companions/p3f_redmane_crag_ram.js
- * Session 5 Phase 3 - Wave P3F24 - Seat neon02
+ * Wave-9B W9B-02 | Seat session2 | Quadruped Anatomy V2
  *
  * Asset: `c9_pet_redmane_crag_ram`
  * Pack: `pack_c9_rare_color_morph_companions`
- * Name: 赤鬃攀岩羊 / Redmane Crag Ram
+ * Name: 赤鬃岩羊 / Redmane Crag Ram
  *
- * Creature V3.2 Craft Highlights:
- * - Continuously lofted agile mountain bighorn ram mount (`axialProfile`, `sculptor`,
- *   `loftSocketPlug`) with crag-flecked ash-brown short coat, pale stone belly, thick flame-crimson
- *   neck mane and cascading shoulder mantle, stubby tufted alpine tail (`tail_0 -> tail_1`), and
- *   alert crag ears (`ear_L/R`).
- * - Massive twin curling bighorn spiral horns sculpted with alternating weathered ochre and dark
- *   annual growth-ring ridges, golden-amber mountain eyes, and crimson chin beard.
- * - Riveted brown leather alpine riding saddle over an indigo-and-crimson quilted pad, twin
- *   trail saddlebags, coiled climbing rope, and forged brass rivets/buckles/stirrups
- *   (`metallic_forged`).
- * - Full herbivore oral cavity, tongue & incisors/molars via `oralSculpt` (`oral: mouth.meta`).
- * - Four muscular 3-segment mountain legs ending in split dark basalt rock hooves
- *   (`leg_{FL,FR,BL,BR}_{upper,lower,paw}`) grounded strictly flush at `y = 0` on both LOD0 and
- *   LOD1, wired to `JointConstraints` (`jointLimits`) and `motionFit` (`preset: 'ungulate'`),
- *   with generous neck/head pitch so `graze` lowers the muzzle to crop alpine lichen.
+ * Rare volcanic-ridge ram companion at 0.012m/v (withers ~0.97m, bellyRatio ~0.44,
+ * cannon >= 8v): copper-crimson shaggy shoulder ruff, warm basalt-slate body wool,
+ * sweeping dark-ivory curled horns, golden Option B lateral eyes, cloven hooves at y=0.
  */
 
-import {
-  createDefaultHumanoidExpressionSpec,
-  validateExpressionSpec,
-} from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import {
-  axialProfile,
-  sculptor,
-  loftSocketPlug,
+  ANATOMY_STATIONS,
+  anatomicalProfile,
+  coatFlowRelief,
+  createAnatomicalSculptor,
+  sculptOptionBLateralEyes,
+  woolLockField,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
-import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
-import {
-  CANONICAL_COORDINATES,
-  CANONICAL_UNITS,
-  CONTRACT_VERSION,
-} from '../../../../contracts/validators.js';
+import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
+import { createDefaultHumanoidExpressionSpec } from '../../shared/FacialExpressionContract.js';
 
-// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
+export const ASSET_ID = 'c9_pet_redmane_crag_ram';
+export const ITEM_ID = ASSET_ID;
+export const PACK_ID = 'pack_c9_rare_color_morph_companions';
+export const VOXEL_SIZE = 0.012;
+
+function hashCrag(x, y, z) {
+  let h = (Math.imul(x, 19349663) ^ Math.imul(y, 83492791) ^ Math.imul(z, 2654435761)) | 0;
+  h = Math.imul(h ^ (h >>> 15), 2246822519);
+  return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
+}
+
+const CRAG = Object.freeze({
+  maneFlame: 0xb84624,
+  maneRust: 0x92331b,
+  maneDeep: 0x672315,
+  woolLight: 0x8e8680,
+  woolMid: 0x6c6560,
+  woolDark: 0x4b4644,
+  bellyAsh: 0x3b3634,
+  legCharcoal: 0x2c292b,
+  legSlate: 0x423e42,
+  hornIvory: 0xbda886,
+  hornBand: 0x76644c,
+  hornTip: 0x2d2620,
+  irisDark: 0xa66e1e,
+  irisBright: 0xeab83e,
+  pupil: 0x101114,
+  sclera: 0xd8d0c4,
+  catchlight: 0xf7fbff,
+  eyelid: 0x2b2525,
+  hoofDark: 0x1e1b1d,
+  hoofRim: 0x403b3a,
+});
+
+function shadeCragCoat(x, y, z, v = 0, _u = 0, info = null) {
+  const n = hashCrag(x >> 1, y >> 1, z >> 1);
+  const tuft = info?.tuftVal ?? 0;
+  if (z >= 10 && y >= 48) {
+    const mc = tuft > 0.25 ? CRAG.maneFlame : (n > 0.42 ? CRAG.maneRust : CRAG.maneDeep);
+    return { color: mc, mat: 'wool' };
+  }
+  if (v < -0.5) return { color: CRAG.bellyAsh, mat: 'wool' };
+  if (tuft > 0.34) return { color: CRAG.woolLight, mat: 'wool' };
+  if (tuft < -0.34) return { color: CRAG.woolDark, mat: 'wool' };
+  return { color: n > 0.48 ? CRAG.woolMid : CRAG.woolDark, mat: 'wool' };
+}
+
+function shadeCragSkin(x, y, z) {
+  return { color: hashCrag(x, y, z) > 0.5 ? CRAG.legSlate : CRAG.legCharcoal, mat: 'fur' };
+}
+
+export const EYE_PROFILE = Object.freeze({
+  pupilShape: 'HorizontalRect',
+  nocturnalDilate: 0.35,
+  nightGlow: 0.16,
+  moodTint: 'golden_amber',
+  nearLodMode: 'option_2',
+  farLodMode: 'option_1',
+  corneaMaterialId: 30,
+  eyelidMaterialId: 31,
+});
+
+const CRAG_HEAD_PIVOT = [0, 68, 46];
+const C_EYE_X = 10;
+const C_EYE_Y = 72;
+const C_EYE_Z = 56;
+
+function cragSock(side, s) {
+  const m = (v, p) => Math.round((v - p) * VOXEL_SIZE * 10000) / 10000;
+  const cx = s * (C_EYE_X - 1);
+  const ox = s * C_EYE_X;
+  return Object.freeze({
+    side,
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([m(Math.min(cx, ox), CRAG_HEAD_PIVOT[0]), m(C_EYE_Y - 1, CRAG_HEAD_PIVOT[1]), m(C_EYE_Z - 2, CRAG_HEAD_PIVOT[2])]),
+      max: Object.freeze([m(Math.max(cx, ox) + 1, CRAG_HEAD_PIVOT[0]), m(C_EYE_Y + 2, CRAG_HEAD_PIVOT[1]), m(C_EYE_Z + 3, CRAG_HEAD_PIVOT[2])]),
+    }),
+    center: Object.freeze([m(cx + 0.5, CRAG_HEAD_PIVOT[0]), m(C_EYE_Y + 0.5, CRAG_HEAD_PIVOT[1]), m(C_EYE_Z + 0.5, CRAG_HEAD_PIVOT[2])]),
+    facing: Object.freeze([s, 0, 0]),
+    voxelSize: VOXEL_SIZE,
+    pupilShape: 'HorizontalRect',
+    irisHex: '#eab83e',
+    eyelidHex: '#2b2525',
+    nocturnal: false,
+    lod0Style: 'option2_flush_rpg',
+    lod1Style: 'option1_micro_iris',
+  });
+}
+
+export const EYE_SOCKETS = Object.freeze([cragSock('L', -1), cragSock('R', 1)]);
+export const eyeSockets = EYE_SOCKETS;
+
+export const AVAILABLE_ACTIONS = Object.freeze([
+  'idle', 'walk', 'run', 'attack', 'attack_charge', 'graze', 'hit_flinch', 'stagger', 'sleep', 'death',
+]);
+
+export const MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  idle: 'forage',
+  strideHz: 1.7,
+  sway: 0.038,
+  lateral: 0.026,
+  counter: 0.04,
+  tailLag: 0.35,
+  breathHz: 0.44,
+  breath: 0.012,
+  anatomicalPreset: 'ungulate',
+  bendSign: 1,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+});
+
+const AXES = Object.freeze({ up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) });
+export const MOTION_FIT = Object.freeze({
+  version: 1,
+  preset: 'ungulate',
+  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
+  contacts: Object.freeze([
+    Object.freeze({ id: 'FL', chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']), at: Object.freeze([0, -0.096, 0.02]), ...AXES }),
+    Object.freeze({ id: 'FR', chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']), at: Object.freeze([0, -0.096, 0.02]), ...AXES }),
+    Object.freeze({ id: 'BL', chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']), at: Object.freeze([0, -0.096, 0.02]), ...AXES }),
+    Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']), at: Object.freeze([0, -0.096, 0.02]), ...AXES }),
+  ]),
+  anchors: Object.freeze([
+    Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, -0.03, 0.28]), ...AXES }),
+  ]),
+});
+
+const CRAG_TORSO = anatomicalProfile([
+  { z: -44, cy: 58.0, rx: 11.2, ryTop: 9.8, ryBot: 10.2, station: ANATOMY_STATIONS.muscular_croup, croupGroove: 0.24 },
+  { z: -28, cy: 59.0, rx: 19.2, ryTop: 15.8, ryBot: 16.5, station: ANATOMY_STATIONS.muscular_croup, flankFlat: 0.42 },
+  { z: -6, cy: 59.5, rx: 21.4, ryTop: 17.5, ryBot: 19.2, station: ANATOMY_STATIONS.deep_ribcage, flankFlat: 0.48 },
+  { z: 16, cy: 60.5, rx: 23.2, ryTop: 20.5, ryBot: 21.0, station: ANATOMY_STATIONS.withers_crest, dorsalKeel: 0.22, ventralKeel: 0.26 },
+  { z: 32, cy: 61.5, rx: 17.5, ryTop: 16.5, ryBot: 17.2, station: ANATOMY_STATIONS.chest_keel },
+]);
+
+const CRAG_HEAD = anatomicalProfile([
+  { z: 44, cy: 68.5, rx: 11.2, ryTop: 10.0, ryBot: 9.2, station: ANATOMY_STATIONS.head_cranium },
+  { z: 55, cy: 69.0, rx: 10.4, ryTop: 9.2, ryBot: 7.8, station: ANATOMY_STATIONS.head_cranium, flankFlat: 0.4 },
+  { z: 64, cy: 66.0, rx: 7.8, ryTop: 6.6, ryBot: 6.0, station: ANATOMY_STATIONS.head_muzzle },
+  { z: 72, cy: 63.8, rx: 5.4, ryTop: 4.8, ryBot: 4.4, station: ANATOMY_STATIONS.head_muzzle },
+]);
+
+const cragWool = (x, y, z) => woolLockField(x, y, z, { amp: 1.9, lockSize: 4.8, droop: 0.7, seed: 83 });
+const cragCoat = (x, y, z) => coatFlowRelief(x, y, z, 0.8, 0.16, 83);
+
+export const JOINT_LIMITS = Object.freeze({
+  neck_0: jointLimits('neck_0', false, { rx: [-0.4, 0.68], ry: [-0.5, 0.5], rz: [-0.2, 0.2] }),
+  head: jointLimits('head', false, { rx: [-0.35, 0.58], ry: [-0.48, 0.48], rz: [-0.2, 0.2] }),
+});
+
+export function buildVisual(ctx = {}) {
+  const jawPivot = [0, 62, 51];
+  const mouth = oralSculpt(
+    (z) => {
+      const s = CRAG_HEAD(Math.max(44, Math.min(72, z)));
+      return [s.cy, s.rx, (s.ryTop + s.ryBot) * 0.5];
+    },
+    { hinge: jawPivot, lip: () => 62.5, tip: 70, baleen: false, skin: () => CRAG.legCharcoal, gum: CRAG.legCharcoal, palate: 0x622a36, tongue: 0xa45460 }
+  );
+
+  const rigH = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
+    lodStep: 2,
+    oral: mouth.meta,
+    limits: JOINT_LIMITS,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
+    motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
+  });
+
+  const part = createAnatomicalSculptor(rigH);
+  let sockets = EYE_SOCKETS;
+
+  part('pelvis', 'root', [0, 58, -24], [-26, 32, -48], [26, 82, -4], ({ loft }) => {
+    loft(CRAG_TORSO, -44, -8, shadeCragCoat, { relief: cragWool, maxReliefPad: 2.8 });
+  });
+
+  part('torso', 'pelvis', [0, 59, -8], [-28, 32, -20], [28, 86, 36], ({ loft, plug }) => {
+    plug(CRAG_TORSO, -8, -1, 0.34, CRAG.bellyAsh, 2);
+    loft(CRAG_TORSO, -8, 32, shadeCragCoat, { relief: cragWool, maxReliefPad: 3.0 });
+  });
+
+  part('neck_0', 'torso', [0, 61, 28], [-20, 42, 20], [20, 86, 50], ({ sweep }) => {
+    sweep(
+      [
+        { x: 0, y: 61, z: 26, rx: 15.6, ry: 15.0 },
+        { x: 0, y: 64, z: 33, rx: 14.0, ry: 13.6 },
+        { x: 0, y: 67, z: 41, rx: 12.0, ry: 11.8 },
+        { x: 0, y: 69, z: 46, rx: 10.2, ry: 10.0 },
+      ],
+      (x, y, z) => ({ color: hashCrag(x, y, z) > 0.45 ? CRAG.maneFlame : CRAG.maneRust, mat: 'wool' }),
+      { startCollar: { length: 5, bendRad: 0.36 }, endCollar: { length: 4, bendRad: 0.34 }, relief: cragWool, maxReliefPad: 2.5 }
+    );
+  });
+
+  part('tail_0', 'pelvis', [0, 57, -42], [-8, 42, -56], [8, 65, -34], ({ sweep }) => {
+    sweep(
+      [
+        { x: 0, y: 57, z: -40, rx: 4.8, ry: 4.5 },
+        { x: 0, y: 52, z: -47, rx: 5.0, ry: 4.6 },
+        { x: 0, y: 47, z: -50, rx: 3.8, ry: 4.0 },
+      ],
+      shadeCragCoat,
+      { capEnd: true, startCollar: { length: 4, bendRad: 0.38 }, relief: cragCoat }
+    );
+  });
+
+  part('head', 'neck_0', CRAG_HEAD_PIVOT, [-14, 54, 40], [14, 84, 75], ({ point, clear, loft, sweep }) => {
+    loft(CRAG_HEAD, 44, 72, shadeCragSkin, { maxReliefPad: 1.5 });
+    // Flame-red mane crest running over poll
+    sweep(
+      [
+        { x: 0, y: 76, z: 45, rx: 6.2, ry: 3.6 },
+        { x: 0, y: 77, z: 50, rx: 5.2, ry: 3.0 },
+        { x: 0, y: 75, z: 54, rx: 3.6, ry: 2.2 },
+      ],
+      () => ({ color: CRAG.maneFlame, mat: 'wool' }),
+      { capStart: true, capEnd: true, relief: cragCoat }
+    );
+    sockets = sculptOptionBLateralEyes({
+      point,
+      clear,
+      headPivot: CRAG_HEAD_PIVOT,
+      voxelSize: VOXEL_SIZE,
+      eyeXAbs: C_EYE_X,
+      eyeY: C_EYE_Y,
+      eyeZ: C_EYE_Z,
+      bone: 'head',
+      halfLenZ: 2,
+      halfH: 1,
+      pupilShape: 'HorizontalRect',
+      irisHex: CRAG.irisDark,
+      irisBrightHex: CRAG.irisBright,
+      pupilHex: CRAG.pupil,
+      scleraHex: CRAG.sclera,
+      catchlightHex: CRAG.catchlight,
+      eyelidHex: CRAG.eyelid,
+      browHex: CRAG.maneDeep,
+      nocturnal: false,
+    });
+  });
+
+  part('jaw', 'head', jawPivot, [-10, 56, 47], [10, 66, 71], ({ sweep }) => {
+    sweep(
+      [
+        { x: 0, y: 62, z: 50, rx: 6.0, ry: 3.2 },
+        { x: 0, y: 61.2, z: 58, rx: 4.8, ry: 2.5 },
+        { x: 0, y: 60.6, z: 66, rx: 3.6, ry: 1.9 },
+        { x: 0, y: 60.8, z: 69.5, rx: 2.6, ry: 1.4 },
+      ],
+      shadeCragSkin,
+      { capStart: true, capEnd: true }
+    );
+  });
+
+  // Sweeping crag horns flaring upward and curling back-outward
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    part(`horn_${side}`, 'head', [s * 7, 76, 51], [s < 0 ? -36 : 4, 58, 22], [s < 0 ? -4 : 36, 94, 58], ({ sweep }) => {
+      sweep(
+        [
+          { x: s * 6, y: 76, z: 50, rx: 4.2, ry: 4.0 },
+          { x: s * 13, y: 84, z: 43, rx: 3.8, ry: 3.6 },
+          { x: s * 22, y: 86, z: 33, rx: 3.2, ry: 3.0 },
+          { x: s * 28, y: 78, z: 27, rx: 2.4, ry: 2.3 },
+          { x: s * 30, y: 68, z: 30, rx: 1.6, ry: 1.6 },
+        ],
+        (x, y, z) => {
+          if (z <= 32 && y < 74) return { color: CRAG.hornTip, mat: 'horn' };
+          return { color: ((Math.abs(x) + y + z) & 2) === 0 ? CRAG.hornIvory : CRAG.hornBand, mat: 'horn' };
+        },
+        { capStart: true, capEnd: true }
+      );
+    });
+  }
+
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const ex = s * 9;
+    part(`ear_${side}`, 'head', [ex, 72, 48], [Math.min(ex, ex + s * 11) - 3, 62, 42], [Math.max(ex, ex + s * 11) + 3, 76, 54], ({ sweep }) => {
+      sweep(
+        [
+          { x: ex, y: 72, z: 48, rx: 2.2, ry: 2.4 },
+          { x: ex + s * 5, y: 70, z: 48, rx: 2.0, ry: 2.0 },
+          { x: ex + s * 8.5, y: 68, z: 49, rx: 1.4, ry: 1.3 },
+        ],
+        shadeCragSkin,
+        { capStart: true, capEnd: true }
+      );
+    });
+  }
+
+  const limbs = [
+    { id: 'FL', s: -1, parent: 'torso', topZ: 22, midZ: 17, kneeZ: 18, footZ: 19, front: true },
+    { id: 'FR', s: 1, parent: 'torso', topZ: 22, midZ: 17, kneeZ: 18, footZ: 19, front: true },
+    { id: 'BL', s: -1, parent: 'pelvis', topZ: -26, midZ: -33, kneeZ: -31, footZ: -25, front: false },
+    { id: 'BR', s: 1, parent: 'pelvis', topZ: -26, midZ: -33, kneeZ: -31, footZ: -25, front: false },
+  ];
+
+  for (const { id, s, parent, topZ, midZ, kneeZ, footZ, front } of limbs) {
+    const x = s * 12;
+    part(`leg_${id}_upper`, parent, [x, 49, topZ], [x - 10, 26, Math.min(topZ, midZ) - 10], [x + 10, 58, Math.max(topZ, midZ) + 10], ({ limb }) => {
+      limb(
+        front
+          ? [
+            { x, y: 52, z: topZ, rxLat: 6.8, rxMed: 6.2, rFront: 7.0, rBack: 7.2 },
+            { x, y: 40, z: midZ + 1, rxLat: 5.5, rxMed: 5.0, rFront: 5.5, rBack: 5.8 },
+            { x, y: 30, z: kneeZ, rxLat: 4.5, rxMed: 4.2, rFront: 4.5, rBack: 4.5 },
+          ]
+          : [
+            { x, y: 51, z: topZ, rxLat: 7.4, rxMed: 6.5, rFront: 7.8, rBack: 7.6 },
+            { x, y: 40, z: midZ + 2, rxLat: 5.6, rxMed: 5.0, rFront: 5.8, rBack: 6.2 },
+            { x, y: 30, z: kneeZ, rxLat: 4.6, rxMed: 4.2, rFront: 4.6, rBack: 4.9 },
+          ],
+        (lx, ly, lz) => (ly >= 38 ? shadeCragCoat(lx, ly, lz, -0.25) : shadeCragSkin(lx, ly, lz)),
+        { sideSign: s, capStart: true, capEnd: true }
+      );
+    });
+
+    part(`leg_${id}_lower`, `leg_${id}_upper`, [x, 30, kneeZ], [x - 8, 6, Math.min(kneeZ, footZ) - 8], [x + 8, 34, Math.max(kneeZ, footZ) + 8], ({ limb }) => {
+      limb(
+        [
+          { x, y: 31, z: kneeZ, rxLat: 4.5, rxMed: 4.2, rFront: 4.5, rBack: 4.7 },
+          { x, y: 20, z: (kneeZ + footZ) * 0.5, rxLat: 4.1, rxMed: 3.9, rFront: 4.1, rBack: 4.4 },
+          { x, y: 10, z: footZ, rxLat: 4.2, rxMed: 4.0, rFront: 4.3, rBack: 4.5 },
+        ],
+        shadeCragSkin,
+        { sideSign: s, capStart: true, capEnd: true }
+      );
+    });
+
+    part(`hoof_${id}`, `leg_${id}_lower`, [x, 10, footZ], [x - 8, 0, footZ - 8], [x + 8, 13, footZ + 8], ({ hoof }) => {
+      hoof({
+        cx: x,
+        cz: footZ,
+        fetlockY: 11,
+        pasternR: 3.9,
+        hoofRadiusX: 4.6,
+        hoofLenBack: 4.5,
+        hoofLenFront: 5.2,
+        hoofHeight: 5,
+        pasternFwd: 0.7,
+        cloven: true,
+        dewclaws: true,
+        horseshoe: false,
+        fetlockTuft: false,
+        sideSign: s,
+        colors: {
+          pastern: { color: CRAG.legCharcoal, mat: 'fur' },
+          coronet: { color: CRAG.hoofRim, mat: 'hoof' },
+          hoofWall: { color: CRAG.hoofDark, mat: 'hoof' },
+          hoofEdge: { color: CRAG.hoofRim, mat: 'hoof' },
+        },
+      });
+    });
+  }
+
+  const h = rigH.finish ? rigH.finish() : rigH.complete();
+  h.eyeSockets = sockets;
+  h.expressionSpec = EXPRESSION_SPEC;
+  return h;
+}
+
+export function build(idOrCtx, maybeCtx) {
+  return buildVisual(typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : (maybeCtx || {}));
+}
+
+export function createInstance(overrides = {}) {
+  return { id: ASSET_ID, packId: PACK_ID, contractVersion: CONTRACT_VERSION, voxelSizeMeters: VOXEL_SIZE, ...overrides };
+}
+
 export const SPECIES_TAXONOMY = Object.freeze({
-  clade: "horse_cattle_swine",
-  archetype: "ungulate_quadruped",
-  intelligenceTier: "Low",
-  dignityTier: "WildPredator",
+  class: 'mammal',
+  family: 'bovidae',
+  species: 'redmane_crag_ram',
+  clade: 'ungulate',
 });
 export const speciesTaxonomy = SPECIES_TAXONOMY;
 
 export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: 0.012,
-  channels: {
-    eyelids: {
-      eyeWidthV: 4,
-      eyeHeightV: 2,
-      lashHex: "#221b18",
-      eyelidHex: "#523e2e",
-    },
-    mouth: {
-      bone: 'jaw',
-      lipHex: "#3b2c22",
-      backingHex: "#1f1612",
-    },
-    overlays: {
-      eyeGlow01: 0.15,
-      eyeGlowHex: "#dea84c",
-    },
-  },
+  eyeProfile: EYE_PROFILE,
+  browHex: '#672315',
+  lipHex: '#2c292b',
+  backingHex: '#181414',
 });
 export const expressionSpec = EXPRESSION_SPEC;
 
-export const EYE_SOCKETS = Object.freeze([
-  {
-    "side": "L",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        -0.095,
-        0,
-        0.095
-      ],
-      "max": [
-        -0.076,
-        0.038,
-        0.152
-      ]
-    },
-    "center": [
-      -0.0855,
-      0.019,
-      0.1235
-    ],
-    "facing": [
-      -1,
-      0,
-      0
-    ],
-    "voxelSize": 0.019,
-    "pupilShape": "HorizontalRect",
-    "irisHex": "#f2a91b",
-    "eyelidHex": "#5f5954",
-    "nocturnal": false,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris"
-  },
-  {
-    "side": "R",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        0.095,
-        0,
-        0.095
-      ],
-      "max": [
-        0.114,
-        0.038,
-        0.152
-      ]
-    },
-    "center": [
-      0.1045,
-      0.019,
-      0.1235
-    ],
-    "facing": [
-      1,
-      0,
-      0
-    ],
-    "voxelSize": 0.019,
-    "pupilShape": "HorizontalRect",
-    "irisHex": "#f2a91b",
-    "eyelidHex": "#5f5954",
-    "nocturnal": false,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris"
-  }
-]);
-export const eyeSockets = EYE_SOCKETS;
-
-function _w7bAttachContracts(handle) {
-  if (!handle || typeof handle !== 'object') return handle;
-  if (Object.isFrozen(handle)) {
-    return Object.freeze({
-      ...handle,
-      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
-      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
-      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
-    });
-  }
-  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
-  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
-  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
-  return handle;
-}
-
-function _w7bWrapAssetEntry(entry) {
-  if (!entry || typeof entry !== 'object') return entry;
-  const patched = {
-    ...entry,
-    expressionSpec: EXPRESSION_SPEC,
-    speciesTaxonomy: SPECIES_TAXONOMY,
-    eyeSockets: EYE_SOCKETS,
-  };
-  for (const key of ['buildVisual', 'build', 'createInstance']) {
-    if (typeof entry[key] === 'function') {
-      const orig = entry[key].bind(entry);
-      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
-    }
-  }
-  return Object.freeze(patched);
-}
-// --- End Wave-7B Canonical Block ---
-
-
-export const ASSET_ID = 'c9_pet_redmane_crag_ram';
-export const PACK_ID = 'pack_c9_rare_color_morph_companions';
-export const VOXEL_SIZE = 0.019;
-
-export const AVAILABLE_ACTIONS = Object.freeze([
-  'idle',
-  'walk',
-  'run',
-  'attack',
-  'special',
-  'attack_charge',
-  'attack_stomp',
-  'hit_flinch',
-  'stagger',
-  'roar',
-  'graze',
-  'sleep',
-  'death',
-]);
-
-export const EYE_PROFILE = Object.freeze({ pupilShape: 'HorizontalRect', nocturnalDilate: false, nightGlow: 0.24, moodTint: Object.freeze([0.95, 0.66, 0.11]) });
-const _W7B_LEGACY_EYE_SOCKETS = Object.freeze([
-  { side: 'L', bone: 'head', bounds: { min: [-0.095, 0, 0.095], max: [-0.076, 0.038, 0.152] }, center: [-0.0855, 0.019, 0.1235], facing: [-1, 0, 0], voxelSize: 0.019, pupilShape: 'HorizontalRect', irisHex: '#f2a91b', eyelidHex: '#5f5954', nocturnal: false },
-  { side: 'R', bone: 'head', bounds: { min: [0.095, 0, 0.095], max: [0.114, 0.038, 0.152] }, center: [0.1045, 0.019, 0.1235], facing: [1, 0, 0], voxelSize: 0.019, pupilShape: 'HorizontalRect', irisHex: '#f2a91b', eyelidHex: '#5f5954', nocturnal: false },
-]);
-
-function partMatOptB(boneFn, name, parent, pivot, lo, hi, draw, safeRodOffset = false) {
-  const dims = lo.map((n, i) => hi[i] - n + 1);
-  boneFn(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
-    const [a, b, c] = lo;
-    const point = (x, y, z, color, mat) => {
-      const ix = Math.round(x) - a, iy = Math.round(y) - b, iz = Math.round(z) - c;
-      if (ix < 0 || iy < 0 || iz < 0 || ix >= dims[0] || iy >= dims[1] || iz >= dims[2]) return;
-      if (mat) g.set(ix, iy, iz, color, mat);
-      else g.set(ix, iy, iz, color);
-    };
-    const clear = (x, y, z) => {
-      const ix = Math.round(x) - a, iy = Math.round(y) - b, iz = Math.round(z) - c;
-      if (ix < 0 || iy < 0 || iz < 0 || ix >= dims[0] || iy >= dims[1] || iz >= dims[2]) return;
-      g.clear(ix, iy, iz);
-    };
-    const rod = (nodes, color) => {
-      const colFn = safeRodOffset && typeof color === 'function'
-        ? (x, y, z) => color(x + a, y + b, z + c)
-        : color;
-      g.sculptTaperedSpine(
-        nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-        { color: colFn, stepsPerSeg: 44 }
-      );
-    };
-    function loft(profile, start, end, shade) {
-      for (let z = start; z <= end; z++) {
-        const [cy, rx, ry] = profile(z);
-        for (let x = -Math.floor(rx); x <= rx; x++) {
-          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
-          for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
-            const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
-            if (color != null) point(x, y, z, color);
-          }
-        }
-      }
-    }
-    draw({ point, clear, rod, loft, g });
-  });
-}
-
-export const MOTION_PROFILE = Object.freeze({
-  archetype: 'quadruped',
-  anatomicalPreset: 'quadruped',
-  attackStyle: 'horn_butt',
-  intelligenceTier: 'Low',
-  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
-  eyeProfile: EYE_PROFILE,
-  strideHz: 1.72,
-  sway: 0.046,
-  lateral: 0.028,
-  counter: 0.044,
-  tailLag: 0.52,
-  crestLag: 0.24,
-  breathHz: 0.42,
-  breath: 0.013,
-  curiosity: 0.34,
-  idle: 'forage',
-  windup: 0.28,
-  strike: 0.14,
-  recovery: 0.36,
-  availableActions: AVAILABLE_ACTIONS,
-});
-
-// Basalt-brown crag ram, flame-crimson mane, ridged spiral horn & alpine leather palette (never 0)
-const PAL = Object.freeze({
-  coatLight: 0x8f867e,
-  coatBase: 0x787069,
-  coatMid: 0x5f5954,
-  coatDark: 0x45403d,
-  dorsalSlate: 0x2f2b29,
-  lowerLimb: 0x3f3c3a,
-  bellyPale: 0xe8e0d8,
-  bellyWarm: 0xd4c9be,
-  muzzlePale: 0xdfd7cf,
-  nostrilDark: 0x241f1e,
-  maneBright: 0xe04628,
-  maneCrimson: 0xc4261f,
-  maneDeep: 0x8f1916,
-  maneShadow: 0x611110,
-  hornLight: 0xc9ab7c,
-  hornMid: 0xa38255,
-  hornGroove: 0x594228,
-  hornTip: 0x3b2b1a,
-  earInner: 0xd6cbc4,
-  eyeAmber: 0xf2a91b,
-  eyePupil: 0x1b1612,
-  eyeGlint: 0xfff8d6,
-  hoofDark: 0x1b1a1d,
-  hoofMid: 0x312f34,
-  padIndigo: 0x263f73,
-  padTrim: 0xd63629,
-  leatherWarm: 0x6b3d1e,
-  leatherDeep: 0x4a2712,
-  strapDark: 0x30190c,
-  ropeTan: 0xc9b07e,
-  ropeShade: 0xa68d5d,
-  brassRivet: 0xebb83d,
-  toothIvory: 0xf7f2e4,
-  throat: 0x451e25,
-  palate: 0x914252,
-  gum: 0x2e2420,
-  tongue: 0xe0788b,
-});
-
-function hash3(x, y, z) {
-  let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
-
-function shadeCragCoat(x, y, z, v = 0) {
-  const n = hash3(x >> 1, y >> 1, z >> 1);
-  // Pale stone underbelly & rump patch
-  if (v < -0.34) return n > 0.42 ? PAL.bellyPale : PAL.bellyWarm;
-  if (z <= -19 && v > -0.15 && Math.abs(x) <= 5) return PAL.bellyPale;
-  // Dark crag dorsal ridge stripe
-  if (v > 0.56 && Math.abs(x) <= 1 && z >= -20 && z <= 12) return PAL.dorsalSlate;
-  // Subtle rocky mottling across flanks
-  if (v > 0.36) return n > 0.5 ? PAL.coatMid : PAL.coatDark;
-  return n > 0.68 ? PAL.coatLight : n > 0.28 ? PAL.coatBase : PAL.coatMid;
-}
-
-function shadeFlameMane(x, y, z, v = 0) {
-  const n = hash3(x >> 1, y >> 1, z >> 1);
-  if (v > 0.35) return n > 0.52 ? PAL.maneBright : PAL.maneCrimson;
-  if (v < -0.25) return n > 0.45 ? PAL.maneDeep : PAL.maneShadow;
-  return n > 0.62 ? PAL.maneBright : n > 0.22 ? PAL.maneCrimson : PAL.maneDeep;
-}
-
-export const JOINT_LIMITS = Object.freeze({
-  pelvis: jointLimits('pelvis', false, { rx: [-0.24, 0.26], ry: [-0.24, 0.24], rz: [-0.18, 0.18] }),
-  torso: jointLimits('torso', false, { rx: [-0.24, 0.26], ry: [-0.26, 0.26], rz: [-0.18, 0.18] }),
-  neck_0: jointLimits('neck_0', false, { rx: [-0.46, 1.08], ry: [-0.46, 0.46], rz: [-0.25, 0.25] }),
-  head: jointLimits('head', false, { rx: [-0.42, 0.74], ry: [-0.5, 0.5], rz: [-0.28, 0.28] }),
-  jaw: jointLimits('jaw', false, { rx: [-0.04, 0.46], ry: [-0.05, 0.05], rz: [-0.05, 0.05] }),
-  ear_L: jointLimits('ear_L', false, { rx: [-0.28, 0.32], ry: [-0.34, 0.34], rz: [-0.24, 0.3] }),
-  ear_R: jointLimits('ear_R', false, { rx: [-0.28, 0.32], ry: [-0.34, 0.34], rz: [-0.3, 0.24] }),
-  tail_0: jointLimits('tail_0', false, { rx: [-0.36, 0.4], ry: [-0.45, 0.45], rz: [-0.3, 0.3] }),
-  tail_1: jointLimits('tail_1', false, { rx: [-0.4, 0.44], ry: [-0.5, 0.5], rz: [-0.32, 0.32] }),
-  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.74, 0.72], ry: [-0.18, 0.18], rz: [-0.2, 0.2] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [-0.9, 0.38], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  leg_FL_paw: jointLimits('leg_FL_paw', false, { rx: [-0.52, 0.52], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
-  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.74, 0.72], ry: [-0.18, 0.18], rz: [-0.2, 0.2] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [-0.9, 0.38], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  leg_FR_paw: jointLimits('leg_FR_paw', false, { rx: [-0.52, 0.52], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
-  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.72, 0.76], ry: [-0.18, 0.18], rz: [-0.2, 0.2] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-0.42, 0.92], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  leg_BL_paw: jointLimits('leg_BL_paw', false, { rx: [-0.52, 0.52], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
-  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.72, 0.76], ry: [-0.18, 0.18], rz: [-0.2, 0.2] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-0.42, 0.92], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
-  leg_BR_paw: jointLimits('leg_BR_paw', false, { rx: [-0.52, 0.52], ry: [-0.16, 0.16], rz: [-0.14, 0.14] }),
-});
-
-// Ungulate motionFit: 4 grounded mountain rock-hoof 3-bone chains resting flush at y = 0
-export const MOTION_FIT = Object.freeze({
-  version: 1,
-  preset: 'ungulate',
-  contacts: Object.freeze([
-    Object.freeze({
-      id: 'FL',
-      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'leg_FL_paw']),
-      at: Object.freeze([0, -4 * VOXEL_SIZE, 0.8 * VOXEL_SIZE]),
-      up: Object.freeze([0, 1, 0]),
-      forward: Object.freeze([0, 0, 1]),
-    }),
-    Object.freeze({
-      id: 'FR',
-      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'leg_FR_paw']),
-      at: Object.freeze([0, -4 * VOXEL_SIZE, 0.8 * VOXEL_SIZE]),
-      up: Object.freeze([0, 1, 0]),
-      forward: Object.freeze([0, 0, 1]),
-    }),
-    Object.freeze({
-      id: 'BL',
-      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'leg_BL_paw']),
-      at: Object.freeze([0, -4 * VOXEL_SIZE, 0.8 * VOXEL_SIZE]),
-      up: Object.freeze([0, 1, 0]),
-      forward: Object.freeze([0, 0, 1]),
-    }),
-    Object.freeze({
-      id: 'BR',
-      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'leg_BR_paw']),
-      at: Object.freeze([0, -4 * VOXEL_SIZE, 0.8 * VOXEL_SIZE]),
-      up: Object.freeze([0, 1, 0]),
-      forward: Object.freeze([0, 0, 1]),
-    }),
-  ]),
-});
-
-// Deep-chested muscular crag bighorn ram axial profile [z, centreY, rx, ry] (-24 to +38)
-const RAM_PROFILE = axialProfile([
-  [-24, 33.5, 5.2, 5.0],
-  [-18, 35.4, 10.6, 10.2],
-  [-7, 35.4, 11.4, 10.8],
-  [5, 36.2, 12.0, 11.4],
-  [13, 38.4, 10.2, 10.4],
-  [19, 43.2, 8.2, 8.8],
-  [24, 47.4, 6.8, 7.0],
-  [29, 46.8, 5.6, 5.4],
-  [34, 44.6, 4.1, 3.8],
-  [38, 43.2, 3.1, 2.9],
-]);
-
-// Material-aware bone sculptor for forged brass alpine rivets, buckles & stirrups
-function createMaterialPart(rigHandle) {
-  return (name, parent, pivot, lo, hi, draw) => {
-    const dims = lo.map((n, i) => hi[i] - n + 1);
-    rigHandle.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
-      const [a, b, c] = lo;
-      const point = (x, y, z, color, mat = 1) => {
-        if (color) g.set(x - a, y - b, z - c, color, mat);
-      };
-      const rod = (nodes, color, mat = 1) => {
-        g.sculptTaperedSpine(
-          nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
-          { color, material: mat, stepsPerSeg: 44 }
-        );
-      };
-      const loft = (profile, start, end, shade) => {
-        for (let z = start; z <= end; z++) {
-          const [cy, rx, ry] = profile(z);
-          for (let x = -Math.floor(rx); x <= rx; x++) {
-            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
-            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
-              const res = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
-              if (res == null) continue;
-              if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
-              else point(x, y, z, res, 1);
-            }
-          }
-        }
-      };
-      draw({ point, rod, loft });
-    });
-  };
-}
-
-function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 1) {
-  const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
-  for (let z = z0; z <= z1; z++) {
-    for (let y = y0; y <= y1; y++) {
-      for (let x = x0; x <= x1; x++) {
-        const res = fn(x, y, z);
-        if (res == null) continue;
-        if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
-        else point(x, y, z, res, mat);
-      }
-    }
-  }
-}
-
-function fillSphere(point, cx, cy, cz, radius, colorOrFn, mat = 1) {
-  const fn = typeof colorOrFn === 'function' ? colorOrFn : () => colorOrFn;
-  const r = Math.ceil(radius);
-  const r2 = radius * radius;
-  for (let dz = -r; dz <= r; dz++) {
-    for (let dy = -r; dy <= r; dy++) {
-      for (let dx = -r; dx <= r; dx++) {
-        if (dx * dx + dy * dy + dz * dz <= r2) {
-          const x = Math.round(cx + dx);
-          const y = Math.round(cy + dy);
-          const z = Math.round(cz + dz);
-          const res = fn(x, y, z);
-          if (res == null) continue;
-          if (Array.isArray(res)) point(x, y, z, res[0], res[1]);
-          else point(x, y, z, res, mat);
-        }
-      }
-    }
-  }
-}
-
-function _w7b_orig_buildVisual(ctx = {}) {
-  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
-  const normalizedCtx = { ...ctx, lodLevel };
-
-  const mouth = oralSculpt(RAM_PROFILE, {
-    hinge: [0, 41.0, 29],
-    lip: () => 41.9,
-    tip: 37,
-    baleen: false,
-    skin: (x, y, z) => (z >= 33 ? PAL.muzzlePale : shadeCragCoat(x, y, z, 0)),
-    gum: PAL.gum,
-    palate: PAL.palate,
-    tongue: PAL.tongue,
-  });
-
-  const rigHandle = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', normalizedCtx, {
-    motionProfile: MOTION_PROFILE,
-    availableActions: AVAILABLE_ACTIONS,
-    limits: JOINT_LIMITS,
-    motionFit: MOTION_FIT,
-    oral: { ...mouth.meta, back: 30, tip: 36 },
-    lodStep: 2,
-  });
-
-  const part = sculptor(rigHandle);
-  const partMat = createMaterialPart(rigHandle);
-
-  const plugTorso = loftSocketPlug(RAM_PROFILE, -7, -1, 0.28, 2);
-  const plugNeck = loftSocketPlug(RAM_PROFILE, 13, -1, 0.34, 2);
-  const plugHead = loftSocketPlug(RAM_PROFILE, 23, -1, 0.36, 2);
-
-  // 1. PELVIS: Muscular crag ram hindquarters with pale stone rump patch
-  part('pelvis', 'root', [0, 34.5, -15], [-13, 24, -26], [13, 47, -5], ({ loft }) => {
-    loft(RAM_PROFILE, -24, -7, (x, y, z, v) => shadeCragCoat(x, y, z, v));
-  });
-
-  // 2. TORSO: Deep chest + flame-red shoulder mantle + riveted leather mountain saddle & saddlebags
-  partMat('torso', 'pelvis', [0, 35.5, -7], [-20, 22, -13], [20, 54, 17], ({ point, loft }) => {
-    plugTorso.draw(loft, (x, y, z) => shadeCragCoat(x, y, z, 0));
-    loft(RAM_PROFILE, -7, 13, (x, y, z, v) => {
-      // Flame-crimson shoulder mantle cascading over withers & brisket (z = 4..13)
-      const mantleEdge = 5 + Math.round(Math.sin(x * 0.7) * 1.4 + Math.cos(y * 0.5));
-      if (z >= mantleEdge && (v > -0.15 || z >= 9)) {
-        return shadeFlameMane(x, y, z, v);
-      }
-      return shadeCragCoat(x, y, z, v);
-    });
-
-    // Shaggy flame-crimson shoulder cape fringe hanging over forward shoulders (z = 6..13)
-    for (let z = 6; z <= 13; z++) {
-      const [cy, rx, ry] = RAM_PROFILE(z);
-      for (let a = -82; a <= 82; a += 6) {
-        const rad = (a * Math.PI) / 180;
-        const fx = Math.round(Math.sin(rad) * (rx + 1.2));
-        const fy = Math.round(cy + Math.cos(rad) * (ry + 1.1));
-        point(fx, fy, z, shadeFlameMane(fx, fy, z, Math.cos(rad)));
-      }
-      // Deep crimson brisket mane tufts underneath chest
-      if (z >= 8) {
-        fillBox(point, -4, 24, z, 4, 26, z, (x, y) => {
-          if (Math.abs(x) === 4 && y === 24) return null;
-          return shadeFlameMane(x, y, z, -0.4);
-        });
-      }
-    }
-
-    // Quilted indigo alpine saddle pad with crimson trim (z = -11..6)
-    for (let z = -11; z <= 6; z++) {
-      const [cy, rx, ry] = RAM_PROFILE(z);
-      for (let a = -64; a <= 64; a += 5) {
-        const rad = (a * Math.PI) / 180;
-        const bx = Math.round(Math.sin(rad) * (rx + 1.0));
-        const by = Math.round(cy + Math.cos(rad) * (ry + 1.0));
-        const isTrim = z === -11 || z === 6 || Math.abs(a) >= 58;
-        point(bx, by, z, isTrim ? PAL.padTrim : PAL.padIndigo);
-      }
-    }
-
-    // Heavy leather cinch girth strap wrapping under the barrel at z = -1..0
-    for (let a = 0; a < 44; a++) {
-      const ang = (a / 44) * Math.PI * 2;
-      const gx = Math.round(Math.cos(ang) * 12.2);
-      const gy = Math.round(35.8 + Math.sin(ang) * 11.4);
-      point(gx, gy, -1, PAL.strapDark);
-      point(gx, gy, 0, PAL.strapDark);
-    }
-
-    // Riveted brown leather mountain saddle (z = -8..4): scooped seat, high pommel & cantle
-    fillBox(point, -7, 46, -8, 7, 48, 4, (x, y, z) => {
-      if (Math.abs(x) === 7 && (z === -8 || z === 4)) return null;
-      if (y === 48 && Math.abs(x) <= 4 && z >= -5 && z <= 1) return null;
-      return z === 4 || z === -8 ? PAL.leatherDeep : PAL.leatherWarm;
-    });
-    // High riveted pommel horn (z = 3..4) & supportive alpine cantle (z = -8..-7)
-    fillBox(point, -5, 49, 3, 5, 51, 4, (x, y) => {
-      if (Math.abs(x) === 5 && y === 51) return null;
-      if (Math.abs(x) === 3 && y === 50) return [PAL.brassRivet, 'metallic_forged'];
-      return PAL.leatherDeep;
-    });
-    fillBox(point, -6, 49, -8, 6, 51, -7, (x, y) => {
-      if (Math.abs(x) === 6 && y === 51) return null;
-      if (Math.abs(x) === 4 && y === 50) return [PAL.brassRivet, 'metallic_forged'];
-      return PAL.leatherWarm;
-    });
-
-    // Coiled climbing rope strapped behind the rear cantle (z = -11..-9)
-    fillBox(point, -6, 46, -11, 6, 49, -9, (x, y, z) => {
-      if (Math.abs(x) === 6 && (y === 49 || y === 46)) return null;
-      if (Math.abs(x) === 3) return PAL.strapDark;
-      return (x + y + z) % 2 === 0 ? PAL.ropeTan : PAL.ropeShade;
-    });
-
-    // Hanging mountain stirrups with forged brass irons (z = 0..1)
-    for (const s of [-1, 1]) {
-      fillBox(point, s * 12, 29, 0, s * 12, 43, 1, PAL.strapDark);
-      fillBox(point, s * 12, 25, -1, s * 13, 28, 2, (x, y, z) => {
-        if ((y === 26 || y === 27) && (z === 0 || z === 1)) return null;
-        return [PAL.brassRivet, 'metallic_forged'];
-      });
-    }
-
-    // Twin compact alpine leather saddlebags hung on rear flanks (x = ±12..±18, z = -10..-2)
-    for (const s of [-1, 1]) {
-      const bx0 = s < 0 ? -18 : 12;
-      const bx1 = s < 0 ? -12 : 18;
-      fillBox(point, bx0, 31, -10, bx1, 42, -2, (x, y, z) => {
-        const edgeX = x === bx0 || x === bx1;
-        const edgeY = y === 31 || y === 42;
-        const edgeZ = z === -10 || z === -2;
-        if ((edgeX && edgeY) || (edgeY && edgeZ)) return null;
-        if (y === 39 && Math.abs(x) >= 16) return PAL.strapDark;
-        if ((z === -8 || z === -4) && Math.abs(x) >= 17 && y >= 34 && y <= 41) {
-          if (y === 36) return [PAL.brassRivet, 'metallic_forged'];
-          return PAL.strapDark;
-        }
-        return y >= 38 ? PAL.leatherWarm : PAL.leatherDeep;
-      });
-    }
-  });
-
-  // 3. NECK_0: Thick muscular ram neck cloaked in lush flame-crimson mane & throat ruff
-  part('neck_0', 'torso', [0, 38.5, 13], [-11, 27, 10], [11, 57, 25], ({ point, loft }) => {
-    plugNeck.draw(loft, (x, y, z) => shadeFlameMane(x, y, z, 0));
-    loft(RAM_PROFILE, 13, 23, (x, y, z, v) => shadeFlameMane(x, y, z, v));
-    // Thick layered flame-red crest & deep throat mane
-    for (let z = 13; z <= 23; z++) {
-      const [cy, rx, ry] = RAM_PROFILE(z);
-      const topY = Math.round(cy + ry);
-      const botY = Math.round(cy - ry);
-      fillBox(point, -2, topY, z, 2, topY + 3, z, (x, y) => {
-        if (Math.abs(x) === 2 && y === topY + 3) return null;
-        return shadeFlameMane(x, y, z, 0.7);
-      });
-      fillBox(point, -Math.round(rx * 0.55), botY - 2, z, Math.round(rx * 0.55), botY, z, (x, y) => {
-        return shadeFlameMane(x, y, z, -0.5);
-      });
-    }
-  });
-
-  // 4. HEAD: Broad crag ram head, golden-amber eyes, massive curling ridged bighorn spiral horns
-  partMatOptB(rigHandle.bone, 'head', 'neck_0', [0, 47, 23], [-19, 34, 12], [19, 66, 40], ({ point, clear, loft }) => {
-    plugHead.draw(loft, (x, y, z) => shadeFlameMane(x, y, z, 0));
-    loft(RAM_PROFILE, 23, 38, (x, y, z, v, u, depth) => {
-      if (z >= 32 && z <= 33) {
-        const ax = Math.abs(x);
-        const roofY = ax <= 1 ? 44 : 42;
-        if (ax <= 2 && y < roofY) return null;
-      }
-      if (z >= 29) {
-        const oral = mouth.upper(x, y, z, v, u, depth);
-        if (oral === null) return null;
-      }
-      // Pale rocky muzzle & dark nostrils
-      if (z >= 34) {
-        if (z >= 37 && Math.abs(x) === 2 && (y === 44 || y === 45)) return PAL.nostrilDark;
-        return PAL.muzzlePale;
-      }
-      // Flame-red ruff wrapping behind cheeks
-      if (z <= 25) return shadeFlameMane(x, y, z, v);
-      return shadeCragCoat(x, y, z, v);
-    });
-    for (let z = 32; z <= 33; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        if (ax === 2) {
-          for (let y = 42; y <= 44; y++) point(x, y, z, PAL.muzzlePale);
-        } else {
-          point(x, 44, z, ax === 0 ? PAL.palate : PAL.muzzlePale);
-          point(x, 45, z, PAL.muzzlePale);
-        }
-      }
-    }
-
-    // Solid cranial throat housing & interior-only bulkhead behind jaw hinge (zero throat tear)
-    for (let z = 24; z <= 30; z++) {
-      for (let y = 37; y <= 47; y++) {
-        for (let x = -5; x <= 5; x++) {
-          if (Math.abs(x) <= 2 && z >= 29 && y >= 39 && y <= 43) point(x, y, z, mouth.meta.throat);
-          else point(x, y, z, PAL.coatMid);
-        }
-      }
-    }
-
-    // Upper herbivore incisors & molar ridges
-    mouth.dentition({ point }, true);
-    point(-1, 42, 36, PAL.toothIvory);
-    point(1, 42, 36, PAL.toothIvory);
-
-    // Option B locked living ram eyes at exact original coordinates (s*4..6, y=47..50, z=28..30)
-    for (const s of [-1, 1]) {
-      for (let dz = 28; dz <= 30; dz++) {
-        for (let dy = 47; dy <= 49; dy++) {
-          clear(s * 5, dy, dz);
-          clear(s * 6, dy, dz);
-        }
-      }
-      for (let dz = 28; dz <= 30; dz++) {
-        for (let dy = 47; dy <= 48; dy++) {
-          point(s * 3, dy, dz, 0x14100d);
-          const isGlint = dy === 48 && dz === 30;
-          const isPupil = dy === 48 && dz === 29;
-          const col = isGlint ? PAL.eyeGlint : isPupil ? PAL.eyePupil : PAL.eyeAmber;
-          point(s * 4, dy, dz, col, 'eye_cornea');
-          point(s * 5, dy, dz, col, 'eye_cornea');
-        }
-        point(s * 4, 49, dz, PAL.coatMid, 'eyelid_skin');
-        point(s * 5, 49, dz, PAL.coatMid, 'eyelid_skin');
-        point(s * 5, 50, dz, PAL.coatDark, 'eyelid_skin');
-      }
-    }
-
-    // MASSIVE CURLED BIGHORN SPIRAL HORNS WITH ANNUAL GROWTH-RING RIDGES
-    // Parametric full C-spiral sweeping up/back from brow boss, flaring wide, diving past cheek, curling forward!
-    for (const s of [-1, 1]) {
-      const steps = 42;
-      for (let i = 0; i <= steps; i++) {
-        const t = i / steps;
-        const theta = -0.35 + t * Math.PI * 1.62;
-        const arcR = 7.4 - t * 1.1;
-        const hx = s * (3.2 + Math.pow(t, 0.72) * 12.2 + Math.sin(t * Math.PI) * 1.4);
-        const hy = 51.0 + Math.sin(theta) * arcR + (1 - t) * 4.2;
-        const hz = 25.5 - Math.cos(theta) * arcR + t * 2.6;
-        const isRing = i % 3 === 0;
-        const baseRad = Math.max(1.1, (1 - t * 0.68) * 3.5);
-        const rad = isRing ? baseRad + 0.35 : baseRad;
-        const col = t > 0.86
-          ? PAL.hornTip
-          : isRing
-            ? PAL.hornGroove
-            : i % 3 === 1
-              ? PAL.hornLight
-              : PAL.hornMid;
-        fillSphere(point, hx, hy, hz, rad, col);
-      }
-    }
-  });
-
-  // 5. JAW: Articulated lower ram jaw with herbivore dentition & flame-crimson chin beard
-  part('jaw', 'head', [0, 41.0, 29], [-5, 35, 26], [5, 44, 38], ({ point, rod, loft }) => {
-    rod([[-2.8, 41.0, 27.5, 2.3], [2.8, 41.0, 27.5, 2.3]], PAL.coatMid);
-    rod([[0, 41.0, 27.2, 2.3], [0, 40.5, 30.5, 2.0]], PAL.coatMid);
-    loft(RAM_PROFILE, 29, 37, (x, y, z, v, u, depth) => {
-      if (z >= 32 && z <= 33 && Math.abs(x) <= 2) {
-        const yTop = Math.abs(x) === 2 ? 41 : 39;
-        if (y > yTop) return null;
-      }
-      const col = mouth.lower(x, y, z, v, u, depth);
-      if (col == null) return null;
-      if (col === mouth.meta.throat || col === PAL.throat || col === PAL.tongue || col === PAL.gum) {
-        return PAL.muzzlePale;
-      }
-      return col;
-    });
-    for (let z = 32; z <= 33; z++) {
-      for (let x = -2; x <= 2; x++) {
-        const ax = Math.abs(x);
-        if (ax === 2) {
-          for (let y = 37; y <= 41; y++) point(x, y, z, PAL.muzzlePale);
-        } else {
-          point(x, 37, z, PAL.muzzlePale);
-          point(x, 38, z, PAL.muzzlePale);
-          point(x, 39, z, ax === 0 ? PAL.tongue : PAL.muzzlePale);
-        }
-      }
-    }
-    for (let z = 34; z <= 36; z++) {
-      for (let x = -2; x <= 2; x++) {
-        for (let y = 37; y <= 40; y++) point(x, y, z, PAL.muzzlePale);
-      }
-    }
-    mouth.dentition({ point }, false);
-    // Tufted flame-red mountain ram goatee beard under chin
-    fillBox(point, -2, 35, 33, 2, 36, 36, (x, y, z) => {
-      if (Math.abs(x) === 2 && y <= 37) return null;
-      return shadeFlameMane(x, y, z, -0.3);
-    });
-  });
-
-  // 6 & 7. EAR_L / EAR_R: Alert crag ears tucked cleanly behind the sweeping horn bases
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    const loX = s < 0 ? -12 : 3;
-    const hiX = s < 0 ? -3 : 12;
-    part(`ear_${side}`, 'head', [s * 5.2, 49, 24], [loX, 46, 20], [hiX, 53, 26], ({ point }) => {
-      for (let i = 0; i <= 6; i++) {
-        const t = i / 6;
-        const cx = s * (5.2 + t * 5.5);
-        const cy = 49 + t * 1.5;
-        const cz = 24 - t * 2.2;
-        const halfY = Math.max(0.9, (1 - t * 0.5) * 1.6);
-        for (let dy = -Math.round(halfY); dy <= Math.round(halfY); dy++) {
-          for (let dz = -1; dz <= 1; dz++) {
-            const x = Math.round(cx);
-            const y = Math.round(cy + dy);
-            const z = Math.round(cz + dz);
-            const col = dz === 1 && dy === 0 ? PAL.earInner : t > 0.7 ? PAL.coatDark : PAL.coatBase;
-            point(x, y, z, col);
-          }
-        }
-      }
-    });
-  }
-
-  // 8 & 9. TAIL_0 -> TAIL_1: Compact agile alpine ram tail with dark tip
-  part('tail_0', 'pelvis', [0, 35, -24], [-4, 30, -29], [4, 38, -22], ({ rod }) => {
-    rod(
-      [
-        [0, 35, -24, 2.3],
-        [0, 33.5, -26.5, 2.0],
-        [0, 32, -28, 1.7],
-      ],
-      PAL.coatBase
-    );
-  });
-
-  part('tail_1', 'tail_0', [0, 32, -28], [-3, 27, -32], [3, 34, -26], ({ rod }) => {
-    rod(
-      [
-        [0, 32, -28, 1.7],
-        [0, 30, -29.8, 1.8],
-        [0, 28.5, -30.5, 1.2],
-      ],
-      PAL.dorsalSlate
-    );
-  });
-
-  // 10..21. FOUR MUSCULAR 3-SEGMENT CRAG LEGS WITH CLOVEN ROCK HOOVES STRICTLY FLUSH AT Y = 0
-  const legSpecs = [
-    { id: 'FL', sx: -7, hipZ: 9, kneeZ: 8, ankleZ: 9, isRear: false },
-    { id: 'FR', sx: 7, hipZ: 9, kneeZ: 8, ankleZ: 9, isRear: false },
-    { id: 'BL', sx: -7, hipZ: -15, kneeZ: -18, ankleZ: -16, isRear: true },
-    { id: 'BR', sx: 7, hipZ: -15, kneeZ: -18, ankleZ: -16, isRear: true },
-  ];
-
-  for (const { id, sx, hipZ, kneeZ, ankleZ, isRear } of legSpecs) {
-    const uLo = [sx - 5, 14, Math.min(hipZ, kneeZ) - 5];
-    const uHi = [sx + 5, 34, Math.max(hipZ, kneeZ) + 5];
-    part(`leg_${id}_upper`, isRear ? 'pelvis' : 'torso', [sx, 30, hipZ], uLo, uHi, ({ rod }) => {
-      rod(
-        [
-          [sx, 30, hipZ, isRear ? 4.4 : 3.9],
-          [sx, 23, Math.round((hipZ + kneeZ) * 0.5), 3.1],
-          [sx, 16, kneeZ, 2.4],
-        ],
-        (x, y) => (y <= 19 ? PAL.coatDark : PAL.coatBase)
-      );
-    });
-
-    const lLo = [sx - 4, 3, Math.min(kneeZ, ankleZ) - 4];
-    const lHi = [sx + 4, 18, Math.max(kneeZ, ankleZ) + 4];
-    part(`leg_${id}_lower`, `leg_${id}_upper`, [sx, 16, kneeZ], lLo, lHi, ({ rod }) => {
-      rod(
-        [
-          [sx, 16, kneeZ, 2.3],
-          [sx, 10, Math.round((kneeZ + ankleZ) * 0.5), 2.0],
-          [sx, 4, ankleZ, 2.0],
-        ],
-        (x, y) => (y <= 9 ? PAL.lowerLimb : PAL.coatMid)
-      );
-    });
-
-    const pLo = [sx - 4, 0, ankleZ - 3];
-    const pHi = [sx + 4, 6, ankleZ + 4];
-    part(`leg_${id}_paw`, `leg_${id}_lower`, [sx, 4, ankleZ], pLo, pHi, ({ point, rod }) => {
-      rod(
-        [
-          [sx, 4, ankleZ, 2.0],
-          [sx, 2.5, ankleZ + 0.4, 2.1],
-        ],
-        PAL.lowerLimb
-      );
-      // Sturdy cloven basalt rock hooves resting strictly flush at y = 0..2 (survives LOD1 step=2)
-      fillBox(point, sx - 2, 0, ankleZ - 1, sx + 2, 2, ankleZ + 3, (x, y, z) => {
-        if (Math.abs(x - sx) === 2 && (z === ankleZ - 1 || z === ankleZ + 3)) return null;
-        // Subtle front cleft notch of a bighorn cloven hoof
-        if (x === sx && z === ankleZ + 3 && y === 0) return null;
-        return y === 0 ? PAL.hoofDark : PAL.hoofMid;
-      });
-    });
-  }
-
-  const handle = rigHandle.complete();
-  if (ctx.scope?.onDispose) {
-    const dispose = handle.dispose.bind(handle);
-    const cancel = ctx.scope.onDispose(dispose);
-    handle.dispose = () => {
-      cancel?.();
-      dispose();
-    };
-  }
-  return handle;
-}
-
-function _w7b_orig_createInstance(ctx = {}) {
-  return buildVisual(ctx);
-}
-
-function _w7b_orig_build(ctx = {}) {
-  return buildVisual(ctx);
-}
-
-export const ASSET_ENTRY = _w7bWrapAssetEntry({
+export const ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
   itemId: ASSET_ID,
   packId: PACK_ID,
-  name: '赤鬃攀岩羊',
+  name: '赤鬃岩羊',
   nameEn: 'Redmane Crag Ram',
-  lore: '断崖火成岩带特有的火焰赤鬃巨角攀岩公羊坐骑，灰褐岩纹短毛配厚实赤红颈鬃与肩披毛，粗壮螺旋大盘羊角带年轮刻纹，配铆扣皮质山地马鞍、鞍囊与强健岩蹄，峭壁如履平地。',
   category: 'pet',
-  domain: 'pets',
   rigCategory: 'quadruped',
-  sizeTier: 'large_beast',
   contractVersion: CONTRACT_VERSION,
-  canonicalCoordinates: CANONICAL_COORDINATES,
-  canonicalUnits: CANONICAL_UNITS,
-  craftTier: MASTER,
   voxelSizeMeters: VOXEL_SIZE,
-  tags: Object.freeze(['pet', 'mount', 'rare_morph', 'crag_bighorn_ram', 'saddle_mount']),
-  eyeProfile: EYE_PROFILE,
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  expressionSpec: EXPRESSION_SPEC,
   eyeSockets: EYE_SOCKETS,
   motionProfile: MOTION_PROFILE,
-  motionFit: MOTION_FIT,
   availableActions: AVAILABLE_ACTIONS,
-  buildVisual,
   createInstance,
   build,
+  buildVisual,
 });
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
-
-export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
-export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
-export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }

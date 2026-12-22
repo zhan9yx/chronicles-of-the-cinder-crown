@@ -1,850 +1,486 @@
+/**
+ * @file src/content/packs/fauna/b6_p2_pine_red_squirrel.js
+ * Wave-9B W9B-08 | Quadruped Anatomy V2 (Eurasian Pine Red Squirrel Rebuild)
+ *
+ * Asset: `c2_fauna_pine_red_squirrel`
+ * Pack: `pack_c2_fauna_natural_wildlife`
+ * Name: 松林红松鼠 / Pine Red Squirrel
+ *
+ * Distinct perched Eurasian red squirrel at 0.0042m/v (~0.23m body, ~0.14m raised withers):
+ * - Upright poised perched posture with snowy-white throat/chest bib
+ * - Iconic tall dark-mahogany articulated ear tufts (`ear_L`, `ear_R`)
+ * - Vertical S-curved fluffy copper-mahogany plume tail with Voronoi fur tuft texture
+ * - Blunt rounded squirrel muzzle, solid tucked haunches, clawed paws (zero hooves)
+ */
+
 import { rig } from '../../../core/VoxelV3RigKernel.js';
-import { axialProfile, sculptor, loftSocketPlug } from '../../../core/creature_motion/AnatomyLoft.js';
+import {
+  ANATOMY_STATIONS,
+  anatomicalProfile,
+  createAnatomicalSculptor,
+  sculptOptionBLateralEyes,
+  woolLockField,
+} from '../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
-import { MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
-import { CANONICAL_COORDINATES, CANONICAL_UNITS, CONTRACT_VERSION } from '../../../contracts/validators.js';
-import { ArticulatedCreatureSculptBase } from '../../../registry/PolymorphicBaseClasses.js';
+import { CONTRACT_VERSION } from '../../../contracts/validators.js';
 import {
   createDefaultHumanoidExpressionSpec,
   validateExpressionSpec,
 } from '../shared/FacialExpressionContract.js';
 
-// --- Wave-8A Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
-export const SPECIES_TAXONOMY = Object.freeze({
-  clade: "rodent_lagomorph",
-  archetype: "digitigrade_predator",
-  intelligenceTier: "Low",
-  dignityTier: "SkittishPrey",
-});
-export const speciesTaxonomy = SPECIES_TAXONOMY;
-
-export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: 0.006,
-  channels: {
-    eyelids: {
-      eyeWidthV: 4,
-      eyeHeightV: 2,
-      lashHex: '#221b18',
-      eyelidHex: "#58483c",
-    },
-    mouth: {
-      bone: 'jaw',
-      lipHex: '#3b2c22',
-      backingHex: '#1f1612',
-    },
-    overlays: {
-      eyeGlow01: 0.05,
-      eyeGlowHex: "#f0bc52",
-    },
-  },
-});
-export const expressionSpec = EXPRESSION_SPEC;
-
-export const EYE_SOCKETS = Object.freeze([
-  {
-    "side": "L",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        -0.024,
-        0.006,
-        0.018
-      ],
-      "max": [
-        -0.018,
-        0.018,
-        0.03
-      ]
-    },
-    "center": [
-      -0.021,
-      0.012,
-      0.024
-    ],
-    "facing": [
-      -1,
-      0,
-      0
-    ],
-    "voxelSize": 0.006,
-    "pupilShape": "Round",
-    "irisHex": "#f0bc52",
-    "eyelidHex": "#b04822",
-    "nocturnal": false,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris",
-    "nightEyeStyle": {
-      "mode": "luminous_iris_ring",
-      "ringHex": "#f0bc52",
-      "catchlightHex": "#eef6ff",
-      "maxPupilFillRatio": 0.6
-    }
-  },
-  {
-    "side": "R",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        0.024,
-        0.006,
-        0.018
-      ],
-      "max": [
-        0.03,
-        0.018,
-        0.03
-      ]
-    },
-    "center": [
-      0.027,
-      0.012,
-      0.024
-    ],
-    "facing": [
-      1,
-      0,
-      0
-    ],
-    "voxelSize": 0.006,
-    "pupilShape": "Round",
-    "irisHex": "#f0bc52",
-    "eyelidHex": "#b04822",
-    "nocturnal": false,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris",
-    "nightEyeStyle": {
-      "mode": "luminous_iris_ring",
-      "ringHex": "#f0bc52",
-      "catchlightHex": "#eef6ff",
-      "maxPupilFillRatio": 0.6
-    }
-  }
-]);
-export const eyeSockets = EYE_SOCKETS;
-
-function _w8aAttachContracts(handle) {
-  if (!handle || typeof handle !== 'object') return handle;
-  if (Object.isFrozen(handle)) {
-    return Object.freeze({
-      ...handle,
-      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
-      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
-      eyeSockets: EYE_SOCKETS,
-    });
-  }
-  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
-  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
-  handle.eyeSockets = EYE_SOCKETS;
-  return handle;
-}
-
-function _w8aWrapAssetEntry(entry) {
-  if (!entry || typeof entry !== 'object') return entry;
-  const patched = {
-    ...entry,
-    expressionSpec: EXPRESSION_SPEC,
-    speciesTaxonomy: SPECIES_TAXONOMY,
-    eyeSockets: EYE_SOCKETS,
-  };
-  for (const key of ['buildVisual', 'build', 'createInstance']) {
-    if (typeof entry[key] === 'function') {
-      const orig = entry[key].bind(entry);
-      patched[key] = (...args) => _w8aAttachContracts(orig(...args));
-    }
-  }
-  return Object.freeze(patched);
-}
-
-
 export const ASSET_ID = 'c2_fauna_pine_red_squirrel';
 export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_c2_fauna_natural_wildlife';
-export const VOXEL_SIZE = 0.006;
+export const VOXEL_SIZE = 0.0042;
+
+export const SPECIES_TAXONOMY = Object.freeze({
+  class: 'mammal',
+  family: 'sciurid',
+  species: 'pine_red_squirrel',
+  archetype: 'quadruped',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
 
 export const AVAILABLE_ACTIONS = Object.freeze([
-  'idle',
-  'walk',
-  'run',
-  'attack',
-  'special',
-  'prowl',
-  'backstep',
-  'attack_bite',
-  'attack_pounce',
-  'hit_flinch',
-  'stagger',
-  'graze',
-  'sleep',
-  'death',
+  'idle', 'walk', 'run', 'attack', 'attack_charge', 'graze', 'hit_flinch', 'stagger', 'sleep', 'death',
 ]);
 
-function createEyeSculptor(r) {
-  let eyeG = null;
-  let eyeLo = null;
-  const origBone = r.bone.bind(r);
-  const bone = (name, parent, pivot, dims, pivotInGrid, fn) => {
-    if (!fn) return origBone(name, parent, pivot, dims, pivotInGrid);
-    return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
-      const prevG = eyeG;
-      const prevLo = eyeLo;
-      if (name === 'head' || name === 'eye_L' || name === 'eye_R') {
-        eyeG = g;
-        eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
-      }
-      fn(g);
-      eyeG = prevG;
-      eyeLo = prevLo;
-    });
-  };
-  const part = sculptor({ bone });
-  const eyeSet = (x, y, z, color, mat) => {
-    if (!eyeG || !eyeLo) return;
-    const xi = Math.round(x);
-    const yi = Math.round(y);
-    const zi = Math.round(z);
-    const lx = xi - eyeLo[0];
-    const ly = yi - eyeLo[1];
-    const lz = zi - eyeLo[2];
-    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
-      const c = typeof color === 'function' ? color(xi, yi, zi) : color;
-      if (c != null) {
-        eyeG.clear(lx, ly, lz);
-        eyeG.set(lx, ly, lz, 0x161414, 1);
-        eyeG.set(lx, ly, lz, c, mat);
-      }
-    }
-  };
-  const eyeBox = (x0, y0, z0, x1, y1, z1, colorOrFn, mat) => {
-    const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
-    const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
-    const za = Math.min(z0, z1), zb = Math.max(z0, z1);
-    for (let z = za; z <= zb; z++) {
-      for (let y = ya; y <= yb; y++) {
-        for (let x = xa; x <= xb; x++) {
-          const c = typeof colorOrFn === 'function' ? colorOrFn(x, y, z) : colorOrFn;
-          if (c != null) eyeSet(x, y, z, c, mat);
-        }
-      }
-    }
-  };
-  const eyeClear = (x, y, z) => {
-    if (!eyeG || !eyeLo) return;
-    const lx = Math.round(x) - eyeLo[0];
-    const ly = Math.round(y) - eyeLo[1];
-    const lz = Math.round(z) - eyeLo[2];
-    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
-      eyeG.clear(lx, ly, lz);
-    }
-  };
-  return { part, eyeSet, eyeBox, eyeClear };
-}
+const PINE_PAL = Object.freeze({
+  auburn: 0xa44122,
+  mahogany: 0x6c2612,
+  copperLight: 0xc95f32,
+  snowBib: 0xf4efe5,
+  tuftChar: 0x45170b,
+  earShell: 0xcf947a,
+  noseDark: 0x261a14,
+  pawRust: 0x762e18,
+  clawTip: 0x241510,
+  irisDark: 0x2b170e,
+  irisBright: 0x5c341f,
+  pupil: 0x090604,
+  sclera: 0xe6dfd3,
+  catchlight: 0xfffef8,
+  eyelid: 0x6f2e18,
+  brow: 0x4c1e0f,
+});
 
 export const EYE_PROFILE = Object.freeze({
+  scheme: 'option_b_lateral',
   pupilShape: 'Round',
-  nocturnalDilate: 0.3,
-  nightGlow: 0.15,
-  moodTint: 'natural_amber',
+  irisHex: '#2b170e',
+  irisBrightHex: '#5c341f',
+  pupilHex: '#090604',
+  scleraHex: '#e6dfd3',
+  catchlightHex: '#fffef8',
+  eyelidHex: '#6f2e18',
+  browHex: '#4c1e0f',
+  nocturnal: false,
 });
 export const eyeProfile = EYE_PROFILE;
 
-const _W8A_LEGACY_EYE_SOCKETS = Object.freeze([
-  Object.freeze({
-    side: 'L',
+const PINE_HEAD_PIVOT = [0, 27, 14];
+const PINE_EYE_POS = Object.freeze([8, 30, 21]);
+
+function makePineSocket(side, dir) {
+  const toM = (v, p) => Math.round((v - p) * VOXEL_SIZE * 10000) / 10000;
+  const cx = dir * (PINE_EYE_POS[0] - 1);
+  const ox = dir * PINE_EYE_POS[0];
+  return Object.freeze({
+    side,
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.024, 0.006, 0.018]),
-      max: Object.freeze([-0.018, 0.018, 0.03]),
+      min: Object.freeze([toM(Math.min(cx, ox), 0), toM(PINE_EYE_POS[1] - 1, PINE_HEAD_PIVOT[1]), toM(PINE_EYE_POS[2] - 2, PINE_HEAD_PIVOT[2])]),
+      max: Object.freeze([toM(Math.max(cx, ox) + 1, 0), toM(PINE_EYE_POS[1] + 2, PINE_HEAD_PIVOT[1]), toM(PINE_EYE_POS[2] + 3, PINE_HEAD_PIVOT[2])]),
     }),
-    center: Object.freeze([-0.021, 0.012, 0.024]),
-    facing: Object.freeze([-1, 0, 0]),
-    voxelSize: 0.006,
+    center: Object.freeze([toM(cx + 0.5, 0), toM(PINE_EYE_POS[1] + 0.5, PINE_HEAD_PIVOT[1]), toM(PINE_EYE_POS[2] + 0.5, PINE_HEAD_PIVOT[2])]),
+    facing: Object.freeze([dir, 0, 0]),
+    voxelSize: VOXEL_SIZE,
     pupilShape: 'Round',
-    irisHex: '#141214',
-    eyelidHex: '#b04822',
+    irisHex: '#5c341f',
+    eyelidHex: '#6f2e18',
     nocturnal: false,
-  }),
-  Object.freeze({
-    side: 'R',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([0.024, 0.006, 0.018]),
-      max: Object.freeze([0.03, 0.018, 0.03]),
-    }),
-    center: Object.freeze([0.027, 0.012, 0.024]),
-    facing: Object.freeze([1, 0, 0]),
-    voxelSize: 0.006,
-    pupilShape: 'Round',
-    irisHex: '#141214',
-    eyelidHex: '#b04822',
-    nocturnal: false,
-  }),
-]);
-const _W8A_LEGACY_eyeSockets = EYE_SOCKETS;
+    lod0Style: 'option2_flush_rpg',
+    lod1Style: 'option1_micro_iris',
+  });
+}
+
+export const EYE_SOCKETS = Object.freeze([makePineSocket('L', -1), makePineSocket('R', 1)]);
+export const eyeSockets = EYE_SOCKETS;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  eyeProfile: EYE_PROFILE,
+  browHex: '#4c1e0f',
+  lipHex: '#59281a',
+  backingHex: '#1a0e0a',
+});
+export const expressionSpec = EXPRESSION_SPEC;
+if (!validateExpressionSpec(EXPRESSION_SPEC).ok) {
+  throw new Error('PineRedSquirrel invalid EXPRESSION_SPEC');
+}
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
-  hearing: 'hound',
-  idle: 'graze',
-  strideHz: 2.9,
-  tailLag: 0.72,
-  sway: 0.038,
-  stanceRoll: 0.024,
-  bob: 0.022,
-  headBob: 0.048,
-  earTwitch: 0.36,
-  jawOpen: 0.3,
-  availableActions: AVAILABLE_ACTIONS,
-  eyeProfile: EYE_PROFILE,
-  anatomicalPreset: 'canid',
+  idle: 'forage',
+  strideHz: 3.1,
+  sway: 0.024,
+  lateral: 0.018,
+  counter: 0.026,
+  tailLag: 0.085,
+  breathHz: 1.3,
+  breath: 0.013,
+  anatomicalPreset: 'ungulate',
   bendSign: 1,
+  eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
-  intelligenceTier: 'Low',
-  attackStyle: 'nimble_stab',
-  emergentActions: Object.freeze(['paw_lick_groom', 'dust_bathe', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
 });
 
-const SQUIRREL_JOINT_LIMITS = Object.freeze({
-  neck_0: jointLimits('neck_0', false, { rx: [-0.45, 0.48], ry: [-0.46, 0.46], rz: [-0.24, 0.24], bend: 0.5 }),
-  head: jointLimits('head', false, { rx: [-0.44, 0.46], ry: [-0.5, 0.5], rz: [-0.28, 0.28], bend: 0.52 }),
-  jaw: jointLimits('jaw', false, { rx: [0, 0.38], ry: [0, 0], rz: [0, 0] }),
-  ear_L: jointLimits('ear_L', false, { rx: [-0.36, 0.36], ry: [-0.3, 0.3], rz: [-0.36, 0.36] }),
-  ear_R: jointLimits('ear_R', false, { rx: [-0.36, 0.36], ry: [-0.3, 0.3], rz: [-0.36, 0.36] }),
-  tail_1: jointLimits('tail_1', false, { rx: [-0.42, 0.42], ry: [-0.36, 0.36], rz: [-0.24, 0.24], bend: 0.45 }),
-  tail_2: jointLimits('tail_2', false, { rx: [-0.46, 0.46], ry: [-0.4, 0.4], rz: [-0.28, 0.28], bend: 0.48 }),
-  tail_3: jointLimits('tail_3', false, { rx: [-0.5, 0.5], ry: [-0.44, 0.44], rz: [-0.3, 0.3], bend: 0.52 }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 1.35], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 1.35], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 1.35], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 1.35], ry: [-0.15, 0.15], rz: [-0.15, 0.15] }),
+export const JOINT_LIMITS = Object.freeze({
+  neck_0: jointLimits('neck_0', false, { rx: [-0.42, 0.58], ry: [-0.5, 0.5], rz: [-0.22, 0.22] }),
+  head: jointLimits('head', false, { rx: [-0.36, 0.54], ry: [-0.48, 0.48], rz: [-0.22, 0.22] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.34], ry: [0, 0], rz: [0, 0] }),
+  ear_L: jointLimits('ear_L', false, { rx: [-0.32, 0.32], ry: [-0.3, 0.3], rz: [-0.28, 0.28] }),
+  ear_R: jointLimits('ear_R', false, { rx: [-0.32, 0.32], ry: [-0.3, 0.3], rz: [-0.28, 0.28] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.4, 0.4], ry: [-0.45, 0.45], rz: [-0.28, 0.28] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 1.05], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 1.05], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-1.05, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-1.05, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
 });
 
+const PINE_FRAME = Object.freeze({ up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) });
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'canid',
+  preset: 'ungulate',
+  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
   contacts: Object.freeze([
-    Object.freeze({
-      id: 'FL',
-      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'paw_FL']),
-      at: Object.freeze([0, -2 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
-      up: Object.freeze([0, 1, 0]),
-      forward: Object.freeze([0, 0, 1]),
-    }),
-    Object.freeze({
-      id: 'FR',
-      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'paw_FR']),
-      at: Object.freeze([0, -2 * VOXEL_SIZE, 1.5 * VOXEL_SIZE]),
-      up: Object.freeze([0, 1, 0]),
-      forward: Object.freeze([0, 0, 1]),
-    }),
-    Object.freeze({
-      id: 'BL',
-      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'paw_BL']),
-      at: Object.freeze([0, -2 * VOXEL_SIZE, 2.5 * VOXEL_SIZE]),
-      up: Object.freeze([0, 1, 0]),
-      forward: Object.freeze([0, 0, 1]),
-    }),
-    Object.freeze({
-      id: 'BR',
-      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'paw_BR']),
-      at: Object.freeze([0, -2 * VOXEL_SIZE, 2.5 * VOXEL_SIZE]),
-      up: Object.freeze([0, 1, 0]),
-      forward: Object.freeze([0, 0, 1]),
-    }),
+    Object.freeze({ id: 'FL', chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'paw_FL']), at: Object.freeze([0, -3 * VOXEL_SIZE, 2 * VOXEL_SIZE]), ...PINE_FRAME }),
+    Object.freeze({ id: 'FR', chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'paw_FR']), at: Object.freeze([0, -3 * VOXEL_SIZE, 2 * VOXEL_SIZE]), ...PINE_FRAME }),
+    Object.freeze({ id: 'BL', chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'paw_BL']), at: Object.freeze([0, -4 * VOXEL_SIZE, 3 * VOXEL_SIZE]), ...PINE_FRAME }),
+    Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'paw_BR']), at: Object.freeze([0, -4 * VOXEL_SIZE, 3 * VOXEL_SIZE]), ...PINE_FRAME }),
   ]),
   anchors: Object.freeze([
-    Object.freeze({
-      id: 'nose_tip',
-      bone: 'head',
-      at: Object.freeze([0, -1 * VOXEL_SIZE, 10 * VOXEL_SIZE]),
-      up: Object.freeze([0, 1, 0]),
-      forward: Object.freeze([0, 0, 1]),
-    }),
+    Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, 0, 15 * VOXEL_SIZE]), ...PINE_FRAME }),
   ]),
 });
 
-const PAL = Object.freeze({
-  russetDeep: 0x7a2c14,
-  russetMid: 0xb04822,
-  russetBright: 0xc95f30,
-  copperLight: 0xde7c44,
-  tailFrost: 0xe8c7a0,
-  bellyCream: 0xf6f0e3,
-  bellyShade: 0xe0d7c5,
-  earOuter: 0xa3401e,
-  earInner: 0xd19078,
-  earTuft: 0x5c2010,
-  eyeBlack: 0x141214,
-  eyeGlint: 0xf8f6f0,
-  eyeRing: 0xe8d9c2,
-  noseDark: 0x70383e,
-  gum: 0x2e2420,
-  palate: 0x823e49,
-  tongue: 0xd97b86,
-  pawPad: 0x5e3c30,
-  claw: 0x332722,
-});
+// Perched alert Eurasian red squirrel spine (raised forechest + rounded rump)
+const PINE_BODY = anatomicalProfile([
+  { z: -25, cy: 17.5, rx: 4.2, ryTop: 4.2, ryBot: 3.6, station: ANATOMY_STATIONS.muscular_croup },
+  { z: -20, cy: 19.6, rx: 9.4, ryTop: 9.2, ryBot: 7.8, station: ANATOMY_STATIONS.muscular_croup },
+  { z: -11, cy: 21.8, rx: 10.8, ryTop: 10.2, ryBot: 8.8, station: ANATOMY_STATIONS.muscular_croup },
+  { z: 0, cy: 23.0, rx: 9.8, ryTop: 9.4, ryBot: 8.2, station: ANATOMY_STATIONS.deep_ribcage },
+  { z: 10, cy: 23.8, rx: 9.2, ryTop: 8.8, ryBot: 8.0, station: ANATOMY_STATIONS.deep_ribcage },
+  { z: 16, cy: 24.4, rx: 7.2, ryTop: 6.8, ryBot: 6.4, station: ANATOMY_STATIONS.chest_keel },
+]);
 
-function hash3(x, y, z) {
-  const n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 2147483647);
-  const m = Math.imul(n ^ (n >>> 13), 1274126177);
-  return ((m ^ (m >>> 16)) >>> 0) / 4294967295;
+const PINE_HEAD = anatomicalProfile([
+  { z: 14, cy: 28.4, rx: 7.8, ryTop: 7.0, ryBot: 5.8, station: ANATOMY_STATIONS.head_cranium },
+  { z: 21, cy: 28.8, rx: 7.8, ryTop: 6.8, ryBot: 5.6, station: ANATOMY_STATIONS.head_cranium, flankFlat: 0.16 },
+  { z: 26, cy: 27.6, rx: 5.2, ryTop: 4.4, ryBot: 3.8, station: ANATOMY_STATIONS.head_muzzle },
+  { z: 29, cy: 27.2, rx: 2.8, ryTop: 2.4, ryBot: 2.1, station: ANATOMY_STATIONS.head_muzzle },
+]);
+
+function pineCoatShader(x, y, z, vNorm = 0) {
+  const onBib = (z > 4 && y < 22 && Math.abs(x) < 6.2) || vNorm < -0.56 || (y < 14.5 && z > -15);
+  if (onBib) return { color: PINE_PAL.snowBib, mat: 'fur' };
+  const tuft = woolLockField(x, y, z, { amp: 0.7, lockSize: 4.4, droop: 0.2, seed: 109 });
+  if (Math.abs(x) < 4.5 && y > 28) return { color: PINE_PAL.mahogany, mat: 'fur' };
+  if (tuft.tuftVal > 0.25) return { color: PINE_PAL.copperLight, mat: 'fur' };
+  return { color: PINE_PAL.auburn, mat: 'fur' };
 }
 
-function squirrelFurShade(x, y, z, ny = 0, nx = 0) {
-  const n = hash3(x, y, z);
-  // Crisp cream-white chest & underside
-  if (ny < -0.32 || (z > 6 && ny < 0.08 && Math.abs(nx) < 0.52)) {
-    return n > 0.65 ? PAL.bellyShade : PAL.bellyCream;
-  }
-  // Rich cinnamon-russet back with warm copper highlights
-  if (ny > 0.55 && Math.abs(nx) < 0.5) {
-    return n > 0.68 ? PAL.russetDeep : PAL.russetMid;
-  }
-  return n > 0.72 ? PAL.copperLight : n > 0.35 ? PAL.russetBright : PAL.russetMid;
-}
-
-function fillBox({ point }, x0, y0, z0, x1, y1, z1, shadeFn) {
-  const ix0 = Math.floor(Math.min(x0, x1));
-  const ix1 = Math.ceil(Math.max(x0, x1));
-  const iy0 = Math.floor(Math.min(y0, y1));
-  const iy1 = Math.ceil(Math.max(y0, y1));
-  const iz0 = Math.floor(Math.min(z0, z1));
-  const iz1 = Math.ceil(Math.max(z0, z1));
-  for (let z = iz0; z <= iz1; z++) {
-    for (let y = iy0; y <= iy1; y++) {
-      for (let x = ix0; x <= ix1; x++) {
-        const c = typeof shadeFn === 'function' ? shadeFn(x, y, z) : shadeFn;
-        if (c != null) point(x, y, z, c);
-      }
+function buildGraspingPaw(sweep, point, xPos, zBase, lenFwd, lenBack, halfW) {
+  sweep(
+    [
+      { x: xPos, y: 1.8, z: zBase - lenBack, rx: halfW * 0.8, ry: 1.8 },
+      { x: xPos, y: 1.7, z: zBase, rx: halfW, ry: 1.7 },
+      { x: xPos, y: 1.4, z: zBase + lenFwd, rx: halfW * 0.95, ry: 1.4 },
+    ],
+    (_x, y) => ({ color: y <= 0 ? PINE_PAL.clawTip : PINE_PAL.pawRust, mat: 'fur' }),
+    { capStart: true, capEnd: 'dome' }
+  );
+  // Crisp flat ground sole + 4 curved arboreal grasping toes
+  for (let z = Math.round(zBase - lenBack); z <= Math.round(zBase + lenFwd); z++) {
+    for (let dx = -Math.floor(halfW * 0.8); dx <= Math.floor(halfW * 0.8); dx++) {
+      point(Math.round(xPos) + dx, 0, z, PINE_PAL.clawTip, 'fur');
     }
   }
-}
-
-function fillEllipsoid({ point }, cx, cy, cz, rx, ry, rz, shadeFn) {
-  const ix0 = Math.floor(cx - rx);
-  const ix1 = Math.ceil(cx + rx);
-  const iy0 = Math.floor(cy - ry);
-  const iy1 = Math.ceil(cy + ry);
-  const iz0 = Math.floor(cz - rz);
-  const iz1 = Math.ceil(cz + rz);
-  for (let z = iz0; z <= iz1; z++) {
-    const dz = (z - cz) / rz;
-    for (let y = iy0; y <= iy1; y++) {
-      const dy = (y - cy) / ry;
-      for (let x = ix0; x <= ix1; x++) {
-        const dx = (x - cx) / rx;
-        if (dx * dx + dy * dy + dz * dz <= 1) {
-          const c = typeof shadeFn === 'function' ? shadeFn(x, y, z, dx, dy, dz) : shadeFn;
-          if (c != null) point(x, y, z, c);
-        }
-      }
-    }
+  for (const sOff of [-2, -1, 1, 2]) {
+    const tx = Math.round(xPos + sOff * (halfW * 0.45));
+    const tz = Math.round(zBase + lenFwd + (Math.abs(sOff) === 1 ? 1.5 : 0.5));
+    point(tx, 1, tz, PINE_PAL.pawRust, 'fur');
+    point(tx, 0, tz, PINE_PAL.clawTip, 'fur');
+    point(tx, 0, tz + 1, PINE_PAL.clawTip, 'horn');
   }
 }
 
-function buildProfiles() {
-  // Nimble arched squirrel torso continuing smoothly into neck (z = -16..17)
-  const body = axialProfile([
-    [-16, 15.0, 3.6, 3.8],
-    [-12, 16.4, 6.4, 6.2],
-    [-6, 17.2, 7.2, 6.8],
-    [0, 16.8, 6.8, 6.4],
-    [6, 16.8, 6.2, 5.8],
-    [11, 18.6, 5.2, 5.0],
-    [15, 21.2, 4.6, 4.4],
-    [17, 22.8, 4.4, 4.2],
-  ]);
-
-  // Rounded pine-squirrel cranium tapering to nibbling pinecone snout (z = 10..25)
-  const head = axialProfile([
-    [10, 21.6, 4.2, 4.0],
-    [14, 24.0, 5.8, 5.4],
-    [18, 24.2, 6.0, 5.4],
-    [21, 23.2, 4.4, 4.0],
-    [24, 22.4, 2.8, 2.8],
-    [25, 22.2, 1.9, 2.0],
-  ]);
-
-  // Tail base rising cleanly from rump (z = -23..-10)
-  const tailBase = axialProfile([
-    [-23, 25.5, 4.8, 4.6],
-    [-20, 21.5, 4.4, 4.2],
-    [-16, 17.2, 3.8, 3.8],
-    [-10, 15.6, 4.4, 4.2],
-  ]);
-
-  return { body, head, tailBase };
-}
-
-function buildPineRedSquirrelRig(id = ASSET_ID, ctx = {}) {
-  const { body, head, tailBase } = buildProfiles();
-  const lodStep = ctx.lodLevel >= 1 ? 2 : 1;
-
-  // Pinecone-nibbling oral cavity carved into the muzzle
-  const mouth = oralSculpt(head, {
-    hinge: [0, 20, 17],
-    lip: (z) => 20.6 + 0.05 * (z - 17),
-    tip: 24,
-    skin: (x, y, z, ny, nx) => {
-      if (z >= 24 && ny > -0.1 && Math.abs(nx) < 0.6) return PAL.noseDark;
-      return squirrelFurShade(x, y, z, ny, nx);
+export function buildVisual(ctx = {}) {
+  const jawPivot = [0, 25, 20];
+  const mouth = oralSculpt(
+    (z) => {
+      const s = PINE_HEAD(Math.max(14, Math.min(29, z)));
+      return [s.cy, s.rx, (s.ryTop + s.ryBot) * 0.5];
     },
-    gum: PAL.gum,
-    palate: PAL.palate,
-    tongue: PAL.tongue,
-  });
+    { hinge: jawPivot, lip: () => 25.4, tip: 28, baleen: false, skin: () => PINE_PAL.noseDark, gum: PINE_PAL.noseDark, palate: 0x6e3a32, tongue: 0xa85e5e }
+  );
 
-  const plugTorsoNeck = loftSocketPlug(body, 10, -1, 0.4, 3);
-  const plugNeckHead = loftSocketPlug(head, 15, -1, 0.4, 3);
-  const plugTailBase = loftSocketPlug(tailBase, -15, 1, 0.4, 3);
-
-  const kernel = rig(id, VOXEL_SIZE, 'quadruped', ctx, {
-    oral: { ...mouth.meta, back: 17, tip: 24 },
-    limits: SQUIRREL_JOINT_LIMITS,
-    motionFit: MOTION_FIT,
-    motionProfile: MOTION_PROFILE,
-    availableActions: AVAILABLE_ACTIONS,
+  const rigH = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
     lodStep: 2,
+    oral: mouth.meta,
+    limits: JOINT_LIMITS,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
+    motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
   });
 
-  const { part, eyeBox, eyeClear } = createEyeSculptor(kernel);
+  const add = createAnatomicalSculptor(rigH);
+  const softCoat = (x, y, z) => woolLockField(x, y, z, { amp: 0.45, lockSize: 4.6, droop: 0.2, seed: 103 });
+  let sockets = EYE_SOCKETS;
 
-  // 1. TORSO (cinnamon-russet back + cream-white chest & belly)
-  part('torso', 'root', [0, 14, 0], [-9, 8, -18], [9, 26, 13], (draw) => {
-    draw.loft(body, -16, 11, squirrelFurShade);
+  add('pelvis', 'root', [0, 19, -11], [-15, 8, -29], [15, 34, 1], ({ loft, sweep }) => {
+    loft(PINE_BODY, -25, 0, pineCoatShader, { relief: softCoat, maxReliefPad: 1.4 });
+    sweep(
+      [
+        { x: 0, y: 18.2, z: -22, rx: 6.8, ry: 6.4 },
+        { x: 0, y: 17.8, z: -26.5, rx: 3.4, ry: 3.2 },
+      ],
+      (x, y, z) => pineCoatShader(x, y, z, 0),
+      { capStart: true, capEnd: 'dome' }
+    );
   });
 
-  // 2. NECK_0 (agile alert neck)
-  part('neck_0', 'torso', [0, 18, 10], [-7, 13, 5], [7, 28, 18], (draw) => {
-    plugTorsoNeck.draw(draw.loft, PAL.russetDeep);
-    draw.loft(body, 9, 17, squirrelFurShade);
+  add('torso', 'pelvis', [0, 23, 0], [-14, 11, -7], [14, 36, 21], ({ loft, plug }) => {
+    plug(PINE_BODY, 0, -1, 0.34, PINE_PAL.snowBib, 2);
+    loft(PINE_BODY, 0, 16, pineCoatShader, { relief: softCoat, maxReliefPad: 1.4 });
   });
 
-  // 3. HEAD (oralSculpt nibbling muzzle + recessed glossy black round eyes with flush russet orbital rim)
-  part('head', 'neck_0', [0, 23, 15], [-8, 17, 9], [8, 31, 27], (draw) => {
-    plugNeckHead.draw(draw.loft, PAL.russetDeep);
-    draw.loft(head, 12, 25, (x, y, z, ny, nx, depth) => {
-      if (z >= 19 && z <= 21 && Math.abs(x) <= 2) {
-        const yRoof = Math.abs(x) <= 1 ? 23 : 21;
-        if (y < yRoof) return null;
-      }
-      const col = mouth.upper(x, y, z, ny, nx, depth);
-      if (col == null) return null;
-      if (col === mouth.meta.throat || col === PAL.palate || col === PAL.gum) {
-        return squirrelFurShade(x, y, z, ny, nx);
-      }
-      return col;
-    });
-    // Interior-only vertical throat bulkhead at z = 17 wrapped below/sides in cream chin/cheek fur
-    for (let x = -2; x <= 2; x++) draw.point(x, 17, 17, PAL.bellyCream);
-    for (let y = 18; y <= 22; y++) {
-      for (const sx of [-3, 3]) draw.point(sx, y, 17, PAL.bellyCream);
-      for (let x = -2; x <= 2; x++) draw.point(x, y, 17, mouth.meta.throat);
-    }
-    // Interior-only vaulted palate roof (z = 19..21)
-    for (let z = 19; z <= 21; z++) {
-      for (const sx of [-2, 2]) {
-        for (let y = 21; y <= 23; y++) draw.point(sx, y, z, squirrelFurShade(sx, y, z, 0, sx / 4));
-      }
-      for (let x = -1; x <= 1; x++) {
-        draw.point(x, 23, z, x === 0 ? PAL.palate : squirrelFurShade(x, 23, z, 0, x / 4));
-        draw.point(x, 24, z, PAL.russetMid);
-      }
-    }
-    mouth.dentition(draw, true);
+  add('neck_0', 'torso', [0, 25, 14], [-10, 18, 10], [10, 35, 22], ({ sweep }) => {
+    sweep(
+      [
+        { x: 0, y: 24.4, z: 13, rx: 7.0, ry: 6.6 },
+        { x: 0, y: 26.8, z: 16, rx: 6.4, ry: 6.0 },
+        { x: 0, y: 28.2, z: 18.5, rx: 6.0, ry: 5.6 },
+      ],
+      (x, y, z) => pineCoatShader(x, y, z, (y - 25) / 6),
+      { startCollar: { length: 3, bendRad: 0.34 }, endCollar: { length: 3, bendRad: 0.32 } }
+    );
+  });
 
-    // Cute dark-pink nose button
-    fillBox(draw, -1, 22, 24, 1, 23, 26, PAL.noseDark);
+  // Tall vertical-S bottle-brush pine squirrel tail with fluffy Voronoi fur tufts
+  add('tail_0', 'pelvis', [0, 21, -22], [-12, 13, -40], [12, 62, -12], ({ sweep }) => {
+    sweep(
+      [
+        { x: 0, y: 20.5, z: -21, rx: 5.0, ry: 4.8 },
+        { x: 0, y: 29.0, z: -30, rx: 7.0, ry: 6.6 },
+        { x: 0, y: 42.0, z: -33, rx: 8.2, ry: 7.6 },
+        { x: 0, y: 53.0, z: -29, rx: 7.4, ry: 6.8 },
+        { x: 0, y: 57.5, z: -23, rx: 4.8, ry: 4.4 },
+      ],
+      (x, y, z) => {
+        const wl = woolLockField(x, y, z, { amp: 0.9, lockSize: 4.0, droop: 0.1, seed: 141 });
+        if (Math.abs(x) > 4.6 || wl.tuftVal < -0.3) return { color: PINE_PAL.mahogany, mat: 'fur' };
+        if (y > 46 || wl.tuftVal > 0.35) return { color: PINE_PAL.copperLight, mat: 'fur' };
+        return { color: PINE_PAL.auburn, mat: 'fur' };
+      },
+      {
+        capStart: true,
+        capEnd: 'dome',
+        startCollar: { length: 4, bendRad: 0.38 },
+        relief: (x, y, z) => woolLockField(x, y, z, { amp: 1.0, lockSize: 4.2, droop: 0.15, seed: 141 }),
+        maxReliefPad: 1.8,
+      }
+    );
+  });
 
-    // Option B recessed glossy round jet-black eyes seated 1 voxel inside the |x|=5 skull contour (zero white goggle box)
+  add('head', 'neck_0', PINE_HEAD_PIVOT, [-11, 21, 11], [11, 38, 32], ({ point, clear, loft, sweep }) => {
+    loft(PINE_HEAD, 14, 29, (x, y, z) => {
+      if (z >= 28 && Math.abs(x) <= 2 && y >= 26 && y <= 29) return { color: PINE_PAL.noseDark, mat: 'skin' };
+      if (y < 24.6) return { color: PINE_PAL.snowBib, mat: 'fur' };
+      return { color: z > 22 ? PINE_PAL.copperLight : PINE_PAL.auburn, mat: 'fur' };
+    }, { maxReliefPad: 1.0 });
+    // Soft puffy cheek contour + dark rounded nose button
     for (const s of [-1, 1]) {
-      for (let y = 23; y <= 27; y++) {
-        for (let z = 17; z <= 20; z++) eyeClear(s * 6, y, z);
-      }
-      for (let y = 24; y <= 25; y++) {
-        for (let z = 18; z <= 19; z++) {
-          eyeClear(s * 5, y, z);
-          draw.point(s * 3, y, z, PAL.eyeBlack);
-        }
-      }
-      eyeBox(s * 4, 24, 18, s * 4, 25, 19, (x, y, z) => (
-        y === 25 && z === 19 ? PAL.eyeGlint : PAL.eyeBlack
-      ), 'eye_cornea');
-      // Flush reddish-brown squirrel fur brow & lower orbital rim strictly at |x| = 4..5
-      for (let z = 18; z <= 19; z++) {
-        eyeBox(s * 5, 26, z, s * 5, 26, z, PAL.russetMid, 'eyelid_skin');
-        eyeBox(s * 4, 26, z, s * 4, 26, z, PAL.russetDeep, 'eyelid_skin');
-        eyeBox(s * 5, 23, z, s * 5, 23, z, PAL.russetMid, 'eyelid_skin');
-      }
-      for (let y = 23; y <= 26; y++) {
-        draw.point(s * 5, y, 17, squirrelFurShade(s * 5, y, 17, 0.2, s * 0.8));
-        draw.point(s * 5, y, 20, squirrelFurShade(s * 5, y, 20, 0.2, s * 0.8));
-      }
-    }
-  });
-
-  // 4. JAW (independent pinecone-nibbling lower jaw carved by oralSculpt)
-  part('jaw', 'head', [0, 20, 17], [-5, 17, 16], [5, 23, 25], (draw) => {
-    draw.loft(head, 16, 24, (x, y, z, ny, nx, depth) => {
-      if (z >= 19 && z <= 21 && Math.abs(x) <= 2) {
-        const yTop = Math.abs(x) === 2 ? 20 : 18;
-        if (y > yTop) return null;
-      }
-      const col = mouth.lower(x, y, z, ny, nx, depth);
-      if (col == null) return null;
-      if (col === mouth.meta.throat || col === PAL.tongue || col === PAL.gum) {
-        return PAL.bellyCream;
-      }
-      return col;
-    });
-    for (let z = 17; z <= 18; z++) {
-      for (let x = -2; x <= 2; x++) {
-        for (let y = 18; y <= 20; y++) draw.point(x, y, z, PAL.bellyCream);
-      }
-    }
-    for (let z = 19; z <= 21; z++) {
-      for (const sx of [-2, 2]) {
-        for (let y = 18; y <= 20; y++) draw.point(sx, y, z, PAL.bellyCream);
-      }
-      for (let x = -1; x <= 1; x++) {
-        draw.point(x, 17, z, PAL.bellyCream);
-        draw.point(x, 18, z, x === 0 ? PAL.tongue : PAL.bellyCream);
-      }
-    }
-    for (let z = 22; z <= 23; z++) {
-      for (let x = -1; x <= 1; x++) {
-        draw.point(x, 18, z, PAL.bellyCream);
-        draw.point(x, 19, z, PAL.bellyCream);
-      }
-    }
-    mouth.dentition(draw, false);
-  });
-
-  // 5. ICONIC TUFTED POINTED EARS (`ear_L`, `ear_R`)
-  for (const side of [-1, 1]) {
-    const earName = side < 0 ? 'ear_L' : 'ear_R';
-    const px = side * 4;
-    part(earName, 'head', [px, 28, 14], [px - 3, 26, 11], [px + 3, 39, 17], (draw) => {
-      // Pointed pinna (y = 28..34)
-      for (let y = 28; y <= 34; y++) {
-        const t = (y - 28) / 6;
-        const halfW = Math.max(0, Math.round(2 * (1 - t * 0.7)));
-        for (let dx = -halfW; dx <= halfW; dx++) {
-          for (let dz = -1; dz <= 1; dz++) {
-            const isInner = dz === 1 && Math.abs(dx) <= 1 && y < 33;
-            draw.point(px + dx, y, 14 + dz, isInner ? PAL.earInner : PAL.earOuter);
-          }
-        }
-      }
-      // Signature wispy dark-russet pine-squirrel ear tufts rising above tip (y = 35..38)
-      draw.rod(
+      sweep(
         [
-          [px, 34, 14, 1.1],
-          [px + side * 1, 38, 13, 0.7],
+          { x: s * 4.5, y: 26.8, z: 21.5, rx: 3.1, ry: 2.6 },
+          { x: s * 4.0, y: 26.5, z: 25.0, rx: 2.3, ry: 2.0 },
         ],
-        PAL.earTuft,
+        () => ({ color: PINE_PAL.copperLight, mat: 'fur' }),
+        { capStart: true, capEnd: true }
+      );
+    }
+    point(0, 28, 30, PINE_PAL.noseDark, 'skin');
+    point(-1, 27, 30, PINE_PAL.noseDark, 'skin');
+    point(0, 27, 30, PINE_PAL.noseDark, 'skin');
+    point(1, 27, 30, PINE_PAL.noseDark, 'skin');
+
+    sockets = sculptOptionBLateralEyes({
+      point,
+      clear,
+      headPivot: PINE_HEAD_PIVOT,
+      voxelSize: VOXEL_SIZE,
+      eyeXAbs: PINE_EYE_POS[0],
+      eyeY: PINE_EYE_POS[1],
+      eyeZ: PINE_EYE_POS[2],
+      bone: 'head',
+      halfLenZ: 2,
+      halfH: 1,
+      pupilShape: 'Round',
+      irisHex: PINE_PAL.irisDark,
+      irisBrightHex: PINE_PAL.irisBright,
+      pupilHex: PINE_PAL.pupil,
+      scleraHex: PINE_PAL.sclera,
+      catchlightHex: PINE_PAL.catchlight,
+      eyelidHex: PINE_PAL.eyelid,
+      browHex: PINE_PAL.brow,
+      nocturnal: false,
+    });
+  });
+
+  add('jaw', 'head', jawPivot, [-6, 21, 19], [6, 27, 29], ({ sweep }) => {
+    sweep(
+      [
+        { x: 0, y: 24.8, z: 20, rx: 3.8, ry: 1.8 },
+        { x: 0, y: 24.6, z: 25, rx: 2.8, ry: 1.5 },
+        { x: 0, y: 24.8, z: 27.6, rx: 1.9, ry: 1.2 },
+      ],
+      () => ({ color: PINE_PAL.snowBib, mat: 'fur' }),
+      { capStart: true, capEnd: true }
+    );
+  });
+
+  // Iconic tall dark-tufted Eurasian pine squirrel ears (articulated)
+  for (const s of [-1, 1]) {
+    const tag = s < 0 ? 'L' : 'R';
+    add(`ear_${tag}`, 'head', [s * 4.5, 34, 17], [s < 0 ? -11 : 0, 31, 11], [s < 0 ? 0 : 11, 52, 22], ({ sweep }) => {
+      sweep(
+        [
+          { x: s * 4.5, y: 34.0, z: 17.5, rx: 2.5, ry: 2.3 },
+          { x: s * 5.2, y: 39.5, z: 16.5, rx: 2.1, ry: 1.7 },
+          { x: s * 5.6, y: 45.0, z: 15.5, rx: 1.3, ry: 1.1 },
+          { x: s * 5.8, y: 49.5, z: 14.5, rx: 0.85, ry: 0.75 },
+        ],
+        (x, y, z) => {
+          if (y > 41) return { color: PINE_PAL.tuftChar, mat: 'fur' };
+          if (z > 16.8 && Math.abs(x) < 5.1) return { color: PINE_PAL.earShell, mat: 'skin' };
+          return { color: PINE_PAL.auburn, mat: 'fur' };
+        },
+        { capStart: true, capEnd: 'dome' }
       );
     });
   }
 
-  // 6. MULTI-SEGMENT FLUFFY ARCHED S-SHAPED BUSHY TAIL (`tail_1 -> tail_2 -> tail_3`)
-  const tailPlumeShade = (x, y, z, dx = 0, dy = 0, dz = 0) => {
-    const n = hash3(x, y, z);
-    const r = Math.hypot(dx, dy, dz);
-    if (r > 0.78 && n > 0.55) return PAL.tailFrost;
-    if (r > 0.65) return n > 0.5 ? PAL.copperLight : PAL.russetBright;
-    return n > 0.6 ? PAL.russetMid : PAL.russetDeep;
-  };
-
-  part('tail_1', 'torso', [0, 15, -14], [-7, 12, -25], [7, 29, -9], (draw) => {
-    plugTailBase.draw(draw.loft, PAL.russetDeep);
-    draw.loft(tailBase, -23, -14, (x, y, z) => (hash3(x, y, z) > 0.6 ? PAL.russetBright : PAL.russetMid));
-    fillEllipsoid(draw, 0, 22, -20, 4.8, 5.2, 4.6, tailPlumeShade);
-  });
-
-  part('tail_2', 'tail_1', [0, 26, -21], [-8, 22, -26], [8, 39, -9], (draw) => {
-    // Sweeping plush middle plume curving high upward and forward over the back
-    fillEllipsoid(draw, 0, 30, -19, 5.8, 6.2, 5.4, tailPlumeShade);
-    fillEllipsoid(draw, 0, 34, -15, 6.2, 5.6, 5.6, tailPlumeShade);
-  });
-
-  part('tail_3', 'tail_2', [0, 36, -12], [-8, 31, -17], [8, 44, 2], (draw) => {
-    // High S-curved fluffy plume crest arching forward above the shoulders
-    fillEllipsoid(draw, 0, 38, -8, 6.0, 5.0, 6.0, tailPlumeShade);
-    fillEllipsoid(draw, 0, 37, -2, 4.6, 4.0, 4.2, (x, y, z, dx, dy, dz) => {
-      if (dz > 0.35 && hash3(x, y, z) > 0.45) return PAL.tailFrost;
-      return tailPlumeShade(x, y, z, dx, dy, dz);
-    });
-  });
-
-  // 7. NIMBLE FORE LEGS & SPRINGY HIND LEGS (leg_{FL,FR,BL,BR}_upper -> lower -> paw_{FL,FR,BL,BR})
-  for (const side of [-1, 1]) {
-    const tag = side < 0 ? 'L' : 'R';
-    const fx = side * 5;
-    const bx = side * 6;
-
-    // Front grasping limbs
-    part(`leg_F${tag}_upper`, 'torso', [fx, 12, 8], [fx - 3, 5, 4], [fx + 3, 15, 11], (draw) => {
-      draw.rod(
+  // Agile perched forelegs + grasping paws
+  for (const [id, s] of [['FL', -1], ['FR', 1]]) {
+    const lx = s * 6.0;
+    add(`leg_${id}_upper`, 'torso', [lx, 18, 10], [lx - 5, 8, 3], [lx + 5, 25, 17], ({ limb }) => {
+      limb(
         [
-          [fx, 12, 8, 2.2],
-          [fx, 6, 7, 1.7],
+          { x: lx, y: 21.0, z: 10.5, rxLat: 3.2, rxMed: 2.9, rFront: 3.4, rBack: 3.5 },
+          { x: lx, y: 14.5, z: 9.2, rxLat: 2.6, rxMed: 2.4, rFront: 2.8, rBack: 2.9 },
+          { x: lx, y: 9.8, z: 9.8, rxLat: 2.3, rxMed: 2.1, rFront: 2.4, rBack: 2.5 },
         ],
-        PAL.russetMid,
+        (x, y, z) => pineCoatShader(x, y, z, 0),
+        { sideSign: s, capStart: true, capEnd: true }
       );
     });
 
-    part(`leg_F${tag}_lower`, `leg_F${tag}_upper`, [fx, 6, 7], [fx - 3, 1, 5], [fx + 3, 8, 11], (draw) => {
-      draw.rod(
+    add(`leg_${id}_lower`, `leg_${id}_upper`, [lx, 10, 10], [lx - 4, 2, 6], [lx + 4, 13, 16], ({ limb }) => {
+      limb(
         [
-          [fx, 6, 7, 1.6],
-          [fx, 2, 8, 1.4],
+          { x: lx, y: 10.5, z: 10.0, rxLat: 2.2, rxMed: 2.1, rFront: 2.3, rBack: 2.4 },
+          { x: lx, y: 6.5, z: 11.2, rxLat: 2.0, rxMed: 1.9, rFront: 2.1, rBack: 2.2 },
+          { x: lx, y: 3.0, z: 12.2, rxLat: 2.0, rxMed: 1.9, rFront: 2.1, rBack: 2.1 },
         ],
-        PAL.russetBright,
+        () => ({ color: PINE_PAL.pawRust, mat: 'fur' }),
+        { sideSign: s, capStart: true, capEnd: true }
       );
     });
 
-    part(`paw_F${tag}`, `leg_F${tag}_lower`, [fx, 2, 8], [fx - 3, 0, 6], [fx + 3, 4, 13], (draw) => {
-      fillBox(draw, fx - 1, 0, 7, fx + 1, 2, 10, (x, y) => (y === 0 ? PAL.pawPad : PAL.copperLight));
-      // Nimble arboreal fingers & tiny claws at y = 0
-      for (const tx of [-1, 0, 1]) {
-        draw.point(fx + tx, 0, 11, PAL.claw);
-        draw.point(fx + tx, 1, 11, PAL.copperLight);
-      }
-    });
-
-    // Springy arboreal hind limbs
-    part(`leg_B${tag}_upper`, 'torso', [bx, 14, -10], [bx - 4, 6, -14], [bx + 4, 19, -4], (draw) => {
-      draw.rod(
-        [
-          [bx, 15, -10, 3.2],
-          [bx, 8, -7, 2.3],
-        ],
-        PAL.russetMid,
-      );
-    });
-
-    part(`leg_B${tag}_lower`, `leg_B${tag}_upper`, [bx, 8, -7], [bx - 3, 1, -14], [bx + 3, 10, -5], (draw) => {
-      draw.rod(
-        [
-          [bx, 8, -7, 2.1],
-          [bx, 2, -12, 1.6],
-        ],
-        PAL.russetBright,
-      );
-    });
-
-    // Long gripping arboreal hind foot grounded flat at exact y === 0
-    part(`paw_B${tag}`, `leg_B${tag}_lower`, [bx, 2, -12], [bx - 3, 0, -14], [bx + 3, 4, -5], (draw) => {
-      fillBox(draw, bx - 1, 0, -13, bx + 1, 2, -7, (x, y) => (y === 0 ? PAL.pawPad : PAL.copperLight));
-      for (const tx of [-1, 0, 1]) {
-        draw.point(bx + tx, 0, -6, PAL.claw);
-      }
+    add(`paw_${id}`, `leg_${id}_lower`, [lx, 3, 12], [lx - 5, 0, 9], [lx + 5, 5, 19], ({ sweep, point }) => {
+      buildGraspingPaw(sweep, point, lx, 12.2, 3.6, 1.5, 2.4);
     });
   }
 
-  const handle = kernel.complete();
-  handle.lodLevel = ctx.lodLevel ?? 0;
-  handle.lodStep = lodStep;
-  return handle;
-}
+  // Solid crouched hind haunches + grasping hind paws
+  for (const [id, s] of [['BL', -1], ['BR', 1]]) {
+    const hx = s * 7.8;
+    add(`leg_${id}_upper`, 'pelvis', [hx, 16, -11], [hx - 7, 7, -23], [hx + 7, 25, -1], ({ sweep, limb }) => {
+      sweep(
+        [
+          { x: hx - s * 1.1, y: 16.5, z: -10.5, rx: 4.6, ry: 6.5 },
+          { x: hx - s * 0.4, y: 13.0, z: -12.5, rx: 4.2, ry: 5.6 },
+          { x: hx, y: 9.5, z: -14.8, rx: 3.2, ry: 3.8 },
+        ],
+        (x, y, z) => pineCoatShader(x, y, z, 0),
+        { capStart: true, capEnd: true }
+      );
+      limb(
+        [
+          { x: hx, y: 17.0, z: -12.2, rxLat: 4.2, rxMed: 3.8, rFront: 5.6, rBack: 5.0 },
+          { x: hx, y: 12.0, z: -11.8, rxLat: 3.6, rxMed: 3.3, rFront: 4.8, rBack: 4.4 },
+          { x: hx, y: 9.0, z: -15.5, rxLat: 2.9, rxMed: 2.7, rFront: 3.4, rBack: 3.1 },
+        ],
+        () => ({ color: PINE_PAL.mahogany, mat: 'fur' }),
+        { sideSign: s, capStart: true, capEnd: true }
+      );
+    });
 
-function _w8aOrig_buildVisual(ctx = {}) {
-  const handle = buildPineRedSquirrelRig(ASSET_ID, ctx);
-  if (ctx.scope?.onDispose) {
-    const dispose = handle.dispose.bind(handle);
-    const cancel = ctx.scope.onDispose(dispose);
-    handle.dispose = () => {
-      cancel?.();
-      dispose();
-    };
+    add(`leg_${id}_lower`, `leg_${id}_upper`, [hx, 9, -15], [hx - 5, 2, -21], [hx + 5, 13, -9], ({ limb }) => {
+      limb(
+        [
+          { x: hx, y: 10.0, z: -15.4, rxLat: 2.8, rxMed: 2.6, rFront: 3.1, rBack: 2.9 },
+          { x: hx, y: 6.4, z: -16.8, rxLat: 2.4, rxMed: 2.3, rFront: 2.7, rBack: 2.5 },
+          { x: hx, y: 3.5, z: -14.8, rxLat: 2.3, rxMed: 2.2, rFront: 2.5, rBack: 2.4 },
+        ],
+        () => ({ color: PINE_PAL.pawRust, mat: 'fur' }),
+        { sideSign: s, capStart: true, capEnd: true }
+      );
+    });
+
+    add(`paw_${id}`, `leg_${id}_lower`, [hx, 4, -14], [hx - 5, 0, -20], [hx + 5, 6, -4], ({ sweep, point }) => {
+      buildGraspingPaw(sweep, point, hx, -13.0, 4.8, 4.2, 2.6);
+    });
   }
-  return handle;
+
+  const res = rigH.complete();
+  res.speciesTaxonomy = SPECIES_TAXONOMY;
+  res.expressionSpec = EXPRESSION_SPEC;
+  res.eyeProfile = EYE_PROFILE;
+  res.eyeSockets = sockets;
+  res.availableActions = AVAILABLE_ACTIONS;
+  res.motionProfile = MOTION_PROFILE;
+  res.motionFit = MOTION_FIT;
+  return res;
 }
 
-function _w8aOrig_createInstance(ctx = {}) {
-  return buildVisual(ctx);
-}
+export function build(ctx = {}) { return buildVisual(ctx); }
+export function createInstance(ctx = {}) { return buildVisual(ctx); }
 
-function _w8aOrig_build(ctx = {}) {
-  return buildVisual(ctx);
-}
-
-const SQUIRREL_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({
+export const ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
-  name: '松林红松鼠',
-  nameEn: 'Pine Red Squirrel',
-  rigCategory: 'quadruped',
-  voxelSizeMeters: VOXEL_SIZE,
-  packId: PACK_ID,
-  buildRigFn(materials, voxelSize = VOXEL_SIZE) {
-    return buildPineRedSquirrelRig(ASSET_ID, {
-      lodLevel: 0,
-      voxelSizeMeters: voxelSize,
-      materials,
-    });
-  },
-  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
-    if (rigHandle && typeof rigHandle.animate === 'function') {
-      rigHandle.animate(elapsed, animState);
-    }
-  },
-});
-
-export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
-  id: ASSET_ID,
-  itemId: ASSET_ID,
+  itemId: ITEM_ID,
   packId: PACK_ID,
   name: '松林红松鼠',
   nameEn: 'Pine Red Squirrel',
-  lore: '穿梭于针叶松林冠层的灵巧红松鼠，红棕肉桂背毛配奶油白腹与标志性耳簇毛，身后高高卷拱三段蓬松大毛尾。',
   category: 'fauna',
-  domain: 'fauna',
-  baseClass: 'ArticulatedCreatureSculptBase',
   contractVersion: CONTRACT_VERSION,
-  canonicalCoordinates: CANONICAL_COORDINATES,
-  canonicalUnits: CANONICAL_UNITS,
-  craftTier: MASTER,
-  tags: Object.freeze(['fauna', 'wildlife', 'pine_forest', 'squirrel', 'rodent', 'quadruped']),
-  geometrySpec: Object.freeze({
-    geometryId: `geom_${ASSET_ID}`,
-    geometryMode: 'greedy_micro_voxel',
-    usesSmoothPrimitives: false,
-    declaredPrimitives: 96,
-    maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'soft_fur', 'glossy_eye']),
-    instanced: false,
-    voxelSizeMeters: VOXEL_SIZE,
-    geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
-  }),
-  creatureMeta: Object.freeze({
-    rigCategory: 'quadruped',
-    voxelSizeMeters: VOXEL_SIZE,
-    plainNamingVerified: true,
-    speciesId: 'pine_red_squirrel',
-  }),
-  eyeSockets: EYE_SOCKETS,
-  motionProfile: MOTION_PROFILE,
-  availableActions: AVAILABLE_ACTIONS,
-  motionFit: MOTION_FIT,
-  polymorphicInstance: SQUIRREL_ARCHETYPE_INSTANCE,
+  voxelSize: VOXEL_SIZE,
+  voxelSizeMeters: VOXEL_SIZE,
+  archetype: 'quadruped',
   buildVisual,
-  createInstance,
   build,
-}));
+  createInstance,
+  availableActions: AVAILABLE_ACTIONS,
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
+  eyeProfile: EYE_PROFILE,
+  eyeSockets: EYE_SOCKETS,
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  jointLimits: JOINT_LIMITS,
+});
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
-
-export function buildVisual(...args) {
-  return _w8aAttachContracts(_w8aOrig_buildVisual(...args));
-}
-
-export function build(...args) {
-  return _w8aAttachContracts(_w8aOrig_build(...args));
-}
-
-export function createInstance(...args) {
-  return _w8aAttachContracts(_w8aOrig_createInstance(...args));
-}

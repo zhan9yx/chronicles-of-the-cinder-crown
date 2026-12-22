@@ -1,35 +1,15 @@
 /**
  * @file src/content/packs/monsters/mh_monster_ecology_parts/b6_p2_obsidian_boar.js
- * Session 5 Phase 2 - Wave P2F30 Seat neon03:
- * `c6_mhe_obsidian_boar` (packId: `pack_c6_mh_monster_ecology_parts`)
- * 黑曜野猪 / Obsidian Tusk Boar.
- *
- * Creature V3.2 (Skills 04 + 11 + 17) mastercraft:
- * - Volcanic heavy-armored charging boar lofted continuously via `axialProfile` +
- *   `sculptor` + `loftSocketPlug` across a high-shouldered hunched silhouette
- *   plated in overlapping obsidian keratin armor with warm molten-amber seam
- *   glow, coarse slag-caked hide, broad flat rooting snout, and sweeping
- *   upward-curved obsidian tusks.
- * - Powerful articulated rooting and goring jaw carved via `oralSculpt`
- *   (`oral: mouth.meta`), paired with alert ear bones (`ear_L`, `ear_R`) and
- *   tufted volcanic short tail (`tail`).
- * - Muscular cloven-hoofed ungulate limbs (`leg_{FL,FR,BL,BR}_{upper,lower}` +
- *   `foot_{FL,FR,BL,BR}`) strictly grounded at `y = 0` (`groundOffsetY = 0`)
- *   with `motionFit` (`preset: 'ungulate'`, FL/FR/BL/BR contacts).
+ * Wave-9B (W9B-05) Quadruped Anatomy V2 upgrade:
+ * `c6_mhe_obsidian_boar` (Obsidian Tusk Boar / 黑曜野猪).
  */
 
-import {
-  CANONICAL_COORDINATES,
-  CANONICAL_UNITS,
-  CONTRACT_VERSION,
-} from '../../../../contracts/validators.js';
-import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
-  axialProfile,
-  sculptor,
-  loftSocketPlug,
+  anatomicalProfile,
+  coatFlowRelief,
+  createAnatomicalSculptor,
+  sculptOptionBLateralEyes,
 } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import {
@@ -37,876 +17,367 @@ import {
   validateExpressionSpec,
 } from '../../shared/FacialExpressionContract.js';
 
-// --- Wave-8A Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
+export const ASSET_ID = 'c6_mhe_obsidian_boar';
+export const PACK_ID = 'pack_c6_mh_monster_ecology_parts';
+export const VOXEL_SIZE = 0.014;
+
 export const SPECIES_TAXONOMY = Object.freeze({
-  clade: "horse_cattle_swine",
-  archetype: "ungulate_quadruped",
-  intelligenceTier: "Low",
-  dignityTier: "WildPredator",
+  clade: 'horse_cattle_swine',
+  archetype: 'ungulate_quadruped',
+  intelligenceTier: 'Low',
+  dignityTier: 'WildPredator',
 });
 export const speciesTaxonomy = SPECIES_TAXONOMY;
 
-export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: 0.012,
-  channels: {
-    eyelids: {
-      eyeWidthV: 4,
-      eyeHeightV: 2,
-      lashHex: '#221b18',
-      eyelidHex: "#544438",
-    },
-    mouth: {
-      bone: 'jaw',
-      lipHex: '#3b2c22',
-      backingHex: '#1f1612',
-    },
-    overlays: {
-      eyeGlow01: 0.05,
-      eyeGlowHex: "#e8b654",
-    },
-  },
-});
-export const expressionSpec = EXPRESSION_SPEC;
-
-export const EYE_SOCKETS = Object.freeze([
-  {
-    "side": "L",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        -0.168,
-        0,
-        0.105
-      ],
-      "max": [
-        -0.126,
-        0.084,
-        0.231
-      ]
-    },
-    "center": [
-      -0.147,
-      0.021,
-      0.189
-    ],
-    "facing": [
-      -1,
-      0,
-      0
-    ],
-    "voxelSize": 0.021,
-    "pupilShape": "HorizontalRect",
-    "irisHex": "#e8b654",
-    "eyelidHex": 2236454,
-    "nocturnal": false,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris",
-    "nightEyeStyle": {
-      "mode": "luminous_iris_ring",
-      "ringHex": "#e8b654",
-      "catchlightHex": "#eef6ff",
-      "maxPupilFillRatio": 0.6
-    }
-  },
-  {
-    "side": "R",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        0.147,
-        0,
-        0.105
-      ],
-      "max": [
-        0.189,
-        0.084,
-        0.231
-      ]
-    },
-    "center": [
-      0.168,
-      0.021,
-      0.189
-    ],
-    "facing": [
-      1,
-      0,
-      0
-    ],
-    "voxelSize": 0.021,
-    "pupilShape": "HorizontalRect",
-    "irisHex": "#e8b654",
-    "eyelidHex": 2236454,
-    "nocturnal": false,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris",
-    "nightEyeStyle": {
-      "mode": "luminous_iris_ring",
-      "ringHex": "#e8b654",
-      "catchlightHex": "#eef6ff",
-      "maxPupilFillRatio": 0.6
-    }
-  }
-]);
-export const eyeSockets = EYE_SOCKETS;
-
-function _w8aAttachContracts(handle) {
-  if (!handle || typeof handle !== 'object') return handle;
-  if (Object.isFrozen(handle)) {
-    return Object.freeze({
-      ...handle,
-      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
-      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
-      eyeSockets: EYE_SOCKETS,
-    });
-  }
-  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
-  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
-  handle.eyeSockets = EYE_SOCKETS;
-  return handle;
-}
-
-function _w8aWrapAssetEntry(entry) {
-  if (!entry || typeof entry !== 'object') return entry;
-  const patched = {
-    ...entry,
-    expressionSpec: EXPRESSION_SPEC,
-    speciesTaxonomy: SPECIES_TAXONOMY,
-    eyeSockets: EYE_SOCKETS,
-  };
-  for (const key of ['buildVisual', 'build', 'createInstance']) {
-    if (typeof entry[key] === 'function') {
-      const orig = entry[key].bind(entry);
-      patched[key] = (...args) => _w8aAttachContracts(orig(...args));
-    }
-  }
-  return Object.freeze(patched);
-}
-
-
-export const ASSET_ID = 'c6_mhe_obsidian_boar';
-export const PACK_ID = 'pack_c6_mh_monster_ecology_parts';
-const VOXEL_SIZE = 0.021; // 21mm per voxel (~1.85m long, ~0.82m wide, ~1.10m tall)
-
-/* ============================================================================
- * 1. Coherent Obsidian Plate, Molten Amber Seam & Slag Hide Palettes
- * ========================================================================== */
-
-const OBSIDIAN_PLATE = paint('ashlar', 0x1e2028);
-const OBSIDIAN_SHEEN = paint('ashlar', 0x353947);
-const SLAG_HIDE = paint('fur', 0x3a3230);
-const SLAG_MUD = paint('fur', 0x524038);
-const BELLY_ASH = paint('fur', 0x4b4340);
-const SNOUT_DISC = paint('ashlar', 0x5c4743);
-const TUSK_DARK = paint('ashlar', 0x262833);
-const TUSK_IVORY = paint('ashlar', 0x9aa0b2);
-const HOOF_OBSIDIAN = paint('ashlar', 0x16171c);
-const EMBER_AMBER = 0xe87b1e;
-const EMBER_DEEP = 0x9e3410;
-const EYE_FIERY = 0xff8818;
-const EYE_PUPIL = 0x120c0a;
-
-const ORAL_GUM = 0x9e4a4c;
-const ORAL_PALATE = 0xb55e60;
-const ORAL_TONGUE = 0xc96c6e;
-
-/* ============================================================================
- * 2. Charging Ungulate Motion Profile, 4-Hoof Fit & Action Repertoire
- * ========================================================================== */
-
 export const EYE_PROFILE = Object.freeze({
   pupilShape: 'HorizontalRect',
-  nocturnalDilate: 0.35,
-  nightGlow: 0.12,
-  moodTint: 'warm_amber',
+  nocturnalDilate: false,
+  nightGlow: 0.22,
+  moodTint: Object.freeze([0.98, 0.44, 0.14]),
 });
 export const eyeProfile = EYE_PROFILE;
 
-const _W8A_LEGACY_EYE_SOCKETS = Object.freeze([
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  eyeProfile: EYE_PROFILE,
+  browHex: '#201e24',
+  lipHex: '#2b2428',
+  backingHex: '#151216',
+});
+export const expressionSpec = EXPRESSION_SPEC;
+if (!validateExpressionSpec(EXPRESSION_SPEC).ok) {
+  throw new Error('ObsidianBoar invalid EXPRESSION_SPEC');
+}
+
+const HEAD_PIVOT = [0, 50, 38];
+const EYE_X = 10.6;
+const EYE_Y = 53;
+const EYE_Z = 50;
+
+export const EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
     bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([-0.168, 0, 0.105]),
-      max: Object.freeze([-0.126, 0.084, 0.231]),
-    }),
-    center: Object.freeze([-0.147, 0.021, 0.189]),
+    center: Object.freeze([-EYE_X * VOXEL_SIZE, (EYE_Y - HEAD_PIVOT[1]) * VOXEL_SIZE, (EYE_Z - HEAD_PIVOT[2]) * VOXEL_SIZE]),
     facing: Object.freeze([-1, 0, 0]),
-    voxelSize: 0.021,
+    voxelSize: VOXEL_SIZE,
     pupilShape: 'HorizontalRect',
-    irisHex: 0xe85a1c,
-    eyelidHex: 0x222026,
+    irisHex: '#ff6c1e',
+    eyelidHex: '#2b2832',
     nocturnal: false,
+    lod0Style: 'optionB_lateral',
+    lod1Style: 'option1_micro_iris',
   }),
   Object.freeze({
     side: 'R',
     bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([0.147, 0, 0.105]),
-      max: Object.freeze([0.189, 0.084, 0.231]),
-    }),
-    center: Object.freeze([0.168, 0.021, 0.189]),
+    center: Object.freeze([EYE_X * VOXEL_SIZE, (EYE_Y - HEAD_PIVOT[1]) * VOXEL_SIZE, (EYE_Z - HEAD_PIVOT[2]) * VOXEL_SIZE]),
     facing: Object.freeze([1, 0, 0]),
-    voxelSize: 0.021,
+    voxelSize: VOXEL_SIZE,
     pupilShape: 'HorizontalRect',
-    irisHex: 0xe85a1c,
-    eyelidHex: 0x222026,
+    irisHex: '#ff6c1e',
+    eyelidHex: '#2b2832',
     nocturnal: false,
+    lod0Style: 'optionB_lateral',
+    lod1Style: 'option1_micro_iris',
   }),
 ]);
-const _W8A_LEGACY_eyeSockets = EYE_SOCKETS;
+export const eyeSockets = EYE_SOCKETS;
 
+export const AVAILABLE_ACTIONS = Object.freeze(['idle', 'walk', 'run', 'attack', 'attack_charge', 'graze', 'hit_flinch', 'stagger', 'sleep', 'death']);
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
   idle: 'forage',
-  strideHz: 1.8,
-  sway: 0.064,
-  lateral: 0.026,
-  counter: 0.056,
-  tailLag: 0.34,
-  crestLag: 0.18,
-  breathHz: 0.56,
-  breath: 0.012,
-  curiosity: 0.28,
-  windup: 0.26,
-  strike: 0.12,
-  recovery: 0.3,
-  intelligenceTier: 'Low',
-  attackStyle: 'tusk_gore',
-  emergentActions: Object.freeze(['snout_root_soil', 'dust_bathe', 'hoof_paw_ground', 'doze', 'sleep', 'flee_panic']),
-  eyeProfile: EYE_PROFILE,
+  strideHz: 1.85,
+  sway: 0.042,
+  lateral: 0.03,
+  counter: 0.04,
+  tailLag: 0.32,
+  breathHz: 0.45,
+  breath: 0.014,
   anatomicalPreset: 'ungulate',
   bendSign: 1,
+  eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
 });
-
-export const AVAILABLE_ACTIONS = Object.freeze([
-  'graze',
-  'backstep',
-  'attack_bite',
-  'attack_charge',
-  'attack_stomp',
-  'roar',
-  'special',
-  'hit_flinch',
-  'stagger',
-  'sleep',
-  'death',
-]);
-
-// Cloven obsidian hooves pivots sit at y = 3 voxels, soles strictly at y = 0 (-3 * 0.021 = -0.063m)
-const SOLE_Y_M = Number((-3 * VOXEL_SIZE).toFixed(5));
-const SOLE_Z_M = Number((1.5 * VOXEL_SIZE).toFixed(5));
-const UP_AXIS = Object.freeze([0, 1, 0]);
-const FWD_AXIS = Object.freeze([0, 0, 1]);
 
 export const MOTION_FIT = Object.freeze({
   version: 1,
   preset: 'ungulate',
+  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
   contacts: Object.freeze([
-    Object.freeze({
-      id: 'FL',
-      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'foot_FL']),
-      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
-      up: UP_AXIS,
-      forward: FWD_AXIS,
-    }),
-    Object.freeze({
-      id: 'FR',
-      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'foot_FR']),
-      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
-      up: UP_AXIS,
-      forward: FWD_AXIS,
-    }),
-    Object.freeze({
-      id: 'BL',
-      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'foot_BL']),
-      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
-      up: UP_AXIS,
-      forward: FWD_AXIS,
-    }),
-    Object.freeze({
-      id: 'BR',
-      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'foot_BR']),
-      at: Object.freeze([0, SOLE_Y_M, SOLE_Z_M]),
-      up: UP_AXIS,
-      forward: FWD_AXIS,
-    }),
+    Object.freeze({ id: 'FL', chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'hoof_FL']), at: Object.freeze([0, -0.096, 0.02]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'FR', chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'hoof_FR']), at: Object.freeze([0, -0.096, 0.02]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'BL', chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'hoof_BL']), at: Object.freeze([0, -0.096, 0.02]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
+    Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'hoof_BR']), at: Object.freeze([0, -0.096, 0.02]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
   ]),
   anchors: Object.freeze([
-    Object.freeze({
-      id: 'muzzle',
-      bone: 'head',
-      at: Object.freeze([
-        0,
-        Number((-2.5 * VOXEL_SIZE).toFixed(5)),
-        Number((18 * VOXEL_SIZE).toFixed(5)),
-      ]),
-      up: UP_AXIS,
-      forward: FWD_AXIS,
-    }),
-    Object.freeze({
-      id: 'shoulder_crest',
-      bone: 'torso',
-      at: Object.freeze([
-        0,
-        Number((19 * VOXEL_SIZE).toFixed(5)),
-        Number((12 * VOXEL_SIZE).toFixed(5)),
-      ]),
-      up: UP_AXIS,
-      forward: FWD_AXIS,
-    }),
+    Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, -0.03, 0.28]), up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) }),
   ]),
 });
 
-/* ============================================================================
- * 3. Continuous High-Shouldered Obsidian Boar Axial Profile (Rump -> Broad Snout)
- * ========================================================================== */
+const PAL = Object.freeze({
+  obsidian: 0x201e26,
+  obsHighlight: 0x353142,
+  obsDeep: 0x15131a,
+  ember: 0xf56e20,
+  emberBright: 0xffa83c,
+  snout: 0x3a323a,
+  tuskBase: 0x282430,
+  tuskTip: 0xff7824,
+  hoof: 0x111014,
+  irisDark: 0xd94e0c,
+  irisBright: 0xffa82c,
+  pupil: 0x140c08,
+  sclera: 0x42241a,
+  catchlight: 0xfff0c0,
+  eyelid: 0x2b2832,
+});
 
-const BODY_PROFILE = axialProfile([
-  [-28, 25.0, 7.2, 7.8],
-  [-20, 27.0, 11.4, 10.6],
-  [-8, 28.5, 13.0, 11.8],
-  [6, 30.0, 14.2, 13.4],
-  [18, 30.5, 13.6, 13.2],
-  [27, 29.0, 11.0, 11.0],
-  [35, 27.5, 9.6, 9.6],
-  [43, 25.0, 6.6, 6.8],
-  [49, 23.6, 4.6, 4.6],
+function hash3(x, y, z) {
+  let n = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 2147483647)) | 0;
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+}
+
+const TORSO = anatomicalProfile([
+  { z: -42, cy: 46, rx: 11, ryTop: 11, ryBot: 10 },
+  { z: -26, cy: 47, rx: 17, ryTop: 16.5, ryBot: 16.0 },
+  { z: -2, cy: 48, rx: 20, ryTop: 19.5, ryBot: 18.5 },
+  { z: 22, cy: 52, rx: 22.5, ryTop: 23.0, ryBot: 20.5 },
+  { z: 36, cy: 51, rx: 18, ryTop: 18.5, ryBot: 16.5 },
 ]);
 
-const MOUTH_LIP = (z) => 22.6 - Math.max(0, (z - 36) * 0.1);
+const HEAD = anatomicalProfile([
+  { z: 38, cy: 50, rx: 12.0, ryTop: 11.4, ryBot: 9.8 },
+  { z: 50, cy: 49, rx: 11.6, ryTop: 10.8, ryBot: 9.4 },
+  { z: 60, cy: 45, rx: 8.4, ryTop: 7.6, ryBot: 7.0 },
+  { z: 68, cy: 43, rx: 6.2, ryTop: 5.5, ryBot: 5.2 },
+]);
 
-function shadeObsidianBoar(x, y, z, v, u) {
-  // Broad flat rooting snout disc at nose tip
-  if (z >= 48) {
-    return SNOUT_DISC(x, y, z);
-  }
-  // Layered overlapping obsidian keratin dorsal & shoulder plates with warm amber seam glow
-  if (v > 0.16 && z >= -22 && z <= 38) {
-    const seam = Math.abs((z - Math.round(Math.abs(x) * 0.35)) % 7);
-    if (seam === 0) {
-      return v > 0.42 ? EMBER_AMBER : EMBER_DEEP;
-    }
-    if (seam === 1) {
-      return OBSIDIAN_SHEEN(x, y, z);
-    }
-    return OBSIDIAN_PLATE(x, y, z);
-  }
-  // Volcanic mud-caked underbelly
-  if (v < -0.5) {
-    return BELLY_ASH(x, y, z);
-  }
-  // Coarse volcanic slag hide on flanks
-  if (Math.abs(u) > 0.55 && ((x + z) & 3) === 0) {
-    return SLAG_MUD(x, y, z);
-  }
-  return SLAG_HIDE(x, y, z);
+const coatRel = coatFlowRelief({ scale: 0.24, amplitude: 1.4 });
+
+function shadeObsidian(x, y, z) {
+  const vein = Math.abs(Math.sin(z * 0.18 + Math.abs(x) * 0.22)) > 0.94 && y > 40 && y < 65;
+  if (vein) return { color: PAL.ember, mat: 'emissive' };
+  const h = hash3(x, y, z);
+  return { color: h > 0.62 ? PAL.obsHighlight : h < 0.25 ? PAL.obsDeep : PAL.obsidian, mat: 'stone' };
 }
 
-/* ============================================================================
- * 4. Sculpt Helpers (Tapered Tubes, Obsidian Crest Spines & Cloven Hooves)
- * ========================================================================== */
+function buildObsidianBoarRig(assetId = ASSET_ID, ctx = {}) {
+  const jawPivot = [0, 44, 48];
+  const mouth = oralSculpt(
+    (z) => {
+      const s = HEAD(Math.max(38, Math.min(68, z)));
+      return [s.cy, s.rx, (s.ryTop + s.ryBot) * 0.5];
+    },
+    { hinge: jawPivot, lip: () => 44.5, tip: 66, baleen: false, skin: () => PAL.obsDeep, gum: PAL.snout, palate: 0x62241e, tongue: 0xc2482c }
+  );
 
-function fillTaperedTube(point, x0, y0, z0, x1, y1, z1, r0, r1, shadeFn) {
-  const steps = Math.max(8, Math.ceil(Math.hypot(x1 - x0, y1 - y0, z1 - z0) * 1.5));
-  for (let i = 0; i <= steps; i += 1) {
-    const t = i / steps;
-    const cx = x0 + (x1 - x0) * t;
-    const cy = y0 + (y1 - y0) * t;
-    const cz = z0 + (z1 - z0) * t;
-    const r = r0 + (r1 - r0) * t;
-    const ir = Math.ceil(r);
-    for (let dy = -ir; dy <= ir; dy += 1) {
-      for (let dz = -ir; dz <= ir; dz += 1) {
-        for (let dx = -ir; dx <= ir; dx += 1) {
-          if (dx * dx + dy * dy + dz * dz <= r * r) {
-            const px = Math.round(cx + dx);
-            const py = Math.round(cy + dy);
-            const pz = Math.round(cz + dz);
-            const col = shadeFn(px, py, pz, t);
-            if (col != null) point(px, py, pz, col);
-          }
-        }
-      }
-    }
-  }
-}
-
-function addObsidianBackBlade(point, z, yBase, height) {
-  for (let h = 0; h <= height; h += 1) {
-    const u = h / Math.max(1, height);
-    const py = yBase + h;
-    const pz = Math.round(z - u * 2.0);
-    const col = h === 0
-      ? EMBER_DEEP
-      : u > 0.65
-        ? OBSIDIAN_SHEEN(0, py, pz)
-        : OBSIDIAN_PLATE(0, py, pz);
-    point(0, py, pz, col);
-    if (u < 0.6) {
-      point(-1, py, pz, OBSIDIAN_PLATE(-1, py, pz));
-      point(1, py, pz, OBSIDIAN_PLATE(1, py, pz));
-    }
-  }
-}
-
-function fillClovenBoarHoof(point, footX, footZ) {
-  // Stout ankle pastern & twin cloven obsidian hoof toes strictly grounded at y = 0..3
-  for (let dx = -2; dx <= 2; dx += 1) {
-    for (let dz = -2; dz <= 2; dz += 1) {
-      if (dx * dx + dz * dz <= 5) {
-        point(footX + dx, 2, footZ + dz, SLAG_HIDE(footX + dx, 2, footZ + dz));
-        point(footX + dx, 3, footZ + dz, SLAG_MUD(footX + dx, 3, footZ + dz));
-      }
-    }
-  }
-  // Left & right cloven hoof lobes with clear center cleft at y = 0..2
-  for (const s of [-1, 1]) {
-    for (let dz = -1; dz <= 3; dz += 1) {
-      for (let dx = 1; dx <= 2; dx += 1) {
-        const px = footX + s * dx;
-        const pz = footZ + dz;
-        point(px, 0, pz, HOOF_OBSIDIAN(px, 0, pz));
-        point(px, 1, pz, dz === 3 ? OBSIDIAN_SHEEN(px, 1, pz) : HOOF_OBSIDIAN(px, 1, pz));
-      }
-    }
-    // Rear dewclaws above heel
-    point(footX + s * 2, 2, footZ - 2, HOOF_OBSIDIAN(footX + s * 2, 2, footZ - 2));
-  }
-}
-
-/* ============================================================================
- * 5. Articulated Obsidian Tusk Boar Rig Builder (Lazy)
- * ========================================================================== */
-
-function _w8aOrig_build(ctx = {}) {
-  const mouth = oralSculpt(BODY_PROFILE, {
-    hinge: [0, 22.4, 36],
-    lip: MOUTH_LIP,
-    tip: 47,
-    skin: shadeObsidianBoar,
-    gum: ORAL_GUM,
-    palate: ORAL_PALATE,
-    tongue: ORAL_TONGUE,
-  });
-
-  // Seamless socket plugs across pelvis -> torso -> neck -> head
-  const pelvisToTorsoPlug = loftSocketPlug(BODY_PROFILE, -4, 1, 0.18, 2);
-  const torsoToPelvisPlug = loftSocketPlug(BODY_PROFILE, -4, -1, 0.18, 2);
-  const torsoToNeckPlug = loftSocketPlug(BODY_PROFILE, 22, 1, 0.18, 2);
-  const neckToTorsoPlug = loftSocketPlug(BODY_PROFILE, 22, -1, 0.18, 2);
-  const neckToHeadPlug = loftSocketPlug(BODY_PROFILE, 31, 1, 0.2, 2);
-  const headToNeckPlug = loftSocketPlug(BODY_PROFILE, 31, -1, 0.2, 2);
-
-  const builder = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
+  const rigH = rig(assetId, VOXEL_SIZE, 'quadruped', ctx, {
+    lodStep: 2,
+    oral: mouth.meta,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
     motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
     availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
-    motionFit: ctx.motionFit ?? MOTION_FIT,
-    oral: mouth.meta,
-    solve(n, t, clip) {
-      const isCharge = clip === 'attack_charge' || clip === 'run' || clip === 'special';
-      const isGore = clip === 'attack' || clip === 'attack_bite';
-      const isGraze = clip === 'graze';
-
-      if (n.name === 'neck') {
-        if (isCharge) {
-          // Lower head into unstoppable obsidian battering-ram charge
-          n.rotation.x += 0.38;
-        } else if (isGore) {
-          // Upward tusk-goring toss
-          n.rotation.x -= 0.32 * Math.sin(t * 6.5);
-        } else if (isGraze) {
-          n.rotation.x += 0.52 + 0.08 * Math.sin(t * 3.2);
-        }
-      } else if (n.name === 'jaw') {
-        n.rotation.x += isGore || clip === 'roar'
-          ? 0.42 * (0.5 + 0.5 * Math.sin(t * 7.2))
-          : 0.05 * (0.5 + 0.5 * Math.sin(t * 2.0));
-      } else if (n.name === 'ear_L' || n.name === 'ear_R') {
-        const s = n.name.endsWith('_R') ? 1 : -1;
-        n.rotation.z += s * 0.14 * Math.sin(t * 3.6 + (s > 0 ? 0.6 : 0));
-      } else if (n.name === 'tail') {
-        n.rotation.y += (isCharge ? 0.45 : 0.22) * Math.sin(t * (isCharge ? 8.5 : 3.4));
-      }
-    },
   });
 
+  const part = createAnatomicalSculptor(rigH);
+  let sockets = EYE_SOCKETS;
 
-function sculptorWithEyeMat(r) {
-  const base = sculptor(r);
-  return (name, parent, pivot, lo, hi, fn) => {
-    if (name !== 'head' && name !== 'jaw') return base(name, parent, pivot, lo, hi, fn);
-    const dims = lo.map((n, i) => hi[i] - n + 1);
-    r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
-      const [a, b, c] = lo;
-      const clear = (x, y, z) => g.clear(x - a, y - b, z - c);
-      const point = (x, y, z, color, mat = 1) => {
-        if (mat === 'eye_cornea' || mat === 'eyelid_skin') {
-          g.clear(x - a, y - b, z - c);
-          g.set(x - a, y - b, z - c, 0x161414, 1);
-        }
-        g.set(x - a, y - b, z - c, color, mat);
-      };
-      // Same rasterization as AnatomyLoft.sculptor, so the head keeps its canonical silhouette and shading.
-      const rod = (nodes, color) => g.sculptTaperedSpine(
-        nodes.map(([x, y, z, r0]) => ({ x: x - a, y: y - b, z: z - c, r: r0 })),
-        { color, stepsPerSeg: 44 },
-      );
-      function loft(profile, start, end, shade) {
-        for (let z = start; z <= end; z++) {
-          const [cy, rx, ry] = profile(z);
-          for (let x = -Math.floor(rx); x <= rx; x++) {
-            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
-            for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
-              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
-              if (color != null) point(x, y, z, color);
-            }
-          }
-        }
-      }
-      fn({ point, clear, loft, rod });
-    });
-  };
-}
-
-  const add = sculptorWithEyeMat(builder);
-
-  // 1. Pelvis: Compact Muscular Rear Haunches with Obsidian Plates
-  add('pelvis', 'root', [0, 27, -15], [-14, 15, -30], [14, 42, -1], ({ point, loft }) => {
-    loft(BODY_PROFILE, -28, -4, shadeObsidianBoar);
-    pelvisToTorsoPlug.draw(loft, OBSIDIAN_PLATE);
-    addObsidianBackBlade(point, -14, 37, 5);
-    addObsidianBackBlade(point, -21, 35, 4);
+  part('pelvis', 'root', [0, 47, -22], [-26, 26, -48], [26, 68, -2], ({ loft }) => {
+    loft(TORSO, -42, -2, shadeObsidian, { relief: coatRel, maxReliefPad: 1.8 });
   });
 
-  // 2. Torso: Towering Hunched Shoulders with Layered Obsidian Armor & Jagged Dorsal Crest
-  add('torso', 'pelvis', [0, 29, -4], [-16, 15, -8], [16, 51, 26], ({ point, loft }) => {
-    loft(BODY_PROFILE, -4, 22, shadeObsidianBoar);
-    torsoToPelvisPlug.draw(loft, OBSIDIAN_PLATE);
-    torsoToNeckPlug.draw(loft, OBSIDIAN_PLATE);
-    // Prominent jagged obsidian dorsal ridge blades along the hunched shoulders
-    addObsidianBackBlade(point, 0, 41, 6);
-    addObsidianBackBlade(point, 7, 43, 7);
-    addObsidianBackBlade(point, 14, 43, 8);
-    addObsidianBackBlade(point, 20, 42, 6);
-  });
-
-  // 3. Neck: Thick Armored Battering-Ram Boar Neck
-  add('neck', 'torso', [0, 29, 22], [-12, 18, 19], [12, 46, 35], ({ point, loft }) => {
-    loft(BODY_PROFILE, 22, 31, shadeObsidianBoar);
-    neckToTorsoPlug.draw(loft, OBSIDIAN_PLATE);
-    neckToHeadPlug.draw(loft, OBSIDIAN_PLATE);
-    addObsidianBackBlade(point, 26, 39, 6);
-  });
-
-  // 4. Head: Broad Rooting Snout, Fierce Molten Eyes & Sweeping Upward Obsidian Tusks
-  add('head', 'neck', [0, 28, 31], [-14, 18, 28], [14, 42, 54], ({ point, clear, loft }) => {
-    const isOral = (c) => c === mouth.meta.throat || c === ORAL_GUM || c === ORAL_PALATE || c === ORAL_TONGUE;
-    loft(BODY_PROFILE, 31, 49, (x, y, z, v, u, depth) => {
-      const c = mouth.upper(x, y, z, v, u, depth);
-      if (c == null) return null;
-      return isOral(c) ? shadeObsidianBoar(x, y, z, v, u) : c;
-    });
-    mouth.dentition({ point }, true);
-    // Interior-only throat bulkhead at z = 36 strictly enclosed inside obsidian skull
-    for (let x = -2; x <= 2; x += 1) {
-      for (let y = 20; y <= 24; y += 1) point(x, y, 36, mouth.meta.throat);
-      point(x, 19, 36, OBSIDIAN_PLATE(x, 19, 36));
-    }
-    // Vaulted interior palate (z = 43..44) strictly enclosed beneath snout bridge
-    for (let z = 43; z <= 44; z += 1) {
-      for (let x = -2; x <= 2; x += 1) {
-        const ax = Math.abs(x);
-        const roofY = ax === 0 ? 26 : ax === 1 ? 24 : 23;
-        for (let y = 18; y < roofY; y += 1) clear(x, y, z);
-        if (ax === 0) {
-          point(0, roofY, z, ORAL_PALATE);
-          point(0, roofY + 1, z, OBSIDIAN_PLATE(0, roofY + 1, z));
-        } else {
-          for (let y = roofY; y <= 26; y += 1) point(x, y, z, OBSIDIAN_PLATE(x, y, z));
-        }
-      }
-    }
-    headToNeckPlug.draw(loft, OBSIDIAN_PLATE);
-
-    // Broad flat rooting nose disc with dark nostrils
-    for (let dx = -3; dx <= 3; dx += 1) {
-      for (let dy = 21; dy <= 26; dy += 1) {
-        if (dx * dx + (dy - 23.5) * (dy - 23.5) <= 10.5) {
-          point(dx, dy, 50, SNOUT_DISC(dx, dy, 50));
-        }
-      }
-    }
-    point(-2, 24, 50, HOOF_OBSIDIAN(-2, 24, 50));
-    point(2, 24, 50, HOOF_OBSIDIAN(2, 24, 50));
-
-    // Fiery molten eyes tucked beneath obsidian brow plates
-    for (const sx of [-1, 1]) {
-      for (let z = 36; z <= 41; z += 1) {
-        point(sx * 7, 31, z, OBSIDIAN_SHEEN(sx * 7, 31, z), 'eyelid_skin');
-        point(sx * 8, 31, z, OBSIDIAN_SHEEN(sx * 8, 31, z), 'eyelid_skin');
-        point(sx * 7, 30, z, OBSIDIAN_SHEEN(sx * 7, 30, z), 'eyelid_skin');
-        point(sx * 8, 30, z, OBSIDIAN_SHEEN(sx * 8, 30, z), 'eyelid_skin');
-      }
-      for (let dx = 7; dx <= 8; dx += 1) {
-        for (let dy = 28; dy <= 29; dy += 1) {
-          for (let dz = 39; dz <= 40; dz += 1) {
-            point(sx * dx, dy, dz, (dy === 29 && dz === 40) ? EYE_PUPIL : EYE_FIERY, 'eye_cornea');
-          }
-        }
-      }
-
-      // Sweeping heavy upward-curved obsidian tusks emerging from cheek sides
-      fillTaperedTube(point, sx * 5, 22, 43, sx * 10, 25, 47, 2.3, 1.8, (x, y, z) =>
-        TUSK_DARK(x, y, z),
-      );
-      fillTaperedTube(point, sx * 10, 25, 47, sx * 12, 33, 51, 1.8, 0.85, (x, y, z, t) =>
-        t > 0.5 ? TUSK_IVORY(x, y, z) : TUSK_DARK(x, y, z),
+  part('torso', 'pelvis', [0, 49, -2], [-28, 26, -14], [28, 86, 40], ({ loft, plug, sweep }) => {
+    plug(TORSO, -2, -1, 0.35, PAL.obsDeep, 2);
+    loft(TORSO, -2, 36, shadeObsidian, { relief: coatRel, maxReliefPad: 2.0 });
+    // Glowing obsidian-shard dorsal ridge
+    for (const sp of [
+      { z: 30, y0: 71, y1: 84, r: 3.6 },
+      { z: 20, y0: 70, y1: 83, r: 3.4 },
+      { z: 10, y0: 66, y1: 77, r: 3.0 },
+      { z: -2, y0: 62, y1: 72, r: 2.8 },
+    ]) {
+      sweep(
+        [
+          { x: 0, y: sp.y0, z: sp.z, rx: sp.r, ry: sp.r },
+          { x: 0, y: sp.y1, z: sp.z - 4, rx: 1.1, ry: 1.1 },
+        ],
+        (x, y) => ({ color: y > (sp.y0 + sp.y1) * 0.62 ? PAL.emberBright : PAL.obsidian, mat: y > (sp.y0 + sp.y1) * 0.62 ? 'emissive' : 'stone' }),
+        { capStart: true, capEnd: true }
       );
     }
   });
 
-  // 5. Jaw: Heavy Articulated Lower Boar Mandible
-  add('jaw', 'head', [0, 22, 36], [-6, 17, 35], [6, 24, 48], ({ point, clear, rod, loft }) => {
-    const isOral = (c) => c === mouth.meta.throat || c === ORAL_GUM || c === ORAL_PALATE || c === ORAL_TONGUE;
-    // TMJ hinge pin across the jaw pivot (explicit bone piece; keeps the jaw seated on the skull in every pose)
-    rod([[-2.134, 22.4, 36, 3.25], [2.134, 22.4, 36, 3.25]], OBSIDIAN_PLATE);
-    loft(BODY_PROFILE, 36, 47, (x, y, z, v, u, depth) => {
-      const c = mouth.lower(x, y, z, v, u, depth);
-      if (c == null) return null;
-      return isOral(c) ? shadeObsidianBoar(x, y, z, v, u) : c;
-    });
-    mouth.dentition({ point }, false);
-    // Interior-only cupped tongue trough (z = 43..44) strictly enclosed by obsidian chin & jaw walls
-    for (let z = 43; z <= 44; z += 1) {
-      for (let x = -2; x <= 2; x += 1) {
-        const ax = Math.abs(x);
-        const floorY = ax === 0 ? 20 : ax === 1 ? 21 : 23;
-        for (let y = floorY + 1; y <= 24; y += 1) clear(x, y, z);
-        point(x, 19, z, OBSIDIAN_PLATE(x, 19, z));
-        if (ax === 0) {
-          point(0, floorY, z, ORAL_TONGUE);
-        } else {
-          for (let y = 20; y <= floorY; y += 1) point(x, y, z, OBSIDIAN_PLATE(x, y, z));
-        }
-      }
-    }
-    for (let z = 45; z <= 47; z += 1) {
-      point(0, 20, z, OBSIDIAN_PLATE(0, 20, z));
-    }
-  });
-
-  // 6. Alert Pointed Boar Ears (`ear_L`, `ear_R`)
-  for (const [sideName, sx] of [
-    ['L', -1],
-    ['R', 1],
-  ]) {
-    const ex = sx * 7;
-    add(
-      `ear_${sideName}`,
-      'head',
-      [ex, 34, 34],
-      [Math.min(ex, ex + sx * 5) - 2, 33, 30],
-      [Math.max(ex, ex + sx * 5) + 2, 43, 37],
-      ({ point }) => {
-        fillTaperedTube(point, ex, 34, 34, ex + sx * 4, 41, 33, 2.1, 0.8, (x, y, z, t) =>
-          t > 0.65 ? OBSIDIAN_PLATE(x, y, z) : SLAG_HIDE(x, y, z),
-        );
-      },
+  part('neck_0', 'torso', [0, 51, 32], [-20, 32, 26], [20, 72, 46], ({ sweep }) => {
+    sweep(
+      [
+        { x: 0, y: 51, z: 30, rx: 16.5, ry: 16.5 },
+        { x: 0, y: 50, z: 40, rx: 13.0, ry: 12.2 },
+      ],
+      shadeObsidian,
+      { startCollar: { length: 4, bendRad: 0.35 }, endCollar: { length: 4, bendRad: 0.32 } }
     );
+  });
+
+  part('head', 'neck_0', HEAD_PIVOT, [-16, 36, 34], [16, 66, 72], ({ point, clear, loft }) => {
+    loft(HEAD, 38, 68, (x, y, z) => ({
+      color: z > 63 ? PAL.snout : shadeObsidian(x, y, z).color,
+      mat: 'stone',
+    }), { maxReliefPad: 1.5 });
+    sockets = sculptOptionBLateralEyes({
+      point, clear, headPivot: HEAD_PIVOT, voxelSize: VOXEL_SIZE,
+      eyeXAbs: EYE_X, eyeY: EYE_Y, eyeZ: EYE_Z, bone: 'head',
+      halfLenZ: 2, halfH: 1, pupilShape: 'HorizontalRect',
+      irisHex: PAL.irisDark, irisBrightHex: PAL.irisBright,
+      pupilHex: PAL.pupil, scleraHex: PAL.sclera,
+      catchlightHex: PAL.catchlight, eyelidHex: PAL.eyelid,
+      browHex: PAL.obsDeep, nocturnal: false,
+    });
+  });
+
+  part('jaw', 'head', jawPivot, [-10, 34, 44], [10, 50, 68], ({ sweep }) => {
+    sweep(
+      [
+        { x: 0, y: 42, z: 48, rx: 7.0, ry: 3.4 },
+        { x: 0, y: 41, z: 58, rx: 5.5, ry: 2.7 },
+        { x: 0, y: 40.5, z: 65, rx: 4.4, ry: 2.2 },
+      ],
+      () => ({ color: PAL.obsDeep, mat: 'stone' }),
+      { capStart: true, capEnd: true }
+    );
+  });
+
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    part(`tusk_${side}`, 'head', [s * 6, 41, 60], [s < 0 ? -24 : 2, 36, 52], [s < 0 ? -2 : 24, 64, 84], ({ sweep }) => {
+      sweep(
+        [
+          { x: s * 6, y: 41, z: 60, rx: 2.8, ry: 2.8 },
+          { x: s * 13, y: 43, z: 65, rx: 2.4, ry: 2.4 },
+          { x: s * 18, y: 49, z: 72, rx: 1.8, ry: 1.8 },
+          { x: s * 16, y: 58, z: 76, rx: 1.1, ry: 1.1 },
+        ],
+        (x, y) => ({ color: y > 50 ? PAL.tuskTip : PAL.tuskBase, mat: y > 50 ? 'emissive' : 'horn' }),
+        { capStart: true, capEnd: true }
+      );
+    });
+
+    part(`ear_${side}`, 'head', [s * 10, 58, 42], [s < 0 ? -20 : 6, 52, 36], [s < 0 ? -6 : 20, 70, 48], ({ sweep }) => {
+      sweep(
+        [
+          { x: s * 10, y: 58, z: 42, rx: 2.6, ry: 2.6 },
+          { x: s * 13, y: 63, z: 40, rx: 1.8, ry: 1.8 },
+        ],
+        () => ({ color: PAL.obsHighlight, mat: 'stone' }),
+        { capStart: true, capEnd: true }
+      );
+    });
   }
 
-  // 7. Short Tufted Volcanic Boar Tail (`tail`)
-  add('tail', 'pelvis', [0, 26, -28], [-4, 17, -38], [4, 29, -26], ({ point }) => {
-    fillTaperedTube(point, 0, 26, -27, 0, 21, -34, 1.8, 1.1, (x, y, z) =>
-      SLAG_HIDE(x, y, z),
-    );
-    // Dark obsidian-bristle tail tuft at tip
-    fillTaperedTube(point, 0, 21, -34, 0, 18, -36, 2.0, 1.2, (x, y, z) =>
-      OBSIDIAN_PLATE(x, y, z),
+  part('tail_0', 'pelvis', [0, 45, -40], [-7, 22, -52], [7, 52, -34], ({ sweep }) => {
+    sweep(
+      [
+        { x: 0, y: 46, z: -38, rx: 2.4, ry: 2.4 },
+        { x: 0, y: 36, z: -45, rx: 1.8, ry: 1.8 },
+        { x: 0, y: 27, z: -47, rx: 2.6, ry: 2.6 },
+      ],
+      (x, y) => ({ color: y < 34 ? PAL.ember : PAL.obsDeep, mat: y < 34 ? 'emissive' : 'stone' }),
+      { capStart: true, capEnd: true }
     );
   });
 
-  // 8. Muscular Cloven-Hoofed Four Limbs (Grounded strictly at y = 0)
-  const legDefs = [
-    { key: 'FL', parent: 'torso', hipX: -9, hipY: 23, hipZ: 14, kneeX: -9, kneeY: 12, kneeZ: 15, footX: -9, footZ: 16 },
-    { key: 'FR', parent: 'torso', hipX: 9, hipY: 23, hipZ: 14, kneeX: 9, kneeY: 12, kneeZ: 15, footX: 9, footZ: 16 },
-    { key: 'BL', parent: 'pelvis', hipX: -8, hipY: 22, hipZ: -17, kneeX: -8, kneeY: 12, kneeZ: -19, footX: -8, footZ: -17 },
-    { key: 'BR', parent: 'pelvis', hipX: 8, hipY: 22, hipZ: -17, kneeX: 8, kneeY: 12, kneeZ: -19, footX: 8, footZ: -17 },
+  const limbs = [
+    { id: 'FL', s: -1, parent: 'torso', topZ: 20, midZ: 17, kneeZ: 18, footZ: 19, front: true },
+    { id: 'FR', s: 1, parent: 'torso', topZ: 20, midZ: 17, kneeZ: 18, footZ: 19, front: true },
+    { id: 'BL', s: -1, parent: 'pelvis', topZ: -24, midZ: -28, kneeZ: -27, footZ: -24, front: false },
+    { id: 'BR', s: 1, parent: 'pelvis', topZ: -24, midZ: -28, kneeZ: -27, footZ: -24, front: false },
   ];
 
-  for (const l of legDefs) {
-    // 8a. Upper muscular shoulder/haunch limb
-    add(
-      `leg_${l.key}_upper`,
-      l.parent,
-      [l.hipX, l.hipY, l.hipZ],
-      [l.hipX - 5, l.kneeY - 3, Math.min(l.hipZ, l.kneeZ) - 5],
-      [l.hipX + 5, l.hipY + 5, Math.max(l.hipZ, l.kneeZ) + 5],
-      ({ point }) => {
-        fillTaperedTube(point, l.hipX, l.hipY, l.hipZ, l.kneeX, l.kneeY, l.kneeZ, 4.4, 3.2, (x, y, z) =>
-          y > l.kneeY + 4 ? OBSIDIAN_PLATE(x, y, z) : SLAG_HIDE(x, y, z),
-        );
-      },
-    );
+  for (const { id, s, parent, topZ, midZ, kneeZ, footZ, front } of limbs) {
+    const x = s * 13;
+    part(`leg_${id}_upper`, parent, [x, 40, topZ], [x - 11, 18, Math.min(topZ, midZ) - 11], [x + 11, 50, Math.max(topZ, midZ) + 11], ({ limb }) => {
+      limb(
+        front
+          ? [
+            { x, y: 43, z: topZ, rxLat: 7.4, rxMed: 6.6, rFront: 7.8, rBack: 8.0 },
+            { x, y: 32, z: midZ + 1, rxLat: 5.8, rxMed: 5.2, rFront: 6.0, rBack: 6.2 },
+            { x, y: 22, z: kneeZ, rxLat: 4.8, rxMed: 4.4, rFront: 4.8, rBack: 5.0 },
+          ]
+          : [
+            { x, y: 42, z: topZ, rxLat: 8.0, rxMed: 7.2, rFront: 8.4, rBack: 8.6 },
+            { x, y: 31, z: midZ + 1, rxLat: 5.9, rxMed: 5.3, rFront: 6.2, rBack: 6.4 },
+            { x, y: 22, z: kneeZ, rxLat: 4.9, rxMed: 4.5, rFront: 4.9, rBack: 5.1 },
+          ],
+        shadeObsidian,
+        { sideSign: s, capStart: true, capEnd: true }
+      );
+    });
 
-    // 8b. Lower stout forearm/shin
-    add(
-      `leg_${l.key}_lower`,
-      `leg_${l.key}_upper`,
-      [l.kneeX, l.kneeY, l.kneeZ],
-      [l.kneeX - 4, 2, Math.min(l.kneeZ, l.footZ) - 4],
-      [l.kneeX + 4, l.kneeY + 3, Math.max(l.kneeZ, l.footZ) + 4],
-      ({ point }) => {
-        fillTaperedTube(point, l.kneeX, l.kneeY, l.kneeZ, l.footX, 3, l.footZ, 2.9, 2.3, (x, y, z) =>
-          y < 7 ? SLAG_MUD(x, y, z) : SLAG_HIDE(x, y, z),
-        );
-      },
-    );
+    part(`leg_${id}_lower`, `leg_${id}_upper`, [x, 22, kneeZ], [x - 9, 5, Math.min(kneeZ, footZ) - 9], [x + 9, 26, Math.max(kneeZ, footZ) + 9], ({ limb }) => {
+      limb(
+        [
+          { x, y: 23, z: kneeZ, rxLat: 4.6, rxMed: 4.4, rFront: 4.6, rBack: 4.8 },
+          { x, y: 15, z: (kneeZ + footZ) * 0.5, rxLat: 4.3, rxMed: 4.1, rFront: 4.3, rBack: 4.5 },
+          { x, y: 10, z: footZ, rxLat: 4.4, rxMed: 4.2, rFront: 4.4, rBack: 4.6 },
+        ],
+        () => ({ color: PAL.obsDeep, mat: 'stone' }),
+        { sideSign: s, capStart: true, capEnd: true }
+      );
+    });
 
-    // 8c. Cloven obsidian hoof strictly grounded at y = 0
-    add(
-      `foot_${l.key}`,
-      `leg_${l.key}_lower`,
-      [l.footX, 3, l.footZ],
-      [l.footX - 4, 0, l.footZ - 4],
-      [l.footX + 4, 4, l.footZ + 5],
-      ({ point }) => {
-        fillClovenBoarHoof(point, l.footX, l.footZ);
-      },
-    );
+    part(`hoof_${id}`, `leg_${id}_lower`, [x, 10, footZ], [x - 9, 0, footZ - 9], [x + 9, 13, footZ + 9], ({ hoof }) => {
+      hoof({
+        cx: x, cz: footZ, fetlockY: 11, pasternR: 4.2,
+        hoofRadiusX: 4.9, hoofLenBack: 4.7, hoofLenFront: 5.3, hoofHeight: 5,
+        pasternFwd: 0.7, cloven: true, dewclaws: true,
+        horseshoe: false, fetlockTuft: false, sideSign: s,
+        colors: {
+          pastern: { color: PAL.obsDeep, mat: 'stone' },
+          coronet: { color: PAL.hoof, mat: 'hoof' },
+          hoofWall: { color: PAL.hoof, mat: 'hoof' },
+          hoofEdge: { color: PAL.hoof, mat: 'hoof' },
+        },
+      });
+    });
   }
 
-  const handle = builder.complete();
-  handle.groundOffsetY = 0;
-  return handle;
+  const out = rigH.complete();
+  out.speciesTaxonomy = SPECIES_TAXONOMY;
+  out.expressionSpec = EXPRESSION_SPEC;
+  out.eyeProfile = EYE_PROFILE;
+  out.eyeSockets = sockets;
+  out.availableActions = AVAILABLE_ACTIONS;
+  out.motionProfile = MOTION_PROFILE;
+  out.motionFit = MOTION_FIT;
+  return out;
 }
 
-/* ============================================================================
- * 6. Lazy-Load Catalog Exports
- * ========================================================================== */
+export function buildVisual(ctx = {}) { return buildObsidianBoarRig(ASSET_ID, ctx); }
+export function build(ctx = {}) { return buildObsidianBoarRig(ASSET_ID, ctx); }
+export function createInstance(ctx = {}) { return buildObsidianBoarRig(ASSET_ID, ctx); }
 
-export const DEFAULT_BOUNDS = Object.freeze({
-  width: 0.72,
-  height: 1.09,
-  depth: 1.9,
-});
-
-export const COLLIDERS = Object.freeze([
-  Object.freeze({
-    type: 'box',
-    size: Object.freeze({ x: 0.7, y: 1.06, z: 1.85 }),
-    offset: Object.freeze({ x: 0, y: 0.53, z: 0.12 }),
-  }),
-]);
-
-export const BUDGET = Object.freeze({
-  maxVertices: 95000,
-  maxTriangles: 68000,
-  maxDrawCalls: 26,
-});
-
-export const ICON_RECIPE = Object.freeze({
-  cameraOffset: Object.freeze([1.55, 1.05, 1.65]),
-  targetOffset: Object.freeze([0, 0.52, 0.14]),
-  fov: 35,
-});
-
-export const CREATURE_META = Object.freeze({
-  ecologicalGroup: 'volcanic_basin_beast',
-  polityId: 'neutral_cinder_caldera',
-  sizeTier: 'large_beast',
-  bodySizeM: 1.85,
-  rigCategory: 'quadruped',
-  habitatMedium: 'terrestrial',
-  dietType: 'omnivore',
-  sculptMode: 'obsidian_boar',
-});
-
-function _w8aOrig_buildVisual(ctx = {}) {
-  return build(ctx);
-}
-
-function _w8aOrig_createInstance(config = {}) {
-  return new ArticulatedCreatureSculptBase({
-    id: ASSET_ID,
-    packId: PACK_ID,
-    name: ASSET_ENTRY.name,
-    nameEn: ASSET_ENTRY.nameEn,
-    category: ASSET_ENTRY.category,
-    subCategory: ASSET_ENTRY.subCategory,
-    bounds: DEFAULT_BOUNDS,
-    colliders: COLLIDERS,
-    config,
-    buildRigFn() {
-      return build({
-        lodLevel: 0,
-        motionProfile: MOTION_PROFILE,
-        availableActions: AVAILABLE_ACTIONS,
-        motionFit: MOTION_FIT,
-      });
-    },
-    animateRigFn(handle, animState = 'idle', elapsed = 0) {
-      if (handle && typeof handle.animate === 'function') {
-        handle.animate(elapsed, animState);
-      }
-    },
-  });
-}
-
-export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
-  contractVersion: CONTRACT_VERSION,
+export const ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
   packId: PACK_ID,
   name: '黑曜野猪',
   nameEn: 'Obsidian Tusk Boar',
-  lore: '喜在火山泥潭打滚裹满矿渣，低头直线猛冲难以急停，引诱其撞击岩壁便会卡住獠牙眩晕。',
-  category: 'creature',
-  subCategory: 'armored_boar',
   domain: 'monsters',
-  baseClass: 'ArticulatedCreatureSculptBase',
-  craftTier: MASTER,
-  tags: Object.freeze([
-    'monster',
-    'c6_mh_monster_ecology',
-    'obsidian_boar',
-    'boar',
-    'volcanic',
-    'quadruped',
-  ]),
-  units: CANONICAL_UNITS.length,
-  upAxis: CANONICAL_COORDINATES.up,
-  forwardAxis: CANONICAL_COORDINATES.characterForward,
-  pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
-  pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
-  bounds: DEFAULT_BOUNDS,
-  colliders: COLLIDERS,
-  budget: BUDGET,
-  iconRecipe: ICON_RECIPE,
-  creatureMeta: CREATURE_META,
-  eyeSockets: EYE_SOCKETS,
-  motionProfile: MOTION_PROFILE,
+  rigCategory: 'quadruped',
+  sizeTier: 'large',
+  voxelSizeMeters: VOXEL_SIZE,
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  expressionSpec: EXPRESSION_SPEC,
   eyeProfile: EYE_PROFILE,
-  motionFit: MOTION_FIT,
+  eyeSockets: EYE_SOCKETS,
   availableActions: AVAILABLE_ACTIONS,
-  createInstance,
+  motionProfile: MOTION_PROFILE,
+  motionFit: MOTION_FIT,
   buildVisual,
-}));
+  build,
+  createInstance,
+});
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
-
 export default ASSET_ENTRY;
-
-export function buildVisual(...args) {
-  return _w8aAttachContracts(_w8aOrig_buildVisual(...args));
-}
-
-export function build(...args) {
-  return _w8aAttachContracts(_w8aOrig_build(...args));
-}
-
-export function createInstance(...args) {
-  return _w8aAttachContracts(_w8aOrig_createInstance(...args));
-}

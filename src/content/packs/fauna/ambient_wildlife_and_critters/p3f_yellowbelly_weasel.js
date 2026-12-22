@@ -1,754 +1,471 @@
 /**
  * @file src/content/packs/fauna/ambient_wildlife_and_critters/p3f_yellowbelly_weasel.js
- * Session 5 Phase 3 (Wave P3F08 / Seat neon03) standalone Creature V3.2 module:
- * `c10_amb_yellowbelly_weasel` (pack_c10_ambient_wildlife_and_critters).
+ * Wave-9B W9B-07 | Quadruped Anatomy V2 (Mustelid Surgical Rebuild)
  *
- * Sculpted Yellow-Bellied Stone Weasel (`黄腹小鼬鼠`):
- * - Continuous `axialProfile` + `loft` + `loftSocketPlug` lithe elongated
- *   mustelid body, arched flexible neck, and alert small predator head.
- * - `oralSculpt` articulated sharp mustelid jaw (`oral: mouth.meta`).
- * - Chestnut-brown short dorsal fur sharply divided from bright saffron-yellow
- *   throat and belly, glossy dark nose, rounded ears, sleek dark-tipped tail
- *   (`tail_0..2`), and short agile paws flush at y = 0.
- * - `JointConstraints` (`jointLimits`) and `canid` `MOTION_FIT` wired into
- *   `rig()`, with `graze` lowering the snout to sniff stone-wall crevices.
+ * Asset: `c10_amb_yellowbelly_weasel`
+ * Pack: `pack_c10_ambient_wildlife_and_critters`
+ * Name: 黄腹小鼬鼠 / Yellow-Bellied Stone Weasel
+ *
+ * Authentic sleek low-slung mustelid at 0.0048m/v (~0.31m body, ~0.115m withers):
+ * - Supple elongated cylindrical mustelid trunk hugging close to the ground
+ * - Compact flattened carnivoran skull with short blunt muzzle and small rounded low ears
+ * - Short sturdy muscled legs with solid rounded thighs and 5-toe padded paws (zero hooves)
+ * - Low sweeping dark-tipped 2-segment tail and vivid golden-yellow throat/belly
  */
 
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
-import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+import {
+  ANATOMY_STATIONS,
+  anatomicalProfile,
+  coatFlowRelief,
+  createAnatomicalSculptor,
+  sculptOptionBLateralEyes,
+  valueNoise3D,
+} from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
-import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
-import {
-  CANONICAL_COORDINATES,
-  CANONICAL_UNITS,
-  CONTRACT_VERSION,
-} from '../../../../contracts/validators.js';
-import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import {
   createDefaultHumanoidExpressionSpec,
   validateExpressionSpec,
 } from '../../shared/FacialExpressionContract.js';
 
-// --- Wave-8A Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
-export const SPECIES_TAXONOMY = Object.freeze({
-  clade: "mustelid_otter",
-  archetype: "digitigrade_predator",
-  intelligenceTier: "Low",
-  dignityTier: "WildPredator",
-});
-export const speciesTaxonomy = SPECIES_TAXONOMY;
-
-export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: 0.008,
-  channels: {
-    eyelids: {
-      eyeWidthV: 4,
-      eyeHeightV: 2,
-      lashHex: '#221b18',
-      eyelidHex: "#4e4036",
-    },
-    mouth: {
-      bone: 'jaw',
-      lipHex: '#3b2c22',
-      backingHex: '#1f1612',
-    },
-    overlays: {
-      eyeGlow01: 0.25,
-      eyeGlowHex: "#f0bc4a",
-    },
-  },
-});
-export const expressionSpec = EXPRESSION_SPEC;
-
-export const EYE_SOCKETS = Object.freeze([
-  {
-    "side": "L",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        -0.032,
-        -0.008,
-        0.032
-      ],
-      "max": [
-        -0.016,
-        0.032,
-        0.064
-      ]
-    },
-    "center": [
-      -0.024,
-      0.008,
-      0.044
-    ],
-    "facing": [
-      0,
-      0,
-      1
-    ],
-    "voxelSize": 0.008,
-    "pupilShape": "Round",
-    "irisHex": "#f0bc4a",
-    "eyelidHex": 7095332,
-    "nocturnal": true,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris",
-    "nightEyeStyle": {
-      "mode": "luminous_iris_ring",
-      "ringHex": "#f0bc4a",
-      "catchlightHex": "#eef6ff",
-      "maxPupilFillRatio": 0.6
-    }
-  },
-  {
-    "side": "R",
-    "bone": "head",
-    "bounds": {
-      "min": [
-        0.024,
-        -0.008,
-        0.032
-      ],
-      "max": [
-        0.04,
-        0.032,
-        0.064
-      ]
-    },
-    "center": [
-      0.032,
-      0.008,
-      0.044
-    ],
-    "facing": [
-      0,
-      0,
-      1
-    ],
-    "voxelSize": 0.008,
-    "pupilShape": "Round",
-    "irisHex": "#f0bc4a",
-    "eyelidHex": 7095332,
-    "nocturnal": true,
-    "lod0Style": "option2_flush_rpg",
-    "lod1Style": "option1_micro_iris",
-    "nightEyeStyle": {
-      "mode": "luminous_iris_ring",
-      "ringHex": "#f0bc4a",
-      "catchlightHex": "#eef6ff",
-      "maxPupilFillRatio": 0.6
-    }
-  }
-]);
-export const eyeSockets = EYE_SOCKETS;
-
-function _w8aAttachContracts(handle) {
-  if (!handle || typeof handle !== 'object') return handle;
-  if (Object.isFrozen(handle)) {
-    return Object.freeze({
-      ...handle,
-      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
-      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
-      eyeSockets: EYE_SOCKETS,
-    });
-  }
-  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
-  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
-  handle.eyeSockets = EYE_SOCKETS;
-  return handle;
-}
-
-function _w8aWrapAssetEntry(entry) {
-  if (!entry || typeof entry !== 'object') return entry;
-  const patched = {
-    ...entry,
-    expressionSpec: EXPRESSION_SPEC,
-    speciesTaxonomy: SPECIES_TAXONOMY,
-    eyeSockets: EYE_SOCKETS,
-  };
-  for (const key of ['buildVisual', 'build', 'createInstance']) {
-    if (typeof entry[key] === 'function') {
-      const orig = entry[key].bind(entry);
-      patched[key] = (...args) => _w8aAttachContracts(orig(...args));
-    }
-  }
-  return Object.freeze(patched);
-}
-
-
 export const ASSET_ID = 'c10_amb_yellowbelly_weasel';
 export const ITEM_ID = ASSET_ID;
 export const PACK_ID = 'pack_c10_ambient_wildlife_and_critters';
-export const VOXEL_SIZE = 0.008;
+export const VOXEL_SIZE = 0.0048;
+
+export const SPECIES_TAXONOMY = Object.freeze({
+  class: 'mammal',
+  family: 'mustelid',
+  species: 'yellowbelly_weasel',
+  archetype: 'quadruped',
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
 
 export const AVAILABLE_ACTIONS = Object.freeze([
-  'idle',
-  'walk',
-  'run',
-  'attack',
-  'special',
-  'prowl',
-  'backstep',
-  'attack_pounce',
-  'hit_flinch',
-  'stagger',
-  'graze',
-  'sleep',
-  'death',
+  'idle', 'walk', 'run', 'attack', 'attack_charge', 'graze', 'hit_flinch', 'stagger', 'sleep', 'death',
 ]);
 
-function createEyeSculptor(r) {
-  let eyeG = null;
-  let eyeLo = null;
-  const origBone = r.bone.bind(r);
-  const bone = (name, parent, pivot, dims, pivotInGrid, fn) => {
-    if (!fn) return origBone(name, parent, pivot, dims, pivotInGrid);
-    return origBone(name, parent, pivot, dims, pivotInGrid, (g) => {
-      const prevG = eyeG;
-      const prevLo = eyeLo;
-      if (name === 'head') {
-        eyeG = g;
-        eyeLo = [pivot[0] - pivotInGrid[0], pivot[1] - pivotInGrid[1], pivot[2] - pivotInGrid[2]];
-      }
-      fn(g);
-      eyeG = prevG;
-      eyeLo = prevLo;
-    });
-  };
-  const part = sculptor({ bone });
-  const eyeSet = (x, y, z, color, mat) => {
-    if (!eyeG || !eyeLo) return;
-    const xi = Math.round(x);
-    const yi = Math.round(y);
-    const zi = Math.round(z);
-    const lx = xi - eyeLo[0];
-    const ly = yi - eyeLo[1];
-    const lz = zi - eyeLo[2];
-    if (lx >= 0 && lx < eyeG.dimX && ly >= 0 && ly < eyeG.dimY && lz >= 0 && lz < eyeG.dimZ) {
-      const c = typeof color === 'function' ? color(xi, yi, zi) : color;
-      if (c != null) eyeG.set(lx, ly, lz, c, mat);
-    }
-  };
-  const eyeBox = (x0, y0, z0, x1, y1, z1, colorOrFn, mat) => {
-    const xa = Math.min(x0, x1), xb = Math.max(x0, x1);
-    const ya = Math.min(y0, y1), yb = Math.max(y0, y1);
-    const za = Math.min(z0, z1), zb = Math.max(z0, z1);
-    for (let z = za; z <= zb; z++) {
-      for (let y = ya; y <= yb; y++) {
-        for (let x = xa; x <= xb; x++) {
-          const c = typeof colorOrFn === 'function' ? colorOrFn(x, y, z) : colorOrFn;
-          if (c != null) eyeSet(x, y, z, c, mat);
-        }
-      }
-    }
-  };
-  return { part, eyeSet, eyeBox };
-}
+const WEASEL_HUES = Object.freeze({
+  russetBack: 0x8a5228,
+  chestnutSpine: 0x5f3618,
+  amberFlank: 0xa46834,
+  saffronBelly: 0xe8be4c,
+  lemonThroat: 0xf4da7c,
+  earRose: 0xbf8b6a,
+  noseJet: 0x221814,
+  tailChar: 0x261c16,
+  pawSable: 0x5c371c,
+  toePad: 0x2b1b12,
+  irisDark: 0x28180e,
+  irisBright: 0x543520,
+  pupil: 0x070504,
+  sclera: 0xdcd6ca,
+  catchlight: 0xfffef8,
+  eyelid: 0x5e3b22,
+  brow: 0x422816,
+});
 
 export const EYE_PROFILE = Object.freeze({
+  scheme: 'option_b_lateral',
   pupilShape: 'Round',
-  nocturnalDilate: 0.3,
-  nightGlow: 0.15,
-  moodTint: 'natural_amber',
+  irisHex: '#28180e',
+  irisBrightHex: '#543520',
+  pupilHex: '#070504',
+  scleraHex: '#dcd6ca',
+  catchlightHex: '#fffef8',
+  eyelidHex: '#5e3b22',
+  browHex: '#422816',
+  nocturnal: false,
 });
 export const eyeProfile = EYE_PROFILE;
 
+const WEASEL_HEAD_PIVOT = [0, 18, 22];
+const W_EYE = Object.freeze({ x: 7, y: 20, z: 29 });
+
+export const EYE_SOCKETS = Object.freeze(['L', 'R'].map((side, idx) => {
+  const s = idx === 0 ? -1 : 1;
+  const toM = (v, p) => Math.round((v - p) * VOXEL_SIZE * 10000) / 10000;
+  const cx = s * (W_EYE.x - 1);
+  const ox = s * W_EYE.x;
+  return Object.freeze({
+    side,
+    bone: 'head',
+    bounds: Object.freeze({
+      min: Object.freeze([toM(Math.min(cx, ox), 0), toM(W_EYE.y - 1, WEASEL_HEAD_PIVOT[1]), toM(W_EYE.z - 2, WEASEL_HEAD_PIVOT[2])]),
+      max: Object.freeze([toM(Math.max(cx, ox) + 1, 0), toM(W_EYE.y + 2, WEASEL_HEAD_PIVOT[1]), toM(W_EYE.z + 3, WEASEL_HEAD_PIVOT[2])]),
+    }),
+    center: Object.freeze([toM(cx + 0.5, 0), toM(W_EYE.y + 0.5, WEASEL_HEAD_PIVOT[1]), toM(W_EYE.z + 0.5, WEASEL_HEAD_PIVOT[2])]),
+    facing: Object.freeze([s, 0, 0]),
+    voxelSize: VOXEL_SIZE,
+    pupilShape: 'Round',
+    irisHex: '#543520',
+    eyelidHex: '#5e3b22',
+    nocturnal: false,
+    lod0Style: 'option2_flush_rpg',
+    lod1Style: 'option1_micro_iris',
+  });
+}));
+export const eyeSockets = EYE_SOCKETS;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  eyeProfile: EYE_PROFILE,
+  browHex: '#422816',
+  lipHex: '#4a2e1e',
+  backingHex: '#18100c',
+});
+export const expressionSpec = EXPRESSION_SPEC;
+if (!validateExpressionSpec(EXPRESSION_SPEC).ok) {
+  throw new Error('YellowbellyWeasel invalid EXPRESSION_SPEC');
+}
+
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
-  anatomicalPreset: 'canid',
-  bendSign: -1,
-  hearing: 'cat',
-  idle: 'prowl',
-  strideHz: 2.95,
-  breathHz: 0.82,
-  breath: 0.014,
-  sway: 0.042,
-  lateral: 0.026,
-  counter: 0.038,
-  tailLag: 0.56,
-  crestLag: 0.22,
-  curiosity: 0.30,
-  windup: 0.22,
-  strike: 0.14,
-  recovery: 0.28,
+  idle: 'forage',
+  strideHz: 2.85,
+  sway: 0.028,
+  lateral: 0.022,
+  counter: 0.03,
+  tailLag: 0.08,
+  breathHz: 1.2,
+  breath: 0.011,
+  anatomicalPreset: 'ungulate',
+  bendSign: 1,
   eyeProfile: EYE_PROFILE,
-  intelligenceTier: 'Low',
-  attackStyle: 'nimble_stab',
-  emergentActions: Object.freeze(['paw_lick_groom', 'dust_bathe', 'sun_bask', 'doze', 'sleep', 'flee_panic']),
+  eyeSockets: EYE_SOCKETS,
 });
 
-const UP_VEC = Object.freeze([0, 1, 0]);
-const FWD_VEC = Object.freeze([0, 0, 1]);
+export const JOINT_LIMITS = Object.freeze({
+  neck_0: jointLimits('neck_0', false, { rx: [-0.45, 0.62], ry: [-0.55, 0.55], rz: [-0.24, 0.24] }),
+  head: jointLimits('head', false, { rx: [-0.36, 0.52], ry: [-0.5, 0.5], rz: [-0.22, 0.22] }),
+  jaw: jointLimits('jaw', false, { rx: [0, 0.42], ry: [0, 0], rz: [0, 0] }),
+  tail_0: jointLimits('tail_0', false, { rx: [-0.36, 0.36], ry: [-0.48, 0.48], rz: [-0.26, 0.26] }),
+  tail_1: jointLimits('tail_1', false, { rx: [-0.4, 0.4], ry: [-0.52, 0.52], rz: [-0.28, 0.28] }),
+  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 1.05], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 1.05], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [-1.05, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [-1.05, 0], ry: [-0.14, 0.14], rz: [-0.14, 0.14] }),
+});
 
+const W_AXIS = Object.freeze({ up: Object.freeze([0, 1, 0]), forward: Object.freeze([0, 0, 1]) });
 export const MOTION_FIT = Object.freeze({
   version: 1,
-  preset: 'canid',
+  preset: 'ungulate',
+  bendSign: Object.freeze({ FL: 1, FR: 1, BL: -1, BR: -1 }),
   contacts: Object.freeze([
-    Object.freeze({
-      id: 'FL',
-      chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'leg_FL_foot']),
-      at: Object.freeze([0, -2 * VOXEL_SIZE, 1 * VOXEL_SIZE]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
-    Object.freeze({
-      id: 'FR',
-      chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'leg_FR_foot']),
-      at: Object.freeze([0, -2 * VOXEL_SIZE, 1 * VOXEL_SIZE]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
-    Object.freeze({
-      id: 'BL',
-      chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'leg_BL_foot']),
-      at: Object.freeze([0, -2 * VOXEL_SIZE, 1 * VOXEL_SIZE]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
-    Object.freeze({
-      id: 'BR',
-      chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'leg_BR_foot']),
-      at: Object.freeze([0, -2 * VOXEL_SIZE, 1 * VOXEL_SIZE]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
+    Object.freeze({ id: 'FL', chain: Object.freeze(['leg_FL_upper', 'leg_FL_lower', 'paw_FL']), at: Object.freeze([0, -3 * VOXEL_SIZE, 2 * VOXEL_SIZE]), ...W_AXIS }),
+    Object.freeze({ id: 'FR', chain: Object.freeze(['leg_FR_upper', 'leg_FR_lower', 'paw_FR']), at: Object.freeze([0, -3 * VOXEL_SIZE, 2 * VOXEL_SIZE]), ...W_AXIS }),
+    Object.freeze({ id: 'BL', chain: Object.freeze(['leg_BL_upper', 'leg_BL_lower', 'paw_BL']), at: Object.freeze([0, -3 * VOXEL_SIZE, 2 * VOXEL_SIZE]), ...W_AXIS }),
+    Object.freeze({ id: 'BR', chain: Object.freeze(['leg_BR_upper', 'leg_BR_lower', 'paw_BR']), at: Object.freeze([0, -3 * VOXEL_SIZE, 2 * VOXEL_SIZE]), ...W_AXIS }),
   ]),
   anchors: Object.freeze([
-    Object.freeze({
-      id: 'snout',
-      bone: 'head',
-      at: Object.freeze([0, 0, 10 * VOXEL_SIZE]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
-    Object.freeze({
-      id: 'tail_tip',
-      bone: 'tail_2',
-      at: Object.freeze([0, 0, -10 * VOXEL_SIZE]),
-      up: UP_VEC,
-      forward: FWD_VEC,
-    }),
+    Object.freeze({ id: 'muzzle', bone: 'head', at: Object.freeze([0, 0, 13 * VOXEL_SIZE]), ...W_AXIS }),
   ]),
 });
 
-const WEASEL_JOINT_LIMITS = Object.freeze({
-  pelvis: jointLimits('pelvis', true, { rx: [-0.32, 0.32], ry: [-0.36, 0.36], rz: [-0.24, 0.24] }),
-  torso: jointLimits('torso', false, { rx: [-0.32, 0.32], ry: [-0.38, 0.38], rz: [-0.24, 0.24] }),
-  neck_0: jointLimits('neck_0', false, { rx: [-0.45, 0.68], ry: [-0.55, 0.55], rz: [-0.3, 0.3] }),
-  head: jointLimits('head', false, { rx: [-0.45, 0.62], ry: [-0.62, 0.62], rz: [-0.32, 0.32] }),
-  jaw: jointLimits('jaw', false, { rx: [0, 0.56], ry: [-0.08, 0.08], rz: [-0.05, 0.05] }),
-  ear_L: jointLimits('ear_L', false, { rx: [-0.22, 0.22], ry: [-0.28, 0.28], rz: [-0.32, 0.32] }),
-  ear_R: jointLimits('ear_R', false, { rx: [-0.22, 0.22], ry: [-0.28, 0.28], rz: [-0.32, 0.32] }),
-  tail_0: jointLimits('tail_0', false, { rx: [-0.35, 0.45], ry: [-0.6, 0.6], rz: [-0.38, 0.38] }),
-  tail_1: jointLimits('tail_1', false, { rx: [-0.38, 0.48], ry: [-0.68, 0.68], rz: [-0.42, 0.42] }),
-  tail_2: jointLimits('tail_2', false, { rx: [-0.42, 0.52], ry: [-0.74, 0.74], rz: [-0.46, 0.46] }),
-  leg_FL_upper: jointLimits('leg_FL_upper', false, { rx: [-0.72, 0.72], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
-  leg_FL_lower: jointLimits('leg_FL_lower', false, { rx: [0, 0.98], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
-  leg_FL_foot: jointLimits('leg_FL_foot', false, { rx: [-0.48, 0.48], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
-  leg_FR_upper: jointLimits('leg_FR_upper', false, { rx: [-0.72, 0.72], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
-  leg_FR_lower: jointLimits('leg_FR_lower', false, { rx: [0, 0.98], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
-  leg_FR_foot: jointLimits('leg_FR_foot', false, { rx: [-0.48, 0.48], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
-  leg_BL_upper: jointLimits('leg_BL_upper', false, { rx: [-0.75, 0.75], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
-  leg_BL_lower: jointLimits('leg_BL_lower', false, { rx: [0, 1.02], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
-  leg_BL_foot: jointLimits('leg_BL_foot', false, { rx: [-0.48, 0.48], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
-  leg_BR_upper: jointLimits('leg_BR_upper', false, { rx: [-0.75, 0.75], ry: [-0.22, 0.22], rz: [-0.22, 0.22] }),
-  leg_BR_lower: jointLimits('leg_BR_lower', false, { rx: [0, 1.02], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
-  leg_BR_foot: jointLimits('leg_BR_foot', false, { rx: [-0.48, 0.48], ry: [-0.14, 0.14], rz: [-0.16, 0.16] }),
-});
-
-const PAL = Object.freeze({
-  chestnutMain: 0x7d4421,
-  chestnutDark: 0x542b14,
-  chestnutLight: 0xa35e30,
-  tailTipDark: 0x261710,
-  saffronBright: 0xf5c83d,
-  saffronMain: 0xe6ad2c,
-  saffronCream: 0xfce186,
-  pawDark: 0x3b2214,
-  noseBlack: 0x181312,
-  eyeDark: 0x141112,
-  eyeGlint: 0xfff8e6,
-  earInner: 0xe8c78a,
-  gum: 0x2e2420,
-  palate: 0x7d3a42,
-  tongue: 0xd97c84,
-});
-
-function hash3(x, y, z) {
-  let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647);
-  n = Math.imul(n ^ (n >>> 13), 1274126177);
-  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
-}
-
-// Lithe, elongated mustelid body profile (z = -18..31)
-const BODY_PROFILE = axialProfile([
-  [-18, 9.6, 3.4, 3.6],
-  [-13, 10.6, 5.4, 5.2],
-  [-4, 11.2, 5.6, 5.2],
-  [6, 11.4, 5.4, 5.2],
-  [14, 12.6, 4.8, 4.8],
-  [20, 15.2, 4.4, 4.4],
-  [24, 16.4, 4.6, 4.2], // Small alert weasel head
-  [28, 15.8, 3.2, 3.0],
-  [31, 15.4, 2.0, 2.0],
+// Sleek low-slung tubular mustelid torso at 0.0048m/v: body ~65v (0.312m), withers ~23v (0.110m)
+const WEASEL_SPINE = anatomicalProfile([
+  { z: -30, cy: 14.5, rx: 4.0, ryTop: 4.0, ryBot: 3.4, station: ANATOMY_STATIONS.muscular_croup },
+  { z: -24, cy: 15.6, rx: 8.0, ryTop: 7.4, ryBot: 6.2, station: ANATOMY_STATIONS.muscular_croup },
+  { z: -14, cy: 16.2, rx: 9.0, ryTop: 8.0, ryBot: 6.6, station: ANATOMY_STATIONS.muscular_croup },
+  { z: 0, cy: 16.0, rx: 8.0, ryTop: 7.4, ryBot: 6.4, station: ANATOMY_STATIONS.deep_ribcage },
+  { z: 14, cy: 15.8, rx: 7.8, ryTop: 7.2, ryBot: 6.4, station: ANATOMY_STATIONS.deep_ribcage },
+  { z: 22, cy: 16.6, rx: 6.8, ryTop: 6.2, ryBot: 5.8, station: ANATOMY_STATIONS.chest_keel },
 ]);
 
-// Sleek mustelid brush tail profile (z = -44..-17)
-const TAIL_PROFILE = axialProfile([
-  [-44, 9.0, 1.4, 1.4],
-  [-38, 8.8, 2.4, 2.3],
-  [-31, 8.8, 2.8, 2.7],
-  [-24, 9.0, 3.0, 2.9],
-  [-17, 9.6, 3.1, 3.1],
+// Compact flattened triangular carnivoran skull with SHORT blunt mustelid snout
+const WEASEL_SKULL = anatomicalProfile([
+  { z: 22, cy: 19.0, rx: 7.2, ryTop: 5.6, ryBot: 4.8, station: ANATOMY_STATIONS.head_cranium },
+  { z: 29, cy: 19.0, rx: 6.8, ryTop: 5.2, ryBot: 4.4, station: ANATOMY_STATIONS.head_cranium, flankFlat: 0.25 },
+  { z: 33, cy: 18.0, rx: 4.6, ryTop: 3.6, ryBot: 3.2, station: ANATOMY_STATIONS.head_muzzle },
+  { z: 35.5, cy: 17.8, rx: 2.8, ryTop: 2.3, ryBot: 2.0, station: ANATOMY_STATIONS.head_muzzle },
 ]);
 
-function weaselCoatShade(x, y, z, v = 0) {
-  const n = hash3(x + 7, y + 13, z + 29);
-  // Bright saffron-yellow throat, chest, chin & belly clearly demarcated from chestnut back
-  if (v < -0.22) {
-    if (z >= 14 && z <= 27) return n > 0.6 ? PAL.saffronCream : PAL.saffronBright;
-    return n > 0.62 ? PAL.saffronBright : PAL.saffronMain;
+function paintWeaselPelt(x, y, z, vNorm = 0) {
+  const bellyCutoff = 13.8 + Math.abs(x) * 0.22;
+  if (vNorm < -0.42 || y < bellyCutoff) {
+    return { color: z > 10 ? WEASEL_HUES.lemonThroat : WEASEL_HUES.saffronBelly, mat: 'fur' };
   }
-  // Glossy chestnut-brown dorsal pelage with subtle umber spine stripe
-  if (v > 0.68 && Math.abs(x) <= 2) {
-    return n > 0.55 ? PAL.chestnutDark : PAL.chestnutMain;
-  }
-  if (n > 0.72) return PAL.chestnutLight;
-  return n < 0.25 ? PAL.chestnutDark : PAL.chestnutMain;
+  const nv = valueNoise3D(x * 0.25, y * 0.25, z * 0.22, 83);
+  if (Math.abs(x) < 3.6 && y > 20.5) return { color: WEASEL_HUES.chestnutSpine, mat: 'fur' };
+  if (nv > 0.25) return { color: WEASEL_HUES.amberFlank, mat: 'fur' };
+  if (nv < -0.3) return { color: WEASEL_HUES.chestnutSpine, mat: 'fur' };
+  return { color: WEASEL_HUES.russetBack, mat: 'fur' };
 }
 
-function tailCoatShade(x, y, z, v = 0) {
-  const n = hash3(x + 5, y + 19, z + 31);
-  if (z < -36) return PAL.tailTipDark;
-  if (v < -0.45 && z > -24) return PAL.saffronMain;
-  return n > 0.65 ? PAL.chestnutLight : n < 0.28 ? PAL.chestnutDark : PAL.chestnutMain;
-}
-
-function fillBox(draw, x0, y0, z0, x1, y1, z1, shadeFn) {
-  const ix0 = Math.floor(Math.min(x0, x1));
-  const ix1 = Math.ceil(Math.max(x0, x1));
-  const iy0 = Math.floor(Math.min(y0, y1));
-  const iy1 = Math.ceil(Math.max(y0, y1));
-  const iz0 = Math.floor(Math.min(z0, z1));
-  const iz1 = Math.ceil(Math.max(z0, z1));
-  for (let z = iz0; z <= iz1; z++) {
-    for (let y = iy0; y <= iy1; y++) {
-      for (let x = ix0; x <= ix1; x++) {
-        const col = typeof shadeFn === 'function' ? shadeFn(x, y, z) : shadeFn;
-        if (col) draw.point(x, y, z, col);
-      }
-    }
-  }
-}
-
-function buildYellowbellyWeaselRig(id = ASSET_ID, ctx = {}) {
-  const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
-  const rigCtx = { ...ctx, lodLevel };
-
-  // Articulated sharp mustelid jaw via oralSculpt
-  const mouth = oralSculpt(BODY_PROFILE, {
-    hinge: [0, 14.8, 24],
-    lip: (z) => 15.0 - 0.05 * (z - 24),
-    tip: 30,
-    skin: (x, y, z, ny) => weaselCoatShade(x, y, z, ny),
-    gum: PAL.gum,
-    palate: PAL.palate,
-    tongue: PAL.tongue,
-  });
-
-  // Seamless socket plugs across body, neck, head & sleek tail
-  const plugTorso = loftSocketPlug(BODY_PROFILE, -5, 1, 0.36, 3);
-  const plugNeck0 = loftSocketPlug(BODY_PROFILE, 12, 1, 0.36, 2);
-  const plugHead = loftSocketPlug(BODY_PROFILE, 21, 1, 0.36, 2);
-  const plugTail0 = loftSocketPlug(TAIL_PROFILE, -18, -1, 0.36, 2);
-  const plugTail1 = loftSocketPlug(TAIL_PROFILE, -27, -1, 0.36, 2);
-  const plugTail2 = loftSocketPlug(TAIL_PROFILE, -35, -1, 0.36, 2);
-
-  const kernel = rig(id, VOXEL_SIZE, 'quadruped', rigCtx, {
-    oral: { ...mouth.meta, back: 25, tip: 31 },
-    limits: WEASEL_JOINT_LIMITS,
-    motionProfile: MOTION_PROFILE,
-    motionFit: ctx.motionFit ?? MOTION_FIT,
-    availableActions: AVAILABLE_ACTIONS,
-    lodStep: 2,
-    solve(n, t, clip) {
-      if (clip === 'graze') {
-        if (n.name === 'neck_0') n.rotation.x += 0.36;
-        else if (n.name === 'head') n.rotation.x += 0.28 + 0.08 * Math.sin(4.5 * t);
-      }
-    },
-  });
-
-  const { part, eyeBox } = createEyeSculptor(kernel);
-
-  // 1. PELVIS (slender hindquarters, z = -18..-5)
-  part('pelvis', 'root', [0, 10, -11], [-7, 4, -20], [7, 17, -3], (draw) => {
-    draw.loft(BODY_PROFILE, -18, -5, weaselCoatShade);
-  });
-
-  // 2. TORSO (lithe elongated mustelid ribcage & saffron belly, z = -5..12)
-  part('torso', 'pelvis', [0, 11, -5], [-7, 5, -8], [7, 18, 15], (draw) => {
-    plugTorso.draw(draw.loft, PAL.chestnutMain);
-    draw.loft(BODY_PROFILE, -5, 12, weaselCoatShade);
-  });
-
-  // 3. NECK_0 (flexible arched mustelid neck with bright saffron throat)
-  part('neck_0', 'torso', [0, 12, 12], [-6, 7, 10], [6, 20, 23], (draw) => {
-    plugNeck0.draw(draw.loft, PAL.chestnutMain);
-    draw.loft(BODY_PROFILE, 12, 21, weaselCoatShade);
-  });
-
-  // 4. HEAD (alert small weasel skull, dark nose button, bright eyes, oralSculpt upper jaw)
-  part('head', 'neck_0', [0, 16, 21], [-6, 11, 19], [6, 22, 33], (draw) => {
-    plugHead.draw(draw.loft, PAL.chestnutMain);
-    draw.loft(BODY_PROFILE, 21, 31, (x, y, z, v, u, depth) => {
-      if (z >= 27 && z <= 28 && Math.abs(x) <= 2) {
-        if (Math.abs(x) <= 1 && y < 17) return null;
-        if (Math.abs(x) <= 1 && y === 17) return PAL.palate;
-      }
-      return mouth.upper(x, y, z, v, u, depth);
-    });
-    for (let z = 24; z <= 25; z++) {
-      for (let y = 13; y <= 17; y++) {
-        for (let x = -2; x <= 2; x++) draw.point(x, y, z, mouth.meta.throat);
-      }
-      for (let x = -2; x <= 2; x++) draw.point(x, 12, z, weaselCoatShade(x, 12, z, -0.85));
-      for (const sx of [-3, 3]) {
-        for (let y = 13; y <= 16; y++) draw.point(sx, y, z, weaselCoatShade(sx, y, z, y <= 14 ? -0.6 : -0.1));
-      }
-    }
-    for (let z = 27; z <= 28; z++) {
-      for (const sx of [-2, 2]) draw.point(sx, 15, z, weaselCoatShade(sx, 15, z, -0.2));
-      for (let x = -1; x <= 1; x++) draw.point(x, 17, z, PAL.palate);
-    }
-    mouth.dentition(draw, true);
-
-    // Glossy dark mustelid nose button
-    draw.rod([[0, 15.6, 30.8, 1.1], [0, 15.8, 31.6, 0.9]], PAL.noseBlack);
-
-    // Bright dark predator eyes (`eye_cornea`) framed by chestnut orbital lids (`eyelid_skin`)
-    for (const s of [-1, 1]) {
-      eyeBox(s * 3, 18, 25, s * 4, 19, 28, PAL.chestnutDark, 'eyelid_skin');
-      eyeBox(s * 3, 15, 25, s * 4, 15, 28, PAL.chestnutDark, 'eyelid_skin');
-      eyeBox(s * 3, 16, 25, s * 4, 17, 27, (x, y, z) => (
-        z === 27 && y === 17 ? PAL.eyeGlint : PAL.eyeDark
-      ), 'eye_cornea');
-    }
-  });
-
-  // 5. JAW (sharp articulated mustelid lower jaw with saffron chin)
-  part('jaw', 'head', [0, 15, 24], [-4, 11, 22], [4, 17, 31], (draw) => {
-    draw.loft(BODY_PROFILE, 23, 30, (x, y, z, v, u, depth) => {
-      if (z >= 27 && z <= 28 && Math.abs(x) <= 2) {
-        if (Math.abs(x) >= 2 && y > 12) return null;
-        if (Math.abs(x) <= 1 && y > 14) return null;
-      }
-      return mouth.lower(x, y, z, v, u, depth);
-    });
-    for (let z = 27; z <= 28; z++) {
-      for (const sx of [-2, 2]) draw.point(sx, 12, z, weaselCoatShade(sx, 12, z, -0.85));
-      for (let x = -1; x <= 1; x++) draw.point(x, 14, z, PAL.tongue);
-    }
-    mouth.dentition(draw, false);
-  });
-
-  // 6. SMALL ROUNDED MUSTELID EARS (`ear_L`, `ear_R`)
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    part(`ear_${side}`, 'head', [s * 4, 19, 22], [s * 4 - 3, 17, 20], [s * 4 + 3, 23, 24], (draw) => {
-      draw.rod([[s * 3.8, 19.2, 22.0, 1.7], [s * 4.6, 21.0, 21.8, 1.3]], (x, y, z) => (
-        z >= 23 ? PAL.earInner : PAL.chestnutDark
-      ));
-    });
-  }
-
-  // 7. SLEEK 3-SEGMENT DARK-TIPPED TAIL (`tail_0` -> `tail_1` -> `tail_2`)
-  part('tail_0', 'pelvis', [0, 10, -18], [-5, 5, -29], [5, 14, -16], (draw) => {
-    plugTail0.draw(draw.loft, PAL.chestnutMain);
-    draw.loft(TAIL_PROFILE, -27, -18, tailCoatShade);
-  });
-  part('tail_1', 'tail_0', [0, 9, -27], [-5, 5, -37], [5, 13, -25], (draw) => {
-    plugTail1.draw(draw.loft, PAL.chestnutMain);
-    draw.loft(TAIL_PROFILE, -35, -27, tailCoatShade);
-  });
-  part('tail_2', 'tail_1', [0, 9, -35], [-4, 5, -45], [4, 12, -33], (draw) => {
-    plugTail2.draw(draw.loft, PAL.tailTipDark);
-    draw.loft(TAIL_PROFILE, -44, -35, tailCoatShade);
-  });
-
-  // 8. FOUR SHORT AGILE MUSTELID LEGS & PAWS FLUSH AT y = 0
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? 'L' : 'R';
-    for (const front of [true, false]) {
-      const tag = (front ? 'F' : 'B') + side;
-      const lx = s * 5;
-      const lz = front ? 9 : -12;
-      const kneeZ = lz + (front ? -1 : 1);
-
-      const inX = s * 1;
-      part(`leg_${tag}_upper`, front ? 'torso' : 'pelvis', [lx, 9, lz], [Math.min(inX, lx) - 3, 4, lz - 4], [Math.max(inX, lx) + 3, 14, lz + 4], (draw) => {
-        draw.rod([[inX, 10.6, lz, 2.6], [lx, 9.6, lz, 2.3], [lx, 5.5, kneeZ, 1.8]], PAL.chestnutMain);
-      });
-
-      part(`leg_${tag}_lower`, `leg_${tag}_upper`, [lx, 6, kneeZ], [lx - 3, 1, lz - 3], [lx + 3, 7, lz + 4], (draw) => {
-        draw.rod([[lx, 5.8, kneeZ, 1.7], [lx, 2.2, lz + 1, 1.5]], PAL.chestnutDark);
-      });
-
-      part(`leg_${tag}_foot`, `leg_${tag}_lower`, [lx, 2, lz + 1], [lx - 3, 0, lz - 1], [lx + 3, 4, lz + 5], (draw) => {
-        // Nimble dark-clawed mustelid paw resting flush at y = 0
-        fillBox(draw, lx - 2, 0, lz, lx + 2, 2, lz + 3, PAL.pawDark);
-        for (const toe of [-1, 0, 1]) {
-          draw.point(Math.round(lx + toe), 0, lz + 4, PAL.noseBlack);
+function paintMustelidPaw(point, cx, cz, halfW, lenBack, lenFwd) {
+  for (let y = 0; y <= 3; y++) {
+    for (let z = Math.floor(cz - lenBack); z <= Math.ceil(cz + lenFwd); z++) {
+      for (let x = Math.floor(cx - halfW); x <= Math.ceil(cx + halfW); x++) {
+        const dx = (x - cx) / Math.max(0.8, halfW);
+        const dz = (z - (cz + (lenFwd - lenBack) * 0.3)) / Math.max(1.0, (lenBack + lenFwd) * 0.55);
+        if (dx * dx + dz * dz <= (y === 3 ? 0.68 : 1.0)) {
+          point(x, y, z, y === 0 ? WEASEL_HUES.toePad : WEASEL_HUES.pawSable, 'fur');
         }
-      });
+      }
     }
   }
-
-  const handle = kernel.complete();
-  handle.groundOffsetY = 0;
-  handle.lodLevel = lodLevel;
-  handle.lodStep = lodLevel >= 1 ? 2 : 1;
-  handle.availableActions = AVAILABLE_ACTIONS;
-  return handle;
-}
-
-function _w8aOrig_buildVisual(ctx = {}) {
-  const handle = buildYellowbellyWeaselRig(ASSET_ID, ctx);
-  if (ctx.scope?.onDispose) {
-    const dispose = handle.dispose.bind(handle);
-    const cancel = ctx.scope.onDispose(dispose);
-    handle.dispose = () => {
-      cancel?.();
-      dispose();
-    };
+  // 5 compact carnivoran padded toes
+  for (const frac of [-0.95, -0.45, 0, 0.45, 0.95]) {
+    const tx = Math.round(cx + frac * halfW);
+    const tz = Math.round(cz + lenFwd + (Math.abs(frac) < 0.5 ? 1.2 : 0.4));
+    point(tx, 1, tz, WEASEL_HUES.pawSable, 'fur');
+    point(tx, 0, tz, WEASEL_HUES.toePad, 'fur');
   }
-  return handle;
 }
 
-function _w8aOrig_createInstance(ctx = {}) {
-  return buildVisual(ctx);
-}
+export function buildVisual(ctx = {}) {
+  const jawPivot = [0, 16, 27];
+  const mouth = oralSculpt(
+    (z) => {
+      const s = WEASEL_SKULL(Math.max(22, Math.min(35.5, z)));
+      return [s.cy, s.rx, (s.ryTop + s.ryBot) * 0.5];
+    },
+    { hinge: jawPivot, lip: () => 16.5, tip: 34, baleen: false, skin: () => WEASEL_HUES.noseJet, gum: WEASEL_HUES.noseJet, palate: 0x733a33, tongue: 0xa65852 }
+  );
 
-function _w8aOrig_build(ctx = {}) {
-  return buildVisual(ctx);
-}
+  const rigH = rig(ASSET_ID, VOXEL_SIZE, 'quadruped', ctx, {
+    lodStep: 2,
+    oral: mouth.meta,
+    limits: JOINT_LIMITS,
+    motionFit: ctx.motionFit ?? MOTION_FIT,
+    motionProfile: ctx.motionProfile ?? MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? AVAILABLE_ACTIONS,
+  });
 
-const WEASEL_ARCHETYPE_INSTANCE = new NaturalFaunaSizeTierArchetypeBase({
-  id: ASSET_ID,
-  name: '黄腹小鼬鼠',
-  nameEn: 'Yellow-Bellied Stone Weasel',
-  rigCategory: 'quadruped',
-  sizeTier: 'tiny_critter',
-  voxelSizeMeters: VOXEL_SIZE,
-  packId: PACK_ID,
-  buildRigFn(materials, voxelSize = VOXEL_SIZE) {
-    return buildYellowbellyWeaselRig(ASSET_ID, {
-      lodLevel: 0,
-      voxelSizeMeters: voxelSize,
-      materials,
+  const sculpt = createAnatomicalSculptor(rigH);
+  const sleekRelief = (x, y, z) => coatFlowRelief(x, y, z, 0.38, 0.2, 79);
+  let sockets = EYE_SOCKETS;
+
+  sculpt('pelvis', 'root', [0, 15, -14], [-13, 6, -34], [13, 27, 0], ({ loft, sweep }) => {
+    loft(WEASEL_SPINE, -30, -2, paintWeaselPelt, { relief: sleekRelief, maxReliefPad: 1.1 });
+    sweep(
+      [
+        { x: 0, y: 15.0, z: -27, rx: 6.4, ry: 5.8 },
+        { x: 0, y: 14.5, z: -31, rx: 3.4, ry: 3.0 },
+      ],
+      (x, y, z) => paintWeaselPelt(x, y, z, 0),
+      { capStart: true, capEnd: 'dome' }
+    );
+  });
+
+  sculpt('torso', 'pelvis', [0, 16, -2], [-13, 7, -8], [13, 26, 26], ({ loft, plug }) => {
+    plug(WEASEL_SPINE, -2, -1, 0.34, WEASEL_HUES.saffronBelly, 2);
+    loft(WEASEL_SPINE, -2, 22, paintWeaselPelt, { relief: sleekRelief, maxReliefPad: 1.1 });
+  });
+
+  sculpt('neck_0', 'torso', [0, 17, 19], [-10, 10, 14], [10, 25, 27], ({ sweep }) => {
+    sweep(
+      [
+        { x: 0, y: 16.6, z: 18, rx: 6.8, ry: 6.0 },
+        { x: 0, y: 18.0, z: 22, rx: 6.4, ry: 5.5 },
+        { x: 0, y: 18.8, z: 25, rx: 6.0, ry: 5.2 },
+      ],
+      (x, y, z) => paintWeaselPelt(x, y, z, (y - 17.5) / 6),
+      { startCollar: { length: 3, bendRad: 0.38 }, endCollar: { length: 3, bendRad: 0.34 } }
+    );
+  });
+
+  // Low sinuous 2-segment black-tipped weasel tail
+  sculpt('tail_0', 'pelvis', [0, 15, -29], [-6, 8, -45], [6, 21, -26], ({ sweep }) => {
+    sweep(
+      [
+        { x: 0, y: 14.8, z: -28, rx: 3.8, ry: 3.4 },
+        { x: 0, y: 13.0, z: -36, rx: 3.3, ry: 3.0 },
+        { x: 0, y: 12.2, z: -43, rx: 2.8, ry: 2.6 },
+      ],
+      (x, y, z) => ({ color: y < 11.2 ? WEASEL_HUES.saffronBelly : WEASEL_HUES.russetBack, mat: 'fur' }),
+      { capStart: true, capEnd: true, startCollar: { length: 3, bendRad: 0.36 } }
+    );
+  });
+
+  sculpt('tail_1', 'tail_0', [0, 12, -43], [-6, 8, -57], [6, 19, -40], ({ sweep }) => {
+    sweep(
+      [
+        { x: 0, y: 12.2, z: -42, rx: 2.8, ry: 2.5 },
+        { x: 0, y: 12.6, z: -49, rx: 2.4, ry: 2.2 },
+        { x: 0, y: 14.2, z: -55, rx: 1.7, ry: 1.6 },
+      ],
+      (_x, _y, z) => ({ color: z < -48 ? WEASEL_HUES.tailChar : WEASEL_HUES.russetBack, mat: 'fur' }),
+      { capStart: true, capEnd: 'dome' }
+    );
+  });
+
+  sculpt('head', 'neck_0', WEASEL_HEAD_PIVOT, [-10, 13, 19], [10, 27, 38], ({ point, clear, loft, sweep }) => {
+    loft(WEASEL_SKULL, 22, 35, (x, y, z) => {
+      if (z >= 34 && Math.abs(x) <= 2 && y >= 17 && y <= 19) return { color: WEASEL_HUES.noseJet, mat: 'skin' };
+      if (y < 16.8) return { color: WEASEL_HUES.lemonThroat, mat: 'fur' };
+      return { color: y > 22 && Math.abs(x) < 4 ? WEASEL_HUES.chestnutSpine : WEASEL_HUES.russetBack, mat: 'fur' };
+    }, { maxReliefPad: 0.9 });
+    // Small low rounded mustelid ears + whisker pads
+    for (const s of [-1, 1]) {
+      sweep(
+        [
+          { x: s * 5.2, y: 21.8, z: 25, rx: 2.2, ry: 2.0 },
+          { x: s * 6.0, y: 24.4, z: 24.5, rx: 1.6, ry: 1.5 },
+        ],
+        (_x, _y, z) => ({ color: z > 25.0 ? WEASEL_HUES.earRose : WEASEL_HUES.chestnutSpine, mat: 'fur' }),
+        { capStart: true, capEnd: 'dome' }
+      );
+      sweep(
+        [
+          { x: s * 2.5, y: 17.2, z: 32.0, rx: 1.9, ry: 1.5 },
+          { x: s * 2.2, y: 17.0, z: 34.0, rx: 1.5, ry: 1.3 },
+        ],
+        () => ({ color: WEASEL_HUES.lemonThroat, mat: 'fur' }),
+        { capStart: true, capEnd: true }
+      );
+    }
+    point(0, 18, 36, WEASEL_HUES.noseJet, 'skin');
+    point(-1, 18, 36, WEASEL_HUES.noseJet, 'skin');
+    point(1, 18, 36, WEASEL_HUES.noseJet, 'skin');
+
+    sockets = sculptOptionBLateralEyes({
+      point,
+      clear,
+      headPivot: WEASEL_HEAD_PIVOT,
+      voxelSize: VOXEL_SIZE,
+      eyeXAbs: W_EYE.x,
+      eyeY: W_EYE.y,
+      eyeZ: W_EYE.z,
+      bone: 'head',
+      halfLenZ: 2,
+      halfH: 1,
+      pupilShape: 'Round',
+      irisHex: WEASEL_HUES.irisDark,
+      irisBrightHex: WEASEL_HUES.irisBright,
+      pupilHex: WEASEL_HUES.pupil,
+      scleraHex: WEASEL_HUES.sclera,
+      catchlightHex: WEASEL_HUES.catchlight,
+      eyelidHex: WEASEL_HUES.eyelid,
+      browHex: WEASEL_HUES.brow,
+      nocturnal: false,
     });
-  },
-  animateRigFn(rigHandle, animState = 'idle', elapsed = 0) {
-    if (rigHandle && typeof rigHandle.animate === 'function') {
-      rigHandle.animate(elapsed, animState);
-    }
-  },
-});
+  });
 
-const _W8A_LEGACY_EYE_SOCKETS = Object.freeze([
-  Object.freeze({
-    side: 'L',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([-0.032, -0.008, 0.032]),
-      max: Object.freeze([-0.016, 0.032, 0.064]),
-    }),
-    center: Object.freeze([-0.024, 0.008, 0.044]),
-    facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.008,
-    pupilShape: 'Round',
-    irisHex: 0x221812,
-    eyelidHex: 0x6c4424,
-    nocturnal: false,
-  }),
-  Object.freeze({
-    side: 'R',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([0.024, -0.008, 0.032]),
-      max: Object.freeze([0.04, 0.032, 0.064]),
-    }),
-    center: Object.freeze([0.032, 0.008, 0.044]),
-    facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.008,
-    pupilShape: 'Round',
-    irisHex: 0x221812,
-    eyelidHex: 0x6c4424,
-    nocturnal: false,
-  }),
-]);
-const _W8A_LEGACY_eyeSockets = EYE_SOCKETS;
+  sculpt('jaw', 'head', jawPivot, [-5, 13, 26], [5, 18, 35], ({ sweep }) => {
+    sweep(
+      [
+        { x: 0, y: 16.0, z: 27, rx: 3.4, ry: 1.6 },
+        { x: 0, y: 15.8, z: 31, rx: 2.5, ry: 1.3 },
+        { x: 0, y: 16.0, z: 33.8, rx: 1.8, ry: 1.1 },
+      ],
+      () => ({ color: WEASEL_HUES.lemonThroat, mat: 'fur' }),
+      { capStart: true, capEnd: true }
+    );
+  });
 
-export const ASSET_ENTRY = _w8aWrapAssetEntry(Object.freeze({
+  // Short sturdy muscled forelegs + padded 5-toe paws
+  for (const [id, s] of [['FL', -1], ['FR', 1]]) {
+    const x = s * 5.8;
+    sculpt(`leg_${id}_upper`, 'torso', [x, 12, 16], [x - 5, 5, 10], [x + 5, 18, 22], ({ limb }) => {
+      limb(
+        [
+          { x, y: 14.8, z: 16.2, rxLat: 3.2, rxMed: 2.9, rFront: 3.5, rBack: 3.6 },
+          { x, y: 10.2, z: 15.2, rxLat: 2.7, rxMed: 2.5, rFront: 2.9, rBack: 3.0 },
+          { x, y: 7.2, z: 15.8, rxLat: 2.4, rxMed: 2.3, rFront: 2.5, rBack: 2.6 },
+        ],
+        (lx, ly, lz) => paintWeaselPelt(lx, ly, lz, 0.2),
+        { sideSign: s, capStart: true, capEnd: true }
+      );
+    });
+
+    sculpt(`leg_${id}_lower`, `leg_${id}_upper`, [x, 7, 16], [x - 4, 2, 12], [x + 4, 10, 21], ({ limb }) => {
+      limb(
+        [
+          { x, y: 7.8, z: 16.0, rxLat: 2.3, rxMed: 2.2, rFront: 2.4, rBack: 2.5 },
+          { x, y: 5.0, z: 17.0, rxLat: 2.1, rxMed: 2.0, rFront: 2.2, rBack: 2.2 },
+          { x, y: 2.6, z: 17.6, rxLat: 2.1, rxMed: 2.0, rFront: 2.2, rBack: 2.2 },
+        ],
+        () => ({ color: WEASEL_HUES.pawSable, mat: 'fur' }),
+        { sideSign: s, capStart: true, capEnd: true }
+      );
+    });
+
+    sculpt(`paw_${id}`, `leg_${id}_lower`, [x, 3, 18], [x - 5, 0, 14], [x + 5, 5, 24], ({ point }) => {
+      paintMustelidPaw(point, x, 18.0, 2.5, 1.8, 3.4);
+    });
+  }
+
+  // Solid low muscled hind thighs + padded paws (ZERO boomerang gaps!)
+  for (const [id, s] of [['BL', -1], ['BR', 1]]) {
+    const x = s * 6.8;
+    sculpt(`leg_${id}_upper`, 'pelvis', [x, 13, -17], [x - 6, 5, -26], [x + 6, 20, -9], ({ sweep, limb }) => {
+      sweep(
+        [
+          { x: x - s * 1.0, y: 13.5, z: -16.5, rx: 4.0, ry: 5.2 },
+          { x: x - s * 0.3, y: 10.5, z: -18.5, rx: 3.6, ry: 4.4 },
+          { x, y: 7.6, z: -20.2, rx: 2.8, ry: 3.0 },
+        ],
+        (lx, ly, lz) => paintWeaselPelt(lx, ly, lz, 0.2),
+        { capStart: true, capEnd: true }
+      );
+      limb(
+        [
+          { x, y: 14.0, z: -17.5, rxLat: 3.8, rxMed: 3.4, rFront: 4.8, rBack: 4.4 },
+          { x, y: 9.8, z: -18.0, rxLat: 3.1, rxMed: 2.9, rFront: 3.8, rBack: 3.5 },
+          { x, y: 7.2, z: -20.6, rxLat: 2.6, rxMed: 2.4, rFront: 3.0, rBack: 2.8 },
+        ],
+        () => ({ color: WEASEL_HUES.russetBack, mat: 'fur' }),
+        { sideSign: s, capStart: true, capEnd: true }
+      );
+    });
+
+    sculpt(`leg_${id}_lower`, `leg_${id}_upper`, [x, 7, -20], [x - 5, 2, -26], [x + 5, 10, -14], ({ limb }) => {
+      limb(
+        [
+          { x, y: 7.8, z: -20.4, rxLat: 2.5, rxMed: 2.4, rFront: 2.8, rBack: 2.6 },
+          { x, y: 5.0, z: -21.4, rxLat: 2.2, rxMed: 2.1, rFront: 2.4, rBack: 2.3 },
+          { x, y: 2.6, z: -19.8, rxLat: 2.2, rxMed: 2.1, rFront: 2.4, rBack: 2.3 },
+        ],
+        () => ({ color: WEASEL_HUES.pawSable, mat: 'fur' }),
+        { sideSign: s, capStart: true, capEnd: true }
+      );
+    });
+
+    sculpt(`paw_${id}`, `leg_${id}_lower`, [x, 3, -19], [x - 5, 0, -25], [x + 5, 5, -12], ({ point }) => {
+      paintMustelidPaw(point, x, -18.5, 2.6, 3.2, 4.0);
+    });
+  }
+
+  const out = rigH.complete();
+  out.speciesTaxonomy = SPECIES_TAXONOMY;
+  out.expressionSpec = EXPRESSION_SPEC;
+  out.eyeProfile = EYE_PROFILE;
+  out.eyeSockets = sockets;
+  out.availableActions = AVAILABLE_ACTIONS;
+  out.motionProfile = MOTION_PROFILE;
+  out.motionFit = MOTION_FIT;
+  return out;
+}
+
+export function build(ctx = {}) { return buildVisual(ctx); }
+export function createInstance(ctx = {}) { return buildVisual(ctx); }
+
+export const ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
-  itemId: ASSET_ID,
+  itemId: ITEM_ID,
   packId: PACK_ID,
   name: '黄腹小鼬鼠',
   nameEn: 'Yellow-Bellied Stone Weasel',
-  lore: '身形细长灵巧的林缘小型食肉兽，背披栗褐短毛而胸腹明黄，常贴着干砌石墙飞快窜行追捕仓鼠。',
   category: 'fauna',
-  domain: 'fauna',
-  baseClass: 'NaturalFaunaSizeTierArchetypeBase',
   contractVersion: CONTRACT_VERSION,
-  canonicalCoordinates: CANONICAL_COORDINATES,
-  canonicalUnits: CANONICAL_UNITS,
-  craftTier: MASTER,
-  defaultPolityId: 'marches_ironthorn',
-  tags: Object.freeze(['fauna', 'c10_ambient_wildlife', 'forest_meadow', 'weasel']),
-  geometrySpec: Object.freeze({
-    geometryId: `geom_${ASSET_ID}`,
-    geometryMode: 'greedy_micro_voxel',
-    usesSmoothPrimitives: false,
-    declaredPrimitives: 54,
-    maxPrimitives: 160,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'soft_fur']),
-    instanced: false,
-    voxelSizeMeters: VOXEL_SIZE,
-    geometryPrimitives: Object.freeze(['box', 'micro_voxel_mesh']),
-  }),
-  creatureMeta: Object.freeze({
-    rigCategory: 'quadruped',
-    sizeTier: 'tiny_critter',
-    bodySizeM: 0.3,
-    habitatMedium: 'terrestrial',
-    dietType: 'predator',
-    voxelSizeMeters: VOXEL_SIZE,
-    plainNamingVerified: true,
-    speciesId: 'yellowbelly_weasel',
-    animateStates: AVAILABLE_ACTIONS,
-  }),
+  voxelSize: VOXEL_SIZE,
+  voxelSizeMeters: VOXEL_SIZE,
+  archetype: 'quadruped',
+  buildVisual,
+  build,
+  createInstance,
+  availableActions: AVAILABLE_ACTIONS,
   motionProfile: MOTION_PROFILE,
   motionFit: MOTION_FIT,
-  availableActions: AVAILABLE_ACTIONS,
-  polymorphicInstance: WEASEL_ARCHETYPE_INSTANCE,
-  buildVisual,
-  createInstance,
-  build,
+  eyeProfile: EYE_PROFILE,
   eyeSockets: EYE_SOCKETS,
-}));
+  expressionSpec: EXPRESSION_SPEC,
+  speciesTaxonomy: SPECIES_TAXONOMY,
+  jointLimits: JOINT_LIMITS,
+});
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
-
-export function buildVisual(...args) {
-  return _w8aAttachContracts(_w8aOrig_buildVisual(...args));
-}
-
-export function build(...args) {
-  return _w8aAttachContracts(_w8aOrig_build(...args));
-}
-
-export function createInstance(...args) {
-  return _w8aAttachContracts(_w8aOrig_createInstance(...args));
-}
