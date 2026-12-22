@@ -1,5 +1,145 @@
+import {
+  createDefaultHumanoidExpressionSpec,
+  validateExpressionSpec,
+} from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: "poultry_waterfowl_songbird",
+  archetype: "avian_percher_and_raptor",
+  intelligenceTier: "Low",
+  dignityTier: "SkittishPrey",
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.012,
+  channels: {
+    eyelids: {
+      eyeWidthV: 4,
+      eyeHeightV: 2,
+      lashHex: "#221b18",
+      eyelidHex: "#4e3f32",
+    },
+    mouth: {
+      bone: 'jaw',
+      lipHex: "#3b2c22",
+      backingHex: "#1f1612",
+    },
+    overlays: {
+      eyeGlow01: 0.1,
+      eyeGlowHex: "#e8b638",
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
+export const EYE_SOCKETS = Object.freeze([
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.046,
+        0.023,
+        0.0345
+      ],
+      "max": [
+        -0.023,
+        0.046,
+        0.0575
+      ]
+    },
+    "center": [
+      -0.0345,
+      0.0345,
+      0.046
+    ],
+    "facing": [
+      -1,
+      0,
+      0
+    ],
+    "voxelSize": 0.0115,
+    "pupilShape": "Round",
+    "irisHex": "#e8b638",
+    "eyelidHex": "#4e3f32",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.0345,
+        0.023,
+        0.0345
+      ],
+      "max": [
+        0.0575,
+        0.046,
+        0.0575
+      ]
+    },
+    "center": [
+      0.046,
+      0.0345,
+      0.046
+    ],
+    "facing": [
+      1,
+      0,
+      0
+    ],
+    "voxelSize": 0.0115,
+    "pupilShape": "Round",
+    "irisHex": "#e8b638",
+    "eyelidHex": "#4e3f32",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  }
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+function _w7bAttachContracts(handle) {
+  if (!handle || typeof handle !== 'object') return handle;
+  if (Object.isFrozen(handle)) {
+    return Object.freeze({
+      ...handle,
+      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
+      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
+      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
+    });
+  }
+  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
+  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
+  return handle;
+}
+
+function _w7bWrapAssetEntry(entry) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const patched = {
+    ...entry,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    eyeSockets: EYE_SOCKETS,
+  };
+  for (const key of ['buildVisual', 'build', 'createInstance']) {
+    if (typeof entry[key] === 'function') {
+      const orig = entry[key].bind(entry);
+      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
+    }
+  }
+  return Object.freeze(patched);
+}
+// --- End Wave-7B Canonical Block ---
+
 
 export const motionProfile = Object.freeze({
   archetype: 'avian_winged',
@@ -209,7 +349,7 @@ function sculptChickenFoot(draw, cx, cz, pal) {
   }
 }
 
-export function buildVisual(ctx = {}) {
+function _w7b_orig_buildVisual(ctx = {}) {
   const look = ctx.look ?? {};
   const isFanTail = look.form === 'fan_tail';
   const vs = 0.0115;
@@ -265,55 +405,89 @@ export function buildVisual(ctx = {}) {
     }
   });
 
-  // 3. Head, Serrated Red Comb, Wattles, Glossy Eyes & Curved Golden Beak.
+  // 3. Head, Serrated Red Comb, Wattles, Option B Golden Eyes & Curved Golden Beak.
   const headPlug = loftSocketPlug(headProfile, 11, -1, 0.45, 2);
-  part('head', 'neck_0', [0, 31, 11], [-6, 25, 6], [6, 40, 22], (draw) => {
-    draw.loft(headProfile, 10, 17, (_x, y, z, v) => {
-      if (v > 0.55) return pal.hackleRed;
-      if (z >= 14 && y < 32) return pal.chestnut;
-      return pal.hackleGold;
-    });
-    headPlug.draw(draw.loft, pal.hackleGold);
+  {
+    const hLo = [-6, 25, 6];
+    const hHi = [6, 40, 22];
+    const hPivot = [0, 31, 11];
+    const hDims = hLo.map((n, i) => hHi[i] - n + 1);
+    model.bone('head', 'neck_0', hPivot, hDims, hPivot.map((v, i) => v - hLo[i]), (g) => {
+      const [a, b, c] = hLo;
+      const point = (x, y, z, color, matKey) => g.set(x - a, y - b, z - c, color, matKey);
+      const clear = (x, y, z) => g.clear(Math.round(x) - a, Math.round(y) - b, Math.round(z) - c);
+      const rod = (nodes, color) =>
+        g.sculptTaperedSpine(nodes.map(([x, y, z, rad]) => ({ x: x - a, y: y - b, z: z - c, r: rad })), { color, stepsPerSeg: 44 });
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z += 1) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x += 1) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      const draw = { point, clear, rod, loft };
+      draw.loft(headProfile, 10, 17, (_x, y, z, v) => {
+        if (v > 0.55) return pal.hackleRed;
+        if (z >= 14 && y < 32) return pal.chestnut;
+        return pal.hackleGold;
+      });
+      headPlug.draw(draw.loft, pal.hackleGold);
 
-    // Bright crimson serrated 4-lobe rooster comb along crown.
-    draw.rod(
-      [
-        [0, 35.8, 11.2, 1.3],
-        [0, 37.8, 12.2, 1.1],
-        [0, 38.4, 14.0, 1.0],
-        [0, 37.6, 15.8, 0.9],
-      ],
-      pal.combRed,
-    );
-    draw.point(0, 39, 12, pal.combRed);
-    draw.point(0, 39, 14, pal.combRed);
-    draw.point(0, 38, 16, pal.combDark);
-
-    // Curved golden-yellow upper and lower beak.
-    draw.rod(
-      [
-        [0, 32.6, 16.5, 1.6],
-        [0, 32.3, 18.6, 1.1],
-        [0, 31.6, 20.5, 0.7],
-      ],
-      pal.beakGold,
-    );
-    draw.point(0, 31, 21, pal.beakTip);
-
-    // Crimson pendulous wattles beneath chin.
-    for (const s of [-1, 1]) {
+      // Bright crimson serrated 4-lobe rooster comb along crown.
       draw.rod(
         [
-          [s * 1.1, 30.2, 15.6, 1.1],
-          [s * 1.2, 28.0, 16.0, 1.0],
+          [0, 35.8, 11.2, 1.3],
+          [0, 37.8, 12.2, 1.1],
+          [0, 38.4, 14.0, 1.0],
+          [0, 37.6, 15.8, 0.9],
         ],
         pal.combRed,
       );
-      // Glossy dark eyes with pale ocular ring.
-      draw.point(s * 3, 33, 14, pal.eye);
-      draw.point(s * 3, 34, 14, pal.eyeRing);
-    }
-  });
+      draw.point(0, 39, 12, pal.combRed);
+      draw.point(0, 39, 14, pal.combRed);
+      draw.point(0, 38, 16, pal.combDark);
+
+      // Curved golden-yellow upper and lower beak.
+      draw.rod(
+        [
+          [0, 32.6, 16.5, 1.6],
+          [0, 32.3, 18.6, 1.1],
+          [0, 31.6, 20.5, 0.7],
+        ],
+        pal.beakGold,
+      );
+      draw.point(0, 31, 21, pal.beakTip);
+
+      // Crimson pendulous wattles beneath chin & Option B golden-amber chicken eyes (`eye_cornea` + `eyelid_skin`).
+      for (const s of [-1, 1]) {
+        draw.rod(
+          [
+            [s * 1.1, 30.2, 15.6, 1.1],
+            [s * 1.2, 28.0, 16.0, 1.0],
+          ],
+          pal.combRed,
+        );
+        for (let dy = 0; dy <= 1; dy += 1) {
+          for (let dz = 0; dz <= 1; dz += 1) {
+            clear(s * 5, 33 + dy, 14 + dz);
+            point(s * 2, 33 + dy, 14 + dz, pal.eye);
+            const col = (dy === 1 && dz === 1) ? 0xf8fbff : (dy === 0 && dz === 0) ? pal.eye : 0xe8b638;
+            point(s * 3, 33 + dy, 14 + dz, col, 'eye_cornea');
+            point(s * 4, 33 + dy, 14 + dz, col, 'eye_cornea');
+          }
+        }
+        point(s * 4, 35, 14, pal.eyeRing, 'eyelid_skin');
+        point(s * 4, 35, 15, pal.eyeRing, 'eyelid_skin');
+        point(s * 4, 32, 14, pal.eyeRing, 'eyelid_skin');
+        point(s * 4, 32, 15, pal.eyeRing, 'eyelid_skin');
+      }
+    });
+  }
 
   // 4. High Arched Iridescent Tail (`base` sickle plumes vs `fan_tail` broad upright fan).
   const tailPlug = loftSocketPlug(tailProfile, -10, 1, 0.42, 2);
@@ -423,7 +597,7 @@ export function buildVisual(ctx = {}) {
   return model.complete();
 }
 
-export const entry = Object.freeze({
+export const entry = _w7bWrapAssetEntry(Object.freeze({
   id: 'c4_wildlife_chicken',
   name: '庭院家鸡',
   category: 'fauna',
@@ -436,4 +610,6 @@ export const entry = Object.freeze({
   motionProfile,
   availableActions,
   buildVisual,
-});
+}));
+
+export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }

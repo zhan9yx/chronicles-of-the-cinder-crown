@@ -19,6 +19,10 @@
  */
 
 import {
+  createDefaultHumanoidExpressionSpec,
+  validateExpressionSpec,
+} from '../../shared/FacialExpressionContract.js';
+import {
   CANONICAL_COORDINATES,
   CANONICAL_UNITS,
   CONTRACT_VERSION,
@@ -33,6 +37,232 @@ import {
 } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
+
+// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: "wolf_canid",
+  archetype: "digitigrade_predator",
+  intelligenceTier: "Medium",
+  dignityTier: "WildPredator",
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.012,
+  channels: {
+    eyelids: {
+      eyeWidthV: 4,
+      eyeHeightV: 2,
+      lashHex: "#221b18",
+      eyelidHex: "#4a3a2c",
+    },
+    mouth: {
+      bone: 'jaw',
+      lipHex: "#3b2c22",
+      backingHex: "#1f1612",
+    },
+    overlays: {
+      eyeGlow01: 0.55,
+      eyeGlowHex: "#f2b434",
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
+export const EYE_SOCKETS = Object.freeze([
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.216,
+        0.036,
+        0.252
+      ],
+      "max": [
+        -0.144,
+        0.108,
+        0.396
+      ]
+    },
+    "center": [
+      -0.18,
+      0.072,
+      0.324
+    ],
+    "facing": [
+      -1,
+      0,
+      0
+    ],
+    "voxelSize": 0.036,
+    "pupilShape": "VerticalSlit",
+    "irisHex": "#facc15",
+    "eyelidHex": "#292524",
+    "nocturnal": true,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris",
+    "nightEyeStyle": {
+      "mode": "luminous_iris_ring",
+      "ringHex": "#facc15",
+      "catchlightHex": "#eef6ff",
+      "maxPupilFillRatio": 0.6
+    }
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.18,
+        0.036,
+        0.252
+      ],
+      "max": [
+        0.252,
+        0.108,
+        0.396
+      ]
+    },
+    "center": [
+      0.216,
+      0.072,
+      0.324
+    ],
+    "facing": [
+      1,
+      0,
+      0
+    ],
+    "voxelSize": 0.036,
+    "pupilShape": "VerticalSlit",
+    "irisHex": "#facc15",
+    "eyelidHex": "#292524",
+    "nocturnal": true,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris",
+    "nightEyeStyle": {
+      "mode": "luminous_iris_ring",
+      "ringHex": "#facc15",
+      "catchlightHex": "#eef6ff",
+      "maxPupilFillRatio": 0.6
+    }
+  },
+  {
+    "side": "L",
+    "bone": "head_R",
+    "bounds": {
+      "min": [
+        -0.216,
+        0.036,
+        0.252
+      ],
+      "max": [
+        -0.144,
+        0.108,
+        0.396
+      ]
+    },
+    "center": [
+      -0.18,
+      0.072,
+      0.324
+    ],
+    "facing": [
+      -1,
+      0,
+      0
+    ],
+    "voxelSize": 0.036,
+    "pupilShape": "VerticalSlit",
+    "irisHex": "#facc15",
+    "eyelidHex": "#292524",
+    "nocturnal": true,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris",
+    "nightEyeStyle": {
+      "mode": "luminous_iris_ring",
+      "ringHex": "#facc15",
+      "catchlightHex": "#eef6ff",
+      "maxPupilFillRatio": 0.6
+    }
+  },
+  {
+    "side": "R",
+    "bone": "head_R",
+    "bounds": {
+      "min": [
+        0.18,
+        0.036,
+        0.252
+      ],
+      "max": [
+        0.252,
+        0.108,
+        0.396
+      ]
+    },
+    "center": [
+      0.216,
+      0.072,
+      0.324
+    ],
+    "facing": [
+      1,
+      0,
+      0
+    ],
+    "voxelSize": 0.036,
+    "pupilShape": "VerticalSlit",
+    "irisHex": "#facc15",
+    "eyelidHex": "#292524",
+    "nocturnal": true,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris",
+    "nightEyeStyle": {
+      "mode": "luminous_iris_ring",
+      "ringHex": "#facc15",
+      "catchlightHex": "#eef6ff",
+      "maxPupilFillRatio": 0.6
+    }
+  }
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+function _w7bAttachContracts(handle) {
+  if (!handle || typeof handle !== 'object') return handle;
+  if (Object.isFrozen(handle)) {
+    return Object.freeze({
+      ...handle,
+      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
+      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
+      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
+    });
+  }
+  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
+  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
+  return handle;
+}
+
+function _w7bWrapAssetEntry(entry) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const patched = {
+    ...entry,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    eyeSockets: EYE_SOCKETS,
+  };
+  for (const key of ['buildVisual', 'build', 'createInstance']) {
+    if (typeof entry[key] === 'function') {
+      const orig = entry[key].bind(entry);
+      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
+    }
+  }
+  return Object.freeze(patched);
+}
+// --- End Wave-7B Canonical Block ---
+
 
 export const ASSET_ID = 'c9_dws_mon_cinder_twinhead_hound';
 export const PACK_ID = 'pack_c9_deepwell_secret_floors_and_bosses';
@@ -67,7 +297,7 @@ const PAL = Object.freeze({
   eyeGlint: 0xffffff,
   throat: 0x3b1210,
   palate: 0x6b201a,
-  gum: 0x8c2d23,
+  gum: 0x2e2420,
   tongue: 0xb84032,
 });
 
@@ -121,7 +351,7 @@ export const EYE_PROFILE = Object.freeze({
   moodTint: Object.freeze([0.99, 0.78, 0.12]),
 });
 
-export const EYE_SOCKETS = Object.freeze([
+const _W7B_LEGACY_EYE_SOCKETS = Object.freeze([
   { side: 'L', bone: 'head', bounds: { min: [-0.216, 0.036, 0.252], max: [-0.144, 0.108, 0.396] }, center: [-0.18, 0.072, 0.324], facing: [-1, 0, 0], voxelSize: 0.036, pupilShape: 'VerticalSlit', irisHex: '#facc15', eyelidHex: '#292524', nocturnal: true },
   { side: 'R', bone: 'head', bounds: { min: [0.18, 0.036, 0.252], max: [0.252, 0.108, 0.396] }, center: [0.216, 0.072, 0.324], facing: [1, 0, 0], voxelSize: 0.036, pupilShape: 'VerticalSlit', irisHex: '#facc15', eyelidHex: '#292524', nocturnal: true },
   { side: 'L', bone: 'head_R', bounds: { min: [-0.216, 0.036, 0.252], max: [-0.144, 0.108, 0.396] }, center: [-0.18, 0.072, 0.324], facing: [-1, 0, 0], voxelSize: 0.036, pupilShape: 'VerticalSlit', irisHex: '#facc15', eyelidHex: '#292524', nocturnal: true },
@@ -132,7 +362,7 @@ export const HOUND_MOTION_PROFILE = Object.freeze({
   anatomicalPreset: 'canid',
   intelligenceTier: 'Medium',
   attackStyle: 'canid_lunge_bite',
-  emergentActions: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
   eyeProfile: EYE_PROFILE,
   archetype: 'quadruped',
   idle: 'guard',
@@ -285,7 +515,7 @@ function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
  * 4. Creature V3.2 Visual Builder
  * ========================================================================== */
 
-export function buildVisual(ctx = {}) {
+function _w7b_orig_buildVisual(ctx = {}) {
   const headLX = -7;
   const headRX = 7;
   const jawHingeL = [headLX, 29, 20];
@@ -673,7 +903,7 @@ export function buildVisual(ctx = {}) {
  * 5. Asset Registry Entry & Module Exports
  * ========================================================================== */
 
-export const ASSET_ENTRY = Object.freeze({
+export const ASSET_ENTRY = _w7bWrapAssetEntry({
   id: ASSET_ID,
   packId: PACK_ID,
   pairedRelicId: 'c9_dws_rel_cinder_hound_flamefang',
@@ -705,20 +935,24 @@ export const ASSET_ENTRY = Object.freeze({
   availableActions: HOUND_AVAILABLE_ACTIONS,
   buildVisual,
   createInstance(ctx = {}) {
-    return buildVisual(ctx);
+    return _w7bAttachContracts(buildVisual(ctx));
   },
   build(ctx = {}) {
-    return buildVisual(ctx);
+    return _w7bAttachContracts(buildVisual(ctx));
   },
 });
 
-export function createInstance(ctx = {}) {
+function _w7b_orig_createInstance(ctx = {}) {
   return buildVisual(ctx);
 }
 
-export function build(ctx = {}) {
+function _w7b_orig_build(ctx = {}) {
   return buildVisual(ctx);
 }
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
+
+export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
+export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
+export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }

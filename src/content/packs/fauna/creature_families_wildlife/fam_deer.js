@@ -1,6 +1,146 @@
+import {
+  createDefaultHumanoidExpressionSpec,
+  validateExpressionSpec,
+} from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+
+// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: "deer_cervid",
+  archetype: "ungulate_quadruped",
+  intelligenceTier: "Low",
+  dignityTier: "SkittishPrey",
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.012,
+  channels: {
+    eyelids: {
+      eyeWidthV: 4,
+      eyeHeightV: 2,
+      lashHex: "#221b18",
+      eyelidHex: "#5a4634",
+    },
+    mouth: {
+      bone: 'jaw',
+      lipHex: "#3b2c22",
+      backingHex: "#1f1612",
+    },
+    overlays: {
+      eyeGlow01: 0.12,
+      eyeGlowHex: "#d9a452",
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
+export const EYE_SOCKETS = Object.freeze([
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.15,
+        0,
+        0.125
+      ],
+      "max": [
+        -0.1,
+        0.05,
+        0.2
+      ]
+    },
+    "center": [
+      -0.125,
+      0.025,
+      0.1625
+    ],
+    "facing": [
+      -1,
+      0,
+      0
+    ],
+    "voxelSize": 0.025,
+    "pupilShape": "HorizontalRect",
+    "irisHex": "#d9a452",
+    "eyelidHex": "#5a4634",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.125,
+        0,
+        0.125
+      ],
+      "max": [
+        0.175,
+        0.05,
+        0.2
+      ]
+    },
+    "center": [
+      0.15,
+      0.025,
+      0.1625
+    ],
+    "facing": [
+      1,
+      0,
+      0
+    ],
+    "voxelSize": 0.025,
+    "pupilShape": "HorizontalRect",
+    "irisHex": "#d9a452",
+    "eyelidHex": "#5a4634",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  }
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+function _w7bAttachContracts(handle) {
+  if (!handle || typeof handle !== 'object') return handle;
+  if (Object.isFrozen(handle)) {
+    return Object.freeze({
+      ...handle,
+      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
+      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
+      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
+    });
+  }
+  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
+  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
+  return handle;
+}
+
+function _w7bWrapAssetEntry(entry) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const patched = {
+    ...entry,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    eyeSockets: EYE_SOCKETS,
+  };
+  for (const key of ['buildVisual', 'build', 'createInstance']) {
+    if (typeof entry[key] === 'function') {
+      const orig = entry[key].bind(entry);
+      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
+    }
+  }
+  return Object.freeze(patched);
+}
+// --- End Wave-7B Canonical Block ---
+
 
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
@@ -50,7 +190,7 @@ function makePalette(isYoung, isStag) {
       antlerBase: 0x7b634b,
       antlerMid: 0xb09678,
       antlerTip: 0xe2d5be,
-      gum: 0xb86d6d,
+      gum: 0x2e2420,
       palate: 0x995358,
       tongue: 0xc97378,
     };
@@ -75,7 +215,7 @@ function makePalette(isYoung, isStag) {
       antlerBase: 0x6e5339,
       antlerMid: 0xa88b68,
       antlerTip: 0xe8ddc6,
-      gum: 0xb26466,
+      gum: 0x2e2420,
       palate: 0x944d53,
       tongue: 0xc56e74,
     };
@@ -99,7 +239,7 @@ function makePalette(isYoung, isStag) {
     antlerBase: 0x775c42,
     antlerMid: 0xad9170,
     antlerTip: 0xe5dac4,
-    gum: 0xb5686a,
+    gum: 0x2e2420,
     palate: 0x965055,
     tongue: 0xc77076,
   };
@@ -295,7 +435,7 @@ function sculptHoof(draw, cx, cz, pal) {
   draw.point(cx + 1, 3, cz - 1, pal.hoofEdge);
 }
 
-export function buildVisual(ctx = {}) {
+function _w7b_orig_buildVisual(ctx = {}) {
   const look = ctx.look ?? {};
   const isYoung = look.rank === 'young';
   const isForked = look.form === 'forked_antler';
@@ -390,23 +530,59 @@ export function buildVisual(ctx = {}) {
   const headPlug = loftSocketPlug(headProfile, 26, -1, 0.45, 2);
   const headHiY = isStag ? 82 : (isYoung && isForked ? 67 : 65);
   const headSpanX = isStag ? 13 : 9;
-  part('head', 'neck_1', [0, 56, 26], [-headSpanX, 46, 18], [headSpanX, headHiY, 48], (draw) => {
-    draw.loft(headProfile, 23, 47, mouth.upper);
-    headPlug.draw(draw.loft, pal.coatBase);
-    draw.rod([[-6, 53, 26, 4.2], [6, 53, 26, 4.2]], pal.coatBase);
+  {
+    const hLo = [-headSpanX, 46, 18];
+    const hHi = [headSpanX, headHiY, 48];
+    const hPivot = [0, 56, 26];
+    const hDims = hLo.map((n, i) => hHi[i] - n + 1);
+    model.bone('head', 'neck_1', hPivot, hDims, hPivot.map((v, i) => v - hLo[i]), (g) => {
+      const [a, b, c] = hLo;
+      const point = (x, y, z, color, matKey) => g.set(x - a, y - b, z - c, color, matKey);
+      const clear = (x, y, z) => g.clear(Math.round(x) - a, Math.round(y) - b, Math.round(z) - c);
+      const rod = (nodes, color) =>
+        g.sculptTaperedSpine(nodes.map(([x, y, z, rad]) => ({ x: x - a, y: y - b, z: z - c, r: rad })), { color, stepsPerSeg: 44 });
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z += 1) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x += 1) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      const draw = { point, clear, rod, loft };
+      draw.loft(headProfile, 23, 47, mouth.upper);
+      headPlug.draw(draw.loft, pal.coatBase);
+      draw.rod([[-6, 53, 26, 4.2], [6, 53, 26, 4.2]], pal.coatBase);
 
-    for (const s of [-1, 1]) {
-      draw.point(s * 6, 57, 32, pal.eye);
-      draw.point(s * 6, 57, 33, pal.eye);
-      draw.point(s * 6, 58, 32, pal.eyeRim);
-      draw.point(s * 6, 58, 33, pal.eyeRim);
-    }
+      // Option B recessed warm-amber cervid eyes (`eye_cornea` + `eyelid_skin`)
+      for (const s of [-1, 1]) {
+        for (let dy = 0; dy <= 1; dy += 1) {
+          for (let dz = -1; dz <= 1; dz += 1) {
+            clear(s * 7, 56 + dy, 32 + dz);
+            point(s * 4, 56 + dy, 32 + dz, pal.eye);
+            const col = (dy === 1 && dz === 1) ? 0xf8fbff : (dy === 0 && dz === 0) ? pal.eye : 0xd9a452;
+            point(s * 5, 56 + dy, 32 + dz, col, 'eye_cornea');
+            point(s * 6, 56 + dy, 32 + dz, col, 'eye_cornea');
+          }
+        }
+        for (let dz = -1; dz <= 1; dz += 1) {
+          point(s * 5, 58, 32 + dz, pal.eyeRim, 'eyelid_skin');
+          point(s * 6, 58, 32 + dz, pal.eyeRim, 'eyelid_skin');
+          point(s * 5, 55, 32 + dz, pal.eyeRim, 'eyelid_skin');
+          point(s * 6, 55, 32 + dz, pal.eyeRim, 'eyelid_skin');
+        }
+      }
 
-    if (isForked) {
-      sculptAntlerSide(draw, -1, pal, isYoung);
-      sculptAntlerSide(draw, 1, pal, isYoung);
-    }
-  });
+      if (isForked) {
+        sculptAntlerSide(draw, -1, pal, isYoung);
+        sculptAntlerSide(draw, 1, pal, isYoung);
+      }
+    });
+  }
 
   // 7. Articulated Lower Jaw with tongue, gums and hinge condyle.
   part('jaw', 'head', [0, 53, 27], [-10, 45, 22], [10, 58, 47], (draw) => {
@@ -521,7 +697,7 @@ export function buildVisual(ctx = {}) {
   return model.complete();
 }
 
-export const entry = Object.freeze({
+export const entry = _w7bWrapAssetEntry(Object.freeze({
   id: 'c4_wildlife_deer',
   name: '林地梅花鹿',
   category: 'fauna',
@@ -534,4 +710,6 @@ export const entry = Object.freeze({
   motionProfile,
   availableActions,
   buildVisual,
-});
+}));
+
+export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }

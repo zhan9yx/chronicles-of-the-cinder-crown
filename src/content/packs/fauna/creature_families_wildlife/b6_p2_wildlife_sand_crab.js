@@ -18,6 +18,10 @@
  *   `motionFit` (`preset: 'heavy'`, 4-corner leg contacts + `muzzle` anchor), and sideways scuttle kinematics.
  */
 
+import {
+  createDefaultHumanoidExpressionSpec,
+  validateExpressionSpec,
+} from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import {
   axialProfile,
@@ -28,6 +32,142 @@ import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
+
+// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: "crustacean_crab",
+  archetype: "arachnid_multileg",
+  intelligenceTier: "Instinct",
+  dignityTier: "SkittishPrey",
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.008,
+  channels: {
+    eyelids: {
+      eyeWidthV: 4,
+      eyeHeightV: 2,
+      lashHex: "#221b18",
+      eyelidHex: "#5e3c2c",
+    },
+    mouth: {
+      bone: 'jaw',
+      lipHex: "#3b2c22",
+      backingHex: "#1f1612",
+    },
+    overlays: {
+      eyeGlow01: 0.1,
+      eyeGlowHex: "#e8b43c",
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
+export const EYE_SOCKETS = Object.freeze([
+  {
+    "side": "L",
+    "bone": "eyestalk_L",
+    "bounds": {
+      "min": [
+        -0.016,
+        0.032,
+        0.008
+      ],
+      "max": [
+        0.008,
+        0.048,
+        0.024
+      ]
+    },
+    "center": [
+      -0.004,
+      0.04,
+      0.016
+    ],
+    "facing": [
+      0,
+      0,
+      1
+    ],
+    "voxelSize": 0.008,
+    "pupilShape": "Compound",
+    "irisHex": "#e8b43c",
+    "eyelidHex": "#b8966c",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  },
+  {
+    "side": "R",
+    "bone": "eyestalk_R",
+    "bounds": {
+      "min": [
+        0,
+        0.032,
+        0.008
+      ],
+      "max": [
+        0.024,
+        0.048,
+        0.024
+      ]
+    },
+    "center": [
+      0.012,
+      0.04,
+      0.016
+    ],
+    "facing": [
+      0,
+      0,
+      1
+    ],
+    "voxelSize": 0.008,
+    "pupilShape": "Compound",
+    "irisHex": "#e8b43c",
+    "eyelidHex": "#b8966c",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  }
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+function _w7bAttachContracts(handle) {
+  if (!handle || typeof handle !== 'object') return handle;
+  if (Object.isFrozen(handle)) {
+    return Object.freeze({
+      ...handle,
+      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
+      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
+      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
+    });
+  }
+  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
+  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
+  return handle;
+}
+
+function _w7bWrapAssetEntry(entry) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const patched = {
+    ...entry,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    eyeSockets: EYE_SOCKETS,
+  };
+  for (const key of ['buildVisual', 'build', 'createInstance']) {
+    if (typeof entry[key] === 'function') {
+      const orig = entry[key].bind(entry);
+      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
+    }
+  }
+  return Object.freeze(patched);
+}
+// --- End Wave-7B Canonical Block ---
+
 
 export const ASSET_ID = 'c4_wildlife_sand_crab';
 export const PACK_ID = 'pack_fauna_creature_families_wildlife';
@@ -71,7 +211,7 @@ const PAL = Object.freeze({
   // Oral cavity / buccal mandible anatomy (matching oralSculpt throat 0x351d29)
   throat: 0x351d29,
   palate: 0x8f434a,
-  gum: 0xb55d62,
+  gum: 0x2e2420,
   tongue: 0xd97a7e,
 });
 
@@ -105,7 +245,7 @@ export const eyeProfile = Object.freeze({
   nightGlow: 0.08,
   moodTint: Object.freeze([0.16, 0.14, 0.14]),
 });
-export const EYE_SOCKETS = Object.freeze([
+const _W7B_LEGACY_EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
     bone: 'eyestalk_L',
@@ -137,7 +277,7 @@ export const EYE_SOCKETS = Object.freeze([
     nocturnal: false,
   }),
 ]);
-export const eyeSockets = EYE_SOCKETS;
+const _W7B_LEGACY_eyeSockets = EYE_SOCKETS;
 export const intelligenceTier = 'Instinct';
 export const emergentActions = Object.freeze(['doze', 'sleep', 'flee_panic']);
 
@@ -377,7 +517,7 @@ function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
   }
 }
 
-export function buildVisual(ctx = {}) {
+function _w7b_orig_buildVisual(ctx = {}) {
   const jawHinge = [0, 10, 0];
   const mouth = oralSculpt(CRAB_SECTIONS, {
     hinge: jawHinge,
@@ -545,10 +685,15 @@ export function buildVisual(ctx = {}) {
         }
         for (let dy = 0; dy <= 1; dy++) {
           for (let dx = -1; dx <= 1; dx++) {
-            point(bx + dx, 20 + dy, 11, PAL.eyeDark, 'eye_cornea');
+            const col = (dx === 0 && dy === 0)
+              ? PAL.eyeDark
+              : (dx === -s && dy === 1)
+                ? 0xf8fbff
+                : 0xe8b43c;
+            point(bx + dx, 20 + dy, 11, col, 'eye_cornea');
+            point(bx + dx, 20 + dy, 12, col, 'eye_cornea');
           }
         }
-        point(bx, 21, 11, PAL.eyeGlint, 'eye_cornea');
       }
     );
   }
@@ -686,11 +831,11 @@ export function buildVisual(ctx = {}) {
   return rigHandle.complete();
 }
 
-export function build(ctx = {}) {
+function _w7b_orig_build(ctx = {}) {
   return buildVisual(ctx);
 }
 
-export function createInstance() {
+function _w7b_orig_createInstance() {
   return new NaturalFaunaSizeTierArchetypeBase({
     id: ASSET_ID,
     name: '潮滩沙蟹',
@@ -715,7 +860,7 @@ export function createInstance() {
   });
 }
 
-export const ASSET_ENTRY = Object.freeze({
+export const ASSET_ENTRY = _w7bWrapAssetEntry({
   id: ASSET_ID,
   packId: PACK_ID,
   name: '潮滩沙蟹',
@@ -767,3 +912,7 @@ export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
 
 export const MOTION_PROFILE = CRAB_MOTION_PROFILE;
+
+export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
+export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
+export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }

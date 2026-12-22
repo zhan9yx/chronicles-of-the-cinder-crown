@@ -5,10 +5,150 @@
  * Looks (4): ranks (`adult`, `young`) x forms (`base`, `notched_fin`).
  */
 
+import {
+  createDefaultHumanoidExpressionSpec,
+  validateExpressionSpec,
+} from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+
+// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: "aquatic_swimmer",
+  archetype: "aquatic_swimmer",
+  intelligenceTier: "Instinct",
+  dignityTier: "SkittishPrey",
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.012,
+  channels: {
+    eyelids: {
+      eyeWidthV: 4,
+      eyeHeightV: 2,
+      lashHex: "#221b18",
+      eyelidHex: "#38464c",
+    },
+    mouth: {
+      bone: 'jaw',
+      lipHex: "#3b2c22",
+      backingHex: "#1f1612",
+    },
+    overlays: {
+      eyeGlow01: 0.15,
+      eyeGlowHex: "#ecc03c",
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
+export const EYE_SOCKETS = Object.freeze([
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.036,
+        0.012,
+        0.054
+      ],
+      "max": [
+        -0.024,
+        0.024,
+        0.072
+      ]
+    },
+    "center": [
+      -0.03,
+      0.018,
+      0.063
+    ],
+    "facing": [
+      -1,
+      0,
+      0
+    ],
+    "voxelSize": 0.006,
+    "pupilShape": "Round",
+    "irisHex": "#ecc03c",
+    "eyelidHex": "#38464c",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.03,
+        0.012,
+        0.054
+      ],
+      "max": [
+        0.042,
+        0.024,
+        0.072
+      ]
+    },
+    "center": [
+      0.036,
+      0.018,
+      0.063
+    ],
+    "facing": [
+      1,
+      0,
+      0
+    ],
+    "voxelSize": 0.006,
+    "pupilShape": "Round",
+    "irisHex": "#ecc03c",
+    "eyelidHex": "#38464c",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  }
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+function _w7bAttachContracts(handle) {
+  if (!handle || typeof handle !== 'object') return handle;
+  if (Object.isFrozen(handle)) {
+    return Object.freeze({
+      ...handle,
+      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
+      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
+      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
+    });
+  }
+  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
+  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
+  return handle;
+}
+
+function _w7bWrapAssetEntry(entry) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const patched = {
+    ...entry,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    eyeSockets: EYE_SOCKETS,
+  };
+  for (const key of ['buildVisual', 'build', 'createInstance']) {
+    if (typeof entry[key] === 'function') {
+      const orig = entry[key].bind(entry);
+      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
+    }
+  }
+  return Object.freeze(patched);
+}
+// --- End Wave-7B Canonical Block ---
+
 
 const MOTION_PROFILE = Object.freeze({
   archetype: 'aquatic',
@@ -43,7 +183,7 @@ const TROUT_SECTIONS = axialProfile([
   [34, 19.0, 2.2, 2.8],
 ]);
 
-export function buildVisual(ctx = {}) {
+function _w7b_orig_buildVisual(ctx = {}) {
   const look = ctx.look || {};
   const isYoung = look.rank === 'young';
   const isNotchedFin = look.form === 'notched_fin';
@@ -106,7 +246,7 @@ export function buildVisual(ctx = {}) {
     tip: 34,
     baleen: false,
     skin,
-    gum: 0x8f5d66,
+    gum: 0x2e2420,
     palate: 0x764552,
     tongue: 0xc2808b,
   });
@@ -229,32 +369,64 @@ export function buildVisual(ctx = {}) {
     }
   });
 
-  // 5. head (z = 16..34) with rear socket plug, oral cavity roof, operculum gill slits & golden-ringed eyes.
+  // 5. head (z = 16..34) with rear socket plug, oral cavity roof, operculum gill slits & Option B golden-ringed eyes.
   const plugHead = loftSocketPlug(TROUT_SECTIONS, 16, -1, 0.16, 2);
-  part('head', 'spine_0', [0, 19, 16], [-10, 5, plugHead.from - 1], [10, 32, 35], ({ loft, rod, point }) => {
-    plugHead.draw(loft, sleeve);
-    loft(TROUT_SECTIONS, 16, 34, (x, y, z, v, u, depth) => {
-      // Curved operculum gill slit indentation on both sides near z = 18..20
-      const gillCurve = 18.5 + Math.max(0, 1 - Math.abs(v) * 1.4) * 1.6;
-      if (Math.abs(u) > 0.86 && Math.abs(z - gillCurve) < 0.7 && v > -0.6 && v < 0.45) {
-        return gillSlit;
+  {
+    const hLo = [-10, 5, plugHead.from - 1];
+    const hHi = [10, 32, 35];
+    const hPivot = [0, 19, 16];
+    const hDims = hLo.map((n, i) => hHi[i] - n + 1);
+    r.bone('head', 'spine_0', hPivot, hDims, hPivot.map((v, i) => v - hLo[i]), (g) => {
+      const [a, b, c] = hLo;
+      const point = (x, y, z, color, matKey) => g.set(x - a, y - b, z - c, color, matKey);
+      const clear = (x, y, z) => g.clear(Math.round(x) - a, Math.round(y) - b, Math.round(z) - c);
+      const rod = (nodes, color) =>
+        g.sculptTaperedSpine(nodes.map(([x, y, z, rad]) => ({ x: x - a, y: y - b, z: z - c, r: rad })), { color, stepsPerSeg: 44 });
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z += 1) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x += 1) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
       }
-      return mouth.upper(x, y, z, v, u, depth);
+      plugHead.draw(loft, sleeve);
+      loft(TROUT_SECTIONS, 16, 34, (x, y, z, v, u, depth) => {
+        // Curved operculum gill slit indentation on both sides near z = 18..20
+        const gillCurve = 18.5 + Math.max(0, 1 - Math.abs(v) * 1.4) * 1.6;
+        if (Math.abs(u) > 0.86 && Math.abs(z - gillCurve) < 0.7 && v > -0.6 && v < 0.45) {
+          return gillSlit;
+        }
+        return mouth.upper(x, y, z, v, u, depth);
+      });
+
+      mouth.dentition({ point }, true);
+
+      // Option B recessed golden-iris fish eyes (`eye_cornea` + `eyelid_skin`)
+      for (const s of [-1, 1]) {
+        const [cy, rx] = TROUT_SECTIONS(26);
+        const ex = Math.round(rx - 0.3);
+        const ey = Math.round(cy + 2.0);
+        for (let dy = 0; dy <= 1; dy += 1) {
+          for (let dz = -1; dz <= 1; dz += 1) {
+            clear(s * (ex + 1), ey + dy, 26 + dz);
+            point(s * Math.max(1, ex - 2), ey + dy, 26 + dz, 0x111518);
+            const col = (dy === 1 && dz === 1) ? 0xf4f8ff : (dy === 0 && dz === 0) ? 0x111518 : 0xecc03c;
+            point(s * (ex - 1), ey + dy, 26 + dz, col, 'eye_cornea');
+            point(s * ex, ey + dy, 26 + dz, col, 'eye_cornea');
+          }
+        }
+        for (let dz = -1; dz <= 1; dz += 1) {
+          point(s * ex, ey + 2, 26 + dz, 0x38464c, 'eyelid_skin');
+          point(s * ex, ey - 1, 26 + dz, 0x38464c, 'eyelid_skin');
+        }
+      }
     });
-
-    mouth.dentition({ point }, true);
-
-    // Golden-ringed dark eyes with bright specular highlight
-    for (const s of [-1, 1]) {
-      const [cy, rx] = TROUT_SECTIONS(26);
-      const ex = s * Math.round(rx - 0.3);
-      const ey = Math.round(cy + 2.5);
-      rod([[ex - s * 1.2, ey, 26, 1.4], [ex, ey, 26, 1.3]], 0xd4a93a);
-      point(ex, ey, 26, 0x111518);
-      point(ex, ey, 27, 0x111518);
-      point(ex, ey + 1, 27, 0xf2f6f4);
-    }
-  });
+  }
 
   // 6. jaw (hinged lower mandible, z = 16..34) with oralSculpt lower trough/tongue and compact condyle.
   part('jaw', 'head', hinge, [-9, 6, 15], [9, 22, 35], ({ loft, rod }) => {
@@ -296,7 +468,7 @@ export function buildVisual(ctx = {}) {
   return r.complete();
 }
 
-export const entry = Object.freeze({
+export const entry = _w7bWrapAssetEntry(Object.freeze({
   id: 'c4_wildlife_brook_fish',
   name: '溪流斑鳟',
   category: 'fauna',
@@ -309,4 +481,6 @@ export const entry = Object.freeze({
   motionProfile: MOTION_PROFILE,
   availableActions: AVAILABLE_ACTIONS,
   buildVisual,
-});
+}));
+
+export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }

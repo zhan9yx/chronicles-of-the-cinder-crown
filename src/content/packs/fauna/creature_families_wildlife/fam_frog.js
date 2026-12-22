@@ -10,9 +10,149 @@
  *   rounded vocal sac throat, dorsolateral ridges, folded Z-posture hind legs, and flush y=0 feet.
  */
 
+import {
+  createDefaultHumanoidExpressionSpec,
+  validateExpressionSpec,
+} from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: "amphibian_frog",
+  archetype: "digitigrade_predator",
+  intelligenceTier: "Instinct",
+  dignityTier: "SkittishPrey",
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.012,
+  channels: {
+    eyelids: {
+      eyeWidthV: 4,
+      eyeHeightV: 2,
+      lashHex: "#221b18",
+      eyelidHex: "#3a4a30",
+    },
+    mouth: {
+      bone: 'jaw',
+      lipHex: "#3b2c22",
+      backingHex: "#1f1612",
+    },
+    overlays: {
+      eyeGlow01: 0.2,
+      eyeGlowHex: "#e8c438",
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
+export const EYE_SOCKETS = Object.freeze([
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.068,
+        0.034,
+        0.034
+      ],
+      "max": [
+        -0.0476,
+        0.068,
+        0.068
+      ]
+    },
+    "center": [
+      -0.0578,
+      0.051,
+      0.051
+    ],
+    "facing": [
+      -1,
+      0,
+      0
+    ],
+    "voxelSize": 0.0068,
+    "pupilShape": "HorizontalRect",
+    "irisHex": "#e8c438",
+    "eyelidHex": "#3a4a30",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.0544,
+        0.034,
+        0.034
+      ],
+      "max": [
+        0.0748,
+        0.068,
+        0.068
+      ]
+    },
+    "center": [
+      0.0646,
+      0.051,
+      0.051
+    ],
+    "facing": [
+      1,
+      0,
+      0
+    ],
+    "voxelSize": 0.0068,
+    "pupilShape": "HorizontalRect",
+    "irisHex": "#e8c438",
+    "eyelidHex": "#3a4a30",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  }
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+function _w7bAttachContracts(handle) {
+  if (!handle || typeof handle !== 'object') return handle;
+  if (Object.isFrozen(handle)) {
+    return Object.freeze({
+      ...handle,
+      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
+      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
+      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
+    });
+  }
+  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
+  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
+  return handle;
+}
+
+function _w7bWrapAssetEntry(entry) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const patched = {
+    ...entry,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    eyeSockets: EYE_SOCKETS,
+  };
+  for (const key of ['buildVisual', 'build', 'createInstance']) {
+    if (typeof entry[key] === 'function') {
+      const orig = entry[key].bind(entry);
+      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
+    }
+  }
+  return Object.freeze(patched);
+}
+// --- End Wave-7B Canonical Block ---
+
 
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
@@ -70,7 +210,7 @@ function makePalette(rank, form) {
     irisRim: 0xb87814,
     pupil: 0x131712,
     glint: 0xf7faf2,
-    gum: 0xb86872,
+    gum: 0x344226,
     palate: 0x9e5360,
     tongue: 0xe37c8b,
     nostril: 0x1a381d,
@@ -158,7 +298,7 @@ function drawFootPad(point, pal, { side, heelX, heelZ, toes, webSpan, broadWeb }
   }
 }
 
-export function buildVisual(ctx = {}) {
+function _w7b_orig_buildVisual(ctx = {}) {
   const look = ctx.look || {};
   const rank = look.rank === 'young' ? 'young' : 'adult';
   const form = look.form === 'broad_web' ? 'broad_web' : 'base';
@@ -227,54 +367,78 @@ export function buildVisual(ctx = {}) {
 
   // 3. Head (broad flat snout, perched golden-iris bulging eyes, upper palate & throat seal)
   const headPlug = loftSocketPlug(contour, 9, -1, 0.36, 2);
-  part('head', 'body', [0, 12, 9], [-15, 4, headPlug.from - 1], [15, 24, 26], ({ loft, rod, point }) => {
-    headPlug.draw(loft, sleeve);
-    loft(contour, 9, 25, (x, y, z, v, u, depth) => mouth.upper(x, y, z, v, u, depth));
+  {
+    const hLo = [-15, 4, headPlug.from - 1];
+    const hHi = [15, 24, 26];
+    const hPivot = [0, 12, 9];
+    const hDims = hLo.map((n, i) => hHi[i] - n + 1);
+    r.bone('head', 'body', hPivot, hDims, hPivot.map((v, i) => v - hLo[i]), (g) => {
+      const [a, b, c] = hLo;
+      const point = (x, y, z, color, matKey) => g.set(x - a, y - b, z - c, color, matKey);
+      const rod = (nodes, color, matKey) =>
+        g.sculptTaperedSpine(nodes.map(([x, y, z, rad]) => ({ x: x - a, y: y - b, z: z - c, r: rad })), { color, matKey, stepsPerSeg: 44 });
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z += 1) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x += 1) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
+        }
+      }
+      headPlug.draw(loft, sleeve);
+      loft(contour, 9, 25, (x, y, z, v, u, depth) => mouth.upper(x, y, z, v, u, depth));
 
-    // Perched bulging frog eyes with golden iris, horizontal black pupil & specular glint
-    for (const s of [-1, 1]) {
-      const ex = s * 6.5;
-      const ey = 18.8;
-      const ez = 15.5;
-      // Green fleshy eye turret / eyelid socket rising above head crown
-      rod(
-        [
-          [ex * 0.88, 16.0, ez - 0.5, 3.2],
-          [ex, ey, ez, 3.1],
-        ],
-        pal.eyeLid
-      );
-      // Prominent lateral golden-iris globe
-      for (let dy = -2; dy <= 2; dy += 1) {
-        for (let dz = -2; dz <= 2; dz += 1) {
-          const d2 = dy * dy + dz * dz;
-          if (d2 > 5) continue;
-          const ox = Math.round(ex + s * (d2 <= 1 ? 3 : 2));
-          const oy = Math.round(ey + dy);
-          const oz = Math.round(ez + dz);
-          if (dy === 0 && Math.abs(dz) <= 1) {
-            point(ox, oy, oz, pal.pupil);
-          } else if (dy === 1 && dz === 1) {
-            point(ox, oy, oz, pal.glint);
-          } else if (d2 >= 4) {
-            point(ox, oy, oz, pal.irisRim);
-          } else {
-            point(ox, oy, oz, pal.iris);
+      // Perched bulging frog eyes with Option B golden iris (`eye_cornea`), horizontal black pupil & specular glint
+      for (const s of [-1, 1]) {
+        const ex = s * 6.5;
+        const ey = 18.8;
+        const ez = 15.5;
+        // Green fleshy eye turret / eyelid socket rising above head crown
+        rod(
+          [
+            [ex * 0.88, 16.0, ez - 0.5, 3.2],
+            [ex, ey, ez, 3.1],
+          ],
+          pal.eyeLid
+        );
+        point(Math.round(ex + s * 2), Math.round(ey + 2), Math.round(ez), pal.eyeLid, 'eyelid_skin');
+        point(Math.round(ex + s * 2), Math.round(ey - 2), Math.round(ez), pal.eyeLid, 'eyelid_skin');
+        // Prominent lateral golden-iris globe (`eye_cornea`)
+        for (let dy = -2; dy <= 2; dy += 1) {
+          for (let dz = -2; dz <= 2; dz += 1) {
+            const d2 = dy * dy + dz * dz;
+            if (d2 > 5) continue;
+            const ox = Math.round(ex + s * (d2 <= 1 ? 3 : 2));
+            const oy = Math.round(ey + dy);
+            const oz = Math.round(ez + dz);
+            if (dy === 0 && Math.abs(dz) <= 1) {
+              point(ox, oy, oz, pal.pupil, 'eye_cornea');
+            } else if (dy === 1 && dz === 1) {
+              point(ox, oy, oz, pal.glint, 'eye_cornea');
+            } else if (d2 >= 4) {
+              point(ox, oy, oz, pal.irisRim, 'eye_cornea');
+            } else {
+              point(ox, oy, oz, pal.iris, 'eye_cornea');
+            }
           }
         }
-      }
-      // Subtle tympanum (ear drum) ring behind eye
-      for (let dy = -1; dy <= 1; dy += 1) {
-        for (let dz = -1; dz <= 1; dz += 1) {
-          if (Math.abs(dy) + Math.abs(dz) <= 2) {
-            point(s * 11, 14 + dy, 12 + dz, dy === 0 && dz === 0 ? pal.backDark : pal.ridge);
+        // Subtle tympanum (ear drum) ring behind eye
+        for (let dy = -1; dy <= 1; dy += 1) {
+          for (let dz = -1; dz <= 1; dz += 1) {
+            if (Math.abs(dy) + Math.abs(dz) <= 2) {
+              point(s * 11, 14 + dy, 12 + dz, dy === 0 && dz === 0 ? pal.backDark : pal.ridge);
+            }
           }
         }
+        // Snout nostrils near tip
+        point(s * 3, 14, 22, pal.nostril);
       }
-      // Snout nostrils near tip
-      point(s * 3, 14, 22, pal.nostril);
-    }
-  });
+    });
+  }
 
   // 4. Jaw (broad frog mandible, pink tongue pad & recessed throat trough, condyle hinge socket)
   part('jaw', 'head', hinge, [-14, 4, 8], [14, 15, 26], ({ loft, rod, point }) => {
@@ -469,7 +633,7 @@ export function buildVisual(ctx = {}) {
   return r.complete();
 }
 
-export const entry = Object.freeze({
+export const entry = _w7bWrapAssetEntry(Object.freeze({
   id: 'c4_wildlife_frog',
   name: '芦岸青蛙',
   category: 'fauna',
@@ -482,4 +646,6 @@ export const entry = Object.freeze({
   motionProfile,
   availableActions,
   buildVisual,
-});
+}));
+
+export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }

@@ -19,6 +19,10 @@
  *   `motionFit` (`preset: 'heavy'`, FL/FR/BL/BR contacts) and 19 valid `CreatureActions.js` clips.
  */
 
+import {
+  createDefaultHumanoidExpressionSpec,
+  validateExpressionSpec,
+} from '../shared/FacialExpressionContract.js';
 import { rig } from '../../../core/VoxelV3RigKernel.js';
 import {
   axialProfile,
@@ -28,6 +32,154 @@ import {
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
 import { ArticulatedCreatureSculptBase } from '../../../registry/PolymorphicBaseClasses.js';
 import { CONTRACT_VERSION } from '../../../contracts/validators.js';
+
+// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: "draconic_wyrm_serpent",
+  archetype: "draconic_winged_apex",
+  intelligenceTier: "High",
+  dignityTier: "ApexRegal",
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.012,
+  channels: {
+    eyelids: {
+      eyeWidthV: 4,
+      eyeHeightV: 2,
+      lashHex: "#221b18",
+      eyelidHex: "#342c28",
+    },
+    mouth: {
+      bone: 'jaw',
+      lipHex: "#3b2c22",
+      backingHex: "#1f1612",
+    },
+    overlays: {
+      eyeGlow01: 0.68,
+      eyeGlowHex: "#ffb02e",
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
+export const EYE_SOCKETS = Object.freeze([
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.225,
+        0.05,
+        0.175
+      ],
+      "max": [
+        -0.125,
+        0.2,
+        0.325
+      ]
+    },
+    "center": [
+      -0.1875,
+      0.1125,
+      0.2625
+    ],
+    "facing": [
+      -1,
+      0,
+      0
+    ],
+    "voxelSize": 0.025,
+    "pupilShape": "VerticalSlit",
+    "irisHex": "#62f098",
+    "eyelidHex": "#243c32",
+    "nocturnal": true,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris",
+    "nightEyeStyle": {
+      "mode": "luminous_iris_ring",
+      "ringHex": "#62f098",
+      "catchlightHex": "#eef6ff",
+      "maxPupilFillRatio": 0.6
+    }
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.15,
+        0.05,
+        0.175
+      ],
+      "max": [
+        0.25,
+        0.2,
+        0.325
+      ]
+    },
+    "center": [
+      0.2125,
+      0.1125,
+      0.2625
+    ],
+    "facing": [
+      1,
+      0,
+      0
+    ],
+    "voxelSize": 0.025,
+    "pupilShape": "VerticalSlit",
+    "irisHex": "#62f098",
+    "eyelidHex": "#243c32",
+    "nocturnal": true,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris",
+    "nightEyeStyle": {
+      "mode": "luminous_iris_ring",
+      "ringHex": "#62f098",
+      "catchlightHex": "#eef6ff",
+      "maxPupilFillRatio": 0.6
+    }
+  }
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+function _w7bAttachContracts(handle) {
+  if (!handle || typeof handle !== 'object') return handle;
+  if (Object.isFrozen(handle)) {
+    return Object.freeze({
+      ...handle,
+      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
+      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
+      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
+    });
+  }
+  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
+  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
+  return handle;
+}
+
+function _w7bWrapAssetEntry(entry) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const patched = {
+    ...entry,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    eyeSockets: EYE_SOCKETS,
+  };
+  for (const key of ['buildVisual', 'build', 'createInstance']) {
+    if (typeof entry[key] === 'function') {
+      const orig = entry[key].bind(entry);
+      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
+    }
+  }
+  return Object.freeze(patched);
+}
+// --- End Wave-7B Canonical Block ---
+
 
 export const ASSET_ID = 'c2_mon_boss_karst_abyss_hydra_matriarch';
 export const PACK_ID = 'pack_c2_monsters_isekai_ecology';
@@ -63,7 +215,7 @@ const PAL = Object.freeze({
   // Oral cavity anatomy (matching oralSculpt throat 0x351d29)
   throat: 0x351d29,
   palate: 0x5e2545,
-  gum: 0x8a3357,
+  gum: 0x2e2420,
   tongue: 0xc24874,
   fangIvory: 0xf4ead2,
   // Eyes & clawed webbed feet
@@ -233,7 +385,7 @@ function fillEllipsoid(point, cx, cy, cz, rx, ry, rz, colorOrFn) {
   }
 }
 
-export function buildVisual(ctx = {}) {
+function _w7b_orig_buildVisual(ctx = {}) {
   const jawHinge = [0, 64, 52];
   const mouth = oralSculpt(HYDRA_SECTIONS, {
     hinge: jawHinge,
@@ -371,9 +523,9 @@ export function buildVisual(ctx = {}) {
               point(s * 24 + fx, 63, 50, PAL.fangIvory);
             }
             rod([[s * 24, 70, 44, 1.8], [s * 28, 76, 39, 1.0]], PAL.karstLight);
-            point(s * 28, 68, 47, PAL.eyeGlow);
+            point(s * 28, 68, 47, PAL.eyeGlow, 'eye_cornea');
             point(s * 28, 69, 47, PAL.eyeCore);
-            point(s * 20, 68, 47, PAL.eyeGlow);
+            point(s * 20, 68, 47, PAL.eyeGlow, 'eye_cornea');
           }
         }
       }
@@ -558,11 +710,11 @@ export function buildVisual(ctx = {}) {
   return rigHandle.complete();
 }
 
-export function build(ctx = {}) {
+function _w7b_orig_build(ctx = {}) {
   return buildVisual(ctx);
 }
 
-export function createInstance() {
+function _w7b_orig_createInstance() {
   const inst = new ArticulatedCreatureSculptBase({
     id: ASSET_ID,
     name: '喀斯特深渊九头蛇母首领',
@@ -600,7 +752,7 @@ export function createInstance() {
   return inst;
 }
 
-export const EYE_SOCKETS = Object.freeze([
+const _W7B_LEGACY_EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
     bone: 'head',
@@ -632,9 +784,9 @@ export const EYE_SOCKETS = Object.freeze([
     nocturnal: true,
   }),
 ]);
-export const eyeSockets = EYE_SOCKETS;
+const _W7B_LEGACY_eyeSockets = EYE_SOCKETS;
 
-export const ASSET_ENTRY = Object.freeze({
+export const ASSET_ENTRY = _w7bWrapAssetEntry({
   id: ASSET_ID,
   packId: PACK_ID,
   name: '喀斯特深渊九头蛇母首领',
@@ -669,3 +821,7 @@ export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
 
 export const MOTION_FIT = HYDRA_MOTION_FIT;
+
+export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
+export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
+export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }

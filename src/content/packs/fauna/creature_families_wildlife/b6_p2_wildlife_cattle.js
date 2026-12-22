@@ -15,6 +15,10 @@
  *   dual LOD (`LOD0` / `LOD1`), and full quadruped grazing/herding animations.
  */
 
+import {
+  createDefaultHumanoidExpressionSpec,
+  validateExpressionSpec,
+} from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
@@ -25,6 +29,142 @@ import {
   CONTRACT_VERSION,
 } from '../../../../contracts/validators.js';
 import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: "horse_cattle_swine",
+  archetype: "ungulate_quadruped",
+  intelligenceTier: "Low",
+  dignityTier: "SkittishPrey",
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.012,
+  channels: {
+    eyelids: {
+      eyeWidthV: 4,
+      eyeHeightV: 2,
+      lashHex: "#221b18",
+      eyelidHex: "#523e2e",
+    },
+    mouth: {
+      bone: 'jaw',
+      lipHex: "#3b2c22",
+      backingHex: "#1f1612",
+    },
+    overlays: {
+      eyeGlow01: 0.15,
+      eyeGlowHex: "#dea84c",
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
+export const EYE_SOCKETS = Object.freeze([
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.16,
+        0.04,
+        0.18
+      ],
+      "max": [
+        -0.12,
+        0.08,
+        0.24
+      ]
+    },
+    "center": [
+      -0.14,
+      0.06,
+      0.21
+    ],
+    "facing": [
+      -1,
+      0,
+      0
+    ],
+    "voxelSize": 0.02,
+    "pupilShape": "HorizontalRect",
+    "irisHex": "#dea84c",
+    "eyelidHex": "#613418",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.14,
+        0.04,
+        0.18
+      ],
+      "max": [
+        0.18,
+        0.08,
+        0.24
+      ]
+    },
+    "center": [
+      0.16,
+      0.06,
+      0.21
+    ],
+    "facing": [
+      1,
+      0,
+      0
+    ],
+    "voxelSize": 0.02,
+    "pupilShape": "HorizontalRect",
+    "irisHex": "#dea84c",
+    "eyelidHex": "#613418",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  }
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+function _w7bAttachContracts(handle) {
+  if (!handle || typeof handle !== 'object') return handle;
+  if (Object.isFrozen(handle)) {
+    return Object.freeze({
+      ...handle,
+      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
+      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
+      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
+    });
+  }
+  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
+  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
+  return handle;
+}
+
+function _w7bWrapAssetEntry(entry) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const patched = {
+    ...entry,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    eyeSockets: EYE_SOCKETS,
+  };
+  for (const key of ['buildVisual', 'build', 'createInstance']) {
+    if (typeof entry[key] === 'function') {
+      const orig = entry[key].bind(entry);
+      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
+    }
+  }
+  return Object.freeze(patched);
+}
+// --- End Wave-7B Canonical Block ---
+
 
 export const ITEM_ID = 'c4_wildlife_cattle';
 export const PACK_ID = 'pack_fauna_creature_families_wildlife';
@@ -37,7 +177,7 @@ export const motionProfile = Object.freeze({
   attackStyle: 'horn_butt',
   intelligenceTier: 'Low',
   eyeProfile: Object.freeze({ pupilShape: 'HorizontalRect', nocturnalDilate: false, nightGlow: 0.12, moodTint: Object.freeze([0.26, 0.18, 0.14]) }),
-  emergentActions: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
   idle: 'graze',
   strideHz: 1.16,
   breathHz: 0.28,
@@ -82,11 +222,10 @@ export const intelligenceTier = 'Low';
 export const emergentActions = Object.freeze([
   'doze',
   'sleep',
-  'tantrum',
   'flee_panic',
 ]);
 
-export const eyeSockets = Object.freeze([
+const _W7B_LEGACY_eyeSockets = Object.freeze([
   { side: 'L', bone: 'head', bounds: { min: [-0.16, 0.04, 0.18], max: [-0.12, 0.08, 0.24] }, center: [-0.14, 0.06, 0.21], facing: [-1, 0, 0], voxelSize: 0.02, pupilShape: 'HorizontalRect', irisHex: '#5c3c24', eyelidHex: '#613418', nocturnal: false },
   { side: 'R', bone: 'head', bounds: { min: [0.14, 0.04, 0.18], max: [0.18, 0.08, 0.24] }, center: [0.16, 0.06, 0.21], facing: [1, 0, 0], voxelSize: 0.02, pupilShape: 'HorizontalRect', irisHex: '#5c3c24', eyelidHex: '#613418', nocturnal: false },
 ]);
@@ -144,7 +283,7 @@ const PALETTE = Object.freeze({
   muzzleWet: 0x9a655e,
   nostrilDark: 0x3a2422,
   eyeDark: 0x171210,
-  eyeWarm: 0x5c3c24,
+  eyeWarm: 0xdea84c,
   earInner: 0xc99c8c,
   hornIvory: 0xd9ccb2,
   hornMid: 0xa6947a,
@@ -152,7 +291,7 @@ const PALETTE = Object.freeze({
   hoofDark: 0x24201d,
   hoofRim: 0x3e3731,
   tailTuft: 0x3b2213,
-  gum: 0xa15862,
+  gum: 0x2e2420,
   palate: 0xb56b74,
   tongue: 0xcc7b84,
 });
@@ -330,7 +469,7 @@ function sculptMatBone(model, name, parent, pivot, lo, hi, draw) {
   });
 }
 
-export function buildVisual(ctx = {}) {
+function _w7b_orig_buildVisual(ctx = {}) {
   const broadMuzzle = ctx.form === 'broad_muzzle';
   const headProfile = makeHeadProfile(broadMuzzle);
   const hinge = [0, 45, 54];
@@ -640,7 +779,7 @@ export function buildVisual(ctx = {}) {
   return handle;
 }
 
-export function build(ctx = {}) {
+function _w7b_orig_build(ctx = {}) {
   return buildVisual(ctx);
 }
 
@@ -656,7 +795,7 @@ const DEFAULT_COLLIDER = Object.freeze({
   center: Object.freeze({ x: 0, y: 0.69, z: 0 }),
 });
 
-export function createInstance() {
+function _w7b_orig_createInstance() {
   return new NaturalFaunaSizeTierArchetypeBase({
     id: ITEM_ID,
     name: '牧场黄牛',
@@ -674,7 +813,7 @@ export function createInstance() {
   });
 }
 
-export const ASSET_ENTRY = Object.freeze({
+export const ASSET_ENTRY = _w7bWrapAssetEntry({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   id: ITEM_ID,
@@ -740,3 +879,7 @@ export const entry = ASSET_ENTRY;
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 
 export default ASSET_ENTRY;
+
+export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
+export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
+export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }

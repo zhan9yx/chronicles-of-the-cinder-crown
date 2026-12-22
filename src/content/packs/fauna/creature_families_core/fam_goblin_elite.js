@@ -10,6 +10,10 @@
  */
 
 import {
+  createDefaultHumanoidExpressionSpec,
+  validateExpressionSpec,
+} from '../../shared/FacialExpressionContract.js';
+import {
   CANONICAL_COORDINATES,
   CANONICAL_UNITS,
   CONTRACT_VERSION,
@@ -17,6 +21,142 @@ import {
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { MASTER, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+
+// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: "goblin",
+  archetype: "agile_biped",
+  intelligenceTier: "Medium",
+  dignityTier: "MischievousSocial",
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.012,
+  channels: {
+    eyelids: {
+      eyeWidthV: 4,
+      eyeHeightV: 2,
+      lashHex: "#221b18",
+      eyelidHex: "#485a32",
+    },
+    mouth: {
+      bone: 'jaw',
+      lipHex: "#3b2c22",
+      backingHex: "#1f1612",
+    },
+    overlays: {
+      eyeGlow01: 0.35,
+      eyeGlowHex: "#f0b838",
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
+export const EYE_SOCKETS = Object.freeze([
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.09,
+        0.105,
+        0.135
+      ],
+      "max": [
+        -0.03,
+        0.135,
+        0.165
+      ]
+    },
+    "center": [
+      -0.06,
+      0.12,
+      0.15
+    ],
+    "facing": [
+      0,
+      0,
+      1
+    ],
+    "voxelSize": 0.015,
+    "pupilShape": "Round",
+    "irisHex": "#f0b838",
+    "eyelidHex": "#485a32",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.045,
+        0.105,
+        0.135
+      ],
+      "max": [
+        0.105,
+        0.135,
+        0.165
+      ]
+    },
+    "center": [
+      0.075,
+      0.12,
+      0.15
+    ],
+    "facing": [
+      0,
+      0,
+      1
+    ],
+    "voxelSize": 0.015,
+    "pupilShape": "Round",
+    "irisHex": "#f0b838",
+    "eyelidHex": "#485a32",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  }
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+function _w7bAttachContracts(handle) {
+  if (!handle || typeof handle !== 'object') return handle;
+  if (Object.isFrozen(handle)) {
+    return Object.freeze({
+      ...handle,
+      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
+      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
+      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
+    });
+  }
+  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
+  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
+  return handle;
+}
+
+function _w7bWrapAssetEntry(entry) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const patched = {
+    ...entry,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    eyeSockets: EYE_SOCKETS,
+  };
+  for (const key of ['buildVisual', 'build', 'createInstance']) {
+    if (typeof entry[key] === 'function') {
+      const orig = entry[key].bind(entry);
+      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
+    }
+  }
+  return Object.freeze(patched);
+}
+// --- End Wave-7B Canonical Block ---
+
 
 const ASSET_ID = 'cfam_goblin_elite_hierarchy';
 const VOXEL_SIZE = 0.015;
@@ -112,7 +252,7 @@ const MOTION_PROFILE = Object.freeze({
 const ORAL_COLORS = Object.freeze({
   throat: 0x351d29,
   palate: 0x813442,
-  gum: 0x682331,
+  gum: 0x354822,
   tongue: 0xda6570,
   teeth: 0xf6deae,
 });
@@ -701,9 +841,16 @@ function buildGoblinEliteRig(id, ctx = {}) {
         b.line([[s * 4, 68, 11], [s * 4, 66, 11]], ORAL_COLORS.teeth, 0);
       }
 
-      // Deep-set glowing amber goblin eyes
+      // Option B recessed glowing amber goblin eyes (1v recessed behind cheek/brow face plane, unobstructed in front)
       for (const s of [-1, 1]) {
-        b.box(s * 5 - (s < 0 ? 0 : 1), 70, 7, s * 5 + (s < 0 ? 1 : 0), 71, 9, 0xffb020, 'emissive_eye');
+        const xLo = s < 0 ? -6 : 3;
+        const xHi = s < 0 ? -3 : 6;
+        b.clearBox(xLo, 70, 10, xHi, 72, 14);
+        b.box(xLo, 70, 8, xHi, 71, 8, 0x16100c);
+        b.box(xLo, 70, 9, xHi, 71, 10, 0xf0b838, 'eye_cornea');
+        b.box(s * 4, 70, 10, s * 4, 71, 10, 0x16100c, 'eye_cornea');
+        b.set(s * 5, 71, 10, 0xfff8dc, 'eye_cornea');
+        b.box(xLo, 72, 9, xHi, 72, 11, SKIN_SCAR, 'eyelid_skin');
       }
 
       // Distinct 3D Structural Headgear by Rank & Specialty
@@ -1257,11 +1404,11 @@ const CREATURE_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({
   },
 });
 
-export function createInstance() {
+function _w7b_orig_createInstance() {
   return CREATURE_ARCHETYPE_INSTANCE;
 }
 
-export const ASSET_ENTRY = Object.freeze({
+export const ASSET_ENTRY = _w7bWrapAssetEntry({
   contractVersion: CONTRACT_VERSION,
   id: ASSET_ID,
   name: '哥布林精锐头目',
@@ -1356,3 +1503,5 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
+
+export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }

@@ -19,6 +19,10 @@
  *   `motionFit` (`preset: 'humanoid'`).
  */
 
+import {
+  createDefaultHumanoidExpressionSpec,
+  validateExpressionSpec,
+} from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { axialProfile, loftSocketPlug, sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
@@ -29,6 +33,142 @@ import {
   CONTRACT_VERSION,
 } from '../../../../contracts/validators.js';
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: "arachnid_insect",
+  archetype: "agile_biped",
+  intelligenceTier: "Medium",
+  dignityTier: "StoicConstruct",
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.012,
+  channels: {
+    eyelids: {
+      eyeWidthV: 4,
+      eyeHeightV: 2,
+      lashHex: "#221b18",
+      eyelidHex: "#3a241c",
+    },
+    mouth: {
+      bone: 'jaw',
+      lipHex: "#3b2c22",
+      backingHex: "#1f1612",
+    },
+    overlays: {
+      eyeGlow01: 0.3,
+      eyeGlowHex: "#f0a830",
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
+export const EYE_SOCKETS = Object.freeze([
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.2,
+        0.02,
+        0.06
+      ],
+      "max": [
+        -0.16,
+        0.14,
+        0.18
+      ]
+    },
+    "center": [
+      -0.18,
+      0.08,
+      0.12
+    ],
+    "facing": [
+      0,
+      0,
+      1
+    ],
+    "voxelSize": 0.02,
+    "pupilShape": "Round",
+    "irisHex": "#d48b28",
+    "eyelidHex": "#261410",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.18,
+        0.02,
+        0.06
+      ],
+      "max": [
+        0.22,
+        0.14,
+        0.18
+      ]
+    },
+    "center": [
+      0.2,
+      0.08,
+      0.12
+    ],
+    "facing": [
+      0,
+      0,
+      1
+    ],
+    "voxelSize": 0.02,
+    "pupilShape": "Round",
+    "irisHex": "#d48b28",
+    "eyelidHex": "#261410",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  }
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+function _w7bAttachContracts(handle) {
+  if (!handle || typeof handle !== 'object') return handle;
+  if (Object.isFrozen(handle)) {
+    return Object.freeze({
+      ...handle,
+      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
+      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
+      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
+    });
+  }
+  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
+  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
+  return handle;
+}
+
+function _w7bWrapAssetEntry(entry) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const patched = {
+    ...entry,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    eyeSockets: EYE_SOCKETS,
+  };
+  for (const key of ['buildVisual', 'build', 'createInstance']) {
+    if (typeof entry[key] === 'function') {
+      const orig = entry[key].bind(entry);
+      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
+    }
+  }
+  return Object.freeze(patched);
+}
+// --- End Wave-7B Canonical Block ---
+
 
 export const ASSET_ID = 'cfam_antfolk_elite';
 export const ITEM_ID = ASSET_ID;
@@ -181,7 +321,6 @@ export const EMERGENT_PRIMITIVES = Object.freeze([
   'doze',
   'sleep',
   'dance',
-  'tantrum',
   'flee_panic',
 ]);
 
@@ -737,7 +876,7 @@ function buildAntfolkEliteRig(id = ASSET_ID, ctx = {}) {
   return handle;
 }
 
-export function buildVisual(ctx = {}) {
+function _w7b_orig_buildVisual(ctx = {}) {
   const handle = buildAntfolkEliteRig(ASSET_ID, ctx);
   if (ctx.scope?.onDispose) {
     const dispose = handle.dispose.bind(handle);
@@ -750,14 +889,14 @@ export function buildVisual(ctx = {}) {
   return handle;
 }
 
-export function build(id = ASSET_ID, ctx = {}) {
+function _w7b_orig_build(id = ASSET_ID, ctx = {}) {
   if (id && typeof id === 'object') {
     return buildVisual(id);
   }
   return buildAntfolkEliteRig(id || ASSET_ID, ctx);
 }
 
-export function createInstance(ctx = {}) {
+function _w7b_orig_createInstance(ctx = {}) {
   return buildVisual(ctx);
 }
 
@@ -838,7 +977,7 @@ const ANTFOLK_ELITE_ARCHETYPE = new ArticulatedCreatureSculptBase({
   },
 });
 
-export const EYE_SOCKETS = Object.freeze([
+const _W7B_LEGACY_EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
     bone: 'head',
@@ -870,9 +1009,9 @@ export const EYE_SOCKETS = Object.freeze([
     nocturnal: false,
   }),
 ]);
-export const eyeSockets = EYE_SOCKETS;
+const _W7B_LEGACY_eyeSockets = EYE_SOCKETS;
 
-export const ASSET_ENTRY = Object.freeze({
+export const ASSET_ENTRY = _w7bWrapAssetEntry({
   contractVersion: CONTRACT_VERSION,
   id: ASSET_ID,
   itemId: ITEM_ID,
@@ -933,3 +1072,7 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
+
+export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
+export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
+export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }

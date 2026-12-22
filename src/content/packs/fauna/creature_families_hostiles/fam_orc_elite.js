@@ -10,6 +10,10 @@
  */
 
 import {
+  createDefaultHumanoidExpressionSpec,
+  validateExpressionSpec,
+} from '../../shared/FacialExpressionContract.js';
+import {
   CANONICAL_COORDINATES,
   CANONICAL_UNITS,
   CONTRACT_VERSION,
@@ -17,6 +21,154 @@ import {
 import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { MASTER, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+
+// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: "ogre_troll",
+  archetype: "agile_biped",
+  intelligenceTier: "Medium",
+  dignityTier: "WildPredator",
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.012,
+  channels: {
+    eyelids: {
+      eyeWidthV: 4,
+      eyeHeightV: 2,
+      lashHex: "#221b18",
+      eyelidHex: "#443830",
+    },
+    mouth: {
+      bone: 'jaw',
+      lipHex: "#3b2c22",
+      backingHex: "#1f1612",
+    },
+    overlays: {
+      eyeGlow01: 0.35,
+      eyeGlowHex: "#e6a83a",
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
+export const EYE_SOCKETS = Object.freeze([
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.12,
+        0.2,
+        0.18
+      ],
+      "max": [
+        -0.06,
+        0.24,
+        0.22
+      ]
+    },
+    "center": [
+      -0.09,
+      0.22,
+      0.2
+    ],
+    "facing": [
+      0,
+      0,
+      1
+    ],
+    "voxelSize": 0.02,
+    "pupilShape": "Round",
+    "irisHex": "#e6a83a",
+    "eyelidHex": "#344426",
+    "nocturnal": true,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris",
+    "nightEyeStyle": {
+      "mode": "luminous_iris_ring",
+      "ringHex": "#e6a83a",
+      "catchlightHex": "#eef6ff",
+      "maxPupilFillRatio": 0.6
+    }
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.08,
+        0.2,
+        0.18
+      ],
+      "max": [
+        0.14,
+        0.24,
+        0.22
+      ]
+    },
+    "center": [
+      0.11,
+      0.22,
+      0.2
+    ],
+    "facing": [
+      0,
+      0,
+      1
+    ],
+    "voxelSize": 0.02,
+    "pupilShape": "Round",
+    "irisHex": "#e6a83a",
+    "eyelidHex": "#344426",
+    "nocturnal": true,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris",
+    "nightEyeStyle": {
+      "mode": "luminous_iris_ring",
+      "ringHex": "#e6a83a",
+      "catchlightHex": "#eef6ff",
+      "maxPupilFillRatio": 0.6
+    }
+  }
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+function _w7bAttachContracts(handle) {
+  if (!handle || typeof handle !== 'object') return handle;
+  if (Object.isFrozen(handle)) {
+    return Object.freeze({
+      ...handle,
+      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
+      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
+      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
+    });
+  }
+  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
+  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
+  return handle;
+}
+
+function _w7bWrapAssetEntry(entry) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const patched = {
+    ...entry,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    eyeSockets: EYE_SOCKETS,
+  };
+  for (const key of ['buildVisual', 'build', 'createInstance']) {
+    if (typeof entry[key] === 'function') {
+      const orig = entry[key].bind(entry);
+      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
+    }
+  }
+  return Object.freeze(patched);
+}
+// --- End Wave-7B Canonical Block ---
+
 
 const ASSET_ID = 'cfam_orc_warband_hierarchy';
 const VOXEL_SIZE_METERS = 0.02;
@@ -80,7 +232,7 @@ export const eyeProfile = Object.freeze({
   moodTint: Object.freeze([0.96, 0.28, 0.14]),
 });
 export const intelligenceTier = 'High';
-export const emergentActions = Object.freeze(['doze', 'sleep', 'dance', 'tantrum', 'flee_panic']);
+export const emergentActions = Object.freeze(['doze', 'sleep', 'dance', 'flee_panic']);
 
 const ORC_FIT_FRAME = Object.freeze({
   up: Object.freeze([0, 1, 0]),
@@ -139,7 +291,7 @@ export const AVAILABLE_ACTIONS = Object.freeze([
   'death',
 ]);
 
-export const EYE_SOCKETS = Object.freeze([
+const _W7B_LEGACY_EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
     bone: 'head',
@@ -171,7 +323,7 @@ export const EYE_SOCKETS = Object.freeze([
     nocturnal: true,
   }),
 ]);
-export const eyeSockets = EYE_SOCKETS;
+const _W7B_LEGACY_eyeSockets = EYE_SOCKETS;
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'biped',
@@ -750,24 +902,29 @@ function buildOrcEliteRig(id, ctx = {}) {
       b.box(s * 4, 87, 17, s * 4, 88, 18, TEETH_HEX);
     }
 
-    // Supraorbital brow & glowing amber warrior eyes (carve orbital recess matching fam_orc_base)
+    // Supraorbital brow & glowing amber warrior eyes (carve orbital recess matching fam_orc_base, clearly legible in FRONT +Z)
     for (const s of [-1, 1]) {
+      const xLo = s < 0 ? -7 : 3;
+      const xHi = s < 0 ? -3 : 7;
+      const exLo = s < 0 ? -6 : 4;
+      const exHi = s < 0 ? -4 : 6;
       b.spine(
         [
-          [0, 95, 13, 2.8, 2.2, 2.8],
-          [s * 5, 96, 13, 3.2, 2.4, 3.0],
-          [s * 9, 95, 9, 2.6, 2.2, 2.6],
+          [0, 96, 13, 2.6, 1.9, 2.4],
+          [s * 5, 97, 13, 3.0, 1.9, 2.4],
+          [s * 9, 96, 9, 2.4, 1.9, 2.4],
         ],
         orcSkinDark,
         'eyelid_skin'
       );
-      // Option B recessed orc elite eye socket: clear outer recess, solid dark backing, 2x3x2 cornea, 2-vox brow overhang & lower shutter
-      b.clearBox(s * 3, 91, 14, s * 7, 94, 17);
-      b.box(s * 3, 91, 12, s * 7, 94, 12, 0x141012);
-      b.box(s * 4, 92, 13, s * 6, 93, 14, EYE_EMISSIVE_HEX, 'eye_cornea');
-      b.box(s * 5, 92, 14, s * 5, 93, 14, 0x1a120d, 'eye_cornea');
-      b.box(s * 3, 94, 13, s * 7, 95, 15, orcSkinDark, 'eyelid_skin');
-      b.box(s * 3, 91, 13, s * 7, 91, 15, orcSkinDark, 'eyelid_skin');
+      // Option B recessed orc elite eye socket: unobstructed front recess, dark backing, luminous amber iris + pupil + glint
+      b.clearBox(xLo, 91, 14, xHi, 94, 18);
+      b.box(xLo, 91, 13, xHi, 94, 13, 0x141012);
+      b.box(exLo, 92, 14, exHi, 93, 15, EYE_EMISSIVE_HEX, 'eye_cornea');
+      b.set(s * 5, 92, 15, 0x1a120d, 'eye_cornea');
+      b.set(s * 4, 93, 15, 0xfff4c2, 'eye_cornea');
+      b.box(xLo, 94, 14, xHi, 94, 15, orcSkinDark, 'eyelid_skin');
+      b.box(xLo, 91, 14, xHi, 91, 15, orcSkinDark, 'eyelid_skin');
     }
 
     // Regional high-plateau ridged_brow bony supraorbital shelf & steppe war-scar crest
@@ -1352,7 +1509,7 @@ const CREATURE_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({
   },
 });
 
-export const ASSET_ENTRY = Object.freeze({
+export const ASSET_ENTRY = _w7bWrapAssetEntry({
   contractVersion: CONTRACT_VERSION,
   id: ASSET_ID,
   name: '兽人战帮精锐与酋长',
@@ -1430,7 +1587,7 @@ export const ASSET_ENTRY = Object.freeze({
   emergentActions,
   polymorphicInstance: CREATURE_ARCHETYPE_INSTANCE,
   createInstance() {
-    return CREATURE_ARCHETYPE_INSTANCE;
+    return _w7bAttachContracts(CREATURE_ARCHETYPE_INSTANCE);
   },
   buildVisual(ctx = {}) {
     const handle = buildOrcEliteRig(ASSET_ID, ctx);

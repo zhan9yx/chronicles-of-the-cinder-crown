@@ -18,6 +18,10 @@
  *   `JointConstraints` (`jointLimits`) and native ungulate `motionFit` (`preset: 'ungulate'`).
  */
 
+import {
+  createDefaultHumanoidExpressionSpec,
+  validateExpressionSpec,
+} from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import {
   axialProfile,
@@ -28,6 +32,154 @@ import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../../core/creature_motion/JointConstraints.js';
 import { NaturalFaunaSizeTierArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
+
+// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: "deer_cervid",
+  archetype: "ungulate_quadruped",
+  intelligenceTier: "Low",
+  dignityTier: "SkittishPrey",
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.012,
+  channels: {
+    eyelids: {
+      eyeWidthV: 4,
+      eyeHeightV: 2,
+      lashHex: "#221b18",
+      eyelidHex: "#5a4634",
+    },
+    mouth: {
+      bone: 'jaw',
+      lipHex: "#3b2c22",
+      backingHex: "#1f1612",
+    },
+    overlays: {
+      eyeGlow01: 0.12,
+      eyeGlowHex: "#d9a452",
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
+export const EYE_SOCKETS = Object.freeze([
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.09,
+        0.054,
+        0.09
+      ],
+      "max": [
+        -0.072,
+        0.09,
+        0.144
+      ]
+    },
+    "center": [
+      -0.081,
+      0.072,
+      0.117
+    ],
+    "facing": [
+      -1,
+      0,
+      0
+    ],
+    "voxelSize": 0.018,
+    "pupilShape": "HorizontalRect",
+    "irisHex": "#d9a452",
+    "eyelidHex": "#6b4b32",
+    "nocturnal": true,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris",
+    "nightEyeStyle": {
+      "mode": "luminous_iris_ring",
+      "ringHex": "#d9a452",
+      "catchlightHex": "#eef6ff",
+      "maxPupilFillRatio": 0.6
+    }
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.09,
+        0.054,
+        0.09
+      ],
+      "max": [
+        0.108,
+        0.09,
+        0.144
+      ]
+    },
+    "center": [
+      0.099,
+      0.072,
+      0.117
+    ],
+    "facing": [
+      1,
+      0,
+      0
+    ],
+    "voxelSize": 0.018,
+    "pupilShape": "HorizontalRect",
+    "irisHex": "#d9a452",
+    "eyelidHex": "#6b4b32",
+    "nocturnal": true,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris",
+    "nightEyeStyle": {
+      "mode": "luminous_iris_ring",
+      "ringHex": "#d9a452",
+      "catchlightHex": "#eef6ff",
+      "maxPupilFillRatio": 0.6
+    }
+  }
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+function _w7bAttachContracts(handle) {
+  if (!handle || typeof handle !== 'object') return handle;
+  if (Object.isFrozen(handle)) {
+    return Object.freeze({
+      ...handle,
+      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
+      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
+      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
+    });
+  }
+  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
+  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
+  return handle;
+}
+
+function _w7bWrapAssetEntry(entry) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const patched = {
+    ...entry,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    eyeSockets: EYE_SOCKETS,
+  };
+  for (const key of ['buildVisual', 'build', 'createInstance']) {
+    if (typeof entry[key] === 'function') {
+      const orig = entry[key].bind(entry);
+      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
+    }
+  }
+  return Object.freeze(patched);
+}
+// --- End Wave-7B Canonical Block ---
+
 
 export const ASSET_ID = 'c4_wildlife_deer';
 export const PACK_ID = 'pack_fauna_creature_families_wildlife';
@@ -69,7 +221,7 @@ const PAL = Object.freeze({
   // Oral cavity anatomy (matching oralSculpt throat 0x351d29)
   throat: 0x351d29,
   palate: 0x8f434a,
-  gum: 0xb55d62,
+  gum: 0x2e2420,
   tongue: 0xd97a7e,
 });
 
@@ -126,7 +278,7 @@ export const eyeProfile = Object.freeze({
   nightGlow: 0.22,
   moodTint: Object.freeze([0.34, 0.22, 0.14]),
 });
-export const EYE_SOCKETS = Object.freeze([
+const _W7B_LEGACY_EYE_SOCKETS = Object.freeze([
   Object.freeze({
     side: 'L',
     bone: 'head',
@@ -158,9 +310,9 @@ export const EYE_SOCKETS = Object.freeze([
     nocturnal: true,
   }),
 ]);
-export const eyeSockets = EYE_SOCKETS;
+const _W7B_LEGACY_eyeSockets = EYE_SOCKETS;
 export const intelligenceTier = 'Low';
-export const emergentActions = Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']);
+export const emergentActions = Object.freeze(['doze', 'sleep', 'flee_panic']);
 
 export const DEER_MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',
@@ -349,7 +501,7 @@ function sculptBoneWithMat(model, name, parent, pivot, lo, hi, drawFn) {
   });
 }
 
-export function buildVisual(ctx = {}) {
+function _w7b_orig_buildVisual(ctx = {}) {
   const jawHinge = [0, 62, 26];
   const mouth = oralSculpt(DEER_SECTIONS, {
     hinge: jawHinge,
@@ -487,20 +639,23 @@ export function buildVisual(ctx = {}) {
 
       mouth.dentition({ point }, true);
 
-      // Large dark gentle woodland deer eyes recessed 1 voxel behind protruding orbital rim
+      // Option B recessed luminous warm-amber woodland deer eyes (3x2 eye_cornea + bounded horizontal pupil + catchlight)
       for (const s of [-1, 1]) {
-        clear(s * 6, 66, 32);
-        clear(s * 6, 67, 32);
-        clear(s * 6, 66, 33);
-        clear(s * 6, 67, 33);
-        point(s * 5, 66, 32, PAL.eyeDark, 'eye_cornea');
-        point(s * 5, 67, 32, PAL.eyeDark, 'eye_cornea');
-        point(s * 5, 66, 33, PAL.eyeDark, 'eye_cornea');
-        point(s * 5, 67, 33, PAL.eyeGlint, 'eye_cornea');
-        point(s * 6, 68, 32, PAL.coatDeep, 'eyelid_skin');
-        point(s * 6, 68, 33, PAL.coatDeep, 'eyelid_skin');
-        point(s * 6, 65, 32, PAL.coatDeep, 'eyelid_skin');
-        point(s * 6, 65, 33, PAL.coatDeep, 'eyelid_skin');
+        for (let dy = 66; dy <= 67; dy += 1) {
+          for (let dz = 31; dz <= 33; dz += 1) {
+            clear(s * 6, dy, dz);
+            clear(s * 7, dy, dz);
+            point(s * 4, dy, dz, 0x161214);
+            const col = (dy === 67 && dz === 33) ? 0xf8fbff : (dy === 66 && dz === 32) ? PAL.eyeDark : 0xd9a452;
+            point(s * 5, dy, dz, col, 'eye_cornea');
+          }
+        }
+        for (let dz = 31; dz <= 33; dz += 1) {
+          point(s * 5, 68, dz, PAL.coatDeep, 'eyelid_skin');
+          point(s * 6, 68, dz, PAL.coatDeep, 'eyelid_skin');
+          point(s * 5, 65, dz, PAL.coatDeep, 'eyelid_skin');
+          point(s * 6, 65, dz, PAL.coatDeep, 'eyelid_skin');
+        }
       }
     }
   );
@@ -683,11 +838,11 @@ export function buildVisual(ctx = {}) {
   return rigHandle.complete();
 }
 
-export function build(ctx = {}) {
+function _w7b_orig_build(ctx = {}) {
   return buildVisual(ctx);
 }
 
-export function createInstance() {
+function _w7b_orig_createInstance() {
   return new NaturalFaunaSizeTierArchetypeBase({
     id: ASSET_ID,
     name: '林地梅花鹿',
@@ -712,7 +867,7 @@ export function createInstance() {
   });
 }
 
-export const ASSET_ENTRY = Object.freeze({
+export const ASSET_ENTRY = _w7bWrapAssetEntry({
   id: ASSET_ID,
   packId: PACK_ID,
   name: '林地梅花鹿',
@@ -767,3 +922,7 @@ export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
 
 export const MOTION_PROFILE = DEER_MOTION_PROFILE;
+
+export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
+export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
+export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }

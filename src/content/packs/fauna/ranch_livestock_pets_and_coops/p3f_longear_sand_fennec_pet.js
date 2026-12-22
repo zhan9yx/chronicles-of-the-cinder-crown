@@ -17,6 +17,10 @@
  *   `motionFit` (`preset: 'canid'`), with generous neck/head pitch so `graze` lowers the snout.
  */
 
+import {
+  createDefaultHumanoidExpressionSpec,
+  validateExpressionSpec,
+} from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import {
   axialProfile,
@@ -31,6 +35,154 @@ import {
   CANONICAL_UNITS,
   CONTRACT_VERSION,
 } from '../../../../contracts/validators.js';
+
+// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: "wolf_canid",
+  archetype: "digitigrade_predator",
+  intelligenceTier: "Medium",
+  dignityTier: "WildPredator",
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.0095,
+  channels: {
+    eyelids: {
+      eyeWidthV: 4,
+      eyeHeightV: 2,
+      lashHex: "#221b18",
+      eyelidHex: "#4a3a2c",
+    },
+    mouth: {
+      bone: 'jaw',
+      lipHex: "#3b2c22",
+      backingHex: "#1f1612",
+    },
+    overlays: {
+      eyeGlow01: 0.55,
+      eyeGlowHex: "#f2b434",
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
+export const EYE_SOCKETS = Object.freeze([
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.03795,
+        0,
+        0.04755
+      ],
+      "max": [
+        -0.02845,
+        0.019,
+        0.07605
+      ]
+    },
+    "center": [
+      -0.0332,
+      0.0095,
+      0.0618
+    ],
+    "facing": [
+      -1,
+      0,
+      0
+    ],
+    "voxelSize": 0.0095,
+    "pupilShape": "VerticalSlit",
+    "irisHex": "#f2b434",
+    "eyelidHex": "#dcb982",
+    "nocturnal": true,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris",
+    "nightEyeStyle": {
+      "mode": "luminous_iris_ring",
+      "ringHex": "#f2b434",
+      "catchlightHex": "#eef6ff",
+      "maxPupilFillRatio": 0.6
+    }
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.03805,
+        0,
+        0.04755
+      ],
+      "max": [
+        0.04755,
+        0.019,
+        0.07605
+      ]
+    },
+    "center": [
+      0.0428,
+      0.0095,
+      0.0618
+    ],
+    "facing": [
+      1,
+      0,
+      0
+    ],
+    "voxelSize": 0.0095,
+    "pupilShape": "VerticalSlit",
+    "irisHex": "#f2b434",
+    "eyelidHex": "#dcb982",
+    "nocturnal": true,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris",
+    "nightEyeStyle": {
+      "mode": "luminous_iris_ring",
+      "ringHex": "#f2b434",
+      "catchlightHex": "#eef6ff",
+      "maxPupilFillRatio": 0.6
+    }
+  }
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+function _w7bAttachContracts(handle) {
+  if (!handle || typeof handle !== 'object') return handle;
+  if (Object.isFrozen(handle)) {
+    return Object.freeze({
+      ...handle,
+      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
+      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
+      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
+    });
+  }
+  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
+  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
+  return handle;
+}
+
+function _w7bWrapAssetEntry(entry) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const patched = {
+    ...entry,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    eyeSockets: EYE_SOCKETS,
+  };
+  for (const key of ['buildVisual', 'build', 'createInstance']) {
+    if (typeof entry[key] === 'function') {
+      const orig = entry[key].bind(entry);
+      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
+    }
+  }
+  return Object.freeze(patched);
+}
+// --- End Wave-7B Canonical Block ---
+
 
 export const ASSET_ID = 'c8_rnch_longear_sand_fennec_pet';
 export const PACK_ID = 'pack_c8_ranch_livestock_pets_and_coops';
@@ -60,7 +212,7 @@ export const EYE_PROFILE = Object.freeze({
   moodTint: 'desert_amber',
 });
 
-export const EYE_SOCKETS = Object.freeze([
+const _W7B_LEGACY_EYE_SOCKETS = Object.freeze([
   { side: 'L', bone: 'head', bounds: { min: [-0.03795, 0, 0.04755], max: [-0.02845, 0.019, 0.07605] }, center: [-0.0332, 0.0095, 0.0618], facing: [-1, 0, 0], voxelSize: 0.0095, pupilShape: 'VerticalSlit', irisHex: '#6b3a18', eyelidHex: '#dcb982', nocturnal: true },
   { side: 'R', bone: 'head', bounds: { min: [0.03805, 0, 0.04755], max: [0.04755, 0.019, 0.07605] }, center: [0.0428, 0.0095, 0.0618], facing: [1, 0, 0], voxelSize: 0.0095, pupilShape: 'VerticalSlit', irisHex: '#6b3a18', eyelidHex: '#dcb982', nocturnal: true },
 ]);
@@ -106,13 +258,13 @@ const PAL = Object.freeze({
   turquoiseBright: 0x62dcd4,
   brassCharm: 0xe6ba42,
   noseDark: 0x241a15,
-  eyeAmber: 0x6b3a18,
+  eyeAmber: 0xf2b434,
   eyeDark: 0x1b1410,
   eyeGlint: 0xfaf7f0,
   pawPad: 0x5c4637,
   throat: 0x421d24,
   palate: 0x8d4150,
-  gum: 0xb25c6d,
+  gum: 0x2e2420,
   tongue: 0xdd788b,
   fangIvory: 0xfaf5eb,
 });
@@ -260,7 +412,7 @@ function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 1) {
   }
 }
 
-export function buildVisual(ctx = {}) {
+function _w7b_orig_buildVisual(ctx = {}) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
   const normalizedCtx = { ...ctx, lodLevel };
 
@@ -565,15 +717,15 @@ export function buildVisual(ctx = {}) {
   return handle;
 }
 
-export function createInstance(ctx = {}) {
+function _w7b_orig_createInstance(ctx = {}) {
   return buildVisual(ctx);
 }
 
-export function build(ctx = {}) {
+function _w7b_orig_build(ctx = {}) {
   return buildVisual(ctx);
 }
 
-export const ASSET_ENTRY = Object.freeze({
+export const ASSET_ENTRY = _w7bWrapAssetEntry({
   id: ASSET_ID,
   itemId: ASSET_ID,
   packId: PACK_ID,
@@ -602,3 +754,7 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
+
+export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
+export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
+export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }

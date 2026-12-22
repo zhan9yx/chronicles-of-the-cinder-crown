@@ -20,6 +20,10 @@
  *   (`preset: 'canid'`), with generous neck/head pitch range so `graze` brings the snout low.
  */
 
+import {
+  createDefaultHumanoidExpressionSpec,
+  validateExpressionSpec,
+} from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import {
   axialProfile,
@@ -34,6 +38,154 @@ import {
   CANONICAL_UNITS,
   CONTRACT_VERSION,
 } from '../../../../contracts/validators.js';
+
+// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: "wolf_canid",
+  archetype: "digitigrade_predator",
+  intelligenceTier: "Medium",
+  dignityTier: "WildPredator",
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.012,
+  channels: {
+    eyelids: {
+      eyeWidthV: 4,
+      eyeHeightV: 2,
+      lashHex: "#221b18",
+      eyelidHex: "#4a3a2c",
+    },
+    mouth: {
+      bone: 'jaw',
+      lipHex: "#3b2c22",
+      backingHex: "#1f1612",
+    },
+    overlays: {
+      eyeGlow01: 0.55,
+      eyeGlowHex: "#70dcff",
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
+export const EYE_SOCKETS = Object.freeze([
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.084,
+        0,
+        0.112
+      ],
+      "max": [
+        -0.056,
+        0.028,
+        0.14
+      ]
+    },
+    "center": [
+      -0.07,
+      0.014,
+      0.126
+    ],
+    "facing": [
+      -1,
+      0,
+      0
+    ],
+    "voxelSize": 0.014,
+    "pupilShape": "VerticalSlit",
+    "irisHex": "#5cc8f8",
+    "eyelidHex": "#1e2a38",
+    "nocturnal": true,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris",
+    "nightEyeStyle": {
+      "mode": "luminous_iris_ring",
+      "ringHex": "#5cc8f8",
+      "catchlightHex": "#eef6ff",
+      "maxPupilFillRatio": 0.6
+    }
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.07,
+        0,
+        0.112
+      ],
+      "max": [
+        0.098,
+        0.028,
+        0.14
+      ]
+    },
+    "center": [
+      0.084,
+      0.014,
+      0.126
+    ],
+    "facing": [
+      1,
+      0,
+      0
+    ],
+    "voxelSize": 0.014,
+    "pupilShape": "VerticalSlit",
+    "irisHex": "#5cc8f8",
+    "eyelidHex": "#1e2a38",
+    "nocturnal": true,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris",
+    "nightEyeStyle": {
+      "mode": "luminous_iris_ring",
+      "ringHex": "#5cc8f8",
+      "catchlightHex": "#eef6ff",
+      "maxPupilFillRatio": 0.6
+    }
+  }
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+function _w7bAttachContracts(handle) {
+  if (!handle || typeof handle !== 'object') return handle;
+  if (Object.isFrozen(handle)) {
+    return Object.freeze({
+      ...handle,
+      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
+      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
+      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
+    });
+  }
+  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
+  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
+  return handle;
+}
+
+function _w7bWrapAssetEntry(entry) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const patched = {
+    ...entry,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    eyeSockets: EYE_SOCKETS,
+  };
+  for (const key of ['buildVisual', 'build', 'createInstance']) {
+    if (typeof entry[key] === 'function') {
+      const orig = entry[key].bind(entry);
+      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
+    }
+  }
+  return Object.freeze(patched);
+}
+// --- End Wave-7B Canonical Block ---
+
 
 export const ASSET_ID = 'c6_mnt_northland_frost_wolf';
 export const PACK_ID = 'pack_c6_wow_mounts_caravans_companions';
@@ -98,7 +250,7 @@ export const EYE_PROFILE = Object.freeze({
   moodTint: Object.freeze([0.36, 0.78, 0.97]),
 });
 
-export const EYE_SOCKETS = Object.freeze([
+const _W7B_LEGACY_EYE_SOCKETS = Object.freeze([
   { side: 'L', bone: 'head', bounds: { min: [-0.084, 0, 0.112], max: [-0.056, 0.028, 0.14] }, center: [-0.07, 0.014, 0.126], facing: [-1, 0, 0], voxelSize: 0.014, pupilShape: 'VerticalSlit', irisHex: '#5cc8f8', eyelidHex: '#1e2a38', nocturnal: true },
   { side: 'R', bone: 'head', bounds: { min: [0.07, 0, 0.112], max: [0.098, 0.028, 0.14] }, center: [0.084, 0.014, 0.126], facing: [1, 0, 0], voxelSize: 0.014, pupilShape: 'VerticalSlit', irisHex: '#5cc8f8', eyelidHex: '#1e2a38', nocturnal: true },
 ]);
@@ -107,7 +259,7 @@ export const MOTION_PROFILE = Object.freeze({
   anatomicalPreset: 'canid',
   intelligenceTier: 'Medium',
   attackStyle: 'canid_lunge_bite',
-  emergentActions: Object.freeze(['doze', 'sleep', 'tantrum', 'flee_panic']),
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
   eyeProfile: EYE_PROFILE,
   archetype: 'quadruped',
   strideHz: 1.52,
@@ -145,7 +297,7 @@ const PAL = Object.freeze({
   ironBright: 0xdce4ee,
   throat: 0x301622,
   palate: 0x6e2b42,
-  gum: 0x943c54,
+  gum: 0x2e2420,
   tongue: 0xc95b74,
   fangIvory: 0xf7f2e8,
 });
@@ -306,7 +458,7 @@ function fillBox(point, x0, y0, z0, x1, y1, z1, colorOrFn, mat = 1) {
   }
 }
 
-export function buildVisual(ctx = {}) {
+function _w7b_orig_buildVisual(ctx = {}) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
   const normalizedCtx = { ...ctx, lodLevel };
 
@@ -596,15 +748,15 @@ export function buildVisual(ctx = {}) {
   return handle;
 }
 
-export function createInstance(ctx = {}) {
+function _w7b_orig_createInstance(ctx = {}) {
   return buildVisual(ctx);
 }
 
-export function build(ctx = {}) {
+function _w7b_orig_build(ctx = {}) {
   return buildVisual(ctx);
 }
 
-export const ASSET_ENTRY = Object.freeze({
+export const ASSET_ENTRY = _w7bWrapAssetEntry({
   id: ASSET_ID,
   itemId: ASSET_ID,
   packId: PACK_ID,
@@ -633,3 +785,7 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
+
+export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
+export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
+export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }

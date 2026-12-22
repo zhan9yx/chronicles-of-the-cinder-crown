@@ -5,8 +5,148 @@
  * boat-shaped body, integral sculpted duck bill, and exact y = 0 webbed feet across LOD0 and LOD1).
  */
 
+import {
+  createDefaultHumanoidExpressionSpec,
+  validateExpressionSpec,
+} from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: "poultry_waterfowl_songbird",
+  archetype: "avian_percher_and_raptor",
+  intelligenceTier: "Low",
+  dignityTier: "SkittishPrey",
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.012,
+  channels: {
+    eyelids: {
+      eyeWidthV: 4,
+      eyeHeightV: 2,
+      lashHex: "#221b18",
+      eyelidHex: "#4e3f32",
+    },
+    mouth: {
+      bone: 'jaw',
+      lipHex: "#3b2c22",
+      backingHex: "#1f1612",
+    },
+    overlays: {
+      eyeGlow01: 0.1,
+      eyeGlowHex: "#e8b638",
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
+export const EYE_SOCKETS = Object.freeze([
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.046,
+        0.0345,
+        0.0345
+      ],
+      "max": [
+        -0.023,
+        0.0575,
+        0.0575
+      ]
+    },
+    "center": [
+      -0.0345,
+      0.046,
+      0.046
+    ],
+    "facing": [
+      -1,
+      0,
+      0
+    ],
+    "voxelSize": 0.0115,
+    "pupilShape": "Round",
+    "irisHex": "#e8b638",
+    "eyelidHex": "#4e3f32",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.0345,
+        0.0345,
+        0.0345
+      ],
+      "max": [
+        0.0575,
+        0.0575,
+        0.0575
+      ]
+    },
+    "center": [
+      0.046,
+      0.046,
+      0.046
+    ],
+    "facing": [
+      1,
+      0,
+      0
+    ],
+    "voxelSize": 0.0115,
+    "pupilShape": "Round",
+    "irisHex": "#e8b638",
+    "eyelidHex": "#4e3f32",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  }
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+function _w7bAttachContracts(handle) {
+  if (!handle || typeof handle !== 'object') return handle;
+  if (Object.isFrozen(handle)) {
+    return Object.freeze({
+      ...handle,
+      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
+      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
+      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
+    });
+  }
+  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
+  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
+  return handle;
+}
+
+function _w7bWrapAssetEntry(entry) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const patched = {
+    ...entry,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    eyeSockets: EYE_SOCKETS,
+  };
+  for (const key of ['buildVisual', 'build', 'createInstance']) {
+    if (typeof entry[key] === 'function') {
+      const orig = entry[key].bind(entry);
+      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
+    }
+  }
+  return Object.freeze(patched);
+}
+// --- End Wave-7B Canonical Block ---
+
 
 const motionProfile = Object.freeze({
   archetype: 'avian_winged',
@@ -283,7 +423,7 @@ function sculptWebbedLeg(part, side) {
   );
 }
 
-export function buildVisual(ctx = {}) {
+function _w7b_orig_buildVisual(ctx = {}) {
   const look = ctx.look || {};
   const isBroad = look.form === 'broad_bill';
   const distant = (ctx.lodLevel ?? 0) >= 1;
@@ -367,46 +507,78 @@ export function buildVisual(ctx = {}) {
   // 4. Head (iridescent green head, eyes, and sculpted integral orange duck bill).
   const headPlug = loftSocketPlug(bodyProfile, 15, -1, 0.3);
   const billEnd = isBroad ? 30 : 28;
-  part('head', 'neck', [0, 26, 15], [-7, 21, headPlug.from], [7, 34, billEnd + 1], ({ loft, rod, point }) => {
-    headPlug.draw(loft, sleeveShade);
-    loft(bodyProfile, 15, 21, bodyShade);
-
-    // Sculpted flat orange-yellow duck bill (integral with head; broad_bill has wide spoon-like flare).
-    const billStart = 20;
-    const baseHalfW = isBroad ? 2.6 : 1.9;
-    const tipHalfW = isBroad ? 3.8 : 2.1;
-    for (let z = billStart; z <= billEnd; z++) {
-      const t = (z - billStart) / (billEnd - billStart);
-      const flare = isBroad ? Math.sin(t * Math.PI * 0.85) * 1.15 : 0;
-      const halfW = Math.max(1.0, (baseHalfW * (1 - t) + tipHalfW * t + flare) * (t > 0.88 ? 0.72 : 1));
-      const yTop = Math.round(28.3 - t * 1.1);
-      const yBot = Math.round(26.5 - t * 0.3);
-
-      for (let x = -Math.ceil(halfW); x <= Math.ceil(halfW); x++) {
-        const u = Math.abs(x) / Math.max(0.8, halfW);
-        if (u > 1.02) continue;
-        for (let y = yBot; y <= yTop; y++) {
-          let col = PAL.billOrange;
-          if (z >= billEnd - 1 && Math.abs(x) <= 1 && y === yTop) col = PAL.billNail;
-          else if (y === yTop && u < 0.65) col = PAL.billBright;
-          else if (y === yBot || u > 0.82) col = PAL.billEdge;
-          point(x, y, z, col);
+  {
+    const hLo = [-7, 21, headPlug.from];
+    const hHi = [7, 34, billEnd + 1];
+    const hPivot = [0, 26, 15];
+    const hDims = hLo.map((n, i) => hHi[i] - n + 1);
+    r.bone('head', 'neck', hPivot, hDims, hPivot.map((v, i) => v - hLo[i]), (g) => {
+      const [a, b, c] = hLo;
+      const point = (x, y, z, color, matKey) => g.set(x - a, y - b, z - c, color, matKey);
+      const clear = (x, y, z) => g.clear(Math.round(x) - a, Math.round(y) - b, Math.round(z) - c);
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z += 1) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x += 1) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
         }
       }
-      // Nostrils near bill base.
-      if (z === billStart + 2) {
-        point(-1, yTop, z, PAL.billNail);
-        point(1, yTop, z, PAL.billNail);
-      }
-    }
+      headPlug.draw(loft, sleeveShade);
+      loft(bodyProfile, 15, 21, bodyShade);
 
-    // Glossy dark duck eyes with subtle pale eye-ring.
-    const eyeX = isBroad ? 5 : 4;
-    for (const s of [-1, 1]) {
-      rod([[s * (eyeX - 1), 29, 18, 1.0], [s * eyeX, 29, 18, 0.95]], PAL.eyeDark);
-      point(s * eyeX, 30, 18, PAL.eyeRim);
-    }
-  });
+      // Sculpted flat orange-yellow duck bill (integral with head; broad_bill has wide spoon-like flare).
+      const billStart = 20;
+      const baseHalfW = isBroad ? 2.6 : 1.9;
+      const tipHalfW = isBroad ? 3.8 : 2.1;
+      for (let z = billStart; z <= billEnd; z++) {
+        const t = (z - billStart) / (billEnd - billStart);
+        const flare = isBroad ? Math.sin(t * Math.PI * 0.85) * 1.15 : 0;
+        const halfW = Math.max(1.0, (baseHalfW * (1 - t) + tipHalfW * t + flare) * (t > 0.88 ? 0.72 : 1));
+        const yTop = Math.round(28.3 - t * 1.1);
+        const yBot = Math.round(26.5 - t * 0.3);
+
+        for (let x = -Math.ceil(halfW); x <= Math.ceil(halfW); x++) {
+          const u = Math.abs(x) / Math.max(0.8, halfW);
+          if (u > 1.02) continue;
+          for (let y = yBot; y <= yTop; y++) {
+            let col = PAL.billOrange;
+            if (z >= billEnd - 1 && Math.abs(x) <= 1 && y === yTop) col = PAL.billNail;
+            else if (y === yTop && u < 0.65) col = PAL.billBright;
+            else if (y === yBot || u > 0.82) col = PAL.billEdge;
+            point(x, y, z, col);
+          }
+        }
+        // Nostrils near bill base.
+        if (z === billStart + 2) {
+          point(-1, yTop, z, PAL.billNail);
+          point(1, yTop, z, PAL.billNail);
+        }
+      }
+
+      // Option B recessed golden-amber duck eyes (`eye_cornea` + `eyelid_skin`).
+      const eyeX = isBroad ? 5 : 4;
+      for (const s of [-1, 1]) {
+        for (let dy = 0; dy <= 1; dy += 1) {
+          for (let dz = 0; dz <= 1; dz += 1) {
+            clear(s * (eyeX + 1), 29 + dy, 18 + dz);
+            point(s * Math.max(1, eyeX - 2), 29 + dy, 18 + dz, PAL.eyeDark);
+            const col = (dy === 1 && dz === 1) ? 0xf8fbff : (dy === 0 && dz === 0) ? PAL.eyeDark : 0xe8b638;
+            point(s * (eyeX - 1), 29 + dy, 18 + dz, col, 'eye_cornea');
+            point(s * eyeX, 29 + dy, 18 + dz, col, 'eye_cornea');
+          }
+        }
+        point(s * eyeX, 31, 18, PAL.eyeRim, 'eyelid_skin');
+        point(s * eyeX, 31, 19, PAL.eyeRim, 'eyelid_skin');
+        point(s * eyeX, 28, 18, PAL.eyeRim, 'eyelid_skin');
+        point(s * eyeX, 28, 19, PAL.eyeRim, 'eyelid_skin');
+      }
+    });
+  }
 
   // 5. Upturned duck tail with curled drake tail plume (tail_0) and socket plug into pelvis.
   const tailPlug = loftSocketPlug(tailProfile, -14, 1, 0.34);
@@ -431,7 +603,7 @@ export function buildVisual(ctx = {}) {
   return r.complete();
 }
 
-export const entry = Object.freeze({
+export const entry = _w7bWrapAssetEntry(Object.freeze({
   id: 'c4_wildlife_duck',
   name: '池畔家鸭',
   category: 'fauna',
@@ -444,4 +616,6 @@ export const entry = Object.freeze({
   motionProfile,
   availableActions,
   buildVisual,
-});
+}));
+
+export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }

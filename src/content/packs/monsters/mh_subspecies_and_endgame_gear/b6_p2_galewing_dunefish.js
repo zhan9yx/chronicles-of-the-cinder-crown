@@ -18,6 +18,10 @@
  *   and `motionFit` (`preset: 'gel'` on main `pelvis` with `archetype: 'avian_winged'`).
  */
 
+import {
+  createDefaultHumanoidExpressionSpec,
+  validateExpressionSpec,
+} from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import {
   axialProfile,
@@ -33,6 +37,142 @@ import {
   CONTRACT_VERSION,
 } from '../../../../contracts/validators.js';
 import { IsekaiMonsterEcologyArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: "aquatic_swimmer",
+  archetype: "aquatic_swimmer",
+  intelligenceTier: "Instinct",
+  dignityTier: "SkittishPrey",
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.012,
+  channels: {
+    eyelids: {
+      eyeWidthV: 4,
+      eyeHeightV: 2,
+      lashHex: "#221b18",
+      eyelidHex: "#38464c",
+    },
+    mouth: {
+      bone: 'jaw',
+      lipHex: "#3b2c22",
+      backingHex: "#1f1612",
+    },
+    overlays: {
+      eyeGlow01: 0.15,
+      eyeGlowHex: "#ecc03c",
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
+export const EYE_SOCKETS = Object.freeze([
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.128,
+        0.032,
+        0.16
+      ],
+      "max": [
+        -0.112,
+        0.064,
+        0.224
+      ]
+    },
+    "center": [
+      -0.12,
+      0.048,
+      0.192
+    ],
+    "facing": [
+      -1,
+      0,
+      0
+    ],
+    "voxelSize": 0.016,
+    "pupilShape": "Round",
+    "irisHex": "#38bdf8",
+    "eyelidHex": "#92623a",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.128,
+        0.032,
+        0.16
+      ],
+      "max": [
+        0.144,
+        0.064,
+        0.224
+      ]
+    },
+    "center": [
+      0.136,
+      0.048,
+      0.192
+    ],
+    "facing": [
+      1,
+      0,
+      0
+    ],
+    "voxelSize": 0.016,
+    "pupilShape": "Round",
+    "irisHex": "#38bdf8",
+    "eyelidHex": "#92623a",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  }
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+function _w7bAttachContracts(handle) {
+  if (!handle || typeof handle !== 'object') return handle;
+  if (Object.isFrozen(handle)) {
+    return Object.freeze({
+      ...handle,
+      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
+      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
+      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
+    });
+  }
+  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
+  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
+  return handle;
+}
+
+function _w7bWrapAssetEntry(entry) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const patched = {
+    ...entry,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    eyeSockets: EYE_SOCKETS,
+  };
+  for (const key of ['buildVisual', 'build', 'createInstance']) {
+    if (typeof entry[key] === 'function') {
+      const orig = entry[key].bind(entry);
+      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
+    }
+  }
+  return Object.freeze(patched);
+}
+// --- End Wave-7B Canonical Block ---
+
 
 export const ASSET_ID = 'c8_end_galewing_dunefish';
 export const ITEM_ID = ASSET_ID;
@@ -108,7 +248,7 @@ export const EYE_PROFILE = Object.freeze({
   moodTint: Object.freeze([0.22, 0.74, 0.97]),
 });
 
-export const EYE_SOCKETS = Object.freeze([
+const _W7B_LEGACY_EYE_SOCKETS = Object.freeze([
   { side: 'L', bone: 'head', bounds: { min: [-0.128, 0.032, 0.16], max: [-0.112, 0.064, 0.224] }, center: [-0.12, 0.048, 0.192], facing: [-1, 0, 0], voxelSize: 0.016, pupilShape: 'Round', irisHex: '#38bdf8', eyelidHex: '#92623a', nocturnal: false },
   { side: 'R', bone: 'head', bounds: { min: [0.128, 0.032, 0.16], max: [0.144, 0.064, 0.224] }, center: [0.136, 0.048, 0.192], facing: [1, 0, 0], voxelSize: 0.016, pupilShape: 'Round', irisHex: '#38bdf8', eyelidHex: '#92623a', nocturnal: false },
 ]);
@@ -118,7 +258,7 @@ export const MOTION_PROFILE = Object.freeze({
   wingBind: 'spread',
   intelligenceTier: 'Low',
   attackStyle: 'tail_whip',
-  emergentActions: Object.freeze(['doze', 'sleep', 'preen', 'flee_panic']),
+  emergentActions: Object.freeze(['doze', 'sleep', 'flee_panic']),
   eyeProfile: EYE_PROFILE,
   archetype: 'avian_winged',
   idle: 'guard',
@@ -203,7 +343,7 @@ const PAL = Object.freeze({
   // Oral cavity
   throat: 0x451a03,
   palate: 0x92400e,
-  gum: 0xb45309,
+  gum: 0x2e2420,
   tongue: 0x2dd4bf,
 });
 
@@ -686,7 +826,7 @@ function buildGalewingDunefishRig(assetId, options = {}) {
   return kernel.complete();
 }
 
-export function buildVisual(idOrOptions = {}, maybeOptions) {
+function _w7b_orig_buildVisual(idOrOptions = {}, maybeOptions) {
   const options = typeof idOrOptions === 'string' ? (maybeOptions || {}) : (idOrOptions || {});
   const id = typeof idOrOptions === 'string' ? idOrOptions : (options.id || ASSET_ID);
   return buildGalewingDunefishRig(id, {
@@ -698,11 +838,11 @@ export function buildVisual(idOrOptions = {}, maybeOptions) {
   });
 }
 
-export function createInstance(idOrOptions = {}, maybeOptions) {
+function _w7b_orig_createInstance(idOrOptions = {}, maybeOptions) {
   return buildVisual(idOrOptions, maybeOptions);
 }
 
-export function build(idOrOptions = {}, maybeOptions) {
+function _w7b_orig_build(idOrOptions = {}, maybeOptions) {
   return buildVisual(idOrOptions, maybeOptions);
 }
 
@@ -735,7 +875,7 @@ export const GALEWING_DUNEFISH_ARCHETYPE_INSTANCE = new IsekaiMonsterEcologyArch
   },
 });
 
-export const ASSET_ENTRY = Object.freeze({
+export const ASSET_ENTRY = _w7bWrapAssetEntry({
   id: ASSET_ID,
   itemId: ITEM_ID,
   packId: PACK_ID,
@@ -793,3 +933,7 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
+
+export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
+export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
+export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }

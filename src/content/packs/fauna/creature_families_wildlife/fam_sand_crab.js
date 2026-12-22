@@ -10,8 +10,148 @@
  *   and 8 two-segment articulated walking legs strictly grounded at y = 0.
  */
 
+import {
+  createDefaultHumanoidExpressionSpec,
+  validateExpressionSpec,
+} from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { sculptor } from '../../../../core/creature_motion/AnatomyLoft.js';
+
+// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: "crustacean_crab",
+  archetype: "arachnid_multileg",
+  intelligenceTier: "Instinct",
+  dignityTier: "SkittishPrey",
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.012,
+  channels: {
+    eyelids: {
+      eyeWidthV: 4,
+      eyeHeightV: 2,
+      lashHex: "#221b18",
+      eyelidHex: "#5e3c2c",
+    },
+    mouth: {
+      bone: 'jaw',
+      lipHex: "#3b2c22",
+      backingHex: "#1f1612",
+    },
+    overlays: {
+      eyeGlow01: 0.1,
+      eyeGlowHex: "#e8b43c",
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
+export const EYE_SOCKETS = Object.freeze([
+  {
+    "side": "L",
+    "bone": "body",
+    "bounds": {
+      "min": [
+        -0.036,
+        0.0432,
+        0.0576
+      ],
+      "max": [
+        -0.0216,
+        0.0504,
+        0.072
+      ]
+    },
+    "center": [
+      -0.0288,
+      0.0468,
+      0.0648
+    ],
+    "facing": [
+      0,
+      0,
+      1
+    ],
+    "voxelSize": 0.0072,
+    "pupilShape": "Compound",
+    "irisHex": "#e8b43c",
+    "eyelidHex": "#5e3c2c",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  },
+  {
+    "side": "R",
+    "bone": "body",
+    "bounds": {
+      "min": [
+        0.0216,
+        0.0432,
+        0.0576
+      ],
+      "max": [
+        0.036,
+        0.0504,
+        0.072
+      ]
+    },
+    "center": [
+      0.0288,
+      0.0468,
+      0.0648
+    ],
+    "facing": [
+      0,
+      0,
+      1
+    ],
+    "voxelSize": 0.0072,
+    "pupilShape": "Compound",
+    "irisHex": "#e8b43c",
+    "eyelidHex": "#5e3c2c",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  }
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+function _w7bAttachContracts(handle) {
+  if (!handle || typeof handle !== 'object') return handle;
+  if (Object.isFrozen(handle)) {
+    return Object.freeze({
+      ...handle,
+      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
+      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
+      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
+    });
+  }
+  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
+  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
+  return handle;
+}
+
+function _w7bWrapAssetEntry(entry) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const patched = {
+    ...entry,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    eyeSockets: EYE_SOCKETS,
+  };
+  for (const key of ['buildVisual', 'build', 'createInstance']) {
+    if (typeof entry[key] === 'function') {
+      const orig = entry[key].bind(entry);
+      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
+    }
+  }
+  return Object.freeze(patched);
+}
+// --- End Wave-7B Canonical Block ---
+
 
 export const motionProfile = Object.freeze({
   archetype: 'crustacean_arachnid',
@@ -150,15 +290,18 @@ function paintCarapace(point, pal, broad) {
       point(ex, y, ez, pal.eyeStalk);
       point(ex, y, ez - 1, pal.eyeStalk);
     }
-    // Glossy dark compound eye cap at top of stalk with specular glint
+    // Option B luminous golden-amber compound eye cap at top of eyestalk (`eye_cornea` + `eyelid_skin`)
     for (let dx = -1; dx <= 1; dx += 1) {
+      point(ex + dx, 13, ez + 1, pal.eyeStalk, 'eyelid_skin');
       for (let dz = -1; dz <= 1; dz += 1) {
         if (Math.abs(dx) + Math.abs(dz) > 1) continue;
-        point(ex + dx, 15, ez + dz, pal.eyeDark);
-        point(ex + dx, 14, ez + 1, pal.eyeDark);
+        const topCol = (dx === s && dz === 1) ? pal.eyeGlint : 0xe8b43c;
+        const frontCol = (dx === 0) ? pal.eyeDark : 0xe8b43c;
+        point(ex + dx, 15, ez + dz, topCol, 'eye_cornea');
+        point(ex + dx, 14, ez + 1, frontCol, 'eye_cornea');
       }
     }
-    point(ex + s, 15, ez + 1, pal.eyeGlint);
+    point(ex + s, 15, ez + 1, pal.eyeGlint, 'eye_cornea');
   }
 
   // Sculpted front maxillipeds / mouthparts & short sensory antennae beneath frontal rim
@@ -238,7 +381,7 @@ function paintClaw(rod, point, side, pal, isCrusher, broad) {
   }
 }
 
-export function buildVisual(ctx = {}) {
+function _w7b_orig_buildVisual(ctx = {}) {
   const look = ctx.look || {};
   const rank = look.rank === 'young' ? 'young' : 'adult';
   const form = look.form === 'broad_carapace' ? 'broad_carapace' : 'base';
@@ -255,10 +398,18 @@ export function buildVisual(ctx = {}) {
   const part = sculptor(r);
   const halfW = broad ? 16.5 : 13.5;
 
-  // 1. Body (broad domed grooved carapace, eyestalks, ventral plastron & mouthparts)
-  part('body', 'root', [0, 8, 0], [-20, 4, -13], [20, 17, 14], ({ point }) => {
-    paintCarapace(point, pal, broad);
-  });
+  // 1. Body (broad domed grooved carapace, Option B eyestalks, ventral plastron & mouthparts)
+  {
+    const bLo = [-20, 4, -13];
+    const bHi = [20, 17, 14];
+    const bPivot = [0, 8, 0];
+    const bDims = bLo.map((n, i) => bHi[i] - n + 1);
+    r.bone('body', 'root', bPivot, bDims, bPivot.map((v, i) => v - bLo[i]), (g) => {
+      const [a, b, c] = bLo;
+      const point = (x, y, z, color, matKey) => g.set(x - a, y - b, z - c, color, matKey);
+      paintCarapace(point, pal, broad);
+    });
+  }
 
   // 2. Eight Walking Legs (4 pairs, 16 bones: leg_L0..3_upper/lower & leg_R0..3_upper/lower)
   // Every leg_*_lower lands strictly at y = 0 with a solid 2x2 tarsal pad so LOD0 and LOD1 stay flush.
@@ -400,7 +551,7 @@ export function buildVisual(ctx = {}) {
   return r.complete();
 }
 
-export const entry = Object.freeze({
+export const entry = _w7bWrapAssetEntry(Object.freeze({
   id: 'c4_wildlife_sand_crab',
   name: '潮滩沙蟹',
   category: 'fauna',
@@ -413,4 +564,6 @@ export const entry = Object.freeze({
   motionProfile,
   availableActions,
   buildVisual,
-});
+}));
+
+export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }

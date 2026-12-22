@@ -5,9 +5,149 @@
  * deep overlapping joint sockets, and exact y = 0 four-paw grounding across LOD0 and LOD1.
  */
 
+import {
+  createDefaultHumanoidExpressionSpec,
+  validateExpressionSpec,
+} from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+
+// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: "wolf_canid",
+  archetype: "digitigrade_predator",
+  intelligenceTier: "Medium",
+  dignityTier: "WildPredator",
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.012,
+  channels: {
+    eyelids: {
+      eyeWidthV: 4,
+      eyeHeightV: 2,
+      lashHex: "#221b18",
+      eyelidHex: "#4a3a2c",
+    },
+    mouth: {
+      bone: 'jaw',
+      lipHex: "#3b2c22",
+      backingHex: "#1f1612",
+    },
+    overlays: {
+      eyeGlow01: 0.25,
+      eyeGlowHex: "#f2b434",
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
+export const EYE_SOCKETS = Object.freeze([
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.064,
+        0.032,
+        0.08
+      ],
+      "max": [
+        -0.032,
+        0.064,
+        0.128
+      ]
+    },
+    "center": [
+      -0.048,
+      0.048,
+      0.104
+    ],
+    "facing": [
+      0,
+      0,
+      1
+    ],
+    "voxelSize": 0.016,
+    "pupilShape": "VerticalSlit",
+    "irisHex": "#f2b434",
+    "eyelidHex": "#4a3a2c",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.048,
+        0.032,
+        0.08
+      ],
+      "max": [
+        0.08,
+        0.064,
+        0.128
+      ]
+    },
+    "center": [
+      0.064,
+      0.048,
+      0.104
+    ],
+    "facing": [
+      0,
+      0,
+      1
+    ],
+    "voxelSize": 0.016,
+    "pupilShape": "VerticalSlit",
+    "irisHex": "#f2b434",
+    "eyelidHex": "#4a3a2c",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  }
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+function _w7bAttachContracts(handle) {
+  if (!handle || typeof handle !== 'object') return handle;
+  if (Object.isFrozen(handle)) {
+    return Object.freeze({
+      ...handle,
+      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
+      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
+      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
+    });
+  }
+  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
+  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
+  return handle;
+}
+
+function _w7bWrapAssetEntry(entry) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const patched = {
+    ...entry,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    eyeSockets: EYE_SOCKETS,
+  };
+  for (const key of ['buildVisual', 'build', 'createInstance']) {
+    if (typeof entry[key] === 'function') {
+      const orig = entry[key].bind(entry);
+      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
+    }
+  }
+  return Object.freeze(patched);
+}
+// --- End Wave-7B Canonical Block ---
+
 
 const motionProfile = Object.freeze({
   archetype: 'quadruped',
@@ -51,7 +191,7 @@ function makePalette(isYoung) {
       nose: 0x181517,
       eyeIris: 0xc98b24,
       eyePupil: 0x141214,
-      gum: 0x8e4b56,
+      gum: 0x2e2420,
       palate: 0x763b46,
       tongue: 0xc9737e,
     };
@@ -70,7 +210,7 @@ function makePalette(isYoung) {
     nose: 0x161416,
     eyeIris: 0xde9e24,
     eyePupil: 0x121012,
-    gum: 0x944d58,
+    gum: 0x2e2420,
     palate: 0x7a3c48,
     tongue: 0xcf7782,
   };
@@ -275,7 +415,7 @@ function sculptLeg(part, side, isFront, pal) {
   );
 }
 
-export function buildVisual(ctx = {}) {
+function _w7b_orig_buildVisual(ctx = {}) {
   const look = ctx.look || {};
   const isYoung = look.rank === 'young';
   const isBrush = look.form === 'brush_tail';
@@ -377,42 +517,73 @@ export function buildVisual(ctx = {}) {
     loft(bodyProfile, 12, 19, furShade);
   });
 
-  // 4. Head (cranium, pointed snout, upper jaw palate, canines, amber eyes).
+  // 4. Head (cranium, pointed snout, upper jaw palate, canines, Option B amber eyes).
   const headPlug = loftSocketPlug(bodyProfile, 19, -1, 0.28);
-  part('head', 'neck_0', [0, 28, 19], [-7, 20, headPlug.from], [7, 36, snoutTip + 1], ({ loft, rod, point }) => {
-    headPlug.draw(loft, sleeveShade);
-    loft(bodyProfile, 19, snoutTip, (x, y, z, v, u, depth) => {
-      // Recessed orbital eye sockets.
-      if (Math.abs(x) >= 4 && (z - 25) ** 2 + (y - 31) ** 2 <= 2) return null;
-      return mouth.upper(x, y, z, v, u, depth);
-    });
-    // Solid throat seal and full cheek envelope enclosing rotated jaw condyle (zero hinge tear).
-    for (let z = hinge[2] - 5; z <= mouth.meta.back; z++) {
-      for (let x = -5; x <= 5; x++) {
-        for (let y = hinge[1] - 4; y <= hinge[1] + 3; y++) {
-          if (Math.abs(x) <= 2 && z >= hinge[2]) {
-            point(x, y, z, mouth.meta.throat);
-          } else if (z <= hinge[2]) {
-            point(x, y, z, y < hinge[1] - 1 ? pal.creamShade : pal.russet);
+  {
+    const hLo = [-7, 20, headPlug.from];
+    const hHi = [7, 36, snoutTip + 1];
+    const hPivot = [0, 28, 19];
+    const hDims = hLo.map((n, i) => hHi[i] - n + 1);
+    r.bone('head', 'neck_0', hPivot, hDims, hPivot.map((v, i) => v - hLo[i]), (g) => {
+      const [a, b, c] = hLo;
+      const point = (x, y, z, color, matKey) => g.set(x - a, y - b, z - c, color, matKey);
+      const clear = (x, y, z) => g.clear(Math.round(x) - a, Math.round(y) - b, Math.round(z) - c);
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z += 1) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x += 1) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
           }
         }
       }
-    }
-    mouth.dentition({ point }, true);
+      headPlug.draw(loft, sleeveShade);
+      loft(bodyProfile, 19, snoutTip, (x, y, z, v, u, depth) => {
+        // Recessed orbital eye sockets.
+        if (Math.abs(x) >= 4 && (z - 25) ** 2 + (y - 31) ** 2 <= 2) return null;
+        return mouth.upper(x, y, z, v, u, depth);
+      });
+      // Solid throat seal and full cheek envelope enclosing rotated jaw condyle (zero hinge tear).
+      for (let z = hinge[2] - 5; z <= mouth.meta.back; z++) {
+        for (let x = -5; x <= 5; x++) {
+          for (let y = hinge[1] - 4; y <= hinge[1] + 3; y++) {
+            if (Math.abs(x) <= 2 && z >= hinge[2]) {
+              point(x, y, z, mouth.meta.throat);
+            } else if (z <= hinge[2]) {
+              point(x, y, z, y < hinge[1] - 1 ? pal.creamShade : pal.russet);
+            }
+          }
+        }
+      }
+      mouth.dentition({ point }, true);
 
-    // Amber fox eyes with dark eyeliner rim and crisp pupil.
-    for (const s of [-1, 1]) {
-      rod([[s * 3.5, 31, 25, 1.2], [s * 4.2, 31, 25, 1.0]], pal.eyeIris);
-      point(s * 4, 31, 25, pal.eyePupil);
-      point(s * 4, 32, 25, pal.nose);
-      point(s * 4, 31, 26, pal.nose);
-    }
-    // Distinct sculpted black nose button at tip of pointed muzzle.
-    point(0, 27, snoutTip, pal.nose);
-    point(0, 28, snoutTip, pal.nose);
-    point(-1, 27, snoutTip, pal.nose);
-    point(1, 27, snoutTip, pal.nose);
-  });
+      // Option B recessed bright amber fox eyes (`eye_cornea` + `eyelid_skin`) legible from front and 3/4.
+      for (const s of [-1, 1]) {
+        for (let dy = 0; dy <= 1; dy += 1) {
+          for (let dz = -1; dz <= 1; dz += 1) {
+            clear(s * 5, 30 + dy, 25 + dz);
+            clear(s * 4, 30 + dy, 27);
+            point(s * 2, 30 + dy, 25 + dz, pal.eyePupil);
+            const col = (dy === 1 && dz === 1) ? 0xf8fbff : (dy === 0 && dz === 0) ? pal.eyePupil : 0xf2b434;
+            point(s * 3, 30 + dy, 25 + dz, col, 'eye_cornea');
+            point(s * 4, 30 + dy, 25 + dz, col, 'eye_cornea');
+          }
+        }
+        for (let dz = -1; dz <= 1; dz += 1) {
+          point(s * 3, 32, 25 + dz, pal.nose, 'eyelid_skin');
+          point(s * 4, 32, 25 + dz, pal.nose, 'eyelid_skin');
+        }
+      }
+      // Distinct sculpted black nose button at tip of pointed muzzle.
+      point(0, 27, snoutTip, pal.nose);
+      point(0, 28, snoutTip, pal.nose);
+      point(-1, 27, snoutTip, pal.nose);
+      point(1, 27, snoutTip, pal.nose);
+    });
+  }
 
   // 5. Lower jaw (hinged mandible with condyle, sculpted tongue ridge, lower canines).
   part('jaw', 'head', hinge, [-6, 20, hinge[2] - 4], [6, 30, snoutTip + 1], ({ loft, rod, point }) => {
@@ -467,7 +638,7 @@ export function buildVisual(ctx = {}) {
   return r.complete();
 }
 
-export const entry = Object.freeze({
+export const entry = _w7bWrapAssetEntry(Object.freeze({
   id: 'c4_wildlife_red_fox',
   name: '林缘赤狐',
   category: 'fauna',
@@ -480,4 +651,6 @@ export const entry = Object.freeze({
   motionProfile,
   availableActions,
   buildVisual,
-});
+}));
+
+export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }

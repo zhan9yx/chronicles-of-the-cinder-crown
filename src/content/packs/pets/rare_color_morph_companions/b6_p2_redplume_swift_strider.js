@@ -21,6 +21,10 @@
  *   (`preset: 'humanoid'`).
  */
 
+import {
+  createDefaultHumanoidExpressionSpec,
+  validateExpressionSpec,
+} from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import {
   axialProfile,
@@ -36,6 +40,142 @@ import {
   CONTRACT_VERSION,
 } from '../../../../contracts/validators.js';
 import { IsekaiMonsterEcologyArchetypeBase } from '../../../../registry/PolymorphicBaseClasses.js';
+
+// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: "poultry_waterfowl_songbird",
+  archetype: "avian_percher_and_raptor",
+  intelligenceTier: "Low",
+  dignityTier: "SkittishPrey",
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.012,
+  channels: {
+    eyelids: {
+      eyeWidthV: 4,
+      eyeHeightV: 2,
+      lashHex: "#221b18",
+      eyelidHex: "#4e3f32",
+    },
+    mouth: {
+      bone: 'jaw',
+      lipHex: "#3b2c22",
+      backingHex: "#1f1612",
+    },
+    overlays: {
+      eyeGlow01: 0.1,
+      eyeGlowHex: "#e8b638",
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
+export const EYE_SOCKETS = Object.freeze([
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.16,
+        0.032,
+        0.096
+      ],
+      "max": [
+        -0.096,
+        0.096,
+        0.192
+      ]
+    },
+    "center": [
+      -0.128,
+      0.064,
+      0.144
+    ],
+    "facing": [
+      -1,
+      0,
+      0
+    ],
+    "voxelSize": 0.032,
+    "pupilShape": "Round",
+    "irisHex": "#e8b638",
+    "eyelidHex": "#b91c1c",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.128,
+        0.032,
+        0.096
+      ],
+      "max": [
+        0.192,
+        0.096,
+        0.192
+      ]
+    },
+    "center": [
+      0.16,
+      0.064,
+      0.144
+    ],
+    "facing": [
+      1,
+      0,
+      0
+    ],
+    "voxelSize": 0.032,
+    "pupilShape": "Round",
+    "irisHex": "#e8b638",
+    "eyelidHex": "#b91c1c",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  }
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+function _w7bAttachContracts(handle) {
+  if (!handle || typeof handle !== 'object') return handle;
+  if (Object.isFrozen(handle)) {
+    return Object.freeze({
+      ...handle,
+      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
+      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
+      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
+    });
+  }
+  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
+  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
+  return handle;
+}
+
+function _w7bWrapAssetEntry(entry) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const patched = {
+    ...entry,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    eyeSockets: EYE_SOCKETS,
+  };
+  for (const key of ['buildVisual', 'build', 'createInstance']) {
+    if (typeof entry[key] === 'function') {
+      const orig = entry[key].bind(entry);
+      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
+    }
+  }
+  return Object.freeze(patched);
+}
+// --- End Wave-7B Canonical Block ---
+
 
 export const ASSET_ID = 'c9_pet_redplume_swift_strider';
 export const ITEM_ID = ASSET_ID;
@@ -61,7 +201,7 @@ export const AVAILABLE_ACTIONS = Object.freeze([
 ]);
 
 export const EYE_PROFILE = Object.freeze({ pupilShape: 'Round', nocturnalDilate: false, nightGlow: 0.24, moodTint: Object.freeze([0.04, 0.56, 0.42]) });
-export const EYE_SOCKETS = Object.freeze([
+const _W7B_LEGACY_EYE_SOCKETS = Object.freeze([
   { side: 'L', bone: 'head', bounds: { min: [-0.16, 0.032, 0.096], max: [-0.096, 0.096, 0.192] }, center: [-0.128, 0.064, 0.144], facing: [-1, 0, 0], voxelSize: 0.032, pupilShape: 'Round', irisHex: '#065f46', eyelidHex: '#b91c1c', nocturnal: false },
   { side: 'R', bone: 'head', bounds: { min: [0.128, 0.032, 0.096], max: [0.192, 0.096, 0.192] }, center: [0.16, 0.064, 0.144], facing: [1, 0, 0], voxelSize: 0.032, pupilShape: 'Round', irisHex: '#065f46', eyelidHex: '#b91c1c', nocturnal: false },
 ]);
@@ -196,7 +336,7 @@ const PAL = Object.freeze({
   eyeGlint: 0xfef9c3,
   throat: 0x451a03,
   palate: 0x9a3412,
-  gum: 0xc2410c,
+  gum: 0x2e2420,
   tongue: 0xfb923c,
   // Woven rattan riding saddle, leather reins, steppe-green blanket & steel stirrups
   rattanMid: paint('ashlar', 0xb45309),
@@ -677,7 +817,7 @@ function buildRedplumeSwiftStriderRig(assetId, options = {}) {
   return kernel.complete();
 }
 
-export function buildVisual(ctx = {}) {
+function _w7b_orig_buildVisual(ctx = {}) {
   return buildRedplumeSwiftStriderRig(ASSET_ID, {
     ...ctx,
     lodLevel: ctx.lodLevel ?? ctx.lod ?? (ctx.quality === 'low' ? 1 : 0),
@@ -687,7 +827,7 @@ export function buildVisual(ctx = {}) {
   });
 }
 
-export function createInstance(ctx = {}) {
+function _w7b_orig_createInstance(ctx = {}) {
   return new IsekaiMonsterEcologyArchetypeBase({
     ...ASSET_ENTRY,
     ...ctx,
@@ -695,7 +835,7 @@ export function createInstance(ctx = {}) {
   });
 }
 
-export function build(ctx = {}) {
+function _w7b_orig_build(ctx = {}) {
   return buildVisual(ctx);
 }
 
@@ -717,7 +857,7 @@ const REDPLUME_SWIFT_STRIDER_ARCHETYPE_INSTANCE = new IsekaiMonsterEcologyArchet
   units: CANONICAL_UNITS,
 });
 
-export const ASSET_ENTRY = Object.freeze({
+export const ASSET_ENTRY = _w7bWrapAssetEntry({
   id: ASSET_ID,
   packId: PACK_ID,
   companionRole: 'mount',
@@ -769,3 +909,7 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const ENTRIES = Object.freeze([ASSET_ENTRY]);
 export default ASSET_ENTRY;
+
+export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }
+export function build(...args) { return _w7bAttachContracts(_w7b_orig_build(...args)); }
+export function createInstance(...args) { return _w7bAttachContracts(_w7b_orig_createInstance(...args)); }

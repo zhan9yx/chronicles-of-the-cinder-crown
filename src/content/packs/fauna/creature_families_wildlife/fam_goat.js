@@ -1,6 +1,146 @@
+import {
+  createDefaultHumanoidExpressionSpec,
+  validateExpressionSpec,
+} from '../../shared/FacialExpressionContract.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { axialProfile, sculptor, loftSocketPlug } from '../../../../core/creature_motion/AnatomyLoft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+
+// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: "horse_cattle_swine",
+  archetype: "ungulate_quadruped",
+  intelligenceTier: "Low",
+  dignityTier: "SkittishPrey",
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.012,
+  channels: {
+    eyelids: {
+      eyeWidthV: 4,
+      eyeHeightV: 2,
+      lashHex: "#221b18",
+      eyelidHex: "#523e2e",
+    },
+    mouth: {
+      bone: 'jaw',
+      lipHex: "#3b2c22",
+      backingHex: "#1f1612",
+    },
+    overlays: {
+      eyeGlow01: 0.15,
+      eyeGlowHex: "#dea84c",
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
+export const EYE_SOCKETS = Object.freeze([
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.14,
+        0.0175,
+        0.0875
+      ],
+      "max": [
+        -0.105,
+        0.07,
+        0.14
+      ]
+    },
+    "center": [
+      -0.1225,
+      0.0438,
+      0.1138
+    ],
+    "facing": [
+      -1,
+      0,
+      0
+    ],
+    "voxelSize": 0.0175,
+    "pupilShape": "HorizontalRect",
+    "irisHex": "#efc240",
+    "eyelidHex": "#523e2e",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.1225,
+        0.0175,
+        0.0875
+      ],
+      "max": [
+        0.1575,
+        0.07,
+        0.14
+      ]
+    },
+    "center": [
+      0.14,
+      0.0438,
+      0.1138
+    ],
+    "facing": [
+      1,
+      0,
+      0
+    ],
+    "voxelSize": 0.0175,
+    "pupilShape": "HorizontalRect",
+    "irisHex": "#efc240",
+    "eyelidHex": "#523e2e",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  }
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+function _w7bAttachContracts(handle) {
+  if (!handle || typeof handle !== 'object') return handle;
+  if (Object.isFrozen(handle)) {
+    return Object.freeze({
+      ...handle,
+      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
+      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
+      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
+    });
+  }
+  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
+  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
+  return handle;
+}
+
+function _w7bWrapAssetEntry(entry) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const patched = {
+    ...entry,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    eyeSockets: EYE_SOCKETS,
+  };
+  for (const key of ['buildVisual', 'build', 'createInstance']) {
+    if (typeof entry[key] === 'function') {
+      const orig = entry[key].bind(entry);
+      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
+    }
+  }
+  return Object.freeze(patched);
+}
+// --- End Wave-7B Canonical Block ---
+
 
 export const motionProfile = Object.freeze({
   archetype: 'quadruped',
@@ -49,7 +189,7 @@ const PAL = Object.freeze({
   faceStripe: 0x5a554e,
   hoofDark: 0x262320,
   hoofEdge: 0x3b3631,
-  gum: 0x87545e,
+  gum: 0x2e2420,
   palate: 0x73424c,
   tongue: 0xc07a84,
 });
@@ -160,7 +300,7 @@ function sculptEar(point, s) {
   }
 }
 
-export function buildVisual(ctx = {}) {
+function _w7b_orig_buildVisual(ctx = {}) {
   const look = ctx.look ?? {};
   const swept = look.form === 'swept_horns';
   const vs = 0.0175;
@@ -216,41 +356,74 @@ export function buildVisual(ctx = {}) {
 
   // Sculpted caprine head with horizontal-pupil golden eyes, ridged swept horns, and oral roof
   const headPlug = loftSocketPlug(PROFILE, 22, -1, 0.2, 2);
-  part('head', 'neck', [0, 50, 22], [-18, 39, -5], [18, 79, 42], ({ loft, rod, point }) => {
-    headPlug.draw(loft, sleeve);
-    // Solid cheek/throat enclosure behind jaw hinge so condyle never tears throat
-    loft(PROFILE, 18, 22, sleeve);
-    loft(PROFILE, 22, 41, (x, y, z, v, u, depth) => mouth.upper(x, y, z, v, u, depth));
-    mouth.dentition({ point }, true);
-
-    // Complete throat seal across probe aperture behind back plane
-    for (let z = hinge[2]; z <= mouth.meta.back; z++) {
-      for (let y = hinge[1] - 3; y <= hinge[1] + 3; y++) {
-        for (let x = -4; x <= 4; x++) {
-          point(x, y, z, mouth.meta.throat);
+  {
+    const hLo = [-18, 39, -5];
+    const hHi = [18, 79, 42];
+    const hPivot = [0, 50, 22];
+    const hDims = hLo.map((n, i) => hHi[i] - n + 1);
+    r.bone('head', 'neck', hPivot, hDims, hPivot.map((v, i) => v - hLo[i]), (g) => {
+      const [a, b, c] = hLo;
+      const point = (x, y, z, color, matKey) => g.set(x - a, y - b, z - c, color, matKey);
+      const clear = (x, y, z) => g.clear(Math.round(x) - a, Math.round(y) - b, Math.round(z) - c);
+      function loft(profile, start, end, shade) {
+        for (let z = start; z <= end; z += 1) {
+          const [cy, rx, ry] = profile(z);
+          for (let x = -Math.floor(rx); x <= rx; x += 1) {
+            const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+            for (let y = Math.ceil(cy - dy); y <= cy + dy; y += 1) {
+              const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
+              if (color != null) point(x, y, z, color);
+            }
+          }
         }
       }
-    }
+      headPlug.draw(loft, sleeve);
+      // Solid cheek/throat enclosure behind jaw hinge so condyle never tears throat
+      loft(PROFILE, 18, 22, sleeve);
+      loft(PROFILE, 22, 41, (x, y, z, v, u, depth) => mouth.upper(x, y, z, v, u, depth));
+      mouth.dentition({ point }, true);
 
-    // Golden caprine eyes with horizontal rectangular pupils
-    for (const s of [-1, 1]) {
-      rod([[s * 6.2, 52.0, 28.5, 1.6], [s * 7.0, 52.0, 28.5, 1.5]], PAL.eyeGold);
-      // Horizontal rectangular pupil bar
-      point(s * 8, 52, 28, PAL.eyePupil);
-      point(s * 8, 52, 29, PAL.eyePupil);
-      point(s * 8, 53, 28, PAL.eyeGold);
-      point(s * 8, 51, 29, PAL.eyeGold);
-      // Ridged curving horns
-      sculptHorn(point, s, swept);
-    }
+      // Complete throat seal across probe aperture behind back plane
+      for (let z = hinge[2]; z <= mouth.meta.back; z++) {
+        for (let y = hinge[1] - 3; y <= hinge[1] + 3; y++) {
+          for (let x = -4; x <= 4; x++) {
+            point(x, y, z, mouth.meta.throat);
+          }
+        }
+      }
 
-    // Dark nostrils and upper muzzle pad
-    for (const s of [-1, 1]) {
-      point(s * 2, 48, 41, PAL.noseDark);
-      point(s * 2, 49, 40, PAL.noseDark);
-    }
-    point(0, 48, 41, PAL.noseDark);
-  });
+      // Option B recessed golden caprine eyes (`eye_cornea` + `eyelid_skin`) with horizontal rectangular pupils
+      for (const s of [-1, 1]) {
+        for (let dy = 51; dy <= 53; dy += 1) {
+          for (let dz = 27; dz <= 29; dz += 1) {
+            clear(s * 9, dy, dz);
+            point(s * 6, dy, dz, PAL.eyePupil);
+            const col = (dy === 53 && dz === 29)
+              ? 0xf8fbff
+              : (dy === 52 && (dz === 28 || dz === 29))
+                ? PAL.eyePupil
+                : 0xefc240;
+            point(s * 7, dy, dz, col, 'eye_cornea');
+            point(s * 8, dy, dz, col, 'eye_cornea');
+          }
+        }
+        for (let dz = 27; dz <= 29; dz += 1) {
+          point(s * 7, 54, dz, 0x523e2e, 'eyelid_skin');
+          point(s * 8, 54, dz, 0x523e2e, 'eyelid_skin');
+          point(s * 8, 50, dz, 0x523e2e, 'eyelid_skin');
+        }
+        // Ridged curving horns
+        sculptHorn(point, s, swept);
+      }
+
+      // Dark nostrils and upper muzzle pad
+      for (const s of [-1, 1]) {
+        point(s * 2, 48, 41, PAL.noseDark);
+        point(s * 2, 49, 40, PAL.noseDark);
+      }
+      point(0, 48, 41, PAL.noseDark);
+    });
+  }
 
   // Lower jaw with sculpted tongue, condyle, and iconic goatee beard
   part('jaw', 'head', hinge, [-6, 33, 20], [6, 53, 42], ({ loft, rod, point }) => {
@@ -393,7 +566,7 @@ export function buildVisual(ctx = {}) {
   return r.complete();
 }
 
-export const entry = Object.freeze({
+export const entry = _w7bWrapAssetEntry(Object.freeze({
   id: 'c4_wildlife_goat',
   name: '岩坡山羊',
   category: 'fauna',
@@ -406,4 +579,6 @@ export const entry = Object.freeze({
   motionProfile,
   availableActions,
   buildVisual,
-});
+}));
+
+export function buildVisual(...args) { return _w7bAttachContracts(_w7b_orig_buildVisual(...args)); }

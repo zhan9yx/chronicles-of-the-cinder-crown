@@ -15,6 +15,10 @@
  */
 
 import {
+  createDefaultHumanoidExpressionSpec,
+  validateExpressionSpec,
+} from '../../shared/FacialExpressionContract.js';
+import {
   CANONICAL_COORDINATES,
   CANONICAL_UNITS,
   CONTRACT_VERSION,
@@ -23,6 +27,142 @@ import { ArticulatedCreatureSculptBase } from '../../../../registry/PolymorphicB
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { MASTER, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { oralSculpt } from '../../../../core/creature_motion/OralSculpt.js';
+
+// --- Wave-7B Canonical EyeSockets, ExpressionSpec v1 & 26-Clade SpeciesTaxonomy ---
+export const SPECIES_TAXONOMY = Object.freeze({
+  clade: "skeleton_undead",
+  archetype: "agile_biped",
+  intelligenceTier: "Instinct",
+  dignityTier: "MindlessUndead",
+});
+export const speciesTaxonomy = SPECIES_TAXONOMY;
+
+export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
+  voxelSizeMeters: 0.012,
+  channels: {
+    eyelids: {
+      eyeWidthV: 4,
+      eyeHeightV: 2,
+      lashHex: "#221b18",
+      eyelidHex: "#2c2c34",
+    },
+    mouth: {
+      bone: 'jaw',
+      lipHex: "#3b2c22",
+      backingHex: "#1f1612",
+    },
+    overlays: {
+      eyeGlow01: 0.65,
+      eyeGlowHex: "#a8f058",
+    },
+  },
+});
+export const expressionSpec = EXPRESSION_SPEC;
+
+export const EYE_SOCKETS = Object.freeze([
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.075,
+        0.06,
+        0.135
+      ],
+      "max": [
+        -0.015,
+        0.105,
+        0.165
+      ]
+    },
+    "center": [
+      -0.045,
+      0.0825,
+      0.15
+    ],
+    "facing": [
+      0,
+      0,
+      1
+    ],
+    "voxelSize": 0.015,
+    "pupilShape": "GlowingCore",
+    "irisHex": "#a8f058",
+    "eyelidHex": "#2c2c34",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.03,
+        0.06,
+        0.135
+      ],
+      "max": [
+        0.09,
+        0.105,
+        0.165
+      ]
+    },
+    "center": [
+      0.06,
+      0.0825,
+      0.15
+    ],
+    "facing": [
+      0,
+      0,
+      1
+    ],
+    "voxelSize": 0.015,
+    "pupilShape": "GlowingCore",
+    "irisHex": "#a8f058",
+    "eyelidHex": "#2c2c34",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  }
+]);
+export const eyeSockets = EYE_SOCKETS;
+
+function _w7bAttachContracts(handle) {
+  if (!handle || typeof handle !== 'object') return handle;
+  if (Object.isFrozen(handle)) {
+    return Object.freeze({
+      ...handle,
+      expressionSpec: handle.expressionSpec || EXPRESSION_SPEC,
+      speciesTaxonomy: handle.speciesTaxonomy || SPECIES_TAXONOMY,
+      eyeSockets: handle.eyeSockets || EYE_SOCKETS,
+    });
+  }
+  if (!handle.expressionSpec) handle.expressionSpec = EXPRESSION_SPEC;
+  if (!handle.speciesTaxonomy) handle.speciesTaxonomy = SPECIES_TAXONOMY;
+  if (!handle.eyeSockets) handle.eyeSockets = EYE_SOCKETS;
+  return handle;
+}
+
+function _w7bWrapAssetEntry(entry) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const patched = {
+    ...entry,
+    expressionSpec: EXPRESSION_SPEC,
+    speciesTaxonomy: SPECIES_TAXONOMY,
+    eyeSockets: EYE_SOCKETS,
+  };
+  for (const key of ['buildVisual', 'build', 'createInstance']) {
+    if (typeof entry[key] === 'function') {
+      const orig = entry[key].bind(entry);
+      patched[key] = (...args) => _w7bAttachContracts(orig(...args));
+    }
+  }
+  return Object.freeze(patched);
+}
+// --- End Wave-7B Canonical Block ---
+
 
 const ASSET_ID = 'cfam_skeleton_crypt_warden';
 const VOXEL_SIZE = 0.015;
@@ -796,12 +936,17 @@ export function buildSkeletonCryptWarden(ctx = {}) {
       w.clearBox(s < 0 ? -6 : 6, 101, 2, s < 0 ? -6 : 6, 103, 5);
     }
 
-    // Deep dark recessed orbital eye sockets (above lateral palate rim so roof scan stays untouched)
+    // Deep dark recessed orbital eye sockets with glowing necromantic soul-flame iris cores (`eye_cornea`)
     for (const s of [-1, 1]) {
       const xIn = s < 0 ? -5 : 2;
       const xOut = s < 0 ? -2 : 5;
+      const xCoreLo = s < 0 ? -4 : 3;
+      const xCoreHi = s < 0 ? -3 : 4;
       w.clearBox(xIn, 103, 9, xOut, 105, 11);
       w.box(xIn, 103, 8, xOut, 105, 8, ORBIT_VOID);
+      w.box(xCoreLo, 103, 9, xCoreHi, 104, 10, 0xa8f058, 'eye_cornea');
+      w.set(s * 3, 104, 10, 0xf0ffd0, 'eye_cornea');
+      w.set(s * 4, 103, 10, 0x3b7a1e, 'eye_cornea');
     }
 
     // Recessed piriform nasal aperture at z = 10..11 with dark vomer septum
@@ -1321,7 +1466,7 @@ const CREATURE_META = Object.freeze({
   animateStates: AVAILABLE_ACTIONS,
 });
 
-export const ASSET_ENTRY = Object.freeze({
+export const ASSET_ENTRY = _w7bWrapAssetEntry({
   contractVersion: CONTRACT_VERSION,
   id: ASSET_ID,
   name: '古墓骷髅守卫',
