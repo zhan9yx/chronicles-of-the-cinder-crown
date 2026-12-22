@@ -27,15 +27,18 @@ signal wardrobe_synced(snapshot: Dictionary)
 signal outfit_item_equipped(slot: String, item_id: String, summary: Dictionary)
 signal fp_material_overrides_applied(overrides: Dictionary)
 signal equipment_stats_recalculated(stats: Dictionary)
+signal glove_style_changed(glove_style: String, item_id: String)
 
 const SCHEMA_VERSION: int = 1
 const VOXEL_ATLAS_SHADER_PATH: String = "res://shaders/voxel_atlas.gdshader"
-const VALID_SLOTS: Array[String] = ["torso", "cloak", "bracer"]
+const VALID_SLOTS: Array[String] = ["torso", "cloak", "bracer", "glove"]
+const VALID_GLOVE_STYLES: Array[String] = ["none", "half_finger", "full_leather"]
 
 const DEFAULT_EQUIPPED_SLOTS: Dictionary = {
 	"torso": "royal_morningstar_surcoat",
 	"cloak": "morningstar_heraldic_halfcape",
 	"bracer": "bracer_auto",
+	"glove": "glove_none",
 }
 
 const OUTFIT_PRESETS: Dictionary = {
@@ -731,6 +734,209 @@ const GARMENT_REGISTRY: Dictionary = {
 			"stamina": 0,
 		},
 	},
+	# ------------------------------------------------------------------------
+	# Hand / Glove Garments (Modular 0.004m 1P Toggleable Overlay + 3P Mounts)
+	# ------------------------------------------------------------------------
+	"glove_none": {
+		"item_id": "glove_none",
+		"slot": "glove",
+		"glove_style": "none",
+		"name_en": "Bare Hands",
+		"name_zh": "裸手无套",
+		"ui_label_zh": "无手套",
+		"aliases": [
+			"none",
+			"bare",
+			"off",
+			"bare_hands",
+			"unequipped_glove",
+			"无手套",
+			"裸手",
+			"卸下手套",
+		],
+		"catalog_entry_id": "",
+		"rpg_item_id": "",
+		"mount_slots": [],
+		"body_radius": 0.06,
+		"fallback_dims": [0.0, 0.0, 0.0],
+		"primary_color": [0.0, 0.0, 0.0, 0.0],
+		"accent_color": [0.0, 0.0, 0.0, 0.0],
+		"fp_override": {
+			"glove_style": "none",
+		},
+		"stats": {
+			"armor_rating": 0.0,
+			"stamina_regen_mult": 1.00,
+			"cold_resist": 0.0,
+			"rain_resist": 0.0,
+			"encumbrance_kg": 0.0,
+			"atk": 0,
+			"def": 0,
+			"mag": 0,
+			"hp": 0,
+			"mana": 0,
+			"stamina": 0,
+		},
+	},
+	"ranger_half_finger_gloves": {
+		"item_id": "ranger_half_finger_gloves",
+		"slot": "glove",
+		"glove_style": "half_finger",
+		"name_en": "Smoked-Leather Half-Finger Gloves",
+		"name_zh": "游侠烟褐半指皮套",
+		"ui_label_zh": "烟褐半指皮套",
+		"aliases": [
+			"half_finger",
+			"half-finger",
+			"half_finger_gloves",
+			"fingerless_gloves",
+			"scout_gloves",
+			"半指手套",
+			"半指皮革手套",
+			"烟褐半指皮套",
+			"游侠半指手套",
+		],
+		"catalog_entry_id": "",
+		"rpg_item_id": "",
+		"mount_slots": ["glove_l", "glove_r"],
+		"body_radius": 0.065,
+		"fallback_dims": [0.085, 0.11, 0.055],
+		"primary_color": [0.176, 0.157, 0.169, 1.0],
+		"accent_color": [0.659, 0.486, 0.259, 1.0],
+		"fp_override": {
+			"glove_style": "half_finger",
+		},
+		"stats": {
+			"armor_rating": 3.0,
+			"stamina_regen_mult": 1.02,
+			"cold_resist": 4.0,
+			"rain_resist": 6.0,
+			"encumbrance_kg": 0.35,
+			"atk": 2,
+			"def": 2,
+			"mag": 0,
+			"hp": 2,
+			"mana": 0,
+			"stamina": 4,
+		},
+	},
+	"artisan_half_finger_gloves": {
+		"item_id": "artisan_half_finger_gloves",
+		"slot": "glove",
+		"glove_style": "half_finger",
+		"name_en": "Artisan Work Half-Finger Gloves",
+		"name_zh": "工匠半指护手",
+		"ui_label_zh": "工匠半指护手",
+		"aliases": [
+			"artisan_gloves",
+			"work_gloves",
+			"工匠半指手套",
+			"工匠护手",
+		],
+		"catalog_entry_id": "",
+		"rpg_item_id": "",
+		"mount_slots": ["glove_l", "glove_r"],
+		"body_radius": 0.066,
+		"fallback_dims": [0.088, 0.115, 0.058],
+		"primary_color": [0.220, 0.180, 0.165, 1.0],
+		"accent_color": [0.785, 0.465, 0.260, 1.0],
+		"fp_override": {
+			"glove_style": "half_finger",
+		},
+		"stats": {
+			"armor_rating": 3.5,
+			"stamina_regen_mult": 1.01,
+			"cold_resist": 5.0,
+			"rain_resist": 8.0,
+			"encumbrance_kg": 0.45,
+			"atk": 1,
+			"def": 3,
+			"mag": 0,
+			"hp": 4,
+			"mana": 0,
+			"stamina": 4,
+		},
+	},
+	"knight_full_leather_gloves": {
+		"item_id": "knight_full_leather_gloves",
+		"slot": "glove",
+		"glove_style": "full_leather",
+		"name_en": "Smoked-Espresso Full Leather Gloves",
+		"name_zh": "骑士全指油皮手套",
+		"ui_label_zh": "全指油皮手套",
+		"aliases": [
+			"full_leather",
+			"full-leather",
+			"full_leather_gloves",
+			"leather_gloves",
+			"knight_gloves",
+			"全指手套",
+			"全指皮革手套",
+			"骑士全指皮套",
+			"全指油皮手套",
+		],
+		"catalog_entry_id": "",
+		"rpg_item_id": "",
+		"mount_slots": ["glove_l", "glove_r"],
+		"body_radius": 0.068,
+		"fallback_dims": [0.090, 0.14, 0.060],
+		"primary_color": [0.165, 0.145, 0.160, 1.0],
+		"accent_color": [0.965, 0.847, 0.471, 1.0],
+		"fp_override": {
+			"glove_style": "full_leather",
+		},
+		"stats": {
+			"armor_rating": 6.0,
+			"stamina_regen_mult": 0.99,
+			"cold_resist": 10.0,
+			"rain_resist": 14.0,
+			"encumbrance_kg": 0.75,
+			"atk": 1,
+			"def": 5,
+			"mag": 0,
+			"hp": 6,
+			"mana": 0,
+			"stamina": 2,
+		},
+	},
+	"vanguard_armored_gauntlets": {
+		"item_id": "vanguard_armored_gauntlets",
+		"slot": "glove",
+		"glove_style": "full_leather",
+		"name_en": "Vanguard Armored Leather Gauntlets",
+		"name_zh": "先锋精铁护手",
+		"ui_label_zh": "先锋精铁护手",
+		"aliases": [
+			"vanguard_gloves",
+			"vanguard_gauntlets",
+			"iron_gauntlets",
+			"先锋护手",
+			"骑士护手",
+		],
+		"catalog_entry_id": "",
+		"rpg_item_id": "",
+		"mount_slots": ["glove_l", "glove_r"],
+		"body_radius": 0.072,
+		"fallback_dims": [0.096, 0.15, 0.066],
+		"primary_color": [0.245, 0.255, 0.285, 1.0],
+		"accent_color": [0.760, 0.785, 0.825, 1.0],
+		"fp_override": {
+			"glove_style": "full_leather",
+		},
+		"stats": {
+			"armor_rating": 9.0,
+			"stamina_regen_mult": 0.97,
+			"cold_resist": 8.0,
+			"rain_resist": 12.0,
+			"encumbrance_kg": 1.40,
+			"atk": 2,
+			"def": 7,
+			"mag": 0,
+			"hp": 8,
+			"mana": 0,
+			"stamina": 0,
+		},
+	},
 }
 
 var _player_controller: Node = null
@@ -752,6 +958,7 @@ var _active_cape_config: Dictionary = {"enabled": false}
 var _last_cape_audit: Dictionary = {}
 var _active_fp_overrides: Dictionary = {}
 var _active_stats: Dictionary = {}
+var _active_glove_style: String = "none"
 
 # Cached per-instance 1P materials & normalized meshes (reused in-place -> 0 leaks!)
 var _fp_wardrobe_shader: Shader = null
@@ -828,6 +1035,9 @@ func detach_from_world() -> void:
 	_disconnect_world_signals()
 	_clear_all_managed_3p_nodes()
 	_restore_fp_materials()
+	if _player_controller != null and is_instance_valid(_player_controller) and _player_controller.has_method("set_fp_glove_style"):
+		_player_controller.call("set_fp_glove_style", "none")
+	_active_glove_style = "none"
 	_active_cape_sheet.clear()
 	_active_cape_config = {"enabled": false}
 	_last_cape_audit.clear()
@@ -866,6 +1076,8 @@ static func resolve_garment_id(raw_id: String, slot_hint: String = "") -> String
 			return "cloak_none"
 		if norm_slot == "bracer":
 			return "bracer_auto"
+		if norm_slot == "glove":
+			return "glove_none"
 		return ""
 
 	if GARMENT_REGISTRY.has(clean):
@@ -948,10 +1160,63 @@ func unequip_slot(slot: String, emit_toast: bool = false) -> Dictionary:
 			return equip_garment("cloak_none", "cloak", emit_toast)
 		"bracer":
 			return equip_garment("bracer_auto", "bracer", emit_toast)
+		"glove":
+			return equip_garment("glove_none", "glove", emit_toast)
 		"torso":
 			return equip_garment("bare_traveler_linen", "torso", emit_toast)
 		_:
 			return {"ok": false, "reason": "unsupported_slot", "slot": slot}
+
+
+## Clean modular 1P/3P glove equipment slot API:
+## Accepts "none" (bare) | "half_finger" | "full_leather" and automatically syncs
+## the equipped glove garment slot, 3P hand mounts, 1P conformal overlay visibility,
+## equipment stats, and F5/F9 persistence with zero mesh rebuilds.
+func set_glove_style(style: String, emit_toast: bool = false) -> Dictionary:
+	var norm_style: String = _normalize_glove_style(style)
+	if norm_style.is_empty():
+		return {
+			"ok": false,
+			"reason": "invalid_glove_style",
+			"requested": style,
+			"glove_style": _active_glove_style,
+		}
+	var current_id: String = str(_equipped_slots.get("glove", "glove_none"))
+	var current_spec: Dictionary = GARMENT_REGISTRY.get(current_id, {}) as Dictionary
+	var target_id: String = current_id
+	if str(current_spec.get("glove_style", "none")) != norm_style:
+		match norm_style:
+			"none":
+				target_id = "glove_none"
+			"half_finger":
+				target_id = "ranger_half_finger_gloves"
+			"full_leather":
+				target_id = "knight_full_leather_gloves"
+
+	var eq_res: Dictionary = equip_garment(target_id, "glove", emit_toast)
+	eq_res["glove_style"] = _active_glove_style
+	return eq_res
+
+
+func get_glove_style() -> String:
+	return _active_glove_style
+
+
+func unequip_gloves(emit_toast: bool = false) -> Dictionary:
+	return set_glove_style("none", emit_toast)
+
+
+static func _normalize_glove_style(raw_style: String) -> String:
+	var k: String = raw_style.strip_edges().to_lower()
+	match k:
+		"", "none", "bare", "off", "unequipped":
+			return "none"
+		"half_finger", "half-finger", "half", "fingerless", "on_a", "on-a":
+			return "half_finger"
+		"full_leather", "full-leather", "full", "leather", "gauntlet", "on_b", "on-b":
+			return "full_leather"
+		_:
+			return ""
 
 
 func equip_outfit_preset(preset_id: String, emit_toast: bool = true) -> Dictionary:
@@ -1046,10 +1311,13 @@ func compute_effective_fp_overrides() -> Dictionary:
 	var torso_id: String = str(_equipped_slots.get("torso", "royal_morningstar_surcoat"))
 	var cloak_id: String = str(_equipped_slots.get("cloak", "cloak_none"))
 	var bracer_id: String = str(_equipped_slots.get("bracer", "bracer_auto"))
+	var glove_id: String = str(_equipped_slots.get("glove", "glove_none"))
 
 	var torso_spec: Dictionary = GARMENT_REGISTRY.get(torso_id, GARMENT_REGISTRY["royal_morningstar_surcoat"]) as Dictionary
 	var cloak_spec: Dictionary = GARMENT_REGISTRY.get(cloak_id, GARMENT_REGISTRY["cloak_none"]) as Dictionary
 	var bracer_spec: Dictionary = GARMENT_REGISTRY.get(bracer_id, GARMENT_REGISTRY["bracer_auto"]) as Dictionary
+	var glove_spec: Dictionary = GARMENT_REGISTRY.get(glove_id, GARMENT_REGISTRY["glove_none"]) as Dictionary
+	var eff_glove_style: String = str(glove_spec.get("glove_style", "none"))
 
 	var t_fp: Dictionary = torso_spec.get("fp_override", {}) as Dictionary
 	var c_fp: Dictionary = cloak_spec.get("fp_override", {}) as Dictionary
@@ -1096,6 +1364,8 @@ func compute_effective_fp_overrides() -> Dictionary:
 		"source_torso": torso_id,
 		"source_cloak": cloak_id,
 		"source_bracer": bracer_id,
+		"source_glove": glove_id,
+		"glove_style": eff_glove_style,
 		"sleeve_primary_tint": _color_to_arr(sleeve_primary),
 		"sleeve_primary_hex": "#" + sleeve_primary.to_html(false),
 		"sleeve_secondary_tint": _color_to_arr(sleeve_secondary),
@@ -1258,6 +1528,7 @@ func get_wardrobe_snapshot() -> Dictionary:
 		"attached": _attached,
 		"sync_revision": _sync_revision,
 		"equipped_slots": _equipped_slots.duplicate(true),
+		"glove_style": _active_glove_style,
 		"environmental_wetness": snappedf(_environmental_wetness, 0.001),
 		"fp_sync_mode": _fp_last_sync_mode,
 		"fp_synced_mesh_count": _fp_synced_mesh_count,
@@ -1276,6 +1547,7 @@ func export_state() -> Dictionary:
 	return {
 		"schema_version": SCHEMA_VERSION,
 		"equipped_slots": _equipped_slots.duplicate(true),
+		"glove_style": _active_glove_style,
 		"environmental_wetness": snappedf(_environmental_wetness, 0.001),
 		"fp_material_overrides": fp_ovr.duplicate(true),
 		"equipment_stats": stats.duplicate(true),
@@ -1412,9 +1684,16 @@ func _build_sculpted_3p_garment_node(
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 	var is_bracer: bool = mount_slot.begins_with("forearm") or mount_slot.begins_with("bracer") or mount_slot.begins_with("vambrace")
+	var is_glove: bool = mount_slot.begins_with("glove") or mount_slot.begins_with("gauntlet") or mount_slot.begins_with("hand")
 	var is_cloak: bool = mount_slot == "cloak" or mount_slot == "cape"
 
-	if is_bracer:
+	if is_glove:
+		var rx_g: float = maxf(0.032, dims.x * 0.44)
+		var rz_g: float = maxf(0.024, dims.z * 0.44)
+		var half_g: float = maxf(0.045, dims.y * 0.48)
+		_append_tapered_prism(st, Vector3(0.0, half_g, 0.0), Vector3(0.0, -half_g, 0.0), Vector2(rx_g, rz_g), Vector2(rx_g * 0.88, rz_g * 0.84), 10, primary_col, primary_col.darkened(0.14))
+		_append_tapered_prism(st, Vector3(0.0, half_g * 0.92, 0.0), Vector3(0.0, half_g * 0.65, 0.0), Vector2(rx_g * 1.08, rz_g * 1.08), Vector2(rx_g * 1.04, rz_g * 1.04), 10, accent_col, accent_col.darkened(0.10))
+	elif is_bracer:
 		var r_top: float = maxf(0.036, dims.x * 0.50)
 		var r_bot: float = maxf(0.030, dims.x * 0.42)
 		var half_h: float = maxf(0.07, dims.y * 0.50)
@@ -1614,6 +1893,16 @@ func _find_fp_hands_root() -> Node3D:
 func _apply_fp_material_overrides(overrides: Dictionary) -> void:
 	_fp_synced_mesh_count = 0
 	_fp_last_sync_mode = "none"
+
+	# Sync modular 0.004m 1P glove equipment overlay visibility cleanly (0 rebuilds!)
+	var next_glove_style: String = str(overrides.get("glove_style", "none"))
+	var prev_glove_style: String = _active_glove_style
+	_active_glove_style = next_glove_style
+	if _player_controller != null and is_instance_valid(_player_controller) and _player_controller.has_method("set_fp_glove_style"):
+		_player_controller.call("set_fp_glove_style", _active_glove_style)
+	if next_glove_style != prev_glove_style:
+		glove_style_changed.emit(_active_glove_style, str(_equipped_slots.get("glove", "glove_none")))
+
 	var hands_root: Node3D = _find_fp_hands_root()
 	if hands_root == null or not is_instance_valid(hands_root):
 		return
@@ -1700,15 +1989,20 @@ func _apply_fp_material_overrides(overrides: Dictionary) -> void:
 
 func _classify_procedural_fp_mesh_channel(node_name: String) -> String:
 	var low: String = node_name.to_lower()
-	# Strictly preserve living hand skin meshes (palm, thumb, fingers) untouched!
-	if low.contains("palm") or low.contains("thumb") or low.contains("finger") or low.contains("skin"):
+	# Modular 0.004m glove layers preserve their bespoke smoked-espresso + ochre stitch + brass snap PBR!
+	if low.begins_with("glovehalffinger") or low.begins_with("glovefullleather"):
 		return ""
+	# Strictly preserve living hand skin meshes (BareHands, palm, thumb, fingers) untouched!
+	if low.begins_with("barehands") or low.contains("palm") or low.contains("thumb") or low.contains("finger") or low.contains("skin"):
+		return ""
+	if low.contains("trim") or low.contains("buckle") or low.contains("brass") or low.contains("rivet"):
+		return "trim"
+	if low.contains("linen"):
+		return "sleeve_secondary"
 	if low.contains("sleeve") or low.contains("cuff"):
 		return "sleeve"
-	if low.contains("vambrace") or low.contains("bracer") or low.contains("leather"):
+	if low.contains("vambrace") or low.contains("bracer") or low.contains("wriststrap") or low.contains("leather"):
 		return "vambrace"
-	if low.contains("buckle") or low.contains("brass") or low.contains("trim") or low.contains("rivet"):
-		return "trim"
 	return ""
 
 
@@ -1798,6 +2092,12 @@ func _apply_to_fp_standard_mesh(
 			mat.clearcoat_enabled = false
 			mat.clearcoat = 0.0
 			mat.set_meta("sleeve_secondary_tint", sleeve_secondary)
+		"sleeve_secondary":
+			mat.albedo_color = sleeve_secondary
+			mat.roughness = clampf(lerpf(sleeve_rough, 0.72, 0.35), 0.04, 1.0)
+			mat.metallic = clampf(sleeve_metal * 0.25, 0.0, 1.0)
+			mat.clearcoat_enabled = false
+			mat.clearcoat = 0.0
 		"vambrace":
 			mat.albedo_color = vambrace_tint
 			mat.roughness = clampf(vambrace_rough, 0.04, 1.0)
@@ -1985,16 +2285,20 @@ func _push_stats_to_hud(emit_toast: bool) -> void:
 	var torso_spec: Dictionary = GARMENT_REGISTRY.get(str(_equipped_slots.get("torso", "")), {}) as Dictionary
 	var cloak_spec: Dictionary = GARMENT_REGISTRY.get(str(_equipped_slots.get("cloak", "")), {}) as Dictionary
 	var bracer_spec: Dictionary = GARMENT_REGISTRY.get(str(_equipped_slots.get("bracer", "")), {}) as Dictionary
+	var glove_spec: Dictionary = GARMENT_REGISTRY.get(str(_equipped_slots.get("glove", "glove_none")), {}) as Dictionary
 
 	var torso_zh: String = str(torso_spec.get("name_zh", "旅人装束"))
 	var cloak_zh: String = str(cloak_spec.get("name_zh", "无披风"))
 	var bracer_zh: String = str(bracer_spec.get("name_zh", "随上装配对"))
+	var glove_zh: String = str(glove_spec.get("name_zh", "裸手无套"))
 
 	if _hud.has_method("update_character_identity"):
 		_hud.call("update_character_identity", {
 			"wardrobe_outfit_zh": torso_zh,
 			"wardrobe_cloak_zh": cloak_zh,
 			"wardrobe_bracer_zh": bracer_zh,
+			"wardrobe_glove_zh": glove_zh,
+			"wardrobe_glove_style": _active_glove_style,
 			"wardrobe_slots": _equipped_slots.duplicate(true),
 			"armor_rating": float(_active_stats.get("armor_rating", 0.0)),
 			"stamina_regen_mult": float(_active_stats.get("stamina_regen_mult", 1.0)),
@@ -2063,7 +2367,7 @@ func _seed_initial_slots_from_rpg() -> void:
 	if not (eq_map is Dictionary):
 		return
 	var eq: Dictionary = eq_map as Dictionary
-	for slot: String in ["torso", "cloak", "bracer"]:
+	for slot: String in ["torso", "cloak", "bracer", "glove"]:
 		if eq.has(slot):
 			var resolved: String = resolve_garment_id(str(eq[slot]), slot)
 			if not resolved.is_empty():
@@ -2184,6 +2488,8 @@ static func _normalize_wardrobe_slot(raw_slot: String) -> String:
 			return "cloak"
 		"bracer", "bracers", "vambrace", "vambraces", "forearm_l", "forearm_r", "forearm.l", "forearm.r", "wrist_l", "wrist_r":
 			return "bracer"
+		"glove", "gloves", "hand", "hands", "gauntlet", "gauntlets", "glove_l", "glove_r", "hand_l", "hand_r", "hand.l", "hand.r", "手套", "护手":
+			return "glove"
 		_:
 			return ""
 

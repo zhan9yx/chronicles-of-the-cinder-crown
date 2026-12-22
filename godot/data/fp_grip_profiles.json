@@ -1,6 +1,7 @@
 {
   "schema": "seed_fp_grip_profiles_v1",
-  "version": 1,
+  "version": 2,
+  "hands_architecture": "v2_0_004m_modular_gloves",
   "camera_spec": {
     "eye_height_m": 1.62,
     "fov_deg": 72.0,
@@ -12,7 +13,30 @@
     "asset_id": "fp_first_person_arms_hands",
     "glb_path": "res://assets/catalog/fp_first_person_arms_hands.glb",
     "meta_path": "res://assets/catalog/fp_first_person_arms_hands.meta.json",
-    "mount_offset": [0.003, -0.324, -0.381],
+    "voxel_size_m": 0.004,
+    "mount_offset": [0.0, 0.0, 0.0],
+    "modular_layers": {
+      "bare_hands_prefix": "BareHands_",
+      "bare_wrist_strap_prefix": "BareWristStrap_",
+      "bare_wrist_buckle_prefix": "BareWristBuckle_",
+      "sleeve_prefix": "SleeveCuff_",
+      "linen_cuff_prefix": "LinenCuff_",
+      "sleeve_trim_prefix": "SleeveTrim_",
+      "glove_half_finger_prefix": "GloveHalfFinger_",
+      "glove_full_leather_prefix": "GloveFullLeather_",
+      "supported_glove_styles": ["none", "half_finger", "full_leather"],
+      "default_glove_style": "none"
+    },
+    "pose_assets": {
+      "weapon_grip": "fp_first_person_arms_hands",
+      "bucket_carry": "fp_hands_v2_pose_bucket_carry",
+      "staff_channel": "fp_hands_v2_pose_staff_channel",
+      "pickaxe_grip": "fp_hands_v2_pose_pickaxe_grip",
+      "lantern_hold": "fp_hands_v2_pose_lantern_hold",
+      "bow_draw": "fp_hands_v2_pose_bow_draw",
+      "item_hold": "fp_hands_v2_pose_item_hold",
+      "open_idle": "fp_hands_v2_pose_open_idle"
+    },
     "fallback_style": {
       "sleeve_color": [0.165, 0.263, 0.400, 1.0],
       "sleeve_gold_trim": [0.898, 0.733, 0.322, 1.0],
@@ -21,49 +45,80 @@
       "vambrace_strap_color": [0.216, 0.114, 0.063, 1.0],
       "vambrace_stitch_color": [0.843, 0.765, 0.616, 1.0],
       "brass_buckle_color": [0.831, 0.643, 0.243, 1.0],
-      "skin_color": [0.890, 0.706, 0.565, 1.0],
-      "skin_knuckle_color": [0.863, 0.604, 0.482, 1.0]
+      "skin_color": [0.863, 0.643, 0.490, 1.0],
+      "skin_knuckle_color": [0.835, 0.506, 0.408, 1.0]
     },
     "sockets": {
       "weapon_grip_R": {
-        "parent_bone": "hand.R",
+        "parent_bone": "hand_R",
         "side": "R",
-        "anchor_pos": [0.123, -0.180, -0.556],
-        "local_in_arms": [0.1197, 0.1438, -0.1746],
-        "aperture_diameter_m": 0.036
+        "anchor_pos": [0.236, -0.146, -0.415],
+        "local_in_arms": [0.236, -0.146, -0.415],
+        "aperture_diameter_m": 0.035
       },
       "bucket_handle_R": {
-        "parent_bone": "hand.R",
+        "parent_bone": "hand_R",
         "side": "R",
-        "anchor_pos": [0.126, -0.184, -0.560],
-        "local_in_arms": [0.1226, 0.1402, -0.1792],
-        "aperture_diameter_m": 0.028
+        "anchor_pos": [0.13223, -0.16345, -0.41757],
+        "local_in_arms": [0.13223, -0.16345, -0.41757],
+        "aperture_diameter_m": 0.020
       },
       "staff_grip_R": {
-        "parent_bone": "hand.R",
+        "parent_bone": "hand_R",
         "side": "R",
-        "anchor_pos": [0.123, -0.181, -0.557],
-        "local_in_arms": [0.1200, 0.1428, -0.1756],
-        "aperture_diameter_m": 0.034
+        "anchor_pos": [0.252, -0.158, -0.428],
+        "local_in_arms": [0.252, -0.158, -0.428],
+        "aperture_diameter_m": 0.040
+      },
+      "pickaxe_grip_R": {
+        "parent_bone": "hand_R",
+        "side": "R",
+        "anchor_pos": [0.244, -0.156, -0.412],
+        "local_in_arms": [0.244, -0.156, -0.412],
+        "aperture_diameter_m": 0.032
+      },
+      "lantern_handle_R": {
+        "parent_bone": "hand_R",
+        "side": "R",
+        "anchor_pos": [0.244, -0.022, -0.456],
+        "local_in_arms": [0.244, -0.022, -0.456],
+        "aperture_diameter_m": 0.023
+      },
+      "bow_riser_L": {
+        "parent_bone": "hand_L",
+        "side": "L",
+        "anchor_pos": [-0.205, -0.104, -0.486],
+        "local_in_arms": [-0.205, -0.104, -0.486],
+        "aperture_diameter_m": 0.033
+      },
+      "item_cradle_R": {
+        "parent_bone": "hand_R",
+        "side": "R",
+        "anchor_pos": [0.195, -0.172, -0.432],
+        "local_in_arms": [0.195, -0.172, -0.432],
+        "aperture_diameter_m": 0.068
       },
       "torch_grip_L": {
-        "parent_bone": "hand.L",
+        "parent_bone": "hand_L",
         "side": "L",
-        "anchor_pos": [-0.125, -0.196, -0.547],
-        "local_in_arms": [-0.1278, 0.1283, -0.1657],
+        "anchor_pos": [-0.275, -0.228, -0.352],
+        "local_in_arms": [-0.275, -0.228, -0.352],
         "aperture_diameter_m": 0.034
       },
       "spell_palm_L": {
-        "parent_bone": "hand.L",
+        "parent_bone": "hand_L",
         "side": "L",
-        "anchor_pos": [-0.125, -0.210, -0.531],
-        "local_in_arms": [-0.1276, 0.1145, -0.1499],
+        "anchor_pos": [-0.242, -0.194, -0.388],
+        "local_in_arms": [-0.242, -0.194, -0.388],
         "aperture_diameter_m": 0.055
       }
     }
   },
   "hand_poses": {
     "weapon_grip": {
+      "pose_asset_id": "fp_first_person_arms_hands",
+      "baked_in_camera_space": true,
+      "crosshair_clear": true,
       "right_arm_offset": [0.0, 0.0, 0.0],
       "right_wrist_rot_deg": [4.0, -4.0, -8.0],
       "right_finger_curl": 0.92,
@@ -75,6 +130,10 @@
       "show_left_hand": true
     },
     "bucket_carry": {
+      "pose_asset_id": "fp_hands_v2_pose_bucket_carry",
+      "baked_in_camera_space": true,
+      "crosshair_clear": true,
+      "water_clearance_verified": true,
       "right_arm_offset": [0.0, 0.01, -0.02],
       "right_wrist_rot_deg": [12.0, -6.0, 8.0],
       "right_finger_curl": 0.96,
@@ -86,6 +145,9 @@
       "show_left_hand": true
     },
     "staff_channel": {
+      "pose_asset_id": "fp_hands_v2_pose_staff_channel",
+      "baked_in_camera_space": true,
+      "crosshair_clear": true,
       "right_arm_offset": [0.0, -0.01, -0.01],
       "right_wrist_rot_deg": [2.0, -6.0, -6.0],
       "right_finger_curl": 0.88,
@@ -96,7 +158,24 @@
       "left_thumb_oppose": 0.45,
       "show_left_hand": true
     },
+    "pickaxe_grip": {
+      "pose_asset_id": "fp_hands_v2_pose_pickaxe_grip",
+      "baked_in_camera_space": true,
+      "crosshair_clear": true,
+      "right_arm_offset": [0.0, 0.0, 0.0],
+      "right_wrist_rot_deg": [6.0, -8.0, -10.0],
+      "right_finger_curl": 0.95,
+      "right_thumb_oppose": 0.86,
+      "left_arm_offset": [-0.04, -0.10, 0.02],
+      "left_wrist_rot_deg": [-4.0, 10.0, 12.0],
+      "left_finger_curl": 0.54,
+      "left_thumb_oppose": 0.48,
+      "show_left_hand": true
+    },
     "lantern_hold": {
+      "pose_asset_id": "fp_hands_v2_pose_lantern_hold",
+      "baked_in_camera_space": true,
+      "crosshair_clear": true,
       "right_arm_offset": [0.0, 0.03, -0.02],
       "right_wrist_rot_deg": [10.0, -4.0, 4.0],
       "right_finger_curl": 0.94,
@@ -107,7 +186,24 @@
       "left_thumb_oppose": 0.30,
       "show_left_hand": true
     },
+    "bow_draw": {
+      "pose_asset_id": "fp_hands_v2_pose_bow_draw",
+      "baked_in_camera_space": true,
+      "crosshair_clear": true,
+      "right_arm_offset": [-0.04, 0.03, 0.06],
+      "right_wrist_rot_deg": [4.0, 20.0, -12.0],
+      "right_finger_curl": 0.82,
+      "right_thumb_oppose": 0.42,
+      "left_arm_offset": [0.04, 0.04, -0.06],
+      "left_wrist_rot_deg": [-4.0, -10.0, 14.0],
+      "left_finger_curl": 0.92,
+      "left_thumb_oppose": 0.86,
+      "show_left_hand": true
+    },
     "item_hold": {
+      "pose_asset_id": "fp_hands_v2_pose_item_hold",
+      "baked_in_camera_space": true,
+      "crosshair_clear": true,
       "right_arm_offset": [-0.01, 0.01, -0.01],
       "right_wrist_rot_deg": [16.0, 10.0, 14.0],
       "right_finger_curl": 0.56,
@@ -119,6 +215,9 @@
       "show_left_hand": true
     },
     "open_idle": {
+      "pose_asset_id": "fp_hands_v2_pose_open_idle",
+      "baked_in_camera_space": true,
+      "crosshair_clear": true,
       "right_arm_offset": [0.0, -0.02, 0.0],
       "right_wrist_rot_deg": [0.0, 0.0, 0.0],
       "right_finger_curl": 0.36,
@@ -141,13 +240,13 @@
       ],
       "hand_pose": "weapon_grip",
       "grip_socket": "weapon_grip_R",
-      "rig_rest_offset": [0.09, -0.02, -0.02],
-      "local_position": [0.0185, -0.1256, 0.0408],
-      "local_rotation_deg": [-18.0, 0.0, 8.0],
+      "rig_rest_offset": [0.0, 0.0, 0.0],
+      "local_position": [0.0446, -0.1189, 0.0625],
+      "local_rotation_deg": [-12.8142, -33.9127, 30.5288],
       "local_scale": [0.58, 0.58, 0.58],
-      "primary_grip": [0.0, 0.23, 0.0],
+      "primary_grip": [0.0, 0.244, 0.0],
       "secondary_grip": [0.0, 0.10, 0.0],
-      "action_pivot": [0.0, 0.23, 0.0],
+      "action_pivot": [0.0, 0.244, 0.0],
       "tip_anchor": [0.0, 1.3625, 0.0],
       "clearance_envelope": {
         "min_near_clearance_m": 0.14,
@@ -155,14 +254,14 @@
       },
       "asset_overrides": {
         "c2_wep_morningstar_fluted_longsword": {
-          "local_position": [-0.0430, -0.1120, 0.0184],
-          "local_rotation_deg": [-18.0, -28.0, -14.0],
-          "local_scale": [0.66, 0.66, 0.66],
+          "local_position": [0.0460, -0.1220, 0.0640],
+          "local_rotation_deg": [-12.8142, -33.9127, 30.5288],
+          "local_scale": [0.64, 0.64, 0.64],
           "tip_anchor": [0.0, 1.136, 0.0]
         },
         "c2_wep_copperanvil_runic_warhammer": {
-          "local_position": [-0.0560, -0.1450, 0.0240],
-          "local_rotation_deg": [-16.0, -26.0, -12.0],
+          "local_position": [0.0490, -0.1300, 0.0680],
+          "local_rotation_deg": [-12.8142, -33.9127, 30.5288],
           "local_scale": [0.54, 0.54, 0.54],
           "tip_anchor": [0.0, 1.248, 0.0]
         }
@@ -215,17 +314,17 @@
       ],
       "hand_pose": "bucket_carry",
       "grip_socket": "bucket_handle_R",
-      "rig_rest_offset": [0.06, -0.02, -0.04],
-      "local_position": [-0.0840, -0.2260, -0.0420],
-      "local_rotation_deg": [6.0, -16.0, -4.0],
+      "rig_rest_offset": [0.0, 0.0, 0.0],
+      "local_position": [-0.0962, -0.1906, -0.0484],
+      "local_rotation_deg": [6.0, -16.0, -3.0],
       "local_scale": [0.92, 0.92, 0.92],
-      "primary_grip": [0.0, 0.225, 0.0],
-      "secondary_grip": [0.0, 0.17, 0.095],
+      "primary_grip": [0.104, 0.214, 0.0],
+      "secondary_grip": [-0.114, 0.128, 0.028],
       "action_pivot": [0.0, 0.18, 0.0],
       "tip_anchor": [0.0, 0.17, 0.095],
       "clearance_envelope": {
         "min_near_clearance_m": 0.16,
-        "min_wrist_clearance_m": 0.03
+        "min_wrist_clearance_m": 0.04
       },
       "bucket_water": {
         "bottom_y": 0.036,
@@ -237,13 +336,13 @@
       },
       "asset_overrides": {
         "c10_urb_tinbucket_yoke_set": {
-          "local_position": [0.0150, -0.1800, -0.0200],
-          "local_rotation_deg": [10.0, -18.0, 4.0],
+          "local_position": [-0.0400, -0.1800, -0.0400],
+          "local_rotation_deg": [10.0, -14.0, -3.0],
           "local_scale": [0.24, 0.24, 0.24]
         },
         "pi_item_ale_cask": {
-          "local_position": [0.0200, -0.1550, -0.0240],
-          "local_rotation_deg": [12.0, -18.0, 6.0],
+          "local_position": [-0.0500, -0.1550, -0.0440],
+          "local_rotation_deg": [10.0, -14.0, -3.0],
           "local_scale": [0.64, 0.64, 0.64]
         }
       },
@@ -296,9 +395,9 @@
       ],
       "hand_pose": "staff_channel",
       "grip_socket": "staff_grip_R",
-      "rig_rest_offset": [0.08, -0.03, -0.03],
-      "local_position": [-0.0844, -0.3379, 0.0611],
-      "local_rotation_deg": [-14.0, -18.0, -10.0],
+      "rig_rest_offset": [0.0, 0.0, 0.0],
+      "local_position": [0.0513, -0.3345, 0.1025],
+      "local_rotation_deg": [-12.9478, -21.3059, 13.9134],
       "local_scale": [0.52, 0.52, 0.52],
       "primary_grip": [0.0, 0.68, 0.0],
       "secondary_grip": [0.0, 0.42, 0.0],
@@ -321,22 +420,22 @@
       },
       "asset_overrides": {
         "c9_wpn_azurecluster_geode_staff": {
-          "local_position": [-0.0850, -0.3400, 0.0615],
-          "local_rotation_deg": [-14.0, -18.0, -10.0],
+          "local_position": [0.0497, -0.3245, 0.0995],
+          "local_rotation_deg": [-12.9478, -21.3059, 13.9134],
           "local_scale": [0.49, 0.49, 0.49],
           "tip_anchor": [0.0, 1.48, 0.0],
           "focal_socket_local": [0.0, 1.48, 0.0]
         },
         "c9_wpn_dawn_giltridge_longsword": {
-          "local_position": [-0.0452, -0.1178, 0.0193],
-          "local_rotation_deg": [-14.0, -18.0, -10.0],
+          "local_position": [0.0446, -0.1189, 0.0625],
+          "local_rotation_deg": [-12.9478, -21.3059, 13.9134],
           "local_scale": [0.56, 0.56, 0.56],
           "tip_anchor": [0.0, 1.26, 0.0],
           "focal_socket_local": [0.0, 1.26, 0.0]
         },
         "c2_wep_copperanvil_runic_warhammer": {
-          "local_position": [-0.0540, -0.1650, 0.0280],
-          "local_rotation_deg": [-14.0, -18.0, -10.0],
+          "local_position": [0.0420, -0.1650, 0.0520],
+          "local_rotation_deg": [-12.9478, -21.3059, 13.9134],
           "local_scale": [0.52, 0.52, 0.52],
           "tip_anchor": [0.0, 1.18, 0.0],
           "focal_socket_local": [0.0, 1.18, 0.0]
@@ -375,9 +474,9 @@
       ],
       "hand_pose": "staff_channel",
       "grip_socket": "staff_grip_R",
-      "rig_rest_offset": [0.08, -0.03, -0.03],
-      "local_position": [-0.0825, -0.3302, 0.0598],
-      "local_rotation_deg": [-14.0, -18.0, -10.0],
+      "rig_rest_offset": [0.0, 0.0, 0.0],
+      "local_position": [0.0501, -0.3269, 0.1002],
+      "local_rotation_deg": [-12.9478, -21.3059, 13.9134],
       "local_scale": [0.48, 0.48, 0.48],
       "primary_grip": [0.0, 0.72, 0.0],
       "secondary_grip": [0.0, 0.45, 0.0],
@@ -400,22 +499,22 @@
       },
       "asset_overrides": {
         "c9_wpn_astrolabe_brasshoop_staff": {
-          "local_position": [-0.0830, -0.3320, 0.0600],
-          "local_rotation_deg": [-14.0, -18.0, -10.0],
+          "local_position": [0.0494, -0.3220, 0.0987],
+          "local_rotation_deg": [-12.9478, -21.3059, 13.9134],
           "local_scale": [0.46, 0.46, 0.46],
           "tip_anchor": [0.0, 1.58, 0.0],
           "focal_socket_local": [0.0, 1.58, 0.0]
         },
         "c2_wep_copperanvil_runic_warhammer": {
-          "local_position": [-0.0540, -0.1650, 0.0280],
-          "local_rotation_deg": [-14.0, -18.0, -10.0],
+          "local_position": [0.0420, -0.1650, 0.0520],
+          "local_rotation_deg": [-12.9478, -21.3059, 13.9134],
           "local_scale": [0.52, 0.52, 0.52],
           "tip_anchor": [0.0, 1.18, 0.0],
           "focal_socket_local": [0.0, 1.18, 0.0]
         },
         "c9_wpn_dawn_giltridge_longsword": {
-          "local_position": [-0.0452, -0.1178, 0.0193],
-          "local_rotation_deg": [-14.0, -18.0, -10.0],
+          "local_position": [0.0446, -0.1189, 0.0625],
+          "local_rotation_deg": [-12.9478, -21.3059, 13.9134],
           "local_scale": [0.56, 0.56, 0.56],
           "tip_anchor": [0.0, 1.26, 0.0],
           "focal_socket_local": [0.0, 1.26, 0.0]
@@ -452,11 +551,11 @@
         "c2_wep_copperanvil_runic_warhammer",
         "c9_wpn_dawn_giltridge_longsword"
       ],
-      "hand_pose": "weapon_grip",
-      "grip_socket": "weapon_grip_R",
-      "rig_rest_offset": [0.09, -0.02, -0.02],
-      "local_position": [0.0265, -0.1712, 0.0442],
-      "local_rotation_deg": [-14.0, 68.0, -16.0],
+      "hand_pose": "pickaxe_grip",
+      "grip_socket": "pickaxe_grip_R",
+      "rig_rest_offset": [0.0, 0.0, 0.0],
+      "local_position": [0.0430, -0.1573, 0.0742],
+      "local_rotation_deg": [-4.0745, 112.5915, -28.3241],
       "local_scale": [0.64, 0.64, 0.64],
       "primary_grip": [0.0, 0.28, 0.0],
       "secondary_grip": [0.0, 0.12, 0.0],
@@ -468,20 +567,20 @@
       },
       "asset_overrides": {
         "c5_wt_tool_prospector_compass_geode_pick": {
-          "local_position": [0.0240, -0.1350, 0.0320],
-          "local_rotation_deg": [-14.0, 68.0, -14.0],
+          "local_position": [0.0360, -0.1320, 0.0620],
+          "local_rotation_deg": [-4.0745, 112.5915, -28.3241],
           "local_scale": [1.18, 1.18, 1.18],
           "tip_anchor": [0.111, 0.39, 0.0]
         },
         "c2_wep_copperanvil_runic_warhammer": {
-          "local_position": [0.0280, -0.1680, 0.0420],
-          "local_rotation_deg": [-14.0, 68.0, -14.0],
+          "local_position": [0.0400, -0.1480, 0.0680],
+          "local_rotation_deg": [-4.0745, 112.5915, -28.3241],
           "local_scale": [0.54, 0.54, 0.54],
           "tip_anchor": [0.212, 1.18, 0.0]
         },
         "c9_wpn_dawn_giltridge_longsword": {
-          "local_position": [-0.0452, -0.1178, 0.0193],
-          "local_rotation_deg": [-16.0, -24.0, -14.0],
+          "local_position": [0.0446, -0.1189, 0.0625],
+          "local_rotation_deg": [-12.8142, -33.9127, 30.5288],
           "local_scale": [0.56, 0.56, 0.56],
           "tip_anchor": [0.0, 1.3625, 0.0]
         }
@@ -535,8 +634,8 @@
         "pi_item_coin_pouch"
       ],
       "hand_pose": "item_hold",
-      "grip_socket": "weapon_grip_R",
-      "rig_rest_offset": [0.05, -0.01, -0.02],
+      "grip_socket": "item_cradle_R",
+      "rig_rest_offset": [0.0, 0.0, 0.0],
       "local_position": [0.0021, -0.0082, -0.0020],
       "local_rotation_deg": [18.0, -22.0, 8.0],
       "local_scale": [0.58, 0.58, 0.58],
@@ -601,14 +700,14 @@
         "pi_item_potion_bottle"
       ],
       "hand_pose": "lantern_hold",
-      "grip_socket": "bucket_handle_R",
-      "rig_rest_offset": [0.06, 0.03, -0.04],
-      "local_position": [0.0212, -0.2192, -0.0179],
-      "local_rotation_deg": [6.0, -16.0, 4.0],
-      "local_scale": [0.94, 0.94, 0.94],
-      "primary_grip": [0.0, 0.235, 0.0],
+      "grip_socket": "lantern_handle_R",
+      "rig_rest_offset": [0.0, 0.0, 0.0],
+      "local_position": [0.0143, -0.2141, -0.0087],
+      "local_rotation_deg": [4.0, -32.0, 2.0],
+      "local_scale": [0.88, 0.88, 0.88],
+      "primary_grip": [0.0, 0.244, 0.0],
       "secondary_grip": [0.0, 0.12, 0.0],
-      "action_pivot": [0.0, 0.235, 0.0],
+      "action_pivot": [0.0, 0.244, 0.0],
       "tip_anchor": [0.0, 0.12, 0.0],
       "clearance_envelope": {
         "min_near_clearance_m": 0.18,
@@ -628,13 +727,13 @@
       "asset_overrides": {
         "c10_urb_brass_windproof_lamp": {
           "local_position": [0.0140, -0.2100, -0.0140],
-          "local_rotation_deg": [6.0, -16.0, 4.0],
+          "local_rotation_deg": [5.0, -18.0, 3.0],
           "local_scale": [0.16, 0.16, 0.16],
           "focal_socket_local": [0.0, 1.15, 0.0]
         },
         "pi_item_potion_bottle": {
           "local_position": [0.0120, -0.1480, -0.0140],
-          "local_rotation_deg": [6.0, -16.0, 4.0],
+          "local_rotation_deg": [5.0, -18.0, 3.0],
           "local_scale": [0.96, 0.96, 0.96],
           "focal_socket_local": [0.0, 0.11, 0.0]
         }
@@ -688,8 +787,8 @@
         "pi_item_rope_coil"
       ],
       "hand_pose": "item_hold",
-      "grip_socket": "weapon_grip_R",
-      "rig_rest_offset": [0.02, -0.01, -0.02],
+      "grip_socket": "item_cradle_R",
+      "rig_rest_offset": [0.0, 0.0, 0.0],
       "local_position": [-0.0179, -0.0183, -0.0246],
       "local_rotation_deg": [26.0, -16.0, 6.0],
       "local_scale": [0.44, 0.44, 0.44],
@@ -798,6 +897,67 @@
             "follow_through_pos": [-0.095, 0.014, -0.125],
             "follow_through_rot_deg": [-14.0, 20.0, 18.0],
             "hand_curl_delta": 0.55
+          }
+        }
+      }
+    }
+  },
+  "extended_slots": {
+    "bow": {
+      "slot_index": 9,
+      "name_zh": "翠枝长弓",
+      "primary_asset_id": "c2_wep_emeraldbough_heartwood_longbow",
+      "fallback_asset_ids": [
+        "c9_wpn_dawn_giltridge_longsword"
+      ],
+      "hand_pose": "bow_draw",
+      "grip_socket": "bow_riser_L",
+      "rig_rest_offset": [0.0, 0.0, 0.0],
+      "local_position": [-0.1104, -0.433, 0.0995],
+      "local_rotation_deg": [17.771, 111.029, -1.566],
+      "local_scale": [0.6, 0.6, 0.6],
+      "primary_grip": [0.068, 0.76, 0.0],
+      "secondary_grip": [-0.08, 0.76, 0.0],
+      "action_pivot": [0.068, 0.76, 0.0],
+      "tip_anchor": [-0.08, 1.52, 0.0],
+      "clearance_envelope": {
+        "min_near_clearance_m": 0.16,
+        "min_wrist_clearance_m": 0.04
+      },
+      "swing_timeline": {
+        "default_action": "draw",
+        "actions": {
+          "draw": {
+            "total_duration_sec": 0.42,
+            "windup_sec": 0.14,
+            "strike_sec": 0.10,
+            "follow_through_sec": 0.08,
+            "recovery_sec": 0.10,
+            "frame0_pos": [-0.018, 0.024, 0.018],
+            "frame0_rot_deg": [4.0, 6.0, -4.0],
+            "windup_pos": [-0.032, 0.038, 0.036],
+            "windup_rot_deg": [6.0, 10.0, -6.0],
+            "strike_pos": [0.012, 0.012, -0.044],
+            "strike_rot_deg": [-4.0, -4.0, 2.0],
+            "follow_through_pos": [0.008, 0.006, -0.022],
+            "follow_through_rot_deg": [-2.0, -2.0, 0.0],
+            "hand_curl_delta": 0.12
+          },
+          "release": {
+            "total_duration_sec": 0.28,
+            "windup_sec": 0.04,
+            "strike_sec": 0.08,
+            "follow_through_sec": 0.06,
+            "recovery_sec": 0.10,
+            "frame0_pos": [-0.022, 0.028, 0.024],
+            "frame0_rot_deg": [5.0, 8.0, -5.0],
+            "windup_pos": [-0.026, 0.032, 0.028],
+            "windup_rot_deg": [6.0, 10.0, -6.0],
+            "strike_pos": [0.018, 0.010, -0.052],
+            "strike_rot_deg": [-6.0, -6.0, 4.0],
+            "follow_through_pos": [0.010, 0.004, -0.026],
+            "follow_through_rot_deg": [-3.0, -3.0, 2.0],
+            "hand_curl_delta": -0.25
           }
         }
       }
