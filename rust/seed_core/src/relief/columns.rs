@@ -21,13 +21,13 @@ use super::parcels::{GradingMaskKind, PARCEL_RETAINING_COLLAR_M, sample_parcel_g
 use super::streets::BRIDGE_DECK_THICKNESS_Q;
 use super::types::{
     BasinTile, BoundaryMode, BuildingBindingSpec, CliffEdgeSpec, CliffProfileSpec, ColumnSpans,
-    ColumnTile, FoundationRuleSpec, HabitatZoneSpec, LegacyTerraceCut, LithologyId,
-    MIN_ARCH_CLEARANCE_Q, MIN_ARCH_ROOF_THICKNESS_Q, MacroField, MacroSample, PARCEL_QUANT_STEP_Q,
-    ParcelSolution, ParcelSpec, ProtectedGeometry, ProtectedVolume, Q, ReliefError,
-    ReliefMaterialId, ReliefSitePlan, RidgeSpline, RoadGraphEdgeSpec, RoadGraphNodeSpec,
-    RoadGraphPlan, STAIR_RISER_Q, SolidSpan, SolvedParcel, SpanFlags, StreetEdge, StreetGraph,
-    StreetKind, SurfaceQuery, TerrainRevision, V05_GENERATOR_VERSION, V05_SITE_PLAN_VERSION,
-    ViewCorridorSpec, WatershedOutlet, interval_difference, meters_to_q,
+    ColumnTile, FoundationRuleSpec, HabitatLayerDensities, HabitatZoneSpec, LegacyTerraceCut,
+    LithologyId, MIN_ARCH_CLEARANCE_Q, MIN_ARCH_ROOF_THICKNESS_Q, MacroField, MacroSample,
+    PARCEL_QUANT_STEP_Q, ParcelSolution, ParcelSpec, ProtectedGeometry, ProtectedVolume, Q,
+    ReliefError, ReliefMaterialId, ReliefSitePlan, RidgeSpline, RoadGraphEdgeSpec,
+    RoadGraphNodeSpec, RoadGraphPlan, STAIR_RISER_Q, SolidSpan, SolvedParcel, SpanFlags,
+    StreetEdge, StreetGraph, StreetKind, SurfaceQuery, TerrainRevision, V05_GENERATOR_VERSION,
+    V05_SITE_PLAN_VERSION, ViewCorridorSpec, WatershedOutlet, interval_difference, meters_to_q,
     polygon_is_self_intersecting, polygon_signed_area_xz, q_to_meters, quantize_step,
 };
 
@@ -1417,13 +1417,19 @@ fn protected_volume_overlaps_bounds(vol: &ProtectedVolume, bounds: [f64; 4], ext
 ///    (including every passageway such as `arch_south_bluff_sea_gate`), `roadGraph`, `parcels`,
 ///    `buildingBindings`, `viewCorridors`, and `habitatZones` with full validation.
 pub fn parse_relief_site_plan_v05(json: &str) -> Result<ReliefSitePlan, ReliefError> {
-    if let Ok(direct) = ReliefSitePlan::from_json_str(json) {
-        return Ok(direct);
-    }
-
     let root: Value = serde_json::from_str(json).map_err(|e| ReliefError::JsonError {
         reason: e.to_string(),
     })?;
+
+    // Only use the fast canonical ReliefSitePlan deserialization shortcut when the document does
+    // NOT carry sidecar-only nested structures (such as `cliffEdges[].passageways` or
+    // `habitatZones[].treeDensityPerHa` / object-form `speciesPool`) that must be unpacked by
+    // the full sidecar parser below without silent drops.
+    if !uses_v05_sidecar_extensions(&root) {
+        if let Ok(direct) = ReliefSitePlan::from_json_str(json) {
+            return Ok(direct);
+        }
+    }
 
     let schema_version = root
         .get("schemaVersion")
@@ -1929,7 +1935,9 @@ pub fn parse_relief_site_plan_v05(json: &str) -> Result<ReliefSitePlan, ReliefEr
         }
     }
 
-    // 10. habitatZones
+    // 10. habitatZones (losslessly preserving speciesPool, understoryPool, groundcoverPool,
+    //     boulderPool, dominantSpecies, dominantRatio/dominantShare01, flowerCapPct, seasonId,
+    //     layerDensities, exclusions, and canopy height ceilings — zero silent drops!)
     let mut habitat_zones = Vec::new();
     if let Some(arr) = root.get("habitatZones").and_then(Value::as_array) {
         for item in arr {
@@ -1953,6 +1961,112 @@ pub fn parse_relief_site_plan_v05(json: &str) -> Result<ReliefSitePlan, ReliefEr
                 .get("excludeTrees")
                 .and_then(Value::as_bool)
                 .unwrap_or(false);
+
+            let mut species_pool: Vec<String> = Vec::new();
+            let mut understory_pool: Vec<String> = Vec::new();
+            let mut groundcover_pool: Vec<String> = Vec::new();
+            let mut boulder_pool: Vec<String> = Vec::new();
+            let mut dominant_species: Option<String> = None;
+
+            if let Some(sp) = item.get("speciesPool") {
+                if let Some(obj) = sp.as_object() {
+                    extend_unique_strings(
+                        &mut species_pool,
+                        parse_string_array_opt(
+                            obj.get("canopyTrees")
+                                .or_else(|| obj.get("canopy"))
+                                .or_else(|| obj.get("trees")),
+                        ),
+                    );
+                    extend_unique_strings(
+                        &mut understory_pool,
+                        parse_string_array_opt(
+                            obj.get("shrubs")
+                                .or_else(|| obj.get("understory"))
+                                .or_else(|| obj.get("understoryPool")),
+                        ),
+                    );
+                    extend_unique_strings(
+                        &mut groundcover_pool,
+                        parse_string_array_opt(
+                            obj.get("groundcover")
+                                .or_else(|| obj.get("grass"))
+                                .or_else(|| obj.get("ferns")),
+                        ),
+                    );
+                    extend_unique_strings(
+                        &mut boulder_pool,
+                        parse_string_array_opt(
+                            obj.get("boulders")
+                                .or_else(|| obj.get("rocks"))
+                                .or_else(|| obj.get("boulderPool")),
+                        ),
+                    );
+                    if let Some(dom) = obj.get("dominantSpecies").and_then(Value::as_str) {
+                        dominant_species = Some(dom.to_string());
+                    }
+                } else {
+                    extend_unique_strings(&mut species_pool, parse_string_array_opt(Some(sp)));
+                }
+            }
+
+            extend_unique_strings(
+                &mut understory_pool,
+                parse_string_array_opt(
+                    item.get("understoryPool").or_else(|| item.get("shrubPool")),
+                ),
+            );
+            extend_unique_strings(
+                &mut groundcover_pool,
+                parse_string_array_opt(
+                    item.get("groundcoverPool").or_else(|| item.get("grassPool")),
+                ),
+            );
+            extend_unique_strings(
+                &mut boulder_pool,
+                parse_string_array_opt(item.get("boulderPool").or_else(|| item.get("rockPool"))),
+            );
+
+            if let Some(dom) = item.get("dominantSpecies").and_then(Value::as_str) {
+                dominant_species = Some(dom.to_string());
+            }
+
+            let dominant_share_01 = item
+                .get("dominantShare01")
+                .or_else(|| item.get("dominantRatio"))
+                .and_then(Value::as_f64)
+                .map(|v| v as f32)
+                .unwrap_or(0.75);
+
+            let flower_cap_pct = item
+                .get("flowerCapPct")
+                .and_then(Value::as_f64)
+                .map(|v| v as f32)
+                .unwrap_or(3.0);
+
+            let season_id = item
+                .get("seasonId")
+                .or_else(|| item.get("season"))
+                .and_then(Value::as_str)
+                .map(ToOwned::to_owned);
+
+            let ld_obj = item.get("layerDensities");
+            let layer_densities = HabitatLayerDensities {
+                tree_density_per_ha: read_opt_f32(item, ld_obj, "treeDensityPerHa"),
+                sapling_density_per_ha: read_opt_f32(item, ld_obj, "saplingDensityPerHa"),
+                shrub_density_per_m2: read_opt_f32(item, ld_obj, "shrubDensityPerM2"),
+                grass_density_per_m2: read_opt_f32(item, ld_obj, "grassDensityPerM2"),
+                boulder_density_per_ha: read_opt_f32(item, ld_obj, "boulderDensityPerHa"),
+                wildflower_density_per_m2: read_opt_f32(item, ld_obj, "wildflowerDensityPerM2"),
+            };
+
+            let exclude_protected_volume_ids =
+                parse_string_array_opt(item.get("excludeProtectedVolumeIds"));
+            let exclude_corridor_ids = parse_string_array_opt(item.get("excludeCorridorIds"));
+            let max_canopy_elevation_y_m = item
+                .get("maxCanopyElevationYM")
+                .and_then(Value::as_f64);
+
             habitat_zones.push(HabitatZoneSpec {
                 id,
                 polygon_xz,
@@ -1960,6 +2074,18 @@ pub fn parse_relief_site_plan_v05(json: &str) -> Result<ReliefSitePlan, ReliefEr
                 canopy_target_01,
                 density_scale,
                 exclude_trees,
+                species_pool,
+                understory_pool,
+                groundcover_pool,
+                boulder_pool,
+                dominant_species,
+                dominant_share_01,
+                flower_cap_pct,
+                season_id,
+                layer_densities,
+                exclude_protected_volume_ids,
+                exclude_corridor_ids,
+                max_canopy_elevation_y_m,
             });
         }
     }
@@ -2319,4 +2445,63 @@ fn parse_vec3_array(val: Option<&Value>) -> Result<Vec<[f64; 3]>, ReliefError> {
         out.push(pt);
     }
     Ok(out)
+}
+
+fn uses_v05_sidecar_extensions(root: &Value) -> bool {
+    if let Some(cliffs) = root.get("cliffEdges").and_then(Value::as_array) {
+        for c in cliffs {
+            if c.get("passageways").is_some()
+                || c.get("topProfile")
+                    .and_then(|p| p.get("elevationsM"))
+                    .is_some()
+            {
+                return true;
+            }
+        }
+    }
+    if let Some(zones) = root.get("habitatZones").and_then(Value::as_array) {
+        for z in zones {
+            if z.get("speciesPool").map(Value::is_object).unwrap_or(false)
+                || z.get("treeDensityPerHa").is_some()
+                || z.get("saplingDensityPerHa").is_some()
+                || z.get("shrubDensityPerM2").is_some()
+                || z.get("grassDensityPerM2").is_some()
+                || z.get("boulderDensityPerHa").is_some()
+                || z.get("wildflowerDensityPerM2").is_some()
+                || z.get("shrubPool").is_some()
+                || z.get("grassPool").is_some()
+                || z.get("rockPool").is_some()
+                || z.get("season").is_some()
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn parse_string_array_opt(val: Option<&Value>) -> Vec<String> {
+    let Some(arr) = val.and_then(Value::as_array) else {
+        return Vec::new();
+    };
+    arr.iter()
+        .filter_map(Value::as_str)
+        .map(ToOwned::to_owned)
+        .collect()
+}
+
+fn extend_unique_strings(dst: &mut Vec<String>, src: Vec<String>) {
+    for s in src {
+        if !dst.iter().any(|existing| existing == &s) {
+            dst.push(s);
+        }
+    }
+}
+
+fn read_opt_f32(item: &Value, nested: Option<&Value>, key: &str) -> Option<f32> {
+    nested
+        .and_then(|obj| obj.get(key))
+        .or_else(|| item.get(key))
+        .and_then(Value::as_f64)
+        .map(|v| v as f32)
 }

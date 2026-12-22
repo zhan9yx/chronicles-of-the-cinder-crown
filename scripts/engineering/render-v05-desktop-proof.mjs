@@ -1,18 +1,29 @@
 #!/usr/bin/env node
 /**
- * Live v0.5.0 3D Hillside-City + Adaptive Alpine Horizon + Dense Pine Forest
- * Headless Chromium WebGL2 PBR + Restored 1:1 Historical Freeport at Sundown UI Proof Renderer.
+ * Live v0.6.0 / v0.5.0 3D Hillside-City + Adaptive Alpine Horizon + Dense Pine Forest
+ * Headless Chromium WebGL2 PBR Reconstruction & 6-Pass Diagnostic Proof Renderer (WP-060-B).
  *
  * Strictly zero-window / zero-Dock-bounce macOS privacy compliant (`headless: true`,
  * `chrome-headless-shell`, ANGLE SwiftShader WebGL2).
  *
- * Consumes ONLY real live `v0.5.0` scene exports produced by:
- *   godot --headless --path godot --script res://tests/headless_export_v05_snapshot.gd
+ * Honest Provenance:
+ *   This tool renders a `WebGL2 Reconstruction (Chromium)` from live Godot `--headless`
+ *   scene geometry exports (never claiming to be native Godot Forward+ Metal). Every
+ *   exported PNG embeds honest provenance metadata (`ProofBackend` + live `GL_RENDERER`),
+ *   and every run writes `proof_metrics.json`.
+ *
+ * Consumes:
+ *   - Per-camera snapshots: `scratch/v06_scene_snapshots/<camera_id>/` (WP-060-A contract)
+ *   - Legacy fallback:      `scratch/v05_scene_snapshot/`
  *
  * Usage:
  *   node scripts/engineering/render-v05-desktop-proof.mjs \
- *     [--snapshot-dir scratch/v05_scene_snapshot] \
- *     [--out-dir /Users/yixuan.zhang/.gemini/antigravity/brain/d9b72b3c-9d6d-4266-981f-92a902c7d546]
+ *     [--snapshot-dir scratch/v06_scene_snapshots] \
+ *     [--out-dir /path/to/out] \
+ *     [--no-hud] \
+ *     [--diagnostics] \
+ *     [--shots 02_hydromill_hillside_h1,04_guild_corner_citadel_h3] \
+ *     [--use-snapshot-sun]
  */
 
 import fs from 'node:fs';
@@ -26,14 +37,21 @@ import {
   resolveThreeRoot,
   resolveAssetPath,
   resolvePlaywrightRuntime,
-  resolveViewmodelGlbs,
 } from './render-desktop-fp-proof.mjs';
+import {
+  PROOF_BACKEND_LABEL,
+  DIAGNOSTIC_MODES,
+  GOLDEN_HOUR_LIGHTING_PRESET,
+  resolveLightingFrame,
+  vectorAngleDeg,
+} from './v06-proof-lighting.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 
-const DEFAULT_SNAPSHOT_DIR = path.join(REPO_ROOT, 'scratch', 'v05_scene_snapshot');
+const DEFAULT_V06_SNAPSHOT_DIR = path.join(REPO_ROOT, 'scratch', 'v06_scene_snapshots');
+const DEFAULT_V05_SNAPSHOT_DIR = path.join(REPO_ROOT, 'scratch', 'v05_scene_snapshot');
 const DEFAULT_OUT_DIR = '/Users/yixuan.zhang/.gemini/antigravity/brain/d9b72b3c-9d6d-4266-981f-92a902c7d546';
 
 const MIME_TYPES = {
@@ -49,21 +67,33 @@ const MIME_TYPES = {
   '.bin': 'application/octet-stream',
 };
 
-function parseCliArgs(argv) {
+// ============================================================================
+// 1. CLI Parsing, Per-Camera v0.6 Snapshot Discovery & Strict GLB Validation
+// ============================================================================
+
+export function parseCliArgs(argv) {
   const args = {
-    snapshotDir: DEFAULT_SNAPSHOT_DIR,
+    snapshotDir: null,
     outDir: DEFAULT_OUT_DIR,
+    metricsOut: null,
     width: 1920,
     height: 1080,
     onlyShots: null,
+    noHud: false,
+    diagnostics: false,
+    honorSnapshotSun: false,
   };
   for (let i = 2; i < argv.length; i += 1) {
     const k = argv[i];
     if (k === '--snapshot-dir' && argv[i + 1]) args.snapshotDir = path.resolve(argv[++i]);
     else if (k === '--out-dir' && argv[i + 1]) args.outDir = path.resolve(argv[++i]);
+    else if (k === '--metrics-out' && argv[i + 1]) args.metricsOut = path.resolve(argv[++i]);
     else if (k === '--width' && argv[i + 1]) args.width = Number(argv[++i]) || 1920;
     else if (k === '--height' && argv[i + 1]) args.height = Number(argv[++i]) || 1080;
-    else if (k === '--shots' && argv[i + 1]) args.onlyShots = new Set(argv[++i].split(',').map((s) => s.trim()));
+    else if (k === '--shots' && argv[i + 1]) args.onlyShots = new Set(argv[++i].split(',').map((s) => s.trim()).filter(Boolean));
+    else if (k === '--no-hud') args.noHud = true;
+    else if (k === '--diagnostics') args.diagnostics = true;
+    else if (k === '--use-snapshot-sun') args.honorSnapshotSun = true;
   }
   return args;
 }
@@ -74,20 +104,291 @@ function makeHeadingDeg(camPos, camTarget) {
   return Math.round(((Math.atan2(dx, -dz) * 180) / Math.PI + 360) % 360);
 }
 
+function findDumpPairInDir(dirPath) {
+  if (!dirPath || !fs.existsSync(dirPath) || !fs.statSync(dirPath).isDirectory()) return null;
+  const candidates = [
+    ['v06_world_dump.json', 'v06_world_dump.bin'],
+    ['v05_world_dump.json', 'v05_world_dump.bin'],
+    ['world_dump.json', 'world_dump.bin'],
+  ];
+  for (const [jsonName, binName] of candidates) {
+    const jp = path.join(dirPath, jsonName);
+    const bp = path.join(dirPath, binName);
+    if (fs.existsSync(jp) && fs.existsSync(bp)) {
+      return { dir: dirPath, jsonPath: jp, binPath: bp };
+    }
+  }
+  return null;
+}
+
+const CAMERA_ALIAS_GROUPS = [
+  ['02_hydromill_hillside_h1', 'h1', 'hydromill', 'hydromill_h1'],
+  ['03_south_bluff_arch_h2', 'h2', 'south_bluff', 'south_bluff_h2'],
+  ['04_guild_corner_citadel_h3', 'h3', 'guild_corner', 'guild_corner_h3'],
+  ['05_market_climbing_stairs', 'market', 'h5', 'market_stairs', 'market_climbing_stairs'],
+  ['06_ots_dialogue_journal', 'ots', 'dialogue', 'h3'],
+];
+
+function canonicalizeCameraKey(rawKey) {
+  const low = String(rawKey || '').trim().toLowerCase();
+  for (const group of CAMERA_ALIAS_GROUPS) {
+    if (group.includes(low)) return group[0];
+  }
+  return low;
+}
+
+/**
+ * Resolves either:
+ *   1. Per-camera WP-060-A snapshot root (`scratch/v06_scene_snapshots/<cam>/`), OR
+ *   2. Legacy single snapshot pack (`scratch/v05_scene_snapshot/`).
+ */
+export function resolveSnapshotPlan(requestedDir, fallbackDir = DEFAULT_V05_SNAPSHOT_DIR) {
+  const tryPerCameraRoot = (rootDir) => {
+    if (!rootDir || !fs.existsSync(rootDir) || !fs.statSync(rootDir).isDirectory()) return null;
+    const direct = findDumpPairInDir(rootDir);
+    if (direct) {
+      return {
+        mode: 'single_snapshot',
+        rootDir,
+        defaultEntry: { key: 'default', cameraId: 'default', ...direct },
+        byCameraKey: new Map([['default', { key: 'default', cameraId: 'default', ...direct }]]),
+      };
+    }
+
+    const byCameraKey = new Map();
+    const rawEntries = [];
+
+    // Optional manifest index (WP-060-A may emit manifest.json / v06_snapshots_manifest.json)
+    for (const mfName of ['v06_snapshots_manifest.json', 'manifest.json', 'index.json']) {
+      const mfPath = path.join(rootDir, mfName);
+      if (!fs.existsSync(mfPath)) continue;
+      try {
+        const mf = JSON.parse(fs.readFileSync(mfPath, 'utf8'));
+        const list = Array.isArray(mf?.cameras) ? mf.cameras : (Array.isArray(mf?.snapshots) ? mf.snapshots : []);
+        for (const item of list) {
+          const cid = String(item.camera_id || item.id || item.dir || '').trim();
+          if (!cid) continue;
+          const subDir = path.resolve(rootDir, item.dir || item.subdir || cid);
+          const pair = findDumpPairInDir(subDir);
+          if (pair) {
+            const entry = { key: cid, cameraId: cid, ...pair };
+            rawEntries.push(entry);
+            byCameraKey.set(cid.toLowerCase(), entry);
+            byCameraKey.set(canonicalizeCameraKey(cid), entry);
+          }
+        }
+      } catch (_err) {
+        // Continue to directory scan
+      }
+    }
+
+    for (const ent of fs.readdirSync(rootDir, { withFileTypes: true })) {
+      if (!ent.isDirectory()) continue;
+      const subDir = path.join(rootDir, ent.name);
+      const pair = findDumpPairInDir(subDir);
+      if (!pair) continue;
+      const key = ent.name;
+      if (!byCameraKey.has(key.toLowerCase())) {
+        const entry = { key, cameraId: key, ...pair };
+        rawEntries.push(entry);
+        byCameraKey.set(key.toLowerCase(), entry);
+        byCameraKey.set(canonicalizeCameraKey(key), entry);
+      }
+    }
+
+    if (rawEntries.length === 0) return null;
+    return {
+      mode: 'per_camera_v06',
+      rootDir,
+      defaultEntry: rawEntries[0],
+      entries: rawEntries,
+      byCameraKey,
+    };
+  };
+
+  if (requestedDir) {
+    const plan = tryPerCameraRoot(requestedDir);
+    if (!plan) {
+      throw new Error(`No valid v0.6 per-camera or v0.5 single snapshot found at ${requestedDir}`);
+    }
+    return plan;
+  }
+
+  const v06Plan = tryPerCameraRoot(DEFAULT_V06_SNAPSHOT_DIR);
+  if (v06Plan) return v06Plan;
+
+  const v05Plan = tryPerCameraRoot(fallbackDir);
+  if (v05Plan) return v05Plan;
+
+  throw new Error(
+    `Missing snapshot pack: checked ${DEFAULT_V06_SNAPSHOT_DIR} and fallback ${fallbackDir}. Run headless_export_v05_snapshot.gd first.`
+  );
+}
+
+/**
+ * Resolves EVERY GLB asset referenced by a snapshot dump.
+ * STRICT ZERO-SILENT-SKIP CONTRACT: throws loudly if ANY referenced GLB is missing!
+ */
+export function collectSnapshotGlbBindings(dump, roots, sharedGlbIndex, sharedGlbRegistry) {
+  const missingGlbs = [];
+
+  const registerGlbStrict = (absPath, assetId, sourceKind) => {
+    if (!absPath) {
+      missingGlbs.push({ asset_id: assetId || 'unknown', sourceKind, reason: 'empty_glb_path', glb_abs_path: '' });
+      return null;
+    }
+    let resolved = absPath;
+    if (!fs.existsSync(resolved)) {
+      resolved = resolveAssetPath(path.basename(absPath), roots);
+    }
+    if (!resolved || !fs.existsSync(resolved)) {
+      missingGlbs.push({ asset_id: assetId || path.basename(absPath), sourceKind, reason: 'file_not_found', glb_abs_path: absPath });
+      return null;
+    }
+    if (!sharedGlbIndex.has(resolved)) {
+      sharedGlbIndex.set(resolved, sharedGlbRegistry.length);
+      sharedGlbRegistry.push(resolved);
+    }
+    return `/glb?id=${sharedGlbIndex.get(resolved)}`;
+  };
+
+  const glbInstances = [];
+  for (const a of (dump.hydrated_assets || [])) {
+    const url = registerGlbStrict(a.glb_abs_path, a.asset_id, 'hydrated_asset');
+    if (url) {
+      glbInstances.push({
+        asset_id: a.asset_id,
+        category: a.category || 'prop',
+        node_path: a.node_path || '',
+        url,
+        lod: a.lod ?? 0,
+        mat4: a.mat4,
+      });
+    }
+  }
+
+  const instancedGlbBatches = [];
+  for (const b of (dump.instanced_glb_batches || [])) {
+    const url = registerGlbStrict(b.glb_abs_path, b.asset_id, 'instanced_glb_batch');
+    if (url) {
+      instancedGlbBatches.push({
+        asset_id: b.asset_id,
+        url,
+        layer: b.layer,
+        lod: b.lod ?? 2,
+        category: b.category || 'foliage',
+        count: b.count,
+        xforms: b.xforms,
+      });
+    }
+  }
+
+  if (missingGlbs.length > 0) {
+    const preview = missingGlbs.slice(0, 8).map((m) => `${m.sourceKind}:${m.asset_id} (${m.reason}: ${m.glb_abs_path})`).join('; ');
+    const err = new Error(`[WP-060-B] Strict GLB contract violation: ${missingGlbs.length} referenced GLB asset(s) missing (silent skip forbidden): ${preview}`);
+    err.missingGlbs = missingGlbs;
+    throw err;
+  }
+
+  return {
+    glbInstances,
+    instancedGlbBatches,
+    missingGlbs: [],
+    skippedGlbs: 0,
+  };
+}
+
 // ============================================================================
-// Self-Contained v0.5.0 WebGL2 PBR + Historical Freeport UI HTML Application
+// 2. Pure-Node PNG Provenance tEXt Chunk Injector (Honest Backend Labeling)
 // ============================================================================
-function buildV05Webgl2Html() {
+
+const CRC32_TABLE = (() => {
+  const tbl = new Uint32Array(256);
+  for (let n = 0; n < 256; n += 1) {
+    let c = n;
+    for (let k = 0; k < 8; k += 1) {
+      c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    }
+    tbl[n] = c >>> 0;
+  }
+  return tbl;
+})();
+
+function crc32Bytes(buf) {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i += 1) {
+    c = CRC32_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function makePngTextChunk(keyword, text) {
+  const kwBuf = Buffer.from(String(keyword), 'latin1');
+  const txtBuf = Buffer.from(String(text), 'latin1');
+  const data = Buffer.concat([kwBuf, Buffer.from([0]), txtBuf]);
+  const type = Buffer.from('tEXt', 'ascii');
+  const lenBuf = Buffer.alloc(4);
+  lenBuf.writeUInt32BE(data.length, 0);
+  const crcBuf = Buffer.alloc(4);
+  crcBuf.writeUInt32BE(crc32Bytes(Buffer.concat([type, data])), 0);
+  return Buffer.concat([lenBuf, type, data, crcBuf]);
+}
+
+export function injectPngProvenanceText(pngBuffer, kvPairs) {
+  if (!Buffer.isBuffer(pngBuffer) || pngBuffer.length < 33) return pngBuffer;
+  const sig = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  if (!pngBuffer.subarray(0, 8).equals(sig)) return pngBuffer;
+
+  // Insert tEXt chunks right before IEND (last 12 bytes for standard PNG, or locate IEND cleanly)
+  let offset = 8;
+  let iendOffset = -1;
+  while (offset + 12 <= pngBuffer.length) {
+    const chunkLen = pngBuffer.readUInt32BE(offset);
+    const chunkType = pngBuffer.subarray(offset + 4, offset + 8).toString('ascii');
+    if (chunkType === 'IEND') {
+      iendOffset = offset;
+      break;
+    }
+    offset += 12 + chunkLen;
+  }
+  if (iendOffset < 0) return pngBuffer;
+
+  const textChunks = Object.entries(kvPairs || {}).map(([k, v]) => makePngTextChunk(k, v));
+  return Buffer.concat([
+    pngBuffer.subarray(0, iendOffset),
+    ...textChunks,
+    pngBuffer.subarray(iendOffset),
+  ]);
+}
+
+function stampPngFileProvenance(filePath, provenance) {
+  if (!fs.existsSync(filePath)) return;
+  const raw = fs.readFileSync(filePath);
+  const stamped = injectPngProvenanceText(raw, {
+    ProofBackend: provenance.backend || PROOF_BACKEND_LABEL,
+    GLRenderer: provenance.gl_renderer || 'unknown',
+    NativeGodotForwardPlus: 'false',
+    ProofChannel: provenance.channel || 'beauty',
+    LightingPreset: provenance.lighting_preset || GOLDEN_HOUR_LIGHTING_PRESET.id,
+  });
+  fs.writeFileSync(filePath, stamped);
+}
+
+// ============================================================================
+// 3. Self-Contained v0.6 WebGL2 PBR + CSM + SSAO + Linear Haze + 6-Pass HTML App
+// ============================================================================
+
+export function buildV05Webgl2Html() {
   return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>The Seed v0.5.0 - Live 3D Hillside-City WebGL2 PBR Proof</title>
+  <meta name="proof-backend" content="${PROOF_BACKEND_LABEL}" />
+  <title>The Seed v0.6.0 - WebGL2 Reconstruction (Chromium) Proof Renderer</title>
   <link rel="stylesheet" href="/tokens.css" />
   <link rel="stylesheet" href="/freeport-hud-overlay.css" />
   <style>
-    /* Crisp 1920x1080 framing refinements preserving 1:1 Historical Freeport tokens & ZERO blur */
     .fp-folio-backdrop.is-with-ots {
       align-items: flex-start;
       padding: 44px 48px 208px;
@@ -100,6 +401,9 @@ function buildV05Webgl2Html() {
     .fp-title-column {
       width: 484px;
       padding: 132px 0 54px 104px;
+    }
+    #freeport-hud.is-hidden {
+      display: none !important;
     }
   </style>
   <script type="importmap">
@@ -120,9 +424,31 @@ function buildV05Webgl2Html() {
   <script type="module">
     import * as THREE from 'three';
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import {
+      PROOF_BACKEND_LABEL,
+      DIAGNOSTIC_MODES,
+      DIAGNOSTIC_MODE_INDEX,
+      SEMANTIC_CLASSES,
+      SEMANTIC_CLASS_BY_KEY,
+      GOLDEN_HOUR_LIGHTING_PRESET,
+      V06_AERIAL_GLSL_HELPERS,
+      resolveLightingFrame,
+      vectorAngleDeg,
+      classifyMeshSemanticId,
+      createV06SharedUniforms,
+      syncSharedUniformsFromFrame,
+      patchMaterialWithV06Pipeline,
+      buildGoldenHourEnvMap,
+      createV06SkyDome,
+      createV06CascadedShadowRig,
+      createV06WaterMaterial,
+      createV06WaterfallMaterial,
+      createV06PostPipeline,
+      queryHonestGlProvenance,
+    } from '/v06-proof-lighting.mjs';
 
     // ========================================================================
-    // 1. WebGL2 Renderer, PMREM & Shared Astra §6.2 Aerial Perspective Uniforms
+    // 1. WebGL2 Renderer, Honest Provenance & Shared v0.6 Lighting Uniforms
     // ========================================================================
     const canvas = document.getElementById('proof-canvas');
     const renderer = new THREE.WebGLRenderer({
@@ -133,229 +459,56 @@ function buildV05Webgl2Html() {
       preserveDrawingBuffer: true,
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.04;
+    // Scene passes render linear HDR to offscreen RGBA16F target; final post pass applies AgX/ACES + sRGB!
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.toneMappingExposure = 1.0;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.setClearColor(0x9fc2de, 1);
+    renderer.shadowMap.autoUpdate = false;
+    renderer.setClearColor(0x000000, 1);
     renderer.autoClear = false;
 
-    const uAerial = {
-      uAerialEnabled: { value: 1.0 },
-      uAerialBeta0: { value: 0.00034 },
-      uAerialScaleHeight: { value: 320.0 },
-      uAerialNearStart: { value: 185.0 },
-      uAerialSunDir: { value: new THREE.Vector3(0.42, 0.48, -0.77).normalize() },
-      uAerialAirColor: { value: new THREE.Color().setRGB(0.56, 0.72, 0.89, THREE.SRGBColorSpace) },
-      uAerialSunInscatter: { value: new THREE.Color().setRGB(0.99, 0.84, 0.62, THREE.SRGBColorSpace) },
-      uDaylight: { value: 1.0 },
-      uTime: { value: 2.6 },
-    };
+    const glProvenance = queryHonestGlProvenance(renderer);
+    let currentFrame = resolveLightingFrame({});
+    const sharedUniforms = createV06SharedUniforms(THREE, currentFrame);
+    const postPipeline = createV06PostPipeline(THREE, renderer, 1920, 1080, sharedUniforms);
 
-    const AERIAL_GLSL_HELPERS = \`
-      uniform float uAerialEnabled;
-      uniform float uAerialBeta0;
-      uniform float uAerialScaleHeight;
-      uniform float uAerialNearStart;
-      uniform vec3 uAerialSunDir;
-      uniform vec3 uAerialAirColor;
-      uniform vec3 uAerialSunInscatter;
-      uniform float uDaylight;
-
-      float seedAerialAvgExp(float u) {
-        if (abs(u) > 0.001) return (1.0 - exp(-u)) / u;
-        float u2 = u * u;
-        return 1.0 - 0.5 * u + u2 * 0.16666667 - (u2 * u) * 0.04166667;
+    // Cache aligned PMREM envMaps keyed by quantized sunDir so envMap sun === active sunDir (<= 0.01 deg)
+    const envMapCache = new Map();
+    function getAlignedEnvMap(frame) {
+      const sd = frame.sun.dir;
+      const key = sd.map((v) => v.toFixed(4)).join(',');
+      if (!envMapCache.has(key)) {
+        envMapCache.set(key, buildGoldenHourEnvMap(THREE, renderer, frame));
       }
-
-      vec3 srgbToLin(vec3 c) {
-        return pow(max(c, vec3(0.0)), vec3(2.2));
-      }
-
-      vec3 seedApplyUnifiedAerial(vec3 surfCol, vec3 wPos, vec3 wNorm, float snowMask) {
-        if (uAerialEnabled < 0.5) return surfCol;
-        vec3 delta = wPos - cameraPosition;
-        float dist = length(delta);
-        float d0 = max(uAerialNearStart, 0.0);
-        float dEff = max(dist - d0, 0.0);
-        if (dEff <= 0.01 || uAerialBeta0 <= 1e-7) return surfCol;
-
-        float hScale = max(uAerialScaleHeight, 10.0);
-        float startT = clamp(d0 / max(dist, 0.001), 0.0, 1.0);
-        float h0 = max(mix(cameraPosition.y, wPos.y, startT), -24.0);
-        float h1 = max(wPos.y, -24.0);
-        float dh = h1 - h0;
-
-        float tauMain = max(uAerialBeta0 * dEff * exp(-h0 / hScale) * seedAerialAvgExp(dh / hScale), 0.0);
-
-        // Low-altitude valley & bay mist sub-layer: high alpine peaks (>260m) break crisply above mist!
-        float hVal = max(hScale * 0.28, 18.0);
-        float valRamp = smoothstep(d0 + 220.0, d0 + 960.0, dist);
-        float peakBreak = 1.0 - smoothstep(140.0, 320.0, h1);
-        float tauVal = max(
-          uAerialBeta0 * 0.44 * valRamp * peakBreak * dEff * exp(-max(h0, 0.0) / hVal) * seedAerialAvgExp(dh / hVal),
-          0.0
-        );
-        float valleyMist = clamp(1.0 - exp(-tauVal * 1.45), 0.0, 1.0);
-        float T = clamp(exp(-(tauMain + tauVal)), 0.0, 1.0);
-
-        vec3 viewDir = delta / max(dist, 0.0001);
-        vec3 sunN = normalize(uAerialSunDir);
-        float cosTheta = dot(viewDir, sunN);
-        float fwdCos = max(cosTheta, 0.0);
-        float backCos = max(-cosTheta, 0.0);
-
-        float mieLobe = pow(fwdCos, 5.0) * 0.36 + pow(fwdCos, 1.8) * 0.11;
-        float mie = clamp(mieLobe * uDaylight, 0.0, 0.68);
-        float highAltT = smoothstep(180.0, 680.0, wPos.y);
-        vec3 rayleighCool = uAerialAirColor * vec3(0.88, 0.96, 1.12);
-        vec3 baseAir = mix(uAerialAirColor, rayleighCool, clamp(backCos * 0.34 + highAltT * 0.24, 0.0, 0.55));
-        vec3 valleyAir = mix(baseAir, baseAir * 1.08 + vec3(0.02, 0.025, 0.03), valleyMist * 0.55);
-        vec3 airCol = mix(valleyAir, uAerialSunInscatter, mie);
-
-        // Warm sunlit / cool shadow alpine snow rim contrast on distant peaks
-        vec3 litSurf = surfCol;
-        if (snowMask > 0.01 && wPos.y > 140.0) {
-          vec3 n = (length(wNorm) > 1e-4) ? normalize(wNorm) : vec3(0.0, 1.0, 0.0);
-          float ndl = dot(n, sunN);
-          float litT = smoothstep(-0.22, 0.68, ndl);
-          float altAlp = smoothstep(145.0, 420.0, wPos.y);
-          vec3 warmSnow = mix(vec3(1.04, 1.01, 0.95), uAerialSunInscatter * 1.15, 0.28);
-          vec3 coolShad = vec3(0.62, 0.76, 0.98);
-          vec3 sideTint = mix(coolShad, warmSnow, litT);
-          float fres = pow(1.0 - max(dot(n, -viewDir), 0.0), 3.0);
-          float rimMask = fres * (0.35 + 0.65 * clamp(cosTheta * 0.5 + 0.5, 0.0, 1.0)) * snowMask * altAlp;
-          litSurf = mix(litSurf, litSurf * sideTint, clamp((0.28 + 0.52 * snowMask) * altAlp, 0.0, 0.85));
-          litSurf += mix(vec3(0.75, 0.86, 1.0), uAerialSunInscatter, 0.55) * 0.24 * rimMask;
-        }
-        return mix(airCol, litSurf, T);
-      }
-    \`;
-
-    function buildEnvMap(ren) {
-      const pmrem = new THREE.PMREMGenerator(ren);
-      pmrem.compileEquirectangularShader();
-      const envScene = new THREE.Scene();
-      const skyGeo = new THREE.SphereGeometry(20, 32, 16);
-      const skyMat = new THREE.ShaderMaterial({
-        side: THREE.BackSide,
-        vertexShader: \`varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }\`,
-        fragmentShader: \`
-          varying vec3 vD;
-          void main(){
-            vec3 d = normalize(vD);
-            vec3 sunD = normalize(vec3(0.42, 0.48, -0.77));
-            float up = clamp(d.y, 0.0, 1.0);
-            vec3 hor = vec3(0.72, 0.81, 0.90);
-            vec3 mid = vec3(0.32, 0.56, 0.82);
-            vec3 zen = vec3(0.11, 0.28, 0.56);
-            vec3 sky = mix(hor, mid, smoothstep(0.0, 0.28, up));
-            sky = mix(sky, zen, smoothstep(0.24, 0.90, up));
-            vec3 gnd = mix(vec3(0.36, 0.34, 0.28), vec3(0.12, 0.15, 0.16), clamp(-d.y * 2.5, 0.0, 1.0));
-            vec3 col = d.y >= 0.0 ? sky : gnd;
-            float sd = max(dot(d, sunD), 0.0);
-            col += vec3(1.0, 0.88, 0.68) * (pow(sd, 10.0) * 0.42 + pow(sd, 96.0) * 1.1);
-            gl_FragColor = vec4(col, 1.0);
-          }
-        \`,
-      });
-      envScene.add(new THREE.Mesh(skyGeo, skyMat));
-      const rt = pmrem.fromScene(envScene, 0.04);
-      skyGeo.dispose(); skyMat.dispose(); pmrem.dispose();
-      return rt.texture;
+      return envMapCache.get(key);
     }
 
-    const envMap = buildEnvMap(renderer);
-
-    function createAlpineSkyDome() {
-      const geo = new THREE.SphereGeometry(420, 48, 28);
-      const mat = new THREE.ShaderMaterial({
-        side: THREE.BackSide,
-        depthWrite: false,
-        depthTest: false,
-        fog: false,
-        uniforms: {
-          uSunDir: uAerial.uAerialSunDir,
-          uAirColor: uAerial.uAerialAirColor,
-          uSunInscatter: uAerial.uAerialSunInscatter,
-        },
-        vertexShader: \`varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }\`,
-        fragmentShader: \`
-          uniform vec3 uSunDir;
-          uniform vec3 uAirColor;
-          uniform vec3 uSunInscatter;
-          varying vec3 vDir;
-
-          float h21(vec2 p){ vec3 q = fract(vec3(p.xyx)*vec3(0.1031,0.1030,0.0973)); q += dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
-          float vn(vec2 p){ vec2 i=floor(p), f=fract(p), u=f*f*(3.0-2.0*f); return mix(mix(h21(i),h21(i+vec2(1,0)),u.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),u.x), u.y); }
-          float fbmC(vec2 p){ float v=0.0, a=0.52; mat2 r=mat2(0.8,-0.6,0.6,0.8); for(int i=0;i<4;i++){ v+=a*vn(p); p=r*p*2.07+vec2(7.3,11.1); a*=0.48; } return v; }
-
-          void main() {
-            vec3 d = normalize(vDir);
-            vec3 s = normalize(uSunDir);
-            float sunDot = max(dot(d, s), 0.0);
-
-            // Convert linear uniforms cleanly for sky dome rendering (WebGLRenderer outputColorSpace is sRGB on built-ins, raw on ShaderMaterial? No: ShaderMaterial writes linear -> ACES? Let's tonemap!)
-            vec3 horBase = mix(uAirColor, uSunInscatter, clamp(pow(sunDot, 2.2) * 0.58 + 0.14, 0.0, 0.78));
-            if (d.y < 0.0) {
-              vec3 seaDeep = vec3(0.035, 0.11, 0.19);
-              vec3 col = mix(horBase * 0.92, seaDeep, pow(clamp(-d.y * 5.0, 0.0, 1.0), 0.65));
-              gl_FragColor = vec4(col, 1.0);
-              #include <tonemapping_fragment>
-              #include <colorspace_fragment>
-              return;
-            }
-
-            float up = clamp(d.y, 0.0, 1.0);
-            vec3 lowSky = mix(horBase, vec3(0.24, 0.44, 0.68), smoothstep(0.0, 0.18, up));
-            vec3 midSky = vec3(0.11, 0.27, 0.54);
-            vec3 zenSky = vec3(0.045, 0.13, 0.34);
-            vec3 sky = mix(lowSky, midSky, smoothstep(0.14, 0.48, up));
-            sky = mix(sky, zenSky, smoothstep(0.42, 0.92, up));
-
-            float mie = pow(sunDot, 5.0) * 0.36 + pow(sunDot, 26.0) * 0.52;
-            float disc = smoothstep(0.9985, 0.9996, sunDot) * 2.2;
-            sky += uSunInscatter * mie + vec3(1.0, 0.94, 0.78) * disc;
-
-            if (d.y > 0.03) {
-              vec2 cuv = d.xz / (d.y + 0.22);
-              float c1 = fbmC(cuv * 0.52 + vec2(2.1, -1.3));
-              float c2 = fbmC(cuv * 1.24 + vec2(-2.7, 3.1));
-              float dens = smoothstep(0.48, 0.78, c1 * 0.70 + c2 * 0.30);
-              float fade = smoothstep(0.03, 0.16, d.y) * (1.0 - smoothstep(0.50, 0.88, d.y));
-              float rim = pow(sunDot, 2.6);
-              vec3 cLit = mix(vec3(0.86, 0.88, 0.92), vec3(1.0, 0.86, 0.66), 0.45 + 0.55 * rim);
-              vec3 cShd = mix(vec3(0.28, 0.38, 0.52), vec3(0.58, 0.48, 0.42), rim * 0.55);
-              sky = mix(sky, mix(cShd, cLit, smoothstep(0.28, 0.74, c2)), dens * fade * 0.76);
-            }
-
-            gl_FragColor = vec4(sky, 1.0);
-            #include <tonemapping_fragment>
-            #include <colorspace_fragment>
-          }
-        \`,
-      });
-      const m = new THREE.Mesh(geo, mat);
-      m.frustumCulled = false;
-      m.renderOrder = -1000;
-      return m;
+    // Flat unlit Semantic ID materials (15 classes: exact bit-for-bit sRGB codes when blitted from Linear RT!)
+    const semanticMatFront = new Map();
+    const semanticMatDouble = new Map();
+    for (const sc of SEMANTIC_CLASSES) {
+      const col = new THREE.Color().setRGB(sc.rgb[0] / 255, sc.rgb[1] / 255, sc.rgb[2] / 255, THREE.LinearSRGBColorSpace);
+      semanticMatFront.set(sc.id, new THREE.MeshBasicMaterial({ color: col, fog: false, toneMapped: false, side: THREE.FrontSide }));
+      semanticMatDouble.set(sc.id, new THREE.MeshBasicMaterial({ color: col, fog: false, toneMapped: false, side: THREE.DoubleSide }));
     }
 
     // ========================================================================
-    // 2. Faithful v0.5 Shaders (Semantic Terrain, Alpine Horizon, Masonry, Water, GLBs)
+    // 2. Upgraded v0.6 Shaders (Linear HDR Pre-Tonemap Aerial + 3-Cascade CSM + Diagnostics)
     // ========================================================================
 
-    // 2A. v0.5 Semantic Geological-Strata Triplanar PBR Terrain (seed_terrain_triplanar_pbr.gdshader 1:1 port)
+    // 2A. Semantic Geological-Strata Triplanar PBR Terrain
     function createTerrainV5Material() {
       const mat = new THREE.MeshStandardMaterial({
         color: 0xffffff,
         roughness: 0.88,
         metalness: 0.0,
+        envMapIntensity: currentFrame.environment.intensity,
         fog: false,
       });
-      mat.customProgramCacheKey = () => 'seed-v05-semantic-terrain-v1';
+      mat.customProgramCacheKey = () => 'seed-v06-semantic-terrain';
       mat.onBeforeCompile = (shader) => {
-        Object.assign(shader.uniforms, uAerial);
+        Object.assign(shader.uniforms, sharedUniforms);
         shader.vertexShader = shader.vertexShader
           .replace('#include <common>', \`#include <common>
             attribute vec4 aColor4;
@@ -378,7 +531,7 @@ function buildV05Webgl2Html() {
 
         shader.fragmentShader = shader.fragmentShader
           .replace('#include <common>', \`#include <common>
-            \${AERIAL_GLSL_HELPERS}
+            \${V06_AERIAL_GLSL_HELPERS}
             varying vec3 vSeedWorldPos;
             varying vec3 vSeedWorldNormal;
             varying vec4 vVertCol4;
@@ -393,7 +546,7 @@ function buildV05Webgl2Html() {
             void decodeLith(int id, out vec3 cl, out vec3 cd, out vec3 cv, out float bedM, out float basW, out float dryR) {
               cl = vec3(0.62, 0.58, 0.50); cd = vec3(0.35, 0.35, 0.33); cv = vec3(0.49, 0.46, 0.40);
               bedM = 2.5; basW = 0.14; dryR = 0.86;
-              if (id == 1) { cl=vec3(0.28,0.31,0.35); cd=vec3(0.11,0.13,0.17); cv=vec3(0.20,0.23,0.27); bedM=4.0; basW=0.95; dryR=0.80; }
+              if (id == 1) { cl=vec3(0.32,0.34,0.38); cd=vec3(0.16,0.18,0.22); cv=vec3(0.24,0.26,0.30); bedM=4.0; basW=0.95; dryR=0.80; }
               else if (id == 2) { cl=vec3(0.56,0.57,0.60); cd=vec3(0.31,0.33,0.38); cv=vec3(0.67,0.66,0.68); bedM=4.8; basW=0.32; dryR=0.84; }
               else if (id == 3) { cl=vec3(0.40,0.42,0.46); cd=vec3(0.19,0.21,0.25); cv=vec3(0.30,0.32,0.32); bedM=1.5; basW=0.48; dryR=0.83; }
               else if (id == 4) { cl=vec3(0.72,0.54,0.34); cd=vec3(0.44,0.27,0.17); cv=vec3(0.63,0.39,0.23); bedM=2.0; basW=0.12; dryR=0.88; }
@@ -403,21 +556,16 @@ function buildV05Webgl2Html() {
             }
 
             float evalCliffWall(vec2 uv, float basW, out float stBand, out float crev, out float fiss, out float bid) {
-              // Sweeping organic sedimentary bedding & angular natural geological strata (NOT uniform brick tiles!)
               float bw = (tFbm(vec2(uv.x*0.045, uv.y*0.04)) - 0.5) * 2.4;
               float sy = uv.y + bw;
               float bedIdx = floor(sy * 0.72);
               float bf = fract(sy * 0.72);
               float brnd = tHash21(vec2(bedIdx, 13.7));
               float bSeam = (1.0 - smoothstep(0.015, 0.095, min(bf, 1.0 - bf))) * (0.45 + 0.55 * tNoise(vec2(uv.x * 0.22, bedIdx * 3.1)));
-
-              // Irregular natural rock cleavage blocks (wide organic variance, subtle fracture seams)
               float cw = mix(3.4, 1.5, basW) * (0.75 + 0.50 * brnd);
               float bu = uv.x / cw + tFbm(vec2(uv.x * 0.14, sy * 0.18)) * 0.95;
               float vj = (1.0 - smoothstep(0.012, 0.048, min(fract(bu), 1.0 - fract(bu)))) * 0.42;
               bid = tHash21(vec2(floor(bu) + bedIdx * 0.37, bedIdx * 3.1 + 5.9));
-
-              // Columnar basalt vertical fissures on volcanic cliffs
               float fc = uv.x * 1.15 + (tNoise(vec2(uv.x*0.35, uv.y*0.25)) - 0.5) * 0.55;
               float bfiss = (1.0 - smoothstep(0.012, 0.062, min(fract(fc), 1.0 - fract(fc)))) * (0.15 + 0.85 * basW);
               crev = clamp(max(bSeam * 0.72, vj * 0.55), 0.0, 0.85);
@@ -431,7 +579,6 @@ function buildV05Webgl2Html() {
             vec3 wn = normalize(vSeedWorldNormal);
             float camDist = length(cameraPosition - vSeedWorldPos);
             float detailFade = 1.0 - smoothstep(72.0, 480.0, camDist);
-            float microFade = 1.0 - smoothstep(22.0, 130.0, camDist);
 
             vec4 c1Pos = max(vCustom1, vec4(0.0));
             float c1Sum = dot(c1Pos, vec4(1.0));
@@ -448,7 +595,6 @@ function buildV05Webgl2Html() {
             float wMoss = semW.z;
             float wSpec = semW.w;
 
-            // Steep faces >= 45 deg expose crisp stratified limestone/basalt/granite rock, NEVER flat grass or heavy olive moss!
             float wallT = 1.0 - smoothstep(0.42, 0.72, wn.y);
             if (wallT > 0.001) {
               float shG = wGrass * wallT;
@@ -508,7 +654,6 @@ function buildV05Webgl2Html() {
             rockCol = mix(rockCol, rockCol * 0.48, clamp(triCrev * 0.68, 0.0, 0.72));
             rockCol = mix(rockCol, vec3(0.08, 0.10, 0.13), clamp(triFiss * 0.58, 0.0, 0.68));
 
-            // Lush coastal meadow turf & deep alpine pine duff/moss (authored in sRGB, linearized below!)
             float bladeCell = tMicroGrain(vSeedWorldPos.xz * 1.45, 0.25);
             float lushP = smoothstep(0.24, 0.80, macroB);
             float dryUp = smoothstep(0.22, 0.55, semSlope) * (1.0 - semWet * 0.65);
@@ -532,7 +677,6 @@ function buildV05Webgl2Html() {
 
             vec3 albSrgb = grassCol * wGrass + rockCol * wRock + mossDuffCol * wMoss + snowCol * wSnow + sandCol * wSand + cobCol * wCob;
 
-            // Wet shore / stream darkening & gloss
             float shoreB = 1.0 - smoothstep(0.3, 2.4, vSeedWorldPos.y);
             float effWet = clamp(max(semWet, shoreB * (0.82 + 0.18 * tNoise(vSeedWorldPos.xz * 0.45))) * (1.0 - wSnow * 0.85), 0.0, 1.0);
             float terRough = clamp(0.92 * wGrass + dryR * wRock + 0.87 * wMoss + 0.62 * wSnow + 0.86 * wSand + 0.82 * wCob, 0.22, 0.96);
@@ -541,11 +685,11 @@ function buildV05Webgl2Html() {
               terRough = mix(terRough, 0.22, effWet * 0.86);
             }
 
-            // Convert sRGB terrain albedo -> true linear PBR space for ACES + SRGBColorSpace!
             vec3 albLin = srgbToLin(clamp(albSrgb, vec3(0.02), vec3(0.98)));
             float procAo = clamp(1.0 - triCrev * 0.36 - triFiss * 0.28, 0.44, 1.0);
             float terAo = clamp(procAo * mix(1.0, bakedAo, 0.72), 0.32, 1.0);
-            diffuseColor.rgb = clamp(albLin * mix(1.0, terAo, 0.52), vec3(0.004), vec3(0.95));
+            // Restrained AO direct-light affect (0.22) so sunlit slopes stay crisp while indirect shadow deepens
+            diffuseColor.rgb = clamp(albLin * mix(1.0, terAo, 0.22), vec3(0.004), vec3(0.95));
 
             float terBump = ((stBand - 0.5) * (1.0 - triW.y) + (bladeCell - 0.5) * 0.35 * triW.y) * detailFade;
             vec3 terPerturbW = vec3(
@@ -553,7 +697,6 @@ function buildV05Webgl2Html() {
               terBump * 0.16,
               (tNoise(vSeedWorldPos.xy * 2.1) - 0.5) * 0.20
             ) * detailFade;
-            float vSeedSnowMask = wSnow;
           \`)
           .replace('#include <roughnessmap_fragment>', \`
             #include <roughnessmap_fragment>
@@ -565,27 +708,28 @@ function buildV05Webgl2Html() {
           \`)
           .replace('#include <aomap_fragment>', \`
             #include <aomap_fragment>
+            v06BakedAo = terAo;
             reflectedLight.indirectDiffuse *= terAo;
-          \`)
-          .replace('#include <fog_fragment>', \`
-            #include <fog_fragment>
-            gl_FragColor.rgb = seedApplyUnifiedAerial(gl_FragColor.rgb, vSeedWorldPos, vSeedWorldNormal, vSeedSnowMask);
           \`);
       };
-      return mat;
+      return patchMaterialWithV06Pipeline(mat, sharedUniforms, {
+        envMapIntensity: currentFrame.environment.intensity,
+        cacheSuffix: 'v06-terrain-csm',
+      });
     }
 
-    // 2B. v0.5 Adaptive Horizon Ring 1-3 Alpine Mountain Shader (horizon.gd::_ensure_v5_aerial_material 1:1 port)
+    // 2B. Adaptive Horizon Ring 1-3 Alpine Mountain Shader (Linear Pre-Tonemap Aerial, ZERO albedo-stage haze!)
     function createHorizonV5Material() {
       const mat = new THREE.MeshStandardMaterial({
         color: 0xffffff,
         roughness: 0.88,
         metalness: 0.0,
+        envMapIntensity: currentFrame.environment.intensity,
         fog: false,
       });
-      mat.customProgramCacheKey = () => 'seed-v05-horizon-aerial-v1';
+      mat.customProgramCacheKey = () => 'seed-v06-horizon-aerial';
       mat.onBeforeCompile = (shader) => {
-        Object.assign(shader.uniforms, uAerial);
+        Object.assign(shader.uniforms, sharedUniforms);
         shader.vertexShader = shader.vertexShader
           .replace('#include <common>', \`#include <common>
             attribute vec4 aColor4;
@@ -602,7 +746,7 @@ function buildV05Webgl2Html() {
 
         shader.fragmentShader = shader.fragmentShader
           .replace('#include <common>', \`#include <common>
-            \${AERIAL_GLSL_HELPERS}
+            \${V06_AERIAL_GLSL_HELPERS}
             varying vec3 vSeedWorldPos;
             varying vec3 vSeedWorldNormal;
             varying vec4 vHorCol4;
@@ -616,7 +760,6 @@ function buildV05Webgl2Html() {
             vec3 baseAlbSrgb = vHorCol4.rgb;
             if (dot(baseAlbSrgb, vec3(1.0)) < 0.005) baseAlbSrgb = vec3(0.30, 0.37, 0.28);
 
-            // Natural multi-scale granite/slate rocky crag variation & macro forest mottling (1:1 port of V05-VISUAL-HOTFIX horizon.gd — ZERO horizontal zebra striping!)
             vec2 rotP = vec2(
               vSeedWorldPos.x * 0.81915 - vSeedWorldPos.z * 0.57358,
               vSeedWorldPos.x * 0.57358 + vSeedWorldPos.z * 0.81915
@@ -640,38 +783,47 @@ function buildV05Webgl2Html() {
             float effSnowline = 260.0 - northAsp * 28.0 + steepW * 72.0 + ridgeMod;
             float altSnow = smoothstep(effSnowline - 24.0, effSnowline + 48.0, vSeedWorldPos.y) * smoothstep(0.40, 0.72, wn.y);
             float horSnowMask = clamp(max(vHorCol4.a, altSnow), 0.0, 1.0);
-            surfSrgb = mix(surfSrgb, vec3(0.92, 0.94, 0.98), horSnowMask * 0.80);
+            surfSrgb = mix(surfSrgb, vec3(0.90, 0.93, 0.96), horSnowMask * 0.80);
 
             diffuseColor.rgb = srgbToLin(clamp(surfSrgb, vec3(0.02), vec3(0.985)));
             float horRough = mix(0.89, 0.68, horSnowMask);
+            vec3 horPerturbW = vec3(
+              (cragMid - 0.5) * 0.22,
+              (cragFine - 0.5) * 0.14,
+              (cragCoarse - 0.5) * 0.22
+            );
           \`)
           .replace('#include <roughnessmap_fragment>', \`
             #include <roughnessmap_fragment>
             roughnessFactor = horRough;
           \`)
-          .replace('#include <fog_fragment>', \`
-            #include <fog_fragment>
-            gl_FragColor.rgb = seedApplyUnifiedAerial(gl_FragColor.rgb, vSeedWorldPos, vSeedWorldNormal, horSnowMask);
+          .replace('#include <normal_fragment_maps>', \`
+            #include <normal_fragment_maps>
+            normal = normalize(normal + (viewMatrix * vec4(horPerturbW, 0.0)).xyz);
           \`);
       };
-      return mat;
+      return patchMaterialWithV06Pipeline(mat, sharedUniforms, {
+        envMapIntensity: currentFrame.environment.intensity,
+        cacheSuffix: 'v06-horizon-csm',
+      });
     }
 
-    // 2C. MountainCityPatch & Capital Cobble/Ashlar Masonry Relief Shader (with unified aerial perspective)
+    // 2C. MountainCityPatch & Capital Cobble / Ashlar Masonry Relief Shader
     function createCobbleReliefMaterial(opts = {}) {
       const mat = new THREE.MeshStandardMaterial({
         color: new THREE.Color(opts.color?.[0] ?? 1, opts.color?.[1] ?? 1, opts.color?.[2] ?? 1),
         vertexColors: Boolean(opts.vertexColors),
         roughness: 0.82,
         metalness: 0.0,
+        envMapIntensity: currentFrame.environment.intensity,
         side: opts.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
         fog: false,
       });
       const forcedMatId = Number.isFinite(opts.matId) ? opts.matId : 2;
       const forcedRole = Number.isFinite(opts.role) ? opts.role : 0.25;
-      mat.customProgramCacheKey = () => 'seed-v05-cobble-aerial-v1';
+      mat.customProgramCacheKey = () => 'seed-v06-cobble-relief';
       mat.onBeforeCompile = (shader) => {
-        Object.assign(shader.uniforms, uAerial);
+        Object.assign(shader.uniforms, sharedUniforms);
         shader.uniforms.uForcedMatId = { value: forcedMatId };
         shader.uniforms.uForcedRole = { value: forcedRole };
         shader.vertexShader = shader.vertexShader
@@ -688,7 +840,7 @@ function buildV05Webgl2Html() {
           \`);
         shader.fragmentShader = shader.fragmentShader
           .replace('#include <common>', \`#include <common>
-            \${AERIAL_GLSL_HELPERS}
+            \${V06_AERIAL_GLSL_HELPERS}
             uniform float uForcedMatId;
             uniform float uForcedRole;
             varying vec3 vSeedWorldPos;
@@ -718,8 +870,6 @@ function buildV05Webgl2Html() {
             float dFade = 1.0 - smoothstep(48.0, 260.0, dist);
             float macro = cFbm(vSeedWorldPos.xz * 0.075);
             float micro = cNoise(vSeedWorldPos.xz * 10.0);
-            // Vertex colors from Godot are already linearized in buildGeometryFromSurface;
-            // work in warm weathered Freeport stone sRGB palette then linearize cleanly!
             vec3 vTint = pow(max(diffuseColor.rgb, vec3(0.001)), vec3(1.0 / 2.2));
             if (dot(vTint, vec3(1.0)) < 0.05) vTint = vec3(0.56, 0.52, 0.45);
             vec3 albSrgb = vTint;
@@ -727,7 +877,6 @@ function buildV05Webgl2Html() {
             vec3 cobPerturb = vec3(0.0);
 
             if (wn.y >= 0.55) {
-              // Warm weathered Freeport cobblestone streets & stair treads
               vec3 cm = cCourse(vSeedWorldPos.xz, vec2(0.92, 0.62), 0.5, 0.048, 0.085);
               vec3 warmS = mix(vec3(0.46, 0.41, 0.34), vec3(0.60, 0.53, 0.44), cm.z);
               albSrgb = mix(albSrgb * 0.84, warmS, 0.66) * (0.90 + 0.18 * cm.z) * mix(0.88, 1.10, macro);
@@ -738,7 +887,6 @@ function buildV05Webgl2Html() {
               cobAo = mix(1.0, 0.58, es);
               cobPerturb = vec3((cm.z - 0.5) * 0.10, 0.0, (micro - 0.5) * 0.10) * dFade;
             } else {
-              // Weathered warm sandstone & dove-grey hillside ashlar retaining walls / plinths
               vec2 wuv = (abs(wn.x) > abs(wn.z)) ? vec2(vSeedWorldPos.z, vSeedWorldPos.y) : vec2(vSeedWorldPos.x, vSeedWorldPos.y);
               vec3 wm = cCourse(wuv, vec2(1.18, 0.52), 0.5, 0.044, 0.075);
               vec3 stoneCol = mix(vec3(0.42, 0.39, 0.35), vec3(0.60, 0.54, 0.46), wm.z);
@@ -752,7 +900,7 @@ function buildV05Webgl2Html() {
               cobAo = mix(1.0, 0.58, es);
               cobPerturb = vec3((wm.z - 0.5) * 0.12, (wm.x - 0.5) * 0.12, (wm.z - 0.5) * 0.12) * dFade;
             }
-            diffuseColor.rgb = srgbToLin(clamp(albSrgb, vec3(0.03), vec3(0.92))) * mix(1.0, cobAo, 0.48);
+            diffuseColor.rgb = srgbToLin(clamp(albSrgb, vec3(0.03), vec3(0.92))) * mix(1.0, cobAo, 0.22);
           \`)
           .replace('#include <normal_fragment_maps>', \`
             #include <normal_fragment_maps>
@@ -760,176 +908,60 @@ function buildV05Webgl2Html() {
           \`)
           .replace('#include <aomap_fragment>', \`
             #include <aomap_fragment>
+            v06BakedAo = cobAo;
             reflectedLight.indirectDiffuse *= cobAo;
-          \`)
-          .replace('#include <fog_fragment>', \`
-            #include <fog_fragment>
-            gl_FragColor.rgb = seedApplyUnifiedAerial(gl_FragColor.rgb, vSeedWorldPos, vSeedWorldNormal, 0.0);
           \`);
       };
-      return mat;
-    }
-
-    // 2D. Water Surface Shader (Beer-Lambert Teal + Fresnel + Caustics + Unified Aerial)
-    function createWaterMaterial() {
-      return new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        uniforms: {
-          ...uAerial,
-        },
-        vertexShader: \`
-          uniform float uTime;
-          varying vec3 vWPos;
-          varying vec2 vUv;
-          varying float vWave;
-          void main() {
-            vUv = uv;
-            vec4 wp = modelMatrix * vec4(position, 1.0);
-            float w = sin(wp.x * 0.35 + wp.z * 0.25 + uTime * 2.0) * 0.04 + cos(wp.x * 0.65 - wp.z * 0.45 - uTime * 1.5) * 0.025;
-            wp.y += w;
-            vWave = w;
-            vWPos = wp.xyz;
-            gl_Position = projectionMatrix * viewMatrix * wp;
-          }
-        \`,
-        fragmentShader: \`
-          uniform float uTime;
-          \${AERIAL_GLSL_HELPERS}
-          varying vec3 vWPos;
-          varying vec2 vUv;
-          varying float vWave;
-
-          float wH(vec2 p){ vec3 q = fract(vec3(p.xyx)*0.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
-          float wN(vec2 p){ vec2 i=floor(p), f=fract(p), u=f*f*(3.0-2.0*f); return mix(mix(wH(i),wH(i+vec2(1,0)),u.x), mix(wH(i+vec2(0,1)),wH(i+vec2(1,1)),u.x), u.y); }
-
-          void main() {
-            vec2 xz = vWPos.xz;
-            vec2 ruv = xz * 0.55 + vec2(uTime * 0.25, -uTime * 0.20);
-            float nx = (wN(ruv) - 0.5) * 0.14 + (wN(ruv * 2.7 + 3.1) - 0.5) * 0.07;
-            float nz = (wN(ruv * 1.37 + 7.2) - 0.5) * 0.14 + (wN(ruv * 2.9 - 2.3) - 0.5) * 0.07;
-            vec3 n = normalize(vec3(nx, 1.0, nz));
-            vec3 v = normalize(cameraPosition - vWPos);
-            float ndv = clamp(dot(n, v), 0.0, 1.0);
-            float om = 1.0 - ndv;
-            float fres = clamp(0.025 + 0.975 * om * om * om * om * om, 0.0, 0.86);
-
-            vec3 sunN = normalize(uAerialSunDir);
-            vec3 refl = reflect(-v, n);
-            vec3 skyRefl = mix(vec3(0.24, 0.44, 0.62), uAerialSunInscatter, pow(max(dot(refl, sunN), 0.0), 3.0) * 0.65);
-            float spec = pow(max(dot(refl, sunN), 0.0), 120.0) * 1.6 + pow(max(dot(refl, sunN), 0.0), 22.0) * 0.20;
-
-            vec3 shallowCol = vec3(0.07, 0.34, 0.40);
-            vec3 deepCol = vec3(0.02, 0.11, 0.20);
-            float coastalBand = smoothstep(8.0, 180.0, length(xz - vec2(-220.0, -350.0)));
-            vec3 waterBody = mix(shallowCol, deepCol, coastalBand);
-
-            float foamN = wN(xz * 0.9 + vec2(uTime * 0.3, uTime * 0.4));
-            float crestFoam = smoothstep(0.044, 0.062, vWave) * smoothstep(0.45, 0.82, foamN) * 0.42;
-
-            vec3 col = mix(waterBody, skyRefl, fres * 0.72) + uAerialSunInscatter * spec * 0.75;
-            col = mix(col, vec3(0.84, 0.91, 0.96), crestFoam);
-            col = seedApplyUnifiedAerial(col, vWPos, n, 0.0);
-
-            gl_FragColor = vec4(col, clamp(0.82 + fres * 0.16, 0.78, 0.97));
-            #include <tonemapping_fragment>
-            #include <colorspace_fragment>
-          }
-        \`,
+      return patchMaterialWithV06Pipeline(mat, sharedUniforms, {
+        envMapIntensity: currentFrame.environment.intensity,
+        cacheSuffix: 'v06-cobble-csm',
       });
     }
 
-    // 2E. Volumetric Hydro-Mill Waterfall Shader
-    function createWaterfallMaterial() {
-      return new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        uniforms: { ...uAerial },
-        vertexShader: \`
-          uniform float uTime;
-          varying vec3 vWPos; varying vec2 vUv; varying float vCollar;
-          void main() {
-            vUv = uv;
-            float dropT = clamp(uv.y, 0.0, 1.0);
-            vCollar = smoothstep(0.68, 1.0, dropT);
-            vec3 p = position + normalize(normal) * (0.20 + vCollar * vCollar * 0.42);
-            vec4 wp = modelMatrix * vec4(p, 1.0);
-            vWPos = wp.xyz;
-            gl_Position = projectionMatrix * viewMatrix * wp;
-          }
-        \`,
-        fragmentShader: \`
-          uniform float uTime;
-          \${AERIAL_GLSL_HELPERS}
-          varying vec3 vWPos; varying vec2 vUv; varying float vCollar;
-          float wfH(vec2 p){ vec3 q=fract(vec3(p.xyx)*0.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
-          float wfN(vec2 p){ vec2 i=floor(p), f=fract(p), u=f*f*(3.0-2.0*f); return mix(mix(wfH(i),wfH(i+vec2(1,0)),u.x), mix(wfH(i+vec2(0,1)),wfH(i+vec2(1,1)),u.x), u.y); }
-          void main() {
-            float dT = clamp(vUv.y, 0.0, 1.0);
-            float st = wfN(vec2(vUv.x * 8.5, dT * 5.0 - uTime * 3.0)) * 0.65 + wfN(vec2(vUv.x * 4.0, dT * 2.5 - uTime * 2.0)) * 0.35;
-            float aer = clamp((1.0 - smoothstep(0.0, 0.22, dT)) * 0.78 + smoothstep(0.32, 0.72, st) * 0.68 + vCollar * 0.85, 0.0, 1.0);
-            vec3 col = mix(vec3(0.08, 0.34, 0.48), vec3(0.90, 0.95, 0.99), aer);
-            col = seedApplyUnifiedAerial(col, vWPos, vec3(0.0, 0.2, 1.0), 0.0);
-            float ep = smoothstep(0.0, 0.12, vUv.x) * (1.0 - smoothstep(0.88, 1.0, vUv.x));
-            gl_FragColor = vec4(col, clamp(0.82 * ep, 0.0, 0.96));
-            #include <tonemapping_fragment>
-            #include <colorspace_fragment>
-          }
-        \`,
-      });
-    }
+    // 2D. Water & Waterfall Shared Uniforms (Planar Reflection + Scene Depth + 3-Cascade Shadow Receiving)
+    const waterUniforms = {
+      uResolution: { value: new THREE.Vector2(1920, 1080) },
+      uCameraNear: { value: 0.18 },
+      uCameraFar: { value: 4800.0 },
+      tSceneColor: { value: postPipeline.opaqueTarget.texture },
+      tSceneDepth: { value: postPipeline.opaqueTarget.depthTexture },
+      tPlanarRefl: { value: postPipeline.waterReflTarget.texture },
+      uPlanarReflMatrix: { value: new THREE.Matrix4() },
+      uPlanarReflValid: { value: 0.0 },
+      uPlanarWaterY: { value: currentFrame.water.planarWaterY },
+      uWaterAbsorption: { value: new THREE.Vector3(...currentFrame.water.absorptionRgb) },
+      uWaterShallowCol: { value: new THREE.Color(...currentFrame.water.shallowLinear) },
+      uWaterDeepCol: { value: new THREE.Color(...currentFrame.water.deepLinear) },
+      uWaterFoamDepthM: { value: currentFrame.water.foamDepthM },
+      uSunColorLin: { value: new THREE.Color(...currentFrame.sun.colorLinear) },
+      uSunIntensity: { value: currentFrame.sun.intensity },
+      uWaterShadowMap0: { value: null },
+      uWaterShadowMap1: { value: null },
+      uWaterShadowMap2: { value: null },
+      uWaterShadowMat0: { value: new THREE.Matrix4() },
+      uWaterShadowMat1: { value: new THREE.Matrix4() },
+      uWaterShadowMat2: { value: new THREE.Matrix4() },
+      uWaterShadowBias: { value: new THREE.Vector3(...currentFrame.shadows.biases) },
+      uWaterShadowMapSize: { value: currentFrame.shadows.mapSize },
+      uWaterShadowsReady: { value: 0.0 },
+    };
 
-    // 2F. Patch StandardMaterial3D & GLB Voxel-Atlas Materials with Baked AO + Unified Aerial Perspective
-    function patchStandardWithAerial(mat) {
-      if (!mat || mat.userData.__v05AerialPatched) return mat;
-      mat.fog = false;
-      mat.userData.__v05AerialPatched = true;
-      const prevCompile = mat.onBeforeCompile;
-      mat.onBeforeCompile = (shader, ren) => {
-        if (typeof prevCompile === 'function') prevCompile(shader, ren);
-        Object.assign(shader.uniforms, uAerial);
-        if (!shader.vertexShader.includes('vSeedWorldPos')) {
-          shader.vertexShader = shader.vertexShader
-            .replace('#include <common>', \`#include <common>
-              varying vec3 vSeedWorldPos;
-              varying vec3 vSeedWorldNormal;
-            \`)
-            .replace('#include <project_vertex>', \`
-              #include <project_vertex>
-              vec4 swp = vec4(transformed, 1.0);
-              vec3 swn = objectNormal;
-              #ifdef USE_INSTANCING
-                swp = instanceMatrix * swp;
-                swn = mat3(instanceMatrix) * swn;
-              #endif
-              vSeedWorldPos = (modelMatrix * swp).xyz;
-              vSeedWorldNormal = normalize(mat3(modelMatrix) * swn);
-            \`);
-        }
-        if (!shader.fragmentShader.includes('seedApplyUnifiedAerial')) {
-          shader.fragmentShader = shader.fragmentShader
-            .replace('#include <common>', \`#include <common>
-              \${AERIAL_GLSL_HELPERS}
-              varying vec3 vSeedWorldPos;
-              varying vec3 vSeedWorldNormal;
-            \`)
-            .replace('#include <fog_fragment>', \`
-              #include <fog_fragment>
-              gl_FragColor.rgb = seedApplyUnifiedAerial(gl_FragColor.rgb, vSeedWorldPos, vSeedWorldNormal, 0.0);
-            \`);
-        }
-      };
-      return mat;
-    }
+    const sharedTerrainV5Mat = createTerrainV5Material();
+    const sharedHorizonV5Mat = createHorizonV5Material();
+    const sharedWaterMat = createV06WaterMaterial(THREE, sharedUniforms, waterUniforms);
+    const sharedWaterfallMat = createV06WaterfallMaterial(THREE, sharedUniforms, waterUniforms);
+    const sharedCobbleStreetMat = createCobbleReliefMaterial({ matId: 2, role: 0.25 });
+    const sharedCobbleWallMat = createCobbleReliefMaterial({ matId: 3, role: 0.0 });
 
     const gltfLoader = new GLTFLoader();
     const glbAssetCache = new Map();
 
-    function patchVoxelAtlasMaterial(mat, gltfMatDef, extraTexMap, enableAerial = true) {
-      if (!mat) return mat;
+    function patchVoxelAtlasMaterial(mat, gltfMatDef, extraTexMap) {
+      if (!mat || mat.userData?.__v06VoxelPatched) return mat;
+      if (!mat.userData) mat.userData = {};
+      mat.userData.__v06VoxelPatched = true;
       mat.fog = false;
+      mat.envMapIntensity = currentFrame.environment.intensity;
       const extras = gltfMatDef?.extras || mat.userData || {};
       const matName = String(mat.name || gltfMatDef?.name || '').toLowerCase();
       const renderBucket = String(extras.renderBucket || '').toLowerCase();
@@ -969,35 +1001,15 @@ function buildV05Webgl2Html() {
         const matAtlasTex = extraTexMap?.matAtlasTex || null;
         const isRg8Ba = Boolean(extraTexMap?.isRg8Ba);
         const covEmiTex = extraTexMap?.covEmiTex || null;
-        mat.customProgramCacheKey = () => enableAerial ? 'seed-v05-voxel-atlas-aerial-v1' : 'seed-v05-voxel-atlas-vm-v1';
+        mat.customProgramCacheKey = () => 'seed-v06-voxel-atlas';
         mat.onBeforeCompile = (shader) => {
-          if (enableAerial) Object.assign(shader.uniforms, uAerial);
           shader.uniforms.uUseMatAtlas = { value: matAtlasTex ? 1.0 : 0.0 };
           shader.uniforms.uIsRg8Ba = { value: isRg8Ba ? 1.0 : 0.0 };
           shader.uniforms.uMatAtlasTex = { value: matAtlasTex };
           shader.uniforms.uUseCovEmi = { value: covEmiTex ? 1.0 : 0.0 };
           shader.uniforms.uCovEmiTex = { value: covEmiTex };
-          if (enableAerial) {
-            shader.vertexShader = shader.vertexShader
-              .replace('#include <common>', \`#include <common>
-                varying vec3 vSeedWorldPos;
-                varying vec3 vSeedWorldNormal;
-              \`)
-              .replace('#include <project_vertex>', \`
-                #include <project_vertex>
-                vec4 swp = vec4(transformed, 1.0);
-                vec3 swn = objectNormal;
-                #ifdef USE_INSTANCING
-                  swp = instanceMatrix * swp;
-                  swn = mat3(instanceMatrix) * swn;
-                #endif
-                vSeedWorldPos = (modelMatrix * swp).xyz;
-                vSeedWorldNormal = normalize(mat3(modelMatrix) * swn);
-              \`);
-          }
           shader.fragmentShader = shader.fragmentShader
             .replace('#include <common>', \`#include <common>
-              \${enableAerial ? AERIAL_GLSL_HELPERS + 'varying vec3 vSeedWorldPos; varying vec3 vSeedWorldNormal;' : ''}
               uniform float uUseMatAtlas;
               uniform float uIsRg8Ba;
               uniform sampler2D uMatAtlasTex;
@@ -1009,7 +1021,7 @@ function buildV05Webgl2Html() {
               #ifdef USE_MAP
                 vec4 sampledDiffuseColor = texture2D( map, vMapUv );
                 voxBakedAo = mix( 1.0, clamp( sampledDiffuseColor.a, 0.0, 1.0 ), 0.76 );
-                diffuseColor.rgb *= sampledDiffuseColor.rgb * mix( 1.0, voxBakedAo, 0.62 );
+                diffuseColor.rgb *= sampledDiffuseColor.rgb * mix( 1.0, voxBakedAo, 0.22 );
               #endif
             \`)
             .replace('#include <roughnessmap_fragment>', \`
@@ -1034,6 +1046,7 @@ function buildV05Webgl2Html() {
             \`)
             .replace('#include <aomap_fragment>', \`
               #include <aomap_fragment>
+              v06BakedAo = voxBakedAo;
               reflectedLight.indirectDiffuse *= voxBakedAo;
             \`)
             .replace('#include <emissivemap_fragment>', \`
@@ -1044,18 +1057,14 @@ function buildV05Webgl2Html() {
                   totalEmissiveRadiance += diffuseColor.rgb * eMask * 2.0;
                 }
               #endif
-            \`)
-            .replace('#include <fog_fragment>', \`
-              #include <fog_fragment>
-              \${enableAerial ? 'gl_FragColor.rgb = seedApplyUnifiedAerial(gl_FragColor.rgb, vSeedWorldPos, vSeedWorldNormal, 0.0);' : ''}
             \`);
         };
-      } else if (enableAerial) {
-        patchStandardWithAerial(mat);
       }
 
-      mat.needsUpdate = true;
-      return mat;
+      return patchMaterialWithV06Pipeline(mat, sharedUniforms, {
+        envMapIntensity: currentFrame.environment.intensity,
+        cacheSuffix: hasAlbedoAo && !isTranslucent ? 'v06-vox-csm' : 'v06-stdglb-csm',
+      });
     }
 
     function pruneToSingleLod(root, preferredLod = 0) {
@@ -1075,8 +1084,8 @@ function buildV05Webgl2Html() {
       walk(root);
     }
 
-    async function loadCatalogGlb(url, preferredLod = 0, enableAerial = true) {
-      const cacheKey = \`\${url}#LOD\${preferredLod}#A\${enableAerial ? 1 : 0}\`;
+    async function loadCatalogGlb(url, preferredLod = 0) {
+      const cacheKey = \`\${url}#LOD\${preferredLod}\`;
       if (glbAssetCache.has(cacheKey)) {
         return glbAssetCache.get(cacheKey).clone(true);
       }
@@ -1121,7 +1130,7 @@ function buildV05Webgl2Html() {
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
         let anyTrans = false;
         for (const m of mats) {
-          patchVoxelAtlasMaterial(m, matDefsByName.get(m?.name) || null, extraTexByMatName.get(m?.name) || null, enableAerial);
+          patchVoxelAtlasMaterial(m, matDefsByName.get(m?.name) || null, extraTexByMatName.get(m?.name) || null);
           if (m?.transparent) anyTrans = true;
         }
         obj.castShadow = !anyTrans;
@@ -1132,7 +1141,7 @@ function buildV05Webgl2Html() {
     }
 
     // ========================================================================
-    // 3. Binary Dump Geometry & Instanced Pine Forest Assembly
+    // 3. Binary Dump Geometry & Strict Zero-Skip GLB Scene Assembly
     // ========================================================================
     function threeMat4FromGodot12(arr, off = 0) {
       const m = new THREE.Matrix4();
@@ -1209,46 +1218,41 @@ function buildV05Webgl2Html() {
       return geo;
     }
 
-    const sharedTerrainV5Mat = createTerrainV5Material();
-    const sharedHorizonV5Mat = createHorizonV5Material();
-    const sharedWaterMat = createWaterMaterial();
-    const sharedWaterfallMat = createWaterfallMaterial();
-    const sharedCobbleStreetMat = createCobbleReliefMaterial({ matId: 2, role: 0.25 });
-    const sharedCobbleWallMat = createCobbleReliefMaterial({ matId: 3, role: 0.0 });
-
     function pickSurfaceMaterial(am, surf, hasVcol) {
       const m = surf.mat || {};
       const kind = m.shaderKind || '';
       if (kind === 'terrain_v5' || am.category === 'terrain') {
-        return { mat: sharedTerrainV5Mat, castShadow: true, receiveShadow: true };
+        return { mat: sharedTerrainV5Mat, castShadow: true, receiveShadow: true, isWater: false };
       }
       if (kind === 'horizon_v5' || am.category === 'horizon') {
-        return { mat: sharedHorizonV5Mat, castShadow: false, receiveShadow: true };
+        // WP-060-B: Enable castShadow on horizon silhouettes too!
+        return { mat: sharedHorizonV5Mat, castShadow: true, receiveShadow: true, isWater: false };
       }
       if (kind === 'waterfall' || am.tag === 'waterfall') {
-        return { mat: sharedWaterfallMat, castShadow: false, receiveShadow: false };
+        return { mat: sharedWaterfallMat, castShadow: false, receiveShadow: false, isWater: true };
       }
       if (kind === 'water' || am.tag === 'water' || am.category === 'water') {
-        return { mat: sharedWaterMat, castShadow: false, receiveShadow: false };
+        return { mat: sharedWaterMat, castShadow: false, receiveShadow: true, isWater: true };
       }
       if (kind === 'cobble') {
         const isSt = (m.matId === 2) || (am.name || '').toLowerCase().includes('street') || (am.name || '').toLowerCase().includes('stair');
-        return { mat: isSt ? sharedCobbleStreetMat : sharedCobbleWallMat, castShadow: true, receiveShadow: true };
+        return { mat: isSt ? sharedCobbleStreetMat : sharedCobbleWallMat, castShadow: true, receiveShadow: true, isWater: false };
       }
       if (kind === 'foliage_card' || am.tag === 'foliage_card') {
-        const fm = patchStandardWithAerial(new THREE.MeshStandardMaterial({
+        const fm = patchMaterialWithV06Pipeline(new THREE.MeshStandardMaterial({
           color: 0xffffff,
-          roughness: 0.90,
+          roughness: 0.88,
           metalness: 0.0,
           side: THREE.DoubleSide,
-        }));
-        return { mat: fm, castShadow: false, receiveShadow: true };
+          envMapIntensity: currentFrame.environment.intensity,
+        }), sharedUniforms, { envMapIntensity: currentFrame.environment.intensity, cacheSuffix: 'v06-folcard-csm' });
+        return { mat: fm, castShadow: true, receiveShadow: true, isWater: false };
       }
       const bc = m.color || [0.64, 0.62, 0.58, 1.0];
       const em = m.emission || [0, 0, 0];
       const hasEm = (em[0] + em[1] + em[2]) > 0.08;
       const isTrans = Boolean(m.translucent);
-      const std = patchStandardWithAerial(new THREE.MeshStandardMaterial({
+      const std = patchMaterialWithV06Pipeline(new THREE.MeshStandardMaterial({
         color: new THREE.Color(bc[0], bc[1], bc[2]),
         vertexColors: Boolean(m.use_vcol && hasVcol),
         roughness: m.roughness ?? (hasEm ? 0.35 : 0.80),
@@ -1258,67 +1262,88 @@ function buildV05Webgl2Html() {
         transparent: isTrans,
         opacity: isTrans ? (m.alpha ?? 0.68) : 1.0,
         side: m.double_sided ? THREE.DoubleSide : THREE.FrontSide,
-      }));
-      return { mat: std, castShadow: !isTrans && !hasEm, receiveShadow: !isTrans };
+        envMapIntensity: currentFrame.environment.intensity,
+      }), sharedUniforms, { envMapIntensity: currentFrame.environment.intensity, cacheSuffix: 'v06-stdsurf-csm' });
+      return { mat: std, castShadow: !isTrans && !hasEm, receiveShadow: !isTrans, isWater: false };
     }
 
     let worldState = null;
+    let activeSnapKey = null;
 
-    async function buildLiveV05World(worldCfg) {
+    function disposeWorldState(ws) {
+      if (!ws?.scene) return;
+      for (const geo of (ws.ownedGeometries || [])) geo.dispose();
+    }
+
+    async function buildLiveWorld(worldCfg, snapKey) {
+      if (worldState) {
+        disposeWorldState(worldState);
+        worldState = null;
+      }
+
       const scene = new THREE.Scene();
-      scene.environment = envMap;
-      scene.fog = null; // ZERO FogExp2! Unified single-pass height-exponential aerial perspective ONLY!
+      const envInfo = getAlignedEnvMap(currentFrame);
+      scene.environment = envInfo.texture;
+      scene.environmentIntensity = currentFrame.environment.intensity;
+      scene.fog = null;
 
-      const skyDome = createAlpineSkyDome();
+      const skyDome = createV06SkyDome(THREE, sharedUniforms);
       scene.add(skyDome);
 
-      const sunLight = new THREE.DirectionalLight(0xffe1b4, 2.85);
-      sunLight.castShadow = true;
-      sunLight.shadow.mapSize.set(2048, 2048);
-      sunLight.shadow.camera.near = 2.0;
-      sunLight.shadow.camera.far = 420.0;
-      sunLight.shadow.bias = -0.0005;
-      sunLight.shadow.normalBias = 0.045;
-      sunLight.shadow.radius = 2.0;
-      scene.add(sunLight);
-      scene.add(sunLight.target);
+      const csmRig = createV06CascadedShadowRig(THREE, scene, currentFrame);
 
-      const hemiLight = new THREE.HemisphereLight(0x80b5e8, 0x3a3228, 0.68);
-      scene.add(hemiLight);
-
-      const fillLight = new THREE.DirectionalLight(0x6d9cd2, 0.36);
-      scene.add(fillLight);
-
-      const resp = await fetch('/dump.bin');
-      if (!resp.ok) throw new Error('Failed to fetch /dump.bin: ' + resp.status);
+      const dumpUrl = snapKey ? ('/dump.bin?snap=' + encodeURIComponent(snapKey)) : '/dump.bin';
+      const resp = await fetch(dumpUrl);
+      if (!resp.ok) throw new Error('Failed to fetch ' + dumpUrl + ': ' + resp.status);
       const binBuf = await resp.arrayBuffer();
 
       const stats = {
+        snapshotKey: snapKey || 'default',
         arrayMeshCount: 0,
+        waterMeshCount: 0,
         glbInstanceCount: 0,
         instancedGlbBatches: 0,
         instancedGlbInstances: 0,
         foliageCardBatches: 0,
+        skipped_glbs: 0,
+        failedGlbs: [],
       };
+      const ownedGeometries = [];
+      const opaqueMeshes = [];
+      const waterMeshes = [];
 
-      // A. Live Godot ArrayMeshes (v0.5 ProceduralTerrainChunks, Horizon Rings 1-3, MountainCityPatch, Water, Waterfall, Rotor)
+      // A. Live Godot ArrayMeshes (Terrain, Horizon Rings 1-3, MountainCityPatch, Water, Waterfall, Rotor)
       for (const am of (worldCfg.arrayMeshes || [])) {
         const xform = threeMat4FromGodot12(am.xform);
         for (const surf of (am.surfaces || [])) {
           const geo = buildGeometryFromSurface(surf, binBuf);
           if (!geo) continue;
+          ownedGeometries.push(geo);
           const hasVcol = Boolean(geo.attributes.color);
-          const { mat, castShadow, receiveShadow } = pickSurfaceMaterial(am, surf, hasVcol);
+          const { mat, castShadow, receiveShadow, isWater } = pickSurfaceMaterial(am, surf, hasVcol);
           const mesh = new THREE.Mesh(geo, mat);
           mesh.applyMatrix4(xform);
           mesh.castShadow = castShadow;
           mesh.receiveShadow = receiveShadow;
+          mesh.userData.semanticClassId = classifyMeshSemanticId({
+            category: am.category,
+            tag: am.tag,
+            name: am.name,
+            shaderKind: surf.mat?.shaderKind,
+            matId: surf.mat?.matId,
+          });
           scene.add(mesh);
-          stats.arrayMeshCount += 1;
+          if (isWater) {
+            waterMeshes.push(mesh);
+            stats.waterMeshCount += 1;
+          } else {
+            opaqueMeshes.push(mesh);
+            stats.arrayMeshCount += 1;
+          }
         }
       }
 
-      // B. Lightweight non-GLB MultiMesh cards (grass / wildflowers)
+      // B. MultiMesh foliage cards (grass / wildflowers) — castShadow ENABLED in v0.6!
       for (const mm of (worldCfg.multiMeshes || [])) {
         if (!mm.xforms || mm.xforms.off < 0 || mm.count <= 0) continue;
         const xfArr = new Float32Array(binBuf, mm.xforms.off, mm.xforms.count);
@@ -1326,6 +1351,7 @@ function buildV05Webgl2Html() {
         for (const surf of (mm.surfaces || [])) {
           const geo = buildGeometryFromSurface(surf, binBuf);
           if (!geo) continue;
+          ownedGeometries.push(geo);
           const { mat } = pickSurfaceMaterial(mm, surf, false);
           const im = new THREE.InstancedMesh(geo, mat, mm.count);
           const tmpC = new THREE.Color();
@@ -1338,18 +1364,25 @@ function buildV05Webgl2Html() {
           }
           im.instanceMatrix.needsUpdate = true;
           if (im.instanceColor) im.instanceColor.needsUpdate = true;
-          im.castShadow = false;
+          im.castShadow = true;
           im.receiveShadow = true;
+          im.userData.semanticClassId = SEMANTIC_CLASS_BY_KEY.foliage_grass.id;
           scene.add(im);
+          opaqueMeshes.push(im);
           stats.foliageCardBatches += 1;
         }
       }
 
-      // C. Real catalog .glb InstancedMesh Batches (SeedHabitatRenderer dense pine forests, shrubs, boulders, street props!)
+      // C. Real catalog .glb InstancedMesh Batches (ALL layers castShadow = true, ZERO silent skip!)
       for (const batch of (worldCfg.instancedGlbBatches || [])) {
-        if (!batch.url || !batch.xforms || batch.xforms.off < 0 || batch.count <= 0) continue;
+        if (!batch.xforms || batch.xforms.off < 0 || batch.count <= 0) continue;
+        if (!batch.url) {
+          stats.skipped_glbs += 1;
+          stats.failedGlbs.push({ kind: 'instanced_glb_batch', asset_id: batch.asset_id, error: 'missing_url' });
+          continue;
+        }
         try {
-          const protoRoot = await loadCatalogGlb(batch.url, batch.lod ?? 2, true);
+          const protoRoot = await loadCatalogGlb(batch.url, batch.lod ?? 2);
           protoRoot.updateMatrixWorld(true);
           const xfArr = new Float32Array(binBuf, batch.xforms.off, batch.xforms.count);
           const subMeshes = [];
@@ -1358,7 +1391,14 @@ function buildV05Webgl2Html() {
               subMeshes.push({ geo: obj.geometry, mat: obj.material, localMat: obj.matrixWorld.clone() });
             }
           });
-          const castSh = (batch.layer === 0 || batch.layer === 1 || batch.layer === 4 || batch.category === 'street_prop');
+          if (subMeshes.length === 0) {
+            throw new Error('GLB contained zero mesh primitives');
+          }
+          const semId = classifyMeshSemanticId({
+            category: batch.category,
+            asset_id: batch.asset_id,
+            layer: batch.layer,
+          });
           for (const sm of subMeshes) {
             const im = new THREE.InstancedMesh(sm.geo, sm.mat, batch.count);
             const tmpM = new THREE.Matrix4();
@@ -1367,32 +1407,59 @@ function buildV05Webgl2Html() {
               im.setMatrixAt(i, tmpM);
             }
             im.instanceMatrix.needsUpdate = true;
-            im.castShadow = castSh;
+            im.castShadow = true;
             im.receiveShadow = true;
+            im.userData.semanticClassId = semId;
             scene.add(im);
+            opaqueMeshes.push(im);
           }
           stats.instancedGlbBatches += 1;
           stats.instancedGlbInstances += batch.count;
         } catch (err) {
-          console.warn('[V05-WebGL2] Instanced GLB skipped:', batch.asset_id, err?.message || err);
+          stats.skipped_glbs += 1;
+          stats.failedGlbs.push({ kind: 'instanced_glb_batch', asset_id: batch.asset_id, url: batch.url, error: String(err?.message || err) });
         }
       }
 
-      // D. Real Hydrated .glb Assets (ALL 33 Hillside Pilot Buildings, ALL L01..L20 Landmarks incl. L18 & L20, Vessels, NPCs, Props)
+      // D. Real Hydrated .glb Assets (Buildings, Landmarks L01..L20, Vessels, NPCs, Props — ZERO silent skip!)
       for (const asset of (worldCfg.glbInstances || [])) {
-        if (!asset.url) continue;
+        if (!asset.url) {
+          stats.skipped_glbs += 1;
+          stats.failedGlbs.push({ kind: 'hydrated_glb', asset_id: asset.asset_id, error: 'missing_url' });
+          continue;
+        }
         try {
-          const obj = await loadCatalogGlb(asset.url, asset.lod ?? 0, true);
+          const obj = await loadCatalogGlb(asset.url, asset.lod ?? 0);
           const m4 = new THREE.Matrix4().fromArray(asset.mat4);
           obj.applyMatrix4(m4);
+          const semId = classifyMeshSemanticId({
+            category: asset.category,
+            asset_id: asset.asset_id,
+            name: asset.node_path,
+          });
+          obj.traverse((n) => {
+            if (n.isMesh) {
+              n.userData.semanticClassId = semId;
+              opaqueMeshes.push(n);
+            }
+          });
           scene.add(obj);
           stats.glbInstanceCount += 1;
         } catch (err) {
-          console.warn('[V05-WebGL2] Hydrated GLB skipped:', asset.asset_id, err?.message || err);
+          stats.skipped_glbs += 1;
+          stats.failedGlbs.push({ kind: 'hydrated_glb', asset_id: asset.asset_id, url: asset.url, error: String(err?.message || err) });
         }
       }
 
-      return { scene, skyDome, sunLight, hemiLight, fillLight, stats };
+      // STRICT FAIL-LOUD CONTRACT: Never silently skip any failed GLB!
+      if (stats.failedGlbs.length > 0) {
+        const summary = stats.failedGlbs.slice(0, 6).map((f) => f.kind + ':' + f.asset_id + ' -> ' + f.error).join(' | ');
+        throw new Error('[WP-060-B] Strict WebGL2 GLB load failure (' + stats.failedGlbs.length + ' failed, silent skip forbidden): ' + summary);
+      }
+
+      activeSnapKey = snapKey || 'default';
+      worldState = { scene, skyDome, csmRig, opaqueMeshes, waterMeshes, ownedGeometries, stats };
+      return stats;
     }
 
     // ========================================================================
@@ -1527,6 +1594,7 @@ function buildV05Webgl2Html() {
 
     function renderTitleUi(cfg = {}) {
       const host = document.getElementById('freeport-hud');
+      host.classList.remove('is-hidden');
       const activeBlade = Number(cfg.activeBlade ?? 0);
       const blades = [
         { key: 'continue', label: '继续旅途' },
@@ -1544,11 +1612,12 @@ function buildV05Webgl2Html() {
         + '<p class="fp-title-en">CHRONICLES OF THE CINDER CROWN</p>'
         + '<div class="fp-title-divider"><span class="fp-title-divider__line"></span><span class="fp-title-divider__dot"></span><span class="fp-title-divider__diamond"></span><span class="fp-title-divider__dot"></span><span class="fp-title-divider__line"></span></div>'
         + '<nav class="fp-title-blades">' + blades.map((b, i) => '<div class="fp-title-blade ' + (i === activeBlade ? 'is-active' : '') + '"><span class="fp-title-blade__left"><span class="fp-title-blade__icon">' + menuBladeIconSvg(b.key) + '</span><span>' + esc(b.label) + '</span></span>' + (i === activeBlade ? '<span class="fp-title-blade__chev">&gt;</span>' : '') + '</div>').join('') + '</nav>'
-        + '</div><footer class="fp-title-footer"><span class="fp-title-hex">' + menuBladeIconSvg('load') + '</span><span>已登记 3 名角色</span><span class="fp-title-footer__diamond"></span><span>2 个世界</span><span class="fp-title-footer__rule"></span><span class="fp-title-footer__ver fp-tabular">' + esc(cfg.versionStr || 'v0.5.0') + '</span></footer></div></section>';
+        + '</div><footer class="fp-title-footer"><span class="fp-title-hex">' + menuBladeIconSvg('load') + '</span><span>已登记 3 名角色</span><span class="fp-title-footer__diamond"></span><span>2 个世界</span><span class="fp-title-footer__rule"></span><span class="fp-title-footer__ver fp-tabular">' + esc(cfg.versionStr || 'v0.6.0') + '</span></footer></div></section>';
     }
 
     function renderExploreHud(hud) {
       const host = document.getElementById('freeport-hud');
+      host.classList.remove('is-hidden');
       const party = hud.party || [
         { id: 'thorin', name_zh: '索林', level: 8, hp: 62, max_hp: 74, mp: 42, max_mp: 50, portrait: 'hero_dwarf_ranger' },
         { id: 'erin', name_zh: '艾琳', level: 6, hp: 46, max_hp: 52, mp: 54, max_mp: 60, portrait: 'hero_woodelf_druid' },
@@ -1575,29 +1644,24 @@ function buildV05Webgl2Html() {
         +   '<div class="fp-party-rail" data-hud-island="party_rail">' + party.map((m, idx) => (
               '<div class="fp-party-card ' + (idx === 0 ? 'is-leader' : '') + '">'
               + '<img class="fp-party-card__img" src="/ui/portraits/' + esc(m.portrait) + '.webp" alt="' + esc(m.name_zh) + '"/>'
-              + '<span class="fp-party-card__lv fp-tabular">L' + m.level + '</span>'
-              + '<div class="fp-party-card__bars"><div class="fp-party-card__hp" style="width:' + (m.hp / m.max_hp * 100).toFixed(1) + '%"></div><div class="fp-party-card__mp" style="width:' + (m.mp / m.max_mp * 100).toFixed(1) + '%"></div></div></div>'
+              + '<div class="fp-party-card__meta"><div class="fp-party-card__row"><span class="fp-party-card__name">' + esc(m.name_zh) + '</span><span class="fp-party-card__lv fp-tabular">Lv.' + m.level + '</span></div>'
+              + '<div class="fp-bar"><span class="fp-bar__fill fp-bar__fill--hp" style="width:' + (m.hp / m.max_hp * 100).toFixed(1) + '%"></span></div>'
+              + '<div class="fp-bar"><span class="fp-bar__fill fp-bar__fill--mp" style="width:' + (m.mp / m.max_mp * 100).toFixed(1) + '%"></span></div></div></div>'
             )).join('') + '</div>'
-        +   '<div class="fp-tl-chips">'
-        +     '<div class="fp-rank-chip" data-hud-island="rank_chip">' + atlasSpriteHtml('guild_f', 16) + '<span>F阶</span></div>'
-        +     '<div class="fp-weather-pill" data-hud-island="weather_pill">' + atlasSpriteHtml('seasons', 16) + '<span>初春</span><span class="fp-weather-pill__sep">|</span><span>天气晴朗</span></div>'
-        +   '</div>'
+        +   '<div class="fp-guild-pill" data-hud-island="guild_pill">' + atlasSpriteHtml('guild_f', 18) + '<span>行会 F</span><span class="fp-guild-pill__sep"></span><span class="fp-tabular">740/1000</span></div>'
         + '</aside>'
         + '<aside class="fp-tr-cluster">'
-        +   '<div class="fp-tr-toolbar" data-hud-island="tr_toolbar">'
-        +     '<span class="fp-icon-btn">' + toolbarSvg('bag') + '</span>'
-        +     '<span class="fp-icon-btn">' + toolbarSvg('wardrobe') + '</span>'
-        +     '<span class="fp-icon-btn">' + toolbarSvg('trophy') + '</span>'
-        +     '<span class="fp-icon-btn">' + toolbarSvg('journal') + '</span>'
-        +     '<span class="fp-icon-btn">' + toolbarSvg('key') + '</span>'
-        +     '<span class="fp-compass-dial">' + compassDialSvg(heading) + '</span>'
+        +   '<div class="fp-utility-bar" data-hud-island="utility_bar">'
+        +     '<span class="fp-util-btn">' + toolbarSvg('bag') + '<span class="fp-util-btn__key">B</span></span>'
+        +     '<span class="fp-util-btn">' + toolbarSvg('wardrobe') + '<span class="fp-util-btn__key">C</span></span>'
+        +     '<span class="fp-util-btn">' + toolbarSvg('trophy') + '<span class="fp-util-btn__key">G</span></span>'
+        +     '<span class="fp-util-btn">' + toolbarSvg('journal') + '<span class="fp-util-btn__key">J</span></span>'
+        +     '<span class="fp-util-btn">' + toolbarSvg('key') + '<span class="fp-util-btn__key">K</span></span>'
         +   '</div>'
-        +   '<div class="fp-shared-core-pill" data-hud-island="shared_core"><svg viewBox="0 0 14 14" width="12" height="12" fill="none" stroke="#ffcf8c" stroke-width="1.4"><path d="M7 1.5L10.5 6.5L7 12.5L3.5 6.5Z"/></svg><span>共享核心</span></div>'
-        +   '<div class="fp-minimap-wrap" data-hud-island="minimap">'
-        +     '<div class="fp-minimap-ring-box"><div class="fp-minimap-ring">' + circularParchmentMinimapSvg(hud.minimap, heading) + '</div>'
-        +       '<span class="fp-minimap-cardinal fp-minimap-cardinal--n">北</span><span class="fp-minimap-cardinal fp-minimap-cardinal--e">东</span><span class="fp-minimap-cardinal fp-minimap-cardinal--s">南</span><span class="fp-minimap-cardinal fp-minimap-cardinal--w">西</span>'
-        +     '</div>'
-        +     '<div class="fp-minimap-plaque"><div class="fp-minimap-plaque__title">' + esc(hud.districtZh || '水磨坊峡谷') + '</div><div class="fp-minimap-plaque__coords fp-tabular">' + esc(hud.coordsZh || '324, 468 [M]') + '</div></div>'
+        +   '<div class="fp-minimap-block" data-hud-island="minimap">'
+        +     '<div class="fp-minimap-ring">' + circularParchmentMinimapSvg(hud.minimap, heading) + '<div class="fp-compass-overlay">' + compassDialSvg(heading) + '</div></div>'
+        +     '<div class="fp-minimap-caption"><div class="fp-minimap-district">' + esc(hud.districtZh || '水磨坊峡谷') + '</div><div class="fp-minimap-coords fp-tabular">' + esc(hud.coordsZh || '309, 464 [M]') + '</div></div>'
+        +     '<div class="fp-season-strip">' + atlasSpriteHtml('seasons', 15) + '<span>初春第 7 日</span><span class="fp-season-dot"></span><span>晴朗</span></div>'
         +   '</div>'
         + '</aside>'
         + '<div class="fp-location-pin" data-hud-island="location"><svg class="fp-location-pin__icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M7 1.5C4.8 1.5 3.2 3.1 3.2 5.2C3.2 8.2 7 12.5 7 12.5C7 12.5 10.8 8.2 10.8 5.2C10.8 3.1 9.2 1.5 7 1.5Z"/><circle cx="7" cy="5.3" r="1.4" fill="currentColor"/></svg><span>' + esc(hud.locationPinZh || '灰帆自由港·水磨坊大道') + '</span></div>'
@@ -1617,8 +1681,9 @@ function buildV05Webgl2Html() {
         + '<div class="fp-dice-chip" data-hud-island="dice">' + atlasSpriteHtml('dice', 15) + '<span>骰录</span></div>';
     }
 
-    function renderOtsDialogueAndJournalUi(cfg = {}) {
+    function renderOtsDialogueAndJournalUi() {
       const host = document.getElementById('freeport-hud');
+      host.classList.remove('is-hidden');
       const entries = [
         { title: '灰帆港水磨坊引水复轮', tag: '奇遇', teal: false, desc: '沿南岬海门石拱与山城石阶巡勘山腰水脉，开启主闸令水轮复转并注满蓝石石槽。' },
         { title: '工匠阶梯台地悬拱巡礼', tag: '手作', teal: false, desc: '穿过下城石阶与双层石拱廊道，在工匠转角远眺双钟塔尖与东崖要塞天际线。' },
@@ -1665,8 +1730,17 @@ function buildV05Webgl2Html() {
       host.innerHTML = folioHtml + otsHtml;
     }
 
+    function clearHud() {
+      const host = document.getElementById('freeport-hud');
+      host.innerHTML = '';
+      host.classList.add('is-hidden');
+    }
+
     function auditHud() {
       const host = document.getElementById('freeport-hud');
+      if (host.classList.contains('is-hidden') || !host.innerHTML.trim()) {
+        return { hidden: true, overflowCount: 0, overflows: [], blurViolations: 0, overlaps: 0, debugHits: [], loadedImgs: 0, totalImgs: 0, atlasSprites: 0 };
+      }
       const overflows = [];
       let blurViolations = 0;
       for (const el of host.querySelectorAll('*')) {
@@ -1685,7 +1759,6 @@ function buildV05Webgl2Html() {
         for (let j = i + 1; j < islands.length; j += 1) {
           const a = islands[i], b = islands[j];
           if ((a.id === 'journal_folio' && b.id === 'dialogue') || (a.id === 'dialogue' && b.id === 'journal_folio')) {
-            // Check inner folio shell vs dialogue bar instead of full-screen backdrop
             const sh = host.querySelector('.fp-folio-shell')?.getBoundingClientRect();
             const dg = host.querySelector('.fp-ots-dialogue')?.getBoundingClientRect();
             if (sh && dg && sh.left < dg.right && sh.right > dg.left && sh.top < dg.bottom && sh.bottom > dg.top) overlaps += 1;
@@ -1699,7 +1772,7 @@ function buildV05Webgl2Html() {
       const debugHits = forbidden.filter((t) => allText.includes(t));
       const loadedImgs = [...host.querySelectorAll('img')].filter((im) => im.complete && im.naturalWidth > 0).length;
       const totalImgs = host.querySelectorAll('img').length;
-      return { overflowCount: overflows.length, overflows: overflows.slice(0, 6), blurViolations, overlaps, debugHits, loadedImgs, totalImgs, atlasSprites: host.querySelectorAll('.fp-atlas-sprite').length };
+      return { hidden: false, overflowCount: overflows.length, overflows: overflows.slice(0, 6), blurViolations, overlaps, debugHits, loadedImgs, totalImgs, atlasSprites: host.querySelectorAll('.fp-atlas-sprite').length };
     }
 
     async function preloadUi() {
@@ -1717,18 +1790,194 @@ function buildV05Webgl2Html() {
       await Promise.all(urls.map((u) => new Promise((res) => { const im = new Image(); im.onload = res; im.onerror = res; im.src = u; })));
     }
 
-    window.__v05InitWorld = async function(worldCfg) {
-      await preloadUi();
-      if (worldCfg.aerialUniforms) {
-        const au = worldCfg.aerialUniforms;
-        if (au.aerial_beta0 != null) uAerial.uAerialBeta0.value = Number(au.aerial_beta0);
-        if (au.aerial_scale_height_m != null) uAerial.uAerialScaleHeight.value = Number(au.aerial_scale_height_m);
-        if (au.aerial_near_start_m != null) uAerial.uAerialNearStart.value = Number(au.aerial_near_start_m);
-        if (Array.isArray(au.aerial_air_color)) uAerial.uAerialAirColor.value.setRGB(au.aerial_air_color[0], au.aerial_air_color[1], au.aerial_air_color[2], THREE.SRGBColorSpace);
-        if (Array.isArray(au.aerial_sun_inscatter_color)) uAerial.uAerialSunInscatter.value.setRGB(au.aerial_sun_inscatter_color[0], au.aerial_sun_inscatter_color[1], au.aerial_sun_inscatter_color[2], THREE.SRGBColorSpace);
+    // ========================================================================
+    // 5. Core 6-Pass Rendering Engine (Beauty + Albedo + Normals + Depth + Semantic + Shadow/AO)
+    // ========================================================================
+    let activeShotCamera = null;
+    let activeShotFrame = null;
+
+    function setGroupVisible(list, vis) {
+      for (let i = 0; i < list.length; i += 1) list[i].visible = vis;
+    }
+
+    function renderMirroredWaterReflection(cam, frame) {
+      const { scene, skyDome, opaqueMeshes, waterMeshes } = worldState;
+      const waterY = frame.water.planarWaterY ?? 0.0;
+      if (!frame.water.planarReflectionEnabled || waterMeshes.length === 0) {
+        waterUniforms.uPlanarReflValid.value = 0.0;
+        return;
       }
-      worldState = await buildLiveV05World(worldCfg);
-      return worldState.stats;
+
+      // Only pay for the offscreen planar reflection render when a sea-level water mesh intersects the view frustum
+      const frustum = new THREE.Frustum().setFromProjectionMatrix(
+        new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
+      );
+      let seaWaterVisible = false;
+      for (const wm of waterMeshes) {
+        if (!wm.geometry) continue;
+        if (!wm.geometry.boundingBox) wm.geometry.computeBoundingBox();
+        const bb = wm.geometry.boundingBox.clone().applyMatrix4(wm.matrixWorld);
+        if (Math.abs((bb.min.y + bb.max.y) * 0.5 - waterY) < 2.5 && frustum.intersectsBox(bb)) {
+          seaWaterVisible = true;
+          break;
+        }
+      }
+      if (!seaWaterVisible) {
+        waterUniforms.uPlanarReflValid.value = 0.0;
+        return;
+      }
+
+      const reflCam = cam.clone();
+      reflCam.position.set(cam.position.x, 2.0 * waterY - cam.position.y, cam.position.z);
+      const lookDir = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion);
+      const reflTarget = reflCam.position.clone().add(new THREE.Vector3(lookDir.x, -lookDir.y, lookDir.z).multiplyScalar(100.0));
+      reflCam.up.set(0, 1, 0);
+      reflCam.lookAt(reflTarget);
+      reflCam.updateMatrixWorld(true);
+      reflCam.updateProjectionMatrix();
+
+      waterUniforms.uPlanarReflMatrix.value.multiplyMatrices(reflCam.projectionMatrix, reflCam.matrixWorldInverse);
+      waterUniforms.uPlanarReflValid.value = 1.0;
+      waterUniforms.uPlanarWaterY.value = waterY;
+
+      const prevSkyPos = skyDome.position.clone();
+      skyDome.position.copy(reflCam.position);
+      sharedUniforms.uV06ClipBelowY.value = waterY - 0.14;
+      sharedUniforms.uV06DiagMode.value = 0.0;
+      setGroupVisible(waterMeshes, false);
+      setGroupVisible(opaqueMeshes, true);
+      skyDome.visible = true;
+
+      renderer.setRenderTarget(postPipeline.waterReflTarget);
+      renderer.clear(true, true, true);
+      renderer.render(scene, reflCam);
+
+      sharedUniforms.uV06ClipBelowY.value = -1e6;
+      skyDome.position.copy(prevSkyPos);
+    }
+
+    function syncWaterShadowUniforms(csmRig, frame, W, H, cam) {
+      waterUniforms.uResolution.value.set(W, H);
+      waterUniforms.uCameraNear.value = cam.near;
+      waterUniforms.uCameraFar.value = cam.far;
+      waterUniforms.tSceneColor.value = postPipeline.opaqueTarget.texture;
+      waterUniforms.tSceneDepth.value = postPipeline.opaqueTarget.depthTexture;
+      waterUniforms.tPlanarRefl.value = postPipeline.waterReflTarget.texture;
+      waterUniforms.uSunColorLin.value.setRGB(...frame.sun.colorLinear);
+      waterUniforms.uSunIntensity.value = frame.sun.intensity;
+      waterUniforms.uWaterShadowBias.value.set(...frame.shadows.biases);
+      waterUniforms.uWaterShadowMapSize.value = frame.shadows.mapSize;
+
+      const l0 = csmRig.lights[0], l1 = csmRig.lights[1], l2 = csmRig.lights[2];
+      if (l0?.shadow?.map && l1?.shadow?.map && l2?.shadow?.map) {
+        waterUniforms.uWaterShadowMap0.value = l0.shadow.map.texture;
+        waterUniforms.uWaterShadowMap1.value = l1.shadow.map.texture;
+        waterUniforms.uWaterShadowMap2.value = l2.shadow.map.texture;
+        waterUniforms.uWaterShadowMat0.value.copy(l0.shadow.matrix);
+        waterUniforms.uWaterShadowMat1.value.copy(l1.shadow.matrix);
+        waterUniforms.uWaterShadowMat2.value.copy(l2.shadow.matrix);
+        waterUniforms.uWaterShadowsReady.value = 1.0;
+      } else {
+        waterUniforms.uWaterShadowsReady.value = 0.0;
+      }
+    }
+
+    function renderDiagnosticChannel(channel) {
+      if (!activeShotCamera || !activeShotFrame || !worldState) {
+        throw new Error('No active 3D shot prepared for diagnostic channel: ' + channel);
+      }
+      const { scene, skyDome, opaqueMeshes, waterMeshes } = worldState;
+      const cam = activeShotCamera;
+      const frame = activeShotFrame;
+
+      if (channel === 'beauty') {
+        sharedUniforms.uV06DiagMode.value = 0.0;
+        postPipeline.renderTonemapToScreen(frame);
+        return;
+      }
+      if (channel === 'depth') {
+        postPipeline.renderDepthDiagnosticToScreen(cam);
+        return;
+      }
+      if (channel === 'shadow_ao') {
+        postPipeline.renderShadowAoDiagnosticToScreen();
+        return;
+      }
+      if (channel === 'albedo' || channel === 'normals') {
+        // Render into offscreen LinearSRGB WebGLRenderTarget so ZERO shaders recompile, then blit to canvas!
+        sharedUniforms.uV06DiagMode.value = DIAGNOSTIC_MODE_INDEX[channel];
+        setGroupVisible(opaqueMeshes, true);
+        skyDome.visible = true;
+        setGroupVisible(waterMeshes, false);
+        renderer.setRenderTarget(postPipeline.diagColorTarget);
+        renderer.clear(true, true, true);
+        renderer.render(scene, cam);
+        if (waterMeshes.length > 0) {
+          setGroupVisible(opaqueMeshes, false);
+          skyDome.visible = false;
+          setGroupVisible(waterMeshes, true);
+          renderer.render(scene, cam);
+          setGroupVisible(opaqueMeshes, true);
+          skyDome.visible = true;
+        }
+        sharedUniforms.uV06DiagMode.value = 0.0;
+        postPipeline.blitTextureToScreen(postPipeline.diagColorTarget.texture);
+        return;
+      }
+      if (channel === 'semantic_ids') {
+        const saved = [];
+        try {
+          setGroupVisible(opaqueMeshes, true);
+          setGroupVisible(waterMeshes, true);
+          skyDome.visible = false;
+          scene.traverse((obj) => {
+            if (!obj.isMesh || obj.userData.isSkyDome) return;
+            const clsId = obj.userData.semanticClassId ?? SEMANTIC_CLASS_BY_KEY.prop.id;
+            const origMat = obj.material;
+            saved.push([obj, origMat]);
+            const isDouble = Array.isArray(origMat)
+              ? origMat.some((m) => m?.side === THREE.DoubleSide)
+              : (origMat?.side === THREE.DoubleSide);
+            obj.material = (isDouble ? semanticMatDouble : semanticMatFront).get(clsId) || semanticMatFront.get(SEMANTIC_CLASS_BY_KEY.prop.id);
+          });
+          const skySem = SEMANTIC_CLASS_BY_KEY.sky;
+          renderer.setRenderTarget(postPipeline.diagColorTarget);
+          renderer.setClearColor(new THREE.Color().setRGB(skySem.rgb[0] / 255, skySem.rgb[1] / 255, skySem.rgb[2] / 255, THREE.LinearSRGBColorSpace), 1);
+          renderer.clear(true, true, true);
+          renderer.render(scene, cam);
+          postPipeline.blitTextureToScreen(postPipeline.diagColorTarget.texture);
+        } finally {
+          for (const [obj, origMat] of saved) obj.material = origMat;
+          renderer.setClearColor(0x000000, 1);
+          skyDome.visible = true;
+        }
+        return;
+      }
+      throw new Error('Unknown diagnostic channel: ' + channel);
+    }
+
+    let uiPreloaded = false;
+
+    window.__v05InitWorld = async function(worldCfg, snapKey = 'default') {
+      if (!uiPreloaded) {
+        await preloadUi();
+        uiPreloaded = true;
+      }
+      if (activeSnapKey === snapKey && worldState) {
+        return worldState.stats;
+      }
+      return await buildLiveWorld(worldCfg, snapKey);
+    };
+
+    window.__v05GetProvenance = function() {
+      return glProvenance;
+    };
+
+    window.__v05RenderDiagnostic = async function(channel) {
+      clearHud();
+      renderDiagnosticChannel(channel);
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      return { ok: true, channel };
     };
 
     window.__v05RenderShot = async function(shot) {
@@ -1736,47 +1985,118 @@ function buildV05Webgl2Html() {
       const H = shot.height || 1080;
       renderer.setPixelRatio(1);
       renderer.setSize(W, H, false);
+      postPipeline.resize(W, H);
 
       if (shot.mode === 'title') {
+        activeShotCamera = null;
+        activeShotFrame = null;
+        renderer.setRenderTarget(null);
         renderer.clear(true, true, true);
-        renderTitleUi(shot.titleCfg || { versionStr: 'v0.5.0', activeBlade: 0 });
-      } else {
-        const { scene, skyDome, sunLight, fillLight } = worldState;
-        const sunDir = new THREE.Vector3(...(shot.sunDir || [0.42, 0.50, -0.76])).normalize();
-        uAerial.uAerialSunDir.value.copy(sunDir);
-        if (shot.aerialBeta0 != null) uAerial.uAerialBeta0.value = Number(shot.aerialBeta0);
-        if (shot.aerialNearStart != null) uAerial.uAerialNearStart.value = Number(shot.aerialNearStart);
-        if (shot.aerialScaleHeight != null) uAerial.uAerialScaleHeight.value = Number(shot.aerialScaleHeight);
-        if (shot.exposure != null) renderer.toneMappingExposure = Number(shot.exposure);
+        if (shot.noHud) clearHud();
+        else renderTitleUi(shot.titleCfg || { versionStr: 'v0.6.0', activeBlade: 0 });
+        const imgs = [...document.querySelectorAll('#freeport-hud img')];
+        await Promise.all(imgs.map((im) => im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; })));
+        if (document.fonts && document.fonts.ready) await document.fonts.ready;
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        return {
+          ok: true,
+          id: shot.id,
+          mode: shot.mode,
+          width: W,
+          height: H,
+          backend: PROOF_BACKEND_LABEL,
+          gl_renderer: glProvenance.gl_renderer,
+          skipped_glbs: worldState?.stats?.skipped_glbs ?? 0,
+          hudAudit: auditHud(),
+        };
+      }
 
-        const cam = new THREE.PerspectiveCamera(shot.fovDeg || 68, W / H, shot.near || 0.15, shot.far || 4800);
-        cam.position.set(shot.camPos[0], shot.camPos[1], shot.camPos[2]);
-        cam.lookAt(shot.camTarget[0], shot.camTarget[1], shot.camTarget[2]);
-        cam.updateMatrixWorld(true);
+      const { scene, skyDome, csmRig, opaqueMeshes, waterMeshes } = worldState;
+      const frame = resolveLightingFrame({
+        camPos: shot.camPos,
+        camTarget: shot.camTarget,
+        snapshotLighting: shot.snapshotLighting || null,
+        snapshotAerial: shot.snapshotAerial || null,
+        aerialBeta0: shot.aerialBeta0,
+        aerialNearStartM: shot.aerialNearStart,
+        aerialScaleHeightM: shot.aerialScaleHeight,
+        exposure: shot.exposure,
+        honorSnapshotSun: Boolean(shot.honorSnapshotSun),
+      });
+      currentFrame = frame;
+      syncSharedUniformsFromFrame(sharedUniforms, frame);
 
-        skyDome.position.copy(cam.position);
+      // Ensure PMREM envMap sun is 100% IDENTICAL (<= 0.01 deg) to active sunDir!
+      const envInfo = getAlignedEnvMap(frame);
+      scene.environment = envInfo.texture;
+      scene.environmentIntensity = frame.environment.intensity;
+      const sunEnvAngleDeg = vectorAngleDeg(frame.sun.dir, envInfo.envMapSunDir);
 
-        // Anchor directional sun shadow frustum right on the shot's hero focus area
-        const shFocus = shot.shadowCenter ? new THREE.Vector3(...shot.shadowCenter) : new THREE.Vector3().lerpVectors(cam.position, new THREE.Vector3(...shot.camTarget), 0.25);
-        const shHalf = shot.shadowHalf || 85.0;
-        sunLight.position.copy(shFocus).addScaledVector(sunDir, 180.0);
-        sunLight.target.position.copy(shFocus);
-        sunLight.target.updateMatrixWorld(true);
-        sunLight.shadow.camera.left = -shHalf;
-        sunLight.shadow.camera.right = shHalf;
-        sunLight.shadow.camera.top = shHalf;
-        sunLight.shadow.camera.bottom = -shHalf;
-        sunLight.shadow.camera.updateProjectionMatrix();
-        fillLight.position.copy(shFocus).addScaledVector(sunDir, -120.0).add(new THREE.Vector3(0, 65, 0));
+      const cam = new THREE.PerspectiveCamera(shot.fovDeg || 68, W / H, shot.near || 0.18, shot.far || 4800);
+      cam.position.set(shot.camPos[0], shot.camPos[1], shot.camPos[2]);
+      cam.lookAt(shot.camTarget[0], shot.camTarget[1], shot.camTarget[2]);
+      cam.updateMatrixWorld(true);
+      cam.updateProjectionMatrix();
 
-        renderer.clear(true, true, true);
+      skyDome.position.copy(cam.position);
+      const cascades = csmRig.update(cam, shot.camTarget, frame);
+
+      // Pass 1: Opaque Linear HDR + Hardware DepthTexture + 3-Cascade 2048^2 Shadow Maps
+      sharedUniforms.uV06DiagMode.value = 0.0;
+      sharedUniforms.uV06ClipBelowY.value = -1e6;
+      setGroupVisible(opaqueMeshes, true);
+      skyDome.visible = true;
+      setGroupVisible(waterMeshes, false);
+      renderer.shadowMap.needsUpdate = true;
+      renderer.setRenderTarget(postPipeline.opaqueTarget);
+      renderer.clear(true, true, true);
+      renderer.render(scene, cam);
+      const sceneTris = renderer.info.render.triangles;
+      const sceneCalls = renderer.info.render.calls;
+
+      // Pass 2: Half-Res Projective Planar Coastal Reflection (reuses 3-cascade shadow maps!)
+      renderMirroredWaterReflection(cam, frame);
+
+      // Pass 3: Multi-Tap Screen-Space Depth AO + Bilateral Blur + AO Composite -> beautyHdrTarget
+      postPipeline.renderDepthAoPasses(cam, frame);
+
+      // Pass 4: Water & Waterfall Pass onto beautyHdrTarget (manual hardware depth test + absorption + foam + CSM shadows)
+      syncWaterShadowUniforms(csmRig, frame, W, H, cam);
+      if (waterMeshes.length > 0) {
+        setGroupVisible(opaqueMeshes, false);
+        skyDome.visible = false;
+        setGroupVisible(waterMeshes, true);
+        sharedUniforms.uV06DiagMode.value = 0.0;
+        renderer.setRenderTarget(postPipeline.beautyHdrTarget);
         renderer.render(scene, cam);
+        setGroupVisible(opaqueMeshes, true);
+        skyDome.visible = true;
+      }
 
-        if (shot.mode === 'ots_dialogue_journal') {
-          renderOtsDialogueAndJournalUi(shot.dialogueCfg || {});
-        } else {
-          renderExploreHud(shot.hud || {});
-        }
+      // Pass 5: Raw 3-Cascade Shadow + SunNdl + BakedAO AOV pass -> shadowDiagTarget
+      sharedUniforms.uV06DiagMode.value = DIAGNOSTIC_MODE_INDEX.shadow_ao;
+      setGroupVisible(opaqueMeshes, true);
+      skyDome.visible = true;
+      setGroupVisible(waterMeshes, false);
+      renderer.setRenderTarget(postPipeline.shadowDiagTarget);
+      renderer.clear(true, true, true);
+      renderer.render(scene, cam);
+      sharedUniforms.uV06DiagMode.value = 0.0;
+
+      // Pass 6: Measure honest GPU pixel metrics (lit_to_shadow_ratio, shadow_pixel_pct, mean_ssao, luma histogram)
+      const pixelMetrics = postPipeline.measureMetrics(frame);
+
+      // Pass 7: Final AgX/ACESFilmic Tonemap + Linear-to-sRGB Output to screen canvas
+      postPipeline.renderTonemapToScreen(frame);
+      activeShotCamera = cam;
+      activeShotFrame = frame;
+
+      if (shot.noHud) {
+        clearHud();
+      } else if (shot.mode === 'ots_dialogue_journal') {
+        renderOtsDialogueAndJournalUi(shot.dialogueCfg || {});
+      } else {
+        renderExploreHud(shot.hud || {});
       }
 
       const imgs = [...document.querySelectorAll('#freeport-hud img')];
@@ -1787,12 +2107,48 @@ function buildV05Webgl2Html() {
       return {
         ok: true,
         id: shot.id,
+        mode: shot.mode,
         width: W,
         height: H,
-        tris: renderer.info.render.triangles,
-        calls: renderer.info.render.calls,
+        backend: PROOF_BACKEND_LABEL,
+        is_native_godot_forward_plus: false,
+        gl_renderer: glProvenance.gl_renderer,
+        gl_vendor: glProvenance.gl_vendor,
+        tris: sceneTris,
+        calls: sceneCalls,
+        skipped_glbs: worldState.stats.skipped_glbs,
+        sun_dir: frame.sun.dir.map((v) => Number(v.toFixed(5))),
+        env_map_sun_dir: envInfo.envMapSunDir.map((v) => Number(v.toFixed(5))),
+        sun_env_angle_deg: Number(sunEnvAngleDeg.toFixed(5)),
+        sun_cam_dot: Number((frame.sunCamDot ?? 0).toFixed(4)),
+        sun_elevation_deg: Number(frame.sun.elevationDeg.toFixed(2)),
+        sun_azimuth_deg: Number(frame.sun.azimuthDeg.toFixed(2)),
+        sun_source: frame.sunSource,
+        fill_light_enabled: Boolean(frame.fillLight.enabled),
+        aerial_stage: frame.aerial.stage,
+        tonemap_operator: frame.tonemap.operator,
+        cascades: cascades.map((c) => ({
+          index: c.index,
+          zNear: Number(c.zNear.toFixed(2)),
+          zFar: Number(c.zFar.toFixed(2)),
+          halfExtent: Number(c.halfExtent.toFixed(2)),
+          texelSizeM: Number(c.texelSizeM.toFixed(4)),
+          mapSize: c.mapSize,
+        })),
+        ...pixelMetrics,
         hudAudit: auditHud(),
       };
+    };
+
+    window.__v05RestoreShotBeautyAndHud = async function(shot) {
+      if (activeShotFrame) {
+        postPipeline.renderTonemapToScreen(activeShotFrame);
+      }
+      if (shot.noHud) clearHud();
+      else if (shot.mode === 'ots_dialogue_journal') renderOtsDialogueAndJournalUi(shot.dialogueCfg || {});
+      else if (shot.mode !== 'title') renderExploreHud(shot.hud || {});
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      return { ok: true };
     };
 
     window.__v05Ready = true;
@@ -1801,8 +2157,13 @@ function buildV05Webgl2Html() {
 </html>`;
 }
 
-function startLocalV05Server({ threeRoot, dumpBinPath, glbRegistry }) {
+// ============================================================================
+// 4. Local HTTP Server (Multi-Snapshot + v06-proof-lighting.mjs + GLB Registry)
+// ============================================================================
+
+function startLocalV05Server({ threeRoot, dumpBinMap, glbRegistry }) {
   const html = buildV05Webgl2Html();
+  const lightingModulePath = path.join(__dirname, 'v06-proof-lighting.mjs');
   const hudCssPath = path.join(__dirname, 'lib', 'freeport-hud-overlay.css');
   const tokensCssPath = path.join(REPO_ROOT, 'src', 'ui', 'design', 'tokens.css');
   const portraitsDir = path.join(REPO_ROOT, 'godot', 'assets', 'ui', 'portraits');
@@ -1825,7 +2186,8 @@ function startLocalV05Server({ threeRoot, dumpBinPath, glbRegistry }) {
         if (p === '/' || p === '/index.html') {
           res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
           res.end(html);
-        } else if (p === '/tokens.css') sendFile(tokensCssPath, 'text/css; charset=utf-8');
+        } else if (p === '/v06-proof-lighting.mjs') sendFile(lightingModulePath, 'application/javascript; charset=utf-8');
+        else if (p === '/tokens.css') sendFile(tokensCssPath, 'text/css; charset=utf-8');
         else if (p === '/freeport-hud-overlay.css') sendFile(hudCssPath, 'text/css; charset=utf-8');
         else if (p === '/freeport.webp') sendFile(freeportWebpPath, 'image/webp');
         else if (p.startsWith('/ui/portraits/')) {
@@ -1836,8 +2198,11 @@ function startLocalV05Server({ threeRoot, dumpBinPath, glbRegistry }) {
           const resolved = path.resolve(atlasDir, path.basename(p.slice('/ui/atlas/'.length)));
           if (!resolved.startsWith(atlasDir + path.sep)) { res.writeHead(403); res.end('Forbidden'); return; }
           sendFile(resolved);
-        } else if (p === '/dump.bin') sendFile(dumpBinPath, 'application/octet-stream');
-        else if (p === '/glb') {
+        } else if (p === '/dump.bin') {
+          const snapKey = reqUrl.searchParams.get('snap') || 'default';
+          const binPath = dumpBinMap.get(snapKey) || dumpBinMap.values().next().value;
+          sendFile(binPath, 'application/octet-stream');
+        } else if (p === '/glb') {
           const idx = Number(reqUrl.searchParams.get('id'));
           sendFile((Number.isInteger(idx) && idx >= 0 && idx < glbRegistry.length) ? glbRegistry[idx] : null, 'model/gltf-binary');
         } else if (p.startsWith('/vendor/three/')) {
@@ -1859,11 +2224,37 @@ function startLocalV05Server({ threeRoot, dumpBinPath, glbRegistry }) {
   });
 }
 
-function buildSixV05ProofShots(outDir, width, height) {
-  const mkExploreShot = ({ id, file, camPos, camTarget, fovDeg, far, sunDir, shadowCenter, shadowHalf, aerialBeta0, aerialNearStart, districtZh, locationPinZh, coordsZh, blips }) => ({
+// ============================================================================
+// 5. Proof Shot Definitions (Canonical Golden-Hour Parity Across All Hero Views)
+// ============================================================================
+
+export function buildSixV05ProofShots(outDir, width, height, opts = {}) {
+  const noHud = Boolean(opts.noHud);
+  const diagnostics = Boolean(opts.diagnostics);
+  const honorSnapshotSun = Boolean(opts.honorSnapshotSun);
+
+  const mkExploreShot = ({
     id,
+    cameraId,
+    file,
+    camPos,
+    camTarget,
+    fovDeg,
+    far,
+    aerialBeta0,
+    aerialNearStart,
+    districtZh,
+    locationPinZh,
+    coordsZh,
+    blips,
+  }) => ({
+    id,
+    cameraId,
     outPath: path.join(outDir, file),
     mode: 'explore',
+    noHud,
+    diagnostics,
+    honorSnapshotSun,
     width,
     height,
     camPos,
@@ -1871,12 +2262,9 @@ function buildSixV05ProofShots(outDir, width, height) {
     fovDeg: fovDeg ?? 68,
     near: 0.18,
     far: far ?? 4800,
-    sunDir: sunDir || [0.46, 0.48, -0.75],
-    shadowCenter,
-    shadowHalf: shadowHalf ?? 90,
-    aerialBeta0: aerialBeta0 ?? 0.00032,
-    aerialNearStart: aerialNearStart ?? 185,
-    exposure: 1.12,
+    aerialBeta0: aerialBeta0 ?? GOLDEN_HOUR_LIGHTING_PRESET.aerial.beta0,
+    aerialNearStart: aerialNearStart ?? GOLDEN_HOUR_LIGHTING_PRESET.aerial.nearStartM,
+    exposure: GOLDEN_HOUR_LIGHTING_PRESET.tonemap.exposure,
     hud: {
       headingDeg: makeHeadingDeg(camPos, camTarget),
       districtZh,
@@ -1891,23 +2279,23 @@ function buildSixV05ProofShots(outDir, width, height) {
   return [
     {
       id: '01_freeport_title',
+      cameraId: 'title',
       outPath: path.join(outDir, 'seed_v050_01_freeport_title.png'),
       mode: 'title',
+      noHud,
+      diagnostics: false,
       width,
       height,
-      titleCfg: { versionStr: 'v0.5.0', activeBlade: 0 },
+      titleCfg: { versionStr: 'v0.6.0', activeBlade: 0 },
     },
     mkExploreShot({
       id: '02_hydromill_hillside_h1',
+      cameraId: 'H1',
       file: 'seed_v050_02_hydromill_hillside_h1.png',
-      // Live Hydro-Mill forecourt view framing full spinning waterwheel, cascading waterfall, sluice archway, plunge trough, Tomas & rising stepped hillside terraces, pines & upper buildings!
       camPos: [-308.5, 36.8, -463.5],
       camTarget: [-301.5, 40.6, -508.0],
       fovDeg: 72,
-      sunDir: [0.62, 0.44, 0.65],
-      shadowCenter: [-304.0, 38.0, -490.0],
-      shadowHalf: 78,
-      aerialBeta0: 0.00028,
+      aerialBeta0: 0.00026,
       districtZh: '水磨坊峡谷',
       locationPinZh: '灰帆自由港·水磨坊大道',
       coordsZh: '309, 464 [M]',
@@ -1919,14 +2307,11 @@ function buildSixV05ProofShots(outDir, width, height) {
     }),
     mkExploreShot({
       id: '03_south_bluff_arch_h2',
+      cameraId: 'H2',
       file: 'seed_v050_03_south_bluff_arch_h2.png',
-      // H2 South Coastal Bluff Overlook (zero foreground clutter) framing stratified headland cliffs, walkable arch_south_bluff_sea_gate on right headland, dense pine forest, coastal bay, L05 Three-Arch Bridge & Harbor Brigantine!
       camPos: [-309.5, 32.0, -424.0],
       camTarget: [-234.0, 10.5, -298.0],
       fovDeg: 74,
-      sunDir: [-0.54, 0.44, 0.72],
-      shadowCenter: [-290.0, 18.0, -372.0],
-      shadowHalf: 108,
       aerialBeta0: 0.00024,
       districtZh: '南岬观海崖',
       locationPinZh: '灰帆自由港·南岬海门崖道',
@@ -1938,17 +2323,14 @@ function buildSixV05ProofShots(outDir, width, height) {
     }),
     mkExploreShot({
       id: '04_guild_corner_citadel_h3',
+      cameraId: 'H3',
       file: 'seed_v050_04_guild_corner_citadel_h3.png',
-      // H3 Mill-to-Guild Climbing Corner crest (zero foreground boulder occlusion) framing stepped hillside roofs, L13 Guildhall, unobstructed L18 twin bell spire, L17 Acropolis & L20 eastern keep + soaring alpine peaks!
       camPos: [-150.0, 62.0, -595.0],
       camTarget: [250.0, 152.0, -1145.0],
       fovDeg: 64,
       far: 4800,
-      sunDir: [0.68, 0.40, 0.62],
-      shadowCenter: [-120.0, 54.0, -645.0],
-      shadowHalf: 115,
       aerialBeta0: 0.00026,
-      aerialNearStart: 220,
+      aerialNearStart: 205,
       districtZh: '工匠阶梯台地',
       locationPinZh: '灰帆自由港·工匠阶梯转角',
       coordsZh: '150, 595 [M]',
@@ -1959,14 +2341,11 @@ function buildSixV05ProofShots(outDir, width, height) {
     }),
     mkExploreShot({
       id: '05_market_climbing_stairs',
+      cameraId: 'Market',
       file: 'seed_v050_05_market_climbing_stairs.png',
-      // Unobstructed climbing perspective looking NNW across multi-tier sculpted hillside buildings (T36-T54), vaulted three-arch stone bridges (Y=42m & Y=50m), weathered ashlar retaining walls, pines & alpine peaks!
       camPos: [-204.0, 43.0, -456.0],
       camTarget: [-234.0, 50.5, -558.0],
       fovDeg: 68,
-      sunDir: [0.64, 0.46, 0.61],
-      shadowCenter: [-226.0, 44.0, -510.0],
-      shadowHalf: 102,
       aerialBeta0: 0.00026,
       districtZh: '下城石阶长街',
       locationPinZh: '灰帆自由港·市集登城石阶',
@@ -1978,8 +2357,12 @@ function buildSixV05ProofShots(outDir, width, height) {
     }),
     {
       id: '06_ots_dialogue_journal',
+      cameraId: 'H3',
       outPath: path.join(outDir, 'seed_v050_06_ots_dialogue_journal.png'),
       mode: 'ots_dialogue_journal',
+      noHud,
+      diagnostics: false,
+      honorSnapshotSun,
       width,
       height,
       camPos: [-150.0, 62.0, -595.0],
@@ -1987,23 +2370,40 @@ function buildSixV05ProofShots(outDir, width, height) {
       fovDeg: 64,
       near: 0.18,
       far: 4800,
-      sunDir: [0.68, 0.40, 0.62],
-      shadowCenter: [-120.0, 54.0, -645.0],
-      shadowHalf: 115,
       aerialBeta0: 0.00026,
-      aerialNearStart: 220,
-      exposure: 1.12,
+      aerialNearStart: 205,
+      exposure: GOLDEN_HOUR_LIGHTING_PRESET.tonemap.exposure,
     },
   ];
 }
 
+function applySnapshotCameraMetadata(shot, dump) {
+  const cam = dump?.camera || dump?.camera_pose || null;
+  if (!cam) return shot;
+  const pos = cam.pos || cam.position || null;
+  const lookAt = cam.look_at || cam.target || cam.lookAt || null;
+  const updated = { ...shot };
+  if (Array.isArray(pos) && pos.length === 3) updated.camPos = pos.map(Number);
+  if (Array.isArray(lookAt) && lookAt.length === 3) updated.camTarget = lookAt.map(Number);
+  if (Number.isFinite(cam.fov_deg ?? cam.fovDeg)) updated.fovDeg = Number(cam.fov_deg ?? cam.fovDeg);
+  if (Number.isFinite(cam.near_m ?? cam.near)) updated.near = Number(cam.near_m ?? cam.near);
+  if (Number.isFinite(cam.far_m ?? cam.far)) updated.far = Number(cam.far_m ?? cam.far);
+  if (updated.hud && updated.camPos && updated.camTarget) {
+    updated.hud = {
+      ...updated.hud,
+      headingDeg: makeHeadingDeg(updated.camPos, updated.camTarget),
+    };
+  }
+  return updated;
+}
+
+// ============================================================================
+// 6. Main Orchestration (Per-Camera Dispatch + 6-Pass Export + proof_metrics.json)
+// ============================================================================
+
 async function main() {
   const args = parseCliArgs(process.argv);
-  const dumpJsonPath = path.join(args.snapshotDir, 'v05_world_dump.json');
-  const dumpBinPath = path.join(args.snapshotDir, 'v05_world_dump.bin');
-  if (!fs.existsSync(dumpJsonPath) || !fs.existsSync(dumpBinPath)) {
-    throw new Error(`Missing v0.5 snapshot pack at ${args.snapshotDir} — run headless_export_v05_snapshot.gd first!`);
-  }
+  const snapshotPlan = resolveSnapshotPlan(args.snapshotDir);
 
   const pw = resolvePlaywrightRuntime();
   if (!pw.available) throw new Error(`Playwright unavailable: ${pw.reason}`);
@@ -2011,50 +2411,89 @@ async function main() {
   const threeRoot = resolveThreeRoot(roots);
   if (!threeRoot) throw new Error('Three.js not found in node_modules/three');
 
-  const dump = JSON.parse(fs.readFileSync(dumpJsonPath, 'utf8'));
-  const glbIndex = new Map();
-  const glbRegistry = [];
-  const registerGlb = (absPath) => {
-    if (!absPath) return null;
-    let resolved = absPath;
-    if (!fs.existsSync(resolved)) resolved = resolveAssetPath(path.basename(absPath), roots);
-    if (!resolved || !fs.existsSync(resolved)) return null;
-    if (!glbIndex.has(resolved)) {
-      glbIndex.set(resolved, glbRegistry.length);
-      glbRegistry.push(resolved);
-    }
-    return `/glb?id=${glbIndex.get(resolved)}`;
-  };
+  let shots = buildSixV05ProofShots(args.outDir, args.width, args.height, {
+    noHud: args.noHud,
+    diagnostics: args.diagnostics,
+    honorSnapshotSun: args.honorSnapshotSun,
+  });
 
-  const glbInstances = [];
-  for (const a of (dump.hydrated_assets || [])) {
-    const url = registerGlb(a.glb_abs_path);
-    if (!url) continue;
-    glbInstances.push({ asset_id: a.asset_id, url, lod: a.lod ?? 0, mat4: a.mat4 });
+  if (args.onlyShots) {
+    shots = shots.filter((s) => args.onlyShots.has(s.id) || args.onlyShots.has(s.cameraId));
+  } else if (args.noHud) {
+    // In pure-scene --no-hud mode, skip 2D title and dialogue overlay frames by default
+    shots = shots.filter((s) => s.mode === 'explore');
   }
 
-  const instancedGlbBatches = [];
-  for (const b of (dump.instanced_glb_batches || [])) {
-    const url = registerGlb(b.glb_abs_path);
-    if (!url) continue;
-    instancedGlbBatches.push({
-      asset_id: b.asset_id,
-      url,
-      layer: b.layer,
-      lod: b.lod ?? 2,
-      category: b.category,
-      count: b.count,
-      xforms: b.xforms,
+  fs.mkdirSync(args.outDir, { recursive: true });
+  const diagDir = path.join(args.outDir, 'diagnostics');
+  if (args.diagnostics) fs.mkdirSync(diagDir, { recursive: true });
+
+  // Resolve and strictly validate GLBs for every snapshot pack referenced by our shots
+  const glbIndex = new Map();
+  const glbRegistry = [];
+  const dumpBinMap = new Map();
+  const worldConfigsBySnapKey = {};
+
+  const resolveEntryForShot = (shot) => {
+    if (snapshotPlan.mode === 'single_snapshot') return snapshotPlan.defaultEntry;
+    const byKey = snapshotPlan.byCameraKey;
+    return byKey.get(shot.id.toLowerCase())
+      || byKey.get(String(shot.cameraId || '').toLowerCase())
+      || byKey.get(canonicalizeCameraKey(shot.id))
+      || byKey.get(canonicalizeCameraKey(shot.cameraId))
+      || snapshotPlan.defaultEntry;
+  };
+
+  const preparedShots = [];
+  for (const shot of shots) {
+    if (shot.mode === 'title') {
+      preparedShots.push({ ...shot, snapshotKey: null, snapshotDir: null, diagOutputs: null });
+      continue;
+    }
+    const entry = resolveEntryForShot(shot);
+    const snapKey = entry.key;
+    let loaded = worldConfigsBySnapKey[snapKey];
+    if (!loaded) {
+      const dump = JSON.parse(fs.readFileSync(entry.jsonPath, 'utf8'));
+      const bindings = collectSnapshotGlbBindings(dump, roots, glbIndex, glbRegistry);
+      dumpBinMap.set(snapKey, entry.binPath);
+      loaded = {
+        snapKey,
+        dir: entry.dir,
+        dumpMeta: {
+          schema: dump.schema || 'unknown',
+          camera: dump.camera || dump.camera_pose || null,
+          lighting_frame: dump.lighting_frame || dump.lighting || null,
+          aerial_uniforms: dump.aerial_uniforms || null,
+        },
+        worldCfg: {
+          aerialUniforms: dump.aerial_uniforms || null,
+          arrayMeshes: dump.array_meshes || [],
+          multiMeshes: dump.multimeshes || [],
+          glbInstances: bindings.glbInstances,
+          instancedGlbBatches: bindings.instancedGlbBatches,
+        },
+      };
+      worldConfigsBySnapKey[snapKey] = loaded;
+    }
+
+    const withCam = applySnapshotCameraMetadata(shot, loaded.dumpMeta);
+    const diagOutputs = (args.diagnostics && withCam.mode === 'explore')
+      ? Object.fromEntries(DIAGNOSTIC_MODES.map((ch) => [ch, path.join(diagDir, `${withCam.id}_${ch}.png`)]))
+      : null;
+
+    preparedShots.push({
+      ...withCam,
+      snapshotKey: snapKey,
+      snapshotDir: loaded.dir,
+      snapshotLighting: loaded.dumpMeta.lighting_frame,
+      snapshotAerial: loaded.dumpMeta.aerial_uniforms,
+      diagOutputs,
     });
   }
 
-  let shots = buildSixV05ProofShots(args.outDir, args.width, args.height);
-  if (args.onlyShots) {
-    shots = shots.filter((s) => args.onlyShots.has(s.id));
-  }
-  fs.mkdirSync(args.outDir, { recursive: true });
-
-  const { server, baseUrl } = await startLocalV05Server({ threeRoot, dumpBinPath, glbRegistry });
+  // Group 3D shots by snapshotKey to avoid redundant binary reload while preserving per-camera fidelity
+  const { server, baseUrl } = await startLocalV05Server({ threeRoot, dumpBinMap, glbRegistry });
 
   const pyRunner = `
 import json, sys
@@ -2077,6 +2516,8 @@ if cfg.get("executable_path") and not cfg.get("is_headless_shell"):
 
 results = []
 console_errors = []
+world_stats_by_key = {}
+
 with sync_playwright() as p:
     kw = {"headless": True, "args": launch_args}
     if cfg.get("executable_path"):
@@ -2089,35 +2530,64 @@ with sync_playwright() as p:
     page = context.new_page()
     page.on("pageerror", lambda e: console_errors.append(f"pageerror: {e}"))
     page.on("console", lambda m: console_errors.append(f"console.{m.type}: {m.text}") if m.type == "error" else None)
-    page.goto(cfg["base_url"], wait_until="domcontentloaded", timeout=45000)
-    page.wait_for_function("() => window.__v05Ready === true", timeout=45000)
+    page.goto(cfg["base_url"], wait_until="domcontentloaded", timeout=60000)
+    page.wait_for_function("() => window.__v05Ready === true", timeout=60000)
 
-    world_stats = page.evaluate("(wcfg) => window.__v05InitWorld(wcfg)", cfg["world_cfg"])
+    provenance = page.evaluate("() => window.__v05GetProvenance()")
+    loaded_key = None
+
     for shot in cfg["shots"]:
+        skey = shot.get("snapshotKey")
+        if skey and skey != loaded_key:
+            wcfg = cfg["world_configs"][skey]
+            wstats = page.evaluate("([wc, sk]) => window.__v05InitWorld(wc, sk)", [wcfg, skey])
+            world_stats_by_key[skey] = wstats
+            loaded_key = skey
+
         meta = page.evaluate("(s) => window.__v05RenderShot(s)", shot)
-        page.screenshot(path=shot["outPath"], type="png")
-        results.append({"outPath": shot["outPath"], "meta": meta})
+        page.screenshot(path=shot["outPath"], type="png", timeout=120000, animations="disabled")
+
+        diag_paths = {}
+        if shot.get("diagOutputs"):
+            for ch, out_p in shot["diagOutputs"].items():
+                page.evaluate("(c) => window.__v05RenderDiagnostic(c)", ch)
+                page.screenshot(path=out_p, type="png", timeout=120000, animations="disabled")
+                diag_paths[ch] = out_p
+            page.evaluate("(s) => window.__v05RestoreShotBeautyAndHud(s)", shot)
+
+        results.append({
+            "id": shot["id"],
+            "outPath": shot["outPath"],
+            "snapshotKey": skey,
+            "snapshotDir": shot.get("snapshotDir"),
+            "diagOutputs": diag_paths,
+            "meta": meta,
+        })
+
     browser.close()
 
-print(json.dumps({"ok": True, "worldStats": world_stats, "results": results, "consoleErrors": console_errors}))
+print(json.dumps({
+    "ok": True,
+    "provenance": provenance,
+    "worldStatsByKey": world_stats_by_key,
+    "results": results,
+    "consoleErrors": console_errors,
+}))
 `;
 
   try {
     const t0 = performance.now();
+    const worldConfigsPayload = Object.fromEntries(
+      Object.entries(worldConfigsBySnapKey).map(([k, v]) => [k, v.worldCfg])
+    );
     const stdinPayload = JSON.stringify({
       base_url: baseUrl,
       width: args.width,
       height: args.height,
       executable_path: pw.executablePath,
       is_headless_shell: pw.isHeadlessShell,
-      world_cfg: {
-        aerialUniforms: dump.aerial_uniforms || null,
-        arrayMeshes: dump.array_meshes || [],
-        multiMeshes: dump.multimeshes || [],
-        glbInstances,
-        instancedGlbBatches,
-      },
-      shots,
+      world_configs: worldConfigsPayload,
+      shots: preparedShots,
     });
 
     const stdout = await new Promise((resolve, reject) => {
@@ -2126,8 +2596,8 @@ print(json.dumps({"ok": True, "worldStats": world_stats, "results": results, "co
       const errChunks = [];
       const timer = setTimeout(() => {
         child.kill('SIGKILL');
-        reject(new Error('V05 WebGL2 proof render timed out after 300s'));
-      }, 300000);
+        reject(new Error('V06 WebGL2 proof render timed out after 600s'));
+      }, 600000);
       child.stdout.on('data', (d) => outChunks.push(d));
       child.stderr.on('data', (d) => errChunks.push(d));
       child.on('close', (code) => {
@@ -2142,15 +2612,80 @@ print(json.dumps({"ok": True, "worldStats": world_stats, "results": results, "co
 
     const parsed = JSON.parse(stdout.trim());
     const elapsedMs = Math.round(performance.now() - t0);
-    console.log('[V05-PROOF] World Loaded:', JSON.stringify(parsed.worldStats));
+    const prov = parsed.provenance || { backend: PROOF_BACKEND_LABEL, gl_renderer: 'unknown' };
+
+    let totalSkippedGlbs = 0;
+    for (const st of Object.values(parsed.worldStatsByKey || {})) {
+      totalSkippedGlbs += Number(st?.skipped_glbs || 0);
+    }
+
+    const shotMetrics = [];
     for (const item of parsed.results) {
       const m = item.meta || {};
       const a = m.hudAudit || {};
+
+      // Embed honest WebGL2 provenance metadata into every exported PNG
+      stampPngFileProvenance(item.outPath, {
+        backend: prov.backend,
+        gl_renderer: prov.gl_renderer,
+        channel: args.noHud ? 'beauty_no_hud' : 'beauty',
+        lighting_preset: GOLDEN_HOUR_LIGHTING_PRESET.id,
+      });
+      for (const [ch, pth] of Object.entries(item.diagOutputs || {})) {
+        stampPngFileProvenance(pth, {
+          backend: prov.backend,
+          gl_renderer: prov.gl_renderer,
+          channel: ch,
+          lighting_preset: GOLDEN_HOUR_LIGHTING_PRESET.id,
+        });
+      }
+
+      shotMetrics.push({
+        id: item.id,
+        out_path: item.outPath,
+        snapshot_key: item.snapshotKey,
+        snapshot_dir: item.snapshotDir,
+        backend: prov.backend,
+        is_native_godot_forward_plus: false,
+        gl_renderer: prov.gl_renderer,
+        width: m.width,
+        height: m.height,
+        tris: m.tris ?? 0,
+        calls: m.calls ?? 0,
+        skipped_glbs: m.skipped_glbs ?? 0,
+        lit_to_shadow_ratio: m.lit_to_shadow_ratio ?? null,
+        lit_to_shadow_display_ratio: m.lit_to_shadow_display_ratio ?? null,
+        shadow_pixel_pct: m.shadow_pixel_pct ?? null,
+        cast_shadow_pixel_pct: m.cast_shadow_pixel_pct ?? null,
+        mean_ssao: m.mean_ssao ?? null,
+        p5_luma: m.p5_luma ?? null,
+        p50_luma: m.p50_luma ?? null,
+        p95_luma: m.p95_luma ?? null,
+        overexposed_pct: m.overexposed_pct ?? null,
+        sun_dir: m.sun_dir ?? null,
+        env_map_sun_dir: m.env_map_sun_dir ?? null,
+        sun_env_angle_deg: m.sun_env_angle_deg ?? null,
+        sun_cam_dot: m.sun_cam_dot ?? null,
+        sun_elevation_deg: m.sun_elevation_deg ?? null,
+        sun_azimuth_deg: m.sun_azimuth_deg ?? null,
+        sun_source: m.sun_source ?? null,
+        fill_light_enabled: m.fill_light_enabled ?? false,
+        aerial_stage: m.aerial_stage ?? GOLDEN_HOUR_LIGHTING_PRESET.aerial.stage,
+        tonemap_operator: m.tonemap_operator ?? GOLDEN_HOUR_LIGHTING_PRESET.tonemap.operator,
+        cascades: m.cascades ?? null,
+        diagnostics: Object.keys(item.diagOutputs || {}).length > 0 ? item.diagOutputs : null,
+        hud_audit: a,
+      });
+
       console.log(
-        `[V05-PROOF] ${path.basename(item.outPath)} ${m.width}x${m.height}`
+        `[V06-PROOF] ${path.basename(item.outPath)} [${prov.backend} | ${prov.gl_renderer}] ${m.width}x${m.height}`
         + ` tris=${m.tris ?? 0} calls=${m.calls ?? 0}`
-        + ` hud(ovf=${a.overflowCount ?? 0} ovl=${a.overlaps ?? 0} blur=${a.blurViolations ?? 0} dbg=${(a.debugHits || []).length} imgs=${a.loadedImgs ?? 0}/${a.totalImgs ?? 0} atlas=${a.atlasSprites ?? 0})`
+        + (m.lit_to_shadow_ratio != null
+          ? ` lit/shd=${m.lit_to_shadow_ratio} shdPct=${m.shadow_pixel_pct}% sunDot=${m.sun_cam_dot} sunEnvErr=${m.sun_env_angle_deg}deg ssao=${m.mean_ssao}`
+          : '')
+        + ` skippedGlbs=${m.skipped_glbs ?? 0}`
       );
+
       if ((a.debugHits || []).length > 0) {
         throw new Error(`Debug copy violation in ${item.outPath}: ${a.debugHits.join(', ')}`);
       }
@@ -2158,16 +2693,60 @@ print(json.dumps({"ok": True, "worldStats": world_stats, "results": results, "co
         throw new Error(`Blur violation in ${item.outPath}`);
       }
     }
-    if ((parsed.consoleErrors || []).length > 0) {
-      console.warn('[V05-PROOF] Console errors:', parsed.consoleErrors.join(' | '));
+
+    const metricsOutPath = args.metricsOut || path.join(args.outDir, 'proof_metrics.json');
+    const metricsPayload = {
+      schema: 'seed_v06_webgl2_proof_metrics_v1',
+      generated_at_utc: new Date().toISOString(),
+      elapsed_ms: elapsedMs,
+      backend: prov.backend,
+      is_native_godot_forward_plus: false,
+      gl_renderer: prov.gl_renderer,
+      gl_vendor: prov.gl_vendor || 'unknown',
+      gl_version: prov.gl_version || 'unknown',
+      snapshot_mode: snapshotPlan.mode,
+      snapshot_root: snapshotPlan.rootDir,
+      no_hud: args.noHud,
+      diagnostics_enabled: args.diagnostics,
+      diagnostic_channels: args.diagnostics ? [...DIAGNOSTIC_MODES] : [],
+      skipped_glbs: totalSkippedGlbs,
+      lighting_preset: {
+        id: GOLDEN_HOUR_LIGHTING_PRESET.id,
+        sun_elevation_deg: GOLDEN_HOUR_LIGHTING_PRESET.sun.elevationDeg,
+        sun_azimuth_deg: GOLDEN_HOUR_LIGHTING_PRESET.sun.azimuthDeg,
+        sun_intensity: GOLDEN_HOUR_LIGHTING_PRESET.sun.intensity,
+        sun_color: GOLDEN_HOUR_LIGHTING_PRESET.sun.colorHex,
+        hemi_intensity: GOLDEN_HOUR_LIGHTING_PRESET.hemisphere.intensity,
+        fill_light_enabled: GOLDEN_HOUR_LIGHTING_PRESET.fillLight.enabled,
+        env_map_intensity: GOLDEN_HOUR_LIGHTING_PRESET.environment.intensity,
+        csm_cascades: GOLDEN_HOUR_LIGHTING_PRESET.shadows.cascades,
+        csm_splits_m: [...GOLDEN_HOUR_LIGHTING_PRESET.shadows.splitsM],
+        csm_map_size: GOLDEN_HOUR_LIGHTING_PRESET.shadows.mapSize,
+        aerial_stage: GOLDEN_HOUR_LIGHTING_PRESET.aerial.stage,
+        tonemap_operator: GOLDEN_HOUR_LIGHTING_PRESET.tonemap.operator,
+      },
+      world_stats_by_snapshot: parsed.worldStatsByKey || {},
+      shots: shotMetrics,
+      console_errors: parsed.consoleErrors || [],
+    };
+    fs.writeFileSync(metricsOutPath, JSON.stringify(metricsPayload, null, 2) + '\n', 'utf8');
+
+    if (totalSkippedGlbs > 0) {
+      throw new Error(`[WP-060-B] Non-zero skipped_glbs (${totalSkippedGlbs}) detected!`);
     }
-    console.log(`[V05-PROOF] Completed ${parsed.results.length} shots in ${elapsedMs}ms -> ${args.outDir}`);
+    if ((parsed.consoleErrors || []).length > 0) {
+      console.warn('[V06-PROOF] Console errors:', parsed.consoleErrors.join(' | '));
+    }
+    console.log(`[V06-PROOF] Completed ${parsed.results.length} shot(s) in ${elapsedMs}ms -> ${args.outDir} (metrics: ${metricsOutPath})`);
   } finally {
     await new Promise((r) => server.close(r));
   }
 }
 
-main().catch((err) => {
-  console.error('[V05-PROOF] Fatal error:', err);
-  process.exit(1);
-});
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === __filename;
+if (isMain) {
+  main().catch((err) => {
+    console.error('[V06-PROOF] Fatal error:', err);
+    process.exit(1);
+  });
+}

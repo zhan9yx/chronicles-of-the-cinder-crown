@@ -131,11 +131,14 @@ var _catalog_loaded_ids: Dictionary = {}
 var _catalog_uses_direct_mesh: Dictionary = {}
 var _foliage_sim_time_s: float = 0.0
 
-# v0.5.0 Multi-Tier Habitat Renderer Delegation State (WP-050-P)
+# v0.5.0 / v0.6.0 Multi-Tier Habitat Renderer Delegation State (WP-050-P / WP-060-F)
 var _habitat_renderer: Node3D = null
 var _habitat_v5_configured: bool = false
 var _habitat_v5_plan_digest: String = ""
 var _habitat_v5_seed: int = 0
+var _habitat_camera_fov_deg: float = 72.0
+var _habitat_viewport_h: float = 1080.0
+var _has_explicit_habitat_projection: bool = false
 
 
 func _process(delta: float) -> void:
@@ -561,10 +564,72 @@ func set_habitat_quality_tier(tier: String) -> void:
 		_habitat_renderer.call("set_quality_tier", tier)
 
 
-func set_habitat_focus_position(world_pos: Vector3) -> void:
+func set_habitat_camera_projection(fov_deg: float, viewport_h: float) -> void:
+	if not is_nan(fov_deg) and fov_deg > 0.0:
+		_habitat_camera_fov_deg = clampf(fov_deg, 20.0, 140.0)
+	if not is_nan(viewport_h) and viewport_h > 0.0:
+		_habitat_viewport_h = clampf(viewport_h, 240.0, 4320.0)
+	_has_explicit_habitat_projection = true
+	_ensure_habitat_renderer()
+	if _habitat_renderer != null and is_instance_valid(_habitat_renderer) and _habitat_renderer.has_method("set_camera_projection"):
+		_habitat_renderer.call("set_camera_projection", _habitat_camera_fov_deg, _habitat_viewport_h)
+
+
+func get_habitat_camera_projection() -> Dictionary:
+	if _habitat_renderer != null and is_instance_valid(_habitat_renderer) and _habitat_renderer.has_method("get_camera_projection"):
+		var res_v: Variant = _habitat_renderer.call("get_camera_projection")
+		if res_v is Dictionary:
+			return res_v as Dictionary
+	return {
+		"fov_deg": _habitat_camera_fov_deg,
+		"viewport_h": _habitat_viewport_h,
+	}
+
+
+func set_habitat_focus_position(
+	world_pos: Vector3,
+	fov_deg: float = -1.0,
+	viewport_h: float = -1.0
+) -> void:
+	if not is_nan(fov_deg) and fov_deg > 0.0:
+		_habitat_camera_fov_deg = clampf(fov_deg, 20.0, 140.0)
+		_has_explicit_habitat_projection = true
+	if not is_nan(viewport_h) and viewport_h > 0.0:
+		_habitat_viewport_h = clampf(viewport_h, 240.0, 4320.0)
+		_has_explicit_habitat_projection = true
+
+	var eff_fov: float = _habitat_camera_fov_deg
+	var eff_vh: float = _habitat_viewport_h
+	if not _has_explicit_habitat_projection and is_inside_tree():
+		var vp: Viewport = get_viewport()
+		if vp != null:
+			var vrect: Rect2 = vp.get_visible_rect()
+			if vrect.size.y >= 240.0:
+				eff_vh = clampf(vrect.size.y, 240.0, 4320.0)
+			var cam: Camera3D = vp.get_camera_3d()
+			if cam != null and cam.fov >= 20.0 and cam.fov <= 140.0:
+				eff_fov = cam.fov
+			_habitat_camera_fov_deg = eff_fov
+			_habitat_viewport_h = eff_vh
+
 	_ensure_habitat_renderer()
 	if _habitat_renderer != null and is_instance_valid(_habitat_renderer):
-		_habitat_renderer.call("update_focus_position", world_pos)
+		_habitat_renderer.call("update_focus_position", world_pos, eff_fov, eff_vh)
+
+
+func sync_habitat_camera(cam: Camera3D, viewport_h: float = -1.0) -> void:
+	if cam == null or not is_instance_valid(cam):
+		return
+	var eff_vh: float = viewport_h
+	if eff_vh <= 0.0:
+		var vp: Viewport = cam.get_viewport()
+		if vp != null:
+			var vrect: Rect2 = vp.get_visible_rect()
+			if vrect.size.y >= 240.0:
+				eff_vh = vrect.size.y
+	if eff_vh <= 0.0:
+		eff_vh = _habitat_viewport_h
+	set_habitat_focus_position(cam.global_position, cam.fov, eff_vh)
 
 
 func set_habitat_support_query(support_fn: Callable) -> void:
@@ -594,7 +659,13 @@ func get_habitat_stats() -> Dictionary:
 		"tile_count": 0,
 		"authoritative_instance_count": 0,
 		"estimated_visible_triangles": 0,
+		"lod0_instances": 0,
+		"lod1_instances": 0,
+		"lod2_instances": 0,
+		"crown_proxy_instances": 0,
 		"crown_proxy_count": 0,
+		"camera_fov_deg": _habitat_camera_fov_deg,
+		"viewport_height_px": _habitat_viewport_h,
 	}
 
 
@@ -623,6 +694,8 @@ func _ensure_habitat_renderer() -> void:
 		_habitat_renderer = inst as Node3D
 		_habitat_renderer.name = "SeedHabitatRenderer"
 		add_child(_habitat_renderer)
+		if _habitat_renderer.has_method("set_camera_projection"):
+			_habitat_renderer.call("set_camera_projection", _habitat_camera_fov_deg, _habitat_viewport_h)
 
 
 func _filter_habitat_packet_against_dioramas(packet: Dictionary) -> Dictionary:
@@ -719,6 +792,9 @@ func clear_world() -> void:
 	_habitat_v5_configured = false
 	_habitat_v5_plan_digest = ""
 	_habitat_v5_seed = 0
+	_habitat_camera_fov_deg = 72.0
+	_habitat_viewport_h = 1080.0
+	_has_explicit_habitat_projection = false
 
 	for root_node: Node3D in [_scatter_root, _dioramas_root]:
 		if root_node != null and is_instance_valid(root_node):

@@ -23,6 +23,8 @@ const HORIZON_AERIAL_INCLUDE_PATH: String = "res://shaders/seed_horizon_aerial.g
 const WATER_SURFACE_SHADER_PATH: String = "res://shaders/seed_water_surface.gdshader"
 
 const V5_MAX_TOTAL_TRIANGLES: int = 120000
+const V5_DEFAULT_ERROR_THRESHOLD_PX: float = 1.85
+const V5_RING3_FAR_CLIP_MARGIN_M: float = 50.0
 const V5_RING_SPECS: Array[Dictionary] = [
 	{
 		"ring_index": 1,
@@ -34,7 +36,7 @@ const V5_RING_SPECS: Array[Dictionary] = [
 		"min_step_m": 2.0,
 		"overlap_m": 16.0,
 		"recenter_m": 64.0,
-		"max_tris": 34000,
+		"max_tris": 24000,
 		"skirt_drop_m": 22.0,
 		"apply_city_cutout": true,
 	},
@@ -46,9 +48,9 @@ const V5_RING_SPECS: Array[Dictionary] = [
 		"root_step_m": 128.0,
 		"base_step_m": 16.0,
 		"min_step_m": 4.0,
-		"overlap_m": 32.0,
+		"overlap_m": 24.0,
 		"recenter_m": 128.0,
-		"max_tris": 38000,
+		"max_tris": 34000,
 		"skirt_drop_m": 42.0,
 		"apply_city_cutout": true,
 	},
@@ -60,9 +62,9 @@ const V5_RING_SPECS: Array[Dictionary] = [
 		"root_step_m": 384.0,
 		"base_step_m": 48.0,
 		"min_step_m": 12.0,
-		"overlap_m": 96.0,
+		"overlap_m": 48.0,
 		"recenter_m": 384.0,
-		"max_tris": 44000,
+		"max_tris": 62000,
 		"skirt_drop_m": 84.0,
 		"apply_city_cutout": false,
 	},
@@ -151,18 +153,22 @@ var _v5_aerial_material: ShaderMaterial = null
 var _v5_aerial_uniforms_verified: bool = false
 var _v5_fov_y_deg: float = 72.0
 var _v5_screen_height_px: float = 1080.0
-var _v5_error_threshold_px: float = 2.0
+var _v5_error_threshold_px: float = V5_DEFAULT_ERROR_THRESHOLD_PX
 var _v5_max_total_triangles: int = V5_MAX_TOTAL_TRIANGLES
 var _v5_rust_horizon_available: bool = false
 var _v5_rust_horizon_used: bool = false
 var _v5_swap_count: int = 0
 var _v5_city_cutout_rects: Array[Dictionary] = []
+var _v5_city_exclusion_bounds: Array[float] = []
 var _v5_sightline_corridors: Array[Dictionary] = []
 var _v5_spines: Array[Dictionary] = []
 var _v5_plan_ridge_ids: Dictionary = {}
 var _v5_last_cutout_quads_skipped: int = 0
 var _v5_last_sightline_clamped: int = 0
 var _v5_last_refined_cells_by_ring: Dictionary = {}
+var _v5_last_rust_options_by_ring: Dictionary = {}
+var _v5_last_rust_rings_used: Array[int] = []
+var _v5_last_budget_passes: int = 0
 
 
 func _init() -> void:
@@ -474,6 +480,11 @@ func get_ring_stats() -> Dictionary:
 		"water_uses_shader_material": _water_material is ShaderMaterial,
 		"relief_v5_enabled": _relief_v5_enabled,
 		"rust_horizon_used": _v5_rust_horizon_used,
+		"rust_rings_used": _v5_last_rust_rings_used.duplicate(),
+		"error_threshold_px": _v5_error_threshold_px,
+		"city_exclusion_bounds": _v5_city_exclusion_bounds.duplicate(),
+		"rust_options_by_ring": _v5_last_rust_options_by_ring.duplicate(true),
+		"budget_convergence_passes": _v5_last_budget_passes,
 		"aerial_uniforms_verified": _v5_aerial_uniforms_verified,
 		"swap_count": _v5_swap_count,
 		"cutout_quads_skipped": _v5_last_cutout_quads_skipped,
@@ -503,6 +514,18 @@ func is_relief_v5_enabled() -> bool:
 
 func get_city_cutout_rects() -> Array[Dictionary]:
 	return _v5_city_cutout_rects.duplicate(true)
+
+
+func get_city_exclusion_bounds() -> Array[float]:
+	return _v5_city_exclusion_bounds.duplicate()
+
+
+func get_error_threshold_px() -> float:
+	return _v5_error_threshold_px
+
+
+func get_last_rust_horizon_options() -> Dictionary:
+	return _v5_last_rust_options_by_ring.duplicate(true)
 
 
 func get_sightline_corridors() -> Array[Dictionary]:
@@ -596,6 +619,7 @@ func detach_from_world() -> void:
 	_water_sim_time_s = 0.0
 	_capital_rects.clear()
 	_v5_city_cutout_rects.clear()
+	_v5_city_exclusion_bounds.clear()
 	_v5_sightline_corridors.clear()
 	_v5_spines.clear()
 	_v5_plan_ridge_ids.clear()
@@ -606,6 +630,9 @@ func detach_from_world() -> void:
 	_v5_last_cutout_quads_skipped = 0
 	_v5_last_sightline_clamped = 0
 	_v5_last_refined_cells_by_ring.clear()
+	_v5_last_rust_options_by_ring.clear()
+	_v5_last_rust_rings_used.clear()
+	_v5_last_budget_passes = 0
 	_relief_v5_enabled = false
 	_attached = false
 
@@ -1208,7 +1235,7 @@ func configure_relief_v5(
 	_world_seed = int(options.get("seed", _world_seed))
 	_v5_fov_y_deg = clampf(float(options.get("fov_y_deg", 72.0)), 30.0, 110.0)
 	_v5_screen_height_px = clampf(float(options.get("screen_height_px", 1080.0)), 360.0, 4320.0)
-	_v5_error_threshold_px = clampf(float(options.get("error_threshold_px", 1.85)), 0.5, 12.0)
+	_v5_error_threshold_px = clampf(float(options.get("error_threshold_px", V5_DEFAULT_ERROR_THRESHOLD_PX)), 0.4, 12.0)
 	_v5_max_total_triangles = clampi(int(options.get("max_total_triangles", V5_MAX_TOTAL_TRIANGLES)), 12000, V5_MAX_TOTAL_TRIANGLES)
 	_last_ring0_outer_m = clampf(float(options.get("ring0_outer_m", RING_1_INNER_M)), 96.0, 320.0)
 
@@ -1239,8 +1266,9 @@ func configure_relief_v5(
 			_v5_rust_horizon_available = _world_gen_node.has_method("build_relief_horizon")
 			_rust_active = _v5_rust_horizon_available
 
-	# Build active city cutout footprint, protected sightline corridors, and v0.5 orography spines
+	# Build active city cutout footprint, Rust city_exclusion_bounds, protected sightline corridors, and v0.5 orography spines
 	_build_v5_city_cutout_rects(_v5_plan, options)
+	_resolve_v5_city_exclusion_bounds(_v5_plan, options)
 	_build_v5_sightline_corridors(_v5_plan, options)
 	_build_v5_orography_spines(_v5_plan)
 
@@ -1267,6 +1295,10 @@ func configure_relief_v5(
 		"seed": _world_seed,
 		"aerial_shader_ok": _v5_aerial_material != null and _v5_aerial_uniforms_verified,
 		"rust_horizon_available": _v5_rust_horizon_available,
+		"error_threshold_px": _v5_error_threshold_px,
+		"fov_y_deg": _v5_fov_y_deg,
+		"screen_height_px": _v5_screen_height_px,
+		"city_exclusion_bounds": _v5_city_exclusion_bounds.duplicate(),
 		"city_cutout_rect_count": _v5_city_cutout_rects.size(),
 		"sightline_corridor_count": _v5_sightline_corridors.size(),
 		"orography_spine_count": _v5_spines.size(),
@@ -1276,7 +1308,7 @@ func configure_relief_v5(
 	}
 
 
-## Atomically builds all 3 adaptive v0.5 relief horizon rings off-tree, swaps them into
+## Atomically builds all 3 adaptive v0.5/v0.6 relief horizon rings off-tree, swaps them into
 ## `_horizon_root` in one clean step, and frees previous ring nodes only after the swap
 ## (0 blank-frame flashes, 0 orphan node leaks, strictly <= 120,000 visible horizon tris).
 func rebuild_relief_rings_atomic(camera_pos: Vector3, ring0_outer_m: float = -1.0) -> Dictionary:
@@ -1298,14 +1330,102 @@ func rebuild_relief_rings_atomic(camera_pos: Vector3, ring0_outer_m: float = -1.
 	_v5_last_cutout_quads_skipped = 0
 	_v5_last_sightline_clamped = 0
 	_v5_last_refined_cells_by_ring.clear()
+	_v5_last_rust_options_by_ring.clear()
+	_v5_last_rust_rings_used.clear()
+	_v5_last_budget_passes = 0
 
-	# Scale ring budgets proportionally if caller configured a tighter total triangle cap
+	# Scale fallback ring budgets proportionally if caller configured a tighter total triangle cap
 	var base_budget_sum: float = 0.0
 	for sp: Dictionary in V5_RING_SPECS:
 		base_budget_sum += float(sp["max_tris"])
 	var budget_scale: float = minf(1.0, float(_v5_max_total_triangles) / maxf(base_budget_sum, 1.0))
 
-	# Phase 1: Build ALL 3 new ring subtrees strictly OFF-TREE
+	# Phase 1A: Query live Rust `build_relief_horizon` across ALL 3 rings at `_v5_error_threshold_px`
+	# (default 1.85 px) and converge cleanly under `_v5_max_total_triangles` (120,000) while
+	# protecting primary alpine ridges & peaks (Ring 3) and near headlands (Ring 1) from degradation
+	# or silent fallback to GDScript.
+	var rust_meshes: Dictionary = {}
+	var rust_errs: Dictionary = {
+		1: _v5_error_threshold_px,
+		2: _v5_error_threshold_px,
+		3: _v5_error_threshold_px,
+	}
+	var rust_ok: Dictionary = {1: false, 2: false, 3: false}
+	var rust_total_tris: int = 0
+
+	if _v5_rust_horizon_available and _world_gen_node != null and is_instance_valid(_world_gen_node):
+		for spec: Dictionary in V5_RING_SPECS:
+			var ridx: int = int(spec["ring_index"])
+			var eff_inner: float = eff_r0 if ridx == 1 else float(spec["inner_m"])
+			var md: Dictionary = _try_build_rust_relief_horizon(spec, camera_pos, eff_inner, float(rust_errs[ridx]))
+			if bool(md.get("ok", false)):
+				rust_meshes[ridx] = md
+				rust_ok[ridx] = true
+				rust_total_tris += int(md.get("triangle_count", 0))
+
+		# Budget convergence loop (runs 0 times when total <= 120k, e.g. V1; 1 pass on H1/H2/H3/V4)
+		var target_tris: int = maxi(6000, int(floor(float(_v5_max_total_triangles) * 0.985)))
+		var pass_iter: int = 0
+		while rust_total_tris > _v5_max_total_triangles and pass_iter < 3:
+			pass_iter += 1
+			var r1_t: int = int((rust_meshes.get(1, {}) as Dictionary).get("triangle_count", 0))
+			var r2_t: int = int((rust_meshes.get(2, {}) as Dictionary).get("triangle_count", 0))
+			var r3_t: int = int((rust_meshes.get(3, {}) as Dictionary).get("triangle_count", 0))
+			var excess: int = rust_total_tris - target_tris
+
+			# Pass 1 fast path: absorb modest overflow purely on mid-foothill Ring 2 so Ring 1 (near
+			# headlands) and Ring 3 (primary alpine ridges & peaks) BOTH remain at exact 1.85 px!
+			if pass_iter == 1 and bool(rust_ok[2]) and r2_t > 0 and (r2_t - excess) >= maxi(18000, int(floor(float(r2_t) * 0.62))):
+				var desired_r2: int = r2_t - excess
+				var ratio_r2: float = float(r2_t) / maxf(float(desired_r2), 1.0)
+				var cur_e2: float = float(rust_errs[2])
+				var new_e2: float = clampf(cur_e2 * pow(ratio_r2, 1.0 / 0.72), cur_e2 * 1.06, 8.0)
+				var spec2: Dictionary = V5_RING_SPECS[1]
+				var md2: Dictionary = _try_build_rust_relief_horizon(spec2, camera_pos, float(spec2["inner_m"]), new_e2)
+				if bool(md2.get("ok", false)):
+					rust_errs[2] = new_e2
+					rust_meshes[2] = md2
+					rust_total_tris = r1_t + int(md2.get("triangle_count", 0)) + r3_t
+					continue
+
+			# Alpine-priority dynamic budget allocation: Ring 3 (56%) > Ring 2 (27%) > Ring 1 (17%),
+			# redistributing any unused Ring 1 headroom directly into Ring 3 & Ring 2.
+			var cap_1: int = maxi(2000, int(floor(float(target_tris) * 0.17)))
+			var cap_2: int = maxi(2000, int(floor(float(target_tris) * 0.27)))
+			var cap_3: int = maxi(2000, target_tris - cap_1 - cap_2)
+			if bool(rust_ok[1]) and r1_t < cap_1:
+				var surplus_1: int = cap_1 - r1_t
+				var give_r3: int = mini(surplus_1, maxi(0, r3_t - cap_3))
+				cap_3 += give_r3
+				cap_2 += (surplus_1 - give_r3)
+				cap_1 = r1_t
+			var ring_caps: Dictionary = {1: cap_1, 2: cap_2, 3: cap_3}
+
+			var new_total: int = 0
+			for spec: Dictionary in V5_RING_SPECS:
+				var ridx: int = int(spec["ring_index"])
+				if not bool(rust_ok[ridx]):
+					continue
+				var cur_t: int = int((rust_meshes[ridx] as Dictionary).get("triangle_count", 0))
+				var desired_t: int = int(ring_caps[ridx])
+				if cur_t <= desired_t:
+					new_total += cur_t
+					continue
+				var ratio: float = float(cur_t) / maxf(float(desired_t), 1.0)
+				var cur_e: float = float(rust_errs[ridx])
+				var new_e: float = clampf(cur_e * pow(ratio, 1.0 / 0.74), cur_e * 1.08, 12.0)
+				var eff_inner: float = eff_r0 if ridx == 1 else float(spec["inner_m"])
+				var md_new: Dictionary = _try_build_rust_relief_horizon(spec, camera_pos, eff_inner, new_e)
+				if bool(md_new.get("ok", false)):
+					rust_errs[ridx] = new_e
+					rust_meshes[ridx] = md_new
+					new_total += int(md_new.get("triangle_count", 0))
+				else:
+					new_total += cur_t
+			rust_total_tris = new_total
+		_v5_last_budget_passes = pass_iter
+
+	# Phase 1B: Build ALL 3 new ring subtrees strictly OFF-TREE
 	var staged_rings: Dictionary = {}
 	var staged_total_tris: int = 0
 	var used_rust_any: bool = false
@@ -1321,11 +1441,14 @@ func rebuild_relief_rings_atomic(camera_pos: Vector3, ring0_outer_m: float = -1.
 		)
 
 		var mesh_data: Dictionary = {}
-		if _v5_rust_horizon_available and _world_gen_node != null and is_instance_valid(_world_gen_node):
-			var rust_cap: int = maxi(2000, remaining_budget - (V5_RING_SPECS.size() - 1 - spec_i) * 4000)
-			mesh_data = _try_build_rust_relief_horizon(spec, camera_pos, eff_inner, rust_cap)
-			if bool(mesh_data.get("ok", false)):
+		if bool(rust_ok[ridx]) and rust_meshes.has(ridx):
+			var cand: Dictionary = rust_meshes[ridx] as Dictionary
+			var cand_tris: int = int(cand.get("triangle_count", 0))
+			var reserve_later: int = (V5_RING_SPECS.size() - 1 - spec_i) * 2000
+			if cand_tris > 0 and cand_tris <= maxi(2000, remaining_budget - reserve_later):
+				mesh_data = cand
 				used_rust_any = true
+				_v5_last_rust_rings_used.append(ridx)
 		if not bool(mesh_data.get("ok", false)):
 			mesh_data = _build_v5_ring_quadtree(spec, camera_pos, eff_inner, ring_cap)
 
@@ -1398,6 +1521,7 @@ uniform float daylight_factor : hint_range(0.0, 1.0) = 1.0;
 uniform vec3 night_sky_color : source_color = vec3(0.045, 0.068, 0.125);
 uniform float alpine_snowline_m : hint_range(80.0, 380.0) = 260.0;
 uniform float strata_contrast : hint_range(0.0, 1.5) = 0.85;
+uniform float crag_normal_strength : hint_range(0.0, 1.2) = 0.42;
 
 varying vec3 v_world_pos;
 varying vec3 v_world_normal;
@@ -1420,6 +1544,30 @@ float h_vnoise(vec2 p) {
 	);
 }
 
+float h_ridged(vec2 p) {
+	float n = h_vnoise(p) * 2.0 - 1.0;
+	float r = 1.0 - abs(n);
+	return r * r;
+}
+
+// Multi-scale world-space alpine rock ridge & crag relief field (macro spurs + meso facets + fine grain).
+// Rotated axes plus diagonal elevation skew produce faceted granite/slate rock crags on Ring 2-3
+// ranges instead of smooth Gouraud clay triangles, with ZERO periodic horizontal zebra striping.
+float h_eval_crag_field(vec3 wp, float fine_w) {
+	vec2 rot_a = vec2(
+		wp.x * 0.81915 - wp.z * 0.57358,
+		wp.x * 0.57358 + wp.z * 0.81915
+	);
+	vec2 rot_b = vec2(
+		wp.x * 0.42262 + wp.z * 0.90631,
+		-wp.x * 0.90631 + wp.z * 0.42262
+	);
+	float r_macro = h_ridged(rot_a * 0.024 + vec2(wp.y * 0.0085, -wp.y * 0.0062));
+	float r_meso = h_ridged(rot_b * 0.062 + vec2(-wp.y * 0.015, wp.y * 0.011));
+	float r_fine = h_vnoise(rot_a * 0.165 + vec2(wp.y * 0.028, wp.y * 0.019));
+	return r_macro * 0.52 + r_meso * 0.34 + mix(0.5, r_fine, fine_w) * 0.14;
+}
+
 void vertex() {
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -1429,14 +1577,37 @@ void vertex() {
 void fragment() {
 	vec3 wn = normalize(v_world_normal);
 	float day = clamp(daylight_factor, 0.0, 1.0);
+	float cam_dist = length(v_world_pos - CAMERA_POSITION_WORLD);
+	float fine_fade = 1.0 - smoothstep(450.0, 1750.0, cam_dist);
 
-	// Raw geological surface albedo from vertex color (ZERO baked vertex fog)
-	vec3 base_albedo = v_vert_color.rgb;
-	if (dot(base_albedo, vec3(1.0)) < 0.005) {
-		base_albedo = vec3(0.42, 0.46, 0.38);
+	// Procedural world-space alpine rock-crag micro-normal perturbation (distance-anti-aliased)
+	float eps = clamp(cam_dist * 0.0022, 1.2, 6.5);
+	float h_c = h_eval_crag_field(v_world_pos, fine_fade);
+	float h_px = h_eval_crag_field(v_world_pos + vec3(eps, 0.0, 0.0), fine_fade);
+	float h_py = h_eval_crag_field(v_world_pos + vec3(0.0, eps, 0.0), fine_fade);
+	float h_pz = h_eval_crag_field(v_world_pos + vec3(0.0, 0.0, eps), fine_fade);
+	vec3 crag_grad = vec3(h_px - h_c, h_py - h_c, h_pz - h_c) / max(eps, 0.25);
+
+	float base_steep = 1.0 - smoothstep(0.54, 0.90, wn.y);
+	float alpine_rock_zone = smoothstep(85.0, 220.0, v_world_pos.y);
+	float shore_quiet = smoothstep(1.5, 10.0, v_world_pos.y);
+	float relief_scale = clamp(0.28 + base_steep * 0.62 + alpine_rock_zone * 0.38, 0.20, 1.15) * shore_quiet;
+	vec3 tangent_grad = crag_grad - wn * dot(crag_grad, wn);
+	vec3 n_shift = tangent_grad * (crag_normal_strength * 14.0 * relief_scale);
+	float shift_len = length(n_shift);
+	if (shift_len > 0.62) {
+		n_shift *= (0.62 / shift_len);
 	}
+	vec3 perturbed_wn = normalize(wn - n_shift);
 
-	// Natural multi-scale granite/slate rocky crag variation & macro forest mottling (ZERO horizontal zebra striping!)
+	// Convert sRGB-authored vertex geological albedo to linear RGB (fixes chalky washout!)
+	vec3 raw_vert_srgb = v_vert_color.rgb;
+	if (dot(raw_vert_srgb, vec3(1.0)) < 0.005) {
+		raw_vert_srgb = vec3(0.42, 0.46, 0.38);
+	}
+	vec3 base_albedo = seed_srgb_to_linear(raw_vert_srgb);
+
+	// Multi-scale granite/slate crag tonal breakup & macro forest mottling in linear space
 	vec2 rot_p = vec2(
 		v_world_pos.x * 0.81915 - v_world_pos.z * 0.57358,
 		v_world_pos.x * 0.57358 + v_world_pos.z * 0.81915
@@ -1446,39 +1617,62 @@ void fragment() {
 	float crag_fine = h_vnoise(v_world_pos.xz * 0.068 + rot_p * 0.019);
 	float crag_mix = clamp(crag_coarse * 0.45 + crag_mid * 0.35 + crag_fine * 0.20, 0.0, 1.0);
 	float macro_var = h_vnoise(v_world_pos.xz * 0.016) * 0.60 + h_vnoise(rot_p * 0.048) * 0.40;
-	float steep_w = 1.0 - smoothstep(0.55, 0.88, wn.y);
-	vec3 slate_dark = vec3(0.41, 0.44, 0.49);
-	vec3 granite_light = vec3(0.60, 0.62, 0.66);
-	vec3 crag_rock = mix(slate_dark, granite_light, crag_mix);
-	float rock_tint_w = steep_w * clamp(strata_contrast * 0.45, 0.0, 0.55) * smoothstep(95.0, 210.0, v_world_pos.y);
-	vec3 surf_col = mix(
-		base_albedo,
-		base_albedo * mix(vec3(0.86, 0.88, 0.92), vec3(1.10, 1.11, 1.13), crag_mix),
-		steep_w * 0.50
-	);
-	surf_col = mix(surf_col, crag_rock, rock_tint_w * 0.42);
-	surf_col *= mix(0.92, 1.08, macro_var);
 
-	// Slope-aware high-altitude alpine snowcaps (y >= 260 m modulated by ridge angle & north aspect)
-	float north_aspect = clamp(-wn.z, 0.0, 1.0);
-	float ridge_mod = (crag_coarse - 0.5) * 34.0 + (crag_mid - 0.5) * 18.0;
-	float eff_snowline = alpine_snowline_m - north_aspect * 28.0 + steep_w * 72.0 + ridge_mod;
-	float alt_snow = smoothstep(eff_snowline - 24.0, eff_snowline + 48.0, v_world_pos.y) * smoothstep(0.40, 0.72, wn.y);
-	float snow_mask = clamp(max(v_vert_color.a, alt_snow), 0.0, 1.0);
-	vec3 snow_albedo = vec3(0.92, 0.94, 0.98);
-	surf_col = mix(surf_col, snow_albedo, snow_mask * 0.80);
+	float steep_w = 1.0 - smoothstep(0.52, 0.86, perturbed_wn.y);
+	vec3 slate_dark = seed_srgb_to_linear(vec3(0.34, 0.37, 0.42));
+	vec3 granite_light = seed_srgb_to_linear(vec3(0.56, 0.58, 0.61));
+	vec3 crag_rock = mix(slate_dark, granite_light, clamp(crag_mix * 0.55 + h_c * 0.45, 0.0, 1.0));
 
-	// Single-pass Astra Section 6.2 unified aerial perspective (ZERO double fog!)
+	float rock_tint_w = steep_w * clamp(strata_contrast * 0.48, 0.0, 0.58) * smoothstep(90.0, 210.0, v_world_pos.y);
+	float facet_tone = mix(0.84, 1.14, clamp(h_c * 0.65 + crag_mix * 0.35, 0.0, 1.0));
+	vec3 surf_col = mix(base_albedo, base_albedo * facet_tone, clamp(0.28 + steep_w * 0.52, 0.0, 0.85));
+	surf_col = mix(surf_col, crag_rock, rock_tint_w * 0.48);
+	surf_col *= mix(0.90, 1.10, macro_var);
+
+	// Slope-aware alpine snowpack driven by perturbed crag normals (breaks free of coarse triangle edges!)
+	float north_aspect = clamp(-perturbed_wn.z, 0.0, 1.0);
+	float ridge_mod = (crag_coarse - 0.5) * 34.0 + (h_c - 0.5) * 26.0;
+	float eff_snowline = alpine_snowline_m - north_aspect * 30.0 + steep_w * 76.0 + ridge_mod;
+	float alt_snow = smoothstep(eff_snowline - 24.0, eff_snowline + 44.0, v_world_pos.y)
+		* smoothstep(0.38, 0.72, perturbed_wn.y);
+	float vert_snow = v_vert_color.a * smoothstep(0.28, 0.64, perturbed_wn.y);
+	float snow_mask = clamp(max(vert_snow, alt_snow), 0.0, 1.0);
+	vec3 snow_albedo = seed_srgb_to_linear(vec3(0.90, 0.93, 0.97));
+	surf_col = mix(surf_col, snow_albedo, snow_mask * 0.84);
+
+	// Forested foothills mask & physical PBR roughness (rock 0.72-0.84, forest 0.78, snow 0.48-0.62)
+	float green_chroma = clamp((raw_vert_srgb.g - max(raw_vert_srgb.r, raw_vert_srgb.b)) * 4.5 + 0.35, 0.0, 1.0);
+	float forest_mask = smoothstep(6.0, 24.0, v_world_pos.y)
+		* (1.0 - smoothstep(145.0, 230.0, v_world_pos.y))
+		* smoothstep(0.56, 0.82, perturbed_wn.y)
+		* green_chroma
+		* (1.0 - snow_mask);
+	float rock_rough = mix(0.84, 0.72, clamp(h_c * 0.60 + crag_mix * 0.40, 0.0, 1.0));
+	float snow_rough = mix(0.48, 0.62, crag_mid);
+	float surf_rough = mix(rock_rough, 0.78, forest_mask);
+	surf_rough = mix(surf_rough, snow_rough, snow_mask);
+
+	// Subtle procedural crag crevice AO (concavities gently shaded, sunlit peaks preserved)
+	float crag_ao = clamp(mix(0.76, 1.0, smoothstep(0.18, 0.68, h_c)) + snow_mask * 0.14, 0.70, 1.0);
+
+	// Astra Section 6.2 height-exponential atmospheric scattering written to Godot 4 post-lighting FOG
+	// (NEVER mixed into ALBEDO so shadowed faces stay crisp and converge naturally to sky radiance!)
 	float transmittance = 1.0;
-	vec3 final_col = seed_apply_unified_aerial_perspective(
-		surf_col, wn, CAMERA_POSITION_WORLD, v_world_pos, snow_mask, day, night_sky_color, transmittance
+	FOG = seed_eval_aerial_fog_output(
+		CAMERA_POSITION_WORLD,
+		v_world_pos,
+		day,
+		night_sky_color,
+		transmittance
 	);
 
-	float fog_w = 1.0 - transmittance;
-	ALBEDO = clamp(final_col, vec3(0.015), vec3(0.985));
-	ROUGHNESS = clamp(mix(mix(0.89, 0.68, snow_mask), 0.95, fog_w * 0.65), 0.15, 0.98);
+	NORMAL = normalize((VIEW_MATRIX * vec4(perturbed_wn, 0.0)).xyz);
+	ALBEDO = clamp(surf_col, vec3(0.008), vec3(0.96));
+	ROUGHNESS = clamp(surf_rough, 0.45, 0.88);
 	METALLIC = 0.0;
-	SPECULAR = clamp(mix(mix(0.38, 0.56, snow_mask), 0.24, fog_w * 0.65), 0.12, 0.90);
+	SPECULAR = clamp(mix(mix(0.44, 0.34, forest_mask), 0.56, snow_mask), 0.25, 0.65);
+	AO = crag_ao;
+	AO_LIGHT_AFFECT = 0.25;
 }
 """
 
@@ -1519,6 +1713,7 @@ void fragment() {
 	mat.set_shader_parameter("night_sky_color", Vector3(0.045, 0.068, 0.125))
 	mat.set_shader_parameter("alpine_snowline_m", 260.0)
 	mat.set_shader_parameter("strata_contrast", 0.85)
+	mat.set_shader_parameter("crag_normal_strength", 0.42)
 	_v5_aerial_material = mat
 
 
@@ -1605,6 +1800,43 @@ func _build_v5_city_cutout_rects(plan_dict: Dictionary, options: Dictionary) -> 
 			"min_z": -1368.0,
 			"max_z": 32.0,
 		})
+
+
+func _resolve_v5_city_exclusion_bounds(plan_dict: Dictionary, options: Dictionary) -> void:
+	_v5_city_exclusion_bounds.clear()
+	var explicit_v: Variant = options.get("city_exclusion_bounds", options.get("cityExclusionBounds", null))
+	if explicit_v is Array and (explicit_v as Array).size() >= 4:
+		var a: Array = explicit_v as Array
+		var x0: float = float(a[0])
+		var z0: float = float(a[1])
+		var x1: float = float(a[2])
+		var z1: float = float(a[3])
+		if x0 < x1 and z0 < z1:
+			_v5_city_exclusion_bounds = [x0, z0, x1, z1]
+			return
+
+	var plan_b: Variant = plan_dict.get("boundsXZ", null)
+	if plan_b is Array and (plan_b as Array).size() >= 4:
+		var pb: Array = plan_b as Array
+		var x0: float = float(pb[0])
+		var z0: float = float(pb[1])
+		var x1: float = float(pb[2])
+		var z1: float = float(pb[3])
+		if x0 < x1 and z0 < z1:
+			_v5_city_exclusion_bounds = [x0, z0, x1, z1]
+			return
+
+	for rect: Dictionary in _v5_city_cutout_rects:
+		if not bool(rect.get("is_terrace", false)):
+			var rx0: float = float(rect.get("raw_min_x", rect["min_x"]))
+			var rz0: float = float(rect.get("raw_min_z", rect["min_z"]))
+			var rx1: float = float(rect.get("raw_max_x", rect["max_x"]))
+			var rz1: float = float(rect.get("raw_max_z", rect["max_z"]))
+			if rx0 < rx1 and rz0 < rz1:
+				_v5_city_exclusion_bounds = [rx0, rz0, rx1, rz1]
+				return
+
+	_v5_city_exclusion_bounds = [-460.0, -610.0, -140.0, -310.0]
 
 
 func _parse_cutout_rect(r_v: Variant, pad_m: float) -> Dictionary:
@@ -2033,7 +2265,7 @@ func _try_build_rust_relief_horizon(
 	spec: Dictionary,
 	camera_pos: Vector3,
 	eff_inner_m: float,
-	ring_tri_cap: int
+	error_threshold_px: float
 ) -> Dictionary:
 	if _world_gen_node == null or not is_instance_valid(_world_gen_node) or not _world_gen_node.has_method("build_relief_horizon"):
 		return {"ok": false}
@@ -2043,8 +2275,10 @@ func _try_build_rust_relief_horizon(
 	var base_step: float = float(spec["base_step_m"])
 	var min_step: float = float(spec["min_step_m"])
 	var overlap_m: float = float(spec["overlap_m"])
+	var apply_cutout: bool = bool(spec.get("apply_city_cutout", false))
+	var eff_err_px: float = clampf(error_threshold_px, 0.4, 12.0)
 
-	# Inspect exact GDExtension signature dynamically so Wave-3 WP-050-M bindings match seamlessly
+	# Inspect exact GDExtension signature dynamically so Rust WP-050-M bindings match seamlessly
 	var arg_count: int = -1
 	for m: Dictionary in _world_gen_node.get_method_list():
 		if str(m.get("name", "")) == "build_relief_horizon":
@@ -2055,15 +2289,21 @@ func _try_build_rust_relief_horizon(
 
 	var res_v: Variant = null
 	if arg_count == 3:
+		# Complete v0.6.0 3-arg options contract (WP-060-H: forwards exact error_threshold_px,
+		# fov_y_deg, screen_height_px, city_exclusion_bounds, trim_city_sightline, include_skirts!)
 		var opts: Dictionary = {
 			"inner_radius_m": eff_inner_m,
 			"outer_radius_m": outer_m,
 			"inner_overlap_m": overlap_m,
 			"fov_y_deg": _v5_fov_y_deg,
 			"screen_height_px": _v5_screen_height_px,
+			"error_threshold_px": eff_err_px,
 			"include_skirts": true,
 			"trim_city_sightline": (ridx == 1),
 		}
+		if apply_cutout and _v5_city_exclusion_bounds.size() == 4:
+			opts["city_exclusion_bounds"] = _v5_city_exclusion_bounds.duplicate()
+		_v5_last_rust_options_by_ring["ring_%d" % ridx] = opts.duplicate(true)
 		res_v = _world_gen_node.call("build_relief_horizon", ridx, camera_pos, opts)
 	elif arg_count == 1:
 		var req: Dictionary = {
@@ -2079,10 +2319,15 @@ func _try_build_rust_relief_horizon(
 			"overlap_m": overlap_m,
 			"fov_y_deg": _v5_fov_y_deg,
 			"screen_height_px": _v5_screen_height_px,
-			"max_triangles": ring_tri_cap,
+			"error_threshold_px": eff_err_px,
+			"include_skirts": true,
+			"trim_city_sightline": (ridx == 1),
 			"city_cutout_rects": _v5_city_cutout_rects,
 			"bake_vertex_fog": false,
 		}
+		if apply_cutout and _v5_city_exclusion_bounds.size() == 4:
+			req["city_exclusion_bounds"] = _v5_city_exclusion_bounds.duplicate()
+		_v5_last_rust_options_by_ring["ring_%d" % ridx] = req.duplicate(true)
 		res_v = _world_gen_node.call("build_relief_horizon", req)
 	elif arg_count == 8:
 		res_v = _world_gen_node.call(
@@ -2115,7 +2360,9 @@ func _try_build_rust_relief_horizon(
 
 	# Enforce active city cutout (all vertices, edge midpoints & centroid) on Rust Rings 1-2
 	# so zero green Horizon triangles ever poke through outer Capital stone terrace walls!
-	var apply_cutout: bool = bool(spec.get("apply_city_cutout", false))
+	# On Ring 3, prune only strictly invisible Chebyshev square-corner triangles whose ALL 3
+	# vertices lie beyond Euclidean `outer_m + V5_RING3_FAR_CLIP_MARGIN_M` (4550 m > 4500 m far plane),
+	# reclaiming ~8-13k corner tris for crisp alpine ridge silhouettes with 0 gaps inside 4500 m.
 	if apply_cutout:
 		var filtered_indices: PackedInt32Array = PackedInt32Array()
 		var t_i: int = 0
@@ -2133,10 +2380,33 @@ func _try_build_rust_relief_horizon(
 		indices = filtered_indices
 		res["indices"] = filtered_indices
 		res["triangle_count"] = filtered_indices.size() / 3
+	else:
+		var r_clip: float = outer_m + V5_RING3_FAR_CLIP_MARGIN_M
+		var r_clip_sq: float = r_clip * r_clip
+		var trimmed_indices: PackedInt32Array = PackedInt32Array()
+		var t_i3: int = 0
+		while t_i3 + 2 < indices.size():
+			var p0: Vector3 = positions[indices[t_i3]]
+			var p1: Vector3 = positions[indices[t_i3 + 1]]
+			var p2: Vector3 = positions[indices[t_i3 + 2]]
+			var dx0: float = (ax + p0.x) - camera_pos.x
+			var dz0: float = (az + p0.z) - camera_pos.z
+			var dx1: float = (ax + p1.x) - camera_pos.x
+			var dz1: float = (az + p1.z) - camera_pos.z
+			var dx2: float = (ax + p2.x) - camera_pos.x
+			var dz2: float = (az + p2.z) - camera_pos.z
+			var min_d_sq: float = minf(dx0 * dx0 + dz0 * dz0, minf(dx1 * dx1 + dz1 * dz1, dx2 * dx2 + dz2 * dz2))
+			if min_d_sq <= r_clip_sq:
+				trimmed_indices.append(indices[t_i3])
+				trimmed_indices.append(indices[t_i3 + 1])
+				trimmed_indices.append(indices[t_i3 + 2])
+			t_i3 += 3
+		indices = trimmed_indices
+		res["indices"] = trimmed_indices
+		res["triangle_count"] = trimmed_indices.size() / 3
 
 	var tri_count: int = indices.size() / 3
-	if tri_count <= 0 or tri_count > ring_tri_cap:
-		# Respect strict <= 120k total triangle budget by falling back to bounded adaptive quadtree
+	if tri_count <= 0:
 		return {"ok": false}
 
 	# Enforce sightline corridor ceiling & outer Capital terrace rim clearance on Rust vertices,
@@ -2166,6 +2436,7 @@ func _try_build_rust_relief_horizon(
 	res["positions"] = positions
 	if remap_snow_alpha:
 		res["colors"] = colors
+	res["error_threshold_px"] = eff_err_px
 	return res
 
 

@@ -1,0 +1,436 @@
+extends SceneTree
+
+## WP-060-D Headless Verification Suite (`headless_v06_lighting.gd`).
+##
+## Strictly headless (ZERO desktop windows):
+##   godot --headless --path godot --script res://tests/headless_v06_lighting.gd
+##
+## Verifies:
+## 1. All 4 calibrated cinematic presets (`dawn_golden`, `day_clear`, `sundown_golden`,
+##    `overcast`) with golden-hour AgX tonemapping, >= 4:1-6:1 sun-to-ambient contrast,
+##    low raking 18-22 deg golden-hour sun elevation, clean glow (`glow_bloom == 0.0`),
+##    and bounded volumetric fog (`0.0022..0.0035`, `env.fog_enabled == false`).
+## 2. Single authoritative final writer (`SeedLightingFrame`) across 30 simulated frames
+##    running BOTH `AtmosphereController` AND `SeedAtmosphereWeatherV2` simultaneously:
+##    0 conflicting sun/fog overwrites, 0 duplicate writes, sun_dir divergence <= 0.01 deg.
+## 3. Quality-tier persistence (`Low -> Medium -> High -> Ultra`) across subsequent
+##    weather ticks (`0` tier clobbers, exact city-scale shadow/SSAO/SSIL/SDFGI/SSR values).
+## 4. Deferred batch intent submission -> single `flush_pending_frame` per tick.
+## 5. Strict 0 orphan-node and 0 RID leak teardown.
+
+const PERF_V2_SCRIPT: Script = preload("res://scripts/seed_perf_telemetry_v2.gd")
+
+var _has_run: bool = false
+var _checks_passed: int = 0
+var _failures: PackedStringArray = PackedStringArray()
+
+
+func _expect(cond: bool, msg: String) -> void:
+	if cond:
+		_checks_passed += 1
+	else:
+		_failures.append(msg)
+		printerr("[FAIL] ", msg)
+
+
+func _angle_deg_between(a: Vector3, b: Vector3) -> float:
+	if a.length_squared() <= 1e-8 or b.length_squared() <= 1e-8:
+		return 180.0
+	var an: Vector3 = a.normalized()
+	var bn: Vector3 = b.normalized()
+	return rad_to_deg(atan2(an.cross(bn).length(), clampf(an.dot(bn), -1.0, 1.0)))
+
+
+func _process(_delta: float) -> bool:
+	if _has_run:
+		return false
+	_has_run = true
+
+	var orphan_before: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	var root_children_before: int = root.get_child_count()
+
+	_run_preset_calibration_checks()
+	_run_dual_producer_30_frame_conflict_check()
+	_run_quality_tier_persistence_check()
+	_run_deferred_batch_commit_check()
+
+	SeedLightingFrame.reset_diagnostics()
+
+	var orphan_after: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	var orphan_delta: int = orphan_after - orphan_before
+	var root_delta: int = root.get_child_count() - root_children_before
+	_expect(orphan_delta == 0, "Zero orphan node leaks after full teardown (delta=%d)" % orphan_delta)
+	_expect(root_delta == 0, "Zero SceneTree root child leaks after teardown (delta=%d)" % root_delta)
+
+	if _failures.is_empty():
+		print("PASS headless_v06_lighting checks=%d orphan_delta=%d" % [_checks_passed, orphan_delta])
+		quit(0)
+	else:
+		printerr("FAIL headless_v06_lighting passed=%d failed=%d orphan_delta=%d" % [_checks_passed, _failures.size(), orphan_delta])
+		quit(1)
+	return false
+
+
+func _run_preset_calibration_checks() -> void:
+	SeedLightingFrame.reset_diagnostics()
+
+	var world := Node3D.new()
+	world.name = "V06PresetCheckWorld"
+	root.add_child(world)
+
+	var sun := DirectionalLight3D.new()
+	sun.name = "SunLight"
+	world.add_child(sun)
+
+	var world_env := WorldEnvironment.new()
+	world_env.name = "WorldEnvironment"
+	world_env.environment = Environment.new()
+	world.add_child(world_env)
+
+	var presets: Array[String] = SeedLightingFrame.get_preset_names()
+	_expect(presets.size() == 4, "SeedLightingFrame exposes 4 calibrated presets (got %d)" % presets.size())
+	for req_p: String in ["dawn_golden", "day_clear", "sundown_golden", "overcast"]:
+		_expect(presets.has(req_p), "Preset list includes %s" % req_p)
+
+	var expected_tm: int = SeedLightingFrame.get_preferred_tonemap_mode()
+	var has_agx: bool = ClassDB.class_has_integer_constant(&"Environment", &"TONE_MAPPER_AGX")
+	if has_agx:
+		_expect(expected_tm == ClassDB.class_get_integer_constant(&"Environment", &"TONE_MAPPER_AGX"), "Godot 4.7 selects Environment.TONE_MAPPER_AGX")
+	else:
+		_expect(expected_tm == Environment.TONE_MAPPER_ACES, "Fallback selects Environment.TONE_MAPPER_ACES")
+
+	# Verify all 4 presets on High tier
+	for p_idx: int in range(presets.size()):
+		var pname: String = presets[p_idx]
+		SeedLightingFrame.begin_tick(100 + p_idx)
+		var w_state: Dictionary = {"weather_id": "overcast" if pname == "overcast" else "clear"}
+		var frame: Dictionary = SeedLightingFrame.resolve_lighting_frame(-1.0, w_state, "High", {"preset": pname, "unified_aerial_active": true})
+		var apply_r: Dictionary = SeedLightingFrame.apply_lighting_frame(frame, sun, world_env, world)
+		_expect(bool(apply_r.get("ok", false)), "apply_lighting_frame succeeded for preset %s" % pname)
+		_expect(str(apply_r.get("last_writer", "")) == "SeedLightingFrame", "last_writer == SeedLightingFrame for %s" % pname)
+
+		var env: Environment = world_env.environment
+		var sun_d: Dictionary = frame["sun"] as Dictionary
+		var metrics_d: Dictionary = frame["metrics"] as Dictionary
+		var elev_deg: float = float(sun_d["elevation_deg"])
+		var ratio: float = sun.light_energy / maxf(env.ambient_light_energy, 0.001)
+
+		_expect(env.tonemap_mode == expected_tm, "Preset %s applies preferred AgX/ACES tonemapper" % pname)
+		_expect(not env.fog_enabled, "Preset %s keeps legacy env.fog_enabled == false (0 double fog)" % pname)
+		_expect(env.volumetric_fog_enabled, "Preset %s enables VolumetricFog on High" % pname)
+		_expect(env.volumetric_fog_density >= 0.0022 and env.volumetric_fog_density <= 0.0032, "Preset %s High volumetric_fog_density within [0.0022, 0.0032] (got %.5f)" % [pname, env.volumetric_fog_density])
+		_expect(absf(env.glow_bloom) <= 1e-6, "Preset %s zeroes glow_bloom == 0.0 (got %.4f)" % [pname, env.glow_bloom])
+		_expect(absf(env.glow_hdr_threshold - 1.15) < 0.001, "Preset %s sets glow_hdr_threshold == 1.15 (got %.3f)" % [pname, env.glow_hdr_threshold])
+		_expect(absf(env.glow_intensity - 0.35) < 0.001, "Preset %s sets glow_intensity == 0.35 (got %.3f)" % [pname, env.glow_intensity])
+		_expect(float(metrics_d["fog_transmittance_150m"]) >= 0.60, "Preset %s 150m fog transmittance >= 0.60 (got %.4f)" % [pname, float(metrics_d["fog_transmittance_150m"])])
+
+		if pname in ["dawn_golden", "sundown_golden"]:
+			_expect(elev_deg >= 18.0 and elev_deg <= 22.0, "Golden-hour preset %s elevation within [18, 22] deg (got %.2f)" % [pname, elev_deg])
+			_expect(absf(env.tonemap_exposure - 1.05) < 0.001, "Golden-hour preset %s tonemap_exposure == 1.05" % pname)
+			_expect(absf(env.adjustment_contrast - 1.08) < 0.001, "Golden-hour preset %s adjustment_contrast == 1.08" % pname)
+			_expect(absf(env.adjustment_saturation - 1.05) < 0.001, "Golden-hour preset %s adjustment_saturation == 1.05" % pname)
+			_expect(absf(env.ambient_light_energy - 0.42) < 0.001, "Golden-hour preset %s ambient_light_energy == 0.42" % pname)
+			_expect(absf(env.ambient_light_sky_contribution - 0.72) < 0.001, "Golden-hour preset %s ambient_light_sky_contribution == 0.72" % pname)
+
+		if pname == "sundown_golden":
+			_expect(absf(sun.light_energy - 2.6) < 0.001, "sundown_golden sun_energy == 2.6 (got %.3f)" % sun.light_energy)
+			_expect(sun.light_color.is_equal_approx(Color(1.0, 0.851, 0.651, 1.0)), "sundown_golden sun_color == #ffd9a6")
+
+		if pname in ["dawn_golden", "day_clear", "sundown_golden"]:
+			_expect(ratio >= 4.0, "Clear/golden preset %s sun_energy/ambient_energy >= 4.0 (got %.2f)" % [pname, ratio])
+
+		# Check exact alignment between resolved sun_dir and DirectionalLight3D.global_transform.basis.z
+		var live_sun_dir: Vector3 = sun.global_transform.basis.z.normalized()
+		var resolved_dir: Vector3 = (sun_d["direction"] as Vector3).normalized()
+		var div_deg: float = _angle_deg_between(live_sun_dir, resolved_dir)
+		_expect(div_deg <= 0.01, "Preset %s sun_light.basis.z matches resolved sun_dir within 0.01 deg (got %.5f)" % [pname, div_deg])
+
+	SeedLightingFrame.clear_target_state(world_env, sun)
+	world_env.environment = null
+	root.remove_child(world)
+	world.free()
+
+
+func _run_dual_producer_30_frame_conflict_check() -> void:
+	SeedLightingFrame.reset_diagnostics()
+
+	var world := Node3D.new()
+	world.name = "V06DualProducerWorld"
+	root.add_child(world)
+
+	var sun := DirectionalLight3D.new()
+	sun.name = "SunLight"
+	world.add_child(sun)
+
+	var world_env := WorldEnvironment.new()
+	world_env.name = "WorldEnvironment"
+	world_env.environment = Environment.new()
+	world.add_child(world_env)
+
+	var atmo_ctrl := AtmosphereController.new()
+	atmo_ctrl.name = "AtmosphereController"
+	world.add_child(atmo_ctrl)
+	atmo_ctrl.bind_targets(sun, world_env)
+
+	var atmo_v2 := SeedAtmosphereWeatherV2.new()
+	atmo_v2.name = "SeedAtmosphereWeatherV2"
+	var v2_attach: Dictionary = atmo_v2.attach_to_world(world, sun, world_env)
+	_expect(bool(v2_attach.get("ok", false)), "SeedAtmosphereWeatherV2 attached alongside AtmosphereController")
+
+	# Verify both producers expose pure lighting intent dictionaries
+	var intent_c: Dictionary = atmo_ctrl.produce_lighting_intent()
+	var intent_v2: Dictionary = atmo_v2.produce_lighting_intent()
+	for req_k: String in ["time_of_day_h", "weather_id", "wetness", "wind_vec", "cloud_cover", "fog_bias"]:
+		_expect(intent_c.has(req_k), "AtmosphereController.produce_lighting_intent() exposes '%s'" % req_k)
+		_expect(intent_v2.has(req_k), "SeedAtmosphereWeatherV2.produce_lighting_intent() exposes '%s'" % req_k)
+
+	# Simulate 30 consecutive frames running BOTH controllers simultaneously
+	var max_div_deg: float = 0.0
+	var max_applies_per_tick: int = 0
+	var weather_cycle: Array[String] = ["Clear", "Clear", "Overcast", "Rain", "ValleyMist", "Clear"]
+
+	for frame_i: int in range(30):
+		SeedLightingFrame.begin_tick(200 + frame_i)
+		# Sweep through golden-hour sundown band (16.2h -> 17.65h)
+		var phase: float = fposmod((16.2 + float(frame_i) * 0.05) / 24.0, 1.0)
+		atmo_ctrl.set_time_of_day(phase)
+		atmo_v2.set_day_phase(phase)
+		if frame_i % 5 == 0:
+			var w_name: String = weather_cycle[(frame_i / 5) % weather_cycle.size()]
+			atmo_v2.set_everyday_weather(w_name)
+		atmo_v2.step_atmosphere(0.016, Vector3(-324.0, 35.0, -468.0))
+
+		var d_ctrl: Vector3 = atmo_ctrl.get_sun_direction()
+		var d_v2: Vector3 = atmo_v2.get_sun_direction()
+		var d_sun: Vector3 = sun.global_transform.basis.z.normalized()
+		var div_c_v2: float = _angle_deg_between(d_ctrl, d_v2)
+		var div_c_sun: float = _angle_deg_between(d_ctrl, d_sun)
+		var div_v2_sun: float = _angle_deg_between(d_v2, d_sun)
+		max_div_deg = maxf(max_div_deg, maxf(div_c_v2, maxf(div_c_sun, div_v2_sun)))
+
+		var env: Environment = world_env.environment
+		_expect(not env.fog_enabled, "Frame %d keeps env.fog_enabled == false under dual producers" % frame_i)
+		_expect(env.volumetric_fog_density <= 0.0035, "Frame %d keeps volumetric_fog_density <= 0.0035 (got %.5f)" % [frame_i, env.volumetric_fog_density])
+		_expect(absf(env.glow_bloom) <= 1e-6, "Frame %d keeps glow_bloom == 0.0" % frame_i)
+
+		var diag: Dictionary = SeedLightingFrame.get_diagnostics(world_env, sun)
+		_expect(str(diag.get("last_writer", "")) == "SeedLightingFrame", "Frame %d last_writer == SeedLightingFrame" % frame_i)
+		# On non-weather-transition ticks, deduplication keeps hardware writes <= 1 per tick
+		if frame_i % 5 != 0:
+			var tick_applies: int = int(diag.get("frame_apply_count_per_tick", 99))
+			max_applies_per_tick = maxi(max_applies_per_tick, tick_applies)
+			_expect(tick_applies <= 1, "Frame %d deduplicated matching dual-producer writes (applies=%d)" % [frame_i, tick_applies])
+
+	var final_diag: Dictionary = SeedLightingFrame.get_diagnostics(world_env, sun)
+	_expect(int(final_diag.get("conflicting_overwrite_count", -1)) == 0, "30-frame dual-producer run has 0 conflicting overwrites (got %d)" % int(final_diag.get("conflicting_overwrite_count", -1)))
+	_expect(int(final_diag.get("tier_clobber_count", -1)) == 0, "30-frame dual-producer run has 0 tier clobbers (got %d)" % int(final_diag.get("tier_clobber_count", -1)))
+	_expect(max_div_deg <= 0.01, "30-frame max sun_dir divergence <= 0.01 deg (got %.6f)" % max_div_deg)
+	_expect(int(final_diag.get("skipped_duplicate_applies", 0)) >= 20, "Idempotent deduplication skipped redundant dual-producer writes (skipped=%d)" % int(final_diag.get("skipped_duplicate_applies", 0)))
+
+	print(
+		"DUAL_PRODUCER_30F max_sun_div_deg=%.6f conflicting_overwrites=%d tier_clobbers=%d skipped_dups=%d max_steady_applies_per_tick=%d"
+		% [
+			max_div_deg,
+			int(final_diag.get("conflicting_overwrite_count", -1)),
+			int(final_diag.get("tier_clobber_count", -1)),
+			int(final_diag.get("skipped_duplicate_applies", 0)),
+			max_applies_per_tick,
+		]
+	)
+
+	var atmo_sd: Dictionary = atmo_ctrl.shutdown()
+	_expect(int(atmo_sd.get("tracked_rids", -1)) == 0, "AtmosphereController shutdown freed 100% tracked RIDs")
+	atmo_v2.shutdown()
+	world_env.environment = null
+	root.remove_child(world)
+	world.free()
+
+
+func _run_quality_tier_persistence_check() -> void:
+	SeedLightingFrame.reset_diagnostics()
+
+	var world := Node3D.new()
+	world.name = "V06TierPersistenceWorld"
+	root.add_child(world)
+
+	var sun := DirectionalLight3D.new()
+	sun.name = "SunLight"
+	world.add_child(sun)
+
+	var world_env := WorldEnvironment.new()
+	world_env.name = "WorldEnvironment"
+	world_env.environment = Environment.new()
+	world.add_child(world_env)
+
+	var atmo_ctrl := AtmosphereController.new()
+	atmo_ctrl.name = "AtmosphereController"
+	world.add_child(atmo_ctrl)
+	atmo_ctrl.bind_targets(sun, world_env)
+
+	var atmo_v2 := SeedAtmosphereWeatherV2.new()
+	atmo_v2.name = "SeedAtmosphereWeatherV2"
+	atmo_v2.attach_to_world(world, sun, world_env)
+
+	var telemetry: Node = PERF_V2_SCRIPT.new() as Node
+	telemetry.name = "SeedPerfTelemetryV2"
+	var attach_t: Dictionary = telemetry.call("attach_to_world", world, null, null, atmo_v2, null, "Low") as Dictionary
+	_expect(bool(attach_t.get("ok", false)), "SeedPerfTelemetryV2 attached cleanly for tier persistence test")
+
+	var expected_specs: Dictionary = {
+		"Low": {
+			"shadow_dist": 120.0,
+			"shadow_mode": DirectionalLight3D.SHADOW_ORTHOGONAL,
+			"vf_enabled": false,
+			"vf_length": 0.0,
+			"ssao": false,
+			"ssil": false,
+			"sdfgi": false,
+			"ssr": false,
+			"glow": false,
+		},
+		"Medium": {
+			"shadow_dist": 260.0,
+			"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
+			"vf_enabled": true,
+			"vf_length": 128.0,
+			"ssao": true,
+			"ssil": false,
+			"sdfgi": false,
+			"ssr": false,
+			"glow": true,
+		},
+		"High": {
+			"shadow_dist": 600.0,
+			"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS,
+			"vf_enabled": true,
+			"vf_length": 192.0,
+			"ssao": true,
+			"ssil": true,
+			"sdfgi": false,
+			"ssr": true,
+			"glow": true,
+		},
+		"Ultra": {
+			"shadow_dist": 900.0,
+			"shadow_mode": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS,
+			"vf_enabled": true,
+			"vf_length": 240.0,
+			"ssao": true,
+			"ssil": true,
+			"sdfgi": true,
+			"ssr": true,
+			"glow": true,
+		},
+	}
+
+	var tick_cursor: int = 500
+	for tier_name: String in ["Low", "Medium", "High", "Ultra"]:
+		SeedLightingFrame.begin_tick(tick_cursor)
+		tick_cursor += 1
+		telemetry.call("apply_quality_tier", tier_name, false)
+
+		var spec: Dictionary = expected_specs[tier_name] as Dictionary
+		var env: Environment = world_env.environment
+
+		# Verify immediate application
+		_expect(absf(sun.directional_shadow_max_distance - float(spec["shadow_dist"])) < 0.01, "Tier %s shadow_max_distance == %.1f (got %.1f)" % [tier_name, float(spec["shadow_dist"]), sun.directional_shadow_max_distance])
+		_expect(sun.directional_shadow_mode == int(spec["shadow_mode"]), "Tier %s shadow_mode matches spec" % tier_name)
+		_expect(env.volumetric_fog_enabled == bool(spec["vf_enabled"]), "Tier %s volumetric_fog_enabled == %s" % [tier_name, str(spec["vf_enabled"])])
+		if bool(spec["vf_enabled"]):
+			_expect(absf(env.volumetric_fog_length - float(spec["vf_length"])) < 0.01, "Tier %s volumetric_fog_length == %.1f (got %.1f)" % [tier_name, float(spec["vf_length"]), env.volumetric_fog_length])
+		_expect(env.ssao_enabled == bool(spec["ssao"]), "Tier %s ssao_enabled == %s" % [tier_name, str(spec["ssao"])])
+		_expect(env.ssil_enabled == bool(spec["ssil"]), "Tier %s ssil_enabled == %s" % [tier_name, str(spec["ssil"])])
+		_expect(env.sdfgi_enabled == bool(spec["sdfgi"]), "Tier %s sdfgi_enabled == %s" % [tier_name, str(spec["sdfgi"])])
+		_expect(env.ssr_enabled == bool(spec["ssr"]), "Tier %s ssr_enabled == %s" % [tier_name, str(spec["ssr"])])
+		_expect(env.glow_enabled == bool(spec["glow"]), "Tier %s glow_enabled == %s" % [tier_name, str(spec["glow"])])
+		if tier_name == "High":
+			_expect(absf(env.ssao_radius - 2.5) < 0.01 and absf(env.ssao_intensity - 1.8) < 0.01, "High tier city-scale SSAO radius=2.5 intensity=1.8")
+			_expect(env.volumetric_fog_density <= 0.0032, "High tier volumetric_fog_density <= 0.0032 (got %.5f)" % env.volumetric_fog_density)
+
+		# Now hammer BOTH weather controllers across 8 subsequent weather ticks (including hardcoded "high" apply_frame!)
+		var weather_seq: Array[String] = ["Overcast", "Rain", "Storm", "Snow", "ValleyMist", "Clear", "Overcast", "Clear"]
+		for w_i: int in range(weather_seq.size()):
+			SeedLightingFrame.begin_tick(tick_cursor)
+			tick_cursor += 1
+			var phase: float = fposmod((16.3 + float(w_i) * 0.06) / 24.0, 1.0)
+			var elev_rad: float = SeedLightingFrame.compute_solar_elevation_rad_from_hour(phase * 24.0)
+			atmo_ctrl.set_time_of_day(phase)
+			atmo_ctrl.apply_frame({
+				"solar_elevation_rad": elev_rad,
+				"cloud_cover_01": 0.25 if weather_seq[w_i] == "Clear" else 0.72,
+				"rain_flux_mm_h": 6.0 if weather_seq[w_i] in ["Rain", "Storm"] else 0.0,
+				"wind_vector": [4.0, 0.0, -1.5],
+				"dt": 0.016,
+			}, "high")
+			atmo_v2.set_everyday_weather(weather_seq[w_i])
+			atmo_v2.step_atmosphere(0.016, Vector3(-324.0, 35.0, -468.0))
+
+			# Assert ZERO tier clobbers across EVERY weather tick!
+			_expect(absf(sun.directional_shadow_max_distance - float(spec["shadow_dist"])) < 0.01, "Tier %s tick %d (%s) preserved shadow_max_distance=%.1f (got %.1f)" % [tier_name, w_i, weather_seq[w_i], float(spec["shadow_dist"]), sun.directional_shadow_max_distance])
+			_expect(env.volumetric_fog_enabled == bool(spec["vf_enabled"]), "Tier %s tick %d (%s) preserved volumetric_fog_enabled=%s" % [tier_name, w_i, weather_seq[w_i], str(spec["vf_enabled"])])
+			if bool(spec["vf_enabled"]):
+				_expect(absf(env.volumetric_fog_length - float(spec["vf_length"])) < 0.01, "Tier %s tick %d (%s) preserved volumetric_fog_length=%.1f (got %.1f)" % [tier_name, w_i, weather_seq[w_i], float(spec["vf_length"]), env.volumetric_fog_length])
+			_expect(env.ssao_enabled == bool(spec["ssao"]), "Tier %s tick %d preserved ssao_enabled" % [tier_name, w_i])
+			_expect(env.ssil_enabled == bool(spec["ssil"]), "Tier %s tick %d preserved ssil_enabled" % [tier_name, w_i])
+			_expect(env.sdfgi_enabled == bool(spec["sdfgi"]), "Tier %s tick %d preserved sdfgi_enabled" % [tier_name, w_i])
+			_expect(env.ssr_enabled == bool(spec["ssr"]), "Tier %s tick %d preserved ssr_enabled" % [tier_name, w_i])
+			_expect(not env.fog_enabled, "Tier %s tick %d kept env.fog_enabled == false" % [tier_name, w_i])
+			_expect(env.volumetric_fog_density <= 0.0035, "Tier %s tick %d kept volumetric_fog_density <= 0.0035 (got %.5f)" % [tier_name, w_i, env.volumetric_fog_density])
+			_expect(absf(env.glow_bloom) <= 1e-6, "Tier %s tick %d kept glow_bloom == 0.0" % [tier_name, w_i])
+
+	var diag: Dictionary = SeedLightingFrame.get_diagnostics(world_env, sun)
+	_expect(int(diag.get("tier_clobber_count", -1)) == 0, "Zero tier clobbers across full Low->Medium->High->Ultra + weather storm matrix (got %d)" % int(diag.get("tier_clobber_count", -1)))
+	_expect(int(diag.get("conflicting_overwrite_count", -1)) == 0, "Zero conflicting overwrites across full tier persistence matrix (got %d)" % int(diag.get("conflicting_overwrite_count", -1)))
+
+	telemetry.call("detach_and_cleanup")
+	atmo_ctrl.shutdown()
+	atmo_v2.shutdown()
+	world_env.environment = null
+	root.remove_child(world)
+	world.free()
+
+
+func _run_deferred_batch_commit_check() -> void:
+	SeedLightingFrame.reset_diagnostics()
+
+	var world := Node3D.new()
+	world.name = "V06DeferredBatchWorld"
+	root.add_child(world)
+
+	var sun := DirectionalLight3D.new()
+	sun.name = "SunLight"
+	world.add_child(sun)
+
+	var world_env := WorldEnvironment.new()
+	world_env.name = "WorldEnvironment"
+	world_env.environment = Environment.new()
+	world.add_child(world_env)
+
+	var atmo_ctrl := AtmosphereController.new()
+	atmo_ctrl.name = "AtmosphereController"
+	atmo_ctrl.defer_lighting_apply = true
+	world.add_child(atmo_ctrl)
+	atmo_ctrl.bind_targets(sun, world_env)
+
+	var atmo_v2 := SeedAtmosphereWeatherV2.new()
+	atmo_v2.name = "SeedAtmosphereWeatherV2"
+	atmo_v2.defer_lighting_apply = true
+	atmo_v2.attach_to_world(world, sun, world_env)
+
+	SeedLightingFrame.begin_tick(900)
+	atmo_ctrl.set_time_of_day(16.5 / 24.0)
+	atmo_v2.set_everyday_weather("Clear")
+	var pre_diag: Dictionary = SeedLightingFrame.get_diagnostics(world_env, sun)
+	_expect(int(pre_diag.get("frame_apply_count_per_tick", -1)) == 0, "Deferred producers perform 0 direct writes before single flush")
+
+	var commit_r: Dictionary = SeedLightingFrame.flush_pending_frame(sun, world_env, world)
+	_expect(bool(commit_r.get("ok", false)) and bool(commit_r.get("applied", false)), "Single flush_pending_frame applied cleanly")
+	var post_diag: Dictionary = SeedLightingFrame.get_diagnostics(world_env, sun)
+	_expect(int(post_diag.get("frame_apply_count_per_tick", -1)) == 1, "Exactly 1 authoritative hardware apply per tick in deferred batch mode (got %d)" % int(post_diag.get("frame_apply_count_per_tick", -1)))
+	_expect(str(post_diag.get("last_writer", "")) == "SeedLightingFrame", "Deferred commit last_writer == SeedLightingFrame")
+
+	atmo_ctrl.shutdown()
+	atmo_v2.shutdown()
+	world_env.environment = null
+	root.remove_child(world)
+	world.free()

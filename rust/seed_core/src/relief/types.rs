@@ -2567,7 +2567,51 @@ pub struct ViewCorridorSpec {
     pub clearance_m: f64,
 }
 
-/// Ecological canopy/understory zone authoring constraint (Section 3.4 & 8).
+/// Per-layer ecological target densities preserved from v0.5/v0.6 `habitatZones` specs.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HabitatLayerDensities {
+    #[serde(default)]
+    pub tree_density_per_ha: Option<f32>,
+    #[serde(default)]
+    pub sapling_density_per_ha: Option<f32>,
+    #[serde(default)]
+    pub shrub_density_per_m2: Option<f32>,
+    #[serde(default)]
+    pub grass_density_per_m2: Option<f32>,
+    #[serde(default)]
+    pub boulder_density_per_ha: Option<f32>,
+    #[serde(default)]
+    pub wildflower_density_per_m2: Option<f32>,
+}
+
+impl HabitatLayerDensities {
+    /// Validate that every populated layer density is finite and non-negative.
+    pub fn validate(&self, owner_id: &str) -> Result<(), ReliefError> {
+        let fields = [
+            ("treeDensityPerHa", self.tree_density_per_ha),
+            ("saplingDensityPerHa", self.sapling_density_per_ha),
+            ("shrubDensityPerM2", self.shrub_density_per_m2),
+            ("grassDensityPerM2", self.grass_density_per_m2),
+            ("boulderDensityPerHa", self.boulder_density_per_ha),
+            ("wildflowerDensityPerM2", self.wildflower_density_per_m2),
+        ];
+        for (name, val) in fields {
+            if let Some(v) = val {
+                if !v.is_finite() || v < 0.0 {
+                    return Err(ReliefError::InvalidSitePlan {
+                        reason: format!(
+                            "habitat '{owner_id}' has invalid layer density '{name}'={v} (must be finite and >= 0)"
+                        ),
+                    });
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Ecological canopy/understory zone authoring constraint (Section 3.4 & 8; extended for v0.6).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HabitatZoneSpec {
@@ -2575,12 +2619,93 @@ pub struct HabitatZoneSpec {
     #[serde(rename = "polygonXZ")]
     pub polygon_xz: Vec<[f64; 2]>,
     pub biome: String,
-    #[serde(default = "default_canopy_target")]
+    #[serde(default = "default_canopy_target", alias = "canopyCoverageTarget")]
     pub canopy_target_01: f32,
     #[serde(default = "default_one_f32")]
     pub density_scale: f32,
     #[serde(default)]
     pub exclude_trees: bool,
+    /// Primary canopy tree species catalog entry IDs (from `speciesPool.canopyTrees` or flat `speciesPool`).
+    #[serde(default)]
+    pub species_pool: Vec<String>,
+    /// Understory shrub species catalog entry IDs (from `speciesPool.shrubs`/`understory` or `understoryPool`).
+    #[serde(default)]
+    pub understory_pool: Vec<String>,
+    /// Groundcover, fern, and grass species catalog entry IDs (from `speciesPool.groundcover` or `groundcoverPool`).
+    #[serde(default)]
+    pub groundcover_pool: Vec<String>,
+    /// Boulder/outcrop catalog entry IDs scoped to this zone (from `speciesPool.boulders` or `boulderPool`).
+    #[serde(default)]
+    pub boulder_pool: Vec<String>,
+    /// Dominant canopy species catalog entry ID (v0.6 target: 70%-85% share of canopy trees).
+    #[serde(default)]
+    pub dominant_species: Option<String>,
+    /// Target dominant canopy share in `[0.0, 1.0]` (defaults to `0.75`; alias `dominantRatio`).
+    #[serde(default = "default_dominant_share_01", alias = "dominantRatio")]
+    pub dominant_share_01: f32,
+    /// Maximum percentage (`0.0..=100.0`) of high-saturation flowering cover; defaults to `3.0%` outside gardens.
+    #[serde(default = "default_flower_cap_pct")]
+    pub flower_cap_pct: f32,
+    /// Cohesive seasonal foliage identifier (e.g. `"spring_temperate"`, `"evergreen_montane"`).
+    #[serde(default)]
+    pub season_id: Option<String>,
+    /// Per-layer ecological target densities (`treeDensityPerHa`, `saplingDensityPerHa`, etc.).
+    #[serde(default)]
+    pub layer_densities: HabitatLayerDensities,
+    /// Protected volume IDs excluded from scatter inside this zone.
+    #[serde(default)]
+    pub exclude_protected_volume_ids: Vec<String>,
+    /// View corridor IDs excluded from tall canopy scatter inside this zone.
+    #[serde(default)]
+    pub exclude_corridor_ids: Vec<String>,
+    /// Optional elevation ceiling in meters for tall canopy tops (`maxCanopyElevationYM`).
+    #[serde(default, rename = "maxCanopyElevationYM")]
+    pub max_canopy_elevation_y_m: Option<f64>,
+}
+
+impl Default for HabitatZoneSpec {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            polygon_xz: Vec::new(),
+            biome: String::new(),
+            canopy_target_01: default_canopy_target(),
+            density_scale: default_one_f32(),
+            exclude_trees: false,
+            species_pool: Vec::new(),
+            understory_pool: Vec::new(),
+            groundcover_pool: Vec::new(),
+            boulder_pool: Vec::new(),
+            dominant_species: None,
+            dominant_share_01: default_dominant_share_01(),
+            flower_cap_pct: default_flower_cap_pct(),
+            season_id: None,
+            layer_densities: HabitatLayerDensities::default(),
+            exclude_protected_volume_ids: Vec::new(),
+            exclude_corridor_ids: Vec::new(),
+            max_canopy_elevation_y_m: None,
+        }
+    }
+}
+
+impl HabitatZoneSpec {
+    /// Return the explicitly authored dominant canopy species or fall back to the first entry in `species_pool`.
+    #[inline]
+    pub fn effective_dominant_species(&self) -> Option<&str> {
+        self.dominant_species
+            .as_deref()
+            .filter(|s| !s.trim().is_empty())
+            .or_else(|| self.species_pool.first().map(String::as_str))
+    }
+
+    /// Total count of authored species IDs across canopy, understory, groundcover, and boulder pools.
+    #[inline]
+    pub fn total_authored_species(&self) -> usize {
+        self.species_pool.len()
+            + self.understory_pool.len()
+            + self.groundcover_pool.len()
+            + self.boulder_pool.len()
+    }
 }
 
 /// Authoritative v0.5.0 relief site plan sidecar schema (Section 8).
@@ -2948,6 +3073,57 @@ impl ReliefSitePlan {
                 });
             }
             validate_polygon_xz(&zone.id, &zone.polygon_xz)?;
+            if !zone.dominant_share_01.is_finite() || !(0.0..=1.0).contains(&zone.dominant_share_01) {
+                return Err(ReliefError::InvalidSitePlan {
+                    reason: format!(
+                        "habitatZone '{}' dominantShare01 {} must be finite in [0.0, 1.0]",
+                        zone.id, zone.dominant_share_01
+                    ),
+                });
+            }
+            if !zone.flower_cap_pct.is_finite() || !(0.0..=100.0).contains(&zone.flower_cap_pct) {
+                return Err(ReliefError::InvalidSitePlan {
+                    reason: format!(
+                        "habitatZone '{}' flowerCapPct {} must be finite in [0.0, 100.0]",
+                        zone.id, zone.flower_cap_pct
+                    ),
+                });
+            }
+            if let Some(ref dom) = zone.dominant_species {
+                if dom.trim().is_empty() {
+                    return Err(ReliefError::InvalidSitePlan {
+                        reason: format!("habitatZone '{}' has empty dominantSpecies", zone.id),
+                    });
+                }
+            }
+            for (pool_name, pool) in [
+                ("speciesPool", &zone.species_pool),
+                ("understoryPool", &zone.understory_pool),
+                ("groundcoverPool", &zone.groundcover_pool),
+                ("boulderPool", &zone.boulder_pool),
+            ] {
+                for entry in pool {
+                    if entry.trim().is_empty() {
+                        return Err(ReliefError::InvalidSitePlan {
+                            reason: format!(
+                                "habitatZone '{}' contains empty entry in {pool_name}",
+                                zone.id
+                            ),
+                        });
+                    }
+                }
+            }
+            zone.layer_densities.validate(&zone.id)?;
+            if let Some(max_y) = zone.max_canopy_elevation_y_m {
+                if !max_y.is_finite() {
+                    return Err(ReliefError::InvalidSitePlan {
+                        reason: format!(
+                            "habitatZone '{}' has non-finite maxCanopyElevationYM",
+                            zone.id
+                        ),
+                    });
+                }
+            }
         }
 
         Ok(())
@@ -4199,4 +4375,12 @@ const fn default_canopy_target() -> f32 {
 
 const fn default_one_f32() -> f32 {
     1.0
+}
+
+const fn default_dominant_share_01() -> f32 {
+    0.75
+}
+
+const fn default_flower_cap_pct() -> f32 {
+    3.0
 }

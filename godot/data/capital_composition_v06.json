@@ -1,0 +1,2151 @@
+{
+  "schemaVersion": 1,
+  "generatorVersion": 6,
+  "baseGeneratorVersion": 5,
+  "coordinateSpace": "godot_world_m",
+  "baseReliefPlan": "res://data/capital_relief_v05.json",
+  "regionId": "capital_h3_acropolis_corridor_v06",
+  "corridorBoundsXZ": [-460.0, -1280.0, 620.0, -8.0],
+  "assetEnvelopes": [
+    {
+      "assetId": "c7_town_housing_rowhouse_t2",
+      "realBoundsM": [12.88, 10.69, 8.31],
+      "footprintRadiusM": 7.66,
+      "clearanceRadiusM": 7.66,
+      "category": "residential",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [45.0, 140.0, 420.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c7_town_housing_cottage_t1",
+      "realBoundsM": [9.56, 9.31, 8.94],
+      "footprintRadiusM": 6.54,
+      "clearanceRadiusM": 6.8,
+      "category": "residential",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [40.0, 130.0, 380.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "mc11_lower_town_arcaded_shophouse",
+      "realBoundsM": [12.0, 12.0, 10.0],
+      "footprintRadiusM": 7.81,
+      "clearanceRadiusM": 7.81,
+      "category": "commercial",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [50.0, 160.0, 480.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "mc12_corner_inn_and_guildhouse",
+      "realBoundsM": [16.0, 16.0, 16.0],
+      "footprintRadiusM": 11.31,
+      "clearanceRadiusM": 11.31,
+      "category": "commercial",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [55.0, 180.0, 540.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c1_prem_canal_hearth_two_story_tavern",
+      "realBoundsM": [13.25, 10.88, 10.75],
+      "footprintRadiusM": 8.53,
+      "clearanceRadiusM": 8.75,
+      "category": "commercial",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [45.0, 150.0, 440.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c1_prem_copperanvil_blast_smithy_workshop",
+      "realBoundsM": [13.88, 10.25, 11.0],
+      "footprintRadiusM": 8.86,
+      "clearanceRadiusM": 9.1,
+      "category": "commercial",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [45.0, 150.0, 440.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c1_prem_mistfen_skylight_apothecary_lab",
+      "realBoundsM": [10.44, 9.69, 8.75],
+      "footprintRadiusM": 6.81,
+      "clearanceRadiusM": 7.0,
+      "category": "commercial",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [42.0, 140.0, 400.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c1_prem_sunmeadow_walled_courtyard_cottage",
+      "realBoundsM": [9.44, 8.81, 10.31],
+      "footprintRadiusM": 6.99,
+      "clearanceRadiusM": 7.25,
+      "category": "residential",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [42.0, 140.0, 400.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c3_eb_bld_canopy_herb_tea_house",
+      "realBoundsM": [10.69, 9.5, 8.12],
+      "footprintRadiusM": 6.71,
+      "clearanceRadiusM": 6.95,
+      "category": "commercial",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [42.0, 140.0, 400.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c3_gh_bld_coral_arcade_customs_house",
+      "realBoundsM": [11.38, 11.38, 9.56],
+      "footprintRadiusM": 7.43,
+      "clearanceRadiusM": 7.6,
+      "category": "civic",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [50.0, 165.0, 480.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c3_gh_bld_shiprib_cantilever_sailor_inn",
+      "realBoundsM": [11.25, 11.06, 10.62],
+      "footprintRadiusM": 7.73,
+      "clearanceRadiusM": 7.95,
+      "category": "commercial",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [45.0, 150.0, 440.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c3_ms_bld_griffin_chancery_manor",
+      "realBoundsM": [10.88, 9.69, 8.0],
+      "footprintRadiusM": 6.75,
+      "clearanceRadiusM": 6.9,
+      "category": "civic",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [50.0, 165.0, 500.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c5_civ_vaulted_colonnade_arcade_market",
+      "realBoundsM": [13.98, 13.05, 9.45],
+      "footprintRadiusM": 8.44,
+      "clearanceRadiusM": 8.6,
+      "category": "civic",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [50.0, 170.0, 500.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c5_prem_emerald_retort_alchemy_apothecarion",
+      "realBoundsM": [10.19, 11.69, 9.19],
+      "footprintRadiusM": 6.86,
+      "clearanceRadiusM": 7.05,
+      "category": "commercial",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [45.0, 150.0, 440.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c5_prem_golden_crust_brick_oven_bakery",
+      "realBoundsM": [10.94, 11.56, 7.81],
+      "footprintRadiusM": 6.72,
+      "clearanceRadiusM": 6.9,
+      "category": "commercial",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [45.0, 145.0, 430.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c8_shop_hundred_herb_apothecary",
+      "realBoundsM": [10.75, 10.88, 9.81],
+      "footprintRadiusM": 7.28,
+      "clearanceRadiusM": 7.45,
+      "category": "commercial",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [45.0, 145.0, 430.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c8_shop_redbrick_hearth_bakery",
+      "realBoundsM": [10.94, 11.19, 8.44],
+      "footprintRadiusM": 6.91,
+      "clearanceRadiusM": 7.1,
+      "category": "commercial",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [45.0, 145.0, 430.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c9_blp_fountain_atrium_courtyard",
+      "realBoundsM": [9.775, 9.2, 8.625],
+      "footprintRadiusM": 6.52,
+      "clearanceRadiusM": 6.8,
+      "category": "civic",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [48.0, 160.0, 460.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c9_blp_glasshouse_tea_parlor",
+      "realBoundsM": [8.625, 8.855, 7.705],
+      "footprintRadiusM": 5.78,
+      "clearanceRadiusM": 6.0,
+      "category": "commercial",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [42.0, 140.0, 410.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c9_blp_renewed_stone_watchtower",
+      "realBoundsM": [8.395, 11.845, 7.705],
+      "footprintRadiusM": 5.7,
+      "clearanceRadiusM": 6.0,
+      "category": "citadel_structure",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [60.0, 220.0, 750.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c9_blp_reopened_hearth_smithy",
+      "realBoundsM": [8.855, 8.74, 7.705],
+      "footprintRadiusM": 5.87,
+      "clearanceRadiusM": 6.1,
+      "category": "commercial",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [42.0, 140.0, 410.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c9_blp_windmill_granary_estate",
+      "realBoundsM": [10.005, 10.35, 8.165],
+      "footprintRadiusM": 6.46,
+      "clearanceRadiusM": 6.8,
+      "category": "civic",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [55.0, 180.0, 520.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c1_civic_adventurer_guild_grand_headquarters",
+      "realBoundsM": [16.0, 13.5, 14.0],
+      "footprintRadiusM": 10.63,
+      "clearanceRadiusM": 11.0,
+      "category": "civic",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [60.0, 200.0, 620.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c6_homeland_human_postroad_stable",
+      "realBoundsM": [9.19, 7.19, 7.69],
+      "footprintRadiusM": 5.99,
+      "clearanceRadiusM": 6.25,
+      "category": "residential",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [38.0, 125.0, 360.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c6_homeland_harbor_shipwood_cot",
+      "realBoundsM": [12.31, 8.62, 8.88],
+      "footprintRadiusM": 7.59,
+      "clearanceRadiusM": 7.85,
+      "category": "residential",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [40.0, 130.0, 380.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c5_rur_waterwheel_grain_mill",
+      "realBoundsM": [10.31, 9.19, 7.94],
+      "footprintRadiusM": 6.51,
+      "clearanceRadiusM": 6.8,
+      "category": "commercial",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [45.0, 150.0, 440.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "mc02_outer_harbor_seawall_segment",
+      "realBoundsM": [16.0, 12.0, 6.0],
+      "footprintRadiusM": 8.54,
+      "clearanceRadiusM": 8.54,
+      "category": "waterfront_structure",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [65.0, 220.0, 750.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "mc04_harbor_crane_and_drydock_berth",
+      "realBoundsM": [16.0, 14.0, 12.0],
+      "footprintRadiusM": 10.0,
+      "clearanceRadiusM": 10.5,
+      "category": "waterfront_structure",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [55.0, 190.0, 620.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "mc05_three_arch_stone_bridge",
+      "realBoundsM": [16.0, 12.0, 12.0],
+      "footprintRadiusM": 10.0,
+      "clearanceRadiusM": 10.0,
+      "category": "waterfront_structure",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [70.0, 240.0, 820.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "mc08_customs_colonnade_hall",
+      "realBoundsM": [24.0, 14.0, 16.0],
+      "footprintRadiusM": 14.42,
+      "clearanceRadiusM": 14.8,
+      "category": "waterfront_structure",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [65.0, 220.0, 720.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "mc09_grand_processional_stair_spine",
+      "realBoundsM": [14.0, 4.0, 16.0],
+      "footprintRadiusM": 10.63,
+      "clearanceRadiusM": 10.63,
+      "category": "citadel_structure",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [60.0, 200.0, 680.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "mc10_switchback_overlook_platform",
+      "realBoundsM": [16.0, 8.0, 16.0],
+      "footprintRadiusM": 11.31,
+      "clearanceRadiusM": 11.31,
+      "category": "arcade_module",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [60.0, 200.0, 680.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "mc13_colossal_blind_arcade_retaining_wall",
+      "realBoundsM": [16.0, 24.0, 6.0],
+      "footprintRadiusM": 8.54,
+      "clearanceRadiusM": 8.54,
+      "category": "arcade_module",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [80.0, 280.0, 980.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "mc14_inner_rampart_check_gatehouse",
+      "realBoundsM": [24.0, 22.0, 16.0],
+      "footprintRadiusM": 14.42,
+      "clearanceRadiusM": 14.42,
+      "category": "arcade_module",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [85.0, 300.0, 1050.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "mc15_acropolis_colonnade_plaza",
+      "realBoundsM": [64.0, 12.0, 48.0],
+      "footprintRadiusM": 40.0,
+      "clearanceRadiusM": 40.0,
+      "category": "citadel_structure",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [100.0, 360.0, 1250.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "mc16_colonnaded_domed_civic_hall",
+      "realBoundsM": [40.0, 36.0, 32.0],
+      "footprintRadiusM": 25.61,
+      "clearanceRadiusM": 26.0,
+      "category": "citadel_structure",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [110.0, 400.0, 1400.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "mc17_twin_belfry_observatory_spire",
+      "realBoundsM": [16.0, 44.0, 16.0],
+      "footprintRadiusM": 11.31,
+      "clearanceRadiusM": 12.0,
+      "category": "citadel_structure",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [120.0, 450.0, 1600.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "mc18_eastern_cliffside_keep_citadel",
+      "realBoundsM": [48.0, 32.0, 40.0],
+      "footprintRadiusM": 31.24,
+      "clearanceRadiusM": 32.0,
+      "category": "citadel_structure",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [120.0, 450.0, 1600.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "l05_grand_harbor_three_arch",
+      "realBoundsM": [64.0, 12.0, 16.0],
+      "footprintRadiusM": 33.0,
+      "clearanceRadiusM": 33.0,
+      "category": "landmark",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [80.0, 280.0, 960.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "l08_lower_gorge_waterwheel_millhouse",
+      "realBoundsM": [40.0, 16.0, 48.0],
+      "footprintRadiusM": 31.24,
+      "clearanceRadiusM": 32.0,
+      "category": "landmark",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [65.0, 220.0, 760.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "l13_grand_artisan_guildhall_courtyard",
+      "realBoundsM": [40.0, 18.0, 32.0],
+      "footprintRadiusM": 25.61,
+      "clearanceRadiusM": 26.0,
+      "category": "landmark",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [75.0, 260.0, 900.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "l15_inner_rampart_check_gatehouse",
+      "realBoundsM": [48.0, 22.0, 24.0],
+      "footprintRadiusM": 26.83,
+      "clearanceRadiusM": 27.0,
+      "category": "landmark",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [90.0, 320.0, 1100.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "l17_acropolis_colonnaded_civic_plaza",
+      "realBoundsM": [64.0, 36.0, 88.0],
+      "footprintRadiusM": 54.41,
+      "clearanceRadiusM": 55.0,
+      "category": "landmark",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [140.0, 520.0, 1800.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "l18_twin_bell_observatory_spires",
+      "realBoundsM": [48.0, 44.0, 32.0],
+      "footprintRadiusM": 28.84,
+      "clearanceRadiusM": 29.5,
+      "category": "landmark",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [150.0, 560.0, 1950.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "l20_eastern_cliffside_keep_outer",
+      "realBoundsM": [64.0, 32.0, 56.0],
+      "footprintRadiusM": 42.52,
+      "clearanceRadiusM": 43.0,
+      "category": "landmark",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [150.0, 560.0, 1950.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c10_alp_cliff_welcome_pine",
+      "realBoundsM": [5.472, 5.434, 4.674],
+      "footprintRadiusM": 2.85,
+      "clearanceRadiusM": 3.2,
+      "category": "canopy_tree",
+      "seasonTags": ["evergreen_montane", "spring_temperate"],
+      "lodDistancesM": [24.0, 85.0, 260.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c10_alp_twin_trunk_black_pine",
+      "realBoundsM": [4.902, 5.396, 3.914],
+      "footprintRadiusM": 2.6,
+      "clearanceRadiusM": 2.95,
+      "category": "canopy_tree",
+      "seasonTags": ["evergreen_montane", "spring_temperate"],
+      "lodDistancesM": [24.0, 85.0, 260.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c1_flora_summer_canopy_white_oak",
+      "realBoundsM": [1.3, 2.75, 1.2],
+      "footprintRadiusM": 0.88,
+      "clearanceRadiusM": 1.15,
+      "category": "canopy_tree",
+      "seasonTags": ["spring_temperate", "summer_temperate"],
+      "lodDistancesM": [20.0, 75.0, 220.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c10_bir_mossy_old_beech_tree",
+      "realBoundsM": [4.029, 8.772, 4.029],
+      "footprintRadiusM": 2.45,
+      "clearanceRadiusM": 2.8,
+      "category": "canopy_tree",
+      "seasonTags": ["spring_temperate", "summer_temperate"],
+      "lodDistancesM": [28.0, 95.0, 290.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c10_bir_tiered_canopy_ancient_oak",
+      "realBoundsM": [4.42, 9.36, 4.42],
+      "footprintRadiusM": 2.7,
+      "clearanceRadiusM": 3.05,
+      "category": "canopy_tree",
+      "seasonTags": ["spring_temperate", "summer_temperate"],
+      "lodDistancesM": [28.0, 95.0, 290.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c10_bir_buttress_giant_whitebirch",
+      "realBoundsM": [4.108, 9.568, 4.108],
+      "footprintRadiusM": 2.5,
+      "clearanceRadiusM": 2.85,
+      "category": "canopy_tree",
+      "seasonTags": ["spring_temperate"],
+      "lodDistancesM": [28.0, 95.0, 280.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c10_bir_towering_silver_poplar",
+      "realBoundsM": [3.692, 9.776, 3.692],
+      "footprintRadiusM": 2.25,
+      "clearanceRadiusM": 2.55,
+      "category": "canopy_tree",
+      "seasonTags": ["spring_temperate"],
+      "lodDistancesM": [28.0, 95.0, 280.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c10_bir_vine_draped_ancient_elm",
+      "realBoundsM": [4.05, 8.4, 4.05],
+      "footprintRadiusM": 2.48,
+      "clearanceRadiusM": 2.8,
+      "category": "canopy_tree",
+      "seasonTags": ["spring_temperate", "evergreen_montane"],
+      "lodDistancesM": [28.0, 95.0, 280.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c10_bir_waterside_weeping_willow",
+      "realBoundsM": [4.05, 8.0, 4.05],
+      "footprintRadiusM": 2.48,
+      "clearanceRadiusM": 2.8,
+      "category": "canopy_tree",
+      "seasonTags": ["spring_temperate"],
+      "lodDistancesM": [26.0, 90.0, 270.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c10_bir_hazelnut_broadleaf_shrub",
+      "realBoundsM": [1.551, 2.376, 1.485],
+      "footprintRadiusM": 0.92,
+      "clearanceRadiusM": 1.15,
+      "category": "shrub",
+      "seasonTags": ["spring_temperate", "evergreen_montane"],
+      "lodDistancesM": [18.0, 60.0, 175.0],
+      "allowStreetScatter": true
+    },
+    {
+      "assetId": "c1_flora_dawn_briar_rose_bush",
+      "realBoundsM": [0.56, 0.56, 0.336],
+      "footprintRadiusM": 0.33,
+      "clearanceRadiusM": 0.45,
+      "category": "wildflower",
+      "seasonTags": ["spring_temperate"],
+      "lodDistancesM": [14.0, 45.0, 120.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c10_bir_wild_briar_rose_hedge",
+      "realBoundsM": [1.17, 1.8, 1.11],
+      "footprintRadiusM": 0.72,
+      "clearanceRadiusM": 0.9,
+      "category": "shrub",
+      "seasonTags": ["spring_temperate"],
+      "lodDistancesM": [16.0, 55.0, 150.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c10_bir_hydrangea_bloom_shrub",
+      "realBoundsM": [1.092, 1.624, 1.036],
+      "footprintRadiusM": 0.68,
+      "clearanceRadiusM": 0.85,
+      "category": "wildflower",
+      "seasonTags": ["spring_temperate"],
+      "lodDistancesM": [16.0, 50.0, 130.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c10_bir_broadleaf_wood_fern_clump",
+      "realBoundsM": [0.494, 0.884, 0.494],
+      "footprintRadiusM": 0.32,
+      "clearanceRadiusM": 0.42,
+      "category": "groundcover",
+      "seasonTags": ["spring_temperate", "evergreen_montane"],
+      "lodDistancesM": [14.0, 42.0, 110.0],
+      "allowStreetScatter": true
+    },
+    {
+      "assetId": "c10_bir_clover_wildflower_sward",
+      "realBoundsM": [0.374, 0.44, 0.33],
+      "footprintRadiusM": 0.24,
+      "clearanceRadiusM": 0.32,
+      "category": "groundcover",
+      "seasonTags": ["spring_temperate"],
+      "lodDistancesM": [12.0, 38.0, 95.0],
+      "allowStreetScatter": true
+    },
+    {
+      "assetId": "c10_bir_bluebell_meadow_tuft",
+      "realBoundsM": [0.408, 0.624, 0.36],
+      "footprintRadiusM": 0.26,
+      "clearanceRadiusM": 0.35,
+      "category": "wildflower",
+      "seasonTags": ["spring_temperate"],
+      "lodDistancesM": [12.0, 38.0, 95.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c5_flr_streamside_cattail_reed_bed",
+      "realBoundsM": [0.504, 1.26, 0.42],
+      "footprintRadiusM": 0.33,
+      "clearanceRadiusM": 0.45,
+      "category": "groundcover",
+      "seasonTags": ["spring_temperate", "evergreen_montane"],
+      "lodDistancesM": [16.0, 50.0, 130.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c10_alp_red_moss_boulder_pile",
+      "realBoundsM": [0.679, 0.437, 0.647],
+      "footprintRadiusM": 0.47,
+      "clearanceRadiusM": 0.72,
+      "category": "boulder",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [18.0, 55.0, 150.0],
+      "allowStreetScatter": true
+    },
+    {
+      "assetId": "c10_alp_wind_eroded_shale_outcrop",
+      "realBoundsM": [1.9, 2.2, 1.6],
+      "footprintRadiusM": 1.24,
+      "clearanceRadiusM": 1.75,
+      "category": "boulder",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [24.0, 80.0, 220.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c8_lnd_boulder_windbreak_hollow",
+      "realBoundsM": [5.2, 4.4, 4.8],
+      "footprintRadiusM": 3.54,
+      "clearanceRadiusM": 4.5,
+      "category": "outcrop",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [35.0, 120.0, 360.0],
+      "allowStreetScatter": false
+    },
+    {
+      "assetId": "c8_lnd_basalt_pillar_cluster",
+      "realBoundsM": [6.27, 5.32, 5.8],
+      "footprintRadiusM": 4.27,
+      "clearanceRadiusM": 5.2,
+      "category": "landmark_rock",
+      "seasonTags": ["all_seasons"],
+      "lodDistancesM": [40.0, 140.0, 420.0],
+      "allowStreetScatter": false
+    }
+  ],
+  "districts": [
+    {
+      "id": "dist_hydromill_bluff",
+      "name": "Hydro-Mill Gorge and South Bluff",
+      "zoneId": "Zone C",
+      "boundsXZ": [-460.0, -610.0, -210.0, -330.0],
+      "elevationBandM": [14.0, 54.0],
+      "architecturalStyle": "aldermere_nest_hybrid",
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "dominantAssetIds": [
+        "c5_rur_waterwheel_grain_mill",
+        "c9_blp_windmill_granary_estate",
+        "c7_town_housing_cottage_t1",
+        "c7_town_housing_rowhouse_t2"
+      ]
+    },
+    {
+      "id": "dist_guild_lower_quarter",
+      "name": "Guild Corner and West Artisan Quarter",
+      "zoneId": "Zone D",
+      "boundsXZ": [-220.0, -800.0, 85.0, -520.0],
+      "elevationBandM": [40.0, 56.0],
+      "architecturalStyle": "aldermere_nest_hybrid",
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "dominantAssetIds": [
+        "c7_town_housing_rowhouse_t2",
+        "mc11_lower_town_arcaded_shophouse",
+        "mc12_corner_inn_and_guildhouse",
+        "c1_civic_adventurer_guild_grand_headquarters"
+      ]
+    },
+    {
+      "id": "dist_spine_artisan_terraces",
+      "name": "Processional Spine and Artisan Terraces",
+      "zoneId": "Zone D",
+      "boundsXZ": [85.0, -800.0, 470.0, -520.0],
+      "elevationBandM": [42.0, 68.0],
+      "architecturalStyle": "aldermere_nest_hybrid",
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "dominantAssetIds": [
+        "mc11_lower_town_arcaded_shophouse",
+        "c7_town_housing_rowhouse_t2",
+        "c5_civ_vaulted_colonnade_arcade_market",
+        "c8_shop_redbrick_hearth_bakery"
+      ]
+    },
+    {
+      "id": "dist_merchant_crescent_rampart",
+      "name": "Merchant Crescent and Inner Rampart Belt",
+      "zoneId": "Zone E",
+      "boundsXZ": [-220.0, -1024.0, 470.0, -800.0],
+      "elevationBandM": [74.0, 108.0],
+      "architecturalStyle": "aldermere_nest_hybrid",
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "dominantAssetIds": [
+        "c7_town_housing_rowhouse_t2",
+        "mc11_lower_town_arcaded_shophouse",
+        "c3_ms_bld_griffin_chancery_manor",
+        "c3_gh_bld_coral_arcade_customs_house"
+      ]
+    },
+    {
+      "id": "dist_acropolis_upper_apron",
+      "name": "Acropolis Lower Apron and Citadel Crown",
+      "zoneId": "Zone F",
+      "boundsXZ": [80.0, -1260.0, 610.0, -1024.0],
+      "elevationBandM": [116.0, 248.0],
+      "architecturalStyle": "aldermere_nest_hybrid",
+      "roofPalette": "aldermere_slate_blue_and_terracotta",
+      "wallPalette": "aldermere_warm_limestone",
+      "dominantAssetIds": [
+        "c3_ms_bld_griffin_chancery_manor",
+        "c9_blp_fountain_atrium_courtyard",
+        "mc15_acropolis_colonnade_plaza",
+        "mc16_colonnaded_domed_civic_hall",
+        "mc17_twin_belfry_observatory_spire"
+      ]
+    }
+  ],
+  "streetFrontages": [
+    {
+      "id": "st_mill_to_guild_climb",
+      "districtId": "dist_hydromill_bluff",
+      "polylineXZ": [[-275.0, -520.0], [-235.0, -552.0], [-198.0, -582.0]],
+      "elevationBandM": [34.0, 46.0],
+      "widthM": 6.5,
+      "kind": "steep_street",
+      "maxGrade": 0.14,
+      "isCeremonialAxis": false,
+      "frontageCoverageTarget": 0.78
+    },
+    {
+      "id": "st_guild_south_boulevard",
+      "districtId": "dist_guild_lower_quarter",
+      "polylineXZ": [[-210.0, -578.0], [-115.0, -582.0], [-20.0, -584.0], [78.0, -582.0]],
+      "elevationBandM": [42.0, 46.0],
+      "widthM": 7.5,
+      "kind": "normal_street",
+      "maxGrade": 0.06,
+      "isCeremonialAxis": false,
+      "frontageCoverageTarget": 0.84
+    },
+    {
+      "id": "st_guild_mid_lane",
+      "districtId": "dist_guild_lower_quarter",
+      "polylineXZ": [[-205.0, -680.0], [-110.0, -682.0], [-15.0, -680.0], [80.0, -678.0]],
+      "elevationBandM": [44.0, 50.0],
+      "widthM": 6.5,
+      "kind": "normal_street",
+      "maxGrade": 0.08,
+      "isCeremonialAxis": false,
+      "frontageCoverageTarget": 0.82
+    },
+    {
+      "id": "st_guild_cross_climb",
+      "districtId": "dist_guild_lower_quarter",
+      "polylineXZ": [[-62.0, -530.0], [-56.0, -636.0], [-48.0, -792.0]],
+      "elevationBandM": [40.0, 54.0],
+      "widthM": 7.0,
+      "kind": "steep_street",
+      "maxGrade": 0.12,
+      "isCeremonialAxis": false,
+      "frontageCoverageTarget": 0.8
+    },
+    {
+      "id": "st_ceremonial_processional_spine",
+      "districtId": "dist_spine_artisan_terraces",
+      "polylineXZ": [[136.0, -525.0], [144.0, -656.0], [186.0, -786.0], [216.0, -864.0]],
+      "elevationBandM": [42.0, 78.0],
+      "widthM": 14.0,
+      "kind": "main_axis",
+      "maxGrade": 0.14,
+      "isCeremonialAxis": true,
+      "frontageCoverageTarget": 0.85
+    },
+    {
+      "id": "st_spine_east_terrace_way",
+      "districtId": "dist_spine_artisan_terraces",
+      "polylineXZ": [[155.0, -600.0], [290.0, -604.0], [455.0, -608.0]],
+      "elevationBandM": [44.0, 52.0],
+      "widthM": 7.0,
+      "kind": "normal_street",
+      "maxGrade": 0.08,
+      "isCeremonialAxis": false,
+      "frontageCoverageTarget": 0.82
+    },
+    {
+      "id": "st_spine_upper_gallery",
+      "districtId": "dist_spine_artisan_terraces",
+      "polylineXZ": [[100.0, -716.0], [275.0, -718.0], [455.0, -714.0]],
+      "elevationBandM": [48.0, 62.0],
+      "widthM": 6.5,
+      "kind": "normal_street",
+      "maxGrade": 0.08,
+      "isCeremonialAxis": false,
+      "frontageCoverageTarget": 0.84
+    },
+    {
+      "id": "st_rampart_crescent_lower",
+      "districtId": "dist_merchant_crescent_rampart",
+      "polylineXZ": [[-175.0, -868.0], [-40.0, -866.0], [140.0, -864.0], [320.0, -866.0], [445.0, -870.0]],
+      "elevationBandM": [78.0, 88.0],
+      "widthM": 8.0,
+      "kind": "normal_street",
+      "maxGrade": 0.07,
+      "isCeremonialAxis": false,
+      "frontageCoverageTarget": 0.84
+    },
+    {
+      "id": "st_rampart_crescent_upper",
+      "districtId": "dist_merchant_crescent_rampart",
+      "polylineXZ": [[-160.0, -962.0], [20.0, -960.0], [216.0, -956.0], [430.0, -960.0]],
+      "elevationBandM": [86.0, 100.0],
+      "widthM": 7.0,
+      "kind": "steep_street",
+      "maxGrade": 0.11,
+      "isCeremonialAxis": false,
+      "frontageCoverageTarget": 0.82
+    },
+    {
+      "id": "st_acropolis_grand_approach",
+      "districtId": "dist_acropolis_upper_apron",
+      "polylineXZ": [[216.0, -960.0], [248.0, -1042.0], [312.0, -1096.0], [344.0, -1120.0]],
+      "elevationBandM": [96.0, 136.0],
+      "widthM": 14.0,
+      "kind": "stair_street",
+      "maxGrade": 0.45,
+      "isCeremonialAxis": true,
+      "frontageCoverageTarget": 0.8
+    },
+    {
+      "id": "st_acropolis_crown_parade",
+      "districtId": "dist_acropolis_upper_apron",
+      "polylineXZ": [[130.0, -1068.0], [260.0, -1068.0], [455.0, -1068.0]],
+      "elevationBandM": [122.0, 136.0],
+      "widthM": 9.0,
+      "kind": "normal_street",
+      "maxGrade": 0.08,
+      "isCeremonialAxis": false,
+      "frontageCoverageTarget": 0.82
+    }
+  ],
+  "urbanBlocks": [
+    {
+      "id": "blk_mill_east_terrace_s",
+      "districtId": "dist_hydromill_bluff",
+      "polygonXZ": [[-288.0, -562.0], [-224.0, -562.0], [-224.0, -504.0], [-288.0, -504.0]],
+      "streetEdgeIds": ["st_mill_to_guild_climb"],
+      "elevationBandM": [34.0, 42.0],
+      "sideGapM": 1.2,
+      "isRowhouseBlock": false,
+      "frontageCoverageTarget": 0.76,
+      "frontageRangeM": [9.0, 14.5],
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "storyRange": [2, 3],
+      "courtyardInsetM": 4.0,
+      "courtyardRatio": 0.32,
+      "allowedAssetIds": [
+        "c5_rur_waterwheel_grain_mill",
+        "c7_town_housing_cottage_t1",
+        "c9_blp_reopened_hearth_smithy",
+        "c6_homeland_human_postroad_stable"
+      ]
+    },
+    {
+      "id": "blk_mill_guild_switchback_n",
+      "districtId": "dist_hydromill_bluff",
+      "polygonXZ": [[-282.0, -604.0], [-216.0, -604.0], [-216.0, -568.0], [-282.0, -568.0]],
+      "streetEdgeIds": ["st_mill_to_guild_climb"],
+      "elevationBandM": [42.0, 52.0],
+      "sideGapM": 0.0,
+      "isRowhouseBlock": true,
+      "frontageCoverageTarget": 0.8,
+      "frontageRangeM": [9.5, 13.5],
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "storyRange": [2, 3],
+      "courtyardInsetM": 3.5,
+      "courtyardRatio": 0.25,
+      "allowedAssetIds": [
+        "c7_town_housing_rowhouse_t2",
+        "c1_prem_sunmeadow_walled_courtyard_cottage",
+        "c8_shop_redbrick_hearth_bakery"
+      ]
+    },
+    {
+      "id": "blk_guild_sw_corner_01",
+      "districtId": "dist_guild_lower_quarter",
+      "polygonXZ": [[-208.0, -572.0], [-126.0, -572.0], [-126.0, -530.0], [-208.0, -530.0]],
+      "streetEdgeIds": ["st_guild_south_boulevard"],
+      "elevationBandM": [42.0, 45.0],
+      "sideGapM": 0.0,
+      "isRowhouseBlock": true,
+      "frontageCoverageTarget": 0.84,
+      "frontageRangeM": [10.0, 14.0],
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "storyRange": [2, 4],
+      "courtyardInsetM": 4.5,
+      "courtyardRatio": 0.26,
+      "allowedAssetIds": [
+        "c7_town_housing_rowhouse_t2",
+        "mc11_lower_town_arcaded_shophouse",
+        "c8_shop_redbrick_hearth_bakery",
+        "c5_prem_golden_crust_brick_oven_bakery"
+      ],
+      "anchorEnvelopes": [
+        {
+          "placementId": "env_guild_sw_corner_anchor",
+          "blockId": "blk_guild_sw_corner_01",
+          "footprintXZ": [[-196.0, -568.0], [-180.0, -568.0], [-180.0, -552.0], [-196.0, -552.0]],
+          "floorYM": 42.0,
+          "eaveYM": 52.0,
+          "ridgeYM": 56.5,
+          "entranceXYZ": [-188.0, 42.0, -568.0],
+          "streetEdgeId": "st_guild_south_boulevard",
+          "entryId": "mc12_corner_inn_and_guildhouse",
+          "lodGroup": 1
+        }
+      ]
+    },
+    {
+      "id": "blk_guild_s_central_02",
+      "districtId": "dist_guild_lower_quarter",
+      "polygonXZ": [[-116.0, -574.0], [-68.0, -574.0], [-68.0, -530.0], [-116.0, -530.0]],
+      "streetEdgeIds": ["st_guild_south_boulevard", "st_guild_cross_climb"],
+      "elevationBandM": [42.0, 45.0],
+      "sideGapM": 0.0,
+      "isRowhouseBlock": true,
+      "frontageCoverageTarget": 0.86,
+      "frontageRangeM": [10.0, 14.0],
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "storyRange": [3, 4],
+      "courtyardInsetM": 4.0,
+      "courtyardRatio": 0.22,
+      "allowedAssetIds": [
+        "c7_town_housing_rowhouse_t2",
+        "mc11_lower_town_arcaded_shophouse",
+        "c1_prem_canal_hearth_two_story_tavern",
+        "c8_shop_hundred_herb_apothecary"
+      ]
+    },
+    {
+      "id": "blk_guild_se_market_03",
+      "districtId": "dist_guild_lower_quarter",
+      "polygonXZ": [[-42.0, -574.0], [74.0, -574.0], [74.0, -530.0], [-42.0, -530.0]],
+      "streetEdgeIds": ["st_guild_south_boulevard", "st_guild_cross_climb"],
+      "elevationBandM": [42.0, 46.0],
+      "sideGapM": 0.0,
+      "isRowhouseBlock": true,
+      "frontageCoverageTarget": 0.85,
+      "frontageRangeM": [10.5, 16.0],
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "storyRange": [2, 4],
+      "courtyardInsetM": 5.0,
+      "courtyardRatio": 0.28,
+      "allowedAssetIds": [
+        "mc11_lower_town_arcaded_shophouse",
+        "c7_town_housing_rowhouse_t2",
+        "c5_civ_vaulted_colonnade_arcade_market",
+        "c3_eb_bld_canopy_herb_tea_house"
+      ]
+    },
+    {
+      "id": "blk_guild_mid_west_04",
+      "districtId": "dist_guild_lower_quarter",
+      "polygonXZ": [[-204.0, -672.0], [-68.0, -672.0], [-68.0, -592.0], [-204.0, -592.0]],
+      "streetEdgeIds": ["st_guild_south_boulevard", "st_guild_mid_lane", "st_guild_cross_climb"],
+      "elevationBandM": [43.0, 48.0],
+      "sideGapM": 0.0,
+      "isRowhouseBlock": true,
+      "frontageCoverageTarget": 0.82,
+      "frontageRangeM": [10.0, 15.0],
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "storyRange": [2, 4],
+      "courtyardInsetM": 5.5,
+      "courtyardRatio": 0.3,
+      "allowedAssetIds": [
+        "c7_town_housing_rowhouse_t2",
+        "c1_prem_copperanvil_blast_smithy_workshop",
+        "mc12_corner_inn_and_guildhouse",
+        "c5_prem_emerald_retort_alchemy_apothecarion"
+      ]
+    },
+    {
+      "id": "blk_guild_mid_east_05",
+      "districtId": "dist_guild_lower_quarter",
+      "polygonXZ": [[-40.0, -670.0], [76.0, -670.0], [76.0, -592.0], [-40.0, -592.0]],
+      "streetEdgeIds": ["st_guild_south_boulevard", "st_guild_mid_lane", "st_guild_cross_climb"],
+      "elevationBandM": [43.0, 49.0],
+      "sideGapM": 0.0,
+      "isRowhouseBlock": true,
+      "frontageCoverageTarget": 0.83,
+      "frontageRangeM": [10.5, 16.0],
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "storyRange": [3, 4],
+      "courtyardInsetM": 6.0,
+      "courtyardRatio": 0.32,
+      "allowedAssetIds": [
+        "c1_civic_adventurer_guild_grand_headquarters",
+        "mc11_lower_town_arcaded_shophouse",
+        "c7_town_housing_rowhouse_t2",
+        "c9_blp_fountain_atrium_courtyard"
+      ]
+    },
+    {
+      "id": "blk_guild_north_wall_06",
+      "districtId": "dist_guild_lower_quarter",
+      "polygonXZ": [[-192.0, -786.0], [74.0, -786.0], [74.0, -692.0], [-192.0, -692.0]],
+      "streetEdgeIds": ["st_guild_mid_lane", "st_guild_cross_climb"],
+      "elevationBandM": [48.0, 56.0],
+      "sideGapM": 0.0,
+      "isRowhouseBlock": true,
+      "frontageCoverageTarget": 0.86,
+      "frontageRangeM": [10.0, 14.0],
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "storyRange": [3, 4],
+      "courtyardInsetM": 5.0,
+      "courtyardRatio": 0.25,
+      "allowedAssetIds": [
+        "c7_town_housing_rowhouse_t2",
+        "mc11_lower_town_arcaded_shophouse",
+        "c1_prem_mistfen_skylight_apothecary_lab",
+        "c8_shop_hundred_herb_apothecary"
+      ]
+    },
+    {
+      "id": "blk_spine_sw_steps_07",
+      "districtId": "dist_spine_artisan_terraces",
+      "polygonXZ": [[92.0, -592.0], [126.0, -592.0], [126.0, -530.0], [92.0, -530.0]],
+      "streetEdgeIds": ["st_ceremonial_processional_spine"],
+      "elevationBandM": [43.0, 48.0],
+      "sideGapM": 0.0,
+      "isRowhouseBlock": true,
+      "frontageCoverageTarget": 0.84,
+      "frontageRangeM": [10.0, 13.5],
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "storyRange": [3, 4],
+      "courtyardInsetM": 3.5,
+      "courtyardRatio": 0.18,
+      "allowedAssetIds": [
+        "mc11_lower_town_arcaded_shophouse",
+        "c7_town_housing_rowhouse_t2",
+        "c5_prem_golden_crust_brick_oven_bakery"
+      ]
+    },
+    {
+      "id": "blk_spine_se_arcade_08",
+      "districtId": "dist_spine_artisan_terraces",
+      "polygonXZ": [[162.0, -594.0], [312.0, -594.0], [312.0, -530.0], [162.0, -530.0]],
+      "streetEdgeIds": ["st_ceremonial_processional_spine", "st_spine_east_terrace_way"],
+      "elevationBandM": [44.0, 50.0],
+      "sideGapM": 0.0,
+      "isRowhouseBlock": true,
+      "frontageCoverageTarget": 0.85,
+      "frontageRangeM": [10.5, 15.0],
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "storyRange": [3, 4],
+      "courtyardInsetM": 5.0,
+      "courtyardRatio": 0.26,
+      "allowedAssetIds": [
+        "mc11_lower_town_arcaded_shophouse",
+        "c5_civ_vaulted_colonnade_arcade_market",
+        "c7_town_housing_rowhouse_t2",
+        "c3_gh_bld_coral_arcade_customs_house"
+      ]
+    },
+    {
+      "id": "blk_spine_far_east_09",
+      "districtId": "dist_spine_artisan_terraces",
+      "polygonXZ": [[326.0, -596.0], [462.0, -596.0], [462.0, -530.0], [326.0, -530.0]],
+      "streetEdgeIds": ["st_spine_east_terrace_way"],
+      "elevationBandM": [44.0, 52.0],
+      "sideGapM": 0.0,
+      "isRowhouseBlock": true,
+      "frontageCoverageTarget": 0.8,
+      "frontageRangeM": [10.0, 14.0],
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "storyRange": [2, 4],
+      "courtyardInsetM": 4.5,
+      "courtyardRatio": 0.28,
+      "allowedAssetIds": [
+        "c7_town_housing_rowhouse_t2",
+        "c1_prem_sunmeadow_walled_courtyard_cottage",
+        "c9_blp_glasshouse_tea_parlor",
+        "c8_shop_redbrick_hearth_bakery"
+      ]
+    },
+    {
+      "id": "blk_spine_mid_terrace_10",
+      "districtId": "dist_spine_artisan_terraces",
+      "polygonXZ": [[174.0, -706.0], [456.0, -706.0], [456.0, -616.0], [174.0, -616.0]],
+      "streetEdgeIds": ["st_ceremonial_processional_spine", "st_spine_east_terrace_way", "st_spine_upper_gallery"],
+      "elevationBandM": [48.0, 58.0],
+      "sideGapM": 0.0,
+      "isRowhouseBlock": true,
+      "frontageCoverageTarget": 0.86,
+      "frontageRangeM": [10.0, 15.0],
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "storyRange": [3, 5],
+      "courtyardInsetM": 5.5,
+      "courtyardRatio": 0.28,
+      "allowedAssetIds": [
+        "c7_town_housing_rowhouse_t2",
+        "mc11_lower_town_arcaded_shophouse",
+        "mc12_corner_inn_and_guildhouse",
+        "c1_prem_canal_hearth_two_story_tavern"
+      ]
+    },
+    {
+      "id": "blk_spine_upper_rampart_11",
+      "districtId": "dist_spine_artisan_terraces",
+      "polygonXZ": [[100.0, -790.0], [456.0, -790.0], [456.0, -728.0], [100.0, -728.0]],
+      "streetEdgeIds": ["st_ceremonial_processional_spine", "st_spine_upper_gallery"],
+      "elevationBandM": [54.0, 68.0],
+      "sideGapM": 0.0,
+      "isRowhouseBlock": true,
+      "frontageCoverageTarget": 0.86,
+      "frontageRangeM": [10.0, 14.5],
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "storyRange": [3, 5],
+      "courtyardInsetM": 4.5,
+      "courtyardRatio": 0.22,
+      "allowedAssetIds": [
+        "c7_town_housing_rowhouse_t2",
+        "mc11_lower_town_arcaded_shophouse",
+        "c3_ms_bld_griffin_chancery_manor",
+        "c5_prem_emerald_retort_alchemy_apothecarion"
+      ]
+    },
+    {
+      "id": "blk_crescent_west_lower_12",
+      "districtId": "dist_merchant_crescent_rampart",
+      "polygonXZ": [[-176.0, -858.0], [-48.0, -858.0], [-48.0, -812.0], [-176.0, -812.0]],
+      "streetEdgeIds": ["st_rampart_crescent_lower"],
+      "elevationBandM": [78.0, 84.0],
+      "sideGapM": 0.0,
+      "isRowhouseBlock": true,
+      "frontageCoverageTarget": 0.82,
+      "frontageRangeM": [10.0, 14.0],
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "storyRange": [3, 4],
+      "courtyardInsetM": 4.0,
+      "courtyardRatio": 0.24,
+      "allowedAssetIds": [
+        "c7_town_housing_rowhouse_t2",
+        "c3_ms_bld_griffin_chancery_manor",
+        "c9_blp_glasshouse_tea_parlor"
+      ]
+    },
+    {
+      "id": "blk_crescent_mid_lower_13",
+      "districtId": "dist_merchant_crescent_rampart",
+      "polygonXZ": [[-32.0, -858.0], [186.0, -858.0], [186.0, -812.0], [-32.0, -812.0]],
+      "streetEdgeIds": ["st_rampart_crescent_lower"],
+      "elevationBandM": [78.0, 85.0],
+      "sideGapM": 0.0,
+      "isRowhouseBlock": true,
+      "frontageCoverageTarget": 0.86,
+      "frontageRangeM": [10.5, 15.0],
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "storyRange": [3, 5],
+      "courtyardInsetM": 4.5,
+      "courtyardRatio": 0.22,
+      "allowedAssetIds": [
+        "mc11_lower_town_arcaded_shophouse",
+        "c7_town_housing_rowhouse_t2",
+        "c3_gh_bld_coral_arcade_customs_house",
+        "c3_ms_bld_griffin_chancery_manor"
+      ]
+    },
+    {
+      "id": "blk_crescent_east_lower_14",
+      "districtId": "dist_merchant_crescent_rampart",
+      "polygonXZ": [[248.0, -858.0], [448.0, -858.0], [448.0, -812.0], [248.0, -812.0]],
+      "streetEdgeIds": ["st_rampart_crescent_lower"],
+      "elevationBandM": [78.0, 86.0],
+      "sideGapM": 0.0,
+      "isRowhouseBlock": true,
+      "frontageCoverageTarget": 0.84,
+      "frontageRangeM": [10.5, 15.0],
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "storyRange": [3, 5],
+      "courtyardInsetM": 4.5,
+      "courtyardRatio": 0.24,
+      "allowedAssetIds": [
+        "c7_town_housing_rowhouse_t2",
+        "mc11_lower_town_arcaded_shophouse",
+        "mc12_corner_inn_and_guildhouse",
+        "c9_blp_fountain_atrium_courtyard"
+      ]
+    },
+    {
+      "id": "blk_crescent_west_upper_15",
+      "districtId": "dist_merchant_crescent_rampart",
+      "polygonXZ": [[-160.0, -950.0], [64.0, -950.0], [64.0, -880.0], [-160.0, -880.0]],
+      "streetEdgeIds": ["st_rampart_crescent_lower", "st_rampart_crescent_upper"],
+      "elevationBandM": [86.0, 96.0],
+      "sideGapM": 0.0,
+      "isRowhouseBlock": true,
+      "frontageCoverageTarget": 0.82,
+      "frontageRangeM": [11.0, 16.0],
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "storyRange": [3, 5],
+      "courtyardInsetM": 5.5,
+      "courtyardRatio": 0.28,
+      "allowedAssetIds": [
+        "c3_ms_bld_griffin_chancery_manor",
+        "c7_town_housing_rowhouse_t2",
+        "c9_blp_fountain_atrium_courtyard",
+        "mc11_lower_town_arcaded_shophouse"
+      ]
+    },
+    {
+      "id": "blk_crescent_east_upper_16",
+      "districtId": "dist_merchant_crescent_rampart",
+      "polygonXZ": [[80.0, -950.0], [434.0, -950.0], [434.0, -880.0], [80.0, -880.0]],
+      "streetEdgeIds": ["st_rampart_crescent_lower", "st_rampart_crescent_upper"],
+      "elevationBandM": [86.0, 98.0],
+      "sideGapM": 0.0,
+      "isRowhouseBlock": true,
+      "frontageCoverageTarget": 0.85,
+      "frontageRangeM": [10.5, 16.0],
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "storyRange": [3, 5],
+      "courtyardInsetM": 5.5,
+      "courtyardRatio": 0.26,
+      "allowedAssetIds": [
+        "c7_town_housing_rowhouse_t2",
+        "mc11_lower_town_arcaded_shophouse",
+        "c3_ms_bld_griffin_chancery_manor",
+        "c5_civ_vaulted_colonnade_arcade_market"
+      ]
+    },
+    {
+      "id": "blk_crescent_crown_terrace_w_17",
+      "districtId": "dist_merchant_crescent_rampart",
+      "polygonXZ": [[-110.0, -1018.0], [190.0, -1018.0], [190.0, -972.0], [-110.0, -972.0]],
+      "streetEdgeIds": ["st_rampart_crescent_upper"],
+      "elevationBandM": [96.0, 106.0],
+      "sideGapM": 0.0,
+      "isRowhouseBlock": true,
+      "frontageCoverageTarget": 0.84,
+      "frontageRangeM": [10.5, 15.0],
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "storyRange": [3, 5],
+      "courtyardInsetM": 4.5,
+      "courtyardRatio": 0.22,
+      "allowedAssetIds": [
+        "c3_ms_bld_griffin_chancery_manor",
+        "c7_town_housing_rowhouse_t2",
+        "c9_blp_renewed_stone_watchtower"
+      ]
+    },
+    {
+      "id": "blk_crescent_crown_terrace_e_18",
+      "districtId": "dist_merchant_crescent_rampart",
+      "polygonXZ": [[250.0, -1018.0], [446.0, -1018.0], [446.0, -972.0], [250.0, -972.0]],
+      "streetEdgeIds": ["st_rampart_crescent_upper"],
+      "elevationBandM": [96.0, 108.0],
+      "sideGapM": 0.0,
+      "isRowhouseBlock": true,
+      "frontageCoverageTarget": 0.84,
+      "frontageRangeM": [10.5, 15.0],
+      "roofPalette": "terracotta_warm_sea",
+      "wallPalette": "aldermere_warm_limestone",
+      "storyRange": [3, 5],
+      "courtyardInsetM": 4.5,
+      "courtyardRatio": 0.22,
+      "allowedAssetIds": [
+        "c3_ms_bld_griffin_chancery_manor",
+        "c7_town_housing_rowhouse_t2",
+        "mc11_lower_town_arcaded_shophouse"
+      ]
+    },
+    {
+      "id": "blk_acropolis_apron_w_19",
+      "districtId": "dist_acropolis_upper_apron",
+      "polygonXZ": [[122.0, -1060.0], [232.0, -1060.0], [232.0, -1030.0], [122.0, -1030.0]],
+      "streetEdgeIds": ["st_acropolis_crown_parade", "st_acropolis_grand_approach"],
+      "elevationBandM": [118.0, 130.0],
+      "sideGapM": 0.0,
+      "isRowhouseBlock": true,
+      "frontageCoverageTarget": 0.82,
+      "frontageRangeM": [11.0, 16.0],
+      "roofPalette": "aldermere_slate_blue_and_terracotta",
+      "wallPalette": "aldermere_warm_limestone",
+      "storyRange": [3, 5],
+      "courtyardInsetM": 4.0,
+      "courtyardRatio": 0.2,
+      "allowedAssetIds": [
+        "c3_ms_bld_griffin_chancery_manor",
+        "c9_blp_renewed_stone_watchtower",
+        "mc11_lower_town_arcaded_shophouse"
+      ]
+    },
+    {
+      "id": "blk_acropolis_apron_e_20",
+      "districtId": "dist_acropolis_upper_apron",
+      "polygonXZ": [[272.0, -1060.0], [462.0, -1060.0], [462.0, -1030.0], [272.0, -1030.0]],
+      "streetEdgeIds": ["st_acropolis_crown_parade", "st_acropolis_grand_approach"],
+      "elevationBandM": [120.0, 134.0],
+      "sideGapM": 0.0,
+      "isRowhouseBlock": true,
+      "frontageCoverageTarget": 0.84,
+      "frontageRangeM": [11.0, 16.0],
+      "roofPalette": "aldermere_slate_blue_and_terracotta",
+      "wallPalette": "aldermere_warm_limestone",
+      "storyRange": [3, 5],
+      "courtyardInsetM": 4.5,
+      "courtyardRatio": 0.22,
+      "allowedAssetIds": [
+        "c3_ms_bld_griffin_chancery_manor",
+        "c9_blp_fountain_atrium_courtyard",
+        "c5_civ_vaulted_colonnade_arcade_market"
+      ]
+    },
+    {
+      "id": "blk_acropolis_west_cloister_21",
+      "districtId": "dist_acropolis_upper_apron",
+      "polygonXZ": [[126.0, -1112.0], [218.0, -1112.0], [218.0, -1076.0], [126.0, -1076.0]],
+      "streetEdgeIds": ["st_acropolis_crown_parade"],
+      "elevationBandM": [132.0, 138.0],
+      "sideGapM": 0.0,
+      "isRowhouseBlock": true,
+      "frontageCoverageTarget": 0.8,
+      "frontageRangeM": [12.0, 18.0],
+      "roofPalette": "aldermere_slate_blue_and_terracotta",
+      "wallPalette": "aldermere_warm_limestone",
+      "storyRange": [3, 5],
+      "courtyardInsetM": 5.0,
+      "courtyardRatio": 0.3,
+      "allowedAssetIds": [
+        "c3_ms_bld_griffin_chancery_manor",
+        "c9_blp_fountain_atrium_courtyard",
+        "c9_blp_renewed_stone_watchtower"
+      ]
+    },
+    {
+      "id": "blk_acropolis_east_cloister_22",
+      "districtId": "dist_acropolis_upper_apron",
+      "polygonXZ": [[386.0, -1112.0], [468.0, -1112.0], [468.0, -1076.0], [386.0, -1076.0]],
+      "streetEdgeIds": ["st_acropolis_crown_parade"],
+      "elevationBandM": [134.0, 144.0],
+      "sideGapM": 0.0,
+      "isRowhouseBlock": true,
+      "frontageCoverageTarget": 0.82,
+      "frontageRangeM": [12.0, 18.0],
+      "roofPalette": "aldermere_slate_blue_and_terracotta",
+      "wallPalette": "aldermere_warm_limestone",
+      "storyRange": [3, 6],
+      "courtyardInsetM": 5.0,
+      "courtyardRatio": 0.28,
+      "allowedAssetIds": [
+        "c3_ms_bld_griffin_chancery_manor",
+        "mc16_colonnaded_domed_civic_hall",
+        "c9_blp_renewed_stone_watchtower"
+      ]
+    }
+  ],
+  "arcadeWalls": [
+    {
+      "id": "arc_guild_south_retaining",
+      "districtId": "dist_guild_lower_quarter",
+      "polylineXZ": [[-212.0, -524.0], [-90.0, -524.0], [82.0, -524.0], [280.0, -524.0]],
+      "baseElevationM": 16.0,
+      "topElevationM": 42.0,
+      "maxBlankRunM": 16.0,
+      "archSpanM": 8.0,
+      "recessDepthM": 1.0,
+      "tierCount": 2,
+      "buttressSpacingM": 8.0,
+      "passableArchIds": [
+        "arch_pass_guild_market_steps",
+        "arch_pass_spine_lower_portal"
+      ],
+      "materialPalette": "aldermere_warm_limestone",
+      "moduleAssetIds": [
+        "mc13_colossal_blind_arcade_retaining_wall",
+        "mc10_switchback_overlook_platform"
+      ]
+    },
+    {
+      "id": "arc_inner_rampart_lower",
+      "districtId": "dist_merchant_crescent_rampart",
+      "polylineXZ": [[-196.0, -804.0], [-40.0, -802.0], [160.0, -800.0], [320.0, -802.0], [462.0, -806.0]],
+      "baseElevationM": 46.0,
+      "topElevationM": 78.0,
+      "maxBlankRunM": 18.0,
+      "archSpanM": 9.0,
+      "recessDepthM": 1.1,
+      "tierCount": 3,
+      "buttressSpacingM": 9.0,
+      "passableArchIds": [
+        "arch_pass_inner_rampart_l15_gate",
+        "arch_pass_west_guild_switchback_vault",
+        "arch_pass_east_terrace_culvert"
+      ],
+      "materialPalette": "aldermere_warm_limestone",
+      "moduleAssetIds": [
+        "mc13_colossal_blind_arcade_retaining_wall",
+        "mc14_inner_rampart_check_gatehouse"
+      ]
+    },
+    {
+      "id": "arc_merchant_crescent_upper",
+      "districtId": "dist_merchant_crescent_rampart",
+      "polylineXZ": [[-170.0, -928.0], [20.0, -926.0], [216.0, -924.0], [438.0, -928.0]],
+      "baseElevationM": 78.0,
+      "topElevationM": 100.0,
+      "maxBlankRunM": 17.0,
+      "archSpanM": 8.5,
+      "recessDepthM": 0.95,
+      "tierCount": 2,
+      "buttressSpacingM": 8.5,
+      "passableArchIds": [
+        "arch_pass_merchant_crescent_stair_vault",
+        "arch_pass_crescent_west_gallery"
+      ],
+      "materialPalette": "aldermere_warm_limestone",
+      "moduleAssetIds": [
+        "mc13_colossal_blind_arcade_retaining_wall",
+        "mc10_switchback_overlook_platform"
+      ]
+    },
+    {
+      "id": "arc_acropolis_crown_podium",
+      "districtId": "dist_acropolis_upper_apron",
+      "polylineXZ": [[112.0, -1026.0], [248.0, -1026.0], [360.0, -1026.0], [472.0, -1028.0]],
+      "baseElevationM": 98.0,
+      "topElevationM": 136.0,
+      "maxBlankRunM": 16.0,
+      "archSpanM": 10.0,
+      "recessDepthM": 1.2,
+      "tierCount": 3,
+      "buttressSpacingM": 10.0,
+      "passableArchIds": [
+        "arch_pass_acropolis_grand_stair_portal",
+        "arch_pass_acropolis_west_postern",
+        "arch_pass_acropolis_east_concourse"
+      ],
+      "materialPalette": "aldermere_warm_limestone",
+      "moduleAssetIds": [
+        "mc13_colossal_blind_arcade_retaining_wall",
+        "mc14_inner_rampart_check_gatehouse"
+      ]
+    }
+  ],
+  "citadelClusters": [
+    {
+      "id": "citadel_acropolis_crown",
+      "style": "aldermere_nest_hybrid",
+      "crownHeightTargetM": 248.0,
+      "stonePalette": "aldermere_warm_limestone",
+      "spirePalette": "aldermere_slate_blue_spires",
+      "roofSeaPalette": "terracotta_warm_sea",
+      "lockedLandmarks": [
+        {
+          "landmarkId": "L17",
+          "name": "Acropolis Colonnaded Civic Plaza and Domed Hall",
+          "positionXYZ": [344.0, 136.0, -1120.0],
+          "envelopeM": [64.0, 36.0, 88.0],
+          "entryId": "l17_acropolis_colonnaded_civic_plaza",
+          "lockedIdentity": true
+        },
+        {
+          "landmarkId": "L18",
+          "name": "Twin Bell and Observatory Spires",
+          "positionXYZ": [192.0, 136.0, -1144.0],
+          "envelopeM": [48.0, 44.0, 32.0],
+          "entryId": "l18_twin_bell_observatory_spires",
+          "lockedIdentity": true
+        },
+        {
+          "landmarkId": "L20",
+          "name": "Eastern Cliffside Keep and Outer Ridge Bastion",
+          "positionXYZ": [544.0, 152.0, -1184.0],
+          "envelopeM": [64.0, 32.0, 56.0],
+          "entryId": "l20_eastern_cliffside_keep_outer",
+          "lockedIdentity": true
+        }
+      ],
+      "wings": [
+        {
+          "id": "wing_council_west_hall",
+          "role": "council_wing",
+          "positionXYZ": [264.0, 136.0, -1134.0],
+          "sizeM": [46.0, 34.0, 30.0],
+          "rotationDeg": 0.0,
+          "roofPalette": "aldermere_slate_blue_spires",
+          "assetId": "mc16_colonnaded_domed_civic_hall"
+        },
+        {
+          "id": "wing_council_east_annex",
+          "role": "council_wing",
+          "positionXYZ": [424.0, 138.0, -1134.0],
+          "sizeM": [44.0, 36.0, 32.0],
+          "rotationDeg": 0.0,
+          "roofPalette": "aldermere_slate_blue_spires",
+          "assetId": "mc16_colonnaded_domed_civic_hall"
+        },
+        {
+          "id": "wing_keep_curtain_gallery",
+          "role": "bastion_curtain",
+          "positionXYZ": [484.0, 146.0, -1168.0],
+          "sizeM": [48.0, 32.0, 34.0],
+          "rotationDeg": -12.0,
+          "roofPalette": "terracotta_warm_sea",
+          "assetId": "mc18_eastern_cliffside_keep_citadel"
+        }
+      ],
+      "secondaryTowers": [
+        {
+          "id": "twr_acropolis_high_crown_spire",
+          "role": "crown_spire",
+          "positionXYZ": [344.0, 172.0, -1156.0],
+          "baseRadiusM": 12.0,
+          "heightM": 76.0,
+          "spirePalette": "aldermere_slate_blue_spires",
+          "assetId": "mc17_twin_belfry_observatory_spire"
+        },
+        {
+          "id": "twr_l18_west_belfry_companion",
+          "role": "secondary_belfry",
+          "positionXYZ": [152.0, 136.0, -1132.0],
+          "baseRadiusM": 9.5,
+          "heightM": 64.0,
+          "spirePalette": "aldermere_slate_blue_spires",
+          "assetId": "mc17_twin_belfry_observatory_spire"
+        },
+        {
+          "id": "twr_l18_east_observatory_turret",
+          "role": "corner_turret",
+          "positionXYZ": [238.0, 136.0, -1104.0],
+          "baseRadiusM": 8.5,
+          "heightM": 56.0,
+          "spirePalette": "aldermere_slate_blue_spires",
+          "assetId": "c9_blp_renewed_stone_watchtower"
+        },
+        {
+          "id": "twr_l20_ridge_keep_spire",
+          "role": "bastion_spire",
+          "positionXYZ": [544.0, 184.0, -1184.0],
+          "baseRadiusM": 11.0,
+          "heightM": 60.0,
+          "spirePalette": "aldermere_slate_blue_spires",
+          "assetId": "mc17_twin_belfry_observatory_spire"
+        }
+      ],
+      "grandStairs": [
+        {
+          "id": "stair_acropolis_ceremonial_front",
+          "fromXYZ": [248.0, 100.0, -1026.0],
+          "toXYZ": [312.0, 136.0, -1088.0],
+          "widthM": 14.0,
+          "assetId": "mc09_grand_processional_stair_spine"
+        },
+        {
+          "id": "stair_l18_spires_terrace",
+          "fromXYZ": [224.0, 122.0, -1072.0],
+          "toXYZ": [196.0, 136.0, -1118.0],
+          "widthM": 10.0,
+          "assetId": "mc09_grand_processional_stair_spine"
+        }
+      ],
+      "colonnades": [
+        {
+          "id": "col_acropolis_south_loggia",
+          "polylineXZ": [[156.0, -1086.0], [290.0, -1086.0], [444.0, -1086.0]],
+          "floorYM": 136.0,
+          "heightM": 16.0,
+          "baySpacingM": 8.0,
+          "tierCount": 2,
+          "assetId": "mc15_acropolis_colonnade_plaza"
+        },
+        {
+          "id": "col_acropolis_l17_to_l20_gallery",
+          "polylineXZ": [[388.0, -1134.0], [462.0, -1154.0], [516.0, -1172.0]],
+          "floorYM": 140.0,
+          "heightM": 18.0,
+          "baySpacingM": 8.0,
+          "tierCount": 2,
+          "assetId": "mc15_acropolis_colonnade_plaza"
+        }
+      ]
+    }
+  ],
+  "rockFormations": [
+    {
+      "id": "rf_south_bluff_coastal_limestone",
+      "polygonXZ": [[-460.0, -452.0], [-240.0, -452.0], [-240.0, -330.0], [-460.0, -330.0]],
+      "lithology": "coastal_cliff",
+      "strikeDeg": 102.0,
+      "dipDeg": 14.0,
+      "beddingIntervalM": 2.8,
+      "jointSpacingM": [4.5, 9.0],
+      "jointAzimuthsDeg": [18.0, 112.0],
+      "cliffMassingScaleM": [4.0, 11.0],
+      "blockScaleM": [0.8, 2.6],
+      "notchScaleM": [0.15, 0.45],
+      "erosionStrength": 0.68,
+      "talusAngleDeg": 34.0,
+      "outcropAssetIds": [
+        "c8_lnd_boulder_windbreak_hollow",
+        "c10_alp_wind_eroded_shale_outcrop"
+      ]
+    },
+    {
+      "id": "rf_west_gorge_columnar_basalt",
+      "polygonXZ": [[-460.0, -610.0], [-340.0, -610.0], [-340.0, -452.0], [-460.0, -452.0]],
+      "lithology": "basalt",
+      "strikeDeg": 15.0,
+      "dipDeg": 8.0,
+      "beddingIntervalM": 3.8,
+      "jointSpacingM": [3.2, 6.8],
+      "jointAzimuthsDeg": [42.0, 132.0],
+      "cliffMassingScaleM": [5.0, 12.0],
+      "blockScaleM": [0.9, 2.8],
+      "notchScaleM": [0.125, 0.4],
+      "erosionStrength": 0.52,
+      "talusAngleDeg": 37.0,
+      "outcropAssetIds": [
+        "c8_lnd_basalt_pillar_cluster",
+        "c10_alp_wind_eroded_shale_outcrop"
+      ]
+    },
+    {
+      "id": "rf_acropolis_crown_crag_limestone",
+      "polygonXZ": [[96.0, -1240.0], [608.0, -1240.0], [608.0, -1012.0], [96.0, -1012.0]],
+      "lithology": "limestone",
+      "strikeDeg": 84.0,
+      "dipDeg": 18.0,
+      "beddingIntervalM": 3.2,
+      "jointSpacingM": [5.0, 10.5],
+      "jointAzimuthsDeg": [26.0, 118.0],
+      "cliffMassingScaleM": [4.5, 12.0],
+      "blockScaleM": [0.75, 2.9],
+      "notchScaleM": [0.15, 0.5],
+      "erosionStrength": 0.45,
+      "talusAngleDeg": 36.0,
+      "outcropAssetIds": [
+        "c8_lnd_boulder_windbreak_hollow",
+        "c8_lnd_basalt_pillar_cluster"
+      ]
+    }
+  ],
+  "habitatCommunities": [
+    {
+      "id": "hab_v06_south_west_bluff_pines",
+      "polygonXZ": [[-456.0, -444.0], [-368.0, -444.0], [-368.0, -356.0], [-456.0, -356.0]],
+      "biome": "coastal_bluff_pine",
+      "seasonId": "evergreen_montane",
+      "dominantSpecies": "c10_alp_cliff_welcome_pine",
+      "dominantShare01": 0.78,
+      "secondarySpecies": [
+        "c10_alp_twin_trunk_black_pine",
+        "c10_bir_mossy_old_beech_tree"
+      ],
+      "understoryPool": [
+        "c10_bir_hazelnut_broadleaf_shrub"
+      ],
+      "groundcoverPool": [
+        "c10_bir_broadleaf_wood_fern_clump",
+        "c10_bir_clover_wildflower_sward"
+      ],
+      "boulderPool": [
+        "c10_alp_red_moss_boulder_pile"
+      ],
+      "riparianSpecies": [],
+      "canopyCoverageTarget": 0.72,
+      "flowerCapPct": 1.8,
+      "isGarden": false,
+      "layerDensities": {
+        "treeDensityPerHa": 310.0,
+        "saplingDensityPerHa": 125.0,
+        "shrubDensityPerM2": 0.16,
+        "grassDensityPerM2": 2.6
+      },
+      "aabbExclusionsXZ": [
+        [-336.0, -544.0, -318.0, -462.0]
+      ],
+      "excludeProtectedVolumeIds": [
+        "pv_player_spawn_pad",
+        "pv_hydro_anchor_rig_and_mpm",
+        "pv_main_mill_canal",
+        "pv_landmark_l08_core"
+      ],
+      "excludeCorridorIds": [
+        "vc_h2_south_bluff_harbor_vista",
+        "vc_h1_mill_spawn_hydro"
+      ],
+      "maxCanopyElevationYM": 44.0
+    },
+    {
+      "id": "hab_v06_south_east_bluff_oak_grove",
+      "polygonXZ": [[-292.0, -432.0], [-248.0, -432.0], [-248.0, -356.0], [-292.0, -356.0]],
+      "biome": "mixed_hillside_forest",
+      "seasonId": "spring_temperate",
+      "dominantSpecies": "c10_bir_tiered_canopy_ancient_oak",
+      "dominantShare01": 0.76,
+      "secondarySpecies": [
+        "c1_flora_summer_canopy_white_oak",
+        "c10_alp_cliff_welcome_pine"
+      ],
+      "understoryPool": [
+        "c10_bir_hazelnut_broadleaf_shrub"
+      ],
+      "groundcoverPool": [
+        "c10_bir_broadleaf_wood_fern_clump",
+        "c10_bir_clover_wildflower_sward"
+      ],
+      "boulderPool": [
+        "c10_alp_red_moss_boulder_pile"
+      ],
+      "riparianSpecies": [],
+      "canopyCoverageTarget": 0.64,
+      "flowerCapPct": 2.2,
+      "isGarden": false,
+      "layerDensities": {
+        "treeDensityPerHa": 265.0,
+        "saplingDensityPerHa": 110.0,
+        "shrubDensityPerM2": 0.14,
+        "grassDensityPerM2": 2.4
+      },
+      "aabbExclusionsXZ": [
+        [-288.0, -562.0, -224.0, -504.0]
+      ],
+      "excludeProtectedVolumeIds": [
+        "pv_player_spawn_pad",
+        "pv_landmark_l08_core"
+      ],
+      "excludeCorridorIds": [
+        "vc_h2_south_bluff_harbor_vista"
+      ],
+      "maxCanopyElevationYM": 36.0
+    },
+    {
+      "id": "hab_v06_west_gorge_conifer_wall",
+      "polygonXZ": [[-456.0, -604.0], [-392.0, -604.0], [-392.0, -456.0], [-456.0, -456.0]],
+      "biome": "gorge_alpine_conifer",
+      "seasonId": "evergreen_montane",
+      "dominantSpecies": "c10_alp_twin_trunk_black_pine",
+      "dominantShare01": 0.82,
+      "secondarySpecies": [
+        "c10_alp_cliff_welcome_pine",
+        "c10_bir_vine_draped_ancient_elm"
+      ],
+      "understoryPool": [
+        "c10_bir_hazelnut_broadleaf_shrub"
+      ],
+      "groundcoverPool": [
+        "c10_bir_broadleaf_wood_fern_clump"
+      ],
+      "boulderPool": [
+        "c10_alp_red_moss_boulder_pile"
+      ],
+      "riparianSpecies": [
+        "c5_flr_streamside_cattail_reed_bed",
+        "c10_bir_waterside_weeping_willow"
+      ],
+      "canopyCoverageTarget": 0.76,
+      "flowerCapPct": 1.0,
+      "isGarden": false,
+      "layerDensities": {
+        "treeDensityPerHa": 340.0,
+        "saplingDensityPerHa": 140.0,
+        "shrubDensityPerM2": 0.18,
+        "grassDensityPerM2": 2.2
+      },
+      "aabbExclusionsXZ": [
+        [-336.0, -544.0, -318.0, -496.0]
+      ],
+      "excludeProtectedVolumeIds": [
+        "pv_main_mill_canal",
+        "pv_waterwheel_1_sweep",
+        "pv_waterwheel_2_sweep"
+      ],
+      "excludeCorridorIds": [
+        "vc_h1_mill_spawn_hydro"
+      ],
+      "maxCanopyElevationYM": 68.0
+    },
+    {
+      "id": "hab_v06_upper_ridge_guild_belt",
+      "polygonXZ": [[-308.0, -608.0], [-222.0, -608.0], [-222.0, -572.0], [-308.0, -572.0]],
+      "biome": "upper_ridge_woodland",
+      "seasonId": "spring_temperate",
+      "dominantSpecies": "c10_bir_mossy_old_beech_tree",
+      "dominantShare01": 0.74,
+      "secondarySpecies": [
+        "c10_bir_buttress_giant_whitebirch",
+        "c10_bir_towering_silver_poplar"
+      ],
+      "understoryPool": [
+        "c10_bir_hazelnut_broadleaf_shrub"
+      ],
+      "groundcoverPool": [
+        "c10_bir_broadleaf_wood_fern_clump",
+        "c10_bir_clover_wildflower_sward"
+      ],
+      "boulderPool": [
+        "c10_alp_red_moss_boulder_pile"
+      ],
+      "riparianSpecies": [],
+      "canopyCoverageTarget": 0.62,
+      "flowerCapPct": 2.0,
+      "isGarden": false,
+      "layerDensities": {
+        "treeDensityPerHa": 250.0,
+        "saplingDensityPerHa": 95.0,
+        "shrubDensityPerM2": 0.12,
+        "grassDensityPerM2": 2.0
+      },
+      "aabbExclusionsXZ": [
+        [-282.0, -604.0, -216.0, -568.0]
+      ],
+      "excludeProtectedVolumeIds": [
+        "pv_player_spawn_pad"
+      ],
+      "excludeCorridorIds": [
+        "vc_h3_guild_corner_l18_spires"
+      ],
+      "maxCanopyElevationYM": 62.0
+    },
+    {
+      "id": "hab_v06_acropolis_cliff_pines",
+      "polygonXZ": [[44.0, -1180.0], [122.0, -1180.0], [122.0, -1018.0], [44.0, -1018.0]],
+      "biome": "coastal_bluff_pine",
+      "seasonId": "evergreen_montane",
+      "dominantSpecies": "c10_alp_cliff_welcome_pine",
+      "dominantShare01": 0.8,
+      "secondarySpecies": [
+        "c10_alp_twin_trunk_black_pine",
+        "c10_bir_tiered_canopy_ancient_oak"
+      ],
+      "understoryPool": [
+        "c10_bir_hazelnut_broadleaf_shrub"
+      ],
+      "groundcoverPool": [
+        "c10_bir_broadleaf_wood_fern_clump"
+      ],
+      "boulderPool": [
+        "c10_alp_red_moss_boulder_pile"
+      ],
+      "riparianSpecies": [],
+      "canopyCoverageTarget": 0.68,
+      "flowerCapPct": 1.2,
+      "isGarden": false,
+      "layerDensities": {
+        "treeDensityPerHa": 290.0,
+        "saplingDensityPerHa": 115.0,
+        "shrubDensityPerM2": 0.14,
+        "grassDensityPerM2": 2.1
+      },
+      "aabbExclusionsXZ": [
+        [122.0, -1112.0, 232.0, -1030.0]
+      ],
+      "excludeProtectedVolumeIds": [],
+      "excludeCorridorIds": [
+        "vc_h3_guild_corner_l18_spires"
+      ],
+      "maxCanopyElevationYM": 134.0
+    },
+    {
+      "id": "hab_v06_guild_courtyard_garden",
+      "polygonXZ": [[-16.0, -648.0], [28.0, -648.0], [28.0, -616.0], [-16.0, -616.0]],
+      "biome": "urban_civic_garden",
+      "seasonId": "spring_temperate",
+      "dominantSpecies": "c1_flora_summer_canopy_white_oak",
+      "dominantShare01": 0.72,
+      "secondarySpecies": [
+        "c10_bir_tiered_canopy_ancient_oak"
+      ],
+      "understoryPool": [
+        "c10_bir_hydrangea_bloom_shrub",
+        "c10_bir_wild_briar_rose_hedge",
+        "c1_flora_dawn_briar_rose_bush"
+      ],
+      "groundcoverPool": [
+        "c10_bir_clover_wildflower_sward",
+        "c10_bir_bluebell_meadow_tuft"
+      ],
+      "boulderPool": [],
+      "riparianSpecies": [],
+      "canopyCoverageTarget": 0.38,
+      "flowerCapPct": 22.0,
+      "isGarden": true,
+      "layerDensities": {
+        "treeDensityPerHa": 120.0,
+        "shrubDensityPerM2": 0.24,
+        "grassDensityPerM2": 2.0,
+        "wildflowerDensityPerM2": 0.45
+      },
+      "aabbExclusionsXZ": [],
+      "excludeProtectedVolumeIds": [],
+      "excludeCorridorIds": [
+        "vc_h3_guild_corner_l18_spires"
+      ],
+      "maxCanopyElevationYM": 52.0
+    }
+  ],
+  "waterfronts": [
+    {
+      "id": "wf_grand_harbor_bay",
+      "shorelinePolylineXZ": [
+        [-460.0, -268.0],
+        [-310.0, -276.0],
+        [-148.0, -304.0],
+        [24.0, -298.0],
+        [216.0, -286.0],
+        [460.0, -264.0]
+      ],
+      "depthProfile": [
+        { "distanceFromShoreM": 0.0, "seabedYM": -0.25, "flowSpeedMps": 0.12 },
+        { "distanceFromShoreM": 12.0, "seabedYM": -1.8, "flowSpeedMps": 0.22 },
+        { "distanceFromShoreM": 48.0, "seabedYM": -4.2, "flowSpeedMps": 0.35 },
+        { "distanceFromShoreM": 140.0, "seabedYM": -6.0, "flowSpeedMps": 0.42 }
+      ],
+      "quays": [
+        {
+          "id": "quay_west_wharf_berths",
+          "polygonXZ": [[-456.0, -264.0], [-144.0, -264.0], [-144.0, -68.0], [-456.0, -68.0]],
+          "deckYM": 2.0,
+          "berthDepthM": 4.5,
+          "assetIds": [
+            "mc02_outer_harbor_seawall_segment",
+            "mc04_harbor_crane_and_drydock_berth"
+          ]
+        },
+        {
+          "id": "quay_east_customs_frontage",
+          "polygonXZ": [[144.0, -264.0], [456.0, -264.0], [456.0, -68.0], [144.0, -68.0]],
+          "deckYM": 2.0,
+          "berthDepthM": 5.0,
+          "assetIds": [
+            "mc02_outer_harbor_seawall_segment",
+            "mc08_customs_colonnade_hall"
+          ]
+        }
+      ],
+      "bridges": [
+        {
+          "id": "br_l05_grand_harbor_three_arch",
+          "fromXYZ": [-180.0, 12.0, -310.0],
+          "toXYZ": [-116.0, 12.0, -310.0],
+          "widthM": 16.0,
+          "navClearanceM": 8.5,
+          "archCount": 3,
+          "assetId": "l05_grand_harbor_three_arch"
+        },
+        {
+          "id": "br_harbor_canal_east_span",
+          "fromXYZ": [-118.0, 12.0, -310.0],
+          "toXYZ": [-102.0, 12.0, -310.0],
+          "widthM": 12.0,
+          "navClearanceM": 8.5,
+          "archCount": 3,
+          "assetId": "mc05_three_arch_stone_bridge"
+        }
+      ],
+      "reflectionFoam": {
+        "waterDatumYM": 0.0,
+        "shoreFoamWidthM": 2.4,
+        "maxAbsorptionDepthM": 6.5,
+        "planarReflectionResolution": 512,
+        "ssrEnabled": true,
+        "causticsStrength": 0.42,
+        "wakeDamping": 0.88
+      }
+    }
+  ],
+  "visualCorridors": [
+    {
+      "id": "vc_h1_mill_spawn_hydro",
+      "cameraXYZ": [-324.0, 35.62, -468.0],
+      "lookAtXYZ": [60.0, 108.0, -1080.0],
+      "fovDeg": 72.0,
+      "targetLandmarkIds": ["L08", "L18", "L17", "L20"],
+      "halfAngleDeg": 18.0,
+      "clearanceM": 2.5,
+      "minVisibleCityLayers": 3,
+      "maxRoofElevationYM": 148.0
+    },
+    {
+      "id": "vc_h2_south_bluff_harbor_vista",
+      "cameraXYZ": [-321.0, 35.62, -452.0],
+      "lookAtXYZ": [-92.0, 6.0, -168.0],
+      "fovDeg": 72.0,
+      "targetLandmarkIds": ["L01", "L04", "L05"],
+      "halfAngleDeg": 20.0,
+      "clearanceM": 2.0,
+      "minVisibleCityLayers": 2,
+      "maxRoofElevationYM": 32.0
+    },
+    {
+      "id": "vc_h3_guild_corner_l18_spires",
+      "cameraXYZ": [-184.0, 60.12, -584.0],
+      "lookAtXYZ": [250.0, 155.0, -1150.0],
+      "fovDeg": 72.0,
+      "targetLandmarkIds": ["L13", "L15", "L17", "L18", "L20"],
+      "halfAngleDeg": 16.0,
+      "clearanceM": 3.0,
+      "minVisibleCityLayers": 4,
+      "maxRoofElevationYM": 252.0
+    }
+  ],
+  "protectedVolumes": [
+    {
+      "id": "pv_player_spawn_pad",
+      "kind": "player_spawn",
+      "geometry": { "type": "aabb", "boundsXZ": [-330.0, -476.0, -308.0, -462.0] },
+      "minY": 33.5,
+      "maxY": 40.0,
+      "clearanceM": 0.75,
+      "locked": true
+    },
+    {
+      "id": "pv_hydro_anchor_rig_and_mpm",
+      "kind": "hydro_anchor_rig",
+      "geometry": { "type": "aabb", "boundsXZ": [-326.0, -490.0, -310.0, -474.0] },
+      "minY": 30.0,
+      "maxY": 40.0,
+      "clearanceM": 1.0,
+      "locked": true
+    },
+    {
+      "id": "pv_main_mill_canal",
+      "kind": "mill_canal",
+      "geometry": { "type": "aabb", "boundsXZ": [-336.0, -544.0, -318.0, -496.0] },
+      "minY": 30.5,
+      "maxY": 38.0,
+      "clearanceM": 1.0,
+      "locked": true
+    },
+    {
+      "id": "pv_waterwheel_1_sweep",
+      "kind": "waterwheel_sweep",
+      "geometry": { "type": "aabb", "boundsXZ": [-332.0, -526.0, -320.0, -514.0] },
+      "minY": 29.5,
+      "maxY": 40.0,
+      "clearanceM": 0.75,
+      "locked": true
+    },
+    {
+      "id": "pv_waterwheel_2_sweep",
+      "kind": "waterwheel_sweep",
+      "geometry": { "type": "aabb", "boundsXZ": [-332.0, -512.0, -320.0, -500.0] },
+      "minY": 29.5,
+      "maxY": 40.0,
+      "clearanceM": 0.75,
+      "locked": true
+    },
+    {
+      "id": "pv_landmark_l08_core",
+      "kind": "landmark_core",
+      "geometry": { "type": "aabb", "boundsXZ": [-332.0, -544.0, -292.0, -496.0] },
+      "minY": 30.5,
+      "maxY": 52.0,
+      "clearanceM": 1.0,
+      "locked": true
+    }
+  ],
+  "legacyTerraceCuts": [
+    {
+      "terraceId": "t2_guild_terrace_west",
+      "polygonXZ": [[-210.0, -800.0], [80.0, -800.0], [80.0, -520.0], [-210.0, -520.0]],
+      "replacementOwner": "composition_v06_guild_blocks_and_arcades",
+      "removeCollision": true,
+      "removeScatter": true
+    },
+    {
+      "terraceId": "t2_spine_switchback_deck",
+      "polygonXZ": [[80.0, -800.0], [470.0, -800.0], [470.0, -520.0], [80.0, -520.0]],
+      "replacementOwner": "composition_v06_spine_artisan_terraces",
+      "removeCollision": true,
+      "removeScatter": true
+    },
+    {
+      "terraceId": "t3_inner_rampart_terrace",
+      "polygonXZ": [[60.0, -1020.0], [470.0, -1020.0], [470.0, -800.0], [60.0, -800.0]],
+      "replacementOwner": "composition_v06_inner_rampart_arcades",
+      "removeCollision": true,
+      "removeScatter": true
+    },
+    {
+      "terraceId": "t3_merchant_crescent_deck",
+      "polygonXZ": [[-220.0, -1024.0], [60.0, -1024.0], [60.0, -820.0], [-220.0, -820.0]],
+      "replacementOwner": "composition_v06_merchant_crescent_blocks",
+      "removeCollision": true,
+      "removeScatter": true
+    },
+    {
+      "terraceId": "t4_acropolis_civic_plaza",
+      "polygonXZ": [[120.0, -1220.0], [470.0, -1220.0], [470.0, -1030.0], [120.0, -1030.0]],
+      "replacementOwner": "composition_v06_acropolis_podium_and_citadel",
+      "removeCollision": true,
+      "removeScatter": true
+    }
+  ]
+}

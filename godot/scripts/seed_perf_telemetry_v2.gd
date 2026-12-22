@@ -52,7 +52,7 @@ const TIER_PROFILES: Dictionary = {
 		"tier_index": 0,
 		"shadow_atlas_size": 1024,
 		"directional_shadow_size": 1024,
-		"directional_shadow_max_distance_m": 90.0,
+		"directional_shadow_max_distance_m": 120.0,
 		"directional_shadow_splits": 1,
 		"shadow_soft_quality": 0,
 		"shadow_small_prop_cutoff_m": 18.0,
@@ -66,13 +66,17 @@ const TIER_PROFILES: Dictionary = {
 		"foliage_density_scale": 0.45,
 		"water_reflection_detail": 0,
 		"water_ssr_enabled": false,
+		"ssr_enabled": false,
 		"water_caustic_strength_scale": 0.35,
 		"water_refraction_strength_scale": 0.0,
 		"volumetric_fog_enabled": false,
 		"volumetric_fog_samples": 0,
 		"volumetric_fog_length_m": 0.0,
 		"volumetric_fog_detail_spread": 1.0,
+		"volumetric_fog_density": 0.0022,
 		"ssao_enabled": false,
+		"ssao_radius": 1.0,
+		"ssao_intensity": 0.0,
 		"ssil_enabled": false,
 		"sdfgi_enabled": false,
 		"glow_enabled": false,
@@ -92,7 +96,7 @@ const TIER_PROFILES: Dictionary = {
 		"tier_index": 1,
 		"shadow_atlas_size": 2048,
 		"directional_shadow_size": 2048,
-		"directional_shadow_max_distance_m": 175.0,
+		"directional_shadow_max_distance_m": 260.0,
 		"directional_shadow_splits": 2,
 		"shadow_soft_quality": 1,
 		"shadow_small_prop_cutoff_m": 28.0,
@@ -106,13 +110,17 @@ const TIER_PROFILES: Dictionary = {
 		"foliage_density_scale": 0.72,
 		"water_reflection_detail": 1,
 		"water_ssr_enabled": false,
+		"ssr_enabled": false,
 		"water_caustic_strength_scale": 0.70,
 		"water_refraction_strength_scale": 0.65,
 		"volumetric_fog_enabled": true,
 		"volumetric_fog_samples": 64,
-		"volumetric_fog_length_m": 96.0,
-		"volumetric_fog_detail_spread": 1.5,
+		"volumetric_fog_length_m": 128.0,
+		"volumetric_fog_detail_spread": 1.6,
+		"volumetric_fog_density": 0.0025,
 		"ssao_enabled": true,
+		"ssao_radius": 1.8,
+		"ssao_intensity": 1.4,
 		"ssil_enabled": false,
 		"sdfgi_enabled": false,
 		"glow_enabled": true,
@@ -132,9 +140,9 @@ const TIER_PROFILES: Dictionary = {
 		"tier_index": 2,
 		"shadow_atlas_size": 2048,
 		"directional_shadow_size": 4096,
-		"directional_shadow_max_distance_m": 300.0,
+		"directional_shadow_max_distance_m": 600.0,
 		"directional_shadow_splits": 4,
-		"shadow_soft_quality": 2,
+		"shadow_soft_quality": 3,
 		"shadow_small_prop_cutoff_m": 42.0,
 		"horizon_ring_density": 1.00,
 		"horizon_max_distance_m": 3800.0,
@@ -145,14 +153,18 @@ const TIER_PROFILES: Dictionary = {
 		"foliage_draw_distance_m": 180.0,
 		"foliage_density_scale": 1.00,
 		"water_reflection_detail": 2,
-		"water_ssr_enabled": false,
+		"water_ssr_enabled": true,
+		"ssr_enabled": true,
 		"water_caustic_strength_scale": 1.00,
 		"water_refraction_strength_scale": 1.00,
 		"volumetric_fog_enabled": true,
 		"volumetric_fog_samples": 128,
-		"volumetric_fog_length_m": 144.0,
+		"volumetric_fog_length_m": 192.0,
 		"volumetric_fog_detail_spread": 2.0,
+		"volumetric_fog_density": 0.0028,
 		"ssao_enabled": true,
+		"ssao_radius": 2.5,
+		"ssao_intensity": 1.8,
 		"ssil_enabled": true,
 		"sdfgi_enabled": false,
 		"glow_enabled": true,
@@ -172,9 +184,9 @@ const TIER_PROFILES: Dictionary = {
 		"tier_index": 3,
 		"shadow_atlas_size": 4096,
 		"directional_shadow_size": 4096,
-		"directional_shadow_max_distance_m": 480.0,
+		"directional_shadow_max_distance_m": 900.0,
 		"directional_shadow_splits": 4,
-		"shadow_soft_quality": 3,
+		"shadow_soft_quality": 4,
 		"shadow_small_prop_cutoff_m": 64.0,
 		"horizon_ring_density": 1.35,
 		"horizon_max_distance_m": 4500.0,
@@ -186,13 +198,17 @@ const TIER_PROFILES: Dictionary = {
 		"foliage_density_scale": 1.25,
 		"water_reflection_detail": 3,
 		"water_ssr_enabled": true,
+		"ssr_enabled": true,
 		"water_caustic_strength_scale": 1.20,
 		"water_refraction_strength_scale": 1.15,
 		"volumetric_fog_enabled": true,
 		"volumetric_fog_samples": 192,
-		"volumetric_fog_length_m": 220.0,
+		"volumetric_fog_length_m": 240.0,
 		"volumetric_fog_detail_spread": 2.6,
+		"volumetric_fog_density": 0.0032,
 		"ssao_enabled": true,
+		"ssao_radius": 2.5,
+		"ssao_intensity": 2.2,
 		"ssil_enabled": true,
 		"sdfgi_enabled": true,
 		"glow_enabled": true,
@@ -225,6 +241,7 @@ var _world_root: Node = null
 var _world_stream: Node = null
 var _terrain_streamer: Node = null
 var _atmosphere_weather: Node = null
+var _atmosphere_controller: Node = null
 var _hud: Node = null
 var _sun_light: DirectionalLight3D = null
 var _world_env: WorldEnvironment = null
@@ -328,10 +345,12 @@ func attach_to_world(
 
 func detach_and_cleanup() -> Dictionary:
 	_attached = false
+	SeedLightingFrame.clear_target_state(_world_env, _sun_light)
 	_world_root = null
 	_world_stream = null
 	_terrain_streamer = null
 	_atmosphere_weather = null
+	_atmosphere_controller = null
 	_hud = null
 	_sun_light = null
 	_world_env = null
@@ -552,17 +571,18 @@ func apply_quality_tier(tier: String, notify_hud: bool = true) -> Dictionary:
 		"hud_updated": false,
 	}
 
-	# 1. Shadow resolution, cascade split mode & soft shadow filter quality
-	if _sun_light != null and is_instance_valid(_sun_light):
-		_sun_light.directional_shadow_max_distance = float(profile["directional_shadow_max_distance_m"])
-		var splits: int = int(profile["directional_shadow_splits"])
-		if splits <= 1:
-			_sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-		elif splits == 2:
-			_sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-		else:
-			_sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-		applied_targets["sun_light"] = true
+	# 1 & 2. Route ALL SunLight + WorldEnvironment lighting/shadow/SSAO/SSIL/SDFGI/SSR/VolumetricFog
+	#        mutations through the single authoritative SeedLightingFrame writer (WP-060-D).
+	var lighting_res: Dictionary = SeedLightingFrame.set_authoritative_quality_tier(
+		norm,
+		_sun_light,
+		_world_env,
+		null,
+		true
+	)
+	applied_targets["sun_light"] = (_sun_light != null and is_instance_valid(_sun_light))
+	applied_targets["world_env"] = (_world_env != null and is_instance_valid(_world_env) and _world_env.environment != null)
+	applied_targets["lighting_writer"] = str(lighting_res.get("last_writer", SeedLightingFrame.WRITER_ID))
 
 	if not _is_headless:
 		var soft_q: int = int(profile["shadow_soft_quality"])
@@ -574,24 +594,6 @@ func apply_quality_tier(tier: String, notify_hud: bool = true) -> Dictionary:
 			vp.positional_shadow_atlas_size = int(profile["shadow_atlas_size"])
 			var msaa_idx: int = int(profile["msaa_3d"])
 			vp.msaa_3d = Viewport.MSAA_4X if msaa_idx >= 2 else (Viewport.MSAA_2X if msaa_idx == 1 else Viewport.MSAA_DISABLED)
-
-	# 2. Volumetric fog samples / length, SSAO/SSIL/SDFGI, glow, water SSR
-	if _world_env != null and is_instance_valid(_world_env) and _world_env.environment != null:
-		var env: Environment = _world_env.environment
-		var vf_enabled: bool = bool(profile["volumetric_fog_enabled"])
-		env.volumetric_fog_enabled = vf_enabled
-		if vf_enabled:
-			env.volumetric_fog_length = float(profile["volumetric_fog_length_m"])
-			env.volumetric_fog_detail_spread = float(profile["volumetric_fog_detail_spread"])
-			env.volumetric_fog_temporal_reprojection_enabled = (norm != "Low")
-		env.ssao_enabled = bool(profile["ssao_enabled"])
-		env.ssil_enabled = bool(profile["ssil_enabled"])
-		env.sdfgi_enabled = bool(profile["sdfgi_enabled"]) and not _is_headless
-		env.glow_enabled = bool(profile["glow_enabled"])
-		env.ssr_enabled = bool(profile["water_ssr_enabled"]) and not _is_headless
-		if env.ssr_enabled:
-			env.ssr_max_steps = 48 if norm == "Ultra" else 24
-		applied_targets["world_env"] = true
 
 	# 3. Camera far clip plane
 	if _camera != null and is_instance_valid(_camera):
@@ -665,21 +667,18 @@ func apply_quality_tier(tier: String, notify_hud: bool = true) -> Dictionary:
 		if ml_node != null and is_instance_valid(ml_node) and ml_node.has_method("set_habitat_quality_tier"):
 			ml_node.call("set_habitat_quality_tier", norm)
 
-	# 6. Atmosphere / Weather controller volumetric fog & precipitation particle ratio
+	# 6. Atmosphere / Weather producers quality-tier & precipitation particle ratio sync
+	#    (SeedLightingFrame holds the authoritative tier lock so weather ticks never clobber it)
 	if _atmosphere_weather != null and is_instance_valid(_atmosphere_weather):
 		if _atmosphere_weather.has_method("set_quality_tier"):
 			_atmosphere_weather.call("set_quality_tier", norm.to_lower())
 		else:
 			_atmosphere_weather.set("quality_tier", norm.to_lower())
 		applied_targets["particle_nodes_updated"] = _apply_particle_budget_scale(_atmosphere_weather, profile)
-		# Re-assert Low volumetric_fog_enabled = false if atmosphere controller toggled it
-		if _world_env != null and is_instance_valid(_world_env) and _world_env.environment != null:
-			var env2: Environment = _world_env.environment
-			env2.volumetric_fog_enabled = bool(profile["volumetric_fog_enabled"])
-			if env2.volumetric_fog_enabled:
-				env2.volumetric_fog_length = float(profile["volumetric_fog_length_m"])
-				env2.volumetric_fog_detail_spread = float(profile["volumetric_fog_detail_spread"])
 		applied_targets["atmosphere_weather"] = true
+	if _atmosphere_controller != null and is_instance_valid(_atmosphere_controller):
+		if _atmosphere_controller.has_method("set_quality_tier"):
+			_atmosphere_controller.call("set_quality_tier", norm.to_lower())
 
 	# 7. Water reflection / caustic / refraction shader detail
 	var water_updated: int = 0
@@ -884,6 +883,7 @@ func _discover_visual_targets() -> void:
 	_sun_light = null
 	_world_env = null
 	_camera = null
+	_atmosphere_controller = null
 	if _world_root == null or not is_instance_valid(_world_root):
 		return
 
@@ -896,6 +896,8 @@ func _discover_visual_targets() -> void:
 			_sun_light = cur as DirectionalLight3D
 		if _world_env == null and cur is WorldEnvironment:
 			_world_env = cur as WorldEnvironment
+		if _atmosphere_controller == null and cur is AtmosphereController:
+			_atmosphere_controller = cur as AtmosphereController
 		if _camera == null and cur is Camera3D:
 			var cam: Camera3D = cur as Camera3D
 			if cam.current or _camera == null:

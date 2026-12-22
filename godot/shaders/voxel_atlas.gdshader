@@ -1,12 +1,23 @@
 shader_type spatial;
 render_mode cull_back, depth_draw_opaque;
 
-// Blueprint 1.3 Multi-Page Voxel Atlas Shader - Pure Forward+ Opaque Pass
+#include "res://shaders/seed_regional_material.gdshaderinc"
+
+// WP-060-G + Blueprint 1.3 Multi-Page Voxel Atlas Shader - Pure Forward+ Opaque Pass
 // (ZERO ALPHA assignment in this opaque shader so Forward+ Depth Pre-Pass, SSAO,
 // SDFGI, and crisp opaque shadow maps stay active on all solid/emissive voxel geometry.
 // Translucent & alpha-cutout buckets use dedicated shader passes derived from this contract.)
 //
-// albedo_ao_tex: RGB = sRGB voxel albedo (un-occluded), A = baked 26-neighborhood AO (never opacity).
+// v0.6.0 Material Unity Upgrades (WP-060-G):
+//   - Unified linear PBR roughness/specular calibration via seed_regional_material.gdshaderinc
+//     (stone 0.58-0.78, wet stone 0.18-0.32, roof tile 0.52-0.70, foliage 0.68-0.82, metal 0.25-0.42).
+//   - Regional value harmony (A/B/C presets) + gentle >50 m macro tonal breakup on building masonry
+//     so catalog GLB buildings harmonize seamlessly with plazas, retaining walls, and terrain.
+//   - Exact srgb_to_linear() on hardcoded eye literals (source_color textures/uniforms stay linear).
+//   - Single-pass contact AO (`AO = baked_ao; AO_LIGHT_AFFECT ~ 0.24`, zero duplicate AO).
+//   - Post-lighting linear HDR `FOG` output (strict no-op when aerial_fog_enabled == false).
+//
+// albedo_ao_tex: RGB = sRGB voxel albedo (un-occluded, auto-linearized), A = baked 26-neighborhood AO.
 uniform sampler2D albedo_ao_tex : source_color, filter_nearest, repeat_disable;
 // mat_rg8_ba_tex: linear data -> R = semantic_material_id low byte, G = high byte (u16), B = roughness, A = metallic.
 uniform sampler2D mat_rg8_ba_tex : filter_nearest, repeat_disable;
@@ -33,7 +44,7 @@ uniform float emissive_strength : hint_range(0.0, 8.0) = 2.0;
 uniform float wetness_factor : hint_range(0.0, 1.0) = 0.0;
 instance uniform float instance_wetness : hint_range(0.0, 1.0) = 0.0;
 
-uniform float default_roughness : hint_range(0.0, 1.0) = 0.84;
+uniform float default_roughness : hint_range(0.0, 1.0) = 0.70;
 uniform float default_metallic : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 albedo_tint : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 
@@ -60,6 +71,23 @@ uniform vec4 eye_nocturnal_rim_color : source_color = vec4(0.98, 0.78, 0.28, 1.0
 uniform float eye_nocturnal_rim_gain : hint_range(0.0, 2.5) = 0.0;
 uniform vec4 eye_lash_color : source_color = vec4(0.14, 0.11, 0.09, 1.0);
 
+// Unified v0.6 Post-Lighting Aerial Perspective Contract (opt-in: strict no-op when false)
+uniform bool aerial_fog_enabled = false;
+uniform float aerial_beta0 : hint_range(0.0, 0.01) = 0.00042;
+uniform float aerial_scale_height_m : hint_range(10.0, 4000.0) = 320.0;
+uniform float aerial_near_start_m : hint_range(0.0, 2000.0) = 180.0;
+uniform vec3 aerial_sun_dir = vec3(0.35, 0.80, 0.48);
+uniform vec3 aerial_air_color : source_color = vec3(0.62, 0.74, 0.88);
+uniform vec3 aerial_sun_inscatter_color : source_color = vec3(0.98, 0.86, 0.68);
+uniform vec3 night_sky_color : source_color = vec3(0.045, 0.068, 0.125);
+uniform float daylight_factor : hint_range(0.0, 1.0) = 1.0;
+
+varying vec3 v_world_pos;
+
+void vertex() {
+	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
 void fragment() {
 	vec4 albedo_ao = texture(albedo_ao_tex, UV);
 	float texel_ao = clamp(albedo_ao.a, 0.0, 1.0);
@@ -80,7 +108,11 @@ void fragment() {
 	}
 	float ao_weight = clamp(ao_strength, 0.0, 1.0);
 	float baked_ao = mix(1.0, surface_ao, ao_weight);
+	// albedo_ao_tex and albedo_tint both carry `: source_color` -> already linear in Forward+
 	vec3 base_albedo = albedo_ao.rgb * albedo_tint.rgb;
+
+	float cam_dist = length(CAMERA_POSITION_WORLD - v_world_pos);
+	float detail_aa = seed_eval_procedural_aa_weight(v_world_pos.xz * 2.0, cam_dist);
 
 	int semantic_mat_id = 0;
 	float roughness_val = default_roughness;
@@ -110,93 +142,78 @@ void fragment() {
 		emission_mask = max(emission_mask, clamp(cov_emi.g, 0.0, 1.0));
 	}
 
-	// Semantic material PBR refinement aligned with semantic_material_table.json (IDs 1..32).
+	// Unified v0.6 semantic PBR calibration aligned with regional_palette_v06.json (IDs 1..32).
+	vec2 cal_pbr = seed_calibrate_semantic_pbr(semantic_mat_id, roughness_val, specular_val, metallic_val);
+	roughness_val = cal_pbr.x;
+	specular_val = cal_pbr.y;
+
 	if (semantic_mat_id == 2 || semantic_mat_id == 3) {
-		// stone (2) / ashlar (3): crisp matte mineral masonry (~0.88).
-		roughness_val = clamp(mix(roughness_val, 0.88, 0.5), 0.78, 0.96);
+		// stone (2) / ashlar (3): calibrated masonry (0.58-0.78), zero dead clay
 		metallic_val = 0.0;
-		specular_val = 0.42;
 	} else if (semantic_mat_id == 4) {
-		// plaster (4): painted architectural stucco/plaster (~0.85, matte).
-		roughness_val = clamp(mix(roughness_val, 0.85, 0.5), 0.78, 0.94);
+		// plaster (4): sunlit architectural lime stucco (0.64-0.78)
 		metallic_val = 0.0;
-		specular_val = 0.36;
 	} else if (semantic_mat_id == 5 || semantic_mat_id == 28) {
-		// timber (5) / endgrain (28): dressed warm wood (~0.76).
-		roughness_val = clamp(mix(roughness_val, 0.76, 0.5), 0.68, 0.86);
+		// timber (5) / endgrain (28): dressed warm wood (0.60-0.76)
 		metallic_val = 0.0;
-		specular_val = 0.44;
 	} else if (semantic_mat_id == 6) {
-		// tile (6): terracotta / slate roof tile.
-		roughness_val = clamp(mix(roughness_val, 0.58, 0.5), 0.48, 0.70);
-		specular_val = 0.56;
-	} else if (semantic_mat_id == 7 || semantic_mat_id == 12 || semantic_mat_id == 14 || semantic_mat_id == 15 || semantic_mat_id == 22 || semantic_mat_id == 23 || semantic_mat_id == 24 || semantic_mat_id == 26) {
-		// thatch / fabric / fur / feather / foliage / soil / sand / snow: soft diffuse.
-		roughness_val = max(roughness_val, 0.86);
+		// tile (6): terracotta / slate roof tile (0.52-0.70)
 		metallic_val = 0.0;
-		specular_val = 0.34;
+	} else if (semantic_mat_id == 7 || semantic_mat_id == 12 || semantic_mat_id == 14 || semantic_mat_id == 15 || semantic_mat_id == 22 || semantic_mat_id == 23 || semantic_mat_id == 24 || semantic_mat_id == 26) {
+		// thatch / fabric / fur / feather / foliage / soil / sand / snow: non-metallic organic diffuse
+		metallic_val = 0.0;
 	} else if (semantic_mat_id == 8 || semantic_mat_id == 9 || semantic_mat_id == 11) {
-		// metal (8) / forged_metal (9) / iron (11): high-metallic forged iron/steel.
+		// metal (8) / forged_metal (9) / iron (11): high-metallic forged iron/steel (0.25-0.42)
 		metallic_val = clamp(max(metallic_val, 0.80), 0.75, 0.92);
-		roughness_val = clamp(roughness_val, 0.25, 0.42);
-		specular_val = 0.64;
 	} else if (semantic_mat_id == 10) {
-		// brass (10): polished brass / bronze / gold metalwork.
+		// brass (10): polished brass / bronze / gold metalwork (0.25-0.38)
 		metallic_val = clamp(max(metallic_val, 0.88), 0.82, 0.95);
-		roughness_val = clamp(roughness_val, 0.22, 0.36);
-		specular_val = 0.70;
-	} else if (semantic_mat_id == 13) {
-		// silk (13): soft sheen woven cloth.
-		roughness_val = clamp(roughness_val, 0.38, 0.54);
-		specular_val = 0.56;
-	} else if (semantic_mat_id == 16) {
-		// scale (16): keratin/chitin scales.
-		roughness_val = clamp(roughness_val, 0.42, 0.60);
-		specular_val = 0.58;
 	} else if (semantic_mat_id == 17 || semantic_mat_id == 25) {
-		// glass (17) / ice (25): smooth vitreous crystal.
-		roughness_val = clamp(roughness_val, 0.08, 0.22);
-		specular_val = 0.82;
+		// glass (17) / ice (25): smooth vitreous crystal
 		clearcoat_val = 0.55;
 		clearcoat_rough = 0.10;
 	} else if (semantic_mat_id == 18) {
-		// emissive_rune (18): lanterns, glowing runes, warm lit windows.
-		roughness_val = clamp(roughness_val, 0.32, 0.55);
+		// emissive_rune (18): lanterns, glowing runes, warm lit windows
 		emission_mask = max(emission_mask, 0.80);
-		specular_val = 0.58;
 	} else if (semantic_mat_id == 19 || semantic_mat_id == 20) {
-		// water (19) / oil (20): specular liquid surface.
-		roughness_val = clamp(roughness_val, 0.06, 0.18);
-		specular_val = 0.86;
+		// water (19) / oil (20): specular liquid surface
 		clearcoat_val = 0.65;
 		clearcoat_rough = 0.06;
 	} else if (semantic_mat_id == 21) {
-		// magma (21): incandescent molten core.
-		roughness_val = 0.45;
+		// magma (21): incandescent molten core
 		emission_mask = max(emission_mask, 0.95);
 	} else if (semantic_mat_id == 27) {
-		// glaze (27): glazed terracotta / ceramic porcelain specular finish.
-		roughness_val = clamp(min(roughness_val, 0.38), 0.24, 0.44);
+		// glaze (27): glazed terracotta / ceramic porcelain specular finish
 		metallic_val = clamp(metallic_val, 0.0, 0.08);
-		specular_val = 0.74;
-		clearcoat_val = 0.52;
-		clearcoat_rough = 0.12;
-	} else if (semantic_mat_id == 29) {
-		// matte_voxel (29): matte stone/plaster/wood fallback.
-		roughness_val = clamp(roughness_val, 0.76, 0.94);
-		specular_val = 0.42;
-	} else if (metallic_val > 0.5) {
-		// Preserve baked metallic channels (e.g. raw metallic_forged keys mapped to semantic_id 1).
-		roughness_val = clamp(roughness_val, 0.24, 0.44);
-		specular_val = 0.66;
+		clearcoat_val = 0.55;
+		clearcoat_rough = 0.11;
+	}
+
+	// Distance-filtered subtle micro-roughness variation on architectural masonry & roofs
+	bool is_arch_or_nature = (
+		semantic_mat_id == 2 || semantic_mat_id == 3 || semantic_mat_id == 4 ||
+		semantic_mat_id == 5 || semantic_mat_id == 6 || semantic_mat_id == 22 ||
+		semantic_mat_id == 23 || semantic_mat_id == 24 || semantic_mat_id == 29
+	);
+	if (is_arch_or_nature && emission_mask < 0.05) {
+		float micro_r = seed_reg_noise2(v_world_pos.xz * 2.4 + vec2(v_world_pos.y * 1.9, -v_world_pos.y * 1.3));
+		roughness_val = clamp(roughness_val + (micro_r - 0.5) * 0.06 * detail_aa, 0.18, 0.84);
+		vec3 macro_arch = seed_eval_macro_geological_breakup(
+			v_world_pos.xz,
+			v_world_pos.y,
+			regional_macro_breakup_strength * 0.35
+		);
+		base_albedo *= macro_arch;
+		base_albedo = seed_regional_apply_value_harmony(base_albedo, regional_style_preset, regional_harmony_strength);
 	}
 
 	float wet = clamp(max(wetness_factor, instance_wetness), 0.0, 1.0);
 	if (wet > 0.001) {
-		float porous_darken = mix(1.0, 0.72, wet * (1.0 - metallic_val));
+		float porous_darken = mix(1.0, 0.54, wet * (1.0 - metallic_val));
 		base_albedo *= porous_darken;
-		roughness_val = mix(roughness_val, min(roughness_val, 0.14), wet);
-		specular_val = mix(specular_val, 0.86, wet);
+		vec2 wet_pbr = seed_calibrate_stone_pbr(roughness_val, 0.5, wet);
+		roughness_val = mix(roughness_val, min(roughness_val, wet_pbr.x), wet);
+		specular_val = mix(specular_val, wet_pbr.y, wet);
 		clearcoat_val = max(clearcoat_val, wet * 0.65);
 		clearcoat_rough = min(clearcoat_rough, mix(0.22, 0.06, wet));
 	}
@@ -207,9 +224,9 @@ void fragment() {
 	// Option 1 (Far LOD1 Luminous Micro-Iris) with strictly bounded pupil (<= 60% span),
 	// bright nocturnal amber-gold/emerald iris rim, Compound arthropod facets, and flush shutter.
 	if (enable_eye_cornea && semantic_mat_id == 30) {
-		float cam_dist = length(VERTEX);
+		float eye_cam_dist = length(VERTEX);
 		int eff_lod = eye_auto_distance_lod
-			? ((cam_dist >= eye_lod_switch_dist_m) ? 1 : 0)
+			? ((eye_cam_dist >= eye_lod_switch_dist_m) ? 1 : 0)
 			: clamp(eye_lod_mode, 0, 1);
 
 		float steps_f = float(max(eye_shutter_steps, 1));
@@ -239,40 +256,34 @@ void fragment() {
 		float facet_mod = 1.0;
 
 		if (eye_pupil_shape == 1) {
-			// VerticalSlit (cat/predator): strictly bounded height <= 58% (ry <= 0.29), width widens cleanly at night.
 			float rx = mix(0.08, 0.23, dil * dil);
 			float ry = mix(0.22, 0.29, dil);
 			float d_p = length(vec2(p.x / max(rx, 0.04), p.y / max(ry, 0.04)));
 			pupil_mask = 1.0 - step(1.0, d_p);
 			rim_mask = (1.0 - pupil_mask) * (1.0 - step(0.48, max(abs(p.x), abs(p.y))));
 		} else if (eye_pupil_shape == 2) {
-			// HorizontalRect (deer/herbivore): strictly bounded width <= 58% (rx <= 0.29).
 			float rx = mix(0.22, 0.29, dil);
 			float ry = mix(0.08, 0.20, dil * dil);
 			float d_p = length(vec2(p.x / max(rx, 0.04), p.y / max(ry, 0.04)));
 			pupil_mask = 1.0 - step(1.0, d_p);
 			rim_mask = (1.0 - pupil_mask) * (1.0 - step(0.48, max(abs(p.x), abs(p.y))));
 		} else if (eye_pupil_shape == 3) {
-			// GlowingCore: compact radiant center <= 52% span.
 			float r_core = mix(0.16, 0.26, dil);
 			pupil_mask = 0.0;
 			rim_mask = 1.0 - step(r_core + 0.14, length(p));
 		} else if (eye_pupil_shape == 4) {
-			// Compound arthropod ommatidia facets: crisp iridescent micro-grid, zero black bar.
 			vec2 f_grid = floor(cell_uv * 4.0);
 			float checker = mod(f_grid.x + f_grid.y, 2.0);
 			facet_mod = mix(0.72, 1.18, checker);
 			pupil_mask = 0.0;
 			rim_mask = 0.55;
 		} else {
-			// Round pupil strictly bounded <= 56% span (radius <= 0.28).
 			float r_p = mix(0.14, 0.27, dil);
 			pupil_mask = 1.0 - step(r_p, length(p));
 			rim_mask = (1.0 - pupil_mask) * (1.0 - step(0.48, max(abs(p.x), abs(p.y))));
 		}
 
 		vec3 iris_base = base_albedo * eye_tint_color.rgb * eye_mood_tint.rgb * socket_cavity_ao * facet_mod;
-		// Option 2 Near adds subtle warm RPG lower iris bounce; Option 1 Far boosts limbal ring readability.
 		if (eff_lod == 0) {
 			float lower_bounce = smoothstep(0.05, 0.42, p.y);
 			iris_base = mix(iris_base, min(iris_base * 1.24, vec3(1.0)), lower_bounce * 0.45);
@@ -281,39 +292,62 @@ void fragment() {
 			iris_base = mix(iris_base * 1.12, iris_base * 0.52, outer_limbal);
 		}
 
-		// Bright Cat Night-Eye Fix: keep vivid luminous nocturnal amber-gold/emerald iris rim around dilated pupil!
 		float rim_glow_strength = max(eye_nocturnal_rim_gain, eye_night_glow * 1.15);
 		vec3 nocturnal_rim = mix(iris_base, eye_nocturnal_rim_color.rgb, clamp(rim_glow_strength * 0.65, 0.0, 0.85));
 		vec3 iris_lit = mix(iris_base, nocturnal_rim, rim_mask * clamp(rim_glow_strength, 0.0, 1.0));
-		vec3 pupil_col = vec3(0.06, 0.05, 0.05) * eye_mood_tint.rgb;
+		vec3 pupil_col = srgb_to_linear(vec3(0.06, 0.05, 0.05)) * eye_mood_tint.rgb;
 		vec3 live_eye = mix(iris_lit, pupil_col, pupil_mask);
 
-		// Crisp specular catchlight glint (stays bright in both day and nocturnal dilated modes!).
 		float ndotv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
 		float corner_glint = (1.0 - step(0.14, length(p - vec2(0.18, -0.18)))) * 0.88;
 		float catchlight = max(pow(ndotv, 18.0) * 0.45, corner_glint) * clamp(eye_catchlight_gain, 0.0, 1.5);
-		live_eye = min(live_eye + vec3(1.0, 0.99, 0.94) * catchlight, vec3(1.0));
+		live_eye = min(live_eye + srgb_to_linear(vec3(1.0, 0.99, 0.94)) * catchlight, vec3(1.0));
 
 		vec3 lid_col = mix(eye_eyelid_color.rgb, eye_lash_color.rgb, is_lash_crease);
 		base_albedo = mix(live_eye, lid_col, blink);
-		roughness_val = mix(0.05, 0.76, blink);
+		roughness_val = mix(0.05, 0.72, blink);
 		metallic_val = (eye_pupil_shape == 4) ? 0.22 : 0.0;
 		specular_val = mix(0.96, 0.42, blink);
 		clearcoat_val = mix(0.88, 0.0, blink);
 		clearcoat_rough = 0.04;
 
-		// Emissive nocturnal iris rim around the dark dilated pupil + glowing catchlight spark.
 		vec3 rim_emit = eye_nocturnal_rim_color.rgb * eye_mood_tint.rgb * rim_mask * rim_glow_strength;
 		vec3 base_emit = eye_tint_color.rgb * eye_mood_tint.rgb * max(eye_night_glow, 0.0) * (1.0 - pupil_mask * 0.72);
 		extra_emission = (rim_emit + base_emit * 0.45) * (1.0 - blink);
 	} else if (semantic_mat_id == 31 || semantic_mat_id == 32) {
 		// Eyelid skin (31) and living avatar skin (32): softer organic wrap roughness.
-		roughness_val = clamp(mix(roughness_val, 0.64, 0.5), 0.38, 0.82);
+		roughness_val = clamp(mix(roughness_val, 0.62, 0.5), 0.38, 0.78);
 		metallic_val = 0.0;
 		specular_val = 0.40;
 	}
 
 	// Single-pass physically grounded AO: ALBEDO stays un-occluded so AO never double-darkens crevices.
+	vec2 ao_cal = seed_calibrate_single_pass_ao(baked_ao, 1.0, ao_weight);
+
+	// Post-lighting HDR aerial perspective (strict no-op when aerial_fog_enabled == false)
+	float transmittance = 1.0;
+	vec4 aerial_fog_out = seed_eval_post_lighting_aerial_fog(
+		CAMERA_POSITION_WORLD,
+		v_world_pos,
+		aerial_fog_enabled,
+		aerial_beta0,
+		aerial_scale_height_m,
+		aerial_near_start_m,
+		aerial_sun_dir,
+		aerial_air_color,
+		aerial_sun_inscatter_color,
+		360.0,
+		4500.0,
+		0.0,
+		aerial_air_color,
+		night_sky_color,
+		aerial_sun_inscatter_color,
+		aerial_sun_dir,
+		daylight_factor,
+		0.0,
+		transmittance
+	);
+
 	ALBEDO = base_albedo;
 	ROUGHNESS = clamp(roughness_val, 0.04, 1.0);
 	METALLIC = clamp(metallic_val, 0.0, 1.0);
@@ -321,7 +355,8 @@ void fragment() {
 	CLEARCOAT = clamp(clearcoat_val, 0.0, 1.0);
 	CLEARCOAT_ROUGHNESS = clamp(clearcoat_rough, 0.04, 1.0);
 	AO = baked_ao;
-	AO_LIGHT_AFFECT = 0.28 * ao_weight;
+	AO_LIGHT_AFFECT = ao_cal.y;
 	EMISSION = base_albedo * emission_mask * emissive_strength + extra_emission;
+	FOG = aerial_fog_out;
 	// VOXEL_PASS_MODE_HOOK
 }

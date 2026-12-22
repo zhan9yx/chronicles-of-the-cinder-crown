@@ -1,15 +1,17 @@
-// WP-050-O: Unified Aerial-Perspective & Alpine Atmospheric Scattering Include (Astra Section 6.2)
+// WP-050-O + WP-060-H: Unified Aerial-Perspective & Post-Lighting FOG Include (Astra Section 6.2)
 //
 // Shared contract matching `godot/shaders/seed_terrain_triplanar_pbr.gdshader` (WP-050-L):
 //   - Exact 7 `aerial_*` uniforms ensure Ring 0 terrain and Horizon Rings 1-3 share ONE
 //     identical atmospheric pass with ZERO double fog baking.
 //   - Closed-form height-exponential transmittance integral over `[aerial_near_start_m, d]`:
 //       T(d, h) = exp(-integral_{d0}^{d} beta0 * exp(-h(s) / H_a) ds)
-//       C = T * C_surface + (1 - T) * C_air
+//       L_out = T * L_lit + (1 - T) * L_air   (composited post-lighting via Godot 4 `FOG`)
 //   - Denser low-altitude valley and coastal bay mist; high alpine peaks break cleanly above
 //     low valley mist layers.
 //   - Sun-direction forward Mie in-scattering and cool Rayleigh back-scattering.
-//   - Warm sunlit vs cool shadow alpine snow rim lighting.
+//   - v0.6.0 (WP-060-H): Exact IEC sRGB->linear vertex-color conversion (`seed_srgb_to_linear`)
+//     and linear post-lighting `FOG` output helper (`seed_eval_aerial_fog_output`) so aerial haze
+//     is NEVER baked into `ALBEDO` before lighting.
 
 // Exact 7-uniform contract shared with `seed_terrain_triplanar_pbr.gdshader` (WP-050-L)
 uniform bool aerial_fog_enabled = false;
@@ -19,6 +21,16 @@ uniform float aerial_near_start_m : hint_range(0.0, 2000.0) = 180.0;
 uniform vec3 aerial_sun_dir = vec3(0.35, 0.80, 0.48);
 uniform vec3 aerial_air_color : source_color = vec3(0.62, 0.74, 0.88);
 uniform vec3 aerial_sun_inscatter_color : source_color = vec3(0.98, 0.86, 0.68);
+
+// Exact IEC 61966-2-1 sRGB to linear RGB conversion for vertex colors and sRGB-authored palettes.
+// Godot custom spatial shaders do NOT auto-linearize vertex `COLOR`, so converting once here
+// prevents washed-out chalky stone, forest, and snow midtones.
+vec3 seed_srgb_to_linear(vec3 srgb_col) {
+	vec3 c = max(srgb_col, vec3(0.0));
+	vec3 lo = c / 12.92;
+	vec3 hi = pow((c + vec3(0.055)) / 1.055, vec3(2.4));
+	return mix(lo, hi, step(vec3(0.04045), c));
+}
 
 // Analytical average exponential factor `(1 - exp(-u)) / u` with Taylor-safe small-|u| branch.
 float seed_aerial_avg_exp_factor(float u) {
@@ -175,4 +187,38 @@ vec3 seed_apply_unified_aerial_perspective(
 	);
 	vec3 grounded_surf = lit_surface * mix(0.52, 1.0, clamp(day, 0.0, 1.0));
 	return mix(air_col, grounded_surf, T);
+}
+
+// v0.6.0 (WP-060-H) Post-Lighting Linear Atmospheric Scattering Output for Godot 4 `FOG`.
+// Evaluates Astra Section 6.2 height-exponential transmittance `T(d, h)` and linear HDR
+// in-scattered air radiance `L_air`, returning `vec4(fog_rgb_linear, clamp(1.0 - T, 0.0, 1.0))`
+// for direct assignment to Godot 4's built-in post-lighting `FOG` output:
+//   L_out = T * L_lit + (1 - T) * L_air
+// Strictly returns `vec4(0.0)` with `out_transmittance = 1.0` when `aerial_fog_enabled == false`.
+vec4 seed_eval_aerial_fog_output(
+	vec3 cam_pos,
+	vec3 frag_pos,
+	float day,
+	vec3 night_sky_col,
+	out float out_transmittance
+) {
+	if (!aerial_fog_enabled) {
+		out_transmittance = 1.0;
+		return vec4(0.0, 0.0, 0.0, 0.0);
+	}
+
+	vec3 delta = frag_pos - cam_pos;
+	float dist = length(delta);
+	vec3 view_dir = (dist > 1e-4) ? (delta / dist) : vec3(0.0, 0.0, -1.0);
+
+	float valley_mist = 0.0;
+	float T = seed_eval_aerial_transmittance(cam_pos, frag_pos, valley_mist);
+	out_transmittance = T;
+
+	vec3 fog_rgb_linear = max(
+		seed_eval_aerial_air_color(view_dir, frag_pos.y, valley_mist, day, night_sky_col),
+		vec3(0.0)
+	);
+	float fog_alpha = clamp(1.0 - T, 0.0, 1.0);
+	return vec4(fog_rgb_linear, fog_alpha);
 }

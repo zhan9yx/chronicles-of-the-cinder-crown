@@ -6,6 +6,7 @@
 //! `pipeline`) will be registered here by `WP-050-A` as each wave lands.
 
 pub mod columns;
+pub mod composition_spec;
 pub mod density;
 pub mod foundation;
 pub mod habitat;
@@ -20,6 +21,7 @@ pub mod surface;
 pub mod types;
 pub mod watershed;
 
+pub use composition_spec::*;
 pub use types::*;
 
 /// Deterministic multi-span test fixtures (`SurfaceQuery`, `ColumnTile`, `MacroField`,
@@ -587,6 +589,7 @@ pub mod fixtures {
                 canopy_target_01: 0.70,
                 density_scale: 1.0,
                 exclude_trees: false,
+                ..Default::default()
             }],
         };
         plan.validate().expect("sample hydromill pilot plan valid");

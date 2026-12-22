@@ -1,0 +1,338 @@
+{
+  "schemaVersion": 1,
+  "generatorVersion": 6,
+  "workPackage": "WP-060-G",
+  "colorSpace": "srgb_authored_linearized_in_shader",
+  "defaultPreset": "B_aldermere_hybrid",
+  "presetOrder": [
+    "A_nest_capital",
+    "B_aldermere_hybrid",
+    "C_emberfall_crisp"
+  ],
+  "valueHierarchySrgbLuma": {
+    "skyHorizon": [0.78, 0.85],
+    "buildingWalls": [0.62, 0.78],
+    "roofs": [0.30, 0.45],
+    "groundPaving": [0.38, 0.52],
+    "foliage": [0.22, 0.40],
+    "cliffs": [0.30, 0.48],
+    "maxFlowerAccentPixelRatio": 0.05
+  },
+  "pbrCalibration": {
+    "stone": {
+      "roughnessMin": 0.58,
+      "roughnessMax": 0.78,
+      "specular": 0.48
+    },
+    "wetStone": {
+      "roughnessMin": 0.18,
+      "roughnessMax": 0.32,
+      "specular": 0.82
+    },
+    "terracottaSlateRoof": {
+      "roughnessMin": 0.52,
+      "roughnessMax": 0.70,
+      "specular": 0.56
+    },
+    "foliageGrass": {
+      "roughnessMin": 0.68,
+      "roughnessMax": 0.82,
+      "specular": 0.36
+    },
+    "metal": {
+      "roughnessMin": 0.25,
+      "roughnessMax": 0.42,
+      "specular": 0.68
+    },
+    "plaster": {
+      "roughnessMin": 0.64,
+      "roughnessMax": 0.78,
+      "specular": 0.42
+    },
+    "timber": {
+      "roughnessMin": 0.60,
+      "roughnessMax": 0.76,
+      "specular": 0.45
+    },
+    "cobble": {
+      "roughnessMin": 0.58,
+      "roughnessMax": 0.76,
+      "specular": 0.48
+    },
+    "sand": {
+      "roughnessMin": 0.70,
+      "roughnessMax": 0.82,
+      "specular": 0.40
+    },
+    "snow": {
+      "roughnessMin": 0.48,
+      "roughnessMax": 0.66,
+      "specular": 0.58
+    },
+    "singlePassAoLightAffect": 0.24
+  },
+  "distanceAntiAliasing": {
+    "fadeStartM": 60.0,
+    "fadeEndM": 180.0,
+    "nyquistMinPxPerCell": 1.5,
+    "nyquistFullPxPerCell": 6.0,
+    "macroBreakupWavelengthsM": [62.0, 145.0, 270.0]
+  },
+  "presets": {
+    "A_nest_capital": {
+      "id": "A_nest_capital",
+      "index": 0,
+      "name": "Nest Capital Ivory and Terracotta",
+      "isDefaultHero": false,
+      "description": "Sun-washed ivory-cream limestone facades, dense warm terracotta roof sea, cobalt civic domes, and muted sage hillsides.",
+      "harmony": {
+        "warmTintSrgb": [1.02, 0.99, 0.94],
+        "coolShadowTintSrgb": [0.89, 0.93, 0.99],
+        "valueKneeLinear": 0.56,
+        "saturationScale": 0.96
+      },
+      "paletteSrgb": {
+        "buildingWallPrimary": {
+          "hex": "#C5BBA8",
+          "srgb": [0.773, 0.733, 0.659],
+          "luma": 0.736
+        },
+        "buildingWallSecondary": {
+          "hex": "#B4A894",
+          "srgb": [0.706, 0.659, 0.580],
+          "luma": 0.664
+        },
+        "roofPrimary": {
+          "hex": "#B35935",
+          "srgb": [0.702, 0.349, 0.208],
+          "luma": 0.438
+        },
+        "roofSecondary": {
+          "hex": "#9B4B2E",
+          "srgb": [0.608, 0.294, 0.180],
+          "luma": 0.375
+        },
+        "spireAccent": {
+          "hex": "#3B5E86",
+          "srgb": [0.231, 0.369, 0.525],
+          "luma": 0.345
+        },
+        "groundPlaza": {
+          "hex": "#857C6E",
+          "srgb": [0.522, 0.486, 0.431],
+          "luma": 0.491
+        },
+        "retainingWall": {
+          "hex": "#7D7364",
+          "srgb": [0.490, 0.451, 0.392],
+          "luma": 0.456
+        },
+        "foliageCanopy": {
+          "hex": "#4E6140",
+          "srgb": [0.306, 0.380, 0.251],
+          "luma": 0.343
+        },
+        "foliageMeadow": {
+          "hex": "#5E6E47",
+          "srgb": [0.369, 0.431, 0.278],
+          "luma": 0.395
+        },
+        "cliffLight": {
+          "hex": "#887F71",
+          "srgb": [0.533, 0.498, 0.443],
+          "luma": 0.502
+        },
+        "cliffDark": {
+          "hex": "#5B564D",
+          "srgb": [0.357, 0.337, 0.302],
+          "luma": 0.339
+        },
+        "bannerAccent": {
+          "hex": "#3B5E86",
+          "srgb": [0.231, 0.369, 0.525],
+          "luma": 0.345
+        },
+        "aerialHorizon": {
+          "hex": "#ADC1D6",
+          "srgb": [0.678, 0.757, 0.839],
+          "luma": 0.743
+        },
+        "aerialInscatter": {
+          "hex": "#FADAB0",
+          "srgb": [0.980, 0.855, 0.690],
+          "luma": 0.874
+        }
+      }
+    },
+    "B_aldermere_hybrid": {
+      "id": "B_aldermere_hybrid",
+      "index": 1,
+      "name": "Aldermere Coastal Citadel Hybrid",
+      "isDefaultHero": true,
+      "description": "Default hero preset: warm sunlit limestone facades, deep slate-blue upper spires, warm terracotta lower-town roofs, cohesive pine and olive coastal foliage, and dark stratified basalt-granite cliffs.",
+      "harmony": {
+        "warmTintSrgb": [1.01, 0.99, 0.95],
+        "coolShadowTintSrgb": [0.87, 0.92, 0.98],
+        "valueKneeLinear": 0.54,
+        "saturationScale": 1.00
+      },
+      "paletteSrgb": {
+        "buildingWallPrimary": {
+          "hex": "#B8AE9B",
+          "srgb": [0.722, 0.682, 0.608],
+          "luma": 0.686
+        },
+        "buildingWallSecondary": {
+          "hex": "#A69D8B",
+          "srgb": [0.651, 0.616, 0.545],
+          "luma": 0.618
+        },
+        "roofPrimary": {
+          "hex": "#3E5470",
+          "srgb": [0.243, 0.329, 0.439],
+          "luma": 0.316
+        },
+        "roofSecondary": {
+          "hex": "#AE5632",
+          "srgb": [0.682, 0.337, 0.196],
+          "luma": 0.424
+        },
+        "spireAccent": {
+          "hex": "#384E6B",
+          "srgb": [0.220, 0.306, 0.420],
+          "luma": 0.293
+        },
+        "groundPlaza": {
+          "hex": "#787166",
+          "srgb": [0.471, 0.443, 0.400],
+          "luma": 0.446
+        },
+        "retainingWall": {
+          "hex": "#6E685E",
+          "srgb": [0.431, 0.408, 0.369],
+          "luma": 0.410
+        },
+        "foliageCanopy": {
+          "hex": "#3A5434",
+          "srgb": [0.227, 0.329, 0.204],
+          "luma": 0.284
+        },
+        "foliageMeadow": {
+          "hex": "#526839",
+          "srgb": [0.322, 0.408, 0.224],
+          "luma": 0.361
+        },
+        "cliffLight": {
+          "hex": "#6B6F73",
+          "srgb": [0.420, 0.435, 0.451],
+          "luma": 0.432
+        },
+        "cliffDark": {
+          "hex": "#4B5057",
+          "srgb": [0.294, 0.314, 0.341],
+          "luma": 0.311
+        },
+        "bannerAccent": {
+          "hex": "#C49E4C",
+          "srgb": [0.769, 0.620, 0.298],
+          "luma": 0.628
+        },
+        "aerialHorizon": {
+          "hex": "#9DBAD8",
+          "srgb": [0.616, 0.729, 0.847],
+          "luma": 0.709
+        },
+        "aerialInscatter": {
+          "hex": "#F8D6A4",
+          "srgb": [0.973, 0.839, 0.643],
+          "luma": 0.857
+        }
+      }
+    },
+    "C_emberfall_crisp": {
+      "id": "C_emberfall_crisp",
+      "index": 2,
+      "name": "Emberfall Crisp Golden Stone",
+      "isDefaultHero": false,
+      "description": "High-contrast golden-ochre stonework, vibrant cerulean and crimson heraldic roofs and banners, and crisp highland olive-emerald turf.",
+      "harmony": {
+        "warmTintSrgb": [1.04, 0.99, 0.90],
+        "coolShadowTintSrgb": [0.85, 0.91, 1.00],
+        "valueKneeLinear": 0.58,
+        "saturationScale": 1.08
+      },
+      "paletteSrgb": {
+        "buildingWallPrimary": {
+          "hex": "#C6AE82",
+          "srgb": [0.776, 0.682, 0.510],
+          "luma": 0.691
+        },
+        "buildingWallSecondary": {
+          "hex": "#B29A70",
+          "srgb": [0.698, 0.604, 0.439],
+          "luma": 0.613
+        },
+        "roofPrimary": {
+          "hex": "#2D6D9E",
+          "srgb": [0.176, 0.427, 0.620],
+          "luma": 0.374
+        },
+        "roofSecondary": {
+          "hex": "#B23A34",
+          "srgb": [0.698, 0.227, 0.204],
+          "luma": 0.365
+        },
+        "spireAccent": {
+          "hex": "#276496",
+          "srgb": [0.153, 0.392, 0.588],
+          "luma": 0.343
+        },
+        "groundPlaza": {
+          "hex": "#82745E",
+          "srgb": [0.510, 0.455, 0.369],
+          "luma": 0.462
+        },
+        "retainingWall": {
+          "hex": "#746754",
+          "srgb": [0.455, 0.404, 0.329],
+          "luma": 0.411
+        },
+        "foliageCanopy": {
+          "hex": "#3B5E34",
+          "srgb": [0.231, 0.369, 0.204],
+          "luma": 0.309
+        },
+        "foliageMeadow": {
+          "hex": "#4E6A36",
+          "srgb": [0.306, 0.416, 0.212],
+          "luma": 0.360
+        },
+        "cliffLight": {
+          "hex": "#817665",
+          "srgb": [0.506, 0.463, 0.396],
+          "luma": 0.468
+        },
+        "cliffDark": {
+          "hex": "#585147",
+          "srgb": [0.345, 0.318, 0.278],
+          "luma": 0.322
+        },
+        "bannerAccent": {
+          "hex": "#C23B35",
+          "srgb": [0.761, 0.231, 0.208],
+          "luma": 0.387
+        },
+        "aerialHorizon": {
+          "hex": "#8EB8DF",
+          "srgb": [0.557, 0.722, 0.875],
+          "luma": 0.690
+        },
+        "aerialInscatter": {
+          "hex": "#FFD496",
+          "srgb": [1.000, 0.831, 0.588],
+          "luma": 0.854
+        }
+      }
+    }
+  }
+}

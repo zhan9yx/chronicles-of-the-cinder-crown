@@ -250,7 +250,7 @@ static func format_markdown_summary(metrics: Dictionary) -> String:
 	lines.append("")
 
 	lines.append("## 3. Real-Mesh Camera Skyline & Landmark Occlusion")
-	lines.append("| Cam | FOV | Far(m) | Horizon Peak (deg) | Live-Far Peak (deg) | Prominence (deg) | Layers (All/City) | L18 Occ% (Occluder) | L20 Occ% (Occluder) |")
+	lines.append("| Cam | FOV | Far(m) | Horizon Peak (deg) | Live-Far Peak (deg) | Prominence (deg) | Layers (All/Bldg/Wall/Legacy) | L18 Occ% (Occluder) | L20 Occ% (Occluder) |")
 	lines.append("|---|---:|---:|---:|---:|---:|---:|---|---|")
 	var cam_results: Array = metrics.get("cameras", []) as Array
 	for c_raw: Variant in cam_results:
@@ -260,7 +260,7 @@ static func format_markdown_summary(metrics: Dictionary) -> String:
 		var lms: Dictionary = c.get("landmarks", {}) as Dictionary
 		var l18_str: String = _fmt_lm_cell(lms.get("L18", {}) as Dictionary)
 		var l20_str: String = _fmt_lm_cell(lms.get("L20", {}) as Dictionary)
-		lines.append("| %s | %.0f | %.0f | %.2f | %.2f | %.2f | %d / %d | %s | %s |" % [
+		lines.append("| %s | %.0f | %.0f | %.2f | %.2f | %.2f | %d / %d / %d / %d | %s | %s |" % [
 			str(c.get("id", "")),
 			float(c.get("fov_deg", 0.0)),
 			float(c.get("far_m", 0.0)),
@@ -268,6 +268,8 @@ static func format_markdown_summary(metrics: Dictionary) -> String:
 			float(c.get("horizon_peak_elev_live_far_deg", 0.0)),
 			float(c.get("horizon_prominence_deg", 0.0)),
 			int(c.get("silhouette_depth_layers_count", 0)),
+			int(c.get("true_building_layers", 0)),
+			int(c.get("wall_layers", 0)),
 			int(c.get("city_silhouette_layers_count", 0)),
 			l18_str,
 			l20_str,
@@ -2565,10 +2567,26 @@ func _probe_camera(
 		"horizon_peak_elev_live_far_deg": _r2(hz_live_peak_el),
 		"horizon_clipped_by_live_far_bins": clipped_live_far_bins,
 		"silhouette_depth_layers_count": int(layer_stats["all_layers_count"]),
-		"city_silhouette_layers_count": int(layer_stats["city_layers_count"]),
+		"city_silhouette_layers_count": int(layer_stats["legacy_city_layers_count"]),
+		"true_building_layers": int(layer_stats["true_building_layers"]),
+		"wall_layers": int(layer_stats["wall_layers"]),
+		"city_silhouette_layers": {
+			"true_building_layers": int(layer_stats["true_building_layers"]),
+			"wall_layers": int(layer_stats["wall_layers"]),
+			"legacy_combined_layers": int(layer_stats["legacy_city_layers_count"]),
+			"true_building_bands_m": layer_stats["true_building_bands_m"],
+			"wall_bands_m": layer_stats["wall_bands_m"],
+			"legacy_combined_bands_m": layer_stats["legacy_city_bands_m"],
+			"true_building_rays": int(layer_stats["true_building_rays"]),
+			"wall_rays": int(layer_stats["wall_rays"]),
+			"total_hit_rays": int(layer_stats["total_hit_rays"]),
+		},
 		"max_vertical_stack_layers": int(layer_stats["max_vertical_stack_layers"]),
+		"max_true_building_vertical_stack_layers": int(layer_stats["max_true_building_vertical_stack_layers"]),
 		"silhouette_depth_bands_m": layer_stats["all_bands_m"],
-		"city_depth_bands_m": layer_stats["city_bands_m"],
+		"city_depth_bands_m": layer_stats["legacy_city_bands_m"],
+		"true_building_depth_bands_m": layer_stats["true_building_bands_m"],
+		"wall_depth_bands_m": layer_stats["wall_bands_m"],
 		"landmarks": landmark_reports,
 		"skyline_azimuth_bins": skyline_bins,
 	}
@@ -2813,14 +2831,19 @@ func _measure_silhouette_depth_layers(
 	rows: int
 ) -> Dictionary:
 	var all_dists: Array[float] = []
-	var city_dists: Array[float] = []
+	var true_building_dists: Array[float] = []
+	var wall_dists: Array[float] = []
+	var legacy_city_dists: Array[float] = []
 	var max_col_stack: int = 0
+	var max_bldg_col_stack: int = 0
 	var total_rays: int = cols * rows
 
 	for c: int in range(cols):
 		var u: float = ((float(c) + 0.5) / float(cols)) * 2.0 - 1.0
 		var prev_d: float = -1.0
 		var col_stack: int = 0
+		var prev_bldg_d: float = -1.0
+		var bldg_col_stack: int = 0
 		for r: int in range(rows):
 			var v: float = ((float(r) + 0.5) / float(rows)) * 2.0 - 1.0
 			var dir: Vector3 = (forward + right * (u * tan_half_h) + up * (v * tan_half_v)).normalized()
@@ -2830,8 +2853,24 @@ func _measure_silhouette_depth_layers(
 			var d: float = float(rh["t"])
 			var hcat: int = int(rh["category"])
 			all_dists.append(d)
-			if hcat == CAT_BUILDING or hcat == CAT_LANDMARK or hcat == CAT_PLINTH or hcat == CAT_CITY_SLAB:
-				city_dists.append(d)
+
+			# WP-060-C: Strictly separate true buildings/landmarks from blank city slabs & unarticulated plinth walls!
+			# Blank CAT_CITY_SLAB and CAT_PLINTH are NEVER inflated into true_building_layers.
+			var is_true_bldg: bool = (hcat == CAT_BUILDING or hcat == CAT_LANDMARK)
+			var is_wall_slab: bool = (hcat == CAT_PLINTH or hcat == CAT_CITY_SLAB)
+			if is_true_bldg:
+				true_building_dists.append(d)
+				legacy_city_dists.append(d)
+				if prev_bldg_d < 0.0:
+					bldg_col_stack = 1
+					prev_bldg_d = d
+				elif d > prev_bldg_d * 1.45 and (d - prev_bldg_d) >= 28.0:
+					bldg_col_stack += 1
+					prev_bldg_d = d
+			elif is_wall_slab:
+				wall_dists.append(d)
+				legacy_city_dists.append(d)
+
 			if prev_d < 0.0:
 				col_stack = 1
 				prev_d = d
@@ -2840,17 +2879,32 @@ func _measure_silhouette_depth_layers(
 				prev_d = d
 		if col_stack > max_col_stack:
 			max_col_stack = col_stack
+		if bldg_col_stack > max_bldg_col_stack:
+			max_bldg_col_stack = bldg_col_stack
 
 	var min_layer_rays: int = maxi(4, int(ceil(float(total_rays) * 0.008)))
+	var min_city_rays: int = maxi(3, min_layer_rays - 1)
 	var all_bands: Array[float] = _cluster_depth_bands(all_dists, 1.55, 35.0, min_layer_rays)
-	var city_bands: Array[float] = _cluster_depth_bands(city_dists, 1.45, 30.0, maxi(3, min_layer_rays - 1))
+	var true_bldg_bands: Array[float] = _cluster_depth_bands(true_building_dists, 1.45, 30.0, min_city_rays)
+	var wall_bands: Array[float] = _cluster_depth_bands(wall_dists, 1.45, 30.0, min_city_rays)
+	var legacy_city_bands: Array[float] = _cluster_depth_bands(legacy_city_dists, 1.45, 30.0, min_city_rays)
 
 	return {
 		"all_layers_count": all_bands.size(),
-		"city_layers_count": city_bands.size(),
+		"true_building_layers": true_bldg_bands.size(),
+		"wall_layers": wall_bands.size(),
+		"legacy_city_layers_count": legacy_city_bands.size(),
+		"city_layers_count": legacy_city_bands.size(),
 		"max_vertical_stack_layers": max_col_stack,
+		"max_true_building_vertical_stack_layers": max_bldg_col_stack,
 		"all_bands_m": all_bands,
-		"city_bands_m": city_bands,
+		"true_building_bands_m": true_bldg_bands,
+		"wall_bands_m": wall_bands,
+		"legacy_city_bands_m": legacy_city_bands,
+		"city_bands_m": legacy_city_bands,
+		"true_building_rays": true_building_dists.size(),
+		"wall_rays": wall_dists.size(),
+		"total_hit_rays": all_dists.size(),
 	}
 
 

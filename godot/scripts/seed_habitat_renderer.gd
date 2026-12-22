@@ -1,23 +1,28 @@
 class_name SeedHabitatRenderer
 extends Node3D
 
-## Batched Multi-Tier Hillside Forest & Ecology Renderer (v0.5.0, WP-050-P).
+## Batched Multi-Tier Hillside Forest & Ecology Renderer (v0.6.0, WP-060-F).
 ##
-## Consumes deterministic v0.5.0 habitat packets produced by
+## Consumes deterministic v0.5.0/v0.6.0 habitat packets produced by
 ## `SeedMicroLandscapeNode.sample_habitat_tile_v5(...)` (`seed_core::relief::habitat`)
 ## and renders real baked catalog `.glb` flora & boulder meshes grouped by
-## `species_id` into batched `MultiMeshInstance3D` nodes:
-## - Near full-detail real catalog `.glb` batches + far lightweight stepped
-##   voxel-crown proxy LOD batches so dense 55%-80% canopy mountain forests stay
-##   strictly under the `<= 250k` visible vegetation triangle budget.
+## `(species_id, lod)` into per-instance adaptive `MultiMeshInstance3D` buckets:
+## - Screen-projected & distance-adaptive `LOD0 / LOD1 / LOD2 / CrownProxy` selection
+##   (`select_species_lod`) with smooth +/-3 m hysteresis bands and matched AABB scale
+##   bounds so near-field trees, saplings, shrubs, and boulders (`<= 18 m`, guaranteed
+##   `LOD0` inside `<= 12 m` on High/Ultra) never fall back to coarse `LOD2` up close
+##   while distant hillside canopies (> 90-140 m) step down to `LOD2` / lightweight
+##   voxel-crown proxies within the `<= 250k` High visible foliage triangle budget.
+## - Per-species cached real `LOD0`, `LOD1`, and `LOD2` sub-meshes
+##   (`_species_lod_mesh_cache[species_id][lod]`) sharing textures/materials with 0 RID leaks.
 ## - Headless-safe MultiMesh transform & authoritative ID sidecar metadata
-##   (`instance_transforms`, `instance_transforms_12`, `authoritative_instance_ids`)
-##   on every `MultiMeshInstance3D` for `SeedReliefProbe` & quality-tier audits.
+##   (`instance_transforms`, `instance_transforms_12`, `authoritative_instance_ids`,
+##   `habitat_lod`) on every active `MultiMeshInstance3D`.
 ## - Live root re-sampling (`support_fn: Callable`) keeping roots embedded
 ##   `[0.08..0.20 m]` below authoritative terrain support with zero floating trunks.
 ## - Stale revision rejection (`packet.revision < current_revision`).
 ## - Quality tier switching (`Low`/`Medium`/`High`/`Ultra`) strictly adjusts
-##   draw distance, crown-proxy LOD threshold, shadows, and visual grass cull
+##   draw distance, LOD thresholds, shadows, and visual grass cull
 ##   WITHOUT EVER mutating authoritative `instance_id`s, positions, or trunk colliders.
 
 const LAYER_CANOPY_TREE: int = 0
@@ -26,6 +31,24 @@ const LAYER_SHRUB: int = 2
 const LAYER_GRASS_CLUMP: int = 3
 const LAYER_BOULDER: int = 4
 const LAYER_WILDFLOWER: int = 5
+
+const LOD_0: int = 0
+const LOD_1: int = 1
+const LOD_2: int = 2
+const LOD_CROWN_PROXY: int = 3
+
+const LOD_TAGS: Dictionary = {
+	0: "lod0",
+	1: "lod1",
+	2: "lod2",
+	3: "crown_proxy",
+}
+
+const LOD_HYSTERESIS_M: float = 3.0
+const LOD_NEAR_HERO_DIST_M: float = 12.0
+const LOD_NEAR_DETAIL_DIST_M: float = 18.0
+const DEFAULT_CAMERA_FOV_DEG: float = 72.0
+const DEFAULT_VIEWPORT_HEIGHT_PX: float = 1080.0
 
 const MAX_VISIBLE_FOLIAGE_TRIANGLES: int = 250000
 const DEFAULT_MIN_ROOT_EMBED_M: float = 0.08
@@ -41,18 +64,18 @@ const QUALITY_TIERS: Dictionary = {
 		"sapling_near_dist_m": 22.0,
 		"sapling_draw_dist_m": 140.0,
 		"shrub_near_dist_m": 18.0,
-		"shrub_draw_dist_m": 80.0,
+		"shrub_draw_dist_m": 64.0,
 		"boulder_near_dist_m": 32.0,
-		"boulder_draw_dist_m": 160.0,
+		"boulder_draw_dist_m": 120.0,
 		"grass_draw_dist_m": 24.0,
 		"wildflower_near_dist_m": 14.0,
-		"wildflower_draw_dist_m": 36.0,
+		"wildflower_draw_dist_m": 32.0,
 		"grass_density_ratio": 0.35,
 		"wildflower_density_ratio": 0.45,
 		"near_tree_shadows": false,
 		"proxy_shadows": false,
 		"tri_budget": 110000,
-		"grass_tri_reserve": 12000,
+		"grass_tri_reserve": 8000,
 	},
 	"Medium": {
 		"tree_near_dist_m": 44.0,
@@ -60,18 +83,18 @@ const QUALITY_TIERS: Dictionary = {
 		"sapling_near_dist_m": 32.0,
 		"sapling_draw_dist_m": 200.0,
 		"shrub_near_dist_m": 24.0,
-		"shrub_draw_dist_m": 105.0,
+		"shrub_draw_dist_m": 82.0,
 		"boulder_near_dist_m": 48.0,
-		"boulder_draw_dist_m": 220.0,
+		"boulder_draw_dist_m": 165.0,
 		"grass_draw_dist_m": 34.0,
 		"wildflower_near_dist_m": 18.0,
-		"wildflower_draw_dist_m": 46.0,
+		"wildflower_draw_dist_m": 42.0,
 		"grass_density_ratio": 0.60,
 		"wildflower_density_ratio": 0.70,
 		"near_tree_shadows": true,
 		"proxy_shadows": false,
 		"tri_budget": 165000,
-		"grass_tri_reserve": 24000,
+		"grass_tri_reserve": 14000,
 	},
 	"High": {
 		"tree_near_dist_m": 64.0,
@@ -79,18 +102,18 @@ const QUALITY_TIERS: Dictionary = {
 		"sapling_near_dist_m": 42.0,
 		"sapling_draw_dist_m": 260.0,
 		"shrub_near_dist_m": 32.0,
-		"shrub_draw_dist_m": 135.0,
+		"shrub_draw_dist_m": 100.0,
 		"boulder_near_dist_m": 64.0,
-		"boulder_draw_dist_m": 300.0,
+		"boulder_draw_dist_m": 220.0,
 		"grass_draw_dist_m": 46.0,
 		"wildflower_near_dist_m": 24.0,
-		"wildflower_draw_dist_m": 58.0,
+		"wildflower_draw_dist_m": 54.0,
 		"grass_density_ratio": 0.85,
 		"wildflower_density_ratio": 0.90,
 		"near_tree_shadows": true,
 		"proxy_shadows": false,
-		"tri_budget": 215000,
-		"grass_tri_reserve": 38000,
+		"tri_budget": 244000,
+		"grass_tri_reserve": 20000,
 	},
 	"Ultra": {
 		"tree_near_dist_m": 88.0,
@@ -98,29 +121,32 @@ const QUALITY_TIERS: Dictionary = {
 		"sapling_near_dist_m": 56.0,
 		"sapling_draw_dist_m": 340.0,
 		"shrub_near_dist_m": 40.0,
-		"shrub_draw_dist_m": 170.0,
+		"shrub_draw_dist_m": 125.0,
 		"boulder_near_dist_m": 84.0,
-		"boulder_draw_dist_m": 420.0,
+		"boulder_draw_dist_m": 300.0,
 		"grass_draw_dist_m": 60.0,
 		"wildflower_near_dist_m": 30.0,
-		"wildflower_draw_dist_m": 72.0,
+		"wildflower_draw_dist_m": 68.0,
 		"grass_density_ratio": 1.0,
 		"wildflower_density_ratio": 1.0,
 		"near_tree_shadows": true,
 		"proxy_shadows": true,
-		"tri_budget": 245000,
-		"grass_tri_reserve": 54000,
+		"tri_budget": 249000,
+		"grass_tri_reserve": 26000,
 	},
 }
 
 var _tiles: Dictionary = {}  # tile_key -> Dictionary
 var _species_cache: Dictionary = {}  # species_id -> Dictionary
+var _species_lod_mesh_cache: Dictionary = {}  # species_id -> {0: Dict, 1: Dict, 2: Dict}
 var _proxy_mesh_cache: Dictionary = {}  # "species_id::layer" -> Dictionary
 var _quality_tier: String = "High"
 var _current_revision: int = 0
 var _rejected_stale_count: int = 0
 var _focus_position: Vector3 = Vector3.ZERO
 var _has_explicit_focus: bool = false
+var _camera_fov_deg: float = DEFAULT_CAMERA_FOV_DEG
+var _viewport_height_px: float = DEFAULT_VIEWPORT_HEIGHT_PX
 var _enable_trunk_collision: bool = true
 
 var _hydrator: Object = null
@@ -157,6 +183,8 @@ func set_hydrator(hydrator: Object) -> void:
 func set_catalog_override_dir(dir_path: String) -> void:
 	_catalog_override_dir = dir_path.strip_edges().rstrip("/")
 	_species_cache.clear()
+	_species_lod_mesh_cache.clear()
+	_proxy_mesh_cache.clear()
 
 
 func set_support_query(support_fn: Callable) -> void:
@@ -188,16 +216,157 @@ func set_wind_time(sim_time_s: float) -> void:
 		(_wildflower_wind_mat as ShaderMaterial).set_shader_parameter("sim_time", _wind_time_s)
 
 
-func update_focus_position(world_pos: Vector3) -> void:
+func set_camera_projection(fov_deg: float, viewport_h: float) -> void:
+	var clamped_fov: float = clampf(fov_deg, 20.0, 140.0) if (not is_nan(fov_deg) and fov_deg > 0.0) else _camera_fov_deg
+	var clamped_vh: float = clampf(viewport_h, 240.0, 4320.0) if (not is_nan(viewport_h) and viewport_h > 0.0) else _viewport_height_px
+	var changed: bool = absf(clamped_fov - _camera_fov_deg) > 1e-3 or absf(clamped_vh - _viewport_height_px) > 1e-2
+	_camera_fov_deg = clamped_fov
+	_viewport_height_px = clamped_vh
+	if changed and not _tiles.is_empty():
+		_refresh_quality_and_budget()
+
+
+func get_camera_projection() -> Dictionary:
+	return {
+		"fov_deg": _camera_fov_deg,
+		"viewport_h": _viewport_height_px,
+		"focal_length_px": _compute_focal_length_px(_camera_fov_deg, _viewport_height_px),
+	}
+
+
+func compute_projected_px(
+	world_extent_m: float,
+	distance_m: float,
+	fov_deg: float = -1.0,
+	viewport_h: float = -1.0
+) -> float:
+	var eff_fov: float = clampf(fov_deg, 20.0, 140.0) if fov_deg > 0.0 else _camera_fov_deg
+	var eff_vh: float = clampf(viewport_h, 240.0, 4320.0) if viewport_h > 0.0 else _viewport_height_px
+	var fy: float = _compute_focal_length_px(eff_fov, eff_vh)
+	var d: float = maxf(distance_m, 0.25)
+	return maxf(world_extent_m, 0.05) * fy / d
+
+
+## Screen-projected & distance-adaptive LOD selector with smooth +/-3 m hysteresis.
+## Returns: 0 = LOD0, 1 = LOD1, 2 = LOD2, 3 = CrownProxy.
+## Near-field guarantee: within <= 18 m (<= 12 m guaranteed LOD0 on High/Ultra,
+## LOD0/1 on Medium) hero trees, saplings, shrubs, and boulders strictly select
+## real LOD0 or LOD1 and are never forced to LOD2 or CrownProxy up close.
+func select_species_lod(
+	projected_px: float,
+	distance_m: float,
+	tier: String = "",
+	layer: int = 0,
+	prev_lod: int = -1
+) -> int:
+	var canonical_tier: String = _normalize_quality_tier(tier) if not tier.strip_edges().is_empty() else _quality_tier
+	var d: float = maxf(distance_m, 0.0)
+	var px: float = maxf(projected_px, 0.0)
+
+	if layer == LAYER_GRASS_CLUMP:
+		var qcfg: Dictionary = QUALITY_TIERS.get(canonical_tier, QUALITY_TIERS["High"]) as Dictionary
+		var g_draw: float = float(qcfg.get("grass_draw_dist_m", 46.0))
+		return LOD_0 if d <= g_draw else LOD_CROWN_PROXY
+
+	var th: Dictionary = _get_lod_thresholds(canonical_tier, layer)
+	var d_ths: Array[float] = [float(th["d01"]), float(th["d12"]), float(th["d23"])]
+	var px_ths: Array[float] = [float(th["px01"]), float(th["px12"]), float(th["px23"])]
+
+	var chosen: int = LOD_CROWN_PROXY
+	for b: int in range(3):
+		var d_th: float = d_ths[b]
+		var px_th: float = px_ths[b]
+		var d_eff: float = d_th
+		if prev_lod >= 0:
+			if prev_lod <= b:
+				d_eff = d_th + LOD_HYSTERESIS_M
+			else:
+				d_eff = maxf(0.0, d_th - LOD_HYSTERESIS_M)
+		# Keep screen-pixel hysteresis mathematically locked to the +/-3 m distance band.
+		var px_eff: float = px_th * (d_th / maxf(d_eff, 0.5))
+		if d <= d_eff or px >= px_eff:
+			chosen = b
+			break
+
+	# Hard near-field visual fidelity guard: ban forcing LOD2/proxy up close.
+	if layer in [LAYER_CANOPY_TREE, LAYER_SAPLING, LAYER_SHRUB, LAYER_BOULDER]:
+		if d <= LOD_NEAR_HERO_DIST_M and (canonical_tier == "High" or canonical_tier == "Ultra"):
+			chosen = LOD_0
+		elif d <= LOD_NEAR_DETAIL_DIST_M:
+			chosen = mini(chosen, LOD_1)
+
+	return chosen
+
+
+func get_species_lod_cache_info(species_id: String) -> Dictionary:
+	if not _species_cache.has(species_id):
+		return {"ok": false, "species_id": species_id}
+	var proto: Dictionary = _species_cache[species_id] as Dictionary
+	var ref_aabb: AABB = proto.get("bounds", AABB()) as AABB
+	var lod_map: Dictionary = _species_lod_mesh_cache.get(species_id, {}) as Dictionary
+	var lods_out: Dictionary = {}
+	var max_ratio_delta: float = 0.0
+	for l_idx: int in [LOD_0, LOD_1, LOD_2]:
+		var lrec: Dictionary = lod_map.get(l_idx, {}) as Dictionary
+		var laabb: AABB = lrec.get("aabb", ref_aabb) as AABB
+		var delta: float = _compute_aabb_ratio_delta(ref_aabb, laabb)
+		max_ratio_delta = maxf(max_ratio_delta, delta)
+		lods_out[l_idx] = {
+			"tris": int(lrec.get("tris", 0)),
+			"part_count": (lrec.get("parts", []) as Array).size(),
+			"source_lod": int(lrec.get("source_lod", l_idx)),
+			"aabb_size": laabb.size,
+			"aabb_pos": laabb.position,
+			"ratio_delta": delta,
+		}
+	var proxy_out: Dictionary = {}
+	for layer_i: int in [LAYER_CANOPY_TREE, LAYER_SAPLING, LAYER_SHRUB, LAYER_BOULDER, LAYER_WILDFLOWER]:
+		var pkey: String = "%s::%d" % [species_id, layer_i]
+		if _proxy_mesh_cache.has(pkey):
+			var prec: Dictionary = _proxy_mesh_cache[pkey] as Dictionary
+			var pm: Mesh = prec.get("mesh", null) as Mesh
+			var pxf: Transform3D = prec.get("local_xform", Transform3D.IDENTITY) as Transform3D
+			var paabb: AABB = _transform_aabb(pm.get_aabb(), pxf) if pm != null else ref_aabb
+			var pdelta: float = _compute_aabb_ratio_delta(ref_aabb, paabb)
+			max_ratio_delta = maxf(max_ratio_delta, pdelta)
+			proxy_out[layer_i] = {
+				"tris": int(prec.get("tris", 0)),
+				"aabb_size": paabb.size,
+				"aabb_pos": paabb.position,
+				"ratio_delta": pdelta,
+			}
+	return {
+		"ok": true,
+		"species_id": species_id,
+		"hydrated_from": str(proto.get("hydrated_from", "fallback")),
+		"ref_aabb_size": ref_aabb.size,
+		"ref_aabb_pos": ref_aabb.position,
+		"lods": lods_out,
+		"proxies": proxy_out,
+		"max_aabb_ratio_delta": max_ratio_delta,
+	}
+
+
+func update_focus_position(
+	world_pos: Vector3,
+	fov_deg: float = -1.0,
+	viewport_h: float = -1.0
+) -> void:
 	if not world_pos.is_finite():
 		return
 	_focus_position = world_pos
 	_has_explicit_focus = true
+	if not is_nan(fov_deg) and fov_deg > 0.0:
+		_camera_fov_deg = clampf(fov_deg, 20.0, 140.0)
+	if not is_nan(viewport_h) and viewport_h > 0.0:
+		_viewport_height_px = clampf(viewport_h, 240.0, 4320.0)
 	_refresh_quality_and_budget()
 
 
 func set_quality_tier(tier: String) -> void:
 	var canonical: String = _normalize_quality_tier(tier)
+	if canonical != _quality_tier:
+		_reset_lod_hysteresis_state()
 	_quality_tier = canonical
 	_refresh_quality_and_budget()
 
@@ -393,6 +562,14 @@ func apply_habitat_tile(
 		sum_y += positions[i].y
 	var mean_y: float = (sum_y / float(count)) if count > 0 else 0.0
 
+	var desired_lods: PackedInt32Array = PackedInt32Array()
+	var assigned_lods: PackedInt32Array = PackedInt32Array()
+	desired_lods.resize(count)
+	assigned_lods.resize(count)
+	for i: int in range(count):
+		desired_lods[i] = -1
+		assigned_lods[i] = -1
+
 	_tiles[tile_key] = {
 		"tile_key": tile_key,
 		"tile_x": tile_x,
@@ -412,6 +589,8 @@ func apply_habitat_tile(
 		"crown_radii": crowns,
 		"ground_slopes_rad": slopes,
 		"layer_counts": layer_counts,
+		"desired_lods": desired_lods,
+		"assigned_lods": assigned_lods,
 		"batches": batches,
 		"trunk_body": trunk_body,
 		"trunk_shapes": trunk_shapes,
@@ -520,17 +699,7 @@ func reground_tile(tile_key: String, support_fn: Callable = Callable()) -> Dicti
 			)
 			xforms[li] = xf
 		batch["transforms"] = xforms
-
-		var near_mmis: Array = batch.get("near_mmis", []) as Array
-		var near_local_xfs: Array = batch.get("near_part_xforms", []) as Array
-		for pi: int in range(near_mmis.size()):
-			var mmi: MultiMeshInstance3D = near_mmis[pi] as MultiMeshInstance3D
-			var part_xf: Transform3D = near_local_xfs[pi] as Transform3D if pi < near_local_xfs.size() else Transform3D.IDENTITY
-			_write_multimesh_transforms_and_sidecar(mmi, xforms, part_xf)
-
-		var proxy_mmi: MultiMeshInstance3D = batch.get("proxy_mmi", null) as MultiMeshInstance3D
-		if proxy_mmi != null and is_instance_valid(proxy_mmi):
-			_write_multimesh_transforms_and_sidecar(proxy_mmi, xforms, Transform3D.IDENTITY)
+		_sync_batch_bucket_transforms(batch)
 
 	return {
 		"ok": true,
@@ -618,12 +787,15 @@ func clear_all() -> void:
 			tnode.free()
 	_tiles.clear()
 	_species_cache.clear()
+	_species_lod_mesh_cache.clear()
 	_proxy_mesh_cache.clear()
 	_cached_stats.clear()
 	_current_revision = 0
 	_rejected_stale_count = 0
 	_has_explicit_focus = false
 	_focus_position = Vector3.ZERO
+	_camera_fov_deg = DEFAULT_CAMERA_FOV_DEG
+	_viewport_height_px = DEFAULT_VIEWPORT_HEIGHT_PX
 	_grass_blade_tex = null
 	_grass_wind_mat = null
 	_wildflower_wind_mat = null
@@ -691,6 +863,10 @@ func _build_species_batch(
 	var proto: Dictionary = _resolve_species_prototype(species_id, hydrator)
 	var batch_count: int = idx_arr.size()
 	var base_y_off: float = float(proto.get("base_y_offset", 0.0))
+	var ref_aabb: AABB = proto.get("bounds", AABB(Vector3(-1.5, 0.0, -1.5), Vector3(3.0, 5.0, 3.0))) as AABB
+	var base_extent_m: float = maxf(ref_aabb.size.y, maxf(ref_aabb.size.x, ref_aabb.size.z))
+	if base_extent_m < 0.1:
+		base_extent_m = 2.0
 
 	var batch_ids: PackedInt64Array = PackedInt64Array()
 	var inst_indices: PackedInt32Array = PackedInt32Array()
@@ -710,19 +886,16 @@ func _build_species_batch(
 			scales[ti]
 		)
 
-	var near_mmis: Array[MultiMeshInstance3D] = []
-	var near_part_xforms: Array[Transform3D] = []
-	var near_tris_per_inst: int = 0
-	var proxy_mmi: MultiMeshInstance3D = null
-	var proxy_tris_per_inst: int = 0
 	var is_grass_card: bool = (layer == LAYER_GRASS_CLUMP)
+	var grass_mmi: MultiMeshInstance3D = null
+	var lod_tris: Array[int] = [0, 0, 0, 0]
 
 	if is_grass_card:
 		# High-density groundcover carpeting (1.5-4 clumps/m2) uses wind-animated botanical
 		# blade cards tinted from the resolved catalog species palette so dense forests stay
 		# well within the <= 250k visible foliage triangle budget.
 		var tint: Color = _species_palette_color(species_id, layer)
-		var gmmi: MultiMeshInstance3D = _create_multimesh_node(
+		grass_mmi = _create_multimesh_node(
 			"Hab_%s_L%d_%s_Grass" % [tile_key, layer, _sanitize_name(species_id)],
 			_grass_card_mesh,
 			_grass_wind_mat,
@@ -735,135 +908,254 @@ func _build_species_batch(
 			layer,
 			tile_key,
 			"grass_card",
+			0,
 			true,
 			tint
 		)
-		gmmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		tile_node.add_child(gmmi)
-		near_mmis.append(gmmi)
-		near_part_xforms.append(Transform3D.IDENTITY)
-		near_tris_per_inst = _grass_card_tris
+		grass_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tile_node.add_child(grass_mmi)
+		lod_tris = [_grass_card_tris, _grass_card_tris, _grass_card_tris, _grass_card_tris]
 	else:
-		# Real baked catalog `.glb` meshes grouped by species into batched MultiMeshInstance3D.
-		var parts: Array = proto.get("near_parts", []) as Array
-		if parts.is_empty():
-			var fallback_proxy: Dictionary = _get_or_build_proxy_mesh(species_id, layer, proto.get("bounds", AABB()) as AABB)
-			var fb_mesh: ArrayMesh = fallback_proxy["mesh"] as ArrayMesh
-			var fb_mat: Material = fallback_proxy["material"] as Material
-			var fb_mmi: MultiMeshInstance3D = _create_multimesh_node(
-				"Hab_%s_L%d_%s_Near" % [tile_key, layer, _sanitize_name(species_id)],
-				fb_mesh,
-				fb_mat,
-				xforms,
-				Transform3D.IDENTITY,
-				batch_ids,
-				species_id,
-				str(proto.get("hydrated_from", "fallback")),
-				str(proto.get("glb_path", "")),
-				layer,
-				tile_key,
-				"near_sculpted",
-				false,
-				Color.WHITE
-			)
-			tile_node.add_child(fb_mmi)
-			near_mmis.append(fb_mmi)
-			near_part_xforms.append(Transform3D.IDENTITY)
-			near_tris_per_inst = int(fallback_proxy["tris"])
-		else:
-			for pi: int in range(parts.size()):
-				var part: Dictionary = parts[pi] as Dictionary
-				var pmesh: Mesh = part["mesh"] as Mesh
-				var pxf: Transform3D = part.get("local_xform", Transform3D.IDENTITY) as Transform3D
-				var ptris: int = int(part.get("tris", 0))
-				var suffix: String = "Near" if parts.size() == 1 else ("Near_P%d" % pi)
-				var mmi: MultiMeshInstance3D = _create_multimesh_node(
-					"Hab_%s_L%d_%s_%s" % [tile_key, layer, _sanitize_name(species_id), suffix],
-					pmesh,
-					null,
-					xforms,
-					pxf,
-					batch_ids,
-					species_id,
-					str(proto.get("hydrated_from", "fallback")),
-					str(proto.get("glb_path", "")),
-					layer,
-					tile_key,
-					"near_glb",
-					false,
-					Color.WHITE
-				)
-				tile_node.add_child(mmi)
-				near_mmis.append(mmi)
-				near_part_xforms.append(pxf)
-				near_tris_per_inst += ptris
-
-		# Build lightweight voxel-crown / rock / wildflower proxy LOD for distant hillside views.
-		if layer == LAYER_WILDFLOWER:
-			var wf_tint: Color = _species_palette_color(species_id, layer)
-			proxy_mmi = _create_multimesh_node(
-				"Hab_%s_L%d_%s_Proxy" % [tile_key, layer, _sanitize_name(species_id)],
-				_wildflower_card_mesh,
-				_wildflower_wind_mat,
-				xforms,
-				Transform3D.IDENTITY,
-				batch_ids,
-				species_id,
-				str(proto.get("hydrated_from", "fallback")),
-				str(proto.get("glb_path", "")),
-				layer,
-				tile_key,
-				"far_crown_proxy",
-				true,
-				wf_tint
-			)
-			proxy_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			tile_node.add_child(proxy_mmi)
-			proxy_tris_per_inst = _wildflower_card_tris
-		else:
-			var proxy_spec: Dictionary = _get_or_build_proxy_mesh(
-				species_id,
-				layer,
-				proto.get("bounds", AABB()) as AABB
-			)
-			var proxy_mesh: ArrayMesh = proxy_spec["mesh"] as ArrayMesh
-			var proxy_mat: Material = proxy_spec["material"] as Material
-			proxy_mmi = _create_multimesh_node(
-				"Hab_%s_L%d_%s_CrownProxy" % [tile_key, layer, _sanitize_name(species_id)],
-				proxy_mesh,
-				proxy_mat,
-				xforms,
-				Transform3D.IDENTITY,
-				batch_ids,
-				species_id,
-				str(proto.get("hydrated_from", "fallback")),
-				str(proto.get("glb_path", "")),
-				layer,
-				tile_key,
-				"far_crown_proxy",
-				false,
-				Color.WHITE
-			)
-			tile_node.add_child(proxy_mmi)
-			proxy_tris_per_inst = int(proxy_spec["tris"])
+		var proxy_spec: Dictionary = _get_or_build_proxy_mesh(species_id, layer, ref_aabb)
+		var proxy_t: int = maxi(1, int(proxy_spec.get("tris", 16)))
+		var lod_map: Dictionary = _species_lod_mesh_cache.get(species_id, {}) as Dictionary
+		for l_idx: int in [LOD_0, LOD_1, LOD_2]:
+			var lrec: Dictionary = lod_map.get(l_idx, {}) as Dictionary
+			var lparts: Array = lrec.get("parts", []) as Array
+			if not lparts.is_empty():
+				lod_tris[l_idx] = maxi(1, int(lrec.get("tris", proxy_t)))
+			else:
+				lod_tris[l_idx] = proxy_t
+		lod_tris[LOD_CROWN_PROXY] = proxy_t
 
 	return {
+		"tile_node": tile_node,
+		"tile_key": tile_key,
 		"species_id": species_id,
 		"layer": layer,
 		"hydrated_from": str(proto.get("hydrated_from", "fallback")),
 		"glb_path": str(proto.get("glb_path", "")),
 		"base_y_offset": base_y_off,
+		"ref_aabb": ref_aabb,
+		"base_extent_m": base_extent_m,
 		"authoritative_count": batch_count,
 		"authoritative_ids": batch_ids,
 		"instance_indices": inst_indices,
 		"transforms": xforms,
-		"near_mmis": near_mmis,
-		"near_part_xforms": near_part_xforms,
-		"near_tris_per_inst": near_tris_per_inst,
-		"proxy_mmi": proxy_mmi,
-		"proxy_tris_per_inst": proxy_tris_per_inst,
+		"grass_mmi": grass_mmi,
+		"lod_buckets": {},
+		"lod_tris": lod_tris,
+		"near_tris_per_inst": lod_tris[LOD_0],
+		"proxy_tris_per_inst": lod_tris[LOD_CROWN_PROXY],
 		"is_grass_card": is_grass_card,
 	}
+
+
+func _ensure_batch_lod_bucket(batch: Dictionary, lod_idx: int) -> Dictionary:
+	var buckets: Dictionary = batch["lod_buckets"] as Dictionary
+	if buckets.has(lod_idx):
+		return buckets[lod_idx] as Dictionary
+
+	var tile_node: Node3D = batch["tile_node"] as Node3D
+	var tile_key: String = str(batch["tile_key"])
+	var layer: int = int(batch["layer"])
+	var species_id: String = str(batch["species_id"])
+	var hsrc: String = str(batch["hydrated_from"])
+	var glb_path: String = str(batch["glb_path"])
+	var ref_aabb: AABB = batch["ref_aabb"] as AABB
+
+	var mmis: Array[MultiMeshInstance3D] = []
+	var part_xforms: Array[Transform3D] = []
+	var use_colors: bool = false
+	var inst_color: Color = Color.WHITE
+	var lod_tag: String = str(LOD_TAGS.get(lod_idx, "crown_proxy"))
+	var is_real_glb: bool = false
+
+	if lod_idx in [LOD_0, LOD_1, LOD_2]:
+		var lod_map: Dictionary = _species_lod_mesh_cache.get(species_id, {}) as Dictionary
+		var lrec: Dictionary = lod_map.get(lod_idx, {}) as Dictionary
+		var parts: Array = lrec.get("parts", []) as Array
+		if not parts.is_empty():
+			is_real_glb = (hsrc != "fallback")
+			for pi: int in range(parts.size()):
+				var part: Dictionary = parts[pi] as Dictionary
+				var pmesh: Mesh = part["mesh"] as Mesh
+				var pxf: Transform3D = part.get("local_xform", Transform3D.IDENTITY) as Transform3D
+				var suffix: String = ("LOD%d" % lod_idx) if parts.size() == 1 else ("LOD%d_P%d" % [lod_idx, pi])
+				var mmi: MultiMeshInstance3D = _create_multimesh_node(
+					"Hab_%s_L%d_%s_%s" % [tile_key, layer, _sanitize_name(species_id), suffix],
+					pmesh,
+					null,
+					[],
+					pxf,
+					PackedInt64Array(),
+					species_id,
+					hsrc,
+					glb_path,
+					layer,
+					tile_key,
+					lod_tag,
+					lod_idx,
+					false,
+					Color.WHITE
+				)
+				mmi.visible = false
+				tile_node.add_child(mmi)
+				mmis.append(mmi)
+				part_xforms.append(pxf)
+
+	if mmis.is_empty():
+		var proxy_spec: Dictionary = _get_or_build_proxy_mesh(species_id, layer, ref_aabb)
+		var pmesh: Mesh = proxy_spec["mesh"] as Mesh
+		var pmat: Material = proxy_spec.get("material", null) as Material
+		var pxf: Transform3D = proxy_spec.get("local_xform", Transform3D.IDENTITY) as Transform3D
+		use_colors = bool(proxy_spec.get("use_colors", false))
+		inst_color = proxy_spec.get("inst_color", Color.WHITE) as Color
+		var suffix_p: String = "CrownProxy" if lod_idx == LOD_CROWN_PROXY else ("LOD%d_Fallback" % lod_idx)
+		var pmmi: MultiMeshInstance3D = _create_multimesh_node(
+			"Hab_%s_L%d_%s_%s" % [tile_key, layer, _sanitize_name(species_id), suffix_p],
+			pmesh,
+			pmat,
+			[],
+			pxf,
+			PackedInt64Array(),
+			species_id,
+			hsrc,
+			glb_path,
+			layer,
+			tile_key,
+			lod_tag,
+			lod_idx,
+			use_colors,
+			inst_color
+		)
+		pmmi.visible = false
+		tile_node.add_child(pmmi)
+		mmis.append(pmmi)
+		part_xforms.append(pxf)
+
+	var bucket: Dictionary = {
+		"lod": lod_idx,
+		"mmis": mmis,
+		"part_xforms": part_xforms,
+		"local_indices": PackedInt32Array(),
+		"use_colors": use_colors,
+		"inst_color": inst_color,
+		"is_real_glb": is_real_glb,
+	}
+	buckets[lod_idx] = bucket
+	return bucket
+
+
+func _apply_batch_lod_bucket(
+	batch: Dictionary,
+	lod_idx: int,
+	local_indices: PackedInt32Array,
+	shadow_setting: GeometryInstance3D.ShadowCastingSetting,
+	vis_end_m: float,
+	force_rewrite: bool = false
+) -> int:
+	var buckets: Dictionary = batch["lod_buckets"] as Dictionary
+	var k: int = local_indices.size()
+	if k <= 0:
+		if not buckets.has(lod_idx):
+			return 0
+		var existing: Dictionary = buckets[lod_idx] as Dictionary
+		var prev_idx: PackedInt32Array = existing["local_indices"] as PackedInt32Array
+		var ex_mmis: Array = existing["mmis"] as Array
+		if prev_idx.is_empty() and not force_rewrite:
+			for mmi_v: Variant in ex_mmis:
+				var mmi: MultiMeshInstance3D = mmi_v as MultiMeshInstance3D
+				if mmi != null and is_instance_valid(mmi):
+					mmi.visible = false
+			return 0
+		for mmi_v: Variant in ex_mmis:
+			var mmi: MultiMeshInstance3D = mmi_v as MultiMeshInstance3D
+			if mmi == null or not is_instance_valid(mmi):
+				continue
+			mmi.visible = false
+			if mmi.multimesh != null:
+				mmi.multimesh.instance_count = 0
+				mmi.multimesh.visible_instance_count = 0
+			mmi.set_meta("authoritative_instance_ids", PackedInt64Array())
+			mmi.set_meta("instance_transforms", [])
+			mmi.set_meta("instance_transforms_12", PackedFloat32Array())
+		existing["local_indices"] = PackedInt32Array()
+		return 0
+
+	var bucket: Dictionary = _ensure_batch_lod_bucket(batch, lod_idx)
+	var mmis: Array = bucket["mmis"] as Array
+	var part_xforms: Array = bucket["part_xforms"] as Array
+	var prev_indices: PackedInt32Array = bucket["local_indices"] as PackedInt32Array
+	var unchanged: bool = (not force_rewrite and prev_indices == local_indices)
+
+	if unchanged:
+		for mmi_v: Variant in mmis:
+			var mmi: MultiMeshInstance3D = mmi_v as MultiMeshInstance3D
+			if mmi == null or not is_instance_valid(mmi):
+				continue
+			mmi.visible = true
+			mmi.visibility_range_begin = 0.0
+			mmi.visibility_range_end = vis_end_m
+			mmi.cast_shadow = shadow_setting
+			if mmi.multimesh != null:
+				mmi.multimesh.visible_instance_count = k
+		return mmis.size()
+
+	var all_xforms: Array = batch["transforms"] as Array
+	var all_ids: PackedInt64Array = batch["authoritative_ids"] as PackedInt64Array
+	var sub_xforms: Array = []
+	sub_xforms.resize(k)
+	var sub_ids: PackedInt64Array = PackedInt64Array()
+	sub_ids.resize(k)
+	for i: int in range(k):
+		var li: int = local_indices[i]
+		sub_xforms[i] = all_xforms[li]
+		sub_ids[i] = all_ids[li]
+
+	var use_colors: bool = bool(bucket["use_colors"])
+	var inst_color: Color = bucket["inst_color"] as Color
+
+	for pi: int in range(mmis.size()):
+		var mmi: MultiMeshInstance3D = mmis[pi] as MultiMeshInstance3D
+		if mmi == null or not is_instance_valid(mmi) or mmi.multimesh == null:
+			continue
+		var mm: MultiMesh = mmi.multimesh
+		mm.instance_count = k
+		mm.visible_instance_count = k
+		mmi.visible = true
+		mmi.visibility_range_begin = 0.0
+		mmi.visibility_range_end = vis_end_m
+		mmi.cast_shadow = shadow_setting
+		mmi.set_meta("authoritative_instance_ids", sub_ids)
+		var part_xf: Transform3D = part_xforms[pi] as Transform3D if pi < part_xforms.size() else Transform3D.IDENTITY
+		_write_multimesh_transforms_and_sidecar(mmi, sub_xforms, part_xf, use_colors, inst_color)
+
+	bucket["local_indices"] = local_indices.duplicate()
+	return mmis.size()
+
+
+func _sync_batch_bucket_transforms(batch: Dictionary) -> void:
+	if bool(batch.get("is_grass_card", false)):
+		var gmmi: MultiMeshInstance3D = batch.get("grass_mmi", null) as MultiMeshInstance3D
+		if gmmi != null and is_instance_valid(gmmi):
+			var tint: Color = _species_palette_color(str(batch["species_id"]), int(batch["layer"]))
+			_write_multimesh_transforms_and_sidecar(gmmi, batch["transforms"] as Array, Transform3D.IDENTITY, true, tint)
+		return
+	var buckets: Dictionary = batch.get("lod_buckets", {}) as Dictionary
+	for lod_v: Variant in buckets.keys():
+		var lod_idx: int = int(lod_v)
+		var bucket: Dictionary = buckets[lod_v] as Dictionary
+		var local_indices: PackedInt32Array = bucket.get("local_indices", PackedInt32Array()) as PackedInt32Array
+		if local_indices.is_empty():
+			continue
+		var mmis: Array = bucket.get("mmis", []) as Array
+		var shadow_s: GeometryInstance3D.ShadowCastingSetting = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var vis_end: float = 480.0
+		if not mmis.is_empty() and is_instance_valid(mmis[0]):
+			shadow_s = (mmis[0] as MultiMeshInstance3D).cast_shadow
+			vis_end = (mmis[0] as MultiMeshInstance3D).visibility_range_end
+		_apply_batch_lod_bucket(batch, lod_idx, local_indices, shadow_s, vis_end, true)
 
 
 func _create_multimesh_node(
@@ -879,6 +1171,7 @@ func _create_multimesh_node(
 	layer: int,
 	tile_key: String,
 	lod_tag: String,
+	lod_index: int,
 	use_colors: bool,
 	inst_color: Color
 ) -> MultiMeshInstance3D:
@@ -903,9 +1196,15 @@ func _create_multimesh_node(
 	mmi.set_meta("habitat_layer", layer)
 	mmi.set_meta("habitat_tile_key", tile_key)
 	mmi.set_meta("habitat_lod", lod_tag)
+	mmi.set_meta("habitat_lod_index", lod_index)
+	mmi.set_meta("lod_level", lod_index)
 	mmi.set_meta("authoritative_instance_ids", auth_ids)
 
-	_write_multimesh_transforms_and_sidecar(mmi, xforms, part_local_xf, use_colors, inst_color)
+	if count > 0:
+		_write_multimesh_transforms_and_sidecar(mmi, xforms, part_local_xf, use_colors, inst_color)
+	else:
+		mmi.set_meta("instance_transforms", [])
+		mmi.set_meta("instance_transforms_12", PackedFloat32Array())
 	return mmi
 
 
@@ -1015,37 +1314,424 @@ func _resolve_species_prototype(species_id: String, hydrator: Object) -> Diction
 
 			if root_node != null:
 				if hsrc != "fallback":
-					# Prefer real baked catalog LOD2 for dense multi-tree forest batching
-					# (~1.3k-3.2k tris per tree with full voxel atlas shading), falling back
-					# to LOD1 -> LOD0 -> all visible meshes.
-					var extracted: Array[Dictionary] = _extract_preferred_lod_parts(root_node, lod_nodes)
-					var total_tris: int = 0
-					for p: Dictionary in extracted:
-						total_tris += int(p.get("tris", 0))
-					proto["near_parts"] = extracted
-					proto["near_tris"] = total_tris
+					# Extract and cache real LOD0, LOD1, and LOD2 sub-meshes per species
+					# without duplicating textures or leaking RIDs, normalizing scale bounds
+					# to LOD0 so LOD transitions exhibit zero popping or scale jumps.
+					var lod_cache_entry: Dictionary = _extract_all_lod_parts(
+						root_node,
+						lod_nodes,
+						proto["bounds"] as AABB
+					)
+					_species_lod_mesh_cache[species_id] = lod_cache_entry
+					var l0_rec: Dictionary = lod_cache_entry.get(LOD_0, {}) as Dictionary
+					var l0_aabb: AABB = l0_rec.get("aabb", proto["bounds"]) as AABB
+					if l0_aabb.size.length_squared() > 1e-4:
+						proto["bounds"] = l0_aabb
+						proto["base_y_offset"] = -l0_aabb.position.y if l0_aabb.position.y > 0.02 else 0.0
+					proto["near_parts"] = l0_rec.get("parts", [])
+					proto["near_tris"] = int(l0_rec.get("tris", 0))
 				root_node.free()
 
 	_species_cache[species_id] = proto
 	return proto
 
 
-func _extract_preferred_lod_parts(root_node: Node3D, lod_nodes: Dictionary) -> Array[Dictionary]:
-	# Search order: LOD2 (batched forest budget friendly) -> LOD1 -> LOD0 -> full tree
-	for lod_idx: int in [2, 1, 0]:
+func _extract_all_lod_parts(
+	root_node: Node3D,
+	lod_nodes: Dictionary,
+	fallback_bounds: AABB
+) -> Dictionary:
+	var raw_by_lod: Dictionary = {}
+	for lod_idx: int in [LOD_0, LOD_1, LOD_2]:
+		var parts: Array[Dictionary] = []
 		var group_v: Variant = lod_nodes.get(lod_idx, [])
 		if group_v is Array and not (group_v as Array).is_empty():
-			var parts: Array[Dictionary] = []
 			for n_v: Variant in (group_v as Array):
 				if n_v is Node:
 					var rel_xf: Transform3D = _compute_relative_xform(root_node, n_v as Node)
 					_collect_meshes_ignoring_visibility(n_v as Node, rel_xf, parts)
-			if not parts.is_empty():
-				return parts
+		if not parts.is_empty():
+			raw_by_lod[lod_idx] = parts
 
-	var all_parts: Array[Dictionary] = []
-	_collect_meshes_ignoring_visibility(root_node, Transform3D.IDENTITY, all_parts)
-	return all_parts
+	# Single-mesh GLBs without explicit LOD0/1/2 groups: collect all meshes as LOD0
+	# and synthesize clean UV/material-preserving voxel-stepped LOD1 & LOD2 meshes
+	# once in the species cache so high-poly single-LOD assets (e.g. 60k-tri willow)
+	# participate in adaptive LOD switching without blowing the 250k budget.
+	if raw_by_lod.is_empty():
+		var all_parts: Array[Dictionary] = []
+		_collect_meshes_ignoring_visibility(root_node, Transform3D.IDENTITY, all_parts)
+		if not all_parts.is_empty():
+			raw_by_lod[LOD_0] = all_parts
+
+	if raw_by_lod.has(LOD_0):
+		var l0_raw: Array = raw_by_lod[LOD_0] as Array
+		var l0_tris: int = 0
+		for p_v: Variant in l0_raw:
+			l0_tris += int((p_v as Dictionary).get("tris", 0))
+		if not raw_by_lod.has(LOD_1) and l0_tris >= 8000:
+			var syn1: Array[Dictionary] = _synthesize_voxel_lod_parts(l0_raw, 2.2)
+			if not syn1.is_empty():
+				raw_by_lod[LOD_1] = syn1
+		if not raw_by_lod.has(LOD_2) and l0_tris >= 4000:
+			var syn2: Array[Dictionary] = _synthesize_voxel_lod_parts(l0_raw, 5.0)
+			if not syn2.is_empty():
+				raw_by_lod[LOD_2] = syn2
+
+	# Resolve fallback chain preferring higher detail (never silently demoting LOD0/1 to LOD2 when LOD0 exists).
+	var resolved_parts: Dictionary = {}
+	var resolved_src: Dictionary = {}
+	var fallback_orders: Dictionary = {
+		LOD_0: [LOD_0, LOD_1, LOD_2],
+		LOD_1: [LOD_1, LOD_0, LOD_2],
+		LOD_2: [LOD_2, LOD_1, LOD_0],
+	}
+	for target_lod: int in [LOD_0, LOD_1, LOD_2]:
+		var order: Array = fallback_orders[target_lod] as Array
+		var chosen_parts: Array[Dictionary] = []
+		var chosen_src: int = target_lod
+		for cand_v: Variant in order:
+			var cand: int = int(cand_v)
+			if raw_by_lod.has(cand):
+				var src_arr: Array = raw_by_lod[cand] as Array
+				chosen_parts = _clone_part_entries(src_arr)
+				chosen_src = cand
+				break
+		resolved_parts[target_lod] = chosen_parts
+		resolved_src[target_lod] = chosen_src
+
+	var l0_parts: Array[Dictionary] = resolved_parts[LOD_0] as Array[Dictionary]
+	var ref_aabb: AABB = _compute_parts_aabb(l0_parts, fallback_bounds)
+
+	var out: Dictionary = {}
+	for lod_idx: int in [LOD_0, LOD_1, LOD_2]:
+		var parts: Array[Dictionary] = resolved_parts[lod_idx] as Array[Dictionary]
+		var lod_aabb: AABB = _compute_parts_aabb(parts, ref_aabb)
+		if lod_idx != LOD_0 and not parts.is_empty():
+			lod_aabb = _align_parts_to_reference_aabb(parts, lod_aabb, ref_aabb)
+		var total_tris: int = 0
+		for p: Dictionary in parts:
+			total_tris += int(p.get("tris", 0))
+		out[lod_idx] = {
+			"parts": parts,
+			"tris": total_tris,
+			"aabb": lod_aabb,
+			"source_lod": int(resolved_src[lod_idx]),
+		}
+	return out
+
+
+func _clone_part_entries(src_parts: Array) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for p_v: Variant in src_parts:
+		var p: Dictionary = p_v as Dictionary
+		out.append({
+			"name": str(p.get("name", "")),
+			"mesh": p["mesh"],
+			"local_xform": p.get("local_xform", Transform3D.IDENTITY) as Transform3D,
+			"tris": int(p.get("tris", 0)),
+		})
+	return out
+
+
+func _synthesize_voxel_lod_parts(src_parts: Array, step_scale: float) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var src_total: int = 0
+	var dst_total: int = 0
+	for p_v: Variant in src_parts:
+		var p: Dictionary = p_v as Dictionary
+		var smesh: Mesh = p.get("mesh", null) as Mesh
+		var stris: int = int(p.get("tris", 0))
+		src_total += stris
+		if smesh == null or stris <= 0:
+			continue
+		var dmesh: Mesh = _synthesize_voxel_lod_mesh(smesh, step_scale)
+		var dtris: int = _count_mesh_triangles(dmesh)
+		if dtris <= 0:
+			continue
+		dst_total += dtris
+		out.append({
+			"name": "%s_SynLOD" % str(p.get("name", "part")),
+			"mesh": dmesh,
+			"local_xform": p.get("local_xform", Transform3D.IDENTITY) as Transform3D,
+			"tris": dtris,
+		})
+	if out.is_empty() or dst_total >= src_total:
+		return []
+	return out
+
+
+func _synthesize_voxel_lod_mesh(src_mesh: Mesh, step_scale: float) -> Mesh:
+	if src_mesh == null or src_mesh.get_surface_count() <= 0:
+		return src_mesh
+	var aabb: AABB = src_mesh.get_aabb()
+	if aabb.size.length_squared() <= 1e-6:
+		return src_mesh
+	var base_cell: float = clampf(aabb.size.length() / 72.0, 0.0625, 0.25)
+	var cell_m: float = maxf(base_cell * step_scale, 0.125)
+	var inv_cell: float = 1.0 / cell_m
+
+	var dst_mesh: ArrayMesh = ArrayMesh.new()
+	var built_any: bool = false
+
+	for s_idx: int in range(src_mesh.get_surface_count()):
+		if src_mesh.surface_get_primitive_type(s_idx) != Mesh.PRIMITIVE_TRIANGLES:
+			continue
+		var arrays: Array = src_mesh.surface_get_arrays(s_idx)
+		if not (arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array):
+			continue
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+		var has_nrm: bool = arrays[Mesh.ARRAY_NORMAL] is PackedVector3Array
+		var nrms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array if has_nrm else PackedVector3Array()
+		var has_uv: bool = arrays[Mesh.ARRAY_TEX_UV] is PackedVector2Array
+		var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array if has_uv else PackedVector2Array()
+		var has_col: bool = arrays[Mesh.ARRAY_COLOR] is PackedColorArray
+		var cols: PackedColorArray = arrays[Mesh.ARRAY_COLOR] as PackedColorArray if has_col else PackedColorArray()
+		var has_idx: bool = arrays[Mesh.ARRAY_INDEX] is PackedInt32Array
+		var idxs: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] as PackedInt32Array if has_idx else PackedInt32Array()
+
+		var index_count: int = idxs.size() if has_idx else verts.size()
+		if index_count < 6:
+			continue
+
+		# Group voxel faces into (cell_x, cell_y, cell_z, cardinal_normal) buckets using
+		# compact 64-bit integer keys; keep outermost face UV/color and merged cell span.
+		var stride: int = 6 if (index_count % 6 == 0) else 3
+		var buckets: Dictionary = {}  # int key -> Array[depth, min_x, min_y, min_z, max_x, max_y, max_z, uv_x, uv_y, col_r, col_g, col_b, col_a]
+		var i: int = 0
+		while i + stride <= index_count:
+			var i0: int = idxs[i] if has_idx else i
+			var i1: int = idxs[i + 1] if has_idx else (i + 1)
+			var i2: int = idxs[i + 2] if has_idx else (i + 2)
+			var p0: Vector3 = verts[i0]
+			var p1: Vector3 = verts[i1]
+			var p2: Vector3 = verts[i2]
+			var p3: Vector3 = p2
+			var i3: int = i2
+			if stride == 6:
+				var j0: int = idxs[i + 3] if has_idx else (i + 3)
+				var j1: int = idxs[i + 4] if has_idx else (i + 4)
+				var j2: int = idxs[i + 5] if has_idx else (i + 5)
+				if j0 != i0 and j0 != i1 and j0 != i2:
+					i3 = j0
+				elif j1 != i0 and j1 != i1 and j1 != i2:
+					i3 = j1
+				else:
+					i3 = j2
+				p3 = verts[i3]
+			i += stride
+
+			var n: Vector3 = nrms[i0] if has_nrm else (p2 - p0).cross(p1 - p0).normalized()
+			var ax: float = absf(n.x)
+			var ay: float = absf(n.y)
+			var az: float = absf(n.z)
+			var dir_id: int = 0
+			var depth: float = 0.0
+			var c: Vector3 = (p0 + p1 + p2 + p3) * 0.25 if stride == 6 else (p0 + p1 + p2) / 3.0
+			if ax >= ay and ax >= az:
+				dir_id = 0 if n.x >= 0.0 else 1
+				depth = c.x if dir_id == 0 else -c.x
+			elif ay >= ax and ay >= az:
+				dir_id = 2 if n.y >= 0.0 else 3
+				depth = c.y if dir_id == 2 else -c.y
+			else:
+				dir_id = 4 if n.z >= 0.0 else 5
+				depth = c.z if dir_id == 4 else -c.z
+
+			var gx: int = clampi(int(floor(c.x * inv_cell)) + 2048, 0, 4095)
+			var gy: int = clampi(int(floor(c.y * inv_cell)) + 2048, 0, 4095)
+			var gz: int = clampi(int(floor(c.z * inv_cell)) + 2048, 0, 4095)
+			var key: int = (gx << 27) | (gy << 15) | (gz << 3) | dir_id
+
+			var mnx: float = minf(minf(p0.x, p1.x), minf(p2.x, p3.x))
+			var mny: float = minf(minf(p0.y, p1.y), minf(p2.y, p3.y))
+			var mnz: float = minf(minf(p0.z, p1.z), minf(p2.z, p3.z))
+			var mxx: float = maxf(maxf(p0.x, p1.x), maxf(p2.x, p3.x))
+			var mxy: float = maxf(maxf(p0.y, p1.y), maxf(p2.y, p3.y))
+			var mxz: float = maxf(maxf(p0.z, p1.z), maxf(p2.z, p3.z))
+
+			var uvc: Vector2 = ((uvs[i0] + uvs[i1] + uvs[i2] + uvs[i3]) * 0.25) if has_uv else Vector2.ZERO
+			var colc: Color = cols[i0] if has_col else Color.WHITE
+
+			if not buckets.has(key):
+				buckets[key] = [depth, mnx, mny, mnz, mxx, mxy, mxz, uvc.x, uvc.y, colc.r, colc.g, colc.b, colc.a]
+			else:
+				var b: Array = buckets[key] as Array
+				b[1] = minf(float(b[1]), mnx)
+				b[2] = minf(float(b[2]), mny)
+				b[3] = minf(float(b[3]), mnz)
+				b[4] = maxf(float(b[4]), mxx)
+				b[5] = maxf(float(b[5]), mxy)
+				b[6] = maxf(float(b[6]), mxz)
+				if depth > float(b[0]):
+					b[0] = depth
+					b[7] = uvc.x
+					b[8] = uvc.y
+					b[9] = colc.r
+					b[10] = colc.g
+					b[11] = colc.b
+					b[12] = colc.a
+
+		var bcount: int = buckets.size()
+		if bcount <= 0:
+			continue
+
+		var out_v: PackedVector3Array = PackedVector3Array()
+		var out_n: PackedVector3Array = PackedVector3Array()
+		var out_uv: PackedVector2Array = PackedVector2Array()
+		var out_c: PackedColorArray = PackedColorArray()
+		var out_i: PackedInt32Array = PackedInt32Array()
+		out_v.resize(bcount * 4)
+		out_n.resize(bcount * 4)
+		if has_uv:
+			out_uv.resize(bcount * 4)
+		if has_col:
+			out_c.resize(bcount * 4)
+		out_i.resize(bcount * 6)
+
+		var q_idx: int = 0
+		for k_v: Variant in buckets.keys():
+			var key: int = int(k_v)
+			var dir_id: int = key & 7
+			var b: Array = buckets[k_v] as Array
+			var mnx: float = float(b[1])
+			var mny: float = float(b[2])
+			var mnz: float = float(b[3])
+			var mxx: float = float(b[4])
+			var mxy: float = float(b[5])
+			var mxz: float = float(b[6])
+
+			var cn: Vector3 = Vector3.RIGHT
+			var q0: Vector3
+			var q1: Vector3
+			var q2: Vector3
+			var q3: Vector3
+			match dir_id:
+				0:
+					cn = Vector3.RIGHT
+					q0 = Vector3(mxx, mny, mnz)
+					q1 = Vector3(mxx, mny, mxz)
+					q2 = Vector3(mxx, mxy, mxz)
+					q3 = Vector3(mxx, mxy, mnz)
+				1:
+					cn = Vector3.LEFT
+					q0 = Vector3(mnx, mny, mxz)
+					q1 = Vector3(mnx, mny, mnz)
+					q2 = Vector3(mnx, mxy, mnz)
+					q3 = Vector3(mnx, mxy, mxz)
+				2:
+					cn = Vector3.UP
+					q0 = Vector3(mnx, mxy, mnz)
+					q1 = Vector3(mxx, mxy, mnz)
+					q2 = Vector3(mxx, mxy, mxz)
+					q3 = Vector3(mnx, mxy, mxz)
+				3:
+					cn = Vector3.DOWN
+					q0 = Vector3(mnx, mny, mxz)
+					q1 = Vector3(mxx, mny, mxz)
+					q2 = Vector3(mxx, mny, mnz)
+					q3 = Vector3(mnx, mny, mnz)
+				4:
+					cn = Vector3.BACK
+					q0 = Vector3(mnx, mny, mxz)
+					q1 = Vector3(mnx, mxy, mxz)
+					q2 = Vector3(mxx, mxy, mxz)
+					q3 = Vector3(mxx, mny, mxz)
+				_:
+					cn = Vector3.FORWARD
+					q0 = Vector3(mxx, mny, mnz)
+					q1 = Vector3(mxx, mxy, mnz)
+					q2 = Vector3(mnx, mxy, mnz)
+					q3 = Vector3(mnx, mny, mnz)
+
+			if (q2 - q0).cross(q1 - q0).dot(cn) < 0.0:
+				var tmp: Vector3 = q1
+				q1 = q3
+				q3 = tmp
+
+			var vb: int = q_idx * 4
+			out_v[vb + 0] = q0
+			out_v[vb + 1] = q1
+			out_v[vb + 2] = q2
+			out_v[vb + 3] = q3
+			out_n[vb + 0] = cn
+			out_n[vb + 1] = cn
+			out_n[vb + 2] = cn
+			out_n[vb + 3] = cn
+			if has_uv:
+				var uv_pt := Vector2(float(b[7]), float(b[8]))
+				out_uv[vb + 0] = uv_pt
+				out_uv[vb + 1] = uv_pt
+				out_uv[vb + 2] = uv_pt
+				out_uv[vb + 3] = uv_pt
+			if has_col:
+				var cc := Color(float(b[9]), float(b[10]), float(b[11]), float(b[12]))
+				out_c[vb + 0] = cc
+				out_c[vb + 1] = cc
+				out_c[vb + 2] = cc
+				out_c[vb + 3] = cc
+			var ib: int = q_idx * 6
+			out_i[ib + 0] = vb + 0
+			out_i[ib + 1] = vb + 1
+			out_i[ib + 2] = vb + 2
+			out_i[ib + 3] = vb + 0
+			out_i[ib + 4] = vb + 2
+			out_i[ib + 5] = vb + 3
+			q_idx += 1
+
+		var dst_arr: Array = []
+		dst_arr.resize(Mesh.ARRAY_MAX)
+		dst_arr[Mesh.ARRAY_VERTEX] = out_v
+		dst_arr[Mesh.ARRAY_NORMAL] = out_n
+		if has_uv:
+			dst_arr[Mesh.ARRAY_TEX_UV] = out_uv
+		if has_col:
+			dst_arr[Mesh.ARRAY_COLOR] = out_c
+		dst_arr[Mesh.ARRAY_INDEX] = out_i
+		dst_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dst_arr)
+		# Share exact Material & Texture2D references with LOD0 (0 texture duplication!).
+		var smat: Material = src_mesh.surface_get_material(s_idx)
+		if smat != null:
+			dst_mesh.surface_set_material(dst_mesh.get_surface_count() - 1, smat)
+		built_any = true
+
+	return dst_mesh if built_any else src_mesh
+
+
+func _compute_parts_aabb(parts: Array[Dictionary], fallback_aabb: AABB) -> AABB:
+	var combined: AABB = AABB()
+	var has_any: bool = false
+	for p: Dictionary in parts:
+		var mesh: Mesh = p.get("mesh", null) as Mesh
+		if mesh == null:
+			continue
+		var xf: Transform3D = p.get("local_xform", Transform3D.IDENTITY) as Transform3D
+		var pa: AABB = _transform_aabb(mesh.get_aabb(), xf)
+		if not has_any:
+			combined = pa
+			has_any = true
+		else:
+			combined = combined.merge(pa)
+	if has_any and combined.size.length_squared() > 1e-6:
+		return combined
+	return fallback_aabb
+
+
+func _align_parts_to_reference_aabb(
+	parts: Array[Dictionary],
+	lod_aabb: AABB,
+	ref_aabb: AABB
+) -> AABB:
+	if ref_aabb.size.length_squared() <= 1e-6 or lod_aabb.size.length_squared() <= 1e-6:
+		return lod_aabb
+	var ratio_delta: float = _compute_aabb_ratio_delta(ref_aabb, lod_aabb)
+	var base_y_delta: float = absf(lod_aabb.position.y - ref_aabb.position.y)
+	if ratio_delta <= 0.025 and base_y_delta <= maxf(0.03 * ref_aabb.size.y, 0.02):
+		return lod_aabb
+	var align_xf: Transform3D = _compute_aabb_fit_xform(lod_aabb, ref_aabb, 0.80, 1.25)
+	for p: Dictionary in parts:
+		var prev_xf: Transform3D = p.get("local_xform", Transform3D.IDENTITY) as Transform3D
+		p["local_xform"] = align_xf * prev_xf
+	return _compute_parts_aabb(parts, ref_aabb)
 
 
 func _compute_relative_xform(ancestor: Node, target: Node) -> Transform3D:
@@ -1072,18 +1758,31 @@ func _collect_meshes_ignoring_visibility(
 	if node is MeshInstance3D:
 		var mi: MeshInstance3D = node as MeshInstance3D
 		if mi.mesh != null and mi.mesh.get_surface_count() > 0:
-			var dup_mesh: Mesh = mi.mesh.duplicate(false) as Mesh
-			if dup_mesh != null:
-				var sc: int = dup_mesh.get_surface_count()
-				for s_idx: int in range(sc):
-					var active_mat: Material = mi.material_override if mi.material_override != null else mi.get_active_material(s_idx)
-					if active_mat != null:
-						dup_mesh.surface_set_material(s_idx, active_mat)
-				var tris: int = _count_mesh_triangles(dup_mesh)
+			var sc: int = mi.mesh.get_surface_count()
+			var needs_mat_bind: bool = false
+			for s_idx: int in range(sc):
+				var active_mat: Material = mi.material_override if mi.material_override != null else mi.get_active_material(s_idx)
+				if active_mat != null and mi.mesh.surface_get_material(s_idx) != active_mat:
+					needs_mat_bind = true
+					break
+			# Share the existing Mesh + Material + Texture2D references whenever materials are
+			# already bound on the mesh; only shallow-duplicate the Mesh shell (subresources=false)
+			# if MeshInstance3D carries a surface/material override (0 texture duplication).
+			var cached_mesh: Mesh = mi.mesh
+			if needs_mat_bind:
+				var dup_mesh: Mesh = mi.mesh.duplicate(false) as Mesh
+				if dup_mesh != null:
+					for s_idx: int in range(sc):
+						var active_mat: Material = mi.material_override if mi.material_override != null else mi.get_active_material(s_idx)
+						if active_mat != null:
+							dup_mesh.surface_set_material(s_idx, active_mat)
+					cached_mesh = dup_mesh
+			if cached_mesh != null:
+				var tris: int = _count_mesh_triangles(cached_mesh)
 				if tris > 0:
 					out_parts.append({
 						"name": str(mi.name),
-						"mesh": dup_mesh,
+						"mesh": cached_mesh,
 						"local_xform": cur_xf,
 						"tris": tris,
 					})
@@ -1091,24 +1790,93 @@ func _collect_meshes_ignoring_visibility(
 		_collect_meshes_ignoring_visibility(ch, cur_xf, out_parts)
 
 
+func _reset_lod_hysteresis_state() -> void:
+	for rec_v: Variant in _tiles.values():
+		var rec: Dictionary = rec_v as Dictionary
+		var dlods: PackedInt32Array = rec.get("desired_lods", PackedInt32Array()) as PackedInt32Array
+		for i: int in range(dlods.size()):
+			dlods[i] = -1
+		rec["desired_lods"] = dlods
+
+
+func _compute_focal_length_px(fov_deg: float, viewport_h: float) -> float:
+	var half_rad: float = deg_to_rad(clampf(fov_deg, 20.0, 140.0) * 0.5)
+	return clampf(viewport_h, 240.0, 4320.0) / maxf(2.0 * tan(half_rad), 0.1)
+
+
+func _get_lod_thresholds(canonical_tier: String, layer: int) -> Dictionary:
+	# Calibrated so distance thresholds and screen-projected pixel thresholds agree at
+	# 72 deg vertical FOV / 1080p, while +/-3 m hysteresis bands keep <= 12 m guaranteed
+	# LOD0 on High/Ultra and <= 18 m strictly LOD0/LOD1 across all tiers.
+	match layer:
+		LAYER_SAPLING:
+			match canonical_tier:
+				"Ultra":
+					return {"d01": 16.0, "d12": 40.0, "d23": 106.0, "px01": 205.0, "px12": 82.0, "px23": 31.0}
+				"High":
+					return {"d01": 15.0, "d12": 32.0, "d23": 86.0, "px01": 225.0, "px12": 104.0, "px23": 38.0}
+				"Medium":
+					return {"d01": 9.5, "d12": 24.0, "d23": 62.0, "px01": 340.0, "px12": 136.0, "px23": 52.0}
+				_:
+					return {"d01": 5.5, "d12": 21.0, "d23": 42.0, "px01": 540.0, "px12": 175.0, "px23": 78.0}
+		LAYER_SHRUB:
+			match canonical_tier:
+				"Ultra":
+					return {"d01": 15.0, "d12": 30.0, "d23": 72.0, "px01": 96.0, "px12": 48.0, "px23": 20.0}
+				"High":
+					return {"d01": 15.0, "d12": 24.0, "d23": 56.0, "px01": 110.0, "px12": 60.0, "px23": 26.0}
+				"Medium":
+					return {"d01": 9.0, "d12": 21.0, "d23": 44.0, "px01": 165.0, "px12": 78.0, "px23": 34.0}
+				_:
+					return {"d01": 5.0, "d12": 21.0, "d23": 34.0, "px01": 260.0, "px12": 104.0, "px23": 48.0}
+		LAYER_WILDFLOWER:
+			match canonical_tier:
+				"Ultra":
+					return {"d01": 10.0, "d12": 20.0, "d23": 38.0, "px01": 85.0, "px12": 44.0, "px23": 22.0}
+				"High":
+					return {"d01": 9.0, "d12": 18.0, "d23": 32.0, "px01": 96.0, "px12": 50.0, "px23": 26.0}
+				"Medium":
+					return {"d01": 6.0, "d12": 13.0, "d23": 24.0, "px01": 140.0, "px12": 68.0, "px23": 36.0}
+				_:
+					return {"d01": 4.0, "d12": 10.0, "d23": 18.0, "px01": 200.0, "px12": 92.0, "px23": 48.0}
+		_:
+			# Hero CanopyTree (0) & Boulder (4)
+			match canonical_tier:
+				"Ultra":
+					return {"d01": 18.0, "d12": 48.0, "d23": 138.0, "px01": 240.0, "px12": 92.0, "px23": 32.0}
+				"High":
+					return {"d01": 15.0, "d12": 38.0, "d23": 104.0, "px01": 285.0, "px12": 114.0, "px23": 42.0}
+				"Medium":
+					return {"d01": 10.0, "d12": 28.0, "d23": 78.0, "px01": 420.0, "px12": 154.0, "px23": 56.0}
+				_:
+					return {"d01": 6.0, "d12": 21.0, "d23": 52.0, "px01": 650.0, "px12": 205.0, "px23": 82.0}
+
+
+func _layer_draw_distance_m(cfg: Dictionary, layer: int) -> float:
+	match layer:
+		LAYER_SAPLING:
+			return float(cfg.get("sapling_draw_dist_m", 260.0))
+		LAYER_SHRUB:
+			return float(cfg.get("shrub_draw_dist_m", 100.0))
+		LAYER_BOULDER:
+			return float(cfg.get("boulder_draw_dist_m", 220.0))
+		LAYER_GRASS_CLUMP:
+			return float(cfg.get("grass_draw_dist_m", 46.0))
+		LAYER_WILDFLOWER:
+			return float(cfg.get("wildflower_draw_dist_m", 54.0))
+		_:
+			return float(cfg.get("tree_draw_dist_m", 460.0))
+
+
 func _refresh_quality_and_budget() -> void:
 	var cfg: Dictionary = QUALITY_TIERS.get(_quality_tier, QUALITY_TIERS["High"]) as Dictionary
-	var tier_budget: int = mini(int(cfg.get("tri_budget", 215000)), MAX_VISIBLE_FOLIAGE_TRIANGLES)
-	var tree_near_m: float = float(cfg.get("tree_near_dist_m", 64.0))
-	var tree_draw_m: float = float(cfg.get("tree_draw_dist_m", 460.0))
-	var sap_near_m: float = float(cfg.get("sapling_near_dist_m", 42.0))
-	var sap_draw_m: float = float(cfg.get("sapling_draw_dist_m", 260.0))
-	var shrub_near_m: float = float(cfg.get("shrub_near_dist_m", 32.0))
-	var shrub_draw_m: float = float(cfg.get("shrub_draw_dist_m", 135.0))
-	var bld_near_m: float = float(cfg.get("boulder_near_dist_m", 64.0))
-	var bld_draw_m: float = float(cfg.get("boulder_draw_dist_m", 300.0))
-	var grass_draw_m: float = float(cfg.get("grass_draw_dist_m", 46.0))
-	var wf_near_m: float = float(cfg.get("wildflower_near_dist_m", 24.0))
-	var wf_draw_m: float = float(cfg.get("wildflower_draw_dist_m", 58.0))
+	var tier_budget: int = mini(int(cfg.get("tri_budget", 244000)), MAX_VISIBLE_FOLIAGE_TRIANGLES)
+	var grass_reserve_cfg: int = int(cfg.get("grass_tri_reserve", 20000))
 	var grass_ratio: float = clampf(float(cfg.get("grass_density_ratio", 0.85)), 0.0, 1.0)
 	var wf_ratio: float = clampf(float(cfg.get("wildflower_density_ratio", 0.90)), 0.0, 1.0)
 	var near_shadows: bool = bool(cfg.get("near_tree_shadows", true))
 	var proxy_shadows: bool = bool(cfg.get("proxy_shadows", false))
+	var fy: float = _compute_focal_length_px(_camera_fov_deg, _viewport_height_px)
 
 	# Sort active tiles deterministically nearest-first from `_focus_position`.
 	var ordered: Array[Dictionary] = []
@@ -1125,144 +1893,388 @@ func _refresh_quality_and_budget() -> void:
 		return str(a["key"]) < str(b["key"])
 	)
 
-	# Pass 1: Reserve lightweight proxy triangle budget for all non-grass batches within draw distance.
-	var proxy_reserved_tris: int = 0
-	var batch_plans: Array[Dictionary] = []
+	var grass_reserve_tris: int = mini(grass_reserve_cfg, tier_budget / 2)
+	var non_grass_ceiling: int = maxi(0, tier_budget - grass_reserve_tris)
+
+	# Gather per-instance adaptive LOD plans for non-grass batches + batch-level grass plans.
+	var grass_plans: Array[Dictionary] = []
+	var batch_states: Array[Dictionary] = []
+	var primary_items: Array[Dictionary] = []  # CanopyTree, Sapling, Boulder
+	var shrub_items: Array[Dictionary] = []    # Shrub
+	var wildflower_items: Array[Dictionary] = []  # Wildflower
+
 	for entry: Dictionary in ordered:
 		var rec: Dictionary = entry["rec"] as Dictionary
-		var dist_m: float = float(entry["dist"])
+		var tile_dist_m: float = float(entry["dist"])
 		var half_diag: float = float(rec.get("tile_size_m", 32.0)) * 0.72
-		var eff_dist: float = maxf(0.0, dist_m - half_diag)
+		var eff_dist: float = maxf(0.0, tile_dist_m - half_diag)
+		var positions: PackedVector3Array = rec["positions"] as PackedVector3Array
+		var scales: PackedFloat32Array = rec["scales"] as PackedFloat32Array
+		var ids: PackedInt64Array = rec["authoritative_instance_ids"] as PackedInt64Array
+		var desired_lods: PackedInt32Array = rec["desired_lods"] as PackedInt32Array
+		var assigned_lods: PackedInt32Array = rec["assigned_lods"] as PackedInt32Array
 		var batches: Array = rec["batches"] as Array
+
 		for b_v: Variant in batches:
 			var batch: Dictionary = b_v as Dictionary
 			var lyr: int = int(batch["layer"])
 			var cnt: int = int(batch["authoritative_count"])
-			var near_d: float = tree_near_m
-			var draw_d: float = tree_draw_m
-			match lyr:
-				LAYER_SAPLING:
-					near_d = sap_near_m
-					draw_d = sap_draw_m
-				LAYER_SHRUB:
-					near_d = shrub_near_m
-					draw_d = shrub_draw_m
-				LAYER_BOULDER:
-					near_d = bld_near_m
-					draw_d = bld_draw_m
-				LAYER_GRASS_CLUMP:
-					near_d = grass_draw_m
-					draw_d = grass_draw_m
-				LAYER_WILDFLOWER:
-					near_d = wf_near_m
-					draw_d = wf_draw_m
+			var draw_d: float = _layer_draw_distance_m(cfg, lyr)
+			var inst_indices: PackedInt32Array = batch["instance_indices"] as PackedInt32Array
 
-			var in_draw: bool = (eff_dist <= draw_d)
-			var mode: String = "culled"
-			var p_tris: int = int(batch["proxy_tris_per_inst"]) * cnt
-			if in_draw and lyr != LAYER_GRASS_CLUMP and lyr != LAYER_WILDFLOWER:
-				if proxy_reserved_tris + p_tris <= tier_budget:
-					mode = "proxy"
-					proxy_reserved_tris += p_tris
-			batch_plans.append({
+			if bool(batch.get("is_grass_card", false)):
+				grass_plans.append({
+					"batch": batch,
+					"rec": rec,
+					"count": cnt,
+					"in_draw": eff_dist <= draw_d,
+					"draw_d": draw_d,
+					"visible_count": 0,
+				})
+				continue
+
+			var b_lod_tris: Array = batch["lod_tris"] as Array
+			var t0: int = int(b_lod_tris[LOD_0])
+			var t1: int = int(b_lod_tris[LOD_1])
+			var t2: int = int(b_lod_tris[LOD_2])
+			var tp: int = int(b_lod_tris[LOD_CROWN_PROXY])
+			var base_ext: float = float(batch.get("base_extent_m", 2.0))
+
+			var b_assigned: PackedInt32Array = PackedInt32Array()
+			b_assigned.resize(cnt)
+			for li: int in range(cnt):
+				b_assigned[li] = -1
+
+			var b_state_idx: int = batch_states.size()
+			batch_states.append({
 				"batch": batch,
+				"rec": rec,
 				"layer": lyr,
-				"count": cnt,
-				"eff_dist": eff_dist,
-				"near_d": near_d,
 				"draw_d": draw_d,
-				"in_draw": in_draw,
-				"mode": mode,
-				"visible_count": cnt,
+				"assigned": b_assigned,
+				"lod_tris": [t0, t1, t2, tp],
 			})
 
-	var used_tris: int = proxy_reserved_tris
-	# Reserve a tier-monotonic near-grass slice so groundcover scales cleanly across
-	# Low -> Medium -> High -> Ultra while staying strictly within tier_budget <= 250k.
-	var grass_reserve_tris: int = mini(
-		int(cfg.get("grass_tri_reserve", 24000)),
-		maxi(0, tier_budget - used_tris)
-	)
-	var non_grass_ceiling: int = maxi(used_tris, tier_budget - grass_reserve_tris)
+			if eff_dist > draw_d:
+				for li: int in range(cnt):
+					var ti: int = inst_indices[li]
+					desired_lods[ti] = -1
+					assigned_lods[ti] = -1
+				continue
 
-	# Pass 2: Nearest-first upgrade eligible batches from proxy to full real catalog `.glb`.
-	for plan: Dictionary in batch_plans:
-		var lyr: int = int(plan["layer"])
-		if lyr == LAYER_GRASS_CLUMP or lyr == LAYER_WILDFLOWER:
+			var th: Dictionary = _get_lod_thresholds(_quality_tier, lyr)
+			var d23: float = float(th["d23"])
+			var px23: float = float(th["px23"])
+			var max_far_px: float = (base_ext * 1.6 * fy) / maxf(eff_dist, 0.25)
+			var far_proxy_fast: bool = (
+				eff_dist > d23 + LOD_HYSTERESIS_M
+				and eff_dist > LOD_NEAR_DETAIL_DIST_M + LOD_HYSTERESIS_M
+				and max_far_px < px23 * 0.80
+			)
+
+			var wf_limit: int = cnt
+			if lyr == LAYER_WILDFLOWER:
+				wf_limit = clampi(int(round(float(cnt) * wf_ratio)), 0, cnt)
+
+			var b_xforms: Array = batch["transforms"] as Array
+
+			for li: int in range(cnt):
+				var ti: int = inst_indices[li]
+				if lyr == LAYER_WILDFLOWER and li >= wf_limit:
+					desired_lods[ti] = -1
+					assigned_lods[ti] = -1
+					continue
+
+				var p: Vector3 = (b_xforms[li] as Transform3D).origin
+				var dist_m: float = p.distance_to(_focus_position)
+				if dist_m > draw_d:
+					desired_lods[ti] = -1
+					assigned_lods[ti] = -1
+					continue
+
+				var des_lod: int = LOD_CROWN_PROXY
+				if not far_proxy_fast:
+					var world_ext: float = base_ext * scales[ti]
+					var proj_px: float = (world_ext * fy) / maxf(dist_m, 0.25)
+					des_lod = select_species_lod(proj_px, dist_m, _quality_tier, lyr, desired_lods[ti])
+				desired_lods[ti] = des_lod
+
+				var item: Dictionary = {
+					"bs_idx": b_state_idx,
+					"li": li,
+					"ti": ti,
+					"id": ids[ti],
+					"layer": lyr,
+					"dist": dist_m,
+					"desired": des_lod,
+					"assigned": -1,
+					"t0": t0,
+					"t1": t1,
+					"t2": t2,
+					"tp": tp,
+				}
+				if lyr == LAYER_SHRUB:
+					shrub_items.append(item)
+				elif lyr == LAYER_WILDFLOWER:
+					wildflower_items.append(item)
+				else:
+					primary_items.append(item)
+
+		rec["desired_lods"] = desired_lods
+		rec["assigned_lods"] = assigned_lods
+
+	# Sort instance candidate pools deterministically nearest-first.
+	var sort_nearest := func(a: Dictionary, b: Dictionary) -> bool:
+		var da: float = float(a["dist"])
+		var db: float = float(b["dist"])
+		if absf(da - db) > 1e-4:
+			return da < db
+		return int(a["id"]) < int(b["id"])
+	primary_items.sort_custom(sort_nearest)
+	shrub_items.sort_custom(sort_nearest)
+	wildflower_items.sort_custom(sort_nearest)
+
+	var used_tris: int = 0
+
+	# Pass 1a: Reserve lightweight CrownProxy floor for all in-draw CanopyTrees first (~12k tris).
+	for item: Dictionary in primary_items:
+		if int(item["layer"]) != LAYER_CANOPY_TREE:
 			continue
-		if not bool(plan["in_draw"]):
+		var tp: int = int(item["tp"])
+		if used_tris + tp <= non_grass_ceiling:
+			item["assigned"] = LOD_CROWN_PROXY
+			used_tris += tp
+
+	# Pass 1b: Guarantee near-field hero trees & boulders (<= 12 m) start at >= LOD1 so
+	# even the densest forest groves NEVER force LOD2 or CrownProxy inside 12 m!
+	for item: Dictionary in primary_items:
+		var lyr: int = int(item["layer"])
+		if lyr != LAYER_CANOPY_TREE and lyr != LAYER_BOULDER:
 			continue
-		if float(plan["eff_dist"]) > float(plan["near_d"]):
+		if float(item["dist"]) > LOD_NEAR_HERO_DIST_M or int(item["desired"]) > LOD_1:
 			continue
-		var batch: Dictionary = plan["batch"] as Dictionary
-		var cnt: int = int(plan["count"])
-		var near_total: int = int(batch["near_tris_per_inst"]) * cnt
-		var proxy_total: int = int(batch["proxy_tris_per_inst"]) * cnt if str(plan["mode"]) == "proxy" else 0
-		var delta: int = near_total - proxy_total
+		var cur_l: int = int(item["assigned"])
+		var delta: int = int(item["t1"]) - _item_lod_tris(item, cur_l)
 		if used_tris + delta <= non_grass_ceiling:
-			plan["mode"] = "near"
+			item["assigned"] = LOD_1
 			used_tris += delta
 
-	# Pass 3a: Allocate GrassClump visual groundcover first using its dedicated monotonic slice.
-	for plan: Dictionary in batch_plans:
-		if int(plan["layer"]) != LAYER_GRASS_CLUMP or not bool(plan["in_draw"]):
+	# Pass 1c: Reserve lightweight CrownProxy floor for remaining in-draw Saplings & Boulders.
+	for item: Dictionary in primary_items:
+		if int(item["assigned"]) >= 0:
 			continue
-		var batch: Dictionary = plan["batch"] as Dictionary
-		var cnt: int = int(plan["count"])
+		var tp: int = int(item["tp"])
+		if used_tris + tp <= non_grass_ceiling:
+			item["assigned"] = LOD_CROWN_PROXY
+			used_tris += tp
+
+	# Pass 2a: Upgrade <= 12 m Hero Trees & Boulders (desired == LOD0) from LOD1 -> LOD0 first.
+	for item: Dictionary in primary_items:
+		var lyr: int = int(item["layer"])
+		if lyr != LAYER_CANOPY_TREE and lyr != LAYER_BOULDER:
+			continue
+		if float(item["dist"]) > LOD_NEAR_HERO_DIST_M or int(item["desired"]) != LOD_0:
+			continue
+		var cur_l: int = int(item["assigned"])
+		if cur_l == LOD_0:
+			continue
+		var delta: int = int(item["t0"]) - _item_lod_tris(item, cur_l)
+		if used_tris + delta <= non_grass_ceiling:
+			item["assigned"] = LOD_0
+			used_tris += delta
+
+	# Pass 2b: Upgrade <= 18 m Hero Trees, Boulders, and Saplings (desired <= LOD1) -> LOD1.
+	for phase_b: int in range(2):
+		for item: Dictionary in primary_items:
+			if float(item["dist"]) > LOD_NEAR_DETAIL_DIST_M or int(item["desired"]) > LOD_1:
+				continue
+			var lyr: int = int(item["layer"])
+			var is_hero: bool = (lyr == LAYER_CANOPY_TREE or lyr == LAYER_BOULDER)
+			if phase_b == 0 and not is_hero:
+				continue
+			if phase_b == 1 and is_hero:
+				continue
+			var cur_l: int = int(item["assigned"])
+			if cur_l >= 0 and cur_l <= LOD_1:
+				continue
+			var delta: int = int(item["t1"]) - _item_lod_tris(item, cur_l)
+			if used_tris + delta <= non_grass_ceiling:
+				item["assigned"] = LOD_1
+				used_tris += delta
+
+	# Pass 2c: Upgrade mid-field CanopyTrees, Boulders, and Saplings (desired <= LOD2) -> LOD2
+	# before spending heavy LOD0 budgets on foreground shrubs so midground hillside trees stay real GLB.
+	for item: Dictionary in primary_items:
+		if int(item["desired"]) > LOD_2:
+			continue
+		var cur_l: int = int(item["assigned"])
+		if cur_l >= 0 and cur_l <= LOD_2:
+			continue
+		var delta: int = int(item["t2"]) - _item_lod_tris(item, cur_l)
+		if used_tris + delta <= non_grass_ceiling:
+			item["assigned"] = LOD_2
+			used_tris += delta
+
+	# Pass 2d: Upgrade <= 18 m foreground Shrubs (desired <= LOD1) -> LOD1 (crisp detail without blowing budget).
+	for item: Dictionary in shrub_items:
+		if float(item["dist"]) > LOD_NEAR_DETAIL_DIST_M or int(item["desired"]) > LOD_1:
+			continue
+		var cur_l: int = int(item["assigned"])
+		if cur_l >= 0 and cur_l <= LOD_1:
+			continue
+		var delta: int = int(item["t1"]) - _item_lod_tris(item, cur_l)
+		if used_tris + delta <= non_grass_ceiling:
+			item["assigned"] = LOD_1
+			used_tris += delta
+
+	# Pass 2e: Upgrade mid-near CanopyTrees, Boulders, and Saplings (> 18 m, desired <= LOD1) from LOD2 -> LOD1.
+	for item: Dictionary in primary_items:
+		if float(item["dist"]) <= LOD_NEAR_DETAIL_DIST_M or int(item["desired"]) > LOD_1:
+			continue
+		var cur_l: int = int(item["assigned"])
+		if cur_l >= 0 and cur_l <= LOD_1:
+			continue
+		var delta: int = int(item["t1"]) - _item_lod_tris(item, cur_l)
+		if used_tris + delta <= non_grass_ceiling:
+			item["assigned"] = LOD_1
+			used_tris += delta
+
+	# Pass 2f: Upgrade remaining desired == LOD0 (near saplings, > 12 m hero trees/boulders, near shrubs) -> LOD0.
+	for phase_f: int in range(4):
+		var src_list: Array[Dictionary] = shrub_items if (phase_f == 2 or phase_f == 3) else primary_items
+		for item: Dictionary in src_list:
+			if int(item["desired"]) != LOD_0:
+				continue
+			var cur_l: int = int(item["assigned"])
+			if cur_l == LOD_0:
+				continue
+			var lyr: int = int(item["layer"])
+			var d_m: float = float(item["dist"])
+			var match_f: bool = false
+			match phase_f:
+				0:
+					match_f = (lyr == LAYER_SAPLING) and d_m <= LOD_NEAR_HERO_DIST_M
+				1:
+					match_f = d_m > LOD_NEAR_HERO_DIST_M
+				2:
+					match_f = d_m <= LOD_NEAR_HERO_DIST_M
+				3:
+					match_f = d_m > LOD_NEAR_HERO_DIST_M
+			if not match_f:
+				continue
+			var delta: int = int(item["t0"]) - _item_lod_tris(item, cur_l)
+			if used_tris + delta <= non_grass_ceiling:
+				item["assigned"] = LOD_0
+				used_tris += delta
+
+	# Pass 2g: Remaining in-draw Shrubs -> LOD2 (within desired <= LOD2) then CrownProxy.
+	for item: Dictionary in shrub_items:
+		if int(item["desired"]) > LOD_2:
+			continue
+		var cur_l: int = int(item["assigned"])
+		if cur_l >= 0 and cur_l <= LOD_2:
+			continue
+		var delta: int = int(item["t2"]) - _item_lod_tris(item, cur_l)
+		if used_tris + delta <= non_grass_ceiling:
+			item["assigned"] = LOD_2
+			used_tris += delta
+
+	for item: Dictionary in shrub_items:
+		if int(item["assigned"]) >= 0:
+			continue
+		var tp: int = int(item["tp"])
+		if used_tris + tp <= non_grass_ceiling:
+			item["assigned"] = LOD_CROWN_PROXY
+			used_tris += tp
+
+	# Pass 3a: Allocate GrassClump visual groundcover using its dedicated monotonic slice
+	# so grass density scales strictly Low <= Medium <= High <= Ultra within tier_budget.
+	var grass_budget_remaining: int = mini(grass_reserve_tris, maxi(0, tier_budget - used_tris))
+	for gp: Dictionary in grass_plans:
+		if not bool(gp["in_draw"]):
+			continue
+		var batch: Dictionary = gp["batch"] as Dictionary
+		var cnt: int = int(gp["count"])
 		var desired_vis: int = clampi(int(round(float(cnt) * grass_ratio)), 0, cnt)
 		if desired_vis <= 0:
 			continue
 		var tpi: int = maxi(1, int(batch["near_tris_per_inst"]))
-		var max_fit: int = mini(desired_vis, maxi(0, (tier_budget - used_tris) / tpi))
+		var max_fit: int = mini(desired_vis, maxi(0, grass_budget_remaining / tpi))
 		if max_fit > 0:
-			plan["mode"] = "near"
-			plan["visible_count"] = max_fit
-			used_tris += tpi * max_fit
+			gp["visible_count"] = max_fit
+			var cost: int = tpi * max_fit
+			grass_budget_remaining -= cost
+			used_tris += cost
 
-	# Pass 3b: Allocate Wildflower groundcover (near real `.glb` or sprig proxy) in remaining budget.
-	for plan: Dictionary in batch_plans:
-		if int(plan["layer"]) != LAYER_WILDFLOWER or not bool(plan["in_draw"]):
-			continue
-		var batch: Dictionary = plan["batch"] as Dictionary
-		var cnt: int = int(plan["count"])
-		var desired_vis: int = clampi(int(round(float(cnt) * wf_ratio)), 0, cnt)
-		if desired_vis <= 0:
-			continue
-		if float(plan["eff_dist"]) <= float(plan["near_d"]):
-			var n_tpi: int = maxi(1, int(batch["near_tris_per_inst"]))
-			if used_tris + n_tpi * desired_vis <= tier_budget:
-				plan["mode"] = "near"
-				plan["visible_count"] = desired_vis
-				used_tris += n_tpi * desired_vis
-				continue
-		var p_tpi: int = maxi(1, int(batch["proxy_tris_per_inst"]))
-		var max_fit_p: int = mini(desired_vis, maxi(0, (tier_budget - used_tris) / p_tpi))
-		if max_fit_p > 0:
-			plan["mode"] = "proxy"
-			plan["visible_count"] = max_fit_p
-			used_tris += p_tpi * max_fit_p
+	# Pass 3b: Allocate Wildflowers (real LOD0/1/2 up close, sprig proxy farther) in remaining budget.
+	for item: Dictionary in wildflower_items:
+		var des_l: int = int(item["desired"])
+		var chosen_l: int = -1
+		if des_l <= LOD_2:
+			for try_l: int in range(des_l, LOD_CROWN_PROXY + 1):
+				var cost_l: int = _item_lod_tris(item, try_l)
+				if used_tris + cost_l <= tier_budget:
+					chosen_l = try_l
+					used_tris += cost_l
+					break
+		else:
+			var tp: int = int(item["tp"])
+			if used_tris + tp <= tier_budget:
+				chosen_l = LOD_CROWN_PROXY
+				used_tris += tp
+		item["assigned"] = chosen_l
 
-	# Apply visual state to every MultiMeshInstance3D (NEVER modifying authoritative arrays or colliders!).
-	var near_glb_batches: int = 0
-	var near_glb_instances: int = 0
-	var proxy_batches: int = 0
-	var proxy_instances: int = 0
+	# Commit per-instance LOD assignments back into batch_states and tile records.
+	var near_12m_hero_count: int = 0
+	var near_12m_hero_lod0_count: int = 0
+	var near_12m_hero_lod1_count: int = 0
+	var near_12m_hero_lod2_or_proxy_count: int = 0
+
+	for src_list: Array[Dictionary] in [primary_items, shrub_items, wildflower_items]:
+		for item: Dictionary in src_list:
+			var bs_idx: int = int(item["bs_idx"])
+			var li: int = int(item["li"])
+			var ti: int = int(item["ti"])
+			var final_l: int = int(item["assigned"])
+			var bs: Dictionary = batch_states[bs_idx] as Dictionary
+			var b_ass: PackedInt32Array = bs["assigned"] as PackedInt32Array
+			b_ass[li] = final_l
+			bs["assigned"] = b_ass
+			var rec: Dictionary = bs["rec"] as Dictionary
+			var tile_ass: PackedInt32Array = rec["assigned_lods"] as PackedInt32Array
+			tile_ass[ti] = final_l
+			rec["assigned_lods"] = tile_ass
+
+			var lyr: int = int(item["layer"])
+			if (lyr == LAYER_CANOPY_TREE or lyr == LAYER_BOULDER) and float(item["dist"]) <= LOD_NEAR_HERO_DIST_M:
+				near_12m_hero_count += 1
+				if final_l == LOD_0:
+					near_12m_hero_lod0_count += 1
+				elif final_l == LOD_1:
+					near_12m_hero_lod1_count += 1
+				else:
+					near_12m_hero_lod2_or_proxy_count += 1
+
+	# Apply visual state to every LOD MultiMesh bucket (NEVER mutating authoritative arrays or colliders!).
+	var lod_inst_counts: Array[int] = [0, 0, 0, 0]
+	var lod_batch_counts: Array[int] = [0, 0, 0, 0]
+	var lod_tri_totals: Array[int] = [0, 0, 0, 0]
 	var visible_grass_instances: int = 0
-	var final_visible_tris: int = 0
+	var grass_triangles: int = 0
 
-	for plan: Dictionary in batch_plans:
-		var batch: Dictionary = plan["batch"] as Dictionary
-		var lyr: int = int(plan["layer"])
-		var mode: String = str(plan["mode"])
-		var vis_cnt: int = int(plan["visible_count"])
-		var near_d: float = float(plan["near_d"])
-		var draw_d: float = float(plan["draw_d"])
+	for bs: Dictionary in batch_states:
+		var batch: Dictionary = bs["batch"] as Dictionary
+		var lyr: int = int(bs["layer"])
+		var draw_d: float = float(bs["draw_d"])
+		var b_ass: PackedInt32Array = bs["assigned"] as PackedInt32Array
+		var b_tris: Array = bs["lod_tris"] as Array
 
-		var near_mmis: Array = batch["near_mmis"] as Array
-		var proxy_mmi: MultiMeshInstance3D = batch.get("proxy_mmi", null) as MultiMeshInstance3D
+		var by_lod: Array = [[], [], [], []]
+		for li: int in range(b_ass.size()):
+			var al: int = b_ass[li]
+			if al >= 0 and al <= LOD_CROWN_PROXY:
+				(by_lod[al] as Array).append(li)
 
-		var show_near: bool = (mode == "near" and vis_cnt > 0)
-		var show_proxy: bool = (mode == "proxy" and vis_cnt > 0)
 		var shadow_near: GeometryInstance3D.ShadowCastingSetting = (
 			GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			if (near_shadows and lyr in [LAYER_CANOPY_TREE, LAYER_SAPLING, LAYER_BOULDER])
@@ -1274,38 +2286,45 @@ func _refresh_quality_and_budget() -> void:
 			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		)
 
-		for mmi_v: Variant in near_mmis:
-			var mmi: MultiMeshInstance3D = mmi_v as MultiMeshInstance3D
-			if mmi == null or not is_instance_valid(mmi):
-				continue
-			mmi.visible = show_near
-			mmi.visibility_range_begin = 0.0
-			mmi.visibility_range_end = draw_d if lyr == LAYER_GRASS_CLUMP else (near_d + 24.0)
-			mmi.cast_shadow = shadow_near
-			if mmi.multimesh != null:
-				mmi.multimesh.visible_instance_count = vis_cnt if show_near else 0
+		for l_idx: int in [LOD_0, LOD_1, LOD_2, LOD_CROWN_PROXY]:
+			var sub_indices: PackedInt32Array = PackedInt32Array(by_lod[l_idx] as Array)
+			var shadow_s: GeometryInstance3D.ShadowCastingSetting = shadow_proxy if l_idx == LOD_CROWN_PROXY else shadow_near
+			var vis_end: float = draw_d + 32.0
+			var active_mmis: int = _apply_batch_lod_bucket(batch, l_idx, sub_indices, shadow_s, vis_end, false)
+			var scnt: int = sub_indices.size()
+			if scnt > 0:
+				lod_inst_counts[l_idx] += scnt
+				lod_batch_counts[l_idx] += active_mmis
+				lod_tri_totals[l_idx] += int(b_tris[l_idx]) * scnt
 
-		if proxy_mmi != null and is_instance_valid(proxy_mmi):
-			proxy_mmi.visible = show_proxy
-			proxy_mmi.visibility_range_begin = 0.0
-			proxy_mmi.visibility_range_end = draw_d + 32.0
-			proxy_mmi.cast_shadow = shadow_proxy
-			if proxy_mmi.multimesh != null:
-				proxy_mmi.multimesh.visible_instance_count = vis_cnt if show_proxy else 0
+	for gp: Dictionary in grass_plans:
+		var batch: Dictionary = gp["batch"] as Dictionary
+		var vis_cnt: int = int(gp["visible_count"])
+		var draw_d: float = float(gp["draw_d"])
+		var gmmi: MultiMeshInstance3D = batch.get("grass_mmi", null) as MultiMeshInstance3D
+		var show_g: bool = vis_cnt > 0
+		if gmmi != null and is_instance_valid(gmmi):
+			gmmi.visible = show_g
+			gmmi.visibility_range_begin = 0.0
+			gmmi.visibility_range_end = draw_d + 8.0
+			gmmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if gmmi.multimesh != null:
+				gmmi.multimesh.visible_instance_count = vis_cnt if show_g else 0
+		if show_g:
+			visible_grass_instances += vis_cnt
+			grass_triangles += int(batch["near_tris_per_inst"]) * vis_cnt
 
-		if show_near:
-			var nt: int = int(batch["near_tris_per_inst"]) * vis_cnt
-			final_visible_tris += nt
-			if lyr == LAYER_GRASS_CLUMP:
-				visible_grass_instances += vis_cnt
-			else:
-				near_glb_batches += near_mmis.size()
-				near_glb_instances += vis_cnt
-		elif show_proxy:
-			var pt: int = int(batch["proxy_tris_per_inst"]) * vis_cnt
-			final_visible_tris += pt
-			proxy_batches += 1
-			proxy_instances += vis_cnt
+	var near_glb_batches: int = lod_batch_counts[LOD_0] + lod_batch_counts[LOD_1] + lod_batch_counts[LOD_2]
+	var near_glb_instances: int = lod_inst_counts[LOD_0] + lod_inst_counts[LOD_1] + lod_inst_counts[LOD_2]
+	var proxy_batches: int = lod_batch_counts[LOD_CROWN_PROXY]
+	var proxy_instances: int = lod_inst_counts[LOD_CROWN_PROXY]
+	var final_visible_tris: int = (
+		lod_tri_totals[LOD_0]
+		+ lod_tri_totals[LOD_1]
+		+ lod_tri_totals[LOD_2]
+		+ lod_tri_totals[LOD_CROWN_PROXY]
+		+ grass_triangles
+	)
 
 	# Aggregate authoritative counts & species catalog resolution census.
 	var total_auth: int = 0
@@ -1341,6 +2360,8 @@ func _refresh_quality_and_budget() -> void:
 		"rejected_stale_packets": _rejected_stale_count,
 		"quality_tier": _quality_tier,
 		"focus_position": _focus_position,
+		"camera_fov_deg": _camera_fov_deg,
+		"viewport_height_px": _viewport_height_px,
 		"authoritative_instance_count": total_auth,
 		"canopy_count": layer_totals[LAYER_CANOPY_TREE],
 		"sapling_count": layer_totals[LAYER_SAPLING],
@@ -1351,6 +2372,23 @@ func _refresh_quality_and_budget() -> void:
 		"groundcover_count": layer_totals[LAYER_GRASS_CLUMP] + layer_totals[LAYER_WILDFLOWER],
 		"boulder_count": layer_totals[LAYER_BOULDER],
 		"collision_trunk_count": trunk_total,
+		"lod0_instances": lod_inst_counts[LOD_0],
+		"lod1_instances": lod_inst_counts[LOD_1],
+		"lod2_instances": lod_inst_counts[LOD_2],
+		"crown_proxy_instances": lod_inst_counts[LOD_CROWN_PROXY],
+		"lod0_batches": lod_batch_counts[LOD_0],
+		"lod1_batches": lod_batch_counts[LOD_1],
+		"lod2_batches": lod_batch_counts[LOD_2],
+		"crown_proxy_batches": lod_batch_counts[LOD_CROWN_PROXY],
+		"lod0_triangles": lod_tri_totals[LOD_0],
+		"lod1_triangles": lod_tri_totals[LOD_1],
+		"lod2_triangles": lod_tri_totals[LOD_2],
+		"crown_proxy_triangles": lod_tri_totals[LOD_CROWN_PROXY],
+		"grass_triangles": grass_triangles,
+		"near_12m_hero_count": near_12m_hero_count,
+		"near_12m_hero_lod0_count": near_12m_hero_lod0_count,
+		"near_12m_hero_lod1_count": near_12m_hero_lod1_count,
+		"near_12m_hero_lod2_or_proxy_count": near_12m_hero_lod2_or_proxy_count,
 		"near_glb_batch_count": near_glb_batches,
 		"near_glb_instance_count": near_glb_instances,
 		"crown_proxy_batch_count": proxy_batches,
@@ -1360,11 +2398,26 @@ func _refresh_quality_and_budget() -> void:
 		"triangle_budget": MAX_VISIBLE_FOLIAGE_TRIANGLES,
 		"tier_triangle_budget": tier_budget,
 		"within_triangle_budget": final_visible_tris <= MAX_VISIBLE_FOLIAGE_TRIANGLES,
+		"species_lod_cache_count": _species_lod_mesh_cache.size(),
 		"resolved_catalog_species_count": catalog_sp,
 		"fallback_species_count": fallback_sp,
 		"resolved_species_sources": sp_sources,
 		"mean_tile_canopy_coverage_pct": (cov_sum / float(_tiles.size())) if not _tiles.is_empty() else 0.0,
 	}
+
+
+func _item_lod_tris(item: Dictionary, lod_idx: int) -> int:
+	match lod_idx:
+		LOD_0:
+			return int(item["t0"])
+		LOD_1:
+			return int(item["t1"])
+		LOD_2:
+			return int(item["t2"])
+		LOD_CROWN_PROXY:
+			return int(item["tp"])
+		_:
+			return 0
 
 
 # ==============================================================================
@@ -1611,12 +2664,28 @@ func _get_or_build_proxy_mesh(species_id: String, layer: int, bounds: AABB) -> D
 	if _proxy_mesh_cache.has(pkey):
 		return _proxy_mesh_cache[pkey] as Dictionary
 
+	var target_aabb: AABB = bounds
+	if target_aabb.size.length_squared() < 0.02:
+		var def_sz: Vector3 = Vector3(4.2, 5.4, 4.2) if layer in [LAYER_CANOPY_TREE, LAYER_SAPLING] else Vector3(1.4, 1.2, 1.4)
+		target_aabb = AABB(Vector3(-def_sz.x * 0.5, 0.0, -def_sz.z * 0.5), def_sz)
+
+	var col: Color = _species_palette_color(species_id, layer)
+	if layer == LAYER_WILDFLOWER:
+		var wf_xf: Transform3D = _compute_aabb_fit_xform(_wildflower_card_mesh.get_aabb(), target_aabb, 0.25, 4.0)
+		var wf_rec: Dictionary = {
+			"mesh": _wildflower_card_mesh,
+			"material": _wildflower_wind_mat,
+			"tris": _wildflower_card_tris,
+			"local_xform": wf_xf,
+			"use_colors": true,
+			"inst_color": col,
+		}
+		_proxy_mesh_cache[pkey] = wf_rec
+		return wf_rec
+
 	var mesh: ArrayMesh
 	var mat: Material = _proxy_foliage_mat
-	var col: Color = _species_palette_color(species_id, layer)
-	var sz: Vector3 = bounds.size
-	if sz.length_squared() < 0.05:
-		sz = Vector3(4.2, 5.8, 4.2) if layer in [LAYER_CANOPY_TREE, LAYER_SAPLING] else Vector3(1.6, 1.4, 1.6)
+	var sz: Vector3 = target_aabb.size
 
 	if layer == LAYER_BOULDER:
 		mesh = _build_chamfered_boulder_proxy_mesh(sz, col)
@@ -1632,42 +2701,58 @@ func _get_or_build_proxy_mesh(species_id: String, layer: int, bounds: AABB) -> D
 			or species_id.contains("larch")
 			or species_id.contains("cypress")
 		)
-		mesh = _build_voxel_crown_tree_proxy_mesh(sz, col, is_conifer)
+		mesh = _build_voxel_crown_tree_proxy_mesh(sz, col, is_conifer, layer == LAYER_SAPLING)
 		mat = _proxy_foliage_mat
 
+	# Fit proxy vertices cleanly to the exact LOD0 reference AABB so transitioning
+	# LOD2 <-> CrownProxy never produces scale jumps or vertical popping.
+	mesh = _fit_array_mesh_to_aabb(mesh, target_aabb)
+
 	var tris: int = _count_mesh_triangles(mesh)
-	var rec: Dictionary = {"mesh": mesh, "material": mat, "tris": tris}
+	var rec: Dictionary = {
+		"mesh": mesh,
+		"material": mat,
+		"tris": tris,
+		"local_xform": Transform3D.IDENTITY,
+		"use_colors": false,
+		"inst_color": Color.WHITE,
+	}
 	_proxy_mesh_cache[pkey] = rec
 	return rec
 
 
-func _build_voxel_crown_tree_proxy_mesh(sz: Vector3, canopy_col: Color, is_conifer: bool) -> ArrayMesh:
-	# Stepped organic multi-tier voxel crown + tapered 5-sided trunk (~64-78 triangles total).
+func _build_voxel_crown_tree_proxy_mesh(
+	sz: Vector3,
+	canopy_col: Color,
+	is_conifer: bool,
+	is_sapling: bool = false
+) -> ArrayMesh:
+	# Stepped organic multi-tier voxel crown + tapered trunk (~36-52 triangles total).
 	var pos: Array = []
 	var nrm: Array = []
 	var col: Array = []
 	var idx: Array = []
 
-	var total_h: float = clampf(sz.y, 3.8, 12.0)
-	var crown_r: float = clampf(maxf(sz.x, sz.z) * 0.5, 1.4, 4.2)
+	var total_h: float = maxf(sz.y, 0.8)
+	var crown_r: float = maxf(maxf(sz.x, sz.z) * 0.5, 0.4)
 	var bark_lo: Color = Color(0.28, 0.20, 0.14, 1.0)
 	var bark_hi: Color = Color(0.40, 0.30, 0.21, 1.0)
-	var trunk_h: float = total_h * (0.36 if is_conifer else 0.44)
-	_append_frustum_prism(pos, nrm, col, idx, Vector3(0.0, -0.15, 0.0), trunk_h + 0.15, crown_r * 0.16, crown_r * 0.10, 5, bark_lo, bark_hi, false)
+	var trunk_h: float = total_h * (0.34 if is_conifer else 0.42)
+	var sides: int = 4 if is_sapling else 5
+	_append_frustum_prism(pos, nrm, col, idx, Vector3.ZERO, trunk_h, crown_r * 0.16, crown_r * 0.10, sides, bark_lo, bark_hi, false)
 
 	var dark_c: Color = canopy_col.darkened(0.22)
 	var mid_c: Color = canopy_col
 	var top_c: Color = canopy_col.lightened(0.14)
 
 	if is_conifer:
-		# 3 stepped conifer whorls (5-sided tapered skirts + crisp peak cap = ~65 triangles).
-		_append_frustum_prism(pos, nrm, col, idx, Vector3(0.0, total_h * 0.26, 0.0), total_h * 0.34, crown_r * 1.02, crown_r * 0.46, 5, dark_c, mid_c, true)
-		_append_frustum_prism(pos, nrm, col, idx, Vector3(0.0, total_h * 0.50, 0.0), total_h * 0.30, crown_r * 0.78, crown_r * 0.30, 5, mid_c, top_c, true)
-		_append_frustum_prism(pos, nrm, col, idx, Vector3(0.0, total_h * 0.74, 0.0), total_h * 0.28, crown_r * 0.46, 0.08, 5, mid_c, top_c, true)
+		# 2-3 stepped conifer whorls with crisp peak cap (~40-55 triangles).
+		_append_frustum_prism(pos, nrm, col, idx, Vector3(0.0, total_h * 0.24, 0.0), total_h * 0.38, crown_r * 1.0, crown_r * 0.46, sides, dark_c, mid_c, false)
+		_append_frustum_prism(pos, nrm, col, idx, Vector3(0.0, total_h * 0.56, 0.0), total_h * 0.42, crown_r * 0.68, 0.08, sides, mid_c, top_c, true)
 	else:
-		# Broadleaf stepped multi-lobe crown (6-sided wide lower canopy + upper offset dome = ~68 tris).
-		_append_frustum_prism(pos, nrm, col, idx, Vector3(0.0, total_h * 0.38, 0.0), total_h * 0.36, crown_r * 0.88, crown_r * 1.02, 6, dark_c, mid_c, true)
-		_append_frustum_prism(pos, nrm, col, idx, Vector3(crown_r * 0.10, total_h * 0.68, -crown_r * 0.08), total_h * 0.32, crown_r * 0.86, crown_r * 0.42, 6, mid_c, top_c, true)
+		# Broadleaf stepped multi-lobe crown (wide lower canopy + upper offset dome).
+		_append_frustum_prism(pos, nrm, col, idx, Vector3(0.0, total_h * 0.36, 0.0), total_h * 0.36, crown_r * 0.88, crown_r * 1.0, sides, dark_c, mid_c, false)
+		_append_frustum_prism(pos, nrm, col, idx, Vector3(crown_r * 0.08, total_h * 0.66, -crown_r * 0.06), total_h * 0.32, crown_r * 0.84, crown_r * 0.40, sides, mid_c, top_c, true)
 
 	return _finalize_colored_array_mesh(pos, nrm, col, idx)
 
@@ -1677,10 +2762,10 @@ func _build_voxel_shrub_proxy_mesh(sz: Vector3, shrub_col: Color) -> ArrayMesh:
 	var nrm: Array = []
 	var col: Array = []
 	var idx: Array = []
-	var h: float = clampf(sz.y, 0.7, 2.4)
-	var r: float = clampf(maxf(sz.x, sz.z) * 0.5, 0.45, 1.5)
-	_append_frustum_prism(pos, nrm, col, idx, Vector3(0.0, -0.05, 0.0), h * 0.68, r * 0.86, r * 1.0, 6, shrub_col.darkened(0.20), shrub_col, true)
-	_append_frustum_prism(pos, nrm, col, idx, Vector3(0.0, h * 0.56, 0.0), h * 0.44, r * 0.82, r * 0.34, 5, shrub_col, shrub_col.lightened(0.14), true)
+	var h: float = maxf(sz.y, 0.35)
+	var r: float = maxf(maxf(sz.x, sz.z) * 0.5, 0.25)
+	_append_frustum_prism(pos, nrm, col, idx, Vector3.ZERO, h * 0.62, r * 0.88, r * 1.0, 4, shrub_col.darkened(0.20), shrub_col, false)
+	_append_frustum_prism(pos, nrm, col, idx, Vector3(0.0, h * 0.54, 0.0), h * 0.44, r * 0.80, r * 0.32, 4, shrub_col, shrub_col.lightened(0.14), true)
 	return _finalize_colored_array_mesh(pos, nrm, col, idx)
 
 
@@ -1689,11 +2774,48 @@ func _build_chamfered_boulder_proxy_mesh(sz: Vector3, rock_col: Color) -> ArrayM
 	var nrm: Array = []
 	var col: Array = []
 	var idx: Array = []
-	var h: float = clampf(sz.y, 0.45, 3.8)
-	var r: float = clampf(maxf(sz.x, sz.z) * 0.5, 0.35, 2.4)
-	_append_frustum_prism(pos, nrm, col, idx, Vector3(0.0, -0.08, 0.0), h * 0.72, r * 1.0, r * 0.84, 6, rock_col.darkened(0.16), rock_col, false)
-	_append_frustum_prism(pos, nrm, col, idx, Vector3(r * 0.06, h * 0.62, -r * 0.04), h * 0.38, r * 0.82, r * 0.44, 6, rock_col, rock_col.lightened(0.12), true)
+	var h: float = maxf(sz.y, 0.25)
+	var r: float = maxf(maxf(sz.x, sz.z) * 0.5, 0.20)
+	_append_frustum_prism(pos, nrm, col, idx, Vector3.ZERO, h * 0.68, r * 1.0, r * 0.84, 5, rock_col.darkened(0.16), rock_col, false)
+	_append_frustum_prism(pos, nrm, col, idx, Vector3(r * 0.05, h * 0.60, -r * 0.04), h * 0.38, r * 0.82, r * 0.42, 5, rock_col, rock_col.lightened(0.12), true)
 	return _finalize_colored_array_mesh(pos, nrm, col, idx)
+
+
+func _fit_array_mesh_to_aabb(src_mesh: ArrayMesh, target_aabb: AABB) -> ArrayMesh:
+	if src_mesh == null or src_mesh.get_surface_count() <= 0 or target_aabb.size.length_squared() <= 1e-6:
+		return src_mesh
+	var src_aabb: AABB = src_mesh.get_aabb()
+	if src_aabb.size.length_squared() <= 1e-6:
+		return src_mesh
+	var sx: float = target_aabb.size.x / maxf(src_aabb.size.x, 1e-4)
+	var sy: float = target_aabb.size.y / maxf(src_aabb.size.y, 1e-4)
+	var sz: float = target_aabb.size.z / maxf(src_aabb.size.z, 1e-4)
+	var inv_s := Vector3(1.0 / maxf(sx, 1e-4), 1.0 / maxf(sy, 1e-4), 1.0 / maxf(sz, 1e-4))
+
+	var dst_mesh: ArrayMesh = ArrayMesh.new()
+	for s_idx: int in range(src_mesh.get_surface_count()):
+		var arrays: Array = src_mesh.surface_get_arrays(s_idx)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+		for i: int in range(verts.size()):
+			var v: Vector3 = verts[i]
+			verts[i] = Vector3(
+				target_aabb.position.x + (v.x - src_aabb.position.x) * sx,
+				target_aabb.position.y + (v.y - src_aabb.position.y) * sy,
+				target_aabb.position.z + (v.z - src_aabb.position.z) * sz
+			)
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		if arrays[Mesh.ARRAY_NORMAL] is PackedVector3Array:
+			var nrms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+			for i: int in range(nrms.size()):
+				var n: Vector3 = nrms[i]
+				var nn: Vector3 = Vector3(n.x * inv_s.x, n.y * inv_s.y, n.z * inv_s.z)
+				nrms[i] = nn.normalized() if nn.length_squared() > 1e-8 else Vector3.UP
+			arrays[Mesh.ARRAY_NORMAL] = nrms
+		dst_mesh.add_surface_from_arrays(src_mesh.surface_get_primitive_type(s_idx), arrays)
+		var smat: Material = src_mesh.surface_get_material(s_idx)
+		if smat != null:
+			dst_mesh.surface_set_material(s_idx, smat)
+	return dst_mesh
 
 
 func _append_frustum_prism(
@@ -1829,6 +2951,68 @@ func _species_palette_color(species_id: String, layer: int) -> Color:
 
 func _make_instance_transform(pos: Vector3, yaw_rad: float, sc: float) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, yaw_rad).scaled(Vector3(sc, sc, sc)), pos)
+
+
+func _transform_aabb(local_aabb: AABB, xf: Transform3D) -> AABB:
+	var p: Vector3 = local_aabb.position
+	var s: Vector3 = local_aabb.size
+	var corners: Array[Vector3] = [
+		Vector3(p.x, p.y, p.z),
+		Vector3(p.x + s.x, p.y, p.z),
+		Vector3(p.x, p.y + s.y, p.z),
+		Vector3(p.x, p.y, p.z + s.z),
+		Vector3(p.x + s.x, p.y + s.y, p.z),
+		Vector3(p.x + s.x, p.y, p.z + s.z),
+		Vector3(p.x, p.y + s.y, p.z + s.z),
+		Vector3(p.x + s.x, p.y + s.y, p.z + s.z),
+	]
+	var mn := Vector3(INF, INF, INF)
+	var mx := Vector3(-INF, -INF, -INF)
+	for c: Vector3 in corners:
+		var wc: Vector3 = xf * c
+		mn.x = minf(mn.x, wc.x)
+		mn.y = minf(mn.y, wc.y)
+		mn.z = minf(mn.z, wc.z)
+		mx.x = maxf(mx.x, wc.x)
+		mx.y = maxf(mx.y, wc.y)
+		mx.z = maxf(mx.z, wc.z)
+	return AABB(mn, mx - mn)
+
+
+func _compute_aabb_fit_xform(
+	src_aabb: AABB,
+	dst_aabb: AABB,
+	min_scale: float = 0.80,
+	max_scale: float = 1.25
+) -> Transform3D:
+	if src_aabb.size.length_squared() <= 1e-6 or dst_aabb.size.length_squared() <= 1e-6:
+		return Transform3D.IDENTITY
+	var sx: float = clampf(dst_aabb.size.x / maxf(src_aabb.size.x, 1e-4), min_scale, max_scale)
+	var sy: float = clampf(dst_aabb.size.y / maxf(src_aabb.size.y, 1e-4), min_scale, max_scale)
+	var sz: float = clampf(dst_aabb.size.z / maxf(src_aabb.size.z, 1e-4), min_scale, max_scale)
+	var src_anchor := Vector3(
+		src_aabb.position.x + src_aabb.size.x * 0.5,
+		src_aabb.position.y,
+		src_aabb.position.z + src_aabb.size.z * 0.5
+	)
+	var dst_anchor := Vector3(
+		dst_aabb.position.x + dst_aabb.size.x * 0.5,
+		dst_aabb.position.y,
+		dst_aabb.position.z + dst_aabb.size.z * 0.5
+	)
+	var scale_basis: Basis = Basis.from_scale(Vector3(sx, sy, sz))
+	var origin: Vector3 = dst_anchor - (scale_basis * src_anchor)
+	return Transform3D(scale_basis, origin)
+
+
+func _compute_aabb_ratio_delta(ref_aabb: AABB, test_aabb: AABB) -> float:
+	if ref_aabb.size.length_squared() <= 1e-6 or test_aabb.size.length_squared() <= 1e-6:
+		return 0.0
+	var dx: float = absf(test_aabb.size.x / maxf(ref_aabb.size.x, 1e-4) - 1.0)
+	var dy: float = absf(test_aabb.size.y / maxf(ref_aabb.size.y, 1e-4) - 1.0)
+	var dz: float = absf(test_aabb.size.z / maxf(ref_aabb.size.z, 1e-4) - 1.0)
+	var dd: float = absf(test_aabb.size.length() / maxf(ref_aabb.size.length(), 1e-4) - 1.0)
+	return maxf(maxf(dx, dy), maxf(dz, dd))
 
 
 func _count_mesh_triangles(mesh: Mesh) -> int:

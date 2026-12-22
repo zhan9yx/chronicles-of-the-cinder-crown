@@ -1,15 +1,25 @@
 shader_type spatial;
 render_mode cull_back, depth_draw_opaque, blend_mix;
 
-// Multi-state physically grounded surface shader (M2 Wave 215B + Turn 24 semantic IDs 1..32).
+#include "res://shaders/seed_regional_material.gdshaderinc"
+
+// WP-060-G + Multi-state physically grounded surface shader (M2 Wave 215B + Turn 24 IDs 1..32).
 // Supports wetness, world-up snow accumulation, blackbody heat glow, crystalline frost,
 // carbon char, emissive runes, viscous slime, living eye cornea (ID 30), eyelid skin (ID 31),
 // living skin (ID 32), and RTX 30-series runtime quality tiers (0=Low, 1=Medium, 2=High, 3=Ultra).
+//
+// v0.6.0 Material Unity Upgrades (WP-060-G):
+//   - Exact srgb_to_linear() on all hardcoded sRGB state literals (char, frost, snow, ember ramp)
+//     while keeping `: source_color` uniforms natively linear without double conversion.
+//   - Unified semantic PBR roughness/specular calibration (`seed_calibrate_semantic_pbr`) +
+//     distance-filtered micro-grain AA + regional value harmony (A/B/C presets).
+//   - Single-pass contact AO (`AO`, `AO_LIGHT_AFFECT ~ 0.24`, zero duplicate AO).
+//   - Post-lighting linear HDR `FOG` output (strict no-op when aerial_fog_enabled == false).
 
 uniform vec4 base_albedo : source_color = vec4(0.55, 0.55, 0.55, 1.0);
-uniform float base_roughness : hint_range(0.04, 1.0) = 0.78;
+uniform float base_roughness : hint_range(0.04, 1.0) = 0.70;
 uniform float base_metallic : hint_range(0.0, 1.0) = 0.0;
-uniform float base_specular : hint_range(0.0, 1.0) = 0.5;
+uniform float base_specular : hint_range(0.0, 1.0) = 0.48;
 uniform float porosity_01 : hint_range(0.0, 1.0) = 0.45;
 uniform float ao_strength : hint_range(0.0, 1.0) = 0.75;
 
@@ -45,8 +55,20 @@ uniform vec4 eye_mood_tint : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 // RTX 30-series runtime quality tier: 0=Low, 1=Medium, 2=High, 3=Ultra.
 uniform int quality_tier : hint_range(0, 3) = 2;
 
+// Unified v0.6 Post-Lighting Aerial Perspective Contract (opt-in: strict no-op when false)
+uniform bool aerial_fog_enabled = false;
+uniform float aerial_beta0 : hint_range(0.0, 0.01) = 0.00042;
+uniform float aerial_scale_height_m : hint_range(10.0, 4000.0) = 320.0;
+uniform float aerial_near_start_m : hint_range(0.0, 2000.0) = 180.0;
+uniform vec3 aerial_sun_dir = vec3(0.35, 0.80, 0.48);
+uniform vec3 aerial_air_color : source_color = vec3(0.62, 0.74, 0.88);
+uniform vec3 aerial_sun_inscatter_color : source_color = vec3(0.98, 0.86, 0.68);
+uniform vec3 night_sky_color : source_color = vec3(0.045, 0.068, 0.125);
+uniform float daylight_factor : hint_range(0.0, 1.0) = 1.0;
+
 varying vec3 v_world_pos;
 varying vec3 v_world_normal;
+varying float v_vert_ao;
 
 float hash31(vec3 p) {
 	p = fract(p * vec3(443.897, 441.423, 437.195));
@@ -77,19 +99,20 @@ float value_noise_3d(vec3 p) {
 
 vec3 blackbody_ember_ramp(float heat) {
 	float h = clamp(heat, 0.0, 1.0);
-	vec3 dark_cherry = vec3(0.42, 0.04, 0.01);
-	vec3 ember_orange = vec3(1.0, 0.34, 0.05);
-	vec3 bright_yellow = vec3(1.0, 0.86, 0.45);
+	vec3 dark_cherry = srgb_to_linear(vec3(0.45, 0.05, 0.015));
+	vec3 ember_orange = srgb_to_linear(vec3(1.0, 0.36, 0.06));
+	vec3 bright_yellow = srgb_to_linear(vec3(1.0, 0.86, 0.45));
 	vec3 low_band = mix(vec3(0.0), dark_cherry, smoothstep(0.0, 0.35, h));
 	vec3 mid_band = mix(low_band, ember_orange, smoothstep(0.25, 0.72, h));
 	vec3 high_band = mix(mid_band, bright_yellow, smoothstep(0.68, 1.0, h));
-	float intensity = mix(0.0, 4.2, h * h);
+	float intensity = mix(0.0, 4.6, h * h);
 	return high_band * intensity;
 }
 
 void vertex() {
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	v_vert_ao = COLOR.a;
 }
 
 void fragment() {
@@ -98,7 +121,10 @@ void fragment() {
 	vec3 w_norm = normalize(v_world_normal);
 	float ndotv = clamp(dot(n_view, v_view), 0.0, 1.0);
 	float fresnel_grazing = pow(1.0 - ndotv, 4.0);
+	float cam_dist = length(CAMERA_POSITION_WORLD - v_world_pos);
+	float detail_aa = seed_eval_procedural_aa_weight(v_world_pos.xz * 2.5, cam_dist);
 
+	// base_albedo carries `: source_color` -> already linear in Forward+
 	vec3 albedo = base_albedo.rgb;
 	float rough = clamp(base_roughness, 0.04, 1.0);
 	float metal = clamp(base_metallic, 0.0, 1.0);
@@ -109,45 +135,59 @@ void fragment() {
 	float rim_tint = 0.5;
 	vec3 emission = vec3(0.0);
 
-	// Optional procedural micro-detail on High (2) and Ultra (3) tiers only.
+	// Unified semantic PBR roughness/specular calibration aligned with voxel_atlas & terrain
+	if (semantic_material_id > 0 && semantic_material_id < 30) {
+		vec2 cal_pbr = seed_calibrate_semantic_pbr(semantic_material_id, rough, spec, metal);
+		rough = cal_pbr.x;
+		spec = cal_pbr.y;
+	}
+
+	// Regional value harmony on non-character architectural/natural surfaces
+	bool is_living_channel = (semantic_material_id == 30 || semantic_material_id == 31 || semantic_material_id == 32);
+	if (!is_living_channel && metal < 0.5) {
+		albedo = seed_regional_apply_value_harmony(albedo, regional_style_preset, regional_harmony_strength * 0.60);
+	}
+
+	// Distance-filtered procedural micro-detail on High (2) and Ultra (3) tiers only.
 	float micro_grain = 0.5;
 	if (quality_tier >= 2) {
 		micro_grain = value_noise_3d(v_world_pos * 9.5);
 		if (quality_tier >= 3) {
-			micro_grain = mix(micro_grain, value_noise_3d(v_world_pos * 23.0), 0.35);
+			micro_grain = mix(micro_grain, value_noise_3d(v_world_pos * 23.0), 0.35 * detail_aa);
 		}
-		rough = clamp(rough + (micro_grain - 0.5) * 0.06, 0.04, 1.0);
+		rough = clamp(rough + (micro_grain - 0.5) * 0.06 * detail_aa, 0.04, 1.0);
 	}
 
-	// 1. Charred carbon state: darkens albedo, lifts roughness, dulls oxidized metal.
+	// 1. Charred carbon state: darkens linear albedo, lifts roughness, dulls oxidized metal.
 	float char_w = clamp(char_01, 0.0, 1.0);
 	if (char_w > 0.001) {
-		vec3 char_col = vec3(0.055, 0.052, 0.050);
+		vec3 char_col = srgb_to_linear(vec3(0.09, 0.085, 0.082));
 		albedo = mix(albedo, char_col, char_w * 0.90);
-		rough = mix(rough, max(rough, 0.94), char_w);
+		rough = mix(rough, max(rough, 0.84), char_w);
 		metal = mix(metal, metal * 0.25, char_w);
 	}
 
-	// 2. Wetness state: porous darkening, roughness drop, crisp water specular and clearcoat.
+	// 2. Wetness state: linear porous darkening, wet stone roughness (0.18-0.32), crisp water clearcoat.
 	float wet = clamp(wetness_01, 0.0, 1.0);
 	if (wet > 0.001) {
-		float porous_darken = mix(1.0, mix(0.84, 0.56, clamp(porosity_01, 0.0, 1.0)), wet * (1.0 - metal));
+		float porous_darken = mix(1.0, mix(0.76, 0.46, clamp(porosity_01, 0.0, 1.0)), wet * (1.0 - metal));
 		albedo *= porous_darken;
-		rough = mix(rough, min(rough, 0.12), wet);
-		spec = mix(spec, 0.88, wet);
+		vec2 wet_pbr = seed_calibrate_stone_pbr(rough, micro_grain, wet);
+		rough = mix(rough, min(rough, wet_pbr.x), wet);
+		spec = mix(spec, wet_pbr.y, wet);
 		if (quality_tier >= 1) {
 			clearcoat_val = max(clearcoat_val, wet * 0.72);
 			clearcoat_rough = min(clearcoat_rough, mix(0.24, 0.06, wet));
 		}
 	}
 
-	// 3. Crystalline frost state: cold rim sheen, lifted crystalline roughness, high-tier sparkle.
+	// 3. Crystalline frost state: linearized frost albedo, lifted crystalline sheen, high-tier sparkle.
 	float frost = clamp(frost_01, 0.0, 1.0);
 	if (frost > 0.001) {
-		vec3 frost_col = vec3(0.82, 0.91, 0.98);
+		vec3 frost_col = srgb_to_linear(vec3(0.82, 0.90, 0.97));
 		float frost_blend = frost * mix(0.55, 0.85, fresnel_grazing);
 		albedo = mix(albedo, frost_col, frost_blend);
-		rough = mix(rough, clamp(0.68 + (micro_grain - 0.5) * 0.14, 0.48, 0.88), frost);
+		rough = mix(rough, clamp(0.56 + (micro_grain - 0.5) * 0.14 * detail_aa, 0.42, 0.74), frost);
 		metal = mix(metal, 0.0, frost * 0.75);
 		spec = mix(spec, 0.72, frost);
 		if (quality_tier >= 1) {
@@ -155,25 +195,25 @@ void fragment() {
 			rim_tint = 0.25;
 		}
 		if (quality_tier >= 2) {
-			float sparkle = smoothstep(0.78, 0.98, micro_grain) * frost * 0.28;
+			float sparkle = smoothstep(0.78, 0.98, micro_grain) * frost * 0.22 * detail_aa;
 			albedo = min(albedo + vec3(sparkle), vec3(1.0));
 		}
 	}
 
-	// 4. World-up normal weighted snow accumulation.
+	// 4. World-up normal weighted snow accumulation (linearized snowpack, 0.56 roughness).
 	float snow = clamp(snow_cover_01, 0.0, 1.0);
 	if (snow > 0.001) {
 		float up_dot = clamp(dot(w_norm, vec3(0.0, 1.0, 0.0)), 0.0, 1.0);
 		float snow_mask = smoothstep(0.32, 0.78, up_dot) * snow;
-		vec3 snow_col = vec3(0.92, 0.95, 0.98);
+		vec3 snow_col = srgb_to_linear(vec3(0.90, 0.93, 0.96));
 		albedo = mix(albedo, snow_col, snow_mask);
-		rough = mix(rough, 0.88, snow_mask);
+		rough = mix(rough, 0.56, snow_mask);
 		metal = mix(metal, 0.0, snow_mask);
-		spec = mix(spec, 0.45, snow_mask);
+		spec = mix(spec, 0.58, snow_mask);
 		clearcoat_val = mix(clearcoat_val, 0.0, snow_mask);
 	}
 
-	// 5. Viscous translucent slime coating.
+	// 5. Viscous translucent slime coating (slime_color is `: source_color` -> linear).
 	float slime = clamp(slime_01, 0.0, 1.0);
 	if (slime > 0.001) {
 		float slime_sheen = mix(0.38, 0.74, fresnel_grazing) * slime;
@@ -222,7 +262,7 @@ void fragment() {
 		emission += eye_tint_color.rgb * eye_mood_tint.rgb * max(eye_night_glow, 0.0) * (1.0 - blink);
 	} else if (semantic_material_id == 31) {
 		// ID 31: eyelid_skin - softer organic wrap roughness.
-		rough = clamp(mix(rough, 0.68, 0.5), 0.38, 0.85);
+		rough = clamp(mix(rough, 0.64, 0.5), 0.38, 0.78);
 		metal = 0.0;
 		if (quality_tier >= 1) {
 			rim_val = max(rim_val, 0.22);
@@ -230,7 +270,7 @@ void fragment() {
 		}
 	} else if (semantic_material_id == 32) {
 		// ID 32: skin_living - warm living subsurface sheen and organic roughness.
-		rough = clamp(mix(rough, 0.60, 0.5), 0.35, 0.82);
+		rough = clamp(mix(rough, 0.58, 0.5), 0.35, 0.76);
 		metal = 0.0;
 		if (quality_tier >= 1) {
 			albedo = mix(albedo, albedo * 0.88 + skin_subsurface_color.rgb * 0.14, fresnel_grazing * 0.45);
@@ -255,13 +295,42 @@ void fragment() {
 		emission += emissive_color.rgb * emi;
 	}
 
+	// Single-pass contact AO (never double-darkened in ALBEDO)
+	float safe_vert_ao = (v_vert_ao > 0.005) ? clamp(v_vert_ao, 0.25, 1.0) : 1.0;
+	vec2 ao_cal = seed_calibrate_single_pass_ao(safe_vert_ao, 1.0, ao_strength);
+
+	// Post-lighting HDR aerial perspective (strict no-op when aerial_fog_enabled == false)
+	float transmittance = 1.0;
+	vec4 aerial_fog_out = seed_eval_post_lighting_aerial_fog(
+		CAMERA_POSITION_WORLD,
+		v_world_pos,
+		aerial_fog_enabled,
+		aerial_beta0,
+		aerial_scale_height_m,
+		aerial_near_start_m,
+		aerial_sun_dir,
+		aerial_air_color,
+		aerial_sun_inscatter_color,
+		360.0,
+		4500.0,
+		0.0,
+		aerial_air_color,
+		night_sky_color,
+		aerial_sun_inscatter_color,
+		aerial_sun_dir,
+		daylight_factor,
+		0.0,
+		transmittance
+	);
+
 	ALBEDO = albedo;
 	ROUGHNESS = clamp(rough, 0.04, 1.0);
 	METALLIC = clamp(metal, 0.0, 1.0);
 	SPECULAR = clamp(spec, 0.0, 1.0);
-	AO = 1.0;
-	AO_LIGHT_AFFECT = 0.45 * clamp(ao_strength, 0.0, 1.0);
+	AO = ao_cal.x;
+	AO_LIGHT_AFFECT = ao_cal.y;
 	EMISSION = emission;
+	FOG = aerial_fog_out;
 
 	if (quality_tier >= 1) {
 		CLEARCOAT = clamp(clearcoat_val, 0.0, 1.0);

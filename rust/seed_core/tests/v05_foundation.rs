@@ -1348,6 +1348,7 @@ fn load_real_capital_relief_v05_plan() -> ReliefSitePlan {
             canopy_target_01: hz["canopyCoverageTarget"].as_f64().unwrap_or(0.65) as f32,
             density_scale: 1.0,
             exclude_trees: false,
+            ..Default::default()
         })
         .collect();
 

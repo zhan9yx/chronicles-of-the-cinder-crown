@@ -218,6 +218,7 @@ fn forest_zone_achieves_55_to_80_percent_canopy_coverage_and_multi_tier_strata()
             canopy_target_01: 0.70,
             density_scale: 1.0,
             exclude_trees: false,
+            ..Default::default()
         }],
     );
 
@@ -366,6 +367,7 @@ fn zero_cross_tile_duplicates_and_exact_tile_size_invariance() {
             canopy_target_01: 0.72,
             density_scale: 1.0,
             exclude_trees: false,
+            ..Default::default()
         }],
     );
     let macro_field = GentleForestHillsideMacro::default();
@@ -462,6 +464,7 @@ fn decoupled_rng_channels_and_zero_tree_density_produces_zero_trees() {
             canopy_target_01: 0.70,
             density_scale: 1.0,
             exclude_trees: false,
+            ..Default::default()
         }],
     );
     let macro_field = GentleForestHillsideMacro {
@@ -611,6 +614,7 @@ fn zero_protected_volume_street_and_parcel_intrusions() {
             canopy_target_01: 0.75,
             density_scale: 1.0,
             exclude_trees: false,
+            ..Default::default()
         }],
     );
 
@@ -798,6 +802,7 @@ fn sightline_corridor_blocks_tall_trees_while_allowing_low_shrubs_and_grass() {
             canopy_target_01: 0.78,
             density_scale: 1.0,
             exclude_trees: false,
+            ..Default::default()
         }],
     );
     plan.view_corridors.push(corridor.clone());
@@ -976,6 +981,7 @@ fn zero_floating_roots_on_hillsides_and_multilayer_fixture() {
             canopy_target_01: 0.70,
             density_scale: 1.0,
             exclude_trees: false,
+            ..Default::default()
         }],
     );
     let local_macro = GentleForestHillsideMacro {
@@ -1026,6 +1032,7 @@ fn strict_slope_lithology_and_riparian_filtering() {
         canopy_target_01: 0.75,
         density_scale: 1.0,
         exclude_trees: false,
+        ..Default::default()
     };
     let plan = make_base_test_plan([-32.0, -32.0, 96.0, 96.0], vec![zone]);
 
@@ -1143,6 +1150,7 @@ fn micro_landscape_v05_bridge_respects_diorama_clearings_and_preserves_v04() {
             canopy_target_01: 0.72,
             density_scale: 1.0,
             exclude_trees: false,
+            ..Default::default()
         }],
     );
     let macro_field = GentleForestHillsideMacro {

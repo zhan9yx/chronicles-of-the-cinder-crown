@@ -1,21 +1,20 @@
 class_name SeedAtmosphereWeatherV2
 extends Node3D
 
-## WP-V02-E: Everyday Opt 2 Atmosphere + Rare Anomalous Opt 3 Event Weather Controller.
+## WP-V02-E + WP-060-D: Everyday Opt 2 Atmosphere + Rare Anomalous Opt 3 Weather Producer.
 ##
 ## Architecture:
-## - Everyday default weather states (`CLEAR`, `OVERCAST`, `RAIN`, `STORM`, `SNOW`,
-##   `VALLEY_MIST`) run in crisp Opt 2 volumetric atmosphere using Godot 4.7
-##   `VolumetricFog`, local valley `FogVolume` (`seed_mist.gdshader`), and true 3D
-##   velocity-stretched `GPUParticles3D` streaks (ZERO flat weather-curtain strips and
-##   ZERO `ParticleProcessMaterial` RID leaks).
-## - Rare Anomalous Event Modes (`ARCANE_DUSK`, `BLOOD_MOON`, `ASH_TEMPEST` — Opt 3)
-##   are strictly gated behind explicit world-event triggers (`trigger_anomalous_event`)
-##   and never activate as default day weather. Tuned for balanced contrast (bounded fog
-##   density, never muddy grey), warm lantern point-light lift, subtle forward-scattered
-##   god-ray shafts, and drifting ember / mana-mote GPU particles.
-## - Broadcasts live wind vector, daylight factor, sun direction/color, and Opt 1 / Opt 2
-##   water render style toggles to registered water, waterfall, and 3D-tilted flora shaders.
+## - Pure state/intent producer (`produce_lighting_intent()`) for weather, wetness, wind,
+##   cloud cover, fog bias, and rare gated Opt 3 anomalous world events (`ArcaneDusk`,
+##   `BloodMoon`, `AshTempest`).
+## - Routes ALL `DirectionalLight3D` and `WorldEnvironment` mutations exclusively through
+##   the single authoritative writer `SeedLightingFrame.apply_lighting_frame(...)` so
+##   weather ticks NEVER conflict with `AtmosphereController`, `SeedReliefSkyline`, or
+##   `SeedPerfTelemetryV2` quality tiers.
+## - Manages local valley `FogVolume` (`seed_mist.gdshader`), warm lantern point-light
+##   lift, true 3D velocity-stretched `GPUParticles3D` streaks (ZERO `ParticleProcessMaterial`
+##   RID leaks), and broadcasts live wind, daylight, sun direction/color, and Opt 1 / Opt 2
+##   water render style toggles to registered water, waterfall, and flora shaders.
 
 enum EverydayWeather {
 	CLEAR = 0,
@@ -40,15 +39,15 @@ const PARTICLE_PROCESS_SHADER_PATH: String = "res://shaders/seed_particles.gdsha
 const PARTICLE_DRAW_SHADER_PATH: String = "res://shaders/seed_soft_particle.gdshader"
 const MIST_SHADER_PATH: String = "res://shaders/seed_mist.gdshader"
 
-@export_range(0.0, 1.0, 0.001) var day_phase01: float = 0.44
-@export var sun_azimuth_degrees: float = 34.0
+@export_range(0.0, 1.0, 0.001) var day_phase01: float = SeedLightingFrame.DEFAULT_HERO_DAY_PHASE01
+@export var sun_azimuth_degrees: float = SeedLightingFrame.DEFAULT_SUN_AZIMUTH_DEG
 @export var everyday_weather: EverydayWeather = EverydayWeather.CLEAR
 @export var quality_tier: String = "high"
+@export var defer_lighting_apply: bool = false
 
 var _sun_light: DirectionalLight3D = null
 var _world_env: WorldEnvironment = null
 var _environment: Environment = null
-var _sky_material: ProceduralSkyMaterial = null
 var _owns_sun: bool = false
 var _owns_env: bool = false
 
@@ -87,12 +86,16 @@ var _sim_time_s: float = 0.0
 var _wind_vector: Vector3 = Vector3(3.8, 0.0, -1.4)
 var _base_wind_dir: Vector3 = Vector3(0.92, 0.0, -0.39).normalized()
 var _wind_speed_mps: float = 4.0
-var _sun_direction: Vector3 = Vector3(0.35, 0.80, 0.48).normalized()
-var _sun_color: Color = Color(1.0, 0.96, 0.88, 1.0)
+var _sun_direction: Vector3 = SeedLightingFrame.compute_sun_direction(
+	SeedLightingFrame.compute_solar_elevation_rad_from_hour(SeedLightingFrame.DEFAULT_HERO_TIME_OF_DAY_H),
+	SeedLightingFrame.DEFAULT_SUN_AZIMUTH_DEG
+)
+var _sun_color: Color = Color(1.0, 0.851, 0.651, 1.0)
 var _daylight_factor: float = 1.0
 var _lantern_lift_multiplier: float = 1.0
 var _snow_dusting_01: float = 0.0
 var _wet_gloss_01: float = 0.0
+var _last_lighting_frame: Dictionary = {}
 var _is_shut_down: bool = false
 
 
@@ -138,7 +141,15 @@ func attach_to_world(
 		add_child(_world_env)
 		_owns_env = true
 
-	_ensure_environment_resources()
+	# If another producer already established an authoritative frame on this target, adopt its time/tier
+	var existing_frame: Dictionary = SeedLightingFrame.get_last_applied_frame(_world_env, _sun_light)
+	var update_time_on_attach: bool = existing_frame.is_empty()
+	if not existing_frame.is_empty():
+		day_phase01 = float(existing_frame.get("day_phase01", day_phase01))
+		quality_tier = str(existing_frame.get("quality_tier", quality_tier)).to_lower()
+	else:
+		quality_tier = SeedLightingFrame.get_authoritative_quality_tier(_world_env, _sun_light, quality_tier).to_lower()
+
 	_ensure_volumetric_and_particle_nodes()
 
 	for m: Variant in water_materials:
@@ -156,7 +167,7 @@ func attach_to_world(
 	_anomalous_event_id = ""
 	_anomalous_remaining_s = 0.0
 	_anomalous_blend_01 = 0.0
-	_apply_atmosphere_state()
+	_apply_atmosphere_state(update_time_on_attach, true, true)
 
 	return {
 		"ok": true,
@@ -166,6 +177,7 @@ func attach_to_world(
 		"registered_water_materials": _water_materials.size(),
 		"registered_waterfall_materials": _waterfall_materials.size(),
 		"registered_flora_materials": _flora_materials.size(),
+		"lighting_writer": SeedLightingFrame.WRITER_ID,
 	}
 
 
@@ -217,7 +229,25 @@ func get_water_render_style() -> int:
 
 func set_day_phase(phase01: float) -> void:
 	day_phase01 = fposmod(phase01, 1.0)
-	_apply_atmosphere_state()
+	_apply_atmosphere_state(true, false, false)
+
+
+func set_quality_tier(tier: String) -> Dictionary:
+	var norm_title: String = SeedLightingFrame.normalize_quality_tier(tier)
+	quality_tier = norm_title.to_lower()
+	var existing_frame: Dictionary = SeedLightingFrame.get_last_applied_frame(_world_env, _sun_light)
+	var already_applied: bool = (not existing_frame.is_empty()) and str(existing_frame.get("quality_tier", "")) == norm_title
+	if already_applied:
+		_sync_from_authoritative_frame()
+	else:
+		_apply_atmosphere_state(false, false, false, true)
+	return SeedLightingFrame.get_tier_lighting_profile(norm_title)
+
+
+func get_quality_tier() -> String:
+	if _world_env != null or _sun_light != null:
+		quality_tier = SeedLightingFrame.get_authoritative_quality_tier(_world_env, _sun_light, quality_tier).to_lower()
+	return quality_tier
 
 
 func set_base_wind_direction(dir_xz: Vector3) -> void:
@@ -231,7 +261,7 @@ func set_base_wind_direction(dir_xz: Vector3) -> void:
 ## Switch everyday Opt 2 weather state (never triggers Opt 3 anomalous events).
 func set_everyday_weather(weather: Variant) -> Dictionary:
 	everyday_weather = _parse_everyday_weather(weather)
-	_apply_atmosphere_state()
+	_apply_atmosphere_state(false, true, false)
 	return get_weather_state()
 
 
@@ -250,7 +280,7 @@ func trigger_anomalous_event(mode: Variant, event_id: String, duration_s: float 
 	_anomalous_event_id = clean_id
 	_anomalous_remaining_s = maxf(duration_s, 1.0)
 	_anomalous_blend_01 = 1.0
-	_apply_atmosphere_state()
+	_apply_atmosphere_state(false, false, true)
 	return {
 		"accepted": true,
 		"event_id": _anomalous_event_id,
@@ -265,7 +295,7 @@ func clear_anomalous_event() -> Dictionary:
 	_anomalous_event_id = ""
 	_anomalous_remaining_s = 0.0
 	_anomalous_blend_01 = 0.0
-	_apply_atmosphere_state()
+	_apply_atmosphere_state(false, false, true)
 	return get_weather_state()
 
 
@@ -279,7 +309,10 @@ func step_atmosphere(dt_s: float, focus_world_pos: Vector3 = Vector3.ZERO) -> Di
 			_anomalous_mode = AnomalousEventMode.NONE
 			_anomalous_event_id = ""
 			_anomalous_blend_01 = 0.0
-			_apply_atmosphere_state()
+			_apply_atmosphere_state(false, false, true)
+	else:
+		# Synchronize cached lighting readout from single authoritative SeedLightingFrame
+		_sync_from_authoritative_frame()
 
 	# Smoothly accumulate/melt snow dusting and surface wet gloss
 	var target_snow: float = 0.85 if everyday_weather == EverydayWeather.SNOW else 0.0
@@ -309,7 +342,39 @@ func get_wind_vector() -> Vector3:
 
 
 func get_daylight_factor() -> float:
+	_sync_from_authoritative_frame()
 	return _daylight_factor
+
+
+func get_sun_direction() -> Vector3:
+	_sync_from_authoritative_frame()
+	return _sun_direction
+
+
+func get_last_lighting_frame() -> Dictionary:
+	if not _last_lighting_frame.is_empty():
+		return _last_lighting_frame.duplicate(true)
+	return SeedLightingFrame.get_last_applied_frame(_world_env, _sun_light)
+
+
+## Pure state/intent producer: returns canonical weather & time intent without mutating scene nodes.
+func produce_lighting_intent() -> Dictionary:
+	var ev: Dictionary = _get_everyday_profile(everyday_weather)
+	return {
+		"producer": "SeedAtmosphereWeatherV2",
+		"time_of_day_h": fposmod(day_phase01 * 24.0, 24.0),
+		"day_phase01": fposmod(day_phase01, 1.0),
+		"weather_id": _everyday_weather_to_id(everyday_weather),
+		"wetness": clampf(maxf(_wet_gloss_01, float(ev["wetness_target"])), 0.0, 1.0),
+		"wind_vec": _wind_vector,
+		"cloud_cover": float(ev["cloud_cover"]),
+		"fog_bias": float(ev["fog_bias"]),
+		"sun_azimuth_degrees": sun_azimuth_degrees,
+		"has_explicit_solar_elevation": false,
+		"anomalous_mode": _anomalous_mode_to_id(_anomalous_mode),
+		"anomalous_active": _anomalous_mode != AnomalousEventMode.NONE,
+		"quality_tier": SeedLightingFrame.normalize_quality_tier(quality_tier),
+	}
 
 
 func get_everyday_weather_name() -> String:
@@ -341,6 +406,7 @@ func get_anomalous_mode_name() -> String:
 
 
 func get_weather_state() -> Dictionary:
+	_sync_from_authoritative_frame()
 	var vol_density: float = _environment.volumetric_fog_density if _environment != null else 0.0
 	var vol_aniso: float = _environment.volumetric_fog_anisotropy if _environment != null else 0.0
 	var sun_vol_energy: float = _sun_light.light_volumetric_fog_energy if (_sun_light != null and is_instance_valid(_sun_light)) else 0.0
@@ -355,6 +421,7 @@ func get_weather_state() -> Dictionary:
 		"anomalous_remaining_s": _anomalous_remaining_s,
 		"day_phase01": day_phase01,
 		"daylight_factor": _daylight_factor,
+		"sun_direction": _sun_direction,
 		"wind_vector": _wind_vector,
 		"wind_speed_mps": _wind_vector.length(),
 		"volumetric_fog_enabled": _environment.volumetric_fog_enabled if _environment != null else false,
@@ -368,12 +435,16 @@ func get_weather_state() -> Dictionary:
 		"water_render_style": _water_render_style,
 		"snow_dusting_01": _snow_dusting_01,
 		"wet_gloss_01": _wet_gloss_01,
+		"quality_tier": get_quality_tier(),
+		"lighting_writer": SeedLightingFrame.WRITER_ID,
 	}
 
 
 func shutdown() -> Dictionary:
 	if _is_shut_down:
 		return {"shutdown_complete": true, "remaining_children": get_child_count()}
+
+	SeedLightingFrame.clear_target_state(_world_env, _sun_light)
 
 	_free_particle_rig(_precip_particles, _precip_process_mat, _precip_draw_mat, _precip_quad)
 	_precip_particles = null
@@ -417,7 +488,6 @@ func shutdown() -> Dictionary:
 		_world_env.free()
 	_world_env = null
 	_environment = null
-	_sky_material = null
 	_owns_env = false
 
 	_process_shader = null
@@ -427,6 +497,7 @@ func shutdown() -> Dictionary:
 	_flora_materials.clear()
 	_lantern_lights.clear()
 	_lantern_base_energies.clear()
+	_last_lighting_frame.clear()
 	_is_shut_down = true
 
 	return {
@@ -455,22 +526,6 @@ func _free_particle_rig(
 		draw_mat.shader = null
 	if quad != null:
 		quad.material = null
-
-
-func _ensure_environment_resources() -> void:
-	if _world_env == null or not is_instance_valid(_world_env):
-		return
-	if _world_env.environment == null:
-		_world_env.environment = Environment.new()
-	_environment = _world_env.environment
-	_environment.background_mode = Environment.BG_SKY
-	if _environment.sky == null:
-		_environment.sky = Sky.new()
-	if _environment.sky.sky_material is ProceduralSkyMaterial:
-		_sky_material = _environment.sky.sky_material as ProceduralSkyMaterial
-	else:
-		_sky_material = ProceduralSkyMaterial.new()
-		_environment.sky.sky_material = _sky_material
 
 
 func _ensure_volumetric_and_particle_nodes() -> void:
@@ -558,112 +613,79 @@ func _recompute_wind_vector() -> void:
 	_wind_vector = _base_wind_dir * _wind_speed_mps
 
 
-func _apply_atmosphere_state() -> void:
-	_ensure_environment_resources()
+func _sync_from_authoritative_frame() -> void:
+	if _world_env != null and is_instance_valid(_world_env):
+		_environment = _world_env.environment
+	var live_frame: Dictionary = SeedLightingFrame.get_last_applied_frame(_world_env, _sun_light)
+	if live_frame.is_empty():
+		return
+	_last_lighting_frame = live_frame
+	day_phase01 = float(live_frame.get("day_phase01", day_phase01))
+	quality_tier = str(live_frame.get("quality_tier", quality_tier)).to_lower()
+	var sun_d: Dictionary = live_frame.get("sun", {}) as Dictionary
+	if sun_d.has("direction") and sun_d["direction"] is Vector3:
+		_sun_direction = sun_d["direction"] as Vector3
+	if sun_d.has("color") and sun_d["color"] is Color:
+		_sun_color = sun_d["color"] as Color
+	var metrics_d: Dictionary = live_frame.get("metrics", {}) as Dictionary
+	if metrics_d.has("daylight_factor"):
+		_daylight_factor = float(metrics_d["daylight_factor"])
+	if metrics_d.has("lantern_lift_multiplier"):
+		_lantern_lift_multiplier = float(metrics_d["lantern_lift_multiplier"])
+
+
+## Routes ALL SunLight / WorldEnvironment mutations exclusively through SeedLightingFrame.
+func _apply_atmosphere_state(
+	update_time: bool = true,
+	update_weather: bool = true,
+	update_anomalous: bool = true,
+	update_tier: bool = false
+) -> void:
 	_ensure_volumetric_and_particle_nodes()
 	_recompute_wind_vector()
 
-	var sun_angle_rad: float = (day_phase01 - 0.25) * TAU
-	var sun_height: float = sin(sun_angle_rad)
-	var solar_elev_rad: float = asin(clampf(sun_height, -1.0, 1.0))
-	var az_rad: float = deg_to_rad(sun_azimuth_degrees)
-	_sun_direction = Vector3(
-		cos(solar_elev_rad) * sin(az_rad),
-		sin(solar_elev_rad),
-		cos(solar_elev_rad) * cos(az_rad)
-	).normalized()
+	var intent: Dictionary = produce_lighting_intent()
+	var opts: Dictionary = {
+		"update_time": update_time,
+		"update_weather": update_weather,
+		"update_anomalous": update_anomalous,
+		"update_tier": update_tier,
+		"defer_apply": defer_lighting_apply,
+	}
+	var apply_res: Dictionary = SeedLightingFrame.submit_producer_intent(
+		"SeedAtmosphereWeatherV2",
+		intent,
+		_sun_light,
+		_world_env,
+		null,
+		opts
+	)
 
-	var base_daylight: float = clampf((sun_height + 0.14) / 1.14, 0.0, 1.0)
-	var twilight: float = clampf(1.0 - absf(sun_height) * 3.0, 0.0, 1.0)
+	if _world_env != null and is_instance_valid(_world_env):
+		_environment = _world_env.environment
+
+	var resolved_frame: Dictionary = apply_res.get("frame", {}) as Dictionary
+	var vol_albedo: Color = Color(0.86, 0.88, 0.92, 1.0)
+	if not resolved_frame.is_empty():
+		_last_lighting_frame = resolved_frame.duplicate(true)
+		day_phase01 = float(resolved_frame.get("day_phase01", day_phase01))
+		quality_tier = str(resolved_frame.get("quality_tier", quality_tier)).to_lower()
+		var sun_d: Dictionary = resolved_frame.get("sun", {}) as Dictionary
+		if sun_d.has("direction") and sun_d["direction"] is Vector3:
+			_sun_direction = sun_d["direction"] as Vector3
+		if sun_d.has("color") and sun_d["color"] is Color:
+			_sun_color = sun_d["color"] as Color
+		var metrics_d: Dictionary = resolved_frame.get("metrics", {}) as Dictionary
+		_daylight_factor = float(metrics_d.get("daylight_factor", _daylight_factor))
+		_lantern_lift_multiplier = float(metrics_d.get("lantern_lift_multiplier", _lantern_lift_multiplier))
+		var fog_d: Dictionary = resolved_frame.get("fog", {}) as Dictionary
+		vol_albedo = fog_d.get("volumetric_fog_albedo", vol_albedo) as Color
+
 	var ev: Dictionary = _get_everyday_profile(everyday_weather)
-
-	var sky_top: Color = Color(0.04, 0.06, 0.13, 1.0).lerp(Color(0.17, 0.46, 0.80, 1.0), base_daylight)
-	var sky_horizon: Color = Color(0.08, 0.12, 0.21, 1.0).lerp(Color(0.64, 0.80, 0.94, 1.0), base_daylight).lerp(Color(0.92, 0.56, 0.34, 1.0), twilight * 0.65)
-	var ev_sky_tint: Color = ev["sky_tint"] as Color
-	var ev_tint_w: float = float(ev["sky_tint_weight"])
-	sky_top = sky_top.lerp(ev_sky_tint.darkened(0.18), ev_tint_w)
-	sky_horizon = sky_horizon.lerp(ev_sky_tint, ev_tint_w)
-
-	var sun_col: Color = Color(0.45, 0.58, 0.86, 1.0).lerp(Color(1.0, 0.96, 0.88, 1.0), base_daylight).lerp(Color(1.0, 0.64, 0.36, 1.0), twilight * 0.72)
-	var sun_energy: float = lerpf(0.16, 1.38, pow(base_daylight, 0.85)) * float(ev["light_mult"])
-	var vol_density: float = float(ev["vol_fog_density"])
-	var vol_albedo: Color = sky_horizon.lerp(ev["fog_tint"] as Color, 0.55)
-	var vol_emission: Color = Color(0.0, 0.0, 0.0, 1.0)
-	var vol_emission_energy: float = 0.0
-	var vol_aniso: float = float(ev["vol_anisotropy"])
-	var god_ray_energy: float = float(ev["god_ray_energy"])
-	var contrast_adj: float = 1.03
-	var sat_adj: float = 1.04
-	var ambient_energy: float = lerpf(0.28, 0.84, base_daylight) * lerpf(0.76, 1.0, float(ev["light_mult"]))
-	var lantern_lift: float = lerpf(1.25, 1.0, base_daylight)
 	var local_mist_density: float = float(ev["valley_mist_density"])
-
-	# Opt 3 Rare Anomalous Event Overlay (strictly gated, iterated for crisp contrast + warm lantern lift)
 	if _anomalous_mode != AnomalousEventMode.NONE:
-		var an: Dictionary = _get_anomalous_profile(_anomalous_mode)
-		sky_top = an["sky_top"] as Color
-		sky_horizon = an["sky_horizon"] as Color
-		sun_col = an["sun_color"] as Color
-		sun_energy = float(an["sun_energy"])
-		vol_density = float(an["vol_fog_density"]) # strictly <= 0.032 (never muddy grey!)
-		vol_albedo = an["vol_fog_albedo"] as Color
-		vol_emission = an["vol_fog_emission"] as Color
-		vol_emission_energy = float(an["vol_fog_emission_energy"])
-		vol_aniso = float(an["vol_anisotropy"])    # 0.68..0.78 forward-scatter god-ray shafts
-		god_ray_energy = float(an["god_ray_energy"])
-		contrast_adj = float(an["contrast"])
-		sat_adj = float(an["saturation"])
-		ambient_energy = float(an["ambient_energy"])
-		lantern_lift = float(an["lantern_lift_multiplier"])
+		var an: Dictionary = _get_anomalous_fx_profile(_anomalous_mode)
 		local_mist_density = maxf(local_mist_density, float(an["valley_mist_density"]))
-		_daylight_factor = float(an["effective_daylight_factor"])
-	else:
-		_daylight_factor = base_daylight * lerpf(0.68, 1.0, float(ev["light_mult"]))
-
-	_sun_color = sun_col
-	_lantern_lift_multiplier = lantern_lift
-
-	if _sun_light != null and is_instance_valid(_sun_light):
-		var pitch_deg: float = -clampf(rad_to_deg(asin(clampf(sun_height, -0.95, 0.95))), -78.0, 78.0)
-		if _anomalous_mode != AnomalousEventMode.NONE:
-			# Elevated crisp god-ray angle during rare anomalous events
-			pitch_deg = -26.0 if _anomalous_mode == AnomalousEventMode.ARCANE_DUSK else (-32.0 if _anomalous_mode == AnomalousEventMode.BLOOD_MOON else -22.0)
-		elif sun_height < -0.05:
-			pitch_deg = -clampf(rad_to_deg(asin(clampf(-sun_height, 0.14, 0.85))), 12.0, 62.0)
-		_sun_light.rotation_degrees = Vector3(pitch_deg, sun_azimuth_degrees, 0.0)
-		_sun_light.light_color = sun_col
-		_sun_light.light_energy = sun_energy
-		_sun_light.light_volumetric_fog_energy = god_ray_energy
-
-	if _sky_material != null:
-		_sky_material.sky_top_color = sky_top
-		_sky_material.sky_horizon_color = sky_horizon
-		_sky_material.ground_bottom_color = sky_top.darkened(0.55)
-		_sky_material.ground_horizon_color = sky_horizon.darkened(0.28)
-		_sky_material.sky_energy_multiplier = lerpf(0.42, 1.12, _daylight_factor)
-
-	if _environment != null:
-		_environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-		_environment.ambient_light_energy = ambient_energy
-		_environment.fog_enabled = true
-		_environment.fog_light_color = vol_albedo
-		_environment.fog_density = clampf(vol_density * 0.24, 0.0005, 0.012)
-		_environment.fog_aerial_perspective = 0.45
-
-		_environment.volumetric_fog_enabled = true
-		_environment.volumetric_fog_density = clampf(vol_density, 0.001, 0.036)
-		_environment.volumetric_fog_albedo = vol_albedo
-		_environment.volumetric_fog_emission = vol_emission
-		_environment.volumetric_fog_emission_energy = vol_emission_energy
-		_environment.volumetric_fog_anisotropy = clampf(vol_aniso, 0.0, 0.85)
-		_environment.volumetric_fog_length = 128.0
-		_environment.volumetric_fog_detail_spread = 2.0
-		_environment.volumetric_fog_ambient_inject = 0.35
-
-		_environment.adjustment_enabled = true
-		_environment.adjustment_contrast = contrast_adj
-		_environment.adjustment_saturation = sat_adj
-		_environment.adjustment_brightness = 1.02 if _anomalous_mode != AnomalousEventMode.NONE else 1.0
 
 	if _valley_fog_material != null:
 		_valley_fog_material.set_shader_parameter("mist_density", clampf(local_mist_density, 0.0, 0.45))
@@ -751,7 +773,7 @@ func _configure_anomalous_particles() -> void:
 	if not active or _anomalous_process_mat == null or _anomalous_draw_mat == null:
 		return
 
-	var an: Dictionary = _get_anomalous_profile(_anomalous_mode)
+	var an: Dictionary = _get_anomalous_fx_profile(_anomalous_mode)
 	var col_start: Color = an["mote_color_start"] as Color
 	var col_end: Color = an["mote_color_end"] as Color
 	var is_ash: bool = _anomalous_mode == AnomalousEventMode.ASH_TEMPEST
@@ -813,7 +835,7 @@ func _push_flora_uniforms(mat: ShaderMaterial) -> void:
 	mat.set_shader_parameter("snow_dusting_01", _snow_dusting_01)
 	mat.set_shader_parameter("wet_gloss_01", _wet_gloss_01)
 	if _anomalous_mode != AnomalousEventMode.NONE:
-		var an: Dictionary = _get_anomalous_profile(_anomalous_mode)
+		var an: Dictionary = _get_anomalous_fx_profile(_anomalous_mode)
 		mat.set_shader_parameter("anomalous_tint", an["flora_tint"] as Color)
 	else:
 		mat.set_shader_parameter("anomalous_tint", Color(1.0, 1.0, 1.0, 0.0))
@@ -863,102 +885,91 @@ func _parse_anomalous_mode(mode: Variant) -> AnomalousEventMode:
 	return AnomalousEventMode.NONE
 
 
+func _everyday_weather_to_id(mode: EverydayWeather) -> String:
+	match mode:
+		EverydayWeather.OVERCAST:
+			return "overcast"
+		EverydayWeather.RAIN:
+			return "rain"
+		EverydayWeather.STORM:
+			return "storm"
+		EverydayWeather.SNOW:
+			return "snow"
+		EverydayWeather.VALLEY_MIST:
+			return "valley_mist"
+		_:
+			return "clear"
+
+
+func _anomalous_mode_to_id(mode: AnomalousEventMode) -> String:
+	match mode:
+		AnomalousEventMode.ARCANE_DUSK:
+			return "arcane_dusk"
+		AnomalousEventMode.BLOOD_MOON:
+			return "blood_moon"
+		AnomalousEventMode.ASH_TEMPEST:
+			return "ash_tempest"
+		_:
+			return "none"
+
+
 func _get_everyday_profile(mode: EverydayWeather) -> Dictionary:
 	match mode:
 		EverydayWeather.OVERCAST:
 			return {
-				"light_mult": 0.72,
-				"vol_fog_density": 0.011,
-				"vol_anisotropy": 0.48,
-				"god_ray_energy": 0.65,
-				"sky_tint": Color(0.58, 0.64, 0.70, 1.0),
-				"sky_tint_weight": 0.48,
-				"fog_tint": Color(0.64, 0.70, 0.76, 1.0),
 				"wind_speed_mps": 5.4,
 				"valley_mist_density": 0.06,
+				"cloud_cover": 0.72,
+				"fog_bias": 0.20,
+				"wetness_target": 0.10,
 			}
 		EverydayWeather.RAIN:
 			return {
-				"light_mult": 0.56,
-				"vol_fog_density": 0.016,
-				"vol_anisotropy": 0.52,
-				"god_ray_energy": 0.45,
-				"sky_tint": Color(0.42, 0.50, 0.59, 1.0),
-				"sky_tint_weight": 0.62,
-				"fog_tint": Color(0.48, 0.56, 0.64, 1.0),
 				"wind_speed_mps": 7.8,
 				"valley_mist_density": 0.11,
+				"cloud_cover": 0.85,
+				"fog_bias": 0.30,
+				"wetness_target": 0.85,
 			}
 		EverydayWeather.STORM:
 			return {
-				"light_mult": 0.44,
-				"vol_fog_density": 0.022,
-				"vol_anisotropy": 0.58,
-				"god_ray_energy": 0.75,
-				"sky_tint": Color(0.28, 0.35, 0.45, 1.0),
-				"sky_tint_weight": 0.74,
-				"fog_tint": Color(0.36, 0.43, 0.52, 1.0),
 				"wind_speed_mps": 13.2,
 				"valley_mist_density": 0.14,
+				"cloud_cover": 0.94,
+				"fog_bias": 0.40,
+				"wetness_target": 0.95,
 			}
 		EverydayWeather.SNOW:
 			return {
-				"light_mult": 0.76,
-				"vol_fog_density": 0.015,
-				"vol_anisotropy": 0.45,
-				"god_ray_energy": 0.55,
-				"sky_tint": Color(0.76, 0.83, 0.90, 1.0),
-				"sky_tint_weight": 0.56,
-				"fog_tint": Color(0.84, 0.89, 0.95, 1.0),
 				"wind_speed_mps": 6.2,
 				"valley_mist_density": 0.10,
+				"cloud_cover": 0.78,
+				"fog_bias": 0.28,
+				"wetness_target": 0.25,
 			}
 		EverydayWeather.VALLEY_MIST:
 			return {
-				"light_mult": 0.82,
-				"vol_fog_density": 0.018,
-				"vol_anisotropy": 0.66,
-				"god_ray_energy": 1.25,
-				"sky_tint": Color(0.70, 0.80, 0.86, 1.0),
-				"sky_tint_weight": 0.34,
-				"fog_tint": Color(0.78, 0.86, 0.90, 1.0),
 				"wind_speed_mps": 2.4,
 				"valley_mist_density": 0.24,
+				"cloud_cover": 0.48,
+				"fog_bias": 0.35,
+				"wetness_target": 0.35,
 			}
 		_:
 			return {
-				"light_mult": 1.0,
-				"vol_fog_density": 0.0055,
-				"vol_anisotropy": 0.62,
-				"god_ray_energy": 1.0,
-				"sky_tint": Color(0.60, 0.78, 0.95, 1.0),
-				"sky_tint_weight": 0.06,
-				"fog_tint": Color(0.70, 0.82, 0.92, 1.0),
 				"wind_speed_mps": 4.2,
 				"valley_mist_density": 0.03,
+				"cloud_cover": 0.18,
+				"fog_bias": 0.0,
+				"wetness_target": 0.0,
 			}
 
 
-func _get_anomalous_profile(mode: AnomalousEventMode) -> Dictionary:
+func _get_anomalous_fx_profile(mode: AnomalousEventMode) -> Dictionary:
 	match mode:
 		AnomalousEventMode.ARCANE_DUSK:
 			return {
-				"sky_top": Color(0.11, 0.09, 0.28, 1.0),
-				"sky_horizon": Color(0.46, 0.30, 0.64, 1.0),
-				"sun_color": Color(0.78, 0.68, 1.0, 1.0),
-				"sun_energy": 0.92,
-				"vol_fog_density": 0.019,
-				"vol_fog_albedo": Color(0.42, 0.34, 0.62, 1.0),
-				"vol_fog_emission": Color(0.18, 0.14, 0.34, 1.0),
-				"vol_fog_emission_energy": 0.14,
-				"vol_anisotropy": 0.74,
-				"god_ray_energy": 2.15,
-				"contrast": 1.12,
-				"saturation": 1.14,
-				"ambient_energy": 0.56,
-				"lantern_lift_multiplier": 1.65,
 				"valley_mist_density": 0.14,
-				"effective_daylight_factor": 0.52,
 				"mote_color_start": Color(0.64, 0.86, 1.0, 0.92),
 				"mote_color_end": Color(0.58, 0.34, 0.96, 0.0),
 				"mote_emission_energy": 2.2,
@@ -966,46 +977,15 @@ func _get_anomalous_profile(mode: AnomalousEventMode) -> Dictionary:
 			}
 		AnomalousEventMode.BLOOD_MOON:
 			return {
-				"sky_top": Color(0.12, 0.04, 0.09, 1.0),
-				"sky_horizon": Color(0.56, 0.18, 0.18, 1.0),
-				"sun_color": Color(1.0, 0.44, 0.36, 1.0),
-				"sun_energy": 0.86,
-				"vol_fog_density": 0.017,
-				"vol_fog_albedo": Color(0.46, 0.20, 0.22, 1.0),
-				"vol_fog_emission": Color(0.24, 0.06, 0.06, 1.0),
-				"vol_fog_emission_energy": 0.12,
-				"vol_anisotropy": 0.72,
-				"god_ray_energy": 1.95,
-				"contrast": 1.14,
-				"saturation": 1.12,
-				"ambient_energy": 0.48,
-				"lantern_lift_multiplier": 1.80,
 				"valley_mist_density": 0.13,
-				"effective_daylight_factor": 0.42,
 				"mote_color_start": Color(1.0, 0.54, 0.34, 0.92),
 				"mote_color_end": Color(0.72, 0.12, 0.14, 0.0),
 				"mote_emission_energy": 2.0,
 				"flora_tint": Color(1.08, 0.78, 0.76, 0.30),
 			}
 		_:
-			# ASH_TEMPEST (balanced fiery cinder atmosphere, never murky grey!)
 			return {
-				"sky_top": Color(0.18, 0.11, 0.10, 1.0),
-				"sky_horizon": Color(0.66, 0.36, 0.20, 1.0),
-				"sun_color": Color(1.0, 0.68, 0.40, 1.0),
-				"sun_energy": 0.88,
-				"vol_fog_density": 0.026,
-				"vol_fog_albedo": Color(0.52, 0.34, 0.24, 1.0),
-				"vol_fog_emission": Color(0.32, 0.14, 0.06, 1.0),
-				"vol_fog_emission_energy": 0.16,
-				"vol_anisotropy": 0.68,
-				"god_ray_energy": 1.85,
-				"contrast": 1.10,
-				"saturation": 1.08,
-				"ambient_energy": 0.52,
-				"lantern_lift_multiplier": 1.72,
 				"valley_mist_density": 0.18,
-				"effective_daylight_factor": 0.48,
 				"mote_color_start": Color(1.0, 0.72, 0.28, 0.96),
 				"mote_color_end": Color(0.84, 0.24, 0.06, 0.0),
 				"mote_emission_energy": 2.6,
