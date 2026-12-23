@@ -7,6 +7,11 @@
  */
 
 import dispatchedRegistryData from './dispatchedAnnotations.json' with { type: 'json' };
+import {
+  getAnnotationPresetByCode,
+  resolveAnnotationPresetGroupId,
+  resolveIssueCodes,
+} from './AnnotationCategoryPresets.js';
 
 export const ANNOTATION_STORAGE_KEY = 'cc_showcase_annotations_v1';
 export const ANNOTATION_SCHEMA_VERSION = 1;
@@ -176,9 +181,21 @@ function normalizeCameraPose(pose) {
   };
 }
 
+function normalizeStyleVariant(raw) {
+  const val = String(raw || '').trim().toLowerCase();
+  if (val === 'v1' || val === 'varianta') return 'v1';
+  if (val === 'v2' || val === 'variantb') return 'v2';
+  return null;
+}
+
+function normalizeMotionClip(raw) {
+  const val = String(raw || '').trim();
+  return val || null;
+}
+
 function normalizeContext(ctx) {
   const src = ctx && typeof ctx === 'object' ? ctx : {};
-  return {
+  const out = {
     craft: String(src.craft || '').trim(),
     lighting: String(src.lighting || '').trim(),
     viewPreset: String(src.viewPreset || '').trim(),
@@ -188,13 +205,46 @@ function normalizeContext(ctx) {
     tab: String(src.tab || '').trim(),
     viewport: String(src.viewport || '').trim(),
   };
+  const styleVariant = normalizeStyleVariant(src.activeStyleVariant);
+  if (styleVariant) out.activeStyleVariant = styleVariant;
+  const motionClip = normalizeMotionClip(src.activeMotionClip);
+  if (motionClip) out.activeMotionClip = motionClip;
+  const motionLabel = String(src.activeMotionLabel || '').trim();
+  if (motionLabel) out.activeMotionLabel = motionLabel;
+  return out;
 }
 
 export function normalizeAnnotationRecord(raw, fallbackNow = new Date().toISOString()) {
   if (!raw || typeof raw !== 'object') return null;
+  const targetType = normalizeTargetType(raw.targetType);
   const targetId = String(raw.targetId || '').trim();
   const targetName = String(raw.targetName || targetId || '未命名条目').trim();
-  const tags = normalizeTags(raw.tags);
+  const packId = String(raw.packId || '').trim();
+  const category = String(raw.category || '').trim();
+  const presetGroup =
+    targetType === 'asset'
+      ? resolveAnnotationPresetGroupId({
+          presetGroup: raw.presetGroup,
+          assetCategory: raw.assetCategory,
+          category,
+          domain: raw.domain,
+          subCategory: raw.subCategory,
+          packId,
+          targetId,
+        })
+      : String(raw.presetGroup || '').trim();
+
+  let tags = normalizeTags(raw.tags);
+  const issueCodes = resolveIssueCodes({
+    issueCodes: raw.issueCodes,
+    tags,
+    groupId: presetGroup,
+  });
+  if (!tags.length && issueCodes.length) {
+    tags = normalizeTags(
+      issueCodes.map((code) => getAnnotationPresetByCode(code)?.label || code)
+    );
+  }
   const note = String(raw.note || '').trim();
   if (!tags.length && !note) return null;
 
@@ -221,19 +271,31 @@ export function normalizeAnnotationRecord(raw, fallbackNow = new Date().toISOStr
   const reopenedManually =
     status === ANNOTATION_STATUS_OPEN ? Boolean(raw.reopenedManually) : false;
 
+  const context = normalizeContext(raw.context);
+  const activeStyleVariant = normalizeStyleVariant(
+    raw.activeStyleVariant ?? context.activeStyleVariant
+  );
+  const activeMotionClip = normalizeMotionClip(
+    raw.activeMotionClip ?? context.activeMotionClip
+  );
+
   return {
     id: String(raw.id || '').trim() || generateAnnotationId(),
     createdAt,
     updatedAt,
-    targetType: normalizeTargetType(raw.targetType),
+    targetType,
     targetId: targetId || 'unknown',
     targetName,
-    packId: String(raw.packId || '').trim(),
-    category: String(raw.category || '').trim(),
+    packId,
+    category,
+    presetGroup,
     severity: normalizeSeverity(raw.severity),
     tags,
+    issueCodes,
+    activeStyleVariant,
+    activeMotionClip,
     note,
-    context: normalizeContext(raw.context),
+    context,
     status,
     dispatchedAt,
     dispatchedBatch,
@@ -245,6 +307,7 @@ function cloneRecord(rec) {
   return {
     ...rec,
     tags: [...rec.tags],
+    issueCodes: [...(rec.issueCodes || [])],
     context: {
       ...rec.context,
       cameraPose: rec.context.cameraPose ? { ...rec.context.cameraPose } : null,
@@ -354,11 +417,15 @@ function formatCraftShort(craft) {
   return craft;
 }
 
-function formatContextInline(ctx) {
+function formatContextInline(ctx, rec = null) {
   if (!ctx || typeof ctx !== 'object') return '-';
   const parts = [];
   const craft = formatCraftShort(ctx.craft);
   if (craft) parts.push(craft);
+  const styleVariant = rec?.activeStyleVariant || ctx.activeStyleVariant || null;
+  if (styleVariant) parts.push(`variant=${styleVariant}`);
+  const motionClip = rec?.activeMotionClip || ctx.activeMotionClip || null;
+  if (motionClip) parts.push(`clip=${motionClip}`);
   if (ctx.lighting) parts.push(ctx.lighting);
   if (ctx.viewPreset) parts.push(ctx.viewPreset);
   if (ctx.tab && !ctx.lighting && !craft) parts.push(ctx.tab);
@@ -476,12 +543,17 @@ export function formatForAgentMarkdown(records = [], options = {}) {
 
     for (const rec of group) {
       const sevLabel = SEVERITY_BY_ID[rec.severity]?.label || rec.severity;
-      const tagsText = rec.tags.length ? rec.tags.join('、') : '-';
+      const baseTagsText = rec.tags.length ? rec.tags.join('、') : '-';
+      const codesPart =
+        Array.isArray(rec.issueCodes) && rec.issueCodes.length > 0
+          ? ` [${rec.issueCodes.join(', ')}]`
+          : '';
+      const tagsText = `${baseTagsText}${codesPart}`;
       const noteText = rec.note || '-';
       const packCol = rec.packId || rec.category || '-';
       if (onlyOpen) {
         lines.push(
-          `| ${escapeMdCell(sevLabel)} | ${escapeMdCell(rec.targetName)} | \`${escapeMdCell(rec.targetId)}\` | ${escapeMdCell(packCol)} | ${escapeMdCell(tagsText)} | ${escapeMdCell(noteText)} | ${escapeMdCell(formatContextInline(rec.context))} |`
+          `| ${escapeMdCell(sevLabel)} | ${escapeMdCell(rec.targetName)} | \`${escapeMdCell(rec.targetId)}\` | ${escapeMdCell(packCol)} | ${escapeMdCell(tagsText)} | ${escapeMdCell(noteText)} | ${escapeMdCell(formatContextInline(rec.context, rec))} |`
         );
       } else {
         const statusCell = isAnnotationDispatched(rec)
@@ -490,7 +562,7 @@ export function formatForAgentMarkdown(records = [], options = {}) {
             : '已提交处理'
           : '未处理';
         lines.push(
-          `| ${escapeMdCell(statusCell)} | ${escapeMdCell(sevLabel)} | ${escapeMdCell(rec.targetName)} | \`${escapeMdCell(rec.targetId)}\` | ${escapeMdCell(packCol)} | ${escapeMdCell(tagsText)} | ${escapeMdCell(noteText)} | ${escapeMdCell(formatContextInline(rec.context))} |`
+          `| ${escapeMdCell(statusCell)} | ${escapeMdCell(sevLabel)} | ${escapeMdCell(rec.targetName)} | \`${escapeMdCell(rec.targetId)}\` | ${escapeMdCell(packCol)} | ${escapeMdCell(tagsText)} | ${escapeMdCell(noteText)} | ${escapeMdCell(formatContextInline(rec.context, rec))} |`
         );
       }
     }
@@ -905,10 +977,18 @@ export class AnnotationStore {
     if (idx < 0) return null;
     const prev = this._records[idx];
     const now = new Date().toISOString();
+    const hasExplicitTagsPatch = Object.prototype.hasOwnProperty.call(patch, 'tags');
+    const hasExplicitCodesPatch = Object.prototype.hasOwnProperty.call(patch, 'issueCodes');
+    const nextIssueCodes = hasExplicitCodesPatch
+      ? patch.issueCodes
+      : hasExplicitTagsPatch
+        ? []
+        : prev.issueCodes;
     const merged = normalizeAnnotationRecord(
       {
         ...prev,
         ...patch,
+        issueCodes: nextIssueCodes,
         id: prev.id,
         createdAt: prev.createdAt,
         updatedAt: now,

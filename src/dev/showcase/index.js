@@ -63,6 +63,20 @@ export {
   resolveAssetExpressionSpec,
 } from './ExpressionSpecController.js';
 
+export {
+  ANNOTATION_PRESET_BY_CODE,
+  ANNOTATION_PRESET_GROUP_IDS,
+  ANNOTATION_PRESET_GROUPS,
+  GENERAL_ANNOTATION_PRESETS,
+  getAnnotationPresetByCode,
+  getAnnotationPresetByLabel,
+  getPresetCountsByGroup,
+  inferSeverityFromPresets,
+  resolveAnnotationPresetGroupId,
+  resolveAnnotationPresets,
+  resolveIssueCodes,
+} from './AnnotationCategoryPresets.js';
+
 import {
   SHOWCASE_DEBUG_GLOBALS,
   resolveShowcaseGate,

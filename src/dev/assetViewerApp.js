@@ -3645,6 +3645,7 @@ export class AssetMuseumViewer {
     this._applyPreviewPausedState(false);
     this._syncMotionStageUiButtons();
     this._syncStageStatus?.();
+    this.showcaseExperience?.onViewerContextChanged?.();
     this.requestRender?.({ shadow: true });
     return cleanId;
   }
@@ -4149,32 +4150,72 @@ export class AssetMuseumViewer {
     const entry = item?.entry || null;
     const assetId = entry?.id || 'asset-viewer';
     const packPart = item?.packId ? `&pack=${encodeURIComponent(item.packId)}` : '';
-    const variantPart =
-      item && isDualVariantAsset(item) && this.activeStyleVariant === 'v2' ? '&variant=v2' : '';
+    const isDual = Boolean(item && isDualVariantAsset(item));
+    const activeStyleVariant = isDual
+      ? this.activeStyleVariant === 'v2'
+        ? 'v2'
+        : 'v1'
+      : null;
+    const variantPart = isDual && activeStyleVariant === 'v2' ? '&variant=v2' : '';
     const url = entry?.id
       ? `./asset-viewer.html?asset=${encodeURIComponent(entry.id)}${packPart}${variantPart}&spin=0`
       : './asset-viewer.html';
+
+    const stageSnap = this.stageActionBar?.state?.getSnapshot?.() || null;
+    const activeStageItem = stageSnap?.activeItem || null;
+    const isMotionStage =
+      stageSnap?.mode === 'actions' ||
+      Boolean(this._motionStageV2) ||
+      typeof this.activeBuiltHandle?.animate === 'function' ||
+      Boolean(this.activeBuiltHandle?.heroModel);
+    const rawMotionClip = isMotionStage
+      ? String(
+          this._activeCombatSetId ||
+            this._motionStageV2?.getActiveClip?.() ||
+            activeStageItem?.clipKey ||
+            this.activeClip ||
+            ''
+        ).trim()
+      : '';
+    const activeMotionClip = rawMotionClip || null;
+    const activeMotionLabel = isMotionStage
+      ? String(activeStageItem?.label || this.activeViewPreset || '').trim()
+      : '';
+    const assetCategory = String(entry?.category || '').trim();
+    const domain = String(item?.domain || '').trim();
+    const domainLabel = DOMAIN_LABELS_ZH[domain] || '';
+
+    const context = {
+      craft: this.activeTelemetry?.craftTier || item?.craftTier || '',
+      lighting: lightPreset?.label || '',
+      viewPreset: this.activeViewPreset || '',
+      cameraPose: {
+        yaw: Number(this.yaw) || 0,
+        pitch: Number(this.pitch) || 0,
+        distance: Number(this.distance) || 0,
+      },
+      url,
+      page: 'asset-viewer',
+      tab: this.audit12Mode ? 'audit12' : '',
+    };
+    if (activeStyleVariant) context.activeStyleVariant = activeStyleVariant;
+    if (activeMotionClip) context.activeMotionClip = activeMotionClip;
+    if (activeMotionLabel) context.activeMotionLabel = activeMotionLabel;
 
     return {
       targetType: 'asset',
       targetId: assetId,
       targetName: entry?.name || entry?.id || '3D 素材画廊',
       packId: item?.packId || '',
-      category: DOMAIN_LABELS_ZH[item?.domain] || entry?.category || item?.domain || '',
+      category: assetCategory || domainLabel || domain || '',
+      assetCategory,
+      domain,
+      domainLabel,
+      subCategory: String(entry?.subCategory || '').trim(),
+      activeStyleVariant,
+      activeMotionClip,
       indexLabel,
-      context: {
-        craft: this.activeTelemetry?.craftTier || item?.craftTier || '',
-        lighting: lightPreset?.label || '',
-        viewPreset: this.activeViewPreset || '',
-        cameraPose: {
-          yaw: Number(this.yaw) || 0,
-          pitch: Number(this.pitch) || 0,
-          distance: Number(this.distance) || 0,
-        },
-        url,
-        page: 'asset-viewer',
-        tab: this.audit12Mode ? 'audit12' : '',
-      },
+      context,
     };
   }
 
