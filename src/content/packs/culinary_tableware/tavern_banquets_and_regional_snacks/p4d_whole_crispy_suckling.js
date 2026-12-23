@@ -7,7 +7,7 @@
  * - Grand oval hammered-brass banquet platter (`metallic_forged`) with rolled
  *   rim and end handles seated on carved walnut riser feet grounded flush at
  *   y = 0 across both LOD0 and LOD1.
- * - Glazed lacquered mahogany-amber crispy whole roast suckling pig (`matte_voxel`
+ * - Glazed lacquered mahogany-amber crispy whole roast suckling pig (semantic culinary/tableware materials
  *   with `translucent_crystal` crackling lacquer sheen) holding a glossy rosy
  *   apple in its mouth, resting on a bed of ruffled green lettuce leaves,
  *   accompanied by a glazed ceramic plum-hoisin dipping bowl (`glazed_ceramic`),
@@ -89,7 +89,7 @@ function buildWalnutRisers(g, pal) {
           const z = CZ + dz;
           if (!inBounds(x, y, z)) continue;
           const col = y === 0 ? pal.walnutBase(x, y, z) : pal.walnutWarm(x, y, z);
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'matte_organic');
         }
       }
     }
@@ -163,7 +163,7 @@ function buildLettuceBed(g, pal, isLod1) {
       const col = isRib
         ? pal.lettuceRib(x, y, z)
         : (d > 0.72 ? pal.lettuceBright(x, y, z) : pal.lettuceDark(x, y, z));
-      g.set(x, y, z, col, 'matte_voxel');
+      g.set(x, y, z, col, 'matte_organic');
     }
   }
 }
@@ -193,10 +193,10 @@ function buildRoastSucklingPig(g, pal, isLod1) {
           const col = y >= 17 ? pal.lacquerAmber(x, y, z) : pal.lacquerMahogany(x, y, z);
           g.set(x, y, z, col, 'translucent_crystal');
         } else if (isScore) {
-          g.set(x, y, z, pal.crackleChar(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.crackleChar(x, y, z), 'matte_organic');
         } else {
           const col = y <= 8 ? pal.roastGold(x, y, z) : pal.roastMahogany(x, y, z);
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'matte_organic');
         }
       }
     }
@@ -219,7 +219,7 @@ function buildRoastSucklingPig(g, pal, isLod1) {
           const y = 5 + dy;
           const z = lg.cz + dz;
           const isTrotter = dx * lg.dirX >= 2 && dy <= 1;
-          g.set(x, y, z, isTrotter ? pal.crackleChar(x, y, z) : pal.roastMahogany(x, y, z), 'matte_voxel');
+          g.set(x, y, z, isTrotter ? pal.crackleChar(x, y, z) : pal.roastMahogany(x, y, z), 'matte_organic');
         }
       }
     }
@@ -230,7 +230,7 @@ function buildRoastSucklingPig(g, pal, isLod1) {
     const tx = CX - 19 - (i >= 2 ? 1 : 0);
     const ty = 12 + (i % 2);
     const tz = CZ + (i >= 3 ? 1 : 0);
-    g.set(tx, ty, tz, pal.crackleChar(tx, ty, tz), 'matte_voxel');
+    g.set(tx, ty, tz, pal.crackleChar(tx, ty, tz), 'matte_organic');
   }
 
   // 4. Sculpted roast pig head facing +X (x: CX + 12 .. CX + 22, gy = 7..17)
@@ -248,11 +248,11 @@ function buildRoastSucklingPig(g, pal, isLod1) {
         const isEye = x === CX + 17 && y === 14 && Math.abs(z - CZ) === 3;
         const isGlaze = y >= 14 && d > 0.82 && !isEye;
         if (isEye) {
-          g.set(x, y, z, pal.crackleChar(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.crackleChar(x, y, z), 'matte_organic');
         } else if (isGlaze) {
           g.set(x, y, z, pal.lacquerAmber(x, y, z), 'translucent_crystal');
         } else {
-          g.set(x, y, z, pal.roastMahogany(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.roastMahogany(x, y, z), 'matte_organic');
         }
       }
     }
@@ -267,7 +267,7 @@ function buildRoastSucklingPig(g, pal, isLod1) {
         const y = 16 + dy;
         const z = ez + (dy >= 3 ? side : 0);
         if (!inBounds(x, y, z)) continue;
-        g.set(x, y, z, dy >= 3 ? pal.crackleChar(x, y, z) : pal.roastGold(x, y, z), 'matte_voxel');
+        g.set(x, y, z, dy >= 3 ? pal.crackleChar(x, y, z) : pal.roastGold(x, y, z), 'matte_organic');
       }
     }
   }
@@ -284,13 +284,13 @@ function buildRoastSucklingPig(g, pal, isLod1) {
         const x = ax + dx;
         const z = az + dz;
         const isHighlight = y >= 11 && dx >= 0;
-        g.set(x, y, z, isHighlight ? pal.appleBright(x, y, z) : pal.appleRed(x, y, z), isHighlight ? 'translucent_crystal' : 'matte_voxel');
+        g.set(x, y, z, isHighlight ? pal.appleBright(x, y, z) : pal.appleRed(x, y, z), isHighlight ? 'translucent_crystal' : 'matte_organic');
       }
     }
   }
   // Tiny stem & fresh green apple leaf atop the apple
-  g.set(ax, 13, az, pal.walnutBase(ax, 13, az), 'matte_voxel');
-  g.set(ax + 1, 13, az + 1, pal.lettuceBright(ax + 1, 13, az + 1), 'matte_voxel');
+  g.set(ax, 13, az, pal.walnutBase(ax, 13, az), 'matte_organic');
+  g.set(ax + 1, 13, az + 1, pal.lettuceBright(ax + 1, 13, az + 1), 'foliage_herb');
 }
 
 /**
@@ -320,7 +320,7 @@ function buildBanquetSides(g, pal, isLod1) {
   for (let dz = -3; dz <= 3; dz += 1) {
     for (let dx = -3; dx <= 3; dx += 1) {
       if (Math.hypot(dx, dz) > 2.9) continue;
-      g.set(bx + dx, 6, bz + dz, pal.hoisinDark(bx + dx, 6, bz + dz), 'matte_voxel');
+      g.set(bx + dx, 6, bz + dz, pal.hoisinDark(bx + dx, 6, bz + dz), 'glazed_amber');
       g.set(bx + dx, 7, bz + dz, pal.hoisinGlaze(bx + dx, 7, bz + dz), 'translucent_crystal');
     }
   }
@@ -344,7 +344,7 @@ function buildBanquetSides(g, pal, isLod1) {
           const z = cz + dz;
           if (!inBounds(x, y, z)) continue;
           const isSplit = dy === 2;
-          g.set(x, y, z, isSplit ? pal.chestnutGold(x, y, z) : pal.chestnutShell(x, y, z), 'matte_voxel');
+          g.set(x, y, z, isSplit ? pal.chestnutGold(x, y, z) : pal.chestnutShell(x, y, z), 'matte_organic');
         }
       }
     }
@@ -366,10 +366,10 @@ function buildBanquetSides(g, pal, isLod1) {
         [CX + 3, CZ - 12],
       ];
   for (const [sx, sz] of curls) {
-    g.set(sx, 5, sz, pal.scallionGreen(sx, 5, sz), 'matte_voxel');
-    g.set(sx + 1, 6, sz, pal.scallionWhite(sx + 1, 6, sz), 'matte_voxel');
+    g.set(sx, 5, sz, pal.scallionGreen(sx, 5, sz), 'foliage_herb');
+    g.set(sx + 1, 6, sz, pal.scallionWhite(sx + 1, 6, sz), 'foliage_herb');
     if (!isLod1) {
-      g.set(sx + 1, 6, sz + 1, pal.scallionGreen(sx + 1, 6, sz + 1), 'matte_voxel');
+      g.set(sx + 1, 6, sz + 1, pal.scallionGreen(sx + 1, 6, sz + 1), 'foliage_herb');
     }
   }
 }
@@ -498,7 +498,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 32000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'glazed_ceramic', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['matte_organic', 'metallic_forged', 'translucent_crystal', 'foliage_herb', 'glazed_ceramic', 'glazed_amber']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

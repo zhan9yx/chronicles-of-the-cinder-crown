@@ -6,7 +6,7 @@
  * Sculpted White-Jade Lotus Bowl Chanterelle Blossom Dew Broth
  * (`白玉荷叶碗鲜菌百花凝露羹` / `White-Jade Lotus Bowl Chanterelle Blossom Dew Broth`):
  * - Carved natural wood leaf-shaped serving tray grounded flush at y = 0 across
- *   both LOD0 and LOD1 (`matte_voxel`).
+ *   both LOD0 and LOD1 (semantic culinary/tableware materials).
  * - Deep lotus-petal celadon-jade ceramic soup bowl embossed with emerald
  *   branch-and-leaf motifs and silver-trimmed petal lip (`glazed_ceramic` +
  *   `metallic_forged`).
@@ -74,7 +74,7 @@ export const kineticParts = Object.freeze([]);
 
 /**
  * Sculpts the carved natural-wood leaf-shaped serving tray grounded strictly
- * flush at gy = 0..2 (`matte_voxel`).
+ * flush at gy = 0..2 (semantic culinary/tableware materials).
  */
 function buildWoodenLeafTray(g, pal) {
   const cx = 32;
@@ -90,13 +90,13 @@ function buildWoodenLeafTray(g, pal) {
       if (e > 1.0) continue;
 
       // Grounded flat tray base (gy = 0..1)
-      g.set(x, 0, z, pal.trayDeep(x, 0, z), 'matte_voxel');
+      g.set(x, 0, z, pal.trayDeep(x, 0, z), 'timber_oak');
       const isMidrib = Math.abs(z - cz) <= 1 && x >= 10 && x <= 54;
-      g.set(x, 1, z, isMidrib ? pal.trayVein(x, 1, z) : pal.trayMain(x, 1, z), 'matte_voxel');
+      g.set(x, 1, z, isMidrib ? pal.trayVein(x, 1, z) : pal.trayMain(x, 1, z), 'timber_oak');
 
       // Raised carved leaf border rim (gy = 2)
       if (e >= 0.88) {
-        g.set(x, 2, z, pal.trayRim(x, 2, z), 'matte_voxel');
+        g.set(x, 2, z, pal.trayRim(x, 2, z), 'timber_oak');
       }
     }
   }
@@ -105,10 +105,10 @@ function buildWoodenLeafTray(g, pal) {
   for (let x = 2; x <= 7; x += 1) {
     const zOff = x <= 4 ? 1 : 0;
     for (let dz = 0; dz <= 1; dz += 1) {
-      g.set(x, 0, 24 + zOff + dz, pal.trayDeep(x, 0, 24 + zOff + dz), 'matte_voxel');
-      g.set(x, 1, 24 + zOff + dz, pal.trayRim(x, 1, 24 + zOff + dz), 'matte_voxel');
+      g.set(x, 0, 24 + zOff + dz, pal.trayDeep(x, 0, 24 + zOff + dz), 'timber_oak');
+      g.set(x, 1, 24 + zOff + dz, pal.trayRim(x, 1, 24 + zOff + dz), 'timber_oak');
       if (x <= 4) {
-        g.set(x, 2, 24 + zOff + dz, pal.trayRim(x, 2, 24 + zOff + dz), 'matte_voxel');
+        g.set(x, 2, 24 + zOff + dz, pal.trayRim(x, 2, 24 + zOff + dz), 'timber_oak');
       }
     }
   }
@@ -177,8 +177,8 @@ function buildJadeLotusBowlAndBroth(g, pal) {
     const cx = bx + ch.ox;
     const cz = bz + ch.oz;
     // Tender golden stem
-    g.set(cx, 11, cz, pal.chantStem(cx, 11, cz), 'matte_voxel');
-    g.set(cx, 12, cz, pal.chantStem(cx, 12, cz), 'matte_voxel');
+    g.set(cx, 11, cz, pal.chantStem(cx, 11, cz), 'matte_organic');
+    g.set(cx, 12, cz, pal.chantStem(cx, 12, cz), 'matte_organic');
     // Trumpet-fluted golden apricot cap (gy = 12..13)
     const rInt = Math.ceil(ch.r);
     for (let dz = -rInt; dz <= rInt; dz += 1) {
@@ -191,7 +191,7 @@ function buildJadeLotusBowlAndBroth(g, pal) {
         const gz = cz + dz;
         const gy = d >= ch.r * 0.55 ? 13 : 12;
         const col = gy === 13 ? pal.chantBright(gx, gy, gz) : pal.chantGold(gx, gy, gz);
-        g.set(gx, gy, gz, col, 'matte_voxel');
+        g.set(gx, gy, gz, col, 'matte_organic');
       }
     }
   }
@@ -208,8 +208,8 @@ function buildJadeLotusBowlAndBroth(g, pal) {
   for (const pt of petals) {
     const px = bx + pt.ox;
     const pz = bz + pt.oz;
-    g.set(px, 12, pz, pal.blossomPink(px, 12, pz), 'matte_voxel');
-    g.set(px + pt.dx, 12, pz + pt.dz, pal.blossomIvory(px + pt.dx, 12, pz + pt.dz), 'matte_voxel');
+    g.set(px, 12, pz, pal.blossomPink(px, 12, pz), 'foliage_herb');
+    g.set(px + pt.dx, 12, pz + pt.dz, pal.blossomIvory(px + pt.dx, 12, pz + pt.dz), 'foliage_herb');
     g.set(px, 13, pz + pt.dz, pal.blossomDew(px, 13, pz + pt.dz), 'translucent_crystal');
   }
 
@@ -219,8 +219,8 @@ function buildJadeLotusBowlAndBroth(g, pal) {
     [bx + 1, 12, bz - 4],
   ];
   for (const [hx, hy, hz] of herbs) {
-    g.set(hx, hy, hz, pal.herbEmerald(hx, hy, hz), 'matte_voxel');
-    g.set(hx + 1, hy, hz, pal.herbBright(hx + 1, hy, hz), 'matte_voxel');
+    g.set(hx, hy, hz, pal.herbEmerald(hx, hy, hz), 'foliage_herb');
+    g.set(hx + 1, hy, hz, pal.herbBright(hx + 1, hy, hz), 'foliage_herb');
   }
 }
 
@@ -249,11 +249,11 @@ function buildCarvedSpoonAndCeladonSaucer(g, pal) {
     }
   }
   // Garnish on the small celadon saucer: two fresh blossom petals & golden chanterelle bud
-  g.set(sx - 1, 4, sz, pal.chantBright(sx - 1, 4, sz), 'matte_voxel');
-  g.set(sx, 4, sz, pal.chantGold(sx, 4, sz), 'matte_voxel');
-  g.set(sx + 2, 4, sz - 1, pal.blossomPink(sx + 2, 4, sz - 1), 'matte_voxel');
-  g.set(sx + 2, 4, sz, pal.blossomIvory(sx + 2, 4, sz), 'matte_voxel');
-  g.set(sx, 4, sz + 2, pal.herbEmerald(sx, 4, sz + 2), 'matte_voxel');
+  g.set(sx - 1, 4, sz, pal.chantBright(sx - 1, 4, sz), 'matte_organic');
+  g.set(sx, 4, sz, pal.chantGold(sx, 4, sz), 'matte_organic');
+  g.set(sx + 2, 4, sz - 1, pal.blossomPink(sx + 2, 4, sz - 1), 'foliage_herb');
+  g.set(sx + 2, 4, sz, pal.blossomIvory(sx + 2, 4, sz), 'foliage_herb');
+  g.set(sx, 4, sz + 2, pal.herbEmerald(sx, 4, sz + 2), 'foliage_herb');
 
   // 2. Carved wooden soup spoon resting along the front-right of the leaf tray (z = 34..37, gy = 2..3)
   const spz = 35;
@@ -261,9 +261,9 @@ function buildCarvedSpoonAndCeladonSaucer(g, pal) {
   for (let x = 18; x <= 38; x += 1) {
     const isInlay = x === 22 || x === 26;
     const col = isInlay ? pal.silverTrim(x, 2, spz) : pal.spoonWood(x, 2, spz);
-    g.set(x, 2, spz, col, isInlay ? 'metallic_forged' : 'matte_voxel');
+    g.set(x, 2, spz, col, isInlay ? 'metallic_forged' : 'matte_organic');
     if (x <= 24) {
-      g.set(x, 2, spz + 1, pal.spoonDeep(x, 2, spz + 1), 'matte_voxel');
+      g.set(x, 2, spz + 1, pal.spoonDeep(x, 2, spz + 1), 'timber_oak');
     }
   }
   // Deep carved oval wooden spoon bowl (x = 39..47, z = spz-2 .. spz+2, gy = 2..3)
@@ -273,9 +273,9 @@ function buildCarvedSpoonAndCeladonSaucer(g, pal) {
       if (e > 1.0) continue;
       const gx = 43 + dx;
       const gz = spz + dz;
-      g.set(gx, 2, gz, pal.spoonDeep(gx, 2, gz), 'matte_voxel');
+      g.set(gx, 2, gz, pal.spoonDeep(gx, 2, gz), 'timber_oak');
       if (e >= 0.65) {
-        g.set(gx, 3, gz, pal.spoonWood(gx, 3, gz), 'matte_voxel');
+        g.set(gx, 3, gz, pal.spoonWood(gx, 3, gz), 'timber_oak');
       }
     }
   }
@@ -400,7 +400,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'translucent_crystal', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['timber_oak', 'metallic_forged', 'glazed_ceramic', 'translucent_crystal', 'matte_organic', 'foliage_herb']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

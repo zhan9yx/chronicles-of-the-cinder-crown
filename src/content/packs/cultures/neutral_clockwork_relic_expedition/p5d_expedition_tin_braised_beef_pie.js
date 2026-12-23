@@ -9,13 +9,13 @@
  *   grounded flush at y = 0 across both LOD0 and LOD1 (`metallic_forged`),
  *   fitted with brass corner straps, toggle clasp latches, and a propped-open
  *   hinged insulated lid leaning behind the rear wall.
- * - Golden woven lattice-crust braised beef pie nestled inside (`matte_voxel` +
+ * - Golden woven lattice-crust braised beef pie nestled inside (semantic culinary/tableware materials +
  *   `glazed_ceramic`), with one corner cleanly cut open to expose glossy
  *   black-pepper beef gravy (`translucent_crystal`), braised beef chunks,
  *   orange carrot cubes, golden potatoes, and herb flecks.
  * - Paired beside the mess tin with a hinged folding steel field fork
  *   (`metallic_forged`) and a cork-stoppered brass-collared spice vial
- *   (`translucent_crystal` + `matte_voxel`), both grounded flush at y = 0.
+ *   (`translucent_crystal` + semantic culinary/tableware materials), both grounded flush at y = 0.
  */
 
 import {
@@ -189,7 +189,7 @@ function buildLatticeBeefPie(g, pal) {
       const isRim = x <= xMin + 1 || x >= xMax - 1 || z <= zMin + 1 || z >= zMax - 1;
 
       // Bottom pastry crust at gy = 2
-      g.set(x, 2, z, pal.crustBase(x, 2, z), 'matte_voxel');
+      g.set(x, 2, z, pal.crustBase(x, 2, z), 'baked_pastry');
 
       if (isRim && !isCornerCut) {
         // Thick crimped golden-brown outer pie crust wall (gy = 3..11)
@@ -198,7 +198,7 @@ function buildLatticeBeefPie(g, pal) {
           const col = y >= 10
             ? (isCrimp ? pal.crustEggWash(x, y, z) : pal.crustGold(x, y, z))
             : pal.crustMid(x, y, z);
-          g.set(x, y, z, col, y === 11 && isCrimp ? 'glazed_ceramic' : 'matte_voxel');
+          g.set(x, y, z, col, y === 11 && isCrimp ? 'glazed_ceramic' : 'matte_organic');
         }
         continue;
       }
@@ -209,18 +209,18 @@ function buildLatticeBeefPie(g, pal) {
         if (y === fillTopY) {
           const hash = Math.abs(x * 13 + z * 7 + y * 5) % 11;
           if (hash === 0 || hash === 4) {
-            g.set(x, y, z, pal.beefBraised(x, y, z), 'matte_voxel');
+            g.set(x, y, z, pal.beefBraised(x, y, z), 'matte_organic');
           } else if (hash === 1) {
-            g.set(x, y, z, pal.carrotOrange(x, y, z), 'matte_voxel');
+            g.set(x, y, z, pal.carrotOrange(x, y, z), 'matte_organic');
           } else if (hash === 2) {
-            g.set(x, y, z, pal.potatoGold(x, y, z), 'matte_voxel');
+            g.set(x, y, z, pal.potatoGold(x, y, z), 'matte_organic');
           } else if (hash === 3) {
-            g.set(x, y, z, pal.pepperHerb(x, y, z), 'matte_voxel');
+            g.set(x, y, z, pal.pepperHerb(x, y, z), 'foliage_herb');
           } else {
             g.set(x, y, z, pal.gravyMahogany(x, y, z), 'translucent_crystal');
           }
         } else {
-          g.set(x, y, z, pal.gravyDeep(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.gravyDeep(x, y, z), 'glazed_amber');
         }
       }
 
@@ -231,7 +231,7 @@ function buildLatticeBeefPie(g, pal) {
         if (stripA || stripB) {
           // Over-under weave relief height (gy = 10..11)
           const isOver = stripA && (!stripB || ((Math.floor((x + z) / 5) + Math.floor((x - z + 60) / 5)) % 2 === 0));
-          g.set(x, 10, z, pal.crustGold(x, 10, z), 'matte_voxel');
+          g.set(x, 10, z, pal.crustGold(x, 10, z), 'baked_pastry');
           if (isOver) {
             const isGlaze = ((x * 3 + z * 5) % 3 === 0);
             g.set(
@@ -239,7 +239,7 @@ function buildLatticeBeefPie(g, pal) {
               11,
               z,
               isGlaze ? pal.crustEggWash(x, 11, z) : pal.crustGold(x, 11, z),
-              isGlaze ? 'glazed_ceramic' : 'matte_voxel',
+              isGlaze ? 'glazed_ceramic' : 'matte_organic',
             );
           }
         } else {
@@ -269,7 +269,7 @@ function buildLatticeBeefPie(g, pal) {
             gy,
             gz,
             isGlaze ? pal.gravyBright(gx, gy, gz) : pal.beefBraised(gx, gy, gz),
-            isGlaze ? 'glazed_ceramic' : 'matte_voxel',
+            isGlaze ? 'glazed_ceramic' : 'matte_organic',
           );
         }
       }
@@ -286,7 +286,7 @@ function buildLatticeBeefPie(g, pal) {
     for (let dz = 0; dz <= 1; dz += 1) {
       for (let dx = 0; dx <= 1; dx += 1) {
         const col = v.carrot ? pal.carrotOrange(v.x + dx, 8, v.z + dz) : pal.potatoGold(v.x + dx, 8, v.z + dz);
-        g.set(v.x + dx, 8, v.z + dz, col, 'matte_voxel');
+        g.set(v.x + dx, 8, v.z + dz, col, 'matte_organic');
       }
     }
   }
@@ -362,7 +362,7 @@ function buildFoldingForkAndSpiceVial(g, pal) {
 
         if (y >= 9) {
           // Tapered cork stopper
-          g.set(gx, y, gz, y === 11 ? pal.corkBright(gx, y, gz) : pal.corkMain(gx, y, gz), 'matte_voxel');
+          g.set(gx, y, gz, y === 11 ? pal.corkBright(gx, y, gz) : pal.corkMain(gx, y, gz), 'timber_oak');
         } else if (y === 8 && r >= rIn) {
           // Brass neck reinforcement collar
           g.set(gx, y, gz, pal.brassBright(gx, y, gz), 'metallic_forged');
@@ -377,7 +377,7 @@ function buildFoldingForkAndSpiceVial(g, pal) {
             y,
             gz,
             isPepper ? pal.pepperBlack(gx, y, gz) : pal.spiceOil(gx, y, gz),
-            isPepper ? 'matte_voxel' : 'translucent_crystal',
+            isPepper ? 'matte_organic' : 'translucent_crystal',
           );
         }
       }
@@ -506,7 +506,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 26000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['metallic_forged', 'matte_voxel', 'glazed_ceramic', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['metallic_forged', 'baked_pastry', 'matte_organic', 'foliage_herb', 'translucent_crystal', 'glazed_amber', 'timber_oak', 'glazed_ceramic']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

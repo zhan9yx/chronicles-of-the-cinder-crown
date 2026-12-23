@@ -5,7 +5,7 @@
  *
  * Sculpted Ironplate Spicy Salamander Loin (`铁板香辣火蜥里脊` / `Ironplate Spicy Salamander Loin`):
  * - Carved oval walnut wood serving tray grounded flush at y = 0 across both
- *   LOD0 and LOD1 (`matte_voxel`), cradling a sizzling black cast-iron steak
+ *   LOD0 and LOD1 (semantic culinary/tableware materials), cradling a sizzling black cast-iron steak
  *   platter with forged ear lugs (`metallic_forged`).
  * - Four thick cross-hatched seared red-amber salamander loin medallions glazed
  *   with glossy crimson chili oil (`glazed_ceramic`), surrounded by charred red
@@ -83,15 +83,15 @@ function buildWalnutUnderTray(g, pal) {
       if (e > 1.0) continue;
 
       // Grounded flat walnut base (gy = 0..1)
-      g.set(x, 0, z, pal.walnutDeep(x, 0, z), 'matte_voxel');
-      g.set(x, 1, z, pal.walnutMain(x, 1, z), 'matte_voxel');
+      g.set(x, 0, z, pal.walnutDeep(x, 0, z), 'timber_walnut');
+      g.set(x, 1, z, pal.walnutMain(x, 1, z), 'timber_walnut');
 
       // Raised beveled outer wood border cradling the iron platter (gy = 2..3)
       if (e >= 0.80) {
         const col = e >= 0.93 ? pal.walnutEdge(x, 2, z) : pal.walnutMain(x, 2, z);
-        g.set(x, 2, z, col, 'matte_voxel');
+        g.set(x, 2, z, col, 'matte_organic');
         if (e <= 0.95) {
-          g.set(x, 3, z, pal.walnutBright(x, 3, z), 'matte_voxel');
+          g.set(x, 3, z, pal.walnutBright(x, 3, z), 'timber_walnut');
         }
       }
     }
@@ -152,7 +152,7 @@ function buildCastIronPlatter(g, pal, isLod1) {
 
 /**
  * Sculpts four thick cross-hatched seared red-amber salamander loin medallions
- * glazed with glossy crimson chili oil (`matte_voxel` + `glazed_ceramic`).
+ * glazed with glossy crimson chili oil (semantic culinary/tableware materials + `glazed_ceramic`).
  */
 function buildSalamanderMedallions(g, pal, isLod1) {
   const medallions = [
@@ -183,20 +183,20 @@ function buildSalamanderMedallions(g, pal, isLod1) {
             const isChiliGlaze = !isCrossHatch && ((gx * 3 + gz * 5) % 2 === 0);
 
             if (isCrossHatch) {
-              g.set(gx, y, gz, pal.meatChar(gx, y, gz), 'matte_voxel');
+              g.set(gx, y, gz, pal.meatChar(gx, y, gz), 'matte_organic');
             } else if (isChiliGlaze) {
               g.set(gx, y, gz, pal.chiliGlaze(gx, y, gz), 'glazed_ceramic');
             } else {
-              g.set(gx, y, gz, pal.loinAmber(gx, y, gz), 'matte_voxel');
+              g.set(gx, y, gz, pal.loinAmber(gx, y, gz), 'matte_organic');
             }
           } else if (dy === m.h - 1 && e >= 0.78) {
             // Seared crust edge
-            g.set(gx, y, gz, pal.loinSear(gx, y, gz), 'matte_voxel');
+            g.set(gx, y, gz, pal.loinSear(gx, y, gz), 'matte_organic');
           } else {
             // Juicy fiery red-amber seared salamander meat flank
             const isEmberEdge = !isLod1 && dy >= 2 && e >= 0.82 && ((gx + gz) % 3 === 0);
             const col = isEmberEdge ? pal.loinCoral(gx, y, gz) : pal.loinSear(gx, y, gz);
-            g.set(gx, y, gz, col, 'matte_voxel');
+            g.set(gx, y, gz, col, 'matte_organic');
           }
         }
       }
@@ -223,7 +223,7 @@ function buildSpicyGarnishesAndSteam(g, pal, isLod1) {
       const pz = Math.round(ch.z0 + ch.dz * i);
       const py = i === 0 || i === ch.len ? 5 : 6;
       if (i === 0) {
-        g.set(px, 5, pz, pal.chiliStem(px, 5, pz), 'matte_voxel');
+        g.set(px, 5, pz, pal.chiliStem(px, 5, pz), 'matte_organic');
       } else {
         const isChar = i === ch.len || (!isLod1 && i === 3);
         g.set(
@@ -231,7 +231,7 @@ function buildSpicyGarnishesAndSteam(g, pal, isLod1) {
           py,
           pz,
           isChar ? pal.meatChar(px, py, pz) : pal.chiliPod(px, py, pz),
-          isChar ? 'matte_voxel' : 'glazed_ceramic',
+          isChar ? 'matte_organic' : 'glazed_ceramic',
         );
         g.set(px, 5, pz, pal.chiliPod(px, 5, pz), 'glazed_ceramic');
       }
@@ -253,11 +253,11 @@ function buildSpicyGarnishesAndSteam(g, pal, isLod1) {
         if (Math.abs(dx) === 1 && Math.abs(dz) === 1) continue;
         const gx = gc.x + dx;
         const gz = gc.z + dz;
-        g.set(gx, 5, gz, pal.garlicClove(gx, 5, gz), 'matte_voxel');
+        g.set(gx, 5, gz, pal.garlicClove(gx, 5, gz), 'matte_organic');
       }
     }
     const isBlister = !isLod1;
-    g.set(gc.x, 6, gc.z, isBlister ? pal.garlicBlister(gc.x, 6, gc.z) : pal.garlicClove(gc.x, 6, gc.z), 'matte_voxel');
+    g.set(gc.x, 6, gc.z, isBlister ? pal.garlicBlister(gc.x, 6, gc.z) : pal.garlicClove(gc.x, 6, gc.z), 'matte_organic');
   }
 
   // 3. Emerald scallion strands draped across the seared medallions
@@ -272,7 +272,7 @@ function buildSpicyGarnishesAndSteam(g, pal, isLod1) {
       const px = Math.round(sc.x0 + sc.dx * i);
       const pz = Math.round(sc.z0 + sc.dz * i);
       const col = i % 2 === 0 ? pal.scallionBright(px, sc.y0, pz) : pal.scallionDeep(px, sc.y0, pz);
-      g.set(px, sc.y0, pz, col, 'matte_voxel');
+      g.set(px, sc.y0, pz, col, 'matte_organic');
     }
   }
 
@@ -419,7 +419,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'glazed_ceramic', 'emissive_rune']),
+    sharedMaterialKeys: Object.freeze(['timber_walnut', 'matte_organic', 'metallic_forged', 'glazed_ceramic', 'emissive_rune']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

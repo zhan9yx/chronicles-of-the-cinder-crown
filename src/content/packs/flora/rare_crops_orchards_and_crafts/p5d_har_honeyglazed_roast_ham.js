@@ -7,14 +7,14 @@
  * (`蜜汁烤火腿` / `Wildflower Honey-Scored Roast Ham`):
  * - Heavy carved oak banquet meat platter with perimeter juice groove and twin
  *   forged-brass carrying handles grounded flush at y = 0 across both LOD0 and
- *   LOD1 (`matte_voxel` + `metallic_forged`).
+ *   LOD1 (semantic culinary/tableware materials + `metallic_forged`).
  * - Whole bone-in wildflower honey-scored roast ham featuring deep diamond
  *   caramelized score lines, clove studs at intersections, protruding shank
  *   bone with pleated white frill, and two thick fanned rosy-pink carved slices
- *   (`glazed_ceramic` + `matte_voxel`).
+ *   (`glazed_ceramic` + semantic culinary/tableware materials).
  * - Accompanied on the platter by a glazed stoneware honey-mustard dipping
  *   dish, herb sprigs, a forged-steel slicing carving knife, and a two-pronged
- *   carving fork (`glazed_ceramic` + `metallic_forged` + `matte_voxel`).
+ *   carving fork (`glazed_ceramic` + `metallic_forged` + semantic culinary/tableware materials).
  */
 
 import {
@@ -102,19 +102,19 @@ function buildCarvedOakMeatPlatter(g, pal) {
       const isJuiceTrench = !isOuterRim && (dxEdge === 3 || dzEdge === 3) && dxEdge >= 3 && dzEdge >= 3;
 
       // Grounded flat oak board base (gy = 0)
-      g.set(x, 0, z, pal.oakDark(x, 0, z), 'matte_voxel');
+      g.set(x, 0, z, pal.oakDark(x, 0, z), 'timber_oak');
 
       // Main oak surface (gy = 1) with carved perimeter juice groove
       if (isJuiceTrench) {
-        g.set(x, 1, z, pal.oakGroove(x, 1, z), 'matte_voxel');
+        g.set(x, 1, z, pal.oakGroove(x, 1, z), 'timber_oak');
       } else {
         const grain = ((x + Math.floor(z / 2)) % 5 === 0);
-        g.set(x, 1, z, grain ? pal.oakGrain(x, 1, z) : pal.oakMain(x, 1, z), 'matte_voxel');
+        g.set(x, 1, z, grain ? pal.oakGrain(x, 1, z) : pal.oakMain(x, 1, z), 'timber_oak');
       }
 
       // Raised beveled outer oak border (gy = 2)
       if (isOuterRim) {
-        g.set(x, 2, z, pal.oakRim(x, 2, z), 'matte_voxel');
+        g.set(x, 2, z, pal.oakRim(x, 2, z), 'timber_oak');
       }
     }
   }
@@ -145,17 +145,17 @@ function sampleHamCutFace(x, y, z, dy, dz, rNorm, pal) {
     return { col: pal.hamGlazeAmber(x, y, z), mat: 'glazed_ceramic' };
   }
   if (rNorm >= 0.78) {
-    return { col: pal.hamFatCream(x, y, z), mat: 'matte_voxel' };
+    return { col: pal.hamFatCream(x, y, z), mat: 'matte_organic' };
   }
   const boneDist = Math.hypot((dz + 0.6) / 1.7, (dy + 0.8) / 1.6);
   if (boneDist <= 1.0) {
-    return { col: boneDist < 0.5 ? pal.boneMarrow(x, y, z) : pal.boneIvory(x, y, z), mat: 'matte_voxel' };
+    return { col: boneDist < 0.5 ? pal.boneMarrow(x, y, z) : pal.boneIvory(x, y, z), mat: 'bone_ivory' };
   }
   const marble = ((x * 7 + y * 11 + z * 5) % 8) === 0;
   const col = marble
     ? pal.hamPinkLight(x, y, z)
     : (rNorm < 0.42 ? pal.hamRoseDeep(x, y, z) : pal.hamPinkMain(x, y, z));
-  return { col, mat: 'matte_voxel' };
+  return { col, mat: 'matte_organic' };
 }
 
 /**
@@ -191,7 +191,7 @@ function buildHoneyScoredRoastHam(g, pal) {
           const diagB = (x - z + y + 64) % 5 === 0;
           const isCloveStud = diagA && diagB && dy > -1.5 && x >= 18 && x <= 36;
           if (isCloveStud) {
-            g.set(x, y, z, pal.cloveDark(x, y, z), 'matte_voxel');
+            g.set(x, y, z, pal.cloveDark(x, y, z), 'matte_organic');
           } else if (diagA || diagB) {
             g.set(x, y, z, pal.hamScoreDark(x, y, z), 'glazed_ceramic');
           } else {
@@ -200,7 +200,7 @@ function buildHoneyScoredRoastHam(g, pal) {
           }
         } else {
           // Solid cured pink ham interior
-          g.set(x, y, z, pal.hamPinkMain(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.hamPinkMain(x, y, z), 'matte_organic');
         }
       }
     }
@@ -218,9 +218,9 @@ function buildHoneyScoredRoastHam(g, pal) {
         const gz = cz + dz;
         if (isFrill) {
           const pleat = ((dy + dz) & 1) === 0;
-          g.set(x, gy, gz, pleat ? pal.frillWhite(x, gy, gz) : pal.frillShadow(x, gy, gz), 'matte_voxel');
+          g.set(x, gy, gz, pleat ? pal.frillWhite(x, gy, gz) : pal.frillShadow(x, gy, gz), 'cloth_linen');
         } else {
-          g.set(x, gy, gz, pal.boneIvory(x, gy, gz), 'matte_voxel');
+          g.set(x, gy, gz, pal.boneIvory(x, gy, gz), 'bone_ivory');
         }
       }
     }
@@ -270,7 +270,7 @@ function buildSauceDishKnifeAndFork(g, pal) {
       } else if (r <= 3.7) {
         // Glossy golden honey-mustard sauce (`glazed_ceramic`) with tiny mustard-seed flecks
         const seed = ((gx * 5 + gz * 9) % 7) === 0;
-        g.set(gx, 4, gz, seed ? pal.cloveDark(gx, 4, gz) : pal.mustardGlaze(gx, 4, gz), seed ? 'matte_voxel' : 'glazed_ceramic');
+        g.set(gx, 4, gz, seed ? pal.cloveDark(gx, 4, gz) : pal.mustardGlaze(gx, 4, gz), seed ? 'glazed_amber' : 'glazed_ceramic');
       }
     }
   }
@@ -280,7 +280,7 @@ function buildSauceDishKnifeAndFork(g, pal) {
   // Dark walnut riveted handle & brass bolster (x = 14..26)
   for (let x = 14; x <= 26; x += 1) {
     const isMetal = x === 14 || x === 26 || x === 18 || x === 22;
-    const mat = isMetal ? 'metallic_forged' : 'matte_voxel';
+    const mat = isMetal ? 'metallic_forged' : 'matte_organic';
     const col = isMetal ? pal.brassBright(x, 2, kz) : pal.handleWalnut(x, 2, kz);
     g.set(x, 2, kz, col, mat);
     g.set(x, 2, kz + 1, isMetal ? pal.brassMain(x, 2, kz + 1) : pal.handleWalnut(x, 2, kz + 1), mat);
@@ -301,9 +301,9 @@ function buildSauceDishKnifeAndFork(g, pal) {
   // Walnut handle & brass bolster (z = 29..35)
   for (let z = 29; z <= 35; z += 1) {
     const isBolster = z === 29 || z === 35;
-    g.set(52, 2, z, isBolster ? pal.brassBright(52, 2, z) : pal.handleWalnut(52, 2, z), isBolster ? 'metallic_forged' : 'matte_voxel');
-    g.set(53, 2, z, isBolster ? pal.brassMain(53, 2, z) : pal.handleWalnut(53, 2, z), isBolster ? 'metallic_forged' : 'matte_voxel');
-    g.set(52, 3, z, isBolster ? pal.brassBright(52, 3, z) : pal.handleWalnut(52, 3, z), isBolster ? 'metallic_forged' : 'matte_voxel');
+    g.set(52, 2, z, isBolster ? pal.brassBright(52, 2, z) : pal.handleWalnut(52, 2, z), isBolster ? 'metallic_forged' : 'timber_walnut');
+    g.set(53, 2, z, isBolster ? pal.brassMain(53, 2, z) : pal.handleWalnut(53, 2, z), isBolster ? 'metallic_forged' : 'timber_walnut');
+    g.set(52, 3, z, isBolster ? pal.brassBright(52, 3, z) : pal.handleWalnut(52, 3, z), isBolster ? 'metallic_forged' : 'timber_walnut');
   }
   // Steel neck & twin long carving tines (z = 22..28)
   for (let z = 27; z <= 28; z += 1) {
@@ -329,8 +329,8 @@ function buildSauceDishKnifeAndFork(g, pal) {
   for (let i = 0; i < herbs.length; i += 1) {
     const [hx, hy, hz] = herbs[i];
     const col = i % 2 === 0 ? pal.herbBright(hx, hy, hz) : pal.herbDeep(hx, hy, hz);
-    g.set(hx, hy, hz, col, 'matte_voxel');
-    g.set(hx + 1, hy, hz, pal.herbBright(hx + 1, hy, hz), 'matte_voxel');
+    g.set(hx, hy, hz, col, 'matte_organic');
+    g.set(hx + 1, hy, hz, pal.herbBright(hx + 1, hy, hz), 'foliage_herb');
   }
 }
 
@@ -457,7 +457,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['timber_oak', 'metallic_forged', 'matte_organic', 'glazed_ceramic', 'cloth_linen', 'bone_ivory', 'timber_walnut', 'foliage_herb', 'glazed_amber']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

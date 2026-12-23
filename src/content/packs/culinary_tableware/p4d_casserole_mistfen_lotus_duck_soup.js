@@ -4,9 +4,9 @@
  * `c2_dish_casserole_mistfen_lotus_duck_soup` (pack_c2_culinary_tableware_feasts).
  *
  * Sculpted Mistfen Lotus Duck Soup Casserole (`雾沼莲藕老鸭砂锅` / `Mistfen Lotus Duck Soup Casserole`):
- * - Braided golden straw trivet resting strictly flush at y = 0 (`matte_voxel`).
+ * - Braided golden straw trivet resting strictly flush at y = 0 (semantic culinary/tableware materials).
  * - Round dark-glazed terracotta clay casserole pot (`glazed_ceramic`) with
- *   unglazed clay foot ring (`matte_voxel`), caramel kiln-drip glaze shoulder,
+ *   unglazed clay foot ring (semantic culinary/tableware materials), caramel kiln-drip glaze shoulder,
  *   and twin sculpted ear handles.
  * - Filled with clear golden-amber duck broth (`translucent_crystal`), floating
  *   pierced pale-pink lotus root slices with carved air holes, tender dark-braised
@@ -99,7 +99,7 @@ function buildBraidedStrawTrivet(g, pal, isLod1) {
       [2, 19.2],
     ],
     pal.strawBase,
-    'matte_voxel',
+    'fiber_twine',
   );
 
   // Concentric braided rope texture & radial reed binding stitches
@@ -115,14 +115,14 @@ function buildBraidedStrawTrivet(g, pal, isLod1) {
       const isStitch = !isLod1 && r > 6 && Math.abs(((ang + Math.PI) * 12 / (Math.PI * 2)) % 1 - 0.5) < 0.08;
 
       if (isStitch) {
-        setSafe(g, x, 2, z, pal.strawBind(x, 2, z), 'matte_voxel');
+        setSafe(g, x, 2, z, pal.strawBind(x, 2, z), 'fiber_twine');
       } else if (isGroove) {
-        setSafe(g, x, 2, z, pal.strawDark(x, 2, z), 'matte_voxel');
+        setSafe(g, x, 2, z, pal.strawDark(x, 2, z), 'fiber_twine');
       } else if ((ringIdx + Math.floor(ang * 4)) % 2 === 0) {
-        setSafe(g, x, 2, z, pal.strawLight(x, 2, z), 'matte_voxel');
+        setSafe(g, x, 2, z, pal.strawLight(x, 2, z), 'fiber_twine');
       }
       if (r >= 18.4 && r <= 19.8) {
-        setSafe(g, x, 1, z, pal.strawDark(x, 1, z), 'matte_voxel');
+        setSafe(g, x, 1, z, pal.strawDark(x, 1, z), 'fiber_twine');
       }
     }
   }
@@ -140,7 +140,7 @@ function casseroleRadiusAt(y) {
 
 /**
  * Sculpts the dark-glazed terracotta clay casserole pot with unglazed foot ring
- * and twin sculpted ear handles (`glazed_ceramic` + `matte_voxel`).
+ * and twin sculpted ear handles (`glazed_ceramic` + semantic culinary/tableware materials).
  */
 function buildTerracottaCasserole(g, pal, isLod1) {
   // 1. Solid unglazed clay pot base (gy = 3..4)
@@ -150,7 +150,7 @@ function buildTerracottaCasserole(g, pal, isLod1) {
     for (let dz = -span; dz <= span; dz += 1) {
       for (let dx = -span; dx <= span; dx += 1) {
         if (Math.hypot(dx, dz) > rOut) continue;
-        setSafe(g, CX + dx, y, CZ + dz, pal.clayRaw(CX + dx, y, CZ + dz), 'matte_voxel');
+        setSafe(g, CX + dx, y, CZ + dz, pal.clayRaw(CX + dx, y, CZ + dz), 'ceramic_stoneware');
       }
     }
   }
@@ -170,7 +170,7 @@ function buildTerracottaCasserole(g, pal, isLod1) {
         const isDripBand = !isLod1 && y >= 11 && y <= 13 && hash3(x, y, z) > 0.65;
         if (y === 5 && r >= rOut - 0.7) {
           // Raw terracotta foot transition
-          setSafe(g, x, y, z, pal.clayRaw(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pal.clayRaw(x, y, z), 'ceramic_stoneware');
         } else if (isInnerRim) {
           setSafe(g, x, y, z, pal.glazeCream(x, y, z), 'glazed_ceramic');
         } else if (y === 16 || isDripBand) {
@@ -224,7 +224,7 @@ function buildSoupContentsLadleAndSteam(g, pal, isLod1) {
             : (h > 0.3 ? pal.brothAmber(x, y, z) : pal.brothDeep(x, y, z));
           setSafe(g, x, y, z, col, 'translucent_crystal');
         } else {
-          setSafe(g, x, y, z, pal.brothDeep(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pal.brothDeep(x, y, z), 'glazed_amber');
         }
       }
     }
@@ -258,8 +258,8 @@ function buildSoupContentsLadleAndSteam(g, pal, isLod1) {
         const z = ls.cz + dz;
         const isSkin = d >= ls.r - 0.85;
         const col = isSkin ? pal.lotusSkin(x, 15, z) : pal.lotusPink(x, 15, z);
-        setSafe(g, x, 14, z, col, 'matte_voxel');
-        setSafe(g, x, 15, z, col, 'matte_voxel');
+        setSafe(g, x, 14, z, col, 'matte_organic');
+        setSafe(g, x, 15, z, col, 'matte_organic');
       }
     }
   }
@@ -284,7 +284,7 @@ function buildSoupContentsLadleAndSteam(g, pal, isLod1) {
           const col = isGlossyTop
             ? pal.duckGloss(x, y, z)
             : (h > 0.45 ? pal.duckBraised(x, y, z) : pal.duckDark(x, y, z));
-          setSafe(g, x, y, z, col, isGlossyTop ? 'translucent_crystal' : 'matte_voxel');
+          setSafe(g, x, y, z, col, isGlossyTop ? 'translucent_crystal' : 'matte_organic');
         }
       }
     }
@@ -306,10 +306,10 @@ function buildSoupContentsLadleAndSteam(g, pal, isLod1) {
     [CX + 1, CZ + 4], [CX - 1, CZ + 9], [CX + 6, CZ + 5],
   ];
   for (const [sx, sz] of scallionCenters) {
-    setSafe(g, sx - 1, 15, sz, pal.scallionGreen(sx - 1, 15, sz), 'matte_voxel');
-    setSafe(g, sx + 1, 15, sz, pal.scallionGreen(sx + 1, 15, sz), 'matte_voxel');
-    setSafe(g, sx, 15, sz - 1, pal.scallionLight(sx, 15, sz - 1), 'matte_voxel');
-    setSafe(g, sx, 15, sz + 1, pal.scallionLight(sx, 15, sz + 1), 'matte_voxel');
+    setSafe(g, sx - 1, 15, sz, pal.scallionGreen(sx - 1, 15, sz), 'foliage_herb');
+    setSafe(g, sx + 1, 15, sz, pal.scallionGreen(sx + 1, 15, sz), 'foliage_herb');
+    setSafe(g, sx, 15, sz - 1, pal.scallionLight(sx, 15, sz - 1), 'foliage_herb');
+    setSafe(g, sx, 15, sz + 1, pal.scallionLight(sx, 15, sz + 1), 'foliage_herb');
   }
 
   // 5. Porcelain ceramic soup ladle resting diagonally across the rim (+X/+Z, gy = 13..22)
@@ -478,7 +478,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 3,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['fiber_twine', 'ceramic_stoneware', 'glazed_ceramic', 'translucent_crystal', 'glazed_amber', 'matte_organic', 'foliage_herb']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

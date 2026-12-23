@@ -7,14 +7,14 @@
  * (`冬暖香料热酒` / `Winter Spiced Mulled Wine`):
  * - Three-legged cast-iron brazier stand with vented coal pan, iron trivet
  *   prongs, charred coals, and glowing red-orange embers grounded flush at
- *   y = 0 across both LOD0 and LOD1 (`metallic_forged` + `matte_voxel` +
+ *   y = 0 across both LOD0 and LOD1 (`metallic_forged` + semantic culinary/tableware materials +
  *   `emissive_glow`).
  * - Hammered red-copper two-handled mulled wine pot seated atop the iron
  *   brazier with riveted twin loop handles and a hooked long-handled copper
  *   ladle (`metallic_forged`).
  * - Filled with glossy deep ruby-crimson spiced mulled wine garnished with
  *   floating fresh orange slices, rolled cinnamon sticks, star anise, and
- *   clove buds (`glazed_ceramic` + `matte_voxel`).
+ *   clove buds (`glazed_ceramic` + semantic culinary/tableware materials).
  * - Accompanied beside the brazier by a small winter stoneware tasting mug
  *   filled with hot mulled wine and a cinnamon stick grounded flush at y = 0.
  */
@@ -161,7 +161,7 @@ function buildIronBrazierAndEmbers(g, pal) {
             const eCol = emberHash <= 1 ? pal.emberBright(gx, y, gz) : pal.emberRed(gx, y, gz);
             g.set(gx, y, gz, eCol, 'emissive_glow');
           } else {
-            g.set(gx, y, gz, pal.charcoalDark(gx, y, gz), 'matte_voxel');
+            g.set(gx, y, gz, pal.charcoalDark(gx, y, gz), 'charcoal_dark');
           }
         }
       }
@@ -252,7 +252,7 @@ function buildCopperPotWineAndLadle(g, pal) {
         } else {
           col = pal.orangeFlesh(gx, 18, gz);
         }
-        g.set(gx, 18, gz, col, 'matte_voxel');
+        g.set(gx, 18, gz, col, 'matte_organic');
       }
     }
   }
@@ -263,14 +263,14 @@ function buildCopperPotWineAndLadle(g, pal) {
     const gx = bx + 1 + i;
     const gz = bz - 4 + Math.round(i * 0.4);
     const gy = i >= 5 ? 19 : 18;
-    g.set(gx, gy, gz, pal.cinnamonBark(gx, gy, gz), 'matte_voxel');
-    g.set(gx, gy, gz + 1, pal.cinnamonHighlight(gx, gy, gz + 1), 'matte_voxel');
+    g.set(gx, gy, gz, pal.cinnamonBark(gx, gy, gz), 'matte_organic');
+    g.set(gx, gy, gz + 1, pal.cinnamonHighlight(gx, gy, gz + 1), 'matte_organic');
   }
   // Cinnamon stick 2 tucked near front-center
   for (let i = 0; i <= 5; i += 1) {
     const gx = bx - 1 + i;
     const gz = bz + 4 - Math.round(i * 0.35);
-    g.set(gx, 18, gz, pal.cinnamonBark(gx, 18, gz), 'matte_voxel');
+    g.set(gx, 18, gz, pal.cinnamonBark(gx, 18, gz), 'matte_organic');
   }
 
   // Star anise pod near center (bx + 1, bz + 1, gy = 18..19)
@@ -279,14 +279,14 @@ function buildCopperPotWineAndLadle(g, pal) {
     const gx = bx + 1 + ax;
     const gz = bz + 1 + az;
     const isCenter = ax === 0 && az === 0;
-    g.set(gx, 18, gz, isCenter ? pal.aniseCenter(gx, 18, gz) : pal.anisePod(gx, 18, gz), 'matte_voxel');
+    g.set(gx, 18, gz, isCenter ? pal.aniseCenter(gx, 18, gz) : pal.anisePod(gx, 18, gz), 'matte_organic');
     if (isCenter) {
-      g.set(gx, 19, gz, pal.aniseCenter(gx, 19, gz), 'matte_voxel');
+      g.set(gx, 19, gz, pal.aniseCenter(gx, 19, gz), 'matte_organic');
     }
   }
   // Clove buds floating near the orange slices
   for (const [cx, cz] of [[bx - 1, bz - 1], [bx - 6, bz + 1], [bx + 3, bz + 5]]) {
-    g.set(cx, 18, cz, pal.cloveDark(cx, 18, cz), 'matte_voxel');
+    g.set(cx, 18, cz, pal.cloveDark(cx, 18, cz), 'matte_organic');
   }
 
   // 5. Long-handled hammered copper ladle hooked over the right rim (gy = 16..26)
@@ -355,11 +355,11 @@ function buildWinterTastingMug(g, pal) {
   }
 
   // Tiny cinnamon stick & orange wedge garnish sticking out of the mug (gy = 8..10)
-  g.set(mx - 1, 8, mz, pal.orangeRind(mx - 1, 8, mz), 'matte_voxel');
-  g.set(mx, 8, mz, pal.orangeFlesh(mx, 8, mz), 'matte_voxel');
-  g.set(mx + 1, 8, mz - 1, pal.cinnamonBark(mx + 1, 8, mz - 1), 'matte_voxel');
-  g.set(mx + 2, 9, mz - 1, pal.cinnamonHighlight(mx + 2, 9, mz - 1), 'matte_voxel');
-  g.set(mx + 2, 10, mz - 1, pal.cinnamonBark(mx + 2, 10, mz - 1), 'matte_voxel');
+  g.set(mx - 1, 8, mz, pal.orangeRind(mx - 1, 8, mz), 'matte_organic');
+  g.set(mx, 8, mz, pal.orangeFlesh(mx, 8, mz), 'matte_organic');
+  g.set(mx + 1, 8, mz - 1, pal.cinnamonBark(mx + 1, 8, mz - 1), 'matte_organic');
+  g.set(mx + 2, 9, mz - 1, pal.cinnamonHighlight(mx + 2, 9, mz - 1), 'matte_organic');
+  g.set(mx + 2, 10, mz - 1, pal.cinnamonBark(mx + 2, 10, mz - 1), 'matte_organic');
 }
 
 export function build(id = ASSET_ID, ctx = {}) {
@@ -483,7 +483,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['metallic_forged', 'glazed_ceramic', 'matte_voxel', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['metallic_forged', 'emissive_glow', 'charcoal_dark', 'glazed_ceramic', 'matte_organic']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

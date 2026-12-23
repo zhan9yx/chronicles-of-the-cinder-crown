@@ -84,8 +84,8 @@ function buildStrawTrivet(g, pal) {
       const ang = Math.atan2(dz, dx);
       const weave = Math.sin(ang * 14 + r * 1.4) > 0;
       const col = (coil !== weave) ? pal.strawGold(x, 0, z) : pal.strawWarm(x, 0, z);
-      g.set(x, 0, z, pal.strawDeep(x, 0, z), 'matte_voxel');
-      g.set(x, 1, z, col, 'matte_voxel');
+      g.set(x, 0, z, pal.strawDeep(x, 0, z), 'fiber_twine');
+      g.set(x, 1, z, col, 'matte_organic');
     }
   }
 }
@@ -106,7 +106,7 @@ function buildClaypotBody(g, pal, isLod1) {
       [4, 13.8],
     ],
     pal.clayRaw,
-    'matte_voxel',
+    'ceramic_stoneware',
   );
 
   // Dark-brown glazed pot walls hollowing out above gy = 6 (gy = 5..15)
@@ -137,7 +137,7 @@ function buildClaypotBody(g, pal, isLod1) {
         if (isWireBand) {
           g.set(x, y, z, pal.ironWire(x, y, z), 'metallic_forged');
         } else if (y === 15 && r >= rIn && r <= rIn + 1.0) {
-          g.set(x, y, z, pal.clayLip(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.clayLip(x, y, z), 'ceramic_stoneware');
         } else {
           const glazeCol = y >= 13 ? pal.potGlazeBright(x, y, z) : pal.potGlazeDark(x, y, z);
           g.set(x, y, z, glazeCol, 'glazed_ceramic');
@@ -177,7 +177,7 @@ function buildBraisedTofuStew(g, pal, isLod1) {
         const x = CX + dx;
         const z = CZ + dz;
         if (y <= 11) {
-          g.set(x, y, z, pal.sauceDeep(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.sauceDeep(x, y, z), 'glazed_amber');
         } else {
           // Glossy translucent red-amber braised sauce surface (gy = 12..13)
           const sCol = y === 13 ? pal.sauceGloss(x, y, z) : pal.sauceRich(x, y, z);
@@ -215,9 +215,9 @@ function buildBraisedTofuStew(g, pal, isLod1) {
             // Glazed soy-sauce sheen clinging to the seared tofu corners
             g.set(gx, gy, gz, pal.sauceGloss(gx, gy, gz), 'translucent_crystal');
           } else if (isTop) {
-            g.set(gx, gy, gz, isRim ? pal.tofuSear(gx, gy, gz) : pal.tofuGold(gx, gy, gz), 'matte_voxel');
+            g.set(gx, gy, gz, isRim ? pal.tofuSear(gx, gy, gz) : pal.tofuGold(gx, gy, gz), 'matte_organic');
           } else {
-            g.set(gx, gy, gz, isRim ? pal.tofuSear(gx, gy, gz) : pal.tofuCream(gx, gy, gz), 'matte_voxel');
+            g.set(gx, gy, gz, isRim ? pal.tofuSear(gx, gy, gz) : pal.tofuCream(gx, gy, gz), 'matte_organic');
           }
         }
       }
@@ -245,13 +245,13 @@ function buildBraisedTofuStew(g, pal, isLod1) {
         if (d > 2.4) continue;
         const gx = mx + dx;
         const gz = mz + dz;
-        g.set(gx, 14, gz, pal.shiitakeGill(gx, 14, gz), 'matte_voxel');
+        g.set(gx, 14, gz, pal.shiitakeGill(gx, 14, gz), 'matte_organic');
         if (d <= 2.1) {
           const isCrossScore = !isLod1 && (dx === 0 || dz === 0) && Math.abs(dx) <= 1 && Math.abs(dz) <= 1;
-          g.set(gx, 15, gz, isCrossScore ? pal.shiitakeGill(gx, 15, gz) : pal.shiitakeCap(gx, 15, gz), 'matte_voxel');
+          g.set(gx, 15, gz, isCrossScore ? pal.shiitakeGill(gx, 15, gz) : pal.shiitakeCap(gx, 15, gz), 'matte_organic');
         }
         if (d <= 1.2) {
-          g.set(gx, 16, gz, pal.shiitakeCap(gx, 16, gz), 'matte_voxel');
+          g.set(gx, 16, gz, pal.shiitakeCap(gx, 16, gz), 'matte_organic');
         }
       }
     }
@@ -273,7 +273,7 @@ function buildBraisedTofuStew(g, pal, isLod1) {
         if (Math.hypot(gx - CX, gz - CZ) > 12.2) continue;
         const gy = u >= 1 ? 15 : 14;
         const col = u <= 0 ? pal.bokChoyStalk(gx, gy, gz) : (Math.abs(v) === 1 ? pal.bokChoyBright(gx, gy, gz) : pal.bokChoyLeaf(gx, gy, gz));
-        g.set(gx, gy, gz, col, 'matte_voxel');
+        g.set(gx, gy, gz, col, 'matte_organic');
       }
     }
   }
@@ -283,18 +283,18 @@ function buildBraisedTofuStew(g, pal, isLod1) {
     ? [[CX - 2, CZ - 3], [CX + 3, CZ + 1], [CX - 4, CZ + 4], [CX + 1, CZ - 5]]
     : [[CX - 2, CZ - 3], [CX + 3, CZ + 1], [CX - 4, CZ + 4], [CX + 1, CZ - 5], [CX + 6, CZ - 5], [CX - 6, CZ + 2], [CX + 4, CZ + 5], [CX, CZ + 1]];
   for (const [sx, sz] of scallions) {
-    g.set(sx, 16, sz, pal.scallionBright(sx, 16, sz), 'matte_voxel');
-    if (!isLod1) g.set(sx + 1, 16, sz, pal.scallionDark(sx + 1, 16, sz), 'matte_voxel');
+    g.set(sx, 16, sz, pal.scallionBright(sx, 16, sz), 'foliage_herb');
+    if (!isLod1) g.set(sx + 1, 16, sz, pal.scallionDark(sx + 1, 16, sz), 'foliage_herb');
   }
 
   const chilies = isLod1
     ? [[CX + 1, CZ - 1], [CX - 5, CZ - 4], [CX + 5, CZ + 3]]
     : [[CX + 1, CZ - 1], [CX - 5, CZ - 4], [CX + 5, CZ + 3], [CX - 2, CZ + 6], [CX + 3, CZ - 6]];
   for (const [cx0, cz0] of chilies) {
-    g.set(cx0, 17, cz0, pal.chiliRed(cx0, 17, cz0), 'matte_voxel');
+    g.set(cx0, 17, cz0, pal.chiliRed(cx0, 17, cz0), 'matte_organic');
     if (!isLod1) {
-      g.set(cx0 + 1, 17, cz0, pal.chiliRed(cx0 + 1, 17, cz0), 'matte_voxel');
-      g.set(cx0, 17, cz0 + 1, pal.chiliBright(cx0, 17, cz0 + 1), 'matte_voxel');
+      g.set(cx0 + 1, 17, cz0, pal.chiliRed(cx0 + 1, 17, cz0), 'matte_organic');
+      g.set(cx0, 17, cz0 + 1, pal.chiliBright(cx0, 17, cz0 + 1), 'matte_organic');
     }
   }
 }
@@ -326,7 +326,7 @@ function buildLeaningLid(g, pal) {
         const gz = Math.round(baseZ + v);
         if (gx < 1 || gx >= GRID_W - 1 || gy < 0 || gy >= GRID_H - 1 || gz < 1 || gz >= GRID_D - 1) continue;
         const isRim = r >= lidR - 1.3;
-        g.set(gx, gy, gz, isRim ? pal.clayLip(gx, gy, gz) : pal.potGlazeDark(gx, gy, gz), isRim ? 'matte_voxel' : 'glazed_ceramic');
+        g.set(gx, gy, gz, isRim ? pal.clayLip(gx, gy, gz) : pal.potGlazeDark(gx, gy, gz), isRim ? 'ceramic_stoneware' : 'glazed_ceramic');
       }
     }
   }
@@ -469,7 +469,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 26000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'translucent_crystal', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['fiber_twine', 'matte_organic', 'metallic_forged', 'ceramic_stoneware', 'glazed_ceramic', 'glazed_amber', 'translucent_crystal', 'foliage_herb']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

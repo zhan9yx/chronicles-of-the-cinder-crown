@@ -12,12 +12,12 @@
  * - Golden diamond-lattice puff-pastry venison Wellington loaf with an open
  *   sliced end and two fanned thick slices revealing distinct pastry layers,
  *   dark black-truffle mushroom duxelles, seared outer crust, and tender
- *   rosy-pink medium-rare venison tenderloin core (`matte_voxel`).
+ *   rosy-pink medium-rare venison tenderloin core (semantic culinary/tableware materials).
  * - Glossy ruby-burgundy red-wine reduction jus pooled around the roast and
  *   lightly drizzled across the carved slices (`translucent_crystal`).
  * - Accompanied by a gilded Morningstar table carving knife along the front
- *   rim (`metallic_forged` + `matte_voxel`) and fresh rosemary sprigs with
- *   roasted pearl shallots (`matte_voxel`).
+ *   rim (`metallic_forged` + semantic culinary/tableware materials) and fresh rosemary sprigs with
+ *   roasted pearl shallots (semantic culinary/tableware materials).
  */
 
 import {
@@ -153,32 +153,32 @@ function sampleWellingtonCrossSection(x, y, z, dy, dz, isCutFace, pal) {
     const diagA = (x + z) % 4 === 0;
     const diagB = (x - z + 64) % 4 === 0;
     const isRidge = (diagA || diagB) && dy > -2.5;
-    if (isRidge) return { col: pal.pastryToasted(x, y, z), mat: 'matte_voxel' };
+    if (isRidge) return { col: pal.pastryToasted(x, y, z), mat: 'baked_pastry' };
     const col = dy > 2.8 ? pal.pastryGlazeGold(x, y, z) : pal.pastryButter(x, y, z);
-    return { col, mat: 'matte_voxel' };
+    return { col, mat: 'matte_organic' };
   }
 
   // Concentric interior layers visible on cut face (and backing volume)
   if (rNorm >= 0.79) {
     // Flaky layered golden puff pastry crust
     const isFlake = (Math.floor(rNorm * 20) + y) % 2 === 0;
-    return { col: isFlake ? pal.pastryButter(x, y, z) : pal.pastryCrumb(x, y, z), mat: 'matte_voxel' };
+    return { col: isFlake ? pal.pastryButter(x, y, z) : pal.pastryCrumb(x, y, z), mat: 'baked_pastry' };
   }
   if (rNorm >= 0.65) {
     // Dark savory black-truffle mushroom duxelles layer
     const isTruffleSpeck = ((x * 7 + y * 13 + z * 11) & 3) === 0;
-    return { col: isTruffleSpeck ? pal.truffleBlack(x, y, z) : pal.duxellesBrown(x, y, z), mat: 'matte_voxel' };
+    return { col: isTruffleSpeck ? pal.truffleBlack(x, y, z) : pal.duxellesBrown(x, y, z), mat: 'matte_organic' };
   }
   if (rNorm >= 0.52) {
     // Seared caramelized venison outer ring
-    return { col: pal.venisonSeared(x, y, z), mat: 'matte_voxel' };
+    return { col: pal.venisonSeared(x, y, z), mat: 'matte_organic' };
   }
   // Tender rosy-pink medium-rare venison tenderloin heart
   const marbling = ((x * 5 + y * 9 + z * 3) % 7) === 0;
   const col = rNorm < 0.28
     ? pal.venisonRubyHeart(x, y, z)
     : (marbling ? pal.venisonBlush(x, y, z) : pal.venisonRosy(x, y, z));
-  return { col, mat: 'matte_voxel' };
+  return { col, mat: 'matte_organic' };
 }
 
 /**
@@ -207,7 +207,7 @@ function buildVenisonWellingtonAndSlices(g, pal) {
         if (rNorm > 1.0) continue;
 
         if (isHeelEnd) {
-          g.set(x, y, z, pal.pastryToasted(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.pastryToasted(x, y, z), 'baked_pastry');
           continue;
         }
 
@@ -225,7 +225,7 @@ function buildVenisonWellingtonAndSlices(g, pal) {
       const diagA = (x + z) % 4 === 0;
       const diagB = (x - z + 64) % 4 === 0;
       if ((diagA || diagB) && Math.abs(z - cz) <= 3) {
-        g.set(x, 14, z, pal.pastryToasted(x, 14, z), 'matte_voxel');
+        g.set(x, 14, z, pal.pastryToasted(x, 14, z), 'baked_pastry');
       }
     }
   }
@@ -309,7 +309,7 @@ function buildGildedKnifeAndRosemary(g, pal) {
   // Gilded pommel & chased royal grip (x = 15..27)
   for (let x = 15; x <= 27; x += 1) {
     const isPommelOrBolster = x <= 17 || x >= 26 || x === 21;
-    const mat = isPommelOrBolster ? 'metallic_forged' : 'matte_voxel';
+    const mat = isPommelOrBolster ? 'metallic_forged' : 'timber_walnut';
     const col = isPommelOrBolster ? pal.goldBright(x, 2, kz) : pal.knifeHandle(x, 2, kz);
     g.set(x, 2, kz, col, mat);
     g.set(x, 2, kz + 1, isPommelOrBolster ? pal.goldTrim(x, 2, kz + 1) : pal.knifeHandleDeep(x, 2, kz + 1), mat);
@@ -338,15 +338,15 @@ function buildGildedKnifeAndRosemary(g, pal) {
       const x = sp.sx + Math.round(i * sp.dx);
       const z = sp.sz + Math.round(i * sp.dz * 0.6);
       const y = i < 2 ? 2 : 3;
-      g.set(x, y, z, pal.rosemaryStem(x, y, z), 'matte_voxel');
+      g.set(x, y, z, pal.rosemaryStem(x, y, z), 'foliage_herb');
       // Opposite pairs of needle-like rosemary leaves
       if (i >= 1) {
         const nColA = i % 2 === 0 ? pal.rosemaryBright(x, y, z - 1) : pal.rosemaryDeep(x, y, z - 1);
         const nColB = i % 2 === 0 ? pal.rosemaryDeep(x, y, z + 1) : pal.rosemaryBright(x, y, z + 1);
-        g.set(x, y, z - 1, nColA, 'matte_voxel');
-        g.set(x, y, z + 1, nColB, 'matte_voxel');
+        g.set(x, y, z - 1, nColA, 'matte_organic');
+        g.set(x, y, z + 1, nColB, 'matte_organic');
         if (i % 2 === 1) {
-          g.set(x, y + 1, z, pal.rosemaryBright(x, y + 1, z), 'matte_voxel');
+          g.set(x, y + 1, z, pal.rosemaryBright(x, y + 1, z), 'foliage_herb');
         }
       }
     }
@@ -367,7 +367,7 @@ function buildGildedKnifeAndRosemary(g, pal) {
           const gy = 2 + dy;
           const gz = sh.cz + dz;
           const col = dy === 2 ? pal.shallotGlaze(gx, gy, gz) : pal.shallotRoast(gx, gy, gz);
-          g.set(gx, gy, gz, col, 'matte_voxel');
+          g.set(gx, gy, gz, col, 'matte_organic');
         }
       }
     }
@@ -502,7 +502,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'translucent_crystal', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['metallic_forged', 'baked_pastry', 'translucent_crystal', 'foliage_herb', 'matte_organic', 'glazed_ceramic', 'timber_walnut']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

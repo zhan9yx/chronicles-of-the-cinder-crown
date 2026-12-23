@@ -10,7 +10,7 @@
  * - Four neatly arranged emerald broad-leaf rolls tied with golden-chive ribbons,
  *   diagonally sliced at the front to reveal snowy pine-nut white curd cheese,
  *   minced black truffle shavings, toasted pine nuts, and tender fern hearts
- *   (`matte_voxel`, `translucent_crystal`).
+ *   (semantic culinary/tableware materials, `translucent_crystal`).
  * - Sculptural spiral-curled fiddlehead fern shoots arched beside the rolls,
  *   paired with a small jade truffle-oil dipping dish and gold-tipped dining picks.
  */
@@ -184,20 +184,20 @@ function buildTruffleFernLeafRolls(g, pal) {
             const h = hash3(x, y, z);
             if (Math.hypot(dx, dy) < 1.15) {
               // Tender fiddlehead fern core in center
-              setSafe(g, x, y, z, pal.fernBright(x, y, z), 'matte_voxel');
+              setSafe(g, x, y, z, pal.fernBright(x, y, z), 'foliage_herb');
             } else if (h > 0.68 || (dx === -1 && dy === 1) || (dx === 1 && dy === -1)) {
               // Shaved black truffle chunks
-              setSafe(g, x, y, z, h > 0.85 ? pal.truffleVein(x, y, z) : pal.truffleBlack(x, y, z), 'matte_voxel');
+              setSafe(g, x, y, z, h > 0.85 ? pal.truffleVein(x, y, z) : pal.truffleBlack(x, y, z), 'matte_organic');
             } else if (h < 0.22) {
               // Toasted golden pine nut
-              setSafe(g, x, y, z, pal.pineNut(x, y, z), 'matte_voxel');
+              setSafe(g, x, y, z, pal.pineNut(x, y, z), 'matte_organic');
             } else {
               // Creamy white curd cheese
-              setSafe(g, x, y, z, pal.cheeseWhite(x, y, z), 'matte_voxel');
+              setSafe(g, x, y, z, pal.cheeseWhite(x, y, z), 'matte_organic');
             }
           } else if (isChiveTie && r >= localR - 1.1) {
             // Thin tied golden-chive herb ribbon wrapping the waist
-            setSafe(g, x, y, z, pal.chiveRibbon(x, y, z), 'matte_voxel');
+            setSafe(g, x, y, z, pal.chiveRibbon(x, y, z), 'foliage_herb');
           } else {
             // Steamed emerald broad-leaf wrapper with subtle leaf veins & oil sheen
             const isLeafVein = Math.abs((s + dx) % 4) === 0;
@@ -208,7 +208,7 @@ function buildTruffleFernLeafRolls(g, pal) {
               const col = isLeafVein
                 ? pal.leafVein(x, y, z)
                 : (dy < 0 ? pal.leafDark(x, y, z) : pal.leafEmerald(x, y, z));
-              setSafe(g, x, y, z, col, 'matte_voxel');
+              setSafe(g, x, y, z, col, 'matte_organic');
             }
           }
         }
@@ -216,8 +216,8 @@ function buildTruffleFernLeafRolls(g, pal) {
     }
 
     // Small shaved black truffle & pine-nut garnish perched atop each roll waist (gy = 10)
-    setSafe(g, cx, 10, zStart + 7 + zShift, pal.truffleBlack(cx, 10, zStart + 7 + zShift), 'matte_voxel');
-    setSafe(g, cx + 1, 10, zStart + 8 + zShift, pal.pineNut(cx + 1, 10, zStart + 8 + zShift), 'matte_voxel');
+    setSafe(g, cx, 10, zStart + 7 + zShift, pal.truffleBlack(cx, 10, zStart + 7 + zShift), 'matte_organic');
+    setSafe(g, cx + 1, 10, zStart + 8 + zShift, pal.pineNut(cx + 1, 10, zStart + 8 + zShift), 'matte_organic');
   }
 }
 
@@ -236,8 +236,8 @@ function buildFiddleheadFernsAndDippingDish(g, pal) {
     for (let y = 3; y <= 8; y += 1) {
       const sx = fn.ox - Math.round((y - 3) * 0.3);
       const sz = fn.oz;
-      setSafe(g, sx, y, sz, y >= 6 ? pal.fernBright(sx, y, sz) : pal.fernStem(sx, y, sz), 'matte_voxel');
-      setSafe(g, sx + 1, y, sz, pal.fernStem(sx + 1, y, sz), 'matte_voxel');
+      setSafe(g, sx, y, sz, y >= 6 ? pal.fernBright(sx, y, sz) : pal.fernStem(sx, y, sz), 'foliage_herb');
+      setSafe(g, sx + 1, y, sz, pal.fernStem(sx + 1, y, sz), 'foliage_herb');
     }
     // Spiral fiddlehead coil at the tip (gy = 7..11)
     for (let a = 0; a <= 18; a += 1) {
@@ -247,7 +247,7 @@ function buildFiddleheadFernsAndDippingDish(g, pal) {
       const fy = Math.round(9.0 + Math.sin(ang) * rad);
       const fz = fn.oz + (a > 12 ? fn.dirZ : 0);
       const col = a > 12 ? pal.fernTip(fx, fy, fz) : pal.fernBright(fx, fy, fz);
-      setSafe(g, fx, fy, fz, col, 'matte_voxel');
+      setSafe(g, fx, fy, fz, col, 'matte_organic');
     }
   }
 
@@ -272,7 +272,7 @@ function buildFiddleheadFernsAndDippingDish(g, pal) {
         } else if (y === 4) {
           const isTruffleSpeck = hash3(x, y, z) > 0.78;
           if (isTruffleSpeck) {
-            setSafe(g, x, y, z, pal.truffleBlack(x, y, z), 'matte_voxel');
+            setSafe(g, x, y, z, pal.truffleBlack(x, y, z), 'matte_organic');
           } else {
             setSafe(g, x, y, z, pal.truffleOil(x, y, z), 'translucent_crystal');
           }
@@ -284,8 +284,8 @@ function buildFiddleheadFernsAndDippingDish(g, pal) {
   // 3. Pair of gold-tipped carved dining picks resting neatly along front edge (z = 30..31, gy = 3)
   for (let x = 14; x <= 38; x += 1) {
     const isGoldCap = x <= 16;
-    setSafe(g, x, 3, 30, isGoldCap ? pal.goldBright(x, 3, 30) : pal.pickWood(x, 3, 30), isGoldCap ? 'metallic_forged' : 'matte_voxel');
-    setSafe(g, x, 3, 32, isGoldCap ? pal.goldAged(x, 3, 32) : pal.pickWood(x, 3, 32), isGoldCap ? 'metallic_forged' : 'matte_voxel');
+    setSafe(g, x, 3, 30, isGoldCap ? pal.goldBright(x, 3, 30) : pal.pickWood(x, 3, 30), isGoldCap ? 'metallic_forged' : 'timber_oak');
+    setSafe(g, x, 3, 32, isGoldCap ? pal.goldAged(x, 3, 32) : pal.pickWood(x, 3, 32), isGoldCap ? 'metallic_forged' : 'timber_oak');
   }
 }
 
@@ -406,7 +406,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 20000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['glazed_ceramic', 'matte_voxel', 'translucent_crystal', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['glazed_ceramic', 'metallic_forged', 'translucent_crystal', 'foliage_herb', 'matte_organic', 'timber_oak']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

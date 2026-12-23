@@ -6,12 +6,12 @@
  * Sculpted Peppered Fried River Shrimp (`椒盐酥炸河虾` / `Peppered Fried River Shrimp`):
  * - Glazed stoneware saucer grounded flush at y = 0 across both LOD0 and LOD1
  *   (`glazed_ceramic`), cradling a shallow woven bamboo snack basket lined with
- *   crinkled oil-blotting parchment (`matte_voxel`).
- * - Heaped mound of crispy curled coral-gold fried river shrimp (`matte_voxel` +
+ *   crinkled oil-blotting parchment (semantic culinary/tableware materials).
+ * - Heaped mound of crispy curled coral-gold fried river shrimp (semantic culinary/tableware materials +
  *   `translucent_crystal` crisp-fried shell sheen) flecked with cracked black
  *   pepper, diced red chilies, emerald green scallion bits, and a fresh lime wedge.
  * - Paired beside the saucer with a tiny glazed ceramic dish holding a peaked
- *   mound of spiced pepper-salt (`glazed_ceramic` + `matte_voxel`, grounded at y = 0).
+ *   mound of spiced pepper-salt (`glazed_ceramic` + semantic culinary/tableware materials, grounded at y = 0).
  */
 
 import {
@@ -97,7 +97,7 @@ function buildStonewareSaucer(g, pal) {
 
 /**
  * Sculpts the shallow woven bamboo snack basket lined with crinkled
- * oil-blotting parchment peeking over the rim (`matte_voxel`).
+ * oil-blotting parchment peeking over the rim (semantic culinary/tableware materials).
  */
 function buildBambooBasketAndParchment(g, pal, isLod1) {
   const cx = 23;
@@ -117,12 +117,12 @@ function buildBambooBasketAndParchment(g, pal, isLod1) {
         const gz = cz + dz;
 
         if (y === 8) {
-          g.set(gx, y, gz, pal.bambooRim(gx, y, gz), 'matte_voxel');
+          g.set(gx, y, gz, pal.bambooRim(gx, y, gz), 'woven_wicker');
         } else {
           const ang = Math.atan2(dz, dx);
           const weave = (Math.floor((ang + Math.PI) * 5) + y) % 2 === 0;
           const col = weave ? pal.bambooLight(gx, y, gz) : pal.bambooDark(gx, y, gz);
-          g.set(gx, y, gz, col, 'matte_voxel');
+          g.set(gx, y, gz, col, 'matte_organic');
         }
       }
     }
@@ -136,7 +136,7 @@ function buildBambooBasketAndParchment(g, pal, isLod1) {
       const gz = cz + dz;
       // Inner liner floor (gy = 3)
       if (r <= 12.6) {
-        g.set(gx, 3, gz, pal.parchment(gx, 3, gz), 'matte_voxel');
+        g.set(gx, 3, gz, pal.parchment(gx, 3, gz), 'parchment_aged');
       }
       // Four triangular folded parchment corners peeking over the basket rim (gy = 6..9)
       const cheb = Math.max(Math.abs(dx), Math.abs(dz));
@@ -144,7 +144,7 @@ function buildBambooBasketAndParchment(g, pal, isLod1) {
       if (r >= 13.0 && cheb <= 15 && manh >= 21 && manh <= 27) {
         const py = r >= 15.2 ? 9 : 8;
         if (!isLod1 || py === 8) {
-          g.set(gx, py, gz, pal.parchmentBright(gx, py, gz), 'matte_voxel');
+          g.set(gx, py, gz, pal.parchmentBright(gx, py, gz), 'parchment_aged');
         }
       }
     }
@@ -171,16 +171,16 @@ function stampCurledShrimp(g, sx, sy, sz, angle, pal, isLod1) {
       g.set(px, py, pz, pal.shrimpSheen(px, py, pz), 'translucent_crystal');
     } else {
       const col = isTail ? pal.shrimpTail(px, py, pz) : (i % 2 === 0 ? pal.shrimpCoral(px, py, pz) : pal.shrimpGold(px, py, pz));
-      g.set(px, py, pz, col, 'matte_voxel');
+      g.set(px, py, pz, col, 'matte_organic');
     }
 
     // Plump mid-body voxel thickness
     if (i >= 1 && i <= steps - 2) {
-      g.set(px, py + 1, pz, isSheen ? pal.shrimpSheen(px, py + 1, pz) : pal.shrimpCoral(px, py + 1, pz), isSheen ? 'translucent_crystal' : 'matte_voxel');
+      g.set(px, py + 1, pz, isSheen ? pal.shrimpSheen(px, py + 1, pz) : pal.shrimpCoral(px, py + 1, pz), isSheen ? 'translucent_crystal' : 'matte_organic');
     }
     // Tiny dark eye dot at shrimp head (LOD0)
     if (!isLod1 && i === 0) {
-      g.set(px, py + 1, pz, pal.pepperBlack(px, py + 1, pz), 'matte_voxel');
+      g.set(px, py + 1, pz, pal.pepperBlack(px, py + 1, pz), 'matte_organic');
     }
   }
 }
@@ -209,16 +209,16 @@ function buildFriedShrimpMound(g, pal, isLod1) {
         const isTop = y === topY;
         const hash = Math.abs(gx * 13 + y * 7 + gz * 17) % 19;
         if (isTop && hash === 0) {
-          g.set(gx, y, gz, pal.pepperBlack(gx, y, gz), 'matte_voxel');
+          g.set(gx, y, gz, pal.pepperBlack(gx, y, gz), 'matte_organic');
         } else if (isTop && hash === 1) {
           g.set(gx, y, gz, pal.chiliRed(gx, y, gz), 'glazed_ceramic');
         } else if (isTop && hash === 2) {
-          g.set(gx, y, gz, pal.scallionBright(gx, y, gz), 'matte_voxel');
+          g.set(gx, y, gz, pal.scallionBright(gx, y, gz), 'foliage_herb');
         } else if (isTop && hash <= 5) {
           g.set(gx, y, gz, pal.shrimpSheen(gx, y, gz), 'translucent_crystal');
         } else {
           const col = (gx + y + gz) % 2 === 0 ? pal.shrimpCoral(gx, y, gz) : pal.shrimpGold(gx, y, gz);
-          g.set(gx, y, gz, col, 'matte_voxel');
+          g.set(gx, y, gz, col, 'matte_organic');
         }
       }
     }
@@ -250,8 +250,8 @@ function buildFriedShrimpMound(g, pal, isLod1) {
       const gx = lx + dx;
       const gz = lz + dz;
       const isRind = dz >= 1 || Math.abs(dx) >= 3;
-      g.set(gx, 8, gz, pal.limeRind(gx, 8, gz), 'matte_voxel');
-      g.set(gx, 9, gz, isRind ? pal.limeRind(gx, 9, gz) : pal.limePulp(gx, 9, gz), isRind ? 'matte_voxel' : 'translucent_crystal');
+      g.set(gx, 8, gz, pal.limeRind(gx, 8, gz), 'matte_organic');
+      g.set(gx, 9, gz, isRind ? pal.limeRind(gx, 9, gz) : pal.limePulp(gx, 9, gz), isRind ? 'matte_organic' : 'translucent_crystal');
       if (d <= 0.72) {
         g.set(gx, 10, gz, pal.limePulp(gx, 10, gz), 'translucent_crystal');
       }
@@ -289,7 +289,7 @@ function buildPepperSaltDish(g, pal, isLod1) {
         const coneH = Math.max(2, Math.round(5.4 - r * 0.75));
         for (let y = 2; y <= coneH; y += 1) {
           const isPepper = !isLod1 && y === coneH && ((dx * 7 + dz * 11) % 4 === 0);
-          g.set(gx, y, gz, isPepper ? pal.pepperBlack(gx, y, gz) : pal.pepperSalt(gx, y, gz), 'matte_voxel');
+          g.set(gx, y, gz, isPepper ? pal.pepperBlack(gx, y, gz) : pal.pepperSalt(gx, y, gz), 'matte_organic');
         }
       }
     }
@@ -415,7 +415,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 3,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['glazed_ceramic', 'matte_voxel', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['glazed_ceramic', 'woven_wicker', 'matte_organic', 'parchment_aged', 'translucent_crystal', 'foliage_herb']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

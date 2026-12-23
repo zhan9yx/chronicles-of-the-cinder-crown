@@ -5,16 +5,16 @@
  *
  * Sculpted Golden Osmanthus Aged Rice Brew (`金桂陈米露` / `Golden Osmanthus Aged Rice Brew`):
  * - Carved blackwood serving tray with aged-brass corner brackets grounded strictly
- *   flush at y = 0 (`matte_voxel`, `metallic_forged`).
+ *   flush at y = 0 (semantic culinary/tableware materials, `metallic_forged`).
  * - Ice-crackle celadon porcelain wine urn (jiuweng) with twin bronze shoulder lug
  *   rings (`glazed_ceramic`, `metallic_forged`), draped at the neck with a sculpted
- *   unbleached linen collar tied in a crimson silk cord and front knot (`matte_voxel`),
+ *   unbleached linen collar tied in a crimson silk cord and front knot (semantic culinary/tableware materials),
  *   topped with a celadon dome cap.
  * - Two matching flared celadon porcelain wine cups filled with creamy pale-amber
  *   aged glutinous rice brew (`glazed_ceramic`) dotted with floating golden osmanthus
- *   petals (`matte_voxel`).
+ *   petals (semantic culinary/tableware materials).
  * - Garnished on the blackwood tray with a freshly broken woody branch of glossy
- *   dark-green leaves and dense clusters of golden osmanthus blossoms (`matte_voxel`).
+ *   dark-green leaves and dense clusters of golden osmanthus blossoms (semantic culinary/tableware materials).
  */
 
 import {
@@ -126,7 +126,7 @@ function buildCarvedBlackwoodTray(g, pal) {
         const col = y === 0 || isEdge || isCarvedChannel
           ? pal.ebonyDark(x, y, z)
           : (hash3(x >> 2, y, z) > 0.65 ? pal.ebonySheen(x, y, z) : pal.ebonyBase(x, y, z));
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'matte_organic');
       }
     }
   }
@@ -169,16 +169,16 @@ function buildCeladonWineUrn(g, pal) {
 
         if (r >= rIn) {
           if (y === 3) {
-            setSafe(g, x, y, z, pal.footClay(x, y, z), 'matte_voxel');
+            setSafe(g, x, y, z, pal.footClay(x, y, z), 'ceramic_stoneware');
             continue;
           }
           // Sculpted linen seal collar & crimson silk cord around neck (gy = 24..28)
           if (y >= 24 && y <= 27 && r >= rOut - 0.95) {
             if (y === 26) {
-              setSafe(g, x, y, z, pal.crimsonCord(x, y, z), 'matte_voxel');
+              setSafe(g, x, y, z, pal.crimsonCord(x, y, z), 'cloth_velvet');
             } else {
               const fold = Math.sin(Math.atan2(dz, dx) * 9) > 0;
-              setSafe(g, x, y, z, fold ? pal.linenLight(x, y, z) : pal.linenBase(x, y, z), 'matte_voxel');
+              setSafe(g, x, y, z, fold ? pal.linenLight(x, y, z) : pal.linenBase(x, y, z), 'cloth_linen');
             }
             continue;
           }
@@ -204,14 +204,14 @@ function buildCeladonWineUrn(g, pal) {
 
   // Front crimson silk cord bow knot & hanging twin tassel tails on +Z neck (gy = 20..26)
   const kz = URN_Z + Math.round(urnRadiusAt(26)) + 1;
-  setSafe(g, URN_X, 26, kz, pal.crimsonBright(URN_X, 26, kz), 'matte_voxel');
-  setSafe(g, URN_X - 1, 26, kz, pal.crimsonCord(URN_X - 1, 26, kz), 'matte_voxel');
-  setSafe(g, URN_X + 1, 26, kz, pal.crimsonCord(URN_X + 1, 26, kz), 'matte_voxel');
+  setSafe(g, URN_X, 26, kz, pal.crimsonBright(URN_X, 26, kz), 'cloth_velvet');
+  setSafe(g, URN_X - 1, 26, kz, pal.crimsonCord(URN_X - 1, 26, kz), 'cloth_velvet');
+  setSafe(g, URN_X + 1, 26, kz, pal.crimsonCord(URN_X + 1, 26, kz), 'cloth_velvet');
   for (let y = 21; y <= 25; y += 1) {
     const zTail = URN_Z + Math.round(urnRadiusAt(y)) + 1;
-    setSafe(g, URN_X - 1, y, zTail, pal.crimsonBright(URN_X - 1, y, zTail), 'matte_voxel');
+    setSafe(g, URN_X - 1, y, zTail, pal.crimsonBright(URN_X - 1, y, zTail), 'cloth_velvet');
     if (y >= 22) {
-      setSafe(g, URN_X + 1, y, zTail, pal.crimsonCord(URN_X + 1, y, zTail), 'matte_voxel');
+      setSafe(g, URN_X + 1, y, zTail, pal.crimsonCord(URN_X + 1, y, zTail), 'cloth_velvet');
     }
   }
 
@@ -264,7 +264,7 @@ function buildCeladonWineCup(g, pal, cx, cz) {
 
         if (r >= rIn) {
           if (y === 3) {
-            setSafe(g, x, y, z, pal.footClay(x, y, z), 'matte_voxel');
+            setSafe(g, x, y, z, pal.footClay(x, y, z), 'ceramic_stoneware');
           } else {
             const col = y === 11
               ? pal.celadonRim(x, y, z)
@@ -276,7 +276,7 @@ function buildCeladonWineCup(g, pal, cx, cz) {
             const h = hash3(x, y, z);
             if (h > 0.78 && r < rIn - 0.6) {
               // Delicate golden osmanthus blossom petals floating on rice brew
-              setSafe(g, x, y, z, h > 0.9 ? pal.osmanthusBright(x, y, z) : pal.osmanthusGold(x, y, z), 'matte_voxel');
+              setSafe(g, x, y, z, h > 0.9 ? pal.osmanthusBright(x, y, z) : pal.osmanthusGold(x, y, z), 'matte_organic');
             } else {
               // Creamy pale-amber aged glutinous rice brew
               const col = h > 0.55 ? pal.brewCream(x, y, z) : pal.brewAmber(x, y, z);
@@ -301,7 +301,7 @@ function buildOsmanthusBranch(g, pal) {
     const tx = 29 + s;
     const tz = 32 - Math.round(s * 0.55);
     const ty = 3 + (s >= 6 && s <= 11 ? 1 : 0);
-    setSafe(g, tx, ty, tz, pal.twigBark(tx, ty, tz), 'matte_voxel');
+    setSafe(g, tx, ty, tz, pal.twigBark(tx, ty, tz), 'timber_oak');
   }
 
   // Four glossy dark-green osmanthus leaves fanning from twig (gy = 3..5)
@@ -316,8 +316,8 @@ function buildOsmanthusBranch(g, pal) {
       const lx = lf.ox + s * lf.dxDir;
       const lz = lf.oz + s * lf.dzDir;
       const ly = s >= 2 ? 4 : 3;
-      setSafe(g, lx, ly, lz, pal.leafDark(lx, ly, lz), 'matte_voxel');
-      setSafe(g, lx + lf.dxDir, ly, lz, pal.leafBright(lx + lf.dxDir, ly, lz), 'matte_voxel');
+      setSafe(g, lx, ly, lz, pal.leafDark(lx, ly, lz), 'foliage_herb');
+      setSafe(g, lx + lf.dxDir, ly, lz, pal.leafBright(lx + lf.dxDir, ly, lz), 'foliage_herb');
     }
   }
 
@@ -341,7 +341,7 @@ function buildOsmanthusBranch(g, pal) {
           const col = h > 0.65
             ? pal.osmanthusBright(x, y, z)
             : (h < 0.32 ? pal.osmanthusAmber(x, y, z) : pal.osmanthusGold(x, y, z));
-          setSafe(g, x, y, z, col, 'matte_voxel');
+          setSafe(g, x, y, z, col, 'matte_organic');
         }
       }
     }
@@ -470,7 +470,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['glazed_ceramic', 'matte_voxel', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['metallic_forged', 'matte_organic', 'ceramic_stoneware', 'cloth_velvet', 'cloth_linen', 'glazed_ceramic', 'timber_oak', 'foliage_herb']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

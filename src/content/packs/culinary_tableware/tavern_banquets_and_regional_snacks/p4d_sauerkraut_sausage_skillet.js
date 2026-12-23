@@ -5,13 +5,13 @@
  *
  * Sculpted Sauerkraut & Sausage Skillet (`酸菜烤肠平底铁锅` / `Sauerkraut & Sausage Skillet`):
  * - Slatted oak trivet grounded flush at y = 0 across both LOD0 and LOD1
- *   (`matte_voxel`), supporting a heavy seasoned cast-iron skillet with dual
+ *   (semantic culinary/tableware materials), supporting a heavy seasoned cast-iron skillet with dual
  *   pour spouts, helper tab, and long hanging handle (`metallic_forged`).
  * - Heaped bed of pale golden-ivory shredded sauerkraut flecked with caraway
  *   seeds, topped with two curved char-striped bratwurst sausages, glazed
  *   caramelized onion rings, and light rising translucent steam wisps.
  * - Accompanied on the side by a tiny glazed stoneware ramekin holding a
- *   dollop of coarse-grain yellow mustard (`glazed_ceramic` + `matte_voxel`).
+ *   dollop of coarse-grain yellow mustard (`glazed_ceramic` + semantic culinary/tableware materials).
  */
 
 import {
@@ -71,7 +71,7 @@ export const kineticParts = Object.freeze([]);
 
 /**
  * Sculpts the round oak trivet grounded strictly flush at gy = 0..1 under the
- * cast-iron skillet (`matte_voxel`).
+ * cast-iron skillet (semantic culinary/tableware materials).
  */
 function buildOakTrivet(g, pal, isLod1) {
   const cx = 24;
@@ -81,10 +81,10 @@ function buildOakTrivet(g, pal, isLod1) {
       const r = Math.hypot(x - cx, z - cz);
       if (r > 16.8) continue;
       const isGroove = !isLod1 && r < 14.5 && (z % 4 === 0);
-      g.set(x, 0, z, pal.oakDeep(x, 0, z), 'matte_voxel');
+      g.set(x, 0, z, pal.oakDeep(x, 0, z), 'timber_oak');
       if (!isGroove) {
         const col = r >= 15.2 ? pal.oakEdge(x, 1, z) : pal.oakMain(x, 1, z);
-        g.set(x, 1, z, col, 'matte_voxel');
+        g.set(x, 1, z, col, 'matte_organic');
       }
     }
   }
@@ -145,7 +145,7 @@ function buildCastIronSkillet(g, pal) {
 
 /**
  * Heaps a bed of pale golden-ivory shredded sauerkraut flecked with dark
- * caraway seeds and glistening brine inside the skillet (`matte_voxel` +
+ * caraway seeds and glistening brine inside the skillet (semantic culinary/tableware materials +
  * `translucent_crystal`).
  */
 function buildSauerkrautBed(g, pal, isLod1) {
@@ -164,12 +164,12 @@ function buildSauerkrautBed(g, pal, isLod1) {
         const isCaraway = !isLod1 && isTop && ((x * 11 + z * 17) % 23 === 0);
         const isBrine = isTop && !isCaraway && ((x * 7 + z * 13) % 9 === 0);
         if (isCaraway) {
-          g.set(x, y, z, pal.caraway(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.caraway(x, y, z), 'matte_organic');
         } else if (isBrine) {
           g.set(x, y, z, pal.krautBrine(x, y, z), 'translucent_crystal');
         } else {
           const kCol = ((x + z + y) % 3 === 0) ? pal.krautGold(x, y, z) : pal.krautIvory(x, y, z);
-          g.set(x, y, z, kCol, 'matte_voxel');
+          g.set(x, y, z, kCol, 'matte_organic');
         }
       }
     }
@@ -212,12 +212,12 @@ function buildBratwurstsAndOnions(g, pal, isLod1) {
             const isGlaze = !isCharStripe && dy >= 1 && ((gx * 3 + gz * 5) % 4 === 0);
 
             if (isCharStripe) {
-              g.set(gx, gy, gz, pal.sausageChar(gx, gy, gz), 'matte_voxel');
+              g.set(gx, gy, gz, pal.sausageChar(gx, gy, gz), 'matte_organic');
             } else if (isGlaze) {
               g.set(gx, gy, gz, pal.sausageGlaze(gx, gy, gz), 'translucent_crystal');
             } else {
               const col = dy >= 0 ? pal.sausageSear(gx, gy, gz) : pal.sausageSkin(gx, gy, gz);
-              g.set(gx, gy, gz, col, 'matte_voxel');
+              g.set(gx, gy, gz, col, 'matte_organic');
             }
           }
         }
@@ -245,7 +245,7 @@ function buildBratwurstsAndOnions(g, pal, isLod1) {
           ring.y,
           gz,
           isGlaze ? pal.onionGlaze(gx, ring.y, gz) : pal.onionRing(gx, ring.y, gz),
-          isGlaze ? 'translucent_crystal' : 'matte_voxel',
+          isGlaze ? 'translucent_crystal' : 'matte_organic',
         );
       }
     }
@@ -270,7 +270,7 @@ function buildBratwurstsAndOnions(g, pal, isLod1) {
 /**
  * Sculpts the tiny stoneware ramekin grounded flush at gy = 0 beside the
  * skillet, filled with a peaked dollop of coarse-grain yellow mustard
- * (`glazed_ceramic` + `matte_voxel`).
+ * (`glazed_ceramic` + semantic culinary/tableware materials).
  */
 function buildMustardRamekin(g, pal, isLod1) {
   const rx = 48;
@@ -291,7 +291,7 @@ function buildMustardRamekin(g, pal, isLod1) {
         } else if (y >= 2 && y <= 5) {
           // Coarse-grain yellow mustard fill
           const isSeed = !isLod1 && y === 5 && ((gx * 7 + gz * 11) % 5 === 0);
-          g.set(gx, y, gz, isSeed ? pal.mustardSeed(gx, y, gz) : pal.mustardMain(gx, y, gz), 'matte_voxel');
+          g.set(gx, y, gz, isSeed ? pal.mustardSeed(gx, y, gz) : pal.mustardMain(gx, y, gz), 'glazed_amber');
         }
       }
     }
@@ -305,10 +305,10 @@ function buildMustardRamekin(g, pal, isLod1) {
         const gx = rx + dx;
         const gz = rz + dz;
         const isSeed = !isLod1 && (dx + dz) % 3 === 0;
-        g.set(gx, 6, gz, isSeed ? pal.mustardSeed(gx, 6, gz) : pal.mustardBright(gx, 6, gz), 'matte_voxel');
+        g.set(gx, 6, gz, isSeed ? pal.mustardSeed(gx, 6, gz) : pal.mustardBright(gx, 6, gz), 'glazed_amber');
       }
       if (d <= 1.1) {
-        g.set(rx + dx, 7, rz + dz, pal.mustardBright(rx + dx, 7, rz + dz), 'matte_voxel');
+        g.set(rx + dx, 7, rz + dz, pal.mustardBright(rx + dx, 7, rz + dz), 'glazed_amber');
       }
     }
   }
@@ -436,7 +436,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['metallic_forged', 'matte_voxel', 'glazed_ceramic', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['timber_oak', 'matte_organic', 'metallic_forged', 'translucent_crystal', 'glazed_ceramic', 'glazed_amber']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

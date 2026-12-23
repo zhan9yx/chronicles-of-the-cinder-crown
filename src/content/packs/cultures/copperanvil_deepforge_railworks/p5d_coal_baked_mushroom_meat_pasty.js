@@ -13,7 +13,7 @@
  *   crescent miner pasty with a heavy rope-crimped grip ridge and an open
  *   broken end exposing slow-braised rock-beef chunks, dark myconid mushroom
  *   dice, glossy cracked-pepper gravy, and faint bioluminescent myconid flecks
- *   (`matte_voxel` + `glazed_ceramic` + `emissive_glow`).
+ *   (semantic culinary/tableware materials + `glazed_ceramic` + `emissive_glow`).
  * - Accompanied beside the lunchbox by a small dark stoneware mustard pot and
  *   a stubby copper-riveted iron miner fork grounded flush at y = 0.
  */
@@ -182,14 +182,14 @@ function buildMinerPastyAndFilling(g, pal) {
   for (let z = 18; z <= 36; z += 1) {
     for (let x = 11; x <= 41; x += 1) {
       const crease = ((x + z) % 7 === 0);
-      g.set(x, 2, z, crease ? pal.paperCrease(x, 2, z) : pal.paperWarm(x, 2, z), 'matte_voxel');
+      g.set(x, 2, z, crease ? pal.paperCrease(x, 2, z) : pal.paperWarm(x, 2, z), 'parchment_aged');
     }
   }
   // Parchment flaps curling slightly over the left and right inner walls (gy = 3..11)
   for (let y = 3; y <= 11; y += 1) {
     for (let z = 20; z <= 34; z += 1) {
       if ((z + y) % 5 !== 0) {
-        g.set(11, y, z, pal.paperWarm(11, y, z), 'matte_voxel');
+        g.set(11, y, z, pal.paperWarm(11, y, z), 'parchment_aged');
       }
     }
   }
@@ -244,7 +244,7 @@ function buildMinerPastyAndFilling(g, pal) {
           } else {
             col = y === topY ? pal.pastryBakeGold(x, y, z) : pal.pastryWarm(x, y, z);
           }
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'matte_organic');
         } else if (isOpenCut && !isCrimpedEdge) {
           // Exposed hearty myconid-beef miner filling at the cut end (x = 35..37)
           const hash = (x * 17 + y * 29 + z * 13) % 19;
@@ -256,17 +256,17 @@ function buildMinerPastyAndFilling(g, pal) {
             g.set(x, y, z, pal.gravyGloss(x, y, z), 'glazed_ceramic');
           } else if (hash <= 6) {
             // Dark savory myconid mushroom chunk
-            g.set(x, y, z, pal.myconidDark(x, y, z), 'matte_voxel');
+            g.set(x, y, z, pal.myconidDark(x, y, z), 'matte_organic');
           } else if (hash <= 13) {
             // Slow-braised tender rock-beef chunk
-            g.set(x, y, z, pal.beefBraised(x, y, z), 'matte_voxel');
+            g.set(x, y, z, pal.beefBraised(x, y, z), 'matte_organic');
           } else {
             // Diced golden potato / root veg
-            g.set(x, y, z, pal.rootVegGold(x, y, z), 'matte_voxel');
+            g.set(x, y, z, pal.rootVegGold(x, y, z), 'matte_organic');
           }
         } else {
           // Solid interior meat filling
-          g.set(x, y, z, pal.beefBraised(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.beefBraised(x, y, z), 'matte_organic');
         }
       }
     }
@@ -284,13 +284,13 @@ function buildMinerPastyAndFilling(g, pal) {
     } else if (kind === 'gravy') {
       g.set(sx, sy, sz, pal.gravyGloss(sx, sy, sz), 'glazed_ceramic');
     } else if (kind === 'myconid') {
-      g.set(sx, sy, sz, pal.myconidDark(sx, sy, sz), 'matte_voxel');
+      g.set(sx, sy, sz, pal.myconidDark(sx, sy, sz), 'matte_organic');
     } else if (kind === 'root') {
-      g.set(sx, sy, sz, pal.rootVegGold(sx, sy, sz), 'matte_voxel');
+      g.set(sx, sy, sz, pal.rootVegGold(sx, sy, sz), 'matte_organic');
     } else if (kind === 'pastry') {
-      g.set(sx, sy, sz, pal.pastryCrimpGold(sx, sy, sz), 'matte_voxel');
+      g.set(sx, sy, sz, pal.pastryCrimpGold(sx, sy, sz), 'baked_pastry');
     } else {
-      g.set(sx, sy, sz, pal.beefBraised(sx, sy, sz), 'matte_voxel');
+      g.set(sx, sy, sz, pal.beefBraised(sx, sy, sz), 'matte_organic');
     }
   }
 }
@@ -317,7 +317,7 @@ function buildMustardPotAndMinerFork(g, pal) {
           g.set(gx, y, gz, col, 'glazed_ceramic');
         } else if (y <= 5) {
           const speck = ((gx * 5 + gz * 7) % 5) === 0;
-          g.set(gx, y, gz, speck ? pal.mustardSeed(gx, y, gz) : pal.mustardGold(gx, y, gz), 'matte_voxel');
+          g.set(gx, y, gz, speck ? pal.mustardSeed(gx, y, gz) : pal.mustardGold(gx, y, gz), 'glazed_amber');
         }
       }
     }
@@ -327,10 +327,10 @@ function buildMustardPotAndMinerFork(g, pal) {
   // Riveted hardwood grip (z = 35..38, x = 51..52)
   for (let z = 34; z <= 38; z += 1) {
     const isRivet = z === 35 || z === 37;
-    g.set(51, 0, z, pal.handleWood(51, 0, z), 'matte_voxel');
-    g.set(52, 0, z, pal.handleWood(52, 0, z), 'matte_voxel');
-    g.set(51, 1, z, isRivet ? pal.copperBright(51, 1, z) : pal.handleWood(51, 1, z), isRivet ? 'metallic_forged' : 'matte_voxel');
-    g.set(52, 1, z, pal.handleWood(52, 1, z), 'matte_voxel');
+    g.set(51, 0, z, pal.handleWood(51, 0, z), 'timber_oak');
+    g.set(52, 0, z, pal.handleWood(52, 0, z), 'timber_oak');
+    g.set(51, 1, z, isRivet ? pal.copperBright(51, 1, z) : pal.handleWood(51, 1, z), isRivet ? 'metallic_forged' : 'timber_walnut');
+    g.set(52, 1, z, pal.handleWood(52, 1, z), 'timber_oak');
   }
   // Forged iron neck & 3 stubby tines (z = 29..33)
   for (let z = 32; z <= 33; z += 1) {
@@ -464,7 +464,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['metallic_forged', 'matte_voxel', 'glazed_ceramic', 'emissive_glow']),
+    sharedMaterialKeys: Object.freeze(['metallic_forged', 'parchment_aged', 'matte_organic', 'emissive_glow', 'glazed_ceramic', 'baked_pastry', 'glazed_amber', 'timber_oak', 'timber_walnut']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

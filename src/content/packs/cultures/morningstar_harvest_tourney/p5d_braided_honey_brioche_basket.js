@@ -6,13 +6,13 @@
  * Sculpted Wicker-Basket Golden-Ear Braided Honey Brioche
  * (`柳编布篮金穗蜂蜜辫子面包` / `Wicker-Basket Golden-Ear Braided Honey Brioche`):
  * - Oval woven willow-wicker bread basket with braided rim and twin brass rim
- *   clasps grounded flush at y = 0 across both LOD0 and LOD1 (`matte_voxel` +
+ *   clasps grounded flush at y = 0 across both LOD0 and LOD1 (semantic culinary/tableware materials +
  *   `metallic_forged`).
  * - Static sculpted folded crisp white linen napkin with harvest-gold border
- *   stitch lining the basket and draping neatly over the rim (`matte_voxel`).
+ *   stitch lining the basket and draping neatly over the rim (semantic culinary/tableware materials).
  * - Three-strand braided golden-ear honey brioche loaf with distinct plaited
  *   strands, glossy brushed honey glaze, pearl-sugar sprinkles, and toasted
- *   crevices (`matte_voxel` + `glazed_ceramic` + `translucent_crystal`).
+ *   crevices (semantic culinary/tableware materials + `glazed_ceramic` + `translucent_crystal`).
  * - Accompanied beside the basket by a small stoneware honey jar with wooden
  *   dipper and translucent golden honey, plus a miniature butter dish with a
  *   forged-silver butter knife (`glazed_ceramic` + `translucent_crystal` +
@@ -86,7 +86,7 @@ export const kineticParts = Object.freeze([
 
 /**
  * Sculpts the oval woven willow-wicker bread basket grounded strictly flush
- * at gy = 0..9, plus its static folded white linen napkin liner (`matte_voxel`).
+ * at gy = 0..9, plus its static folded white linen napkin liner (semantic culinary/tableware materials).
  */
 function buildWickerBasketAndLinen(g, pal) {
   const cx = 25;
@@ -119,12 +119,12 @@ function buildWickerBasketAndLinen(g, pal) {
             g.set(x, y, z, pal.brassClasp(x, y, z), 'metallic_forged');
           } else if (isBraidedRim) {
             const twist = ((x + z + y) & 1) === 0;
-            g.set(x, y, z, twist ? pal.wickerRim(x, y, z) : pal.wickerWarm(x, y, z), 'matte_voxel');
+            g.set(x, y, z, twist ? pal.wickerRim(x, y, z) : pal.wickerWarm(x, y, z), 'woven_wicker');
           } else if (y === 0) {
-            g.set(x, y, z, pal.wickerDeep(x, y, z), 'matte_voxel');
+            g.set(x, y, z, pal.wickerDeep(x, y, z), 'woven_wicker');
           } else {
             const col = isWeaveOver ? pal.wickerLight(x, y, z) : pal.wickerWarm(x, y, z);
-            g.set(x, y, z, col, 'matte_voxel');
+            g.set(x, y, z, col, 'matte_organic');
           }
         }
       }
@@ -142,7 +142,7 @@ function buildWickerBasketAndLinen(g, pal) {
         if (e > 1.0) continue;
         if (y === 2 || e >= 0.84) {
           const fold = ((x + z) % 5 === 0);
-          g.set(x, y, z, fold ? pal.linenShadow(x, y, z) : pal.linenWhite(x, y, z), 'matte_voxel');
+          g.set(x, y, z, fold ? pal.linenShadow(x, y, z) : pal.linenWhite(x, y, z), 'cloth_linen');
         }
       }
     }
@@ -161,13 +161,13 @@ function buildWickerBasketAndLinen(g, pal) {
         const drop = Math.max(0, 3 - Math.floor(Math.abs(dx) * 0.45));
         const gx = fl.fx + dx;
         const rimZ = fl.fz;
-        g.set(gx, 10, rimZ - fl.dzDir, pal.linenWhite(gx, 10, rimZ - fl.dzDir), 'matte_voxel');
-        g.set(gx, 10, rimZ, pal.linenCream(gx, 10, rimZ), 'matte_voxel');
+        g.set(gx, 10, rimZ - fl.dzDir, pal.linenWhite(gx, 10, rimZ - fl.dzDir), 'cloth_linen');
+        g.set(gx, 10, rimZ, pal.linenCream(gx, 10, rimZ), 'cloth_linen');
         for (let dy = 0; dy <= drop; dy += 1) {
           const gy = 9 - dy;
           const gz = rimZ + fl.dzDir;
           const isGoldBorder = dy === drop;
-          g.set(gx, gy, gz, isGoldBorder ? pal.linenGoldTrim(gx, gy, gz) : pal.linenWhite(gx, gy, gz), 'matte_voxel');
+          g.set(gx, gy, gz, isGoldBorder ? pal.linenGoldTrim(gx, gy, gz) : pal.linenWhite(gx, gy, gz), 'cloth_linen');
         }
       }
     } else {
@@ -175,13 +175,13 @@ function buildWickerBasketAndLinen(g, pal) {
         const drop = Math.max(0, 2 - Math.floor(Math.abs(dz) * 0.45));
         const gz = fl.fz + dz;
         const rimX = fl.fx;
-        g.set(rimX - fl.sideX, 10, gz, pal.linenWhite(rimX - fl.sideX, 10, gz), 'matte_voxel');
-        g.set(rimX, 10, gz, pal.linenCream(rimX, 10, gz), 'matte_voxel');
+        g.set(rimX - fl.sideX, 10, gz, pal.linenWhite(rimX - fl.sideX, 10, gz), 'cloth_linen');
+        g.set(rimX, 10, gz, pal.linenCream(rimX, 10, gz), 'cloth_linen');
         for (let dy = 0; dy <= drop; dy += 1) {
           const gy = 9 - dy;
           const gx = rimX + fl.sideX;
           const isGoldBorder = dy === drop;
-          g.set(gx, gy, gz, isGoldBorder ? pal.linenGoldTrim(gx, gy, gz) : pal.linenWhite(gx, gy, gz), 'matte_voxel');
+          g.set(gx, gy, gz, isGoldBorder ? pal.linenGoldTrim(gx, gy, gz) : pal.linenWhite(gx, gy, gz), 'cloth_linen');
         }
       }
     }
@@ -239,16 +239,16 @@ function buildBraidedHoneyBrioche(g, pal) {
         const isHoneyDrop = y >= 11 && !isPearlSugar && ((x * 7 + z * 13) % 19 === 0);
 
         if (isPearlSugar) {
-          g.set(x, y, z, pal.pearlSugar(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.pearlSugar(x, y, z), 'baked_pastry');
         } else if (isHoneyDrop) {
           g.set(x, y, z, pal.honeyTranslucent(x, y, z), 'translucent_crystal');
         } else if (isHoneyGlaze) {
           g.set(x, y, z, pal.briocheHoneyGlaze(x, y, z), 'glazed_ceramic');
         } else if (isCrevice) {
-          g.set(x, y, z, pal.briocheCrevice(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.briocheCrevice(x, y, z), 'baked_pastry');
         } else {
           const col = y >= 10 ? pal.briocheGold(x, y, z) : pal.briocheCrustWarm(x, y, z);
-          g.set(x, y, z, col, 'matte_voxel');
+          g.set(x, y, z, col, 'matte_organic');
         }
       }
     }
@@ -291,7 +291,7 @@ function buildHoneyPotAndButterKnife(g, pal) {
     const gx = hx + dx;
     const gy = 6 + step;
     const gz = hz + dz;
-    g.set(gx, gy, gz, pal.dipperWood(gx, gy, gz), 'matte_voxel');
+    g.set(gx, gy, gz, pal.dipperWood(gx, gy, gz), 'timber_oak');
     if (step === 0 || step === 1) {
       g.set(gx + 1, gy, gz, pal.honeyTranslucent(gx + 1, gy, gz), 'translucent_crystal');
     }
@@ -321,7 +321,7 @@ function buildHoneyPotAndButterKnife(g, pal) {
         const gx = bx + dx;
         const gy = 2 + dy;
         const gz = bz + dz;
-        g.set(gx, gy, gz, dy === 2 ? pal.butterBright(gx, gy, gz) : pal.butterCream(gx, gy, gz), 'matte_voxel');
+        g.set(gx, gy, gz, dy === 2 ? pal.butterBright(gx, gy, gz) : pal.butterCream(gx, gy, gz), 'matte_organic');
       }
     }
   }
@@ -330,8 +330,8 @@ function buildHoneyPotAndButterKnife(g, pal) {
   for (let x = 46; x <= 58; x += 1) {
     if (x <= 51) {
       const isBolster = x === 51;
-      g.set(x, 0, 37, isBolster ? pal.brassClasp(x, 0, 37) : pal.dipperWood(x, 0, 37), isBolster ? 'metallic_forged' : 'matte_voxel');
-      g.set(x, 1, 37, isBolster ? pal.brassClasp(x, 1, 37) : pal.dipperWood(x, 1, 37), isBolster ? 'metallic_forged' : 'matte_voxel');
+      g.set(x, 0, 37, isBolster ? pal.brassClasp(x, 0, 37) : pal.dipperWood(x, 0, 37), isBolster ? 'metallic_forged' : 'timber_oak');
+      g.set(x, 1, 37, isBolster ? pal.brassClasp(x, 1, 37) : pal.dipperWood(x, 1, 37), isBolster ? 'metallic_forged' : 'timber_oak');
     } else {
       g.set(x, 0, 37, pal.silverBlade(x, 0, 37), 'metallic_forged');
       if (x <= 57) {
@@ -460,7 +460,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'translucent_crystal', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['metallic_forged', 'woven_wicker', 'matte_organic', 'cloth_linen', 'baked_pastry', 'translucent_crystal', 'glazed_ceramic', 'timber_oak']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

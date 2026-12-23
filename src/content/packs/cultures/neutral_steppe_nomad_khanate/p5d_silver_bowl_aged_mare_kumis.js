@@ -7,13 +7,13 @@
  * (`银镶桦木碗陈酿奶皮马奶酒` / `Silver-Mounted Birch-Bowl Aged Milk-Skin Mare Kumis`):
  * - Carved wooden serving tray with embossed steppe leather-tooled inlay and
  *   silver corner studs grounded flush at y = 0 across both LOD0 and LOD1
- *   (`matte_voxel` + `metallic_forged`).
+ *   (semantic culinary/tableware materials + `metallic_forged`).
  * - Hammered forged-silver wide-mouth ceremonial kumis bowl with birch-ring
  *   belly accent and twin forged-silver ear handles inlaid with bright steppe
- *   turquoise cabochons (`metallic_forged` + `glazed_ceramic` + `matte_voxel`).
+ *   turquoise cabochons (`metallic_forged` + `glazed_ceramic` + semantic culinary/tableware materials).
  * - Creamy-white lightly foaming fermented mare kumis surface topped with
  *   golden milk-skin swirls and bright sea-buckthorn berries
- *   (`translucent_crystal` + `matte_voxel`).
+ *   (`translucent_crystal` + semantic culinary/tableware materials).
  * - Accompanied on the tray by a small silver-rimmed dish heaped with steppe
  *   dried milk curds (`aaruul`) and a chased silver spoon with turquoise finial.
  */
@@ -94,20 +94,20 @@ function buildTooledLeatherWoodTray(g, pal) {
       const isSilverStud = (dxEdge === 2 && dzEdge === 2) || (dxEdge === 2 && z === 22) || (dzEdge === 2 && x === 31);
 
       // Grounded flat tray base (gy = 0)
-      g.set(x, 0, z, pal.woodDeep(x, 0, z), 'matte_voxel');
+      g.set(x, 0, z, pal.woodDeep(x, 0, z), 'timber_oak');
 
       // Leather-tooled steppe cloud-scroll center vs carved walnut wood frame (gy = 1)
       if (isOuterRim || isInnerWoodFrame) {
-        g.set(x, 1, z, pal.woodMain(x, 1, z), 'matte_voxel');
+        g.set(x, 1, z, pal.woodMain(x, 1, z), 'timber_oak');
       } else {
         const scrollPattern = ((x + z) % 6 === 0) || (Math.abs((x % 8) - 4) + Math.abs((z % 8) - 4) === 3);
         const col = scrollPattern ? pal.leatherTooled(x, 1, z) : pal.leatherBase(x, 1, z);
-        g.set(x, 1, z, col, 'matte_voxel');
+        g.set(x, 1, z, col, 'matte_organic');
       }
 
       // Raised carved wood rim & hammered silver studs (gy = 2)
       if (isOuterRim) {
-        g.set(x, 2, z, pal.woodRim(x, 2, z), 'matte_voxel');
+        g.set(x, 2, z, pal.woodRim(x, 2, z), 'timber_oak');
       } else if (isSilverStud) {
         g.set(x, 2, z, pal.silverBright(x, 2, z), 'metallic_forged');
       }
@@ -142,7 +142,7 @@ function buildSilverKumisBowl(g, pal) {
           const isBirchBand = y >= 5 && y <= 7 && r >= rOut - 1.15;
           if (isBirchBand) {
             const grain = ((gx * 3 + gz * 5) & 3) === 0;
-            g.set(gx, y, gz, grain ? pal.birchGrain(gx, y, gz) : pal.birchBand(gx, y, gz), 'matte_voxel');
+            g.set(gx, y, gz, grain ? pal.birchGrain(gx, y, gz) : pal.birchBand(gx, y, gz), 'timber_oak');
           } else {
             const dimple = ((gx * 5 + y * 7 + gz * 3) % 5) === 0;
             const col = y >= 12
@@ -155,7 +155,7 @@ function buildSilverKumisBowl(g, pal) {
           if (y === 10) {
             const foamRing = r >= rIn - 2.1 && ((gx * 3 + gz * 7) % 3 !== 0);
             if (foamRing) {
-              g.set(gx, y, gz, pal.kumisFoam(gx, y, gz), 'matte_voxel');
+              g.set(gx, y, gz, pal.kumisFoam(gx, y, gz), 'matte_organic');
             } else {
               const swirl = Math.sin(r * 0.7 + Math.atan2(dz, dx) * 2) > 0.25;
               const col = swirl ? pal.kumisSheen(gx, y, gz) : pal.kumisLiquid(gx, y, gz);
@@ -201,7 +201,7 @@ function buildSilverKumisBowl(g, pal) {
     const gx = bx + ox;
     const gz = bz + oz;
     const isRichGold = (Math.abs(ox) + Math.abs(oz)) % 2 === 0;
-    g.set(gx, 11, gz, isRichGold ? pal.milkSkinGold(gx, 11, gz) : pal.milkSkinCream(gx, 11, gz), 'matte_voxel');
+    g.set(gx, 11, gz, isRichGold ? pal.milkSkinGold(gx, 11, gz) : pal.milkSkinCream(gx, 11, gz), 'matte_organic');
   }
 
   // Tiny floating micro-foam flecks near rim
@@ -209,7 +209,7 @@ function buildSilverKumisBowl(g, pal) {
     [-7, -4], [-6, 5], [6, -5], [7, 4], [0, -8], [-1, 8],
   ];
   for (const [ox, oz] of foamSpecks) {
-    g.set(bx + ox, 11, bz + oz, pal.kumisFoam(bx + ox, 11, bz + oz), 'matte_voxel');
+    g.set(bx + ox, 11, bz + oz, pal.kumisFoam(bx + ox, 11, bz + oz), 'matte_organic');
   }
 
   // Bright amber sea-buckthorn berries (沙棘果粒) floating on the milk-skin
@@ -219,7 +219,7 @@ function buildSilverKumisBowl(g, pal) {
     [bx + 3, 11, bz - 1],
   ];
   for (const [rx, ry, rz] of berries) {
-    g.set(rx, ry, rz, pal.berryAmber(rx, ry, rz), 'matte_voxel');
+    g.set(rx, ry, rz, pal.berryAmber(rx, ry, rz), 'matte_organic');
   }
 }
 
@@ -237,10 +237,10 @@ function buildMilkCurdsDishAndSilverSpoon(g, pal) {
       const gx = sx + dx;
       const gz = sz + dz;
       if (r <= 5.4) {
-        g.set(gx, 2, gz, pal.woodDeep(gx, 2, gz), 'matte_voxel');
+        g.set(gx, 2, gz, pal.woodDeep(gx, 2, gz), 'timber_oak');
       }
       if (r <= 6.2) {
-        g.set(gx, 3, gz, pal.birchBand(gx, 3, gz), 'matte_voxel');
+        g.set(gx, 3, gz, pal.birchBand(gx, 3, gz), 'timber_oak');
       }
       if (r >= 5.3 && r <= 6.8) {
         g.set(gx, 4, gz, pal.silverRim(gx, 4, gz), 'metallic_forged');
@@ -265,7 +265,7 @@ function buildMilkCurdsDishAndSilverSpoon(g, pal) {
           const gz = cd.cz + dz;
           const isToastedEdge = dy === cd.h - 1 && ((gx + gz) & 1) === 0;
           const col = isToastedEdge ? pal.curdToasted(gx, gy, gz) : pal.curdIvory(gx, gy, gz);
-          g.set(gx, gy, gz, col, 'matte_voxel');
+          g.set(gx, gy, gz, col, 'matte_organic');
         }
       }
     }
@@ -422,7 +422,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'metallic_forged', 'glazed_ceramic', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['timber_oak', 'matte_organic', 'metallic_forged', 'translucent_crystal', 'glazed_ceramic']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

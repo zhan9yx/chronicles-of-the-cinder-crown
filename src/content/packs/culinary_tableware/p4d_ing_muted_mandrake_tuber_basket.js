@@ -6,7 +6,7 @@
  * Sculpted Muted Mandrake Tuber Basket (`静音曼德拉根块茎篮` / `Muted Mandrake Tuber Basket`):
  * - Round woven willow herb-gatherer's basket with alternating wicker bands,
  *   thick braided rim, and twin side loop handles, grounded strictly flush at
- *   y = 0 (`matte_voxel`).
+ *   y = 0 (semantic culinary/tableware materials).
  * - Lined with folded burlap cloth spilling over the rim and a lush bed of damp
  *   forest moss, packed with gnarled sandy-ochre mandrake root tubers topped by
  *   radiating emerald-green crown shoots.
@@ -113,7 +113,7 @@ function buildWillowBasket(g, pal, isLod1) {
         const col = y === 0
           ? pal.willowDark(x, y, z)
           : (weave ? pal.willowBase(x, y, z) : pal.willowLight(x, y, z));
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'matte_organic');
       }
     }
   }
@@ -136,7 +136,7 @@ function buildWillowBasket(g, pal, isLod1) {
         const col = isDarkBand
           ? pal.willowDark(x, y, z)
           : (isOver ? pal.willowLight(x, y, z) : pal.willowBase(x, y, z));
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'matte_organic');
       }
     }
   }
@@ -155,7 +155,7 @@ function buildWillowBasket(g, pal, isLod1) {
         const ang = Math.atan2(dz, dx);
         const braid = Math.sin(ang * 16 + y * 2.2) > 0;
         const col = braid ? pal.willowLight(x, y, z) : pal.willowDark(x, y, z);
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'matte_organic');
       }
     }
   }
@@ -170,7 +170,7 @@ function buildWillowBasket(g, pal, isLod1) {
           const isLoop = y === 15 || step === 3 || Math.abs(dz) === 3;
           if (!isLoop) continue;
           if (step === 3 && Math.abs(dz) === 3) continue;
-          setSafe(g, x, y, z, y === 15 ? pal.willowLight(x, y, z) : pal.willowDark(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, y === 15 ? pal.willowLight(x, y, z) : pal.willowDark(x, y, z), 'woven_wicker');
         }
       }
     }
@@ -198,9 +198,9 @@ function buildBurlapAndMossLiner(g, pal, isLod1) {
           const col = h > 0.65
             ? pal.mossBright(x, y, z)
             : (h < 0.25 ? pal.mossDark(x, y, z) : pal.mossMid(x, y, z));
-          setSafe(g, x, y, z, col, 'matte_voxel');
+          setSafe(g, x, y, z, col, 'matte_organic');
         } else {
-          setSafe(g, x, y, z, pal.loamSoil(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pal.loamSoil(x, y, z), 'soil_loam');
         }
       }
     }
@@ -221,14 +221,14 @@ function buildBurlapAndMossLiner(g, pal, isLod1) {
       // Over-rim collar (gy = 14..15)
       if (r >= 13.5 && r <= 17.5) {
         const isWeave = !isLod1 && ((x + z) & 1) === 0;
-        setSafe(g, x, 15, z, isWeave ? pal.burlapLight(x, 15, z) : pal.burlapBase(x, 15, z), 'matte_voxel');
+        setSafe(g, x, 15, z, isWeave ? pal.burlapLight(x, 15, z) : pal.burlapBase(x, 15, z), 'cloth_linen');
       }
       // Outer hanging flap down the wicker side (gy = 10..14)
       if (r >= 16.7 && r <= 17.8) {
         const dropMin = 10 + Math.round(Math.abs(Math.sin(ang * 5)) * 2);
         for (let y = dropMin; y <= 14; y += 1) {
           const col = y === dropMin ? pal.burlapDark(x, y, z) : pal.burlapBase(x, y, z);
-          setSafe(g, x, y, z, col, 'matte_voxel');
+          setSafe(g, x, y, z, col, 'matte_organic');
         }
       }
     }
@@ -282,7 +282,7 @@ function buildMandrakeTuber(g, pal, cx, cz, baseY, height, leanX, leanZ, isLod1)
             setSafe(g, x, y, z, pal.waxSealRed(x, y, z), 'glazed_ceramic');
           } else {
             const cCol = y === neckY ? pal.muteClothDark(x, y, z) : pal.muteCloth(x, y, z);
-            setSafe(g, x, y, z, cCol, 'matte_voxel');
+            setSafe(g, x, y, z, cCol, 'matte_organic');
           }
         } else {
           const h = hash3(x, y, z);
@@ -290,7 +290,7 @@ function buildMandrakeTuber(g, pal, cx, cz, baseY, height, leanX, leanZ, isLod1)
           const rCol = isBarkRing || h < 0.22
             ? pal.rootDark(x, y, z)
             : (h > 0.68 ? pal.rootLight(x, y, z) : pal.rootOchre(x, y, z));
-          setSafe(g, x, y, z, rCol, 'matte_voxel');
+          setSafe(g, x, y, z, rCol, 'matte_organic');
         }
       }
     }
@@ -301,8 +301,8 @@ function buildMandrakeTuber(g, pal, cx, cz, baseY, height, leanX, leanZ, isLod1)
   const mx = Math.round(cx + leanX * 0.55);
   const mz = Math.round(cz + leanZ * 0.55);
   for (const [ox, oz] of [[-3, 1], [3, -1]]) {
-    setSafe(g, mx + ox, midY, mz + oz, pal.rootOchre(mx + ox, midY, mz + oz), 'matte_voxel');
-    setSafe(g, mx + ox, midY + 1, mz + oz, pal.rootDark(mx + ox, midY + 1, mz + oz), 'matte_voxel');
+    setSafe(g, mx + ox, midY, mz + oz, pal.rootOchre(mx + ox, midY, mz + oz), 'matte_organic');
+    setSafe(g, mx + ox, midY + 1, mz + oz, pal.rootDark(mx + ox, midY + 1, mz + oz), 'matte_organic');
   }
 
   // 3. Radiating emerald leafy crown shoots sprouting from topY
@@ -320,12 +320,12 @@ function buildMandrakeTuber(g, pal, cx, cz, baseY, height, leanX, leanZ, isLod1)
       const col = step >= leafLen - 1
         ? pal.leafTip(lx, ly, lz)
         : (step <= 1 ? pal.leafDark(lx, ly, lz) : pal.leafEmerald(lx, ly, lz));
-      setSafe(g, lx, ly, lz, col, 'matte_voxel');
+      setSafe(g, lx, ly, lz, col, 'matte_organic');
       // Leaf blade width in middle
       if (step >= 1 && step <= leafLen - 1) {
         const px = Math.round(lx - Math.sin(ang));
         const pz = Math.round(lz + Math.cos(ang));
-        setSafe(g, px, ly, pz, pal.leafEmerald(px, ly, pz), 'matte_voxel');
+        setSafe(g, px, ly, pz, pal.leafEmerald(px, ly, pz), 'foliage_herb');
       }
     }
   }
@@ -369,7 +369,7 @@ function buildIronParingKnife(g, pal) {
             y,
             z,
             isRivet ? pal.ironEdge(x, y, z) : pal.knifeWood(x, y, z),
-            isRivet ? 'metallic_forged' : 'matte_voxel',
+            isRivet ? 'metallic_forged' : 'timber_walnut',
           );
         }
       }
@@ -508,7 +508,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'metallic_forged', 'emissive_rune']),
+    sharedMaterialKeys: Object.freeze(['matte_organic', 'woven_wicker', 'soil_loam', 'cloth_linen', 'glazed_ceramic', 'foliage_herb', 'metallic_forged', 'emissive_rune', 'timber_walnut']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

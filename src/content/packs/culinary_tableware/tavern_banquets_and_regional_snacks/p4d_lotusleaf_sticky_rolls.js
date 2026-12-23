@@ -7,11 +7,11 @@
  * - Celadon-glazed round ceramic plate grounded flush at y = 0 across both
  *   LOD0 and LOD1 (`glazed_ceramic`), lined with a pleated emerald lotus leaf.
  * - Two half-unwrapped sticky rice chicken rolls with glistening glutinous
- *   rice (`translucent_crystal` oil sheen + `matte_voxel`), revealing soy-braised
+ *   rice (`translucent_crystal` oil sheen + semantic culinary/tableware materials), revealing soy-braised
  *   diced chicken, shiitake mushroom slices, and golden-orange salted egg yolk.
  * - Paired with a small celadon soy-sauce dipping saucer (`glazed_ceramic` +
  *   `translucent_crystal`) and a pair of rosewood chopsticks with forged brass
- *   tail bands (`matte_voxel` + `metallic_forged`) resting on a celadon rest.
+ *   tail bands (semantic culinary/tableware materials + `metallic_forged`) resting on a celadon rest.
  */
 
 import {
@@ -125,9 +125,9 @@ function buildLotusLeafBed(g, pal, isLod1) {
       const col = isVein
         ? pal.lotusVein(x, 2, z)
         : (r > 13.5 ? pal.lotusDark(x, 2, z) : pal.lotusMain(x, 2, z));
-      g.set(x, 2, z, col, 'matte_voxel');
+      g.set(x, 2, z, col, 'matte_organic');
       if (isFoldRidge) {
-        g.set(x, 3, z, pal.lotusDark(x, 3, z), 'matte_voxel');
+        g.set(x, 3, z, pal.lotusDark(x, 3, z), 'foliage_herb');
       }
     }
   }
@@ -152,7 +152,7 @@ function stampStickyRiceRoll(g, cx, cz, pal, isLod1) {
       const gz = cz + dz;
 
       // Leaf base under parcel
-      g.set(gx, 3, gz, pal.lotusDark(gx, 3, gz), 'matte_voxel');
+      g.set(gx, 3, gz, pal.lotusDark(gx, 3, gz), 'foliage_herb');
 
       // Peeled-back folded leaf walls along the -Z, +Z, and -X edges
       const isOuterWall = Math.abs(dx) >= halfX || Math.abs(dz) >= halfZ;
@@ -160,11 +160,11 @@ function stampStickyRiceRoll(g, cx, cz, pal, isLod1) {
         const wallH = dx < -halfX + 2 ? 7 : 6;
         for (let y = 4; y <= wallH; y += 1) {
           const isCrease = y === wallH;
-          g.set(gx, y, gz, isCrease ? pal.lotusBright(gx, y, gz) : pal.lotusMain(gx, y, gz), 'matte_voxel');
+          g.set(gx, y, gz, isCrease ? pal.lotusBright(gx, y, gz) : pal.lotusMain(gx, y, gz), 'foliage_herb');
         }
         // Flared peeled leaf corner lip
         if (!isLod1 && Math.abs(dz) === halfZ + 1 && Math.abs(dx) <= 4) {
-          g.set(gx, 6, gz + Math.sign(dz), pal.lotusBright(gx, 6, gz + Math.sign(dz)), 'matte_voxel');
+          g.set(gx, 6, gz + Math.sign(dz), pal.lotusBright(gx, 6, gz + Math.sign(dz)), 'foliage_herb');
         }
       }
     }
@@ -188,7 +188,7 @@ function stampStickyRiceRoll(g, cx, cz, pal, isLod1) {
           g.set(gx, y, gz, pal.riceSheen(gx, y, gz), 'translucent_crystal');
         } else {
           const rCol = (gx + gz + y) % 4 === 0 ? pal.riceSoy(gx, y, gz) : pal.riceWarm(gx, y, gz);
-          g.set(gx, y, gz, rCol, 'matte_voxel');
+          g.set(gx, y, gz, rCol, 'matte_organic');
         }
       }
     }
@@ -208,7 +208,7 @@ function stampStickyRiceRoll(g, cx, cz, pal, isLod1) {
           y,
           gz,
           isOilDot ? pal.yolkOil(gx, y, gz) : pal.yolkOrange(gx, y, gz),
-          isOilDot ? 'translucent_crystal' : 'matte_voxel',
+          isOilDot ? 'translucent_crystal' : 'matte_organic',
         );
       }
     }
@@ -234,7 +234,7 @@ function stampStickyRiceRoll(g, cx, cz, pal, isLod1) {
             gy,
             gz,
             isGlaze ? pal.chickenGlaze(gx, gy, gz) : pal.chickenSoy(gx, gy, gz),
-            isGlaze ? 'translucent_crystal' : 'matte_voxel',
+            isGlaze ? 'translucent_crystal' : 'matte_organic',
           );
         }
       }
@@ -250,15 +250,15 @@ function stampStickyRiceRoll(g, cx, cz, pal, isLod1) {
     for (let ox = -1; ox <= 1; ox += 1) {
       const gx = cx + m.dx + ox;
       const gz = cz + m.dz;
-      g.set(gx, 9, gz, pal.mushroomStem(gx, 9, gz), 'matte_voxel');
-      g.set(gx, 10, gz, pal.mushroomCap(gx, 10, gz), 'matte_voxel');
+      g.set(gx, 9, gz, pal.mushroomStem(gx, 9, gz), 'matte_organic');
+      g.set(gx, 10, gz, pal.mushroomCap(gx, 10, gz), 'matte_organic');
     }
   }
 
   // 3d. Fine scallion garnish flecks (LOD0 only)
   if (!isLod1) {
-    g.set(cx - 1, 10, cz + 2, pal.scallion(cx - 1, 10, cz + 2), 'matte_voxel');
-    g.set(cx + 2, 10, cz - 2, pal.scallion(cx + 2, 10, cz - 2), 'matte_voxel');
+    g.set(cx - 1, 10, cz + 2, pal.scallion(cx - 1, 10, cz + 2), 'foliage_herb');
+    g.set(cx + 2, 10, cz - 2, pal.scallion(cx + 2, 10, cz - 2), 'foliage_herb');
   }
 }
 
@@ -296,7 +296,7 @@ function buildSoySauceDish(g, pal, isLod1) {
             3,
             gz,
             isChili ? pal.chiliRed(gx, 3, gz) : pal.soySauceTop(gx, 3, gz),
-            isChili ? 'matte_voxel' : 'translucent_crystal',
+            isChili ? 'matte_organic' : 'translucent_crystal',
           );
         }
       }
@@ -325,7 +325,7 @@ function buildRosewoodChopsticks(g, pal) {
       const yBase = x >= 42 ? 1 : 0;
       const isBrassBand = x >= 52 && x <= 53;
       const isTailCap = x === 56;
-      const mat = isBrassBand || isTailCap ? 'metallic_forged' : 'matte_voxel';
+      const mat = isBrassBand || isTailCap ? 'metallic_forged' : 'timber_walnut';
       const col = isBrassBand || isTailCap
         ? pal.brassBand(x, yBase, cz)
         : (x < 24 ? pal.rosewoodTip(x, yBase, cz) : pal.rosewoodMain(x, yBase, cz));
@@ -463,7 +463,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['glazed_ceramic', 'matte_voxel', 'translucent_crystal', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['glazed_ceramic', 'matte_organic', 'foliage_herb', 'translucent_crystal', 'metallic_forged', 'timber_walnut']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

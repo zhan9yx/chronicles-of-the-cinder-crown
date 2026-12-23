@@ -5,14 +5,14 @@
  *
  * Sculpted Sesame Crisp Biscuit Basket (`芝麻酥饼竹篮` / `Sesame Crisp Biscuit Basket`):
  * - Round braided willow-and-bamboo bread basket grounded flush at y = 0 across
- *   both LOD0 and LOD1 (`matte_voxel`), lined with a red-checked folded linen
+ *   both LOD0 and LOD1 (semantic culinary/tableware materials), lined with a red-checked folded linen
  *   napkin draping softly over the braided rim.
  * - Stacked flaky golden-brown baked sesame crisp flatbread biscuits heavily
  *   speckled with toasted white and black sesame seeds and subtle egg-wash
- *   pastry glaze sheen (`matte_voxel` + `translucent_crystal`).
+ *   pastry glaze sheen (semantic culinary/tableware materials + `translucent_crystal`).
  * - Paired beside the basket with a tiny glazed stoneware butter dish holding
  *   a block of whipped butter and a carved wooden butter spreader with a brass
- *   ferrule (`glazed_ceramic` + `matte_voxel` + `metallic_forged`, grounded at y = 0).
+ *   ferrule (`glazed_ceramic` + semantic culinary/tableware materials + `metallic_forged`, grounded at y = 0).
  */
 
 import {
@@ -106,14 +106,14 @@ function buildBraidedBasketAndNapkin(g, pal, isLod1) {
           // Braided rim rope alternating bamboo and darker willow twists
           const ang = Math.atan2(dz, dx);
           const twist = Math.floor((ang + Math.PI) * 9) % 2 === 0;
-          g.set(gx, y, gz, twist ? pal.willowDark(gx, y, gz) : pal.bambooLight(gx, y, gz), 'matte_voxel');
+          g.set(gx, y, gz, twist ? pal.willowDark(gx, y, gz) : pal.bambooLight(gx, y, gz), 'woven_wicker');
         } else if (y === 0) {
-          g.set(gx, y, gz, pal.willowDeep(gx, y, gz), 'matte_voxel');
+          g.set(gx, y, gz, pal.willowDeep(gx, y, gz), 'woven_wicker');
         } else {
           const ang = Math.atan2(dz, dx);
           const weave = (Math.floor((ang + Math.PI) * 6) + y) % 2 === 0;
           const col = weave ? pal.bambooLight(gx, y, gz) : pal.willowMid(gx, y, gz);
-          g.set(gx, y, gz, col, 'matte_voxel');
+          g.set(gx, y, gz, col, 'matte_organic');
         }
       }
     }
@@ -128,7 +128,7 @@ function buildBraidedBasketAndNapkin(g, pal, isLod1) {
 
       // Inner napkin bed (gy = 2)
       if (r <= 13.0) {
-        g.set(gx, 2, gz, ginghamColor(gx, 2, gz, pal), 'matte_voxel');
+        g.set(gx, 2, gz, ginghamColor(gx, 2, gz, pal), 'cloth_linen');
       }
       // Four folded diamond napkin corners draping softly over the braided rim (gy = 8..9)
       const cheb = Math.max(Math.abs(dx), Math.abs(dz));
@@ -136,7 +136,7 @@ function buildBraidedBasketAndNapkin(g, pal, isLod1) {
       if (r >= 14.5 && cheb <= 17 && manh >= 22 && manh <= 29) {
         const ny = r >= 17.2 ? 8 : 9;
         if (!isLod1 || ny === 9) {
-          g.set(gx, ny, gz, ginghamColor(gx, ny, gz, pal), 'matte_voxel');
+          g.set(gx, ny, gz, ginghamColor(gx, ny, gz, pal), 'cloth_linen');
         }
       }
     }
@@ -160,22 +160,22 @@ function stampSesameBiscuit(g, bx, by, bz, rx, rz, tiltX, pal, isLod1) {
       const y0 = Math.max(3, by + yOff);
 
       // Three flaky golden pastry strata (y0 .. y0 + 2)
-      g.set(gx, y0, gz, pal.biscuitBase(gx, y0, gz), 'matte_voxel');
-      g.set(gx, y0 + 1, gz, e >= 0.80 ? pal.biscuitEdge(gx, y0 + 1, gz) : pal.biscuitFlake(gx, y0 + 1, gz), 'matte_voxel');
+      g.set(gx, y0, gz, pal.biscuitBase(gx, y0, gz), 'baked_pastry');
+      g.set(gx, y0 + 1, gz, e >= 0.80 ? pal.biscuitEdge(gx, y0 + 1, gz) : pal.biscuitFlake(gx, y0 + 1, gz), 'baked_pastry');
 
       // Blistered egg-washed top crust heavily speckled with white & black sesame seeds
       const yTop = y0 + 2;
       const hash = Math.abs(gx * 17 + gz * 13 + yTop * 7) % 11;
       if (e >= 0.84) {
-        g.set(gx, yTop, gz, pal.biscuitEdge(gx, yTop, gz), 'matte_voxel');
+        g.set(gx, yTop, gz, pal.biscuitEdge(gx, yTop, gz), 'baked_pastry');
       } else if (hash === 0 || hash === 3) {
-        g.set(gx, yTop, gz, pal.sesameWhite(gx, yTop, gz), 'matte_voxel');
+        g.set(gx, yTop, gz, pal.sesameWhite(gx, yTop, gz), 'baked_pastry');
       } else if (hash === 1 || (!isLod1 && hash === 6)) {
-        g.set(gx, yTop, gz, pal.sesameBlack(gx, yTop, gz), 'matte_voxel');
+        g.set(gx, yTop, gz, pal.sesameBlack(gx, yTop, gz), 'baked_pastry');
       } else if (hash === 2 || hash === 5) {
         g.set(gx, yTop, gz, pal.eggWashSheen(gx, yTop, gz), 'translucent_crystal');
       } else {
-        g.set(gx, yTop, gz, pal.biscuitGold(gx, yTop, gz), 'matte_voxel');
+        g.set(gx, yTop, gz, pal.biscuitGold(gx, yTop, gz), 'baked_pastry');
       }
     }
   }
@@ -242,7 +242,7 @@ function buildButterDishAndSpreader(g, pal, isLod1) {
         const gx = bx + dx;
         const gz = bz + dz;
         const col = y === 5 ? pal.butterBright(gx, y, gz) : pal.butterWarm(gx, y, gz);
-        g.set(gx, y, gz, col, 'matte_voxel');
+        g.set(gx, y, gz, col, 'matte_organic');
       }
     }
   }
@@ -251,8 +251,8 @@ function buildButterDishAndSpreader(g, pal, isLod1) {
   const sz = 33;
   // Warm walnut handle (x = 42..50, gy = 0..1)
   for (let x = 42; x <= 50; x += 1) {
-    g.set(x, 0, sz, pal.spreaderHandle(x, 0, sz), 'matte_voxel');
-    g.set(x, 1, sz, pal.spreaderHandle(x, 1, sz), 'matte_voxel');
+    g.set(x, 0, sz, pal.spreaderHandle(x, 0, sz), 'timber_oak');
+    g.set(x, 1, sz, pal.spreaderHandle(x, 1, sz), 'timber_oak');
   }
   // Small forged brass ferrule collar (x = 51..52)
   for (let x = 51; x <= 52; x += 1) {
@@ -264,9 +264,9 @@ function buildButterDishAndSpreader(g, pal, isLod1) {
     const zSpan = x >= 55 && x <= 58 ? 1 : 0;
     for (let dz = 0; dz <= zSpan; dz += 1) {
       const isButterDab = x >= 57 && dz === 0;
-      g.set(x, 0, sz + dz, pal.spreaderBlade(x, 0, sz + dz), 'matte_voxel');
+      g.set(x, 0, sz + dz, pal.spreaderBlade(x, 0, sz + dz), 'metallic_forged');
       if (isButterDab) {
-        g.set(x, 1, sz + dz, pal.butterBright(x, 1, sz + dz), 'matte_voxel');
+        g.set(x, 1, sz + dz, pal.butterBright(x, 1, sz + dz), 'matte_organic');
       }
     }
   }
@@ -392,7 +392,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'translucent_crystal', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['woven_wicker', 'matte_organic', 'cloth_linen', 'baked_pastry', 'translucent_crystal', 'glazed_ceramic', 'timber_oak', 'metallic_forged']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

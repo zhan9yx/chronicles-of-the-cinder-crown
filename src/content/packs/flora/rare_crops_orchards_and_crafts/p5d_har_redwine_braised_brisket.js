@@ -4,12 +4,12 @@
  * `c9_har_redwine_braised_brisket` (`pack_c9_rare_crops_orchards_and_crafts`).
  *
  * Vintage Red-Wine Braised Brisket (红烩软牛腩):
- * - Slatted walnut-oak heat-insulating wooden trivet strictly grounded at y = 0 (`matte_voxel`).
+ * - Slatted walnut-oak heat-insulating wooden trivet strictly grounded at y = 0 (semantic culinary/tableware materials).
  * - Heavy-wall deep-crimson enameled cast-iron Dutch oven (`glazed_ceramic`) with seasoned
  *   cast-iron foot ring, lip rim, and twin forged loop ear handles (`metallic_forged`),
  *   paired with an open leaning enameled lid crowned by a turned copper knob (`metallic_forged`).
  * - Brimming with glossy ruby-mahogany red-wine and tomato reduction (`glazed_ceramic`),
- *   chunky braised beef brisket slabs with gelatinous tendon marbling (`matte_voxel` +
+ *   chunky braised beef brisket slabs with gelatinous tendon marbling (semantic culinary/tableware materials +
  *   `glazed_ceramic`), beveled braised carrot chunks, pearl onions, and arching thyme sprigs.
  * - Accompanied by a long-handled olive-wood serving ladle with a brass collar (`metallic_forged`)
  *   and a glistening spoonful of crimson braising gravy resting on the trivet.
@@ -122,7 +122,7 @@ function downsampleGrid2x(src) {
       for (let dx = 0; dx < dw; dx += 1) {
         const sx0 = dx * 2;
         let chosenHex = 0;
-        let chosenMatKey = 'matte_voxel';
+        let chosenMatKey = 'matte_organic';
         let bestScore = -1;
 
         for (let oy = 0; oy < 2; oy += 1) {
@@ -139,7 +139,7 @@ function downsampleGrid2x(src) {
               const hex = cell & 0xffffff;
               if (!hex) continue;
               const matId = cell >>> 24;
-              const matKey = src.materialKeys[matId] || 'matte_voxel';
+              const matKey = src.materialKeys[matId] || 'matte_organic';
               let score = 1;
               if (dy === 0 && sy === 0) score += 20;
               if (matKey === 'metallic_forged') score += 5;
@@ -183,19 +183,19 @@ function buildWoodenTrivet(g, pal) {
 
       // Ground contact layer gy = 0 (solid base rails & slats so min.y === 0)
       const col0 = isOuterRail || isEndBar ? pal.trivetDark(x, 0, z) : pal.trivetMid(x, 0, z);
-      g.set(x, 0, z, col0, 'matte_voxel');
+      g.set(x, 0, z, col0, 'matte_organic');
 
       // Core body layer gy = 1
       const col1 = isOuterRail || isEndBar ? pal.trivetDark(x, 1, z)
         : (slatSlot ? pal.trivetGroove(x, 1, z) : pal.trivetMid(x, 1, z));
-      g.set(x, 1, z, col1, 'matte_voxel');
+      g.set(x, 1, z, col1, 'matte_organic');
 
       // Top beveled slatted surface gy = 2
       if (d <= -0.6) {
         if (!isOuterRail && !isEndBar && slatSlot) continue;
         const col2 = isOuterRail ? pal.trivetRim(x, 2, z)
           : (isEndBar ? pal.trivetMid(x, 2, z) : pal.trivetLight(x, 2, z));
-        g.set(x, 2, z, col2, 'matte_voxel');
+        g.set(x, 2, z, col2, 'matte_organic');
       }
     }
   }
@@ -387,7 +387,7 @@ function buildRedWineBrisketStew(g, pal) {
             g.set(x, y, z, pal.beefGlaze(x, y, z), 'glazed_ceramic');
           } else {
             const col = ell > 0.74 ? pal.beefBark(x, y, z) : pal.beefBraised(x, y, z);
-            g.set(x, y, z, col, 'matte_voxel');
+            g.set(x, y, z, col, 'matte_organic');
           }
         }
       }
@@ -414,7 +414,7 @@ function buildRedWineBrisketStew(g, pal) {
           const z = cz + dz;
           if (Math.hypot(x - POT_CX, z - POT_CZ) > 10.1) continue;
           const col = dy === 1 ? pal.carrotBright(x, y, z) : pal.carrotDeep(x, y, z);
-          g.set(x, y, z, col, dy === 1 && dx === 0 && dz === 0 ? 'glazed_ceramic' : 'matte_voxel');
+          g.set(x, y, z, col, dy === 1 && dx === 0 && dz === 0 ? 'glazed_ceramic' : 'matte_organic');
         }
       }
     }
@@ -442,7 +442,7 @@ function buildRedWineBrisketStew(g, pal) {
     }
   }
 
-  // 5. Fresh green thyme sprigs (`百里香枝`, `matte_voxel`) arching over the brisket
+  // 5. Fresh green thyme sprigs (`百里香枝`, semantic culinary/tableware materials) arching over the brisket
   const thymeSprigs = [
     [[POT_CX - 5, 16, POT_CZ - 1], [POT_CX - 2, 17, POT_CZ - 1], [POT_CX + 2, 17, POT_CZ - 2], [POT_CX + 5, 16, POT_CZ - 3]],
     [[POT_CX - 1, 16, POT_CZ + 4], [POT_CX + 1, 17, POT_CZ + 2], [POT_CX + 4, 17, POT_CZ + 1]],
@@ -450,11 +450,11 @@ function buildRedWineBrisketStew(g, pal) {
   ];
   for (let s = 0; s < thymeSprigs.length; s += 1) {
     const pts = thymeSprigs[s];
-    strand(g, pts, (x, y, z) => pal.thymeStem(x, y, z), 0, 'matte_voxel');
+    strand(g, pts, (x, y, z) => pal.thymeStem(x, y, z), 0, 'foliage_herb');
     for (let k = 1; k < pts.length; k += 1) {
       const [px, py, pz] = pts[k];
-      g.set(px, py, pz + 1, pal.thymeLeaf(px, py, pz + 1), 'matte_voxel');
-      g.set(px + 1, py, pz - 1, pal.thymeLight(px + 1, py, pz - 1), 'matte_voxel');
+      g.set(px, py, pz + 1, pal.thymeLeaf(px, py, pz + 1), 'foliage_herb');
+      g.set(px + 1, py, pz - 1, pal.thymeLight(px + 1, py, pz - 1), 'foliage_herb');
     }
   }
 }
@@ -473,11 +473,11 @@ function buildWoodenLadle(g, pal) {
       if (r > 1.0) continue;
       const x = bowlCx + dx;
       const z = bowlCz + dz;
-      g.set(x, 3, z, pal.ladleDark(x, 3, z), 'matte_voxel');
+      g.set(x, 3, z, pal.ladleDark(x, 3, z), 'timber_walnut');
       if (r >= 0.58) {
-        g.set(x, 4, z, pal.ladleMid(x, 4, z), 'matte_voxel');
+        g.set(x, 4, z, pal.ladleMid(x, 4, z), 'timber_walnut');
         if (r >= 0.78) {
-          g.set(x, 5, z, pal.ladleLight(x, 5, z), 'matte_voxel');
+          g.set(x, 5, z, pal.ladleLight(x, 5, z), 'timber_walnut');
         }
       } else {
         // Glistening red-wine gravy pool inside the hollowed ladle bowl
@@ -499,13 +499,13 @@ function buildWoodenLadle(g, pal) {
     [48, 6, bowlCz - 1],
     [52, 7, bowlCz - 1],
   ];
-  strand(g, handlePts, (x, y, z) => pal.ladleLight(x, y, z), 0, 'matte_voxel');
+  strand(g, handlePts, (x, y, z) => pal.ladleLight(x, y, z), 0, 'timber_walnut');
   strand(
     g,
     handlePts.map(([px, py, pz]) => [px, py, pz - 1]),
     (x, y, z) => pal.ladleMid(x, y, z),
     0,
-    'matte_voxel',
+    'timber_walnut',
   );
   // Small hanging eyelet knob at handle tip
   g.set(52, 7, bowlCz - 1, pal.copperBright(52, 7, bowlCz - 1), 'metallic_forged');

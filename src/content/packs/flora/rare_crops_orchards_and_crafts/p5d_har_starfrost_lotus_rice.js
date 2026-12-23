@@ -6,13 +6,13 @@
  * Sculpted Starfrost Rice Lotus-Leaf Parcel (`星霜荷叶饭` / `Starfrost Rice Lotus-Leaf Parcel`):
  * - Round bent-bamboo steamer basket grounded strictly flush at y = 0, with
  *   slatted steam-vent floor, braided dark-rattan binding hoops, and brass seam
- *   rivets (`matte_voxel`, `metallic_forged`).
+ *   rivets (semantic culinary/tableware materials, `metallic_forged`).
  * - Unfolded four-lobe fresh emerald lotus-leaf parcel draping over the steamer
- *   rim with radial leaf veins (`matte_voxel`).
+ *   rim with radial leaf veins (semantic culinary/tableware materials).
  * - Plump steamed mound of glistening pearlescent-amber Starfrost crystal rice
  *   (`glazed_ceramic`, `translucent_crystal`) topped with diagonal red cured
  *   sausage slices, shredded golden dried scallops, braised shiitake cubes,
- *   chopped scallions (`matte_voxel`), and a rising warm steam wisp.
+ *   chopped scallions (semantic culinary/tableware materials), and a rising warm steam wisp.
  * - Paired with a glossy white porcelain spoon resting across the steamer rim
  *   (`glazed_ceramic`).
  */
@@ -123,13 +123,13 @@ function buildBambooSteamer(g, pal) {
         if (isHoop && r >= rOut - 0.35) {
           const braid = Math.sin(ang * 24 + y * 1.6) > 0;
           const col = braid ? pal.rattanLight(x, y, z) : pal.rattanDark(x, y, z);
-          setSafe(g, x, y, z, col, 'matte_voxel');
+          setSafe(g, x, y, z, col, 'woven_wicker');
         } else {
           const isRim = y === 10 || y === 0;
           const col = isRim
             ? pal.bambooDark(x, y, z)
             : (hash3(x >> 1, y, z >> 1) > 0.6 ? pal.bambooLight(x, y, z) : pal.bambooBase(x, y, z));
-          setSafe(g, x, y, z, col, 'matte_voxel');
+          setSafe(g, x, y, z, col, 'woven_wicker');
         }
       }
     }
@@ -144,7 +144,7 @@ function buildBambooSteamer(g, pal) {
         if (y === 2 && (Math.abs(dz) % 4 === 0) && Math.abs(dx) > 4) continue;
         const x = CX + dx;
         const z = CZ + dz;
-        setSafe(g, x, y, z, y === 3 ? pal.bambooBase(x, y, z) : pal.bambooDark(x, y, z), 'matte_voxel');
+        setSafe(g, x, y, z, y === 3 ? pal.bambooBase(x, y, z) : pal.bambooDark(x, y, z), 'woven_wicker');
       }
     }
   }
@@ -174,7 +174,7 @@ function buildUnfoldedLotusLeaf(g, pal) {
         const col = isVein
           ? pal.lotusVein(x, y, z)
           : (y >= 9 ? pal.lotusBright(x, y, z) : pal.lotusDeep(x, y, z));
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'foliage_herb');
       }
     }
   }
@@ -194,9 +194,9 @@ function buildUnfoldedLotusLeaf(g, pal) {
         const col = isVein
           ? pal.lotusVein(x, yDrape, z)
           : (s >= 20 ? pal.lotusDeep(x, yDrape, z) : pal.lotusBright(x, yDrape, z));
-        setSafe(g, x, yDrape, z, col, 'matte_voxel');
+        setSafe(g, x, yDrape, z, col, 'foliage_herb');
         if (s >= 17 && s <= 19) {
-          setSafe(g, x, yDrape + 1, z, pal.lotusBright(x, yDrape + 1, z), 'matte_voxel');
+          setSafe(g, x, yDrape + 1, z, pal.lotusBright(x, yDrape + 1, z), 'foliage_herb');
         }
       }
     }
@@ -254,8 +254,8 @@ function buildStarfrostRiceAndToppings(g, pal) {
         const y = sg.cy;
         const isFatSpeck = (dx === 0 && dz === 0) || (dx === 1 && dz === -1);
         const col = isFatSpeck ? pal.sausageFat(x, y, z) : pal.sausageRed(x, y, z);
-        setSafe(g, x, y, z, col, 'matte_voxel');
-        setSafe(g, x, y + 1, z, isFatSpeck ? pal.sausageFat(x, y + 1, z) : pal.sausageBright(x, y + 1, z), 'matte_voxel');
+        setSafe(g, x, y, z, col, 'matte_organic');
+        setSafe(g, x, y + 1, z, isFatSpeck ? pal.sausageFat(x, y + 1, z) : pal.sausageBright(x, y + 1, z), 'matte_organic');
       }
     }
   }
@@ -267,9 +267,9 @@ function buildStarfrostRiceAndToppings(g, pal) {
   for (const [mx, my, mz] of mushrooms) {
     for (let dz = -1; dz <= 1; dz += 1) {
       for (let dx = -1; dx <= 1; dx += 1) {
-        setSafe(g, mx + dx, my, mz + dz, pal.shiitakeCap(mx + dx, my, mz + dz), 'matte_voxel');
+        setSafe(g, mx + dx, my, mz + dz, pal.shiitakeCap(mx + dx, my, mz + dz), 'matte_organic');
         if (Math.abs(dx) + Math.abs(dz) <= 1) {
-          setSafe(g, mx + dx, my + 1, mz + dz, pal.shiitakeDark(mx + dx, my + 1, mz + dz), 'matte_voxel');
+          setSafe(g, mx + dx, my + 1, mz + dz, pal.shiitakeDark(mx + dx, my + 1, mz + dz), 'matte_organic');
         }
       }
     }
@@ -283,9 +283,9 @@ function buildStarfrostRiceAndToppings(g, pal) {
       const z = CZ + dz;
       const h = hash3(x * 3, 15, z * 3);
       if (h > 0.89) {
-        setSafe(g, x, 15, z, pal.scallopGold(x, 15, z), 'matte_voxel');
+        setSafe(g, x, 15, z, pal.scallopGold(x, 15, z), 'matte_organic');
       } else if (h < 0.08) {
-        setSafe(g, x, 15, z, pal.scallionGreen(x, 15, z), 'matte_voxel');
+        setSafe(g, x, 15, z, pal.scallionGreen(x, 15, z), 'foliage_herb');
       }
     }
   }
@@ -448,7 +448,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 26000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'translucent_crystal', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['metallic_forged', 'matte_organic', 'woven_wicker', 'foliage_herb', 'translucent_crystal', 'glazed_ceramic']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

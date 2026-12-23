@@ -8,7 +8,7 @@
  *   strictly flat foot ring grounded at y = 0 (`glazed_ceramic`).
  * - Plump golden-baked lattice-woven puff-pastry meatpie with a crimped crust
  *   collar and egg-wash caramelized gloss, sliced open by one quarter-wedge to
- *   expose steaming braised minced beef, caramelized onions (`matte_voxel`),
+ *   expose steaming braised minced beef, caramelized onions (semantic culinary/tableware materials),
  *   and rich glossy brown gravy (`translucent_crystal`) pooling on the plate.
  * - Garnished atop the golden lattice with fresh aromatic thyme sprigs, and
  *   paired alongside a forged metal triangular pie server (`metallic_forged`)
@@ -166,7 +166,7 @@ function buildCrispyOnionMeatpie(g, pal, isLod1) {
           }
           // A few stray caramelized onion & minced beef morsels in the gravy pool
           if (!isLod1 && r >= 4.0 && r <= 9.2 && n > 0.86) {
-            setSafe(g, x, 4, z, n > 0.93 ? pal.onionCaramel(x, 4, z) : pal.beefBraised(x, 4, z), 'matte_voxel');
+            setSafe(g, x, 4, z, n > 0.93 ? pal.onionCaramel(x, 4, z) : pal.beefBraised(x, 4, z), 'matte_organic');
           }
         }
         continue;
@@ -180,23 +180,23 @@ function buildCrispyOnionMeatpie(g, pal, isLod1) {
       const topY = isCrimpedRim ? 9 + crimpBump : domeH;
 
       // Bottom baked pastry crust shell (gy = 3)
-      setSafe(g, x, 3, z, pal.crustDeep(x, 3, z), 'matte_voxel');
+      setSafe(g, x, 3, z, pal.crustDeep(x, 3, z), 'baked_pastry');
 
       // Steaming braised minced beef & caramelized onion filling (gy = 4 .. topY - 2)
       for (let y = 4; y <= topY - 2; y += 1) {
         if (r >= 14.8) {
-          setSafe(g, x, y, z, pal.crustGold(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pal.crustGold(x, y, z), 'baked_pastry');
         } else {
           const n = hash3(x, y, z);
           if (n > 0.84) {
             // Glossy savory gravy pockets glistening in the cut cross-section
             setSafe(g, x, y, z, pal.gravyBright(x, y, z), 'translucent_crystal');
           } else if (n > 0.62) {
-            setSafe(g, x, y, z, pal.onionCaramel(x, y, z), 'matte_voxel');
+            setSafe(g, x, y, z, pal.onionCaramel(x, y, z), 'matte_organic');
           } else if (n > 0.25) {
-            setSafe(g, x, y, z, pal.beefBraised(x, y, z), 'matte_voxel');
+            setSafe(g, x, y, z, pal.beefBraised(x, y, z), 'matte_organic');
           } else {
-            setSafe(g, x, y, z, pal.beefDark(x, y, z), 'matte_voxel');
+            setSafe(g, x, y, z, pal.beefDark(x, y, z), 'matte_organic');
           }
         }
       }
@@ -211,7 +211,7 @@ function buildCrispyOnionMeatpie(g, pal, isLod1) {
             y,
             z,
             isGloss ? pal.eggWashGloss(x, y, z) : pal.crustGold(x, y, z),
-            isGloss ? 'glazed_ceramic' : 'matte_voxel',
+            isGloss ? 'glazed_ceramic' : 'matte_organic',
           );
         }
       } else {
@@ -223,7 +223,7 @@ function buildCrispyOnionMeatpie(g, pal, isLod1) {
         if (onU || onV) {
           const weaveLift = (onU && !onV) || (onU && onV && ((Math.floor((dx + dz) / 5) + Math.floor((dx - dz) / 5)) & 1) === 0) ? 1 : 0;
           const ly = topY - 1 + weaveLift;
-          setSafe(g, x, topY - 1, z, pal.crustGold(x, topY - 1, z), 'matte_voxel');
+          setSafe(g, x, topY - 1, z, pal.crustGold(x, topY - 1, z), 'baked_pastry');
           const isEggWash = weaveLift === 1 || hash3(x, ly, z) > 0.55;
           setSafe(
             g,
@@ -231,7 +231,7 @@ function buildCrispyOnionMeatpie(g, pal, isLod1) {
             ly,
             z,
             isEggWash ? pal.eggWashGloss(x, ly, z) : pal.crustCrisp(x, ly, z),
-            isEggWash ? 'glazed_ceramic' : 'matte_voxel',
+            isEggWash ? 'glazed_ceramic' : 'matte_organic',
           );
         } else {
           // Lattice window peeking down at glistening onion-beef gravy filling
@@ -270,10 +270,10 @@ function buildCrispyOnionMeatpie(g, pal, isLod1) {
   for (const pts of sprigs) {
     for (let i = 0; i < pts.length; i += 1) {
       const [tx, ty, tz] = pts[i];
-      setSafe(g, tx, ty, tz, pal.thymeStem(tx, ty, tz), 'matte_voxel');
+      setSafe(g, tx, ty, tz, pal.thymeStem(tx, ty, tz), 'foliage_herb');
       // Tiny opposite thyme leaves
-      setSafe(g, tx + 1, ty, tz, pal.thymeLeaf(tx + 1, ty, tz), 'matte_voxel');
-      setSafe(g, tx, ty, tz + 1, pal.thymeBright(tx, ty, tz + 1), 'matte_voxel');
+      setSafe(g, tx + 1, ty, tz, pal.thymeLeaf(tx + 1, ty, tz), 'foliage_herb');
+      setSafe(g, tx, ty, tz + 1, pal.thymeBright(tx, ty, tz + 1), 'foliage_herb');
     }
   }
 }
@@ -289,12 +289,12 @@ function buildPieServer(g, pal, isLod1) {
   for (let z = 10; z <= 21; z += 1) {
     for (let dx = -1; dx <= 1; dx += 1) {
       const x = sx + dx;
-      setSafe(g, x, 0, z, pal.handleDark(x, 0, z), 'matte_voxel');
-      setSafe(g, x, 1, z, pal.handleWood(x, 1, z), 'matte_voxel');
+      setSafe(g, x, 0, z, pal.handleDark(x, 0, z), 'timber_oak');
+      setSafe(g, x, 1, z, pal.handleWood(x, 1, z), 'timber_oak');
       if (dx === 0 && (z === 13 || z === 18)) {
         setSafe(g, x, 2, z, pal.steelBright(x, 2, z), 'metallic_forged');
       } else if (dx === 0) {
-        setSafe(g, x, 2, z, pal.handleWood(x, 2, z), 'matte_voxel');
+        setSafe(g, x, 2, z, pal.handleWood(x, 2, z), 'timber_oak');
       }
     }
   }
@@ -440,7 +440,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'translucent_crystal', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['glazed_ceramic', 'translucent_crystal', 'matte_organic', 'baked_pastry', 'foliage_herb', 'timber_oak', 'metallic_forged']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

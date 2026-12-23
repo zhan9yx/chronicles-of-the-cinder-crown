@@ -5,7 +5,7 @@
  *
  * Sculpted Salt-Cured Duck Leg Pack (`盐渍腊鸭腿包` / `Salt-Cured Duck Leg Pack`):
  * - Rustic pale-birch serving board with natural bark edges and carved grip tab
- *   resting strictly flush at y = 0 (`matte_voxel`).
+ *   resting strictly flush at y = 0 (semantic culinary/tableware materials).
  * - Folded unbleached linen and warm oiled-paper provision bundle cradling two
  *   plump amber-mahogany salt-cured duck legs with glossy rendered lacquer sheen
  *   (`translucent_crystal`), protruding pale knuckle bone ends, sparkling coarse
@@ -109,7 +109,7 @@ function buildBirchServingBoard(g, pal, isLod1) {
         const col = isOuterEdge
           ? pal.birchBark(x, y, z)
           : (isGrain ? pal.birchGrain(x, y, z) : pal.birchLight(x, y, z));
-        setSafe(g, x, y, z, col, 'matte_voxel');
+        setSafe(g, x, y, z, col, 'matte_organic');
       }
     }
   }
@@ -121,7 +121,7 @@ function buildBirchServingBoard(g, pal, isLod1) {
         if (x === 2 && (z === 17 || z === 26)) continue;
         if (x >= 4 && x <= 5 && z >= 21 && z <= 22) continue;
         const isRim = x === 2 || z === 17 || z === 26;
-        setSafe(g, x, y, z, isRim ? pal.birchBark(x, y, z) : pal.birchLight(x, y, z), 'matte_voxel');
+        setSafe(g, x, y, z, isRim ? pal.birchBark(x, y, z) : pal.birchLight(x, y, z), 'timber_oak');
       }
     }
   }
@@ -137,7 +137,7 @@ function buildProvisionBundleWrap(g, pal, isLod1) {
       if ((x === 9 || x === 39) && (z < 10 || z > 33)) continue;
       const isBorder = x <= 10 || x >= 38 || z <= 8 || z >= 35;
       const col = isBorder ? pal.linenHem(x, 3, z) : pal.linenCloth(x, 3, z);
-      setSafe(g, x, 3, z, col, 'matte_voxel');
+      setSafe(g, x, 3, z, col, 'matte_organic');
     }
   }
 
@@ -147,13 +147,13 @@ function buildProvisionBundleWrap(g, pal, isLod1) {
       const onRim = x === 11 || z === 9 || z === 34;
       const isCrease = !isLod1 && (Math.abs((x - 12) - (z - 10)) <= 1 || z === 21);
       const col = isCrease ? pal.paperCrease(x, 4, z) : pal.oiledPaper(x, 4, z);
-      setSafe(g, x, 4, z, col, 'matte_voxel');
+      setSafe(g, x, 4, z, col, 'matte_organic');
 
       // Upturned provision bundle wrap lips along rear/front/left sides
       if (onRim && x <= 32) {
-        setSafe(g, x, 5, z, pal.oiledPaper(x, 5, z), 'matte_voxel');
+        setSafe(g, x, 5, z, pal.oiledPaper(x, 5, z), 'parchment_aged');
         if (!isLod1 && (x === 11 || (x >= 13 && x <= 29)) && (z === 9 || z === 34)) {
-          setSafe(g, x, 6, z, pal.paperCrease(x, 6, z), 'matte_voxel');
+          setSafe(g, x, 6, z, pal.paperCrease(x, 6, z), 'parchment_aged');
         }
       }
     }
@@ -192,7 +192,7 @@ function buildCuredDuckLeg(g, pal, centerZ, xShift, isLod1) {
           const col = h > 0.6
             ? pal.duckAmber(wx, wy, wz)
             : (h < 0.25 ? pal.duckDeep(wx, wy, wz) : pal.duckMahogany(wx, wy, wz));
-          setSafe(g, wx, wy, wz, col, 'matte_voxel');
+          setSafe(g, wx, wy, wz, col, 'matte_organic');
         }
       }
     }
@@ -210,7 +210,7 @@ function buildCuredDuckLeg(g, pal, centerZ, xShift, isLod1) {
         const wy = 7 + dy;
         const wz = centerZ + dz;
         const col = isKnuckle ? pal.boneTip(wx, wy, wz) : pal.boneShaft(wx, wy, wz);
-        setSafe(g, wx, wy, wz, col, 'matte_voxel');
+        setSafe(g, wx, wy, wz, col, 'matte_organic');
       }
     }
   }
@@ -218,7 +218,7 @@ function buildCuredDuckLeg(g, pal, centerZ, xShift, isLod1) {
   // Subtle score lines / peppercorn specks on top in LOD0
   if (!isLod1) {
     for (let sx = 16; sx <= 22; sx += 3) {
-      setSafe(g, sx + xShift, 10, centerZ - 1, pal.duckDeep(sx, 10, centerZ - 1), 'matte_voxel');
+      setSafe(g, sx + xShift, 10, centerZ - 1, pal.duckDeep(sx, 10, centerZ - 1), 'matte_organic');
       setSafe(g, sx + xShift, 10, centerZ + 1, pal.seaSalt(sx, 10, centerZ + 1), 'glazed_ceramic');
     }
   }
@@ -235,22 +235,22 @@ function buildAromaticsAndTwine(g, pal, isLod1) {
     for (let dz = -span; dz <= span; dz += 1) {
       const z = 21 + dz;
       const isVein = dz === 0;
-      setSafe(g, x, 9, z, isVein ? pal.bayVein(x, 9, z) : pal.bayLeaf(x, 9, z), 'matte_voxel');
+      setSafe(g, x, 9, z, isVein ? pal.bayVein(x, 9, z) : pal.bayLeaf(x, 9, z), 'foliage_herb');
     }
   }
 
   // 2. Dark star anise pod sitting beside the bay leaf (center at x = 25, z = 21, gy = 9..10)
   const ax = 25;
   const az = 21;
-  setSafe(g, ax, 10, az, pal.aniseCenter(ax, 10, az), 'matte_voxel');
+  setSafe(g, ax, 10, az, pal.aniseCenter(ax, 10, az), 'matte_organic');
   const petals = [
     [-2, 0], [2, 0], [0, -2], [0, 2],
     [-1, -1], [1, -1], [-1, 1], [1, 1],
   ];
   for (const [dx, dz] of petals) {
-    setSafe(g, ax + dx, 9, az + dz, pal.anisePod(ax + dx, 9, az + dz), 'matte_voxel');
+    setSafe(g, ax + dx, 9, az + dz, pal.anisePod(ax + dx, 9, az + dz), 'matte_organic');
     if (Math.abs(dx) <= 1 && Math.abs(dz) <= 1) {
-      setSafe(g, ax + dx, 10, az + dz, pal.anisePod(ax + dx, 10, az + dz), 'matte_voxel');
+      setSafe(g, ax + dx, 10, az + dz, pal.anisePod(ax + dx, 10, az + dz), 'matte_organic');
     }
   }
 
@@ -258,19 +258,19 @@ function buildAromaticsAndTwine(g, pal, isLod1) {
   for (const tx of [18, 27]) {
     for (let z = 9; z <= 34; z += 1) {
       const yTop = z >= 12 && z <= 31 ? 11 : 6;
-      setSafe(g, tx, yTop, z, pal.twineLight(tx, yTop, z), 'matte_voxel');
+      setSafe(g, tx, yTop, z, pal.twineLight(tx, yTop, z), 'fiber_twine');
     }
     for (let y = 5; y <= 11; y += 1) {
-      setSafe(g, tx, y, 10, pal.twineDark(tx, y, 10), 'matte_voxel');
-      setSafe(g, tx, y, 33, pal.twineDark(tx, y, 33), 'matte_voxel');
+      setSafe(g, tx, y, 10, pal.twineDark(tx, y, 10), 'fiber_twine');
+      setSafe(g, tx, y, 33, pal.twineDark(tx, y, 33), 'fiber_twine');
     }
   }
   // Lengthwise twine bridge & knot between the two loops
   for (let x = 18; x <= 27; x += 1) {
-    setSafe(g, x, 11, 21, pal.twineLight(x, 11, 21), 'matte_voxel');
+    setSafe(g, x, 11, 21, pal.twineLight(x, 11, 21), 'fiber_twine');
   }
-  setSafe(g, 22, 12, 21, pal.twineLight(22, 12, 21), 'matte_voxel');
-  setSafe(g, 23, 12, 21, pal.twineBase(23, 12, 21), 'matte_voxel');
+  setSafe(g, 22, 12, 21, pal.twineLight(22, 12, 21), 'fiber_twine');
+  setSafe(g, 23, 12, 21, pal.twineBase(23, 12, 21), 'fiber_twine');
 
   // Extra scattered coarse sea-salt grains on the oiled paper (LOD0)
   if (!isLod1) {
@@ -321,10 +321,10 @@ function buildChiliVinegarDippingDish(g, pal, isLod1) {
         const h = hash3(x, y, z);
         if (y === 5 && !isLod1 && h > 0.85) {
           // Crushed red chili flake floating on oil surface
-          setSafe(g, x, y, z, pal.chiliFlake(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pal.chiliFlake(x, y, z), 'matte_organic');
         } else if (y === 5 && !isLod1 && h < 0.08) {
           // Pale minced garlic speck
-          setSafe(g, x, y, z, pal.garlicBit(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pal.garlicBit(x, y, z), 'matte_organic');
         } else {
           const col = h > 0.5 ? pal.chiliOilBright(x, y, z) : pal.chiliOilDeep(x, y, z);
           setSafe(g, x, y, z, col, 'translucent_crystal');
@@ -478,7 +478,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 20000,
     maxDrawCalls: 3,
     declaredDrawCalls: 3,
-    sharedMaterialKeys: Object.freeze(['matte_voxel', 'glazed_ceramic', 'translucent_crystal']),
+    sharedMaterialKeys: Object.freeze(['matte_organic', 'timber_oak', 'parchment_aged', 'glazed_ceramic', 'translucent_crystal', 'foliage_herb', 'fiber_twine']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

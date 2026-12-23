@@ -5,12 +5,12 @@
  *
  * Sculpted Rockcandy Apple Glazed Roast Goose (`蜜苹烤鹅腿` / `Rockcandy Apple Glazed Roast Goose`):
  * - Heavy oval farmhouse stoneware roasting platter with speckled cream glaze and
- *   dark-rimmed ear lugs grounded strictly flush at y = 0 (`glazed_ceramic`, `matte_voxel`).
+ *   dark-rimmed ear lugs grounded strictly flush at y = 0 (`glazed_ceramic`, semantic culinary/tableware materials).
  * - Two plump slow-roasted goose legs glazed in glossy amber-crimson rockcandy
  *   apple syrup (`glazed_ceramic`), scored to reveal tender roast meat and finished
- *   with pleated snowy-white paper bone-end frills (`matte_voxel`).
+ *   with pleated snowy-white paper bone-end frills (semantic culinary/tableware materials).
  * - Surrounded by caramelized crimson-skinned roasted apple wedges studded with
- *   cloves, roasted rosemary sprigs (`matte_voxel`), and a pool of glistening honey
+ *   cloves, roasted rosemary sprigs (semantic culinary/tableware materials), and a pool of glistening honey
  *   roasting jus (`translucent_crystal`).
  * - Accompanied at y = 0 by a miniature burnished copper glaze boat (`metallic_forged`)
  *   filled with amber apple glaze and a two-prong carving fork.
@@ -108,7 +108,7 @@ function buildStonewarePlatter(g, pal) {
         const z = PLATTER_Z + dz;
 
         if (y === 0) {
-          setSafe(g, x, y, z, pal.clayFoot(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pal.clayFoot(x, y, z), 'ceramic_stoneware');
         } else if (y <= 2) {
           const isSpeck = hash3(x, y, z) > 0.84;
           const col = isSpeck ? pal.platterSpeck(x, y, z) : pal.platterCream(x, y, z);
@@ -179,21 +179,21 @@ function buildRoastGooseLeg(g, pal, ox, oz, flipZ) {
           const ang = Math.atan2(dy, dz);
           const pleat = Math.abs(Math.sin(ang * 6)) * 0.5;
           if (Math.hypot(dy, dz) <= rFrill + pleat) {
-            setSafe(g, x, y, z, pleat > 0.25 ? pal.paperWhite(x, y, z) : pal.paperShade(x, y, z), 'matte_voxel');
+            setSafe(g, x, y, z, pleat > 0.25 ? pal.paperWhite(x, y, z) : pal.paperShade(x, y, z), 'parchment_aged');
           }
           continue;
         }
 
         if (t > 0.90) {
           // Exposed ivory roast bone knuckle
-          setSafe(g, x, y, z, pal.boneIvory(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pal.boneIvory(x, y, z), 'bone_ivory');
           continue;
         }
 
         // Scored diamond cuts on upper skin revealing tender roast goose meat
         const isScoreCut = dy >= Math.floor(rY * 0.65) && t > 0.18 && t < 0.52 && (Math.abs((s + dz) % 5) === 0);
         if (isScoreCut) {
-          setSafe(g, x, y, z, pal.gooseMeat(x, y, z), 'matte_voxel');
+          setSafe(g, x, y, z, pal.gooseMeat(x, y, z), 'matte_organic');
         } else {
           // Glossy rockcandy-apple amber-crimson roast skin
           const h = hash3(x, y, z);
@@ -220,7 +220,7 @@ function buildRoastGooseLeg(g, pal, ox, oz, flipZ) {
       const y = Math.round(7.6 + dy);
       const z = Math.round(oz + dz);
       if (y < 4) continue;
-      setSafe(g, frillX, y, z, pal.paperWhite(frillX, y, z), 'matte_voxel');
+      setSafe(g, frillX, y, z, pal.paperWhite(frillX, y, z), 'cloth_linen');
     }
   }
 }
@@ -247,29 +247,29 @@ function buildRoastedApplesAndHerbs(g, pal) {
           const z = w.cz + dz + Math.round(dx * 0.25 * w.rot);
           if (arc > 0.80) {
             // Rosy crimson roasted apple skin
-            setSafe(g, x, y, z, pal.appleSkin(x, y, z), 'matte_voxel');
+            setSafe(g, x, y, z, pal.appleSkin(x, y, z), 'matte_organic');
           } else if (dy === 3 && Math.abs(dx) <= 1) {
             // Caramelized honey glaze gleam on wedge crest
             setSafe(g, x, y, z, pal.jusHighlight(x, y, z), 'translucent_crystal');
           } else {
             // Golden baked apple flesh
-            setSafe(g, x, y, z, pal.appleFlesh(x, y, z), 'matte_voxel');
+            setSafe(g, x, y, z, pal.appleFlesh(x, y, z), 'matte_organic');
           }
         }
       }
     }
     // Whole aromatic clove bud pressed into apple wedge
-    setSafe(g, w.cx, 7, w.cz, pal.cloveDark(w.cx, 7, w.cz), 'matte_voxel');
+    setSafe(g, w.cx, 7, w.cz, pal.cloveDark(w.cx, 7, w.cz), 'matte_organic');
   }
 
   // Two roasted rosemary sprigs tucked along the platter interior (gy = 4..6)
   for (let s = 0; s <= 10; s += 1) {
     const rx = 20 + s;
     const rz = 32 - Math.round(s * 0.3);
-    setSafe(g, rx, 4, rz, pal.rosemaryStem(rx, 4, rz), 'matte_voxel');
+    setSafe(g, rx, 4, rz, pal.rosemaryStem(rx, 4, rz), 'foliage_herb');
     if (s % 2 === 0) {
-      setSafe(g, rx, 5, rz - 1, pal.rosemaryLeaf(rx, 5, rz - 1), 'matte_voxel');
-      setSafe(g, rx, 5, rz + 1, pal.rosemaryLeaf(rx, 5, rz + 1), 'matte_voxel');
+      setSafe(g, rx, 5, rz - 1, pal.rosemaryLeaf(rx, 5, rz - 1), 'foliage_herb');
+      setSafe(g, rx, 5, rz + 1, pal.rosemaryLeaf(rx, 5, rz + 1), 'foliage_herb');
     }
   }
 }
@@ -333,11 +333,11 @@ function buildCopperSauceBoatAndFork(g, pal) {
   for (let x = 14; x <= 23; x += 1) {
     for (let z = 42; z <= 43; z += 1) {
       const isRivet = (x === 16 || x === 21) && z === 42;
-      setSafe(g, x, 0, z, pal.forkWoodDark(x, 0, z), 'matte_voxel');
+      setSafe(g, x, 0, z, pal.forkWoodDark(x, 0, z), 'timber_oak');
       if (isRivet) {
         setSafe(g, x, 1, z, pal.brassBright(x, 1, z), 'metallic_forged');
       } else {
-        setSafe(g, x, 1, z, pal.forkWood(x, 1, z), 'matte_voxel');
+        setSafe(g, x, 1, z, pal.forkWood(x, 1, z), 'timber_oak');
       }
     }
   }
@@ -480,7 +480,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['glazed_ceramic', 'matte_voxel', 'translucent_crystal', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['ceramic_stoneware', 'glazed_ceramic', 'translucent_crystal', 'parchment_aged', 'bone_ivory', 'matte_organic', 'cloth_linen', 'foliage_herb', 'metallic_forged', 'timber_oak']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,

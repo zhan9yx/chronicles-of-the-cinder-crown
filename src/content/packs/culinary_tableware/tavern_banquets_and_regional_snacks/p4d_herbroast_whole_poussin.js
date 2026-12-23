@@ -163,11 +163,11 @@ function buildWholePoussin(g, pal, isLod1) {
         if (isGlazeSheen) {
           g.set(x, y, z, pal.glazeHoney(x, y, z), 'translucent_crystal');
         } else if (isCrispChar) {
-          g.set(x, y, z, pal.skinChar(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.skinChar(x, y, z), 'matte_organic');
         } else if (y >= 10) {
-          g.set(x, y, z, pal.skinAmber(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.skinAmber(x, y, z), 'matte_organic');
         } else {
-          g.set(x, y, z, pal.skinRoast(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.skinRoast(x, y, z), 'matte_organic');
         }
       }
     }
@@ -189,7 +189,7 @@ function buildWholePoussin(g, pal, isLod1) {
             y,
             gz,
             isGlaze ? pal.glazeHoney(x, y, gz) : pal.skinAmber(x, y, gz),
-            isGlaze ? 'translucent_crystal' : 'matte_voxel',
+            isGlaze ? 'translucent_crystal' : 'matte_organic',
           );
         }
       }
@@ -219,7 +219,7 @@ function buildWholePoussin(g, pal, isLod1) {
               py,
               pz,
               isGlaze ? pal.glazeHoney(px, py, pz) : pal.skinCrisp(px, py, pz),
-              isGlaze ? 'translucent_crystal' : 'matte_voxel',
+              isGlaze ? 'translucent_crystal' : 'matte_organic',
             );
           }
         }
@@ -229,16 +229,16 @@ function buildWholePoussin(g, pal, isLod1) {
     // Exposed pale bone tip protruding from drumstick end
     const bx = 41;
     const bz = cz + side * 4;
-    g.set(bx, 10, bz, pal.boneTip(bx, 10, bz), 'matte_voxel');
-    g.set(bx + 1, 11, bz, pal.boneTip(bx + 1, 11, bz), 'matte_voxel');
+    g.set(bx, 10, bz, pal.boneTip(bx, 10, bz), 'bone_ivory');
+    g.set(bx + 1, 11, bz, pal.boneTip(bx + 1, 11, bz), 'bone_ivory');
     if (!isLod1) {
-      g.set(bx + 1, 10, bz, pal.boneTip(bx + 1, 10, bz), 'matte_voxel');
+      g.set(bx + 1, 10, bz, pal.boneTip(bx + 1, 10, bz), 'bone_ivory');
     }
   }
 
   // 4. Butcher's twine truss tying the ankles together
   for (let z = cz - 3; z <= cz + 3; z += 1) {
-    g.set(40, 10, z, pal.twine(40, 10, z), 'matte_voxel');
+    g.set(40, 10, z, pal.twine(40, 10, z), 'fiber_twine');
   }
 
   // 5. Cavity stuffing: bright lemon wedge & aromatic rosemary sprigs at +X
@@ -249,7 +249,7 @@ function buildWholePoussin(g, pal, isLod1) {
         if (d > 1.0) continue;
         const isRind = x >= 43 || y === 5 || Math.abs(z - cz) === 2;
         if (isRind) {
-          g.set(x, y, z, pal.lemonRind(x, y, z), 'matte_voxel');
+          g.set(x, y, z, pal.lemonRind(x, y, z), 'matte_organic');
         } else {
           g.set(x, y, z, pal.lemonPulp(x, y, z), 'translucent_crystal');
         }
@@ -268,12 +268,12 @@ function buildWholePoussin(g, pal, isLod1) {
       const px = Math.round(s.x0 + s.dx * i);
       const py = Math.round(s.y0 + s.dy * i);
       const pz = Math.round(s.z0 + s.dz * i);
-      g.set(px, py, pz, pal.herbStem(px, py, pz), 'matte_voxel');
+      g.set(px, py, pz, pal.herbStem(px, py, pz), 'foliage_herb');
       if (!isLod1 && i > 0) {
-        g.set(px, py, pz - 1, pal.rosemaryLeaf(px, py, pz - 1), 'matte_voxel');
-        g.set(px, py, pz + 1, pal.rosemaryLeaf(px, py, pz + 1), 'matte_voxel');
+        g.set(px, py, pz - 1, pal.rosemaryLeaf(px, py, pz - 1), 'foliage_herb');
+        g.set(px, py, pz + 1, pal.rosemaryLeaf(px, py, pz + 1), 'foliage_herb');
         if (i % 2 === 0) {
-          g.set(px, py + 1, pz, pal.rosemaryBright(px, py + 1, pz), 'matte_voxel');
+          g.set(px, py + 1, pz, pal.rosemaryBright(px, py + 1, pz), 'foliage_herb');
         }
       }
     }
@@ -309,7 +309,7 @@ function buildRoastedGarnishes(g, pal, isLod1) {
           const col = isHerbFleck
             ? pal.rosemaryLeaf(gx, y, gz)
             : (isCutFace ? pal.potatoCream(gx, y, gz) : pal.potatoSkin(gx, y, gz));
-          g.set(gx, y, gz, col, 'matte_voxel');
+          g.set(gx, y, gz, col, 'matte_organic');
         }
       }
     }
@@ -336,10 +336,10 @@ function buildRoastedGarnishes(g, pal, isLod1) {
               y,
               gz,
               isGlaze ? pal.garlicGlaze(gx, y, gz) : pal.garlicClove(gx, y, gz),
-              isGlaze ? 'translucent_crystal' : 'matte_voxel',
+              isGlaze ? 'translucent_crystal' : 'matte_organic',
             );
           } else {
-            g.set(gx, y, gz, pal.garlicHusk(gx, y, gz), 'matte_voxel');
+            g.set(gx, y, gz, pal.garlicHusk(gx, y, gz), 'matte_organic');
           }
         }
       }
@@ -369,7 +369,7 @@ function buildRoastedGarnishes(g, pal, isLod1) {
       }
     }
     if (!isLod1) {
-      g.set(t.x, 6, t.z, pal.herbStem(t.x, 6, t.z), 'matte_voxel');
+      g.set(t.x, 6, t.z, pal.herbStem(t.x, 6, t.z), 'foliage_herb');
     }
   }
 }
@@ -383,13 +383,13 @@ function buildCarvingCutlery(g, pal, isLod1) {
   for (let x = 9; x <= 23; x += 1) {
     for (let z = 41; z <= 42; z += 1) {
       const isRivet = !isLod1 && (x === 12 || x === 16 || x === 20) && z === 41;
-      g.set(x, 0, z, pal.handleWalnut(x, 0, z), 'matte_voxel');
+      g.set(x, 0, z, pal.handleWalnut(x, 0, z), 'timber_walnut');
       g.set(
         x,
         1,
         z,
         isRivet ? pal.steelBright(x, 1, z) : pal.handleWalnut(x, 1, z),
-        isRivet ? 'metallic_forged' : 'matte_voxel',
+        isRivet ? 'metallic_forged' : 'timber_walnut',
       );
     }
   }
@@ -412,13 +412,13 @@ function buildCarvingCutlery(g, pal, isLod1) {
   for (let x = 11; x <= 24; x += 1) {
     for (let z = 45; z <= 46; z += 1) {
       const isRivet = !isLod1 && (x === 14 || x === 18 || x === 21) && z === 45;
-      g.set(x, 0, z, pal.handleWalnut(x, 0, z), 'matte_voxel');
+      g.set(x, 0, z, pal.handleWalnut(x, 0, z), 'timber_walnut');
       g.set(
         x,
         1,
         z,
         isRivet ? pal.steelBright(x, 1, z) : pal.handleWalnut(x, 1, z),
-        isRivet ? 'metallic_forged' : 'matte_voxel',
+        isRivet ? 'metallic_forged' : 'timber_walnut',
       );
     }
   }
@@ -560,7 +560,7 @@ export const ASSET_ENTRY = Object.freeze({
     declaredVertices: 24000,
     maxDrawCalls: 4,
     declaredDrawCalls: 4,
-    sharedMaterialKeys: Object.freeze(['glazed_ceramic', 'matte_voxel', 'translucent_crystal', 'metallic_forged']),
+    sharedMaterialKeys: Object.freeze(['glazed_ceramic', 'translucent_crystal', 'matte_organic', 'bone_ivory', 'fiber_twine', 'foliage_herb', 'timber_walnut', 'metallic_forged']),
     instanced: true,
     voxelSizeMeters: VOXEL_SIZE,
     usesSmoothPrimitives: false,
