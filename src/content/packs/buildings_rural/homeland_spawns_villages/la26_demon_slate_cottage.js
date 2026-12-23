@@ -729,8 +729,8 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     // Rear facade hanging banners & window valances (4)
     { gx: A + 32, gy: PLATE - 10, gz: C - 6, size: [0.68, 1.75], tint: 0x4c285e, phase: 0.4 },
     { gx: B - 32, gy: PLATE - 10, gz: C - 6, size: [0.68, 1.75], tint: 0x4c285e, phase: 1.5 },
-    { gx: A + 48, gy: FLOOR2 + 34, gz: C - 4, size: [1.05, 0.45], tint: 0x7b4c8f, phase: 0.9 },
-    { gx: B - 16, gy: FLOOR2 + 34, gz: C - 4, size: [1.05, 0.45], tint: 0x7b4c8f, phase: 2.0 },
+    { gx: A + 48, gy: FLOOR2 + 34, gz: C - 4, size: [0.70, 0.45], tint: 0x7b4c8f, phase: 0.9 },
+    { gx: B - 16, gy: FLOOR2 + 34, gz: C - 4, size: [0.70, 0.45], tint: 0x7b4c8f, phase: 2.0 },
     // Left facade turret & side banners (2)
     { gx: A - 11, gy: PLATE - 6, gz: C + 14, size: [0.65, 1.75], tint: 0x4c285e, rot: [0, 1.570796, 0], phase: 0.7 },
     { gx: A - 6, gy: PLATE - 10, gz: D - 18, size: [0.65, 1.65], tint: 0x6a3c7c, rot: [0, 1.570796, 0], phase: 1.9 },

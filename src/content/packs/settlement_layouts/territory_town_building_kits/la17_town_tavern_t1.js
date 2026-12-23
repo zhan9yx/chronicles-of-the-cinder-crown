@@ -716,8 +716,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // 11. TAVERN BANNERS & STRIPED PORCH AWNING CLOTH PARTS
   // =========================================================================
   clothRaw.push(
-    { gx: mid - 25.5, gy: GRADE + 38.5, gz: pZ1 + 2.5, size: [1.9, 0.55], tint: P.clothCrimson, amplitude: 0.045, phase: 0.2 },
-    { gx: mid + 25.5, gy: GRADE + 38.5, gz: pZ1 + 2.5, size: [1.9, 0.55], tint: P.clothCrimson, amplitude: 0.045, phase: 0.9 },
+    { gx: mid - 25.5, gy: GRADE + 38.5, gz: pZ1 + 2.5, size: [0.70, 0.55], tint: P.clothCrimson, amplitude: 0.045, phase: 0.2 },
+    { gx: mid + 25.5, gy: GRADE + 38.5, gz: pZ1 + 2.5, size: [0.70, 0.55], tint: P.clothCrimson, amplitude: 0.045, phase: 0.9 },
     { gx: a + 10, gy: FLOOR2_Y + 36, gz: jD + 2.5, size: [0.65, 1.55], tint: P.clothGold, amplitude: 0.075, phase: 0.45 },
     { gx: b - 10, gy: FLOOR2_Y + 36, gz: jD + 2.5, size: [0.65, 1.55], tint: P.clothCrimson, amplitude: 0.075, phase: 1.35 },
     { gx: jB + 2.5, gy: FLOOR2_Y + 34, gz: zMid, rot: [0, +(Math.PI * 0.5).toFixed(6), 0], size: [0.65, 1.45], tint: P.clothGold, amplitude: 0.07, phase: 2.0 },

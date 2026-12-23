@@ -1034,10 +1034,10 @@ function buildFourFacadeRelief(g, glassRaw, clothRaw) {
 
   // Crimson & gold Tier-3 forestry guild banners (`clothParts`) mounted on iron banner arms
   const bannerSpecs = [
-    { gx: PLAN_MID - 26, gy: FLOOR2_Y + 26, gz: jD + 4, rot: [0, 0, 0], size: [0.875, 2.25], tint: PAL.awningA },
-    { gx: PLAN_MID + 26, gy: FLOOR2_Y + 26, gz: jD + 4, rot: [0, 0, 0], size: [0.875, 2.25], tint: PAL.awningB },
-    { gx: PLAN_MID - 24, gy: FLOOR2_Y + 26, gz: jC - 4, rot: [0, Math.PI, 0], size: [0.875, 2.0], tint: PAL.awningA },
-    { gx: PLAN_MID + 24, gy: FLOOR2_Y + 26, gz: jC - 4, rot: [0, Math.PI, 0], size: [0.875, 2.0], tint: PAL.awningB },
+    { gx: PLAN_MID - 26, gy: FLOOR2_Y + 26, gz: jD + 4, rot: [0, 0, 0], size: [0.70, 1.85], tint: PAL.awningA },
+    { gx: PLAN_MID + 26, gy: FLOOR2_Y + 26, gz: jD + 4, rot: [0, 0, 0], size: [0.70, 1.85], tint: PAL.awningB },
+    { gx: PLAN_MID - 24, gy: FLOOR2_Y + 26, gz: jC - 4, rot: [0, Math.PI, 0], size: [0.70, 1.85], tint: PAL.awningA },
+    { gx: PLAN_MID + 24, gy: FLOOR2_Y + 26, gz: jC - 4, rot: [0, Math.PI, 0], size: [0.70, 1.85], tint: PAL.awningB },
   ];
   for (const b of bannerSpecs) {
     const zSign = b.gz > PLAN_ZMID ? 1 : -1;

@@ -481,7 +481,7 @@ function buildDepotShellAndSideWings(g, clothRaw) {
 
   // Striped stall weather awnings (`clothParts`) hanging from East & West porch eaves
   clothRaw.push({ gx: ex1 + 2, gy: FLOOR2_Y - 16, gz: 96, rot: [0, Math.PI * 0.5, 0], size: [3.2, 0.75], tint: PAL.awningA });
-  clothRaw.push({ gx: wx0 - 2, gy: FLOOR2_Y - 16, gz: 84, rot: [0, -Math.PI * 0.5, 0], size: [3.0, 0.75], tint: PAL.awningB });
+  clothRaw.push({ gx: wx0 - 2, gy: FLOOR2_Y - 16, gz: 84, rot: [0, -Math.PI * 0.5, 0], size: [0.70, 0.75], tint: PAL.awningB });
 }
 
 function buildCountingHouseChimneyWithHollowFlue(g) {
@@ -813,10 +813,10 @@ function buildPortalsAndFourFacadeRelief(g, glassRaw, clothRaw) {
 
   // Merchant guild banners (`clothParts`) on Front & Rear facades
   const banners = [
-    { gx: PLAN_MID - 32, gy: FLOOR2_Y + 22, gz: jD + 4, rot: [0, 0, 0], size: [0.875, 2.0], tint: PAL.awningA },
-    { gx: PLAN_MID + 32, gy: FLOOR2_Y + 22, gz: jD + 4, rot: [0, 0, 0], size: [0.875, 2.0], tint: PAL.awningB },
-    { gx: PLAN_MID - 28, gy: FLOOR2_Y + 22, gz: jC - 4, rot: [0, Math.PI, 0], size: [0.875, 1.875], tint: PAL.awningA },
-    { gx: PLAN_MID + 28, gy: FLOOR2_Y + 22, gz: jC - 4, rot: [0, Math.PI, 0], size: [0.875, 1.875], tint: PAL.awningB },
+    { gx: PLAN_MID - 32, gy: FLOOR2_Y + 22, gz: jD + 4, rot: [0, 0, 0], size: [0.70, 1.85], tint: PAL.awningA },
+    { gx: PLAN_MID + 32, gy: FLOOR2_Y + 22, gz: jD + 4, rot: [0, 0, 0], size: [0.70, 1.85], tint: PAL.awningB },
+    { gx: PLAN_MID - 28, gy: FLOOR2_Y + 22, gz: jC - 4, rot: [0, Math.PI, 0], size: [0.70, 1.85], tint: PAL.awningA },
+    { gx: PLAN_MID + 28, gy: FLOOR2_Y + 22, gz: jC - 4, rot: [0, Math.PI, 0], size: [0.70, 1.85], tint: PAL.awningB },
   ];
   for (const b of banners) {
     const zSign = b.gz > PLAN_ZMID ? 1 : -1;

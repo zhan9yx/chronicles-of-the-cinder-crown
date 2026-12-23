@@ -573,16 +573,16 @@ function buildBoathouseShellAndNetGallery(g, glassRaw, clothRaw) {
 
   // Draped Hemp Fishing Nets & Lakeside Sailcloth Canopies (`10 clothParts`, strictly `pin: 'top'`)
   const cloths = [
-    { gx: 44, gy: FLOOR2_Y + 10, gz: jD + 12, rot: [0, 0, 0], size: [1.125, 2.0], tint: PAL.netHemp, pin: 'top' },
-    { gx: 76, gy: FLOOR2_Y + 10, gz: jD + 12, rot: [0, 0, 0], size: [1.125, 2.0], tint: PAL.netHemp, pin: 'top' },
-    { gx: 108, gy: FLOOR2_Y + 10, gz: jD + 12, rot: [0, 0, 0], size: [1.0, 1.75], tint: PAL.sailBlue, pin: 'top' },
-    { gx: 140, gy: FLOOR2_Y + 10, gz: jD + 12, rot: [0, 0, 0], size: [1.125, 2.0], tint: PAL.netHemp, pin: 'top' },
-    { gx: 170, gy: FLOOR2_Y + 10, gz: jD + 12, rot: [0, 0, 0], size: [1.0, 1.875], tint: PAL.sailCream, pin: 'top' },
-    { gx: 60, gy: FLOOR2_Y + 10, gz: jC - 10, rot: [0, Math.PI, 0], size: [1.125, 1.75], tint: PAL.netHemp, pin: 'top' },
-    { gx: 156, gy: FLOOR2_Y + 10, gz: jC - 10, rot: [0, Math.PI, 0], size: [1.125, 1.75], tint: PAL.sailBlue, pin: 'top' },
-    { gx: jA - 7, gy: FLOOR2_Y + 10, gz: MID_Z, rot: [0, -Math.PI * 0.5, 0], size: [1.25, 1.75], tint: PAL.netHemp, pin: 'top' },
-    { gx: jB + 7, gy: FLOOR2_Y + 10, gz: 56, rot: [0, Math.PI * 0.5, 0], size: [1.125, 1.625], tint: PAL.sailCream, pin: 'top' },
-    { gx: jB + 7, gy: FLOOR2_Y + 10, gz: 104, rot: [0, Math.PI * 0.5, 0], size: [1.125, 1.625], tint: PAL.netHemp, pin: 'top' },
+    { gx: 44, gy: FLOOR2_Y + 10, gz: jD + 12, rot: [0, 0, 0], size: [0.70, 1.85], tint: PAL.netHemp, pin: 'top' },
+    { gx: 76, gy: FLOOR2_Y + 10, gz: jD + 12, rot: [0, 0, 0], size: [0.70, 1.85], tint: PAL.netHemp, pin: 'top' },
+    { gx: 108, gy: FLOOR2_Y + 10, gz: jD + 12, rot: [0, 0, 0], size: [0.70, 1.75], tint: PAL.sailBlue, pin: 'top' },
+    { gx: 140, gy: FLOOR2_Y + 10, gz: jD + 12, rot: [0, 0, 0], size: [0.70, 1.85], tint: PAL.netHemp, pin: 'top' },
+    { gx: 170, gy: FLOOR2_Y + 10, gz: jD + 12, rot: [0, 0, 0], size: [0.70, 1.85], tint: PAL.sailCream, pin: 'top' },
+    { gx: 60, gy: FLOOR2_Y + 10, gz: jC - 10, rot: [0, Math.PI, 0], size: [0.70, 1.75], tint: PAL.netHemp, pin: 'top' },
+    { gx: 156, gy: FLOOR2_Y + 10, gz: jC - 10, rot: [0, Math.PI, 0], size: [0.70, 1.75], tint: PAL.sailBlue, pin: 'top' },
+    { gx: jA - 7, gy: FLOOR2_Y + 10, gz: MID_Z, rot: [0, -Math.PI * 0.5, 0], size: [0.70, 1.75], tint: PAL.netHemp, pin: 'top' },
+    { gx: jB + 7, gy: FLOOR2_Y + 10, gz: 56, rot: [0, Math.PI * 0.5, 0], size: [0.70, 1.62], tint: PAL.sailCream, pin: 'top' },
+    { gx: jB + 7, gy: FLOOR2_Y + 10, gz: 104, rot: [0, Math.PI * 0.5, 0], size: [0.70, 1.62], tint: PAL.netHemp, pin: 'top' },
   ];
   for (const c of cloths) clothRaw.push(c);
 }
@@ -629,7 +629,7 @@ function buildShingleRoofHoistAndSmokerChimney(g, glassRaw) {
       gy: PLATE_Y + 12.5,
       gz: dz + side * 0.5,
       rot: [0, side > 0 ? 0 : Math.PI, 0],
-      size: [0.875, 0.5625],
+      size: [0.70, 0.56],
       tint: 0xffcf70,
     });
   }

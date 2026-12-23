@@ -730,23 +730,23 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     // Front portico banners & brocade tapestries (4)
     { gx: MID - 22, gy: PLATE - 8, gz: D + 17, size: [0.68, 1.8], tint: 0x9e2f2a, phase: 0.1 },
     { gx: MID + 22, gy: PLATE - 8, gz: D + 17, size: [0.68, 1.8], tint: 0xd4a03a, phase: 0.7 },
-    { gx: A + 32, gy: PLATE - 8, gz: D + 6, size: [0.75, 1.75], tint: 0x324f78, phase: 1.3 },
-    { gx: B - 32, gy: PLATE - 8, gz: D + 6, size: [0.75, 1.75], tint: 0x9e2f2a, phase: 1.9 },
+    { gx: A + 32, gy: PLATE - 8, gz: D + 6, size: [0.70, 1.75], tint: 0x324f78, phase: 1.3 },
+    { gx: B - 32, gy: PLATE - 8, gz: D + 6, size: [0.70, 1.75], tint: 0x9e2f2a, phase: 1.9 },
     // Rear brocade tapestries & bazaar streamers (4)
-    { gx: A + 32, gy: PLATE - 8, gz: C - 6, size: [0.75, 1.75], tint: 0xd4a03a, phase: 0.3 },
-    { gx: MID - 16, gy: PLATE - 8, gz: C - 6, size: [0.75, 1.75], tint: 0x9e2f2a, phase: 0.9 },
-    { gx: MID + 16, gy: PLATE - 8, gz: C - 6, size: [0.75, 1.75], tint: 0x324f78, phase: 1.5 },
-    { gx: B - 32, gy: PLATE - 8, gz: C - 6, size: [0.75, 1.75], tint: 0xd4a03a, phase: 2.1 },
+    { gx: A + 32, gy: PLATE - 8, gz: C - 6, size: [0.70, 1.75], tint: 0xd4a03a, phase: 0.3 },
+    { gx: MID - 16, gy: PLATE - 8, gz: C - 6, size: [0.70, 1.75], tint: 0x9e2f2a, phase: 0.9 },
+    { gx: MID + 16, gy: PLATE - 8, gz: C - 6, size: [0.70, 1.75], tint: 0x324f78, phase: 1.5 },
+    { gx: B - 32, gy: PLATE - 8, gz: C - 6, size: [0.70, 1.75], tint: 0xd4a03a, phase: 2.1 },
     // Left facade hanging woven felt tapestries (4)
-    { gx: A - 6, gy: PLATE - 8, gz: C + 32, size: [0.72, 1.75], tint: 0x9e2f2a, rot: [0, 1.570796, 0], phase: 0.4 },
-    { gx: A - 6, gy: PLATE - 8, gz: MID_Z - 14, size: [0.72, 1.75], tint: 0xd4a03a, rot: [0, 1.570796, 0], phase: 1.0 },
-    { gx: A - 6, gy: PLATE - 8, gz: MID_Z + 14, size: [0.72, 1.75], tint: 0x324f78, rot: [0, 1.570796, 0], phase: 1.6 },
-    { gx: A - 6, gy: PLATE - 8, gz: D - 32, size: [0.72, 1.75], tint: 0x9e2f2a, rot: [0, 1.570796, 0], phase: 2.2 },
+    { gx: A - 6, gy: PLATE - 8, gz: C + 32, size: [0.70, 1.75], tint: 0x9e2f2a, rot: [0, 1.570796, 0], phase: 0.4 },
+    { gx: A - 6, gy: PLATE - 8, gz: MID_Z - 14, size: [0.70, 1.75], tint: 0xd4a03a, rot: [0, 1.570796, 0], phase: 1.0 },
+    { gx: A - 6, gy: PLATE - 8, gz: MID_Z + 14, size: [0.70, 1.75], tint: 0x324f78, rot: [0, 1.570796, 0], phase: 1.6 },
+    { gx: A - 6, gy: PLATE - 8, gz: D - 32, size: [0.70, 1.75], tint: 0x9e2f2a, rot: [0, 1.570796, 0], phase: 2.2 },
     // Right facade hanging woven felt tapestries (4)
-    { gx: B + 6, gy: PLATE - 8, gz: C + 32, size: [0.72, 1.75], tint: 0x324f78, rot: [0, 1.570796, 0], phase: 0.5 },
-    { gx: B + 6, gy: PLATE - 8, gz: MID_Z - 14, size: [0.72, 1.75], tint: 0x9e2f2a, rot: [0, 1.570796, 0], phase: 1.1 },
-    { gx: B + 6, gy: PLATE - 8, gz: MID_Z + 14, size: [0.72, 1.75], tint: 0xd4a03a, rot: [0, 1.570796, 0], phase: 1.7 },
-    { gx: B + 6, gy: PLATE - 8, gz: D - 32, size: [0.72, 1.75], tint: 0x324f78, rot: [0, 1.570796, 0], phase: 2.3 },
+    { gx: B + 6, gy: PLATE - 8, gz: C + 32, size: [0.70, 1.75], tint: 0x324f78, rot: [0, 1.570796, 0], phase: 0.5 },
+    { gx: B + 6, gy: PLATE - 8, gz: MID_Z - 14, size: [0.70, 1.75], tint: 0x9e2f2a, rot: [0, 1.570796, 0], phase: 1.1 },
+    { gx: B + 6, gy: PLATE - 8, gz: MID_Z + 14, size: [0.70, 1.75], tint: 0xd4a03a, rot: [0, 1.570796, 0], phase: 1.7 },
+    { gx: B + 6, gy: PLATE - 8, gz: D - 32, size: [0.70, 1.75], tint: 0x324f78, rot: [0, 1.570796, 0], phase: 2.3 },
   ];
 
   const clothParts = Object.freeze(

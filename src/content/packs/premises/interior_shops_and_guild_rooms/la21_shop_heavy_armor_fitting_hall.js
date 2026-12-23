@@ -660,12 +660,12 @@ function buildFrontPortalShowcaseAndSign(g, glassRaw, clothRaw) {
   const jC = PLAN_C - 4;
   const jD = PLAN_D + 4;
   const banners = [
-    { gx: PLAN_MID - 24, gy: FLOOR2_Y + 24, gz: jD + 4, rot: [0, 0, 0], size: [0.875, 2.0], tint: PAL.awningA },
-    { gx: PLAN_MID + 24, gy: FLOOR2_Y + 24, gz: jD + 4, rot: [0, 0, 0], size: [0.875, 2.0], tint: PAL.awningB },
-    { gx: PLAN_MID - 26, gy: FLOOR2_Y + 24, gz: jC - 4, rot: [0, Math.PI, 0], size: [0.875, 1.875], tint: PAL.awningA },
-    { gx: PLAN_MID + 26, gy: FLOOR2_Y + 24, gz: jC - 4, rot: [0, Math.PI, 0], size: [0.875, 1.875], tint: PAL.awningB },
-    { gx: PLAN_A + 28, gy: FLOOR2_Y + 20, gz: PLAN_C + 20, rot: [0, 0, 0], size: [1.125, 2.125], tint: PAL.awningA },
-    { gx: PLAN_A + 42, gy: FLOOR2_Y + 20, gz: PLAN_C + 20, rot: [0, 0, 0], size: [1.125, 2.125], tint: PAL.awningA },
+    { gx: PLAN_MID - 24, gy: FLOOR2_Y + 24, gz: jD + 4, rot: [0, 0, 0], size: [0.70, 1.85], tint: PAL.awningA },
+    { gx: PLAN_MID + 24, gy: FLOOR2_Y + 24, gz: jD + 4, rot: [0, 0, 0], size: [0.70, 1.85], tint: PAL.awningB },
+    { gx: PLAN_MID - 26, gy: FLOOR2_Y + 24, gz: jC - 4, rot: [0, Math.PI, 0], size: [0.70, 1.85], tint: PAL.awningA },
+    { gx: PLAN_MID + 26, gy: FLOOR2_Y + 24, gz: jC - 4, rot: [0, Math.PI, 0], size: [0.70, 1.85], tint: PAL.awningB },
+    { gx: PLAN_A + 28, gy: FLOOR2_Y + 20, gz: PLAN_C + 20, rot: [0, 0, 0], size: [0.70, 1.85], tint: PAL.awningA },
+    { gx: PLAN_A + 42, gy: FLOOR2_Y + 20, gz: PLAN_C + 20, rot: [0, 0, 0], size: [0.70, 1.85], tint: PAL.awningA },
   ];
   for (let i = 0; i < 4; i += 1) {
     const b = banners[i];

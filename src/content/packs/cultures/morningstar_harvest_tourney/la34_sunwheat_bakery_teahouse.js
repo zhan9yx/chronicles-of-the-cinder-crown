@@ -776,15 +776,15 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // 14 Warm-Gold & Cream-White Awning Canopies, Valances & Teahouse Banners (`clothParts`, `pin: 'top'`)
   const clothRaw = [
     // Front 1F café terrace sloped awning panels (6 alternating warm-gold & cream-white)
-    { gx: A + 14, gy: FLOOR2 - 8, gz: D + 8, size: [1.35, 1.05], tint: 0xd99e32, rot: [-1.15, 0, 0], phase: 0.1 },
-    { gx: A + 38, gy: FLOOR2 - 8, gz: D + 8, size: [1.35, 1.05], tint: 0xf4ead2, rot: [-1.15, 0, 0], phase: 0.5 },
-    { gx: MID - 14, gy: FLOOR2 - 8, gz: D + 8, size: [1.35, 1.05], tint: 0xd99e32, rot: [-1.15, 0, 0], phase: 0.9 },
-    { gx: MID + 14, gy: FLOOR2 - 8, gz: D + 8, size: [1.35, 1.05], tint: 0xf4ead2, rot: [-1.15, 0, 0], phase: 1.3 },
-    { gx: B - 38, gy: FLOOR2 - 8, gz: D + 8, size: [1.35, 1.05], tint: 0xd99e32, rot: [-1.15, 0, 0], phase: 1.7 },
-    { gx: B - 14, gy: FLOOR2 - 8, gz: D + 8, size: [1.35, 1.05], tint: 0xf4ead2, rot: [-1.15, 0, 0], phase: 2.1 },
+    { gx: A + 14, gy: FLOOR2 - 8, gz: D + 8, size: [0.70, 1.05], tint: 0xd99e32, rot: [-1.15, 0, 0], phase: 0.1 },
+    { gx: A + 38, gy: FLOOR2 - 8, gz: D + 8, size: [0.70, 1.05], tint: 0xf4ead2, rot: [-1.15, 0, 0], phase: 0.5 },
+    { gx: MID - 14, gy: FLOOR2 - 8, gz: D + 8, size: [0.70, 1.05], tint: 0xd99e32, rot: [-1.15, 0, 0], phase: 0.9 },
+    { gx: MID + 14, gy: FLOOR2 - 8, gz: D + 8, size: [0.70, 1.05], tint: 0xf4ead2, rot: [-1.15, 0, 0], phase: 1.3 },
+    { gx: B - 38, gy: FLOOR2 - 8, gz: D + 8, size: [0.70, 1.05], tint: 0xd99e32, rot: [-1.15, 0, 0], phase: 1.7 },
+    { gx: B - 14, gy: FLOOR2 - 8, gz: D + 8, size: [0.70, 1.05], tint: 0xf4ead2, rot: [-1.15, 0, 0], phase: 2.1 },
     // Front awning scalloped valances (2)
-    { gx: A + 26, gy: FLOOR2 - 13, gz: D + 15, size: [1.65, 0.5], tint: 0xb84c34, phase: 0.3 },
-    { gx: B - 26, gy: FLOOR2 - 13, gz: D + 15, size: [1.65, 0.5], tint: 0xb84c34, phase: 1.4 },
+    { gx: A + 26, gy: FLOOR2 - 13, gz: D + 15, size: [0.70, 0.50], tint: 0xb84c34, phase: 0.3 },
+    { gx: B - 26, gy: FLOOR2 - 13, gz: D + 15, size: [0.70, 0.50], tint: 0xb84c34, phase: 1.4 },
     // Front 2F teahouse guild banners (2)
     { gx: A + 42, gy: PLATE - 10, gz: D + 5, size: [0.68, 1.7], tint: 0xd99e32, phase: 0.7 },
     { gx: B - 42, gy: PLATE - 10, gz: D + 5, size: [0.68, 1.7], tint: 0xb84c34, phase: 1.9 },

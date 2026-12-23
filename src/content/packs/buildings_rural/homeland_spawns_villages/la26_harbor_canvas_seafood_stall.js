@@ -724,15 +724,15 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   // 14 Blue-White & Ochre-Red Harbor Canvas Awning Strips, Valances & Market Pennants (`clothParts`)
   const clothRaw = [
     // Front sloped blue-white sail-canvas awning panels (6)
-    { gx: A + 12, gy: PLATE - 8, gz: D + 11, size: [1.35, 1.35], tint: 0x2f688a, rot: [-1.12, 0, 0], phase: 0.1 },
-    { gx: A + 34, gy: PLATE - 8, gz: D + 11, size: [1.35, 1.35], tint: 0xe8e0cc, rot: [-1.12, 0, 0], phase: 0.5 },
-    { gx: MID - 11, gy: PLATE - 8, gz: D + 11, size: [1.35, 1.35], tint: 0x2f688a, rot: [-1.12, 0, 0], phase: 0.9 },
-    { gx: MID + 11, gy: PLATE - 8, gz: D + 11, size: [1.35, 1.35], tint: 0xe8e0cc, rot: [-1.12, 0, 0], phase: 1.3 },
-    { gx: B - 34, gy: PLATE - 8, gz: D + 11, size: [1.35, 1.35], tint: 0x2f688a, rot: [-1.12, 0, 0], phase: 1.7 },
-    { gx: B - 12, gy: PLATE - 8, gz: D + 11, size: [1.35, 1.35], tint: 0xe8e0cc, rot: [-1.12, 0, 0], phase: 2.1 },
+    { gx: A + 12, gy: PLATE - 8, gz: D + 11, size: [0.70, 1.35], tint: 0x2f688a, rot: [-1.12, 0, 0], phase: 0.1 },
+    { gx: A + 34, gy: PLATE - 8, gz: D + 11, size: [0.70, 1.35], tint: 0xe8e0cc, rot: [-1.12, 0, 0], phase: 0.5 },
+    { gx: MID - 11, gy: PLATE - 8, gz: D + 11, size: [0.70, 1.35], tint: 0x2f688a, rot: [-1.12, 0, 0], phase: 0.9 },
+    { gx: MID + 11, gy: PLATE - 8, gz: D + 11, size: [0.70, 1.35], tint: 0xe8e0cc, rot: [-1.12, 0, 0], phase: 1.3 },
+    { gx: B - 34, gy: PLATE - 8, gz: D + 11, size: [0.70, 1.35], tint: 0x2f688a, rot: [-1.12, 0, 0], phase: 1.7 },
+    { gx: B - 12, gy: PLATE - 8, gz: D + 11, size: [0.70, 1.35], tint: 0xe8e0cc, rot: [-1.12, 0, 0], phase: 2.1 },
     // Front ochre-red weathered canvas scalloped valances (2)
-    { gx: A + 24, gy: PLATE - 15, gz: D + 19, size: [1.6, 0.55], tint: 0xa84634, phase: 0.3 },
-    { gx: B - 24, gy: PLATE - 15, gz: D + 19, size: [1.6, 0.55], tint: 0xa84634, phase: 1.4 },
+    { gx: A + 24, gy: PLATE - 15, gz: D + 19, size: [0.70, 0.55], tint: 0xa84634, phase: 0.3 },
+    { gx: B - 24, gy: PLATE - 15, gz: D + 19, size: [0.70, 0.55], tint: 0xa84634, phase: 1.4 },
     // Left quay market pennants (2)
     { gx: A - 8, gy: PLATE - 14, gz: PARTITION_Z + 14, size: [0.68, 1.5], tint: 0x2f688a, rot: [0, 1.570796, 0], phase: 0.6 },
     { gx: A - 8, gy: PLATE - 14, gz: D - 10, size: [0.68, 1.5], tint: 0xa84634, rot: [0, 1.570796, 0], phase: 1.8 },

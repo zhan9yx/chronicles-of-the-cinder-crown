@@ -674,7 +674,7 @@ function _buildRoomKitBase(ctx = {}) {
   // Main civic timekeeper pennant flying from central spire
   clothSpecs.push({
     pos: [rcx + 9.0, 150.5, rcz],
-    size: [1.15, 0.45],
+    size: [0.70, 0.45],
     tint: P.bannerCrimson,
     pin: 'left',
     amplitude: 0.085,
@@ -683,14 +683,14 @@ function _buildRoomKitBase(ctx = {}) {
   clothSpecs.push(
     {
       pos: [71.5, 149.5, rcz],
-      size: [0.85, 0.36],
+      size: [0.70, 0.36],
       tint: P.bannerGold,
       pin: 'left',
       amplitude: 0.075,
     },
     {
       pos: [135.5, 149.5, rcz],
-      size: [0.85, 0.36],
+      size: [0.70, 0.36],
       tint: P.bannerCrimson,
       pin: 'left',
       amplitude: 0.075,

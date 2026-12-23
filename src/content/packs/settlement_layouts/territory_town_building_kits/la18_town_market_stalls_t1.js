@@ -515,14 +515,14 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     { gx: nX0 + 28, gy: nFrontTop - 4, gz: nZ1 + 6.5, size: [3.2, 0.52], tint: P.crimson, amplitude: 0.05, phase: 0.2 },
     { gx: nX1 - 28, gy: nFrontTop - 4, gz: nZ1 + 6.5, size: [3.2, 0.52], tint: P.cream, amplitude: 0.05, phase: 0.9 },
     // South-West stall cobalt awning valance (facing central walkway East & South)
-    { gx: swX1 + 3.5, gy: swLowY - 4, gz: (swZ0 + swZ1) * 0.5, rot: [0, +(Math.PI * 0.5).toFixed(6), 0], size: [2.6, 0.5], tint: P.cobalt, amplitude: 0.05, phase: 1.4 },
-    { gx: (swX0 + swX1) * 0.5, gy: swLowY + 3, gz: swZ1 + 4.5, size: [2.8, 0.5], tint: P.cobalt, amplitude: 0.05, phase: 2.0 },
+    { gx: swX1 + 3.5, gy: swLowY - 4, gz: (swZ0 + swZ1) * 0.5, rot: [0, +(Math.PI * 0.5).toFixed(6), 0], size: [0.70, 0.50], tint: P.cobalt, amplitude: 0.05, phase: 1.4 },
+    { gx: (swX0 + swX1) * 0.5, gy: swLowY + 3, gz: swZ1 + 4.5, size: [0.70, 0.50], tint: P.cobalt, amplitude: 0.05, phase: 2.0 },
     // South-East stall ochre awning valance (facing central walkway West & South)
-    { gx: seX0 - 3.5, gy: seLowY - 4, gz: (seZ0 + seZ1) * 0.5, rot: [0, +(Math.PI * 0.5).toFixed(6), 0], size: [2.6, 0.5], tint: P.ochre, amplitude: 0.05, phase: 2.5 },
-    { gx: (seX0 + seX1) * 0.5, gy: seLowY + 3, gz: seZ1 + 4.5, size: [2.8, 0.5], tint: P.forestGreen, amplitude: 0.05, phase: 3.1 },
+    { gx: seX0 - 3.5, gy: seLowY - 4, gz: (seZ0 + seZ1) * 0.5, rot: [0, +(Math.PI * 0.5).toFixed(6), 0], size: [0.70, 0.50], tint: P.ochre, amplitude: 0.05, phase: 2.5 },
+    { gx: (seX0 + seX1) * 0.5, gy: seLowY + 3, gz: seZ1 + 4.5, size: [0.70, 0.50], tint: P.forestGreen, amplitude: 0.05, phase: 3.1 },
     // Central market standard fluttering guild pennant & South arch welcome banner
-    { gx: postX + 9, gy: postTopY - 4, gz: postZ, size: [1.15, 0.48], tint: P.crimson, pin: 'left', amplitude: 0.1, phase: 0.6 },
-    { gx: mid, gy: archTopY - 3, gz: d + 3.5, size: [1.5, 0.55], tint: P.ochre, pin: 'top', amplitude: 0.06, phase: 1.8 },
+    { gx: postX + 9, gy: postTopY - 4, gz: postZ, size: [0.70, 0.48], tint: P.crimson, pin: 'left', amplitude: 0.1, phase: 0.6 },
+    { gx: mid, gy: archTopY - 3, gz: d + 3.5, size: [0.70, 0.55], tint: P.ochre, pin: 'top', amplitude: 0.06, phase: 1.8 },
   );
 
   // Mandatory root grid inspection hook

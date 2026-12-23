@@ -594,14 +594,14 @@ function buildThreeStoryTavernShell(g, glassRaw, clothRaw) {
 
   // Crimson & Golden Wheat-Sheaf Tavern Banners & Balcony Drapes (`8 clothParts`, strictly `pin: 'top'`)
   const cloths = [
-    { gx: MID_X - 30, gy: FLOOR2_Y + 10, gz: j2D + 12, rot: [0, 0, 0], size: [0.75, 1.875], tint: PAL.bannerCrimson, pin: 'top' },
-    { gx: MID_X, gy: FLOOR2_Y + 10, gz: j2D + 12, rot: [0, 0, 0], size: [0.875, 2.0], tint: PAL.bannerGold, pin: 'top' },
-    { gx: MID_X + 30, gy: FLOOR2_Y + 10, gz: j2D + 12, rot: [0, 0, 0], size: [0.75, 1.875], tint: PAL.bannerCrimson, pin: 'top' },
-    { gx: 58, gy: FLOOR1_Y + 42, gz: D + 5, rot: [0, 0, 0], size: [1.375, 0.5], tint: PAL.bannerCrimson, pin: 'top' },
-    { gx: 174, gy: FLOOR1_Y + 42, gz: D + 5, rot: [0, 0, 0], size: [1.375, 0.5], tint: PAL.bannerCream, pin: 'top' },
-    { gx: MID_X - 24, gy: FLOOR3_Y + 14, gz: j3C - 4, rot: [0, Math.PI, 0], size: [0.75, 1.875], tint: PAL.bannerCrimson, pin: 'top' },
-    { gx: MID_X + 24, gy: FLOOR3_Y + 14, gz: j3C - 4, rot: [0, Math.PI, 0], size: [0.75, 1.875], tint: PAL.bannerGold, pin: 'top' },
-    { gx: j2B + 11, gy: FLOOR2_Y + 10, gz: MID_Z, rot: [0, Math.PI * 0.5, 0], size: [1.25, 1.5], tint: PAL.bannerCrimson, pin: 'top' },
+    { gx: MID_X - 30, gy: FLOOR2_Y + 10, gz: j2D + 12, rot: [0, 0, 0], size: [0.70, 1.85], tint: PAL.bannerCrimson, pin: 'top' },
+    { gx: MID_X, gy: FLOOR2_Y + 10, gz: j2D + 12, rot: [0, 0, 0], size: [0.70, 1.85], tint: PAL.bannerGold, pin: 'top' },
+    { gx: MID_X + 30, gy: FLOOR2_Y + 10, gz: j2D + 12, rot: [0, 0, 0], size: [0.70, 1.85], tint: PAL.bannerCrimson, pin: 'top' },
+    { gx: 58, gy: FLOOR1_Y + 42, gz: D + 5, rot: [0, 0, 0], size: [0.70, 0.50], tint: PAL.bannerCrimson, pin: 'top' },
+    { gx: 174, gy: FLOOR1_Y + 42, gz: D + 5, rot: [0, 0, 0], size: [0.70, 0.50], tint: PAL.bannerCream, pin: 'top' },
+    { gx: MID_X - 24, gy: FLOOR3_Y + 14, gz: j3C - 4, rot: [0, Math.PI, 0], size: [0.70, 1.85], tint: PAL.bannerCrimson, pin: 'top' },
+    { gx: MID_X + 24, gy: FLOOR3_Y + 14, gz: j3C - 4, rot: [0, Math.PI, 0], size: [0.70, 1.85], tint: PAL.bannerGold, pin: 'top' },
+    { gx: j2B + 11, gy: FLOOR2_Y + 10, gz: MID_Z, rot: [0, Math.PI * 0.5, 0], size: [0.70, 1.50], tint: PAL.bannerCrimson, pin: 'top' },
   ];
   for (const c of cloths) clothRaw.push(c);
 }
@@ -651,7 +651,7 @@ function buildGrandRoofCupolaAndHearthChimney(g, glassRaw) {
         gy: PLATE_Y + 12.5,
         gz: dz + side * 0.5,
         rot: [0, side > 0 ? 0 : Math.PI, 0],
-        size: [0.75, 0.5625],
+        size: [0.70, 0.56],
         tint: 0xffcc70,
       });
     }

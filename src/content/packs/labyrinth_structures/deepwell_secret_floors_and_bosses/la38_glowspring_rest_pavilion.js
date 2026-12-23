@@ -511,12 +511,12 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     });
   }
   // 6 Veranda & eave light gauze drapes
-  clothRecords.push({ x: A - 6, y: PLATE - 18, z: MID_Z - 14, w: 0.8, h: 1.75, tint: PALETTE.gauzeMist });
-  clothRecords.push({ x: A - 6, y: PLATE - 18, z: MID_Z + 14, w: 0.8, h: 1.75, tint: PALETTE.bannerJade });
-  clothRecords.push({ x: B + 6, y: PLATE - 18, z: MID_Z - 14, w: 0.8, h: 1.75, tint: PALETTE.gauzeMist });
-  clothRecords.push({ x: B + 6, y: PLATE - 18, z: MID_Z + 14, w: 0.8, h: 1.75, tint: PALETTE.bannerJade });
-  clothRecords.push({ x: MID_X - 30, y: PLATE - 18, z: D_WALL + 5, w: 0.82, h: 1.7, tint: PALETTE.bannerGold });
-  clothRecords.push({ x: MID_X + 30, y: PLATE - 18, z: C - 5, w: 0.82, h: 1.7, tint: PALETTE.bannerGold });
+  clothRecords.push({ x: A - 6, y: PLATE - 18, z: MID_Z - 14, w: 0.70, h: 1.75, tint: PALETTE.gauzeMist });
+  clothRecords.push({ x: A - 6, y: PLATE - 18, z: MID_Z + 14, w: 0.70, h: 1.75, tint: PALETTE.bannerJade });
+  clothRecords.push({ x: B + 6, y: PLATE - 18, z: MID_Z - 14, w: 0.70, h: 1.75, tint: PALETTE.gauzeMist });
+  clothRecords.push({ x: B + 6, y: PLATE - 18, z: MID_Z + 14, w: 0.70, h: 1.75, tint: PALETTE.bannerJade });
+  clothRecords.push({ x: MID_X - 30, y: PLATE - 18, z: D_WALL + 5, w: 0.70, h: 1.70, tint: PALETTE.bannerGold });
+  clothRecords.push({ x: MID_X + 30, y: PLATE - 18, z: C - 5, w: 0.70, h: 1.70, tint: PALETTE.bannerGold });
 
   // Align glass panes & cloth parts to exact occupied mesh center
   const { cx: occX, cz: occZ } = measureOccupiedCenter(g);

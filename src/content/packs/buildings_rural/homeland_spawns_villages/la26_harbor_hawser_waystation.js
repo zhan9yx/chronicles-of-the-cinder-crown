@@ -560,7 +560,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   ]) {
     clothParts.push({
       position: local(ax, PLATE - 6, galZ1 + 3),
-      size: [1.15, 0.95],
+      size: [0.70, 0.95],
       tint,
       pin: 'top',
       amplitude: 0.07,
@@ -575,7 +575,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   ]) {
     clothParts.push({
       position: local(fx, FLOOR_2 + 12, galZ1 + 2),
-      size: [0.62, 1.95],
+      size: [0.62, 1.85],
       tint,
       pin: 'top',
       amplitude: 0.1,
@@ -585,7 +585,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   for (const bx of [PLAN_A + 48, PLAN_B - 48]) {
     clothParts.push({
       position: local(bx, FLOOR_2 + 34, PLAN_C - 5),
-      size: [0.66, 2.15],
+      size: [0.66, 1.85],
       tint: 0x2f5f8a,
       rotationY: Math.PI,
       pin: 'top',
@@ -595,7 +595,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   // 2 Side nautical pennants.
   clothParts.push({
     position: local(PLAN_A - 5, FLOOR_2 + 34, 90),
-    size: [0.66, 2.15],
+    size: [0.66, 1.85],
     tint: 0xeae6dc,
     rotationY: -Math.PI * 0.5,
     pin: 'top',
@@ -603,7 +603,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   });
   clothParts.push({
     position: local(PLAN_B + 5, FLOOR_2 + 34, 90),
-    size: [0.66, 2.15],
+    size: [0.66, 1.85],
     tint: 0x2f5f8a,
     rotationY: Math.PI * 0.5,
     pin: 'top',

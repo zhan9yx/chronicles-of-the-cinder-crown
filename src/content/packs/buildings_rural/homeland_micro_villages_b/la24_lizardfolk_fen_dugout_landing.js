@@ -541,16 +541,16 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
 
   // 10 clothParts: hanging reed-cloth rain curtains, fishing-net drapes & lizardfolk wetland pennants
   const bannerAnchors = [
-    { x: A + 22, y: PLATE - 14, z: D_WALL + 16, axis: 'z', tint: 0xb8a47c, w: 1.4, h: 1.6, phase: 0.2 },
-    { x: A + 88, y: PLATE - 14, z: D_WALL + 16, axis: 'z', tint: 0xb8a47c, w: 1.4, h: 1.6, phase: 0.8 },
-    { x: BASIN_X0 - 4, y: PLATE - 4, z: D_WALL + 6, axis: 'z', tint: 0x4b7454, w: 0.9, h: 2.3, phase: 1.4 },
-    { x: B - 4, y: PLATE - 4, z: D_WALL + 6, axis: 'z', tint: 0x4b7454, w: 0.9, h: 2.3, phase: 2.0 },
-    { x: A + 44, y: PLATE - 6, z: C - 5, axis: 'z', tint: 0xc2ab7e, w: 1.4, h: 1.5, phase: 2.6 },
-    { x: B - 44, y: PLATE - 6, z: C - 5, axis: 'z', tint: 0xc2ab7e, w: 1.4, h: 1.5, phase: 3.2 },
-    { x: A - 6, y: PLATE - 6, z: MIDZ - 14, axis: 'x', tint: 0xb59f74, w: 1.4, h: 1.6, phase: 3.8 },
-    { x: A - 6, y: PLATE - 6, z: MIDZ + 14, axis: 'x', tint: 0xb59f74, w: 1.4, h: 1.6, phase: 4.4 },
-    { x: B + 6, y: PLATE - 6, z: MIDZ - 14, axis: 'x', tint: 0xb59f74, w: 1.4, h: 1.6, phase: 5.0 },
-    { x: B + 6, y: PLATE - 6, z: MIDZ + 14, axis: 'x', tint: 0xb59f74, w: 1.4, h: 1.6, phase: 5.6 },
+    { x: A + 22, y: PLATE - 14, z: D_WALL + 16, axis: 'z', tint: 0xb8a47c, w: 0.70, h: 1.60, phase: 0.2 },
+    { x: A + 88, y: PLATE - 14, z: D_WALL + 16, axis: 'z', tint: 0xb8a47c, w: 0.70, h: 1.60, phase: 0.8 },
+    { x: BASIN_X0 - 4, y: PLATE - 4, z: D_WALL + 6, axis: 'z', tint: 0x4b7454, w: 0.70, h: 1.85, phase: 1.4 },
+    { x: B - 4, y: PLATE - 4, z: D_WALL + 6, axis: 'z', tint: 0x4b7454, w: 0.70, h: 1.85, phase: 2.0 },
+    { x: A + 44, y: PLATE - 6, z: C - 5, axis: 'z', tint: 0xc2ab7e, w: 0.70, h: 1.50, phase: 2.6 },
+    { x: B - 44, y: PLATE - 6, z: C - 5, axis: 'z', tint: 0xc2ab7e, w: 0.70, h: 1.50, phase: 3.2 },
+    { x: A - 6, y: PLATE - 6, z: MIDZ - 14, axis: 'x', tint: 0xb59f74, w: 0.70, h: 1.60, phase: 3.8 },
+    { x: A - 6, y: PLATE - 6, z: MIDZ + 14, axis: 'x', tint: 0xb59f74, w: 0.70, h: 1.60, phase: 4.4 },
+    { x: B + 6, y: PLATE - 6, z: MIDZ - 14, axis: 'x', tint: 0xb59f74, w: 0.70, h: 1.60, phase: 5.0 },
+    { x: B + 6, y: PLATE - 6, z: MIDZ + 14, axis: 'x', tint: 0xb59f74, w: 0.70, h: 1.60, phase: 5.6 },
   ];
 
   // 11. Materialize exact coordinates for glassPanes, clothParts, interiorMeta, shellSpec & foundationMeta

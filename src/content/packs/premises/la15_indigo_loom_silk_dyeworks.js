@@ -691,7 +691,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   ]) {
     clothParts.push({
       position: local(rx, ry, rz),
-      size: [0.85, 2.1],
+      size: [0.70, 1.85],
       tint,
       rotationY: Math.PI * 0.5,
       pin: 'top',
@@ -707,7 +707,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   ]) {
     clothParts.push({
       position: local(fx, PLATE - 6, galZ1 + 1),
-      size: [0.72, 2.05],
+      size: [0.70, 1.85],
       tint,
       pin: 'top',
       amplitude: 0.08,

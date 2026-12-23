@@ -902,7 +902,7 @@ function _buildRoomKitBase(ctx = {}) {
   for (const [idx, ax] of [44, 58, 72].entries()) {
     clothSpecs.push({
       pos: [ax, 54.5, d + 9.5],
-      size: [0.84, 0.52],
+      size: [0.70, 0.52],
       rotation: [0.38, 0, 0],
       tint: idx % 2 === 0 ? P.awningStripeA : P.awningStripeB,
       pin: 'top',
@@ -912,7 +912,7 @@ function _buildRoomKitBase(ctx = {}) {
   // East street-side window awnings
   clothSpecs.push({
     pos: [b + 4.5, 53, 43],
-    size: [1.05, 0.58],
+    size: [0.70, 0.58],
     rotation: [0, Math.PI * 0.5, -0.36],
     tint: P.awningStripeA,
     pin: 'top',
@@ -920,7 +920,7 @@ function _buildRoomKitBase(ctx = {}) {
   });
   clothSpecs.push({
     pos: [b + 4.5, 53, 95],
-    size: [1.05, 0.58],
+    size: [0.70, 0.58],
     rotation: [0, Math.PI * 0.5, -0.36],
     tint: P.awningStripeB,
     pin: 'top',
@@ -929,7 +929,7 @@ function _buildRoomKitBase(ctx = {}) {
   // Rear delivery canopy valance
   clothSpecs.push({
     pos: [118, 54, c - 4.2],
-    size: [1.45, 0.55],
+    size: [0.70, 0.55],
     rotation: [-0.36, 0, 0],
     tint: P.awningStripeA,
     pin: 'top',

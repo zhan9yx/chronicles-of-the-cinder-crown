@@ -669,23 +669,23 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // 14 Moisture-Proof Waxed-Canvas Drapes & Imperial Cistern-Guard Banners (`clothParts`, `pin: 'top'`)
   const clothRaw = [
     // Front imperial cistern-guard banners & damp-proof drapes (4)
-    { gx: A + 37, gy: PLATE - 10, gz: D + 6, size: [0.78, 2.1], tint: 0x264868, phase: 0.1 },
-    { gx: B - 37, gy: PLATE - 10, gz: D + 6, size: [0.78, 2.1], tint: 0x264868, phase: 0.9 },
+    { gx: A + 37, gy: PLATE - 10, gz: D + 6, size: [0.70, 1.85], tint: 0x264868, phase: 0.1 },
+    { gx: B - 37, gy: PLATE - 10, gz: D + 6, size: [0.70, 1.85], tint: 0x264868, phase: 0.9 },
     { gx: MID - 22, gy: PLATE - 16, gz: D + 5, size: [0.66, 1.75], tint: 0xc99b3b, phase: 0.5 },
     { gx: MID + 22, gy: PLATE - 16, gz: D + 5, size: [0.66, 1.75], tint: 0xc99b3b, phase: 1.4 },
     // Rear waxed-canvas sluice drapes & ward banners (4)
-    { gx: A + 37, gy: PLATE - 10, gz: C - 6, size: [0.78, 2.0], tint: 0x264868, phase: 0.3 },
-    { gx: B - 37, gy: PLATE - 10, gz: C - 6, size: [0.78, 2.0], tint: 0x264868, phase: 1.2 },
+    { gx: A + 37, gy: PLATE - 10, gz: C - 6, size: [0.70, 1.85], tint: 0x264868, phase: 0.3 },
+    { gx: B - 37, gy: PLATE - 10, gz: C - 6, size: [0.70, 1.85], tint: 0x264868, phase: 1.2 },
     { gx: MID - 16, gy: PLATE - 12, gz: C - 11, size: [0.68, 1.65], tint: 0xd8d0be, phase: 0.7 },
     { gx: MID + 16, gy: PLATE - 12, gz: C - 11, size: [0.68, 1.65], tint: 0xd8d0be, phase: 1.8 },
     // Left facade banners & damp-proof canvas curtains (3)
-    { gx: A - 6, gy: PLATE - 10, gz: C + 32, size: [0.75, 1.95], tint: 0x264868, rot: [0, 1.570796, 0], phase: 0.4 },
-    { gx: A - 6, gy: PLATE - 10, gz: MID_Z, size: [0.75, 1.95], tint: 0xc99b3b, rot: [0, 1.570796, 0], phase: 1.1 },
-    { gx: A - 6, gy: PLATE - 10, gz: D - 32, size: [0.75, 1.95], tint: 0xd8d0be, rot: [0, 1.570796, 0], phase: 2.0 },
+    { gx: A - 6, gy: PLATE - 10, gz: C + 32, size: [0.70, 1.85], tint: 0x264868, rot: [0, 1.570796, 0], phase: 0.4 },
+    { gx: A - 6, gy: PLATE - 10, gz: MID_Z, size: [0.70, 1.85], tint: 0xc99b3b, rot: [0, 1.570796, 0], phase: 1.1 },
+    { gx: A - 6, gy: PLATE - 10, gz: D - 32, size: [0.70, 1.85], tint: 0xd8d0be, rot: [0, 1.570796, 0], phase: 2.0 },
     // Right facade banners & damp-proof canvas curtains (3)
-    { gx: B + 6, gy: PLATE - 10, gz: C + 32, size: [0.75, 1.95], tint: 0xd8d0be, rot: [0, 1.570796, 0], phase: 0.6 },
-    { gx: B + 6, gy: PLATE - 10, gz: MID_Z, size: [0.75, 1.95], tint: 0xc99b3b, rot: [0, 1.570796, 0], phase: 1.5 },
-    { gx: B + 6, gy: PLATE - 10, gz: D - 32, size: [0.75, 1.95], tint: 0x264868, rot: [0, 1.570796, 0], phase: 2.3 },
+    { gx: B + 6, gy: PLATE - 10, gz: C + 32, size: [0.70, 1.85], tint: 0xd8d0be, rot: [0, 1.570796, 0], phase: 0.6 },
+    { gx: B + 6, gy: PLATE - 10, gz: MID_Z, size: [0.70, 1.85], tint: 0xc99b3b, rot: [0, 1.570796, 0], phase: 1.5 },
+    { gx: B + 6, gy: PLATE - 10, gz: D - 32, size: [0.70, 1.85], tint: 0x264868, rot: [0, 1.570796, 0], phase: 2.3 },
   ];
 
   const clothParts = Object.freeze(

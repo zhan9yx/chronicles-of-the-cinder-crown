@@ -520,10 +520,10 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // 11. 14 Sailcloth Drapes & Regatta Pennants (`clothParts: 14 >= 12`, pin strictly 'top')
   const bannerAnchors = [
     // Front quay sailcloth awning drapes (4)
-    { axis: 'z', x: A + 20, y: PLATE - 12, z: D_WALL + 19, w: 0.94, h: 1.5, tint: 0xe6decb, phase: 0.2 },
-    { axis: 'z', x: A + 50, y: PLATE - 12, z: D_WALL + 19, w: 0.94, h: 1.5, tint: 0xd9cfb8, phase: 0.7 },
-    { axis: 'z', x: B - 50, y: PLATE - 12, z: D_WALL + 19, w: 0.94, h: 1.5, tint: 0xd9cfb8, phase: 1.2 },
-    { axis: 'z', x: B - 20, y: PLATE - 12, z: D_WALL + 19, w: 0.94, h: 1.5, tint: 0xe6decb, phase: 1.7 },
+    { axis: 'z', x: A + 20, y: PLATE - 12, z: D_WALL + 19, w: 0.70, h: 1.50, tint: 0xe6decb, phase: 0.2 },
+    { axis: 'z', x: A + 50, y: PLATE - 12, z: D_WALL + 19, w: 0.70, h: 1.50, tint: 0xd9cfb8, phase: 0.7 },
+    { axis: 'z', x: B - 50, y: PLATE - 12, z: D_WALL + 19, w: 0.70, h: 1.50, tint: 0xd9cfb8, phase: 1.2 },
+    { axis: 'z', x: B - 20, y: PLATE - 12, z: D_WALL + 19, w: 0.70, h: 1.50, tint: 0xe6decb, phase: 1.7 },
     // Front main facade vibrant regatta pennants (4)
     { axis: 'z', x: A + 36, y: PLATE - 6, z: D_WALL + 4, w: 0.56, h: 1.5, tint: 0xc24838, phase: 2.2 },
     { axis: 'z', x: BASIN_X0 - 4, y: PLATE - 6, z: D_WALL + 4, w: 0.56, h: 1.5, tint: 0x2f8284, phase: 2.7 },

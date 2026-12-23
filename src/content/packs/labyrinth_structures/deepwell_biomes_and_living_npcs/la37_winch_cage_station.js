@@ -587,18 +587,18 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       tint: PALETTE.canvasWind,
     });
   }
-  clothRecords.push({ x: DOOR_CX - 13, y: FLOOR_Y + 26, z: D_WALL + 4, w: 0.72, h: 1.65, tint: PALETTE.canvasDark });
-  clothRecords.push({ x: DOOR_CX + 13, y: FLOOR_Y + 26, z: D_WALL + 4, w: 0.72, h: 1.65, tint: PALETTE.canvasDark });
+  clothRecords.push({ x: DOOR_CX - 13, y: FLOOR_Y + 26, z: D_WALL + 4, w: 0.70, h: 1.65, tint: PALETTE.canvasDark });
+  clothRecords.push({ x: DOOR_CX + 13, y: FLOOR_Y + 26, z: D_WALL + 4, w: 0.70, h: 1.65, tint: PALETTE.canvasDark });
   // 4 Hoist warning signal flags on headframe & corners
-  clothRecords.push({ x: SHAFT_CX - 16, y: HEAD_TOP - 14, z: SHAFT_CZ + 16, w: 0.85, h: 1.9, tint: PALETTE.signalRed });
-  clothRecords.push({ x: SHAFT_CX + 16, y: HEAD_TOP - 14, z: SHAFT_CZ + 16, w: 0.85, h: 1.9, tint: PALETTE.signalAmber });
-  clothRecords.push({ x: A - 6, y: PLATE - 20, z: D_WALL - 12, w: 0.75, h: 1.85, tint: PALETTE.signalAmber });
-  clothRecords.push({ x: B + 6, y: PLATE - 20, z: D_WALL - 12, w: 0.75, h: 1.85, tint: PALETTE.signalRed });
+  clothRecords.push({ x: SHAFT_CX - 16, y: HEAD_TOP - 14, z: SHAFT_CZ + 16, w: 0.70, h: 1.85, tint: PALETTE.signalRed });
+  clothRecords.push({ x: SHAFT_CX + 16, y: HEAD_TOP - 14, z: SHAFT_CZ + 16, w: 0.70, h: 1.85, tint: PALETTE.signalAmber });
+  clothRecords.push({ x: A - 6, y: PLATE - 20, z: D_WALL - 12, w: 0.70, h: 1.85, tint: PALETTE.signalAmber });
+  clothRecords.push({ x: B + 6, y: PLATE - 20, z: D_WALL - 12, w: 0.70, h: 1.85, tint: PALETTE.signalRed });
   // 4 Side & rear eave weather flaps
-  clothRecords.push({ x: A - 6, y: PLATE - 18, z: C + 24, w: 0.78, h: 1.6, tint: PALETTE.canvasWind });
-  clothRecords.push({ x: B + 6, y: PLATE - 18, z: C + 24, w: 0.78, h: 1.6, tint: PALETTE.canvasWind });
-  clothRecords.push({ x: MID_X - 24, y: PLATE - 18, z: C - 5, w: 0.82, h: 1.6, tint: PALETTE.signalRed });
-  clothRecords.push({ x: MID_X + 24, y: PLATE - 18, z: C - 5, w: 0.82, h: 1.6, tint: PALETTE.signalAmber });
+  clothRecords.push({ x: A - 6, y: PLATE - 18, z: C + 24, w: 0.70, h: 1.60, tint: PALETTE.canvasWind });
+  clothRecords.push({ x: B + 6, y: PLATE - 18, z: C + 24, w: 0.70, h: 1.60, tint: PALETTE.canvasWind });
+  clothRecords.push({ x: MID_X - 24, y: PLATE - 18, z: C - 5, w: 0.70, h: 1.60, tint: PALETTE.signalRed });
+  clothRecords.push({ x: MID_X + 24, y: PLATE - 18, z: C - 5, w: 0.70, h: 1.60, tint: PALETTE.signalAmber });
 
   // Align glass panes & cloth parts to exact occupied mesh center
   const { cx: occX, cz: occZ } = measureOccupiedCenter(g);

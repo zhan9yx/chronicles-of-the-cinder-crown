@@ -644,18 +644,18 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
 
   // 10 clothParts: 4 front portico & window sunshade awnings + 4 pergola drapes + 2 vineyard estate banners
   const bannerAnchors = [
-    { x: A + 24, y: FLOOR2 - 2, z: D_WALL + 4, axis: 'z', tint: 0xe6dcc6, w: 1.5, h: 1.1, phase: 0.2 },
-    { x: B - 24, y: FLOOR2 - 2, z: D_WALL + 4, axis: 'z', tint: 0xe6dcc6, w: 1.5, h: 1.1, phase: 0.8 },
-    { x: MID - 18, y: FLOOR2 - 4, z: D_WALL + 18, axis: 'z', tint: 0x7a2b38, w: 1.2, h: 1.8, phase: 1.4 },
-    { x: MID + 18, y: FLOOR2 - 4, z: D_WALL + 18, axis: 'z', tint: 0x7a2b38, w: 1.2, h: 1.8, phase: 2.0 },
-    { x: A + 24, y: PLATE - 4, z: D_WALL + 4, axis: 'z', tint: 0xe6dcc6, w: 1.5, h: 1.0, phase: 2.6 },
-    { x: B - 24, y: PLATE - 4, z: D_WALL + 4, axis: 'z', tint: 0xe6dcc6, w: 1.5, h: 1.0, phase: 3.2 },
+    { x: A + 24, y: FLOOR2 - 2, z: D_WALL + 4, axis: 'z', tint: 0xe6dcc6, w: 0.70, h: 1.10, phase: 0.2 },
+    { x: B - 24, y: FLOOR2 - 2, z: D_WALL + 4, axis: 'z', tint: 0xe6dcc6, w: 0.70, h: 1.10, phase: 0.8 },
+    { x: MID - 18, y: FLOOR2 - 4, z: D_WALL + 18, axis: 'z', tint: 0x7a2b38, w: 0.70, h: 1.80, phase: 1.4 },
+    { x: MID + 18, y: FLOOR2 - 4, z: D_WALL + 18, axis: 'z', tint: 0x7a2b38, w: 0.70, h: 1.80, phase: 2.0 },
+    { x: A + 24, y: PLATE - 4, z: D_WALL + 4, axis: 'z', tint: 0xe6dcc6, w: 0.70, h: 1.00, phase: 2.6 },
+    { x: B - 24, y: PLATE - 4, z: D_WALL + 4, axis: 'z', tint: 0xe6dcc6, w: 0.70, h: 1.00, phase: 3.2 },
     // 4 cream drapes hanging along the left grape-arbor pergola veranda
-    { x: pergX - 1, y: FLOOR2 - 2, z: C + 22, axis: 'x', tint: 0xede5d2, w: 1.3, h: 1.7, phase: 3.8 },
-    { x: pergX - 1, y: FLOOR2 - 2, z: D_WALL - 22, axis: 'x', tint: 0xede5d2, w: 1.3, h: 1.7, phase: 4.4 },
+    { x: pergX - 1, y: FLOOR2 - 2, z: C + 22, axis: 'x', tint: 0xede5d2, w: 0.70, h: 1.70, phase: 3.8 },
+    { x: pergX - 1, y: FLOOR2 - 2, z: D_WALL - 22, axis: 'x', tint: 0xede5d2, w: 0.70, h: 1.70, phase: 4.4 },
     // 2 vineyard wine-estate banners on rear corners
-    { x: A + 46, y: PLATE - 6, z: C - 4, axis: 'z', tint: 0x7a2b38, w: 0.9, h: 2.2, phase: 5.0 },
-    { x: B - 46, y: PLATE - 6, z: C - 4, axis: 'z', tint: 0x7a2b38, w: 0.9, h: 2.2, phase: 5.6 },
+    { x: A + 46, y: PLATE - 6, z: C - 4, axis: 'z', tint: 0x7a2b38, w: 0.70, h: 1.85, phase: 5.0 },
+    { x: B - 46, y: PLATE - 6, z: C - 4, axis: 'z', tint: 0x7a2b38, w: 0.70, h: 1.85, phase: 5.6 },
   ];
 
   // 12. Materialize exact coordinates for glassPanes, clothParts, interiorMeta, shellSpec & foundationMeta

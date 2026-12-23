@@ -561,8 +561,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
 
   // Forestry guild banners & canvas sawdust curtains (clothParts)
   clothRaw.push(
-    { gx: mid - 44, gy: canY - 12, gz: deckZ1 - 0.5, size: [0.85, 1.1], tint: 0xd9c8a4 },
-    { gx: mid + 44, gy: canY - 12, gz: deckZ1 - 0.5, size: [0.85, 1.1], tint: 0xd9c8a4 },
+    { gx: mid - 44, gy: canY - 12, gz: deckZ1 - 0.5, size: [0.70, 1.10], tint: 0xd9c8a4 },
+    { gx: mid + 44, gy: canY - 12, gz: deckZ1 - 0.5, size: [0.70, 1.10], tint: 0xd9c8a4 },
     { gx: mid - 24, gy: FLOOR2_Y + 14, gz: d + 3.5, size: [0.58, 1.3], tint: 0x355c3c },
     { gx: mid + 24, gy: FLOOR2_Y + 14, gz: d + 3.5, size: [0.58, 1.3], tint: 0xd4a442 },
     { gx: b + 3.5, gy: FLOOR2_Y - 10, gz: zMid - 20, rot: [0, Math.PI * 0.5, 0], size: [0.58, 1.3], tint: 0x355c3c },

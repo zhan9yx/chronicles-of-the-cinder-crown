@@ -486,7 +486,7 @@ function buildStonecuttingShed(g, frames, isLod1, panesRaw, clothRaw) {
     clothRaw.push({
       position: [toX(44), toY(61), toZ(PLAN_D - 1.5)],
       rotation: [0, 0, 0],
-      size: [1.15, 0.85],
+      size: [0.70, 0.85],
       tint: PAL.canvasDust,
       pin: 'top',
       amplitude: 0.03,
@@ -495,7 +495,7 @@ function buildStonecuttingShed(g, frames, isLod1, panesRaw, clothRaw) {
     clothRaw.push({
       position: [toX(76), toY(61), toZ(PLAN_D - 1.5)],
       rotation: [0, 0, 0],
-      size: [1.15, 0.85],
+      size: [0.70, 0.85],
       tint: PAL.canvasDust,
       pin: 'top',
       amplitude: 0.03,
@@ -504,7 +504,7 @@ function buildStonecuttingShed(g, frames, isLod1, panesRaw, clothRaw) {
     clothRaw.push({
       position: [toX(PLAN_A + 1.5), toY(61), toZ(44)],
       rotation: [0, Math.PI * 0.5, 0],
-      size: [1.1, 0.85],
+      size: [0.70, 0.85],
       tint: PAL.canvasDust,
       pin: 'top',
       amplitude: 0.035,

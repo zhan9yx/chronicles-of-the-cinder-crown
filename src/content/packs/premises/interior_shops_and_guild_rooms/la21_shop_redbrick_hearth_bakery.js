@@ -367,7 +367,7 @@ function buildRedbrickHearthBakeryVoxels() {
     const [wx, wy, wz] = vxToWorld(cx, FLOOR2 - 13.5, D + 20.5);
     clothParts.push({
       position: [wx, wy, wz],
-      size: [2.25, 0.5],
+      size: [0.70, 0.50],
       rotation: [0, 0, 0],
       tint,
       pin: 'top',

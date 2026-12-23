@@ -431,12 +431,12 @@ function buildFrontPorticoAndGildedScales(g, clothRaw) {
 
   // Deep-teal & gold exchange-house banners (`clothParts`) on Front, Rear, West, East
   const banners = [
-    { gx: PLAN_MID - 32, gy: FLOOR2_Y + 26, gz: PLAN_D + 5, rot: [0, 0, 0], size: [0.875, 2.125], tint: PAL.bannerTeal },
-    { gx: PLAN_MID + 32, gy: FLOOR2_Y + 26, gz: PLAN_D + 5, rot: [0, 0, 0], size: [0.875, 2.125], tint: PAL.bannerGold },
-    { gx: PLAN_MID - 28, gy: FLOOR2_Y + 26, gz: PLAN_C - 5, rot: [0, Math.PI, 0], size: [0.875, 2.0], tint: PAL.bannerTeal },
-    { gx: PLAN_MID + 28, gy: FLOOR2_Y + 26, gz: PLAN_C - 5, rot: [0, Math.PI, 0], size: [0.875, 2.0], tint: PAL.bannerGold },
-    { gx: PLAN_A - 5, gy: FLOOR2_Y + 26, gz: PLAN_ZMID + 14, rot: [0, -Math.PI * 0.5, 0], size: [0.875, 1.875], tint: PAL.bannerTeal },
-    { gx: PLAN_B + 5, gy: FLOOR2_Y + 26, gz: PLAN_ZMID, rot: [0, Math.PI * 0.5, 0], size: [0.875, 1.875], tint: PAL.bannerGold },
+    { gx: PLAN_MID - 32, gy: FLOOR2_Y + 26, gz: PLAN_D + 5, rot: [0, 0, 0], size: [0.70, 1.85], tint: PAL.bannerTeal },
+    { gx: PLAN_MID + 32, gy: FLOOR2_Y + 26, gz: PLAN_D + 5, rot: [0, 0, 0], size: [0.70, 1.85], tint: PAL.bannerGold },
+    { gx: PLAN_MID - 28, gy: FLOOR2_Y + 26, gz: PLAN_C - 5, rot: [0, Math.PI, 0], size: [0.70, 1.85], tint: PAL.bannerTeal },
+    { gx: PLAN_MID + 28, gy: FLOOR2_Y + 26, gz: PLAN_C - 5, rot: [0, Math.PI, 0], size: [0.70, 1.85], tint: PAL.bannerGold },
+    { gx: PLAN_A - 5, gy: FLOOR2_Y + 26, gz: PLAN_ZMID + 14, rot: [0, -Math.PI * 0.5, 0], size: [0.70, 1.85], tint: PAL.bannerTeal },
+    { gx: PLAN_B + 5, gy: FLOOR2_Y + 26, gz: PLAN_ZMID, rot: [0, Math.PI * 0.5, 0], size: [0.70, 1.85], tint: PAL.bannerGold },
   ];
   for (const b of banners) {
     clothRaw.push(b);

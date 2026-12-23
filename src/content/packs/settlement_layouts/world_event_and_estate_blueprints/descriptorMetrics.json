@@ -4,7 +4,7 @@
   "rows": [
     {
       "id": "c9_blp_antiquarian_tome_branch",
-      "inputDigest": "c87b5c7f70e8150e7106f40825aa4c76c532148c05e7cbd392b27a3cb11d6883",
+      "inputDigest": "e0101da373bedc931de7a151378d1f880827a8c19ffc20eb1ab437352cb6ebf9",
       "metrics": {
         "declaredVertices": 9500,
         "declaredPrimitives": 150,
@@ -806,7 +806,7 @@
     },
     {
       "id": "c9_blp_baycliff_belvedere_villa",
-      "inputDigest": "6b73390b4f85f5944b51219c3e99cbd2dd3c33d8cdffecd8cb9bbbcb3b0bc8ea",
+      "inputDigest": "aa3f980b56756364c749380d94971ef0df0b014b772568a3105b270b04fe3bef",
       "metrics": {
         "declaredVertices": 9500,
         "declaredPrimitives": 150,
@@ -862,7 +862,7 @@
     },
     {
       "id": "c9_blp_brickoven_bakery_branch",
-      "inputDigest": "d8e2e3f8d36f3d4f092314edfb8249456914f847dbc0b88147af6e66baec5dc6",
+      "inputDigest": "7abbab84403f32967f5958461eeff7951273c947ed60a7792c431bdd081ebcba",
       "metrics": {
         "declaredVertices": 9500,
         "declaredPrimitives": 150,
@@ -918,7 +918,7 @@
     },
     {
       "id": "c9_blp_corner_horology_branch",
-      "inputDigest": "36472c0f3d7847f92b736edc7c53add0a9e99d613b1266d61d4ec7a49b1d9053",
+      "inputDigest": "abc0deac31c1baa2a38c207fa41c9d11cfa6adfc3917eeacda4a2e17427b46e0",
       "metrics": {
         "declaredVertices": 9500,
         "declaredPrimitives": 150,
@@ -974,7 +974,7 @@
     },
     {
       "id": "c9_blp_deepwell_outpost_stockade",
-      "inputDigest": "123c673636d1bc610874d79a58a142c580ccad423edc57f7f1455a6cbfdb68e2",
+      "inputDigest": "d57909738d243eb907292e5b49f1a94b8590bef9e4a22429d1405cc23d6c9e24",
       "metrics": {
         "declaredVertices": 9500,
         "declaredPrimitives": 150,
@@ -1030,7 +1030,7 @@
     },
     {
       "id": "c9_blp_fountain_atrium_courtyard",
-      "inputDigest": "bd0dfe642673a7f06c1385d41df03804a7228718dda86bbd7d7c64c4b2730378",
+      "inputDigest": "3af0fddfce2958d02c6ce18b80048b59202bc5064fa48fa1eb4c79a6d3fdbef0",
       "metrics": {
         "declaredVertices": 11500,
         "declaredPrimitives": 220,
@@ -1959,7 +1959,7 @@
     },
     {
       "id": "c9_blp_garland_ribbon_belltower",
-      "inputDigest": "857e8535bff6c1979133b635c3d5abd2d7207cdcd74f44c7f0efa14a187d74e2",
+      "inputDigest": "deef2a4606cb711abc0c3212f7041ef3a694635d53d3b083d20831c514e982d3",
       "metrics": {
         "declaredVertices": 9500,
         "declaredPrimitives": 150,
@@ -2015,7 +2015,7 @@
     },
     {
       "id": "c9_blp_glasshouse_tea_parlor",
-      "inputDigest": "d4ce82a6cad9c54d8d28f98479fc6b4dd5f937220eddd89f2307adf2fe9224f7",
+      "inputDigest": "0f2a30540c9492d75824ac606aac5b7a72fa11f58e0c3456bc65b361c5124182",
       "metrics": {
         "declaredVertices": 9500,
         "declaredPrimitives": 150,
@@ -2726,7 +2726,7 @@
     },
     {
       "id": "c9_blp_highland_hearth_manor",
-      "inputDigest": "e32ba31d564bd6e7d6c58662672ca57eedd80b63289891992d605f5d56f3ee22",
+      "inputDigest": "e55ae5494e92f3a0c27b1d4722f4e3be092f58c0f10a2b5867ce3305ea52e755",
       "metrics": {
         "declaredVertices": 9500,
         "declaredPrimitives": 150,
@@ -2782,7 +2782,7 @@
     },
     {
       "id": "c9_blp_huntgear_tannery_branch",
-      "inputDigest": "579c1e750a719b52d25a873b6fe076ac9014f2536b9eb3adc3bb9f91c2d37428",
+      "inputDigest": "d16d268470c7f4bafa1236bb03fe50854899e3475b29629a8875cd9dcb4a6612",
       "metrics": {
         "declaredVertices": 9500,
         "declaredPrimitives": 150,
@@ -2838,7 +2838,7 @@
     },
     {
       "id": "c9_blp_lantern_gala_tavern",
-      "inputDigest": "9a34122e6a508b308af28911fe97425241666bf27627f6c0b7f1fdee10a0d823",
+      "inputDigest": "4cd96fb61735e43dad824244f234354e497218151aba9a6381c8e7b3b3b041f5",
       "metrics": {
         "declaredVertices": 9500,
         "declaredPrimitives": 150,
@@ -3503,7 +3503,7 @@
     },
     {
       "id": "c9_blp_peace_arbor_memorial_arch",
-      "inputDigest": "4b4dcee13dde8d7b68c996a591c075e8aa26ff373ba5108dc774e33ff3807291",
+      "inputDigest": "3d4aba4ce923f784e565a12176bea4f0e6c131e7f102baf9c783211d1022404d",
       "metrics": {
         "declaredVertices": 9500,
         "declaredPrimitives": 150,
@@ -3559,7 +3559,7 @@
     },
     {
       "id": "c9_blp_pennant_guild_exchange",
-      "inputDigest": "ec5a043b86b30b4e651502df779bbe3fd4c42ef9053357d22ecb1ecedcd43ef4",
+      "inputDigest": "4b0f72875316a65950833416fc14e5e7a3727aa2b4bf7a477bb50163844d20c0",
       "metrics": {
         "declaredVertices": 9500,
         "declaredPrimitives": 150,
@@ -4216,7 +4216,7 @@
     },
     {
       "id": "c9_blp_pinebough_lantern_waystation",
-      "inputDigest": "47ccbbde11d51136c09cad569c7ab3dcf61608f94aa4fcfcf8fa95d260af2392",
+      "inputDigest": "4ef0e24b352afd202460b035b5d665eaa4af635727973065cca707a7c889eda1",
       "metrics": {
         "declaredVertices": 9500,
         "declaredPrimitives": 150,
@@ -4272,7 +4272,7 @@
     },
     {
       "id": "c9_blp_rebraced_timber_granary",
-      "inputDigest": "812ca51662a3dec728a5cecd26f1e33ca4575d3ed5c5b0ac062ede62b1045033",
+      "inputDigest": "456fbd89f9587bbd6325dc3cdee0ebcbad421edb659558cf14a7aef22d726a67",
       "metrics": {
         "declaredVertices": 9500,
         "declaredPrimitives": 150,
@@ -4328,7 +4328,7 @@
     },
     {
       "id": "c9_blp_redredged_canal_watermill",
-      "inputDigest": "b0ad2cd7e23d036548b1ba8f611b3ffd17102c6c1ec4e6ccf4254d8c65dee932",
+      "inputDigest": "e94c02d76b670b14d0e49af43897c07c726a3a164c9c1b5189bfa9da1c64e7a1",
       "metrics": {
         "declaredVertices": 9500,
         "declaredPrimitives": 150,
@@ -4895,7 +4895,7 @@
     },
     {
       "id": "c9_blp_renewed_stone_watchtower",
-      "inputDigest": "dd7548341140c86454d13b3a1aacba3e0acc90f25857dea4defab03852b3cad7",
+      "inputDigest": "5377d462ea7c5e9409e5bc3f22da5e703e1f5612e707c4d5b24b7b09d9c72c94",
       "metrics": {
         "declaredVertices": 9500,
         "declaredPrimitives": 150,
@@ -4951,7 +4951,7 @@
     },
     {
       "id": "c9_blp_reopened_hearth_smithy",
-      "inputDigest": "d895f8eee64ce5a5463d1e06b62fa1379413e8fbe77102d87c90be1aa20a5664",
+      "inputDigest": "15e08ae4fdd14d9e82b2a3cddcbc4eaa8bf23d5ec58d9e2279d41740f7f96b1d",
       "metrics": {
         "declaredVertices": 9500,
         "declaredPrimitives": 150,
@@ -5007,7 +5007,7 @@
     },
     {
       "id": "c9_blp_riverbank_amphibious_depot",
-      "inputDigest": "8b463fc20f5ea7e6dbd19618291a893fe0462a9d8908429d34a51ce24bdf7026",
+      "inputDigest": "6eff96f311f76ba133f8a9fa752cd92f27827613333da32771fdb97fb4e4aa2f",
       "metrics": {
         "declaredVertices": 9500,
         "declaredPrimitives": 150,
@@ -5063,7 +5063,7 @@
     },
     {
       "id": "c9_blp_seaview_tavern_branch",
-      "inputDigest": "405171023d937715927a9fecba3ade2abcb076ad3fb72ee1134baa82ba7ebf02",
+      "inputDigest": "fe8a93f86ef1f08195d53c9d1d12d7a2d2f277bb83d381443b53aa8541afc777",
       "metrics": {
         "declaredVertices": 9500,
         "declaredPrimitives": 150,
@@ -5876,7 +5876,7 @@
     },
     {
       "id": "c9_blp_silk_dyehouse_branch",
-      "inputDigest": "61e144048ef9393ffdef5b3ebdc2679377399161ec2156a836b833f136895a55",
+      "inputDigest": "d06f81b119cad269839a17e7dcfa1f75bf1b11dc2a5a8cc21e089ec6411e74a7",
       "metrics": {
         "declaredVertices": 9500,
         "declaredPrimitives": 150,
@@ -5932,7 +5932,7 @@
     },
     {
       "id": "c9_blp_steppe_felt_trade_camp",
-      "inputDigest": "4441c9ce3f5b2d29f95c0c8496f1dbd68bfbf17659aefaa6178e326fc3071c1a",
+      "inputDigest": "90b49ae0382dbfa19cae84e70f18e15ba7601018ed5a5b28daccc3ff06011fbf",
       "metrics": {
         "declaredVertices": 11500,
         "declaredPrimitives": 220,
@@ -5988,7 +5988,7 @@
     },
     {
       "id": "c9_blp_twin_wagon_caravan_camp",
-      "inputDigest": "f3581dc5b34f384f4e02badf6fd8bff6564b4e23eb2228c2ca2726cd6ac5e901",
+      "inputDigest": "804566fd30afb9235dd609ecfd02d268034669ee560ffa594b5a274a63763dd6",
       "metrics": {
         "declaredVertices": 11500,
         "declaredPrimitives": 220,
@@ -6044,7 +6044,7 @@
     },
     {
       "id": "c9_blp_vineyard_estate_manor",
-      "inputDigest": "926566f4a82c42d48e174814c98f43dda6aacecf05d3bfce330dc7790215fb98",
+      "inputDigest": "24a200f0198f9f000714d355301c80dd7c51f19d6ad4050c9d0067b880e5e009",
       "metrics": {
         "declaredVertices": 11500,
         "declaredPrimitives": 220,
@@ -6502,7 +6502,7 @@
     },
     {
       "id": "c9_blp_waterwheel_smithy_branch",
-      "inputDigest": "12cd607b8273052a4a81f156cf99a8726b41038dee7c0d8f73a11e9eb9fed165",
+      "inputDigest": "0382da77826fab7049e3464a1f05f1642e52757783b49094357bb0e7a1ecbf20",
       "metrics": {
         "declaredVertices": 9500,
         "declaredPrimitives": 150,
@@ -6976,7 +6976,7 @@
     },
     {
       "id": "c9_blp_wheatsheaf_festive_hall",
-      "inputDigest": "81be599d3c0a87c9f2f93258dac4fcf03c7b3f450fa0db0c74013f37919fd37a",
+      "inputDigest": "64f505b7531d2b3fae0787fc83e3b0114bb3bdb9f8f48877f7adfdceda9b721f",
       "metrics": {
         "declaredVertices": 9500,
         "declaredPrimitives": 150,
@@ -7032,7 +7032,7 @@
     },
     {
       "id": "c9_blp_whitebirch_spring_villa",
-      "inputDigest": "6bdc7efa4d8984f3a6e419631a68b5443d40bfc44073289809cd330fa80a62b3",
+      "inputDigest": "42a779626ade421dfa89c47f3fc95cab0370c08bbf3153804758ada8e627ef60",
       "metrics": {
         "declaredVertices": 9500,
         "declaredPrimitives": 150,
@@ -7088,7 +7088,7 @@
     },
     {
       "id": "c9_blp_windmill_granary_estate",
-      "inputDigest": "33ea32453c2aca68d2c519e4146e7f15f5b65ce0e5566266d0703b24ac7aec41",
+      "inputDigest": "6683a95ad89051931797d03459e7fda64c7d9226d1df824e1847585a43cf8a46",
       "metrics": {
         "declaredVertices": 11500,
         "declaredPrimitives": 220,

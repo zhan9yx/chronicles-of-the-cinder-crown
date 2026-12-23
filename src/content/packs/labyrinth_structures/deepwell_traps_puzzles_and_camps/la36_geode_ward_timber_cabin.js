@@ -644,10 +644,10 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       tint: PALETTE.bannerGold,
     });
   }
-  clothRecords.push({ x: A - 6, y: PLATE - 18, z: MID_Z, w: 0.78, h: 1.6, tint: PALETTE.bannerPlum });
-  clothRecords.push({ x: B + 6, y: PLATE - 18, z: MID_Z, w: 0.78, h: 1.6, tint: PALETTE.bannerPlum });
-  clothRecords.push({ x: MID_X - 24, y: PLATE - 18, z: C - 5, w: 0.82, h: 1.6, tint: PALETTE.curtainDeep });
-  clothRecords.push({ x: MID_X + 24, y: PLATE - 18, z: C - 5, w: 0.82, h: 1.6, tint: PALETTE.curtainDeep });
+  clothRecords.push({ x: A - 6, y: PLATE - 18, z: MID_Z, w: 0.70, h: 1.60, tint: PALETTE.bannerPlum });
+  clothRecords.push({ x: B + 6, y: PLATE - 18, z: MID_Z, w: 0.70, h: 1.60, tint: PALETTE.bannerPlum });
+  clothRecords.push({ x: MID_X - 24, y: PLATE - 18, z: C - 5, w: 0.70, h: 1.60, tint: PALETTE.curtainDeep });
+  clothRecords.push({ x: MID_X + 24, y: PLATE - 18, z: C - 5, w: 0.70, h: 1.60, tint: PALETTE.curtainDeep });
 
   // Align glass panes & cloth parts to exact occupied mesh center
   const { cx: occX, cz: occZ } = measureOccupiedCenter(g);

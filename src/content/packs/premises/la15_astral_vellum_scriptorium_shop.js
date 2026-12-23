@@ -714,14 +714,14 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   for (const bx of [PLAN_A + 10, PLAN_B - 10]) {
     clothParts.push({
       position: local(bx, FLOOR_2 + 24, PLAN_D + 5),
-      size: [0.64, 1.95],
+      size: [0.64, 1.85],
       tint: 0x284066,
       pin: 'top',
       amplitude: 0.06,
     });
     clothParts.push({
       position: local(bx, FLOOR_2 + 24, PLAN_C - 5),
-      size: [0.64, 1.95],
+      size: [0.64, 1.85],
       tint: 0xc99a3a,
       rotationY: Math.PI,
       pin: 'top',

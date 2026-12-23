@@ -690,22 +690,22 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // 14 Fire-Resistant Heavy Leather Curtains & Forge Iron Banners (`clothParts`, `pin: 'top'`)
   const clothRaw = [
     // Front forge banners & doorway heat-drapes (4)
-    { gx: A + 35, gy: PLATE - 10, gz: D + 6, size: [0.76, 1.95], tint: 0x6e2e24, phase: 0.1 },
-    { gx: B - 35, gy: PLATE - 10, gz: D + 6, size: [0.76, 1.95], tint: 0x6e2e24, phase: 0.9 },
+    { gx: A + 35, gy: PLATE - 10, gz: D + 6, size: [0.70, 1.85], tint: 0x6e2e24, phase: 0.1 },
+    { gx: B - 35, gy: PLATE - 10, gz: D + 6, size: [0.70, 1.85], tint: 0x6e2e24, phase: 0.9 },
     { gx: MID - 20, gy: PLATE - 16, gz: D + 5, size: [0.64, 1.65], tint: 0xb47b3e, phase: 0.5 },
     { gx: MID + 20, gy: PLATE - 16, gz: D + 5, size: [0.64, 1.65], tint: 0xb47b3e, phase: 1.4 },
     // Rear heavy leather heat-shields & banners (4)
-    { gx: A + 35, gy: PLATE - 10, gz: C - 6, size: [0.76, 1.9], tint: 0x5c3828, phase: 0.3 },
-    { gx: B - 35, gy: PLATE - 10, gz: C - 6, size: [0.76, 1.9], tint: 0x5c3828, phase: 1.2 },
+    { gx: A + 35, gy: PLATE - 10, gz: C - 6, size: [0.70, 1.85], tint: 0x5c3828, phase: 0.3 },
+    { gx: B - 35, gy: PLATE - 10, gz: C - 6, size: [0.70, 1.85], tint: 0x5c3828, phase: 1.2 },
     { gx: MID - 18, gy: PLATE - 10, gz: C - 6, size: [0.68, 1.75], tint: 0x6e2e24, phase: 0.7 },
     { gx: MID + 18, gy: PLATE - 10, gz: C - 6, size: [0.68, 1.75], tint: 0x6e2e24, phase: 1.8 },
     // Left facade leather drapes & iron-guild banners (3)
-    { gx: A - 6, gy: PLATE - 10, gz: C + 30, size: [0.72, 1.85], tint: 0x5c3828, rot: [0, 1.570796, 0], phase: 0.4 },
-    { gx: A - 6, gy: PLATE - 10, gz: MID_Z, size: [0.72, 1.85], tint: 0xb47b3e, rot: [0, 1.570796, 0], phase: 1.1 },
-    { gx: A - 6, gy: PLATE - 10, gz: D - 30, size: [0.72, 1.85], tint: 0x6e2e24, rot: [0, 1.570796, 0], phase: 2.0 },
+    { gx: A - 6, gy: PLATE - 10, gz: C + 30, size: [0.70, 1.85], tint: 0x5c3828, rot: [0, 1.570796, 0], phase: 0.4 },
+    { gx: A - 6, gy: PLATE - 10, gz: MID_Z, size: [0.70, 1.85], tint: 0xb47b3e, rot: [0, 1.570796, 0], phase: 1.1 },
+    { gx: A - 6, gy: PLATE - 10, gz: D - 30, size: [0.70, 1.85], tint: 0x6e2e24, rot: [0, 1.570796, 0], phase: 2.0 },
     // Right facade banners flanking obsidian chimney (3)
-    { gx: B + 6, gy: PLATE - 10, gz: C + 28, size: [0.72, 1.85], tint: 0x6e2e24, rot: [0, 1.570796, 0], phase: 0.6 },
-    { gx: B + 6, gy: PLATE - 10, gz: D - 28, size: [0.72, 1.85], tint: 0xb47b3e, rot: [0, 1.570796, 0], phase: 1.5 },
+    { gx: B + 6, gy: PLATE - 10, gz: C + 28, size: [0.70, 1.85], tint: 0x6e2e24, rot: [0, 1.570796, 0], phase: 0.6 },
+    { gx: B + 6, gy: PLATE - 10, gz: D - 28, size: [0.70, 1.85], tint: 0xb47b3e, rot: [0, 1.570796, 0], phase: 1.5 },
     { gx: B + 12, gy: PLATE - 10, gz: MID_Z, size: [0.68, 1.75], tint: 0x5c3828, rot: [0, 1.570796, 0], phase: 2.3 },
   ];
 

@@ -573,7 +573,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   clothRaw.push(
     // North stall row striped nautical awning valances
     { gx: nX0 + 26, gy: nFrontTop - 4, gz: nZ1 + 6.5, size: [3.1, 0.52], tint: P.navyBlue, amplitude: 0.055, phase: 0.2 },
-    { gx: mid, gy: nFrontTop - 4, gz: nZ1 + 6.5, size: [2.8, 0.52], tint: P.sailCream, amplitude: 0.055, phase: 0.85 },
+    { gx: mid, gy: nFrontTop - 4, gz: nZ1 + 6.5, size: [0.70, 0.52], tint: P.sailCream, amplitude: 0.055, phase: 0.85 },
     { gx: nX1 - 26, gy: nFrontTop - 4, gz: nZ1 + 6.5, size: [3.1, 0.52], tint: P.navyBlue, amplitude: 0.055, phase: 1.5 },
     // SW & SE stall awning valances facing boardwalk promenade
     { gx: (swX0 + swX1) * 0.5, gy: sFrontTop - 4, gz: sZ0 - 4.5, size: [3.4, 0.5], tint: P.seaGreen, amplitude: 0.055, phase: 2.1 },
@@ -581,7 +581,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     // East & West boardwalk entrance guild pennants + central gantry banner
     { gx: a + 2, gy: GRADE + 42, gz: nZ1 + 2, rot: [0, +(Math.PI * 0.5).toFixed(6), 0], size: [0.7, 1.45], tint: P.seaGreen, amplitude: 0.08, phase: 0.4 },
     { gx: b - 2, gy: GRADE + 42, gz: nZ1 + 2, rot: [0, -(Math.PI * 0.5).toFixed(6), 0], size: [0.7, 1.45], tint: P.rustRed, amplitude: 0.08, phase: 1.3 },
-    { gx: mid, gy: ganTopY - 6, gz: d + 1.5, size: [1.6, 0.6], tint: P.navyBlue, amplitude: 0.07, phase: 2.4 },
+    { gx: mid, gy: ganTopY - 6, gz: d + 1.5, size: [0.70, 0.60], tint: P.navyBlue, amplitude: 0.07, phase: 2.4 },
   );
 
   // Mandatory root grid inspection hook

@@ -758,9 +758,9 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // 10. MUSICIAN GUILD BANNERS & STRIPED PORCH/BALCONY AWNINGS (clothParts)
   // =========================================================================
   clothRaw.push(
-    { gx: a + 24, gy: GRADE + 40, gz: d + 5.5, size: [1.75, 0.46], tint: P.shutterTeal, amplitude: 0.045, phase: 0.2 },
-    { gx: b - 24, gy: GRADE + 40, gz: d + 5.5, size: [1.75, 0.46], tint: P.awningCream, amplitude: 0.045, phase: 0.9 },
-    { gx: mid, gy: FLOOR2_Y - 4, gz: balZ1 + 1.5, size: [2.8, 0.48], tint: P.crimsonVelvet, amplitude: 0.05, phase: 1.5 },
+    { gx: a + 24, gy: GRADE + 40, gz: d + 5.5, size: [0.70, 0.46], tint: P.shutterTeal, amplitude: 0.045, phase: 0.2 },
+    { gx: b - 24, gy: GRADE + 40, gz: d + 5.5, size: [0.70, 0.46], tint: P.awningCream, amplitude: 0.045, phase: 0.9 },
+    { gx: mid, gy: FLOOR2_Y - 4, gz: balZ1 + 1.5, size: [0.70, 0.48], tint: P.crimsonVelvet, amplitude: 0.05, phase: 1.5 },
     { gx: a + 10, gy: FLOOR2_Y + 36, gz: jD + 2.5, size: [0.65, 1.55], tint: P.shutterTeal, amplitude: 0.075, phase: 0.5 },
     { gx: b - 10, gy: FLOOR2_Y + 36, gz: jD + 2.5, size: [0.65, 1.55], tint: P.brassGold, amplitude: 0.075, phase: 1.4 },
     { gx: jB + 2.5, gy: FLOOR2_Y + 34, gz: zMid, rot: [0, +(Math.PI * 0.5).toFixed(6), 0], size: [0.65, 1.45], tint: P.shutterTeal, amplitude: 0.07, phase: 2.2 },

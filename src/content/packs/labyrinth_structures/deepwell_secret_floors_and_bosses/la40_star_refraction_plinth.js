@@ -578,7 +578,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     [B + 4, MID_Z - 15, PALETTE.clothShade],
     [B + 4, MID_Z + 15, PALETTE.clothRoyalBlue],
   ]) {
-    clothRecords.push({ x: bx, y: DOOR_SPRING, z: bz, w: 0.82, h: 2.0, tint: col });
+    clothRecords.push({ x: bx, y: DOOR_SPRING, z: bz, w: 0.70, h: 1.85, tint: col });
   }
   // 4 Exterior corner deep-blue gold-trimmed long banners
   for (const [bx, bz, col] of [
@@ -588,7 +588,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     [B + 6, D_WALL - 14, PALETTE.clothDeepBlue],
   ]) {
     g.box(bx - 1, PLATE - 7, bz - 1, bx + 1, PLATE - 6, bz + 1, PALETTE.bronzeBright, 'metal');
-    clothRecords.push({ x: bx, y: PLATE - 19, z: bz, w: 0.8, h: 1.95, tint: col });
+    clothRecords.push({ x: bx, y: PLATE - 19, z: bz, w: 0.70, h: 1.85, tint: col });
   }
   // 4 Interior annular observation gallery blackout shade curtains
   for (const [sx, sz, col] of [

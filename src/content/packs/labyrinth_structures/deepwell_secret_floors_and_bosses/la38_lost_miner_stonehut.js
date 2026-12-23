@@ -575,8 +575,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       tint: PALETTE.canvasWorn,
     });
   }
-  clothRecords.push({ x: MID_X - 14, y: DOOR_SPRING - 2, z: D_WALL + 4, w: 0.72, h: 1.65, tint: PALETTE.canvasFaded });
-  clothRecords.push({ x: MID_X + 14, y: DOOR_SPRING - 2, z: D_WALL + 4, w: 0.72, h: 1.65, tint: PALETTE.canvasFaded });
+  clothRecords.push({ x: MID_X - 14, y: DOOR_SPRING - 2, z: D_WALL + 4, w: 0.70, h: 1.65, tint: PALETTE.canvasFaded });
+  clothRecords.push({ x: MID_X + 14, y: DOOR_SPRING - 2, z: D_WALL + 4, w: 0.70, h: 1.65, tint: PALETTE.canvasFaded });
   for (const [bx, bz, col] of [
     [A - 6, C + 12, PALETTE.markerOchre],
     [B + 6, C + 12, PALETTE.markerRust],
@@ -593,10 +593,10 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       tint: col,
     });
   }
-  clothRecords.push({ x: A - 6, y: PLATE - 18, z: MID_Z, w: 0.78, h: 1.6, tint: PALETTE.canvasWorn });
-  clothRecords.push({ x: B + 6, y: PLATE - 18, z: MID_Z, w: 0.78, h: 1.6, tint: PALETTE.canvasWorn });
-  clothRecords.push({ x: MID_X - 24, y: PLATE - 18, z: C - 5, w: 0.82, h: 1.6, tint: PALETTE.markerOchre });
-  clothRecords.push({ x: MID_X + 24, y: PLATE - 18, z: C - 5, w: 0.82, h: 1.6, tint: PALETTE.markerRust });
+  clothRecords.push({ x: A - 6, y: PLATE - 18, z: MID_Z, w: 0.70, h: 1.60, tint: PALETTE.canvasWorn });
+  clothRecords.push({ x: B + 6, y: PLATE - 18, z: MID_Z, w: 0.70, h: 1.60, tint: PALETTE.canvasWorn });
+  clothRecords.push({ x: MID_X - 24, y: PLATE - 18, z: C - 5, w: 0.70, h: 1.60, tint: PALETTE.markerOchre });
+  clothRecords.push({ x: MID_X + 24, y: PLATE - 18, z: C - 5, w: 0.70, h: 1.60, tint: PALETTE.markerRust });
 
   // Align glass panes & cloth parts to exact occupied mesh center
   const { cx: occX, cz: occZ } = measureOccupiedCenter(g);

@@ -558,7 +558,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   for (const [ax, tint] of frontSilkSpecs) {
     clothParts.push({
       position: local(ax, PLATE - 9, PLAN_D + 7),
-      size: [0.85, 1.05],
+      size: [0.70, 1.05],
       tint,
       pin: 'top',
       amplitude: 0.08,
@@ -568,7 +568,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   for (const [az, tint] of [[89, 0xa8d4ad], [115, 0xf2e4eb]]) {
     clothParts.push({
       position: local(PLAN_A - 7, PLATE - 9, az),
-      size: [1.1, 1.0],
+      size: [0.70, 1.00],
       tint,
       rotationY: -Math.PI * 0.5,
       pin: 'top',
@@ -576,7 +576,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     });
     clothParts.push({
       position: local(PLAN_B + 7, PLATE - 9, az),
-      size: [1.1, 1.0],
+      size: [0.70, 1.00],
       tint,
       rotationY: Math.PI * 0.5,
       pin: 'top',
