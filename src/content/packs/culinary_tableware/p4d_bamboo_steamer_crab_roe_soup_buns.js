@@ -5,15 +5,15 @@
  * Implements the V3.2 Mastercraft culinary tableware prop
  * `c5_cul_bamboo_steamer_crab_roe_soup_buns` (`pack_c2_culinary_tableware_feasts`):
  * - Two-tier natural woven bamboo steamer (`matte_voxel`) with toasted bamboo
- *   hoop bindings and slatted floor seated on a celadon porcelain drip saucer
- *   (`glazed_ceramic`) grounded strictly flush at y = 0 across both LOD0 and LOD1.
+ * hoop bindings and slatted floor seated on a celadon porcelain drip saucer
+ * (`glazed_ceramic`) grounded strictly flush at y = 0 across both LOD0 and LOD1.
  * - Open top tier lined with pale cotton steamer cloth holding 5 pleated
- *   delicate soup dumplings with translucent broth-glowing skins
- *   (`translucent_crystal` + `glazed_ceramic`) crowned with bright golden-orange
- *   crab roe.
+ * delicate soup dumplings with translucent broth-glowing skins
+ * (`translucent_crystal` + `glazed_ceramic`) crowned with bright golden-orange
+ * crab roe.
  * - Accompanied by a grounded ceramic ginger-vinegar dipping dish filled with
- *   dark black vinegar and fine shredded ginger, a flat-bottomed porcelain soup
- *   spoon, and gentle rising translucent steam wisps (`translucent_crystal`).
+ * dark black vinegar and fine shredded ginger, a flat-bottomed porcelain soup
+ * spoon, and gentle.
  */
 
 import {

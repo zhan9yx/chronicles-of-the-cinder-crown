@@ -5,12 +5,12 @@
  * Implements the V3.2 Mastercraft culinary tableware prop
  * `c11_snk_saffron_seafood_ricepan` (`pack_c11_tavern_banquets_and_regional_snacks`):
  * - Wide shallow twin-handled forged black-iron paella pan (`metallic_forged`)
- *   resting on a woven cork trivet grounded flush at y = 0 across both LOD0
- *   and LOD1.
+ * resting on a woven cork trivet grounded flush at y = 0 across both LOD0
+ * and LOD1.
  * - Brimming with golden saffron-stained rice studded with four curved coral-red
- *   whole prawns, five opened dark-blue mussel shells (`glazed_ceramic`) with
- *   bright orange meat, diced red bell peppers, sweet green peas, and two fresh
- *   lemon wedges, topped with light rising steam wisps (`translucent_crystal`).
+ * whole prawns, five opened dark-blue mussel shells (`glazed_ceramic`) with
+ * bright orange meat, diced red bell peppers, sweet green peas, and two fresh
+ * lemon wedges, topped with light.
  */
 
 import {

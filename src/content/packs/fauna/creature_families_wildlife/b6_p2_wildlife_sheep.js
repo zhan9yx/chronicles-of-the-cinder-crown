@@ -126,7 +126,7 @@ export const eyeSockets = EYE_SOCKETS;
 export const intelligenceTier = 'Low';
 export const emergentActions = Object.freeze(['doze', 'sleep', 'flee_panic']);
 export const AVAILABLE_ACTIONS = Object.freeze([
-  'idle', 'walk', 'run', 'graze', 'hit_flinch', 'stagger', 'sleep', 'death',
+  'idle', 'walk', 'run', 'backstep', 'graze', 'hit_flinch', 'stagger', 'sleep', 'death',
 ]);
 
 export const MOTION_PROFILE = Object.freeze({

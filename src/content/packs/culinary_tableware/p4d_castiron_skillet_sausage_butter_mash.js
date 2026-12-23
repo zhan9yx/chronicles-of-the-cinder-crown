@@ -5,12 +5,12 @@
  *
  * Sculpted Cast-Iron Skillet Sausage & Butter Mash (`铸铁煎锅香肠黄油土豆泥` / `Cast-Iron Skillet Sausage & Butter Mash`):
  * - Heavy round dark-walnut trivet grounded strictly flush at y = 0 (`matte_voxel`),
- *   supporting a seasoned matte-black cast-iron skillet with side pour spouts,
- *   helper tab, and a long forged handle with teardrop hanging hole (`metallic_forged`).
+ * supporting a seasoned matte-black cast-iron skillet with side pour spouts,
+ * helper tab, and a long forged handle with teardrop hanging hole (`metallic_forged`).
  * - Filled with swirled creamy ivory-gold whipped buttered mashed potatoes and
- *   a central glossy caramelized onion-gravy well (`glazed_ceramic`), crowned
- *   with three plump seared coiled tavern pork sausages, bright chopped green
- *   chives, and rising translucent steam wisps (`translucent_crystal`).
+ * a central glossy caramelized onion-gravy well (`glazed_ceramic`), crowned
+ * with three plump seared coiled tavern pork sausages, bright chopped green
+ * chives.
  */
 
 import {
@@ -187,7 +187,7 @@ function buildCastIronSkillet(g, pal) {
 /**
  * Sculpts the swirled creamy ivory-gold whipped buttered mashed potatoes,
  * central glossy onion-gravy well, 3 seared coiled tavern pork sausages,
- * chopped green chives, and translucent steam wisps.
+ * chopped green chives.
  */
 function buildMashAndSausages(g, pal, isLod1) {
   // 1. Swirled whipped buttered mashed potatoes filling the skillet (gy = 5..11)

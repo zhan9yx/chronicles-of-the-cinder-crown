@@ -5,13 +5,13 @@
  * Implements the V3.2 Mastercraft culinary tableware prop
  * `c7_tav_red_wine_braised_brisket` (`pack_c7_tavern_feasts_brewing_crafts`):
  * - Deep oval burgundy-glazed stoneware gratin dish with twin side ear handles
- *   (`glazed_ceramic`) seated on a forged black-iron oval trivet
- *   (`metallic_forged`) grounded strictly flush at y = 0 across both LOD0 and LOD1.
+ * (`glazed_ceramic`) seated on a forged black-iron oval trivet
+ * (`metallic_forged`) grounded strictly flush at y = 0 across both LOD0 and LOD1.
  * - Filled with a rich glossy dark-claret red wine reduction
- *   (`translucent_crystal` + `glazed_ceramic`), five shingled fork-tender thick
- *   slices of dark braised beef brisket, wine-glazed pearl onions, caramelized
- *   baby carrots, a fresh thyme sprig, a forged brass serving spoon resting over
- *   the rim, and rising translucent steam wisps.
+ * (`translucent_crystal` + `glazed_ceramic`), five shingled fork-tender thick
+ * slices of dark braised beef brisket, wine-glazed pearl onions, caramelized
+ * baby carrots, a fresh thyme sprig, a forged brass serving spoon resting over
+ * the rim.
  */
 
 import {

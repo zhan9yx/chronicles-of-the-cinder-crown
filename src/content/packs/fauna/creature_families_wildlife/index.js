@@ -291,7 +291,7 @@ function buildWildlifeEntry(raw, meta) {
 }
 
 const deerEntry = buildWildlifeEntry(deerRaw, {
-  nameEn: 'Woodland Sika Deer',
+  nameEn: 'Woodland Antlerless Doe',
   lore: '警觉敏锐的林间草食兽，晨昏常成群到溪边与林缘啃食嫩叶并轮替警戒，听见折枝声便会集群转向散逃。',
   sizeTier: 'medium_herd_predator',
   rigCategory: 'quadruped',

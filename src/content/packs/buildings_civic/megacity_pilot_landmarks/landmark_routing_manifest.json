@@ -304,8 +304,8 @@
       "landmarkId": "L06",
       "entryId": "l06_maritime_customs_arcade_tax",
       "file": "src/content/packs/buildings_civic/megacity_pilot_landmarks/l06_maritime_customs_arcade_tax.js",
-      "nameEn": "Maritime Customs Arcade and Tax Hall",
-      "nameZh": "港务税关柱廊大厅",
+      "nameEn": "Twin-Wing Maritime Customs Arcade",
+      "nameZh": "海贸双翼税关长廊",
       "zoneId": "Zone B",
       "tierId": "Tier 1",
       "kits": [

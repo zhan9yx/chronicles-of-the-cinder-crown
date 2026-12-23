@@ -5,16 +5,16 @@
  * Implements the V3.2 Mastercraft culinary tableware prop
  * `c2_dish_skillet_seared_myconid_steak` (`pack_c2_culinary_tableware_feasts`):
  * - Heavy dark cast-iron skillet with twin side pouring spouts, long forged
- *   handle with hanging eyelet, and opposite helper ear tab (`metallic_forged`)
- *   seated squarely on a slatted pale beechwood trivet (`matte_voxel`) grounded
- *   strictly flush at y = 0 across both LOD0 and LOD1.
+ * handle with hanging eyelet, and opposite helper ear tab (`metallic_forged`)
+ * seated squarely on a slatted pale beechwood trivet (`matte_voxel`) grounded
+ * strictly flush at y = 0 across both LOD0 and LOD1.
  * - Thick seared myconid mushroom-cap steak featuring radial purple-tinged
- *   spore gills along the lower rim, crosshatched diamond grill marks, and a
- *   glistening brown-butter glaze (`glazed_ceramic` + `translucent_crystal`).
+ * spore gills along the lower rim, crosshatched diamond grill marks, and a
+ * glistening brown-butter glaze (`glazed_ceramic` + `translucent_crystal`).
  * - Crowned with a melting pat of herb compound butter and golden butter
- *   rivulets, surrounded by caramelized roasted baby shallots in bubbling pan
- *   jus, garnished with a fresh rosemary sprig and rising translucent steam
- *   wisps (`translucent_crystal`).
+ * rivulets, surrounded by caramelized roasted baby shallots in bubbling pan
+ * jus, garnished with a fresh rosemary sprig
+ * wisps (`translucent_crystal`).
  */
 
 import {

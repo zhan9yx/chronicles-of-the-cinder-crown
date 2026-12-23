@@ -531,23 +531,6 @@ function sculptMorningstarGrid(open01 = 1.0) {
   return grid;
 }
 
-function _legacy_buildVisual(ctx = {}) {
-  const lod = Math.max(0, Math.min(2, Number(ctx.lod ?? ctx.lodLevel ?? 0) | 0));
-  const open01 = Number.isFinite(ctx.open01)
-    ? ctx.open01
-    : Number.isFinite(ctx.eyelidOpen01)
-      ? ctx.eyelidOpen01
-      : 1.0;
-  const grid = sculptMorningstarGrid(open01);
-  ctx?.inspectGrid?.(grid, 'root');
-  return buildCraftAssetHandle(ASSET_ID, grid, {
-    lodLevel: lod,
-    aoStrength: 0.92,
-    heightGroundShade: 0.08,
-    pivotOrigin: 'feet_bottom_center',
-  });
-}
-
 const _LEGACY_ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
   packId: PACK_ID,
@@ -625,7 +608,7 @@ export const BODY_MASK = _MOD_CONTRACTS.bodyMask;
 export const MOTION_FIT = _MOD_CONTRACTS.motionFit;
 
 export function buildVisual(ctx = {}) {
-  return assembleModularRace(_MOD_RACE_SPEC, _legacy_buildVisual, ctx);
+  return assembleModularRace(_MOD_RACE_SPEC, null, ctx);
 }
 
 export const STYLE_VARIANTS = createStyleVariants(_MOD_RACE_SPEC, buildVisual);

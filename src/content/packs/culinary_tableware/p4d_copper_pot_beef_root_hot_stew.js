@@ -5,13 +5,13 @@
  *
  * Sculpted Copper Pot Beef & Root Hot Stew (`红铜锅牛肉根茎热炖` / `Copper Pot Beef & Root Hot Stew`):
  * - Wrought-iron trivet grounded flush at y = 0 across both LOD0 and LOD1
- *   (`metallic_forged`), supporting a deep hammered red-copper stewpot with
- *   riveted twin forged brass loop handles (`metallic_forged`).
+ * (`metallic_forged`), supporting a deep hammered red-copper stewpot with
+ * riveted twin forged brass loop handles (`metallic_forged`).
  * - Filled with rich dark-mahogany braised beef broth (`translucent_crystal`
- *   surface sheen) crowded with tender braised beef chunks, bright orange
- *   carrot coins, golden parsnip and potato cubes, and a floating bay leaf.
+ * surface sheen) crowded with tender braised beef chunks, bright orange
+ * carrot coins, golden parsnip and potato cubes, and a floating bay leaf.
  * - Finished with a forged brass ladle hooked over the copper rim and soft
- *   curling translucent steam wisps rising from the hot stew.
+ * rising from the hot stew.
  */
 
 import {
@@ -161,7 +161,7 @@ function buildDeepCopperStewpot(g, pal, isLod1) {
  * Fills the deep copper pot with dark-mahogany braised beef broth
  * (`translucent_crystal`), tender beef chunks, orange carrot coins, golden
  * parsnip & potato cubes, a floating bay leaf, a brass ladle hooked on the
- * rim, and rising translucent steam.
+ * rim.
  */
 function buildBeefRootStewAndLadle(g, pal, isLod1) {
   const cx = 25;

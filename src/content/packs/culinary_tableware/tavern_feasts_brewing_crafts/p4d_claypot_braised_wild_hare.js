@@ -5,13 +5,13 @@
  * Implements the V3.2 Mastercraft culinary tableware prop
  * `c7_tav_claypot_braised_wild_hare` (`pack_c7_tavern_feasts_brewing_crafts`):
  * - Wide earthy brown-glazed earthenware claypot with unglazed terracotta foot,
- *   twin side lug handles, and arched glazed lid leaning grounded beside it on
- *   a braided woven rush trivet (`matte_voxel` + `glazed_ceramic`), grounded
- *   strictly flush at y = 0 across both LOD0 and LOD1.
+ * twin side lug handles, and arched glazed lid leaning grounded beside it on
+ * a braided woven rush trivet (`matte_voxel` + `glazed_ceramic`), grounded
+ * strictly flush at y = 0 across both LOD0 and LOD1.
  * - Filled with rich dark-wine herb gravy (`translucent_crystal` sheen), tender
- *   braised wild hare leg and loin pieces, wine-stained pearl onions, roasted
- *   chestnut halves, dark juniper berries, fresh thyme sprigs, a rustic wooden
- *   serving spoon resting on the rim, and gentle rising translucent steam wisps.
+ * braised wild hare leg and loin pieces, wine-stained pearl onions, roasted
+ * chestnut halves, dark juniper berries, fresh thyme sprigs, a rustic wooden
+ * serving spoon resting on the rim, and gentle.
  */
 
 import {

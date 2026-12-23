@@ -186,7 +186,7 @@ const PAL_LONGEAR_BAT = Object.freeze([
 export const FOREST_MEADOW_WILDLIFE_SPECS = Object.freeze([
   {
     id: 'c10_amb_forest_sika_deer',
-    name: '林间梅花鹿',
+    name: '林野花斑梅花鹿',
     nameEn: 'Woodland Spotted Sika Deer',
     lore: '栖息在落叶林缘与溪谷草地的温驯偶蹄兽，夏季棕背缀满白斑，晨昏结小群低头啃食嫩芽与苔草。',
     ecologicalGroup: 'forest_and_meadow',

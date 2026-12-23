@@ -1055,8 +1055,8 @@ export const FAUNA_SPECIES_SPECS = Object.freeze([
 
   finalizeSpeciesSpec({
     id: 'c2_fauna_bramble_wild_boar',
-    name: '灌木野猪',
-    nameEn: 'Bramble Thicket Wild Boar',
+    name: '林野棕毛野猪',
+    nameEn: 'Woodland Brown Wild Boar',
     lore: '盘踞于橡树荆棘丛的粗鬃野猪，肩背耸立漆黑刚鬃脊线，吻突长有上翘象牙白獠牙，常用坚韧鼻盘拱掘泥土下的块根。',
     sizeTier: 'medium_herd_predator',
     bodySizeM: 1.34,
@@ -1657,7 +1657,7 @@ export const FAUNA_SPECIES_SPECS = Object.freeze([
   finalizeSpeciesSpec({
     id: 'c5_fau_woodland_red_fox',
     name: '红狐',
-    nameEn: 'Woodland Red Fox',
+    nameEn: 'Meadow Edge Red Fox',
     lore: '出没于林缘灌木与秋收麦茬地的机警红狐，背披赤栗长毛，四足如踏黑靴，蓬松大尾末端点缀醒目雪白尾尖。',
     sizeTier: 'small_fauna',
     bodySizeM: 0.72,

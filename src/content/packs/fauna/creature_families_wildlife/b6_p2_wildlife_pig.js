@@ -107,7 +107,7 @@ function pigEyeSock(side, s) {
 export const EYE_SOCKETS = Object.freeze([pigEyeSock('L', -1), pigEyeSock('R', 1)]);
 export const eyeSockets = EYE_SOCKETS;
 
-export const availableActions = Object.freeze(['idle', 'walk', 'run', 'graze', 'hit_flinch', 'stagger', 'sleep', 'death']);
+export const availableActions = Object.freeze(['idle', 'walk', 'run', 'backstep', 'graze', 'hit_flinch', 'stagger', 'sleep', 'death']);
 export const motionProfile = Object.freeze({
   archetype: 'quadruped', idle: 'forage', strideHz: 1.62, sway: 0.048, lateral: 0.032,
   counter: 0.024, tailLag: 0.72, breathHz: 0.40, breath: 0.017,

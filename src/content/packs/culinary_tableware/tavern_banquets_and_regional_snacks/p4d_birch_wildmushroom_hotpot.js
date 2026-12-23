@@ -5,14 +5,14 @@
  * Implements the V3.2 Mastercraft culinary tableware prop
  * `c11_snk_birch_wildmushroom_hotpot` (`pack_c11_tavern_banquets_and_regional_snacks`):
  * - Heavy deep-russet earthenware and cast-iron twin-ear hotpot seated on a
- *   low birch-wood trivet with four broad feet grounded flush at y = 0 across
- *   both LOD0 and LOD1.
+ * low birch-wood trivet with four broad feet grounded flush at y = 0 across
+ * both LOD0 and LOD1.
  * - Filled with rich amber wild-mushroom broth (`translucent_crystal` glossy
- *   simmering surface), brimming with sculpted porcini caps, golden chanterelles,
- *   birch chaga slices, crisp green scallion rings, and vivid ruby goji berries.
+ * simmering surface), brimming with sculpted porcini caps, golden chanterelles,
+ * birch chaga slices, crisp green scallion rings, and vivid ruby goji berries.
  * - Accompanied by a forged copper and birch-wood soup ladle (`metallic_forged`)
- *   resting across the pot rim, topped with delicate rising translucent steam
- *   wisps (`translucent_crystal`).
+ * resting across the pot rim, topped with delicate
+ * wisps (`translucent_crystal`).
  */
 
 import {

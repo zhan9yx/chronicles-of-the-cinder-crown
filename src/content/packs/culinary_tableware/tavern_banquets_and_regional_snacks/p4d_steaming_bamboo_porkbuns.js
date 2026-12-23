@@ -5,13 +5,13 @@
  * Implements the V3.2 Mastercraft culinary tableware prop
  * `c11_snk_steaming_bamboo_porkbuns` (`pack_c11_tavern_banquets_and_regional_snacks`):
  * - Round woven natural-bamboo steamer basket with rattan binding hoops seated
- *   on a stoneware drip saucer (`glazed_ceramic`) grounded flush at y = 0 across
- *   both LOD0 and LOD1.
+ * on a stoneware drip saucer (`glazed_ceramic`) grounded flush at y = 0 across
+ * both LOD0 and LOD1.
  * - Lined with pale cotton steamer cloth holding four plump pleated white-ivory
- *   pork buns crowned with savory glaze dots (`translucent_crystal`), flanked
- *   by a leaned-open woven bamboo lid, rising translucent steam plumes, a small
- *   blue-glazed black-vinegar saucer (`glazed_ceramic` + `translucent_crystal`),
- *   and a pair of tapered bamboo chopsticks.
+ * pork buns crowned with savory glaze dots (`translucent_crystal`), flanked
+ * by a leaned-open woven bamboo lid, a small
+ * blue-glazed black-vinegar saucer (`glazed_ceramic` + `translucent_crystal`),
+ * and a pair of tapered bamboo chopsticks.
  */
 
 import {

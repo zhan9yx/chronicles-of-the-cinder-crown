@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "policy": "single_version_canonical_gold",
-  "description": "Explicit pending allowlist for the 19 finer-v2 merge_traits entries and 7 unresolved duplicate concept groups awaiting cloud session_builder trait merge, plus the modular outfit showcase exemption.",
+  "description": "Explicit pending allowlist for the 19 finer-v2 merge_traits entries awaiting cloud session_builder trait merge, plus the modular outfit showcase exemption. All 7 QA-UNI-DUP07 duplicate concept groups are resolved (4 keep_distinct_rename applied; 3 retire_duplicate recorded in data/asset_standards/asset_id_aliases.v1.json with catalog removal deferred to Astra Round 6).",
   "retiredPureV1Count": 677,
   "mergeTraitsPending": [
     {
@@ -157,70 +157,93 @@
       "reason": "v2 geometry is finer (0.072m vs 0.088m) and v1 has 4 vs 2 eye_cornea outlier; pending cloud trait merge"
     }
   ],
-  "duplicateConceptGroupsPending": [
+  "duplicateConceptGroupsPending": [],
+  "duplicateConceptGroupsResolved": [
     {
       "group": "forest_sika_deer",
       "category": "fauna",
       "conflictType": "duplicate_zh_en_stem",
-      "ids": [
-        "c2_fauna_forest_sika_deer",
-        "c10_amb_forest_sika_deer",
+      "resolution": "retire_duplicate",
+      "keepId": "c2_fauna_forest_sika_deer",
+      "retireIds": [
+        "c10_amb_forest_sika_deer"
+      ],
+      "renamedIds": [
         "c4_wildlife_deer"
-      ]
+      ],
+      "aliasRegistry": "data/asset_standards/asset_id_aliases.v1.json",
+      "catalogRemovalDeferred": true,
+      "resolvedAt": "2026-12-24"
     },
     {
       "group": "customs_colonnade_hall",
       "category": "complex",
       "conflictType": "duplicate_zh_name",
+      "resolution": "keep_distinct_rename",
       "ids": [
         "mc08_customs_colonnade_hall",
         "l06_maritime_customs_arcade_tax"
-      ]
+      ],
+      "resolvedAt": "2026-12-24"
     },
     {
       "group": "bramble_wild_boar",
       "category": "fauna",
       "conflictType": "duplicate_en_name",
+      "resolution": "keep_distinct_rename",
       "ids": [
         "c2_fauna_bramble_wild_boar",
         "cfam_boar_bramble_wild"
-      ]
+      ],
+      "resolvedAt": "2026-12-24"
     },
     {
       "group": "woodland_red_fox",
       "category": "fauna",
       "conflictType": "duplicate_en_name",
-      "ids": [
-        "c5_fau_woodland_red_fox",
-        "c4_wildlife_red_fox"
-      ]
+      "resolution": "retire_duplicate",
+      "keepId": "c4_wildlife_red_fox",
+      "retireIds": [
+        "c5_fau_woodland_red_fox"
+      ],
+      "aliasRegistry": "data/asset_standards/asset_id_aliases.v1.json",
+      "catalogRemovalDeferred": true,
+      "resolvedAt": "2026-12-24"
     },
     {
       "group": "spring_blossom_cherry_tree",
       "category": "flora",
       "conflictType": "duplicate_stem",
+      "resolution": "keep_distinct_rename",
       "ids": [
         "c1_flora_spring_blossom_cherry_tree",
         "c5_flr_spring_blossom_cherry_tree"
-      ]
+      ],
+      "resolvedAt": "2026-12-24"
     },
     {
       "group": "autumn_crimson_maple_tree",
       "category": "flora",
       "conflictType": "duplicate_stem",
+      "resolution": "keep_distinct_rename",
       "ids": [
         "c1_flora_autumn_crimson_maple_tree",
         "c5_flr_autumn_crimson_maple_tree"
-      ]
+      ],
+      "resolvedAt": "2026-12-24"
     },
     {
       "group": "thicket_hedgehog",
       "category": "fauna",
       "conflictType": "duplicate_stem",
-      "ids": [
-        "c2_fauna_thicket_hedgehog",
+      "resolution": "retire_duplicate",
+      "keepId": "c2_fauna_thicket_hedgehog",
+      "retireIds": [
         "c5_fau_thicket_hedgehog"
-      ]
+      ],
+      "aliasRegistry": "data/asset_standards/asset_id_aliases.v1.json",
+      "catalogRemovalDeferred": true,
+      "resolvedAt": "2026-12-24"
     }
   ],
   "outfitShowcaseExemptions": [

@@ -119,7 +119,7 @@ export const EYE_SOCKETS = Object.freeze([catEyeSock('L', -1), catEyeSock('R', 1
 export const eyeSockets = EYE_SOCKETS;
 
 export const availableActions = Object.freeze([
-  'idle', 'walk', 'run', 'graze', 'hit_flinch', 'stagger', 'sleep', 'death',
+  'idle', 'walk', 'run', 'backstep', 'graze', 'hit_flinch', 'stagger', 'sleep', 'death',
 ]);
 
 export const motionProfile = Object.freeze({

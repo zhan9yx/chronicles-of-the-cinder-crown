@@ -46,9 +46,6 @@ function toHexString(num) {
 export function resolveModularRaceMode(ctx = {}) {
   const safe = ctx && typeof ctx === 'object' ? ctx : {};
   const raw = String(safe.styleVariant ?? safe.outfitId ?? safe.variant ?? 'modular_v2').trim().toLowerCase();
-  if (raw === 'legacy_welded_fallback' || raw === 'legacy' || raw === 'welded') {
-    return { mode: 'legacy_welded_fallback', showHat: true };
-  }
   if (raw === 'modular_v2_base_body' || raw === 'base_body' || raw === 'bare' || raw === 'anatomy') {
     return { mode: 'modular_v2_base_body', showHat: false };
   }
@@ -195,17 +192,9 @@ export function sculptCircletBand(brush, lm, metalHex, gemHex) {
   brush.setM(0, cy + 0.03, rz + 0.005, metalHex, 'metal_gold');
 }
 
-export function assembleModularRace(raceSpec, legacyBuildFn, ctx = {}) {
+export function assembleModularRace(raceSpec, _unusedLegacyBuildFn = null, ctx = {}) {
   const opts = ctx && typeof ctx === 'object' ? ctx : {};
   const resolvedMode = resolveModularRaceMode(opts);
-
-  if (resolvedMode.mode === 'legacy_welded_fallback') {
-    const legacy = legacyBuildFn(opts);
-    if (legacy && typeof legacy === 'object' && Object.isExtensible(legacy)) {
-      legacy.styleVariant = 'legacy_welded_fallback';
-    }
-    return legacy;
-  }
 
   const recipeIn = opts.appearanceRecipe && typeof opts.appearanceRecipe === 'object' ? opts.appearanceRecipe : {};
   const dyeIn = opts.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
@@ -400,12 +389,6 @@ export function createStyleVariants(raceSpec, buildVisualFn) {
       label: `${raceSpec.name} (Hat Off)`,
       isDefault: false,
       buildVisual: (ctx = {}) => buildVisualFn({ ...ctx, styleVariant: 'modular_v2_hat_off', showHat: false }),
-    }),
-    legacy_welded_fallback: Object.freeze({
-      id: 'legacy_welded_fallback',
-      label: `${raceSpec.name} (Legacy Welded Fallback)`,
-      isDefault: false,
-      buildVisual: (ctx = {}) => buildVisualFn({ ...ctx, styleVariant: 'legacy_welded_fallback' }),
     }),
   });
 }

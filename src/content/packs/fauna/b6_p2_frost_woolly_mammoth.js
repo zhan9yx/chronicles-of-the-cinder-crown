@@ -18,7 +18,7 @@ import {
 import { oralSculpt } from '../../../core/creature_motion/OralSculpt.js';
 import { jointLimits } from '../../../core/creature_motion/JointConstraints.js';
 import { CONTRACT_VERSION } from '../../../contracts/validators.js';
-import { createDefaultHumanoidExpressionSpec } from '../shared/FacialExpressionContract.js';
+import { createDefaultHumanoidExpressionSpec, validateExpressionSpec } from '../shared/FacialExpressionContract.js';
 
 export const ASSET_ID = 'c2_fauna_frost_woolly_mammoth';
 export const PACK_ID = 'pack_c2_fauna_natural_wildlife';
@@ -68,7 +68,6 @@ export const EYE_PROFILE = Object.freeze({
 export const eyeProfile = EYE_PROFILE;
 
 export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
-  voxelSizeMeters: VS,
   channels: {
     eyelids: { eyeWidthV: 4, eyeHeightV: 2, lashHex: '#241914', eyelidHex: '#36271e' },
     mouth: { bone: 'jaw', lipHex: '#3b2c24', backingHex: '#1c1212' },
@@ -76,6 +75,9 @@ export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
   },
 });
 export const expressionSpec = EXPRESSION_SPEC;
+if (!validateExpressionSpec(EXPRESSION_SPEC).ok) {
+  throw new Error('FrostWoollyMammoth invalid EXPRESSION_SPEC');
+}
 
 const HEAD_PIVOT = [0, 82, 46];
 const EYE_X = 16;

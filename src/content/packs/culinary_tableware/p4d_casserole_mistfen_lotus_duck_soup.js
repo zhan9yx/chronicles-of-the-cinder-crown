@@ -6,13 +6,13 @@
  * Sculpted Mistfen Lotus Duck Soup Casserole (`雾沼莲藕老鸭砂锅` / `Mistfen Lotus Duck Soup Casserole`):
  * - Braided golden straw trivet resting strictly flush at y = 0 (semantic culinary/tableware materials).
  * - Round dark-glazed terracotta clay casserole pot (`glazed_ceramic`) with
- *   unglazed clay foot ring (semantic culinary/tableware materials), caramel kiln-drip glaze shoulder,
- *   and twin sculpted ear handles.
+ * unglazed clay foot ring (semantic culinary/tableware materials), caramel kiln-drip glaze shoulder,
+ * and twin sculpted ear handles.
  * - Filled with clear golden-amber duck broth (`translucent_crystal`), floating
- *   pierced pale-pink lotus root slices with carved air holes, tender dark-braised
- *   duck pieces, bright red goji berries, green scallion rings, a porcelain soup
- *   ladle resting on the rim (`glazed_ceramic`), and gentle rising translucent
- *   steam wisps (`translucent_crystal`).
+ * pierced pale-pink lotus root slices with carved air holes, tender dark-braised
+ * duck pieces, bright red goji berries, green scallion rings, a porcelain soup
+ * ladle resting on the rim (`glazed_ceramic`), and gentle rising translucent
+ *.
  */
 
 import {
@@ -203,7 +203,7 @@ function buildTerracottaCasserole(g, pal, isLod1) {
 /**
  * Fills the casserole with clear golden-amber duck broth (`translucent_crystal`),
  * pierced pale-pink lotus root slices, tender dark-braised duck pieces, red goji
- * berries, green scallion rings, ceramic soup ladle, and rising steam wisps.
+ * berries, green scallion rings, ceramic soup ladle.
  */
 function buildSoupContentsAndLadle(g, pal, isLod1) {
   const brothY = 14;

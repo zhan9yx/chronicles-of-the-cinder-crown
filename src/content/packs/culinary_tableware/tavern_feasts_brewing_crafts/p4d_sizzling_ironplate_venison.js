@@ -5,12 +5,12 @@
  *
  * Sizzling Ironplate Venison (铁板滋滋鹿肉排):
  * - Carved dark-oak oval under-tray strictly grounded at y = 0 (`glazed_ceramic`
- *   with warm varnished timber grain), cradling an oval black cast-iron sizzling
- *   steak plate with twin side ear-lugs and sear-ribbed floor (`metallic_forged`).
+ * with warm varnished timber grain), cradling an oval black cast-iron sizzling
+ * steak plate with twin side ear-lugs and sear-ribbed floor (`metallic_forged`).
  * - Loaded with three thick seared ruby-crusted venison medallions drizzled in
- *   glossy dark berry-peppercorn jus, caramelized golden-amber onion strips,
- *   roasted forest mushrooms, and a fresh pine-green rosemary sprig (`glazed_ceramic`),
- *   crowned by curling wisps of hot sizzle steam (`translucent_crystal`).
+ * glossy dark berry-peppercorn jus, caramelized golden-amber onion strips,
+ * roasted forest mushrooms, and a fresh pine-green rosemary sprig (`glazed_ceramic`),
+ * crowned by curling wisps of hot runtime thermal VFX (`translucent_crystal`).
  */
 
 import { grid, paint, strand, finish, MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';

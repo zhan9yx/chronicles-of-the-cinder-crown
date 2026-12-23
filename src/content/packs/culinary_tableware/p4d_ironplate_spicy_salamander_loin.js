@@ -5,12 +5,12 @@
  *
  * Sculpted Ironplate Spicy Salamander Loin (`铁板香辣火蜥里脊` / `Ironplate Spicy Salamander Loin`):
  * - Carved oval walnut wood serving tray grounded flush at y = 0 across both
- *   LOD0 and LOD1 (semantic culinary/tableware materials), cradling a sizzling black cast-iron steak
- *   platter with forged ear lugs (`metallic_forged`).
+ * LOD0 and LOD1 (semantic culinary/tableware materials), cradling a sizzling black cast-iron steak
+ * platter with forged ear lugs (`metallic_forged`).
  * - Four thick cross-hatched seared red-amber salamander loin medallions glazed
- *   with glossy crimson chili oil (`glazed_ceramic`), surrounded by charred red
- *   chili pods, blistered garlic cloves, emerald scallion strands, and curling
- *   translucent sizzle steam (`translucent_crystal`).
+ * with glossy crimson chili oil (`glazed_ceramic`), surrounded by charred red
+ * chili pods, blistered garlic cloves, emerald scallion strands, and curling
+ * translucent runtime thermal VFX (`translucent_crystal`).
  */
 
 import {
@@ -206,7 +206,7 @@ function buildSalamanderMedallions(g, pal, isLod1) {
 
 /**
  * Adds charred red chili pods, blistered garlic cloves, emerald scallion
- * strands, and curling translucent sizzle steam above the platter.
+ * strands above the platter.
  */
 function buildSpicyGarnishes(g, pal, isLod1) {
   // 1. Charred red chili pods scattered around the sizzling loin

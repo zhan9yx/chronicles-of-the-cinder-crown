@@ -5,12 +5,12 @@
  * Implements the V3.2 Mastercraft culinary tableware prop
  * `c11_snk_mulled_claret_cinnamon` (`pack_c11_tavern_banquets_and_regional_snacks`):
  * - Hammered copper and bronze tavern mug (`metallic_forged`) with warm glazed
- *   ceramic inner lining and rim (`glazed_ceramic`) seated on a dark walnut
- *   coaster grounded flush at y = 0 across both LOD0 and LOD1.
+ * ceramic inner lining and rim (`glazed_ceramic`) seated on a dark walnut
+ * coaster grounded flush at y = 0 across both LOD0 and LOD1.
  * - Filled with deep ruby mulled claret wine (`translucent_crystal` liquid
- *   surface), garnished with a floating orange wheel, whole star anise, and a
- *   protruding rolled cinnamon stick, topped with light curling steam wisps
- *   (`translucent_crystal`).
+ * surface), garnished with a floating orange wheel, whole star anise, and a
+ * protruding rolled cinnamon stick, topped with light
+ * (`translucent_crystal`).
  */
 
 import {

@@ -158,8 +158,8 @@ const RAW_FLORA_SPECS = [
   // =========================================================================
   {
     id: 'c1_flora_spring_blossom_cherry_tree',
-    name: '春樱曲枝古乔木',
-    nameEn: 'Spring Blossom Curved-Bough Cherry Tree',
+    name: '浅粉云冠山樱树',
+    nameEn: 'Pale-Blossom Cloud Cherry Tree',
     lore: '晨辉王冠领溪谷与古道两侧常见的百年春樱乔木，盘曲露根抓握青苔沃土，黑褐横纹曲干向阳斜展，层叠粉白花冠随春风飘落细碎花瓣。',
     floraGroup: 'seasonal_tree',
     tags: ['flora', 'tree', 'spring', 'cherry_blossom', 'deciduous', 'instanced'],
@@ -349,8 +349,8 @@ const RAW_FLORA_SPECS = [
 
   {
     id: 'c1_flora_autumn_crimson_maple_tree',
-    name: '深秋丹枫层冠树',
-    nameEn: 'Deep-Autumn Layered Crimson Maple',
+    name: '苔石层云古丹枫',
+    nameEn: 'Moss-Mound Tiered Ancient Crimson Maple',
     lore: '霜降时节染遍山谷的层冠丹枫，外露虬根半覆青苔与落叶，双叉纵纹褐干托起五重错落有致的深红、朱红、赤橙与琥珀金水平叶层。',
     floraGroup: 'seasonal_tree',
     tags: ['flora', 'tree', 'autumn', 'crimson_maple', 'deciduous', 'instanced'],
@@ -1399,8 +1399,8 @@ const RAW_FLORA_SPECS = [
   // =========================================================================
   {
     id: 'c5_flr_autumn_crimson_maple_tree',
-    name: '深秋绯红错层古枫树',
-    nameEn: 'Ancient Windswept Tiered Crimson Maple',
+    name: '金绯疏冠秋枫树',
+    nameEn: 'Windswept Amber-Crimson Woodland Maple',
     lore: '扎根溪崖青苔磐石之上的数百年错层古枫，四爪苍劲露根紧扣岩缝，斜倚主干伸出悬挑横枝，托起深绛、绯红、赤金七重云片枫冠。',
     floraGroup: 'seasonal_tree',
     tags: ['flora', 'tree', 'autumn', 'ancient_maple', 'crimson_canopy', 'instanced'],
@@ -1565,8 +1565,8 @@ const RAW_FLORA_SPECS = [
 
   {
     id: 'c5_flr_spring_blossom_cherry_tree',
-    name: '春樱粉白繁花曲干树',
-    nameEn: 'Weeping Pink-White Sakura Crooked-Trunk Tree',
+    name: '绯粉伞冠庭樱树',
+    nameEn: 'Spreading Rose-Canopy Garden Sakura',
     lore: '水榭石桥边斜卧探水的古种垂枝春樱，紫褐皮孔曲干盘旋而上，繁密如云的绯粉与雪白双色花瀑自枝头垂落。',
     floraGroup: 'seasonal_tree',
     tags: ['flora', 'tree', 'spring', 'weeping_sakura', 'cherry_blossom', 'instanced'],

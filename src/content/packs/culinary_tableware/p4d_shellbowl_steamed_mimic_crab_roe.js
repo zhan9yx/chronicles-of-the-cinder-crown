@@ -5,13 +5,13 @@
  *
  * Shellbowl Steamed Mimic Crab Roe (贝壳碗清蒸拟态蟹黄):
  * - Shallow chiseled dark slate tray strictly grounded at y = 0 (`glazed_ceramic`)
- *   filled with a shimmering bed of coarse dark sea-salt crystals
- *   (`translucent_crystal`), cradling a large fluted pearlescent scallop-shell
- *   bowl (`glazed_ceramic`) brimming with velvety golden-orange steamed crab
- *   roe custard topped with sweet white-and-coral crab claw meat, fine ginger
- *   julienne, and green scallion slivers, accompanied by a forged brass tasting
- *   spoon (`metallic_forged`) and gentle rising translucent steam wisps
- *   (`translucent_crystal`).
+ * filled with a shimmering bed of coarse dark sea-salt crystals
+ * (`translucent_crystal`), cradling a large fluted pearlescent scallop-shell
+ * bowl (`glazed_ceramic`) brimming with velvety golden-orange steamed crab
+ * roe custard topped with sweet white-and-coral crab claw meat, fine ginger
+ * julienne, and green scallion slivers, accompanied by a forged brass tasting
+ * spoon (`metallic_forged`) and gentle
+ * (`translucent_crystal`).
  */
 
 import { grid, paint, strand, finish, MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
@@ -238,7 +238,7 @@ function buildScallopShellAndCrabRoe(g, pal) {
 /**
  * Stamps sweet white-and-coral crab claw meat, fine golden ginger julienne,
  * crisp green scallion slivers (`glazed_ceramic`), and continuous rising
- * translucent steam wisps (`translucent_crystal`).
+ * translucent.
  */
 function buildCrabGarnish(g, pal) {
   // 1. Two plump sweet white crab claw meat pieces with coral-red tips atop the custard

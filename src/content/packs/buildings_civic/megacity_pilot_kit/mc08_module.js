@@ -208,8 +208,8 @@ export const atomicSpec = Object.freeze({
 export const moduleMeta = Object.freeze({
   kitId,
   entryId,
-  nameZh: '港务税关柱廊大厅',
-  nameEn: 'Maritime Customs Colonnade Hall',
+  nameZh: '红瓦港务柱廊厅',
+  nameEn: 'Terracotta Port Colonnade Hall',
   tierRange: Object.freeze(['Tier 1', 'Tier 2']),
   zoneIds: Object.freeze(['Zone B', 'Zone C', 'Zone D']),
   landmarkIds: Object.freeze(['L06', 'L10', 'L13']),

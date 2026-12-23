@@ -162,8 +162,8 @@ function _w7bWrapAssetEntry(entry) {
 
 
 const ASSET_ID = 'cfam_boar_bramble_wild';
-const ASSET_NAME_ZH = '灌丛野猪';
-const ASSET_NAME_EN = 'Bramble Thicket Wild Boar';
+const ASSET_NAME_ZH = '荆棘巨獠狂猪';
+const ASSET_NAME_EN = 'Bramble-Tusked Ravager Boar';
 const ASSET_LORE_ZH =
   '成群在林缘与农田边拱土觅食的厚皮野猪，背生粗硬鬃脊、嘴挑弯曲白獠牙，远处闻声多先让路避开，一旦受惊或护群护崽便会猛然低头反冲。';
 

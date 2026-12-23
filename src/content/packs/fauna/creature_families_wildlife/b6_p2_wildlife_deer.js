@@ -750,8 +750,8 @@ function _w7b_orig_build(ctx = {}) {
 function _w7b_orig_createInstance() {
   return new NaturalFaunaSizeTierArchetypeBase({
     id: ASSET_ID,
-    name: '林地梅花鹿',
-    nameEn: 'Woodland Sika Deer',
+    name: '林地无角母鹿',
+    nameEn: 'Woodland Antlerless Doe',
     lore: '栖息于落叶林间与林缘草甸的优雅梅花鹿，棕栗夏毛缀满雪白梅花斑点，昂首顶着分叉鹿角，警觉灵动，善用纤细偶蹄轻盈跃过林间障碍。',
     icon: `icon_${ASSET_ID}`,
     tags: ['fauna', 'wildlife', 'deer', 'sika', 'ungulate', 'woodland'],
@@ -775,8 +775,8 @@ function _w7b_orig_createInstance() {
 export const ASSET_ENTRY = _w7bWrapAssetEntry({
   id: ASSET_ID,
   packId: PACK_ID,
-  name: '林地梅花鹿',
-  nameEn: 'Woodland Sika Deer',
+  name: '林地无角母鹿',
+  nameEn: 'Woodland Antlerless Doe',
   category: 'fauna',
   subCategory: 'woodland_ungulate',
   baseClass: 'NaturalFaunaSizeTierArchetypeBase',

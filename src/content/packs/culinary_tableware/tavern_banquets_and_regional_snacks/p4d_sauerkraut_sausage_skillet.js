@@ -5,13 +5,13 @@
  *
  * Sculpted Sauerkraut & Sausage Skillet (`酸菜烤肠平底铁锅` / `Sauerkraut & Sausage Skillet`):
  * - Slatted oak trivet grounded flush at y = 0 across both LOD0 and LOD1
- *   (semantic culinary/tableware materials), supporting a heavy seasoned cast-iron skillet with dual
- *   pour spouts, helper tab, and long hanging handle (`metallic_forged`).
+ * (semantic culinary/tableware materials), supporting a heavy seasoned cast-iron skillet with dual
+ * pour spouts, helper tab, and long hanging handle (`metallic_forged`).
  * - Heaped bed of pale golden-ivory shredded sauerkraut flecked with caraway
- *   seeds, topped with two curved char-striped bratwurst sausages, glazed
- *   caramelized onion rings, and light rising translucent steam wisps.
+ * seeds, topped with two curved char-striped bratwurst sausages, glazed
+ * caramelized onion rings, and light.
  * - Accompanied on the side by a tiny glazed stoneware ramekin holding a
- *   dollop of coarse-grain yellow mustard (`glazed_ceramic` + semantic culinary/tableware materials).
+ * dollop of coarse-grain yellow mustard (`glazed_ceramic` + semantic culinary/tableware materials).
  */
 
 import {

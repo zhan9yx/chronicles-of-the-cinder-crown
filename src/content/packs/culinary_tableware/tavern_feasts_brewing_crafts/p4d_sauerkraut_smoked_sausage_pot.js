@@ -6,12 +6,12 @@
  * Sculpted Sauerkraut Smoked Sausage Pot (`酸菜熏肠炖锅` / `Sauerkraut Smoked Sausage Pot`):
  * - Braided rustic reed trivet grounded strictly flush at y = 0 (`matte_voxel`).
  * - Squat burgundy-enameled cast-iron Dutch oven pot (`glazed_ceramic`) with
- *   cream-enameled interior, seasoned black cast-iron rim collar (`metallic_forged`),
- *   and twin loop handles.
+ * cream-enameled interior, seasoned black cast-iron rim collar (`metallic_forged`),
+ * and twin loop handles.
  * - Brimming with bubbling golden-ivory shredded sauerkraut broth (`translucent_crystal`),
- *   thick smoky mahogany kielbasa sausage links, halved smoked pork ribs with
- *   exposed bone tips, dark blue-indigo juniper berries, an olive bay leaf, and
- *   gentle rising translucent steam wisps.
+ * thick smoky mahogany kielbasa sausage links, halved smoked pork ribs with
+ * exposed bone tips, dark blue-indigo juniper berries, an olive bay leaf, and
+ * gentle.
  */
 
 import {
@@ -198,7 +198,7 @@ function buildEnameledDutchOven(g, pal) {
 /**
  * Fills the Dutch oven with bubbling golden-ivory shredded sauerkraut broth,
  * thick smoky mahogany kielbasa sausage links, halved smoked pork ribs,
- * juniper berries, bay leaf, and gentle rising translucent steam.
+ * juniper berries, bay leaf, and gentle.
  */
 function buildSauerkrautAndSausages(g, pal, isLod1) {
   const brothY = 13;

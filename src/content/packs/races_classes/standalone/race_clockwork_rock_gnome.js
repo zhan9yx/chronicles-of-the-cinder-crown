@@ -570,38 +570,6 @@ function sculptBody(grid) {
   }
 }
 
-function _legacy_buildVisual(ctx = {}) {
-  const lodLevel = ctx.lod ?? ctx.lodLevel ?? 0;
-  const open01 = ctx.open01 ?? ctx.expression?.eyelids?.open01 ?? 1.0;
-
-  const grid = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, {
-    voxelSizeMeters: VOXEL_SIZE,
-    materialKeys: [...MATERIAL_KEYS],
-  });
-
-  sculptBody(grid);
-  sculptRevC3Head(grid, open01);
-
-  ctx?.inspectGrid?.(grid, 'root');
-  const handle = buildCraftAssetHandle(ASSET_ID, grid, {
-    lodLevel,
-    pivotOrigin: 'feet_bottom_center',
-    aoStrength: 0.92,
-    heightGroundShade: 0.08,
-  });
-
-  handle.meta = ASSET_META;
-  handle.bones = _LEGACY_BONES;
-  handle.sockets = _LEGACY_SOCKETS;
-  handle.bodyMask = _LEGACY_BODY_MASK;
-  handle.eyeSockets = _LEGACY_EYE_SOCKETS;
-  handle.expressionSpec = _LEGACY_EXPRESSION_SPEC;
-  handle.motionFit = _LEGACY_MOTION_FIT;
-  handle.speciesTaxonomy = SPECIES_TAXONOMY;
-  handle.headOriginY = HEAD_ORIGIN_Y;
-  return handle;
-}
-
 const _LEGACY_ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
   packId: PACK_ID,
@@ -843,7 +811,7 @@ export const BODY_MASK = _MOD_CONTRACTS.bodyMask;
 export const MOTION_FIT = _MOD_CONTRACTS.motionFit;
 
 export function buildVisual(ctx = {}) {
-  return assembleModularRace(_MOD_RACE_SPEC, _legacy_buildVisual, ctx);
+  return assembleModularRace(_MOD_RACE_SPEC, null, ctx);
 }
 
 export const STYLE_VARIANTS = createStyleVariants(_MOD_RACE_SPEC, buildVisual);

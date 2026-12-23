@@ -5,13 +5,13 @@
  *
  * Sculpted Toasted Mallow Cocoa (`烤棉花糖热可可` / `Toasted Mallow Cocoa`):
  * - Hand-thrown cream-and-cocoa glazed stoneware saucer grounded flush at
- *   y = 0 across both LOD0 and LOD1 (`glazed_ceramic`), holding a chunky
- *   two-tone dipped stoneware mug with a pulled ear handle.
+ * y = 0 across both LOD0 and LOD1 (`glazed_ceramic`), holding a chunky
+ * two-tone dipped stoneware mug with a pulled ear handle.
  * - Rich dark-chocolate hot cocoa (`translucent_crystal` liquid sheen) topped
- *   with three puffed golden-brown toasted marshmallows and cocoa dusting, plus
- *   wispy translucent steam curling upward.
+ * with three puffed golden-brown toasted marshmallows and cocoa dusting, plus
+ * wispy translucent steam curling upward.
  * - Accompanied on the saucer by a burnished brass spoon (`metallic_forged`)
- *   and two square layered dark-chocolate wafers (`matte_voxel`).
+ * and two square layered dark-chocolate wafers (`matte_voxel`).
  */
 
 import {
@@ -106,7 +106,7 @@ function buildStonewareSaucer(g, pal, isLod1) {
 /**
  * Sculpts the chunky hand-thrown cream-and-cocoa stoneware mug with a pulled
  * ear handle, rich hot cocoa interior, three puffed toasted marshmallows,
- * cocoa powder dusting, and rising translucent steam wisps.
+ * cocoa powder dusting.
  */
 function buildCocoaMugAndMallows(g, pal, isLod1) {
   const mx = 20;
@@ -249,7 +249,7 @@ function buildBrassSpoon(g, pal) {
       g.set(x, 2, sz + zOff + 1, pal.brassMid(x, 2, sz + zOff + 1), 'metallic_forged');
     }
   }
-  // Concave oval brass spoon bowl (x = 32..38, z = sz-2 .. sz+2, gy = 2..3)
+  // Concave oval brass spoon bowl (x = 32..38, z = sz-2.. sz+2, gy = 2..3)
   for (let dz = -2; dz <= 2; dz += 1) {
     for (let dx = -3; dx <= 3; dx += 1) {
       const e = Math.hypot(dx / 3.2, dz / 2.2);

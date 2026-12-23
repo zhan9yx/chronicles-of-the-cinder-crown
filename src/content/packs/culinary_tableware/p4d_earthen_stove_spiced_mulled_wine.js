@@ -5,12 +5,12 @@
  *
  * Earthen Stove Spiced Mulled Wine (陶炉香料热红酒壶):
  * - Compact vented rustic terracotta charcoal tabletop brazier stove strictly
- *   grounded at y = 0 (`glazed_ceramic`) with glowing incandescent ember coals
- *   visible through the arched firebox and side vents (`emissive_rune`), topped
- *   with a glazed terracotta wine-warming kettle with curved spout and handle
- *   filled with ruby spiced mulled wine (`translucent_crystal`), cinnamon
- *   sticks, and orange slices, paired with a matching grounded tasting mug,
- *   tabletop spice garnish, and continuous rising translucent steam wisps.
+ * grounded at y = 0 (`glazed_ceramic`) with glowing incandescent ember coals
+ * visible through the arched firebox and side vents (`emissive_rune`), topped
+ * with a glazed terracotta wine-warming kettle with curved spout and handle
+ * filled with ruby spiced mulled wine (`translucent_crystal`), cinnamon
+ * sticks, and orange slices, paired with a matching grounded tasting mug,
+ * tabletop spice garnish, and continuous.
  */
 
 import { grid, paint, strand, finish, MASTER } from '../../../core/VoxelV3SurfaceCraft.js';

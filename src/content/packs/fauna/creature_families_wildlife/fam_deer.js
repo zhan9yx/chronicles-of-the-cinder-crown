@@ -699,7 +699,7 @@ function _w7b_orig_buildVisual(ctx = {}) {
 
 export const entry = _w7bWrapAssetEntry(Object.freeze({
   id: 'c4_wildlife_deer',
-  name: '林地梅花鹿',
+  name: '林地无角母鹿',
   category: 'fauna',
   creatureFamily: Object.freeze({
     version: 1,

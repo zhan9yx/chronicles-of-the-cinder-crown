@@ -272,7 +272,6 @@ function buildGeometry(g) {
   }
 
   // 3. Dry empty closed-bottom iron cauldron interior (0L static liquid; dynamic brew fills fluidContainers at runtime)
-  const brewY = 39;
   for (let dz = -14; dz <= 14; dz++) {
     for (let dx = -14; dx <= 14; dx++) {
       if (Math.hypot(dx, dz) <= 13.8) {
@@ -285,6 +284,7 @@ function buildGeometry(g) {
   for (const [rx, rz] of residueSpots) {
     setSafe(g, cx + rx, 21, cz + rz, PAL.brewDeep, MAT_GLAZE);
   }
+  // Thermal vapor/steam is emitted dynamically at runtime (zero baked floating vapor voxels)
 
   // 4. Long iron stirring ladle resting diagonally inside the dry cauldron
   buildLine3D(g, cx - 4, 21, cz - 2, cx + 18, 68, cz - 6, 0.9, PAL.ironRim, MAT_FORGED);

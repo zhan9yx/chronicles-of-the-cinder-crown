@@ -5,14 +5,14 @@
  *
  * Sculpted Tangerine Peel Yellow Wine (`陈皮温黄酒组` / `Tangerine Peel Yellow Wine`):
  * - Dark-lacquered bamboo tea-wine tray with cinnabar inner trim grounded
- *   strictly flush at y = 0 (`glazed_ceramic` + `matte_voxel`).
+ * strictly flush at y = 0 (`glazed_ceramic` + `matte_voxel`).
  * - Pear-shaped celadon-and-brown glazed stoneware wine ewer (`jiuhu`) with
- *   graceful curved spout, C-handle, domed knobbed lid (`glazed_ceramic`), and
- *   a crimson red silk cord & tassel tied around the neck (`matte_voxel`).
+ * graceful curved spout, C-handle, domed knobbed lid (`glazed_ceramic`), and
+ * a crimson red silk cord & tassel tied around the neck (`matte_voxel`).
  * - Paired with two small flared celadon ceramic wine cups filled with warm
- *   amber-gold aged yellow wine (`translucent_crystal`), a tiny side saucer
- *   holding curled dried dark-orange tangerine peel strips (`chenpi`) and pale
- *   ginger slices, and light rising translucent steam wisps.
+ * amber-gold aged yellow wine (`translucent_crystal`), a tiny side saucer
+ * holding curled dried dark-orange tangerine peel strips (`chenpi`) and pale
+ * ginger slices, and light.
  */
 
 import {
@@ -258,7 +258,7 @@ function buildYellowWineCup(g, pal, cx, cz) {
 
 /**
  * Sculpts the tiny side saucer holding curled dried dark-orange tangerine peel
- * strips (`chenpi`) and pale yellow ginger slices, plus gentle rising steam wisps.
+ * strips (`chenpi`) and pale yellow ginger slices, plus gentle.
  */
 function buildTangerineSaucer(g, pal, isLod1) {
   // 1. Tiny celadon-and-brown stoneware side saucer (x = 37, z = 29, gy = 3..5)

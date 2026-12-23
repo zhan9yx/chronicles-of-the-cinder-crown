@@ -114,7 +114,7 @@ export const EYE_SOCKETS = Object.freeze([gSock('L', -1), gSock('R', 1)]);
 export const eyeSockets = EYE_SOCKETS;
 
 export const AVAILABLE_ACTIONS = Object.freeze([
-  'idle', 'walk', 'run', 'attack', 'attack_charge', 'graze', 'hit_flinch', 'stagger', 'sleep', 'death',
+  'idle', 'walk', 'run', 'backstep', 'attack', 'attack_charge', 'graze', 'hit_flinch', 'stagger', 'sleep', 'death',
 ]);
 
 export const MOTION_PROFILE = Object.freeze({

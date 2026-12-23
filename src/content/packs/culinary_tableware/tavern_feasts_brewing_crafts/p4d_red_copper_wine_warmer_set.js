@@ -5,12 +5,12 @@
  *
  * Red Copper Wine Warmer Set (红铜温酒器组):
  * - Lacquered cedar rectangular serving tray strictly grounded at y = 0
- *   (`glazed_ceramic`), holding a cylindrical hammered red-copper hot-water
- *   jacket basin with riveted brass hoops and side ring-pulls (`metallic_forged`),
- *   a slender-necked red-copper wine flask (`zhi-hu`) with S-curved spout, high
- *   arched handle, and brass-knobbed lid nested inside the shimmering warm water
- *   bath (`translucent_crystal`), paired with two matching small red-copper
- *   drinking cups filled with warm amber rice wine and subtle rising steam wisps.
+ * (`glazed_ceramic`), holding a cylindrical hammered red-copper hot-water
+ * jacket basin with riveted brass hoops and side ring-pulls (`metallic_forged`),
+ * a slender-necked red-copper wine flask (`zhi-hu`) with S-curved spout, high
+ * arched handle, and brass-knobbed lid nested inside the shimmering warm water
+ * bath (`translucent_crystal`), paired with two matching small red-copper
+ * drinking cups filled with warm amber rice wine and subtle.
  */
 
 import { grid, paint, strand, finish, MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
@@ -306,7 +306,7 @@ function buildCopperBasinAndWineFlask(g, pal) {
 
 /**
  * Stamps two matching small hammered red-copper drinking cups (`metallic_forged`)
- * with 100% dry hollow cavities (zero baked wine, zero baked steam wisps).
+ * with 100% dry hollow cavities (zero baked wine, zero baked runtime thermal VFX).
  */
 function buildCopperCups(g, pal) {
   const cups = [

@@ -557,25 +557,6 @@ function sculptGrid(options = {}) {
   return grid;
 }
 
-function _legacy_buildVisual(ctx = {}) {
-  const lodLevel = Number.isInteger(ctx.lod) ? ctx.lod : Number.isInteger(ctx.lodLevel) ? ctx.lodLevel : 0;
-  const open01 = typeof ctx.open01 === 'number' ? ctx.open01 : typeof ctx.eyeOpen01 === 'number' ? ctx.eyeOpen01 : 1.0;
-  const grid = sculptGrid({ open01 });
-  ctx?.inspectGrid?.(grid, 'root');
-  const handle = buildCraftAssetHandle(ASSET_ID, grid, {
-    lodLevel,
-    pivotOrigin: 'feet_bottom_center',
-  });
-  handle.eyeSockets = _LEGACY_EYE_SOCKETS;
-  handle.expressionSpec = _LEGACY_EXPRESSION_SPEC;
-  handle.motionFit = _LEGACY_MOTION_FIT;
-  handle.speciesTaxonomy = SPECIES_TAXONOMY;
-  handle.bodyMask = _LEGACY_BODY_MASK;
-  handle.bones = _LEGACY_BONES;
-  handle.sockets = _LEGACY_SOCKETS;
-  return handle;
-}
-
 const _LEGACY_ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
   packId: PACK_ID,
@@ -653,7 +634,7 @@ export const BODY_MASK = _MOD_CONTRACTS.bodyMask;
 export const MOTION_FIT = _MOD_CONTRACTS.motionFit;
 
 export function buildVisual(ctx = {}) {
-  return assembleModularRace(_MOD_RACE_SPEC, _legacy_buildVisual, ctx);
+  return assembleModularRace(_MOD_RACE_SPEC, null, ctx);
 }
 
 export const STYLE_VARIANTS = createStyleVariants(_MOD_RACE_SPEC, buildVisual);

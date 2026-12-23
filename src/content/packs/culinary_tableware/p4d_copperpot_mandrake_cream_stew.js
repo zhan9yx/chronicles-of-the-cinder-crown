@@ -5,13 +5,13 @@
  *
  * Sculpted Copperpot Mandrake Cream Stew (`红铜锅曼德拉奶油炖` / `Copperpot Mandrake Cream Stew`):
  * - Wrought-iron trivet grounded flush at y = 0 across both LOD0 and LOD1
- *   (`metallic_forged`), supporting a gleaming riveted red-copper stew pot with
- *   forged brass loop handles (`metallic_forged`).
+ * (`metallic_forged`), supporting a gleaming riveted red-copper stew pot with
+ * forged brass loop handles (`metallic_forged`).
  * - Brimming with velvety ivory-cream herb stew (`glazed_ceramic` luster +
- *   `translucent_crystal` herb-oil sheen), bobbing carved pale-ochre mandrake
- *   root chunks, forest mushrooms, fresh thyme sprigs, and soft rising steam.
+ * `translucent_crystal` herb-oil sheen), bobbing carved pale-ochre mandrake
+ * root chunks, forest mushrooms, fresh thyme sprigs.
  * - Paired with a glazed stoneware side saucer (`glazed_ceramic`, grounded at
- *   y = 0) holding a thick crusty hearth bread wedge (`matte_voxel`).
+ * y = 0) holding a thick crusty hearth bread wedge (`matte_voxel`).
  */
 
 import {
@@ -165,7 +165,7 @@ function buildCopperStewPot(g, pal, isLod1) {
 /**
  * Fills the copper pot with velvety ivory-cream herb stew (`glazed_ceramic` +
  * `translucent_crystal` oil sheen), bobbing carved pale-ochre mandrake root
- * chunks, forest mushrooms, thyme sprigs, and soft rising steam wisps.
+ * chunks, forest mushrooms, thyme sprigs.
  */
 function buildMandrakeCreamStew(g, pal, isLod1) {
   const cx = 22;

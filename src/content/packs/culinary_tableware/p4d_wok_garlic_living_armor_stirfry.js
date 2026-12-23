@@ -5,13 +5,13 @@
  *
  * Wok Garlic Living-Armor Stirfry (铁镬蒜香活甲爆炒):
  * - Round-bottomed forged carbon-steel mini serving wok with dual riveted ear
- *   handles resting stably in a wrought-iron ring stand strictly grounded at
- *   y = 0 (`metallic_forged`), heaped with glossy dark-garlic-glazed savory
- *   living-armor plate morsels, golden fried garlic slices, bright red chili
- *   pods, and jade bok choy greens (`glazed_ceramic`), finished with a brass
- *   wok spatula resting on the rim (`metallic_forged`), sizzling garlic-soy
- *   glaze pool, and rising wisps of wok-hei translucent steam
- *   (`translucent_crystal`).
+ * handles resting stably in a wrought-iron ring stand strictly grounded at
+ * y = 0 (`metallic_forged`), heaped with glossy dark-garlic-glazed savory
+ * living-armor plate morsels, golden fried garlic slices, bright red chili
+ * pods, and jade bok choy greens (`glazed_ceramic`), finished with a brass
+ * wok spatula resting on the rim (`metallic_forged`), sizzling garlic-soy
+ * glaze pool, and rising wisps of wok-hei translucent steam
+ * (`translucent_crystal`).
  */
 
 import { grid, paint, strand, finish, MASTER } from '../../../core/VoxelV3SurfaceCraft.js';
@@ -232,7 +232,7 @@ function buildCarbonSteelWokAndSauce(g, pal) {
 /**
  * Stamps the heaped stir-fry of glossy dark-garlic-glazed savory living-armor
  * plate morsels, jade bok choy greens, bright red chilies, and golden fried
- * garlic slices (`glazed_ceramic`), plus rising wok-hei steam (`translucent_crystal`).
+ * garlic slices (`glazed_ceramic`), plus.
  */
 function buildLivingArmorStirfry(g, pal) {
   // 1. Seven glossy dark-garlic-glazed curved living-armor plate morsels

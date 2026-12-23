@@ -48,9 +48,9 @@ export const interiorMeta = Object.freeze({
 
 export const spec = Object.freeze({
   id: ITEM_ID,
-  name: '深秋丹枫层冠树',
-  nameZh: '深秋丹枫层冠树',
-  nameEn: 'Deep-Autumn Layered Crimson Maple',
+  name: '苔石层云古丹枫',
+  nameZh: '苔石层云古丹枫',
+  nameEn: 'Moss-Mound Tiered Ancient Crimson Maple',
   lore: '生于高坡苔石之间的深秋丹枫古树，苍灰虬曲树干盘根紧抓青苔顽石，主枝与侧枝横向优雅舒展，托起层叠错落的云片状枫叶冠层，叶色由深绛紫红、朱丹猩红渐变为橘红与金琥珀梢尖，林下苔石间散落点点红枫落叶。',
   category: 'flora',
   archetype: 'BiomeAndLandformBase',

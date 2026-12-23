@@ -129,7 +129,7 @@ export const intelligenceTier = 'Low';
 export const emergentActions = Object.freeze(['doze', 'sleep', 'flee_panic']);
 export const RANKS = Object.freeze(['adult']);
 export const FORMS = Object.freeze(['base', 'long_ears']);
-export const AVAILABLE_ACTIONS = Object.freeze(['idle', 'walk', 'run', 'attack', 'attack_charge', 'graze', 'hit_flinch', 'stagger', 'sleep', 'death']);
+export const AVAILABLE_ACTIONS = Object.freeze(['idle', 'walk', 'run', 'backstep', 'attack', 'attack_charge', 'graze', 'hit_flinch', 'stagger', 'sleep', 'death']);
 
 export const MOTION_PROFILE = Object.freeze({
   archetype: 'quadruped',

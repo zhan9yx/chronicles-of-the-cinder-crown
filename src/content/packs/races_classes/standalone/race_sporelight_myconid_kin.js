@@ -633,38 +633,6 @@ function sculptMyconidBody(grid) {
   }
 }
 
-function _legacy_buildVisual(ctx = {}) {
-  const lod = Math.max(0, Math.min(2, Number(ctx.lod ?? ctx.lodLevel ?? 0)));
-  const open01 = ctx.open01 !== undefined ? Number(ctx.open01) : 1.0;
-
-  const grid = new VoxelCraftGrid(GRID_DIM_X, GRID_DIM_Y, GRID_DIM_Z, {
-    voxelSizeMeters: _LEGACY_VOXEL_SIZE_METERS,
-    materialKeys: MATERIAL_KEYS,
-  });
-
-  sculptMyconidBody(grid);
-  sculptMyconidHeadAndCap(grid, open01);
-  grid.pruneFloatingVoxels();
-
-  ctx?.inspectGrid?.(grid, 'root');
-  const handle = buildCraftAssetHandle(ASSET_ID, grid, {
-    lodLevel: lod,
-    aoStrength: 0.92,
-    heightGroundShade: 0.08,
-    pivotOrigin: 'feet_bottom_center',
-  });
-
-  handle.meta = ASSET_META;
-  handle.eyeSockets = _LEGACY_EYE_SOCKETS;
-  handle.expressionSpec = _LEGACY_EXPRESSION_SPEC;
-  handle.motionFit = _LEGACY_MOTION_FIT;
-  handle.speciesTaxonomy = SPECIES_TAXONOMY;
-  handle.bodyMask = _LEGACY_BODY_MASK;
-  handle.bones = _LEGACY_BONES;
-  handle.sockets = _LEGACY_SOCKETS;
-  return handle;
-}
-
 const _LEGACY_ASSET_ENTRY = Object.freeze({
   id: ASSET_ID,
   packId: PACK_ID,
@@ -742,7 +710,7 @@ export const BODY_MASK = _MOD_CONTRACTS.bodyMask;
 export const MOTION_FIT = _MOD_CONTRACTS.motionFit;
 
 export function buildVisual(ctx = {}) {
-  return assembleModularRace(_MOD_RACE_SPEC, _legacy_buildVisual, ctx);
+  return assembleModularRace(_MOD_RACE_SPEC, null, ctx);
 }
 
 export const STYLE_VARIANTS = createStyleVariants(_MOD_RACE_SPEC, buildVisual);

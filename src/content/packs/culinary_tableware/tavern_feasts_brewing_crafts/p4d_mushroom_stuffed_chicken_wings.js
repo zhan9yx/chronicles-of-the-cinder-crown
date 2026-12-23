@@ -5,14 +5,14 @@
  *
  * Sculpted Mushroom-Stuffed Chicken Wings (`菌菇酿烤鸡翅` / `Mushroom-Stuffed Chicken Wings`):
  * - Oval dark-brown glazed stoneware platter grounded flush at y = 0 across
- *   both LOD0 and LOD1 (`glazed_ceramic`).
+ * both LOD0 and LOD1 (`glazed_ceramic`).
  * - Four plump mahogany-gold glazed boneless chicken wings stuffed with savory
- *   diced wild mushrooms and fresh herbs peeking from the open ends, sprinkled
- *   with toasted white sesame seeds and fresh green scallion rings, with light
- *   translucent steam wisps curling above.
+ * diced wild mushrooms and fresh herbs peeking from the open ends, sprinkled
+ * with toasted white sesame seeds and fresh green scallion rings, with light
+ * runtime thermal VFX curling above.
  * - Paired beside the platter with a tiny matching stoneware dipping dish of
- *   glossy sweet-spicy glaze (`glazed_ceramic` + `translucent_crystal`, grounded
- *   at y = 0) and a slender forged steel appetizer pick (`metallic_forged`).
+ * glossy sweet-spicy glaze (`glazed_ceramic` + `translucent_crystal`, grounded
+ * at y = 0) and a slender forged steel appetizer pick (`metallic_forged`).
  */
 
 import {
@@ -114,7 +114,7 @@ function buildDarkStonewarePlatter(g, pal, isLod1) {
 function stampStuffedWing(g, cx, cz, zShift, pal, isLod1) {
   const zMid = cz + zShift;
 
-  // 1. Plump stuffed boneless wing body (z = zMid - 8 .. zMid + 6, gy = 2..8)
+  // 1. Plump stuffed boneless wing body (z = zMid - 8.. zMid + 6, gy = 2..8)
   for (let dz = -8; dz <= 6; dz += 1) {
     const t = (dz + 8) / 14; // 0 = tapered crispy wingtip (-Z), 1 = wide stuffed mouth (+Z)
     const rx = 1.6 + Math.sin(t * Math.PI * 0.82) * 2.1 + t * 0.6;
@@ -191,7 +191,7 @@ function stampStuffedWing(g, cx, cz, zShift, pal, isLod1) {
 /**
  * Sculpts the tiny matching dark-brown stoneware dipping dish filled with
  * glossy sweet-spicy glaze (`glazed_ceramic` + `translucent_crystal`), a
- * slender forged steel appetizer pick, and light rising steam wisps.
+ * slender forged steel appetizer pick, and light.
  */
 function buildDippingDishAndPick(g, pal, isLod1) {
   // 1. Tiny dipping dish grounded flush at gy = 0 beside the platter (dx = 54, dz = 27)
