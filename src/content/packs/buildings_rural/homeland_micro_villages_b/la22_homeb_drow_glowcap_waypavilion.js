@@ -170,8 +170,8 @@ function addGlowLantern(g, panes, cx, yTop, cz, P) {
   g.box(cx + 2, yTop - 12, cz + 2, cx + 2, yTop - 7, cz + 2, P.ironDark, MAT_METAL);
 
   panes.push(
-    { gx: cx, gy: yTop - 9.5, gz: cz + 2.2, rot: [0, 0, 0], size: [0.25, 0.375], tint: 0x62f2ec },
-    { gx: cx + 2.2, gy: yTop - 9.5, gz: cz, rot: [0, +(Math.PI * 0.5).toFixed(6), 0], size: [0.25, 0.375], tint: 0x62f2ec },
+    { gx: cx, gy: yTop - 9.5, gz: cz + 2.2, rot: [0, 0, 0], size: [0.25, 0.38], tint: 0x62f2ec },
+    { gx: cx + 2.2, gy: yTop - 9.5, gz: cz, rot: [0, +(Math.PI * 0.5).toFixed(6), 0], size: [0.25, 0.38], tint: 0x62f2ec },
   );
 }
 
@@ -393,10 +393,10 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   // 8 Silver-trimmed deep-violet silk drapes & fluttering wayfinder pennants
   clothRaw.push(
     // 4 Cardinal archway upper silk valances
-    { gx: cx, gy: PLATE - 8, gz: d - 1, size: [1.9, 0.95], tint: P.violetSilk, amplitude: 0.08, phase: 0.2 },
-    { gx: cx, gy: PLATE - 8, gz: c + 1, size: [1.9, 0.95], tint: P.violetSilk, amplitude: 0.08, phase: 1.0 },
-    { gx: b - 1, gy: PLATE - 8, gz: cz, rot: [0, +(Math.PI * 0.5).toFixed(6), 0], size: [1.9, 0.95], tint: P.violetSilk, amplitude: 0.08, phase: 1.8 },
-    { gx: a + 1, gy: PLATE - 8, gz: cz, rot: [0, -(Math.PI * 0.5).toFixed(6), 0], size: [1.9, 0.95], tint: P.violetSilk, amplitude: 0.08, phase: 2.6 },
+    { gx: cx, gy: PLATE - 8, gz: d - 1, size: [0.70, 0.95], tint: P.violetSilk, amplitude: 0.08, phase: 0.2 },
+    { gx: cx, gy: PLATE - 8, gz: c + 1, size: [0.70, 0.95], tint: P.violetSilk, amplitude: 0.08, phase: 1.0 },
+    { gx: b - 1, gy: PLATE - 8, gz: cz, rot: [0, +(Math.PI * 0.5).toFixed(6), 0], size: [0.70, 0.95], tint: P.violetSilk, amplitude: 0.08, phase: 1.8 },
+    { gx: a + 1, gy: PLATE - 8, gz: cz, rot: [0, -(Math.PI * 0.5).toFixed(6), 0], size: [0.70, 0.95], tint: P.violetSilk, amplitude: 0.08, phase: 2.6 },
     // 4 Slender silver-lavender corner streamers flanking the colonnade piers
     { gx: cx - ARCH_HALF - 5, gy: PLATE - 18, gz: d + 1.5, size: [0.55, 1.85], tint: P.silverSilk, amplitude: 0.09, phase: 0.5 },
     { gx: cx + ARCH_HALF + 5, gy: PLATE - 18, gz: d + 1.5, size: [0.55, 1.85], tint: P.silverSilk, amplitude: 0.09, phase: 1.3 },

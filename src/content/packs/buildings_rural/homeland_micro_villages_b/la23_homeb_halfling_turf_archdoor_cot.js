@@ -431,7 +431,7 @@ function buildCottageShellAndRoundArchDoor(g, glassRaw, clothRaw) {
     box(g, lx - 1, lx + 1, FLOOR1_Y + 28, FLOOR1_Y + 30, PLAN_D + 1, PLAN_D + 5, PAL.iron, MAT_METAL);
     box(g, lx - 1, lx + 1, FLOOR1_Y + 23, FLOOR1_Y + 27, PLAN_D + 3, PLAN_D + 5, PAL.lanternGlow, MAT_LAMP);
     box(g, lx - 2, lx + 2, FLOOR1_Y + 22, FLOOR1_Y + 22, PLAN_D + 2, PLAN_D + 6, PAL.iron, MAT_METAL);
-    glassRaw.push({ gx: lx, gy: FLOOR1_Y + 25, gz: PLAN_D + 5.5, rot: [0, 0, 0], size: [0.25, 0.3125], tint: 0xffc954 });
+    glassRaw.push({ gx: lx, gy: FLOOR1_Y + 25, gz: PLAN_D + 5.5, rot: [0, 0, 0], size: [0.25, 0.31], tint: 0xffc954 });
   }
 
   // 3. Projecting Front Porch Timber Canopy & Green-Cream Awning Cloths (`8 clothParts`)
@@ -444,14 +444,14 @@ function buildCottageShellAndRoundArchDoor(g, glassRaw, clothRaw) {
   box(g, PLAN_MID + 10, PLAN_MID + 16, FLOOR1_Y + 49, FLOOR1_Y + 49, PLAN_D + 6, PLAN_D + 10, PAL.blossom);
 
   const cloths = [
-    { gx: PLAN_MID - 12, gy: FLOOR1_Y + 39, gz: PLAN_D + 13, rot: [0, 0, 0], size: [1.125, 0.5], tint: PAL.awningA },
-    { gx: PLAN_MID, gy: FLOOR1_Y + 39, gz: PLAN_D + 13, rot: [0, 0, 0], size: [1.125, 0.5], tint: PAL.awningB },
-    { gx: PLAN_MID + 12, gy: FLOOR1_Y + 39, gz: PLAN_D + 13, rot: [0, 0, 0], size: [1.125, 0.5], tint: PAL.awningA },
-    { gx: 64, gy: FLOOR1_Y + 40, gz: PLAN_D + 4, rot: [0, 0, 0], size: [1.25, 0.5625], tint: PAL.awningA },
-    { gx: 152, gy: FLOOR1_Y + 40, gz: PLAN_D + 4, rot: [0, 0, 0], size: [1.25, 0.5625], tint: PAL.awningB },
-    { gx: PLAN_MID, gy: FLOOR1_Y + 40, gz: PLAN_C - 5, rot: [0, Math.PI, 0], size: [1.5, 0.625], tint: PAL.awningA },
-    { gx: PLAN_A - 4, gy: FLOOR1_Y + 38, gz: PLAN_ZMID, rot: [0, -Math.PI * 0.5, 0], size: [1.25, 0.5625], tint: PAL.awningB },
-    { gx: PLAN_B + 4, gy: FLOOR1_Y + 38, gz: PLAN_ZMID, rot: [0, Math.PI * 0.5, 0], size: [1.25, 0.5625], tint: PAL.awningA },
+    { gx: PLAN_MID - 12, gy: FLOOR1_Y + 39, gz: PLAN_D + 13, rot: [0, 0, 0], size: [0.70, 0.50], tint: PAL.awningA },
+    { gx: PLAN_MID, gy: FLOOR1_Y + 39, gz: PLAN_D + 13, rot: [0, 0, 0], size: [0.70, 0.50], tint: PAL.awningB },
+    { gx: PLAN_MID + 12, gy: FLOOR1_Y + 39, gz: PLAN_D + 13, rot: [0, 0, 0], size: [0.70, 0.50], tint: PAL.awningA },
+    { gx: 64, gy: FLOOR1_Y + 40, gz: PLAN_D + 4, rot: [0, 0, 0], size: [0.70, 0.56], tint: PAL.awningA },
+    { gx: 152, gy: FLOOR1_Y + 40, gz: PLAN_D + 4, rot: [0, 0, 0], size: [0.70, 0.56], tint: PAL.awningB },
+    { gx: PLAN_MID, gy: FLOOR1_Y + 40, gz: PLAN_C - 5, rot: [0, Math.PI, 0], size: [0.70, 0.62], tint: PAL.awningA },
+    { gx: PLAN_A - 4, gy: FLOOR1_Y + 38, gz: PLAN_ZMID, rot: [0, -Math.PI * 0.5, 0], size: [0.70, 0.56], tint: PAL.awningB },
+    { gx: PLAN_B + 4, gy: FLOOR1_Y + 38, gz: PLAN_ZMID, rot: [0, Math.PI * 0.5, 0], size: [0.70, 0.56], tint: PAL.awningA },
   ];
   for (const c of cloths) clothRaw.push(c);
 
@@ -539,7 +539,7 @@ function buildTurfRoofAndTrueFlueChimney(g, glassRaw) {
   box(g, PLAN_MID - 12, PLAN_MID + 12, PLATE_Y + 22, PLATE_Y + 26, dormZ - 8, dormZ + 6, PAL.turfAlt);
   clearBox(g, PLAN_MID - 6, PLAN_MID + 6, PLATE_Y + 10, PLATE_Y + 19, dormZ - 2, dormZ + 5);
   box(g, PLAN_MID, PLAN_MID, PLATE_Y + 10, PLATE_Y + 19, dormZ + 1, dormZ + 2, PAL.timber);
-  glassRaw.push({ gx: PLAN_MID, gy: PLATE_Y + 14.5, gz: dormZ + 2.5, rot: [0, 0, 0], size: [0.75, 0.5625], tint: 0xf2ca78 });
+  glassRaw.push({ gx: PLAN_MID, gy: PLATE_Y + 14.5, gz: dormZ + 2.5, rot: [0, 0, 0], size: [0.70, 0.56], tint: 0xf2ca78 });
 
   // 2. Interior Brick Hearth & TRUE Vertical Unobstructed Flue to Slightly Crooked Chimney Crown
   // Flue axis: x = 150..153, z = PLAN_C + 10 .. PLAN_C + 13 (4x4 clear flue straight up to sky!)

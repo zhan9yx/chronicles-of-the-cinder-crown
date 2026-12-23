@@ -83,7 +83,7 @@ function sculptSteppedStoneWell(vol, pal) {
   vol.chamferedOctagon(16, 16, 5, 5, 10, pal.wallQuoin);
   vol.chamferedOctagon(16, 16, 5, 11, 11, pal.wallPrimary);
   vol.box(14, 6, 14, 18, 11, 18, 0);
-  vol.box(14, 6, 14, 18, 7, 18, pal.waterGlow, MAT_EMISSIVE);
+  // Dry empty closed-bottom stone well shaft (zero static water plane)
 
   // Wrought-iron pulley arch, bronze pulley sheave, hemp rope & cypress bucket + mossy runoff channel
   vol.box(11, 12, 16, 12, 23, 17, pal.metalIron);
@@ -185,7 +185,7 @@ function sculptBarrelRainGutter(vol, pal) {
   vol.box(6, 5, 11, 13, 14, 18, pal.crateWood);
   vol.box(6, 7, 11, 13, 8, 18, pal.metalIron);
   vol.box(6, 12, 11, 13, 13, 18, pal.metalIron);
-  vol.box(7, 14, 12, 12, 14, 17, pal.waterGlow, MAT_EMISSIVE);
+  // Dry empty water barrel interior (zero static water plane)
   vol.box(10, 6, 19, 11, 7, 20, pal.metalBronze);
   vol.box(15, 2, 13, 25, 4, 21, pal.wallQuoin);
   vol.box(17, 4, 15, 23, 4, 19, pal.gutterWet);
@@ -598,6 +598,7 @@ const _W26D_ALLEY_IDS = new Map([
   ['c8_str_wallbase_planter_steps', { voxelSizeMeters: 0.014 }],
   ['c8_str_backalley_crate_pile', { voxelSizeMeters: 0.017 }],
   ['c8_str_nightlamp_hitching_post', { voxelSizeMeters: 0.02, dryFluidContainers: [{ id: 'stone_horse_trough', capacityLiters: 95 }] }],
+  ['c8_str_stepped_stone_well', { voxelSizeMeters: 0.02, dryFluidContainers: [{ id: 'stepped_stone_well_shaft', capacityLiters: 950 }] }],
 ]);
 export const ALLEYWAY_CORNER_ENTRIES = Object.freeze(
   ALLEYWAY_CORNER_SPECS.map((spec) => {

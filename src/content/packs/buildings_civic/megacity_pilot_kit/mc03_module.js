@@ -1181,5 +1181,47 @@ export function build(...args) {
     handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: _ROOMKIT_STATUS });
     if (!handle.roomKit) handle.roomKit = roomKit;
   }
+  // Consolidate duplicate materialKey buffers to minimize draw calls
+  const consolidateBuffers = (node) => {
+    if (!node || !Array.isArray(node.buffers) || node.buffers.length <= 1) return;
+    const byMat = new Map();
+    for (const b of node.buffers) {
+      const k = b?.materialKey || b?.matKey || 'stone';
+      if (!byMat.has(k)) byMat.set(k, []);
+      byMat.get(k).push(b);
+    }
+    if (byMat.size === node.buffers.length) return;
+    const merged = [];
+    for (const [k, list] of byMat) {
+      if (list.length === 1) { merged.push(list[0]); continue; }
+      let tp = 0, ti = 0, tc = 0, tn = 0;
+      for (const b of list) {
+        tp += b.positions?.length || 0;
+        ti += b.indices?.length || 0;
+        tc += b.colors?.length || 0;
+        tn += b.normals?.length || 0;
+      }
+      const pos = new Float32Array(tp);
+      const idxArr = new Uint32Array(ti);
+      const col = tc ? new Float32Array(tc) : undefined;
+      const nrm = tn ? new Float32Array(tn) : undefined;
+      let po = 0, io = 0, co = 0, no = 0, vBase = 0;
+      for (const b of list) {
+        const bp = b.positions || [];
+        pos.set(bp, po);
+        if (col && b.colors) { col.set(b.colors, co); co += b.colors.length; }
+        if (nrm && b.normals) { nrm.set(b.normals, no); no += b.normals.length; }
+        if (b.indices) {
+          for (let j = 0; j < b.indices.length; j++) idxArr[io + j] = b.indices[j] + vBase;
+          io += b.indices.length;
+        }
+        vBase += Math.floor(bp.length / 3);
+        po += bp.length;
+      }
+      merged.push({ ...list[0], materialKey: k, positions: pos, indices: idxArr, ...(col ? { colors: col } : {}), ...(nrm ? { normals: nrm } : {}) });
+    }
+    node.buffers = merged;
+  };
+  if (handle && typeof handle === 'object') consolidateBuffers(handle.object3D);
   return handle;
 }

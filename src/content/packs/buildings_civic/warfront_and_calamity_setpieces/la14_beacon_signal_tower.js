@@ -550,14 +550,14 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   for (const u of [PLAN_A + 16, PLAN_B - 16]) {
     clothParts.push({
       position: local(u, FLOOR_3 + 30, PLAN_D + 6),
-      size: [0.65, 2.55],
+      size: [0.65, 1.85],
       tint: 0x9e241e,
       pin: 'top',
       amplitude: 0.08,
     });
     clothParts.push({
       position: local(u, FLOOR_3 + 30, PLAN_C - 6),
-      size: [0.65, 2.55],
+      size: [0.65, 1.85],
       tint: 0x9e241e,
       rotationY: Math.PI,
       pin: 'top',
@@ -565,7 +565,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     });
     clothParts.push({
       position: local(PLAN_A - 6, FLOOR_3 + 30, u),
-      size: [0.65, 2.55],
+      size: [0.65, 1.85],
       tint: 0xc9962c,
       rotationY: -Math.PI * 0.5,
       pin: 'top',
@@ -573,7 +573,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     });
     clothParts.push({
       position: local(PLAN_B + 6, FLOOR_3 + 30, u),
-      size: [0.65, 2.55],
+      size: [0.65, 1.85],
       tint: 0xc9962c,
       rotationY: Math.PI * 0.5,
       pin: 'top',

@@ -1245,7 +1245,7 @@ export function buildVisual(ctx = {}) {
     const groups = new Map();
     for (const b of bufs) {
       if (!b || !b.positions || b.positions.length === 0) continue;
-      const k = b.materialKey || b.matKey || 'matte_voxel';
+      const k = b.materialKey || b.matKey || 'skin_living';
       if (!groups.has(k)) groups.set(k, []);
       groups.get(k).push(b);
     }

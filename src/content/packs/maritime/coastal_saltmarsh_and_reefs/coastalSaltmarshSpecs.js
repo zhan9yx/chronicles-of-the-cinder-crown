@@ -331,6 +331,17 @@ export const COASTAL_SALTMARSH_SPECS = Object.freeze([
     rarityTier: 1,
     familyId: 'coastal_saltpan_works',
     variantId: 'salinity_float_gauge_vat',
+    fluidContainers: Object.freeze([
+      Object.freeze({
+        id: 'salinity_float_vat_basin',
+        kind: 'wooden_brine_vat',
+        closedShell: true,
+        initialVolumeLiters: 0,
+        initialMass: 0,
+        capacityLiters: 180,
+        allowedKinds: Object.freeze(['brine', 'water']),
+      }),
+    ]),
     appearanceSignature: 'rattan_hooped_oak_brine_tub_painted_bamboo_hydrometer_float_ladle',
     interactionPurpose: 'brine_density_testing',
     palette: PALETTE_SALTPAN,

@@ -383,7 +383,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
       gy: FLOOR2_Y - 12,
       gz: az,
       rot: [0, Math.PI * 0.5, 0],
-      size: [1.35, 0.95],
+      size: [0.70, 0.95],
       tint: 0x2b5570,
     });
   }
@@ -500,9 +500,9 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
 
   // Customs heraldic banners & warm lanterns flanking portico
   clothRaw.push(
-    { gx: mid - 26, gy: FLOOR2_Y + 14, gz: d + 3.5, size: [0.62, 1.4], tint: 0x2b5570 },
-    { gx: mid + 26, gy: FLOOR2_Y + 14, gz: d + 3.5, size: [0.62, 1.4], tint: 0xd9a848 },
-    { gx: ARC_MID_X, gy: FLOOR2_Y + 2, gz: d + 3.5, size: [0.72, 1.25], tint: 0x2b5570 }
+    { gx: mid - 26, gy: FLOOR2_Y + 14, gz: d + 3.5, size: [0.62, 1.40], tint: 0x2b5570 },
+    { gx: mid + 26, gy: FLOOR2_Y + 14, gz: d + 3.5, size: [0.62, 1.40], tint: 0xd9a848 },
+    { gx: ARC_MID_X, gy: FLOOR2_Y + 2, gz: d + 3.5, size: [0.70, 1.25], tint: 0x2b5570 }
   );
   buildWallLantern(g, mid - 22, GRADE + 38, d + 1, 0, 1, P);
   buildWallLantern(g, mid + 22, GRADE + 38, d + 1, 0, 1, P);

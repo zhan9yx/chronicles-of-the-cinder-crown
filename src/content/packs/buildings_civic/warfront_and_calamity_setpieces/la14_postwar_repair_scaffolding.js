@@ -605,17 +605,17 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   // 10 clothParts: 4 dust/rain canvas tarps on scaffold bays + 6 safety warning pennants
   const bannerAnchors = [
     // 4 construction dust/rain protective tarps
-    { x: A + 30, y: scafY2 + 10, z: D_WALL + 11, axis: 'z', tint: 0xc9bfa8, w: 1.8, h: 2.6, phase: 0.2 },
-    { x: B - 30, y: scafY2 + 10, z: C - 11, axis: 'z', tint: 0xc9bfa8, w: 1.8, h: 2.6, phase: 0.9 },
-    { x: A - 11, y: scafY2 + 10, z: MIDZ + 18, axis: 'x', tint: 0xbeb39b, w: 1.7, h: 2.5, phase: 1.6 },
-    { x: B + 11, y: scafY2 + 10, z: MIDZ - 18, axis: 'x', tint: 0xbeb39b, w: 1.7, h: 2.5, phase: 2.3 },
+    { x: A + 30, y: scafY2 + 10, z: D_WALL + 11, axis: 'z', tint: 0xc9bfa8, w: 0.70, h: 1.85, phase: 0.2 },
+    { x: B - 30, y: scafY2 + 10, z: C - 11, axis: 'z', tint: 0xc9bfa8, w: 0.70, h: 1.85, phase: 0.9 },
+    { x: A - 11, y: scafY2 + 10, z: MIDZ + 18, axis: 'x', tint: 0xbeb39b, w: 0.70, h: 1.85, phase: 1.6 },
+    { x: B + 11, y: scafY2 + 10, z: MIDZ - 18, axis: 'x', tint: 0xbeb39b, w: 0.70, h: 1.85, phase: 2.3 },
     // 6 safety warning flags & restoration guild pennants
-    { x: A - 10, y: scafTop, z: D_WALL + 11, axis: 'z', tint: 0xd48b28, w: 0.85, h: 1.9, phase: 2.9 },
-    { x: B + 10, y: scafTop, z: D_WALL + 11, axis: 'z', tint: 0xd48b28, w: 0.85, h: 1.9, phase: 3.5 },
-    { x: A - 10, y: scafTop, z: C - 11, axis: 'z', tint: 0xb23a2c, w: 0.85, h: 1.9, phase: 4.1 },
-    { x: B + 10, y: scafTop, z: C - 11, axis: 'z', tint: 0xb23a2c, w: 0.85, h: 1.9, phase: 4.7 },
-    { x: MID - 24, y: scafTop, z: D_WALL + 11, axis: 'z', tint: 0xb23a2c, w: 0.9, h: 2.1, phase: 5.3 },
-    { x: MID + 24, y: scafTop, z: D_WALL + 11, axis: 'z', tint: 0xd48b28, w: 0.9, h: 2.1, phase: 5.9 },
+    { x: A - 10, y: scafTop, z: D_WALL + 11, axis: 'z', tint: 0xd48b28, w: 0.70, h: 1.85, phase: 2.9 },
+    { x: B + 10, y: scafTop, z: D_WALL + 11, axis: 'z', tint: 0xd48b28, w: 0.70, h: 1.85, phase: 3.5 },
+    { x: A - 10, y: scafTop, z: C - 11, axis: 'z', tint: 0xb23a2c, w: 0.70, h: 1.85, phase: 4.1 },
+    { x: B + 10, y: scafTop, z: C - 11, axis: 'z', tint: 0xb23a2c, w: 0.70, h: 1.85, phase: 4.7 },
+    { x: MID - 24, y: scafTop, z: D_WALL + 11, axis: 'z', tint: 0xb23a2c, w: 0.70, h: 1.85, phase: 5.3 },
+    { x: MID + 24, y: scafTop, z: D_WALL + 11, axis: 'z', tint: 0xd48b28, w: 0.70, h: 1.85, phase: 5.9 },
   ];
 
   // 11. Materialize exact coordinates for glassPanes, clothParts, interiorMeta, shellSpec & foundationMeta

@@ -626,10 +626,10 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   }
 
   const bannerAnchors = [
-    { x: MID - 26, y: FLOOR3 - 2, z: MID + 56, tint: 0x244673, w: 0.95, h: 2.5, phase: 0.2 },
-    { x: MID + 26, y: FLOOR3 - 2, z: MID + 56, tint: 0x244673, w: 0.95, h: 2.5, phase: 1.0 },
-    { x: MID - 26, y: FLOOR3 - 2, z: MID - 56, tint: 0xb8862e, w: 0.95, h: 2.5, phase: 1.8 },
-    { x: MID + 26, y: FLOOR3 - 2, z: MID - 56, tint: 0xb8862e, w: 0.95, h: 2.5, phase: 2.6 },
+    { x: MID - 34, y: FLOOR3 - 6, z: MID + 56, tint: 0x244673, w: 0.68, h: 1.85, phase: 0.2 },
+    { x: MID + 34, y: FLOOR3 - 6, z: MID + 56, tint: 0x244673, w: 0.68, h: 1.85, phase: 1.0 },
+    { x: MID - 34, y: FLOOR3 - 6, z: MID - 56, tint: 0xb8862e, w: 0.68, h: 1.85, phase: 1.8 },
+    { x: MID + 34, y: FLOOR3 - 6, z: MID - 56, tint: 0xb8862e, w: 0.68, h: 1.85, phase: 2.6 },
   ];
   for (const b of bannerAnchors) {
     g.box(b.x - 5, b.y, b.z - 2, b.x + 5, b.y + 1, b.z + 2, darkIron);

@@ -16,7 +16,7 @@ export const entryId = 'c9_cap_wb_rootwoven_council_spire';
 
 const OLD_VS = 5 / 64;
 const VS = 0.0625; // 16 voxels/m
-const SCALE = 1.16; // Uniform 0.0625m scale within <=8% bbox tolerance & <=335k LOD0 budget
+const SCALE = 1.12; // Uniform 0.0625m scale trimmed cleanly below 330k LOD0 mega cap
 
 function createScaledGrid(fg, topFg, s, dimX, dimY, dimZ) {
   const s0 = (v) => Math.round(v * s);
@@ -874,14 +874,14 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   stampForestLantern(g, B + 10, GRADE, MID + 14, carvedWood, bronzeTrim);
 
   const bannerAnchors = [
-    { x: MID - 24, y: FLOOR3 - 4, z: D_WALL + 10, axis: 'z', tint: 0x2a6b4f, w: 1.05, h: 2.9, phase: 0.2 },
-    { x: MID + 24, y: FLOOR3 - 4, z: D_WALL + 10, axis: 'z', tint: 0x2a6b4f, w: 1.05, h: 2.9, phase: 0.9 },
-    { x: MID - 48, y: PLATE - 8, z: D_WALL + 9, axis: 'z', tint: 0x3b8464, w: 0.95, h: 2.6, phase: 1.5 },
-    { x: MID + 48, y: PLATE - 8, z: D_WALL + 9, axis: 'z', tint: 0x3b8464, w: 0.95, h: 2.6, phase: 2.1 },
-    { x: MID - 24, y: FLOOR3 - 4, z: C - 10, axis: 'z', tint: 0x2a6b4f, w: 1.0, h: 2.7, phase: 2.8 },
-    { x: MID + 24, y: FLOOR3 - 4, z: C - 10, axis: 'z', tint: 0x2a6b4f, w: 1.0, h: 2.7, phase: 3.4 },
-    { x: A - 10, y: FLOOR3 - 4, z: MID, axis: 'x', tint: 0xc49c42, w: 1.0, h: 2.7, phase: 4.1 },
-    { x: B + 10, y: FLOOR3 - 4, z: MID, axis: 'x', tint: 0xc49c42, w: 1.0, h: 2.7, phase: 4.8 },
+    { x: MID - 28, y: FLOOR3 - 4, z: D_WALL + 10, axis: 'z', tint: 0x2a6b4f, w: 0.70, h: 1.85, phase: 0.2 },
+    { x: MID + 28, y: FLOOR3 - 4, z: D_WALL + 10, axis: 'z', tint: 0x2a6b4f, w: 0.70, h: 1.85, phase: 0.9 },
+    { x: MID - 48, y: PLATE - 8, z: D_WALL + 9, axis: 'z', tint: 0x3b8464, w: 0.68, h: 1.85, phase: 1.5 },
+    { x: MID + 48, y: PLATE - 8, z: D_WALL + 9, axis: 'z', tint: 0x3b8464, w: 0.68, h: 1.85, phase: 2.1 },
+    { x: MID - 28, y: FLOOR3 - 4, z: C - 10, axis: 'z', tint: 0x2a6b4f, w: 0.70, h: 1.85, phase: 2.8 },
+    { x: MID + 28, y: FLOOR3 - 4, z: C - 10, axis: 'z', tint: 0x2a6b4f, w: 0.70, h: 1.85, phase: 3.4 },
+    { x: A - 10, y: FLOOR3 - 4, z: MID, axis: 'x', tint: 0xc49c42, w: 0.70, h: 1.85, phase: 4.1 },
+    { x: B + 10, y: FLOOR3 - 4, z: MID, axis: 'x', tint: 0xc49c42, w: 0.70, h: 1.85, phase: 4.8 },
   ];
   for (const b of bannerAnchors) {
     if (b.axis === 'z') {

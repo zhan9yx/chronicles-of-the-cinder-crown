@@ -332,22 +332,9 @@ function sculptCedarBrineVat(g) {
           let fn = staveIdx % 3 === 0 ? CEDAR_WARM : staveIdx % 2 === 0 ? CEDAR_MID : CEDAR_SALTED;
           if (staveSeam) fn = CEDAR_DARK;
           pSet(g, x, y, z, fn, MAT_WOOD);
-        } else if (r < innerR && y <= 43) {
-          // Pure solid micro-voxel jade-teal dense brine body & surface ripples (y = 13..43)
-          if (y === 43) {
-            const ripple = Math.sin(r * 1.15);
-            const fn =
-              r > innerR - 2.0
-                ? BRINE_FOAM
-                : ripple > 0.35
-                  ? BRINE_BRIGHT
-                  : ripple > -0.25
-                    ? BRINE_MID
-                    : BRINE_DEEP;
-            pSet(g, x, y, z, fn, MAT_STONE);
-          } else {
-            pSet(g, x, y, z, y > 39 ? BRINE_MID : BRINE_DEEP, MAT_STONE);
-          }
+        } else if (r < innerR && y <= 14) {
+          // Dry empty closed-bottom coopered cedar vat interior (0L static brine)
+          pSet(g, x, y, z, y === 14 ? CEDAR_SALTED : CEDAR_DARK, MAT_WOOD);
         }
       }
     }
@@ -386,12 +373,12 @@ function sculptCedarBrineVat(g) {
     [38, 44, 29, LOTUS_BRONZE],
     [27, 44, 39, LOTUS_GOLD],
   ];
-  for (const [lx, ly, lz, fn] of lotusFloats) {
-    pEllipsoid(g, lx, ly, lz, 1.8, 1.5, 1.8, fn, MAT_STONE);
+  for (const [lx, _ly, lz, fn] of lotusFloats) {
+    pEllipsoid(g, lx, 16, lz, 1.8, 1.5, 1.8, fn, MAT_STONE);
   }
 
-  // Center brine collar cushion under the kinetic hydrometer at (31, 43, 32)
-  pEllipsoid(g, 31, 43, 32, 2.4, 1.0, 2.4, BRINE_FOAM, MAT_STONE);
+  // Dry coarse sea-salt residue ring at vat floor center under hydrometer base
+  pEllipsoid(g, 31, 15, 32, 2.4, 0.8, 2.4, SALT_SHADOW, MAT_STONE);
 
   // Forged-iron & brass brine drain spigot on -X lower barrel belly (x = 9..16, y = 17..22, z = 31..33)
   pBox(g, 11, 18, 31, 16, 20, 33, BRASS_AGED, MAT_METAL);
@@ -431,8 +418,8 @@ function sculptLadleAndLotusBox(g) {
   pTube(g, 46, 51, 35, 62, 38, 41, 1.15, 1.0, bambooFn, MAT_WOOD);
   // Carved cedar/gourd dipper cup overhanging vat rim at (44, 51, 34)
   pEllipsoid(g, 44, 51, 34, 3.6, 2.8, 3.6, CEDAR_WARM, MAT_WOOD);
-  // Hollow upper dipper rim & fill with bright jade brine sample
-  pBox(g, 42, 52, 32, 46, 54, 36, BRINE_BRIGHT, MAT_STONE);
+  // Dry empty hollowed dipper rim (0L static brine sample)
+  pBox(g, 42, 52, 32, 46, 54, 36, CEDAR_DARK, MAT_WOOD);
   for (let z = 32; z <= 36; z += 1) {
     for (let x = 42; x <= 46; x += 1) {
       g.clear(x, 54, z);
@@ -583,12 +570,25 @@ export function build(id = entryId, ctx = {}) {
   };
 }
 
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'salinity_float_vat_basin',
+    kind: 'wooden_brine_vat',
+    closedShell: true,
+    initialVolumeLiters: 0,
+    initialMass: 0,
+    capacityLiters: 180,
+    allowedKinds: Object.freeze(['brine', 'water']),
+  }),
+]);
+
 export default {
   entryId,
   spec,
   furnishingMeta,
   atomicSpec,
   kineticParts,
+  fluidContainers,
   build,
 };
 

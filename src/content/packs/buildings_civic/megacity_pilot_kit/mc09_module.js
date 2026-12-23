@@ -586,6 +586,29 @@ export function build(...args) {
     const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
     handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: _ROOMKIT_STATUS });
     if (!handle.roomKit) handle.roomKit = roomKit;
+    // Rotate stair spine 180 deg around Y so ascending steps face +Z (FRONT)
+    const rotObj = (node) => {
+      if (!node || typeof node !== 'object') return;
+      if (Array.isArray(node.buffers)) {
+        for (const b of node.buffers) {
+          if (b?.positions) {
+            for (let i = 0; i < b.positions.length; i += 3) {
+              b.positions[i] = -b.positions[i];
+              b.positions[i + 2] = -b.positions[i + 2];
+            }
+          }
+          if (b?.normals) {
+            for (let i = 0; i < b.normals.length; i += 3) {
+              b.normals[i] = -b.normals[i];
+              b.normals[i + 2] = -b.normals[i + 2];
+            }
+          }
+        }
+      }
+      if (Array.isArray(node.children)) node.children.forEach(rotObj);
+    };
+    rotObj(handle.object3D);
+    if (Array.isArray(handle.buffers)) rotObj({ buffers: handle.buffers });
   }
   return handle;
 }

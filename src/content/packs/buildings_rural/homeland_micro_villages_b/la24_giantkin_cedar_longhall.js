@@ -543,15 +543,15 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   // 11. 12 Heavy Tribal Wool-Felt & Fur-Trimmed Hanging Banners (`clothParts: 12 >= 10`)
   const bannerAnchors = [
     // Front facade (4 banners)
-    { axis: 'z', x: A + 21, y: GRADE + 64, z: D_WALL + 4, w: 0.72, h: 1.55, tint: 0x7a2b22, phase: 0.2 },
-    { axis: 'z', x: A + 53, y: GRADE + 64, z: D_WALL + 4, w: 0.72, h: 1.55, tint: 0x3b4f3a, phase: 0.9 },
-    { axis: 'z', x: B - 53, y: GRADE + 64, z: D_WALL + 4, w: 0.72, h: 1.55, tint: 0x3b4f3a, phase: 1.6 },
-    { axis: 'z', x: B - 21, y: GRADE + 64, z: D_WALL + 4, w: 0.72, h: 1.55, tint: 0x7a2b22, phase: 2.3 },
+    { axis: 'z', x: A + 21, y: GRADE + 64, z: D_WALL + 4, w: 0.70, h: 1.55, tint: 0x7a2b22, phase: 0.2 },
+    { axis: 'z', x: A + 53, y: GRADE + 64, z: D_WALL + 4, w: 0.70, h: 1.55, tint: 0x3b4f3a, phase: 0.9 },
+    { axis: 'z', x: B - 53, y: GRADE + 64, z: D_WALL + 4, w: 0.70, h: 1.55, tint: 0x3b4f3a, phase: 1.6 },
+    { axis: 'z', x: B - 21, y: GRADE + 64, z: D_WALL + 4, w: 0.70, h: 1.55, tint: 0x7a2b22, phase: 2.3 },
     // Rear facade (4 banners)
-    { axis: 'z', x: A + 21, y: GRADE + 64, z: C - 4, w: 0.7, h: 1.48, tint: 0x6e3d24, phase: 3.0 },
-    { axis: 'z', x: A + 53, y: GRADE + 64, z: C - 4, w: 0.7, h: 1.48, tint: 0x7a2b22, phase: 3.7 },
-    { axis: 'z', x: B - 53, y: GRADE + 64, z: C - 4, w: 0.7, h: 1.48, tint: 0x7a2b22, phase: 4.4 },
-    { axis: 'z', x: B - 21, y: GRADE + 64, z: C - 4, w: 0.7, h: 1.48, tint: 0x6e3d24, phase: 5.1 },
+    { axis: 'z', x: A + 21, y: GRADE + 64, z: C - 4, w: 0.70, h: 1.48, tint: 0x6e3d24, phase: 3.0 },
+    { axis: 'z', x: A + 53, y: GRADE + 64, z: C - 4, w: 0.70, h: 1.48, tint: 0x7a2b22, phase: 3.7 },
+    { axis: 'z', x: B - 53, y: GRADE + 64, z: C - 4, w: 0.70, h: 1.48, tint: 0x7a2b22, phase: 4.4 },
+    { axis: 'z', x: B - 21, y: GRADE + 64, z: C - 4, w: 0.70, h: 1.48, tint: 0x6e3d24, phase: 5.1 },
     // Left & Right gable facades (2 per side)
     { axis: 'x', x: A - 4, y: GRADE + 64, z: MIDZ - 20, w: 0.68, h: 1.45, tint: 0x843426, phase: 0.6 },
     { axis: 'x', x: A - 4, y: GRADE + 64, z: MIDZ + 20, w: 0.68, h: 1.45, tint: 0x3b4f3a, phase: 1.9 },

@@ -746,7 +746,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   ]) {
     clothParts.push({
       position: local(bx, FLOOR_2 + 24, PLAN_D + 6),
-      size: [0.68, 2.0],
+      size: [0.48, 1.45],
       tint,
       pin: 'top',
       amplitude: 0.06,
@@ -755,7 +755,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   for (const bx of [PLAN_MID - 20, PLAN_MID + 20]) {
     clothParts.push({
       position: local(bx, FLOOR_2 + 22, PLAN_C - 5),
-      size: [0.64, 1.85],
+      size: [0.46, 1.38],
       tint: 0xc9962c,
       rotationY: Math.PI,
       pin: 'top',

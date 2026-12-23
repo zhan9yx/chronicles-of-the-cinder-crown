@@ -1439,6 +1439,17 @@ const RAW_PROP_ENCOUNTER_SPECS = Object.freeze([
   // 14. 古井异响
   {
     id: 'c6_enc_old_well_rumble',
+    fluidContainers: Object.freeze([
+      Object.freeze({
+        id: 'fc_ancient_well_rumble_shaft',
+        kind: 'village_stone_well',
+        closedShell: true,
+        initialVolumeLiters: 0,
+        initialMass: 0,
+        capacityLiters: 1200,
+        allowedKinds: Object.freeze(['water']),
+      }),
+    ]),
     name: '古井异响',
     nameEn: 'Rumbling Mossy Village Well',
     lore: '荒村石井口架着腐朽辘轳，井底每隔片刻便传来铁链刮擦砖壁的闷响，井沿还丢着半截新断麻绳。',

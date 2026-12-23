@@ -268,7 +268,7 @@ const bootSole = paint('ashlar', 0x26211e);
 
 function createSculptHelpers(g, ox, oy, oz) {
   const sample = (col, x, y, z) => (typeof col === 'function' ? col(x, y, z) : col);
-  const normMat = (m) => (m === 'skin_living' || m === 'eye_cornea' || m === 'eyelid_skin') ? m : 'matte_voxel';
+  const normMat = (m) => (m === 'skin_living' || m === 'eye_cornea' || m === 'eyelid_skin') ? m : 'skin_living';
   return {
     set(x, y, z, col, matKey = 'skin_living') {
       const ix = Math.round(x);

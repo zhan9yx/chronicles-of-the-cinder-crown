@@ -889,19 +889,19 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     // Front launch crossbar & eave wind-signal flags (4)
     { gx: MID - 14, gy: PLATE - 6, gz: D + 24, size: [0.55, 1.75], tint: 0xc23f32, phase: 0.1 },
     { gx: MID + 14, gy: PLATE - 6, gz: D + 24, size: [0.55, 1.75], tint: 0xdba032, phase: 0.8 },
-    { gx: A - 6, gy: PLATE - 10, gz: D + 14, size: [0.72, 1.55], tint: 0x2f704c, phase: 0.3 },
-    { gx: B + 6, gy: PLATE - 10, gz: D + 14, size: [0.72, 1.55], tint: 0x2f7d84, phase: 1.2 },
+    { gx: A - 6, gy: PLATE - 10, gz: D + 14, size: [0.70, 1.55], tint: 0x2f704c, phase: 0.3 },
+    { gx: B + 6, gy: PLATE - 10, gz: D + 14, size: [0.70, 1.55], tint: 0x2f7d84, phase: 1.2 },
     // West gallery wind-signal streamers (3)
-    { gx: A - 14, gy: PLATE - 10, gz: C + 14, size: [0.7, 1.65], tint: 0xdba032, rot: [0, 1.570796, 0], phase: 0.4 },
-    { gx: A - 14, gy: PLATE - 10, gz: MID_Z, size: [0.7, 1.65], tint: 0xc23f32, rot: [0, 1.570796, 0], phase: 1.3 },
-    { gx: A - 14, gy: PLATE - 10, gz: D - 14, size: [0.7, 1.65], tint: 0x2f704c, rot: [0, 1.570796, 0], phase: 2.1 },
+    { gx: A - 14, gy: PLATE - 10, gz: C + 14, size: [0.70, 1.65], tint: 0xdba032, rot: [0, 1.570796, 0], phase: 0.4 },
+    { gx: A - 14, gy: PLATE - 10, gz: MID_Z, size: [0.70, 1.65], tint: 0xc23f32, rot: [0, 1.570796, 0], phase: 1.3 },
+    { gx: A - 14, gy: PLATE - 10, gz: D - 14, size: [0.70, 1.65], tint: 0x2f704c, rot: [0, 1.570796, 0], phase: 2.1 },
     // East gallery wind-signal streamers (3)
-    { gx: B + 14, gy: PLATE - 10, gz: C + 14, size: [0.7, 1.65], tint: 0x2f7d84, rot: [0, 1.570796, 0], phase: 0.6 },
-    { gx: B + 14, gy: PLATE - 10, gz: MID_Z, size: [0.7, 1.65], tint: 0xdba032, rot: [0, 1.570796, 0], phase: 1.5 },
-    { gx: B + 14, gy: PLATE - 10, gz: D - 14, size: [0.7, 1.65], tint: 0xc23f32, rot: [0, 1.570796, 0], phase: 2.4 },
+    { gx: B + 14, gy: PLATE - 10, gz: C + 14, size: [0.70, 1.65], tint: 0x2f7d84, rot: [0, 1.570796, 0], phase: 0.6 },
+    { gx: B + 14, gy: PLATE - 10, gz: MID_Z, size: [0.70, 1.65], tint: 0xdba032, rot: [0, 1.570796, 0], phase: 1.5 },
+    { gx: B + 14, gy: PLATE - 10, gz: D - 14, size: [0.70, 1.65], tint: 0xc23f32, rot: [0, 1.570796, 0], phase: 2.4 },
     // Rear gallery wind-signal banners (2)
-    { gx: MID - 22, gy: PLATE - 10, gz: C - 14, size: [0.75, 1.65], tint: 0x2f704c, phase: 0.9 },
-    { gx: MID + 22, gy: PLATE - 10, gz: C - 14, size: [0.75, 1.65], tint: 0xdba032, phase: 1.9 },
+    { gx: MID - 22, gy: PLATE - 10, gz: C - 14, size: [0.70, 1.65], tint: 0x2f704c, phase: 0.9 },
+    { gx: MID + 22, gy: PLATE - 10, gz: C - 14, size: [0.70, 1.65], tint: 0xdba032, phase: 1.9 },
   ];
 
   const clothParts = Object.freeze(

@@ -78,6 +78,7 @@ export const fluidContainers = Object.freeze([
     id: 'fc_ancient_well_rumble_shaft',
     kind: 'village_stone_well',
     closedShell: true,
+    initialVolumeLiters: 0,
     initialMass: 0,
     capacityL: 24.45,
     floorY: r4(FLOOR_V * VOXEL_SIZE),

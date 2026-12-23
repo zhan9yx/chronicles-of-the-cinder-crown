@@ -271,41 +271,23 @@ function buildGeometry(g) {
     }
   }
 
-  // 3. Glowing emerald-lime bubbling brew & froth clusters
+  // 3. Dry empty closed-bottom iron cauldron interior (0L static liquid; dynamic brew fills fluidContainers at runtime)
   const brewY = 39;
-  for (let dz = -15; dz <= 15; dz++) {
-    for (let dx = -15; dx <= 15; dx++) {
-      const d = Math.hypot(dx, dz);
-      if (d <= 15.2) {
-        const n = hash2(cx + dx * 2, cz + dz * 2);
-        const col = d < 6 ? PAL.brewBright : (n > 0.55 ? PAL.brewMid : PAL.brewDeep);
-        setSafe(g, cx + dx, brewY, cz + dz, col, MAT_RUNE);
+  for (let dz = -14; dz <= 14; dz++) {
+    for (let dx = -14; dx <= 14; dx++) {
+      if (Math.hypot(dx, dz) <= 13.8) {
+        setSafe(g, cx + dx, 20, cz + dz, PAL.ironDark || PAL.ironRim, MAT_FORGED);
       }
     }
   }
-  // Rising froth bubbles & floating glow beads
-  const bubbles = [
-    [-5, 2, 2.2], [4, -4, 2.8], [6, 5, 1.9], [-6, -6, 2.4], [0, 0, 2.6], [-2, 8, 1.7],
-  ];
-  for (const [bx, bz, br] of bubbles) {
-    for (let dy = 0; dy <= Math.ceil(br); dy++) {
-      for (let dz = -Math.ceil(br); dz <= Math.ceil(br); dz++) {
-        for (let dx = -Math.ceil(br); dx <= Math.ceil(br); dx++) {
-          if (dx * dx + dy * dy + dz * dz <= br * br) {
-            setSafe(g, cx + bx + dx, brewY + 1 + dy, cz + bz + dz, dy >= 1 ? PAL.brewBright : PAL.brewMid, MAT_RUNE);
-          }
-        }
-      }
-    }
-  }
-  // Wispy glowing vapor puffs curling above cauldron
-  const puffs = [[-4, 48, 2, 1.6], [3, 55, -3, 2.0], [-2, 63, 1, 1.5], [4, 70, 2, 1.2]];
-  for (const [px, py, pz, pr] of puffs) {
-    buildLine3D(g, cx + px, py, cz + pz, cx + px, py + 1, cz + pz, pr, PAL.brewBright, MAT_RUNE);
+  // Faint soot/residue speckles on dry inner rim without baked liquid plane
+  const residueSpots = [[-6, 4], [5, -5], [2, 8], [-4, -7]];
+  for (const [rx, rz] of residueSpots) {
+    setSafe(g, cx + rx, 21, cz + rz, PAL.brewDeep, MAT_GLAZE);
   }
 
-  // 4. Long iron stirring ladle leaning diagonally out of cauldron
-  buildLine3D(g, cx - 3, brewY - 2, cz - 2, cx + 18, 68, cz - 6, 0.9, PAL.ironRim, MAT_FORGED);
+  // 4. Long iron stirring ladle resting diagonally inside the dry cauldron
+  buildLine3D(g, cx - 4, 21, cz - 2, cx + 18, 68, cz - 6, 0.9, PAL.ironRim, MAT_FORGED);
   // Ladle handle hook
   buildLine3D(g, cx + 18, 68, cz - 6, cx + 21, 66, cz - 6, 0.8, PAL.brassMid, MAT_BRASS);
 
@@ -335,6 +317,17 @@ export function build(idOrOpts = ENTRY_ID, maybeOpts = {}) {
   handle.materialKeys = [...MATERIAL_KEYS];
   handle.interactionSockets = interactionSockets;
   handle.atomicSpec = ATOMIC_SPEC;
+  handle.fluidContainers = Object.freeze([
+    Object.freeze({
+      id: 'alchemy_cauldron_basin',
+      kind: 'cauldron',
+      closedShell: true,
+      initialVolumeLiters: 0,
+      initialMass: 0,
+      capacityLiters: 140,
+      allowedKinds: Object.freeze(['potion', 'water', 'oil']),
+    }),
+  ]);
   handle.groundOffsetY = 0;
   return handle;
 }
