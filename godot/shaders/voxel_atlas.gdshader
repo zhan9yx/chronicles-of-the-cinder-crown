@@ -43,6 +43,10 @@ uniform float ao_strength : hint_range(0.0, 1.0) = 0.78;
 uniform float emissive_strength : hint_range(0.0, 8.0) = 2.0;
 uniform float wetness_factor : hint_range(0.0, 1.0) = 0.0;
 instance uniform float instance_wetness : hint_range(0.0, 1.0) = 0.0;
+// Opt in only on the urban building batch. Other users of this atlas retain
+// their own INSTANCE_CUSTOM layout (including creatures and vegetation).
+instance uniform bool urban_finish_enabled = false;
+instance uniform vec4 urban_height_plane = vec4(0.0);
 
 uniform float default_roughness : hint_range(0.0, 1.0) = 0.70;
 uniform float default_metallic : hint_range(0.0, 1.0) = 0.0;
@@ -83,9 +87,13 @@ uniform vec3 night_sky_color : source_color = vec3(0.045, 0.068, 0.125);
 uniform float daylight_factor : hint_range(0.0, 1.0) = 1.0;
 
 varying vec3 v_world_pos;
+varying flat vec4 v_urban_finish;
+varying float v_building_height;
 
 void vertex() {
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_urban_finish = INSTANCE_CUSTOM;
+	v_building_height = dot(urban_height_plane, vec4(VERTEX, 1.0));
 }
 
 void fragment() {
@@ -196,6 +204,23 @@ void fragment() {
 		semantic_mat_id == 23 || semantic_mat_id == 24 || semantic_mat_id == 29
 	);
 	if (is_arch_or_nature && emission_mask < 0.05) {
+		if (urban_finish_enabled) {
+			// Preserve painted value, wear and seams across the building's atlas pages.
+			// Older opaque house pages use matte_voxel (29) for both wall and
+			// roof. Ease in a weaker tint on the upper courses of those pages.
+			float tile_mix = (semantic_mat_id == 6) ? 0.42 : 0.0;
+			if (semantic_mat_id == 29) {
+				tile_mix = 0.30 * smoothstep(0.58, 0.80, v_building_height);
+			}
+			if ((semantic_mat_id >= 2 && semantic_mat_id <= 4) || semantic_mat_id == 29) {
+				base_albedo *= mix(vec3(0.93, 0.94, 0.96), vec3(1.11, 1.04, 0.92), v_urban_finish.a);
+			}
+			if (tile_mix > 0.0) {
+				float value = seed_linear_luma(base_albedo);
+				vec3 tile = v_urban_finish.rgb * (value / max(seed_linear_luma(v_urban_finish.rgb), 0.025));
+				base_albedo = mix(base_albedo, min(tile, vec3(1.0)), tile_mix);
+			}
+		}
 		float micro_r = seed_reg_noise2(v_world_pos.xz * 2.4 + vec2(v_world_pos.y * 1.9, -v_world_pos.y * 1.3));
 		roughness_val = clamp(roughness_val + (micro_r - 0.5) * 0.06 * detail_aa, 0.18, 0.84);
 		vec3 macro_arch = seed_eval_macro_geological_breakup(

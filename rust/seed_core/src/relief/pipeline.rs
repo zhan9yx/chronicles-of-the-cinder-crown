@@ -3427,8 +3427,8 @@ fn protected_volume_bounds_xz(pv: &ProtectedVolume) -> Option<[f64; 4]> {
     }
 }
 
-fn count_road_boulder_intrusions(
-    communities: &[HabitatCommunityResult],
+fn count_road_boulder_intrusions<'a>(
+    communities: impl IntoIterator<Item = &'a HabitatCommunityResult>,
     outcrops: &[HabitatInstance],
     street_frontages: &[super::composition_spec::StreetFrontageSpec],
     climbing_streets: &StreetGraph,
@@ -3436,7 +3436,7 @@ fn count_road_boulder_intrusions(
 ) -> usize {
     let mut intrusions = 0usize;
     let all_boulders = communities
-        .iter()
+        .into_iter()
         .flat_map(|c| c.instances.iter())
         .filter(|i| i.layer == HabitatLayer::Boulder)
         .chain(outcrops.iter());
@@ -4114,6 +4114,8 @@ pub struct SiteSolutionSummaryV7 {
     pub water_contour_segment_count: usize,
     pub water_all_structures_grounded: bool,
     pub habitat_community_v07_count: usize,
+    #[serde(default)]
+    pub road_boulder_intrusions: usize,
     pub canopy_patch_count: usize,
     pub geological_outcrop_count: usize,
     pub ridge_anchor_count: usize,
@@ -5054,6 +5056,13 @@ impl ReliefWorldPipeline {
             ));
         }
         geological_outcrops.sort_by(|a, b| a.instance_id.cmp(&b.instance_id));
+        let road_boulder_intrusions = count_road_boulder_intrusions(
+            habitat_communities_v07.iter().map(|community| &community.base),
+            &geological_outcrops,
+            &merged_street_frontages,
+            &climbing_streets,
+            &metrics_catalog,
+        );
 
         // 10. Geological Ridge Skeleton (`WP-070-Q` `sample_ridge_system` + ridge `CanopyPatch`es).
         let ridge_coords = if options.ridge_anchor_coords_xz.is_empty() {
@@ -5247,6 +5256,7 @@ impl ReliefWorldPipeline {
                 water_contour_segment_count: 0,
                 water_all_structures_grounded: false,
                 habitat_community_v07_count: 0,
+                road_boulder_intrusions,
                 canopy_patch_count: 0,
                 geological_outcrop_count: 0,
                 ridge_anchor_count: 0,

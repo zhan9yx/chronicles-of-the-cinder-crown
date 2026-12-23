@@ -16,6 +16,7 @@ render_mode cull_disabled, depth_draw_opaque, blend_mix;
 #include "res://shaders/seed_horizon_aerial.gdshaderinc"
 
 uniform int render_style : hint_range(0, 1) = 0;
+uniform int optics_tier : hint_range(0, 4) = 3;
 
 uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nearest;
 
@@ -77,6 +78,9 @@ float vnoise(vec2 p) {
 }
 
 float fbm_cascade(vec2 p) {
+	if (optics_tier < 3) {
+		return vnoise(p);
+	}
 	float v = 0.0;
 	float amp = 0.55;
 	for (int i = 0; i < 3; i++) {
@@ -87,6 +91,16 @@ float fbm_cascade(vec2 p) {
 	return v;
 }
 
+// Advection by travel time from the lip. Multiplying elapsed time by
+// local velocity used to stretch the streaks more each second.
+float fall_phase(float drop, float flow) {
+	float entry_speed = max(0.1, fall_speed_mps * mix(0.22, 0.52, clamp(flow, 0.0, 1.0)));
+	float distance_m = max(drop_height_m, 0.01) * drop;
+	float speed = sqrt(entry_speed * entry_speed + 19.62 * distance_m);
+	float travel_s = (2.0 * distance_m) / (entry_speed + speed);
+	return (travel_s - sim_time) * 3.6;
+}
+
 void vertex() {
 	// UV.y = 0 at cliff lip crest, UV.y = 1 at plunge pool base
 	float drop_t = clamp(UV.y, 0.0, 1.0);
@@ -95,14 +109,10 @@ void vertex() {
 	// Sluice-gate flow conservation gate: strictly 0 when discharge_rate <= 0.0001
 	float flow_gate = smoothstep(0.0001, 0.04, discharge_rate);
 	float flow_scale = clamp(discharge_rate, 0.0, 1.5);
-	float eff_fall_speed = fall_speed_mps * mix(0.55, 1.12, clamp(flow_scale, 0.0, 1.0));
-
-	// Gravity-accelerated cascade velocity profile along the drop
-	float vel_ratio = sqrt(0.28 + drop_t * 1.45);
-	float scroll_y = drop_t * (drop_height_m * 0.35) - sim_time * (eff_fall_speed * 0.24 * vel_ratio);
+	float scroll_y = fall_phase(drop_t, flow_scale);
 	vec2 surge_uv = vec2(UV.x * 5.2, scroll_y);
 	float surge_a = fbm_cascade(surge_uv);
-	float surge_b = fbm_cascade(surge_uv * vec2(2.1, 1.45) + vec2(4.2, -sim_time * 1.35));
+	float surge_b = fbm_cascade(surge_uv * vec2(2.1, 1.45) + vec2(4.2, 1.35));
 	float surge = mix(surge_a, surge_b, 0.42);
 	v_surge_intensity = surge;
 
@@ -157,13 +167,13 @@ void fragment() {
 		float px = 24.0;
 		base_uv = floor(UV * px) / px;
 	}
-	float accel_rate = fall_speed_mps * (0.20 + 0.16 * v_drop_01) * mix(0.65, 1.1, clamp(flow_strength, 0.0, 1.0));
-	vec2 warp_uv = vec2(base_uv.x * 4.5, base_uv.y * 3.2 - sim_time * accel_rate * 0.55);
-	float warp_x = (vnoise(warp_uv) - 0.5) * 0.16;
-	float warp_y = (vnoise(warp_uv * 1.8 + vec2(5.1, 2.7)) - 0.5) * 0.12;
-
-	vec2 fast_vein_uv = vec2(base_uv.x * 9.5 + warp_x, base_uv.y * 5.0 - sim_time * accel_rate + warp_y);
-	vec2 deep_core_uv = vec2(base_uv.x * 4.2 - warp_x * 0.7, base_uv.y * 2.6 - sim_time * accel_rate * 0.62);
+	float phase = fall_phase(base_uv.y, flow_strength);
+	float warp_x = (v_surge_intensity - 0.5) * 0.32;
+	if (optics_tier >= 3) {
+		warp_x += (vnoise(vec2(base_uv.x * 4.5, phase * 0.55)) - 0.5) * 0.16;
+	}
+	vec2 fast_vein_uv = vec2(base_uv.x * 12.0 + warp_x, phase * 1.45);
+	vec2 deep_core_uv = vec2(base_uv.x * 4.2 - warp_x * 0.7, phase * 0.62);
 
 	float fast_streaks = fbm_cascade(fast_vein_uv);
 	float core_churn = fbm_cascade(deep_core_uv);
@@ -173,11 +183,12 @@ void fragment() {
 	float core_absorption = 1.0 - exp(-optical_thickness * 1.15);
 
 	// Turbulent aerated whitewater core: intensifies with drop speed, crest lip, and plunge impact
-	float lip_foam = (1.0 - smoothstep(0.0, 0.18, v_drop_01)) * 0.75;
-	float drop_aeration = smoothstep(0.12, 0.92, v_drop_01) * 0.62;
-	float streak_foam = smoothstep(0.38, 0.78, fast_streaks * 0.65 + core_churn * 0.45);
-	float eff_plunge_collar = clamp(v_plunge_collar * mist_gate, 0.0, 1.0);
-	float aeration = clamp((lip_foam + drop_aeration * streak_foam * (0.65 + 0.35 * spray_gate) + eff_plunge_collar * 0.85) * aeration_core_strength, 0.0, 1.0);
+	float lip_foam = (1.0 - smoothstep(0.0, 0.16, v_drop_01)) * (0.18 + 0.45 * core_churn);
+	float drop_aeration = smoothstep(0.04, 0.90, v_drop_01);
+	float streak_foam = smoothstep(0.38, 0.76, fast_streaks * 0.73 + core_churn * 0.32);
+	float eff_plunge_collar = clamp(v_plunge_collar * mist_gate * (0.48 + core_churn), 0.0, 1.0);
+	float spray = drop_aeration * streak_foam * (0.42 + 0.52 * spray_gate);
+	float aeration = clamp(((lip_foam + spray) * sqrt(flow_strength) + eff_plunge_collar * 0.85) * aeration_core_strength, 0.0, 1.0);
 
 	if (render_style == 1) {
 		aeration = floor(aeration * 4.0 + 0.5) / 4.0;
@@ -204,7 +215,7 @@ void fragment() {
 	float back_scatter = pow(clamp(dot(-world_v, sun_n), 0.0, 1.0), 3.0) * smoothstep(0.04, 0.25, sun_elev);
 	vec3 light_tint = mix(sky_ambient_color * clamp(ambient_energy * 1.4, 0.2, 1.2), sun_color * clamp(sun_energy / 2.6, 0.4, 1.35), sun_wrap * 0.65);
 
-	vec3 water_body = mix(core_water_color, deep_vein_color, clamp(core_absorption * 0.68, 0.0, 0.85));
+	vec3 water_body = mix(core_water_color, deep_vein_color, clamp(core_absorption * (1.1 - core_churn), 0.0, 0.85));
 	vec3 aerated_body = mix(water_body, aerated_foam_color, aeration);
 	vec3 final_rgb = mix(aerated_body, mist_collar_color, eff_plunge_collar * 0.72);
 	final_rgb *= mix(vec3(0.22), mix(vec3(1.0), light_tint, 0.42), day);
@@ -216,7 +227,7 @@ void fragment() {
 
 	ALBEDO = final_rgb;
 	// Forward-scattered sunlit spray sheen only during day & active discharge (0 at night / when dry)
-	float sss_energy = (0.045 * aeration + 0.075 * eff_plunge_collar * back_scatter) * day * flow_gate * clamp(lighting_exposure, 0.5, 1.8);
+	float sss_energy = (0.045 * aeration + 0.075 * eff_plunge_collar * back_scatter) * day * flow_gate * clamp(lighting_exposure, 0.5, 1.8) * clamp(sun_energy / 2.6, 0.0, 1.0);
 	EMISSION = mix(aerated_foam_color, sun_color, 0.45) * sss_energy;
 	ROUGHNESS = clamp(mix(0.14, 0.52, max(aeration, eff_plunge_collar)), 0.10, 0.75);
 	METALLIC = 0.0;

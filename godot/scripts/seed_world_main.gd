@@ -61,6 +61,7 @@ const V06_CITY_COMPOSITION_RUNTIME_PATH: String = "res://scripts/seed_city_compo
 const V06_COMPOSITION_PLAN_PATH: String = "res://data/capital_composition_v06.json"
 const V07_VISUAL_TOUR_CONFIG_PATH: String = "res://data/visual_tour_v07.json"
 const PROP_DRESSER_PATH: String = "res://scripts/seed_prop_dresser.gd"
+const WildernessComposition = preload("res://scripts/seed_wilderness_composition.gd")
 const ROOM_STREAM_PATH: String = "res://scripts/room_stream.gd"
 const PROP_VIEWER_THROTTLE_S: float = 0.25
 const PROP_VIEWER_MOVE_M: float = 2.0
@@ -257,6 +258,8 @@ var _last_atmo_sun_elev_deg: float = -999.0
 var _last_atmo_preset_id: String = ""
 var _last_atmo_weather_index: int = -1
 var _last_atmo_quality_tier: String = ""
+var _sky_biome_cell := Vector2i.MAX
+var _sky_biome_alpine: bool = false
 var _player_input_enabled: bool = false
 var _v5_init_order_trace: Array[String] = []
 var _city_composition_runtime: SeedCityCompositionRuntime = null
@@ -810,6 +813,8 @@ func cleanup() -> void:
 	_last_atmo_preset_id = ""
 	_last_atmo_weather_index = -1
 	_last_atmo_quality_tier = ""
+	_sky_biome_cell = Vector2i.MAX
+	_sky_biome_alpine = false
 	SeedReliefSkyline.invalidate_aerial_material_cache(self)
 	_v5_init_order_trace.clear()
 	_player_input_enabled = false
@@ -1999,9 +2004,12 @@ func _init_world_v5_relief_frozen_order() -> Variant:
 				var prep_res: Dictionary = _city_composition_runtime.prepare_composition(
 					_world_gen_node,
 					_world_seed,
-					V06_COMPOSITION_PLAN_PATH
+					V06_COMPOSITION_PLAN_PATH,
+					_v7_site_solution if v7_site_solved else {}
 				)
 				v6_prepared = bool(prep_res.get("ok", false))
+				if not v6_prepared and v7_site_solved:
+					push_warning("SeedWorldMain: unable to project solved capital (%s). Check the installed seed_gdext version." % str(prep_res.get("reason", "")))
 				if v6_prepared:
 					if _v7_site_revision_id <= 0:
 						_v7_site_revision_id = maxi(1, _city_layout_revision)
@@ -4248,6 +4256,9 @@ func _wire_player_and_hud() -> void:
 			hud.bind_player_controller(player)
 		hud.configure_districts(_districts)
 		hud.configure_playable_races(PLAYABLE_RACES, _selected_character_id)
+		# The live tool dispatcher ends at the map. Tactical mode currently
+		# changes combat pacing but has no world command to advance a round.
+		hud.configure_world_actions(8, hud.end_turn_requested.has_connections())
 		if hud.has_signal("hotbar_slot_selected") and not hud.hotbar_slot_selected.is_connected(select_hotbar_slot):
 			hud.hotbar_slot_selected.connect(select_hotbar_slot)
 		if not hud.modal_visibility_changed.is_connected(_on_hud_modal_changed):
@@ -4359,6 +4370,10 @@ func _input(event: InputEvent) -> void:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
 		if mb.pressed and (hud == null or (not hud.is_panel_open() and not hud.is_npc_dialogue_open())):
 			if mb.button_index == MOUSE_BUTTON_LEFT:
+				# Let Controls receive a free-pointer click before consuming it as
+				# a weapon/tool action. Captured aiming never uses the HUD hit test.
+				if not _cursor_locked and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and hud != null and hud.is_world_hud_pointer_control(mb.position):
+					return
 				trigger_primary_action()
 				get_viewport().set_input_as_handled()
 				return
@@ -4932,13 +4947,30 @@ func _step_hero_animation_and_cloth(delta: float) -> void:
 					_hero_xpbd_last_audit = audit_v as Dictionary
 
 
+## The desktop cycle has no snow mode. Use the same eight-biome field as the
+## wilderness, independent of props, render distance and the player's altitude.
+## Sample cell centres so taking another route or restoring a save cannot
+## change the recognised biome at a boundary.
+func _is_alpine_sky_position(pos: Vector3) -> bool:
+	if not pos.is_finite() or not is_instance_valid(_terrain_streamer):
+		return false
+	var cell := Vector2i(floori(pos.x / 16.0), floori(pos.z / 16.0))
+	if cell != _sky_biome_cell:
+		var sample := _sample_wilderness_point((cell.x + 0.5) * 16.0, (cell.y + 0.5) * 16.0)
+		_sky_biome_cell = cell
+		_sky_biome_alpine = bool(sample.get("ok", false)) and not bool(sample.get("in_capital_bounds", true)) and sample.get("biome_id") == "alpine_snowpeak"
+	return _sky_biome_alpine
+
+
 func _step_v02_subsystems(delta: float, day_phase: float) -> void:
 	var p_pos: Vector3 = player.global_position if player != null else Vector3.ZERO
 	var w_id: String = str(WEATHER_MODES[_weather_index]["id"])
 
 	if _atmosphere_v2 != null and is_instance_valid(_atmosphere_v2):
 		if _atmosphere_v2.has_method("step_atmosphere"):
-			_atmosphere_v2.call("step_atmosphere", delta, p_pos)
+			var indoors := _is_in_dungeon()
+			var alpine := not indoors and w_id == "clear" and _is_alpine_sky_position(p_pos)
+			_atmosphere_v2.call("step_atmosphere", delta, p_pos, indoors, alpine)
 
 	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
 		if player != null and player.camera != null:
@@ -5090,6 +5122,10 @@ func _get_active_wind_vector(weather_id: String) -> Vector3:
 			return Vector3(1.1, 0.0, -0.7)
 
 
+func _is_in_dungeon() -> bool:
+	return is_instance_valid(_dungeon_delve) and _dungeon_delve.has_method("is_in_dungeon") and bool(_dungeon_delve.call("is_in_dungeon"))
+
+
 func _step_audio_and_footsteps(delta: float) -> void:
 	if _audio_director == null or not is_instance_valid(_audio_director):
 		return
@@ -5098,7 +5134,7 @@ func _step_audio_and_footsteps(delta: float) -> void:
 	var hour_f: float = _world_minutes / 60.0
 	var hydro_p: Vector3 = hydro_anchor.global_position if hydro_anchor != null else Vector3(-318.0, 34.0, -482.0)
 	var wheel_w: float = waterwheel_rig.get_angular_velocity_rad_s() if waterwheel_rig != null else 0.0
-	var is_indoors: bool = (_dungeon_delve != null and is_instance_valid(_dungeon_delve) and _dungeon_delve.has_method("is_in_dungeon") and bool(_dungeon_delve.call("is_in_dungeon")))
+	var is_indoors: bool = _is_in_dungeon()
 
 	if _audio_director.has_method("set_listener_orientation") and player != null:
 		var fwd: Vector3 = _get_player_forward()
@@ -12557,12 +12593,20 @@ func _hydrate_single_wilderness_chunk(
 
 	var t_a := Vector2(center_x - dir_x * 22.0, center_z - dir_z * 22.0)
 	var t_b := Vector2(center_x + dir_x * 22.0, center_z + dir_z * 22.0)
-	var y_a: float = float(_sample_wilderness_point(t_a.x, t_a.y).get("height_m", base_y))
-	var y_b: float = float(_sample_wilderness_point(t_b.x, t_b.y).get("height_m", base_y))
+	var trails: Array = []
+	if WildernessComposition.is_camp_cell(Vector2i(cx, cz), _world_seed) and WildernessComposition.dry_site(samp, 15.0, 0.5):
+		var a := _sample_wilderness_point(t_a.x, t_a.y)
+		var b := _sample_wilderness_point(t_b.x, t_b.y)
+		if WildernessComposition.dry_site(a, 18.0, 0.25) and WildernessComposition.dry_site(b, 18.0, 0.25):
+			trails.append([[t_a.x, a.height_m, t_a.y], [t_b.x, b.height_m, t_b.y]])
 
 	var fork_x: float = center_x + perp_x * 6.0
 	var fork_z: float = center_z + perp_z * 6.0
-	var fork_y: float = float(_sample_wilderness_point(fork_x, fork_z).get("height_m", base_y))
+	var forks: Array = []
+	if not trails.is_empty() or _wilderness_chunk_hash(cx, cz, 71) % 4 == 0:
+		var fork := _sample_wilderness_point(fork_x, fork_z)
+		if WildernessComposition.dry_site(fork, 16.0, 0.2):
+			forks.append([fork_x, fork.height_m, fork_z])
 
 	var trunks: Array = []
 	for ti: int in range(2):
@@ -12570,11 +12614,13 @@ func _hydrate_single_wilderness_chunk(
 		var tx: float = center_x + dir_x * (12.0 * sgn) + perp_x * (14.0 * (-sgn))
 		var tz: float = center_z + dir_z * (12.0 * sgn) + perp_z * (14.0 * (-sgn))
 		var tsamp: Dictionary = _sample_wilderness_point(tx, tz)
+		if not WildernessComposition.dry_site(tsamp, 18.0, 0.05):
+			continue
 		trunks.append({
 			"id": "%s_trunk_%d" % [region_id, ti],
 			"pos": [tx, float(tsamp.get("height_m", base_y)), tz],
 			"trunk_radius_m": 0.42,
-			"slope_deg": clampf(float(tsamp.get("slope_deg", 5.0)), 0.0, 22.0),
+			"slope_deg": tsamp.slope_deg,
 		})
 
 	var wilds_req: Dictionary = {
@@ -12585,12 +12631,8 @@ func _hydrate_single_wilderness_chunk(
 		"chunk_z": cz,
 		"chunk_size_m": WILDERNESS_CHUNK_SIZE_M,
 		"biome": biome_id,
-		"trail_polylines": [
-			[[t_a.x, y_a, t_a.y], [t_b.x, y_b, t_b.y]],
-		],
-		"trail_forks": [
-			[fork_x, fork_y, fork_z],
-		],
+		"trail_polylines": trails,
+		"trail_forks": forks,
 		"mature_tree_trunks": trunks,
 		"capital_mask_rects": cap_masks_arr,
 		"diorama_clearings": dio_clearings,
@@ -12613,21 +12655,24 @@ func _hydrate_single_wilderness_chunk(
 	var registry_mounted: Array[String] = []
 	var chunk_seed: int = _wilderness_chunk_hash(cx, cz, 97)
 	if _catalog_spawner_registry != null and _hydrator != null and _hydrator.has_method("hydrate_asset"):
-		var picked_entries: Array[Dictionary] = []
+		var nature: Array = []
+		var story: Array = []
 		if _catalog_spawner_registry.has_method("pick_biome_nature"):
-			var b_picks: Variant = _catalog_spawner_registry.call("pick_biome_nature", biome_id, base_y, slope_deg, near_water, 2, chunk_seed, true)
-			if b_picks is Array:
-				for bp: Variant in (b_picks as Array):
-					if bp is Dictionary and bool((bp as Dictionary).get("baked", false)):
-						picked_entries.append(bp as Dictionary)
-		if _catalog_spawner_registry.has_method("pick_narrative_props"):
-			var n_picks: Variant = _catalog_spawner_registry.call("pick_narrative_props", "wilderness", biome_id, 1, chunk_seed + 7, true)
-			if n_picks is Array:
-				for np: Variant in (n_picks as Array):
-					if np is Dictionary and bool((np as Dictionary).get("baked", false)):
-						picked_entries.append(np as Dictionary)
-
-		for pi: int in range(mini(picked_entries.size(), 2)):
+			nature = _catalog_spawner_registry.call("pick_biome_nature", biome_id, base_y, slope_deg, near_water, 2, chunk_seed, true)
+		if not forks.is_empty() and _catalog_spawner_registry.has_method("pick_narrative_props"):
+			story = _catalog_spawner_registry.call("pick_narrative_props", "wilderness", biome_id, 1, chunk_seed + 7, true)
+		var picked_entries := WildernessComposition.select_accents(nature, story, not forks.is_empty())
+		# The compact bridge dictionaries only expose a Vector3 position. The
+		# serialized solve carries local bounds and world-space approach sockets.
+		# Decode at most once per newly streamed chunk, never on viewer ticks.
+		var solved: Variant = JSON.parse_string(str(dres.get("result_json", ""))) if not picked_entries.is_empty() else null
+		var occupied: Array = []
+		if solved is Dictionary and solved.get("placements") is Array:
+			occupied = solved.placements
+		else:
+			picked_entries.clear()
+		var chest_xz := Vector2(center_x - perp_x * 13.5, center_z - perp_z * 13.5)
+		for pi: int in range(picked_entries.size()):
 			var pe: Dictionary = picked_entries[pi]
 			var peid: String = str(pe.get("id", ""))
 			if peid.is_empty():
@@ -12636,10 +12681,17 @@ func _hydrate_single_wilderness_chunk(
 			var dist_r: float = 16.0 + float((h1 + pi * 13) % 10)
 			var ex: float = center_x + cos(ang) * dist_r
 			var ez: float = center_z + sin(ang) * dist_r
-			if not is_outside_capital_for_wilderness(Vector2(ex, ez)):
+			var point := Vector2(ex, ez)
+			var bounds: Array = pe.get("boundsM", [])
+			if bounds.size() != 3 or not is_outside_capital_for_wilderness(point):
+				continue
+			var radius := Vector2(bounds[0], bounds[2]).length() * 0.5
+			if not is_finite(radius) or radius <= 0.0 or dist_r + radius > WILDERNESS_CHUNK_SIZE_M * 0.5:
+				continue
+			if point.distance_to(chest_xz) < radius + 1.5 or not WildernessComposition.is_clear(point, radius, dio_clearings, occupied):
 				continue
 			var esamp: Dictionary = _sample_wilderness_point(ex, ez)
-			if float(esamp.get("slope_deg", 0.0)) > 26.0:
+			if not WildernessComposition.dry_site(esamp, 14.0 if pe.get("category") == "narrative" else 26.0, 0.05):
 				continue
 			var ey: float = float(esamp.get("height_m", base_y))
 			var exf := Transform3D(Basis(Vector3.UP, ang), Vector3(ex, ey + 0.01, ez))

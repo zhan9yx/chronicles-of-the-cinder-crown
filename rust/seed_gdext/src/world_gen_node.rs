@@ -15,6 +15,8 @@ use seed_core::relief::mesher::{
     RefinementBudget, RefinementReport, SurfaceTopology, refine_surface_with_report,
 };
 use seed_core::relief::parcels::urban_blocks::urban_visibility::ViewConstraint;
+use seed_core::relief::parcels::urban_blocks::{SolvedBuildingEnvelope, UrbanBlocksSolution};
+use seed_core::relief::pipeline::{HorizonExclusionZone, SolvedCitadelCluster};
 use seed_core::relief::pipeline::{
     BearingQueryResultV7, CapitalCompositionResult, CitySolutionSummary, HorizonRingOptions,
     NeighborLods, ReliefWorldPipeline, SavedEntityAnchor, SavedWorldTerrainState, SiteOptions,
@@ -3040,7 +3042,9 @@ fn solve_composition_v6_internal(
     canonicalize_aabb_list(&mut habitat_exclusions_xz);
 
     // 5. Block-level & 52-structure Citadel HLOD clusters with deduplicated MultiMesh batches.
-    let hlod_clusters = build_hlod_clusters_v6(comp, &composition);
+    let hlod_clusters = build_hlod_clusters(
+        comp, &composition.urban_blocks, &composition.horizon_exclusions, &composition.citadel,
+    );
 
     // 6. Canonical order-invariant SHA-256 packet hash over the unified WP-060-O composition
     //    digest, waterfronts, exclusions, and HLOD clusters.
@@ -3167,20 +3171,21 @@ fn dict_to_json_value(dict: &VarDictionary) -> Value {
     Value::Object(map)
 }
 
-fn build_hlod_clusters_v6(
+fn build_hlod_clusters(
     comp: &CompositionSpec,
-    cap: &CapitalCompositionResult,
+    urban: &UrbanBlocksSolution,
+    exclusions: &[HorizonExclusionZone],
+    crown: &SolvedCitadelCluster,
 ) -> Vec<HlodClusterV6> {
     let mut clusters: Vec<HlodClusterV6> = Vec::with_capacity(
-        cap.urban_blocks.blocks.len() + comp.citadel_clusters.len().max(1),
+        urban.blocks.len() + comp.citadel_clusters.len().max(1),
     );
     let block_poly_by_id: BTreeMap<&str, &Vec<[f64; 2]>> = comp
         .urban_blocks
         .iter()
         .map(|b| (b.id.as_str(), &b.polygon_xz))
         .collect();
-    let block_bounds_by_id: BTreeMap<&str, [f64; 4]> = cap
-        .horizon_exclusions
+    let block_bounds_by_id: BTreeMap<&str, [f64; 4]> = exclusions
         .iter()
         .filter_map(|ez| {
             ez.id
@@ -3189,7 +3194,7 @@ fn build_hlod_clusters_v6(
         })
         .collect();
 
-    for blk in &cap.urban_blocks.blocks {
+    for blk in &urban.blocks {
         let mut min_x = f64::INFINITY;
         let mut min_z = f64::INFINITY;
         let mut max_x = f64::NEG_INFINITY;
@@ -3270,7 +3275,7 @@ fn build_hlod_clusters_v6(
 
     // Primary solved Citadel Crown cluster (`WP-060-O`, all 52 structures across 4 tiers).
     {
-        let cit = &cap.citadel;
+        let cit = crown;
         let mut min_x = cit.bounds_xz[0];
         let mut min_z = cit.bounds_xz[1];
         let mut max_x = cit.bounds_xz[2];
@@ -3330,7 +3335,7 @@ fn build_hlod_clusters_v6(
 
     // Any secondary non-primary citadel clusters authored in custom specs.
     for cit in &comp.citadel_clusters {
-        if cit.id == cap.citadel.cluster_id {
+        if cit.id == crown.cluster_id {
             continue;
         }
         let mut min_x = f64::INFINITY;
@@ -3505,41 +3510,22 @@ fn build_feature_hints_from_composition(comp: &CompositionSpec) -> Vec<FeatureEd
     hints
 }
 
-fn composition_packet_to_dict(
+// Both solvers must use the same draw contract. Never pair v7 bearing data with
+// centers, catalogue IDs or batch bounds taken from a second v6 solve.
+fn write_urban_geometry(
+    d: &mut VarDictionary,
     comp: &CompositionSpec,
-    solved: &SolvedCompositionV6,
-    seed: i64,
-    relief_v5_configured: bool,
-    build_ms: f64,
-) -> VarDictionary {
-    let cap = &solved.composition;
-    let mut d = VarDictionary::new();
-    d.set("ok", true);
-    d.set("error", "");
-    d.set("schema_version", i64::from(V06_GENERATOR_VERSION));
-    d.set("generator_version", i64::from(V06_GENERATOR_VERSION));
-    d.set("base_generator_version", i64::from(comp.base_generator_version));
-    d.set("region_id", &GString::from(comp.region_id.as_str()));
-    d.set("seed", seed);
-    d.set("packet_hash", &GString::from(solved.packet_hash.as_str()));
-    d.set("composition_digest", &GString::from(cap.digest_hex.as_str()));
-    d.set("fallback_v5_ready", true);
-    d.set("relief_v5_configured", relief_v5_configured);
-    d.set("corridor_bounds_xz", &f64_slice_to_var_array(&comp.corridor_bounds_xz));
-
-    // Districts
-    if let Ok(val) = serde_json::to_value(&comp.districts) {
-        d.set("districts", &json_value_to_variant(&val));
-    }
-
+    urban: &UrbanBlocksSolution,
+    buildings: &[SolvedBuildingEnvelope],
+    exclusions: &[HorizonExclusionZone],
+) {
     // Solved urban blocks (26 terraced blocks enriched with source polygon_xz or resolved bounds)
     let block_poly_by_id: BTreeMap<&str, &Vec<[f64; 2]>> = comp
         .urban_blocks
         .iter()
         .map(|b| (b.id.as_str(), &b.polygon_xz))
         .collect();
-    let block_bounds_by_id: BTreeMap<&str, [f64; 4]> = cap
-        .horizon_exclusions
+    let block_bounds_by_id: BTreeMap<&str, [f64; 4]> = exclusions
         .iter()
         .filter_map(|ez| {
             ez.id
@@ -3548,7 +3534,7 @@ fn composition_packet_to_dict(
         })
         .collect();
     let mut blocks_arr = VarArray::new();
-    for blk in &cap.urban_blocks.blocks {
+    for blk in &urban.blocks {
         let mut bd = VarDictionary::new();
         bd.set("block_id", &GString::from(blk.block_id.as_str()));
         bd.set("district_id", &GString::from(blk.district_id.as_str()));
@@ -3582,9 +3568,9 @@ fn composition_packet_to_dict(
     }
     d.set("blocks", &blocks_arr);
 
-    // Solved roof-sea buildings (294 hillside building massings)
+    // Keep centers, uniform scales, and catalogue bounds on both render paths.
     let mut buildings_arr = VarArray::new();
-    for bld in &cap.roof_sea_buildings {
+    for bld in buildings {
         let mut bd = VarDictionary::new();
         bd.set("placement_id", &GString::from(bld.envelope.placement_id.as_str()));
         bd.set("block_id", &GString::from(bld.envelope.block_id.as_str()));
@@ -3615,6 +3601,81 @@ fn composition_packet_to_dict(
         buildings_arr.push(&bd.to_variant());
     }
     d.set("buildings", &buildings_arr);
+}
+
+fn write_hlod_clusters(d: &mut VarDictionary, clusters: &[HlodClusterV6]) {
+    // HLOD clusters (block-level & 52-structure Citadel MultiMesh batches)
+    let mut hlod_arr = VarArray::new();
+    for cl in clusters {
+        let mut cd = VarDictionary::new();
+        cd.set("cluster_id", &GString::from(cl.cluster_id.as_str()));
+        cd.set("kind", &GString::from(cl.kind.as_str()));
+        cd.set("block_id", &GString::from(cl.block_id.as_str()));
+        cd.set("district_id", &GString::from(cl.district_id.as_str()));
+        cd.set("bounds_xz", &f64_slice_to_var_array(&cl.bounds_xz));
+        cd.set("center_xyz", &f64_slice_to_var_array(&cl.center_xyz));
+        cd.set("radius_m", cl.radius_m);
+        cd.set("elevation_band_m", &f64_slice_to_var_array(&cl.elevation_band_m));
+        cd.set("roof_palette", &GString::from(cl.roof_palette.as_str()));
+        cd.set("wall_palette", &GString::from(cl.wall_palette.as_str()));
+        cd.set("building_count", cl.building_count as i64);
+        cd.set("lod_distances_m", &f64_slice_to_var_array(&cl.lod_distances_m));
+        cd.set("skyline_protected", cl.skyline_protected);
+
+        let mut u_assets = VarArray::new();
+        for aid in &cl.unique_asset_ids {
+            u_assets.push(&GString::from(aid.as_str()).to_variant());
+        }
+        cd.set("unique_asset_ids", &u_assets);
+
+        let mut batches = VarArray::new();
+        for batch in &cl.asset_batches {
+            let mut bd = VarDictionary::new();
+            bd.set("entry_id", &GString::from(batch.entry_id.as_str()));
+            bd.set("instance_count", batch.placement_ids.len() as i64);
+            let mut pids = VarArray::new();
+            for pid in &batch.placement_ids {
+                pids.push(&GString::from(pid.as_str()).to_variant());
+            }
+            bd.set("placement_ids", &pids);
+            batches.push(&bd.to_variant());
+        }
+        cd.set("asset_batches", &batches);
+        hlod_arr.push(&cd.to_variant());
+    }
+    d.set("hlod_clusters", &hlod_arr);
+}
+
+fn composition_packet_to_dict(
+    comp: &CompositionSpec,
+    solved: &SolvedCompositionV6,
+    seed: i64,
+    relief_v5_configured: bool,
+    build_ms: f64,
+) -> VarDictionary {
+    let cap = &solved.composition;
+    let mut d = VarDictionary::new();
+    d.set("ok", true);
+    d.set("error", "");
+    d.set("schema_version", i64::from(V06_GENERATOR_VERSION));
+    d.set("generator_version", i64::from(V06_GENERATOR_VERSION));
+    d.set("base_generator_version", i64::from(comp.base_generator_version));
+    d.set("region_id", &GString::from(comp.region_id.as_str()));
+    d.set("seed", seed);
+    d.set("packet_hash", &GString::from(solved.packet_hash.as_str()));
+    d.set("composition_digest", &GString::from(cap.digest_hex.as_str()));
+    d.set("fallback_v5_ready", true);
+    d.set("relief_v5_configured", relief_v5_configured);
+    d.set("corridor_bounds_xz", &f64_slice_to_var_array(&comp.corridor_bounds_xz));
+
+    // Districts
+    if let Ok(val) = serde_json::to_value(&comp.districts) {
+        d.set("districts", &json_value_to_variant(&val));
+    }
+
+    write_urban_geometry(
+        &mut d, comp, &cap.urban_blocks, &cap.roof_sea_buildings, &cap.horizon_exclusions,
+    );
 
     // Streets (frontages + solved A* climbing StreetGraph nodes/edges + coverage metrics)
     let mut streets_dict = VarDictionary::new();
@@ -3751,46 +3812,7 @@ fn composition_packet_to_dict(
     }
     d.set("rock_formations", &rf_dict);
 
-    // HLOD clusters (block-level & 52-structure Citadel MultiMesh batches)
-    let mut hlod_arr = VarArray::new();
-    for cl in &solved.hlod_clusters {
-        let mut cd = VarDictionary::new();
-        cd.set("cluster_id", &GString::from(cl.cluster_id.as_str()));
-        cd.set("kind", &GString::from(cl.kind.as_str()));
-        cd.set("block_id", &GString::from(cl.block_id.as_str()));
-        cd.set("district_id", &GString::from(cl.district_id.as_str()));
-        cd.set("bounds_xz", &f64_slice_to_var_array(&cl.bounds_xz));
-        cd.set("center_xyz", &f64_slice_to_var_array(&cl.center_xyz));
-        cd.set("radius_m", cl.radius_m);
-        cd.set("elevation_band_m", &f64_slice_to_var_array(&cl.elevation_band_m));
-        cd.set("roof_palette", &GString::from(cl.roof_palette.as_str()));
-        cd.set("wall_palette", &GString::from(cl.wall_palette.as_str()));
-        cd.set("building_count", cl.building_count as i64);
-        cd.set("lod_distances_m", &f64_slice_to_var_array(&cl.lod_distances_m));
-        cd.set("skyline_protected", cl.skyline_protected);
-
-        let mut u_assets = VarArray::new();
-        for aid in &cl.unique_asset_ids {
-            u_assets.push(&GString::from(aid.as_str()).to_variant());
-        }
-        cd.set("unique_asset_ids", &u_assets);
-
-        let mut batches = VarArray::new();
-        for batch in &cl.asset_batches {
-            let mut bd = VarDictionary::new();
-            bd.set("entry_id", &GString::from(batch.entry_id.as_str()));
-            bd.set("instance_count", batch.placement_ids.len() as i64);
-            let mut pids = VarArray::new();
-            for pid in &batch.placement_ids {
-                pids.push(&GString::from(pid.as_str()).to_variant());
-            }
-            bd.set("placement_ids", &pids);
-            batches.push(&bd.to_variant());
-        }
-        cd.set("asset_batches", &batches);
-        hlod_arr.push(&cd.to_variant());
-    }
-    d.set("hlod_clusters", &hlod_arr);
+    write_hlod_clusters(&mut d, &solved.hlod_clusters);
 
     // Solved 52-structure Citadel crown (L17/L18/L20 locked), reconciled Horizon exclusions,
     // superseded legacy terraces, and backwards-compatible spec fields.
@@ -5603,56 +5625,23 @@ fn site_solution_v7_to_dict(
     );
     d.set("grading_summary", &grading_d);
 
-    // Urban blocks & buildings (WP-070-K)
-    let mut blocks_arr = VarArray::new();
-    for blk in &sol.urban_blocks.blocks {
-        let mut bd = VarDictionary::new();
-        bd.set("block_id", &GString::from(blk.block_id.as_str()));
-        bd.set("district_id", &GString::from(blk.district_id.as_str()));
-        bd.set("is_rowhouse_block", blk.is_rowhouse_block);
-        bd.set("side_gap_m", sanitize_f64(blk.side_gap_m));
-        bd.set(
-            "elevation_band_m",
-            &f64_slice_to_var_array(&[
-                sanitize_f64(blk.elevation_band_m[0]),
-                sanitize_f64(blk.elevation_band_m[1]),
-            ]),
-        );
-        bd.set("roof_palette", &GString::from(blk.roof_palette.as_str()));
-        bd.set("wall_palette", &GString::from(blk.wall_palette.as_str()));
-        bd.set("building_count", blk.buildings.len() as i64);
-        bd.set("winning_j", sanitize_f64(blk.winning_score.total_j));
-        blocks_arr.push(&bd.to_variant());
+    // The site schema and the desktop rendering protocol evolve separately.
+    write_urban_geometry(
+        &mut d, spec, &sol.urban_blocks, &sol.urban_blocks.buildings, &sol.horizon_exclusions,
+    );
+    let clusters = build_hlod_clusters(
+        spec, &sol.urban_blocks, &sol.horizon_exclusions, &sol.citadel,
+    );
+    write_hlod_clusters(&mut d, &clusters);
+    d.set("urban_render_version", 7_i64);
+    let mut rocks = VarDictionary::new();
+    if let Ok(val) = serde_json::to_value(sol.rock_formations.formations()) {
+        rocks.set("formations", &json_value_to_variant(&val));
     }
-    d.set("blocks", &blocks_arr);
-
-    let mut buildings_arr = VarArray::new();
-    for bld in &sol.urban_blocks.buildings {
-        let mut bd = VarDictionary::new();
-        bd.set("placement_id", &GString::from(bld.envelope.placement_id.as_str()));
-        bd.set("block_id", &GString::from(bld.envelope.block_id.as_str()));
-        bd.set("district_id", &GString::from(bld.district_id.as_str()));
-        bd.set("entry_id", &GString::from(bld.envelope.entry_id.as_str()));
-        bd.set("street_edge_id", &GString::from(bld.envelope.street_edge_id.as_str()));
-        bd.set("footprint_xz", &poly_xz_to_var_array(&bld.envelope.footprint_xz));
-        bd.set("floor_y_m", sanitize_f64(bld.envelope.floor_y_m));
-        bd.set("eave_y_m", sanitize_f64(bld.envelope.eave_y_m));
-        bd.set("ridge_y_m", sanitize_f64(bld.envelope.ridge_y_m));
-        bd.set(
-            "entrance_xyz",
-            &f64_slice_to_var_array(&[
-                sanitize_f64(bld.envelope.entrance_xyz[0]),
-                sanitize_f64(bld.envelope.entrance_xyz[1]),
-                sanitize_f64(bld.envelope.entrance_xyz[2]),
-            ]),
-        );
-        bd.set("yaw_deg", sanitize_f64(bld.yaw_deg));
-        bd.set("foundation_depth_m", sanitize_f64(bld.foundation_depth_m));
-        bd.set("roof_palette", &GString::from(bld.roof_palette.as_str()));
-        bd.set("wall_palette", &GString::from(bld.wall_palette.as_str()));
-        buildings_arr.push(&bd.to_variant());
+    d.set("rock_formations", &rocks);
+    if let Ok(val) = serde_json::to_value(&spec.legacy_terrace_cuts) {
+        d.set("legacy_terrace_cuts", &json_value_to_variant(&val));
     }
-    d.set("buildings", &buildings_arr);
 
     // Streets
     let mut streets_d = VarDictionary::new();

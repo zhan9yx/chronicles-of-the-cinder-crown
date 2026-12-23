@@ -687,12 +687,26 @@ func _verify_global_mesh_and_material_hygiene() -> void:
 		var cols: PackedColorArray = arrs[Mesh.ARRAY_COLOR] as PackedColorArray
 
 		var is_arcade_mesh: bool = str(mi.name).begins_with("ArcadeRun")
-		var tri_count: int = verts.size() / 3
+		# SurfaceTool.index() shares corners between triangles. Consecutive
+		# vertices only describe faces for the unindexed fallback meshes.
+		var indices := PackedInt32Array()
+		if arrs[Mesh.ARRAY_INDEX] is PackedInt32Array:
+			indices = arrs[Mesh.ARRAY_INDEX]
+		var indexed := not indices.is_empty()
+		var count := indices.size() if indexed else verts.size()
+		_expect(count % 3 == 0 and norms.size() == verts.size(), "Complete triangle and normal buffers for %s" % mi.name)
+		var tri_count: int = count / 3
 		for ti: int in range(tri_count):
-			var i0: int = ti * 3
+			var k := ti * 3
+			var i0 := indices[k] if indexed else k
+			var i1 := indices[k + 1] if indexed else k + 1
+			var i2 := indices[k + 2] if indexed else k + 2
+			if mini(i0, mini(i1, i2)) < 0 or maxi(i0, maxi(i1, i2)) >= verts.size() or i0 >= norms.size():
+				_expect(false, "Invalid triangle index in %s" % mi.name)
+				break
 			var v0: Vector3 = verts[i0]
-			var v1: Vector3 = verts[i0 + 1]
-			var v2: Vector3 = verts[i0 + 2]
+			var v1: Vector3 = verts[i1]
+			var v2: Vector3 = verts[i2]
 			# Godot 4 front-face normal is (v2 - v0).cross(v1 - v0)
 			var geo_n: Vector3 = (v2 - v0).cross(v1 - v0)
 			var area2: float = geo_n.length()

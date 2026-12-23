@@ -102,6 +102,8 @@ func _phase_0_boot_world() -> void:
 		"save_path": TEST_SAVE_PATH,
 	})
 	root.add_child(_world)
+	var actions: Dictionary = _world.hud.get_freeport_ui_metadata()
+	_check(actions.available_hotbar_slots == 8 and not actions.can_end_turn, "Live HUD exposes only connected world actions")
 
 
 func _phase_1_verify_wilderness_dioramas_and_capital_prop_dresser() -> void:
@@ -112,6 +114,69 @@ func _phase_1_verify_wilderness_dioramas_and_capital_prop_dresser() -> void:
 	var v02: Dictionary = _world.get_v02_status()
 	var v06: Dictionary = _world.get_v6_composition_status()
 	var hyd: Dictionary = _world.get_hydration_summary()
+	var site: Dictionary = _world.get("_v7_site_solution")
+	var drawn: Dictionary = _world.get_city_composition_runtime().get_composition_packet()
+	_check(int(drawn.get("schema_version", 0)) == 7 and drawn.get("packet_hash", "") == site.get("digest_hex", "missing"), "Desktop consumes the solved site's draw packet")
+	_check(drawn.get("buildings", []) == site.get("buildings", []) and not site.get("buildings", []).is_empty(), "Site and scene use the same ordered placements, bounds and uniform scales")
+	var batch_entries := {}
+	for cluster: Dictionary in drawn.get("hlod_clusters", []):
+		for batch: Dictionary in cluster.get("asset_batches", []):
+			for pid: String in batch.placement_ids:
+				batch_entries[pid] = batch.entry_id
+	var coherent := not batch_entries.is_empty()
+	var planned_ids := {}
+	for house: Dictionary in drawn.get("buildings", []):
+		coherent = coherent and batch_entries.get(house.placement_id) == house.entry_id
+		planned_ids[house.placement_id] = true
+	_check(coherent, "Every solved roof-sea placement is present in its actual HLOD batch")
+	var patch := _world.get_city_composition_runtime().get_city_patch()
+	var rejected := {}
+	var visible_ids := {}
+	for refusal: Dictionary in patch.get_meta("rejected_plinths", []):
+		rejected[refusal.placement_id] = true
+	var instances_match := true
+	for block: Node in patch.get_node("UrbanBlocks").get_children():
+		for batch: Node in block.get_children():
+			if batch is MultiMeshInstance3D:
+				var ids: Array = batch.get_meta("instance_placement_ids", [])
+				instances_match = instances_match and ids.size() == batch.multimesh.instance_count and batch.get_meta("instance_transforms_12", []).size() == 12 * ids.size()
+				for pid: String in ids:
+					visible_ids[pid] = batch.get_meta("entry_id")
+	for house: Dictionary in drawn.buildings:
+		var pid: String = house.placement_id
+		instances_match = instances_match and (not visible_ids.has(pid) if rejected.has(pid) else visible_ids.get(pid) == house.entry_id)
+	_check(instances_match and visible_ids.size() + rejected.size() == drawn.buildings.size(), "No rejected plinth is drawn, no accepted house is lost")
+	var export_ok := true
+	for anchor: Node in patch.get_node("SnapshotGlbAnchors/UrbanBlockBuildings").get_children():
+		export_ok = export_ok and visible_ids.get(anchor.get_meta("placement_id", "")) == anchor.get_meta("entry_id")
+	_check(export_ok, "Snapshot anchors exclusively reference mounted houses")
+	# Independent evidence: a passing render-time plinth is not proof that the
+	# signed cut/fill solver certified the same seat. Keep both counts visible.
+	var structural := {}
+	var refusal_codes := {}
+	var mounted_without_seat := 0
+	for seat: Dictionary in site.get("building_seats", []):
+		structural[str(seat.get("placement_id", ""))] = true
+	for refusal: Dictionary in site.get("rejected_building_seats", []):
+		var id := str(refusal.get("placementId", ""))
+		var code := str(refusal.get("errorCode", ""))
+		structural[id] = false
+		refusal_codes[code] = int(refusal_codes.get(code, 0)) + 1
+		if visible_ids.has(id):
+			mounted_without_seat += 1
+	var total_decisions: int = site.get("building_seats", []).size() + site.get("rejected_building_seats", []).size()
+	# HLOD also batches the separately supported citadel. Only urban parcels
+	# belong to this solver's bearing ledger.
+	_check(not structural.has("") and not refusal_codes.has("") and structural.size() == drawn.buildings.size() \
+			and structural.size() == total_decisions and planned_ids.size() == structural.size() and structural.has_all(planned_ids.keys()),
+			"Every placement has exactly one Rust seat decision and refusals carry a reason")
+	_summary["urban_seats"] = {
+		"planned": drawn.buildings.size(), "rejected": rejected.size(), "mounted": visible_ids.size(),
+		"rust_accepted": site.get("building_seats", []).size(), "rust_refusals": refusal_codes,
+		"mounted_without_rust_seat": mounted_without_seat,
+	}
+	var foreign: Dictionary = SeedCityCompositionRuntime._site_draw_packet(site, TEST_WORLD_SEED + 1, str(site.get("region_id", "")))
+	_check(not foreign.ok and foreign.error == "site_render_identity_mismatch", "Reject a composition from a different world seed")
 
 	# 1. Deliverable 1: 8 Rust causal dioramas + 72 biome scatter LIVE in v0.5/v0.7 mode
 	_check(int(rich.get("diorama_count", 0)) >= 8, "v0.5/v0.7 mounts >= 8 Rust causal dioramas (got %d)" % int(rich.get("diorama_count", 0)))
@@ -224,6 +289,7 @@ func _phase_2_verify_outside_city_wilderness_streaming_and_hysteresis() -> void:
 
 	# Verify 8-biome sampler discovers multiple real biomes outside Capital
 	var seen_biomes: Dictionary = {}
+	var found_alpine := false
 	var ts: Node = _world._terrain_streamer
 	if ts != null and ts.has_method("sample_wilderness_biome_and_ground"):
 		for gx: int in range(-4, 5):
@@ -233,6 +299,10 @@ func _phase_2_verify_outside_city_wilderness_streaming_and_hysteresis() -> void:
 				var bs: Dictionary = ts.call("sample_wilderness_biome_and_ground", Vector3(wx, 0.0, wz)) as Dictionary
 				if bool(bs.get("ok", false)):
 					seen_biomes[str(bs.get("biome_id", ""))] = true
+					if bs.get("biome_id") == "alpine_snowpeak" and not bool(bs.get("in_capital_bounds", true)):
+						found_alpine = found_alpine or _world._is_alpine_sky_position(Vector3(wx, 0.0, wz))
+	_check(found_alpine, "Live desktop weather can reach a clear alpine twilight")
+	_check(not _world._is_alpine_sky_position(Vector3(-324.0, 200.0, -468.0)), "Capital above snowline does not inherit alpine sky")
 	_check(seen_biomes.size() >= 5, "Wilderness biome sampler resolves >= 5 distinct biomes across outer world (got %d: %s)" % [seen_biomes.size(), str(seen_biomes.keys())])
 
 	# Re-hydrate one West wilds spot for tier & F5/F9 invariance verification
@@ -256,10 +326,25 @@ func _phase_3_verify_tiers_saveload_and_process_budget() -> void:
 	_check(base_digest.length() == 64, "Combined SeedPropDresser SHA-256 digest populated")
 
 	# Quality tier invariance across all 4 tiers (Low / Medium / High / Ultra)
+	var city := _world.get_city_composition_runtime()
+	var last_geometry: Array[int] = [0, 0, 0]
+	var geometry_by_tier: Dictionary = {}
 	for tier_name: String in ["Low", "Medium", "High", "Ultra", "High"]:
 		_world.set_quality_tier(tier_name)
 		var cur_d: String = pd.get_combined_digest() if pd != null else ""
 		_check(cur_d == base_digest, "PropDresser digest bit-exact invariant under tier '%s'" % tier_name)
+		var report := city.update_district_culling_and_hlod(Vector3(-324, 35.62, -468), tier_name)
+		var geometry: Array[int] = [report.visible_triangles, report.shadow_triangles, report.shadow_draw_calls]
+		if geometry_by_tier.has(tier_name):
+			_check(geometry == geometry_by_tier[tier_name], "High city workload restored after Ultra")
+			continue
+		geometry_by_tier[tier_name] = geometry
+		_check(geometry[0] > 0 and geometry[0] >= last_geometry[0] and geometry[1] >= last_geometry[1] and geometry[2] >= last_geometry[2], "Nondecreasing district workload at %s: %s" % [tier_name, geometry])
+		if tier_name == "High":
+			var budget := SeedVisualBudget.get_tier_visual_policy(tier_name)
+			_check(geometry[0] <= budget.soft_visible_triangle_target and geometry[1] <= budget.soft_shadow_triangle_target and geometry[2] <= budget.soft_shadow_draw_call_target, "High district geometry within soft budgets: %s" % [geometry])
+		last_geometry = geometry
+	_summary["district_geometry_visible_shadow_shadowdc"] = geometry_by_tier
 
 	# F5 / F9 save & load parity
 	var save_res: Dictionary = _world.quick_save(TEST_SAVE_PATH)

@@ -16,6 +16,10 @@ uniform bool use_albedo_texture = false;
 uniform sampler2D albedo_tex : source_color, filter_nearest, repeat_disable;
 uniform float alpha_scissor : hint_range(0.1, 0.9) = 0.48;
 uniform float voxel_sprig_resolution : hint_range(8.0, 32.0) = 16.0;
+// Habitat cards share one cutout atlas. Instance colors carry linear leaf albedo.
+// The default single-card path retains the dome-normal encoding used by canopy callers.
+uniform float ground_cover_atlas_columns = 1.0;
+uniform float ground_cover_atlas_offset = 0.0;
 
 // Botanical palette & backlit SSS
 uniform vec4 leaf_base_color : source_color = vec4(0.16, 0.40, 0.15, 1.0);
@@ -111,8 +115,13 @@ void vertex() {
 	// INSTANCE_CUSTOM.xyz optionally stores outward canopy dome normal; .w stores random seed [0,1]
 	vec3 custom_dome = INSTANCE_CUSTOM.xyz;
 	float seed = INSTANCE_CUSTOM.w;
+	bool habitat_card = ground_cover_atlas_columns > 1.0;
+	if (habitat_card) {
+		custom_dome = vec3(0.0);
+	}
 	if (seed <= 1e-5) {
-		seed = hash21(inst_origin.xz * 1.37 + vec2(inst_origin.y * 0.73, 2.1));
+		float phase_height = habitat_card ? 0.0 : inst_origin.y;
+		seed = hash21(inst_origin.xz * 1.37 + vec2(phase_height * 0.73, 2.1));
 	}
 	v_instance_seed = seed;
 
@@ -173,6 +182,13 @@ void vertex() {
 	vec3 local_disp = (inverse(MODEL_MATRIX) * vec4(world_disp, 0.0)).xyz;
 	VERTEX = arched_pos + local_disp;
 	v_cam_dist_m = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
+
+	if (habitat_card && use_albedo_texture) {
+		float atlas_w = float(textureSize(albedo_tex, 0).x);
+		float page_w = atlas_w / ground_cover_atlas_columns;
+		// Keep the textured card inside its cell and preserve the UV used by wind above.
+		UV.x = ground_cover_atlas_offset + INSTANCE_CUSTOM.x + mix(0.5, page_w - 0.5, UV.x) / atlas_w;
+	}
 }
 
 void fragment() {
@@ -180,6 +196,7 @@ void fragment() {
 	vec3 tex_rgb = vec3(1.0);
 	float vein_m = 0.0;
 	float edge_m = 0.0;
+	bool habitat_card = ground_cover_atlas_columns > 1.0;
 
 	if (use_albedo_texture) {
 		vec4 samp = texture(albedo_tex, UV);
@@ -204,6 +221,10 @@ void fragment() {
 	vec3 foliage_rgb = mix(leaf_base_color.rgb, leaf_tip_color.rgb, sunlit_grad);
 	foliage_rgb = mix(foliage_rgb, vein_accent_color.rgb, vein_m * 0.36);
 	foliage_rgb *= tex_rgb * COLOR.rgb;
+	if (habitat_card) {
+		// Stay close to the authored patch or bloom albedo under both front and back lighting.
+		foliage_rgb = COLOR.rgb * mix(0.87, 1.15, sunlit_grad) * mix(0.87, 1.05, tex_rgb.r);
+	}
 
 	// Subtle ground-contact shading at base while lifting backfaces so backlit tufts never turn black
 	float root_ao = mix(0.80, 1.0, smoothstep(0.0, 0.35, v_tip_mask));
@@ -213,7 +234,9 @@ void fragment() {
 	// Distance-smooth LOD color harmony blending near tufts cleanly into midground MultiMesh canopy/turf
 	float harmony_span = max(lod_harmony_end_m, lod_harmony_start_m + 1.0);
 	float harmony_t = smoothstep(lod_harmony_start_m, harmony_span, v_cam_dist_m) * clamp(lod_harmony_strength, 0.0, 1.0);
-	vec3 harmony_target = lod_harmony_color.rgb * mix(0.84, 1.12, v_tip_mask);
+	vec3 harmony_target = habitat_card
+		? COLOR.rgb * mix(0.94, 1.05, v_tip_mask)
+		: lod_harmony_color.rgb * mix(0.84, 1.12, v_tip_mask);
 	foliage_rgb = mix(foliage_rgb, harmony_target, clamp(harmony_t, 0.0, 0.72));
 
 	// Weather coupling: snow dusting on top dome faces & rare anomalous event tint
@@ -232,5 +255,6 @@ void fragment() {
 	ROUGHNESS = clamp(mix(roughness_base, 0.32, wet_gloss_01) + snow_mask * 0.18, 0.22, 0.96);
 	METALLIC = 0.0;
 	SPECULAR = mix(0.22, 0.52, wet_gloss_01);
-	BACKLIGHT = subsurface_color.rgb * sss_factor;
+	vec3 transmission_color = habitat_card ? mix(subsurface_color.rgb, COLOR.rgb, 0.45) : subsurface_color.rgb;
+	BACKLIGHT = transmission_color * sss_factor;
 }

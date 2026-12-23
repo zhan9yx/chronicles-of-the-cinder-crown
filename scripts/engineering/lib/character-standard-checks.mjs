@@ -337,11 +337,39 @@ export function checkHumanoidStandard(subject, options = {}) {
     }
   }
 
+  // Only the host may opt a calibrated adult body into the new visual brief.
+  // Never infer the chin from the dressed AABB or trust a declared ratio alone.
+  const calibration = options.adultCalibration;
+  const nonStandard = subject?.raceSizeTier === 'small' || subject?.raceStoutOverride === true;
+  if (calibration !== undefined) {
+    const { soleYM, chinYM, headCrownYM, headRatio } = anatomy;
+    const baseline = calibration?.baselineStatureM;
+    const landmarksValid = [soleYM, chinYM, headCrownYM].every(isFiniteNumber) &&
+      soleYM < chinYM && chinYM < headCrownYM;
+    const stature = landmarksValid ? headCrownYM - soleYM : NaN;
+    const ratio = landmarksValid ? stature / (headCrownYM - chinYM) : NaN;
+    const valid = calibration?.profile === 'adult_78_80_v1' && !isHeadOnly && !nonStandard &&
+      [baseline, vs, ratio].every(isFiniteNumber) && baseline > 0 && vs > 0 &&
+      (!measuredGrid || Math.abs(measuredGrid.voxelSizeMeters - vs) < 1e-9) &&
+      Math.abs(stature - baseline) <= vs / 2 + 1e-9 &&
+      (headRatio === undefined || (isFiniteNumber(headRatio) && Math.abs(headRatio - ratio) <= 0.005 + 1e-9)) &&
+      ratio >= 7.8 - 1e-9 && ratio <= 8.0 + 1e-9;
+    if (!valid) {
+      diagnostics.push(createDiagnosticRecord({
+        entryId, standard: stdRef, gate: 'S2',
+        rule: 'HUMANOID.ANATOMY.ADULT_CALIBRATION', severity: 'error',
+        measured: isFiniteNumber(ratio) ? ratio : null, unit: 'ratio',
+        sourcePath, status: 'failed',
+        message: 'Expected adult_78_80_v1 on a standard adult body, ordered sole/chin/crown landmarks, unchanged stature within half a voxel and a consistent 7.8 to 8.0 head ratio.',
+      }));
+    }
+  }
+
   // ReusableHumanoidAnatomyCore proportions (for body & full NPCs)
   if (!isHeadOnly) {
-    const isNonStandardStatureRace = subject?.raceSizeTier === 'small' || subject?.raceStoutOverride === true;
+    const isNonStandardStatureRace = nonStandard;
 
-    if (isFiniteNumber(anatomy.headRatio)) {
+    if (calibration === undefined && isFiniteNumber(anatomy.headRatio)) {
       const minRatio = isNonStandardStatureRace ? core.headRatio.smallRaceMin : core.headRatio.min;
       if (anatomy.headRatio < minRatio || anatomy.headRatio > core.headRatio.max) {
         diagnostics.push(

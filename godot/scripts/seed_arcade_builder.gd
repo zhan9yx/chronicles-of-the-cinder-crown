@@ -2882,6 +2882,9 @@ static func _append_voussoir_arch_ring(
 	var mid_idx: int = n_v / 2
 	var d_hi_base: float = maxf(d_outer_plane, d_inner_plane)
 	var d_lo_base: float = minf(d_outer_plane, d_inner_plane)
+	# Carry a coherent quarry tint through each arch, independent of traversal order.
+	var quarry: int = absi(roundi(origin3.x * 2.0) * 17 + roundi(origin3.z * 2.0) * 31 + roundi(spring_y)) % 5
+	var dressed: Color = trim_col.lerp(Color(0.74, 0.62, 0.46), float(quarry) * 0.085)
 
 	for vi: int in range(n_v):
 		var f0: float = float(vi) / float(n_v)
@@ -2892,8 +2895,11 @@ static func _append_voussoir_arch_ring(
 		var d_f: float = d_hi_base + (proj_extra if project_outer else 0.0)
 		var d_b: float = d_lo_base - (proj_extra if project_inner else 0.0)
 
-		var v_col: Color = trim_col.lightened(0.07) if is_keystone else (trim_col if (vi % 2 == 0) else stone_col.lightened(0.04))
-		var target_st: SurfaceTool = st_trim if (is_keystone or (vi % 2 == 0)) else st_ashlar
+		var v_col: Color = dressed if vi % 2 == 0 else stone_col.lightened(0.04)
+		if is_keystone:
+			v_col = dressed.lightened(0.14)
+		else:
+			v_col = v_col.darkened(0.014 * float((vi * 3 + quarry) % 5))
 		var uv_tag: Vector2 = Vector2(9.0, 0.50) if (is_keystone or (vi % 2 == 0)) else Vector2(zone_mat_id, 0.0)
 
 		# Split keystone cleanly at exact apex `t = 0.5` so pointed Gothic & semicircular arches
@@ -2924,10 +2930,10 @@ static func _append_voussoir_arch_ring(
 			var p_out_b_b: Vector3 = origin3 + tang3 * out_b.x + Vector3(0.0, out_b.y, 0.0) + out3 * d_b
 			var p_out_a_b: Vector3 = origin3 + tang3 * out_a.x + Vector3(0.0, out_a.y, 0.0) + out3 * d_b
 
-			# Front face (+out3)
-			_emit_quad_outward(target_st, p_in_a_f, p_in_b_f, p_out_b_f, p_out_a_f, out3, v_col, uv_tag, 1.0, ctx)
-			# Rear face (-out3)
-			_emit_quad_outward(target_st, p_in_b_b, p_in_a_b, p_out_a_b, p_out_b_b, -out3, v_col.darkened(0.05), uv_tag, 0.94, ctx)
+			# Keep both complete arch faces in the long-range masonry batch. Only
+			# short return faces may disappear with the trim beyond the near ring.
+			_emit_quad_outward(st_ashlar, p_in_a_f, p_in_b_f, p_out_b_f, p_out_a_f, out3, v_col, uv_tag, 1.0, ctx)
+			_emit_quad_outward(st_ashlar, p_in_b_b, p_in_a_b, p_out_a_b, p_out_b_b, -out3, v_col.darkened(0.05), uv_tag, 0.94, ctx)
 
 			# Intrados soffit (normal strictly inward/downward toward arch opening)
 			var mid_rad: Vector2 = (rad_a + rad_b).normalized()
@@ -2935,12 +2941,12 @@ static func _append_voussoir_arch_ring(
 			_emit_quad_outward(st_vault, p_in_a_b, p_in_b_b, p_in_b_f, p_in_a_f, soffit_n, soffit_col, Vector2(zone_mat_id, 0.0), 0.72, ctx)
 
 			# Extrados (normal strictly outward/upward)
-			_emit_quad_outward(target_st, p_out_a_f, p_out_b_f, p_out_b_b, p_out_a_b, -soffit_n, v_col.lightened(0.04), uv_tag, 0.98, ctx)
+			_emit_quad_outward(st_trim, p_out_a_f, p_out_b_f, p_out_b_b, p_out_a_b, -soffit_n, v_col.lightened(0.04), uv_tag, 0.98, ctx)
 
 			# Radial wedge joint faces (outermost boundaries of each stone block)
 			var jn_a: Vector3 = (p_in_a_f - p_in_b_f).normalized()
-			_emit_quad_outward(target_st, p_in_a_b, p_in_a_f, p_out_a_f, p_out_a_b, jn_a, v_col.darkened(0.10), uv_tag, 0.90, ctx)
-			_emit_quad_outward(target_st, p_in_b_f, p_in_b_b, p_out_b_b, p_out_b_f, -jn_a, v_col.darkened(0.10), uv_tag, 0.90, ctx)
+			_emit_quad_outward(st_trim, p_in_a_b, p_in_a_f, p_out_a_f, p_out_a_b, jn_a, v_col.darkened(0.10), uv_tag, 0.90, ctx)
+			_emit_quad_outward(st_trim, p_in_b_f, p_in_b_b, p_out_b_b, p_out_b_f, -jn_a, v_col.darkened(0.10), uv_tag, 0.90, ctx)
 
 		ctx["voussoir_total_count"] = int(ctx["voussoir_total_count"]) + 1
 		if is_keystone:

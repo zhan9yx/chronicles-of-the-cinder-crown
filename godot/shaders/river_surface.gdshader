@@ -185,7 +185,8 @@ float eval_kelvin_wake(vec2 world_xz, out float foam_hint) {
 	}
 	vec2 rel = world_xz - boat_pos_speed.xy;
 	float heading = boat_pos_speed.z;
-	vec2 fwd = vec2(cos(heading), sin(heading));
+	// Same bow heading as SeedVesselWindRig and the coastal surface.
+	vec2 fwd = vec2(-sin(heading), -cos(heading));
 	vec2 right = vec2(-fwd.y, fwd.x);
 
 	float along_back = -dot(rel, fwd);
@@ -215,14 +216,13 @@ float compute_bank_distance(vec2 world_xz) {
 	return min(min(d_min_x, d_max_x), min(d_min_z, d_max_z));
 }
 
-float eval_bank_reflection(vec2 world_xz, vec2 vel_xz, out float out_bank_dist) {
-	out_bank_dist = compute_bank_distance(world_xz);
+float eval_bank_reflection(float bank_distance, vec2 vel_xz) {
 	if (bank_reflection_strength <= 1e-4) {
 		return 0.0;
 	}
-	float reflect_env = exp(-out_bank_dist * 0.55) * bank_reflection_strength;
+	float reflect_env = exp(-bank_distance * 0.55) * bank_reflection_strength;
 	float flow_speed = length(vel_xz);
-	float reflected_wave = sin(out_bank_dist * 4.2 + wave_time * (3.2 + flow_speed * 0.8));
+	float reflected_wave = sin(bank_distance * 4.2 + wave_time * (3.2 + flow_speed * 0.8));
 	return reflected_wave * 0.05 * reflect_env;
 }
 
@@ -241,10 +241,12 @@ float eval_surface_height(
 	float swe_h = h_sample.r;
 	out_depth = max(h_sample.g, 0.0);
 	out_vel = v_sample.rg;
+	out_bank_dist = compute_bank_distance(world_xz);
 
 	if (use_bathymetry_domain) {
 		vec4 b_sample = textureLod(bathymetry_depth_tex, uv, 0.0);
 		out_depth = max(out_depth, b_sample.r);
+		out_bank_dist = max(b_sample.b, 0.0);
 	}
 
 	// Advected river ripple aligned with SWE velocity
@@ -259,7 +261,7 @@ float eval_surface_height(
 	float advected_ripple = sin(blended_phase) * ripple_amplitude;
 	float splash_h = eval_splash_wave(world_xz);
 	float wake_h = eval_kelvin_wake(world_xz, out_foam);
-	float bank_h = eval_bank_reflection(world_xz, out_vel, out_bank_dist);
+	float bank_h = eval_bank_reflection(out_bank_dist, out_vel);
 
 	float swe_total_h = swe_h + advected_ripple + splash_h + wake_h + bank_h;
 	return mix(mpm_boundary_height + sin(mpm_boundary_phase) * ripple_amplitude, swe_total_h, out_seam_t);
@@ -322,10 +324,11 @@ void fragment() {
 	}
 
 	// Velocity-advected dual-phase flow normal perturbation aligned to river slope
-	if (optics_tier > 0 && !is_underwater) {
+	if (optics_tier >= 3 && !is_underwater) {
 		vec3 flow_n = eval_dual_phase_flow_normal(v_world_pos.xz, v_vel_xz, channel_slope_gradient, wave_time);
 		world_n = normalize(mix(world_n, normalize(world_n + (flow_n - vec3(0.0, 1.0, 0.0))), 0.85));
 	}
+	NORMAL = normalize((VIEW_MATRIX * vec4(world_n, 0.0)).xyz);
 
 	vec3 world_v = normalize(CAMERA_POSITION_WORLD - v_world_pos);
 	float ndotv = clamp(dot(world_n, world_v), 0.0, 1.0);
@@ -354,7 +357,9 @@ void fragment() {
 	}
 
 	// Beer-Lambert channel depth absorption (shallow turquoise -> mid teal -> deep slate)
-	vec3 beer_tr = exp(-absorption_coeff * channel_depth);
+	float flow_speed = length(v_vel_xz);
+	float current = smoothstep(0.05, 0.85, flow_speed);
+	vec3 beer_tr = exp(-absorption_coeff * channel_depth * mix(vec3(1.0), vec3(1.18, 1.08, 1.85), current));
 	float beer_blend = clamp(1.0 - (beer_tr.g * 0.55 + beer_tr.b * 0.45), 0.0, 1.0);
 	float depth_norm = clamp(mix(beer_blend, clamp(channel_depth / max(max_absorption_depth_m, 0.5), 0.0, 1.0), 0.35), 0.0, 1.0);
 	vec3 shallow_mid = mix(shallow_tint, mid_teal_tint, smoothstep(0.0, 0.45, depth_norm));
@@ -405,8 +410,9 @@ void fragment() {
 		float max_fresnel = mix(night_fresnel_cap, 0.92, day);
 		float fresnel = clamp(fresnel_raw * 1.12 * reflection_strength, 0.0, max_fresnel);
 
-		float view_dist = length(CAMERA_POSITION_WORLD - v_world_pos);
-		float scatter_t = 1.0 - exp(-scatter_density * 0.35 * max(view_dist, 0.0));
+		// Scattering occurs inside the channel. Distance in air is already
+		// handled once by the aerial compositor.
+		float scatter_t = 1.0 - exp(-scatter_density * channel_depth);
 		vec3 body_col = water_base * mix(1.0, 0.65, tex_shadow_ao) * mix(0.22, 1.0, day);
 		vec3 scattered_water = mix(body_col, volumetric_scatter_color * mix(0.22, 1.0, day), clamp(scatter_t * 0.5, 0.0, 0.6));
 
@@ -427,18 +433,17 @@ void fragment() {
 		vec3 lit_water = mix(scattered_water, sky_col, fresnel);
 
 		// Bank contact foam, stepped weir/cascade aeration, flow turbulence, and Kelvin wakes
-		float flow_speed = length(v_vel_xz);
 		float foam_noise = r_vnoise(v_world_pos.xz * 2.2 - v_vel_xz * wave_time * 0.95);
 		float bank_prox = 1.0 - smoothstep(0.0, max(bank_foam_width_m, 0.1), bank_dist);
-		float bank_foam = max(bank_prox * smoothstep(0.25, 0.75, foam_noise + bank_prox * 0.4), tex_bank_foam * (0.55 + 0.45 * foam_noise));
+		float bank_foam = max(bank_prox, tex_bank_foam) * current * smoothstep(0.32, 0.80, foam_noise);
 
 		// Stepped weir / cascade aeration triggered by steep surface slope or supercritical flow speed
 		float slope_mag = clamp(1.0 - v_world_normal.y + length(channel_slope_gradient) * 0.45, 0.0, 1.0);
 		float weir_speed_gate = smoothstep(weir_cascade_threshold_mps * 0.75, weir_cascade_threshold_mps * 1.65, flow_speed);
-		float weir_aeration = clamp((slope_mag * 3.2 + weir_speed_gate * 0.78 + tex_weir_foam) * weir_aeration_strength * (0.5 + 0.5 * foam_noise), 0.0, 1.0);
+		float weir_aeration = clamp(((slope_mag * 3.2 + tex_weir_foam) * current + weir_speed_gate * 0.78) * weir_aeration_strength * smoothstep(0.23, 0.84, foam_noise), 0.0, 1.0);
 
 		float speed_foam = clamp((flow_speed - 1.2) * 0.25, 0.0, 0.45);
-		float shore_meniscus = (1.0 - smoothstep(0.0, max(meniscus_height_m * 2.5, 0.02), channel_depth)) * meniscus_strength * 0.45;
+		float shore_meniscus = (1.0 - smoothstep(0.0, max(meniscus_height_m * 2.5, 0.02), channel_depth)) * meniscus_strength * 0.45 * current;
 		float cam_meniscus = (1.0 - smoothstep(0.0, max(meniscus_height_m, 0.005), abs(camera_water_signed_dist))) * meniscus_strength * 0.5;
 		float foam = clamp(v_wake_foam * 0.75 + speed_foam + shore_meniscus + bank_foam * 0.78 + weir_aeration * 0.85, 0.0, 1.0);
 
@@ -447,7 +452,7 @@ void fragment() {
 		float glint_gate = day * smoothstep(0.04, 0.24, sun_elev) * clamp(sun_energy / 2.6, 0.0, 1.4) * clamp(lighting_exposure, 0.5, 2.0);
 		vec3 sun_glint = sun_color * min(pow(clamp(dot(world_n, half_vec), 0.0, 1.0), 180.0) * glint_gate, sun_glint_cap);
 
-		vec3 shaded_foam = mix(meniscus_color, foam_color, 0.65) * mix(0.20, 1.0, day);
+		vec3 shaded_foam = mix(meniscus_color, foam_color, 0.65) * mix(0.20, 1.0, day) * mix(1.0, 0.62, tex_shadow_ao);
 		ALBEDO = mix(lit_water, shaded_foam, foam);
 		EMISSION = (meniscus_color * cam_meniscus * 0.25 + sun_glint * 0.24 * (1.0 - foam)) * day;
 		ROUGHNESS = clamp(mix(0.05, 0.40, foam), 0.04, 0.6);

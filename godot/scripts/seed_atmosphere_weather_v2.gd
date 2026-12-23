@@ -56,6 +56,16 @@ var _valley_fog_volume: FogVolume = null
 var _valley_fog_material: ShaderMaterial = null
 var _sibling_weather_volume: Node = null
 var _lantern_lift_light: OmniLight3D = null
+var _cloud_layer: MeshInstance3D = null
+var _cloud_material: ShaderMaterial = null
+var _cloud_frame_signature: String = ""
+var _cloud_offset := Vector2.ZERO
+var _post_rain_s: float = 0.0
+var _sky_sheltered: bool = false
+var _alpine_sky: bool = false
+var _primary_rainbow: float = 0.0
+var _secondary_rainbow: float = 0.0
+var _aurora_strength: float = 0.0
 
 # Custom-shader GPUParticles3D (strictly avoiding ParticleProcessMaterial RID leak)
 var _process_shader: Shader = null
@@ -242,6 +252,7 @@ func set_quality_tier(tier: String) -> Dictionary:
 	var already_applied: bool = (not existing_frame.is_empty()) and str(existing_frame.get("quality_tier", "")) == norm_title
 	if already_applied:
 		_sync_from_authoritative_frame()
+		_sync_cloud_layer()
 	else:
 		_apply_atmosphere_state(false, false, false, true)
 	return SeedLightingFrame.get_tier_lighting_profile(norm_title)
@@ -263,7 +274,12 @@ func set_base_wind_direction(dir_xz: Vector3) -> void:
 
 ## Switch everyday Opt 2 weather state (never triggers Opt 3 anomalous events).
 func set_everyday_weather(weather: Variant) -> Dictionary:
-	everyday_weather = _parse_everyday_weather(weather)
+	var next: EverydayWeather = _parse_everyday_weather(weather)
+	if next != everyday_weather:
+		# A wet surface alone is insufficient evidence of suspended liquid droplets.
+		# Storm includes ash in the desktop weather mapping, so only Rain seeds mist.
+		_post_rain_s = AtmosphereController.POST_RAIN_SUNBREAK_SEC if everyday_weather == EverydayWeather.RAIN and next == EverydayWeather.CLEAR else 0.0
+	everyday_weather = next
 	_apply_atmosphere_state(false, true, false)
 	return get_weather_state()
 
@@ -302,9 +318,12 @@ func clear_anomalous_event() -> Dictionary:
 	return get_weather_state()
 
 
-func step_atmosphere(dt_s: float, focus_world_pos: Vector3 = Vector3.ZERO) -> Dictionary:
+func step_atmosphere(dt_s: float, focus_world_pos: Vector3 = Vector3.ZERO, indoors: bool = false, alpine: bool = false) -> Dictionary:
 	var dt: float = clampf(dt_s, 0.0, 0.5)
 	_sim_time_s += dt
+	_sky_sheltered = indoors
+	_alpine_sky = alpine
+	_post_rain_s = maxf(0.0, _post_rain_s - dt)
 
 	if _anomalous_mode != AnomalousEventMode.NONE and _anomalous_remaining_s > 0.0:
 		_anomalous_remaining_s = maxf(0.0, _anomalous_remaining_s - dt)
@@ -324,6 +343,9 @@ func step_atmosphere(dt_s: float, focus_world_pos: Vector3 = Vector3.ZERO) -> Di
 	_wet_gloss_01 = lerpf(_wet_gloss_01, target_wet, clampf(dt * 1.15, 0.0, 1.0))
 
 	_recompute_wind_vector()
+	# Integrate once in world units. Camera motion, a wind turn or a pause cannot
+	# retroactively rotate the entire history of the deck.
+	_cloud_offset += Vector2(_wind_vector.x, _wind_vector.z) * (dt / 820.0)
 
 	if _precip_particles != null and is_instance_valid(_precip_particles):
 		_precip_particles.global_position = focus_world_pos + Vector3(0.0, 14.0, 0.0)
@@ -426,6 +448,11 @@ func get_weather_state() -> Dictionary:
 		"day_phase01": day_phase01,
 		"daylight_factor": _daylight_factor,
 		"sun_direction": _sun_direction,
+		"cloud_layer_visible": is_instance_valid(_cloud_layer) and _cloud_layer.visible,
+		"primary_rainbow_01": _primary_rainbow,
+		"secondary_rainbow_01": _secondary_rainbow,
+		"aurora_strength": _aurora_strength,
+		"post_rain_s": _post_rain_s,
 		"wind_vector": _wind_vector,
 		"wind_speed_mps": _wind_vector.length(),
 		"volumetric_fog_enabled": _environment.volumetric_fog_enabled if _environment != null else false,
@@ -452,6 +479,20 @@ func shutdown() -> Dictionary:
 		return {"shutdown_complete": true, "remaining_children": get_child_count()}
 
 	SeedLightingFrame.clear_target_state(_world_env, _sun_light)
+	if is_instance_valid(_cloud_layer):
+		_cloud_layer.material_override = null
+		_cloud_layer.mesh = null
+		_cloud_layer.free()
+	_cloud_layer = null
+	_cloud_material = null
+	_cloud_frame_signature = ""
+	_cloud_offset = Vector2.ZERO
+	_sky_sheltered = false
+	_alpine_sky = false
+	_post_rain_s = 0.0
+	_primary_rainbow = 0.0
+	_secondary_rainbow = 0.0
+	_aurora_strength = 0.0
 
 	_free_particle_rig(_precip_particles, _precip_process_mat, _precip_draw_mat, _precip_quad)
 	_precip_particles = null
@@ -537,6 +578,8 @@ func _free_particle_rig(
 
 
 func _ensure_volumetric_and_particle_nodes() -> void:
+	if not is_instance_valid(_cloud_layer):
+		_create_cloud_layer()
 	if _process_shader == null and ResourceLoader.exists(PARTICLE_PROCESS_SHADER_PATH):
 		var res: Resource = load(PARTICLE_PROCESS_SHADER_PATH)
 		if res is Shader:
@@ -883,7 +926,92 @@ func _configure_anomalous_particles() -> void:
 	_anomalous_draw_mat.set_shader_parameter("emission_energy", float(an["mote_emission_energy"]))
 
 
+## Far-plane sky geometry, drawn before transparent water/particles. Layer 20 is
+## outside the planar reflection subviewport's restricted layer 1/2 mask.
+func _create_cloud_layer() -> void:
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2.0, 2.0)
+	_cloud_material = ShaderMaterial.new()
+	_cloud_material.shader = preload("res://shaders/seed_clouds.gdshader")
+	_cloud_material.render_priority = Material.RENDER_PRIORITY_MIN
+	_cloud_material.set_shader_parameter("far_plane_layer", true)
+	# The camera sees up to 24 steps of two noise fields per pixel. Bake the
+	# weather-independent octaves once on attach, never per tick or tier switch.
+	var field := FastNoiseLite.new()
+	field.seed = 17381
+	field.noise_type = FastNoiseLite.TYPE_VALUE
+	field.frequency = 1.0 / 16.0
+	field.fractal_type = FastNoiseLite.FRACTAL_FBM
+	field.fractal_octaves = 4
+	field.fractal_lacunarity = 2.07
+	field.fractal_gain = 0.48
+	var cloud_map := field.get_seamless_image(256, 256, false, false, 0.15, true)
+	cloud_map.generate_mipmaps()
+	_cloud_material.set_shader_parameter("cloud_density_map", ImageTexture.create_from_image(cloud_map))
+	_cloud_layer = MeshInstance3D.new()
+	_cloud_layer.name = "SeedWeatherSky"
+	_cloud_layer.mesh = quad
+	_cloud_layer.material_override = _cloud_material
+	_cloud_layer.layers = 1 << 19
+	_cloud_layer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_cloud_layer.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	_cloud_layer.ignore_occlusion_culling = true
+	_cloud_layer.extra_cull_margin = 16384.0
+	add_child(_cloud_layer)
+
+
+func _sync_cloud_layer() -> void:
+	if _cloud_material == null or _last_lighting_frame.is_empty():
+		return
+	var frame: Dictionary = _last_lighting_frame
+	var intent: Dictionary = frame["intent"] as Dictionary
+	var sun: Dictionary = frame["sun"] as Dictionary
+	var budget: Dictionary = frame["cloud_budget"] as Dictionary
+	var signature: String = str(frame["frame_signature"])
+	if signature != _cloud_frame_signature:
+		SeedLightingFrame.sync_cloud_lighting(_cloud_material, frame)
+		_cloud_frame_signature = signature
+	var indoor: bool = _sky_sheltered or bool(intent.get("is_indoors", false))
+	var anomalous: bool = bool(intent.get("anomalous_active", false))
+	var cover: float = float(intent["cloud_cover"])
+	var weather_id: String = str(intent["weather_id"])
+	var solar: float = float(sun["solar_elevation_rad"])
+	var high_detail: bool = int(budget["cloud_shadow_quality"]) >= 2
+	var droplets: float = 0.0
+	if weather_id == "rain" and everyday_weather == EverydayWeather.RAIN:
+		droplets = 1.0
+	elif weather_id == "clear":
+		droplets = smoothstep(0.0, AtmosphereController.POST_RAIN_SUNBREAK_SEC, _post_rain_s)
+	var direct: float = maxf(0.0, sin(solar)) * clampf(float(sun["energy"]) / 2.0, 0.0, 1.0)
+	var measured: Dictionary = intent.get("measured_optics", {}) as Dictionary
+	if not measured.is_empty():
+		direct = float(measured.get("solar_intensity_01", 0.0))
+		droplets = float(measured.get("droplets_01", 0.0))
+	_primary_rainbow = AtmosphereController.resolve_primary_rainbow(solar, direct, cover, droplets, indoor or anomalous)
+	_secondary_rainbow = _primary_rainbow * AtmosphereController.SECONDARY_RAINBOW_OPACITY_SCALE if high_detail else 0.0
+	# Blue-hour curtains can also appear over clear alpine terrain, without
+	# changing the world's precipitation, gameplay weather or save indices.
+	_aurora_strength = 0.0
+	var polar_sky := weather_id == "snow" or (weather_id == "clear" and _alpine_sky)
+	if high_detail and polar_sky and not indoor and not anomalous:
+		var blue_hour: float = smoothstep(0.10, 0.24, -solar) * (1.0 - smoothstep(0.38, 0.56, -solar))
+		_aurora_strength = blue_hour * (1.0 - smoothstep(0.68, 0.90, cover))
+	# Publish zero optical strengths on entry, then skip redundant indoor writes.
+	if indoor and not _cloud_layer.visible:
+		return
+	_cloud_layer.visible = not indoor
+	_cloud_material.set_shader_parameter("cloud_cover", cover)
+	_cloud_material.set_shader_parameter("wind_offset", _cloud_offset)
+	_cloud_material.set_shader_parameter("wind_direction", _base_wind_dir)
+	_cloud_material.set_shader_parameter("time_sec", _sim_time_s)
+	_cloud_material.set_shader_parameter("rain_darkening", 0.55 if weather_id == "rain" else (0.9 if weather_id in ["storm", "ash_storm"] else 0.0))
+	_cloud_material.set_shader_parameter("primary_rainbow_strength", _primary_rainbow)
+	_cloud_material.set_shader_parameter("secondary_rainbow_strength", _secondary_rainbow)
+	_cloud_material.set_shader_parameter("aurora_strength", _aurora_strength)
+
+
 func _sync_downstream_materials() -> void:
+	_sync_cloud_layer()
 	for mat: ShaderMaterial in _water_materials:
 		if mat != null:
 			_push_water_uniforms(mat)

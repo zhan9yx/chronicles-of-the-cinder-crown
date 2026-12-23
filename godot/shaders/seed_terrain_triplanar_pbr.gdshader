@@ -127,13 +127,14 @@ float eval_top_relief_height(
 	float grid_m,
 	float step_m,
 	float cam_dist,
+	float grain_visibility,
 	out float out_chamfer_shade,
 	out float out_cavity_ao,
 	out float out_micro_grain
 ) {
 	float micro_vox = 0.5;
-	if (cam_dist < 45.0) {
-		float micro_lod = 1.0 - smoothstep(35.0, 45.0, cam_dist);
+	if (cam_dist < 45.0 && grain_visibility > 0.001) {
+		float micro_lod = (1.0 - smoothstep(35.0, 45.0, cam_dist)) * grain_visibility;
 		micro_vox = mix(0.5, eval_micro_voxel_grain(xz, grid_m), micro_lod);
 	}
 	out_micro_grain = micro_vox;
@@ -211,9 +212,12 @@ float eval_cliff_strata_height(
 	out float out_block_id
 ) {
 	// Organic horizontal bedding warp (sedimentary wave)
-	float bed_n = (cam_dist < 60.0)
-		? fbm2_fast(vec2(wall_uv.x * 0.085, wall_uv.y * 0.06))
-		: value_noise(vec2(wall_uv.x * 0.085, wall_uv.y * 0.06));
+	vec2 bed_uv = wall_uv * vec2(0.085, 0.06);
+	float bed_n = value_noise(bed_uv);
+	if (cam_dist < 60.0) {
+		float fine_bed = value_noise(bed_uv * 2.07 + vec2(17.3, 11.9));
+		bed_n = mix(bed_n, fine_bed, (1.0 - smoothstep(44.0, 60.0, cam_dist)) / 3.0);
+	}
 	float bed_warp = (bed_n - 0.5) * 1.35;
 	float sy = wall_uv.y + bed_warp;
 
@@ -401,6 +405,10 @@ void fragment() {
 	// Effective micro-voxel grid scales gently on far horizon rings to avoid aliasing shimmer
 	float eff_grid = voxel_grid_size_m * mix(1.0, 2.5, is_horizon_ring);
 	float eff_step = voxel_step_edge_m * mix(1.0, 2.0, is_horizon_ring);
+	float xz_pixel = max(xz_fw.x, xz_fw.y);
+	float grain_visibility = seed_gnd_grain_visibility(xz_pixel, eff_grid);
+	float turf_visibility = seed_gnd_grain_visibility(xz_pixel * 1.45, eff_grid)
+		* (1.0 - smoothstep(35.0, 45.0, cam_dist));
 
 	// v0.7 Unified 3-frequency world-space anti-tiling field (distance-LOD gated)
 	float gnd_macro_geo = 0.5;
@@ -421,8 +429,10 @@ void fragment() {
 	);
 
 	// Mid-scale (0.8-4 m stochastic patches) + macro (12-48 m & >50 m) world-space geological breakup
-	float macro_str = clamp(v07_ground_macro_strength, 0.0, 1.0);
-	float patch_str = clamp(v07_ground_patch_strength, 0.0, 1.0);
+	gnd_voxel_grain = mix(0.5, gnd_voxel_grain, seed_gnd_grain_visibility(max(xz_pixel, wall_y_fw), v07_ground_voxel_grain_m));
+	float distant_macro = smoothstep(90.0, 110.0, cam_dist);
+	float macro_str = mix(clamp(v07_ground_macro_strength, 0.0, 1.0), 1.0, distant_macro);
+	float patch_str = mix(clamp(v07_ground_patch_strength, 0.0, 1.0), 1.0, distant_macro);
 	float macro_a = (macro_str < 0.99 && cam_dist < 110.0)
 		? mix(value_noise(v_world_pos.xz * 0.042), gnd_macro_geo, macro_str)
 		: gnd_macro_geo;
@@ -524,6 +534,20 @@ void fragment() {
 		float w_sand = w_special * sand_sel;
 		float w_cobble = w_special * cobble_sel;
 
+		// Redistribute only the mixed natural/paved shoulder. Fully paved,
+		// meadow, snow, sand and cliff interiors retain their authored coverage.
+		float natural_w = w_grass + w_moss_duff;
+		float shoulder = w_cobble * natural_w * (1.0 - wall_or_ceiling);
+		if (shoulder > 0.0001) {
+			float erosion = (gnd_patch_intrusion - 0.5) * 1.45 + (gnd_voxel_grain - 0.5) * 0.55;
+			erosion += (gnd_macro_wet - 0.5) * 0.55 + 0.5 - v07_ground_cover_paving;
+			float loss = shoulder * clamp(erosion, -0.9, 0.9) * v07_ground_curb_intrusion;
+			float gain = loss / natural_w;
+			w_grass *= 1.0 + gain;
+			w_moss_duff *= 1.0 + gain;
+			w_cobble -= loss;
+		}
+
 		// Normalized |normal|^4 triplanar projection weights
 		vec3 tri_w4 = pow(abs(wn), vec3(4.0));
 		tri_w4 /= max(tri_w4.x + tri_w4.y + tri_w4.z, 0.0001);
@@ -617,7 +641,7 @@ void fragment() {
 		float rock_and_cobble = clamp(w_rock + w_cobble + w_moss_duff * 0.45, 0.0, 1.0);
 		if (tri_w4.y > 0.01 || w_grass > 0.01 || w_sand > 0.01 || w_snow > 0.01) {
 			top_h_c = eval_top_relief_height(
-				v_world_pos.xz, w_grass, w_sand, w_snow, rock_and_cobble, eff_grid, eff_step, cam_dist,
+				v_world_pos.xz, w_grass, w_sand, w_snow, rock_and_cobble, eff_grid, eff_step, cam_dist, grain_visibility,
 				chamfer_shade, top_cavity_ao, top_micro
 			);
 			top_micro_for_rough = top_micro;
@@ -629,7 +653,7 @@ void fragment() {
 		float tri_fissure = fissure_mask;
 		if (w_rock > 0.01 && tri_w4.y > 0.01) {
 			if (cam_dist < 45.0) {
-				ledge_grain = mix(0.5, eval_micro_voxel_grain(v_world_pos.xz, eff_grid), 1.0 - smoothstep(35.0, 45.0, cam_dist));
+				ledge_grain = top_micro;
 			}
 			float ledge_crack = 0.0;
 			if (cam_dist < 55.0) {
@@ -650,10 +674,10 @@ void fragment() {
 			float d2 = 0.0;
 			float d3 = 0.0;
 			float top_h_x = eval_top_relief_height(
-				v_world_pos.xz + vec2(eps, 0.0), w_grass, w_sand, w_snow, rock_and_cobble, eff_grid, eff_step, cam_dist, d1, d2, d3
+				v_world_pos.xz + vec2(eps, 0.0), w_grass, w_sand, w_snow, rock_and_cobble, eff_grid, eff_step, cam_dist, grain_visibility, d1, d2, d3
 			);
 			float top_h_z = eval_top_relief_height(
-				v_world_pos.xz + vec2(0.0, eps), w_grass, w_sand, w_snow, rock_and_cobble, eff_grid, eff_step, cam_dist, d1, d2, d3
+				v_world_pos.xz + vec2(0.0, eps), w_grass, w_sand, w_snow, rock_and_cobble, eff_grid, eff_step, cam_dist, grain_visibility, d1, d2, d3
 			);
 			float dh_dx = (top_h_x - top_h_c) / eps;
 			float dh_dz = (top_h_z - top_h_c) / eps;
@@ -718,15 +742,17 @@ void fragment() {
 		vec3 grass_col = reg_foliage_lin;
 		if (w_grass > 0.01) {
 			if (cam_dist < 45.0) {
-				blade_cell = mix(0.5, eval_micro_voxel_grain(v_world_pos.xz * 1.45, eff_grid), 1.0 - smoothstep(35.0, 45.0, cam_dist));
+				blade_cell = mix(0.5, eval_micro_voxel_grain(v_world_pos.xz * 1.45, eff_grid), turf_visibility);
 			}
-			float lush_patch = smoothstep(0.24, 0.80, macro_b);
-			float dry_upland = smoothstep(0.22, 0.55, sem_macro_slope) * (1.0 - sem_wetness * 0.65);
+			float drainage = mix(gnd_macro_wet, gnd_patch_moss, 0.44);
+			float lush_patch = smoothstep(0.24, 0.80, mix(macro_b, drainage, 0.48));
+			float dry_upland = max(smoothstep(0.22, 0.55, sem_macro_slope), 1.0 - smoothstep(0.25, 0.58, drainage))
+				* (1.0 - max(sem_wetness, wetness_global) * 0.65);
 			vec3 deep_meadow = mix(srgb_to_linear(vec3(0.19, 0.30, 0.15)), srgb_to_linear(vec3(0.25, 0.36, 0.18)), lush_patch);
 			vec3 sunlit_meadow = mix(srgb_to_linear(vec3(0.32, 0.42, 0.22)), srgb_to_linear(vec3(0.43, 0.42, 0.24)), dry_upland);
 			grass_col = mix(deep_meadow, sunlit_meadow, clamp(blade_cell * 0.72 + lush_patch * 0.28, 0.0, 1.0));
 			grass_col = mix(grass_col, reg_foliage_lin * mix(0.84, 1.16, blade_cell), clamp(regional_harmony_strength * 0.65, 0.0, 0.65));
-			grass_col *= macro_mod;
+			grass_col *= macro_mod * mix(vec3(1.0), vec3(1.32, 1.11, 0.88), dry_upland * v07_ground_macro_strength);
 			// Thin soil shows warm earth through turf crevices
 			float soil_peep_mask = (1.0 - smoothstep(0.14, 0.34, top_h_c)) * (0.18 + 0.40 * (1.0 - sem_soil_depth)) * detail_fade;
 			grass_col = mix(grass_col, srgb_to_linear(vec3(0.28, 0.22, 0.16)), clamp(soil_peep_mask, 0.0, 0.60));
@@ -736,7 +762,7 @@ void fragment() {
 				float wf_roll = hash21(wf_cell + vec2(91.3, 47.1));
 				float wf_cluster = smoothstep(0.52, 0.86, value_noise(v_world_pos.xz * 0.24 + vec2(12.0, -7.0)));
 				float wf_thresh = mix(0.997, 0.974, clamp(wildflower_density * wf_cluster, 0.0, 1.0));
-				float wf_mask = step(wf_thresh, wf_roll) * w_grass * micro_fade * smoothstep(0.84, 0.96, wn.y) * (1.0 - smoothstep(0.28, 0.42, sem_macro_slope));
+				float wf_mask = step(wf_thresh, wf_roll) * w_grass * turf_visibility * smoothstep(0.84, 0.96, wn.y) * (1.0 - smoothstep(0.28, 0.42, sem_macro_slope));
 				if (wf_mask > 0.01) {
 					float wf_hue = hash21(wf_cell + vec2(13.1, 107.7));
 					vec3 petal_srgb = (wf_hue < 0.42)
@@ -753,7 +779,7 @@ void fragment() {
 		vec3 moss_duff_col = vec3(0.0);
 		if (w_moss_duff > 0.01 || (sem_wetness > 0.35 && w_rock > 0.20)) {
 			if (w_grass <= 0.01 && cam_dist < 45.0) {
-				blade_cell = mix(0.5, eval_micro_voxel_grain(v_world_pos.xz * 1.45, eff_grid), 1.0 - smoothstep(35.0, 45.0, cam_dist));
+				blade_cell = mix(0.5, eval_micro_voxel_grain(v_world_pos.xz * 1.45, eff_grid), turf_visibility);
 			}
 			moss_blend = clamp(smoothstep(0.25, 0.78, sem_wetness) * semantic_moss_strength, 0.0, 1.0);
 			vec3 forest_duff = mix(srgb_to_linear(vec3(0.24, 0.20, 0.14)), srgb_to_linear(vec3(0.35, 0.29, 0.20)), top_micro * 0.65 + macro_b * 0.35);
@@ -876,11 +902,12 @@ void fragment() {
 					hz = eval_masonry_cobble_pattern(cob_uv_z, true, eff_grid, cobble_fw_max, strata_aa, cam_dist, mz, vz);
 				}
 				cobble_mortar = (my * tri_w4.y + mx * tri_w4.x + mz * tri_w4.z) * detail_fade * cob_dist_lod;
-				stone_v = mix(0.5, vy * tri_w4.y + vx * tri_w4.x + vz * tri_w4.z, cob_dist_lod);
+				stone_v = mix(cobble_pat_active ? macro_a : 0.5, vy * tri_w4.y + vx * tri_w4.x + vz * tri_w4.z, cob_dist_lod);
 				stone_h = mix(0.8, hy * tri_w4.y + hx * tri_w4.x + hz * tri_w4.z, cob_dist_lod);
 
 				// Finite-difference stone relief normal perturbation gated strictly to cam_dist < 40.0 m
-				if (tri_w4.y > 0.25 && detail_fade > 0.01 && w_cobble > 0.15 && cam_dist < 40.0 && normal_dist_lod > 0.001) {
+				float relief_aa = cobble_aa * (1.0 - smoothstep(0.10, 0.32, cobble_fw_max / max(v07_ground_pavement_scale, 0.4)));
+				if (tri_w4.y > 0.25 && detail_fade > 0.01 && w_cobble > 0.15 && cam_dist < 40.0 && normal_dist_lod * relief_aa > 0.001) {
 					float ceps_c = mix(0.08, 0.032, cobble_aa);
 					float dm = 0.0;
 					float dv = 0.0;
@@ -905,20 +932,20 @@ void fragment() {
 					}
 					float cdx = (hy_x - hy) / ceps_c;
 					float cdz = (hy_z - hy) / ceps_c;
-					float cbump_c = 0.052 * relief_strength * v07_ground_stone_relief_scale * detail_fade * normal_dist_lod * cobble_aa * w_cobble;
+					float cbump_c = 0.052 * relief_strength * v07_ground_stone_relief_scale * detail_fade * normal_dist_lod * relief_aa * w_cobble;
 					final_world_n = normalize(final_world_n + vec3(-cdx * cbump_c, 0.0, -cdz * cbump_c));
 				}
-			} else if (cobble_pat_active && tri_w4.y > 0.01) {
-				// Ultra-cheap macro continuity beyond 60 m (zero extra noise ops)
-				stone_v = macro_a;
-				if (road_pattern_id == PATTERN_3_HARBOR_TIMBER_QUAY) {
-					pat_accent = step(0.78, fract(v_world_pos.z / (6.4 * clamp(v07_ground_pavement_scale, 0.4, 2.5))));
-				} else if (road_pattern_id == PATTERN_4_RURAL_GRAVEL_STEPPING_STONES) {
-					float lane_u = abs(mod(v_world_pos.x + 1024.0, 5.2) - 2.6);
-					pat_secondary = smoothstep(1.15, 2.05, lane_u);
-				} else if (road_pattern_id == PATTERN_5_CRACKED_RUIN_ASHLAR) {
-					pat_secondary = smoothstep(0.46, 0.82, macro_a) * 0.40;
+			}
+			if (cobble_pat_active && cam_dist > 52.0) {
+				// Preserve the quay and verge across the terrain cutoff. No extra noise.
+				if (cam_dist >= 60.0) {
+					stone_v = macro_a;
 				}
+				vec2 landmarks = seed_gnd_paving_landmarks(road_pattern_id, v_world_pos.xz,
+					clamp(v07_ground_pavement_scale, 0.4, 2.5), macro_a);
+				vec2 accents = mix(vec2(pat_accent, pat_secondary), landmarks * pat_blend, smoothstep(52.0, 60.0, cam_dist));
+				pat_accent = accents.x;
+				pat_secondary = accents.y;
 			}
 
 			// Unified mineral lithology + v0.7 Market style palette (A/B/C) + reusable 6-pattern PBR shading
@@ -1027,9 +1054,11 @@ void fragment() {
 					cobble_col = mix(cobble_col, v07_ground_moss_tint * mix(0.85, 1.12, gnd_patch_moss), clamp(cobble_moss * edge_intrude * 0.48 * style_w, 0.0, 0.52));
 				}
 			}
-			// Foot/route traffic wear subtly polishes crown albedo (zero darkening)
-			if (cobble_wear > 0.005 && style_w > 0.005) {
-				cobble_col = mix(cobble_col, cobble_col * 1.07, clamp(cobble_wear * 0.42 * style_w * (1.0 - cobble_metal), 0.0, 0.45));
+			if (!protect_pat && style_w > 0.005) {
+				seed_gnd_dress_stone_edges(stone_h, cobble_mortar, cobble_wear,
+					max(max(sem_wetness, wetness_global), cobble_wet_boost),
+					gnd_patch_intrusion, gnd_voxel_grain, style_w * (1.0 - cobble_metal),
+					cobble_col, cobble_pat_rough);
 			}
 		}
 
@@ -1191,7 +1220,7 @@ void fragment() {
 
 		if (top_mask > 0.01) {
 			top_h_c = eval_top_relief_height(
-				v_world_pos.xz, grass_w, warm_sand, snow_w, rock_w, eff_grid, eff_step, cam_dist,
+				v_world_pos.xz, grass_w, warm_sand, snow_w, rock_w, eff_grid, eff_step, cam_dist, grain_visibility,
 				chamfer_shade, top_cavity_ao, top_micro
 			);
 			top_micro_for_rough = top_micro;
@@ -1202,10 +1231,10 @@ void fragment() {
 				float d2 = 0.0;
 				float d3 = 0.0;
 				float top_h_x = eval_top_relief_height(
-					v_world_pos.xz + vec2(eps, 0.0), grass_w, warm_sand, snow_w, rock_w, eff_grid, eff_step, cam_dist, d1, d2, d3
+					v_world_pos.xz + vec2(eps, 0.0), grass_w, warm_sand, snow_w, rock_w, eff_grid, eff_step, cam_dist, grain_visibility, d1, d2, d3
 				);
 				float top_h_z = eval_top_relief_height(
-					v_world_pos.xz + vec2(0.0, eps), grass_w, warm_sand, snow_w, rock_w, eff_grid, eff_step, cam_dist, d1, d2, d3
+					v_world_pos.xz + vec2(0.0, eps), grass_w, warm_sand, snow_w, rock_w, eff_grid, eff_step, cam_dist, grain_visibility, d1, d2, d3
 				);
 				float dh_dx = (top_h_x - top_h_c) / eps;
 				float dh_dz = (top_h_z - top_h_c) / eps;
@@ -1215,7 +1244,7 @@ void fragment() {
 
 			if (grass_w > 0.01) {
 				float blade_cell = (cam_dist < 45.0)
-					? mix(0.5, eval_micro_voxel_grain(v_world_pos.xz * 1.45, eff_grid), 1.0 - smoothstep(35.0, 45.0, cam_dist))
+					? mix(0.5, eval_micro_voxel_grain(v_world_pos.xz * 1.45, eff_grid), turf_visibility)
 					: 0.5;
 				float lush_patch = smoothstep(0.28, 0.78, macro_b);
 				vec3 deep_turf = top_albedo * vec3(0.76, 0.86, 0.74);
@@ -1231,7 +1260,7 @@ void fragment() {
 					float wf_roll = hash21(wf_cell + vec2(91.3, 47.1));
 					float wf_cluster = smoothstep(0.52, 0.86, value_noise(v_world_pos.xz * 0.24 + vec2(12.0, -7.0)));
 					float wf_thresh = mix(0.997, 0.974, clamp(wildflower_density * wf_cluster, 0.0, 1.0));
-					float wf_mask = step(wf_thresh, wf_roll) * grass_w * micro_fade * smoothstep(0.84, 0.96, wn.y);
+					float wf_mask = step(wf_thresh, wf_roll) * grass_w * turf_visibility * smoothstep(0.84, 0.96, wn.y);
 					if (wf_mask > 0.01) {
 						float wf_hue = hash21(wf_cell + vec2(13.1, 107.7));
 						vec3 petal_srgb = (wf_hue < 0.42)

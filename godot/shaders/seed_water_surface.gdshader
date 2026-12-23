@@ -22,11 +22,11 @@ uniform int render_style : hint_range(0, 1) = 0;
 
 // Authoritative physical textures updated by Rust SWE / MLS-MPM simulation or SeedWaterDomainRenderer
 // physical_height_tex: R = surface height offset (m), G = depth (m), B = disturbance/foam, A = obstacle mask
-uniform sampler2D physical_height_tex : filter_linear, repeat_disable;
+uniform sampler2D physical_height_tex : hint_default_black, filter_linear, repeat_disable;
 // physical_velocity_tex: R = vx (m/s), G = vz (m/s), B = vy splash impulse, A = vorticity
-uniform sampler2D physical_velocity_tex : filter_linear, repeat_disable;
+uniform sampler2D physical_velocity_tex : hint_default_black, filter_linear, repeat_disable;
 uniform sampler2D depth_texture : hint_depth_texture, repeat_disable, filter_nearest;
-uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_linear_mipmap;
+uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_linear;
 
 // WP-060-Q non-constant harbor bathymetry & shoreline SDF/foam domain textures
 // bathymetry_depth_tex: R = true water depth (m), G = seabed elevation (m), B = signed shore distance (m), A = wet mask
@@ -231,16 +231,14 @@ float eval_physical_surface(
 	float base_h = h_samp.r;
 	out_depth = max(h_samp.g, 0.05);
 	out_vel = v_samp.rg;
-	out_contact = clamp(h_samp.b + h_samp.a, 0.0, 1.0);
+	out_contact = clamp(h_samp.b, 0.0, 1.0);
 	float depth_wave_atten = 1.0;
 
 	if (use_bathymetry_domain) {
 		vec4 b_samp = textureLod(bathymetry_depth_tex, uv, 0.0);
-		vec4 s_samp = textureLod(shoreline_foam_tex, uv, 0.0);
 		float bathy_depth = max(b_samp.r, 0.0);
 		float wet_mask = clamp(b_samp.a, 0.0, 1.0);
 		out_depth = mix(0.02, max(bathy_depth, 0.05), wet_mask);
-		out_contact = clamp(max(out_contact, max(s_samp.r, s_samp.g)), 0.0, 1.0);
 		// Shoaling attenuation: waves calm subtly right against quay walls & ultra-shallow beach toes
 		depth_wave_atten = mix(0.28, 1.0, smoothstep(0.15, 2.2, bathy_depth)) * mix(0.15, 1.0, wet_mask);
 	}
@@ -311,12 +309,13 @@ vec3 eval_sky_and_city_reflection(vec3 refl_dir, vec3 sun_n, float day) {
 
 	// Coastal city & acropolis silhouette reflection band facing north/landward (-Z in Godot world space)
 	if (city_silhouette_strength > 0.001 && city_silhouette_height > 0.001) {
-		float landward = smoothstep(0.28, -0.35, refl_dir.z);
+		float landward = 1.0 - smoothstep(-0.35, 0.28, refl_dir.z);
 		float az = atan(refl_dir.x, -refl_dir.z);
 		// Multi-tier hillside + stepped roofline + central citadel spire silhouette
 		float ridge_macro = 0.48 + 0.30 * cos(az * 1.7 + 0.25) + 0.16 * sin(az * 4.3 - 0.8);
 		float rooftop_steps = floor(value_noise(vec2(az * 11.5, 2.3)) * 5.0) * 0.055;
-		float spire_accent = exp(-pow((az - 0.28) * 7.5, 2.0)) * 0.34;
+		float spire_offset = (az - 0.28) * 7.5;
+		float spire_accent = exp(-spire_offset * spire_offset) * 0.34;
 		float sil_h = city_silhouette_height * clamp(ridge_macro + rooftop_steps + spire_accent, 0.08, 1.15) * landward;
 		float sil_mask = (1.0 - smoothstep(sil_h - 0.035, sil_h + 0.025, refl_dir.y)) * landward * city_silhouette_strength;
 		// Shade reflected city silhouette with warm sunlit facade vs cool ambient shadow
@@ -421,20 +420,36 @@ void fragment() {
 		frag_pier_tex_foam = max(frag_pier_tex_foam, clamp(v_vert_shore_attr.g, 0.0, 1.0));
 	}
 
-	// World-space micro-ripple normal perturbation (dual-octave flow-advected)
+	// Shared v07 sections cross the canal mouth. Blend with the authored inflow
+	// and local current, never switch by mesh, camera ID or a world-space box.
+	float speed = length(v_vel_xz);
+	float channel = smoothstep(0.04, 0.54, frag_inflow_foam) * smoothstep(0.015, 0.35, speed);
+	float open_sea = smoothstep(1.2, 5.5, frag_bathy_depth) * (1.0 - channel);
+	float view_distance = length(CAMERA_POSITION_WORLD - v_world_pos);
+	float detail = 1.0 - smoothstep(45.0, 155.0, view_distance);
 	vec3 world_n = normalize(v_world_normal);
 	if (!FRONT_FACING) {
 		world_n = -world_n;
 	}
-	vec2 flow_adv = v_vel_xz * 0.45;
-	vec2 ripple_uv_a = eval_xz * 1.45 - flow_adv * sim_time + vec2(sim_time * 0.35, -sim_time * 0.28);
-	vec2 ripple_uv_b = eval_xz * 2.85 - flow_adv * sim_time * 1.25 + vec2(-sim_time * 0.42, sim_time * 0.31);
-	float rn_x = (value_noise(ripple_uv_a) - 0.5) * 0.65 + (value_noise(ripple_uv_b) - 0.5) * 0.35;
-	float rn_z = (value_noise(ripple_uv_a * 1.37 + vec2(7.3, 3.1)) - 0.5) * 0.65 + (value_noise(ripple_uv_b * 1.29 + vec2(2.7, 9.4)) - 0.5) * 0.35;
-	float micro_amp = render_style == 1 ? 0.06 : 0.12;
-	world_n = normalize(world_n + vec3(rn_x * micro_amp, 0.0, rn_z * micro_amp));
+	// Cross-fade bounded advection phases so the velocity gradient cannot
+	// stretch a flow filament indefinitely during a long play session.
+	float phase = fract(sim_time * 0.32);
+	vec2 drift = v_vel_xz + wind_dir_xz * min(wind_speed_mps * 0.055, 0.8) * (1.0 - channel);
+	vec2 uv_a = (eval_xz - drift * (phase / 0.32)) * 1.45;
+	vec2 uv_b = (eval_xz - drift * (fract(phase + 0.5) / 0.32)) * 1.45 + vec2(3.4, 5.1);
+	float blend = abs(phase * 2.0 - 1.0);
+	float ripple = mix(value_noise(uv_a), value_noise(uv_b), blend);
+	vec2 slope = vec2(ripple - 0.5, 0.0);
+	if (reflection_tier >= 2 && detail > 0.0) {
+		slope.y = mix(value_noise(uv_a + 7.3), value_noise(uv_b + 7.3), blend) - 0.5;
+	}
+	float micro_amp = (render_style == 1 ? 0.065 : 0.14) * mix(0.58, 1.0, open_sea) * detail;
+	vec2 axis = drift / max(length(drift), 0.05);
+	vec2 micro = axis * slope.x + vec2(-axis.y, axis.x) * slope.y;
+	world_n = normalize(world_n + vec3(micro.x, 0.0, micro.y) * micro_amp);
 
 	vec3 view_n = normalize((VIEW_MATRIX * vec4(world_n, 0.0)).xyz);
+	NORMAL = view_n;
 	vec3 world_v = normalize(CAMERA_POSITION_WORLD - v_world_pos);
 	float ndotv = clamp(dot(world_n, world_v), 0.0, 1.0);
 
@@ -447,10 +462,13 @@ void fragment() {
 	float water_frag_depth = -VERTEX.z;
 	float screen_thickness = max(scene_depth - water_frag_depth, 0.0);
 
-	// Authoritative optical water column depth: bathymetry depth combined with submerged geometry thickness
-	float optical_depth = (use_bathymetry_domain || use_vertex_shoreline_data)
-		? max(frag_bathy_depth, min(screen_thickness, max_absorption_depth_m))
-		: max(v_phys_depth, min(screen_thickness, 18.0));
+	// First hit wins. Opaque sky or a far wall must not turn a shoal into deep sea.
+	// Snell's law bounds the ray path at grazing angles. A submerged hull can
+	// shorten that path, but cannot extend it behind the physical bed.
+	float ray_cos = sqrt(max(1.0 - (1.0 - ndotv * ndotv) / (water_ior * water_ior), 0.01));
+	float bed_path = max(frag_bathy_depth, 0.02) / ray_cos;
+	float scene_path = screen_thickness / max(VIEW.z, 0.1);
+	float optical_depth = raw_depth > 0.0 ? min(bed_path, scene_path) : bed_path;
 
 	float day = clamp(daylight_factor, 0.0, 1.0);
 	vec3 sun_n = length(sun_direction) > 1e-4 ? normalize(sun_direction) : vec3(0.0, 1.0, 0.0);
@@ -458,7 +476,8 @@ void fragment() {
 	float exposure_norm = clamp(lighting_exposure, 0.5, 2.0);
 
 	// 3-stop Beer-Lambert exponential absorption: shallow turquoise -> mid teal -> deep slate marine
-	vec3 beer_transmittance = exp(-absorption_coeff * optical_depth);
+	vec3 extinction = absorption_coeff * mix(vec3(1.0), vec3(1.18, 1.08, 1.85), channel);
+	vec3 beer_transmittance = exp(-extinction * optical_depth);
 	float depth_blend = clamp(1.0 - (beer_transmittance.g * 0.55 + beer_transmittance.b * 0.45), 0.0, 1.0);
 	float norm_depth_01 = clamp(optical_depth / max(max_absorption_depth_m, 0.5), 0.0, 1.0);
 	float combined_depth_t = clamp(mix(depth_blend, norm_depth_01, 0.35), 0.0, 1.0);
@@ -471,26 +490,32 @@ void fragment() {
 
 	vec3 shallow_to_mid = mix(shallow_tint, mid_teal_tint, smoothstep(0.0, 0.44, effective_depth_blend));
 	vec3 volume_tint = mix(shallow_to_mid, deep_tint, smoothstep(0.36, 1.0, effective_depth_blend));
+	volume_tint *= mix(vec3(1.0), vec3(0.90, 1.12, 0.74), channel);
 	// Apply subtle pier/quay overhang darkening and night luminance scaling
 	volume_tint *= mix(1.0, 0.62, frag_shore_ao) * mix(0.22, 1.0, day);
 
 	// Screen-space refracted bed color (active in Opt 2; softly stylized in Opt 1)
-	vec2 refract_uv = clamp(SCREEN_UV + view_n.xz * refraction_strength * (render_style == 1 ? 0.35 : 1.0), vec2(0.001), vec2(0.999));
-	vec3 refracted_scene = texture(screen_texture, refract_uv).rgb * refraction_tint;
+	vec2 screen_slope = (VIEW_MATRIX * vec4(world_n.x, 0.0, world_n.z, 0.0)).xy;
+	vec2 refract_uv = clamp(SCREEN_UV + screen_slope * refraction_strength * smoothstep(0.0, 0.6, optical_depth) * (render_style == 1 ? 0.35 : 1.0), vec2(0.001), vec2(0.999));
+	vec3 refracted_scene = textureLod(screen_texture, refract_uv, 0.0).rgb * refraction_tint;
 	float shallow_clear = use_vertex_shoreline_data ? (1.0 - smoothstep(0.0, 1.8, optical_depth)) * shallow_refraction_boost : 0.0;
 	float refract_weight = clamp((1.0 - effective_depth_blend) * (render_style == 1 ? 0.30 : 0.64) + shallow_clear, 0.0, 0.82);
-	vec3 absorbed_water = mix(volume_tint, refracted_scene * beer_transmittance, refract_weight);
+	float bed_visible = raw_depth > 0.0 ? 1.0 - smoothstep(bed_path + 0.25, bed_path + 1.5, scene_path * max(abs(world_v.y), 0.1)) : 0.0;
+	vec3 absorbed_water = mix(volume_tint, refracted_scene * beer_transmittance, refract_weight * bed_visible);
 	if (use_vertex_shoreline_data) {
 		float wet_band_t = (1.0 - smoothstep(0.0, max(shore_foam_distance_m * 1.4, 1.0), max(frag_shore_dist, 0.0))) * clamp(v_vert_shore_attr.b, 0.0, 1.0);
 		absorbed_water *= mix(1.0, 1.0 - wetness_band_darken * 0.45, wet_band_t);
 	}
 
 	// Dual-layer caustics (strictly gated by daylight, shallow-to-mid depth & overhang shadow)
-	float caustic_raw = eval_dual_caustics(eval_xz, v_vel_xz, sim_time);
+	float caustic_raw = 0.0;
+	if (reflection_tier >= 2 && detail > 0.0 && day > 0.0 && optical_depth < 4.5 && caustic_strength > 0.0) {
+		caustic_raw = eval_dual_caustics(eval_xz, v_vel_xz, sim_time);
+	}
 	if (render_style == 1) {
 		caustic_raw = step(0.46, caustic_raw) * 0.85;
 	}
-	float caustic_depth_fade = exp(-optical_depth * 0.24) * smoothstep(0.02, 0.18, optical_depth);
+	float caustic_depth_fade = detail * (1.0 - smoothstep(0.8, 4.5, optical_depth)) * smoothstep(0.02, 0.18, optical_depth);
 	float caustic_day_gate = day * smoothstep(0.02, 0.25, sun_elev) * (1.0 - frag_shore_ao * 0.75);
 	vec3 caustic_contrib = caustic_tint * sun_color * caustic_raw * caustic_strength * caustic_depth_fade * caustic_day_gate;
 
@@ -531,36 +556,33 @@ void fragment() {
 	vec3 sun_glint = sun_color * sun_glint_scalar;
 
 	// Shore distance wave-lap foam, pier contact foam, inflow aeration, and dynamic wakes
-	float foam_noise = value_noise(eval_xz * 2.35 - v_vel_xz * sim_time * 0.8 + vec2(sim_time * 0.4, -sim_time * 0.35));
-	float depth_shore_prox = 1.0 - smoothstep(0.0, max(shore_foam_depth_m, 0.05), min(frag_bathy_depth, max(screen_thickness, 0.05)));
-	float sdf_shore_foam = 0.0;
-	if ((use_bathymetry_domain || use_vertex_shoreline_data) && frag_wet_mask > 0.05) {
-		float dist_prox = 1.0 - smoothstep(0.0, max(shore_foam_distance_m, 0.25), max(frag_shore_dist, 0.0));
-		float lap_wave = 0.5 + 0.5 * sin(frag_shore_dist * 4.4 - sim_time * 2.5 + foam_noise * 2.6);
-		sdf_shore_foam = dist_prox * (0.48 + 0.52 * lap_wave) * smoothstep(0.20, 0.72, foam_noise + dist_prox * 0.45);
-	}
-	float shore_foam = max(
-		depth_shore_prox * smoothstep(0.28, 0.72, foam_noise + depth_shore_prox * 0.42),
-		max(sdf_shore_foam, frag_shore_tex_foam * smoothstep(0.22, 0.74, foam_noise + frag_shore_tex_foam * 0.5))
-	);
-	float pier_foam = frag_pier_tex_foam * pier_foam_strength * (0.55 + 0.45 * foam_noise);
-	float flow_foam = clamp((length(v_vel_xz) - 1.35) * 0.26 + frag_inflow_foam * 0.72, 0.0, 0.78);
-	float raw_foam = clamp(
-		shore_foam * 0.88 + pier_foam * 0.82 + v_contact_foam * 0.45 + v_interaction_foam * 0.90 + flow_foam,
-		0.0,
-		1.0
-	);
+	// The SDF and contact textures locate possible breaking water. Only wind,
+	// current or a physical interaction can actually aerate it.
+	float shore_dist = max(frag_shore_dist, 0.0);
+	float dist_prox = 1.0 - smoothstep(0.0, max(shore_foam_distance_m, 0.25), shore_dist);
+	float toe = 1.0 - smoothstep(0.0, max(shore_foam_depth_m, 0.05), frag_bathy_depth);
+	float contact = max(max(dist_prox, toe * frag_shore_tex_foam), frag_pier_tex_foam * pier_foam_strength);
+	float breaker = smoothstep(0.3, 6.5, wind_speed_mps) * (1.0 - 0.68 * channel);
+	float shear = smoothstep(0.08, 1.15, speed);
+	float lap = 0.5 + 0.5 * sin(shore_dist * 4.4 + sim_time * 2.5 + ripple * 3.8);
+	float foam_noise = mix(0.5, ripple, detail);
+	float shore_foam = contact * max(breaker, shear) * smoothstep(0.37, 0.78, foam_noise * 0.6 + lap * 0.48);
+	float flow_foam = (frag_inflow_foam * shear + smoothstep(1.35, 3.2, speed)) * smoothstep(0.43, 0.78, foam_noise);
+	float wake = v_interaction_foam * (0.65 + 0.75 * foam_noise) + v_contact_foam;
+	float raw_foam = clamp((shore_foam + flow_foam * 0.82 + wake) * frag_wet_mask, 0.0, 1.0);
 	float final_foam = render_style == 1 ? step(0.42, raw_foam) * 0.92 : smoothstep(0.18, 0.82, raw_foam);
 
 	// Night-safe foam luminance (lit by ambient/moon, never self-lit neon white!)
-	vec3 shaded_foam = foam_color * mix(0.20, 1.0, day) * mix(1.0, 0.72, frag_shore_ao);
+	vec3 foam_light = mix(sky_day_reflect, sun_color, sun_elev * (1.0 - frag_shore_ao));
+	vec3 shaded_foam = foam_color * mix(vec3(0.16), mix(vec3(1.0), foam_light, 0.46), day) * mix(1.0, 0.62, frag_shore_ao);
 
 	vec3 water_surface_col = mix(absorbed_water + caustic_contrib * 0.55, final_reflect, fresnel);
 	ALBEDO = mix(water_surface_col, shaded_foam, final_foam);
 
 	// Subtle daytime caustic + bounded sun-glint only; strictly near-zero emission at night
 	EMISSION = (caustic_contrib * 0.14 + sun_glint * 0.28) * (1.0 - final_foam) * day;
-	ROUGHNESS = clamp(mix(render_style == 1 ? 0.14 : 0.05, 0.44, final_foam), 0.04, 0.65);
+	float rough_water = mix(0.065, 0.16, open_sea * smoothstep(0.0, 12.0, wind_speed_mps)) + 0.08 * (1.0 - detail);
+	ROUGHNESS = mix(render_style == 1 ? 0.14 : rough_water, 0.44, final_foam);
 	METALLIC = 0.0;
 	SPECULAR = clamp(mix(mix(0.24, 0.88, day), 0.25, final_foam), 0.12, 0.92);
 	float base_alpha = clamp(mix(0.64, 0.96, max(effective_depth_blend, fresnel)) + final_foam * 0.22, 0.52, 0.98);

@@ -393,13 +393,17 @@ void fragment() {
 		regional_macro_breakup_strength
 	);
 	float grain_str = clamp(v07_ground_grain_strength, 0.0, 1.0);
+	float grain_pixel = max(max(ground_fw.x, ground_fw.y), wall_fw.y);
+	float grain_visibility = seed_gnd_grain_visibility(grain_pixel, v07_ground_voxel_grain_m);
+	gnd_voxel_grain = mix(0.5, gnd_voxel_grain, grain_visibility);
 	float micro_grain = 0.5;
-	if (cam_dist <= 45.0) {
+	if (cam_dist <= 45.0 && grain_visibility > 0.001) {
 		float mg_lod = 1.0 - smoothstep(35.0, 45.0, cam_dist);
-		float raw_mg = (grain_str < 0.99)
-			? mix(value_noise_2d(v_world_pos.xz * micro_grain_scale), gnd_voxel_grain, grain_str)
-			: gnd_voxel_grain;
-		micro_grain = mix(0.5, raw_mg, mg_lod);
+		micro_grain = gnd_voxel_grain;
+		if (grain_str < 0.99) {
+			float coarse = mix(0.5, value_noise_2d(v_world_pos.xz * micro_grain_scale), mg_lod * grain_visibility);
+			micro_grain = mix(coarse, gnd_voxel_grain, grain_str);
+		}
 	}
 	float bump_dist_lod = 1.0 - smoothstep(28.0, 36.0, cam_dist);
 	float rough = v07_ground_stone_roughness;
@@ -445,12 +449,13 @@ void fragment() {
 		// Worn wheel-rut modulation on avenues / roadways (role ~ 0.25), branch-skipped when weight == 0
 		float rut_mask = 0.0;
 		if (!explicit_pattern && wheel_rut_strength > 0.005 && role >= 0.18 && role <= 0.34 && mat_id != 6 && mat_id != 7) {
-			float lane_coord = mod(v_world_pos.x + 1024.0, 5.2) - 2.6;
-			float lane_coord_z = mod(v_world_pos.z + 1024.0, 5.2) - 2.6;
-			float track_x = exp(-pow((abs(lane_coord) - 0.88) / 0.24, 2.0));
-			float track_z = exp(-pow((abs(lane_coord_z) - 0.88) / 0.24, 2.0));
-			float rut_wear = max(track_x, track_z) * smoothstep(0.25, 0.78, macro_var);
-			rut_mask = rut_wear * wheel_rut_strength;
+			if (use_reusable_pattern && active_pattern_id == PATTERN_0_HERRINGBONE_FAN_COBBLE) {
+				rut_mask = special * wheel_rut_strength;
+			} else if (!use_reusable_pattern && cam_dist < 42.0) {
+				vec2 lane = mod(v_world_pos.xz + vec2(1024.0), vec2(5.2)) - vec2(2.6);
+				float rut_wear = seed_gnd_wheel_wear(lane, 0.88, 0.24, macro_var);
+				rut_mask = rut_wear * wheel_rut_strength * ground_aa * (1.0 - smoothstep(32.0, 42.0, cam_dist));
+			}
 		}
 		if (use_reusable_pattern && active_pattern_id == PATTERN_2_MOSSY_RIVER_COBBLE_RUTS) {
 			rut_mask = max(rut_mask, secondary * wheel_rut_strength);
@@ -459,6 +464,9 @@ void fragment() {
 		// Finite-difference world-space normal perturbation gated strictly to cam_dist < 36.0 m
 		// (smooth blend 28..36 m to geometric normal -> zero popping, eliminates 2/3 of distant height evals!)
 		float bump_amp = 0.055 * relief_strength * v07_ground_stone_relief_scale * eff_top_aa * bump_dist_lod;
+		if (use_reusable_pattern) {
+			bump_amp *= 1.0 - smoothstep(0.10, 0.32, ground_cell_fw / max(v07_ground_pavement_scale, 0.4));
+		}
 		if (cam_dist < 36.0 && bump_amp > 0.0005) {
 			float eps = mix(0.09, 0.032, ground_aa);
 			float s_dummy = 0.0;
@@ -629,8 +637,12 @@ void fragment() {
 				albedo += (micro_grain - 0.5) * 0.022 * grain_str * micro_fade * ground_aa;
 			}
 			float eff_wear = clamp(max(rut_mask, cover_wear * 0.78), 0.0, 1.0) * (1.0 - metal);
+			if (!protect_pattern_materials && style_w > 0.005) {
+				seed_gnd_dress_stone_edges(h_c, eff_seam, eff_wear, local_wet,
+					gnd_patch_intrusion, gnd_voxel_grain, style_w * (1.0 - metal),
+					albedo, rough);
+			}
 			if (eff_wear > 0.005) {
-				albedo = mix(albedo, albedo * 1.05, eff_wear * 0.35);
 				rough = clamp(mix(rough, max(rough - 0.08, 0.54), eff_wear * 0.55), 0.16, 0.86);
 				spec = mix(spec, 0.62, eff_wear * 0.45);
 			}

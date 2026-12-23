@@ -20,8 +20,9 @@ enum WeatherMode {
 const CLOUD_SHADER_PATH: String = "res://shaders/seed_clouds.gdshader"
 const INDOOR_ROOF_THRESHOLD: float = 0.99
 const RAINBOW_MIN_SUN_ELEV_RAD: float = 0.035
-const RAINBOW_MAX_SUN_ELEV_RAD: float = 0.907
-const RAINBOW_PEAK_SUN_ELEV_RAD: float = 0.384
+const RAINBOW_MAX_SUN_ELEV_RAD: float = deg_to_rad(SeedLightingFrame.PRIMARY_RAINBOW_RADIUS_DEG)
+const SECONDARY_RAINBOW_OPACITY_SCALE: float = 0.42
+const POST_RAIN_SUNBREAK_SEC: float = 24.0
 
 @export var sun_light_path: NodePath = NodePath("")
 @export var world_environment_path: NodePath = NodePath("")
@@ -63,6 +64,7 @@ var _last_temperature_c: float = 16.0
 var _last_is_indoors: bool = false
 var _has_explicit_solar_elevation: bool = false
 var _explicit_solar_elevation_rad: float = 0.0
+var _measured_optics: Dictionary = {}
 var _last_weather_rules: Dictionary = {}
 var _last_frame_snapshot: Dictionary = {}
 var _last_lighting_frame: Dictionary = {}
@@ -103,6 +105,7 @@ func shutdown() -> Dictionary:
 	_cloud_material = null
 	_door_states.clear()
 	_last_weather_rules.clear()
+	_measured_optics.clear()
 	_last_frame_snapshot.clear()
 	_last_lighting_frame.clear()
 
@@ -282,6 +285,8 @@ func produce_lighting_intent() -> Dictionary:
 	}
 	if _has_explicit_solar_elevation:
 		intent["solar_elevation_rad"] = _explicit_solar_elevation_rad
+		if not _measured_optics.is_empty():
+			intent["measured_optics"] = _measured_optics.duplicate()
 	return intent
 
 
@@ -379,15 +384,6 @@ func apply_frame(frame: Dictionary, quality_tier: String = "") -> Dictionary:
 	var derived_mode: WeatherMode = _derive_weather_mode(cloud_cover_01, rain_flux_mm_h, snow_flux_mm_h, wind_speed_mps)
 	current_weather = derived_mode
 
-	var secondary_rainbow_01: float = _compute_secondary_rainbow(
-		solar_elevation_rad,
-		solar_intensity_01,
-		cloud_cover_01,
-		rain_flux_mm_h,
-		is_indoors,
-		shelter_01
-	)
-
 	# 2. Pause-safe advection integration (zero double-integration when paused or dt <= 0)
 	var frame_paused: bool = _paused or bool(frame.get("paused", false))
 	var dt: float = float(frame.get("dt", frame.get("delta_sec", 0.0)))
@@ -406,6 +402,10 @@ func apply_frame(frame: Dictionary, quality_tier: String = "") -> Dictionary:
 	_last_fog_bias = clampf(precip_total * 0.45 + cloud_cover_01 * 0.25, 0.0, 0.6)
 	_last_temperature_c = temperature_c
 	_last_is_indoors = is_indoors
+	_measured_optics = {
+		"solar_intensity_01": solar_intensity_01,
+		"droplets_01": smoothstep(0.1, 6.0, rain_flux_mm_h) * (1.0 - shelter_01),
+	}
 
 	# 3. Route lighting/environment update exclusively through SeedLightingFrame
 	var update_tier_flag: bool = tier_explicit and (not telemetry_locked or bool(frame.get("override_quality_tier", false)))
@@ -413,6 +413,13 @@ func apply_frame(frame: Dictionary, quality_tier: String = "") -> Dictionary:
 	var resolved_frame: Dictionary = lighting_res.get("frame", {}) as Dictionary
 	var fog_d: Dictionary = resolved_frame.get("fog", {}) as Dictionary
 	var tier_profile: Dictionary = _get_tier_profile(_active_quality_tier)
+	var metrics: Dictionary = resolved_frame.get("metrics", {}) as Dictionary
+	var primary_rainbow_01: float = resolve_primary_rainbow(
+		solar_elevation_rad, solar_intensity_01, cloud_cover_01,
+		float(_measured_optics["droplets_01"]),
+		is_indoors or bool(metrics.get("anomalous_active", false))
+	)
+	var secondary_rainbow_01: float = primary_rainbow_01 * SECONDARY_RAINBOW_OPACITY_SCALE
 
 	var sun_height: float = sin(solar_elevation_rad)
 	var is_night: bool = sun_height < -0.05
@@ -428,6 +435,7 @@ func apply_frame(frame: Dictionary, quality_tier: String = "") -> Dictionary:
 		"snow_flux_mm_h": snow_flux_mm_h,
 		"roof_shelter_01": shelter_01,
 		"is_indoors": is_indoors,
+		"primary_rainbow_01": primary_rainbow_01,
 		"secondary_rainbow_01": secondary_rainbow_01,
 		"weather_mode": int(current_weather),
 	}
@@ -447,6 +455,7 @@ func apply_frame(frame: Dictionary, quality_tier: String = "") -> Dictionary:
 		"snow_flux_mm_h": snow_flux_mm_h,
 		"roof_shelter_01": shelter_01,
 		"is_indoors": is_indoors,
+		"primary_rainbow_01": primary_rainbow_01,
 		"secondary_rainbow_01": secondary_rainbow_01,
 		"weather_mode": int(current_weather),
 		"weather_rules": weather_rules,
@@ -538,6 +547,7 @@ func _submit_intent_to_lighting_frame(
 
 
 func _sync_weather_intent_defaults(weather: WeatherMode) -> void:
+	_measured_optics.clear()
 	match weather:
 		WeatherMode.OVERCAST:
 			_last_cloud_cover_01 = 0.72
@@ -564,37 +574,39 @@ func _push_cloud_shader_uniforms(snapshot: Dictionary) -> void:
 	var wind_dir: Vector3 = wind_vec.normalized() if wind_vec.length_squared() > 1e-6 else Vector3(1.0, 0.0, 0.0)
 	var rain_dark: float = clampf(float(snapshot.get("rain_flux_mm_h", 0.0)) / 14.0, 0.0, 1.0)
 
+	SeedLightingFrame.sync_cloud_lighting(_cloud_material, _last_lighting_frame)
 	_cloud_material.set_shader_parameter("cloud_cover", float(snapshot.get("cloud_cover_01", 0.25)))
 	_cloud_material.set_shader_parameter("wind_offset", snapshot.get("advection_offset", Vector2.ZERO) as Vector2)
 	_cloud_material.set_shader_parameter("wind_direction", wind_dir)
 	_cloud_material.set_shader_parameter("sun_direction", snapshot.get("sun_direction", _sun_direction) as Vector3)
-	_cloud_material.set_shader_parameter("secondary_rainbow_strength", float(snapshot.get("secondary_rainbow_01", 0.0)))
+	_cloud_material.set_shader_parameter("primary_rainbow_strength", float(snapshot.get("primary_rainbow_01", 0.0)))
+	var allow_secondary: bool = int(snapshot.get("cloud_shadow_quality", 0)) >= 2
+	_cloud_material.set_shader_parameter("secondary_rainbow_strength", float(snapshot.get("secondary_rainbow_01", 0.0)) if allow_secondary else 0.0)
 	_cloud_material.set_shader_parameter("rain_darkening", rain_dark)
 	_cloud_material.set_shader_parameter("time_sec", float(snapshot.get("cloud_phase_sec", 0.0)))
 	_cloud_material.set_shader_parameter("cloud_steps", int(snapshot.get("cloud_steps", 16)))
 	_cloud_material.set_shader_parameter("shadow_quality", int(snapshot.get("cloud_shadow_quality", 2)))
 
 
-func _compute_secondary_rainbow(
+## Weather rules are tier-invariant. Only the material budget can suppress the second arc.
+## Explicit zero solar flux is authoritative, even when the sun is above the horizon.
+static func resolve_primary_rainbow(
 	solar_elevation_rad: float,
 	solar_intensity_01: float,
 	cloud_cover_01: float,
-	rain_flux_mm_h: float,
-	is_indoors: bool,
-	shelter_01: float
+	droplets_01: float,
+	blocked: bool
 ) -> float:
-	if is_indoors or shelter_01 >= INDOOR_ROOF_THRESHOLD:
+	if blocked or not is_finite(solar_elevation_rad) or not is_finite(solar_intensity_01):
 		return 0.0
-	if rain_flux_mm_h <= 0.1:
+	if not is_finite(cloud_cover_01) or not is_finite(droplets_01):
 		return 0.0
-	if solar_elevation_rad < RAINBOW_MIN_SUN_ELEV_RAD or solar_elevation_rad > RAINBOW_MAX_SUN_ELEV_RAD:
+	if solar_elevation_rad <= RAINBOW_MIN_SUN_ELEV_RAD or solar_elevation_rad >= RAINBOW_MAX_SUN_ELEV_RAD:
 		return 0.0
-
-	var half_span: float = (RAINBOW_MAX_SUN_ELEV_RAD - RAINBOW_MIN_SUN_ELEV_RAD) * 0.5
-	var elev_score: float = clampf(1.0 - absf(solar_elevation_rad - RAINBOW_PEAK_SUN_ELEV_RAD) / maxf(half_span, 0.01), 0.0, 1.0)
-	var rain_score: float = clampf(rain_flux_mm_h / 6.0, 0.0, 1.0)
-	var sun_break: float = clampf(maxf(solar_intensity_01, sin(solar_elevation_rad) * (1.0 - 0.65 * cloud_cover_01)), 0.0, 1.0)
-	return clampf(elev_score * rain_score * sun_break, 0.0, 1.0)
+	var elevation: float = smoothstep(RAINBOW_MIN_SUN_ELEV_RAD, 0.18, solar_elevation_rad)
+	elevation *= 1.0 - smoothstep(0.56, RAINBOW_MAX_SUN_ELEV_RAD, solar_elevation_rad)
+	var sun_break: float = smoothstep(0.0, 0.28, solar_intensity_01) * (1.0 - smoothstep(0.70, 0.94, cloud_cover_01))
+	return 0.62 * elevation * clampf(droplets_01, 0.0, 1.0) * sun_break
 
 
 func _extract_wind_vector(frame: Dictionary) -> Vector3:

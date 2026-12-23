@@ -493,6 +493,8 @@ func configure_habitat_v5(
 	if _habitat_v5_configured:
 		_habitat_v5_seed = world_seed
 		_habitat_v5_plan_digest = str(res.get("plan_digest", ""))
+		if _habitat_renderer != null:
+			_habitat_renderer.call("configure_ecological_zones", plan_json, _habitat_v5_plan_digest)
 	return res
 
 

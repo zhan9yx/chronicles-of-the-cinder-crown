@@ -387,6 +387,14 @@ func register_waterfall_material(
 		_waterfall_materials.append(mat)
 	if mesh_node != null and is_instance_valid(mesh_node) and not _waterfall_mesh_nodes.has(mesh_node):
 		_waterfall_mesh_nodes.append(mesh_node)
+		# Travel time must follow the installed drop, including a scaled mill slice.
+		if mat != null and mesh_node is MeshInstance3D:
+			var fall_mesh := mesh_node as MeshInstance3D
+			if fall_mesh.mesh != null:
+				var basis_y := fall_mesh.global_basis.y if fall_mesh.is_inside_tree() else fall_mesh.basis.y
+				var drop_m := fall_mesh.mesh.get_aabb().size.y * basis_y.length()
+				if is_finite(drop_m) and drop_m > 0.0:
+					mat.set_shader_parameter("drop_height_m", drop_m)
 	if mist_node != null and is_instance_valid(mist_node) and not _waterfall_mist_nodes.has(mist_node):
 		_waterfall_mist_nodes.append(mist_node)
 
@@ -1806,8 +1814,10 @@ func _rebuild_domain_textures() -> void:
 			var vort: float = clampf(dvz_dx - dvx_dz, -2.0, 2.0)
 
 			bathy_img.set_pixel(ix, iz, Color(d_m, bed_y, sdist, wet))
-			height_img.set_pixel(ix, iz, Color(0.0, maxf(d_m, 0.05) if wet > 0.1 else 0.0, maxf(sf, inf_f), pf))
-			vel_img.set_pixel(ix, iz, Color(vx, vz, inf_f * 0.25, vort))
+			# This grid describes the bed and horizontal current. Contact masks belong
+			# only to foam_img. They are neither impacts nor vertical splash velocity.
+			height_img.set_pixel(ix, iz, Color(0.0, maxf(d_m, 0.05) if wet > 0.1 else 0.0, 0.0, 0.0))
+			vel_img.set_pixel(ix, iz, Color(vx, vz, 0.0, vort))
 			foam_img.set_pixel(ix, iz, Color(sf, pf, inf_f, ao))
 
 	_bathymetry_depth_tex = ImageTexture.create_from_image(bathy_img)
@@ -1966,6 +1976,7 @@ func _push_all_material_uniforms() -> void:
 		rmat.set_shader_parameter("swe_vel_tex", _physical_velocity_tex)
 		rmat.set_shader_parameter("domain_origin_xz", dom_origin)
 		rmat.set_shader_parameter("domain_size_xz", dom_size)
+		rmat.set_shader_parameter("bank_bounds_xz", Vector4(_bounds_xz[0], _bounds_xz[1], _bounds_xz[2], _bounds_xz[3]))
 		rmat.set_shader_parameter("max_absorption_depth_m", _max_absorption_depth_m)
 		rmat.set_shader_parameter("bank_foam_width_m", minf(_shore_foam_width_m, 4.0))
 		rmat.set_shader_parameter("channel_slope_gradient", _channel_slope_gradient)
@@ -2005,6 +2016,10 @@ func _push_reflection_uniforms() -> void:
 		rmat.set_shader_parameter("reflection_tex", refl_tex)
 		rmat.set_shader_parameter("reflection_strength", r_str)
 		rmat.set_shader_parameter("reflection_distortion", r_dist)
+
+	for wfmat: ShaderMaterial in _waterfall_materials:
+		if wfmat != null:
+			wfmat.set_shader_parameter("optics_tier", optics_id)
 
 
 func _push_lighting_uniforms() -> void:
@@ -2116,12 +2131,17 @@ func _push_wake_uniforms() -> void:
 		rmat.set_shader_parameter("boat_pos_speed", _vessel_wake)
 		rmat.set_shader_parameter("splash_source", _splash_impulse)
 
+	# The atmosphere also advances this clock. Changing the gate alone must
+	# never rewind the falling streaks to the last domain bind time.
+	for wfmat: ShaderMaterial in _waterfall_materials:
+		if wfmat != null:
+			wfmat.set_shader_parameter("sim_time", _sim_time_s)
+
 
 func _push_waterfall_uniforms_and_visibility() -> void:
 	for wfmat: ShaderMaterial in _waterfall_materials:
 		if wfmat == null:
 			continue
-		wfmat.set_shader_parameter("sim_time", _sim_time_s)
 		wfmat.set_shader_parameter("discharge_rate", _waterfall_discharge_rate)
 		wfmat.set_shader_parameter("contact_mist_intensity", _contact_mist_intensity)
 		wfmat.set_shader_parameter("splash_spray_intensity", _splash_spray_intensity)

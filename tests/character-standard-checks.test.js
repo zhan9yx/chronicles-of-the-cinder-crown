@@ -64,6 +64,7 @@ import {
   verifyWave8bExpectedDistribution,
 } from '../scripts/engineering/lib/character-standard-checks.mjs';
 import { scanSourceForCopyAndIp } from '../scripts/engineering/check-copy-and-ip.mjs';
+import { evaluateUnifiedAsset } from '../scripts/engineering/check-asset-standard.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -614,6 +615,30 @@ test('Wave-8B expected 287-garment distribution is consistent across contracts a
 // ============================================================================
 // 2. Humanoid Anatomy Core & Rev C3 Standards (Positive + Negative)
 // ============================================================================
+
+test('Host-selected adult calibration uses bare landmarks and preserves frozen legacy checks', () => {
+  const adultCalibration = { profile: 'adult_78_80_v1', baselineStatureM: 1.76 };
+  const subject = makeValidHumanoidSubject();
+  const metrics = { soleYM: 0, chinYM: 1.54, headCrownYM: 1.76, headRatio: 8 };
+  const check = (changes, options = adultCalibration, overrides = {}) =>
+    checkHumanoidStandard({ ...subject, anatomyMetrics: { ...metrics, ...changes }, ...overrides },
+      { standards: STANDARDS, adultCalibration: options });
+  assert.equal(check({}).ok, true);
+  assert.equal(check({ chinYM: 1.76 - 1.76 / 7.8, headRatio: 7.8 }).ok, true);
+  const legacy = checkHumanoidStandard({ ...subject, anatomyMetrics: metrics, adultCalibration }, { standards: STANDARDS });
+  assert.ok(legacy.diagnostics.some(d => d.rule === 'HUMANOID.ANATOMY.HEAD_RATIO_RANGE'));
+  for (const result of [
+    check({ chinYM: undefined }), check({ chinYM: 1.76 }), check({ headCrownYM: Infinity }),
+    check({ headRatio: 7.1 }), check({ chinYM: 1.52, headRatio: undefined }),
+    check({ chinYM: 1.56, headRatio: undefined }), check({}, { ...adultCalibration, baselineStatureM: 1.8 }),
+    check({}, { ...adultCalibration, profile: 'unknown' }), check({}, adultCalibration, { raceSizeTier: 'small' }),
+  ]) {
+    assert.ok(!result.ok && result.diagnostics.some(d => d.rule === 'HUMANOID.ANATOMY.ADULT_CALIBRATION'));
+  }
+  assert.equal(check({ neckWidthMeters: 0.31 }).ok, false);
+  const integrated = evaluateUnifiedAsset({ ...subject, anatomyMetrics: metrics }, { adultCalibration });
+  assert.equal(integrated.specializedReport?.humReport?.ok, true, JSON.stringify(integrated.diagnostics));
+});
 
 test('Humanoid standard passes valid ReusableHumanoidAnatomyCore 0.010m base and rejects all anatomical defects', () => {
   const valid = checkHumanoidStandard(makeValidHumanoidSubject(), { standards: STANDARDS });

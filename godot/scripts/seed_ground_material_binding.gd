@@ -649,6 +649,13 @@ static func validate_packet(packet: Dictionary) -> Dictionary:
 
 	if packet.has("lighting_frame") and not (packet["lighting_frame"] is Dictionary):
 		return {"ok": false, "error": ERR_INVALID_PARAMETER, "reason": "'lighting_frame' must be a Dictionary"}
+	if packet.has("lighting_frame"):
+		var frame: Dictionary = packet["lighting_frame"] as Dictionary
+		if frame.has("intent") and not (frame["intent"] is Dictionary):
+			return {"ok": false, "error": ERR_INVALID_PARAMETER, "reason": "lighting_frame.intent must be a Dictionary"}
+		var weather_error: String = _validate_optional_range(frame.get("intent", {}) as Dictionary, "wetness", 0.0, 1.0)
+		if not weather_error.is_empty():
+			return {"ok": false, "error": ERR_INVALID_PARAMETER, "reason": weather_error}
 
 	if packet.has("pavement_pattern"):
 		var raw_pat: Variant = packet["pavement_pattern"]
@@ -936,7 +943,9 @@ func bind_material_pair(
 		return ERR_INVALID_PARAMETER
 	var decl_t: Dictionary = _collect_shader_uniform_set(terrain_mat.shader)
 	var decl_c: Dictionary = _collect_shader_uniform_set(cobble_mat.shader)
-	if not decl_t.has("v07_ground_stone_unit_m") or not decl_c.has("v07_ground_stone_unit_m"):
+	# Match the preconditions of both individual writes before mutating the first.
+	if not decl_t.has_all(["v07_ground_stone_unit_m", "v07_ground_style_preset"]) \
+			or not decl_c.has_all(["v07_ground_stone_unit_m", "v07_ground_style_preset"]):
 		return ERR_INVALID_PARAMETER
 	var err_t: Error = bind_ground_cover(terrain_mat, packet)
 	if err_t != OK:
@@ -1123,6 +1132,13 @@ static func create_road_pavement_material(
 	return mat
 
 
+static func _wheel_wear(lane_x: float, lane_z: float, gauge: float, width: float, course: float) -> float:
+	var tx: float = 1.0 - _smoothstep_f(0.0, width * 1.62, absf(absf(lane_x) - gauge))
+	var tz: float = 1.0 - _smoothstep_f(0.0, width * 1.62, absf(absf(lane_z) - gauge))
+	var axis: float = _smoothstep_f(0.26, 0.74, course)
+	return maxf(tx * (1.0 - axis * 0.82), tz * (0.18 + axis * 0.82))
+
+
 ## Lightweight CPU mirror of `seed_gnd_eval_road_pavement_pattern` for deterministic headless
 ## verification of all 6 patterns' distinct signatures and 32..42 m distance-LOD fadeout.
 static func evaluate_pavement_pattern_sample(
@@ -1130,39 +1146,44 @@ static func evaluate_pavement_pattern_sample(
 	pattern_id: int,
 	cam_dist: float = 12.0,
 	scale_mult: float = 1.0,
-	mortar_w: float = 0.064
+	mortar_w: float = 0.064,
+	stone_unit_m: float = 0.64
 ) -> Dictionary:
 	if pattern_id < 0 or pattern_id > 5:
 		return {"ok": false, "reason": "pattern_id out of [0, 5]"}
+	if not world_xz.is_finite() or not is_finite(cam_dist) or cam_dist < 0.0 \
+			or not is_finite(scale_mult) or not is_finite(mortar_w) or not is_finite(stone_unit_m):
+		return {"ok": false, "reason": "Paving sample needs finite inputs and nonnegative distance"}
 	var eff_scale: float = clampf(scale_mult, 0.4, 2.5)
 	var detail_lod: float = 1.0 - _smoothstep_f(32.0, 42.0, cam_dist)
 	var macro_v: float = _gnd_noise2(world_xz * (0.32 / eff_scale) + Vector2(float(pattern_id) * 13.7, -9.3))
 
+	var far_acc: float = 0.0
+	var far_sec: float = 0.0
+	var macro_height: float = lerpf(0.76, 0.86, macro_v)
+	if pattern_id == PATTERN_2_MOSSY_RIVER_COBBLE_RUTS:
+		far_acc = _smoothstep_f(0.44, 0.80, macro_v) * 0.30
+	elif pattern_id == PATTERN_3_HARBOR_TIMBER_QUAY:
+		far_acc = _smoothstep_f(0.77, 0.79, _fract_f(world_xz.y / (6.4 * eff_scale)))
+	elif pattern_id == PATTERN_4_RURAL_GRAVEL_STEPPING_STONES:
+		var lane_u_far: float = absf(fposmod(world_xz.x + (macro_v - 0.5) * 1.45 + 1024.0, 5.2) - 2.6)
+		far_sec = _smoothstep_f(1.15, 2.05, lane_u_far)
+	elif pattern_id == PATTERN_5_CRACKED_RUIN_ASHLAR:
+		far_sec = _smoothstep_f(0.46, 0.82, macro_v) * 0.40
 	if cam_dist >= 42.0 or detail_lod <= 0.001:
-		var far_acc: float = 0.0
-		var far_sec: float = 0.0
-		if pattern_id == PATTERN_2_MOSSY_RIVER_COBBLE_RUTS:
-			far_acc = _smoothstep_f(0.44, 0.80, macro_v) * 0.30
-		elif pattern_id == PATTERN_3_HARBOR_TIMBER_QUAY:
-			far_acc = 1.0 if _fract_f(world_xz.y / (6.4 * eff_scale)) >= 0.78 else 0.0
-		elif pattern_id == PATTERN_4_RURAL_GRAVEL_STEPPING_STONES:
-			var lane_u_far: float = absf(fposmod(world_xz.x + 1024.0, 5.2) - 2.6)
-			far_sec = _smoothstep_f(1.15, 2.05, lane_u_far)
-		elif pattern_id == PATTERN_5_CRACKED_RUIN_ASHLAR:
-			far_sec = _smoothstep_f(0.46, 0.82, macro_v) * 0.40
 		return {
 			"ok": true,
 			"pattern_id": pattern_id,
 			"fast_macro_path": true,
 			"detail_lod": 0.0,
-			"height": lerpf(0.76, 0.86, macro_v),
+			"height": macro_height,
 			"seam": 0.0,
 			"tile_id": macro_v,
 			"accent": far_acc,
 			"secondary": far_sec,
 		}
 
-	var stone_unit: float = 0.64 * eff_scale
+	var stone_unit: float = clampf(stone_unit_m, 0.25, 2.0) * eff_scale
 	var m_w: float = clampf(mortar_w, 0.015, 0.16)
 	var out_h: float = 0.8
 	var out_seam: float = 0.0
@@ -1241,8 +1262,8 @@ static func evaluate_pavement_pattern_sample(
 			tile_h = lerpf(0.09, lerpf(0.74, 0.96, tile_id), _smoothstep_f(fan_mw, fan_mw * 2.5, fan_e))
 		var lx: float = fposmod(world_xz.x + 1024.0, 5.2) - 2.6
 		var lz: float = fposmod(world_xz.y + 1024.0, 5.2) - 2.6
-		var wear_p: float = clampf(maxf(exp(-pow((absf(lx) - 0.86) / 0.28, 2.0)), exp(-pow((absf(lz) - 0.86) / 0.28, 2.0))) * (0.45 + 0.55 * macro_v) * (1.0 - tile_seam * 0.8), 0.0, 1.0)
-		out_h = lerpf(lerpf(0.76, 0.86, macro_v), tile_h, detail_lod)
+		var wear_p: float = _wheel_wear(lx, lz, 0.86, 0.28, macro_v) * (0.45 + 0.55 * macro_v) * (1.0 - tile_seam * 0.8)
+		out_h = lerpf(macro_height, tile_h, detail_lod)
 		out_seam = tile_seam
 		out_id = lerpf(macro_v, tile_id, detail_lod)
 		out_acc = wear_p * detail_lod
@@ -1262,7 +1283,7 @@ static func evaluate_pavement_pattern_sample(
 		var b_frame: float = (1.0 - _smoothstep_f(0.007, 0.022, inner_d)) * _smoothstep_f(0.165, 0.195, corner_m) * detail_lod
 		var b_mask: float = clampf(maxf(med_brass, b_frame), 0.0, 1.0)
 		var slab_id: float = _gnd_hash21(cid + Vector2(31.4, 17.9))
-		out_h = lerpf(lerpf(0.82, 0.88, macro_v), lerpf(0.14, lerpf(0.84, 0.96, slab_id), _smoothstep_f(grout_w, grout_w + 0.032, outer_d)), detail_lod)
+		out_h = lerpf(macro_height, lerpf(0.14, lerpf(0.84, 0.96, slab_id), _smoothstep_f(grout_w, grout_w + 0.032, outer_d)), detail_lod)
 		out_seam = outer_s * (1.0 - med_body * 0.85)
 		out_id = lerpf(macro_v, slab_id, detail_lod)
 		out_acc = b_mask
@@ -1279,22 +1300,23 @@ static func evaluate_pavement_pattern_sample(
 		var col: float = floorf(col_u)
 		var cf: float = col_u - col
 		var cob_id: float = _gnd_hash21(Vector2(col, row) + Vector2(23.7, 9.1))
-		var oval_r: float = Vector2((cf - 0.5) * 1.92, (rf - 0.5) * 1.98).length()
+		var cob_offset := Vector2(absf(cf * 2.0 - 1.0), absf(rf * 2.0 - 1.0))
+		var oval_r: float = lerpf(cob_offset.length(), maxf(cob_offset.x, cob_offset.y), 0.52 + 0.30 * cob_id)
 		var cob_edge: float = maxf(1.0 - oval_r, 0.0)
-		var cob_mw: float = maxf(m_w * 1.55, 0.095)
+		var cob_mw: float = maxf(m_w, 0.044) * (0.92 + 0.36 * macro_v)
 		var cob_s: float = (1.0 - _smoothstep_f(cob_mw * 0.48, cob_mw * 1.52, cob_edge)) * detail_lod
 		var lx2: float = fposmod(world_xz.x + wx * 0.32 + 1024.0, 4.8) - 2.4
 		var lz2: float = fposmod(world_xz.y + wy * 0.32 + 1024.0, 4.8) - 2.4
-		var rut_m: float = clampf(maxf(exp(-pow((absf(lx2) - 0.78) / 0.24, 2.0)), exp(-pow((absf(lz2) - 0.78) / 0.24, 2.0))) * (0.52 + 0.48 * macro_v), 0.0, 1.0)
-		var cob_h: float = maxf(lerpf(0.06, lerpf(0.66, 0.98, cob_id), _smoothstep_f(cob_mw * 0.65, cob_mw + 0.34, cob_edge)) - rut_m * 0.16, 0.04)
-		out_h = lerpf(lerpf(0.74, 0.84, macro_v), cob_h, detail_lod)
+		var rut_m: float = _wheel_wear(lx2, lz2, 0.78, 0.24, macro_v) * (0.52 + 0.48 * macro_v)
+		var crown: float = lerpf(0.66, 0.98, cob_id) * clampf(1.0 - oval_r * oval_r * 0.24, 0.68, 1.0)
+		var cob_h: float = maxf(lerpf(0.06, crown, _smoothstep_f(cob_mw * 0.65, cob_mw + 0.34, cob_edge)) - rut_m * 0.16, 0.04)
+		out_h = lerpf(macro_height, cob_h, detail_lod)
 		out_seam = cob_s
 		out_id = lerpf(macro_v, cob_id, detail_lod)
-		out_acc = clampf(cob_s * (1.0 - rut_m * 0.72) * (0.45 + 0.55 * (wy + 0.5)), 0.0, 1.0)
+		out_acc = clampf(cob_s * (1.0 - rut_m * 0.72) * (0.45 + 0.55 * (wy + 0.5)), 0.0, 1.0) + far_acc * (1.0 - detail_lod)
 		out_sec = clampf(rut_m * 0.78 + cob_s * (0.35 + 0.35 * (1.0 - macro_v)), 0.0, 1.0) * detail_lod
 	elif pattern_id == PATTERN_3_HARBOR_TIMBER_QUAY:
-		var bay_u: float = _fract_f(world_xz.y / (6.4 * eff_scale))
-		var q_mask: float = _smoothstep_f(0.77, 0.79, bay_u)
+		var q_mask: float = far_acc
 		var hv: float = 0.82
 		var sv: float = 0.0
 		var idv: float = 0.5
@@ -1328,7 +1350,7 @@ static func evaluate_pavement_pattern_sample(
 			sv = (1.0 - _smoothstep_f(qmw * 0.48, qmw * 1.52, qe)) * detail_lod
 			idv = qid
 			hv = lerpf(0.12, lerpf(0.80, 0.96, qid), _smoothstep_f(qmw, qmw + 0.09, qe))
-		out_h = lerpf(lerpf(0.76, 0.86, macro_v), hv, detail_lod)
+		out_h = lerpf(macro_height, hv, detail_lod)
 		out_seam = sv
 		out_id = lerpf(macro_v, idv, detail_lod)
 		out_acc = q_mask
@@ -1336,7 +1358,7 @@ static func evaluate_pavement_pattern_sample(
 	elif pattern_id == PATTERN_4_RURAL_GRAVEL_STEPPING_STONES:
 		var bend: float = (macro_v - 0.5) * 1.45
 		var lane_u: float = absf(fposmod(world_xz.x + bend + 1024.0, 5.2) - 2.6)
-		var verge_m: float = clampf(_smoothstep_f(1.15, 2.05, lane_u) + (1.0 - _smoothstep_f(0.0, 0.30, lane_u)) * 0.28, 0.0, 1.0)
+		var verge_m: float = clampf(far_sec + (1.0 - _smoothstep_f(0.0, 0.30, lane_u)) * 0.28 * detail_lod, 0.0, 1.0)
 		var peb: float = _gnd_noise2(world_xz * (3.6 / eff_scale) + Vector2(-9.1, 6.4))
 		var g_h: float = _gnd_hash21(Vector2(floorf(world_xz.x * 11.5 / eff_scale), floorf(world_xz.y * 11.5 / eff_scale)) + Vector2(17.3, 41.9))
 		var g_tone: float = clampf(peb * 0.55 + g_h * 0.45, 0.0, 1.0)
@@ -1351,7 +1373,7 @@ static func evaluate_pavement_pattern_sample(
 		var st_rim: float = _smoothstep_f(0.48, 0.64, st_r) * (1.0 - _smoothstep_f(0.64, 0.80, st_r)) * has_st * (1.0 - verge_m * 0.68) * detail_lod
 		var earth_h: float = 0.42 + g_tone * 0.24 + verge_m * 0.14
 		var st_h: float = lerpf(0.48, lerpf(0.84, 0.98, s_rnd.y), _smoothstep_f(0.70, 0.44, st_r))
-		out_h = lerpf(lerpf(0.68, 0.78, macro_v), lerpf(earth_h, st_h, st_m), detail_lod)
+		out_h = lerpf(macro_height, lerpf(earth_h, st_h, st_m), detail_lod)
 		out_seam = clampf(st_rim * 0.85 + (1.0 - g_tone) * 0.28 * (1.0 - st_m) * detail_lod, 0.0, 1.0)
 		out_id = lerpf(macro_v, lerpf(g_tone, s_rnd.y, st_m), detail_lod)
 		out_acc = st_m
@@ -1379,11 +1401,11 @@ static func evaluate_pavement_pattern_sample(
 		sh5 = lerpf(sh5, 0.06, fiss * 0.90)
 		var comb_s: float = clampf(maxf(bs5, fiss), 0.0, 1.0)
 		var lich: float = _smoothstep_f(0.32, 0.74, nc * 0.62 + macro_v * 0.38)
-		out_h = lerpf(lerpf(0.74, 0.84, macro_v), sh5, detail_lod)
+		out_h = lerpf(macro_height, sh5, detail_lod)
 		out_seam = comb_s
 		out_id = lerpf(macro_v, bid5, detail_lod)
 		out_acc = clampf(maxf(sunk, fiss * 0.85), 0.0, 1.0) * detail_lod
-		out_sec = clampf(maxf(sunk * 0.78, comb_s * 0.85) * (0.45 + 0.55 * lich), 0.0, 1.0)
+		out_sec = lerpf(far_sec, clampf(maxf(sunk * 0.78, comb_s * 0.85) * (0.45 + 0.55 * lich), 0.0, 1.0), detail_lod)
 
 	return {
 		"ok": true,

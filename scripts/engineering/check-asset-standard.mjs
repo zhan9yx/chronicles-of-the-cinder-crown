@@ -677,7 +677,7 @@ export function evaluateUnifiedAsset(subject, options = {}) {
       specializedReport = { kind: 'appearance_component', compReport };
       for (const d of compReport.diagnostics || []) diagnostics.push(d);
     } else {
-      const humReport = checkHumanoidStandard(subject, { standardsDir });
+      const humReport = checkHumanoidStandard(subject, { standardsDir, adultCalibration: options.adultCalibration });
       specializedReport = { kind: 'humanoid', humReport };
       for (const d of humReport.diagnostics || []) diagnostics.push(d);
     }

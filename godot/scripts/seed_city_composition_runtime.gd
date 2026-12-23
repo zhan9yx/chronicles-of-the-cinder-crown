@@ -988,10 +988,46 @@ func _retire_active_visual_site_internal(revision: int, record_revision: bool) -
 # 1B. Backward-Compatible v0.6 Prepare Authoritative Rust Composition Packet
 # ============================================================================
 
+## Project only draw data. The site schema is v1 and the rendering schema is v7.
+## Never deep-copy the water grid, bearing graph or solver witnesses into a draw packet.
+static func _site_draw_packet(site: Dictionary, seed_value: int, region: String) -> Dictionary:
+	if not bool(site.get("ok", false)) or int(site.get("urban_render_version", 0)) != 7 or int(site.get("generator_version", 0)) != 7:
+		return {"ok": false, "error": "site_render_contract_missing"}
+	var digest: String = str(site.get("digest_hex", ""))
+	if int(site.get("seed", -1)) != seed_value or str(site.get("region_id", "")) != region or digest.is_empty() or str(site.get("packet_hash", "")) != digest:
+		return {"ok": false, "error": "site_render_identity_mismatch"}
+	if not site.get("summary") is Dictionary or not site.get("buildings") is Array or not site.get("blocks") is Array:
+		return {"ok": false, "error": "site_render_invalid_layout"}
+	var summary: Dictionary = site.summary
+	var buildings: Array = site.buildings
+	if buildings.is_empty() or buildings.size() != int(summary.get("roofSeaBuildingCount", -1)) \
+			or site.blocks.size() != int(summary.get("urbanBlockCount", -1)) or not summary.has("roadBoulderIntrusions") \
+			or str(summary.get("digestHex", "")) != digest:
+		return {"ok": false, "error": "site_render_summary_mismatch"}
+	for building: Variant in buildings:
+		if not building is Dictionary or not building.get("center_xz") is Array or building.center_xz.size() != 2 \
+				or not building.get("catalog_bounds_m") is Array or building.catalog_bounds_m.size() != 3 \
+				or not is_finite(float(building.get("uniform_scale", NAN))) or float(building.uniform_scale) <= 0.0:
+			return {"ok": false, "error": "site_render_envelope_missing"}
+	var packet := {
+		"ok": true, "schema_version": 7, "composition_digest": digest,
+		"summary": {"road_boulder_intrusions": int(summary.roadBoulderIntrusions),
+			"building_count": buildings.size(), "block_count": int(summary.urbanBlockCount)},
+	}
+	for key: String in ["generator_version", "region_id", "seed", "packet_hash", "corridor_bounds_xz",
+			"blocks", "buildings", "streets", "arcades", "waterfront", "citadel", "hlod_clusters",
+			"rock_formations", "horizon_exclusions", "superseded_legacy_terraces", "legacy_terrace_cuts"]:
+		if not site.has(key):
+			return {"ok": false, "error": "site_render_missing_" + key}
+		packet[key] = site[key]
+	return packet
+
+
 func prepare_composition(
 	world_gen_node: Node,
 	world_seed: int,
-	composition_path: String = COMPOSITION_V6_PATH
+	composition_path: String = COMPOSITION_V6_PATH,
+	solved_site: Dictionary = {}
 ) -> Dictionary:
 	_cleaned_up = false
 	_prepared = false
@@ -1020,10 +1056,13 @@ func prepare_composition(
 		return {"ok": false, "reason": "composition_json_invalid", "path": _composition_path}
 	_composition_spec = parsed as Dictionary
 
-	if world_gen_node == null or not is_instance_valid(world_gen_node) or not world_gen_node.has_method("build_composition_packet"):
-		return {"ok": false, "reason": "rust_build_composition_packet_unavailable"}
-
-	var pkt_v: Variant = world_gen_node.call("build_composition_packet", _composition_json, world_seed)
+	var pkt_v: Variant
+	if not solved_site.is_empty():
+		pkt_v = _site_draw_packet(solved_site, world_seed, str(_composition_spec.get("regionId", "")))
+	else:
+		if world_gen_node == null or not is_instance_valid(world_gen_node) or not world_gen_node.has_method("build_composition_packet"):
+			return {"ok": false, "reason": "rust_build_composition_packet_unavailable"}
+		pkt_v = world_gen_node.call("build_composition_packet", _composition_json, world_seed)
 	if not (pkt_v is Dictionary):
 		return {"ok": false, "reason": "composition_packet_non_dict"}
 	var pkt: Dictionary = pkt_v as Dictionary
@@ -1346,12 +1385,15 @@ func _upgrade_urban_blocks_and_citadel_metadata(locked_mounted_ids: Array) -> vo
 			var blk_node_name: String = SeedPlinthBuilder.sanitize_node_name("Block_%s" % block_id)
 			var block_node: Node3D = blocks_group.get_node_or_null(blk_node_name) as Node3D
 			var blk_buildings: Array = buildings_by_block.get(block_id, []) as Array if buildings_by_block.has(block_id) else []
+			var mounted_ids: Variant = block_node.get_meta("mounted_placements", null) if block_node != null else null
 
 			var by_entry: Dictionary = {}
 			for b_item: Variant in blk_buildings:
 				if not (b_item is Dictionary):
 					continue
 				var bd: Dictionary = b_item as Dictionary
+				if mounted_ids is Dictionary and not mounted_ids.has(str(bd.get("placement_id", ""))):
+					continue
 				var eid: String = str(bd.get("entry_id", "v6_terraced_rowhouse"))
 				if not by_entry.has(eid):
 					by_entry[eid] = []
@@ -1393,6 +1435,7 @@ func _upgrade_urban_blocks_and_citadel_metadata(locked_mounted_ids: Array) -> vo
 							anchor.name = SeedPlinthBuilder.sanitize_node_name("V6Bld_%03d_%s" % [bld_anchor_idx, eid])
 							anchor.transform = world_xfs[ii]
 							anchor.set_meta("anchor_id", anchor_key)
+							anchor.set_meta("placement_id", str(bd.get("placement_id", "")))
 							anchor.set_meta("entry_id", eid)
 							anchor.set_meta("hydrated_from", "catalog")
 							anchor.set_meta("glb_path", glb_path)

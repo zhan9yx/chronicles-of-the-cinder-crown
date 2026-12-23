@@ -49,6 +49,8 @@ const DEFAULT_HERO_TIME_OF_DAY_H: float = 16.5
 const DEFAULT_HERO_DAY_PHASE01: float = 0.6875
 const DEFAULT_SUN_AZIMUTH_DEG: float = 235.0
 const MAX_SOLAR_SIN: float = 0.85
+const PRIMARY_RAINBOW_RADIUS_DEG: float = 42.0
+const SECONDARY_RAINBOW_RADIUS_DEG: float = 51.0
 
 const VOLUMETRIC_FOG_DENSITY_MIN: float = 0.0022
 const VOLUMETRIC_FOG_DENSITY_MAX: float = 0.0034
@@ -580,6 +582,31 @@ static func compute_sun_rotation_degrees(solar_elevation_rad: float, azimuth_deg
 	return Vector3(-elev_deg, azimuth_deg, 0.0)
 
 
+## Project the *applied* frame, including v07 overrides, onto local cloud materials.
+## No secondary environment writes, radiance rebuilds or independent clock here.
+static func sync_cloud_lighting(material: ShaderMaterial, frame: Dictionary) -> void:
+	if material == null or frame.is_empty():
+		return
+	var sun: Dictionary = frame["sun"] as Dictionary
+	var ambient: Dictionary = frame["ambient"] as Dictionary
+	var sky: Dictionary = frame["sky"] as Dictionary
+	var budget: Dictionary = frame["cloud_budget"] as Dictionary
+	material.set_shader_parameter("sun_direction", sun["direction"])
+	material.set_shader_parameter("sun_color", sun["color"])
+	material.set_shader_parameter("sun_energy", sun["energy"])
+	material.set_shader_parameter("sky_zenith_color", sky["top_color"])
+	material.set_shader_parameter("sky_horizon_color", sky["horizon_color"])
+	material.set_shader_parameter("sky_energy", sky["energy_multiplier"])
+	material.set_shader_parameter("ambient_sky_fill", ambient["energy"])
+	material.set_shader_parameter("cloud_steps", budget["cloud_steps"])
+	material.set_shader_parameter("shadow_quality", budget["cloud_shadow_quality"])
+	# Direction points at the moon at night. Use true solar elevation for optical gates.
+	material.set_shader_parameter("solar_height", sin(float(sun["solar_elevation_rad"])))
+	material.set_shader_parameter("rainbow_cosines", Vector2(
+		cos(deg_to_rad(PRIMARY_RAINBOW_RADIUS_DEG)), cos(deg_to_rad(SECONDARY_RAINBOW_RADIUS_DEG))
+	))
+
+
 static func normalize_weather_id(raw_weather: Variant) -> String:
 	if raw_weather is int:
 		match int(raw_weather):
@@ -753,21 +780,7 @@ static func resolve_lighting_frame(
 	# Subtle weather modulation (never collapses clear/golden contrast below 4:1 or fog above 0.0035)
 	if not anomalous_active:
 		if is_night:
-			sun_color = Color(0.52, 0.66, 0.92, 1.0)
-			sun_energy = 0.30
-			ambient_energy = 0.16
-			ambient_sky_contrib = 0.68
-			ambient_color = Color(0.14, 0.20, 0.34, 1.0)
-			sky_top = Color(0.03, 0.05, 0.12, 1.0)
-			sky_horizon = Color(0.07, 0.10, 0.19, 1.0)
-			ground_bottom = Color(0.05, 0.05, 0.07, 1.0)
-			ground_horizon = Color(0.08, 0.09, 0.12, 1.0)
-			sky_energy_mult = 0.32
-			vf_albedo = Color(0.24, 0.30, 0.42, 1.0)
-			vf_anisotropy = 0.48
-			god_ray_energy = 0.35
 			effective_daylight = 0.02
-			lantern_lift = 1.38
 		else:
 			if preset_id == "overcast":
 				var storm_w: float = 0.0
@@ -815,6 +828,26 @@ static func resolve_lighting_frame(
 			# Cap High tier everyday volumetric fog density <= 0.0032
 			if norm_tier == "High":
 				base_vf_density = minf(base_vf_density, 0.0032)
+
+		# Fade the last ten degrees into the same blue-hour endpoints used
+		# by the moon. Otherwise the sky and direct light jump from the
+		# full golden preset to midnight as the light changes direction.
+		if is_night or (sun_height < 0.17 and not PRESET_CONFIGS.has(explicit_preset)):
+			var twilight: float = smoothstep(-0.05, 0.17, sun_height)
+			sun_energy = lerpf(0.30, sun_energy, twilight)
+			sun_color = Color(0.52, 0.66, 0.92).lerp(sun_color, twilight)
+			ambient_energy = lerpf(0.16, ambient_energy, twilight)
+			ambient_color = Color(0.14, 0.20, 0.34).lerp(ambient_color, twilight)
+			ambient_sky_contrib = lerpf(0.68, ambient_sky_contrib, twilight)
+			sky_top = Color(0.03, 0.05, 0.12).lerp(sky_top, twilight)
+			sky_horizon = Color(0.07, 0.10, 0.19).lerp(sky_horizon, sqrt(twilight))
+			ground_bottom = Color(0.05, 0.05, 0.07).lerp(ground_bottom, twilight)
+			ground_horizon = Color(0.08, 0.09, 0.12).lerp(ground_horizon, twilight)
+			sky_energy_mult = lerpf(0.32, sky_energy_mult, twilight)
+			vf_albedo = Color(0.24, 0.30, 0.42).lerp(vf_albedo, twilight)
+			vf_anisotropy = lerpf(0.48, vf_anisotropy, twilight)
+			god_ray_energy = lerpf(0.35, god_ray_energy, twilight)
+			lantern_lift = lerpf(1.38, lantern_lift, twilight)
 	else:
 		# Opt 3 Rare Anomalous Event Overlay (strictly gated, bounded contrast)
 		var an: Dictionary = ANOMALOUS_PROFILES[anomalous_mode] as Dictionary
@@ -1013,6 +1046,7 @@ static func resolve_lighting_frame(
 			"fog_bias": fog_bias,
 			"temperature_c": temperature_c,
 			"is_indoors": is_indoors,
+			"measured_optics": weather_state.get("measured_optics", {}),
 			"anomalous_active": anomalous_active,
 			"anomalous_mode": anomalous_mode,
 		},
@@ -2360,6 +2394,15 @@ static func apply_lighting_frame(
 		state["last_writer"] = WRITER_ID
 		_last_target_key = target_key
 		var ret_frame: Dictionary = last_frame_dict if is_micro_sun_dup else frame
+		# Night precipitation can change without changing a single light or fog
+		# parameter. Keep the new weather intent visible to cloud consumers while
+		# preserving the actual (possibly quantized) applied sun and hardware count.
+		if last_frame_dict.get("intent", {}) != frame.get("intent", {}):
+			if is_micro_sun_dup:
+				ret_frame = last_frame_dict.duplicate(true)
+				ret_frame["intent"] = (frame["intent"] as Dictionary).duplicate(true)
+				(ret_frame["metrics"] as Dictionary)["weather_id"] = (frame["metrics"] as Dictionary)["weather_id"]
+			state["last_applied_frame"] = ret_frame.duplicate(true)
 		var ret_sun_dir: Vector3 = _extract_vector3((ret_frame.get("sun", {}) as Dictionary).get("direction", incoming_sun_dir))
 		return {
 			"ok": true,
@@ -2628,6 +2671,7 @@ static func submit_producer_intent(
 	var is_telemetry_authority: bool = bool(options.get("telemetry_authority", false))
 
 	if update_time:
+		merged.erase("measured_optics")
 		if intent.has("time_of_day_h"):
 			merged["time_of_day_h"] = fposmod(float(intent["time_of_day_h"]), 24.0)
 			merged["day_phase01"] = fposmod(float(merged["time_of_day_h"]) / 24.0, 1.0)
@@ -2645,8 +2689,11 @@ static func submit_producer_intent(
 			merged["sun_azimuth_degrees"] = float(intent["sun_azimuth_degrees"])
 
 	if update_weather:
+		# WeatherFrame flux is valid only for the matching time and weather.
+		merged.erase("measured_optics")
 		for k: String in [
 			"weather_id",
+			"measured_optics",
 			"wetness",
 			"wind_vec",
 			"cloud_cover",

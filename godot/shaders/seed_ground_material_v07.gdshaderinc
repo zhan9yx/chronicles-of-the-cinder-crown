@@ -164,9 +164,38 @@ float seed_gnd_fbm3(vec2 p) {
 }
 
 float seed_gnd_aa_seam_mask(float min_edge, float seam_w, float cell_fw_max, float aa_weight) {
-	float filter_w = max(seam_w * 0.52, cell_fw_max * 0.85);
-	float raw_seam = 1.0 - smoothstep(max(seam_w - filter_w, 0.001), seam_w + filter_w, min_edge);
+	// Integrate both sides of the joint. Widening a one-sided smoothstep alone
+	// turns thin brass and mortar into broad, dark bands at grazing angles.
+	float filter_w = max(seam_w * 0.52, cell_fw_max * 0.55);
+	float outer = smoothstep(-filter_w, filter_w, seam_w - min_edge);
+	float inner = smoothstep(-filter_w, filter_w, -seam_w - min_edge);
+	float raw_seam = outer - inner;
 	return raw_seam * clamp(aa_weight, 0.0, 1.0);
+}
+
+// World-space grain needs a much shorter footprint than a stone course.
+// Input is computed before divergent branches in each fragment shader.
+float seed_gnd_grain_visibility(float footprint_m, float pitch_m) {
+	return 1.0 - smoothstep(0.32, 0.95, footprint_m / max(pitch_m, 0.001));
+}
+
+// A dry, scuffed crown exposes warm mineral. Recessed rims collect cool fines.
+// Use the existing warped fields; no texture, hash or extra height evaluations.
+void seed_gnd_dress_stone_edges(
+	float height_01, float seam, float wear, float wet, float patch_value, float grain,
+	float strength, inout vec3 stone, inout float roughness
+) {
+	float rim = (1.0 - smoothstep(0.36, 0.82, height_01)) * (1.0 - seam);
+	float deposit = smoothstep(0.33, 0.72, patch_value + (grain - 0.5) * 0.32);
+	float exposed = (1.0 - v07_ground_cover_paving) * v07_ground_curb_intrusion;
+	float fines = (rim * 0.44 + exposed) * deposit * (1.0 - wear) * strength;
+	float green = clamp(v07_ground_cover_moss * (0.35 + wet) * 1.6, 0.0, 1.0);
+	vec3 sediment = mix(v07_ground_soil_tint, v07_ground_gravel_tint, v07_ground_cover_gravel);
+	sediment = mix(sediment, v07_ground_moss_tint, green);
+	fines *= clamp(v07_ground_cover_soil + v07_ground_cover_gravel + green, 0.0, 1.0);
+	stone = mix(stone, sediment, clamp(fines, 0.0, 0.66));
+	stone *= vec3(1.0) + vec3(0.12, 0.068, 0.008) * wear * (1.0 - wet) * strength;
+	roughness = mix(roughness, 0.81, clamp(fines, 0.0, 0.66));
 }
 
 // -----------------------------------------------------------------------------
@@ -895,7 +924,8 @@ void seed_gnd_eval_wetness_response(
 	float band_h = max(wet_band_h_m, 0.25);
 	float shore_capillary = 1.0 - smoothstep(band_h * 0.08, band_h, above_water);
 	float tide_mod = 0.78 + 0.22 * patch_wet_01;
-	float runoff_wet = clamp(v07_ground_cover_runoff * (0.55 + 0.45 * macro_wet_01) * (0.72 + 0.28 * patch_wet_01), 0.0, 1.0);
+	float drainage = smoothstep(0.26, 0.74, macro_wet_01 * 0.56 + patch_wet_01 * 0.44);
+	float runoff_wet = clamp(v07_ground_cover_runoff * mix(0.16, 1.0, drainage), 0.0, 1.0);
 	float rain_up = 0.45 + 0.55 * clamp(world_normal.y, 0.0, 1.0);
 
 	float eff_wet = clamp(
@@ -1010,6 +1040,35 @@ int seed_gnd_resolve_terrain_pattern_id(vec3 world_pos, int lith_id, float sem_w
 	return PATTERN_0_HERRINGBONE_FAN_COBBLE;
 }
 
+// Crossings occur only where the two worn courses overlap. Bias each patch
+// toward one axis instead of stamping a square wagon grid across every road.
+float seed_gnd_wheel_wear(vec2 lane, float gauge, float width, float course) {
+	vec2 d = abs(abs(lane) - vec2(gauge));
+	vec2 tracks = vec2(1.0) - smoothstep(vec2(0.0), vec2(width * 1.62), d);
+	float axis = smoothstep(0.26, 0.74, course);
+	return max(tracks.x * (1.0 - axis * 0.82), tracks.y * (0.18 + axis * 0.82));
+}
+
+// Cohesive silhouettes beyond the last resolvable joint. Use the same masks in
+// the 32..42 m transition, the cheap path and the terrain-only 52..60 m blend.
+vec2 seed_gnd_paving_landmarks(int pid, vec2 xz, float scale_m, float patch_value) {
+	if (pid == PATTERN_2_MOSSY_RIVER_COBBLE_RUTS) {
+		return vec2(smoothstep(0.44, 0.80, patch_value) * 0.30, 0.0);
+	}
+	if (pid == PATTERN_3_HARBOR_TIMBER_QUAY) {
+		float bay = fract(xz.y / (6.4 * scale_m));
+		return vec2(smoothstep(0.77, 0.79, bay), 0.0);
+	}
+	if (pid == PATTERN_4_RURAL_GRAVEL_STEPPING_STONES) {
+		float lane = abs(mod(xz.x + (patch_value - 0.5) * 1.45 + 1024.0, 5.2) - 2.6);
+		return vec2(0.0, smoothstep(1.15, 2.05, lane));
+	}
+	if (pid == PATTERN_5_CRACKED_RUIN_ASHLAR) {
+		return vec2(0.0, smoothstep(0.46, 0.82, patch_value) * 0.40);
+	}
+	return vec2(0.0);
+}
+
 // Core reusable evaluator for all 6 road, pavement & plaza patterns in world XZ space.
 // Outputs:
 //   out_height    : relief height [0..1] (for normal perturbation, bevels & cavity AO)
@@ -1028,7 +1087,7 @@ void seed_gnd_eval_road_pavement_pattern(
 	float cam_dist,
 	float scale_mult,
 	float mortar_w,
-	float cell_fw_max,
+	float base_cell_fw,
 	float aa_w,
 	out float out_height,
 	out float out_seam,
@@ -1039,28 +1098,20 @@ void seed_gnd_eval_road_pavement_pattern(
 	int pid = clamp(pattern_id, 0, 5);
 	float eff_scale = clamp(scale_mult, 0.4, 2.5);
 	float detail_lod = 1.0 - smoothstep(32.0, 42.0, cam_dist);
-	float eff_aa = clamp(aa_w, 0.0, 1.0);
+	float cell_fw_max = base_cell_fw / eff_scale;
+	float eff_aa = clamp(aa_w, 0.0, 1.0) * (1.0 - smoothstep(0.26, 0.65, cell_fw_max));
 	float eff_detail = detail_lod * eff_aa;
 
 	// Ultra-cheap macro fast path (>= 42 m or sub-Nyquist): strictly 1 noise tap, 0 fine math
 	float macro_v = seed_gnd_noise2(world_xz * (0.32 / eff_scale) + vec2(float(pid) * 13.7, -9.3));
+	vec2 landmarks = seed_gnd_paving_landmarks(pid, world_xz, eff_scale, macro_v);
+	float macro_height = mix(0.76, 0.86, macro_v);
 	if (cam_dist >= 42.0 || eff_detail <= 0.001) {
-		out_height = mix(0.76, 0.86, macro_v);
+		out_height = macro_height;
 		out_seam = 0.0;
 		out_tile_id = mix(0.5, macro_v, eff_aa);
-		out_accent = 0.0;
-		out_secondary = 0.0;
-		if (pid == PATTERN_2_MOSSY_RIVER_COBBLE_RUTS) {
-			out_accent = smoothstep(0.44, 0.80, macro_v) * 0.30;
-		} else if (pid == PATTERN_3_HARBOR_TIMBER_QUAY) {
-			float bay_u = fract(world_xz.y / (6.4 * eff_scale));
-			out_accent = step(0.78, bay_u);
-		} else if (pid == PATTERN_4_RURAL_GRAVEL_STEPPING_STONES) {
-			float lane_u = abs(mod(world_xz.x + 1024.0, 5.2) - 2.6);
-			out_secondary = smoothstep(1.15, 2.05, lane_u);
-		} else if (pid == PATTERN_5_CRACKED_RUIN_ASHLAR) {
-			out_secondary = smoothstep(0.46, 0.82, macro_v) * 0.40;
-		}
+		out_accent = landmarks.x;
+		out_secondary = landmarks.y;
 		return;
 	}
 
@@ -1169,14 +1220,13 @@ void seed_gnd_eval_road_pavement_pattern(
 		// Wheel-wear polishing tracks along carriageway lanes
 		float lane_x = mod(world_xz.x + 1024.0, 5.2) - 2.6;
 		float lane_z = mod(world_xz.y + 1024.0, 5.2) - 2.6;
-		float tr_x = exp(-pow((abs(lane_x) - 0.86) / 0.28, 2.0));
-		float tr_z = exp(-pow((abs(lane_z) - 0.86) / 0.28, 2.0));
-		float wear_polish = clamp(max(tr_x, tr_z) * (0.45 + 0.55 * macro_v) * (1.0 - tile_seam * 0.8), 0.0, 1.0);
+		float track = seed_gnd_wheel_wear(vec2(lane_x, lane_z), 0.86, 0.28, macro_v);
+		float wear_polish = track * (0.45 + 0.55 * macro_v) * (1.0 - tile_seam * 0.8);
 
-		out_height = mix(mix(0.76, 0.86, macro_v), tile_h, eff_detail);
+		out_height = mix(macro_height, tile_h, eff_detail);
 		out_seam = tile_seam;
 		out_tile_id = mix(mix(0.5, macro_v, eff_aa), tile_id, eff_detail);
-		out_accent = wear_polish * detail_lod;
+		out_accent = wear_polish * eff_detail;
 		out_secondary = border_mask * eff_detail;
 		return;
 	}
@@ -1221,7 +1271,7 @@ void seed_gnd_eval_road_pavement_pattern(
 
 		// Clear dark grout only outside corner medallions
 		float eff_grout = outer_seam * (1.0 - med_body * 0.85);
-		out_height = mix(mix(0.82, 0.88, macro_v), slab_h, eff_detail);
+		out_height = mix(macro_height, slab_h, eff_detail);
 		out_seam = eff_grout;
 		out_tile_id = mix(mix(0.5, macro_v, eff_aa), clamp(slab_id * 0.65 + vein * 0.35, 0.0, 1.0), eff_detail);
 		out_accent = brass_mask;
@@ -1246,11 +1296,12 @@ void seed_gnd_eval_road_pavement_pattern(
 		float cf = fract(col_u);
 		float cob_id = seed_gnd_hash21(vec2(col, row) + vec2(23.7, 9.1));
 
-		// Rounded river-stone pillow oval distance (creates organic wide mossy crevices without Voronoi)
-		vec2 d = (vec2(cf, rf) - vec2(0.5)) * vec2(1.92, 1.98);
-		float oval_r = length(d);
+		// Hand-dressed river stones keep broad, squarish crowns. Vary corner
+		// wear per stone and let damp patches open up the fine moss joints.
+		vec2 d = abs(vec2(cf, rf) * 2.0 - 1.0);
+		float oval_r = mix(length(d), max(d.x, d.y), 0.52 + 0.30 * cob_id);
 		float cob_edge = max(1.0 - oval_r, 0.0);
-		float cob_mw = max(m_w * 1.55, 0.095);
+		float cob_mw = max(m_w, 0.044) * (0.92 + 0.36 * macro_v);
 		float cob_seam = seed_gnd_aa_seam_mask(cob_edge, cob_mw, cell_fw_max * 1.2, eff_detail);
 		float cob_crown = smoothstep(cob_mw * 0.65, cob_mw + 0.34, cob_edge);
 		float cob_h = mix(0.06, mix(0.66, 0.98, cob_id) * clamp(1.0 - oval_r * oval_r * 0.24, 0.68, 1.0), cob_crown);
@@ -1258,20 +1309,18 @@ void seed_gnd_eval_road_pavement_pattern(
 		// Longitudinal dual wagon-wheel ruts with subtle organic meander
 		float lane_x = mod(world_xz.x + warp_x * 0.32 + 1024.0, 4.8) - 2.4;
 		float lane_z = mod(world_xz.y + warp_y * 0.32 + 1024.0, 4.8) - 2.4;
-		float rut_x = exp(-pow((abs(lane_x) - 0.78) / 0.24, 2.0));
-		float rut_z = exp(-pow((abs(lane_z) - 0.78) / 0.24, 2.0));
-		float rut_mask = clamp(max(rut_x, rut_z) * (0.52 + 0.48 * macro_v), 0.0, 1.0);
+		float rut_mask = seed_gnd_wheel_wear(vec2(lane_x, lane_z), 0.78, 0.24, macro_v) * (0.52 + 0.48 * macro_v);
 
 		// Depress cobble profile slightly inside wagon ruts & pool damp puddles in ruts/low crevices
 		cob_h = max(cob_h - rut_mask * 0.16, 0.04);
 		float moss_mask = clamp(cob_seam * (1.0 - rut_mask * 0.72) * (0.45 + 0.55 * (warp_y + 0.5)), 0.0, 1.0);
 		float damp_rut = clamp(rut_mask * 0.78 + cob_seam * (0.35 + 0.35 * (1.0 - macro_v)), 0.0, 1.0);
 
-		out_height = mix(mix(0.74, 0.84, macro_v), cob_h, eff_detail);
+		out_height = mix(macro_height, cob_h, eff_detail);
 		out_seam = cob_seam;
 		out_tile_id = mix(mix(0.5, macro_v, eff_aa), cob_id, eff_detail);
-		out_accent = moss_mask;
-		out_secondary = damp_rut * detail_lod;
+		out_accent = moss_mask + landmarks.x * (1.0 - eff_detail);
+		out_secondary = damp_rut * eff_detail;
 		return;
 	}
 
@@ -1279,7 +1328,7 @@ void seed_gnd_eval_road_pavement_pattern(
 		// Pattern 3: Weathered salt-bleached dock timber planks with iron nail-head bands
 		// + dark basalt quay edge flagstones and damp brine-line weathering.
 		float bay_u = fract(world_xz.y / (6.4 * eff_scale));
-		float quay_mask = smoothstep(0.77, 0.79, bay_u);
+		float quay_mask = landmarks.x;
 
 		float h_val = 0.82;
 		float seam_val = 0.0;
@@ -1337,7 +1386,7 @@ void seed_gnd_eval_road_pavement_pattern(
 		seam_val = max(seam_val, coping_seam);
 		h_val = mix(h_val, 0.16, coping_seam * 0.85);
 
-		out_height = mix(mix(0.76, 0.86, macro_v), h_val, eff_detail);
+		out_height = mix(macro_height, h_val, eff_detail);
 		out_seam = seam_val;
 		out_tile_id = mix(mix(0.5, macro_v, eff_aa), id_val, eff_detail);
 		out_accent = quay_mask;
@@ -1350,11 +1399,11 @@ void seed_gnd_eval_road_pavement_pattern(
 		// and inset irregular stepping-stone slabs (2 cheap noise ops + 2 hashes, zero Voronoi).
 		float bend = (macro_v - 0.5) * 1.45;
 		float lane_u = abs(mod(world_xz.x + bend + 1024.0, 5.2) - 2.6);
-		float verge_mask = clamp(smoothstep(1.15, 2.05, lane_u) + (1.0 - smoothstep(0.0, 0.30, lane_u)) * 0.28, 0.0, 1.0);
+		float verge_mask = clamp(landmarks.y + (1.0 - smoothstep(0.0, 0.30, lane_u)) * 0.28 * eff_detail, 0.0, 1.0);
 
 		float pebble_n = seed_gnd_noise2(world_xz * (3.6 / eff_scale) + vec2(-9.1, 6.4));
 		float gravel_h = seed_gnd_hash21(floor(world_xz * (11.5 / eff_scale)) + vec2(17.3, 41.9));
-		float gravel_tone = clamp(pebble_n * 0.55 + gravel_h * 0.45, 0.0, 1.0);
+		float gravel_tone = mix(pebble_n, gravel_h, 0.45 * (1.0 - smoothstep(0.05, 0.18, cell_fw_max)));
 
 		// Inset irregular stepping-stone slabs embedded along the packed carriage track
 		vec2 sp = (world_xz + vec2(bend * 0.70, 0.0)) / (0.86 * eff_scale);
@@ -1366,13 +1415,13 @@ void seed_gnd_eval_road_pavement_pattern(
 		float stone_r = length(sd) + (pebble_n - 0.5) * 0.22;
 		float stone_mask = (1.0 - smoothstep(0.54, 0.70, stone_r)) * has_stone * (1.0 - verge_mask * 0.68) * eff_detail;
 		float stone_rim = smoothstep(0.48, 0.64, stone_r) * (1.0 - smoothstep(0.64, 0.80, stone_r)) * has_stone * (1.0 - verge_mask * 0.68) * eff_detail;
-		float stone_h = mix(0.48, mix(0.84, 0.98, s_rnd.y), smoothstep(0.70, 0.44, stone_r));
+		float stone_h = mix(0.48, mix(0.84, 0.98, s_rnd.y), 1.0 - smoothstep(0.44, 0.70, stone_r));
 
 		float earth_h = 0.42 + gravel_tone * 0.24 + verge_mask * 0.14;
 		float final_h = mix(earth_h, stone_h, stone_mask);
 		float seam_val = clamp(stone_rim * 0.85 + (1.0 - gravel_tone) * 0.28 * (1.0 - stone_mask) * eff_detail, 0.0, 1.0);
 
-		out_height = mix(mix(0.68, 0.78, macro_v), final_h, eff_detail);
+		out_height = mix(macro_height, final_h, eff_detail);
 		out_seam = seam_val;
 		out_tile_id = mix(mix(0.5, macro_v, eff_aa), mix(gravel_tone, s_rnd.y, stone_mask), eff_detail);
 		out_accent = stone_mask;
@@ -1416,11 +1465,11 @@ void seed_gnd_eval_road_pavement_pattern(
 	float lichen_patch = smoothstep(0.32, 0.74, n_crack * 0.62 + macro_v * 0.38);
 	float moss_lichen = clamp(max(is_sunken * 0.78, combined_seam * 0.85) * (0.45 + 0.55 * lichen_patch), 0.0, 1.0);
 
-	out_height = mix(mix(0.74, 0.84, macro_v), slab_h, eff_detail);
+	out_height = mix(macro_height, slab_h, eff_detail);
 	out_seam = combined_seam;
 	out_tile_id = mix(mix(0.5, macro_v, eff_aa), block_id, eff_detail);
-	out_accent = clamp(max(is_sunken, fissure * 0.85), 0.0, 1.0) * detail_lod;
-	out_secondary = moss_lichen;
+	out_accent = clamp(max(is_sunken, fissure * 0.85), 0.0, 1.0) * eff_detail;
+	out_secondary = mix(landmarks.y, moss_lichen, eff_detail);
 }
 
 // Companion linear-space PBR shading evaluator for all 6 reusable road & pavement patterns.

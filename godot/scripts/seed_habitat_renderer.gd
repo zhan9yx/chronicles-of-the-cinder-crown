@@ -63,6 +63,23 @@ const DEFAULT_MAX_ROOT_EMBED_M: float = 0.20
 const HYDRATOR_SCRIPT: Script = preload("res://scripts/seed_asset_hydrator.gd")
 const FLORA_SPRIG_WIND_SHADER_PATH: String = "res://shaders/seed_flora_sprig_wind.gdshader"
 
+const CARD_SWARD: int = 0
+const CARD_FERN: int = 1
+const CARD_REED: int = 2
+const CARD_BLOOM: int = 3
+const CARD_ATLAS_COLUMNS: int = 4
+
+# Width, height and leaf tones describe existing groundcover: sunny grass,
+# sheltered ferns, wind-exposed scrub, alpine understory and bankside reeds.
+const GROUND_COVER_PROFILES: Dictionary = {
+	"meadow": [Vector2(0.88, 0.89), Color(0.33, 0.43, 0.21), Color(0.56, 0.60, 0.34), CARD_SWARD],
+	"woodland": [Vector2(0.94, 0.91), Color(0.22, 0.39, 0.23), Color(0.41, 0.55, 0.30), CARD_FERN],
+	"coastal": [Vector2(0.86, 0.80), Color(0.33, 0.42, 0.23), Color(0.55, 0.53, 0.31), CARD_SWARD],
+	"scrub": [Vector2(0.80, 0.74), Color(0.40, 0.37, 0.22), Color(0.64, 0.55, 0.32), CARD_SWARD],
+	"alpine": [Vector2(0.82, 0.76), Color(0.24, 0.37, 0.33), Color(0.42, 0.51, 0.43), CARD_FERN],
+	"riparian": [Vector2(0.77, 1.07), Color(0.24, 0.42, 0.27), Color(0.44, 0.59, 0.34), CARD_REED],
+}
+
 const QUALITY_TIERS: Dictionary = {
 	"Low": {
 		"tree_near_dist_m": 28.0,
@@ -176,6 +193,15 @@ var _asset_defect_diagnostics: Array[Dictionary] = []
 var _asset_defect_keys: Dictionary = {}
 var _exclusion_masks: Dictionary = {}
 var _excluded_by_mask_count: int = 0
+var _ecological_plan_digest: String = ""
+var _ecological_zones: Array[Dictionary] = []
+var _ground_cover_noise: FastNoiseLite = FastNoiseLite.new()
+
+
+func _init() -> void:
+	_ground_cover_noise.seed = 4219
+	_ground_cover_noise.frequency = 0.085
+	_ground_cover_noise.fractal_type = FastNoiseLite.FRACTAL_NONE
 
 
 func _exit_tree() -> void:
@@ -216,6 +242,88 @@ func get_current_revision() -> int:
 
 func get_quality_tier() -> String:
 	return _quality_tier
+
+
+## Use the same authored zones as the sampler. Scope them to its plan digest so
+## packets from an earlier configuration cannot inherit another map's palette.
+func configure_ecological_zones(plan_json: String, plan_digest: String) -> void:
+	if not plan_digest.is_empty() and plan_digest == _ecological_plan_digest:
+		return
+	_ecological_plan_digest = ""
+	_ecological_zones.clear()
+	if plan_digest.is_empty():
+		return
+	var plan: Variant = JSON.parse_string(plan_json)
+	if not (plan is Dictionary):
+		return
+	var zones: Variant = (plan as Dictionary).get("habitatZones", [])
+	if not (zones is Array):
+		return
+
+	for zone: Variant in (zones as Array):
+		if not (zone is Dictionary):
+			continue
+		var id: String = str(zone.get("id", ""))
+		var points: Variant = zone.get("polygonXZ", [])
+		if id.is_empty() or not (points is Array):
+			continue
+		var polygon := PackedVector2Array()
+		for point: Variant in (points as Array):
+			if not (point is Array) or point.size() < 2:
+				break
+			if not (point[0] is float or point[0] is int) or not (point[1] is float or point[1] is int):
+				break
+			var p := Vector2(float(point[0]), float(point[1]))
+			if not p.is_finite():
+				break
+			polygon.append(p)
+		if polygon.size() < 3 or polygon.size() != points.size():
+			continue
+		var bounds := Rect2(polygon[0], Vector2.ZERO)
+		for p: Vector2 in polygon:
+			bounds = bounds.expand(p)
+		_ecological_zones.append({
+			"id": id,
+			"profile": _ecological_profile_name(str(zone.get("biome", ""))),
+			"bounds": bounds.grow(0.001),
+			"polygon": polygon,
+		})
+	# The sampler uses the lexically first zone at an overlap.
+	_ecological_zones.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["id"] < b["id"])
+	_ecological_plan_digest = plan_digest
+
+
+func _ecological_profile_name(biome: String) -> String:
+	match biome:
+		"mixed_hillside_forest", "upper_ridge_woodland", "whispering_forest":
+			return "woodland"
+		"gorge_alpine_conifer", "pine_highland", "alpine", "snowline":
+			return "alpine"
+		"coastal_bluff_pine":
+			return "coastal"
+		"cliff_crevice_scrub", "steppe", "autumn_steppe":
+			return "scrub"
+		"riparian_bank", "riparian", "marsh":
+			return "riparian"
+	return "meadow"
+
+
+func _ground_cover_profile(
+	pos: Vector3, species_id: String, use_zones: bool
+) -> Array:
+	if use_zones:
+		var xz := Vector2(pos.x, pos.z)
+		for zone: Dictionary in _ecological_zones:
+			var bounds: Rect2 = zone["bounds"]
+			var polygon: PackedVector2Array = zone["polygon"]
+			if bounds.has_point(xz) and Geometry2D.is_point_in_polygon(xz, polygon):
+				return GROUND_COVER_PROFILES[zone["profile"]]
+	match species_id:
+		"c5_flr_streamside_cattail_reed_bed":
+			return GROUND_COVER_PROFILES["riparian"]
+		"c10_bir_broadleaf_wood_fern_clump":
+			return GROUND_COVER_PROFILES["woodland"]
+	return GROUND_COVER_PROFILES["meadow"]
 
 
 func set_wind_time(sim_time_s: float) -> void:
@@ -666,6 +774,8 @@ func apply_habitat_tile(
 	var tile_z: int = int(packet.get("tile_z", 0))
 	var tile_size_m: float = maxf(float(packet.get("tile_size_m", 32.0)), 1.0)
 	var tile_key: String = "%d_%d" % [tile_x, tile_z]
+	var plan_digest: String = str(packet.get("plan_digest", ""))
+	var use_ecological_zones: bool = not plan_digest.is_empty() and plan_digest == _ecological_plan_digest
 
 	if _tiles.has(tile_key):
 		var prev_rec: Dictionary = _tiles[tile_key] as Dictionary
@@ -791,7 +901,8 @@ func apply_habitat_tile(
 			positions,
 			yaws,
 			scales,
-			active_hydrator
+			active_hydrator,
+			use_ecological_zones
 		)
 		if not batch.is_empty():
 			batches.append(batch)
@@ -846,7 +957,7 @@ func apply_habitat_tile(
 		"tile_size_m": tile_size_m,
 		"center_pos": Vector3(center_xz.x, mean_y, center_xz.y),
 		"revision": effective_rev,
-		"plan_digest": str(packet.get("plan_digest", "")),
+		"plan_digest": plan_digest,
 		"canopy_coverage_pct": float(packet.get("canopy_coverage_pct", 0.0)),
 		"node": tile_node,
 		"authoritative_instance_ids": ids,
@@ -914,8 +1025,6 @@ func reground_tile(tile_key: String, support_fn: Callable = Callable()) -> Dicti
 	var ids: PackedInt64Array = rec["authoritative_instance_ids"] as PackedInt64Array
 	var layers: PackedInt32Array = rec["layers"] as PackedInt32Array
 	var positions: PackedVector3Array = rec["positions"] as PackedVector3Array
-	var yaws: PackedFloat32Array = rec["rotations_y"] as PackedFloat32Array
-	var scales: PackedFloat32Array = rec["scales"] as PackedFloat32Array
 	var slopes: PackedFloat32Array = rec["ground_slopes_rad"] as PackedFloat32Array
 	var trunk_shapes: Dictionary = rec["trunk_shapes"] as Dictionary
 
@@ -956,16 +1065,12 @@ func reground_tile(tile_key: String, support_fn: Callable = Callable()) -> Dicti
 		var batch: Dictionary = b_v as Dictionary
 		var idx_arr: PackedInt32Array = batch["instance_indices"] as PackedInt32Array
 		var base_y_off: float = float(batch.get("base_y_offset", 0.0))
-		var xforms: Array = []
-		xforms.resize(idx_arr.size())
+		var seat_scaled_root: bool = bool(batch["seat_scaled_root"])
+		var xforms: Array = batch["transforms"] as Array
 		for li: int in range(idx_arr.size()):
-			var ti: int = idx_arr[li]
-			var p: Vector3 = positions[ti]
-			var xf: Transform3D = _make_instance_transform(
-				Vector3(p.x, p.y + base_y_off, p.z),
-				yaws[ti],
-				scales[ti]
-			)
+			var xf: Transform3D = xforms[li] as Transform3D
+			var root_offset: float = base_y_off * xf.basis.y.length() if seat_scaled_root else base_y_off
+			xf.origin.y = positions[idx_arr[li]].y + root_offset
 			xforms[li] = xf
 		batch["transforms"] = xforms
 		_sync_batch_bucket_transforms(batch)
@@ -1131,14 +1236,18 @@ func _build_species_batch(
 	positions: PackedVector3Array,
 	yaws: PackedFloat32Array,
 	scales: PackedFloat32Array,
-	hydrator: Object
+	hydrator: Object,
+	use_ecological_zones: bool
 ) -> Dictionary:
 	var proto: Dictionary = _resolve_species_prototype(species_id, hydrator)
 	var batch_count: int = idx_arr.size()
 	var is_grass_card: bool = (layer == LAYER_GRASS_CLUMP)
+	var seat_scaled_root: bool = layer == LAYER_SHRUB or layer == LAYER_WILDFLOWER
 	# Grass tuft cards have their own grounded root origin at y=-0.02..0.0; never inherit an unrelated GLB pivot offset!
 	var base_y_off: float = 0.0 if is_grass_card else float(proto.get("base_y_offset", 0.0))
 	var ref_aabb: AABB = proto.get("bounds", AABB(Vector3(-1.5, 0.0, -1.5), Vector3(3.0, 5.0, 3.0))) as AABB
+	if seat_scaled_root:
+		base_y_off = -ref_aabb.position.y
 	var base_extent_m: float = maxf(ref_aabb.size.y, maxf(ref_aabb.size.x, ref_aabb.size.z))
 	if base_extent_m < 0.1:
 		base_extent_m = 2.0
@@ -1149,26 +1258,55 @@ func _build_species_batch(
 	inst_indices.resize(batch_count)
 	var xforms: Array = []
 	xforms.resize(batch_count)
+	var colors := PackedColorArray()
+	var custom_data := PackedColorArray()
+	if is_grass_card:
+		colors.resize(batch_count)
+		custom_data.resize(batch_count)
 
 	for li: int in range(batch_count):
 		var ti: int = int(idx_arr[li])
 		inst_indices[li] = ti
 		batch_ids[li] = ids[ti]
 		var p: Vector3 = positions[ti]
-		xforms[li] = _make_instance_transform(
-			Vector3(p.x, p.y + base_y_off, p.z),
-			yaws[ti],
-			scales[ti]
-		)
+		var sc: float = scales[ti]
+		var render_scale := Vector3.ONE * sc
+		if is_grass_card or seat_scaled_root:
+			# Smooth world-space patches persist across stream seams. The ID contributes
+			# a smaller amount of variation and does not depend on bucket order or RNG.
+			var patch: float = clampf(0.5 + _ground_cover_noise.get_noise_2d(p.x, p.z) * 0.68, 0.0, 1.0)
+			var seed: float = float((hash(ids[ti]) & 0xffff) + 1) / 65536.0
+			var profile: Array = _ground_cover_profile(p, species_id, use_ecological_zones)
+			var shape: Vector2 = profile[0]
+			var width: float = minf(shape.x * lerpf(0.88, 1.08, patch), 1.0)
+			var height: float = shape.y * lerpf(0.70, 1.12, patch * 0.78 + seed * 0.22)
+			if is_grass_card:
+				var form: int = int(profile[3])
+				match species_id:
+					"c10_bir_clover_wildflower_sward":
+						form = CARD_SWARD
+					"c10_bir_broadleaf_wood_fern_clump":
+						form = CARD_FERN
+					"c5_flr_streamside_cattail_reed_bed":
+						form = CARD_REED
+						width *= 0.78
+				var shade: Color = (profile[1] as Color).lerp(profile[2] as Color, patch * 0.87 + seed * 0.13)
+				colors[li] = shade.srgb_to_linear()
+				custom_data[li] = Color(float(form) / float(CARD_ATLAS_COLUMNS), 0.0, 0.0, seed)
+			else:
+				# The modeled understory retains its PBR colors and most of its authored scale.
+				width = lerpf(1.0, width, 0.27)
+				height = lerpf(1.0, height, 0.35)
+			render_scale = Vector3(width, height, width) * sc
+		var root_offset: float = base_y_off * render_scale.y if seat_scaled_root else base_y_off
+		var basis: Basis = Basis(Vector3.UP, yaws[ti]).scaled(render_scale)
+		xforms[li] = Transform3D(basis, Vector3(p.x, p.y + root_offset, p.z))
 
 	var grass_mmi: MultiMeshInstance3D = null
 	var lod_tris: Array[int] = [0, 0, 0, 0]
 
 	if is_grass_card:
-		# High-density groundcover carpeting (1.5-4 clumps/m2) uses wind-animated botanical
-		# blade cards tinted from the resolved catalog species albedo so dense forests stay
-		# well within the <= 250k visible foliage triangle budget with zero rectangular slabs.
-		var tint: Color = _resolve_species_continuous_albedo(species_id, layer)
+		# The original eight triangles and existing batch cover all three leaf forms.
 		grass_mmi = _create_multimesh_node(
 			"Hab_%s_L%d_%s_Grass" % [tile_key, layer, _sanitize_name(species_id)],
 			_grass_card_mesh,
@@ -1184,7 +1322,8 @@ func _build_species_batch(
 			"grass_card",
 			0,
 			true,
-			tint
+			colors,
+			custom_data
 		)
 		grass_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		tile_node.add_child(grass_mmi)
@@ -1210,6 +1349,7 @@ func _build_species_batch(
 		"hydrated_from": str(proto.get("hydrated_from", "fallback")),
 		"glb_path": str(proto.get("glb_path", "")),
 		"base_y_offset": base_y_off,
+		"seat_scaled_root": seat_scaled_root,
 		"ref_aabb": ref_aabb,
 		"base_extent_m": base_extent_m,
 		"authoritative_count": batch_count,
@@ -1270,8 +1410,7 @@ func _ensure_batch_lod_bucket(batch: Dictionary, lod_idx: int) -> Dictionary:
 					tile_key,
 					lod_tag,
 					lod_idx,
-					false,
-					Color.WHITE
+					false
 				)
 				mmi.visible = false
 				tile_node.add_child(mmi)
@@ -1300,8 +1439,7 @@ func _ensure_batch_lod_bucket(batch: Dictionary, lod_idx: int) -> Dictionary:
 			tile_key,
 			lod_tag,
 			lod_idx,
-			use_colors,
-			inst_color
+			use_colors
 		)
 		pmmi.visible = false
 		tile_node.add_child(pmmi)
@@ -1354,6 +1492,8 @@ func _apply_batch_lod_bucket(
 			mmi.set_meta("authoritative_instance_ids", PackedInt64Array())
 			mmi.set_meta("instance_transforms", [])
 			mmi.set_meta("instance_transforms_12", PackedFloat32Array())
+			if mmi.has_meta("instance_colors"):
+				mmi.remove_meta("instance_colors")
 		existing["local_indices"] = PackedInt32Array()
 		return 0
 
@@ -1387,8 +1527,10 @@ func _apply_batch_lod_bucket(
 		sub_xforms[i] = all_xforms[li]
 		sub_ids[i] = all_ids[li]
 
-	var use_colors: bool = bool(bucket["use_colors"])
-	var inst_color: Color = bucket["inst_color"] as Color
+	var colors := PackedColorArray()
+	if bool(bucket["use_colors"]):
+		colors.resize(k)
+		colors.fill(bucket["inst_color"] as Color)
 
 	for pi: int in range(mmis.size()):
 		var mmi: MultiMeshInstance3D = mmis[pi] as MultiMeshInstance3D
@@ -1403,7 +1545,7 @@ func _apply_batch_lod_bucket(
 		mmi.cast_shadow = shadow_setting
 		mmi.set_meta("authoritative_instance_ids", sub_ids)
 		var part_xf: Transform3D = part_xforms[pi] as Transform3D if pi < part_xforms.size() else Transform3D.IDENTITY
-		_write_multimesh_transforms_and_sidecar(mmi, sub_xforms, part_xf, use_colors, inst_color)
+		_write_multimesh_transforms_and_sidecar(mmi, sub_xforms, part_xf, colors)
 
 	bucket["local_indices"] = local_indices.duplicate()
 	return mmis.size()
@@ -1413,8 +1555,8 @@ func _sync_batch_bucket_transforms(batch: Dictionary) -> void:
 	if bool(batch.get("is_grass_card", false)):
 		var gmmi: MultiMeshInstance3D = batch.get("grass_mmi", null) as MultiMeshInstance3D
 		if gmmi != null and is_instance_valid(gmmi):
-			var tint: Color = _species_palette_color(str(batch["species_id"]), int(batch["layer"]))
-			_write_multimesh_transforms_and_sidecar(gmmi, batch["transforms"] as Array, Transform3D.IDENTITY, true, tint)
+			# Reseating only uploads transforms. The instance color and leaf form stay intact.
+			_write_multimesh_transforms_and_sidecar(gmmi, batch["transforms"] as Array, Transform3D.IDENTITY)
 		return
 	var buckets: Dictionary = batch.get("lod_buckets", {}) as Dictionary
 	for lod_v: Variant in buckets.keys():
@@ -1447,12 +1589,14 @@ func _create_multimesh_node(
 	lod_tag: String,
 	lod_index: int,
 	use_colors: bool,
-	inst_color: Color
+	instance_colors: PackedColorArray = PackedColorArray(),
+	instance_custom: PackedColorArray = PackedColorArray()
 ) -> MultiMeshInstance3D:
 	var count: int = xforms.size()
 	var mm: MultiMesh = MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = use_colors
+	mm.use_custom_data = not instance_custom.is_empty()
 	mm.mesh = mesh
 	mm.instance_count = count
 	mm.visible_instance_count = count
@@ -1475,7 +1619,7 @@ func _create_multimesh_node(
 	mmi.set_meta("authoritative_instance_ids", auth_ids)
 
 	if count > 0:
-		_write_multimesh_transforms_and_sidecar(mmi, xforms, part_local_xf, use_colors, inst_color)
+		_write_multimesh_transforms_and_sidecar(mmi, xforms, part_local_xf, instance_colors, instance_custom)
 	else:
 		mmi.set_meta("instance_transforms", [])
 		mmi.set_meta("instance_transforms_12", PackedFloat32Array())
@@ -1486,8 +1630,8 @@ func _write_multimesh_transforms_and_sidecar(
 	mmi: MultiMeshInstance3D,
 	xforms: Array,
 	part_local_xf: Transform3D,
-	write_colors: bool = false,
-	inst_color: Color = Color.WHITE
+	instance_colors: PackedColorArray = PackedColorArray(),
+	instance_custom: PackedColorArray = PackedColorArray()
 ) -> void:
 	if mmi == null or not is_instance_valid(mmi) or mmi.multimesh == null:
 		return
@@ -1498,22 +1642,17 @@ func _write_multimesh_transforms_and_sidecar(
 	stored_xforms.resize(count)
 	var packed12: PackedFloat32Array = PackedFloat32Array()
 	packed12.resize(count * 12)
+	var write_colors: bool = mm.use_colors and instance_colors.size() == count
+	var write_custom: bool = mm.use_custom_data and instance_custom.size() == count
 
 	for i: int in range(count):
 		var base_xf: Transform3D = xforms[i] as Transform3D
 		var final_xf: Transform3D = base_xf if is_identity_part else (base_xf * part_local_xf)
 		mm.set_instance_transform(i, final_xf)
-		if write_colors and mm.use_colors:
-			var shade: float = 0.88 + 0.22 * float((i * 73) % 17) / 16.0
-			mm.set_instance_color(
-				i,
-				Color(
-					clampf(inst_color.r * shade, 0.0, 1.0),
-					clampf(inst_color.g * shade, 0.0, 1.0),
-					clampf(inst_color.b * shade, 0.0, 1.0),
-					1.0
-				)
-			)
+		if write_colors:
+			mm.set_instance_color(i, instance_colors[i])
+		if write_custom:
+			mm.set_instance_custom_data(i, instance_custom[i])
 		stored_xforms[i] = final_xf
 		var b: Basis = final_xf.basis
 		var o: Vector3 = final_xf.origin
@@ -1535,6 +1674,10 @@ func _write_multimesh_transforms_and_sidecar(
 	# headless quality-tier audits recover exact world transforms under Dummy renderer!
 	mmi.set_meta("instance_transforms", stored_xforms)
 	mmi.set_meta("instance_transforms_12", packed12)
+	if write_colors:
+		mmi.set_meta("instance_colors", instance_colors)
+	if write_custom:
+		mmi.set_meta("instance_custom_data", instance_custom)
 
 
 func _resolve_species_prototype(species_id: String, hydrator: Object) -> Dictionary:
@@ -2979,26 +3122,19 @@ func _build_flora_wind_material(use_tex: bool, is_wildflower: bool) -> Material:
 			sm.set_shader_parameter("use_albedo_texture", use_tex)
 			if use_tex and _grass_blade_tex != null:
 				sm.set_shader_parameter("albedo_tex", _grass_blade_tex)
+				sm.set_shader_parameter("ground_cover_atlas_columns", float(CARD_ATLAS_COLUMNS))
+				if is_wildflower:
+					sm.set_shader_parameter("ground_cover_atlas_offset", float(CARD_BLOOM) / float(CARD_ATLAS_COLUMNS))
 			sm.set_shader_parameter("alpha_scissor", 0.44)
 			sm.set_shader_parameter("dome_tilt_strength", 0.0)
 			sm.set_shader_parameter("sprig_arch_droop", 0.12)
 			sm.set_shader_parameter("card_density_fill", 1.12)
 			sm.set_shader_parameter("upward_normal_bias", 0.78)
 			sm.set_shader_parameter("backface_ambient_lift", 0.24)
-			sm.set_shader_parameter("lod_harmony_color", Color(0.28, 0.48, 0.25, 1.0))
 			sm.set_shader_parameter("lod_harmony_start_m", CANOPY_BAND_NEAR_MAX_M)
 			sm.set_shader_parameter("lod_harmony_end_m", CANOPY_BAND_MID_MAX_M)
 			sm.set_shader_parameter("lod_harmony_strength", 0.35)
 			sm.set_shader_parameter("root_pin_uv_threshold", 0.94)
-			sm.set_shader_parameter(
-				"leaf_base_color",
-				Color(0.46, 0.64, 0.38, 1.0) if not is_wildflower else Color(0.56, 0.70, 0.44, 1.0)
-			)
-			sm.set_shader_parameter(
-				"leaf_tip_color",
-				Color(0.84, 0.96, 0.68, 1.0) if not is_wildflower else Color(0.98, 0.94, 0.78, 1.0)
-			)
-			sm.set_shader_parameter("vein_accent_color", Color(0.66, 0.80, 0.52, 1.0))
 			sm.set_shader_parameter("subsurface_color", Color(0.54, 0.80, 0.28, 1.0))
 			sm.set_shader_parameter("subsurface_strength", 0.62)
 			sm.set_shader_parameter("wind_gust_strength", 0.38)
@@ -3013,33 +3149,41 @@ func _build_flora_wind_material(use_tex: bool, is_wildflower: bool) -> Material:
 
 
 func _build_grass_blade_texture() -> ImageTexture:
-	var w: int = 32
-	var h: int = 32
-	var img: Image = Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var cell_size: int = 32
+	var img: Image = Image.create(cell_size * CARD_ATLAS_COLUMNS, cell_size, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0.0, 0.0, 0.0, 0.0))
-	# 7 tapered, curved botanical grass blades with crisp transparent gaps (never a solid rectangle!)
-	var blades: Array[Dictionary] = [
-		{"bx": 4.5, "tx": 1.5, "top": 11, "w_base": 2.0},
-		{"bx": 8.5, "tx": 5.0, "top": 6, "w_base": 2.1},
-		{"bx": 12.5, "tx": 10.5, "top": 4, "w_base": 2.2},
-		{"bx": 16.0, "tx": 16.2, "top": 2, "w_base": 2.3},
-		{"bx": 19.5, "tx": 21.5, "top": 5, "w_base": 2.2},
-		{"bx": 23.5, "tx": 27.0, "top": 7, "w_base": 2.1},
-		{"bx": 27.5, "tx": 30.2, "top": 12, "w_base": 1.9},
+	# A blade specifies root X, tip X, tip Y and widest half-width, in atlas pixels.
+	var silhouettes: Array[Array] = [
+		[Vector4(8, 2, 12, 1.9), Vector4(11, 7, 6, 1.7), Vector4(14, 11, 3, 2.0),
+			Vector4(17, 19, 2, 1.7), Vector4(20, 25, 7, 2.0), Vector4(23, 30, 12, 1.7)],
+		[Vector4(13, 2, 14, 4.0), Vector4(14, 6, 8, 3.2), Vector4(16, 16, 4, 3.0),
+			Vector4(17, 25, 7, 3.6), Vector4(18, 30, 14, 3.9)],
+		[Vector4(10, 7, 12, 1.2), Vector4(13, 12, 4, 1.3), Vector4(17, 18, 2, 1.25),
+			Vector4(21, 22, 8, 1.2), Vector4(24, 28, 14, 1.25)],
+		[Vector4(12, 6, 10, 1.2), Vector4(15, 12, 4, 1.1), Vector4(16, 16, 3, 1.2),
+			Vector4(18, 23, 8, 1.2), Vector4(20, 27, 14, 1.1)],
 	]
-	for y: int in range(h):
-		for x: int in range(w):
-			for bl: Dictionary in blades:
-				var top_y: int = int(bl["top"])
-				if y < top_y:
+	for page: int in range(silhouettes.size()):
+		for y: int in range(cell_size):
+			for blade: Vector4 in silhouettes[page]:
+				var tip_y: int = int(blade.z)
+				if y < tip_y:
 					continue
-				var t: float = float(h - 1 - y) / float(maxi(1, h - 1 - top_y))
-				var cx: float = lerpf(float(bl["bx"]), float(bl["tx"]), t * t * 0.68 + t * 0.32)
-				var hw: float = maxf(0.45, float(bl["w_base"]) * (1.0 - t * 0.84))
-				if absf(float(x) + 0.5 - cx) <= hw:
-					var sh: float = lerpf(0.66, 1.0, t)
-					img.set_pixel(x, y, Color(sh * 0.88, minf(sh * 1.04, 1.0), sh * 0.78, 1.0))
-					break
+				var t: float = float(cell_size - 1 - y) / float(cell_size - 1 - tip_y)
+				var center_x: float = lerpf(blade.x, blade.y, t * (0.4 + 0.6 * t))
+				var half_width: float = blade.w * (1.0 - t * 0.82)
+				if page == CARD_FERN:
+					var leaflet: float = 0.6 if y % 3 == 0 else 1.0
+					half_width = blade.w * sin(PI * t) * leaflet
+				elif page == CARD_REED and t > 0.75:
+					half_width = 1.35 if t < 0.97 else 0.5
+				elif page == CARD_BLOOM and y <= tip_y + 4:
+					half_width = 1.25 if y == tip_y or y == tip_y + 4 else 2.5
+				var shade: float = lerpf(0.73, 1.0, t)
+				var x0: int = maxi(0, ceili(center_x - maxf(half_width, 0.55) - 0.5))
+				var x1: int = mini(cell_size - 1, floori(center_x + maxf(half_width, 0.55) - 0.5))
+				for x: int in range(x0, x1 + 1):
+					img.set_pixel(page * cell_size + x, y, Color(shade, shade, shade, 1.0))
 	return ImageTexture.create_from_image(img)
 
 
@@ -3060,8 +3204,8 @@ func _build_botanical_grass_card_mesh(is_wildflower: bool) -> ArrayMesh:
 		{"ang": 2.48, "w": 0.46, "h": 0.46, "lean": 0.09, "taper": 0.64},
 	]
 	var height_scale: float = 1.0 if not is_wildflower else 0.94
-	var base_c: Color = Color(0.78, 0.88, 0.72, 1.0)
-	var tip_c: Color = Color(0.96, 1.0, 0.90, 1.0) if not is_wildflower else Color(1.0, 0.95, 0.80, 1.0)
+	var base_c: Color = Color(0.84, 0.84, 0.84, 1.0)
+	var tip_c: Color = Color.WHITE
 
 	for spec: Dictionary in card_specs:
 		var ang: float = float(spec["ang"])
@@ -3103,7 +3247,7 @@ func _build_botanical_grass_card_mesh(is_wildflower: bool) -> ArrayMesh:
 	if is_wildflower:
 		var center: Vector3 = Vector3(0.0, 0.42 * height_scale, 0.0)
 		var r_bl: float = 0.20
-		var bc: Color = Color(0.98, 0.90, 0.56, 1.0)
+		var bc: Color = Color.WHITE
 		var base_r: int = pos.size()
 		pos.append(center + Vector3(0.0, 0.05, 0.0))
 		nrm.append(Vector3.UP)
@@ -3145,6 +3289,9 @@ func _get_or_build_proxy_mesh(species_id: String, layer: int, bounds: AABB) -> D
 	# Use exact species-extracted LOD0 foliage albedo so LOD2 <-> CrownProxy transitions have 0 color jump!
 	var col: Color = _resolve_species_continuous_albedo(species_id, layer)
 	if layer == LAYER_WILDFLOWER:
+		var proto: Dictionary = _species_cache.get(species_id, {})
+		var flower_parts: Array = proto.get("near_parts", [])
+		var atlas_color: Color = _sample_wildflower_albedo(flower_parts, col)
 		var wf_xf: Transform3D = _compute_aabb_fit_xform(_wildflower_card_mesh.get_aabb(), target_aabb, 0.25, 4.0)
 		var wf_rec: Dictionary = {
 			"mesh": _wildflower_card_mesh,
@@ -3152,7 +3299,7 @@ func _get_or_build_proxy_mesh(species_id: String, layer: int, bounds: AABB) -> D
 			"tris": _wildflower_card_tris,
 			"local_xform": wf_xf,
 			"use_colors": true,
-			"inst_color": col,
+			"inst_color": atlas_color.srgb_to_linear(),
 		}
 		_proxy_mesh_cache[pkey] = wf_rec
 		return wf_rec
@@ -3423,10 +3570,6 @@ func _species_palette_color(species_id: String, layer: int) -> Color:
 # Pure Utility Helpers
 # ==============================================================================
 
-func _make_instance_transform(pos: Vector3, yaw_rad: float, sc: float) -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, yaw_rad).scaled(Vector3(sc, sc, sc)), pos)
-
-
 func _transform_aabb(local_aabb: AABB, xf: Transform3D) -> AABB:
 	var p: Vector3 = local_aabb.position
 	var s: Vector3 = local_aabb.size
@@ -3644,6 +3787,52 @@ func _extract_species_dominant_albedo(parts: Array, species_id: String) -> Dicti
 		)
 		return {"extracted": true, "color": avg}
 	return {"extracted": false, "color": fallback_col}
+
+
+## Sample the bloom part of the actual LOD0 atlas at mesh UVs. Atlas padding and
+## lower stems are poor proxies for the hue seen just before the card takes over.
+func _sample_wildflower_albedo(parts: Array, fallback_color: Color) -> Color:
+	var total := Vector3.ZERO
+	var samples: int = 0
+	for part: Dictionary in parts:
+		var mesh: Mesh = part["mesh"]
+		var local_bounds: AABB = mesh.get_aabb()
+		var bloom_y: float = local_bounds.position.y + local_bounds.size.y * 0.56
+		for surface: int in range(mesh.get_surface_count()):
+			var material: Material = mesh.surface_get_material(surface)
+			var texture: Texture2D = null
+			if material is ShaderMaterial and material.has_meta("atlas_page_key"):
+				texture = (material as ShaderMaterial).get_shader_parameter("albedo_ao_tex") as Texture2D
+			elif material is StandardMaterial3D:
+				texture = (material as StandardMaterial3D).albedo_texture
+			if texture == null:
+				continue
+			var arrays: Array = mesh.surface_get_arrays(surface)
+			if arrays[Mesh.ARRAY_TEX_UV] == null:
+				continue
+			var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var img: Image = texture.get_image()
+			if img == null or img.is_empty():
+				continue
+			if img.is_compressed() and img.decompress() != OK:
+				continue
+			var w: int = img.get_width()
+			var h: int = img.get_height()
+			for i: int in range(0, mini(uv.size(), vertices.size()), maxi(1, uv.size() / 192)):
+				if vertices[i].y < bloom_y:
+					continue
+				var x: int = clampi(floori(uv[i].x * w), 0, w - 1)
+				var y: int = clampi(floori(uv[i].y * h), 0, h - 1)
+				var c: Color = img.get_pixel(x, y)
+				if c.a <= 0.02:
+					continue
+				total += Vector3(c.r, c.g, c.b)
+				samples += 1
+	if samples == 0:
+		return fallback_color
+	var avg: Vector3 = total / float(samples)
+	return Color(avg.x, avg.y, avg.z, 1.0)
 
 
 func _resolve_species_continuous_albedo(species_id: String, layer: int) -> Color:

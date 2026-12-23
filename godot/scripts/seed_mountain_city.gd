@@ -440,7 +440,7 @@ static func build_v6_composition_patch(
 		block_node.set_meta("district_id", district_id)
 		block_node.set_meta("roof_palette", roof_pal)
 		block_node.set_meta("wall_palette", wall_pal)
-		block_node.set_meta("building_count", blk_buildings.size())
+		block_node.set_meta("planned_building_count", blk_buildings.size())
 		block_node.set_meta("hlod_cluster_id", str(cl_meta.get("cluster_id", "hlod_block_%s" % block_id)))
 		blocks_group.add_child(block_node)
 
@@ -482,6 +482,7 @@ static func build_v6_composition_patch(
 		# 2b. Group block buildings by unique entry_id -> ONE deduplicated MultiMeshInstance3D batch per asset
 		var by_entry: Dictionary = {}
 		var block_building_records: Array[Dictionary] = []
+		var mounted_placements := {}
 		for b_idx: int in range(blk_buildings.size()):
 			var b_item: Variant = blk_buildings[b_idx]
 			if not (b_item is Dictionary):
@@ -489,11 +490,16 @@ static func build_v6_composition_patch(
 			var bd: Dictionary = b_item as Dictionary
 			var eid: String = str(bd.get("entry_id", bd.get("entryId", "v6_terraced_rowhouse")))
 			var pid: String = str(bd.get("placement_id", bd.get("placementId", "%s_b%03d" % [block_id, b_idx])))
+			var pr: Dictionary = plinth_by_pid.get(pid, {}) as Dictionary
+			# Keep rejected seats in the bearing audit, never in a floating draw
+			# batch. The export pass consumes this same per-block allowlist.
+			if int(packet.get("schema_version", 6)) >= 7 and (bool(pr.get("rejected", false)) or pr.get("node") == null):
+				continue
+			mounted_placements[pid] = true
 			if not by_entry.has(eid):
 				by_entry[eid] = []
 			(by_entry[eid] as Array).append(bd)
 
-			var pr: Dictionary = plinth_by_pid.get(pid, {}) as Dictionary
 			var fp_v2: Array[Vector2] = SeedPlinthBuilder.compute_rotated_footprint_xz(bd)
 			var fp_arr: Array = []
 			for c2: Vector2 in fp_v2:
@@ -520,6 +526,8 @@ static func build_v6_composition_patch(
 			})
 
 		block_node.set_meta("building_records", block_building_records)
+		block_node.set_meta("mounted_placements", mounted_placements)
+		block_node.set_meta("building_count", block_building_records.size())
 
 		var block_batches: int = 0
 		var sorted_eids: Array = by_entry.keys()
@@ -543,6 +551,8 @@ static func build_v6_composition_patch(
 			var inst_sup_states: Array[String] = []
 			var inst_bear_srcs: Array[String] = []
 			var inst_max_gaps: PackedFloat32Array = PackedFloat32Array()
+			var finishes := PackedColorArray()
+			var use_atlas_finish: bool = str(asset_rec["hydrated_from"]) != "procedural_v6"
 			for ii_m: int in range(inst_list.size()):
 				var bd_m: Dictionary = inst_list[ii_m] as Dictionary
 				var pid_m: String = str(bd_m.get("placement_id", bd_m.get("placementId", "%s_%s_%03d" % [block_id, eid, ii_m])))
@@ -551,6 +561,8 @@ static func build_v6_composition_patch(
 				inst_sup_states.append(str(pr_m.get("support_state", "unverified_support")))
 				inst_bear_srcs.append(str(pr_m.get("bearing_source", "")))
 				inst_max_gaps.append(float(pr_m.get("max_gap_m", 0.0)))
+				if use_atlas_finish:
+					finishes.append(_urban_finish(pid_m, roof_pal))
 
 			for pi: int in range(parts.size()):
 				var part: Dictionary = parts[pi] as Dictionary
@@ -568,6 +580,7 @@ static func build_v6_composition_patch(
 				)
 				var mm := MultiMesh.new()
 				mm.transform_format = MultiMesh.TRANSFORM_3D
+				mm.use_custom_data = use_atlas_finish
 				mm.mesh = pmesh
 				mm.instance_count = inst_list.size()
 				var inst_xforms: Array[Transform3D] = []
@@ -582,11 +595,23 @@ static func build_v6_composition_patch(
 					var world_xf := Transform3D(basis, Vector3(ctr2.x, floor_y, ctr2.y))
 					var final_inst_xf: Transform3D = world_xf * local_xf
 					mm.set_instance_transform(ii, final_inst_xf)
+					if use_atlas_finish:
+						mm.set_instance_custom_data(ii, finishes[ii])
 					inst_xforms.append(final_inst_xf)
 
 				var mmi := MultiMeshInstance3D.new()
 				mmi.name = SeedPlinthBuilder.sanitize_node_name("HLOD_%s_P%d" % [eid, pi])
 				mmi.multimesh = mm
+				if use_atlas_finish:
+					# Legacy matte atlases have no tile IDs. Map part-local vertices
+					# into the same building-height range even on split GLB pages.
+					var envelope: AABB = asset_rec["bounds"] as AABB
+					var height_plane := Vector4(
+						local_xf.basis.x.y, local_xf.basis.y.y, local_xf.basis.z.y,
+						local_xf.origin.y - envelope.position.y
+					) / maxf(envelope.size.y, 0.01)
+					mmi.set_instance_shader_parameter("urban_height_plane", height_plane)
+					mmi.set_instance_shader_parameter("urban_finish_enabled", true)
 				mmi.visibility_range_begin = 0.0
 				mmi.visibility_range_end = lod_end_m
 				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -624,7 +649,7 @@ static func build_v6_composition_patch(
 			"cluster_id": str(cl_meta.get("cluster_id", "hlod_block_%s" % block_id)),
 			"block_id": block_id,
 			"district_id": district_id,
-			"building_count": blk_buildings.size(),
+			"building_count": block_building_records.size(),
 			"multimesh_batch_count": block_batches,
 			"unique_asset_count": sorted_eids.size(),
 			"skyline_protected": bool(cl_meta.get("skyline_protected", false)),
@@ -1963,10 +1988,15 @@ static func _get_or_load_v6_asset_parts(
 						bounds = ex["bounds"] as AABB
 
 	if extracted_parts.is_empty():
-		var proc_mesh: ArrayMesh = _build_v6_pitched_building_mesh(catalog_bounds, roof_palette, wall_palette)
+		var proc_mesh: ArrayMesh = _build_v6_pitched_building_mesh(catalog_bounds, roof_palette, wall_palette, entry_id.hash())
 		extracted_parts.append({
 			"name": "ProceduralV6Massing",
 			"mesh": proc_mesh,
+			"local_xform": Transform3D.IDENTITY,
+		})
+		extracted_lod1_parts.append({
+			"name": "ProceduralV6Silhouette",
+			"mesh": _build_v6_pitched_building_mesh(catalog_bounds, roof_palette, wall_palette, entry_id.hash(), false),
 			"local_xform": Transform3D.IDENTITY,
 		})
 
@@ -2142,6 +2172,10 @@ static func _build_decimated_voxel_hlod_mesh(src_mesh: Mesh, cell_size_m: float)
 	var aabb_max: Vector3 = src_aabb.position + src_aabb.size
 	var cell: float = maxf(cell_size_m, 0.35)
 	var inv_cell: float = 1.0 / cell
+	# Faces on an exact positive grid boundary belong to the last nonempty
+	# cell. Otherwise a zero-width neighbor hides the roof or the end wall.
+	var last_cell: Vector3i = Vector3i(((src_aabb.size - Vector3.ONE * 0.0001) * inv_cell).ceil()) - Vector3i.ONE
+	last_cell = last_cell.max(Vector3i.ZERO)
 
 	var out_mesh := ArrayMesh.new()
 	var out_tris_total: int = 0
@@ -2175,6 +2209,13 @@ static func _build_decimated_voxel_hlod_mesh(src_mesh: Mesh, cell_size_m: float)
 		var cols: PackedColorArray = arrs[Mesh.ARRAY_COLOR] as PackedColorArray if has_col else PackedColorArray()
 
 		var cells: Dictionary = {}
+		# A compact tower can be just a few coarse cells across. Keep the
+		# diagonal extent of the actual stonework in each half-cell band so a
+		# rounded bastion doesn't acquire four solid, square corner columns.
+		var diagonal := PackedFloat32Array()
+		var center: Vector3 = src_aabb.get_center()
+		if cell >= 1.5 and mini(last_cell.x, last_cell.z) >= 2 and maxi(last_cell.x, last_cell.z) < 10 and last_cell.y < 20:
+			diagonal.resize(last_cell.y + 2)
 		for ti: int in range(surf_tris):
 			var i0: int = idxs[ti * 3] if has_idx else (ti * 3)
 			var i1: int = idxs[ti * 3 + 1] if has_idx else (ti * 3 + 1)
@@ -2182,10 +2223,20 @@ static func _build_decimated_voxel_hlod_mesh(src_mesh: Mesh, cell_size_m: float)
 			var v0: Vector3 = verts[i0]
 			var v1: Vector3 = verts[i1]
 			var v2: Vector3 = verts[i2]
+			if not diagonal.is_empty():
+				var reach: float = maxf(absf(v0.x - center.x) + absf(v0.z - center.z), maxf(
+					absf(v1.x - center.x) + absf(v1.z - center.z),
+					absf(v2.x - center.x) + absf(v2.z - center.z)))
+				var low: int = clampi(roundi((minf(v0.y, minf(v1.y, v2.y)) - aabb_min.y) * inv_cell), 0, last_cell.y + 1)
+				var high: int = clampi(roundi((maxf(v0.y, maxf(v1.y, v2.y)) - aabb_min.y) * inv_cell), low, last_cell.y + 1)
+				for level: int in range(low, high + 1):
+					diagonal[level] = maxf(diagonal[level], reach)
 			var tn: Vector3 = (v2 - v0).cross(v1 - v0)
 			var is_top: bool = tn.y > 0.0 and (tn.y * tn.y) > (tn.x * tn.x + tn.z * tn.z) * 0.45
-			var uv_rep: Vector2 = uvs[i0] if has_uv else Vector2.ZERO
-			var col_rep: Color = cols[i0] if has_col else Color.WHITE
+			# Sample inside the source triangle. Atlas corners may land in the
+			# neighboring tile and vertex AO often differs across a merged face.
+			var uv_rep: Vector2 = (uvs[i0] + uvs[i1] + uvs[i2]) / 3.0 if has_uv else Vector2.ZERO
+			var col_rep: Color = (cols[i0] + cols[i1] + cols[i2]) / 3.0 if has_col else Color.WHITE
 
 			var e01: float = v0.distance_to(v1)
 			var e12: float = v1.distance_to(v2)
@@ -2193,7 +2244,7 @@ static func _build_decimated_voxel_hlod_mesh(src_mesh: Mesh, cell_size_m: float)
 			var max_e: float = maxf(e01, maxf(e12, e20))
 			if max_e <= cell * 1.15:
 				var vc: Vector3 = (v0 + v1 + v2) * 0.33333334
-				var k: Vector3i = Vector3i(int(floor((vc.x - aabb_min.x) * inv_cell)), int(floor((vc.y - aabb_min.y) * inv_cell)), int(floor((vc.z - aabb_min.z) * inv_cell)))
+				var k: Vector3i = Vector3i((vc - aabb_min) * inv_cell).clamp(Vector3i.ZERO, last_cell)
 				_record_hlod_voxel_cell(cells, k, uv_rep, col_rep, is_top)
 			else:
 				var steps: int = clampi(int(ceil(max_e * inv_cell)), 2, 18)
@@ -2204,8 +2255,27 @@ static func _build_decimated_voxel_hlod_mesh(src_mesh: Mesh, cell_size_m: float)
 						var fb: float = float(ib) * inv_s
 						var fc: float = 1.0 - fa - fb
 						var vp: Vector3 = v0 * fa + v1 * fb + v2 * fc
-						var k2: Vector3i = Vector3i(int(floor((vp.x - aabb_min.x) * inv_cell)), int(floor((vp.y - aabb_min.y) * inv_cell)), int(floor((vp.z - aabb_min.z) * inv_cell)))
-						_record_hlod_voxel_cell(cells, k2, uv_rep, col_rep, is_top)
+						var k2: Vector3i = Vector3i((vp - aabb_min) * inv_cell).clamp(Vector3i.ZERO, last_cell)
+						var sample_uv: Vector2 = (uvs[i0] * fa + uvs[i1] * fb + uvs[i2] * fc).lerp(uv_rep, 0.04) if has_uv else uv_rep
+						_record_hlod_voxel_cell(cells, k2, sample_uv, col_rep, is_top)
+
+		# Apply the same correction to every face sharing a grid vertex.
+		# Cap the inset below half a cell to preserve triangle orientation,
+		# including partial cells at the far edges of the source AABB.
+		var corners: Dictionary = {}
+		for level: int in range(diagonal.size()):
+			var reach: float = diagonal[level]
+			var overfill: float = (src_aabb.size.x + src_aabb.size.z) * 0.5 - reach
+			if reach <= 0.0 or overfill <= 0.0001:
+				continue
+			var y: float = minf(aabb_min.y + level * cell, aabb_max.y)
+			for sx: float in [-1.0, 1.0]:
+				for sz: float in [-1.0, 1.0]:
+					var dx: float = cell if sx < 0.0 else src_aabb.size.x - last_cell.x * cell
+					var dz: float = cell if sz < 0.0 else src_aabb.size.z - last_cell.z * cell
+					var inset: float = minf(0.5 * overfill, 0.4 * minf(dx, dz))
+					var corner := Vector3(aabb_min.x if sx < 0.0 else aabb_max.x, y, aabb_min.z if sz < 0.0 else aabb_max.z)
+					corners[corner] = corner - Vector3(sx * inset, 0.0, sz * inset)
 
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -2213,9 +2283,9 @@ static func _build_decimated_voxel_hlod_mesh(src_mesh: Mesh, cell_size_m: float)
 		for k_v: Variant in cells.keys():
 			var k: Vector3i = k_v as Vector3i
 			var rec: Dictionary = cells[k] as Dictionary
-			var top_uv: Vector2 = rec["top_uv"] as Vector2 if bool(rec["has_top"]) else (rec["any_uv"] as Vector2)
-			var side_uv: Vector2 = rec["side_uv"] as Vector2 if bool(rec["has_side"]) else (rec["any_uv"] as Vector2)
-			var c_col: Color = rec["col"] as Color
+			var top_uv: Vector2 = rec["top_uv"] as Vector2
+			var side_uv: Vector2 = rec["side_uv"] as Vector2
+			var c_col: Color = rec["side_col"] as Color
 
 			var x0: float = aabb_min.x + float(k.x) * cell
 			var y0: float = aabb_min.y + float(k.y) * cell
@@ -2227,22 +2297,22 @@ static func _build_decimated_voxel_hlod_mesh(src_mesh: Mesh, cell_size_m: float)
 				continue
 
 			if not cells.has(Vector3i(k.x, k.y + 1, k.z)):
-				_st_push_hlod_quad(st, Vector3(x0, y1, z0), Vector3(x1, y1, z0), Vector3(x1, y1, z1), Vector3(x0, y1, z1), Vector3.UP, top_uv, c_col, has_uv, has_col)
+				_st_push_hlod_quad(st, Vector3(x0, y1, z0), Vector3(x1, y1, z0), Vector3(x1, y1, z1), Vector3(x0, y1, z1), Vector3.UP, top_uv, rec["top_col"] as Color, has_uv, has_col, corners)
 				face_count += 1
 			if not cells.has(Vector3i(k.x, k.y - 1, k.z)):
-				_st_push_hlod_quad(st, Vector3(x0, y0, z1), Vector3(x1, y0, z1), Vector3(x1, y0, z0), Vector3(x0, y0, z0), Vector3.DOWN, side_uv, c_col, has_uv, has_col)
+				_st_push_hlod_quad(st, Vector3(x0, y0, z1), Vector3(x1, y0, z1), Vector3(x1, y0, z0), Vector3(x0, y0, z0), Vector3.DOWN, side_uv, c_col, has_uv, has_col, corners)
 				face_count += 1
 			if not cells.has(Vector3i(k.x, k.y, k.z + 1)):
-				_st_push_hlod_quad(st, Vector3(x0, y0, z1), Vector3(x0, y1, z1), Vector3(x1, y1, z1), Vector3(x1, y0, z1), Vector3.BACK, side_uv, c_col, has_uv, has_col)
+				_st_push_hlod_quad(st, Vector3(x0, y0, z1), Vector3(x0, y1, z1), Vector3(x1, y1, z1), Vector3(x1, y0, z1), Vector3.BACK, side_uv, c_col, has_uv, has_col, corners)
 				face_count += 1
 			if not cells.has(Vector3i(k.x, k.y, k.z - 1)):
-				_st_push_hlod_quad(st, Vector3(x1, y0, z0), Vector3(x1, y1, z0), Vector3(x0, y1, z0), Vector3(x0, y0, z0), Vector3.FORWARD, side_uv, c_col, has_uv, has_col)
+				_st_push_hlod_quad(st, Vector3(x1, y0, z0), Vector3(x1, y1, z0), Vector3(x0, y1, z0), Vector3(x0, y0, z0), Vector3.FORWARD, side_uv, c_col, has_uv, has_col, corners)
 				face_count += 1
 			if not cells.has(Vector3i(k.x + 1, k.y, k.z)):
-				_st_push_hlod_quad(st, Vector3(x1, y0, z1), Vector3(x1, y1, z1), Vector3(x1, y1, z0), Vector3(x1, y0, z0), Vector3.RIGHT, side_uv, c_col, has_uv, has_col)
+				_st_push_hlod_quad(st, Vector3(x1, y0, z1), Vector3(x1, y1, z1), Vector3(x1, y1, z0), Vector3(x1, y0, z0), Vector3.RIGHT, side_uv, c_col, has_uv, has_col, corners)
 				face_count += 1
 			if not cells.has(Vector3i(k.x - 1, k.y, k.z)):
-				_st_push_hlod_quad(st, Vector3(x0, y0, z0), Vector3(x0, y1, z0), Vector3(x0, y1, z1), Vector3(x0, y0, z1), Vector3.LEFT, side_uv, c_col, has_uv, has_col)
+				_st_push_hlod_quad(st, Vector3(x0, y0, z0), Vector3(x0, y1, z0), Vector3(x0, y1, z1), Vector3(x0, y0, z1), Vector3.LEFT, side_uv, c_col, has_uv, has_col, corners)
 				face_count += 1
 
 		var dec_tris: int = face_count * 2
@@ -2274,20 +2344,22 @@ static func _record_hlod_voxel_cell(
 ) -> void:
 	if not cells.has(key):
 		cells[key] = {
-			"any_uv": uv,
 			"top_uv": uv,
 			"side_uv": uv,
 			"has_top": is_top,
 			"has_side": not is_top,
-			"col": col,
+			"top_col": col,
+			"side_col": col,
 		}
 		return
 	var rec: Dictionary = cells[key] as Dictionary
 	if is_top and not bool(rec["has_top"]):
 		rec["top_uv"] = uv
+		rec["top_col"] = col
 		rec["has_top"] = true
 	elif (not is_top) and not bool(rec["has_side"]):
 		rec["side_uv"] = uv
+		rec["side_col"] = col
 		rec["has_side"] = true
 
 
@@ -2301,16 +2373,24 @@ static func _st_push_hlod_quad(
 	uv: Vector2,
 	col: Color,
 	use_uv: bool,
-	use_col: bool
+	use_col: bool,
+	corners: Dictionary
 ) -> void:
+	if not corners.is_empty():
+		a = corners.get(a, a)
+		b = corners.get(b, b)
+		c = corners.get(c, c)
+		d = corners.get(d, d)
 	var quad_verts: Array[Vector3] = [a, b, c, a, c, d]
-	for v: Vector3 in quad_verts:
+	for i: int in range(6):
+		if not corners.is_empty() and i % 3 == 0:
+			normal = (quad_verts[i + 2] - a).cross(quad_verts[i + 1] - a).normalized()
 		st.set_normal(normal)
 		if use_uv:
 			st.set_uv(uv)
 		if use_col:
 			st.set_color(col)
-		st.add_vertex(v)
+		st.add_vertex(quad_verts[i])
 
 
 static func _get_shared_v6_material(key: String, albedo: Color, roughness: float = 0.85) -> StandardMaterial3D:
@@ -2341,51 +2421,116 @@ static func _palette_wall_color(palette: String) -> Color:
 	return Color(0.79, 0.75, 0.67, 1.0)
 
 
+## Linear tile hue plus a mineral warmth factor. Key by placement, not draw
+## order, so split meshes and every HLOD tier retain the same finish.
+static func _urban_finish(placement_id: String, roof_palette: String) -> Color:
+	var key: int = placement_id.hash()
+	var palette: String = roof_palette.to_lower()
+	var tile: Color = _palette_roof_color(palette)
+	if palette.contains("terracotta"):
+		if palette.contains("slate") and key % 3 != 0:
+			tile = Color("3e5470")
+		else:
+			tile = Color("ae5632").lerp(Color("bc803e"), 0.16 * float(key % 5))
+	var finish: Color = tile.srgb_to_linear()
+	finish.a = float(key % 11) / 10.0
+	return finish
+
+
+## Only for missing catalog assets and pilot shells. Cut openings into the wall
+## itself and close each with four reveals and a recessed pane in the same mesh.
+static func _append_house_front(
+	st: SurfaceTool, center: Vector3, outward: Vector3, span: float,
+	height: float, stone: Color, timber: Color, style: int
+) -> void:
+	var right: Vector3 = Vector3.UP.cross(outward)
+	var start: Vector3 = center - right * span * 0.5
+	var end: Vector3 = center + right * span * 0.5
+	var stories: int = clampi(roundi(height / 3.2), 1, 3)
+	var bays: int = clampi(roundi(span / 3.1), 1, 4)
+	var step: Vector3 = right * (span / float(bays))
+	var story: Vector3 = Vector3.UP * (height / float(stories))
+	var inset: Vector3 = -outward * 0.1875
+	var sill: Vector3 = story * 0.29
+	var lintel: Vector3 = story * 0.80
+	var half_window: Vector3 = step * 0.21
+	for row: int in range(stories):
+		var lo: Vector3 = start + story * row
+		var hi: Vector3 = end + story * row
+		var belt: Vector3 = Vector3.UP * (0.375 if row == 0 else 0.1875)
+		_st_push_quad_v6(st, lo, lo + belt, hi + belt, hi, stone.darkened(0.28) if row == 0 else timber)
+		_st_push_quad_v6(st, lo + belt, lo + sill, hi + sill, hi + belt, stone)
+		_st_push_quad_v6(st, lo + lintel, lo + story, hi + story, hi + lintel, stone)
+		var prev: Vector3 = lo
+		for bay: int in range(bays):
+			var mid: Vector3 = lo + step * (float(bay) + 0.5)
+			var left: Vector3 = mid - half_window
+			var right_edge: Vector3 = mid + half_window
+			_st_push_quad_v6(st, prev + sill, prev + lintel, left + lintel, left + sill, stone)
+			prev = right_edge
+			var a: Vector3 = left + sill
+			var b: Vector3 = left + lintel
+			var c: Vector3 = right_edge + lintel
+			var d: Vector3 = right_edge + sill
+			_st_push_quad_v6(st, a, b, b + inset, a + inset, timber)
+			_st_push_quad_v6(st, b, c, c + inset, b + inset, timber)
+			_st_push_quad_v6(st, c, d, d + inset, c + inset, timber)
+			_st_push_quad_v6(st, d, a, a + inset, d + inset, stone.lightened(0.08))
+			var pane := Color("e8ae67") if (style + row * 3 + bay) % 5 < 2 else Color("3a4850")
+			_st_push_quad_v6(st, a + inset, b + inset, c + inset, d + inset, pane)
+			var bar: Vector3 = mid + inset + outward * 0.0625
+			var half_bar: Vector3 = right * 0.0625
+			_st_push_quad_v6(st, bar + sill - half_bar, bar + lintel - half_bar, bar + lintel + half_bar, bar + sill + half_bar, timber)
+		_st_push_quad_v6(st, prev + sill, prev + lintel, hi + lintel, hi + sill, stone)
+
+
 static func _build_v6_pitched_building_mesh(
-	bounds: Vector3,
-	roof_palette: String,
-	wall_palette: String
+	bounds: Vector3, roof_palette: String, wall_palette: String,
+	style: int = 0, detailed: bool = true
 ) -> ArrayMesh:
 	var w: float = clampf(bounds.x, 4.0, 48.0)
 	var h: float = clampf(bounds.y, 4.0, 48.0)
 	var d: float = clampf(bounds.z, 4.0, 48.0)
-	var hw: float = w * 0.5
-	var hd: float = d * 0.5
-	var eave_h: float = h * 0.68
-	var ridge_h: float = h
-	var over: float = 0.38
-
+	var eave_h: float = h - minf(h * 0.34, minf(w, d) * (0.27 + 0.03 * float(style % 4)))
+	var wall_h: float = eave_h - 0.25
 	var wall_col: Color = _palette_wall_color(wall_palette)
-	var trim_col: Color = wall_col.darkened(0.14)
+	var timber := Color("694531")
 	var roof_col: Color = _palette_roof_color(roof_palette)
-	var roof_dark: Color = roof_col.darkened(0.12)
-
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if detailed:
+		for face: Vector3 in [Vector3.BACK, Vector3.RIGHT, Vector3.FORWARD, Vector3.LEFT]:
+			var side: bool = face.x != 0.0
+			var center: Vector3 = face * (w if side else d) * 0.5
+			_append_house_front(st, center, face, d if side else w, wall_h, wall_col, timber, style + int(face.x + 2 * face.z) + 2)
+		var x := Vector3.RIGHT * w * 0.5
+		var z := Vector3.BACK * d * 0.5
+		_st_push_quad_v6(st, z - x, z + x, x - z, -z - x, wall_col.darkened(0.25))
+	else:
+		_st_push_box_v6(st, Vector3.UP * wall_h * 0.5, Vector3(w, wall_h, d), wall_col)
+	_st_push_box_v6(st, Vector3.UP * (eave_h - 0.125), Vector3(w + 0.75, 0.25, d + 0.75), timber)
 
-	# 4 walls + plinth band
-	_st_push_box_v6(st, Vector3(0.0, eave_h * 0.5, 0.0), Vector3(w, eave_h, d), wall_col)
-	_st_push_box_v6(st, Vector3(0.0, eave_h - 0.16, 0.0), Vector3(w + 0.24, 0.32, d + 0.24), trim_col)
-
-	# Pitched gable roof slopes (two slopes + two triangular gables)
-	var p_fl := Vector3(-hw - over, eave_h, hd + over)
-	var p_fr := Vector3(hw + over, eave_h, hd + over)
-	var p_bl := Vector3(-hw - over, eave_h, -hd - over)
-	var p_br := Vector3(hw + over, eave_h, -hd - over)
-	var r_l := Vector3(-hw - over, ridge_h, 0.0)
-	var r_r := Vector3(hw + over, ridge_h, 0.0)
-
-	_st_push_quad_v6(st, p_fl, p_fr, r_r, r_l, roof_col)
-	_st_push_quad_v6(st, p_br, p_bl, r_l, r_r, roof_dark)
-	# Gable triangles (-X and +X ends)
-	_st_push_tri_v6(st, Vector3(-hw, eave_h, -hd), Vector3(-hw, eave_h, hd), Vector3(-hw, ridge_h, 0.0), wall_col)
-	_st_push_tri_v6(st, Vector3(hw, eave_h, hd), Vector3(hw, eave_h, -hd), Vector3(hw, ridge_h, 0.0), wall_col)
-
+	# Choose a long-axis ridge without rotating the parcel. Both tiers share
+	# the same eaves and outward, clockwise roof faces, including the gable ends.
+	var along_x: bool = w >= d
+	var axis: Vector3 = Vector3.RIGHT if along_x else Vector3.BACK
+	var half_length: float = maxf(w, d) * 0.5 + 0.375
+	var half_span: float = minf(w, d) * 0.5 + 0.375
+	var hip: float = half_span * 0.68 if style % 3 == 1 else 0.0
+	for sign_f: float in [1.0, -1.0]:
+		var along: Vector3 = axis * sign_f
+		var edge: Vector3 = along.cross(Vector3.UP) * half_span
+		var base: Vector3 = Vector3.UP * eave_h
+		var ridge: Vector3 = along * (half_length - hip)
+		var ridge_end: Vector3 = Vector3.UP * h + ridge
+		var corner: Vector3 = base + along * half_length
+		_st_push_quad_v6(st, base + edge - along * half_length, Vector3.UP * h - ridge, ridge_end, corner + edge, roof_col)
+		_st_push_tri_v6(st, corner + edge, ridge_end, corner - edge, roof_col.darkened(0.1) if hip > 0.0 else wall_col)
 	st.index()
 	var amesh: ArrayMesh = st.commit()
-	var mat: StandardMaterial3D = _get_shared_v6_material("v6_bld_%s_%s" % [wall_palette, roof_palette], Color.WHITE, 0.84)
-	if amesh.get_surface_count() > 0:
-		amesh.surface_set_material(0, mat)
+	var mat: StandardMaterial3D = _get_shared_v6_material("v6_house", Color.WHITE, 0.74)
+	mat.vertex_color_is_srgb = true
+	amesh.surface_set_material(0, mat)
 	return amesh
 
 
@@ -3459,7 +3604,7 @@ static func _build_v7_pilot_buildings_in_city(
 		var bnode := Node3D.new()
 		bnode.name = SeedPlinthBuilder.sanitize_node_name("PilotV5_%s" % pid)
 		bnode.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(yaw_deg)).scaled(Vector3.ONE * uscale), Vector3(ctr2.x, floor_y, ctr2.y))
-		var bmesh: ArrayMesh = _build_v6_pitched_building_mesh(cbounds, "terracotta_warm_sea", "aldermere_warm_limestone")
+		var bmesh: ArrayMesh = _build_v6_pitched_building_mesh(cbounds, "terracotta_warm_sea", "aldermere_warm_limestone", pid.hash())
 		var mi := MeshInstance3D.new()
 		mi.name = "PilotMesh"
 		mi.mesh = bmesh
