@@ -55,32 +55,72 @@ const EYE_Y = 88;
 const EYE_Z = 54;
 
 export const EYE_SOCKETS = Object.freeze([
-  Object.freeze({
-    side: 'L',
-    bone: 'head',
-    center: Object.freeze([-EYE_X * VOXEL_SIZE, (EYE_Y - HEAD_PIVOT[1]) * VOXEL_SIZE, (EYE_Z - HEAD_PIVOT[2]) * VOXEL_SIZE]),
-    facing: Object.freeze([-1, 0, 0]),
-    voxelSize: VOXEL_SIZE,
-    pupilShape: 'HorizontalRect',
-    irisHex: '#66f0ff',
-    eyelidHex: '#46586b',
-    nocturnal: false,
-    lod0Style: 'optionB_lateral',
-    lod1Style: 'option1_micro_iris',
-  }),
-  Object.freeze({
-    side: 'R',
-    bone: 'head',
-    center: Object.freeze([EYE_X * VOXEL_SIZE, (EYE_Y - HEAD_PIVOT[1]) * VOXEL_SIZE, (EYE_Z - HEAD_PIVOT[2]) * VOXEL_SIZE]),
-    facing: Object.freeze([1, 0, 0]),
-    voxelSize: VOXEL_SIZE,
-    pupilShape: 'HorizontalRect',
-    irisHex: '#66f0ff',
-    eyelidHex: '#46586b',
-    nocturnal: false,
-    lod0Style: 'optionB_lateral',
-    lod1Style: 'option1_micro_iris',
-  }),
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.336,
+        0.072,
+        0.24
+      ],
+      "max": [
+        -0.288,
+        0.144,
+        0.36
+      ]
+    },
+    "center": [
+      -0.3,
+      0.108,
+      0.3
+    ],
+    "facing": [
+      -1,
+      0,
+      0
+    ],
+    "voxelSize": 0.024,
+    "pupilShape": "HorizontalRect",
+    "irisHex": "#66f0ff",
+    "eyelidHex": "#46586b",
+    "nocturnal": false,
+    "lod0Style": "optionB_lateral",
+    "lod1Style": "option1_micro_iris"
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.312,
+        0.072,
+        0.24
+      ],
+      "max": [
+        0.36,
+        0.144,
+        0.36
+      ]
+    },
+    "center": [
+      0.324,
+      0.108,
+      0.3
+    ],
+    "facing": [
+      1,
+      0,
+      0
+    ],
+    "voxelSize": 0.024,
+    "pupilShape": "HorizontalRect",
+    "irisHex": "#66f0ff",
+    "eyelidHex": "#46586b",
+    "nocturnal": false,
+    "lod0Style": "optionB_lateral",
+    "lod1Style": "option1_micro_iris"
+  }
 ]);
 export const eyeSockets = EYE_SOCKETS;
 

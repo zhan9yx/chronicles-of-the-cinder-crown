@@ -421,14 +421,14 @@ const _phase2BasePack = Object.freeze({
 
 const _PHASE2_OVERRIDES = Object.freeze({
   c8_rnch_banded_wash_raccoon: Object.freeze({ mod: _p2Mod0, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.1282, y: 0.0, z: -0.4988 }), max: Object.freeze({ x: 0.1282, y: 0.399, z: 0.4988 }) }) }),
-  c8_rnch_carrier_grey_homing_pigeon: Object.freeze({ mod: _p2Mod1, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.076, y: 0.0, z: -0.22 }), max: Object.freeze({ x: 0.076, y: 0.256, z: 0.22 }) }) }),
+  c8_rnch_carrier_grey_homing_pigeon: Object.freeze({ mod: _p2Mod1, creature: true, vs: 0.008, bounds: Object.freeze({ min: Object.freeze({ x: -0.076, y: 0.0, z: -0.22 }), max: Object.freeze({ x: 0.076, y: 0.256, z: 0.22 }) }) }),
   c8_rnch_jade_plume_herald_finch: Object.freeze({ mod: _p2Mod2, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.1725, y: 0.0, z: -0.13 }), max: Object.freeze({ x: 0.1725, y: 0.19, z: 0.13 }) }) }),
   c8_rnch_mallard_puddle_duck: Object.freeze({ mod: _p2Mod3, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.42275, y: 0.0, z: -0.2992 }), max: Object.freeze({ x: 0.42275, y: 0.3895, z: 0.2992 }) }) }),
   c8_rnch_mineral_salt_lick_rack: Object.freeze({ mod: _p2Mod4, vs: 0.012, span: Object.freeze([68, 88, 50]), bounds: Object.freeze({ min: Object.freeze({ x: -0.342, y: 0.0, z: -0.222 }), max: Object.freeze({ x: 0.342, y: 1.044, z: 0.222 }) }) }),
   c8_rnch_nocturnal_glider_squirrel: Object.freeze({ mod: _p2Mod5, creature: true, vs: 0.008, bounds: Object.freeze({ min: Object.freeze({ x: -0.18, y: 0.0, z: -0.276 }), max: Object.freeze({ x: 0.18, y: 0.216, z: 0.276 }) }) }),
-  c8_rnch_red_comb_barred_hen: Object.freeze({ mod: _p2Mod6, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.115, y: 0.0, z: -0.25 }), max: Object.freeze({ x: 0.115, y: 0.43, z: 0.25 }) }) }),
+  c8_rnch_red_comb_barred_hen: Object.freeze({ mod: _p2Mod6, creature: true, vs: 0.01, bounds: Object.freeze({ min: Object.freeze({ x: -0.115, y: 0.0, z: -0.25 }), max: Object.freeze({ x: 0.115, y: 0.43, z: 0.25 }) }) }),
   c8_rnch_white_plume_grey_goose: Object.freeze({ mod: _p2Mod7, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.5885, y: 0.0, z: -0.3905 }), max: Object.freeze({ x: 0.5885, y: 0.715, z: 0.3905 }) }) }),
-  c8_rnch_whitecrest_sun_cockatoo: Object.freeze({ mod: _p2Mod8, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.34, y: 0.0, z: -0.244 }), max: Object.freeze({ x: 0.34, y: 0.44, z: 0.244 }) }) }),
+  c8_rnch_whitecrest_sun_cockatoo: Object.freeze({ mod: _p2Mod8, creature: true, vs: 0.008, bounds: Object.freeze({ min: Object.freeze({ x: -0.34, y: 0.0, z: -0.244 }), max: Object.freeze({ x: 0.34, y: 0.44, z: 0.244 }) }) }),
   c8_rnch_amber_wall_gecko_pet: Object.freeze({ mod: _p3Mod0, creature: true, vs: 0.0065, bounds: Object.freeze({ min: Object.freeze({ x: -0.0812, y: 0.0, z: -0.2892 }), max: Object.freeze({ x: 0.0812, y: 0.1625, z: 0.2892 }) }) }),
   c8_rnch_azure_glow_cave_lizard: Object.freeze({ mod: _p3Mod1, creature: true, vs: 0.0075, bounds: Object.freeze({ min: Object.freeze({ x: -0.12375, y: 0.0, z: -0.3675 }), max: Object.freeze({ x: 0.12375, y: 0.1725, z: 0.3675 }) }) }),
   c8_rnch_creekside_river_otter: Object.freeze({ mod: _p3Mod2, creature: true, vs: 0.0095, bounds: Object.freeze({ min: Object.freeze({ x: -0.09025, y: 0.0, z: -0.456 }), max: Object.freeze({ x: 0.09025, y: 0.228, z: 0.456 }) }) }),

@@ -797,15 +797,6 @@
       <!-- Compact Floating Bottom Glass Action Dock -->
       <div class="lg-bottom-dock" aria-label="展台操作栏">
         <div class="lg-context-row">
-          <!-- Dual-Variant Building 2-Segment Switcher -->
-          <div id="style-variant-bar" class="style-variant-bar" role="group" aria-label="建筑风格切换" hidden>
-            <div id="style-variant-toggle" class="style-variant-toggle">
-              <button id="btn-style-v1" class="style-variant-btn active" type="button" data-style-variant="v1" aria-pressed="true">主风格</button>
-              <button id="btn-style-v2" class="style-variant-btn" type="button" data-style-variant="v2" aria-pressed="false">风格变体</button>
-            </div>
-            <span id="style-variant-pill" class="style-variant-pill" aria-live="polite"></span>
-          </div>
-
           <!-- Standalone expressionSpec Expression Switcher -->
           <div id="expression-spec-bar" class="lg-expression-bar lg-glass" role="group" aria-label="角色神态切换" hidden>
             <span class="lg-expression-label">神态</span>
@@ -943,14 +934,6 @@
               </div>
             </div>
 
-            <div id="mobile-style-variant-section" class="sheet-section lg-mobile-only-section" hidden>
-              <p class="sheet-section-title">建筑风格切换</p>
-              <div class="segmented-row" role="group" aria-label="移动端建筑风格切换">
-                <button id="btn-mobile-style-v1" class="btn active" type="button" aria-pressed="true">主风格</button>
-                <button id="btn-mobile-style-v2" class="btn" type="button" aria-pressed="false">风格变体</button>
-              </div>
-            </div>
-
             <div id="mobile-expression-section" class="sheet-section lg-mobile-only-section" hidden>
               <p class="sheet-section-title">角色神态</p>
               <div id="mobile-expression-chips" class="sheet-links-grid" role="group" aria-label="移动端角色神态切换"></div>
@@ -998,10 +981,6 @@
                   <option value="all">全部预览能力</option>
                 </select>
                 <select id="pack-select" class="lg-select" aria-label="按素材包筛选"></select>
-                <button id="btn-filter-dual-variant" class="quick-filter-btn" type="button" aria-pressed="false">
-                  <span>双风格建筑</span>
-                  <span id="dual-variant-count" class="quick-filter-count">0</span>
-                </button>
                 <button id="btn-audit12" class="audit12-btn" type="button" data-preset="audit12">
                   <span>12 件精雕抽检</span>
                   <span id="audit12-badge" class="audit-tag">重点对比</span>

@@ -94,46 +94,88 @@ export const EYE_PROFILE = Object.freeze({
   nightEyeStyle: NIGHT_EYE_STYLE,
 });
 export const EYE_SOCKETS = Object.freeze([
-  Object.freeze({
-    side: 'L',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([-0.035, 0, 0.01]),
-      max: Object.freeze([-0.025, 0.03, 0.04]),
-    }),
-    center: Object.freeze([-0.03, 0.0125, 0.0225]),
-    facing: Object.freeze([-1, 0, 0]),
-    voxelSize: 0.005,
-    pupilShape: 'VerticalSlit',
-    irisHex: '#f5b82e',
-    eyelidHex: '#d8ba8c',
-    nocturnal: true,
-    nearLodMode: 'option_2',
-    farLodMode: 'option_1',
-    corneaMaterialId: 30,
-    eyelidMaterialId: 31,
-    nightEyeStyle: NIGHT_EYE_STYLE,
-  }),
-  Object.freeze({
-    side: 'R',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([0.03, 0, 0.01]),
-      max: Object.freeze([0.04, 0.03, 0.04]),
-    }),
-    center: Object.freeze([0.035, 0.0125, 0.0225]),
-    facing: Object.freeze([1, 0, 0]),
-    voxelSize: 0.005,
-    pupilShape: 'VerticalSlit',
-    irisHex: '#f5b82e',
-    eyelidHex: '#d8ba8c',
-    nocturnal: true,
-    nearLodMode: 'option_2',
-    farLodMode: 'option_1',
-    corneaMaterialId: 30,
-    eyelidMaterialId: 31,
-    nightEyeStyle: NIGHT_EYE_STYLE,
-  }),
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.03,
+        0.005,
+        0.015
+      ],
+      "max": [
+        -0.025,
+        0.02,
+        0.03
+      ]
+    },
+    "center": [
+      -0.0275,
+      0.0125,
+      0.0225
+    ],
+    "facing": [
+      -1,
+      0,
+      0
+    ],
+    "voxelSize": 0.005,
+    "pupilShape": "VerticalSlit",
+    "irisHex": "#f5b82e",
+    "eyelidHex": "#d8ba8c",
+    "nocturnal": true,
+    "nearLodMode": "option_2",
+    "farLodMode": "option_1",
+    "corneaMaterialId": 30,
+    "eyelidMaterialId": 31,
+    "nightEyeStyle": {
+      "mode": "luminous_iris_ring",
+      "ringHex": "#f5b82e",
+      "catchlightHex": "#fff5d6",
+      "maxPupilFillRatio": 0.6
+    }
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.03,
+        0.005,
+        0.015
+      ],
+      "max": [
+        0.035,
+        0.02,
+        0.03
+      ]
+    },
+    "center": [
+      0.0325,
+      0.0125,
+      0.0225
+    ],
+    "facing": [
+      1,
+      0,
+      0
+    ],
+    "voxelSize": 0.005,
+    "pupilShape": "VerticalSlit",
+    "irisHex": "#f5b82e",
+    "eyelidHex": "#d8ba8c",
+    "nocturnal": true,
+    "nearLodMode": "option_2",
+    "farLodMode": "option_1",
+    "corneaMaterialId": 30,
+    "eyelidMaterialId": 31,
+    "nightEyeStyle": {
+      "mode": "luminous_iris_ring",
+      "ringHex": "#f5b82e",
+      "catchlightHex": "#fff5d6",
+      "maxPupilFillRatio": 0.6
+    }
+  }
 ]);
 export const eyeSockets = EYE_SOCKETS;
 

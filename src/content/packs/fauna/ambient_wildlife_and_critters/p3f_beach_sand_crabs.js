@@ -84,12 +84,12 @@ export const EYE_SOCKETS = Object.freeze([
     "bounds": {
       "min": [
         -0.042,
-        0.048,
-        0.018
+        0.06,
+        0.024
       ],
       "max": [
         -0.024,
-        0.084,
+        0.078,
         0.042
       ]
     },
@@ -99,8 +99,8 @@ export const EYE_SOCKETS = Object.freeze([
       0.033
     ],
     "facing": [
-      -1,
       0,
+      1,
       0
     ],
     "voxelSize": 0.006,
@@ -123,12 +123,12 @@ export const EYE_SOCKETS = Object.freeze([
     "bounds": {
       "min": [
         0.03,
-        0.048,
-        0.018
+        0.06,
+        0.024
       ],
       "max": [
         0.048,
-        0.084,
+        0.078,
         0.042
       ]
     },
@@ -138,8 +138,8 @@ export const EYE_SOCKETS = Object.freeze([
       0.033
     ],
     "facing": [
-      1,
       0,
+      1,
       0
     ],
     "voxelSize": 0.006,

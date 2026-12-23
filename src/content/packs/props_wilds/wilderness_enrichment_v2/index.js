@@ -60,8 +60,8 @@ const ENTRY_SPECS = Object.freeze([
   {"idx":3,"id":"mc_wild_explorer_canvas_tent","name":"探险家帆布帐篷","nameEn":"Explorer Canvas Tent","vs":0.02,"bounds":{"min":{"x":-1.67,"y":0,"z":-1.83},"max":{"x":1.67,"y":2.3,"z":1.83}},"materialKeys":["stone","timber","iron","brass"]},
   {"idx":4,"id":"mc_wild_heraldic_field_pavilion_tent","name":"纹章野战大帐","nameEn":"Heraldic Field Pavilion Tent","vs":0.03125,"bounds":{"min":{"x":-2.2344,"y":0,"z":-2.2344},"max":{"x":2.2344,"y":4.4063,"z":2.2344}},"materialKeys":["stone","timber","iron","brass"]},
   {"idx":5,"id":"mc_wild_ruined_archway_frame","name":"残破石拱门框","nameEn":"Ruined Stone Archway Frame","vs":0.03125,"bounds":{"min":{"x":-2.1875,"y":0,"z":-1.1563},"max":{"x":2.1875,"y":3.75,"z":1.1563}},"materialKeys":["stone","timber","iron","brass"]},
-  {"idx":6,"id":"mc_node_copper_ore_vein","name":"Copper Ore Vein Outcrop","nameEn":"Copper Ore Vein Outcrop","vs":0.02,"bounds":{"min":{"x":-0.8,"y":0,"z":-0.625},"max":{"x":0.8,"y":1,"z":0.625}},"materialKeys":["stone","copper"]},
-  {"idx":7,"id":"mc_node_iron_ore_vein","name":"Iron Ore Vein Outcrop","nameEn":"Iron Ore Vein Outcrop","vs":0.02,"bounds":{"min":{"x":-0.825,"y":0,"z":-0.625},"max":{"x":0.825,"y":1.25,"z":0.625}},"materialKeys":["stone","iron"]}
+  {"idx":6,"id":"mc_node_copper_ore_vein","name":"赤铜露头矿脉","nameEn":"Copper Ore Vein Outcrop","vs":0.05,"bounds":{"min":{"x":-0.8,"y":0,"z":-0.625},"max":{"x":0.8,"y":1,"z":0.625}},"materialKeys":["stone","copper"]},
+  {"idx":7,"id":"mc_node_iron_ore_vein","name":"黑铁露头矿脉","nameEn":"Iron Ore Vein Outcrop","vs":0.05,"bounds":{"min":{"x":-0.825,"y":0,"z":-0.625},"max":{"x":0.825,"y":1.25,"z":0.625}},"materialKeys":["stone","iron"]}
 ]);
 
 function bindScopeDispose(handle, scope) {

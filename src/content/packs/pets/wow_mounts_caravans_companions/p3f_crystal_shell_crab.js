@@ -92,9 +92,9 @@ export const EYE_SOCKETS = Object.freeze([
       0.084
     ],
     "facing": [
-      -1,
       0,
-      0
+      0,
+      1
     ],
     "voxelSize": 0.012,
     "pupilShape": "Compound",
@@ -131,9 +131,9 @@ export const EYE_SOCKETS = Object.freeze([
       0.084
     ],
     "facing": [
-      1,
       0,
-      0
+      0,
+      1
     ],
     "voxelSize": 0.012,
     "pupilShape": "Compound",

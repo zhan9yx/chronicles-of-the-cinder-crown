@@ -612,40 +612,72 @@ export function build(ctx = {}) {
 }
 
 export const EYE_SOCKETS = Object.freeze([
-  Object.freeze({
-    side: 'L',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([-0.039, 0.0585, 0.0195]),
-      max: Object.freeze([-0.0195, 0.0975, 0.0455]),
-    }),
-    center: Object.freeze([-0.02925, 0.078, 0.03575]),
-    facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.0065,
-    pupilShape: 'Compound',
-    irisHex: 0x1c1412,
-    eyelidHex: 0x8e6b44,
-    nocturnal: false,
-    nearLodMode: 'option_2_recessed_cornea',
-    farLodMode: 'option_1_baked_emissive',
-  }),
-  Object.freeze({
-    side: 'R',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([0.026, 0.0585, 0.0195]),
-      max: Object.freeze([0.0455, 0.0975, 0.0455]),
-    }),
-    center: Object.freeze([0.03575, 0.078, 0.03575]),
-    facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.0065,
-    pupilShape: 'Compound',
-    irisHex: 0x1c1412,
-    eyelidHex: 0x8e6b44,
-    nocturnal: false,
-    nearLodMode: 'option_2_recessed_cornea',
-    farLodMode: 'option_1_baked_emissive',
-  }),
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.03895,
+        0.0715,
+        0.02595
+      ],
+      "max": [
+        -0.01945,
+        0.0845,
+        0.03895
+      ]
+    },
+    "center": [
+      -0.0292,
+      0.078,
+      0.03245
+    ],
+    "facing": [
+      0,
+      0,
+      1
+    ],
+    "voxelSize": 0.0065,
+    "pupilShape": "Compound",
+    "irisHex": 1840146,
+    "eyelidHex": 9333572,
+    "nocturnal": false,
+    "nearLodMode": "option_2_recessed_cornea",
+    "farLodMode": "option_1_baked_emissive"
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.02605,
+        0.0715,
+        0.02595
+      ],
+      "max": [
+        0.04555,
+        0.0845,
+        0.03895
+      ]
+    },
+    "center": [
+      0.0358,
+      0.078,
+      0.03245
+    ],
+    "facing": [
+      0,
+      0,
+      1
+    ],
+    "voxelSize": 0.0065,
+    "pupilShape": "Compound",
+    "irisHex": 1840146,
+    "eyelidHex": 9333572,
+    "nocturnal": false,
+    "nearLodMode": "option_2_recessed_cornea",
+    "farLodMode": "option_1_baked_emissive"
+  }
 ]);
 export const eyeSockets = EYE_SOCKETS;
 

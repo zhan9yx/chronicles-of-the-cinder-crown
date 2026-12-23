@@ -388,11 +388,11 @@ const _phase2BasePack = Object.freeze({
 });
 
 const _PHASE2_OVERRIDES = Object.freeze({
-  c9_pet_amber_glider_beast: Object.freeze({ mod: _p2Mod0, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.695, y: 0.0, z: -1.2 }), max: Object.freeze({ x: 1.695, y: 1.23, z: 1.2 }) }) }),
+  c9_pet_amber_glider_beast: Object.freeze({ mod: _p2Mod0, creature: true, vs: 0.03, bounds: Object.freeze({ min: Object.freeze({ x: -1.695, y: 0.0, z: -1.2 }), max: Object.freeze({ x: 1.695, y: 1.23, z: 1.2 }) }) }),
   c9_pet_crystalwing_rock_gecko: Object.freeze({ mod: _p2Mod1, creature: true, vs: 0.008, bounds: Object.freeze({ min: Object.freeze({ x: -0.292, y: 0.0, z: -0.3 }), max: Object.freeze({ x: 0.292, y: 0.24, z: 0.3 }) }) }),
-  c9_pet_goldcrest_dawn_finch: Object.freeze({ mod: _p2Mod2, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.399, y: 0.0, z: -0.378 }), max: Object.freeze({ x: 0.399, y: 0.49, z: 0.378 }) }) }),
+  c9_pet_goldcrest_dawn_finch: Object.freeze({ mod: _p2Mod2, creature: true, vs: 0.0038, bounds: Object.freeze({ min: Object.freeze({ x: -0.399, y: 0.0, z: -0.378 }), max: Object.freeze({ x: 0.399, y: 0.49, z: 0.378 }) }) }),
   c9_pet_jadeplume_chickadee: Object.freeze({ mod: _p2Mod3, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.1897, y: 0.0, z: -0.18145 }), max: Object.freeze({ x: 0.1897, y: 0.242, z: 0.18145 }) }) }),
-  c9_pet_nightglow_gold_owl: Object.freeze({ mod: _p2Mod4, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.678, y: 0.0, z: -0.378 }), max: Object.freeze({ x: 0.678, y: 0.756, z: 0.378 }) }) }),
+  c9_pet_nightglow_gold_owl: Object.freeze({ mod: _p2Mod4, creature: true, vs: 0.012, bounds: Object.freeze({ min: Object.freeze({ x: -0.678, y: 0.0, z: -0.378 }), max: Object.freeze({ x: 0.678, y: 0.756, z: 0.378 }) }) }),
   c9_pet_redplume_swift_strider: Object.freeze({ mod: _p2Mod5, creature: true, vs: 0.032, bounds: Object.freeze({ min: Object.freeze({ x: -0.464, y: 0.0, z: -1.248 }), max: Object.freeze({ x: 0.464, y: 1.984, z: 1.248 }) }) }),
   c9_pet_amberstripe_honey_badger: Object.freeze({ mod: _p3Mod0, creature: true, vs: 0.0105, bounds: Object.freeze({ min: Object.freeze({ x: -0.1229, y: 0.0, z: -0.33075 }), max: Object.freeze({ x: 0.1229, y: 0.294, z: 0.33075 }) }) }),
   c9_pet_blackhorn_plate_rhino: Object.freeze({ mod: _p3Mod1, creature: true, vs: 0.023, bounds: Object.freeze({ min: Object.freeze({ x: -0.3795, y: 0.0, z: -1.4375 }), max: Object.freeze({ x: 0.3795, y: 1.472, z: 1.4375 }) }) }),

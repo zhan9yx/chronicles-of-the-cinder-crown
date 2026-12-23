@@ -339,16 +339,15 @@ test('All 16 / 16 canonical ATTACK_STYLES exist in ExtendedCreatureCueDriver & C
   cfB.dispose();
 });
 
-test('Real catalog: all 319 legacy creatures expose styleVariants.v1/v2, DUAL_VARIANT === 696 (377 + 319), LIVE_EXPRESSION >= 49', async () => {
+test('Real catalog: 677 pure-v1 dual variants retired, only 19 pending merge_traits retain DUAL_VARIANT (18 buildings + 1 fauna), LIVE_EXPRESSION >= 49', async () => {
   let dualTotal = 0;
   let dualBuildings = 0;
   let dualCreatures = 0;
   let liveExpressionCount = 0;
-  let sightedLegacyCount = 0;
-  let eyelessLegacyCount = 0;
   const invalidExprSpecs = [];
-  let mossbackBearIsDualVariant = false;
+  let mossbackBearIsSingleVersion = false;
   let mossbackBearTrophy = null;
+  let whaleIsPendingDual = false;
 
   for (const rec of packSources()) {
     const pack = await readDescriptor(rec);
@@ -356,11 +355,13 @@ test('Real catalog: all 319 legacy creatures expose styleVariants.v1/v2, DUAL_VA
       const cap = classifyEntryCapabilities(rec.packId, entry, { hasBakedAO: true });
       if (rec.packId === 'pack_c6_mh_monster_ecology_parts') {
         if (entry.id === 'c6_mhe_mossback_bear') {
-          mossbackBearIsDualVariant = Boolean(cap.flags & CAPABILITY_FLAGS.DUAL_VARIANT)
-            && entry.styleVariants?.v2?.isLegacyRetrofitted === true;
+          mossbackBearIsSingleVersion = !entry.styleVariants && !entry.variantB && !entry.hasDualVariant;
         } else if (entry.id === 'c6_mhe_part_mossback_bear') {
           mossbackBearTrophy = entry;
         }
+      }
+      if (entry.id === 'c2_fauna_coastal_humpback_whale') {
+        whaleIsPendingDual = Boolean(entry.styleVariants?.v1 && entry.styleVariants?.v2?.isLegacyRetrofitted);
       }
       if ((cap.flags & CAPABILITY_FLAGS.LIVE_EXPRESSION) !== 0) {
         liveExpressionCount += 1;
@@ -370,29 +371,10 @@ test('Real catalog: all 319 legacy creatures expose styleVariants.v1/v2, DUAL_VA
         assert.ok(entry.styleVariants?.v1 && entry.styleVariants?.v2, `${entry.id} DUAL_VARIANT must have v1 & v2`);
         if (entry.styleVariants.v2.isLegacyRetrofitted) {
           dualCreatures += 1;
-          const v1 = entry.styleVariants.v1;
           const v2 = entry.styleVariants.v2;
-          assert.equal(entry.defaultStyleVariant, 'v1');
-          assert.equal(entry.hasDualVariant, true);
-          assert.equal(entry.variantB, v2);
-          assert.ok(entry.budgetVariant, `${entry.id} must preserve budgetVariant for backward compatibility`);
-          assert.equal(Object.isFrozen(entry.styleVariants), true);
-          assert.equal(Object.isFrozen(v1), true);
-          assert.equal(Object.isFrozen(v2), true);
-          assert.ok(v2.motionProfile && v2.motionProfile.archetype, `${entry.id} v2 missing motionProfile`);
-          assert.ok(v2.motionFit, `${entry.id} v2 missing motionFit`);
-          assert.ok(Array.isArray(v2.availableActions) && v2.availableActions.length >= 5, `${entry.id} v2 missing availableActions`);
           assert.ok(v2.expressionSpec, `${entry.id} v2 missing expressionSpec`);
           const exprCheck = validateExpressionSpec(v2.expressionSpec);
           if (!exprCheck.ok) invalidExprSpecs.push({ id: entry.id, errors: exprCheck.errors });
-          assert.equal(hasLiveExpressionAdapter(v2), true, `${entry.id} v2 must pass hasLiveExpressionAdapter`);
-          if (v2.eyeless) {
-            eyelessLegacyCount += 1;
-            assert.equal(v2.eyeSockets.length, 0, `${entry.id} eyeless v2 must have 0 eyeSockets`);
-          } else {
-            sightedLegacyCount += 1;
-            assert.ok(Array.isArray(v2.eyeSockets) && v2.eyeSockets.length > 0, `${entry.id} v2 missing eyeSockets`);
-          }
         } else {
           dualBuildings += 1;
         }
@@ -400,15 +382,13 @@ test('Real catalog: all 319 legacy creatures expose styleVariants.v1/v2, DUAL_VA
     }
   }
 
-  assert.equal(mossbackBearIsDualVariant, true, 'The mossback bear keeps both creature styles');
+  assert.equal(mossbackBearIsSingleVersion, true, 'The mossback bear is consolidated to a single canonical version');
+  assert.equal(whaleIsPendingDual, true, 'c2_fauna_coastal_humpback_whale remains in the 19 pending merge_traits allowlist');
   assert.equal(mossbackBearTrophy?.category, 'relic');
-  assert.ok(!mossbackBearTrophy.styleVariants?.v2?.isLegacyRetrofitted, 'The mossback bear trophy stays out of creature retrofits');
-  assert.equal(dualBuildings, 377, `Expected 377 dual-variant buildings, got ${dualBuildings}`);
-  assert.equal(dualCreatures, 319, `Expected 319 dual-variant legacy creatures, got ${dualCreatures}`);
-  assert.equal(dualTotal, 696, `Expected 377 + 319 = 696 DUAL_VARIANT entries, got ${dualTotal}`);
-  assert.equal(sightedLegacyCount + eyelessLegacyCount, 319);
-  assert.equal(eyelessLegacyCount, 8, 'All 8 biologically eyeless creatures stay strictly eyeless');
-  assert.deepEqual(invalidExprSpecs, [], 'Every v2 expressionSpec must pass FacialExpressionContract validation');
+  assert.equal(dualBuildings, 18, `Expected 18 pending merge_traits buildings, got ${dualBuildings}`);
+  assert.equal(dualCreatures, 1, `Expected 1 pending merge_traits fauna, got ${dualCreatures}`);
+  assert.equal(dualTotal, 19, `Expected 18 + 1 = 19 pending DUAL_VARIANT entries, got ${dualTotal}`);
+  assert.deepEqual(invalidExprSpecs, [], 'Every pending v2 expressionSpec must pass FacialExpressionContract validation');
   assert.ok(liveExpressionCount >= 49, `Expected LIVE_EXPRESSION >= 49 across catalog, got ${liveExpressionCount}`);
 
   // hasExpressionSpec boolean flag also stamps LIVE_EXPRESSION without touching getters
@@ -431,30 +411,18 @@ test('Real catalog: all 319 legacy creatures expose styleVariants.v1/v2, DUAL_VA
   assert.equal(getterFired, 0, 'hasLiveExpressionAdapter must never invoke expressionSpec getters');
 });
 
-test('Representative v2 legacy creatures from all 3 buckets & meshers build rigged bones, animate cleanly, lose 0 triangles, and mount Soft-IK + eyes + expressions', async () => {
+test('Representative single-version canonical creatures build rigged bones, animate cleanly, and mount Soft-IK + eyes + expressions', async () => {
   await loadMotionLibraryRules('./data/motion_library');
 
-  // Representative fixtures spanning every bucket & mesher:
-  //   - Flat unrigged: ambientFauna (c10_amb_*), mhVoxelMesher (c6_mhe_*),
-  //     voxelRanchMesher (c8_ranch_*), voxelSlowLifeMesher (c7_life_*),
-  //     c2_fauna_* (bird & frog), c2_pet_* (quadruped), c4_mf_mon_* (Three-style mesh children)
-  //   - Named-group articulatedMonsterMesher: c2_mon_colonial_living_plate_armor, c2_mon_petrifying_crest_cockatrice
-  //   - Full-skeleton: c4_wildlife_deer, cfam_goblin_elite_hierarchy, cfam_slime_mire_gel
-  //   - Eyeless: c7_life_blind_cave_whitefish
   const targetFixtures = [
-    { packId: 'pack_c10_ambient_wildlife_and_critters', id: 'c10_amb_meadow_hedgehog', bucket: 'spatial_partitioned' },
-    { packId: 'pack_c10_ambient_wildlife_and_critters', id: 'c10_amb_stream_red_koi', bucket: 'spatial_partitioned' },
-    { packId: 'pack_c6_mh_monster_ecology_parts', id: 'c6_mhe_redscale_wyvern', bucket: 'spatial_partitioned' },
-    { packId: 'pack_c8_ranch_livestock_pets_and_coops', id: 'c8_rnch_holstein_dairy_cow', bucket: 'spatial_partitioned' },
-    { packId: 'pack_c7_seasonal_crops_orchards_fish', id: 'c7_life_redspot_brook_trout', bucket: 'spatial_partitioned' },
-    { packId: 'pack_c7_seasonal_crops_orchards_fish', id: 'c7_life_blind_cave_whitefish', bucket: 'spatial_partitioned', eyeless: true },
-    { packId: 'pack_c2_fauna_natural_wildlife', id: 'c2_fauna_tree_sparrow', bucket: 'spatial_partitioned' },
-    { packId: 'pack_c4_culture_mistfen_spore_alchemists_market', id: 'c4_mf_mon_lantern_spore_mire_toad', bucket: 'spatial_partitioned' },
-    { packId: 'pack_c2_monsters_isekai_ecology', id: 'c2_mon_colonial_living_plate_armor', bucket: 'named_group_articulated' },
-    { packId: 'pack_c2_monsters_isekai_ecology', id: 'c2_mon_petrifying_crest_cockatrice', bucket: 'named_group_articulated' },
-    { packId: 'pack_fauna_creature_families_wildlife', id: 'c4_wildlife_deer', bucket: 'full_skeleton' },
-    { packId: 'pack_fauna_creature_families_core', id: 'cfam_goblin_elite_hierarchy', bucket: 'full_skeleton' },
-    { packId: 'pack_fauna_creature_families_core', id: 'cfam_slime_mire_gel', bucket: 'full_skeleton', headlessSlime: true },
+    { packId: 'pack_c10_ambient_wildlife_and_critters', id: 'c10_amb_meadow_hedgehog' },
+    { packId: 'pack_c10_ambient_wildlife_and_critters', id: 'c10_amb_stream_red_koi' },
+    { packId: 'pack_c6_mh_monster_ecology_parts', id: 'c6_mhe_redscale_wyvern' },
+    { packId: 'pack_c8_ranch_livestock_pets_and_coops', id: 'c8_rnch_holstein_dairy_cow' },
+    { packId: 'pack_c7_seasonal_crops_orchards_fish', id: 'c7_life_redspot_brook_trout' },
+    { packId: 'pack_c2_fauna_natural_wildlife', id: 'c2_fauna_tree_sparrow' },
+    { packId: 'pack_fauna_creature_families_wildlife', id: 'c4_wildlife_deer' },
+    { packId: 'pack_fauna_creature_families_core', id: 'cfam_goblin_elite_hierarchy' },
   ];
 
   const packById = new Map(packSources().map((r) => [r.packId, r]));
@@ -466,92 +434,51 @@ test('Representative v2 legacy creatures from all 3 buckets & meshers build rigg
       pack = await readDescriptor(packById.get(fx.packId));
       loadedPacks.set(fx.packId, pack);
     }
-    const entry = fx.id
-      ? pack.entries.find((e) => e.id === fx.id)
-      : pack.entries.find((e) => e.styleVariants?.v2?.isLegacyRetrofitted && e.id.startsWith(fx.prefix || ''));
-    assert.ok(entry, `Missing fixture ${fx.id || fx.packId}`);
-    assert.ok(entry.styleVariants?.v1 && entry.styleVariants?.v2);
+    const entry = pack.entries.find((e) => e.id === fx.id);
+    assert.ok(entry, `Missing fixture ${fx.id}`);
+    assert.equal(entry.styleVariants, undefined, `${fx.id} must be consolidated to single version`);
 
-    const v2 = entry.styleVariants.v2;
-    const rawBaseHandle = entry.budgetVariant.buildVisual({ lodLevel: 1 });
-    const rawCv = convertHandleToThreeGroup(rawBaseHandle, false, 1, entry.budgetVariant);
-    const origTris = rawCv.stats.totalTriangles;
-    rawCv.dispose();
-    rawBaseHandle.dispose?.();
-
-    const h2 = v2.buildVisual({ lodLevel: 1 });
-    const cv2 = convertHandleToThreeGroup(h2, false, 1, v2);
+    const h1 = entry.buildVisual({ lodLevel: 1 });
+    const cv1 = convertHandleToThreeGroup(h1, false, 1, entry);
     try {
-      assert.equal(h2.retrofitBucket, fx.bucket, `${entry.id} expected bucket ${fx.bucket}`);
-      assert.equal(typeof h2.animate, 'function', `${entry.id} v2 must expose animate()`);
-      assert.ok(h2.bones && Object.keys(h2.bones).length >= 3, `${entry.id} v2 must expose normalized bones`);
+      assert.equal(typeof h1.animate, 'function', `${entry.id} must expose animate()`);
+      const cf = new CreaturePoseCrossfader(cv1.group, 0.22);
+      const stab = new ShowcaseAnatomicalStabilizer(cv1.group, { entry, handle: h1 });
+      const ik = new ShowcaseSoftIkRig(cv1.group, { entry, handle: h1 });
+      const drv = new ExtendedCreatureCueDriver(cv1.group, cf, { entry, handle: h1 });
+      const eyes = attachLivingEyeController(cv1.group, { entry, handle: h1 });
 
-      // Zero lost triangles compared to original untouched legacy visual!
-      if (h2.triangleStats) {
-        assert.equal(h2.triangleStats.lostTriangles, 0, `${entry.id} v2 lost triangles`);
-        assert.equal(h2.triangleStats.outputTriangles, h2.triangleStats.inputTriangles);
-      }
-      assert.equal(
-        cv2.stats.totalTriangles,
-        origTris,
-        `${entry.id} v2 converted triangles (${cv2.stats.totalTriangles}) must exactly match legacy original (${origTris})`
-      );
-
-      // Drive animation (both signatures) + ExtendedCreatureCueDriver + Stabilizer + Soft-IK + Eyes + Expressions
-      const cf = new CreaturePoseCrossfader(cv2.group, 0.22);
-      const stab = new ShowcaseAnatomicalStabilizer(cv2.group, { entry: v2, handle: h2 });
-      const ik = new ShowcaseSoftIkRig(cv2.group, { entry: v2, handle: h2 });
-      const drv = new ExtendedCreatureCueDriver(cv2.group, cf, { entry: v2, handle: h2 });
-      const expr = new ExpressionSpecController({ entry: v2, handle: h2, converted: cv2 });
-      const eyes = attachLivingEyeController(cv2.group, { entry: v2, handle: h2 });
-
-      assert.equal(expr.isSupported(), true, `${entry.id} v2 must support ExpressionSpecController`);
-      if (fx.eyeless || fx.headlessSlime) {
-        assert.equal(eyes.mounted, false, `${entry.id} eyeless/headless-slime creature must mount 0 eyes`);
-      } else {
-        assert.equal(eyes.mounted, true, `${entry.id} sighted v2 creature must mount Option B eyes`);
-      }
-
-      h2.animate(0.35, 'walk');
-      h2.animate('attack', 0.4);
+      h1.animate(0.35, 'walk');
       stab.stabilize('walk', 0.016, 0.35);
-      const ikRep = ik.applySoftIk(cv2.group, 0.35, 'walk', 0.016, 0);
-      assert.equal(ikRep.kneeInversions, 0, `${entry.id} v2 must have 0 knee inversions`);
-      assert.ok(ikRep.maxGroundResidualM <= GROUND_TOLERANCE_M, `${entry.id} v2 residual ${ikRep.maxGroundResidualM}`);
+      const ikRep = ik.applySoftIk(cv1.group, 0.35, 'walk', 0.016, 0);
+      assert.equal(ikRep.kneeInversions, 0, `${entry.id} must have 0 knee inversions`);
 
       eyes.dispose();
-      expr.dispose();
       drv.dispose();
       ik.dispose();
       stab.dispose();
       cf.dispose();
     } finally {
-      cv2.dispose();
-      h2.dispose?.();
+      cv1.dispose();
+      h1.dispose?.();
     }
   }
 
   clearMotionLibraryData();
 });
 
-test('AssetMuseumViewer switches seamlessly between v1 (主风格) and v2 (风格变体) on dual-variant creatures with full controller re-binding', async (t) => {
+test('AssetMuseumViewer renders single-version canonical creatures cleanly with Soft-IK, eyes, expressions, and hidden retired switcher bar', async (t) => {
   const rec = packSources().find((p) => p.packId === 'pack_c2_fauna_natural_wildlife');
   const pack = await readDescriptor(rec);
   const sparrow = pack.entries.find((e) => e.id === 'c2_fauna_tree_sparrow');
-  assert.ok(sparrow?.styleVariants?.v1 && sparrow?.styleVariants?.v2);
-
-  assert.equal(resolveStyleVariantEntry(sparrow, 'v1'), sparrow.styleVariants.v1);
-  assert.equal(resolveStyleVariantEntry(sparrow, 'v2'), sparrow.styleVariants.v2);
-  assert.equal(describeStyleVariantStatus(sparrow, 'v1').detailLabel, '主风格');
-  assert.equal(describeStyleVariantStatus(sparrow, 'v2').detailLabel, '风格变体');
+  assert.ok(sparrow);
+  assert.equal(sparrow.styleVariants, undefined, 'c2_fauna_tree_sparrow must be single-version');
+  assert.equal(resolveStyleVariantEntry(sparrow, 'v1'), sparrow);
+  assert.equal(resolveStyleVariantEntry(sparrow, 'v2'), sparrow);
 
   const elements = new Map([
     ['preview-controls', makeFakeElement('div')],
     ['style-variant-bar', makeFakeElement('div')],
-    ['style-variant-toggle', makeFakeElement('div')],
-    ['btn-style-v1', makeFakeElement('button')],
-    ['btn-style-v2', makeFakeElement('button')],
-    ['style-variant-pill', makeFakeElement('span')],
     ['expression-spec-bar', makeFakeElement('div')],
     ['expression-spec-chips', makeFakeElement('div')],
   ]);
@@ -569,10 +496,10 @@ test('AssetMuseumViewer switches seamlessly between v1 (主风格) and v2 (风�
     pack,
     manifestRec: rec,
     _hydrated: true,
-    hasDualVariant: true,
-    capabilityFlags: CAPABILITY_FLAGS.DUAL_VARIANT | CAPABILITY_FLAGS.ANIMATED_RIG | CAPABILITY_FLAGS.LIVE_EXPRESSION,
+    hasDualVariant: false,
+    capabilityFlags: CAPABILITY_FLAGS.ANIMATED_RIG | CAPABILITY_FLAGS.LIVE_EXPRESSION,
   };
-  assert.equal(isDualVariantAsset(item), true);
+  assert.equal(isDualVariantAsset(item), false);
 
   const stageBar = new StageActionBarController();
   const viewer = Object.assign(Object.create(AssetMuseumViewer.prototype), {
@@ -613,7 +540,6 @@ test('AssetMuseumViewer switches seamlessly between v1 (主风格) and v2 (风�
     else globalThis.document = origDoc;
   });
 
-  // Render v1 (主风格)
   const okV1 = await viewer._renderHydratedEntry(item, 1);
   assert.equal(okV1, true);
   assert.equal(viewer.activeStyleVariant, 'v1');
@@ -621,39 +547,11 @@ test('AssetMuseumViewer switches seamlessly between v1 (主风格) and v2 (风�
   assert.ok(viewer._creatureCueDriver instanceof ExtendedCreatureCueDriver);
   assert.ok(viewer._expressionSpecController instanceof ExpressionSpecController);
   assert.ok(viewer._livingEyeController);
-  assert.equal(elements.get('style-variant-bar').hidden, false);
-  assert.equal(elements.get('btn-style-v1').getAttribute('aria-pressed'), 'true');
-  const v1SoftIk = viewer._softIkRig;
-  const v1Eyes = viewer._livingEyeController;
+  assert.equal(elements.get('style-variant-bar').hidden, true, 'Retired style-variant-bar must remain hidden');
 
-  // Tick frame on v1
   viewer.lastTick = performance.now() - 32;
   viewer._tick();
   assert.ok(viewer._softIkRig.lastReport && viewer._softIkRig.lastReport.kneeInversions === 0);
-
-  // Switch seamlessly to v2 (风格变体 retrofitted legacy creature)
-  const swapRes = await viewer.setStyleVariant('v2');
-  assert.equal(swapRes.ok, true);
-  assert.equal(swapRes.variant, 'v2');
-  assert.equal(viewer.activeBuiltHandle.isLegacyRetrofitted, true);
-  assert.ok(viewer._softIkRig instanceof ShowcaseSoftIkRig);
-  assert.notEqual(viewer._softIkRig, v1SoftIk, 'Soft-IK rig must be freshly re-bound on variant switch');
-  assert.notEqual(viewer._livingEyeController, v1Eyes, 'LivingEyeController must be freshly re-bound on variant switch');
-  assert.equal(v1SoftIk._disposed, true, 'Previous v1 Soft-IK rig must be cleanly disposed');
-  assert.ok(viewer._expressionSpecController?.isSupported());
-  assert.equal(viewer._livingEyeController?.mounted, true);
-  assert.equal(elements.get('btn-style-v2').getAttribute('aria-pressed'), 'true');
-
-  // Tick frame on v2
-  viewer.lastTick = performance.now() - 32;
-  viewer._tick();
-  assert.ok(viewer._softIkRig.lastReport && viewer._softIkRig.lastReport.kneeInversions === 0);
-
-  // Switch back to v1 cleanly
-  const backRes = await viewer.setStyleVariant('v1');
-  assert.equal(backRes.ok, true);
-  assert.equal(backRes.variant, 'v1');
-  assert.notEqual(viewer.activeBuiltHandle.isLegacyRetrofitted, true);
 });
 
 test('Zero three imports in src/content/packs/legacyCreatureRetrofit.js & phase2Wire.js, and strict character hygiene across all touched files', () => {

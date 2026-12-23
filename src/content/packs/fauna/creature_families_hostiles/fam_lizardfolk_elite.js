@@ -186,38 +186,80 @@ export const MOTION_FIT = Object.freeze({
 });
 
 export const EYE_SOCKETS = Object.freeze([
-  Object.freeze({
-    side: 'L',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([-0.119, 0.119, 0.068]),
-      max: Object.freeze([-0.068, 0.221, 0.153]),
-    }),
-    center: Object.freeze([-0.0935, 0.1615, 0.1105]),
-    facing: Object.freeze([-1, 0, 0]),
-    voxelSize: 0.017,
-    pupilShape: 'VerticalSlit',
-    irisHex: 0xf5b82e,
-    eyelidHex: 0x3f5e36,
-    nocturnal: true,
-    nightEyeStyle: NIGHT_EYE_STYLE,
-  }),
-  Object.freeze({
-    side: 'R',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([0.085, 0.119, 0.068]),
-      max: Object.freeze([0.136, 0.221, 0.153]),
-    }),
-    center: Object.freeze([0.1105, 0.1615, 0.1105]),
-    facing: Object.freeze([1, 0, 0]),
-    voxelSize: 0.017,
-    pupilShape: 'VerticalSlit',
-    irisHex: 0xf5b82e,
-    eyelidHex: 0x3f5e36,
-    nocturnal: true,
-    nightEyeStyle: NIGHT_EYE_STYLE,
-  }),
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.119,
+        0.136,
+        0.085
+      ],
+      "max": [
+        -0.102,
+        0.187,
+        0.136
+      ]
+    },
+    "center": [
+      -0.1105,
+      0.1615,
+      0.1105
+    ],
+    "facing": [
+      -1,
+      0,
+      0
+    ],
+    "voxelSize": 0.017,
+    "pupilShape": "VerticalSlit",
+    "irisHex": 16103470,
+    "eyelidHex": 4152886,
+    "nocturnal": true,
+    "nightEyeStyle": {
+      "mode": "luminous_iris_ring",
+      "ringHex": "#f5b82e",
+      "catchlightHex": "#fff4d2",
+      "maxPupilFillRatio": 0.62
+    }
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.119,
+        0.136,
+        0.085
+      ],
+      "max": [
+        0.136,
+        0.187,
+        0.136
+      ]
+    },
+    "center": [
+      0.1275,
+      0.1615,
+      0.1105
+    ],
+    "facing": [
+      1,
+      0,
+      0
+    ],
+    "voxelSize": 0.017,
+    "pupilShape": "VerticalSlit",
+    "irisHex": 16103470,
+    "eyelidHex": 4152886,
+    "nocturnal": true,
+    "nightEyeStyle": {
+      "mode": "luminous_iris_ring",
+      "ringHex": "#f5b82e",
+      "catchlightHex": "#fff4d2",
+      "maxPupilFillRatio": 0.62
+    }
+  }
 ]);
 export const eyeSockets = EYE_SOCKETS;
 

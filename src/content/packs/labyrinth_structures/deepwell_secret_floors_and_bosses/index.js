@@ -1395,8 +1395,8 @@ function _upgradeWtHmEntry(entry, cfg) {
 }
 
 const _WT_HM_DELEGATES = Object.freeze({
-  c9_dws_str_counterweight_secret_lift: Object.freeze({ mod: _wtHmMod1, vs: 0.04, span: Object.freeze([104, 137, 88]), bounds: Object.freeze({ min: Object.freeze({ x: -2.08, y: 0, z: -1.76 }), max: Object.freeze({ x: 2.08, y: 5.48, z: 1.76 }) }) }),
-  c9_dws_str_darkriver_siphon_sluice: Object.freeze({ mod: _wtHmMod2, vs: 0.035, span: Object.freeze([120, 100, 124]), bounds: Object.freeze({ min: Object.freeze({ x: -2.1, y: 0, z: -2.17 }), max: Object.freeze({ x: 2.1, y: 3.5, z: 2.17 }) }) }),
+  c9_dws_str_counterweight_secret_lift: Object.freeze({ mod: _wtHmMod1, vs: 0.0625, span: Object.freeze([104, 137, 88]), bounds: Object.freeze({ min: Object.freeze({ x: -2.08, y: 0, z: -1.76 }), max: Object.freeze({ x: 2.08, y: 5.48, z: 1.76 }) }) }),
+  c9_dws_str_darkriver_siphon_sluice: Object.freeze({ mod: _wtHmMod2, vs: 0.0625, span: Object.freeze([120, 100, 124]), bounds: Object.freeze({ min: Object.freeze({ x: -2.1, y: 0, z: -2.17 }), max: Object.freeze({ x: 2.1, y: 3.5, z: 2.17 }) }) }),
 });
 
 export const SECRET_SHORTCUT_ENTRIES = Object.freeze(
@@ -1494,16 +1494,16 @@ const _phase2BasePack = Object.freeze({
 
 const _PHASE2_OVERRIDES = Object.freeze({
   c9_dws_mon_ancient_stalactite_tortoise: Object.freeze({ mod: _p2Mod0, creature: true, vs: 0.032, bounds: Object.freeze({ min: Object.freeze({ x: -0.752, y: 0.0, z: -1.296 }), max: Object.freeze({ x: 0.752, y: 1.92, z: 1.296 }) }) }),
-  c9_dws_mon_biolume_spore_crab: Object.freeze({ mod: _p2Mod1, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.083, y: 0.0, z: -1.14 }), max: Object.freeze({ x: 1.083, y: 1.292, z: 1.14 }) }) }),
-  c9_dws_mon_blind_echo_giantbat: Object.freeze({ mod: _p2Mod2, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.8625, y: 0.0, z: -0.9125 }), max: Object.freeze({ x: 1.8625, y: 1.775, z: 0.9125 }) }) }),
-  c9_dws_mon_cinder_twinhead_hound: Object.freeze({ mod: _p2Mod3, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.576, y: 0.0, z: -1.476 }), max: Object.freeze({ x: 0.576, y: 1.548, z: 1.476 }) }) }),
+  c9_dws_mon_biolume_spore_crab: Object.freeze({ mod: _p2Mod1, creature: true, vs: 0.038, bounds: Object.freeze({ min: Object.freeze({ x: -1.083, y: 0.0, z: -1.14 }), max: Object.freeze({ x: 1.083, y: 1.292, z: 1.14 }) }) }),
+  c9_dws_mon_blind_echo_giantbat: Object.freeze({ mod: _p2Mod2, creature: true, vs: 0.025, bounds: Object.freeze({ min: Object.freeze({ x: -1.8625, y: 0.0, z: -0.9125 }), max: Object.freeze({ x: 1.8625, y: 1.775, z: 0.9125 }) }) }),
+  c9_dws_mon_cinder_twinhead_hound: Object.freeze({ mod: _p2Mod3, creature: true, vs: 0.036, bounds: Object.freeze({ min: Object.freeze({ x: -0.576, y: 0.0, z: -1.476 }), max: Object.freeze({ x: 0.576, y: 1.548, z: 1.476 }) }) }),
   c9_dws_mon_darkriver_lure_wyrm: Object.freeze({ mod: _p2Mod4, creature: true, vs: 0.028, bounds: Object.freeze({ min: Object.freeze({ x: -0.658, y: 0.0, z: -2.212 }), max: Object.freeze({ x: 0.658, y: 1.176, z: 2.212 }) }) }),
-  c9_dws_mon_frostmarrow_ice_pangolin: Object.freeze({ mod: _p2Mod5, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.558, y: 0.0, z: -2.106 }), max: Object.freeze({ x: 0.558, y: 1.26, z: 2.106 }) }) }),
-  c9_dws_mon_magma_amethyst_lizard: Object.freeze({ mod: _p2Mod6, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.602, y: 0.0, z: -2.058 }), max: Object.freeze({ x: 0.602, y: 1.344, z: 2.058 }) }) }),
-  c9_dws_mon_starhusk_refraction_mantis: Object.freeze({ mod: _p2Mod7, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.04, y: 0.0, z: -1.44 }), max: Object.freeze({ x: 1.04, y: 2.368, z: 1.44 }) }) }),
+  c9_dws_mon_frostmarrow_ice_pangolin: Object.freeze({ mod: _p2Mod5, creature: true, vs: 0.036, bounds: Object.freeze({ min: Object.freeze({ x: -0.558, y: 0.0, z: -2.106 }), max: Object.freeze({ x: 0.558, y: 1.26, z: 2.106 }) }) }),
+  c9_dws_mon_magma_amethyst_lizard: Object.freeze({ mod: _p2Mod6, creature: true, vs: 0.028, bounds: Object.freeze({ min: Object.freeze({ x: -0.602, y: 0.0, z: -2.058 }), max: Object.freeze({ x: 0.602, y: 1.344, z: 2.058 }) }) }),
+  c9_dws_mon_starhusk_refraction_mantis: Object.freeze({ mod: _p2Mod7, creature: true, vs: 0.032, bounds: Object.freeze({ min: Object.freeze({ x: -1.04, y: 0.0, z: -1.44 }), max: Object.freeze({ x: 1.04, y: 2.368, z: 1.44 }) }) }),
   c9_dws_mon_thunder_magstorm_ray: Object.freeze({ mod: _p2Mod8, creature: true, vs: 0.022, bounds: Object.freeze({ min: Object.freeze({ x: -1.353, y: 0.0, z: -1.419 }), max: Object.freeze({ x: 1.353, y: 0.968, z: 1.419 }) }) }),
-  c9_dws_mon_umbral_scythe_spider: Object.freeze({ mod: _p2Mod9, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.062, y: 0.0, z: -1.512 }), max: Object.freeze({ x: 1.062, y: 0.828, z: 1.512 }) }) }),
-  c9_dws_mon_verdigris_ironeater_golem: Object.freeze({ mod: _p2Mod10, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.91, y: 0.0, z: -0.672 }), max: Object.freeze({ x: 0.91, y: 1.932, z: 0.672 }) }) }),
+  c9_dws_mon_umbral_scythe_spider: Object.freeze({ mod: _p2Mod9, creature: true, vs: 0.036, bounds: Object.freeze({ min: Object.freeze({ x: -1.062, y: 0.0, z: -1.512 }), max: Object.freeze({ x: 1.062, y: 0.828, z: 1.512 }) }) }),
+  c9_dws_mon_verdigris_ironeater_golem: Object.freeze({ mod: _p2Mod10, creature: true, vs: 0.028, bounds: Object.freeze({ min: Object.freeze({ x: -0.91, y: 0.0, z: -0.672 }), max: Object.freeze({ x: 0.91, y: 1.932, z: 0.672 }) }) }),
   c9_dws_mon_mirror_prism_beetle: Object.freeze({ mod: _p3Mod0, creature: true, vs: 0.018, bounds: Object.freeze({ min: Object.freeze({ x: -0.603, y: 0.0, z: -0.684 }), max: Object.freeze({ x: 0.603, y: 0.666, z: 0.684 }) }) }),
   c9_dws_str_broken_chain_zipline_well: Object.freeze({ mod: _p3Mod1, vs: 0.035, span: Object.freeze([116, 112, 132]), bounds: Object.freeze({ min: Object.freeze({ x: -1.96, y: 0.0, z: -2.24 }), max: Object.freeze({ x: 1.96, y: 3.78, z: 2.24 }) }), kineticParts: [] }),
   c9_dws_enc_alchemist_hermetic_cellar: Object.freeze({ mod: _p45Mod0, vs: 0.1, span: Object.freeze([122, 86, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -5.1, y: 0.0, z: -4.2 }), max: Object.freeze({ x: 5.1, y: 8.6, z: 4.2 }) }) }),
@@ -1529,14 +1529,14 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c9_dws_rel_stalactite_tortoise_shell: Object.freeze({ mod: _p45Mod20, vs: 0.008, span: Object.freeze([68, 56, 72]), bounds: Object.freeze({ min: Object.freeze({ x: -0.22, y: 0.0, z: -0.244 }), max: Object.freeze({ x: 0.22, y: 0.416, z: 0.244 }) }) }),
   c9_dws_rel_starhusk_mantis_blade: Object.freeze({ mod: _p45Mod21, vs: 0.007812, span: Object.freeze([64, 58, 40]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2148, y: 0.0, z: -0.082 }), max: Object.freeze({ x: 0.2148, y: 0.3828, z: 0.082 }) }) }),
   c9_dws_str_biolume_moss_stair: Object.freeze({ mod: _p45Mod22, vs: 0.08, span: Object.freeze([128, 108, 144]), bounds: Object.freeze({ min: Object.freeze({ x: -4.36, y: 0.0, z: -5.0 }), max: Object.freeze({ x: 4.36, y: 7.92, z: 5.0 }) }) }),
-  c9_dws_str_bronze_hydro_hatch: Object.freeze({ mod: _p45Mod23, vs: 0.1, span: Object.freeze([112, 78, 102]), bounds: Object.freeze({ min: Object.freeze({ x: -5.2, y: 0.0, z: -4.7 }), max: Object.freeze({ x: 5.2, y: 7.2, z: 4.7 }) }) }),
+  c9_dws_str_bronze_hydro_hatch: Object.freeze({ mod: _p45Mod23, vs: 0.0625, span: Object.freeze([112, 78, 102]), bounds: Object.freeze({ min: Object.freeze({ x: -5.2, y: 0.0, z: -4.7 }), max: Object.freeze({ x: 5.2, y: 7.2, z: 4.7 }) }) }),
   c9_dws_str_counterweight_secret_lift: Object.freeze({ mod: _p45Mod24, vs: 0.1, span: Object.freeze([112, 94, 92]), bounds: Object.freeze({ min: Object.freeze({ x: -4.8, y: 0.0, z: -3.8 }), max: Object.freeze({ x: 4.8, y: 9.4, z: 3.8 }) }) }),
   c9_dws_str_darkriver_siphon_sluice: Object.freeze({ mod: _p45Mod25, vs: 0.08, span: Object.freeze([140, 104, 132]), bounds: Object.freeze({ min: Object.freeze({ x: -4.44, y: 0.0, z: -4.52 }), max: Object.freeze({ x: 4.44, y: 6.32, z: 4.52 }) }) }),
   c9_dws_str_deep_vent_ladder_shaft: Object.freeze({ mod: _p45Mod26, vs: 0.08, span: Object.freeze([128, 118, 128]), bounds: Object.freeze({ min: Object.freeze({ x: -4.52, y: 0.0, z: -4.52 }), max: Object.freeze({ x: 4.52, y: 9.2, z: 4.52 }) }) }),
   c9_dws_str_echo_resonance_seal_pillar: Object.freeze({ mod: _p45Mod27, vs: 0.1, span: Object.freeze([104, 110, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -4.2, y: 0.0, z: -4.2 }), max: Object.freeze({ x: 4.2, y: 10.7, z: 4.2 }) }) }),
   c9_dws_str_fissure_glimmer_door: Object.freeze({ mod: _p45Mod28, vs: 0.1, span: Object.freeze([120, 88, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -5.6, y: 0.0, z: -4.8 }), max: Object.freeze({ x: 5.6, y: 8.5, z: 4.8 }) }) }),
   c9_dws_str_inverted_spire_span: Object.freeze({ mod: _p45Mod29, vs: 0.1, span: Object.freeze([134, 96, 92]), bounds: Object.freeze({ min: Object.freeze({ x: -5.9, y: 0.0, z: -3.8 }), max: Object.freeze({ x: 5.9, y: 9.6, z: 3.8 }) }) }),
-  c9_dws_str_minecart_switch_turnout: Object.freeze({ mod: _p45Mod30, vs: 0.08, span: Object.freeze([128, 104, 128]), bounds: Object.freeze({ min: Object.freeze({ x: -4.84, y: 0.0, z: -4.76 }), max: Object.freeze({ x: 4.84, y: 6.88, z: 4.76 }) }) }),
+  c9_dws_str_minecart_switch_turnout: Object.freeze({ mod: _p45Mod30, vs: 0.0625, span: Object.freeze([128, 104, 128]), bounds: Object.freeze({ min: Object.freeze({ x: -4.84, y: 0.0, z: -4.76 }), max: Object.freeze({ x: 4.84, y: 6.88, z: 4.76 }) }) }),
   c9_dws_str_precursor_wayfinder_stele: Object.freeze({ mod: _p45Mod31, vs: 0.08, span: Object.freeze([140, 112, 140]), bounds: Object.freeze({ min: Object.freeze({ x: -4.68, y: 0.0, z: -4.68 }), max: Object.freeze({ x: 4.68, y: 7.84, z: 4.68 }) }) }),
   c9_dws_str_runic_pivot_stonewall: Object.freeze({ mod: _p45Mod32, vs: 0.08, span: Object.freeze([152, 124, 136]), bounds: Object.freeze({ min: Object.freeze({ x: -4.96, y: 0.0, z: -4.16 }), max: Object.freeze({ x: 4.96, y: 6.64, z: 4.16 }) }) }),
   c9_dws_str_stalactite_curtain_arch: Object.freeze({ mod: _p45Mod33, vs: 0.1, span: Object.freeze([112, 102, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -4.6, y: 0.0, z: -3.8 }), max: Object.freeze({ x: 4.6, y: 9.2, z: 3.8 }) }) }),

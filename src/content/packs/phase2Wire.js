@@ -12,6 +12,11 @@ import { readWaterLayout } from '../../core/water/WaterLayout.js';
 import { replacementSystem } from '../../core/asset_runtime/WorldAssetPolicy.js';
 import { BASE_CLASS_REGISTRY_METHODS } from './PackLoader.js';
 import { retrofitLegacyCreatureEntry } from './legacyCreatureRetrofit.js';
+import singleVersionPendingData from '../../../data/asset_standards/single_version_merge_traits_pending.json' with { type: 'json' };
+
+const SINGLE_VERSION_MERGE_TRAITS_PENDING_IDS = new Set(
+  (singleVersionPendingData?.mergeTraitsPending || []).map((item) => item?.id).filter(Boolean)
+);
 
 const hasOwn = (obj, key) => obj != null && Object.prototype.hasOwnProperty.call(obj, key);
 const LEGACY_SLOT_SET = new Set(creatureVocabulary.legacySlots);
@@ -876,24 +881,7 @@ function wireCraftEntry(entry, cfg, packId = '') {
     return Object.freeze(v2Out);
   }
 
-  const v1Descriptor = Object.freeze({
-    ...entry,
-    styleVariant: 'v1',
-    styleLabel: '版本 1 (主风格)',
-    isPrimaryStyle: true,
-  });
-  const v2Descriptor = Object.freeze({
-    ...v2Out,
-    styleVariant: 'v2',
-    styleLabel: '版本 2 (变体 B)',
-    isPrimaryStyle: false,
-  });
-  const styleVariants = Object.freeze({
-    v1: v1Descriptor,
-    v2: v2Descriptor,
-  });
-
-  const v1HasRoomKit = hasOwn(v1Descriptor, 'roomKit');
+  const v1HasRoomKit = hasOwn(entry, 'roomKit');
   const v1HasAtomic = Boolean(entry.atomicSpec && entry.atomicSpec.version === 1);
   const v1Bounds = validBounds(entry.bounds) ? entry.bounds : outBounds;
   const contractOwner = v1HasAtomic ? entry : v2Out;
@@ -913,6 +901,34 @@ function wireCraftEntry(entry, cfg, packId = '') {
     Array.isArray(entry.clothParts) && entry.clothParts.length ? entry.clothParts : null;
   const v1GlassPanes =
     Array.isArray(entry.glassPanes) && entry.glassPanes.length ? entry.glassPanes : null;
+
+  const keepPendingDualBuilding = SINGLE_VERSION_MERGE_TRAITS_PENDING_IDS.has(entry.id);
+  let pendingDualFields = null;
+  let v1Descriptor = null;
+  let v2Descriptor = null;
+  if (keepPendingDualBuilding) {
+    v1Descriptor = Object.freeze({
+      ...entry,
+      styleVariant: 'v1',
+      styleLabel: '版本 1 (主风格)',
+      isPrimaryStyle: true,
+    });
+    v2Descriptor = Object.freeze({
+      ...v2Out,
+      styleVariant: 'v2',
+      styleLabel: '版本 2 (变体 B)',
+      isPrimaryStyle: false,
+    });
+    const styleVariants = Object.freeze({
+      v1: v1Descriptor,
+      v2: v2Descriptor,
+    });
+    pendingDualFields = {
+      defaultStyleVariant: 'v1',
+      styleVariants,
+      variantB: v2Descriptor,
+    };
+  }
 
   const dualOut = {
     ...v2Out,
@@ -941,24 +957,37 @@ function wireCraftEntry(entry, cfg, packId = '') {
     ...(mergedHydroRotors ? { hydroRotors: mergedHydroRotors } : {}),
     ...(mergedWaterLayout ? { waterLayout: mergedWaterLayout } : {}),
     ...(v1HasRoomKit ? { roomKit: entry.roomKit } : v2Out.roomKit ? { roomKit: v2Out.roomKit } : {}),
-    defaultStyleVariant: 'v1',
-    styleVariants,
-    variantB: v2Descriptor,
+    ...(pendingDualFields || {}),
     buildVisual(ctx = {}) {
       if (ctx?.contractBudget) return baseEntry.buildVisual(ctx);
-      const requested = ctx?.styleVariant ?? ctx?.variant;
-      if (requested === 'v2' || requested === 'variantB') {
-        return v2Descriptor.buildVisual(ctx);
-      }
-      if (requested === 'v1' || requested === 'primary') {
+      if (keepPendingDualBuilding) {
+        const requested = ctx?.styleVariant ?? ctx?.variant;
+        if (requested === 'v2' || requested === 'variantB') {
+          return v2Descriptor.buildVisual(ctx);
+        }
+        if (requested === 'v1' || requested === 'primary') {
+          return v1Descriptor.buildVisual(ctx);
+        }
+        if (ctx?.layout && !v1HasRoomKit) {
+          return v2Descriptor.buildVisual(ctx);
+        }
         return v1Descriptor.buildVisual(ctx);
       }
       if (ctx?.layout && !v1HasRoomKit) {
-        return v2Descriptor.buildVisual(ctx);
+        return v2Out.buildVisual(ctx);
       }
-      return v1Descriptor.buildVisual(ctx);
+      return entry.buildVisual(ctx);
     },
   };
+  if (!keepPendingDualBuilding) {
+    delete dualOut.styleVariants;
+    delete dualOut.variantB;
+    delete dualOut.defaultStyleVariant;
+    delete dualOut.hasDualVariant;
+    delete dualOut.styleVariant;
+    delete dualOut.styleLabel;
+    delete dualOut.isPrimaryStyle;
+  }
   if (!v1KineticParts) delete dualOut.kineticParts;
   if (!v1ClothParts) delete dualOut.clothParts;
   if (!v1GlassPanes) delete dualOut.glassPanes;
@@ -1526,7 +1555,7 @@ function wireCreatureEntry(entry, cfg) {
 
   const baseEntry = entry.budgetVariant ?? entry;
   const useBounds = validBounds(def.bounds) ? def.bounds : validBounds(cfgBounds) ? cfgBounds : entry.bounds;
-  const useVs = mod.VOXEL_SIZE ?? mod.VOXEL_SIZE_METERS ?? vs ?? def.budget?.voxelSizeMeters ?? entry.budget?.voxelSizeMeters;
+  const useVs = mod.VOXEL_SIZE ?? mod.VOXEL_SIZE_METERS ?? vs ?? mod.VOXEL_SIZE_M ?? def.voxelSizeMeters ?? def.budget?.voxelSizeMeters ?? entry.budget?.voxelSizeMeters;
   const useColliders = rescaleColliders(baseEntry, useBounds);
   const creatureSidecars = readModSidecars(mod, def);
   const creatureMotionFit = mod.MOTION_FIT ?? mod.motionFit ?? def.motionFit ?? null;
@@ -1653,16 +1682,19 @@ function wireCreatureEntry(entry, cfg) {
     delete out.actionAliases;
   }
 
-  // Dual-Variant Creature Architecture:
-  // Expose all 320 legacy creature versions (`baseEntry`) alongside the active mastercraft
-  // creature (`v1`) as `styleVariants: { v1, v2 }` without rewriting legacy models.
+  // Single-Version Creature Consolidation:
+  // Retire dual-variant styleVariants/variantB/hasDualVariant on all pure-v1 creature winners,
+  // preserving v2 only for entries in `SINGLE_VERSION_MERGE_TRAITS_PENDING_IDS`.
   const canExposeDualCreature = Boolean(
     baseEntry &&
       typeof baseEntry.buildVisual === 'function' &&
       !plan.isWagon &&
       (useMotion || (Array.isArray(plan.actions) && plan.actions.length > 0))
   );
-  if (canExposeDualCreature) {
+  const keepPendingDualCreature = Boolean(
+    canExposeDualCreature && SINGLE_VERSION_MERGE_TRAITS_PENDING_IDS.has(entry.id)
+  );
+  if (keepPendingDualCreature) {
     const v1Base = { ...out };
     delete v1Base.styleVariants;
     delete v1Base.variantB;
@@ -1704,6 +1736,21 @@ function wireCreatureEntry(entry, cfg) {
     if (plan.provenWrappers) {
       ENTRY_PROVEN_WRAPPERS.set(v1Descriptor, plan.provenWrappers);
     }
+  } else if (canExposeDualCreature) {
+    delete out.styleVariants;
+    delete out.variantB;
+    delete out.defaultStyleVariant;
+    delete out.hasDualVariant;
+    delete out.styleVariant;
+    delete out.styleLabel;
+    delete out.isPrimaryStyle;
+    out.buildVisual = function buildSingleCreatureVisual(ctx = {}) {
+      const safeCtx = ctx && typeof ctx === 'object' ? ctx : {};
+      if (safeCtx.contractBudget && typeof baseEntry.buildVisual === 'function') {
+        return baseEntry.buildVisual(safeCtx);
+      }
+      return buildPrimaryVisual(safeCtx);
+    };
   }
 
   const frozen = Object.freeze(out);

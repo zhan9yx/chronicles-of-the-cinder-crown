@@ -108,8 +108,8 @@ const ENTRY_SPECS = Object.freeze([
   {"idx":19,"id":"mc_urb_manhole_brass_cover","name":"做旧黄铜窨井盖","nameEn":"Aged Brass Manhole Cover","vs":0.01,"bounds":{"min":{"x":-0.68,"y":0,"z":-0.68},"max":{"x":0.68,"y":0.15,"z":0.68}},"materialKeys":["stone","timber","iron","brass"]},
   {"idx":20,"id":"mc_urb_modular_stair_trim_4m","name":"市政石阶模块化压边","nameEn":"Modular Civic Stone Stair Trim","vs":0.025,"bounds":{"min":{"x":-2,"y":0,"z":-1.1},"max":{"x":2,"y":1.275,"z":1.1}},"materialKeys":["stone","timber","iron","brass"]},
   {"idx":21,"id":"mc_urb_plaza_compass_medallion_6m","name":"广场罗盘纹石雕徽章","nameEn":"Plaza Compass Medallion","vs":0.025,"bounds":{"min":{"x":-2.95,"y":0,"z":-2.95},"max":{"x":2.95,"y":0.375,"z":2.95}},"materialKeys":["stone","timber","iron","brass"]},
-  {"idx":22,"id":"mc_civ_park_iron_gazebo_5m","name":"Wrought-Iron Park Gazebo (5m)","nameEn":"Wrought-Iron Park Gazebo (5m)","vs":0.03125,"bounds":{"min":{"x":-2.4063,"y":0,"z":-2.4063},"max":{"x":2.4063,"y":4.375,"z":2.4063}},"materialKeys":["stone","timber","iron","brass","copper"]},
-  {"idx":23,"id":"mc_urb_castiron_tree_grate_pit","name":"Cast-Iron Tree Grate Pit","nameEn":"Cast-Iron Tree Grate Pit","vs":0.025,"bounds":{"min":{"x":-1.1,"y":0,"z":-1.1},"max":{"x":1.1,"y":0.325,"z":1.1}},"materialKeys":["stone","iron","brass"]}
+  {"idx":22,"id":"mc_civ_park_iron_gazebo_5m","name":"锻铁公园凉亭","nameEn":"Wrought-Iron Park Gazebo","vs":0.0625,"bounds":{"min":{"x":-2.4063,"y":0,"z":-2.4063},"max":{"x":2.4063,"y":4.375,"z":2.4063}},"materialKeys":["stone","timber","iron","brass","copper"]},
+  {"idx":23,"id":"mc_urb_castiron_tree_grate_pit","name":"铸铁行道树池箅","nameEn":"Cast-Iron Tree Grate Pit","vs":0.025,"bounds":{"min":{"x":-1.1,"y":0,"z":-1.1},"max":{"x":1.1,"y":0.325,"z":1.1}},"materialKeys":["stone","iron","brass"]}
 ]);
 
 function bindScopeDispose(handle, scope) {

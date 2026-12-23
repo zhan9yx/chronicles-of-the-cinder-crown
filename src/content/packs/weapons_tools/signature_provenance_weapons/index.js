@@ -389,7 +389,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c9_wpn_verdant_hollow_rapierblade: Object.freeze({ mod: _p4wMod32, vs: 0.007813, span: Object.freeze([48, 160, 26]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1602, y: 0, z: -0.082 }), max: Object.freeze({ x: 0.1602, y: 1.2031, z: 0.082 }) }) }),
   c9_wpn_verdigris_cragcleave_axe: Object.freeze({ mod: _p4wMod33, vs: 0.01, span: Object.freeze([44, 112, 18]), bounds: Object.freeze({ min: Object.freeze({ x: -0.175, y: 0, z: -0.055 }), max: Object.freeze({ x: 0.175, y: 1.1, z: 0.055 }) }) }),
   c9_wpn_whitebirch_rattan_targe: Object.freeze({ mod: _p4wMod34, vs: 0.0125, span: Object.freeze([50, 50, 20]), bounds: Object.freeze({ min: Object.freeze({ x: -0.2938, y: 0, z: -0.0812 }), max: Object.freeze({ x: 0.2938, y: 0.5875, z: 0.0813 }) }) }),
-  c9_wpn_woodshadow_twin_huntknife: Object.freeze({ mod: _p4wMod35, vs: 0.007813, span: Object.freeze([50, 106, 18]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1211, y: 0, z: -0.0352 }), max: Object.freeze({ x: 0.1211, y: 0.7969, z: 0.0352 }) }) }),
+  c9_wpn_woodshadow_twin_huntknife: Object.freeze({ mod: _p4wMod35, vs: 0.005, span: Object.freeze([50, 106, 18]), bounds: Object.freeze({ min: Object.freeze({ x: -0.1211, y: 0, z: -0.0352 }), max: Object.freeze({ x: 0.1211, y: 0.7969, z: 0.0352 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 export const entries = pack.entries;

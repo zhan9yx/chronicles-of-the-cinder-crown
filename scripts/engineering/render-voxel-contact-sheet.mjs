@@ -98,7 +98,28 @@ export class Color {
 export const FrontSide = 0;
 export const BackSide = 1;
 export const DoubleSide = 2;
+export const DynamicDrawUsage = 35048;
+export const RGBADepthPacking = 3201;
+export const ACESFilmicToneMapping = 4;
 
+export class Vector4 {
+  constructor(x = 0, y = 0, z = 0, w = 1) { this.x = x; this.y = y; this.z = z; this.w = w; }
+  set(x, y, z, w) { this.x = x; this.y = y; this.z = z; this.w = w; return this; }
+  clone() { return new Vector4(this.x, this.y, this.z, this.w); }
+}
+export class Matrix3 {
+  constructor() { this.elements = [1,0,0, 0,1,0, 0,0,1]; }
+  identity() { this.elements = [1,0,0, 0,1,0, 0,0,1]; return this; }
+  getNormalMatrix(m4) {
+    const e = m4?.elements;
+    if (!e) return this.identity();
+    this.elements = [e[0],e[1],e[2], e[4],e[5],e[6], e[8],e[9],e[10]];
+    return this;
+  }
+}
+export class Triangle {
+  constructor(a = new Vector3(), b = new Vector3(), c = new Vector3()) { this.a = a; this.b = b; this.c = c; }
+}
 export class Sphere {
   constructor(center = new Vector3(), radius = -1) { this.center = center; this.radius = radius; }
 }
@@ -243,6 +264,19 @@ export class MeshStandardMaterial extends Material {}
 export class MeshBasicMaterial extends Material {}
 export class MeshLambertMaterial extends Material {}
 export class MeshPhongMaterial extends Material {}
+export class MeshDepthMaterial extends Material {}
+export class MeshDistanceMaterial extends Material {}
+export class ShaderMaterial extends Material {
+  constructor(params = {}) {
+    super(params);
+    this.uniforms = params.uniforms || {};
+    this.vertexShader = params.vertexShader || '';
+    this.fragmentShader = params.fragmentShader || '';
+  }
+}
+export class Texture { constructor() { this.needsUpdate = false; } dispose() {} }
+export class CanvasTexture extends Texture {}
+export class DataTexture extends Texture {}
 
 export class Object3D {
   constructor() {
@@ -314,13 +348,39 @@ export class InstancedMesh extends Mesh {
   }
 }
 
+export class Bone extends Object3D {
+  constructor() { super(); this.isBone = true; this.type = 'Bone'; }
+}
+export class Skeleton {
+  constructor(bones = []) { this.bones = bones; }
+  dispose() {}
+}
+export class SkinnedMesh extends Mesh {
+  constructor(geometry = null, material = null) { super(geometry, material); this.isSkinnedMesh = true; this.skeleton = null; }
+  bind(skeleton) { this.skeleton = skeleton; }
+}
+export class PerspectiveCamera extends Object3D {
+  constructor(fov = 50, aspect = 1, near = 0.1, far = 2000) {
+    super(); this.fov = fov; this.aspect = aspect; this.near = near; this.far = far;
+  }
+  updateProjectionMatrix() {}
+}
+export class WebGLRenderer {
+  constructor() { this.domElement = null; }
+  setSize() {}
+  setPixelRatio() {}
+  render() {}
+  dispose() {}
+}
+
 export default {
-  Vector3, Quaternion, Euler, Matrix4, Box3, Sphere, Color, MathUtils,
-  FrontSide, BackSide, DoubleSide,
+  Vector3, Vector4, Quaternion, Euler, Matrix3, Matrix4, Box3, Sphere, Triangle, Color, MathUtils,
+  FrontSide, BackSide, DoubleSide, DynamicDrawUsage, RGBADepthPacking, ACESFilmicToneMapping,
   BufferAttribute, Float32BufferAttribute, Uint16BufferAttribute, Uint32BufferAttribute, InstancedBufferAttribute,
   BufferGeometry, BoxGeometry, PlaneGeometry,
   Material, MeshStandardMaterial, MeshBasicMaterial, MeshLambertMaterial, MeshPhongMaterial,
-  Object3D, Group, Mesh, InstancedMesh,
+  MeshDepthMaterial, MeshDistanceMaterial, ShaderMaterial, Texture, CanvasTexture, DataTexture,
+  Object3D, Group, Bone, Skeleton, Mesh, SkinnedMesh, InstancedMesh, PerspectiveCamera, WebGLRenderer,
 };
 `;
   return `data:text/javascript;base64,${Buffer.from(body, 'utf8').toString('base64')}`;
@@ -1581,14 +1641,37 @@ function extractGeometryFromHandle(handle, mod, entry, lodLevel, options = {}) {
   };
 }
 
+let cachedCatalogEntryMap = null;
+
+async function resolveCatalogEntryById(entryId) {
+  if (!entryId) return null;
+  if (!cachedCatalogEntryMap) {
+    const { loadAssetCatalog } = await import('./lib/asset-catalog.mjs');
+    const { descriptors } = await loadAssetCatalog();
+    const map = new Map();
+    for (const pack of descriptors) {
+      for (const entry of pack.entries || []) {
+        if (entry?.id && !map.has(entry.id)) {
+          map.set(entry.id, { packId: pack.packId, pack, entry });
+        }
+      }
+    }
+    cachedCatalogEntryMap = map;
+  }
+  return cachedCatalogEntryMap.get(entryId) || null;
+}
+
 export async function loadAndExtractAsset(filePath, options = {}) {
   await ensureThreeRuntime();
-  const absPath = path.resolve(filePath);
+  const absPath = filePath ? path.resolve(filePath) : null;
   const lodLevel = Math.max(0, Math.min(2, Number(options.lodLevel ?? 0) | 0));
   const t0 = performance.now();
 
-  const modUrl = `${pathToFileURL(absPath).href}?render=${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-  const mod = await import(modUrl);
+  let mod = {};
+  if (absPath) {
+    const modUrl = `${pathToFileURL(absPath).href}?render=${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    mod = await import(modUrl);
+  }
 
   const entryLists = [
     mod.pack?.entries,
@@ -1598,6 +1681,11 @@ export async function loadAndExtractAsset(filePath, options = {}) {
     mod.entries,
     Array.isArray(mod.default) ? mod.default : null,
   ].filter(Array.isArray);
+  for (const [k, v] of Object.entries(mod)) {
+    if (Array.isArray(v) && !entryLists.includes(v) && /(?:ENTRIES|SPECS|ASSETS|ITEMS|CATALOG)$/i.test(k)) {
+      entryLists.push(v);
+    }
+  }
 
   let targetEntry = null;
   if (options.entryId) {
@@ -1620,7 +1708,7 @@ export async function loadAndExtractAsset(filePath, options = {}) {
     mod.spec?.id ||
     mod.default?.id ||
     mod.default?.entryId ||
-    path.basename(absPath, path.extname(absPath));
+    (absPath ? path.basename(absPath, path.extname(absPath)) : 'asset');
 
   const inspectedGrids = [];
   const ctx = {
@@ -1668,7 +1756,7 @@ export async function loadAndExtractAsset(filePath, options = {}) {
   }
 
   // Fallback: module exports a ready-made geometry/descriptor object directly
-  if (!handle) {
+  if (!handle && absPath) {
     const directCandidates = [mod.default, targetEntry, ...Object.values(mod)];
     for (const obj of directCandidates) {
       if (obj && typeof obj === 'object' && hasRenderableGeometry(obj)) {
@@ -1678,11 +1766,45 @@ export async function loadAndExtractAsset(filePath, options = {}) {
     }
   }
 
+  // Fallback: resolve multi-entry catalog / metadata barrel files via loadAssetCatalog() by entry.id
+  if (!handle && options.entryId) {
+    try {
+      const catalogHit = await resolveCatalogEntryById(options.entryId);
+      if (catalogHit?.entry) {
+        targetEntry = catalogHit.entry;
+        const catalogCandidates = [];
+        if (typeof targetEntry.buildVisual === 'function') catalogCandidates.push(targetEntry.buildVisual.bind(targetEntry));
+        if (typeof targetEntry.build === 'function') catalogCandidates.push(targetEntry.build.bind(targetEntry));
+        if (typeof targetEntry.createInstance === 'function') catalogCandidates.push(targetEntry.createInstance.bind(targetEntry));
+        for (const fn of catalogCandidates) {
+          try {
+            const built = await invokeBuilderCandidate(fn, assetId, ctx, mod);
+            if (built) {
+              handle = built;
+              lastError = null;
+              break;
+            }
+          } catch (err) {
+            lastError = err;
+          }
+        }
+      }
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
   if (!handle) {
     throw new Error(
-      `Unable to build or extract renderable geometry from ${absPath}${lastError ? `: ${lastError.message}` : ''}`
+      `Unable to build or extract renderable geometry from ${absPath || options.entryId}${lastError ? `: ${lastError.message}` : ''}`
     );
   }
+
+  const effectiveDeclaredVs =
+    (Number.isFinite(options.declaredVs) && options.declaredVs > 0 ? options.declaredVs : null) ??
+    (Number.isFinite(targetEntry?.budget?.voxelSizeMeters) && targetEntry.budget.voxelSizeMeters > 0
+      ? targetEntry.budget.voxelSizeMeters
+      : null);
 
   const qaParity = await evaluateAssetQaParity({
     handle,
@@ -1691,7 +1813,7 @@ export async function loadAndExtractAsset(filePath, options = {}) {
     filePath: absPath,
     assetId,
     options: {
-      declaredVs: options.declaredVs ?? null,
+      declaredVs: effectiveDeclaredVs,
       mountLiveController: options.mountLiveController !== false,
     },
   });
@@ -3134,7 +3256,7 @@ function printUsage() {
 
 async function main() {
   const args = parseCliArgs(process.argv.slice(2));
-  if (args.help || (!args.file && !args.compareA && !args.compareB)) {
+  if (args.help || (!args.file && !args.entry && !args.compareA && !args.compareB && !args.entryA && !args.entryB)) {
     printUsage();
     return;
   }
@@ -3146,9 +3268,9 @@ async function main() {
   }
 
   let report;
-  if (args.compareA || args.compareB) {
-    if (!args.compareA || !args.compareB) {
-      throw new Error('Compare mode requires both --compare-a <fileA> and --compare-b <fileB>');
+  if (args.compareA || args.compareB || args.entryA || args.entryB) {
+    if ((!args.compareA && !args.entryA) || (!args.compareB && !args.entryB)) {
+      throw new Error('Compare mode requires both side A (--compare-a/--entry-a) and side B (--compare-b/--entry-b)');
     }
     report = await renderCompareSheet({
       compareA: args.compareA,

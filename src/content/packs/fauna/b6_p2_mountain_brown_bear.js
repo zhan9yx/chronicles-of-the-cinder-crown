@@ -104,36 +104,68 @@ export const EYE_PROFILE = Object.freeze({
 export const eyeProfile = EYE_PROFILE;
 
 export const EYE_SOCKETS = Object.freeze([
-  Object.freeze({
-    side: 'L',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([-0.18, 0.06, 0.2]),
-      max: Object.freeze([-0.14, 0.16, 0.28]),
-    }),
-    center: Object.freeze([-0.16, 0.1, 0.24]),
-    facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.02,
-    pupilShape: 'Round',
-    irisHex: '#4a2c16',
-    eyelidHex: '#3b2618',
-    nocturnal: false,
-  }),
-  Object.freeze({
-    side: 'R',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([0.16, 0.06, 0.2]),
-      max: Object.freeze([0.2, 0.16, 0.28]),
-    }),
-    center: Object.freeze([0.18, 0.1, 0.24]),
-    facing: Object.freeze([0, 0, 1]),
-    voxelSize: 0.02,
-    pupilShape: 'Round',
-    irisHex: '#4a2c16',
-    eyelidHex: '#3b2618',
-    nocturnal: false,
-  }),
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.18,
+        0.08,
+        0.22
+      ],
+      "max": [
+        -0.14,
+        0.12,
+        0.26
+      ]
+    },
+    "center": [
+      -0.16,
+      0.1,
+      0.24
+    ],
+    "facing": [
+      0,
+      0,
+      1
+    ],
+    "voxelSize": 0.02,
+    "pupilShape": "Round",
+    "irisHex": "#4a2c16",
+    "eyelidHex": "#3b2618",
+    "nocturnal": false
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.16,
+        0.08,
+        0.22
+      ],
+      "max": [
+        0.2,
+        0.12,
+        0.26
+      ]
+    },
+    "center": [
+      0.18,
+      0.1,
+      0.24
+    ],
+    "facing": [
+      0,
+      0,
+      1
+    ],
+    "voxelSize": 0.02,
+    "pupilShape": "Round",
+    "irisHex": "#4a2c16",
+    "eyelidHex": "#3b2618",
+    "nocturnal": false
+  }
 ]);
 export const eyeSockets = EYE_SOCKETS;
 

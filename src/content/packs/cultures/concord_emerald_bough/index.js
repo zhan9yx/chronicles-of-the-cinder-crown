@@ -188,7 +188,7 @@ const _phase2BasePack = Object.freeze({
 });
 
 const _PHASE2_OVERRIDES = Object.freeze({
-  c3_eb_fauna_silver_crest_songbird: Object.freeze({ mod: _p2Mod0, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.3892, y: 0.0, z: -0.392 }), max: Object.freeze({ x: 0.3892, y: 0.504, z: 0.392 }) }) }),
+  c3_eb_fauna_silver_crest_songbird: Object.freeze({ mod: _p2Mod0, creature: true, vs: 0.0038, bounds: Object.freeze({ min: Object.freeze({ x: -0.3892, y: 0.0, z: -0.392 }), max: Object.freeze({ x: 0.3892, y: 0.504, z: 0.392 }) }) }),
   c3_eb_furn_vine_inlaid_silk_display_rack: Object.freeze({ mod: _p2Mod1, vs: 0.018, span: Object.freeze([88, 108, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.675, y: 0.0, z: -0.342 }), max: Object.freeze({ x: 0.675, y: 1.944, z: 0.342 }) }) }),
   c3_eb_inst_elderwood_pan_flute: Object.freeze({ mod: _p3Mod0, vs: 0.005, span: Object.freeze([64, 64, 20]), bounds: Object.freeze({ min: Object.freeze({ x: -0.125, y: 0.0, z: -0.0225 }), max: Object.freeze({ x: 0.125, y: 0.295, z: 0.0225 }) }) }),
   c3_eb_wep_moonbeam_twin_leafblade: Object.freeze({ mod: _p3Mod1, vs: 0.007, span: Object.freeze([94, 18, 56]), bounds: Object.freeze({ min: Object.freeze({ x: -0.252, y: 0.0, z: -0.1085 }), max: Object.freeze({ x: 0.252, y: 0.056, z: 0.1085 }) }) }),
