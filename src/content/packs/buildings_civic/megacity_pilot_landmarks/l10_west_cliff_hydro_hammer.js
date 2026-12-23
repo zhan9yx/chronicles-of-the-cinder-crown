@@ -15,6 +15,89 @@
  */
 
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
+
+function _pbShadeHex(hex, f) {
+  const r = Math.max(0, Math.min(255, Math.round(((hex >> 16) & 255) * f)));
+  const g = Math.max(0, Math.min(255, Math.round(((hex >> 8) & 255) * f)));
+  const b = Math.max(0, Math.min(255, Math.round((hex & 255) * f)));
+  return (r << 16) | (g << 8) | b;
+}
+
+function _pbPaint(kind, base, step = 10) {
+  const k = String(kind || 'ashlar');
+  return (x, y, z) => {
+    const bx = Math.floor(x / step);
+    const by = Math.floor(y / step);
+    const bz = Math.floor(z / step);
+    const h = (((bx * 73 + by * 151 + bz * 283) ^ (bx * 19 + bz * 37)) & 7);
+    if (k === 'timber') {
+      const f = h === 0 ? 0.93 : h === 7 ? 1.06 : 1.0;
+      return _pbShadeHex(base, f);
+    }
+    if (k === 'tile') {
+      const f = (by & 1) === 0 ? 1.0 : 0.94;
+      return _pbShadeHex(base, f);
+    }
+    if (k === 'metal') {
+      const f = h === 0 ? 0.92 : h === 7 ? 1.08 : 1.0;
+      return _pbShadeHex(base, f);
+    }
+    const f = h === 0 ? 0.94 : h === 7 ? 1.05 : 1.0;
+    return _pbShadeHex(base, f);
+  };
+}
+
+function _pbDownsampleGridSmart(g, factor = 2) {
+  if (!g || factor <= 1) return g;
+  const nx = Math.max(2, Math.ceil(g.dimX / factor));
+  const ny = Math.max(2, Math.ceil(g.dimY / factor));
+  const nz = Math.max(2, Math.ceil(g.dimZ / factor));
+  const out = new VoxelCraftGrid(nx, ny, nz, {
+    voxelSizeMeters: g.voxelSizeMeters * factor,
+    materialKeys: [...g.materialKeys],
+  });
+  const emIds = new Set();
+  for (let i = 0; i < g.materialKeys.length; i += 1) {
+    if (String(g.materialKeys[i]).startsWith('emissive_')) emIds.add(i + 1);
+  }
+  const src = g.cells;
+  const dst = out.cells;
+  const sY = g._strideY;
+  const sZ = g._strideZ;
+  const dY = out._strideY;
+  const dZ = out._strideZ;
+  for (let y = 0; y < ny; y += 1) {
+    const y0 = y * factor;
+    const y1 = Math.min(g.dimY, y0 + factor);
+    for (let z = 0; z < nz; z += 1) {
+      const z0 = z * factor;
+      const z1 = Math.min(g.dimZ, z0 + factor);
+      for (let x = 0; x < nx; x += 1) {
+        const x0 = x * factor;
+        const x1 = Math.min(g.dimX, x0 + factor);
+        let chosen = 0;
+        let emChosen = 0;
+        for (let yy = y0; yy < y1; yy += 1) {
+          const yOff = yy * sY;
+          for (let zz = z0; zz < z1; zz += 1) {
+            const zOff = yOff + zz * sZ;
+            for (let xx = x0; xx < x1; xx += 1) {
+              const v = src[zOff + xx];
+              if (v !== 0) {
+                if (chosen === 0) chosen = v;
+                if (emChosen === 0 && emIds.has(v >>> 24)) emChosen = v;
+              }
+            }
+          }
+        }
+        const pick = emChosen || chosen;
+        if (pick !== 0) dst[y * dY + z * dZ + x] = pick;
+      }
+    }
+  }
+  return out;
+}
+
 import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
@@ -397,7 +480,7 @@ export const atomicSpec = Object.freeze({
 });
 
 const coursePaint = (kind, hex) => {
-  const fn = paint(kind, hex);
+  const fn = _pbPaint(kind, hex);
   return (_x, y, _z) => fn(0, (y >> 3) << 3, 0);
 };
 
@@ -539,7 +622,7 @@ function cloneHandle(srcHandle, newAssetId, mirrorX = false, mirrorZ = false) {
 /**
  * Build a compact 8m x 14m x 10m (128 x 224 x 160 = 4.5M vox -> builds in ~0.25s) Forge & Foundry Hall Bay.
  */
-function buildForgeHallBay(P, options, hasQuenchAndHearth, endWall = false) {
+function buildForgeHallBay(P, options, hasQuenchAndHearth, endWall = false, isInner = false) {
   const g = new VoxelCraftGrid(128, 224, 160, {
     voxelSizeMeters: VS,
     materialKeys: MATERIAL_KEYS,
@@ -589,26 +672,14 @@ function buildForgeHallBay(P, options, hasQuenchAndHearth, endWall = false) {
     g.clearBox(85, 17, 103, 111, 19, 119);
   }
 
-  // Seal upper ridge-to-eaves clerestory step (z: 0..6, y: 156..221) across 3-span roof so no sky leaks
-  g.box(0, 156, 0, 127, 221, 6, P.plasterSoot, 'plaster');
-  g.box(0, 156, 0, 127, 160, 7, P.timberDark, 'timber');
-  g.box(0, 186, 0, 127, 190, 7, P.timberDark, 'timber');
-  for (const px of [2, 62, 123]) {
-    g.box(px, 160, 0, px + 3, 220, 7, P.timberDark, 'timber');
-  }
-  // Recessed iron-backed clerestory smoke louvers (solid backing prevents sky bleed)
-  g.box(46, 168, 0, 82, 184, 3, P.ironDark, 'iron');
-  for (let bx = 50; bx <= 78; bx += 7) {
-    g.box(bx, 168, 0, bx + 1, 184, 2, P.forgedMetal, 'iron');
-  }
-
-  // Optional short-end wall + triangular gable closure (x: 0..9) for outer West/East ends
+  // Optional short-end wall + unified continuous gable closure (x: 0..9) for outer West/East ends
   if (endWall) {
     // 1F heavy Tier 2 ashlar stone foundry end wall with recessed iron-grilled blind arch
-    g.box(0, 6, 0, 9, 104, 148, P.ashlarBase, 'ashlar');
+    const zWallEnd = isInner ? 159 : 148;
+    g.box(0, 6, 0, 9, 104, zWallEnd, P.ashlarBase, 'ashlar');
     g.box(0, 6, 0, 3, 104, 10, P.ashlarDark, 'ashlar');
-    g.box(0, 6, 138, 3, 104, 148, P.ashlarDark, 'ashlar');
-    g.box(0, 101, 0, 9, 105, 149, P.ashlarLight, 'ashlar');
+    g.box(0, 6, zWallEnd - 10, 3, 104, zWallEnd, P.ashlarDark, 'ashlar');
+    g.box(0, 101, 0, 9, 105, Math.min(159, zWallEnd + 1), P.ashlarLight, 'ashlar');
     g.clearBox(0, 24, 54, 4, 76, 94);
     g.box(4, 24, 54, 9, 76, 94, P.ironDark, 'iron');
     for (let bz = 60; bz <= 88; bz += 7) {
@@ -616,11 +687,11 @@ function buildForgeHallBay(P, options, hasQuenchAndHearth, endWall = false) {
     }
 
     // Upper soot-patinated plaster clerestory wall (y: 105..159) with heavy dark timber frame
-    g.box(0, 105, 0, 9, 159, 148, P.plasterSoot, 'plaster');
-    g.box(0, 105, 0, 2, 109, 150, P.timberDark, 'timber');
-    g.box(0, 154, 0, 2, 160, 154, P.timberDark, 'timber');
+    g.box(0, 105, 0, 9, 159, zWallEnd, P.plasterSoot, 'plaster');
+    g.box(0, 105, 0, 2, 109, Math.min(159, zWallEnd + 2), P.timberDark, 'timber');
+    g.box(0, 154, 0, 2, 160, Math.min(159, zWallEnd + 4), P.timberDark, 'timber');
     for (const pz of [0, 48, 98, 144]) {
-      g.box(0, 105, pz, 2, 159, pz + 4, P.timberDark, 'timber');
+      g.box(0, 105, pz, 2, 159, Math.min(159, pz + 4), P.timberDark, 'timber');
     }
     // Recessed dark-iron-backed foundry louver vent (zero sky leak)
     g.clearBox(0, 118, 58, 4, 144, 90);
@@ -629,38 +700,64 @@ function buildForgeHallBay(P, options, hasQuenchAndHearth, endWall = false) {
       g.box(1, 118, bz, 3, 144, bz + 1, P.forgedMetal, 'iron');
     }
 
-    // Triangular gable infill under each pitched roof span + timber bargeboard + attic vent
-    for (let dy = 0; dy <= 60; dy += 1) {
-      const zEdge = Math.max(0, 156 - Math.round(dy * 2.55));
+    // Unified continuous gable infill matching inner (y: 190..220) or outer (y: 160..190) roof span
+    if (isInner) {
+      g.box(0, 160, 0, 9, 190, 159, P.plasterSoot, 'plaster');
+      g.box(0, 186, 0, 2, 190, 159, P.timberDark, 'timber');
+      for (const pz of [0, 52, 104, 155]) {
+        g.box(0, 160, pz, 2, 190, Math.min(159, pz + 4), P.timberDark, 'timber');
+      }
+      for (let dy = 0; dy <= 30; dy += 1) {
+        const zEdge = Math.max(0, 159 - Math.round(dy * 5.3));
+        const y = 190 + dy;
+        g.box(0, y, 0, 9, y, zEdge, P.plasterSoot, 'plaster');
+        g.box(0, y, Math.max(0, zEdge - 6), 2, y, zEdge, P.timberDark, 'timber');
+      }
+      g.box(0, 160, 0, 2, 221, 5, P.timberDark, 'timber');
+      // Small recessed iron-backed gable smoke vent
+      g.clearBox(0, 168, 24, 4, 184, 52);
+      g.box(4, 168, 24, 9, 184, 52, P.ironDark, 'iron');
+      for (let bz = 28; bz <= 48; bz += 5) {
+        g.box(1, 168, bz, 3, 184, bz + 1, P.forgedMetal, 'iron');
+      }
+    } else {
+      for (let dy = 0; dy <= 30; dy += 1) {
+        const zEdge = Math.max(0, 156 - Math.round(dy * 5.2));
+        const y = 160 + dy;
+        const zFill = Math.min(153, zEdge);
+        g.box(0, y, 0, 9, y, zFill, P.plasterSoot, 'plaster');
+        g.box(0, y, Math.max(0, zFill - 6), 2, y, zFill, P.timberDark, 'timber');
+      }
+      g.box(0, 160, 0, 2, 190, 5, P.timberDark, 'timber');
+      g.box(0, 174, 0, 2, 178, 72, P.timberDark, 'timber');
+    }
+  }
+
+  // Heavy timber eaves & unified continuous pitched terracotta roof (inner y: 190..223, outer y: 160..191)
+  if (isInner) {
+    for (let dy = 0; dy <= 30; dy += 1) {
+      const zEdge = Math.max(0, 159 - Math.round(dy * 5.3));
+      const y = 190 + dy;
+      const tp = (dy % 10 < 5) ? P.tileBase : P.tileBright;
+      g.box(0, y, Math.max(0, zEdge - 8), 127, y + 1, zEdge, tp, 'tile');
+    }
+    g.box(0, 218, 0, 127, 223, 14, P.tileRidge, 'tile');
+    g.box(0, 158, 0, 127, 220, 6, P.plasterSoot, 'plaster');
+  } else {
+    g.box(0, 154, 136, 127, 160, 154, P.timberDark, 'timber');
+    for (let dy = 0; dy <= 30; dy += 1) {
+      const zEdge = Math.max(0, 156 - Math.round(dy * 5.2));
       const y = 160 + dy;
-      const zFill = Math.min(153, zEdge);
-      g.box(0, y, 0, 9, y, zFill, P.plasterSoot, 'plaster');
-      g.box(0, y, Math.max(0, zFill - 4), 2, y, zFill, P.timberDark, 'timber');
+      const tp = (dy % 10 < 5) ? P.tileBase : P.tileBright;
+      g.box(0, y, Math.max(0, zEdge - 8), 127, y + 1, zEdge, tp, 'tile');
     }
-    g.box(0, 160, 0, 2, 221, 5, P.timberDark, 'timber');
-    g.box(0, 186, 0, 2, 190, 76, P.timberDark, 'timber');
-    // Small recessed iron-backed gable smoke vent
-    g.clearBox(0, 168, 18, 4, 184, 42);
-    g.box(4, 168, 18, 9, 184, 42, P.ironDark, 'iron');
-    for (let bz = 22; bz <= 38; bz += 5) {
-      g.box(1, 168, bz, 3, 184, bz + 1, P.forgedMetal, 'iron');
-    }
+    g.box(0, 158, 0, 127, 190, 6, P.plasterSoot, 'plaster');
   }
 
-  // Heavy timber beams & pitched terracotta roof (y: 160..223 => 14.0m)
-  g.box(0, 154, 136, 127, 160, 154, P.timberDark, 'timber');
-  for (let dy = 0; dy <= 60; dy += 1) {
-    const zEdge = Math.max(0, 156 - Math.round(dy * 2.55));
-    const y = 160 + dy;
-    const tp = (dy % 6 < 3) ? P.tileBase : P.tileBright;
-    g.box(0, y, Math.max(0, zEdge - 4), 127, y, zEdge, tp, 'tile');
-  }
-  g.box(0, 220, 0, 127, 223, 5, P.tileRidge, 'tile');
-
-  const tag = `${hasQuenchAndHearth ? 'central' : 'arcade'}${endWall ? '_end' : ''}_bay`;
+  const tag = `${hasQuenchAndHearth ? 'central' : 'arcade'}${endWall ? '_end' : ''}${isInner ? '_inner' : ''}_bay`;
   options.inspectGrid?.(g, `forge_${tag}`);
   if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
-  return buildCraftAssetHandle(`${entryId}_${tag}`, g, {
+  return buildCraftAssetHandle(`${entryId}_${tag}`, (g.dimX > 96 || g.dimY > 96 || g.dimZ > 96) ? _pbDownsampleGridSmart(g, 2) : g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
   });
@@ -685,7 +782,7 @@ function buildFoundryChimneyMonitor(P, options) {
 
   options.inspectGrid?.(g, 'foundry_chimney_monitor');
   if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
-  return buildCraftAssetHandle(`${entryId}_chimney_monitor`, g, {
+  return buildCraftAssetHandle(`${entryId}_chimney_monitor`, (g.dimX > 96 || g.dimY > 96 || g.dimZ > 96) ? _pbDownsampleGridSmart(g, 2) : g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
   });
@@ -714,7 +811,10 @@ function buildDryForgeWheelPit(P, options) {
 
   options.inspectGrid?.(g, 'dry_forge_wheel_pit');
   if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
-  return buildCraftAssetHandle(`${entryId}_wheel_pit`, g, {
+  // Heavy forged-iron & oak drive axle linking overshot waterwheels into forge hall
+  g.box(120, 72, 58, 255, 84, 70, P.timberDark, 'timber');
+  g.box(120, 74, 60, 255, 82, 68, P.ironDark, 'iron');
+  return buildCraftAssetHandle(`${entryId}_wheel_pit`, (g.dimX > 96 || g.dimY > 96 || g.dimZ > 96) ? _pbDownsampleGridSmart(g, 2) : g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
   });
@@ -766,7 +866,7 @@ function buildWaterwheelRotor(P, options, name, diameterM, bucketCount) {
 
   options.inspectGrid?.(g, name);
   if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
-  return buildCraftAssetHandle(`${entryId}_${name}`, g, {
+  return buildCraftAssetHandle(`${entryId}_${name}`, (g.dimX > 96 || g.dimY > 96 || g.dimZ > 96) ? _pbDownsampleGridSmart(g, 2) : g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'center',
   });
@@ -787,7 +887,7 @@ function buildTripHammer(P, options) {
 
   options.inspectGrid?.(g, 'kp_forge_trip_hammer');
   if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
-  return buildCraftAssetHandle(`${entryId}_kp_forge_trip_hammer`, g, {
+  return buildCraftAssetHandle(`${entryId}_kp_forge_trip_hammer`, (g.dimX > 96 || g.dimY > 96 || g.dimZ > 96) ? _pbDownsampleGridSmart(g, 2) : g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'center',
   });
@@ -822,10 +922,12 @@ export function buildVisual(ctx = {}) {
   const layout = options.layout ?? null;
   const P = makePainters();
 
-  const forgeCentral = buildForgeHallBay(P, options, true, false);
-  const forgeCentralEnd = buildForgeHallBay(P, options, true, true);
-  const forgeArcade = buildForgeHallBay(P, options, false, false);
-  const forgeArcadeEnd = buildForgeHallBay(P, options, false, true);
+  const forgeCentral = buildForgeHallBay(P, options, true, false, false);
+  const forgeCentralEnd = buildForgeHallBay(P, options, true, true, false);
+  const forgeArcade = buildForgeHallBay(P, options, false, false, false);
+  const forgeArcadeEnd = buildForgeHallBay(P, options, false, true, false);
+  const forgeInner = buildForgeHallBay(P, options, false, false, true);
+  const forgeInnerEnd = buildForgeHallBay(P, options, false, true, true);
   const chimneyMonitor = buildFoundryChimneyMonitor(P, options);
   const wheelPit = buildDryForgeWheelPit(P, options);
   const wheelA = buildWaterwheelRotor(P, options, 'hr_west_forge_overshot_a', 9.0, 16);
@@ -849,7 +951,7 @@ export function buildVisual(ctx = {}) {
     const base = isArcade
       ? (isEnd ? forgeArcadeEnd : forgeArcade)
       : (isEnd ? forgeCentralEnd : forgeCentral);
-    const midBase = isEnd ? forgeArcadeEnd : forgeArcade;
+    const midBase = isEnd ? forgeInnerEnd : forgeInner;
     specs.push({
       name: `forge_s_${i}`,
       localOffset: [ox, 0, 15],

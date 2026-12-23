@@ -27,14 +27,13 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
-import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
+import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c7_town_granary_t3';
 
 const VS = 1 / 16; // 0.0625m human-scale voxel grain
 const GRADE = 16; // 1.00m solid subterranean dressed-stone foundation -> minY = -1.0m
-const ORIGIN_Y = -(GRADE * VS);
+const ORIGIN_Y = 0;
 
 const MAT_METAL = 'forged_metal';
 const MAT_LAMP = 'emissive_lamp';
@@ -83,7 +82,7 @@ export const spec = Object.freeze({
 const HALF_X = DIM_X * 0.5;
 const HALF_Z = DIM_Z * 0.5;
 const toX = (gx) => +((gx - HALF_X) * VS).toFixed(4);
-const toY = (gy) => +((gy - GRADE) * VS).toFixed(4);
+const toY = (gy) => +(gy * VS).toFixed(4);
 const toZ = (gz) => +((gz - HALF_Z) * VS).toFixed(4);
 
 const F1_M = toY(FLOOR1_Y);
@@ -210,18 +209,12 @@ function hash3(x, y, z) {
   return ((n ^ (n >> 16)) >>> 0) / 4294967295;
 }
 
-const _paintCache = new Map();
-function getCachedPaint(base) {
-  let fn = _paintCache.get(base);
-  if (!fn) {
-    fn = paint('ashlar', base);
-    _paintCache.set(base, fn);
-  }
-  return fn;
-}
-
-function blockTone(base, x, y, z) {
-  return getCachedPaint(base)(x & ~63, y & ~31, z & ~63);
+function blockTone(base, x, y, z, amp = 0.06, sx = 5, sy = 3, sz = 5) {
+  const bx = Math.floor(x / sx);
+  const by = Math.floor(y / sy);
+  const bz = Math.floor(z / sz);
+  const q = Math.round(hash3(bx, by, bz) * 4) / 4;
+  return shadeColorHex(base, 1 + (q * 2 - 1) * amp);
 }
 
 function inOctagon(dx, dz, r) {
@@ -275,7 +268,7 @@ function buildFoundationAndRamps(g) {
   // Solid subterranean stone plinth under central hall & twin silos y = 0..15
   fillBox(g, 52, 0, 28, 160, GRADE - 1, 120, (x, y, z) => {
     const isOuter = x <= 54 || x >= 158 || z <= 30 || z >= 118;
-    return isOuter ? blockTone(((y >> 3) & 1) === 0 ? PAL.foundDark : PAL.foundMid, x, y, z, 0.06) : PAL.foundDark;
+    return isOuter ? blockTone(y % 4 === 0 ? PAL.foundDark : PAL.foundMid, x, y, z, 0.06) : PAL.foundDark;
   });
   // Octagonal silo subterranean stone footings at x = 38 and x = 174 (R = 23)
   for (const sx of [38, 174]) {
@@ -286,7 +279,7 @@ function buildFoundationAndRamps(g) {
           if (!inOctagon(dx, dz, r)) continue;
           const isOuter = !inOctagon(dx, dz, r - 2);
           const col = isOuter
-            ? blockTone(y === 19 ? PAL.stoneTrim : (((y >> 3) & 1) === 0 ? PAL.foundDark : PAL.foundMid), sx + dx, y, CZ + dz, 0.06)
+            ? blockTone(y === 19 ? PAL.stoneTrim : (y % 4 === 0 ? PAL.foundDark : PAL.foundMid), sx + dx, y, CZ + dz, 0.06)
             : PAL.foundDark;
           setVox(g, sx + dx, y, CZ + dz, col);
         }
@@ -306,18 +299,17 @@ function buildFoundationAndRamps(g) {
       : (tile ? PAL.floorOakA : PAL.floorOakB);
   });
 
-  // Gentle North (z = 20..31) & South (z = 117..128) stone wagon approach ramps
+  // Gentle North (z = 20..31) & South (z = 117..128) stone wagon approach ramps grounded to y = 0
   for (let s = 0; s < 4; s++) {
     const topY = FLOOR1_Y - 1 - s;
-    fillBox(g, 82, 16, 117 + s * 3, 130, topY, 119 + s * 3, (x, y, z) =>
-      y === topY ? PAL.stoneTrim : PAL.foundMid);
-    fillBox(g, 82, 16, 29 - s * 3, 130, topY, 31 - s * 3, (x, y, z) =>
-      y === topY ? PAL.stoneTrim : PAL.foundMid);
+    fillBox(g, 82, 0, 117 + s * 3, 130, topY, 119 + s * 3, (x, y, z) =>
+      y === topY ? PAL.stoneTrim : (y < GRADE ? PAL.foundDark : PAL.foundMid));
+    fillBox(g, 82, 0, 29 - s * 3, 130, topY, 31 - s * 3, (x, y, z) =>
+      y === topY ? PAL.stoneTrim : (y < GRADE ? PAL.foundDark : PAL.foundMid));
   }
-  // Ramp curb guards & iron wheel bollards
   for (const bx of [80, 132]) {
-    fillBox(g, bx - 1, 16, 117, bx + 1, 24, 128, PAL.stoneTrim);
-    fillBox(g, bx - 1, 16, 20, bx + 1, 24, 31, PAL.stoneTrim);
+    fillBox(g, bx - 1, 0, 117, bx + 1, 24, 128, (x, y) => (y < GRADE ? PAL.foundDark : PAL.stoneTrim));
+    fillBox(g, bx - 1, 0, 20, bx + 1, 24, 31, (x, y) => (y < GRADE ? PAL.foundDark : PAL.stoneTrim));
     fillBox(g, bx, 25, 126, bx, 28, 127, PAL.ironDark, MAT_METAL);
     fillBox(g, bx, 25, 21, bx, 28, 22, PAL.ironDark, MAT_METAL);
   }
@@ -353,12 +345,12 @@ function buildTwinSiloTowers(g, glassPanes) {
           if (inOctagon(dx, dz, rIn)) continue;
           const isOuter = !inOctagon(dx, dz, rOut - 1);
           if (isHoop && !inOctagon(dx, dz, rOut)) {
-            setVox(g, sx + dx, y, CZ + dz, ((y >> 1) & 1) === 0 ? PAL.ironDark : PAL.bronzeGold, MAT_METAL);
+            setVox(g, sx + dx, y, CZ + dz, y % 2 === 0 ? PAL.ironDark : PAL.bronzeGold, MAT_METAL);
           } else if (isCornice) {
             setVox(g, sx + dx, y, CZ + dz, PAL.stoneTrim);
           } else {
             const col = isOuter
-              ? blockTone(((y >> 3) & 1) === 0 ? PAL.ashlarB : PAL.ashlarA, sx + dx, y, CZ + dz, 0.05, 6, 4, 6)
+              ? blockTone(y % 8 === 0 ? PAL.ashlarB : PAL.ashlarA, sx + dx, y, CZ + dz, 0.05, 6, 4, 6)
               : PAL.ashlarB;
             setVox(g, sx + dx, y, CZ + dz, col);
           }
@@ -397,7 +389,7 @@ function buildTwinSiloTowers(g, glassPanes) {
 
     // Stacked golden burlap grain sacks inside each silo base
     fillBox(g, sx - 8, 21, CZ - 10, sx + 8, 31, CZ - 3, (x, y, z) =>
-      ((Math.floor(x / 6) + Math.floor(y / 6) + Math.floor(z / 6)) % 2 === 0 ? PAL.sackTan : PAL.sackDark));
+      ((Math.floor(x / 3) + Math.floor(y / 3) + Math.floor(z / 3)) % 2 === 0 ? PAL.sackTan : PAL.sackDark));
 
     // Recessed ventilation & observation windows on outer 3 cardinal faces (upper y=86..102 + lower outer y=34..48)
     const winDirs = [
@@ -413,6 +405,7 @@ function buildTwinSiloTowers(g, glassPanes) {
         clearBox(g, wx - 4, wd.y0, wz - 4, wx + 4, wd.y1, wz + 4);
         fillBox(g, wx - wd.dx, wd.y0 - 2, wz - 5, wx + wd.dx * 2, wd.y0 - 1, wz + 5, PAL.stoneTrim);
         fillBox(g, wx - wd.dx, wd.y1 + 1, wz - 5, wx + wd.dx * 2, wd.y1 + 2, wz + 5, PAL.stoneTrim);
+        fillBox(g, wx - wd.dx * 2, wd.y0 + 1, wz - 3, wx - wd.dx * 2, wd.y1 - 1, wz + 3, PAL.lampWarm, MAT_LAMP);
         fillBox(g, wx, wd.y0, wz, wx, wd.y1, wz, PAL.timberDark);
         glassPanes.push(Object.freeze({
           position: Object.freeze([toX(wx - wd.dx * 1.2), toY((wd.y0 + wd.y1) * 0.5), toZ(wz)]),
@@ -424,6 +417,7 @@ function buildTwinSiloTowers(g, glassPanes) {
         clearBox(g, wx - 4, wd.y0, wz - 4, wx + 4, wd.y1, wz + 4);
         fillBox(g, wx - 5, wd.y0 - 2, wz - wd.dz, wx + 5, wd.y0 - 1, wz + wd.dz * 2, PAL.stoneTrim);
         fillBox(g, wx - 5, wd.y1 + 1, wz - wd.dz, wx + 5, wd.y1 + 2, wz + wd.dz * 2, PAL.stoneTrim);
+        fillBox(g, wx - 3, wd.y0 + 1, wz - wd.dz * 2, wx + 3, wd.y1 - 1, wz - wd.dz * 2, PAL.lampWarm, MAT_LAMP);
         fillBox(g, wx, wd.y0, wz, wx, wd.y1, wz, PAL.timberDark);
         glassPanes.push(Object.freeze({
           position: Object.freeze([toX(wx), toY((wd.y0 + wd.y1) * 0.5), toZ(wz - wd.dz * 1.2)]),
@@ -444,7 +438,7 @@ function buildTwinSiloTowers(g, glassPanes) {
           if (!inOctagon(dx, dz, rCone)) continue;
           if (rHollow > 0 && inOctagon(dx, dz, rHollow)) continue;
           const isRib = (Math.abs(dx) <= 1 || Math.abs(dz) <= 1) && !inOctagon(dx, dz, rCone - 2);
-          const col = isRib ? PAL.bronzeGold : (((y >> 2) & 1) === 0 ? PAL.copperRoofLight : PAL.copperRoofMid);
+          const col = isRib ? PAL.bronzeGold : (y % 5 === 0 ? PAL.copperRoofLight : PAL.copperRoofMid);
           setVox(g, sx + dx, y, CZ + dz, col, isRib ? MAT_METAL : null);
         }
       }
@@ -517,7 +511,7 @@ function buildCentralGranaryHall(g, glassPanes, clothParts) {
     for (let dz = 1; dz <= 10; dz++) {
       const z = zf + dir * dz;
       const ry = 74 - Math.floor(dz * 0.5);
-      fillBox(g, 82, ry - 1, z, 130, ry, z, ((dz >> 2) & 1) === 0 ? PAL.copperRoofMid : PAL.copperRoofDark);
+      fillBox(g, 82, ry - 1, z, 130, ry, z, dz % 2 === 0 ? PAL.copperRoofMid : PAL.copperRoofDark);
     }
     // Porch awning cloth valance
     clothParts.push(Object.freeze({
@@ -533,7 +527,7 @@ function buildCentralGranaryHall(g, glassPanes, clothParts) {
 
   // Floor 1 Upper Weighing & Accounting Gallery deck y = 71..72
   fillBox(g, x0 + 4, 71, z0 + 4, x1 - 4, FLOOR2_Y, z1 - 4, (x, y, z) =>
-    (y === 71 ? PAL.timberDark : ((x >> 2) % 2 === 0 ? PAL.floorOakA : PAL.floorOakB)));
+    (y === 71 ? PAL.timberDark : ((x + z) % 8 < 4 ? PAL.floorOakA : PAL.floorOakB)));
 
   // Solid interior stone-and-oak staircase: Floor 0 (y = 20) -> Floor 1 (y = 72) along West hall bay
   clearBox(g, 64, 71, 46, 76, 73, 74); // stairwell opening in Floor 1 deck
@@ -545,9 +539,9 @@ function buildCentralGranaryHall(g, glassPanes, clothParts) {
 
   // Interior grain sack stacks & accounting weigh-bench
   fillBox(g, 132, 21, 50, 148, 33, 66, (x, y, z) =>
-    ((Math.floor(x / 8) + Math.floor(y / 6)) % 2 === 0 ? PAL.sackTan : PAL.sackDark));
+    ((Math.floor(x / 4) + Math.floor(y / 3)) % 2 === 0 ? PAL.sackTan : PAL.sackDark));
   fillBox(g, 132, 21, 82, 148, 31, 98, (x, y, z) =>
-    ((Math.floor(x / 8) + Math.floor(y / 6)) % 2 === 0 ? PAL.sackDark : PAL.sackTan));
+    ((Math.floor(x / 4) + Math.floor(y / 3)) % 2 === 0 ? PAL.sackDark : PAL.sackTan));
   fillBox(g, 128, 73, 68, 142, 81, 80, PAL.timberMid);
 
   // Cantilevered Heavy-Timber Grain Hoist Lofts & Pulley Booms on South & North Upper Gables (y = 74..128)
@@ -594,6 +588,7 @@ function buildCentralGranaryHall(g, glassPanes, clothParts) {
     clearBox(g, w.x - w.hw, w.y0, zf - 4, w.x + w.hw, w.y1, zf + 2);
     fillBox(g, w.x - w.hw - 2, w.y0 - 2, zf - 1, w.x + w.hw + 2, w.y0 - 1, zf + dir * 2, PAL.stoneTrim);
     fillBox(g, w.x - w.hw - 2, w.y1 + 1, zf - 1, w.x + w.hw + 2, w.y1 + 2, zf + dir * 2, PAL.stoneTrim);
+    fillBox(g, w.x - w.hw + 1, w.y0 + 1, zf - dir * 2, w.x + w.hw - 1, w.y1 - 1, zf - dir * 2, PAL.lampWarm, MAT_LAMP);
     fillBox(g, w.x, w.y0, zf, w.x, w.y1, zf, PAL.timberDark);
     fillBox(g, w.x - w.hw, Math.floor((w.y0 + w.y1) * 0.5), zf, w.x + w.hw, Math.floor((w.y0 + w.y1) * 0.5), zf, PAL.timberDark);
     glassPanes.push(Object.freeze({
@@ -646,7 +641,7 @@ function buildRoofAndVentilationCupola(g, glassPanes) {
           ? PAL.copperRoofLight
           : isEave
             ? PAL.copperRoofDark
-            : blockTone(((y >> 2) & 1) === 0 ? PAL.slateRoofB : PAL.slateRoofA, x, y, z, 0.05, 6, 3, 6);
+            : blockTone(y % 4 === 0 ? PAL.slateRoofB : PAL.slateRoofA, x, y, z, 0.05, 6, 3, 6);
         setVox(g, x, y, z, col, isRidge ? MAT_METAL : null);
       }
     }
@@ -686,7 +681,7 @@ function buildRoofAndVentilationCupola(g, glassPanes) {
   fillBox(g, CX, 186, CZ, CX, 191, CZ, PAL.bronzeBright, MAT_METAL);
 }
 
-function _buildRoomKitBase(id = entryId, ctx = {}) {
+export function build(id = entryId, ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
   const glassPanes = [];
   const clothParts = [];
@@ -695,27 +690,6 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   buildTwinSiloTowers(g, glassPanes);
   buildCentralGranaryHall(g, glassPanes, clothParts);
   buildRoofAndVentilationCupola(g, glassPanes);
-
-  // ArchitecturalRelief portal arch & corner buttress piers on central granary hall
-  const frontStamp = wallFrame(g, 'front', PLAN_D);
-  const rearStamp = wallFrame(g, 'rear', PLAN_C);
-  const reliefStone = paint('ashlar', PAL.ashlarA);
-  const reliefTrim = paint('ashlar', PAL.stoneTrim);
-  const reliefKey = paint('metal', PAL.bronzeGold);
-  for (const px of [PLAN_A + 6, PLAN_B - 6]) {
-    steppedPier(frontStamp, { center: px, base: GRADE, spring: PLATE - 4, half: 3, stone: reliefStone, trim: reliefTrim });
-    steppedPier(rearStamp, { center: px, base: GRADE, spring: PLATE - 4, half: 3, stone: reliefStone, trim: reliefTrim });
-  }
-  archRing(frontStamp, {
-    center: CX,
-    spring: GRADE + 28,
-    radius: 13,
-    thickness: 3,
-    depth: 3,
-    stone: reliefTrim,
-    joint: paint('ashlar', PAL.foundDark),
-    key: reliefKey,
-  });
 
   ctx.inspectGrid?.(g, 'root');
 
@@ -738,89 +712,5 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   h.bounds.min.y = ORIGIN_Y;
   h.bounds.max.y = +(h.bounds.max.y + ORIGIN_Y).toFixed(4);
   h.object3D.bounds = h.bounds;
-  h.interactionSockets = interactionSockets;
-  h.furnishingMeta = furnishingMeta;
-  h.atomicSpec = atomicSpec;
-  h.kineticParts = kineticParts;
-  h.roomKit = roomKit;
   return h;
 }
-
-export const interactionSockets = Object.freeze([
-  Object.freeze({
-    id: 'sock_granary_t3_entry',
-    role: 'entry',
-    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.5 }) }),
-    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 3.4 }) }),
-    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.9 }) }),
-  }),
-  Object.freeze({
-    id: 'sock_granary_t3_station',
-    role: 'station',
-    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 1.7 }) }),
-    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.9, z: 0.9 }) }),
-    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 2.1 }) }),
-  }),
-]);
-
-export const furnishingMeta = Object.freeze({
-  category: 'building',
-  functionalSlotType: 'workbench_anvil',
-  interactionSockets,
-});
-
-export const atomicSpec = Object.freeze({
-  version: 1,
-  ports: Object.freeze([
-    Object.freeze({
-      id: 'town_granary_t3_station',
-      kind: 'station',
-      domain: 'granary_storage',
-      socket: 'sock_granary_t3_station',
-      at: Object.freeze([0, 0.9, 0.9]),
-    }),
-  ]),
-});
-
-export const kineticParts = Object.freeze([]);
-
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[11,9,10],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"ground_wagon_granary_hall","floorId":0,"kind":"hall","x":0,"z":0,"hx":3.8,"hz":2.8,"floorY":0,"ceiling":3.5}],"connectors":[],"targets":[{"id":"primary_focus","kind":"room","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"ground_wagon_granary_hall"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"ground_wagon_granary_hall","floorId":0,"kind":"hall","x":-1.7345,"z":0,"hx":2.0655,"hz":2.8,"floorY":0,"ceiling":3.5},{"roomId":"ground_wagon_granary_hall_alcove","floorId":0,"floorY":0,"ceiling":3.5,"kind":"alcove","x":2.1905,"z":0,"hx":1.6095,"hz":2.8}],"connectors":[{"id":"door_alt_ground_wagon_granary_hall_alcove","kind":"doorway","from":"ground_wagon_granary_hall","to":"ground_wagon_granary_hall_alcove","points":[[-0.4952,0,0],[1.2248,0,0]]}],"targets":[{"id":"primary_focus","kind":"room","at":[-1.7345,0,0]},{"id":"ground_wagon_granary_hall_alcove_target","kind":"room","at":[2.1905,0,0]}],"parts":[{"id":"finish_trim","roomId":"ground_wagon_granary_hall"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
-
-const _ROOMKIT_FLOORS = Object.freeze([0]);
-export function build(...args) {
-  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
-  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
-  if (handle && typeof handle === 'object') {
-    const layout = ctx?.layout;
-    const variantKey = layout?.variantKey ?? null;
-    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
-    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
-    if (altPlan || altTrim) {
-      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
-        ? handle.object3D.buffers
-        : Array.isArray(handle.buffers) && handle.buffers.length
-          ? handle.buffers
-          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
-      for (const b of bufs) {
-        if (b?.colors && b.colors.length >= 3) {
-          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
-          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
-          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
-          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
-          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
-          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
-          break;
-        }
-      }
-    }
-    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
-    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
-    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
-    if (!handle.roomKit) handle.roomKit = roomKit;
-    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
-    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
-    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
-  }
-  return handle;
-}
-export const buildVisual = build;

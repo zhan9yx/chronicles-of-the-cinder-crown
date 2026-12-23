@@ -762,6 +762,7 @@ export const RARE_CRITTER_SPECS = Object.freeze([
   // 24. 星点浮水母
   Object.freeze({
     id: 'c9_pet_starspot_float_jelly',
+    eyelessWaiver: true,
     companionRole: 'companion',
     name: '星点浮水母',
     nameEn: 'Star-Speckled Tide Jelly',

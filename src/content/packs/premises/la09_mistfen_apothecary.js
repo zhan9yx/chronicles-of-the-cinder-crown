@@ -178,9 +178,24 @@ function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
 }
 
 // Coarse-quantized painter preserves tonal richness while keeping greedy meshing compact
-function coarsePaint(kind, base, step = 4) {
-  const fn = paint(kind, base);
-  return (x, y, z) => fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
+function coarsePaint(kind, base, step = 18) {
+  const s = Math.max(step, 18);
+  const k = String(kind || 'ashlar');
+  const shade = (hex, f) => {
+    const r = Math.max(0, Math.min(255, Math.round(((hex >> 16) & 255) * f)));
+    const g = Math.max(0, Math.min(255, Math.round(((hex >> 8) & 255) * f)));
+    const b = Math.max(0, Math.min(255, Math.round((hex & 255) * f)));
+    return (r << 16) | (g << 8) | b;
+  };
+  return (x, y, z) => {
+    const bx = Math.floor(x / s);
+    const by = Math.floor(y / s);
+    const bz = Math.floor(z / s);
+    const h = (((bx * 31 + by * 67 + bz * 131) ^ (bx * 13 + bz * 29)) & 7);
+    if (k === 'tile') return shade(base, (by & 1) === 0 ? 1.0 : 0.94);
+    if (k === 'timber') return shade(base, h === 0 ? 0.93 : h === 7 ? 1.05 : 1.0);
+    return shade(base, h === 0 ? 0.95 : h === 7 ? 1.05 : 1.0);
+  };
 }
 
 function addApothecaryLantern(g, cx, topY, cz, iron, copper, glow) {
@@ -371,64 +386,34 @@ function addHerbDryingRack(g, x0, yBase, z0, lengthX, P) {
   }
 }
 
-export const kineticParts = Object.freeze([]);
-
-export const interactionSockets = Object.freeze([
-  Object.freeze({
-    id: 'mistfen_apothecary_station',
-    approachLocal: Object.freeze({ position: Object.freeze({ x: 1.5, y: 0, z: 4.25 }) }),
-    contactLocal: Object.freeze({ position: Object.freeze({ x: 1.5, y: 0.75, z: 3.0 }) }),
-    exitLocal: Object.freeze({ position: Object.freeze({ x: 1.5, y: 0, z: 4.25 }) }),
-  }),
-]);
-
-export const furnishingMeta = Object.freeze({
-  interactionSockets,
-});
-
-export const atomicSpec = Object.freeze({
-  version: 1,
-  ports: Object.freeze([
-    Object.freeze({
-      id: 'apothecary_alchemy_trade',
-      kind: 'station',
-      domain: 'alchemy',
-      socket: 'mistfen_apothecary_station',
-      at: Object.freeze([1.5, 0.75, 3.0]),
-    }),
-  ]),
-});
-
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.4376,9.6875,8.75],"options":["plan_primary","plan_alt"]},{"id":"stair_f1_to_f2_east","kind":"stair","at":[3,0.75,-0.5],"yaw":0,"sizeM":[1.5,3.5,4],"options":["stair_oak"]},{"id":"finish_trim","kind":"wall","at":[0,0.75,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_stone","trim_weathered"]},{"id":"stair_f1_to_f2_east_alt","kind":"stair","at":[-3,0.75,-0.5],"yaw":0,"sizeM":[1.5,3.5,4],"options":["stair_oak_alt"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"ground_apothecary_shop","floorId":0,"kind":"hall","x":0,"z":-0.5,"hx":3.9375,"hz":2.4375,"floorY":0.75,"ceiling":2.625},{"roomId":"ground_alchemy_wing_lab","floorId":0,"kind":"gallery","x":-2.0625,"z":2.4375,"hx":1.875,"hz":0.5,"floorY":0.75,"ceiling":2.625},{"roomId":"second_herb_drying_loft","floorId":1,"kind":"gallery","x":0,"z":-0.5,"hx":3.9375,"hz":2.4375,"floorY":3.625,"ceiling":2.5},{"roomId":"second_conservatory_alcove","floorId":1,"kind":"gallery","x":-2.0625,"z":2.4375,"hx":1.875,"hz":0.5,"floorY":3.625,"ceiling":2.5}],"connectors":[{"id":"f1_wing_arch","kind":"archway","from":"ground_apothecary_shop","to":"ground_alchemy_wing_lab","points":[[-2,0.75,1.5],[-2,0.75,2.25]]},{"id":"f2_wing_arch","kind":"archway","from":"second_herb_drying_loft","to":"second_conservatory_alcove","points":[[-2,3.625,1.5],[-2,3.625,2.25]]},{"id":"stair_f1_to_f2_east","kind":"stair","from":"ground_apothecary_shop","to":"second_herb_drying_loft"}],"targets":[{"id":"f1_shop_focus","kind":"room","at":[0,0.75,-0.5]},{"id":"f1_wing_focus","kind":"room","at":[-2.0625,0.75,2.4375]},{"id":"f2_loft_focus","kind":"room","at":[0,3.625,-0.5]},{"id":"f2_alcove_focus","kind":"room","at":[-2.0625,3.625,2.4375]}],"parts":[{"id":"finish_trim","roomId":"ground_apothecary_shop"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"ground_apothecary_shop","floorId":0,"kind":"hall","x":0,"z":-0.5,"hx":3.9375,"hz":2.4375,"floorY":0.75,"ceiling":2.625},{"roomId":"ground_alchemy_wing_lab","floorId":0,"kind":"gallery","x":2.0625,"z":2.4375,"hx":1.875,"hz":0.5,"floorY":0.75,"ceiling":2.625},{"roomId":"second_herb_drying_loft","floorId":1,"kind":"gallery","x":0,"z":-0.5,"hx":3.9375,"hz":2.4375,"floorY":3.625,"ceiling":2.5},{"roomId":"second_conservatory_alcove","floorId":1,"kind":"gallery","x":2.0625,"z":2.4375,"hx":1.875,"hz":0.5,"floorY":3.625,"ceiling":2.5}],"connectors":[{"id":"f1_wing_arch_alt","kind":"archway","from":"ground_apothecary_shop","to":"ground_alchemy_wing_lab","points":[[2,0.75,1.5],[2,0.75,2.25]]},{"id":"f2_wing_arch_alt","kind":"archway","from":"second_herb_drying_loft","to":"second_conservatory_alcove","points":[[2,3.625,1.5],[2,3.625,2.25]]},{"id":"stair_f1_to_f2_east_alt","kind":"stair","from":"ground_apothecary_shop","to":"second_herb_drying_loft"}],"targets":[{"id":"f1_shop_focus","kind":"room","at":[0,0.75,-0.5]},{"id":"f1_wing_focus","kind":"room","at":[2.0625,0.75,2.4375]},{"id":"f2_loft_focus","kind":"room","at":[0,3.625,-0.5]},{"id":"f2_alcove_focus","kind":"room","at":[2.0625,3.625,2.4375]}],"parts":[{"id":"finish_trim","roomId":"ground_apothecary_shop"}]},{"id":"stair_oak","kind":"stair","widthM":0.75,"points":[[0,0,1.25],[0,2.875,-1.25]]},{"id":"trim_stone","kind":"wall","material":"ashlar"},{"id":"trim_weathered","kind":"wall","material":"ashlar"},{"id":"stair_oak_alt","kind":"stair","widthM":0.75,"points":[[0,0,1.25],[0,2.875,-1.25]]}]};
-
-function _buildRoomKitBase(ctx = {}) {
+export function build(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
   const { a, b, c, d, grade, plate } = facadePlan;
 
   const P = {
-    plinthDark: coarsePaint('ashlar', 0x3e4742, 4),
-    plinthStone: coarsePaint('ashlar', 0x4f5a54, 4),
-    mossStone: coarsePaint('ashlar', 0x4b6b4c, 4),
+    plinthDark: coarsePaint('ashlar', 0x3e4742, 16),
+    plinthStone: coarsePaint('ashlar', 0x4f5a54, 16),
+    mossStone: coarsePaint('ashlar', 0x4b6b4c, 16),
     mossTrim: 0x4b6b4c,
     quoinStone: 0x77857c,
     mortarJoint: 0x3b443f,
-    wallPrimary: coarsePaint('plaster', 0xcbcab9, 6),
-    wallSecondary: coarsePaint('plaster', 0xb6b8a6, 5),
+    wallPrimary: coarsePaint('plaster', 0xcbcab9, 20),
+    wallSecondary: coarsePaint('plaster', 0xb6b8a6, 18),
     wallSecondaryFlat: 0xaeb09f,
-    floorTileA: coarsePaint('ashlar', 0xa7ad9b, 4),
+    floorTileA: coarsePaint('ashlar', 0xa7ad9b, 16),
     floorTileB: 0x7f8775,
-    timberDark: coarsePaint('timber', 0x46523e, 4),
+    timberDark: coarsePaint('timber', 0x46523e, 16),
     timberDarkFlat: 0x46523e,
-    timberWarm: coarsePaint('timber', 0x6e5338, 4),
+    timberWarm: coarsePaint('timber', 0x6e5338, 16),
     timberWarmFlat: 0x6e5338,
-    timberPlank: coarsePaint('timber', 0x7c6144, 4),
+    timberPlank: coarsePaint('timber', 0x7c6144, 16),
     bambooGreen: 0x5c7c54,
     bambooLight: 0x7c9c6b,
     bambooDark: 0x3c5439,
     shutterGreen: 0x3b5949,
     shutterDark: 0x283e32,
-    roofMain: coarsePaint('tile', 0x45594f, 4),
-    roofAlt: coarsePaint('tile', 0x566e62, 4),
+    roofMain: 0x45594f,
+    roofAlt: 0x566e62,
     roofRidge: 0x84998c,
     skylightFrame: 0x2f3b35,
     skylightGlass: 0x78c2ad,
@@ -828,8 +813,8 @@ function _buildRoomKitBase(ctx = {}) {
           clampBox(g, x, plate, z, x, h - 2, z, P.wallSecondary);
         }
       }
-      const rib = (Math.floor(x / 5) % 2 === 0 && v > 0.08) ? 1 : 0;
-      clampBox(g, x, Math.max(plate, h - 2), z, x, h + rib, z, rib ? P.roofMain : P.roofAlt);
+      const band = Math.floor(x / 16) % 2 === 0;
+      clampBox(g, x, Math.max(plate, h - 2), z, x, h, z, band ? P.roofMain : P.roofAlt);
     }
   }
   // Roof ridge crest beams on west & east of skylight
@@ -848,8 +833,8 @@ function _buildRoomKitBase(ctx = {}) {
       if (z >= d - 4 && z <= d && x >= a && x <= WING_X1 && h > plate + 1) {
         clampBox(g, x, plate, z, x, h - 2, z, P.wallSecondary);
       }
-      const rib = Math.floor(z / 5) % 2 === 0 ? 1 : 0;
-      clampBox(g, x, Math.max(plate, h - 2), z, x, h + rib, z, rib ? P.roofMain : P.roofAlt);
+      const band = Math.floor(z / 16) % 2 === 0;
+      clampBox(g, x, Math.max(plate, h - 2), z, x, h, z, band ? P.roofMain : P.roofAlt);
     }
   }
   // L-wing front gable decorative bamboo king-post truss & ridge finial
@@ -1012,19 +997,13 @@ function _buildRoomKitBase(ctx = {}) {
     })
   );
 
-  const h = finish(entryId, g, ctx, {
+  return finish(entryId, g, ctx, {
     facadePlan,
     interiorMeta,
     glassPanes,
     clothParts,
     groundOffsetY: 0,
   });
-  h.kineticParts = kineticParts;
-  h.interactionSockets = interactionSockets;
-  h.furnishingMeta = furnishingMeta;
-  h.atomicSpec = atomicSpec;
-  h.roomKit = roomKit;
-  return h;
 }
 
 export default Object.freeze({
@@ -1032,49 +1011,5 @@ export default Object.freeze({
   facadePlan,
   interiorMeta,
   spec,
-  kineticParts,
-  interactionSockets,
-  furnishingMeta,
-  atomicSpec,
-  roomKit,
   build,
 });
-
-const _ROOMKIT_FLOORS = Object.freeze([0,1]);
-export function build(...args) {
-  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
-  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
-  if (handle && typeof handle === 'object') {
-    const layout = ctx?.layout;
-    const variantKey = layout?.variantKey ?? null;
-    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
-    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
-    if (altPlan || altTrim) {
-      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
-        ? handle.object3D.buffers
-        : Array.isArray(handle.buffers) && handle.buffers.length
-          ? handle.buffers
-          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
-      for (const b of bufs) {
-        if (b?.colors && b.colors.length >= 3) {
-          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
-          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
-          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
-          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
-          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
-          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
-          break;
-        }
-      }
-    }
-    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
-    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
-    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
-    if (!handle.roomKit) handle.roomKit = roomKit;
-    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
-    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
-    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
-  }
-  return handle;
-}
-export const buildVisual = build;

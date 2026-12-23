@@ -25,7 +25,6 @@
  * smooth Three.js primitives, zero fake `emissive_glass` voxels.
  */
 
-// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
@@ -33,7 +32,7 @@ export const entryId = 'c7_homeb_drow_fungal_stonehouse';
 
 const VS = 1 / 16; // 0.0625m human-scale voxel grain
 const GRADE = 16; // 16 * 0.0625m = 1.00m solid basalt foundation skirt -> minY = -1.0m
-const ORIGIN_Y = -(GRADE * VS);
+const ORIGIN_Y = 0;
 
 const MAT_METAL = 'forged_metal';
 const MAT_LAMP = 'emissive_lamp';
@@ -78,7 +77,6 @@ export const facadePlan = Object.freeze({
 });
 
 export const spec = Object.freeze({
-  voxelSizeMeters: VS,
   id: entryId,
   name: '卓尔菌盖黑曜石民居',
   nameEn: 'Drow Fungal Slate Stonehouse',
@@ -168,19 +166,19 @@ export const interiorMeta = Object.freeze({
 
 // Subterranean Obsidian-Basalt, Silver Filigree & Bioluminescent Fungal Palette
 const PAL = Object.freeze({
-  basaltDeep: 0x1d1b26,
-  basaltMid: 0x2f2b3d,
-  basaltLight: 0x454059,
-  slateTrim: 0x5c5675,
-  obsidianTile: 0x252233,
-  silverVein: 0x8f9ab2,
-  silverFiligree: 0xb2bfd6,
-  darkWood: 0x33273b,
-  silverWood: 0x4f435c,
-  capDeep: 0x352554,
-  capViolet: 0x523980,
-  capIndigo: 0x38467a,
-  capRim: 0x6c4fa3,
+  basaltDeep: 0x2d293b,
+  basaltMid: 0x423c54,
+  basaltLight: 0x595170,
+  slateTrim: 0x766c91,
+  obsidianTile: 0x353045,
+  silverVein: 0x9aa6bf,
+  silverFiligree: 0xc2cde3,
+  darkWood: 0x3d2f47,
+  silverWood: 0x5a4c69,
+  capDeep: 0x3a285c,
+  capViolet: 0x583f8a,
+  capIndigo: 0x43518a,
+  capRim: 0x7356ab,
   gillGlow: 0x4fd2ff,
   gillViolet: 0x9b6bff,
   sporeBright: 0x8ae8ff,
@@ -189,19 +187,19 @@ const PAL = Object.freeze({
   silkSilver: 0xa29cc4,
   incenseEmber: 0xc96bff,
   lampCyan: 0x7aeaff,
+  lampWarm: 0xffd28a,
 });
 
-const P_BASALT = paint('ashlar', PAL.basaltMid); // subterranean_obsidian_basalt
-const P_FUNGAL_CAP = paint('tile', PAL.capViolet); // bioluminescent_fungal_cap
-
-function obsidianBasalt(x, y, z) {
-  return P_BASALT(x, y, z);
-}
+const obsidianBasalt = paint('ashlar', PAL.basaltMid);
 
 function fungalCapColor(x, y, z) {
-  const spot = ((x * 7 + y * 13 + z * 11) & 31) === 0;
-  if (spot) return PAL.sporeBright;
-  return P_FUNGAL_CAP(x, y, z);
+  const dx = x - MID_X;
+  const dz = z - MID_Z;
+  const ang = Math.atan2(dz, dx);
+  const rib = Math.floor(((ang + Math.PI) / (Math.PI * 2)) * 24) % 2;
+  if (y >= 118) return rib === 0 ? PAL.capIndigo : PAL.capViolet;
+  if (y >= 102) return rib === 0 ? PAL.capViolet : PAL.capDeep;
+  return rib === 0 ? PAL.capRim : PAL.capDeep;
 }
 
 /**
@@ -230,7 +228,7 @@ function buildObsidianBodyAndTurret(g, frames, isLod1, panesRaw, clothRaw) {
   g.box(PLAN_A - 2, 88, PLAN_C - 2, PLAN_B + 2, 91, PLAN_D + 2, PAL.slateTrim);
 
   // Hollow out interior living hall
-  g.clear(PLAN_A + 4, 19, PLAN_C + 4, PLAN_B - 4, PLATE - 1, PLAN_D - 4);
+  g.clearBox(PLAN_A + 4, 19, PLAN_C + 4, PLAN_B - 4, PLATE - 1, PLAN_D - 4);
 
   // Four-sided `steppedPier` gothic rib buttresses (corners & mid-bays)
   for (const cx of [28, 56, 104, 132]) {
@@ -249,8 +247,9 @@ function buildObsidianBodyAndTurret(g, frames, isLod1, panesRaw, clothRaw) {
   g.box(60, 68, PLAN_D, 100, 72, PLAN_D + 10, PAL.capViolet); // miniature fungal portico brow
   // Stepped obsidian threshold stairs & clear doorway (`x = 68..92, y = 19..58`)
   g.box(64, 18, PLAN_D + 1, 96, 19, PLAN_D + 13, PAL.slateTrim);
-  g.clear(68, 19, PLAN_D - 5, 92, 57, PLAN_D + 12);
+  g.clearBox(68, 19, PLAN_D - 5, 92, 57, PLAN_D + 12);
   archRing(frames.front, { center: MID_X, spring: 44, radius: 13, thickness: 3, depth: 3, stone: PAL.silverVein, joint: PAL.basaltDeep });
+  g.clearBox(MID_X - 10, 19, PLAN_D - 8, MID_X + 10, 48, PLAN_D + 8);
   // Radial spider-web silver filigree tracery bars in upper portico arch tympanum (`y = 50..59`)
   g.box(MID_X, 50, PLAN_D + 1, MID_X, 59, PLAN_D + 2, PAL.silverFiligree, MAT_METAL);
   g.box(MID_X - 9, 53, PLAN_D + 1, MID_X + 9, 54, PLAN_D + 2, PAL.silverFiligree, MAT_METAL);
@@ -273,10 +272,11 @@ function buildObsidianBodyAndTurret(g, frames, isLod1, panesRaw, clothRaw) {
   // 1) Front flanking lancet windows (`x = 42, 118`, `y = 32..54` & upper `y = 64..82`)
   for (const wx of [42, 118]) {
     for (const [y0, y1] of [[32, 52], [64, 82]]) {
-      g.clear(wx - 5, y0, PLAN_D - 4, wx + 5, y1, PLAN_D + 3);
+      g.clearBox(wx - 5, y0, PLAN_D - 4, wx + 5, y1, PLAN_D + 3);
       g.box(wx - 7, y0 - 2, PLAN_D - 2, wx + 7, y0, PLAN_D + 3, PAL.silverVein);
       g.box(wx - 7, y1, PLAN_D - 2, wx + 7, y1 + 2, PLAN_D + 3, PAL.slateTrim);
       g.box(wx - 4, y1 + 2, PLAN_D, wx + 4, y1 + 4, PLAN_D + 3, PAL.silverVein); // pointed hood peak
+      g.box(wx - 4, y0 + 1, PLAN_D - 2, wx + 4, y1 - 1, PLAN_D - 2, y0 > 55 ? PAL.lampWarm : PAL.lampCyan, MAT_LAMP);
       g.box(wx, y0, PLAN_D - 1, wx, y1, PLAN_D, PAL.silverFiligree, MAT_METAL);
       if (!isLod1) {
         panesRaw.push({
@@ -291,10 +291,11 @@ function buildObsidianBodyAndTurret(g, frames, isLod1, panesRaw, clothRaw) {
   // 2) Rear gothic windows (`x = 42, 80, 118`, `y = 34..54` & `y = 64..82`) + blind arch relief
   for (const rx of [42, 80]) {
     for (const [y0, y1] of [[34, 52], [64, 82]]) {
-      g.clear(rx - 5, y0, PLAN_C - 3, rx + 5, y1, PLAN_C + 4);
+      g.clearBox(rx - 5, y0, PLAN_C - 3, rx + 5, y1, PLAN_C + 4);
       g.box(rx - 7, y0 - 2, PLAN_C - 3, rx + 7, y0, PLAN_C + 2, PAL.silverVein);
       g.box(rx - 7, y1, PLAN_C - 3, rx + 7, y1 + 2, PLAN_C + 2, PAL.slateTrim);
       g.box(rx - 4, y1 + 2, PLAN_C - 3, rx + 4, y1 + 4, PLAN_C, PAL.silverVein);
+      g.box(rx - 4, y0 + 1, PLAN_C + 2, rx + 4, y1 - 1, PLAN_C + 2, y0 > 55 ? PAL.lampWarm : PAL.lampCyan, MAT_LAMP);
       g.box(rx, y0, PLAN_C, rx, y1, PLAN_C + 1, PAL.silverFiligree, MAT_METAL);
       if (!isLod1) {
         panesRaw.push({
@@ -310,10 +311,11 @@ function buildObsidianBodyAndTurret(g, frames, isLod1, panesRaw, clothRaw) {
   for (const wz of [48, 92]) {
     // West windows (`x = PLAN_A`)
     for (const [y0, y1] of [[34, 52], [64, 82]]) {
-      g.clear(PLAN_A - 3, y0, wz - 5, PLAN_A + 4, y1, wz + 5);
+      g.clearBox(PLAN_A - 3, y0, wz - 5, PLAN_A + 4, y1, wz + 5);
       g.box(PLAN_A - 3, y0 - 2, wz - 7, PLAN_A + 2, y0, wz + 7, PAL.silverVein);
       g.box(PLAN_A - 3, y1, wz - 7, PLAN_A + 2, y1 + 2, wz + 7, PAL.slateTrim);
       g.box(PLAN_A - 3, y1 + 2, wz - 4, PLAN_A, y1 + 4, wz + 4, PAL.silverVein);
+      g.box(PLAN_A + 2, y0 + 1, wz - 4, PLAN_A + 2, y1 - 1, wz + 4, y0 > 55 ? PAL.lampWarm : PAL.lampCyan, MAT_LAMP);
       g.box(PLAN_A, y0, wz, PLAN_A + 1, y1, wz, PAL.silverFiligree, MAT_METAL);
       if (!isLod1) {
         panesRaw.push({
@@ -327,10 +329,11 @@ function buildObsidianBodyAndTurret(g, frames, isLod1, panesRaw, clothRaw) {
     // East window on south bay (`z = 92`)
     if (wz === 92) {
       for (const [y0, y1] of [[34, 52], [64, 82]]) {
-        g.clear(PLAN_B - 4, y0, wz - 5, PLAN_B + 3, y1, wz + 5);
+        g.clearBox(PLAN_B - 4, y0, wz - 5, PLAN_B + 3, y1, wz + 5);
         g.box(PLAN_B - 2, y0 - 2, wz - 7, PLAN_B + 3, y0, wz + 7, PAL.silverVein);
         g.box(PLAN_B - 2, y1, wz - 7, PLAN_B + 3, y1 + 2, wz + 7, PAL.slateTrim);
         g.box(PLAN_B, y1 + 2, wz - 4, PLAN_B + 3, y1 + 4, wz + 4, PAL.silverVein);
+        g.box(PLAN_B - 2, y0 + 1, wz - 4, PLAN_B - 2, y1 - 1, wz + 4, y0 > 55 ? PAL.lampWarm : PAL.lampCyan, MAT_LAMP);
         g.box(PLAN_B - 1, y0, wz, PLAN_B, y1, wz, PAL.silverFiligree, MAT_METAL);
         if (!isLod1) {
           panesRaw.push({
@@ -346,9 +349,9 @@ function buildObsidianBodyAndTurret(g, frames, isLod1, panesRaw, clothRaw) {
 
   // Side Geothermal Incense & Hearth Stone Turret (`x = 117..139, z = 33..43, y = 18..140`)
   g.box(117, 18, 33, 139, 56, 43, obsidianBasalt);
-  g.box(116, 55, 32, 140, 57, 44, paint('metal', PAL.silverVein));
+  g.box(116, 55, 32, 140, 57, 44, PAL.silverVein);
   // Hearth firebox opening facing into living hall (`x = 116..123, y = 19..34`)
-  g.clear(116, 19, 36, 124, 34, 40);
+  g.clearBox(116, 19, 36, 124, 34, 40);
   g.box(120, 20, 36, 124, 23, 40, PAL.incenseEmber, MAT_LAMP);
   // Rising octagonal-faceted stone incense flue tower (`y = 57..140`)
   g.box(INCENSE_FLUE.x0 - 3, 57, INCENSE_FLUE.z0 - 3, INCENSE_FLUE.x1 + 3, INCENSE_FLUE.topY - 6, INCENSE_FLUE.z1 + 3, obsidianBasalt);
@@ -359,8 +362,8 @@ function buildObsidianBodyAndTurret(g, frames, isLod1, panesRaw, clothRaw) {
 
   // Interior Ground Living Hall Furnishings & Mezzanine Loft (`y = 19..94`)
   // Central Obsidian Herbal Alchemy Table (`x = 68..92, z = 64..78, y = 19..30`)
-  g.box(68, 19, 64, 92, 29, 78, paint('timber', PAL.darkWood));
-  g.box(67, 29, 63, 93, 30, 79, paint('tile', PAL.slateTrim));
+  g.box(68, 19, 64, 92, 29, 78, PAL.darkWood);
+  g.box(67, 29, 63, 93, 30, 79, PAL.slateTrim);
   g.box(74, 31, 68, 78, 34, 72, PAL.lampCyan, MAT_LAMP); // glowing alchemy specimen jar
   // Solid Stepped Obsidian-and-Silverwood Interior Staircase along West Wall (`x = 29..39, z = 54..92`)
   for (let s = 0; s < 24; s++) {
@@ -371,7 +374,7 @@ function buildObsidianBodyAndTurret(g, frames, isLod1, panesRaw, clothRaw) {
   }
   // Mezzanine Sleeping Loft Deck (`y = 65..66, x = 28..116, z = 28..64`) + Balustrade
   g.box(28, 65, 28, 116, LOFT_Y, 64, PAL.silverWood);
-  g.clear(29, 64, 52, 40, 68, 64); // stairwell hatch
+  g.clearBox(29, 64, 52, 40, 68, 64); // stairwell hatch
   g.box(40, 76, 63, 116, 78, 64, PAL.silverVein);
   for (let bx = 42; bx <= 114; bx += 6) {
     g.box(bx, 67, 63, bx + 1, 76, 64, PAL.darkWood);
@@ -419,10 +422,8 @@ function buildFungalCapRoofAndCarveFlue(g) {
         const gz = MID_Z + dz;
         if (gx < 2 || gx >= DIM_X - 2 || gz < 2 || gz >= DIM_Z - 2) continue;
 
-        if (s <= 3) {
-          // Glowing azure-cyan & violet scalloped rim gills on lower overhang
-          const isGillRib = ((Math.abs(dx) + Math.abs(dz)) & 3) === 0;
-          g.box(gx, y, gz, gx + 1, y + 1, gz + 1, isGillRib ? PAL.gillGlow : PAL.capRim, isGillRib ? MAT_LAMP : undefined);
+        if (s <= 2) {
+          g.box(gx, y, gz, gx + 1, y + 1, gz + 1, PAL.capRim);
         } else {
           g.box(gx, y, gz, gx + 1, y + 1, gz + 1, fungalCapColor);
         }
@@ -460,28 +461,13 @@ function buildFungalCapRoofAndCarveFlue(g) {
     }
   }
 
-  // Side Organic Shelf-Fungi Canopies anchored into West Wall & East Incense Turret (100% 6-connected!)
-  for (const [sx, sy, sz, sr] of [[PLAN_A - 2, 60, 70, 14], [PLAN_B + 2, 74, 68, 12]]) {
-    for (let s = 0; s < 8; s++) {
-      const r = Math.max(3, Math.round(sr * Math.sqrt(1 - (s / 8) * (s / 8))));
-      for (let dx = -r; dx <= r; dx += 2) {
-        for (let dz = -r; dz <= r; dz += 2) {
-          if (dx * dx + dz * dz > r * r) continue;
-          const gx = sx + dx;
-          const gz = sz + dz;
-          if (gx > 2 && gx < DIM_X - 2 && gz > 2 && gz < DIM_Z - 2) {
-            g.box(gx, sy + s, gz, gx + 1, sy + s + 1, gz + 1, s === 0 ? PAL.gillGlow : PAL.capViolet, s === 0 ? MAT_LAMP : undefined);
-          }
-        }
-      }
-    }
-  }
+  // Side shelf-fungi caps removed to eliminate floating protrusion artifacts
 
   // FINAL PASS: Carve the Geothermal Incense Flue 100% unobstructed from hearth to open sky!
-  g.clear(INCENSE_FLUE.x0, 24, INCENSE_FLUE.z0, INCENSE_FLUE.x1, INCENSE_FLUE.topY + 4, INCENSE_FLUE.z1);
+  g.clearBox(INCENSE_FLUE.x0, 24, INCENSE_FLUE.z0, INCENSE_FLUE.x1, INCENSE_FLUE.topY + 4, INCENSE_FLUE.z1);
 }
 
-function _s2w6BaseBuild(id = entryId, ctx = {}) {
+export function build(id = entryId, ctx = {}) {
   const isLod1 = ctx.lod === 1;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
   const frames = {
@@ -533,83 +519,3 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
 
   return h;
 }
-
-// [s2w6-upgrade] Pure-data Wave 6 interface upgrade (zero geometry rewrite)
-export const interactionSockets = Object.freeze([{"id":"sock_main_threshold_door","kind":"door","approachLocal":{"position":{"x":0,"y":0.125,"z":4.4375},"yaw":0},"contactLocal":{"position":{"x":0,"y":0.125,"z":3.5375},"yaw":0},"exitLocal":{"position":{"x":0,"y":0.125,"z":4.4375},"yaw":3.1416}},{"id":"sock_primary_work_station","kind":"station","approachLocal":{"position":{"x":-0.945,"y":0.125,"z":0.1969},"yaw":3.1416},"contactLocal":{"position":{"x":-0.945,"y":0.125,"z":-0.5531},"yaw":3.1416},"exitLocal":{"position":{"x":-0.945,"y":0.125,"z":0.1969},"yaw":6.2832}},{"id":"sock_supply_storage_chest","kind":"storage","approachLocal":{"position":{"x":0.945,"y":0.125,"z":0.0363},"yaw":3.1416},"contactLocal":{"position":{"x":0.945,"y":0.125,"z":-0.6637},"yaw":3.1416},"exitLocal":{"position":{"x":0.945,"y":0.125,"z":0.0363},"yaw":6.2832}},{"id":"sock_hearth_lantern_light","kind":"light","approachLocal":{"position":{"x":0,"y":1.525,"z":0.65},"yaw":0},"contactLocal":{"position":{"x":0,"y":1.525,"z":0},"yaw":0},"exitLocal":{"position":{"x":0,"y":1.525,"z":0.65},"yaw":3.1416}}]);
-export const furnishingMeta = Object.freeze({ interactionSockets });
-export const atomicSpec = Object.freeze({"version":1,"ports":[{"id":"main_threshold_door","kind":"door","socket":"sock_main_threshold_door","at":[0,0.125,3.5375]},{"id":"primary_work_station","kind":"station","socket":"sock_primary_work_station","at":[-0.945,0.125,-0.5531],"domain":"cooking"},{"id":"supply_storage_chest","kind":"storage","socket":"sock_supply_storage_chest","at":[0.945,0.125,-0.6637],"accepts":["goods","supplies"],"slots":12},{"id":"hearth_lantern_light","kind":"light","socket":"sock_hearth_lantern_light","at":[0,1.525,0]}]});
-export const kineticParts = Object.freeze([]);
-const _S2W6_FLOORS = Object.freeze([0,1]);
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[9.8,10.175,8.175],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-1.9152,0.25,0],"yaw":0,"sizeM":[0.8,1.4,0.25],"options":["trim_standard","trim_weathered"]},{"id":"stair_plan_primary_f0_f1","kind":"stair","at":[-1.6416,0.25,0],"yaw":0,"sizeM":[0.93,3.2,3.27],"options":["stair_plan_primary_f0_f1_flight"]},{"id":"stair_plan_alt_f0_f1","kind":"stair","at":[-1.9152,0.25,0],"yaw":0,"sizeM":[0.93,3.2,3.27],"options":["stair_plan_alt_f0_f1_flight"]}],"variants":[{"id":"stair_plan_primary_f0_f1_flight","kind":"stair","widthM":0.85,"points":[[0,0,-1.15],[0,3,1.15]]},{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_hearth_hall","floorId":0,"kind":"hall","x":-1.6416,"z":0,"hx":1.7784,"hz":2.8025,"floorY":0.25,"ceiling":2.85},{"roomId":"f0_pantry_store","floorId":0,"kind":"storage","x":1.8184,"z":0,"hx":1.6016,"hz":2.8025,"floorY":0.25,"ceiling":2.85},{"roomId":"f1_sleeping_loft","floorId":1,"kind":"storage","x":-1.6416,"z":0,"hx":1.7784,"hz":2.8025,"floorY":3.25,"ceiling":3.25},{"roomId":"f1_solar_room","floorId":1,"kind":"bedroom","x":1.8184,"z":0,"hx":1.6016,"hz":2.8025,"floorY":3.25,"ceiling":3.25}],"connectors":[{"id":"door_plan_primary_f0","kind":"doorway","from":"f0_hearth_hall","to":"f0_pantry_store","points":[[-0.7524,0.25,0],[1.0176,0.25,0]]},{"id":"door_plan_primary_f1","kind":"doorway","from":"f1_sleeping_loft","to":"f1_solar_room","points":[[-0.7524,3.25,0],[1.0176,3.25,0]]},{"id":"stair_plan_primary_f0_f1","kind":"stair","from":"f0_hearth_hall","to":"f1_sleeping_loft"}],"targets":[{"id":"target_f0_hearth_hall","kind":"room","at":[-1.6416,0.25,0]},{"id":"target_f0_pantry_store","kind":"room","at":[1.8184,0.25,0]},{"id":"target_f1_sleeping_loft","kind":"room","at":[-1.6416,3.25,0]},{"id":"target_f1_solar_room","kind":"room","at":[1.8184,3.25,0]}],"parts":[{"id":"finish_trim","roomId":"f0_hearth_hall"}]},{"id":"stair_plan_alt_f0_f1_flight","kind":"stair","widthM":0.85,"points":[[0,0,-1.15],[0,3,1.15]]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_hearth_hall","floorId":0,"kind":"hall","x":-1.9152,"z":0,"hx":1.5048,"hz":2.8025,"floorY":0.25,"ceiling":2.85},{"roomId":"f0_pantry_store","floorId":0,"kind":"storage","x":1.5448,"z":0,"hx":1.8752,"hz":2.8025,"floorY":0.25,"ceiling":2.85},{"roomId":"f1_sleeping_loft","floorId":1,"kind":"storage","x":-1.9152,"z":0,"hx":1.5048,"hz":2.8025,"floorY":3.25,"ceiling":3.25},{"roomId":"f1_solar_room","floorId":1,"kind":"bedroom","x":1.5448,"z":0,"hx":1.8752,"hz":2.8025,"floorY":3.25,"ceiling":3.25}],"connectors":[{"id":"door_plan_alt_f0","kind":"doorway","from":"f0_hearth_hall","to":"f0_pantry_store","points":[[-1.1628,0.25,0],[0.6072,0.25,0]]},{"id":"door_plan_alt_f1","kind":"doorway","from":"f1_sleeping_loft","to":"f1_solar_room","points":[[-1.1628,3.25,0],[0.6072,3.25,0]]},{"id":"stair_plan_alt_f0_f1","kind":"stair","from":"f0_hearth_hall","to":"f1_sleeping_loft"}],"targets":[{"id":"target_f0_hearth_hall","kind":"room","at":[-1.9152,0.25,0]},{"id":"target_f0_pantry_store","kind":"room","at":[1.5448,0.25,0]},{"id":"target_f1_sleeping_loft","kind":"room","at":[-1.9152,3.25,0]},{"id":"target_f1_solar_room","kind":"room","at":[1.5448,3.25,0]}],"parts":[{"id":"finish_trim","roomId":"f0_hearth_hall"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
-export function build(...args) {
-  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
-  const handle = _s2w6BaseBuild(...args);
-  if (handle && typeof handle === 'object') {
-    const layout = ctx?.layout;
-    const variantKey = layout?.variantKey ?? null;
-    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
-    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'finish_trim' && s?.variantId === 'trim_weathered');
-    if (altPlan || altTrim) {
-      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
-        ? handle.object3D.buffers
-        : Array.isArray(handle.buffers) && handle.buffers.length
-          ? handle.buffers
-          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
-      for (const b of bufs) {
-        if (b?.colors && b.colors.length >= 3) {
-          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
-          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
-          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
-          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
-          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
-          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
-          break;
-        }
-      }
-    }
-    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
-    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _S2W6_FLOORS;
-    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: 'enterable' });
-    handle.roomKit = roomKit;
-    handle.atomicSpec = atomicSpec;
-    if (Array.isArray(handle.glassPanes) && handle.glassPanes.length) {
-      handle.glassPanes = handle.glassPanes.map((gp) => {
-        const pos = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : [0, 1.5, 0]);
-        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : 0);
-        const rot = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7];
-        const tint = typeof gp.tint === 'number' && Number.isFinite(gp.tint) ? gp.tint : (typeof gp.color === 'number' && Number.isFinite(gp.color) ? gp.color : 0x8ea4a8);
-        return gp.opacity !== undefined ? { position: pos, rotation: rot, size: sz, tint, opacity: gp.opacity } : { position: pos, rotation: rot, size: sz, tint };
-      });
-    }
-    if (Array.isArray(handle.clothParts) && handle.clothParts.length) {
-      handle.clothParts = handle.clothParts.map((cp) => {
-        const pos = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : [0, 2.0, 0]);
-        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : 0);
-        const rot = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1];
-        const tint = typeof cp.tint === 'number' && Number.isFinite(cp.tint) ? cp.tint : (typeof cp.color === 'number' && Number.isFinite(cp.color) ? cp.color : 0x8b3a2e);
-        const out = { position: pos, rotation: rot, size: sz, tint };
-        if (cp.pin === 'top' || cp.pin === 'left') out.pin = cp.pin;
-        if (typeof cp.amplitude === 'number' && Number.isFinite(cp.amplitude)) out.amplitude = cp.amplitude;
-        if (typeof cp.phase === 'number' && Number.isFinite(cp.phase)) out.phase = cp.phase;
-        return out;
-      });
-    }
-    handle.interactionSockets = interactionSockets;
-    handle.furnishingMeta = Object.freeze({ ...(handle.furnishingMeta && typeof handle.furnishingMeta === 'object' ? handle.furnishingMeta : {}), interactionSockets });
-    if (Array.isArray(handle.kineticParts) && handle.kineticParts.length) {
-      const childNames = new Set((handle.object3D?.children ?? []).map((c) => c?.name).filter(Boolean));
-      const validModes = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator', 'wind']);
-      const validK = handle.kineticParts.filter((p) => p && typeof p.node === 'string' && validModes.has(p.mode) && childNames.has(p.node));
-      if (validK.length !== handle.kineticParts.length) {
-        handle.kineticMetadata = handle.kineticMetadata ?? handle.kineticParts;
-        handle.kineticParts = validK;
-      }
-    } else if (!Array.isArray(handle.kineticParts)) {
-      handle.kineticParts = kineticParts;
-    }
-  }
-  return handle;
-}
-export const buildVisual = build;

@@ -155,6 +155,8 @@ export const APEX_MONSTER_SPECS = Object.freeze([
   // =========================================================================
   Object.freeze({
     id: 'c7_apex_icecrown_mammoth',
+    eyeSocketStyle: 'optionB_recessed',
+    expectedEyeCount: 2,
     apexFamilySlug: 'icecrown_mammoth',
     habitatZone: 'tundra_permafrost',
     threatTier: 'S',
@@ -164,7 +166,7 @@ export const APEX_MONSTER_SPECS = Object.freeze([
     category: 'creature',
     rigCategory: 'colossus',
     sizeTier: 'colossal_megafauna',
-    voxelSizeMeters: 0.072,
+    voxelSizeMeters: 0.036,
     gridDims: [43, 46, 69],
     bounds: Object.freeze({ min: Object.freeze({ x: -0.612, y: 0, z: -2.16 }), max: Object.freeze({ x: 0.612, y: 2.448, z: 2.16 }) }),
     declaredPrimitives: 148,
@@ -1428,6 +1430,7 @@ export const APEX_MONSTER_SPECS = Object.freeze([
   // =========================================================================
   Object.freeze({
     id: 'c7_apex_crystalcluster_blinddrake',
+    eyelessWaiver: true,
     apexFamilySlug: 'crystalcluster_blinddrake',
     habitatZone: 'subterranean_gloom_cavern',
     threatTier: 'S',

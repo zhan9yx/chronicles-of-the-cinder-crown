@@ -1,16 +1,11 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
-
-const qPaint = (kind, hex, step = 8) => {
-  const fn = paint(kind, hex);
-  return (x, y, z) => fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
-};
+import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_dws_str_echo_resonance_seal_pillar';
 
 const VS = 1 / 16; // 0.0625 m
 const GRADE = 14;
-const MIN_Y = -(GRADE * VS); // -0.875 m
+const MIN_Y = 0;
 
 const W = 192;
 const H = 188;
@@ -28,16 +23,16 @@ const MID_Y = 58;
 const PLATE = 94;
 
 const PALETTE = Object.freeze({
-  basaltDark: qPaint('ashlar', 0x262933, 8),
-  basaltMid: qPaint('ashlar', 0x3b404f, 8),
-  basaltLight: qPaint('ashlar', 0x586073, 8),
-  slatePale: qPaint('ashlar', 0x8d96ab, 8),
-  slateIvory: qPaint('ashlar', 0xbac2d4, 8),
-  indigoSlateDark: qPaint('tile', 0x2a2f4d, 8),
-  indigoSlateMid: qPaint('tile', 0x3e4670, 8),
-  bronzeDark: qPaint('metal', 0x69502a, 8),
-  bronzeBright: qPaint('metal', 0xc99f4c, 8),
-  runeTeal: qPaint('glaze', 0x3b7d8c, 8),
+  basaltDark: 0x262933,
+  basaltMid: 0x3b404f,
+  basaltLight: 0x586073,
+  slatePale: 0x8d96ab,
+  slateIvory: 0xbac2d4,
+  indigoSlateDark: 0x2a2f4d,
+  indigoSlateMid: 0x3e4670,
+  bronzeDark: 0x69502a,
+  bronzeBright: 0xc99f4c,
+  runeTeal: 0x3b7d8c,
   clothIndigo: 0x2f3b6e,
   clothViolet: 0x574182,
   clothSilver: 0xc2cde0,
@@ -225,39 +220,7 @@ function carveEchoWindowX(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
   });
 }
 
-
-export const kineticParts = Object.freeze([]);
-
-export const interactionSockets = Object.freeze([
-  Object.freeze({
-    id: 'south_seal_pillar_altar',
-    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 5.3 }) }),
-    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 3.9 }) }),
-    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 5.5 }) }),
-  }),
-]);
-
-export const furnishingMeta = Object.freeze({
-  functionalSlotType: 'seal_pillar',
-  interactionSockets,
-});
-
-export const atomicSpec = Object.freeze({
-  version: 1,
-  ports: Object.freeze([
-    Object.freeze({
-      id: 'seal_pillar_station',
-      kind: 'station',
-      domain: 'echo_resonance',
-      socket: 'south_seal_pillar_altar',
-      at: Object.freeze([0, 0, 3.9]),
-    }),
-  ]),
-});
-
-export const roomKit = {"slots":[{"id":"plan_slot","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.07,10.57,10.82],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[1.5,1.5,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"echo_resonance_sanctum","floorId":0,"floorY":0,"ceiling":4,"kind":"seal_sanctum","x":0,"z":0,"hx":3.2,"hz":3.2}],"connectors":[],"targets":[{"id":"target_seal_sanctum","kind":"resonance","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"echo_resonance_sanctum"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"echo_resonance_sanctum","floorId":0,"floorY":0,"ceiling":4,"kind":"seal_sanctum","x":-1.4705,"z":0,"hx":1.7295,"hz":3.2},{"roomId":"echo_resonance_sanctum_alcove","floorId":0,"floorY":0,"ceiling":4,"kind":"alcove","x":1.8545,"z":0,"hx":1.3455,"hz":3.2}],"connectors":[{"id":"door_alt_echo_resonance_sanctum_alcove","kind":"doorway","from":"echo_resonance_sanctum","to":"echo_resonance_sanctum_alcove","points":[[-0.4328,0,0],[1.0472,0,0]]}],"targets":[{"id":"target_seal_sanctum","kind":"resonance","at":[-1.4705,0,0]},{"id":"echo_resonance_sanctum_alcove_target","kind":"room","at":[1.8545,0,0]}],"parts":[{"id":"finish_trim","roomId":"echo_resonance_sanctum"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
-
-function _buildRoomKitBase(id = entryId, ctx = {}) {
+export function build(id = entryId, ctx = {}) {
   const isLod1 = (ctx && ctx.lodLevel) === 1;
   const g = grid(W, H, D, VS);
   const paneRecords = [];
@@ -478,8 +441,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   for (let step = 0; step <= 26; step += 2) {
     const ry = PLATE + step;
     const hw = CANOPY_SPAN - Math.round(step * 1.7);
-    const col = step % 6 === 0 ? PALETTE.bronzeBright : step % 4 === 0 ? PALETTE.indigoSlateDark : PALETTE.indigoSlateMid;
-    const mat = step % 6 === 0 ? 'metal' : undefined;
+    const col = (step === 0 || step === 26) ? PALETTE.bronzeBright : step % 4 === 0 ? PALETTE.indigoSlateDark : PALETTE.indigoSlateMid;
+    const mat = (step === 0 || step === 26) ? 'metal' : undefined;
     g.box(MID_X - hw, ry, MID_Z - hw, MID_X + hw, ry + 2, MID_Z + hw, col, mat);
     if (hw > 14) {
       g.clear(MID_X - hw + 5, ry, MID_Z - hw + 5, MID_X + hw - 5, ry + 2, MID_Z + hw - 5);
@@ -506,8 +469,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     const ry = DRUM_Y1 + s;
     const t = s / 24;
     const r = Math.max(4, Math.round(34 * Math.sqrt(Math.max(0, 1 - t * t))));
-    const dCol = s % 6 === 0 ? PALETTE.bronzeBright : PALETTE.indigoSlateDark;
-    const mat = s % 6 === 0 ? 'metal' : undefined;
+    const dCol = (s === 0 || s === 24) ? PALETTE.bronzeBright : PALETTE.indigoSlateDark;
+    const mat = (s === 0 || s === 24) ? 'metal' : undefined;
     g.box(MID_X - r, ry, MID_Z - r, MID_X + r, ry + 2, MID_Z + r, dCol, mat);
     if (r > 8) {
       g.clear(MID_X - r + 4, ry, MID_Z - r + 4, MID_X + r - 4, ry + 2, MID_Z + r - 4);
@@ -546,33 +509,15 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   }
 
   // 8. Acoustic Rune Silk Banners & Long Seal Curtains (16 clothParts, all pin: 'top')
-  // 4 Portal flanking long seal curtains
+  // 4 Corner acoustic rune silk banners clear of portals and side windows
   for (const [bx, bz, col] of [
-    [MID_X - 15, D_WALL + 4, PALETTE.clothIndigo],
-    [MID_X + 15, D_WALL + 4, PALETTE.clothViolet],
-    [MID_X - 15, C - 4, PALETTE.clothViolet],
-    [MID_X + 15, C - 4, PALETTE.clothIndigo],
-  ]) {
-    clothRecords.push({ x: bx, y: DOOR_SPRING, z: bz, w: 0.82, h: 2.0, tint: col });
-  }
-  // 4 Corner acoustic rune silk banners
-  for (const [bx, bz, col] of [
-    [A - 6, C + 14, PALETTE.clothGold],
-    [B + 6, C + 14, PALETTE.clothSilver],
-    [A - 6, D_WALL - 14, PALETTE.clothSilver],
-    [B + 6, D_WALL - 14, PALETTE.clothGold],
+    [A - 5, C + 12, PALETTE.clothGold],
+    [B + 5, C + 12, PALETTE.clothSilver],
+    [A - 5, D_WALL - 12, PALETTE.clothSilver],
+    [B + 5, D_WALL - 12, PALETTE.clothGold],
   ]) {
     g.box(bx - 1, PLATE - 7, bz - 1, bx + 1, PLATE - 6, bz + 1, PALETTE.bronzeBright, 'metal');
-    clothRecords.push({ x: bx, y: PLATE - 19, z: bz, w: 0.8, h: 1.95, tint: col });
-  }
-  // 4 Side colonnade acoustic silk drapes
-  for (const [bx, bz, col] of [
-    [A - 6, MID_Z - 14, PALETTE.clothIndigo],
-    [A - 6, MID_Z + 14, PALETTE.clothViolet],
-    [B + 6, MID_Z - 14, PALETTE.clothViolet],
-    [B + 6, MID_Z + 14, PALETTE.clothIndigo],
-  ]) {
-    clothRecords.push({ x: bx, y: PLATE - 18, z: bz, w: 0.8, h: 1.85, tint: col });
+    clothRecords.push({ x: bx, y: PLATE - 15, z: bz, w: 0.48, h: 1.25, tint: col });
   }
   // 4 Interior seal banners framing the central pillar
   for (const [sx, sz, col] of [
@@ -651,51 +596,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   handle.spec = spec;
   handle.facadePlan = facadePlan;
   handle.interiorMeta = interiorMeta;
-  handle.kineticParts = kineticParts;
-  handle.interactionSockets = interactionSockets;
-  handle.furnishingMeta = furnishingMeta;
-  handle.atomicSpec = atomicSpec;
-  handle.roomKit = roomKit;
+  handle.kineticParts = [];
   handle.kineticMetadata = KINETIC_METADATA;
 
   return shiftHandleY(handle, MIN_Y);
 }
-
-const _ROOMKIT_FLOORS = Object.freeze([0]);
-export function build(...args) {
-  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
-  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
-  if (handle && typeof handle === 'object') {
-    const layout = ctx?.layout;
-    const variantKey = layout?.variantKey ?? null;
-    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
-    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
-    if (altPlan || altTrim) {
-      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
-        ? handle.object3D.buffers
-        : Array.isArray(handle.buffers) && handle.buffers.length
-          ? handle.buffers
-          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
-      for (const b of bufs) {
-        if (b?.colors && b.colors.length >= 3) {
-          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
-          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
-          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
-          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
-          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
-          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
-          break;
-        }
-      }
-    }
-    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
-    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
-    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
-    if (!handle.roomKit) handle.roomKit = roomKit;
-    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
-    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
-    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
-  }
-  return handle;
-}
-export const buildVisual = build;

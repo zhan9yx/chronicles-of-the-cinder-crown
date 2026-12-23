@@ -36,7 +36,7 @@ export const entryId = 'c7_town_market_arcade_t3';
 
 const VS = 1 / 16; // 0.0625m architectural grain
 const GRADE = 16; // 16 * 0.0625m = 1.00m solid bluestone foundation skirt -> minY = -1.0m
-const ORIGIN_Y = -(GRADE * VS);
+const ORIGIN_Y = 0;
 
 const MAT_METAL = 'forged_metal';
 const MAT_LAMP = 'emissive_lamp';
@@ -62,7 +62,7 @@ const HEARTH_FLUE = Object.freeze({ x0: 174, x1: 178, z0: 28, z1: 32, topY: 164 
 const HALF_X = DIM_X * 0.5;
 const HALF_Z = DIM_Z * 0.5;
 const toX = (gx) => +((gx - HALF_X) * VS).toFixed(4);
-const toY = (gy) => +((gy - GRADE) * VS).toFixed(4);
+const toY = (gy) => +(gy * VS).toFixed(4);
 const toZ = (gz) => +((gz - HALF_Z) * VS).toFixed(4);
 
 const FLOOR1_M = toY(FLOOR_1_Y);
@@ -241,34 +241,30 @@ const PAL = Object.freeze({
   stoneTrim: 0xa69b86,
   paverA: 0xc7bfb0,
   paverB: 0x8d949e,
-  timberDark: paint('timber', 0x4a3524),
-  timberOak: paint('timber', 0x6b4d34),
-  timberLight: paint('timber', 0x8a6546),
+  timberDark: 0x4a3524,
+  timberOak: 0x6b4d34,
+  timberLight: 0x8a6546,
   copperVerdigris: 0x437a6f,
-  copperDark: paint('metal', 0x2f5951),
-  bronzeGold: paint('metal', 0xb08444),
+  copperDark: 0x2f5951,
+  bronzeGold: 0xb08444,
   roofSlateA: 0x3f4c59,
   roofSlateB: 0x506070,
   ironDark: 0x282c33,
   windowWarm: 0xf2c97d,
   lanternGlow: 0xffb84d,
   hearthEmber: 0xff7b24,
-  awningCrimson: paint('silk', 0x9c332b),
+  awningCrimson: 0x9c332b,
   awningCream: 0xebe2cc,
-  awningNavy: paint('silk', 0x2f4b6e),
-  awningGold: paint('silk', 0xc9963b),
+  awningNavy: 0x2f4b6e,
+  awningGold: 0xc9963b,
 });
 
-function limestoneCourse(x, y, z) {
-  const h = ((x >> 3) + (y >> 2) + (z >> 3)) % 3;
-  if (h === 0) return PAL.stoneCream;
-  if (h === 1) return PAL.stoneWarm;
-  return PAL.stoneTrim;
+function coarsePaint(kind, base, step = 12) {
+  const fn = paint(kind, base);
+  return (x, y, z) => fn(Math.floor(x / step) * step + 1, Math.floor(y / step) * step + 1, Math.floor(z / step) * step + 1);
 }
-
-function slateTile(x, y, z) {
-  return (((x >> 2) + (y >> 1) + (z >> 2)) & 1) === 0 ? PAL.roofSlateA : PAL.roofSlateB;
-}
+const limestoneCourse = coarsePaint('ashlar', PAL.stoneCream, 14);
+const slateTile = coarsePaint('tile', PAL.roofSlateA, 12);
 
 /**
  * 1. Deep Solid Bluestone Foundation (`minY = -1.0m`, footprint ~128 m2) & Promenade Paving.
@@ -302,7 +298,7 @@ function buildArcadeAndEmporiumBody(g, frames, isLod1, panesRaw, clothRaw) {
   g.box(PLAN_A - 4, 111, PLAN_C - 4, PLAN_B + 4, 112, PLAN_D + 4, PAL.copperVerdigris, MAT_METAL);
 
   // Hollow out grand two-story interior atrium & galleries
-  g.clear(PLAN_A + 4, 19, PLAN_C + 4, PLAN_B - 4, PLATE - 1, PLAN_D - 4);
+  g.clearBox(PLAN_A + 4, 19, PLAN_C + 4, PLAN_B - 4, PLATE - 1, PLAN_D - 4);
 
   // Four-sided rhythmic `steppedPier` limestone pilasters
   for (const cx of [24, 54, 82, 130, 158, 188]) {
@@ -316,15 +312,15 @@ function buildArcadeAndEmporiumBody(g, frames, isLod1, panesRaw, clothRaw) {
 
   // --- FRONT & REAR 5-BAY STONE COLONNADE ARCADES ---
   // Central triumphal portal (`x = 90..122, y = 19..62`) on Front & Rear
-  g.clear(MID_X - 16, 19, PLAN_D - 4, MID_X + 16, 60, PLAN_D + 4);
-  g.clear(MID_X - 16, 19, PLAN_C - 4, MID_X + 16, 60, PLAN_C + 4);
+  g.clearBox(MID_X - 16, 19, PLAN_D - 4, MID_X + 16, 60, PLAN_D + 4);
+  g.clearBox(MID_X - 16, 19, PLAN_C - 4, MID_X + 16, 60, PLAN_C + 4);
   archRing(frames.front, { center: MID_X, spring: 44, radius: 16, thickness: 4, depth: 4, stone: PAL.stoneCream, joint: PAL.plinthMid, key: PAL.bronzeGold });
   archRing(frames.rear, { center: MID_X, spring: 44, radius: 16, thickness: 4, depth: 4, stone: PAL.stoneCream, joint: PAL.plinthMid, key: PAL.bronzeGold });
 
   // Four flanking colonnade arches on Front & Rear (`x = 39, 68, 144, 173`)
   for (const ax of [39, 68, 144, 173]) {
-    g.clear(ax - 9, 19, PLAN_D - 4, ax + 9, 52, PLAN_D + 4);
-    g.clear(ax - 9, 19, PLAN_C - 4, ax + 9, 52, PLAN_C + 4);
+    g.clearBox(ax - 9, 19, PLAN_D - 4, ax + 9, 52, PLAN_D + 4);
+    g.clearBox(ax - 9, 19, PLAN_C - 4, ax + 9, 52, PLAN_C + 4);
     archRing(frames.front, { center: ax, spring: 40, radius: 9, thickness: 3, depth: 4, stone: PAL.stoneCream, joint: PAL.plinthMid, key: PAL.copperVerdigris });
     archRing(frames.rear, { center: ax, spring: 40, radius: 9, thickness: 3, depth: 4, stone: PAL.stoneCream, joint: PAL.plinthMid, key: PAL.copperVerdigris });
   }
@@ -333,8 +329,8 @@ function buildArcadeAndEmporiumBody(g, frames, isLod1, panesRaw, clothRaw) {
   for (const az of [44, MID_Z, 132]) {
     const r = az === MID_Z ? 12 : 10;
     const topY = az === MID_Z ? 56 : 52;
-    g.clear(PLAN_A - 4, 19, az - r, PLAN_A + 4, topY, az + r);
-    g.clear(PLAN_B - 4, 19, az - r, PLAN_B + 4, topY, az + r);
+    g.clearBox(PLAN_A - 4, 19, az - r, PLAN_A + 4, topY, az + r);
+    g.clearBox(PLAN_B - 4, 19, az - r, PLAN_B + 4, topY, az + r);
     archRing(frames.left, { center: az, spring: 40, radius: r, thickness: 3, depth: 4, stone: PAL.stoneCream, joint: PAL.plinthMid, key: PAL.bronzeGold });
     archRing(frames.right, { center: az, spring: 40, radius: r, thickness: 3, depth: 4, stone: PAL.stoneCream, joint: PAL.plinthMid, key: PAL.bronzeGold });
   }
@@ -372,7 +368,7 @@ function buildArcadeAndEmporiumBody(g, frames, isLod1, panesRaw, clothRaw) {
   g.box(MID_X - 12, 19, MID_Z - 12, MID_X + 12, 27, MID_Z + 12, PAL.stoneTrim);
   g.box(MID_X - 13, 26, MID_Z - 13, MID_X + 13, 27, MID_Z + 13, PAL.stoneCream);
   // Carve dry hollow basin (`floorY = 20, rimY = 27`)
-  g.clear(MID_X - 9, 21, MID_Z - 9, MID_X + 9, 29, MID_Z + 9);
+  g.clearBox(MID_X - 9, 21, MID_Z - 9, MID_X + 9, 29, MID_Z + 9);
   // Central bronze-and-stone fountain pedestal column
   g.box(MID_X - 2, 20, MID_Z - 2, MID_X + 2, 36, MID_Z + 2, PAL.stoneCream);
   g.box(MID_X - 4, 34, MID_Z - 4, MID_X + 4, 36, MID_Z + 4, PAL.copperVerdigris, MAT_METAL);
@@ -392,10 +388,10 @@ function buildArcadeAndEmporiumBody(g, frames, isLod1, panesRaw, clothRaw) {
 
   // 2F wrap-around emporium gallery deck (`FLOOR_2_Y = 72`) with central open skylight atrium
   g.box(24, FLOOR_2_Y, 26, 188, FLOOR_2_Y + 2, 150, PAL.timberOak);
-  g.clear(68, FLOOR_2_Y - 1, 56, 144, FLOOR_2_Y + 4, 120); // central open double-height atrium
+  g.clearBox(68, FLOOR_2_Y - 1, 56, 144, FLOOR_2_Y + 4, 120); // central open double-height atrium
   // Stone-and-bronze atrium balustrade
   g.box(66, FLOOR_2_Y + 3, 54, 146, FLOOR_2_Y + 11, 122, PAL.stoneTrim);
-  g.clear(69, FLOOR_2_Y + 2, 57, 143, FLOOR_2_Y + 12, 119);
+  g.clearBox(69, FLOOR_2_Y + 2, 57, 143, FLOOR_2_Y + 12, 119);
 
   // Twin solid stepped interior staircases (West & East wings climbing north from z=124 to z=92)
   for (const stairX of [28, 172]) {
@@ -405,13 +401,13 @@ function buildArcadeAndEmporiumBody(g, frames, isLod1, panesRaw, clothRaw) {
       g.box(stairX, 19, sz - 1, stairX + 12, sy + 2, sz + 1, PAL.stoneWarm);
       g.box(stairX, sy + 2, sz - 1, stairX + 12, sy + 2, sz + 1, PAL.timberLight);
     }
-    g.clear(stairX, FLOOR_2_Y, 82, stairX + 12, FLOOR_2_Y + 20, 96);
+    g.clearBox(stairX, FLOOR_2_Y, 82, stairX + 12, FLOOR_2_Y + 20, 96);
   }
 
   // --- EAST-REAR GUILD MASTER WARMING HEARTH & STONE-COPPER CHIMNEY ---
   g.box(170, 18, 24, 182, HEARTH_FLUE.topY, 36, limestoneCourse);
   g.box(169, HEARTH_FLUE.topY - 3, 23, 183, HEARTH_FLUE.topY, 37, PAL.copperVerdigris, MAT_METAL);
-  g.clear(173, 20, 29, 179, 31, 38); // open firebox facing south
+  g.clearBox(173, 20, 29, 179, 31, 38); // open firebox facing south
   g.box(174, 20, 29, 178, 22, 33, PAL.hearthEmber, MAT_LAMP);
 
   // --- 2F RECESSED EMPORIUM DISPLAY WINDOWS (`24 glassPanes`) & CORBEL BRACKETS ---
@@ -421,30 +417,52 @@ function buildArcadeAndEmporiumBody(g, frames, isLod1, panesRaw, clothRaw) {
       const zMax = outwardSign > 0 ? wallPos : wallPos + 2;
       g.box(u0 - 2, y0 - 2, zMin - 1, u1 + 2, y1 + 2, zMax + 1, PAL.stoneTrim);
       g.box(u0 - 3, y1 + 2, zMin - 1, u1 + 3, y1 + 4, zMax + 2, PAL.copperVerdigris, MAT_METAL);
-      g.clear(u0, y0, zMin - 1, u1, y1, zMax + 1);
+      g.clearBox(u0, y0, zMin - 1, u1, y1, zMax + 1);
       const um = (u0 + u1) >> 1;
+      const ym = (y0 + y1) >> 1;
+      const glassZ = outwardSign > 0 ? wallPos - 2 : wallPos + 2;
+      const isLit = ((u0 + y0) % 2) === 0 || (u0 >= 90 && u0 <= 140);
+      g.box(u0, y0, glassZ, u1, y1, glassZ, isLit ? PAL.windowWarm : PAL.timberDark, isLit ? MAT_LAMP : undefined);
+      g.box(u0, y0, wallPos, u1, y0, wallPos, PAL.timberDark);
+      g.box(u0, y1, wallPos, u1, y1, wallPos, PAL.timberDark);
+      g.box(u0, y0, wallPos, u0, y1, wallPos, PAL.timberDark);
+      g.box(u1, y0, wallPos, u1, y1, wallPos, PAL.timberDark);
       g.box(um, y0, wallPos, um, y1, wallPos, PAL.timberDark);
+      g.box(u0, ym, wallPos, u1, ym, wallPos, PAL.timberDark);
       panesRaw.push({
-        position: [toX((u0 + u1) * 0.5), toY((y0 + y1) * 0.5), toZ(wallPos + (outwardSign > 0 ? -0.5 : 0.5))],
-        rotation: [0, outwardSign > 0 ? 0 : Math.PI, 0],
-        size: [+((u1 - u0) * VS).toFixed(4), +((y1 - y0) * VS).toFixed(4)],
-        tint: PAL.windowWarm,
-        opacity: 0.48,
+        cx: toX((u0 + u1) * 0.5),
+        cy: toY((y0 + y1) * 0.5),
+        cz: toZ(wallPos + (outwardSign > 0 ? -0.5 : 0.5)),
+        w: +((u1 - u0) * VS).toFixed(4),
+        h: +((y1 - y0) * VS).toFixed(4),
+        rotY: outwardSign > 0 ? 0 : Math.PI,
+        tintHex: PAL.windowWarm,
       });
     } else {
       const xMin = outwardSign > 0 ? wallPos - 2 : wallPos;
       const xMax = outwardSign > 0 ? wallPos : wallPos + 2;
       g.box(xMin - 1, y0 - 2, u0 - 2, xMax + 1, y1 + 2, u1 + 2, PAL.stoneTrim);
       g.box(xMin - 1, y1 + 2, u0 - 3, xMax + 2, y1 + 4, u1 + 3, PAL.copperVerdigris, MAT_METAL);
-      g.clear(xMin - 1, y0, u0, xMax + 1, y1, u1);
+      g.clearBox(xMin - 1, y0, u0, xMax + 1, y1, u1);
       const um = (u0 + u1) >> 1;
+      const ym = (y0 + y1) >> 1;
+      const glassX = outwardSign > 0 ? wallPos - 2 : wallPos + 2;
+      const isLit = ((u0 + y0) % 2) === 0 || (u0 >= 68 && u0 <= 102);
+      g.box(glassX, y0, u0, glassX, y1, u1, isLit ? PAL.windowWarm : PAL.timberDark, isLit ? MAT_LAMP : undefined);
+      g.box(wallPos, y0, u0, wallPos, y0, u1, PAL.timberDark);
+      g.box(wallPos, y1, u0, wallPos, y1, u1, PAL.timberDark);
+      g.box(wallPos, y0, u0, wallPos, y1, u0, PAL.timberDark);
+      g.box(wallPos, y0, u1, wallPos, y1, u1, PAL.timberDark);
       g.box(wallPos, y0, um, wallPos, y1, um, PAL.timberDark);
+      g.box(wallPos, ym, u0, wallPos, ym, u1, PAL.timberDark);
       panesRaw.push({
-        position: [toX(wallPos + (outwardSign > 0 ? -0.5 : 0.5)), toY((y0 + y1) * 0.5), toZ((u0 + u1) * 0.5)],
-        rotation: [0, outwardSign > 0 ? Math.PI * 0.5 : -Math.PI * 0.5, 0],
-        size: [+((u1 - u0) * VS).toFixed(4), +((y1 - y0) * VS).toFixed(4)],
-        tint: PAL.windowWarm,
-        opacity: 0.48,
+        cx: toX(wallPos + (outwardSign > 0 ? -0.5 : 0.5)),
+        cy: toY((y0 + y1) * 0.5),
+        cz: toZ((u0 + u1) * 0.5),
+        w: +((u1 - u0) * VS).toFixed(4),
+        h: +((y1 - y0) * VS).toFixed(4),
+        rotY: outwardSign > 0 ? Math.PI * 0.5 : -Math.PI * 0.5,
+        tintHex: PAL.windowWarm,
       });
     }
   };
@@ -470,7 +488,7 @@ function buildArcadeAndEmporiumBody(g, frames, isLod1, panesRaw, clothRaw) {
     g.box(xStart - 1, 67, MID_Z - 20, xEnd + 1, 72, MID_Z + 20, PAL.copperVerdigris, MAT_METAL);
     // 2F stone balustrade & copper window canopy above central side colonnade
     g.box(Math.min(balOut, xEnd), 73, MID_Z - 18, Math.max(balOut, xStart), 81, MID_Z + 18, PAL.stoneCream);
-    g.clear(Math.min(balOut, xEnd) + 2, 73, MID_Z - 15, Math.max(balOut, xStart) - 2, 82, MID_Z + 15);
+    g.clearBox(Math.min(balOut, xEnd) + 2, 73, MID_Z - 15, Math.max(balOut, xStart) - 2, 82, MID_Z + 15);
     g.box(xStart - 1, 98, MID_Z - 20, xEnd + 1, 102, MID_Z + 20, PAL.copperVerdigris, MAT_METAL);
     // Flanking 2F projecting limestone window sills & bronze brackets on Left & Right
     for (const wz of [36, 70, 96, 126]) {
@@ -497,26 +515,28 @@ function buildArcadeAndEmporiumBody(g, frames, isLod1, panesRaw, clothRaw) {
   // --- COLORFUL BAZAAR AWNINGS & GUILD BANNERS (`clothParts`, STRICT `pin: 'top'`) ---
   const addBanner = (gx, gy, gz, wVox, hVox, rotY, colorHex) => {
     clothRaw.push({
-      position: [toX(gx), toY(gy), toZ(gz)],
-      rotation: [0, rotY, 0],
-      size: [+(wVox * VS).toFixed(4), +(hVox * VS).toFixed(4)],
-      tint: colorHex,
+      cx: toX(gx),
+      cy: toY(gy),
+      cz: toZ(gz),
+      w: +(wVox * VS).toFixed(4),
+      h: +(hVox * VS).toFixed(4),
+      rotY,
+      colorHex,
       pin: 'top',
-      amplitude: 0.05,
     });
   };
-  addBanner(39, 58, PLAN_D + 3, 18, 7, 0, 0x9c332b);
-  addBanner(68, 58, PLAN_D + 3, 18, 7, 0, 0xebe2cc);
-  addBanner(144, 58, PLAN_D + 3, 18, 7, 0, 0x2f4b6e);
-  addBanner(173, 58, PLAN_D + 3, 18, 7, 0, 0xc9963b);
-  addBanner(39, 58, PLAN_C - 3, 18, 7, Math.PI, 0x2f4b6e);
-  addBanner(68, 58, PLAN_C - 3, 18, 7, Math.PI, 0xc9963b);
-  addBanner(144, 58, PLAN_C - 3, 18, 7, Math.PI, 0x9c332b);
-  addBanner(173, 58, PLAN_C - 3, 18, 7, Math.PI, 0xebe2cc);
-  addBanner(PLAN_A - 3, 58, 44, 18, 7, -Math.PI * 0.5, 0x9c332b);
-  addBanner(PLAN_A - 3, 58, 132, 18, 7, -Math.PI * 0.5, 0xc9963b);
-  addBanner(PLAN_B + 3, 58, 44, 18, 7, Math.PI * 0.5, 0x2f4b6e);
-  addBanner(PLAN_B + 3, 58, 132, 18, 7, Math.PI * 0.5, 0x9c332b);
+  addBanner(54, 62, PLAN_D + 4, 10, 12, 0, PAL.awningCrimson);
+  addBanner(82, 62, PLAN_D + 4, 10, 12, 0, PAL.awningCream);
+  addBanner(130, 62, PLAN_D + 4, 10, 12, 0, PAL.awningNavy);
+  addBanner(158, 62, PLAN_D + 4, 10, 12, 0, PAL.awningGold);
+  addBanner(54, 62, PLAN_C - 4, 10, 12, Math.PI, PAL.awningNavy);
+  addBanner(82, 62, PLAN_C - 4, 10, 12, Math.PI, PAL.awningGold);
+  addBanner(130, 62, PLAN_C - 4, 10, 12, Math.PI, PAL.awningCrimson);
+  addBanner(158, 62, PLAN_C - 4, 10, 12, Math.PI, PAL.awningCream);
+  addBanner(PLAN_A - 4, 62, 62, 10, 12, -Math.PI * 0.5, PAL.awningCrimson);
+  addBanner(PLAN_A - 4, 62, 114, 10, 12, -Math.PI * 0.5, PAL.awningGold);
+  addBanner(PLAN_B + 4, 62, 62, 10, 12, Math.PI * 0.5, PAL.awningNavy);
+  addBanner(PLAN_B + 4, 62, 114, 10, 12, Math.PI * 0.5, PAL.awningCrimson);
 
   if (!isLod1) {
     // Decorative stone balustrade finials along the 2F balcony parapet
@@ -555,24 +575,24 @@ function buildGrandCopperRoofAndCarveFlue(g) {
   }
 
   // Raised Central Bronze-and-Copper Bazaar Skylight Clerestory (`x = 58..154, z = 68..108, y = 138..154`)
-  g.box(58, 138, 68, 154, 148, 108, paint('metal', 0x2f5951), MAT_METAL);
-  g.clear(62, 140, 67, 150, 146, 109);
+  g.box(58, 138, 68, 154, 148, 108, PAL.copperDark, MAT_METAL);
+  g.clearBox(62, 140, 67, 150, 146, 109);
   for (let cx = 64; cx <= 148; cx += 12) {
     g.box(cx, 138, 68, cx + 2, 148, 70, PAL.bronzeGold, MAT_METAL);
     g.box(cx, 138, 106, cx + 2, 148, 108, PAL.bronzeGold, MAT_METAL);
   }
-  g.box(55, 148, 65, 157, 151, 111, paint('metal', PAL.copperVerdigris), MAT_METAL);
-  g.box(60, 152, 72, 152, 155, 104, paint('metal', 0xb08444), MAT_METAL);
+  g.box(55, 148, 65, 157, 151, 111, PAL.copperVerdigris, MAT_METAL);
+  g.box(60, 152, 72, 152, 155, 104, PAL.bronzeGold, MAT_METAL);
 
   // Re-assert East-Rear Guild Hearth Chimney cleanly above the roof slope
   g.box(170, 110, 24, 182, HEARTH_FLUE.topY, 36, limestoneCourse);
   g.box(169, HEARTH_FLUE.topY - 3, 23, 183, HEARTH_FLUE.topY, 37, PAL.copperVerdigris, MAT_METAL);
 
   // FINAL PASS: Carve the Guild Master Hearth Flue 100% unobstructed from hearth to open sky!
-  g.clear(HEARTH_FLUE.x0, 23, HEARTH_FLUE.z0, HEARTH_FLUE.x1, HEARTH_FLUE.topY + 4, HEARTH_FLUE.z1);
+  g.clearBox(HEARTH_FLUE.x0, 23, HEARTH_FLUE.z0, HEARTH_FLUE.x1, HEARTH_FLUE.topY + 4, HEARTH_FLUE.z1);
 }
 
-function _buildRoomKitBase(id = entryId, ctx = {}) {
+export function build(id = entryId, ctx = {}) {
   const isLod1 = ctx.lodLevel === 1 || ctx.lod === 1;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
   const frames = {
@@ -647,102 +667,5 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     },
   ];
 
-  h.interactionSockets = interactionSockets;
-  h.furnishingMeta = furnishingMeta;
-  h.atomicSpec = atomicSpec;
-  h.kineticParts = kineticParts;
-  h.fluidContainers = fluidContainers;
-  h.roomKit = roomKit;
   return h;
 }
-
-export const interactionSockets = Object.freeze([
-  Object.freeze({
-    id: 'sock_market_arcade_t3_entry',
-    role: 'entry',
-    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 5.0 }) }),
-    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 3.8 }) }),
-    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 5.4 }) }),
-  }),
-  Object.freeze({
-    id: 'sock_market_arcade_t3_station',
-    role: 'station',
-    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 1.8 }) }),
-    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.9, z: 1.0 }) }),
-    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 2.2 }) }),
-  }),
-]);
-
-export const furnishingMeta = Object.freeze({
-  category: 'building',
-  functionalSlotType: 'workbench_anvil',
-  interactionSockets,
-});
-
-export const atomicSpec = Object.freeze({
-  version: 1,
-  ports: Object.freeze([
-    Object.freeze({
-      id: 'town_market_arcade_t3_station',
-      kind: 'station',
-      domain: 'market_arcade',
-      socket: 'sock_market_arcade_t3_station',
-      at: Object.freeze([0, 0.9, 1.0]),
-    }),
-  ]),
-});
-
-export const kineticParts = Object.freeze([]);
-
-export const fluidContainers = Object.freeze([
-  Object.freeze({
-    id: 'arcade_crossing_plaza_fountain',
-    closedShell: true,
-    initialMass: 0,
-    shape: 'market_fountain_basin',
-    floorY: 0.25,
-    rimY: 0.6875,
-  }),
-]);
-
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[13,10,10.5],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"grand_bazaar_promenade","floorId":0,"kind":"hall","x":0,"z":0,"hx":4.2,"hz":3.2,"floorY":0,"ceiling":3.6}],"connectors":[],"targets":[{"id":"primary_focus","kind":"room","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"grand_bazaar_promenade"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"grand_bazaar_promenade","floorId":0,"kind":"hall","x":-1.9105,"z":0,"hx":2.2895,"hz":3.2,"floorY":0,"ceiling":3.6},{"roomId":"grand_bazaar_promenade_alcove","floorId":0,"floorY":0,"ceiling":3.6,"kind":"alcove","x":2.4145,"z":0,"hx":1.7855,"hz":3.2}],"connectors":[{"id":"door_alt_grand_bazaar_promenade_alcove","kind":"doorway","from":"grand_bazaar_promenade","to":"grand_bazaar_promenade_alcove","points":[[-0.5368,0,0],[1.3432,0,0]]}],"targets":[{"id":"primary_focus","kind":"room","at":[-1.9105,0,0]},{"id":"grand_bazaar_promenade_alcove_target","kind":"room","at":[2.4145,0,0]}],"parts":[{"id":"finish_trim","roomId":"grand_bazaar_promenade"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
-
-const _ROOMKIT_FLOORS = Object.freeze([0]);
-export function build(...args) {
-  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
-  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
-  if (handle && typeof handle === 'object') {
-    const layout = ctx?.layout;
-    const variantKey = layout?.variantKey ?? null;
-    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
-    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
-    if (altPlan || altTrim) {
-      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
-        ? handle.object3D.buffers
-        : Array.isArray(handle.buffers) && handle.buffers.length
-          ? handle.buffers
-          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
-      for (const b of bufs) {
-        if (b?.colors && b.colors.length >= 3) {
-          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
-          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
-          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
-          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
-          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
-          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
-          break;
-        }
-      }
-    }
-    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
-    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
-    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
-    if (!handle.roomKit) handle.roomKit = roomKit;
-    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
-    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
-    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
-    if (!handle.fluidContainers) handle.fluidContainers = fluidContainers;
-  }
-  return handle;
-}
-export const buildVisual = build;

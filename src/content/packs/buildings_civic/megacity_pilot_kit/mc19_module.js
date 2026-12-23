@@ -20,6 +20,89 @@
  */
 
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
+
+function _pbShadeHex(hex, f) {
+  const r = Math.max(0, Math.min(255, Math.round(((hex >> 16) & 255) * f)));
+  const g = Math.max(0, Math.min(255, Math.round(((hex >> 8) & 255) * f)));
+  const b = Math.max(0, Math.min(255, Math.round((hex & 255) * f)));
+  return (r << 16) | (g << 8) | b;
+}
+
+function _pbPaint(kind, base, step = 10) {
+  const k = String(kind || 'ashlar');
+  return (x, y, z) => {
+    const bx = Math.floor(x / step);
+    const by = Math.floor(y / step);
+    const bz = Math.floor(z / step);
+    const h = (((bx * 73 + by * 151 + bz * 283) ^ (bx * 19 + bz * 37)) & 7);
+    if (k === 'timber') {
+      const f = h === 0 ? 0.93 : h === 7 ? 1.06 : 1.0;
+      return _pbShadeHex(base, f);
+    }
+    if (k === 'tile') {
+      const f = (by & 1) === 0 ? 1.0 : 0.94;
+      return _pbShadeHex(base, f);
+    }
+    if (k === 'metal') {
+      const f = h === 0 ? 0.92 : h === 7 ? 1.08 : 1.0;
+      return _pbShadeHex(base, f);
+    }
+    const f = h === 0 ? 0.94 : h === 7 ? 1.05 : 1.0;
+    return _pbShadeHex(base, f);
+  };
+}
+
+function _pbDownsampleGridSmart(g, factor = 2) {
+  if (!g || factor <= 1) return g;
+  const nx = Math.max(2, Math.ceil(g.dimX / factor));
+  const ny = Math.max(2, Math.ceil(g.dimY / factor));
+  const nz = Math.max(2, Math.ceil(g.dimZ / factor));
+  const out = new VoxelCraftGrid(nx, ny, nz, {
+    voxelSizeMeters: g.voxelSizeMeters * factor,
+    materialKeys: [...g.materialKeys],
+  });
+  const emIds = new Set();
+  for (let i = 0; i < g.materialKeys.length; i += 1) {
+    if (String(g.materialKeys[i]).startsWith('emissive_')) emIds.add(i + 1);
+  }
+  const src = g.cells;
+  const dst = out.cells;
+  const sY = g._strideY;
+  const sZ = g._strideZ;
+  const dY = out._strideY;
+  const dZ = out._strideZ;
+  for (let y = 0; y < ny; y += 1) {
+    const y0 = y * factor;
+    const y1 = Math.min(g.dimY, y0 + factor);
+    for (let z = 0; z < nz; z += 1) {
+      const z0 = z * factor;
+      const z1 = Math.min(g.dimZ, z0 + factor);
+      for (let x = 0; x < nx; x += 1) {
+        const x0 = x * factor;
+        const x1 = Math.min(g.dimX, x0 + factor);
+        let chosen = 0;
+        let emChosen = 0;
+        for (let yy = y0; yy < y1; yy += 1) {
+          const yOff = yy * sY;
+          for (let zz = z0; zz < z1; zz += 1) {
+            const zOff = yOff + zz * sZ;
+            for (let xx = x0; xx < x1; xx += 1) {
+              const v = src[zOff + xx];
+              if (v !== 0) {
+                if (chosen === 0) chosen = v;
+                if (emChosen === 0 && emIds.has(v >>> 24)) emChosen = v;
+              }
+            }
+          }
+        }
+        const pick = emChosen || chosen;
+        if (pick !== 0) dst[y * dY + z * dZ + x] = pick;
+      }
+    }
+  }
+  return out;
+}
+
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
@@ -275,16 +358,16 @@ export const spec = Object.freeze({
 
 function createPalette() {
   return {
-    basinStone: paint('ashlar', 0x6c7278),
-    darkBasinStone: paint('ashlar', 0x545a60),
-    limestone: paint('ashlar', 0xcbc3b2),
-    brightLimestone: paint('ashlar', 0xdcd5c5),
-    jointLimestone: paint('ashlar', 0x8f887a),
-    timber: paint('timber', 0x69462a),
-    slateRoof: paint('tile', 0x36475c),
-    ridgeSlate: paint('tile', 0x2b3a4c),
-    iron: paint('metal', 0x2f343a),
-    brass: paint('metal', 0xc49c48),
+    basinStone: _pbPaint('ashlar', 0x6c7278),
+    darkBasinStone: _pbPaint('ashlar', 0x545a60),
+    limestone: _pbPaint('ashlar', 0xcbc3b2),
+    brightLimestone: _pbPaint('ashlar', 0xdcd5c5),
+    jointLimestone: _pbPaint('ashlar', 0x8f887a),
+    timber: _pbPaint('timber', 0x69462a),
+    slateRoof: _pbPaint('tile', 0x36475c),
+    ridgeSlate: _pbPaint('tile', 0x2b3a4c),
+    iron: _pbPaint('metal', 0x2f343a),
+    brass: _pbPaint('metal', 0xc49c48),
     emissive: 0xffcf78,
   };
 }
@@ -549,9 +632,10 @@ function buildReservoirQuadrantGrid(pal, isWest, isNorth) {
     // Brass ridge cap & finial reaching exact y = 127 (8.0000m)
     g.box(px0, 126, 140, px1, 127, 142, pal.brass, 'brass');
 
-    // Flanking pavilion signal lamps (emissive_rune)
+    // Flanking pavilion signal lamps & warm gatehouse window accents (emissive_rune)
     const lx = isWest ? 112 : 47;
-    g.box(lx - 1, 110, pz1 + 1, lx + 1, 114, pz1 + 1, pal.emissive, 'emissive_rune');
+    g.box(lx - 2, 108, pz1 + 1, lx + 2, 114, pz1 + 2, pal.emissive, 'emissive_rune');
+    g.box(isWest ? 124 : 20, 106, pz1 - 2, isWest ? 140 : 36, 113, pz1 - 1, pal.emissive, 'emissive_rune');
     // Touch govX cleanly (no unused warning)
     if (govX < 0) g.clear(0, 0, 0);
   }

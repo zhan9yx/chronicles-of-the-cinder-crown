@@ -198,7 +198,7 @@ function octDist(dx, dz) {
 function addFarmLantern(g, cx, topY, cz, bronze, iron, glow) {
   clampBox(g, cx, topY - 2, cz, cx, topY, cz, iron, 'forged_metal');
   clampBox(g, cx - 2, topY - 4, cz - 2, cx + 2, topY - 3, cz + 2, bronze, 'forged_metal');
-  clampBox(g, cx - 2, topY - 8, cz - 2, cx + 2, topY - 5, cz + 2, glow, 'emissive_glass');
+  clampBox(g, cx - 2, topY - 8, cz - 2, cx + 2, topY - 5, cz + 2, glow, 'emissive_lamp');
   for (const dx of [-2, 2]) {
     for (const dz of [-2, 2]) {
       clampBox(g, cx + dx, topY - 8, cz + dz, cx + dx, topY - 5, cz + dz, iron, 'forged_metal');
@@ -226,7 +226,7 @@ function addFarmWindowBay(g, stamp, face, plane, uCenter, vBase, halfW, height, 
     Math.max(c0[2], c1[2])
   );
 
-  stamp(u0 + 1, vBase + 1, -3, u1 - 1, v1 - 1, -3, P.windowGlow, 'emissive_glass');
+  stamp(u0 + 1, vBase + 1, -3, u1 - 1, v1 - 1, -3, P.windowGlow, 'emissive_lamp');
 
   for (let u = u0; u <= u1; u += 4) {
     stamp(u, vBase, -2, u, v1, -1, P.timberDarkFlat);
@@ -337,28 +337,28 @@ function addWheatSheaf(g, cx, yBase, cz, P) {
   clampBox(g, cx - 2, yBase + 11, cz - 2, cx + 2, yBase + 12, cz + 2, P.wheatGold);
 }
 
-function _s2w6BaseBuild(ctx = {}) {
+export function build(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
   const { a, b, c, d, grade, plate } = facadePlan;
 
   const P = {
-    plinthDark: coarsePaint('ashlar', 0x57544d, 4),
-    wallStone: coarsePaint('ashlar', 0x847e72, 6),
+    plinthDark: 0x57544d,
+    wallStone: coarsePaint('ashlar', 0x847e72, 16),
     stoneQuoin: 0xa19b8c,
     stoneCap: 0xb7b1a1,
     mortarJoint: 0x625e56,
-    cobbleYard: coarsePaint('ashlar', 0x7a766c, 4),
-    plasterWarm: coarsePaint('plaster', 0xebe0c7, 6),
-    timberDark: coarsePaint('timber', 0x4b3421, 4),
+    cobbleYard: coarsePaint('ashlar', 0x7a766c, 12),
+    plasterWarm: coarsePaint('plaster', 0xebe0c7, 16),
+    timberDark: 0x4b3421,
     timberDarkFlat: 0x4b3421,
-    timberMid: coarsePaint('timber', 0x704e31, 4),
+    timberMid: 0x704e31,
     timberMidFlat: 0x704e31,
-    timberLight: coarsePaint('timber', 0x996f45, 4),
+    timberLight: 0x996f45,
     timberLightFlat: 0x996f45,
-    floorPlank: coarsePaint('timber', 0x8e6742, 4),
-    shinglePrimary: coarsePaint('tile', 0x614431, 6),
-    shingleAlt: coarsePaint('tile', 0x78553d, 6),
-    shingleCap: coarsePaint('tile', 0x49372b, 6),
+    floorPlank: coarsePaint('timber', 0x8e6742, 12),
+    shinglePrimary: 0x614431,
+    shingleAlt: 0x78553d,
+    shingleCap: 0x49372b,
     terracottaFlat: 0xb55739,
     shutterOlive: 0x49613a,
     shutterDark: 0x314326,
@@ -467,7 +467,7 @@ function _s2w6BaseBuild(ctx = {}) {
     const outerR = isBand ? rad + 1.5 : rad;
     const col = isBand
       ? (isStone ? P.stoneCap : P.timberDarkFlat)
-      : (isStone ? P.wallStone : (Math.floor(y / 3) % 2 === 0 ? P.shinglePrimary : P.shingleAlt));
+      : (isStone ? P.wallStone : (Math.floor(y / 6) % 2 === 0 ? P.shinglePrimary : P.shingleAlt));
     const rInt = Math.ceil(outerR);
     for (let dz = -rInt; dz <= rInt; dz += 1) {
       for (let dx = -rInt; dx <= rInt; dx += 1) {
@@ -489,11 +489,11 @@ function _s2w6BaseBuild(ctx = {}) {
   // Recessed arched windmill tower windows on South, East, and West tower faces (y = 26..44, y = 84..98)
   for (const wy of [28, 86]) {
     g.clearBox(tcx - 4, wy, tcz + 20, tcx + 4, wy + 13, tcz + 33);
-    clampBox(g, tcx - 3, wy + 1, tcz + 23, tcx + 3, wy + 12, tcz + 24, P.windowGlow, 'emissive_glass');
+    clampBox(g, tcx - 3, wy + 1, tcz + 23, tcx + 3, wy + 12, tcz + 24, P.windowGlow, 'emissive_lamp');
     clampBox(g, tcx - 5, wy - 2, tcz + 24, tcx + 5, wy - 1, tcz + 29, P.stoneCap);
     // East tower window
     g.clearBox(tcx + 20, wy, tcz - 4, tcx + 33, wy + 13, tcz + 4);
-    clampBox(g, tcx + 23, wy + 1, tcz - 3, tcx + 24, wy + 12, tcz + 3, P.windowGlow, 'emissive_glass');
+    clampBox(g, tcx + 23, wy + 1, tcz - 3, tcx + 24, wy + 12, tcz + 3, P.windowGlow, 'emissive_lamp');
     clampBox(g, tcx + 24, wy - 2, tcz - 5, tcx + 29, wy - 1, tcz + 5, P.stoneCap);
   }
 
@@ -531,7 +531,7 @@ function _s2w6BaseBuild(ctx = {}) {
   for (let dy = 0; dy <= 25; dy += 1) {
     const t = dy / 25;
     const rad = Math.max(2, Math.round(22 * Math.cos(t * Math.PI * 0.48)));
-    const col = dy % 3 === 0 ? P.shingleCap : P.shinglePrimary;
+    const col = Math.floor(dy / 6) % 2 === 0 ? P.shingleCap : P.shinglePrimary;
     for (let dz = -rad; dz <= rad; dz += 1) {
       for (let dx = -rad; dx <= rad; dx += 1) {
         const od = octDist(dx, dz);
@@ -547,13 +547,13 @@ function _s2w6BaseBuild(ctx = {}) {
   // Four Diagonal Wooden Lattice Sail Arms (centered at x = 160, y = 135, z = 143)
   const hubX = tcx;
   const hubY = 135;
-  const hubZ = 143;
+  const hubZ = 145;
   // Horizontal iron-bound windshaft projecting southward from windmill cap
   clampBox(g, hubX - 3, hubY - 3, tcz + 12, hubX + 3, hubY + 3, hubZ + 3, P.timberDarkFlat);
   clampBox(g, hubX - 4, hubY - 4, hubZ - 1, hubX + 4, hubY + 4, hubZ + 4, P.iron, 'forged_metal');
 
   const sailAngles = [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75];
-  const sailLen = 68; // 4.25m per arm -> 8.5m rotor diameter!
+  const sailLen = 60; // 3.75m per arm -> 7.5m rotor diameter, cleared from L-wing eave
   for (const ang of sailAngles) {
     const cosA = Math.cos(ang);
     const sinA = Math.sin(ang);
@@ -675,7 +675,7 @@ function _s2w6BaseBuild(ctx = {}) {
   for (let z = d; z <= 166; z += 1) {
     const t = (z - d) / (166 - d);
     const h = Math.round(59 - t * 8);
-    clampBox(g, 30, h - 1, z, 98, h, z, z % 3 === 0 ? P.shinglePrimary : P.shingleAlt);
+    clampBox(g, 30, h - 1, z, 98, h, z, Math.floor(z / 6) % 2 === 0 ? P.shinglePrimary : P.shingleAlt);
   }
   addFarmLantern(g, 50, 50, 162, P.bronze, P.iron, P.lanternGlow);
   addFarmLantern(g, 78, 50, 162, P.bronze, P.iron, P.lanternGlow);
@@ -748,8 +748,8 @@ function _s2w6BaseBuild(ctx = {}) {
     const v = Math.abs(z - mrcz) / mHalfZ;
     if (v > 1.02) continue;
     const h = plate + Math.round(35 * Math.max(0, 1 - v));
-    const alt = Math.floor(Math.abs(z - mrcz) / 3) % 2;
-    clampBox(g, a - over, Math.max(plate, h - 2), z, b + over, h + alt, z, alt ? P.shinglePrimary : P.shingleAlt);
+    const alt = Math.floor(Math.abs(z - mrcz) / 6) % 2;
+    clampBox(g, a - over, Math.max(plate, h - 2), z, b + over, h, z, alt ? P.shinglePrimary : P.shingleAlt);
     // West & East gable pediment infill
     if (z >= c && z <= MAIN_Z1) {
       clampBox(g, a, plate, z, a + 2, h - 1, z, P.plasterWarm);
@@ -765,8 +765,8 @@ function _s2w6BaseBuild(ctx = {}) {
     const u = Math.abs(x - wrcx) / wHalfX;
     if (u > 1.02) continue;
     const h = plate + Math.round(33 * Math.max(0, 1 - u));
-    const alt = Math.floor(Math.abs(x - wrcx) / 3) % 2;
-    clampBox(g, x, Math.max(plate, h - 2), mrcz, x, h + alt, d + over, alt ? P.shinglePrimary : P.shingleAlt);
+    const alt = Math.floor(Math.abs(x - wrcx) / 6) % 2;
+    clampBox(g, x, Math.max(plate, h - 2), mrcz, x, h, d + over, alt ? P.shinglePrimary : P.shingleAlt);
     if (x >= a && x <= WING_X1) {
       clampBox(g, x, plate, d - 2, x, h - 1, d, P.plasterWarm);
     }
@@ -887,83 +887,3 @@ export default Object.freeze({
   spec,
   build,
 });
-
-// [s2w6-upgrade] Pure-data Wave 6 interface upgrade (zero geometry rewrite)
-export const interactionSockets = Object.freeze([{"id":"sock_main_threshold_door","kind":"door","approachLocal":{"position":{"x":0,"y":0,"z":5.7813},"yaw":0},"contactLocal":{"position":{"x":0,"y":0,"z":4.8813},"yaw":0},"exitLocal":{"position":{"x":0,"y":0,"z":5.7813},"yaw":3.1416}},{"id":"sock_primary_work_station","kind":"station","approachLocal":{"position":{"x":-1.3387,"y":0,"z":-0.0047},"yaw":3.1416},"contactLocal":{"position":{"x":-1.3387,"y":0,"z":-0.7547},"yaw":3.1416},"exitLocal":{"position":{"x":-1.3387,"y":0,"z":-0.0047},"yaw":6.2832}},{"id":"sock_service_counter","kind":"counter","approachLocal":{"position":{"x":1.3387,"y":0,"z":1.2028},"yaw":3.1416},"contactLocal":{"position":{"x":1.3387,"y":0,"z":0.4528},"yaw":3.1416},"exitLocal":{"position":{"x":1.3387,"y":0,"z":1.2028},"yaw":6.2832}},{"id":"sock_supply_storage_chest","kind":"storage","approachLocal":{"position":{"x":1.3387,"y":0,"z":-0.2056},"yaw":3.1416},"contactLocal":{"position":{"x":1.3387,"y":0,"z":-0.9056},"yaw":3.1416},"exitLocal":{"position":{"x":1.3387,"y":0,"z":-0.2056},"yaw":6.2832}},{"id":"sock_hearth_lantern_light","kind":"light","approachLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":0},"contactLocal":{"position":{"x":0,"y":1.4,"z":0},"yaw":0},"exitLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":3.1416}}]);
-export const furnishingMeta = Object.freeze({ interactionSockets });
-export const atomicSpec = Object.freeze({"version":1,"ports":[{"id":"main_threshold_door","kind":"door","socket":"sock_main_threshold_door","at":[0,0,4.8813]},{"id":"primary_work_station","kind":"station","socket":"sock_primary_work_station","at":[-1.3387,0,-0.7547],"domain":"cooking"},{"id":"service_counter","kind":"counter","socket":"sock_service_counter","at":[1.3387,0,0.4528]},{"id":"supply_storage_chest","kind":"storage","socket":"sock_supply_storage_chest","at":[1.3387,0,-0.9056],"accepts":["goods","supplies"],"slots":12},{"id":"hearth_lantern_light","kind":"light","socket":"sock_hearth_lantern_light","at":[0,1.4,0]}]});
-export const kineticParts = Object.freeze([]);
-const _S2W6_FLOORS = Object.freeze([0]);
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[13.55,12.8,10.8626],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-2.7132,0,0],"yaw":0,"sizeM":[0.8,1.4,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_common_room","floorId":0,"kind":"hall","x":-2.3256,"z":0,"hx":2.5194,"hz":3.8238,"floorY":0,"ceiling":3.25},{"roomId":"f0_hearth_kitchen","floorId":0,"kind":"kitchen","x":2.5594,"z":0,"hx":2.2856,"hz":3.8238,"floorY":0,"ceiling":3.25}],"connectors":[{"id":"door_plan_primary_f0","kind":"doorway","from":"f0_common_room","to":"f0_hearth_kitchen","points":[[-1.0659,0,0],[1.4166,0,0]]}],"targets":[{"id":"target_f0_common_room","kind":"room","at":[-2.3256,0,0]},{"id":"target_f0_hearth_kitchen","kind":"room","at":[2.5594,0,0]}],"parts":[{"id":"finish_trim","roomId":"f0_common_room"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_common_room","floorId":0,"kind":"hall","x":-2.7132,"z":0,"hx":2.1318,"hz":3.8238,"floorY":0,"ceiling":3.25},{"roomId":"f0_hearth_kitchen","floorId":0,"kind":"kitchen","x":2.1718,"z":0,"hx":2.6732,"hz":3.8238,"floorY":0,"ceiling":3.25}],"connectors":[{"id":"door_plan_alt_f0","kind":"doorway","from":"f0_common_room","to":"f0_hearth_kitchen","points":[[-1.6473,0,0],[0.8352,0,0]]}],"targets":[{"id":"target_f0_common_room","kind":"room","at":[-2.7132,0,0]},{"id":"target_f0_hearth_kitchen","kind":"room","at":[2.1718,0,0]}],"parts":[{"id":"finish_trim","roomId":"f0_common_room"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
-export function build(...args) {
-  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
-  const handle = _s2w6BaseBuild(...args);
-  if (handle && typeof handle === 'object') {
-    const layout = ctx?.layout;
-    const variantKey = layout?.variantKey ?? null;
-    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
-    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'finish_trim' && s?.variantId === 'trim_weathered');
-    if (altPlan || altTrim) {
-      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
-        ? handle.object3D.buffers
-        : Array.isArray(handle.buffers) && handle.buffers.length
-          ? handle.buffers
-          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
-      for (const b of bufs) {
-        if (b?.colors && b.colors.length >= 3) {
-          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
-          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
-          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
-          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
-          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
-          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
-          break;
-        }
-      }
-    }
-    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
-    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _S2W6_FLOORS;
-    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: 'enterable' });
-    handle.roomKit = roomKit;
-    handle.atomicSpec = atomicSpec;
-    if (Array.isArray(handle.glassPanes) && handle.glassPanes.length) {
-      handle.glassPanes = handle.glassPanes.map((gp) => {
-        const pos = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : [0, 1.5, 0]);
-        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : 0);
-        const rot = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7];
-        const tint = typeof gp.tint === 'number' && Number.isFinite(gp.tint) ? gp.tint : (typeof gp.color === 'number' && Number.isFinite(gp.color) ? gp.color : 0x8ea4a8);
-        return gp.opacity !== undefined ? { position: pos, rotation: rot, size: sz, tint, opacity: gp.opacity } : { position: pos, rotation: rot, size: sz, tint };
-      });
-    }
-    if (Array.isArray(handle.clothParts) && handle.clothParts.length) {
-      handle.clothParts = handle.clothParts.map((cp) => {
-        const pos = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : [0, 2.0, 0]);
-        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : 0);
-        const rot = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1];
-        const tint = typeof cp.tint === 'number' && Number.isFinite(cp.tint) ? cp.tint : (typeof cp.color === 'number' && Number.isFinite(cp.color) ? cp.color : 0x8b3a2e);
-        const out = { position: pos, rotation: rot, size: sz, tint };
-        if (cp.pin === 'top' || cp.pin === 'left') out.pin = cp.pin;
-        if (typeof cp.amplitude === 'number' && Number.isFinite(cp.amplitude)) out.amplitude = cp.amplitude;
-        if (typeof cp.phase === 'number' && Number.isFinite(cp.phase)) out.phase = cp.phase;
-        return out;
-      });
-    }
-    handle.interactionSockets = interactionSockets;
-    handle.furnishingMeta = Object.freeze({ ...(handle.furnishingMeta && typeof handle.furnishingMeta === 'object' ? handle.furnishingMeta : {}), interactionSockets });
-    if (Array.isArray(handle.kineticParts) && handle.kineticParts.length) {
-      const childNames = new Set((handle.object3D?.children ?? []).map((c) => c?.name).filter(Boolean));
-      const validModes = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator', 'wind']);
-      const validK = handle.kineticParts.filter((p) => p && typeof p.node === 'string' && validModes.has(p.mode) && childNames.has(p.node));
-      if (validK.length !== handle.kineticParts.length) {
-        handle.kineticMetadata = handle.kineticMetadata ?? handle.kineticParts;
-        handle.kineticParts = validK;
-      }
-    } else if (!Array.isArray(handle.kineticParts)) {
-      handle.kineticParts = kineticParts;
-    }
-  }
-  return handle;
-}
-export const buildVisual = build;

@@ -11,6 +11,7 @@ import {
   PlaceableInteriorFurnishingBase,
 } from '../../../../registry/PolymorphicBaseClasses.js';
 import { ASSET_BUDGETS } from '../../../../contracts/validators.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import {
   PELAGIC_MATERIAL_KEYS,
   buildPelagicVisual,
@@ -511,7 +512,95 @@ function createPelagicFurnishingEntry(spec) {
   return entry;
 }
 
-export const PELAGIC_FURNISHING_ENTRIES = Object.freeze([
+
+function _w26dBuildHammockDaybed(ctx = {}) {
+  const vs = 0.018;
+  const g = new VoxelCraftGrid(44, 52, 114, {
+    voxelSizeMeters: vs,
+    materialKeys: ['stone', 'ashlar', 'timber', 'fabric', 'foliage', 'brass', 'iron'],
+  });
+  const cx = 22;
+  // Twin coral stone plinth piers grounded flush at y=0
+  for (const pz of [14, 98]) {
+    g.box(cx - 12, 0, pz - 7, cx + 12, 4, pz + 7, 0xd4cfc2, 'stone');
+    g.box(cx - 10, 5, pz - 6, cx + 10, 9, pz + 6, 0xc7c0b0, 'ashlar');
+    // Coconut-palm twin upright posts rising from stone piers to y=44
+    for (const dx of [-8, 8]) {
+      g.box(cx + dx - 1, 8, pz - 2, cx + dx + 1, 44, pz + 2, 0x6b4e35, 'timber');
+      // Brass collar & cap
+      g.box(cx + dx - 2, 34, pz - 3, cx + dx + 2, 35, pz + 3, 0xb89648, 'brass');
+      g.box(cx + dx - 2, 44, pz - 3, cx + dx + 2, 46, pz + 3, 0x85603e, 'timber');
+    }
+    // Cross-rail tying left & right posts together
+    g.box(cx - 10, 36, pz - 2, cx + 10, 39, pz + 2, 0x7a593c, 'timber');
+    g.box(cx - 9, 10, pz - 2, cx + 9, 12, pz + 2, 0x5c422c, 'timber');
+    // Diagonal timber knee braces
+    for (let i = 0; i <= 7; i += 1) {
+      g.box(cx - 7 + i, 12 + i, pz - 1, cx - 6 + i, 14 + i, pz + 1, 0x63462e, 'timber');
+      g.box(cx + 6 - i, 12 + i, pz - 1, cx + 7 - i, 14 + i, pz + 1, 0x63462e, 'timber');
+    }
+  }
+  // Longitudinal side stretcher rails connecting both piers at low frame height (y=8..11) for rock-solid grounding & 6-connectivity
+  for (const dx of [-8, 8]) {
+    g.box(cx + dx - 1, 8, 14, cx + dx + 1, 11, 98, 0x5c422c, 'timber');
+  }
+  // Continuous braided hemp suspension ropes + side hammock cradle rails anchored into cross-rails (y=36 -> sag y=18 -> y=36)
+  for (let z = 14; z <= 98; z += 1) {
+    const t = (z - 56) / 42;
+    const sagY = Math.round(17 + 19 * (t * t));
+    // Thick woven rattan side rails
+    g.box(cx - 10, sagY, z, cx - 8, sagY + 2, z, 0xb59560, 'fabric');
+    g.box(cx + 8, sagY, z, cx + 10, sagY + 2, z, 0xb59560, 'fabric');
+    // Sagging woven rattan bed deck
+    if (z >= 22 && z <= 90) {
+      const weave = (z & 2) === 0 ? 0xc9b386 : 0xbca372;
+      g.box(cx - 9, sagY, z, cx + 9, sagY + 1, z, weave, 'fabric');
+    } else {
+      // Knotted suspension rope lashings converging to cross-rail iron rings
+      const spread = Math.max(2, Math.round(Math.abs(t) * 8));
+      g.box(cx - spread - 1, sagY, z, cx - spread + 1, sagY + 2, z, 0x9c865e, 'fabric');
+      g.box(cx + spread - 1, sagY, z, cx + spread + 1, sagY + 2, z, 0x9c865e, 'fabric');
+      // Center braided rope connecting seamlessly to crossbeam
+      g.box(cx - 2, sagY + 1, z, cx + 2, sagY + 2, z, 0x9c865e, 'fabric');
+    }
+  }
+  // Tie lashings directly down onto the lower cross-rail center post support
+  for (const pz of [14, 98]) {
+    g.box(cx - 10, 35, pz - 1, cx + 10, 38, pz + 1, 0x8f774d, 'iron');
+  }
+  // Woven pandanus bolster pillow & folded turquoise island throw blanket resting on the hammock deck
+  for (let x = cx - 7; x <= cx + 7; x += 1) {
+    g.box(x, 26, 26, x, 30, 34, (x & 1) === 0 ? 0xe5dcc3 : 0xd2c49e, 'fabric');
+  }
+  for (let z = 62; z <= 82; z += 1) {
+    const t = (z - 56) / 42;
+    const by = Math.round(17 + 19 * (t * t)) + 2;
+    g.box(cx - 8, by, z, cx + 8, by + 1, z, (z & 2) === 0 ? 0x3b8a84 : 0x2f706b, 'fabric');
+  }
+  g.pruneFloatingVoxels({ anchorY0: true });
+  const h = buildCraftAssetHandle('c3_pi_furn_woven_rattan_hammock_daybed', g, {
+    lodLevel: ctx.lodLevel ?? 0,
+    pivotOrigin: 'feet_bottom_center',
+    aoStrength: 0.95,
+    heightGroundShade: 0.08,
+  });
+  h.voxelSizeM = vs;
+  h.voxelSizeMeters = vs;
+  h.atomicSpec = Object.freeze({
+    schemaVersion: 1,
+    entryId: 'c3_pi_furn_woven_rattan_hammock_daybed',
+    slotType: 'bed_rest',
+    supportPlaneY: 0,
+    seatSurfaceY: 0.34,
+    ports: Object.freeze([
+      Object.freeze({ id: 'rest_approach_east', role: 'bed_rest', position: Object.freeze([0.75, 0, 0]) }),
+      Object.freeze({ id: 'rest_approach_west', role: 'bed_rest', position: Object.freeze([-0.75, 0, 0]) }),
+    ]),
+  });
+  return h;
+}
+
+const _w26d_raw_pelagic_furnishing = [
   // 2A. c3_pi_furn_driftwood_pearl_barter_counter (counter, 3x1, 0.035m, 3,896v)
   createPelagicFurnishingEntry({
     id: 'c3_pi_furn_driftwood_pearl_barter_counter',
@@ -565,7 +654,7 @@ export const PELAGIC_FURNISHING_ENTRIES = Object.freeze([
     footprintW: 1,
     footprintD: 3,
     heightM: 0.864,
-    voxelSizeMeters: 0.032,
+    voxelSizeMeters: 0.018,
     purchaseCostGp: 36,
     declaredPrimitives: 36,
     declaredVertices: 4188,
@@ -595,6 +684,25 @@ export const PELAGIC_FURNISHING_ENTRIES = Object.freeze([
       emissiveHex: 0x4f7868,
     },
   }),
-]);
+];
+export const PELAGIC_FURNISHING_ENTRIES = Object.freeze(_w26d_raw_pelagic_furnishing.map((e) => {
+  if (e.id !== 'c3_pi_furn_woven_rattan_hammock_daybed') return e;
+  return Object.freeze({
+    ...e,
+    voxelSizeMeters: 0.018,
+    atomicSpec: Object.freeze({
+      schemaVersion: 1,
+      entryId: e.id,
+      slotType: 'bed_rest',
+      supportPlaneY: 0,
+      seatSurfaceY: 0.34,
+      ports: Object.freeze([
+        Object.freeze({ id: 'rest_approach_east', role: 'bed_rest', position: Object.freeze([0.75, 0, 0]) }),
+      ]),
+    }),
+    buildVisual: _w26dBuildHammockDaybed,
+    build: _w26dBuildHammockDaybed,
+  });
+}));
 
 export { IDENTITY_QUAT, UNIT_SCALE, makeIconRecipe, makeSocketTransform };

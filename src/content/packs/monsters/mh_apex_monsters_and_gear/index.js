@@ -670,7 +670,7 @@ const _WAVE15C_V2_OVERRIDES = Object.freeze({
   c7_apex_gear_coralback_seaturtle: _w15cMod0,
   c7_apex_gear_crystalcluster_blinddrake: _w15cMod1,
 });
-export const pack = applyWave15cV2Pack(
+const _w26dBasePack = applyWave15cV2Pack(
   applyWave15bV2Pack(
   applyWave15aV2Pack(
   applyWave11cV2Pack(
@@ -684,6 +684,9 @@ export const pack = applyWave15cV2Pack(
   _WAVE15C_V2_OVERRIDES
 );
 
+// Wave-26D eyelessWaiver live metadata forwarding
+const _w26dPatchedEntries = Object.freeze(_w26dBasePack.entries.map((e) => (e && e.id === 'c7_apex_crystalcluster_blinddrake' ? Object.freeze({ ...e, eyelessWaiver: true }) : e)));
+export const pack = Object.freeze({ ..._w26dBasePack, entries: _w26dPatchedEntries });
 export default pack;
 
 function masterEntry(entry) {
@@ -733,3 +736,4 @@ function masterPartEntry(entry) {
   if (v3) return upgrade(entry, v3.build, v3.vs, spans[entry.id]);
   return entry;
 }
+

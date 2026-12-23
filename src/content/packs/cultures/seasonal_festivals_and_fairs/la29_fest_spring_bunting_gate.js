@@ -25,8 +25,7 @@
  */
 
 import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
-// Semantic materials (docs/architecture_research/semantic_material_table.json): ashlar, timber, tile, silk, brass via 1-voxel paint()
-import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c8_fest_spring_bunting_gate';
@@ -284,10 +283,13 @@ function clearBox(g, x0, x1, y0, y1, z0, z1) {
   }
 }
 
-const PAINT_LIMESTONE = paint('ashlar', PAL.limestoneA);
-
 function limestoneTone(x, y, z) {
-  return PAINT_LIMESTONE(x, y, z);
+  const course = Math.floor(y / 6);
+  const block = Math.floor((x + z + (course % 2) * 4) / 10);
+  const h = (course * 19 + block * 13) & 7;
+  if (h === 0) return PAL.limestoneTrim;
+  if (h < 5) return PAL.limestoneA;
+  return PAL.limestoneB;
 }
 
 function measureOccupied(g) {
@@ -467,6 +469,18 @@ function buildGatehousePiersArchwaysAndGarlands(g, glassRaw, clothRaw) {
   box(g, gA, gB, GALLERY_Y + 10, GALLERY_Y + 12, gD - 2, gD, PAL.oakDark);
   box(g, gA, gA + 2, GALLERY_Y + 10, GALLERY_Y + 12, gC, gD, PAL.oakDark);
   box(g, gB - 2, gB, GALLERY_Y + 10, GALLERY_Y + 12, gC, gD, PAL.oakDark);
+  for (let sx = gA + 6; sx <= gB - 6; sx += 4) {
+    box(g, sx, sx + 1, GALLERY_Y + 2, GALLERY_Y + 10, gD - 1, gD, PAL.oakWarm);
+    box(g, sx, sx + 1, GALLERY_Y + 2, GALLERY_Y + 10, gC, gC + 1, PAL.oakWarm);
+    if (sx % 8 === 0) {
+      box(g, sx - 1, sx + 1, PLATE_Y - 5, PLATE_Y - 3, gD + 1, gD + 2, PAL.goldBronze, MAT_METAL);
+      box(g, sx - 1, sx + 1, PLATE_Y - 5, PLATE_Y - 3, gC - 2, gC - 1, PAL.goldBronze, MAT_METAL);
+    }
+  }
+  for (let sz = gC + 6; sz <= gD - 6; sz += 4) {
+    box(g, gA, gA + 1, GALLERY_Y + 2, GALLERY_Y + 10, sz, sz + 1, PAL.oakWarm);
+    box(g, gB - 1, gB, GALLERY_Y + 2, GALLERY_Y + 10, sz, sz + 1, PAL.oakWarm);
+  }
   box(g, gA, gB, PLATE_Y - 3, PLATE_Y, gC - 1, gD + 1, PAL.oakDark);
   // Upper frieze vine & blossom garland band
   for (let x = gA + 4; x <= gB - 4; x += 6) {
@@ -486,18 +500,18 @@ function buildGatehousePiersArchwaysAndGarlands(g, glassRaw, clothRaw) {
 
   // 4. Four-Color Spring Prayer Bunting & Festival Ribbons (`12 clothParts`, strictly `pin: 'top'`)
   const cloths = [
-    { gx: 48, gy: PLATE_Y - 2, gz: gD + 3, rot: [0, 0, 0], size: [0.875, 1.375], tint: PAL.buntingRose, pin: 'top' },
-    { gx: 74, gy: PLATE_Y - 2, gz: gD + 3, rot: [0, 0, 0], size: [0.875, 1.5], tint: PAL.buntingGold, pin: 'top' },
-    { gx: 100, gy: PLATE_Y - 2, gz: gD + 3, rot: [0, 0, 0], size: [1.0, 1.625], tint: PAL.buntingEmerald, pin: 'top' },
-    { gx: 126, gy: PLATE_Y - 2, gz: gD + 3, rot: [0, 0, 0], size: [0.875, 1.5], tint: PAL.buntingAzure, pin: 'top' },
-    { gx: 152, gy: PLATE_Y - 2, gz: gD + 3, rot: [0, 0, 0], size: [0.875, 1.375], tint: PAL.buntingRose, pin: 'top' },
-    { gx: 48, gy: PLATE_Y - 2, gz: gC - 3, rot: [0, Math.PI, 0], size: [0.875, 1.375], tint: PAL.buntingAzure, pin: 'top' },
-    { gx: 74, gy: PLATE_Y - 2, gz: gC - 3, rot: [0, Math.PI, 0], size: [0.875, 1.5], tint: PAL.buntingEmerald, pin: 'top' },
-    { gx: 100, gy: PLATE_Y - 2, gz: gC - 3, rot: [0, Math.PI, 0], size: [1.0, 1.625], tint: PAL.buntingGold, pin: 'top' },
-    { gx: 126, gy: PLATE_Y - 2, gz: gC - 3, rot: [0, Math.PI, 0], size: [0.875, 1.5], tint: PAL.buntingRose, pin: 'top' },
-    { gx: 152, gy: PLATE_Y - 2, gz: gC - 3, rot: [0, Math.PI, 0], size: [0.875, 1.375], tint: PAL.buntingAzure, pin: 'top' },
-    { gx: gA - 3, gy: PLATE_Y - 2, gz: MID_Z, rot: [0, -Math.PI * 0.5, 0], size: [1.125, 1.5], tint: PAL.buntingGold, pin: 'top' },
-    { gx: gB + 3, gy: PLATE_Y - 2, gz: MID_Z, rot: [0, Math.PI * 0.5, 0], size: [1.125, 1.5], tint: PAL.buntingEmerald, pin: 'top' },
+    { gx: 48, gy: PLATE_Y - 2, gz: gD + 3, rot: [0, 0, 0], size: [0.38, 1.15], tint: PAL.buntingRose, pin: 'top' },
+    { gx: 74, gy: PLATE_Y - 2, gz: gD + 3, rot: [0, 0, 0], size: [0.38, 1.25], tint: PAL.buntingGold, pin: 'top' },
+    { gx: 100, gy: PLATE_Y - 2, gz: gD + 3, rot: [0, 0, 0], size: [0.42, 1.35], tint: PAL.buntingEmerald, pin: 'top' },
+    { gx: 126, gy: PLATE_Y - 2, gz: gD + 3, rot: [0, 0, 0], size: [0.38, 1.25], tint: PAL.buntingAzure, pin: 'top' },
+    { gx: 152, gy: PLATE_Y - 2, gz: gD + 3, rot: [0, 0, 0], size: [0.38, 1.15], tint: PAL.buntingRose, pin: 'top' },
+    { gx: 48, gy: PLATE_Y - 2, gz: gC - 3, rot: [0, Math.PI, 0], size: [0.38, 1.15], tint: PAL.buntingAzure, pin: 'top' },
+    { gx: 74, gy: PLATE_Y - 2, gz: gC - 3, rot: [0, Math.PI, 0], size: [0.38, 1.25], tint: PAL.buntingEmerald, pin: 'top' },
+    { gx: 100, gy: PLATE_Y - 2, gz: gC - 3, rot: [0, Math.PI, 0], size: [0.42, 1.35], tint: PAL.buntingGold, pin: 'top' },
+    { gx: 126, gy: PLATE_Y - 2, gz: gC - 3, rot: [0, Math.PI, 0], size: [0.38, 1.25], tint: PAL.buntingRose, pin: 'top' },
+    { gx: 152, gy: PLATE_Y - 2, gz: gC - 3, rot: [0, Math.PI, 0], size: [0.38, 1.15], tint: PAL.buntingAzure, pin: 'top' },
+    { gx: gA - 3, gy: PLATE_Y - 2, gz: MID_Z, rot: [0, -Math.PI * 0.5, 0], size: [0.38, 1.2], tint: PAL.buntingGold, pin: 'top' },
+    { gx: gB + 3, gy: PLATE_Y - 2, gz: MID_Z, rot: [0, Math.PI * 0.5, 0], size: [0.38, 1.2], tint: PAL.buntingEmerald, pin: 'top' },
   ];
   for (const c of cloths) clothRaw.push(c);
 }
@@ -511,6 +525,7 @@ function buildFestivePavilionRoofAndSunburstFinial(g) {
   const halfZ = Math.floor((rD - rC) / 2); // 38
   const rise = RIDGE_Y - PLATE_Y; // 34
 
+  box(g, A - 3, B + 3, PLATE_Y - 1, PLATE_Y + 1, C - 3, D + 3, PAL.oakDark);
   for (let dz = 0; dz <= halfZ; dz += 1) {
     const t = 1 - dz / halfZ;
     const roofY = PLATE_Y + Math.round(t * rise);
@@ -518,9 +533,14 @@ function buildFestivePavilionRoofAndSunburstFinial(g) {
     const col = dz < 6 ? PAL.roofTerracotta : dz % 4 === 0 ? PAL.roofSageDark : PAL.roofSage;
     for (const z of [MID_Z - dz, MID_Z + dz]) {
       box(g, rA + shrinkX, rB - shrinkX, roofY - 1, roofY + 1, z, z, col);
+      if (roofY > PLATE_Y + 1 && z >= C - 4 && z <= D + 4) {
+        box(g, rA + shrinkX + 2, rA + shrinkX + 6, PLATE_Y, roofY - 1, z, z, PAL.oakWarm);
+        box(g, rB - shrinkX - 6, rB - shrinkX - 2, PLATE_Y, roofY - 1, z, z, PAL.oakWarm);
+        box(g, rA + shrinkX, rA + shrinkX + 1, PLATE_Y, roofY - 1, z, z, PAL.oakDark);
+        box(g, rB - shrinkX - 1, rB - shrinkX, PLATE_Y, roofY - 1, z, z, PAL.oakDark);
+      }
     }
   }
-  // Upturned gilded bronze eave corner tips
   for (const cx of [rA, rB]) {
     const sx = cx === rA ? -1 : 1;
     for (const cz of [rC, rD]) {
@@ -530,17 +550,11 @@ function buildFestivePavilionRoofAndSunburstFinial(g) {
       }
     }
   }
-
-  // Front & Rear Ceremonial Gable Pediments displaying Gilded Vernal Sunburst Emblem
   for (const side of [-1, 1]) {
-    const pz = side > 0 ? D + 6 : C - 6;
-    for (let k = 0; k < 16; k += 1) {
-      box(g, MID_X - 20 + k, MID_X + 20 - k, PLATE_Y + 2 + k, PLATE_Y + 3 + k, Math.min(pz, pz - side * 14), Math.max(pz, pz - side * 14), k % 3 === 0 ? PAL.roofTerracotta : PAL.roofSageDark);
-    }
-    box(g, MID_X - 12, MID_X + 12, PLATE_Y + 2, PLATE_Y + 11, pz - side * 2, pz, PAL.limestoneTrim);
-    // Sculpted gilded vernal sun & blossom emblem
-    box(g, MID_X - 4, MID_X + 4, PLATE_Y + 4, PLATE_Y + 9, pz + side, pz + side, PAL.goldBronze, MAT_METAL);
-    box(g, MID_X - 2, MID_X + 2, PLATE_Y + 5, PLATE_Y + 8, pz + side * 2, pz + side * 2, PAL.marigoldGold);
+    const pz = side > 0 ? D + 3 : C - 3;
+    box(g, MID_X - 8, MID_X + 8, PLATE_Y - 2, PLATE_Y + 3, pz, pz, PAL.limestoneTrim);
+    box(g, MID_X - 4, MID_X + 4, PLATE_Y - 1, PLATE_Y + 2, pz + side, pz + side, PAL.goldBronze, MAT_METAL);
+    box(g, MID_X - 2, MID_X + 2, PLATE_Y, PLATE_Y + 1, pz + side * 2, pz + side * 2, PAL.marigoldGold);
   }
 
   // Gilded Bronze Ridge Crest & Central Vernal Sunburst Finial (reaches y = RIDGE_Y + 16 = +9.25m)
@@ -550,73 +564,7 @@ function buildFestivePavilionRoofAndSunburstFinial(g) {
   box(g, MID_X - 3, MID_X + 3, RIDGE_Y + 11, RIDGE_Y + 14, MID_Z - 1, MID_Z + 1, PAL.lanternGlow, MAT_LAMP);
 }
 
-
-export const fluidContainers = Object.freeze([
-  Object.freeze({
-    id: westBasinDesc.id,
-    closedShell: true,
-    initialMass: 0,
-    capacityL: 195,
-    spillRimY: westBasinDesc.rimY,
-    allowedKinds: Object.freeze(['water']),
-    ports: Object.freeze([
-      Object.freeze({
-        id: 'spring_gate_west_basin_top',
-        kind: 'open_top',
-        localPos: Object.freeze({ x: +((westBasinDesc.minX + westBasinDesc.maxX) * 0.5).toFixed(4), y: westBasinDesc.rimY, z: +((westBasinDesc.minZ + westBasinDesc.maxZ) * 0.5).toFixed(4) }),
-        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
-        radiusM: 0.2188,
-      }),
-    ]),
-  }),
-  Object.freeze({
-    id: eastBasinDesc.id,
-    closedShell: true,
-    initialMass: 0,
-    capacityL: 195,
-    spillRimY: eastBasinDesc.rimY,
-    allowedKinds: Object.freeze(['water']),
-    ports: Object.freeze([
-      Object.freeze({
-        id: 'spring_gate_east_basin_top',
-        kind: 'open_top',
-        localPos: Object.freeze({ x: +((eastBasinDesc.minX + eastBasinDesc.maxX) * 0.5).toFixed(4), y: eastBasinDesc.rimY, z: +((eastBasinDesc.minZ + eastBasinDesc.maxZ) * 0.5).toFixed(4) }),
-        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
-        radiusM: 0.2188,
-      }),
-    ]),
-  }),
-]);
-
-export const interactionSockets = Object.freeze([
-  Object.freeze({
-    id: 'spring_gate_arch_station',
-    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 3.5 }) }),
-    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.1875, z: 1.75 }) }),
-    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 3.5 }) }),
-  }),
-]);
-
-export const furnishingMeta = Object.freeze({
-  interactionSockets,
-});
-
-export const atomicSpec = Object.freeze({
-  version: 1,
-  ports: Object.freeze([
-    Object.freeze({
-      id: 'spring_gate_passage',
-      kind: 'station',
-      domain: 'festival_gate',
-      socket: 'spring_gate_arch_station',
-      at: Object.freeze([0, 0.1875, 1.75]),
-    }),
-  ]),
-});
-
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[11.3125,9.3125,5.1875],"options":["plan_primary","plan_alt"]},{"id":"gallery_stair","kind":"stair","at":[-3.5,0.1875,0.5],"yaw":0,"sizeM":[1.5,4.5,3],"options":["stair_oak"]},{"id":"finish_trim","kind":"wall","at":[0,0.1875,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_limestone","trim_weathered"]},{"id":"gallery_stair_alt","kind":"stair","at":[3.5,0.1875,0.5],"yaw":0,"sizeM":[1.5,4.5,3],"options":["stair_oak_alt"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"central_blessing_archway_passage","floorId":0,"kind":"hall","x":0,"z":0,"hx":1.5,"hz":1.75,"floorY":0.1875,"ceiling":4.0625},{"roomId":"west_blossom_blessing_alcove","floorId":0,"kind":"gallery","x":-3.375,"z":0,"hx":1.125,"hz":1.5,"floorY":0.1875,"ceiling":4.0625},{"roomId":"east_blossom_blessing_alcove","floorId":0,"kind":"gallery","x":3.375,"z":0,"hx":1.125,"hz":1.5,"floorY":0.1875,"ceiling":4.0625},{"roomId":"upper_lantern_garland_gallery","floorId":1,"kind":"gallery","x":0,"z":0,"hx":4.5,"hz":1.5,"floorY":4.375,"ceiling":1.625}],"connectors":[{"id":"west_alcove_link","kind":"archway","from":"central_blessing_archway_passage","to":"west_blossom_blessing_alcove","points":[[-1.5,0.1875,0],[-2.25,0.1875,0]]},{"id":"east_alcove_link","kind":"archway","from":"central_blessing_archway_passage","to":"east_blossom_blessing_alcove","points":[[1.5,0.1875,0],[2.25,0.1875,0]]},{"id":"gallery_stair","kind":"stair","from":"west_blossom_blessing_alcove","to":"upper_lantern_garland_gallery"}],"targets":[{"id":"central_arch_focus","kind":"room","at":[0,0.1875,0]},{"id":"west_alcove_focus","kind":"room","at":[-3.375,0.1875,0]},{"id":"east_alcove_focus","kind":"room","at":[3.375,0.1875,0]},{"id":"upper_gallery_focus","kind":"room","at":[0,4.375,0]}],"parts":[{"id":"finish_trim","roomId":"central_blessing_archway_passage"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"central_blessing_archway_passage","floorId":0,"kind":"hall","x":0,"z":0,"hx":1.5,"hz":1.75,"floorY":0.1875,"ceiling":4.0625},{"roomId":"west_blossom_blessing_alcove","floorId":0,"kind":"gallery","x":3.375,"z":0,"hx":1.125,"hz":1.5,"floorY":0.1875,"ceiling":4.0625},{"roomId":"east_blossom_blessing_alcove","floorId":0,"kind":"gallery","x":-3.375,"z":0,"hx":1.125,"hz":1.5,"floorY":0.1875,"ceiling":4.0625},{"roomId":"upper_lantern_garland_gallery","floorId":1,"kind":"gallery","x":0,"z":0,"hx":4.5,"hz":1.5,"floorY":4.375,"ceiling":1.625}],"connectors":[{"id":"west_alcove_link_alt","kind":"archway","from":"central_blessing_archway_passage","to":"west_blossom_blessing_alcove","points":[[1.5,0.1875,0],[2.25,0.1875,0]]},{"id":"east_alcove_link_alt","kind":"archway","from":"central_blessing_archway_passage","to":"east_blossom_blessing_alcove","points":[[-1.5,0.1875,0],[-2.25,0.1875,0]]},{"id":"gallery_stair_alt","kind":"stair","from":"west_blossom_blessing_alcove","to":"upper_lantern_garland_gallery"}],"targets":[{"id":"central_arch_focus","kind":"room","at":[0,0.1875,0]},{"id":"west_alcove_focus","kind":"room","at":[3.375,0.1875,0]},{"id":"east_alcove_focus","kind":"room","at":[-3.375,0.1875,0]},{"id":"upper_gallery_focus","kind":"room","at":[0,4.375,0]}],"parts":[{"id":"finish_trim","roomId":"central_blessing_archway_passage"}]},{"id":"stair_oak","kind":"stair","widthM":0.75,"points":[[0,0,0],[0,4.1875,-1]]},{"id":"trim_limestone","kind":"wall","material":"ashlar"},{"id":"trim_weathered","kind":"wall","material":"ashlar"},{"id":"stair_oak_alt","kind":"stair","widthM":0.75,"points":[[0,0,0],[0,4.1875,-1]]}]};
-
-function _buildRoomKitBase(id = entryId, ctx = {}) {
+export function build(id = entryId, ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
   const glassRaw = [];
   const clothRaw = [];
@@ -700,50 +648,5 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   h.kineticParts = [];
   h.paletteAccentHex = shadeColorHex(PAL.roofSage, 0.94);
 
-  h.fluidContainers = fluidContainers;
-  h.interactionSockets = interactionSockets;
-  h.furnishingMeta = furnishingMeta;
-  h.atomicSpec = atomicSpec;
-  h.roomKit = roomKit;
   return h;
 }
-
-const _ROOMKIT_FLOORS = Object.freeze([0,1]);
-export function build(...args) {
-  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
-  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
-  if (handle && typeof handle === 'object') {
-    const layout = ctx?.layout;
-    const variantKey = layout?.variantKey ?? null;
-    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
-    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
-    if (altPlan || altTrim) {
-      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
-        ? handle.object3D.buffers
-        : Array.isArray(handle.buffers) && handle.buffers.length
-          ? handle.buffers
-          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
-      for (const b of bufs) {
-        if (b?.colors && b.colors.length >= 3) {
-          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
-          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
-          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
-          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
-          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
-          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
-          break;
-        }
-      }
-    }
-    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
-    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
-    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
-    if (!handle.roomKit) handle.roomKit = roomKit;
-    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
-    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
-    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
-    if (!handle.fluidContainers) handle.fluidContainers = fluidContainers;
-  }
-  return handle;
-}
-export const buildVisual = build;

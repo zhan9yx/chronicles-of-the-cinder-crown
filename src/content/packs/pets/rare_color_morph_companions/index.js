@@ -417,6 +417,10 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c9_pet_starspot_highland_yak: Object.freeze({ mod: _p3Mod20, creature: true, vs: 0.022, bounds: Object.freeze({ min: Object.freeze({ x: -0.451, y: 0.0, z: -0.913 }), max: Object.freeze({ x: 0.451, y: 1.474, z: 0.913 }) }) }),
   c9_pet_whiteear_snow_stag: Object.freeze({ mod: _p3Mod21, creature: true, vs: 0.02, bounds: Object.freeze({ min: Object.freeze({ x: -0.49, y: 0.0, z: -1.11 }), max: Object.freeze({ x: 0.49, y: 2.1, z: 1.11 }) }) }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+const _w26dBasePack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
+// Wave-26D eyelessWaiver live metadata forwarding
+const _w26dPatchedEntries = Object.freeze(_w26dBasePack.entries.map((e) => (e && e.id === 'c9_pet_starspot_float_jelly' ? Object.freeze({ ...e, eyelessWaiver: true }) : e)));
+export const pack = Object.freeze({ ..._w26dBasePack, entries: _w26dPatchedEntries });
 export default pack;
+

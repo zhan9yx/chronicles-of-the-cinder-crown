@@ -922,7 +922,9 @@ const CREATURE_ARCHETYPE_INSTANCE = new ArticulatedCreatureSculptBase({
   },
 });
 
+export const eyelessWaiver = true;
 export const ASSET_ENTRY = _w7bWrapAssetEntry({
+  eyelessWaiver: true,
   contractVersion: CONTRACT_VERSION,
   id: ASSET_ID,
   itemId: ASSET_ID,

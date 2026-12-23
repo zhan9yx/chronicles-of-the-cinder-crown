@@ -721,7 +721,9 @@ function _w7b_orig_createInstance(ctx = {}) {
   return inst;
 }
 
+export const eyelessWaiver = true;
 export const ASSET_ENTRY = _w7bWrapAssetEntry({
+  eyelessWaiver: true,
   contractVersion: CONTRACT_VERSION,
   id: ASSET_ID,
   packId: PACK_ID,

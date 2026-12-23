@@ -1,0 +1,116 @@
+{
+  "packId": "pack_wilderness_town_edge_companions",
+  "itemCount": 10,
+  "entries": [
+    {
+      "id": "mc_wild_split_rail_pasture_fence",
+      "entryId": "mc_wild_split_rail_pasture_fence",
+      "packId": "pack_wilderness_town_edge_companions",
+      "category": "prop",
+      "file": "src/content/packs/props/wilderness_town_edge_companions/mc_wild_split_rail_pasture_fence.js",
+      "voxelSizeM": 0.03125,
+      "mountMode": "ground_minY_0",
+      "lightSocketsCount": 0,
+      "vfxAnchorsCount": 0
+    },
+    {
+      "id": "mc_wild_dry_stone_meadow_wall",
+      "entryId": "mc_wild_dry_stone_meadow_wall",
+      "packId": "pack_wilderness_town_edge_companions",
+      "category": "prop",
+      "file": "src/content/packs/props/wilderness_town_edge_companions/mc_wild_dry_stone_meadow_wall.js",
+      "voxelSizeM": 0.04,
+      "mountMode": "ground_minY_0",
+      "lightSocketsCount": 0,
+      "vfxAnchorsCount": 0
+    },
+    {
+      "id": "mc_wild_wooden_footbridge_culvert",
+      "entryId": "mc_wild_wooden_footbridge_culvert",
+      "packId": "pack_wilderness_town_edge_companions",
+      "category": "prop",
+      "file": "src/content/packs/props/wilderness_town_edge_companions/mc_wild_wooden_footbridge_culvert.js",
+      "voxelSizeM": 0.04,
+      "mountMode": "ground_minY_0",
+      "lightSocketsCount": 0,
+      "vfxAnchorsCount": 0
+    },
+    {
+      "id": "mc_wild_wayside_timber_mile_shrine",
+      "entryId": "mc_wild_wayside_timber_mile_shrine",
+      "packId": "pack_wilderness_town_edge_companions",
+      "category": "prop",
+      "file": "src/content/packs/props/wilderness_town_edge_companions/mc_wild_wayside_timber_mile_shrine.js",
+      "voxelSizeM": 0.03125,
+      "mountMode": "ground_minY_0",
+      "lightSocketsCount": 1,
+      "vfxAnchorsCount": 0
+    },
+    {
+      "id": "mc_wild_granite_boulder_cluster_mossy",
+      "entryId": "mc_wild_granite_boulder_cluster_mossy",
+      "packId": "pack_wilderness_town_edge_companions",
+      "category": "prop",
+      "file": "src/content/packs/props/wilderness_town_edge_companions/mc_wild_granite_boulder_cluster_mossy.js",
+      "voxelSizeM": 0.05,
+      "mountMode": "ground_minY_0",
+      "lightSocketsCount": 0,
+      "vfxAnchorsCount": 0
+    },
+    {
+      "id": "mc_wild_limestone_outcrop_cliff_spur",
+      "entryId": "mc_wild_limestone_outcrop_cliff_spur",
+      "packId": "pack_wilderness_town_edge_companions",
+      "category": "prop",
+      "file": "src/content/packs/props/wilderness_town_edge_companions/mc_wild_limestone_outcrop_cliff_spur.js",
+      "voxelSizeM": 0.0625,
+      "mountMode": "ground_minY_0",
+      "lightSocketsCount": 0,
+      "vfxAnchorsCount": 0
+    },
+    {
+      "id": "mc_wild_meadow_wildflower_hedgerow",
+      "entryId": "mc_wild_meadow_wildflower_hedgerow",
+      "packId": "pack_wilderness_town_edge_companions",
+      "category": "prop",
+      "file": "src/content/packs/props/wilderness_town_edge_companions/mc_wild_meadow_wildflower_hedgerow.js",
+      "voxelSizeM": 0.03125,
+      "mountMode": "ground_minY_0",
+      "lightSocketsCount": 0,
+      "vfxAnchorsCount": 0
+    },
+    {
+      "id": "mc_wild_hay_wain_roadside_cart",
+      "entryId": "mc_wild_hay_wain_roadside_cart",
+      "packId": "pack_wilderness_town_edge_companions",
+      "category": "prop",
+      "file": "src/content/packs/props/wilderness_town_edge_companions/mc_wild_hay_wain_roadside_cart.js",
+      "voxelSizeM": 0.03125,
+      "mountMode": "ground_minY_0",
+      "lightSocketsCount": 0,
+      "vfxAnchorsCount": 0
+    },
+    {
+      "id": "mc_wild_stacked_cordwood_shelter",
+      "entryId": "mc_wild_stacked_cordwood_shelter",
+      "packId": "pack_wilderness_town_edge_companions",
+      "category": "prop",
+      "file": "src/content/packs/props/wilderness_town_edge_companions/mc_wild_stacked_cordwood_shelter.js",
+      "voxelSizeM": 0.03125,
+      "mountMode": "ground_minY_0",
+      "lightSocketsCount": 0,
+      "vfxAnchorsCount": 0
+    },
+    {
+      "id": "mc_wild_crossroads_notice_board_lamp",
+      "entryId": "mc_wild_crossroads_notice_board_lamp",
+      "packId": "pack_wilderness_town_edge_companions",
+      "category": "prop",
+      "file": "src/content/packs/props/wilderness_town_edge_companions/mc_wild_crossroads_notice_board_lamp.js",
+      "voxelSizeM": 0.03125,
+      "mountMode": "ground_minY_0",
+      "lightSocketsCount": 1,
+      "vfxAnchorsCount": 0
+    }
+  ]
+}

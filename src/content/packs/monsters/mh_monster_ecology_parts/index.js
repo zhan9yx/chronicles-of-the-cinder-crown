@@ -468,6 +468,10 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c6_mhe_track_jadescale_waterbeast: Object.freeze({ mod: _w8aMod0, vs: 0.02, span: Object.freeze([67, 26, 67]), bounds: Object.freeze({ min: Object.freeze({ x: -0.67, y: 0, z: -0.67 }), max: Object.freeze({ x: 0.67, y: 0.52, z: 0.67 }) }) }),
   c6_mhe_track_silversilk_spider: Object.freeze({ mod: _w8aMod1, vs: 0.02, span: Object.freeze([69, 47, 67]), bounds: Object.freeze({ min: Object.freeze({ x: -0.69, y: 0, z: -0.67 }), max: Object.freeze({ x: 0.69, y: 0.94, z: 0.67 }) }) }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+const _w26dBasePack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
+// Wave-26D eyelessWaiver live metadata forwarding
+const _w26dPatchedEntries = Object.freeze(_w26dBasePack.entries.map((e) => (e && e.id === 'c6_mhe_gloomglow_medusa' ? Object.freeze({ ...e, eyelessWaiver: true }) : e)));
+export const pack = Object.freeze({ ..._w26dBasePack, entries: _w26dPatchedEntries });
 export default pack;
+

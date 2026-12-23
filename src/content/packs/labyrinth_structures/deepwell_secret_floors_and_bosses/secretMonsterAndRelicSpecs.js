@@ -90,6 +90,7 @@ export const SECRET_MUTATED_MONSTER_SPECS = Object.freeze([
   // 30. 盲渊回声巨蝠
   {
     id: 'c9_dws_mon_blind_echo_giantbat',
+    eyelessWaiver: true,
     pairedRelicId: 'c9_dws_rel_giantbat_echo_earbone',
     name: '盲渊回声巨蝠',
     nameEn: 'Blind-Chasm Echo Giant Chiroptera',
