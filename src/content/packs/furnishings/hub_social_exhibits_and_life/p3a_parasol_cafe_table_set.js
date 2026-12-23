@@ -516,12 +516,12 @@ function buildBistroTableAndParasol(g, lodLevel, clothParts) {
       strand(
         g,
         [
-          [backX - faceDir, 28, CZ - 4],
+          [backX, 24, CZ - 4],
           [backX - faceDir * 2, 38, CZ],
-          [backX - faceDir, 28, CZ + 4],
+          [backX, 24, CZ + 4],
         ],
         ironDark,
-        0.85,
+        1.1,
         MAT_METAL
       );
       g.box(backX - faceDir * 2, 36, CZ - 1, backX - faceDir * 2, 39, CZ + 1, brass, MAT_METAL);
@@ -529,7 +529,7 @@ function buildBistroTableAndParasol(g, lodLevel, clothParts) {
   }
 }
 
-export function build(idOrCtx = {}, maybeCtx) {
+function __w23cOrigBuild(idOrCtx = {}, maybeCtx) {
   const id = typeof idOrCtx === 'string' ? idOrCtx : entryId;
   const ctx = (typeof idOrCtx === 'string' ? maybeCtx : idOrCtx) || {};
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
@@ -570,3 +570,46 @@ export default Object.freeze({
   kineticMetadata,
   build,
 });
+
+
+function __w23cRemapMatte(res, semanticKey) {
+  if (!res || typeof res !== 'object' || !semanticKey) return res;
+  const remapKey = (k) => (k === 'matte_voxel' || k === '' ? semanticKey : k);
+  if (Array.isArray(res.materialKeys)) {
+    res.materialKeys = res.materialKeys.map(remapKey);
+  }
+  if (res.meta && Array.isArray(res.meta.materialKeys)) {
+    res.meta.materialKeys = res.meta.materialKeys.map(remapKey);
+  }
+  const bufs = res.object3D?.buffers || res.buffers || [];
+  for (const buf of bufs) {
+    if (buf && (buf.materialKey === 'matte_voxel' || buf.materialKey === '')) {
+      buf.materialKey = semanticKey;
+    }
+    if (buf && (buf.material === 'matte_voxel' || buf.material === '')) {
+      buf.material = semanticKey;
+    }
+  }
+  const visit = (n) => {
+    if (!n) return;
+    if (n.isMesh && n.material) {
+      const patchMat = (m) => {
+        if (!m) return;
+        if (m.userData && (m.userData.materialKey === 'matte_voxel' || !m.userData.materialKey)) {
+          m.userData.materialKey = semanticKey;
+        }
+        if (m.name === 'matte_voxel' || m.name === '') {
+          m.name = semanticKey;
+        }
+      };
+      if (Array.isArray(n.material)) n.material.forEach(patchMat);
+      else patchMat(n.material);
+    }
+    if (Array.isArray(n.children)) n.children.forEach(visit);
+  };
+  visit(res.object3D || res.mesh || res.group);
+  return res;
+}
+
+
+export function build(...args) { return __w23cRemapMatte(__w23cOrigBuild(...args), 'wood_oak'); }

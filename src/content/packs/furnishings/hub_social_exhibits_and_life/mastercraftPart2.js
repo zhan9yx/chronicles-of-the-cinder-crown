@@ -2365,7 +2365,7 @@ const PART2_W12_SUPPORT_SURFACES = Object.freeze({
   }),
 });
 
-export function upgradeHubExhibitsPart2Entry(entry) {
+function __w23cOrig_upgradeHubExhibitsPart2Entry(entry) {
   if (entry?.id && Object.hasOwn(_AT_FW_DELEGATES, entry.id)) {
     return _upgradeAtFwEntry(entry, _AT_FW_DELEGATES[entry.id]);
   }
@@ -2529,4 +2529,68 @@ export function upgradeHubExhibitsPart2Entry(entry) {
       return handle;
     },
   });
+}
+
+
+function __w23cRemapMatte(res, semanticKey) {
+  if (!res || typeof res !== 'object' || !semanticKey) return res;
+  const remapKey = (k) => (k === 'matte_voxel' || k === '' ? semanticKey : k);
+  if (Array.isArray(res.materialKeys)) {
+    res.materialKeys = res.materialKeys.map(remapKey);
+  }
+  if (res.meta && Array.isArray(res.meta.materialKeys)) {
+    res.meta.materialKeys = res.meta.materialKeys.map(remapKey);
+  }
+  const bufs = res.object3D?.buffers || res.buffers || [];
+  for (const buf of bufs) {
+    if (buf && (buf.materialKey === 'matte_voxel' || buf.materialKey === '')) {
+      buf.materialKey = semanticKey;
+    }
+    if (buf && (buf.material === 'matte_voxel' || buf.material === '')) {
+      buf.material = semanticKey;
+    }
+  }
+  const visit = (n) => {
+    if (!n) return;
+    if (n.isMesh && n.material) {
+      const patchMat = (m) => {
+        if (!m) return;
+        if (m.userData && (m.userData.materialKey === 'matte_voxel' || !m.userData.materialKey)) {
+          m.userData.materialKey = semanticKey;
+        }
+        if (m.name === 'matte_voxel' || m.name === '') {
+          m.name = semanticKey;
+        }
+      };
+      if (Array.isArray(n.material)) n.material.forEach(patchMat);
+      else patchMat(n.material);
+    }
+    if (Array.isArray(n.children)) n.children.forEach(visit);
+  };
+  visit(res.object3D || res.mesh || res.group);
+  return res;
+}
+
+
+const __W23C_SEMANTIC_MAP = {"c9_exh_carved_compass_fountain":"stone_ashlar"};
+export function upgradeHubExhibitsPart2Entry(entry, ...rest) {
+  const __w23cId = typeof entry === 'string' ? entry : (entry && entry.id); const __w23cKey = __w23cId ? __W23C_SEMANTIC_MAP[__w23cId] : null;
+  const __w23cRes = __w23cOrig_upgradeHubExhibitsPart2Entry(entry, ...rest);
+  if (!__w23cKey) return __w23cRes;
+  if (__w23cRes && typeof __w23cRes === 'object') {
+    const __out = { ...__w23cRes };
+    if (typeof __w23cRes.buildVisual === 'function') {
+      const __origBv = __w23cRes.buildVisual.bind(__w23cRes);
+      __out.buildVisual = (...args) => __w23cRemapMatte(__origBv(...args), __w23cKey);
+    }
+    if (typeof __w23cRes.build === 'function') {
+      const __origB = __w23cRes.build.bind(__w23cRes);
+      __out.build = (...args) => __w23cRemapMatte(__origB(...args), __w23cKey);
+    }
+    if (Array.isArray(__w23cRes.materialKeys)) {
+      __out.materialKeys = __w23cRes.materialKeys.map((k) => (k === 'matte_voxel' || k === '' ? __w23cKey : k));
+    }
+    return Object.isFrozen(__w23cRes) ? Object.freeze(__w23cRemapMatte(__out, __w23cKey)) : __w23cRemapMatte(__out, __w23cKey);
+  }
+  return __w23cRes;
 }

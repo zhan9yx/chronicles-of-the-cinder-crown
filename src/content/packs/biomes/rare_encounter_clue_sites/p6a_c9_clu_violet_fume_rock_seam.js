@@ -162,7 +162,7 @@ function buildVioletFumeRockSeamGrid(isHighDetail) {
   return g;
 }
 
-export function buildVioletFumeRockSeam(id = entryId, ctx = {}) {
+function __w23cOrigBuild(id = entryId, ctx = {}) {
   const rawCtx = typeof id === 'object' && id !== null ? id : ctx;
   const resolvedId = typeof id === 'string' && id ? id : entryId;
   const lodLevel = rawCtx.lodLevel ?? rawCtx.lod ?? 0;
@@ -184,3 +184,16 @@ export function buildVioletFumeRockSeam(id = entryId, ctx = {}) {
 export const build = buildVioletFumeRockSeam;
 export const buildVisual = buildVioletFumeRockSeam;
 export default buildVioletFumeRockSeam;
+
+function __w23cRemapMatte(res, semanticKey) {
+  if (!res || typeof res !== "object" || !semanticKey) return res;
+  const rk = (k) => (k === "matte_voxel" || k === "" ? semanticKey : k);
+  if (Array.isArray(res.materialKeys)) res.materialKeys = res.materialKeys.map(rk);
+  if (res.meta && Array.isArray(res.meta.materialKeys)) res.meta.materialKeys = res.meta.materialKeys.map(rk);
+  for (const buf of (res.object3D?.buffers || res.buffers || [])) {
+    if (buf && (buf.materialKey === "matte_voxel" || buf.materialKey === "")) buf.materialKey = semanticKey;
+    if (buf && (buf.material === "matte_voxel" || buf.material === "")) buf.material = semanticKey;
+  }
+  return res;
+}
+export function buildVioletFumeRockSeam(...args) { return __w23cRemapMatte(__w23cOrigBuild(...args), "stone_basalt"); }

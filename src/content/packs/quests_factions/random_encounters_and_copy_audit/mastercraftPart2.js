@@ -1113,26 +1113,22 @@ function buildHotspringMacaques(id, ctx) {
   for (const [bx, by, bz, rx, ry, rz] of boulders) {
     g.ellipsoid(bx, by, bz, rx, ry, rz, springRock);
   }
-  // Carve warm geothermal water basin & fill to y = 10 with turquoise mineral spring water
+  // Wave-23C P0: Carve dry watertight boulder basin (no baked static cyan water, foam ring, or solid steam arcs)
   for (let z = 25; z <= 72; z += 1) {
     for (let x = 24; x <= 86; x += 1) {
       const nx = (x - 55) / 31;
       const nz = (z - 49) / 23;
-      if (nx * nx + nz * nz <= 0.95) {
-        const isRipple = Math.abs(Math.hypot(x - 58, z - 48) - 16) < 1.3;
-        g.box(x, 3, z, x, 10, z, isRipple ? steamFoam : hotWater);
+      if (nx * nx + nz * nz <= 0.92) {
+        g.clearBox(x, 5, z, x, 14, z);
+        g.set(x, 4, z, sulfurCrust);
       }
     }
   }
-  // Rising warm steam wisps anchored to hot water surface
-  for (const [sx, sz, sh] of [
-    [38, 40, 26],
-    [72, 54, 24],
-  ]) {
-    strand(g, [[sx, 10, sz], [sx + 3, 17, sz - 2], [sx - 2, sh, sz + 2]], steamFoam, 1.6);
-  }
+  // Dry stone pedestal/shelf seated flush inside the empty cavity supporting the hinoki cypress tray
+  g.box(45, 4, 38, 69, 9, 58, springRock);
+  g.box(47, 9, 40, 67, 9, 56, sulfurCrust);
 
-  // Floating hinoki cypress wooden tray carrying the stolen silver-trimmed leather canteen (cx=57, cz=48)
+  // Hinoki cypress wooden tray resting solidly on the dry stone pedestal (cx=57, cz=48)
   g.box(46, 10, 39, 68, 13, 57, hinokiWood);
   g.clearBox(48, 12, 41, 66, 14, 55);
   g.ellipsoid(57, 18, 48, 6.5, 7.5, 4.5, leatherFlask);
@@ -1151,7 +1147,22 @@ function buildHotspringMacaques(id, ctx) {
   g.ellipsoid(86, 17, 64, 4.4, 4.0, 4.4, appleRed);
 
   pruneTinyBurrs(g);
-  return finish(id, g, ctx);
+  const hotspringFluidContainers = Object.freeze([
+    Object.freeze({
+      id: 'hotspring_basin_dry',
+      closedShell: true,
+      initialMass: 0,
+      rimY: 0.07,
+      capacityLiters: 420,
+      note: 'Dry watertight geothermal boulder basin; water simulated at runtime.',
+    }),
+  ]);
+  const res = finish(id, g, ctx);
+  res.fluidContainers = hotspringFluidContainers;
+  if (res.meta && typeof res.meta === 'object') {
+    res.meta.fluidContainers = hotspringFluidContainers;
+  }
+  return res;
 }
 
 /* ============================================================================
@@ -1788,7 +1799,7 @@ const _AT_FW_DELEGATES = Object.freeze({
   c6_enc_broken_axle_wagon: Object.freeze({ mod: _atFwMod0, vs: 0.03, span: Object.freeze([68, 62, 113]), bounds: Object.freeze({ min: Object.freeze({ x: -1.02, y: 0, z: -1.695 }), max: Object.freeze({ x: 1.02, y: 1.86, z: 1.695 }) }), oneArg: false }),
 });
 
-export function upgradeEncounterPart2Entry(entry) {
+function __w23cOrig_upgradeEncounterPart2Entry(entry) {
   if (entry?.id && Object.hasOwn(_AT_FW_DELEGATES, entry.id)) {
     return _upgradeAtFwEntry(entry, _AT_FW_DELEGATES[entry.id]);
   }
@@ -1796,4 +1807,68 @@ export function upgradeEncounterPart2Entry(entry) {
   const spec = PART2_ENCOUNTER_SCULPT_SPECS[entry.id];
   if (!spec) return entry;
   return upgrade(entry, spec.build, spec.vs, spec.span);
+}
+
+
+function __w23cRemapMatte(res, semanticKey) {
+  if (!res || typeof res !== 'object' || !semanticKey) return res;
+  const remapKey = (k) => (k === 'matte_voxel' || k === '' ? semanticKey : k);
+  if (Array.isArray(res.materialKeys)) {
+    res.materialKeys = res.materialKeys.map(remapKey);
+  }
+  if (res.meta && Array.isArray(res.meta.materialKeys)) {
+    res.meta.materialKeys = res.meta.materialKeys.map(remapKey);
+  }
+  const bufs = res.object3D?.buffers || res.buffers || [];
+  for (const buf of bufs) {
+    if (buf && (buf.materialKey === 'matte_voxel' || buf.materialKey === '')) {
+      buf.materialKey = semanticKey;
+    }
+    if (buf && (buf.material === 'matte_voxel' || buf.material === '')) {
+      buf.material = semanticKey;
+    }
+  }
+  const visit = (n) => {
+    if (!n) return;
+    if (n.isMesh && n.material) {
+      const patchMat = (m) => {
+        if (!m) return;
+        if (m.userData && (m.userData.materialKey === 'matte_voxel' || !m.userData.materialKey)) {
+          m.userData.materialKey = semanticKey;
+        }
+        if (m.name === 'matte_voxel' || m.name === '') {
+          m.name = semanticKey;
+        }
+      };
+      if (Array.isArray(n.material)) n.material.forEach(patchMat);
+      else patchMat(n.material);
+    }
+    if (Array.isArray(n.children)) n.children.forEach(visit);
+  };
+  visit(res.object3D || res.mesh || res.group);
+  return res;
+}
+
+
+const __W23C_SEMANTIC_MAP = {"c6_enc_hotspring_macaques":"stone_basalt","c6_enc_broken_axle_wagon":"wood_timber"};
+export function upgradeEncounterPart2Entry(entry, ...rest) {
+  const __w23cId = typeof entry === 'string' ? entry : (entry && entry.id); const __w23cKey = __w23cId ? __W23C_SEMANTIC_MAP[__w23cId] : null;
+  const __w23cRes = __w23cOrig_upgradeEncounterPart2Entry(entry, ...rest);
+  if (!__w23cKey) return __w23cRes;
+  if (__w23cRes && typeof __w23cRes === 'object') {
+    const __out = { ...__w23cRes };
+    if (typeof __w23cRes.buildVisual === 'function') {
+      const __origBv = __w23cRes.buildVisual.bind(__w23cRes);
+      __out.buildVisual = (...args) => __w23cRemapMatte(__origBv(...args), __w23cKey);
+    }
+    if (typeof __w23cRes.build === 'function') {
+      const __origB = __w23cRes.build.bind(__w23cRes);
+      __out.build = (...args) => __w23cRemapMatte(__origB(...args), __w23cKey);
+    }
+    if (Array.isArray(__w23cRes.materialKeys)) {
+      __out.materialKeys = __w23cRes.materialKeys.map((k) => (k === 'matte_voxel' || k === '' ? __w23cKey : k));
+    }
+    return Object.isFrozen(__w23cRes) ? Object.freeze(__w23cRemapMatte(__out, __w23cKey)) : __w23cRemapMatte(__out, __w23cKey);
+  }
+  return __w23cRes;
 }

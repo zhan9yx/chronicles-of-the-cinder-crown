@@ -381,38 +381,46 @@ function buildWagonVoxels(g, P) {
     g.box(hx - 1, hy, 105, hx + 1, hy + 2, 108, P.ironRust, MAT_METAL);
   }
 
-  // 7. Four bent wooden canopy bow hoops arching over the empty cargo bed (z = 50, 68, 86, 102)
+  // 7. Four bent wooden canopy bow hoops arching continuously over the empty cargo bed (z = 50, 68, 86, 102)
   const bowZList = [50, 68, 86, 102];
   for (const bz of bowZList) {
     const isDamagedRear = bz === 102;
-    for (let step = 0; step <= 26; step += 1) {
-      const ang = (step / 26) * Math.PI; // 0 (right) -> PI (left)
+    // Anchor both bow sockets down into the side cargo rail posts
+    g.box(21, bedBaseY(22, bz) + 10, bz, 23, bedBaseY(22, bz) + 14, bz + 1, P.hoopWood);
+    const rightBaseY = bedBaseY(58, bz) - (isDamagedRear ? Math.round((58 - 44) * 0.65) : 0);
+    g.box(57, bedBaseY(58, bz) + 10, bz, 59, Math.max(bedBaseY(58, bz) + 13, rightBaseY + 14), bz + 1, P.hoopWood);
+    for (let step = 0; step <= 96; step += 1) {
+      const ang = (step / 96) * Math.PI; // 0 (right) -> PI (left)
       const hx = Math.round(40 - Math.cos(ang) * 18);
       // Cracked droop on the rear-right bow segment
       const crackDrop = isDamagedRear && hx > 44 ? Math.round((hx - 44) * 0.65) : 0;
       const baseH = bedBaseY(hx, bz) + 13;
-      const hy = Math.min(72, baseH + Math.round(Math.sin(ang) * 28) - crackDrop);
-      g.box(hx - 1, hy, bz, hx + 1, hy + 1, bz + 1, P.hoopWood);
+      const hy = Math.max(bedBaseY(hx, bz) + 2, Math.min(72, baseH + Math.round(Math.sin(ang) * 28) - crackDrop));
+      g.box(hx - 1, hy - 1, bz, hx + 1, hy + 1, bz + 1, P.hoopWood);
     }
   }
-  // Three longitudinal timber canopy purlins tying the hoops together
-  for (const [px, archOffset] of [
-    [26, 19],
-    [40, 28],
-    [54, 19],
+  // Three longitudinal timber canopy purlins tying the hoops together continuously
+  for (const [px, archAng] of [
+    [26, Math.acos((40 - 26) / 18)],
+    [40, Math.PI / 2],
+    [54, Math.acos((40 - 54) / 18)],
   ]) {
-    for (let z = 50; z <= 102; z += 2) {
-      const py = Math.min(72, bedBaseY(px, z) + 13 + archOffset - (px > 44 && z > 86 ? 5 : 0));
-      g.box(px, py, z, px + 1, py + 1, Math.min(102, z + 1), P.oakWeathered);
+    const sinOff = Math.round(Math.sin(archAng) * 28);
+    for (let z = 50; z <= 102; z += 1) {
+      const isRearCrack = px > 44 && z >= 100;
+      const crackDrop = isRearCrack ? Math.round((px - 44) * 0.65 * ((z - 99) / 3)) : 0;
+      const py = Math.min(72, bedBaseY(px, z) + 13 + sinOff - crackDrop);
+      g.box(px - 1, py - 1, z, px + 1, py + 1, z + 1, P.oakWeathered);
     }
   }
 }
 
 function buildTornCanopyClothParts() {
-  // 2 legal top-pinned weathered canvas strips fluttering from the front intact canopy bows
+  // 2 legal top-pinned weathered canvas strips anchored flush to the left/right canopy bows & purlins
+  // (In centered world coords, wagon bed spans x=-0.90..+0.27 due to fallen broken wheel on +X.)
   return [
     {
-      position: [-0.62, 1.38, -0.32],
+      position: [-0.84, 1.24, -0.32],
       size: [0.64, 0.56],
       rotation: [0, Math.PI / 2, 0.08],
       tint: 0xd2c2a1,
@@ -421,7 +429,7 @@ function buildTornCanopyClothParts() {
       phase: 0.0,
     },
     {
-      position: [0.46, 1.24, -0.26],
+      position: [0.16, 1.22, -0.26],
       size: [0.58, 0.48],
       rotation: [0, Math.PI / 2, -0.1],
       tint: 0xc4b391,

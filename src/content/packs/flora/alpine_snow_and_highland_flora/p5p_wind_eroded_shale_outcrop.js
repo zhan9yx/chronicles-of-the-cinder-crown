@@ -269,7 +269,7 @@ function buildWindVaneGrid() {
     const pw = 18;
     const ph = 25;
     const pd = 6;
-    const pg = new VoxelCraftGrid(pw, ph, pd, { voxelSizeMeters: VS });
+    const pg = new VoxelCraftGrid(pw, ph, pd, { voxelSizeMeters: VS, materialKeys: ['wood_pine'] });
 
     // Central weathered timber mast top & brass ferrule (x = 8..9, z = 2..3, y = 0..22)
     fillBox(pg, 8, 0, 2, 9, 2, 3, 'metal', PALETTE.ironRing);
@@ -530,7 +530,7 @@ function buildBaseGrid() {
 
     // Tufts of hardy golden dry highland grass around rock foot crevices
     for (const [gx, gz] of [[18, 56], [34, 62], [58, 58], [24, 15], [56, 14]]) {
-        fillBox(g, gx, 5, gz, gx + 1, 10, gz + 1, 'fur', PALETTE.dryGrass);
+        fillBox(g, gx, 0, gz, gx + 1, 10, gz + 1, 'fur', PALETTE.dryGrass);
         setCell(g, gx - 1, 8, gz, 'fur', PALETTE.dryGrass);
         setCell(g, gx + 2, 9, gz + 1, 'fur', PALETTE.dryGrass);
     }
@@ -562,7 +562,7 @@ function buildBaseGrid() {
     return g;
 }
 
-export function build(id = entryId, ctx = {}) {
+function __w23cOrigBuild(id = entryId, ctx = {}) {
     const rawCtx = typeof id === 'object' && id !== null ? id : ctx;
     const resolvedId = typeof id === 'string' && id ? id : entryId;
     const effectiveCtx = { ...rawCtx, lodLevel: rawCtx.lodLevel ?? rawCtx.lod ?? 0 };
@@ -617,3 +617,37 @@ export function build(id = entryId, ctx = {}) {
 
 export const buildVisual = build;
 export default build;
+
+
+function __w23cRemapMatte(res, semanticKey) {
+  if (!res || typeof res !== 'object' || !semanticKey) return res;
+  const rk = (k) => (k === 'matte_voxel' || k === '' ? semanticKey : k);
+  if (Array.isArray(res.materialKeys)) res.materialKeys = res.materialKeys.map(rk);
+  if (res.meta && Array.isArray(res.meta.materialKeys)) res.meta.materialKeys = res.meta.materialKeys.map(rk);
+  for (const buf of (res.object3D?.buffers || res.buffers || [])) {
+    if (buf && (buf.materialKey === 'matte_voxel' || buf.materialKey === '')) buf.materialKey = semanticKey;
+    if (buf && (buf.material === 'matte_voxel' || buf.material === '')) buf.material = semanticKey;
+  }
+  const visit = (n) => {
+    if (!n) return;
+    if (Array.isArray(n.buffers)) {
+      for (const buf of n.buffers) {
+        if (buf && (buf.materialKey === 'matte_voxel' || buf.materialKey === '')) buf.materialKey = semanticKey;
+        if (buf && (buf.material === 'matte_voxel' || buf.material === '')) buf.material = semanticKey;
+      }
+    }
+    if (n.isMesh && n.material) {
+      const pm = (m) => {
+        if (!m) return;
+        if (m.userData && (m.userData.materialKey === 'matte_voxel' || !m.userData.materialKey)) m.userData.materialKey = semanticKey;
+        if (m.name === 'matte_voxel' || m.name === '') m.name = semanticKey;
+      };
+      if (Array.isArray(n.material)) n.material.forEach(pm); else pm(n.material);
+    }
+    if (Array.isArray(n.children)) n.children.forEach(visit);
+  };
+  visit(res.object3D || res.mesh || res.group);
+  return res;
+}
+
+export function build(...args) { return __w23cRemapMatte(__w23cOrigBuild(...args), 'stone_shale'); }

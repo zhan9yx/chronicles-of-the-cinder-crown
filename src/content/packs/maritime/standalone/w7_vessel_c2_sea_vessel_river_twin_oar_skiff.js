@@ -191,9 +191,15 @@ function __origBuildW13(idOrOpts = entryId, maybeOpts = {}) {
     g.box(CX + Math.max(1, halfBeam - 3), gunwaleY, z, CX + hb, gunwaleY + 1, z, oakDark, 'timber');
   }
 
-  // Rowing thwarts
+  // Rowing thwarts anchored solidly into the hull side planking at each station
   for (const tz of [38, 62, 82]) {
-    g.box(CX - 16, DECK_Y + 4, tz, CX + 16, DECK_Y + 5, tz + 5, cedar, 'timber');
+    const tStation = tz / (DIM_Z - 1);
+    const halfBeam = Math.max(2, Math.round(Math.pow(Math.sin(tStation * Math.PI), 0.56) * 22));
+    const thwartSpan = Math.max(1, halfBeam - 1);
+    g.box(CX - thwartSpan, DECK_Y + 4, tz, CX + thwartSpan, DECK_Y + 5, tz + 5, cedar, 'timber');
+    // Supporting thwart risers down onto deck floor so seats carry load cleanly
+    g.box(CX - thwartSpan, DECK_Y, tz + 1, CX - thwartSpan + 1, DECK_Y + 4, tz + 4, oakDark, 'timber');
+    g.box(CX + thwartSpan - 1, DECK_Y, tz + 1, CX + thwartSpan, DECK_Y + 4, tz + 4, oakDark, 'timber');
   }
   // Twin iron oarlocks & resting wooden oars
   for (const side of [-1, 1]) {
@@ -210,6 +216,27 @@ function __origBuildW13(idOrOpts = entryId, maybeOpts = {}) {
   g.box(CX - 1, 15, 8, CX + 1, 17, 22, ashOar, 'timber');
   // Bow mooring cleat
   g.box(CX - 17, 17, 106, CX - 14, 19, 110, brass, 'iron');
+
+  // Wave-23C P1: 4 sturdy stanchion posts + frame rails anchoring skiff_aft_awning (y=30, z=24..52)
+  // Aft posts anchored to hull gunwale at z=24 (halfBeam=16), fore posts anchored to gunwale/thwart edges at z=52 (halfBeam=21)
+  const awningPosts = [
+    [CX - 15, 24],
+    [CX + 15, 24],
+    [CX - 17, 52],
+    [CX + 17, 52],
+  ];
+  for (const [px, pz] of awningPosts) {
+    g.box(px - 1, DECK_Y + 1, pz - 1, px + 1, 30, pz + 1, oakDark, 'timber');
+    g.box(px - 1, 16, pz - 1, px + 1, 18, pz + 1, ironDark, 'iron');
+  }
+  // Aft & fore cross-beams supporting the awning ends at y=29..30
+  g.box(CX - 16, 29, 23, CX + 16, 30, 25, cedar, 'timber');
+  g.box(CX - 18, 29, 51, CX + 18, 30, 53, cedar, 'timber');
+  // Side rails bridging aft posts (x=CX+-15, z=24) to fore posts (x=CX+-17, z=52)
+  strand(g, [[CX - 15, 30, 24], [CX - 17, 30, 52]], cedar, 0.9, 'timber');
+  strand(g, [[CX + 15, 30, 24], [CX + 17, 30, 52]], cedar, 0.9, 'timber');
+  // Central ridge rail tying cross-beams together
+  g.box(CX - 1, 29, 24, CX + 1, 30, 52, cedar, 'timber');
 
   opts?.inspectGrid?.(g, 'root');
   const handle = finish(resolvedId, g, { ...opts, lodLevel: opts.lodLevel ?? opts.lod ?? 0 }, {

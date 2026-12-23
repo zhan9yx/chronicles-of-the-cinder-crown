@@ -180,8 +180,8 @@ function sculptForgeMaul(g) {
   // ---------------------------------------------------------------------------
   // 2. Iron-Reinforced Long Haft & Twin Cowhide Leather Grips (y = 18..137)
   // ---------------------------------------------------------------------------
-  const collarYs = [24, 58, 80, 118, 134];
-  for (let y = 18; y <= 137; y++) {
+  const collarYs = [24, 58, 80, 118, 134, 141];
+  for (let y = 18; y <= 148; y++) {
     const inLowerGrip = y >= 26 && y <= 56;
     const inUpperGrip = y >= 82 && y <= 116;
     const inGrip = inLowerGrip || inUpperGrip;
@@ -190,9 +190,14 @@ function sculptForgeMaul(g) {
     let rx = 2.85;
     let rz = 2.55;
     if (y >= 122) {
-      const flare = (y - 122) / 15;
-      rx += flare * 0.9;
-      rz += flare * 0.8;
+      const flare = Math.min(1.6, (y - 122) / 15);
+      rx += flare * 1.15;
+      rz += flare * 1.05;
+    }
+    if (y >= 136) {
+      const neckT = (y - 136) / 12;
+      rx += 0.9 + neckT * 1.8;
+      rz += 0.8 + neckT * 1.6;
     }
     if (inGrip) {
       rx += 0.32;
@@ -458,7 +463,7 @@ function alignFloorToZero(handle) {
   }
 }
 
-export function build(idOrCtx = {}, maybeCtx) {
+function __w23cOrigBuild(idOrCtx = {}, maybeCtx) {
   const ctx = (typeof idOrCtx === 'string' ? maybeCtx : idOrCtx) || {};
   const assetId = typeof idOrCtx === 'string' ? idOrCtx : id;
   const lod = ctx.lodLevel ?? ctx.lod ?? 0;
@@ -495,3 +500,46 @@ export const spec = Object.freeze({
 });
 
 export default spec;
+
+
+function __w23cRemapMatte(res, semanticKey) {
+  if (!res || typeof res !== 'object' || !semanticKey) return res;
+  const remapKey = (k) => (k === 'matte_voxel' || k === '' ? semanticKey : k);
+  if (Array.isArray(res.materialKeys)) {
+    res.materialKeys = res.materialKeys.map(remapKey);
+  }
+  if (res.meta && Array.isArray(res.meta.materialKeys)) {
+    res.meta.materialKeys = res.meta.materialKeys.map(remapKey);
+  }
+  const bufs = res.object3D?.buffers || res.buffers || [];
+  for (const buf of bufs) {
+    if (buf && (buf.materialKey === 'matte_voxel' || buf.materialKey === '')) {
+      buf.materialKey = semanticKey;
+    }
+    if (buf && (buf.material === 'matte_voxel' || buf.material === '')) {
+      buf.material = semanticKey;
+    }
+  }
+  const visit = (n) => {
+    if (!n) return;
+    if (n.isMesh && n.material) {
+      const patchMat = (m) => {
+        if (!m) return;
+        if (m.userData && (m.userData.materialKey === 'matte_voxel' || !m.userData.materialKey)) {
+          m.userData.materialKey = semanticKey;
+        }
+        if (m.name === 'matte_voxel' || m.name === '') {
+          m.name = semanticKey;
+        }
+      };
+      if (Array.isArray(n.material)) n.material.forEach(patchMat);
+      else patchMat(n.material);
+    }
+    if (Array.isArray(n.children)) n.children.forEach(visit);
+  };
+  visit(res.object3D || res.mesh || res.group);
+  return res;
+}
+
+
+export function build(...args) { return __w23cRemapMatte(__w23cOrigBuild(...args), 'wood_ash'); }

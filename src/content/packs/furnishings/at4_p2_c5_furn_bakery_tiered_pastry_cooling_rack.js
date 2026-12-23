@@ -218,7 +218,7 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
-export function build(id = entryId, ctx = {}) {
+function __w23cOrigBuild(id = entryId, ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
 
   const pal = {
@@ -358,3 +358,31 @@ export function build(id = entryId, ctx = {}) {
   handle.atomicSpec = atomicSpec;
   return handle;
 }
+
+
+function __w23cRemapMatte(res, semanticKey) {
+  if (!res || typeof res !== 'object' || !semanticKey) return res;
+  const rk = (k) => (k === 'matte_voxel' || k === '' ? semanticKey : k);
+  if (Array.isArray(res.materialKeys)) res.materialKeys = res.materialKeys.map(rk);
+  if (res.meta && Array.isArray(res.meta.materialKeys)) res.meta.materialKeys = res.meta.materialKeys.map(rk);
+  for (const buf of (res.object3D?.buffers || res.buffers || [])) {
+    if (buf && (buf.materialKey === 'matte_voxel' || buf.materialKey === '')) buf.materialKey = semanticKey;
+    if (buf && (buf.material === 'matte_voxel' || buf.material === '')) buf.material = semanticKey;
+  }
+  const visit = (n) => {
+    if (!n) return;
+    if (n.isMesh && n.material) {
+      const pm = (m) => {
+        if (!m) return;
+        if (m.userData && (m.userData.materialKey === 'matte_voxel' || !m.userData.materialKey)) m.userData.materialKey = semanticKey;
+        if (m.name === 'matte_voxel' || m.name === '') m.name = semanticKey;
+      };
+      if (Array.isArray(n.material)) n.material.forEach(pm); else pm(n.material);
+    }
+    if (Array.isArray(n.children)) n.children.forEach(visit);
+  };
+  visit(res.object3D || res.mesh || res.group);
+  return res;
+}
+
+export function build(...args) { return __w23cRemapMatte(__w23cOrigBuild(...args), 'wood_oak'); }

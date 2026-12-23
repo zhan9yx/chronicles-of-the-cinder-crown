@@ -119,7 +119,7 @@ function hash3(x, y, z) {
   return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
 }
 
-export function build(idOrCtx = {}, maybeCtx) {
+function __w23cOrigBuild(idOrCtx = {}, maybeCtx) {
   const isId = typeof idOrCtx === 'string';
   const targetId = isId && idOrCtx ? idOrCtx : (idOrCtx?.id || id);
   const ctx = (isId ? maybeCtx : idOrCtx) || {};
@@ -506,7 +506,7 @@ function _w7CraftPaint(g, defaultPreset = 'timber') {
   const cache = new Map();
   const pickPreset = (matKey) => {
     const k = typeof matKey === 'string' ? matKey.toLowerCase() : '';
-    if (!k || k === 'matte' || k === 'matte_voxel' || k === '1') return defaultPreset;
+    if (!k || k === 'matte' || k === 'chitin_shell' || k === '1') return defaultPreset;
     if (/emissive|glow|flame|lava|fire|crystal_glow/.test(k)) return null;
     if (/metal|iron|steel|brass|bronze|copper|gold|silver/.test(k)) return 'metal';
     if (/endgrain/.test(k)) return 'endgrain';
@@ -557,3 +557,31 @@ function _w7CraftPaint(g, defaultPreset = 'timber') {
   };
   return g;
 }
+
+
+function __w23cRemapMatte(res, semanticKey) {
+  if (!res || typeof res !== "object" || !semanticKey) return res;
+  const rk = (k) => (k === "matte_voxel" || k === "" ? semanticKey : k);
+  if (Array.isArray(res.materialKeys)) res.materialKeys = res.materialKeys.map(rk);
+  if (res.meta && Array.isArray(res.meta.materialKeys)) res.meta.materialKeys = res.meta.materialKeys.map(rk);
+  for (const buf of (res.object3D?.buffers || res.buffers || [])) {
+    if (buf && (buf.materialKey === "matte_voxel" || buf.materialKey === "")) buf.materialKey = semanticKey;
+    if (buf && (buf.material === "matte_voxel" || buf.material === "")) buf.material = semanticKey;
+  }
+  const visit = (n) => {
+    if (!n) return;
+    if (n.isMesh && n.material) {
+      const pm = (m) => {
+        if (!m) return;
+        if (m.userData && (m.userData.materialKey === "matte_voxel" || !m.userData.materialKey)) m.userData.materialKey = semanticKey;
+        if (m.name === "matte_voxel" || m.name === "") m.name = semanticKey;
+      };
+      if (Array.isArray(n.material)) n.material.forEach(pm); else pm(n.material);
+    }
+    if (Array.isArray(n.children)) n.children.forEach(visit);
+  };
+  visit(res.object3D || res.mesh || res.group);
+  return res;
+}
+
+export function build(...args) { return __w23cRemapMatte(__w23cOrigBuild(...args), "chitin_shell"); }

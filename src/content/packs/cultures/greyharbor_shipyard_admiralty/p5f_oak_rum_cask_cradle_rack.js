@@ -349,7 +349,7 @@ function buildSpigotValveGrid() {
     const pw = 9;
     const ph = 9;
     const pd = 5;
-    const pg = new VoxelCraftGrid(pw, ph, pd, { voxelSizeMeters: VS });
+    const pg = new VoxelCraftGrid(pw, ph, pd, { voxelSizeMeters: VS, materialKeys: ['metallic_forged'] });
 
     // Central octagonal valve hub (x = 3..5, y = 3..5, z = 0..3)
     fillBox(pg, 3, 3, 0, 5, 5, 3, 'metal', PALETTE.brassDark);
@@ -569,7 +569,7 @@ function buildBaseGrid() {
     return g;
 }
 
-export function build(id = entryId, ctx = {}) {
+function __w23cOrigBuild(id = entryId, ctx = {}) {
     const rawCtx = typeof id === 'object' && id !== null ? id : ctx;
     const resolvedId = typeof id === 'string' && id ? id : entryId;
     const effectiveCtx = { ...rawCtx, lodLevel: rawCtx.lodLevel ?? rawCtx.lod ?? 0 };
@@ -637,3 +637,52 @@ export function build(id = entryId, ctx = {}) {
 
 export const buildVisual = build;
 export default build;
+
+
+function __w23cRemapMatte(res, semanticKey) {
+  if (!res || typeof res !== 'object' || !semanticKey) return res;
+  const remapKey = (k) => (k === 'matte_voxel' || k === '' ? semanticKey : k);
+  if (Array.isArray(res.materialKeys)) {
+    res.materialKeys = res.materialKeys.map(remapKey);
+  }
+  if (res.meta && Array.isArray(res.meta.materialKeys)) {
+    res.meta.materialKeys = res.meta.materialKeys.map(remapKey);
+  }
+  const bufs = res.object3D?.buffers || res.buffers || [];
+  for (const buf of bufs) {
+    if (buf && (buf.materialKey === 'matte_voxel' || buf.materialKey === '')) {
+      buf.materialKey = semanticKey;
+    }
+    if (buf && (buf.material === 'matte_voxel' || buf.material === '')) {
+      buf.material = semanticKey;
+    }
+  }
+  const visit = (n) => {
+    if (!n) return;
+    if (Array.isArray(n.buffers)) {
+      for (const buf of n.buffers) {
+        if (buf && (buf.materialKey === 'matte_voxel' || buf.materialKey === '')) buf.materialKey = semanticKey;
+        if (buf && (buf.material === 'matte_voxel' || buf.material === '')) buf.material = semanticKey;
+      }
+    }
+    if (n.isMesh && n.material) {
+      const patchMat = (m) => {
+        if (!m) return;
+        if (m.userData && (m.userData.materialKey === 'matte_voxel' || !m.userData.materialKey)) {
+          m.userData.materialKey = semanticKey;
+        }
+        if (m.name === 'matte_voxel' || m.name === '') {
+          m.name = semanticKey;
+        }
+      };
+      if (Array.isArray(n.material)) n.material.forEach(patchMat);
+      else patchMat(n.material);
+    }
+    if (Array.isArray(n.children)) n.children.forEach(visit);
+  };
+  visit(res.object3D || res.mesh || res.group);
+  return res;
+}
+
+
+export function build(...args) { return __w23cRemapMatte(__w23cOrigBuild(...args), 'wood_oak'); }
