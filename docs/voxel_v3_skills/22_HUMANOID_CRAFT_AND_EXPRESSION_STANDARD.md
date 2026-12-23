@@ -1,5 +1,7 @@
 # 22 人形精雕分级、可换装基体与独立表情接口规范（Rev C3 / expressionSpec v1）
 
+> 2026-12-23 试衣执行附录：[英雄素体与分骨穿衣](../architecture_research/HERO_WEARABLE_STANDARD.md)、[全品类通过与接入](../architecture_research/ALL_CATEGORY_ASSET_PASS_AND_INTEGRATION_STANDARDS.md)。下文 1.76 m 为旧 V2 标尺。新英雄笼 body_cage_8head_v1 用 1.79 m、7.8–8.0 头身和 0.010 m 绑定格。旧体型、群演和特殊种族保留登记身高。
+
 > 本文档为 *Chronicles of the Cinder Crown* 仓库级**人形角色、同伴与具名/群演 NPC 精雕工艺与面部表情唯一权威标准**，与 [11 物种动作与 Option B 眼部标准](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md)、[12 可穿戴装备与玩家骨架](12_WEARABLE_EQUIPMENT_AND_AVATAR_RIG.md) 及 [21 唯一统一资产标准](21_UNIFIED_ASSET_STANDARD.md) 协同生效。适用于 Wave-7+ 云端素材会话、本地精雕制作、Web 展馆（`asset-viewer.html`）以及原生 **Godot 4.7 + Rust (`gdext`)** 运行时。
 
 ---
@@ -77,7 +79,7 @@
 ## 3. 可换装主角紧身内衬基体 vs 固定服饰 NPC 与规范骨骼命名
 
 ### 3.1 可玩主角紧身内衬基体（Swappable Playable Hero Under-Tunic Body）
-为让全库 **287 件可穿戴装备**（`0.005–0.010 m`、适配 `1.76 m` 标准身高）在主角与可换装同伴身上动态换装且**零穿模**：
+历史 287 条衣装目录含 16 款发型。旧件源雕刻 `0.005–0.010 m` 并沿用 V2 标尺。进入新笼前必须分骨、转换为新笼坐标并通过真身验收。下列约束用于主角和可换装同伴的动态换装。
 
 1. **必须制作紧身内衬基础体（Tier C `0.010 m`）**：
    - 主角基础体仅雕刻贴身束腰内衣（Under-Tunic）、修身衬裤、贴合足部与完整精雕头/颈/手。

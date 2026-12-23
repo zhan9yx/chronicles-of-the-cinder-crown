@@ -263,6 +263,7 @@ test('export budget, counts, aliases, and enabled expansion manifest are preserv
     'ATTACK_STYLES',
     'computeMassScale',
     'inferAttackStyle',
+    'inferClade',
     'locomotors',
     'motionDNA',
     'phaseFor',
@@ -274,6 +275,7 @@ test('export budget, counts, aliases, and enabled expansion manifest are preserv
     'actionKey',
     'actionNames',
     'actionsFor',
+    'applyCladeAttackDifferentiation',
     'isFrontLimb',
     'jawAngle',
   ]);

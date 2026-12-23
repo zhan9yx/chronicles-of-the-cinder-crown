@@ -54,6 +54,7 @@ import {
   buildWearableEntry,
   detectBuilderContract,
   discoverWearableCatalog,
+  loadSlotMapping,
   loadStandaloneWearableModule,
   resolveCanonicalSlotInfo,
 } from '../scripts/export/lib/wardrobe-catalog.mjs';
@@ -449,14 +450,32 @@ test('WP-AC18 Builder: preserves 100% of authentic wearable metadata without sil
   assert.equal(builtCloak.sockets.pins.length, 1);
   assert.ok(builtCloak.sockets.rigidSockets.includes('cape.root'));
 
-  // 3. Real catalog discovery: exact 287 garments + 16 misfiled Wave-8B hair decoupled to mountSlots:['hair']
+  // 3. Wave-9C promotes 16 Wave-8B hairstyles while preserving the original pack slot.
   const all287 = await discoverWearableCatalog();
   assert.equal(all287.length, 287, `expected exact 287 catalog garments, got ${all287.length}`);
   const misfiledHair = all287.filter((g) => g.isMisfiledHair);
   assert.equal(misfiledHair.length, 16, `expected exact 16 misfiled Wave-8B hairstyles, got ${misfiledHair.length}`);
+  assert.deepEqual(misfiledHair.map(h => h.entryId).sort(), [...loadSlotMapping().hairVsHeadwearPolicy.misfiledWave8bHairIds].sort());
+  assert.equal(all287.filter(g => g.hostSlot === 'headwear_hat').length, 33);
   for (const h of misfiledHair) {
-    assert.equal(h.hostSlot, 'headwear_hat');
+    assert.equal(h.entry.garmentMeta.slot, 'headwear_hat');
+    assert.equal(h.hostSlot, 'hair');
+    assert.equal(h.hostSlotValid, true);
+    assert.equal(h.slotConflict, false);
     assert.deepEqual(h.mountSlots, ['hair'], `${h.entryId} must route to mountSlot ['hair']`);
+  }
+  const first = misfiledHair[0];
+  const builtHair = buildWearableEntry(first, { skipLod1: true });
+  assert.equal(builtHair.hostSlot, first.hostSlot);
+  assert.equal(validateHostSlotContract(builtHair).ok, true);
+  for (const change of [
+    { id: 'unregistered_hair' }, { wave9cV2: false }, { mountSlots: ['hat'] },
+    { garmentMeta: { ...first.entry.garmentMeta, hostSlot: 'headwear_hat' } },
+    { garmentMeta: { ...first.entry.garmentMeta, mountSlots: ['hair', 'hat'] } },
+  ]) {
+    const invalid = resolveCanonicalSlotInfo({ ...first.entry, ...change });
+    assert.equal(invalid.slotConflict, true);
+    assert.equal(invalid.hostSlotValid, false);
   }
 
   // 4. Legacy catalog cloak preserves hybridRenderHints.softClothZones without loss
@@ -549,13 +568,20 @@ test('WP-AC18 fit-wearables: real-catalog adaptation matrix fits real catalog ga
   assert.equal(report.summary.buildFailed, 0);
   assert.equal(report.summary.totalMatrixCells, 21);
   assert.deepEqual(report.summary.statureTiers, [0.88, 1.0, 1.14]);
-  // Honest accounting: legacy catalog garments are NOT yet migrated to GarmentDescriptorV2
-  assert.equal(report.summary.legacyNeedsV2Upgrade, 7);
-  assert.equal(report.summary.schemaComplete, 0);
-  assert.ok(report.garments.length === 7);
+  // The live sample contains two complete V2 descriptors. The five remaining
+  // builds have forbidden materials even when their geometry fits all tiers.
+  assert.equal(report.garments.length, 7);
+  assert.equal(report.summary.legacyNeedsV2Upgrade, 5);
+  assert.equal(report.summary.schemaComplete, 2);
+  assert.deepEqual(report.summary.legacyGapBreakdown, { forbidden_material: 5 });
+  const completeIds = new Set(['c11_wdb_clifferry_highwind_visorwrap', 'c6_rc_hair_fluffy_curled_bun']);
+  assert.deepEqual(new Set(report.garments.filter(g => g.schemaComplete).map(g => g.entryId)), completeIds);
 
   // Every garment report preserves authentic slot, materials, bone parts, masks, LODs, and 3 stature FitReports
   for (const g of report.garments) {
+    assert.equal(g.legacyNeedsV2Upgrade, !completeIds.has(g.entryId), g.entryId);
+    assert.equal(g.materials.hasForbiddenMaterial, g.legacyNeedsV2Upgrade, g.entryId);
+    assert.deepEqual(g.missingV2Fields, [], g.entryId);
     assert.ok(g.hostSlot, `${g.entryId} must report canonical hostSlot`);
     assert.ok(Array.isArray(g.mountSlots) && g.mountSlots.length > 0);
     assert.ok(g.lod0Verts > 0, `${g.entryId} must build real LOD0 geometry`);

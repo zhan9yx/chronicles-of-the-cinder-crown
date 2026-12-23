@@ -15,3 +15,4 @@ godot/assets/catalog/*
 !godot/assets/catalog/README.md
 artifacts/
 
+godot/assets/hero_wardrobe/*.json

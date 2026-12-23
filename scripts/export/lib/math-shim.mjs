@@ -6,6 +6,15 @@
 const DEG2RAD = Math.PI / 180;
 const RAD2DEG = 180 / Math.PI;
 
+// SpecialMaterialChannels links FixtureWaterMaterial while discovering packs.
+// Its runtime-only factory must never construct a GPU material in the exporter.
+export const DoubleSide = 2;
+export class ShaderMaterial {
+  constructor() {
+    throw new Error('ShaderMaterial requires a renderer and cannot be constructed during neutral asset export');
+  }
+}
+
 export const MathUtils = {
   DEG2RAD,
   RAD2DEG,

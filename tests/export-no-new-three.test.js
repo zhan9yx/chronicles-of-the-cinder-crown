@@ -16,7 +16,8 @@ const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '..');
 const SCRIPT_PATH = path.join(REPO_ROOT, 'scripts/engineering/check-no-new-pack-three.mjs');
 const ALLOWLIST_PATH = path.join(REPO_ROOT, 'docs/architecture_research/pack_three_allowlist.json');
-const EXPECTED_BASELINE_SHA = '9be5610e20ac4fd4dc69bfbba74590eb731916d0';
+// Wave 8D (e7714200) removed the final three exceptions and froze this baseline.
+const EXPECTED_BASELINE_SHA = '6dc89d59';
 
 test('check-no-new-pack-three --self-check passes all built-in fixture cases', () => {
   const stdout = execFileSync(process.execPath, [SCRIPT_PATH, '--self-check', '--json'], {
@@ -62,6 +63,9 @@ test('pack_three_allowlist.json has valid schema, sorted paths, and exact counts
   const allowlist = JSON.parse(fs.readFileSync(ALLOWLIST_PATH, 'utf8'));
 
   assert.equal(allowlist.baselineSha, EXPECTED_BASELINE_SHA);
+  assert.equal(allowlist.totalCount, 0);
+  assert.equal(allowlist.mathOnlyCount, 0);
+  assert.equal(allowlist.namespaceCount, 0);
   assert.ok(Array.isArray(allowlist.files));
   assert.equal(allowlist.totalCount, allowlist.files.length);
   assert.equal(allowlist.mathOnlyCount + allowlist.namespaceCount, allowlist.totalCount);

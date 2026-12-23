@@ -4,6 +4,7 @@
  */
 
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const DEFAULT_TABLE_PATH = fileURLToPath(
@@ -29,7 +30,8 @@ export function loadSemanticMaterialTable(tablePath = DEFAULT_TABLE_PATH) {
   if (cachedTable && cachedTablePath === tablePath) {
     return cachedTable;
   }
-  const raw = JSON.parse(fs.readFileSync(tablePath, 'utf8'));
+  const source = fs.readFileSync(tablePath);
+  const raw = JSON.parse(source.toString('utf8'));
   if (!raw || raw.schemaVersion !== 1 || !Array.isArray(raw.materials)) {
     throw new Error(`Invalid semantic_material_table.json at ${tablePath}`);
   }
@@ -62,6 +64,7 @@ export function loadSemanticMaterialTable(tablePath = DEFAULT_TABLE_PATH) {
 
   const table = Object.freeze({
     schemaVersion: raw.schemaVersion,
+    tableSha256: createHash('sha256').update(source).digest('hex'),
     materials: Object.freeze([...byKey.values()]),
     byKey,
     byId,
@@ -73,6 +76,14 @@ export function loadSemanticMaterialTable(tablePath = DEFAULT_TABLE_PATH) {
   cachedTable = table;
   cachedTablePath = tablePath;
   return table;
+}
+
+/** Intake only accepts declared keys and aliases. Never infer from spelling or colour. */
+export function resolveDeclaredMaterial(key, table = loadSemanticMaterialTable()) {
+  const exact = table.byKey.get(key);
+  const entry = exact ?? table.byKey.get(table.aliases.get(key));
+  if (!entry) return null;
+  return { ...entry, matchedVia: exact ? 'exact' : 'alias' };
 }
 
 const SUFFIX_TOKEN_MAP = Object.freeze({

@@ -2,6 +2,8 @@
 
 ## 0. Subagent 唯一入口路由与拓展反馈规范
 
+2026-12-23 新增收件入口。全部资产按[全品类通过与接入标准](architecture_research/ALL_CATEGORY_ASSET_PASS_AND_INTEGRATION_STANDARDS.md)分别验证制作证据与真实接线。可穿戴件另读[英雄素体与分骨穿衣标准](architecture_research/HERO_WEARABLE_STANDARD.md)。候选包未通过两项检查前不得按正式入库计数。既有冻结、授权、写锁和视觉定版流程继续执行。
+
 所有开工的 subagent / 云端会话必须先读 [`CLAUDE.md`](../CLAUDE.md)，再通过下表**唯一入口**定位到目标 workflow、必读 Skill、写锁边界与验真门禁：
 
 > **当前主线与状态同步（`2026-12-22` 冻结版）**：

@@ -5,6 +5,7 @@ use godot::prelude::*;
 
 pub mod combat_node;
 pub mod fluid_ledger_node;
+pub mod hero_fit_node;
 mod micro_landscape_node;
 pub mod npc_agent_node;
 pub mod runtime_node;

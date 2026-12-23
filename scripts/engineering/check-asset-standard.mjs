@@ -19,6 +19,8 @@
  *
  * Usage:
  *   node scripts/engineering/check-asset-standard.mjs --self-check [--json]
+ *   node scripts/engineering/check-asset-standard.mjs --pass <entry.json> [--json]
+ *   node scripts/engineering/check-asset-standard.mjs --pass-manifest <dropin.json> [--json]
  *   node scripts/engineering/check-asset-standard.mjs --domain <all|standards|building|creature|garment|humanoid|vessel|motion> [--json]
  *   node scripts/engineering/check-asset-standard.mjs --scope changed [--base <sha>] [--file <path> ...] [--strict] [--json]
  *   node scripts/engineering/check-asset-standard.mjs --file <path> [--category <cat>] [--probe] [--strict] [--json]
@@ -30,6 +32,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { evaluateCategoryPass, validateCategoryPassPolicy } from './lib/category-pass.mjs';
 
 import {
   CANONICAL_GATES,
@@ -262,6 +265,8 @@ const CHARACTER_CATEGORIES = new Set([
 const USAGE = [
   'Usage: node scripts/engineering/check-asset-standard.mjs [options]',
   '  --self-check                   Run built-in positive + counter-example verification suite',
+  '  --pass <path>                  Strict measured receipt with PNG evidence relative to the receipt directory',
+  '  --pass-manifest <path>         Check assigned IDs and every receipt in one drop-in manifest',
   '  --domain <name>                Validate Wave 0..5 suite for domain (all|standards|building|creature|garment|humanoid|vessel|motion)',
   '  --scope <changed|suite>        Audit changed files (with --base <sha> or --file <path>) or full standards suite',
   '  --base <sha>                   Base git SHA for --scope changed',
@@ -905,6 +910,8 @@ export async function validateUnifiedStandardsSuite(options = {}) {
   // 4. Domain-scoped or full Wave 1..5 validators
   const needCategoryRules = ['all', 'standards', 'building', 'creature', 'vessel'].includes(domain);
   if (needCategoryRules) {
+    const passPolicy = validateCategoryPassPolicy();
+    runCheck('catalog_measured_pass_policy', passPolicy.ok, passPolicy);
     const catRules = validateCategoryRuleFiles({ standardsDir });
     runCheck('wave1_wp_ac06_category_rule_files', catRules.ok, {
       fileCount: WP_AC06_RULE_FILES.length,
@@ -1167,6 +1174,32 @@ export async function runUnifiedSelfCheck(options = {}) {
   };
 }
 
+export async function evaluatePassManifest(manifest, options) {
+  const { validateDropInManifest } = await import('./lib/asset-dropin.mjs');
+  const errors = [];
+  const results = [];
+  const imageOwners = new Map();
+  try {
+    const entries = validateDropInManifest(manifest);
+    for (const row of entries.values()) {
+      const result = evaluateCategoryPass(row, options);
+      results.push(result);
+      if (!result.ok) continue;
+      for (const proof of Object.values(row.review.views ?? {})) {
+        const sha = proof?.sha256;
+        if (!sha) continue;
+        const owner = imageOwners.get(sha);
+        if (owner && owner !== row.id) errors.push('Review image reused for ' + owner + ' and ' + row.id);
+        imageOwners.set(sha, row.id);
+      }
+    }
+  } catch (err) {
+    errors.push(err.message);
+  }
+  const passed = results.filter(r => r.ok).length;
+  return { ok: !errors.length && passed === results.length && passed > 0, errors, total: results.length, passed, results };
+}
+
 function formatText(report) {
   if (report.mode === 'self-check') {
     const lines = [`[check-asset-standard] self-check ok=${report.ok} (${report.passed}/${report.total})`];
@@ -1192,6 +1225,8 @@ async function main() {
       args: process.argv.slice(2),
       options: {
         'self-check': { type: 'boolean', default: false },
+        pass: { type: 'string', multiple: true },
+        'pass-manifest': { type: 'string', multiple: true },
         domain: { type: 'string' },
         scope: { type: 'string' },
         base: { type: 'string' },
@@ -1219,7 +1254,23 @@ async function main() {
   }
 
   let report;
-  if (opts['self-check']) {
+  if (opts.pass || opts['pass-manifest']) {
+    const paths = [...(opts.pass ?? []), ...(opts['pass-manifest'] ?? [])];
+    report = { mode: opts.pass ? 'pass' : 'pass-manifest', ok: false, errors: [] };
+    if (paths.length !== 1 || !paths[0] || opts['self-check'] || opts.domain || opts.scope ||
+        opts.base || opts.file.length || opts.category || opts.manifest || opts['check-freeze'] || opts.probe) {
+      report.errors.push('Pass mode requires exactly one input and cannot be combined with other audit modes');
+    } else {
+      try {
+        const receipt = fs.realpathSync(paths[0]);
+        const entry = JSON.parse(fs.readFileSync(receipt, 'utf8'));
+        const options = { evidenceRoot: path.dirname(receipt) };
+        Object.assign(report, opts.pass ? evaluateCategoryPass(entry, options) : await evaluatePassManifest(entry, options));
+      } catch (error) {
+        report.errors.push(error.message);
+      }
+    }
+  } else if (opts['self-check']) {
     report = await runUnifiedSelfCheck();
   } else if (opts['check-freeze']) {
     const reg = loadAssetStandardRegistry();
@@ -1326,6 +1377,7 @@ export {
   detectZeroIndexedMatId,
   domainCheckCommands,
   ensureHeadlessThreeRuntime,
+  evaluateCategoryPass,
   evaluateCategoryAsset,
   evaluateCohortChecks,
   evaluateCreatureHandle,

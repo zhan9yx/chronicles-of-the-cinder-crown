@@ -289,6 +289,7 @@ test('WP-23AL.1 Static boundaries, lazy imports, exact named export budgets, and
     'hasLiveExpressionAdapter',
     'hasLiveWardrobeAdapter',
     'hasLiveWeatherAdapter',
+    'isDualVariantAsset',
     'isHiddenReplacement',
     'matchesCapabilityFilter',
   ]);
@@ -297,20 +298,32 @@ test('WP-23AL.1 Static boundaries, lazy imports, exact named export budgets, and
     'AUDIT_12_BY_ID',
     'AUDIT_12_PRESET',
     'AssetMuseumViewer',
+    'BOTTOM_LIGHT_PRESET_OPTIONS',
     'CAPABILITY_FILTER_OPTIONS',
     'CRAFT_CATEGORY_BUDGETS',
     'CRAFT_FILTER_OPTIONS',
     'DOMAIN_LABELS_ZH',
+    'ExpressionSpecController',
+    'SHOWCASE_TOP_CATEGORIES',
+    'SHOWCASE_TOP_CATEGORY_IDS',
     'STUDIO_LIGHT_PRESETS',
     'analyzeVertexColorAO',
+    'classifyTopCategory',
     'convertHandleToThreeGroup',
     'countInteractionSocketsAndRooms',
+    'describeStyleVariantStatus',
     'detectCraftTelemetry',
     'detectStaticCraftTier',
     'filterCatalogItems',
     'formatPackDisplayName',
+    'getCleanAssetTag',
     'inferCraftBucket',
+    'matchesTopCategory',
+    'normalizeTopCategoryId',
     'parseViewerUrlParams',
+    'resolveAssetExpressionSpec',
+    'resolveGlassToneForPreset',
+    'resolveStyleVariantEntry',
   ]);
 
   // Schema version bumped to 4; stale v1/v2/v3 index payloads rejected
@@ -334,6 +347,7 @@ test('WP-23AL.2 Full catalog audit confirms 42 weather, 17 expression, 4 wardrob
   const allSources = packSources();
   let liveWeather = 0;
   let liveExpression = 0;
+  let standaloneExpression = 0;
   let liveWardrobe = 0;
   let hiddenTotal = 0;
   const hiddenBySystem = new Map();
@@ -351,7 +365,15 @@ test('WP-23AL.2 Full catalog audit confirms 42 weather, 17 expression, 4 wardrob
         assert.equal(hasLiveWardrobeAdapter(entry, 'wardrobe_ui'), false);
       }
       if (cap.hasLiveExpression) {
-        liveExpression += 1;
+        // The 17 legacy adapters replace catalog entries. Standalone rig
+        // expressions stay on their own assets and must not count as replacements.
+        if (cap.replacementSystem === 'avatar_expression') liveExpression += 1;
+        else {
+          assert.equal(cap.replacementSystem, null);
+          assert.equal(cap.hiddenByDefault, false);
+          assert.ok(hasLiveExpressionAdapter(entry));
+          standaloneExpression += 1;
+        }
         assert.equal(hasLiveWardrobeAdapter(entry, 'wardrobe_ui'), false);
       }
       if (cap.hasLiveWardrobe) {
@@ -384,6 +406,7 @@ test('WP-23AL.2 Full catalog audit confirms 42 weather, 17 expression, 4 wardrob
 
   assert.equal(liveWeather, 42);
   assert.equal(liveExpression, 17);
+  assert.equal(standaloneExpression, 393);
   assert.equal(liveWardrobe, 4);
   assert.equal(liveWeather + liveExpression + liveWardrobe, 63);
   assert.equal(hiddenTotal, 87);

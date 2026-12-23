@@ -337,6 +337,38 @@ func fit_wearable(
 	return anchor
 
 
+## Hero cage bundles have already been sized in metres. Keep this path separate
+## from the legacy archetype scaler below or the shell clearance is applied twice.
+## The native fit resolves the actual grid before any scene nodes are created.
+static func fit_hero_bundle(path: String, omitted_ids := PackedStringArray()) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {"ok": false, "error": "missing_hero_bundle"}
+	if not ClassDB.can_instantiate(&"SeedHeroFit"):
+		return {"ok": false, "error": "missing_seed_hero_fit"}
+	var solver := ClassDB.instantiate(&"SeedHeroFit") as RefCounted
+	var fit: Dictionary
+	if omitted_ids.is_empty():
+		fit = solver.call("fit_bundle", path)
+	else:
+		fit = solver.call("fit_bundle_excluding", path, omitted_ids)
+	if not fit.get("ok", false):
+		return fit
+	if omitted_ids.is_empty() and not fit.get("fit_matches_reference", false):
+		return {"ok": false, "error": "hero_fit_reference_mismatch"}
+	if not fit.report.passed:
+		return {"ok": false, "error": "hero_bind_conflict", "report": fit.report, "garments": fit.garments}
+	for pose_name: String in fit.pose_audits:
+		var audit: Dictionary = fit.pose_audits[pose_name]
+		if not audit.passed or float(audit.get("maxPenetrationM", INF)) > 1e-9:
+			return {"ok": false, "error": "unsafe_hero_pose_" + pose_name, "audit": audit,
+				"garments": fit.garments}
+	for garment: Dictionary in fit.garments:
+		for region: String in garment.get("occludesBodyRegions", []):
+			if region in PROTECTED_BODY_REGIONS:
+				return {"ok": false, "error": V2_ERROR_PROTECTED_MASK, "region": region}
+	return fit
+
+
 ## Mounts a multi-part rigid/semi-rigid segmented voxel garment directly onto the host
 ## skeleton's canonical body bones (zero separate garment skeleton; pants/tunics/boots
 ## directly inherit the character's exact limb animations at archetype-scaled clearance).

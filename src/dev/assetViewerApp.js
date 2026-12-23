@@ -2668,7 +2668,8 @@ export class AssetMuseumViewer {
         const auditMeta = this.audit12Mode ? AUDIT_12_BY_ID[assetId] || null : null;
         const annStore = this.showcaseExperience?.annotationDock?.store || null;
         const annSummary = annStore ? annStore.getTargetStatusSummary('asset', assetId) : null;
-        const packLabel = formatPackDisplayName(item.packId, { showTechnical: Boolean(this.showTechnicalIds) });
+        const packLabel = item.heroOutfit && !this.showTechnicalIds ? item.packDisplayName
+          : formatPackDisplayName(item.packId, { showTechnical: Boolean(this.showTechnicalIds) });
         const domainLabel = getCleanAssetTag(item);
         return {
           assetId,
@@ -3018,6 +3019,29 @@ export class AssetMuseumViewer {
     return this._catalogReadyPromise;
   }
 
+  // Viewer-only rows. The catalog and packs stay unchanged and no rig loads
+  // before selection, including when using the prebuilt index.
+  _registerHeroWardrobe() {
+    for (const [heroOutfit, title, keywords] of [
+      ['lion', '狮王战袍', '绯狮王领 王冠 战衣 披风'],
+      ['ranger', '林地游侠', '林隙巡游者 猫耳 兜帽 箭袋 披风'],
+      ['base', '八头身素体', '基体 内衬'],
+    ]) {
+      const dressed = heroOutfit !== 'base';
+      const capabilityFlags = CAPABILITY_FLAGS.ANIMATED_RIG |
+        (dressed ? CAPABILITY_FLAGS.WEARABLE | CAPABILITY_FLAGS.LIVE_WARDROBE : 0);
+      const entry = {
+        id: 'hero_wardrobe_' + heroOutfit, category: 'hero', craftTier: 'v3_mastercraft',
+        name: dressed ? title + ' / 套装试穿' : title,
+      };
+      this._registerCatalogItem({
+        entry, heroOutfit, title, packId: 'hero_wardrobe', packDisplayName: '英雄衣橱', domain: 'wardrobe',
+        craftTier: entry.craftTier, capabilityFlags, capabilities: capabilitiesFromFlags(capabilityFlags).list,
+        _hydrated: true, searchText: [entry.name, entry.id, '英雄衣橱 角色 换装 八头身', keywords].join(' '),
+      });
+    }
+  }
+
   _pickDefaultInitialIndex() {
     const list = this.filteredEntries;
     if (!list.length) return -1;
@@ -3033,7 +3057,9 @@ export class AssetMuseumViewer {
     const fallbackRich = list.findIndex(
       (x) => x.packId.includes('guild') || x.packId.includes('homeland')
     );
-    return fallbackRich >= 0 ? fallbackRich : 0;
+    if (fallbackRich >= 0) return fallbackRich;
+    // Preserve the original startup selection during progressive indexing.
+    return Math.max(0, list.findIndex(item => !item.heroOutfit));
   }
 
   async _bootCatalogInternal() {
@@ -3145,6 +3171,10 @@ export class AssetMuseumViewer {
         this._lastNeutralError = { code: err?.code || 'OFFLINE', message: err?.message || String(err) };
         console.warn('[AssetMuseumViewer] Neutral gallery index unavailable, falling back to legacy catalog:', err);
       }
+    }
+
+    if (!this._urlParams?.onlyPack && !this._requestedAudit12) {
+      this._registerHeroWardrobe();
     }
 
     // Fast path: load compact content-hashed catalog index without importing any pack JS.
@@ -3903,11 +3933,11 @@ export class AssetMuseumViewer {
             isStale: stale,
           });
           if (stale()) { preview.handle.dispose(); return false; }
-        } else if (typeof entry.buildVisual === 'function' &&
-            (entry.category === 'garment' || entry.garmentMeta?.slot || entry.rigSchema === 'voxel_v3_wearable')) {
-          const { buildWearablePreview } = await import('../avatar/WearablePreview.js');
+        } else if (item.heroOutfit || entry.rigSchema === 'voxel_v3_wearable' ||
+            (typeof entry.buildVisual === 'function' && (entry.category === 'garment' || entry.garmentMeta?.slot))) {
+          const { buildGalleryWearable } = await import('./showcase/HeroWardrobePreview.js');
           if (stale()) return false;
-          preview = buildWearablePreview(item, ctx);
+          preview = buildGalleryWearable(item, ctx, this);
         } else if (Object.hasOwn(entry,'roomKit')) {
           preview = await buildRoomKitPreview(entry, ctx);
           if (stale()) { preview?.handle?.dispose?.(); return false; }
@@ -3979,8 +4009,12 @@ export class AssetMuseumViewer {
       box.getSize(size);
       box.getCenter(center);
 
-      converted.group.position.x -= center.x;
-      converted.group.position.z -= center.z;
+      // The hero cage has its own foot axis. Centering on the cape or quiver
+      // instead makes the head orbit that axis in close-up.
+      if (!this.activeBuiltHandle?.heroModel) {
+        converted.group.position.x -= center.x;
+        converted.group.position.z -= center.z;
+      }
       handle = this.activeBuiltHandle;
       building = isArchitecturalBuildingAsset({ entry, handle, item });
       const useExplicitGround = building || handle?.groundOffsetY != null;
@@ -4053,11 +4087,14 @@ export class AssetMuseumViewer {
       this.pitch = 0.04;
       this.target.set(0, size.y * converted.stage.focusHeightRatio, 0);
       this.distance = Math.max(0.55, headSpan * 2.15 * Math.max(1, 0.72 / Math.max(aspect, 0.45)));
-    } else if (handle?.avatar && !handle.setMode) {
+    } else if (handle?.heroModel || (handle?.avatar && !handle.setMode)) {
       this.yaw = 0.35;
       this.pitch = 0.08;
       this.target.y = size.y * 0.5;
-      this.distance = size.y * 1.58 * Math.max(1, size.x / (size.y * aspect));
+      // Reserve room for the action dock and the arms opening past bind-pose width.
+      this.distance = handle.heroModel
+        ? size.y * 2 * Math.max(1, 0.68 / aspect)
+        : size.y * 1.58 * Math.max(1, size.x / (size.y * aspect));
     }
     this.defaultView = {
       yaw: this.yaw,
@@ -4157,7 +4194,7 @@ export class AssetMuseumViewer {
     const badgeEl = document.getElementById('insp-craft-badge');
 
     const showTech = Boolean(this.showTechnicalIds);
-    const packLabel = formatPackDisplayName(packId, { showTechnical: showTech });
+    const packLabel = showTech ? packId : item.packDisplayName || formatPackDisplayName(packId);
     if (nameEl) nameEl.textContent = entry.name || entry.id;
     if (subEl) {
       subEl.textContent = showTech
@@ -4447,6 +4484,12 @@ export class AssetMuseumViewer {
         <div class="k">角色表情绑定</div>
         <div class="v">${escapeHtml(stateLabel)}</div>
         <div class="subv">${escapeHtml(modePart)} | 种族 ${escapeHtml(insp.raceKey || '-')}${escapeHtml(pupilPart)}${escapeHtml(archPart)}${escapeHtml(outfitPart)}</div>
+      </div>`);
+    } else if (insp?.kind === 'heroWardrobe') {
+      blocks.push(`<div class="stat-box">
+        <div class="k">英雄衣橱</div>
+        <div class="v">${escapeHtml(insp.status)}</div>
+        <div class="subv">${escapeHtml(insp.garments.join('、'))}</div>
       </div>`);
     } else if (insp?.kind === 'wardrobe') {
       const slotInfo = insp.activeSlot ? insp.equippedSlots?.[insp.activeSlot] : null;
@@ -4758,12 +4801,19 @@ export class AssetMuseumViewer {
 
     if (stage) {
       stage.choices.forEach(([label, select], i) => {
-        addSelectable(label, () => { select(); this._syncStageStatus(); }, { selected: i === 0 });
+        addSelectable(label, () => {
+          select();
+          if (handle?.heroModel) {
+            this._applyPreviewPausedState(false);
+            this.requestRender?.({ shadow: true });
+          }
+          this._syncStageStatus();
+        }, { selected: i === 0, resumesPlayback: Boolean(handle?.heroModel) });
       });
       for (const [label, run] of stage.commands || []) {
         const button = addToggleButton(label, () => {
           run();
-          if (this.activeConverted.binding) {
+          if (this.activeConverted?.binding) {
             this.activeConverted.updateSurfaces?.(this.surfaceTime,STUDIO_LIGHT_PRESETS[this.lightPresetIdx].hour ?? 12);
           }
           this._syncStageStatus();
@@ -4773,9 +4823,10 @@ export class AssetMuseumViewer {
         extraToggles.push({ id: label, label, command: true, onToggle: () => button.click() });
       }
     }
-    if (stage?.status || this.activeConverted?.wearableGap) {
+    if (stage?.status || this.activeConverted?.wearableGap !== undefined) {
       this._stageStatus = document.createElement('span');
       this._stageStatus.className = 'status-banner';
+      if (this.activeConverted?.wearableGap !== undefined) this._stageStatus.setAttribute('role', 'status');
       if (this._stageStatus.style) this._stageStatus.style.display = 'block';
       const row = document.getElementById('status-banner')?.parentElement || bar;
       row.appendChild(this._stageStatus);
@@ -5182,7 +5233,7 @@ export class AssetMuseumViewer {
         this.activeViewPreset = initialLabel;
       }
       this.stageActionBar?.configure({
-        mode: hasAnimate ? 'actions' : 'views',
+        mode: hasAnimate || handle?.heroModel ? 'actions' : 'views',
         items: stageItems,
         initialIndex: 0,
         canPause: hasAnimate || hasKineticBinding,
@@ -5245,6 +5296,7 @@ export class AssetMuseumViewer {
       converted.stage.advance(dt);
       this._syncStageStatus();
       moved = true;
+      if (handle?.heroModel) shadowDirty = true;
     }
     if (!this.paused && (converted?.hasAnimatedSurfaces || converted?.stage?.active && converted.binding) && converted?.updateSurfaces) {
       this.surfaceTime = (this.surfaceTime ?? 0) + dt;

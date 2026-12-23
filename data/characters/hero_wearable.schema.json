@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hero_wearable.schema.json",
+  "title": "Segmented hero wearable on the eight-head bind cage",
+  "description": "One wearable in the absolute 1 cm bind grid. The V2 garment catalog and display buffers are separate contracts. HeroDescriptor validates bindings and masks; check-hero-wearable measures the fitted geometry.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "rigSchema", "cageId", "mountSlot", "layer", "occludesBodyRegions", "wearableParts"],
+  "properties": {
+    "id": { "$ref": "#/$defs/id" },
+    "name": { "type": "string", "minLength": 1 },
+    "voxelSizeMeters": { "const": 0.01 },
+    "hostSlot": { "enum": ["headwear_hat", "face_accessory", "upper_outfit", "lower_outfit", "waist_ornament", "cloak_backpiece", "footwear_shoes", "gloves", "hair"] },
+    "rigSchema": { "const": "voxel_v3_wearable" },
+    "cageId": { "const": "body_cage_8head_v1" },
+    "mountSlot": {
+      "enum": [
+        "hair", "hat", "helmet", "crown", "eyes", "mask", "ear.L", "ear.R", "horn.L", "horn.R",
+        "under_top", "outer_top", "armor_chest", "under_bottom", "outer_bottom", "skirt", "greaves",
+        "belt", "belt.L", "belt.R", "apron", "cape", "shawl", "back_accessory",
+        "foot.L", "foot.R", "footwear", "bracer.L", "bracer.R", "glove.L", "glove.R"
+      ]
+    },
+    "layer": { "enum": [1, 2, 3, 4] },
+    "occludesBodyRegions": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "CHEST", "BACK", "ABDOMEN", "PELVIS", "UPPER_ARM_L", "UPPER_ARM_R", "FOREARM_L", "FOREARM_R",
+          "THIGH_L", "THIGH_R", "SHIN_L", "SHIN_R", "FOOT_L", "FOOT_R"
+        ]
+      }
+    },
+    "wearableParts": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/part" } },
+    "fit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["socketId", "referencePositionM", "referenceHeightM"],
+      "properties": {
+        "socketId": { "$ref": "#/$defs/id" },
+        "referencePositionM": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number" } },
+        "referenceHeightM": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "exclusions": { "$ref": "#/$defs/traits" },
+    "accommodations": { "$ref": "#/$defs/traits" },
+    "clothPanel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pinnedEdge", "minClearanceM"],
+      "properties": {
+        "pinnedEdge": { "const": "top" },
+        "minClearanceM": { "type": "number", "minimum": 0.025 }
+      }
+    }
+  },
+  "if": { "properties": { "mountSlot": { "const": "cape" } } },
+  "then": { "required": ["clothPanel"], "properties": { "layer": { "const": 4 } } },
+  "else": { "not": { "required": ["clothPanel"] } },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$" },
+    "traits": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+    "bone": {
+      "enum": [
+        "pelvis", "spine", "chest", "neck", "head",
+        "shoulder.L", "shoulder.R", "upperArm.L", "upperArm.R", "forearm.L", "forearm.R",
+        "hand.L", "hand.R", "thigh.L", "thigh.R", "shin.L", "shin.R", "foot.L", "foot.R"
+      ]
+    },
+    "part": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bone", "voxels"],
+      "properties": {
+        "bone": { "$ref": "#/$defs/bone" },
+        "voxels": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/voxel" } }
+      }
+    },
+    "voxel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "z", "color", "material", "bone", "region"],
+      "properties": {
+        "x": { "type": "integer" },
+        "y": { "type": "integer" },
+        "z": { "type": "integer" },
+        "dy": { "type": "number", "minimum": 0, "exclusiveMaximum": 1 },
+        "color": { "type": "integer", "minimum": 0, "maximum": 16777215 },
+        "material": { "$ref": "#/$defs/id" },
+        "bone": { "$ref": "#/$defs/bone" },
+        "region": {
+          "enum": [
+            "HEAD", "NECK", "HAND_L", "HAND_R", "CHEST", "BACK", "ABDOMEN", "PELVIS",
+            "UPPER_ARM_L", "UPPER_ARM_R", "FOREARM_L", "FOREARM_R", "THIGH_L", "THIGH_R",
+            "SHIN_L", "SHIN_R", "FOOT_L", "FOOT_R"
+          ]
+        },
+        "cloth": { "type": "boolean" }
+      }
+    }
+  }
+}

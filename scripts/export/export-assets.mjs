@@ -10,7 +10,7 @@
  *
  * CLI usage:
  *   node scripts/export/export-assets.mjs --spike --out <dir> [--mesh-mode atlas|vertex]
- *   node scripts/export/export-assets.mjs --id <entryId> --pack <packId> --out <dir>
+ *   node scripts/export/export-assets.mjs --id <entryId> --pack <packId> --out <dir> [--strict-materials]
  *   node scripts/export/export-assets.mjs --batch --ids a,b,c --out <dir> [--resume] [--skip-cvox]
  *   node scripts/export/export-assets.mjs --batch --pack <packId> --limit 5 --out <dir>
  *   node scripts/export/export-assets.mjs --check-three-shim
@@ -22,6 +22,8 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { registerThreeShim, scanThreeImports } from './lib/three-shim-loader.mjs';
+import { computeDropInPackSource } from '../build/pack-delivery.mjs';
+import { auditSemanticCoverage } from '../engineering/lib/semantic-coverage.mjs';
 import {
   classifyFluidPlaceholder,
   loadSemanticMaterialTable,
@@ -1923,7 +1925,7 @@ async function resolveAssetTarget({ entryId, packId, modulePath, nameZh, categor
 /**
  * Discovers target asset specs from `src/content/packs/manifest.json` for `--batch`.
  */
-export async function discoverBatchTargets({ ids = null, packId = null, category = null, limit = null } = {}) {
+export async function discoverBatchTargets({ ids = null, packId = null, category = null, limit = null, strictMaterials = false } = {}) {
   registerThreeShim();
   const manifest = loadManifestCached();
 
@@ -1933,7 +1935,7 @@ export async function discoverBatchTargets({ ids = null, packId = null, category
   const discovered = [];
 
   // Check SPIKE_ASSETS first for fast resolution of known direct modules when packId not forced
-  if (remainingIds && !packId) {
+  if (remainingIds && !packId && !strictMaterials) {
     for (const sp of SPIKE_ASSETS) {
       if (remainingIds.has(sp.entryId)) {
         foundById.set(sp.entryId, sp);
@@ -2021,7 +2023,9 @@ export async function exportSingleAsset(targetSpec, options = {}) {
   const separateLods = Boolean(options.separateLods);
   const skipCvox = Boolean(options.skipCvox);
   const maxCvoxBytes = options.maxCvoxBytes ?? Infinity;
-  const resume = Boolean(options.resume);
+  const strictMaterials = options.strictMaterials === true;
+  // A legacy sidecar or an unchanged pack entrypoint cannot prove coverage of current parts.
+  const resume = Boolean(options.resume) && !strictMaterials;
   const outDir = path.resolve(options.outDir || path.join(REPO_ROOT, 'godot/assets/spike'));
   fs.mkdirSync(outDir, { recursive: true });
 
@@ -2056,14 +2060,26 @@ export async function exportSingleAsset(targetSpec, options = {}) {
     }
   }
 
+  function requireCoverage(input, label) {
+    const report = auditSemanticCoverage(input, { entryId: `${resolved.entryId} ${label}` });
+    if (!report.ok) throw new Error(report.errors.join('\n'));
+    return report;
+  }
+
   function buildAtLod(lodLevel) {
     const capturedGrids = [];
     let strippedStaticWaterVoxels = 0;
     const ctx = {
       lodLevel,
       inspectGrid(g, partName = 'root', offset = [0, 0, 0]) {
-        if (stripStaticWater) {
+        // Strict intake audits original occupied cells, including parts that overlap
+        // during merging and fluid placeholders the legacy path would erase.
+        if (stripStaticWater && !strictMaterials) {
           strippedStaticWaterVoxels += stripFluidPlaceholdersFromGrid(g, semTable);
+        }
+        // Check plain arrays before conversion can truncate an invalid packed value.
+        if (strictMaterials && (!(g?.cells instanceof Uint32Array) || !Array.isArray(g.materialKeys))) {
+          requireCoverage([{ grid: g, partName }], `LOD${lodLevel}`);
         }
         capturedGrids.push({
           partName,
@@ -2080,6 +2096,7 @@ export async function exportSingleAsset(targetSpec, options = {}) {
       },
     };
     const handle = resolved.buildFn(ctx);
+    if (strictMaterials) requireCoverage(capturedGrids, `LOD${lodLevel}`);
     return { handle, capturedGrids, strippedStaticWaterVoxels };
   }
 
@@ -2092,7 +2109,8 @@ export async function exportSingleAsset(targetSpec, options = {}) {
   }
   const partGraph = captureParts(lod0.handle, lod0.capturedGrids);
   const mergedGrid = mergeCapturedGrids(lod0.capturedGrids);
-  const semanticMaterials = summarizeSemanticMaterials(mergedGrid, semTable);
+  const semanticCoverage = strictMaterials ? requireCoverage(mergedGrid, 'CVOX') : null;
+  const semanticMaterials = semanticCoverage?.materials ?? summarizeSemanticMaterials(mergedGrid, semTable);
 
   // Encode .cvox v1 from LOD0 merged voxel field
   const cvoxBytes = encodeCvox({
@@ -2487,6 +2505,17 @@ export async function exportSingleAsset(targetSpec, options = {}) {
       ? `cvox_bytes_${cvoxBytes.byteLength}_exceeded_limit_${maxCvoxBytes}`
       : null;
 
+  const receipt = {};
+  if (strictMaterials) {
+    receipt.semanticCoverage = semanticCoverage;
+    receipt.glbSha256 = crypto.createHash('sha256').update(glbBytes).digest('hex');
+    receipt.cvoxSha256 = writeCvoxFile ? crypto.createHash('sha256').update(cvoxBytes).digest('hex') : null;
+    if (!targetSpec.modulePath) {
+      const record = loadManifestCached().packs.find(p => p.packId === resolved.packId);
+      receipt.packSourceDigest = computeDropInPackSource(REPO_ROOT, record).digest;
+    }
+  }
+
   const meta = {
     schemaVersion: EXPORT_META_SCHEMA_VERSION,
     sidecarRevision: EXPORT_SIDECAR_REVISION,
@@ -2534,6 +2563,7 @@ export async function exportSingleAsset(targetSpec, options = {}) {
       glbBytes: glbBytes.byteLength,
     },
     semanticMaterials,
+    ...receipt,
     sockets,
     interactionSockets,
     atomicSpec,
@@ -2595,6 +2625,7 @@ export async function exportBatchAssets(options = {}) {
     ? options.targets
     : await discoverBatchTargets({
         ids: options.ids,
+        strictMaterials: options.strictMaterials,
         packId: options.packId,
         category: options.category,
         limit: options.limit,
@@ -2611,6 +2642,7 @@ export async function exportBatchAssets(options = {}) {
   for (const target of targets) {
     const res = await exportSingleAsset(target, {
       outDir,
+      strictMaterials: options.strictMaterials,
       meshMode: options.meshMode || 'atlas',
       variant: target.variant || options.variant || 'v1',
       stripStaticWater: options.stripStaticWater !== false,
@@ -2704,6 +2736,7 @@ function parseCliArgs(argv) {
     maxCvoxBytes: Infinity,
     checkThreeShim: false,
     stripStaticWater: true,
+    strictMaterials: false,
     meshMode: 'atlas',
     variant: 'v1',
     id: null,
@@ -2733,6 +2766,8 @@ function parseCliArgs(argv) {
       args.checkThreeShim = true;
     } else if (tok === '--strip-static-water') {
       args.stripStaticWater = true;
+    } else if (tok === '--strict-materials') {
+      args.strictMaterials = true;
     } else if (tok === '--no-strip-static-water') {
       args.stripStaticWater = false;
     } else if (tok === '--mesh-mode') {
@@ -2804,6 +2839,7 @@ async function main() {
       meshMode: args.meshMode,
       variant: args.variant,
       stripStaticWater: args.stripStaticWater,
+      strictMaterials: args.strictMaterials,
       maxGlbBytes: args.maxGlbBytes,
       separateLods: args.separateLods,
       skipCvox: args.skipCvox,
@@ -2822,6 +2858,7 @@ async function main() {
         meshMode: args.meshMode,
         variant: args.variant,
         stripStaticWater: args.stripStaticWater,
+        strictMaterials: args.strictMaterials,
         maxGlbBytes: args.maxGlbBytes,
         separateLods: args.separateLods,
         skipCvox: args.skipCvox,
@@ -2859,12 +2896,13 @@ async function main() {
   if (args.id) {
     const spikeMatch = SPIKE_ASSETS.find((s) => s.entryId === args.id && (!args.pack || s.packId === args.pack));
     const res = await exportSingleAsset(
-      spikeMatch || { entryId: args.id, packId: args.pack },
+      (!args.strictMaterials && spikeMatch) || { entryId: args.id, packId: args.pack },
       {
         outDir: args.out,
         meshMode: args.meshMode,
         variant: args.variant,
         stripStaticWater: args.stripStaticWater,
+        strictMaterials: args.strictMaterials,
         maxGlbBytes: args.maxGlbBytes,
         separateLods: args.separateLods,
         skipCvox: args.skipCvox,

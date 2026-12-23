@@ -229,7 +229,16 @@ export function resolveCanonicalSlotInfo(entry, slotMapping = loadSlotMapping())
     invalidSlotReason = 'Missing hostSlot / garmentMeta.slot';
   }
 
-  const slotConflict = Boolean(explicitHostSlot && metaSlot && explicitHostSlot !== metaSlot);
+  // Wave-9C's wire.js deliberately retains the old pack slot for FASHION_SLOTS.
+  // Only the registered Wave-8B hairstyles with matching V2 descriptors and
+  // mounts can carry that legacy alias. Other contradictions still fail.
+  const retainedHairPackSlot = metaSlot === 'headwear_hat' && explicitHostSlot === 'hair' &&
+    misfiledHairIds.has(entryId) && entry.wave9cV2 === true && entry.schemaVersion === 2 &&
+    entry.slot === 'hair' && entry.garmentMeta.id === entryId && entry.garmentMeta.hostSlot === 'hair' &&
+    [entry.mountSlots, entry.garmentMeta.mountSlots].every(
+      (mounts) => Array.isArray(mounts) && mounts.length === 1 && mounts[0] === 'hair',
+    );
+  const slotConflict = Boolean(explicitHostSlot && metaSlot && explicitHostSlot !== metaSlot && !retainedHairPackSlot);
   if (slotConflict) {
     hostSlotValid = false;
     invalidSlotReason = `hostSlot '${explicitHostSlot}' conflicts with garmentMeta.slot '${metaSlot}'`;

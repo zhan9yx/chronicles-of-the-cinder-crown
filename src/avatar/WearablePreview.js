@@ -4,6 +4,7 @@ import { inspectWearableDescriptor, sortBodyGaps } from '../core/creature_motion
 import { createPlayableAvatar } from './PlayableAvatarRig.js';
 import { sampleAvatarPose } from './AvatarActions.js';
 import { WearableMounts } from './WearableMounts.js';
+import { buildHeroModel } from './hero/HeroModel.js';
 
 const minerHelm = 'c3_ca_garment_miner_lantern_brass_helm';
 const minerPack = 'pack_c3_culture_commonwealth_copperanvil';
@@ -52,10 +53,51 @@ function minerHelmDescriptor(entry, source, lodLevel, crownY) {
   };
 }
 
+// Body-cage garments use absolute bind cells. They cannot be reinterpreted as
+// the socket-local triangle buffers consumed by the earlier WearableMounts.
+function heroPreview(entry, outfit, descriptor, ctx = {}) {
+  if (descriptor && (!entry.id || descriptor.id !== entry.id)) {
+    throw Object.assign(new Error('穿戴部件与所选展品不符'), {
+      code: 'WEARABLE_ID_MISMATCH', target: entry.id, reason: 'wearable_id_mismatch',
+    });
+  }
+  const model = buildHeroModel(outfit, descriptor ? {
+    body: ctx.body,
+    appearance: { ears: ctx.ears ?? entry.previewEars ?? 'human' },
+    garments: [descriptor],
+  } : {});
+  const passed = model.fitted.report.passed;
+  const reason = passed ? undefined : 'garment_fit_failed';
+  let disposed = false;
+  return {
+    wearableGap: !passed,
+    reason,
+    gaps: passed ? [] : [{ scope: 'wearable', target: entry.id, reason, detail: '穿戴净空检查未通过' }],
+    note: !passed ? '试穿存在干涉，待适配。' : model.garments.length
+      ? '服饰已穿在角色身上，可切换动作检查贴合。' : '未穿戴外装的角色素体。',
+    handle: {
+      assetId: entry.id, nativePreview: true, ephemeralPreview: true,
+      craftTier: entry.craftTier, group: model.group, heroModel: model,
+      get disposed() { return disposed; },
+      dispose() {
+        if (disposed) return;
+        disposed = true;
+        model.dispose();
+      },
+    },
+  };
+}
+
 // The gallery owns an isolated rig. WearableMounts copies and fits the local
 // buffers, so the source handle can be released without touching the actor.
-export function buildWearablePreview({ entry, packId } = {}, ctx = {}) {
+export function buildWearablePreview({ entry, packId, heroOutfit } = {}, ctx = {}) {
+  if (heroOutfit && packId === 'hero_wardrobe' && entry?.id === 'hero_wardrobe_' + heroOutfit) {
+    return heroPreview(entry, heroOutfit);
+  }
   if (typeof entry?.buildVisual !== 'function') {
+    if (entry?.rigSchema === 'voxel_v3_wearable' && Array.isArray(entry.wearableParts)) {
+      return heroPreview(entry, 'base', entry, ctx);
+    }
     const id = typeof entry?.id === 'string' ? entry.id : null;
     throw Object.assign(new Error('缺少可构建的穿戴入口'), {
       code: 'MISSING_BUILD_VISUAL', reason: 'missing_build_visual', target: id, detail: 'entry.buildVisual missing',
@@ -72,6 +114,12 @@ export function buildWearablePreview({ entry, packId } = {}, ctx = {}) {
   let avatar, mounts, keepSource = false;
   try {
     const ready = source?.rigSchema === 'voxel_v3_wearable';
+    if (ready && Array.isArray(source.wearableParts)) {
+      // The factory owns the release callback. Only its data crosses the
+      // strict wearable schema boundary, including any unknown fields.
+      const { dispose: _dispose, ...descriptor } = source;
+      return heroPreview(entry, 'base', descriptor, ctx);
+    }
     const headSockets = ctx.headSockets ?? true;
     if (ready || adapt) {
       avatar = createPlayableAvatar({
@@ -95,7 +143,7 @@ export function buildWearablePreview({ entry, packId } = {}, ctx = {}) {
         : [{ scope: 'wearable', target: entry.id ?? null, reason, detail: 'missing voxel_v3_wearable descriptor' }];
       return {
         handle: source, wearableGap: true, reason, gaps: sortBodyGaps(rawGaps),
-        note: '旧陈列件，缺少可独立穿戴的部件。',
+        note: '旧单壳 | 待云端分骨升级，当前仅展示原件。',
       };
     }
     mounts = new WearableMounts({ avatar, fitResolver: ctx.fitResolver, channels: ctx.channels });
@@ -107,7 +155,7 @@ export function buildWearablePreview({ entry, packId } = {}, ctx = {}) {
     }
     let last = 0, disposed = false;
     return {
-      note: adapt && source !== descriptor ? '人体试戴，已拆除矿灯盔的底座和木杆。' : '人体试穿，使用独立穿戴部件。',
+      note: adapt && source !== descriptor ? '可穿戴实装 | 已拆除矿灯盔的底座和木杆。' : '可穿戴实装 | 使用独立穿戴部件。',
       wearableGap: false,
       gaps: sortBodyGaps([]),
       handle: {

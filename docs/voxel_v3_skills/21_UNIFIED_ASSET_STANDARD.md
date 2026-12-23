@@ -1,5 +1,7 @@
 # 21 唯一统一资产标准（精度、肌理、机制与防降质）
 
+> 2026-12-23 执行附录：[全品类通过与接入](../architecture_research/ALL_CATEGORY_ASSET_PASS_AND_INTEGRATION_STANDARDS.md)、[英雄素体与分骨穿衣](../architecture_research/HERO_WEARABLE_STANDARD.md)。§4.4 为原制作档预算，正式入库同时取 AC 专项和[逐件机检](../../data/asset_standards/pass_and_dropin.v1.json)更严格上限。格数下限按细分类别读取，不能拿长武器的格数要求套用面饰。新试衣笼固定 1.79 m、0.010 m，旧 1.76 m 和静态单壳不自动转正。
+
 > 视觉目标与制作验收见[白板执行附录](../architecture_research/VISUAL_TARGET_ASSET_STANDARDS.md)。标准成人同身高重校由宿主显式启用 `adult_78_80_v1`，其余按原登记标尺执行。附录不解冻品类，不授予生产 ID。
 
 > 本文档为 *Chronicles of the Cinder Crown* 仓库级**唯一权威资产标准**，合并既有旧精度/风格/肌理/浮雕规范（Skill 00、01、02、04、06、08、15）与新机制/互动/连通/交付规范（Skill 09、11、16、17、18、19、20）。所有新建、返工、升格与验收均以本文档为统一准绳。

@@ -12,6 +12,7 @@ pub mod clearance;
 pub mod diversity;
 pub mod fit;
 pub mod generator;
+pub mod hero_fit;
 pub mod identity_store;
 pub mod loadout;
 pub mod migration;
