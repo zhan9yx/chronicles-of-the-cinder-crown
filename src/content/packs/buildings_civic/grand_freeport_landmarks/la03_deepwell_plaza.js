@@ -60,8 +60,8 @@ function shiftHex(hex, delta) {
 function makeBroadAshlarPainter(hex) {
   const tones = [shiftHex(hex, -14), hex, shiftHex(hex, 10)];
   return (x, y, z) => {
-    const course = Math.floor(y / 8);
-    const block = Math.floor((x + z + (course % 2) * 10) / 20);
+    const course = Math.floor(y / 16);
+    const block = Math.floor((x + z + (course % 2) * 14) / 38);
     return tones[((block * 3 + course) % 3 + 3) % 3];
   };
 }
@@ -72,7 +72,7 @@ function makePlankPainter(hex) {
   const b = hex;
   const c = shiftHex(hex, 10);
   return (_x, _y, z) => {
-    const strip = Math.floor(z / 8) % 3;
+    const strip = Math.floor(z / 16) % 3;
     return strip === 0 ? a : strip === 1 ? b : c;
   };
 }
@@ -83,7 +83,7 @@ function makeSlatePainter(hex) {
   const mid = hex;
   const light = shiftHex(hex, 12);
   return (_x, y, _z) => {
-    const band = Math.floor(y / 4) % 3;
+    const band = Math.floor(y / 12) % 3;
     return band === 0 ? dark : band === 1 ? mid : light;
   };
 }
@@ -95,8 +95,8 @@ function createPalettePainters() {
     basaltDark: makeBroadAshlarPainter(pal.foundationA),
     basaltMid: makeBroadAshlarPainter(pal.foundationB),
     basaltTrim: pal.foundationTrim,
-    mossA: paint('thatch', pal.tideMossA),
-    mossB: paint('thatch', pal.tideMossB),
+    mossA: pal.tideMossA,
+    mossB: pal.tideMossB,
     wallA: makeBroadAshlarPainter(pal.wallPrimary),
     wallB: makeBroadAshlarPainter(pal.wallSecondary),
     wallC: makeBroadAshlarPainter(pal.wallTertiary),

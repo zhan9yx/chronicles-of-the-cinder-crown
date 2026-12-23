@@ -296,34 +296,6 @@ function buildSpicedGarnishes(g, pal, isLod1) {
   }
 }
 
-/**
- * Adds light curling translucent steam wisps rising gently above the hot wine
- * (`translucent_crystal`), simplified for LOD1.
- */
-function buildSteamWisps(g, pal, isLod1) {
-  const wisps = isLod1
-    ? [{ ox: CX, oz: CZ, h: 10, phase: 0.3 }]
-    : [
-        { ox: CX - 2, oz: CZ - 1, h: 16, phase: 0.0 },
-        { ox: CX + 3, oz: CZ + 2, h: 14, phase: 2.3 },
-      ];
-
-  for (const w of wisps) {
-    for (let i = 0; i < w.h; i += 1) {
-      const y = 24 + i;
-      const x = w.ox + Math.round(Math.sin(i * 0.55 + w.phase) * 1.7);
-      const z = w.oz + Math.round(Math.cos(i * 0.45 + w.phase) * 1.4);
-      if (!inBounds(x, y, z)) continue;
-      if (i % 2 === 0 || i < 5) {
-        g.set(x, y, z, pal.steamMist(x, y, z), 'translucent_crystal');
-      }
-      if (!isLod1 && i >= 2 && i <= w.h - 4 && i % 3 === 0 && inBounds(x + 1, y, z)) {
-        g.set(x + 1, y, z, pal.steamMist(x + 1, y, z), 'translucent_crystal');
-      }
-    }
-  }
-}
-
 export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
@@ -354,7 +326,6 @@ export function build(id = ASSET_ID, ctx = {}) {
     cinnamonBark: paint('timber', 0x8a4826),
     cinnamonInner: paint('timber', 0x5c2d16),
 
-    steamMist: paint('glaze', 0xf2f6fa),
   };
 
   // 1. Dark walnut coaster grounded strictly flush at gy = 0
@@ -369,8 +340,6 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 4. Floating orange wheel, whole star anise, and protruding cinnamon stick
   buildSpicedGarnishes(g, pal, isLod1);
 
-  // 5. Light curling translucent steam wisps (`translucent_crystal`)
-  buildSteamWisps(g, pal, isLod1);
 
   const handle = finish(id, g, { ...ctx, lodLevel }, {
     spec,

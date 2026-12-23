@@ -732,31 +732,94 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   buildDrowWindow(g, P, 'north', SH_Z0, sc(86), FLOOR2 + sc(10), wHW, wH, glassPanes, PALETTE.violetGlow);
   buildDrowWindow(g, P, 'west', SH_X0, sc(74), FLOOR2 + sc(10), wHW, wH, glassPanes, PALETTE.windowCyan);
 
-  // 10. Flowing Violet-and-Silver Cave-Silk Brocade Drapes anchored to solid brackets (4 clothParts)
-  const drapeSpecs = [
-    { x: sc(34), z: SH_Z1 + sc(2), yTop: sc(58), rotY: 0, tint: 0x61428c, phase: 0.2 },
-    { x: sc(114), z: SH_Z1 + sc(2), yTop: sc(58), rotY: 0, tint: 0xd8e0eb, phase: 1.1 },
-    { x: SH_X1 + sc(2), z: sc(42), yTop: sc(58), rotY: +(Math.PI * 0.5).toFixed(5), tint: 0x8f68d9, phase: 2.0 },
-    { x: SH_X0 - sc(2), z: sc(42), yTop: sc(58), rotY: -(Math.PI * 0.5).toFixed(5), tint: 0xd8e0eb, phase: 2.9 },
-  ];
-  for (const d of drapeSpecs) {
-    if (d.rotY === 0) {
-      g.box(d.x - sc(3), d.yTop, SH_Z1, d.x + sc(3), d.yTop, SH_Z1 + sc(2), P.metalSilver, 'metal');
-    } else if (d.rotY > 0) {
-      g.box(SH_X1, d.yTop, d.z - sc(3), SH_X1 + sc(2), d.yTop, d.z + sc(3), P.metalSilver, 'metal');
-    } else {
-      g.box(SH_X0 - sc(2), d.yTop, d.z - sc(3), SH_X0, d.yTop, d.z + sc(3), P.metalSilver, 'metal');
-    }
-    clothParts.push(Object.freeze({
-      position: Object.freeze([toLocalX(d.x), toLocalY(d.yTop), toLocalZ(d.z)]),
-      size: Object.freeze([0.80, 1.85]),
-      rotation: Object.freeze([0, d.rotY, 0]),
-      tint: d.tint,
-      pin: 'top',
-      amplitude: 0.14,
-      phase: d.phase,
-    }));
+  // 9b. Light Rear (North) Wall Articulation: central basalt buttress, blind lancet vent & sconces
+  const rearMidX = MID;
+  g.box(rearMidX - 2, 1, SH_Z0 - 2, rearMidX + 2, FLOOR2 - 1, SH_Z0, P.plinthMid, 'stone');
+  g.box(rearMidX - 1, FLOOR2, SH_Z0 - 1, rearMidX + 1, EAVES - 2, SH_Z0, P.timberViolet, 'timber');
+  g.box(rearMidX - 3, sc(16), SH_Z0 - 2, rearMidX + 3, sc(17), SH_Z0, P.plinthTrim, 'stone');
+  // Recessed stone-framed blind lancet niches on lower north wall
+  for (const nx of [sc(52), sc(94)]) {
+    g.box(nx - 4, sc(8), SH_Z0 - 1, nx + 4, sc(22), SH_Z0, P.plinthDark, 'stone');
+    g.box(nx - 5, sc(7), SH_Z0 - 2, nx + 5, sc(8), SH_Z0, P.plinthTrim, 'stone');
+    g.box(nx - 2, sc(10), SH_Z0 - 1, nx + 2, sc(19), SH_Z0 - 1, P.wallSecondary, 'stone');
+    g.box(nx, sc(12), SH_Z0 - 1, nx, sc(17), SH_Z0 - 1, P.ironDark, 'metal');
   }
+  // Subtle lower silver-rimmed fungal sconces flanking central rear buttress (with wall bracket arms)
+  g.box(rearMidX - sc(6), sc(18) + 3, SH_Z0 - sc(2), rearMidX - sc(6), sc(18) + 3, SH_Z0, P.metalSilver, 'metal');
+  g.box(rearMidX + sc(6), sc(18) + 3, SH_Z0 - sc(2), rearMidX + sc(6), sc(18) + 3, SH_Z0, P.metalSilver, 'metal');
+  buildFungalLantern(g, P, rearMidX - sc(6), sc(18), SH_Z0 - sc(2), PALETTE.fungalGlow);
+  buildFungalLantern(g, P, rearMidX + sc(6), sc(18), SH_Z0 - sc(2), PALETTE.violetGlow);
+
+  // 10. Woven Cave-Silk Banners with Silver Trim, Fringe & Geometric Emblem (replacing flat solid quads)
+  function buildWovenSilkBanner(cx, cz, yTop, facing, bodyPaint, trimPaint, emblemColor, fringePaint) {
+    const hw = 4; // 9 voxels wide (~0.56m)
+    const len = 18; // 18 voxels tall (~1.12m)
+    const yBot = yTop - len;
+    const isNS = facing === 'south' || facing === 'north';
+    const setUV = (u, y, d, col, mat) => {
+      if (isNS) {
+        g.set(cx + u, y, cz + (facing === 'south' ? d : -d), col, mat);
+      } else {
+        g.set(cx + (facing === 'east' ? d : -d), y, cz + u, col, mat);
+      }
+    };
+    // Ornate silver suspension rod & scrolled end finials
+    for (let u = -hw - 1; u <= hw + 1; u += 1) {
+      setUV(u, yTop, 0, P.metalSilver, 'metal');
+      if (u === -hw - 1 || u === hw + 1) setUV(u, yTop - 1, 0, P.metalSilver, 'metal');
+    }
+    // Mount bracket connecting banner rod into wall
+    for (const u of [-hw + 1, hw - 1]) {
+      setUV(u, yTop, -1, P.ironDark, 'metal');
+      setUV(u, yTop, -2, P.ironDark, 'metal');
+    }
+    // Main silk cloth body with vertical pleat shading, silver border trim & woven diamond/web emblem
+    const midY = Math.round((yTop - 1 + yBot + 4) * 0.5);
+    for (let y = yBot + 3; y <= yTop - 1; y += 1) {
+      for (let u = -hw; u <= hw; u += 1) {
+        const isBorder = Math.abs(u) === hw || y === yTop - 1 || y === yBot + 3;
+        const isInnerLine = Math.abs(u) === hw - 1 && (y % 2 === 0);
+        const du = Math.abs(u);
+        const dy = Math.abs(y - midY);
+        const isDiamondOuter = du + Math.floor(dy * 0.85) === 3;
+        const isDiamondCore = du <= 1 && dy <= 1 && (du === 0 || dy === 0);
+        const isWebCross = (du === 0 && dy <= 4) || (dy === 0 && du <= 2);
+        const pleatOut = (Math.abs(u) % 2 === 0 && !isBorder) ? 1 : 0;
+
+        let col = bodyPaint;
+        let mat = 'silk';
+        if (isBorder) {
+          col = trimPaint;
+          mat = 'metal';
+        } else if (isDiamondCore || isDiamondOuter) {
+          col = emblemColor;
+          mat = 'silk';
+        } else if (isWebCross || isInnerLine) {
+          col = trimPaint;
+          mat = 'silk';
+        }
+        setUV(u, y, pleatOut, col, mat);
+        // Back thickness so banner reads cleanly from oblique angles
+        setUV(u, y, 0, isBorder ? trimPaint : bodyPaint, isBorder ? 'metal' : 'silk');
+      }
+    }
+    // Stepped tasseled fringe hem along the bottom
+    for (let u = -hw; u <= hw; u += 1) {
+      const drop = (Math.abs(u) % 2 === 0) ? 3 : 2;
+      for (let k = 1; k <= drop; k += 1) {
+        const fy = yBot + 3 - k;
+        const fCol = (k === drop && Math.abs(u) % 2 === 0) ? P.metalSilver : fringePaint;
+        setUV(u, fy, 0, fCol, k === drop ? 'metal' : 'silk');
+      }
+    }
+  }
+
+  // Front (South) upper facade banners: lavender (left) & pale grey (right)
+  buildWovenSilkBanner(sc(34), SH_Z1 + sc(2), sc(58), 'south', P.silkAmethyst, P.metalSilver, PALETTE.silkWhite, P.timberViolet);
+  buildWovenSilkBanner(sc(114), SH_Z1 + sc(2), sc(58), 'south', P.silkSilver, P.metalSilver, PALETTE.silkViolet, P.timberSilver);
+  // Side upper banners matching the woven motif
+  buildWovenSilkBanner(SH_X1 + sc(2), sc(42), sc(58), 'east', P.silkAmethyst, P.metalSilver, PALETTE.silkWhite, P.timberViolet);
+  buildWovenSilkBanner(SH_X0 - sc(2), sc(42), sc(58), 'west', P.silkSilver, P.metalSilver, PALETTE.silkViolet, P.timberSilver);
 
   ctx.inspectGrid?.(g, 'root');
   const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };

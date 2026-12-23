@@ -200,7 +200,7 @@ function buildEnameledDutchOven(g, pal) {
  * thick smoky mahogany kielbasa sausage links, halved smoked pork ribs,
  * juniper berries, bay leaf, and gentle rising translucent steam.
  */
-function buildSauerkrautSausagesAndSteam(g, pal, isLod1) {
+function buildSauerkrautAndSausages(g, pal, isLod1) {
   const brothY = 13;
 
   // 1. Simmering golden-ivory shredded sauerkraut broth (gy = 5..14)
@@ -326,25 +326,6 @@ function buildSauerkrautSausagesAndSteam(g, pal, isLod1) {
     setSafe(g, jx, 15, jz, pal.juniperBerry(jx, 15, jz), 'glazed_ceramic');
   }
 
-  // 5. Gentle rising translucent steam wisps above the hot Dutch oven (gy = 18..28)
-  const wisps = isLod1
-    ? [{ bx: CX, bz: CZ, phase: 0.6, hMax: 7 }]
-    : [
-        { bx: CX - 3, bz: CZ - 2, phase: 0.3, hMax: 10 },
-        { bx: CX + 4, bz: CZ + 1, phase: 2.3, hMax: 9 },
-        { bx: CX - 1, bz: CZ + 4, phase: 4.2, hMax: 8 },
-      ];
-  for (const w of wisps) {
-    for (let i = 0; i <= w.hMax; i += 1) {
-      const sy = 18 + i;
-      const sx = Math.round(w.bx + Math.sin(i * 0.65 + w.phase) * 1.5);
-      const sz = Math.round(w.bz + Math.cos(i * 0.55 + w.phase) * 1.3);
-      setSafe(g, sx, sy, sz, pal.steamMist(sx, sy, sz), 'translucent_crystal');
-      if (i >= 2 && i <= w.hMax - 2) {
-        setSafe(g, sx + 1, sy, sz, pal.steamSoft(sx + 1, sy, sz), 'translucent_crystal');
-      }
-    }
-  }
 }
 
 export function build(id = ASSET_ID, ctx = {}) {
@@ -388,8 +369,6 @@ export function build(id = ASSET_ID, ctx = {}) {
     bayVein: paint('silk', 0x7e965b),
     juniperBerry: paint('glaze', 0x2c385c),
 
-    steamMist: paint('glaze', 0xf2f7fa),
-    steamSoft: paint('glaze', 0xd8e6ed),
   };
 
   // 1. Braided rustic trivet grounded strictly flush at gy = 0
@@ -398,8 +377,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 2. Squat burgundy-enameled cast-iron Dutch oven pot with twin loop handles
   buildEnameledDutchOven(g, pal);
 
-  // 3. Shredded sauerkraut broth, kielbasa links, smoked ribs, juniper, bay leaf & steam
-  buildSauerkrautSausagesAndSteam(g, pal, isLod1);
+  // 3. Shredded sauerkraut broth, kielbasa links, smoked ribs, juniper, bay leaf
+  buildSauerkrautAndSausages(g, pal, isLod1);
 
   const handle = finish(id, g, { ...ctx, lodLevel }, {
     spec,

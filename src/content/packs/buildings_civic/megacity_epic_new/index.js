@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/buildings_civic/megacity_epic_new/index.js
- * Lazy zero-Three.js aggregation pack for QA-approved Megacity Epic New Landmarks (9 entries).
+ * Lazy zero-Three.js aggregation pack for QA-approved Megacity Epic New Landmarks (10 entries).
  */
 
 import {
@@ -22,6 +22,7 @@ import * as _m5 from './w24_guild_exchange_palace.js';
 import * as _m6 from './w24_imperial_library_observatory.js';
 import * as _m7 from './w24_skybridge_bastion_pair.js';
 import * as _m8 from './w24_wild_deepwell_dungeon_gate.js';
+import * as _m9 from './w24_grand_colosseum_amphitheater.js';
 
 export const PACK_ID = 'pack_megacity_epic_new';
 export const PACK_VERSION = '1.0.0';
@@ -59,6 +60,7 @@ const RAW_MODULES = Object.freeze([
   _m6,
   _m7,
   _m8,
+  _m9,
 ]);
 
 const ENTRY_SPECS = Object.freeze([
@@ -70,7 +72,8 @@ const ENTRY_SPECS = Object.freeze([
   {"idx":5,"id":"mc_guild_exchange_palace","name":"Guild Exchange Palace","nameEn":"Guild Exchange Palace","vs":0.0625,"bounds":{"min":{"x":-7.125,"y":0,"z":-5.75},"max":{"x":7.125,"y":15,"z":5.75}},"stories":4,"materialKeys":["stone","ashlar","timber","tile","iron","brass"]},
   {"idx":6,"id":"mc_imperial_library_observatory","name":"Imperial Library & Observatory","nameEn":"Imperial Library & Observatory","vs":0.0625,"bounds":{"min":{"x":-6.875,"y":0,"z":-6.0938},"max":{"x":6.875,"y":13.875,"z":6.0938}},"stories":4,"materialKeys":["stone","ashlar","timber","tile","iron","brass"]},
   {"idx":7,"id":"mc_skybridge_bastion_pair","name":"Skybridge Bastion Pair","nameEn":"Skybridge Bastion Pair","vs":0.0625,"bounds":{"min":{"x":-6.9688,"y":0,"z":-2.4688},"max":{"x":6.9688,"y":11.5,"z":2.4688}},"stories":3,"materialKeys":["stone","ashlar","timber","tile","iron","brass"]},
-  {"idx":8,"id":"mc_wild_deepwell_dungeon_gate","name":"Deepwell Dungeon Gate","nameEn":"Deepwell Dungeon Gate","vs":0.04,"bounds":{"min":{"x":-2.82,"y":0,"z":-1.64},"max":{"x":2.82,"y":5.76,"z":1.64}},"stories":2,"materialKeys":["stone","ashlar","timber","tile","iron","brass"]}
+  {"idx":8,"id":"mc_wild_deepwell_dungeon_gate","name":"Deepwell Dungeon Gate","nameEn":"Deepwell Dungeon Gate","vs":0.04,"bounds":{"min":{"x":-2.82,"y":0,"z":-1.64},"max":{"x":2.82,"y":5.76,"z":1.64}},"stories":2,"materialKeys":["stone","ashlar","timber","tile","iron","brass"]},
+  {"idx":9,"id":"mc_grand_colosseum_amphitheater","name":"Grand Colosseum Amphitheater","nameEn":"Grand Colosseum Amphitheater","vs":0.375,"bounds":{"min":{"x":-26.8125,"y":0,"z":-23.0625},"max":{"x":26.8125,"y":30.75,"z":23.0625}},"stories":4,"materialKeys":["stone","ashlar","timber","tile","iron","brass"]}
 ]);
 
 function bindScopeDispose(handle, scope) {

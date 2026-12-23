@@ -76,11 +76,18 @@ export function build(options = {}) {
         const dz = z - cz;
         if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
         if ((dx / (rx - 2.6)) ** 2 + (dz / (rz - 2.6)) ** 2 < 1.0) continue;
-        if (y <= 30 && Math.abs(dx) > rx - 6.0 && Math.abs(dz) < 5.4) continue;
+        // Rounded arched side stride cutouts instead of squared mechanical notches
+        const cutTop = 29;
+        const cutHalfZ = y <= cutTop ? 5.2 * Math.sqrt(Math.max(0, (cutTop - y) / (cutTop - 3))) : 0;
+        if (y <= cutTop && Math.abs(dx) > rx - 6.0 && Math.abs(dz) < cutHalfZ) continue;
+        // Subtle forged side strap clasps linking front & back panels above the rounded cutout
+        const isSideZone = Math.abs(dx) > rx - 6.2 && Math.abs(dz) <= 6.2;
+        const isSideStrap = isSideZone && (y === 33 || y === 34);
+        const isSideClasp = isSideZone && (y === 33 || y === 34) && Math.abs(dz) <= 1.2;
         const isPlate = dz > 8 && y >= 10 && y <= 36 && Math.abs(dx) <= 9.5;
-        const isRivet = (isPlate && (Math.abs(dx) % 4 === 0 && y % 6 === 0)) || (y === 42 && dz > 9);
-        const col = isRivet ? cBrass(x, y, z) : (isPlate || y <= 6 ? cIron(x, y, z) : cHide(x, y, z));
-        g.set(x, y, z, col, isRivet ? 3 : isPlate ? 2 : 1);
+        const isRivet = (isPlate && (Math.abs(dx) % 4 === 0 && y % 6 === 0)) || (y === 42 && dz > 9) || isSideClasp;
+        const col = isRivet ? cBrass(x, y, z) : ((isPlate || y <= 6 || isSideStrap) ? cIron(x, y, z) : cHide(x, y, z));
+        g.set(x, y, z, col, isRivet ? 3 : (isPlate || isSideStrap) ? 2 : 1);
       }
     }
   }

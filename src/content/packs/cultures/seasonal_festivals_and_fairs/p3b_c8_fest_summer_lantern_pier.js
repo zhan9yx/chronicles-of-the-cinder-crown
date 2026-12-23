@@ -528,12 +528,24 @@ function buildLanternPier(g, glassPanes) {
   g.box(MID - 6, sc(39), PAV_CZ - 6, MID + 6, sc(43) + 1, PAV_CZ + 6, P_LAMP, LANTERN_NODE);
   g.box(MID - 5, sc(37), PAV_CZ - 5, MID + 5, sc(38) + 1, PAV_CZ + 5, P_GOLD, LANTERN_NODE);
 
-  // Kinetic 2: Archway Bronze Wishing Wind-Chime (`lantern_pier_arch_chime`)
-  g.box(MID, sc(49), AZ, MID + 1, sc(53), AZ + 1, P_GOLD, CHIME_NODE);
-  g.box(MID - 6, sc(48), AZ - 1, MID + 6, sc(49), AZ + 2, P_GOLD, CHIME_NODE);
-  for (const cx of [MID - 5, MID, MID + 5]) {
-    g.box(cx, sc(43), AZ, cx + 1, sc(47), AZ + 1, P_GOLD, CHIME_NODE);
-  }
+  // Kinetic 2: Archway Sculpted Bell / Lantern Tassel (`lantern_pier_arch_chime`)
+  // Slender centered suspension rod attached solidly into the vermilion lintel at sc(53)
+  g.box(MID, sc(50), AZ, MID + 1, sc(53), AZ + 1, P_GOLD, CHIME_NODE);
+  // Tapered stepped bronze cap / eave
+  g.box(MID - 2, sc(49), AZ - 2, MID + 3, sc(50), AZ + 3, P_GOLD, CHIME_NODE);
+  g.box(MID - 3, sc(48), AZ - 3, MID + 4, sc(48), AZ + 4, P_VERMILION_DK, CHIME_NODE);
+  // Sculpted faceted bell / lantern body with warm inner glow accent
+  g.box(MID - 2, sc(45), AZ - 2, MID + 3, sc(47), AZ + 3, P_LAMP, CHIME_NODE);
+  g.box(MID - 2, sc(45), AZ - 2, MID - 2, sc(47), AZ - 2, P_GOLD, CHIME_NODE);
+  g.box(MID + 3, sc(45), AZ - 2, MID + 3, sc(47), AZ - 2, P_GOLD, CHIME_NODE);
+  g.box(MID - 2, sc(45), AZ + 3, MID - 2, sc(47), AZ + 3, P_GOLD, CHIME_NODE);
+  g.box(MID + 3, sc(45), AZ + 3, MID + 3, sc(47), AZ + 3, P_GOLD, CHIME_NODE);
+  // Beveled flared bottom bronze collar & ring
+  g.box(MID - 3, sc(44), AZ - 3, MID + 4, sc(44), AZ + 4, P_GOLD, CHIME_NODE);
+  g.box(MID - 1, sc(43), AZ - 1, MID + 2, sc(43), AZ + 2, P_VERMILION_DK, CHIME_NODE);
+  // Slender central tassel cord tapering to a crimson/vermilion wind-catcher tip
+  g.box(MID, sc(41), AZ, MID + 1, sc(42), AZ + 1, P_GOLD, CHIME_NODE);
+  g.box(MID, sc(38), AZ, MID + 1, sc(40), AZ + 1, P_VERMILION, CHIME_NODE);
 
   // Kinetic 3: Gilded Lotus-Petal Roof Finial Spinner (`lantern_pier_lotus_vane`)
   const yMastTop = sc(112); // 143

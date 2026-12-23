@@ -4,7 +4,7 @@
   "rows": [
     {
       "id": "c9_exh_artisan_crest_casket",
-      "inputDigest": "8700f233e2bf25b54dc8cdac0cf848a5f42a35e80bd21abb387605def819afd8",
+      "inputDigest": "d4155eb9e83a659c57c788f2c780387f200384f512fb1e18b11c5c0c42fc2b29",
       "metrics": {
         "bounds": {
           "min": {
@@ -72,7 +72,7 @@
     },
     {
       "id": "c9_exh_attire_turntable_dais",
-      "inputDigest": "d85870e92cdcba7d0238c933b31f773edfd5d9f8629989727626f4420a1bdc9b",
+      "inputDigest": "f0831e5413fb315e1ab4104778178b914b1074da2666797ec36a6c858134365b",
       "metrics": {
         "bounds": {
           "min": {
@@ -140,7 +140,7 @@
     },
     {
       "id": "c9_exh_auction_gavel_rostrum",
-      "inputDigest": "b9a891023b51a3e60bce5779775b8952913160f61f9cf38e06888e7ea656c96d",
+      "inputDigest": "26863cb15f92a80e29f32f52415c71fb3f14e82d87a8facd85d9509e2bdaf5d4",
       "metrics": {
         "bounds": {
           "min": {
@@ -208,7 +208,7 @@
     },
     {
       "id": "c9_exh_bard_tip_coffer_stand",
-      "inputDigest": "f42ffefd9ec9affbf1cc288f01dd56a80e4f0b415bbdd9ca47f78c37d917bf39",
+      "inputDigest": "da35668e82bf47030e6ea14f207492f75d51e319697abedb9b4c250f7f726d35",
       "metrics": {
         "bounds": {
           "min": {
@@ -276,7 +276,7 @@
     },
     {
       "id": "c9_exh_behemoth_skull_plinth",
-      "inputDigest": "b2e5ec2d121c674b917b62e49dc79e84fede1bb5ba7bf3be165c330d66b1eb2d",
+      "inputDigest": "d75f78a5b0c5cc66fbcbbcea8515a0545162f272db6ef20e7428f9d192daa80c",
       "metrics": {
         "bounds": {
           "min": {
@@ -344,7 +344,7 @@
     },
     {
       "id": "c9_exh_brass_harbor_spyglass",
-      "inputDigest": "f47c0b4550a29532b5921bafeceac94774fbbb3c18858807c36e97d83f1c4f52",
+      "inputDigest": "3efac57934915aeaf3ee0f1e27a515ea6fed446596b86a4a61b8f3b75b798d09",
       "metrics": {
         "bounds": {
           "min": {
@@ -412,7 +412,7 @@
     },
     {
       "id": "c9_exh_caravan_sample_wagon",
-      "inputDigest": "27efb0131b636fb87cda1296e4056414f3c4519230381bd0f31675f5531fd412",
+      "inputDigest": "ac7f87e1594841fcd592ea49b98ad04daa153d06ae2b8be42486a6e0586f96d5",
       "metrics": {
         "bounds": {
           "min": {
@@ -480,7 +480,7 @@
     },
     {
       "id": "c9_exh_carrier_dove_post_pillar",
-      "inputDigest": "230740b053c2b10d2c62f09460c1c0bfaa53b7dceb5b2e9efec744bdf38c982b",
+      "inputDigest": "f0c367b23972e499e4d415d7a0203228a2d90745640bab754d7f6ca25b83f9c9",
       "metrics": {
         "bounds": {
           "min": {
@@ -548,7 +548,7 @@
     },
     {
       "id": "c9_exh_carved_compass_fountain",
-      "inputDigest": "5b395a22058eeb8ed7c2c4ebe74d122e4f6cb15584d1aa97f31a9ce7f1349d2f",
+      "inputDigest": "badac79705b0504a871bdb73dd10fbb61e8002998298ab52b8317c47b1b85b4c",
       "metrics": {
         "bounds": {
           "min": {
@@ -616,7 +616,7 @@
     },
     {
       "id": "c9_exh_carved_twinblade_rack",
-      "inputDigest": "8519f809eb7c671ea8aa93a1a0f21f0ee3990164910f9d409448681d121ca9e4",
+      "inputDigest": "28a1b01d1b99a94b95a257d27b68091e753f4daaf084ec79e1665ad7029ef73b",
       "metrics": {
         "bounds": {
           "min": {
@@ -684,7 +684,7 @@
     },
     {
       "id": "c9_exh_castiron_promenade_lamp",
-      "inputDigest": "e7950c865aac674cc6fb13077cfd6c824f776ab473a74ab0cca7cb48f9d57127",
+      "inputDigest": "85722709766d6983f76a8bbc1d0451663c71ad6acefcc89104bb13b1d6b394be",
       "metrics": {
         "bounds": {
           "min": {
@@ -752,7 +752,7 @@
     },
     {
       "id": "c9_exh_charcoal_chestnut_cart",
-      "inputDigest": "18e66fdbf85efc666b2de1c174697dc5dad612cbfc4d0f59f6c1dbc8631dfa55",
+      "inputDigest": "ac201194a7bf8c958e6a913fff672c9627588c0e491e4315bef9d2d2392a3d3a",
       "metrics": {
         "bounds": {
           "min": {
@@ -820,7 +820,7 @@
     },
     {
       "id": "c9_exh_deed_registry_desk",
-      "inputDigest": "d1dcbb16b6db10979ec2f3d7b782d11e1f3f9f8f89b78a3504eaf837f06ccba6",
+      "inputDigest": "f3013cd1d2df875eb6a9ac589070fe0468017033ca2be8bbda051cfdc63a82dd",
       "metrics": {
         "bounds": {
           "min": {
@@ -888,7 +888,7 @@
     },
     {
       "id": "c9_exh_deepwell_record_stele",
-      "inputDigest": "395806a3e34c91cd826b4be52e1848449fbea095123602d8da7ed7921260b2e4",
+      "inputDigest": "0ef0361b274af55a7ee83370c7a1cc62afa58a02298964e3fd4dd2eea500d4e0",
       "metrics": {
         "bounds": {
           "min": {
@@ -956,7 +956,7 @@
     },
     {
       "id": "c9_exh_dockside_jib_hoist",
-      "inputDigest": "02d5427e625a160a974aba23fc2f1fc687d74d7c75b35a9e092c6d114d5c0d7a",
+      "inputDigest": "73bc262d5b46b138a8904ced2a2d9e93ba686fcf06bab0e2eeb730d5b8234836",
       "metrics": {
         "bounds": {
           "min": {
@@ -1024,7 +1024,7 @@
     },
     {
       "id": "c9_exh_draped_cloak_mannequin",
-      "inputDigest": "f82e45a1b719edc999f6af36fc137d1b176b070a7e300f52805f6779d1fbecf8",
+      "inputDigest": "3a204cf00ea6ffd587fce46dcf7d822f94def369256816d8b16f847c7b6ec7d3",
       "metrics": {
         "bounds": {
           "min": {
@@ -1092,7 +1092,7 @@
     },
     {
       "id": "c9_exh_four_realms_rate_board",
-      "inputDigest": "7ea1409e0d65009e9f4e30fef6f1ff68058b70524d99b88a596b01faf85634ce",
+      "inputDigest": "2ca6e079f9acedeac656bf194e500301e92e08a89b291752e575faba9e9ed178",
       "metrics": {
         "bounds": {
           "min": {
@@ -1160,7 +1160,7 @@
     },
     {
       "id": "c9_exh_grand_guild_bounty_board",
-      "inputDigest": "b513744ad6d36c488ac041954d9e2289b570cba6d3b65aa11ec6e4bf73b22f1a",
+      "inputDigest": "aa36db1576e4101ec38cc1ccc86f579f888ef81b50a8800c62c7d388f76ce54b",
       "metrics": {
         "bounds": {
           "min": {
@@ -1228,7 +1228,7 @@
     },
     {
       "id": "c9_exh_miniature_estate_table",
-      "inputDigest": "b16cdc273fc27f52317a493fa24245a8f559eb73a44ca33cba818f55e59851e8",
+      "inputDigest": "07282aea2f20ac1ca5f745b2662c6edff3bed85111be53013238174016fec5ea",
       "metrics": {
         "bounds": {
           "min": {
@@ -1296,7 +1296,7 @@
     },
     {
       "id": "c9_exh_parasol_cafe_table_set",
-      "inputDigest": "47caef62ece15a911160c933fbb47d81cf0f3eb3112e4af185a30b6f7778442d",
+      "inputDigest": "7a26957ec79cb0b29bd2f34ea077720996ee7d4a1bcde8169ac0774b931febaf",
       "metrics": {
         "bounds": {
           "min": {
@@ -1364,7 +1364,7 @@
     },
     {
       "id": "c9_exh_party_recruit_board",
-      "inputDigest": "9abe66024cd15b048d7af7eceb09e9c3bbe2c0894f6047514e22533cc19b0d25",
+      "inputDigest": "86b44caed4df379e3c468d239a746f5f95d594ca9cb70c7c616cdeb607811e56",
       "metrics": {
         "bounds": {
           "min": {
@@ -1432,7 +1432,7 @@
     },
     {
       "id": "c9_exh_provenance_weapon_vitrine",
-      "inputDigest": "071dfd0026c0b58a120041a02cd3fb3fbe976653308115c96d78cb7ca8def740",
+      "inputDigest": "d6ab351b194fab77a60a447992086a21052f6e598d8779367c6ce0d1df7b683d",
       "metrics": {
         "bounds": {
           "min": {
@@ -1500,7 +1500,7 @@
     },
     {
       "id": "c9_exh_quay_bronze_bollard",
-      "inputDigest": "63c2392e353da9eea7e6f22ae565e04e1ea9f14f63ae2279f1cecc18aaefbe25",
+      "inputDigest": "cfc228f85628fc9ea8240ed99fd2e698641e5a8a76060df8b88ff6f76745bfb1",
       "metrics": {
         "bounds": {
           "min": {
@@ -1568,7 +1568,7 @@
     },
     {
       "id": "c9_exh_rare_companion_paddock",
-      "inputDigest": "e852040592afc69345d43c435ddb98ff2fd13e6a541da6076fd25a88827ba71d",
+      "inputDigest": "358979cf04d4de93744237240d767a09293f4c41dbf415816810fa95fa8b70e6",
       "metrics": {
         "bounds": {
           "min": {
@@ -1636,7 +1636,7 @@
     },
     {
       "id": "c9_exh_stepped_bloom_planter",
-      "inputDigest": "6b8d7474eafe5f6f47b88fd34a71997a0975599dfbdb911e6fbc4b7b99c47dd6",
+      "inputDigest": "4334a81398f7aa98e78538f6fb254510fd64a78d1f78fa95d1f7d75f551f4b3f",
       "metrics": {
         "bounds": {
           "min": {
@@ -1704,7 +1704,7 @@
     },
     {
       "id": "c9_exh_stone_dove_water_basin",
-      "inputDigest": "f263d91ae75b6d998f26127eb748b038e50e8fda9ef42feade05f68213a61426",
+      "inputDigest": "ee4d96bf1b7abb9b1f7bf060e25d611f447d69c2c420f55812eab2f0ec2a92db",
       "metrics": {
         "bounds": {
           "min": {
@@ -1772,7 +1772,7 @@
     },
     {
       "id": "c9_exh_tavern_tankard_signrack",
-      "inputDigest": "8b604c2c4cbe021b019bb54d45e11ef0a7e2891af20a32da3b3d4050f1c1ff89",
+      "inputDigest": "87efeaa0490ad816d1f7787759634ef586776bbf9f24acb3015063bbf998cbb3",
       "metrics": {
         "bounds": {
           "min": {
@@ -1840,7 +1840,7 @@
     },
     {
       "id": "c9_exh_twin_pillar_lantern_arch",
-      "inputDigest": "69c263d96747580182fefa84426406198c86f85ea0455014f7c33d4f45b5c211",
+      "inputDigest": "e42dbb4996e7f3e0feae2705b28c7d70bcb2fff543023b36b6e1b13bb5597eea",
       "metrics": {
         "bounds": {
           "min": {
@@ -1908,7 +1908,7 @@
     },
     {
       "id": "c9_exh_velvet_relic_pedestal",
-      "inputDigest": "fa73e0787f43b8e50e9e1fffe0e28cb7dacf0126f7ee8b1392e670d959d119c3",
+      "inputDigest": "edfe3b612a4508d5dfe23f5a89cc4a92a2942ec0bd8df08338b86a30b34ef662",
       "metrics": {
         "bounds": {
           "min": {
@@ -1976,7 +1976,7 @@
     },
     {
       "id": "c9_exh_vine_trellis_photo_arch",
-      "inputDigest": "3eb2328323815170a2d911578b33e3bc5a1b5aa6ef589914813a9571d880a44e",
+      "inputDigest": "13c137faf3c64233833d448f5664cc8cd430c9e0fd73d35fa30c55d2a6b4f6ec",
       "metrics": {
         "bounds": {
           "min": {
@@ -2044,7 +2044,7 @@
     },
     {
       "id": "c9_exh_wrought_seaview_bench",
-      "inputDigest": "06fcd13845545bcb656f73906a7911823d06311e988fa25e1e157d575ca04dd7",
+      "inputDigest": "5fce67f53c22c4d6228c3118c37ec2ef64b9a071abbd6e6f42d6d32c236c5069",
       "metrics": {
         "bounds": {
           "min": {
@@ -2112,7 +2112,7 @@
     },
     {
       "id": "c9_exh_wrought_shop_signpost",
-      "inputDigest": "b1babe9ab06fb1eeb7706563e2453c58740a07c8dce3c63019847c44cbd0539f",
+      "inputDigest": "d4120d3136569c8b7293f477fc96cae361276d1099c2820281712858c269e2c8",
       "metrics": {
         "bounds": {
           "min": {

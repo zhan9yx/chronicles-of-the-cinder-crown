@@ -326,13 +326,16 @@ function buildPrayerPoleBellAndWindFlags(g, pal) {
     }
   }
 
-  // 4. Lower slender faded blue-white prayer streamer ribbon (gy = 47..53, x = CX+1..CX+19)
-  for (let s = 1; s <= 19; s += 1) {
+  // 4. Lower slender faded blue-white prayer streamer ribbon (gy = 47..53, x = CX..CX+19)
+  // Start at s = 0 with ramped waveZ so it overlaps solidly into the wooden flagpole collar (zero air gap).
+  for (let s = 0; s <= 19; s += 1) {
     const t = s / 19;
     const x = CX + s;
-    const waveZ = Math.round(Math.cos(t * Math.PI * 2.2) * 2.0 - t * 1.0);
+    const ampRamp = Math.min(1, s / 4);
+    const waveZ = Math.round((Math.cos(t * Math.PI * 2.2) * 2.0 - t * 1.0) * ampRamp);
     const droopY = Math.round(t * t * 3.2);
-    const topY = 53 - droopY;
+    // Keep brass binding ring at y = 53 intact on the pole center (s === 0)
+    const topY = s === 0 ? 52 : (53 - droopY);
     const botY = 49 - droopY + Math.round(t * 1.5);
     for (let y = botY; y <= topY; y += 1) {
       const z = CZ + waveZ;
@@ -340,6 +343,9 @@ function buildPrayerPoleBellAndWindFlags(g, pal) {
       setSafe(g, x, y, z, col, 'cloth_linen');
       if (s <= 12) {
         setSafe(g, x, y, z - 1, col, 'cloth_linen');
+      }
+      if (s <= 1) {
+        setSafe(g, x, y, z + 1, col, 'cloth_linen');
       }
     }
   }

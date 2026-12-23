@@ -20,7 +20,7 @@ import {
 const NIGHT_ID = 'c11_wdb_catfolk_softsole_nightboots';
 const PX_M = 0.01;
 const CLEAR_GAP = 0.022;
-const NIGHT_KEYS = Object.freeze(['leather', 'felt', 'silver']);
+const NIGHT_KEYS = Object.freeze(['leather', 'felt', 'silver', 'brass']);
 const HOLD_CLEAR = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 export const ASSET_ENTRY = Object.freeze({
@@ -61,58 +61,89 @@ function resolveNightColors(cfg) {
   const felt = normalizeHexNumber(src.secondary, 0x454e63);
   const clasp = normalizeHexNumber(src.metal, 0xc9d2de);
   const sole = normalizeHexNumber(src.leather, 0x161821);
+  const trim = 0x7c4e2e; // warm cognac leather cross-strap & welt stitching
+  const brass = 0xc29243; // aged-bronze buckle & heel rivet accent
   return {
     primary: hexNumberToString(hide),
     secondary: hexNumberToString(felt),
-    accent: hexNumberToString(clasp),
+    accent: hexNumberToString(trim),
     metal: hexNumberToString(clasp),
     leather: hexNumberToString(sole),
-    sw: { hide, felt, clasp, sole },
+    sw: { hide, felt, clasp, sole, trim, brass },
   };
 }
 
-function carvePawSole(grid, footX, paintSole) {
+function carvePawSole(grid, footX, paintSole, paintTrim) {
   for (let z = 6; z <= 27; z += 1) {
     const t = (z - 6) / 21;
-    const width = t < 0.30 ? 3.2 : (t < 0.70 ? 4.4 : Math.max(1.5, 4.4 - (t - 0.70) * 9.5));
-    const lift = t > 0.82 ? 1 : 0;
+    // Rounded heel contour tapering gracefully to forefoot and upturned toe
+    const heelRound = t < 0.14 ? Math.sqrt(Math.max(0.25, t / 0.14)) : 1.0;
+    const width = (t < 0.30 ? 3.4 : (t < 0.68 ? 4.3 : Math.max(1.4, 4.3 - (t - 0.68) * 9.0))) * heelRound;
+    const lift = t > 0.84 ? 1 : 0;
     for (let x = Math.floor(footX - width); x <= Math.ceil(footX + width); x += 1) {
+      const isWelt = Math.abs(Math.abs(x - footX) - Math.floor(width)) <= 0.6 && z % 2 === 0;
       grid.set(x, lift, z, paintSole(x, lift, z), 2);
-      grid.set(x, lift + 1, z, paintSole(x, lift + 1, z), 2);
+      grid.set(x, lift + 1, z, isWelt ? paintTrim(x, lift + 1, z) : paintSole(x, lift + 1, z), isWelt ? 1 : 2);
     }
   }
 }
 
-function sculptSlipVamp(grid, footX, side, paintHide, paintFelt, paintClasp) {
+function sculptSlipVamp(grid, footX, side, paintHide, paintFelt, paintClasp, paintTrim, paintBrass) {
   for (let z = 6; z <= 27; z += 1) {
     const t = (z - 6) / 21;
-    const w = t < 0.30 ? 3.2 : (t < 0.70 ? 4.2 : Math.max(1.4, 4.2 - (t - 0.70) * 9.5));
-    const hMax = t > 0.56 ? Math.round(6.0 * (1 - (t - 0.56) / 0.44) + 2) : 8;
+    const heelRound = t < 0.14 ? Math.sqrt(Math.max(0.25, t / 0.14)) : 1.0;
+    const w = (t < 0.30 ? 3.4 : (t < 0.68 ? 4.2 : Math.max(1.4, 4.2 - (t - 0.68) * 8.8))) * heelRound;
+    // Smooth cosine instep curve instead of flat box + steep stairsteps
+    const baseH = t <= 0.34 ? 8.0 : (2.6 + 5.4 * Math.pow(Math.max(0, 1 - (t - 0.34) / 0.66), 1.35));
+    const hMax = Math.round(baseH);
     for (let y = 2; y <= hMax; y += 1) {
-      for (let x = Math.floor(footX - w); x <= Math.ceil(footX + w); x += 1) {
-        if (Math.abs(x - footX) < w - 1.5 && y < hMax - 1 && z > 8 && z < 25) continue;
-        const stripe = Math.abs((z - 14) + (y - 5)) <= 1;
-        grid.set(x, y, z, stripe ? paintFelt(x, y, z) : paintHide(x, y, z), stripe ? 2 : 1);
+      // Gentle cross-section crown rounding so top of vamp tapers smoothly
+      const yFrac = y / Math.max(2, baseH);
+      const rowW = Math.max(1.0, w * (1 - 0.22 * yFrac * yFrac));
+      for (let x = Math.floor(footX - rowW); x <= Math.ceil(footX + rowW); x += 1) {
+        if (Math.abs(x - footX) < rowW - 1.5 && y < hMax - 1 && z > 8 && z < 25) continue;
+        // Contrasting diagonal warm leather cross-strap & subtle top seam stitching
+        const isStrap = Math.abs((z - 15) + (y - 5) * 1.15) <= 0.95;
+        const isStitch = !isStrap && y === hMax && Math.abs(x - footX) <= 0.7 && z % 2 === 0 && t > 0.32;
+        if (isStrap) {
+          grid.set(x, y, z, paintTrim(x, y, z), 1);
+        } else if (isStitch) {
+          grid.set(x, y, z, paintBrass(x, y, z), 4);
+        } else {
+          grid.set(x, y, z, paintHide(x, y, z), 1);
+        }
       }
     }
   }
-  // Low turned-down ankle rim + swept rear heel tab (y=7..14)
+  // Low turned-down ankle rim + warm leather collar band & bronze side buckle (y=7..14)
   for (let y = 7; y <= 14; y += 1) {
-    const flare = y >= 12 ? 0.9 : 0;
-    const rx = 4.2 + flare;
-    const rz = 4.5 + flare;
+    const flare = y >= 13 ? 0.75 : (y === 12 ? 0.35 : 0);
+    const rx = 4.1 + flare;
+    const rz = 4.3 + flare;
     for (let deg = 0; deg < 360; deg += 4) {
       const th = (deg * Math.PI) / 180;
       const px = Math.round(footX + Math.sin(th) * rx);
       const pz = Math.round(12 + Math.cos(th) * rz);
-      const isBuckle = y === 10 && Math.abs(px - (footX + side * 4)) <= 1 && Math.abs(pz - 12) <= 1;
-      grid.set(px, y, pz, isBuckle ? paintClasp(px, y, pz) : (y >= 13 ? paintFelt(px, y, pz) : paintHide(px, y, pz)), isBuckle ? 3 : (y >= 13 ? 2 : 1));
+      const isBuckle = y >= 9 && y <= 10 && Math.abs(px - (footX + side * 4)) <= 1 && Math.abs(pz - 12) <= 1;
+      const isBand = y === 10 && !isBuckle;
+      if (isBuckle) {
+        grid.set(px, y, pz, paintBrass(px, y, pz), 4);
+      } else if (isBand) {
+        grid.set(px, y, pz, paintTrim(px, y, pz), 1);
+      } else {
+        grid.set(px, y, pz, y >= 13 ? paintFelt(px, y, pz) : paintHide(px, y, pz), y >= 13 ? 2 : 1);
+      }
     }
   }
-  // Swept cat-tail heel pull tab extending aft
+  // Swept cat-tail heel pull tab extending aft with bronze rivet tip
   for (let i = 0; i <= 4; i += 1) {
-    grid.set(Math.round(footX), 11 + i, 7 - i, i === 4 ? paintClasp(Math.round(footX), 11 + i, 7 - i) : paintFelt(Math.round(footX), 11 + i, 7 - i), i === 4 ? 3 : 2);
-    grid.set(Math.round(footX) + side, 11 + i, 7 - i, paintHide(Math.round(footX) + side, 11 + i, 7 - i), 1);
+    const ty = 11 + i;
+    const tz = 7 - i;
+    grid.set(Math.round(footX), ty, tz, i === 4 ? paintBrass(Math.round(footX), ty, tz) : (i === 0 ? paintTrim(Math.round(footX), ty, tz) : paintFelt(Math.round(footX), ty, tz)), i === 4 ? 4 : (i === 0 ? 1 : 2));
+    grid.set(Math.round(footX) + side, ty, tz, paintHide(Math.round(footX) + side, ty, tz), 1);
+    if (i < 4) {
+      grid.set(Math.round(footX), ty, tz + 1, paintHide(Math.round(footX), ty, tz + 1), 1);
+    }
   }
 }
 
@@ -126,11 +157,13 @@ export function build(options = {}) {
   const pSole = makeScaledPaint('silk', pal.sw.sole, PX_M, { blendBase: 0.50 });
   const pFelt = makeScaledPaint('silk', pal.sw.felt, PX_M, { blendBase: 0.40 });
   const pClasp = makeScaledPaint('metal', pal.sw.clasp, PX_M, { blendBase: 0.20 });
+  const pTrim = makeScaledPaint('timber', pal.sw.trim, PX_M, { blendBase: 0.34 });
+  const pBrass = makeScaledPaint('metal', pal.sw.brass, PX_M, { blendBase: 0.22 });
 
   for (const side of [-1, 1]) {
     const cx = 22 + side * 11;
-    carvePawSole(canvas, cx, pSole);
-    sculptSlipVamp(canvas, cx, side, pHide, pFelt, pClasp);
+    carvePawSole(canvas, cx, pSole, pTrim);
+    sculptSlipVamp(canvas, cx, side, pHide, pFelt, pClasp, pTrim, pBrass);
   }
 
   const res = buildCraftAssetHandle(NIGHT_ID, canvas, {

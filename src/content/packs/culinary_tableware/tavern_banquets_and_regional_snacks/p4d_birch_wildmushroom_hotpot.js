@@ -398,41 +398,6 @@ function buildCopperSoupLadle(g, pal) {
   }
 }
 
-/**
- * Adds light curling translucent steam wisps rising above the hotpot broth
- * (`translucent_crystal`), scaled down cleanly for LOD1.
- */
-function buildSteamWisps(g, pal, isLod1) {
-  const wisps = isLod1
-    ? [
-        { ox: CX - 2, oz: CZ - 1, h: 11, phase: 0.2 },
-      ]
-    : [
-        { ox: CX - 3, oz: CZ - 2, h: 15, phase: 0.0 },
-        { ox: CX + 4, oz: CZ - 3, h: 13, phase: 2.1 },
-        { ox: CX - 1, oz: CZ + 5, h: 12, phase: 4.0 },
-      ];
-
-  for (const w of wisps) {
-    for (let i = 0; i < w.h; i += 1) {
-      const y = 19 + i;
-      const swayX = Math.round(Math.sin(i * 0.55 + w.phase) * 1.8);
-      const swayZ = Math.round(Math.cos(i * 0.48 + w.phase) * 1.5);
-      const x = w.ox + swayX;
-      const z = w.oz + swayZ;
-      if (!inBounds(x, y, z)) continue;
-      if (i % 2 === 0 || i < 6) {
-        g.set(x, y, z, pal.steamMist(x, y, z), 'translucent_crystal');
-      }
-      if (!isLod1 && i >= 2 && i <= w.h - 4 && i % 3 === 0) {
-        if (inBounds(x + 1, y, z)) {
-          g.set(x + 1, y, z, pal.steamMist(x + 1, y, z), 'translucent_crystal');
-        }
-      }
-    }
-  }
-}
-
 export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
@@ -469,7 +434,6 @@ export function build(id = ASSET_ID, ctx = {}) {
     gojiRed: paint('glaze', 0xc92a22),
     gojiBright: paint('glaze', 0xe84838),
 
-    steamMist: paint('glaze', 0xf2f6fa),
   };
 
   // 1. Low birch-wood trivet grounded strictly at gy = 0
@@ -487,8 +451,6 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 5. Forged copper & birch-wood soup ladle (`metallic_forged`)
   buildCopperSoupLadle(g, pal);
 
-  // 6. Delicate rising steam wisps (`translucent_crystal`)
-  buildSteamWisps(g, pal, isLod1);
 
   const handle = finish(id, g, { ...ctx, lodLevel }, {
     spec,

@@ -576,6 +576,12 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   // =========================================================================
   // 8. MAIN PITCHED SLATE ROOF, RIDGE CRESTING & GABLE TRIMS
   // =========================================================================
+  // Smooth subtly-varied gable plaster (eliminates large checkerboard shading on SIDE +X/-X while keeping greedy meshing clean under 350K)
+  const gablePlaster = (x, y, z) => {
+    const band = Math.floor(y / 14);
+    const tone = (band % 3 === 0) ? 0xe0ceb0 : (band % 3 === 1) ? 0xd9c6a6 : 0xdccaa9;
+    return tone;
+  };
   lockRoof(g, {
     x0: PLAN_A,
     x1: PLAN_B,
@@ -587,9 +593,24 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     kick: 4,
     sag: 2,
     cover: mat.roofSlate,
-    wall: mat.plasterWarm,
+    wall: gablePlaster,
     over: 8,
   });
+  // Half-timber king-post, collar beam, and diagonal strut framing on West & East gable triangles
+  for (const gx of [PLAN_A - 1, PLAN_B + 1]) {
+    // Collar beam above eaves
+    g.box(gx, PLATE + 20, PLAN_C + 22, gx, PLATE + 22, PLAN_D - 22, mat.timberDark, 'timber');
+    // Central king-post
+    g.box(gx, PLATE + 1, 84, gx, PLATE + 52, 86, mat.timberDark, 'timber');
+    // Flanking queen-posts
+    g.box(gx, PLATE + 1, 64, gx, PLATE + 22, 66, mat.timberDark, 'timber');
+    g.box(gx, PLATE + 1, 104, gx, PLATE + 22, 106, mat.timberDark, 'timber');
+    // Small gabled attic louver vent above collar beam
+    g.box(gx, PLATE + 26, 80, gx, PLATE + 38, 90, mat.timberDark, 'timber');
+    for (const ly of [PLATE + 29, PLATE + 32, PLATE + 35]) {
+      g.box(gx, ly, 82, gx, ly, 88, mat.stoneDark, 'ashlar');
+    }
+  }
   // Ornate metal ridge beam & guild roof crest finials.
   g.box(PLAN_A - 8, PLATE + 59, 84, PLAN_B + 8, PLATE + 62, 86, mat.roofRidge, 'forged_metal');
   for (const fx of [PLAN_A - 4, PLAN_MID, PLAN_B + 4]) {
@@ -647,31 +668,36 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   addDormer(g, 72, PLAN_C + 8, PLATE + 8, mat, glassPanes, local, -1);
   addDormer(g, 168, PLAN_C + 8, PLATE + 8, mat, glassPanes, local, -1);
 
-  // Wind-driven Adventurer Guild Heraldic Banners (6 clothParts).
-  for (const bx of [90, 110, 130, 150]) {
-    clothParts.push({
-      position: local(bx, 118, PLAN_D + 14),
-      size: [0.85, 2.2],
-      tint: bx === 110 || bx === 130 ? 0x9b2722 : 0x2a4f6d,
-      pin: 'top',
-      amplitude: 0.06,
-    });
+  // Curved, swaying voxel heraldic banners (adds real 3D cloth curvature, pleating, and swallowtail bottom)
+  const addCurvedBanner = (cx, topY, cz, halfW, height, baseHex, trimHex, phase, axis = 'z') => {
+    for (let dy = 0; dy < height; dy++) {
+      const t = dy / Math.max(1, height - 1);
+      const sway = Math.round(Math.sin(t * Math.PI * 1.15 + phase) * 1.15 * t + t * 0.8);
+      for (let du = -halfW; du <= halfW; du++) {
+        // Swallowtail V-notch cutout at bottom
+        if (dy >= height - 4 && Math.abs(du) < (dy - (height - 4) + 1)) continue;
+        const pleat = Math.round(Math.cos((du / Math.max(1, halfW)) * Math.PI * 1.5) * 0.45 * t);
+        const isEdge = Math.abs(du) === halfW || dy === 0 || (dy === height - 5 && Math.abs(du) <= 1);
+        const shade = isEdge ? trimHex : ((du === 0 && dy > 2 && dy < height - 6) ? trimHex : baseHex);
+        if (axis === 'z') {
+          g.set(cx + du, topY - dy, cz + sway + pleat, shade, 'silk');
+        } else {
+          g.set(cx + sway + pleat, topY - dy, cz + du, shade, 'silk');
+        }
+      }
+    }
+  };
+  const frontBannerSpecs = [
+    [90, 0x2a4f6d, 0.2],
+    [110, 0x9b2722, 1.1],
+    [130, 0x9b2722, 2.0],
+    [150, 0x2a4f6d, 2.9],
+  ];
+  for (const [bx, tintHex, ph] of frontBannerSpecs) {
+    addCurvedBanner(bx, 132, PLAN_D + 14, 5, 28, tintHex, 0xc79a3e, ph, 'z');
   }
-  clothParts.push({
-    position: local(29, 154, 147),
-    size: [0.8, 2.0],
-    tint: 0xb88b3b,
-    pin: 'top',
-    amplitude: 0.07,
-  });
-  clothParts.push({
-    position: local(PLAN_B + 4, 126, 88),
-    size: [0.75, 1.9],
-    tint: 0x9b2722,
-    rotationY: Math.PI * 0.5,
-    pin: 'top',
-    amplitude: 0.06,
-  });
+  addCurvedBanner(29, 166, 147, 4, 24, 0xb88b3b, 0x6b4730, 0.6, 'z');
+  addCurvedBanner(PLAN_B + 4, 138, 88, 4, 24, 0x9b2722, 0xc79a3e, 1.5, 'x');
 
   // =========================================================================
   // 10. FINALIZE V3 MASTERCRAFT HANDLE WITH GRADE SHIFT & METADATA

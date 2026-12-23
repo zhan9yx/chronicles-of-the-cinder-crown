@@ -234,7 +234,7 @@ function buildCarbonSteelWokAndSauce(g, pal) {
  * plate morsels, jade bok choy greens, bright red chilies, and golden fried
  * garlic slices (`glazed_ceramic`), plus rising wok-hei steam (`translucent_crystal`).
  */
-function buildLivingArmorStirfryAndSteam(g, pal) {
+function buildLivingArmorStirfry(g, pal) {
   // 1. Seven glossy dark-garlic-glazed curved living-armor plate morsels
   const morsels = [
     { cx: WOK_CX - 6, cy: 9.5, cz: WOK_CZ - 5, rx: 4.8, ry: 2.6, rz: 3.4, yaw: 0.4 },
@@ -347,30 +347,6 @@ function buildLivingArmorStirfryAndSteam(g, pal) {
     g.set(gx + 1, gy, gz, pal.garlicCrisp(gx + 1, gy, gz), 'glazed_ceramic');
   }
 
-  // 5. Continuous rising wisps of wok-hei translucent steam (`translucent_crystal`)
-  const steamWisps = [
-    [
-      [WOK_CX - 2, 15, WOK_CZ - 1],
-      [WOK_CX - 3, 18, WOK_CZ],
-      [WOK_CX - 1, 22, WOK_CZ - 1],
-      [WOK_CX - 2, 26, WOK_CZ],
-    ],
-    [
-      [WOK_CX + 3, 14, WOK_CZ + 2],
-      [WOK_CX + 4, 17, WOK_CZ + 3],
-      [WOK_CX + 2, 21, WOK_CZ + 2],
-      [WOK_CX + 3, 25, WOK_CZ + 3],
-    ],
-  ];
-  for (const pts of steamWisps) {
-    strand(
-      g,
-      pts,
-      (x, y, z) => (y >= 22 ? pal.steamTip(x, y, z) : pal.steamCore(x, y, z)),
-      0,
-      'translucent_crystal'
-    );
-  }
 }
 
 /**
@@ -447,8 +423,6 @@ export function build(id = ASSET_ID, ctx = {}) {
     brassMid: paint('metal', 0xba8f32),
     brassBright: paint('metal', 0xe8c45e),
 
-    steamCore: paint('glaze', 0xdfe9f0),
-    steamTip: paint('glaze', 0xf7fbff),
   };
 
   // 1. Wrought-iron ring stand strictly grounded at gy = 0
@@ -457,8 +431,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 2. Round-bottomed forged carbon-steel mini serving wok & garlic-soy sauce pool
   buildCarbonSteelWokAndSauce(g, pal);
 
-  // 3. Living-armor stir-fry morsels, jade bok choy, red chilies, fried garlic & wok-hei steam
-  buildLivingArmorStirfryAndSteam(g, pal);
+  // 3. Living-armor stir-fry morsels, jade bok choy, red chilies, fried garlic
+  buildLivingArmorStirfry(g, pal);
 
   // 4. Forged brass wok spatula resting diagonally on the wok rim
   buildBrassWokSpatula(g, pal);

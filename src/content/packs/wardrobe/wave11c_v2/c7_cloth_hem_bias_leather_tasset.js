@@ -62,27 +62,43 @@ export function build(options = {}) {
   const g = new VoxelCraftGrid(48, 38, 42, { voxelSizeMeters: U, materialKeys: MATS });
   const cHide = makeScaledPaint('timber', hide, U, { blendBase: 0.42 });
   const cDark = makeScaledPaint('timber', dark, U, { blendBase: 0.46 });
+  const cTrim = makeScaledPaint('timber', 0x8d522f, U, { blendBase: 0.38 });
   const cBrass = makeScaledPaint('metal', brass, U, { blendBase: 0.24 });
   const cx = 24;
   const cz = 21;
 
   for (let y = 3; y <= 35; y += 1) {
-    const rx = 16.0 + (35 - y) * 0.14;
-    const rz = 13.6 + (35 - y) * 0.12;
+    const pleatWave = 0.22 * Math.sin(y * 0.25);
+    const rx = 16.0 + (35 - y) * 0.14 + pleatWave;
+    const rz = 13.6 + (35 - y) * 0.12 + pleatWave;
     for (let z = 2; z <= 40; z += 1) {
       for (let x = 2; x <= 46; x += 1) {
         const dx = x - cx;
         const dz = z - cz;
         if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
         if ((dx / (rx - 2.3)) ** 2 + (dz / (rz - 2.3)) ** 2 < 1.0) continue;
-        // Slanted bias hem: dips lower on the left-front and right-rear
-        const biasFloor = 3 + Math.round((dx + 14) * 0.22 * (dz >= 0 ? 1 : -0.6));
-        if (y < Math.max(3, biasFloor)) continue;
-        if (y <= 27 && Math.abs(dx) > rx - 6.0 && Math.abs(dz) < 5.0) continue;
+        // Slanted bias hem: dips lower on the left-front and right-rear with smooth curve
+        const biasFloor = 3 + Math.round((dx + 14) * 0.21 * (dz >= 0 ? 1 : -0.58) + Math.sin(dx * 0.22) * 0.45);
+        const effFloor = Math.max(3, biasFloor);
+        if (y < effFloor) continue;
+        // Softened tapered side slit openings (replacing abrupt square cut)
+        if (y <= 28 && Math.abs(dx) > rx - 6.0) {
+          const t = Math.max(0, (y - 3) / 25);
+          const slitHalfZ = 5.0 * (1 - t * t * 0.78);
+          if (Math.abs(dz) < slitHalfZ) continue;
+        }
         const isBelt = y >= 31;
         const isBuckle = isBelt && dz > 8 && Math.abs(dx) <= 2;
-        const isStitch = y === biasFloor + 1 || (isBelt && Math.abs(dx) % 5 === 0);
-        g.set(x, y, z, isBuckle ? cBrass(x, y, z) : (isStitch ? cBrass(x, y, z) : (isBelt ? cDark(x, y, z) : cHide(x, y, z))), isBuckle || isStitch ? 2 : 1);
+        const isVerticalStrap = !isBelt && (Math.abs(Math.abs(dx) - 7) <= 1) && dz > 4;
+        const isRivet = isVerticalStrap && (y === 28 || y === 21 || y === 14);
+        const isStitch = y === effFloor + 1 || (isBelt && Math.abs(dx) % 5 === 0);
+        const isBiasTrim = y === effFloor || y === effFloor + 2 || (isBelt && (y === 31 || y === 35));
+        const col = (isBuckle || isStitch || isRivet)
+          ? cBrass(x, y, z)
+          : (isBelt ? (isBiasTrim ? cTrim(x, y, z) : cDark(x, y, z))
+            : (isVerticalStrap ? cDark(x, y, z)
+              : (isBiasTrim ? cTrim(x, y, z) : cHide(x, y, z))));
+        g.set(x, y, z, col, (isBuckle || isStitch || isRivet) ? 2 : 1);
       }
     }
   }

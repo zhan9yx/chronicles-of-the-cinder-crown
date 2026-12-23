@@ -382,83 +382,72 @@ export function build(ctx = {}) {
       }
       return col;
     });
-    for (let z = 26; z <= 27; z++) {
-      for (let x = -3; x <= 3; x++) point(x, 31, z, FUR_CREAM(x, 31, z));
-      for (let y = 32; y <= 36; y++) {
-        for (const sx of [-3, 3]) point(sx, y, z, FUR_OCHRE(sx, y, z));
-        for (let x = -2; x <= 2; x++) point(x, y, z, mouth.meta.throat);
-      }
-    }
-    for (let z = 29; z <= 30; z++) {
-      for (const sx of [-2, 2]) {
-        for (let y = 35; y <= 37; y++) point(sx, y, z, FUR_OCHRE(sx, y, z));
-      }
-      for (let x = -1; x <= 1; x++) {
-        point(x, 37, z, x === 0 ? ORAL_PALATE : FUR_OCHRE(x, 37, z));
-        point(x, 38, z, FUR_OCHRE(x, 38, z));
-      }
-    }
-    mouth.dentition({ point }, true);
-    headToNeckPlug.draw(loft, FUR_OCHRE);
-
-    // Large lateral amber-hazel hare eyes with pale cream eye-ring (semantic eyelid + cornea)
-    for (const sx of [-1, 1]) {
-      for (let x = Math.min(sx * 6, sx * 7); x <= Math.max(sx * 6, sx * 7); x++) {
-        for (let y = 38; y <= 42; y++) {
-          for (let z = 24; z <= 28; z++) {
-            const isCore = y >= 39 && y <= 41 && z >= 25 && z <= 27;
-            if (isCore) {
-              const col = (y === 40 && z === 27) ? EYE_PUPIL : EYE_AMBER;
-              setMat(x, y, z, col, 'eye_cornea');
-            } else if (y === 42 || y === 38 || z === 24 || z === 28) {
-              setMat(x, y, z, FUR_CREAM, 'eyelid_skin');
-            }
-          }
+    // Wave-25E2 P0 fix: clean tapered closed hare muzzle without dark cheek/jaw gap or boxy white overhang
+    for (let z = 26; z <= 31; z++) {
+      const hw = z >= 31 ? 1 : z >= 29 ? 2 : 3;
+      const yMin = z >= 30 ? 34 : 33;
+      const yMax = z >= 30 ? 36 : 37;
+      for (let x = -hw; x <= hw; x++) {
+        for (let y = yMin; y <= yMax; y++) {
+          const col = y <= 33 && Math.abs(x) <= 1 ? FUR_TAWNY(x, y, z) : FUR_OCHRE(x, y, z);
+          point(x, y, z, col);
         }
       }
     }
+    headToNeckPlug.draw(loft, FUR_OCHRE);
 
-    // Pink cleft hare nose & white upper chisel incisors
-    for (let dx = -1; dx <= 1; dx += 1) {
-      point(dx, 36, 33, NOSE_PINK);
+    // Wave-25E2 P0 fix: flush Option B lateral amber-hazel hare eyes seated cleanly inside skull plane (no proud +/-6 slab)
+    for (const sx of [-1, 1]) {
+      const xEye = sx * 5;
+      for (let y = 39; y <= 41; y++) {
+        for (let z = 25; z <= 27; z++) {
+          const isPupil = y === 40 && z === 26;
+          const isIris = y === 40 && z === 27;
+          if (isPupil) {
+            setMat(xEye, y, z, EYE_PUPIL, 'eye_cornea');
+          } else if (isIris) {
+            setMat(xEye, y, z, EYE_AMBER, 'eye_cornea');
+          } else {
+            setMat(xEye, y, z, y === 41 ? FUR_GUARD_DARK : FUR_CREAM, 'eyelid_skin');
+          }
+        }
+      }
+      // Subtle recessed backing cornea behind x = +/-5 for clean side-angle depth
+      setMat(sx * 4, 40, 26, EYE_PUPIL, 'eye_cornea');
+      setMat(sx * 4, 40, 27, EYE_AMBER, 'eye_cornea');
     }
-    point(0, 35, 33, NOSE_PINK);
-    point(-1, 34, 32, INCISOR_WHITE);
-    point(1, 34, 32, INCISOR_WHITE);
+
+    // Refined pink cleft hare nose recessed softly at snout tip
+    point(0, 36, 32, NOSE_PINK);
+    point(-1, 36, 32, NOSE_PINK);
+    point(1, 36, 32, NOSE_PINK);
+    point(0, 35, 32, NOSE_PINK);
+    point(-1, 35, 31, FUR_OCHRE);
+    point(1, 35, 31, FUR_OCHRE);
   });
 
-  // 4. Jaw: Articulated Small Gnawing Lower Jaw
-  add('jaw', 'head', [0, 34, 26], [-6, 31, 25], [6, 36, 33], ({ point, rod, loft }) => {
-    loft(BODY_PROFILE, 26, 32, (x, y, z, v, u, depth) => {
-      if (z >= 29 && z <= 30 && Math.abs(x) <= 2) {
-        const yTop = Math.abs(x) === 2 ? 34 : 32;
-        if (y > yTop) return null;
-      }
+  // 4. Jaw: Clean Natural Closed Hare Lower Jaw (zero protruding white buck teeth or dark gap)
+  add('jaw', 'head', [0, 34, 26], [-6, 32, 25], [6, 36, 33], ({ point, loft }) => {
+    loft(BODY_PROFILE, 26, 31, (x, y, z, v, u, depth) => {
+      if (y < 33 && z >= 29) return null;
       const col = mouth.lower(x, y, z, v, u, depth);
       if (col == null) return null;
       if (col === mouth.meta.throat || col === ORAL_TONGUE || col === ORAL_GUM) {
-        return FUR_CREAM(x, y, z);
+        return Math.abs(x) <= 1 ? FUR_TAWNY(x, y, z) : FUR_OCHRE(x, y, z);
       }
-      return col;
+      return y <= 33 && Math.abs(x) >= 2 ? FUR_TAWNY(x, y, z) : col;
     });
-    for (let z = 29; z <= 30; z++) {
-      for (const sx of [-2, 2]) {
-        for (let y = 31; y <= 34; y++) point(sx, y, z, FUR_CREAM(sx, y, z));
-      }
-      for (let x = -1; x <= 1; x++) {
-        point(x, 31, z, FUR_CREAM(x, 31, z));
-        point(x, 32, z, x === 0 ? ORAL_TONGUE : FUR_CREAM(x, 32, z));
-      }
-    }
-    for (let z = 31; z <= 32; z++) {
-      for (let x = -1; x <= 1; x++) {
-        point(x, 32, z, FUR_CREAM(x, 32, z));
-        point(x, 33, z, FUR_CREAM(x, 33, z));
+    for (let z = 26; z <= 31; z++) {
+      const hw = z >= 31 ? 1 : z >= 29 ? 1 : 2;
+      const yMin = z >= 30 ? 34 : 33;
+      for (let x = -hw; x <= hw; x++) {
+        for (let y = yMin; y <= 34; y++) {
+          const col = x === 0 && z <= 30 ? FUR_CREAM(x, y, z) : FUR_TAWNY(x, y, z);
+          point(x, y, z, col);
+        }
       }
     }
-    mouth.dentition({ point }, false);
-    point(-1, 34, 31, INCISOR_WHITE);
-    point(1, 34, 31, INCISOR_WHITE);
+    point(0, 35, 31, FUR_OCHRE(0, 35, 31));
   });
 
   // 5. Tall Upright Black-Tipped Hare Ears (`ear_L`, `ear_R`)

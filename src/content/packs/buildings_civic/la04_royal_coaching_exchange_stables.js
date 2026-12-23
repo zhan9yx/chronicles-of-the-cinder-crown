@@ -1,4 +1,23 @@
 import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
+
+function _clearableWallFrame(g, face, plane) {
+  const f = wallFrame(g, face, plane);
+  const side = face === 'left' || face === 'right';
+  const sign = face === 'left' || face === 'rear' ? -1 : 1;
+  return (u0, v0, d0, u1, v1, d1, color, key) => {
+    if (color === 0) {
+      const p0 = side ? [plane + sign * d0, v0, u0] : [u0, v0, plane + sign * d0];
+      const p1 = side ? [plane + sign * d1, v1, u1] : [u1, v1, plane + sign * d1];
+      g.clearBox(
+        Math.min(p0[0], p1[0]), Math.min(p0[1], p1[1]), Math.min(p0[2], p1[2]),
+        Math.max(p0[0], p1[0]), Math.max(p0[1], p1[1]), Math.max(p0[2], p1[2])
+      );
+      return;
+    }
+    f(u0, v0, d0, u1, v1, d1, color, key);
+  };
+}
+
 // Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
 import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 
@@ -132,7 +151,7 @@ function stampStringcourse(stamp, u0, u1, y, stone, trim, wood) {
 }
 
 function stampRecessedWindow(g, face, plane, uCenter, ySill, halfW, straightH, colors, paneRecords, isSide, arched = true) {
-  const stamp = wallFrame(g, face, plane);
+  const stamp = _clearableWallFrame(g, face, plane);
   const { stoneFlat, trim, darkStone, wood } = colors;
   const springY = ySill + straightH;
   const totalH = arched ? straightH + halfW : straightH;
@@ -171,6 +190,14 @@ function stampRecessedWindow(g, face, plane, uCenter, ySill, halfW, straightH, c
     stamp(uCenter - halfW - 4, springY + 4, 0, uCenter + halfW + 4, springY + 5, 5, trim);
   }
 
+  // Recessed warm emissive glazing behind mullions (d=-3)
+  stamp(uCenter - halfW + 1, ySill + 1, -3, uCenter + halfW - 1, springY, -3, 0xffd57e, 'emissive_lamp');
+  if (arched) {
+    for (let dx = -halfW + 1; dx <= halfW - 1; dx += 1) {
+      const arcY = Math.round(Math.sqrt(Math.max(0, (halfW - 1) * (halfW - 1) - dx * dx)));
+      if (arcY > 0) stamp(uCenter + dx, springY, -3, uCenter + dx, springY + arcY, -3, 0xffd57e, 'emissive_lamp');
+    }
+  }
   // Timber mullions & transoms
   for (const dx of [-Math.floor(halfW * 0.5), 0, Math.floor(halfW * 0.5)]) {
     const topY = arched ? springY + Math.round(Math.sqrt(Math.max(0, halfW * halfW - dx * dx))) - 1 : springY;
@@ -367,7 +394,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   // =========================================================================
   // 3. FRONT FACADE (z = D_WALL = 164): Twin Carriage Arches, Overhanging Timber Gallery, Crest, Banners
   // =========================================================================
-  const frontWall = wallFrame(g, 'front', D_WALL);
+  const frontWall = _clearableWallFrame(g, 'front', D_WALL);
 
   // 5 heavy stepped piers framing the Twin Carriage Arches & side bays (grounded solid to gy = 0)
   for (const px of [A + 8, MID - 62, MID - 14, MID + 14, MID + 62, B - 8]) {
@@ -463,7 +490,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   // =========================================================================
   // 4. REAR FACADE (z = C = 32): Hay-Hoist Boom, Double Barn Doors, Stable Vents, Buttresses, Drains
   // =========================================================================
-  const rearWall = wallFrame(g, 'rear', C);
+  const rearWall = _clearableWallFrame(g, 'rear', C);
 
   // Stepped stone buttresses across rear facade
   for (const px of [A + 8, A + 38, A + 68, MID - 16, MID + 16, B - 68, B - 38, B - 8]) {
@@ -527,7 +554,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
 
   for (const face of ['left', 'right']) {
     const plane = face === 'left' ? A : B;
-    const sWall = wallFrame(g, face, plane);
+    const sWall = _clearableWallFrame(g, face, plane);
 
     stampStringcourse(sWall, C + 2, D_WALL - 2, FLOOR2_Y - 2, colors.stoneFlat, colors.trim, colors.wood);
     stampStringcourse(sWall, C + 2, D_WALL - 2, PLATE - 4, colors.stoneFlat, colors.trim, colors.wood);

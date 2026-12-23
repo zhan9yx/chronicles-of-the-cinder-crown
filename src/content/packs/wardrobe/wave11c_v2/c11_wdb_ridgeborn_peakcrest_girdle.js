@@ -80,12 +80,34 @@ export function build(options = {}) {
       }
     }
   }
-  // Peaked chevron mountain-crest buckle rising above front rim
-  for (let y = 6; y <= 22; y += 1) {
-    const hw = Math.max(0, 7 - Math.abs(y - 11) * 0.7);
-    for (let x = Math.round(cx - hw); x <= Math.round(cx + hw); x += 1) {
-      g.set(x, y, 38, y >= 19 || Math.abs(x - cx) <= 1 ? cBrass(x, y, 38) : cIron(x, y, 38), y >= 19 ? 3 : 2);
-      g.set(x, y, 39, cIron(x, y, 39), 2);
+  // Stepped mountain-ridge crest buckle with beveled brass rim rising above front rim
+  for (let y = 5; y <= 22; y += 1) {
+    const hw = Math.max(0, 7.2 - Math.abs(y - 10.5) * 0.68);
+    const hwInt = Math.round(hw);
+    if (hwInt < 0) continue;
+    for (let x = cx - hwInt; x <= cx + hwInt; x += 1) {
+      const adx = Math.abs(x - cx);
+      const isOuterRim = adx >= hwInt - 1 || y <= 6 || y >= 21;
+      // Base iron shield backing at z=38
+      g.set(x, y, 38, isOuterRim ? cBrass(x, y, 38) : cIron(x, y, 38), isOuterRim ? 3 : 2);
+      // Beveled mid layer at z=39: exposed brass frame & dark iron recessed interior field
+      if (isOuterRim) {
+        g.set(x, y, 39, cBrass(x, y, 39), 3);
+      } else if (y >= 7 && y <= 19) {
+        // Stepped central mountain peak & twin shoulder ridges carved in relief
+        const mainPeak = y <= Math.round(19 - adx * 1.45) && y >= 9;
+        const sidePeaks = adx >= 2 && adx <= 5 && y <= Math.round(15 - Math.abs(adx - 3.5) * 1.6) && y >= 8;
+        const isRidgeCrest = (adx <= 1 && y >= 11 && y <= 19) || (y === Math.round(19 - adx * 1.45) && adx <= 4);
+        if (mainPeak || sidePeaks) {
+          g.set(x, y, 39, isRidgeCrest ? cBrass(x, y, 39) : cIron(x, y, 39), isRidgeCrest ? 3 : 2);
+          if (isRidgeCrest || (adx === 0 && y >= 10 && y <= 18)) {
+            g.set(x, y, 40, cBrass(x, y, 40), 3);
+          }
+        } else if (y === 8 && adx <= 4) {
+          // Base plinth bar beneath the mountain range
+          g.set(x, y, 39, cBrass(x, y, 39), 3);
+        }
+      }
     }
   }
 

@@ -572,6 +572,31 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     }
   }
 
+  // Stepped recessed stairwell mouth apron & weathered stone curbing around opening
+  g.box(STAIR_X - 7, FLOOR2 + 1, 69, STAIR_X + STAIR_W + 6, FLOOR2 + 1, 71, pal.bluestoneDark);
+  g.box(STAIR_X - 6, FLOOR2 + 2, 69, STAIR_X + STAIR_W + 5, FLOOR2 + 2, 70, pal.sandstonePale);
+  // Subtle sunken lip step flanking East/West balustrades on the terrace deck
+  g.box(STAIR_X - 6, FLOOR2 + 1, 72, STAIR_X - 5, FLOOR2 + 1, STAIR_Z_START + 8, pal.bluestoneDark);
+  g.box(STAIR_X + STAIR_W + 4, FLOOR2 + 1, 72, STAIR_X + STAIR_W + 5, FLOOR2 + 1, STAIR_Z_START + 8, pal.bluestoneDark);
+  // Scattered damp moss drifts & fallen ashlar rubble on upper terrace corners (clear of stair & censer)
+  const terraceRubble = [
+    [A + 8, FLOOR2 + 1, C + 8, A + 14, FLOOR2 + 4, C + 13, pal.sandstoneWarm],
+    [A + 10, FLOOR2 + 5, C + 9, A + 13, FLOOR2 + 6, C + 12, pal.mossBright],
+    [A + 15, FLOOR2 + 1, C + 8, A + 19, FLOOR2 + 2, C + 11, pal.bluestoneMid],
+    [B - 14, FLOOR2 + 1, D - 14, B - 8, FLOOR2 + 4, D - 8, pal.sandstone],
+    [B - 12, FLOOR2 + 5, D - 12, B - 9, FLOOR2 + 6, D - 10, pal.mossDark],
+    [A + 9, FLOOR2 + 1, D - 16, A + 16, FLOOR2 + 3, D - 9, pal.bluestoneMid],
+    [A + 10, FLOOR2 + 4, D - 14, A + 13, FLOOR2 + 5, D - 11, pal.mossOlive],
+    [B - 16, FLOOR2 + 1, C + 10, B - 9, FLOOR2 + 3, C + 16, pal.sandstonePale],
+    [B - 14, FLOOR2 + 4, C + 12, B - 11, FLOOR2 + 4, C + 15, pal.mossBright],
+    // Stepped flat stone pavers edging the moss patches
+    [A + 11, FLOOR2 + 1, 90, A + 22, FLOOR2 + 1, 108, pal.mossOlive],
+    [B - 22, FLOOR2 + 1, 86, B - 11, FLOOR2 + 1, 104, pal.mossDark],
+  ];
+  for (const [rx0, ry0, rz0, rx1, ry1, rz1, col] of terraceRubble) {
+    g.box(rx0, ry0, rz0, rx1, ry1, rz1, col);
+  }
+
   // =========================================================================
   // 3. SOUTH MEGALITHIC ARCH PORTAL, STEPPED PYLONS & NIGHT-GLOW BRAZIERS
   // =========================================================================
@@ -631,6 +656,17 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   g.box(A - 1, PLATE - 3, C - 1, A + 5, PLATE, D + 1, pal.sandstonePale);
   g.box(B - 5, PLATE - 3, C - 1, B + 1, PLATE, D + 1, pal.sandstonePale);
 
+  // Carve asymmetric weathered ruin breaches & stepped parapet notches to break up boxy square crown
+  g.clearBox(A + 22, PLATE - 4, C - 2, A + 42, PLATE + 2, C + 6);
+  g.clearBox(A + 48, PLATE - 2, C - 2, A + 66, PLATE + 2, C + 6);
+  g.clearBox(B - 46, PLATE - 6, C - 2, B - 28, PLATE + 2, C + 6);
+  g.clearBox(A + 20, PLATE - 3, D - 6, A + 34, PLATE + 2, D + 2);
+  g.clearBox(B - 36, PLATE - 5, D - 6, B - 20, PLATE + 2, D + 2);
+  g.clearBox(A - 2, PLATE - 5, C + 28, A + 6, PLATE + 2, C + 48);
+  g.clearBox(A - 2, PLATE - 2, D - 44, A + 6, PLATE + 2, D - 26);
+  g.clearBox(B - 6, PLATE - 4, C + 22, B + 2, PLATE + 2, C + 40);
+  g.clearBox(B - 6, PLATE - 7, D - 52, B + 2, PLATE + 2, D - 34);
+
   // Broken mossy corner obelisk spires (asymmetric ruin silhouette matching 8.7m peak)
   const obelisks = [
     [A, C, 26, pal.mossBright],
@@ -647,13 +683,29 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     g.box(ox + 2, PLATE + oh + 3, oz + 2, ox + 8, PLATE + oh + 3, oz + 8, pal.mossOlive);
   }
 
-  // Overgrown moss & lichen cascades along upper wall crests
-  g.box(A + 16, PLATE + 1, D - 3, A + 42, PLATE + 3, D + 1, pal.mossBright);
-  g.box(A + 22, PLATE - 2, D + 1, A + 34, PLATE + 1, D + 2, pal.mossDark);
-  g.box(B - 42, PLATE + 1, D - 3, B - 16, PLATE + 3, D + 1, pal.mossDark);
-  g.box(B - 34, PLATE - 2, D + 1, B - 22, PLATE + 1, D + 2, pal.mossBright);
-  g.box(A - 1, PLATE + 1, 64, A + 3, PLATE + 3, 128, pal.mossBright);
-  g.box(B - 3, PLATE + 1, 70, B + 1, PLATE + 3, 125, pal.mossDark);
+  // Overgrown moss & lichen cascades along stepped parapet breaches and upper wall crests
+  g.box(A + 16, PLATE + 1, D - 3, A + 21, PLATE + 3, D + 1, pal.mossBright);
+  g.box(A + 20, PLATE - 4, D - 4, A + 34, PLATE - 3, D + 2, pal.mossDark);
+  g.box(A + 34, PLATE + 1, D - 3, A + 44, PLATE + 2, D + 1, pal.mossBright);
+  g.box(B - 42, PLATE + 1, D - 3, B - 36, PLATE + 3, D + 1, pal.mossDark);
+  g.box(B - 36, PLATE - 6, D - 4, B - 20, PLATE - 5, D + 2, pal.mossBright);
+  g.box(B - 20, PLATE + 1, D - 3, B - 16, PLATE + 2, D + 1, pal.mossOlive);
+  g.box(A - 1, PLATE - 6, C + 28, A + 4, PLATE - 5, C + 48, pal.mossBright);
+  g.box(A - 1, PLATE + 1, 78, A + 3, PLATE + 3, 120, pal.mossOlive);
+  g.box(B - 3, PLATE - 5, C + 22, B + 1, PLATE - 4, C + 40, pal.mossDark);
+  g.box(B - 3, PLATE - 8, D - 52, B + 1, PLATE - 7, D - 34, pal.mossBright);
+  g.box(B - 3, PLATE + 1, 72, B + 1, PLATE + 3, 114, pal.mossDark);
+  g.box(A + 22, PLATE - 5, C - 1, A + 42, PLATE - 4, C + 4, pal.mossBright);
+  g.box(B - 46, PLATE - 7, C - 1, B - 28, PLATE - 6, C + 4, pal.mossOlive);
+
+  // Grounded exterior ruin rubble blocks flanking outer corners (clear of South portal)
+  g.box(A - 3, 1, C - 3, A + 2, 5, C + 1, pal.sandstoneWarm);
+  g.box(A - 2, 6, C - 2, A + 1, 7, C, pal.mossBright);
+  g.box(B - 2, 1, C - 3, B + 3, 4, C + 2, pal.bluestoneMid);
+  g.box(A - 3, 1, D + 2, A + 4, 4, D + 7, pal.sandstone);
+  g.box(A - 2, 5, D + 3, A + 2, 6, D + 6, pal.mossDark);
+  g.box(B - 4, 1, D + 2, B + 3, 5, D + 7, pal.bluestoneMid);
+  g.box(B - 2, 6, D + 3, B + 2, 7, D + 5, pal.mossOlive);
 
   // Northeast sentinel watch-hearth chimney with continuous hollow vertical through-flue
   g.box(134, 0, C - 6, 150, FLOOR2 + 6, C + 3, pal.bluestoneDark);

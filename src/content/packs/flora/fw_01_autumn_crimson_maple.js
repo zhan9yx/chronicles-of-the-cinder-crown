@@ -149,46 +149,79 @@ function addMossyBoulder(g, cx, cy, cz, rx, ry, rz, P) {
 }
 
 function addMapleCloudPad(g, cx, cy, cz, rx, ry, rz, P, seed = 0) {
-  // Wave-22A visual polish: lush volumetric multi-tier maple crown (no flat pancake discs)
-  const vry = ry * 1.42;
-  const rxi = Math.ceil(rx + 2);
-  const ryi = Math.ceil(vry + 2);
-  const rzi = Math.ceil(rz + 2);
-  for (let dy = -ryi; dy <= ryi; dy += 1) {
-    const ny = dy < 0 ? dy / (vry * 0.88) : dy / vry;
-    for (let dz = -rzi; dz <= rzi; dz += 1) {
-      for (let dx = -rxi; dx <= rxi; dx += 1) {
-        const ang = Math.atan2(dz, dx);
-        const lobe =
-          1 +
-          0.16 * Math.sin(ang * 3 + seed) +
-          0.1 * Math.cos(ang * 5 - seed * 1.7) +
-          0.06 * Math.sin((dx + dz) * 0.35 + seed);
-        const nx = dx / (rx * lobe);
-        const nz = dz / (rz * lobe);
-        const d2 = nx * nx + nz * nz + ny * ny;
-        if (d2 <= 1.0) {
-          const vx = Math.round(cx + dx);
-          const vy = Math.round(cy + dy);
-          const vz = Math.round(cz + dz);
-          // Skip sparse outer edge speckles for airy painterly maple foliage fringe
-          if (d2 > 0.90 && (((vx >> 1) * 7 + (vy >> 1) * 13 + (vz >> 1) * 11) & 3) === 0) continue;
+  // Wave-25E1 visual polish: irregular layered maple leaf sprays with ragged drooping edges,
+  // varied vertical depth, and inner twig/sky gaps (zero flat stacked-disc pancakes).
+  const subClusters = [
+    [0, ry * 0.15, 0, 0.78, 1.38, 0.78],
+    [rx * 0.42, -ry * 0.28, rz * 0.18, 0.56, 1.15, 0.54],
+    [-rx * 0.40, -ry * 0.18, -rz * 0.20, 0.54, 1.10, 0.56],
+    [rx * 0.10, ry * 0.48, -rz * 0.34, 0.48, 1.25, 0.48],
+    [-rx * 0.18, -ry * 0.45, rz * 0.36, 0.46, 0.96, 0.46],
+  ];
 
-          // Vertical + sunlit radial gradient: deep burgundy under -> crimson -> scarlet -> burnt orange -> amber tips
-          const radial = Math.hypot(nx, nz);
-          const sunBias = ny * 0.65 + radial * 0.25 + (dx * 0.012 - dz * 0.008);
-          const quantJitter = ((Math.floor(vx / 2) * 5 + Math.floor(vy / 2) * 3 + Math.floor(vz / 2) * 7) % 5) * 0.05;
-          const score = sunBias + quantJitter;
+  for (let s = 0; s < subClusters.length; s += 1) {
+    const [ox, oy, oz, sx, sy, sz] = subClusters[s];
+    const rot = seed * 0.9 + s * 0.35;
+    const scx = cx + ox * Math.cos(rot) - oz * Math.sin(rot);
+    const scy = cy + oy;
+    const scz = cz + ox * Math.sin(rot) + oz * Math.cos(rot);
+    const srx = rx * sx;
+    const sry = ry * sy;
+    const srz = rz * sz;
+    const rxi = Math.ceil(srx + 3);
+    const ryi = Math.ceil(sry + 4);
+    const rzi = Math.ceil(srz + 3);
 
-          let col = P.crimsonDeep;
-          if (score < -0.28) col = P.burgundyShadow;
-          else if (score < 0.02) col = P.crimsonDeep;
-          else if (score < 0.32) col = P.scarletMid;
-          else if (score < 0.56) col = P.vermilion;
-          else if (score < 0.76) col = P.burntOrange;
-          else col = P.goldenAmber;
+    for (let dy = -ryi; dy <= ryi; dy += 1) {
+      for (let dz = -rzi; dz <= rzi; dz += 1) {
+        for (let dx = -rxi; dx <= rxi; dx += 1) {
+          const ang = Math.atan2(dz, dx);
+          // Irregular scalloped leaf-cluster lobes
+          const lobe =
+            1 +
+            0.22 * Math.sin(ang * 3 + seed + s * 1.4) +
+            0.14 * Math.cos(ang * 5 - seed * 1.7 + s * 0.9) +
+            0.09 * Math.sin((dx - dz) * 0.34 + seed + s);
+          const nx = dx / (srx * lobe);
+          const nz = dz / (srz * lobe);
+          const horiz = Math.hypot(nx, nz);
 
-          clampBox(g, vx, vy, vz, vx, vy, vz, col);
+          // Ragged drooping underside skirt & arched irregular crown peak (breaks flat saucer lines)
+          const droopWave =
+            Math.max(0, Math.sin(ang * 4 + seed * 1.3 + s) * 0.55 + Math.cos(dx * 0.38 + dz * 0.31 + seed) * 0.45);
+          const bottomScale = horiz > 0.35 ? 0.72 + droopWave * 0.68 : 0.65 + droopWave * 0.32;
+          const topScale = 1.0 + 0.24 * Math.sin(ang * 2 - seed + s) * (1 - horiz * 0.4);
+          const ny = dy < 0 ? dy / (sry * bottomScale) : dy / (sry * topScale);
+          const d2 = nx * nx + nz * nz + ny * ny;
+
+          if (d2 <= 1.0) {
+            const vx = Math.round(scx + dx);
+            const vy = Math.round(scy + dy);
+            const vz = Math.round(scz + dz);
+
+            // Clean outer lacy fringe & sparse organic gaps (keeps canopy airy & LOD0 safely < 350K)
+            const gapWave =
+              Math.sin((vx >> 1) * 0.58 + (vz >> 1) * 0.51 + seed) *
+              Math.cos((vy >> 1) * 0.62 - (vx >> 1) * 0.39 + s * 1.3);
+            if (d2 > 0.78 && gapWave > 0.42) continue;
+            if (d2 > 0.90 && (((vx >> 1) * 7 + (vy >> 1) * 13 + (vz >> 1) * 11) & 3) === 0) continue;
+
+            // Vertical + sunlit radial gradient with 2-voxel cluster quantization for crisp painterly faces
+            const sunBias = ny * 0.62 + horiz * 0.24 + (dx * 0.015 - dz * 0.010);
+            const quantJitter =
+              Math.sin((vx >> 1) * 0.62 + (vy >> 1) * 0.54 + (vz >> 1) * 0.70 + seed) * 0.14;
+            const score = sunBias + quantJitter;
+
+            let col = P.crimsonDeep;
+            if (score < -0.26) col = P.burgundyShadow;
+            else if (score < 0.04) col = P.crimsonDeep;
+            else if (score < 0.32) col = P.scarletMid;
+            else if (score < 0.56) col = P.vermilion;
+            else if (score < 0.76) col = P.burntOrange;
+            else col = P.goldenAmber;
+
+            clampBox(g, vx, vy, vz, vx, vy, vz, col);
+          }
         }
       }
     }

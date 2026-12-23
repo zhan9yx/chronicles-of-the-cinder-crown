@@ -88,8 +88,11 @@ export function build(options = {}) {
         const outE = (dx / (rx * w)) ** 2 + (dz / rz) ** 2;
         const inE = (dx / Math.max(2, rx * w - 2.4)) ** 2 + (dz / Math.max(2, rz - 2.4)) ** 2;
         if (outE > 1.0 || inE < 1.0) continue;
-        // Real open lateral slits over bottom 54% of skirt height
-        if (y <= 29 && Math.abs(dx) > rx - 6.5 && Math.abs(dz) < 5.2) continue;
+        // Subtle tapered side walking vents so the skirt reads as a continuous wrapped garment
+        if (y <= 15 && Math.abs(dx) > rx - 6.5) {
+          const ventHalfZ = 3.6 * Math.sqrt(Math.max(0, (15 - y) / 12));
+          if (Math.abs(dz) < ventHalfZ) continue;
+        }
         // Wide front hearth apron panel accent
         const isBelt = y >= 46;
         const isApron = y >= 14 && y <= 45 && dz > 5 && Math.abs(dx) <= 8;

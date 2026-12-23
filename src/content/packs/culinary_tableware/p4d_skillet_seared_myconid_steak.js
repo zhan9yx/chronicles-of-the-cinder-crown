@@ -404,33 +404,6 @@ function buildShallotsAndRosemary(g, pal, isLod1) {
   }
 }
 
-/**
- * Builds gentle rising translucent steam wisps curling up from the sizzling
- * myconid steak and brown-butter skillet (`translucent_crystal`).
- */
-function buildSteamWisps(g, pal, isLod1) {
-  if (isLod1) return;
-  const plumes = [
-    { x0: CX - 4, z0: CZ - 3, yStart: 15, yEnd: 31, ampX: 1.9, ampZ: 1.3, phase: 0.2 },
-    { x0: CX + 4, z0: CZ + 1, yStart: 14, yEnd: 28, ampX: 1.5, ampZ: 1.7, phase: 2.1 },
-    { x0: CX - 1, z0: CZ + 5, yStart: 15, yEnd: 26, ampX: 1.4, ampZ: 1.2, phase: 4.0 },
-  ];
-
-  for (const p of plumes) {
-    for (let y = p.yStart; y <= p.yEnd; y += 1) {
-      const t = (y - p.yStart) / Math.max(1, p.yEnd - p.yStart);
-      const wx = Math.round(p.x0 + Math.sin(t * Math.PI * 2.1 + p.phase) * p.ampX);
-      const wz = Math.round(p.z0 + Math.cos(t * Math.PI * 1.8 + p.phase) * p.ampZ);
-      if (inBounds(wx, y, wz)) {
-        g.set(wx, y, wz, pal.steamWisp(wx, y, wz), 'translucent_crystal');
-      }
-      if (t > 0.25 && t < 0.78 && inBounds(wx + 1, y, wz)) {
-        g.set(wx + 1, y, wz, pal.steamWisp(wx + 1, y, wz), 'translucent_crystal');
-      }
-    }
-  }
-}
-
 export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = (ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel === 1;
@@ -461,7 +434,6 @@ export function build(id = ASSET_ID, ctx = {}) {
     rosemaryStem: paint('timber', 0x6b5336),
     shallotSkin: paint('plaster', 0x7d3a4b),
     shallotCaramel: paint('glaze', 0xc27a3e),
-    steamWisp: paint('glaze', 0xdce6ee),
   };
 
   // 1. Beechwood trivet grounded at gy = 0..2
@@ -482,8 +454,6 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 6. Caramelized roasted baby shallots & fresh rosemary sprig
   buildShallotsAndRosemary(g, pal, isLod1);
 
-  // 7. Rising translucent steam wisps
-  buildSteamWisps(g, pal, isLod1);
 
   const handle = finish(id, g, { ...ctx, lodLevel }, {
     spec,

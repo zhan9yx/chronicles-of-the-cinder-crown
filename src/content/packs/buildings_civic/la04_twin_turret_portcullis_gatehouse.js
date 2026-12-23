@@ -364,9 +364,47 @@ function buildGatehouseKeepAndWings(g, pal, glassSpecs) {
   g.clearBox(136, GRADE, C + 6, 158, FLOOR2 - 2, D - 14);
   g.clearBox(58, FLOOR2 + 1, C + 6, 166, PLATE - 2, D - 14);
 
-  // Story 2 walkable timber & stone floor deck + ceiling beams
+  // Story 2 walkable timber & stone floor deck + detailed battlement roof deck (paving joints, hatch, winch, drainage)
   g.box(58, FLOOR2 - 1, C + 6, 166, FLOOR2, D - 14, plank);
-  g.box(58, PLATE - 1, C + 6, 166, PLATE, D - 14, quoin);
+  const deckPaver = (x, y, z) => {
+    const row = Math.floor(z / 6);
+    const offset = (row & 1) * 4;
+    const isJoint = (z % 6 === 0) || ((x + offset) % 8 === 0);
+    if (isJoint) return 0x615a50;
+    const tone = ((row * 7 + Math.floor((x + offset) / 8) * 13) & 3);
+    return tone === 0 ? 0x958c7e : tone === 1 ? 0x8d8476 : tone === 2 ? 0x9b9284 : 0x877e71;
+  };
+  g.box(58, PLATE - 1, C + 6, 166, PLATE, D - 14, deckPaver);
+  // Recessed stone gutter curb & iron drain grates running across the deck
+  for (let gx = 66; gx <= 158; gx += 2) {
+    g.set(gx, PLATE, C + 14, 0x565048, 'ashlar');
+    g.set(gx, PLATE, D - 22, 0x565048, 'ashlar');
+  }
+  for (const dx of [84, 112, 140]) {
+    g.box(dx - 2, PLATE, C + 13, dx + 2, PLATE, C + 15, iron, 'forged_metal');
+    g.box(dx - 2, PLATE, D - 23, dx + 2, PLATE, D - 21, iron, 'forged_metal');
+  }
+  // Raised stone rim & timber-and-iron roof access hatch (West deck)
+  g.box(74, PLATE + 1, 64, 90, PLATE + 2, 80, plinth);
+  g.box(76, PLATE + 2, 66, 88, PLATE + 3, 78, darkOak);
+  g.box(76, PLATE + 3, 69, 88, PLATE + 3, 70, iron, 'forged_metal');
+  g.box(76, PLATE + 3, 74, 88, PLATE + 3, 75, iron, 'forged_metal');
+  g.box(85, PLATE + 3, 71, 86, PLATE + 4, 72, brass, 'forged_metal');
+  // Rooftop hoist winch / windlass assembly with coiled hemp rope (East deck)
+  g.box(128, PLATE + 1, 62, 148, PLATE + 2, 82, plinth);
+  g.box(130, PLATE + 2, 64, 132, PLATE + 12, 68, darkOak);
+  g.box(144, PLATE + 2, 64, 146, PLATE + 12, 68, darkOak);
+  g.box(132, PLATE + 7, 65, 144, PLATE + 9, 67, oak);
+  g.box(134, PLATE + 6, 64, 142, PLATE + 10, 68, 0xb5945b, 'thatch'); // coiled hemp rope on drum
+  g.box(146, PLATE + 5, 63, 147, PLATE + 11, 69, iron, 'forged_metal'); // ratchet gear wheel
+  g.box(130, PLATE + 2, 74, 137, PLATE + 6, 79, oak); // munition/tool chest
+  g.box(130, PLATE + 4, 74, 137, PLATE + 4, 79, iron, 'forged_metal');
+  // Stacked round stone trebuchet/defense shot pile near parapet
+  g.box(106, PLATE + 1, 66, 118, PLATE + 2, 78, plinth);
+  for (const [sx, sz] of [[109, 69], [115, 69], [109, 75], [115, 75]]) {
+    g.box(sx - 1, PLATE + 2, sz - 1, sx + 1, PLATE + 4, sz + 1, 0x6f6c66);
+  }
+  g.box(111, PLATE + 4, 71, 113, PLATE + 6, 73, 0x7c7972);
 
   // 2. Grand through-going vaulted Carriage Gate Tunnel (x = 92..132, gy = GRADE..GRADE+48, z = C-4..D+4)
   g.box(MID - 22, 0, C - 4, MID + 22, GRADE - 1, D + 4, quoin);
@@ -688,41 +726,28 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     )
   );
 
-  // 4 defense heraldic banners (2 on twin turrets + 2 flanking central gatehouse)
-  const clothParts = Object.freeze([
-    Object.freeze({
-      position: Object.freeze([mapper.toX(48), mapper.toY(PLATE - 5), mapper.toZ(148.5)]),
-      size: Object.freeze([1.15, 3.2]),
-      tint: 0x8c2323,
-      pin: 'top',
-      amplitude: 0.12,
-      phase: 0.1,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(176), mapper.toY(PLATE - 5), mapper.toZ(148.5)]),
-      size: Object.freeze([1.15, 3.2]),
-      tint: 0x8c2323,
-      pin: 'top',
-      amplitude: 0.12,
-      phase: 1.4,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(MID - 24), mapper.toY(PLATE - 14), mapper.toZ(D + 2.5)]),
-      size: Object.freeze([1.05, 2.9]),
-      tint: 0x244673,
-      pin: 'top',
-      amplitude: 0.11,
-      phase: 0.8,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(MID + 24), mapper.toY(PLATE - 14), mapper.toZ(D + 2.5)]),
-      size: Object.freeze([1.05, 2.9]),
-      tint: 0x244673,
-      pin: 'top',
-      amplitude: 0.11,
-      phase: 2.1,
-    }),
-  ]);
+  // 4 curved, swaying voxel heraldic defense banners (2 red on twin turrets + 2 blue flanking central gatehouse)
+  const addGateBanner = (cx, topY, cz, halfW, height, baseHex, trimHex, phase) => {
+    for (let dy = 0; dy < height; dy++) {
+      const t = dy / Math.max(1, height - 1);
+      const sway = Math.round(Math.sin(t * Math.PI * 1.1 + phase) * 1.25 * t + t * 0.9);
+      for (let du = -halfW; du <= halfW; du++) {
+        // Swallowtail notch at bottom
+        if (dy >= height - 5 && Math.abs(du) < (dy - (height - 5) + 1)) continue;
+        const pleat = Math.round(Math.cos((du / Math.max(1, halfW)) * Math.PI * 1.5) * 0.5 * t);
+        const isBorder = Math.abs(du) === halfW || dy === 0 || (dy === height - 6 && Math.abs(du) <= 1);
+        const isStripe = du === 0 && dy > 3 && dy < height - 7;
+        const col = (isBorder || isStripe) ? trimHex : baseHex;
+        g.set(cx + du, topY - dy, Math.round(cz) + sway + pleat, col, 'silk');
+      }
+    }
+  };
+  addGateBanner(48, PLATE + 15, 148, 7, 40, 0x8c2323, 0xc79a3e, 0.2);
+  addGateBanner(176, PLATE + 15, 148, 7, 40, 0x8c2323, 0xc79a3e, 1.4);
+  addGateBanner(MID - 24, PLATE + 4, D + 3, 6, 36, 0x244673, 0xc79a3e, 0.8);
+  addGateBanner(MID + 24, PLATE + 4, D + 3, 6, 36, 0x244673, 0xc79a3e, 2.1);
+
+  const clothParts = Object.freeze([]);
 
   const kineticParts = Object.freeze([
     Object.freeze({

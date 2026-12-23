@@ -47,9 +47,11 @@ export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
 function sculptPlateHipBelt(g, cx, cz, cSteel, cPrism, cLeather) {
   for (let y = 43; y <= 70; y += 1) {
-    const lowTap = y < 48 ? (48 - y) / 5 : 0;
-    const rx = 18.0 + (y >= 63 ? 1.0 : 0) - lowTap * 0.9;
-    const rz = 14.8 + (y >= 63 ? 0.8 : 0) - lowTap * 1.1;
+    // Smooth continuous thigh taper starting at y=58 down to y=43 to eliminate flat cylinder bottom
+    const lowTap = y < 58 ? Math.pow((58 - y) / 15, 1.35) : 0;
+    const rimFlare = y >= 64 ? 0.8 : 0;
+    const rx = 18.2 + rimFlare - lowTap * 2.5;
+    const rz = 15.0 + rimFlare - lowTap * 2.7;
     for (let x = 2; x <= 48; x += 1) {
       for (let z = 2; z <= 40; z += 1) {
         const dx = x - cx;
@@ -59,8 +61,29 @@ function sculptPlateHipBelt(g, cx, cz, cSteel, cPrism, cLeather) {
         const isBelt = y >= 64;
         const isGem = isBelt && dz > 9 && Math.abs(dx) <= 2;
         const isRim = y === 44 && Math.abs(dx) > 4;
-        g.set(x, y, z, isGem ? cPrism(x, y, z) : ((isBelt || isRim) ? cSteel(x, y, z) : cLeather(x, y, z)), isGem ? 2 : (isBelt || isRim) ? 1 : 3);
+        const isStrap = !isBelt && y >= 50 && (Math.abs(Math.abs(dx) - 12) <= 1 && Math.abs(dz) < 7);
+        const isBeltPlate = isBelt && (y === 64 || y === 70 || (Math.abs(dx) % 8 === 0 && dz > 0));
+        g.set(
+          x, y, z,
+          isGem ? cPrism(x, y, z) : ((isBelt || isRim || isStrap || isBeltPlate) ? cSteel(x, y, z) : cLeather(x, y, z)),
+          isGem ? 2 : (isBelt || isRim || isStrap || isBeltPlate) ? 1 : 3
+        );
       }
+    }
+  }
+  // Subtle proud front buckle frame & side hip clasps on the waist rim
+  for (let y = 64; y <= 70; y += 1) {
+    for (const dx of [-3, 3]) {
+      g.set(cx + dx, y, cz + 16, cSteel(cx + dx, y, cz + 16), 1);
+    }
+  }
+  for (let dx = -3; dx <= 3; dx += 1) {
+    g.set(cx + dx, 64, cz + 16, cSteel(cx + dx, 64, cz + 16), 1);
+    g.set(cx + dx, 70, cz + 16, cSteel(cx + dx, 70, cz + 16), 1);
+  }
+  for (const sx of [-1, 1]) {
+    for (let y = 65; y <= 69; y += 1) {
+      g.set(cx + sx * 19, y, cz, cSteel(cx + sx * 19, y, cz), 1);
     }
   }
 }
@@ -87,15 +110,15 @@ export function build(options = {}) {
   const cz = 21;
 
   sculptPlateHipBelt(g, cx, cz, cSteel, cPrism, cLeather);
-  // Angular prism-plated thigh/shin greaves with sculpted hip-to-thigh tasset bridge
+  // Angular prism-plated thigh/shin greaves with smoothly flared hip-to-thigh tasset bridge
   for (const dir of [-1, 1]) {
     const lx = cx + dir * 9.0;
-    for (let y = 3; y <= 49; y += 1) {
+    for (let y = 3; y <= 50; y += 1) {
       const knee = Math.max(0, 1 - Math.abs(y - 28) / 7) * 3.0;
-      const tassetJoin = y > 38 ? (y - 38) / 11 : 0;
-      const rxOuter = 6.2 + (y > 28 ? 0.8 : 0) + tassetJoin * 1.4;
-      const rxInner = Math.max(4.6, 5.8 + (y > 28 ? 0.4 : 0) - tassetJoin * 0.4);
-      const rz = 6.0 + knee + tassetJoin * 4.5;
+      const tassetJoin = y > 33 ? Math.pow((y - 33) / 17, 1.15) : 0;
+      const rxOuter = 6.2 + (y > 28 ? 0.8 : 0) + tassetJoin * 2.1;
+      const rxInner = Math.max(4.6, 5.8 + (y > 28 ? 0.4 : 0) - tassetJoin * 0.2);
+      const rz = 6.0 + knee + tassetJoin * 5.2;
       for (let dz = -14; dz <= 14; dz += 1) {
         for (let dx = -10; dx <= 10; dx += 1) {
           const medial = dir * dx < 0;
@@ -108,7 +131,7 @@ export function build(options = {}) {
           if (y >= 44 && medial && Math.hypot((px - cx) / 2.2, dz / 11.5) < 1.0) continue;
           if (px < 1 || px >= 49 || pz < 1 || pz >= 41) continue;
           const isPrismRidge = dz > 4 && Math.abs(dx) <= 1.2 && (y >= 20 && y <= 36);
-          const isTassetLeather = y >= 43 && !isPrismRidge;
+          const isTassetLeather = y >= 45 && !isPrismRidge;
           g.set(px, y, pz, isPrismRidge ? cPrism(lx + dx, y, pz) : (isTassetLeather ? cLeather(lx + dx, y, pz) : cSteel(lx + dx, y, pz)), isPrismRidge ? 2 : (isTassetLeather ? 3 : 1));
         }
       }

@@ -325,7 +325,14 @@ function stampWorkshopWindow(g, face, plane, uCenter, vBase, height, halfW, arch
   const top = vBase + height;
 
   // Clear deep window opening through 6-voxel wall
-  f(uCenter - halfW, vBase, -6, uCenter + halfW, top, 2, 0);
+  {
+    const _side = face === 'left' || face === 'right';
+    const _sign = face === 'left' || face === 'rear' ? -1 : 1;
+    const _d0 = plane + _sign * -6;
+    const _d1 = plane + _sign * 2;
+    if (_side) g.clearBox(Math.min(_d0, _d1), vBase, uCenter - halfW, Math.max(_d0, _d1), top, uCenter + halfW);
+    else g.clearBox(uCenter - halfW, vBase, Math.min(_d0, _d1), uCenter + halfW, top, Math.max(_d0, _d1));
+  }
 
   // Projecting stone sill & corbel brackets
   f(uCenter - halfW - 3, vBase - 2, -2, uCenter + halfW + 3, vBase - 1, 3, P.cornice);
@@ -352,6 +359,10 @@ function stampWorkshopWindow(g, face, plane, uCenter, vBase, height, halfW, arch
     f(uCenter - halfW - 3, top + 1, -2, uCenter + halfW + 3, top + 2, 2, P.timberDark);
     f(uCenter - halfW - 4, top + 3, 1, uCenter + halfW + 4, top + 4, 3, P.terracottaTrim);
   }
+
+  // Recessed reflective / selective warm emissive glazing behind mullions (d=-3)
+  const _isWarm = ((uCenter + vBase) % 3 !== 0);
+  f(uCenter - halfW, vBase, -3, uCenter + halfW, top, -3, _isWarm ? 0xffd27a : 0x5c8594, _isWarm ? 'emissive_lamp' : 'glass');
 
   // Timber mullions (recessed at d=-2)
   f(uCenter, vBase, -2, uCenter, top, -2, P.timberDark);

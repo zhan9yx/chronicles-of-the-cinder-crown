@@ -205,7 +205,7 @@ function buildTerracottaCasserole(g, pal, isLod1) {
  * pierced pale-pink lotus root slices, tender dark-braised duck pieces, red goji
  * berries, green scallion rings, ceramic soup ladle, and rising steam wisps.
  */
-function buildSoupContentsLadleAndSteam(g, pal, isLod1) {
+function buildSoupContentsAndLadle(g, pal, isLod1) {
   const brothY = 14;
 
   // 1. Clear golden-amber duck broth (gy = 5..14)
@@ -339,25 +339,6 @@ function buildSoupContentsLadleAndSteam(g, pal, isLod1) {
     setSafe(g, lx + 1, ly, lz, pal.ladlePorcelain(lx + 1, ly, lz), 'glazed_ceramic');
   }
 
-  // 6. Gentle rising translucent steam wisps above the hot soup (gy = 18..28)
-  const wisps = isLod1
-    ? [{ bx: CX - 2, bz: CZ - 1, phase: 0.4, hMax: 8 }]
-    : [
-        { bx: CX - 3, bz: CZ - 2, phase: 0.2, hMax: 10 },
-        { bx: CX + 3, bz: CZ - 3, phase: 2.1, hMax: 9 },
-        { bx: CX - 1, bz: CZ + 4, phase: 4.0, hMax: 8 },
-      ];
-  for (const w of wisps) {
-    for (let i = 0; i <= w.hMax; i += 1) {
-      const sy = 18 + i;
-      const sx = Math.round(w.bx + Math.sin(i * 0.65 + w.phase) * 1.6);
-      const sz = Math.round(w.bz + Math.cos(i * 0.55 + w.phase) * 1.3);
-      setSafe(g, sx, sy, sz, pal.steamMist(sx, sy, sz), 'translucent_crystal');
-      if (i >= 2 && i <= w.hMax - 2) {
-        setSafe(g, sx + 1, sy, sz, pal.steamSoft(sx + 1, sy, sz), 'translucent_crystal');
-      }
-    }
-  }
 }
 
 export function build(id = ASSET_ID, ctx = {}) {
@@ -394,8 +375,6 @@ export function build(id = ASSET_ID, ctx = {}) {
     ladlePorcelain: paint('glaze', 0xf0ede6),
     ladleCobalt: paint('glaze', 0x2c528c),
 
-    steamMist: paint('glaze', 0xf2f7fa),
-    steamSoft: paint('glaze', 0xd8e6ed),
   };
 
   // 1. Braided straw trivet grounded strictly flush at gy = 0
@@ -404,8 +383,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 2. Round dark-glazed terracotta casserole pot with twin ear handles
   buildTerracottaCasserole(g, pal, isLod1);
 
-  // 3. Golden duck broth, pierced lotus root slices, duck, goji, scallions, ladle & steam
-  buildSoupContentsLadleAndSteam(g, pal, isLod1);
+  // 3. Golden duck broth, pierced lotus root slices, duck, goji, scallions, ladle
+  buildSoupContentsAndLadle(g, pal, isLod1);
 
   const handle = finish(id, g, { ...ctx, lodLevel }, {
     spec,

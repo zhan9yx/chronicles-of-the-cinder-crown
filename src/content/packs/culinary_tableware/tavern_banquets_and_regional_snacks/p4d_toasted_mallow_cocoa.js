@@ -207,20 +207,6 @@ function buildCocoaMugAndMallows(g, pal, isLod1) {
     }
   }
 
-  // 4. Wispy translucent steam curling gently upward (gy = 22..28)
-  const wisps = isLod1
-    ? [
-        [mx - 1, 23, mz], [mx, 25, mz], [mx + 1, 27, mz - 1],
-        [mx + 2, 23, mz + 1], [mx + 2, 25, mz + 2],
-      ]
-    : [
-        [mx - 2, 22, mz], [mx - 1, 23, mz], [mx - 1, 24, mz - 1], [mx, 25, mz - 1], [mx, 26, mz], [mx + 1, 27, mz], [mx + 1, 28, mz - 1],
-        [mx + 2, 22, mz + 1], [mx + 2, 23, mz + 2], [mx + 3, 24, mz + 2], [mx + 2, 25, mz + 1], [mx + 2, 26, mz + 1],
-        [mx, 22, mz + 2], [mx - 1, 23, mz + 2], [mx - 1, 24, mz + 1],
-      ];
-  for (const [wx, wy, wz] of wisps) {
-    g.set(wx, wy, wz, pal.steamWisp(wx, wy, wz), 'translucent_crystal');
-  }
 }
 
 /**
@@ -307,13 +293,12 @@ export function build(id = ASSET_ID, ctx = {}) {
     brassMid: paint('metal', 0xc79938),
     brassBright: paint('metal', 0xebd078),
 
-    steamWisp: paint('glaze', 0xedf4f7),
   };
 
   // 1. Cream-and-cocoa glazed stoneware saucer grounded flush at gy = 0
   buildStonewareSaucer(g, pal, isLod1);
 
-  // 2. Chunky hand-thrown stoneware mug with hot cocoa, toasted mallows & steam
+  // 2. Chunky hand-thrown stoneware mug with hot cocoa, toasted mallows
   buildCocoaMugAndMallows(g, pal, isLod1);
 
   // 3. Two square layered dark-chocolate wafers on the saucer

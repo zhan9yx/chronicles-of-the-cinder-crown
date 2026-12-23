@@ -192,17 +192,17 @@ function buildPalette() {
 
   return {
     ...base,
-    pFoundation: paint('ashlar', base.foundation),
-    pFoundationAlt: paint('ashlar', base.foundationAlt),
-    pQuoin: paint('ashlar', base.quoin),
-    pWallPrimary: paint('ashlar', base.wallPrimary),
-    pWallSecondary: paint('ashlar', base.wallSecondary),
-    pWallPlaster: paint('plaster', base.wallWarm),
-    pColumn: paint('ashlar', base.columnStone),
-    pTimberDark: paint('timber', base.timberDark),
-    pTimberMid: paint('timber', base.timberMid),
-    pRoofMain: paint('tile', base.roofMain),
-    pRoofAlt: paint('tile', base.roofAlt),
+    pFoundation: paint('ashlar', base.foundation, { courseH: 12, blockW: 26, mortar: false, variance: 0.025 }),
+    pFoundationAlt: paint('ashlar', base.foundationAlt, { courseH: 12, blockW: 26, mortar: false, variance: 0.025 }),
+    pQuoin: paint('ashlar', base.quoin, { courseH: 12, blockW: 24, mortar: false, variance: 0.02 }),
+    pWallPrimary: paint('ashlar', base.wallPrimary, { courseH: 12, blockW: 28, mortar: false, variance: 0.025 }),
+    pWallSecondary: paint('ashlar', base.wallSecondary, { courseH: 12, blockW: 28, mortar: false, variance: 0.025 }),
+    pWallPlaster: paint('plaster', base.wallWarm, { variance: 0.015 }),
+    pColumn: paint('ashlar', base.columnStone, { courseH: 14, blockW: 24, mortar: false, variance: 0.02 }),
+    pTimberDark: paint('timber', base.timberDark, { plankW: 10, plankLen: 44, variance: 0.02 }),
+    pTimberMid: paint('timber', base.timberMid, { plankW: 10, plankLen: 44, variance: 0.02 }),
+    pRoofMain: paint('tile', base.roofMain, { courseH: 8, blockW: 18, mortar: false, variance: 0.025 }),
+    pRoofAlt: paint('tile', base.roofAlt, { courseH: 8, blockW: 18, mortar: false, variance: 0.025 }),
     pBronze: paint('metal', base.bronzeAntique),
     pIron: paint('metal', base.iron),
     pCrimson: paint('silk', base.crimson),
@@ -276,6 +276,10 @@ function stampTallCouncilLancet(g, stamp, face, plane, uCenter, vBase, height, h
     clearLine(uCenter + du, spring, -WALL_T + 1, uCenter + du, spring + archH, 2);
   }
 
+  // Recessed selective warm emissive / reflective glazing at d=-3
+  const _isWarm = ((uCenter + vBase) % 3 !== 0);
+  stamp(uCenter - halfW + 1, vBase, -3, uCenter + halfW - 1, spring, -3, _isWarm ? 0xffd27a : 0x5c7f8f, _isWarm ? 'emissive_lamp' : 'glass');
+
   // Deep splayed stone jambs projecting outward
   for (const s of [-1, 1]) {
     stamp(uCenter + s * halfW, vBase, -4, uCenter + s * (halfW + 1), spring + 1, 2, P.pQuoin);
@@ -342,7 +346,7 @@ function stampTallCouncilLancet(g, stamp, face, plane, uCenter, vBase, height, h
 function stampWallSconce(stamp, u, v, P) {
   stamp(u - 1, v - 3, 1, u + 1, v + 3, 2, P.iron, 'forged_metal');
   stamp(u, v, 2, u, v + 1, 5, P.iron, 'forged_metal');
-  stamp(u - 1, v + 1, 4, u + 1, v + 4, 6, P.lanternGlow, 'emissive_glass');
+  stamp(u - 1, v + 1, 4, u + 1, v + 4, 6, P.lanternGlow, 'emissive_lamp');
   stamp(u - 1, v + 5, 4, u + 1, v + 5, 6, P.bronzeAntique, 'forged_metal');
 }
 
@@ -447,7 +451,7 @@ function _s2w6BaseBuild(ctx = {}) {
     const bx = s < 0 ? 43 : 132;
     g.box(bx - 3, grade + 3, 176, bx + 3, grade + 5, 182, P.quoinLight);
     g.box(bx - 2, grade + 6, 177, bx + 2, grade + 8, 181, P.bronzeAntique, 'forged_metal');
-    g.box(bx - 1, grade + 9, 178, bx + 1, grade + 12, 180, P.lanternGlow, 'emissive_glass');
+    g.box(bx - 1, grade + 9, 178, bx + 1, grade + 12, 180, P.lanternGlow, 'emissive_lamp');
   }
   // Flanking portico stone balustrades (x = 30..40 and x = 136..146 at z = 165)
   for (const [bx0, bx1] of [
@@ -782,7 +786,7 @@ function _s2w6BaseBuild(ctx = {}) {
   // Hanging portico bronze lantern centered in front of the main portal
   g.box(MID_X, 100, 148, MID_X, 113, 148, P.iron, 'forged_metal');
   g.box(MID_X - 2, 95, 146, MID_X + 2, 100, 150, P.bronzeAntique, 'forged_metal');
-  g.box(MID_X - 1, 96, 147, MID_X + 1, 99, 149, P.lanternGlow, 'emissive_glass');
+  g.box(MID_X - 1, 96, 147, MID_X + 1, 99, 149, P.lanternGlow, 'emissive_lamp');
 
   // Triangular Pediment with Sculpted Bronze Morningstar Crest (y = 122..148, z = 130..168)
   const pedHalfW = 58; // x = 30..146
@@ -915,7 +919,7 @@ function _s2w6BaseBuild(ctx = {}) {
     g.box(cupX1 - 3, 152, MID_Z + mu, cupX1 - 2, 161, MID_Z + mu, P.bronzeAntique, 'forged_metal');
   }
   // Glowing cupola core lantern crystal
-  g.box(MID_X - 3, 153, MID_Z - 3, MID_X + 3, 160, MID_Z + 3, P.lanternGlow, 'emissive_glass');
+  g.box(MID_X - 3, 153, MID_Z - 3, MID_X + 3, 160, MID_Z + 3, P.lanternGlow, 'emissive_lamp');
   // Register 4 cupola glassPanes
   glassSpecs.push(
     { face: 'front', plane: cupZ1 - 2, u: MID_X + 0.5, v: 156.5, d: 0.2, size: [1.125, 0.625], tint: P.glassTint },
@@ -1018,8 +1022,8 @@ function _s2w6BaseBuild(ctx = {}) {
   g.box(18, grade + 19, 62, 29, grade + 22, 86, P.quoinLight);
   g.box(15, grade + 2, 69, 16, grade + 16, 79, P.iron, 'forged_metal');
   // Glowing hearth embers and iron grate
-  g.box(17, grade + 2, 70, 22, grade + 4, 78, P.hearthEmber, 'emissive_glass');
-  g.box(18, grade + 5, 72, 21, grade + 7, 76, P.lanternGlow, 'emissive_glass');
+  g.box(17, grade + 2, 70, 22, grade + 4, 78, P.hearthEmber, 'emissive_lamp');
+  g.box(18, grade + 5, 72, 21, grade + 7, 76, P.lanternGlow, 'emissive_lamp');
   g.box(22, grade + 2, 69, 23, grade + 5, 79, P.iron, 'forged_metal');
   // Connect firebox throat smoothly into the vertical hollow flue shaft
   g.clearBox(FLUE_SHAFT.x0, grade + 10, FLUE_SHAFT.z0, 18, FLUE_SHAFT.y0 + 4, FLUE_SHAFT.z1);
@@ -1079,7 +1083,7 @@ function _s2w6BaseBuild(ctx = {}) {
     [MID_X, MID_Z - 10],
     [MID_X, MID_Z + 10],
   ]) {
-    g.box(cx - 1, 83, cz - 1, cx + 1, 87, cz + 1, P.lanternGlow, 'emissive_glass');
+    g.box(cx - 1, 83, cz - 1, cx + 1, 87, cz + 1, P.lanternGlow, 'emissive_lamp');
   }
 
   // =========================================================================

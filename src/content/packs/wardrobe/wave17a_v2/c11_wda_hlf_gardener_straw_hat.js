@@ -139,15 +139,31 @@ export function build(options = {}) {
     }
   }
 
-  // Twin trailing botanical cotton ribbons hanging over rear brim
+  // Small rear hatband knot anchoring both trailing ribbon tails firmly to the crown band
+  for (let dx = -2; dx <= 2; dx += 1) {
+    for (let dy = 14; dy <= 16; dy += 1) {
+      draw(ox + dx, dy, oz - 12.2, (dx === 0 && dy === 15) ? cBloom(ox, dy, oz - 12) : cRib(ox + dx, dy, oz - 12), 2);
+    }
+  }
+
+  // Twin trailing botanical cotton ribbons draped continuously over the rear brim (zero floating fragments)
   for (const side of [-1, 1]) {
-    for (let s = 0; s <= 15; s += 1) {
-      const f = s / 15;
-      const px = ox + side * (2.5 + f * 3.8);
-      const py = 14.5 - f * 9.5;
-      const pz = oz - 12.2 - f * 12.5;
-      draw(px, py, pz, s % 4 === 0 ? cBloom(px, py, pz) : cRib(px, py, pz), 3);
-      draw(px + side * 0.8, py, pz, cRib(px, py, pz), 3);
+    for (let s = 0; s <= 36; s += 1) {
+      const f = s / 36;
+      const r = 11.8 + f * 14.5;
+      const brimF = Math.min(1, Math.max(0, (r - 11.0) / 14.0));
+      const brimY = 13.5 - brimF * brimF * 3.8 + Math.sin(r * 1.4) * 0.3;
+      const droop = r > 24.4 ? (r - 24.4) * 1.6 : 0;
+      const px = ox + side * (1.8 + f * 4.2);
+      const py = r <= 24.4 ? (brimY + 0.85) : (brimY + 0.65 - droop);
+      const pz = oz - Math.min(25.8, r);
+      const col = s % 9 === 0 ? cBloom(px, py, pz) : cRib(px, py, pz);
+      draw(px, py, pz, col, 3);
+      draw(px + side * 0.8, py, pz, cRib(px + side * 0.8, py, pz), 3);
+      // Tie down cleanly into brim surface along the inner run so every voxel is 6-connected
+      if (r <= 24.4) {
+        draw(px, py - 0.8, pz, cRib(px, py - 0.8, pz), 3);
+      }
     }
   }
 

@@ -839,9 +839,33 @@ function buildDuneColumnarCactusV3(id, ctx) {
     }
   }
 
-  // Angular stepped desert flagstone slabs & companion blooming barrel cacti on outer spurs
-  g.box(22, 0, 26, 42, 16, 42, redrock);
-  g.box(48, 0, 50, 74, 14, 70, redrock);
+  // Natural faceted sandstone outcrop boulders & companion blooming barrel cacti on outer spurs
+  const stampFacetedRock = (rcx, rcz, rrx, rry, rrz, seed) => {
+    const x0 = Math.max(2, Math.floor(rcx - rrx - 1));
+    const x1 = Math.min(g.dimX - 3, Math.ceil(rcx + rrx + 1));
+    const z0 = Math.max(2, Math.floor(rcz - rrz - 1));
+    const z1 = Math.min(g.dimZ - 3, Math.ceil(rcz + rrz + 1));
+    const y1 = Math.ceil(rry + 1);
+    for (let y = 0; y <= y1; y += 1) {
+      const ny = y / Math.max(1, rry);
+      for (let z = z0; z <= z1; z += 1) {
+        const nz = (z - rcz) / Math.max(1, rrz);
+        for (let x = x0; x <= x1; x += 1) {
+          const nx = (x - rcx) / Math.max(1, rrx);
+          const facet = Math.sin(x * 0.42 + seed) * 0.14 + Math.cos(z * 0.48 - seed * 0.7) * 0.14;
+          const octDist = Math.max(Math.abs(nx), Math.abs(nz)) * 0.52 + (Math.abs(nx) + Math.abs(nz)) * 0.34 + ny * 0.62 + facet;
+          if (octDist <= 1.04 && ny <= 1.0) {
+            g.set(x, y, z, ny > 0.78 ? sand(x, y, z) : redrock(x, y, z));
+          }
+        }
+      }
+    }
+  };
+  // Rear weathered sandstone boulder (replacing boxy rectangular orange-brown block)
+  stampFacetedRock(32, 34, 9.5, 13.5, 7.8, 1.3);
+  stampFacetedRock(42, 31, 4.2, 6.2, 3.8, 2.7);
+  // Central fractured sandstone plinth hugging the main cactus root collar
+  stampFacetedRock(62, 60, 12.8, 12.5, 11.2, 4.1);
   g.ellipsoid(92, 14, 37, 8.5, 9.5, 8.5, cactusBody);
   g.ellipsoid(92, 24, 37, 4, 2, 4, bloomGold);
   g.ellipsoid(30, 13, 84, 8, 9, 8, cactusBody);
@@ -1427,33 +1451,97 @@ function buildCamelthornScrubPatchV3(id, ctx) {
   g.ellipsoid(26, 5, 76, 8, 4, 6, redPebble);
   g.ellipsoid(102, 5, 46, 8, 4, 6, gravel);
 
-  // Exposed woody lateral root runners linking the outer scrub cushions
-  const cushions = [
-    [64, 24, 60, 23, 16, 21, scrubOlive],
-    [34, 18, 70, 18, 12, 17, scrubDeep],
-    [94, 19, 50, 19, 13, 17, scrubSage],
-    [58, 17, 92, 17, 11, 15, scrubDeep],
-    [73, 17, 32, 16, 11, 14, scrubSage],
+  // Exposed woody lateral root runners linking the 5 irregular lobed camelthorn shrubs
+  const shrubs = [
+    { cx: 64, cz: 60, h: 30, spread: 21, fn: scrubOlive, fn2: scrubDeep },
+    { cx: 34, cz: 70, h: 24, spread: 16, fn: scrubDeep, fn2: scrubOlive },
+    { cx: 94, cz: 50, h: 25, spread: 17, fn: scrubSage, fn2: scrubOlive },
+    { cx: 58, cz: 92, h: 22, spread: 15, fn: scrubDeep, fn2: scrubSage },
+    { cx: 73, cz: 32, h: 21, spread: 14, fn: scrubSage, fn2: scrubDeep },
   ];
-  for (let ci = 1; ci < cushions.length; ci += 1) {
-    const [cx, , cz] = cushions[ci];
-    strand(g, [[64, 8, 60], [Math.round((64 + cx) * 0.5), 6, Math.round((60 + cz) * 0.5)], [cx, 4, cz]], stem, 2.2);
+  for (let si = 1; si < shrubs.length; si += 1) {
+    const s = shrubs[si];
+    strand(g, [[64, 7, 60], [Math.round((64 + s.cx) * 0.5), 6, Math.round((60 + s.cz) * 0.5)], [s.cx, 4, s.cz]], stem, 2.0);
   }
-  for (let ci = 0; ci < cushions.length; ci += 1) {
-    const [cx, cy, cz, rx, ry, rz, fn] = cushions[ci];
-    strand(g, [[cx, 3, cz], [cx, cy, cz]], stem, 3.6);
-    g.ellipsoid(cx, cy, cz, rx, ry, rz, fn);
-    for (let s = 0; s < 12; s += 1) {
-      const a = s * 2.39996 + ci;
-      const r = (0.35 + (s % 5) * 0.14) * rx;
-      const sx = Math.round(cx + Math.cos(a) * r);
-      const sz = Math.round(cz + Math.sin(a) * r * (rz / rx));
-      const sy = cy + Math.round(ry * Math.sqrt(Math.max(0.1, 1 - (r / rx) ** 2 * 0.75)));
-      strand(g, [[sx, sy - 3, sz], [sx + Math.round(Math.cos(a) * 4), sy + 6, sz + Math.round(Math.sin(a) * 4)]], whiteSpine, 0.8);
-      if (s % 3 === 0) {
-        g.ellipsoid(sx, sy + 2, sz, 2.2, 2.0, 2.2, s % 2 === 0 ? 0xd63b62 : 0xf27493);
+
+  // Helper: irregular feathery foliage tuft (flattened asymmetric jagged cluster, zero spherical globes)
+  const stampAiryTuft = (tx, ty, tz, rx, ry, rz, fnA, fnB, seed) => {
+    const x0 = Math.max(2, Math.floor(tx - rx - 1));
+    const x1 = Math.min(g.dimX - 3, Math.ceil(tx + rx + 1));
+    const y0 = Math.max(2, Math.floor(ty - ry - 1));
+    const y1 = Math.min(g.dimY - 3, Math.ceil(ty + ry + 1));
+    const z0 = Math.max(2, Math.floor(tz - rz - 1));
+    const z1 = Math.min(g.dimZ - 3, Math.ceil(tz + rz + 1));
+    for (let y = y0; y <= y1; y += 1) {
+      const ny = (y - ty) / Math.max(1, ry);
+      for (let z = z0; z <= z1; z += 1) {
+        const nz = (z - tz) / Math.max(1, rz);
+        for (let x = x0; x <= x1; x += 1) {
+          const nx = (x - tx) / Math.max(1, rx);
+          const jag = Math.sin(x * 0.85 + seed) * Math.cos(z * 0.78 - seed * 0.5) * 0.32;
+          const d = nx * nx + ny * ny + nz * nz + jag;
+          if (d > 0.96) continue;
+          const fn = (y > ty || (x + z) % 3 === 0) ? fnA : fnB;
+          g.set(x, y, z, fn(x, y, z));
+        }
       }
     }
+  };
+
+  for (let si = 0; si < shrubs.length; si += 1) {
+    const sh = shrubs[si];
+    // Short gnarled main root crown rising from sand hummock
+    strand(g, [[sh.cx, 2, sh.cz], [sh.cx + (si % 2 === 0 ? 1 : -1), 10, sh.cz + (si % 3 === 0 ? 1 : -1)]], stem, 2.6);
+    const branchCount = 7;
+    for (let b = 0; b < branchCount; b += 1) {
+      const ang = (b / branchCount) * Math.PI * 2 + si * 0.73;
+      const reach = sh.spread * (0.62 + ((b * 7 + si) % 5) * 0.11);
+      const midR = reach * 0.48;
+      const midY = 12 + ((b * 3 + si) % 4) * 2.2;
+      const tipY = sh.h * (0.62 + ((b * 5 + si) % 4) * 0.11);
+      const mx = Math.round(sh.cx + Math.cos(ang) * midR);
+      const mz = Math.round(sh.cz + Math.sin(ang) * midR);
+      const tx = Math.round(sh.cx + Math.cos(ang + Math.sin(b + si) * 0.18) * reach);
+      const tz = Math.round(sh.cz + Math.sin(ang + Math.sin(b + si) * 0.18) * reach);
+      // Exposed forked woody twig arching outward
+      strand(g, [[sh.cx, 9, sh.cz], [mx, midY, mz], [tx, tipY, tz]], stem, 1.35);
+
+      // Irregular layered airy foliage lobes clustered asymmetrically along outer twig
+      stampAiryTuft(
+        tx,
+        tipY + 1.5,
+        tz,
+        5.8 + (b % 3) * 1.4,
+        3.2 + (b % 2) * 1.2,
+        4.6 + ((b + 1) % 3) * 1.3,
+        b % 2 === 0 ? sh.fn : sh.fn2,
+        sh.fn2,
+        si * 13 + b * 5,
+      );
+      if (b % 2 === 0) {
+        stampAiryTuft(
+          Math.round((mx + tx) * 0.5),
+          Math.round((midY + tipY) * 0.5) + 2.0,
+          Math.round((mz + tz) * 0.5),
+          4.8,
+          2.6,
+          4.2,
+          sh.fn,
+          sh.fn2,
+          si * 19 + b * 7,
+        );
+      }
+
+      // Crisp pale camelthorn twig spines & occasional rose-pink flower tufts
+      const spX = tx + Math.round(Math.cos(ang) * 4);
+      const spZ = tz + Math.round(Math.sin(ang) * 4);
+      strand(g, [[tx, tipY + 1, tz], [spX, tipY + 6, spZ]], whiteSpine, 0.7);
+      if (b % 2 === 1) {
+        g.ellipsoid(tx + Math.round(Math.cos(ang) * 1.5), tipY + 4.2, tz + Math.round(Math.sin(ang) * 1.5), 1.9, 1.5, 1.9, b % 3 === 0 ? 0xd63b62 : 0xf27493);
+      }
+    }
+    // Lower central airy tuft breaking up the woody crown center
+    stampAiryTuft(sh.cx, Math.round(sh.h * 0.68), sh.cz, 6.4, 3.8, 5.6, sh.fn, sh.fn2, si * 31 + 3);
   }
 
   _w23aAttachAndPrune26(g);

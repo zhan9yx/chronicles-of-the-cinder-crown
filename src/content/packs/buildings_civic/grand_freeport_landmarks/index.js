@@ -585,6 +585,191 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c9_fpt_skylit_market_arcade: Object.freeze({ mod: _p4bMod9, vs: 0.0625, span: Object.freeze([224, 168, 176]), bounds: Object.freeze({ min: Object.freeze({ x: -6.25, y: 0, z: -4.9063 }), max: Object.freeze({ x: 6.25, y: 9.375, z: 4.9063 }) }) }),
   c9_fpt_tiered_bard_theater: Object.freeze({ mod: _p4bMod10, vs: 0.0625, span: Object.freeze([208, 204, 228]), bounds: Object.freeze({ min: Object.freeze({ x: -5.6563, y: 0, z: -6.4688 }), max: Object.freeze({ x: 5.6563, y: 10.125, z: 6.4688 }) }) }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+function _splitMatteBufferSB10(buf, classify) {
+  const pos = buf.positions;
+  const nrm = buf.normals;
+  const col = buf.colors;
+  const idx = buf.indices;
+  if (!pos || !col || !idx || idx.length === 0) return [buf];
+  const buckets = new Map();
+  const triCount = idx.length / 3;
+  for (let t = 0; t < triCount; t += 1) {
+    const i0 = idx[t * 3];
+    const i1 = idx[t * 3 + 1];
+    const i2 = idx[t * 3 + 2];
+    const r = Math.round(((col[i0 * 3] + col[i1 * 3] + col[i2 * 3]) / 3) * 255);
+    const gr = Math.round(((col[i0 * 3 + 1] + col[i1 * 3 + 1] + col[i2 * 3 + 1]) / 3) * 255);
+    const b = Math.round(((col[i0 * 3 + 2] + col[i1 * 3 + 2] + col[i2 * 3 + 2]) / 3) * 255);
+    const y = (pos[i0 * 3 + 1] + pos[i1 * 3 + 1] + pos[i2 * 3 + 1]) / 3;
+    const key = classify(y, r, gr, b);
+    let bk = buckets.get(key);
+    if (!bk) {
+      bk = { pos: [], nrm: [], col: [], idx: [], map: new Map() };
+      buckets.set(key, bk);
+    }
+    for (const vi of [i0, i1, i2]) {
+      let nvi = bk.map.get(vi);
+      if (nvi === undefined) {
+        nvi = bk.pos.length / 3;
+        bk.map.set(vi, nvi);
+        bk.pos.push(pos[vi * 3], pos[vi * 3 + 1], pos[vi * 3 + 2]);
+        if (nrm) bk.nrm.push(nrm[vi * 3], nrm[vi * 3 + 1], nrm[vi * 3 + 2]);
+        bk.col.push(col[vi * 3], col[vi * 3 + 1], col[vi * 3 + 2]);
+      }
+      bk.idx.push(nvi);
+    }
+  }
+  const out = [];
+  for (const [key, bk] of buckets) {
+    out.push({
+      ...buf,
+      materialKey: key,
+      name: buf.name ? buf.name.replace('matte_voxel', key) : key,
+      positions: new Float32Array(bk.pos),
+      normals: nrm ? new Float32Array(bk.nrm) : undefined,
+      colors: new Float32Array(bk.col),
+      indices: bk.pos.length / 3 > 65535 ? new Uint32Array(bk.idx) : new Uint16Array(bk.idx),
+    });
+  }
+  return out;
+}
+
+function _retagAndTransformSB10(handle, { scale = 1, yShift = 0, classify }) {
+  const o3d = handle?.object3D;
+  if (!o3d) return handle;
+  const touched = new Set();
+  const xformBuf = (b) => {
+    if (!b || touched.has(b) || !b.positions) return;
+    touched.add(b);
+    const p = b.positions;
+    for (let i = 0; i < p.length; i += 3) {
+      p[i] *= scale;
+      p[i + 1] = (p[i + 1] + yShift) * scale;
+      p[i + 2] *= scale;
+    }
+  };
+  if (Array.isArray(o3d.buffers)) {
+    const next = [];
+    for (const b of o3d.buffers) {
+      xformBuf(b);
+      if (b?.materialKey === 'matte_voxel') next.push(..._splitMatteBufferSB10(b, classify));
+      else next.push(b);
+    }
+    o3d.buffers = next;
+  }
+  if (Array.isArray(o3d.children)) {
+    const nextCh = [];
+    for (const ch of o3d.children) {
+      if (ch?.name === 'voxel_craft_matte_voxel') continue;
+      if (ch?.geometry) xformBuf(ch.geometry);
+      if (Array.isArray(ch?.buffers)) {
+        const chBufs = [];
+        for (const b of ch.buffers) {
+          xformBuf(b);
+          if (b?.materialKey === 'matte_voxel') chBufs.push(..._splitMatteBufferSB10(b, classify));
+          else chBufs.push(b);
+        }
+        nextCh.push({ ...ch, buffers: chBufs });
+      } else {
+        nextCh.push(ch);
+      }
+    }
+    o3d.children = nextCh;
+  }
+  if (Array.isArray(handle.clothParts)) {
+    handle.clothParts = Object.freeze(
+      handle.clothParts.map((cp) =>
+        Object.freeze({
+          ...cp,
+          position: Object.freeze([
+            +(cp.position[0] * scale).toFixed(4),
+            +((cp.position[1] + yShift) * scale).toFixed(4),
+            +(cp.position[2] * scale).toFixed(4),
+          ]),
+          size: Object.freeze([+(cp.size[0] * scale).toFixed(4), +(cp.size[1] * scale).toFixed(4)]),
+        })
+      )
+    );
+  }
+  if (Array.isArray(handle.glassPanes)) {
+    handle.glassPanes = Object.freeze(
+      handle.glassPanes.map((gp) =>
+        Object.freeze({
+          ...gp,
+          position: Object.freeze([
+            +(gp.position[0] * scale).toFixed(4),
+            +((gp.position[1] + yShift) * scale).toFixed(4),
+            +(gp.position[2] * scale).toFixed(4),
+          ]),
+          size: Object.freeze([+(gp.size[0] * scale).toFixed(4), +(gp.size[1] * scale).toFixed(4)]),
+        })
+      )
+    );
+  }
+  if (handle.bounds?.min && handle.bounds?.max) {
+    handle.bounds = Object.freeze({
+      min: Object.freeze({
+        x: +(handle.bounds.min.x * scale).toFixed(4),
+        y: +Math.max(0, (handle.bounds.min.y + yShift) * scale).toFixed(4),
+        z: +(handle.bounds.min.z * scale).toFixed(4),
+      }),
+      max: Object.freeze({
+        x: +(handle.bounds.max.x * scale).toFixed(4),
+        y: +((handle.bounds.max.y + yShift) * scale).toFixed(4),
+        z: +(handle.bounds.max.z * scale).toFixed(4),
+      }),
+    });
+  }
+  handle.groundOffsetY = 0;
+  return handle;
+}
+
+function _classifyFreeportLandmark(y, r, gr, b) {
+  if (gr > r + 14 && b > r + 6) return 'tile'; // verdigris copper roof
+  if (r > gr + 28 && r > b + 30) return 'tile'; // terracotta dome
+  if (r > 185 && gr > 180 && b > 165) return 'plaster';
+  if (r > gr + 12 && gr > b + 12) return 'timber';
+  return 'ashlar';
+}
+
+function _wrapPodSB10Entry(entry) {
+  if (entry.id === 'c9_fpt_counterweight_winch_tower') {
+    const origBuild = entry.buildVisual;
+    return Object.freeze({
+      ...entry,
+      budget: Object.freeze({ ...entry.budget, voxelSizeMeters: 0.0625 }),
+      buildVisual: (ctx = {}) => {
+        const h = origBuild(ctx);
+        // Preserve full maritime winch tower craft (verdigris roof, gantry, counterweight, banners),
+        // shift minY (-1.09375 -> 0) flush to ground, and rescale cell pitch 0.078125 -> 0.0625m (x0.8)
+        const yShift = -(h?.bounds?.min?.y ?? 0);
+        _retagAndTransformSB10(h, { scale: 0.8, yShift, classify: _classifyFreeportLandmark });
+        if (h?.spec) h.spec = Object.freeze({ ...h.spec, voxelSizeMeters: 0.0625, groundOffsetY: 0 });
+        if (h && typeof h === 'object') h.voxelSizeMeters = 0.0625;
+        return h;
+      },
+    });
+  }
+  if (entry.id === 'c9_fpt_octagonal_auction_hall') {
+    return Object.freeze({
+      ...entry,
+      budget: Object.freeze({ ...entry.budget, voxelSizeMeters: 0.0625 }),
+      buildVisual: (ctx = {}) => {
+        const h = _p2Mod5.build(ctx);
+        _retagAndTransformSB10(h, { scale: 1, yShift: 0, classify: _classifyFreeportLandmark });
+        if (h?.spec) h.spec = Object.freeze({ ...h.spec, voxelSizeMeters: 0.0625, groundOffsetY: 0 });
+        if (h && typeof h === 'object') h.voxelSizeMeters = 0.0625;
+        return h;
+      },
+    });
+  }
+  return entry;
+}
+
+const _phase2AppliedPack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+export const pack = Object.freeze({
+  ..._phase2AppliedPack,
+  entries: Object.freeze(_phase2AppliedPack.entries.map(_wrapPodSB10Entry)),
+});
 
 export default pack;

@@ -44,7 +44,364 @@ import * as _w7bS2Mod11 from './standalone/w7_wonder_c10_alp_wind_twisted_ermans
 import * as _w7bS2Mod12 from './standalone/w7_wonder_c10_alp_windbent_slant_larch.js';
 import * as _w8aMod0 from './standalone/w8_atomic_c10_alp_red_moss_boulder_pile.js';
 import * as _w8aMod1 from './standalone/w8_atomic_c10_alp_snowclad_granite_megalith.js';
+import { finish, grid, paint, strand, upgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
+
+function _w25e2Hash(x, y, z) {
+  let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 2147483647);
+  n = (n ^ (n >>> 13)) >>> 0;
+  n = Math.imul(n, 1274126177) >>> 0;
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+}
+
+function _w25e2BuildColdwindTussockGrass(id, ctx) {
+  const vs = 0.024;
+  const g = grid(84, 62, 76, vs);
+  const cx = 42;
+  const cz = 38;
+
+  const pSoilDk = paint('plaster', 0x3b3129);
+  const pSoilMd = paint('plaster', 0x524437);
+  const pSlateDk = paint('ashlar', 0x4b535c);
+  const pSlateMd = paint('ashlar', 0x6a737d);
+  const pSlateLt = paint('ashlar', 0x89939e);
+  const pMossDk = paint('scale', 0x3b4e2f);
+  const pMossLt = paint('scale', 0x5d7240);
+  const pSnow = paint('plaster', 0xeef5fc);
+  const pSnowSh = paint('plaster', 0xcbdbe9);
+
+  const pStrawDk = paint('plaster', 0x6e592f);
+  const pStrawMd = paint('plaster', 0x9b7e3c);
+  const pStrawHi = paint('plaster', 0xc8a958);
+  const pSageDk = paint('scale', 0x536339);
+  const pSageMd = paint('scale', 0x76864e);
+  const pRimeTip = paint('plaster', 0xdbe8f2);
+
+  // Irregular natural alpine turf & rock skirt (zero circular disc, zero concentric rings)
+  for (let x = 3; x < 81; x++) {
+    for (let z = 3; z < 73; z++) {
+      const dx = (x - cx) / 28;
+      const dz = (z - cz) / 24;
+      const ang = Math.atan2(dz, dx);
+      const lobe =
+        0.78 +
+        0.22 * Math.sin(ang * 3 + 0.6) +
+        0.14 * Math.cos(ang * 5 - 1.1) +
+        0.09 * Math.sin(ang * 7 + 2.0);
+      const rNorm = Math.hypot(dx, dz) / lobe;
+      if (rNorm > 1.0) continue;
+
+      const n1 = _w25e2Hash(x, 1, z);
+      const n2 = Math.sin(x * 0.21 + z * 0.14) * Math.cos(z * 0.25 - x * 0.11);
+      const hEdge = Math.max(0, 1 - rNorm * rNorm);
+      let topY = Math.round(1 + hEdge * 9 + n2 * 2.4 + (n1 - 0.5) * 1.4);
+
+      // Asymmetric low slate rock shoulder on back-left (-X, -Z)
+      const rockDist = Math.hypot((x - (cx - 10)) / 14, (z - (cz - 6)) / 11);
+      const isRockShoulder = rockDist < 1.0;
+      if (isRockShoulder) {
+        topY = Math.max(topY, Math.round(6 + (1 - rockDist * rockDist) * 13 + n2 * 2.2));
+      }
+
+      // Secondary low boulder nudge on front-right (+X, +Z)
+      const bDist = Math.hypot((x - (cx + 15)) / 9, (z - (cz + 9)) / 8);
+      if (bDist < 1.0) {
+        topY = Math.max(topY, Math.round(2 + (1 - bDist * bDist) * 7 + n1 * 1.5));
+      }
+
+      if (topY < 1) continue;
+      for (let y = 0; y <= topY; y++) {
+        const rockZone = isRockShoulder || bDist < 0.9 || (rNorm > 0.65 && n1 > 0.55);
+        if (y === topY) {
+          if (rockZone && y >= 7 && n1 > 0.58) {
+            g.set(x, y, z, n2 > 0.1 ? pSnow(x, y, z) : pSnowSh(x, y, z), 2);
+          } else if (rockZone) {
+            g.set(x, y, z, n1 > 0.62 ? pSlateLt(x, y, z) : n1 > 0.28 ? pSlateMd(x, y, z) : pSlateDk(x, y, z), 2);
+          } else if (n1 > 0.78 && rNorm > 0.45 && y <= 5) {
+            g.set(x, y, z, pSnowSh(x, y, z), 2);
+          } else if (n2 > -0.15) {
+            g.set(x, y, z, n1 > 0.45 ? pMossLt(x, y, z) : pMossDk(x, y, z), 3);
+          } else {
+            g.set(x, y, z, n1 > 0.5 ? pSoilMd(x, y, z) : pSoilDk(x, y, z), 3);
+          }
+        } else if (rockZone || y < topY - 2) {
+          g.set(x, y, z, n1 > 0.5 ? pSlateMd(x, y, z) : pSlateDk(x, y, z), 2);
+        } else {
+          g.set(x, y, z, n1 > 0.4 ? pSoilMd(x, y, z) : pSoilDk(x, y, z), 3);
+        }
+      }
+    }
+  }
+
+  // Irregular clumped tussock crowns radiating across varied directions (no parallel comb lines)
+  const clumps = [
+    { x: cx - 2, z: cz + 2, n: 18, hMin: 26, hMax: 44, rBase: 6.5, leanBias: 0.35, leanDir: 0.25 },
+    { x: cx + 11, z: cz - 4, n: 15, hMin: 22, hMax: 38, rBase: 5.5, leanBias: 0.28, leanDir: 0.7 },
+    { x: cx - 14, z: cz + 7, n: 12, hMin: 18, hMax: 32, rBase: 5.0, leanBias: 0.32, leanDir: -0.5 },
+    { x: cx + 5, z: cz + 11, n: 11, hMin: 16, hMax: 28, rBase: 4.5, leanBias: 0.25, leanDir: 1.4 },
+    { x: cx + 18, z: cz + 4, n: 9, hMin: 15, hMax: 26, rBase: 4.0, leanBias: 0.42, leanDir: -0.2 },
+    { x: cx - 8, z: cz - 11, n: 10, hMin: 16, hMax: 30, rBase: 4.5, leanBias: 0.38, leanDir: 2.2 },
+  ];
+
+  let seed = 1337;
+  const rnd = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  for (const clump of clumps) {
+    for (let i = 0; i < clump.n; i++) {
+      const ang = rnd() * Math.PI * 2;
+      const rad = Math.sqrt(rnd()) * clump.rBase;
+      const bx = Math.round(clump.x + Math.cos(ang) * rad);
+      const bz = Math.round(clump.z + Math.sin(ang) * rad);
+
+      // Ground blade base directly onto the sculpted turf/rock surface
+      let by = 1;
+      for (let y = 26; y >= 0; y--) {
+        if (g.get(bx, y, bz) !== 0) {
+          by = y;
+          break;
+        }
+      }
+
+      const h = clump.hMin + rnd() * (clump.hMax - clump.hMin);
+      const spreadAng = ang + (rnd() - 0.5) * 1.1;
+      const windPush = clump.leanBias * (0.45 + rnd() * 0.9);
+      const tipX = bx + Math.cos(spreadAng) * (h * (0.28 + rnd() * 0.36)) + Math.cos(clump.leanDir) * h * windPush;
+      const tipZ = bz + Math.sin(spreadAng) * (h * (0.28 + rnd() * 0.36)) + Math.sin(clump.leanDir) * h * windPush;
+      const isSage = rnd() < 0.32;
+      const hasRime = rnd() < 0.34;
+      const droop = 2 + rnd() * 6.5;
+
+      const pts = [];
+      const steps = 16;
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps;
+        const arch = Math.sin(t * Math.PI) * (3.5 + rnd() * 0.5);
+        const px = Math.round(bx + (tipX - bx) * (t * 0.65 + t * t * 0.35));
+        const pz = Math.round(bz + (tipZ - bz) * (t * 0.65 + t * t * 0.35));
+        const py = Math.round(by + h * t - droop * t * t + arch * 0.15);
+        pts.push([
+          Math.max(1, Math.min(82, px)),
+          Math.max(0, Math.min(60, py)),
+          Math.max(1, Math.min(74, pz)),
+          t,
+        ]);
+      }
+
+      for (let s = 0; s < pts.length; s++) {
+        const [px, py, pz, t] = pts[s];
+        const col =
+          hasRime && t > 0.78
+            ? pRimeTip(px, py, pz)
+            : isSage
+              ? t < 0.35 ? pSageDk(px, py, pz) : pSageMd(px, py, pz)
+              : t < 0.28 ? pStrawDk(px, py, pz) : t < 0.68 ? pStrawMd(px, py, pz) : pStrawHi(px, py, pz);
+        g.set(px, py, pz, col, 4);
+        if (t < 0.38) {
+          g.set(Math.min(82, px + (s % 2)), py, pz, col, 4);
+        }
+        if (s > 0) {
+          const [ox, oy, oz] = pts[s - 1];
+          if (Math.abs(px - ox) > 1 || Math.abs(py - oy) > 1 || Math.abs(pz - oz) > 1) {
+            strand(g, [[ox, oy, oz], [px, py, pz]], col, 0, 4);
+          }
+        }
+      }
+    }
+  }
+
+  g.pruneFloatingVoxels({ policy: 'largest_component' });
+  const h = finish(id, g, ctx);
+  return h;
+}
+
+function _w25e2BuildHighlandRhododendron(id, ctx) {
+  const vs = 0.024;
+  const g = grid(82, 64, 78, vs);
+  const cx = 41;
+  const cz = 39;
+
+  const pGranDk = paint('ashlar', 0x454c54);
+  const pGranMd = paint('ashlar', 0x626a73);
+  const pGranLt = paint('ashlar', 0x848d96);
+  const pMossDk = paint('scale', 0x354b2c);
+  const pMossLt = paint('scale', 0x526e3c);
+  const pSnow = paint('plaster', 0xf2f7fc);
+  const pSnowSh = paint('plaster', 0xcfdce8);
+  const pBarkDk = paint('timber', 0x3c271d);
+  const pBarkMd = paint('timber', 0x5c3927);
+  const pLeafDk = paint('scale', 0x1c452c);
+  const pLeafMd = paint('scale', 0x2b623c);
+  const pLeafHi = paint('scale', 0x437c4d);
+
+  const pPetDk = paint('plaster', 0x8c2868);
+  const pPetMd = paint('plaster', 0xc44b8f);
+  const pPetHi = paint('plaster', 0xeb84b7);
+  const pPetLt = paint('plaster', 0xf7bfd8);
+  const pPetVi = paint('plaster', 0x9b55a8);
+  const pStamen = paint('plaster', 0xf0c954);
+
+  // Irregular craggy rocky highland base (zero circular disc, zero concentric rings)
+  for (let x = 4; x < 78; x++) {
+    for (let z = 4; z < 74; z++) {
+      const dx = (x - cx) / 27;
+      const dz = (z - cz) / 24;
+      const ang = Math.atan2(dz, dx);
+      const lobe =
+        0.8 +
+        0.19 * Math.sin(ang * 3 - 0.5) +
+        0.14 * Math.cos(ang * 4 + 1.2) +
+        0.08 * Math.sin(ang * 6 + 0.4);
+      const rNorm = Math.hypot(dx, dz) / lobe;
+      if (rNorm > 1.0) continue;
+
+      const n1 = _w25e2Hash(x, 2, z);
+      const crag = Math.sin(x * 0.24 - z * 0.16) * Math.cos(z * 0.22 + x * 0.13);
+      let topY = Math.round(1 + (1 - rNorm * rNorm) * 11 + crag * 2.8 + (n1 - 0.5) * 1.6);
+
+      // Angular rocky shelf on +X / -Z
+      const sDist = Math.hypot((x - (cx + 12)) / 13, (z - (cz - 9)) / 11);
+      if (sDist < 1.0) {
+        topY = Math.max(topY, Math.round(5 + (1 - sDist * sDist) * 11 + crag * 2.0));
+      }
+
+      // Low mossy boulder lip on -X / +Z
+      const lDist = Math.hypot((x - (cx - 14)) / 11, (z - (cz + 10)) / 9);
+      if (lDist < 1.0) {
+        topY = Math.max(topY, Math.round(3 + (1 - lDist * lDist) * 8 + n1 * 1.6));
+      }
+
+      if (topY < 1) continue;
+      for (let y = 0; y <= topY; y++) {
+        if (y === topY) {
+          if (y >= 8 && crag > 0.18 && n1 > 0.46) {
+            g.set(x, y, z, n1 > 0.7 ? pSnow(x, y, z) : pSnowSh(x, y, z), 2);
+          } else if (crag < -0.22 && rNorm < 0.85) {
+            g.set(x, y, z, n1 > 0.45 ? pMossLt(x, y, z) : pMossDk(x, y, z), 3);
+          } else {
+            g.set(x, y, z, n1 > 0.65 ? pGranLt(x, y, z) : n1 > 0.3 ? pGranMd(x, y, z) : pGranDk(x, y, z), 2);
+          }
+        } else {
+          g.set(x, y, z, n1 > 0.52 ? pGranMd(x, y, z) : pGranDk(x, y, z), 2);
+        }
+      }
+    }
+  }
+
+  let seed = 4242;
+  const rnd = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  // Helper to paint an undulating rosette of broad oblong evergreen leaves
+  const addLeafRosette = (rx, ry, rz, count, scaleLen) => {
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + (rnd() - 0.5) * 0.45;
+      const tilt = -0.28 + rnd() * 0.55;
+      const len = scaleLen * (0.72 + rnd() * 0.48);
+      for (let s = 1; s <= 10; s++) {
+        const t = s / 10;
+        const w = Math.sin(t * Math.PI) * 2.1;
+        const lx = rx + Math.cos(a) * len * t;
+        const lz = rz + Math.sin(a) * len * t;
+        const ly = ry + Math.sin(t * Math.PI) * 2.0 + tilt * len * t - t * t * 1.4;
+        for (let ww = -Math.ceil(w); ww <= Math.ceil(w); ww++) {
+          const px = Math.round(lx - Math.sin(a) * ww * 0.7);
+          const pz = Math.round(lz + Math.cos(a) * ww * 0.7);
+          const py = Math.round(ly);
+          if (px < 1 || px > 80 || py < 1 || py > 62 || pz < 1 || pz > 76) continue;
+          const col =
+            t < 0.35 ? pLeafDk(px, py, pz) : t > 0.72 ? pLeafHi(px, py, pz) : pLeafMd(px, py, pz);
+          g.set(px, py, pz, col, 4);
+        }
+      }
+    }
+  };
+
+  // Helper to paint an organic multi-lobed flower truss (breaks uniform hemisphere symmetry)
+  const addFlowerCluster = (fx, fy, fz, radius, variant) => {
+    const floretCount = 7 + Math.floor(rnd() * 4);
+    for (let f = 0; f < floretCount; f++) {
+      const phi = rnd() * Math.PI * 0.62;
+      const theta = (f / floretCount) * Math.PI * 2 + (rnd() - 0.5) * 0.55;
+      const dist = radius * (0.38 + rnd() * 0.58);
+      const bx = fx + Math.sin(phi) * Math.cos(theta) * dist;
+      const by = fy + Math.cos(phi) * dist * 0.85 - (rnd() * 1.2);
+      const bz = fz + Math.sin(phi) * Math.sin(theta) * dist;
+      const fr = 2.0 + rnd() * 1.5;
+
+      for (let ox = -3; ox <= 3; ox++) {
+        for (let oy = -2; oy <= 3; oy++) {
+          for (let oz = -3; oz <= 3; oz++) {
+            const d = Math.hypot(ox, oy * 1.15, oz);
+            if (d > fr + (rnd() - 0.5) * 0.65) continue;
+            const px = Math.round(bx + ox);
+            const py = Math.round(by + oy);
+            const pz = Math.round(bz + oz);
+            if (px < 1 || px > 80 || py < 1 || py > 62 || pz < 1 || pz > 76) continue;
+            let col;
+            if (d < 0.8 && oy >= 0 && rnd() > 0.35) {
+              col = pStamen(px, py, pz);
+            } else if (oy < -0.5) {
+              col = variant === 2 ? pPetVi(px, py, pz) : pPetDk(px, py, pz);
+            } else if (d > fr - 0.75) {
+              col = rnd() > 0.45 ? pPetLt(px, py, pz) : pPetHi(px, py, pz);
+            } else {
+              col = variant === 1 ? pPetVi(px, py, pz) : pPetMd(px, py, pz);
+            }
+            g.set(px, py, pz, col, 4);
+          }
+        }
+      }
+    }
+  };
+
+  // Gnarled branching stems rising asymmetrically to 8 organic flower-and-leaf heads
+  const heads = [
+    { x: cx - 3, y: 47, z: cz - 2, r: 6.4, l: 11, v: 0 },
+    { x: cx + 13, y: 42, z: cz + 2, r: 5.8, l: 10, v: 1 },
+    { x: cx - 16, y: 38, z: cz + 6, r: 5.4, l: 10, v: 0 },
+    { x: cx + 5, y: 36, z: cz - 14, r: 5.5, l: 9, v: 2 },
+    { x: cx - 9, y: 31, z: cz - 13, r: 5.0, l: 9, v: 1 },
+    { x: cx + 15, y: 30, z: cz - 10, r: 4.8, l: 9, v: 0 },
+    { x: cx - 4, y: 32, z: cz + 15, r: 5.2, l: 10, v: 2 },
+    { x: cx + 12, y: 27, z: cz + 13, r: 4.6, l: 8, v: 0 },
+  ];
+
+  for (const hd of heads) {
+    const startX = Math.round(cx + (hd.x - cx) * 0.22 + (rnd() - 0.5) * 3);
+    const startZ = Math.round(cz + (hd.z - cz) * 0.22 + (rnd() - 0.5) * 3);
+    let startY = 4;
+    for (let y = 24; y >= 0; y--) {
+      if (g.get(startX, y, startZ) !== 0) {
+        startY = y;
+        break;
+      }
+    }
+    const midX = Math.round((startX + hd.x) * 0.5 + (rnd() - 0.5) * 6);
+    const midY = Math.round((startY + hd.y) * 0.5 + (rnd() - 0.5) * 3);
+    const midZ = Math.round((startZ + hd.z) * 0.5 + (rnd() - 0.5) * 6);
+    strand(g, [[startX, startY, startZ], [midX, midY, midZ], [hd.x, hd.y - 3, hd.z]], pBarkDk, 1, 3);
+    strand(g, [[startX, startY + 2, startZ], [midX, midY + 1, midZ]], pBarkMd, 0, 3);
+
+    addLeafRosette(hd.x, hd.y - 3, hd.z, 11, hd.l);
+    addFlowerCluster(hd.x, hd.y + 1, hd.z, hd.r, hd.v);
+  }
+
+  g.pruneFloatingVoxels({ policy: 'largest_component' });
+  const h = finish(id, g, ctx);
+  return h;
+}
+
 function upgradeAlpineEntry(entry) {
+  if (entry.id === 'c10_alp_coldwind_tussock_grass') {
+    return upgrade(entry, _w25e2BuildColdwindTussockGrass, 0.024, [84, 62, 76]);
+  }
+  if (entry.id === 'c10_alp_highland_rhododendron') {
+    return upgrade(entry, _w25e2BuildHighlandRhododendron, 0.024, [82, 64, 78]);
+  }
   return upgradeC10AlpineFloraPart2Entry(upgradeC10AlpineFloraPart1Entry(entry));
 }
 

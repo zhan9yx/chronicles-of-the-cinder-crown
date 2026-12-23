@@ -31,8 +31,26 @@ export function buildVisual(ctx = {}) {
   const cx = 12.5;
   const cz = 7.5;
 
+  // Helper: natural smooth shade shift on a base hex color (keeps warm hemp cohesion)
+  const shadeHex = (hex, factor) => {
+    const r = Math.max(0, Math.min(255, Math.round(((hex >> 16) & 0xff) * factor)));
+    const gr = Math.max(0, Math.min(255, Math.round(((hex >> 8) & 0xff) * factor)));
+    const b = Math.max(0, Math.min(255, Math.round((hex & 0xff) * factor)));
+    return (r << 16) | (gr << 8) | b;
+  };
+
   // Stacked rigid braided hemp coil rings (oval torus hank, 3 stacked turns y = 0..8)
+  // Smooth continuous oval cross-section so outer & inner walls read as plump coiled rope turns
   const layerCentersY = [1.5, 4.3, 7.1];
+  const baseHempHex = 0xbe995d;
+  const darkGrooveHex = 0x9c7843;
+
+  // Use grid.set with subtle smooth shading (bypass harsh per-voxel _w7CraftPaint jitter)
+  const rawSet = (x, y, z, col, mat) => {
+    // Store direct smooth hex via a single-pixel paint callback
+    grid.set(x, y, z, () => col, mat);
+  };
+
   for (let y = 0; y < 10; y++) {
     for (let z = 0; z < 16; z++) {
       for (let x = 0; x < 26; x++) {
@@ -54,28 +72,16 @@ export function buildVisual(ctx = {}) {
           }
         }
         const tubeDist = Math.hypot(dLoop, minDy);
-        if (tubeDist <= 1.75) {
-          // Braided diagonal hemp strand shading
+        if (tubeDist <= 1.82) {
+          // Smooth continuous diagonal braided hemp strand shading (zero checkerboard)
           const angle = Math.atan2(ez, ex);
-          const twist = Math.floor(angle * 10 + y * 1.4 + turnIdx * 2) & 3;
-          const col = twist === 0 ? 0xa37f4b : twist === 1 ? 0xc49f66 : twist === 2 ? 0xd4b279 : 0x8f6c3d;
-          grid.set(x, y, z, col, twist === 3 ? 'endgrain' : 'thatch');
-        }
-      }
-    }
-  }
-
-  // Tight transverse binding wrap holding the coil together on the +z side (x = 10..14, z = 11..15)
-  for (let x = 10; x <= 14; x++) {
-    const isBand = x === 10 || x === 12 || x === 14;
-    for (let y = 0; y <= 9; y++) {
-      for (let z = 10; z <= 15; z++) {
-        const dz = Math.abs(z - 12.4);
-        const dy = Math.abs(y - 4.5);
-        const onWrap = (dz >= 1.9 && dz <= 3.1 && dy <= 4.3) || ((y <= 1 || y >= 8) && dz <= 2.6);
-        if (onWrap) {
-          const col = isBand ? 0x8a6536 : 0xb89055;
-          grid.set(x, y, z, col, 'endgrain');
+          const strandWave = Math.sin(angle * 12 + y * 1.15 + turnIdx * 2.1);
+          const grooveShade = minDy > 1.18 ? 0.90 : 1.0;
+          const topLift = y >= 7 ? 1.06 : y <= 1 ? 0.92 : 1.0;
+          const factor = (0.94 + strandWave * 0.08) * grooveShade * topLift;
+          const isGroove = strandWave < -0.58 || minDy > 1.25;
+          const col = shadeHex(isGroove ? darkGrooveHex : baseHempHex, factor);
+          rawSet(x, y, z, col, isGroove ? 'endgrain' : 'thatch');
         }
       }
     }
@@ -88,8 +94,66 @@ export function buildVisual(ctx = {}) {
       const ez = (z - cz) / 5.2;
       const ell = Math.hypot(ex, ez);
       if (Math.abs(ell - 0.82) <= 0.16) {
-        grid.set(x, 0, z, 0x8c693b, 'thatch');
+        rawSet(x, 0, z, 0x8f6c3d, 'thatch');
       }
+    }
+  }
+
+  // Snug contour-hugging endgrain binding strap wrapping the +Z side of the coil (x = 11..13)
+  // Computes the actual occupied z extent for each y so there is zero air gap and chamfered corners
+  for (let x = 11; x <= 13; x++) {
+    const isEdge = x === 11 || x === 13;
+    const strapBase = isEdge ? 0x8a6435 : 0xa87e48;
+    // Measure tight inner/outer Z bounds on the +Z half of the coil at this x
+    let maxOuterZ = 11;
+    let minInnerZ = 12;
+    for (let y = 0; y <= 8; y++) {
+      let rowMinZ = -1;
+      let rowMaxZ = -1;
+      for (let z = 8; z <= 15; z++) {
+        if (grid.get(x, y, z)) {
+          if (rowMinZ === -1) rowMinZ = z;
+          rowMaxZ = z;
+        }
+      }
+      if (rowMaxZ !== -1) {
+        if (rowMaxZ > maxOuterZ) maxOuterZ = rowMaxZ;
+        if (rowMinZ < minInnerZ) minInnerZ = rowMinZ;
+        // Wrap snugly 1 voxel proud on the outer face (y=1..7 chamfered) and inner face
+        const outerZ = Math.min(15, rowMaxZ + 1);
+        const innerZ = Math.max(7, rowMinZ - 1);
+        // Chamfer top and bottom strap corners so SIDE +X follows the coil silhouette smoothly
+        const isCornerY = y === 0 || y === 8;
+        if (!isCornerY) {
+          const factor = 0.96 + (y / 9) * 0.08;
+          rawSet(x, y, outerZ, shadeHex(strapBase, factor), 'endgrain');
+          rawSet(x, y, innerZ, shadeHex(strapBase, factor * 0.92), 'endgrain');
+        } else {
+          // Slightly tucked chamfer corner flush with coil outer/inner face
+          const factor = y === 8 ? 1.05 : 0.88;
+          rawSet(x, y, rowMaxZ, shadeHex(strapBase, factor), 'endgrain');
+          rawSet(x, y, rowMinZ, shadeHex(strapBase, factor * 0.92), 'endgrain');
+        }
+      }
+    }
+    // Tight top strap crossing cleanly over the upper rope turn (y = 9, inner..outer with chamfered ends)
+    let topMinZ = 15;
+    let topMaxZ = 8;
+    for (let z = 8; z <= 15; z++) {
+      if (grid.get(x, 8, z)) {
+        if (z < topMinZ) topMinZ = z;
+        if (z > topMaxZ) topMaxZ = z;
+      }
+    }
+    if (topMaxZ >= topMinZ) {
+      for (let z = topMinZ; z <= topMaxZ; z++) {
+        const isEnd = z === topMinZ || z === topMaxZ;
+        rawSet(x, 9, z, shadeHex(strapBase, isEnd ? 0.99 : 1.07), 'endgrain');
+      }
+    }
+    // Tight bottom strap tucked flush underneath on y = 0 between inner and outer coil faces
+    for (let z = Math.max(8, minInnerZ + 1); z <= Math.min(14, maxOuterZ - 1); z++) {
+      rawSet(x, 0, z, shadeHex(strapBase, 0.84), 'endgrain');
     }
   }
 

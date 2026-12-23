@@ -246,22 +246,45 @@ function addBoulder(g, cx, cy, cz, rx, ry, rz, P, mossy = true) {
 
 function addMapleCanopyCluster(g, cx, cy, cz, rx, ry, rz, P) {
   const palette = [P.leafCrimson, P.leafScarlet, P.leafOrange, P.leafGold];
-  for (let dy = -ry; dy <= ry; dy += 1) {
-    for (let dz = -rz; dz <= rz; dz += 1) {
-      for (let dx = -rx; dx <= rx; dx += 1) {
-        const nx = dx / rx;
-        const ny = dy / ry;
-        const nz = dz / rz;
-        // Layered maple leaf tiers with organic scalloped edges
-        const wobble = 0.14 * Math.sin((cx + dx) * 0.35) * Math.cos((cz + dz) * 0.35);
-        const dist = nx * nx + ny * ny * 1.35 + nz * nz;
-        if (dist > 0.96 + wobble) continue;
+  const rYInt = Math.ceil(ry + 2);
+  const rXInt = Math.ceil(rx + 2);
+  const rZInt = Math.ceil(rz + 2);
+  for (let dy = -rYInt; dy <= rYInt; dy += 1) {
+    for (let dz = -rZInt; dz <= rZInt; dz += 1) {
+      for (let dx = -rXInt; dx <= rXInt; dx += 1) {
         const x = Math.round(cx + dx);
         const y = Math.round(cy + dy);
         const z = Math.round(cz + dz);
         if (x < 2 || x >= DIM_X - 2 || y < 0 || y >= DIM_Y - 2 || z < 2 || z >= DIM_Z - 2) continue;
-        const idx = Math.max(0, Math.min(3, Math.floor(((dy + ry) / (2 * ry + 1)) * 3.4 + ((x + z) % 3) * 0.35)));
-        g.set(x, y, z, palette[idx], 1);
+
+        const nx = dx / rx;
+        const nz = dz / rz;
+        const hDist = Math.hypot(nx, nz);
+
+        // Drooping outer leaf skirts give natural weeping autumn maple silhouette
+        const angle = Math.atan2(dz, dx);
+        const lobeWave =
+          0.16 * Math.sin(angle * 3 + cx * 0.13) +
+          0.11 * Math.cos(angle * 5 - cz * 0.17);
+        const droop = hDist > 0.45 ? -0.34 * Math.pow(hDist - 0.45, 1.35) * (0.7 + 0.5 * Math.sin(angle * 4 + cx * 0.2)) : 0;
+        const ny = (dy - droop * ry) / ry;
+
+        // Fuller, rounder crown volume (no flat pancake squashing)
+        const fbmMod = (fbm2D(x * 1.15 + y * 0.35, z * 1.15 - y * 0.25) - 0.5) * 0.32;
+        const dist = nx * nx + ny * ny * 0.92 + nz * nz;
+        const threshold = 0.92 + lobeWave + fbmMod;
+        if (dist > threshold) continue;
+
+        // Natural 3D foliage cluster shading: deep crimson underside/interior, golden-orange sunlit upper puffs
+        const sunBias = (ny * 0.48 + 0.42) + (fbm2D(x * 1.6, z * 1.6) - 0.5) * 0.55 - (dist * 0.10);
+        const leafJitter = (hash2D(x * 13 + y * 7, z * 11 + y * 5) - 0.5) * 0.22;
+        const tone = sunBias + leafJitter;
+        let col;
+        if (tone < 0.26) col = palette[0];
+        else if (tone < 0.50) col = palette[1];
+        else if (tone < 0.74) col = palette[2];
+        else col = palette[3];
+        g.set(x, y, z, col, 1);
       }
     }
   }
@@ -465,12 +488,16 @@ export function build(ctx = {}) {
   // Outer west crown limb
   strand(g, [[30, 80, 38], [20, 92, 42], [16, 98, 46]], P.barkWarm, 2);
 
-  // Sculpted layered autumn maple canopies (Tree 1, peaking at y = 115)
-  addMapleCanopyCluster(g, 64, 106, 54, 18, 9, 16, P);
-  addMapleCanopyCluster(g, 56, 108, 30, 17, 8, 15, P);
-  addMapleCanopyCluster(g, 52, 94, 68, 15, 7, 14, P);
-  addMapleCanopyCluster(g, 34, 100, 44, 16, 8, 16, P);
-  addMapleCanopyCluster(g, 20, 99, 46, 13, 7, 13, P);
+  // Sculpted fuller volumetric layered autumn maple canopies (Tree 1, peaking <= 117)
+  addMapleCanopyCluster(g, 64, 102, 54, 16, 12, 15, P);
+  addMapleCanopyCluster(g, 56, 103, 30, 15, 11, 14, P);
+  addMapleCanopyCluster(g, 52, 92, 68, 14, 11, 13, P);
+  addMapleCanopyCluster(g, 34, 98, 44, 15, 12, 15, P);
+  addMapleCanopyCluster(g, 20, 96, 46, 12, 10, 12, P);
+  // Secondary upper crown puffs & lower drooping outer foliage lobes
+  addMapleCanopyCluster(g, 46, 107, 44, 11, 9, 11, P);
+  addMapleCanopyCluster(g, 66, 95, 42, 10, 8, 10, P);
+  addMapleCanopyCluster(g, 28, 90, 56, 9, 8, 9, P);
 
   // Tree 2: Companion golden-amber & scarlet autumn maple on the upper East cliff ledge (x = 116, z = 44, y = 64)
   strand(g, [[126, 52, 52], [121, 60, 48], [116, 66, 44]], P.barkDark, 2);
@@ -490,10 +517,13 @@ export function build(ctx = {}) {
   strand(g, [[110, 78, 50], [122, 88, 56], [126, 94, 60]], P.barkWarm, 2);
   strand(g, [[104, 84, 54], [98, 94, 40]], P.barkWarm, 2);
 
-  addMapleCanopyCluster(g, 92, 96, 62, 16, 8, 15, P);
-  addMapleCanopyCluster(g, 114, 96, 52, 16, 8, 15, P);
-  addMapleCanopyCluster(g, 124, 96, 62, 13, 7, 13, P);
-  addMapleCanopyCluster(g, 98, 98, 40, 14, 7, 13, P);
+  addMapleCanopyCluster(g, 92, 95, 62, 14, 11, 13, P);
+  addMapleCanopyCluster(g, 114, 96, 52, 15, 12, 14, P);
+  addMapleCanopyCluster(g, 124, 94, 62, 12, 10, 12, P);
+  addMapleCanopyCluster(g, 98, 98, 40, 13, 10, 12, P);
+  // Secondary upper crown puff & drooping eastern skirt lobe
+  addMapleCanopyCluster(g, 108, 104, 48, 10, 9, 10, P);
+  addMapleCanopyCluster(g, 88, 88, 68, 9, 7, 9, P);
 
   // Re-assert clean open air inside all 3 recessed dry-stone pothole cavities
   for (const cav of WATER_CAVITIES) {

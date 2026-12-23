@@ -341,30 +341,60 @@ export function build(ctx = {}) {
   // =========================================================================
   // 2. OVERHANGING DRIPSTONE STALACTITE ARCH & CENTRAL ECHO-DRIP SPIRE
   // =========================================================================
-  // Twin sturdy karst dripstone arch buttresses rising from NW (24, 24) and SE (100, 100)
+  // Twin sturdy karst dripstone arch buttresses rising from NW (22, 22) and SE (102, 102)
   const archPts = [];
-  const steps = 28;
+  const steps = 96;
   for (let i = 0; i <= steps; i += 1) {
     const t = i / steps; // 0..1
     const u = t * 2 - 1; // -1..1
     const ax = 22 + t * 80;
     const az = 22 + t * 80;
-    const ay = 10 + Math.round(92 * (1 - u * u)); // peaks at y = 102 at center (62, 62)
+    const ay = 10 + 92 * (1 - u * u); // peaks at y = 102 at center (62, 62)
     archPts.push([ax, ay, az]);
   }
-  // Thick organic dripstone arch spine
+  // Dense continuous limestone buttress spine with smooth base flare & karst strata striations
   for (let i = 0; i < archPts.length; i += 1) {
     const [ax, ay, az] = archPts[i];
     const u = (i / steps) * 2 - 1;
-    const thick = 6.5 - 2.0 * (1 - u * u);
-    const col = ay > 68 ? P.dripstoneOchre : ay > 34 ? P.karstMid : P.karstDark;
-    g.ellipsoid(Math.round(ax), Math.round(ay), Math.round(az), thick, thick * 1.15, thick, col);
+    const absU = Math.abs(u);
+    const baseFlare = Math.pow(Math.max(0, (absU - 0.55) / 0.45), 1.65) * 4.8;
+    const baseThick = 4.6 + 1.8 * absU * absU + baseFlare;
+    const strataWave = Math.sin(ay * 0.45) * 0.45 + Math.cos(ay * 0.19) * 0.35;
+    const thickX = baseThick + strataWave;
+    const thickY = 2.6 + baseFlare * 0.2;
+    const thickZ = baseThick - strataWave * 0.5;
+    // Stratified karst banding across limestone/basalt buttress legs
+    const band = Math.floor(ay / 5) % 3;
+    const col = ay > 70
+      ? (band === 0 ? P.calciteMid : P.dripstoneOchre)
+      : ay > 38
+        ? (band === 0 ? P.dripstoneOchre : P.karstMid)
+        : ay > 18
+          ? (band === 0 ? P.karstMid : P.karstDark)
+          : (band === 0 ? P.karstDark : P.basaltAbyss);
+    g.ellipsoid(ax, ay, az, thickX, thickY, thickZ, col);
   }
-  // Grounded stalagmite buttress roots anchoring both ends of the arch cleanly to y = 0
+  // Smoothly flared fluted stalagmite buttress roots anchoring both ends cleanly to y = 0
   for (const [bx, bz] of [[22, 22], [102, 102]]) {
-    for (let y = 0; y <= 24; y += 1) {
-      const r = 12 - y * 0.22;
-      g.ellipsoid(bx, y, bz, r, 1, r, y < 8 ? P.basaltAbyss : P.karstDark);
+    for (let y = 0; y <= 28; y += 1) {
+      const t = y / 28;
+      const rBase = 12.2 - t * 4.2 + Math.sin(y * 0.5) * 0.4;
+      const rMax = Math.ceil(rBase + 1.5);
+      for (let dz = -rMax; dz <= rMax; dz += 1) {
+        for (let dx = -rMax; dx <= rMax; dx += 1) {
+          const ang = Math.atan2(dz, dx);
+          // Rugged limestone karst vertical ribs/fluting
+          const rib = 1.0 + 0.12 * Math.sin(ang * 5 + y * 0.08);
+          if (Math.hypot(dx, dz) > rBase * rib) continue;
+          const isStrata = y % 6 === 0 || Math.sin(ang * 5 + y * 0.08) < -0.45;
+          const col = y < 8
+            ? (isStrata ? P.karstDark : P.basaltAbyss)
+            : y < 20
+              ? (isStrata ? P.karstMid : P.karstDark)
+              : P.karstMid;
+          g.set(bx + dx, y, bz + dz, col);
+        }
+      }
     }
   }
 

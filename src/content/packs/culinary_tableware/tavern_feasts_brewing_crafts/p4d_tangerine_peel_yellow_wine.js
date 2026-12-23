@@ -260,7 +260,7 @@ function buildYellowWineCup(g, pal, cx, cz) {
  * Sculpts the tiny side saucer holding curled dried dark-orange tangerine peel
  * strips (`chenpi`) and pale yellow ginger slices, plus gentle rising steam wisps.
  */
-function buildTangerineSaucerAndSteam(g, pal, isLod1) {
+function buildTangerineSaucer(g, pal, isLod1) {
   // 1. Tiny celadon-and-brown stoneware side saucer (x = 37, z = 29, gy = 3..5)
   const sx = 37;
   const sz = 29;
@@ -355,8 +355,6 @@ export function build(id = ASSET_ID, ctx = {}) {
     gingerPale: paint('plaster', 0xf2e39c),
     gingerSkin: paint('plaster', 0xc7a763),
 
-    steamMist: paint('glaze', 0xf2f7fa),
-    steamSoft: paint('glaze', 0xd8e6ed),
   };
 
   // 1. Dark-lacquered bamboo tea-wine tray grounded strictly flush at gy = 0
@@ -369,8 +367,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   buildYellowWineCup(g, pal, 39, 14);
   buildYellowWineCup(g, pal, 45, 22);
 
-  // 4. Tiny side saucer with curled dried tangerine peel, ginger slices & light steam
-  buildTangerineSaucerAndSteam(g, pal, isLod1);
+  // 4. Tiny side saucer with curled dried tangerine peel, ginger slices
+  buildTangerineSaucer(g, pal, isLod1);
 
   const handle = finish(id, g, { ...ctx, lodLevel }, {
     spec,

@@ -172,6 +172,8 @@ function carveBarredArchWindow(g, face, plane, uCenter, yBase, halfW, height, ma
   stamp(uCenter - halfW - 1, yBase, -3, uCenter - halfW - 1, yBase + rectH, 2, mat.stoneDark);
   stamp(uCenter + halfW + 1, yBase, -3, uCenter + halfW + 1, yBase + rectH, 2, mat.stoneDark);
 
+  // Recessed warm emissive window backing behind grille (d=-2)
+  stamp(uCenter - halfW + 1, yBase + 1, -2, uCenter + halfW - 1, yBase + rectH, -2, 0xffd27a, 'emissive_lamp');
   // Forged-iron security grille bars in front of glass pane.
   for (let bu = -halfW + 2; bu <= halfW - 2; bu += 3) {
     stamp(uCenter + bu, yBase, 0, uCenter + bu, yBase + rectH + Math.floor(halfW * 0.5), 0, mat.iron, 'forged_metal');
@@ -289,14 +291,14 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const g = grid(224, 196, 188, VS);
 
   const mat = {
-    plinth: paint('ashlar', 0x4f5257),
-    stone: paint('ashlar', 0x8b8e92),
-    stoneDark: paint('ashlar', 0x62666c),
-    trim: paint('ashlar', 0xbab7ae),
-    floorStone: paint('tile', 0x7a7c7e),
-    floorWood: paint('timber', 0x6b4b32),
-    timberDark: paint('timber', 0x3e2a1d),
-    roofSlate: paint('tile', 0x2c3947),
+    plinth: paint('ashlar', 0x4f5257, { courseH: 14, blockW: 32, mortar: false, variance: 0.02 }),
+    stone: paint('ashlar', 0x8b8e92, { courseH: 14, blockW: 32, mortar: false, variance: 0.02 }),
+    stoneDark: paint('ashlar', 0x62666c, { courseH: 14, blockW: 32, mortar: false, variance: 0.02 }),
+    trim: paint('ashlar', 0xbab7ae, { courseH: 14, blockW: 32, mortar: false, variance: 0.015 }),
+    floorStone: paint('tile', 0x7a7c7e, { courseH: 12, blockW: 24, mortar: false, variance: 0.015 }),
+    floorWood: paint('timber', 0x6b4b32, { plankW: 12, plankLen: 48, variance: 0.015 }),
+    timberDark: paint('timber', 0x3e2a1d, { plankW: 12, plankLen: 48, variance: 0.015 }),
+    roofSlate: paint('tile', 0x2c3947, { courseH: 12, blockW: 26, mortar: false, variance: 0.02 }),
     iron: paint('metal', 0x2a2d33),
     bronze: paint('metal', 0xc2933c),
     lampGlow: shadeColorHex(0xffcb74, 1.0),

@@ -85,6 +85,7 @@ export function build(options = {}) {
       }
     }
   }
+  const cTrim = makeScaledPaint('timber', scaleLinearHex(pal.p.hide, 1.38), VS, { blendBase: 0.36 });
   // Heavy front leather apron shield + side wraps (y=4..47)
   for (let y = 4; y <= 47; y += 1) {
     const f = (47 - y) / 43;
@@ -96,10 +97,54 @@ export function build(options = {}) {
         const z = zCurve + t;
         if (z >= 38) continue;
         const isHem = y <= 7;
-        const isPocket = y >= 28 && y <= 37 && Math.abs(dx) <= 6 && t === 2;
-        const isRivet = (y === 45 || y === 6 || (y === 37 && Math.abs(dx) === 6)) && (Math.abs(dx) % 5 === 0) && t === 2;
-        const col = isRivet ? cIron(x, y, z) : (isHem ? cSoot(x, y, z) : (isPocket ? cSoot(x, y, z) : cHide(x, y, z)));
-        g.set(x, y, z, col, isRivet ? 3 : 1);
+        const isTopRivet = y === 45 && (Math.abs(dx) % 5 === 0) && t === 2;
+        const isHemRivet = y === 6 && (Math.abs(dx) % 5 === 0) && t === 2;
+        const isSideTrim = Math.abs(Math.abs(dx) - Math.floor(w)) <= 0 && t === 2;
+        const isRivet = isTopRivet || isHemRivet;
+        let col = cHide(x, y, z);
+        let mat = 1;
+        if (isRivet) {
+          col = cBrass(x, y, z);
+          mat = 2;
+        } else if (isHem) {
+          col = cSoot(x, y, z);
+        } else if (isSideTrim && y % 2 === 0) {
+          col = cTrim(x, y, z);
+        }
+        g.set(x, y, z, col, mat);
+      }
+      // Sculpted raised front tool pocket (y=26..37, |dx|<=6) with flap, center divider & brass rivets
+      if (y >= 26 && y <= 37 && Math.abs(dx) <= 6) {
+        const zP = zCurve + 3;
+        if (zP < 39) {
+          const isFlap = y >= 34 && y <= 37;
+          const isFlapEdge = y === 34 && Math.abs(dx) <= 6;
+          const isBorder = y === 26 || Math.abs(dx) === 6;
+          const isDivider = dx === 0 && y < 34;
+          const isCornerRivet = (y === 36 && (Math.abs(dx) === 5 || dx === 0)) || (y === 27 && Math.abs(dx) === 5);
+          let pCol = isFlap ? cTrim(x, y, zP) : cSoot(x, y, zP);
+          let pMat = 1;
+          if (isCornerRivet) {
+            pCol = cBrass(x, y, zP);
+            pMat = 2;
+          } else if (isFlapEdge || (isBorder && (x + y) % 2 === 0) || isDivider) {
+            pCol = cTrim(x, y, zP);
+          }
+          g.set(x, y, zP, pCol, pMat);
+          // Overlapping front pocket flap lip on top row
+          if (isFlap && Math.abs(dx) <= 5 && zP + 1 < 40) {
+            g.set(x, y, zP + 1, (y === 35 && dx === 0) ? cBrass(x, y, zP + 1) : cTrim(x, y, zP + 1), (y === 35 && dx === 0) ? 2 : 1);
+          }
+        }
+      }
+      // Right-hip forged smithing tool loop (y=40..44, dx=8..11)
+      if (y >= 40 && y <= 44 && dx >= 8 && dx <= 11) {
+        const zL = zCurve + 3;
+        const isLoopBar = y === 40 || y === 44 || dx === 8 || dx === 11;
+        if (isLoopBar && zL < 39) {
+          const isBrassRing = dx === 9 || dx === 10;
+          g.set(x, y, zL, isBrassRing && y === 40 ? cBrass(x, y, zL) : cIron(x, y, zL), isBrassRing && y === 40 ? 2 : 3);
+        }
       }
     }
   }

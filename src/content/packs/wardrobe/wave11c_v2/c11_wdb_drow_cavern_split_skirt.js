@@ -76,11 +76,15 @@ export function build(options = {}) {
         const dz = z - mz;
         if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
         if ((dx / (rx - 2.1)) ** 2 + (dz / (rz - 2.1)) ** 2 < 1.0) continue;
-        // Dramatic high slit across bottom 68% of skirt height
-        if (y <= 44 && Math.abs(dx) > rx - 6.0 && Math.abs(dz) < 5.6) continue;
+        // Tapered arched V-shaped side slits for a natural draped silk silhouette
+        const slitTop = 44;
+        const slitHalfZ = y <= slitTop ? 6.0 * Math.pow(Math.max(0, (slitTop - y) / (slitTop - 3)), 0.72) : 0;
+        const inSlitSide = Math.abs(dx) > rx - 6.2;
+        if (y <= slitTop && inSlitSide && Math.abs(dz) < slitHalfZ) continue;
         // Swallowtail asymmetric back hem
         if (dz > 5 && y < 10) continue;
-        const isWeb = (y >= 59 && y <= 62) || (y <= 44 && Math.abs(dz) >= 5.6 && Math.abs(dz) <= 6.8 && Math.abs(dx) > rx - 6.2);
+        const isSlitTrim = y <= slitTop && inSlitSide && Math.abs(dz) >= slitHalfZ && Math.abs(dz) <= slitHalfZ + 1.3;
+        const isWeb = (y >= 59 && y <= 62) || isSlitTrim;
         const col = isWeb ? cWeb(x, y, z) : (y % 11 < 3 ? cPlum(x, y, z) : cOnyx(x, y, z));
         g.set(x, y, z, col, isWeb ? 2 : 1);
       }

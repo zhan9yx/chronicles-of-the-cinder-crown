@@ -65,7 +65,7 @@ const HUB_Y = 149;
 const HUB_Z = 116;
 
 const MAT_METAL = 'forged_metal';
-const MAT_GLASS = 'emissive_glass';
+const MAT_GLASS = 'emissive_lamp';
 const MAT_LAMP = 'emissive_lamp';
 
 export const facadePlan = Object.freeze({
@@ -206,23 +206,23 @@ function safeBox(g, x0, y0, z0, x1, y1, z1, col, mat) {
 
 function makePainters() {
   return {
-    plinthDark: paint('ashlar', 0x484d47),
+    plinthDark: paint('ashlar', 0x484d47, { courseH: 16, blockW: 36, mortar: false, variance: 0.015 }),
     plinthMid: 0x5c615b,
     plinthCap: 0x737870,
     mossPlinth: 0x547049,
     mossDark: 0x3b5734,
-    stoneAshlar: paint('ashlar', 0xd6cfc0),
+    stoneAshlar: paint('ashlar', 0xd6cfc0, { courseH: 18, blockW: 40, mortar: false, variance: 0.015 }),
     stoneFlat: 0xd6cfc0,
     stoneWarm: 0xe6e0d0,
     stoneShadow: 0xbcb5a4,
-    plaster: paint('plaster', 0xe6e0d0),
+    plaster: paint('plaster', 0xe6e0d0, { variance: 0.015 }),
     plasterMid: 0xc9c2b0,
     quoin: 0x8b9188,
     quoinDark: 0x6f756d,
     cornice: 0x9ea39b,
     millstoneLight: 0x949990,
     millstoneDark: 0x656b63,
-    timber: paint('timber', 0x5e442e),
+    timber: paint('timber', 0x5e442e, { plankW: 10, plankLen: 44, variance: 0.02 }),
     timberFlat: 0x5e442e,
     timberDark: 0x453120,
     timberLight: 0x7d5d3f,
@@ -230,7 +230,7 @@ function makePainters() {
     plankB: 0x997f5c,
     floorStoneA: 0x8c8a80,
     floorStoneB: 0x73756c,
-    shingle: paint('tile', 0x5c4738),
+    shingle: paint('tile', 0x5c4738, { courseH: 14, blockW: 28, mortar: false, variance: 0.015 }),
     shingleAlt: 0x705745,
     roofRidge: 0x8f7258,
     shutter: 0x466b53,
@@ -250,7 +250,7 @@ function makePainters() {
     brass: paint('metal', 0xb3914d),
     brassFlat: 0xb3914d,
     glass: 0x93c4d1,
-    glassWarm: 0xe6c88a,
+    glassWarm: 0xffd07a,
     lamp: 0xffc754,
   };
 }
@@ -424,7 +424,7 @@ function stampMullionedWindow(g, face, plane, uCenter, vBottom, halfW, height, P
         const x = side ? plane + sign * d : u;
         const z = side ? u : plane + sign * d;
         if (x >= 0 && x < g.dimX && v >= 0 && v < g.dimY && z >= 0 && z < g.dimZ) {
-          g.set(x, v, z, 0);
+          g.clear(x, v, z);
         }
       }
     }

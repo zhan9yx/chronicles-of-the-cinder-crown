@@ -16,6 +16,62 @@
  */
 
 import { VoxelCraftGrid, lerpColorHex, shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
+
+function _pbDownsampleGridSmart(src, factor = 2) {
+  const nx = Math.max(1, Math.ceil(src.dimX / factor));
+  const ny = Math.max(1, Math.ceil(src.dimY / factor));
+  const nz = Math.max(1, Math.ceil(src.dimZ / factor));
+  const dst = new VoxelCraftGrid(nx, ny, nz, {
+    voxelSizeMeters: src.voxelSizeMeters * factor,
+    palette: src.palette,
+  });
+  if (Array.isArray(src._matKeys)) {
+    for (let i = 1; i < src._matKeys.length; i += 1) dst._resolveMatId(src._matKeys[i]);
+  }
+  const emissiveIds = new Set();
+  if (Array.isArray(src._matKeys)) {
+    src._matKeys.forEach((k, idx) => {
+      if (typeof k === 'string' && k.includes('emissive')) emissiveIds.add(idx);
+    });
+  }
+  for (let y = 0; y < ny; y += 1) {
+    const sy0 = y * factor;
+    const sy1 = Math.min(src.dimY, sy0 + factor);
+    for (let z = 0; z < nz; z += 1) {
+      const sz0 = z * factor;
+      const sz1 = Math.min(src.dimZ, sz0 + factor);
+      for (let x = 0; x < nx; x += 1) {
+        const sx0 = x * factor;
+        const sx1 = Math.min(src.dimX, sx0 + factor);
+        let best = 0;
+        let emissive = 0;
+        let count = 0;
+        const counts = new Map();
+        let topCount = 0;
+        for (let sy = sy0; sy < sy1; sy += 1) {
+          const yOff = sy * src._strideY;
+          for (let sz = sz0; sz < sz1; sz += 1) {
+            const zOff = yOff + sz * src._strideZ;
+            for (let sx = sx0; sx < sx1; sx += 1) {
+              const v = src.cells[zOff + sx];
+              if (!v) continue;
+              count += 1;
+              const matId = (v >>> 24) & 0xff;
+              if (emissiveIds.has(matId)) emissive = v;
+              const c = (counts.get(v) || 0) + 1;
+              counts.set(v, c);
+              if (c > topCount) { topCount = c; best = v; }
+            }
+          }
+        }
+        const chosen = emissive || (count >= Math.max(1, Math.floor((factor * factor * factor) * 0.25)) ? best : 0);
+        if (chosen) dst.cells[dst._idx(x, y, z)] = chosen;
+      }
+    }
+  }
+  return dst;
+}
+
 import { paint, finish, windowBay, lockRoof } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
@@ -272,7 +328,7 @@ function makePainters() {
   const ashlarMid = paint('ashlar', 0xbcb09a);
   const ashlarLight = paint('ashlar', 0xc8bba4);
   const mortarJoint = paint('ashlar', 0x73695b);
-  const ivoryPlaster = paint('plaster', 0xdfd5c3);
+  const ivoryPlaster = 0xdfd5c3;
   const slateTile = paint('tile', 0x5b6472);
   const terracottaTile = paint('tile', 0x964b3a);
   const oakTimber = paint('timber', 0x594230);
@@ -550,7 +606,7 @@ function buildLowerHalfPart(side, P, options) {
   // Re-clear portcullis hoist slot through y = 182..191 so portcullis passes into upper chamber
   clearU(0, 182, 196, ARCH_R + 2, 191, 204);
 
-  return finish(`${entryId}_${side}_lower`, g, options);
+  return finish(`${entryId}_${side}_lower`, _pbDownsampleGridSmart(g, 2), options);
 }
 
 function buildUpperHalfPart(side, P, options) {
@@ -631,6 +687,18 @@ function buildUpperHalfPart(side, P, options) {
   // -------------------------------------------------------------------------
   // 3. GLOWING CLERESTORY WINDOWS (`windowBay` from VoxelV3SurfaceCraft)
   // -------------------------------------------------------------------------
+  // Outer flank (+X/-X) pilasters, timber bands & warm glowing windows on upper side wall (u=182..184)
+  boxU(181, 5, 22, 185, 9, 233, P.ashlarTrim, 'ashlar');
+  boxU(181, 52, 22, 185, 56, 233, P.oakTimber, 'timber');
+  for (const tz of [40, 126, 212]) boxU(181, 8, tz, 185, 100, tz + 4, P.oakTimber, 'timber');
+  for (const wz of [72, 162]) {
+    for (const wy of [18, 64]) {
+      boxU(182, wy, wz, 185, wy + 24, wz + 20, P.oakTimber, 'timber');
+      boxU(183, wy + 3, wz + 3, 185, wy + 21, wz + 17, P.lanternGlow, 'emissive_rune');
+      boxU(184, wy + 3, wz + 9, 185, wy + 21, wz + 11, P.oakTimber, 'timber');
+      boxU(184, wy + 11, wz + 3, 185, wy + 13, wz + 17, P.oakTimber, 'timber');
+    }
+  }
   // Central bridge clerestory windows (front & rear)
   for (const wu of [20, 50]) {
     const wx = mapX(wu);
@@ -673,13 +741,13 @@ function buildUpperHalfPart(side, P, options) {
 
   // Brass ridge cresting & twin spire finials peaking at exact local y = 159 (world y = 22.0m)
   const ridgeX = Math.floor((rx0 + rx1) * 0.5);
-  g.box(ridgeX - 1, 154, 74, ridgeX + 1, 156, 181, P.castBrass, 'brass');
+  g.box(ridgeX - 1, 154, 96, ridgeX + 1, 156, 160, P.castBrass, 'brass');
   for (const fz of [76, 128, 179]) {
     g.box(ridgeX - 2, 155, fz - 2, ridgeX + 2, 156, fz + 2, P.castBrass, 'brass');
     g.box(ridgeX - 1, 157, fz - 1, ridgeX + 1, 159, fz + 1, P.castBrass, 'brass');
   }
 
-  return finish(`${entryId}_${side}_upper`, g, options);
+  return finish(`${entryId}_${side}_upper`, _pbDownsampleGridSmart(g, 2), options);
 }
 
 function buildPortcullisPart(P, options) {
@@ -722,7 +790,7 @@ function buildPortcullisPart(P, options) {
     g.box(sx - 3, ph - 6, 0, sx + 3, ph - 1, pd - 1, P.castBrass, 'brass');
   }
 
-  return finish(`${entryId}_kp_inner_gate_portcullis`, g, options);
+  return finish(`${entryId}_kp_inner_gate_portcullis`, _pbDownsampleGridSmart(g, 2), options);
 }
 
 function computeAssembledBounds(parts) {

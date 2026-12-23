@@ -49,7 +49,7 @@ export const spec = Object.freeze({
   grade: GRADE,
   plate: PLATE,
   plan: Object.freeze([A, B, C, D_WALL]),
-  minY: -(GRADE * VS),
+  minY: 0,
 });
 
 // Semantic material surface craft (VoxelV3SurfaceCraft.paint, 1-voxel native sampling):
@@ -221,7 +221,7 @@ function buildInteriorMeta(mapper) {
 
 export const interiorMeta = buildInteriorMeta({
   toX: (c) => +((c - MID) * VS).toFixed(4),
-  toY: (c) => +((c - GRADE) * VS).toFixed(4),
+  toY: (c) => +(c * VS).toFixed(4),
   toZ: (c) => +((c - MIDZ) * VS).toFixed(4),
 });
 
@@ -523,10 +523,10 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
 
   // 9. Hard-Gable Slate Roof (`硬山板岩屋顶`, lockRoof) + Raised Roof Ventilation Cupola (`屋顶气楼`)
   lockRoof(g, {
-    a: A,
-    b: B,
-    c: C,
-    d: D_WALL,
+    x0: A,
+    x1: B,
+    z0: C,
+    z1: D_WALL,
     plate: PLATE,
     rise: 38,
     hip: false,
@@ -577,7 +577,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   }
 
   // 11. Materialize exact coordinates for glassPanes, clothParts, interiorMeta, shellSpec & foundationMeta
-  const mapper = makeMapper(g, GRADE);
+  const mapper = makeMapper(g, 0);
 
   const glassPanes = Object.freeze(
     glassSpecs.map((s) =>
@@ -629,7 +629,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     rooms: resolvedInteriorMeta.rooms,
   });
 
-  const yShift = -(GRADE * VS);
+  const yShift = 0;
   const h = finish(id, g, ctx, {
     interiorMode: 'procedural',
     interiorMeta: resolvedInteriorMeta,

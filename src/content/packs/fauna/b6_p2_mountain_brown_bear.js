@@ -323,28 +323,28 @@ function furHash(x, y, z) {
   return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
 }
 
-// Heavy bear trunk: rounded rump, thick barrel torso, iconic raised muscular grizzly shoulder hump.
+// Heavy bear trunk: rounded rump, deep thick barrel chest/belly, muscular grizzly shoulder hump.
 const trunkProfile = axialProfile([
-  [-36, 40.0, 5.2, 5.0],
-  [-31, 42.2, 11.4, 10.6],
-  [-23, 44.0, 15.8, 14.2],
-  [-13, 44.4, 16.4, 14.8],
-  [-2, 44.8, 17.2, 15.6],
-  [9, 46.4, 18.2, 16.8],
-  [18, 48.2, 18.4, 17.8],
-  [26, 48.0, 16.4, 16.2],
-  [33, 46.8, 12.8, 12.8],
-  [38, 46.0, 9.6, 9.8],
+  [-36, 37.5, 6.2, 6.4],
+  [-31, 39.2, 12.6, 12.8],
+  [-23, 40.0, 17.0, 17.6],
+  [-13, 39.6, 17.8, 19.2],
+  [-2, 39.4, 18.6, 20.4],
+  [9, 40.6, 19.4, 21.4],
+  [18, 42.4, 19.8, 21.8],
+  [26, 43.0, 17.6, 19.6],
+  [33, 43.6, 13.8, 14.8],
+  [38, 44.4, 10.4, 11.0],
 ]);
 
 // Short powerful bear neck supporting the massive skull.
 const neckProfile = axialProfile([
-  [18, 46.2, 12.6, 12.8],
-  [24, 46.8, 12.2, 12.4],
-  [31, 47.4, 11.4, 11.6],
-  [38, 48.4, 10.6, 10.8],
-  [44, 49.4, 10.2, 10.4],
-  [49, 50.0, 10.4, 10.4],
+  [18, 43.8, 13.6, 13.8],
+  [24, 44.8, 12.8, 13.2],
+  [31, 46.2, 12.0, 12.2],
+  [38, 47.6, 11.2, 11.4],
+  [44, 48.8, 10.6, 10.8],
+  [49, 49.8, 10.4, 10.4],
 ]);
 
 // Broad grizzly skull and stout tapering bear muzzle (+Z toward black nose).
@@ -475,13 +475,13 @@ export function buildVisual(ctx = {}) {
   const { part, eyeBox } = createEyeSculptor(model);
 
   // 1. Heavy Hindquarters / Pelvis (main translating root child)
-  part('pelvis', 'root', [0, 42, -16], [-19, 26, -38], [19, 62, 4], (draw) => {
+  part('pelvis', 'root', [0, 42, -16], [-21, 17, -38], [21, 63, 4], (draw) => {
     draw.loft(trunkProfile, -36, 2, shadeBearFur);
     for (const s of [-1, 1]) {
       __w17cSweep(draw.point, 
         [
-          [s * 10.0, 42.0, -20.0, 7.2],
-          [s * 13.5, 39.0, -20.0, 5.8],
+          [s * 10.5, 40.0, -20.0, 8.6],
+          [s * 14.0, 36.5, -20.0, 7.2],
         ],
         PALETTE.furCinnamon,
       );
@@ -490,31 +490,37 @@ export function buildVisual(ctx = {}) {
 
   // 2. Massive Barrel Torso with Muscular Grizzly Shoulder Hump (~1.30m)
   const torsoPlug = loftSocketPlug(trunkProfile, -2, -1, 0.24, 2);
-  part('torso', 'pelvis', [0, 43, -2], [-20, 26, -14], [20, 68, 40], (draw) => {
+  part('torso', 'pelvis', [0, 43, -2], [-22, 17, -14], [22, 69, 40], (draw) => {
     draw.loft(trunkProfile, -2, 38, shadeBearFur);
     torsoPlug.draw(draw.loft, PALETTE.furDeep);
-    // Iconic raised muscular grizzly shoulder hump with silver-frosted guard hairs
+    // Broad muscular grizzly shoulder hump smoothly blended with silver-frosted guard hairs
     __w17cSweep(draw.point, 
       [
-        [0, 57.5, 10.0, 7.4],
-        [0, 60.5, 18.0, 7.6],
-        [0, 58.2, 25.5, 6.6],
+        [0, 55.0, 6.0, 9.0],
+        [0, 58.2, 16.5, 9.4],
+        [0, 56.2, 26.0, 7.8],
       ],
-      PALETTE.furGrizzle,
+      (x, y, z) => {
+        const n = furHash(x + 3, y + 11, z + 29);
+        return n > 0.55 ? PALETTE.furFrostTip : (n > 0.25 ? PALETTE.furGrizzle : PALETTE.furCinnamon);
+      },
     );
     __w17cSweep(draw.point, 
       [
-        [0, 62.5, 14.0, 4.2],
-        [0, 63.8, 19.0, 4.4],
-        [0, 62.0, 24.0, 3.8],
+        [0, 59.8, 12.0, 4.8],
+        [0, 61.2, 17.5, 5.0],
+        [0, 59.6, 23.0, 4.2],
       ],
-      PALETTE.furFrostTip,
+      (x, y, z) => {
+        const n = furHash(x + 17, y + 7, z + 13);
+        return n > 0.35 ? PALETTE.furFrostTip : PALETTE.furGrizzle;
+      },
     );
     for (const s of [-1, 1]) {
       __w17cSweep(draw.point, 
         [
-          [s * 10.5, 43.0, 18.0, 7.4],
-          [s * 14.0, 40.0, 18.0, 6.0],
+          [s * 11.0, 40.5, 18.0, 8.6],
+          [s * 14.5, 37.0, 18.0, 7.2],
         ],
         PALETTE.furCinnamon,
       );
@@ -594,25 +600,25 @@ export function buildVisual(ctx = {}) {
     const lowerName = `leg_${sideTag}_lower`;
     const pawName = `paw_${sideTag}`;
 
-    part(upperName, 'torso', [cx, 44, cz], [cx - 8, 20, cz - 8], [cx + 8, 52, cz + 8], (draw) => {
+    part(upperName, 'torso', [cx, 44, cz], [cx - 11, 20, cz - 11], [cx + 11, 55, cz + 11], (draw) => {
       __w17cSweep(draw.point, 
         [
-          [cx - s * 2.0, 47.0, cz, 6.8],
-          [cx, 38.0, cz + 0.5, 6.0],
-          [cx + s * 1.0, 29.0, cz - 0.5, 5.4],
-          [cx + s * 1.0, 22.4, cz, 5.0],
+          [cx - s * 2.0, 45.5, cz, 8.0],
+          [cx - s * 0.4, 37.5, cz + 0.6, 7.2],
+          [cx + s * 0.6, 29.0, cz - 0.8, 6.2],
+          [cx + s * 1.0, 22.4, cz - 0.2, 5.4],
         ],
         PALETTE.furCinnamon,
       );
     });
 
     // Lower foreleg ends cleanly at wrist y >= 6 so distal bone never clips ground
-    part(lowerName, upperName, [cx + s * 1, 22, cz], [cx - 7, 6, cz - 7], [cx + 7, 26, cz + 7], (draw) => {
+    part(lowerName, upperName, [cx + s * 1, 22, cz], [cx - 8, 6, cz - 8], [cx + 8, 26, cz + 8], (draw) => {
       __w17cSweep(draw.point, 
         [
-          [cx + s * 1.0, 24.4, cz, 5.0],
-          [cx + s * 1.0, 15.0, cz + 0.2, 4.6],
-          [cx + s * 1.0, 8.2, cz, 4.4],
+          [cx + s * 1.0, 24.4, cz, 5.4],
+          [cx + s * 1.0, 15.0, cz + 0.3, 5.0],
+          [cx + s * 1.0, 8.2, cz, 4.7],
         ],
         PALETTE.furDeep,
       );
@@ -633,25 +639,25 @@ export function buildVisual(ctx = {}) {
     const lowerName = `leg_${sideTag}_lower`;
     const pawName = `paw_${sideTag}`;
 
-    part(upperName, 'pelvis', [cx, 44, hipZ], [cx - 8, 21, hockZ - 7], [cx + 8, 52, hipZ + 8], (draw) => {
+    part(upperName, 'pelvis', [cx, 44, hipZ], [cx - 11, 21, hockZ - 10], [cx + 11, 55, hipZ + 11], (draw) => {
       __w17cSweep(draw.point, 
         [
-          [cx - s * 2.0, 47.0, hipZ, 7.4],
-          [cx, 38.0, hipZ + 0.5, 6.6],
-          [cx + s * 1.0, 30.0, hipZ - 1.5, 5.6],
-          [cx + s * 1.0, 23.4, hockZ, 5.0],
+          [cx - s * 2.0, 45.5, hipZ + 0.4, 8.4],
+          [cx - s * 0.4, 37.5, hipZ + 1.6, 7.6],
+          [cx + s * 0.6, 29.5, hipZ - 1.0, 6.4],
+          [cx + s * 1.0, 23.4, hockZ, 5.4],
         ],
         PALETTE.furCinnamon,
       );
     });
 
     // Lower hindleg stops cleanly at ankle y >= 6 so distal bone never clips ground
-    part(lowerName, upperName, [cx + s * 1, 23, hockZ], [cx - 7, 6, hockZ - 7], [cx + 7, 27, pawZ + 7], (draw) => {
+    part(lowerName, upperName, [cx + s * 1, 23, hockZ], [cx - 8, 6, hockZ - 8], [cx + 8, 27, pawZ + 8], (draw) => {
       __w17cSweep(draw.point, 
         [
-          [cx + s * 1.0, 25.2, hockZ + 0.5, 5.0],
-          [cx + s * 1.0, 15.5, pawZ - 0.8, 4.6],
-          [cx + s * 1.0, 8.2, pawZ, 4.5],
+          [cx + s * 1.0, 25.2, hockZ + 0.5, 5.4],
+          [cx + s * 1.0, 15.5, pawZ - 0.8, 5.0],
+          [cx + s * 1.0, 8.2, pawZ, 4.7],
         ],
         PALETTE.furDeep,
       );

@@ -296,20 +296,6 @@ function buildBeefRootStewAndLadle(g, pal, isLod1) {
   g.set(cx + 18, 24, cz + 18, pal.brassBright(cx + 18, 24, cz + 18), 'metallic_forged');
   g.set(cx + 18, 23, cz + 19, pal.brassMid(cx + 18, 23, cz + 19), 'metallic_forged');
 
-  // 7. Rising translucent steam wisps (gy = 19..28)
-  const wisps = isLod1
-    ? [
-        [cx - 3, 20, cz - 2], [cx - 2, 22, cz - 2], [cx - 2, 24, cz - 1],
-        [cx + 3, 20, cz + 1], [cx + 2, 22, cz + 2], [cx + 3, 24, cz + 2],
-      ]
-    : [
-        [cx - 3, 19, cz - 2], [cx - 2, 20, cz - 2], [cx - 2, 21, cz - 1], [cx - 1, 22, cz - 1], [cx - 2, 23, cz], [cx - 1, 24, cz], [cx - 2, 25, cz + 1], [cx - 1, 26, cz + 1],
-        [cx + 3, 19, cz + 1], [cx + 3, 20, cz + 2], [cx + 2, 21, cz + 2], [cx + 3, 22, cz + 1], [cx + 2, 23, cz + 1], [cx + 3, 24, cz], [cx + 2, 25, cz],
-        [cx, 20, cz - 5], [cx + 1, 21, cz - 5], [cx, 22, cz - 4], [cx + 1, 23, cz - 4],
-      ];
-  for (const [wx, wy, wz] of wisps) {
-    g.set(wx, wy, wz, pal.steamWisp(wx, wy, wz), 'translucent_crystal');
-  }
 }
 
 export function build(id = ASSET_ID, ctx = {}) {
@@ -346,7 +332,6 @@ export function build(id = ASSET_ID, ctx = {}) {
     bayLeaf: paint('plaster', 0x4b7034),
     bayMidrib: paint('plaster', 0x769952),
 
-    steamWisp: paint('glaze', 0xedf5f7),
   };
 
   // 1. Wrought-iron trivet grounded flush at gy = 0
@@ -355,7 +340,7 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 2. Deep hammered copper stewpot with twin brass loop handles
   buildDeepCopperStewpot(g, pal, isLod1);
 
-  // 3. Dark-mahogany beef & root stew, brass ladle & rising steam
+  // 3. Dark-mahogany beef & root stew, brass ladle
   buildBeefRootStewAndLadle(g, pal, isLod1);
 
   const handle = finish(id, g, { ...ctx, lodLevel }, {

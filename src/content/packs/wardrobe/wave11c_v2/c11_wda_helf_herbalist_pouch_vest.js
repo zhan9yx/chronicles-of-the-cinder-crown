@@ -66,9 +66,14 @@ export function build(options = {}) {
   const cx = 23;
   const cz = 21;
 
+  const cHideTrim = makeScaledPaint('timber', 0x7a5134, VS, { blendBase: 0.36 });
   for (let y = 3; y <= 49; y += 1) {
-    const rx = 16.0 + (y >= 42 ? -1.4 : 0);
-    const rz = 13.6 + (y >= 42 ? -0.9 : 0);
+    // Organic waist taper (nip at y=16..22), gentle chest swell (y=32..40), shoulder flare (y=44..49)
+    const waistNip = -1.35 * Math.exp(-(((y - 19) / 8.5) ** 2));
+    const chestSwell = 0.85 * Math.exp(-(((y - 35) / 7.5) ** 2));
+    const shoulderFlare = y >= 43 ? (y - 42) * 0.24 - 1.1 : 0;
+    const rx = 16.0 + waistNip + chestSwell + shoulderFlare;
+    const rz = 13.4 + waistNip * 0.65 + chestSwell * 0.85 + (y >= 42 ? -0.9 : 0);
     for (let x = 2; x <= 44; x += 1) {
       for (let z = 2; z <= 40; z += 1) {
         const dx = x - cx;
@@ -77,16 +82,45 @@ export function build(options = {}) {
         if ((dx / (rx - 2.3)) ** 2 + (dz / (rz - 2.3)) ** 2 < 1.0) continue;
         if (y >= 26 && y <= 43 && Math.abs(dx) > rx - 3.0 && Math.abs(dz) < 5.6) continue;
         if (y >= 43 && dz > 5 && Math.abs(dx) < (y - 42) * 1.1) continue;
-        g.set(x, y, z, y <= 5 ? cHide(x, y, z) : cMoss(x, y, z), y <= 5 ? 1 : 2);
+        const isHem = y <= 5;
+        const isPlacket = dz > 8 && Math.abs(dx) <= 1 && y >= 6 && y <= 42;
+        const isButton = dz > 9 && dx === 0 && (y === 12 || y === 20 || y === 28 || y === 36);
+        const isCollarTrim = y === 43 && dz > 4 && Math.abs(dx) <= 4;
+        let col = cMoss(x, y, z);
+        let mat = 2;
+        if (isButton) {
+          col = cBrass(x, y, z);
+          mat = 3;
+        } else if (isHem || isPlacket || isCollarTrim) {
+          col = cHide(x, y, z);
+          mat = 1;
+        }
+        g.set(x, y, z, col, mat);
       }
     }
   }
-  // Dual embossed front specimen pouches welded to lower vest
+  // Dual organically rounded front specimen pouches with overlapping flaps and brass clasps
   for (const dir of [-1, 1]) {
-    for (let y = 8; y <= 18; y += 1) {
-      for (let x = cx + dir * 4; x !== cx + dir * 11; x += dir) {
-        g.set(x, y, cz + 14, y === 13 && Math.abs(x - (cx + dir * 7)) <= 1 ? cBrass(x, y, cz + 14) : cHide(x, y, cz + 14), y === 13 ? 3 : 1);
-        g.set(x, y, cz + 15, y === 13 && Math.abs(x - (cx + dir * 7)) <= 1 ? cBrass(x, y, cz + 15) : cHide(x, y, cz + 15), y === 13 ? 3 : 1);
+    const pxCenter = cx + dir * 7.5;
+    for (let y = 7; y <= 19; y += 1) {
+      for (let dx = -3.8; dx <= 3.8; dx += 0.5) {
+        const x = Math.round(pxCenter + dx);
+        const ny = (y - 13) / 6.0;
+        const nx = dx / 3.8;
+        const r2 = nx * nx * 0.85 + ny * ny * 0.72;
+        if (r2 > 1.08) continue;
+        const belly = Math.max(0, 1 - r2);
+        const isFlap = y >= 15;
+        const isClasp = y >= 13 && y <= 15 && Math.abs(dx) <= 1.0;
+        const isPiping = y === 15 && !isClasp;
+        const maxOff = isFlap ? 2 : (belly > 0.35 ? 2 : 1);
+        for (let t = 0; t <= maxOff; t += 1) {
+          const z = cz + 12 + t;
+          if (z >= 41) continue;
+          const col = (isClasp && t === maxOff) ? cBrass(x, y, z) : ((isFlap || isPiping) && t >= 1 ? cHideTrim(x, y, z) : cHide(x, y, z));
+          const mat = (isClasp && t === maxOff) ? 3 : 1;
+          g.set(x, y, z, col, mat);
+        }
       }
     }
   }

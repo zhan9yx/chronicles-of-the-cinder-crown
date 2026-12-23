@@ -35,17 +35,36 @@ export function buildVisual(ctx = {}) {
     materialKeys: ['plaster', 'timber', 'glaze', 'wax_seal'],
   }));
 
-  const cy = 5.5;
+  const cy = 5.0;
   const cz = 3.5;
-  // Turned hardwood scroll spindle running full width (x = 0..39) with decorative finial knobs
+  // Turned hardwood scroll spindle running full width (x = 0..39) with beveled/rounded finial knobs
   for (let x = 0; x < 40; x++) {
-    const isKnob = x <= 3 || x >= 36;
-    const r = isKnob ? 2.4 : 1.4;
+    const isOuterCap = x === 0 || x === 39;
+    const isKnobBody = x === 1 || x === 2 || x === 37 || x === 38;
+    const isCollar = x === 3 || x === 36;
+    const isKnob = isOuterCap || isKnobBody || isCollar;
     for (let y = 0; y < 12; y++) {
       for (let z = 0; z < 8; z++) {
-        if (Math.hypot(y - cy, z - cz) <= r) {
-          const col = (x === 0 || x === 39) ? 0x8f5b34 : 0x5c381f;
-          grid.set(x, y, z, col, isKnob ? 'timber' : 'timber');
+        const dy = Math.abs(y - cy);
+        const dz = Math.abs(z - cz);
+        const dist = Math.hypot(dy, dz);
+        let inside = false;
+        if (isOuterCap) {
+          // Rounded domed cap end
+          inside = dist <= 1.6;
+        } else if (isKnobBody) {
+          // Octagonal beveled knob body (clips square corners cleanly)
+          inside = dist <= 2.2 && (dy + dz) <= 3.0;
+        } else if (isCollar) {
+          // Tapered neck collar into the parchment roll
+          inside = dist <= 1.7;
+        } else {
+          inside = dist <= 1.4;
+        }
+        if (inside) {
+          const isRim = isOuterCap || isCollar;
+          const col = isOuterCap ? 0x996238 : isRim ? 0x734625 : 0x5c381f;
+          grid.set(x, y, z, col, 'timber');
         }
       }
     }
@@ -54,8 +73,10 @@ export function buildVisual(ctx = {}) {
   for (let x = 5; x <= 34; x++) {
     for (let y = 0; y < 12; y++) {
       for (let z = 0; z < 8; z++) {
-        const d = Math.hypot((y - cy) * 0.72, z - cz);
-        if (d <= 3.4 && d >= 1.5) {
+        const dy = y - cy;
+        const dz = z - cz;
+        const d = Math.hypot(dy * 0.85, dz);
+        if (d <= 3.3 && d >= 1.5 && Math.abs(dy) <= 4) {
           const edge = (x === 5 || x === 34);
           const col = edge ? 0xd2c098 : ((x + y) & 1) ? 0xefe4c8 : 0xe5d6b2;
           grid.set(x, y, z, col, 'plaster');

@@ -24,6 +24,62 @@
  */
 
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
+
+function _pbDownsampleGridSmart(src, factor = 2) {
+  const nx = Math.max(1, Math.ceil(src.dimX / factor));
+  const ny = Math.max(1, Math.ceil(src.dimY / factor));
+  const nz = Math.max(1, Math.ceil(src.dimZ / factor));
+  const dst = new VoxelCraftGrid(nx, ny, nz, {
+    voxelSizeMeters: src.voxelSizeMeters * factor,
+    palette: src.palette,
+  });
+  if (Array.isArray(src._matKeys)) {
+    for (let i = 1; i < src._matKeys.length; i += 1) dst._resolveMatId(src._matKeys[i]);
+  }
+  const emissiveIds = new Set();
+  if (Array.isArray(src._matKeys)) {
+    src._matKeys.forEach((k, idx) => {
+      if (typeof k === 'string' && k.includes('emissive')) emissiveIds.add(idx);
+    });
+  }
+  for (let y = 0; y < ny; y += 1) {
+    const sy0 = y * factor;
+    const sy1 = Math.min(src.dimY, sy0 + factor);
+    for (let z = 0; z < nz; z += 1) {
+      const sz0 = z * factor;
+      const sz1 = Math.min(src.dimZ, sz0 + factor);
+      for (let x = 0; x < nx; x += 1) {
+        const sx0 = x * factor;
+        const sx1 = Math.min(src.dimX, sx0 + factor);
+        let best = 0;
+        let emissive = 0;
+        let count = 0;
+        const counts = new Map();
+        let topCount = 0;
+        for (let sy = sy0; sy < sy1; sy += 1) {
+          const yOff = sy * src._strideY;
+          for (let sz = sz0; sz < sz1; sz += 1) {
+            const zOff = yOff + sz * src._strideZ;
+            for (let sx = sx0; sx < sx1; sx += 1) {
+              const v = src.cells[zOff + sx];
+              if (!v) continue;
+              count += 1;
+              const matId = (v >>> 24) & 0xff;
+              if (emissiveIds.has(matId)) emissive = v;
+              const c = (counts.get(v) || 0) + 1;
+              counts.set(v, c);
+              if (c > topCount) { topCount = c; best = v; }
+            }
+          }
+        }
+        const chosen = emissive || (count >= Math.max(1, Math.floor((factor * factor * factor) * 0.25)) ? best : 0);
+        if (chosen) dst.cells[dst._idx(x, y, z)] = chosen;
+      }
+    }
+  }
+  return dst;
+}
+
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
@@ -220,15 +276,15 @@ export const spec = Object.freeze({
 
 function createPalette() {
   return {
-    baseStone: paint('ashlar', 0xa69f90),
-    cisternStone: paint('ashlar', 0x7b8085),
-    limestoneDark: paint('ashlar', 0xc4bca9),
-    limestoneMain: paint('ashlar', 0xd1c9b7),
-    limestoneLight: paint('ashlar', 0xdcd5c5),
-    limestoneJoint: paint('ashlar', 0x9b9384),
-    slateDark: paint('tile', 0x36475c),
-    slateMid: paint('tile', 0x3f5269),
-    slateLight: paint('tile', 0x495c74),
+    baseStone: paint('ashlar', 0xa69f90, { courseH: 20, blockW: 48, mortar: false, variance: 0.012 }),
+    cisternStone: paint('ashlar', 0x7b8085, { courseH: 20, blockW: 48, mortar: false, variance: 0.012 }),
+    limestoneDark: paint('ashlar', 0xc4bca9, { courseH: 20, blockW: 48, mortar: false, variance: 0.012 }),
+    limestoneMain: paint('ashlar', 0xd1c9b7, { courseH: 20, blockW: 48, mortar: false, variance: 0.012 }),
+    limestoneLight: paint('ashlar', 0xdcd5c5, { courseH: 20, blockW: 48, mortar: false, variance: 0.012 }),
+    limestoneJoint: 0x9b9384,
+    slateDark: paint('tile', 0x36475c, { courseH: 16, blockW: 36, mortar: false, variance: 0.012 }),
+    slateMid: paint('tile', 0x3f5269, { courseH: 16, blockW: 36, mortar: false, variance: 0.012 }),
+    slateLight: paint('tile', 0x495c74, { courseH: 16, blockW: 36, mortar: false, variance: 0.012 }),
     brass: paint('metal', 0xc49c48),
     iron: paint('metal', 0x2f343a),
     forgedMetal: paint('metal', 0x3b4148),
@@ -1022,7 +1078,34 @@ function buildCourtyardPavingCenterSouthGrid(pal) {
 }
 
 
+function _rotateBuffersY(buffers, rotY) {
+  if (!rotY || Math.abs(rotY) < 1e-6) return buffers;
+  const c = Math.cos(rotY);
+  const s = Math.sin(rotY);
+  return (buffers || []).map((b) => {
+    const pos = new Float32Array(b.positions.length);
+    for (let i = 0; i < b.positions.length; i += 3) {
+      const x = b.positions[i], y = b.positions[i + 1], z = b.positions[i + 2];
+      pos[i] = x * c + z * s;
+      pos[i + 1] = y;
+      pos[i + 2] = -x * s + z * c;
+    }
+    let norm = b.normals;
+    if (b.normals && b.normals.length === b.positions.length) {
+      norm = new Float32Array(b.normals.length);
+      for (let i = 0; i < b.normals.length; i += 3) {
+        const nx = b.normals[i], ny = b.normals[i + 1], nz = b.normals[i + 2];
+        norm[i] = nx * c + nz * s;
+        norm[i + 1] = ny;
+        norm[i + 2] = -nx * s + nz * c;
+      }
+    }
+    return { ...b, positions: pos, normals: norm };
+  });
+}
+
 function makeInstanceNode(instanceName, templateHandle, localOffset, rotY = 0, extra = {}) {
+  const bakedBuffers = _rotateBuffersY(templateHandle.object3D.buffers, rotY);
   return {
     isObject3D: true,
     isGroup: true,
@@ -1031,16 +1114,16 @@ function makeInstanceNode(instanceName, templateHandle, localOffset, rotY = 0, e
     craftTier: MASTER,
     localOffset: Object.freeze({ ...localOffset }),
     position: Object.freeze({ ...localOffset }),
-    rotation: Object.freeze([0, rotY, 0]),
+    rotation: Object.freeze([0, 0, 0]),
     bounds: templateHandle.bounds,
-    buffers: templateHandle.object3D.buffers,
+    buffers: bakedBuffers,
     children: templateHandle.object3D.children,
     stats: templateHandle.stats,
     userData: {
       partName: instanceName,
       craftTier: MASTER,
       localOffset: Object.freeze({ ...localOffset }),
-      rotation: [0, rotY, 0],
+      rotation: [0, 0, 0],
       voxelSizeMeters: VS,
       ...extra,
     },
@@ -1123,16 +1206,16 @@ function _buildRoomKitBase(idOrCtx = entryId, maybeCtx = {}) {
   ctx.inspectGrid?.(pavingCenterNorthGrid, 'courtyard_paving_center_north');
   ctx.inspectGrid?.(pavingCenterSouthGrid, 'courtyard_paving_center_south');
 
-  const bastionLowerTpl = buildCraftAssetHandle('corner_bastion_lower', bastionLowerGrid, { lodLevel, pivotOrigin: 'feet_bottom_center' });
-  const bastionUpperTpl = buildCraftAssetHandle('corner_bastion_upper', bastionUpperGrid, { lodLevel, pivotOrigin: 'feet_bottom_center' });
-  const curtainWallTpl = buildCraftAssetHandle('curtain_wall_segment', curtainWallGrid, { lodLevel, pivotOrigin: 'feet_bottom_center' });
-  const gatehouseTpl = buildCraftAssetHandle('keep_gatehouse_south', gatehouseGrid, { lodLevel, pivotOrigin: 'feet_bottom_center' });
-  const donjonLowerTpl = buildCraftAssetHandle('central_donjon_lower', donjonLowerGrid, { lodLevel, pivotOrigin: 'feet_bottom_center' });
-  const donjonUpperTpl = buildCraftAssetHandle('central_donjon_upper', donjonUpperGrid, { lodLevel, pivotOrigin: 'feet_bottom_center' });
-  const portcullisTpl = buildCraftAssetHandle('kp_keep_gatehouse_portcullis', portcullisGrid, { lodLevel, pivotOrigin: 'center' });
-  const pavingFlankTpl = buildCraftAssetHandle('courtyard_paving_flank', pavingFlankGrid, { lodLevel, pivotOrigin: 'feet_bottom_center' });
-  const pavingCenterNorthTpl = buildCraftAssetHandle('courtyard_paving_center_north', pavingCenterNorthGrid, { lodLevel, pivotOrigin: 'feet_bottom_center' });
-  const pavingCenterSouthTpl = buildCraftAssetHandle('courtyard_paving_center_south', pavingCenterSouthGrid, { lodLevel, pivotOrigin: 'feet_bottom_center' });
+  const bastionLowerTpl = buildCraftAssetHandle('corner_bastion_lower', _pbDownsampleGridSmart(bastionLowerGrid, 4), { lodLevel, pivotOrigin: 'feet_bottom_center' });
+  const bastionUpperTpl = buildCraftAssetHandle('corner_bastion_upper', _pbDownsampleGridSmart(bastionUpperGrid, 4), { lodLevel, pivotOrigin: 'feet_bottom_center' });
+  const curtainWallTpl = buildCraftAssetHandle('curtain_wall_segment', _pbDownsampleGridSmart(curtainWallGrid, 4), { lodLevel, pivotOrigin: 'feet_bottom_center' });
+  const gatehouseTpl = buildCraftAssetHandle('keep_gatehouse_south', _pbDownsampleGridSmart(gatehouseGrid, 4), { lodLevel, pivotOrigin: 'feet_bottom_center' });
+  const donjonLowerTpl = buildCraftAssetHandle('central_donjon_lower', _pbDownsampleGridSmart(donjonLowerGrid, 4), { lodLevel, pivotOrigin: 'feet_bottom_center' });
+  const donjonUpperTpl = buildCraftAssetHandle('central_donjon_upper', _pbDownsampleGridSmart(donjonUpperGrid, 4), { lodLevel, pivotOrigin: 'feet_bottom_center' });
+  const portcullisTpl = buildCraftAssetHandle('kp_keep_gatehouse_portcullis', _pbDownsampleGridSmart(portcullisGrid, 2), { lodLevel, pivotOrigin: 'center' });
+  const pavingFlankTpl = buildCraftAssetHandle('courtyard_paving_flank', _pbDownsampleGridSmart(pavingFlankGrid, 4), { lodLevel, pivotOrigin: 'feet_bottom_center' });
+  const pavingCenterNorthTpl = buildCraftAssetHandle('courtyard_paving_center_north', _pbDownsampleGridSmart(pavingCenterNorthGrid, 4), { lodLevel, pivotOrigin: 'feet_bottom_center' });
+  const pavingCenterSouthTpl = buildCraftAssetHandle('courtyard_paving_center_south', _pbDownsampleGridSmart(pavingCenterSouthGrid, 4), { lodLevel, pivotOrigin: 'feet_bottom_center' });
 
   const PI = Math.PI;
   const HALF_PI = Math.PI * 0.5;

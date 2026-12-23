@@ -70,12 +70,16 @@ export function build(options = {}) {
   const cPatch = makeScaledPaint('timber', pal.h.patch, VS, { blendBase: 0.42 });
   const cBrass = makeScaledPaint('metal', pal.h.brass, VS, { blendBase: 0.24 });
 
+  const cStitch = makeScaledPaint('silk', 0x6a717c, VS, { blendBase: 0.36 });
+  const cPatchWarm = makeScaledPaint('timber', 0x7c502b, VS, { blendBase: 0.38 });
+
   const mx = 20;
   const mz = 18;
-  // Wave-17C P0 Fix: Open-waist high-rise overall (zero solid crotch/waist slab) + BodyCage clearance
+  // Open-waist high-rise overall with crisp stitched waist & pocket seams + BodyCage clearance
   for (let y = 50; y <= 73; y += 1) {
-    const rx = 17.4 + (y >= 68 ? 0.8 : 0);
-    const rz = 14.2 + (y >= 68 ? 0.6 : 0);
+    const taper = y < 56 ? (56 - y) * 0.14 : 0;
+    const rx = 17.4 - taper + (y >= 68 ? 0.6 : 0);
+    const rz = 14.2 - taper * 0.7 + (y >= 68 ? 0.5 : 0);
     for (let z = 2; z <= 34; z += 1) {
       for (let x = 1; x <= 39; x += 1) {
         const dx = x - mx;
@@ -83,27 +87,62 @@ export function build(options = {}) {
         if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
         if ((dx / (rx - 2.0)) ** 2 + (dz / (rz - 2.0)) ** 2 < 1.0) continue;
         const isRivet = dz > 11 && y === 70 && (Math.abs(dx) === 7 || Math.abs(dx) === 2);
-        const isPocketSeam = dz > 11 && y >= 58 && y <= 65 && Math.abs(dx) >= 8 && Math.abs(dx) <= 12;
-        g.set(x, y, z, isRivet ? cBrass(x, y, z) : (isPocketSeam ? cDark(x, y, z) : cCanvas(x, y, z)), isRivet ? 3 : 1);
+        const isBeltLine = y === 68 && dz > -15;
+        const isFlySeam = dz > 10 && Math.abs(dx) <= 0 && y < 68;
+        const isPocketSeam = dz > 11 && y >= 57 && y <= 65 && Math.abs(dx) >= 8 && Math.abs(dx) <= 13;
+        const isPocketRim = isPocketSeam && (y === 65 || y === 57 || Math.abs(dx) === 8 || Math.abs(dx) === 13);
+        const isSideSeam = Math.abs(dx) >= rx - 2.0 && Math.abs(dz) <= 1 && y % 2 === 0;
+        let col = cCanvas(x, y, z);
+        let mat = 1;
+        if (isRivet) {
+          col = cBrass(x, y, z);
+          mat = 3;
+        } else if (isBeltLine || isFlySeam || isPocketRim || isSideSeam) {
+          col = cStitch(x, y, z);
+        } else if (isPocketSeam) {
+          col = cDark(x, y, z);
+        }
+        g.set(x, y, z, col, mat);
       }
     }
   }
-  // Sturdy wide miner trouser legs with riveted leather knee guards (y=2..51)
+  // Tapered sturdy miner trouser legs with beveled riveted leather knee guards (y=2..51)
   for (const s of [-1, 1]) {
     const lx = mx + s * 9.0;
     for (let y = 2; y <= 49; y += 1) {
-      const rx = 7.4 + (y / 51) * 1.6;
-      const rz = 8.4 + (y / 51) * 1.6;
-      const isKnee = y >= 24 && y <= 34;
-      for (let z = Math.floor(mz - rz - 1); z <= Math.ceil(mz + rz + 1); z += 1) {
+      const t = y / 49;
+      const rx = 6.7 + t * 2.2;
+      const rz = 7.6 + t * 2.1;
+      const isKnee = y >= 23 && y <= 35;
+      for (let z = Math.floor(mz - rz - 2); z <= Math.ceil(mz + rz + 2); z += 1) {
         for (let x = Math.floor(lx - rx - 1); x <= Math.ceil(lx + rx + 1); x += 1) {
           const dx = x - lx;
           const dz = z - mz;
-          if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-          if ((dx / (rx - 2.1)) ** 2 + (dz / (rz - 2.1)) ** 2 < 1.0) continue;
-          const patch = isKnee && dz > 2.5 && Math.abs(dx) <= 4.2;
-          const cuff = y <= 5;
-          g.set(x, y, z, patch ? cPatch(x, y, z) : (cuff ? cDark(x, y, z) : cCanvas(x, y, z)), patch ? 2 : 1);
+          const dOut = (dx / rx) ** 2 + (dz / rz) ** 2;
+          const dIn = (dx / (rx - 2.1)) ** 2 + (dz / (rz - 2.1)) ** 2;
+          if (dOut <= 1.0 && dIn >= 1.0) {
+            const kDist = Math.abs(dx) + Math.abs(y - 29) * 0.65;
+            const patch = isKnee && dz > 2.0 && kDist <= 5.4;
+            const isPatchEdge = patch && (y === 23 || y === 35 || Math.abs(dx) >= 3.8 || kDist >= 4.4);
+            const isKneeRivet = patch && (y === 25 || y === 33) && Math.abs(dx) === 3;
+            const cuff = y <= 5;
+            const isCuffLine = y === 6;
+            const isOutseam = s * dx >= rx - 2.2 && Math.abs(dz) <= 1 && y % 2 === 0;
+            let col = cCanvas(x, y, z);
+            let mat = 1;
+            if (isKneeRivet) {
+              col = cBrass(x, y, z);
+              mat = 3;
+            } else if (patch) {
+              col = isPatchEdge ? cPatch(x, y, z) : cPatchWarm(x, y, z);
+              mat = 2;
+            } else if (cuff) {
+              col = cDark(x, y, z);
+            } else if (isCuffLine || isOutseam) {
+              col = cStitch(x, y, z);
+            }
+            g.set(x, y, z, col, mat);
+          }
         }
       }
     }

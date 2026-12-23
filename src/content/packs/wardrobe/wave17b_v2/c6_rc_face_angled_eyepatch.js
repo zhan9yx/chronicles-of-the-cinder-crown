@@ -95,21 +95,17 @@ export function build(params = {}) {
 
   const midX = 17;
   const midZ = 15;
-  // Diagonal strap wrapping around cranium from upper right brow down behind left ear
+  // Continuous sturdy 2-voxel-thick diagonal strap wrapping full 360 deg around cranium
   for (let deg = 0; deg < 360; deg += 1) {
     const rad = (deg * Math.PI) / 180;
-    const rx = 12.8;
-    const rz = 12.4;
-    const px = Math.round(midX + Math.sin(rad) * rx);
-    const pz = Math.round(midZ + Math.cos(rad) * rz);
     const py = Math.round(11 + Math.sin(rad - 0.55) * 3.1);
-    if (py >= 2 && py < 18) {
-      grid.set(px, py, pz, paintStrap(px, py, pz), 1);
-      if (deg % 14 === 0) {
-        grid.set(px, py, pz, paintDark(px, py, pz), 1);
-      }
-      if (py + 1 < 18 && deg >= 25 && deg <= 325) {
-        const useStitch = deg % 18 < 4;
+    if (py < 2 || py >= 18) continue;
+    for (const scale of [0.96, 1.0]) {
+      const px = Math.round(midX + Math.sin(rad) * 12.8 * scale);
+      const pz = Math.round(midZ + Math.cos(rad) * 12.4 * scale);
+      grid.set(px, py, pz, deg % 14 === 0 ? paintDark(px, py, pz) : paintStrap(px, py, pz), 1);
+      if (py + 1 < 18) {
+        const useStitch = scale === 1.0 && deg % 18 < 4;
         grid.set(px, py + 1, pz, useStitch ? paintStitch(px, py + 1, pz) : paintStrap(px, py + 1, pz), useStitch ? 2 : 1);
       }
     }

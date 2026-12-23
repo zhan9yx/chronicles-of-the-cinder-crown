@@ -11,7 +11,6 @@
  */
 
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c9_cap_wb_lattice_flora_conservatory';
@@ -21,11 +20,11 @@ const VS = 1 / 16; // Upgraded from 5/64 (0.078125m) to 0.0625m (S = 1.25x latti
 const OLD_VS = 5 / 64;
 const SCALE = 0.94; // Wave-21A LOD0 <= 350K at VS=0.0625 (authentic paint() grain preserved)
 const PROP_SCALE = SCALE / (OLD_VS / VS); // 0.94 / 1.25 = 0.752 for meter-authored sizes/sockets
-const W = 250;
-const H = 256;
-const TOP_H = 32; // Upper overflow subgrid (fineY = 256..287) so cupola crown & finial up to gy=215 (269) build unclipped
-const TOTAL_H = H + TOP_H;
-const D = 200;
+// Tightened from 250x256x200 + 250x32x200 (14.4M cells) to 192x216x156 (6.47M cells, 55% smaller):
+// occupied bounds are x=11..176, y=0..202, z=11..139 so no overflow topGrid is required.
+const W = 192;
+const H = 216;
+const D = 156;
 
 const A = 20;
 const B = 180;
@@ -47,54 +46,38 @@ const S_GRADE = sc(GRADE);
 const S_FLOOR2 = sc(FLOOR2);
 const S_PLATE = sc(PLATE);
 
-function makeScaledGridProxy(g, topG = null) {
+function makeScaledGridProxy(g, colorMatMap = null) {
   const clamp = (v, hi) => Math.max(0, Math.min(hi, v));
-  const maxY = topG ? (g.dimY + topG.dimY - 1) : (g.dimY - 1);
+  const maxX = g.dimX - 1;
+  const maxY = g.dimY - 1;
+  const maxZ = g.dimZ - 1;
   const lo = (v, hi) => clamp(Math.floor(v * SCALE), hi);
   const hi = (v, maxDim) => clamp(Math.floor((v + 1) * SCALE) - 1, maxDim);
-  const splitY = g.dimY;
   return {
     dimX: 200,
     dimY: 228,
     dimZ: 160,
     voxelSize: VS,
     box(x0, y0, z0, x1, y1, z1, color, key) {
-      const ax = lo(Math.min(x0, x1), g.dimX - 1);
-      const bx = hi(Math.max(x0, x1), g.dimX - 1);
+      const ax = lo(Math.min(x0, x1), maxX);
+      const bx = hi(Math.max(x0, x1), maxX);
       const ay = lo(Math.min(y0, y1), maxY);
       const by = hi(Math.max(y0, y1), maxY);
-      const az = lo(Math.min(z0, z1), g.dimZ - 1);
-      const bz = hi(Math.max(z0, z1), g.dimZ - 1);
+      const az = lo(Math.min(z0, z1), maxZ);
+      const bz = hi(Math.max(z0, z1), maxZ);
       if (ax > bx || ay > by || az > bz) return;
-      if (ay < splitY) {
-        g.box(ax, ay, az, bx, Math.min(by, splitY - 1), bz, color, key);
-      }
-      if (topG && by >= splitY) {
-        const ty0 = Math.max(0, ay - splitY);
-        const ty1 = Math.min(topG.dimY - 1, by - splitY);
-        if (ty0 <= ty1) {
-          topG.box(ax, ty0, az, bx, ty1, bz, color, key);
-        }
-      }
+      const matKey = key || (colorMatMap ? colorMatMap.get(color) : undefined);
+      g.box(ax, ay, az, bx, by, bz, color, matKey);
     },
     clearBox(x0, y0, z0, x1, y1, z1) {
-      const ax = lo(Math.min(x0, x1), g.dimX - 1);
-      const bx = hi(Math.max(x0, x1), g.dimX - 1);
+      const ax = lo(Math.min(x0, x1), maxX);
+      const bx = hi(Math.max(x0, x1), maxX);
       const ay = lo(Math.min(y0, y1), maxY);
       const by = hi(Math.max(y0, y1), maxY);
-      const az = lo(Math.min(z0, z1), g.dimZ - 1);
-      const bz = hi(Math.max(z0, z1), g.dimZ - 1);
+      const az = lo(Math.min(z0, z1), maxZ);
+      const bz = hi(Math.max(z0, z1), maxZ);
       if (ax > bx || ay > by || az > bz) return;
-      if (ay < splitY) {
-        g.clearBox(ax, ay, az, bx, Math.min(by, splitY - 1), bz);
-      }
-      if (topG && by >= splitY) {
-        const ty0 = Math.max(0, ay - splitY);
-        const ty1 = Math.min(topG.dimY - 1, by - splitY);
-        if (ty0 <= ty1) {
-          topG.clearBox(ax, ty0, az, bx, ty1, bz);
-        }
-      }
+      g.clearBox(ax, ay, az, bx, by, bz);
     },
     set(x, y, z, color, key) {
       this.box(x, y, z, x, y, z, color, key);
@@ -289,8 +272,8 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
   const resolvedId = typeof idOrCtx === 'string' && idOrCtx.length > 0 ? idOrCtx : entryId;
   const ctx = (typeof idOrCtx === 'object' && idOrCtx !== null) ? idOrCtx : (maybeCtx || {});
   const realGrid = grid(W, H, D, VS);
-  const topGrid = grid(W, TOP_H, D, VS);
-  const g = makeScaledGridProxy(realGrid, topGrid);
+  const colorMatMap = new Map();
+  const g = makeScaledGridProxy(realGrid, colorMatMap);
 
   // Semantic material palette aligned with docs/architecture_research/semantic_material_table.json (1-voxel paint() sampling)
   const pal = {
@@ -318,6 +301,19 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
     gold: paint('metal', 0xd9b35b), // metal_gilt_finial
     lamp: 0xffe19c, // emissive_lamp
   };
+  for (const [k, mk] of [
+    ['plinth', 'ashlar'], ['stone', 'ashlar'], ['stoneDark', 'ashlar'], ['trim', 'ashlar'],
+    ['floorLight', 'ashlar'], ['floorMoss', 'ashlar'], ['terracotta', 'ashlar'],
+    ['plaster', 'plaster'],
+    ['lattice', 'timber'], ['timber', 'timber'], ['timberLight', 'timber'],
+    ['soil', 'soil'],
+    ['leaf', 'foliage'], ['leafDark', 'foliage'], ['leafBright', 'foliage'],
+    ['flowerRose', 'silk'], ['flowerGold', 'silk'], ['flowerLilac', 'silk'],
+    ['bronze', 'forged_metal'], ['copper', 'forged_metal'], ['copperLight', 'forged_metal'], ['gold', 'forged_metal'],
+    ['lamp', 'emissive_lamp'],
+  ]) {
+    colorMatMap.set(pal[k], mk);
+  }
 
   const rawPanes = [];
   const rawCloths = [];
@@ -739,7 +735,6 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
 
   // Remove any residual detached voxels before computing bounds & finalizing.
   realGrid.pruneFloatingVoxels({ policy: 'ground' });
-  topGrid.pruneFloatingVoxels({ policy: 'ground' });
   ctx.inspectGrid?.(realGrid, 'root');
 
   // Compute exact occupied center on native 0.0625m grid for glassPanes & clothParts alignment.
@@ -810,51 +805,6 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
     if (bnd?.min && bnd?.max) {
       bnd.min.y = +(bnd.min.y + yShift).toFixed(5);
       bnd.max.y = +(bnd.max.y + yShift).toFixed(5);
-    }
-  }
-
-  // Merge unclipped upper cupola crown & gilt botanical finial subgrid (`fineY = 256..287`) into handle buffers & bounds.
-  const topOcc = measureOccupiedBounds(topGrid);
-  if (topOcc.maxY >= topOcc.minY && topOcc.maxX >= topOcc.minX) {
-    const lodLevel = ctx?.lodLevel ?? ctx?.lod ?? 0;
-    const topHandle = buildCraftAssetHandle(`${resolvedId}__cupola_crown`, topGrid, {
-      voxelSizeMeters: VS,
-      lodLevel,
-    });
-    const topCenterX = (topOcc.minX + topOcc.maxX + 1) / 2;
-    const topCenterZ = (topOcc.minZ + topOcc.maxZ + 1) / 2;
-    const dx = (topCenterX - centerX) * VS;
-    const dz = (topCenterZ - centerZ) * VS;
-    const dy = (H + topOcc.minY) * VS + yShift;
-    const topBufs = topHandle?.object3D?.buffers ?? [];
-    for (const tb of topBufs) {
-      const pos = tb?.positions;
-      if (!pos) continue;
-      for (let i = 0; i < pos.length; i += 3) {
-        pos[i] += dx;
-        pos[i + 1] += dy;
-        pos[i + 2] += dz;
-      }
-      if (tb.bounds?.min && tb.bounds?.max) {
-        tb.bounds.min.x = +(tb.bounds.min.x + dx).toFixed(5);
-        tb.bounds.max.x = +(tb.bounds.max.x + dx).toFixed(5);
-        tb.bounds.min.y = +(tb.bounds.min.y + dy).toFixed(5);
-        tb.bounds.max.y = +(tb.bounds.max.y + dy).toFixed(5);
-        tb.bounds.min.z = +(tb.bounds.min.z + dz).toFixed(5);
-        tb.bounds.max.z = +(tb.bounds.max.z + dz).toFixed(5);
-      }
-      if (Array.isArray(handle.object3D?.buffers)) {
-        handle.object3D.buffers.push(tb);
-      }
-      if (Array.isArray(handle.buffers) && handle.buffers !== handle.object3D?.buffers) {
-        handle.buffers.push(tb);
-      }
-    }
-    const trueMaxY = +((H + topOcc.maxY + 1) * VS + yShift).toFixed(5);
-    for (const bnd of uniqueBounds) {
-      if (bnd?.max && trueMaxY > bnd.max.y) {
-        bnd.max.y = trueMaxY;
-      }
     }
   }
 

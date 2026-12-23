@@ -309,35 +309,6 @@ function buildVinegarSaucerAndChopsticks(g, pal, isLod1) {
   }
 }
 
-/**
- * Adds curling translucent steam plumes rising from the four hot pork buns
- * (`translucent_crystal`), scaled down for LOD1.
- */
-function buildSteamPlumes(g, pal, isLod1) {
-  const wisps = isLod1
-    ? [{ ox: BX, oz: BZ, h: 10, phase: 0.5 }]
-    : [
-        { ox: BX - 5, oz: BZ - 4, h: 14, phase: 0.0 },
-        { ox: BX + 5, oz: BZ + 4, h: 13, phase: 2.1 },
-        { ox: BX + 4, oz: BZ - 5, h: 12, phase: 4.0 },
-      ];
-
-  for (const w of wisps) {
-    for (let i = 0; i < w.h; i += 1) {
-      const y = 17 + i;
-      const x = w.ox + Math.round(Math.sin(i * 0.52 + w.phase) * 1.9);
-      const z = w.oz + Math.round(Math.cos(i * 0.46 + w.phase) * 1.6);
-      if (!inBounds(x, y, z)) continue;
-      if (i % 2 === 0 || i < 5) {
-        g.set(x, y, z, pal.steamMist(x, y, z), 'translucent_crystal');
-      }
-      if (!isLod1 && i >= 2 && i <= w.h - 4 && i % 3 === 0 && inBounds(x + 1, y, z)) {
-        g.set(x + 1, y, z, pal.steamMist(x + 1, y, z), 'translucent_crystal');
-      }
-    }
-  }
-}
-
 export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
@@ -366,7 +337,6 @@ export function build(id = ASSET_ID, ctx = {}) {
     vinegarGlaze: paint('glaze', 0x4a2018),
     gingerSliver: paint('plaster', 0xebd386),
 
-    steamMist: paint('glaze', 0xf2f6fa),
   };
 
   // 1. Stoneware drip saucer grounded strictly flush at gy = 0 (`glazed_ceramic`)
@@ -384,8 +354,6 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 5. Blue-glazed black-vinegar dipping saucer & bamboo chopsticks
   buildVinegarSaucerAndChopsticks(g, pal, isLod1);
 
-  // 6. Translucent rising steam plumes (`translucent_crystal`)
-  buildSteamPlumes(g, pal, isLod1);
 
   const handle = finish(id, g, { ...ctx, lodLevel }, {
     spec,

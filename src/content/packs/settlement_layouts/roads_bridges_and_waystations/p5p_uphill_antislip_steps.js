@@ -171,6 +171,20 @@ function buildSteppedGraniteAndOakTreads(g) {
             continue;
           }
 
+          // Rear retaining wall ashlar masonry face on step 4 (z = zStart)
+          if (step === 4 && z === zStart) {
+            const course = Math.floor(y / 4);
+            const isCourseJoint = y > 0 && y < topY && y % 4 === 0;
+            const stagger = (course % 2) * 4;
+            const isBlockJoint = y > 0 && y < topY && ((x + stagger) % 8 === 0);
+            let col;
+            if (y === 0) col = PAL.graniteVoid;
+            else if (isCourseJoint || isBlockJoint) col = PAL.mortarAsh;
+            else col = n > 0.65 ? PAL.graniteLight : n > 0.25 ? PAL.graniteMid : PAL.graniteDark;
+            setMat(g, x, y, z, col, (isCourseJoint || isBlockJoint) ? 'stone_ashlar' : 'stone_rough');
+            continue;
+          }
+
           // Granite riser face (localZ = 0, y < topY - 2) & compacted stone embankment core
           if (localZ === 0 && y >= topY - 5) {
             const col = n > 0.6 ? PAL.graniteMid : n > 0.25 ? PAL.graniteDark : PAL.graniteVoid;
@@ -185,6 +199,27 @@ function buildSteppedGraniteAndOakTreads(g) {
           }
         }
       }
+    }
+  }
+
+  // Dressed rear ashlar cap course at z = 5 aligning cleanly with side curb backs
+  for (let x = xMin; x <= xMax; x++) {
+    for (let y = 0; y <= 25; y++) {
+      const n = hash3(x, y, 5);
+      const course = Math.floor(y / 4);
+      const isCourseJoint = y > 0 && y < 25 && y % 4 === 0;
+      const stagger = (course % 2) * 4;
+      const isBlockJoint = y > 0 && y < 25 && ((x + stagger) % 8 === 0);
+      if (isCourseJoint || isBlockJoint) {
+        // Subtle 1-voxel recessed mortar joints letting z=6 mortar ash show through
+        continue;
+      }
+      const col = y === 0
+        ? PAL.graniteVoid
+        : y === 25
+          ? (n > 0.5 ? PAL.graniteTop : PAL.graniteLight)
+          : (n > 0.62 ? PAL.graniteLight : n > 0.26 ? PAL.graniteMid : PAL.graniteDark);
+      setMat(g, x, y, 5, col, 'stone_ashlar');
     }
   }
 }

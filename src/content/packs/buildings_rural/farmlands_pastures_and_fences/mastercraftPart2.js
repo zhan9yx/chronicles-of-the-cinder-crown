@@ -1062,10 +1062,21 @@ function buildCabbageGardenRidgeV3(id, ctx) {
   for (let z = 14; z <= 68; z += 6) {
     g.box(11, 14, z, 13, 48, z + 2, bambooFence);
   }
-  // Tall Southwest rustic timber & bamboo garden gate frame (z = 70..102, y = 14..66)
+  // Tall Southwest rustic timber & bamboo garden gate frame with chamfered caps, lintel overhang & diagonal knee braces (z = 70..102, y = 14..68)
   g.box(10, 14, 70, 15, 65, 75, oakGate);
   g.box(10, 14, 98, 15, 65, 103, oakGate);
-  g.box(10, 61, 68, 15, 66, 105, oakGate);
+  // Chamfered stone plinth footings grounding gate posts
+  g.box(9, 14, 69, 16, 17, 76, paint('ashlar', 0x6b6f75));
+  g.box(9, 14, 97, 16, 17, 104, paint('ashlar', 0x6b6f75));
+  // Mortised double lintel header with stepped overhanging eaves cap
+  g.box(9, 60, 66, 16, 63, 107, oakGate);
+  g.box(10, 64, 68, 15, 66, 105, oakGate);
+  g.box(9, 67, 71, 16, 68, 102, paint('timber', 0x4d321c));
+  // Decorative peg accents & angled knee braces linking posts to header
+  sweepTaper(g, [[12.5, 51, 74], [12.5, 61, 82]], 1.4, 1.4, oakGate);
+  sweepTaper(g, [[12.5, 51, 99], [12.5, 61, 91]], 1.4, 1.4, oakGate);
+  g.box(9, 59, 72, 16, 60, 74, paint('timber', 0x472d19));
+  g.box(9, 59, 99, 16, 60, 101, paint('timber', 0x472d19));
   // Half-open bamboo wicket gate leaf swinging inward
   for (let s = 0; s <= 20; s += 1) {
     const gx = 14 + Math.round(s * 0.75);
@@ -1073,31 +1084,48 @@ function buildCabbageGardenRidgeV3(id, ctx) {
     g.box(gx, 16, gz, gx + 1, 46, gz + 1, bambooFence);
   }
 
-  // Three mulched garden ridges with 12 plump multi-layered rosette cabbages (y = 14..32)
+  // Three mulched garden ridges with 12 broad, rounded, multi-layered green rosette cabbages (no pointed white cones)
+  const softHeartLeaf = dualTonePaint('thatch', 0x8cc76e, 'thatch', 0xa8d984, 2);
   for (const rz of [28, 56, 84]) {
     g.box(22, 14, rz - 8, 126, 18, rz + 8, soilRidge);
     for (const cx of [34, 60, 86, 112]) {
-      for (let a = 0; a < 6; a += 1) {
-        const rad = (a * Math.PI) / 3 + (rz % 2) * 0.4;
+      // 7 broad outer spreading dark-green wrapper leaves
+      for (let a = 0; a < 7; a += 1) {
+        const rad = (a * Math.PI * 2) / 7 + (cx + rz) * 0.13;
         g.ellipsoid(
-          cx + Math.round(Math.cos(rad) * 5.5),
-          20,
-          rz + Math.round(Math.sin(rad) * 5.5),
-          4.5,
-          2.2,
-          4.5,
+          cx + Math.round(Math.cos(rad) * 5.6),
+          19.5,
+          rz + Math.round(Math.sin(rad) * 5.6),
+          4.4,
+          1.9,
+          4.4,
           outerLeaf
         );
       }
-      g.ellipsoid(cx, 22, rz, 6.2, 4.0, 6.2, midLeaf);
-      g.ellipsoid(cx, 25, rz, 4.5, 4.5, 4.5, cabbageHeart);
+      // 5 slightly raised cupped mid-green rosette leaves wrapping around the heart
+      for (let a = 0; a < 5; a += 1) {
+        const rad = (a * Math.PI * 2) / 5 + (rz % 3) * 0.5;
+        g.ellipsoid(
+          cx + Math.round(Math.cos(rad) * 3.0),
+          21.5,
+          rz + Math.round(Math.sin(rad) * 3.0),
+          3.8,
+          2.6,
+          3.8,
+          midLeaf
+        );
+      }
+      // Low rounded soft pale-green inner head tucked neatly inside the leaf cup
+      g.ellipsoid(cx, 22.0, rz, 4.6, 2.7, 4.6, softHeartLeaf);
+      g.ellipsoid(cx, 23.0, rz, 2.8, 1.8, 2.8, cabbageHeart);
     }
   }
 
-  // Overflowing bamboo harvest basket holding freshly cut cabbages at gate path (cx = 26, cz = 98)
+  // Overflowing bamboo harvest basket holding freshly cut rounded cabbages at gate path (cx = 26, cz = 98)
   lathe(g, 28, 98, [[14, 7], [23, 10]], bambooFence);
-  g.ellipsoid(26, 25, 97, 4.2, 3.8, 4.2, cabbageHeart);
-  g.ellipsoid(31, 24, 100, 4.0, 3.5, 4.0, midLeaf);
+  g.ellipsoid(26, 23.5, 97, 4.3, 2.5, 4.3, softHeartLeaf);
+  g.ellipsoid(26, 24.4, 97, 2.6, 1.6, 2.6, cabbageHeart);
+  g.ellipsoid(31, 23.0, 100, 4.0, 2.6, 4.0, midLeaf);
 
   _w23aAttachAndPrune26(g);
   _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
@@ -1248,12 +1276,62 @@ function buildGrapeTimberPergolaV3(id, ctx) {
   sweepTaper(g, [[19, 11, 18], [22, 38, 25], [27, 64, 21], [26, 91, 26]], 3.2, 2.0, darkVineWood);
   sweepTaper(g, [[121, 11, 95], [118, 40, 89], [113, 68, 94], [115, 91, 89]], 3.2, 2.0, darkVineWood);
 
-  for (let gx = 24; gx <= 118; gx += 13) {
-    for (let gz = 24; gz <= 92; gz += 13) {
-      if ((gx + gz) % 26 === 0) continue; // natural dappled skylight openings
-      g.ellipsoid(gx, 94, gz, 9.5, 4.5, 9.0, vineCanopy);
-      g.ellipsoid(gx + 3, 97, gz - 2, 6.0, 3.5, 6.0, sunLeaf);
+  // Organic sprawling grapevine runners branching from NW & SE trunks across the rafters
+  const vineRunners = [
+    [[26, 91, 26], [42, 92, 34], [64, 93, 28], [88, 92, 38], [116, 92, 30]],
+    [[26, 91, 26], [36, 93, 52], [58, 92, 46], [82, 93, 56], [108, 92, 48]],
+    [[115, 91, 89], [96, 93, 80], [74, 92, 86], [50, 93, 76], [24, 92, 82]],
+    [[115, 91, 89], [104, 92, 64], [78, 93, 68], [52, 92, 60], [28, 92, 66]],
+    [[48, 92, 24], [52, 92, 48], [46, 92, 74], [54, 91, 92]],
+    [[90, 92, 26], [86, 93, 50], [92, 92, 76], [84, 91, 92]],
+  ];
+  for (const pts of vineRunners) {
+    sweepTaper(g, pts, 1.8, 1.2, darkVineWood);
+  }
+
+  // Asymmetric overlapping grapevine foliage clusters at varied heights & radii with natural skylight gaps
+  const leafPatches = [
+    // NW dense crown
+    [22, 94, 24, 11.5, 4.2, 8.5, 1], [34, 96, 30, 8.5, 4.8, 7.0, 2], [29, 93, 42, 7.5, 3.8, 10.0, 0],
+    [45, 95, 22, 9.0, 3.6, 6.5, 1], [54, 97, 36, 7.0, 4.5, 8.0, 2], [44, 94, 52, 10.5, 4.0, 7.5, 0],
+    // Central meandering swags (leaving dappled skylight gaps near x=66,z=44 and x=80,z=30)
+    [68, 96, 26, 9.5, 4.4, 7.0, 2], [72, 93, 58, 11.0, 3.8, 8.5, 1], [60, 95, 72, 8.5, 4.6, 9.0, 2],
+    [82, 94, 42, 7.5, 3.5, 6.5, 0], [88, 96, 62, 10.0, 4.5, 7.5, 2], [78, 93, 82, 9.5, 4.0, 8.0, 1],
+    // NE & SE dense crowns
+    [98, 95, 28, 10.5, 4.2, 7.5, 1], [112, 93, 34, 8.5, 3.9, 9.5, 0], [106, 97, 48, 7.5, 4.6, 7.0, 2],
+    [118, 94, 58, 8.0, 3.8, 10.5, 1], [102, 95, 74, 11.0, 4.2, 8.0, 0], [116, 96, 86, 9.5, 4.6, 8.5, 2],
+    // SW trailing mass
+    [24, 94, 62, 8.5, 3.8, 9.0, 1], [34, 96, 78, 10.5, 4.3, 7.5, 2], [48, 93, 88, 9.0, 3.7, 7.0, 0],
+    [66, 95, 92, 8.0, 4.1, 6.5, 1], [92, 94, 90, 9.5, 3.9, 7.5, 2],
+    // Secondary sunlit high tufts to break flat canopy silhouette
+    [38, 99, 28, 5.5, 3.2, 4.5, 2], [64, 99, 64, 6.0, 3.4, 5.0, 2], [96, 99, 44, 5.5, 3.0, 4.5, 2],
+    [108, 99, 80, 6.0, 3.3, 5.0, 2], [40, 98, 82, 5.0, 2.8, 4.5, 2],
+  ];
+  for (const [lx, ly, lz, rx, ry, rz, tone] of leafPatches) {
+    const paint = tone === 2 ? sunLeaf : vineCanopy;
+    g.ellipsoid(lx, ly, lz, rx, ry, rz, paint);
+    if (tone !== 0) {
+      g.ellipsoid(lx + (lx % 5) - 2, ly + 2.2, lz + (lz % 5) - 2, rx * 0.58, ry * 0.65, rz * 0.58, sunLeaf);
     }
+  }
+
+  // Natural draping vine tendrils hanging slightly over the outer rafter eaves
+  const drapes = [
+    [[26, 91, 20], [23, 84, 15], [22, 76, 13]],
+    [[54, 92, 20], [56, 85, 14], [55, 79, 12]],
+    [[92, 92, 21], [94, 84, 15], [96, 77, 13]],
+    [[36, 92, 92], [34, 85, 99], [33, 77, 102]],
+    [[78, 92, 92], [80, 84, 98], [82, 76, 101]],
+    [[116, 92, 90], [121, 84, 96], [123, 77, 99]],
+    [[18, 91, 48], [14, 84, 46], [13, 78, 45]],
+    [[122, 91, 66], [126, 84, 68], [127, 77, 70]],
+  ];
+  for (const dpts of drapes) {
+    sweepTaper(g, dpts, 1.5, 1.1, darkVineWood);
+    const [tx, ty, tz] = dpts[1];
+    g.ellipsoid(tx, ty, tz, 3.8, 3.2, 3.4, vineCanopy);
+    const [ex, ey, ez] = dpts[2];
+    g.ellipsoid(ex, ey, ez, 2.8, 3.0, 2.8, sunLeaf);
   }
 
   // 12 pendulous purple-amethyst & jade-muscat grape clusters hanging beneath the rafters (y = 64..88)
@@ -1263,7 +1341,8 @@ function buildGrapeTimberPergolaV3(id, ctx) {
     [32, 82, true], [58, 84, true], [82, 84, false], [104, 34, false],
   ];
   for (const [cx, cz, isPurple] of clusters) {
-    g.box(cx, 85, cz, cx + 1, 91, cz + 1, darkVineWood);
+    g.box(cx, 85, cz, cx + 1, 94, cz + 1, darkVineWood);
+    g.ellipsoid(cx, 93, cz, 4.5, 2.8, 4.5, vineCanopy);
     lathe(
       g,
       cx,

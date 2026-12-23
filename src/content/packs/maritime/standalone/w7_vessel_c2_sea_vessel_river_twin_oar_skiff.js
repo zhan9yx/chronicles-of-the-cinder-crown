@@ -201,16 +201,42 @@ function __origBuildW13(idOrOpts = entryId, maybeOpts = {}) {
     g.box(CX - thwartSpan, DECK_Y, tz + 1, CX - thwartSpan + 1, DECK_Y + 4, tz + 4, oakDark, 'timber');
     g.box(CX + thwartSpan - 1, DECK_Y, tz + 1, CX + thwartSpan, DECK_Y + 4, tz + 4, oakDark, 'timber');
   }
-  // Twin iron oarlocks & resting wooden oars
+  // Twin iron oarlocks & clearly visible outboard rowing oars with paddle blades
+  const hempRope = paint('thatch', 0xc7a772);
   for (const side of [-1, 1]) {
     const ox = CX + side * 21;
     g.box(ox - 1, 16, 61, ox + 1, 19, 63, ironDark, 'iron');
-    strand(g, [[ox, 18, 62], [CX + side * 6, 15, 42]], ashOar, 0.7, 'timber');
+    // Oar loom handle angled slightly inboard over gunwale to resting thwart bracket
+    strand(g, [[CX + side * 12, 16, 68], [ox, 18, 62]], ashOar, 0.72, 'timber');
+    // Outboard oar shaft extending aft & outward past hull beam so twin oars read clearly
+    strand(g, [[ox, 18, 62], [CX + side * 23, 14, 34]], ashOar, 0.72, 'timber');
+    // Broad flat rowing paddle blade angled at the aft end
+    g.box(CX + side * 23 - (side < 0 ? 1 : 0), 12, 26, CX + side * 23 + (side > 0 ? 1 : 0), 15, 34, cedar, 'timber');
+    g.box(CX + side * 23, 13, 25, CX + side * 23, 14, 26, oakDark, 'timber');
   }
   // Light mast & yard spar (XPBD lugsail in clothParts)
   g.box(CX - 1, DECK_Y, 87, CX + 1, 59, 89, oakDark, 'timber');
   g.box(CX - 18, 54, 87, CX + 18, 56, 89, ashOar, 'timber');
   g.box(CX - 2, 58, 87, CX + 2, 60, 89, brass, 'iron');
+  // Lower boom/spar anchoring bottom edge of sail with subtle billow curve
+  g.box(CX - 16, 26, 87, CX + 16, 28, 89, ashOar, 'timber');
+  // Visible voxel hemp rigging lines/stays anchoring masthead to bow & gunwales (zero floating parts)
+  strand(g, [[CX, 58, 89], [CX, 20, 122]], hempRope, 0.55, 'fabric'); // forestay to bow stem
+  strand(g, [[CX, 56, 88], [CX - 20, 17, 84]], hempRope, 0.55, 'fabric'); // port shroud
+  strand(g, [[CX, 56, 88], [CX + 20, 17, 84]], hempRope, 0.55, 'fabric'); // starboard shroud
+  strand(g, [[CX - 16, 27, 88], [CX - 17, 17, 52]], hempRope, 0.5, 'fabric'); // port sheet/brace
+  strand(g, [[CX + 16, 27, 88], [CX + 17, 17, 52]], hempRope, 0.5, 'fabric'); // starboard sheet/brace
+  // Subtle curved canvas reefing-seam ribs bridging yard to boom for tactile sail silhouette
+  for (let sy = 28; sy <= 54; sy++) {
+    const u = (sy - 28) / 26;
+    const billowZ = Math.round(Math.sin(u * Math.PI) * 2.2);
+    const isSeam = sy === 36 || sy === 45;
+    for (let sx = CX - 15; sx <= CX + 15; sx += 1) {
+      if (isSeam || sx === CX - 15 || sx === CX + 15) {
+        g.set(sx, sy, 88 + billowZ, isSeam ? 0xcfb993 : 0xdccaa8, 'fabric');
+      }
+    }
+  }
   // Stern rudder & tiller
   g.box(CX - 1, 4, 2, CX + 1, 16, 8, oakDark, 'timber');
   g.box(CX - 1, 15, 8, CX + 1, 17, 22, ashOar, 'timber');

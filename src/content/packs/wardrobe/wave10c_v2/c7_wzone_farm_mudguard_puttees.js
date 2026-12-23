@@ -10,7 +10,7 @@ import { normalizeHexNumber, scaleLinearHex, hexNumberToString } from '../../../
 const FMP_ID = 'c7_wzone_farm_mudguard_puttees';
 const STEP = 0.01;
 const GAP = 0.024;
-const MATS = Object.freeze(['fabric', 'leather']);
+const MATS = Object.freeze(['fabric', 'leather', 'brass']);
 const KEEP = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 export const ASSET_ENTRY = Object.freeze({
@@ -47,15 +47,16 @@ export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
 function farmColors(o) {
   const s = o?.dyePalette && typeof o.dyePalette === 'object' ? o.dyePalette : {};
-  const cloth = normalizeHexNumber(s.primary, 0x5c4f3b);
-  const puttee = normalizeHexNumber(s.leather, 0x6b563a);
+  const cloth = normalizeHexNumber(s.primary, 0x4e6650);
+  const puttee = normalizeHexNumber(s.leather, 0x9e6232);
+  const brass = normalizeHexNumber(s.metal, 0xd4a442);
   return {
     primary: hexNumberToString(cloth),
     secondary: hexNumberToString(puttee),
-    accent: hexNumberToString(scaleLinearHex(puttee, 0.72)),
-    metal: hexNumberToString(0x7c7568),
+    accent: hexNumberToString(scaleLinearHex(puttee, 0.56)),
+    metal: hexNumberToString(brass),
     leather: hexNumberToString(puttee),
-    v: { cloth, mud: scaleLinearHex(cloth, 0.62), puttee, cord: scaleLinearHex(puttee, 0.60) },
+    v: { cloth, mud: scaleLinearHex(cloth, 0.72), puttee, cord: 0x472916, brass },
   };
 }
 
@@ -66,8 +67,9 @@ export function build(options = {}) {
   const g = new VoxelCraftGrid(50, 74, 42, { voxelSizeMeters: STEP, materialKeys: MATS });
   const cCloth = makeScaledPaint('silk', pal.v.cloth, STEP, { blendBase: 0.44 });
   const cMud = makeScaledPaint('silk', pal.v.mud, STEP, { blendBase: 0.48 });
-  const cPuttee = makeScaledPaint('timber', pal.v.puttee, STEP, { blendBase: 0.42 });
+  const cPuttee = makeScaledPaint('timber', pal.v.puttee, STEP, { blendBase: 0.40 });
   const cCord = makeScaledPaint('timber', pal.v.cord, STEP, { blendBase: 0.46 });
+  const cBrass = makeScaledPaint('metal', pal.v.brass, STEP, { blendBase: 0.24 });
 
   const cx = 25;
   const cz = 21;
@@ -83,7 +85,11 @@ export function build(options = {}) {
         if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
         if ((dx / (rx - 2.3)) ** 2 + (dz / (rz - 2.3)) ** 2 < 1.0) continue;
         const isBelt = y >= 68;
-        g.set(x, y, z, isBelt ? cCord(x, y, z) : cCloth(x, y, z), isBelt ? 2 : 1);
+        const isBuckle = isBelt && dz > 11 && Math.abs(dx) <= 2 && y >= 68 && y <= 70;
+        const isEyelet = isBelt && dz > 10 && (Math.abs(dx) === 6 || Math.abs(dx) === 10) && y === 69;
+        const col = (isBuckle || isEyelet) ? cBrass(x, y, z) : (isBelt ? cCord(x, y, z) : cCloth(x, y, z));
+        const mat = (isBuckle || isEyelet) ? 3 : (isBelt ? 2 : 1);
+        g.set(x, y, z, col, mat);
       }
     }
   }
@@ -134,8 +140,10 @@ export function build(options = {}) {
           // Enforce crisp daylight separation between left/right knee mudguards
           if (Math.abs(px - cx) < 2) continue;
           if (px >= 1 && px < 49 && pz >= 1 && pz < 41) {
-            const isBand = y % 4 === 0 || (y >= 24 && y <= 29);
-            g.set(px, y, pz, isBand ? cMud(px, y, pz) : cPuttee(px, y, pz), isBand ? 2 : 1);
+            const isBand = y % 4 === 0 || (y >= 25 && y <= 28);
+            const isStrapBuckle = (y === 26 || y === 27 || y === 12) && side * dx >= Math.floor(rxUse - 2) && Math.abs(dz) <= 1;
+            const col = isStrapBuckle ? cBrass(px, y, pz) : (isBand ? cCord(px, y, pz) : cPuttee(px, y, pz));
+            g.set(px, y, pz, col, isStrapBuckle ? 3 : 2);
           }
         }
       }

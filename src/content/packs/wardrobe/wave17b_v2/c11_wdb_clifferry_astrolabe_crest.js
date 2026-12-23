@@ -91,59 +91,126 @@ export function build(options = {}) {
     if (ix >= 2 && ix < 36 && iy >= 2 && iy < 28 && iz >= 2 && iz < 36) grid.set(ix, iy, iz, col, mat);
   };
 
-  // Hollow brass forehead circlet base band (y=6..9)
+  // Hollow brass forehead circlet base band (y=6..8) with smooth beveled rim
   const bandRx = 12.2;
   const bandRz = 12.6;
-  for (let a = 0; a < 180; a += 1) {
-    const th = (a / 180) * Math.PI * 2;
+  for (let a = 0; a < 360; a += 1) {
+    const th = (a / 360) * Math.PI * 2;
     const x = cx + Math.cos(th) * bandRx;
     const z = cz + Math.sin(th) * bandRz;
-    const isNotch = a % 15 === 0;
+    const isNotch = a % 30 === 0;
     for (let y = 6; y <= 8; y += 1) {
       put(x, y, z, isNotch ? mHi(x, y, z) : (y === 6 ? mBronze(x, y, z) : mGold(x, y, z)), y === 6 ? 3 : 1);
-      put(cx + Math.cos(th) * (bandRx - 1.1), y, cz + Math.sin(th) * (bandRz - 1.1), mBronze(x, y, z), 3);
+      put(cx + Math.cos(th) * (bandRx - 1.0), y, cz + Math.sin(th) * (bandRz - 1.0), mBronze(x, y, z), 3);
+    }
+    if (isNotch) {
+      put(x, 8.8, z, mHi(x, 9, z), 1);
     }
   }
 
-  // Tilted astrolabe meridian halo rising over crown (connected to circlet at +-X)
-  for (let a = 0; a <= 180; a += 1) {
-    const th = (a / 180) * Math.PI;
+  // Smooth thickened helper to stamp a rounded forged-brass cross-section along an arc
+  const stampArcPoint = (hx, hy, hz, primaryFn, secondaryFn, r = 1.05, isNode = false) => {
+    const ir = Math.ceil(r);
+    for (let dy = -ir; dy <= ir; dy += 1) {
+      for (let dz = -ir; dz <= ir; dz += 1) {
+        for (let dx = -ir; dx <= ir; dx += 1) {
+          if (dx * dx + dy * dy + dz * dz <= r * r + 0.12) {
+            const isTop = dy > 0;
+            const useHi = isNode && isTop;
+            put(
+              hx + dx,
+              hy + dy,
+              hz + dz,
+              useHi ? mHi(hx + dx, hy + dy, hz + dz) : (isTop ? primaryFn(hx + dx, hy + dy, hz + dz) : secondaryFn(hx + dx, hy + dy, hz + dz)),
+              isTop ? 1 : 3
+            );
+          }
+        }
+      }
+    }
+  };
+
+  // Tilted astrolabe meridian halo rising over crown (smooth thickened forged brass arch)
+  for (let a = 0; a <= 360; a += 1) {
+    const th = (a / 360) * Math.PI;
     const hx = cx + Math.cos(th) * 12.2;
     const hy = 8.0 + Math.sin(th) * 14.5;
     const hz = cz - Math.sin(th) * 2.2;
-    put(hx, hy, hz, mGold(hx, hy, hz), 1);
-    put(hx, hy - 0.8, hz, mBronze(hx, hy, hz), 3);
-    if (a % 30 === 0) {
-      put(hx, hy + 1.0, hz, mHi(hx, hy, hz), 1);
+    const isDegreeTick = a % 45 === 0 && a > 0 && a < 360;
+    stampArcPoint(hx, hy, hz, mGold, mBronze, isDegreeTick ? 1.2 : 0.98, isDegreeTick);
+  }
+
+  // Secondary slanted equatorial ring intersecting halo smoothly
+  for (let a = 0; a <= 360; a += 1) {
+    const th = (a / 360) * Math.PI;
+    const hx = cx + Math.cos(th) * 12.0;
+    const hy = 8.0 + Math.sin(th) * 9.6;
+    const hz = cz + Math.sin(th) * 5.6;
+    const isNode = a % 40 === 0 && a > 0 && a < 360;
+    stampArcPoint(hx, hy, hz, mGold, mBronze, isNode ? 1.12 : 0.92, isNode);
+  }
+
+  // Beveled brass bezel collar cradling the central sky-blue crystal compass diamond
+  const gemCy = 22;
+  const gemCz = cz - 1;
+  for (let a = 0; a < 120; a += 1) {
+    const th = (a / 120) * Math.PI * 2;
+    const bx = cx + Math.cos(th) * 3.1;
+    const bz = gemCz + Math.sin(th) * 3.1;
+    put(bx, gemCy - 1, bz, mBronze(bx, gemCy - 1, bz), 3);
+    put(bx, gemCy, bz, mGold(bx, gemCy, bz), 1);
+  }
+  // Four corner bevel prongs gripping the diamond's equatorial points
+  for (const [px, pz] of [[3, 0], [-3, 0], [0, 3], [0, -3]]) {
+    put(cx + px, gemCy - 2, gemCz + pz, mBronze(cx + px, gemCy - 2, gemCz + pz), 3);
+    put(cx + px, gemCy - 1, gemCz + pz, mGold(cx + px, gemCy - 1, gemCz + pz), 1);
+    put(cx + px, gemCy + 1, gemCz + pz, mHi(cx + px, gemCy + 1, gemCz + pz), 1);
+  }
+  // Brass lower cradle seat & upper finial cap
+  for (let dx = -1; dx <= 1; dx += 1) {
+    for (let dz = -1; dz <= 1; dz += 1) {
+      if (Math.abs(dx) + Math.abs(dz) <= 1) {
+        put(cx + dx, gemCy - 3, gemCz + dz, mBronze(cx + dx, gemCy - 3, gemCz + dz), 3);
+        put(cx + dx, gemCy + 3, gemCz + dz, mHi(cx + dx, gemCy + 3, gemCz + dz), 1);
+      }
     }
   }
-
-  // Secondary slanted equatorial ring intersecting halo
-  for (let a = 0; a <= 180; a += 1) {
-    const th = (a / 180) * Math.PI;
-    const hx = cx + Math.cos(th) * 12.0;
-    const hy = 8.0 + Math.sin(th) * 9.2;
-    const hz = cz + Math.sin(th) * 5.8;
-    put(hx, hy, hz, a % 20 === 0 ? mHi(hx, hy, hz) : mBronze(hx, hy, hz), a % 20 === 0 ? 1 : 3);
-  }
-
-  // Central sky-blue crystal compass diamond suspended at apex (y=19..26)
+  // Central sky-blue crystal compass diamond suspended at apex (y=19..25)
   for (let dy = -3; dy <= 3; dy += 1) {
     const span = 3 - Math.abs(dy);
     for (let dx = -span; dx <= span; dx += 1) {
       for (let dz = -span; dz <= span; dz += 1) {
         if (Math.abs(dx) + Math.abs(dz) <= span) {
           const inner = Math.abs(dy) <= 1 && Math.abs(dx) + Math.abs(dz) <= 1;
-          put(cx + dx, 22 + dy, cz - 1 + dz, inner ? mAz(cx + dx, 22 + dy, cz + dz) : mAzD(cx + dx, 22 + dy, cz + dz), 2);
+          const isEdge = Math.abs(dx) + Math.abs(dz) === span;
+          put(
+            cx + dx,
+            gemCy + dy,
+            gemCz + dz,
+            inner || dy >= 2 ? mAz(cx + dx, gemCy + dy, gemCz + dz) : (isEdge ? mAzD(cx + dx, gemCy + dy, gemCz + dz) : mAz(cx + dx, gemCy + dy, gemCz + dz)),
+            2
+          );
         }
       }
     }
   }
-  // Front forehead pointer crest linking circlet to brow diamond
+
+  // Front forehead pointer crest linking circlet to brow diamond with beveled gold frame
   for (let y = 7; y <= 14; y += 1) {
-    const w = y >= 11 && y <= 12 ? 2 : (y >= 9 ? 1 : 0);
+    const w = y >= 11 && y <= 12 ? 2 : (y >= 9 && y <= 13 ? 1 : 0);
     for (let dx = -w; dx <= w; dx += 1) {
-      put(cx + dx, y, cz + 12.6, (y === 11 && dx === 0) ? mAz(cx, y, cz) : mGold(cx + dx, y, cz), (y === 11 && dx === 0) ? 2 : 1);
+      const isGem = y === 11 && dx === 0;
+      const isRim = Math.abs(dx) === w || y === 14;
+      put(
+        cx + dx,
+        y,
+        cz + 12.6,
+        isGem ? mAz(cx, y, cz + 13) : (isRim ? mHi(cx + dx, y, cz + 13) : mGold(cx + dx, y, cz + 13)),
+        isGem ? 2 : 1
+      );
+      if (Math.abs(dx) <= 1 && y >= 8 && y <= 12) {
+        put(cx + dx, y, cz + 11.7, mBronze(cx + dx, y, cz + 12), 3);
+      }
     }
   }
 

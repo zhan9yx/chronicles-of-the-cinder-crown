@@ -65,7 +65,7 @@ export function buildVisual(ctx = {}) {
       }
     }
   }
-  // Flared rigid leather collar + embossed brass front clasp & peeking gold coins (y = 17..21)
+  // Flared rigid leather collar + layered stacked gold coin discs inside mouth (y = 17..20)
   for (let y = 17; y <= 20; y++) {
     const r = 3.6 + (y - 17) * 0.7;
     for (let z = 0; z < 18; z++) {
@@ -73,15 +73,41 @@ export function buildVisual(ctx = {}) {
         const d = Math.hypot(x - cx, z - cz);
         if (d <= r && d >= r - 1.5) {
           grid.set(x, y, z, 0x7c4a2a, 'leather_dark');
-        } else if (d < r - 1.5 && y <= 19) {
-          grid.set(x, y, z, ((x + z) & 1) ? 0xf5c542 : 0xdba428, 'brass');
+        } else if (d < r - 1.5 && y === 17) {
+          // Recessed dark leather lining beneath coins
+          grid.set(x, y, z, 0x4f2d18, 'leather_dark');
         }
       }
     }
   }
-  // Front hammered brass emblem buckle
-  grid.box(8, 7, 14, 11, 10, 16, 0xd9a432, 'brass');
-  grid.box(9, 8, 15, 10, 9, 16, 0xf6d365, 'brass');
+  // Stacked & overlapping gold coin discs peeking from the pouch mouth
+  const coinDiscs = [
+    { x: 8.6, z: 7.7, y: 18, r: 2.05, face: 0xe3ac2a, rim: 0xb8811a },
+    { x: 10.6, z: 9.1, y: 18, r: 1.95, face: 0xdca426, rim: 0xb07c18 },
+    { x: 8.4, z: 9.4, y: 19, r: 1.9, face: 0xf0be3e, rim: 0xc28a1d },
+    { x: 10.4, z: 7.8, y: 19, r: 1.85, face: 0xf5c84d, rim: 0xc99322 },
+    { x: 8.8, z: 8.1, y: 20, r: 1.55, face: 0xfada6e, rim: 0xd49c28 },
+  ];
+  for (const c of coinDiscs) {
+    for (let z = 0; z < 18; z++) {
+      for (let x = 0; x < 20; x++) {
+        const d = Math.hypot(x - c.x, z - c.z);
+        if (d <= c.r) {
+          grid.set(x, c.y, z, d > c.r - 0.7 ? c.rim : c.face, 'brass');
+        }
+      }
+    }
+  }
+  // Slim beveled front hammered brass medallion clasp (1 voxel proud at z=15, corners chamfered)
+  for (let y = 7; y <= 10; y++) {
+    for (let x = 8; x <= 11; x++) {
+      const isCorner = (x === 8 || x === 11) && (y === 7 || y === 10);
+      if (isCorner) continue;
+      const isInner = (x === 9 || x === 10) && (y === 8 || y === 9);
+      grid.set(x, y, 14, 0x9e6e1a, 'brass');
+      grid.set(x, y, 15, isInner ? 0xf5cf5e : 0xc48f26, 'brass');
+    }
+  }
 
   ctx.inspectGrid?.(grid, 'root');
   return buildCraftAssetHandle(ASSET_ID, grid, {

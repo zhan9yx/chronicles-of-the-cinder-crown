@@ -911,13 +911,13 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
       `leg_${id}_upper`,
       'torso',
       [sx, 41, z],
-      [evenLo(sx - 5), evenLo(21), evenLo(z - 5)],
-      [sx + 5, 47, z + 6],
+      [evenLo(sx - 6), evenLo(21), evenLo(z - 6)],
+      [sx + 6, 48, z + 7],
       ({ sweep }) => {
         sweep([
-            { x: sx, y: 43, z: z, rx: 3.8, ryTop: 3.8, ryBot: 3.8 },
-            { x: sx, y: 32, z: z, rx: 3.1, ryTop: 3.1, ryBot: 3.1 },
-            { x: sx, y: 23, z: kneeZ, rx: 2.4, ryTop: 2.4, ryBot: 2.4 },
+            { x: sx, y: 44, z: z, rx: 4.8, ryTop: 5.2, ryBot: 5.2 },
+            { x: sx, y: 33, z: z, rx: 4.0, ryTop: 4.2, ryBot: 4.2 },
+            { x: sx, y: 23, z: kneeZ, rx: 3.0, ryTop: 3.1, ryBot: 3.1 },
           ], (x, y) => (y >= 28 ? PAL.stormBlue : PAL.silverLight));
       }
     );
@@ -927,12 +927,12 @@ function sculptBoneWithMat(rigHandle, name, parent, pivot, lo, hi, draw) {
       `leg_${id}_upper`,
       [sx, 23, kneeZ],
       [evenLo(sx - 4), evenLo(4), evenLo(kneeZ - 4)],
-      [sx + 4, 26, talonZ + 4],
+      [sx + 4, 26, talonZ + 5],
       ({ sweep }) => {
         sweep([
-            { x: sx, y: 24, z: kneeZ, rx: 2.3, ryTop: 2.3, ryBot: 2.3 },
-            { x: sx, y: 13, z: talonZ - 1, rx: 2.0, ryTop: 2.0, ryBot: 2.0 },
-            { x: sx, y: 5, z: talonZ, rx: 1.9, ryTop: 1.9, ryBot: 1.9 },
+            { x: sx, y: 24, z: kneeZ, rx: 2.7, ryTop: 2.8, ryBot: 2.8 },
+            { x: sx, y: 13, z: talonZ - 1, rx: 2.2, ryTop: 2.3, ryBot: 2.3 },
+            { x: sx, y: 5, z: talonZ, rx: 2.1, ryTop: 2.1, ryBot: 2.1 },
           ], (x, y) => (y >= 17 ? PAL.silverLight : PAL.talonGold));
       }
     );

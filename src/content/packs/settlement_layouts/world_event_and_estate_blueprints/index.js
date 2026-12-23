@@ -231,6 +231,172 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c9_blp_whitebirch_spring_villa: Object.freeze({ mod: _p4bMod17, vs: 0.0625, span: Object.freeze([200, 156, 172]), bounds: Object.freeze({ min: Object.freeze({ x: -5.9688, y: 0, z: -5.2188 }), max: Object.freeze({ x: 5.9688, y: 9.1875, z: 5.2188 }) }) }),
   c9_blp_windmill_granary_estate: Object.freeze({ mod: _p4bMod18, vs: 0.0625, span: Object.freeze([252, 224, 184]), bounds: Object.freeze({ min: Object.freeze({ x: -7.3125, y: -0.875, z: -4.7188 }), max: Object.freeze({ x: 7.3125, y: 11.3125, z: 4.7188 }) }) }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+function _splitMatteBufferSemantic(buf, classify) {
+  const pos = buf.positions;
+  const nrm = buf.normals;
+  const col = buf.colors;
+  const idx = buf.indices;
+  if (!pos || !col || !idx || idx.length === 0) return [buf];
+  const buckets = new Map();
+  const triCount = idx.length / 3;
+  for (let t = 0; t < triCount; t += 1) {
+    const i0 = idx[t * 3];
+    const i1 = idx[t * 3 + 1];
+    const i2 = idx[t * 3 + 2];
+    const r = Math.round(((col[i0 * 3] + col[i1 * 3] + col[i2 * 3]) / 3) * 255);
+    const gr = Math.round(((col[i0 * 3 + 1] + col[i1 * 3 + 1] + col[i2 * 3 + 1]) / 3) * 255);
+    const b = Math.round(((col[i0 * 3 + 2] + col[i1 * 3 + 2] + col[i2 * 3 + 2]) / 3) * 255);
+    const y = (pos[i0 * 3 + 1] + pos[i1 * 3 + 1] + pos[i2 * 3 + 1]) / 3;
+    const key = classify(y, r, gr, b);
+    let bk = buckets.get(key);
+    if (!bk) {
+      bk = { pos: [], nrm: [], col: [], idx: [], map: new Map() };
+      buckets.set(key, bk);
+    }
+    for (const vi of [i0, i1, i2]) {
+      let nvi = bk.map.get(vi);
+      if (nvi === undefined) {
+        nvi = bk.pos.length / 3;
+        bk.map.set(vi, nvi);
+        bk.pos.push(pos[vi * 3], pos[vi * 3 + 1], pos[vi * 3 + 2]);
+        if (nrm) bk.nrm.push(nrm[vi * 3], nrm[vi * 3 + 1], nrm[vi * 3 + 2]);
+        bk.col.push(col[vi * 3], col[vi * 3 + 1], col[vi * 3 + 2]);
+      }
+      bk.idx.push(nvi);
+    }
+  }
+  const out = [];
+  for (const [key, bk] of buckets) {
+    out.push({
+      ...buf,
+      materialKey: key,
+      name: buf.name ? buf.name.replace('matte_voxel', key) : key,
+      positions: new Float32Array(bk.pos),
+      normals: nrm ? new Float32Array(bk.nrm) : undefined,
+      colors: new Float32Array(bk.col),
+      indices: bk.pos.length / 3 > 65535 ? new Uint32Array(bk.idx) : new Uint16Array(bk.idx),
+    });
+  }
+  return out;
+}
+
+function _retagHandleMatte(handle, classify) {
+  const o3d = handle?.object3D;
+  if (!o3d || !Array.isArray(o3d.buffers)) return handle;
+  const nextBuffers = [];
+  for (const buf of o3d.buffers) {
+    if (buf && buf.materialKey === 'matte_voxel') {
+      nextBuffers.push(..._splitMatteBufferSemantic(buf, classify));
+    } else {
+      nextBuffers.push(buf);
+    }
+  }
+  o3d.buffers = nextBuffers;
+  if (Array.isArray(o3d.children) && o3d.children.length > 0) {
+    const nextChildren = [];
+    for (const ch of o3d.children) {
+      if (ch?.name === 'voxel_craft_matte_voxel') continue;
+      if (ch && Array.isArray(ch.buffers) && ch.buffers.some((b) => b?.materialKey === 'matte_voxel')) {
+        const chBufs = [];
+        for (const b of ch.buffers) {
+          if (b?.materialKey === 'matte_voxel') chBufs.push(..._splitMatteBufferSemantic(b, classify));
+          else chBufs.push(b);
+        }
+        nextChildren.push({ ...ch, buffers: chBufs });
+      } else {
+        nextChildren.push(ch);
+      }
+    }
+    o3d.children = nextChildren;
+  }
+  return handle;
+}
+
+function _classifyCampMaterial(y, r, gr, b) {
+  if (y <= 0.45 && Math.abs(r - gr) < 28 && Math.abs(gr - b) < 28) return 'ashlar';
+  if (b > r + 15 && b > gr - 5) return 'fabric';
+  if (r > gr + 35 && r > b + 35) return y > 4.2 ? 'tile' : 'fabric';
+  if (r > 190 && gr > 180 && b > 165) return y > 3.8 ? 'fabric' : 'plaster';
+  if (r > gr + 10 && gr > b + 12) return 'timber';
+  return 'ashlar';
+}
+
+function _wrapPodSB4Entry(entry) {
+  if (entry.id === 'c9_blp_steppe_felt_trade_camp') {
+    const wrappedBuild = (ctx = {}) => {
+      const h = _p45Mod1.build(ctx);
+      if (h && Array.isArray(h.clothParts)) {
+        // Shift inner front saffron banners outward slightly so front arch plaque stays clean
+        h.clothParts = Object.freeze(
+          h.clothParts.map((cp, idx) => {
+            if (idx === 1 && cp.position?.[2] > 4) {
+              return Object.freeze({ ...cp, position: Object.freeze([-1.95, 3.8125, 4.6563]), size: Object.freeze([0.58, 1.45]) });
+            }
+            if (idx === 2 && cp.position?.[2] > 4) {
+              return Object.freeze({ ...cp, position: Object.freeze([1.85, 3.8125, 4.6563]), size: Object.freeze([0.58, 1.45]) });
+            }
+            return cp;
+          })
+        );
+      }
+      _retagHandleMatte(h, _classifyCampMaterial);
+      if (h && h.spec) {
+        h.spec = Object.freeze({ ...h.spec, voxelSizeMeters: 0.0625 });
+      }
+      return h;
+    };
+    return Object.freeze({
+      ...entry,
+      budget: Object.freeze({ ...entry.budget, voxelSizeMeters: 0.0625 }),
+      buildVisual: wrappedBuild,
+    });
+  }
+  if (entry.id === 'c9_blp_twin_wagon_caravan_camp') {
+    const wrappedBuild = (ctx = {}) => {
+      const h = _p45Mod2.build(ctx);
+      if (h && Array.isArray(h.clothParts)) {
+        // Restore two hanging teal cloth banners/flaps snapped cleanly beneath the front entry arch beam
+        const tealArchBanners = [
+          Object.freeze({
+            position: Object.freeze([-1.15, 3.02, 6.625]),
+            size: Object.freeze([0.62, 1.08]),
+            rotation: Object.freeze([0, 0, 0]),
+            tint: 0x236a78,
+            pin: 'top',
+            amplitude: 0.06,
+            phase: 0.4,
+          }),
+          Object.freeze({
+            position: Object.freeze([1.21, 3.02, 6.625]),
+            size: Object.freeze([0.62, 1.08]),
+            rotation: Object.freeze([0, 0, 0]),
+            tint: 0x236a78,
+            pin: 'top',
+            amplitude: 0.06,
+            phase: 1.5,
+          }),
+        ];
+        h.clothParts = Object.freeze([...h.clothParts, ...tealArchBanners]);
+      }
+      _retagHandleMatte(h, _classifyCampMaterial);
+      if (h && h.spec) {
+        h.spec = Object.freeze({ ...h.spec, voxelSizeMeters: 0.0625 });
+      }
+      return h;
+    };
+    return Object.freeze({
+      ...entry,
+      budget: Object.freeze({ ...entry.budget, voxelSizeMeters: 0.0625 }),
+      buildVisual: wrappedBuild,
+    });
+  }
+  return entry;
+}
+
+const _phase2AppliedPack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+export const pack = Object.freeze({
+  ..._phase2AppliedPack,
+  entries: Object.freeze(_phase2AppliedPack.entries.map(_wrapPodSB4Entry)),
+});
 
 export default pack;

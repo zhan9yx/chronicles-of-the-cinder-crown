@@ -262,20 +262,6 @@ function buildMandrakeCreamStew(g, pal, isLod1) {
     }
   }
 
-  // 5. Soft rising translucent steam wisps (gy = 17..24)
-  const wisps = isLod1
-    ? [
-        [cx - 3, 18, cz - 1], [cx - 2, 20, cz - 1], [cx - 2, 22, cz],
-        [cx + 3, 18, cz + 2], [cx + 4, 20, cz + 1],
-      ]
-    : [
-        [cx - 3, 17, cz - 1], [cx - 2, 18, cz - 1], [cx - 2, 19, cz], [cx - 1, 20, cz], [cx - 2, 21, cz + 1], [cx - 1, 22, cz + 1], [cx - 1, 23, cz],
-        [cx + 3, 17, cz + 2], [cx + 3, 18, cz + 1], [cx + 4, 19, cz + 1], [cx + 3, 20, cz], [cx + 4, 21, cz], [cx + 3, 22, cz - 1],
-        [cx, 18, cz - 3], [cx + 1, 19, cz - 3], [cx, 20, cz - 2], [cx + 1, 21, cz - 2],
-      ];
-  for (const [wx, wy, wz] of wisps) {
-    g.set(wx, wy, wz, pal.steamWisp(wx, wy, wz), 'glazed_ceramic');
-  }
   // Subtle arcane mandrake-essence bioluminescent droplets simmering on the stew surface (emissive_rune)
   const mandrakeGlow = [
     [16, 15, 22], [19, 15, 25], [22, 15, 20], [24, 15, 24], [18, 15, 19],
@@ -382,7 +368,6 @@ export function build(id = ASSET_ID, ctx = {}) {
     breadCrumb: paint('plaster', 0xf0deb4),
     breadFlour: paint('plaster', 0xf7f0df),
 
-    steamWisp: paint('glaze', 0xedf5f7),
   };
 
   // 1. Wrought-iron trivet grounded flush at gy = 0
@@ -391,7 +376,7 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 2. Gleaming riveted red-copper stew pot with brass loop handles
   buildCopperStewPot(g, pal, isLod1);
 
-  // 3. Velvety ivory-cream herb stew with mandrake root, mushrooms, thyme & steam
+  // 3. Velvety ivory-cream herb stew with mandrake root, mushrooms, thyme
   buildMandrakeCreamStew(g, pal, isLod1);
 
   // 4. Glazed side saucer with crusty hearth bread wedge

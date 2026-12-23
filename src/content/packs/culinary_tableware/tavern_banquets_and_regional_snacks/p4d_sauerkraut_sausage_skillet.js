@@ -251,20 +251,6 @@ function buildBratwurstsAndOnions(g, pal, isLod1) {
     }
   }
 
-  // Light curling steam wisps rising gently above the hot sausages
-  const wisps = isLod1
-    ? [
-        [20, 14, 18], [21, 16, 18], [20, 18, 19],
-        [29, 14, 26], [30, 16, 26],
-      ]
-    : [
-        [19, 14, 18], [20, 15, 18], [20, 16, 19], [21, 17, 19], [20, 18, 20], [21, 19, 20],
-        [28, 14, 26], [29, 15, 26], [29, 16, 25], [30, 17, 25], [29, 18, 24],
-        [24, 15, 22], [25, 16, 22], [24, 17, 23],
-      ];
-  for (const [wx, wy, wz] of wisps) {
-    g.set(wx, wy, wz, pal.steamWisp(wx, wy, wz), 'translucent_crystal');
-  }
 }
 
 /**
@@ -347,7 +333,6 @@ export function build(id = ASSET_ID, ctx = {}) {
     mustardBright: paint('plaster', 0xf0c22e),
     mustardSeed: paint('plaster', 0x4f3014),
 
-    steamWisp: paint('glaze', 0xeef5f7),
   };
 
   // 1. Slatted oak trivet grounded flush at gy = 0
@@ -359,7 +344,7 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 3. Heaped pale golden-ivory shredded sauerkraut with caraway seeds
   buildSauerkrautBed(g, pal, isLod1);
 
-  // 4. Curved char-striped bratwursts, caramelized onion rings & steam wisps
+  // 4. Curved char-striped bratwursts, caramelized onion rings
   buildBratwurstsAndOnions(g, pal, isLod1);
 
   // 5. Tiny stoneware ramekin with coarse-grain yellow mustard on the side

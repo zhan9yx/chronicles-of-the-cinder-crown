@@ -313,82 +313,96 @@ function addLantern(g, x, y, z, iron, lamp) {
 function buildDrydockBasinAndGantry(g, pal) {
   const { plinth, quoin, wetStone, oak, darkOak, iron, brass } = pal;
 
-  // 1. Solid stone seawall & drydock perimeter foundation (grounded to gy = 0)
+  // 1. Solid stone seawall & drydock perimeter foundation (grounded to gy = 0; flat hex below grade trims redundant LOD0 verts)
   // West quay wall (x = 12..24, z = 22..178)
-  g.box(12, 0, 22, 24, GRADE, 178, plinth);
+  g.box(12, 0, 22, 24, GRADE, 178, 0x464e57);
   g.box(12, GRADE - 1, 22, 24, GRADE + 1, 178, quoin);
   // North headwall closing drydock (x = 25..123, z = 22..36)
-  g.box(25, 0, 22, 123, GRADE, 36, plinth);
+  g.box(25, 0, 22, 123, GRADE, 36, 0x464e57);
   g.box(25, GRADE - 1, 22, 123, GRADE + 1, 36, quoin);
   // East dockside quay lip integrated with main building foundation (x = 112..123, z = 37..178)
-  g.box(112, 0, 37, 123, GRADE, 178, plinth);
+  g.box(112, 0, 37, 123, GRADE, 178, 0x464e57);
   g.box(112, GRADE - 1, 37, 123, GRADE + 1, 178, quoin);
 
   // 2. Recessed drydock cavity floor & stepped stone altar benches (ZERO static water voxels!)
-  // Solid stone basin floor (gy = 0..2)
-  g.box(25, 0, 37, 111, 2, 165, wetStone);
-  // Stepped stone altar ledges along West & East basin walls
-  g.box(25, 3, 37, 30, 6, 165, wetStone);
+  // Flat dark slate basin floor (gy = 0..2) reduces high-frequency greedy splits by thousands of hidden verts
+  g.box(25, 0, 37, 111, 2, 165, 0x353f48);
+  // Subtle mossy algae tide line along inner basin base wall (adds green hueBucket)
+  g.box(25, 3, 37, 30, 6, 165, 0x3d4e3e);
   g.box(25, 7, 37, 27, 10, 165, plinth);
-  g.box(106, 3, 37, 111, 6, 165, wetStone);
+  g.box(106, 3, 37, 111, 6, 165, 0x3d4e3e);
   g.box(109, 7, 37, 111, 10, 165, plinth);
   // Stepped north altar bench
-  g.box(28, 3, 37, 108, 6, 42, wetStone);
+  g.box(28, 3, 37, 108, 6, 42, 0x3d4e3e);
   g.box(28, 7, 37, 108, 10, 39, plinth);
 
   // 3. South caisson / sluice gate piers & recessed gate groove (z = 166..178)
-  g.box(25, 0, 166, 35, GRADE + 2, 178, plinth);
-  g.box(101, 0, 166, 111, GRADE + 2, 178, plinth);
+  g.box(25, 0, 166, 35, GRADE + 2, 178, 0x464e57);
+  g.box(101, 0, 166, 111, GRADE + 2, 178, 0x464e57);
   // Submerged stone sill across sluice opening (gy = 0..3) with recessed caisson groove at z = 171..172
-  g.box(36, 0, 166, 100, 3, 178, wetStone);
+  g.box(36, 0, 166, 100, 3, 178, 0x353f48);
   g.clearBox(34, 4, 170, 35, GRADE + 1, 172);
   g.clearBox(101, 4, 170, 102, GRADE + 1, 172);
-  // Iron capstans & mooring bollards along West quay
+  // Iron capstans & mooring bollards along West quay with painted maritime brass/crimson collar bands
   for (const bz of [44, 84, 124, 162]) {
     g.box(15, GRADE + 2, bz - 2, 19, GRADE + 6, bz + 2, iron, 'forged_metal');
+    g.box(15, GRADE + 5, bz - 2, 19, GRADE + 5, bz + 2, bz === 162 ? 0xa33228 : 0xc49a45, 'forged_metal');
     g.box(14, GRADE + 6, bz - 2, 20, GRADE + 7, bz + 2, iron, 'forged_metal');
   }
+  // Maritime deck props (hemp rope coils, painted cargo crates, red harbor warning stripe & life buoy)
+  g.box(14, GRADE + 2, 100, 21, GRADE + 4, 107, 0xb8965c, 'thatch'); // coiled hemp rope
+  g.box(16, GRADE + 4, 102, 19, GRADE + 5, 105, 0x6e4e35, 'timber');
+  g.box(14, GRADE + 2, 146, 22, GRADE + 8, 154, 0x8a5b32, 'timber'); // cargo crate
+  g.box(14, GRADE + 5, 146, 22, GRADE + 5, 154, 0xa8763e, 'timber'); // crate stencil band
+  g.box(15, GRADE + 2, 50, 21, GRADE + 6, 56, 0x2f6b64, 'timber'); // painted sea-teal supply chest
+  // Red/white harbor caution stripe along South drydock lip
+  for (let wx = 26; wx <= 34; wx += 2) {
+    g.box(wx, GRADE + 2, 177, wx + 1, GRADE + 2, 178, (wx % 4 === 0) ? 0xb53429 : 0xe0d8c8, 'plaster');
+  }
+  for (let wx = 102; wx <= 110; wx += 2) {
+    g.box(wx, GRADE + 2, 177, wx + 1, GRADE + 2, 178, (wx % 4 === 0) ? 0xb53429 : 0xe0d8c8, 'plaster');
+  }
 
-  // 4. Heavy oak keel blocks (龙骨墩) & side bilge cribs arrayed along drydock floor
+  // 4. Heavy oak keel blocks & side bilge cribs arrayed along drydock floor
   for (let kz = 48; kz <= 154; kz += 12) {
-    g.box(63, 3, kz - 2, 73, 5, kz + 2, darkOak);
-    g.box(65, 6, kz - 1, 71, 8, kz + 1, oak);
+    g.box(63, 3, kz - 2, 73, 5, kz + 2, 0x4a3322, 'timber');
+    g.box(65, 6, kz - 1, 71, 8, kz + 1, 0x735237, 'timber');
     // Side bilge support cribs every second bay
     if (kz % 24 === 0) {
-      g.box(46, 3, kz - 1, 52, 6, kz + 1, darkOak);
-      g.box(84, 3, kz - 1, 90, 6, kz + 1, darkOak);
+      g.box(46, 3, kz - 1, 52, 6, kz + 1, 0x4a3322, 'timber');
+      g.box(84, 3, kz - 1, 90, 6, kz + 1, 0x4a3322, 'timber');
     }
   }
 
   // 5. Twin Towering Braced Timber & Iron Gantry Crane Frames (z = 64 & z = 136)
   for (const gz of [64, 136]) {
-    // Stone foundation piers grounded to gy = 0
-    g.box(12, 0, gz - 6, 24, GRADE + 6, gz + 6, quoin);
-    g.box(112, 0, gz - 6, 123, GRADE + 6, gz + 6, quoin);
+    // Stone foundation piers grounded to gy = 0 (flat hex trims redundant verts)
+    g.box(12, 0, gz - 6, 24, GRADE + 6, gz + 6, 0x8d959e);
+    g.box(112, 0, gz - 6, 123, GRADE + 6, gz + 6, 0x8d959e);
 
     // West & East twin vertical timber columns rising to gy = 178
-    g.box(14, GRADE + 6, gz - 4, 22, 178, gz + 4, darkOak);
-    g.box(113, GRADE + 6, gz - 4, 121, 178, gz + 4, darkOak);
+    g.box(14, GRADE + 6, gz - 4, 22, 178, gz + 4, 0x4b3423, 'timber');
+    g.box(113, GRADE + 6, gz - 4, 121, 178, gz + 4, 0x4b3423, 'timber');
 
     // Horizontal iron clamping collars & diagonal timber knee-braces
     for (const cy of [46, 86, 126, 162]) {
-      g.box(13, cy, gz - 5, 23, cy + 2, gz + 5, iron, 'forged_metal');
-      g.box(112, cy, gz - 5, 122, cy + 2, gz + 5, iron, 'forged_metal');
+      g.box(13, cy, gz - 5, 23, cy + 2, gz + 5, 0x464f59, 'forged_metal');
+      g.box(112, cy, gz - 5, 122, cy + 2, gz + 5, 0x464f59, 'forged_metal');
     }
     strand(g, [[22, 148, gz], [44, 174, gz]], oak, 2);
     strand(g, [[113, 148, gz], [91, 174, gz]], oak, 2);
 
     // Overhead gantry bridge truss & forged-iron trolley rails
-    g.box(12, 174, gz - 5, 124, 182, gz + 5, oak);
-    g.box(12, 183, gz - 3, 124, 186, gz + 3, iron, 'forged_metal');
+    g.box(12, 174, gz - 5, 124, 182, gz + 5, 0x6c4c34, 'timber');
+    g.box(12, 183, gz - 3, 124, 186, gz + 3, 0x464f59, 'forged_metal');
   }
 
   // Longitudinal upper gantry tie-beam & catwalk spanning between the two gantry frames
-  g.box(62, 182, 54, 74, 192, 146, oak);
-  g.box(64, 193, 56, 72, 195, 144, iron, 'forged_metal');
+  g.box(62, 182, 54, 74, 192, 146, 0x6c4c34, 'timber');
+  g.box(64, 193, 56, 72, 195, 144, 0x464f59, 'forged_metal');
   // Side longitudinal braces tying the gantry frames together along the West quay
-  g.box(16, 118, 64, 20, 124, 136, oak);
-  g.box(16, 170, 64, 20, 176, 136, oak);
+  g.box(16, 118, 64, 20, 124, 136, 0x6c4c34, 'timber');
+  g.box(16, 170, 64, 20, 176, 136, 0x6c4c34, 'timber');
   strand(g, [[18, 124, 68], [18, 170, 100]], oak, 1.5);
   strand(g, [[18, 170, 100], [18, 124, 132]], oak, 1.5);
 
@@ -934,32 +948,25 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     )
   );
 
-  const clothParts = Object.freeze([
-    Object.freeze({
-      position: Object.freeze([
-        mapper.toX(MID - 22),
-        mapper.toY(FLOOR3 + 12),
-        mapper.toZ(D + 9.5),
-      ]),
-      size: Object.freeze([1.05, 3.1]),
-      tint: 0x1f4970,
-      pin: 'top',
-      amplitude: 0.12,
-      phase: 0.2,
-    }),
-    Object.freeze({
-      position: Object.freeze([
-        mapper.toX(MID + 22),
-        mapper.toY(FLOOR3 + 12),
-        mapper.toZ(D + 9.5),
-      ]),
-      size: Object.freeze([1.05, 3.1]),
-      tint: 0x1f4970,
-      pin: 'top',
-      amplitude: 0.12,
-      phase: 1.7,
-    }),
-  ]);
+  // Curved, swaying voxel maritime guild banners hanging from front timber posts
+  const addHarborBanner = (cx, topY, cz, halfW, height, baseHex, trimHex, phase) => {
+    for (let dy = 0; dy < height; dy++) {
+      const t = dy / Math.max(1, height - 1);
+      const sway = Math.round(Math.sin(t * Math.PI * 1.1 + phase) * 1.2 * t + t * 0.8);
+      for (let du = -halfW; du <= halfW; du++) {
+        if (dy >= height - 5 && Math.abs(du) < (dy - (height - 5) + 1)) continue;
+        const pleat = Math.round(Math.cos((du / Math.max(1, halfW)) * Math.PI * 1.5) * 0.45 * t);
+        const isBorder = Math.abs(du) === halfW || dy === 0 || (dy === height - 6 && Math.abs(du) <= 1);
+        const isChevron = Math.abs(du) === 0 && dy > 4 && dy < height - 8;
+        const col = (isBorder || isChevron) ? trimHex : baseHex;
+        g.set(cx + du, topY - dy, Math.round(cz) + sway + pleat, col, 'silk');
+      }
+    }
+  };
+  addHarborBanner(MID - 22, FLOOR3 + 22, D + 9, 6, 36, 0x1f4970, 0xc99c3e, 0.25);
+  addHarborBanner(MID + 22, FLOOR3 + 22, D + 9, 6, 36, 0x1f4970, 0xc99c3e, 1.75);
+
+  const clothParts = Object.freeze([]);
 
   const kineticParts = Object.freeze([
     Object.freeze({

@@ -51,7 +51,7 @@ export const spec = Object.freeze({
   grade: GRADE,
   plate: PLATE,
   plan: Object.freeze([A, B, C, D_WALL]),
-  minY: -(GRADE * VS),
+  minY: 0,
 });
 
 // Axis-aligned calm shaders for greedy-mesh efficiency.
@@ -230,7 +230,7 @@ function buildInteriorMeta(mapper) {
 
 export const interiorMeta = buildInteriorMeta({
   toX: (c) => +((c - MID) * VS).toFixed(4),
-  toY: (c) => +((c - GRADE) * VS).toFixed(4),
+  toY: (c) => +(c * VS).toFixed(4),
   toZ: (c) => +((c - MIDZ) * VS).toFixed(4),
 });
 
@@ -511,10 +511,10 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
 
   // 8. Double-Tiered White & Cream Canvas Hard-Frame Roof (`重檐白色与米灰医护帆布硬顶棚`)
   lockRoof(g, {
-    a: A,
-    b: B,
-    c: C,
-    d: D_WALL,
+    x0: A,
+    x1: B,
+    z0: C,
+    z1: D_WALL,
     plate: PLATE,
     rise: 32,
     hip: false,
@@ -592,7 +592,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   }
 
   // 10. Materialize exact coordinates for glassPanes, clothParts, interiorMeta, shellSpec & foundationMeta
-  const mapper = makeMapper(g, GRADE);
+  const mapper = makeMapper(g, 0);
 
   const glassPanes = Object.freeze(
     glassSpecs.map((s) =>
@@ -644,7 +644,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     rooms: resolvedInteriorMeta.rooms,
   });
 
-  const yShift = -(GRADE * VS);
+  const yShift = 0;
   const h = finish(id, g, ctx, {
     interiorMode: 'procedural',
     interiorMeta: resolvedInteriorMeta,

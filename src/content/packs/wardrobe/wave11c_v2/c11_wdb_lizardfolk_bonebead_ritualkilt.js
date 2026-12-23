@@ -46,14 +46,26 @@ export const ASSET_ENTRY = Object.freeze({
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
 function sculptBeadFringe(grid, cx, cz, cBone, cCord) {
-  for (let ang = 0; ang < 36; ang += 3) {
+  // Primary perimeter bone-bead tassels around front & back hems (skip side slits)
+  for (let ang = 0; ang < 36; ang += 2) {
     const rad = (ang / 36) * Math.PI * 2;
-    if (Math.abs(Math.cos(rad)) > 0.78) continue;
-    const len = 5 + (ang % 4);
+    if (Math.abs(Math.cos(rad)) > 0.76) continue;
+    const isFront = Math.sin(rad) > 0.25;
+    const len = (isFront ? 6 : 5) + ((ang * 3) % 4);
     const fx = Math.round(cx + Math.cos(rad) * 18.0);
     const fz = Math.round(cz + Math.sin(rad) * 16.0);
     for (let y = 10 - len; y <= 11; y += 1) {
-      grid.set(fx, y, fz, y % 2 === 0 ? cBone(fx, y, fz) : cCord(fx, y, fz), y % 2 === 0 ? 2 : 3);
+      const isBead = y % 2 === 0;
+      grid.set(fx, y, fz, isBead ? cBone(fx, y, fz) : cCord(fx, y, fz), isBead ? 2 : 3);
+    }
+    // Secondary shorter bone drop beads layered across front flap
+    if (isFront && ang % 4 === 0) {
+      const lx = Math.round(cx + Math.cos(rad) * 19.0);
+      const lz = Math.round(cz + Math.sin(rad) * 17.0);
+      for (let y = 10; y <= 13; y += 1) {
+        const isBead = y === 10 || y === 12;
+        grid.set(lx, y, lz, isBead ? cBone(lx, y, lz) : cCord(lx, y, lz), isBead ? 2 : 3);
+      }
     }
   }
 }
@@ -89,10 +101,16 @@ export function build(options = {}) {
         const dz = z - cz;
         if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
         if ((dx / (rx - 2.3)) ** 2 + (dz / (rz - 2.3)) ** 2 < 1.0) continue;
-        if (y <= 28 && Math.abs(dx) > rx - 5.8 && Math.abs(dz) < 5.0) continue;
+        // Tapered/beveled arched hip side slits (replacing squared-off rectangular cutout)
+        if (y <= 29 && Math.abs(dx) > rx - 6.0) {
+          const t = Math.max(0, (y - 10) / 19);
+          const slitHalfZ = 5.6 * (1 - t * t * 0.84);
+          if (Math.abs(dz) < slitHalfZ) continue;
+        }
         const isBelt = y >= 35;
-        const isBead = y === 36 && Math.abs(dx) % 4 === 0 && dz > 6;
-        grid.set(x, y, z, isBead ? pBone(x, y, z) : (isBelt ? pCord(x, y, z) : pReed(x, y, z)), isBead ? 2 : isBelt ? 3 : 1);
+        const isBead = (y === 36 || y === 12) && Math.abs(dx) % 4 === 0 && dz > 6;
+        const isHemTrim = y === 10 || y === 11;
+        grid.set(x, y, z, isBead ? pBone(x, y, z) : ((isBelt || isHemTrim) ? pCord(x, y, z) : pReed(x, y, z)), isBead ? 2 : (isBelt || isHemTrim) ? 3 : 1);
       }
     }
   }

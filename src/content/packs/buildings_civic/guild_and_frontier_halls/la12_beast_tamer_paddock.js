@@ -33,7 +33,7 @@ export const entryId = 'c6_guild_beast_tamer_paddock';
 
 const VS = 1 / 16; // 0.0625m human-scale grain
 const GRADE = 16; // 16 * 0.0625m = 1.00m solid fieldstone foundation skirt -> minY = -1.00m
-const ORIGIN_Y = -(GRADE * VS);
+const ORIGIN_Y = 0;
 
 const MAT_METAL = 'forged_metal';
 const MAT_LAMP = 'emissive_lamp';
@@ -74,7 +74,7 @@ function toLocalX(gx) {
   return +((gx - DIM_X * 0.5) * VS).toFixed(4);
 }
 function toLocalY(gy) {
-  return +((gy - GRADE) * VS).toFixed(4);
+  return +(gy * VS).toFixed(4);
 }
 function toLocalZ(gz) {
   return +((gz - DIM_Z * 0.5) * VS).toFixed(4);
@@ -545,16 +545,16 @@ function buildCorralGatehouseAndDeck(g, m, clothRaw) {
 
   // Two Fluttering Guild Beast-Tamer Banners (`clothParts`) hanging on Front Gatehouse Piers
   for (const [bx, tint] of [[87, m.awningGreen], [137, m.bannerAmber]]) {
-    fillBox(g, bx - 6, GRADE + 64, 194, bx + 6, GRADE + 66, 195, m.ironDark, MAT_METAL);
+    fillBox(g, bx - 5, GRADE + 50, 193, bx + 5, GRADE + 52, 195, m.ironDark, MAT_METAL);
     clothRaw.push({
       gx: bx,
-      gy: GRADE + 48,
+      gy: GRADE + 39,
       gz: 195,
       rot: [0, 0, 0],
-      size: [+(10 * VS).toFixed(4), +(26 * VS).toFixed(4)],
+      size: [+(8 * VS).toFixed(4), +(20 * VS).toFixed(4)],
       tint,
       pin: 'top',
-      amplitude: 0.055,
+      amplitude: 0.04,
     });
   }
 
@@ -587,7 +587,7 @@ function buildCorralGatehouseAndDeck(g, m, clothRaw) {
     gx: 42,
     gy: deckY + 27,
     gz: 134,
-    rot: [0, 0, -0.18],
+    rot: [-Math.PI / 2, 0.08, 0],
     size: [+(28 * VS).toFixed(4), +(48 * VS).toFixed(4)],
     tint: m.awningGreen,
     pin: 'none',
@@ -611,7 +611,7 @@ function buildCorralGatehouseAndDeck(g, m, clothRaw) {
     gx: 184,
     gy: GRADE + 36,
     gz: 169,
-    rot: [0, 0, 0.2],
+    rot: [-Math.PI / 2, -0.08, 0],
     size: [+(24 * VS).toFixed(4), +(22 * VS).toFixed(4)],
     tint: m.awningCream,
     pin: 'none',

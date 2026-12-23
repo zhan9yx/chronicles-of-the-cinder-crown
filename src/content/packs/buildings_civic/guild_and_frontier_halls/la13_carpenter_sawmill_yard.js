@@ -69,7 +69,7 @@ export const spec = Object.freeze({
   grade: GRADE,
   plate: PLATE,
   plan: Object.freeze([PLAN_A, PLAN_B, PLAN_C, PLAN_D]),
-  minY: -(GRADE * VS),
+  minY: 0,
 });
 
 function measureOccupiedCenter(g) {
@@ -145,7 +145,7 @@ function carveTimberGridWindow(g, face, wallCoord, centerAlong, y0, halfW, heigh
     const zMin = Math.min(wallCoord - out * 4, wallCoord + out * 1);
     const zMax = Math.max(wallCoord - out * 4, wallCoord + out * 1);
 
-    g.clear(centerAlong - halfW + 1, y0 + 1, zMin, centerAlong + halfW - 1, y1 - 1, zMax);
+    g.clearBox(centerAlong - halfW + 1, y0 + 1, zMin, centerAlong + halfW - 1, y1 - 1, zMax);
 
     g.box(centerAlong - halfW - 2, y0 - 2, wallCoord - out, centerAlong + halfW + 2, y0, wallCoord + out * 3, mat.timberDark);
     g.box(centerAlong - halfW - 1, y0 - 4, wallCoord, centerAlong - halfW + 1, y0 - 2, wallCoord + out * 2, mat.timber);
@@ -172,7 +172,7 @@ function carveTimberGridWindow(g, face, wallCoord, centerAlong, y0, halfW, heigh
     const xMin = Math.min(wallCoord - out * 4, wallCoord + out * 1);
     const xMax = Math.max(wallCoord - out * 4, wallCoord + out * 1);
 
-    g.clear(xMin, y0 + 1, centerAlong - halfW + 1, xMax, y1 - 1, centerAlong + halfW - 1);
+    g.clearBox(xMin, y0 + 1, centerAlong - halfW + 1, xMax, y1 - 1, centerAlong + halfW - 1);
 
     g.box(wallCoord - out, y0 - 2, centerAlong - halfW - 2, wallCoord + out * 3, y0, centerAlong + halfW + 2, mat.timberDark);
     g.box(wallCoord, y0 - 4, centerAlong - halfW - 1, wallCoord + out * 2, y0 - 2, centerAlong - halfW + 1, mat.timber);
@@ -206,8 +206,8 @@ function addShingleDormer(g, cx, zFace, baseY, outSign, mat, glassPanes, local) 
   const z1 = Math.max(zFace, zBack);
 
   g.box(cx - halfW, baseY, z0, cx + halfW, baseY + h, z1, mat.plaster);
-  g.clear(cx - halfW + 2, baseY + 2, z0 + 1, cx + halfW - 2, baseY + h - 2, z1 - 1);
-  g.clear(cx - halfW + 2, baseY + 2, zFace - outSign * 2, cx + halfW - 2, baseY + h - 2, zFace + outSign);
+  g.clearBox(cx - halfW + 2, baseY + 2, z0 + 1, cx + halfW - 2, baseY + h - 2, z1 - 1);
+  g.clearBox(cx - halfW + 2, baseY + 2, zFace - outSign * 2, cx + halfW - 2, baseY + h - 2, zFace + outSign);
 
   g.box(cx - halfW - 1, baseY, zFace, cx + halfW + 1, baseY + 1, zFace + outSign * 2, mat.timberDark);
   g.box(cx, baseY + 2, zFace, cx, baseY + h - 2, zFace, mat.timberDark);
@@ -314,8 +314,8 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   g.box(PLAN_A, GRADE + 1, PLAN_C, PLAN_B, FLOOR_2, PLAN_D, mat.stone);
   g.box(PLAN_A, FLOOR_2 + 1, PLAN_C, PLAN_B, PLATE, PLAN_D, mat.plaster);
 
-  g.clear(PLAN_A + 4, FLOOR_1 + 1, PLAN_C + 4, PLAN_B - 4, FLOOR_2 - 3, PLAN_D - 4);
-  g.clear(PLAN_A + 4, FLOOR_2 + 1, PLAN_C + 4, PLAN_B - 4, PLATE - 2, PLAN_D - 4);
+  g.clearBox(PLAN_A + 4, FLOOR_1 + 1, PLAN_C + 4, PLAN_B - 4, FLOOR_2 - 3, PLAN_D - 4);
+  g.clearBox(PLAN_A + 4, FLOOR_2 + 1, PLAN_C + 4, PLAN_B - 4, PLATE - 2, PLAN_D - 4);
 
   g.box(PLAN_A + 4, FLOOR_1, PLAN_C + 4, PLAN_B - 4, FLOOR_1, PLAN_D - 4, mat.floorStone);
   g.box(PLAN_A + 4, FLOOR_2 - 2, PLAN_C + 4, PLAN_B - 4, FLOOR_2, PLAN_D - 4, mat.floorWood);
@@ -327,7 +327,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   // Timber belt course & eaves cornice with projecting joist corbels.
   for (const by of [FLOOR_2, PLATE]) {
     g.box(PLAN_A - 2, by - 2, PLAN_C - 2, PLAN_B + 2, by + 1, PLAN_D + 2, mat.timberDark);
-    g.clear(PLAN_A + 4, by - 2, PLAN_C + 4, PLAN_B - 4, by + 1, PLAN_D - 4);
+    g.clearBox(PLAN_A + 4, by - 2, PLAN_C + 4, PLAN_B - 4, by + 1, PLAN_D - 4);
   }
   g.box(PLAN_A + 4, FLOOR_2 - 2, PLAN_C + 4, PLAN_B - 4, FLOOR_2, PLAN_D - 4, mat.floorWood);
 
@@ -382,7 +382,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   // 4. FRONT OPEN TIMBER-FRAME SAWMILL PORCH, PULLEY HOIST, GEAR SAW & SIGNBOARD
   // =========================================================================
   // Wide arched carriage entrance into 1F sawing hall.
-  g.clear(PLAN_MID - 13, FLOOR_1 + 1, PLAN_D - 5, PLAN_MID + 13, FLOOR_1 + 26, PLAN_D + 5);
+  g.clearBox(PLAN_MID - 13, FLOOR_1 + 1, PLAN_D - 5, PLAN_MID + 13, FLOOR_1 + 26, PLAN_D + 5);
   archRing(stampFront, {
     center: PLAN_MID,
     spring: FLOOR_1 + 24,
@@ -395,7 +395,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   });
   for (let dx = -12; dx <= 12; dx += 1) {
     const dyMax = Math.floor(Math.sqrt(Math.max(0, 144 - dx * dx)));
-    g.clear(PLAN_MID + dx, FLOOR_1 + 24, PLAN_D - 4, PLAN_MID + dx, FLOOR_1 + 24 + dyMax, PLAN_D + 2);
+    g.clearBox(PLAN_MID + dx, FLOOR_1 + 24, PLAN_D - 4, PLAN_MID + dx, FLOOR_1 + 24 + dyMax, PLAN_D + 2);
   }
 
   // Heavy oak porch columns on stone plinths + transverse truss beams + sloped shingle roof.
@@ -420,7 +420,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const sawX = PLAN_MID - 44;
   const sawZ = PLAN_D + 10;
   g.box(sawX - 8, FLOOR_1 + 1, sawZ - 4, sawX + 8, FLOOR_1 + 11, sawZ + 4, mat.timberDark);
-  g.clear(sawX - 5, FLOOR_1 + 1, sawZ - 3, sawX + 5, FLOOR_1 + 8, sawZ + 3);
+  g.clearBox(sawX - 5, FLOOR_1 + 1, sawZ - 3, sawX + 5, FLOOR_1 + 8, sawZ + 3);
   g.box(sawX - 9, FLOOR_1 + 11, sawZ - 5, sawX + 9, FLOOR_1 + 12, sawZ + 5, mat.timberLight);
   // Circular steel saw blade & iron drive gear.
   for (let dy = -5; dy <= 5; dy += 1) {
@@ -504,7 +504,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   // =========================================================================
   // 6. REAR LUMBER DELIVERY ARCH & DOWNSPOUTS
   // =========================================================================
-  g.clear(PLAN_MID - 11, FLOOR_1 + 1, PLAN_C - 5, PLAN_MID + 11, FLOOR_1 + 24, PLAN_C + 5);
+  g.clearBox(PLAN_MID - 11, FLOOR_1 + 1, PLAN_C - 5, PLAN_MID + 11, FLOOR_1 + 24, PLAN_C + 5);
   archRing(stampRear, {
     center: PLAN_MID,
     spring: FLOOR_1 + 22,
@@ -517,7 +517,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   });
   for (let dx = -10; dx <= 10; dx += 1) {
     const dyMax = Math.floor(Math.sqrt(Math.max(0, 100 - dx * dx)));
-    g.clear(PLAN_MID + dx, FLOOR_1 + 22, PLAN_C - 3, PLAN_MID + dx, FLOOR_1 + 22 + dyMax, PLAN_C + 4);
+    g.clearBox(PLAN_MID + dx, FLOOR_1 + 22, PLAN_C - 3, PLAN_MID + dx, FLOOR_1 + 22 + dyMax, PLAN_C + 4);
   }
   addWorkshopLantern(g, PLAN_MID - 16, FLOOR_1 + 24, PLAN_C - 3, mat);
   addWorkshopLantern(g, PLAN_MID + 16, FLOOR_1 + 24, PLAN_C - 3, mat);
@@ -534,7 +534,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
 
   // 1F Central Heavy Sawmill Table & Planing Workbench.
   g.box(92, FLOOR_1 + 1, 76, 128, FLOOR_1 + 12, 92, mat.timberDark);
-  g.clear(96, FLOOR_1 + 1, 78, 124, FLOOR_1 + 9, 90);
+  g.clearBox(96, FLOOR_1 + 1, 78, 124, FLOOR_1 + 9, 90);
   g.box(91, FLOOR_1 + 12, 75, 129, FLOOR_1 + 13, 93, mat.timberLight);
   g.box(109, FLOOR_1 + 13, 80, 111, FLOOR_1 + 20, 88, mat.steel);
   // Planing bench & neatly stacked cut lumber planks along east wall.
@@ -542,7 +542,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   g.box(PLAN_B - 19, FLOOR_1 + 13, 70, PLAN_B - 9, FLOOR_1 + 15, 104, mat.lumberCut);
 
   // Interior timber staircase (1F -> 2F) in northwest bay with stairwell opening.
-  g.clear(46, FLOOR_2 - 3, 46, 62, FLOOR_2 + 2, 84);
+  g.clearBox(46, FLOOR_2 - 3, 46, 62, FLOOR_2 + 2, 84);
   for (let step = 0; step < 26; step += 1) {
     const sy = FLOOR_1 + 1 + step * 2;
     const sz = 82 - step;
@@ -550,11 +550,11 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     g.box(46, sy, sz, 60, sy + 1, sz + 1, mat.timberLight);
   }
   g.box(61, FLOOR_2 + 1, 46, 62, FLOOR_2 + 13, 84, mat.timber);
-  g.clear(61, FLOOR_2 + 2, 48, 62, FLOOR_2 + 10, 82);
+  g.clearBox(61, FLOOR_2 + 2, 48, 62, FLOOR_2 + 10, 82);
 
   // 2F Fine Mortise-and-Tenon Joinery Bench & Cured-Lumber Storage Racks.
   g.box(90, FLOOR_2 + 1, 76, 130, FLOOR_2 + 12, 96, mat.timberDark);
-  g.clear(94, FLOOR_2 + 1, 78, 126, FLOOR_2 + 9, 94);
+  g.clearBox(94, FLOOR_2 + 1, 78, 126, FLOOR_2 + 9, 94);
   g.box(89, FLOOR_2 + 12, 75, 131, FLOOR_2 + 13, 97, mat.lumberCut);
   // Cured-lumber horizontal storage racks along east wall.
   for (const ry of [FLOOR_2 + 6, FLOOR_2 + 16, FLOOR_2 + 26]) {
@@ -586,7 +586,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const occ = measureOccupiedCenter(g);
   const local = (gx, gy, gz) => [
     (gx - occ.cx) * VS,
-    (gy - GRADE) * VS,
+    gy * VS,
     (gz - occ.cz) * VS,
   ];
 
@@ -659,7 +659,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const foundationMeta = Object.freeze({
     gradeVoxels: GRADE,
     depthMeters: GRADE * VS,
-    minY: -(GRADE * VS),
+    minY: 0,
     slopeSkirt: true,
     solidFootings: true,
     logYardPierFootings: true,
@@ -685,10 +685,10 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     foundationMeta,
     glassPanes,
     clothParts,
-    groundOffsetY: -(GRADE * VS),
+    groundOffsetY: 0,
   });
 
-  shiftHandleByGrade(handle, GRADE * VS);
+  // Rebased to minY = 0.0m (no negative grade shift)
   return handle;
 }
 
