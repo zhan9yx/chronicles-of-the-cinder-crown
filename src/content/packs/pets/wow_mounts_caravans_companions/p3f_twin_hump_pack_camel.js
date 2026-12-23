@@ -185,7 +185,7 @@ const HEAD = anatomicalProfile([
   { z: 89, cy: 111, rx: 4.5, ryTop: 4.4, ryBot: 4.2 },
 ]);
 
-const coatRel = coatFlowRelief({ scale: 0.24, amplitude: 1.1 });
+const coatRel = (x, y, z) => coatFlowRelief(x, y, z, 1.1, 0.24, 317);
 
 function shadeCamel(x, y, z) {
   if (y < 66) return { color: PAL.belly, mat: 'fur' };

@@ -166,7 +166,7 @@ const BURRO_HEAD = anatomicalProfile([
   { z: 67, cy: 69, rx: 4.5, ryTop: 4.4, ryBot: 4.1 },
 ]);
 
-const burroCoat = coatFlowRelief({ scale: 0.28, amplitude: 1.0 });
+const burroCoat = (x, y, z) => coatFlowRelief(x, y, z, 1.0, 0.28, 313);
 
 function shadeBurro(x, y, z) {
   if (Math.abs(x) <= 1 && y > 67 && z > -32 && z < 26) return { color: PAL.stripe, mat: 'fur' };

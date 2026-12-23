@@ -178,7 +178,7 @@ const BULL_HEAD = anatomicalProfile([
   { z: 75, cy: 67, rx: 6.5, ryTop: 5.5, ryBot: 5.5 },
 ]);
 
-const bullCoat = coatFlowRelief({ scale: 0.22, amplitude: 1.4 });
+const bullCoat = (x, y, z) => coatFlowRelief(x, y, z, 1.4, 0.22, 349);
 
 function shadeBullHide(x, y, z) {
   const h = hash3(x, y, z);

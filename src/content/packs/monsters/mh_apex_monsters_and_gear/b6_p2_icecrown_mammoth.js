@@ -152,7 +152,7 @@ const HEAD = anatomicalProfile([
   { z: 64, cy: 77, rx: 10.5, ryTop: 11.0, ryBot: 9.5 },
 ]);
 
-const woolRel = coatFlowRelief({ scale: 0.2, amplitude: 2.0 });
+const woolRel = (x, y, z) => coatFlowRelief(x, y, z, 2.0, 0.2, 367);
 
 function shadeMammoth(x, y, z) {
   const h = hash3(x, y, z);

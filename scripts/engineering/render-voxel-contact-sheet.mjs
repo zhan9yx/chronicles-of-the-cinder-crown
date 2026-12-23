@@ -27,6 +27,10 @@ import {
   isArchitecturalCategory,
   sanitizeBuildingClothParts,
 } from '../../src/core/asset_runtime/clothPlacementSanitizer.js';
+import {
+  buildLightweightThreeGroupFromHandle,
+  evaluateAssetQaParity,
+} from './lib/qa-parity-gates.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1680,9 +1684,74 @@ export async function loadAndExtractAsset(filePath, options = {}) {
     );
   }
 
-  const extracted = extractGeometryFromHandle(handle, mod, targetEntry, lodLevel, {
-    rawCloth: Boolean(options.rawCloth),
+  const qaParity = await evaluateAssetQaParity({
+    handle,
+    mod,
+    entry: targetEntry,
+    filePath: absPath,
+    assetId,
+    options: {
+      declaredVs: options.declaredVs ?? null,
+      mountLiveController: options.mountLiveController !== false,
+    },
   });
+
+  // When --qa-parity or --live-eyes is enabled on a creature with eyes, mount the live
+  // LivingEyeController so the rasterized contact sheet matches asset-viewer.html 1:1
+  // (reconciled Option 2 eyes + hidden baked cornea + optional 0.0 / 0.5 / 1.0 blink frames).
+  let extracted = null;
+  let blinkFrameAssets = null;
+  const wantLiveEyes = Boolean(options.qaParity || options.liveEyes);
+  if (wantLiveEyes && qaParity.eyeParity?.applicable) {
+    try {
+      const THREE = await import('three');
+      const { attachLivingEyeController } = await import('../../src/dev/showcase/Turn24ShowcaseExtensions.js');
+      const threeRoot = buildLightweightThreeGroupFromHandle(handle, THREE);
+      if (threeRoot) {
+        const ctrl = attachLivingEyeController(threeRoot, {
+          entry: targetEntry || { id: assetId, eyeSockets: handle?.eyeSockets || mod?.EYE_SOCKETS || [] },
+          handle,
+        });
+        if (ctrl.mounted && ctrl.optionB) {
+          const liveHandle = { ...handle, object3D: threeRoot };
+          const setBlink = (val) => {
+            const st = { ...ctrl.getState(), blinkClosed: val, catchlightGain: val > 0.7 ? 0 : 1 };
+            for (const a of ctrl.eyeAssemblies) {
+              ctrl._updateOptionBAssembly(a, st, { distanceM: 1.4 });
+            }
+          };
+          setBlink(0.0);
+          extracted = extractGeometryFromHandle(liveHandle, mod, targetEntry, lodLevel, {
+            rawCloth: Boolean(options.rawCloth),
+          });
+          if (options.qaParity) {
+            blinkFrameAssets = [];
+            for (const [bLabel, bVal] of [
+              ['BLINK OPEN (0.0)', 0.0],
+              ['BLINK HALF (0.5)', 0.5],
+              ['BLINK CLOSED (1.0)', 1.0],
+            ]) {
+              setBlink(bVal);
+              const frameExt = extractGeometryFromHandle(liveHandle, mod, targetEntry, lodLevel, {
+                rawCloth: Boolean(options.rawCloth),
+              });
+              blinkFrameAssets.push({ label: bLabel, blinkClosed: bVal, ...frameExt });
+            }
+          }
+        }
+        ctrl.dispose();
+        threeRoot.userData?._qaCleanup?.();
+      }
+    } catch {
+      // Fall back to static extraction cleanly if Three.js / controller is unavailable.
+    }
+  }
+
+  if (!extracted) {
+    extracted = extractGeometryFromHandle(handle, mod, targetEntry, lodLevel, {
+      rawCloth: Boolean(options.rawCloth),
+    });
+  }
   const voxelSizeMeters = extracted.voxelSizeMeters ?? inspectedGrids[0]?.grid?.voxelSizeMeters ?? null;
   const buildMs = performance.now() - t0;
 
@@ -1698,6 +1767,8 @@ export async function loadAndExtractAsset(filePath, options = {}) {
     lodLevel,
     voxelSizeMeters,
     buildMs,
+    qaParity,
+    blinkFrameAssets,
     ...extracted,
   };
 }
@@ -2652,6 +2723,9 @@ export async function renderAssetContactSheet(options) {
     entryId: options.entryId || null,
     lodLevel: options.lodLevel ?? 0,
     rawCloth: Boolean(options.rawCloth),
+    qaParity: Boolean(options.qaParity),
+    liveEyes: Boolean(options.liveEyes),
+    declaredVs: options.declaredVs ?? null,
   });
 
   const tRenderStart = performance.now();
@@ -2660,7 +2734,7 @@ export async function renderAssetContactSheet(options) {
   const closeupSpec = chooseCloseupCamera(asset, closeupMode);
 
   const shouldDrawEyeOverlay = options.eyeOverlay === true ||
-    (options.eyeOverlay !== false && closeupSpec.isEyeCloseup && !asset.mesh.hasEyeCorneaVoxels);
+    (options.eyeOverlay !== false && closeupSpec.isEyeCloseup && !asset.mesh.hasEyeCorneaVoxels && !options.qaParity);
 
   const fitOpts = { meshes: [asset.mesh], fill: 0.80 };
   const views = [
@@ -2672,7 +2746,19 @@ export async function renderAssetContactSheet(options) {
     { label: closeupSpec.label, camera: closeupSpec.camera, drawEyeOverlay: shouldDrawEyeOverlay },
   ];
 
-  const cols = 3, rows = 2;
+  const hasBlinkStrip = Boolean(options.qaParity && Array.isArray(asset.blinkFrameAssets) && asset.blinkFrameAssets.length === 3);
+  if (hasBlinkStrip) {
+    for (const bf of asset.blinkFrameAssets) {
+      views.push({
+        label: bf.label,
+        camera: closeupSpec.camera,
+        drawEyeOverlay: false,
+        overrideAsset: bf,
+      });
+    }
+  }
+
+  const cols = 3, rows = hasBlinkStrip ? 3 : 2;
   const gap = 2;
   const pad = 4;
   const headerH = size >= 320 ? 38 : 28;
@@ -2724,7 +2810,8 @@ export async function renderAssetContactSheet(options) {
     const rowIdx = Math.floor(i / cols);
     const dstX = pad + colIdx * (size + gap);
     const dstY = headerH + pad + rowIdx * (size + gap);
-    const { panel, gridStep } = renderer.renderPanel(asset, shadowMap, views[i].camera, {
+    const panelAsset = views[i].overrideAsset || asset;
+    const { panel, gridStep } = renderer.renderPanel(panelAsset, shadowMap, views[i].camera, {
       drawEyeOverlay: Boolean(views[i].drawEyeOverlay),
     });
     blitPanel(sheet, sheetW, dstX, dstY, panel, size);
@@ -2765,6 +2852,8 @@ export async function renderAssetContactSheet(options) {
     eyeSockets: asset.eyeSocketsWorld.length,
     voxelSizeMeters: asset.voxelSizeMeters,
     ssaa,
+    blinkStripRendered: hasBlinkStrip,
+    qaParity: asset.qaParity,
     buildMs: +asset.buildMs.toFixed(1),
     renderMs: +renderMs.toFixed(1),
     encodeMs: +encodeMs.toFixed(1),
@@ -2975,6 +3064,9 @@ function parseCliArgs(argv) {
     rawClothA: null,
     rawClothB: null,
     eyeOverlay: null,
+    qaParity: false,
+    liveEyes: false,
+    declaredVs: null,
     showStats: false,
     json: false,
     help: false,
@@ -2986,6 +3078,9 @@ function parseCliArgs(argv) {
     else if (tok === '--show-stats') args.showStats = true;
     else if (tok === '--eye-overlay') args.eyeOverlay = true;
     else if (tok === '--no-eye-overlay') args.eyeOverlay = false;
+    else if (tok === '--qa-parity') args.qaParity = true;
+    else if (tok === '--live-eyes') args.liveEyes = true;
+    else if (tok === '--declared-vs') args.declaredVs = Number(argv[++i]);
     else if (tok === '--raw-cloth') args.rawCloth = true;
     else if (tok === '--raw-cloth-a') args.rawClothA = true;
     else if (tok === '--raw-cloth-b') args.rawClothB = true;
@@ -3029,6 +3124,9 @@ function printUsage() {
     '  --entry <id>              Entry ID for multi-entry pack modules (--entry-a / --entry-b)',
     '  --eye-overlay             Draw non-occluding corner brackets around eyeSockets in close-up',
     '  --no-eye-overlay          Disable automatic eyeSockets corner brackets',
+    '  --qa-parity               Mount live LivingEyeController + render 0.0/0.5/1.0 blink strip + 6 QA parity gates',
+    '  --live-eyes               Mount live LivingEyeController into the rendered 3x2 contact sheet',
+    '  --declared-vs <m>         Declared pack index.js voxelSizeMeters for metadata sync check',
     '  --show-stats              Show vertex counts in compare column headers',
     '  --json                    Print JSON metrics summary',
   ].join('\n'));
@@ -3084,6 +3182,9 @@ async function main() {
       entryId: args.entry,
       rawCloth: args.rawCloth,
       eyeOverlay: args.eyeOverlay,
+      qaParity: args.qaParity,
+      liveEyes: args.liveEyes,
+      declaredVs: args.declaredVs,
     });
   }
 

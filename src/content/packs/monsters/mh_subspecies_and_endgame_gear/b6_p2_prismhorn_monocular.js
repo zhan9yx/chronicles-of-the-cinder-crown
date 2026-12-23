@@ -170,7 +170,7 @@ const HEAD = anatomicalProfile([
   { z: 74, cy: 66, rx: 7.5, ryTop: 6.8, ryBot: 6.4 },
 ]);
 
-const hideRel = coatFlowRelief({ scale: 0.22, amplitude: 1.4 });
+const hideRel = (x, y, z) => coatFlowRelief(x, y, z, 1.4, 0.22, 373);
 
 function shadePrismBeast(x, y, z) {
   const h = hash3(x, y, z);

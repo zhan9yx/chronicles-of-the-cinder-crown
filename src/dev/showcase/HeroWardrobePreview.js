@@ -70,7 +70,7 @@ function attachHeroWardrobeStage(handle, viewer) {
     advance(dt) {
       if (!this.active) return;
       elapsed += dt;
-      model.pose({ step: Math.sin(elapsed * 2 * Math.PI / 1.2), raise: 0 });
+      model.pose({ walkPhase: (elapsed * 2 * Math.PI) / 1.2 });
     },
   };
 }

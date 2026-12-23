@@ -174,7 +174,7 @@ const HEAD = anatomicalProfile([
   { z: 67, cy: 67, rx: 4.4, ryTop: 4.2, ryBot: 4.0 },
 ]);
 
-const coatRel = coatFlowRelief({ scale: 0.28, amplitude: 1.0 });
+const coatRel = (x, y, z) => coatFlowRelief(x, y, z, 1.0, 0.28, 307);
 
 function shadeBody(x, y, z) {
   if (Math.abs(x) <= 1 && y > 65 && z > -32 && z < 28) return { color: PAL.cross, mat: 'fur' };

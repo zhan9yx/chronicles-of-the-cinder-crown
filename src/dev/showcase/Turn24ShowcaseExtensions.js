@@ -5445,6 +5445,411 @@ const OPTION_B_AXIS_ROTATION = Object.freeze({
   y: Object.freeze([-Math.PI / 2, 0, 0]),
   '-y': Object.freeze([Math.PI / 2, 0, 0]),
 });
+const OPTION_B_AXIS_DIR = Object.freeze({
+  z: Object.freeze([0, 0, 1]),
+  '-z': Object.freeze([0, 0, -1]),
+  x: Object.freeze([1, 0, 0]),
+  '-x': Object.freeze([-1, 0, 0]),
+  y: Object.freeze([0, 1, 0]),
+  '-y': Object.freeze([0, -1, 0]),
+});
+
+function axisFromNormal(nx, ny, nz) {
+  const ax = Math.abs(nx);
+  const ay = Math.abs(ny);
+  const az = Math.abs(nz);
+  if (ax >= ay && ax >= az) return nx < 0 ? '-x' : 'x';
+  if (ay >= ax && ay >= az) return ny < 0 ? '-y' : 'y';
+  return nz < 0 ? '-z' : 'z';
+}
+
+function resolveOwningBoneForCornea(mesh) {
+  let cur = mesh?.parent || null;
+  while (cur) {
+    if (typeof cur.name === 'string' && cur.name.length > 0) return cur;
+    cur = cur.parent || null;
+  }
+  return mesh?.parent || null;
+}
+
+function getMeshToBoneMatrix(mesh, bone) {
+  const m = new THREE.Matrix4();
+  const chain = [];
+  let cur = mesh;
+  while (cur && cur !== bone) {
+    chain.push(cur);
+    cur = cur.parent;
+  }
+  for (let i = chain.length - 1; i >= 0; i -= 1) {
+    if (typeof chain[i].updateMatrix === 'function') chain[i].updateMatrix();
+    if (chain[i].matrix) m.multiply(chain[i].matrix);
+  }
+  return m;
+}
+
+/**
+ * Extract per-eye connected clusters (local bbox, center, area-weighted outward normal,
+ * dominant orthogonal axis) from explicit baked `eye_cornea` mesh nodes in each owning bone's
+ * local frame.
+ */
+export function extractBakedCorneaClusters(explicitNodes, runtimeVs = null) {
+  if (!Array.isArray(explicitNodes) || explicitNodes.length === 0) return [];
+  const step = Number.isFinite(runtimeVs) && runtimeVs > 0 ? runtimeVs : 0.01;
+  const invStep = 1 / step;
+  const clusters = [];
+  const v0 = new THREE.Vector3();
+  const v1 = new THREE.Vector3();
+  const v2 = new THREE.Vector3();
+  const e1 = new THREE.Vector3();
+  const e2 = new THREE.Vector3();
+  const triCross = new THREE.Vector3();
+  const triN = new THREE.Vector3();
+  const normalMat = new THREE.Matrix3();
+
+  for (let nIdx = 0; nIdx < explicitNodes.length; nIdx += 1) {
+    const node = explicitNodes[nIdx];
+    const geo = node?.geometry;
+    const pos = geo?.getAttribute?.('position');
+    if (!pos || pos.count < 3) continue;
+    const nrm = geo.getAttribute?.('normal') || null;
+    const idx = geo.index || null;
+    const triCount = idx ? Math.floor(idx.count / 3) : Math.floor(pos.count / 3);
+    if (triCount <= 0) continue;
+
+    const bone = resolveOwningBoneForCornea(node);
+    const boneName = bone?.name || '';
+    const mat = getMeshToBoneMatrix(node, bone);
+    const isIdentity =
+      Math.abs(mat.elements[0] - 1) < 1e-6 &&
+      Math.abs(mat.elements[5] - 1) < 1e-6 &&
+      Math.abs(mat.elements[10] - 1) < 1e-6 &&
+      Math.abs(mat.elements[12]) < 1e-6 &&
+      Math.abs(mat.elements[13]) < 1e-6 &&
+      Math.abs(mat.elements[14]) < 1e-6;
+    if (!isIdentity) normalMat.getNormalMatrix(mat);
+
+    const cellMap = new Map();
+    const cellCoords = new Map();
+
+    for (let t = 0; t < triCount; t += 1) {
+      const i0 = idx ? idx.getX(t * 3) : t * 3;
+      const i1 = idx ? idx.getX(t * 3 + 1) : t * 3 + 1;
+      const i2 = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+      v0.fromBufferAttribute(pos, i0);
+      v1.fromBufferAttribute(pos, i1);
+      v2.fromBufferAttribute(pos, i2);
+      if (!isIdentity) {
+        v0.applyMatrix4(mat);
+        v1.applyMatrix4(mat);
+        v2.applyMatrix4(mat);
+      }
+      if (
+        !Number.isFinite(v0.x) || !Number.isFinite(v0.y) || !Number.isFinite(v0.z) ||
+        !Number.isFinite(v1.x) || !Number.isFinite(v1.y) || !Number.isFinite(v1.z) ||
+        !Number.isFinite(v2.x) || !Number.isFinite(v2.y) || !Number.isFinite(v2.z)
+      ) {
+        continue;
+      }
+
+      e1.subVectors(v1, v0);
+      e2.subVectors(v2, v0);
+      triCross.crossVectors(e1, e2);
+      const area = triCross.length() * 0.5;
+      if (!(area > 1e-12)) continue;
+
+      if (nrm) {
+        triN.set(
+          nrm.getX(i0) + nrm.getX(i1) + nrm.getX(i2),
+          nrm.getY(i0) + nrm.getY(i1) + nrm.getY(i2),
+          nrm.getZ(i0) + nrm.getZ(i1) + nrm.getZ(i2)
+        );
+        if (!isIdentity) triN.applyMatrix3(normalMat);
+        if (triN.lengthSq() > 1e-12) triN.normalize();
+        else triN.copy(triCross).normalize();
+      } else {
+        triN.copy(triCross).normalize();
+      }
+
+      const cx = (v0.x + v1.x + v2.x) / 3;
+      const cy = (v0.y + v1.y + v2.y) / 3;
+      const cz = (v0.z + v1.z + v2.z) / 3;
+      const ix = Math.round(cx * invStep);
+      const iy = Math.round(cy * invStep);
+      const iz = Math.round(cz * invStep);
+      const key = `${ix},${iy},${iz}`;
+      let cell = cellMap.get(key);
+      if (!cell) {
+        cell = {
+          minX: Infinity, minY: Infinity, minZ: Infinity,
+          maxX: -Infinity, maxY: -Infinity, maxZ: -Infinity,
+          ax: 0, ay: 0, az: 0,
+          triCount: 0,
+        };
+        cellMap.set(key, cell);
+        cellCoords.set(key, [ix, iy, iz]);
+      }
+      const verts = [v0, v1, v2];
+      for (let k = 0; k < 3; k += 1) {
+        const vv = verts[k];
+        if (vv.x < cell.minX) cell.minX = vv.x;
+        if (vv.x > cell.maxX) cell.maxX = vv.x;
+        if (vv.y < cell.minY) cell.minY = vv.y;
+        if (vv.y > cell.maxY) cell.maxY = vv.y;
+        if (vv.z < cell.minZ) cell.minZ = vv.z;
+        if (vv.z > cell.maxZ) cell.maxZ = vv.z;
+      }
+      cell.ax += triN.x * area;
+      cell.ay += triN.y * area;
+      cell.az += triN.z * area;
+      cell.triCount += 1;
+    }
+
+    const visited = new Set();
+    for (const startKey of cellMap.keys()) {
+      if (visited.has(startKey)) continue;
+      const queue = [startKey];
+      visited.add(startKey);
+      let minX = Infinity, minY = Infinity, minZ = Infinity;
+      let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+      let ax = 0, ay = 0, az = 0;
+      let triTotal = 0;
+
+      for (let q = 0; q < queue.length; q += 1) {
+        const curKey = queue[q];
+        const cell = cellMap.get(curKey);
+        if (cell.minX < minX) minX = cell.minX;
+        if (cell.maxX > maxX) maxX = cell.maxX;
+        if (cell.minY < minY) minY = cell.minY;
+        if (cell.maxY > maxY) maxY = cell.maxY;
+        if (cell.minZ < minZ) minZ = cell.minZ;
+        if (cell.maxZ > maxZ) maxZ = cell.maxZ;
+        ax += cell.ax;
+        ay += cell.ay;
+        az += cell.az;
+        triTotal += cell.triCount;
+
+        const [cx0, cy0, cz0] = cellCoords.get(curKey);
+        for (let dx = -1; dx <= 1; dx += 1) {
+          for (let dy = -1; dy <= 1; dy += 1) {
+            for (let dz = -1; dz <= 1; dz += 1) {
+              if (dx === 0 && dy === 0 && dz === 0) continue;
+              const nKey = `${cx0 + dx},${cy0 + dy},${cz0 + dz}`;
+              if (!visited.has(nKey) && cellMap.has(nKey)) {
+                visited.add(nKey);
+                queue.push(nKey);
+              }
+            }
+          }
+        }
+      }
+
+      if (triTotal <= 0) continue;
+      const len = Math.hypot(ax, ay, az) || 1;
+      const ux = ax / len;
+      const uy = ay / len;
+      const uz = az / len;
+      const center = [(minX + maxX) * 0.5, (minY + maxY) * 0.5, (minZ + maxZ) * 0.5];
+      const side = center[0] < -step * 0.25 ? 'L' : center[0] > step * 0.25 ? 'R' : 'C';
+      clusters.push({
+        node,
+        boneName,
+        side,
+        min: [minX, minY, minZ],
+        max: [maxX, maxY, maxZ],
+        center,
+        areaNormal: [ax, ay, az],
+        unitNormal: [ux, uy, uz],
+        dominantAxis: axisFromNormal(ux, uy, uz),
+        triCount: triTotal,
+      });
+    }
+  }
+  return clusters;
+}
+
+/**
+ * Reconcile validated Option B `eyeSockets[]` against extracted baked `eye_cornea` clusters
+ * at runtime `voxelSize`, snapping stale voxelSize, drifting centers, mismatched facing axes,
+ * and oversized eyelid-spanning bounds tightly to the actual baked cornea opening.
+ */
+export function reconcileEyeSocketsWithBakedCornea(sockets, clusters, runtimeVs = null) {
+  if (!Array.isArray(sockets) || sockets.length === 0 || !Array.isArray(clusters) || clusters.length === 0) {
+    return {
+      sockets: Array.isArray(sockets) ? [...sockets] : [],
+      matchedPairs: [],
+      fullyCoveredNodes: new Set(),
+      reconciledCount: 0,
+      adjustments: [],
+    };
+  }
+
+  const usedClusterIdx = new Set();
+  const matchedPairs = [];
+  const resolvedSockets = [];
+  const adjustments = [];
+  let reconciledCount = 0;
+
+  for (let i = 0; i < sockets.length; i += 1) {
+    const s = sockets[i];
+    let bestIdx = -1;
+    let bestScore = Infinity;
+
+    for (let cIdx = 0; cIdx < clusters.length; cIdx += 1) {
+      if (usedClusterIdx.has(cIdx)) continue;
+      const c = clusters[cIdx];
+      if (c.boneName && s.bone && c.boneName !== s.bone) continue;
+      const dist = Math.hypot(
+        s.center[0] - c.center[0],
+        s.center[1] - c.center[1],
+        s.center[2] - c.center[2]
+      );
+      const sameSide = c.side === s.side || s.side === 'C' || c.side === 'C';
+      // Prefer exact L/R side match even when stale voxelSize shifted socket center by 10cm.
+      const score = sameSide ? dist : dist + 100;
+      if (score < bestScore) {
+        bestScore = score;
+        bestIdx = cIdx;
+      }
+    }
+
+    if (bestIdx < 0) {
+      resolvedSockets.push(s);
+      continue;
+    }
+
+    usedClusterIdx.add(bestIdx);
+    const c = clusters[bestIdx];
+    const vs = Number.isFinite(runtimeVs) && runtimeVs > 0 ? runtimeVs : s.voxelSize;
+    const sockDir = OPTION_B_AXIS_DIR[s.axis] || [0, 0, 1];
+    const align =
+      sockDir[0] * c.unitNormal[0] +
+      sockDir[1] * c.unitNormal[1] +
+      sockDir[2] * c.unitNormal[2];
+    const resolvedAxis = align < 0.35 ? c.dominantAxis : s.axis;
+    const axIdx = resolvedAxis.endsWith('x') ? 0 : resolvedAxis.endsWith('y') ? 1 : 2;
+    const axSign = resolvedAxis.startsWith('-') ? -1 : 1;
+
+    const volMin = [c.min[0], c.min[1], c.min[2]];
+    const volMax = [c.max[0], c.max[1], c.max[2]];
+    // Flat single-face baked corneas (e.g. lateral 2x2 eyes where inner faces are culled)
+    // have zero thickness along the facing axis; extend 1 voxel inward from the exposed front face.
+    if (volMax[axIdx] - volMin[axIdx] < vs * 0.5) {
+      if (axSign > 0) volMin[axIdx] = volMax[axIdx] - vs;
+      else volMax[axIdx] = volMin[axIdx] + vs;
+    }
+    for (let k = 0; k < 3; k += 1) {
+      if (k === axIdx) continue;
+      if (volMax[k] - volMin[k] < vs * 0.5) {
+        const mid = (volMin[k] + volMax[k]) * 0.5;
+        volMin[k] = mid - vs * 0.5;
+        volMax[k] = mid + vs * 0.5;
+      }
+    }
+    const volCenter = [
+      (volMin[0] + volMax[0]) * 0.5,
+      (volMin[1] + volMax[1]) * 0.5,
+      (volMin[2] + volMax[2]) * 0.5,
+    ];
+
+    const sockSpan = [
+      s.bounds.max[0] - s.bounds.min[0],
+      s.bounds.max[1] - s.bounds.min[1],
+      s.bounds.max[2] - s.bounds.min[2],
+    ];
+    const volSpan = [
+      volMax[0] - volMin[0],
+      volMax[1] - volMin[1],
+      volMax[2] - volMin[2],
+    ];
+
+    const vsMismatch = Math.abs(s.voxelSize - vs) > 1e-5;
+    const facingMismatch = resolvedAxis !== s.axis;
+    const centerDrift = Math.hypot(
+      s.center[0] - volCenter[0],
+      s.center[1] - volCenter[1],
+      s.center[2] - volCenter[2]
+    );
+    const oversized =
+      sockSpan[0] > volSpan[0] + vs * 0.51 ||
+      sockSpan[1] > volSpan[1] + vs * 0.51 ||
+      sockSpan[2] > volSpan[2] + vs * 0.51;
+    const undersized =
+      sockSpan[0] < volSpan[0] - vs * 0.51 ||
+      sockSpan[1] < volSpan[1] - vs * 0.51 ||
+      sockSpan[2] < volSpan[2] - vs * 0.51;
+    const sockFront = axSign > 0
+      ? s.center[axIdx] + sockSpan[axIdx] * 0.5
+      : s.center[axIdx] - sockSpan[axIdx] * 0.5;
+    const volFront = axSign > 0 ? volMax[axIdx] : volMin[axIdx];
+    const frontDrift = Math.abs(sockFront - volFront);
+
+    const needsReconcile =
+      vsMismatch ||
+      facingMismatch ||
+      centerDrift > vs * 0.5 ||
+      oversized ||
+      undersized ||
+      frontDrift > vs * 0.25;
+
+    let finalSocket = s;
+    if (needsReconcile) {
+      reconciledCount += 1;
+      finalSocket = Object.freeze({
+        ...s,
+        center: Object.freeze(volCenter),
+        bounds: Object.freeze({
+          min: Object.freeze(volMin),
+          max: Object.freeze(volMax),
+        }),
+        axis: resolvedAxis,
+        voxelSize: vs,
+        reconciledFromBaked: true,
+      });
+      adjustments.push({
+        side: s.side,
+        bone: s.bone,
+        vsMismatch,
+        facingMismatch,
+        centerDriftVoxels: +(centerDrift / vs).toFixed(3),
+        oversized,
+        undersized,
+        frontDriftVoxels: +(frontDrift / vs).toFixed(3),
+        origAxis: s.axis,
+        resolvedAxis,
+        origVs: s.voxelSize,
+        resolvedVs: vs,
+      });
+    }
+
+    resolvedSockets.push(finalSocket);
+    matchedPairs.push({ socketIndex: i, socket: finalSocket, cluster: c });
+  }
+
+  const totalByNode = new Map();
+  const matchedByNode = new Map();
+  for (let i = 0; i < clusters.length; i += 1) {
+    const node = clusters[i].node;
+    totalByNode.set(node, (totalByNode.get(node) || 0) + 1);
+  }
+  for (let i = 0; i < matchedPairs.length; i += 1) {
+    const node = matchedPairs[i].cluster.node;
+    matchedByNode.set(node, (matchedByNode.get(node) || 0) + 1);
+  }
+  const fullyCoveredNodes = new Set();
+  for (const [node, total] of totalByNode.entries()) {
+    if ((matchedByNode.get(node) || 0) >= total && total > 0) {
+      fullyCoveredNodes.add(node);
+    }
+  }
+
+  return {
+    sockets: resolvedSockets,
+    matchedPairs,
+    fullyCoveredNodes,
+    reconciledCount,
+    adjustments,
+  };
+}
 
 // Socket colors arrive as numeric 0xRRGGBB or '#rrggbb' strings; both normalize to '#rrggbb'.
 function readOptionBHex(v) {
@@ -5575,6 +5980,9 @@ export class LivingEyeController {
     this.optionB = false;
     this.eyeScheme = 'option2_near_option1_far';
     this.explicitNodes = [];
+    this._hiddenExplicitNodes = [];
+    this.reconciledSockets = [];
+    this.reconciliationReport = null;
     this.mountedRoots = [];
     this.eyeAssemblies = [];
     this._geos = [];
@@ -5622,10 +6030,57 @@ export class LivingEyeController {
     }
     this.explicitNodes = foundExplicit;
 
-    for (let i = 0; i < this.eyeSockets.length; i += 1) {
-      this._mountOptionBSocket(this.eyeSockets[i], i);
+    const runtimeVs =
+      this.subject?.handle?.stats?.voxelSizeMeters ??
+      this.subject?.voxelSizeMeters ??
+      this.subject?.entry?.voxelSizeMeters ??
+      null;
+
+    let socketsToMount = this.eyeSockets;
+    let coveredExplicitNodes = null;
+    if (foundExplicit.length > 0 && this.eyeSockets.length > 0) {
+      const clusters = extractBakedCorneaClusters(foundExplicit, runtimeVs);
+      const reconciled = reconcileEyeSocketsWithBakedCornea(this.eyeSockets, clusters, runtimeVs);
+      socketsToMount = reconciled.sockets;
+      coveredExplicitNodes = reconciled.fullyCoveredNodes;
+      this.reconciledSockets = Object.freeze(socketsToMount);
+      this.reconciliationReport = Object.freeze({
+        bakedClusterCount: clusters.length,
+        reconciledCount: reconciled.reconciledCount,
+        hiddenExplicitCount: 0,
+        adjustments: Object.freeze(reconciled.adjustments),
+      });
+    } else {
+      this.reconciledSockets = Object.freeze([...this.eyeSockets]);
+    }
+
+    const mountedByBone = new Map();
+    for (let i = 0; i < socketsToMount.length; i += 1) {
+      const ok = this._mountOptionBSocket(socketsToMount[i], i);
+      if (ok) {
+        const bName = socketsToMount[i].bone;
+        mountedByBone.set(bName, (mountedByBone.get(bName) || 0) + 1);
+      }
     }
     this.optionB = this.eyeAssemblies.length > 0;
+
+    // Suppress baked eye_cornea meshes that were replaced by procedural Option 2 assemblies
+    // so creatures NEVER show two pairs of eyes simultaneously.
+    if (this.optionB && coveredExplicitNodes && coveredExplicitNodes.size > 0) {
+      for (const node of coveredExplicitNodes) {
+        const ownerBone = resolveOwningBoneForCornea(node);
+        const ownerName = ownerBone?.name || '';
+        if (ownerName && !(mountedByBone.get(ownerName) > 0)) continue;
+        this._hiddenExplicitNodes.push({ node, prevVisible: node.visible });
+        node.visible = false;
+      }
+      if (this.reconciliationReport) {
+        this.reconciliationReport = Object.freeze({
+          ...this.reconciliationReport,
+          hiddenExplicitCount: this._hiddenExplicitNodes.length,
+        });
+      }
+    }
 
     if (foundExplicit.length > 0 || this.optionB) {
       this.mounted = true;
@@ -5635,7 +6090,7 @@ export class LivingEyeController {
 
   _mountOptionBSocket(socket, index) {
     const bone = this.rootGroup.getObjectByName(socket.bone);
-    if (!bone) return;
+    if (!bone) return false;
     const vs = socket.voxelSize;
     const pv = vs / 2;
     const { min, max } = socket.bounds;
@@ -5658,7 +6113,15 @@ export class LivingEyeController {
     const limbalColor = irisColor.clone().multiplyScalar(0.45);
     const lidBaseHex = socket.eyelidHex ?? '#5a4636';
     const lashColor = new THREE.Color(lidBaseHex).multiplyScalar(0.32);
+    const backingColor = new THREE.Color(lidBaseHex).multiplyScalar(0.42);
 
+    const backingMat = new THREE.MeshStandardMaterial({
+      name: 'eye_socket_backing',
+      color: backingColor,
+      roughness: 0.88,
+      metalness: 0,
+      flatShading: true,
+    });
     const lidMat = new THREE.MeshStandardMaterial({
       name: 'eyelid_skin',
       color: lidBaseHex,
@@ -5735,6 +6198,7 @@ export class LivingEyeController {
     });
 
     this._mats.push(
+      backingMat,
       lidMat,
       lashMat,
       scleraMat,
@@ -5762,6 +6226,12 @@ export class LivingEyeController {
     group.position.set(socket.center[0], socket.center[1], socket.center[2]);
     const rot = OPTION_B_AXIS_ROTATION[socket.axis];
     group.rotation.set(rot[0], rot[1], rot[2]);
+
+    // Solid recessed orbital backing seals the cavity whenever baked eye_cornea is hidden
+    const backing = makeVoxel(backingMat, `${group.name}_backing`);
+    const backDepth = Math.max(pv * 0.4, depth - pv * 0.48);
+    backing.scale.set(cols * vs, rows * vs, backDepth);
+    backing.position.set(0, 0, -depth * 0.5 + backDepth * 0.5);
 
     // Shared flush eyelid shutter + Rev C3 lash crease
     const lid = makeVoxel(lidMat, `${group.name}_eyelid`);
@@ -5803,13 +6273,14 @@ export class LivingEyeController {
     }
     compoundGroup.visible = false;
 
-    group.add(nearGroup, farGroup, compoundGroup, pupil, catchlight, lid, lashBar);
+    group.add(backing, nearGroup, farGroup, compoundGroup, pupil, catchlight, lid, lashBar);
     bone.add(group);
     this.mountedRoots.push(group);
 
     this.eyeAssemblies.push({
       socket,
       group,
+      backing,
       nearGroup,
       farGroup,
       compoundGroup,
@@ -5823,6 +6294,7 @@ export class LivingEyeController {
       lashBar,
       pupil,
       catchlight,
+      backingMat,
       lidMat,
       lashMat,
       scleraMat,
@@ -5839,6 +6311,7 @@ export class LivingEyeController {
       pv,
       cols,
       rows,
+      depth,
       microCols: cols * 2,
       microRows: rows * 2,
       front: depth / 2,
@@ -5848,6 +6321,7 @@ export class LivingEyeController {
       pupilHeightRatio: 0,
       flushRecessed: true,
     });
+    return true;
   }
 
   _resolveLodForAssembly(a, options = {}) {
@@ -6152,6 +6626,7 @@ export class LivingEyeController {
       const intensity = Math.max(state.nightGlow * 1.1, hostileBoost);
       for (let i = 0; i < this.explicitNodes.length; i += 1) {
         const node = this.explicitNodes[i];
+        if (!node.visible) continue;
         if (node.material && node.material.emissive) {
           node.material.emissive.setRGB(ir, ig, ib);
           node.material.emissiveIntensity = intensity;
@@ -6168,6 +6643,11 @@ export class LivingEyeController {
   dispose() {
     if (this._disposed) return;
     this._disposed = true;
+    for (let i = 0; i < this._hiddenExplicitNodes.length; i += 1) {
+      const rec = this._hiddenExplicitNodes[i];
+      if (rec?.node) rec.node.visible = rec.prevVisible;
+    }
+    this._hiddenExplicitNodes.length = 0;
     for (let i = 0; i < this.mountedRoots.length; i += 1) {
       this.mountedRoots[i].removeFromParent();
     }
