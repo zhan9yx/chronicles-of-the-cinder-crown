@@ -47,19 +47,19 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        -1.056,
-        -0.176,
-        0.616
+        -1.144,
+        -0.088,
+        0.704
       ],
       "max": [
-        -0.792,
-        0.352,
-        0.968
+        -0.88,
+        0.088,
+        0.88
       ]
     },
     "center": [
-      -0.924,
-      0.044,
+      -1.012,
+      0.0,
       0.792
     ],
     "facing": [
@@ -87,18 +87,18 @@ export const EYE_SOCKETS = Object.freeze([
     "bounds": {
       "min": [
         0.88,
-        -0.176,
-        0.616
+        -0.088,
+        0.704
       ],
       "max": [
         1.144,
-        0.352,
-        0.968
+        0.088,
+        0.88
       ]
     },
     "center": [
       1.012,
-      0.044,
+      0.0,
       0.792
     ],
     "facing": [
@@ -638,9 +638,7 @@ function buildHumpbackWhaleRig(id = ASSET_ID, ctx = {}) {
     for (const side of [-1, 1]) {
       eyeBox(side * 10, 24, 39, side * 12, 25, 42, PAL.eyeRim, 'eyelid_skin');
       eyeBox(side * 10, 20, 39, side * 12, 20, 42, PAL.eyeRim, 'eyelid_skin');
-      eyeBox(side * 10, 21, 40, side * 12, 23, 41, (x, y, z) => (
-        y === 22 ? PAL.eyeGlow : PAL.eyeRim
-      ), 'eye_cornea');
+      eyeBox(side * 10, 21, 40, side * 12, 22, 41, PAL.eyeGlow, 'eye_cornea');
     }
   });
 

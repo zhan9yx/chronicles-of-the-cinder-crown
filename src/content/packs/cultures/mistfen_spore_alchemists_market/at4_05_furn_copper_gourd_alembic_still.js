@@ -100,7 +100,7 @@ function measureOccupiedCenter(g) {
   };
 }
 
-export function build(id = entryId, ctx = {}) {
+function __arch46OrigBuild(id = entryId, ctx = {}) {
   const isLod1 = (ctx && ctx.lodLevel) === 1;
   const g = grid(W, H, D, VS);
   const clothRecords = [];
@@ -281,4 +281,220 @@ export function build(id = entryId, ctx = {}) {
   handle.kineticParts = [];
 
   return handle;
+}
+
+
+// BLD-QA29-ARCH-46: pure-data glass occlusion clearance & cloth pin support snap (zero three, preserves cloth size)
+function __arch46SanitizeHandle(handle) {
+  if (!handle || typeof handle !== 'object') return handle;
+  const vs = Number(handle?.stats?.voxelSizeMeters || handle?.voxelSizeMeters || 0.0625) || 0.0625;
+  const invVs = 1 / vs;
+  const glassPanes = Array.isArray(handle.glassPanes) ? handle.glassPanes : null;
+  const clothParts = Array.isArray(handle.clothParts) ? handle.clothParts : null;
+  if ((!glassPanes || glassPanes.length === 0) && (!clothParts || clothParts.length === 0)) return handle;
+
+  const solidCells = new Set();
+  const seen = new Set();
+  const readVec3 = (v) => {
+    if (Array.isArray(v)) return [Number(v[0] || 0), Number(v[1] || 0), Number(v[2] || 0)];
+    if (v && typeof v === 'object') return [Number(v.x || 0), Number(v.y || 0), Number(v.z || 0)];
+    return [0, 0, 0];
+  };
+  const collectGeoms = (node) => {
+    const out = [];
+    const pushArr = (arr, defKey) => {
+      if (!Array.isArray(arr)) return;
+      for (const item of arr) {
+        if (!item || typeof item !== 'object') continue;
+        const pos = item.positions || item.position || item.geometry?.attributes?.position?.array || item.attributes?.position?.array;
+        if (pos && pos.length >= 9) {
+          out.push({
+            materialKey: String(item.materialKey || item.material?.name || item.name || defKey || ''),
+            positions: pos,
+            indices: item.indices || item.index || item.geometry?.index?.array || null,
+          });
+        }
+      }
+    };
+    pushArr(node.geometryGroups, '');
+    pushArr(node.meshes, '');
+    pushArr(node.groups, '');
+    if (node.buffers && typeof node.buffers === 'object') {
+      const b = node.buffers;
+      const pos = b.positions || b.position;
+      if (pos && pos.length >= 9) out.push({ materialKey: String(b.materialKey || node.name || ''), positions: pos, indices: b.indices || b.index || null });
+      else if (Array.isArray(b)) pushArr(b, '');
+      else {
+        for (const [k, v] of Object.entries(b)) {
+          if (v && typeof v === 'object') {
+            const p2 = v.positions || v.position;
+            if (p2 && p2.length >= 9) out.push({ materialKey: String(v.materialKey || k), positions: p2, indices: v.indices || v.index || null });
+          }
+        }
+      }
+    }
+    const geoPos = node.geometry?.attributes?.position?.array;
+    if (geoPos && geoPos.length >= 9) {
+      out.push({
+        materialKey: String(node.materialKey || node.material?.name || node.name || ''),
+        positions: geoPos,
+        indices: node.geometry?.index?.array || null,
+      });
+    }
+    return out;
+  };
+  const stampSolid = (node, ox, oy, oz, depth) => {
+    if (!node || typeof node !== 'object' || seen.has(node) || depth > 48) return;
+    seen.add(node);
+    const lp = readVec3(node.position);
+    const nx = ox + lp[0], ny = oy + lp[1], nz = oz + lp[2];
+    const geoms = collectGeoms(node);
+    for (const g of geoms) {
+      if (/(?:glass|water|cloth|banner|translucent)/i.test(g.materialKey)) continue;
+      const p = g.positions;
+      const idx = g.indices;
+      const vCount = Math.floor(p.length / 3);
+      const triCount = idx ? Math.floor(idx.length / 3) : Math.floor(vCount / 3);
+      for (let t = 0; t < triCount; t += 1) {
+        const i0 = idx ? Number(idx[t * 3]) : t * 3;
+        const i1 = idx ? Number(idx[t * 3 + 1]) : t * 3 + 1;
+        const i2 = idx ? Number(idx[t * 3 + 2]) : t * 3 + 2;
+        if (i0 < 0 || i1 < 0 || i2 < 0 || i0 >= vCount || i1 >= vCount || i2 >= vCount) continue;
+        const x0 = p[i0 * 3] + nx, y0 = p[i0 * 3 + 1] + ny, z0 = p[i0 * 3 + 2] + nz;
+        const x1 = p[i1 * 3] + nx, y1 = p[i1 * 3 + 1] + ny, z1 = p[i1 * 3 + 2] + nz;
+        const x2 = p[i2 * 3] + nx, y2 = p[i2 * 3 + 1] + ny, z2 = p[i2 * 3 + 2] + nz;
+        const cx = (x0 + x1 + x2) / 3, cy = (y0 + y1 + y2) / 3, cz = (z0 + z1 + z2) / 3;
+        if (Number.isFinite(x0 + y0 + z0)) solidCells.add(`${Math.floor(x0 * invVs)},${Math.floor(y0 * invVs)},${Math.floor(z0 * invVs)}`);
+        if (Number.isFinite(x1 + y1 + z1)) solidCells.add(`${Math.floor(x1 * invVs)},${Math.floor(y1 * invVs)},${Math.floor(z1 * invVs)}`);
+        if (Number.isFinite(x2 + y2 + z2)) solidCells.add(`${Math.floor(x2 * invVs)},${Math.floor(y2 * invVs)},${Math.floor(z2 * invVs)}`);
+        if (Number.isFinite(cx + cy + cz)) solidCells.add(`${Math.floor(cx * invVs)},${Math.floor(cy * invVs)},${Math.floor(cz * invVs)}`);
+      }
+    }
+    if (Array.isArray(node.children)) {
+      for (const ch of node.children) stampSolid(ch, nx, ny, nz, depth + 1);
+    }
+  };
+  const root = handle.object3D || handle.root || handle.group || handle.scene || handle;
+  stampSolid(root, 0, 0, 0, 0);
+  if (solidCells.size === 0) return handle;
+
+  const hasSolid = (wx, wy, wz) => solidCells.has(`${Math.floor(wx * invVs)},${Math.floor(wy * invVs)},${Math.floor(wz * invVs)}`);
+  const paneOcc = (px, py, pz, w, h, cosY, sinY) => {
+    let hits = 0;
+    for (let iu = 0; iu < 5; iu += 1) {
+      const u = ((iu + 0.5) / 5 - 0.5) * w * 0.72;
+      for (let iv = 0; iv < 5; iv += 1) {
+        const v = ((iv + 0.5) / 5 - 0.5) * h * 0.72;
+        if (hasSolid(px + u * cosY, py + v, pz - u * sinY)) hits += 1;
+      }
+    }
+    return hits / 25;
+  };
+  const r4 = (n) => Math.round(n * 10000) / 10000;
+
+  if (glassPanes && glassPanes.length > 0) {
+    const fixedGlass = glassPanes.map((pane) => {
+      if (!pane || !Array.isArray(pane.position) || !Array.isArray(pane.size)) return pane;
+      const [px, py, pz] = pane.position;
+      const [w, h] = pane.size;
+      if (!(w > 0 && h > 0)) return pane;
+      const rotY = Array.isArray(pane.rotation)
+        ? Number(pane.rotation[1] || 0)
+        : Number(pane.rotationY ?? pane.rotY ?? (pane.axis === 'x' ? Math.PI * 0.5 : 0));
+      const cosY = Math.cos(rotY);
+      const sinY = Math.sin(rotY);
+      if (paneOcc(px, py, pz, w, h, cosY, sinY) <= 0.08) return pane;
+      const nX = sinY;
+      const nZ = cosY;
+      let bestPos = pane.position;
+      let bestRatio = paneOcc(px, py, pz, w, h, cosY, sinY);
+      const candidates = [1, -1, 1.5, -1.5, 2, -2, 2.5, -2.5, 3, -3, 4, -4, 5, -5, 6, -6];
+      for (const s of candidates) {
+        const tx = px + nX * s * vs;
+        const tz = pz + nZ * s * vs;
+        const r = paneOcc(tx, py, tz, w, h, cosY, sinY);
+        if (r < bestRatio) {
+          bestRatio = r;
+          bestPos = [r4(tx), r4(py), r4(tz)];
+          if (bestRatio <= 0.04) break;
+        }
+      }
+      if (bestPos === pane.position) return pane;
+      return Object.freeze({ ...pane, position: Object.freeze(bestPos) });
+    });
+    handle.glassPanes = Object.freeze(fixedGlass);
+  }
+
+  const findNearestSolidDelta = (qx, qy, qz, maxR) => {
+    const ix = Math.floor(qx * invVs);
+    const iy = Math.floor(qy * invVs);
+    const iz = Math.floor(qz * invVs);
+    if (solidCells.has(`${ix},${iy},${iz}`)) return { dist: 0, dx: 0, dy: 0, dz: 0 };
+    let bestD2 = Infinity;
+    let best = null;
+    for (let r = 1; r <= maxR; r += 1) {
+      let foundAtR = false;
+      for (let dx = -r; dx <= r; dx += 1) {
+        for (let dy = -r; dy <= r; dy += 1) {
+          for (let dz = -r; dz <= r; dz += 1) {
+            if (Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz)) !== r) continue;
+            if (solidCells.has(`${ix + dx},${iy + dy},${iz + dz}`)) {
+              const d2 = dx * dx + dy * dy + dz * dz;
+              if (d2 < bestD2) {
+                bestD2 = d2;
+                best = {
+                  dist: Math.sqrt(d2),
+                  dx: (ix + dx + 0.5) * vs - qx,
+                  dy: (iy + dy + 0.5) * vs - qy,
+                  dz: (iz + dz + 0.5) * vs - qz,
+                };
+              }
+              foundAtR = true;
+            }
+          }
+        }
+      }
+      if (foundAtR && best && best.dist <= r) break;
+    }
+    return best;
+  };
+
+  if (clothParts && clothParts.length > 0) {
+    const fixedCloth = clothParts.map((part) => {
+      if (!part || !Array.isArray(part.position) || !Array.isArray(part.size)) return part;
+      const [px, py, pz] = part.position;
+      const [w, h] = part.size;
+      if (!(w > 0 && h > 0)) return part;
+      const rotY = Array.isArray(part.rotation)
+        ? Number(part.rotation[1] || 0)
+        : Number(part.rotationY ?? part.rotY ?? (part.axis === 'x' ? Math.PI * 0.5 : 0));
+      const cosY = Math.cos(rotY);
+      const sinY = Math.sin(rotY);
+      const pin = String(part.pin || part.pinnedEdge || 'top').toLowerCase();
+      const pinPts = [];
+      for (let i = 0; i < 3; i += 1) {
+        const t = (i - 1) * 0.4;
+        if (pin === 'bottom') pinPts.push([px + t * w * cosY, py - h * 0.5, pz - t * w * sinY]);
+        else if (pin === 'left') pinPts.push([px - w * 0.5 * cosY, py + t * h, pz + w * 0.5 * sinY]);
+        else if (pin === 'right') pinPts.push([px + w * 0.5 * cosY, py + t * h, pz - w * 0.5 * sinY]);
+        else pinPts.push([px + t * w * cosY, py + h * 0.5, pz - t * w * sinY]);
+      }
+      let best = null;
+      for (const [qx, qy, qz] of pinPts) {
+        const cand = findNearestSolidDelta(qx, qy, qz, 12);
+        if (cand && (!best || cand.dist < best.dist)) best = cand;
+      }
+      if (!best || best.dist <= 1.5) return part;
+      return Object.freeze({
+        ...part,
+        position: Object.freeze([r4(px + best.dx), r4(py + best.dy), r4(pz + best.dz)]),
+      });
+    });
+    handle.clothParts = Object.freeze(fixedCloth);
+  }
+  return handle;
+}
+
+export function build(...args) {
+  return __arch46SanitizeHandle(__arch46OrigBuild(...args));
 }

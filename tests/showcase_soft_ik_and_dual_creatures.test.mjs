@@ -339,7 +339,7 @@ test('All 16 / 16 canonical ATTACK_STYLES exist in ExtendedCreatureCueDriver & C
   cfB.dispose();
 });
 
-test('Real catalog: 677 pure-v1 dual variants retired, only 19 pending merge_traits retain DUAL_VARIANT (18 buildings + 1 fauna), LIVE_EXPRESSION >= 49', async () => {
+test('Real catalog: 677 pure-v1 dual variants + humpback whale retired (0 dual creatures), only 18 pending merge_traits buildings retain DUAL_VARIANT, LIVE_EXPRESSION >= 49', async () => {
   let dualTotal = 0;
   let dualBuildings = 0;
   let dualCreatures = 0;
@@ -347,7 +347,7 @@ test('Real catalog: 677 pure-v1 dual variants retired, only 19 pending merge_tra
   const invalidExprSpecs = [];
   let mossbackBearIsSingleVersion = false;
   let mossbackBearTrophy = null;
-  let whaleIsPendingDual = false;
+  let whaleIsSingleVersion = false;
 
   for (const rec of packSources()) {
     const pack = await readDescriptor(rec);
@@ -361,7 +361,7 @@ test('Real catalog: 677 pure-v1 dual variants retired, only 19 pending merge_tra
         }
       }
       if (entry.id === 'c2_fauna_coastal_humpback_whale') {
-        whaleIsPendingDual = Boolean(entry.styleVariants?.v1 && entry.styleVariants?.v2?.isLegacyRetrofitted);
+        whaleIsSingleVersion = !entry.styleVariants && !entry.variantB && !entry.hasDualVariant;
       }
       if ((cap.flags & CAPABILITY_FLAGS.LIVE_EXPRESSION) !== 0) {
         liveExpressionCount += 1;
@@ -383,11 +383,11 @@ test('Real catalog: 677 pure-v1 dual variants retired, only 19 pending merge_tra
   }
 
   assert.equal(mossbackBearIsSingleVersion, true, 'The mossback bear is consolidated to a single canonical version');
-  assert.equal(whaleIsPendingDual, true, 'c2_fauna_coastal_humpback_whale remains in the 19 pending merge_traits allowlist');
+  assert.equal(whaleIsSingleVersion, true, 'c2_fauna_coastal_humpback_whale is now consolidated to a single canonical version (0 dual creatures remain)');
   assert.equal(mossbackBearTrophy?.category, 'relic');
   assert.equal(dualBuildings, 18, `Expected 18 pending merge_traits buildings, got ${dualBuildings}`);
-  assert.equal(dualCreatures, 1, `Expected 1 pending merge_traits fauna, got ${dualCreatures}`);
-  assert.equal(dualTotal, 19, `Expected 18 + 1 = 19 pending DUAL_VARIANT entries, got ${dualTotal}`);
+  assert.equal(dualCreatures, 0, `Expected 0 pending merge_traits fauna, got ${dualCreatures}`);
+  assert.equal(dualTotal, 18, `Expected 18 + 0 = 18 pending DUAL_VARIANT entries, got ${dualTotal}`);
   assert.deepEqual(invalidExprSpecs, [], 'Every pending v2 expressionSpec must pass FacialExpressionContract validation');
   assert.ok(liveExpressionCount >= 49, `Expected LIVE_EXPRESSION >= 49 across catalog, got ${liveExpressionCount}`);
 

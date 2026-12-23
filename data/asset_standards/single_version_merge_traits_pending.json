@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "policy": "single_version_canonical_gold",
-  "description": "Explicit pending allowlist for the 19 finer-v2 merge_traits entries awaiting cloud session_builder trait merge, plus the modular outfit showcase exemption. All 7 QA-UNI-DUP07 duplicate concept groups are resolved (4 keep_distinct_rename applied; 3 retire_duplicate recorded in data/asset_standards/asset_id_aliases.v1.json with catalog removal deferred to Astra Round 6).",
+  "description": "Explicit pending allowlist for the 18 finer-v2 merge_traits building entries awaiting cloud session_builder trait merge (0 dual-variant creatures remain after c2_fauna_coastal_humpback_whale merged in QA-Wave-33), plus the modular outfit showcase exemption. All 7 QA-UNI-DUP07 duplicate concept groups are resolved (4 keep_distinct_rename applied; 3 retire_duplicate recorded in data/asset_standards/asset_id_aliases.v1.json with catalog removal deferred to Astra Round 6).",
   "retiredPureV1Count": 677,
   "mergeTraitsPending": [
     {
@@ -147,14 +147,18 @@
       "v1VoxelSizeM": 0.078125,
       "v2VoxelSizeM": 0.0625,
       "reason": "v2 geometry is finer (0.0625m vs 0.078125m); pending cloud trait merge of v1 sidecars"
-    },
+    }
+  ],
+  "mergeTraitsResolved": [
     {
       "id": "c2_fauna_coastal_humpback_whale",
       "packId": "pack_c2_fauna_natural_wildlife",
       "category": "fauna",
       "v1VoxelSizeM": 0.088,
       "v2VoxelSizeM": 0.072,
-      "reason": "v2 geometry is finer (0.072m vs 0.088m) and v1 has 4 vs 2 eye_cornea outlier; pending cloud trait merge"
+      "resolution": "merged_to_single_version_gold",
+      "resolvedAt": "2026-12-24",
+      "note": "QA-Wave-33 GOLD_KEEP trait merge landed; 0 dual-variant creatures remain across catalog"
     }
   ],
   "duplicateConceptGroupsPending": [],
