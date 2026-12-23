@@ -1,191 +1,278 @@
 /**
  * @file src/content/packs/wardrobe/wave15a_v2/c6_mhg_arm_cragback_pauldrons.js
- * Wave-15A V2 Handcrafted Cloak Backpiece (G-OPT13, L4): Cragback Pauldrons & War-Banner.
- * Monster-forged crag-scale terraced granite shoulder pauldrons linked by a riveted iron yoke
- * and a heavy weathered war-banner cape draped down the back, with hoisted 16-field clothParts.
+ * Wave-27A V3 Hero Garment: Cragback Pauldrons & Mantle (cloak_backpiece / cape / L4).
+ * Monster-forged crag-scale terraced granite shoulder pauldrons with moss tufts,
+ * riveted iron collar yoke, and a weathered terracotta war-banner cape with spine plates.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import { normalizeHexNumber, scaleLinearHex, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
 
 const CRAG_ID = 'c6_mhg_arm_cragback_pauldrons';
-const VS = 0.01;
-const GAP = 0.064;
-const CRAG_MATS = Object.freeze(['scale', 'iron', 'leather', 'fabric']);
-const KEEP = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
-
-const CRAG_CLOTH = Object.freeze([Object.freeze({
-  id: 'cragback_war_banner',
-  socketId: 'cape.root',
-  anchorBones: Object.freeze(['spine', 'chest']),
-  anchorOffset: Object.freeze([0, -0.02, -0.10]),
-  widthM: 0.42,
-  heightM: 0.52,
-  pinnedEdge: 'top',
-  gridSize: Object.freeze([7, 9]),
-  thicknessM: 0.016,
-  minClearanceM: 0.056,
-  maxBackwardPenetrationM: 0,
-  collisionCapsules: Object.freeze(['torso', 'pelvis']),
-  stiffness: 0.74,
-  damping: 0.28,
-  windDrag: 0.34,
-  materialId: 'fabric',
-})]);
+const SCALE_M = 0.01;
+const MAT_LIST = Object.freeze(['scale', 'iron', 'fabric', 'foliage']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: CRAG_ID,
   entryId: CRAG_ID,
   label: 'Cragback Pauldrons & Mantle',
   labelZh: '岩背龙巨肩披氅',
   hostSlot: 'cloak_backpiece',
   slot: 'cloak_backpiece',
+  mountSlot: 'cape',
   mountSlots: Object.freeze(['cape']),
   layer: 4,
   layerToken: 'L4',
-  shellOffsetMeters: GAP,
-  clearanceM: GAP,
+  shellOffsetMeters: 0.03,
+  clearanceM: 0.03,
   optTier: 'G-OPT13',
   hasSplitSkirt: false,
   hasDynamicCloth: true,
-  voxelSizeMeters: VS,
+  voxelSizeMeters: SCALE_M,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
   materialId: 'scale',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['spine', 'chest', 'shoulder.L', 'shoulder.R']),
+  requiredBones: Object.freeze(['chest', 'shoulder.L', 'shoulder.R']),
   requiredSockets: Object.freeze(['cape.root']),
   coverageMask: Object.freeze(['BACK']),
-  preserveMask: KEEP,
+  preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   declaredOpenings: Object.freeze(['neck_yoke', 'front_open', 'hem']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
-  clothParts: CRAG_CLOTH,
+  clothPanel: Object.freeze({ pinnedEdge: 'top', minClearanceM: 0.025 }),
   sourceRefPath: 'src/content/packs/weapons_tools/mh_monster_forged_gear/armorSpecs.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function cragSwatches(opts) {
+// Declarative terrace tier specifications for the twin granite shoulder pauldrons
+const TERRACE_TIERS = Object.freeze([
+  Object.freeze({ y0: 141, y1: 144, rx: 7, rz: 7, rimY: 141 }),
+  Object.freeze({ y0: 145, y1: 148, rx: 6, rz: 6, rimY: 145 }),
+  Object.freeze({ y0: 149, y1: 151, rx: 5, rz: 5, rimY: 149 }),
+  Object.freeze({ y0: 152, y1: 153, rx: 3, rz: 4, rimY: -1 }),
+]);
+
+function resolveCragPalette(opts) {
   const dp = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
   const crag = normalizeHexNumber(dp.primary, 0x625a52);
+  const banner = normalizeHexNumber(dp.secondary, 0x7c3424);
   const moss = normalizeHexNumber(dp.accent, 0x4b6b42);
   const iron = normalizeHexNumber(dp.metal, 0x4a5058);
-  const banner = normalizeHexNumber(dp.secondary, 0x7c3424);
-  const hide = normalizeHexNumber(dp.leather, 0x422d1e);
   return {
     primary: hexNumberToString(crag),
     secondary: hexNumberToString(banner),
     accent: hexNumberToString(moss),
     metal: hexNumberToString(iron),
-    leather: hexNumberToString(hide),
-    c: { crag, cragDk: scaleLinearHex(crag, 0.68), moss, iron, banner, hide },
+    sw: {
+      cragHi: scaleLinearHex(crag, 1.14),
+      cragMid: crag,
+      cragLo: scaleLinearHex(crag, 0.72),
+      banHi: scaleLinearHex(banner, 1.14),
+      banMid: banner,
+      banLo: scaleLinearHex(banner, 0.72),
+      borderDk: 0x3b261a,
+      borderLt: 0x523726,
+      mossHi: scaleLinearHex(moss, 1.16),
+      mossLo: scaleLinearHex(moss, 0.80),
+      ironHi: scaleLinearHex(iron, 1.24),
+      ironMid: iron,
+      ironLo: scaleLinearHex(iron, 0.72),
+    },
   };
 }
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const pal = cragSwatches(o);
-  const grid = new VoxelCraftGrid(64, 62, 46, { voxelSizeMeters: VS, materialKeys: CRAG_MATS });
+function compileCragbackMantle(sw) {
+  const registry = new Map();
 
-  const cCrag = makeScaledPaint('scale', pal.c.crag, VS, { blendBase: 0.36 });
-  const cCragDk = makeScaledPaint('scale', pal.c.cragDk, VS, { blendBase: 0.40 });
-  const cMoss = makeScaledPaint('fur', pal.c.moss, VS, { blendBase: 0.38 });
-  const cIron = makeScaledPaint('metal', pal.c.iron, VS, { blendBase: 0.30 });
-  const cBanner = makeScaledPaint('silk', pal.c.banner, VS, { blendBase: 0.44 });
-  const cHide = makeScaledPaint('timber', pal.c.hide, VS, { blendBase: 0.44 });
+  const emit = (x, y, z, material, color, cloth = false) => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    const id = `${ix}|${iy}|${iz}`;
+    if (registry.has(id)) return;
+    const node = { x: ix, y: iy, z: iz, color, material, bone: 'chest', region: 'BACK' };
+    if (cloth) node.cloth = true;
+    registry.set(id, node);
+  };
 
-  const cx = 32;
-  const cz = 24;
+  // 1. Weathered terracotta war-banner cape with notched swallowtail hem and central crag-scale spine plates
+  for (let y = 66; y <= 141; y += 1) {
+    const t = (141 - y) / 75;
+    const halfW = Math.round(16 + t * 6.5);
+    for (let x = -halfW; x <= halfW; x += 1) {
+      // Battle-worn notched swallowtail cutout
+      const notch = Math.abs(Math.sin(x * 0.32)) * 5.5 + (Math.abs(x) < 5 ? 6 : 0);
+      if (y < 66 + notch) continue;
 
-  // Heavy weathered terracotta war-banner cape hanging behind iron yoke (y=6..50)
-  for (let y = 6; y <= 50; y += 1) {
-    const t = (50 - y) / 44;
-    const halfW = 16.0 + t * 8.5;
-    const zBack = cz - 11.5 - t * 5.0;
-    for (let dx = -25; dx <= 25; dx += 1) {
-      if (Math.abs(dx) > halfW) continue;
-      // Notched battle-worn swallowtail hem
-      const notch = Math.abs(Math.sin(dx * 0.4)) * 3.5;
-      if (y < 6 + notch) continue;
-      const bow = (1 - (dx / halfW) ** 2) * 3.2;
-      for (let d = 0; d < 3; d += 1) {
-        const px = cx + dx;
-        const pz = Math.round(zBack - bow + d);
-        if (px < 2 || px >= 62 || pz < 2 || pz >= 44) continue;
-        const isStripe = Math.abs(dx) >= halfW - 3.0 || y <= 9 + notch;
-        const isSpinePlate = y >= 24 && Math.abs(dx) <= 4 && (y % 6 < 4) && d === 0;
-        const col = isSpinePlate ? cCrag(px, y, pz) : isStripe ? cHide(px, y, pz) : cBanner(px, y, pz);
-        grid.set(px, y, pz, col, isSpinePlate ? 1 : isStripe ? 3 : 4);
-      }
-    }
-  }
+      const xn = x / halfW;
+      const bow = Math.round((1 - xn * xn) * 2.2);
+      const zBack = Math.min(-14, -14 - bow - Math.round(t * 2.0));
 
-  // Riveted iron-leather collar yoke wrapping shoulders (y=44..52)
-  const yokeSteps = Math.ceil((2 * Math.PI * 19) / 0.35);
-  for (let y = 44; y <= 52; y += 1) {
-    for (let i = 0; i < yokeSteps; i += 1) {
-      const a = (i / yokeSteps) * Math.PI * 2;
-      for (let w = 0; w < 3; w += 1) {
-        const px = Math.round(cx + Math.cos(a) * (18.2 - w));
-        const pz = Math.round(cz + Math.sin(a) * (13.6 - w));
-        if (px < 2 || px >= 62 || pz < 2 || pz >= 44) continue;
-        const isIron = y >= 49 || (i % 14 === 0);
-        grid.set(px, y, pz, isIron ? cIron(px, y, pz) : cHide(px, y, pz), isIron ? 2 : 3);
-      }
-    }
-  }
+      const isBorder = Math.abs(x) >= halfW - 2 || y <= 70 + notch;
+      const isSpine = Math.abs(x) <= 4 && y >= 92 && ((y % 8) < 5);
 
-  // Twin massive terraced crag-rock shoulder pauldrons crowning left and right shoulders (y=42..58)
-  for (const sgn of [-1, 1]) {
-    const pxCenter = cx + sgn * 20;
-    for (let y = 42; y <= 58; y += 1) {
-      const f = (y - 42) / 16;
-      const tier = Math.floor(f * 3);
-      const rx = (8.8 - tier * 1.4) * (1 - f * 0.25);
-      const rz = (10.5 - tier * 1.2) * (1 - f * 0.20);
-      for (let dz = -11; dz <= 11; dz += 1) {
-        for (let dx = -10; dx <= 10; dx += 1) {
-          const q = (dx / rx) ** 2 + (dz / rz) ** 2;
-          if (q > 1.0) continue;
-          const x = Math.round(pxCenter + dx);
-          const z = Math.round(cz + dz);
-          if (x < 2 || x >= 62 || z < 2 || z >= 44) continue;
-          const isMossCap = y >= 54 && (x + z) % 3 === 0;
-          const isIronRim = y === 42 || y === 47 || y === 52;
-          const col = isMossCap ? cMoss(x, y, z) : isIronRim ? cIron(x, y, z) : ((x + y) % 5 === 0 ? cCragDk(x, y, z) : cCrag(x, y, z));
-          grid.set(x, y, z, col, isIronRim ? 2 : 1);
+      for (let d = 0; d < 2; d += 1) {
+        const pz = zBack - d;
+        const hash = ((x * 29 + y * 57 + pz * 13) & 7);
+        if (isSpine && d === 1) {
+          emit(x, y, pz, 'scale', hash > 4 ? sw.cragHi : sw.cragMid, true);
+        } else if (isBorder) {
+          emit(x, y, pz, 'fabric', hash > 3 ? sw.borderLt : sw.borderDk, true);
+        } else if (Math.abs(x) === halfW - 3 && d === 1 && y % 4 === 0) {
+          emit(x, y, pz, 'iron', sw.ironHi, true);
+        } else {
+          emit(x, y, pz, 'fabric', hash > 5 ? sw.banHi : hash > 1 ? sw.banMid : sw.banLo, true);
         }
       }
     }
   }
 
+  // 2. Riveted iron collar yoke connecting rear cape (z=-14) to upper back (y=139..145)
+  for (let y = 139; y <= 145; y += 1) {
+    const hw = y >= 144 ? 14 : 18;
+    for (let x = -hw; x <= hw; x += 1) {
+      const zFront = y >= 144 ? -10 : -12;
+      for (let z = -14; z <= zFront; z += 1) {
+        const rivet = y === 142 && x % 4 === 0 && z === -14;
+        const isIron = y >= 144 || rivet || Math.abs(x) >= hw - 1;
+        emit(
+          x, y, z,
+          isIron ? 'iron' : 'fabric',
+          isIron ? (rivet ? sw.ironHi : ((x + y) % 2 === 0 ? sw.ironMid : sw.ironLo)) : sw.borderDk,
+          false
+        );
+      }
+    }
+  }
+
+  // 3. Massive terraced crag-rock shoulder pauldrons with moss tufts (perched safely on outer chest/shoulders)
+  for (const sgn of [-1, 1]) {
+    const cx = sgn * 18;
+    const cz = -11;
+    for (const tier of TERRACE_TIERS) {
+      for (let y = tier.y0; y <= tier.y1; y += 1) {
+        for (let dx = -tier.rx; dx <= tier.rx; dx += 1) {
+          for (let dz = -tier.rz; dz <= tier.rz; dz += 1) {
+            const q = (dx / tier.rx) ** 2 + (dz / tier.rz) ** 2;
+            if (q > 1.0) continue;
+            const px = cx + dx;
+            const pz = cz + dz;
+            // Strict clearance from HeroBody chest/neck/shoulder/upperArm envelope
+            if (y <= 144 && pz >= -10 && pz <= 6 && px >= -21 && px <= 20) continue;
+            if (y <= 143 && pz >= -8 && px >= -26 && px <= 25) continue;
+            if (y <= 149 && pz >= -7 && pz <= 3 && px >= -8 && px <= 7) continue;
+
+            const isIronRim = y === tier.rimY;
+            const isMoss = y >= 149 && ((px * 3 + pz * 5 + y) % 4 === 0);
+            const shadePick = Math.abs(px + y * 2 + pz) % 3;
+            if (isMoss) {
+              emit(px, y, pz, 'foliage', shadePick === 0 ? sw.mossHi : sw.mossLo, false);
+            } else if (isIronRim) {
+              emit(px, y, pz, 'iron', shadePick === 0 ? sw.ironHi : sw.ironLo, false);
+            } else {
+              emit(px, y, pz, 'scale', shadePick === 0 ? sw.cragHi : shadePick === 1 ? sw.cragMid : sw.cragLo, false);
+            }
+          }
+        }
+      }
+    }
+    // Iron strap connecting each pauldron base directly into the rear yoke at z=-12..-14
+    for (let y = 140; y <= 144; y += 1) {
+      for (let dx = 13; dx <= 18; dx += 1) {
+        emit(sgn * dx, y, -12, 'iron', sw.ironMid, false);
+        emit(sgn * dx, y, -13, 'iron', sw.ironLo, false);
+      }
+    }
+  }
+
+  return Array.from(registry.values());
+}
+
+function makeWearableObject(opts) {
+  const pal = resolveCragPalette(opts);
+  return {
+    id: CRAG_ID,
+    name: ASSET_ENTRY.label,
+    voxelSizeMeters: SCALE_M,
+    hostSlot: 'cloak_backpiece',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'cape',
+    layer: 4,
+    occludesBodyRegions: [],
+    clothPanel: { pinnedEdge: 'top', minClearanceM: 0.025 },
+    wearableParts: [{ bone: 'chest', voxels: compileCragbackMantle(pal.sw) }],
+  };
+}
+
+function createVoxelGrid(wearable, lodLevel) {
+  const pts = wearable.wearableParts[0].voxels;
+  const dec = lodLevel >= 1 ? 2 : 1;
+  let minX = 9999, minY = 9999, minZ = 9999;
+  let maxX = -9999, maxY = -9999, maxZ = -9999;
+  for (const p of pts) {
+    if (p.x < minX) minX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.z < minZ) minZ = p.z;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y > maxY) maxY = p.y;
+    if (p.z > maxZ) maxZ = p.z;
+  }
+  const g = new VoxelCraftGrid(
+    Math.ceil((maxX - minX + 1) / dec) + 2,
+    Math.ceil((maxY - minY + 1) / dec) + 2,
+    Math.ceil((maxZ - minZ + 1) / dec) + 2,
+    { voxelSizeMeters: SCALE_M * dec, materialKeys: MAT_LIST }
+  );
+  for (const p of pts) {
+    const mi = MAT_LIST.indexOf(p.material) + 1;
+    g.set(
+      Math.floor((p.x - minX) / dec) + 1,
+      Math.floor((p.y - minY) / dec) + 1,
+      Math.floor((p.z - minZ) / dec) + 1,
+      p.color,
+      mi > 0 ? mi : 1
+    );
+  }
+  return g;
+}
+
+export function buildVisual(options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  if (opts.mode === 'wearable') return makeWearableObject(opts);
+
+  const pal = resolveCragPalette(opts);
+  const wearable = makeWearableObject(opts);
+  const lodLevel = Number(opts.lodLevel ?? opts.lod ?? 0);
+  const grid = createVoxelGrid(wearable, lodLevel);
   const handle = buildCraftAssetHandle(CRAG_ID, grid, {
-    lodLevel: o.lod === 1 ? 1 : 0,
+    lodLevel: lodLevel >= 1 ? 1 : 0,
     id: CRAG_ID,
     entryId: CRAG_ID,
     slot: 'cloak_backpiece',
     hostSlot: 'cloak_backpiece',
     mountSlots: ['cape'],
     layer: 4,
-    shellOffsetMeters: GAP,
-    clearanceM: GAP,
+    shellOffsetMeters: 0.03,
+    clearanceM: 0.03,
     optTier: 'G-OPT13',
-    hasSplitSkirt: false,
+    hasDynamicCloth: true,
     materialId: 'scale',
-    clothParts: CRAG_CLOTH,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: SCALE_M },
   });
-
   return {
     ...handle,
+    wearable,
     grid,
-    clothParts: CRAG_CLOTH,
-    materialKeys: CRAG_MATS,
+    materialKeys: MAT_LIST,
     dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: SCALE_M },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: SCALE_M },
   };
 }
 
-export const buildVisual = build;
+export const build = buildVisual;
 export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };

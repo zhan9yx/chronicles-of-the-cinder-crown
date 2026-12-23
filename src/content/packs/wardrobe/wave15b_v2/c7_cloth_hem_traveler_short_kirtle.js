@@ -1,33 +1,35 @@
 /**
  * @file src/content/packs/wardrobe/wave15b_v2/c7_cloth_hem_traveler_short_kirtle.js
- * Wave-15B V2 Handcrafted Lower Outfit (G-OPT1, L2): Traveler Short Kirtle.
- * Knee-length box-pleated sage travel kirtle with knotted oatmeal waistband and stitched leather travel hem.
+ * Wave-27B Hero Wearable v3 (lower_outfit / outer_bottom, L2): Traveler Short Kirtle.
+ * Soft pleated sage travel kirtle with oatmeal silk waist sash, walnut toggles, and split stride panels.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import { normalizeHexNumber, scaleLinearHex, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
 
 const KIRTLE_ID = 'c7_cloth_hem_traveler_short_kirtle';
 const RES = 0.01;
-const OFF_M = 0.022;
-const KEY_MATS = Object.freeze(['fabric', 'silk', 'leather', 'brass']);
-const PRESERVE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const KMATS = Object.freeze(['fabric', 'silk', 'brass', 'timber']);
+const KEEP_LIST = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: KIRTLE_ID,
   entryId: KIRTLE_ID,
   label: 'Traveler Short Kirtle',
   labelZh: '行旅短褶裙',
   hostSlot: 'lower_outfit',
   slot: 'lower_outfit',
+  mountSlot: 'outer_bottom',
   mountSlots: Object.freeze(['outer_bottom']),
   layer: 2,
   layerToken: 'L2',
-  shellOffsetMeters: OFF_M,
-  clearanceM: OFF_M,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
+  shellOffsetMeters: 0.025,
+  clearanceM: 0.025,
   optTier: 'G-OPT1',
-  hasSplitSkirt: false,
+  hasSplitSkirt: true,
   hasDynamicCloth: false,
   voxelSizeMeters: RES,
   materialId: 'fabric',
@@ -35,132 +37,215 @@ export const ASSET_ENTRY = Object.freeze({
   requiredBones: Object.freeze(['pelvis', 'thigh.L', 'thigh.R']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['PELVIS', 'THIGH_L', 'THIGH_R']),
-  preserveMask: PRESERVE,
+  preserveMask: KEEP_LIST,
   declaredOpenings: Object.freeze(['waist', 'hem']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
-  clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/wardrobe/route_c_soft_cloth_parts/mastercraftPart1.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function kirtlePalette(opt) {
+function kirtleSwatches(opt) {
   const dp = opt?.dyePalette && typeof opt.dyePalette === 'object' ? opt.dyePalette : {};
   const sage = normalizeHexNumber(dp.primary, 0x678062);
   const oat = normalizeHexNumber(dp.secondary, 0xd6cbb5);
-  const hide = normalizeHexNumber(dp.leather, 0x5c3e26);
   const brass = normalizeHexNumber(dp.metal, 0xc39c52);
+  const walnut = normalizeHexNumber(dp.accent, 0x5c3e26);
   return {
-    primary: hexNumberToString(sage),
-    secondary: hexNumberToString(oat),
-    accent: hexNumberToString(oat),
-    metal: hexNumberToString(brass),
-    leather: hexNumberToString(hide),
-    raw: {
-      sage,
-      sageFold: scaleLinearHex(sage, 0.72),
-      oat,
-      oatShade: scaleLinearHex(oat, 0.8),
-      hide,
-      brass,
+    dyePalette: {
+      primary: hexNumberToString(sage),
+      secondary: hexNumberToString(oat),
+      accent: hexNumberToString(walnut),
+      metal: hexNumberToString(brass),
+    },
+    pal: {
+      sage: [scaleLinearHex(sage, 0.72), sage, scaleLinearHex(sage, 1.2), scaleLinearHex(sage, 0.58)],
+      oat: [scaleLinearHex(oat, 0.8), oat, scaleLinearHex(oat, 1.12)],
+      brass: [scaleLinearHex(brass, 0.8), brass, scaleLinearHex(brass, 1.2)],
+      wood: [scaleLinearHex(walnut, 0.78), walnut, scaleLinearHex(walnut, 1.24)],
     },
   };
 }
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = kirtlePalette(o);
+function tileTone(arr, x, y, z) {
+  const n = ((x >> 2) * 9 + (y >> 1) * 5 + (z >> 2) * 7) & 0x7fffffff;
+  return arr[n % arr.length];
+}
 
-  // Pelvis at 1.14 scale: rx=0.1782m, rz=0.1339m -> grid width >= 46v, depth >= 36v
-  const vg = new VoxelCraftGrid(52, 44, 42, { voxelSizeMeters: RES, materialKeys: KEY_MATS });
-  const cSage = makeScaledPaint('silk', pal.raw.sage, RES, { blendBase: 0.44 });
-  const cFold = makeScaledPaint('silk', pal.raw.sageFold, RES, { blendBase: 0.46 });
-  const cOat = makeScaledPaint('silk', pal.raw.oat, RES, { blendBase: 0.38 });
-  const cOatD = makeScaledPaint('silk', pal.raw.oatShade, RES, { blendBase: 0.4 });
-  const cHide = makeScaledPaint('timber', pal.raw.hide, RES, { blendBase: 0.42 });
-  const cBrass = makeScaledPaint('metal', pal.raw.brass, RES, { blendBase: 0.25 });
+function generateKirtle(pal) {
+  const gridMap = new Map();
+  const put = (x, y, z, color, material, bone, region) => {
+    gridMap.set(`${x},${y},${z}`, { x, y, z, color, material, bone, region });
+  };
 
-  const cx = 26;
-  const cz = 21;
+  // Oatmeal silk sash waistband with brass clasp (pelvis: y=89..99)
+  for (let y = 89; y <= 99; y++) {
+    const sash = y >= 92;
+    const swingFlare = y <= 92 ? 4.2 : 0;
+    const rxIn = 19.0;
+    const rzIn = 11.6 + swingFlare;
+    const thick = sash ? 2.4 : 2.1;
+    for (let z = -20; z <= 19; z++) {
+      for (let x = -23; x <= 22; x++) {
+        const dx = x + 0.5;
+        const dz = z + 1.0;
+        if (Math.hypot(dx / rxIn, dz / rzIn) < 1.0) continue;
+        if (Math.hypot(dx / (rxIn + thick), dz / (rzIn + thick)) > 1.0) continue;
 
-  for (let y = 4; y <= 39; y += 1) {
-    const drop = (39 - y) / 35;
-    const isBand = y >= 34;
-    const isHem = y <= 8;
-    const baseRx = 18.6 + Math.pow(drop, 1.15) * 4.6;
-    const baseRz = 14.2 + Math.pow(drop, 1.15) * 3.8;
-    const wall = isBand ? 2.6 : 2.2;
+        const isClasp = y >= 93 && y <= 97 && dz > 10.2 && Math.abs(dx) <= 2.4;
+        const isKnotCord = sash && y >= 94 && y <= 96 && !isClasp && (Math.abs(Math.round(dx)) % 8 === 0);
+        let mat = sash ? 'silk' : 'fabric';
+        let col = tileTone(sash ? pal.oat : pal.sage, x, y, z);
+        if (isClasp) {
+          mat = 'brass';
+          col = tileTone(pal.brass, x, y, z);
+        } else if (isKnotCord) {
+          mat = 'timber';
+          col = tileTone(pal.wood, x, y, z);
+        }
+        put(x, y, z, col, mat, 'pelvis', 'PELVIS');
+      }
+    }
+  }
 
-    for (let z = 2; z <= 39; z += 1) {
-      for (let x = 2; x <= 49; x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        const theta = Math.atan2(dz, dx);
-        const pleat = isBand ? 0 : Math.cos(theta * 14) * (0.35 + drop * 0.95);
-        const rx = baseRx + pleat;
-        const rz = baseRz + pleat * 0.85;
+  // Split flared knee-length kirtle panels (y=52..89) with gentle box pleats & walnut hem trim
+  for (const side of [-1, 1]) {
+    const isL = side < 0;
+    const bone = isL ? 'thigh.L' : 'thigh.R';
+    const region = isL ? 'THIGH_L' : 'THIGH_R';
+    for (let y = 52; y <= 88; y++) {
+      const f = (88 - y) / 36;
+      const cx = isL ? (-9.2 - f * 1.8) : (8.2 + f * 1.8);
+      const cz = -0.6;
+      const rxBase = 9.5 + Math.pow(f, 1.1) * 1.9;
+      const rzBase = 10.8 + Math.pow(f, 1.1) * 1.8;
 
-        const outD = (dx / rx) ** 2 + (dz / rz) ** 2;
-        const inD = (dx / (rx - wall)) ** 2 + (dz / (rz - wall)) ** 2;
-        if (outD > 1.0 || inD < 1.0) continue;
+      for (let z = -17; z <= 17; z++) {
+        for (let x = isL ? -26 : 0; x <= (isL ? -1 : 25); x++) {
+          const dx = x - cx;
+          const dz = z - cz;
+          const theta = Math.atan2(dz, dx);
+          const pleat = Math.cos(theta * 10) * (0.4 + f * 0.8);
+          const rxIn = rxBase + pleat * 0.45;
+          const rzIn = rzBase + pleat * 0.35;
+          if (Math.hypot(dx / rxIn, dz / rzIn) < 1.0) continue;
+          if (Math.hypot(dx / (rxIn + 2.0), dz / (rzIn + 2.0)) > 1.0) continue;
+          if (y < 88 && isL && x > -1) continue;
+          if (y < 88 && !isL && x < 0) continue;
+          if (y >= 85 && x >= -4 && x <= 3 && z >= -10 && z <= 8) continue;
 
-        if (isBand) {
-          const isBuckle = dz > 0 && Math.abs(dx) <= 2.2 && y >= 35 && y <= 38;
-          const isBelt = y === 36 || y === 37;
-          const col = isBuckle ? cBrass(x, y, z) : (isBelt ? cHide(x, y, z) : cOat(x, y, z));
-          vg.set(x, y, z, col, isBuckle ? 4 : isBelt ? 3 : 2);
-        } else if (isHem) {
-          const isTrim = y === 6 || y === 7;
-          const col = isTrim ? cOatD(x, y, z) : cHide(x, y, z);
-          vg.set(x, y, z, col, isTrim ? 2 : 3);
-        } else {
-          const inCrease = pleat < -0.15;
-          const col = inCrease ? cFold(x, y, z) : cSage(x, y, z);
-          vg.set(x, y, z, col, 1);
+          const isHemWood = y <= 53;
+          const isHemTrim = y === 54 || y === 55;
+          const isCrease = pleat < -0.15;
+          let mat = 'fabric';
+          let col = isCrease ? pal.sage[3] : tileTone(pal.sage, x, y, z);
+          if (isHemWood) {
+            mat = 'timber';
+            col = tileTone(pal.wood, x, y, z);
+          } else if (isHemTrim) {
+            mat = 'silk';
+            col = tileTone(pal.oat, x, y, z);
+          }
+          put(x, y, z, col, mat, bone, region);
         }
       }
     }
   }
 
-  // Knotted oatmeal sash tail draping down right-front hip (connected directly to waist band)
-  for (let y = 14; y <= 35; y += 1) {
-    const f = (35 - y) / 21;
-    const sx = cx + 9.5 + f * 2.2;
-    const sz = cz + 13.8 + f * 2.4;
-    for (let dx = -2; dx <= 2; dx += 1) {
-      for (let dz = -1; dz <= 1; dz += 1) {
-        if (y === 14 && Math.abs(dx) === 2) continue;
-        const px = Math.round(sx + dx);
-        const pz = Math.round(sz + dz);
-        const col = Math.abs(dx) === 2 ? cOatD(px, y, pz) : cOat(px, y, pz);
-        vg.set(px, y, pz, col, 2);
+  // Draped oatmeal sash tail hanging down right-front thigh (connected directly to waist at y=92)
+  for (let y = 66; y <= 92; y++) {
+    const f = (92 - y) / 26;
+    const tx = Math.round(9.5 + f * 1.4);
+    const tz = Math.round(13.8 + f * 1.2);
+    const halfW = y === 66 ? 1 : 2;
+    for (let dx = -halfW; dx <= halfW; dx++) {
+      const isBead = (y === 68 || y === 78) && dx === 0;
+      const mat = isBead ? 'timber' : 'silk';
+      const col = isBead ? tileTone(pal.wood, tx + dx, y, tz) : tileTone(pal.oat, tx + dx, y, tz);
+      for (let dz = -1; dz <= 0; dz++) {
+        put(tx + dx, y, tz + dz, col, mat, y >= 89 ? 'pelvis' : 'thigh.R', y >= 89 ? 'PELVIS' : 'THIGH_R');
       }
     }
   }
 
+  return [...gridMap.values()];
+}
+
+function packKirtleWearable(voxels) {
+  const byBone = new Map();
+  for (const v of voxels) {
+    if (!byBone.has(v.bone)) byBone.set(v.bone, []);
+    byBone.get(v.bone).push(v);
+  }
+  return {
+    id: KIRTLE_ID,
+    name: ASSET_ENTRY.label,
+    voxelSizeMeters: RES,
+    hostSlot: 'lower_outfit',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'outer_bottom',
+    layer: 2,
+    occludesBodyRegions: [],
+    wearableParts: ['pelvis', 'thigh.L', 'thigh.R']
+      .filter((b) => byBone.has(b))
+      .map((bone) => ({ bone, voxels: byBone.get(bone) })),
+  };
+}
+
+function rasterizeGrid(voxels, lodLevel) {
+  let loX = Infinity, hiX = -Infinity, loY = Infinity, hiY = -Infinity, loZ = Infinity, hiZ = -Infinity;
+  for (const v of voxels) {
+    if (v.x < loX) loX = v.x;
+    if (v.x > hiX) hiX = v.x;
+    if (v.y < loY) loY = v.y;
+    if (v.y > hiY) hiY = v.y;
+    if (v.z < loZ) loZ = v.z;
+    if (v.z > hiZ) hiZ = v.z;
+  }
+  const vg = new VoxelCraftGrid(hiX - loX + 5, hiY - loY + 5, hiZ - loZ + 5, {
+    voxelSizeMeters: RES,
+    materialKeys: KMATS,
+  });
+  const mMap = { fabric: 1, silk: 2, brass: 3, timber: 4 };
+  for (const v of voxels) {
+    if (lodLevel >= 1 && (v.y & 1)) continue;
+    vg.set(v.x - loX + 2, v.y - loY + 2, v.z - loZ + 2, v.color, mMap[v.material] || 1);
+  }
+  return vg;
+}
+
+export function build(options = {}) {
+  const o = options && typeof options === 'object' ? options : {};
+  const { dyePalette, pal } = kirtleSwatches(o);
+  const vox = generateKirtle(pal);
+  const wearable = packKirtleWearable(vox);
+  if (o.mode === 'wearable') return wearable;
+
+  const lodLevel = Number.isFinite(o.lodLevel) ? o.lodLevel : (o.lod === 1 ? 1 : 0);
+  const vg = rasterizeGrid(vox, lodLevel);
   const handle = buildCraftAssetHandle(KIRTLE_ID, vg, {
-    lodLevel: lod,
+    lodLevel,
     id: KIRTLE_ID,
     entryId: KIRTLE_ID,
     slot: 'lower_outfit',
     hostSlot: 'lower_outfit',
     mountSlots: ['outer_bottom'],
     layer: 2,
-    shellOffsetMeters: OFF_M,
-    clearanceM: OFF_M,
+    shellOffsetMeters: 0.025,
+    clearanceM: 0.025,
     optTier: 'G-OPT1',
+    hasSplitSkirt: true,
     materialId: 'fabric',
     garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: RES },
   });
-
   return {
     ...handle,
+    wearable,
     grid: vg,
-    clothParts: ASSET_ENTRY.clothParts,
-    materialKeys: KEY_MATS,
-    dyePalette: pal,
+    materialKeys: KMATS,
+    dyePalette,
     garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: RES },
     meta: { ...ASSET_ENTRY, voxelSizeMeters: RES },
   };

@@ -1,136 +1,257 @@
 /**
  * @file src/content/packs/wardrobe/wave10c_v2/c5_wrd_foot_cuffed_brass_buckle_town_shoes.js
- * Wave-10C V2 Handcrafted Paired Footwear (G-OPT1, L2): Cuffed Brass-Buckle Town Shoes.
- * Low-cut gentleman's town shoes with stacked heels, square-rounded toes, folded ankle cuffs & front brass buckles.
+ * Wave-27B Hero Wearable v3 (footwear_shoes / footwear, L2): Cuffed Brass-Buckle Town Shoes.
+ * Low-cut gentleman's town shoes (y=0..14) with square-rounded toe box, tall folded tongue,
+ * oversized rectangular gold-brass front buckle, and cuffed ankle collar.
+ * Zero three imports. Zero U+00B7. Zero emojis. Lazy build export.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import { normalizeHexNumber, scaleLinearHex, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
 
 const BTS_ID = 'c5_wrd_foot_cuffed_brass_buckle_town_shoes';
 const U = 0.01;
-const OFF = 0.022;
-const MATS = Object.freeze(['leather', 'brass', 'fabric']);
-const KEEP = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const MATS = Object.freeze(['fabric', 'silk', 'brass']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: BTS_ID,
   entryId: BTS_ID,
   label: 'Cuffed Brass-Buckle Town Shoes',
   labelZh: '铜扣翻边城镇皮鞋',
   hostSlot: 'footwear_shoes',
   slot: 'footwear_shoes',
-  mountSlots: Object.freeze(['foot.L', 'foot.R']),
+  mountSlot: 'footwear',
   layer: 2,
   layerToken: 'L2',
-  shellOffsetMeters: OFF,
-  clearanceM: OFF,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
+  shellOffsetMeters: 0.019,
+  clearanceM: 0.019,
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
   voxelSizeMeters: U,
-  materialId: 'leather',
+  materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze(['foot.L', 'foot.R']),
   requiredSockets: Object.freeze([]),
+  occludesBodyRegions: Object.freeze([]),
   coverageMask: Object.freeze(['FOOT_L', 'FOOT_R']),
-  preserveMask: KEEP,
+  preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   declaredOpenings: Object.freeze(['ankle.L', 'ankle.R']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent']),
   expectedConnectedComponents: 2,
-  clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/wardrobe/c5AdventurerGarments.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function townColors(o) {
+function townPalette(o) {
   const s = o?.dyePalette && typeof o.dyePalette === 'object' ? o.dyePalette : {};
-  const hide = normalizeHexNumber(s.leather, 0x4f301e);
-  const cuff = normalizeHexNumber(s.secondary, 0x734932);
-  const brass = normalizeHexNumber(s.metal, 0xe0b64e);
+  const chestnut = normalizeHexNumber(s.primary, 0x56321e);
+  const tan = normalizeHexNumber(s.secondary, 0x8a5838);
+  const brass = normalizeHexNumber(s.accent ?? s.metal, 0xe0b64e);
   return {
-    primary: hexNumberToString(hide),
-    secondary: hexNumberToString(cuff),
+    primary: hexNumberToString(chestnut),
+    secondary: hexNumberToString(tan),
     accent: hexNumberToString(brass),
-    metal: hexNumberToString(brass),
-    leather: hexNumberToString(hide),
-    c: { hide, sole: scaleLinearHex(hide, 0.42), cuff, brass },
+    c: {
+      chestnut,
+      chestHi: scaleLinearHex(chestnut, 1.24),
+      chestDk: scaleLinearHex(chestnut, 0.72),
+      sole: 0x1e130c,
+      soleHi: 0x332116,
+      tan,
+      tanHi: scaleLinearHex(tan, 1.20),
+      tanDk: scaleLinearHex(tan, 0.78),
+      brass,
+      brassHi: scaleLinearHex(brass, 1.22),
+      brassDk: scaleLinearHex(brass, 0.74),
+    },
   };
 }
 
-export function build(options = {}) {
-  const opts = options && typeof options === 'object' ? options : {};
-  const lod = opts.lod === 1 ? 1 : 0;
-  const pal = townColors(opts);
-  const g = new VoxelCraftGrid(44, 20, 34, { voxelSizeMeters: U, materialKeys: MATS });
-  const cHide = makeScaledPaint('timber', pal.c.hide, U, { blendBase: 0.40 });
-  const cSole = makeScaledPaint('timber', pal.c.sole, U, { blendBase: 0.50 });
-  const cCuff = makeScaledPaint('silk', pal.c.cuff, U, { blendBase: 0.42 });
-  const cBrass = makeScaledPaint('metal', pal.c.brass, U, { blendBase: 0.22 });
+function polishedTone(base, hi, dk, x, y, z) {
+  const n = ((x >> 1) * 7 + (y >> 1) * 3 + (z >> 1) * 11) % 7;
+  if (n === 0) return hi;
+  if (n === 4) return dk;
+  if (n === 2) return scaleLinearHex(base, 1.08);
+  return base;
+}
 
-  for (const s of [-1, 1]) {
-    const cx = 22 + s * 10.2;
-    // Stacked town heel & arched sole (y=0..2)
-    for (let z = 5; z <= 29; z += 1) {
-      const f = (z - 5) / 24;
-      const hw = f < 0.26 ? 3.4 : f < 0.48 ? 2.7 : f < 0.78 ? 3.8 : Math.max(2.2, 3.8 - (f - 0.78) * 6.5);
-      const inArch = f > 0.28 && f < 0.45;
-      for (let x = Math.floor(cx - hw); x <= Math.ceil(cx + hw); x += 1) {
-        if (!inArch) g.set(x, 0, z, cSole(x, 0, z), 1);
-        g.set(x, 1, z, cSole(x, 1, z), 1);
-      }
-    }
-    // Low-cut buckled shoe body (y=1..12)
-    for (let z = 5; z <= 29; z += 1) {
-      const f = (z - 5) / 24;
-      const hw = f < 0.26 ? 3.3 : f < 0.48 ? 2.7 : f < 0.78 ? 3.7 : Math.max(2.1, 3.7 - (f - 0.78) * 6.5);
-      const maxY = f > 0.56 ? Math.round(7.2 * (1 - ((f - 0.56) / 0.44) ** 1.35) + 2) : (f < 0.30 ? 11 : 10);
-      for (let y = 1; y <= maxY; y += 1) {
-        for (let x = Math.floor(cx - hw); x <= Math.ceil(cx + hw); x += 1) {
-          if (Math.abs(x - cx) < hw - 1.4 && y < maxY - 1 && z < 26) continue;
-          const isTongue = f >= 0.42 && f <= 0.58 && y >= maxY - 1;
-          const isBuckle = f >= 0.50 && f <= 0.58 && y >= 7 && y <= 9 && Math.abs(x - cx) <= 1.8;
-          const isCuff = f < 0.42 && y >= maxY - 1;
-          g.set(x, y, z, isBuckle ? cBrass(x, y, z) : (isCuff || isTongue ? cCuff(x, y, z) : cHide(x, y, z)), isBuckle ? 2 : isCuff ? 3 : 1);
+function craftTownShoes(pal) {
+  const c = pal.c;
+  const parts = [];
+
+  const envRows = [
+    [5.5, -8, 16], [5.5, -8, 17], [5.5, -8, 17], [5.5, -8, 16],
+    [5.0, -8, 15], [4.5, -8, 12], [4.5, -8, 9], [4.0, -7, 7],
+    [3.5, -7, 4], [3.5, -7, 3], [3.5, -6, 2], [3.5, -6, 1],
+  ];
+
+  for (const isLeft of [true, false]) {
+    const cx = isLeft ? -12.5 : 11.5;
+    const fBone = isLeft ? 'foot.L' : 'foot.R';
+    const sBone = isLeft ? 'shin.L' : 'shin.R';
+    const fMap = new Map();
+    const sMap = new Map();
+
+    const setV = (map, bone, x, y, z, color, material, region) => {
+      const ix = Math.round(x);
+      const iy = Math.round(y);
+      const iz = Math.round(z);
+      map.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
+    };
+
+    // Low-cut town shoe body with stacked heel & square-rounded toe (y=0..11)
+    for (let y = 0; y <= 11; y += 1) {
+      const [hw, z0, z1] = envRows[y];
+      const pad = y <= 1 ? 2.4 : 2.1;
+      for (let z = z0 - 3; z <= z1 + 3; z += 1) {
+        // Distinct arched waist cutaway at y=0
+        if (y === 0 && z > 0 && z < 6) continue;
+        // Square-rounded gentleman toe shape (minimal taper)
+        const sqTaper = z > z1 + 1 ? 0.6 : 0;
+        for (let x = Math.floor(cx - hw - pad); x <= Math.ceil(cx + hw + pad); x += 1) {
+          const dx = Math.abs(x - cx);
+          if (dx <= hw + 1.05 && z >= z0 - 1.05 && z <= z1 + 1.05) continue;
+          if (dx > hw + pad - sqTaper || z < z0 - pad || z > z1 + pad) continue;
+
+          if (y <= 1) {
+            setV(fMap, fBone, x, y, z, polishedTone(c.sole, c.soleHi, c.sole, x, y, z), 'fabric', 'town_sole');
+          } else {
+            // Prominent rectangular front brass buckle centered on vamp instep
+            const isBuckleFrame = y >= 6 && y <= 9 && z >= 6 && z <= 12 && Math.abs(dx) <= 2.4 && (y === 6 || y === 9 || Math.abs(dx) >= 1.6);
+            const isBucklePin = y >= 7 && y <= 8 && z >= 7 && z <= 11 && Math.abs(dx) <= 0.6;
+            const isCuff = y >= 9 && z <= -5;
+            if (isBuckleFrame || isBucklePin) {
+              setV(fMap, fBone, x, y, z, polishedTone(c.brass, c.brassHi, c.brassDk, x, y, z), 'brass', 'front_buckle');
+            } else if (isCuff) {
+              setV(fMap, fBone, x, y, z, polishedTone(c.tan, c.tanHi, c.tanDk, x, y, z), 'silk', 'ankle_cuff');
+            } else {
+              setV(fMap, fBone, x, y, z, polishedTone(c.chestnut, c.chestHi, c.chestDk, x, y, z), 'fabric', 'shoe_body');
+            }
+          }
         }
       }
     }
-    // Hollow open ankle collar rim (y=10..13)
-    for (let y = 10; y <= 14; y += 1) {
-      const cz = 10.5;
-      const rx = 4.2;
-      const rz = 4.8;
-      for (let z = 5; z <= 16; z += 1) {
-        for (let x = Math.floor(cx - 5); x <= Math.ceil(cx + 5); x += 1) {
+
+    // Square-rounded toe cap roof
+    for (let z = 12; z <= 19; z += 1) {
+      const ry = z <= 15 ? 6 : (z <= 17 ? 5 : 4);
+      for (let x = Math.floor(cx - 5.2); x <= Math.ceil(cx + 5.2); x += 1) {
+        if (Math.abs(x - cx) > (z >= 18 ? 4.4 : 5.4)) continue;
+        setV(fMap, fBone, x, ry, z, polishedTone(c.chestnut, c.chestHi, c.chestDk, x, ry, z), 'fabric', 'toe_roof');
+      }
+    }
+
+    // Folded leather-look ankle cuff collar & raised front tongue (y=12..14)
+    for (let y = 12; y <= 14; y += 1) {
+      const cz = -2.5;
+      const rxOut = y === 14 ? 5.9 : 5.5;
+      const rzOut = y === 14 ? 6.2 : 5.8;
+      const rxIn = 4.4;
+      const rzIn = 4.7;
+      for (let z = -9; z <= 4; z += 1) {
+        for (let x = Math.floor(cx - 6); x <= Math.ceil(cx + 6); x += 1) {
           const dx = x - cx;
           const dz = z - cz;
-          if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-          if ((dx / (rx - 1.5)) ** 2 + (dz / (rz - 1.5)) ** 2 < 1.0) continue;
-          const isBuckleTop = y === 12 && dz > 3 && Math.abs(dx) <= 1.5;
-          g.set(x, y, z, isBuckleTop ? cBrass(x, y, z) : (y >= 13 ? cCuff(x, y, z) : cHide(x, y, z)), isBuckleTop ? 2 : y >= 13 ? 3 : 1);
+          if ((dx / rxOut) ** 2 + (dz / rzOut) ** 2 > 1.0) continue;
+          if ((dx / rxIn) ** 2 + (dz / rzIn) ** 2 < 1.0) continue;
+          const isTongue = dz > 3.2 && Math.abs(dx) <= 2.4;
+          const isTopBrass = y === 12 && dz > 3.8 && Math.abs(dx) <= 1.8;
+          if (isTopBrass) {
+            setV(sMap, sBone, x, y, z, polishedTone(c.brass, c.brassHi, c.brassDk, x, y, z), 'brass', 'buckle_crest');
+          } else {
+            const col = (y >= 13 || isTongue)
+              ? polishedTone(c.tan, c.tanHi, c.tanDk, x, y, z)
+              : polishedTone(c.chestnut, c.chestHi, c.chestDk, x, y, z);
+            setV(sMap, sBone, x, y, z, col, y >= 13 || isTongue ? 'silk' : 'fabric', isTongue ? 'folded_tongue' : 'collar_cuff');
+          }
         }
       }
+    }
+
+    // Subtle ankle collar join (y=10..12) for guaranteed 26-connectivity
+    for (let y = 10; y <= 12; y += 1) {
+      for (let z = -9; z <= 5; z += 1) {
+        for (let x = Math.floor(cx - 7); x <= Math.ceil(cx + 7); x += 1) {
+          const dx = x - cx;
+          const dz = z - (-2.0);
+          const dOut = (dx / 6.3) ** 2 + (dz / 6.5) ** 2;
+          const dIn = (dx / 5.3) ** 2 + (dz / 5.4) ** 2;
+          if (dOut <= 1.0 && dIn >= 1.0) {
+            const col = polishedTone(c.chestnut, c.chestHi, c.chestDk, x, y, z);
+            if (y <= 11) setV(fMap, fBone, x, y, z, col, 'fabric', 'collar_join');
+            else setV(sMap, sBone, x, y, z, col, 'fabric', 'collar_join');
+          }
+        }
+      }
+    }
+
+    parts.push({ bone: fBone, voxels: [...fMap.values()] });
+    parts.push({ bone: sBone, voxels: [...sMap.values()] });
+  }
+  return parts;
+}
+
+export function buildVisual(opts = {}) {
+  const o = opts && typeof opts === 'object' ? opts : {};
+  const pal = townPalette(o);
+  const wearableParts = craftTownShoes(pal);
+
+  const wearable = {
+    id: BTS_ID,
+    name: ASSET_ENTRY.label,
+    voxelSizeMeters: U,
+    hostSlot: 'footwear_shoes',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'footwear',
+    layer: 2,
+    occludesBodyRegions: [],
+    wearableParts,
+  };
+
+  if (o.mode === 'wearable') {
+    return wearable;
+  }
+
+  const lodLevel = o.lodLevel ?? o.lod ?? 0;
+  const g = new VoxelCraftGrid(64, 48, 48, { voxelSizeMeters: U, materialKeys: [...MATS] });
+  for (const part of wearableParts) {
+    for (const v of part.voxels) {
+      if (lodLevel >= 1 && (v.y & 1)) continue;
+      g.set(v.x + 32, v.y, v.z + 20, v.color, v.material);
     }
   }
 
   const handle = buildCraftAssetHandle(BTS_ID, g, {
-    lodLevel: lod,
+    lodLevel,
     id: BTS_ID,
     entryId: BTS_ID,
     slot: 'footwear_shoes',
     hostSlot: 'footwear_shoes',
-    mountSlots: ['foot.L', 'foot.R'],
+    mountSlot: 'footwear',
     layer: 2,
-    shellOffsetMeters: OFF,
-    clearanceM: OFF,
+    shellOffsetMeters: 0.019,
+    clearanceM: 0.019,
     optTier: 'G-OPT1',
-    materialId: 'leather',
+    materialId: 'fabric',
     garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U },
   });
-  return { ...handle, grid: g, materialKeys: MATS, dyePalette: pal, garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U }, meta: { ...ASSET_ENTRY, voxelSizeMeters: U } };
+
+  return {
+    ...handle,
+    wearable,
+    grid: g,
+    materialKeys: MATS,
+    dyePalette: pal,
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: U },
+  };
 }
 
-export const buildVisual = build;
+export const build = buildVisual;
 export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };

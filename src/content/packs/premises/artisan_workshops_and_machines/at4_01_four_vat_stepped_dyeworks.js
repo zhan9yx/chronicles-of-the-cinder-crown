@@ -135,7 +135,7 @@ function buildHollowDyeVat(g, cx, cz, baseY, rimY, floorY, stainColor) {
   for (let dz = -(R - 3); dz <= R - 3; dz++) {
     for (let dx = -(R - 3); dx <= R - 3; dx++) {
       if (Math.abs(dx) + Math.abs(dz) <= 11) {
-        g.clear(cx + dx, floorY, cz + dz, cx + dx, rimY + 1, cz + dz);
+        g.clearBox(cx + dx, floorY, cz + dz, cx + dx, rimY + 1, cz + dz);
       }
     }
   }

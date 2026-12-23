@@ -130,11 +130,13 @@ function buildGrid(lodLevel) {
     g.box(px - 5, 7, CZ + 5, px + 5, 11, CZ + 11, PALETTE.iron, 'iron');
   }
 
-  // 3. Built-in side timber benches facing inward (y = 14..22)
+  // 3. Built-in side timber benches facing inward (y = 0..22, legs grounded flush at y = 0)
   g.box(22, 19, CZ - 10, 38, 22, CZ + 10, PALETTE.timberLight, 'timber');
-  g.box(34, 7, CZ - 8, 37, 18, CZ + 8, PALETTE.timberDark, 'timber');
+  g.box(34, 4, CZ - 8, 37, 18, CZ + 8, PALETTE.timberDark, 'timber');
+  g.box(33, 0, CZ - 9, 38, 3, CZ + 9, PALETTE.stoneDark, 'stone');
   g.box(DIM_X - 39, 19, CZ - 10, DIM_X - 23, 22, CZ + 10, PALETTE.timberLight, 'timber');
-  g.box(DIM_X - 38, 7, CZ - 8, DIM_X - 35, 18, CZ + 8, PALETTE.timberDark, 'timber');
+  g.box(DIM_X - 38, 4, CZ - 8, DIM_X - 35, 18, CZ + 8, PALETTE.timberDark, 'timber');
+  g.box(DIM_X - 39, 0, CZ - 9, DIM_X - 34, 3, CZ + 9, PALETTE.stoneDark, 'stone');
 
   // 4. Ornate pointed-arch crown frame (y = 86..144)
   const archBaseY = 86;
@@ -154,21 +156,110 @@ function buildGrid(lodLevel) {
   g.box(CX - 5, 134, CZ - 11, CX + 5, 144, CZ + 11, PALETTE.brass, 'brass');
   g.box(CX - 2, 144, CZ - 2, CX + 2, 147, CZ + 2, PALETTE.brass, 'brass');
 
-  // 5. Climbing ivy & blooming roses entwined over both pillars & arch crest
-  const foliagePts = [
-    [16, 28, CZ + 11], [19, 52, CZ + 11], [17, 76, CZ + 11], [24, 96, CZ + 10],
-    [36, 112, CZ + 10], [48, 126, CZ + 10], [CX, 136, CZ + 11], [80, 126, CZ + 10],
-    [92, 112, CZ + 10], [104, 96, CZ + 10], [110, 76, CZ + 11], [108, 52, CZ + 11],
-    [110, 28, CZ + 11],
-    [19, 64, CZ - 11], [32, 106, CZ - 10], [CX, 134, CZ - 11], [96, 106, CZ - 10], [108, 64, CZ - 11],
-  ];
-  for (let i = 0; i < foliagePts.length; i += 1) {
-    const [fx, fy, fz] = foliagePts[i];
-    const r = hi ? 5 : 3;
-    const fCol = i % 3 === 0 ? PALETTE.leafDark : (i % 3 === 1 ? PALETTE.leafMid : PALETTE.leafBright);
-    g.box(fx - r, fy - 4, fz - 2, fx + r, fy + 4, fz + 2, fCol, 'foliage');
-    const rCol = i % 3 === 0 ? PALETTE.roseRed : (i % 3 === 1 ? PALETTE.rosePink : PALETTE.roseWhite);
-    g.box(fx - 2, fy - 2, fz + (fz >= CZ ? 2 : -3), fx + 2, fy + 2, fz + (fz >= CZ ? 3 : -2), rCol, 'fabric');
+  // 5. Organic curling vine stems, irregular leaf clusters, and sculpted multi-petal blossoms
+  const drawLeafCluster = (lx, ly, lz, dirZ, seed) => {
+    const offsets = [
+      [0, 0, 0, PALETTE.leafDark],
+      [seed % 2 === 0 ? 2 : -2, 1, dirZ, PALETTE.leafMid],
+      [seed % 2 === 0 ? -2 : 2, -1, 0, PALETTE.leafDark],
+      [1, 3, dirZ, PALETTE.leafBright],
+      [-1, 2, 0, PALETTE.leafMid],
+      [seed % 3 === 0 ? 3 : -3, 0, 0, PALETTE.leafBright],
+    ];
+    const count = hi ? offsets.length : 4;
+    for (let k = 0; k < count; k += 1) {
+      const [ox, oy, oz, col] = offsets[k];
+      g.box(lx + ox, ly + oy, lz + oz, lx + ox + 1, ly + oy + 1, lz + oz, col, 'foliage');
+    }
+  };
+
+  const drawMultiPetalBlossom = (bx, by, bz, dirZ, variant) => {
+    const outerCol = variant === 0 ? PALETTE.roseRed : (variant === 1 ? PALETTE.rosePink : PALETTE.roseWhite);
+    const innerCol = variant === 0 ? PALETTE.rosePink : PALETTE.roseWhite;
+    const centerCol = variant === 2 ? PALETTE.brass : PALETTE.lanternPaper;
+    // Calyx green base seated against stem/foliage so zero voxels float
+    g.box(bx - 1, by - 1, bz, bx + 1, by + 1, bz, PALETTE.leafDark, 'foliage');
+    const pz = bz + dirZ;
+    // Staggered 4 cardinal outer petals + 2 offset diagonal bud petals (non-square silhouette)
+    g.box(bx - 1, by + 2, pz, bx + 1, by + 2, pz, outerCol, 'fabric'); // top petal
+    g.box(bx - 1, by - 2, pz, bx + 1, by - 2, pz, outerCol, 'fabric'); // bottom petal
+    g.box(bx - 2, by - 1, pz, bx - 2, by + 1, pz, outerCol, 'fabric'); // left petal
+    g.box(bx + 2, by - 1, pz, bx + 2, by + 1, pz, outerCol, 'fabric'); // right petal
+    // Inner raised cup petals
+    g.box(bx - 1, by - 1, pz, bx + 1, by + 1, pz, innerCol, 'fabric');
+    if (hi) {
+      // Sculpted forward-protruding petal tips & stamen heart
+      const pz2 = pz + dirZ;
+      g.box(bx - 1, by + 1, pz2, bx - 1, by + 1, pz2, innerCol, 'fabric');
+      g.box(bx + 1, by + 1, pz2, bx + 1, by + 1, pz2, innerCol, 'fabric');
+      g.box(bx - 1, by - 1, pz2, bx - 1, by - 1, pz2, innerCol, 'fabric');
+      g.box(bx + 1, by - 1, pz2, bx + 1, by - 1, pz2, innerCol, 'fabric');
+      g.box(bx, by, pz2, bx, by, pz2, centerCol, 'brass');
+    } else {
+      g.box(bx, by, pz, bx, by, pz, centerCol, 'brass');
+    }
+  };
+
+  // Continuous helical vines climbing both pillars (y = 10..86)
+  for (const [px, sideSign] of [[18, 1], [DIM_X - 19, -1]]) {
+    const steps = hi ? 64 : 40;
+    for (let s = 0; s <= steps; s += 1) {
+      const t = s / steps;
+      const vy = Math.round(10 + t * 76);
+      const wave = Math.sin(t * Math.PI * 4.5 + (sideSign > 0 ? 0 : 1.1));
+      const vx = Math.round(px + wave * 4.8);
+      const vz = Math.round(CZ + Math.cos(t * Math.PI * 4.5) * 10.6);
+      g.box(vx, vy, vz, vx + 1, vy + 1, vz, PALETTE.leafDark, 'foliage');
+      // Add organic side leaf sprigs every few steps
+      if (s % (hi ? 6 : 9) === 0 && vy < 82) {
+        const dirZ = vz >= CZ ? 1 : -1;
+        drawLeafCluster(vx, vy, vz, dirZ, s);
+      }
+      // Sculpted multi-petal blossoms positioned organically along the curling vine
+      if (s === 12 || s === 28 || s === 44 || s === 56) {
+        const dirZ = vz >= CZ ? 1 : -1;
+        drawMultiPetalBlossom(vx, vy, vz, dirZ, (s + (sideSign > 0 ? 0 : 1)) % 3);
+      }
+    }
+  }
+
+  // Trailing organic vine runners & sculpted blossoms weaving over the pointed arch crown
+  for (const faceZ of [CZ + 11, CZ - 11]) {
+    const dirZ = faceZ >= CZ ? 1 : -1;
+    const archSteps = hi ? 72 : 44;
+    for (let i = 0; i <= archSteps; i += 1) {
+      const t = i / archSteps;
+      const x = Math.round(CX - spanHalf + t * spanHalf * 2);
+      const dist = Math.abs(t - 0.5) * 2;
+      const baseArchY = archBaseY + Math.pow(1 - dist, 0.72) * 52;
+      const vy = Math.round(baseArchY + Math.sin(t * Math.PI * 6.0 + (dirZ > 0 ? 0 : 1.4)) * 2.6);
+      g.box(x, vy, faceZ, x + 1, vy + 1, faceZ, PALETTE.leafDark, 'foliage');
+      if (i % (hi ? 5 : 8) === 0) {
+        drawLeafCluster(x, vy, faceZ, dirZ, i + (dirZ > 0 ? 0 : 3));
+      }
+    }
+    // Delicate hanging vine tendrils beneath the arch curve
+    if (hi) {
+      for (const tx of [28, 44, 84, 100]) {
+        const dist = Math.abs((tx - (CX - spanHalf)) / (spanHalf * 2) - 0.5) * 2;
+        const startY = Math.round(archBaseY + Math.pow(1 - dist, 0.72) * 52) - 2;
+        const len = tx === 44 || tx === 84 ? 8 : 6;
+        for (let k = 0; k < len; k += 1) {
+          const sway = Math.round(Math.sin(k * 0.8) * 0.8);
+          g.box(tx + sway, startY - k, faceZ, tx + sway, startY - k, faceZ, k % 2 === 0 ? PALETTE.leafMid : PALETTE.leafDark, 'foliage');
+        }
+        g.box(tx, startY - len, faceZ, tx, startY - len, faceZ, PALETTE.leafBright, 'foliage');
+      }
+    }
+    // Sculpted blossoms along front & back arch curves
+    const bloomTs = dirZ > 0 ? [0.08, 0.22, 0.36, 0.5, 0.64, 0.78, 0.92] : [0.16, 0.34, 0.5, 0.66, 0.84];
+    for (let bi = 0; bi < bloomTs.length; bi += 1) {
+      const bt = bloomTs[bi];
+      const bx = Math.round(CX - spanHalf + bt * spanHalf * 2);
+      const dist = Math.abs(bt - 0.5) * 2;
+      const by = Math.round(archBaseY + Math.pow(1 - dist, 0.72) * 52 + (bi % 2 === 0 ? 1 : -1));
+      drawMultiPetalBlossom(bx, by, faceZ, dirZ, (bi + (dirZ > 0 ? 0 : 1)) % 3);
+    }
   }
 
   // 6. Hanging festival paper lanterns inside the arch opening

@@ -119,71 +119,124 @@ export const atomicSpec = Object.freeze({
 export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VOXEL_SIZE);
 
-  const wallDark = [0x2b2e33, 0x3b3f46, 0x222529, 0x4b5059];
+  // Lightened cool subterranean slate-limestone palette for clear contrast behind frost-white blossoms
+  const wallRock = [0x505863, 0x5f6875, 0x454c57, 0x6f7987];
+  const wallStrata = [0x76808f, 0x858f9e];
+  const veinColor = [0xc9c2b5, 0xbab1a1];
   const gypsumFrost = [0xf2f4f7, 0xe1e6ec, 0xd4dbe3];
   const gypsumWarm = [0xe8e0d1, 0xd9cfc0];
-  const ashlar = paint('ashlar', 0x3d4147);
+  const ashlar = paint('ashlar', 0x636c78);
   const cx = W * 0.5;
 
-  // 1. Grounded dry cavern floor apron (y = 0)
-  for (let z = 6; z < D - 6; z++) {
+  // 1. Grounded uneven dry cavern floor apron (y = 0) with tapered edges
+  for (let z = 4; z < D - 6; z++) {
     for (let x = 6; x < W - 6; x++) {
-      const dx = (x - cx) / 54;
-      const dz = (z - D * 0.5) / 40;
-      const r = Math.hypot(dx, dz) + (fbm2(x * 0.055, z * 0.055, 109) - 0.5) * 0.24;
+      const dx = (x - cx) / 55;
+      const dz = (z - D * 0.48) / 42;
+      const r = Math.hypot(dx, dz) + (fbm2(x * 0.055, z * 0.055, 109) - 0.5) * 0.26;
       if (r > 1.0) continue;
-      const h = Math.max(2, Math.round(3 + fbm2(x * 0.08, z * 0.08, 223) * 2.5));
+      const taper = Math.max(0.25, Math.min(1.0, (1.0 - r) / 0.22));
+      const h = Math.max(1, Math.round((4.0 + fbm2(x * 0.09, z * 0.09, 223) * 3.5) * taper));
       for (let y = 0; y <= h; y++) {
         const n = hash3i(x, y, z, 311);
-        g.set(x, y, z, n > 0.78 ? ashlar(x, y, z) : pickPalette(n, wallDark), 'stone');
+        const col = y === h && n > 0.6 ? wallStrata[0] : (n > 0.78 ? ashlar(x, y, z) : pickPalette(n, wallRock));
+        g.set(x, y, z, col, 'stone');
       }
     }
   }
 
-  // 2. Sculpted dark cavern limestone cliff wall along north half
-  for (let y = 2; y <= 98; y++) {
-    const wallTopFactor = y > 78 ? (98 - y) / 20 : 1.0;
-    for (let x = 14; x <= W - 14; x++) {
-      const nx = (x - cx) / 50;
-      if (Math.abs(nx) > 0.96) continue;
-      const edgeTop = Math.round(92 * (1 - nx * nx * 0.28) + fbm2(x * 0.07, y * 0.07, 409) * 10);
+  // 2. Sculpted stepped subterranean limestone outcrop (irregular front, back, sides, and ridge top)
+  for (let y = 0; y <= 104; y++) {
+    const heightFrac = y / 104;
+    const baseFlare = Math.pow(Math.max(0, 1 - y / 30), 1.7) * 14;
+    const topTaper = y > 72 ? ((y - 72) / 32) * 8 : 0;
+    for (let x = 10; x <= W - 10; x++) {
+      const nx = (x - cx) / 52;
+      // Asymmetric craggy side silhouettes
+      const sideNoise = (fbm2(y * 0.08, x > cx ? 1.7 : 9.3, 389) - 0.5) * 0.22;
+      const sideLimit = 0.96 - heightFrac * 0.22 + sideNoise + (y < 24 ? (24 - y) / 140 : 0);
+      if (Math.abs(nx) > sideLimit) continue;
+
+      // Craggy asymmetric ridge top (breaks tombstone symmetry)
+      const peakShift = Math.sin((x - cx) * 0.055) * 7;
+      const edgeTop = Math.round(
+        88 * (1 - nx * nx * 0.34) + peakShift + fbm2(x * 0.08, 2.3, 409) * 18
+      );
       if (y > edgeTop) continue;
-      const zFront = Math.round(38 + wallTopFactor * 6 + (fbm2(x * 0.08, y * 0.09, 431) - 0.5) * 9);
-      for (let z = 14; z <= zFront; z++) {
+
+      // Stepped horizontal strata + vertical buttress ridges on front and back
+      const strataStep = Math.sin(y * 0.21 + fbm2(x * 0.06, y * 0.04, 419) * 2.2) * 3.0;
+      const rearButtress = Math.sin(x * 0.14 + fbm2(x * 0.04, y * 0.04, 427) * 2.0) * 4.5;
+      const zFront = Math.round(
+        40 - topTaper * 0.45 + (fbm2(x * 0.08, y * 0.09, 431) - 0.5) * 8 + (y < 14 ? (14 - y) * 0.55 : 0)
+      );
+      const zBack = Math.max(
+        3,
+        Math.round(
+          22 - baseFlare + topTaper + strataStep * 0.8 + rearButtress + (fbm2(x * 0.07, y * 0.08, 463) - 0.5) * 10
+        )
+      );
+      if (zBack > zFront) continue;
+
+      const isStrataBand = Math.sin(y * 0.28 + x * 0.04) > 0.72;
+      for (let z = zBack; z <= zFront; z++) {
+        // Subtle diagonal mineral veins exposed across rear/side cliff relief
+        const veinWave = Math.abs((x * 0.32 + y * 0.55 + fbm2(x * 0.09, y * 0.09, 491) * 9) % 26 - 13);
+        const onRearSurface = z <= zBack + 2;
+        const onSideSurface = Math.abs(nx) > sideLimit - 0.05;
+        const isVein = (onRearSurface || onSideSurface) && veinWave < 1.1;
+
         const n = hash3i(x, y, z, 503);
-        g.set(x, y, z, n > 0.75 ? ashlar(x, y, z) : pickPalette(n, wallDark), 'stone');
+        let col;
+        let mat = 'stone';
+        if (isVein) {
+          col = pickPalette(n, veinColor);
+          mat = 'mineral';
+        } else if (isStrataBand && (z >= zFront - 1 || onRearSurface || onSideSurface)) {
+          col = pickPalette(n, wallStrata);
+        } else {
+          col = n > 0.75 ? ashlar(x, y, z) : pickPalette(n, wallRock);
+        }
+        g.set(x, y, z, col, mat);
       }
     }
   }
 
-  // 3. Radiating curved frost-white gypsum blossom rosettes on the wall face
-  function stampGypsumBlossom(bx, by, bz, radius, petals, seed) {
-    // Mineral core hub
-    g.ellipsoid(bx, by, bz, 2.5, 2.5, 2.5, gypsumWarm[0], 'mineral');
+  // 3. Radiating curved frost-white gypsum blossom rosettes on the front wall face
+  function stampGypsumBlossom(bx, by, bz, radius, petals, seed, dirZ = 1) {
+    // Mineral core hub anchored firmly into rock
+    g.ellipsoid(bx, by, bz, 2.6, 2.6, 2.6, gypsumWarm[0], 'mineral');
     for (let i = 0; i < petals; i++) {
       const ang = (i / petals) * Math.PI * 2 + (hash2i(bx, i, seed) - 0.5) * 0.22;
       const len = radius * (0.78 + hash2i(by, i, seed + 17) * 0.42);
       const mx = Math.round(bx + Math.cos(ang) * len * 0.55);
       const my = Math.round(by + Math.sin(ang) * len * 0.55);
-      const mz = Math.round(bz + 4 + hash2i(i, bx, seed + 31) * 4);
+      const mz = Math.round(bz + dirZ * (4 + hash2i(i, bx, seed + 31) * 4));
       const ex = Math.round(bx + Math.cos(ang) * len);
       const ey = Math.round(by + Math.sin(ang) * len);
-      const ez = Math.round(bz + 7 + hash2i(i, by, seed + 47) * 5);
+      const ez = Math.round(bz + dirZ * (7 + hash2i(i, by, seed + 47) * 5));
       const col = hash2i(i, seed, 601) > 0.4 ? pickPalette(hash2i(mx, my, seed), gypsumFrost) : gypsumWarm[0];
-      strand(g, [[bx, by, bz + 1], [mx, my, mz], [ex, ey, ez]], col, 1, 'mineral');
+      strand(g, [[bx, by, bz + dirZ], [mx, my, mz], [ex, ey, ez]], col, 1, 'mineral');
     }
   }
 
-  stampGypsumBlossom(46, 62, 42, 16, 9, 709);
-  stampGypsumBlossom(78, 54, 43, 18, 10, 761);
-  stampGypsumBlossom(62, 34, 44, 13, 8, 811);
-  stampGypsumBlossom(34, 38, 42, 11, 7, 863);
-  stampGypsumBlossom(90, 76, 41, 12, 7, 907);
+  stampGypsumBlossom(46, 62, 42, 16, 9, 709, 1);
+  stampGypsumBlossom(78, 54, 43, 18, 10, 761, 1);
+  stampGypsumBlossom(62, 34, 44, 13, 8, 811, 1);
+  stampGypsumBlossom(34, 38, 42, 11, 7, 863, 1);
+  stampGypsumBlossom(90, 76, 41, 12, 7, 907, 1);
 
-  // Subtle frost shimmer buds on the dry floor shelf
+  // Small secondary gypsum blossom buds on rear rock face for 360-degree craft
+  stampGypsumBlossom(54, 46, 17, 7, 6, 941, -1);
+  stampGypsumBlossom(76, 30, 14, 6, 5, 977, -1);
+
+  // Subtle frost shimmer buds & limestone rubble boulders on the dry floor shelf
   g.ellipsoid(cx + 22, 6, 56, 4, 3, 4, gypsumFrost[0], 'ice');
   g.ellipsoid(cx - 18, 6, 58, 3, 2.5, 3, gypsumWarm[1], 'mineral');
+  g.ellipsoid(cx - 32, 4, 52, 6.5, 4.0, 5.5, wallRock[1], 'stone');
+  g.ellipsoid(cx + 34, 4, 48, 5.8, 3.8, 5.0, wallStrata[0], 'stone');
 
+  g.pruneFloatingVoxels?.({ policy: 'ground' });
   return finish(id, g, ctx, {
     fluidContainers,
     fluidSources,

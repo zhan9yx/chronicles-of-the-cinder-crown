@@ -1,15 +1,14 @@
 /**
  * @file src/content/packs/wardrobe/wave9c_v2/c7_wzone_fish_highwaist_waders.js
- * Wave-9C V2 Handcrafted Lower Outfit (G-OPT1, L3): High-Waist Harbor Waders.
- * Tarred canvas chest-high waders rebuilt radially outside L3 band (0.038m) to fix 0.0556m penetration!
- * Continuous unbroken over-shoulder suspender straps meeting brass front buckles, closed crotch gusset, knee pads.
- * Zero three imports. Lazy build export. Zero U+00B7/emoji.
+ * Hero Wearable v3 Lower Outfit (L3, outer_bottom): High-Waist Harbor Waders.
+ * Tarred sea-green oilskin chest-high waders with waterproof chest pocket,
+ * brass buckle clips, ribbed knee pads, and reinforced wading cuff hems.
+ * Zero three imports. Zero U+00B7. Zero emojis. Zero top-level build().
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
-  makeScaledPaint,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
   normalizeHexNumber,
@@ -18,210 +17,325 @@ import {
 } from '../../../../avatar/HumanoidBodyCage.js';
 
 const WADER_ID = 'c7_wzone_fish_highwaist_waders';
-const CELL = 0.01;
-const L3_CLEAR = 0.038;
-const W_MATS = Object.freeze(['leather', 'brass']);
-const SAFE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const WADER_NAME = 'High-Waist Harbor Waders';
+const VOX = 0.01;
+const MATS = Object.freeze(['fabric', 'silk', 'brass', 'iron']);
+const KEEP = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: WADER_ID,
   entryId: WADER_ID,
-  label: 'High-Waist Harbor Waders',
+  label: WADER_NAME,
   labelZh: '高腰港口防水涉水裤',
   hostSlot: 'lower_outfit',
   slot: 'lower_outfit',
+  mountSlot: 'outer_bottom',
   mountSlots: Object.freeze(['outer_bottom']),
   layer: 3,
   layerToken: 'L3',
-  shellOffsetMeters: L3_CLEAR,
-  clearanceM: L3_CLEAR,
-  optTier: 'G-OPT1',
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
+  voxelSizeMeters: VOX,
+  materialId: 'fabric',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
-  voxelSizeMeters: CELL,
-  materialId: 'leather',
-  compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'chest', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R']),
-  requiredSockets: Object.freeze([]),
-  coverageMask: Object.freeze(['ABDOMEN', 'HIP', 'THIGH_L', 'THIGH_R', 'CALF_L', 'CALF_R']),
-  preserveMask: SAFE,
-  declaredOpenings: Object.freeze(['waist', 'ankle.L', 'ankle.R']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
   expectedConnectedComponents: 1,
-  clothParts: Object.freeze([]),
+  requiredBones: Object.freeze(['spine', 'pelvis', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R']),
+  preserveMask: KEEP,
   sourceRefPath: 'src/content/packs/wardrobe/legacy_wardrobe_zone_meta/mastercraftPart1.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function waderPalette(opts) {
-  const s = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
-  const oilskin = normalizeHexNumber(s.primary, 0x4f6950);
-  const patch = normalizeHexNumber(s.leather, 0x825130);
-  const brass = normalizeHexNumber(s.metal, 0xe8b954);
+function resolveHarborPalette(opts) {
+  const d = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
+  const oil = normalizeHexNumber(d.primary, 0x2f4d43);
+  const patch = normalizeHexNumber(d.secondary, 0x2c241e);
+  const brass = normalizeHexNumber(d.metal, 0xd4a246);
+  const iron = normalizeHexNumber(d.accent, 0x5c666d);
   return {
-    primary: hexNumberToString(oilskin),
+    primary: hexNumberToString(oil),
     secondary: hexNumberToString(patch),
-    accent: hexNumberToString(brass),
+    accent: hexNumberToString(iron),
     metal: hexNumberToString(brass),
-    leather: hexNumberToString(patch),
-    v: {
-      oilskin,
-      oilDk: scaleLinearHex(oilskin, 0.62),
-      patch,
-      patchDk: scaleLinearHex(patch, 0.62),
-      brass,
+    shades: {
+      oilBase: oil,
+      oilDeep: scaleLinearHex(oil, 0.72),
+      oilLit: scaleLinearHex(oil, 1.18),
+      oilSea: scaleLinearHex(oil, 0.86),
+      patchBase: patch,
+      patchDeep: scaleLinearHex(patch, 0.74),
+      patchLit: scaleLinearHex(patch, 1.24),
+      brassBase: brass,
+      brassDeep: scaleLinearHex(brass, 0.76),
+      brassLit: scaleLinearHex(brass, 1.16),
+      ironBase: iron,
+      ironDeep: scaleLinearHex(iron, 0.74),
+      ironLit: scaleLinearHex(iron, 1.18),
     },
   };
 }
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = waderPalette(o);
+function blockTint(x, y, z, base, deep, lit) {
+  const h = (((x >> 1) * 37) ^ ((y >> 1) * 53) ^ ((z >> 1) * 19)) & 7;
+  if (h === 0 || h === 1) return deep;
+  if (h === 6) return lit;
+  return base;
+}
 
-  // Tall chest-bib + legs waders clearing HumanoidBodyCage radially at L3 (0.038m)
-  const g = new VoxelCraftGrid(54, 118, 40, { voxelSizeMeters: CELL, materialKeys: W_MATS });
-  const cTar = makeScaledPaint('timber', pal.v.oilskin, CELL, { blendBase: 0.34 });
-  const cTarDk = makeScaledPaint('timber', pal.v.oilDk, CELL, { blendBase: 0.38 });
-  const cPad = makeScaledPaint('timber', pal.v.patch, CELL, { blendBase: 0.30 });
-  const cPadDk = makeScaledPaint('timber', pal.v.patchDk, CELL, { blendBase: 0.34 });
-  const cBrass = makeScaledPaint('metal', pal.v.brass, CELL, { blendBase: 0.22 });
+function assembleWaderVoxels(opts) {
+  const { shades } = resolveHarborPalette(opts);
+  const voxelMap = new Map();
 
-  const cx = 27;
-  const cz = 20;
-  const set = (x, y, z, col, m) => {
+  const plot = (x, y, z, color, material, bone, region) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (ix >= 2 && ix < 52 && iy >= 2 && iy < 116 && iz >= 2 && iz < 38) g.set(ix, iy, iz, col, m);
+    if (iy < 0) return;
+    voxelMap.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
 
-  // High-waist pelvis & chest bib with subtle waist cinch/crease relief & beveled pocket flap (y=63..98)
-  for (let y = 63; y <= 98; y += 1) {
-    const hipTap = y < 69 ? (69 - y) / 6 : 0;
-    const waistCinch = Math.exp(-(((y - 77) / 4.2) ** 2)) * 0.9;
-    const crease = (y === 74 || y === 78 || y === 82) ? 0.35 : 0;
-    const rx = 20.6 - hipTap * 1.1 - waistCinch + crease;
-    const rz = 15.2 - hipTap * 1.0 - waistCinch * 0.8 + crease * 0.5;
-    for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-        if ((dx / (rx - 2.3)) ** 2 + (dz / (rz - 2.3)) ** 2 < 1.0) continue;
-        const isBelt = y >= 76 && y <= 78 && dz >= -rz;
-        const isBeltBuckle = y >= 76 && y <= 78 && dz > rz * 0.72 && Math.abs(dx) <= 2.2;
-        const inPocket = y >= 83 && y <= 93 && dz > 0 && Math.abs(dx) <= 6.2;
-        // Beveled chamfered pocket corners + overlapping top flap + central brass snap button
-        const pCorner = (y === 83 && Math.abs(dx) > 4.8) || (y === 93 && Math.abs(dx) > 5.4);
-        const isPocket = inPocket && !pCorner;
-        const isFlap = y >= 90 && y <= 93 && dz > 0 && Math.abs(dx) <= 6.4 && !(y === 93 && Math.abs(dx) > 5.6);
-        const isPocketSnap = y >= 90 && y <= 91 && dz > 0 && Math.abs(dx) <= 0.9;
-        const isPocketEdge = isPocket && (y === 83 || y === 89 || Math.abs(dx) >= 5.5);
-        const isBuckle = y >= 94 && y <= 98 && dz > 0 && (Math.abs(Math.abs(dx) - 8.5) <= 2.1);
-        const isTopTrim = y === 98;
-        const isSeam = y >= 63 && y <= 67 && dz > 0 && Math.abs(dx) <= 1.0;
-
-        let zOff = 0;
-        let col = cTar(x, y, z);
-        let mat = 1;
-        if (isPocketSnap || isBeltBuckle || isBuckle) {
-          col = cBrass(x, y, z);
-          mat = 2;
-          zOff = isPocketSnap || isBeltBuckle ? 2 : 1;
-        } else if (isFlap) {
-          col = cPad(x, y, z);
-          zOff = 2;
-        } else if (isPocket) {
-          col = isPocketEdge ? cPadDk(x, y, z) : cPad(x, y, z);
-          zOff = 1;
-        } else if (isBelt || isTopTrim) {
-          col = isTopTrim ? cPadDk(x, y, z) : cPad(x, y, z);
-        } else if (isSeam || y === 74 || y === 80) {
-          col = cTarDk(x, y, z);
+  // High-waist pelvis shell (y=88..98) clearing body pelvis [-17,16] x [-10,8]
+  for (let y = 88; y <= 98; y += 1) {
+    const beltBand = y >= 95 && y <= 97;
+    const lowClear = y <= 92 ? (93 - y) * 1.05 : 0;
+    const innerRx = 18.8 + lowClear * 0.4;
+    const innerRz = 11.4 + lowClear;
+    const wall = 2.0;
+    const rx = innerRx + wall;
+    const rz = innerRz + wall;
+    for (let z = -17; z <= 17; z += 1) {
+      for (let x = -25; x <= 24; x += 1) {
+        const dx = x + 0.5;
+        const dz = z + 1.0;
+        const qo = (dx / rx) ** 2 + (dz / rz) ** 2;
+        const qi = (dx / innerRx) ** 2 + (dz / innerRz) ** 2;
+        if (qo > 1.0 || qi < 1.0) continue;
+        const isBeltBuckle = beltBand && dz > innerRz - 0.5 && Math.abs(dx) <= 3.2;
+        const isSideDring = beltBand && Math.abs(dz) <= 1.8 && Math.abs(dx) >= innerRx - 0.5;
+        const isSeam = Math.abs(dx) <= 1.0 && dz > innerRz - 1.0;
+        if (isBeltBuckle) {
+          plot(x, y, z, blockTint(x, y, z, shades.brassBase, shades.brassDeep, shades.brassLit), 'brass', 'pelvis', 'waist_buckle');
+        } else if (isSideDring) {
+          plot(x, y, z, blockTint(x, y, z, shades.ironBase, shades.ironDeep, shades.ironLit), 'iron', 'pelvis', 'belt_ring');
+        } else if (beltBand) {
+          plot(x, y, z, blockTint(x, y, z, shades.patchBase, shades.patchDeep, shades.patchLit), 'silk', 'pelvis', 'waist_belt');
+        } else {
+          const c = isSeam ? shades.oilDeep : blockTint(x, y, z, shades.oilBase, shades.oilDeep, shades.oilLit);
+          plot(x, y, z, c, 'fabric', 'pelvis', 'pelvis_wader');
         }
-        set(x, y, z + zOff, col, mat);
       }
     }
   }
 
-  // Continuous unbroken over-shoulder suspender straps (y=97..114, arching cleanly across shoulders)
-  for (const sgn of [-1, 1]) {
-    const sx = cx + sgn * 8.5;
-    for (let a = 0; a <= 120; a += 1) {
-      const ang = (a / 120) * Math.PI;
-      const py = 96.5 + Math.sin(ang) * 16.5;
-      const pz = cz + Math.cos(ang) * 14.0;
-      for (let dx = -2; dx <= 2; dx += 1) {
-        const isEdge = Math.abs(dx) === 2;
-        for (let dy = -1; dy <= 1; dy += 1) {
-          for (let dz = -1; dz <= 1; dz += 1) {
-            set(sx + dx, py + dy, pz + dz, isEdge ? cPadDk(sx + dx, py + dy, pz + dz) : cPad(sx + dx, py + dy, pz + dz), 1);
+  // Spine chest-high wader bib (y=99..112) clearing spine [-16,15] x [-10,8]
+  for (let y = 99; y <= 112; y += 1) {
+    const t = (y - 99) / 13;
+    const innerRx = 18.0 + t * 1.4;
+    const innerRz = 11.2 + t * 1.0;
+    const wall = 2.0;
+    const rx = innerRx + wall;
+    const rz = innerRz + wall;
+    for (let z = -16; z <= 15; z += 1) {
+      for (let x = -23; x <= 22; x += 1) {
+        const dx = x + 0.5;
+        const dz = z + 1.0;
+        const qo = (dx / rx) ** 2 + (dz / rz) ** 2;
+        const qi = (dx / innerRx) ** 2 + (dz / innerRz) ** 2;
+        if (qo > 1.0 || qi < 1.0) continue;
+        if (y >= 107 && Math.abs(dz) < 3.8 && Math.abs(dx) > 13.0) continue;
+        const isFrontPocket = y >= 102 && y <= 108 && dz > innerRz - 1.5 && Math.abs(dx) <= 6.2;
+        const isPocketFlap = y === 108 && dz > innerRz - 1.5 && Math.abs(dx) <= 6.5;
+        const isClip = y >= 110 && y <= 112 && dz > innerRz - 2.0 && Math.abs(Math.abs(dx) - 8.5) <= 1.8;
+        const isBackStrapAnchor = y >= 109 && y <= 112 && dz < -(innerRz - 2.0) && Math.abs(Math.abs(dx) - 8.0) <= 1.8;
+        const pz = isFrontPocket ? z + 1 : z;
+        if (isClip || isBackStrapAnchor) {
+          plot(x, y, pz, blockTint(x, y, z, shades.brassBase, shades.brassDeep, shades.brassLit), 'brass', 'spine', 'bib_clip');
+        } else if (isPocketFlap) {
+          plot(x, y, pz, blockTint(x, y, z, shades.ironBase, shades.ironDeep, shades.ironLit), 'iron', 'spine', 'bib_flap');
+        } else if (isFrontPocket) {
+          plot(x, y, pz, blockTint(x, y, z, shades.patchBase, shades.patchDeep, shades.patchLit), 'silk', 'spine', 'chest_pocket');
+        } else {
+          const isTrim = y === 112 || y === 106;
+          const c = isTrim ? shades.oilSea : blockTint(x, y, z, shades.oilBase, shades.oilDeep, shades.oilLit);
+          plot(x, y, z, c, 'fabric', 'spine', 'chest_bib');
+        }
+      }
+    }
+  }
+
+  // Segmented waterproof leg tubes (thigh.L/R y=45..89, shin.L/R y=15..44)
+  for (const side of ['L', 'R']) {
+    const isLeft = side === 'L';
+    const sgn = isLeft ? -1 : 1;
+    const thighBone = isLeft ? 'thigh.L' : 'thigh.R';
+    const shinBone = isLeft ? 'shin.L' : 'shin.R';
+
+    // Thigh segment clearing body thigh envelope in all 4 poses
+    for (let y = 45; y <= 89; y += 1) {
+      const f = (89 - y) / 44;
+      const cx = isLeft ? (-9.5 - f * 2.0) : (8.5 + f * 2.0);
+      const cz = -1.0 + f * 1.4;
+      const innerRx = 9.6 - f * 2.4;
+      const innerRz = 12.0 - f * 3.4;
+      const wall = 2.0;
+      const rx = innerRx + wall;
+      const rz = innerRz + wall;
+      for (let z = Math.floor(cz - rz - 2); z <= Math.ceil(cz + rz + 2); z += 1) {
+        for (let x = Math.floor(cx - rx - 2); x <= Math.ceil(cx + rx + 2); x += 1) {
+          if (y < 88) {
+            if (isLeft && x > -1) continue;
+            if (!isLeft && x < 0) continue;
+          }
+          if (y <= 86 && Math.abs(x + 0.5) <= 1.2 && z >= 2 && z <= 7) continue;
+          // Avoid pelvis crotch wedge at y=86..89
+          if (y >= 86 && Math.abs(x + 0.5) < 17.5 && z >= -11 && z <= 9) {
+            if (((x + 0.5) / 18.8) ** 2 + ((z + 1.0) / 11.4) ** 2 < 1.0) continue;
+          }
+          const dx = x - cx;
+          const dz = z - cz;
+          const qo = (dx / rx) ** 2 + (dz / rz) ** 2;
+          const qi = (dx / innerRx) ** 2 + (dz / innerRz) ** 2;
+          if (qo > 1.0 || qi < 1.0) continue;
+          const isKneePad = y >= 45 && y <= 55 && dz > 3.5 && Math.abs(dx) <= 4.4;
+          const isSideSeam = Math.abs(dz) <= 1.0 && Math.sign(dx) === sgn;
+          const isThighPocket = y >= 68 && y <= 78 && Math.sign(dx) === sgn && Math.abs(dz) <= 3.8;
+          if (isKneePad) {
+            plot(x, y, z + 1, blockTint(x, y, z, shades.patchBase, shades.patchDeep, shades.patchLit), 'silk', thighBone, 'knee_pad');
+          } else if (isThighPocket) {
+            plot(x, y, z, blockTint(x, y, z, shades.ironBase, shades.ironDeep, shades.ironLit), 'iron', thighBone, 'thigh_patch');
+          } else {
+            const c = isSideSeam ? shades.oilDeep : blockTint(x, y, z, shades.oilBase, shades.oilDeep, shades.oilLit);
+            plot(x, y, z, c, 'fabric', thighBone, 'thigh_wader');
+          }
+        }
+      }
+    }
+
+    // Shin segment (overlapping cleanly at y=44..45 with thigh)
+    for (let y = 15; y <= 44; y += 1) {
+      const f = (44 - y) / 29;
+      const cx = isLeft ? (-12.0 - f * 0.2) : (11.0 + f * 0.2);
+      const cz = -1.2 - f * 1.4;
+      const innerRx = 6.8 - f * 1.6;
+      const innerRz = 8.4 - f * 2.2;
+      const wall = 2.0;
+      const rx = innerRx + wall;
+      const rz = innerRz + wall;
+      const isCuff = y <= 19;
+      const isRivetRow = y === 19 || y === 42;
+      for (let z = Math.floor(cz - rz - 2); z <= Math.ceil(cz + rz + 2); z += 1) {
+        for (let x = Math.floor(cx - rx - 2); x <= Math.ceil(cx + rx + 2); x += 1) {
+          if (isLeft && x > -2) continue;
+          if (!isLeft && x < 1) continue;
+          const dx = x - cx;
+          const dz = z - cz;
+          const qo = (dx / rx) ** 2 + (dz / rz) ** 2;
+          const qi = (dx / innerRx) ** 2 + (dz / innerRz) ** 2;
+          if (qo > 1.0 || qi < 1.0) continue;
+          const isKneeLower = y >= 40 && dz > 3.5 && Math.abs(dx) <= 4.2;
+          const isRivet = isRivetRow && Math.abs(dz) <= 1.2 && Math.sign(dx) === sgn;
+          if (isRivet) {
+            plot(x, y, z, shades.brassBase, 'brass', shinBone, 'cuff_rivet');
+          } else if (isKneeLower) {
+            plot(x, y, z + 1, blockTint(x, y, z, shades.patchBase, shades.patchDeep, shades.patchLit), 'silk', shinBone, 'knee_guard_lower');
+          } else if (isCuff) {
+            plot(x, y, z, blockTint(x, y, z, shades.patchBase, shades.patchDeep, shades.patchLit), 'silk', shinBone, 'wader_cuff');
+          } else {
+            plot(x, y, z, blockTint(x, y, z, shades.oilBase, shades.oilDeep, shades.oilLit), 'fabric', shinBone, 'shin_wader');
           }
         }
       }
     }
   }
 
-  // Reinforced wader leg tubes with knee crease relief & chamfered knee pads (y=6..69)
-  for (const sgn of [-1, 1]) {
-    const lx = cx + sgn * 9.8;
-    for (let y = 6; y <= 69; y += 1) {
-      const f = (69 - y) / 63;
-      const bibJoin = y > 62 ? (y - 62) / 7 : 0;
-      const kneeBulge = Math.exp(-(((y - 38) / 5.5) ** 2)) * 0.65;
-      const calfFold = (y === 28 || y === 45 || y === 53) ? 0.35 : 0;
-      const rxOuter = 9.4 - f * 2.4 + bibJoin * 0.7 + kneeBulge * 0.5 + calfFold;
-      const rxInner = Math.max(5.0, 7.6 - f * 2.0 - bibJoin * 0.9 + kneeBulge * 0.3);
-      const rz = 9.6 - f * 2.4 + bibJoin * 3.6 + kneeBulge + calfFold;
-      for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-        for (let x = Math.floor(lx - Math.max(rxOuter, rxInner) - 1); x <= Math.ceil(lx + Math.max(rxOuter, rxInner) + 1); x += 1) {
-          const dx = x - lx;
-          const dz = z - cz;
-          const medial = sgn * dx < 0;
-          const rxUse = medial ? rxInner : rxOuter;
-          if (Math.hypot(dx / rxUse, dz / rz) > 1.0) continue;
-          if (Math.hypot(dx / Math.max(1.8, rxUse - 2.2), dz / Math.max(1.8, rz - 2.2)) < 1.0) continue;
-          if (y >= 65 && medial && Math.abs(x - cx) <= 2.3 && Math.abs(dz) < 7.0) continue;
-          const inKnee = y >= 32 && y <= 45 && dz > rz * 0.38 && Math.abs(dx) <= 4.8;
-          const kCorner = (y <= 33 || y >= 44) && Math.abs(dx) > 3.2;
-          const kneePad = inKnee && !kCorner;
-          const kneeEdge = kneePad && (y === 32 || y === 45 || Math.abs(dx) > 3.9);
-          const cuffBand = y <= 8;
-          const col = kneePad
-            ? (kneeEdge ? cPadDk(x, y, z) : cPad(x, y, z))
-            : (cuffBand ? cPadDk(x, y, z) : ((y === 31 || y === 46 || y === 28) ? cTarDk(x, y, z) : cTar(x, y, z)));
-          set(x, y, z + (kneePad ? 1 : 0), col, 1);
-        }
-      }
-    }
+  return [...voxelMap.values()];
+}
+
+function buildWearableObject(opts) {
+  const voxels = assembleWaderVoxels(opts);
+  const byBone = new Map();
+  for (const v of voxels) {
+    if (!byBone.has(v.bone)) byBone.set(v.bone, []);
+    byBone.get(v.bone).push(v);
+  }
+  const wearableParts = [...byBone.entries()].map(([bone, list]) => ({ bone, voxels: list }));
+  return {
+    id: WADER_ID,
+    name: WADER_NAME,
+    voxelSizeMeters: VOX,
+    hostSlot: 'lower_outfit',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'outer_bottom',
+    layer: 3,
+    occludesBodyRegions: [],
+    wearableParts,
+  };
+}
+
+export function buildVisual(options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const wearable = buildWearableObject(opts);
+  if (opts.mode === 'wearable') return wearable;
+
+  const lodLevel = opts.lodLevel >= 1 || opts.lod >= 1 ? 1 : 0;
+  const pal = resolveHarborPalette(opts);
+  const allVox = wearable.wearableParts.flatMap((p) => p.voxels);
+
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const v of allVox) {
+    if (v.x < minX) minX = v.x;
+    if (v.x > maxX) maxX = v.x;
+    if (v.y < minY) minY = v.y;
+    if (v.y > maxY) maxY = v.y;
+    if (v.z < minZ) minZ = v.z;
+    if (v.z > maxZ) maxZ = v.z;
   }
 
-  const handle = buildCraftAssetHandle(WADER_ID, g, {
-    lodLevel: lod,
+  const sx = Math.max(8, maxX - minX + 5);
+  const sy = Math.max(8, maxY - minY + 5);
+  const sz = Math.max(8, maxZ - minZ + 5);
+  const grid = new VoxelCraftGrid(sx, sy, sz, { voxelSizeMeters: VOX, materialKeys: MATS });
+
+  for (const v of allVox) {
+    if (lodLevel >= 1 && (v.y & 1)) continue;
+    const matIdx = MATS.indexOf(v.material) + 1;
+    grid.set(v.x - minX + 2, v.y - minY + 2, v.z - minZ + 2, v.color, matIdx > 0 ? matIdx : 1);
+  }
+
+  const handle = buildCraftAssetHandle(WADER_ID, grid, {
+    lodLevel,
     id: WADER_ID,
     entryId: WADER_ID,
     slot: 'lower_outfit',
     hostSlot: 'lower_outfit',
     mountSlots: ['outer_bottom'],
     layer: 3,
-    shellOffsetMeters: L3_CLEAR,
-    clearanceM: L3_CLEAR,
-    optTier: 'G-OPT1',
-    materialId: 'leather',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: CELL },
+    voxelSizeMeters: VOX,
+    materialKeys: MATS,
+    dyePalette: {
+      primary: pal.primary,
+      secondary: pal.secondary,
+      accent: pal.accent,
+      metal: pal.metal,
+    },
   });
+
   return {
     ...handle,
-    grid: g,
-    materialKeys: W_MATS,
-    dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: CELL },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: CELL },
+    wearable,
+    grid,
+    materialKeys: MATS,
+    dyePalette: handle.dyePalette,
+    garmentMeta: ASSET_ENTRY,
+    meta: ASSET_ENTRY,
   };
 }
 
-export const buildVisual = build;
-export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };
+export function build(options = {}) {
+  return buildVisual(options);
+}
+
+export default buildVisual;

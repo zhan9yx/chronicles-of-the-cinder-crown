@@ -1,14 +1,14 @@
 /**
  * @file src/content/packs/wardrobe/wave15c_v2/c9_sig_lower_forestweave_shimmer_skirt.js
- * Wave-15C V2 Handcrafted Lower Outfit (G-OPT12, L2): Forestweave Shimmer Skirt.
- * Long flowing elven tiered silk split-skirt with braided gold-leaf waist girdle,
- * iridescent viridian-teal shimmer bands, scalloped petal hem, and tall lateral slits.
+ * Hero Wearable v3 Lower Outfit (L2, skirt): Forestweave Shimmer Skirt.
+ * Flowing elven tiered silk split-skirt with braided gold-leaf waist girdle,
+ * iridescent viridian-teal shimmer bands, scalloped petal hem, and clean L/R split below y=88.
+ * Zero three imports. Zero U+00B7. Zero emojis. Zero top-level build().
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
-  makeScaledPaint,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
   normalizeHexNumber,
@@ -16,166 +16,259 @@ import {
   hexNumberToString,
 } from '../../../../avatar/HumanoidBodyCage.js';
 
-const FOREST_ID = 'c9_sig_lower_forestweave_shimmer_skirt';
-const GRID_M = 0.01;
-const CLEAR_M = 0.022;
-const MATS = Object.freeze(['silk', 'brass', 'leather']);
-const KEEP_ZONES = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const SKIRT_ID = 'c9_sig_lower_forestweave_shimmer_skirt';
+const SKIRT_LABEL = 'Forestweave Shimmer Skirt';
+const SCALE_M = 0.01;
+const SKIRT_MATS = Object.freeze(['silk', 'glaze', 'brass', 'foliage']);
+const KEEP_PARTS = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: FOREST_ID,
-  entryId: FOREST_ID,
-  label: 'Forestweave Shimmer Skirt',
+  schemaVersion: 3,
+  id: SKIRT_ID,
+  entryId: SKIRT_ID,
+  label: SKIRT_LABEL,
   labelZh: '森织微光分片长裙',
   hostSlot: 'lower_outfit',
   slot: 'lower_outfit',
-  mountSlots: Object.freeze(['outer_bottom']),
+  mountSlot: 'outer_bottom',
+  mountSlots: Object.freeze(['skirt']),
   layer: 2,
   layerToken: 'L2',
-  shellOffsetMeters: CLEAR_M,
-  clearanceM: CLEAR_M,
-  optTier: 'G-OPT12',
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
+  voxelSizeMeters: SCALE_M,
+  materialId: 'silk',
   hasSplitSkirt: true,
   hasDynamicCloth: false,
-  voxelSizeMeters: GRID_M,
-  materialId: 'silk',
-  compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'skirt_F', 'skirt_B', 'thigh.L', 'thigh.R']),
-  requiredSockets: Object.freeze([]),
-  coverageMask: Object.freeze(['PELVIS', 'THIGH_L', 'THIGH_R', 'SHIN_L', 'SHIN_R']),
-  preserveMask: KEEP_ZONES,
-  declaredOpenings: Object.freeze(['waist', 'hem', 'slit.L', 'slit.R']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
   expectedConnectedComponents: 1,
-  clothParts: Object.freeze([]),
+  requiredBones: Object.freeze(['pelvis', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R']),
+  preserveMask: KEEP_PARTS,
   sourceRefPath: 'src/content/packs/wardrobe/signature_relics_and_garments/mastercraftPart2.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function shimmerPalette(options) {
-  const s = options?.dyePalette && typeof options.dyePalette === 'object' ? options.dyePalette : {};
-  const viridian = normalizeHexNumber(s.primary, 0x1e6b58);
-  const mistTeal = normalizeHexNumber(s.secondary, 0x45a68e);
+function resolveForestColors(opts) {
+  const s = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
+  const vir = normalizeHexNumber(s.primary, 0x1e6b58);
+  const mist = normalizeHexNumber(s.secondary, 0x45a68e);
   const gold = normalizeHexNumber(s.metal, 0xdfb85a);
-  const vine = normalizeHexNumber(s.leather, 0x3b4d2b);
+  const leaf = normalizeHexNumber(s.accent, 0x3f6e34);
   return {
-    primary: hexNumberToString(viridian),
-    secondary: hexNumberToString(mistTeal),
-    accent: hexNumberToString(gold),
+    primary: hexNumberToString(vir),
+    secondary: hexNumberToString(mist),
+    accent: hexNumberToString(leaf),
     metal: hexNumberToString(gold),
-    leather: hexNumberToString(vine),
-    c: { viridian, viridianDk: scaleLinearHex(viridian, 0.56), mistTeal, gold, vine },
+    p: {
+      vir,
+      virDk: scaleLinearHex(vir, 0.62),
+      virLt: scaleLinearHex(vir, 1.24),
+      mist,
+      mistDk: scaleLinearHex(mist, 0.72),
+      mistLt: scaleLinearHex(mist, 1.20),
+      gold,
+      goldDk: scaleLinearHex(gold, 0.76),
+      goldLt: scaleLinearHex(gold, 1.16),
+      leaf,
+      leafDk: scaleLinearHex(leaf, 0.70),
+      leafLt: scaleLinearHex(leaf, 1.22),
+    },
   };
 }
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = shimmerPalette(o);
+function shimmerTone(x, y, z, base, dk, lt) {
+  const n = (((x >> 1) * 29) + ((y >> 2) * 13) + ((z >> 1) * 41)) & 7;
+  if (n === 0 || n === 1) return dk;
+  if (n === 7) return lt;
+  return base;
+}
 
-  const grid = new VoxelCraftGrid(68, 52, 54, { voxelSizeMeters: GRID_M, materialKeys: MATS });
-  const cVir = makeScaledPaint('silk', pal.c.viridian, GRID_M, { blendBase: 0.40 });
-  const cVirDk = makeScaledPaint('silk', pal.c.viridianDk, GRID_M, { blendBase: 0.46 });
-  const cMist = makeScaledPaint('glaze', pal.c.mistTeal, GRID_M, { blendBase: 0.30 });
-  const cGold = makeScaledPaint('metal', pal.c.gold, GRID_M, { blendBase: 0.22 });
-  const cVine = makeScaledPaint('timber', pal.c.vine, GRID_M, { blendBase: 0.42 });
+function weaveForestSkirt(opts) {
+  const { p } = resolveForestColors(opts);
+  const store = new Map();
 
-  const cx = 34;
-  const cz = 27;
+  const add = (x, y, z, color, material, bone, region) => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    if (iy < 0) return;
+    store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
+  };
 
-  // Long ankle-sweeping split skirt (y=4..47) with soft fluted waves and clear interior center
-  for (let y = 4; y <= 47; y += 1) {
-    const isSash = y >= 42;
-    const f = Math.max(0, (42 - y) / 38);
-    const rxBase = 19.6 + (f ** 1.15) * 9.2;
-    const rzBase = 14.8 + (f ** 1.15) * 7.6;
-
-    for (let z = Math.floor(cz - rzBase - 3); z <= Math.ceil(cz + rzBase + 3); z += 1) {
-      for (let x = Math.floor(cx - rxBase - 3); x <= Math.ceil(cx + rxBase + 3); x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        const ang = Math.atan2(dz, dx);
-        const ripple = isSash ? 0 : Math.sin(ang * 8) * (1.4 * f);
-        const rx = rxBase + ripple;
-        const rz = rzBase + ripple * 0.8;
-        const wall = isSash ? 2.6 : 2.1;
-
+  // Braided gold-leaf waist girdle on pelvis (y=88..97)
+  for (let y = 88; y <= 97; y += 1) {
+    const swing = y <= 92 ? (93 - y) * 0.70 : 0;
+    const innerRx = 18.8 + (97 - y) * 0.14 + swing * 0.25;
+    const innerRz = 11.4 + (97 - y) * 0.10 + swing;
+    const rx = innerRx + 2.0;
+    const rz = innerRz + 2.0;
+    for (let z = -17; z <= 18; z += 1) {
+      for (let x = -25; x <= 24; x += 1) {
+        const dx = x + 0.5;
+        const dz = z + 1.0;
         const qo = (dx / rx) ** 2 + (dz / rz) ** 2;
-        const qi = (dx / Math.max(4, rx - wall)) ** 2 + (dz / Math.max(4, rz - wall)) ** 2;
+        const qi = (dx / innerRx) ** 2 + (dz / innerRz) ** 2;
         if (qo > 1.0 || qi < 1.0) continue;
 
-        // Tall lateral G-OPT12 slits spanning y=4..28 (~58% of skirt height)
-        if (y <= 28 && Math.abs(dz) <= 5.4) continue;
-
-        // Asymmetric high-low woodland petal hem (arched higher in front, sweeping lower in back)
-        const frontArch = dz > 4 ? Math.round((dz / Math.max(1, rz)) * 10.0) : 0;
-        const hemWave = 4 + frontArch + Math.round((Math.cos(ang * 4) * 0.5 + 0.5) * 2.5);
-        if (y < hemWave) continue;
-
-        const isSlitGold = y <= 29 && Math.abs(dz) <= 6.8;
-        const isHemGold = y <= hemWave + 1;
-        const isShimmerTier = !isSash && ((y >= 16 && y <= 22) || (y >= 31 && y <= 35));
-
-        if (isSash) {
-          const clasp = dz > 6 && Math.abs(dx) <= 2.4 && y >= 43 && y <= 46;
-          grid.set(x, y, z, clasp ? cGold(x, y, z) : cVine(x, y, z), clasp ? 2 : 3);
-        } else if (isSlitGold || isHemGold) {
-          grid.set(x, y, z, cGold(x, y, z), 2);
-        } else if (isShimmerTier) {
-          grid.set(x, y, z, cMist(x, y, z), 1);
+        const isGoldBraid = y >= 94 && y <= 96;
+        const isLeafClasp = y >= 93 && y <= 97 && dz > innerRz - 0.5 && Math.abs(dx) <= 2.8;
+        if (isLeafClasp) {
+          add(x, y, z + 1, shimmerTone(x, y, z, p.gold, p.goldDk, p.goldLt), 'brass', 'pelvis', 'girdle_clasp');
+        } else if (isGoldBraid) {
+          add(x, y, z, shimmerTone(x, y, z, p.leaf, p.leafDk, p.leafLt), 'foliage', 'pelvis', 'vine_braid');
         } else {
-          grid.set(x, y, z, ripple < 0 ? cVirDk(x, y, z) : cVir(x, y, z), 1);
+          add(x, y, z, shimmerTone(x, y, z, p.vir, p.virDk, p.virLt), 'silk', 'pelvis', 'waist_sash');
         }
       }
     }
   }
 
-  // Sweeping rear woodland leaf-train (-Z) extending gracefully behind the lower hem
-  for (let y = 3; y <= 38; y += 1) {
-    const t = (38 - y) / 35;
-    const halfW = Math.round(13 + t * 9);
-    const zTrain = Math.round(cz - 13 - t * 12.5);
-    for (let dx = -halfW; dx <= halfW; dx += 1) {
-      const arch = Math.round(Math.cos((dx / Math.max(1, halfW)) * Math.PI * 0.5) * 2.5);
-      for (let dz = 0; dz <= 2; dz += 1) {
-        const px = cx + dx;
-        const pz = zTrain - arch - dz;
-        if (px >= 2 && px < grid.dimX - 2 && pz >= 2 && pz < grid.dimZ - 2) {
-          const isRim = Math.abs(dx) >= halfW - 1 || y <= 5;
-          grid.set(px, y, pz, isRim ? cGold(px, y, pz) : (y % 5 === 0 ? cMist(px, y, pz) : cVir(px, y, pz)), isRim ? 2 : 1);
+  // Split petal-hem panels bound cleanly to thigh.L/R (y=45..88) and shin.L/R (y=22..44)
+  for (const isLeft of [true, false]) {
+    const sgn = isLeft ? -1 : 1;
+    const thighBone = isLeft ? 'thigh.L' : 'thigh.R';
+    const shinBone = isLeft ? 'shin.L' : 'shin.R';
+
+    for (let y = 22; y <= 88; y += 1) {
+      const f = (88 - y) / 66;
+      const isShin = y <= 44;
+      const bone = isShin ? shinBone : thighBone;
+
+      const cx = isShin
+        ? (isLeft ? (-11.5 - ((44 - y) / 22) * 0.5) : (10.5 + ((44 - y) / 22) * 0.5))
+        : (isLeft ? (-9.5 - ((88 - y) / 43) * 2.0) : (8.5 + ((88 - y) / 43) * 2.0));
+      const cz = isShin
+        ? (1.0 - ((44 - y) / 22) * 3.5)
+        : (-0.8 + ((88 - y) / 43) * 1.8);
+
+      const innerRxBase = isShin ? (6.8 + f * 2.4) : (9.2 + f * 0.6);
+      const innerRzBase = isShin ? (7.8 + f * 3.0) : (10.6 + f * 0.6);
+
+      for (let z = Math.floor(cz - innerRzBase - 5); z <= Math.ceil(cz + innerRzBase + 5); z += 1) {
+        for (let x = Math.floor(cx - innerRxBase - 5); x <= Math.ceil(cx + innerRxBase + 5); x += 1) {
+          if (y < 88 && ((isLeft && x > -1) || (!isLeft && x < 0))) continue;
+          if (y <= 86 && Math.abs(x + 0.5) <= 1.2 && z >= 2 && z <= 7) continue;
+          if (y >= 86 && (((x + 0.5) / 18.8) ** 2 + ((z + 1.0) / 11.4) ** 2 < 1.0)) continue;
+          const dx = x - cx;
+          const dz = z - cz;
+          const ang = Math.atan2(dz, dx);
+          const flute = Math.max(0, Math.sin(ang * 6)) * (1.1 * f);
+          const innerRx = innerRxBase;
+          const innerRz = innerRzBase;
+          const rx = innerRx + 2.0 + flute;
+          const rz = innerRz + 2.0 + flute * 0.7;
+          const qo = (dx / rx) ** 2 + (dz / rz) ** 2;
+          const qi = (dx / innerRx) ** 2 + (dz / innerRz) ** 2;
+          if (qo > 1.0 || qi < 1.0) continue;
+
+          const petalFloor = 22 + (dz > 2 ? 7 : 0) + Math.round((Math.cos(ang * 4) * 0.5 + 0.5) * 3.0);
+          if (y < petalFloor) continue;
+
+          const isHemGold = y <= petalFloor + 2;
+          const isShimmerBand = (y >= 40 && y <= 46) || (y >= 62 && y <= 67);
+          const isLeafEdge = Math.sign(dx) === sgn && Math.abs(dz) <= 1.8 && y <= 76 && y >= petalFloor + 3;
+
+          if (isHemGold) {
+            add(x, y, z, shimmerTone(x, y, z, p.gold, p.goldDk, p.goldLt), 'brass', bone, 'petal_gold_hem');
+          } else if (isShimmerBand) {
+            add(x, y, z, shimmerTone(x, y, z, p.mist, p.mistDk, p.mistLt), 'glaze', bone, 'shimmer_tier');
+          } else if (isLeafEdge) {
+            add(x, y, z, shimmerTone(x, y, z, p.leaf, p.leafDk, p.leafLt), 'foliage', bone, 'side_vine_trim');
+          } else {
+            add(x, y, z, shimmerTone(x, y, z, p.vir, p.virDk, p.virLt), 'silk', bone, 'skirt_panel');
+          }
         }
       }
     }
   }
 
-  const handle = buildCraftAssetHandle(FOREST_ID, grid, {
-    lodLevel: lod,
-    id: FOREST_ID,
-    entryId: FOREST_ID,
+  return [...store.values()];
+}
+
+function buildWearablePayload(opts) {
+  const voxels = weaveForestSkirt(opts);
+  const grouped = new Map();
+  for (const v of voxels) {
+    if (!grouped.has(v.bone)) grouped.set(v.bone, []);
+    grouped.get(v.bone).push(v);
+  }
+  return {
+    id: SKIRT_ID,
+    name: SKIRT_LABEL,
+    voxelSizeMeters: SCALE_M,
+    hostSlot: 'lower_outfit',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'outer_bottom',
+    layer: 2,
+    occludesBodyRegions: [],
+    wearableParts: [...grouped.entries()].map(([bone, list]) => ({ bone, voxels: list })),
+  };
+}
+
+export function buildVisual(options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const wearable = buildWearablePayload(opts);
+  if (opts.mode === 'wearable') return wearable;
+
+  const lodLevel = opts.lodLevel >= 1 || opts.lod >= 1 ? 1 : 0;
+  const pal = resolveForestColors(opts);
+  const all = wearable.wearableParts.flatMap((part) => part.voxels);
+
+  let loX = Infinity, hiX = -Infinity, loY = Infinity, hiY = -Infinity, loZ = Infinity, hiZ = -Infinity;
+  for (const v of all) {
+    if (v.x < loX) loX = v.x;
+    if (v.x > hiX) hiX = v.x;
+    if (v.y < loY) loY = v.y;
+    if (v.y > hiY) hiY = v.y;
+    if (v.z < loZ) loZ = v.z;
+    if (v.z > hiZ) hiZ = v.z;
+  }
+
+  const grid = new VoxelCraftGrid(
+    Math.max(8, hiX - loX + 5),
+    Math.max(8, hiY - loY + 5),
+    Math.max(8, hiZ - loZ + 5),
+    { voxelSizeMeters: SCALE_M, materialKeys: SKIRT_MATS },
+  );
+
+  for (const v of all) {
+    if (lodLevel >= 1 && (v.y & 1)) continue;
+    const matIndex = SKIRT_MATS.indexOf(v.material) + 1;
+    grid.set(v.x - loX + 2, v.y - loY + 2, v.z - loZ + 2, v.color, matIndex > 0 ? matIndex : 1);
+  }
+
+  const handle = buildCraftAssetHandle(SKIRT_ID, grid, {
+    lodLevel,
+    id: SKIRT_ID,
+    entryId: SKIRT_ID,
     slot: 'lower_outfit',
     hostSlot: 'lower_outfit',
-    mountSlots: ['outer_bottom'],
+    mountSlots: ['skirt'],
     layer: 2,
-    shellOffsetMeters: CLEAR_M,
-    clearanceM: CLEAR_M,
-    optTier: 'G-OPT12',
-    hasSplitSkirt: true,
-    materialId: 'silk',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: GRID_M },
+    voxelSizeMeters: SCALE_M,
+    materialKeys: SKIRT_MATS,
+    dyePalette: {
+      primary: pal.primary,
+      secondary: pal.secondary,
+      accent: pal.accent,
+      metal: pal.metal,
+    },
   });
 
   return {
     ...handle,
+    wearable,
     grid,
-    clothParts: ASSET_ENTRY.clothParts,
-    materialKeys: MATS,
-    dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: GRID_M },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: GRID_M },
+    materialKeys: SKIRT_MATS,
+    dyePalette: handle.dyePalette,
+    garmentMeta: ASSET_ENTRY,
+    meta: ASSET_ENTRY,
   };
 }
 
-export const buildVisual = build;
-export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };
+export function build(options = {}) {
+  return buildVisual(options);
+}
+
+export default buildVisual;

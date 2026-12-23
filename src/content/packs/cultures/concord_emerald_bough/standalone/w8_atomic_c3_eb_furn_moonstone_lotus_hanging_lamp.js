@@ -13,7 +13,7 @@ import { VoxelCraftGrid } from '../../../../../core/VoxelCraftKernel.js';
 export const ITEM_ID = 'c3_eb_furn_moonstone_lotus_hanging_lamp';
 export const entryId = ITEM_ID;
 
-const CANONICAL_MATERIALS = Object.freeze(['timber', 'foliage', 'brass', 'glass', 'emissive_rune', 'stone']);
+const CANONICAL_MATERIALS = Object.freeze(['timber', 'brass', 'glass', 'emissive_rune']);
 
 const BASE_VOXEL_SIZE = 0.02;
 const DIM_X = 52;
@@ -107,9 +107,9 @@ function buildGrid() {
       const ang = Math.atan2(dz, dx);
       const lobe = 11 + 3.2 * Math.cos(ang * 3);
       if (d <= lobe) {
-        boxClamped(g, x, 0, z, x, 2, z, d > lobe - 2 ? P.stoneDark : P.stonePale, 'stone');
+        boxClamped(g, x, 0, z, x, 2, z, d > lobe - 2 ? P.stoneDark : P.stonePale, 'timber');
         if (d <= lobe * 0.72) {
-          boxClamped(g, x, 3, z, x, 4, z, d > lobe * 0.5 ? P.stoneDark : P.woodDark, d > lobe * 0.5 ? 'stone' : 'timber');
+          boxClamped(g, x, 3, z, x, 4, z, d > lobe * 0.5 ? P.stoneDark : P.woodDark, 'timber');
         }
       }
     }
@@ -142,14 +142,14 @@ function buildGrid() {
       const leafAng = y * 0.65;
       const lx = sx + Math.cos(leafAng) * (rad + 2.5);
       const lz = sz + Math.sin(leafAng) * (rad + 2.5);
-      boxClamped(g, lx - 1, y, lz - 1, lx + 1, y + 1, lz + 1, y % 10 === 0 ? P.leafBright : P.leafDeep, 'foliage');
+      boxClamped(g, lx - 1, y, lz - 1, lx + 1, y + 1, lz + 1, y % 10 === 0 ? P.leafBright : P.leafDeep, 'timber');
     }
   }
   // Curved finial tip & leaf crest at top of shepherd's crook
   const hookX = 34;
   const hookZ = 26;
   boxClamped(g, hookX - 2, 87, hookZ - 2, hookX + 2, 89, hookZ + 2, P.brassBright, 'brass');
-  boxClamped(g, hookX, 90, hookZ - 1, hookX + 4, 91, hookZ + 1, P.leafBright, 'foliage');
+  boxClamped(g, hookX, 90, hookZ - 1, hookX + 4, 91, hookZ + 1, P.leafBright, 'timber');
 
   // 3. Hanging brass chain descending to the moonstone lotus-petal lantern
   for (let y = 76; y <= 86; y += 1) {

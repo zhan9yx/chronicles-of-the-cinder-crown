@@ -1,43 +1,62 @@
 /**
  * @file src/content/packs/wardrobe/wave10c_v2/c3_ms_garment_suncrest_chancellor_surcoat.js
- * Wave-10C V2 Handcrafted Upper Outfit Split Surcoat (G-OPT12, L3): Suncrest Chancellor Surcoat.
- * Regal crimson-and-gold sleeveless ceremonial surcoat with suncrest chest emblem and tall open lateral riding slits.
+ * Wave-27A V3 Wearable Upper Outfit (outer_top, L3):
+ * Suncrest Chancellor Surcoat - Kingdom of Morningstar ceremonial flagship.
+ * Royal crimson silk surcoat with raised 3D sunburst brass heraldry on chest
+ * and back, ermine fur collar and hem accents, amber-gold lining visible at
+ * open V-collar, gilded shoulder mantlets, swept split tabard tails, and
+ * ivory-and-gold tailored chancellor sleeves.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
-import { normalizeHexNumber, scaleLinearHex, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+} from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import {
+  normalizeHexNumber,
+  scaleLinearHex,
+  hexNumberToString,
+} from '../../../../avatar/HumanoidBodyCage.js';
 
-const SCS_ID = 'c3_ms_garment_suncrest_chancellor_surcoat';
-const U = 0.01;
-const GAP = 0.038;
-const MATS = Object.freeze(['silk', 'brass', 'fur']);
-const SAFE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const SURCOAT_ID = 'c3_ms_garment_suncrest_chancellor_surcoat';
+const UNIT_M = 0.01;
+const MAT_NAMES = Object.freeze(['silk', 'fabric', 'brass', 'fur']);
+const SEGMENT_BONES = Object.freeze([
+  'pelvis', 'spine', 'chest',
+  'shoulder.L', 'shoulder.R',
+  'upperArm.L', 'upperArm.R',
+  'forearm.L', 'forearm.R',
+]);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: SCS_ID,
-  entryId: SCS_ID,
+  schemaVersion: 3,
+  id: SURCOAT_ID,
+  entryId: SURCOAT_ID,
   label: 'Suncrest Chancellor Surcoat',
   labelZh: '晨阳纹章宰相开衩战袍',
   hostSlot: 'upper_outfit',
   slot: 'upper_outfit',
+  mountSlot: 'outer_top',
   mountSlots: Object.freeze(['outer_top']),
   layer: 3,
   layerToken: 'L3',
-  shellOffsetMeters: GAP,
-  clearanceM: GAP,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
+  shellOffsetMeters: 0.032,
+  clearanceM: 0.032,
   optTier: 'G-OPT12',
   hasSplitSkirt: true,
   hasDynamicCloth: false,
-  voxelSizeMeters: U,
+  voxelSizeMeters: UNIT_M,
   materialId: 'silk',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'chest', 'skirt_F', 'skirt_B']),
+  requiredBones: SEGMENT_BONES,
   requiredSockets: Object.freeze([]),
-  coverageMask: Object.freeze(['TORSO', 'BACK', 'PELVIS']),
-  preserveMask: SAFE,
-  declaredOpenings: Object.freeze(['neck_window', 'armhole.L', 'armhole.R', 'hem_open', 'side_slit_L', 'side_slit_R']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  occludesBodyRegions: Object.freeze([]),
+  coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'PELVIS', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
+  preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
+  declaredOpenings: Object.freeze(['neck_window', 'armhole.L', 'armhole.R', 'cuff.L', 'cuff.R', 'hem_open', 'side_slit_L', 'side_slit_R']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/cultures/kingdom_morningstar/mastercraftPart1.js',
@@ -45,127 +64,380 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function suncrestPalette(o) {
-  const s = o?.dyePalette && typeof o.dyePalette === 'object' ? o.dyePalette : {};
-  const crimson = normalizeHexNumber(s.primary, 0x7d1e2a);
-  const gold = normalizeHexNumber(s.metal, 0xe3b84b);
-  const ermine = normalizeHexNumber(s.secondary, 0xeae4d6);
+function computeMorningstarPalette(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const crimson = normalizeHexNumber(src.primary, 0x821d2b);
+  const ermine = normalizeHexNumber(src.secondary, 0xebe6da);
+  const gold = normalizeHexNumber(src.metal, 0xe3b84b);
+  const trim = normalizeHexNumber(src.accent, 0x333640);
   return {
     primary: hexNumberToString(crimson),
     secondary: hexNumberToString(ermine),
-    accent: hexNumberToString(gold),
+    accent: hexNumberToString(trim),
     metal: hexNumberToString(gold),
-    leather: hexNumberToString(scaleLinearHex(crimson, 0.55)),
-    s: { crimson, gold, ermine },
+    p: {
+      crimson,
+      crimsonDeep: scaleLinearHex(crimson, 0.65),
+      crimsonBright: scaleLinearHex(crimson, 1.24),
+      crimsonMid: scaleLinearHex(crimson, 0.86),
+      gold,
+      goldHi: scaleLinearHex(gold, 1.16),
+      goldLo: scaleLinearHex(gold, 0.72),
+      ermine,
+      ermineShade: scaleLinearHex(ermine, 0.84),
+      slate: trim,
+      liningGold: 0xc99f42,
+      sleeveIvory: 0xe3ddd0,
+      sleeveShade: 0xc8c1b2,
+    },
   };
 }
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = suncrestPalette(o);
-  const g = new VoxelCraftGrid(44, 90, 38, { voxelSizeMeters: U, materialKeys: MATS });
-  const cCrim = makeScaledPaint('silk', pal.s.crimson, U, { blendBase: 0.38 });
-  const cGold = makeScaledPaint('metal', pal.s.gold, U, { blendBase: 0.22 });
-  const cErmine = makeScaledPaint('fur', pal.s.ermine, U, { blendBase: 0.36 });
+function isSunRay(dx, dy, centerRadius, outerReach) {
+  const dist = Math.hypot(dx, dy);
+  if (dist <= centerRadius) return { hit: true, boss: dist >= 1.5 && dist <= 2.6, relief: true };
+  const theta = Math.atan2(dy, dx);
+  const wave = Math.cos(theta * 8);
+  const tip = outerReach + Math.max(0, wave) * 2.8;
+  if (dist <= tip && Math.abs(wave) > 0.74) {
+    return { hit: true, boss: false, relief: dist <= centerRadius + 2.4 };
+  }
+  return { hit: false, boss: false, relief: false };
+}
 
-  const mx = 22;
-  const mz = 19;
-  for (let y = 4; y <= 86; y += 1) {
-    const inSkirt = y <= 46;
-    const f = inSkirt ? (46 - y) / 42 : (y - 46) / 40;
-    // Tailored hourglass silhouette: flared pleated skirt -> cinched waist -> broad rounded shoulders -> tapered collar
-    let rx;
-    let rz;
-    if (inSkirt) {
-      rx = 14.9 + f * f * 4.8 + f * 0.8;
-      rz = 11.4 + f * f * 3.1 + f * 0.7;
-    } else if (y < 60) {
-      // Gentle waist-to-ribcage swell
-      const u = (y - 46) / 14;
-      rx = 14.9 + Math.sin(u * Math.PI * 0.5) * 1.9;
-      rz = 11.4 + Math.sin(u * Math.PI * 0.5) * 1.4;
-    } else if (y < 76) {
-      // Athletic chest / shoulder curve
-      const u = (y - 60) / 16;
-      rx = 16.8 + Math.sin(u * Math.PI) * 2.0;
-      rz = 12.8 + Math.sin(u * Math.PI) * 0.8;
+function buildChancellorWearable(opts) {
+  const pal = computeMorningstarPalette(opts?.dyePalette);
+  const p = pal.p;
+  const cells = new Map();
+
+  const stamp = (x, y, z, color, material, bone, region) => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    cells.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
+  };
+
+  const silkTone = (x, y, z, rear) => {
+    const pat = Math.abs(x * 5 + y * 11 + z * 3) % 5;
+    if (rear) return pat === 0 ? p.crimsonMid : p.crimsonDeep;
+    if (pat === 0) return p.crimsonBright;
+    if (pat === 2) return p.crimsonMid;
+    return p.crimson;
+  };
+
+  // --- Surcoat body: tailored waist, swept-back ceremonial heraldic tail ---
+  for (let y = 64; y <= 148; y += 1) {
+    const bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
+    const cx = -0.5;
+    const cz = y >= 138 ? -1.5 : -0.8;
+    let rx = 20.6;
+    let rzFront = 12.6;
+    let rzBack = 13.6;
+
+    if (y < 93) {
+      const f = (93 - y) / 29;
+      rx = 20.2 + f * 4.0;
+      rzFront = 12.2 + f * 1.4;
+      rzBack = 13.4 + f * 5.2;
+    } else if (y < 106) {
+      rx = 19.2;
+      rzFront = 12.2;
+      rzBack = 12.8;
+    } else if (y < 136) {
+      const f = (y - 106) / 30;
+      rx = 19.6 + Math.sin(f * Math.PI * 0.85) * 1.4;
+      rzFront = 13.4 + Math.sin(f * Math.PI * 0.78) * 1.0;
+      rzBack = 13.6 + Math.sin(f * Math.PI * 0.8) * 0.8;
+    } else if (y <= 143) {
+      const f = (y - 136) / 7;
+      rx = 20.6 - f * 1.4;
+      rzFront = 13.6 - f * 1.2;
+      rzBack = 13.6 - f * 1.0;
     } else {
-      // Softly tapered neck shoulder slope
-      const u = (y - 76) / 10;
-      rx = 16.8 - u * 4.4;
-      rz = 12.8 - u * 2.6;
+      const f = (y - 143) / 5;
+      rx = 19.2 - f * 6.2;
+      rzFront = 12.4 - f * 3.0;
+      rzBack = 12.6 - f * 1.8;
     }
-    const inSlit = y <= 42;
-    const slitHalf = inSlit ? Math.max(2.2, 4.8 - (y / 42) * 2.4) : 0;
-    for (let z = 2; z <= 36; z += 1) {
-      for (let x = 2; x <= 42; x += 1) {
-        const dx = x - mx;
-        const dz = z - mz;
-        const outer = (dx / rx) ** 2 + (dz / rz) ** 2;
-        if (outer > 1.0) continue;
-        if ((dx / (rx - 2.3)) ** 2 + (dz / (rz - 2.3)) ** 2 < 1.0) continue;
-        // Softly arched riding side slits on skirt
-        if (inSlit && Math.abs(dz) <= slitHalf && Math.abs(dx) > rx - 6.6) continue;
-        // Tapered ceremonial collar opening with shallow V-front neckline
-        if (y >= 81 && Math.hypot(dx / 1.08, dz) < 7.6) continue;
-        if (y >= 76 && dz > 4 && Math.abs(dx) < (y - 75) * 0.65) continue;
-        // Rounded teardrop armhole cutouts (instead of harsh rectangular boxes)
-        const armDist = ((y - 69.5) / 8.8) ** 2 + (dz / 6.8) ** 2;
-        if (armDist < 1.0 && Math.abs(dx) > rx - 4.8) continue;
-        const isArmPiping = armDist >= 1.0 && armDist < 1.32 && Math.abs(dx) > rx - 4.4 && y >= 59 && y <= 80;
-        const isSlitTrim = inSlit && Math.abs(dz) > slitHalf && Math.abs(dz) <= slitHalf + 1.4 && Math.abs(dx) > rx - 7.0;
-        const isNeckTrim = y >= 75 && y <= 81 && dz > 3 && Math.abs(dx) >= (y - 75) * 0.65 && Math.abs(dx) <= (y - 75) * 0.65 + 1.5;
-        // Sunburst heraldry on front chest (+Z): central medallion + 8 alternating radiating rays
-        const sdx = dx;
-        const sdy = y - 65;
-        const sr = Math.hypot(sdx, sdy);
-        const sang = Math.atan2(sdy, sdx);
-        const rayWave = Math.cos(sang * 8);
-        const rayLen = 6.2 + Math.max(0, rayWave) * 3.4 + (rayWave < -0.3 ? 1.4 : 0);
-        const isSunEmblem = dz > 7.5 && (
-          sr <= 3.6 ||
-          (sr > 3.6 && sr <= rayLen && Math.abs(rayWave) > 0.72)
-        );
-        const isSunBossInner = dz > 8.5 && sr >= 1.8 && sr <= 2.9;
-        // Scalloped hem border & waist girdle band
-        const hemWave = (Math.abs(Math.round(dx + dz)) % 4 === 0) ? 1 : 0;
-        const isHemGold = y <= 7 + hemWave && y >= 6;
-        const isWaistBand = y >= 45 && y <= 49;
-        const isWaistBuckle = isWaistBand && dz > rz - 2.6 && Math.abs(dx) <= 2.4;
-        const isErmine = y >= 82 || y <= 5;
-        let col = cCrim(x, y, z);
-        let mat = 1;
-        if (isErmine) { col = cErmine(x, y, z); mat = 3; }
-        else if (isSunBossInner) { col = cCrim(x, y, z); mat = 1; }
-        else if (isSunEmblem || isHemGold || isWaistBand || isArmPiping || isSlitTrim || isNeckTrim) { col = cGold(x, y, z); mat = 2; }
-        g.set(x, y, z, col, mat);
-        // Sculpted +1 voxel relief on front chest sunburst & waist clasp so light catches the heraldry
-        if ((isSunEmblem && sr <= 6.2 && !isSunBossInner) || isWaistBuckle) {
-          if (dz > 8 && z + 1 <= 36) g.set(x, y, z + 1, cGold(x, y, z + 1), 2);
+
+    const wall = 1.6;
+    for (let z = Math.floor(cz - rzBack - 1); z <= Math.ceil(cz + rzFront + 1); z += 1) {
+      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
+        const dx = x - cx;
+        const dz = z - cz;
+        const rz = dz >= 0 ? rzFront : rzBack;
+        const qo = Math.abs(dx / rx) ** 3 + Math.abs(dz / rz) ** 3;
+        const qi = Math.abs(dx / Math.max(4, rx - wall)) ** 3 + Math.abs(dz / Math.max(4, rz - wall)) ** 3;
+        if (qo > 1.0 || qi < 1.0) continue;
+
+        // Swept-open front skirts below pelvis to preserve full step clearance
+        if (y < 93) {
+          const openSpan = 14.5 + (93 - y) * 0.65;
+          if (z > -9.2 && Math.abs(dx) < openSpan) continue;
+          if (z > -9.4 && y < 86) continue;
         }
+        // Subtle heraldic swallowtail center notch at hem
+        if (y < 71 && z < -6 && Math.abs(dx) < (71 - y) * 0.8) continue;
+
+        // Open collar & shallow V-front neckline
+        if (y >= 145 && Math.abs(dx) < 9.2 && z > -9.2 && z < 5.6) continue;
+        if (y >= 134 && dz > 3 && Math.abs(dx) < (y - 132) * 0.72) continue;
+        // Armhole openings clearing upperArm & spine flank
+        if (y >= 111 && y <= 144 && Math.abs(dx) > 16.0 && z >= -9.8 && z <= 6.2) continue;
+
+        const isRear = dz < -4;
+        const region = bone === 'chest' ? (isRear ? 'BACK' : 'CHEST') : (bone === 'spine' ? 'ABDOMEN' : 'PELVIS');
+
+        const isGirdle = y >= 96 && y <= 101;
+        const isBuckle = isGirdle && dz > rzFront - 2.6 && Math.abs(dx) <= 2.6;
+        const isNeckErmine = y >= 144 && y <= 148 && Math.abs(dx) <= 12.2;
+        const isNeckGold = y >= 133 && y <= 143 && dz > 3 && Math.abs(dx) >= (y - 132) * 0.72 && Math.abs(dx) <= (y - 132) * 0.72 + 1.5;
+        const isHemErmine = y <= 67;
+        const isHemGold = (y >= 68 && y <= 70) || (y < 91 && z > -10.2 && z <= -8.0 && Math.abs(dx) < 12.5 + (91 - y) * 0.72);
+        const frontSun = dz > 8 ? isSunRay(dx, y - 126, 3.2, 5.8) : { hit: false, boss: false, relief: false };
+        const backSun = dz < -8 ? isSunRay(dx, y - 126, 3.4, 6.2) : { hit: false, boss: false, relief: false };
+
+        let col = silkTone(x, y, z, isRear);
+        let mat = 'silk';
+
+        if (isNeckErmine) {
+          const spot = Math.abs(x * 7 + y * 5) % 9 === 0;
+          col = spot ? p.slate : (y % 2 === 0 ? p.ermine : p.ermineShade);
+          mat = spot ? 'fabric' : 'fur';
+        } else if (isHemErmine) {
+          const spot = Math.abs(x * 5 + z * 7) % 8 === 0;
+          col = spot ? p.slate : p.ermine;
+          mat = spot ? 'fabric' : 'fur';
+        } else if (isBuckle) {
+          col = (y === 98 || y === 99) && Math.abs(dx) <= 1 ? p.crimsonBright : p.goldHi;
+          mat = (y === 98 || y === 99) && Math.abs(dx) <= 1 ? 'silk' : 'brass';
+        } else if (isGirdle) {
+          col = (y === 96 || y === 101) ? p.goldLo : p.gold;
+          mat = 'brass';
+        } else if (frontSun.hit || backSun.hit) {
+          const sHit = frontSun.hit ? frontSun : backSun;
+          col = sHit.boss ? p.crimsonBright : p.goldHi;
+          mat = sHit.boss ? 'silk' : 'brass';
+          if (sHit.relief && !sHit.boss && dz > 9) {
+            stamp(x, y, z + 1, p.goldHi, 'brass', bone, region);
+          } else if (sHit.relief && !sHit.boss && dz < -9) {
+            stamp(x, y, z - 1, p.gold, 'brass', bone, region);
+          }
+        } else if (isHemGold || isNeckGold) {
+          col = (y % 2 === 0) ? p.goldHi : p.gold;
+          mat = 'brass';
+        } else if (y === 143 && Math.abs(dx) < 10) {
+          col = p.liningGold;
+          mat = 'silk';
+        }
+
+        stamp(x, y, z, col, mat, bone, region);
       }
     }
   }
 
-  const handle = buildCraftAssetHandle(SCS_ID, g, {
+  // Open mandarin collar rim with warm amber-gold satin lining
+  for (let y = 146; y <= 151; y += 1) {
+    for (let deg = 115; deg <= 425; deg += 5) {
+      const a = (deg * Math.PI) / 180;
+      const sx = Math.round(-0.5 + Math.sin(a) * 11.4);
+      const sz = Math.round(-2.6 + Math.cos(a) * 9.0);
+      if (sz > 2.0 && Math.abs(sx) < 5.6) continue;
+      if (y >= 147) {
+        stamp(sx, y, sz, y === 151 ? p.goldHi : p.liningGold, y === 151 ? 'brass' : 'silk', 'chest', 'CHEST');
+      }
+      const ox = Math.round(-0.5 + Math.sin(a) * 12.6);
+      const oz = Math.round(-2.6 + Math.cos(a) * 10.2);
+      stamp(ox, y, oz, y === 151 ? p.gold : p.ermine, y === 151 ? 'brass' : 'fur', 'chest', 'CHEST');
+    }
+  }
+
+  // --- Gilded layered shoulder mantlets (shoulder.L / shoulder.R) ---
+  for (const sgn of [-1, 1]) {
+    const bone = sgn < 0 ? 'shoulder.L' : 'shoulder.R';
+    const reg = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
+    for (let bx = 12; bx <= 26; bx += 1) {
+      const gx = sgn < 0 ? -bx - 1 : bx;
+      for (let dz = -5; dz <= 4; dz += 1) {
+        const edge = Math.abs(dz) >= 4 || dz === 4 || bx >= 23;
+        if (bx >= 14) {
+          stamp(gx, 145, dz - 1, edge ? p.goldHi : p.crimson, edge ? 'brass' : 'silk', bone, reg);
+        }
+        if (bx <= 22) {
+          stamp(gx, 146, dz - 1, edge ? p.gold : p.crimsonBright, edge ? 'brass' : 'silk', bone, reg);
+        }
+      }
+    }
+    for (let z = -7; z <= 4; z += 1) {
+      const sx = sgn < 0 ? -29 : 28;
+      stamp(sx, 144, z, p.gold, 'brass', bone, reg);
+    }
+    for (let bx = 26; bx <= 28; bx += 1) {
+      const gx = sgn < 0 ? -bx - 1 : bx;
+      for (let z = -6; z <= 3; z += 1) {
+        stamp(gx, 144, z, p.gold, 'brass', bone, reg);
+      }
+    }
+  }
+
+  // --- Regal ivory-and-gold chancellor upper sleeves (upperArm.L / upperArm.R) ---
+  for (const sgn of [-1, 1]) {
+    const bone = sgn < 0 ? 'upperArm.L' : 'upperArm.R';
+    const reg = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
+    for (let z = -7; z <= 4; z += 1) {
+      const sx = sgn < 0 ? -29 : 28;
+      stamp(sx, 142, z, p.sleeveIvory, 'silk', bone, reg);
+      stamp(sx, 143, z, p.gold, 'brass', bone, reg);
+    }
+    for (let y = 112; y <= 141; y += 1) {
+      const f = (141 - y) / 29;
+      const cx = (sgn < 0 ? -23.8 : 22.8) + sgn * f * 4.0;
+      const cz = -1.8 - f * 0.4;
+      const rx = 6.2 + f * 1.0;
+      const rz = 7.4 + f * 1.0;
+      for (let k = 0; k < 56; k += 1) {
+        const ang = (k / 56) * Math.PI * 2;
+        const px = Math.round(cx + Math.cos(ang) * rx);
+        const pz = Math.round(cz + Math.sin(ang) * rz);
+        if (y >= 116 && y <= 141 && Math.abs(px + 0.5) < 22.5 && pz >= -10 && pz <= 6) continue;
+        const isGoldBand = y === 138 || y === 126 || y === 113;
+        const isStripe = (k % 14 === 0);
+        stamp(
+          px, y, pz,
+          isGoldBand ? p.goldHi : (isStripe ? p.crimson : (pz < -2 ? p.sleeveShade : p.sleeveIvory)),
+          isGoldBand ? 'brass' : 'silk',
+          bone, reg
+        );
+      }
+    }
+  }
+
+  // --- Crimson-and-gold embroidered forearm cuffs (forearm.L / forearm.R) ---
+  for (const sgn of [-1, 1]) {
+    const bone = sgn < 0 ? 'forearm.L' : 'forearm.R';
+    const reg = sgn < 0 ? 'FOREARM_L' : 'FOREARM_R';
+    for (let y = 93; y <= 111; y += 1) {
+      const f = (111 - y) / 18;
+      const cx = (sgn < 0 ? -27.5 : 26.5) + sgn * f * 3.0;
+      const cz = -2.0 + f * 5.2;
+      const cuffZone = y <= 102;
+      const rx = (cuffZone ? 6.2 : 5.8) + f * 0.6;
+      const rz = (cuffZone ? 7.0 : 6.6) + f * 0.6;
+      for (let k = 0; k < 52; k += 1) {
+        const ang = (k / 52) * Math.PI * 2;
+        const px = Math.round(cx + Math.cos(ang) * rx);
+        const pz = Math.round(cz + Math.sin(ang) * rz);
+        const isTrim = y === 102 || y === 97 || y === 94;
+        const isErmineEdge = y === 93;
+        let col = pz < -2 ? p.sleeveShade : p.sleeveIvory;
+        let mat = 'silk';
+        if (isErmineEdge) {
+          col = p.ermine;
+          mat = 'fur';
+        } else if (isTrim) {
+          col = y === 97 ? p.goldHi : p.gold;
+          mat = 'brass';
+        } else if (cuffZone) {
+          col = y % 2 === 0 ? p.crimson : p.crimsonMid;
+          mat = 'silk';
+        }
+        stamp(px, y, pz, col, mat, bone, reg);
+      }
+    }
+  }
+
+  const all = [...cells.values()];
+  const parts = [];
+  for (const bone of SEGMENT_BONES) {
+    const voxels = all.filter((v) => v.bone === bone);
+    if (voxels.length > 0) parts.push({ bone, voxels });
+  }
+
+  return {
+    wearable: {
+      id: SURCOAT_ID,
+      name: ASSET_ENTRY.label,
+      voxelSizeMeters: UNIT_M,
+      hostSlot: 'upper_outfit',
+      rigSchema: 'voxel_v3_wearable',
+      cageId: 'body_cage_8head_v1',
+      mountSlot: 'outer_top',
+      layer: 3,
+      occludesBodyRegions: [],
+      wearableParts: parts,
+    },
+    palette: pal,
+    voxels: all,
+  };
+}
+
+function buildDisplayGrid(voxels, lodLevel) {
+  let minX = 1e9, minY = 1e9, minZ = 1e9;
+  let maxX = -1e9, maxY = -1e9, maxZ = -1e9;
+  for (const v of voxels) {
+    if (v.x < minX) minX = v.x;
+    if (v.y < minY) minY = v.y;
+    if (v.z < minZ) minZ = v.z;
+    if (v.x > maxX) maxX = v.x;
+    if (v.y > maxY) maxY = v.y;
+    if (v.z > maxZ) maxZ = v.z;
+  }
+  const stride = lodLevel >= 1 ? 2 : 1;
+  const grid = new VoxelCraftGrid(
+    Math.max(4, Math.ceil((maxX - minX + 3) / stride)),
+    Math.max(4, Math.ceil((maxY - minY + 3) / stride)),
+    Math.max(4, Math.ceil((maxZ - minZ + 3) / stride)),
+    { voxelSizeMeters: UNIT_M * stride, materialKeys: MAT_NAMES }
+  );
+  for (const v of voxels) {
+    const mIdx = Math.max(1, MAT_NAMES.indexOf(v.material) + 1);
+    grid.set(
+      Math.floor((v.x - minX + 1) / stride),
+      Math.floor((v.y - minY + 1) / stride),
+      Math.floor((v.z - minZ + 1) / stride),
+      v.color,
+      mIdx
+    );
+  }
+  return grid;
+}
+
+export function buildVisual(options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const generated = buildChancellorWearable(opts);
+  if (opts.mode === 'wearable') {
+    return generated.wearable;
+  }
+  const lod = (opts.lodLevel >= 1 || opts.lod >= 1) ? 1 : 0;
+  const grid = buildDisplayGrid(generated.voxels, lod);
+  const handle = buildCraftAssetHandle(SURCOAT_ID, grid, {
     lodLevel: lod,
-    id: SCS_ID,
-    entryId: SCS_ID,
+    id: SURCOAT_ID,
+    entryId: SURCOAT_ID,
     slot: 'upper_outfit',
     hostSlot: 'upper_outfit',
     mountSlots: ['outer_top'],
     layer: 3,
-    shellOffsetMeters: GAP,
-    clearanceM: GAP,
+    shellOffsetMeters: 0.032,
+    clearanceM: 0.032,
     optTier: 'G-OPT12',
     hasSplitSkirt: true,
-    requiredBones: ['pelvis', 'spine', 'chest', 'skirt_F', 'skirt_B'],
     materialId: 'silk',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT_M },
   });
-  return { ...handle, grid: g, materialKeys: MATS, dyePalette: pal, boneParts: ['pelvis', 'spine', 'chest', 'skirt_F', 'skirt_B'], garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U }, meta: { ...ASSET_ENTRY, voxelSizeMeters: U } };
+  return {
+    ...handle,
+    wearable: generated.wearable,
+    grid,
+    materialKeys: MAT_NAMES,
+    dyePalette: generated.palette,
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT_M },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT_M },
+  };
 }
 
-export const buildVisual = build;
+export function build(options = {}) {
+  return buildVisual(options);
+}
+
 export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };

@@ -1,15 +1,14 @@
 /**
  * @file src/content/packs/wardrobe/wave17a_v2/c11_wda_elf_teahouse_pleat_skirt.js
- * Wave-17A V2 Handcrafted Lower Outfit (G-OPT12, L2): Woodland Teahouse Attendant Pleat Skirt.
- * Crisp celadon-sage fine linen accordion-pleated skirt with deep jade tea-apron front panel
- * and slender hanging ribbon waist ties.
+ * Wave-27B Hero Wearable v3 (lower_outfit / outer_bottom, L2): Woodland Teahouse Attendant Pleat Skirt.
+ * Flowing calf-length celadon-sage accordion-pleated silk skirt with cream linen border,
+ * deep-jade front tea-towel half-apron, and twin hanging sash ribbons tipped with brass beads.
  * Zero three imports. Lazy build export. Zero U+00B7/emoji.
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
-  makeScaledPaint,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
   normalizeHexNumber,
@@ -17,37 +16,40 @@ import {
   hexNumberToString,
 } from '../../../../avatar/HumanoidBodyCage.js';
 
-const TEA_ID = 'c11_wda_elf_teahouse_pleat_skirt';
-const CELL = 0.01;
-const GAP = 0.025;
-const TEA_MATS = Object.freeze(['silk', 'fabric', 'brass']);
-const SAFE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const SKIRT_ID = 'c11_wda_elf_teahouse_pleat_skirt';
+const UNIT_M = 0.01;
+const SKIRT_MATS = Object.freeze(['silk', 'fabric', 'brass']);
+const SAFE_PARTS = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: TEA_ID,
-  entryId: TEA_ID,
+  schemaVersion: 3,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
+  id: SKIRT_ID,
+  entryId: SKIRT_ID,
   label: 'Woodland Teahouse Attendant Pleat Skirt',
   labelZh: '茶室侍者褶裙',
   hostSlot: 'lower_outfit',
   slot: 'lower_outfit',
+  mountSlot: 'outer_bottom',
   mountSlots: Object.freeze(['outer_bottom']),
   layer: 2,
   layerToken: 'L2',
-  shellOffsetMeters: GAP,
-  clearanceM: GAP,
+  shellOffsetMeters: 0.026,
+  clearanceM: 0.026,
   optTier: 'G-OPT12',
   hasSplitSkirt: true,
   hasDynamicCloth: false,
-  voxelSizeMeters: CELL,
+  voxelSizeMeters: UNIT_M,
   materialId: 'silk',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'skirt_F', 'skirt_B', 'thigh.L', 'thigh.R']),
+  requiredBones: Object.freeze(['pelvis', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R']),
   requiredSockets: Object.freeze([]),
-  coverageMask: Object.freeze(['PELVIS', 'THIGH_L', 'THIGH_R']),
-  preserveMask: SAFE,
+  coverageMask: Object.freeze(['PELVIS', 'THIGH_L', 'THIGH_R', 'SHIN_L', 'SHIN_R']),
+  preserveMask: SAFE_PARTS,
+  occludesBodyRegions: Object.freeze([]),
   declaredOpenings: Object.freeze(['waist', 'hem', 'slit.L', 'slit.R']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/wardrobe/civilian_wardrobe_17race_a/mastercraftPart2.js',
@@ -55,120 +57,219 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function teaColors(opt) {
-  const s = opt?.dyePalette && typeof opt.dyePalette === 'object' ? opt.dyePalette : {};
-  const celadon = normalizeHexNumber(s.primary, 0x8db59e);
-  const jade = normalizeHexNumber(s.secondary, 0x355c4a);
-  const cream = normalizeHexNumber(s.accent, 0xeae5d3);
-  const sash = normalizeHexNumber(s.leather, 0x6b8c78);
-  const bead = normalizeHexNumber(s.metal, 0xcab068);
+function loadTeaPalette(options) {
+  const d = options?.dyePalette && typeof options.dyePalette === 'object' ? options.dyePalette : {};
+  const celadon = normalizeHexNumber(d.primary, 0x8cb59c);
+  const jade = normalizeHexNumber(d.secondary, 0x335b49);
+  const cream = normalizeHexNumber(d.accent, 0xebe5d2);
+  const bead = normalizeHexNumber(d.metal, 0xcab068);
+  const sash = 0x5c7e6a;
   return {
     primary: hexNumberToString(celadon),
     secondary: hexNumberToString(jade),
     accent: hexNumberToString(cream),
     metal: hexNumberToString(bead),
-    leather: hexNumberToString(sash),
-    c: { celadon, celadonD: scaleLinearHex(celadon, 0.72), jade, cream, sash, bead },
+    celadon,
+    celadonHi: scaleLinearHex(celadon, 1.15),
+    celadonMid: scaleLinearHex(celadon, 0.88),
+    celadonDeep: scaleLinearHex(celadon, 0.72),
+    jade,
+    jadeHi: scaleLinearHex(jade, 1.24),
+    jadeDeep: scaleLinearHex(jade, 0.72),
+    cream,
+    creamShade: scaleLinearHex(cream, 0.86),
+    sash,
+    sashHi: scaleLinearHex(sash, 1.18),
+    bead,
+    beadHi: scaleLinearHex(bead, 1.18),
+    beadLo: scaleLinearHex(bead, 0.72),
   };
 }
 
-export function build(options = {}) {
-  const cfg = options && typeof options === 'object' ? options : {};
-  const pal = teaColors(cfg);
-  const g = new VoxelCraftGrid(58, 46, 48, { voxelSizeMeters: CELL, materialKeys: TEA_MATS });
+function segmentTeaBone(x, y) {
+  if (y >= 90) return { bone: 'pelvis', region: 'PELVIS' };
+  if (y >= 45) {
+    return x < 0
+      ? { bone: 'thigh.L', region: 'THIGH_L' }
+      : { bone: 'thigh.R', region: 'THIGH_R' };
+  }
+  return x < 0
+    ? { bone: 'shin.L', region: 'SHIN_L' }
+    : { bone: 'shin.R', region: 'SHIN_R' };
+}
 
-  const cCel = makeScaledPaint('silk', pal.c.celadon, CELL, { blendBase: 0.28 });
-  const cCelD = makeScaledPaint('silk', pal.c.celadonD, CELL, { blendBase: 0.34 });
-  const cJade = makeScaledPaint('silk', pal.c.jade, CELL, { blendBase: 0.36 });
-  const cCream = makeScaledPaint('silk', pal.c.cream, CELL, { blendBase: 0.24 });
-  const cSash = makeScaledPaint('silk', pal.c.sash, CELL, { blendBase: 0.32 });
-  const cBead = makeScaledPaint('metal', pal.c.bead, CELL, { blendBase: 0.22 });
+function weaveTeahouseSkirt(pal) {
+  const map = new Map();
+  const cx = -0.5;
+  const cz = -1.0;
 
-  const cx = 29;
-  const cz = 24;
-  const set = (x, y, z, col, m) => {
+  const plot = (x, y, z, color, material) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (ix >= 2 && ix < 56 && iy >= 2 && iy < 44 && iz >= 2 && iz < 46) g.set(ix, iy, iz, col, m);
+    const { bone, region } = segmentTeaBone(ix, iy);
+    map.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
 
-  // Graceful accordion-pleated celadon linen skirt (y=4..40)
-  for (let y = 4; y <= 40; y += 1) {
-    const belt = y >= 35;
-    const f = belt ? 0 : (35 - y) / 31;
-    const rx = 17.0 + f * 7.8;
-    const rz = 12.8 + f * 5.8;
-    const n = Math.ceil((2 * Math.PI * (rx + 2)) / 0.34);
+  // Calf-length accordion-pleated A-line skirt (y=30..98)
+  for (let y = 30; y <= 98; y += 1) {
+    const inBelt = y >= 90;
+    const f = inBelt ? 0 : (90 - y) / 60;
+    const rx = 21.2 + f * 6.8;
+    const rz = 13.8 + f * 4.8;
+    const count = 192;
 
-    for (let i = 0; i < n; i += 1) {
-      const a = (i / n) * Math.PI * 2;
+    for (let i = 0; i < count; i += 1) {
+      const a = (i / count) * Math.PI * 2;
       const ca = Math.cos(a);
       const sa = Math.sin(a);
-      // Opt-2 lateral slits (y=4..22)
-      if (!belt && y <= 22 && Math.abs(sa) <= 0.34) continue;
+      const sx = Math.sign(ca) * Math.pow(Math.abs(ca), 0.78);
+      const sz = Math.sign(sa) * Math.pow(Math.abs(sa), 0.78);
 
-      const pleat = belt ? 0 : Math.sin(a * 22.0) * 1.1;
-      for (let t = 0; t <= 1.9; t += 0.65) {
-        const px = cx + ca * (rx + pleat - t);
-        const pz = cz + sa * (rz + pleat * 0.78 - t);
-        if (belt) {
-          const tieBead = sa > 0.9 && Math.abs(ca) < 0.14 && y === 37;
-          set(px, y, pz, tieBead ? cBead(px, y, pz) : cJade(px, y, pz), tieBead ? 3 : 1);
-        } else if (y <= 6) {
-          set(px, y, pz, cCream(px, y, pz), 2);
-        } else {
-          set(px, y, pz, pleat < 0 ? cCelD(px, y, pz) : cCel(px, y, pz), 1);
-        }
+      // Generous lateral stride slits below y=68
+      if (!inBelt && y <= 68 && Math.abs(sa) <= 0.30) continue;
+
+      const pleatWave = inBelt ? 0 : Math.sin(a * 20.0) * 0.95;
+      const px = cx + sx * (rx + pleatWave);
+      const pz = cz + sz * (rz + pleatWave * 0.72);
+      const ix = Math.round(px);
+
+      // Clean centerline split for leg animation below y=85
+      if (y <= 84 && (ix === -1 || ix === 0) && Math.abs(sa) > 0.25) {
+        if (y <= 78) continue;
+      }
+
+      if (inBelt) {
+        const clasp = sa > 0.92 && Math.abs(ca) < 0.14 && y >= 93 && y <= 95;
+        const border = y === 90 || y === 98;
+        plot(px, y, pz, clasp ? pal.beadHi : (border ? pal.jadeDeep : pal.jade), clasp ? 'brass' : 'silk');
+        plot(cx + sx * (rx - 0.9), y, cz + sz * (rz - 0.9), pal.jadeDeep, 'silk');
+      } else if (y <= 34) {
+        const stitch = (y === 34) || ((ix >> 1) & 1);
+        plot(px, y, pz, stitch ? pal.cream : pal.creamShade, 'fabric');
+        plot(cx + sx * (rx - 0.9), y, cz + sz * (rz - 0.9), pal.creamShade, 'fabric');
+      } else {
+        let col = pal.celadon;
+        if (pleatWave > 0.35) col = pal.celadonHi;
+        else if (pleatWave < -0.35) col = pal.celadonDeep;
+        else if (((y >> 2) + (ix >> 1)) & 1) col = pal.celadonMid;
+        plot(px, y, pz, col, 'silk');
+        plot(cx + sx * (rx - 0.9), y, cz + sz * (rz - 0.9), pal.celadonDeep, 'silk');
       }
     }
   }
 
-  // Front dark-jade heat-guard teahouse towel panel overlapping pleats
-  for (let y = 13; y <= 35; y += 1) {
-    const f = (35 - y) / 22;
-    const hw = 7.2 + f * 1.4;
+  // Deep-jade front tea-towel half-apron overlapping front pleats (y=56..90)
+  for (let y = 56; y <= 90; y += 1) {
+    const f = (90 - y) / 60;
+    const hw = 7.4 + f * 2.2;
+    const zBase = cz + 11.8 + f * 5.0 + 1.05;
     for (let dx = -Math.ceil(hw); dx <= Math.ceil(hw); dx += 1) {
-      const px = cx + dx;
-      const pz = cz + 15.2 + f * 3.8;
-      const trim = y === 13 || y === 14 || Math.abs(dx) >= Math.floor(hw);
-      set(px, y, pz, trim ? cCream(px, y, pz) : cJade(px, y, pz), trim ? 2 : 1);
-      set(px, y, pz - 0.8, cJade(px, y, pz - 0.8), 1);
+      const ix = Math.round(cx + dx);
+      if (y <= 82 && (ix === -1 || ix === 0)) continue;
+      const onTrim = y <= 58 || Math.abs(dx) >= Math.floor(hw);
+      const stripe = ((dx >> 1) + (y >> 2)) & 1;
+      const col = onTrim ? pal.cream : (stripe ? pal.jade : pal.jadeHi);
+      const mat = onTrim ? 'fabric' : 'silk';
+      plot(ix, y, zBase, col, mat);
+      plot(ix, y, zBase - 1.0, pal.jadeDeep, 'silk');
     }
   }
 
-  // Pair of narrow hanging ribbon ties on front waist
-  for (const sgn of [-1, 1]) {
-    for (let y = 17; y <= 35; y += 1) {
-      const sway = (35 - y) * 0.18;
-      const px = cx + sgn * (2.2 + sway);
-      const pz = cz + 16.0 + (35 - y) * 0.18;
-      set(px, y, pz, y === 17 ? cBead(px, y, pz) : cSash(px, y, pz), y === 17 ? 3 : 1);
+  // Twin slender hanging sash ribbons tipped with golden brass beads (y=66..92)
+  for (const side of [-1, 1]) {
+    for (let y = 66; y <= 92; y += 1) {
+      const drop = 92 - y;
+      const f = Math.max(0, (90 - y) / 60);
+      const rx = side * (2.6 + drop * 0.16);
+      const rz = cz + 11.8 + f * 5.0 + 1.9 + drop * 0.03;
+      const tip = y <= 67;
+      plot(cx + rx, y, rz, tip ? pal.beadHi : (drop & 2 ? pal.sash : pal.sashHi), tip ? 'brass' : 'silk');
+      plot(cx + rx, y, rz - 0.9, tip ? pal.beadLo : pal.sash, tip ? 'brass' : 'silk');
     }
   }
 
-  const handle = buildCraftAssetHandle(TEA_ID, g, {
-    lodLevel: cfg.lod === 1 ? 1 : 0,
-    id: TEA_ID,
-    entryId: TEA_ID,
+  return [...map.values()];
+}
+
+function buildTeaWearable(options) {
+  const pal = loadTeaPalette(options);
+  const vox = weaveTeahouseSkirt(pal);
+  const partsMap = new Map();
+  for (const v of vox) {
+    if (!partsMap.has(v.bone)) partsMap.set(v.bone, []);
+    partsMap.get(v.bone).push(v);
+  }
+  return {
+    id: SKIRT_ID,
+    name: 'Woodland Teahouse Attendant Pleat Skirt',
+    voxelSizeMeters: UNIT_M,
+    hostSlot: 'lower_outfit',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'outer_bottom',
+    layer: 2,
+    occludesBodyRegions: [],
+    wearableParts: [...partsMap.entries()].map(([bone, voxels]) => ({ bone, voxels })),
+  };
+}
+
+function fillVoxelGrid(vox, lod) {
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (const v of vox) {
+    if (v.x < minX) minX = v.x;
+    if (v.y < minY) minY = v.y;
+    if (v.z < minZ) minZ = v.z;
+    if (v.x > maxX) maxX = v.x;
+    if (v.y > maxY) maxY = v.y;
+    if (v.z > maxZ) maxZ = v.z;
+  }
+  const grid = new VoxelCraftGrid(maxX - minX + 3, maxY - minY + 3, maxZ - minZ + 3, {
+    voxelSizeMeters: UNIT_M,
+    materialKeys: SKIRT_MATS,
+  });
+  for (const v of vox) {
+    if (lod >= 1 && (v.y & 1)) continue;
+    const mi = SKIRT_MATS.indexOf(v.material) + 1;
+    grid.set(v.x - minX + 1, v.y - minY + 1, v.z - minZ + 1, v.color, mi > 0 ? mi : 1);
+  }
+  return grid;
+}
+
+export function build(options = {}) {
+  const cfg = options && typeof options === 'object' ? options : {};
+  const wearable = buildTeaWearable(cfg);
+  if (cfg.mode === 'wearable') return wearable;
+
+  const lodLevel = (cfg.lodLevel ?? cfg.lod ?? 0) >= 1 ? 1 : 0;
+  const flatVox = wearable.wearableParts.flatMap((p) => p.voxels);
+  const grid = fillVoxelGrid(flatVox, lodLevel);
+  const pal = loadTeaPalette(cfg);
+  const gMeta = { ...ASSET_ENTRY, voxelSizeMeters: UNIT_M };
+  const handle = buildCraftAssetHandle(SKIRT_ID, grid, {
+    lodLevel,
+    id: SKIRT_ID,
+    entryId: SKIRT_ID,
     slot: 'lower_outfit',
     hostSlot: 'lower_outfit',
     mountSlots: ['outer_bottom'],
     layer: 2,
-    shellOffsetMeters: GAP,
-    clearanceM: GAP,
+    shellOffsetMeters: 0.026,
+    clearanceM: 0.026,
     optTier: 'G-OPT12',
     hasSplitSkirt: true,
     materialId: 'silk',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: CELL },
+    garmentMeta: gMeta,
   });
   return {
     ...handle,
-    grid: g,
-    materialKeys: TEA_MATS,
+    wearable,
+    grid,
+    materialKeys: SKIRT_MATS,
     dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: CELL },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: CELL },
+    garmentMeta: gMeta,
+    meta: gMeta,
   };
 }
 

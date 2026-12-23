@@ -1303,3 +1303,6 @@ export const INTERIOR_SHOP_FURNISHING_SPECS = Object.freeze([
     tags: Object.freeze(['premises', 'furnishing', 'pawnbroker', 'counter', 'high_counter']),
   }),
 ]);
+
+// Wave-26E gate upgrades (interiorShopsSpecs 4)
+export const WAVE26E_ENTRY_OVERRIDES = Object.freeze({"c8_shop_furn_herb_drying_cabinet": {"atomicSpec": {"version": 1, "ports": [{"id": "storage", "kind": "storage", "socket": "sock_front", "at": [0, 0.9, 0.35]}]}}, "c8_shop_furn_silk_bolt_rack": {"atomicSpec": {"version": 1, "ports": [{"id": "storage", "kind": "storage", "socket": "sock_front", "at": [0, 0.9, 0.35]}]}}, "c8_shop_furn_bullion_assay_table": {"atomicSpec": {"version": 1, "ports": [{"id": "assay", "kind": "surface", "socket": "sock_front", "at": [0, 0.85, 0.35]}]}}, "c8_shop_furn_stepped_book_wall": {"vs_from": 0.022, "vs_to": 0.02, "atomicSpec": {"version": 1, "ports": [{"id": "browse", "kind": "storage", "socket": "sock_front", "at": [0, 1.0, 0.35]}]}}});

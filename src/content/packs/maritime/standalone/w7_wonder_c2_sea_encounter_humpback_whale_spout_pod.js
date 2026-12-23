@@ -26,6 +26,19 @@ export const spec = Object.freeze({
   groundedAtZero: true,
 });
 
+export const vfxAnchors = Object.freeze([
+  Object.freeze({
+    id: 'whale_blowhole_mist_spout',
+    kind: 'mist_spray_emitter',
+    particleHint: 'whale_blowhole_spray',
+    positionLocal: Object.freeze({ x: -0.2, y: 2.15, z: 0.9 }),
+    direction: Object.freeze([0, 1, 0]),
+    plumeHeightM: 3.9,
+    spreadAngleDeg: 18,
+    intervalSec: 4.5,
+  }),
+]);
+
 export const interactionSockets = Object.freeze([
   Object.freeze({
     id: 'inspect_front',
@@ -136,8 +149,6 @@ export function build(id = entryId, ctx = {}) {
   const whaleFlank = paint('scale', 0x32465c);
   const whaleBelly = paint('plaster', 0xd5dfe8);
   const barnacle = paint('plaster', 0xc2b8a3);
-  const sprayWhite = paint('plaster', 0xeaf4fa);
-  const sprayMist = paint('glaze', 0xd4eefc);
 
   // 1. Sculpted organic pelagic reef plinth grounded at y = 0 (dry mineral, no static water slab)
   for (let z = 0; z < D; z++) {
@@ -209,19 +220,12 @@ export function build(id = entryId, ctx = {}) {
     }
   }
 
-  // 4. Towering flared blowhole mist plume (organic dry spray sculpture)
-  const spX = CX - 4;
-  const spZ = 82;
-  for (let y = 38; y <= 116; y++) {
-    const t = (y - 38) / 78;
-    const r = 2.4 + Math.pow(t, 1.65) * 13.5;
-    const drift = Math.sin(t * Math.PI * 1.4) * 2.2;
-    g.ellipsoid(spX + drift, y, spZ, r, 1.4, r, y > 100 ? sprayMist : sprayWhite, y > 104 ? 'emissive_glass' : 'mineral');
-  }
+  // Blowhole mist/spray is emitted dynamically at runtime via `vfxAnchors` (zero frozen static spout cone).
 
   return finish(id, g, ctx, {
     atomicSpec,
     interactionSockets,
+    vfxAnchors,
     atmosphereProfile,
     spec,
   });

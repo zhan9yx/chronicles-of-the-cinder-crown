@@ -1,52 +1,52 @@
 /**
  * @file src/content/packs/wardrobe/wave9c_v2/c5_wrd_lower_wrapped_puttee_artisan_trousers.js
- * Wave-9C V2 Handcrafted Lower Outfit (G-OPT1, L2): Wrapped Puttee Artisan Trousers.
- * Reinforced double-knee canvas patches, diagonally layered cloth puttee wraps, buttoned fly, closed crotch gusset.
- * Zero three imports. Lazy build export. Zero U+00B7/emoji.
+ * Hero Wearable v3 Lower Outfit (outer_bottom, L2): Wrapped Puttee Artisan Trousers.
+ * Rugged full-length linen work trousers with buttoned waist fly, side tool loops,
+ * double-reinforced front knee patches, and helical diagonal cloth puttee wraps.
+ * Zero three imports. Zero U+00B7/emoji. Zero top-level build().
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
-  makeScaledPaint,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
   normalizeHexNumber,
-  scaleLinearHex,
   hexNumberToString,
 } from '../../../../avatar/HumanoidBodyCage.js';
 
 const PUTTEE_ID = 'c5_wrd_lower_wrapped_puttee_artisan_trousers';
-const SZ = 0.01;
-const GAP_M = 0.022;
-const P_MATS = Object.freeze(['fabric', 'leather', 'brass']);
-const SAFE_M = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const UNIT_M = 0.01;
+const MAT_LIST = Object.freeze(['fabric', 'timber', 'brass']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: PUTTEE_ID,
   entryId: PUTTEE_ID,
   label: 'Wrapped Puttee Artisan Trousers',
   labelZh: '绑腿工匠粗布长裤',
   hostSlot: 'lower_outfit',
   slot: 'lower_outfit',
+  mountSlot: 'outer_bottom',
   mountSlots: Object.freeze(['outer_bottom']),
   layer: 2,
   layerToken: 'L2',
-  shellOffsetMeters: GAP_M,
-  clearanceM: GAP_M,
+  shellOffsetMeters: 0.022,
+  clearanceM: 0.022,
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
-  voxelSizeMeters: SZ,
+  voxelSizeMeters: UNIT_M,
   materialId: 'fabric',
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze(['pelvis', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['HIP', 'THIGH_L', 'THIGH_R', 'CALF_L', 'CALF_R']),
-  preserveMask: SAFE_M,
+  preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   declaredOpenings: Object.freeze(['waist', 'ankle.L', 'ankle.R']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/wardrobe/mastercraftPart2.js',
@@ -54,119 +54,263 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function putteeSwatches(opts) {
+function makePutteeSwatches(opts) {
   const s = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
-  const linen = normalizeHexNumber(s.primary, 0x5c5346);
-  const wrap = normalizeHexNumber(s.secondary, 0x8f826a);
-  const patch = normalizeHexNumber(s.leather, 0x453528);
-  const brass = normalizeHexNumber(s.metal, 0xc39947);
   return {
-    primary: hexNumberToString(linen),
-    secondary: hexNumberToString(wrap),
-    accent: hexNumberToString(brass),
-    metal: hexNumberToString(brass),
-    leather: hexNumberToString(patch),
-    raw: { linen, wrap, patch, brass, wrapDk: scaleLinearHex(wrap, 0.72) },
+    primary: hexNumberToString(normalizeHexNumber(s.primary, 0x5d5345)),
+    secondary: hexNumberToString(normalizeHexNumber(s.secondary, 0x99896e)),
+    accent: hexNumberToString(normalizeHexNumber(s.metal, 0xc99c42)),
+    linen: [0x5d5345, 0x52493d, 0x685e4e, 0x473f34],
+    wrapLight: [0xa39377, 0x96866b, 0xb0a084],
+    wrapDark: [0x72644e, 0x665945, 0x7e6f57],
+    canvasPatch: [0x453427, 0x3a2b20, 0x513e2f],
+    brass: [0xc99c42, 0xdeb156, 0xa88032],
   };
 }
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = putteeSwatches(o);
+function quantColor(swatches, x, y, z) {
+  const h = ((x >> 1) * 29 + (y >> 1) * 43 + (z >> 1) * 17) & 0xff;
+  return swatches[h % swatches.length];
+}
 
-  const g = new VoxelCraftGrid(50, 90, 42, { voxelSizeMeters: SZ, materialKeys: P_MATS });
-  const cLinen = makeScaledPaint('silk', pal.raw.linen, SZ, { blendBase: 0.46 });
-  const cWrap = makeScaledPaint('silk', pal.raw.wrap, SZ, { blendBase: 0.42 });
-  const cWrapDk = makeScaledPaint('silk', pal.raw.wrapDk, SZ, { blendBase: 0.46 });
-  const cPatch = makeScaledPaint('timber', pal.raw.patch, SZ, { blendBase: 0.44 });
-  const cBrass = makeScaledPaint('metal', pal.raw.brass, SZ, { blendBase: 0.25 });
+function shinAxis(y, isLeft) {
+  if (y >= 45) {
+    const u = Math.min(1, (y - 45) / 43);
+    return {
+      cx: isLeft ? (-11.5 + u * 2.5) : (10.5 - u * 2.5),
+      cz: 1.0 - u * 1.9,
+      rx: 6.0 + u * 3.1,
+      rz: 6.4 + u * 3.7,
+    };
+  }
+  if (y >= 28) {
+    const u = (y - 28) / 17;
+    return {
+      cx: isLeft ? (-12.5 + u * 1.0) : (11.5 - u * 1.0),
+      cz: -4.0 + u * 5.0,
+      rx: 5.5 + u * 0.4,
+      rz: 5.9 + u * 0.2,
+    };
+  }
+  const u = (y - 16) / 12;
+  return {
+    cx: isLeft ? (-12.0 - u * 0.5) : (11.0 + u * 0.5),
+    cz: -3.2 - u * 0.8,
+    rx: 4.5 + u * 1.0,
+    rz: 4.6 + u * 1.2,
+  };
+}
 
-  const cx = 25;
-  const cz = 21;
-  const stamp = (x, y, z, col, m) => {
+function squircle(dx, dz, rx, rz) {
+  return (Math.abs(dx) / Math.max(0.5, rx)) ** 3 + (Math.abs(dz) / Math.max(0.5, rz)) ** 3;
+}
+
+function sculptArtisanTrousers(pal) {
+  const cells = new Map();
+  const stamp = (x, y, z, color, material, bone, region) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (ix >= 2 && ix < 48 && iy >= 2 && iy < 88 && iz >= 2 && iz < 40) g.set(ix, iy, iz, col, m);
+    if (iy < 0) return;
+    cells.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
 
-  // Workwear hip yoke tapering gently to upper thighs with buttoned fly (y=65..84)
-  for (let y = 65; y <= 84; y += 1) {
-    const lowTap = y < 70 ? (70 - y) / 5 : 0;
-    const rx = 18.6 - lowTap * 1.1;
-    const rz = 14.8 - lowTap * 1.0;
-    for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
+  // High rugged workwear waistband (y=88..98)
+  for (let y = 88; y <= 98; y += 1) {
+    const rxIn = 20.5;
+    const rzIn = 13.8;
+    const rxOut = rxIn + 2.2;
+    const rzOut = rzIn + 2.2;
+    const cx = -0.5;
+    const cz = -1.0;
+    for (let z = -16; z <= 15; z += 1) {
+      for (let x = -23; x <= 22; x += 1) {
         const dx = x - cx;
         const dz = z - cz;
-        if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-        if ((dx / (rx - 2.3)) ** 2 + (dz / (rz - 2.3)) ** 2 < 1.0) continue;
-        const btn = dz > 0 && Math.abs(dx) <= 1.2 && y >= 72 && y <= 82 && y % 4 === 0;
-        stamp(x, y, z + (btn ? 1 : 0), btn ? cBrass(x, y, z) : cLinen(x, y, z), btn ? 3 : 1);
+        if (squircle(dx, dz, rxOut, rzOut) > 1.0 || squircle(dx, dz, rxIn, rzIn) < 1.0) continue;
+
+        const onFly = dz > rzIn && Math.abs(dx) <= 1.5 && y >= 89 && y <= 97;
+        const onButton = onFly && (y === 91 || y === 95);
+        const onToolLoop = y >= 92 && y <= 96 && Math.abs(dx) > 17.5 && Math.abs(dz) <= 2.2;
+        const onRim = y === 98;
+
+        if (onButton) {
+          stamp(x, y, z, quantColor(pal.brass, x, y, z), 'brass', 'pelvis', 'hip');
+        } else if (onToolLoop || onRim) {
+          stamp(x, y, z, quantColor(pal.canvasPatch, x, y, z), 'timber', 'pelvis', 'hip');
+        } else {
+          stamp(x, y, z, quantColor(pal.linen, x, y, z), 'fabric', 'pelvis', 'hip');
+        }
       }
     }
   }
 
-  // Work trousers legs with reinforced knee patches, diagonal puttee wraps & smooth Y-bifurcation
-  for (const sgn of [-1, 1]) {
-    const lx = cx + sgn * 8.8;
-    for (let y = 6; y <= 70; y += 1) {
-      const f = (70 - y) / 64;
-      const hipJoin = y > 63 ? (y - 63) / 7 : 0;
-      const rxOuter = 8.4 - f * 2.8 + hipJoin * 0.7;
-      const rxInner = Math.max(4.6, 6.7 - f * 2.0 - hipJoin * 0.6);
-      const rz = 8.6 - f * 2.8 + hipJoin * 2.8;
-      for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-        for (let x = Math.floor(lx - Math.max(rxOuter, rxInner) - 1); x <= Math.ceil(lx + Math.max(rxOuter, rxInner) + 1); x += 1) {
-          const dx = x - lx;
-          const dz = z - cz;
-          const innerSide = sgn * dx < 0;
-          const rxUse = innerSide ? rxInner : rxOuter;
-          if (Math.hypot(dx / rxUse, dz / rz) > 1.0) continue;
-          if (Math.hypot(dx / Math.max(1.8, rxUse - 2.1), dz / Math.max(1.8, rz - 2.1)) < 1.0) continue;
-          if (y >= 66 && innerSide && Math.hypot((x - cx) / 2.2, dz / 10.5) < 1.0) continue;
+  // Full-length left & right legs (y=16..89) with knee patches and helical puttee wraps
+  for (const isLeft of [true, false]) {
+    const sgn = isLeft ? -1 : 1;
+    const thighBone = isLeft ? 'thigh.L' : 'thigh.R';
+    const shinBone = isLeft ? 'shin.L' : 'shin.R';
+    const thighReg = isLeft ? 'thigh_l' : 'thigh_r';
+    const shinReg = isLeft ? 'shin_l' : 'shin_r';
 
-          // Reinforced double-knee canvas patches
-          const onKnee = y >= 33 && y <= 44 && dz > rz * 0.45 && Math.abs(dx) <= 4.2;
-          // Diagonal puttee wraps from ankle to mid-shin (y=6..28)
-          const onPuttee = y <= 28;
-          if (onPuttee) {
-            const stripe = ((y + Math.floor(Math.atan2(dz, dx) * 2.0)) % 4 === 0);
-            stamp(x, y, z, stripe ? cWrapDk(x, y, z) : cWrap(x, y, z), 1);
-          } else if (onKnee) {
-            stamp(x, y, z + 1, cPatch(x, y, z), 2);
+    for (let y = 16; y <= 89; y += 1) {
+      const axis = shinAxis(y, isLeft);
+      const isPutteeZone = y <= 36;
+      const isKneePatch = y >= 39 && y <= 51;
+      const isPocketZone = y >= 76 && y <= 86;
+
+      const rxIn = axis.rx + 1.5;
+      const rzIn = axis.rz + 1.7;
+      const baseRxOut = rxIn + 2.0;
+      const baseRzOut = rzIn + 2.0;
+
+      const xMin = Math.floor(axis.cx - baseRxOut - 2);
+      const xMax = Math.ceil(axis.cx + baseRxOut + 2);
+      const zMin = Math.floor(axis.cz - baseRzOut - 2);
+      const zMax = Math.ceil(axis.cz + baseRzOut + 2);
+
+      for (let z = zMin; z <= zMax; z += 1) {
+        for (let x = xMin; x <= xMax; x += 1) {
+          if (y <= 88) {
+            if (isLeft && x > -1) continue;
+            if (!isLeft && x < 0) continue;
+          }
+          const dx = x - axis.cx;
+          const dz = z - axis.cz;
+          const putteeRidge = isPutteeZone ? (((y + Math.floor(Math.atan2(dz, dx) * 1.9)) & 3) === 0 ? 0.8 : 0.0) : 0;
+          const kneeBump = (isKneePatch && dz > 3.0 && Math.abs(dx) <= 4.0) ? 0.9 : 0;
+          const rxUse = baseRxOut + putteeRidge;
+          const rzUse = baseRzOut + putteeRidge + kneeBump;
+
+          if (squircle(dx, dz, rxUse, rzUse) > 1.0) continue;
+          if (squircle(dx, dz, rxIn, rzIn) < 1.0) continue;
+          if (y >= 88 && squircle(x + 0.5, z + 1.0, 20.7, 14.0) < 1.0) continue;
+
+          const bone = y >= 89 ? 'pelvis' : (y >= 45 ? thighBone : shinBone);
+          const reg = y >= 89 ? 'hip' : (y >= 45 ? thighReg : shinReg);
+
+          if (isPutteeZone) {
+            const band = (y + Math.floor(Math.atan2(dz, dx) * 1.9)) & 3;
+            const useDark = band === 0 || band === 3;
+            const col = quantColor(useDark ? pal.wrapDark : pal.wrapLight, x, y, z);
+            stamp(x, y, z, col, 'fabric', bone, reg);
+          } else if (isKneePatch && dz > rzIn * 0.6 && Math.abs(dx) <= 4.1) {
+            const isRivet = (y === 40 || y === 50) && Math.abs(Math.abs(dx) - 3) <= 0.6;
+            stamp(
+              x, y, z,
+              quantColor(isRivet ? pal.brass : pal.canvasPatch, x, y, z),
+              isRivet ? 'brass' : 'timber',
+              bone,
+              reg,
+            );
+          } else if (isPocketZone && sgn * dx > rxIn * 0.68 && Math.abs(dz) <= 3.6) {
+            const pocketRivet = y === 85 && Math.abs(dz) >= 2.2;
+            stamp(
+              x, y, z,
+              quantColor(pocketRivet ? pal.brass : pal.canvasPatch, x, y, z),
+              pocketRivet ? 'brass' : 'timber',
+              bone,
+              reg,
+            );
           } else {
-            stamp(x, y, z, cLinen(x, y, z), 1);
+            stamp(x, y, z, quantColor(pal.linen, x, y, z), 'fabric', bone, reg);
           }
         }
       }
     }
   }
 
-  const handle = buildCraftAssetHandle(PUTTEE_ID, g, {
-    lodLevel: lod,
+  return [...cells.values()];
+}
+
+function packParts(voxels) {
+  const buckets = new Map();
+  for (const v of voxels) {
+    let arr = buckets.get(v.bone);
+    if (!arr) {
+      arr = [];
+      buckets.set(v.bone, arr);
+    }
+    arr.push(v);
+  }
+  const parts = [];
+  for (const [bone, list] of buckets.entries()) {
+    parts.push({ bone, voxels: list });
+  }
+  return parts;
+}
+
+function rasterizeGrid(voxels, lodLevel) {
+  let loX = Infinity, loY = Infinity, loZ = Infinity;
+  let hiX = -Infinity, hiY = -Infinity, hiZ = -Infinity;
+  for (const v of voxels) {
+    if (v.x < loX) loX = v.x;
+    if (v.y < loY) loY = v.y;
+    if (v.z < loZ) loZ = v.z;
+    if (v.x > hiX) hiX = v.x;
+    if (v.y > hiY) hiY = v.y;
+    if (v.z > hiZ) hiZ = v.z;
+  }
+  const g = new VoxelCraftGrid((hiX - loX) + 5, (hiY - loY) + 5, (hiZ - loZ) + 5, {
+    voxelSizeMeters: UNIT_M,
+    materialKeys: MAT_LIST,
+  });
+  for (const v of voxels) {
+    if (lodLevel >= 1 && (v.y & 1)) continue;
+    const mi = MAT_LIST.indexOf(v.material) + 1;
+    g.set(v.x - loX + 2, v.y - loY + 2, v.z - loZ + 2, v.color, mi > 0 ? mi : 1);
+  }
+  return g;
+}
+
+export function buildVisual(options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const pal = makePutteeSwatches(opts);
+  const voxels = sculptArtisanTrousers(pal);
+  const wearable = {
+    id: PUTTEE_ID,
+    name: 'Wrapped Puttee Artisan Trousers',
+    voxelSizeMeters: UNIT_M,
+    hostSlot: 'lower_outfit',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'outer_bottom',
+    layer: 2,
+    occludesBodyRegions: [],
+    wearableParts: packParts(voxels),
+  };
+
+  if (opts.mode === 'wearable') {
+    return wearable;
+  }
+
+  const lodLevel = (opts.lodLevel >= 1 || opts.lod === 1) ? 1 : 0;
+  const grid = rasterizeGrid(voxels, lodLevel);
+  const handle = buildCraftAssetHandle(PUTTEE_ID, grid, {
+    lodLevel,
     id: PUTTEE_ID,
     entryId: PUTTEE_ID,
     slot: 'lower_outfit',
     hostSlot: 'lower_outfit',
     mountSlots: ['outer_bottom'],
     layer: 2,
-    shellOffsetMeters: GAP_M,
-    clearanceM: GAP_M,
+    shellOffsetMeters: 0.022,
+    clearanceM: 0.022,
     optTier: 'G-OPT1',
     materialId: 'fabric',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: SZ },
+    garmentMeta: { ...ASSET_ENTRY },
   });
+
   return {
     ...handle,
-    grid: g,
-    materialKeys: P_MATS,
+    wearable,
+    grid,
+    materialKeys: MAT_LIST,
     dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: SZ },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: SZ },
+    garmentMeta: { ...ASSET_ENTRY },
+    meta: { ...ASSET_ENTRY },
   };
 }
 
-export const buildVisual = build;
+export const build = buildVisual;
 export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };

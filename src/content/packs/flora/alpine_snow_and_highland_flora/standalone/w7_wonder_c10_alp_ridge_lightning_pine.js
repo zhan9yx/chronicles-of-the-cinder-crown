@@ -139,26 +139,39 @@ export function build(id = entryId, ctx = {}) {
   const pineGreen = paint('plaster', 0x35593f);
   const pineBright = paint('plaster', 0x4b734e);
 
-  // 1. Asymmetric wind-scoured granite ridge crest grounded at y = 0
+  // 1. Asymmetric wind-scoured granite ridge crest with indented concave bays (grounded at y = 0, zero disc plinth)
+  const cragLobes = [
+    { ox: -4, oz: 0, rx: 18, rz: 14, h: 22 },
+    { ox: -22, oz: 9, rx: 15, rz: 11, h: 14 },
+    { ox: 18, oz: -10, rx: 16, rz: 11, h: 15 },
+    { ox: 12, oz: 14, rx: 11, rz: 9, h: 10 },
+    { ox: -14, oz: -16, rx: 12, rz: 10, h: 12 },
+  ];
   for (let z = 0; z < D; z++) {
     for (let x = 0; x < W; x++) {
+      const warpA = fbm2(x * 0.055, z * 0.055, 461);
+      const warpB = fbm2(x * 0.11, z * 0.11, 479);
+      let field = 0;
+      for (const l of cragLobes) {
+        const lx = (x - (CX + l.ox)) / (l.rx + warpA * 4.0);
+        const lz = (z - (CZ + l.oz)) / (l.rz + warpB * 3.0);
+        const d2 = lx * lx + lz * lz;
+        const contrib = l.h * Math.exp(-d2 * 1.42);
+        if (contrib > field) field = contrib;
+      }
       const dx = x - CX;
       const dz = z - CZ;
-      const dist = Math.hypot(dx * 0.9, dz * 1.15);
-      const warpA = fbm2(x * 0.04, z * 0.04, 461);
-      const warpB = fbm2(x * 0.09, z * 0.09, 479);
-      const maxR = 46 + warpA * 6 + warpB * 2.5;
-      if (dist + warpA * 4 > maxR) continue;
+      const ang = Math.atan2(dz, dx);
+      const ridgeShape = 1 + 0.22 * Math.cos(ang * 2 + 0.4) + 0.18 * Math.sin(ang * 3 - 0.6) + warpA * 0.18;
+      const rawH = field * ridgeShape + warpB * 1.5 - 1.8;
+      if (rawH <= 1.0) continue;
 
-      const edgeT = clamp(1 - (dist + warpA * 4 - (maxR - 10)) / 10, 0, 1);
-      const ridge = 20 * Math.exp(-((dx + 4) * (dx + 4) / 720 + dz * dz / 480));
-      const topY = clamp(Math.round((4 + ridge + warpB * 3.0) * Math.pow(edgeT, 0.72)), 1, 28);
-
+      const topY = clamp(Math.round(rawH), 1, 28);
       for (let y = 0; y <= topY; y++) {
         const wY = y + 2.4 * fbm2(x * 0.09, z * 0.09, 491);
         const n = noise3(x * 0.16, wY * 0.22, z * 0.16, 509);
         const depth = topY - y;
-        if (depth <= 1 && dz > 4 && n > 0.52) {
+        if (depth <= 1 && topY >= 4 && dz > 2 && n > 0.54) {
           g.set(x, y, z, snowPatch(x, y, z), 'mineral');
         } else {
           g.set(x, y, z, n > 0.5 ? graniteLight(x, y, z) : graniteDark(x, y, z), 'stone');
@@ -202,7 +215,7 @@ export function build(id = entryId, ctx = {}) {
   strand(g, [[CX + 9, trunkTop - 4, CZ], [CX + 13, trunkTop + 10, CZ + 2]], splinterWood, 1, 'bark');
   strand(g, [[CX + 8, trunkTop - 6, CZ - 2], [CX + 4, trunkTop + 6, CZ - 6]], charBlack, 1, 'bark');
 
-  // 3. Surviving wind-flagged living boughs sweeping eastward (+X)
+  // 3. Surviving wind-flagged living boughs sweeping eastward (+X) with layered asymmetric foliage pads
   const liveLimbs = [
     [[CX + 2, 54, CZ + 2], [CX + 18, 56, CZ + 6], [CX + 32, 52, CZ + 8]],
     [[CX + 5, 68, CZ - 1], [CX + 20, 72, CZ - 5], [CX + 34, 70, CZ - 7]],
@@ -213,15 +226,24 @@ export function build(id = entryId, ctx = {}) {
     strand(g, pts, barkRed, 1, 'bark');
     const mid = pts[1];
     const end = pts[2];
-    g.ellipsoid(mid[0], mid[1] + 2.5, mid[2], 7.5, 3.6, 6.2, pineGreen, 'leaf');
-    g.ellipsoid(mid[0], mid[1] + 5.2, mid[2], 6.0, 1.8, 4.8, snowPatch, 'mineral');
-    g.ellipsoid(end[0], end[1] + 2.2, end[2], 8.5, 3.8, 6.8, pineBright, 'leaf');
-    g.ellipsoid(end[0], end[1] + 5.0, end[2], 6.4, 1.8, 5.2, snowPatch, 'mineral');
+    const padOffsets = [
+      [0, 2.2, 0, 6.2, 2.6, 5.2, pineGreen],
+      [3.8, 1.0, 2.4, 4.4, 2.0, 3.8, pineBright],
+      [-3.2, 2.8, -2.0, 4.2, 2.2, 3.6, pineGreen],
+    ];
+    for (const [ox, oy, oz, rx, ry, rz, col] of padOffsets) {
+      g.ellipsoid(mid[0] + ox, mid[1] + oy, mid[2] + oz, rx, ry, rz, col, 'leaf');
+      g.ellipsoid(mid[0] + ox, mid[1] + oy + ry * 0.72, mid[2] + oz, rx * 0.82, 1.3, rz * 0.8, snowPatch, 'mineral');
+      g.ellipsoid(end[0] + ox * 1.1, end[1] + oy, end[2] + oz * 1.1, rx * 1.08, ry, rz * 1.08, i === 2 ? pineGreen : pineBright, 'leaf');
+      g.ellipsoid(end[0] + ox * 1.1, end[1] + oy + ry * 0.72, end[2] + oz * 1.1, rx * 0.86, 1.3, rz * 0.84, snowPatch, 'mineral');
+    }
   }
 
-  // 4. Gripping buttress roots on the ridge crest
-  strand(g, [[CX - 4, 18, CZ], [CX - 16, 12, CZ + 10], [CX - 24, 6, CZ + 14]], barkRed, 2, 'bark');
-  strand(g, [[CX - 4, 18, CZ], [CX + 10, 14, CZ - 12], [CX + 18, 8, CZ - 16]], barkRed, 2, 'bark');
+  // 4. Gripping buttress roots descending the ridge crest down to y = 0
+  strand(g, [[CX - 4, 19, CZ], [CX - 18, 12, CZ + 9], [CX - 30, 3, CZ + 14], [CX - 33, 0, CZ + 16]], barkRed, 2, 'bark');
+  strand(g, [[CX - 3, 18, CZ - 1], [CX + 12, 12, CZ - 10], [CX + 26, 3, CZ - 15], [CX + 29, 0, CZ - 17]], barkRed, 2, 'bark');
+  strand(g, [[CX - 4, 17, CZ - 2], [CX - 12, 10, CZ - 13], [CX - 20, 2, CZ - 21], [CX - 22, 0, CZ - 23]], barkRed, 2, 'bark');
+  strand(g, [[CX - 2, 16, CZ + 2], [CX + 8, 9, CZ + 12], [CX + 16, 1, CZ + 18], [CX + 18, 0, CZ + 20]], barkRed, 2, 'bark');
 
   return finish(id, g, ctx, {
     atomicSpec,

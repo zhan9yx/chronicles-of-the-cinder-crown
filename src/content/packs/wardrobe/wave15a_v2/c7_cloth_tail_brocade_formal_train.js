@@ -1,155 +1,231 @@
 /**
  * @file src/content/packs/wardrobe/wave15a_v2/c7_cloth_tail_brocade_formal_train.js
- * Wave-15A V2 Handcrafted Lower Outfit Split Skirt (G-OPT12, L3): Brocade Formal Train.
- * Regal crimson-gold jacquard silk split overskirt with sweeping extended rear court train,
- * gilded sash belt, deep >=50% lateral stride slits, and clear open interior across all stature tiers.
+ * Hero Wearable v3 Lower Outfit (L3, outer_bottom): Brocade Formal Train.
+ * Regal crimson-gold jacquard silk split overskirt with short arched front tabard,
+ * gilded waist belt & clasp, ivory diamond brocade weave, and sweeping rear court train.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import { normalizeHexNumber, scaleLinearHex, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
 
-const TRAIN_ID = 'c7_cloth_tail_brocade_formal_train';
-const UNIT = 0.01;
-const CLEAR_M = 0.036;
-const TRAIN_MATS = Object.freeze(['silk', 'fabric', 'brass']);
-const SAFE_ZONES = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const BROCADE_ID = 'c7_cloth_tail_brocade_formal_train';
+const CELL_SIZE = 0.01;
+const MAT_LIST = Object.freeze(['silk', 'fabric', 'brass']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: TRAIN_ID,
-  entryId: TRAIN_ID,
+  schemaVersion: 3,
+  id: BROCADE_ID,
+  entryId: BROCADE_ID,
   label: 'Brocade Formal Train',
   labelZh: '织锦礼仪拖尾裙',
   hostSlot: 'lower_outfit',
   slot: 'lower_outfit',
+  mountSlot: 'outer_bottom',
   mountSlots: Object.freeze(['outer_bottom']),
   layer: 3,
   layerToken: 'L3',
-  shellOffsetMeters: CLEAR_M,
-  clearanceM: CLEAR_M,
-  optTier: 'G-OPT12',
-  hasSplitSkirt: true,
-  hasDynamicCloth: false,
-  voxelSizeMeters: UNIT,
+  voxelSizeMeters: CELL_SIZE,
   materialId: 'silk',
-  compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'skirt_F', 'skirt_B', 'thigh.L', 'thigh.R']),
-  requiredSockets: Object.freeze([]),
-  coverageMask: Object.freeze(['PELVIS', 'THIGH_L', 'THIGH_R']),
-  preserveMask: SAFE_ZONES,
-  declaredOpenings: Object.freeze(['waist', 'hem', 'slit.L', 'slit.R']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
   expectedConnectedComponents: 1,
-  clothParts: Object.freeze([]),
-  sourceRefPath: 'src/content/packs/wardrobe/route_c_soft_cloth_parts/mastercraftPart1.js',
+  compatibleRigProfiles: Object.freeze(['*']),
+  requiredBones: Object.freeze(['pelvis', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R']),
+  occludesBodyRegions: Object.freeze([]),
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function brocadeColors(opts) {
-  const s = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
-  const wine = normalizeHexNumber(s.primary, 0x6e1e2b);
-  const ivory = normalizeHexNumber(s.secondary, 0xdfd1b4);
-  const gold = normalizeHexNumber(s.metal, 0xd8aa44);
-  const plum = normalizeHexNumber(s.accent, 0x451522);
+function rgbCss(c) {
+  return '#' + (c & 0xffffff).toString(16).padStart(6, '0');
+}
+
+function quantNoise(x, y, z, n) {
+  const k = Math.imul((x >> 1) + 17, 374761393) ^ Math.imul((y >> 1) + 31, 668265263) ^ Math.imul((z >> 1) + 47, 2147483647);
+  return (k >>> 0) % n;
+}
+
+function resolveBrocadeSwatches(opts) {
+  const d = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
+  const wine = normalizeHexNumber(d.primary, 0x6e1e2b);
+  const ivory = normalizeHexNumber(d.secondary, 0xdfd1b4);
+  const plum = normalizeHexNumber(d.accent, 0x451522);
+  const gold = normalizeHexNumber(d.metal, 0xd8aa44);
   return {
     primary: hexNumberToString(wine),
     secondary: hexNumberToString(ivory),
     accent: hexNumberToString(plum),
     metal: hexNumberToString(gold),
     leather: hexNumberToString(0x4a2a20),
-    h: { wine, wineHi: scaleLinearHex(wine, 1.24), ivory, gold, plum },
+    wineSet: [scaleLinearHex(wine, 0.72), scaleLinearHex(wine, 0.88), wine, scaleLinearHex(wine, 1.22)],
+    ivorySet: [scaleLinearHex(ivory, 0.86), ivory, scaleLinearHex(ivory, 1.08)],
+    plumSet: [scaleLinearHex(plum, 0.78), plum, scaleLinearHex(plum, 1.24)],
+    goldSet: [scaleLinearHex(gold, 0.76), gold, scaleLinearHex(gold, 1.18)],
   };
 }
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = brocadeColors(o);
-
-  const g = new VoxelCraftGrid(54, 54, 56, { voxelSizeMeters: UNIT, materialKeys: TRAIN_MATS });
-  const cWine = makeScaledPaint('silk', pal.h.wine, UNIT, { blendBase: 0.42 });
-  const cWineHi = makeScaledPaint('silk', pal.h.wineHi, UNIT, { blendBase: 0.40 });
-  const cPlum = makeScaledPaint('silk', pal.h.plum, UNIT, { blendBase: 0.46 });
-  const cIvory = makeScaledPaint('silk', pal.h.ivory, UNIT, { blendBase: 0.36 });
-  const cGold = makeScaledPaint('metal', pal.h.gold, UNIT, { blendBase: 0.24 });
-
-  const cx = 27;
-  const cz = 31;
-  const setVox = (x, y, z, col, m) => {
+function createBrocadeWearable(options) {
+  const sw = resolveBrocadeSwatches(options);
+  const bucket = new Map();
+  const stamp = (x, y, z, hexInt, mat, bone, region) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (ix >= 2 && ix < 52 && iy >= 2 && iy < 52 && iz >= 2 && iz < 54) g.set(ix, iy, iz, col, m);
+    if (iy < 0) return;
+    bucket.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: hexInt & 0xffffff, material: mat, bone, region });
   };
 
-  // Sculpted formal brocade skirt with deep lateral slits (>=55% height) and sweeping rear court train (-Z)
-  for (let y = 4; y <= 48; y += 1) {
-    const drop = (48 - y) / 44;
-    const rx = 18.8 + drop * 5.2;
-    const rzFront = 14.4 + drop * 3.8;
-    const rzBack = 14.6 + drop * 13.5; // Dramatic extended formal court train sweeping backward
-    const wall = y >= 43 ? 2.8 : 2.3;
-
-    for (let z = 3; z <= 52; z += 1) {
-      for (let x = 3; x <= 50; x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        const rz = dz < 0 ? rzBack : rzFront;
-        const pleat = Math.sin(Math.atan2(dz, dx) * 10) * (drop * 0.9);
-        const effRx = rx + pleat;
-        const effRz = rz + pleat;
-        const qO = (dx / effRx) ** 2 + (dz / effRz) ** 2;
-        const qI = (dx / Math.max(5, effRx - wall)) ** 2 + (dz / Math.max(5, effRz - wall)) ** 2;
-        if (qO > 1.0 || qI < 1.0) continue;
-
-        // Real G-OPT12 open lateral slits on left and right spanning y=4..29 (~57% of skirt height)
-        if (y <= 32 && z >= 20 && z <= 35 && Math.abs(dx) > 9.5) continue;
-        // Front panel ends slightly higher at knee-calf (y=12) while rear train sweeps all the way to y=4
-        if (dz >= 0 && y < 12) continue;
-
-        const isWaist = y >= 43;
-        const isHemGold = (dz >= 0 && y <= 14) || (dz < 0 && y <= 7);
-        const isSlitTrim = y <= 29 && Math.abs(Math.abs(dz) - 5.6) <= 1.0;
-        const brocadeDiamond = ((Math.abs(dx) + y) % 8 === 0 || (Math.abs(dx) - y + 80) % 8 === 0) && !isWaist;
-
-        if (isHemGold || isSlitTrim || (isWaist && (y === 43 || y === 48))) {
-          setVox(x, y, z, cGold(x, y, z), 3);
-        } else if (isWaist) {
-          setVox(x, y, z, dz > 10 && Math.abs(dx) <= 2.5 ? cGold(x, y, z) : cPlum(x, y, z), dz > 10 && Math.abs(dx) <= 2.5 ? 3 : 2);
-        } else if (brocadeDiamond) {
-          setVox(x, y, z, cIvory(x, y, z), 1);
+  // Gilded court belt & plum hip girdle (pelvis y=88..100)
+  for (let y = 88; y <= 100; y += 1) {
+    const rxOuter = y >= 95 ? 21.0 : 22.2 + (95 - y) * 0.25;
+    const rzOuter = y >= 95 ? 13.0 : 13.4 + (95 - y) * 0.65;
+    for (let deg = 0; deg < 360; deg += 2) {
+      const rad = (deg * Math.PI) / 180;
+      const cx = Math.cos(rad);
+      const cz = Math.sin(rad);
+      for (let d = 0; d < 2; d += 1) {
+        const px = -0.5 + cx * (rxOuter - d * 1.0);
+        const pz = -1.0 + cz * (rzOuter - d * 1.0);
+        const isEdgeTrim = y === 88 || y === 89 || y >= 99;
+        const isClasp = cz > 0.78 && Math.abs(px + 0.5) <= 3.0 && y >= 91 && y <= 97;
+        if (isEdgeTrim || isClasp) {
+          stamp(px, y, pz, sw.goldSet[quantNoise(px, y, pz, 3)], 'brass', 'pelvis', 'court_belt');
         } else {
-          setVox(x, y, z, dz < -10 ? cWineHi(x, y, z) : cWine(x, y, z), 1);
+          stamp(px, y, pz, sw.plumSet[quantNoise(px, y, pz, 3)], 'fabric', 'pelvis', 'court_girdle');
         }
       }
     }
   }
 
-  const handle = buildCraftAssetHandle(TRAIN_ID, g, {
+  // Sculpted front arched tabard panels (thigh.L / thigh.R, y=54..87)
+  for (const s of [-1, 1]) {
+    const bone = s < 0 ? 'thigh.L' : 'thigh.R';
+    for (let y = 54; y <= 87; y += 1) {
+      const t = (87 - y) / 33;
+      const centerX = s < 0 ? -9.8 : 8.8;
+      const archMinX = s < 0 ? -20.5 - t * 3.0 : 1.0;
+      const archMaxX = s < 0 ? -2.0 : 19.5 + t * 3.0;
+      const zFront = 13.6 + t * 2.8;
+      for (let ix = Math.round(archMinX); ix <= Math.round(archMaxX); ix += 1) {
+        const distFromMid = Math.abs(ix - centerX);
+        if (y < 60 && distFromMid > 6.5 - (60 - y) * 0.4) continue;
+        const pleatZ = Math.round(zFront + Math.sin(ix * 0.42) * (0.4 + t * 0.8));
+        for (let dz = 0; dz < 2; dz += 1) {
+          const pz = pleatZ - dz;
+          const isHem = y <= 56 || (y < 62 && distFromMid > 4.5);
+          const isSideTrim = ix <= archMinX + 1 || ix >= archMaxX - 1;
+          const diamond = ((Math.abs(ix) + y) % 8 === 0 || (Math.abs(ix) - y + 96) % 8 === 0);
+          if (isHem || isSideTrim) {
+            stamp(ix, y, pz, sw.goldSet[quantNoise(ix, y, pz, 3)], 'brass', bone, 'tabard_trim');
+          } else if (diamond) {
+            stamp(ix, y, pz, sw.ivorySet[quantNoise(ix, y, pz, 3)], 'silk', bone, 'tabard_motif');
+          } else {
+            stamp(ix, y, pz, sw.wineSet[quantNoise(ix, y, pz, 4)], 'silk', bone, 'tabard_body');
+          }
+        }
+      }
+    }
+  }
+
+  // Sweeping rear split court train (-Z), flaring sharply backward down to y=18
+  for (let y = 18; y <= 87; y += 1) {
+    const drop = (87 - y) / 69;
+    const trainZ = -13.5 - drop * 14.5;
+    const halfWidth = 19.0 + drop * 10.5;
+    const boneL = y >= 45 ? 'thigh.L' : 'shin.L';
+    const boneR = y >= 45 ? 'thigh.R' : 'shin.R';
+    for (let ix = Math.round(-0.5 - halfWidth); ix <= Math.round(-0.5 + halfWidth); ix += 1) {
+      // Narrow crisp split between left and right train panels for clean leg pose articulation
+      if (y <= 82 && Math.abs(ix + 0.5) < 1.0) continue;
+      const sideBone = ix <= -1 ? boneL : boneR;
+      const archCurve = ((ix + 0.5) / halfWidth) ** 2;
+      const pzOuter = Math.round(trainZ + archCurve * (4.2 + drop * 4.0));
+      for (let dz = 0; dz < 2; dz += 1) {
+        const pz = pzOuter + dz;
+        const isGoldBorder = y <= 21 || Math.abs(Math.abs(ix + 0.5) - halfWidth) <= 1.6 || (y <= 82 && Math.abs(ix + 0.5) <= 2.3);
+        const isPlumInner = dz === 1 && !isGoldBorder;
+        const isJacquard = ((Math.abs(ix) + y) % 9 === 0 || (Math.abs(ix) - y + 120) % 9 === 0);
+        if (isGoldBorder) {
+          stamp(ix, y, pz, sw.goldSet[quantNoise(ix, y, pz, 3)], 'brass', sideBone, 'train_border');
+        } else if (isPlumInner) {
+          stamp(ix, y, pz, sw.plumSet[quantNoise(ix, y, pz, 3)], 'fabric', sideBone, 'train_lining');
+        } else if (isJacquard) {
+          stamp(ix, y, pz, sw.ivorySet[quantNoise(ix, y, pz, 3)], 'silk', sideBone, 'train_jacquard');
+        } else {
+          stamp(ix, y, pz, sw.wineSet[quantNoise(ix, y, pz, 4)], 'silk', sideBone, 'train_silk');
+        }
+      }
+    }
+  }
+
+  // Side hip drapes connecting front tabards to rear train across the pelvis/upper thigh (y=74..87)
+  for (const s of [-1, 1]) {
+    const bone = s < 0 ? 'thigh.L' : 'thigh.R';
+    for (let y = 74; y <= 87; y += 1) {
+      const px = s < 0 ? -21 : 20;
+      for (let z = -13; z <= 13; z += 1) {
+        const isTrim = y <= 76 || z === -13 || z === 13;
+        stamp(px, y, z, isTrim ? sw.goldSet[quantNoise(px, y, z, 3)] : sw.wineSet[quantNoise(px, y, z, 4)], isTrim ? 'brass' : 'silk', bone, 'hip_bridge');
+        stamp(px - s, y, z, sw.plumSet[quantNoise(px - s, y, z, 3)], 'fabric', bone, 'hip_lining');
+      }
+    }
+  }
+
+  const grouped = new Map();
+  for (const v of bucket.values()) {
+    if (!grouped.has(v.bone)) grouped.set(v.bone, []);
+    grouped.get(v.bone).push(v);
+  }
+  const wearable = {
+    id: BROCADE_ID,
+    name: 'Brocade Formal Train',
+    voxelSizeMeters: CELL_SIZE,
+    hostSlot: 'lower_outfit',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'outer_bottom',
+    layer: 3,
+    occludesBodyRegions: [],
+    wearableParts: [...grouped.entries()].map(([bone, voxels]) => ({ bone, voxels })),
+  };
+  return { wearable, sw, voxels: [...bucket.values()] };
+}
+
+export function build(options = {}) {
+  const o = options && typeof options === 'object' ? options : {};
+  const { wearable, sw, voxels } = createBrocadeWearable(o);
+  if (o.mode === 'wearable') return wearable;
+
+  const lod = (o.lodLevel ?? o.lod ?? 0) >= 1 ? 1 : 0;
+  let lx = Infinity, hx = -Infinity, ly = Infinity, hy = -Infinity, lz = Infinity, hz = -Infinity;
+  for (const v of voxels) {
+    if (v.x < lx) lx = v.x; if (v.x > hx) hx = v.x;
+    if (v.y < ly) ly = v.y; if (v.y > hy) hy = v.y;
+    if (v.z < lz) lz = v.z; if (v.z > hz) hz = v.z;
+  }
+  const grid = new VoxelCraftGrid(hx - lx + 3, hy - ly + 3, hz - lz + 3, { voxelSizeMeters: CELL_SIZE, materialKeys: MAT_LIST });
+  for (const v of voxels) {
+    if (lod >= 1 && (v.y & 1)) continue;
+    const mi = Math.max(1, MAT_LIST.indexOf(v.material) + 1);
+    grid.set(v.x - lx + 1, v.y - ly + 1, v.z - lz + 1, v.color, mi);
+  }
+  const handle = buildCraftAssetHandle(BROCADE_ID, grid, {
     lodLevel: lod,
-    id: TRAIN_ID,
-    entryId: TRAIN_ID,
+    id: BROCADE_ID,
+    entryId: BROCADE_ID,
     slot: 'lower_outfit',
     hostSlot: 'lower_outfit',
     mountSlots: ['outer_bottom'],
     layer: 3,
-    shellOffsetMeters: CLEAR_M,
-    clearanceM: CLEAR_M,
-    optTier: 'G-OPT12',
-    hasSplitSkirt: true,
     materialId: 'silk',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: CELL_SIZE },
   });
-
   return {
     ...handle,
-    grid: g,
-    clothParts: ASSET_ENTRY.clothParts,
-    materialKeys: TRAIN_MATS,
-    dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT },
+    wearable,
+    grid,
+    materialKeys: MAT_LIST,
+    dyePalette: sw,
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: CELL_SIZE },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: CELL_SIZE },
   };
 }
 

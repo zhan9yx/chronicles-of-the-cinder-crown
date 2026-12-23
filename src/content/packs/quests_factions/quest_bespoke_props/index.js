@@ -125,7 +125,7 @@ function makeDiscoveryMeta(spec, i18nKey, i18nLoreKey) {
   });
 }
 
-const sharedCartMaterials = Object.freeze(['matte_voxel', 'forged_hardware']);
+const sharedCartMaterials = Object.freeze(['timber', 'forged_hardware']);
 const cartBaseBounds = makeBoundsFromDimensions([2.6, 1.9, 4.0]);
 const cartI18nKey = 'pack.c12.quests_factions.qst_splitjaw_overturned_cart.name';
 const cartLoreKey = 'pack.c12.quests_factions.qst_splitjaw_overturned_cart.lore';
@@ -237,7 +237,7 @@ const baseSplitjawCartEntry = Object.freeze({
   },
 });
 
-const sharedHoldMaterials = Object.freeze(['matte_voxel', 'forged_hardware']);
+const sharedHoldMaterials = Object.freeze(['timber', 'forged_hardware']);
 const holdBaseBounds = makeBoundsFromDimensions([2.205, 1.2, 2.4]);
 const holdI18nKey = 'pack.c12.quests_factions.qst_white_falcon_dry_hold.name';
 const holdLoreKey = 'pack.c12.quests_factions.qst_white_falcon_dry_hold.lore';
@@ -613,3 +613,6 @@ const _PHASE2_OVERRIDES = Object.freeze({
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
 export default pack;
+
+// Wave-26E gate upgrades (quest_bespoke_props 1)
+export const WAVE26E_ENTRY_OVERRIDES = Object.freeze({"qst_white_falcon_dry_hold": {"atomicSpec": {"version": 1, "ports": [{"id": "interact", "kind": "use", "socket": "sock_front", "at": [0, 0.5, 0.4]}]}}});

@@ -1,9 +1,7 @@
 /**
  * @file src/content/packs/wardrobe/wave17b_v2/c5_wrd_upper_innkeeper_embroidered_apron_vest.js
- * Wave-17B V2 Handcrafted Upper Outfit (G-OPT1, L2): Embroidered-Hem Tavern Innkeeper Apron and Waistcoat.
- * Wave-25B Mode 3 Fix: Seated front cream-linen apron flush against the burgundy waistcoat with woven
- * waist tie-straps joining the apron bib seamlessly to the side seam (zero floating apron panel, 1 CC).
- * Zero three imports. Lazy build export. Zero U+00B7/emoji.
+ * Wave-27A Hero V3 Upper Outfit (L2, outer_top): Embroidered-Hem Tavern Innkeeper Apron and Waistcoat.
+ * Burgundy wool waistcoat over crisp cream-linen rolled-sleeve shirt with sage-and-gold embroidered front apron.
  */
 
 import {
@@ -17,160 +15,384 @@ import {
   hexNumberToString,
 } from '../../../../avatar/HumanoidBodyCage.js';
 
-const INN_ID = 'c5_wrd_upper_innkeeper_embroidered_apron_vest';
-const V = 0.01;
-const GAP = 0.023;
-const INN_MATS = Object.freeze(['fabric', 'silk', 'brass']);
-const SAFE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const INNKEEPER_ID = 'c5_wrd_upper_innkeeper_embroidered_apron_vest';
+const CELL_M = 0.01;
+const MAT_PALETTE = Object.freeze(['fabric', 'silk', 'brass']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: INN_ID,
-  entryId: INN_ID,
+  schemaVersion: 3,
+  id: INNKEEPER_ID,
+  entryId: INNKEEPER_ID,
   label: 'Embroidered-Hem Tavern Innkeeper Apron and Waistcoat',
   labelZh: '刺绣边酒馆掌柜围裙马甲',
   hostSlot: 'upper_outfit',
   slot: 'upper_outfit',
+  mountSlot: 'outer_top',
   mountSlots: Object.freeze(['outer_top']),
   layer: 2,
   layerToken: 'L2',
-  shellOffsetMeters: GAP,
-  clearanceM: GAP,
+  shellOffsetMeters: 0.02,
+  clearanceM: 0.02,
   optTier: 'G-OPT1',
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
-  voxelSizeMeters: V,
+  voxelSizeMeters: CELL_M,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'chest']),
+  requiredBones: Object.freeze(['pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']),
   requiredSockets: Object.freeze([]),
-  coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN']),
-  preserveMask: SAFE,
-  declaredOpenings: Object.freeze(['neck', 'armhole.L', 'armhole.R', 'hem']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'PELVIS', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
+  preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
+  declaredOpenings: Object.freeze(['neck', 'cuff.L', 'cuff.R', 'hem']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
-  clothParts: Object.freeze([]),
-  sourceRefPath: 'src/content/packs/wardrobe/mastercraftPart2.js',
+  sourceRefPath: 'src/content/packs/wardrobe/wave17b_v2/c5_wrd_upper_innkeeper_embroidered_apron_vest.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function tavernPalette(opts) {
-  const s = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
-  const burg = normalizeHexNumber(s.primary, 0x6e242c);
-  const apron = normalizeHexNumber(s.secondary, 0xeee5d2);
-  const gold = normalizeHexNumber(s.metal, 0xd8a846);
-  const sage = normalizeHexNumber(s.accent, 0x4f7854);
+function tavernColors(dye) {
+  const s = dye && typeof dye === 'object' ? dye : {};
+  const burgundy = normalizeHexNumber(s.primary, 0x6f232c);
+  const cream = normalizeHexNumber(s.secondary, 0xede4cf);
+  const sage = normalizeHexNumber(s.accent, 0x4b7b52);
+  const brass = normalizeHexNumber(s.metal, 0xd8a846);
   return {
-    primary: hexNumberToString(burg),
-    secondary: hexNumberToString(apron),
+    primary: hexNumberToString(burgundy),
+    secondary: hexNumberToString(cream),
     accent: hexNumberToString(sage),
-    metal: hexNumberToString(gold),
-    leather: hexNumberToString(scaleLinearHex(burg, 0.56)),
-    t: { burg, burgDk: scaleLinearHex(burg, 0.65), apron, gold, sage },
+    metal: hexNumberToString(brass),
+    burgundy,
+    burgDark: scaleLinearHex(burgundy, 0.72),
+    burgDeep: scaleLinearHex(burgundy, 0.56),
+    burgTrim: scaleLinearHex(burgundy, 1.18),
+    cream,
+    creamShade: scaleLinearHex(cream, 0.88),
+    creamCuff: scaleLinearHex(cream, 0.94),
+    sage,
+    sageDark: scaleLinearHex(sage, 0.74),
+    brass,
+    brassDark: scaleLinearHex(brass, 0.72),
+    sash: 0x4d3122,
+    sashDark: 0x382318,
   };
 }
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = tavernPalette(o);
+// Per-Y half-widths & Z bounds derived from HeroBody envelope with >= 1cm shell clearance
+function torsoBoundsAtY(y) {
+  if (y >= 146) return { xMin: -12, xMax: 11, zMin: -9, zMax: 6 };
+  if (y >= 143) return { xMin: -17, xMax: 16, zMin: -11, zMax: 8 };
+  if (y >= 139) return { xMin: -18, xMax: 17, zMin: -12, zMax: 10 };
+  if (y >= 134) return { xMin: -19, xMax: 18, zMin: -12, zMax: 11 };
+  if (y >= 123) return { xMin: -20, xMax: 19, zMin: -12, zMax: 11 };
+  if (y >= 116) return { xMin: -19, xMax: 18, zMin: -12, zMax: 10 };
+  if (y >= 113) return { xMin: -17, xMax: 16, zMin: -11, zMax: 9 };
+  if (y >= 108) return { xMin: -16, xMax: 15, zMin: -11, zMax: 9 };
+  if (y >= 102) return { xMin: -16, xMax: 15, zMin: -10, zMax: 8 };
+  if (y >= 99) return { xMin: -16, xMax: 15, zMin: -10, zMax: 8 };
+  if (y <= 89) return { xMin: -18, xMax: 17, zMin: -11, zMax: 12 };
+  if (y <= 90) return { xMin: -18, xMax: 17, zMin: -11, zMax: 11 };
+  if (y <= 92) return { xMin: -18, xMax: 17, zMin: -11, zMax: 10 };
+  return { xMin: -18, xMax: 17, zMin: -11, zMax: 9 };
+}
 
-  const g = new VoxelCraftGrid(46, 62, 40, { voxelSizeMeters: V, materialKeys: INN_MATS });
-  const cBurg = makeScaledPaint('silk', pal.t.burg, V, { blendBase: 0.44 });
-  const cDk = makeScaledPaint('silk', pal.t.burgDk, V, { blendBase: 0.48 });
-  const cApr = makeScaledPaint('silk', pal.t.apron, V, { blendBase: 0.38 });
-  const cGold = makeScaledPaint('metal', pal.t.gold, V, { blendBase: 0.24 });
-  const cSage = makeScaledPaint('silk', pal.t.sage, V, { blendBase: 0.40 });
+function generateTorsoShell(emit, col, yMin, yMax, bone, shader) {
+  for (let y = yMin; y <= yMax; y += 1) {
+    const b = torsoBoundsAtY(y);
+    const cx = (b.xMin + b.xMax) * 0.5;
+    const cz = (b.zMin + b.zMax) * 0.5;
+    for (let z = b.zMin; z <= b.zMax; z += 1) {
+      for (let x = b.xMin; x <= b.xMax; x += 1) {
+        const onEdge = x === b.xMin || x === b.xMax || z === b.zMin || z === b.zMax;
+        if (!onEdge) continue;
+        // Soften outer 1-voxel corners so silhouette stays rounded yet 26-connected
+        if ((x === b.xMin || x === b.xMax) && (z === b.zMin || z === b.zMax)) continue;
+        shader(x, y, z, x - cx, z - cz, bone, emit, col);
+      }
+    }
+  }
+}
 
-  const cx = 23;
-  const cz = 20;
-  const set = (x, y, z, col, m) => {
+function armSleeveBounds(isL, y) {
+  // Strictly outside HeroBody shoulder/upperArm across neutral, raise, step
+  if (y >= 140) {
+    return isL ? [-27, -18, -9, 6] : [17, 26, -9, 6];
+  }
+  const f = Math.max(0, Math.min(1, (139 - y) / 27));
+  const zMin = -9;
+  const zMax = y >= 123 ? 5 : 4;
+  if (isL) {
+    const outer = -28 - Math.round(f * 5);
+    const inner = -19 - Math.round(f * 5);
+    return [outer, inner, zMin, zMax];
+  }
+  const inner = 18 + Math.round(f * 5);
+  const outer = 27 + Math.round(f * 5);
+  return [inner, outer, zMin, zMax];
+}
+
+function assembleInnkeeper(col) {
+  const store = new Map();
+  const emit = (x, y, z, color, material, bone, region) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (ix >= 2 && ix < 44 && iy >= 2 && iy < 60 && iz >= 2 && iz < 38) g.set(ix, iy, iz, col, m);
+    store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
 
-  // Hollow burgundy waistcoat (open neck, armholes, open hem) y=14..56
-  const frontShellZ = new Map();
-  for (let y = 14; y <= 56; y += 1) {
-    const f = (y - 14) / 42;
-    const rx = 16.0 + Math.sin(f * Math.PI * 0.85) * 1.6;
-    const rz = 11.4 + Math.sin(f * Math.PI * 0.8) * 1.6 - (f > 0.85 ? (f - 0.85) * 8 : 0);
-    frontShellZ.set(y, cz + rz);
-    for (let z = Math.floor(cz - rz - 2); z <= Math.ceil(cz + rz + 2); z += 1) {
-      for (let x = Math.floor(cx - rx - 2); x <= Math.ceil(cx + rx + 2); x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        const qO = (dx / rx) ** 2 + (dz / rz) ** 2;
-        const qI = (dx / Math.max(1.2, rx - 2.2)) ** 2 + (dz / Math.max(1.2, rz - 2.2)) ** 2;
-        if (qO > 1.0 || qI < 1.0) continue;
-        if (y >= 38 && y <= 54 && Math.abs(dx) > rx - 3.6 && Math.abs(dz) < 6.4) continue;
-        if (y >= 52 && Math.abs(dx) < 8.6 && Math.abs(dz) < 7.4) continue;
-        const isBelt = y >= 21 && y <= 24;
-        const isBtn = dz > 0 && Math.abs(dx) <= 0.8 && (y === 34 || y === 40 || y === 46);
-        set(x, y, z, isBtn ? cGold(x, y, z) : (isBelt ? cDk(x, y, z) : (dz < 0 ? cDk(x, y, z) : cBurg(x, y, z))), isBtn ? 3 : 1);
+  // CHEST (y=116..145) — burgundy waistcoat over visible cream linen V-neck shirt
+  generateTorsoShell(emit, col, 116, 145, 'chest', (x, y, z, dx, dz, bone, put, c) => {
+    // Open neck window clear of neck x[-6,5], z[-7,2]
+    if (y >= 143 && Math.abs(dx) < 7.0 && dz > -7.5 && dz < 4.0) return;
+    // Armholes clear of upperArm.L/R across neutral and step poses
+    if (y >= 123 && y <= 144 && Math.abs(dx) >= 16.5 && z >= -9 && z <= 6) return;
+
+    const isFront = dz > 0;
+    const vCut = isFront && y >= 131 && Math.abs(dx) < (y - 130) * 0.62;
+    const onLapel = isFront && y >= 131 && Math.abs(Math.abs(dx) - (y - 130) * 0.62) < 1.3;
+    const isCollar = y >= 143 && Math.abs(dx) < 9.5 && z > -10;
+    const isBtn = isFront && Math.abs(dx) < 1.0 && (y === 120 || y === 125 || y === 130);
+    const isApronBib = isFront && y <= 129 && Math.abs(dx) <= 7.8 && z >= 10;
+    const isApronStrap = isFront && y >= 130 && y <= 141 && Math.abs(Math.abs(dx) - 7.5) < 1.0 && z >= 9;
+    const region = dz < -1 ? 'BACK' : 'CHEST';
+
+    let color = c.burgundy;
+    let mat = 'fabric';
+    if (isBtn) {
+      color = c.brass;
+      mat = 'brass';
+    } else if (isApronBib) {
+      color = (y === 129 || Math.abs(dx) > 6.8) ? c.brass : c.cream;
+      mat = (y === 129 || Math.abs(dx) > 6.8) ? 'brass' : 'silk';
+    } else if (isApronStrap) {
+      color = c.creamShade;
+      mat = 'silk';
+    } else if (vCut || isCollar) {
+      color = (y === 145) ? c.creamCuff : c.cream;
+      mat = 'silk';
+    } else if (onLapel) {
+      color = c.burgTrim;
+    } else if (dz < 0) {
+      color = (Math.abs(dx) < 1.0 && y % 3 === 0) ? c.burgTrim : c.burgDark;
+    } else if ((Math.abs(x) + y) % 9 === 0) {
+      color = c.burgDark;
+    }
+    put(x, y, z, color, mat, bone, region);
+  });
+
+  // SPINE (y=99..115) — waistcoat taper, leather-brown waist sash, brass buckle & apron front
+  generateTorsoShell(emit, col, 99, 115, 'spine', (x, y, z, dx, dz, bone, put, c) => {
+    const isFront = dz > 0;
+    const isBelt = y >= 101 && y <= 105;
+    const isBuckle = isFront && isBelt && Math.abs(dx) <= 2.2;
+    const isApron = isFront && y <= 115 && Math.abs(dx) <= 8.6 && z >= 8;
+    let color = dz < 0 ? c.burgDark : c.burgundy;
+    let mat = 'fabric';
+    if (isBuckle) {
+      color = Math.abs(dx) < 0.8 && y === 103 ? c.brassDark : c.brass;
+      mat = 'brass';
+    } else if (isApron && !isBelt) {
+      color = Math.abs(dx) > 7.6 ? c.brass : ((y % 4 === 0) ? c.creamShade : c.cream);
+      mat = Math.abs(dx) > 7.6 ? 'brass' : 'silk';
+    } else if (isBelt) {
+      color = (y === 101 || y === 105) ? c.sashDark : c.sash;
+    }
+    put(x, y, z, color, mat, bone, 'ABDOMEN');
+  });
+
+  // PELVIS (y=89..98) — short tavern waistcoat peplum + embroidered front apron hem
+  generateTorsoShell(emit, col, 89, 98, 'pelvis', (x, y, z, dx, dz, bone, put, c) => {
+    const isFront = dz > 0;
+    const isApron = isFront && Math.abs(dx) <= 9.8 && z >= 8;
+    let color = dz < 0 ? c.burgDeep : c.burgDark;
+    let mat = 'fabric';
+    if (isApron) {
+      if (y === 89 || y === 90) {
+        color = c.brass;
+        mat = 'brass';
+      } else if (y >= 91 && y <= 93) {
+        color = ((Math.abs(x) + y) % 2 === 0) ? c.sage : c.sageDark;
+        mat = 'silk';
+      } else if (Math.abs(dx) > 8.6) {
+        color = c.brass;
+        mat = 'brass';
+      } else {
+        color = c.cream;
+        mat = 'silk';
+      }
+    } else if (y === 89) {
+      color = c.brassDark;
+      mat = 'brass';
+    }
+    put(x, y, z, color, mat, bone, 'PELVIS');
+  });
+
+  // Rolled-sleeve cream linen shirt segmented across shoulder.L/R, upperArm.L/R, forearm.L/R
+  for (const sgn of [-1, 1]) {
+    const isL = sgn < 0;
+    const shBone = isL ? 'shoulder.L' : 'shoulder.R';
+    const uaBone = isL ? 'upperArm.L' : 'upperArm.R';
+    const faBone = isL ? 'forearm.L' : 'forearm.R';
+    const armReg = isL ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
+    const foreReg = isL ? 'FOREARM_L' : 'FOREARM_R';
+
+    // Shoulder linen cap (y=140..145); lower ring moves with upperArm to prevent raise clipping
+    for (let y = 140; y <= 145; y += 1) {
+      const [xMin, xMax, zMin, zMax] = armSleeveBounds(isL, y);
+      const capBone = y >= 144 ? shBone : uaBone;
+      for (let z = zMin; z <= zMax; z += 1) {
+        for (let x = xMin; x <= xMax; x += 1) {
+          const isOuterShell = x === xMin || x === xMax || z === zMin || z === zMax || y === 145;
+          if (!isOuterShell) continue;
+          // Leave inner shoulder face open to torso
+          if (isL && x === xMax && y < 145) continue;
+          if (!isL && x === xMin && y < 145) continue;
+          if (!isL && x === 18 && y === 143 && z === 6) continue;
+          emit(x, y, z, y === 145 ? col.creamCuff : col.cream, 'silk', capBone, armReg);
+        }
+      }
+    }
+
+    // Upper arm sleeve (y=112..139) with thicker rolled cuff at y=112..116
+    for (let y = 112; y <= 139; y += 1) {
+      const [xMin, xMax, zMin, zMax] = armSleeveBounds(isL, y);
+      const isRoll = y <= 116;
+      const pad = isRoll ? 1 : 0;
+      const bx0 = xMin - (isL ? pad : 0);
+      const bx1 = xMax + (isL ? 0 : pad);
+      const bz0 = zMin - pad;
+      const bz1 = zMax + pad;
+      for (let z = bz0; z <= bz1; z += 1) {
+        for (let x = bx0; x <= bx1; x += 1) {
+          const isWall = x === bx0 || x === bx1 || z === bz0 || z === bz1;
+          if (!isWall) continue;
+          // Skip inner arm wall that would face torso/body interior
+          if (y >= 112 && isL && x === bx1 && z > bz0 && z < bz1) continue;
+          if (y >= 112 && !isL && x === bx0 && z > bz0 && z < bz1) continue;
+          const cVal = isRoll ? (y === 112 || y === 116 ? col.brass : col.creamCuff) : ((y % 5 === 0) ? col.creamShade : col.cream);
+          const mVal = isRoll && (y === 112 || y === 116) ? 'brass' : 'silk';
+          emit(x, y, z, cVal, mVal, uaBone, armReg);
+        }
+      }
+    }
+
+    // Forearm rolled cuff band (y=107..111) leaving lower forearm & hand bare
+    for (let y = 107; y <= 111; y += 1) {
+      const xMin = isL ? -35 : 21;
+      const xMax = isL ? -22 : 34;
+      const zMin = -8;
+      const zMax = 7;
+      for (let z = zMin; z <= zMax; z += 1) {
+        for (let x = xMin; x <= xMax; x += 1) {
+          if (x !== xMin && x !== xMax && z !== zMin && z !== zMax) continue;
+          emit(x, y, z, y === 107 ? col.creamShade : col.creamCuff, 'silk', faBone, foreReg);
+        }
       }
     }
   }
 
-  // Front cream-linen tavern apron fused flush onto the waistcoat curvature (zero air gap!)
-  for (let y = 4; y <= 42; y += 1) {
-    const hw = y >= 24 ? 8.0 : 10.6;
-    const f = Math.max(0, (y - 14) / 42);
-    const rx = 16.0 + Math.sin(f * Math.PI * 0.85) * 1.6;
-    const rz = 11.4 + Math.sin(f * Math.PI * 0.8) * 1.6 - (f > 0.85 ? (f - 0.85) * 8 : 0);
-    for (let dx = -Math.floor(hw); dx <= Math.ceil(hw); dx += 1) {
-      const emb = y >= 6 && y <= 8 && (Math.abs(dx) % 2 === 0);
-      const trim = y === 4 || y === 5 || y === 42 || Math.abs(dx) === Math.floor(hw);
-      const u = Math.min(0.92, Math.abs(dx) / Math.max(1, rx));
-      const curvedZ = y >= 14
-        ? cz + rz * Math.sqrt(Math.max(0.05, 1.0 - u * u))
-        : (frontShellZ.get(14) ?? (cz + 11.4)) * Math.sqrt(Math.max(0.05, 1.0 - u * u)) + (14 - y) * 0.06;
-      const zOut = Math.round(curvedZ + 0.8);
-      const col = trim ? cGold(cx + dx, y, zOut) : (emb ? cSage(cx + dx, y, zOut) : cApr(cx + dx, y, zOut));
-      set(cx + dx, y, zOut, col, trim ? 3 : 2);
-      set(cx + dx, y, zOut - 1, cApr(cx + dx, y, zOut - 1), 2);
-      // Anchor apron cleanly into vest shell over y=14..42
-      if (y >= 14) {
-        set(cx + dx, y, zOut - 2, cApr(cx + dx, y, zOut - 2), 2);
-      }
-    }
-  }
+  return Array.from(store.values());
+}
 
-  // Woven waist tie-strap wrapping seamlessly around the waistcoat at y=22..24
-  for (let y = 22; y <= 24; y += 1) {
-    const f = (y - 14) / 42;
-    const rx = 16.0 + Math.sin(f * Math.PI * 0.85) * 1.6 + 0.4;
-    const rz = 11.4 + Math.sin(f * Math.PI * 0.8) * 1.6 + 0.4;
-    for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        const q = (dx / rx) ** 2 + (dz / rz) ** 2;
-        if (q < 0.86 || q > 1.06) continue;
-        set(x, y, z, y === 23 ? cApr(x, y, z) : cGold(x, y, z), y === 23 ? 2 : 3);
-      }
-    }
+function makeWearable(opts) {
+  const pal = tavernColors(opts?.dyePalette);
+  const all = assembleInnkeeper(pal);
+  const bucketed = new Map();
+  for (const v of all) {
+    if (!bucketed.has(v.bone)) bucketed.set(v.bone, []);
+    bucketed.get(v.bone).push(v);
   }
+  const wearableParts = Array.from(bucketed.entries()).map(([bone, voxels]) => ({ bone, voxels }));
+  return {
+    wearable: {
+      id: INNKEEPER_ID,
+      name: ASSET_ENTRY.label,
+      voxelSizeMeters: CELL_M,
+      hostSlot: 'upper_outfit',
+      rigSchema: 'voxel_v3_wearable',
+      cageId: 'body_cage_8head_v1',
+      mountSlot: 'outer_top',
+      layer: 2,
+      occludesBodyRegions: [],
+      wearableParts,
+    },
+    all,
+    pal,
+  };
+}
 
-  const h = buildCraftAssetHandle(INN_ID, g, {
-    lodLevel: lod,
-    id: INN_ID,
-    entryId: INN_ID,
+function toCraftGrid(voxels, lodLevel) {
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity;
+  let x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  for (const v of voxels) {
+    if (v.x < x0) x0 = v.x;
+    if (v.y < y0) y0 = v.y;
+    if (v.z < z0) z0 = v.z;
+    if (v.x > x1) x1 = v.x;
+    if (v.y > y1) y1 = v.y;
+    if (v.z > z1) z1 = v.z;
+  }
+  const pad = 2;
+  const g = new VoxelCraftGrid(
+    x1 - x0 + 1 + pad * 2,
+    y1 - y0 + 1 + pad * 2,
+    z1 - z0 + 1 + pad * 2,
+    { voxelSizeMeters: CELL_M, materialKeys: MAT_PALETTE },
+  );
+  const mMap = { fabric: 1, silk: 2, brass: 3 };
+  const paintPool = new Map();
+  const skipOdd = lodLevel >= 1;
+
+  for (const v of voxels) {
+    if (skipOdd && (((v.x - x0) & 1) || ((v.y - y0) & 1))) continue;
+    const ix = v.x - x0 + pad;
+    const iy = v.y - y0 + pad;
+    const iz = v.z - z0 + pad;
+    const key = `${v.material}|${v.color}`;
+    let fn = paintPool.get(key);
+    if (!fn) {
+      fn = makeScaledPaint(v.material === 'brass' ? 'metal' : 'silk', v.color, CELL_M, { blendBase: 0.3 });
+      paintPool.set(key, fn);
+    }
+    g.set(ix, iy, iz, fn(ix, iy, iz), mMap[v.material] || 1);
+  }
+  return g;
+}
+
+export function buildVisual(options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const { wearable, all, pal } = makeWearable(opts);
+  if (opts.mode === 'wearable') return wearable;
+
+  const lodLevel = Number(opts.lodLevel ?? opts.lod ?? 0) >= 1 ? 1 : 0;
+  const grid = toCraftGrid(all, lodLevel);
+  const handle = buildCraftAssetHandle(INNKEEPER_ID, grid, {
+    lodLevel,
+    id: INNKEEPER_ID,
+    entryId: INNKEEPER_ID,
     slot: 'upper_outfit',
     hostSlot: 'upper_outfit',
     mountSlots: ['outer_top'],
     layer: 2,
-    shellOffsetMeters: GAP,
-    clearanceM: GAP,
+    shellOffsetMeters: 0.02,
+    clearanceM: 0.02,
     optTier: 'G-OPT1',
     materialId: 'fabric',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: V },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: CELL_M },
   });
-  return { ...h, grid: g, materialKeys: INN_MATS, dyePalette: pal, garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: V }, meta: { ...ASSET_ENTRY, voxelSizeMeters: V } };
+
+  return {
+    ...handle,
+    wearable,
+    grid,
+    materialKeys: MAT_PALETTE,
+    dyePalette: pal,
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: CELL_M },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: CELL_M },
+  };
 }
 
-export function buildVisual(options = {}) { return build(options); }
-export default ASSET_ENTRY;
+export const build = buildVisual;
+export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };

@@ -1,14 +1,13 @@
 /**
  * @file src/content/packs/wardrobe/wave15c_v2/c7_apex_gear_crystalcluster_blinddrake.js
- * Wave-15C V2 Handcrafted Upper Outfit (G-OPT1, L2): Crystalcluster Blinddrake Vestment.
- * Resonance mage-robe armored with asymmetric amethyst-quartz crystal clusters sprouting from
- * shoulders and dorsal ridge, ribbed dark-indigo undercoat, and faceted wrist bracers.
+ * Wave-27A Hero V3 Upper Outfit (outer_top, L2): Crystalcluster Blinddrake Vestment.
+ * Deep-indigo silk resonance coat with high flared collar, quartz lining, vertical emissive rune
+ * seams, forged pewter ribs, asymmetric amethyst-quartz crystal clusters, and crystal wrist bracers.
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
-  makeScaledPaint,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
   normalizeHexNumber,
@@ -16,29 +15,58 @@ import {
   hexNumberToString,
 } from '../../../../avatar/HumanoidBodyCage.js';
 
-const DRAKE_ID = 'c7_apex_gear_crystalcluster_blinddrake';
-const STEP_M = 0.01;
-const GAP_M = 0.022;
-const MAT_KEYS = Object.freeze(['silk', 'glass', 'scale', 'forged_metal']);
-const KEEP_ZONES = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const ITEM_ID = 'c7_apex_gear_crystalcluster_blinddrake';
+const ITEM_LABEL = 'Crystalcluster Blinddrake Vestment';
+const GRID_STEP = 0.01;
+const MATS = Object.freeze(['silk', 'glass', 'emissive_rune', 'forged_metal']);
+const MAT_CODE = Object.freeze({ silk: 1, glass: 2, emissive_rune: 3, forged_metal: 4 });
+const PRESERVE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+
+// Per-centimeter torso extents aligned to body_cage_8head_v1
+const BODY_SLICES = [
+  [89, -16, 15, -10, 7], [90, -16, 15, -10, 8], [91, -16, 15, -10, 8],
+  [92, -17, 16, -10, 8], [93, -17, 16, -10, 8], [94, -17, 16, -10, 8],
+  [95, -17, 16, -10, 8], [96, -16, 15, -10, 8], [97, -16, 15, -9, 8],
+  [98, -16, 15, -9, 8], [99, -15, 14, -9, 7], [100, -15, 14, -9, 7],
+  [101, -15, 14, -9, 7], [102, -14, 13, -9, 7], [103, -14, 13, -8, 7],
+  [104, -14, 13, -8, 7], [105, -14, 13, -9, 7], [106, -14, 13, -9, 7],
+  [107, -14, 13, -9, 7], [108, -15, 14, -9, 7], [109, -15, 14, -9, 7],
+  [110, -15, 14, -9, 7], [111, -15, 14, -9, 8], [112, -15, 14, -9, 8],
+  [113, -16, 15, -9, 8], [114, -16, 15, -10, 8], [115, -16, 15, -10, 8],
+  [116, -16, 15, -10, 8], [117, -17, 16, -10, 8], [118, -17, 16, -10, 8],
+  [119, -17, 16, -10, 9], [120, -17, 16, -10, 9], [121, -18, 17, -10, 9],
+  [122, -18, 17, -10, 9], [123, -18, 17, -11, 9], [124, -18, 17, -11, 9],
+  [125, -19, 18, -11, 10], [126, -19, 18, -11, 10], [127, -19, 18, -11, 10],
+  [128, -19, 18, -11, 10], [129, -18, 17, -11, 10], [130, -18, 17, -11, 10],
+  [131, -18, 17, -11, 10], [132, -18, 17, -11, 10], [133, -18, 17, -11, 10],
+  [134, -18, 17, -11, 9], [135, -17, 16, -11, 9], [136, -17, 16, -11, 9],
+  [137, -17, 16, -11, 9], [138, -17, 16, -11, 9], [139, -17, 16, -10, 9],
+  [140, -17, 16, -10, 8], [141, -17, 16, -10, 8], [142, -17, 16, -10, 7],
+  [143, -16, 15, -9, 7], [144, -15, 14, -9, 6], [145, -13, 12, -8, 5],
+];
+
+const SLICE_MAP = new Map(BODY_SLICES.map((row) => [row[0], row.slice(1)]));
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: DRAKE_ID,
-  entryId: DRAKE_ID,
-  label: 'Crystalcluster Blinddrake Vestment',
+  schemaVersion: 3,
+  id: ITEM_ID,
+  entryId: ITEM_ID,
+  label: ITEM_LABEL,
   labelZh: '共鸣晶法袍',
   hostSlot: 'upper_outfit',
   slot: 'upper_outfit',
+  mountSlot: 'outer_top',
   mountSlots: Object.freeze(['outer_top']),
   layer: 2,
   layerToken: 'L2',
-  shellOffsetMeters: GAP_M,
-  clearanceM: GAP_M,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
+  shellOffsetMeters: 0.018,
+  clearanceM: 0.018,
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
-  voxelSizeMeters: STEP_M,
+  voxelSizeMeters: GRID_STEP,
   materialId: 'silk',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze([
@@ -46,10 +74,10 @@ export const ASSET_ENTRY = Object.freeze({
     'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
   ]),
   requiredSockets: Object.freeze([]),
-  coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
-  preserveMask: KEEP_ZONES,
+  coverageMask: Object.freeze(['PELVIS', 'ABDOMEN', 'CHEST', 'BACK', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
+  preserveMask: PRESERVE,
   declaredOpenings: Object.freeze(['neck', 'armhole.L', 'armhole.R', 'cuff.L', 'cuff.R', 'hem']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'lining']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/monsters/mh_apex_monsters_and_gear/apexGearSpecs.js',
@@ -57,194 +85,370 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function blinddrakePalette(options) {
-  const s = options?.dyePalette && typeof options.dyePalette === 'object' ? options.dyePalette : {};
-  const indigo = normalizeHexNumber(s.primary, 0x26294a);
-  const amethyst = normalizeHexNumber(s.secondary, 0x8b4fd9);
-  const quartz = normalizeHexNumber(s.accent, 0xd8c4ff);
-  const pewter = normalizeHexNumber(s.metal, 0x7c8698);
+function makeCrystalPalette(opts) {
+  const src = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
+  const indigo = normalizeHexNumber(src.primary, 0x24284e);
+  const amethyst = normalizeHexNumber(src.secondary, 0x894fd8);
+  const quartz = normalizeHexNumber(src.accent, 0xdac6ff);
+  const pewter = normalizeHexNumber(src.metal, 0x828ca0);
   return {
-    primary: hexNumberToString(indigo),
-    secondary: hexNumberToString(amethyst),
-    accent: hexNumberToString(quartz),
-    metal: hexNumberToString(pewter),
-    leather: hexNumberToString(scaleLinearHex(indigo, 0.55)),
-    hex: { indigo, indigoDk: scaleLinearHex(indigo, 0.58), amethyst, quartz, pewter },
+    dye: {
+      primary: hexNumberToString(indigo),
+      secondary: hexNumberToString(amethyst),
+      accent: hexNumberToString(quartz),
+      metal: hexNumberToString(pewter),
+      lining: hexNumberToString(scaleLinearHex(amethyst, 0.55)),
+    },
+    c: {
+      silkBase: indigo,
+      silkLit: scaleLinearHex(indigo, 1.32),
+      silkShade: scaleLinearHex(indigo, 0.62),
+      lining: 0x453572,
+      amethystBase: amethyst,
+      amethystDeep: scaleLinearHex(amethyst, 0.64),
+      amethystHi: scaleLinearHex(amethyst, 1.25),
+      quartzGlow: quartz,
+      quartzCore: 0xf0e8ff,
+      pewterMain: pewter,
+      pewterDark: scaleLinearHex(pewter, 0.68),
+      runeBright: 0xb788ff,
+    },
   };
 }
 
-function growCrystalSpire(grid, base, dir, height, baseRad, paints) {
-  for (let i = 0; i <= height; i += 1) {
-    const t = i / height;
-    const rad = Math.max(0.5, baseRad * (1 - t * 0.85));
-    const px = base.x + dir.x * i;
-    const py = base.y + dir.y * i;
-    const pz = base.z + dir.z * i;
-    const rCeil = Math.ceil(rad);
-    for (let dx = -rCeil; dx <= rCeil; dx += 1) {
-      for (let dy = -rCeil; dy <= rCeil; dy += 1) {
-        for (let dz = -rCeil; dz <= rCeil; dz += 1) {
-          if (Math.hypot(dx, dy, dz) > rad) continue;
-          const gx = Math.round(px + dx);
-          const gy = Math.round(py + dy);
-          const gz = Math.round(pz + dz);
-          if (gx < 2 || gx >= 80 || gy < 2 || gy >= 68 || gz < 2 || gz >= 46) continue;
-          const isTip = t > 0.62;
-          grid.set(gx, gy, gz, isTip ? paints.quartz(gx, gy, gz) : paints.amethyst(gx, gy, gz), 2);
+function addPrismSpire(store, origin, vec, length, r0, bone, region, c) {
+  const steps = Math.max(4, Math.round(length));
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    const rad = Math.max(0.55, r0 * (1 - t * 0.80));
+    const px = origin[0] + vec[0] * i;
+    const py = origin[1] + vec[1] * i;
+    const pz = origin[2] + vec[2] * i;
+    const lim = Math.ceil(rad + 0.5);
+    for (let dx = -lim; dx <= lim; dx += 1) {
+      for (let dy = -lim; dy <= lim; dy += 1) {
+        for (let dz = -lim; dz <= lim; dz += 1) {
+          // Octahedral/faceted metric for crisp crystal silhouettes
+          const facet = Math.abs(dx) * 0.72 + Math.abs(dy) * 0.58 + Math.abs(dz) * 0.72;
+          if (facet > rad * 1.15) continue;
+          const isTip = t > 0.72;
+          const isEdge = t > 0.42 && facet > rad * 0.72;
+          const col = isTip ? c.quartzCore : (isEdge ? c.quartzGlow : (i % 2 === 0 ? c.amethystBase : c.amethystDeep));
+          const mat = isTip ? 'emissive_rune' : 'glass';
+          store.force(px + dx, py + dy, pz + dz, col, mat, bone, region);
         }
       }
     }
   }
+}
+
+function generateVestment(opts = {}) {
+  const { dye, c } = makeCrystalPalette(opts);
+  const map = new Map();
+  const store = {
+    put(x, y, z, color, material, bone, region) {
+      const ix = Math.round(x); const iy = Math.round(y); const iz = Math.round(z);
+      const k = `${ix},${iy},${iz}`;
+      if (!map.has(k)) map.set(k, { x: ix, y: iy, z: iz, color, material, bone, region });
+    },
+    force(x, y, z, color, material, bone, region) {
+      const ix = Math.round(x); const iy = Math.round(y); const iz = Math.round(z);
+      map.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
+    },
+  };
+
+  // Fitted resonance coat body (pelvis y=90..98, spine y=99..115, chest y=116..145)
+  for (let y = 90; y <= 145; y += 1) {
+    const bounds = SLICE_MAP.get(y);
+    if (!bounds) continue;
+    const [x0, x1, z0, z1] = bounds;
+    const mx = (x0 + x1) * 0.5;
+    const mz = (z0 + z1) * 0.5;
+    const bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
+    const flare = y < 100 ? (100 - y) * 0.30 : 0;
+    const rx = (x1 - x0) * 0.5 + 2.2 + flare;
+    const rzF = (z1 - mz) + 2.2 + flare * 0.5;
+    const rzB = (mz - z0) + 2.3 + flare * 0.5;
+    const thick = 1.65;
+
+    for (let z = Math.floor(mz - rzB - 1); z <= Math.ceil(mz + rzF + 1); z += 1) {
+      for (let x = Math.floor(mx - rx - 1); x <= Math.ceil(mx + rx + 1); x += 1) {
+        const dx = x - mx;
+        const dz = z - mz;
+        const rzUse = dz < 0 ? rzB : rzF;
+        const oVal = Math.pow(Math.abs(dx) / rx, 4) + Math.pow(Math.abs(dz) / rzUse, 4);
+        const iVal = Math.pow(Math.abs(dx) / Math.max(2, rx - thick), 4) + Math.pow(Math.abs(dz) / Math.max(2, rzUse - thick), 4);
+        if (oVal > 1.0 || iVal < 1.0) continue;
+
+        // Open front V-lapel collar on chest
+        if (y >= 134 && dz > 1 && Math.abs(dx) < 1.5 + (y - 134) * 0.85) continue;
+        // Front split coat-tail chevron on pelvis
+        if (y <= 97 && dz > 3 && Math.abs(dx) < (98 - y) * 0.72) continue;
+        // Side and front leg clearance slot on lower pelvis
+        if (y <= 92 && Math.abs(dx) > 13 && dz > -7 && dz < 6) continue;
+        if (y <= 90 && dz > 8 && Math.abs(dx) > 5) continue;
+        // Generous armhole openings for clean shoulder/arm separation
+        if (y >= 123 && y <= 145 && Math.abs(dx) > (x1 - mx) - 2.2 && dz > -10 && dz < 6) continue;
+
+        const isBack = dz < -2;
+        const region = bone === 'chest' ? (isBack ? 'BACK' : 'CHEST') : (bone === 'spine' ? 'ABDOMEN' : 'PELVIS');
+
+        const isSpineRune = isBack && Math.abs(dx) <= 0.9 && y >= 104 && y <= 142;
+        const isFrontRune = !isBack && dz > 4 && Math.abs(dx) <= 0.9 && y >= 106 && y <= 133;
+        const isWaistBelt = y >= 102 && y <= 105;
+        const isRib = y >= 116 && y <= 136 && (y % 5 === 0) && Math.abs(dx) < 12;
+        const isLapel = y >= 133 && dz > 1 && Math.abs(Math.abs(dx) - (1.8 + (y - 133) * 0.85)) <= 1.4;
+        const isHemTrim = y <= 91 || (y <= 98 && dz > 3 && Math.abs(Math.abs(dx) - (98 - y) * 0.72) <= 1.4);
+
+        let col = isBack ? c.silkShade : c.silkBase;
+        let mat = 'silk';
+        if (isSpineRune || isFrontRune) {
+          col = y % 3 === 0 ? c.quartzCore : c.runeBright;
+          mat = 'emissive_rune';
+        } else if (isLapel) {
+          col = y % 2 === 0 ? c.lining : c.quartzGlow;
+          mat = 'silk';
+        } else if (isWaistBelt) {
+          const isGem = dz > 5 && Math.abs(dx) <= 2.2;
+          col = isGem ? c.amethystHi : (y === 103 ? c.pewterMain : c.pewterDark);
+          mat = isGem ? 'glass' : 'forged_metal';
+        } else if (isRib) {
+          col = c.pewterMain;
+          mat = 'forged_metal';
+        } else if (isHemTrim) {
+          col = c.amethystBase;
+          mat = 'glass';
+        } else if ((Math.abs(Math.round(dx)) + y) % 7 === 0) {
+          col = c.silkLit;
+        }
+        store.put(x, y, z, col, mat, bone, region);
+      }
+    }
+  }
+
+  // High flared dorsal collar behind neck (y=145..153, strictly behind z=-9)
+  for (let y = 145; y <= 153; y += 1) {
+    const f = (y - 145) / 8;
+    const rx = 11.5 + f * 3.0;
+    const rz = 9.0 + f * 2.5;
+    for (let z = -15; z <= -9; z += 1) {
+      for (let x = -14; x <= 14; x += 1) {
+        const oVal = (x / rx) ** 2 + ((z + 4) / rz) ** 2;
+        const iVal = (x / (rx - 1.6)) ** 2 + ((z + 4) / (rz - 1.6)) ** 2;
+        if (oVal > 1.0 || iVal < 1.0) continue;
+        const rim = y === 153 || z === -9;
+        store.put(x, y, z, rim ? c.quartzGlow : c.lining, rim ? 'glass' : 'silk', 'chest', 'BACK');
+      }
+    }
+  }
+
+  // Dorsal spine crystal ridge erupting from upper back (chest / BACK) strictly behind z=-13
+  addPrismSpire(store, [-0.5, 136, -15], [0, 0.45, -0.88], 10, 2.0, 'chest', 'BACK', c);
+  addPrismSpire(store, [-4.5, 130, -15], [-0.25, 0.35, -0.90], 7, 1.6, 'chest', 'BACK', c);
+  addPrismSpire(store, [3.5, 131, -15], [0.25, 0.35, -0.90], 8, 1.7, 'chest', 'BACK', c);
+
+  // Asymmetric shoulder crystal clusters (shoulder.L / shoulder.R, y>=145) bridged to chest collar
+  for (const sgn of [-1, 1]) {
+    const bone = sgn < 0 ? 'shoulder.L' : 'shoulder.R';
+    const region = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
+    const sx = sgn < 0 ? -15 : 14;
+    for (let k = 0; k <= 8; k += 1) {
+      const px = sx + sgn * k;
+      for (let dz = -5; dz <= 3; dz += 1) {
+        const col = k === 8 ? c.pewterMain : c.silkLit;
+        const mat = k === 8 ? 'forged_metal' : 'silk';
+        store.put(px, 145, dz, col, mat, bone, region);
+        store.put(px, 146, dz, k % 2 === 0 ? c.silkLit : c.pewterDark, k % 2 === 0 ? 'silk' : 'forged_metal', bone, region);
+      }
+    }
+    // Bridge shoulder pad behind neck/chest back into dorsal collar without entering chest x[-13,12] z[-7,-3]
+    for (let bx = 14; bx <= 15; bx += 1) {
+      const x = sgn < 0 ? -bx : bx - 1;
+      for (let dz = -11; dz <= -5; dz += 1) {
+        store.put(x, 146, dz, c.silkLit, 'silk', 'chest', 'BACK');
+        store.put(x, 145, dz, c.pewterMain, 'forged_metal', 'chest', 'BACK');
+      }
+    }
+    for (let bx = 10; bx <= 14; bx += 1) {
+      const x = sgn < 0 ? -bx : bx - 1;
+      for (let dz = -11; dz <= -9; dz += 1) {
+        store.put(x, 146, dz, c.silkLit, 'silk', 'chest', 'BACK');
+        store.put(x, 145, dz, c.pewterMain, 'forged_metal', 'chest', 'BACK');
+      }
+    }
+    if (sgn < 0) {
+      addPrismSpire(store, [-21, 148, -2], [-0.55, 0.85, -0.15], 11, 2.0, bone, region, c);
+      addPrismSpire(store, [-20, 148, 2], [-0.45, 0.72, 0.32], 8, 1.6, bone, region, c);
+    } else {
+      addPrismSpire(store, [20, 148, -1], [0.58, 0.80, -0.18], 10, 1.9, bone, region, c);
+      addPrismSpire(store, [19, 148, -4], [0.32, 0.78, -0.45], 7, 1.5, bone, region, c);
+    }
+  }
+
+  // Long fitted upperArm sleeves (upperArm.L / upperArm.R) connected down to elbow y=112
+  const upperArmMap = {
+    112: [-31, -23, -6, 2], 113: [-31, -23, -6, 2], 114: [-30, -23, -6, 2],
+    115: [-30, -23, -7, 2], 116: [-30, -22, -7, 2], 117: [-30, -22, -7, 2],
+    118: [-30, -22, -7, 2], 119: [-30, -22, -7, 2], 120: [-29, -21, -7, 2],
+    121: [-29, -21, -7, 2], 122: [-29, -21, -7, 2], 123: [-29, -21, -7, 3],
+    124: [-29, -20, -7, 3], 125: [-29, -20, -7, 3], 126: [-29, -20, -7, 3],
+    127: [-28, -19, -7, 3], 128: [-28, -19, -7, 4], 129: [-28, -19, -7, 4],
+    130: [-28, -18, -7, 4], 131: [-28, -18, -7, 4], 132: [-27, -18, -7, 4],
+    133: [-27, -18, -8, 4], 134: [-27, -18, -8, 4], 135: [-27, -18, -8, 4],
+    136: [-27, -18, -8, 4], 137: [-26, -18, -7, 4], 138: [-26, -18, -7, 4],
+  };
+  for (const sgn of [-1, 1]) {
+    const bone = sgn < 0 ? 'upperArm.L' : 'upperArm.R';
+    const region = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
+    for (let y = 112; y <= 138; y += 1) {
+      const ref = upperArmMap[y];
+      if (!ref) continue;
+      const x0 = sgn < 0 ? ref[0] : -ref[1] - 1;
+      const x1 = sgn < 0 ? ref[1] : -ref[0] - 1;
+      const cx = (x0 + x1) * 0.5;
+      const cz = (ref[2] + ref[3]) * 0.5;
+      const rx = (x1 - x0) * 0.5 + 2.7;
+      const rz = (ref[3] - ref[2]) * 0.5 + 2.7;
+      for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
+        for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
+          // Omit inner armpit wall that would intersect chest ribcage
+          if (y >= 116 && sgn < 0 && x > -21) continue;
+          if (y >= 116 && sgn > 0 && x < 20) continue;
+          const qo = Math.pow(Math.abs(x - cx) / rx, 3.6) + Math.pow(Math.abs(z - cz) / rz, 3.6);
+          const qi = Math.pow(Math.abs(x - cx) / Math.max(1.2, rx - 1.3), 3.6) + Math.pow(Math.abs(z - cz) / Math.max(1.2, rz - 1.3), 3.6);
+          if (qo > 1.0 || qi < 1.0) continue;
+          const isStripe = Math.abs(z - cz) < 0.8 && ((sgn < 0 && x < cx) || (sgn > 0 && x > cx));
+          const col = isStripe ? c.pewterMain : (y === 112 ? c.quartzGlow : c.silkBase);
+          const mat = isStripe ? 'forged_metal' : (y === 112 ? 'glass' : 'silk');
+          store.put(x, y, z, col, mat, bone, region);
+        }
+      }
+    }
+  }
+
+  // Faceted amethyst-quartz wrist bracers (forearm.L / forearm.R) connected to elbow y=111
+  const forearmMap = {
+    95: [-33, -28, 0, 5], 96: [-33, -28, 0, 5], 97: [-33, -28, 0, 5],
+    98: [-33, -28, -1, 5], 99: [-32, -27, -1, 5], 100: [-32, -27, -1, 5],
+    101: [-32, -27, -2, 4], 102: [-32, -27, -2, 4], 103: [-32, -26, -3, 4],
+    104: [-32, -26, -3, 4], 105: [-32, -26, -3, 4], 106: [-32, -25, -4, 4],
+    107: [-32, -25, -4, 4], 108: [-32, -24, -5, 4], 109: [-31, -24, -5, 3],
+    110: [-31, -24, -6, 3], 111: [-31, -24, -6, 2],
+  };
+  for (const sgn of [-1, 1]) {
+    const bone = sgn < 0 ? 'forearm.L' : 'forearm.R';
+    const region = sgn < 0 ? 'FOREARM_L' : 'FOREARM_R';
+    for (let y = 95; y <= 111; y += 1) {
+      const ref = forearmMap[y];
+      if (!ref) continue;
+      const x0 = sgn < 0 ? ref[0] : -ref[1] - 1;
+      const x1 = sgn < 0 ? ref[1] : -ref[0] - 1;
+      const cx = (x0 + x1) * 0.5;
+      const cz = (ref[2] + ref[3]) * 0.5;
+      const rx = (x1 - x0) * 0.5 + 2.7;
+      const rz = (ref[3] - ref[2]) * 0.5 + 2.7;
+      for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
+        for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
+          const qo = Math.pow(Math.abs(x - cx) / rx, 3.6) + Math.pow(Math.abs(z - cz) / rz, 3.6);
+          const qi = Math.pow(Math.abs(x - cx) / Math.max(1.1, rx - 1.3), 3.6) + Math.pow(Math.abs(z - cz) / Math.max(1.1, rz - 1.3), 3.6);
+          if (qo > 1.0 || qi < 1.0) continue;
+          const isRim = y === 95 || y === 107 || y === 111;
+          const isBracer = y <= 107;
+          const isGem = y >= 99 && y <= 102 && Math.abs(z - cz) < 1.4 && ((sgn < 0 && x < cx) || (sgn > 0 && x > cx));
+          const col = isGem ? c.quartzCore : (isRim ? c.pewterMain : (isBracer ? c.amethystBase : c.silkBase));
+          const mat = isGem ? 'emissive_rune' : (isRim ? 'forged_metal' : (isBracer ? 'glass' : 'silk'));
+          store.put(x, y, z, col, mat, bone, region);
+        }
+      }
+    }
+  }
+
+  const byBone = new Map();
+  for (const v of map.values()) {
+    if (!byBone.has(v.bone)) byBone.set(v.bone, []);
+    byBone.get(v.bone).push(v);
+  }
+  const wearableParts = ['pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']
+    .filter((b) => byBone.has(b))
+    .map((b) => ({ bone: b, voxels: byBone.get(b) }));
+
+  return {
+    dye,
+    wearable: {
+      id: ITEM_ID,
+      name: ITEM_LABEL,
+      voxelSizeMeters: GRID_STEP,
+      hostSlot: 'upper_outfit',
+      rigSchema: 'voxel_v3_wearable',
+      cageId: 'body_cage_8head_v1',
+      mountSlot: 'outer_top',
+      layer: 2,
+      occludesBodyRegions: [],
+      wearableParts,
+    },
+  };
+}
+
+function packToGrid(wearable, lodLevel) {
+  const step = lodLevel >= 1 ? 2 : 1;
+  let loX = Infinity; let loY = Infinity; let loZ = Infinity;
+  let hiX = -Infinity; let hiY = -Infinity; let hiZ = -Infinity;
+  const all = [];
+  for (const p of wearable.wearableParts) {
+    for (const v of p.voxels) {
+      all.push(v);
+      loX = Math.min(loX, v.x); hiX = Math.max(hiX, v.x);
+      loY = Math.min(loY, v.y); hiY = Math.max(hiY, v.y);
+      loZ = Math.min(loZ, v.z); hiZ = Math.max(hiZ, v.z);
+    }
+  }
+  const grid = new VoxelCraftGrid(
+    Math.max(8, Math.ceil((hiX - loX + 5) / step)),
+    Math.max(8, Math.ceil((hiY - loY + 5) / step)),
+    Math.max(8, Math.ceil((hiZ - loZ + 5) / step)),
+    { voxelSizeMeters: GRID_STEP * step, materialKeys: MATS }
+  );
+  for (const v of all) {
+    const gx = Math.floor((v.x - loX + 2) / step);
+    const gy = Math.floor((v.y - loY + 2) / step);
+    const gz = Math.floor((v.z - loZ + 2) / step);
+    if (grid.inBounds(gx, gy, gz)) {
+      grid.set(gx, gy, gz, v.color, MAT_CODE[v.material] || 1);
+    }
+  }
+  return grid;
 }
 
 export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = blinddrakePalette(o);
+  const opts = options && typeof options === 'object' ? options : {};
+  const { dye, wearable } = generateVestment(opts);
+  if (opts.mode === 'wearable') return wearable;
 
-  const vg = new VoxelCraftGrid(82, 70, 48, { voxelSizeMeters: STEP_M, materialKeys: MAT_KEYS });
-  const paints = {
-    indigo: makeScaledPaint('silk', pal.hex.indigo, STEP_M, { blendBase: 0.44 }),
-    indigoDk: makeScaledPaint('scale', pal.hex.indigoDk, STEP_M, { blendBase: 0.48 }),
-    amethyst: makeScaledPaint('glaze', pal.hex.amethyst, STEP_M, { blendBase: 0.30 }),
-    quartz: makeScaledPaint('glaze', pal.hex.quartz, STEP_M, { blendBase: 0.22 }),
-    pewter: makeScaledPaint('metal', pal.hex.pewter, STEP_M, { blendBase: 0.28 }),
-  };
-
-  const cx = 41;
-  const cz = 24;
-
-  // Sculpted resonance mage-coat body (y=5..56) + high flared dorsal collar (y=57..64, back half)
-  for (let y = 5; y <= 64; y += 1) {
-    let rx = 18.2;
-    let rz = 14.0;
-    let wall = 2.3;
-    if (y <= 18) {
-      const f = (18 - y) / 13;
-      rx = 18.4 + f * 3.5;
-      rz = 14.2 + f * 2.5;
-    } else if (y <= 28) {
-      rx = 17.8;
-      rz = 13.8;
-    } else if (y <= 52) {
-      const f = (y - 28) / 24;
-      rx = 17.8 + f * 3.2;
-      rz = 13.8 + f * 1.8;
-    } else if (y <= 56) {
-      const f = (y - 52) / 4;
-      rx = 21.0 * (1 - f * 0.40);
-      rz = 15.6 * (1 - f * 0.30);
-      wall = 2.9;
-    } else {
-      const f = (y - 56) / 8;
-      rx = 12.8 + f * 3.4;
-      rz = 11.2 + f * 2.4;
-      wall = 2.2;
-    }
-
-    for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        const qo = (dx / rx) ** 2 + (dz / rz) ** 2;
-        const qi = (dx / Math.max(3, rx - wall)) ** 2 + (dz / Math.max(3, rz - wall)) ** 2;
-        if (qo > 1.0 || qi < 1.0) continue;
-
-        // Open front of high dorsal collar above y=56
-        if (y > 56 && dz > 1) continue;
-        // Front hem split chevron below y=13
-        if (y <= 13 && dz > 6 && Math.abs(dx) < (14 - y) * 0.7) continue;
-
-        const isRib = y >= 28 && y <= 50 && (y % 5 === 0) && Math.abs(dx) < 12;
-        const isSpineRune = dz < -6 && Math.abs(dx) <= 1.5 && y >= 16 && y <= 56;
-        const isWaistBand = y >= 22 && y <= 26;
-        const isCollarRim = y === 64 || (y > 56 && Math.abs(dz - 1) <= 1.1);
-
-        if (isSpineRune || isCollarRim) {
-          vg.set(x, y, z, paints.quartz(x, y, z), 2);
-        } else if (isWaistBand) {
-          const gem = dz > 5 && Math.abs(dx) <= 2;
-          vg.set(x, y, z, gem ? paints.amethyst(x, y, z) : paints.pewter(x, y, z), gem ? 2 : 4);
-        } else if (isRib) {
-          vg.set(x, y, z, paints.pewter(x, y, z), 4);
-        } else {
-          vg.set(x, y, z, dz < 0 ? paints.indigoDk(x, y, z) : paints.indigo(x, y, z), dz < 0 ? 3 : 1);
-        }
-      }
-    }
-  }
-
-  // Asymmetric blinddrake crystal spires erupting from shoulders and upper spine
-  growCrystalSpire(vg, { x: cx - 18, y: 51, z: cz - 2 }, { x: -0.55, y: 0.9, z: -0.15 }, 13, 2.8, paints);
-  growCrystalSpire(vg, { x: cx - 16, y: 50, z: cz + 3 }, { x: -0.45, y: 0.75, z: 0.25 }, 9, 2.2, paints);
-  growCrystalSpire(vg, { x: cx + 18, y: 51, z: cz - 1 }, { x: 0.60, y: 0.85, z: -0.10 }, 11, 2.5, paints);
-  growCrystalSpire(vg, { x: cx + 15, y: 49, z: cz - 5 }, { x: 0.35, y: 0.80, z: -0.45 }, 8, 2.0, paints);
-  growCrystalSpire(vg, { x: cx, y: 46, z: cz - 13 }, { x: 0, y: 0.45, z: -0.85 }, 8, 2.1, paints);
-
-  // Carve genuine open armhole apertures through torso flank walls aligned with sleeve bores
-  for (const side of [-1, 1]) {
-    for (let y = 44; y <= 54; y += 1) {
-      for (let z = cz - 6; z <= cz + 6; z += 1) {
-        const dy = (y - 49.0) / 3.8;
-        const dz = (z - cz) / 3.8;
-        if (dy * dy + dz * dz > 1.0) continue;
-        for (let xOff = 13; xOff <= 24; xOff += 1) {
-          const gx = cx + side * xOff;
-          if (vg.inBounds(gx, y, z)) vg.clear(gx, y, z);
-        }
-      }
-    }
-  }
-
-  // Tapered sleeves with faceted crystal wrist bracers
-  for (const side of [-1, 1]) {
-    for (let s = 0; s <= 25; s += 1) {
-      const f = s / 25;
-      const sx = cx + side * (18.8 + f * 15.0);
-      const sy = 49.0 - f * 18.5;
-      const sz = cz + f * 2.6;
-      const r = 5.1 - f * 0.9;
-      for (let a = 0; a < 52; a += 1) {
-        const ang = (a / 52) * Math.PI * 2;
-        const px = Math.round(sx + side * Math.cos(ang) * r * 0.6);
-        const py = Math.round(sy + Math.cos(ang) * r * 0.8);
-        const pz = Math.round(sz + Math.sin(ang) * r);
-        if (px < 2 || px >= 80 || py < 2 || py >= 68 || pz < 2 || pz >= 46) continue;
-        const isBracer = s >= 20;
-        const isTrim = s === 20 || s === 25;
-        const col = isTrim
-          ? paints.quartz(px, py, pz)
-          : isBracer
-            ? paints.amethyst(px, py, pz)
-            : paints.indigo(px, py, pz);
-        vg.set(px, py, pz, col, isBracer ? 2 : 1);
-      }
-    }
-  }
-
-  const handle = buildCraftAssetHandle(DRAKE_ID, vg, {
-    lodLevel: lod,
-    id: DRAKE_ID,
-    entryId: DRAKE_ID,
+  const lodLevel = (opts.lodLevel ?? opts.lod ?? 0) >= 1 ? 1 : 0;
+  const grid = packToGrid(wearable, lodLevel);
+  const handle = buildCraftAssetHandle(ITEM_ID, grid, {
+    lodLevel,
+    id: ITEM_ID,
+    entryId: ITEM_ID,
     slot: 'upper_outfit',
     hostSlot: 'upper_outfit',
     mountSlots: ['outer_top'],
     layer: 2,
-    shellOffsetMeters: GAP_M,
-    clearanceM: GAP_M,
+    shellOffsetMeters: 0.018,
+    clearanceM: 0.018,
     optTier: 'G-OPT1',
     materialId: 'silk',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: STEP_M },
+    garmentMeta: { ...ASSET_ENTRY },
   });
 
   return {
     ...handle,
-    grid: vg,
-    clothParts: ASSET_ENTRY.clothParts,
-    materialKeys: MAT_KEYS,
-    dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: STEP_M },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: STEP_M },
+    wearable,
+    grid,
+    materialKeys: MATS,
+    dyePalette: dye,
+    garmentMeta: { ...ASSET_ENTRY },
+    meta: { ...ASSET_ENTRY },
   };
 }
 

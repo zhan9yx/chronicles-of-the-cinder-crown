@@ -1,14 +1,14 @@
 /**
  * @file src/content/packs/wardrobe/wave17a_v2/c11_mhg_ironfeather_eagle_plumecloak.js
- * Wave-17A V2 Handcrafted Cloak Backpiece (G-OPT13, L4): Ironfeather Swoop-Eagle Plume Cloak.
- * Layered cold-steel eagle primary feathers fanning across the back from a gilded eagle-beak collar clasp.
+ * Wave-27A Iconic Hero V3 Cloak Backpiece (cape, L4): Ironfeather Swoop-Eagle Plume Cloak.
+ * Three overlapping shingled tiers of cold-steel eagle primary feathers fanning across the back
+ * from a brass eagle-beak collar mantle.
  * Zero three imports. Lazy build export. Zero U+00B7/emoji.
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
-  makeScaledPaint,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
   normalizeHexNumber,
@@ -18,31 +18,16 @@ import {
 
 const PLUME_ID = 'c11_mhg_ironfeather_eagle_plumecloak';
 const GRID_M = 0.01;
-const CLEAR = 0.062;
-const EAGLE_MATS = Object.freeze(['feather', 'iron', 'gold', 'leather']);
+const EAGLE_MATS = Object.freeze(['feather', 'forged_metal', 'forged_metal', 'brass', 'fabric']);
 const KEEP_ZONES = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
-const EAGLE_CLOTH = Object.freeze([Object.freeze({
-  id: 'ironfeather_plume_panel',
-  socketId: 'cape.root',
-  anchorBones: Object.freeze(['spine', 'chest']),
-  anchorOffset: Object.freeze([0, 0.0, -0.11]),
-  widthM: 0.54,
-  heightM: 0.62,
+const PLUME_PANEL = Object.freeze({
   pinnedEdge: 'top',
-  gridSize: Object.freeze([9, 10]),
-  thicknessM: 0.016,
-  minClearanceM: 0.056,
-  maxBackwardPenetrationM: 0,
-  collisionCapsules: Object.freeze(['torso', 'pelvis']),
-  stiffness: 0.72,
-  damping: 0.28,
-  windDrag: 0.34,
-  materialId: 'feather',
-})]);
+  minClearanceM: 0.025,
+});
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: PLUME_ID,
   entryId: PLUME_ID,
   label: 'Ironfeather Swoop-Eagle Plume Cloak',
@@ -50,141 +35,236 @@ export const ASSET_ENTRY = Object.freeze({
   hostSlot: 'cloak_backpiece',
   slot: 'cloak_backpiece',
   mountSlots: Object.freeze(['cape']),
+  mountSlot: 'cape',
   layer: 4,
   layerToken: 'L4',
-  shellOffsetMeters: CLEAR,
-  clearanceM: CLEAR,
+  shellOffsetMeters: 0.03,
+  clearanceM: 0.03,
   optTier: 'G-OPT13',
   hasSplitSkirt: false,
   hasDynamicCloth: true,
   voxelSizeMeters: GRID_M,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
   materialId: 'feather',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['spine', 'chest', 'shoulder.L', 'shoulder.R']),
+  requiredBones: Object.freeze(['chest', 'shoulder.L', 'shoulder.R']),
   requiredSockets: Object.freeze(['cape.root']),
   coverageMask: Object.freeze(['BACK']),
   preserveMask: KEEP_ZONES,
   declaredOpenings: Object.freeze(['neck_open', 'front_open', 'hem']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'strap']),
   expectedConnectedComponents: 1,
-  clothParts: EAGLE_CLOTH,
+  clothParts: Object.freeze([Object.freeze({
+    id: 'ironfeather_plume_panel',
+    socketId: 'cape.root',
+    anchorBones: Object.freeze(['chest']),
+    pinnedEdge: 'top',
+    minClearanceM: 0.025,
+    materialId: 'feather',
+  })]),
   sourceRefPath: 'src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/mastercraftPart2.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function eagleTones(opt) {
-  const src = opt?.dyePalette && typeof opt.dyePalette === 'object' ? opt.dyePalette : {};
+const TIER_SPECS = Object.freeze([
+  Object.freeze({ topY: 141, botY: 120, spanTop: 18, spanBot: 24, zBase: -14, blades: 9 }),
+  Object.freeze({ topY: 124, botY: 96, spanTop: 21, spanBot: 26, zBase: -15, blades: 11 }),
+  Object.freeze({ topY: 102, botY: 72, spanTop: 21, spanBot: 25, zBase: -16, blades: 11 }),
+]);
+
+function resolveEagleColors(options) {
+  const src = options?.dyePalette && typeof options.dyePalette === 'object' ? options.dyePalette : {};
   const steel = normalizeHexNumber(src.primary, 0x73818f);
   const slate = normalizeHexNumber(src.secondary, 0x3b444f);
-  const gold = normalizeHexNumber(src.metal, 0xd4a448);
-  const edge = normalizeHexNumber(src.accent, 0xc9d4de);
-  const strap = normalizeHexNumber(src.leather, 0x473326);
+  const brass = normalizeHexNumber(src.metal, 0xd4a448);
+  const edge = normalizeHexNumber(src.accent, 0xcad5e0);
+  const strap = normalizeHexNumber(src.strap, 0x4a3527);
   return {
     primary: hexNumberToString(steel),
     secondary: hexNumberToString(slate),
     accent: hexNumberToString(edge),
-    metal: hexNumberToString(gold),
-    leather: hexNumberToString(strap),
-    raw: { steel, steelD: scaleLinearHex(steel, 0.65), slate, gold, edge, strap },
+    metal: hexNumberToString(brass),
+    strap: hexNumberToString(strap),
+    raw: {
+      steel,
+      steelDark: scaleLinearHex(steel, 0.72),
+      steelMid: 0x5d6b79,
+      steelLit: 0x9aa8b6,
+      slate,
+      slateDark: scaleLinearHex(slate, 0.7),
+      slateMid: 0x4b5563,
+      brass,
+      brassHi: 0xe9c46e,
+      brassDeep: 0xa2792d,
+      edge,
+      edgeBright: 0xe2eaf2,
+      strap,
+      strapDark: 0x322318,
+    },
   };
 }
 
-export function build(options = {}) {
-  const cfg = options && typeof options === 'object' ? options : {};
-  const pal = eagleTones(cfg);
-  const vg = new VoxelCraftGrid(68, 70, 38, { voxelSizeMeters: GRID_M, materialKeys: EAGLE_MATS });
+class FeatherLedger {
+  constructor() {
+    this.map = new Map();
+  }
 
-  const pSteel = makeScaledPaint('metal', pal.raw.steel, GRID_M, { blendBase: 0.28 });
-  const pSteelD = makeScaledPaint('metal', pal.raw.steelD, GRID_M, { blendBase: 0.34 });
-  const pSlate = makeScaledPaint('timber', pal.raw.slate, GRID_M, { blendBase: 0.40 });
-  const pEdge = makeScaledPaint('metal', pal.raw.edge, GRID_M, { blendBase: 0.20 });
-  const pGold = makeScaledPaint('metal', pal.raw.gold, GRID_M, { blendBase: 0.22 });
-  const pStrap = makeScaledPaint('timber', pal.raw.strap, GRID_M, { blendBase: 0.44 });
-
-  const mid = 34;
-  const mark = (x, y, z, c, m) => {
+  add(x, y, z, color, material, bone, region, isCloth) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (ix >= 2 && ix < 66 && iy >= 2 && iy < 68 && iz >= 2 && iz < 36) vg.set(ix, iy, iz, c, m);
-  };
+    const rec = { x: ix, y: iy, z: iz, color, material, bone, region };
+    if (isCloth) rec.cloth = true;
+    this.map.set(`${ix},${iy},${iz}`, rec);
+  }
 
-  // Three overlapping shingled tiers of metallic raptor feathers fanning across the back
-  const tiers = [
-    { topY: 62, botY: 42, spanTop: 18, spanBot: 26, zOff: 21.0, count: 9 },
-    { topY: 46, botY: 22, spanTop: 21, spanBot: 28, zOff: 18.0, count: 11 },
-    { topY: 28, botY: 6, spanTop: 22, spanBot: 26, zOff: 15.0, count: 11 },
-  ];
+  toParts() {
+    const byBone = { chest: [], 'shoulder.L': [], 'shoulder.R': [] };
+    for (const v of this.map.values()) {
+      byBone[v.bone].push(v);
+    }
+    return Object.entries(byBone)
+      .filter(([, arr]) => arr.length > 0)
+      .map(([bone, voxels]) => ({ bone, voxels }));
+  }
+}
 
-  for (let ti = 0; ti < tiers.length; ti += 1) {
-    const t = tiers[ti];
-    for (let y = t.botY; y <= t.topY; y += 1) {
-      const f = (t.topY - y) / Math.max(1, t.topY - t.botY);
-      const span = t.spanTop + f * (t.spanBot - t.spanTop);
+function composeEaglePlume(options) {
+  const pal = resolveEagleColors(options);
+  const c = pal.raw;
+  const ledger = new FeatherLedger();
+
+  // Rigid eagle-beak collar mantle across upper shoulders (y=139..146)
+  for (let s = 0; s <= 40; s += 1) {
+    const ang = (s / 40) * Math.PI;
+    const x = Math.round(-0.5 + Math.cos(ang) * 18.0);
+    const z = Math.round(-12.5 - Math.sin(ang) * 2.5);
+    const isBeak = Math.abs(Math.cos(ang)) < 0.2;
+    for (let y = 139; y <= 145; y += 1) {
+      const bone = x <= -16 ? 'shoulder.L' : (x >= 16 ? 'shoulder.R' : 'chest');
+      const region = bone === 'chest' ? 'BACK' : (x < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R');
+      const gold = y === 145 || (isBeak && y >= 141 && y <= 143);
+      const col = gold ? (isBeak ? c.brassHi : (s % 2 === 0 ? c.brass : c.brassDeep)) : (y % 2 === 0 ? c.strap : c.strapDark);
+      ledger.add(x, y, z, col, gold ? 'brass' : 'fabric', bone, region, false);
+    }
+  }
+
+  // Three overlapping shingled feather tiers fanning down the back (cloth: true, z <= -14)
+  for (let ti = 0; ti < TIER_SPECS.length; ti += 1) {
+    const tier = TIER_SPECS[ti];
+    for (let y = tier.botY; y <= tier.topY; y += 1) {
+      const f = (tier.topY - y) / Math.max(1, tier.topY - tier.botY);
+      const span = tier.spanTop + f * (tier.spanBot - tier.spanTop);
       for (let dx = -Math.ceil(span); dx <= Math.ceil(span); dx += 1) {
         const xn = dx / span;
-        // Serrated individual feather tips along bottom edge
-        const featherPhase = Math.abs(Math.sin(xn * Math.PI * t.count * 0.5));
-        const tipCut = featherPhase * 5.8 + (Math.abs(xn) > 0.72 ? (Math.abs(xn) - 0.72) * 16.0 : 0);
-        if (y < t.botY + tipCut) continue;
+        const phase = Math.abs(Math.sin(xn * Math.PI * tier.blades * 0.5));
+        const cut = phase * 6.0 + (Math.abs(xn) > 0.7 ? (Math.abs(xn) - 0.7) * 16.0 : 0);
+        if (y < tier.botY + cut) continue;
 
-        const spineZ = t.zOff - f * 2.8 + xn * xn * 7.2 - (ti * 0.6);
-        const ridge = featherPhase < 0.16;
-        for (let w = 0; w <= (ridge ? 2.4 : 1.7); w += 0.65) {
-          const px = mid + dx;
-          const pz = spineZ - w;
-          const isGold = ti === 0 && y >= 59;
-          if (isGold) {
-            mark(px, y, pz, pGold(px, y, pz), 3);
-          } else if (ridge) {
-            mark(px, y, pz, pEdge(px, y, pz), 2);
-          } else {
-            const alt = ((Math.floor((xn + 1) * t.count * 0.5)) % 2 === 0);
-            mark(px, y, pz, alt ? (f > 0.55 ? pSteelD(px, y, pz) : pSteel(px, y, pz)) : pSlate(px, y, pz), alt ? 2 : 1);
-          }
+        const isShaft = phase < 0.16;
+        const z = tier.zBase - Math.round(f * 2.0 + Math.abs(xn) * 1.2);
+        const bladeIdx = Math.floor((xn + 1) * tier.blades * 0.5);
+        const alt = bladeIdx % 2 === 0;
+        const px = Math.round(-0.5 + dx);
+
+        if (ti === 0 && y >= 139) {
+          ledger.add(px, y, z, y === 141 ? c.brassHi : c.brass, 'brass', 'chest', 'BACK', true);
+        } else if (isShaft) {
+          ledger.add(px, y, z, ti === 0 ? c.edgeBright : c.edge, 'forged_metal', 'chest', 'BACK', true);
+          ledger.add(px, y, z - 1, c.steelLit, 'forged_metal', 'chest', 'BACK', true);
+        } else {
+          const col = alt
+            ? (f > 0.65 ? c.steelDark : (f > 0.35 ? c.steelMid : c.steel))
+            : (f > 0.65 ? c.slateDark : (f > 0.35 ? c.slateMid : c.slate));
+          ledger.add(px, y, z, col, alt ? 'forged_metal' : 'feather', 'chest', 'BACK', true);
         }
       }
     }
   }
 
-  // Leather & gold eagle-beak collar mantle across upper shoulders
-  for (let a = 0; a < 44; a += 1) {
-    const th = (a / 43) * Math.PI;
-    const px = mid + Math.cos(th) * 16.5;
-    const pz = 23.0 - Math.sin(th) * 5.8;
-    for (let y = 58; y <= 63; y += 1) {
-      const beak = y === 61 && Math.abs(Math.cos(th)) < 0.18;
-      mark(px, y, pz, beak || y === 63 ? pGold(px, y, pz) : pStrap(px, y, pz), beak || y === 63 ? 3 : 4);
+  // Ensure shoulder.L/R link cleanly to upper feather tier at z=-14
+  for (const sgn of [-1, 1]) {
+    const sb = sgn < 0 ? 'shoulder.L' : 'shoulder.R';
+    const sr = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
+    for (let y = 139; y <= 143; y += 1) {
+      for (let z = -14; z <= -12; z += 1) {
+        ledger.add(sgn < 0 ? -18 : 17, y, z, y === 143 ? c.brass : c.strap, y === 143 ? 'brass' : 'fabric', sb, sr, false);
+      }
     }
   }
 
-  const handle = buildCraftAssetHandle(PLUME_ID, vg, {
-    lodLevel: cfg.lod === 1 ? 1 : 0,
+  return {
+    pal,
+    wearable: {
+      id: PLUME_ID,
+      name: ASSET_ENTRY.label,
+      voxelSizeMeters: GRID_M,
+      hostSlot: 'cloak_backpiece',
+      rigSchema: 'voxel_v3_wearable',
+      cageId: 'body_cage_8head_v1',
+      mountSlot: 'cape',
+      layer: 4,
+      occludesBodyRegions: [],
+      clothPanel: PLUME_PANEL,
+      wearableParts: ledger.toParts(),
+    },
+  };
+}
+
+function rasterizePlumeGrid(wearable, lodLevel) {
+  const idxMap = new Map();
+  EAGLE_MATS.forEach((k, i) => idxMap.set(k, i + 1));
+  const grid = new VoxelCraftGrid(64, 80, 32, { voxelSizeMeters: GRID_M, materialKeys: EAGLE_MATS });
+  const decimate = lodLevel >= 1;
+  for (const part of wearable.wearableParts) {
+    for (const v of part.voxels) {
+      if (decimate && ((v.x + v.y) & 1)) continue;
+      const gx = v.x + 32;
+      const gy = v.y - 70;
+      const gz = v.z + 24;
+      if (gx >= 0 && gx < 64 && gy >= 0 && gy < 80 && gz >= 0 && gz < 32) {
+        grid.set(gx, gy, gz, v.color, idxMap.get(v.material) || 1);
+      }
+    }
+  }
+  return grid;
+}
+
+export function buildVisual(opts = {}) {
+  const cfg = opts && typeof opts === 'object' ? opts : {};
+  const { pal, wearable } = composeEaglePlume(cfg);
+  if (cfg.mode === 'wearable') return wearable;
+
+  const lodLevel = cfg.lodLevel ?? cfg.lod ?? 0;
+  const grid = rasterizePlumeGrid(wearable, lodLevel);
+  const handle = buildCraftAssetHandle(PLUME_ID, grid, {
+    lodLevel,
     id: PLUME_ID,
     entryId: PLUME_ID,
     slot: 'cloak_backpiece',
     hostSlot: 'cloak_backpiece',
     mountSlots: ['cape'],
     layer: 4,
-    shellOffsetMeters: CLEAR,
-    clearanceM: CLEAR,
+    shellOffsetMeters: 0.03,
+    clearanceM: 0.03,
     optTier: 'G-OPT13',
     hasDynamicCloth: true,
-    clothParts: EAGLE_CLOTH,
+    clothParts: ASSET_ENTRY.clothParts,
     materialId: 'feather',
     garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: GRID_M },
   });
   return {
     ...handle,
-    grid: vg,
+    wearable,
+    grid,
     materialKeys: EAGLE_MATS,
     dyePalette: pal,
-    clothParts: EAGLE_CLOTH,
     garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: GRID_M },
     meta: { ...ASSET_ENTRY, voxelSizeMeters: GRID_M },
   };
 }
 
-export const buildVisual = build;
+export const build = buildVisual;
 export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };

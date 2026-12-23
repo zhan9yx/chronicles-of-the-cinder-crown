@@ -1,52 +1,52 @@
 /**
  * @file src/content/packs/wardrobe/wave9c_v2/c6_rc_hem_slit_robe_skirt.js
- * Wave-9C V2 Handcrafted Lower Outfit (G-OPT12, L2): Slit Robe Skirt.
- * Wide open lateral slits >= 40% height exposing clean inner hem thickness, knotted waist sash, diagonal hem embroidery.
- * Zero three imports. Lazy build export. Zero U+00B7/emoji.
+ * Hero Wearable v3 Lower Outfit (skirt, L2): Slit Robe Skirt.
+ * Flowing deep-teal ankle-grazing silk robe skirt with knotted cream waist sash,
+ * tall open lateral slits exposing legs cleanly during movement, and diagonal brass hem embroidery.
+ * Zero three imports. Zero U+00B7/emoji. Zero top-level build().
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
-  makeScaledPaint,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
   normalizeHexNumber,
-  scaleLinearHex,
   hexNumberToString,
 } from '../../../../avatar/HumanoidBodyCage.js';
 
 const SKIRT_ID = 'c6_rc_hem_slit_robe_skirt';
-const VS = 0.01;
-const GAP = 0.022;
-const S_MATS = Object.freeze(['silk', 'fabric', 'brass']);
-const SAFE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const VOX_SIZE = 0.01;
+const SKIRT_MATS = Object.freeze(['silk', 'fabric', 'brass']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: SKIRT_ID,
   entryId: SKIRT_ID,
   label: 'Slit Robe Skirt',
   labelZh: '高开叉长袍下裙',
   hostSlot: 'lower_outfit',
   slot: 'lower_outfit',
+  mountSlot: 'skirt',
   mountSlots: Object.freeze(['skirt']),
   layer: 2,
   layerToken: 'L2',
-  shellOffsetMeters: GAP,
-  clearanceM: GAP,
+  shellOffsetMeters: 0.022,
+  clearanceM: 0.022,
   optTier: 'G-OPT12',
   hasSplitSkirt: true,
   hasDynamicCloth: false,
-  voxelSizeMeters: VS,
+  voxelSizeMeters: VOX_SIZE,
   materialId: 'silk',
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'skirt_F', 'skirt_B']),
+  requiredBones: Object.freeze(['pelvis', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['HIP', 'THIGH_L', 'THIGH_R', 'CALF_L', 'CALF_R']),
-  preserveMask: SAFE,
+  preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   declaredOpenings: Object.freeze(['waist', 'hem', 'slit.L', 'slit.R']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/wardrobe/route_c_cloaks_hair_expressions/mastercraftPart1.js',
@@ -54,92 +54,201 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function skirtPalette(opts) {
+function resolveSilkPalette(opts) {
   const s = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
-  const teal = normalizeHexNumber(s.primary, 0x1e5c56);
-  const cream = normalizeHexNumber(s.secondary, 0xd9cfb8);
-  const gold = normalizeHexNumber(s.metal, 0xd9a84c);
   return {
-    primary: hexNumberToString(teal),
-    secondary: hexNumberToString(cream),
-    accent: hexNumberToString(gold),
-    metal: hexNumberToString(gold),
-    leather: hexNumberToString(normalizeHexNumber(s.leather, 0x453122)),
-    raw: { teal, tealDk: scaleLinearHex(teal, 0.62), cream, gold },
+    primary: hexNumberToString(normalizeHexNumber(s.primary, 0x1d5f59)),
+    secondary: hexNumberToString(normalizeHexNumber(s.secondary, 0xd8ceb7)),
+    accent: hexNumberToString(normalizeHexNumber(s.metal, 0xdba84e)),
+    tealLit: [0x1d5f59, 0x257069, 0x19504b, 0x2c7e76],
+    tealShade: [0x13423e, 0x0f3632, 0x174d48],
+    creamSash: [0xd8ceb7, 0xe3dac6, 0xc5ba9f],
+    goldTrim: [0xdba84e, 0xebc06c, 0xb78939],
   };
 }
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = skirtPalette(o);
+function shadeBand(list, x, y, z) {
+  return list[Math.abs((x >> 1) * 13 + (y >> 1) * 23 + (z >> 1) * 41) % list.length];
+}
 
-  const g = new VoxelCraftGrid(58, 76, 48, { voxelSizeMeters: VS, materialKeys: S_MATS });
-  const cSilk = makeScaledPaint('silk', pal.raw.teal, VS, { blendBase: 0.44 });
-  const cShade = makeScaledPaint('silk', pal.raw.tealDk, VS, { blendBase: 0.48 });
-  const cCream = makeScaledPaint('silk', pal.raw.cream, VS, { blendBase: 0.38 });
-  const cGold = makeScaledPaint('metal', pal.raw.gold, VS, { blendBase: 0.28 });
-
-  const cx = 29;
-  const cz = 24;
-  const plot = (x, y, z, col, m) => {
+function buildSlitRobeVoxels(pal) {
+  const store = new Map();
+  const write = (x, y, z, color, material, bone, region) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (ix >= 2 && ix < 56 && iy >= 2 && iy < 74 && iz >= 2 && iz < 46) g.set(ix, iy, iz, col, m);
+    if (iy < 0) return;
+    store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
 
-  for (let y = 5; y <= 70; y += 1) {
-    const f = (70 - y) / 65;
-    const isSash = y >= 63;
-    const rx = isSash ? 17.6 : 17.2 + f * 7.8;
-    const rz = isSash ? 12.8 : 12.4 + f * 6.8;
-    for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
+  const cx = -0.5;
+  const cz = -1.0;
+
+  // Flowing front and back curtain panels joined at a cream knotted sash (y=88..98)
+  for (let y = 22; y <= 98; y += 1) {
+    const isSash = y >= 89;
+    const f = isSash ? 0 : (89 - y) / 67; // 0 at waist, 1 at ankle hem
+    const rxIn = isSash ? 19.8 : 19.8 + f * 6.0;
+    const rzIn = isSash ? 13.2 : 13.2 + f * 6.0;
+    const rx = rxIn + 2.2;
+    const rz = rzIn + 2.2;
+
+    const minX = Math.floor(cx - rx - 2);
+    const maxX = Math.ceil(cx + rx + 2);
+    const minZ = Math.floor(cz - rz - 2);
+    const maxZ = Math.ceil(cz + rz + 2);
+
+    for (let z = minZ; z <= maxZ; z += 1) {
+      for (let x = minX; x <= maxX; x += 1) {
         const dx = x - cx;
         const dz = z - cz;
-        if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-        if ((dx / (rx - 2.3)) ** 2 + (dz / (rz - 2.3)) ** 2 < 1.0) continue;
+        const dOut = (Math.abs(dx) / rx) ** 3 + (Math.abs(dz) / rz) ** 3;
+        if (dOut > 1.0) continue;
+        const dIn = (Math.abs(dx) / rxIn) ** 3 + (Math.abs(dz) / rzIn) ** 3;
+        if (dIn < 1.0) continue;
 
-        // Wide Opt-2 lateral slits spanning y=5..46 (~63% of skirt height)
-        if (y <= 46 && Math.abs(dz) <= 4.4) continue;
+        // Tall open lateral slits (y=22..78) creating crisp front & back silk curtains
+        if (y <= 78 && Math.abs(dz) <= 4.6) continue;
+
+        const isLeftSide = x < 0;
+        let bone = 'pelvis';
+        let region = 'hip';
+        if (y < 89 && y >= 45) {
+          bone = isLeftSide ? 'thigh.L' : 'thigh.R';
+          region = isLeftSide ? 'thigh_l' : 'thigh_r';
+        } else if (y < 45) {
+          bone = isLeftSide ? 'shin.L' : 'shin.R';
+          region = isLeftSide ? 'shin_l' : 'shin_r';
+        }
 
         if (isSash) {
-          const isKnot = dz > 0 && Math.abs(dx) <= 3.0 && y >= 64 && y <= 68;
-          plot(x, y, z + (isKnot ? 1 : 0), isKnot ? cGold(x, y, z) : cCream(x, y, z), isKnot ? 3 : 2);
+          const isKnot = dz > rz - 2.8 && Math.abs(dx) <= 3.0 && y >= 91 && y <= 96;
+          if (isKnot) {
+            write(x, y, z, shadeBand(pal.goldTrim, x, y, z), 'brass', 'pelvis', 'hip');
+          } else {
+            write(x, y, z, shadeBand(pal.creamSash, x, y, z), 'fabric', 'pelvis', 'hip');
+          }
           continue;
         }
-        const diagBorder = y <= 14 && ((Math.abs(dx) + y) % 5 === 0);
-        const hemBand = y <= 8;
-        plot(x, y, z, hemBand ? cGold(x, y, z) : (diagBorder ? cCream(x, y, z) : (dz < 0 ? cShade(x, y, z) : cSilk(x, y, z))), hemBand ? 3 : (diagBorder ? 2 : 1));
+
+        const isSlitEdge = y <= 78 && Math.abs(dz) <= 6.2;
+        const isHemGold = y <= 25;
+        const isDiagBorder = y <= 34 && ((Math.abs(Math.round(dx)) + y) % 6 === 0);
+        if (isHemGold) {
+          write(x, y, z, shadeBand(pal.goldTrim, x, y, z), 'brass', bone, region);
+        } else if (isSlitEdge || isDiagBorder) {
+          write(x, y, z, shadeBand(pal.creamSash, x, y, z), 'fabric', bone, region);
+        } else {
+          const palette = dz < 0 ? pal.tealShade : pal.tealLit;
+          write(x, y, z, shadeBand(palette, x, y, z), 'silk', bone, region);
+        }
       }
     }
   }
 
-  const handle = buildCraftAssetHandle(SKIRT_ID, g, {
-    lodLevel: lod,
+  // Sculpted dangling sash ribbon tails at front waist (y=72..92)
+  for (let y = 72; y <= 92; y += 1) {
+    const sway = Math.floor((92 - y) * 0.14);
+    const zPos = Math.round(cz + 12.2 + (92 - y) * 0.1);
+    const bone = y >= 89 ? 'pelvis' : 'thigh.R';
+    const region = y >= 89 ? 'hip' : 'thigh_r';
+    for (const dx of [-1, 0, 1]) {
+      const px = Math.round(cx + dx + sway);
+      const isTip = y <= 74;
+      write(
+        px, y, zPos,
+        shadeBand(isTip ? pal.goldTrim : pal.creamSash, px, y, zPos),
+        isTip ? 'brass' : 'fabric',
+        bone,
+        region,
+      );
+    }
+  }
+
+  return [...store.values()];
+}
+
+function segmentByBone(voxels) {
+  const groups = new Map();
+  for (const v of voxels) {
+    if (!groups.has(v.bone)) groups.set(v.bone, []);
+    groups.get(v.bone).push(v);
+  }
+  return [...groups.entries()].map(([bone, list]) => ({ bone, voxels: list }));
+}
+
+function buildSilkGrid(voxels, lodLevel) {
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (const v of voxels) {
+    if (v.x < minX) minX = v.x;
+    if (v.y < minY) minY = v.y;
+    if (v.z < minZ) minZ = v.z;
+    if (v.x > maxX) maxX = v.x;
+    if (v.y > maxY) maxY = v.y;
+    if (v.z > maxZ) maxZ = v.z;
+  }
+  const g = new VoxelCraftGrid((maxX - minX) + 5, (maxY - minY) + 5, (maxZ - minZ) + 5, {
+    voxelSizeMeters: VOX_SIZE,
+    materialKeys: SKIRT_MATS,
+  });
+  for (const v of voxels) {
+    if (lodLevel >= 1 && (v.y & 1)) continue;
+    const mi = SKIRT_MATS.indexOf(v.material) + 1;
+    g.set(v.x - minX + 2, v.y - minY + 2, v.z - minZ + 2, v.color, mi > 0 ? mi : 1);
+  }
+  return g;
+}
+
+export function buildVisual(options = {}) {
+  const o = options && typeof options === 'object' ? options : {};
+  const pal = resolveSilkPalette(o);
+  const voxels = buildSlitRobeVoxels(pal);
+  const wearable = {
+    id: SKIRT_ID,
+    name: 'Slit Robe Skirt',
+    voxelSizeMeters: VOX_SIZE,
+    hostSlot: 'lower_outfit',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'skirt',
+    layer: 2,
+    occludesBodyRegions: [],
+    wearableParts: segmentByBone(voxels),
+  };
+
+  if (o.mode === 'wearable') {
+    return wearable;
+  }
+
+  const lodLevel = (o.lodLevel >= 1 || o.lod === 1) ? 1 : 0;
+  const grid = buildSilkGrid(voxels, lodLevel);
+  const handle = buildCraftAssetHandle(SKIRT_ID, grid, {
+    lodLevel,
     id: SKIRT_ID,
     entryId: SKIRT_ID,
     slot: 'lower_outfit',
     hostSlot: 'lower_outfit',
     mountSlots: ['skirt'],
     layer: 2,
-    shellOffsetMeters: GAP,
-    clearanceM: GAP,
+    shellOffsetMeters: 0.022,
+    clearanceM: 0.022,
     optTier: 'G-OPT12',
     hasSplitSkirt: true,
     materialId: 'silk',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
+    garmentMeta: { ...ASSET_ENTRY },
   });
+
   return {
     ...handle,
-    grid: g,
-    materialKeys: S_MATS,
+    wearable,
+    grid,
+    materialKeys: SKIRT_MATS,
     dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
+    garmentMeta: { ...ASSET_ENTRY },
+    meta: { ...ASSET_ENTRY },
   };
 }
 
-export const buildVisual = build;
+export const build = buildVisual;
 export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };

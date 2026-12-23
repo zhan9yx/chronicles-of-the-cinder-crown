@@ -165,49 +165,100 @@ export const anomalyOverrideSpec = Object.freeze({
 });
 
 function pickKarst(x, y, z) {
-  const warp = y + 2.4 * fbm2(x * 0.09, z * 0.09, 17);
+  const warp = y + 2.8 * fbm2(x * 0.09, z * 0.09, 17);
   const n = hash3i(x, y, z, 31);
-  if (warp < 6) return n < 0.5 ? 0x353b3e : 0x41484c;
-  return n < 0.45 ? 0x4e5659 : n < 0.8 ? 0x5c6669 : 0x404d49;
+  if (warp < 7) return n < 0.5 ? 0x454e54 : 0x525d63;
+  if (warp < 18) return n < 0.48 ? 0x5b666c : 0x6a767d;
+  return n < 0.45 ? 0x667278 : n < 0.8 ? 0x768287 : 0x52635f;
 }
 
 function buildGeometry(targetId = entryId, ctx = {}) {
   const effectiveCtx = ctx && typeof ctx === 'object' ? ctx : {};
   const g = grid(W, H, D, VOXEL_SIZE);
 
-  // 100% dry closed-wall hollow winding karst channel with glowing algae bank mats
-  for (let x = 0; x < W; x++) {
-    for (let z = 0; z < D; z++) {
+  // 100% dry closed-wall hollow winding karst channel with terraced mossy banks & organic glow-algae clusters
+  const heightMap = new Int16Array(W * D);
+  for (let x = 2; x < W - 2; x++) {
+    for (let z = 2; z < D - 2; z++) {
       const dx = (x - CX) / 72;
       const dz = (z - CZ) / 68;
       const r = Math.hypot(dx, dz);
-      const edge = (fbm2(x * 0.055, z * 0.055, 11) - 0.5) * 0.2;
-      if (r + edge > 0.96) continue;
+      const edge = (fbm2(x * 0.055, z * 0.055, 11) - 0.5) * 0.24;
+      const dist = r + edge;
+      if (dist > 0.96) continue;
 
-      const meander = Math.sin((z - CZ) * 0.048) * 6;
+      const meander = Math.sin((z - CZ) * 0.052) * 7.5;
       const chanDist = Math.abs(x - (CX + meander));
-      const endLip = Math.abs(z - CZ) > 50;
-      const inChan = !endLip && chanDist < 20;
+      const endLip = Math.abs(z - CZ) > 48;
+      const inChan = !endLip && chanDist < 19;
+
+      // Smooth outer skirt taper so margins slope organically down to y=0 (no vertical pancake rim)
+      const rimTaper = Math.pow(Math.max(0, Math.min(1, (0.96 - dist) / 0.28)), 0.72);
+      const asymBank = x < CX + meander ? 1.18 : 0.86;
+      const rockRidge = fbm2(x * 0.075, z * 0.075, 29) * 11.0 + fbm2(x * 0.16, z * 0.16, 43) * 4.0;
 
       let h;
       if (inChan) {
-        h = Math.round(3 + Math.pow(chanDist / 20, 2.3) * 5);
+        h = Math.round((2.5 + Math.pow(chanDist / 19, 2.0) * 6.5) * Math.max(0.45, rimTaper));
+      } else if (endLip) {
+        const lipLift = 11 + Math.min(12, (Math.abs(z - CZ) - 48) * 0.55) + rockRidge * 0.7;
+        h = Math.max(1, Math.round(lipLift * rimTaper));
       } else {
-        const bank = endLip ? 13 : 12 + Math.min(18, (chanDist - 20) * 0.55);
-        h = Math.max(4, Math.round((bank + fbm2(x * 0.09, z * 0.09, 29) * 5) * Math.max(0.35, 1 - Math.pow(Math.min(1, r / 0.96), 2.8))));
+        const terraceRaw = Math.min(26, (chanDist - 19) * 0.85 * asymBank);
+        // Subtle natural karst terrace steps
+        const terrace = terraceRaw + Math.sin(terraceRaw * 0.42) * 1.6;
+        h = Math.max(1, Math.round((10 + terrace + rockRidge) * rimTaper));
       }
+      heightMap[z * W + x] = h;
 
       for (let y = 0; y <= h; y++) {
         const isTop = y === h;
-        const glowBand = isTop && !inChan && chanDist < 27 && fbm2(x * 0.16, z * 0.16, 61) > 0.44;
+        const glowBand = isTop && !inChan && chanDist < 28 && fbm2(x * 0.15, z * 0.15, 61) > 0.47;
         if (glowBand) {
-          g.set(x, y, z, hash2i(x, z, 73) < 0.65 ? 0x4ee3c8 : 0x70a8f0, 'emissive_rune');
+          g.set(x, y, z, hash2i(x, z, 73) < 0.65 ? 0x52ebd0 : 0x76b2f5, 'emissive_rune');
         } else {
-          const moss = isTop && !inChan && fbm2(x * 0.12, z * 0.12, 83) > 0.54;
-          g.set(x, y, z, moss ? 0x355c52 : pickKarst(x, y, z), moss ? 'moss' : 'stone');
+          const moss = isTop && !inChan && fbm2(x * 0.12, z * 0.12, 83) > 0.49;
+          g.set(x, y, z, moss ? (hash2i(x, z, 89) > 0.5 ? 0x457564 : 0x396354) : pickKarst(x, y, z), moss ? 'moss' : 'stone');
         }
       }
     }
+  }
+
+  // Sculpted karst bank boulders & mossy rock outcrops to elevate silhouette
+  const outcrops = [
+    [CX - 34, CZ - 26, 10, 12, 9],
+    [CX - 42, CZ + 6, 9, 10, 11],
+    [CX - 28, CZ + 32, 8, 9, 8],
+    [CX + 32, CZ - 28, 11, 13, 9],
+    [CX + 38, CZ + 18, 9, 8, 10],
+    [CX + 18, CZ - 52, 8, 7, 7],
+    [CX - 16, CZ + 52, 7, 6, 7],
+  ];
+  for (const [ox, oz, rx, ry, rz] of outcrops) {
+    const baseH = heightMap[Math.round(oz) * W + Math.round(ox)] || 8;
+    g.ellipsoid(ox, Math.max(4, baseH - 2), oz, rx, ry, rz, (x, y, z) => (y > baseH + ry * 0.3 && fbm2(x * 0.2, z * 0.2, 97) > 0.45 ? 0x477867 : pickKarst(x, y, z)), 'stone');
+  }
+
+  // Organic raised glow-algae spore cushions & bioluminescent buds along channel margins
+  const algaeClusters = [
+    [CX - 19, CZ - 28, 3.2, 2.2, 3.0],
+    [CX - 21, CZ - 10, 2.8, 2.5, 2.8],
+    [CX - 17, CZ + 12, 3.5, 2.4, 3.2],
+    [CX - 22, CZ + 28, 2.6, 2.0, 2.5],
+    [CX + 20, CZ - 22, 3.0, 2.2, 3.4],
+    [CX + 23, CZ - 2, 3.4, 2.6, 3.0],
+    [CX + 18, CZ + 18, 2.8, 2.1, 2.8],
+    [CX + 16, CZ + 36, 3.2, 2.0, 2.6],
+    [CX - 6, CZ - 49, 3.8, 2.4, 2.8],
+    [CX + 8, CZ + 49, 3.5, 2.2, 2.8],
+  ];
+  for (let i = 0; i < algaeClusters.length; i++) {
+    const [ax, az, rx, ry, rz] = algaeClusters[i];
+    const ay = Math.max(4, heightMap[Math.round(az) * W + Math.round(ax)] || 6);
+    const col = i % 3 === 0 ? 0x78b8ff : 0x52f2d8;
+    g.ellipsoid(ax, ay, az, rx, ry, rz, col, 'emissive_rune');
+    // Smaller companion spore bulb hugging the rock
+    g.ellipsoid(ax + (i % 2 === 0 ? 3 : -3), ay + 1, az + 2, 1.8, 2.2, 1.8, 0x93f9e8, 'emissive_rune');
   }
 
   g.pruneFloatingVoxels?.({ policy: 'ground' });

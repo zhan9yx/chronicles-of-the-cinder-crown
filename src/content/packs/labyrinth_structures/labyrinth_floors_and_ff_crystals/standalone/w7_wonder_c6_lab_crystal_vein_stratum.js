@@ -1,4 +1,4 @@
-import { grid, paint, strand, finish } from '../../../../../core/VoxelV3SurfaceCraft.js';
+import { grid, finish } from '../../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c6_lab_crystal_vein_stratum';
 export const VOXEL_SIZE = 0.05;
@@ -7,16 +7,17 @@ const H = 120;
 const D = 100;
 
 const PAL = Object.freeze({
-  basaltDark: 0x1b1e26,
-  basaltMid: 0x2b303d,
-  slate: 0x3f4759,
-  slatePale: 0x586278,
-  veinDeep: 0x4b2a75,
-  veinMid: 0x7b42bd,
-  crystViolet: 0xab6eff,
-  crystCyan: 0x58e2f0,
-  crystCore: 0xdff8ff,
-  oreBrass: 0x997943,
+  basaltDark: 0x3c4352,
+  basaltMid: 0x525b6e,
+  slate: 0x6b768c,
+  slatePale: 0x8a95ab,
+  strataWarm: 0x7d7680,
+  veinDeep: 0x5f3894,
+  veinMid: 0x8e52d4,
+  crystViolet: 0xb87dff,
+  crystCyan: 0x5ce8f5,
+  crystCore: 0xe8fbff,
+  oreBrass: 0xb89352,
 });
 
 function hash3i(x, y, z, seed = 6101) {
@@ -51,6 +52,40 @@ function fbm2(x, z, baseScale, seed = 6101) {
     smoothNoise2(x, z, baseScale * 0.5, seed + 47) * 0.28 +
     smoothNoise2(x, z, baseScale * 0.25, seed + 97) * 0.16
   );
+}
+
+function addFacetedCrystal(g, x0, y0, z0, dx, dy, dz, rStart, rEnd = 0.7) {
+  const dist = Math.hypot(dx, dy, dz);
+  const steps = Math.max(1, Math.ceil(dist * 1.8));
+  for (let s = 0; s <= steps; s++) {
+    const t = s / steps;
+    const px = x0 + dx * t;
+    const py = y0 + dy * t;
+    const pz = z0 + dz * t;
+    const r = rStart + (rEnd - rStart) * Math.pow(t, 1.15);
+    const ir = Math.ceil(r + 0.5);
+    for (let ox = -ir; ox <= ir; ox++) {
+      for (let oy = -ir; oy <= ir; oy++) {
+        for (let oz = -ir; oz <= ir; oz++) {
+          // Octagonal faceted prism cross-section
+          const m = Math.max(Math.abs(ox), Math.abs(oy), Math.abs(oz));
+          const l1 = (Math.abs(ox) + Math.abs(oy) + Math.abs(oz)) * 0.55;
+          if (m <= r && l1 <= r * 1.05) {
+            const vx = Math.round(px + ox);
+            const vy = Math.round(py + oy);
+            const vz = Math.round(pz + oz);
+            if (vx >= 0 && vx < W && vy >= 0 && vy < H && vz >= 0 && vz < D) {
+              const isTip = t > 0.78;
+              const isMid = t > 0.42;
+              const col = isTip ? PAL.crystCore : isMid ? PAL.crystCyan : PAL.crystViolet;
+              const mat = isTip ? 'emissive_lamp' : 'mineral';
+              g.set(vx, vy, vz, col, mat);
+            }
+          }
+        }
+      }
+    }
+  }
 }
 
 export const fluidContainers = Object.freeze([]);
@@ -113,57 +148,73 @@ function buildGrid() {
   const cx = W * 0.5;
   const cz = D * 0.5;
 
-  // 1. Terraced labyrinth rock stratum wall & stepped apron
+  // 1. Terraced 360-degree labyrinth rock stratum outcrop with beveled back/side strata
+  //    (eliminates flat angular prism back wall & dark albedo)
   for (let x = 4; x < W - 4; x++) {
-    for (let z = 6; z < D - 6; z++) {
+    for (let z = 4; z < D - 4; z++) {
       const dx = x - cx;
       const dz = z - cz;
-      const n = fbm2(x, z, 16, 6203);
-      const backWeight = Math.max(0, Math.min(1, (cz + 18 - z) / 48));
-      const sideFade = 1.0 - Math.max(0, (Math.abs(dx) - 34) / 22);
-      if (sideFade <= 0.05 && n < 0.5) continue;
+      const n = fbm2(x, z, 14, 6203);
+      const ridge = fbm2(x * 0.7 + 13, z * 0.7 - 9, 9, 6379);
 
-      let topY = Math.round((8 + backWeight * 84 + n * 16) * sideFade);
+      // Peak sits slightly behind center so front slopes down for hero view AND rear tapers organically down
+      const peakZ = cz - 14;
+      const distFromPeakZ = z - peakZ;
+      const frontSlope = distFromPeakZ >= 0 ? Math.max(0, 1 - distFromPeakZ / 56) : Math.max(0, 1 + distFromPeakZ / 34);
+      const sideFade = Math.max(0, 1 - Math.max(0, Math.abs(dx) - 24) / 30);
+      if (sideFade <= 0.04 || frontSlope <= 0.04) continue;
+
+      const rawH = (12 + Math.pow(frontSlope, 0.85) * 84 + ridge * 18) * Math.pow(sideFade, 0.82) + n * 10;
+      // Quantize softly into beveled geological rock strata steps
+      const step = 6;
+      let topY = Math.round(Math.floor(rawH / step) * step + Math.min(step - 1, (rawH % step) * 0.75));
       topY = Math.min(H - 12, Math.max(0, topY));
       if (topY < 2) continue;
 
       for (let y = 0; y <= topY; y++) {
         const veinCoord = Math.abs(dx * 0.65 + (y - 44) * 0.78 + Math.sin(z * 0.14) * 8);
-        const onVein = veinCoord < 4.5 && z > 18 && y > 12;
-        const veinEdge = veinCoord >= 4.5 && veinCoord < 8.5 && z > 18 && y > 12;
-        const strata = fbm2(x * 0.4, y, 7, 6311);
-        let col = strata > 0.62 ? PAL.slatePale : strata > 0.36 ? PAL.slate : PAL.basaltMid;
-        if (y < 14 && strata < 0.4) col = PAL.basaltDark;
-        if (onVein) col = strata > 0.66 ? PAL.crystCyan : strata > 0.34 ? PAL.crystViolet : PAL.veinMid;
-        else if (veinEdge) col = strata > 0.68 ? PAL.oreBrass : PAL.veinDeep;
-        g.set(x, y, z, col, 'mineral');
+        const onVein = veinCoord < 4.8 && y > 10 && z > 20;
+        const veinEdge = veinCoord >= 4.8 && veinCoord < 9.0 && y > 10 && z > 20;
+        // Secondary diagonal vein wrapping onto the rear rock outcrop
+        const rearVein = Math.abs(dx * 0.55 - (y - 36) * 0.82 + Math.cos(z * 0.18) * 6);
+        const onRearVein = rearVein < 3.4 && z <= 32 && y > 12 && y < topY - 4;
+
+        const strataBand = Math.sin(y * 0.34 + fbm2(x * 0.35, z * 0.35, 8, 6311) * 4.5);
+        const detail = fbm2(x * 0.45, y + z * 0.2, 6, 6451);
+
+        let col = strataBand > 0.35 ? PAL.slatePale : strataBand > -0.25 ? PAL.slate : PAL.basaltMid;
+        if (detail > 0.72 && strataBand > 0.05) col = PAL.strataWarm;
+        if (y < 10 && strataBand < -0.2) col = PAL.basaltDark;
+
+        let mat = 'mineral';
+        if (onVein || onRearVein) {
+          col = detail > 0.68 ? PAL.crystCyan : detail > 0.32 ? PAL.crystViolet : PAL.veinMid;
+          if (detail > 0.78) mat = 'emissive_lamp';
+        } else if (veinEdge) {
+          col = detail > 0.66 ? PAL.oreBrass : PAL.veinDeep;
+        }
+        g.set(x, y, z, col, mat);
       }
     }
   }
 
-  // 2. Faceted erupting crystal clusters shooting diagonally out of the vein
+  // 2. Faceted thick erupting crystal clusters shooting boldly out of the front & rear veins
   const clusters = [
-    { x: cx - 18, y: 22, z: cz + 14, dx: 8, dy: 28, dz: 14, r: 3.4 },
-    { x: cx - 8, y: 36, z: cz + 10, dx: -10, dy: 34, dz: 16, r: 4.2 },
-    { x: cx + 4, y: 46, z: cz + 8, dx: 12, dy: 36, dz: 18, r: 4.6 },
-    { x: cx + 18, y: 58, z: cz + 4, dx: -9, dy: 30, dz: 14, r: 3.6 },
-    { x: cx + 14, y: 28, z: cz + 18, dx: 10, dy: 24, dz: 12, r: 3.0 },
-    { x: cx - 26, y: 18, z: cz + 18, dx: -6, dy: 22, dz: 10, r: 2.8 },
+    { x: cx - 18, y: 18, z: cz + 18, dx: 7, dy: 30, dz: 18, r: 3.6 },
+    { x: cx - 8, y: 30, z: cz + 14, dx: -9, dy: 36, dz: 20, r: 4.4 },
+    { x: cx + 4, y: 38, z: cz + 12, dx: 11, dy: 38, dz: 20, r: 4.7 },
+    { x: cx + 18, y: 48, z: cz + 8, dx: -8, dy: 32, dz: 18, r: 3.8 },
+    { x: cx + 14, y: 20, z: cz + 22, dx: 9, dy: 26, dz: 16, r: 3.2 },
+    { x: cx - 26, y: 12, z: cz + 24, dx: -6, dy: 24, dz: 14, r: 3.0 },
+    // Rear outcrop companion crystals so BACK 3/4 is cohesive
+    { x: cx - 12, y: 26, z: cz - 30, dx: -7, dy: 24, dz: -14, r: 3.3 },
+    { x: cx + 14, y: 20, z: cz - 32, dx: 8, dy: 21, dz: -13, r: 2.9 },
   ];
   for (const cl of clusters) {
-    const pts = [
-      [cl.x, cl.y, cl.z],
-      [cl.x + cl.dx * 0.5, cl.y + cl.dy * 0.55, cl.z + cl.dz * 0.5],
-      [cl.x + cl.dx, cl.y + cl.dy, cl.z + cl.dz],
-    ];
-    strand(g, pts, {
-      radiusStart: cl.r,
-      radiusEnd: 0.7,
-      colorFn: (t) => (t > 0.78 ? PAL.crystCore : t > 0.45 ? PAL.crystCyan : PAL.crystViolet),
-    }, 0, 'mineral');
+    addFacetedCrystal(g, cl.x, cl.y, cl.z, cl.dx, cl.dy, cl.dz, cl.r, 0.7);
   }
 
-  paint(g, 'glaze', { seed: 6421, strength: 0.14 });
+  g.pruneFloatingVoxels?.({ policy: 'ground' });
   return g;
 }
 

@@ -257,7 +257,7 @@ function paintRopeSegment(g, p0, p1, radius) {
         const cy = p0[1] + (p1[1] - p0[1]) * t;
         const cz = p0[2] + (p1[2] - p0[2]) * t;
         const hex = (i & 2) === 0 ? PALETTE.hempRope : PALETTE.hempDark;
-        paintEllipsoid(g, cx, cy, cz, radius, radius, radius, 'timber', hex, 'default');
+        paintEllipsoid(g, cx, cy, cz, radius, radius, radius, 'timber', hex, 'timber');
     }
 }
 
@@ -265,7 +265,7 @@ function buildBaseGrid() {
     const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
 
     // 1. Cobblestone Corner Guard Apron (exact envelope X=4..63, Z=6..49, y=0..4)
-    paintBox(g, ENV_X0, 0, ENV_Z0, ENV_X1, 4, ENV_Z1, 'ashlar', cobbleTone, 'default');
+    paintBox(g, ENV_X0, 0, ENV_Z0, ENV_X1, 4, ENV_Z1, 'ashlar', cobbleTone, 'stone');
     // Iron-rimmed wheel-guard curb strip along front +Z edge
     paintBox(g, ENV_X0 + 1, 4, ENV_Z1 - 1, ENV_X1 - 1, 5, ENV_Z1 - 1, 'metal', PALETTE.ironDark, 'forged_metal');
 
@@ -279,13 +279,13 @@ function buildBaseGrid() {
             for (let dx = -r; dx <= r; dx++) {
                 if (Math.abs(dx) + Math.abs(dz) <= Math.round(r * 1.45)) {
                     const col = paint('ashlar', PALETTE.bluestoneDark)(px + dx, y, pz + dz);
-                    g.set(px + dx, y, pz + dz, col, 'default');
+                    g.set(px + dx, y, pz + dz, col, 'stone');
                 }
             }
         }
     }
     // Main chamfered square bluestone shaft (y=13..50)
-    paintBox(g, px - 8, 13, pz - 8, px + 8, 50, pz + 8, 'ashlar', bluestoneTone, 'default');
+    paintBox(g, px - 8, 13, pz - 8, px + 8, 50, pz + 8, 'ashlar', bluestoneTone, 'stone');
     for (const sx of [-8, 8]) {
         for (const sz of [-8, 8]) {
             clearBox(g, px + sx, 14, pz + sz, px + sx, 49, pz + sz);
@@ -306,16 +306,16 @@ function buildBaseGrid() {
     }
 
     // Carved stepped lotus granite capital collar (y=51..56)
-    paintBox(g, px - 9, 51, pz - 9, px + 9, 52, pz + 9, 'ashlar', PALETTE.bluestoneLight, 'default');
-    paintBox(g, px - 10, 53, pz - 10, px + 10, 56, pz + 10, 'ashlar', PALETTE.granitePale, 'default');
+    paintBox(g, px - 9, 51, pz - 9, px + 9, 52, pz + 9, 'ashlar', PALETTE.bluestoneLight, 'stone');
+    paintBox(g, px - 10, 53, pz - 10, px + 10, 56, pz + 10, 'ashlar', PALETTE.granitePale, 'stone');
 
     // 3. Sculpted Crouching Stone Guardian Lion Finial atop Bollard (y=57..75)
-    paintEllipsoid(g, px, 62, pz - 1, 6.5, 5.5, 7.5, 'ashlar', PALETTE.bluestoneLight, 'default');
-    paintEllipsoid(g, px, 69, pz + 2, 6.0, 5.5, 6.0, 'ashlar', PALETTE.granitePale, 'default');
+    paintEllipsoid(g, px, 62, pz - 1, 6.5, 5.5, 7.5, 'ashlar', PALETTE.bluestoneLight, 'stone');
+    paintEllipsoid(g, px, 69, pz + 2, 6.0, 5.5, 6.0, 'ashlar', PALETTE.granitePale, 'stone');
     // Mane curls, carved ears, eyes, and crouched forepaws
     for (const s of [-1, 1]) {
-        paintEllipsoid(g, px + s * 4.5, 73, pz + 1, 2.0, 2.5, 2.0, 'ashlar', PALETTE.bluestoneMid, 'default');
-        paintBox(g, px + s * 3, 57, pz + 4, px + s * 5, 62, pz + 8, 'ashlar', PALETTE.bluestoneLight, 'default');
+        paintEllipsoid(g, px + s * 4.5, 73, pz + 1, 2.0, 2.5, 2.0, 'ashlar', PALETTE.bluestoneMid, 'stone');
+        paintBox(g, px + s * 3, 57, pz + 4, px + s * 5, 62, pz + 8, 'ashlar', PALETTE.bluestoneLight, 'stone');
         paintBox(g, px + s * 2, 70, pz + 7, px + s * 3, 71, pz + 8, 'metal', PALETTE.ironDark, 'forged_metal');
     }
     // Gleaming brass brocade ball held beneath the lion's front paws
@@ -329,9 +329,9 @@ function buildBaseGrid() {
     paintBox(g, px - 2, 38, pz + 8, px + 2, 41, pz + 11, 'metal', PALETTE.ironMid, 'forged_metal');
 
     // Coiled braided hemp tether rope wrapped around upper waist (y=42..45) & draping down to cobbles
-    paintBox(g, px - 9, 43, pz - 9, px + 9, 45, pz + 9, 'timber', (x, y, z) => ((x + z) & 1) === 0 ? PALETTE.hempRope : PALETTE.hempDark, 'default');
+    paintBox(g, px - 9, 43, pz - 9, px + 9, 45, pz + 9, 'timber', (x, y, z) => ((x + z) & 1) === 0 ? PALETTE.hempRope : PALETTE.hempDark, 'timber');
     clearBox(g, px - 7, 43, pz - 7, px + 7, 45, pz + 7);
-    paintBox(g, px - 7, 43, pz - 7, px + 7, 45, pz + 7, 'ashlar', bluestoneTone, 'default');
+    paintBox(g, px - 7, 43, pz - 7, px + 7, 45, pz + 7, 'ashlar', bluestoneTone, 'stone');
     // Draped rope tail from right tie-bar end down onto the cobblestone apron
     paintRopeSegment(g, [px + 10, 39, pz + 2], [px + 12, 26, pz + 8], 1.7);
     paintRopeSegment(g, [px + 12, 26, pz + 8], [px + 13, 14, pz + 12], 1.7);
@@ -340,21 +340,21 @@ function buildBaseGrid() {
 
     // 5. Right: Iron-Banded Oak Hay-and-Oats Feed Trough (X=36..60, Z=14..41, y=5..28)
     for (const [lx, lz] of [[37, 15], [56, 15], [37, 37], [56, 37]]) {
-        paintBox(g, lx, 5, lz, lx + 3, 27, lz + 3, 'timber', PALETTE.darkOak, 'default');
+        paintBox(g, lx, 5, lz, lx + 3, 27, lz + 3, 'timber', PALETTE.darkOak, 'timber');
     }
-    paintBox(g, 36, 12, 14, 60, 26, 41, 'timber', woodTone, 'default');
+    paintBox(g, 36, 12, 14, 60, 26, 41, 'timber', woodTone, 'timber');
     // Forged-iron reinforcement bands around feed trough
     paintBox(g, 35, 14, 13, 61, 16, 42, 'metal', PALETTE.ironDark, 'forged_metal');
     paintBox(g, 35, 24, 13, 61, 25, 42, 'metal', PALETTE.ironMid, 'forged_metal');
     // Hollow trough cavity & fill with heaped golden hay + feed carrots
     clearBox(g, 39, 16, 17, 57, 27, 38);
-    paintBox(g, 39, 16, 17, 57, 23, 38, 'plaster', (x, y, z) => (((x + y + z) & 2) === 0 ? PALETTE.wheatGold : PALETTE.dryHay), 'default');
-    paintEllipsoid(g, 48, 24, 27.5, 7.5, 3.2, 7.0, 'plaster', (x, y, z) => (((x * 3 + z) & 2) === 0 ? PALETTE.wheatGold : PALETTE.dryHay), 'default');
+    paintBox(g, 39, 16, 17, 57, 23, 38, 'plaster', (x, y, z) => (((x + y + z) & 2) === 0 ? PALETTE.wheatGold : PALETTE.dryHay), 'plaster');
+    paintEllipsoid(g, 48, 24, 27.5, 7.5, 3.2, 7.0, 'plaster', (x, y, z) => (((x * 3 + z) & 2) === 0 ? PALETTE.wheatGold : PALETTE.dryHay), 'plaster');
     // Feed carrots tucked into the hay
     paintRopeSegment(g, [43, 26, 24], [48, 27, 29], 1.4);
     paintRopeSegment(g, [51, 26, 23], [55, 27, 28], 1.4);
-    paintBox(g, 44, 26, 25, 47, 27, 28, 'tile', PALETTE.carrotOrange, 'default');
-    paintBox(g, 52, 26, 24, 54, 27, 27, 'tile', PALETTE.carrotOrange, 'default');
+    paintBox(g, 44, 26, 25, 47, 27, 28, 'tile', PALETTE.carrotOrange, 'tile');
+    paintBox(g, 52, 26, 24, 54, 27, 27, 'tile', PALETTE.carrotOrange, 'tile');
 
     // 6. Grounded Wrought-Iron Alley Corner Watch-Lantern on Front-Right Post (emissive_glow 2x3x2 >= 2x2x2)
     paintBox(g, 56, 28, 37, 59, 29, 40, 'metal', PALETTE.ironDark, 'forged_metal');
@@ -446,6 +446,14 @@ export function build(id = entryId, ctx = {}) {
 
     // Pivot-centered kinetic hitching ring (ZERO double offset)
     attachKineticChild(handle, RING_NODE, ringGrid, [wx(22), wy(39.5), wz(38.5)], +(8.5 * VS).toFixed(5), lodLevel);
+
+    handle.voxelSizeMeters = VS;
+    handle.metrics = Object.freeze({
+        ...handle.stats,
+        voxelSizeMeters: VS,
+        minY: handle.bounds?.min?.y ?? 0,
+        bounds: handle.bounds,
+    });
 
     return handle;
 }

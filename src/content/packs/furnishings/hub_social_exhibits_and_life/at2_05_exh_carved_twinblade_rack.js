@@ -239,6 +239,12 @@ function createPalette() {
     ironDark: paint('metal', 0x2e333c),
     velvetBlue: paint('ashlar', 0x274975),
     ivoryPlaque: paint('ashlar', 0xede5d3),
+    steelDark: paint('metal', 0x5c6674),
+    steelMid: paint('metal', 0x9aa6b5),
+    steelBright: paint('metal', 0xd6e0ea),
+    leatherDark: paint('timber', 0x381d18),
+    leatherCrimson: paint('timber', 0x6b2220),
+    jewelRuby: paint('ashlar', 0xa82032),
   };
 }
 
@@ -344,6 +350,68 @@ function buildRackVoxels(g, P) {
   g.box(26, 82, 22, 69, 85, 25, P.walnutDeep);
   g.box(34, 86, 22, 61, 87, 25, P.walnutWarm);
   g.box(43, 83, 21, 52, 87, 26, P.brassBright, MAT_METAL);
+
+  // 5. Two titular forged-steel blades seated horizontally across the velvet-lined U-fork cradles (z = 29..31)
+  buildTwinBlades(g, P);
+}
+
+/**
+ * Seat a pair of detailed carved-hilt forged steel twinblades horizontally across
+ * both cradle tiers (lower tier rests on y=55, upper tier rests on y=75, centered at z=30).
+ */
+function buildTwinBlades(g, P) {
+  // --- Lower Tier: Knight's Longsword (hilt LEFT, tip RIGHT) resting on y=55..57 ---
+  const ly = 55;
+  // Faceted brass & ruby wheel pommel (x = 5..8)
+  g.box(5, ly, 29, 8, ly + 2, 31, P.brassBright, MAT_METAL);
+  g.box(6, ly + 1, 29, 7, ly + 1, 31, P.jewelRuby);
+  g.box(4, ly + 1, 30, 4, ly + 1, 30, P.bronzeAged, MAT_METAL);
+  // Leather-wrapped grip with brass wire collar rings (x = 9..15)
+  g.box(9, ly, 29, 15, ly + 2, 31, P.leatherDark);
+  g.box(12, ly, 29, 12, ly + 2, 31, P.brassBright, MAT_METAL);
+  g.box(15, ly - 1, 29, 15, ly + 3, 31, P.bronzeAged, MAT_METAL);
+  // Flared gilded-brass crossguard quillons just outside left cradle (x = 16..18, y = 50..62)
+  g.box(16, ly - 5, 29, 18, ly + 7, 31, P.brassBright, MAT_METAL);
+  g.box(16, ly - 1, 28, 18, ly + 3, 32, P.bronzeAged, MAT_METAL);
+  // Upturned decorative quillon finials
+  g.box(17, ly - 6, 29, 19, ly - 5, 31, P.brassBright, MAT_METAL);
+  g.box(17, ly + 7, 29, 19, ly + 8, 31, P.brassBright, MAT_METAL);
+  // Steel blade resting directly on both velvet cradles (x = 19..79, y = 55..57, z = 29..31)
+  g.box(19, ly, 30, 79, ly + 2, 30, P.steelBright, MAT_METAL);
+  g.box(19, ly + 1, 29, 74, ly + 1, 31, P.steelMid, MAT_METAL);
+  // Darkened central fuller groove & brass ricasso collar
+  g.box(25, ly + 1, 30, 68, ly + 1, 30, P.steelDark, MAT_METAL);
+  g.box(19, ly, 29, 20, ly + 2, 31, P.bronzeAged, MAT_METAL);
+  // Tapered spear-point tip (x = 80..90)
+  g.box(80, ly, 30, 84, ly + 2, 30, P.steelBright, MAT_METAL);
+  g.box(85, ly + 1, 30, 90, ly + 1, 30, P.steelBright, MAT_METAL);
+
+  // --- Upper Tier: Ceremonial Warblade (hilt RIGHT, tip LEFT) resting on y=75..77 ---
+  const uy = 75;
+  // Faceted brass & ruby acorn pommel (x = 87..90)
+  g.box(87, uy, 29, 90, uy + 2, 31, P.brassBright, MAT_METAL);
+  g.box(88, uy + 1, 29, 89, uy + 1, 31, P.jewelRuby);
+  g.box(91, uy + 1, 30, 91, uy + 1, 30, P.bronzeAged, MAT_METAL);
+  // Crimson leather grip with gilded wire rings (x = 80..86)
+  g.box(80, uy, 29, 86, uy + 2, 31, P.leatherCrimson);
+  g.box(83, uy, 29, 83, uy + 2, 31, P.brassBright, MAT_METAL);
+  g.box(80, uy - 1, 29, 80, uy + 3, 31, P.bronzeAged, MAT_METAL);
+  // Swept gilded-brass crossguard just outside right cradle (x = 77..79, y = 70..82)
+  g.box(77, uy - 5, 29, 79, uy + 7, 31, P.brassBright, MAT_METAL);
+  g.box(77, uy - 1, 28, 79, uy + 3, 32, P.bronzeAged, MAT_METAL);
+  // Swept quillon tips pointing toward blade tip
+  g.box(75, uy - 6, 29, 77, uy - 5, 31, P.brassBright, MAT_METAL);
+  g.box(75, uy + 7, 29, 77, uy + 8, 31, P.brassBright, MAT_METAL);
+  // Slightly broader steel warblade resting squarely across both cradles (x = 16..76)
+  g.box(16, uy, 30, 76, uy + 3, 30, P.steelBright, MAT_METAL);
+  g.box(18, uy + 1, 29, 76, uy + 2, 31, P.steelMid, MAT_METAL);
+  // Recessed dark fuller & gilded rune band near ricasso
+  g.box(26, uy + 1, 30, 70, uy + 2, 30, P.steelDark, MAT_METAL);
+  g.box(74, uy, 29, 76, uy + 3, 31, P.bronzeAged, MAT_METAL);
+  g.box(64, uy + 1, 29, 67, uy + 2, 31, P.brassBright, MAT_METAL);
+  // Tapered clip-point blade tip (x = 5..15)
+  g.box(11, uy, 30, 15, uy + 2, 30, P.steelBright, MAT_METAL);
+  g.box(5, uy + 1, 30, 10, uy + 1, 30, P.steelBright, MAT_METAL);
 }
 
 function alignFloorToZero(handle) {

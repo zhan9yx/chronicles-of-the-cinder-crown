@@ -95,29 +95,70 @@ function buildVoxelGrid() {
     g.set(ix, iy, iz, col, mat);
   };
 
-  // 1. Grounded quarry rock floor apron at y = 0
-  for (let x = 6; x < W - 6; x++) {
-    for (let z = 6; z < D - 10; z++) {
-      const topY = 3 + (hash2i(x, z, 9323) > 0.72 ? 1 : 0);
+  // 1. Grounded organic quarry rock floor apron at y = 0 with tapered edges
+  for (let x = 2; x < W - 2; x++) {
+    for (let z = 2; z < D - 4; z++) {
+      const dx = (x - CX) / 36;
+      const dz = (z - (CZ - 2)) / 33;
+      const dist = Math.hypot(dx, dz) + (hash2i(x >> 2, z >> 2, 9321) - 0.5) * 0.22;
+      if (dist > 0.98) continue;
+      const taper = Math.max(0.25, Math.min(1.0, (0.98 - dist) / 0.22));
+      const bump = Math.sin(x * 0.18) * Math.cos(z * 0.16) * 1.1 + (hash2i(x, z, 9323) > 0.72 ? 1 : 0);
+      const topY = Math.max(1, Math.round((3.2 + bump) * taper));
       for (let y = 0; y <= topY; y++) {
         setV(x, y, z, pick(PAL.floorRock, hash3i(x, y, z, 9337)), 'stone');
       }
     }
   }
 
-  // 2. Ochre-red layered cliff wall with a deep recessed vertical lift shaft
-  for (let x = 6; x < W - 6; x++) {
-    for (let y = 0; y < H - 4; y++) {
-      const strata = Math.sin(y * 0.22 + hash2i(x, y, 9341) * 0.2) * 0.5 + 0.5;
+  // 2. Terraced ochre-red stratified cliff outcrop with organic rear/side buttresses & recessed lift shaft
+  for (let y = 0; y < H - 2; y++) {
+    const baseFlare = Math.pow(Math.max(0, 1 - y / 28), 1.6) * 10;
+    const topTaper = y > 74 ? ((y - 74) / 28) * 6 : 0;
+    for (let x = 2; x < W - 2; x++) {
+      const nx = (x - CX) / 35;
+      const sideWave = Math.sin(y * 0.14 + (x > CX ? 0.9 : 2.7)) * 0.08 + Math.sin(y * 0.06) * 0.07;
+      const xLimit = 0.96 - (y / H) * 0.16 + sideWave + (y < 22 ? (22 - y) / 90 : 0);
+      if (Math.abs(nx) > xLimit) continue;
+
+      // Keep top crest higher around the shaft shoulders, sloping organically at outer edges
+      const crag = Math.sin(x * 0.19) * 3.5 + Math.cos(x * 0.085 + 1.2) * 5.0;
+      const maxTop = Math.round(97 - Math.max(0, Math.abs(nx) - 0.55) * 30 + crag);
+      if (y > maxTop) continue;
+
+      const strata = Math.sin(y * 0.22 + Math.sin(x * 0.11) * 0.9) * 0.5 + 0.5;
       const inShaft = Math.abs(x - CX) <= 15 && y >= 4 && y <= 84;
-      const zBack = 8;
-      const zFront = inShaft ? 18 : 34 + Math.round(strata * 3);
+      const buttress = Math.sin(x * 0.21 + 0.6) * 2.8 + Math.cos(y * 0.13 + x * 0.07) * 1.8;
+
+      const zBack = Math.max(
+        2,
+        Math.round(11 - baseFlare * 0.75 + topTaper * 0.8 + buttress * 0.65 - (strata > 0.65 ? 2 : 0))
+      );
+      const sideShoulderFlare = Math.abs(x - CX) > 16 && y < 20 ? (20 - y) * 0.38 : 0;
+      const zFront = inShaft
+        ? 18
+        : Math.round(33 + sideShoulderFlare - topTaper * 0.4 + strata * 3.5 + Math.sin(x * 0.15) * 1.8);
+      if (zBack > zFront) continue;
+
       for (let z = zBack; z <= zFront; z++) {
         const isBand = strata > 0.68;
-        const col = isBand ? PAL.ochreCliff[2] : PAINT_CLIFF(x, y, z);
+        const isDeepShadow = strata < 0.22;
+        const col = isBand ? PAL.ochreCliff[2] : (isDeepShadow ? PAL.ochreCliff[3] : PAINT_CLIFF(x, y, z));
         setV(x, y, z, col, 'stone');
       }
     }
+  }
+
+  // Organic talus boulders grounding the side flanks and rear cliff base
+  const talus = [
+    [CX - 28, 34, 6.5, 4.5, 5.5],
+    [CX - 22, 41, 4.5, 3.0, 4.2],
+    [CX + 29, 36, 5.5, 4.2, 5.0],
+    [CX - 18, 8, 7.0, 5.0, 4.8],
+    [CX + 16, 7, 6.5, 4.8, 4.5],
+  ];
+  for (const [tx, tz, rx, ry, rz] of talus) {
+    g.ellipsoid(tx, 3, tz, rx, ry, rz, (x, y, z) => pick(PAL.ochreCliff, hash3i(x, y, z, 9403)), 'stone');
   }
 
   // 3. Overhead iron pulley beam spanning the top of the recessed shaft

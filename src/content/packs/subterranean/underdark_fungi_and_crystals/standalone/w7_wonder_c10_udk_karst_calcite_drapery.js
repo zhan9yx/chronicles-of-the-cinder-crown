@@ -119,21 +119,23 @@ export const atomicSpec = Object.freeze({
 export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VOXEL_SIZE);
 
-  const karstDark = [0x3d4045, 0x4e5257, 0x2f3236];
-  const karstWarm = [0x786e60, 0x8a7f6f, 0x665e52];
+  // Lightened readable limestone & warm flowstone palette
+  const karstDark = [0x50565e, 0x616872, 0x454a52];
+  const karstWarm = [0x8c806e, 0x9e917d, 0x766b5b];
   const calciteIvory = [0xebe3d3, 0xdfd5c1, 0xd4c7b0];
   const calciteGold = [0xc9b086, 0xb89d72];
-  const ashlar = paint('ashlar', 0x5c5852);
+  const ashlar = paint('ashlar', 0x6e6961);
   const cx = W * 0.5;
 
-  // 1. Grounded karst cavern floor pad (y = 0)
-  for (let z = 6; z < D - 6; z++) {
+  // 1. Grounded uneven karst cavern floor pad (y = 0) with tapered edges
+  for (let z = 4; z < D - 6; z++) {
     for (let x = 6; x < W - 6; x++) {
-      const dx = (x - cx) / 54;
-      const dz = (z - D * 0.5) / 42;
-      const r = Math.hypot(dx, dz) + (fbm2(x * 0.055, z * 0.055, 107) - 0.5) * 0.24;
+      const dx = (x - cx) / 55;
+      const dz = (z - D * 0.48) / 44;
+      const r = Math.hypot(dx, dz) + (fbm2(x * 0.055, z * 0.055, 107) - 0.5) * 0.26;
       if (r > 1.0) continue;
-      const h = Math.max(2, Math.round(3 + fbm2(x * 0.08, z * 0.08, 223) * 3));
+      const taper = Math.max(0.25, Math.min(1.0, (1.0 - r) / 0.22));
+      const h = Math.max(1, Math.round((4.0 + fbm2(x * 0.08, z * 0.08, 223) * 3.5) * taper));
       for (let y = 0; y <= h; y++) {
         const n = hash3i(x, y, z, 311);
         g.set(x, y, z, n > 0.78 ? ashlar(x, y, z) : pickPalette(n, karstDark), 'stone');
@@ -141,24 +143,55 @@ export function build(id = entryId, ctx = {}) {
     }
   }
 
-  // 2. Rear limestone cliff wall + overhanging flowstone ceiling shelf
-  for (let y = 2; y <= 116; y++) {
-    for (let x = 14; x <= W - 14; x++) {
-      const nx = (x - cx) / 48;
-      if (Math.abs(nx) > 0.98) continue;
-      const isShelf = y >= 94;
-      const zFront = isShelf
-        ? Math.round(58 + (fbm2(x * 0.09, y * 0.08, 409) - 0.5) * 10)
-        : Math.round(30 + (fbm2(x * 0.08, y * 0.07, 431) - 0.5) * 8);
-      for (let z = 12; z <= zFront; z++) {
+  // 2. Organic karst limestone cliff wall curving smoothly into a domed overhanging brow
+  for (let y = 0; y <= 122; y++) {
+    const baseFlare = Math.pow(Math.max(0, 1 - y / 30), 1.65) * 14;
+    const crownTaper = y > 102 ? ((y - 102) / 20) * 12 : 0;
+    for (let x = 8; x <= W - 8; x++) {
+      const nx = (x - cx) / 52;
+      const sideNoise = (fbm2(y * 0.075, x > cx ? 2.1 : 8.7, 397) - 0.5) * 0.20;
+      const sideLimit = 0.96 - (y / 122) * 0.14 + sideNoise + (y < 24 ? (24 - y) / 130 : 0);
+      if (Math.abs(nx) > sideLimit) continue;
+
+      // Irregular arched rock crest above the overhang (eliminates square flat top box)
+      const crest = Math.round(115 * (1 - nx * nx * 0.22) + (fbm2(x * 0.075, 1.9, 409) - 0.35) * 14);
+      if (y > crest) continue;
+
+      // Smoothly arched overhang curve rather than a hard 90-degree rectangular shelf
+      const browCurve = y >= 78 ? Math.sin(Math.min(1, (y - 78) / 24) * Math.PI * 0.5) : 0;
+      const browArchX = 1 - nx * nx * 0.28;
+      const zFrontBase = 32 + (fbm2(x * 0.08, y * 0.07, 431) - 0.5) * 8 + (y < 14 ? (14 - y) * 0.5 : 0);
+      const zFront = Math.round(
+        zFrontBase + browCurve * 30 * browArchX - crownTaper * 0.9 + (browCurve > 0.2 ? (fbm2(x * 0.11, y * 0.09, 443) - 0.5) * 9 : 0)
+      );
+
+      // Stepped karst limestone relief & vertical buttresses on the rear wall
+      const strataStep = Math.sin(y * 0.19 + fbm2(x * 0.06, y * 0.04, 457) * 2.1) * 3.0;
+      const rearButtress = Math.sin(x * 0.15 + fbm2(x * 0.04, y * 0.04, 467) * 2.2) * 4.5;
+      const zBack = Math.max(
+        3,
+        Math.round(
+          20 - baseFlare + crownTaper * 0.9 + strataStep * 0.8 + rearButtress + (fbm2(x * 0.075, y * 0.08, 479) - 0.5) * 9
+        )
+      );
+      if (zBack > zFront) continue;
+
+      const isWarmZone = browCurve > 0.35 || (Math.sin(y * 0.22 + x * 0.05) > 0.65);
+      for (let z = zBack; z <= zFront; z++) {
         const n = hash3i(x, y, z, 503);
-        const col = isShelf ? pickPalette(n, karstWarm) : (n > 0.76 ? ashlar(x, y, z) : pickPalette(n, karstDark));
+        const col = isWarmZone
+          ? pickPalette(n, karstWarm)
+          : (n > 0.76 ? ashlar(x, y, z) : pickPalette(n, karstDark));
         g.set(x, y, z, col, 'mineral');
       }
     }
   }
 
-  // 3. Five tapered calcite drapery curtains hanging from the overhang shelf
+  // Grounding flowstone buttress mounds along the lower rear/side base
+  g.ellipsoid(cx - 38, 6, 36, 9, 8, 8, karstWarm[2], 'mineral');
+  g.ellipsoid(cx + 39, 6, 34, 8, 7, 7, karstDark[1], 'stone');
+
+  // 3. Five tapered calcite drapery curtains hanging from the organic overhang brow
   const folds = [
     { x: 28, len: 54, body: calciteIvory[0], tip: 0x99f6e4 },
     { x: 45, len: 68, body: calciteIvory[1], tip: 0xa5f3fc },
@@ -168,8 +201,8 @@ export function build(id = entryId, ctx = {}) {
   ];
   for (const f of folds) {
     const botY = Math.max(16, 94 - f.len);
-    for (let y = 94; y >= botY; y--) {
-      const t = (94 - y) / Math.max(1, f.len);
+    for (let y = 96; y >= botY; y--) {
+      const t = Math.max(0, (94 - y) / Math.max(1, f.len));
       const rad = Math.max(1.0, 5.2 * (1 - t * 0.72));
       const waveZ = 48 + Math.sin(t * Math.PI * 1.4) * 3.5;
       const col = t > 0.88 ? f.tip : f.body;
@@ -177,9 +210,12 @@ export function build(id = entryId, ctx = {}) {
       g.ellipsoid(f.x, y, Math.round(waveZ), rad, 1, rad * 1.35, col, mat);
     }
     // Thin connecting calcite sheet rib back toward the cliff wall
-    strand(g, [[f.x, 92, 46], [f.x, Math.max(24, botY + 12), 40]], calciteIvory[2], 1, 'bone');
+    strand(g, [[f.x, 93, 46], [f.x, Math.max(24, botY + 12), 38]], calciteIvory[2], 1, 'bone');
+    // Subtle paired flowstone stalagmite nub directly below drip tip on the cavern floor
+    g.ellipsoid(f.x, 5, 48, 2.8, 3.8, 2.8, karstWarm[0], 'mineral');
   }
 
+  g.pruneFloatingVoxels?.({ policy: 'ground' });
   return finish(id, g, ctx, {
     fluidContainers,
     fluidSources,

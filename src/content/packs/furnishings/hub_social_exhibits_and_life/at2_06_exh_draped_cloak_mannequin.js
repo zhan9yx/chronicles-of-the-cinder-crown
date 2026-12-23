@@ -458,6 +458,117 @@ function buildMannequinGeometry(g, lodLevel) {
   fillDisk(g, CX, 109, 111, CZ, 2.2, bronze, MAT_METAL);
   fillDisk(g, CX, 112, 115, CZ, 3.4, brass, MAT_METAL);
   fillDisk(g, CX, 116, 117, CZ, 2.0, brass, MAT_METAL);
+
+  // 7. Sculpted draped royal burgundy-crimson velvet cloak/mantle with gold trim, vertical folds & brass clasp
+  const cloakDeep = paint('silk', 0x4d101d);
+  const cloakMain = paint('silk', 0x7b1d30);
+  const cloakLight = paint('silk', 0xa32d43);
+  const liningNavy = paint('silk', 0x243452);
+  const goldTrim = paint('metal', 0xdfb148);
+
+  const cloakYStep = lodLevel === 0 ? 1 : 2;
+  for (let y = 39; y <= 102; y += cloakYStep) {
+    const yEnd = Math.min(102, y + cloakYStep - 1);
+    if (y >= 98) {
+      // High tailored standing collar open at the front throat, higher at the back
+      const t = (y - 98) / 4;
+      const rOutX = 6.2 + t * 1.4;
+      const rOutZ = 5.6 + t * 1.2;
+      const rInX = rOutX - 1.7;
+      const rInZ = rOutZ - 1.5;
+      for (let dz = -Math.ceil(rOutZ); dz <= Math.ceil(rOutZ); dz++) {
+        for (let dx = -Math.ceil(rOutX); dx <= Math.ceil(rOutX); dx++) {
+          const eOut = (dx * dx) / (rOutX * rOutX) + (dz * dz) / (rOutZ * rOutZ);
+          const eIn = (dx * dx) / (rInX * rInX) + (dz * dz) / (rInZ * rInZ);
+          if (eOut > 1.0 || eIn < 0.92) continue;
+          const ang = Math.atan2(dx, dz); // 0 = front (+Z), +-PI = back (-Z)
+          const openHalf = 0.78 - t * 0.14;
+          if (Math.abs(ang) < openHalf) continue;
+          const isRim = y >= 101 || Math.abs(Math.abs(ang) - openHalf) < 0.22;
+          const mat = isRim ? goldTrim : (dz > 0 ? cloakMain : cloakDeep);
+          if (isRim) {
+            g.box(CX + dx, y, CZ + dz, CX + dx, yEnd, CZ + dz, mat, MAT_METAL);
+          } else {
+            g.box(CX + dx, y, CZ + dz, CX + dx, yEnd, CZ + dz, mat);
+          }
+        }
+      }
+      continue;
+    }
+
+    // Flowing cloak body draped from shoulders (y=97) down to scalloped hem (y=39)
+    const u = (97 - y) / (97 - 39); // 0 = top shoulders, 1 = bottom hem
+    let baseRx;
+    let baseRz;
+    if (u < 0.16) {
+      // Broad draped mantle curving over the shoulders and inner crossbar
+      const s = u / 0.16;
+      baseRx = 7.6 + 8.6 * Math.sin(s * Math.PI * 0.5);
+      baseRz = 6.2 + 3.4 * Math.sin(s * Math.PI * 0.5);
+    } else {
+      // Sweeping A-line flare cascading down past the waist toward the pedestal hub
+      const s = (u - 0.16) / 0.84;
+      baseRx = 16.2 + 4.4 * Math.pow(s, 0.85);
+      baseRz = 9.6 + 5.8 * Math.pow(s, 0.9);
+    }
+
+    // Front opening angle widens smoothly so the cream linen mannequin chest/waist stays visible
+    const frontOpen = u < 0.10 ? 0.52 : Math.min(1.38, 0.52 + (u - 0.10) * 0.98);
+
+    const maxScanX = Math.ceil(baseRx + 2.5);
+    const maxScanZ = Math.ceil(baseRz + 2.5);
+    for (let dz = -maxScanZ; dz <= maxScanZ; dz++) {
+      for (let dx = -maxScanX; dx <= maxScanX; dx++) {
+        const ang = Math.atan2(dx, dz); // 0 = +Z front, +-PI = -Z back
+        if (Math.abs(ang) < frontOpen) continue;
+
+        // Scalloped hem: slightly longer in back, gently sweeping higher toward front lapels
+        const backFactor = (Math.abs(ang) - frontOpen) / (Math.PI - frontOpen); // 0 at lapel, 1 at center back
+        const minHemY = 47 - backFactor * 8;
+        if (y < minHemY) continue;
+
+        // Organic vertical pleat/fold ripple stronger toward lower half of cloak
+        const foldAmp = 0.25 + 1.45 * Math.pow(u, 0.8);
+        const foldWave = Math.cos(ang * 7.0) * foldAmp;
+        const rx = baseRx + foldWave * 0.85;
+        const rz = baseRz + foldWave;
+        const thick = 1.9 + (u < 0.14 ? 0.6 : 0.0);
+
+        const ellOut = Math.sqrt((dx * dx) / (rx * rx) + (dz * dz) / (rz * rz));
+        if (ellOut > 1.0) continue;
+        const rxIn = Math.max(2.0, rx - thick);
+        const rzIn = Math.max(2.0, rz - thick);
+        const ellIn = Math.sqrt((dx * dx) / (rxIn * rxIn) + (dz * dz) / (rzIn * rzIn));
+        if (ellIn < 1.0) continue;
+
+        const isLapelEdge = Math.abs(Math.abs(ang) - frontOpen) < 0.16;
+        const isHemTrim = y <= minHemY + 2;
+        const isShoulderTrim = y === 97 && u < 0.05;
+        const isInnerFace = ellOut < 0.86 && ellIn < 1.08 && u > 0.22;
+
+        if (isLapelEdge || isHemTrim || isShoulderTrim) {
+          g.box(CX + dx, y, CZ + dz, CX + dx, yEnd, CZ + dz, goldTrim, MAT_METAL);
+        } else if (isInnerFace) {
+          g.box(CX + dx, y, CZ + dz, CX + dx, yEnd, CZ + dz, liningNavy);
+        } else {
+          // Highlight raised fold crests and shade recessed fold troughs
+          const mat = foldWave > foldAmp * 0.35 ? cloakLight : (foldWave < -foldAmp * 0.35 ? cloakDeep : cloakMain);
+          g.box(CX + dx, y, CZ + dz, CX + dx, yEnd, CZ + dz, mat);
+        }
+      }
+    }
+  }
+
+  // Twin gilded-brass rosette fibula clasps pinned at the collar lapels & draped golden fastening chain
+  for (const side of [-1, 1]) {
+    const bx = CX + side * 4;
+    g.box(bx - 1, 90, CZ + 7, bx + 1, 93, CZ + 9, bronze, MAT_METAL);
+    g.box(bx - 1, 91, CZ + 9, bx + 1, 92, CZ + 10, goldTrim, MAT_METAL);
+  }
+  // Curved catenary brass clasp chain bridging the open front throat
+  g.box(CX - 3, 90, CZ + 9, CX - 2, 91, CZ + 9, goldTrim, MAT_METAL);
+  g.box(CX - 1, 89, CZ + 9, CX + 1, 90, CZ + 9, goldTrim, MAT_METAL);
+  g.box(CX + 2, 90, CZ + 9, CX + 3, 91, CZ + 9, goldTrim, MAT_METAL);
 }
 
 export function build(id = entryId, ctx = {}) {

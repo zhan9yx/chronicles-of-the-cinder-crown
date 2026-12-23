@@ -1,131 +1,337 @@
 /**
  * @file src/content/packs/wardrobe/wave11c_v2/c7_apex_gear_gloomfungus_scythebug.js
- * Wave-11C V2 Handcrafted Lower Outfit (G-OPT1, L2): Gloomfungus Scythebug Tassets & Leggings.
- * Chitin-ribbed bioluminescent fungal hunter trousers with scalloped armored outer hip plates.
+ * Wave-27B Hero Wearable v3 (lower_outfit / outer_bottom, L2): Gloomfungus Scythebug Leggings.
+ * Segmented bioluminescent carapace greave-leggings with outer scythe-plates and spore veins.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
-import { normalizeHexNumber, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import { normalizeHexNumber, hexNumberToString, scaleLinearHex } from '../../../../avatar/HumanoidBodyCage.js';
 
 const GFS_ID = 'c7_apex_gear_gloomfungus_scythebug';
-const VS = 0.01;
-const GAP = 0.022;
-const MATS = Object.freeze(['scale', 'emissive_rune', 'leather']);
-const KEEP = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const VOX_SIZE = 0.01;
+const GFS_MATS = Object.freeze(['scale', 'emissive_rune', 'fabric', 'iron']);
+const GFS_KEEP = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: GFS_ID,
   entryId: GFS_ID,
   label: 'Gloomfungus Scythebug Leggings',
   labelZh: '幽蕈镰甲猎装下裳',
   hostSlot: 'lower_outfit',
   slot: 'lower_outfit',
+  mountSlot: 'outer_bottom',
   mountSlots: Object.freeze(['outer_bottom']),
   layer: 2,
   layerToken: 'L2',
-  shellOffsetMeters: GAP,
-  clearanceM: GAP,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
+  shellOffsetMeters: 0.024,
+  clearanceM: 0.024,
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
-  voxelSizeMeters: VS,
+  voxelSizeMeters: VOX_SIZE,
   materialId: 'scale',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze(['pelvis', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['PELVIS', 'THIGH_L', 'THIGH_R', 'CALF_L', 'CALF_R']),
-  preserveMask: KEEP,
+  preserveMask: GFS_KEEP,
   declaredOpenings: Object.freeze(['waist_open', 'ankle.L', 'ankle.R']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
-  clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/monsters/mh_apex_monsters_and_gear/apexGearSpecs.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function buildChitinLegs(grid, cx, cz, cShell, cGlow, cHide) {
+function resolveScythePalette(options) {
+  const src = options?.dyePalette && typeof options.dyePalette === 'object' ? options.dyePalette : {};
+  const shellBase = normalizeHexNumber(src.primary, 0x2a4037);
+  const sporeBase = normalizeHexNumber(src.accent, 0x7ef2a6);
+  const underBase = normalizeHexNumber(src.secondary, 0x231f2b);
+  const ironBase = normalizeHexNumber(src.metal, 0x5c6d68);
+  return {
+    dyePalette: {
+      primary: hexNumberToString(shellBase),
+      secondary: hexNumberToString(underBase),
+      accent: hexNumberToString(sporeBase),
+      metal: hexNumberToString(ironBase),
+    },
+    shades: {
+      shell: [
+        scaleLinearHex(shellBase, 0.72),
+        shellBase,
+        scaleLinearHex(shellBase, 1.24),
+        scaleLinearHex(shellBase, 1.48),
+      ],
+      spore: [
+        scaleLinearHex(sporeBase, 0.68),
+        sporeBase,
+        scaleLinearHex(sporeBase, 1.18),
+      ],
+      under: [
+        scaleLinearHex(underBase, 0.78),
+        underBase,
+        scaleLinearHex(underBase, 1.28),
+      ],
+      iron: [
+        scaleLinearHex(ironBase, 0.76),
+        ironBase,
+        scaleLinearHex(ironBase, 1.26),
+      ],
+    },
+  };
+}
+
+function quantShade(arr, x, y, z) {
+  const h = ((x >> 1) * 7 + (y >> 1) * 13 + (z >> 1) * 5) & 0x7fffffff;
+  return arr[h % arr.length];
+}
+
+function generateScythebugVoxels(shades) {
+  const map = new Map();
+  const put = (x, y, z, color, material, bone, region) => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    const key = `${ix},${iy},${iz}`;
+    map.set(key, { x: ix, y: iy, z: iz, color, material, bone, region });
+  };
+
+  // Pelvis carapace girdle (y=89..98)
+  for (let y = 89; y <= 98; y++) {
+    const beltBand = y >= 94;
+    const swingFlare = y <= 92 ? 3.2 : 0;
+    const rxIn = beltBand ? 18.8 : 19.6;
+    const rzIn = (beltBand ? 11.6 : 12.2) + swingFlare;
+    const thick = beltBand ? 2.4 : 2.1;
+    for (let z = -19; z <= 18; z++) {
+      for (let x = -24; x <= 23; x++) {
+        const dx = x + 0.5;
+        const dz = z + 1.0;
+        const dIn = Math.hypot(dx / rxIn, dz / rzIn);
+        const dOut = Math.hypot(dx / (rxIn + thick), dz / (rzIn + thick));
+        if (dIn < 1.0 || dOut > 1.0) continue;
+
+        const isFrontClasp = y >= 93 && y <= 97 && dz > 10.5 && Math.abs(dx) <= 3.0;
+        const isVein = y === 91 && Math.abs(dx) >= 12 && Math.abs(dz) < 6;
+        const isRidge = y === 95 || y === 89;
+        let mat = 'scale';
+        let col = quantShade(shades.shell, x, y, z);
+        if (isFrontClasp) {
+          mat = 'iron';
+          col = quantShade(shades.iron, x, y, z);
+        } else if (isVein) {
+          mat = 'emissive_rune';
+          col = quantShade(shades.spore, x, y, z);
+        } else if (beltBand && !isRidge) {
+          mat = 'fabric';
+          col = quantShade(shades.under, x, y, z);
+        }
+        put(x, y, z, col, mat, 'pelvis', 'PELVIS');
+      }
+    }
+  }
+
+  // Scythebug wing-plates flaring laterally on hips (joined firmly into pelvis & upper thigh)
   for (const side of [-1, 1]) {
-    const legCenter = cx + side * 8.4;
-    for (let y = 4; y <= 52; y += 1) {
-      const rib = (y % 7 < 2) ? 1.2 : 0;
-      const topJoin = y > 45 ? (y - 45) / 7 : 0;
-      const rxOuter = 5.4 + (y > 28 ? 1.0 : 0) + rib + topJoin * 1.1;
-      const rxInner = Math.max(4.4, 5.0 + (y > 28 ? 0.6 : 0) + rib * 0.45 - topJoin * 0.4);
-      const rz = 5.4 + (y > 28 ? 1.0 : 0) + rib * 0.9 + topJoin * 3.0;
-      for (let dz = -12; dz <= 12; dz += 1) {
-        for (let dx = -10; dx <= 10; dx += 1) {
-          const medial = side * dx < 0;
-          const rxUse = medial ? rxInner : rxOuter;
-          const d = Math.hypot(dx / rxUse, dz / rz);
-          const dIn = Math.hypot(dx / Math.max(1.8, rxUse - 2.3), dz / Math.max(1.8, rz - 2.3));
-          if (d > 1.0 || dIn < 1.0) continue;
-          const px = Math.round(legCenter + dx);
-          const pz = cz + dz;
-          if (y >= 47 && medial && Math.hypot((px - cx) / 2.2, dz / 9.5) < 1.0) continue;
-          if (px < 1 || px >= 51 || pz < 1 || pz >= 35) continue;
-          const isSpore = rib > 0 && !medial && Math.abs(dx) > 4.5 && y <= 46;
-          grid.set(px, y, pz, isSpore ? cGlow(legCenter + dx, y, pz) : (rib > 0 ? cShell(legCenter + dx, y, pz) : cHide(legCenter + dx, y, pz)), isSpore ? 2 : (rib > 0 ? 1 : 3));
+    const bone = side < 0 ? 'thigh.L' : 'thigh.R';
+    const region = side < 0 ? 'THIGH_L' : 'THIGH_R';
+    for (let y = 72; y <= 92; y++) {
+      const t = (92 - y) / 20;
+      const wingX = side < 0 ? Math.round(-20.6 - Math.sin(t * 2.2) * 2.6) : Math.round(19.6 + Math.sin(t * 2.2) * 2.6);
+      const zHalf = Math.max(2, Math.round(6.8 - t * 3.0));
+      for (let dz = -zHalf; dz <= zHalf; dz++) {
+        const z = -1 + dz;
+        const isEdge = Math.abs(dz) >= zHalf - 1 || y === 72;
+        const mat = isEdge ? 'emissive_rune' : 'scale';
+        const col = isEdge ? quantShade(shades.spore, wingX, y, z) : quantShade(shades.shell, wingX, y, z);
+        for (let tx = 0; tx < 2; tx++) {
+          const px = wingX + (side < 0 ? -tx : tx);
+          put(px, y, z, col, mat, y >= 89 ? 'pelvis' : bone, y >= 89 ? 'PELVIS' : region);
         }
       }
     }
   }
-}
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const s = o?.dyePalette && typeof o.dyePalette === 'object' ? o.dyePalette : {};
-  const shell = normalizeHexNumber(s.primary, 0x2c4239);
-  const glow = normalizeHexNumber(s.accent, 0x7ef2a6);
-  const hide = normalizeHexNumber(s.leather, 0x242029);
-  const pal = {
-    primary: hexNumberToString(shell),
-    secondary: hexNumberToString(hide),
-    accent: hexNumberToString(glow),
-    metal: hexNumberToString(0x526b5c),
-    leather: hexNumberToString(hide),
-  };
-  const grid = new VoxelCraftGrid(52, 72, 36, { voxelSizeMeters: VS, materialKeys: MATS });
-  const cShell = makeScaledPaint('scale', shell, VS, { blendBase: 0.34 });
-  const cGlow = makeScaledPaint('glaze', glow, VS, { blendBase: 0.22 });
-  const cHide = makeScaledPaint('timber', hide, VS, { blendBase: 0.44 });
-  const cx = 26;
-  const cz = 18;
+  // Split thigh leggings (y=45..88) with segmented chitin-style carapace ribs
+  for (const side of [-1, 1]) {
+    const isLeft = side < 0;
+    const bone = isLeft ? 'thigh.L' : 'thigh.R';
+    const region = isLeft ? 'THIGH_L' : 'THIGH_R';
+    for (let y = 45; y <= 88; y++) {
+      const frac = (y - 45) / 43;
+      const cx = isLeft ? (-11.4 + frac * 2.4) : (10.4 - frac * 2.4);
+      const cz = 0.8 - frac * 1.6;
+      const rib = (y % 8 < 3) ? 1.0 : 0;
+      const rxIn = 7.6 + frac * 2.8;
+      const rzIn = 8.6 + frac * 3.0;
+      const thick = 2.0 + rib * 0.7;
 
-  for (let y = 44; y <= 68; y += 1) {
-    const flare = y < 56 ? (56 - y) * 0.42 : 0;
-    const rx = 15.8 + flare;
-    const rz = 12.2 + flare * 0.35;
-    for (let z = 3; z <= 33; z += 1) {
-      for (let x = 3; x <= 49; x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-        if ((dx / (rx - 2.6)) ** 2 + (dz / (rz - 2.6)) ** 2 < 1.0) continue;
-        const rimGlow = y === 45 && Math.abs(dx) > 13;
-        grid.set(x, y, z, rimGlow ? cGlow(x, y, z) : (y >= 54 ? cShell(x, y, z) : cHide(x, y, z)), rimGlow ? 2 : 1);
+      for (let z = -17; z <= 16; z++) {
+        for (let x = isLeft ? -26 : 0; x <= (isLeft ? -1 : 25); x++) {
+          const dx = x - cx;
+          const dz = z - cz;
+          const dIn = Math.hypot(dx / rxIn, dz / rzIn);
+          const dOut = Math.hypot(dx / (rxIn + thick), dz / (rzIn + thick));
+          if (dIn < 1.0 || dOut > 1.0) continue;
+
+          // Keep clean inner gap between legs and around pelvis crotch notch
+          if (y < 88 && isLeft && x > -1) continue;
+          if (y < 88 && !isLeft && x < 0) continue;
+          if (y >= 84 && x >= -4 && x <= 3 && z >= -10 && z <= 8) continue;
+
+          const outerSide = isLeft ? dx < -4.5 : dx > 4.5;
+          const isSporeSeam = rib > 0 && outerSide && Math.abs(dz) < 3.0 && y < 86;
+          const isKneeRim = y >= 45 && y <= 49 && dz > 3.5;
+
+          let mat = 'fabric';
+          let col = quantShade(shades.under, x, y, z);
+          if (isSporeSeam) {
+            mat = 'emissive_rune';
+            col = quantShade(shades.spore, x, y, z);
+          } else if (isKneeRim) {
+            mat = 'iron';
+            col = quantShade(shades.iron, x, y, z);
+          } else if (rib > 0 || outerSide) {
+            mat = 'scale';
+            col = quantShade(shades.shell, x, y, z);
+          }
+          put(x, y, z, col, mat, bone, region);
+        }
       }
     }
   }
-  buildChitinLegs(grid, cx, cz, cShell, cGlow, cHide);
 
+  // Calf greave-leggings (y=16..44) matching HeroBody calf curve
+  for (const side of [-1, 1]) {
+    const isLeft = side < 0;
+    const bone = isLeft ? 'shin.L' : 'shin.R';
+    const region = isLeft ? 'CALF_L' : 'CALF_R';
+    for (let y = 16; y <= 44; y++) {
+      const cx = isLeft ? -12.0 : 11.0;
+      const cz = y <= 28 ? -3.8 : (-3.8 + ((y - 28) / 16) * 4.6);
+      const rxIn = y <= 22 ? 5.6 : (y <= 36 ? 7.0 : 6.6);
+      const rzIn = y <= 22 ? 5.8 : (y <= 36 ? 7.4 : 7.2);
+      const plate = (y >= 26 && y <= 40) ? 0.9 : 0;
+      const thick = 1.9 + plate * 0.6;
+      for (let z = -16; z <= 14; z++) {
+        for (let x = isLeft ? -24 : 2; x <= (isLeft ? -3 : 23); x++) {
+          const dx = x - cx;
+          const dz = z - cz;
+          const dIn = Math.hypot(dx / rxIn, dz / rzIn);
+          const dOut = Math.hypot(dx / (rxIn + thick), dz / (rzIn + thick));
+          if (dIn < 1.0 || dOut > 1.0) continue;
+
+          const isAnkleBand = y <= 19;
+          const isFrontShin = dz > 2.5 && y >= 22 && y <= 42;
+          const isGlowLine = isFrontShin && Math.abs(dx) <= 1.2 && (y % 6 < 2);
+          let mat = 'fabric';
+          let col = quantShade(shades.under, x, y, z);
+          if (isGlowLine) {
+            mat = 'emissive_rune';
+            col = quantShade(shades.spore, x, y, z);
+          } else if (isAnkleBand) {
+            mat = 'iron';
+            col = quantShade(shades.iron, x, y, z);
+          } else if (isFrontShin || y % 7 < 3) {
+            mat = 'scale';
+            col = quantShade(shades.shell, x, y, z);
+          }
+          put(x, y, z, col, mat, bone, region);
+        }
+      }
+    }
+  }
+
+  return [...map.values()];
+}
+
+function packWearable(voxels) {
+  const buckets = new Map();
+  for (const v of voxels) {
+    if (!buckets.has(v.bone)) buckets.set(v.bone, []);
+    buckets.get(v.bone).push(v);
+  }
+  const order = ['pelvis', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R'];
+  const wearableParts = [];
+  for (const bone of order) {
+    const list = buckets.get(bone);
+    if (list && list.length > 0) {
+      wearableParts.push({ bone, voxels: list });
+    }
+  }
+  return {
+    id: GFS_ID,
+    name: ASSET_ENTRY.label,
+    voxelSizeMeters: VOX_SIZE,
+    hostSlot: 'lower_outfit',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'outer_bottom',
+    layer: 2,
+    occludesBodyRegions: [],
+    wearableParts,
+  };
+}
+
+function buildGridFromVoxels(voxels, lodLevel) {
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const v of voxels) {
+    if (v.x < minX) minX = v.x;
+    if (v.x > maxX) maxX = v.x;
+    if (v.y < minY) minY = v.y;
+    if (v.y > maxY) maxY = v.y;
+    if (v.z < minZ) minZ = v.z;
+    if (v.z > maxZ) maxZ = v.z;
+  }
+  const dimX = (maxX - minX) + 5;
+  const dimY = (maxY - minY) + 5;
+  const dimZ = (maxZ - minZ) + 5;
+  const grid = new VoxelCraftGrid(dimX, dimY, dimZ, { voxelSizeMeters: VOX_SIZE, materialKeys: GFS_MATS });
+  const matIndex = { scale: 1, emissive_rune: 2, fabric: 3, iron: 4 };
+  for (const v of voxels) {
+    if (lodLevel >= 1 && (v.y & 1)) continue;
+    grid.set(v.x - minX + 2, v.y - minY + 2, v.z - minZ + 2, v.color, matIndex[v.material] || 1);
+  }
+  return grid;
+}
+
+export function build(options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const { dyePalette, shades } = resolveScythePalette(opts);
+  const voxels = generateScythebugVoxels(shades);
+  const wearable = packWearable(voxels);
+  if (opts.mode === 'wearable') {
+    return wearable;
+  }
+  const lodLevel = Number.isFinite(opts.lodLevel) ? opts.lodLevel : (opts.lod === 1 ? 1 : 0);
+  const grid = buildGridFromVoxels(voxels, lodLevel);
   const handle = buildCraftAssetHandle(GFS_ID, grid, {
-    lodLevel: lod,
+    lodLevel,
     id: GFS_ID,
     entryId: GFS_ID,
     slot: 'lower_outfit',
     hostSlot: 'lower_outfit',
     mountSlots: ['outer_bottom'],
     layer: 2,
-    shellOffsetMeters: GAP,
-    clearanceM: GAP,
+    shellOffsetMeters: 0.024,
+    clearanceM: 0.024,
     optTier: 'G-OPT1',
     materialId: 'scale',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VOX_SIZE },
   });
-  return { ...handle, grid, materialKeys: MATS, dyePalette: pal, garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS }, meta: { ...ASSET_ENTRY, voxelSizeMeters: VS } };
+  return {
+    ...handle,
+    wearable,
+    grid,
+    materialKeys: GFS_MATS,
+    dyePalette,
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VOX_SIZE },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: VOX_SIZE },
+  };
 }
 
 export const buildVisual = build;

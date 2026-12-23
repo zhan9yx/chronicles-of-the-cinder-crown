@@ -1,22 +1,29 @@
 /**
  * @file src/content/packs/wardrobe/wave15b_v2/c9_sig_upper_syndicate_tailcoat.js
- * Wave-15B V2 Handcrafted Upper Outfit (G-OPT1, L3): Syndicate Tailcoat.
- * Tailored navy-slate aristocratic tailcoat with gilded peaked lapels, double-breasted vest, and twin swallowtail coattails.
+ * Wave-27A V3 Wearable Upper Outfit (G-OPT1, L3): Syndicate Tailcoat.
+ * Tailored navy-slate aristocratic tailcoat with peaked satin lapels, cream waistcoat peek,
+ * double-breasted brass buttons, fringed shoulder epaulets, and twin swallowtail coattails.
  */
 
 import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import { normalizeHexNumber, scaleLinearHex, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
 
-const TAILCOAT_ID = 'c9_sig_upper_syndicate_tailcoat';
-const V = 0.01;
-const OFF = 0.036;
-const MATS = Object.freeze(['fabric', 'silk', 'brass', 'leather']);
-const KEEP = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const TAIL_ID = 'c9_sig_upper_syndicate_tailcoat';
+const V_SIZE = 0.01;
+const OFFSET_M = 0.036;
+const TAIL_MATS = Object.freeze(['fabric', 'silk', 'brass']);
+const KEEP_MASK = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const TAIL_BONES = Object.freeze([
+  'pelvis', 'spine', 'chest',
+  'shoulder.L', 'shoulder.R',
+  'upperArm.L', 'upperArm.R',
+  'forearm.L', 'forearm.R',
+]);
 
 export const ASSET_ENTRY = Object.freeze({
   schemaVersion: 2,
-  id: TAILCOAT_ID,
-  entryId: TAILCOAT_ID,
+  id: TAIL_ID,
+  entryId: TAIL_ID,
   label: 'Syndicate Tailcoat',
   labelZh: '辛迪加燕尾礼服外套',
   hostSlot: 'upper_outfit',
@@ -24,23 +31,23 @@ export const ASSET_ENTRY = Object.freeze({
   mountSlots: Object.freeze(['outer_top']),
   layer: 3,
   layerToken: 'L3',
-  shellOffsetMeters: OFF,
-  clearanceM: OFF,
+  shellOffsetMeters: OFFSET_M,
+  clearanceM: OFFSET_M,
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
-  voxelSizeMeters: V,
+  voxelSizeMeters: V_SIZE,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze([
-    'pelvis', 'spine', 'chest',
-    'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
-  ]),
+  requiredBones: TAIL_BONES,
   requiredSockets: Object.freeze([]),
-  coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
-  preserveMask: KEEP,
+  coverageMask: Object.freeze([
+    'CHEST', 'BACK', 'ABDOMEN', 'PELVIS',
+    'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R',
+  ]),
+  preserveMask: KEEP_MASK,
   declaredOpenings: Object.freeze(['neck', 'armhole.L', 'armhole.R', 'cuff.L', 'cuff.R', 'hem']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/wardrobe/signature_relics_and_garments/mastercraftPart2.js',
@@ -48,169 +55,296 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const dp = o?.dyePalette && typeof o.dyePalette === 'object' ? o.dyePalette : {};
+function resolveTailPalette(opts) {
+  const dp = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
   const navy = normalizeHexNumber(dp.primary, 0x233654);
-  const gold = normalizeHexNumber(dp.metal ?? dp.accent, 0xcfa349);
   const cream = normalizeHexNumber(dp.secondary, 0xded8c8);
-  const leather = normalizeHexNumber(dp.leather, 0x3d2619);
-
-  const pal = {
+  const gold = normalizeHexNumber(dp.metal ?? dp.accent, 0xcfa349);
+  return {
     primary: hexNumberToString(navy),
     secondary: hexNumberToString(cream),
     accent: hexNumberToString(gold),
     metal: hexNumberToString(gold),
-    leather: hexNumberToString(leather),
+    sw: {
+      navyBase: navy,
+      navyDeep: scaleLinearHex(navy, 0.64),
+      navyMid: scaleLinearHex(navy, 0.84),
+      lapelSlate: scaleLinearHex(navy, 1.32),
+      lapelHi: scaleLinearHex(navy, 1.48),
+      creamBase: cream,
+      creamShade: scaleLinearHex(cream, 0.86),
+      creamBright: scaleLinearHex(cream, 1.07),
+      goldHi: scaleLinearHex(gold, 1.18),
+      goldBase: gold,
+      goldDark: scaleLinearHex(gold, 0.72),
+      collarDark: 0x3b2418,
+    },
   };
+}
 
-  const g = new VoxelCraftGrid(78, 76, 46, { voxelSizeMeters: V, materialKeys: MATS });
-  const cNavy = makeScaledPaint('silk', navy, V, { blendBase: 0.44 });
-  const cNavyD = makeScaledPaint('silk', scaleLinearHex(navy, 0.62), V, { blendBase: 0.46 });
-  const cLapel = makeScaledPaint('silk', scaleLinearHex(navy, 1.24), V, { blendBase: 0.38 });
-  const cGold = makeScaledPaint('metal', gold, V, { blendBase: 0.22 });
-  const cCream = makeScaledPaint('silk', cream, V, { blendBase: 0.35 });
-  const cLeather = makeScaledPaint('timber', leather, V, { blendBase: 0.42 });
+function tailcoatContour(y) {
+  if (y <= 98) {
+    return { rx: 20.6, rzF: 12.2, rzB: 13.0, bone: 'pelvis' };
+  }
+  if (y <= 115) {
+    const f = (y - 99) / 16;
+    return { rx: 19.6 + f * 1.4, rzF: 11.4 + f * 0.8, rzB: 12.4 + f * 0.7, bone: 'spine' };
+  }
+  if (y <= 139) {
+    const f = (y - 116) / 23;
+    return { rx: 22.0 + Math.sin(f * Math.PI * 0.6) * 0.9, rzF: 13.2 + f * 0.7, rzB: 14.0 + f * 0.6, bone: 'chest' };
+  }
+  const f = (y - 140) / 9;
+  return { rx: 21.4 - f * 7.6, rzF: 12.4 - f * 4.2, rzB: 13.4 - f * 2.8, bone: 'chest' };
+}
 
-  const cx = 39;
-  const cz = 23;
-  const put = (x, y, z, col, m) => {
-    const ix = Math.round(x);
-    const iy = Math.round(y);
-    const iz = Math.round(z);
-    if (ix >= 2 && ix < 76 && iy >= 2 && iy < 74 && iz >= 2 && iz < 44) g.set(ix, iy, iz, col, m);
-  };
-
-  // Tailcoat bodice (y=28..68) + twin swallowtail coattails hanging cleanly at back (y=4..27)
-  for (let y = 4; y <= 68; y += 1) {
-    const isTail = y < 28;
-    const isWaist = y >= 28 && y <= 33;
-    const isCollar = y >= 63;
-
-    let rx = 17.5;
-    let rz = 13.4;
-    if (isTail) {
-      const f = (28 - y) / 24;
-      rx = 17.5 + f * 2.5;
-      rz = 13.4 + f * 3.8;
-    } else if (isWaist) {
-      rx = 17.0;
-      rz = 13.0;
-    } else if (isCollar) {
-      const f = (y - 63) / 5;
-      rx = 12.0 - f * 0.8;
-      rz = 10.2 - f * 0.6;
-    } else if (y >= 57) {
-      const f = (y - 57) / 6;
-      rx = 20.5 * (1 - f * 0.42);
-      rz = 14.4 * (1 - f * 0.30);
-    } else {
-      const f = (y - 33) / 24;
-      rx = 17.0 + f * 3.5;
-      rz = 13.0 + f * 1.4;
-    }
-
-    const thick = 2.4;
-    for (let z = Math.floor(cz - rz - 2); z <= Math.ceil(cz + rz + 2); z += 1) {
+function stitchLapelTrim(map, sw) {
+  const cx = -0.5;
+  for (let y = 94; y <= 149; y += 1) {
+    const { rx, rzF, rzB, bone } = tailcoatContour(y);
+    for (let z = Math.floor(-0.5 - rzB - 2); z <= Math.ceil(-0.5 + rzF + 2); z += 1) {
       for (let x = Math.floor(cx - rx - 2); x <= Math.ceil(cx + rx + 2); x += 1) {
         const dx = x - cx;
-        const dz = z - cz;
-        const out = (dx / rx) ** 2 + (dz / rz) ** 2;
-        const inn = (dx / (rx - thick)) ** 2 + (dz / (rz - thick)) ** 2;
-        if (out > 1.0 || inn < 1.0) continue;
+        const dz = z + 0.5;
+        const rz = dz >= 0 ? rzF : rzB;
+        const outer = Math.abs(dx / rx) ** 2.8 + Math.abs(dz / rz) ** 2.8;
+        const inner = Math.abs(dx / (rx - 1.9)) ** 2.8 + Math.abs(dz / (rz - 1.9)) ** 2.8;
+        if (outer > 1.0 || inner < 1.0) continue;
 
-        // Swallowtail cutaway: open front below waist, central rear vent split between twin tails
-        if (isTail) {
-          if (dz > -2.5) continue;
-          if (Math.abs(dx) < 2.2) continue;
-          // Tapered swallowtail points near bottom
-          const tailDrop = (28 - y) / 24;
-          if (y < 14 && Math.abs(dx) > 13.5 - tailDrop * 4.5) continue;
-        }
         // Open front collar throat
-        if (isCollar && dz > 4.0 && Math.abs(dx) < 5.5) continue;
+        if (y >= 145 && z >= -4 && Math.abs(dx) <= 7.0) continue;
+        if (y >= 141 && z >= 6 && Math.abs(dx) <= 5.5) continue;
 
-        // Open shoulder armholes cleanly through torso flank walls to match hollow sleeve bore
-        const ahDy = (y - 55.2) / 3.2;
-        const ahDz = (z - (cz + 0.4)) / 4.0;
-        if (Math.abs(dx) >= 13.5 && ahDy * ahDy + ahDz * ahDz <= 1.0) continue;
+        // Swallowtail cutaway on front below waist
+        if (y <= 98 && dz > 1.5 && Math.abs(dx) < 8.5) continue;
+        // Open armhole bays
+        if (y >= 115 && y <= 145 && Math.abs(dx) >= 15.0 && z >= -10 && z <= 7) continue;
 
-        // Double-breasted gold buttons + cream waistcoat peek on front
-        const isFrontVest = !isTail && !isCollar && dz > 8 && Math.abs(dx) < 4.0 && y >= 48;
-        const isLapel = !isTail && !isCollar && dz > 6 && Math.abs(Math.abs(dx) - (4.5 + (y - 34) * 0.14)) <= 1.8 && y >= 34 && y <= 58;
-        const isButton = !isTail && dz > 8 && Math.abs(Math.abs(dx) - 5.0) <= 0.9 && (y === 35 || y === 41 || y === 47 || y === 53);
-        const isGoldTrim = (isTail && (Math.abs(dx) <= 3.2 || y === 4 || y === 5)) || (isWaist && dz < -6 && Math.abs(dx) <= 4);
+        const region = bone === 'chest' ? (dz < 0 ? 'BACK' : 'CHEST') : (bone === 'pelvis' ? 'PELVIS' : 'ABDOMEN');
+        const lapelDist = Math.abs(Math.abs(dx) - (4.6 + Math.max(0, y - 104) * 0.14));
+        const isFrontVest = dz > 7.5 && Math.abs(dx) < 4.2 && y >= 106 && y <= 140;
+        const isLapel = dz > 6.5 && y >= 105 && y <= 141 && lapelDist <= 1.9;
+        const isButton = dz > 8.5 && Math.abs(Math.abs(dx) - 5.2) <= 0.9 && (y === 107 || y === 114 || y === 121 || y === 128);
+        const isBackButtons = dz < -9 && Math.abs(Math.abs(dx) - 3.6) <= 0.9 && (y === 101 || y === 102);
 
-        if (isButton || isGoldTrim) {
-          put(x, y, z, cGold(x, y, z), 3);
+        let color = dz < -1 ? ((x + y) % 6 === 0 ? sw.navyMid : sw.navyDeep) : ((x + y) % 8 === 0 ? sw.navyMid : sw.navyBase);
+        let material = 'fabric';
+
+        if (isButton || isBackButtons) {
+          color = sw.goldHi;
+          material = 'brass';
         } else if (isFrontVest) {
-          put(x, y, z, cCream(x, y, z), 2);
+          const isTie = Math.abs(dx) <= 1.0 && y >= 122;
+          color = isTie ? sw.navyDeep : (y % 4 === 0 ? sw.creamShade : sw.creamBase);
+          material = 'silk';
         } else if (isLapel) {
-          put(x, y, z, cLapel(x, y, z), 2);
-        } else {
-          put(x, y, z, dz < 0 ? cNavyD(x, y, z) : cNavy(x, y, z), 1);
+          color = lapelDist > 1.3 ? sw.goldBase : (y >= 134 ? sw.lapelHi : sw.lapelSlate);
+          material = lapelDist > 1.3 ? 'brass' : 'silk';
+        } else if (y >= 145 && dz < 0) {
+          color = y === 149 ? sw.goldBase : sw.collarDark;
+          material = y === 149 ? 'brass' : 'silk';
+        }
+
+        map.set(`${x},${y},${z}`, { x, y, z, color, material, bone, region });
+      }
+    }
+  }
+}
+
+function cutSwallowtails(map, sw) {
+  // Twin tapered swallowtail coattails hanging cleanly behind the back/thighs (z = -14..-13)
+  for (const sgn of [-1, 1]) {
+    for (let y = 62; y <= 96; y += 1) {
+      const f = (96 - y) / 34;
+      const inEdge = 2 + Math.round(f * 1.4);
+      const outEdge = 13 - Math.round(f * 4.5);
+      for (let adx = inEdge; adx <= outEdge; adx += 1) {
+        const x = Math.round(-0.5 + sgn * adx);
+        const z = y >= 92 ? -12 : (y >= 82 ? -13 : -14);
+        const isTrim = adx === inEdge || adx === outEdge || y <= 63;
+        const col = isTrim ? (y === 62 ? sw.goldHi : sw.goldBase) : ((x + y) % 5 === 0 ? sw.navyMid : sw.navyDeep);
+        const mat = isTrim ? 'brass' : 'fabric';
+        map.set(`${x},${y},${z}`, { x, y, z, color: col, material: mat, bone: 'pelvis', region: 'PELVIS' });
+        if (y >= 72) {
+          map.set(`${x},${y},${z - 1}`, {
+            x, y, z: z - 1, color: isTrim ? sw.goldDark : sw.navyDeep, material: mat, bone: 'pelvis', region: 'PELVIS',
+          });
         }
       }
     }
   }
+}
 
-  // Structured gilded shoulder epaulets (kept above armhole opening)
-  for (const sgn of [-1, 1]) {
-    for (let dx = 12; dx <= 21; dx += 1) {
-      for (let dz = -4; dz <= 4; dz += 1) {
-        const edge = Math.abs(dz) === 4 || dx === 21;
-        put(cx + sgn * dx, 61 - (dx - 12) * 0.14, cz + dz, edge ? cGold(cx + sgn * dx, 61, cz + dz) : cLeather(cx + sgn * dx, 61, cz + dz), edge ? 3 : 4);
+function mountEpaulet(map, side, sw) {
+  const isL = side < 0;
+  const bone = isL ? 'shoulder.L' : 'shoulder.R';
+  const region = isL ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
+  const startX = isL ? -16 : 15;
+  for (let i = 0; i <= 7; i += 1) {
+    const x = startX + side * i;
+    const y = 145 - Math.floor(i * 0.25);
+    for (let z = -6; z <= 3; z += 1) {
+      const isEdge = z === -6 || z === 3 || i >= 6;
+      const col = isEdge ? (i === 7 && z % 2 === 0 ? sw.goldHi : sw.goldBase) : sw.collarDark;
+      const mat = isEdge ? 'brass' : 'silk';
+      map.set(`${x},${y},${z}`, { x, y, z, color: col, material: mat, bone, region });
+    }
+  }
+}
+
+function tailorSleeves(map, side, sw) {
+  const isL = side < 0;
+  const uaBone = isL ? 'upperArm.L' : 'upperArm.R';
+  const faBone = isL ? 'forearm.L' : 'forearm.R';
+  const uaReg = isL ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
+  const faReg = isL ? 'FOREARM_L' : 'FOREARM_R';
+
+  for (let y = 112; y <= 144; y += 1) {
+    const f = (144 - y) / 32;
+    const cx = isL ? (-22.6 - f * 4.8) : (21.6 + f * 4.8);
+    const cz = -2.0 - f * 0.6;
+    const rx = 6.9 + (f < 0.2 ? (0.2 - f) * 2.5 : 0);
+    const rz = 8.4;
+    for (let a = 0; a < 56; a += 1) {
+      const ang = (a / 56) * Math.PI * 2;
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      const sq = 1 / Math.pow(Math.abs(ca) ** 2.6 + Math.abs(sa) ** 2.6, 1 / 2.6);
+      for (let d = 0; d < 2; d += 1) {
+        const x = Math.round(cx + ca * sq * (rx - d));
+        const z = Math.round(cz + sa * sq * (rz - d));
+        if (y >= 114 && y <= 144 && (isL ? x > -23 : x < 22)) continue;
+        const col = d === 1 ? sw.navyDeep : ((x + y) % 7 === 0 ? sw.navyMid : sw.navyBase);
+        map.set(`${x},${y},${z}`, { x, y, z, color: col, material: 'fabric', bone: uaBone, region: uaReg });
       }
     }
   }
 
-  // Tailored long sleeves with cream dress-shirt cuffs and brass cufflinks (widened cuff lip stays open)
-  for (const sgn of [-1, 1]) {
-    for (let s = 0; s <= 32; s += 1) {
-      const f = s / 32;
-      const sx = cx + sgn * (19.0 + f * 13.6);
-      const sy = 57.5 - Math.pow(f, 1.04) * 23.0;
-      const sz = cz + f * 3.0;
-      const rad = 5.1 - f * 0.7;
-      const aCount = Math.ceil((Math.PI * 2) / (0.38 / rad));
-      for (let a = 0; a < aCount; a += 1) {
-        const ang = (a / aCount) * Math.PI * 2;
-        const px = sx + sgn * Math.cos(ang) * rad * 0.65;
-        const py = sy + Math.cos(ang) * rad * 0.78;
-        const pz = sz + Math.sin(ang) * rad;
-        const isShirtCuff = s >= 29;
-        const isGoldBand = s === 27 || s === 28;
-        put(px, py, pz, isShirtCuff ? cCream(px, py, pz) : (isGoldBand ? cGold(px, py, pz) : cNavy(px, py, pz)), isGoldBand ? 3 : isShirtCuff ? 2 : 1);
+  for (let y = 93; y <= 111; y += 1) {
+    const f = (111 - y) / 18;
+    const cx = isL ? (-27.8 - f * 2.8) : (26.8 + f * 2.8);
+    const cz = -1.2 + f * 3.8;
+    const rx = 6.8;
+    const rz = 7.3;
+    for (let a = 0; a < 56; a += 1) {
+      const ang = (a / 56) * Math.PI * 2;
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      const sq = 1 / Math.pow(Math.abs(ca) ** 2.6 + Math.abs(sa) ** 2.6, 1 / 2.6);
+      for (let d = 0; d < 2; d += 1) {
+        const x = Math.round(cx + ca * sq * (rx - d));
+        const z = Math.round(cz + sa * sq * (rz - d));
+        const isShirtCuff = y <= 96;
+        const isGoldBand = y === 97 || y === 98;
+        const col = isShirtCuff ? sw.creamBright : (isGoldBand ? sw.goldHi : sw.navyBase);
+        const mat = isGoldBand ? 'brass' : (isShirtCuff ? 'silk' : 'fabric');
+        map.set(`${x},${y},${z}`, { x, y, z, color: col, material: mat, bone: faBone, region: faReg });
       }
     }
   }
+}
 
-  const handle = buildCraftAssetHandle(TAILCOAT_ID, g, {
-    lodLevel: lod,
-    id: TAILCOAT_ID,
-    entryId: TAILCOAT_ID,
+function compileTailcoatHandle(allVoxels, lodLevel) {
+  const idxByMat = new Map(TAIL_MATS.map((m, i) => [m, i + 1]));
+  const dec = lodLevel >= 1;
+  let loX = Infinity;
+  let loY = Infinity;
+  let loZ = Infinity;
+  let hiX = -Infinity;
+  let hiY = -Infinity;
+  let hiZ = -Infinity;
+  for (const v of allVoxels) {
+    if (v.x < loX) loX = v.x;
+    if (v.y < loY) loY = v.y;
+    if (v.z < loZ) loZ = v.z;
+    if (v.x > hiX) hiX = v.x;
+    if (v.y > hiY) hiY = v.y;
+    if (v.z > hiZ) hiZ = v.z;
+  }
+  const g = new VoxelCraftGrid(
+    dec ? Math.ceil((hiX - loX + 1) / 2) + 2 : (hiX - loX + 3),
+    dec ? Math.ceil((hiY - loY + 1) / 2) + 2 : (hiY - loY + 3),
+    dec ? Math.ceil((hiZ - loZ + 1) / 2) + 2 : (hiZ - loZ + 3),
+    { voxelSizeMeters: dec ? V_SIZE * 2 : V_SIZE, materialKeys: TAIL_MATS },
+  );
+  for (const v of allVoxels) {
+    const dx = v.x - loX;
+    const dy = v.y - loY;
+    const dz = v.z - loZ;
+    if (dec && (dx % 2 || dy % 2 || dz % 2)) continue;
+    g.set(
+      dec ? (dx >> 1) + 1 : dx + 1,
+      dec ? (dy >> 1) + 1 : dy + 1,
+      dec ? (dz >> 1) + 1 : dz + 1,
+      v.color,
+      idxByMat.get(v.material) || 1,
+    );
+  }
+  return g;
+}
+
+export function buildVisual(options = {}) {
+  const o = options && typeof options === 'object' ? options : {};
+  const pal = resolveTailPalette(o);
+  const map = new Map();
+  stitchLapelTrim(map, pal.sw);
+  cutSwallowtails(map, pal.sw);
+  mountEpaulet(map, -1, pal.sw);
+  mountEpaulet(map, 1, pal.sw);
+  tailorSleeves(map, -1, pal.sw);
+  tailorSleeves(map, 1, pal.sw);
+
+  const allVoxels = [...map.values()];
+  const groups = new Map(TAIL_BONES.map((b) => [b, []]));
+  for (const v of allVoxels) {
+    if (groups.has(v.bone)) groups.get(v.bone).push(v);
+  }
+  const wearableParts = TAIL_BONES
+    .map((bone) => ({ bone, voxels: groups.get(bone) }))
+    .filter((p) => p.voxels.length > 0);
+
+  const wearable = {
+    id: TAIL_ID,
+    name: ASSET_ENTRY.label,
+    voxelSizeMeters: V_SIZE,
+    hostSlot: 'upper_outfit',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'outer_top',
+    layer: 3,
+    occludesBodyRegions: [],
+    wearableParts,
+  };
+
+  if (o.mode === 'wearable') return wearable;
+
+  const lodLevel = (o.lodLevel >= 1 || o.lod === 1) ? 1 : 0;
+  const grid = compileTailcoatHandle(allVoxels, lodLevel);
+  const handle = buildCraftAssetHandle(TAIL_ID, grid, {
+    lodLevel,
+    id: TAIL_ID,
+    entryId: TAIL_ID,
     slot: 'upper_outfit',
     hostSlot: 'upper_outfit',
     mountSlots: ['outer_top'],
     layer: 3,
-    shellOffsetMeters: OFF,
-    clearanceM: OFF,
+    shellOffsetMeters: OFFSET_M,
+    clearanceM: OFFSET_M,
     optTier: 'G-OPT1',
     materialId: 'fabric',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: V },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: V_SIZE },
   });
 
   return {
     ...handle,
-    grid: g,
-    clothParts: ASSET_ENTRY.clothParts,
-    materialKeys: MATS,
+    wearable,
+    grid,
+    materialKeys: TAIL_MATS,
     dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: V },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: V },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: V_SIZE },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: V_SIZE },
   };
 }
 
-export const buildVisual = build;
+export const build = buildVisual;
 export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };

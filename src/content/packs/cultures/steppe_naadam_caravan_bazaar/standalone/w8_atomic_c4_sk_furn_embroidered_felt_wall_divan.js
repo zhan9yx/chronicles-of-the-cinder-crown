@@ -9,10 +9,11 @@ import { VoxelCraftGrid } from '../../../../../core/VoxelCraftKernel.js';
 export const entryId = 'c4_sk_furn_embroidered_felt_wall_divan';
 export const ASSET_ID = entryId;
 
-const VOXEL_SIZE_M = 0.028;
-const DIM_X = 84;
-const DIM_Y = 72;
-const DIM_Z = 46;
+const VOXEL_SIZE_M = 0.02;
+const RES_SCALE = 0.028 / VOXEL_SIZE_M; // 1.4x finer grid
+const DIM_X = 118;
+const DIM_Y = 102;
+const DIM_Z = 66;
 
 const MATERIAL_KEYS = Object.freeze([
   'timber',
@@ -84,11 +85,22 @@ const PAL = Object.freeze({
 });
 
 function setV(g, x, y, z, color, mat) {
-  const ix = Math.round(x);
-  const iy = Math.round(y);
-  const iz = Math.round(z);
-  if (!g.inBounds(ix, iy, iz)) return;
-  g.set(ix, iy, iz, color, mat);
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  const rz = Math.round(z);
+  const x0 = Math.floor(rx * RES_SCALE);
+  const x1 = Math.max(x0, Math.floor((rx + 1) * RES_SCALE) - 1);
+  const y0 = Math.floor(ry * RES_SCALE);
+  const y1 = Math.max(y0, Math.floor((ry + 1) * RES_SCALE) - 1);
+  const z0 = Math.floor(rz * RES_SCALE);
+  const z1 = Math.max(z0, Math.floor((rz + 1) * RES_SCALE) - 1);
+  for (let iz = z0; iz <= z1; iz += 1) {
+    for (let iy = y0; iy <= y1; iy += 1) {
+      for (let ix = x0; ix <= x1; ix += 1) {
+        if (g.inBounds(ix, iy, iz)) g.set(ix, iy, iz, color, mat);
+      }
+    }
+  }
 }
 
 function buildGrid() {

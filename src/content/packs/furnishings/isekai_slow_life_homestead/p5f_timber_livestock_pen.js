@@ -461,14 +461,10 @@ function buildBaseGrid() {
     }
     // Hollow out log interior cleanly with clearBox
     clearBox(g, 82, 14, 20, 115, 24, 32);
-    // Pure deterministic hard-voxel clear turquoise drinking liquid surface (Y = 14..21, zero fluid channel!)
+    // Dry hollowed-log drinking trough interior (Wave-26E: zero static baked water)
     for (let x = 82; x <= 115; x++) {
         for (let z = 20; z <= 32; z++) {
-            const d = Math.hypot((x - 98.5) * 0.7, z - 26);
-            const isRim = (x <= 83 || x >= 114 || z <= 21 || z >= 31);
-            const isRipple = Math.abs(Math.sin(d * 0.85)) > 0.75;
-            paintBox(g, x, 14, z, x, 20, z, P_TROUGH_DEEP, 'stone');
-            g.set(x, 21, z, (isRim ? P_TROUGH_FOAM : (isRipple ? P_TROUGH_MID : P_TROUGH_DEEP))(x, 21, z), 'stone');
+            g.set(x, 14, z, P_OAK_BARK(x, 14, z), 'wood');
         }
     }
 
@@ -521,3 +517,5 @@ export function build(id = entryId, ctx = {}) {
 
 export const buildVisual = build;
 export default build;
+
+export const fluidContainers = Object.freeze([Object.freeze({ id: 'livestock_drinking_trough', closedShell: true, initialVolumeLiters: 0, initialMass: 0, capacityLiters: 80 })]);

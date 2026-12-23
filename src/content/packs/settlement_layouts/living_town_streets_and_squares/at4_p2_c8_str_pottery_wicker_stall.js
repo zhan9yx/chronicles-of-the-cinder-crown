@@ -38,6 +38,16 @@ const P = Object.freeze({
   plaqueFace: paint('endgrain', 0xdac294),
   ironDark: paint('metal', 0x262930),
   brassStud: paint('metal', 0xc99c3c),
+  terracottaMain: paint('plaster', 0xb85e3c),
+  terracottaDark: paint('plaster', 0x8a3f24),
+  terracottaLight: paint('plaster', 0xd17e58),
+  cobaltGlaze: paint('glaze', 0x2f5380),
+  cobaltLight: paint('glaze', 0x4c79ad),
+  celadonGlaze: paint('glaze', 0x6f9982),
+  celadonLight: paint('glaze', 0x98bfa8),
+  creamGlaze: paint('glaze', 0xe6dac3),
+  amberGlaze: paint('glaze', 0xc28132),
+  inkDark: paint('metal', 0x3b2b1e),
 });
 
 function makeSocket(id, action, approach, contact, exit, yawRad = 0) {
@@ -64,10 +74,10 @@ export const spec = Object.freeze({
   packId: 'pack_c8_living_town_streets_and_squares',
   name: '市镇陶艺柳编货摊',
   nameEn: 'Urban Terracotta and Wickerwork Market Stall',
-  lore: '市镇早市常见的木构双层阶梯陶艺柳编货摊，防潮厚木柱脚承托下层条板搁物底架与中层铺麻布平整陈列台，后侧设错层高架陶艺展示层板与柳编纹木檐遮阳架，前侧嵌木制价目铭牌。',
+  lore: '市镇早市常见的木构双层阶梯陶艺柳编货摊，防潮厚木柱脚承托下层满置大号陶瓮与柳编提篮的搁物底架，中层铺麻布台面陈列双耳陶罐、釉彩水壶、叠碗与茶壶，后侧双层错架摆满各色釉瓶与藤编小罐，前侧嵌绘有陶罐纹样的木制价目铭牌。',
   familyId: 'c8_family_plaza_market_stalls',
   variantId: 'pottery_wicker_stall',
-  appearanceSignature: 'empty_stepped_timber_pottery_wicker_stall_burlap_counter_wicker_eave',
+  appearanceSignature: 'stocked_stepped_timber_pottery_wicker_stall_amphorae_baskets',
   rarityTier: 1,
   sculptArchetype: 'pottery_wicker_stall',
   functionalSlotType: 'display_shelf',
@@ -85,7 +95,7 @@ export const spec = Object.freeze({
     customerSeatCapacity: 0,
     lightRadiusM: 0,
   }),
-  tags: Object.freeze(['town_street', 'dawn_market', 'pottery_stall', 'wicker_stall', 'display', 'atomic_host']),
+  tags: Object.freeze(['town_street', 'dawn_market', 'pottery_stall', 'wicker_stall', 'terracotta', 'display', 'atomic_host']),
 });
 
 const articulationMetadata = Object.freeze([
@@ -387,7 +397,127 @@ export function build(id = entryId, ctx = {}) {
     g.set(47, 36, 56, P.brassStud(47, 36, 56));
     g.box(21, 28, 58, 45, 28, 58, P.cedarLight);
     g.box(21, 35, 58, 45, 35, 58, P.cedarLight);
+    // Tiny terracotta amphora emblem & dark-ink price lines on front plaque
+    g.box(23, 30, 58, 25, 33, 58, P.terracottaMain);
+    g.box(24, 34, 58, 24, 34, 58, P.terracottaDark);
+    g.box(28, 33, 58, 42, 33, 58, P.inkDark);
+    g.box(28, 31, 58, 39, 31, 58, P.inkDark);
+    g.box(28, 29, 58, 41, 29, 58, P.terracottaDark);
   }
+
+  // 6. Rich Pottery & Wickerwork Stock (grounded flush on deck/counter/shelves)
+  const placeAmphora = (cx, yBase, cz, maxR, height, bodyFn, trimFn, handles = true) => {
+    for (let dy = 0; dy < height; dy++) {
+      const t = dy / Math.max(1, height - 1);
+      // Tapered amphora silhouette: foot -> swelling belly -> narrow neck -> flared lip
+      let r;
+      if (t < 0.14) r = maxR * 0.56;
+      else if (t < 0.58) r = maxR * (0.62 + 0.38 * Math.sin(((t - 0.14) / 0.44) * Math.PI * 0.85));
+      else if (t < 0.84) r = maxR * (0.48 - 0.16 * ((t - 0.58) / 0.26));
+      else r = maxR * 0.5;
+      const ri = Math.max(1, Math.round(r));
+      const isTrim = dy === height - 1 || dy === Math.round(height * 0.48);
+      const colFn = isTrim && trimFn ? trimFn : bodyFn;
+      for (let dz = -ri; dz <= ri; dz++) {
+        for (let dx = -ri; dx <= ri; dx++) {
+          const dist = Math.hypot(dx, dz);
+          if (dist <= r + 0.25) {
+            // Hollow out the top mouth
+            if (dy >= height - 2 && dist < Math.max(0.8, r - 1.2)) continue;
+            g.set(cx + dx, yBase + dy, cz + dz, colFn(cx + dx, yBase + dy, cz + dz));
+          }
+        }
+      }
+    }
+    if (handles && maxR >= 3) {
+      const hy0 = yBase + Math.round(height * 0.52);
+      const hy1 = yBase + Math.round(height * 0.82);
+      const hx = Math.round(maxR) + 1;
+      for (const side of [-1, 1]) {
+        g.box(cx + side * (hx - 1), hy0, cz, cx + side * hx, hy1, cz, trimFn || bodyFn);
+        g.set(cx + side * (hx - 1), hy1, cz, (trimFn || bodyFn)(cx + side * (hx - 1), hy1, cz));
+        g.set(cx + side * (hx - 1), hy0, cz, (trimFn || bodyFn)(cx + side * (hx - 1), hy0, cz));
+      }
+    }
+  };
+
+  const placeBowlStack = (cx, yBase, cz, maxR, matList) => {
+    for (let i = 0; i < matList.length; i++) {
+      const by = yBase + i * 3;
+      const r = Math.max(2, maxR - (i % 2));
+      const mat = matList[i];
+      for (let dy = 0; dy <= 2; dy++) {
+        const cr = dy === 0 ? Math.max(1, r - 1) : r;
+        for (let dz = -cr; dz <= cr; dz++) {
+          for (let dx = -cr; dx <= cr; dx++) {
+            const dist = Math.hypot(dx, dz);
+            if (dist <= cr + 0.2 && (dy < 2 || dist >= cr - 1.2)) {
+              g.set(cx + dx, by + dy, cz + dz, mat(cx + dx, by + dy, cz + dz));
+            }
+          }
+        }
+      }
+    }
+  };
+
+  const placeWickerBasket = (x0, yBase, z0, x1, z1, h, withArch = false) => {
+    // Solid basket floor grounded on yBase
+    g.box(x0, yBase, z0, x1, yBase + 1, z1, P.wickerDark);
+    for (let y = yBase + 1; y < yBase + h; y++) {
+      const isRim = y === yBase + h - 1;
+      const mat = isRim ? P.wickerLight : (y % 2 === 0 ? P.wickerDark : P.wickerLight);
+      g.box(x0, y, z0, x1, y, z0, mat);
+      g.box(x0, y, z1, x1, y, z1, mat);
+      g.box(x0, y, z0, x0, y, z1, mat);
+      g.box(x1, y, z0, x1, y, z1, mat);
+    }
+    // Hollow interior cleanly
+    g.clearBox(x0 + 1, yBase + 2, z0 + 1, x1 - 1, yBase + h, z1 - 1);
+    if (withArch) {
+      const cz = Math.round((z0 + z1) / 2);
+      const archH = Math.max(4, Math.round((x1 - x0) * 0.45));
+      g.box(x0, yBase + h, cz, x0 + 1, yBase + h + archH, cz, P.wickerDark);
+      g.box(x1 - 1, yBase + h, cz, x1, yBase + h + archH, cz, P.wickerDark);
+      g.box(x0, yBase + h + archH, cz, x1, yBase + h + archH + 1, cz, P.wickerLight);
+    }
+  };
+
+  // 6a. Lower slatted storage deck (top at y=12 -> props at y=13)
+  placeAmphora(26, 13, 28, 6, 19, P.terracottaMain, P.terracottaDark, true);
+  placeAmphora(43, 13, 33, 5, 16, P.terracottaLight, P.terracottaDark, true);
+  placeWickerBasket(58, 13, 20, 74, 38, 11, false);
+  placeWickerBasket(77, 13, 22, 93, 42, 13, true);
+
+  // 6b. Main burlap countertop (top at y=45 -> props at y=46)
+  // Left pottery group
+  placeAmphora(22, 46, 29, 5, 16, P.terracottaMain, P.terracottaDark, true);
+  placeAmphora(34, 46, 36, 4, 12, P.amberGlaze, P.terracottaDark, true);
+  placeAmphora(26, 46, 42, 3, 11, P.cobaltGlaze, P.creamGlaze, false);
+  // Center bowls & teapot
+  placeBowlStack(48, 46, 35, 4, [P.creamGlaze, P.celadonGlaze, P.terracottaMain]);
+  placeAmphora(58, 46, 38, 4, 8, P.terracottaDark, P.brassStud, false);
+  g.box(57, 54, 37, 59, 55, 39, P.terracottaLight);
+  g.box(62, 49, 38, 64, 51, 38, P.terracottaDark);
+  // Right wicker baskets & celadon vase
+  placeWickerBasket(68, 46, 27, 83, 42, 8, false);
+  placeWickerBasket(86, 46, 28, 98, 43, 10, true);
+  placeAmphora(77, 46, 47, 3, 11, P.celadonGlaze, P.creamGlaze, false);
+
+  // 6c. Mid stepped pottery shelf (top at y=60 -> props at y=61, z=13..23)
+  placeAmphora(21, 61, 18, 3, 11, P.cobaltGlaze, P.cobaltLight, false);
+  placeAmphora(31, 61, 18, 3, 9, P.terracottaMain, P.creamGlaze, true);
+  placeAmphora(43, 61, 18, 3, 10, P.creamGlaze, P.amberGlaze, false);
+  placeWickerBasket(60, 61, 14, 70, 22, 6, false);
+  placeAmphora(78, 61, 18, 3, 11, P.celadonGlaze, P.celadonLight, false);
+  placeAmphora(89, 61, 18, 3, 9, P.amberGlaze, P.terracottaDark, true);
+
+  // 6d. Upper stepped pottery shelf (top at y=76 -> props at y=77, z=13..19)
+  placeAmphora(22, 77, 16, 2, 8, P.terracottaLight, P.terracottaDark, false);
+  placeAmphora(32, 77, 16, 2, 9, P.cobaltLight, P.creamGlaze, false);
+  placeAmphora(44, 77, 16, 2, 7, P.celadonLight, P.celadonGlaze, false);
+  placeAmphora(63, 77, 16, 2, 8, P.amberGlaze, P.creamGlaze, false);
+  placeWickerBasket(72, 77, 13, 80, 19, 5, false);
+  placeAmphora(88, 77, 16, 2, 9, P.terracottaMain, P.creamGlaze, false);
 
   ctx.inspectGrid?.(g, 'root');
 

@@ -231,20 +231,25 @@ function buildBaseGrid() {
     const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
 
     // 1. Grounded Bluestone Street Threshold Curb (exact envelope X=4..99, Z=4..27, y=0..2)
-    paintBox(g, ENV_X0, 0, ENV_Z0, ENV_X1, 2, ENV_Z1, 'ashlar', stoneTone, 'default');
-    // Recessed cobblestone walkway strip between the two posts
-    paintBox(g, 22, 2, 7, 81, 2, 24, 'ashlar', (x, y, z) => (((x + z) & 3) === 0 ? PALETTE.stoneLight : PALETTE.stoneDark), 'default');
+    paintBox(g, ENV_X0, 0, ENV_Z0, ENV_X1, 2, ENV_Z1, 'ashlar', stoneTone, 'stone');
+    // Recessed orthogonal cobblestone walkway strip between the two posts
+    paintBox(g, 22, 2, 7, 81, 2, 24, 'ashlar', (x, y, z) => {
+        const row = Math.floor(z / 4);
+        const sx = x + ((row & 1) * 3);
+        if ((z % 4 === 0) || (sx % 6 === 0)) return PALETTE.stoneJoint;
+        return ((Math.floor(sx / 6) + row) & 1) === 0 ? PALETTE.stoneDark : PALETTE.stoneMid;
+    }, 'stone');
 
     // 2. Twin Carved Stone Drum Pedestals & Mortised Timber Posts (cx = 12 & 91, cz = 15..16)
     for (const cx of [12, 91]) {
-        paintBox(g, cx - 6, 3, 9, cx + 6, 7, 22, 'ashlar', stoneTone, 'default');
-        paintBox(g, cx - 5, 8, 10, cx + 5, 13, 21, 'ashlar', PALETTE.stoneLight, 'default');
+        paintBox(g, cx - 6, 3, 9, cx + 6, 7, 22, 'ashlar', stoneTone, 'stone');
+        paintBox(g, cx - 5, 8, 10, cx + 5, 13, 21, 'ashlar', PALETTE.stoneLight, 'stone');
         // Forged-iron & brass collar at post foot
         paintBox(g, cx - 4, 14, 11, cx + 4, 16, 20, 'metal', PALETTE.ironDark, 'forged_metal');
         paintBox(g, cx - 4, 15, 11, cx + 4, 15, 20, 'metal', PALETTE.brassGold, 'forged_metal');
 
         // Main chamfered cedar timber post (y=17..86)
-        paintBox(g, cx - 3, 17, 12, cx + 3, 86, 19, 'timber', woodTone, 'default');
+        paintBox(g, cx - 3, 17, 12, cx + 3, 86, 19, 'timber', woodTone, 'timber');
         // Iron strap bands with brass rivets along the post
         for (const by of [34, 62]) {
             paintBox(g, cx - 4, by, 11, cx + 4, by + 2, 20, 'metal', PALETTE.ironDark, 'forged_metal');
@@ -254,7 +259,7 @@ function buildBaseGrid() {
 
     // Twin Grounded Foot-Bollard Warm Market Lamps beside the posts (emissive_glow 2x3x2 >= 2x2x2)
     for (const lx of [20, 81]) {
-        paintBox(g, lx, 3, 14, lx + 3, 6, 17, 'ashlar', PALETTE.stoneDark, 'default');
+        paintBox(g, lx, 3, 14, lx + 3, 6, 17, 'ashlar', PALETTE.stoneDark, 'stone');
         paintBox(g, lx, 7, 14, lx + 3, 7, 17, 'metal', PALETTE.ironDark, 'forged_metal');
         paintBox(g, lx + 1, 8, 15, lx + 2, 10, 16, 'plaster', PALETTE.glowWarm, 'emissive_glow');
         paintBox(g, lx, 11, 14, lx + 3, 12, 17, 'metal', PALETTE.brassGold, 'forged_metal');
@@ -264,23 +269,23 @@ function buildBaseGrid() {
     for (let s = 0; s < 10; s++) {
         const y = 65 + s;
         // Left inner brace (x = 16..25)
-        paintBox(g, 15 + s, y, 14, 17 + s, y + 1, 17, 'timber', PALETTE.woodDark, 'default');
+        paintBox(g, 15 + s, y, 14, 17 + s, y + 1, 17, 'timber', PALETTE.woodDark, 'timber');
         // Right inner brace (x = 87..78)
-        paintBox(g, 86 - s, y, 14, 88 - s, y + 1, 17, 'timber', PALETTE.woodDark, 'default');
+        paintBox(g, 86 - s, y, 14, 88 - s, y + 1, 17, 'timber', PALETTE.woodDark, 'timber');
     }
     // Lower tie-beam (x=6..97, y=75..78)
-    paintBox(g, 6, 75, 13, 97, 78, 18, 'timber', woodTone, 'default');
+    paintBox(g, 6, 75, 13, 97, 78, 18, 'timber', woodTone, 'timber');
     // Upper main carved lintel beam (x=4..99, y=83..86)
-    paintBox(g, 4, 83, 12, 99, 86, 19, 'timber', woodTone, 'default');
+    paintBox(g, 4, 83, 12, 99, 86, 19, 'timber', woodTone, 'timber');
     // Brass beam end-caps
     paintBox(g, 4, 83, 12, 6, 86, 19, 'metal', PALETTE.brassGold, 'forged_metal');
     paintBox(g, 97, 83, 12, 99, 86, 19, 'metal', PALETTE.brassGold, 'forged_metal');
     // Openwork carved lattice struts between lower & upper beams (y=79..82)
     for (let sx = 18; sx <= 85; sx += 7) {
-        paintBox(g, sx, 79, 14, sx + 1, 82, 17, 'timber', PALETTE.woodDark, 'default');
+        paintBox(g, sx, 79, 14, sx + 1, 82, 17, 'timber', PALETTE.woodDark, 'timber');
     }
     // Central carved gilded festival plaque on beam center (x=45..58, y=78..85)
-    paintBox(g, 45, 78, 11, 58, 85, 20, 'metal', PALETTE.lacquerBlack, 'default');
+    paintBox(g, 45, 78, 11, 58, 85, 20, 'metal', PALETTE.lacquerBlack, 'timber');
     paintBox(g, 46, 79, 11, 57, 84, 20, 'metal', PALETTE.brassGold, 'forged_metal');
     paintBox(g, 49, 80, 11, 54, 83, 20, 'plaster', PALETTE.glowWarm, 'emissive_rune');
 
@@ -294,7 +299,7 @@ function buildBaseGrid() {
         if (z0 > z1) break;
         paintBox(g, x0, y, z0, x1, y, z1, 'tile', (px, py, pz) => (
             (px % 4 === 0) ? PALETTE.roofTileMid : PALETTE.roofTileDark
-        ), 'default');
+        ), 'tile');
     }
     // Upturned brass ridge crest & finial horns (y=94..96)
     paintBox(g, 9, 94, 15, 94, 95, 16, 'metal', PALETTE.brassGold, 'forged_metal');
@@ -324,7 +329,7 @@ function buildPaperLanternGrid(bodyHex, bodyDeepHex, glowHex, radius, bodyHeight
 
     // Top hanging cord & brass cap ring
     paintBox(g, Math.floor(c), bodyTop + 1, Math.floor(c), Math.ceil(c), dimY - 1, Math.ceil(c), 'metal', PALETTE.ironDark, 'forged_metal');
-    paintBox(g, Math.floor(c) - 2, bodyTop, Math.floor(c) - 2, Math.ceil(c) + 2, bodyTop + 1, Math.ceil(c) + 2, 'metal', PALETTE.lacquerBlack, 'default');
+    paintBox(g, Math.floor(c) - 2, bodyTop, Math.floor(c) - 2, Math.ceil(c) + 2, bodyTop + 1, Math.ceil(c) + 2, 'metal', PALETTE.lacquerBlack, 'timber');
     paintBox(g, Math.floor(c) - 1, bodyTop + 2, Math.floor(c) - 1, Math.ceil(c) + 1, bodyTop + 2, Math.ceil(c) + 1, 'metal', PALETTE.brassGold, 'forged_metal');
 
     // Ellipsoidal ribbed oiled-paper lantern body with glowing inner core visible through vertical ribs
@@ -345,9 +350,9 @@ function buildPaperLanternGrid(bodyHex, bodyDeepHex, glowHex, radius, bodyHeight
                         const rib = Math.abs(Math.sin(ang * 4)) < 0.24;
                         const isBand = (y === bodyBot || y === bodyTop);
                         if (isBand) {
-                            g.set(x, y, z, paint('timber', PALETTE.lacquerBlack)(x, y, z), 'default');
+                            g.set(x, y, z, paint('timber', PALETTE.lacquerBlack)(x, y, z), 'timber');
                         } else if (rib) {
-                            g.set(x, y, z, paint('timber', bodyDeepHex)(x, y, z), 'default');
+                            g.set(x, y, z, paint('timber', bodyDeepHex)(x, y, z), 'timber');
                         } else {
                             // Translucent glowing oiled-paper panels on all 4 sides
                             g.set(x, y, z, paint('plaster', y % 2 === 0 ? bodyHex : glowHex)(x, y, z), 'emissive_glow');
@@ -359,9 +364,9 @@ function buildPaperLanternGrid(bodyHex, bodyDeepHex, glowHex, radius, bodyHeight
     }
 
     // Bottom lacquer wooden hoop, brass tassel bead & golden tassel fringe (hard voxels)
-    paintBox(g, Math.floor(c) - 2, bodyBot - 1, Math.floor(c) - 2, Math.ceil(c) + 2, bodyBot, Math.ceil(c) + 2, 'timber', PALETTE.lacquerBlack, 'default');
+    paintBox(g, Math.floor(c) - 2, bodyBot - 1, Math.floor(c) - 2, Math.ceil(c) + 2, bodyBot, Math.ceil(c) + 2, 'timber', PALETTE.lacquerBlack, 'timber');
     paintBox(g, Math.floor(c), bodyBot - 2, Math.floor(c), Math.ceil(c), bodyBot - 2, Math.ceil(c), 'metal', PALETTE.brassGold, 'forged_metal');
-    paintBox(g, Math.floor(c), 1, Math.floor(c), Math.ceil(c), bodyBot - 3, Math.ceil(c), 'tile', PALETTE.tasselGold, 'default');
+    paintBox(g, Math.floor(c), 1, Math.floor(c), Math.ceil(c), bodyBot - 3, Math.ceil(c), 'tile', PALETTE.tasselGold, 'tile');
 
     return { grid: g, pivotLocalY: (dimY - 1.5) * VS };
 }
@@ -437,6 +442,15 @@ export function build(id = entryId, ctx = {}) {
     attachKineticChild(handle, WEST_LANTERN_NODE, westLantern.grid, [wx(29), wy(73.5), wz(15.5)], +westLantern.pivotLocalY.toFixed(5), lodLevel);
     attachKineticChild(handle, CENTER_LANTERN_NODE, centerLantern.grid, [wx(52), wy(73.5), wz(15.5)], +centerLantern.pivotLocalY.toFixed(5), lodLevel);
     attachKineticChild(handle, EAST_LANTERN_NODE, eastLantern.grid, [wx(75), wy(73.5), wz(15.5)], +eastLantern.pivotLocalY.toFixed(5), lodLevel);
+
+    handle.voxelSizeMeters = VS;
+    handle.metrics = Object.freeze({
+        ...handle.stats,
+        voxelSizeMeters: VS,
+        minY: handle.bounds?.min?.y ?? 0,
+        bounds: handle.bounds,
+        megaFixtureJustification: '2.40x2.425x0.600m archway beam fixture (>2.4m height); VS=0.025m aligned with pack index override',
+    });
 
     return handle;
 }

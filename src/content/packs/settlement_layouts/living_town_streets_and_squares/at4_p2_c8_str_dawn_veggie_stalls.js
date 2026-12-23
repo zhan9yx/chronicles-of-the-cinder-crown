@@ -48,6 +48,28 @@ const P = Object.freeze({
   awningCream: paint('timber', 0xe2d5b8),
   awningSage: paint('timber', 0x56774f),
   awningTrim: paint('timber', 0x3f5b3a),
+  chalkWhite: paint('plaster', 0xebe6d6),
+  wickerLight: paint('thatch', 0xc79e5c),
+  wickerDark: paint('thatch', 0x8f6635),
+  tomatoRed: paint('plaster', 0xc93528),
+  tomatoDark: paint('plaster', 0x99221a),
+  radishPink: paint('plaster', 0xcf4a62),
+  carrotOrange: paint('plaster', 0xd96b27),
+  carrotDeep: paint('plaster', 0xb34f18),
+  melonGreen: paint('plaster', 0x3d7334),
+  melonStripe: paint('plaster', 0x264c21),
+  melonPale: paint('plaster', 0x84ab55),
+  cabbageDark: paint('thatch', 0x3d6e35),
+  cabbageMid: paint('thatch', 0x629647),
+  cabbageHeart: paint('thatch', 0x9bc46a),
+  leafGreen: paint('thatch', 0x4b8738),
+  eggplantPurple: paint('plaster', 0x4a2a5e),
+  eggplantDark: paint('plaster', 0x321a40),
+  onionGold: paint('plaster', 0xcfa055),
+  potatoTan: paint('plaster', 0xb08a58),
+  pepperGreen: paint('plaster', 0x599e36),
+  scallionWhite: paint('plaster', 0xe0dbc5),
+  brassCup: paint('metal', 0xc99c3c),
 });
 
 function makePose(x, y, z, yawRad = 0) {
@@ -96,16 +118,16 @@ export const spec = Object.freeze({
     min: Object.freeze({ x: wx(7), y: 0, z: wz(9) }),
     max: Object.freeze({ x: wx(118), y: wy(112), z: wz(65) }),
   }),
-  lore: '市镇早市广场专用的两阶斜板木构蔬菜货摊宿主，防潮石础承托通风条板垫架与六格带挡边空置斜坡木槽，右侧设平置理货台、锻铁空置悬秤弯钩与木框石板晨市价牌，顶架灰绿米白条纹斜篷与波浪檐口。',
+  lore: '市镇早市广场专用的两阶斜板木构蔬菜货摊，防潮石础承托通风条板垫架与三只满载根茎瓜果的板条菜箱；六格斜坡木槽盛放番茄、胡萝卜、花皮甜瓜、卷心菜、紫茄与青椒葱束，右侧设理货台、天平秤盘与粉笔价目牌，顶架灰绿米白条纹斜篷与波浪檐口。',
   tags: Object.freeze([
     'town_street',
     'dawn_market',
     'vegetable_stall',
+    'produce_crates',
     'gutter_curb',
     'furnishing',
     'display_shelf',
     'atomic_host',
-    'empty_host',
   ]),
 });
 
@@ -533,11 +555,161 @@ export function build(idOrThree = entryId, ctx = {}) {
     g.box(bx, 27, 18, bx + 3, 30, 55, P.oakDark);
   }
 
-  // 4. Two-tier slanted empty wooden produce display troughs (x=12..88)
+  // 4. Two-tier slanted wooden produce display troughs (x=12..88)
   // Lower tier: z=38..60, sloping from y=39 down to y=30
   buildSlantedTrough(g, 12, 88, 38, 60, 39, 30, [37, 62]);
   // Upper tier: z=17..38, sloping from y=53 down to y=44
   buildSlantedTrough(g, 12, 88, 17, 38, 53, 44, [37, 62]);
+
+  // Helper: floor height inside slanted trough matching buildSlantedTrough()
+  const lowerFloorY = (z) => Math.round(39 + (30 - 39) * Math.max(0, Math.min(1, (z - 38) / (60 - 38))));
+  const upperFloorY = (z) => Math.round(53 + (44 - 53) * Math.max(0, Math.min(1, (z - 17) / (38 - 17))));
+
+  // Helper: sculpted rounded vegetable/fruit sitting flush on yBase
+  const placeRoundVeg = (cx, yBase, cz, rx, ry, rz, bodyFn, topFn, stemFn) => {
+    for (let dy = 0; dy <= ry * 2; dy++) {
+      const ny = (dy - ry) / Math.max(0.5, ry);
+      for (let dz = -rz; dz <= rz; dz++) {
+        const nz = dz / Math.max(0.5, rz);
+        for (let dx = -rx; dx <= rx; dx++) {
+          const nx = dx / Math.max(0.5, rx);
+          if (nx * nx + ny * ny + nz * nz <= 1.05) {
+            const x = cx + dx;
+            const y = yBase + dy;
+            const z = cz + dz;
+            g.set(x, y, z, (dy >= ry + 1 && topFn ? topFn : bodyFn)(x, y, z));
+          }
+        }
+      }
+    }
+    if (stemFn) {
+      g.set(cx, yBase + ry * 2 + 1, cz, stemFn(cx, yBase + ry * 2 + 1, cz));
+    }
+  };
+
+  // Helper: slatted wooden harvest crate with overflowing produce on lower rack
+  const placeHarvestCrate = (x0, yBase, z0, x1, z1, h, produceFn) => {
+    // Solid crate bottom flush on yBase
+    g.box(x0, yBase, z0, x1, yBase + 1, z1, P.pineWarm);
+    // Corner posts
+    for (const [px, pz] of [[x0, z0], [x1 - 1, z0], [x0, z1 - 1], [x1 - 1, z1 - 1]]) {
+      g.box(px, yBase + 1, pz, px + 1, yBase + h, pz + 1, P.oakDark);
+    }
+    // Side slats (two horizontal bands)
+    for (const sy of [yBase + 2, yBase + h - 2]) {
+      g.box(x0, sy, z0, x1, sy + 1, z0, P.pineLight);
+      g.box(x0, sy, z1, x1, sy + 1, z1, P.pineLight);
+      g.box(x0, sy, z0, x0, sy + 1, z1, P.pineLight);
+      g.box(x1, sy, z0, x1, sy + 1, z1, P.pineLight);
+    }
+    // Mound fill inside crate
+    g.box(x0 + 1, yBase + 2, z0 + 1, x1 - 1, yBase + h - 2, z1 - 1, P.wickerDark);
+    produceFn(x0 + 2, yBase + h - 1, z0 + 2, x1 - 2, z1 - 2);
+  };
+
+  // 4a. Lower Left Bin (x=15..35, z=41..56): Bright red tomatoes & pink radishes
+  for (let z = 42; z <= 55; z += 4) {
+    const fy = lowerFloorY(z) + 2;
+    for (let x = 17; x <= 33; x += 5) {
+      const isRadish = (x + z) % 3 === 0;
+      placeRoundVeg(x, fy, z, 2, 2, 2, isRadish ? P.radishPink : P.tomatoRed, isRadish ? P.tomatoDark : P.tomatoDark, P.leafGreen);
+    }
+  }
+  // 4b. Lower Center Bin (x=40..60, z=41..56): Vibrant orange carrots with leafy green tops
+  for (let row = 0; row < 4; row++) {
+    const bx = 42 + row * 5;
+    for (let z = 42; z <= 54; z++) {
+      const fy = lowerFloorY(z) + 2;
+      const isTop = z <= 44;
+      const isTip = z >= 52;
+      if (isTop) {
+        g.box(bx - 1, fy, z, bx + 2, fy + 2, z, P.leafGreen);
+      } else {
+        g.box(bx, fy, z, bx + 2, fy + (isTip ? 1 : 2), z, z % 2 === 0 ? P.carrotOrange : P.carrotDeep);
+        if (row % 2 === 0 && z >= 46 && z <= 51) {
+          g.box(bx, fy + 3, z, bx + 1, fy + 3, z, P.carrotOrange);
+        }
+      }
+    }
+  }
+  // 4c. Lower Right Bin (x=65..84, z=41..56): Striped green melons / gourds
+  const melonSpots = [
+    [70, 45, 4, 3, 4],
+    [79, 46, 4, 3, 3],
+    [72, 53, 4, 3, 3],
+    [80, 53, 3, 3, 3],
+  ];
+  for (const [mx, mz, rx, ry, rz] of melonSpots) {
+    const fy = lowerFloorY(mz) + 2;
+    for (let dy = 0; dy <= ry * 2; dy++) {
+      const ny = (dy - ry) / ry;
+      for (let dz = -rz; dz <= rz; dz++) {
+        const nz = dz / rz;
+        for (let dx = -rx; dx <= rx; dx++) {
+          const nx = dx / rx;
+          if (nx * nx + ny * ny + nz * nz <= 1.02) {
+            const stripe = Math.abs(dx) % 2 === 0;
+            g.set(mx + dx, fy + dy, mz + dz, (stripe ? P.melonStripe : dy >= ry + 1 ? P.melonPale : P.melonGreen)(mx + dx, fy + dy, mz + dz));
+          }
+        }
+      }
+    }
+  }
+
+  // 4d. Upper Left Bin (x=15..35, z=20..35): Layered green cabbages / leafy heads
+  for (const [cx, cz] of [[20, 24], [30, 24], [21, 32], [31, 32]]) {
+    const fy = upperFloorY(cz) + 2;
+    placeRoundVeg(cx, fy, cz, 3, 3, 3, P.cabbageDark, P.cabbageMid, P.cabbageHeart);
+    g.box(cx - 1, fy + 5, cz - 1, cx + 1, fy + 6, cz + 1, P.cabbageHeart);
+  }
+  // 4e. Upper Center Bin (x=40..60, z=20..35): Deep purple eggplants & golden onions
+  for (let ex = 42; ex <= 50; ex += 4) {
+    for (const ez of [23, 30]) {
+      const fy = upperFloorY(ez) + 2;
+      g.box(ex, fy, ez, ex + 2, fy + 2, ez + 4, P.eggplantPurple);
+      g.box(ex + 1, fy + 3, ez + 1, ex + 1, fy + 3, ez + 3, P.eggplantDark);
+      g.set(ex + 1, fy + 2, ez, P.leafGreen(ex + 1, fy + 2, ez));
+    }
+  }
+  for (const [ox, oz] of [[55, 24], [59, 25], [56, 31], [59, 32]]) {
+    const fy = upperFloorY(oz) + 2;
+    placeRoundVeg(ox, fy, oz, 2, 2, 2, P.onionGold, P.onionGold, P.potatoTan);
+  }
+  // 4f. Upper Right Bin (x=65..84, z=20..35): Bright green bell peppers & tied scallion bunches
+  for (const [px, pz] of [[69, 24], [75, 24], [81, 24]]) {
+    const fy = upperFloorY(pz) + 2;
+    placeRoundVeg(px, fy, pz, 2, 2, 2, P.pepperGreen, P.cabbageHeart, P.cabbageDark);
+  }
+  for (let sx = 67; sx <= 82; sx += 5) {
+    for (let z = 29; z <= 35; z++) {
+      const fy = upperFloorY(z) + 2;
+      g.box(sx, fy, z, sx + 2, fy + 1, z, z >= 33 ? P.scallionWhite : P.leafGreen);
+      if (z === 32) g.box(sx, fy + 2, z, sx + 2, fy + 2, z, P.wickerDark);
+    }
+  }
+
+  // 4g. Lower Slatted Rack Harvest Crates (grounded flush at y=16 on rack slats y=15)
+  placeHarvestCrate(18, 16, 24, 38, 46, 8, (ix0, iy, iz0, ix1, iz1) => {
+    for (let z = iz0; z <= iz1; z += 4) {
+      for (let x = ix0; x <= ix1; x += 4) {
+        placeRoundVeg(x, iy, z, 2, 2, 2, P.potatoTan, P.onionGold, null);
+      }
+    }
+  });
+  placeHarvestCrate(42, 16, 24, 62, 46, 8, (ix0, iy, iz0, ix1, iz1) => {
+    for (let z = iz0; z <= iz1; z += 4) {
+      for (let x = ix0; x <= ix1; x += 4) {
+        placeRoundVeg(x, iy, z, 2, 2, 2, P.onionGold, P.carrotOrange, null);
+      }
+    }
+  });
+  placeHarvestCrate(66, 16, 24, 84, 46, 8, (ix0, iy, iz0, ix1, iz1) => {
+    for (let z = iz0; z <= iz1; z += 5) {
+      for (let x = ix0; x <= ix1; x += 5) {
+        placeRoundVeg(x, iy, z, 2, 2, 2, P.cabbageMid, P.cabbageHeart, null);
+      }
+    }
+  });
 
   // 5. Right-side flat weighing & packing pine shelf (x=88..112, y=38..41, z=21..56)
   g.box(88, 37, 21, 112, 39, 56, P.oakMain);
@@ -548,20 +720,35 @@ export function build(idOrThree = entryId, ctx = {}) {
   // Subtle brass corner corner-clips on the front-right packing desk edge
   g.box(109, 39, 54, 112, 41, 56, P.brassBolt, 'forged_metal');
 
+  // Small woven wicker produce basket on back half of packing shelf (grounded at y=42)
+  g.box(92, 42, 26, 106, 47, 38, P.wickerDark);
+  g.box(93, 43, 27, 105, 48, 37, P.wickerLight);
+  g.clearBox(94, 45, 28, 104, 48, 36);
+  for (const [tx, tz] of [[96, 30], [101, 30], [98, 34], [102, 34]]) {
+    placeRoundVeg(tx, 45, tz, 2, 2, 2, P.tomatoRed, P.tomatoDark, P.leafGreen);
+  }
+  // Small brass weighing pan & weight cylinder on front half of packing shelf (y=42)
+  g.box(94, 42, 44, 102, 43, 52, P.brassCup, 'forged_metal');
+  g.box(95, 44, 45, 101, 44, 51, P.forgedIron, 'forged_metal');
+  g.box(104, 42, 45, 106, 45, 47, P.brassBolt, 'forged_metal');
+
   // 6. Morning-market framed slate chalkboard price sign (x=90..108, y=58..74, z=53..56)
   // Hanging iron rods from the front awning header down to the sign frame
   g.box(93, 74, 54, 94, 91, 55, P.forgedIron, 'forged_metal');
   g.box(104, 74, 54, 105, 91, 55, P.forgedIron, 'forged_metal');
   // Pine outer frame
   g.box(90, 58, 53, 108, 74, 56, P.pineWarm);
-  // Recessed dark slate writing face (carved + inset)
-  for (let y = 60; y < 72; y++) {
-    for (let x = 92; x < 106; x++) {
-      g.clear(x, y, 55);
-      const isRule = y === 69 || y === 64;
-      g.set(x, y, 54, (isRule ? P.slateRule : P.slateBoard)(x, y, 54));
-    }
-  }
+  // Recessed dark slate writing face clearly visible on +Z front (clear z=55..56 inside frame!)
+  g.clearBox(92, 60, 55, 106, 72, 56);
+  g.box(92, 60, 54, 106, 72, 54, P.slateBoard);
+  // Crisp chalk horizontal header rule & produce price lines on z=54
+  g.box(93, 70, 54, 105, 70, 54, P.chalkWhite);
+  g.box(93, 67, 54, 99, 67, 54, P.chalkWhite);
+  g.box(102, 67, 54, 105, 67, 54, P.onionGold);
+  g.box(93, 64, 54, 100, 64, 54, P.chalkWhite);
+  g.box(102, 64, 54, 105, 64, 54, P.onionGold);
+  g.box(93, 61, 54, 98, 61, 54, P.chalkWhite);
+  g.box(102, 61, 54, 105, 61, 54, P.onionGold);
   // Bottom empty chalk ledge
   g.box(91, 58, 56, 107, 59, 58, P.oakMain);
 

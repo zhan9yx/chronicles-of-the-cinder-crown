@@ -147,87 +147,106 @@ function boxSafe(g, x0, y0, z0, x1, y1, z1, col, mat = 'matte') {
  * 1. Grounded alpine scree base & fractured dark columnar basalt crag with wind-sheltered cleft.
  */
 function buildColumnarBasaltCrag(g) {
-  // Grounded irregular alpine scree & snowdrift skirt at y = 0..16
+  // Grounded irregular alpine scree & snowdrift skirt at y = 0..16 (multi-lobed, zero flat disc rim)
   for (let x = 4; x <= 87; x++) {
     for (let z = 4; z <= 83; z++) {
-      const nx = (x - CX) / 41.5;
-      const nz = (z - CZ) / 39.5;
-      const d = Math.hypot(nx, nz);
-      const jitter = Math.sin(x * 0.19 + z * 0.15) * 0.08;
-      if (d > 1.02 + jitter) continue;
+      const nx = (x - CX) / 40.0;
+      const nz = (z - CZ) / 38.0;
+      const ang = Math.atan2(nz, nx);
+      const lobe = 1.0 + 0.16 * Math.cos(ang * 3 + 0.5) + 0.12 * Math.sin(ang * 2 - 0.8);
+      const d = Math.hypot(nx, nz) / lobe;
+      const jitter = Math.sin(x * 0.23 + z * 0.17) * 0.09 + Math.cos(x * 0.13 - z * 0.21) * 0.07;
+      if (d > 1.0 + jitter) continue;
 
       // Base scree height dips gently in the wind-sheltered central cleft around (46, 48)
       const cleftD = Math.hypot((x - 46) / 18, (z - 48) / 18);
-      let topY = Math.round((1.05 - d * 0.85) * 18);
+      let topY = Math.round((1.05 - d * 0.88) * 18);
       if (cleftD < 1.0) {
         topY = Math.max(12, Math.min(topY, 15));
       }
-      topY = Math.max(3, topY);
+      topY = Math.max(2, topY);
 
       const h = hash2(x >> 1, z >> 1);
       for (let y = 0; y <= topY; y++) {
         let col = h < 0.35 ? PAL.basaltDeep : h < 0.72 ? PAL.basaltMid : PAL.screeGrey;
-        if (y === topY) {
+        let mat = 'stone';
+        if (y >= topY - 1) {
           // Wind-sculpted snowdrifts banking on outer slopes and leeward cleft rim
-          if (z > 56 && d > 0.45 && h < 0.75) col = d > 0.78 ? PAL.snowShadow : PAL.snowBright;
-          else if (cleftD < 0.85 && h < 0.45) col = PAL.snowMid;
-          else if (h > 0.82) col = PAL.frostLichenPale;
+          if (z > 54 && d > 0.42 && h < 0.78) {
+            col = d > 0.76 ? PAL.snowShadow : PAL.snowBright;
+            mat = 'mineral';
+          } else if (cleftD < 0.85 && h < 0.48) {
+            col = PAL.snowMid;
+            mat = 'mineral';
+          } else if (y === topY && h > 0.82) {
+            col = PAL.frostLichenPale;
+            mat = 'moss_tuft';
+          }
         }
-        g.set(x, y, z, col, 'matte');
+        g.set(x, y, z, col, mat);
       }
     }
   }
 
-  // Hexagonal dark columnar basalt crag pillars wrapping N, NW, NE around the sheltered cleft
+  // Tapered, bevel-carved basalt crag spires wrapping N, NW, NE around the sheltered cleft
   const columns = [
-    // Tall north-west crag wall (reaching y = 69)
-    [26, 20, 9.5, 68, true],
-    [39, 16, 10.0, 64, true],
-    [16, 30, 8.8, 52, true],
-    [14, 44, 8.2, 34, false],
-    [22, 54, 7.5, 22, false],
-    // Tall north-east crag wall (reaching y = 63)
-    [54, 15, 9.5, 58, true],
-    [66, 22, 9.2, 62, true],
-    [74, 34, 8.8, 44, true],
-    [70, 46, 8.0, 30, false],
-    [68, 58, 7.2, 20, false],
-    // Back cleft buttress columns
-    [46, 24, 8.5, 42, true],
-    [32, 30, 7.5, 36, false],
-    [60, 31, 7.5, 34, false],
+    // Tall north-west crag wall (reaching y = 68)
+    [26, 20, 10.2, 68, true, 0.25, 0.15],
+    [39, 16, 10.6, 63, true, -0.1, 0.2],
+    [16, 30, 9.2, 50, true, 0.3, -0.1],
+    [15, 44, 8.2, 33, false, 0.22, 0.12],
+    [22, 54, 7.4, 22, false, 0.15, 0.2],
+    // Tall north-east crag wall (reaching y = 62)
+    [54, 15, 10.0, 57, true, 0.12, 0.22],
+    [66, 22, 9.8, 62, true, -0.25, 0.14],
+    [73, 34, 8.8, 42, true, -0.28, 0.08],
+    [70, 46, 8.0, 29, false, -0.18, 0.15],
+    [67, 57, 7.2, 20, false, -0.1, 0.18],
+    // Back cleft buttress shoulders
+    [46, 24, 9.0, 41, true, 0.05, 0.2],
+    [32, 30, 8.0, 35, false, 0.14, 0.18],
+    [60, 31, 8.0, 33, false, -0.14, 0.18],
   ];
 
   for (let ci = 0; ci < columns.length; ci++) {
-    const [cx, cz, rad, height, hasSnowCap] = columns[ci];
-    const rb = Math.ceil(rad + 1);
-    for (let x = cx - rb; x <= cx + rb; x++) {
-      for (let z = cz - rb; z <= cz + rb; z++) {
-        const hd = hexDist(x - cx, z - cz);
-        if (hd > rad) continue;
+    const [cx, cz, rad, height, hasSnowCap, leanX, leanZ] = columns[ci];
+    const rb = Math.ceil(rad + 2);
+    for (let y = 0; y < height + 4 && y < DIM_Y - 2; y++) {
+      const t = y / Math.max(1, height);
+      // Organic flare at base, natural rocky taper + bevel toward peak (zero boxy flat-top prisms!)
+      const taper = t < 0.2 ? 1.0 + (0.2 - t) * 0.9 : Math.max(0.32, 1.0 - Math.pow((t - 0.2) / 0.8, 1.35) * 0.62);
+      const shiftX = (t * t) * leanX * 8;
+      const shiftZ = (t * t) * leanZ * 8;
+      const curR = rad * taper;
 
-        // Slanted fractured basalt column top face
-        const slopeY = Math.round(((x - cx) * 0.22 + (z - cz) * 0.16) * (ci % 2 === 0 ? 1 : -1));
-        const colTop = Math.max(12, Math.min(DIM_Y - 6, height + slopeY));
-        const h = hash2(x >> 1, z >> 1);
+      for (let x = cx - rb; x <= cx + rb; x++) {
+        for (let z = cz - rb; z <= cz + rb; z++) {
+          const ox = x - (cx + shiftX);
+          const oz = z - (cz + shiftZ);
+          const hd = hexDist(ox, oz) * 0.55 + Math.hypot(ox, oz) * 0.45;
+          const faceNoise = (hash2(x + ci * 13, z + (y >> 2) * 7) - 0.5) * 1.4;
+          if (hd > curR + faceNoise) continue;
 
-        for (let y = 0; y <= colTop; y++) {
+          // Angled jagged peak silhouette per column
+          const slopeY = Math.round(((ox) * 0.42 + (oz) * 0.34) * (ci % 2 === 0 ? 1 : -1));
+          const colTop = Math.max(12, Math.min(DIM_Y - 4, height + slopeY - Math.round(hd * 0.6)));
+          if (y > colTop) continue;
+
+          const h = hash2(x * 3 + y, z * 3 - y);
           let col;
-          if (y === colTop && hasSnowCap && hd < rad * 0.86) {
-            col = hd < rad * 0.55 ? PAL.snowBright : PAL.snowMid;
-          } else if (y === colTop - 1 && hasSnowCap) {
-            col = PAL.snowShadow;
-          } else if (hd > rad - 1.4 && (y % 9 === 0 || (h > 0.78 && y > 20 && y < colTop - 4))) {
-            col = h > 0.85 ? PAL.frostLichenPale : PAL.frostLichenDark;
+          let mat = 'stone';
+          if (y >= colTop - 1 && hasSnowCap && hd < curR * 0.9) {
+            col = y === colTop ? (hd < curR * 0.55 ? PAL.snowBright : PAL.snowMid) : PAL.snowShadow;
+            mat = 'mineral';
+          } else if (hd > curR - 1.5 && h > 0.78 && y > 16 && y < colTop - 3) {
+            col = h > 0.88 ? PAL.frostLichenPale : PAL.frostLichenDark;
+            mat = 'moss_tuft';
           } else {
-            col = (ci + (y >> 3)) % 3 === 0 ? PAL.basaltLight : (ci + (y >> 3)) % 2 === 0 ? PAL.basaltMid : PAL.basaltDeep;
+            // Organic mottled basalt shading (no rigid horizontal banding)
+            const shade = hash2((x >> 1) + ci * 17, (y >> 1) * 5 + (z >> 1));
+            col = shade > 0.68 ? PAL.basaltLight : shade > 0.3 ? PAL.basaltMid : PAL.basaltDeep;
           }
-          setSafe(g, x, y, z, col, 'matte');
-        }
-
-        // Extra wind-sculpted snowdrift cap thickness on tall peaks
-        if (hasSnowCap && hd < rad * 0.65 && colTop + 2 < DIM_Y) {
-          setSafe(g, x, colTop + 1, z, PAL.snowBright, 'matte');
+          setSafe(g, x, y, z, col, mat);
         }
       }
     }

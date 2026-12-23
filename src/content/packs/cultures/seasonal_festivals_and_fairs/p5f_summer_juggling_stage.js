@@ -85,6 +85,9 @@ const pBox = (g, x0, y0, z0, x1, y1, z1, fn, mat = MAT_WOOD) => {
   }
 };
 
+const TARGET_VS = 0.02;
+const UPSCALE = VS / TARGET_VS; // 1.1x
+
 export const spec = Object.freeze({
   id: entryId,
   name: '街头杂耍台',
@@ -93,7 +96,7 @@ export const spec = Object.freeze({
   category: 'furnishing',
   domain: 'cultures',
   packId: 'pack_c8_seasonal_festivals_and_fairs',
-  voxelSizeMeters: VS,
+  voxelSizeMeters: TARGET_VS,
   groundOffsetY: 0,
   signals: Object.freeze(['station', 'light']),
   tags: Object.freeze([
@@ -417,7 +420,7 @@ function buildTargetWheelChild(lodStep) {
 
   return makeKineticChild(
     'juggling_target_wheel',
-    g,
+    upsampleGridTo020(g, UPSCALE, TARGET_VS),
     { x: wx(52), y: wy(32), z: wz(16) },
     lodStep
   );
@@ -466,11 +469,45 @@ function countMeshEvidence(node) {
   return { vertexCount, drawCalls };
 }
 
+function upsampleGridTo020(src, scale, targetVS) {
+  const nw = Math.round(src.dimX * scale);
+  const nh = Math.round(src.dimY * scale);
+  const nd = Math.round(src.dimZ * scale);
+  const dst = new VoxelCraftGrid(nw, nh, nd, { voxelSizeMeters: targetVS });
+  for (let z = 0; z < src.dimZ; z += 1) {
+    const z0 = Math.floor(z * scale);
+    const z1 = Math.min(nd - 1, Math.max(z0, Math.floor((z + 1) * scale) - 1));
+    for (let y = 0; y < src.dimY; y += 1) {
+      const y0 = Math.floor(y * scale);
+      const y1 = Math.min(nh - 1, Math.max(y0, Math.floor((y + 1) * scale) - 1));
+      for (let x = 0; x < src.dimX; x += 1) {
+        const packed = src.get(x, y, z);
+        if (packed === 0) continue;
+        const matIdx = (packed >>> 24) & 0xff;
+        const color = packed & 0x00ffffff;
+        const rawMat = matIdx > 0 ? src.materialKeys[matIdx - 1] : undefined;
+        const matKey = rawMat && rawMat !== src.materialKeys[0] ? rawMat : undefined;
+        const x0 = Math.floor(x * scale);
+        const x1 = Math.min(nw - 1, Math.max(x0, Math.floor((x + 1) * scale) - 1));
+        for (let zz = z0; zz <= z1; zz += 1) {
+          for (let yy = y0; yy <= y1; yy += 1) {
+            for (let xx = x0; xx <= x1; xx += 1) {
+              if (matKey) dst.set(xx, yy, zz, color, matKey);
+              else dst.set(xx, yy, zz, color);
+            }
+          }
+        }
+      }
+    }
+  }
+  return dst;
+}
+
 export function build(id = entryId, ctx = {}) {
   const lod = Number(ctx?.lodLevel ?? ctx?.lod ?? 0);
   const lodStep = lod >= 1 ? 2 : 1;
 
-  const g = buildStageGrid();
+  const g = upsampleGridTo020(buildStageGrid(), UPSCALE, TARGET_VS);
   ctx?.inspectGrid?.(g, 'root');
 
   const meshed = g.meshWithBakedAO({
@@ -508,7 +545,9 @@ export function build(id = entryId, ctx = {}) {
     groundOffsetY: 0,
     bounds: meshed.bounds,
     craftTier: 'v3_mastercraft',
-    stats: { voxelSizeMeters: VS * lodStep, ...countMeshEvidence(object3D) },
+    voxelSize: TARGET_VS,
+    voxelSizeMeters: TARGET_VS,
+    stats: { voxelSizeMeters: TARGET_VS * lodStep, ...countMeshEvidence(object3D) },
     spec,
     furnishingMeta,
     atomicSpec,

@@ -241,6 +241,20 @@ export function build(id = entryId, ctx = {}) {
     brassGold: paint('metal', 0xd6a642),
     brassDeep: paint('metal', 0x946b22),
     signCream: paint('plaster', 0xe2d6bc),
+    bookCrimson: paint('plaster', 0x7d2b2b),
+    bookNavy: paint('plaster', 0x263b5e),
+    bookEmerald: paint('plaster', 0x2b5941),
+    bookOchre: paint('plaster', 0xb08035),
+    bookBrown: paint('timber', 0x5c3a21),
+    bookPlum: paint('plaster', 0x59304f),
+    pageCream: paint('plaster', 0xe8dfc8),
+    parchment: paint('plaster', 0xd9c7a3),
+    waxRed: paint('plaster', 0xa62626),
+    jadeCeramic: paint('plaster', 0x457d72),
+    porcelainBlue: paint('plaster', 0x3b6796),
+    amberGlass: paint('plaster', 0xc98b2c),
+    inkBlack: paint('metal', 0x1d2026),
+    quillWhite: paint('plaster', 0xf0ece1),
   };
 
   // 1. Iron-shod anti-damp oak feet grounded flush on Y = 0 & lower empty 3-bay crate cabinet
@@ -253,10 +267,10 @@ export function build(id = entryId, ctx = {}) {
   // Lower stall carcass (gy = 5..39, gx = 8..92, gz = 10..42)
   g.box(8, 5, 10, 92, 39, 42, pal.woodMain);
   g.box(8, 5, 10, 92, 8, 42, pal.woodDark);
-  // Three genuinely hollowed empty lower book-crate storage bays (open from front +Z)
+  // Three genuinely hollowed lower book-crate storage bays (open from front +Z)
   for (const [bx0, bx1] of [[12, 35], [39, 61], [65, 88]]) {
     g.clearBox(bx0, 9, 14, bx1, 36, 43);
-    // Clean timber floor inside each empty crate bay
+    // Clean timber floor inside each crate bay
     g.box(bx0, 8, 14, bx1, 9, 41, pal.woodLight);
   }
   // Decorative front vertical stiles & forged-iron corner brackets
@@ -265,13 +279,57 @@ export function build(id = entryId, ctx = {}) {
   }
   g.box(8, 36, 39, 92, 39, 42, pal.woodDark);
 
-  // 2. Front empty sloped book-browsing trough (gx = 10..70) + flat East appraisal ledge (gx = 70..90)
+  // 1b. Populate lower 3 cubby bays with book crates, standing tomes, scrolls & curio box (floor top y=9 -> props at y=10)
+  const bookPalette = [pal.bookCrimson, pal.bookNavy, pal.bookEmerald, pal.bookOchre, pal.bookBrown, pal.bookPlum];
+  // Left bay (x=12..35, z=14..41): wooden crate + upright & stacked tomes
+  g.box(14, 10, 20, 33, 18, 37, pal.woodDark);
+  g.clearBox(16, 12, 22, 31, 18, 35);
+  for (let i = 0; i < 5; i++) {
+    const bx = 16 + i * 3;
+    const bh = 12 + (i % 3) * 2;
+    const col = bookPalette[i % bookPalette.length];
+    g.box(bx, 12, 24, bx + 2, 12 + bh, 33, col);
+    g.box(bx, 12 + bh - 1, 24, bx + 2, 12 + bh - 1, 33, pal.pageCream);
+    g.box(bx, 15, 33, bx + 2, 15, 33, pal.brassGold);
+  }
+  // Center bay (x=39..61, z=14..41): horizontal folio stack & rolled parchment scroll bundle
+  for (let s = 0; s < 4; s++) {
+    const sy = 10 + s * 3;
+    g.box(41, sy, 21, 52, sy + 2, 33, bookPalette[(s + 2) % bookPalette.length]);
+    g.box(42, sy + 1, 33, 51, sy + 1, 33, pal.pageCream);
+  }
+  for (const [sx, sy] of [[54, 10], [57, 10], [55, 13]]) {
+    g.box(sx, sy, 20, sx + 2, sy + 2, 35, pal.parchment);
+    g.box(sx, sy, 27, sx + 2, sy + 2, 28, pal.waxRed);
+  }
+  // Right bay (x=65..88, z=14..41): locked wooden curio chest + stacked encyclopedias + amber glass orb
+  g.box(67, 10, 21, 80, 19, 34, pal.woodDark);
+  g.box(68, 11, 22, 79, 18, 33, pal.bookBrown);
+  g.box(73, 14, 34, 75, 16, 35, pal.brassGold);
+  g.box(82, 10, 22, 86, 22, 34, pal.bookNavy);
+  g.box(82, 10, 34, 86, 11, 34, pal.brassGold);
+  g.box(71, 20, 25, 76, 21, 30, pal.brassDeep);
+  g.box(72, 22, 26, 75, 25, 29, pal.amberGlass);
+
+  // 2. Front sloped book-browsing trough (gx = 10..70) + flat East appraisal ledge (gx = 70..90)
   // Flat East appraisal pad (`SURFACE_TOP_Y = 0.836m`, top at gy = 44)
   g.box(69, 39, 12, 92, 44, 43, pal.woodDark);
   g.box(70, 41, 13, 91, 44, 42, pal.woodLight);
   g.box(72, 43, 25, 89, 44, 40, pal.baizeGreen);
 
-  // Sloped 3-compartment empty book-browsing trough (gx = 8..70, gz = 24..43)
+  // East appraisal ledge props (top at gy = 44 -> props at gy = 45): open folio, inkwell & quill, brass bell
+  g.box(73, 45, 28, 84, 45, 37, pal.bookCrimson);
+  g.box(74, 46, 29, 78, 46, 36, pal.pageCream);
+  g.box(79, 46, 29, 83, 46, 36, pal.pageCream);
+  g.box(75, 46, 31, 77, 46, 31, pal.inkBlack);
+  g.box(75, 46, 33, 77, 46, 33, pal.inkBlack);
+  g.box(80, 46, 32, 82, 46, 32, pal.inkBlack);
+  g.box(86, 45, 27, 88, 47, 29, pal.brassDeep);
+  g.box(87, 48, 28, 88, 52, 29, pal.quillWhite);
+  g.box(85, 45, 34, 88, 46, 37, pal.brassGold);
+  g.set(86, 47, 35, pal.brassDeep);
+
+  // Sloped 3-compartment book-browsing trough (gx = 8..70, gz = 24..43)
   // Floor slopes gently down from rear (gz = 24, gy = 45) to front lip (gz = 42, gy = 40)
   for (let gz = 24; gz <= 42; gz += 1) {
     const t = (gz - 24) / 18;
@@ -290,7 +348,30 @@ export function build(id = entryId, ctx = {}) {
   // Flat rear ledge behind trough connecting to rear curio backboard
   g.box(8, 39, 10, 70, 44, 24, pal.woodMain);
 
-  // 3. Four corner vertical awning posts & rear two-tier empty curio display shelves
+  // Populate the 3 sloped green-baize book bays with angled resting volumes
+  const troughBays = [
+    [11, 27],
+    [32, 47],
+    [52, 66],
+  ];
+  for (let bIdx = 0; bIdx < troughBays.length; bIdx++) {
+    const [x0, x1] = troughBays[bIdx];
+    let bx = x0;
+    let count = 0;
+    while (bx + 4 <= x1) {
+      const col = bookPalette[(bIdx * 2 + count) % bookPalette.length];
+      for (let gz = 27; gz <= 40; gz++) {
+        const t = (gz - 24) / 18;
+        const deckY = Math.round(45 - t * 5);
+        g.box(bx, deckY + 2, gz, bx + 3, deckY + 4, gz, gz >= 39 ? pal.pageCream : col);
+        if (gz === 33) g.box(bx, deckY + 5, gz, bx + 3, deckY + 5, gz, pal.brassGold);
+      }
+      bx += 5;
+      count += 1;
+    }
+  }
+
+  // 3. Four corner vertical awning posts & rear two-tier curio display shelves
   // Rear tall posts (gy = 6..108) & front awning posts (gy = 6..96)
   for (const px0 of [8, 88]) {
     g.box(px0, 6, 10, px0 + 4, 108, 14, pal.woodDark);
@@ -302,11 +383,11 @@ export function build(id = entryId, ctx = {}) {
   for (let gy = 45; gy <= 92; gy += 6) {
     g.box(12, gy, 10, 88, gy + 5, 12, gy % 2 === 0 ? pal.woodMain : pal.woodLight);
   }
-  // Two cantilevered empty curio shelves (`gy = 56..58` and `gy = 74..76`, `gz = 12..22`)
+  // Two cantilevered curio shelves (`gy = 56..58` and `gy = 74..76`, `gz = 12..22`)
   for (const sy of [56, 74]) {
     g.box(12, sy, 12, 88, sy + 2, 22, pal.woodLight);
     g.box(12, sy, 21, 88, sy + 2, 22, pal.woodDark);
-    // Thin brass gallery guard-rail along front of each empty curio shelf
+    // Thin brass gallery guard-rail along front of each curio shelf
     g.box(13, sy + 3, 21, 87, sy + 4, 22, pal.brassGold);
     for (const postX of [14, 38, 62, 86]) {
       g.set(postX, sy + 2, 21, pal.brassDeep);
@@ -315,6 +396,59 @@ export function build(id = entryId, ctx = {}) {
     for (const cx0 of [16, 49, 82]) {
       g.box(cx0, sy - 4, 12, cx0 + 2, sy, 17, pal.woodDark);
     }
+  }
+
+  // 3b. Populate Lower Curio Shelf (top at gy=58 -> props at gy=59, gz=13..20)
+  // Row of standing bound books on left (x=14..38)
+  for (let i = 0; i < 7; i++) {
+    const bx = 15 + i * 3;
+    const bh = 8 + (i % 3) * 2;
+    const col = bookPalette[i % bookPalette.length];
+    g.box(bx, 59, 13, bx + 2, 59 + bh, 19, col);
+    g.box(bx, 59 + bh - 2, 19, bx + 2, 59 + bh - 2, 19, pal.brassGold);
+  }
+  // Brass bookend & candlestick
+  g.box(37, 59, 14, 38, 65, 19, pal.brassGold);
+  g.box(44, 59, 15, 48, 61, 19, pal.brassDeep);
+  g.box(45, 62, 16, 47, 67, 18, pal.brassGold);
+  g.box(46, 68, 17, 46, 71, 17, pal.pageCream);
+  // Jade ceramic vase
+  g.box(55, 59, 14, 61, 61, 20, pal.jadeCeramic);
+  g.box(54, 62, 13, 62, 66, 20, pal.jadeCeramic);
+  g.box(56, 67, 15, 60, 70, 19, pal.pageCream);
+  // Stacked folios on right
+  for (let s = 0; s < 3; s++) {
+    const y = 59 + s * 3;
+    g.box(68, y, 13, 84, y + 2, 20, bookPalette[(s + 3) % bookPalette.length]);
+    g.box(69, y + 1, 20, 83, y + 1, 20, pal.pageCream);
+  }
+
+  // 3c. Populate Upper Curio Shelf (top at gy=76 -> props at gy=77, gz=13..20)
+  // Brass hourglass
+  g.box(17, 77, 14, 23, 78, 19, pal.brassDeep);
+  g.box(18, 79, 15, 22, 81, 18, pal.amberGlass);
+  g.box(19, 82, 16, 21, 82, 17, pal.brassGold);
+  g.box(18, 83, 15, 22, 85, 18, pal.amberGlass);
+  g.box(17, 86, 14, 23, 87, 19, pal.brassDeep);
+  // Rolled scrolls stack
+  for (const [sx, sy] of [[29, 77], [33, 77], [31, 80]]) {
+    g.box(sx, sy, 13, sx + 2, sy + 2, 20, pal.parchment);
+    g.box(sx, sy, 16, sx + 2, sy + 2, 17, pal.waxRed);
+  }
+  // Blue-and-cream porcelain jar
+  g.box(43, 77, 14, 49, 84, 20, pal.porcelainBlue);
+  g.box(44, 79, 14, 48, 82, 20, pal.pageCream);
+  g.box(45, 85, 16, 47, 87, 18, pal.porcelainBlue);
+  // Dark-wood reliquary / curio box
+  g.box(55, 77, 13, 66, 84, 20, pal.woodDark);
+  g.box(56, 78, 14, 65, 83, 19, pal.bookCrimson);
+  g.box(60, 80, 20, 61, 82, 20, pal.brassGold);
+  // Slim upright poetry volumes on right
+  for (let i = 0; i < 5; i++) {
+    const bx = 70 + i * 3;
+    const bh = 7 + (i % 2) * 3;
+    g.box(bx, 77, 13, bx + 2, 77 + bh, 19, bookPalette[(i + 1) % bookPalette.length]);
+    g.box(bx, 79, 19, bx + 2, 79, 19, pal.brassGold);
   }
 
   // 4. Overhead timber awning frame & sloped striped oilcloth rain canopy (gy = 90..112)

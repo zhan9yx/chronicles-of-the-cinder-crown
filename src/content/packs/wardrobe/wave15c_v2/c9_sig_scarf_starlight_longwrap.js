@@ -1,8 +1,8 @@
 /**
  * @file src/content/packs/wardrobe/wave15c_v2/c9_sig_scarf_starlight_longwrap.js
- * Wave-15C V2 Handcrafted Upper Outfit (G-OPT13, L3): Starlight Longwrap Astral Scarf.
- * Midnight-indigo astral shawl-tunic wrapped in an asymmetric diagonal starlight longwrap
- * scarf pinned by a crescent silver clasp, cascading down the right flank with star motifs.
+ * Wave-27A V3 Iconic Hero Garment (L3, upper_outfit / outer_top): Starlight Longwrap Astral Scarf.
+ * Midnight-indigo astral tunic wrapped with an asymmetric diagonal starlight longwrap scarf,
+ * crescent silver collarbone clasp, flowing S-curve rear tail, and silver-trimmed bell sleeves.
  */
 
 import {
@@ -16,68 +16,32 @@ import {
   hexNumberToString,
 } from '../../../../avatar/HumanoidBodyCage.js';
 
-const ENTRY_KEY = 'c9_sig_scarf_starlight_longwrap';
-const SCALE_M = 0.01;
-const OFFSET_L3 = 0.036;
-const MATERIAL_LIST = Object.freeze(['fabric', 'metal', 'leather', 'crystal']);
-const PRESERVE_ZONES = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
-
-const STARLIGHT_CLOTH_PARTS = Object.freeze([
-  Object.freeze({
-    id: 'starlight_longwrap_trailing_tail',
-    socketId: 'neck',
-    anchorBones: Object.freeze(['chest', 'spine', 'shoulder.R']),
-    anchorOffset: Object.freeze([0.12, 0.03, -0.15]),
-    widthM: 0.22,
-    heightM: 0.74,
-    pinnedEdge: 'top',
-    gridSize: Object.freeze([7, 11]),
-    thicknessM: 0.012,
-    minClearanceM: 0.032,
-    maxBackwardPenetrationM: 0,
-    collisionCapsules: Object.freeze(['chest', 'spine', 'pelvis']),
-    stiffness: 0.46,
-    damping: 0.20,
-    windDrag: 0.62,
-    materialId: 'fabric',
-  }),
-  Object.freeze({
-    id: 'starlight_front_diagonal_stole',
-    socketId: 'neck',
-    anchorBones: Object.freeze(['chest', 'spine']),
-    anchorOffset: Object.freeze([-0.10, 0.02, 0.16]),
-    widthM: 0.19,
-    heightM: 0.56,
-    pinnedEdge: 'top',
-    gridSize: Object.freeze([6, 9]),
-    thicknessM: 0.012,
-    minClearanceM: 0.032,
-    maxBackwardPenetrationM: 0,
-    collisionCapsules: Object.freeze(['chest', 'spine', 'pelvis']),
-    stiffness: 0.48,
-    damping: 0.22,
-    windDrag: 0.58,
-    materialId: 'fabric',
-  }),
-]);
+const SCARF_ID = 'c9_sig_scarf_starlight_longwrap';
+const VOX_SIZE = 0.01;
+const LAYER_GAP = 0.025;
+const SCARF_MATS = Object.freeze(['fabric', 'silk', 'metal', 'glaze', 'emissive_rune']);
+const OPEN_ZONES = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: ENTRY_KEY,
-  entryId: ENTRY_KEY,
+  schemaVersion: 3,
+  id: SCARF_ID,
+  entryId: SCARF_ID,
   label: 'Starlight Longwrap Astral Scarf',
-  labelZh: '星光长绕披巾上装',
+  labelZh: 'Starlight Longwrap Astral Scarf',
   hostSlot: 'upper_outfit',
   slot: 'upper_outfit',
+  mountSlot: 'outer_top',
   mountSlots: Object.freeze(['outer_top']),
   layer: 3,
   layerToken: 'L3',
-  shellOffsetMeters: OFFSET_L3,
-  clearanceM: OFFSET_L3,
-  optTier: 'G-OPT13',
+  shellOffsetMeters: LAYER_GAP,
+  clearanceM: LAYER_GAP,
+  optTier: 'V3-HERO',
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
   hasSplitSkirt: false,
-  hasDynamicCloth: true,
-  voxelSizeMeters: SCALE_M,
+  hasDynamicCloth: false,
+  voxelSizeMeters: VOX_SIZE,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze([
@@ -85,324 +49,419 @@ export const ASSET_ENTRY = Object.freeze({
     'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
   ]),
   requiredSockets: Object.freeze(['neck']),
-  coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R']),
-  preserveMask: PRESERVE_ZONES,
+  coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'PELVIS', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
+  preserveMask: OPEN_ZONES,
   declaredOpenings: Object.freeze(['neck', 'armhole.L', 'armhole.R', 'cuff.L', 'cuff.R', 'hem']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
-  clothParts: STARLIGHT_CLOTH_PARTS,
-  sourceRefPath: 'src/content/packs/wardrobe/signature_relics_and_garments/mastercraftPart2.js',
+  sourceRefPath: 'src/content/packs/wardrobe/wave15c_v2/c9_sig_scarf_starlight_longwrap.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function resolveStarlightColors(options) {
+function resolveAstralPalette(options) {
   const src = options?.dyePalette && typeof options.dyePalette === 'object' ? options.dyePalette : {};
   const indigo = normalizeHexNumber(src.primary, 0x1e254d);
   const nebula = normalizeHexNumber(src.secondary, 0x3b4886);
   const starCyan = normalizeHexNumber(src.accent, 0x9ce8ff);
-  const moonSilver = normalizeHexNumber(src.metal, 0xd4dfee);
-  const duskSuede = normalizeHexNumber(src.leather, 0x2d243b);
+  const silver = normalizeHexNumber(src.metal, 0xd4dfee);
   return {
     primary: hexNumberToString(indigo),
     secondary: hexNumberToString(nebula),
     accent: hexNumberToString(starCyan),
-    metal: hexNumberToString(moonSilver),
-    leather: hexNumberToString(duskSuede),
-    raw: {
-      indigo,
-      indigoDeep: scaleLinearHex(indigo, 0.62),
-      nebula,
+    metal: hexNumberToString(silver),
+    c: {
+      indigoBright: scaleLinearHex(indigo, 1.32),
+      indigoMid: indigo,
+      indigoDeep: scaleLinearHex(indigo, 0.65),
+      nebulaHi: scaleLinearHex(nebula, 1.26),
+      nebulaMid: nebula,
+      nebulaShade: scaleLinearHex(nebula, 0.72),
+      starBright: 0xd9f7ff,
       starCyan,
-      moonSilver,
-      duskSuede,
+      starDim: scaleLinearHex(starCyan, 0.68),
+      silverHi: scaleLinearHex(silver, 1.12),
+      silverMid: silver,
+      silverShade: scaleLinearHex(silver, 0.70),
+      sashPlum: 0x392b54,
+      sashTrim: 0x624d8c,
     },
   };
 }
 
-export function build(options = {}) {
-  const cfg = options && typeof options === 'object' ? options : {};
-  const lodLevel = cfg.lod === 1 ? 1 : 0;
-  const pal = resolveStarlightColors(cfg);
-
-  const dimX = 82;
-  const dimY = 72;
-  const dimZ = 56;
-  const grid = new VoxelCraftGrid(dimX, dimY, dimZ, {
-    voxelSizeMeters: SCALE_M,
-    materialKeys: MATERIAL_LIST,
-  });
-
-  const pIndigo = makeScaledPaint('silk', pal.raw.indigo, SCALE_M, { blendBase: 0.42 });
-  const pDeep = makeScaledPaint('silk', pal.raw.indigoDeep, SCALE_M, { blendBase: 0.48 });
-  const pNebula = makeScaledPaint('silk', pal.raw.nebula, SCALE_M, { blendBase: 0.36 });
-  const pStar = makeScaledPaint('glaze', pal.raw.starCyan, SCALE_M, { blendBase: 0.25 });
-  const pSilver = makeScaledPaint('metal', pal.raw.moonSilver, SCALE_M, { blendBase: 0.32 });
-  const pSuede = makeScaledPaint('timber', pal.raw.duskSuede, SCALE_M, { blendBase: 0.45 });
-
-  const midX = 41;
-  const midZ = 28;
-  const plot = (x, y, z, color, matId) => {
-    const rx = Math.round(x);
-    const ry = Math.round(y);
-    const rz = Math.round(z);
-    if (rx >= 2 && rx < dimX - 2 && ry >= 2 && ry < dimY - 2 && rz >= 2 && rz < dimZ - 2) {
-      grid.set(rx, ry, rz, color, matId);
-    }
+function buildAstralStore() {
+  const entries = new Map();
+  return {
+    set(x, y, z, color, material, bone, region) {
+      const ix = Math.round(x);
+      const iy = Math.round(y);
+      const iz = Math.round(z);
+      entries.set(`${ix},${iy},${iz}`, {
+        x: ix,
+        y: iy,
+        z: iz,
+        color: color & 0xffffff,
+        material,
+        bone,
+        region,
+      });
+    },
+    pack(order) {
+      const buckets = new Map();
+      for (const v of entries.values()) {
+        if (!buckets.has(v.bone)) buckets.set(v.bone, []);
+        buckets.get(v.bone).push(v);
+      }
+      const parts = [];
+      for (const bone of order) {
+        const voxels = buckets.get(bone);
+        if (voxels && voxels.length > 0) parts.push({ bone, voxels });
+      }
+      return parts;
+    },
   };
+}
 
-  // 1. Sleek fitted midnight-indigo astral tunic bodice (y=8..54, open interior raycast at midX,midZ)
-  for (let y = 8; y <= 54; y += 1) {
-    const t = (y - 8) / 46;
-    const rxOut = 19.6 + Math.sin(t * Math.PI * 0.85) * 1.4 + (y > 46 ? 0.6 : 0);
-    const rzOut = 15.2 + Math.sin(t * Math.PI * 0.90) * 1.1;
-    const wall = y <= 11 || y >= 51 ? 2.4 : 1.9;
-    const rxIn = rxOut - wall;
-    const rzIn = rzOut - wall;
+function squircle(val, exp = 0.62) {
+  return Math.sign(val) * Math.pow(Math.abs(val), exp);
+}
 
-    const xMin = Math.floor(midX - rxOut - 1);
-    const xMax = Math.ceil(midX + rxOut + 1);
-    const zMin = Math.floor(midZ - rzOut - 1);
-    const zMax = Math.ceil(midZ + rzOut + 1);
+function torsoRadiiForY(y) {
+  // Exact outward clearance outside HeroBody pelvis/spine/chest envelope (including diagonal corners)
+  if (y <= 98) return { rx: 19.8, rzF: 11.4, rzB: 13.0, bone: 'pelvis', reg: 'PELVIS' };
+  if (y <= 115) {
+    const f = (y - 99) / 16;
+    return { rx: 18.8 + f * 1.4, rzF: 10.8 + f * 1.0, rzB: 12.2 + f * 1.2, bone: 'spine', reg: 'ABDOMEN' };
+  }
+  if (y <= 135) {
+    const swell = Math.sin(((y - 116) / 19) * Math.PI) * 0.8;
+    return { rx: 21.8 + swell, rzF: 13.0 + swell * 0.4, rzB: 14.0 + swell * 0.4, bone: 'chest', reg: 'CHEST' };
+  }
+  if (y <= 142) {
+    const f = (y - 135) / 7;
+    return { rx: 21.2 - f * 1.2, rzF: 12.2 - f * 1.2, rzB: 13.4 - f * 0.6, bone: 'chest', reg: 'CHEST' };
+  }
+  return { rx: 19.0, rzF: 10.4, rzB: 12.4, bone: 'chest', reg: 'CHEST' };
+}
 
-    for (let x = xMin; x <= xMax; x += 1) {
-      for (let z = zMin; z <= zMax; z += 1) {
-        const dx = x - midX;
-        const dz = z - midZ;
-        const dOut = (dx * dx) / (rxOut * rxOut) + (dz * dz) / (rzOut * rzOut);
-        const dIn = (dx * dx) / (rxIn * rxIn) + (dz * dz) / (rzIn * rzIn);
-        if (dOut <= 1.0 && dIn >= 1.0) {
-          // Slight V-neckline dip at front top
-          if (y >= 50 && dz > 8 && Math.abs(dx) < (y - 49) * 1.8) continue;
-          const isHemTrim = y <= 10;
-          const isWaistSash = y >= 22 && y <= 25;
-          const isStarDot = ((x * 7 + y * 13 + z * 5) % 29 === 0) && y > 13 && y < 48;
-          let col = pIndigo(x, y, z);
-          let mat = 1;
-          if (isHemTrim) {
-            col = pSilver(x, y, z);
-            mat = 2;
-          } else if (isWaistSash) {
-            col = pSuede(x, y, z);
-            mat = 3;
-          } else if (isStarDot) {
-            col = pStar(x, y, z);
-            mat = 4;
-          } else if ((x + y) % 5 === 0) {
-            col = pDeep(x, y, z);
-          }
-          plot(x, y, z, col, mat);
-        }
+function weaveAstralBodice(store, c) {
+  for (let y = 92; y <= 144; y += 1) {
+    const { rx, rzF, rzB, bone, reg } = torsoRadiiForY(y);
+    const steps = 360;
+    for (let i = 0; i < steps; i += 1) {
+      const th = (i / steps) * Math.PI * 2;
+      const cs = Math.cos(th);
+      const sn = Math.sin(th);
+      const rz = sn >= 0 ? rzF : rzB;
+      const px = Math.round(-0.5 + squircle(cs, 0.72) * rx);
+      const pz = Math.round(-0.5 + squircle(sn, 0.72) * rz);
+
+      // Carve clean armhole openings at flanks y=116..143 so chest never clips upperArm.L/R
+      if (y >= 116 && y <= 143 && Math.abs(px + 0.5) >= 18 && pz >= -10 && pz <= 7) continue;
+      // Clean V-neck opening at upper front center
+      if (y >= 140 && sn > 0.55 && Math.abs(px + 0.5) < (y - 139) * 1.4) continue;
+
+      const isHem = y <= 94;
+      const isWaistSash = y >= 104 && y <= 108;
+      const isBack = sn < 0;
+      const region = bone === 'chest' ? (isBack ? 'BACK' : 'CHEST') : reg;
+      const starHit = ((Math.abs(px * 7 + y * 13 + pz * 5)) % 31 === 0) && y > 96 && y < 138;
+
+      let col = c.indigoMid;
+      let mat = 'fabric';
+      if (isHem) {
+        col = (y === 92) ? c.silverHi : c.silverMid;
+        mat = 'metal';
+      } else if (isWaistSash) {
+        col = (y === 104 || y === 108) ? c.sashTrim : c.sashPlum;
+        mat = (y === 104 || y === 108) ? 'silk' : 'fabric';
+      } else if (starHit) {
+        col = (px % 2 === 0) ? c.starBright : c.starCyan;
+        mat = 'emissive_rune';
+      } else if (((px + y) % 5) === 0) {
+        col = c.indigoDeep;
+      } else if (((px * 3 + y) % 9) === 0) {
+        col = c.indigoBright;
+      }
+
+      store.set(px, y, pz, col, mat, bone, region);
+      if (isWaistSash && Math.abs(cs) < 0.9 && sn > 0.4) {
+        store.set(px, y, pz + 1, (Math.abs(px + 0.5) <= 2) ? c.silverHi : c.sashTrim, (Math.abs(px + 0.5) <= 2) ? 'metal' : 'silk', bone, region);
+      }
+    }
+  }
+}
+
+function drapeAstralScarf(store, c) {
+  // 1. Pleated cowl-collar wrap around shoulders & upper chest (y=140..147)
+  for (let y = 140; y <= 147; y += 1) {
+    const f = (y - 140) / 7;
+    const rx = 20.6 - f * 5.2;
+    const rzF = 11.4 - f * 2.2;
+    const rzB = 13.6 - f * 1.4;
+    const steps = 320;
+    for (let i = 0; i < steps; i += 1) {
+      const th = (i / steps) * Math.PI * 2;
+      const cs = Math.cos(th);
+      const sn = Math.sin(th);
+      if (y <= 144 && Math.abs(cs) > 0.72 && sn > -0.55 && sn < 0.55) continue;
+      if (y >= 145 && Math.abs(cs) < 0.35 && sn > 0.6) continue;
+      const px = Math.round(-0.5 + squircle(cs, 0.72) * rx);
+      const pz = Math.round(-0.5 + squircle(sn, 0.72) * (sn >= 0 ? rzF : rzB));
+      if (y <= 143 && Math.abs(px + 0.5) >= 18 && pz >= -10 && pz <= 7) continue;
+      const isTrim = y === 140 || y === 147;
+      const isStar = ((Math.abs(Math.round(th * 12) + y * 3)) % 17 === 0) && !isTrim;
+      store.set(
+        px,
+        y,
+        pz,
+        isTrim ? c.silverHi : (isStar ? c.starCyan : (y % 2 === 0 ? c.nebulaHi : c.nebulaMid)),
+        isTrim ? 'metal' : (isStar ? 'emissive_rune' : 'silk'),
+        'chest',
+        sn < 0 ? 'BACK' : 'CHEST',
+      );
+    }
+  }
+
+  // 2. Diagonal front starlight stole sweeping left shoulder -> right waist (chest & spine)
+  for (let step = 0; step <= 44; step += 1) {
+    const u = step / 44;
+    const cy = 141 - u * 45;
+    const cx = -11 + u * 21;
+    const halfW = 3.2 - u * 0.6;
+    const bone = cy >= 116 ? 'chest' : (cy >= 99 ? 'spine' : 'pelvis');
+    const reg = bone === 'chest' ? 'CHEST' : (bone === 'spine' ? 'ABDOMEN' : 'PELVIS');
+    const baseZ = cy >= 116 ? 13 : (cy >= 99 ? 10 : 10);
+
+    for (let dx = -Math.ceil(halfW); dx <= Math.ceil(halfW); dx += 1) {
+      const px = Math.round(cx + dx);
+      const isEdge = Math.abs(dx) >= halfW - 0.6;
+      const isGem = step % 6 === 0 && Math.abs(dx) <= 0.6;
+      const col = isGem ? c.starBright : (isEdge ? c.silverMid : (step % 4 === 0 ? c.nebulaHi : c.nebulaMid));
+      const mat = isGem ? 'emissive_rune' : (isEdge ? 'metal' : 'silk');
+      store.set(px, cy, baseZ, col, mat, bone, reg);
+      if (Math.abs(dx) < halfW - 1) {
+        store.set(px, cy, baseZ - 1, c.nebulaShade, 'silk', bone, reg);
       }
     }
   }
 
-  // Carve genuine open armhole apertures through torso flank walls aligned with short astral sleeves
-  for (const side of [-1, 1]) {
-    for (let y = 42; y <= 54; y += 1) {
-      for (let z = midZ - 6; z <= midZ + 6; z += 1) {
-        const dy = (y - 48.0) / 4.0;
-        const dz = (z - midZ) / 4.0;
-        if (dy * dy + dz * dz > 1.0) continue;
-        for (let xOff = 13; xOff <= 23; xOff += 1) {
-          const gx = midX + side * xOff;
-          if (grid.inBounds(gx, y, z)) grid.clear(gx, y, z);
-        }
+  // 3. Flowing S-curve rear trailing scarf tail down right-back flank (y=86..143)
+  for (let y = 86; y <= 143; y += 1) {
+    const t = (143 - y) / 57;
+    const swayX = 8 + Math.sin(t * Math.PI * 1.4) * 5.2;
+    const halfW = 3.6 + t * 2.2;
+    const zBack = Math.round(-14 - t * 3.0);
+    const bone = y >= 116 ? 'chest' : (y >= 99 ? 'spine' : 'pelvis');
+    const reg = bone === 'chest' ? 'BACK' : (bone === 'spine' ? 'ABDOMEN' : 'PELVIS');
+
+    for (let dx = -Math.ceil(halfW); dx <= Math.ceil(halfW); dx += 1) {
+      // Forked twin-tip bottom hem
+      if (y <= 92 && Math.abs(dx) <= (92 - y) * 0.45) continue;
+      const px = Math.round(swayX + dx);
+      const isRim = Math.abs(dx) >= halfW - 0.8 || y <= 88;
+      const isStar = ((px * 5 + y * 9) % 19 === 0) && !isRim;
+      const col = isStar ? c.starCyan : (isRim ? c.silverHi : (y % 3 === 0 ? c.nebulaHi : c.nebulaMid));
+      const mat = isStar ? 'emissive_rune' : (isRim ? 'metal' : 'silk');
+      store.set(px, y, zBack, col, mat, bone, reg);
+      if (Math.abs(dx) < halfW - 1) {
+        store.set(px, y, zBack + 1, c.nebulaShade, 'silk', bone, reg);
       }
     }
   }
 
-  // 2. Sculpted flared short astral sleeves (continuous with shoulders y=36..54)
-  for (const side of [-1, 1]) {
-    for (let s = 0; s <= 14; s += 1) {
-      const frac = s / 14;
-      const sx = midX + side * (19.0 + s * 0.92);
-      const sy = 48.0 - s * 0.58;
-      const rRad = 5.8 + frac * 1.4;
-      const rIn = rRad - 1.8;
-      const dTheta = 0.40 / Math.max(4, rRad);
-      for (let th = 0; th < Math.PI * 2; th += dTheta) {
-        for (let r = rIn; r <= rRad; r += 0.65) {
-          const px = sx + side * Math.cos(th) * 0.4;
-          const py = sy + Math.sin(th) * r;
-          const pz = midZ + Math.cos(th) * r;
-          const isCuff = s >= 12;
-          plot(
-            px,
-            py,
-            pz,
-            isCuff ? pSilver(px, py, pz) : (s % 4 === 0 ? pNebula(px, py, pz) : pIndigo(px, py, pz)),
-            isCuff ? 2 : 1,
-          );
-        }
-      }
-    }
-  }
-
-  // 3. Layered cowl-collar wrap around upper neck/shoulders (y=50..60, open center)
-  for (let y = 50; y <= 60; y += 1) {
-    const t = (y - 50) / 10;
-    const rxOut = 21.8 - t * 3.8;
-    const rzOut = 17.6 - t * 2.8;
-    const rxIn = rxOut - 3.0;
-    const rzIn = rzOut - 2.8;
-    const dTheta = 0.38 / rxOut;
-    for (let th = 0; th < Math.PI * 2; th += dTheta) {
-      const foldWave = Math.sin(th * 3 + y * 0.45) * 0.7;
-      for (let w = 0; w <= 2.6; w += 0.65) {
-        const rx = rxIn + w + foldWave;
-        const rz = rzIn + w + foldWave;
-        const px = midX + Math.cos(th) * rx;
-        const pz = midZ + Math.sin(th) * rz;
-        const isEdge = y === 60 || y === 50;
-        const isStar = Math.abs(Math.sin(th * 6 + y * 0.9)) > 0.96 && y >= 52 && y <= 58;
-        plot(
-          px,
-          y,
-          pz,
-          isStar ? pStar(px, y, pz) : (isEdge ? pSilver(px, y, pz) : pNebula(px, y, pz)),
-          isStar ? 4 : (isEdge ? 2 : 1),
-        );
-      }
-    }
-  }
-
-  // 4. Sweeping diagonal starlight scarf drape across front chest (left shoulder to right hip)
-  for (let step = 0; step <= 48; step += 1) {
-    const u = step / 48;
-    const yCenter = 54 - u * 44;
-    const angle = 0.25 + u * 2.05; // wraps from left-front across chest toward right-flank
-    const baseRx = 22.0 + Math.sin(u * Math.PI) * 1.4;
-    const baseRz = 17.8 + Math.sin(u * Math.PI) * 1.2;
-    const bandHalfH = 3.2 - u * 0.8;
-    for (let dy = -bandHalfH; dy <= bandHalfH; dy += 0.65) {
-      const yy = yCenter + dy;
-      if (yy < 4) continue;
-      for (let dAng = -0.18; dAng <= 0.18; dAng += 0.03) {
-        const ang = angle + dAng;
-        for (let dr = 0; dr <= 1.8; dr += 0.65) {
-          const px = midX - Math.cos(ang) * (baseRx + dr);
-          const pz = midZ + Math.sin(ang) * (baseRz + dr);
-          const onBorder = Math.abs(dy) >= bandHalfH - 0.7;
-          const isConstellation = step % 7 === 0 && Math.abs(dy) < 0.8;
-          plot(
-            px,
-            yy,
-            pz,
-            isConstellation ? pStar(px, yy, pz) : (onBorder ? pSilver(px, yy, pz) : pNebula(px, yy, pz)),
-            isConstellation ? 4 : (onBorder ? 2 : 1),
-          );
-        }
-      }
-    }
-  }
-
-  // 5. Flowing rear starlight longwrap tail cascading down right-back flank (y=56 down to y=4)
-  for (let y = 4; y <= 56; y += 1) {
-    const t = (56 - y) / 52;
-    const swayX = 11.0 + Math.sin(t * Math.PI * 1.35) * 6.5;
-    const zBack = midZ - 17.8 - t * 5.2 + Math.cos(t * Math.PI) * 1.2;
-    const halfW = 5.5 + t * 4.2;
-    for (let dx = -halfW; dx <= halfW; dx += 0.65) {
-      const px = midX + swayX + dx;
-      const archZ = zBack - Math.cos((dx / halfW) * Math.PI * 0.5) * 1.6;
-      for (let dz = 0; dz <= 1.8; dz += 0.65) {
-        const pz = archZ - dz;
-        const isBorder = Math.abs(dx) >= halfW - 1.1 || y <= 6;
-        const isStar = ((Math.round(px) * 11 + y * 5) % 23 === 0) && !isBorder;
-        plot(
-          px,
-          y,
-          pz,
-          isStar ? pStar(px, y, pz) : (isBorder ? pSilver(px, y, pz) : pNebula(px, y, pz)),
-          isStar ? 4 : (isBorder ? 2 : 1),
-        );
-      }
-    }
-  }
-
-  // 6. Crescent moon silver clasp pinned at left collarbone (attached directly to cowl/scarf)
-  const claspX = midX - 13;
-  const claspY = 51;
-  const claspZ = midZ + 16;
+  // 4. Crescent moon silver clasp pinned at left collarbone
   for (let dy = -3; dy <= 3; dy += 1) {
     for (let dx = -3; dx <= 3; dx += 1) {
-      const rOuter = Math.hypot(dx, dy);
-      const rCut = Math.hypot(dx - 1.4, dy - 0.5);
-      if (rOuter <= 3.1 && rCut >= 1.9) {
-        for (let dz = -2; dz <= 1; dz += 1) {
-          plot(claspX + dx, claspY + dy, claspZ + dz, pSilver(claspX + dx, claspY + dy, claspZ + dz), 2);
-        }
+      const rOut = Math.hypot(dx, dy);
+      const rCut = Math.hypot(dx - 1.3, dy - 0.3);
+      if (rOut <= 3.1 && rCut >= 1.8) {
+        store.set(-10 + dx, 139 + dy, 14, c.silverHi, 'metal', 'chest', 'CHEST');
       }
     }
   }
-  plot(claspX + 1, claspY, claspZ + 1, pStar(claspX + 1, claspY, claspZ + 1), 4);
+  store.set(-9, 139, 15, c.starBright, 'emissive_rune', 'chest', 'CHEST');
+}
 
-  const built = buildCraftAssetHandle(ENTRY_KEY, grid, {
+function tailorAstralSleeves(store, c) {
+  for (const side of [-1, 1]) {
+    const shBone = side < 0 ? 'shoulder.L' : 'shoulder.R';
+    const uaBone = side < 0 ? 'upperArm.L' : 'upperArm.R';
+    const faBone = side < 0 ? 'forearm.L' : 'forearm.R';
+    const uaReg = side < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
+    const faReg = side < 0 ? 'FOREARM_L' : 'FOREARM_R';
+
+    // Fitted shoulder cap sitting cleanly over shoulder.L/R
+    for (let y = 144; y <= 147; y += 1) {
+      const cx = side < 0 ? -19.5 : 18.5;
+      const cz = -1.5;
+      const rx = 5.4;
+      const rz = 7.2;
+      for (let i = 0; i < 160; i += 1) {
+        const a = (i / 160) * Math.PI * 2;
+        const px = Math.round(cx + squircle(Math.cos(a), 0.85) * rx);
+        const pz = Math.round(cz + squircle(Math.sin(a), 0.85) * rz);
+        if (side * px < 17) continue;
+        store.set(px, y, pz, y === 147 ? c.silverHi : c.nebulaMid, y === 147 ? 'metal' : 'silk', shBone, uaReg);
+      }
+    }
+
+    // Upper arm sleeve (y=112..142) wrapping cleanly outside HeroBody upperArm
+    for (let y = 112; y <= 142; y += 1) {
+      const f = (142 - y) / 30;
+      const cx = side < 0 ? (-23.0 - f * 4.5) : (22.0 + f * 4.5);
+      const cz = -2.0;
+      const rx = 6.2 + f * 0.4;
+      const rz = 7.4;
+      for (let i = 0; i < 160; i += 1) {
+        const a = (i / 160) * Math.PI * 2;
+        const px = Math.round(cx + squircle(Math.cos(a), 0.85) * rx);
+        const pz = Math.round(cz + squircle(Math.sin(a), 0.85) * rz);
+        if (y >= 118 && Math.abs(px + 0.5) < 21.5) continue;
+        if (y >= 137 && pz > -8 && pz < 5 && Math.abs(px + 0.5) < 26) continue;
+        const isStripe = (y % 5 === 0);
+        const isStar = ((Math.abs(px * 3 + y * 7)) % 23 === 0);
+        store.set(
+          px,
+          y,
+          pz,
+          isStar ? c.starCyan : (isStripe ? c.nebulaHi : c.indigoMid),
+          isStar ? 'emissive_rune' : (isStripe ? 'silk' : 'fabric'),
+          uaBone,
+          uaReg,
+        );
+      }
+    }
+
+    // Flaring bell cuff on forearm (y=98..111) with silver border trim
+    for (let y = 98; y <= 111; y += 1) {
+      const f = (111 - y) / 13;
+      const cx = side < 0 ? (-28.5 - f * 1.5) : (27.5 + f * 1.5);
+      const cz = -1.2 + f * 2.5;
+      const rx = 6.0 + f * 1.2;
+      const rz = 6.8 + f * 1.0;
+      for (let i = 0; i < 160; i += 1) {
+        const a = (i / 160) * Math.PI * 2;
+        const px = Math.round(cx + squircle(Math.cos(a), 0.85) * rx);
+        const pz = Math.round(cz + squircle(Math.sin(a), 0.85) * rz);
+        if (y >= 108 && Math.abs(px + 0.5) < 23.5) continue;
+        const isCuff = y <= 100 || y === 111;
+        const isRune = y === 104 && (i % 18 === 0);
+        store.set(
+          px,
+          y,
+          pz,
+          isRune ? c.starBright : (isCuff ? c.silverHi : c.nebulaMid),
+          isRune ? 'emissive_rune' : (isCuff ? 'metal' : 'silk'),
+          faBone,
+          faReg,
+        );
+      }
+    }
+  }
+}
+
+function synthesizeStarlightWearable(options) {
+  const pal = resolveAstralPalette(options);
+  const store = buildAstralStore();
+  weaveAstralBodice(store, pal.c);
+  drapeAstralScarf(store, pal.c);
+  tailorAstralSleeves(store, pal.c);
+
+  const wearable = {
+    id: SCARF_ID,
+    name: ASSET_ENTRY.label,
+    voxelSizeMeters: VOX_SIZE,
+    hostSlot: 'upper_outfit',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'outer_top',
+    layer: 3,
+    occludesBodyRegions: [],
+    wearableParts: store.pack([
+      'pelvis', 'spine', 'chest',
+      'shoulder.L', 'shoulder.R',
+      'upperArm.L', 'upperArm.R',
+      'forearm.L', 'forearm.R',
+    ]),
+  };
+  return { wearable, pal };
+}
+
+function populateVoxelGrid(wearable, lodLevel) {
+  const matIds = new Map(SCARF_MATS.map((m, i) => [m, i + 1]));
+  const grid = new VoxelCraftGrid(76, 70, 40, {
+    voxelSizeMeters: VOX_SIZE,
+    materialKeys: SCARF_MATS,
+  });
+  const surfMap = { fabric: 'silk', silk: 'silk', metal: 'metal', glaze: 'glaze', emissive_rune: 'glaze' };
+  const cache = new Map();
+  const pick = (mat, hex, x, y, z) => {
+    const surf = surfMap[mat] || 'silk';
+    const k = `${surf}:${hex}`;
+    let fn = cache.get(k);
+    if (!fn) {
+      fn = makeScaledPaint(surf, hex, VOX_SIZE, { blendBase: 0.14 });
+      cache.set(k, fn);
+    }
+    return fn(x, y, z);
+  };
+
+  for (const part of wearable.wearableParts) {
+    for (const v of part.voxels) {
+      if (lodLevel >= 1 && (((v.x + v.y + v.z) & 1) !== 0 || (v.x & 1) !== 0)) continue;
+      const gx = v.x + 38;
+      const gy = v.y - 82;
+      const gz = v.z + 21;
+      if (grid.inBounds(gx, gy, gz)) {
+        grid.set(gx, gy, gz, pick(v.material, v.color, gx, gy, gz), matIds.get(v.material) || 1);
+      }
+    }
+  }
+  return grid;
+}
+
+export function buildVisual(options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const { wearable, pal } = synthesizeStarlightWearable(opts);
+  if (opts.mode === 'wearable') return wearable;
+
+  const lodLevel = Number.isFinite(opts.lodLevel)
+    ? opts.lodLevel
+    : (opts.lod === 1 ? 1 : 0);
+  const grid = populateVoxelGrid(wearable, lodLevel);
+
+  const handle = buildCraftAssetHandle(SCARF_ID, grid, {
     lodLevel,
-    id: ENTRY_KEY,
-    entryId: ENTRY_KEY,
+    id: SCARF_ID,
+    entryId: SCARF_ID,
     slot: 'upper_outfit',
     hostSlot: 'upper_outfit',
     mountSlots: ['outer_top'],
     layer: 3,
-    shellOffsetMeters: OFFSET_L3,
-    clearanceM: OFFSET_L3,
-    optTier: 'G-OPT13',
-    hasDynamicCloth: true,
-    clothParts: STARLIGHT_CLOTH_PARTS,
+    shellOffsetMeters: LAYER_GAP,
+    clearanceM: LAYER_GAP,
+    optTier: 'V3-HERO',
+    hasDynamicCloth: false,
     materialId: 'fabric',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: SCALE_M },
+    garmentMeta: { ...ASSET_ENTRY },
   });
 
   return {
-    ...built,
-    schemaVersion: 2,
-    id: ENTRY_KEY,
-    entryId: ENTRY_KEY,
-    hostSlot: 'upper_outfit',
-    slot: 'upper_outfit',
-    mountSlots: ASSET_ENTRY.mountSlots,
-    layer: 3,
-    layerToken: 'L3',
-    shellOffsetMeters: OFFSET_L3,
-    clearanceM: OFFSET_L3,
-    optTier: 'G-OPT13',
-    hasSplitSkirt: false,
-    hasDynamicCloth: true,
+    ...handle,
+    wearable,
     grid,
-    clothParts: STARLIGHT_CLOTH_PARTS,
-    materialKeys: MATERIAL_LIST,
+    materialKeys: SCARF_MATS,
     dyePalette: {
       primary: pal.primary,
       secondary: pal.secondary,
       accent: pal.accent,
       metal: pal.metal,
-      leather: pal.leather,
     },
-    garmentMeta: ASSET_ENTRY,
-    meta: {
-      schemaVersion: 2,
-      id: ENTRY_KEY,
-      hostSlot: 'upper_outfit',
-      layer: 3,
-      shellOffsetMeters: OFFSET_L3,
-      voxelSizeMeters: SCALE_M,
-      optTier: 'G-OPT13',
-      hasSplitSkirt: false,
-      hasDynamicCloth: true,
-      clothPartsCount: STARLIGHT_CLOTH_PARTS.length,
-    },
+    garmentMeta: { ...ASSET_ENTRY },
+    meta: { ...ASSET_ENTRY },
   };
 }
 
-export function buildVisual(options = {}) {
-  return build(options);
-}
-
-export default Object.freeze({
-  ASSET_ENTRY,
-  GARMENT_DESCRIPTOR,
-  build,
-  buildVisual,
-});
+export const build = buildVisual;
+export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };

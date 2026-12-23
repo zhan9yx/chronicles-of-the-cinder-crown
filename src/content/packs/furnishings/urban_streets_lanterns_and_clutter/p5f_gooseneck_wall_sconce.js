@@ -459,6 +459,14 @@ export function build(id = entryId, ctx = {}) {
     attachKineticChild(handle, VALVE_NODE, valveGrid, [wx(22.5), wy(50), wz(22)], [wx(22.5), wy(52), wz(22.5)], lodLevel);
     attachKineticChild(handle, FINIAL_NODE, finialGrid, [wx(22.5), wy(58), wz(42)], [wx(22.5), wy(64), wz(42)], lodLevel);
 
+    handle.voxelSizeMeters = VS;
+    handle.metrics = Object.freeze({
+        ...handle.stats,
+        voxelSizeMeters: VS,
+        minY: handle.bounds?.min?.y ?? 0,
+        bounds: handle.bounds,
+    });
+
     return handle;
 }
 

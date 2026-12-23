@@ -176,26 +176,47 @@ function buildGrid() {
     );
   }
 
-  // 4. Surviving side boughs & fresh emerald camphor canopy clusters
+  // 4. Surviving asymmetric side boughs, secondary twigs & rich layered emerald camphor canopy
   const boughs = [
-    { pts: [[cx - 12, 92, cz - 4], [cx - 32, 118, cz - 14], [cx - 46, 134, cz - 10]], rx: 22, ry: 14 },
-    { pts: [[cx - 4, 108, cz - 12], [cx - 12, 134, cz - 26], [cx - 8, 148, cz - 30]], rx: 20, ry: 13 },
-    { pts: [[cx + 10, 74, cz - 8], [cx + 30, 96, cz - 16], [cx + 42, 108, cz - 12]], rx: 16, ry: 11 },
+    // Primary tall living west bough
+    { pts: [[cx - 12, 92, cz - 4], [cx - 32, 118, cz - 14], [cx - 46, 134, cz - 10]], rx: 19, ry: 12, lobes: [[0, 0, 0, 1.0, 0.9], [-10, -3, 8, 0.72, 0.65], [10, 4, -6, 0.78, 0.72], [2, 8, 4, 0.68, 0.62]] },
+    // Secondary west lower fork
+    { pts: [[cx - 26, 112, cz - 10], [cx - 42, 118, cz + 8], [cx - 48, 122, cz + 18]], rx: 14, ry: 9, lobes: [[0, 0, 0, 1.0, 0.88], [8, 3, -6, 0.72, 0.68], [-6, -2, 6, 0.64, 0.6]] },
+    // Central-north towering crown bough
+    { pts: [[cx - 4, 108, cz - 12], [cx - 12, 134, cz - 26], [cx - 8, 148, cz - 30]], rx: 21, ry: 13, lobes: [[0, 0, 0, 1.0, 0.92], [-12, -2, 10, 0.78, 0.7], [12, -3, 8, 0.74, 0.68], [-2, 9, 2, 0.7, 0.65], [4, -4, 14, 0.66, 0.6]] },
+    // Mid-crown connector cluster bridging west & north puffs
+    { pts: [[cx - 10, 106, cz - 8], [cx - 22, 128, cz - 20], [cx - 26, 138, cz - 22]], rx: 15, ry: 10, lobes: [[0, 0, 0, 1.0, 0.85], [-8, 4, 6, 0.7, 0.65], [8, -2, -4, 0.68, 0.62]] },
+    // Surviving east side bough (asymmetric, slightly smaller due to lightning strike)
+    { pts: [[cx + 10, 74, cz - 8], [cx + 30, 96, cz - 16], [cx + 42, 108, cz - 12]], rx: 15, ry: 10, lobes: [[0, 0, 0, 1.0, 0.9], [-9, 4, -5, 0.72, 0.68], [8, -3, 8, 0.66, 0.62], [0, 7, 4, 0.6, 0.56]] },
+    // Secondary east-north upper sprout off main limb
+    { pts: [[cx + 22, 88, cz - 12], [cx + 28, 114, cz - 26], [cx + 24, 126, cz - 32]], rx: 13, ry: 9, lobes: [[0, 0, 0, 1.0, 0.88], [-7, 2, 6, 0.7, 0.64], [7, -2, -2, 0.62, 0.58]] },
+    // Epicormic fresh green sprout tuft clinging to the upper living trunk rim
+    { pts: [[cx - 16, 78, cz + 4], [cx - 26, 86, cz + 12], [cx - 30, 92, cz + 14]], rx: 9, ry: 7, lobes: [[0, 0, 0, 1.0, 0.88], [5, 2, -4, 0.7, 0.62]] },
   ];
   for (let bi = 0; bi < boughs.length; bi++) {
     const b = boughs[bi];
-    strand(g, b.pts, 0x5c4330, 3, 'wood');
+    strand(g, b.pts, 0x5c4330, bi >= 5 ? 2 : 3, 'wood');
     const [tx, ty, tz] = b.pts[2];
-    for (let dy = -b.ry; dy <= b.ry; dy++) {
-      for (let dz = -b.rx; dz <= b.rx; dz++) {
-        for (let dx = -b.rx; dx <= b.rx; dx++) {
-          const nd = Math.hypot(dx / b.rx, dy / b.ry, dz / b.rx);
-          const fuzz = hash3i(tx + dx, ty + dy, tz + dz, 509 + bi) * 0.25;
-          if (nd + fuzz > 1.0) continue;
-          const col = dy > 3 ? paintLeafBright(tx + dx, ty + dy, tz + dz) : (dy > -4 ? paintLeafMid(tx + dx, ty + dy, tz + dz) : paintLeafDark(tx + dx, ty + dy, tz + dz));
-          const px = tx + dx, py = ty + dy, pz = tz + dz;
-          if (px >= 0 && px < W && py >= 0 && py < H && pz >= 0 && pz < D) {
-            g.set(px, py, pz, col, 'wood');
+    for (let li = 0; li < b.lobes.length; li++) {
+      const [ox, oy, oz, sx, sy] = b.lobes[li];
+      const lcx = tx + ox;
+      const lcy = ty + oy;
+      const lcz = tz + oz;
+      const lrx = Math.max(4, Math.round(b.rx * sx * 0.88));
+      const lry = Math.max(3, Math.round(b.ry * sy * 0.88));
+      for (let dy = -lry; dy <= lry; dy++) {
+        for (let dz = -lrx; dz <= lrx; dz++) {
+          for (let dx = -lrx; dx <= lrx; dx++) {
+            const nd = Math.hypot(dx / lrx, dy / lry, dz / lrx);
+            const fuzz = hash3i((lcx + dx) >> 1, (lcy + dy) >> 1, (lcz + dz) >> 1, 509 + bi * 17 + li) * 0.16;
+            if (nd + fuzz > 1.0) continue;
+            const col = dy > 2 ? paintLeafBright(lcx + dx, lcy + dy, lcz + dz) : (dy > -3 ? paintLeafMid(lcx + dx, lcy + dy, lcz + dz) : paintLeafDark(lcx + dx, lcy + dy, lcz + dz));
+            const px = lcx + dx;
+            const py = lcy + dy;
+            const pz = lcz + dz;
+            if (px >= 0 && px < W && py >= 0 && py < H && pz >= 0 && pz < D) {
+              g.set(px, py, pz, col, 'foliage');
+            }
           }
         }
       }

@@ -1,14 +1,13 @@
 /**
  * @file src/content/packs/wardrobe/wave9c_v2/c2_ward_cloak_morningstar_heraldic_halfcape.js
- * Wave-9C V2 Handcrafted Cloak (G-OPT13, L4): Morningstar Heraldic Half-Cape.
- * Asymmetric left-shoulder braided cord clasp, brass suncrest medallion brooch, scalloped velvet mantle + 16-field XPBD.
- * Zero three imports. Lazy build export. Zero U+00B7/emoji.
+ * Wave-27A Hero V3 Cloak (L4, clothPanel): Morningstar Heraldic Half-Cape.
+ * Asymmetric left-shoulder velvet mantle, brass suncrest medallion brooch,
+ * braided gold collarbone cord, diagonal quartered navy stripe, and scalloped hem.
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
-  makeScaledPaint,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
   normalizeHexNumber,
@@ -16,159 +15,348 @@ import {
   hexNumberToString,
 } from '../../../../avatar/HumanoidBodyCage.js';
 
-const HALF_ID = 'c2_ward_cloak_morningstar_heraldic_halfcape';
-const UNIT = 0.01;
-const L4_OFF = 0.062;
-const H_MATS = Object.freeze(['silk', 'brass', 'fabric']);
-const KEEP = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
-
-const CLOTH_PARTS = Object.freeze([
-  Object.freeze({
-    id: 'morningstar_heraldic_halfcape_panel',
-    socketId: 'cape.root',
-    anchorBones: Object.freeze(['spine', 'chest', 'shoulder.L']),
-    anchorOffset: Object.freeze([-0.08, -0.02, -0.14]),
-    widthM: 0.34,
-    heightM: 0.68,
-    pinnedEdge: 'top',
-    gridSize: Object.freeze([7, 10]),
-    thicknessM: 0.006,
-    minClearanceM: 0.032,
-    maxBackwardPenetrationM: 0,
-    collisionCapsules: Object.freeze(['head', 'neck', 'chest', 'spine', 'pelvis']),
-    stiffness: 0.68,
-    damping: 0.16,
-    windDrag: 0.50,
-    materialId: 'silk',
-  }),
-]);
+const ITEM_ID = 'c2_ward_cloak_morningstar_heraldic_halfcape';
+const UNIT_M = 0.01;
+const LAYER_NUM = 4;
+const CLEAR_M = 0.034;
+const MAT_PALETTE = Object.freeze(['silk', 'fabric', 'brass']);
+const KEEP_REGIONS = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: HALF_ID,
-  entryId: HALF_ID,
+  schemaVersion: 3,
+  id: ITEM_ID,
+  entryId: ITEM_ID,
   label: 'Morningstar Heraldic Half-Cape',
   labelZh: '晨星纹章半肩披风',
   hostSlot: 'cloak_backpiece',
   slot: 'cloak_backpiece',
+  mountSlot: 'cape',
   mountSlots: Object.freeze(['cape']),
-  layer: 4,
+  layer: LAYER_NUM,
   layerToken: 'L4',
-  shellOffsetMeters: L4_OFF,
-  clearanceM: L4_OFF,
+  shellOffsetMeters: CLEAR_M,
+  clearanceM: CLEAR_M,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
   optTier: 'G-OPT13',
   hasSplitSkirt: false,
   hasDynamicCloth: true,
-  voxelSizeMeters: UNIT,
+  voxelSizeMeters: UNIT_M,
   materialId: 'silk',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['spine', 'chest', 'shoulder.L']),
+  requiredBones: Object.freeze(['chest', 'shoulder.L', 'shoulder.R']),
   requiredSockets: Object.freeze(['cape.root']),
   coverageMask: Object.freeze([]),
-  preserveMask: KEEP,
+  preserveMask: KEEP_REGIONS,
   declaredOpenings: Object.freeze(['neck_window', 'right_arm_open']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
-  clothParts: CLOTH_PARTS,
+  clothPanel: Object.freeze({ pinnedEdge: 'top', minClearanceM: 0.025 }),
   sourceRefPath: 'src/content/packs/wardrobe/mastercraftPart1.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function heraldicColors(opts) {
-  const s = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
-  const crimson = normalizeHexNumber(s.primary, 0x7a1f2d);
-  const navy = normalizeHexNumber(s.secondary, 0x1e2c48);
-  const gold = normalizeHexNumber(s.metal, 0xe5b84b);
+function blendRGB(c1, c2, alpha) {
+  const r = Math.round(((c1 >> 16) & 255) * (1 - alpha) + ((c2 >> 16) & 255) * alpha);
+  const g = Math.round(((c1 >> 8) & 255) * (1 - alpha) + ((c2 >> 8) & 255) * alpha);
+  const b = Math.round((c1 & 255) * (1 - alpha) + (c2 & 255) * alpha);
+  return ((r & 255) << 16) | ((g & 255) << 8) | (b & 255);
+}
+
+function resolveHeraldicPalette(opts) {
+  const d = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
+  const crimson = normalizeHexNumber(d.primary, 0x7d1f2e);
+  const navy = normalizeHexNumber(d.secondary, 0x1d2c4a);
+  const gold = normalizeHexNumber(d.metal, 0xe4b64c);
+  const ivory = normalizeHexNumber(d.accent, 0xded6c4);
   return {
     primary: hexNumberToString(crimson),
     secondary: hexNumberToString(navy),
-    accent: hexNumberToString(gold),
+    accent: hexNumberToString(ivory),
     metal: hexNumberToString(gold),
-    leather: hexNumberToString(normalizeHexNumber(s.leather, 0x3b241a)),
-    raw: { crimson, crimsonDk: scaleLinearHex(crimson, 0.62), navy, gold },
+    swatches: {
+      crimson,
+      crimsonHi: blendRGB(crimson, 0xb03a4b, 0.42),
+      crimsonDk: scaleLinearHex(crimson, 0.62),
+      crimsonDeep: scaleLinearHex(crimson, 0.46),
+      navy,
+      navyDk: scaleLinearHex(navy, 0.68),
+      navyHi: blendRGB(navy, 0x354d7a, 0.4),
+      gold,
+      goldHi: blendRGB(gold, 0xfae199, 0.48),
+      goldDk: scaleLinearHex(gold, 0.68),
+      ivory,
+      ivoryDk: scaleLinearHex(ivory, 0.8),
+    },
   };
 }
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = heraldicColors(o);
-
-  const g = new VoxelCraftGrid(58, 46, 42, { voxelSizeMeters: UNIT, materialKeys: H_MATS });
-  const cCrim = makeScaledPaint('silk', pal.raw.crimson, UNIT, { blendBase: 0.42 });
-  const cCrimDk = makeScaledPaint('silk', pal.raw.crimsonDk, UNIT, { blendBase: 0.46 });
-  const cNavy = makeScaledPaint('silk', pal.raw.navy, UNIT, { blendBase: 0.45 });
-  const cGold = makeScaledPaint('metal', pal.raw.gold, UNIT, { blendBase: 0.22 });
-
-  const cx = 29;
-  const cz = 20;
-  const draw = (x, y, z, col, m) => {
-    const ix = Math.round(x);
-    const iy = Math.round(y);
-    const iz = Math.round(z);
-    if (ix >= 2 && ix < 56 && iy >= 2 && iy < 44 && iz >= 2 && iz < 40) g.set(ix, iy, iz, col, m);
+function createVoxelLedger() {
+  const map = new Map();
+  const stamp = (x, y, z, color, material, bone, region, isCloth) => {
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    const zi = Math.round(z);
+    const rec = {
+      x: xi,
+      y: yi,
+      z: zi,
+      color: color & 0xffffff,
+      material,
+      bone,
+      region,
+    };
+    if (isCloth) rec.cloth = true;
+    map.set(`${xi},${yi},${zi}`, rec);
   };
+  return { map, stamp };
+}
 
-  // Asymmetric scalloped left-shoulder velvet half-cape sweeping diagonally across back
-  for (let y = 10; y <= 39; y += 1) {
-    const f = (39 - y) / 29;
-    const rx = 16.0 + f * 10.2;
-    const rz = 12.2 + f * 5.2;
-    for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-        if ((dx / (rx - 2.6)) ** 2 + (dz / (rz - 2.6)) ** 2 < 1.0) continue;
+function isSuncrestRay(dx, dy) {
+  const dist = Math.hypot(dx, dy);
+  if (dist <= 2.3) return 'core';
+  if (dist <= 5.8) {
+    const ang = Math.atan2(dy, dx);
+    const spoke = Math.abs(Math.cos(ang * 4.0));
+    if (spoke > 0.82 && dist <= 5.6) return 'ray';
+  }
+  return null;
+}
 
-        // Asymmetric sweep: full over LEFT shoulder (-X), curving sharply diagonally across right side (+X)
-        if (dx > 8 - f * 4 && dz > -3) continue;
-        if (y < 15 && Math.sin(Math.atan2(dz, dx) * 7) < -0.25) continue;
+function layMorningstarMantle(ledger, pal) {
+  const s = pal.swatches;
 
-        const isGoldTrim = y <= 13 || (dx >= 6 - f * 4 && dx <= 9 - f * 4);
-        const isSunEmblem = dz < -4 && Math.abs(dx + 6) <= 3 && Math.abs(y - 24) <= 3;
-        const isCord = y >= 34 && y <= 36 && dz > 0 && Math.abs(dx + 6) <= 8;
-        if (isSunEmblem) draw(x, y, z - 1, cGold(x, y, z), 2);
-        else if (isCord) draw(x, y, z + 1, cGold(x, y, z), 2);
-        else if (isGoldTrim) draw(x, y, z, cGold(x, y, z), 2);
-        else draw(x, y, z, dx < -12 ? cNavy(x, y, z) : (dz < 0 ? cCrim(x, y, z) : cCrimDk(x, y, z)), dx < -12 ? 3 : 1);
+  // 1. Regal stand-up asymmetric collar (y=146..152) cleanly outside neck/chest
+  for (let y = 146; y <= 152; y += 1) {
+    const rx = 12.2 + (y - 146) * 0.2;
+    const rz = 7.2 + (y - 146) * 0.14;
+    for (let deg = 135; deg <= 405; deg += 3) {
+      const a = (deg * Math.PI) / 180;
+      const x = -0.5 + Math.cos(a) * rx;
+      const z = -3.8 + Math.sin(a) * rz;
+      if (z > 2.4 && x > -3) continue;
+      if (y <= 147 && z > -2.0 && Math.abs(x + 0.5) < 12.2) continue;
+      const trim = y === 152;
+      ledger.stamp(x, y, z, trim ? s.gold : s.crimson, trim ? 'brass' : 'silk', 'chest', 'BACK', false);
+    }
+  }
+
+  // 2. Left-shoulder sculpted mantle anchor (shoulder.L) cleanly above/outside body
+  for (let y = 143; y <= 147; y += 1) {
+    const xSpan = y >= 146 ? [-21, -13] : y === 145 ? [-23, -14] : [-25, -23];
+    for (let x = xSpan[0]; x <= xSpan[1]; x += 1) {
+      for (let z = -11; z <= 6; z += 1) {
+        if (y <= 144 && x >= -22 && z >= -7 && z <= 4) continue;
+        const rim = y === 143 || x === xSpan[0] || z === -11;
+        const col = rim ? s.gold : (x % 2 === 0 ? s.crimsonHi : s.crimson);
+        ledger.stamp(x, y, z, col, rim ? 'brass' : 'silk', 'shoulder.L', 'UPPER_ARM_L', false);
       }
     }
   }
 
-  // Prominent brass suncrest medallion brooch anchoring left shoulder clasp
+  // 3. Chest rear yoke bridge from collar base down to cloth panel top (y=135..146)
+  for (let y = 135; y <= 146; y += 1) {
+    const t = (146 - y) / 11;
+    const xR = 11 + Math.round(t * 5);
+    const zOuter = -11 - Math.round(t * 3.2);
+    const zMin = Math.min(zOuter, -14);
+    for (let x = -21; x <= xR; x += 1) {
+      for (let z = zMin; z <= zOuter; z += 1) {
+        const minSafe = y <= 141 ? -13 : y <= 143 ? -12 : -10;
+        const zz = Math.min(z, minSafe);
+        const trim = y === 146 || x === xR;
+        ledger.stamp(
+          x,
+          y,
+          zz,
+          trim ? s.goldDk : (x < -12 ? s.navy : s.crimson),
+          trim ? 'brass' : 'silk',
+          'chest',
+          'BACK',
+          false
+        );
+      }
+    }
+  }
+
+  // 4. Braided gold diagonal cord sweeping from left medallion to right collar pin
+  for (let x = -14; x <= 14; x += 1) {
+    const t = (x + 14) / 28;
+    const yCord = Math.round(140 - Math.sin(t * Math.PI) * 1.4 + t * 2.0);
+    const zCord = 10;
+    const braid = (x & 1) === 0 ? s.goldHi : s.goldDk;
+    ledger.stamp(x, yCord, zCord, braid, 'brass', 'chest', 'CHEST', false);
+    if (x >= -10 && x <= 10 && x % 3 === 0) {
+      ledger.stamp(x, yCord - 1, zCord, s.ivoryDk, 'fabric', 'chest', 'CHEST', false);
+    }
+  }
+  // Over-shoulder gold connecting straps linking front cord directly to rear yoke (zero floaters)
+  for (const xPos of [-14, 13]) {
+    for (let z = -11; z <= 10; z += 1) {
+      const yTop = z <= 1 ? 146 : z <= 6 ? 145 : z <= 8 ? 144 : 143;
+      ledger.stamp(xPos, yTop, z, z % 2 === 0 ? s.gold : s.goldDk, 'brass', 'chest', z > 0 ? 'CHEST' : 'BACK', false);
+    }
+    for (let y = 140; y <= 143; y += 1) {
+      ledger.stamp(xPos, y, 10, s.goldDk, 'brass', 'chest', 'CHEST', false);
+    }
+  }
+  // Small right-side heraldic pin (shoulder.R) bridged directly to right strap at x=14
+  for (let dy = -1; dy <= 1; dy += 1) {
+    for (let dx = -1; dx <= 1; dx += 1) {
+      ledger.stamp(15 + dx, 145 + dy, 6, dx === 0 && dy === 0 ? s.goldHi : s.goldDk, 'brass', 'shoulder.R', 'UPPER_ARM_R', false);
+    }
+  }
+
+  // 5. Ornate brass suncrest medallion brooch anchored on left upper chest
   for (let dy = -3; dy <= 3; dy += 1) {
     for (let dx = -3; dx <= 3; dx += 1) {
-      if (dx * dx + dy * dy <= 10) {
-        draw(cx - 10 + dx, 34 + dy, cz + 12, cGold(cx - 10 + dx, 34 + dy, cz + 12), 2);
+      const d2 = dx * dx + dy * dy;
+      if (d2 > 10) continue;
+      const mx = -13 + dx;
+      const my = 140 + dy;
+      const col = d2 <= 2 ? s.crimsonHi : d2 <= 6 ? s.goldHi : s.goldDk;
+      const mat = d2 <= 2 ? 'silk' : 'brass';
+      ledger.stamp(mx, my, 10, col, mat, 'chest', 'CHEST', false);
+      if (d2 <= 4) ledger.stamp(mx, my, 11, s.goldHi, 'brass', 'chest', 'CHEST', false);
+    }
+  }
+}
+
+function layAsymmetricBackDrape(ledger, pal) {
+  const s = pal.swatches;
+  for (let y = 66; y <= 135; y += 1) {
+    const f = (135 - y) / 69;
+    const xLeft = Math.round(-22 - f * 5.0);
+    const xRight = Math.round(15 - f * 24.0);
+    if (xRight <= xLeft + 2) continue;
+
+    for (let x = xLeft; x <= xRight; x += 1) {
+      const span = Math.max(1, xRight - xLeft);
+      const u = (x - xLeft) / span;
+      const zFold = Math.round(Math.sin(u * Math.PI * 2.5 + f * 1.2) * 0.9);
+      const zBack = Math.min(-14, -14 - Math.round(f * 3.0) + zFold);
+
+      const scallop = 66 + Math.round(Math.abs(Math.sin(u * Math.PI * 4.0)) * 4.5);
+      if (y < scallop) continue;
+
+      const isDiagBorder = x >= xRight - 1;
+      const isLeftBorder = x <= xLeft + 1;
+      const isHemGold = y <= scallop + 1;
+      const isIvoryLine = y === scallop + 2 || x === xRight - 2;
+      const isQuarterStripe = x >= -16 && x <= -11;
+      const sunHit = isSuncrestRay(x + 6, y - 116);
+
+      let col = s.crimson;
+      let mat = 'silk';
+      if (sunHit === 'core') {
+        col = s.goldHi;
+        mat = 'brass';
+      } else if (sunHit === 'ray') {
+        col = s.gold;
+        mat = 'brass';
+      } else if (isDiagBorder || isLeftBorder || isHemGold) {
+        col = (x + y) % 3 === 0 ? s.goldHi : s.gold;
+        mat = 'brass';
+      } else if (isIvoryLine) {
+        col = s.ivory;
+        mat = 'fabric';
+      } else if (isQuarterStripe) {
+        col = y % 5 === 0 ? s.navyHi : s.navy;
+      } else {
+        col = ((x + y) & 3) === 0 ? s.crimsonDk : ((x - y) & 7) === 0 ? s.crimsonHi : s.crimson;
+      }
+
+      ledger.stamp(x, y, zBack, col, mat, 'chest', 'BACK', true);
+      if (zBack <= -15 && y > scallop) {
+        ledger.stamp(x, y, zBack + 1, isQuarterStripe ? s.navyDk : s.crimsonDeep, 'fabric', 'chest', 'BACK', true);
       }
     }
   }
+}
 
-  const handle = buildCraftAssetHandle(HALF_ID, g, {
+function finalizeWearable(ledger) {
+  const groups = new Map();
+  for (const vx of ledger.map.values()) {
+    if (!groups.has(vx.bone)) groups.set(vx.bone, []);
+    groups.get(vx.bone).push(vx);
+  }
+  const wearableParts = [...groups.entries()].map(([bone, voxels]) => ({ bone, voxels }));
+  return {
+    id: ITEM_ID,
+    name: ASSET_ENTRY.label,
+    voxelSizeMeters: UNIT_M,
+    hostSlot: 'cloak_backpiece',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'cape',
+    layer: LAYER_NUM,
+    occludesBodyRegions: [],
+    wearableParts,
+    clothPanel: { pinnedEdge: 'top', minClearanceM: 0.025 },
+  };
+}
+
+function bakeDisplayGrid(wearable, lodLevel) {
+  const grid = new VoxelCraftGrid(76, 168, 46, {
+    voxelSizeMeters: UNIT_M,
+    materialKeys: MAT_PALETTE,
+  });
+  const lut = new Map(MAT_PALETTE.map((k, idx) => [k, idx + 1]));
+  const stepSkip = lodLevel >= 1;
+  for (const part of wearable.wearableParts) {
+    for (const v of part.voxels) {
+      if (stepSkip && ((v.x ^ v.y ^ v.z) & 1) !== 0) continue;
+      const gx = v.x + 38;
+      const gy = v.y;
+      const gz = v.z + 26;
+      if (gx >= 0 && gx < 76 && gy >= 0 && gy < 168 && gz >= 0 && gz < 46) {
+        grid.set(gx, gy, gz, v.color, lut.get(v.material) || 1);
+      }
+    }
+  }
+  return grid;
+}
+
+export function build(options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const lod = opts.lodLevel >= 1 || opts.lod >= 1 ? 1 : 0;
+  const pal = resolveHeraldicPalette(opts);
+  const ledger = createVoxelLedger();
+
+  layMorningstarMantle(ledger, pal);
+  layAsymmetricBackDrape(ledger, pal);
+
+  const wearable = finalizeWearable(ledger);
+  if (opts.mode === 'wearable') {
+    return wearable;
+  }
+
+  const grid = bakeDisplayGrid(wearable, lod);
+  const handle = buildCraftAssetHandle(ITEM_ID, grid, {
     lodLevel: lod,
-    id: HALF_ID,
-    entryId: HALF_ID,
+    id: ITEM_ID,
+    entryId: ITEM_ID,
     slot: 'cloak_backpiece',
     hostSlot: 'cloak_backpiece',
     mountSlots: ['cape'],
-    layer: 4,
-    shellOffsetMeters: L4_OFF,
-    clearanceM: L4_OFF,
+    layer: LAYER_NUM,
+    shellOffsetMeters: CLEAR_M,
+    clearanceM: CLEAR_M,
     optTier: 'G-OPT13',
     hasDynamicCloth: true,
-    clothParts: CLOTH_PARTS,
     materialId: 'silk',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT_M },
   });
+
   return {
     ...handle,
-    grid: g,
-    materialKeys: H_MATS,
+    wearable,
+    grid,
+    materialKeys: MAT_PALETTE,
     dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT_M },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT_M },
   };
 }
 

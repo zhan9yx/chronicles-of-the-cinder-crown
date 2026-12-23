@@ -12,7 +12,7 @@ import { VoxelCraftGrid } from '../../../../../core/VoxelCraftKernel.js';
 export const ITEM_ID = 'c3_mf_furn_bamboo_mugwort_censer_screen';
 export const entryId = ITEM_ID;
 
-const CANONICAL_MATERIALS = Object.freeze(['timber', 'thatch', 'brass', 'iron', 'foliage', 'emissive_rune', 'fabric']);
+const CANONICAL_MATERIALS = Object.freeze(['timber', 'brass', 'iron', 'emissive_rune']);
 
 const BASE_VOXEL_SIZE = 0.02;
 const DIM_X = 88;
@@ -96,7 +96,7 @@ function drawPanel(g, x0, z0, x1, z1, topY, P) {
       for (let y = 10; y < topY - 3; y += 1) {
         const weave = ((i + y) % 4 === 0) || (i % 5 === 0) || (y % 6 === 0);
         if (weave) {
-          boxClamped(g, x, y, z, x, y, z, ((i + y) % 2 === 0) ? P.weaveLight : P.weaveDark, 'thatch');
+          boxClamped(g, x, y, z, x, y, z, ((i + y) % 2 === 0) ? P.weaveLight : P.weaveDark, 'timber');
         }
       }
     }
@@ -143,11 +143,11 @@ function buildGrid() {
   }
 
   // 2. Hanging dried mugwort herb bundles & apothecary ward banner on center panel
-  boxClamped(g, 41, 44, 15, 46, 70, 17, P.wardLinen, 'fabric');
+  boxClamped(g, 41, 44, 15, 46, 70, 17, P.wardLinen, 'timber');
   boxClamped(g, 42, 48, 17, 45, 66, 17, P.brassBright, 'brass');
   for (const hx of [34, 53]) {
-    boxClamped(g, hx - 2, 54, 15, hx + 2, 66, 18, P.mugwortDark, 'foliage');
-    boxClamped(g, hx - 1, 48, 16, hx + 1, 56, 18, P.mugwortMid, 'foliage');
+    boxClamped(g, hx - 2, 54, 15, hx + 2, 66, 18, P.mugwortDark, 'timber');
+    boxClamped(g, hx - 1, 48, 16, hx + 1, 56, 18, P.mugwortMid, 'timber');
     boxClamped(g, hx - 2, 64, 15, hx + 2, 65, 18, P.brassDark, 'brass');
   }
 

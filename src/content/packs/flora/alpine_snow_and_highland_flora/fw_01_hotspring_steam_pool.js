@@ -391,9 +391,9 @@ export function build(options = {}) {
     travIvory: 0xd6cab0,
     travOchre: 0xc9a063,
     travRust: 0xb06e41,
-    travMineralBlue: 0xc8b48e, // Wave-25B: dry warm sinter (no static cyan water)
-    travMineralTeal: 0xb69c72, // Wave-25B: dry ochre sinter (no static cyan water)
-    travWetBed: 0x9aa89e,
+    travDryLiner: 0xc4b393,
+    travDryDeep: 0x9e8b6f,
+    travDryBed: 0xa8977a,
     riverStoneDark: 0x454c52,
     riverStoneLight: 0x6c757d,
     snowPure: 0xf4f8fc,
@@ -437,7 +437,7 @@ export function build(options = {}) {
     const t = (y - 2) / (UP_RIM_V - 2);
     const stepT = Math.floor(t * 7) / 7; // crisp travertine sinter terrace steps
     const rOut = 44 - stepT * 10; // 44 -> 34
-    const rIn = y <= UP_FLOOR_V ? 0 : y <= UP_FLOOR_V + 7 ? 20 : 25; // submerged travertine bench at y=13..19!
+    const rIn = y <= UP_FLOOR_V ? 0 : y <= UP_FLOOR_V + 7 ? 20 : 25; // inner travertine bench at y=13..19
     const rMax = Math.ceil(rOut + 2);
     for (let dz = -rMax; dz <= rMax; dz += 1) {
       for (let dx = -rMax; dx <= rMax; dx += 1) {
@@ -447,9 +447,9 @@ export function build(options = {}) {
         if (d <= rOut + scallop && d >= rIn) {
           let col;
           if (y <= UP_FLOOR_V) {
-            col = P.travWetBed;
+            col = P.travDryBed;
           } else if (d <= rIn + 3 && y <= UP_WATER_V) {
-            col = hash3i(UP_CX + dx, y, UP_CZ + dz, 311) > 0.65 ? P.travMineralTeal : P.travMineralBlue;
+            col = hash3i(UP_CX + dx, y, UP_CZ + dz, 311) > 0.65 ? P.travDryDeep : P.travDryLiner;
           } else if (y >= UP_RIM_V - 2) {
             col = fbm2((UP_CX + dx) * 0.11, (UP_CZ + dz) * 0.11, 337) > 0.5 ? P.travCream : P.travOchre;
           } else {
@@ -477,9 +477,9 @@ export function build(options = {}) {
         if (d <= rOut + scallop && d >= rIn) {
           let col;
           if (y <= LOW_FLOOR_V) {
-            col = P.travWetBed;
+            col = P.travDryBed;
           } else if (d <= rIn + 2.5 && y <= LOW_WATER_V) {
-            col = P.travMineralBlue;
+            col = P.travDryLiner;
           } else if (y >= LOW_RIM_V - 2) {
             col = P.travCream;
           } else {
@@ -491,9 +491,9 @@ export function build(options = {}) {
     }
   }
 
-  // Carve overflow spillway notch in upper travertine lip leading down to lower pool
+  // Carve dry overflow spillway notch in upper travertine lip leading down to lower pool
   g.clearBox(74, 24, 72, 83, 32, 84);
-  clampBox(g, 74, 23, 72, 83, 24, 84, P.travMineralTeal);
+  clampBox(g, 74, 23, 72, 83, 24, 84, P.travDryDeep);
 
   // Smooth river stones resting on the upper & lower pool floors (below cavity y0!)
   const poolStones = [
@@ -517,13 +517,11 @@ export function build(options = {}) {
   buildVolcanicBoulder(g, 18, 2, 68, 14, 28, 16, P, true);  // west rim boulder
   buildVolcanicBoulder(g, 34, 2, 102, 14, 18, 12, P, true); // SW low snow-capped boulder
 
-  // Wave-25B Mode 3 Fix: organic irregular drifted snowbanks hugging the travertine rim
-  g.ellipsoid(22, 6.5, 96, 10.5, 4.5, 11.5, P.snowBright, 1);
-  g.ellipsoid(20, 9.8, 95, 7.2, 3.0, 8.2, P.snowPure, 1);
-  g.ellipsoid(30, 5.5, 104, 6.5, 3.2, 6.0, P.snowShadow, 1);
-  g.ellipsoid(116, 6.5, 82, 11.0, 4.2, 11.0, P.snowBright, 1);
-  g.ellipsoid(114, 9.5, 80, 7.5, 2.8, 7.5, P.snowPure, 1);
-  g.ellipsoid(108, 5.0, 72, 6.0, 3.0, 6.2, P.snowShadow, 1);
+  // Thick overhanging snowbanks hugging the outer travertine rim
+  clampBox(g, 14, 4, 86, 30, 9, 106, P.snowBright);
+  clampBox(g, 16, 10, 88, 28, 12, 104, P.snowPure);
+  clampBox(g, 106, 4, 72, 126, 9, 92, P.snowBright);
+  clampBox(g, 108, 10, 74, 124, 12, 90, P.snowPure);
 
   // ---------------------------------------------------------------------------
   // 4. Warm geothermal moss ledges & hanging pale-cyan icicles

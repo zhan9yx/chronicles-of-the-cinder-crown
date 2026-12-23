@@ -1,188 +1,345 @@
 /**
  * @file src/content/packs/wardrobe/wave15a_v2/c7_apex_gear_ashplume_firebird.js
- * Wave-15A V2 Handcrafted Cloak Backpiece (G-OPT13, L4): Ashplume Firebird Cloak.
- * Apex volcanic phoenix-plume mantle with high flaring obsidian collar crest,
- * winged dorsal feather-spine ridge, forked swallowtail embers hem, and gold gorget clasp.
+ * Wave-27A Hero V3 Cloak Backpiece (cape, L4): Ashplume Firebird Cloak.
+ * Apex phoenix-plume mantle featuring a high flaring ash-and-flame collar crown
+ * (y>=135), gilded brass gorget clasp, sweeping winged dorsal cloak with raised
+ * obsidian-gold spine ridge, and forked swallowtail ember-to-solar-gold hem
+ * (cloth: true, z <= -14).
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
-import { normalizeHexNumber, scaleLinearHex, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import { normalizeHexNumber, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
 
-const APEX_ID = 'c7_apex_gear_ashplume_firebird';
-const VOX = 0.01;
-const LAYER_M = 0.064;
-const FIRE_MATS = Object.freeze(['feather', 'emissive_rune', 'brass', 'scale']);
-const KEEP = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
-
-const FIRE_CLOTH = Object.freeze([Object.freeze({
-  id: 'ashplume_phoenix_tail',
-  socketId: 'cape.root',
-  anchorBones: Object.freeze(['spine', 'chest', 'shoulder.L', 'shoulder.R']),
-  anchorOffset: Object.freeze([0, 0.02, -0.10]),
-  widthM: 0.54,
-  heightM: 0.62,
-  pinnedEdge: 'top',
-  gridSize: Object.freeze([9, 11]),
-  thicknessM: 0.016,
-  minClearanceM: 0.060,
-  maxBackwardPenetrationM: 0,
-  collisionCapsules: Object.freeze(['torso', 'pelvis']),
-  stiffness: 0.68,
-  damping: 0.24,
-  windDrag: 0.42,
-  materialId: 'feather',
-})]);
+const PHOENIX_ID = 'c7_apex_gear_ashplume_firebird';
+const GRID_STEP = 0.01;
+const MAT_SET = Object.freeze(['feather', 'emissive_rune', 'brass', 'brass', 'silk']);
+const MOUNT_BONES = Object.freeze(['chest', 'shoulder.L', 'shoulder.R']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: APEX_ID,
-  entryId: APEX_ID,
+  schemaVersion: 3,
+  id: PHOENIX_ID,
+  entryId: PHOENIX_ID,
   label: 'Ashplume Firebird Cloak',
   labelZh: '烬羽火鸟霸主披风',
   hostSlot: 'cloak_backpiece',
   slot: 'cloak_backpiece',
+  mountSlot: 'cape',
   mountSlots: Object.freeze(['cape']),
   layer: 4,
   layerToken: 'L4',
-  shellOffsetMeters: LAYER_M,
-  clearanceM: LAYER_M,
+  shellOffsetMeters: 0.036,
+  clearanceM: 0.036,
   optTier: 'G-OPT13',
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
   hasSplitSkirt: false,
   hasDynamicCloth: true,
-  voxelSizeMeters: VOX,
+  voxelSizeMeters: GRID_STEP,
   materialId: 'feather',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['spine', 'chest', 'shoulder.L', 'shoulder.R']),
+  requiredBones: MOUNT_BONES,
   requiredSockets: Object.freeze(['cape.root']),
   coverageMask: Object.freeze(['BACK']),
-  preserveMask: KEEP,
+  occludesBodyRegions: Object.freeze([]),
+  preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   declaredOpenings: Object.freeze(['neck_crest', 'front_open', 'forked_hem']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
-  clothParts: FIRE_CLOTH,
+  clothParts: Object.freeze([Object.freeze({
+    id: 'ashplume_phoenix_tail',
+    socketId: 'cape.root',
+    anchorBones: Object.freeze(['chest']),
+    pinnedEdge: 'top',
+    minClearanceM: 0.025,
+    materialId: 'feather',
+  })]),
   sourceRefPath: 'src/content/packs/monsters/mh_apex_monsters_and_gear/apexGearSpecs.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function phoenixPalette(opts) {
-  const s = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
-  const ash = normalizeHexNumber(s.primary, 0x2d292c);
-  const ember = normalizeHexNumber(s.accent, 0xe85a1c);
-  const flame = normalizeHexNumber(s.secondary, 0xf4a628);
-  const gold = normalizeHexNumber(s.metal, 0xd4a438);
+function phoenixColors(opts) {
+  const dp = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
+  const ash = normalizeHexNumber(dp.primary, 0x2d292c);
+  const flame = normalizeHexNumber(dp.secondary, 0xf5a21d);
+  const ember = normalizeHexNumber(dp.accent, 0xe35216);
+  const gold = normalizeHexNumber(dp.metal, 0xd4a438);
   return {
-    primary: hexNumberToString(ash),
-    secondary: hexNumberToString(flame),
-    accent: hexNumberToString(ember),
-    metal: hexNumberToString(gold),
-    leather: hexNumberToString(0x3a241c),
-    p: { ash, ashHi: scaleLinearHex(ash, 1.38), ember, flame, gold },
+    dye: {
+      primary: hexNumberToString(ash),
+      secondary: hexNumberToString(flame),
+      accent: hexNumberToString(ember),
+      metal: hexNumberToString(gold),
+    },
+    ashVoid: 0x1a1719,
+    ashBase: ash,
+    ashRim: 0x453e43,
+    ashScale: 0x574d54,
+    emberDeep: 0xab2712,
+    emberMid: ember,
+    emberBright: 0xf27022,
+    flameGold: flame,
+    solarTip: 0xffcf4d,
+    solarWhite: 0xffe896,
+    brassDark: 0xa67921,
+    brassMain: gold,
+    brassLit: 0xf0c965,
+    liningSilk: 0x361814,
   };
 }
 
-export function build(options = {}) {
-  const cfg = options && typeof options === 'object' ? options : {};
-  const pal = phoenixPalette(cfg);
-  const grid = new VoxelCraftGrid(64, 68, 46, { voxelSizeMeters: VOX, materialKeys: FIRE_MATS });
+function createVoxelBag() {
+  const store = new Map();
+  return {
+    put(x, y, z, color, material, bone, region, cloth = false) {
+      const ix = Math.round(x);
+      const iy = Math.round(y);
+      const iz = Math.round(z);
+      const item = { x: ix, y: iy, z: iz, color, material, bone, region };
+      if (cloth) item.cloth = true;
+      store.set(`${ix},${iy},${iz}`, item);
+    },
+    entries() {
+      return [...store.values()];
+    },
+  };
+}
 
-  const cAsh = makeScaledPaint('feather', pal.p.ash, VOX, { blendBase: 0.40 });
-  const cAshHi = makeScaledPaint('scale', pal.p.ashHi, VOX, { blendBase: 0.34 });
-  const cEmber = makeScaledPaint('glaze', pal.p.ember, VOX, { blendBase: 0.24 });
-  const cFlame = makeScaledPaint('glaze', pal.p.flame, VOX, { blendBase: 0.22 });
-  const cGold = makeScaledPaint('metal', pal.p.gold, VOX, { blendBase: 0.22 });
+function buildPhoenixCrownAndGorget(bag, c) {
+  // High flaring apex phoenix collar crest (strictly rear/above shoulders)
+  for (let y = 145; y <= 162; y += 1) {
+    const u = (y - 145) / 17;
+    const flare = u > 0.25 ? Math.pow((u - 0.25) / 0.75, 1.4) * 5.2 : 0;
+    const rx = 18.8 + flare;
+    const rz = 13.8 + flare * 0.7;
+    const zMid = -1.5;
 
-  const cx = 32;
-  const cz = 24;
+    for (let s = 0; s < 140; s += 1) {
+      const theta = (s / 140) * Math.PI * 2;
+      const cs = Math.cos(theta);
+      const sn = Math.sin(theta);
+      if (sn > 0.15) continue;
+      // Phoenix crown flame notches along upper crest
+      const plumeMask = Math.abs(Math.sin(theta * 5.0));
+      if (y > 151 && plumeMask < (y - 151) / 12.0) continue;
 
-  // Sweep winged phoenix plume cloak with forked V-tail hem (y=4..54)
-  for (let y = 4; y <= 54; y += 1) {
-    const f = (54 - y) / 50;
-    const wingSpread = 17.5 + Math.sin(f * Math.PI * 0.72) * 11.5;
-    const backSweep = 13.0 + f * 7.2;
-    for (let dx = -29; dx <= 29; dx += 1) {
-      const xn = dx / wingSpread;
-      if (Math.abs(xn) > 1.0) continue;
-      // Forked swallowtail cutout in center bottom hem
-      const forkFloor = 4 + Math.max(0, 12 - Math.abs(dx) * 0.85);
-      if (y < forkFloor) continue;
+      for (let th = 0; th < 2; th += 1) {
+        const vx = Math.round(cs * (rx - th * 0.9));
+        const vz = Math.round(zMid + sn * (rz - th * 0.9));
+        if (Math.hypot(vx / 8.5, (vz + 2.5) / 6.5) < 1.0) continue;
+        if (y === 145 && Math.abs(vx) < 15 && vz > -10) continue;
 
-      const arcZ = -Math.sqrt(Math.max(0.02, 1 - xn * xn)) * backSweep;
-      const spineFin = Math.abs(dx) <= 2 ? -2.2 : 0;
-      const featherWave = Math.sin(dx * 0.65 + y * 0.12) * 0.8;
-      for (let th = 0; th < 3; th += 1) {
-        const px = cx + dx;
-        const pz = Math.round(cz + arcZ + spineFin + featherWave + th);
-        if (px < 2 || px >= 62 || pz < 2 || pz >= 44) continue;
-
-        const isTip = y <= forkFloor + 3.5;
-        const isEmberEdge = y <= forkFloor + 7.5 || Math.abs(xn) > 0.88;
-        const isSpine = Math.abs(dx) <= 2 && th === 0;
-        if (isTip) {
-          grid.set(px, y, pz, cFlame(px, y, pz), 2);
-        } else if (isEmberEdge) {
-          grid.set(px, y, pz, cEmber(px, y, pz), 2);
-        } else if (isSpine) {
-          grid.set(px, y, pz, y % 4 === 0 ? cGold(px, y, pz) : cAshHi(px, y, pz), y % 4 === 0 ? 3 : 4);
+        const isTipSolar = y >= 157;
+        const isTipEmber = y >= 151 && y < 157;
+        if (isTipSolar) {
+          bag.put(vx, y, vz, y >= 160 ? c.solarWhite : c.solarTip, 'emissive_rune', 'chest', 'BACK', false);
+        } else if (isTipEmber) {
+          bag.put(vx, y, vz, (y % 2 === 0) ? c.flameGold : c.emberMid, 'emissive_rune', 'chest', 'BACK', false);
         } else {
-          grid.set(px, y, pz, (Math.abs(dx) + y) % 7 === 0 ? cAshHi(px, y, pz) : cAsh(px, y, pz), 1);
+          bag.put(vx, y, vz, (Math.abs(vx) + y) % 5 === 0 ? c.ashScale : c.ashRim, 'brass', 'chest', 'BACK', false);
         }
       }
     }
   }
-
-  // High flaring phoenix collar crest + gilded front shoulder gorget (y=48..64)
-  for (let y = 48; y <= 64; y += 1) {
-    const t = (y - 48) / 16;
-    const rx = 18.2 - t * 2.5 + Math.pow(t, 1.5) * 4.2;
-    const rz = 13.8 - t * 1.2 + Math.pow(t, 1.5) * 2.5;
-    const steps = Math.ceil((2 * Math.PI * rx) / 0.35);
-    for (let i = 0; i < steps; i += 1) {
-      const a = (i / steps) * Math.PI * 2;
-      const sa = Math.sin(a);
-      const ca = Math.cos(a);
-      // Open front chest above gorget band
-      if (y > 53 && sa > 0.15) continue;
-      // Crown notches along top crest
-      if (y > 58 && Math.abs(Math.sin(a * 5)) < 0.22) continue;
-      const maxW = y <= 54 ? 3 : 2;
-      for (let w = 0; w < maxW; w += 1) {
-        const px = Math.round(cx + ca * (rx - w));
-        const pz = Math.round(cz + sa * (rz - w));
-        if (px < 2 || px >= 62 || pz < 2 || pz >= 44) continue;
-        const isClasp = sa > 0.65 && y >= 49 && y <= 53;
-        const isCrestFlame = y >= 61;
-        const col = isClasp ? cGold(px, y, pz) : isCrestFlame ? cFlame(px, y, pz) : (y >= 58 ? cEmber(px, y, pz) : cAshHi(px, y, pz));
-        grid.set(px, y, pz, col, isClasp ? 3 : isCrestFlame || y >= 58 ? 2 : 4);
+  // Over-shoulder arched gilded bridges (y=147..148) connecting front gorget to rear crest
+  for (const sgn of [-1, 1]) {
+    for (let z = -15; z <= 12; z += 1) {
+      const bx = sgn * (z > 0 ? 11 : 12);
+      const by = (z >= -8 && z <= 6) ? 147 : 144;
+      bag.put(bx, by, z, c.brassMain, 'brass', 'chest', z < 0 ? 'BACK' : 'CHEST', false);
+      bag.put(bx + sgn, by, z, c.ashRim, 'brass', 'chest', z < 0 ? 'BACK' : 'CHEST', false);
+      bag.put(bx, by + 1, z, c.brassLit, 'brass', 'chest', z < 0 ? 'BACK' : 'CHEST', false);
+      if (z === -8 || z === 6) {
+        for (let dy = 144; dy <= 147; dy += 1) {
+          bag.put(bx, dy, z + (z < 0 ? -1 : 1), c.brassMain, 'brass', 'chest', z < 0 ? 'BACK' : 'CHEST', false);
+        }
       }
     }
   }
+  // Gilded front gorget clasp (z=12..13, y=139..142) with ember jewel center
+  for (let x = -11; x <= 11; x += 1) {
+    for (let y = 139; y <= 142; y += 1) {
+      const isJewel = Math.abs(x) <= 1 && (y === 140 || y === 141);
+      bag.put(x, y, 12, isJewel ? c.emberBright : (y === 142 ? c.brassLit : c.brassMain), isJewel ? 'emissive_rune' : 'brass', 'chest', 'CHEST', false);
+      if (Math.abs(x) <= 5) {
+        bag.put(x, y, 13, isJewel ? c.solarTip : c.brassLit, isJewel ? 'emissive_rune' : 'brass', 'chest', 'CHEST', false);
+      }
+    }
+  }
+  // Vertical struts linking front gorget up to shoulder bridges
+  for (const sgn of [-1, 1]) {
+    for (let y = 142; y <= 147; y += 1) {
+      bag.put(sgn * 11, y, 12, c.brassMain, 'brass', 'chest', 'CHEST', false);
+      bag.put(sgn * 12, y, 12, c.ashScale, 'brass', 'chest', 'CHEST', false);
+    }
+  }
+  // Rear yoke lock bar (z=-14..-15, y=139..146) binding drape cleanly to crown
+  for (let x = -18; x <= 18; x += 1) {
+    for (let y = 139; y <= 146; y += 1) {
+      bag.put(x, y, -14, y >= 145 ? c.brassMain : c.ashScale, y >= 145 ? 'brass' : 'brass', 'chest', 'BACK', false);
+      bag.put(x, y, -15, y === 144 ? c.emberMid : c.ashRim, y === 144 ? 'emissive_rune' : 'brass', 'chest', 'BACK', false);
+    }
+  }
+  // Outer shoulder wing-scale anchors (shoulder.L / shoulder.R, cleanly behind arm)
+  for (const sgn of [-1, 1]) {
+    const shBone = sgn < 0 ? 'shoulder.L' : 'shoulder.R';
+    const shReg = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
+    for (let y = 144; y <= 147; y += 1) {
+      for (let z = -10; z <= -6; z += 1) {
+        const px = sgn * 18;
+        bag.put(px, y, z, y === 147 ? c.flameGold : c.ashScale, y === 147 ? 'emissive_rune' : 'brass', shBone, shReg, false);
+        bag.put(px + sgn, y, z, c.brassLit, 'brass', shBone, shReg, false);
+      }
+    }
+  }
+}
 
-  const handle = buildCraftAssetHandle(APEX_ID, grid, {
-    lodLevel: cfg.lod === 1 ? 1 : 0,
-    id: APEX_ID,
-    entryId: APEX_ID,
+function buildWingedSwallowtail(bag, c) {
+  // Sweeping winged phoenix cape with deep forked V-tail hem strictly z <= -14, cloth: true
+  for (let y = 72; y <= 140; y += 1) {
+    const f = (140 - y) / 68;
+    const halfSpan = 18.5 + Math.sin(f * Math.PI * 0.78) * 10.5;
+    const zSweep = -14.2 - f * 5.2;
+
+    for (let x = -Math.ceil(halfSpan); x <= Math.ceil(halfSpan); x += 1) {
+      const xn = x / Math.max(1, halfSpan);
+      // Forked swallowtail V cutout in center bottom
+      const forkMinY = 72 + Math.max(0, 18 - Math.abs(x) * 0.92);
+      if (y < forkMinY) continue;
+
+      const dorsalSpine = Math.abs(x) <= 2 ? -1.8 : 0;
+      const featherRipple = Math.sin(x * 0.55 + y * 0.14) * 0.65;
+      const zCurve = Math.round(zSweep + dorsalSpine + featherRipple + xn * xn * 4.5);
+
+      for (let layer = 0; layer < 2; layer += 1) {
+        const pz = Math.min(-14, zCurve - layer);
+        const distHem = y - forkMinY;
+        const isSpine = Math.abs(x) <= 2 && layer === 0;
+        const isGoldTip = distHem <= 3.5;
+        const isFlameBand = distHem <= 8.5 || Math.abs(xn) > 0.87;
+        const isEmberBand = distHem <= 14.0 || Math.abs(xn) > 0.76;
+
+        if (isSpine) {
+          const col = (y % 4 === 0) ? c.brassLit : ((y % 2 === 0) ? c.ashScale : c.brassDark);
+          bag.put(x, y, pz, col, (y % 4 === 0) ? 'brass' : 'brass', 'chest', 'BACK', true);
+        } else if (isGoldTip) {
+          bag.put(x, y, pz, distHem <= 1.2 ? c.solarWhite : c.solarTip, 'emissive_rune', 'chest', 'BACK', true);
+        } else if (isFlameBand) {
+          bag.put(x, y, pz, (x + y) % 2 === 0 ? c.flameGold : c.emberBright, 'emissive_rune', 'chest', 'BACK', true);
+        } else if (isEmberBand) {
+          bag.put(x, y, pz, (x + y) % 3 === 0 ? c.emberMid : c.emberDeep, 'feather', 'chest', 'BACK', true);
+        } else {
+          const col = layer === 1 ? c.liningSilk : (((Math.abs(x) + y) % 7 === 0) ? c.ashScale : ((x + y) % 3 === 0 ? c.ashVoid : c.ashBase));
+          bag.put(x, y, pz, col, layer === 1 ? 'silk' : 'feather', 'chest', 'BACK', true);
+        }
+      }
+    }
+  }
+}
+
+function makeWearable(opts = {}) {
+  const c = phoenixColors(opts);
+  const bag = createVoxelBag();
+  buildPhoenixCrownAndGorget(bag, c);
+  buildWingedSwallowtail(bag, c);
+
+  const map = new Map();
+  for (const b of MOUNT_BONES) map.set(b, []);
+  for (const v of bag.entries()) {
+    map.get(v.bone).push(v);
+  }
+  const wearableParts = [];
+  for (const b of MOUNT_BONES) {
+    const voxels = map.get(b);
+    if (voxels.length > 0) wearableParts.push({ bone: b, voxels });
+  }
+
+  return {
+    c,
+    wearable: {
+      id: PHOENIX_ID,
+      name: ASSET_ENTRY.label,
+      voxelSizeMeters: GRID_STEP,
+      hostSlot: 'cloak_backpiece',
+      rigSchema: 'voxel_v3_wearable',
+      cageId: 'body_cage_8head_v1',
+      mountSlot: 'cape',
+      layer: 4,
+      occludesBodyRegions: [],
+      clothPanel: { pinnedEdge: 'top', minClearanceM: 0.025 },
+      wearableParts,
+    },
+  };
+}
+
+function packCraftGrid(wearable, lodLevel) {
+  let loX = Infinity;
+  let loY = Infinity;
+  let loZ = Infinity;
+  let hiX = -Infinity;
+  let hiY = -Infinity;
+  let hiZ = -Infinity;
+  const buf = [];
+  for (const part of wearable.wearableParts) {
+    for (const v of part.voxels) {
+      buf.push(v);
+      loX = Math.min(loX, v.x);
+      loY = Math.min(loY, v.y);
+      loZ = Math.min(loZ, v.z);
+      hiX = Math.max(hiX, v.x);
+      hiY = Math.max(hiY, v.y);
+      hiZ = Math.max(hiZ, v.z);
+    }
+  }
+  const stride = lodLevel >= 1 ? 2 : 1;
+  const g = new VoxelCraftGrid(
+    Math.max(4, Math.ceil((hiX - loX + 3) / stride)),
+    Math.max(4, Math.ceil((hiY - loY + 3) / stride)),
+    Math.max(4, Math.ceil((hiZ - loZ + 3) / stride)),
+    { voxelSizeMeters: GRID_STEP * stride, materialKeys: MAT_SET }
+  );
+  for (const v of buf) {
+    g.set(
+      Math.floor((v.x - loX + 1) / stride),
+      Math.floor((v.y - loY + 1) / stride),
+      Math.floor((v.z - loZ + 1) / stride),
+      v.color,
+      Math.max(1, MAT_SET.indexOf(v.material) + 1)
+    );
+  }
+  return g;
+}
+
+export function build(options = {}) {
+  const o = options && typeof options === 'object' ? options : {};
+  const { wearable, c } = makeWearable(o);
+  if (o.mode === 'wearable') return wearable;
+
+  const lodLevel = (o.lodLevel ?? o.lod ?? 0) >= 1 ? 1 : 0;
+  const grid = packCraftGrid(wearable, lodLevel);
+  const handle = buildCraftAssetHandle(PHOENIX_ID, grid, {
+    lodLevel,
+    id: PHOENIX_ID,
+    entryId: PHOENIX_ID,
     slot: 'cloak_backpiece',
     hostSlot: 'cloak_backpiece',
     mountSlots: ['cape'],
     layer: 4,
-    shellOffsetMeters: LAYER_M,
-    clearanceM: LAYER_M,
+    shellOffsetMeters: 0.036,
+    clearanceM: 0.036,
     optTier: 'G-OPT13',
-    hasSplitSkirt: false,
     materialId: 'feather',
-    clothParts: FIRE_CLOTH,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VOX },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: GRID_STEP },
   });
 
   return {
     ...handle,
+    wearable,
     grid,
-    clothParts: FIRE_CLOTH,
-    materialKeys: FIRE_MATS,
-    dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VOX },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: VOX },
+    materialKeys: MAT_SET,
+    dyePalette: c.dye,
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: GRID_STEP },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: GRID_STEP },
   };
 }
 

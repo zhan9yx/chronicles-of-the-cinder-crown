@@ -1409,3 +1409,6 @@ export const GREYHARBOR_CULTURE_ENTRIES = Object.freeze([
   createSpiceClipperSchoonerEntry(),
   createSunkenArmadaCrownEntry(),
 ]);
+
+// Wave-26E gate upgrades (greyharbor chandelier)
+export const WAVE26E_ENTRY_OVERRIDES = Object.freeze({"c3_gh_furn_shipwheel_brass_lantern_chandelier": {"vs_from": 0.03125, "vs_to": 0.02, "atomicSpec": {"version": 1, "ports": [{"id": "mount_ceiling", "kind": "mount", "socket": "sock_mount", "at": [0, 0.9, 0]}]}}});

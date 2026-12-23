@@ -247,6 +247,12 @@ function stampArchedWindow(g, face, plane, uCenter, ySill, halfW, straightH, col
   const midBarY = ySill + Math.floor(straightH * 0.55);
   stamp(uCenter - halfW + 1, midBarY, -2, uCenter + halfW - 1, midBarY, -2, mullionCol, mullionMat);
 
+  // Warm interior emissive_lamp glazing behind mullions/bars (Wave-26E P1 lighting fix)
+  for (let dx = -halfW + 1; dx <= halfW - 1; dx += 1) {
+    const arcY = Math.round(Math.sqrt(Math.max(0, halfW * halfW - dx * dx)));
+    stamp(uCenter + dx, ySill + 1, -3, uCenter + dx, springY + arcY - 1, -3, 0xffd982, 'emissive_lamp');
+  }
+
   // Record true glass pane inside the recess
   const paneCenterY = ySill + totalH * 0.48;
   const sign = face === 'left' || face === 'rear' ? -1 : 1;

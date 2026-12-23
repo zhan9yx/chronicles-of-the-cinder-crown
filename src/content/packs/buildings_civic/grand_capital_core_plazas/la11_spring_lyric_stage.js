@@ -550,6 +550,10 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     fillRegion(g, x1 - 3, ry, z0, x1, ry, z1, col);
   }
 
+  // 5A-2. Seal front cornice roof deck corner pockets between curved dome rim and square parapet (Wave-26E)
+  g.box(PLAN_A, 91, 74, PLAN_B, 92, PLAN_D, m.marbleMain);
+  g.box(PLAN_A + 2, 93, 76, PLAN_B - 2, 93, PLAN_D - 2, m.ivory);
+
   // 5B. White Marble & Silver-Birch Ribbed Acoustic Shell Half-Dome over Stage (`z = 74..130`, `y = 93..138`)
   const domeRx = 68;
   const domeRz = 54;

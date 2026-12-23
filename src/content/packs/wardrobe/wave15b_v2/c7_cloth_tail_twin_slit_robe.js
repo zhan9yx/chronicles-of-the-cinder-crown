@@ -1,147 +1,221 @@
 /**
  * @file src/content/packs/wardrobe/wave15b_v2/c7_cloth_tail_twin_slit_robe.js
- * Wave-15B V2 Handcrafted Lower Split Skirt (G-OPT12, L2): Twin-Slit Robe Skirt.
- * Indigo-slate ceremonial lower robe with deep symmetrical lateral riding slits (>=55% height) and silver brocade border.
+ * Hero Wearable v3 Lower Outfit (L2, outer_bottom): Twin-Slit Ceremonial Robe Skirt.
+ * Indigo-slate ceremonial lower robe with full-length scalloped front & rear split panels,
+ * frosted forged-metal slit piping, vertical slate stole stripe, and clasped midnight sash.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import { normalizeHexNumber, scaleLinearHex, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
 
 const ROBE_ID = 'c7_cloth_tail_twin_slit_robe';
-const CELL = 0.01;
-const CLR = 0.022;
-const MAT_KEYS = Object.freeze(['silk', 'fabric', 'forged_metal', 'leather']);
-const SAFE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const CELL_M = 0.01;
+const ROBE_MATS = Object.freeze(['silk', 'fabric', 'forged_metal']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: ROBE_ID,
   entryId: ROBE_ID,
   label: 'Twin-Slit Ceremonial Robe Skirt',
   labelZh: '双开衩仪典长袍裙',
   hostSlot: 'lower_outfit',
   slot: 'lower_outfit',
+  mountSlot: 'outer_bottom',
   mountSlots: Object.freeze(['outer_bottom']),
   layer: 2,
   layerToken: 'L2',
-  shellOffsetMeters: CLR,
-  clearanceM: CLR,
-  optTier: 'G-OPT12',
-  hasSplitSkirt: true,
-  hasDynamicCloth: false,
-  voxelSizeMeters: CELL,
+  voxelSizeMeters: CELL_M,
   materialId: 'silk',
-  compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'skirt_F', 'skirt_B']),
-  requiredSockets: Object.freeze([]),
-  coverageMask: Object.freeze(['PELVIS', 'THIGH_L', 'THIGH_R', 'SHIN_L', 'SHIN_R']),
-  preserveMask: SAFE,
-  declaredOpenings: Object.freeze(['waist', 'hem', 'slit.L', 'slit.R']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
   expectedConnectedComponents: 1,
-  clothParts: Object.freeze([]),
-  sourceRefPath: 'src/content/packs/wardrobe/route_c_soft_cloth_parts/mastercraftPart1.js',
+  compatibleRigProfiles: Object.freeze(['*']),
+  requiredBones: Object.freeze(['pelvis', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R']),
+  occludesBodyRegions: Object.freeze([]),
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const dp = o?.dyePalette && typeof o.dyePalette === 'object' ? o.dyePalette : {};
+function cssColor(n) {
+  return '#' + (n & 0xffffff).toString(16).padStart(6, '0');
+}
+
+function blockPick(x, y, z, arr) {
+  const bx = x >> 1;
+  const by = y >> 1;
+  const bz = z >> 1;
+  return arr[((bx * 5 + by * 11 + bz * 17) & 0x7fffffff) % arr.length];
+}
+
+function makeRobeColors(opts) {
+  const dp = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
   const indigo = normalizeHexNumber(dp.primary, 0x2d3f66);
   const frost = normalizeHexNumber(dp.secondary, 0xc5cedb);
   const slate = normalizeHexNumber(dp.accent, 0x4b6491);
   const sash = normalizeHexNumber(dp.leather, 0x262f42);
-
-  const pal = {
+  return {
     primary: hexNumberToString(indigo),
     secondary: hexNumberToString(frost),
     accent: hexNumberToString(slate),
     metal: hexNumberToString(frost),
     leather: hexNumberToString(sash),
+    indigo: [scaleLinearHex(indigo, 0.68), scaleLinearHex(indigo, 0.85), indigo, scaleLinearHex(indigo, 1.18)],
+    slate: [scaleLinearHex(slate, 0.82), slate, scaleLinearHex(slate, 1.18)],
+    frost: [scaleLinearHex(frost, 0.82), frost, scaleLinearHex(frost, 1.10)],
+    sash: [scaleLinearHex(sash, 0.78), sash, scaleLinearHex(sash, 1.24)],
+  };
+}
+
+function constructRobeWearable(opts) {
+  const pal = makeRobeColors(opts);
+  const store = new Map();
+  const emit = (x, y, z, col, material, bone, region) => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    if (iy < 0) return;
+    store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: col & 0xffffff, material, bone, region });
   };
 
-  // Pelvis at 1.14: rx=0.1782m, rz=0.1339m -> grid 54x72x44 gives generous clearance
-  const g = new VoxelCraftGrid(54, 72, 44, { voxelSizeMeters: CELL, materialKeys: MAT_KEYS });
-  const cIndigo = makeScaledPaint('silk', indigo, CELL, { blendBase: 0.44 });
-  const cDeep = makeScaledPaint('silk', scaleLinearHex(indigo, 0.65), CELL, { blendBase: 0.46 });
-  const cSlate = makeScaledPaint('silk', slate, CELL, { blendBase: 0.4 });
-  const cSilver = makeScaledPaint('metal', frost, CELL, { blendBase: 0.24 });
-  const cSash = makeScaledPaint('timber', sash, CELL, { blendBase: 0.42 });
-
-  const cx = 27;
-  const cz = 22;
-
-  for (let y = 4; y <= 67; y += 1) {
-    const t = (67 - y) / 63;
-    const isWaist = y >= 60;
-    const rx = 18.8 + Math.pow(t, 1.25) * 4.8;
-    const rz = 14.5 + Math.pow(t, 1.25) * 4.4;
-    const wall = isWaist ? 2.6 : 2.3;
-
-    for (let z = 2; z <= 41; z += 1) {
-      for (let x = 2; x <= 51; x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        const out = (dx / rx) ** 2 + (dz / rz) ** 2;
-        const inn = (dx / (rx - wall)) ** 2 + (dz / (rz - wall)) ** 2;
-        if (out > 1.0 || inn < 1.0) continue;
-
-        // Open lateral riding slits spanning y=4..45 (67% of robe height, well above 35% gate)
-        const slitHalfZ = 4.2 + t * 2.2;
-        if (y <= 45 && Math.abs(dz) <= slitHalfZ) continue;
-
-        // Stepped scalloped front hem slightly higher than back hem
-        if (dz > 0 && y < 7 && Math.abs(dx) > 10) continue;
-
-        if (isWaist) {
-          const isClasp = dz > 8 && Math.abs(dx) <= 2.5 && y >= 62 && y <= 65;
-          const isTrim = y === 60 || y === 67;
-          g.set(x, y, z, isClasp || isTrim ? cSilver(x, y, z) : cSash(x, y, z), isClasp || isTrim ? 3 : 4);
-          continue;
-        }
-
-        const nearSlitEdge = y <= 46 && Math.abs(dz) <= slitHalfZ + 1.5;
-        const isHemBorder = y <= 9 && (y === 4 || y === 5 || ((x + y) % 4 === 0));
-        const isCenterStripe = Math.abs(dx) <= 2.5 && dz > 6;
-
-        if (nearSlitEdge || isHemBorder) {
-          g.set(x, y, z, cSilver(x, y, z), 3);
-        } else if (isCenterStripe) {
-          g.set(x, y, z, cSlate(x, y, z), 1);
+  // Midnight waist sash with forged-metal clasp & trim (pelvis y=88..99)
+  for (let y = 88; y <= 99; y += 1) {
+    const rx = y >= 94 ? 20.8 : 22.0 + (94 - y) * 0.25;
+    const rz = y >= 94 ? 12.8 : 13.4 + (94 - y) * 0.65;
+    for (let i = 0; i < 180; i += 1) {
+      const ang = (i / 180) * Math.PI * 2;
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      for (let w = 0; w < 2; w += 1) {
+        const px = -0.5 + ca * (rx - w * 1.0);
+        const pz = -0.9 + sa * (rz - w * 1.0);
+        const isClasp = sa > 0.75 && Math.abs(px + 0.5) <= 2.4 && y >= 91 && y <= 97;
+        const isEdge = y === 88 || y === 99;
+        if (isClasp || isEdge) {
+          emit(px, y, pz, blockPick(px, y, pz, pal.frost), 'forged_metal', 'pelvis', 'robe_clasp');
         } else {
-          g.set(x, y, z, dz < 0 ? cDeep(x, y, z) : cIndigo(x, y, z), 2);
+          emit(px, y, pz, blockPick(px, y, pz, pal.sash), 'fabric', 'pelvis', 'robe_sash');
         }
       }
     }
   }
 
-  const handle = buildCraftAssetHandle(ROBE_ID, g, {
-    lodLevel: lod,
+  // Twin-slit ankle-grazing front & rear ceremonial robe panels (y=20..87)
+  for (const side of [-1, 1]) {
+    const xInner = side < 0 ? -1 : 0;
+    const xOuterBase = side < 0 ? -20 : 19;
+    for (let y = 20; y <= 87; y += 1) {
+      const t = (87 - y) / 67;
+      const bone = y >= 45 ? (side < 0 ? 'thigh.L' : 'thigh.R') : (side < 0 ? 'shin.L' : 'shin.R');
+      const expand = Math.round(t * 4.0);
+      const xStart = side < 0 ? xOuterBase - expand : xInner;
+      const xEnd = side < 0 ? xInner : xOuterBase + expand;
+
+      // Front panel (drapes outside thigh/shin anterior face with subtle flare)
+      const zFront = Math.round(12.8 + t * 1.2 - (y < 45 ? (45 - y) * 0.08 : 0));
+      // Rear panel (drapes outside glute/calf posterior face)
+      const zBack = Math.round(-12.4 - t * 2.8);
+
+      for (let x = xStart; x <= xEnd; x += 1) {
+        const atOuterEdge = side < 0 ? (x <= xStart + 1) : (x >= xEnd - 1);
+        const atMidSlit = y <= 76 && (side < 0 ? x >= -2 : x <= 1);
+        const isScallopFront = y < 24 && Math.abs(x + 0.5) > 12;
+        const isFrontStole = Math.abs(x + 0.5) <= 4.2;
+        const isHemBand = y <= 24 || (y >= 26 && y <= 27 && ((x >> 1) % 2 === 0));
+
+        if (!isScallopFront) {
+          let mat = 'silk';
+          let col = blockPick(x, y, zFront, pal.indigo);
+          if (atOuterEdge || atMidSlit || isHemBand) {
+            mat = 'forged_metal';
+            col = blockPick(x, y, zFront, pal.frost);
+          } else if (isFrontStole) {
+            mat = 'silk';
+            col = blockPick(x, y, zFront, pal.slate);
+          }
+          emit(x, y, zFront, col, mat, bone, 'front_robe');
+          emit(x, y, zFront - 1, blockPick(x, y, zFront - 1, pal.sash), 'fabric', bone, 'front_lining');
+        }
+
+        let bMat = 'silk';
+        let bCol = blockPick(x, y, zBack, pal.indigo);
+        if (atOuterEdge || atMidSlit || y <= 23) {
+          bMat = 'forged_metal';
+          bCol = blockPick(x, y, zBack, pal.frost);
+        } else if (Math.abs(x + 0.5) <= 2.5) {
+          bMat = 'silk';
+          bCol = blockPick(x, y, zBack, pal.slate);
+        }
+        emit(x, y, zBack, bCol, bMat, bone, 'rear_robe');
+        emit(x, y, zBack + 1, blockPick(x, y, zBack + 1, pal.sash), 'fabric', bone, 'rear_lining');
+      }
+
+      // Close lateral seam above slit start (y=77..87) to keep solid hip join
+      if (y >= 77) {
+        const px = side < 0 ? xStart : xEnd;
+        for (let z = zBack; z <= zFront; z += 1) {
+          const isSlitRim = y === 77 || y === 78;
+          emit(px, y, z, blockPick(px, y, z, isSlitRim ? pal.frost : pal.indigo), isSlitRim ? 'forged_metal' : 'silk', bone, 'hip_seam');
+          emit(px - side, y, z, blockPick(px - side, y, z, pal.sash), 'fabric', bone, 'hip_seam_in');
+        }
+      }
+    }
+  }
+
+  const partsMap = new Map();
+  for (const v of store.values()) {
+    if (!partsMap.has(v.bone)) partsMap.set(v.bone, []);
+    partsMap.get(v.bone).push(v);
+  }
+  const wearable = {
+    id: ROBE_ID,
+    name: 'Twin-Slit Ceremonial Robe Skirt',
+    voxelSizeMeters: CELL_M,
+    hostSlot: 'lower_outfit',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'outer_bottom',
+    layer: 2,
+    occludesBodyRegions: [],
+    wearableParts: [...partsMap.entries()].map(([bone, voxels]) => ({ bone, voxels })),
+  };
+  return { wearable, pal, voxels: [...store.values()] };
+}
+
+export function build(options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const { wearable, pal, voxels } = constructRobeWearable(opts);
+  if (opts.mode === 'wearable') return wearable;
+
+  const lodLevel = (opts.lodLevel ?? opts.lod ?? 0) >= 1 ? 1 : 0;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const v of voxels) {
+    if (v.x < x0) x0 = v.x; if (v.x > x1) x1 = v.x;
+    if (v.y < y0) y0 = v.y; if (v.y > y1) y1 = v.y;
+    if (v.z < z0) z0 = v.z; if (v.z > z1) z1 = v.z;
+  }
+  const grid = new VoxelCraftGrid(x1 - x0 + 3, y1 - y0 + 3, z1 - z0 + 3, { voxelSizeMeters: CELL_M, materialKeys: ROBE_MATS });
+  for (const v of voxels) {
+    if (lodLevel >= 1 && (v.y & 1)) continue;
+    const mIdx = Math.max(1, ROBE_MATS.indexOf(v.material) + 1);
+    grid.set(v.x - x0 + 1, v.y - y0 + 1, v.z - z0 + 1, v.color, mIdx);
+  }
+  const handle = buildCraftAssetHandle(ROBE_ID, grid, {
+    lodLevel,
     id: ROBE_ID,
     entryId: ROBE_ID,
     slot: 'lower_outfit',
     hostSlot: 'lower_outfit',
     mountSlots: ['outer_bottom'],
     layer: 2,
-    shellOffsetMeters: CLR,
-    clearanceM: CLR,
-    optTier: 'G-OPT12',
-    hasSplitSkirt: true,
     materialId: 'silk',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: CELL },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: CELL_M },
   });
-
   return {
     ...handle,
-    grid: g,
-    clothParts: ASSET_ENTRY.clothParts,
-    materialKeys: MAT_KEYS,
+    wearable,
+    grid,
+    materialKeys: ROBE_MATS,
     dyePalette: pal,
-    boneParts: ['pelvis', 'skirt_F', 'skirt_B'],
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: CELL },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: CELL },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: CELL_M },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: CELL_M },
   };
 }
 
