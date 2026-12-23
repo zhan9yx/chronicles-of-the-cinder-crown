@@ -14,9 +14,8 @@ extends RefCounted
 ## - Calibrated cinematic Golden-Hour AgX presets (`dawn_golden`, `day_clear`,
 ##   `sundown_golden` [default hero look], `overcast`) with >= 4:1-6:1 sun-to-ambient
 ##   contrast in clear/golden-hour regimes.
-## - Clamps everyday `volumetric_fog_density` to `[0.0022, 0.0035]`, disables duplicate
-##   built-in `env.fog_enabled` whenever unified aerial perspective is active, and
-##   eliminates milky glow (`glow_bloom = 0.0`, `glow_hdr_threshold = 1.15`).
+## - Uses native distance fog and local FogVolumes on live world targets.
+##   The older aerial settings remain available to isolated calibration scenes.
 ## - Strictly preserves quality-tier shadow/SSAO/SSIL/SDFGI/SSR/volumetric-fog budgets
 ##   across subsequent weather ticks (`0` tier clobbers, `0` conflicting overwrites).
 
@@ -24,6 +23,9 @@ const SCHEMA_VERSION: String = "seed_lighting_frame_v1"
 const CALIBRATION_SCHEMA_VERSION: String = "seed_lighting_calibration_v07_v1"
 const CALIBRATION_CONFIG_PATH: String = "res://data/lighting_calibration_v07.json"
 const WRITER_ID: String = "SeedLightingFrame"
+const NATIVE_ATMOSPHERE_META: StringName = &"seed_native_atmosphere"
+const SUN_SHADER_GLOBAL: StringName = &"seed_sun_dir"
+static var _published_sun_direction: Vector3 = Vector3.ZERO
 
 const CALIBRATION_PRESET_IDS: Array[String] = [
 	"A_crisp_daylight",
@@ -582,6 +584,68 @@ static func compute_sun_rotation_degrees(solar_elevation_rad: float, azimuth_deg
 	return Vector3(-elev_deg, azimuth_deg, 0.0)
 
 
+static func enable_native_atmosphere(world_env: WorldEnvironment) -> void:
+	if not is_instance_valid(world_env) or uses_native_atmosphere(world_env):
+		return
+	# Scene instances can share their authored resources until the runtime starts writing them.
+	if world_env.environment != null:
+		var environment: Environment = world_env.environment.duplicate() as Environment
+		if environment.sky != null:
+			environment.sky = environment.sky.duplicate() as Sky
+			if environment.sky.sky_material is PhysicalSkyMaterial:
+				environment.sky.sky_material = environment.sky.sky_material.duplicate() as Material
+		world_env.environment = environment
+	world_env.set_meta(NATIVE_ATMOSPHERE_META, true)
+	SeedAerialCompositor.detach_from_environment(world_env)
+
+
+static func uses_native_atmosphere(world_env: WorldEnvironment) -> bool:
+	return is_instance_valid(world_env) and bool(world_env.get_meta(NATIVE_ATMOSPHERE_META, false))
+
+
+## Direction from the ground to the light. DirectionalLight3D rays travel along -Z.
+static func get_effective_sun_direction(sun_light: DirectionalLight3D) -> Vector3:
+	if not is_instance_valid(sun_light):
+		return Vector3.ZERO
+	var transform: Transform3D = sun_light.global_transform if sun_light.is_inside_tree() else sun_light.transform
+	return transform.basis.z.normalized()
+
+
+## Publishes the actual light pose and reads fog ownership without walking scene materials.
+static func sync_effective_atmosphere(world_env: WorldEnvironment, sun_light: DirectionalLight3D) -> Dictionary:
+	var direction: Vector3 = get_effective_sun_direction(sun_light) if is_instance_valid(sun_light) else Vector3.ZERO
+	var native: bool = uses_native_atmosphere(world_env)
+	if direction.is_finite() and direction.length_squared() > 0.0 and direction != _published_sun_direction:
+		RenderingServer.global_shader_parameter_set(SUN_SHADER_GLOBAL, direction)
+		_published_sun_direction = direction
+
+	var env: Environment = world_env.environment if is_instance_valid(world_env) else null
+	var distance_active: bool = env != null and env.fog_enabled and env.fog_density > 0.0
+	var volumetric_active: bool = env != null and env.volumetric_fog_enabled
+	var legacy_passes: int = 0
+	if is_instance_valid(world_env) and world_env.compositor != null:
+		for effect: CompositorEffect in world_env.compositor.compositor_effects:
+			if effect is SeedAerialCompositor and effect.enabled:
+				legacy_passes += 1
+	var active_passes: int = legacy_passes + int(distance_active or (native and volumetric_active))
+	var duplicate_passes: int = maxi(0, active_passes - 1)
+	var divergence_deg: float = _angle_deg_between(direction, _published_sun_direction)
+	return {
+		"ok": native and env != null and direction.length_squared() > 0.0 and legacy_passes == 0,
+		"fog_backend": "native" if native else "legacy",
+		"native_fog_active": native and distance_active,
+		"native_volumetric_active": native and volumetric_active,
+		"sun_direction": direction,
+		"shader_global_sun_direction": _published_sun_direction,
+		"sun_divergence_deg": divergence_deg,
+		"max_sun_dir_divergence_deg": divergence_deg,
+		"single_pass_compositor_active": legacy_passes > 0,
+		"active_fog_passes": active_passes,
+		"double_fog_count": duplicate_passes,
+		"double_fog_eliminated": duplicate_passes == 0,
+	}
+
+
 ## Project the *applied* frame, including v07 overrides, onto local cloud materials.
 ## No secondary environment writes, radiance rebuilds or independent clock here.
 static func sync_cloud_lighting(material: ShaderMaterial, frame: Dictionary) -> void:
@@ -591,7 +655,8 @@ static func sync_cloud_lighting(material: ShaderMaterial, frame: Dictionary) -> 
 	var ambient: Dictionary = frame["ambient"] as Dictionary
 	var sky: Dictionary = frame["sky"] as Dictionary
 	var budget: Dictionary = frame["cloud_budget"] as Dictionary
-	material.set_shader_parameter("sun_direction", sun["direction"])
+	if str(frame.get("atmosphere_backend", "")) != "native":
+		material.set_shader_parameter("sun_direction", sun["direction"])
 	material.set_shader_parameter("sun_color", sun["color"])
 	material.set_shader_parameter("sun_energy", sun["energy"])
 	material.set_shader_parameter("sky_zenith_color", sky["top_color"])
@@ -1372,6 +1437,7 @@ static func resolve_calibrated_frame(
 		if norm_tier == "High":
 			vf_dens = minf(vf_dens, 0.0032)
 		fog_d["volumetric_fog_density"] = vf_dens
+		fog_d["native_base_density"] = float(cal_preset.get("native_fog_density", 0.00030))
 		fog_d["volumetric_fog_albedo"] = _extract_color(cal_preset.get("volumetric_fog_albedo", [0.85, 0.88, 0.92]), fog_d["volumetric_fog_albedo"] as Color)
 		fog_d["volumetric_fog_anisotropy"] = clampf(float(cal_preset.get("volumetric_fog_anisotropy", 0.62)), 0.0, 0.85)
 		fog_d["volumetric_fog_gi_inject"] = float(cal_preset.get("volumetric_fog_gi_inject", 0.40))
@@ -1809,6 +1875,7 @@ static func capture_effective_lighting_state_for_targets(
 
 	var has_live_sun: bool = sun_light != null and is_instance_valid(sun_light)
 	var has_live_env: bool = world_env != null and is_instance_valid(world_env) and world_env.environment != null
+	var native_atmosphere: bool = uses_native_atmosphere(world_env) or str(last_frame.get("atmosphere_backend", "")) == "native"
 	var eff_vp: Viewport = viewport if (viewport != null and is_instance_valid(viewport)) else null
 	if eff_vp == null and has_live_env and world_env.is_inside_tree():
 		eff_vp = world_env.get_viewport()
@@ -1824,7 +1891,8 @@ static func capture_effective_lighting_state_for_targets(
 
 	# 1. Sun live readback
 	var live_sun_dir: Vector3 = _extract_vector3(lf_sun.get("direction", compute_sun_direction(deg_to_rad(19.0))))
-	var resolved_sun_dir: Vector3 = live_sun_dir.normalized() if live_sun_dir.length_squared() > 1e-8 else Vector3(0.0, 1.0, 0.0)
+	# Preserve the resolved frame's exact components in the capture readback.
+	var resolved_sun_dir: Vector3 = live_sun_dir if live_sun_dir.length_squared() > 1e-8 else Vector3.UP
 	var live_sun_rot: Vector3 = _extract_vector3(lf_sun.get("rotation_degrees", Vector3.ZERO))
 	var live_sun_col: Color = lf_sun.get("color", Color.WHITE) as Color
 	var live_sun_energy: float = float(lf_sun.get("energy", 0.0))
@@ -1867,7 +1935,9 @@ static func capture_effective_lighting_state_for_targets(
 
 	var cross_sun_drift_deg: float = _angle_deg_between(live_sun_dir, resolved_sun_dir) if (has_live_sun and not lf_sun.is_empty()) else 0.0
 	var aerial_scatter_active: bool = bool(lf_cal.get("aerial_scatter_active", last_frame.get("unified_aerial_active", false)))
-	if env_root != null and is_instance_valid(env_root) and has_live_sun:
+	if native_atmosphere and has_live_sun:
+		cross_sun_drift_deg = _angle_deg_between(live_sun_dir, _published_sun_direction)
+	elif env_root != null and is_instance_valid(env_root) and has_live_sun:
 		var atmo_audit: Dictionary = SeedReliefSkyline.audit_scene_atmosphere_sync(env_root, live_sun_dir, aerial_scatter_active)
 		if atmo_audit.has("max_sun_divergence_deg"):
 			cross_sun_drift_deg = maxf(cross_sun_drift_deg, float(atmo_audit["max_sun_divergence_deg"]))
@@ -2065,9 +2135,13 @@ static func capture_effective_lighting_state_for_targets(
 		"ablation_profile_id": ablation_id,
 		"shadow_experiment_id": shadow_exp_id,
 		"frame_signature": str(state.get("last_frame_signature", "")),
+		"sun_direction_readback": {
+			"resolved_direction": [resolved_sun_dir.x, resolved_sun_dir.y, resolved_sun_dir.z],
+			"shader_global_direction": [_published_sun_direction.x, _published_sun_direction.y, _published_sun_direction.z] if native_atmosphere else [],
+		},
 		"sun": {
 			"direction": _vec3_to_array(live_sun_dir),
-			"resolved_direction": _vec3_to_array(resolved_sun_dir),
+			"resolved_direction": _vec3_to_array(resolved_sun_dir.normalized()),
 			"rotation_degrees": _vec3_to_array(live_sun_rot),
 			"elevation_deg": snappedf(elev_deg, 0.001),
 			"azimuth_deg": snappedf(az_deg, 0.001),
@@ -2168,6 +2242,8 @@ static func capture_effective_lighting_state_for_targets(
 			"single_writer_intact": bool(integrity.get("tonemap_single_writer_ok", true)) and bool(integrity.get("exposure_single_writer_ok", true)),
 		},
 		"atmosphere": {
+			"fog_backend": "native" if native_atmosphere else "legacy",
+			"shader_global_sun_direction": _vec3_to_array(_published_sun_direction) if native_atmosphere else [],
 			"background_mode": bg_mode,
 			"sky_active": sky_active,
 			"sky_material_type": sky_mat_type,
@@ -2180,8 +2256,10 @@ static func capture_effective_lighting_state_for_targets(
 			"cloud_cover": snappedf(cloud_cover, 0.001),
 			"cloud_steps": cloud_steps,
 			"cloud_shadow_quality": int(lf_cloud.get("cloud_shadow_quality", 0)),
-			"legacy_fog_enabled": leg_fog_en,
-			"legacy_fog_density": snappedf(leg_fog_dens, 0.00001),
+			"native_fog_enabled": native_atmosphere and leg_fog_en,
+			"native_fog_density": snappedf(leg_fog_dens, 0.000001) if native_atmosphere else 0.0,
+			"legacy_fog_enabled": leg_fog_en and not native_atmosphere,
+			"legacy_fog_density": snappedf(leg_fog_dens, 0.00001) if not native_atmosphere else 0.0,
 			"volumetric_fog_enabled": vf_en,
 			"volumetric_fog_density": snappedf(vf_dens, 0.00001),
 			"volumetric_fog_length_m": snappedf(vf_len, 0.01),
@@ -2190,10 +2268,10 @@ static func capture_effective_lighting_state_for_targets(
 			"volumetric_fog_albedo": _color_to_rgb_array(vf_albedo),
 			"volumetric_fog_temporal_reprojection_enabled": vf_reproj_en,
 			"volumetric_fog_temporal_reprojection_amount": snappedf(vf_reproj_amt, 0.001),
-			"aerial_scatter_active": aerial_scatter_active,
+			"aerial_scatter_active": leg_fog_en if native_atmosphere else aerial_scatter_active,
 			"fog_sun_scatter": snappedf(fog_sun_sc, 0.001),
 			"fog_aerial_perspective": snappedf(fog_aer_p, 0.001),
-			"double_fog_prevented": not leg_fog_en,
+			"double_fog_prevented": (not leg_fog_en) if not native_atmosphere else vf_dens == 0.0,
 		},
 		"surface_calibration": surface_cal,
 		"rendering": backend,
@@ -2336,6 +2414,79 @@ static func enforce_single_writer(
 # Single Authoritative Final Writer (`apply_lighting_frame`)
 # ------------------------------------------------------------------------------
 
+static func _native_frame_for_application(frame: Dictionary) -> Dictionary:
+	if str(frame.get("atmosphere_backend", "")) == "native":
+		return frame
+	var native: Dictionary = frame.duplicate(true)
+	native["atmosphere_backend"] = "native"
+	var sky: Dictionary = native["sky"] as Dictionary
+	var fog: Dictionary = native["fog"] as Dictionary
+	var sun: Dictionary = native["sun"] as Dictionary
+	var intent: Dictionary = native.get("intent", {}) as Dictionary
+	var calibration: Dictionary = native.get("calibration", {}) as Dictionary
+	var metrics: Dictionary = native["metrics"] as Dictionary
+	var air_moisture: float = clampf(
+		0.52 * float(intent.get("cloud_cover", 0.18))
+		+ 0.35 * maxf(float(intent.get("fog_bias", 0.0)), 0.0)
+		+ 0.13 * float(intent.get("wetness", 0.0)), 0.0, 1.0
+	)
+	var fog_on: bool = bool(calibration.get("aerial_scatter_active", true))
+	var default_fog_density: float = 0.00038 if str(native.get("preset_id", "")) == "overcast" else 0.00028
+	var fog_density: float = float(fog.get("native_base_density", default_fog_density)) * lerpf(0.94, 1.55, air_moisture)
+	var anomalous: bool = bool(metrics.get("anomalous_active", false))
+	if anomalous:
+		fog_density = maxf(fog_density, float(fog.get("volumetric_fog_density", 0.01)) * 0.045)
+	var fog_tint: Color = fog.get("volumetric_fog_albedo", Color(0.86, 0.88, 0.92)) as Color
+	fog["fog_enabled"] = fog_on
+	fog["fog_density"] = fog_density if fog_on else 0.0
+	fog["fog_height"] = 24.0
+	fog["fog_height_density"] = lerpf(0.0015, 0.0035, air_moisture) if fog_on else 0.0
+	fog["fog_light_color"] = fog_tint
+	fog["fog_light_energy"] = 0.85
+	fog["fog_aerial_perspective"] = 0.35 if anomalous else 0.72
+	fog["fog_sun_scatter"] = lerpf(0.30, 0.10, air_moisture)
+	fog["fog_sky_affect"] = 0.12
+	# Distance fog supplies background extinction. The froxel grid receives density from local FogVolumes.
+	fog["volumetric_fog_density"] = 0.0
+	fog["volumetric_fog_sky_affect"] = 0.0
+	if bool(fog["volumetric_fog_enabled"]):
+		sun["volumetric_fog_energy"] = maxf(float(sun["volumetric_fog_energy"]), 0.35)
+	metrics["fog_transmittance_150m"] = snappedf(exp(-float(fog["fog_density"]) * 150.0), 0.0001)
+
+	sky["use_native_physical_sky"] = true
+	sky["use_physical_sky"] = true
+	sky["turbidity"] = lerpf(3.2, 7.8, air_moisture)
+	sky["mie_coefficient"] = lerpf(0.0035, 0.011, air_moisture)
+	var sky_tint: Color = sky["top_color"] as Color
+	sky["rayleigh_color"] = Color(0.30, 0.405, 0.60).lerp(sky_tint.lightened(0.22), 0.30)
+	var tonemap: Dictionary = native["tonemap"] as Dictionary
+	tonemap["mode"] = get_preferred_tonemap_mode()
+	tonemap["mode_name"] = get_tonemap_mode_name(int(tonemap["mode"]))
+	native["frame_signature"] = _compute_frame_signature(native) + "|native=%.6f,%.5f,%.3f" % [
+		float(fog["fog_density"]), float(fog["fog_height_density"]), float(sky["turbidity"]),
+	]
+	return native
+
+
+static func _read_effective_frame(frame: Dictionary, sun_light: DirectionalLight3D) -> Dictionary:
+	var effective: Dictionary = frame.duplicate(true)
+	if str(frame.get("atmosphere_backend", "")) != "native" or not is_instance_valid(sun_light):
+		return effective
+	var direction: Vector3 = get_effective_sun_direction(sun_light)
+	var sun: Dictionary = effective["sun"] as Dictionary
+	sun["direction"] = direction
+	sun["elevation_rad"] = asin(clampf(direction.y, -1.0, 1.0))
+	sun["elevation_deg"] = rad_to_deg(float(sun["elevation_rad"]))
+	sun["azimuth_deg"] = fposmod(rad_to_deg(atan2(direction.x, direction.z)), 360.0)
+	sun["color"] = sun_light.light_color
+	sun["energy"] = sun_light.light_energy
+	effective["effective_signature"] = "%s|live_sun=%.6f,%.6f,%.6f/%.4f,%.4f,%.4f,%.4f" % [
+		str(frame["frame_signature"]), direction.x, direction.y, direction.z,
+		sun_light.light_color.r, sun_light.light_color.g, sun_light.light_color.b, sun_light.light_energy,
+	]
+	return effective
+
+
 static func apply_lighting_frame(
 	frame: Dictionary,
 	sun_light: DirectionalLight3D,
@@ -2345,6 +2496,9 @@ static func apply_lighting_frame(
 	if frame.is_empty():
 		return {"ok": false, "error": "empty_lighting_frame", "applied": false}
 
+	var native: bool = uses_native_atmosphere(world_env)
+	if native:
+		frame = _native_frame_for_application(frame)
 	var target_key: int = _resolve_target_key(world_env, sun_light)
 	var state: Dictionary = _ensure_target_state(target_key)
 	var tick_id: int = _get_current_tick_id()
@@ -2403,6 +2557,9 @@ static func apply_lighting_frame(
 				ret_frame["intent"] = (frame["intent"] as Dictionary).duplicate(true)
 				(ret_frame["metrics"] as Dictionary)["weather_id"] = (frame["metrics"] as Dictionary)["weather_id"]
 			state["last_applied_frame"] = ret_frame.duplicate(true)
+		var ret_atmosphere: Dictionary = sync_effective_atmosphere(world_env, sun_light)
+		if native:
+			ret_frame = _read_effective_frame(ret_frame, sun_light)
 		var ret_sun_dir: Vector3 = _extract_vector3((ret_frame.get("sun", {}) as Dictionary).get("direction", incoming_sun_dir))
 		return {
 			"ok": true,
@@ -2415,6 +2572,7 @@ static func apply_lighting_frame(
 			"conflicting_overwrite_count": int(state["conflicting_overwrite_count"]),
 			"tier_clobber_count": int(state["tier_clobber_count"]),
 			"sun_direction": ret_sun_dir,
+			"aerial_report": ret_atmosphere if native else {},
 			"frame": ret_frame,
 		}
 
@@ -2508,13 +2666,16 @@ static func apply_lighting_frame(
 		env.adjustment_contrast = float(tm_d.get("contrast", 1.08))
 		env.adjustment_saturation = float(tm_d.get("saturation", 1.05))
 
-		# Legacy distance fog disabled whenever unified aerial shader is active (0 double fog)
 		env.fog_enabled = bool(fog_d.get("fog_enabled", false))
 		env.fog_mode = int(fog_d.get("fog_mode", Environment.FOG_MODE_EXPONENTIAL))
 		env.fog_density = float(fog_d.get("fog_density", 0.0))
+		env.fog_height = float(fog_d.get("fog_height", 0.0))
+		env.fog_height_density = float(fog_d.get("fog_height_density", 0.0))
 		env.fog_light_color = fog_d.get("fog_light_color", Color(0.86, 0.88, 0.92, 1.0)) as Color
+		env.fog_light_energy = float(fog_d.get("fog_light_energy", 1.0))
 		env.fog_sun_scatter = float(fog_d.get("fog_sun_scatter", 0.35))
 		env.fog_aerial_perspective = float(fog_d.get("fog_aerial_perspective", 0.85))
+		env.fog_sky_affect = float(fog_d.get("fog_sky_affect", 1.0))
 
 		# Volumetric fog (strictly clamped density & tier-locked length/spread)
 		var vf_enabled: bool = bool(fog_d.get("volumetric_fog_enabled", true))
@@ -2579,9 +2740,10 @@ static func apply_lighting_frame(
 		env.ssr_depth_tolerance = float(fx_d.get("ssr_depth_tolerance", 0.2))
 		env_applied = true
 
-	# 3. Optional synchronized unified aerial shader uniforms under `env_root`
-	var aerial_report: Dictionary = {}
-	if env_root != null and is_instance_valid(env_root) and bool(frame.get("unified_aerial_active", true)):
+	# 3. Native sun publication and the isolated legacy shader calibration path.
+	var atmosphere_status: Dictionary = sync_effective_atmosphere(world_env, sun_light)
+	var aerial_report: Dictionary = atmosphere_status if native else {}
+	if not native and env_root != null and is_instance_valid(env_root) and bool(frame.get("unified_aerial_active", true)):
 		var intent_d: Dictionary = frame.get("intent", {}) as Dictionary
 		var vf_len_eff: float = float(fog_d.get("volumetric_fog_length_m", 192.0))
 		var aerial_weather: Dictionary = {
@@ -2614,6 +2776,7 @@ static func apply_lighting_frame(
 	_last_world_env_ref = weakref(world_env) if (world_env != null and is_instance_valid(world_env)) else null
 	_last_env_root_ref = weakref(env_root) if (env_root != null and is_instance_valid(env_root)) else null
 
+	var effective: Dictionary = _read_effective_frame(frame, sun_light) if native else frame
 	return {
 		"ok": sun_applied or env_applied,
 		"applied": true,
@@ -2627,9 +2790,9 @@ static func apply_lighting_frame(
 		"total_apply_count": int(state["total_apply_count"]),
 		"conflicting_overwrite_count": int(state["conflicting_overwrite_count"]),
 		"tier_clobber_count": int(state["tier_clobber_count"]),
-		"sun_direction": incoming_sun_dir,
+		"sun_direction": (effective.get("sun", {}) as Dictionary).get("direction", incoming_sun_dir),
 		"aerial_report": aerial_report,
-		"frame": frame,
+		"frame": effective,
 	}
 
 
@@ -2853,7 +3016,9 @@ static func get_last_applied_frame(
 	if _target_states.has(target_key):
 		var frame: Dictionary = (_target_states[target_key] as Dictionary).get("last_applied_frame", {}) as Dictionary
 		if not frame.is_empty():
-			return frame.duplicate(true)
+			if sun_light == null and target_key == _last_target_key:
+				sun_light = _resolve_weak_node(_last_sun_light_ref) as DirectionalLight3D
+			return _read_effective_frame(frame, sun_light)
 	return {}
 
 
@@ -3007,6 +3172,30 @@ static func _ensure_target_state(target_key: int) -> Dictionary:
 static func _apply_sky_material(env: Environment, sky_d: Dictionary) -> void:
 	if env == null or env.sky == null:
 		return
+	if bool(sky_d.get("use_native_physical_sky", false)):
+		var physical: PhysicalSkyMaterial = env.sky.sky_material as PhysicalSkyMaterial
+		if physical == null:
+			physical = PhysicalSkyMaterial.new()
+			env.sky.sky_material = physical
+			# A moving sun requires the sky radiance to refresh for ambient and reflections.
+			env.sky.process_mode = Sky.PROCESS_MODE_REALTIME
+			env.sky.radiance_size = Sky.RADIANCE_SIZE_256
+		var rayleigh_color: Color = sky_d["rayleigh_color"] as Color
+		var ground_color: Color = sky_d["ground_bottom_color"] as Color
+		if not physical.rayleigh_color.is_equal_approx(rayleigh_color):
+			physical.rayleigh_color = rayleigh_color
+		if not physical.ground_color.is_equal_approx(ground_color):
+			physical.ground_color = ground_color
+		var turbidity: float = float(sky_d["turbidity"])
+		var mie_coefficient: float = float(sky_d["mie_coefficient"])
+		var energy_multiplier: float = float(sky_d["energy_multiplier"])
+		if not is_equal_approx(physical.turbidity, turbidity):
+			physical.turbidity = turbidity
+		if not is_equal_approx(physical.mie_coefficient, mie_coefficient):
+			physical.mie_coefficient = mie_coefficient
+		if not is_equal_approx(physical.energy_multiplier, energy_multiplier):
+			physical.energy_multiplier = energy_multiplier
+		return
 	var want_physical: bool = bool(sky_d.get("use_physical_sky", false))
 	if env.sky.sky_material is PhysicalSkyMaterial or (want_physical and env.sky.sky_material == null):
 		var phys: PhysicalSkyMaterial = env.sky.sky_material as PhysicalSkyMaterial
@@ -3052,6 +3241,8 @@ static func _apply_sky_material(env: Environment, sky_d: Dictionary) -> void:
 
 
 static func _is_micro_sun_only_delta(prev_frame: Dictionary, next_frame: Dictionary, min_sun_deg: float) -> bool:
+	if prev_frame.get("atmosphere_backend") != next_frame.get("atmosphere_backend"):
+		return false
 	if str(prev_frame.get("preset_id", "")) != str(next_frame.get("preset_id", "")):
 		return false
 	if str(prev_frame.get("quality_tier", "")) != str(next_frame.get("quality_tier", "")):
@@ -3085,6 +3276,8 @@ static func _is_micro_sun_only_delta(prev_frame: Dictionary, next_frame: Diction
 	var n_fog: Dictionary = next_frame.get("fog", {}) as Dictionary
 	if (
 		bool(p_fog.get("fog_enabled", false)) != bool(n_fog.get("fog_enabled", false))
+		or absf(float(p_fog.get("fog_density", 0.0)) - float(n_fog.get("fog_density", 0.0))) > 0.000001
+		or absf(float(p_fog.get("fog_height_density", 0.0)) - float(n_fog.get("fog_height_density", 0.0))) > 0.00001
 		or bool(p_fog.get("volumetric_fog_enabled", true)) != bool(n_fog.get("volumetric_fog_enabled", true))
 		or absf(float(p_fog.get("volumetric_fog_density", 0.0)) - float(n_fog.get("volumetric_fog_density", 0.0))) > 0.00005
 		or absf(float(p_fog.get("volumetric_fog_length_m", 0.0)) - float(n_fog.get("volumetric_fog_length_m", 0.0))) > 0.05
@@ -3096,6 +3289,7 @@ static func _is_micro_sun_only_delta(prev_frame: Dictionary, next_frame: Diction
 	if (
 		not _colors_close(p_sky.get("top_color", Color.BLACK) as Color, n_sky.get("top_color", Color.BLACK) as Color, 0.002)
 		or not _colors_close(p_sky.get("horizon_color", Color.BLACK) as Color, n_sky.get("horizon_color", Color.BLACK) as Color, 0.002)
+		or absf(float(p_sky.get("turbidity", 0.0)) - float(n_sky.get("turbidity", 0.0))) > 0.004
 		or absf(float(p_sky.get("energy_multiplier", 1.0)) - float(n_sky.get("energy_multiplier", 1.0))) > 0.002
 	):
 		return false
@@ -3179,6 +3373,8 @@ static func _live_targets_match_frame(
 			return false
 		if env.fog_enabled != bool(fog_d.get("fog_enabled", false)):
 			return false
+		if absf(env.fog_density - float(fog_d.get("fog_density", 0.0))) > 0.000001:
+			return false
 		if env.volumetric_fog_enabled != bool(fog_d.get("volumetric_fog_enabled", true)):
 			return false
 		if absf(env.volumetric_fog_density - float(fog_d.get("volumetric_fog_density", 0.0028))) > 0.00005:
@@ -3211,7 +3407,15 @@ static func _live_targets_match_frame(
 			return false
 		if env.ssr_enabled != bool(fx_d.get("ssr_enabled", true)):
 			return false
-		if env.sky != null and env.sky.sky_material is ProceduralSkyMaterial:
+		if bool(sky_d.get("use_native_physical_sky", false)):
+			if env.sky == null or not env.sky.sky_material is PhysicalSkyMaterial:
+				return false
+			var physical: PhysicalSkyMaterial = env.sky.sky_material as PhysicalSkyMaterial
+			if absf(physical.turbidity - float(sky_d["turbidity"])) > 0.004:
+				return false
+			if absf(physical.energy_multiplier - float(sky_d["energy_multiplier"])) > 0.002:
+				return false
+		elif env.sky != null and env.sky.sky_material is ProceduralSkyMaterial:
 			var psm: ProceduralSkyMaterial = env.sky.sky_material as ProceduralSkyMaterial
 			if not _colors_close(psm.sky_top_color, sky_d.get("top_color", Color.BLACK) as Color, 0.002):
 				return false

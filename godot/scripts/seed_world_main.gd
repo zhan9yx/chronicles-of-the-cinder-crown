@@ -64,6 +64,10 @@ const PROP_DRESSER_PATH: String = "res://scripts/seed_prop_dresser.gd"
 const WildernessComposition = preload("res://scripts/seed_wilderness_composition.gd")
 const FieldLoadout = preload("res://scripts/seed_field_loadout.gd")
 const ConversationCamera = preload("res://scripts/seed_conversation_camera.gd")
+const FixtureLighting = preload("res://scripts/seed_fixture_lighting.gd")
+const NativeVisibility = preload("res://scripts/seed_native_visibility.gd")
+const GroundContacts = preload("res://scripts/seed_ground_contacts.gd")
+const LocalGeometry = preload("res://scripts/seed_local_geometry.gd")
 const WildernessRegionalStream = preload("res://scripts/seed_regional_stream.gd")
 const ROOM_STREAM_PATH: String = "res://scripts/room_stream.gd"
 const PROP_VIEWER_THROTTLE_S: float = 0.25
@@ -253,7 +257,6 @@ var _owns_v5_horizon: bool = false
 var _city_navigation: Node = null
 var _owns_city_navigation: bool = false
 var _v5_aerial_sync_report: Dictionary = {}
-var _v5_aerial_sync_accum: float = 0.0
 var _v5_aerial_last_synced_signature: String = ""
 var _v5_aerial_cache_dirty: bool = true
 var _v5_water_last_synced_tier: String = ""
@@ -588,7 +591,9 @@ var _districts: Array[Dictionary] = [
 # Dynamic fallback world props for chemistry & ecology
 var _braziers: Array[Dictionary] = []
 var _fallback_creatures: Array[Dictionary] = []
-var _night_lanterns: Array[OmniLight3D] = []
+var _fixture_lighting: FixtureLighting
+var _native_visibility: NativeVisibility
+var _fixture_solar_deg := 90.0
 var _night_eye_materials: Array[StandardMaterial3D] = []
 var _visited_districts: Dictionary = {"hydro_mill": true}
 var _interaction_ray: InteractionRay = null
@@ -650,6 +655,12 @@ func _ready() -> void:
 	_v5_init_order_trace.append("generator_version_resolved:%d" % _generator_version)
 
 	_init_authoritative_runtime()
+	_fixture_lighting = FixtureLighting.new()
+	_fixture_lighting.name = "SeedFixtureLighting"
+	add_child(_fixture_lighting)
+	_native_visibility = NativeVisibility.new()
+	_native_visibility.name = "SeedNativeVisibility"
+	add_child(_native_visibility)
 	_init_world_and_ecology()
 	_init_atmosphere_and_vfx()
 	_init_hydro_mill_systems()
@@ -658,6 +669,8 @@ func _ready() -> void:
 	_init_v04_subsystems()
 	_finalize_character_v2_boot()
 	_refresh_interaction_magnet_pool()
+	if is_instance_valid(hud):
+		hud.bind_event_sources(self)
 	set_quality_tier(_quality_tier)
 
 	var vp: Viewport = get_viewport()
@@ -712,6 +725,8 @@ func cleanup() -> void:
 		vp.size_changed.disconnect(_on_viewport_size_changed)
 
 	_disconnect_signals()
+	if is_instance_valid(_native_visibility):
+		_native_visibility.clear()
 	if is_instance_valid(_conversation_camera):
 		_conversation_camera.end()
 		_conversation_camera.queue_free()
@@ -826,7 +841,6 @@ func cleanup() -> void:
 	_last_atmo_quality_tier = ""
 	_sky_biome_cell = Vector2i.MAX
 	_sky_biome_alpine = false
-	SeedReliefSkyline.invalidate_aerial_material_cache(self)
 	_v5_init_order_trace.clear()
 	_player_input_enabled = false
 	if _audio_director != null and is_instance_valid(_audio_director) and _audio_director.has_method("clear_audio"):
@@ -917,7 +931,6 @@ func cleanup() -> void:
 	_dynamic_crates.clear()
 	_braziers.clear()
 	_fallback_creatures.clear()
-	_night_lanterns.clear()
 	_night_eye_materials.clear()
 	_interactive_doors.clear()
 	_interactive_chests.clear()
@@ -969,6 +982,7 @@ func _open_runtime_world() -> void:
 
 
 func _init_atmosphere_and_vfx() -> void:
+	SeedLightingFrame.enable_native_atmosphere(world_env)
 	# Establish single-writer SeedLightingFrame state (unified_aerial_active + tier + hero golden hour)
 	# BEFORE AtmosphereController and SeedAtmosphereWeatherV2 submit their initial intents.
 	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
@@ -1140,154 +1154,6 @@ func _teardown_compositor_effect() -> void:
 		_compositor_effect = null
 
 
-func _build_sculpted_prism_array_mesh(size: Vector3, bevel: float, col: Color, uv_scale: float = 0.5) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var hx: float = size.x * 0.5
-	var hy: float = size.y * 0.5
-	var hz: float = size.z * 0.5
-	var b: float = clampf(bevel, 0.0, minf(hx, minf(hy, hz)) * 0.25)
-	var top_hx: float = maxf(0.01, hx - b)
-	var top_hz: float = maxf(0.01, hz - b)
-	var c0 := Vector3(-hx, -hy, -hz)
-	var c1 := Vector3(hx, -hy, -hz)
-	var c2 := Vector3(hx, -hy, hz)
-	var c3 := Vector3(-hx, -hy, hz)
-	var t0 := Vector3(-top_hx, hy, -top_hz)
-	var t1 := Vector3(top_hx, hy, -top_hz)
-	var t2 := Vector3(top_hx, hy, top_hz)
-	var t3 := Vector3(-top_hx, hy, top_hz)
-	var emit_quad := func(a: Vector3, b_pt: Vector3, c: Vector3, d: Vector3, u_w: float, v_h: float, shade: float) -> void:
-		var qcol := Color(clampf(col.r * shade, 0.0, 1.0), clampf(col.g * shade, 0.0, 1.0), clampf(col.b * shade, 0.0, 1.0), col.a)
-		st.set_color(qcol)
-		st.set_uv(Vector2(0.0, 0.0))
-		st.add_vertex(a)
-		st.set_color(qcol)
-		st.set_uv(Vector2(u_w * uv_scale, 0.0))
-		st.add_vertex(b_pt)
-		st.set_color(qcol)
-		st.set_uv(Vector2(u_w * uv_scale, v_h * uv_scale))
-		st.add_vertex(c)
-		st.set_color(qcol)
-		st.set_uv(Vector2(0.0, 0.0))
-		st.add_vertex(a)
-		st.set_color(qcol)
-		st.set_uv(Vector2(u_w * uv_scale, v_h * uv_scale))
-		st.add_vertex(c)
-		st.set_color(qcol)
-		st.set_uv(Vector2(0.0, v_h * uv_scale))
-		st.add_vertex(d)
-	emit_quad.call(t0, t1, t2, t3, size.x, size.z, 1.04)
-	emit_quad.call(c3, c2, c1, c0, size.x, size.z, 0.72)
-	emit_quad.call(c0, c1, t1, t0, size.x, size.y, 0.92)
-	emit_quad.call(c2, c3, t3, t2, size.x, size.y, 0.90)
-	emit_quad.call(c3, c0, t0, t3, size.z, size.y, 0.85)
-	emit_quad.call(c1, c2, t2, t1, size.z, size.y, 0.96)
-	st.generate_normals()
-	return st.commit()
-
-
-func _build_sculpted_lathe_array_mesh(top_r: float, bot_r: float, height: float, segs: int, col: Color) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n: int = maxi(8, segs)
-	var hy: float = height * 0.5
-	for i: int in range(n):
-		var a0: float = TAU * float(i) / float(n)
-		var a1: float = TAU * float(i + 1) / float(n)
-		var b0 := Vector3(cos(a0) * bot_r, -hy, sin(a0) * bot_r)
-		var b1 := Vector3(cos(a1) * bot_r, -hy, sin(a1) * bot_r)
-		var t0 := Vector3(cos(a0) * top_r, hy, sin(a0) * top_r)
-		var t1 := Vector3(cos(a1) * top_r, hy, sin(a1) * top_r)
-		st.set_color(col)
-		st.add_vertex(b0)
-		st.add_vertex(b1)
-		st.add_vertex(t1)
-		st.add_vertex(b0)
-		st.add_vertex(t1)
-		st.add_vertex(t0)
-		st.set_color(col.lightened(0.08))
-		st.add_vertex(Vector3(0.0, hy, 0.0))
-		st.add_vertex(t0)
-		st.add_vertex(t1)
-		st.set_color(col.darkened(0.18))
-		st.add_vertex(Vector3(0.0, -hy, 0.0))
-		st.add_vertex(b1)
-		st.add_vertex(b0)
-	st.generate_normals()
-	return st.commit()
-
-
-func _build_sculpted_dome_array_mesh(rx: float, ry: float, rz: float, rings: int, segs: int, col: Color) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var nr: int = maxi(4, rings)
-	var ns: int = maxi(8, segs)
-	for r: int in range(nr):
-		var p0: float = -PI * 0.5 + PI * float(r) / float(nr)
-		var p1: float = -PI * 0.5 + PI * float(r + 1) / float(nr)
-		for s: int in range(ns):
-			var t0: float = TAU * float(s) / float(ns)
-			var t1: float = TAU * float(s + 1) / float(ns)
-			var v00 := Vector3(cos(p0) * cos(t0) * rx, sin(p0) * ry, cos(p0) * sin(t0) * rz)
-			var v10 := Vector3(cos(p0) * cos(t1) * rx, sin(p0) * ry, cos(p0) * sin(t1) * rz)
-			var v01 := Vector3(cos(p1) * cos(t0) * rx, sin(p1) * ry, cos(p1) * sin(t0) * rz)
-			var v11 := Vector3(cos(p1) * cos(t1) * rx, sin(p1) * ry, cos(p1) * sin(t1) * rz)
-			st.set_color(col)
-			st.add_vertex(v00)
-			st.add_vertex(v10)
-			st.add_vertex(v11)
-			st.add_vertex(v00)
-			st.add_vertex(v11)
-			st.add_vertex(v01)
-	st.generate_normals()
-	return st.commit()
-
-
-func _build_curved_waterfall_array_mesh(width_m: float, height_m: float, depth_m: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var segs_y: int = 12
-	var segs_z: int = 6
-	var hw: float = width_m * 0.5
-	var hd: float = depth_m * 0.5
-	for side_x: float in [-1.0, 1.0]:
-		for iy: int in range(segs_y):
-			var v0: float = float(iy) / float(segs_y)
-			var v1: float = float(iy + 1) / float(segs_y)
-			var y0: float = lerpf(height_m * 0.5, -height_m * 0.5, v0)
-			var y1: float = lerpf(height_m * 0.5, -height_m * 0.5, v1)
-			var arc0: float = sin(v0 * PI * 0.72) * 0.34
-			var arc1: float = sin(v1 * PI * 0.72) * 0.34
-			var flare0: float = 1.0 + v0 * 0.24
-			var flare1: float = 1.0 + v1 * 0.24
-			for iz: int in range(segs_z):
-				var u0: float = float(iz) / float(segs_z)
-				var u1: float = float(iz + 1) / float(segs_z)
-				var z0: float = lerpf(-hd, hd, u0)
-				var z1: float = lerpf(-hd, hd, u1)
-				var p00 := Vector3(side_x * hw * 0.42 + arc0, y0, z0 * flare0)
-				var p10 := Vector3(side_x * hw * 0.42 + arc0, y0, z1 * flare0)
-				var p01 := Vector3(side_x * hw * 0.42 + arc1, y1, z0 * flare1)
-				var p11 := Vector3(side_x * hw * 0.42 + arc1, y1, z1 * flare1)
-				if side_x > 0.0:
-					st.set_uv(Vector2(u0, v0)); st.add_vertex(p00)
-					st.set_uv(Vector2(u1, v0)); st.add_vertex(p10)
-					st.set_uv(Vector2(u1, v1)); st.add_vertex(p11)
-					st.set_uv(Vector2(u0, v0)); st.add_vertex(p00)
-					st.set_uv(Vector2(u1, v1)); st.add_vertex(p11)
-					st.set_uv(Vector2(u0, v1)); st.add_vertex(p01)
-				else:
-					st.set_uv(Vector2(u0, v0)); st.add_vertex(p00)
-					st.set_uv(Vector2(u1, v1)); st.add_vertex(p11)
-					st.set_uv(Vector2(u1, v0)); st.add_vertex(p10)
-					st.set_uv(Vector2(u0, v0)); st.add_vertex(p00)
-					st.set_uv(Vector2(u0, v1)); st.add_vertex(p01)
-					st.set_uv(Vector2(u1, v1)); st.add_vertex(p11)
-	st.generate_normals()
-	return st.commit()
-
-
 func _make_sculpted_masonry_material() -> Material:
 	if ResourceLoader.exists("res://shaders/capital_cobble_relief.gdshader"):
 		var sh: Shader = ResourceLoader.load("res://shaders/capital_cobble_relief.gdshader") as Shader
@@ -1314,7 +1180,7 @@ func _build_empty_stone_trough_and_canal() -> void:
 	if cliff_node is Node3D:
 		var cmi: MeshInstance3D = cliff_node.get_node_or_null("CliffMesh") as MeshInstance3D
 		if cmi != null and (cmi.mesh == null or cmi.mesh is BoxMesh):
-			cmi.mesh = _build_sculpted_prism_array_mesh(Vector3(3.8, 6.0, 5.4), 0.16, Color(0.44, 0.42, 0.39, 1.0), 0.35)
+			cmi.mesh = LocalGeometry.prism(Vector3(3.8, 6.0, 5.4), 0.16, Color(0.44, 0.42, 0.39, 1.0), 0.35)
 			cmi.material_override = masonry_mat
 
 	# 1. Canal side walls atop the cliff (sculpted chamfered masonry ArrayMesh, 0 BoxMesh, zero static water mesh)
@@ -1328,7 +1194,7 @@ func _build_empty_stone_trough_and_canal() -> void:
 		var wall_sz := Vector3(3.45, 1.05, 0.42)
 		var wmesh := MeshInstance3D.new()
 		wmesh.name = "CanalFlumeMasonry"
-		wmesh.mesh = _build_sculpted_prism_array_mesh(wall_sz, 0.06, Color(0.46, 0.44, 0.41, 1.0), 0.5)
+		wmesh.mesh = LocalGeometry.prism(wall_sz, 0.06, Color(0.46, 0.44, 0.41, 1.0), 0.5)
 		wmesh.material_override = masonry_mat
 		wall.add_child(wmesh)
 		var wcol := CollisionShape3D.new()
@@ -1373,7 +1239,7 @@ func _build_empty_stone_trough_and_canal() -> void:
 			if not hydrated_trough:
 				var fallback_trough := MeshInstance3D.new()
 				fallback_trough.name = "CarvedBluestoneTroughShell"
-				fallback_trough.mesh = _build_sculpted_prism_array_mesh(Vector3(2.4, 0.88, 2.0), 0.08, Color(0.42, 0.45, 0.48, 1.0), 0.5)
+				fallback_trough.mesh = LocalGeometry.prism(Vector3(2.4, 0.88, 2.0), 0.08, Color(0.42, 0.45, 0.48, 1.0), 0.5)
 				fallback_trough.position = Vector3(0.0, 0.44, 0.0)
 				fallback_trough.material_override = masonry_mat
 				trough_holder.add_child(fallback_trough)
@@ -1421,13 +1287,13 @@ func _build_empty_stone_trough_and_canal() -> void:
 		hydro_anchor.add_child(lever_holder)
 		var lever_post := MeshInstance3D.new()
 		lever_post.name = "SculptedLeverPedestal"
-		lever_post.mesh = _build_sculpted_prism_array_mesh(Vector3(0.46, 0.92, 0.46), 0.05, Color(0.44, 0.42, 0.39, 1.0), 0.5)
+		lever_post.mesh = LocalGeometry.prism(Vector3(0.46, 0.92, 0.46), 0.05, Color(0.44, 0.42, 0.39, 1.0), 0.5)
 		lever_post.position = Vector3(0.0, 0.46, 0.0)
 		lever_post.material_override = masonry_mat
 		lever_holder.add_child(lever_post)
 		var lever_arm := MeshInstance3D.new()
 		lever_arm.name = "SculptedIronLeverHandle"
-		lever_arm.mesh = _build_sculpted_lathe_array_mesh(0.032, 0.042, 0.78, 10, Color(0.26, 0.24, 0.22, 1.0))
+		lever_arm.mesh = LocalGeometry.lathe(0.032, 0.042, 0.78, 10, Color(0.26, 0.24, 0.22, 1.0))
 		lever_arm.position = Vector3(0.0, 1.12, 0.0)
 		lever_arm.rotation_degrees = Vector3(0.0, 0.0, 22.0)
 		var arm_mat := StandardMaterial3D.new()
@@ -1489,7 +1355,7 @@ func _build_sculpted_bucket_support_bench(parent_node: Node3D, masonry_mat: Mate
 	for x_sgn: float in [-1.0, 1.0]:
 		var leg_mi := MeshInstance3D.new()
 		leg_mi.name = "SculptedBenchStoneLeg_%s" % ("W" if x_sgn < 0.0 else "E")
-		leg_mi.mesh = _build_sculpted_prism_array_mesh(Vector3(0.22, leg_h, bd - 0.12), 0.025, Color(0.45, 0.44, 0.41, 1.0), 0.7)
+		leg_mi.mesh = LocalGeometry.prism(Vector3(0.22, leg_h, bd - 0.12), 0.025, Color(0.45, 0.44, 0.41, 1.0), 0.7)
 		leg_mi.position = Vector3(x_sgn * (bw * 0.5 - 0.18), leg_h * 0.5, 0.0)
 		leg_mi.material_override = masonry_mat
 		bench.add_child(leg_mi)
@@ -1501,7 +1367,7 @@ func _build_sculpted_bucket_support_bench(parent_node: Node3D, masonry_mat: Mate
 	oak_mat.roughness = 0.76
 	var deck_mi := MeshInstance3D.new()
 	deck_mi.name = "SculptedBenchOakDeck"
-	deck_mi.mesh = _build_sculpted_prism_array_mesh(Vector3(bw, top_thick, bd), 0.02, Color(0.52, 0.36, 0.21, 1.0), 0.8)
+	deck_mi.mesh = LocalGeometry.prism(Vector3(bw, top_thick, bd), 0.02, Color(0.52, 0.36, 0.21, 1.0), 0.8)
 	deck_mi.position = Vector3(0.0, BUCKET_BENCH_HEIGHT_M - top_thick * 0.5, 0.0)
 	deck_mi.material_override = oak_mat
 	bench.add_child(deck_mi)
@@ -1509,7 +1375,7 @@ func _build_sculpted_bucket_support_bench(parent_node: Node3D, masonry_mat: Mate
 	# Lower oak tie-stretcher beam joining the two stone trestle legs
 	var brace_mi := MeshInstance3D.new()
 	brace_mi.name = "SculptedBenchOakStretcher"
-	brace_mi.mesh = _build_sculpted_prism_array_mesh(Vector3(bw - 0.26, 0.10, 0.14), 0.015, Color(0.44, 0.30, 0.17, 1.0), 0.8)
+	brace_mi.mesh = LocalGeometry.prism(Vector3(bw - 0.26, 0.10, 0.14), 0.015, Color(0.44, 0.30, 0.17, 1.0), 0.8)
 	brace_mi.position = Vector3(0.0, leg_h * 0.42, 0.0)
 	brace_mi.material_override = oak_mat
 	bench.add_child(brace_mi)
@@ -1549,7 +1415,7 @@ func _spawn_interactive_hinged_door(
 
 	var leaf := MeshInstance3D.new()
 	leaf.name = "DoorLeafMesh"
-	leaf.mesh = _build_sculpted_prism_array_mesh(Vector3(1.10, 2.20, 0.12), 0.025, Color(0.44, 0.28, 0.16, 1.0), 0.6)
+	leaf.mesh = LocalGeometry.prism(Vector3(1.10, 2.20, 0.12), 0.025, Color(0.44, 0.28, 0.16, 1.0), 0.6)
 	leaf.position = Vector3(0.55, 1.10, 0.0)
 	leaf.material_override = wood_mat
 	pivot.add_child(leaf)
@@ -1561,7 +1427,7 @@ func _spawn_interactive_hinged_door(
 	band_mat.roughness = 0.42
 	var handle := MeshInstance3D.new()
 	handle.name = "DoorIronHandle"
-	handle.mesh = _build_sculpted_prism_array_mesh(Vector3(0.14, 0.08, 0.20), 0.015, Color(0.24, 0.25, 0.28, 1.0), 1.0)
+	handle.mesh = LocalGeometry.prism(Vector3(0.14, 0.08, 0.20), 0.015, Color(0.24, 0.25, 0.28, 1.0), 1.0)
 	handle.position = Vector3(0.95, 1.05, 0.0)
 	handle.material_override = band_mat
 	pivot.add_child(handle)
@@ -1623,7 +1489,7 @@ func _spawn_dynamic_crates() -> void:
 		if not crate_hydrated:
 			var mi := MeshInstance3D.new()
 			mi.name = "SculptedMillCrate_%d" % i
-			mi.mesh = _build_sculpted_prism_array_mesh(Vector3(0.68, 0.68, 0.68), 0.04, Color(0.56, 0.39, 0.22, 1.0), 1.0)
+			mi.mesh = LocalGeometry.prism(Vector3(0.68, 0.68, 0.68), 0.04, Color(0.56, 0.39, 0.22, 1.0), 1.0)
 			mi.material_override = crate_mat
 			body.add_child(mi)
 		var cs := CollisionShape3D.new()
@@ -1902,6 +1768,7 @@ func _init_world_and_ecology() -> void:
 	# Dynamic binding to v0.2.0 converged runtimes (Micro-Landscapes, SubsystemHub 39+30, WorldPackSdk)
 	_init_v02_micro_landscape()
 	_init_v07_prop_dresser_and_wilderness()
+	_native_visibility.bind(world_stream_root, player)
 	_init_v02_subsystem_hub()
 	_init_v02_world_pack_sdk()
 
@@ -1961,7 +1828,7 @@ func _init_world_v4_legacy_order() -> Variant:
 ##   3. Retrieve authoritative city solution ONCE (get_relief_city_solution_v5)
 ##   4. Configure city & hydro nodes BEFORE streaming terrain with shared support_fn
 ##   5. Configure & stream terrain + install collision + bind Habitat + bind Horizon
-##   6. Sync unified aerial perspective via SeedReliefSkyline.sync_aerial_uniforms (0 double fog)
+##   6. Sync unified aerial perspective via the native environment and shared solar direction
 func _init_world_v5_relief_frozen_order() -> Variant:
 	var plan_check: Dictionary = _load_and_validate_relief_v5_plan(RELIEF_V5_PLAN_PATH)
 	if not bool(plan_check.get("ok", false)):
@@ -2305,6 +2172,7 @@ func _init_relief_v5_terrain_and_horizon() -> void:
 			host.add_child(_v5_horizon)
 			_owns_v5_horizon = true
 		var ts_opts: Dictionary = {
+			"budgeted_horizon": true,
 			"seed": _world_seed,
 			"quality_tier": _quality_tier,
 			"plan_json": _v5_plan_json,
@@ -2334,6 +2202,7 @@ func _init_relief_v5_terrain_and_horizon() -> void:
 			)
 		v5_streamer_configured = (cfg_t is Dictionary and bool((cfg_t as Dictionary).get("ok", false))) or (cfg_t is bool and bool(cfg_t))
 		if v5_streamer_configured:
+			_bind_ground_exclusions()
 			_v6_refined_streaming_active = _terrain_streamer.has_method("is_relief_v6_active") and bool(_terrain_streamer.call("is_relief_v6_active"))
 			if _v6_refined_streaming_active and _terrain_streamer.has_method("stream_relief_v6_around"):
 				_terrain_streamer.call("stream_relief_v6_around", spawn_pos, 1, 2.0)
@@ -2417,120 +2286,68 @@ func _record_atmo_quantized_state(day_phase: float) -> void:
 	_last_atmo_quality_tier = _quality_tier
 
 
-func _is_compositor_attached_to_world_env(comp: SeedAerialCompositor) -> bool:
-	if comp == null or world_env == null or not is_instance_valid(world_env) or world_env.compositor == null:
-		return false
-	for eff: CompositorEffect in world_env.compositor.compositor_effects:
-		if eff == comp:
-			return true
-	return false
-
-
-func _sync_v5_aerial_atmosphere_cached(live_frame: Dictionary, force_rescan: bool = false, runtime_fast_tick: bool = false) -> Dictionary:
-	var frame: Dictionary = live_frame
-	if frame.is_empty():
-		frame = SeedLightingFrame.get_last_applied_frame(world_env, sun_light)
-	if frame.is_empty():
-		var tod_h: float = fposmod(_world_minutes / 60.0, 24.0)
-		frame = SeedLightingFrame.resolve_lighting_frame(tod_h, _build_current_weather_state(), _quality_tier, {"unified_aerial_active": true})
-
-	var comp_aer: SeedAerialCompositor = null
-	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
-		comp_aer = _city_composition_runtime.get_aerial_compositor()
-
-	var use_comp: bool = comp_aer != null and _is_compositor_attached_to_world_env(comp_aer)
-	if force_rescan:
-		SeedReliefSkyline.invalidate_aerial_material_cache(self)
-	var sky_sync: Dictionary = SeedReliefSkyline.sync_aerial_uniforms_from_frame(
-		self,
-		frame,
-		comp_aer if use_comp else null,
-		{
-			"single_pass_compositor_active": use_comp,
-			"force_rescan": force_rescan,
-			"runtime_fast_tick": runtime_fast_tick,
-		}
-	)
-	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
-		_city_composition_runtime.set("_active_lighting_frame", frame.duplicate(true))
-		var wd_ren: SeedWaterDomainRenderer = _city_composition_runtime.get_water_domain_renderer()
-		if wd_ren != null:
-			var wd_frame: Dictionary = frame.duplicate(false)
-			if _v5_water_last_synced_tier == _quality_tier:
-				# Prevent SeedWaterDomainRenderer from destroying & rebuilding its SubViewport/ReflectionProbe rig on every sun tick
-				wd_frame.erase("quality_tier")
-			wd_ren.sync_lighting_frame(wd_frame)
-			_v5_water_last_synced_tier = _quality_tier
-		var aer_rep: Dictionary = {
-			"ok": bool(sky_sync.get("ok", false)) or use_comp,
-			"single_pass_compositor_active": use_comp,
-			"active_fog_passes": int(sky_sync.get("active_fog_passes", 1 if use_comp else 0)),
-			"double_fog_count": int(sky_sync.get("double_fog_count", 0)),
-			"double_fog_eliminated": int(sky_sync.get("double_fog_count", 0)) == 0 and int(sky_sync.get("active_fog_passes", 1)) == 1,
-			"sun_divergence_deg": float(sky_sync.get("max_sun_dir_divergence_deg", 0.0)),
-			"preset_id": str(frame.get("preset_id", SeedLightingFrame.DEFAULT_PRESET_ID)),
-			"quality_tier": _quality_tier,
-		}
-		_city_composition_runtime.set("_last_aerial_sync_report", aer_rep.duplicate(true))
-		_v5_aerial_sync_report = aer_rep
-	else:
-		_v5_aerial_sync_report = sky_sync
-
-	_v5_aerial_last_synced_signature = "%s|%d|%s" % [str(frame.get("frame_signature", "")), _weather_index, _quality_tier]
-	_v5_aerial_cache_dirty = false
-	return _v5_aerial_sync_report
+## One native environment owns distance fog and volume integration. The water
+## reflection and far rings follow the applied sun, including parent rotations.
+func _sync_v5_aerial_atmosphere(_force: bool = false) -> Dictionary:
+	var frame := SeedLightingFrame.get_last_applied_frame(world_env, sun_light)
+	return _publish_environment_frame(frame)
 
 
 func _sync_v5_aerial_atmosphere_runtime_fast() -> void:
-	var live_frame: Dictionary = SeedLightingFrame.get_last_applied_frame(world_env, sun_light)
-	var cur_sig: String = "%s|%d|%s" % [str(live_frame.get("frame_signature", "")), _weather_index, _quality_tier]
-	if not _v5_aerial_cache_dirty and not live_frame.is_empty() and cur_sig == _v5_aerial_last_synced_signature:
+	var report := SeedLightingFrame.sync_effective_atmosphere(world_env, sun_light)
+	var frame := SeedLightingFrame.get_last_applied_frame(world_env, sun_light)
+	var signature := str(frame.get("effective_signature", frame.get("frame_signature", "")))
+	if not _v5_aerial_cache_dirty and signature == _v5_aerial_last_synced_signature \
+			and report.get("sun_direction") == _v5_aerial_sync_report.get("sun_direction") \
+			and report.get("active_fog_passes") == _v5_aerial_sync_report.get("active_fog_passes"):
 		return
-	_sync_v5_aerial_atmosphere_cached(live_frame, _v5_aerial_cache_dirty, true)
+	_publish_environment_frame(frame, report)
 
 
-func _sync_v5_aerial_atmosphere(force_full_rescan: bool = false) -> Dictionary:
-	var tod_hours: float = fposmod(_world_minutes / 60.0, 24.0)
-	var weather_state: Dictionary = _build_current_weather_state()
-	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
-		var existing_comp: SeedAerialCompositor = _city_composition_runtime.get_aerial_compositor()
-		if existing_comp != null and _is_compositor_attached_to_world_env(existing_comp):
-			var live_f: Dictionary = SeedLightingFrame.get_last_applied_frame(world_env, sun_light)
-			return _sync_v5_aerial_atmosphere_cached(live_f, force_full_rescan or _v5_aerial_cache_dirty)
-		var comp_res: Dictionary = _city_composition_runtime.configure_lighting_and_atmosphere(
-			self,
-			sun_light,
-			world_env,
-			tod_hours,
-			weather_state,
-			_quality_tier,
-			{
-				"update_tier": false,
-				"telemetry_authority": false,
-				"reuse_existing_frame": _v7_style_override_active,
-			}
-		)
-		var aerial_rep: Variant = comp_res.get("aerial_sync", {})
-		if aerial_rep is Dictionary and not (aerial_rep as Dictionary).is_empty():
-			_v5_aerial_sync_report = (aerial_rep as Dictionary).duplicate(true)
-		var live_f2: Dictionary = SeedLightingFrame.get_last_applied_frame(world_env, sun_light)
-		_v5_aerial_last_synced_signature = "%s|%d|%s" % [str(live_f2.get("frame_signature", "")), _weather_index, _quality_tier]
-		_v5_aerial_cache_dirty = false
-		_v5_water_last_synced_tier = _quality_tier
-		return _v5_aerial_sync_report
-
-	var sun_dir: Vector3 = Vector3(0.42, 0.78, 0.46).normalized()
-	if sun_light != null and is_instance_valid(sun_light):
-		var raw_s: Vector3 = sun_light.global_transform.basis.z
-		if raw_s.length_squared() > 1e-6:
-			sun_dir = raw_s.normalized()
-	if force_full_rescan:
-		weather_state["force_rescan"] = true
-	_v5_aerial_sync_report = SeedReliefSkyline.sync_aerial_uniforms(self, sun_dir, tod_hours, weather_state)
-	var live_f3: Dictionary = SeedLightingFrame.get_last_applied_frame(world_env, sun_light)
-	_v5_aerial_last_synced_signature = "%s|%d|%s" % [str(live_f3.get("frame_signature", "")), _weather_index, _quality_tier]
+func _publish_environment_frame(frame: Dictionary, report: Dictionary = {}) -> Dictionary:
+	if report.is_empty():
+		report = SeedLightingFrame.sync_effective_atmosphere(world_env, sun_light)
+	var sun: Dictionary = frame.get("sun", {})
+	_fixture_solar_deg = rad_to_deg(float(sun.get("solar_elevation_rad",
+		SeedLightingFrame.compute_solar_elevation_rad_from_hour(_world_minutes / 60.0))))
+	if is_instance_valid(_v5_horizon):
+		_v5_horizon.sync_from_lighting_frame(frame, false)
+	report["preset_id"] = frame.get("preset_id", SeedLightingFrame.DEFAULT_PRESET_ID)
+	report["quality_tier"] = _quality_tier
+	if is_instance_valid(_city_composition_runtime):
+		_city_composition_runtime.set("_active_lighting_frame", frame)
+		_city_composition_runtime.set("_last_aerial_sync_report", report)
+		var water := _city_composition_runtime.get_water_domain_renderer()
+		if is_instance_valid(water):
+			var water_frame := frame.duplicate(false)
+			if _v5_water_last_synced_tier == _quality_tier:
+				water_frame.erase("quality_tier")
+			water.sync_lighting_frame(water_frame)
+			_v5_water_last_synced_tier = _quality_tier
+	_v5_aerial_sync_report = report
+	_v5_aerial_last_synced_signature = str(frame.get("effective_signature", frame.get("frame_signature", "")))
 	_v5_aerial_cache_dirty = false
-	return _v5_aerial_sync_report
+	if is_instance_valid(player):
+		update_fixture_viewer(player.global_position)
+	return report
+
+
+func update_fixture_viewer(viewer: Vector3) -> void:
+	if is_instance_valid(_fixture_lighting):
+		_fixture_lighting.update_viewer(viewer, _quality_tier, _fixture_solar_deg)
+
+
+func get_fixture_lighting_status() -> Dictionary:
+	return _fixture_lighting.get_stats() if is_instance_valid(_fixture_lighting) else {}
+
+
+func _bind_ground_exclusions() -> void:
+	if not is_instance_valid(_terrain_streamer):
+		return
+	var footprints := GroundContacts.collect_vegetation_exclusions(world_stream_root)
+	_terrain_streamer.call("set_vegetation_exclusions", "capital_ground", footprints)
+	if is_instance_valid(_wilderness_regions):
+		_terrain_streamer.call("set_vegetation_exclusions", "regional_atlas", _wilderness_regions.get_terrain_exclusions())
 
 
 func _init_track_b4_terrain_streamer() -> void:
@@ -2980,7 +2797,7 @@ func _init_v02_water_weather_and_vessel() -> void:
 
 			_waterfall_volume_mesh = MeshInstance3D.new()
 			_waterfall_volume_mesh.name = "HydroWaterfallVolume"
-			_waterfall_volume_mesh.mesh = _build_curved_waterfall_array_mesh(1.18, 6.05, 0.90)
+			_waterfall_volume_mesh.mesh = LocalGeometry.waterfall(1.18, 6.05, 0.90)
 			_waterfall_volume_mesh.position = Vector3(-1.05, 3.15, 0.0)
 			_waterfall_volume_mesh.material_override = _waterfall_volume_mat
 			_waterfall_volume_mesh.visible = _sluice_open
@@ -3016,9 +2833,6 @@ func _init_v02_water_weather_and_vessel() -> void:
 						_atmosphere_v2.call("set_day_phase", _world_minutes / (24.0 * 60.0))
 					if _atmosphere_v2.has_method("set_everyday_weather"):
 						_atmosphere_v2.call("set_everyday_weather", _map_weather_id_to_v2(str(WEATHER_MODES[_weather_index]["id"])))
-					for lgt: OmniLight3D in _night_lanterns:
-						if lgt != null and is_instance_valid(lgt) and _atmosphere_v2.has_method("register_lantern_light"):
-							_atmosphere_v2.call("register_lantern_light", lgt)
 					_using_v02_atmosphere = true
 
 	# 4. Attach real-scale 30m wind-propelled Brigantine moored alongside Zone A West Wharf Quay
@@ -3381,7 +3195,7 @@ func switch_playable_race(race_id: String) -> Dictionary:
 	if hud != null:
 		hud.set_active_race_highlight(_selected_character_id)
 		hud.show_toast("主角种族切换为: %s (已穿戴 %d 件起始服饰)" % [str(info["label"]), _hero_wearable_count], 2.2)
-		hud.push_log("角色外观已切换为 %s, 穿戴 %d 件起始装备。" % [str(info["name_zh"]), _hero_wearable_count])
+		hud.push_log("角色外观已切换为 %s, 穿戴 %d 件起始装备。" % [str(info["name_zh"]), _hero_wearable_count], "action")
 
 	submit_runtime_command("set_tag", {
 		"key": "player_race_id",
@@ -3708,7 +3522,7 @@ func _build_standalone_capital_and_districts() -> void:
 		body.position = t["pos"] as Vector3
 		var sz: Vector3 = t["size"] as Vector3
 		var mi := MeshInstance3D.new()
-		mi.mesh = _build_sculpted_prism_array_mesh(sz, 0.12, t["color"] as Color, 0.25)
+		mi.mesh = LocalGeometry.prism(sz, 0.12, t["color"] as Color, 0.25)
 		var mat := StandardMaterial3D.new()
 		mat.vertex_color_use_as_albedo = true
 		mat.roughness = 0.90
@@ -3727,14 +3541,14 @@ func _build_standalone_capital_and_districts() -> void:
 	for i: int in range(6):
 		var pier := MeshInstance3D.new()
 		pier.name = "AqueductPier_%d" % i
-		pier.mesh = _build_sculpted_prism_array_mesh(Vector3(2.8, 16.0, 2.8), 0.14, Color(0.48, 0.44, 0.38, 1.0), 0.35)
+		pier.mesh = LocalGeometry.prism(Vector3(2.8, 16.0, 2.8), 0.14, Color(0.48, 0.44, 0.38, 1.0), 0.35)
 		pier.position = Vector3(-16.0 - float(i) * 9.0, 8.0, -32.0 - float(i) * 8.0)
 		pier.material_override = arch_mat
 		fallback_root.add_child(pier)
 
 	var keep_spire := MeshInstance3D.new()
 	keep_spire.name = "CitadelKeepSpire"
-	keep_spire.mesh = _build_sculpted_prism_array_mesh(Vector3(18.0, 44.0, 18.0), 0.45, Color(0.48, 0.44, 0.38, 1.0), 0.20)
+	keep_spire.mesh = LocalGeometry.prism(Vector3(18.0, 44.0, 18.0), 0.45, Color(0.48, 0.44, 0.38, 1.0), 0.20)
 	keep_spire.position = Vector3(0.0, 43.0, -172.0)
 	keep_spire.material_override = arch_mat
 	fallback_root.add_child(keep_spire)
@@ -3764,7 +3578,7 @@ func _build_standalone_capital_and_districts() -> void:
 		else:
 			var fb := MeshInstance3D.new()
 			var fb_sz: Vector3 = spec.get("col_size", Vector3(3.2, 3.0, 3.2)) as Vector3
-			fb.mesh = _build_sculpted_prism_array_mesh(fb_sz, 0.10, Color(0.48, 0.45, 0.40, 1.0), 0.5)
+			fb.mesh = LocalGeometry.prism(fb_sz, 0.10, Color(0.48, 0.45, 0.40, 1.0), 0.5)
 			fb.position = Vector3(0.0, fb_sz.y * 0.5, 0.0)
 			holder.add_child(fb)
 
@@ -3786,23 +3600,6 @@ func _build_standalone_capital_and_districts() -> void:
 	for bspec: Dictionary in brazier_specs:
 		_spawn_brazier(fallback_root, bspec)
 
-	var lantern_positions: Array[Vector3] = [
-		Vector3(2.2, 3.2, 5.0),
-		Vector3(-35.0, 4.5, 48.0),
-		Vector3(24.0, 7.5, -40.0),
-		Vector3(-29.0, 13.5, -83.0),
-		Vector3(0.0, 25.0, -146.0),
-	]
-	for idx: int in range(lantern_positions.size()):
-		var light := OmniLight3D.new()
-		light.name = "DistrictLantern_%d" % idx
-		light.position = lantern_positions[idx]
-		light.light_color = Color(1.0, 0.72, 0.36, 1.0)
-		light.omni_range = 18.0
-		light.light_energy = 0.6
-		fallback_root.add_child(light)
-		_night_lanterns.append(light)
-
 
 func _spawn_brazier(parent_node: Node3D, spec: Dictionary) -> void:
 	var root := Node3D.new()
@@ -3811,7 +3608,7 @@ func _spawn_brazier(parent_node: Node3D, spec: Dictionary) -> void:
 	parent_node.add_child(root)
 
 	var bowl := MeshInstance3D.new()
-	bowl.mesh = _build_sculpted_lathe_array_mesh(0.52, 0.34, 0.85, 14, Color(0.22, 0.22, 0.24, 1.0))
+	bowl.mesh = LocalGeometry.lathe(0.52, 0.34, 0.85, 14, Color(0.22, 0.22, 0.24, 1.0))
 	bowl.position = Vector3(0.0, 0.425, 0.0)
 	var iron := StandardMaterial3D.new()
 	iron.vertex_color_use_as_albedo = true
@@ -3821,7 +3618,7 @@ func _spawn_brazier(parent_node: Node3D, spec: Dictionary) -> void:
 	root.add_child(bowl)
 
 	var ember := MeshInstance3D.new()
-	ember.mesh = _build_sculpted_dome_array_mesh(0.32, 0.24, 0.32, 6, 12, Color(1.0, 0.42, 0.12, 1.0))
+	ember.mesh = LocalGeometry.dome(0.32, 0.24, 0.32, 6, 12, Color(1.0, 0.42, 0.12, 1.0))
 	ember.position = Vector3(0.0, 0.92, 0.0)
 	var ember_mat := StandardMaterial3D.new()
 	ember_mat.albedo_color = Color(1.0, 0.42, 0.12, 1.0)
@@ -3875,7 +3672,7 @@ func _build_standalone_npcs_and_creatures() -> void:
 		ecology_root.add_child(nroot)
 
 		var torso := MeshInstance3D.new()
-		torso.mesh = _build_sculpted_lathe_array_mesh(0.28, 0.34, 1.45, 12, nspec["color"] as Color)
+		torso.mesh = LocalGeometry.lathe(0.28, 0.34, 1.45, 12, nspec["color"] as Color)
 		torso.position = Vector3(0.0, 0.92, 0.0)
 		var mat := StandardMaterial3D.new()
 		mat.vertex_color_use_as_albedo = true
@@ -3911,7 +3708,7 @@ func _build_standalone_npcs_and_creatures() -> void:
 			_loaded_glb_count += 1
 		else:
 			var body := MeshInstance3D.new()
-			body.mesh = _build_sculpted_prism_array_mesh(Vector3(0.95, 1.0, 1.5), 0.14, Color(0.38, 0.36, 0.33, 1.0), 0.8)
+			body.mesh = LocalGeometry.prism(Vector3(0.95, 1.0, 1.5), 0.14, Color(0.38, 0.36, 0.33, 1.0), 0.8)
 			body.position = Vector3(0.0, 0.5, 0.0)
 			croot.add_child(body)
 
@@ -4386,11 +4183,9 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
 		if mb.pressed and (hud == null or (not hud.is_panel_open() and not hud.is_npc_dialogue_open())):
+			if not _cursor_locked and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and hud != null and hud.is_world_hud_pointer_control(mb.position):
+				return
 			if mb.button_index == MOUSE_BUTTON_LEFT:
-				# Let Controls receive a free-pointer click before consuming it as
-				# a weapon/tool action. Captured aiming never uses the HUD hit test.
-				if not _cursor_locked and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and hud != null and hud.is_world_hud_pointer_control(mb.position):
-					return
 				trigger_primary_action()
 				get_viewport().set_input_as_handled()
 				return
@@ -4413,6 +4208,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _handle_key_shortcut(keycode: Key) -> bool:
+	if hud != null and hud.handle_event_log_key(keycode):
+		return true
 	# Instant dialogue choice hotkeys (1/2/3/4) & Esc instant close
 	if hud != null and hud.is_npc_dialogue_open():
 		match keycode:
@@ -4730,7 +4527,7 @@ func _apply_authoritative_mill_telemetry(st: Dictionary, emit_production_fx: boo
 		_rust_milled_flour_qty = int(st.get("flour_sacks", 0))
 		if emit_production_fx and newly_milled > 0:
 			if hud != null:
-				hud.push_log("Rust 水磨坊权威研磨: 新增精磨面粉 +%d 袋 (库存 %d 袋 | 做功 %.1f J)。" % [newly_milled, int(_inventory["flour_sacks"]), _total_hydro_work_j])
+				hud.push_log("Rust 水磨坊权威研磨: 新增精磨面粉 +%d 袋 (库存 %d 袋 | 做功 %.1f J)。" % [newly_milled, int(_inventory["flour_sacks"]), _total_hydro_work_j], "action")
 				var pop_pos: Vector3 = hydro_anchor.global_position + Vector3(0.5, 2.5, 0.0) if hydro_anchor != null else Vector3.ZERO
 				hud.spawn_world_popup(pop_pos, "+%d 精磨面粉" % newly_milled, Color(1.0, 0.92, 0.56, 1.0), 1.05, player.camera if player != null else null)
 			_refresh_hud_panels()
@@ -4798,7 +4595,7 @@ func mill_accept_contract() -> Dictionary:
 		_play_sfx("quest_chime")
 		if hud != null:
 			hud.show_toast("已承接磨坊总监托马斯委托: 磨粉 2 袋 + 石槽注水 10 L", 2.4)
-			hud.push_log("承接 Rust 权威水磨坊委托 (Stage 1: InProgress)。")
+			hud.push_log("承接 Rust 权威水磨坊委托 (Stage 1: InProgress)。", "action")
 		_refresh_hud_panels()
 	return res
 
@@ -4817,7 +4614,7 @@ func mill_settle_contract() -> Dictionary:
 			var p_pos: Vector3 = player.global_position if player != null else Vector3.ZERO
 			hud.spawn_world_popup(p_pos + Vector3(0.0, 1.8, 0.0), "+%d 铜币 +%d XP" % [coins, xp], Color(1.0, 0.88, 0.34, 1.0), 1.35, player.camera if player != null else null)
 			hud.show_toast("水磨坊委托权威结算完成: +%d 铜币 / +%d XP / +%d 公会声望!" % [coins, xp, rep], 2.8)
-			hud.push_log("托马斯签发结算凭据 (%s): 交付 2 袋面粉，发放 +%d 铜币。" % [str(res.get("receipt_digest_sha256", "")).substr(0, 10), coins])
+			hud.push_log("托马斯签发结算凭据 (%s): 交付 2 袋面粉，发放 +%d 铜币。" % [str(res.get("receipt_digest_sha256", "")).substr(0, 10), coins], "action")
 		_refresh_hud_panels()
 	else:
 		_play_sfx("ui_error")
@@ -4851,7 +4648,7 @@ func mill_scoop_water(liters: float = 6.0) -> Dictionary:
 			vfx_pool.spawn_routed_effect("splash", b_pos + Vector3(0.0, 0.5, 0.0), Vector3.UP, Vector3(0.0, 2.2, 0.0), 1.1, 65, -1)
 		if hud != null:
 			hud.spawn_world_popup(b_pos + Vector3(0.0, 1.0, 0.0), "接水 %.1f L" % b_l, Color(0.36, 0.82, 1.0, 1.0), 1.0, player.camera if player != null else null)
-			hud.push_log("橡木水桶权威舀水: 当前 %.1f L (质量守恒误差 %.6f L)。" % [b_l, float(res.get("mass_conservation_error_l", 0.0))])
+			hud.push_log("橡木水桶权威舀水: 当前 %.1f L (质量守恒误差 %.6f L)。" % [b_l, float(res.get("mass_conservation_error_l", 0.0))], "action")
 		_refresh_hud_panels()
 	return res
 
@@ -4870,7 +4667,7 @@ func mill_pour_trough(liters: float = 6.0) -> Dictionary:
 			vfx_pool.spawn_routed_effect("splash", b_pos + Vector3(0.0, 0.5, 0.0), Vector3.UP, Vector3(0.0, 1.8, 0.0), 1.15, 70, -1)
 		if hud != null:
 			hud.spawn_world_popup(b_pos + Vector3(0.0, 1.0, 0.0), "石槽 %.1f L" % t_l, Color(0.32, 0.80, 1.0, 1.0), 1.05, player.camera if player != null else null)
-			hud.push_log("蓝石石槽权威注水: 桶余 %.1f L | 石槽 %.1f L (守恒误差 %.6f L)。" % [b_l, t_l, float(res.get("mass_conservation_error_l", 0.0))])
+			hud.push_log("蓝石石槽权威注水: 桶余 %.1f L | 石槽 %.1f L (守恒误差 %.6f L)。" % [b_l, t_l, float(res.get("mass_conservation_error_l", 0.0))], "action")
 		_refresh_hud_panels()
 	return res
 
@@ -4988,7 +4785,7 @@ func _step_v02_subsystems(delta: float, day_phase: float) -> void:
 
 	if _atmosphere_v2 != null and is_instance_valid(_atmosphere_v2):
 		if _atmosphere_v2.has_method("step_atmosphere"):
-			var indoors := _is_in_dungeon()
+			var indoors := _is_indoors()
 			var alpine := not indoors and w_id == "clear" and _is_alpine_sky_position(p_pos)
 			_atmosphere_v2.call("step_atmosphere", delta, p_pos, indoors, alpine)
 
@@ -5026,9 +4823,8 @@ func _update_night_glow(day_phase: float) -> void:
 	elif day_phase > 0.68:
 		night_factor = (day_phase - 0.68) / 0.07
 
-	for lgt: OmniLight3D in _night_lanterns:
-		if lgt != null and is_instance_valid(lgt):
-			lgt.light_energy = lerpf(0.35, 2.4, night_factor)
+	if is_instance_valid(player):
+		update_fixture_viewer(player.global_position)
 	for emat: StandardMaterial3D in _night_eye_materials:
 		if emat != null:
 			emat.emission_energy_multiplier = lerpf(0.20, 2.2, night_factor)
@@ -5060,10 +4856,10 @@ func _step_track_a3_and_fallback_creatures(delta: float) -> void:
 		cam_pos = player.camera.global_position
 
 	if _world_stream != null and is_instance_valid(_world_stream):
-		if _world_stream.has_method("update_around"):
-			_world_stream.call("update_around", cam_pos, _quality_tier, delta)
-		elif _world_stream.has_method("update_streaming"):
+		if _world_stream.has_method("update_streaming"):
 			_world_stream.call("update_streaming", cam_pos, _quality_tier, delta)
+		elif _world_stream.has_method("update_around"):
+			_world_stream.call("update_around", cam_pos, _quality_tier, delta)
 
 	if _terrain_streamer != null and is_instance_valid(_terrain_streamer) and not _v7_visual_tour_active:
 		var in_dung: bool = (_dungeon_delve != null and is_instance_valid(_dungeon_delve) and _dungeon_delve.has_method("is_in_dungeon") and bool(_dungeon_delve.call("is_in_dungeon")))
@@ -5142,6 +4938,10 @@ func _get_active_wind_vector(weather_id: String) -> Vector3:
 			return Vector3(1.1, 0.0, -0.7)
 
 
+func _is_indoors() -> bool:
+	return _is_in_dungeon() or (is_instance_valid(_native_visibility) and _native_visibility.is_indoors())
+
+
 func _is_in_dungeon() -> bool:
 	return is_instance_valid(_dungeon_delve) and _dungeon_delve.has_method("is_in_dungeon") and bool(_dungeon_delve.call("is_in_dungeon"))
 
@@ -5154,7 +4954,7 @@ func _step_audio_and_footsteps(delta: float) -> void:
 	var hour_f: float = _world_minutes / 60.0
 	var hydro_p: Vector3 = hydro_anchor.global_position if hydro_anchor != null else Vector3(-318.0, 34.0, -482.0)
 	var wheel_w: float = waterwheel_rig.get_angular_velocity_rad_s() if waterwheel_rig != null else 0.0
-	var is_indoors: bool = _is_in_dungeon()
+	var is_indoors: bool = _is_indoors()
 
 	if _audio_director.has_method("set_listener_orientation") and player != null:
 		var fwd: Vector3 = _get_player_forward()
@@ -5338,7 +5138,7 @@ func enter_deepwell_dungeon(floor_index: int = 1) -> Dictionary:
 			int(res.get("monster_count", 0)),
 			int(res.get("chest_count", 0)),
 		], 2.6)
-		hud.push_log("深井探索: 抵达第 %d 层, 入口返回传送门位于起始室。" % floor_index)
+		hud.push_log("深井探索: 抵达第 %d 层, 入口返回传送门位于起始室。" % floor_index, "action")
 	return res
 
 
@@ -5370,7 +5170,7 @@ func exit_deepwell_dungeon() -> Dictionary:
 	_refresh_hud_panels()
 	if hud != null:
 		hud.show_toast("已从深井第 %d 层安全返回地表 (Zone W 边境遗迹)" % int(res.get("returned_from_floor", 1)), 2.4)
-		hud.push_log("深井撤离: 已返回地表边境遗迹传送门。")
+		hud.push_log("深井撤离: 已返回地表边境遗迹传送门。", "action")
 	return res
 
 
@@ -5425,6 +5225,7 @@ func execute_station_recipe(recipe_id: String) -> Dictionary:
 			var cam: Camera3D = player.camera if player != null else null
 			var p_pos: Vector3 = player.global_position if player != null else Vector3.ZERO
 			hud.spawn_world_popup(p_pos + Vector3(0.0, 1.8, 0.0), "+%d %s" % [int(res.get("output_qty", 1)), str(res.get("output_item", recipe_id))], Color(0.96, 0.88, 0.44, 1.0), 1.15, cam)
+			hud.push_log("工位制作完成，获得 %s x%d。" % [str(res.get("output_item", recipe_id)), int(res.get("output_qty", 1))], "action")
 			hud.show_toast("工位制作完成: %s (经验 +%d)" % [str(res.get("output_item", recipe_id)), int(res.get("profession_xp", 0))], 2.0)
 		_update_environment_and_buffs(0.0)
 		_refresh_hud_panels()
@@ -5444,6 +5245,8 @@ func execute_market_trade(item_id: String, qty: int, is_buy: bool, district_id: 
 	if bool(res.get("ok", false)):
 		_inventory["copper"] = int(res.get("coins", coins_before))
 		_play_sfx("coin_clink")
+		if hud != null:
+			hud.push_log("%s %s x%d，结余 %d 铜币。" % ["买入" if is_buy else "售出", item_id, qty, _inventory["copper"]], "action")
 		_refresh_hud_panels()
 	else:
 		_play_sfx("ui_error")
@@ -6019,7 +5822,7 @@ func trigger_alternate_action() -> Dictionary:
 			if player != null:
 				player.restore_vitals(4.0, 12.0)
 			if hud != null:
-				hud.push_log("长剑格挡架势: 恢复少量体力与护盾。")
+				hud.push_log("长剑格挡架势: 恢复少量体力与护盾。", "action")
 			submit_runtime_command("combat_action", {"actor": "hero", "action": "guard"})
 			return {"ok": true, "action": "guard"}
 		2:
@@ -6093,7 +5896,7 @@ func _cast_water_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) ->
 		"hit": bool(hit_res.get("hit", false)),
 	})
 	if hud != null:
-		hud.push_log("施放 [涌泉水术]: 水压冲击生效%s。" % (" (扑灭明火并升起蒸汽!)" if extinguished > 0 else ""))
+		hud.push_log("施放 [涌泉水术]: 水压冲击生效%s。" % (" (扑灭明火并升起蒸汽!)" if extinguished > 0 else ""), "action")
 	return {"ok": true, "element": "water", "spell_ledger_ok": spell_ok, "extinguished": extinguished}
 
 
@@ -6139,7 +5942,7 @@ func _cast_fire_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> 
 		"hit": bool(hit_res.get("hit", false)),
 	})
 	if hud != null:
-		hud.push_log("施放 [烬焰火术]: 高温灼烧%s。" % (" (点燃火盆与3D火势并升起热羽流!)" if ignited > 0 else ""))
+		hud.push_log("施放 [烬焰火术]: 高温灼烧%s。" % (" (点燃火盆与3D火势并升起热羽流!)" if ignited > 0 else ""), "action")
 	return {"ok": true, "element": "fire", "ignited": ignited}
 
 
@@ -6182,7 +5985,7 @@ func _cast_ice_spell(origin: Vector3, forward: Vector3, hit_point: Vector3) -> D
 		"hit": bool(hit_res.get("hit", false)),
 	})
 	if hud != null:
-		hud.push_log("施放 [霜晶冰术]: 霜冻相变与减速生效。")
+		hud.push_log("施放 [霜晶冰术]: 霜冻相变与减速生效。", "action")
 	return {"ok": true, "element": "ice", "cooled": cooled}
 
 
@@ -6337,11 +6140,11 @@ func _apply_elemental_hit(origin: Vector3, forward: Vector3, damage: float, elem
 		_complete_quest("q_wilds_hunt")
 		if hud != null:
 			hud.spawn_world_popup(hit_pos + Vector3(0.0, 0.8, 0.0), "+15g", Color(1.0, 0.88, 0.34, 1.0), 1.1, cam)
-			hud.push_log("击败 %s%s! 缴获 15 铜币, 目标已在荒野重生。" % [str(target["name"]), combo_note])
+			hud.push_log("击败 %s%s! 缴获 15 铜币, 目标已在荒野重生。" % [str(target["name"]), combo_note], "action")
 	else:
 		target["hp"] = next_hp
 		if hud != null:
-			hud.push_log("命中 %s 造成 %.0f (%s)%s, 剩余 %.0f/%.0f。" % [str(target["name"]), eff_dmg, element, combo_note, next_hp, float(target["max_hp"])])
+			hud.push_log("命中 %s 造成 %.0f (%s)%s, 剩余 %.0f/%.0f。" % [str(target["name"]), eff_dmg, element, combo_note, next_hp, float(target["max_hp"])], "action")
 	_fallback_creatures[best_idx] = target
 	return {"hit": true, "target_id": str(target["id"]), "damage": eff_dmg, "element": element, "reaction": reaction_banner}
 
@@ -6451,7 +6254,7 @@ func _present_ecology_interaction(rdict: Dictionary) -> void:
 			hud.open_npc_dialogue(enriched)
 			_frame_speaker(resolved_npc_id)
 			var line: String = str(enriched.get("dialogue_line", "已完成对话。"))
-			hud.push_log(line)
+			hud.push_log(line, "dialogue")
 		submit_runtime_command("interact_object", {
 			"object_id": "door_millhouse_main",
 			"npc_id": str(enriched.get("npc_id", "")),
@@ -6466,13 +6269,13 @@ func _present_ecology_interaction(rdict: Dictionary) -> void:
 		if hud != null:
 			hud.spawn_world_popup(p_pos + Vector3(0.0, 1.6, 0.0), "+%dg" % gold_gain, Color(1.0, 0.88, 0.34, 1.0), 1.15, cam)
 			hud.show_toast("拾取战利品: +%d 铜币!" % gold_gain, 2.0)
-			hud.push_log("拾取 %s 战利品: 获得 %d 铜币。" % [str(rdict.get("name_zh", "猎物")), gold_gain])
+			hud.push_log("拾取 %s 战利品: 获得 %d 铜币。" % [str(rdict.get("name_zh", "猎物")), gold_gain], "action")
 		submit_runtime_command("interact_chest", {"object_id": "chest_harbor_supplies"})
 		_refresh_hud_panels()
 		return
 
 	if hud != null:
-		hud.push_log(str(rdict.get("dialogue_line", rdict.get("label", "已完成交互。"))))
+		hud.push_log(str(rdict.get("dialogue_line", rdict.get("label", "已完成交互。"))), "dialogue" if rdict.has("dialogue_line") else "action")
 	submit_runtime_command("interact_object", {"object_id": "door_millhouse_main"})
 
 
@@ -6532,12 +6335,12 @@ func _on_interacted(meta: Dictionary) -> void:
 				var vol: float = float(_last_rust_mill_state.get("trough_liters", 0.0))
 				if hud != null:
 					hud.spawn_world_popup(wpos + Vector3(0.0, 1.2, 0.0), "%.1f L" % vol, Color(0.42, 0.84, 1.0, 1.0), 1.0, cam)
-					hud.push_log("%s 当前储水 %.1f L (目标 >= 10.0 L，由 Rust 守恒水体账本驱动)。" % [label, vol])
+					hud.push_log("%s 当前储水 %.1f L (目标 >= 10.0 L，由 Rust 守恒水体账本驱动)。" % [label, vol], "action")
 		"quench_trough":
 			_inventory["water_vials"] = int(_inventory.get("water_vials", 0)) + 1
 			if hud != null:
 				hud.spawn_world_popup(wpos + Vector3(0.0, 1.2, 0.0), "+1 Water Vial", Color(0.42, 0.84, 1.0, 1.0), 1.05, cam)
-				hud.push_log("从 %s 取回净水瓶 +1 (总计 %d)。" % [label, int(_inventory["water_vials"])])
+				hud.push_log("从 %s 取回净水瓶 +1 (总计 %d)。" % [label, int(_inventory["water_vials"])], "action")
 			submit_runtime_command("bucket_scoop", {
 				"from_id": "canal_basin",
 				"to_id": "player_bucket",
@@ -6550,7 +6353,7 @@ func _on_interacted(meta: Dictionary) -> void:
 				_inventory["copper"] = int(_inventory.get("copper", 0)) + 25
 				if hud != null:
 					hud.spawn_world_popup(wpos + Vector3(0.0, 1.3, 0.0), "+25g", Color(1.0, 0.88, 0.34, 1.0), 1.2, cam)
-					hud.push_log("在下城掌柜台售出精磨面粉 1 袋, 获得 25 铜币 (余额 %d)。" % int(_inventory["copper"]))
+					hud.push_log("在下城掌柜台售出精磨面粉 1 袋, 获得 25 铜币 (余额 %d)。" % int(_inventory["copper"]), "action")
 				var rust_item: String = "milled_flour" if _rust_milled_flour_qty > 0 else "wheat_grain"
 				if _rust_milled_flour_qty > 0:
 					_rust_milled_flour_qty -= 1
@@ -6560,7 +6363,7 @@ func _on_interacted(meta: Dictionary) -> void:
 					"unit_price_copper": 25,
 				})
 			elif hud != null:
-				hud.push_log("掌柜台: 水磨坊磨出面粉后可在此高价换取铜币。")
+				hud.push_log("掌柜台: 水磨坊磨出面粉后可在此高价换取铜币。", "action")
 		"workbench":
 			open_world_station("alchemy_bench")
 		"blacksmith_npc", "quest_giver", "npc", "npc_miller", "npc_harbor", "npc_blacksmith", "npc_warden":
@@ -6569,19 +6372,19 @@ func _on_interacted(meta: Dictionary) -> void:
 				_frame_speaker(iid, meta.get("world_position", Vector3.INF))
 		"creature":
 			if hud != null:
-				hud.push_log("侦察目标 %s: 切 [1] 长剑、[3/4] 水火法术或 [5] 精铁矿镐，按中键/R 软锁定。" % label)
+				hud.push_log("侦察目标 %s: 切 [1] 长剑、[3/4] 水火法术或 [5] 精铁矿镐，按中键/R 软锁定。" % label, "action")
 		"brazier":
 			if hud != null:
-				hud.push_log("%s: 用 [3] 涌泉水术可扑灭并激起蒸汽, 用 [4] 烬焰火术可重燃热羽流。" % label)
+				hud.push_log("%s: 用 [3] 涌泉水术可扑灭并激起蒸汽, 用 [4] 烬焰火术可重燃热羽流。" % label, "action")
 		"micro_landscape_anchor":
 			if _micro_landscape != null and is_instance_valid(_micro_landscape) and _micro_landscape.has_method("interact_anchor"):
 				var ml_res: Dictionary = _micro_landscape.call("interact_anchor", str(meta.get("diorama_id", "")), str(meta.get("anchor_id", ""))) as Dictionary
 				if bool(ml_res.get("ok", false)) and hud != null:
 					hud.show_toast("微景观奇观交互完成: %s" % label, 2.0)
-					hud.push_log("微景观奇观: %s 状态更新为 %s。" % [label, str(ml_res.get("state", "active"))])
+					hud.push_log("微景观奇观: %s 状态更新为 %s。" % [label, str(ml_res.get("state", "active"))], "action")
 		_:
 			if hud != null:
-				hud.push_log("已交互: " + label)
+				hud.push_log("已交互: " + label, "action")
 	_refresh_hud_panels()
 
 
@@ -6636,7 +6439,7 @@ func _open_interactive_chest(chest_id: String, label: String, wpos: Vector3, met
 		if hud != null:
 			hud.spawn_world_popup(wpos + Vector3(0.0, 1.1, 0.0), "+25g  +1 Ember Shard", Color(1.0, 0.88, 0.36, 1.0), 1.2, cam)
 			hud.show_toast("开启 %s: 获得 +25 铜币与余烬结晶 x1!" % label, 2.2)
-			hud.push_log("已开启 %s, 缴获铜币 +25 与余烬结晶 x1。" % label)
+			hud.push_log("已开启 %s, 缴获铜币 +25 与余烬结晶 x1。" % label, "action")
 	elif hud != null:
 		hud.show_toast("%s 已被搜寻一空" % label, 1.4)
 
@@ -6706,7 +6509,7 @@ func _open_dialogue_for_npc_meta(npc_id: String, kind: String, label: String) ->
 			_play_sfx("ui_click")
 			if hud != null:
 				hud.open_npc_dialogue(soc_payload)
-				hud.push_log(str(soc_payload["dialogue_line"]))
+				hud.push_log(str(soc_payload["dialogue_line"]), "dialogue")
 			submit_runtime_command("interact_object", {
 				"object_id": "door_millhouse_main",
 				"npc_id": str(soc_payload["npc_id"]),
@@ -6770,7 +6573,7 @@ func _handle_society_dialogue_result(res: Dictionary) -> void:
 			hud.spawn_world_popup(p_pos + Vector3(0.0, 1.8, 0.0), "+%dg" % gold_delta, Color(1.0, 0.88, 0.34, 1.0), 1.25, cam)
 
 	if hud != null and not resp_zh.is_empty():
-		hud.push_log(resp_zh)
+		hud.push_log(resp_zh, "dialogue")
 
 	match trigger:
 		"open_station":
@@ -6875,7 +6678,7 @@ func _on_hud_dialogue_choice(choice_id: String, npc_ctx: Dictionary) -> void:
 				var next_res: Variant = _npc_ecology.call("interact_nearest", p_pos, _get_player_forward(), 5.5)
 				if next_res is Dictionary and bool((next_res as Dictionary).get("ok", false)) and str((next_res as Dictionary).get("kind", "")) == "npc":
 					hud.open_npc_dialogue(next_res as Dictionary)
-					hud.push_log(str((next_res as Dictionary).get("dialogue_line", "")))
+					hud.push_log(str((next_res as Dictionary).get("dialogue_line", "")), "dialogue")
 					return
 			if hud != null:
 				hud.show_toast("%s 点头致意, 继续忙碌手中的活计。" % speaker, 1.8)
@@ -7011,6 +6814,10 @@ func _place_player_at_district(district_id: String, show_feedback: bool) -> void
 		var in_d: bool = (_dungeon_delve != null and is_instance_valid(_dungeon_delve) and _dungeon_delve.has_method("is_in_dungeon") and bool(_dungeon_delve.call("is_in_dungeon")))
 		if not in_d:
 			if _v5_relief_active and _terrain_streamer.has_method("pump_visual_work"):
+				# A third-person camera may straddle a different chunk from the actor.
+				var arrival: Vector3 = target["pos"]
+				if not _terrain_streamer.call("is_terrain_collision_ready", arrival):
+					_terrain_streamer.call("stream_relief_around", arrival, 0, 2.0)
 				_sync_live_visual_focus_from_player(true)
 				pump_visual_work(4.0)
 				_last_terrain_stream_pos = target["pos"] as Vector3
@@ -7030,7 +6837,7 @@ func _place_player_at_district(district_id: String, show_feedback: bool) -> void
 	if show_feedback and hud != null:
 		var msg: String = "已快速传送至 %s (%s)" % [str(target["name"]), str(target["subtitle"])]
 		hud.show_toast(msg, 2.2)
-		hud.push_log(msg)
+		hud.push_log(msg, "action")
 
 
 func _get_district_label(district_id: String) -> String:
@@ -7090,15 +6897,13 @@ func set_quality_tier(tier: String) -> String:
 			fposmod(_world_minutes / 60.0, 24.0),
 			_build_current_weather_state()
 		)
-		var post_tier_f: Dictionary = SeedLightingFrame.get_last_applied_frame(world_env, sun_light)
-		_v5_aerial_last_synced_signature = "%s|%d|%s" % [str(post_tier_f.get("frame_signature", "")), _weather_index, _quality_tier]
-		_v5_aerial_cache_dirty = false
 		_v5_water_last_synced_tier = _quality_tier
-	elif _v5_relief_active:
-		# Re-assert single-pass unified aerial perspective (0 double fog) after tier env update
+	if _v5_relief_active:
 		_sync_v5_aerial_atmosphere()
 	_record_atmo_quantized_state(_world_minutes / (24.0 * 60.0))
 
+	if is_instance_valid(_native_visibility):
+		_native_visibility.refresh_ranges()
 	quality_tier_changed.emit(norm)
 	if hud != null:
 		hud.show_toast("画质档位: %s (RTX 30 视觉预算, 仿真严格不变)" % norm, 2.0)
@@ -7219,6 +7024,7 @@ func quick_save(custom_path: String = "") -> Dictionary:
 
 	var state_body: Dictionary = {
 		"schema_version": 2 if save_gen_ver == DEFAULT_GENERATOR_VERSION else 1,
+		"regional_surface_revision": 2,
 		"digest_version": V5_SAVE_DIGEST_VERSION,
 		"generatorVersion": save_gen_ver,
 		"sitePlanVersion": save_site_ver,
@@ -7496,13 +7302,15 @@ func quick_load(custom_path: String = "") -> Dictionary:
 			_room_stream.import_prop_snapshot(saved_prop_v as Dictionary, true)
 		elif _prop_dresser != null and is_instance_valid(_prop_dresser) and (saved_prop_v as Dictionary).get("prop_dresser_snapshot", null) is Dictionary:
 			_prop_dresser.import_state_snapshot((saved_prop_v as Dictionary)["prop_dresser_snapshot"] as Dictionary, true)
+		_native_visibility.bind(world_stream_root, player)
 
 	var p_data: Dictionary = env.get("player", {}) as Dictionary
 	if player != null and not p_data.is_empty():
 		var pos_arr: Array = p_data.get("pos", [0.0, 1.4, 9.5]) as Array
 		if pos_arr.size() >= 3:
 			player.velocity = Vector3.ZERO
-			player.global_position = Vector3(float(pos_arr[0]), float(pos_arr[1]), float(pos_arr[2]))
+			var saved_pos := Vector3(float(pos_arr[0]), float(pos_arr[1]), float(pos_arr[2]))
+			player.global_position = _restore_regional_position(saved_pos, int(env.get("regional_surface_revision", 1)))
 		var arm_len: float = player.spring_arm.spring_length if player.spring_arm != null else 0.0
 		player.set_camera_orbit(float(p_data.get("yaw_deg", 0.0)), float(p_data.get("pitch_deg", -14.0)), arm_len)
 		var cur_v: Dictionary = player.get_vitals()
@@ -7618,6 +7426,24 @@ func quick_load(custom_path: String = "") -> Dictionary:
 # ==============================================================================
 # v0.5.0 Versioned Save Candidate Validation, Rollback & Generator Switching
 # ==============================================================================
+
+## Old Caravan Crossing saves could stand anywhere on the former 32 m pad.
+## Never move contemporary saves, underground actors, or an authored landing.
+func _restore_regional_position(saved: Vector3, revision: int) -> Vector3:
+	if revision >= 2 or not _v5_relief_active or saved.y < 31.9 or saved.y > 34.0:
+		return saved
+	for site: Dictionary in _wilderness_atlas.get("sites", []):
+		if site.id != "town_caravan_crossing":
+			continue
+		var offset := Vector2(saved.x - float(site.x), saved.z - float(site.z))
+		if offset.length() > float(site.radius_m):
+			break
+		var support := sample_relief_support_v5(saved.x, saved.y + 64.0, saved.z, 64.0, 2.0)
+		if support.get("found", false) and float(support.y_m) > saved.y:
+			return Vector3(saved.x, float(support.y_m) + 0.04, saved.z)
+		break
+	return saved
+
 
 func _peek_save_header(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
@@ -8096,6 +7922,7 @@ func _replay_v5_relief_edits_clean(validated_edits: Array, force_reconfigure: bo
 	)
 	if reconfigured_wg and ts_v5_active and _terrain_streamer.has_method("configure_relief_v5"):
 		var replay_ts_opts: Dictionary = {
+			"budgeted_horizon": true,
 			"seed": _world_seed,
 			"quality_tier": _quality_tier,
 			"plan_json": _v5_plan_json,
@@ -8122,6 +7949,7 @@ func _replay_v5_relief_edits_clean(validated_edits: Array, force_reconfigure: bo
 				_hydrator,
 				replay_ts_opts
 			)
+		_bind_ground_exclusions()
 
 	for ve_raw: Variant in validated_edits:
 		if ve_raw is Dictionary:
@@ -8254,6 +8082,7 @@ func _switch_world_generator_version(target_gen_ver: int, target_seed: int) -> v
 		_init_world_v4_legacy_order()
 		_init_v02_micro_landscape()
 	_init_v07_prop_dresser_and_wilderness()
+	_native_visibility.bind(world_stream_root, player)
 	# The HUD outlives the generator on F9, including when crossing to a
 	# legacy save with no regional survey. Rebind after the world commits.
 	if is_instance_valid(hud):
@@ -8270,6 +8099,8 @@ func _switch_world_generator_version(target_gen_ver: int, target_seed: int) -> v
 		if player != null and player.camera != null and _perf_telemetry_v2.has_method("bind_camera"):
 			_perf_telemetry_v2.call("bind_camera", player.camera)
 	_refresh_interaction_magnet_pool()
+	if is_instance_valid(hud):
+		hud.bind_event_sources(self)
 	set_quality_tier(_quality_tier)
 
 
@@ -8891,22 +8722,9 @@ func _apply_v7_calibrated_lighting_state(style_code: String, ablation_id: String
 		if _atmosphere_v2 != null and is_instance_valid(_atmosphere_v2):
 			_atmosphere_v2.set("sun_azimuth_degrees", az_deg)
 
-	var aerial_rep: Dictionary = {}
-	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
+	if is_instance_valid(_city_composition_runtime):
 		_city_composition_runtime.set("_active_style_preset", norm_code)
-		_city_composition_runtime.set("_active_lighting_frame", effective_frame.duplicate(true))
-		var comp_aer: SeedAerialCompositor = _city_composition_runtime.get_aerial_compositor()
-		if comp_aer != null:
-			if not _is_compositor_attached_to_world_env(comp_aer):
-				comp_aer.sync_scene_atmosphere(
-					self,
-					effective_frame,
-					world_env,
-					{"single_pass_compositor_active": true, "attach_to_compositor": true}
-				)
-			aerial_rep = _sync_v5_aerial_atmosphere_cached(effective_frame, false)
-	else:
-		aerial_rep = _sync_v5_aerial_atmosphere_cached(effective_frame, false)
+	var aerial_rep := _publish_environment_frame(effective_frame)
 	_record_atmo_quantized_state(_world_minutes / (24.0 * 60.0))
 
 	var grey_card: Dictionary = SeedLightingFrame.evaluate_grey_card_response(effective_frame)
@@ -9721,7 +9539,7 @@ func _complete_quest(quest_id: String) -> void:
 			_play_sfx("quest_chime")
 			if hud != null:
 				hud.show_toast("任务达成: " + str(_quests[i]["title"]), 2.8)
-				hud.push_log("任务达成: " + str(_quests[i]["title"]))
+				hud.push_log("任务达成: " + str(_quests[i]["title"]), "action")
 			_refresh_hud_panels()
 			return
 
@@ -9891,6 +9709,7 @@ func _on_hud_craft_requested(recipe_id: String) -> void:
 				if hud != null:
 					hud.spawn_world_popup(p_pos + Vector3(0.0, 1.8, 0.0), "+1 Hearth Bread | Well-Fed!", Color(0.56, 0.96, 0.52, 1.0), 1.1, cam)
 					hud.show_toast("烘烤麦饼成功: 生命与精力 +35, 获得 Well-Fed 增益!")
+					hud.push_log("烘烤麦饼成功: 生命与精力 +35, 获得 Well-Fed 增益!", "action")
 			else:
 				_play_sfx("ui_error", p_pos)
 				if hud != null:
@@ -9910,6 +9729,7 @@ func _on_hud_craft_requested(recipe_id: String) -> void:
 				if hud != null:
 					hud.spawn_world_popup(p_pos + Vector3(0.0, 1.8, 0.0), "Blade Quenched +%d%%!" % _weapon_bonus_pct, Color(1.0, 0.86, 0.34, 1.0), 1.15, cam)
 					hud.show_toast("淬火锻刃成功: 晨曦长剑威力 +%d%%!" % _weapon_bonus_pct)
+					hud.push_log("淬火锻刃成功: 晨曦长剑威力 +%d%%!" % _weapon_bonus_pct, "action")
 			else:
 				_play_sfx("ui_error", p_pos)
 				if hud != null:
@@ -9928,6 +9748,7 @@ func _on_hud_craft_requested(recipe_id: String) -> void:
 				if hud != null:
 					hud.spawn_world_popup(p_pos + Vector3(0.0, 1.8, 0.0), "+30g", Color(1.0, 0.88, 0.34, 1.0), 1.15, cam)
 					hud.show_toast("制成烬火提灯并售出: 获得 +30 铜币!")
+					hud.push_log("制成烬火提灯并售出: 获得 +30 铜币!", "action")
 			else:
 				_play_sfx("ui_error", p_pos)
 				if hud != null:
@@ -9966,6 +9787,7 @@ func _on_weather_cycle() -> void:
 	submit_runtime_command("set_weather", {"weather": str(w["id"])})
 	if hud != null:
 		hud.show_toast("天气已切换为: %s" % str(w["label"]), 1.8)
+		hud.push_log("天气已切换为" + str(w["label"]))
 
 
 func _on_day_night_jump() -> void:
@@ -9992,6 +9814,7 @@ func _on_day_night_jump() -> void:
 	if hud != null:
 		var label: String = "静谧夜晚 (生物微光眼瞳与城灯亮起)" if int(_world_minutes / 60.0) >= 18 else "晨光晴昼"
 		hud.show_toast("昼夜切换: " + label, 2.2)
+		hud.push_log("昼夜切换为" + label)
 
 
 func _on_hud_quality_cycle() -> void:
@@ -10154,7 +9977,7 @@ func _build_sculpted_hero_modular_body_v2(rig: AvatarRig, palette: Dictionary) -
 		holder.set_meta("body_region", str(bdef["region"]))
 		var mi := MeshInstance3D.new()
 		mi.name = str(bdef["name"]) + "Mesh"
-		mi.mesh = _build_sculpted_prism_array_mesh(bdef["size"] as Vector3, 0.022, skin_col, 1.0)
+		mi.mesh = LocalGeometry.prism(bdef["size"] as Vector3, 0.022, skin_col, 1.0)
 		mi.set_meta("palette_channel", str(bdef["channel"]))
 		mi.set_meta("body_region", str(bdef["region"]))
 		holder.add_child(mi)
@@ -10169,7 +9992,7 @@ func _build_sculpted_hero_modular_body_v2(rig: AvatarRig, palette: Dictionary) -
 	for side_x: float in [-0.052, 0.052]:
 		var eye_mi := MeshInstance3D.new()
 		eye_mi.name = "OptionBEye_%s" % ("L" if side_x < 0.0 else "R")
-		eye_mi.mesh = _build_sculpted_prism_array_mesh(Vector3(0.042, 0.036, 0.018), 0.004, iris_col, 1.0)
+		eye_mi.mesh = LocalGeometry.prism(Vector3(0.042, 0.036, 0.018), 0.004, iris_col, 1.0)
 		eye_mi.position = Vector3(side_x, 0.045, 0.112)
 		eye_mi.set_meta("is_option_b_eye", true)
 		eye_mi.set_meta("palette_channel", "eye_iris")
@@ -10194,7 +10017,7 @@ func _build_sculpted_hero_modular_body_v2(rig: AvatarRig, palette: Dictionary) -
 	h_def.name = "HairDefault"
 	var h_def_mi := MeshInstance3D.new()
 	h_def_mi.name = "HairDefaultMesh"
-	h_def_mi.mesh = _build_sculpted_dome_array_mesh(0.135, 0.115, 0.140, 6, 12, hair_col)
+	h_def_mi.mesh = LocalGeometry.dome(0.135, 0.115, 0.140, 6, 12, hair_col)
 	h_def_mi.set_meta("palette_channel", "hair")
 	h_def.add_child(h_def_mi)
 
@@ -10202,7 +10025,7 @@ func _build_sculpted_hero_modular_body_v2(rig: AvatarRig, palette: Dictionary) -
 	h_hat.name = "HairUnderHat"
 	var h_hat_mi := MeshInstance3D.new()
 	h_hat_mi.name = "HairUnderHatMesh"
-	h_hat_mi.mesh = _build_sculpted_dome_array_mesh(0.128, 0.075, 0.132, 5, 10, hair_col)
+	h_hat_mi.mesh = LocalGeometry.dome(0.128, 0.075, 0.132, 5, 10, hair_col)
 	h_hat_mi.position = Vector3(0.0, -0.025, -0.01)
 	h_hat_mi.set_meta("palette_channel", "hair")
 	h_hat.add_child(h_hat_mi)
@@ -10211,7 +10034,7 @@ func _build_sculpted_hero_modular_body_v2(rig: AvatarRig, palette: Dictionary) -
 	h_helm.name = "HairUnderHelmet"
 	var h_helm_mi := MeshInstance3D.new()
 	h_helm_mi.name = "HairUnderHelmetMesh"
-	h_helm_mi.mesh = _build_sculpted_dome_array_mesh(0.118, 0.052, 0.122, 4, 8, hair_col)
+	h_helm_mi.mesh = LocalGeometry.dome(0.118, 0.052, 0.122, 4, 8, hair_col)
 	h_helm_mi.position = Vector3(0.0, -0.045, -0.015)
 	h_helm_mi.set_meta("palette_channel", "hair")
 	h_helm.add_child(h_helm_mi)
@@ -11226,7 +11049,7 @@ func _build_sculpted_garment_mesh_v2(plan: Dictionary) -> ArrayMesh:
 	if pal_v is Dictionary and (pal_v as Dictionary).has("cloth_primary"):
 		base_col = AvatarRig.parse_palette_color((pal_v as Dictionary)["cloth_primary"], base_col)
 
-	return _build_sculpted_prism_array_mesh(dims, 0.018, base_col, 1.0)
+	return LocalGeometry.prism(dims, 0.018, base_col, 1.0)
 
 
 func _prepare_runtime_garment_plan_v2(raw_plan: Dictionary) -> Dictionary:
@@ -12321,8 +12144,11 @@ func _init_v07_prop_dresser_and_wilderness() -> void:
 			_wilderness_regions = WildernessRegionalStream.new()
 			_wilderness_regions.name = "RegionalStream"
 			(world_stream_root if world_stream_root != null else self).add_child(_wilderness_regions)
+			if is_instance_valid(_terrain_streamer):
+				_wilderness_regions.terrain_exclusions_changed.connect(_terrain_streamer.set_vegetation_exclusions)
 			_wilderness_regions.configure(_wilderness_atlas, _world_seed, _hydrator, _wilderness_ground,
-				is_outside_capital_for_wilderness, _build_wilderness_diorama_clearings())
+				is_outside_capital_for_wilderness, _build_wilderness_diorama_clearings(),
+				_wilderness_climate, _wilderness_ground_streamed)
 	if not ClassDB.class_exists(&"SeedPropPlacementNode"):
 		return
 	var host: Node3D = world_stream_root if world_stream_root != null else self
@@ -12574,6 +12400,20 @@ func wilderness_stream_status() -> Dictionary:
 	return _wilderness_regions.status() if is_instance_valid(_wilderness_regions) else {}
 
 
+func _wilderness_climate(wx: float, wz: float) -> Dictionary:
+	return _world_gen_node.call("sample_world_atlas", _world_seed, wx, wz) if is_instance_valid(_world_gen_node) else {}
+
+
+func _wilderness_ground_streamed(wx: float, wz: float) -> Dictionary:
+	if not is_instance_valid(_terrain_streamer):
+		return {"ok": false}
+	var sample: Dictionary = _terrain_streamer.call(
+		"sample_wilderness_biome_and_ground", Vector3(wx, 0.0, wz), true)
+	if _v5_relief_active and not sample.get("relief_grounded", false):
+		sample.ok = false
+	return sample
+
+
 func _wilderness_ground(wx: float, wz: float) -> Dictionary:
 	var sample := _sample_wilderness_point(wx, wz)
 	# A procedural estimate on a missing relief column is not a foundation.
@@ -12793,8 +12633,11 @@ func _hydrate_single_wilderness_chunk(
 	if _catalog_spawner_registry != null and _hydrator != null and _hydrator.has_method("hydrate_asset"):
 		var nature: Array = []
 		var story: Array = []
+		# Keep the collidable catalogue accent distinct from the non-interactive
+		# canopy batches. Both are checked against the same lot/road reservations.
 		if _catalog_spawner_registry.has_method("pick_biome_nature"):
-			nature = _catalog_spawner_registry.call("pick_biome_nature", biome_id, base_y, slope_deg, near_water, 2, chunk_seed, true)
+			var accent_slots := 1 if is_instance_valid(_wilderness_regions) and _wilderness_regions.has_baked_ecology() else 2
+			nature = _catalog_spawner_registry.call("pick_biome_nature", biome_id, base_y, slope_deg, near_water, accent_slots, chunk_seed, true)
 		if not forks.is_empty() and _catalog_spawner_registry.has_method("pick_narrative_props"):
 			story = _catalog_spawner_registry.call("pick_narrative_props", "wilderness", biome_id, 1, chunk_seed + 7, true)
 		var picked_entries := WildernessComposition.select_accents(nature, story, not forks.is_empty())

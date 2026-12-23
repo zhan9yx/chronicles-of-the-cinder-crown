@@ -56,7 +56,7 @@ uniform float daylight_factor : hint_range(0.0, 1.0) = 1.0;
 uniform float snow_dusting_01 : hint_range(0.0, 1.0) = 0.0;
 uniform float wet_gloss_01 : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 anomalous_tint : source_color = vec4(1.0, 1.0, 1.0, 0.0);
-uniform vec3 sun_direction = vec3(0.35, 0.80, 0.48);
+global uniform vec3 seed_sun_dir;
 
 varying float v_tip_mask;
 varying float v_instance_seed;
@@ -245,7 +245,7 @@ void fragment() {
 	foliage_rgb = mix(foliage_rgb, foliage_rgb * anomalous_tint.rgb, clamp(anomalous_tint.a, 0.0, 0.85));
 
 	// Backlit subsurface scattering (SSS) strongest on thin leaf edges and backfaces during daylight
-	vec3 sun_n = length(sun_direction) > 1e-4 ? normalize(sun_direction) : vec3(0.0, 1.0, 0.0);
+	vec3 sun_n = length(seed_sun_dir) > 1e-4 ? normalize(seed_sun_dir) : vec3(0.0, 1.0, 0.0);
 	float sun_wrap = clamp(dot(v_dome_normal_world, sun_n) * 0.5 + 0.5, 0.0, 1.0);
 	float backface_sss_boost = FRONT_FACING ? 1.0 : (1.0 + backface_ambient_lift * 1.4);
 	float sss_factor = subsurface_strength * backface_sss_boost * clamp(daylight_factor, 0.0, 1.0)

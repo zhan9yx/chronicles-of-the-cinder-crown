@@ -10,8 +10,8 @@ extends SceneTree
 ## 2. 0 superseded legacy flat terraces spawned by `SeedWorldStream` while preserving all 20
 ##    real `HeroLandmarks` (`L01..L20`, `L17/L18/L20` skyline-protected and deduplicated).
 ## 3. Single-writer `SeedLightingFrame` (`conflicting_overwrite_count == 0`, `tier_clobber_count == 0`,
-##    `glow_bloom == 0.0`, `env.fog_enabled == false`, `volumetric_fog_density <= 0.0034`).
-## 4. Single-pass `SeedAerialCompositor` (`active_fog_passes == 1`, `double_fog_count == 0`,
+##    `glow_bloom == 0.0`, native distance fog enabled, `volumetric_fog_density <= 0.0035`).
+## 4. One native fog owner (`active_fog_passes == 1`, `double_fog_count == 0`,
 ##    `sun_divergence_deg <= 0.1`).
 ## 5. `SeedWaterDomainRenderer` non-constant harbor bathymetry (`depth_range_m > 2.0`,
 ##    `physics_mutations == 0`) and mass-conserving sluice waterfall toggle.
@@ -194,19 +194,20 @@ func _phase_2_verify_composition_lighting_water_streaming() -> void:
 					break
 		_check(found_lm, "HeroLandmark %s present and intact" % req_lid)
 
-	# 3. Single-writer SeedLightingFrame + Single-pass SeedAerialCompositor
+	# 3. Single-writer SeedLightingFrame and native fog ownership.
 	var lf_diag: Dictionary = v6_st.get("lighting_diagnostics", {}) as Dictionary
 	_check(str(lf_diag.get("last_writer", "")) == SeedLightingFrame.WRITER_ID, "SeedLightingFrame is sole authoritative writer (got '%s')" % str(lf_diag.get("last_writer", "")))
 	_check(int(lf_diag.get("conflicting_overwrite_count", -1)) == 0, "SeedLightingFrame conflicting_overwrite_count == 0 (got %d)" % int(lf_diag.get("conflicting_overwrite_count", -1)))
 	_check(int(lf_diag.get("tier_clobber_count", -1)) == 0, "SeedLightingFrame tier_clobber_count == 0 (got %d)" % int(lf_diag.get("tier_clobber_count", -1)))
 	if _world.world_env != null and _world.world_env.environment != null:
 		var env: Environment = _world.world_env.environment
-		_check(not env.fog_enabled, "Duplicate built-in Environment.fog_enabled disabled")
+		_check(env.fog_enabled and env.fog_density > 0.0, "Native Environment distance fog is active")
 		_check(absf(env.glow_bloom) <= 0.0001, "Milky glow_bloom eliminated (got %.4f)" % env.glow_bloom)
 		_check(env.volumetric_fog_density <= 0.0035, "Volumetric fog density calibrated <= 0.0035 (got %.5f)" % env.volumetric_fog_density)
 
 	var aerial: Dictionary = v6_st.get("aerial_sync", {}) as Dictionary
-	_check(bool(aerial.get("ok", false)), "SeedAerialCompositor sync ok")
+	_check(bool(aerial.get("ok", false)) and bool(aerial.get("native_fog_active", false))
+		and not bool(aerial.get("single_pass_compositor_active", true)), "Native atmosphere sync owns the fog pass")
 	_check(int(aerial.get("active_fog_passes", -1)) == 1, "Single-pass atmosphere active_fog_passes == 1 (got %d)" % int(aerial.get("active_fog_passes", -1)))
 	_check(int(aerial.get("double_fog_count", -1)) == 0, "Zero double-fog surfaces double_fog_count == 0 (got %d)" % int(aerial.get("double_fog_count", -1)))
 	_check(float(aerial.get("sun_divergence_deg", 99.0)) <= 0.1, "Sun direction divergence <= 0.1 deg (got %.4f)" % float(aerial.get("sun_divergence_deg", 99.0)))
@@ -273,7 +274,11 @@ func _phase_3_verify_quality_tiers_and_save_load() -> void:
 		_check(int(lf_t.get("conflicting_overwrite_count", -1)) == 0, "Tier '%s': SeedLightingFrame conflicting_overwrite_count == 0 (got %d)" % [tier_name, int(lf_t.get("conflicting_overwrite_count", -1))])
 		_check(int(lf_t.get("tier_clobber_count", -1)) == 0, "Tier '%s': SeedLightingFrame tier_clobber_count == 0 (got %d)" % [tier_name, int(lf_t.get("tier_clobber_count", -1))])
 		var aer_t: Dictionary = _world.get_v6_composition_status().get("aerial_sync", {}) as Dictionary
-		_check(int(aer_t.get("active_fog_passes", -1)) == 1 and int(aer_t.get("double_fog_count", -1)) == 0, "Tier '%s': single-pass atmosphere intact (passes=%d, double=%d)" % [tier_name, int(aer_t.get("active_fog_passes", -1)), int(aer_t.get("double_fog_count", -1))])
+		_check(
+			bool(aer_t.get("native_fog_active", false)) and not bool(aer_t.get("single_pass_compositor_active", true))
+			and int(aer_t.get("active_fog_passes", -1)) == 1 and int(aer_t.get("double_fog_count", -1)) == 0,
+			"Tier '%s': one native fog pass (passes=%d, double=%d)" % [tier_name, int(aer_t.get("active_fog_passes", -1)), int(aer_t.get("double_fog_count", -1))]
+		)
 
 	var post_mill_state: Dictionary = _world.get_authoritative_mill_state()
 	_check(_world.get_generator_version() == pre_gen_ver, "Quality tier cycling did not alter generatorVersion")

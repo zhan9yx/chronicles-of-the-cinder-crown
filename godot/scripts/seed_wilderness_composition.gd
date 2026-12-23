@@ -55,8 +55,7 @@ static func is_clear(point: Vector2, radius: float, clearings: Array, placed: Ar
 	if not point.is_finite() or not is_finite(radius) or radius <= 0.0:
 		return false
 	for rect: Dictionary in clearings:
-		var near := Vector2(clampf(point.x, rect.min_x, rect.max_x), clampf(point.y, rect.min_z, rect.max_z))
-		if point.distance_squared_to(near) <= radius * radius:
+		if hits_footprint(point, radius, rect):
 			return false
 	for item: Dictionary in placed:
 		var pos: Array = item.get("pos_m", [])
@@ -84,6 +83,45 @@ static func is_clear(point: Vector2, radius: float, clearings: Array, placed: Ar
 			if point.distance_to(closest) < radius + 1.0:
 				return false
 	return true
+
+
+static func hits_footprint(point: Vector2, margin: float, record: Dictionary) -> bool:
+	var near := Vector2(clampf(point.x, record.min_x, record.max_x), clampf(point.y, record.min_z, record.max_z))
+	if point.distance_squared_to(near) > margin * margin:
+		return false
+	var polygon: PackedVector2Array = record.get("polygon", PackedVector2Array())
+	if polygon.size() < 3 or Geometry2D.is_point_in_polygon(point, polygon):
+		return true
+	for i in polygon.size():
+		var edge := Geometry2D.get_closest_point_to_segment(point, polygon[i], polygon[(i + 1) % polygon.size()])
+		if point.distance_squared_to(edge) <= margin * margin:
+			return true
+	return false
+
+
+static func footprint(id: String, kind: String, polygon: PackedVector2Array) -> Dictionary:
+	var bounds := Rect2(polygon[0], Vector2.ZERO)
+	for vertex: Vector2 in polygon:
+		bounds = bounds.expand(vertex)
+	return {"id": id, "kind": kind, "polygon": polygon, "min_x": bounds.position.x,
+		"max_x": bounds.end.x, "min_z": bounds.position.y, "max_z": bounds.end.y,
+		"min_y": -100.0, "max_y": 500.0}
+
+
+static func rotated_rect(rect: Rect2, point: Vector2, yaw: float) -> PackedVector2Array:
+	var polygon := PackedVector2Array()
+	for corner: Vector2 in [rect.position, Vector2(rect.end.x, rect.position.y), rect.end,
+			Vector2(rect.position.x, rect.end.y)]:
+		polygon.append(point + corner.rotated(-yaw))
+	return polygon
+
+
+static func route_footprint(section: Dictionary, start: float = 0.0, finish: float = 1.0) -> Dictionary:
+	var a: Vector2 = section.a.lerp(section.b, start)
+	var b: Vector2 = section.a.lerp(section.b, finish)
+	var sa: Vector2 = section.side_a.lerp(section.side_b, start)
+	var sb: Vector2 = section.side_a.lerp(section.side_b, finish)
+	return footprint(section.id, "river" if section.river else "road", PackedVector2Array([a - sa, b - sb, b + sb, a + sa]))
 
 
 ## Roads are divided into small, independently streamed lengths. Shared mitres
@@ -124,10 +162,7 @@ static func _lot(entry: String, x: float, z: float, yaw: float, role: String) ->
 	return {"entry": entry, "point": Vector2(x, z), "yaw": yaw, "role": role}
 
 
-## Keep the surveyed main street, lot boundaries and civic identity fixed.
-## The world seed is confined to cultivation, ecology and wilderness encounters.
-static func settlement(site: Dictionary, roads: Array, seed_value: int) -> Array[Dictionary]:
-	var center := Vector2(site.x, site.z)
+static func settlement_axis(center: Vector2, roads: Array) -> Vector2:
 	var axis := Vector2.RIGHT
 	var nearest := INF
 	for section: Dictionary in roads:
@@ -135,6 +170,47 @@ static func settlement(site: Dictionary, roads: Array, seed_value: int) -> Array
 		if d < nearest:
 			nearest = d
 			axis = section.a.direction_to(section.b)
+	return axis
+
+
+static func farm_fields(site: Dictionary) -> Array[Rect2]:
+	if site.kind != "town" or site.biome_id not in ["wildflower_meadow", "whispering_forest", "marsh_fen", "highland_steppe"]:
+		return []
+	return [Rect2(23.0, 43.0, 28.0, 28.0), Rect2(-42.0, 41.0, 25.0, 25.0)]
+
+
+static func farm_plantings(site: Dictionary, roads: Array, seed_value: int) -> Array[Dictionary]:
+	var fields := farm_fields(site)
+	if fields.is_empty():
+		return []
+	var center := Vector2(site.x, site.z)
+	var angle := settlement_axis(center, roads).angle()
+	var plantings: Array[Dictionary] = []
+	var orchard := fields[0]
+	for row in 4:
+		for col in 4:
+			var jitter := float(posmod(seed_value + int(site.x) + row * 13 + col * 7, 11)) * 0.09
+			var local := orchard.position + Vector2(4.0 + col * 6.2 + jitter, 4.0 + row * 6.2 - jitter)
+			plantings.append({"point": center + local.rotated(angle), "role": "orchard"})
+	for field: Rect2 in fields:
+		# Leave the two interior-facing sides clear so the cart lane stays open.
+		var x := field.end.x + 1.2 if field.position.x > 0.0 else field.position.x - 1.2
+		for i in 8:
+			var local := Vector2(x, field.position.y + float(i) * 3.25)
+			plantings.append({"point": center + local.rotated(angle), "role": "hedge"})
+		for i in 8:
+			if i in [2, 3]:
+				continue
+			var local := Vector2(field.position.x + float(i) * 3.25, field.end.y + 1.2)
+			plantings.append({"point": center + local.rotated(angle), "role": "hedge"})
+	return plantings
+
+
+## Keep the surveyed main street, lot boundaries and civic identity fixed.
+## The world seed is confined to cultivation, ecology and wilderness encounters.
+static func settlement(site: Dictionary, roads: Array, seed_value: int, baked_ecology: bool = false) -> Array[Dictionary]:
+	var center := Vector2(site.x, site.z)
+	var axis := settlement_axis(center, roads)
 	var town := str(site.kind) == "town"
 	var biome := str(site.biome_id)
 	var orchard := biome in ["wildflower_meadow", "whispering_forest", "marsh_fen"]
@@ -171,6 +247,10 @@ static func settlement(site: Dictionary, roads: Array, seed_value: int) -> Array
 		_lot("c10_urb_twinarm_iron_lamppost", -8, -8, 0, "lamp"),
 		_lot("c10_urb_twowheel_plank_handcart", 10, -10, 0.3, "stall"),
 	]
+	if town:
+		lots.append(_lot("c10_urb_brass_windproof_lamp", -18, 6.9, PI, "lamp"))
+		lots.append(_lot("c10_urb_brass_windproof_lamp", 34, -7.4, 0, "lamp"))
+		lots.append(_lot("c10_run_stone_hand_brazier", 2.8, -7.6, 0, "lamp"))
 	if not town:
 		lots.append(_lot(landmark, 0, -65, 0, "civic"))
 		for side: float in [-1.0, 1.0]:
@@ -190,7 +270,7 @@ static func settlement(site: Dictionary, roads: Array, seed_value: int) -> Array
 		lots.append(_lot("c10_frm_field_stone_drain_ditch", 9, 32 + i * 1.66, 0, "farm"))
 	for i in 3:
 		lots.append(_lot("c2_fauna_highland_wool_sheep", -14 - i * 3, 35 + i % 2 * 4, float(i) * 1.3, "pasture"))
-		if orchard:
+		if orchard and (not baked_ecology or not town):
 			lots.append(_lot("c6_home_red_apple_tree", 13 + i * 6, 45, 0.2 * i, "orchard"))
 	if orchard:
 		for row in 3:

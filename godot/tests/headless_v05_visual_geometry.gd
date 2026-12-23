@@ -108,7 +108,8 @@ func _phase_0_boot_world() -> void:
 
 func _phase_1_settle_all_subsystems() -> void:
 	if _world == null or _world._terrain_streamer == null:
-		_phase = 2
+		_check(false, "Missing world or terrain streamer at boot")
+		_phase = 3
 		return
 
 	# Settle full async relief disk & habitat around Hydro-Mill pilot spawn, ensuring South Bluff
@@ -118,8 +119,19 @@ func _phase_1_settle_all_subsystems() -> void:
 	var pending: int = int(res.get("pending_tiles", 0))
 	var staging: int = int(res.get("staging_tiles", 0))
 	var ready: int = int(res.get("ready_to_commit", 0))
-	if (pending > 0 or staging > 0 or ready > 0) and _settle_ticks < 900:
-		if ready == 0 and staging == 0:
+	var hz: Horizon = _world.get_v5_horizon()
+	if not bool(res.get("ok", false)) or not is_instance_valid(hz):
+		_check(false, "Missing relief streamer or Horizon at boot, stream=%s" % res)
+		_phase = 3
+		return
+	# Horizon runs an independent job and can publish after the tile queue empties.
+	if pending > 0 or staging > 0 or ready > 0 or not hz.is_geometry_ready():
+		if _settle_ticks >= 900:
+			_check(false, "Boot timeout, pending=%d staging=%d ready=%d horizon_pending=%s rings=%s" % [
+				pending, staging, ready, hz.has_pending_ring_job(), hz.get_ring_stats()])
+			_phase = 3
+			return
+		if pending > 0 and ready == 0 and staging == 0:
 			OS.delay_msec(30)
 		return
 

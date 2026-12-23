@@ -1,0 +1,668 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "id": "c10_bir_marigold_dandelion_tuft",
+      "category": "flora",
+      "role": "flower",
+      "biomes": [
+        "wildflower_meadow",
+        "highland_steppe"
+      ],
+      "scale": 0.46,
+      "boundsM": [
+        0.96,
+        1.04,
+        0.92
+      ],
+      "minY": 0,
+      "lodVertices": [
+        6668,
+        2108,
+        328
+      ]
+    },
+    {
+      "id": "c10_bir_mottled_saxifrage_rosette",
+      "category": "flora",
+      "role": "flower",
+      "biomes": [
+        "wildflower_meadow",
+        "whispering_forest",
+        "highland_steppe",
+        "alpine_snowpeak"
+      ],
+      "scale": 0.65,
+      "boundsM": [
+        1,
+        0.52,
+        1
+      ],
+      "minY": 0,
+      "lodVertices": [
+        3152,
+        872,
+        200
+      ]
+    },
+    {
+      "id": "c10_bir_fiddlehead_plume_fern",
+      "category": "flora",
+      "role": "ground",
+      "biomes": [
+        "wildflower_meadow",
+        "whispering_forest",
+        "marsh_fen"
+      ],
+      "scale": 0.7,
+      "boundsM": [
+        1.408,
+        0.836,
+        1.452
+      ],
+      "minY": 0,
+      "lodVertices": [
+        46324,
+        11856,
+        1052
+      ]
+    },
+    {
+      "id": "c10_bir_leaf_litter_seedpod_mat",
+      "category": "flora",
+      "role": "ground",
+      "biomes": [
+        "whispering_forest",
+        "highland_steppe"
+      ],
+      "scale": 0.7,
+      "boundsM": [
+        1.56,
+        0.24,
+        1.32
+      ],
+      "minY": 0,
+      "lodVertices": [
+        5184,
+        876,
+        176
+      ]
+    },
+    {
+      "id": "c10_bir_forest_floor_moss_boulder",
+      "category": "flora",
+      "role": "rock",
+      "biomes": [
+        "wildflower_meadow",
+        "whispering_forest",
+        "highland_steppe",
+        "marsh_fen",
+        "coastal_bay"
+      ],
+      "scale": 0.82,
+      "boundsM": [
+        2.205,
+        1.125,
+        2.115
+      ],
+      "minY": 0,
+      "lodVertices": [
+        12476,
+        3264,
+        828
+      ]
+    },
+    {
+      "id": "c10_bir_fungi_rotting_wood_stump",
+      "category": "flora",
+      "role": "ground",
+      "biomes": [
+        "whispering_forest",
+        "marsh_fen"
+      ],
+      "scale": 0.61,
+      "boundsM": [
+        1.845,
+        1.935,
+        1.845
+      ],
+      "minY": 0,
+      "lodVertices": [
+        12232,
+        3656,
+        1024
+      ]
+    },
+    {
+      "id": "c10_bir_ivy_wrapped_tree_stump",
+      "category": "flora",
+      "role": "ground",
+      "biomes": [
+        "whispering_forest",
+        "wildflower_meadow"
+      ],
+      "scale": 0.65,
+      "boundsM": [
+        2.205,
+        2.07,
+        2.205
+      ],
+      "minY": 0,
+      "lodVertices": [
+        30116,
+        7392,
+        1624
+      ]
+    },
+    {
+      "id": "c10_bir_purple_elderberry_thicket",
+      "category": "flora",
+      "role": "shrub",
+      "biomes": [
+        "wildflower_meadow",
+        "whispering_forest",
+        "highland_steppe"
+      ],
+      "scale": 0.86,
+      "boundsM": [
+        2.19,
+        1.77,
+        1.95
+      ],
+      "minY": 0,
+      "lodVertices": [
+        57084,
+        15676,
+        2292
+      ]
+    },
+    {
+      "id": "c10_bir_red_twig_dogwood_shrub",
+      "category": "flora",
+      "role": "shrub",
+      "biomes": [
+        "whispering_forest",
+        "highland_steppe",
+        "marsh_fen"
+      ],
+      "scale": 0.73,
+      "boundsM": [
+        2.385,
+        1.755,
+        2.025
+      ],
+      "minY": 0,
+      "lodVertices": [
+        24548,
+        5820,
+        1048
+      ]
+    },
+    {
+      "id": "c10_bir_woodshade_honeysuckle_bush",
+      "category": "flora",
+      "role": "shrub",
+      "biomes": [
+        "wildflower_meadow",
+        "whispering_forest",
+        "coastal_bay"
+      ],
+      "scale": 0.8,
+      "boundsM": [
+        1.89,
+        1.44,
+        2.025
+      ],
+      "minY": 0,
+      "lodVertices": [
+        17004,
+        4400,
+        744
+      ]
+    },
+    {
+      "id": "c10_bir_viburnum_white_bloom_shrub",
+      "category": "flora",
+      "role": "shrub",
+      "biomes": [
+        "wildflower_meadow",
+        "whispering_forest",
+        "coastal_bay",
+        "highland_steppe"
+      ],
+      "scale": 0.81,
+      "boundsM": [
+        1.935,
+        1.575,
+        1.98
+      ],
+      "minY": 0,
+      "lodVertices": [
+        26808,
+        6152,
+        1104
+      ],
+      "cultivation": "hedge"
+    },
+    {
+      "id": "c9_har_snowline_rockcandy_apple",
+      "category": "flora",
+      "role": "tree",
+      "biomes": [
+        "wildflower_meadow",
+        "whispering_forest",
+        "highland_steppe",
+        "alpine_snowpeak"
+      ],
+      "scale": 1,
+      "boundsM": [
+        3.65,
+        4.1,
+        3.6
+      ],
+      "minY": 0,
+      "lodVertices": [
+        103476,
+        16656,
+        3064
+      ],
+      "cultivation": "orchard"
+    },
+    {
+      "id": "c10_bir_mossy_old_beech_tree",
+      "category": "flora",
+      "role": "tree",
+      "biomes": [
+        "whispering_forest",
+        "wildflower_meadow",
+        "highland_steppe"
+      ],
+      "scale": 1.36,
+      "boundsM": [
+        3.7,
+        4.1,
+        3.45
+      ],
+      "minY": 0,
+      "lodVertices": [
+        98516,
+        15272,
+        2900
+      ],
+      "habitat": "canopy"
+    },
+    {
+      "id": "c1_flora_autumn_crimson_maple_tree",
+      "category": "flora",
+      "role": "tree",
+      "biomes": [
+        "whispering_forest",
+        "highland_steppe"
+      ],
+      "scale": 1.04,
+      "boundsM": [
+        6.255,
+        6.39,
+        5.31
+      ],
+      "minY": 0,
+      "lodVertices": [
+        170640,
+        47192,
+        9732
+      ],
+      "habitat": "canopy"
+    },
+    {
+      "id": "c8_lnd_lightning_hollow_camphor",
+      "category": "biome_wonder",
+      "role": "tree",
+      "biomes": [
+        "whispering_forest",
+        "wildflower_meadow"
+      ],
+      "scale": 1,
+      "boundsM": [
+        6.8,
+        8.05,
+        6.7
+      ],
+      "minY": 0,
+      "lodVertices": [
+        176808,
+        28516,
+        6040
+      ]
+    },
+    {
+      "id": "c1_biome_highland_heather_tor_moor",
+      "category": "biome_wonder",
+      "role": "rock",
+      "biomes": [
+        "highland_steppe",
+        "wildflower_meadow"
+      ],
+      "scale": 0.94,
+      "boundsM": [
+        5.5,
+        3.75,
+        5.45
+      ],
+      "minY": 0,
+      "lodVertices": [
+        55372,
+        14392,
+        3244
+      ]
+    },
+    {
+      "id": "c8_lnd_moss_stone_colossus",
+      "category": "biome_wonder",
+      "role": "rock",
+      "biomes": [
+        "whispering_forest",
+        "highland_steppe"
+      ],
+      "scale": 0.96,
+      "boundsM": [
+        4.45,
+        3.25,
+        4.1
+      ],
+      "minY": 0,
+      "lodVertices": [
+        26740,
+        8016,
+        1940
+      ]
+    },
+    {
+      "id": "c8_lnd_vine_hermit_grotto",
+      "category": "biome_wonder",
+      "role": "rock",
+      "biomes": [
+        "whispering_forest",
+        "marsh_fen"
+      ],
+      "scale": 1,
+      "boundsM": [
+        5.15,
+        3.65,
+        5.2
+      ],
+      "minY": 0,
+      "lodVertices": [
+        29516,
+        8872,
+        2332
+      ]
+    },
+    {
+      "id": "c10_alp_hoarfrost_jade_white_pine",
+      "category": "biome_wonder",
+      "role": "tree",
+      "biomes": [
+        "alpine_snowpeak"
+      ],
+      "scale": 1.18,
+      "boundsM": [
+        4.45,
+        5.3,
+        3.85
+      ],
+      "minY": 0,
+      "lodVertices": [
+        24852,
+        8920,
+        2476
+      ],
+      "habitat": "canopy"
+    },
+    {
+      "id": "c10_alp_wind_twisted_ermans_birch",
+      "category": "biome_wonder",
+      "role": "tree",
+      "biomes": [
+        "alpine_snowpeak"
+      ],
+      "scale": 0.92,
+      "boundsM": [
+        5.7,
+        6.95,
+        5
+      ],
+      "minY": 0,
+      "lodVertices": [
+        49544,
+        14132,
+        3484
+      ],
+      "habitat": "canopy"
+    },
+    {
+      "id": "c10_alp_windbent_slant_larch",
+      "category": "biome_wonder",
+      "role": "tree",
+      "biomes": [
+        "alpine_snowpeak"
+      ],
+      "scale": 1.08,
+      "boundsM": [
+        5.65,
+        6,
+        5.45
+      ],
+      "minY": 0,
+      "lodVertices": [
+        30760,
+        10440,
+        2772
+      ],
+      "habitat": "canopy"
+    },
+    {
+      "id": "c10_alp_hardy_thorn_scrub",
+      "category": "flora",
+      "role": "shrub",
+      "biomes": [
+        "alpine_snowpeak"
+      ],
+      "scale": 0.68,
+      "boundsM": [
+        1.488,
+        1.296,
+        1.176
+      ],
+      "minY": 0,
+      "lodVertices": [
+        33948,
+        10232,
+        2216
+      ]
+    },
+    {
+      "id": "c10_alp_snow_redberry_shrub",
+      "category": "flora",
+      "role": "shrub",
+      "biomes": [
+        "alpine_snowpeak"
+      ],
+      "scale": 0.84,
+      "boundsM": [
+        1.32,
+        1.232,
+        1.056
+      ],
+      "minY": 0,
+      "lodVertices": [
+        41448,
+        10844,
+        2308
+      ]
+    },
+    {
+      "id": "c10_alp_icicle_draped_pillar",
+      "category": "biome_wonder",
+      "role": "rock",
+      "biomes": [
+        "alpine_snowpeak"
+      ],
+      "scale": 0.92,
+      "boundsM": [
+        3.65,
+        6.45,
+        3.7
+      ],
+      "minY": 0,
+      "lodVertices": [
+        48548,
+        14072,
+        3440
+      ]
+    },
+    {
+      "id": "c10_cst_mangrove_stilted_grove",
+      "category": "biome_wonder",
+      "role": "tree",
+      "biomes": [
+        "marsh_fen",
+        "coastal_bay"
+      ],
+      "scale": 0.93,
+      "boundsM": [
+        5.45,
+        4.25,
+        5.45
+      ],
+      "minY": 0,
+      "lodVertices": [
+        54900,
+        15172,
+        3572
+      ],
+      "habitat": "canopy"
+    },
+    {
+      "id": "c10_cst_windbent_coastal_palm",
+      "category": "biome_wonder",
+      "role": "tree",
+      "biomes": [
+        "coastal_bay"
+      ],
+      "scale": 1.16,
+      "boundsM": [
+        3.65,
+        4.3,
+        2.2
+      ],
+      "minY": 0,
+      "lodVertices": [
+        27004,
+        7536,
+        956
+      ],
+      "habitat": "canopy"
+    },
+    {
+      "id": "c10_dsv_layered_sandstone_hoodoo",
+      "category": "biome_wonder",
+      "role": "rock",
+      "biomes": [
+        "terracotta_canyon"
+      ],
+      "scale": 0.93,
+      "boundsM": [
+        4.55,
+        5.25,
+        4.5
+      ],
+      "minY": 0,
+      "lodVertices": [
+        34300,
+        9956,
+        2252
+      ]
+    },
+    {
+      "id": "c10_dsv_weathered_sandstone_butte",
+      "category": "biome_wonder",
+      "role": "rock",
+      "biomes": [
+        "terracotta_canyon"
+      ],
+      "scale": 1.06,
+      "boundsM": [
+        3.15,
+        4.45,
+        2.85
+      ],
+      "minY": 0,
+      "lodVertices": [
+        14988,
+        4224,
+        1004
+      ]
+    },
+    {
+      "id": "c10_dsv_ash_charred_snag_trunk",
+      "category": "flora",
+      "role": "tree",
+      "biomes": [
+        "basalt_gorge"
+      ],
+      "scale": 1,
+      "boundsM": [
+        2.07,
+        3.06,
+        1.935
+      ],
+      "minY": 0,
+      "lodVertices": [
+        14000,
+        3640,
+        1036
+      ],
+      "habitat": "canopy"
+    },
+    {
+      "id": "c10_dsv_basalt_hex_column_cluster",
+      "category": "biome_wonder",
+      "role": "rock",
+      "biomes": [
+        "basalt_gorge"
+      ],
+      "scale": 1.05,
+      "boundsM": [
+        3.1,
+        3.95,
+        3.2
+      ],
+      "minY": 0,
+      "lodVertices": [
+        19948,
+        5224,
+        1160
+      ]
+    },
+    {
+      "id": "c8_lnd_obsidian_scree_slope",
+      "category": "biome_wonder",
+      "role": "rock",
+      "biomes": [
+        "basalt_gorge"
+      ],
+      "scale": 0.98,
+      "boundsM": [
+        4.4,
+        3.6,
+        4.3
+      ],
+      "minY": 0,
+      "lodVertices": [
+        20520,
+        6124,
+        1640
+      ]
+    }
+  ]
+}

@@ -60,6 +60,7 @@ func _run_all() -> void:
 	)
 
 	# 3. Configure v0.5.0 pipeline with REAL `res://data/capital_relief_v05.json`.
+	_assert_true(wg.call("canonical_support_lod", -11, -13) == -1, "Unconfigured geometry fails closed")
 	_assert_true(FileAccess.file_exists(PLAN_PATH), "pilot sidecar must exist at %s" % PLAN_PATH)
 	var plan_json: String = FileAccess.get_file_as_string(PLAN_PATH)
 	_assert_true(plan_json.length() > 1000, "capital_relief_v05.json must be non-empty")
@@ -80,6 +81,8 @@ func _run_all() -> void:
 	)
 
 	var rev0: Dictionary = wg.call("get_relief_revision_v5")
+	_assert_true(wg.call("canonical_support_lod", -11, -13) == 0, "Sea arch keeps half-metre support")
+	_assert_true(wg.call("canonical_support_lod", 100, 100) == 1, "Plain column uses metre support")
 	_assert_true(bool(rev0.get("configured", false)), "get_relief_revision_v5 must report configured=true")
 	_assert_true(int(rev0.get("generator_version", 0)) == 5, "generator_version must be 5")
 	_assert_true(int(rev0.get("site_plan_version", 0)) == 2, "site_plan_version must be 2")

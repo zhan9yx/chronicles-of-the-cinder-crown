@@ -254,6 +254,7 @@ func _phase_0_setup_and_shader_contracts() -> void:
 	_stage.add_child(_horizon)
 
 	var cfg: Dictionary = _horizon.configure_relief_v5(_plan, _wg, {
+		"atmosphere_mode": "material_aerial",
 		"world_root": _stage,
 		"seed": 202604,
 		"ring0_outer_m": 256.0,

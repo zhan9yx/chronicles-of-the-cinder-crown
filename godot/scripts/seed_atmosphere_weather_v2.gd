@@ -11,7 +11,7 @@ extends Node3D
 ##   the single authoritative writer `SeedLightingFrame.apply_lighting_frame(...)` so
 ##   weather ticks NEVER conflict with `AtmosphereController`, `SeedReliefSkyline`, or
 ##   `SeedPerfTelemetryV2` quality tiers.
-## - Manages local valley `FogVolume` (`seed_mist.gdshader`), warm lantern point-light
+## - Manages local valley `FogVolume`, warm lantern point-light
 ##   lift, true 3D velocity-stretched `GPUParticles3D` streaks (ZERO `ParticleProcessMaterial`
 ##   RID leaks), and broadcasts live wind, daylight, sun direction/color, and Opt 1 / Opt 2
 ##   water render style toggles to registered water, waterfall, and flora shaders.
@@ -53,6 +53,7 @@ var _owns_sun: bool = false
 var _owns_env: bool = false
 
 var _valley_fog_volume: FogVolume = null
+var _native_valley_fog_material: FogMaterial = null
 var _valley_fog_material: ShaderMaterial = null
 var _sibling_weather_volume: Node = null
 var _lantern_lift_light: OmniLight3D = null
@@ -353,6 +354,8 @@ func step_atmosphere(dt_s: float, focus_world_pos: Vector3 = Vector3.ZERO, indoo
 		_anomalous_particles.global_position = focus_world_pos + Vector3(0.0, 3.2, 0.0)
 	if _lantern_lift_light != null and is_instance_valid(_lantern_lift_light):
 		_lantern_lift_light.global_position = focus_world_pos + Vector3(0.0, 3.6, 0.0)
+	if _native_valley_fog_material != null and is_instance_valid(_valley_fog_volume):
+		_valley_fog_volume.global_position = focus_world_pos + Vector3(0.0, -3.0, 0.0)
 
 	_sync_fog_volumes_visibility()
 	if _valley_fog_material != null and _valley_fog_volume != null and is_instance_valid(_valley_fog_volume) and _valley_fog_volume.visible:
@@ -515,6 +518,7 @@ func shutdown() -> Dictionary:
 	if _valley_fog_material != null:
 		_valley_fog_material.shader = null
 	_valley_fog_material = null
+	_native_valley_fog_material = null
 	_sibling_weather_volume = null
 
 	if _lantern_lift_light != null and is_instance_valid(_lantern_lift_light):
@@ -593,7 +597,14 @@ func _ensure_volumetric_and_particle_nodes() -> void:
 		_valley_fog_volume = FogVolume.new()
 		_valley_fog_volume.name = "SeedValleyMistVolume"
 		_valley_fog_volume.size = Vector3(120.0, 18.0, 120.0)
-		if ResourceLoader.exists(MIST_SHADER_PATH):
+		if SeedLightingFrame.uses_native_atmosphere(_world_env):
+			_native_valley_fog_material = FogMaterial.new()
+			_native_valley_fog_material.density = 0.0
+			_native_valley_fog_material.height_falloff = 0.32
+			_native_valley_fog_material.edge_fade = 0.25
+			_valley_fog_volume.shape = RenderingServer.FOG_VOLUME_SHAPE_ELLIPSOID
+			_valley_fog_volume.material = _native_valley_fog_material
+		elif ResourceLoader.exists(MIST_SHADER_PATH):
 			var mres: Resource = load(MIST_SHADER_PATH)
 			if mres is Shader:
 				_valley_fog_material = ShaderMaterial.new()
@@ -741,7 +752,10 @@ func _apply_atmosphere_state(
 		var an: Dictionary = _get_anomalous_fx_profile(_anomalous_mode)
 		local_mist_density = maxf(local_mist_density, float(an["valley_mist_density"]))
 
-	if _valley_fog_material != null:
+	if _native_valley_fog_material != null:
+		_native_valley_fog_material.density = clampf(local_mist_density * 0.22, 0.0, 0.054)
+		_native_valley_fog_material.albedo = vol_albedo
+	elif _valley_fog_material != null:
 		_valley_fog_material.set_shader_parameter("mist_density", clampf(local_mist_density, 0.0, 0.45))
 		_valley_fog_material.set_shader_parameter("mist_albedo", vol_albedo)
 		_valley_fog_material.set_shader_parameter("wind_vector", _wind_vector)
@@ -808,6 +822,8 @@ func _sync_fog_volumes_visibility(valley_mist_density: float = -1.0) -> void:
 	if _valley_fog_volume != null and is_instance_valid(_valley_fog_volume):
 		var eff_v: float = _compute_fog_volume_effective_density(_valley_fog_volume, valley_mist_density)
 		_valley_fog_volume.visible = (eff_v > MIST_VISIBILITY_DENSITY_EPSILON)
+		if _native_valley_fog_material != null and _sky_sheltered:
+			_valley_fog_volume.visible = false
 
 	for ch: Node in get_children():
 		if ch is FogVolume and ch != _valley_fog_volume:
@@ -967,7 +983,7 @@ func _sync_cloud_layer() -> void:
 	var intent: Dictionary = frame["intent"] as Dictionary
 	var sun: Dictionary = frame["sun"] as Dictionary
 	var budget: Dictionary = frame["cloud_budget"] as Dictionary
-	var signature: String = str(frame["frame_signature"])
+	var signature: String = str(frame.get("effective_signature", frame["frame_signature"]))
 	if signature != _cloud_frame_signature:
 		SeedLightingFrame.sync_cloud_lighting(_cloud_material, frame)
 		_cloud_frame_signature = signature
@@ -1029,7 +1045,6 @@ func _push_water_uniforms(mat: ShaderMaterial) -> void:
 	mat.set_shader_parameter("wind_dir_xz", Vector2(_base_wind_dir.x, _base_wind_dir.z))
 	mat.set_shader_parameter("wind_speed_mps", _wind_speed_mps)
 	mat.set_shader_parameter("daylight_factor", _daylight_factor)
-	mat.set_shader_parameter("sun_direction", _sun_direction)
 	mat.set_shader_parameter("sun_color", _sun_color)
 
 
@@ -1043,7 +1058,6 @@ func _push_flora_uniforms(mat: ShaderMaterial) -> void:
 	mat.set_shader_parameter("world_wind_vector", _wind_vector)
 	mat.set_shader_parameter("sim_time", _sim_time_s)
 	mat.set_shader_parameter("daylight_factor", _daylight_factor)
-	mat.set_shader_parameter("sun_direction", _sun_direction)
 	mat.set_shader_parameter("snow_dusting_01", _snow_dusting_01)
 	mat.set_shader_parameter("wet_gloss_01", _wet_gloss_01)
 	if _anomalous_mode != AnomalousEventMode.NONE:

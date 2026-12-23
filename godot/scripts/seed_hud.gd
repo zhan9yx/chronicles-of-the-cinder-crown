@@ -30,7 +30,8 @@ const CHARACTER_CUSTOMIZER_SCENE_PATH: String = "res://scenes/character_customiz
 const FieldBookScript := preload("res://scripts/seed_field_book.gd")
 const WorldMapScript := preload("res://scripts/seed_world_map.gd")
 const EncounterPanelsScript := preload("res://scripts/seed_encounter_panels.gd")
-const MAX_LOG_LINES: int = 3
+const EventLog := preload("res://scripts/seed_event_log.gd")
+const EventSources := preload("res://scripts/seed_event_sources.gd")
 const MAX_ACTIVE_POPUPS: int = 24
 
 # Verbatim Freeport at Sundown color tokens
@@ -427,12 +428,10 @@ var _active_slot: int = 1
 var _presented_slot: int = 0
 var _bucket_liters_hint: float = 0.0
 
-# 6. Bottom-Right: Compact 骰录 Chip + Expandable Log Drawer
-var _dice_log_holder: VBoxContainer = null
-var _dice_log_btn: Button = null
-var _dice_log_drawer: PanelContainer = null
-var _log_label: Label = null
-var _log_drawer_open: bool = false
+# 6. Bottom-right event log. Keep the existing dice_log island ID for hosts.
+var _event_log := EventLog.new()
+var _event_sources := EventSources.new()
+var _restore_world_capture := false
 
 # 7. Center Reticle + Lock-On + Toast + Popups
 var _reticle_canvas: FirstPersonReticleCanvas = null
@@ -496,7 +495,6 @@ var _mana_val: float = 78.0
 var _max_mana_val: float = 100.0
 var _active_buffs_cache: Array[Dictionary] = []
 var _active_buff_ids: Array[String] = []
-var _log_entries: Array[String] = []
 var _chapter_title_text: String = "第一章 烬冠水脉"
 var _player_pos_cache: Vector3 = Vector3(124.0, 34.0, 713.0)
 var _lock_target_state: Dictionary = {"active": false, "target_name": "", "hp": 0.0, "max_hp": 100.0, "element_status": ""}
@@ -559,7 +557,7 @@ func _exit_tree() -> void:
 	_hotbar_num_labels.clear()
 	_hotbar_pips.clear()
 	_explore_action_buttons.clear()
-	_log_entries.clear()
+	_event_sources.bind_sources(null)
 	_district_entries.clear()
 	_race_entries.clear()
 	_dialogue_choices.clear()
@@ -649,6 +647,8 @@ func get_live_status_pill_rect() -> Rect2:
 
 
 func set_clean_hud_hidden(hidden: bool) -> bool:
+	if hidden:
+		set_event_log_open(false)
 	_clean_hud_hidden = hidden
 	if _root != null:
 		_root.visible = not hidden
@@ -716,8 +716,9 @@ func _set_world_hud_visibility(vis: bool) -> void:
 		_location_pin_panel.visible = vis
 	if _hotbar_holder != null:
 		_hotbar_holder.visible = vis
-	if _dice_log_holder != null:
-		_dice_log_holder.visible = vis
+	if not vis:
+		set_event_log_open(false)
+	_event_log.visible = vis
 	if _reticle_canvas != null:
 		_reticle_canvas.visible = vis
 	if _popup_layer != null:
@@ -787,9 +788,9 @@ func reflow_for_viewport(vp_sz: Vector2) -> void:
 	var corner_floor: float = edge + (64.0 if narrow else 0.0)
 	var location_w: float = 128.0 if w < 700.0 else (142.0 if compact else 170.0)
 	_place_island(_location_pin_panel, Vector2(0.0, 1.0), Vector2(edge, -corner_floor - 26.0), Vector2(location_w, 26.0))
-	var log_w: float = 144.0 if narrow else 184.0
-	_log_label.custom_minimum_size.x = log_w - 16.0
-	_place_island(_dice_log_holder, Vector2.ONE, Vector2(-log_w - edge, -corner_floor), Vector2(log_w, 0.0))
+	var chip_size := Vector2(110.0, 30.0)
+	_place_island(_event_log, Vector2.ONE, Vector2(-edge, -corner_floor) - chip_size, chip_size)
+	_event_log.reflow(vp_sz, narrow)
 
 	var slot_sz: float = 27.0 if w < 700.0 else (32.0 if compact else 39.0)
 	_dock_portrait_frame.visible = w >= 740.0
@@ -880,8 +881,10 @@ func get_hud_island_rects() -> Dictionary:
 		out["location_pin"] = _location_pin_panel.get_global_rect()
 	if _hotbar_dock != null and _hotbar_holder != null and _hotbar_holder.visible:
 		out["action_dock"] = _hotbar_dock.get_global_rect()
-	if _dice_log_btn != null and _dice_log_holder != null and _dice_log_holder.visible:
-		out["dice_log"] = _dice_log_btn.get_global_rect()
+	if _event_log.visible:
+		out["dice_log"] = _event_log.toggle.get_global_rect()
+		if _event_log.drawer.visible:
+			out["event_drawer"] = _event_log.drawer.get_global_rect()
 	if _dialogue_panel != null and _dialogue_panel.visible:
 		out["dialogue"] = _dialogue_panel.get_global_rect()
 	return out
@@ -911,7 +914,10 @@ func is_world_hud_pointer_control(viewport_pos: Vector2) -> bool:
 	for button: Button in _explore_action_buttons:
 		if _button_contains_pointer(button, viewport_pos):
 			return true
-	return _button_contains_pointer(_combat_end_turn_btn, viewport_pos) or _button_contains_pointer(_dice_log_btn, viewport_pos)
+	var drawer := _event_log.drawer
+	if drawer.is_visible_in_tree() and Rect2(Vector2.ZERO, drawer.size).has_point(drawer.get_global_transform_with_canvas().affine_inverse() * viewport_pos):
+		return true
+	return _button_contains_pointer(_combat_end_turn_btn, viewport_pos) or _button_contains_pointer(_event_log.toggle, viewport_pos)
 
 
 func _button_contains_pointer(button: Button, viewport_pos: Vector2) -> bool:
@@ -964,6 +970,8 @@ func get_game_panels() -> SeedGamePanels:
 
 
 func handle_hotkey(keycode: Key) -> bool:
+	if handle_event_log_key(keycode):
+		return true
 	if keycode == KEY_F3:
 		toggle_debug_telemetry()
 		return true
@@ -1539,15 +1547,46 @@ func show_toast(message: String, duration_s: float = 2.6) -> void:
 	_toast_timer = maxf(0.4, duration_s)
 
 
-func push_log(message: String) -> void:
-	var clean: String = _sanitize_quest_text(message.strip_edges())
-	if clean.is_empty():
+func push_log(message: String, category: String = "system") -> void:
+	_event_log.record(_sanitize_quest_text(message.strip_edges()), category)
+
+
+func bind_event_sources(world: Node) -> void:
+	if world != _event_sources.world:
+		set_event_log_open(false)
+	_event_sources.bind_sources(world)
+
+
+func set_event_log_open(opened: bool) -> void:
+	if not opened or _event_log.is_visible_in_tree():
+		_event_log.set_open(opened)
+
+
+func select_event_log_category(category: String) -> void:
+	_event_log.select_category(category)
+
+
+func get_event_log_snapshot() -> Dictionary:
+	return _event_log.snapshot()
+
+
+func handle_event_log_key(keycode: Key) -> bool:
+	return _event_log.is_visible_in_tree() and _event_log.handle_key(keycode)
+
+
+func _on_event_log_expanded(opened: bool) -> void:
+	var world := _event_sources.world
+	if not is_instance_valid(world) or not world.has_method("_set_cursor_locked"):
 		return
-	_log_entries.append(clean)
-	while _log_entries.size() > MAX_LOG_LINES:
-		_log_entries.remove_at(0)
-	if _log_label != null:
-		_log_label.text = "\n".join(_log_entries)
+	if opened:
+		_restore_world_capture = bool(world.get("_cursor_locked"))
+		if _restore_world_capture:
+			world.call("_set_cursor_locked", false)
+	else:
+		# A modal that replaces the log owns the pointer until it closes.
+		if _restore_world_capture and _world_hud_visible and not bool(world.get("_cursor_locked")):
+			world.call("_set_cursor_locked", true)
+		_restore_world_capture = false
 
 
 func update_journal(quests: Array[Dictionary], explain_lines: Array[String]) -> void:
@@ -1942,7 +1981,7 @@ func get_hud_snapshot() -> Dictionary:
 			},
 			"active_popup_count": _active_popups.size(),
 			"recent_popups": _recent_popup_records.duplicate(true),
-			"recent_logs": _log_entries.duplicate(),
+			"recent_logs": _event_log.recent_messages(),
 		},
 		"panels": panels_snapshot,
 		"camera": cam_info,
@@ -2022,7 +2061,7 @@ func _build_ui() -> void:
 	_build_top_right_tools_compass_and_minimap()
 	_build_bottom_left_location_pin()
 	_build_bottom_center_unified_dock()
-	_build_bottom_right_dice_log()
+	_build_bottom_right_event_log()
 	_build_center_reticle_lock_and_toast()
 	_build_dark_teal_ots_dialogue_bar()
 	_build_game_panels()
@@ -2714,49 +2753,11 @@ func _on_turn_mode_clicked() -> void:
 		set_combat_mode(not _is_turn_based)
 
 
-func _build_bottom_right_dice_log() -> void:
-	## 03_hud_explore.png Bottom-Right: Compact 骰录 toggle chip (~84x28px).
-	_dice_log_holder = VBoxContainer.new()
-	_dice_log_holder.name = "BottomRightDiceLog"
-	_dice_log_holder.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_dice_log_holder.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_dice_log_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dice_log_holder.alignment = BoxContainer.ALIGNMENT_END
-	_dice_log_holder.add_theme_constant_override("separation", 4)
-	_root.add_child(_dice_log_holder)
-
-	_dice_log_drawer = PanelContainer.new()
-	_dice_log_drawer.name = "DiceLogDrawer"
-	_dice_log_drawer.visible = false
-	_dice_log_drawer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dice_log_drawer.add_theme_stylebox_override("panel", _make_plate_style(FIELD_PLATE, FIELD_BRONZE, 8.0, 6.0, 3, 1, 4))
-	_dice_log_holder.add_child(_dice_log_drawer)
-
-	_log_label = _make_label("骰录就绪", 10, CC_MIST)
-	_log_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_log_label.max_lines_visible = MAX_LOG_LINES * 2
-	_log_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_log_label.custom_minimum_size = Vector2(174.0, 0.0)
-	_dice_log_drawer.add_child(_log_label)
-
-	_dice_log_btn = Button.new()
-	_dice_log_btn.name = "DiceLogToggleChip"
-	_dice_log_btn.text = "骰录"
-	_dice_log_btn.tooltip_text = "展开或收起最近记录"
-	_dice_log_btn.custom_minimum_size = Vector2(74.0, 28.0)
-	_dice_log_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_dice_log_btn.focus_mode = Control.FOCUS_NONE
-	if _font_copy != null:
-		_dice_log_btn.add_theme_font_override("font", _font_copy)
-	_dice_log_btn.add_theme_font_size_override("font_size", 12)
-	_dice_log_btn.add_theme_color_override("font_color", CC_SALT)
-	_dice_log_btn.add_theme_stylebox_override("normal", _make_plate_style(FIELD_SCRIM, FIELD_RULE, 10.0, 4.0, 3, 1, 3))
-	_dice_log_btn.add_theme_stylebox_override("hover", _make_plate_style(FIELD_INSET, CC_OCHRE, 10.0, 4.0, 3, 1, 3))
-	_dice_log_btn.pressed.connect(func() -> void:
-		_log_drawer_open = not _log_drawer_open
-		_dice_log_drawer.visible = _log_drawer_open
-	)
-	_dice_log_holder.add_child(_dice_log_btn)
+func _build_bottom_right_event_log() -> void:
+	_root.add_child(_event_log)
+	_event_log.setup(_font_copy, _font_display)
+	_event_log.expanded_changed.connect(_on_event_log_expanded)
+	_event_sources.received.connect(push_log)
 
 
 func _build_center_reticle_lock_and_toast() -> void:

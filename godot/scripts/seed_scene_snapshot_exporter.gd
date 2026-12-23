@@ -26,6 +26,7 @@ const SNAPSHOT_SCHEMA: String = "seed_scene_snapshot_v1"
 const FIDELITY_SCHEMA_VERSION: String = "seed_v07_snapshot_fidelity_v1"
 const WORLD_DUMP_SCHEMA_VERSION: String = "seed_v07_camera_world_dump_v1"
 const CAPTURE_PROVENANCE_SCHEMA_VERSION: String = "seed_v07_capture_provenance_v1"
+const MATERIAL_MANIFEST_SCHEMA_VERSION: String = "seed_v07_material_manifest_v1"
 const SCHEMA_MAJOR_VERSION: int = 7
 
 const DEFAULT_CATALOG_MANIFEST_PATH: String = "res://assets/catalog/catalog_manifest.json"
@@ -320,6 +321,9 @@ static func build_camera_frustum(camera_data: Dictionary) -> Dictionary:
 	var aspect: float = vp_w / vp_h
 	var tan_half_y: float = tan(deg_to_rad(fov_deg * 0.5))
 	var tan_half_x: float = tan_half_y * aspect
+	if int(camera_data.get("keep_aspect", Camera3D.KEEP_HEIGHT)) == Camera3D.KEEP_WIDTH:
+		tan_half_x = tan_half_y
+		tan_half_y /= aspect
 	return {
 		"valid": true,
 		"pos": pos,
@@ -878,7 +882,7 @@ func capture(root_node: Node, opts: Dictionary = {}) -> Dictionary:
 		"effective_lighting": effective_lighting,
 		"surface_revision": surface_revision,
 		"refinement_readiness": refinement_readiness,
-		"material_manifest": _material_manifest.duplicate(true),
+		"material_manifest": _export_material_manifest(),
 		"visibility_summary": visibility_summary,
 		"geometry_instances": _geometry_instances.duplicate(true),
 		"geometry_digest": "",
@@ -887,6 +891,7 @@ func capture(root_node: Node, opts: Dictionary = {}) -> Dictionary:
 		"dynamic_surfaces": _dynamic_surfaces.duplicate(true),
 		"fallback_instances": _fallback_instances.duplicate(true),
 		"first_person_viewmodel": viewmodel_data,
+		"light_state": _extract_light_state(root_node),
 		"hud_snapshot": hud_data,
 		"primitive_mesh_audit": primitive_audit,
 		"coverage_metrics": coverage_metrics,
@@ -1174,6 +1179,11 @@ func _find_player_node(root_node: Node) -> Node:
 
 
 func _find_active_camera(root_node: Node, player_node: Node) -> Camera3D:
+	if root_node.is_inside_tree():
+		var viewport: Viewport = root_node.get_viewport()
+		var current: Camera3D = viewport.get_camera_3d() if viewport != null else null
+		if current != null and (current == root_node or root_node.is_ancestor_of(current)):
+			return current
 	if player_node != null:
 		var pcam: Variant = player_node.get("camera")
 		if pcam is Camera3D and is_instance_valid(pcam):
@@ -1181,12 +1191,6 @@ func _find_active_camera(root_node: Node, player_node: Node) -> Camera3D:
 		var nested: Node = player_node.get_node_or_null("SpringArm3D/Camera3D")
 		if nested is Camera3D:
 			return nested as Camera3D
-	if root_node.is_inside_tree():
-		var vp: Viewport = root_node.get_viewport()
-		if vp != null:
-			var vcam: Camera3D = vp.get_camera_3d()
-			if vcam != null and is_instance_valid(vcam):
-				return vcam
 	var stack: Array[Node] = [root_node]
 	while not stack.is_empty():
 		var cur: Node = stack.pop_back()
@@ -1213,7 +1217,7 @@ func _extract_camera(root_node: Node, player_node: Node, opts: Dictionary) -> Di
 	var pitch_deg: float = 0.0
 
 	if cam != null:
-		cam_xform = cam.global_transform if cam.is_inside_tree() else _compute_world_xform_relative(cam, root_node)
+		cam_xform = cam.get_camera_transform() if cam.is_inside_tree() else _compute_world_xform_relative(cam, root_node)
 		cam_pos = cam_xform.origin
 		cam_fwd = (-cam_xform.basis.z).normalized()
 		cam_up = cam_xform.basis.y.normalized()
@@ -1231,7 +1235,8 @@ func _extract_camera(root_node: Node, player_node: Node, opts: Dictionary) -> Di
 				var cinfo: Dictionary = cinfo_raw as Dictionary
 				mode_str = "first_person" if bool(cinfo.get("is_first_person", mode_str == "first_person")) else "third_person"
 				eye_h = float(cinfo.get("eye_height_m", eye_h))
-				fov_deg = float(cinfo.get("fov_deg", fov_deg))
+				if cam == null:
+					fov_deg = float(cinfo.get("fov_deg", fov_deg))
 				heading_deg = float(cinfo.get("heading_deg", heading_deg))
 				pitch_deg = float(cinfo.get("pitch_deg", pitch_deg))
 
@@ -1262,7 +1267,7 @@ func _extract_camera(root_node: Node, player_node: Node, opts: Dictionary) -> Di
 	if opts.has("viewport_size") and opts["viewport_size"] is Vector2:
 		vp_size = opts["viewport_size"] as Vector2
 	elif root_node.is_inside_tree():
-		var vp: Viewport = root_node.get_viewport()
+		var vp: Viewport = cam.get_viewport() if cam != null and cam.is_inside_tree() else root_node.get_viewport()
 		if vp != null:
 			var vr: Vector2 = vp.get_visible_rect().size
 			if vr.x >= 64.0 and vr.y >= 64.0:
@@ -1278,6 +1283,10 @@ func _extract_camera(root_node: Node, player_node: Node, opts: Dictionary) -> Di
 		"fov_deg": _r4(fov_deg),
 		"near": _r4(near_m),
 		"far": _r4(far_m),
+		"projection": int(cam.projection) if cam != null else int(Camera3D.PROJECTION_PERSPECTIVE),
+		"keep_aspect": int(cam.keep_aspect) if cam != null else int(Camera3D.KEEP_HEIGHT),
+		"cull_mask": cam.cull_mask if cam != null else 0,
+		"source_node_path": _compute_node_path_from_root(cam, root_node) if cam != null else "",
 		"mode": mode_str,
 		"eye_height_m": _r4(eye_h),
 		"heading_deg": _r4(heading_deg),
@@ -1473,14 +1482,17 @@ func _build_effective_lighting_state(root_node: Node, runtime_meta: Dictionary, 
 	# 1. Resolve unified lighting authority (Priority: capture_effective_lighting_state -> get_active_lighting_frame -> live scene nodes)
 	var auth_src: String = "live_scene_nodes"
 	var auth_dict: Dictionary = {}
+	var direction_readback: Dictionary = {}
 	if root_node.has_method("capture_effective_lighting_state"):
 		var raw_l: Variant = root_node.call("capture_effective_lighting_state")
 		if raw_l is Dictionary and not (raw_l as Dictionary).is_empty():
+			direction_readback = (raw_l as Dictionary).get("sun_direction_readback", {}) as Dictionary
 			auth_dict = _sanitize_dict_for_json(raw_l as Dictionary)
 			auth_src = "world.capture_effective_lighting_state"
 	if auth_dict.is_empty() and comp_rt != null and comp_rt.has_method("capture_effective_lighting_state"):
 		var raw_l2: Variant = comp_rt.call("capture_effective_lighting_state")
 		if raw_l2 is Dictionary and not (raw_l2 as Dictionary).is_empty():
+			direction_readback = (raw_l2 as Dictionary).get("sun_direction_readback", {}) as Dictionary
 			auth_dict = _sanitize_dict_for_json(raw_l2 as Dictionary)
 			auth_src = "composition_runtime.capture_effective_lighting_state"
 	if auth_dict.is_empty() and root_node.has_method("get_active_lighting_frame"):
@@ -1537,9 +1549,23 @@ func _build_effective_lighting_state(root_node: Node, runtime_meta: Dictionary, 
 	var sdfgi_enabled: bool = false
 	var ssr_enabled: bool = false
 	var glow_enabled: bool = false
+	var native_atmosphere: bool = SeedLightingFrame.uses_native_atmosphere(world_env)
+	var environment_state: Dictionary = {}
 
 	if world_env != null and is_instance_valid(world_env) and world_env.environment != null:
 		var env: Environment = world_env.environment
+		var sky_material: Material = env.sky.sky_material if env.sky != null else null
+		environment_state = {
+			"node_path": _compute_node_path_from_root(world_env, root_node),
+			"sky_material_type": sky_material.get_class() if sky_material != null else "",
+			"fog_enabled": env.fog_enabled,
+			"fog_density": env.fog_density,
+			"fog_light_color": _color_rgb_arr(env.fog_light_color),
+			"fog_sun_scatter": env.fog_sun_scatter,
+			"fog_aerial_perspective": env.fog_aerial_perspective,
+			"volumetric_fog_enabled": env.volumetric_fog_enabled,
+			"volumetric_fog_density": env.volumetric_fog_density,
+		}
 		tonemap_mode = int(env.tonemap_mode)
 		tonemap_exposure = env.tonemap_exposure
 		tonemap_white = env.tonemap_white
@@ -1594,17 +1620,18 @@ func _build_effective_lighting_state(root_node: Node, runtime_meta: Dictionary, 
 			var wv: Variant = wst.get("wind_vector", null)
 			if wv is Vector3:
 				wind_vec = wv as Vector3
-			if bool(wst.get("volumetric_fog_enabled", false)):
+			if environment_state.is_empty() and bool(wst.get("volumetric_fog_enabled", false)):
 				vol_fog_enabled = true
 				vol_fog_density = float(wst.get("volumetric_fog_density", vol_fog_density))
 				fog_aniso = float(wst.get("volumetric_fog_anisotropy", fog_aniso))
 
 	# Merge unified authority over raw node readback when present
 	var eff_sun_dir: Vector3 = live_sun_dir
-	if auth_dict.has("sun_dir"):
-		var cand_s: Vector3 = _parse_vec3(auth_dict["sun_dir"], live_sun_dir)
-		if cand_s.length_squared() > 1e-6:
-			eff_sun_dir = cand_s.normalized()
+	var auth_sun: Dictionary = auth_dict.get("sun", {}) as Dictionary
+	var requested_sun_value: Variant = direction_readback.get("resolved_direction", auth_sun.get("resolved_direction", auth_dict.get("sun_dir", null)))
+	var requested_sun_dir: Vector3 = _parse_vec3(requested_sun_value, Vector3.ZERO)
+	if not (native_atmosphere and has_live_sun) and requested_sun_dir.length_squared() > 1e-6:
+		eff_sun_dir = requested_sun_dir.normalized()
 	var eff_sun_col: Array[float] = _parse_rgb_arr(auth_dict.get("sun_color", null), sun_col)
 	var eff_sun_energy: float = float(auth_dict.get("sun_energy", sun_energy))
 	var eff_shadow_enabled: bool = bool(auth_dict.get("sun_shadow_enabled", shadow_enabled))
@@ -1631,6 +1658,17 @@ func _build_effective_lighting_state(root_node: Node, runtime_meta: Dictionary, 
 	var eff_weather: String = str(auth_dict.get("weather_mode", weather_mode))
 	var eff_preset_id: String = str(auth_dict.get("preset_id", ""))
 	var eff_quality: String = str(auth_dict.get("quality_tier", runtime_meta.get("quality_tier", "High")))
+	var auth_atmo: Dictionary = auth_dict.get("atmosphere", {}) as Dictionary
+	if not auth_atmo.is_empty():
+		eff_sky_top = _parse_rgb_arr(auth_atmo.get("sky_top_color", null), sky_top)
+		eff_sky_horizon = _parse_rgb_arr(auth_atmo.get("sky_horizon_color", null), sky_horizon)
+		eff_gnd_horizon = _parse_rgb_arr(auth_atmo.get("ground_horizon_color", null), ground_horizon)
+	if native_atmosphere and not environment_state.is_empty():
+		eff_vol_fog = vol_fog_enabled
+		eff_vol_fog_density = vol_fog_density
+		eff_vol_fog_len = vol_fog_length_m
+		eff_fog_col = _color_rgb_arr(fog_col)
+		eff_fog_aniso = fog_aniso
 
 	var shadow_splits: int = 1
 	if eff_shadow_mode == int(DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS):
@@ -1640,17 +1678,29 @@ func _build_effective_lighting_state(root_node: Node, runtime_meta: Dictionary, 
 	var shadow_atlas_size: int = int(auth_dict.get("shadow_atlas_size", int(ProjectSettings.get_setting("rendering/lights_and_shadows/directional_shadow/size", 4096))))
 
 	# 2. Resolve unified single-pass aerial atmosphere state (NEVER let stale Horizon material overwrite sun_dir!)
-	var aerial_comp: Object = _find_active_aerial_compositor(root_node, world_env, comp_rt)
+	var aerial_comp: CompositorEffect = _find_active_aerial_compositor(world_env)
 	var single_pass_active: bool = false
-	var aerial_src: String = "unified_lighting_frame"
+	var aerial_src: String = "world_environment" if native_atmosphere else "unified_lighting_frame"
 	var aerial_beta0: float = 0.00034
 	var aerial_scale_h: float = 320.0
 	var aerial_near_start: float = 180.0
 	var aerial_air_color: Array[float] = eff_sky_horizon.duplicate()
 	var aerial_sun_inscatter: Array[float] = eff_sun_col.duplicate()
-	var aerial_daylight: float = float(auth_dict.get("daylight_factor", clampf((eff_sun_dir.y + 0.08) / 0.52, 0.0, 1.0)))
+	# The live light can point to the moon. Use the applied frame's solar state
+	# for daylight and preserve the live direction separately for illumination.
+	var applied_frame: Dictionary = SeedLightingFrame.get_last_applied_frame(world_env, sun_light) if world_env != null else {}
+	var applied_sun: Dictionary = applied_frame.get("sun", {}) as Dictionary
+	var applied_metrics: Dictionary = applied_frame.get("metrics", {}) as Dictionary
+	var solar_elev_rad: float = float(applied_sun.get("solar_elevation_rad", asin(clampf(eff_sun_dir.y, -1.0, 1.0))))
+	var solar_height: float = sin(solar_elev_rad)
+	var fallback_daylight: float = float(auth_dict.get("daylight_factor", clampf((solar_height + 0.08) / 0.52, 0.0, 1.0)))
+	var aerial_daylight: float = float(applied_metrics.get("daylight_factor", fallback_daylight))
 	var comp_sun_dir := Vector3.ZERO
 	var has_comp_sun: bool = false
+	if native_atmosphere and not environment_state.is_empty():
+		aerial_beta0 = float(environment_state["fog_density"]) if env_fog_enabled else 0.0
+		aerial_air_color = environment_state["fog_light_color"] as Array[float]
+		aerial_near_start = 0.0
 
 	if aerial_comp != null:
 		_has_aerial_compositor = true
@@ -1673,15 +1723,12 @@ func _build_effective_lighting_state(root_node: Node, runtime_meta: Dictionary, 
 					aerial_air_color = _color_rgb_arr(ap["sky_horizon_linear"] as Color)
 				if ap.has("sun_color_linear") and ap["sun_color_linear"] is Color:
 					aerial_sun_inscatter = _color_rgb_arr(ap["sun_color_linear"] as Color)
-	elif bool(auth_dict.get("single_pass_compositor_active", false)) or bool((auth_dict.get("aerial_uniforms", {}) as Dictionary).get("single_pass_active", false)) or bool((auth_dict.get("aerial_uniforms", {}) as Dictionary).get("single_pass_compositor_active", false)):
-		single_pass_active = true
-		_has_aerial_compositor = true
 
 	# 3. Audit Horizon material & scene light nodes for divergence WITHOUT polluting effective_lighting!
 	var divergence_flags: Array[String] = []
 	var sun_light_div_deg: float = 0.0
-	if has_live_sun:
-		sun_light_div_deg = _angle_deg_between(eff_sun_dir, live_sun_dir)
+	if has_live_sun and requested_sun_dir.length_squared() > 1e-6:
+		sun_light_div_deg = _angle_deg_between(requested_sun_dir, live_sun_dir)
 		if sun_light_div_deg > 0.1:
 			divergence_flags.append("sun_light_diverges_from_unified_frame")
 
@@ -1691,7 +1738,16 @@ func _build_effective_lighting_state(root_node: Node, runtime_meta: Dictionary, 
 		if comp_sun_div_deg > 0.1:
 			divergence_flags.append("compositor_sun_dir_diverges_from_unified_frame")
 
-	var horizon_audit: Dictionary = _audit_horizon_material_divergence(root_node, eff_sun_dir, single_pass_active)
+	var shader_sun_value: Variant = direction_readback.get("shader_global_direction", auth_atmo.get("shader_global_sun_direction", auth_dict.get("shader_global_sun_direction", null)))
+	var shader_sun_dir: Vector3 = _parse_vec3(shader_sun_value, Vector3.ZERO)
+	var shader_sun_div_deg: float = _angle_deg_between(eff_sun_dir, shader_sun_dir)
+	if native_atmosphere and shader_sun_dir.length_squared() <= 1e-6:
+		divergence_flags.append("shader_global_sun_direction_unobserved")
+	elif shader_sun_div_deg > 0.1:
+		divergence_flags.append("shader_global_sun_dir_diverges_from_effective_lighting")
+
+	var environment_fog_active: bool = env_fog_enabled or vol_fog_enabled
+	var horizon_audit: Dictionary = _audit_horizon_material_divergence(root_node, eff_sun_dir, environment_fog_active or single_pass_active)
 	var hz_div_deg: float = float(horizon_audit.get("horizon_sun_dir_divergence_deg", 0.0))
 	var stale_hz_detected: bool = bool(horizon_audit.get("stale_horizon_override_detected", false))
 	var double_fog_count: int = int(horizon_audit.get("double_fog_count", 0))
@@ -1699,19 +1755,22 @@ func _build_effective_lighting_state(root_node: Node, runtime_meta: Dictionary, 
 		var hfs: String = str(hf)
 		if not hfs.is_empty() and not divergence_flags.has(hfs):
 			divergence_flags.append(hfs)
-	if single_pass_active and env_fog_enabled:
+	if single_pass_active and environment_fog_active:
 		double_fog_count += 1
 		if not divergence_flags.has("legacy_env_fog_enabled_with_single_pass_compositor"):
 			divergence_flags.append("legacy_env_fog_enabled_with_single_pass_compositor")
 
-	var max_div_deg: float = maxf(sun_light_div_deg, maxf(comp_sun_div_deg, hz_div_deg))
+	var max_div_deg: float = maxf(maxf(sun_light_div_deg, shader_sun_div_deg), maxf(comp_sun_div_deg, hz_div_deg))
+	var serialized_sun_dir: Array[float] = _vec3_arr(eff_sun_dir)
+	var snapshot_rounding_deg: float = _angle_deg_between(eff_sun_dir, _parse_vec3(serialized_sun_dir, Vector3.ZERO))
 	var has_divergence: bool = (not divergence_flags.is_empty()) or (max_div_deg > 0.1) or (double_fog_count > 0)
+	var active_fog_passes: int = int(environment_fog_active) + int(single_pass_active) + int(horizon_audit["horizon_material_aerial_fog_enabled"])
 
 	var aerial_uniforms: Dictionary = {
 		"source": aerial_src,
 		"single_pass_compositor_active": single_pass_active,
 		"aerial_fog_enabled": true if single_pass_active else (eff_vol_fog or env_fog_enabled),
-		"aerial_beta0": _r4(aerial_beta0),
+		"aerial_beta0": aerial_beta0,
 		"aerial_scale_height_m": _r4(aerial_scale_h),
 		"aerial_near_start_m": _r4(aerial_near_start),
 		"aerial_sun_dir": _vec3_arr(eff_sun_dir),
@@ -1737,7 +1796,7 @@ func _build_effective_lighting_state(root_node: Node, runtime_meta: Dictionary, 
 	var water_style: String = "stylized" if water_style_id == 1 else "optical"
 	var sky_preset: String = str(auth_dict.get("sky_preset", ""))
 	if not (sky_preset in ["day", "sundown", "post_rain"]):
-		sky_preset = _resolve_sky_preset(opts, eff_day_phase, eff_weather, wet_gloss_01, eff_sun_dir.y)
+		sky_preset = _resolve_sky_preset(opts, eff_day_phase, eff_weather, wet_gloss_01, solar_height)
 
 	var disp_name: String = DisplayServer.get_name()
 	var is_headless: bool = OS.has_feature("headless") or disp_name.to_lower() == "headless"
@@ -1759,9 +1818,18 @@ func _build_effective_lighting_state(root_node: Node, runtime_meta: Dictionary, 
 		"quality_tier": eff_quality,
 		"time_of_day_h": _r4(float(auth_dict.get("time_of_day_h", eff_day_phase * 24.0))),
 		"day_phase01": _r4(eff_day_phase),
-		"sun_dir": _vec3_arr(eff_sun_dir),
+		"solar_elevation_deg": _r4(rad_to_deg(solar_elev_rad)),
+		"is_night": bool(applied_metrics.get("is_night", false)),
+		"sun_dir": serialized_sun_dir,
+		"sun_direction_readback": {
+			"effective_direction": [eff_sun_dir.x, eff_sun_dir.y, eff_sun_dir.z],
+			"resolved_direction": direction_readback.get("resolved_direction", []),
+			"shader_global_direction": direction_readback.get("shader_global_direction", []),
+			"snapshot_rounding_deg": snapshot_rounding_deg,
+		},
 		"sun_color": eff_sun_col,
 		"sun_energy": _r4(eff_sun_energy),
+		"sun_angular_distance_deg": sun_light.light_angular_distance if has_live_sun else 0.0,
 		"sun_shadow_enabled": eff_shadow_enabled,
 		"sun_shadow_max_distance_m": _r4(eff_shadow_dist),
 		"sun_shadow_mode": eff_shadow_mode,
@@ -1774,7 +1842,13 @@ func _build_effective_lighting_state(root_node: Node, runtime_meta: Dictionary, 
 		"ambient_energy": _r4(eff_ambient_energy),
 		"ambient_sky_contribution": _r4(eff_ambient_sky_contrib),
 		"fog_enabled": env_fog_enabled or eff_vol_fog,
-		"legacy_env_fog_enabled": env_fog_enabled,
+		"fog_backend": "native" if native_atmosphere else "legacy",
+		"world_environment": environment_state,
+		"native_fog_enabled": native_atmosphere and env_fog_enabled,
+		"native_volumetric_fog_enabled": native_atmosphere and vol_fog_enabled,
+		"active_fog_passes": active_fog_passes,
+		"legacy_env_fog_enabled": env_fog_enabled and not native_atmosphere,
+		"seed_sun_dir": _vec3_arr(shader_sun_dir) if shader_sun_dir.length_squared() > 1e-6 else [],
 		"fog_density": _r4(eff_vol_fog_density),
 		"fog_color": eff_fog_col,
 		"fog_anisotropy": _r4(eff_fog_aniso),
@@ -1811,11 +1885,14 @@ func _build_effective_lighting_state(root_node: Node, runtime_meta: Dictionary, 
 		},
 		"divergence": {
 			"has_divergence": has_divergence,
-			"max_sun_dir_divergence_deg": _r4(max_div_deg),
-			"sun_light_divergence_deg": _r4(sun_light_div_deg),
-			"compositor_sun_dir_divergence_deg": _r4(comp_sun_div_deg),
-			"horizon_sun_dir_divergence_deg": _r4(hz_div_deg),
+			"max_sun_dir_divergence_deg": max_div_deg,
+			"sun_light_divergence_deg": sun_light_div_deg,
+			"shader_global_sun_dir_divergence_deg": shader_sun_div_deg,
+			"compositor_sun_dir_divergence_deg": comp_sun_div_deg,
+			"horizon_sun_dir_divergence_deg": hz_div_deg,
 			"horizon_material_present": bool(horizon_audit.get("horizon_material_present", false)),
+			"horizon_shader_path": horizon_audit.get("horizon_shader_path", ""),
+			"horizon_sun_direction_source": horizon_audit.get("horizon_sun_direction_source", ""),
 			"horizon_material_sun_dir": horizon_audit.get("horizon_material_sun_dir", []),
 			"horizon_material_aerial_fog_enabled": bool(horizon_audit.get("horizon_material_aerial_fog_enabled", false)),
 			"stale_horizon_override_detected": stale_hz_detected,
@@ -1825,19 +1902,15 @@ func _build_effective_lighting_state(root_node: Node, runtime_meta: Dictionary, 
 	}
 
 
-func _find_active_aerial_compositor(root_node: Node, world_env: WorldEnvironment, comp_rt: Object) -> Object:
+func _find_active_aerial_compositor(world_env: WorldEnvironment) -> CompositorEffect:
 	if world_env != null and is_instance_valid(world_env) and world_env.compositor != null:
 		for eff: CompositorEffect in world_env.compositor.compositor_effects:
-			if eff != null and eff.has_method("get_aerial_params"):
+			if eff != null and eff.enabled and eff.has_method("get_aerial_params"):
 				return eff
-	if comp_rt != null:
-		var ac_v: Variant = comp_rt.get("_aerial_compositor")
-		if ac_v is Object and is_instance_valid(ac_v) and (ac_v as Object).has_method("get_aerial_params"):
-			return ac_v as Object
 	return null
 
 
-func _audit_horizon_material_divergence(root_node: Node, eff_sun_dir: Vector3, single_pass_active: bool) -> Dictionary:
+func _audit_horizon_material_divergence(root_node: Node, eff_sun_dir: Vector3, other_fog_active: bool) -> Dictionary:
 	var out: Dictionary = {
 		"horizon_material_present": false,
 		"horizon_material_sun_dir": [],
@@ -1851,25 +1924,35 @@ func _audit_horizon_material_divergence(root_node: Node, eff_sun_dir: Vector3, s
 	if hz == null or not is_instance_valid(hz) or not hz.has_method("get_aerial_material"):
 		return out
 	var mat_v: Variant = hz.call("get_aerial_material")
-	if not (mat_v is ShaderMaterial):
-		return out
-	var sm: ShaderMaterial = mat_v as ShaderMaterial
-	out["horizon_material_present"] = true
 	var flags: Array[String] = []
-	var hz_fog_v: Variant = sm.get_shader_parameter("aerial_fog_enabled")
-	var hz_fog: bool = bool(hz_fog_v) if hz_fog_v != null else false
-	out["horizon_material_aerial_fog_enabled"] = hz_fog
-	if single_pass_active and hz_fog:
-		out["double_fog_count"] = 1
-		out["stale_horizon_override_detected"] = true
-		flags.append("horizon_material_double_fog_enabled")
-
-	var hz_sun_v: Variant = sm.get_shader_parameter("aerial_sun_dir")
+	var hz_sun_v: Variant = null
+	if mat_v is ShaderMaterial:
+		var sm: ShaderMaterial = mat_v as ShaderMaterial
+		out["horizon_material_present"] = true
+		if sm.shader != null:
+			out["horizon_shader_path"] = sm.shader.resource_path
+			var code: String = sm.shader.code
+			# ShaderMaterial can retain parameters when its shader changes. Only
+			# the legacy aerial program owns local sun and fog uniforms.
+			var uses_aerial_include: bool = code.contains("seed_horizon_aerial.gdshaderinc") and not code.contains("#define SEED_DISTANT_NATIVE")
+			if uses_aerial_include or code.contains("uniform bool aerial_fog_enabled"):
+				var hz_fog: bool = sm.get_shader_parameter("aerial_fog_enabled") == true
+				out["horizon_material_aerial_fog_enabled"] = hz_fog
+				if other_fog_active and hz_fog:
+					out["double_fog_count"] = 1
+					out["stale_horizon_override_detected"] = true
+					flags.append("horizon_material_double_fog_enabled")
+			if uses_aerial_include or code.contains("uniform vec3 aerial_sun_dir"):
+				hz_sun_v = sm.get_shader_parameter("aerial_sun_dir")
+				out["horizon_sun_direction_source"] = "local_shader_uniform"
+	if hz_sun_v == null and hz.has_method("get_effective_sun_direction"):
+		hz_sun_v = hz.call("get_effective_sun_direction")
+		out["horizon_sun_direction_source"] = "live_horizon_sync"
 	if hz_sun_v is Vector3 and (hz_sun_v as Vector3).length_squared() > 1e-6:
 		var hz_sun: Vector3 = (hz_sun_v as Vector3).normalized()
 		out["horizon_material_sun_dir"] = _vec3_arr(hz_sun)
 		var div_deg: float = _angle_deg_between(eff_sun_dir, hz_sun)
-		out["horizon_sun_dir_divergence_deg"] = _r4(div_deg)
+		out["horizon_sun_dir_divergence_deg"] = div_deg
 		if div_deg > 0.1:
 			out["stale_horizon_override_detected"] = true
 			flags.append("horizon_sun_dir_diverges_from_effective_lighting")
@@ -1929,8 +2012,7 @@ func _extract_lighting_and_atmosphere(_root_node: Node, _opts: Dictionary, eff_l
 static func _angle_deg_between(a: Vector3, b: Vector3) -> float:
 	if a.length_squared() < 1e-8 or b.length_squared() < 1e-8:
 		return 0.0
-	var d: float = clampf(a.normalized().dot(b.normalized()), -1.0, 1.0)
-	return rad_to_deg(acos(d))
+	return rad_to_deg(a.angle_to(b))
 
 
 static func _parse_rgb_arr(raw: Variant, fallback: Color) -> Array[float]:
@@ -3565,6 +3647,11 @@ func _extract_first_person_viewmodel(root_node: Node, player_node: Node) -> Dict
 			"mesh_count": s_meshes,
 		})
 
+	var native_pose: Dictionary = {}
+	if player_node != null and player_node.has_method("get_fp_viewmodel_snapshot"):
+		var pose_v: Variant = player_node.call("get_fp_viewmodel_snapshot")
+		if pose_v is Dictionary:
+			native_pose = _sanitize_dict_for_json(pose_v as Dictionary)
 	return {
 		"mounted": vm_root != null and is_instance_valid(vm_root),
 		"visible": vm_root.visible if (vm_root != null and is_instance_valid(vm_root)) else bool(vm_state.get("visible", false)),
@@ -3587,12 +3674,48 @@ func _extract_first_person_viewmodel(root_node: Node, player_node: Node) -> Dict
 		"real_slot_count": real_slot_count,
 		"total_slots": HOTBAR_SLOTS.size(),
 		"viewmodel_primitive_count": vm_prim_count,
+		"native_pose": native_pose,
 	}
 
 
 # ============================================================================
 # Live Freeport SeedHud + Dialogue/Panels + UI Compliance Audit
 # ============================================================================
+
+func _extract_light_state(root_node: Node) -> Dictionary:
+	var omni_lights: Array[Dictionary] = []
+	for node: Node in root_node.find_children("*", "OmniLight3D", true, false):
+		var light: OmniLight3D = node as OmniLight3D
+		var light_path: String = _compute_node_path_from_root(light, root_node)
+		var fixture: Node = light.get_parent()
+		var fixture_id: String = ""
+		if fixture != null:
+			fixture_id = str(fixture.get_meta("fixture_id", fixture.get_meta("entry_id", fixture.name)))
+		omni_lights.append({
+			"node_path": light_path,
+			"fixture_id": str(light.get_meta("fixture_id", fixture_id)),
+			"fixture_socket_id": str(light.get_meta("fixture_socket_id", "")),
+			"position": _vec3_arr(_compute_node_world_xform(light, root_node).origin),
+			"color": _color_rgb_arr(light.light_color),
+			"energy": light.light_energy,
+			"range": light.omni_range,
+			"attenuation": light.omni_attenuation,
+			"shadow_enabled": light.shadow_enabled,
+			"negative": light.light_negative,
+			"cull_mask": light.light_cull_mask,
+			"visible": light.is_visible_in_tree(),
+		})
+	omni_lights.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return str(a["node_path"]) < str(b["node_path"]))
+	var state: Dictionary = {"source": "live_omni_lights", "omni_lights": omni_lights}
+	if root_node.has_method("get_fixture_lighting_status"):
+		state["fixtures"] = _sanitize_dict_for_json(root_node.call("get_fixture_lighting_status") as Dictionary)
+	return state
+
+
+func _control_capture_rect(control: Control) -> Dictionary:
+	var rect: Rect2 = control.get_global_rect()
+	return {"x": rect.position.x, "y": rect.position.y, "width": rect.size.x, "height": rect.size.y}
+
 
 func _extract_hud_snapshot(root_node: Node) -> Dictionary:
 	var hud_node: Node = root_node.get_node_or_null("SeedHud")
@@ -3604,6 +3727,30 @@ func _extract_hud_snapshot(root_node: Node) -> Dictionary:
 		var raw: Variant = hud_node.call("get_hud_snapshot")
 		if raw is Dictionary:
 			snap = _sanitize_dict_for_json(raw as Dictionary)
+	if hud_node != null and hud_node.has_method("get_event_log_snapshot"):
+		var dock: Dictionary = _sanitize_dict_for_json(hud_node.call("get_event_log_snapshot") as Dictionary)
+		dock["expanded"] = bool(dock.get("open", false))
+		var toggle: Control = _find_node_by_name(hud_node, "DiceLogToggleChip") as Control
+		dock["visible"] = toggle != null and toggle.is_visible_in_tree()
+		dock["screen_rect_px"] = dock.get("rect", {})
+		var rows: Array[Dictionary] = []
+		for raw_row: Variant in dock.get("visible_rows", []) as Array:
+			if raw_row is Dictionary:
+				var row: Dictionary = (raw_row as Dictionary).duplicate()
+				row["text"] = row.get("message", "")
+				rows.append(row)
+		dock["rows"] = rows
+		snap["event_dock"] = dock
+		var reticle: Control = hud_node.get("_reticle_canvas") as Control
+		if reticle != null:
+			snap["crosshair_visible"] = reticle.is_visible_in_tree()
+			snap["crosshair_screen_rect_px"] = _control_capture_rect(reticle)
+		var prompt: Control = hud_node.get("_interact_panel") as Control
+		if prompt != null:
+			var hotbar_data: Dictionary = snap.get("hotbar", {}) as Dictionary
+			var interaction_prompt: Dictionary = hotbar_data.get("interaction_prompt", {}) as Dictionary
+			interaction_prompt["visible"] = prompt.is_visible_in_tree()
+			interaction_prompt["screen_rect_px"] = _control_capture_rect(prompt)
 
 	# Augment with live NPC dialogue state
 	var dialogue_state: Dictionary = {
@@ -4143,6 +4290,12 @@ func _inspect_subtree_material_fidelity(root_n: Node3D, root_path: String) -> Di
 		first_cast_mode = "on"
 	if primary_mat_key.is_empty():
 		primary_mat_key = "glb::%s::%s" % [mat_hint, alpha_mode]
+		if not _material_manifest.has(primary_mat_key):
+			_material_manifest[primary_mat_key] = {
+				"material_key": primary_mat_key,
+				"kind": "gltf_embedded",
+				"material_source": "glb_primitive_materials",
+			}
 
 	return {
 		"material_hint": mat_hint,
@@ -4185,6 +4338,8 @@ static func inspect_material_fidelity(
 	var albedo_tex_path: String = ""
 	var albedo_tex_dims: Array[int] = []
 	var albedo_tex_png_b64: String = ""
+	var ground_cover_atlas_columns: float = 1.0
+	var ground_cover_atlas_offset: float = 0.0
 	var shader_path: String = ""
 	var shader_params: Dictionary = {}
 	var mat_class: String = eff_mat.get_class() if eff_mat != null else "DefaultMaterial"
@@ -4197,6 +4352,8 @@ static func inspect_material_fidelity(
 	var roughness_val: float = 0.82
 	var metallic_val: float = 0.04
 	var vcol_as_albedo: bool = false
+	var emission_color: Array[float] = [0.0, 0.0, 0.0]
+	var emission_energy: float = 0.0
 
 	var helper := SeedSceneSnapshotExporter.new()
 	var shader_role: String = helper._classify_shader_role(eff_mat, node_path, mesh)
@@ -4207,6 +4364,14 @@ static func inspect_material_fidelity(
 		if sm.shader != null:
 			shader_path = sm.shader.resource_path
 			var scode: String = sm.shader.code
+			if shader_role == "seed_flora_sprig_wind":
+				var atlas_columns: Variant = sm.get_shader_parameter("ground_cover_atlas_columns")
+				var atlas_offset: Variant = sm.get_shader_parameter("ground_cover_atlas_offset")
+				if atlas_columns is float:
+					ground_cover_atlas_columns = float(atlas_columns)
+				if atlas_offset is float:
+					ground_cover_atlas_offset = float(atlas_offset)
+			var max_cutout_texture_extent: int = 128 if ground_cover_atlas_columns > 1.0 else 64
 			var scode_low: String = scode.to_lower()
 			var rmode_line: String = _extract_render_mode_clause(scode_low)
 			if rmode_line.contains("cull_disabled"):
@@ -4216,10 +4381,7 @@ static func inspect_material_fidelity(
 			if scode.contains("ALPHA_SCISSOR_THRESHOLD"):
 				alpha_mode = "scissor"
 				alpha_cutoff = _resolve_shader_alpha_cutoff(sm, scode)
-			elif rmode_line.contains("blend_mix") or rmode_line.contains("blend_add") or rmode_line.contains("blend_sub") or rmode_line.contains("blend_mul") or shader_role in ["seed_water_surface", "seed_waterfall_volume", "seed_glass", "seed_mist", "distance_haze", "voxel_atlas_translucent"]:
-				alpha_mode = "blend"
-				alpha_cutoff = 0.0
-			elif scode.contains("ALPHA ") or scode.contains("ALPHA="):
+			elif scode.contains("ALPHA ") or scode.contains("ALPHA=") or shader_role in ["seed_water_surface", "seed_waterfall_volume", "seed_glass", "seed_mist", "distance_haze", "voxel_atlas_translucent"]:
 				alpha_mode = "blend"
 				alpha_cutoff = 0.0
 
@@ -4249,7 +4411,7 @@ static func inspect_material_fidelity(
 						if albedo_tex_path.is_empty() and (uname.contains("albedo") or uname.contains("tex")):
 							albedo_tex_path = tex.resource_path
 						if alpha_mode == "scissor" and albedo_tex_png_b64.is_empty() and tex is Texture2D and (uname.contains("albedo") or uname.contains("tex")):
-							var t_info: Dictionary = _encode_small_procedural_texture_png(tex as Texture2D)
+							var t_info: Dictionary = _encode_small_procedural_texture_png(tex as Texture2D, max_cutout_texture_extent)
 							if not t_info.is_empty():
 								albedo_tex_dims = t_info["dims"] as Array[int]
 								albedo_tex_png_b64 = str(t_info["png_base64"])
@@ -4262,7 +4424,7 @@ static func inspect_material_fidelity(
 						has_textures = true
 						if albedo_tex_path.is_empty():
 							albedo_tex_path = (ft_v as Texture2D).resource_path
-						var ft_info: Dictionary = _encode_small_procedural_texture_png(ft_v as Texture2D)
+						var ft_info: Dictionary = _encode_small_procedural_texture_png(ft_v as Texture2D, max_cutout_texture_extent)
 						if not ft_info.is_empty():
 							albedo_tex_dims = ft_info["dims"] as Array[int]
 							albedo_tex_png_b64 = str(ft_info["png_base64"])
@@ -4274,6 +4436,9 @@ static func inspect_material_fidelity(
 		albedo_col = _color_rgba_arr(bm.albedo_color)
 		roughness_val = _r4(bm.roughness)
 		metallic_val = _r4(bm.metallic)
+		if bm.emission_enabled:
+			emission_color = _color_rgb_arr(bm.emission)
+			emission_energy = bm.emission_energy_multiplier
 		vcol_as_albedo = bm.vertex_color_use_as_albedo
 		double_sided = (bm.cull_mode == BaseMaterial3D.CULL_DISABLED)
 		receive_shadow = (not bm.disable_receive_shadows) and (bm.shading_mode != BaseMaterial3D.SHADING_MODE_UNSHADED)
@@ -4317,7 +4482,13 @@ static func inspect_material_fidelity(
 		"albedo_col": albedo_col if eff_mat is BaseMaterial3D else [],
 		"roughness": _r4(roughness_val),
 		"metallic": _r4(metallic_val),
+		"emission_color": emission_color,
+		"emission_energy": _r4(emission_energy),
+		"vertex_color_use_as_albedo": vcol_as_albedo,
 	}
+	if ground_cover_atlas_columns > 1.0:
+		key_sig_parts["ground_cover_atlas_columns"] = ground_cover_atlas_columns
+		key_sig_parts["ground_cover_atlas_offset"] = ground_cover_atlas_offset
 	var short_hash: String = _sha256_canonical(key_sig_parts).substr(0, 10)
 	var domain_suffix: String = ("::" + water_domain) if not water_domain.is_empty() else ""
 	var cut_suffix: String = (":%.2f" % alpha_cutoff) if alpha_mode == "scissor" else ""
@@ -4340,9 +4511,13 @@ static func inspect_material_fidelity(
 		"albedo_texture_path": albedo_tex_path,
 		"albedo_texture_dims": albedo_tex_dims,
 		"albedo_texture_png_base64": albedo_tex_png_b64,
+		"ground_cover_atlas_columns": ground_cover_atlas_columns,
+		"ground_cover_atlas_offset": ground_cover_atlas_offset,
 		"albedo_color": albedo_col,
 		"roughness": _r4(roughness_val),
 		"metallic": _r4(metallic_val),
+		"emission_color": emission_color,
+		"emission_energy": _r4(emission_energy),
 		"vertex_color_use_as_albedo": vcol_as_albedo,
 		"uses_vertex_wind": uses_vertex_wind,
 		"uses_backlight_sss": uses_backlight_sss,
@@ -4373,12 +4548,30 @@ func _inspect_and_register_material(
 		_custom_shader_count += 1
 	var mk: String = str(fid["material_key"])
 	if not _material_manifest.has(mk):
+		var role: String = str(fid["shader_role"])
+		var domain: String = str(fid["water_domain"])
+		var kind: String = "standard"
+		match role:
+			"seed_terrain_triplanar_pbr":
+				kind = "terrain_v5"
+			"seed_horizon_aerial", "seed_distant_relief":
+				kind = "horizon_v5"
+			"capital_cobble_relief":
+				kind = "cobble"
+			"seed_flora_sprig_wind":
+				kind = "foliage_card"
+			"seed_water_surface":
+				kind = "water"
+			"seed_waterfall_volume":
+				kind = "waterfall"
 		var m_entry: Dictionary = {
 			"material_key": mk,
+			"kind": kind,
+			"domain": domain if not domain.is_empty() else role,
 			"material_class": str(fid["material_class"]),
-			"shader_role": str(fid["shader_role"]),
+			"shader_role": role,
 			"shader_path": str(fid["shader_path"]),
-			"water_domain": str(fid["water_domain"]),
+			"water_domain": domain,
 			"alpha_mode": str(fid["alpha_mode"]),
 			"alpha_cutoff": float(fid["alpha_cutoff"]),
 			"receive_shadow": bool(fid["receive_shadow"]),
@@ -4388,6 +4581,14 @@ func _inspect_and_register_material(
 			"albedo_color": fid["albedo_color"],
 			"roughness": float(fid["roughness"]),
 			"metallic": float(fid["metallic"]),
+			"emission_color": fid["emission_color"],
+			"emission_energy": fid["emission_energy"],
+			"params": {
+				"color": fid["albedo_color"],
+				"roughness": fid["roughness"],
+				"metalness": fid["metallic"],
+				"useVertexColors": fid["vertex_color_use_as_albedo"],
+			},
 			"uses_vertex_wind": bool(fid["uses_vertex_wind"]),
 			"uses_backlight_sss": bool(fid["uses_backlight_sss"]),
 			"uses_instance_custom": bool(fid["uses_instance_custom"]),
@@ -4396,8 +4597,21 @@ func _inspect_and_register_material(
 			m_entry["albedo_texture_dims"] = fid["albedo_texture_dims"]
 		if not str(fid["albedo_texture_png_base64"]).is_empty():
 			m_entry["albedo_texture_png_base64"] = str(fid["albedo_texture_png_base64"])
+			if float(fid["ground_cover_atlas_columns"]) > 1.0:
+				m_entry["ground_cover_atlas_columns"] = fid["ground_cover_atlas_columns"]
+				m_entry["ground_cover_atlas_offset"] = fid["ground_cover_atlas_offset"]
 		_material_manifest[mk] = m_entry
 	return fid
+
+
+func _export_material_manifest() -> Dictionary:
+	var materials: Dictionary = _material_manifest.duplicate(true)
+	# Older headless tooling still looks up entries directly on the manifest.
+	var manifest: Dictionary = materials.duplicate()
+	manifest["schema"] = MATERIAL_MANIFEST_SCHEMA_VERSION
+	manifest["schema_version"] = SCHEMA_MAJOR_VERSION
+	manifest["materials"] = materials
+	return manifest
 
 
 static func _extract_render_mode_clause(code_lower: String) -> String:
@@ -4437,7 +4651,7 @@ static func _parse_shader_float_default(scode: String, uniform_name: String) -> 
 	return -1.0
 
 
-static func _encode_small_procedural_texture_png(tex: Texture2D) -> Dictionary:
+static func _encode_small_procedural_texture_png(tex: Texture2D, max_extent: int = 64) -> Dictionary:
 	if tex == null:
 		return {}
 	var img: Image = tex.get_image()
@@ -4445,7 +4659,7 @@ static func _encode_small_procedural_texture_png(tex: Texture2D) -> Dictionary:
 		return {}
 	var w: int = img.get_width()
 	var h: int = img.get_height()
-	if w <= 0 or h <= 0 or w > 64 or h > 64:
+	if w <= 0 or h <= 0 or w > max_extent or h > max_extent:
 		return {}
 	var png_buf: PackedByteArray = img.save_png_to_buffer()
 	if png_buf.is_empty():
@@ -5230,7 +5444,8 @@ func _run_camera_snapshot_export(
 		return {"ok": false, "error": "invalid_world_node"}
 
 	var probes_path: String = str(opts.get("probes_path", DEFAULT_CAMERA_PROBES_PATH))
-	var cam_spec: Dictionary = get_camera_spec(camera_id, probes_path)
+	var custom_spec: Dictionary = opts.get("camera_spec_override", {}) as Dictionary
+	var cam_spec: Dictionary = get_camera_spec(camera_id, probes_path) if custom_spec.is_empty() else custom_spec
 	if not bool(cam_spec.get("ok", false)):
 		return {"ok": false, "error": str(cam_spec.get("error", "camera_not_found"))}
 
@@ -5266,6 +5481,12 @@ func _run_camera_snapshot_export(
 	var settle_res: Dictionary = _settle_all_subsystems_for_camera(world, cam_xform, stream_focus_pos, cam_pos, fov_deg, eff_quality)
 	var settle_info: Dictionary = settle_res["settle_info"] as Dictionary
 	var refinement_readiness: Dictionary = settle_res["refinement_readiness"] as Dictionary
+	var stage_probe: Callable = opts.get("after_camera_settle", Callable()) as Callable
+	var stage_readback: Dictionary = {}
+	if stage_probe.is_valid():
+		stage_readback = stage_probe.call() as Dictionary
+		if not bool(stage_readback.get("ok", false)):
+			return {"ok": false, "error": "shot_stage_failed", "shot_stage": stage_readback}
 
 	# 3. Verify exact post-settle focus positions across ALL streaming subsystems
 	var focus_audit: Dictionary = _audit_subsystem_focus_drift(world, stream_focus_pos, cam_pos)
@@ -5286,13 +5507,8 @@ func _run_camera_snapshot_export(
 	dump_opts["look_at_pos"] = look_at_pos
 	dump_opts["fov_deg"] = fov_deg
 	dump_opts["far_m"] = far_m
-	dump_opts["camera_override"] = {
-		"position": _vec3_arr(cam_pos),
-		"forward": _vec3_arr(cam_basis_info["forward"] as Vector3),
-		"up": _vec3_arr(cam_basis_info["up"] as Vector3),
-		"fov_deg": fov_deg,
-		"far": far_m,
-	}
+	dump_opts.erase("after_camera_settle")
+	dump_opts["shot_stage"] = stage_readback
 	dump_opts["settle_info"] = settle_info
 	dump_opts["refinement_readiness_override"] = refinement_readiness
 	dump_opts["focus_audit"] = focus_audit
@@ -5327,7 +5543,8 @@ func _run_world_dump_export(root_node: Node, opts: Dictionary = {}) -> Dictionar
 
 	# Prepare binary buffer and frustum state for world_dump serialization
 	_bin_bytes = PackedByteArray()
-	_material_manifest = (snap_parsed.get("material_manifest", {}) as Dictionary).duplicate(true)
+	var snapshot_manifest: Dictionary = snap_parsed.get("material_manifest", {}) as Dictionary
+	_material_manifest = (snapshot_manifest.get("materials", {}) as Dictionary).duplicate(true)
 	var cam_dict: Dictionary = snap_parsed.get("camera", {}) as Dictionary
 	var cam_pos: Vector3 = _parse_vec3(opts.get("cam_pos", cam_dict.get("position", [0.0, 0.0, 0.0])), Vector3.ZERO)
 	var stream_focus_pos: Vector3 = _parse_vec3(opts.get("stream_focus_pos", cam_pos), cam_pos)
@@ -5393,6 +5610,8 @@ func _run_world_dump_export(root_node: Node, opts: Dictionary = {}) -> Dictionar
 	# 2a. Walk live scene tree for visible, in-frustum non-GLB ArrayMesh/PlaneMesh surfaces
 	var dump_mesh_nodes: Array[Dictionary] = []
 	_collect_world_mesh_candidates(root_node, "", false, true, Transform3D.IDENTITY, root_node.is_inside_tree(), frustum_active, frustum, dump_mesh_nodes)
+	if bool(opts.get("include_viewmodel_geometry", false)):
+		_collect_viewmodel_mesh_candidates(root_node, int(cam_dict.get("cull_mask", 0)), dump_mesh_nodes)
 	# Sort candidates by canonical geometry_instance_id BEFORE writing to _bin_bytes (load-order invariant!)
 	dump_mesh_nodes.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return str(a["geometry_instance_id"]) < str(b["geometry_instance_id"])
@@ -5410,6 +5629,16 @@ func _run_world_dump_export(root_node: Node, opts: Dictionary = {}) -> Dictionar
 			mesh_counts
 		)
 		if not rec.is_empty():
+			if cand.has("viewmodel_role"):
+				rec["viewmodel_role"] = cand["viewmodel_role"]
+				rec["source_glb_path"] = cand["source_glb_path"]
+				rec["layers"] = mi.layers
+			if mi.has_meta("near_resident_tiles"):
+				rec["horizon_residency"] = {
+					"near_tile_origin": mi.get_meta("near_tile_origin"),
+					"near_tile_size_m": mi.get_meta("near_tile_size_m"),
+					"near_resident_tiles": mi.get_meta("near_resident_tiles"),
+				}
 			array_meshes.append(rec)
 
 	# 2b. Export deduplicated, visible, in-frustum hydrated .glb assets honestly
@@ -5837,6 +6066,12 @@ func _run_world_dump_export(root_node: Node, opts: Dictionary = {}) -> Dictionar
 			"fov_deg": _r4(fov_deg),
 			"far_m": _r4(far_m),
 			"expected_tier": str(cam_spec.get("expected_tier", eff_quality)),
+			"world_transform_4x4": cam_dict.get("world_transform_4x4", []),
+			"near": cam_dict.get("near", 0.08),
+			"far": cam_dict.get("far", far_m),
+			"viewport": cam_dict.get("viewport", []),
+			"projection": cam_dict.get("projection", int(Camera3D.PROJECTION_PERSPECTIVE)),
+			"keep_aspect": cam_dict.get("keep_aspect", int(Camera3D.KEEP_HEIGHT)),
 		},
 		"provenance": (snap_parsed.get("provenance", {}) as Dictionary).duplicate(true),
 		"capture_provenance": {},
@@ -5846,7 +6081,7 @@ func _run_world_dump_export(root_node: Node, opts: Dictionary = {}) -> Dictionar
 		"aerial_uniforms": aerial_uniforms,
 		"surface_revision": surface_revision,
 		"refinement_readiness": refinement_readiness,
-		"material_manifest": _material_manifest.duplicate(true),
+		"material_manifest": _export_material_manifest(),
 		"visibility_summary": vis_sum,
 		"geometry_instances": (snap_parsed.get("geometry_instances", []) as Array).duplicate(true),
 		"geometry_digest": "",
@@ -5864,7 +6099,10 @@ func _run_world_dump_export(root_node: Node, opts: Dictionary = {}) -> Dictionar
 		"multimeshes": multimeshes,
 		"hydrated_assets": hydrated_assets,
 		"instanced_glb_batches": instanced_glb_batches,
+		"first_person_viewmodel": snap_parsed.get("first_person_viewmodel", {}),
+		"light_state": snap_parsed.get("light_state", {}),
 		"hud_snapshot": snap_parsed.get("hud_snapshot", {}),
+		"shot_stage": opts.get("shot_stage", {}),
 	}
 
 	var dump_geometry_digest: String = compute_geometry_digest(dump_payload, _bin_bytes)
@@ -6614,6 +6852,41 @@ func _index_multimesh_nodes_by_path(node: Node, parent_path: String, out_map: Di
 		_index_multimesh_nodes_by_path(ch, np, out_map)
 
 
+func _collect_viewmodel_mesh_candidates(root_node: Node, camera_mask: int, out_candidates: Array[Dictionary]) -> void:
+	var vm := _find_node_by_name(root_node, "FirstPersonViewmodelRoot") as Node3D
+	if vm == null or not vm.is_visible_in_tree():
+		return
+	var hand_root: Node = vm.get_node_or_null("ViewmodelRig/SculptedHandsRig")
+	var weapon_root: Node = vm.get_node_or_null("ViewmodelRig/RightGripAnchor")
+	for role: String in ["hand", "weapon"]:
+		var role_root: Node = hand_root if role == "hand" else weapon_root
+		if role_root == null:
+			continue
+		for child: Node in role_root.find_children("*", "MeshInstance3D", true, false):
+			var mesh_node: MeshInstance3D = child as MeshInstance3D
+			if not mesh_node.is_visible_in_tree() or mesh_node.mesh == null or (camera_mask & mesh_node.layers) == 0:
+				continue
+			var source_path: String = ""
+			var origin: Node = mesh_node
+			while origin != null and origin != vm:
+				source_path = str(origin.get_meta("glb_path", ""))
+				if not source_path.is_empty():
+					break
+				origin = origin.get_parent()
+			if source_path.is_empty() and mesh_node.mesh.resource_path.contains(".glb"):
+				source_path = mesh_node.mesh.resource_path.get_slice("::", 0)
+			var node_path: String = _compute_node_path_from_root(mesh_node, root_node)
+			out_candidates.append({
+				"node": mesh_node,
+				"node_path": node_path,
+				"geometry_instance_id": make_geometry_instance_id("viewmodel_mesh", node_path),
+				"visibility_reason": "visible_viewmodel",
+				"world_xform": mesh_node.global_transform,
+				"viewmodel_role": role,
+				"source_glb_path": source_path,
+			})
+
+
 func _collect_world_mesh_candidates(
 	node: Node,
 	parent_path: String,
@@ -6856,13 +7129,21 @@ func _serialize_dump_mesh_surfaces(
 		if mat_res == null:
 			mat_res = mesh.surface_get_material(si)
 
-		if col_ref["count"] == 0 and not uvs.is_empty() and mat_res != null:
+		var baked_uv_albedo: bool = false
+		var is_viewmodel: bool = node_path.contains("/FirstPersonViewmodelRoot/")
+		if (col_ref["count"] == 0 or is_viewmodel) and not uvs.is_empty() and mat_res != null:
 			var baked_cols: PackedColorArray = _bake_uv_albedo_colors(uvs, mat_res)
 			if not baked_cols.is_empty():
 				col_ref = _append_color_rgb_array(baked_cols)
+				baked_uv_albedo = true
 
 		var mat_fid: Dictionary = _inspect_and_register_material(mat_res, geo, mesh, si, node_path)
 		var mat_hint: Dictionary = _extract_dump_material_hint(mat_res, mat_fid, nname, parent_name, col_ref["count"] > 0, has_sem)
+		if is_viewmodel and baked_uv_albedo:
+			mat_hint["use_vcol"] = true
+			mat_hint["color_source"] = "baked_live_albedo_texture"
+			if mat_res is ShaderMaterial:
+				mat_hint["color"] = [1.0, 1.0, 1.0, 1.0]
 
 		var hc := HashingContext.new()
 		hc.start(HashingContext.HASH_SHA256)

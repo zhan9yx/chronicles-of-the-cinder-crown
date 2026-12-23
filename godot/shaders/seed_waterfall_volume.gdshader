@@ -45,7 +45,8 @@ uniform vec3 deep_vein_color : source_color = vec3(0.04, 0.20, 0.34);
 uniform vec3 aerated_foam_color : source_color = vec3(0.91, 0.96, 1.0);
 uniform vec3 mist_collar_color : source_color = vec3(0.84, 0.92, 0.97);
 uniform float daylight_factor : hint_range(0.0, 1.0) = 1.0;
-uniform vec3 sun_direction = vec3(0.35, 0.80, 0.48);
+// Retain this parameter for legacy calibration readback.
+uniform vec3 sun_direction = vec3(0.0, 1.0, 0.0);
 uniform vec3 sun_color : source_color = vec3(1.0, 0.96, 0.88);
 uniform float sun_energy : hint_range(0.0, 6.0) = 2.6;
 uniform vec3 sky_ambient_color : source_color = vec3(0.36, 0.56, 0.84);
@@ -209,7 +210,7 @@ void fragment() {
 
 	// Unified linear sun/sky lighting + forward-scattering translucency through sunlit mist
 	float day = clamp(daylight_factor, 0.0, 1.0);
-	vec3 sun_n = length(sun_direction) > 1e-4 ? normalize(sun_direction) : vec3(0.0, 1.0, 0.0);
+	vec3 sun_n = length(seed_sun_dir) > 1e-4 ? normalize(seed_sun_dir) : vec3(0.0, 1.0, 0.0);
 	float sun_elev = clamp(sun_n.y, 0.0, 1.0);
 	float sun_wrap = clamp(dot(world_n, sun_n) * 0.5 + 0.5, 0.0, 1.0);
 	float back_scatter = pow(clamp(dot(-world_v, sun_n), 0.0, 1.0), 3.0) * smoothstep(0.04, 0.25, sun_elev);
@@ -234,6 +235,8 @@ void fragment() {
 	SPECULAR = mix(0.68, 0.28, eff_plunge_collar) * mix(0.32, 1.0, day);
 	ALPHA = final_alpha;
 
-	float aerial_t = 1.0;
-	FOG = seed_eval_aerial_fog_output(CAMERA_POSITION_WORLD, v_world_pos, day, sky_night_reflect, aerial_t);
+	if (aerial_fog_enabled) {
+		float aerial_t = 1.0;
+		FOG = seed_eval_aerial_fog_output(CAMERA_POSITION_WORLD, v_world_pos, day, sky_night_reflect, aerial_t);
+	}
 }

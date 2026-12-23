@@ -143,7 +143,7 @@ func _phase_0_shader_compile_and_streamer_horizon() -> void:
 		_check(code.contains("eval_cliff_strata_height"), "shader implements steep-face stratified rock beds & fissures")
 		_check(code.contains("overhang_lip_shadow"), "shader implements hanging top-lip turf overhang shadow")
 		_check(code.contains("wet_shore_height_m"), "shader implements wet-shoreline specular sheen near sea level")
-		_check(code.contains("aerial_haze_start_m"), "shader implements atmospheric distance aerial perspective")
+		_check(code.contains("global uniform vec3 seed_sun_dir") and code.contains("seed_sun_dir.y"), "Terrain shading consumes the shared sun elevation")
 		_check(not code.contains(" \u00b7 "), "shader satisfies character hygiene (zero spaced middle dot)")
 		var uniform_list: Array = terrain_shader.get_shader_uniform_list()
 		_check(uniform_list.size() >= 18, "GDShader compiler parsed all >= 18 uniforms cleanly (got %d)" % uniform_list.size())
@@ -212,8 +212,7 @@ func _phase_0_shader_compile_and_streamer_horizon() -> void:
 
 	# Stream wilderness area and audit chunk terrain shader + botanical foliage + stratified rock scatter
 	_streamer.update_around(POS_WILDS, "Medium")
-	_streamer.sync_atmosphere(0.35, Vector3(0.4, 0.2, 0.8), Color(0.28, 0.38, 0.56), Color(0.88, 0.62, 0.42), Vector3(5.0, 0.0, -2.0), 4.25, 0.25, 0.10)
-	_check(is_equal_approx(float((_streamer.get_terrain_material() as ShaderMaterial).get_shader_parameter("daylight_factor")), 0.35), "sync_atmosphere propagates daylight_factor to terrain shader")
+	_check_native_terrain_atmosphere()
 
 	var chunks_root: Node = _streamer.get_node_or_null("ProceduralTerrainChunks")
 	_check(chunks_root != null, "ProceduralTerrainChunks root mounted")
@@ -268,6 +267,31 @@ func _phase_0_shader_compile_and_streamer_horizon() -> void:
 	_check(tree_meadow_pool.has("c1_flora_summer_canopy_white_oak") and tree_meadow_pool.has("c10_bir_tiered_canopy_ancient_oak"), "Catalog tree pool prioritizes verified WP-V03-CATALOG tree IDs")
 	_check(shrub_pool.has("c1_flora_dawn_briar_rose_bush") and shrub_pool.has("c10_bir_hydrangea_bloom_shrub"), "Catalog shrub pool prioritizes verified WP-V03-CATALOG shrub IDs")
 	_check(boulder_pool.has("c10_alp_red_moss_boulder_pile") and boulder_pool.has("c8_lnd_boulder_windbreak_hollow"), "Catalog rock pool prioritizes verified WP-V03-CATALOG boulder IDs")
+
+
+func _check_native_terrain_atmosphere() -> void:
+	var world_env := WorldEnvironment.new()
+	world_env.environment = Environment.new()
+	_streamer.add_child(world_env)
+	var sun := DirectionalLight3D.new()
+	_streamer.add_child(sun)
+	SeedLightingFrame.enable_native_atmosphere(world_env)
+	var frame: Dictionary = SeedLightingFrame.resolve_calibrated_frame(-1.0, {"weather_id": "clear"}, "Medium", {"preset_id": "B"})
+	var applied: Dictionary = SeedLightingFrame.apply_lighting_frame(frame, sun, world_env, _streamer)
+	_check(bool(applied.get("ok", false)), "Lighting frame applies to the terrain test scene")
+
+	_streamer.sync_atmosphere(0.35, Vector3(0.4, 0.2, 0.8), Color(0.28, 0.38, 0.56), Color(0.88, 0.62, 0.42), Vector3(5.0, 0.0, -2.0), 4.25, 0.25, 0.10)
+	var terrain_material := _streamer.get_terrain_material() as ShaderMaterial
+	var wetness: Variant = terrain_material.get_shader_parameter("wetness_global") if terrain_material != null else null
+	_check(wetness is float and is_equal_approx(wetness, 0.25), "Streamer weather updates terrain wetness")
+	var atmosphere: Dictionary = SeedLightingFrame.sync_effective_atmosphere(world_env, sun)
+	var published_sun: Vector3 = atmosphere.get("shader_global_sun_direction", Vector3.ZERO)
+	_check(published_sun.is_equal_approx(sun.global_basis.z.normalized()), "Terrain sun global follows the scene light")
+	_check(bool(atmosphere["native_fog_active"]) and int(atmosphere["double_fog_count"]) == 0, "Native distance fog owns terrain haze")
+
+	SeedLightingFrame.clear_target_state(world_env, sun)
+	world_env.free()
+	sun.free()
 
 
 func _phase_1_micro_landscape_stepped_ledges_and_foliage() -> void:

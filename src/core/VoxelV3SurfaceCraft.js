@@ -293,7 +293,23 @@ export function lockRoof(g,{x0,x1,z0,z1,plate,rise,hip=false,kick=0,sag=0,cover,
   }
 }
 
+// Some RoomKit adapters forward (entryId, ctx) to a builder that takes
+// only (ctx). Recover only that exact synchronous call, never a sub-asset.
+let currentInspection;
+export function inspectCraftBuild(entryId, ctx, build) {
+  const previous = currentInspection;
+  currentInspection = { entryId, ctx };
+  try {
+    return build(ctx);
+  } finally {
+    currentInspection = previous;
+  }
+}
+
 export function finish(id,g,ctx={},extra={}){
+  if (typeof ctx === 'string' && ctx === id && currentInspection?.entryId === id) {
+    ctx = currentInspection.ctx;
+  }
   ctx.inspectGrid?.(g,'root');
   const h=buildCraftAssetHandle(id,g,{lodLevel:ctx.lodLevel});
   Object.assign(h,{craftTier:MASTER,...extra});

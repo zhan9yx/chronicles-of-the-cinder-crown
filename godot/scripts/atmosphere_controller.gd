@@ -578,7 +578,6 @@ func _push_cloud_shader_uniforms(snapshot: Dictionary) -> void:
 	_cloud_material.set_shader_parameter("cloud_cover", float(snapshot.get("cloud_cover_01", 0.25)))
 	_cloud_material.set_shader_parameter("wind_offset", snapshot.get("advection_offset", Vector2.ZERO) as Vector2)
 	_cloud_material.set_shader_parameter("wind_direction", wind_dir)
-	_cloud_material.set_shader_parameter("sun_direction", snapshot.get("sun_direction", _sun_direction) as Vector3)
 	_cloud_material.set_shader_parameter("primary_rainbow_strength", float(snapshot.get("primary_rainbow_01", 0.0)))
 	var allow_secondary: bool = int(snapshot.get("cloud_shadow_quality", 0)) >= 2
 	_cloud_material.set_shader_parameter("secondary_rainbow_strength", float(snapshot.get("secondary_rainbow_01", 0.0)) if allow_secondary else 0.0)

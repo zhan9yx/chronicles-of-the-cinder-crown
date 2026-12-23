@@ -251,6 +251,26 @@ func _init() -> void:
 # Static Normalization, Color Math & Parameter Resolution
 # ------------------------------------------------------------------------------
 
+## The legacy effect remains available for standalone calibration probes.
+static func detach_from_environment(world_env: WorldEnvironment) -> void:
+	if world_env == null or world_env.compositor == null:
+		return
+	var effects: Array[CompositorEffect] = world_env.compositor.compositor_effects
+	var kept: Array[CompositorEffect] = []
+	for effect: CompositorEffect in effects:
+		if effect is SeedAerialCompositor:
+			(effect as SeedAerialCompositor).cleanup()
+		else:
+			kept.append(effect)
+	if kept.size() != effects.size():
+		if kept.is_empty():
+			world_env.compositor = null
+		else:
+			var compositor := Compositor.new()
+			compositor.compositor_effects = kept
+			world_env.compositor = compositor
+
+
 static func normalize_preset_id(raw_preset: String) -> String:
 	var key: String = raw_preset.strip_edges().to_lower()
 	if PRESET_ALIASES.has(key):
@@ -948,6 +968,8 @@ func sync_aerial_state(
 	var world_env: WorldEnvironment = atmosphere.get("world_env", atmosphere.get("world_environment", null)) as WorldEnvironment
 	var horizon_node: Node = atmosphere.get("horizon", atmosphere.get("horizon_node", null)) as Node
 	var sun_light: DirectionalLight3D = atmosphere.get("sun_light", null) as DirectionalLight3D
+	if SeedLightingFrame.uses_native_atmosphere(world_env):
+		return SeedLightingFrame.sync_effective_atmosphere(world_env, sun_light)
 
 	# Auto-discover WorldEnvironment / DirectionalLight3D / Horizon under env_root ONLY when omitted
 	if env_root != null and is_instance_valid(env_root) and (world_env == null or sun_light == null or horizon_node == null):
@@ -964,6 +986,8 @@ func sync_aerial_state(
 				break
 			for ch: Node in n.get_children():
 				disc_stack.append(ch)
+	if SeedLightingFrame.uses_native_atmosphere(world_env):
+		return SeedLightingFrame.sync_effective_atmosphere(world_env, sun_light)
 
 	# Determine compositor activation vs strict single fallback fog mode
 	var force_fallback: bool = bool(atmosphere.get("force_fallback", false))
@@ -1252,6 +1276,9 @@ func sync_scene_atmosphere(
 	world_env: WorldEnvironment = null,
 	overrides: Dictionary = {}
 ) -> Dictionary:
+	if SeedLightingFrame.uses_native_atmosphere(world_env):
+		var sun: DirectionalLight3D = world_env.get_node_or_null("../SunLight") as DirectionalLight3D
+		return SeedLightingFrame.sync_effective_atmosphere(world_env, sun)
 	var params: Dictionary = configure_from_lighting_frame(lighting_frame, overrides)
 	var active: bool = bool(params["single_pass_compositor_active"])
 

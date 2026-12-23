@@ -539,7 +539,9 @@ func sync_candidate_window(
 						if cur_state == STATE_TERMINAL_SKIPPED:
 							# Reopen budget_exhausted ONLY when strictly higher per-tile budget becomes achievable
 							if str(rec.get("reason", "")) == "budget_exhausted" and remaining_global > 0:
-								var achievable_budget: int = mini(_tile_tri_budget, res_tris + remaining_global)
+								# Compare the same weighted grant used at dispatch. A global
+								# surplus alone can otherwise retry the same rejected tile forever.
+								var achievable_budget: int = int(compute_tile_budget(tkey, res_tris, budget_state)["tile_budget"])
 								var prev_budget: int = int(rec.get("last_budget_tris", 0))
 								if achievable_budget > res_tris and achievable_budget > prev_budget:
 									rec["state"] = STATE_PENDING
@@ -663,7 +665,7 @@ func compute_tile_budget(
 			for k_v: Variant in _candidates.keys():
 				var rec: Dictionary = _candidates[str(k_v)] as Dictionary
 				var st: String = str(rec.get("state", ""))
-				if st == STATE_PENDING or st == STATE_COOLDOWN or st == STATE_AWAITING_BASE:
+				if str(k_v) == tkey or st == STATE_PENDING or st == STATE_COOLDOWN or st == STATE_AWAITING_BASE:
 					total_w += _candidate_budget_weight(rec)
 					pending_n += 1
 			if pending_n > 1 and total_w > my_w:
@@ -856,6 +858,8 @@ func record_attempt_result(tkey: String, outcome: Dictionary) -> void:
 		rec["reason"] = skip_reason
 		rec["cooldown_remaining"] = 0
 		if skip_reason == "budget_exhausted":
+			rec["last_budget_tris"] = maxi(budget_tris, int(rec.get("largest_rejected_grant", 0)))
+			rec["largest_rejected_grant"] = rec["last_budget_tris"]
 			_budget_exhausted_count += 1
 		_last_failed_key = tkey
 		_store_failure_record(tkey, rec)
@@ -949,6 +953,7 @@ func build_visual_readiness(snapshot: Dictionary) -> Dictionary:
 		"inflight_tiles": int(base_in.get("inflight_tiles", 0)),
 		"ready_to_commit": int(base_in.get("ready_to_commit", 0)),
 		"pending_tiles": pending_base_tiles,
+		"pending_evictions": int(base_in.get("pending_evictions", 0)),
 		"dropped_stale": int(base_in.get("dropped_stale", 0)),
 		"underfoot_resident": underfoot_ok,
 		"underfoot_missing_count": int(base_in.get("underfoot_missing_count", 0)),
@@ -1168,7 +1173,8 @@ func build_visual_readiness(snapshot: Dictionary) -> Dictionary:
 	var fol_cfg: bool = bool(fol_in.get("configured", false))
 	var fol_missing: int = int(fol_in.get("missing_habitat_tiles", 0))
 	var fol_dirty: int = int(fol_in.get("dirty_reground_tiles", 0))
-	var fol_ready: bool = (not active) or (not fol_cfg) or (fol_missing == 0 and fol_dirty == 0 and not focus_unpumped)
+	var fol_evicting: int = int(fol_in.get("pending_evictions", 0))
+	var fol_ready: bool = not active or not fol_cfg or (fol_missing == 0 and fol_dirty == 0 and fol_evicting == 0 and not focus_unpumped)
 	var fol_section: Dictionary = {
 		"ready": fol_ready,
 		"configured": fol_cfg,
@@ -1176,6 +1182,7 @@ func build_visual_readiness(snapshot: Dictionary) -> Dictionary:
 		"desired_habitat_tiles": int(fol_in.get("desired_habitat_tiles", 0)),
 		"missing_habitat_tiles": fol_missing,
 		"dirty_reground_tiles": fol_dirty,
+		"pending_evictions": fol_evicting,
 		"stable_frames": int(fol_in.get("stable_frames", 0)),
 	}
 

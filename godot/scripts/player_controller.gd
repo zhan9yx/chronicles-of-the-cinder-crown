@@ -76,6 +76,7 @@ enum LocomotionState {
 @export var soft_lock_max_distance: float = 28.0
 
 const FP_GRIP_PROFILES_PATH: String = "res://data/fp_grip_profiles.json"
+const FpGrip := preload("res://scripts/seed_fp_grip.gd")
 
 const FP_HAND_POSES_8: Array[String] = [
 	"weapon_grip",
@@ -338,6 +339,9 @@ var _fp_hands_root: Node3D = null
 var _fp_hands_bones: Dictionary = {}
 var _fp_pose_nodes: Dictionary = {} # pose_key -> Node3D
 var _fp_pose_bones: Dictionary = {} # pose_key -> Dictionary(bone_name -> Node3D)
+var _fp_pose_meta: Dictionary = {}
+var _fp_active_pose_node: Node3D = null
+var _fp_active_pose_is_baked: bool = false
 var _fp_modular_layers: Dictionary = {} # layer_key -> Array[MeshInstance3D]
 var _fp_hands_is_v2_modular: bool = false
 var _fp_glove_style: String = "none" # "none" | "half_finger" | "full_leather"
@@ -349,6 +353,7 @@ var _fp_right_grip_anchor: Node3D = null
 var _fp_left_grip_anchor: Node3D = null
 var _fp_viewmodel_nodes: Dictionary = {}
 var _fp_slot_resolved_assets: Dictionary = {}
+var _fp_grip_binding: Dictionary = {}
 var _fp_focal_lights: Dictionary = {}
 var _fp_focal_orbs: Dictionary = {}
 var _fp_grip_profiles: Dictionary = {}
@@ -380,7 +385,7 @@ var _fp_action_timeline: Dictionary = {}
 var _fp_action_kick_pos: Vector3 = Vector3.ZERO
 var _fp_action_kick_rot: Vector3 = Vector3.ZERO
 var _fp_look_sway: Vector2 = Vector2.ZERO
-var _fp_rest_pos: Vector3 = Vector3(0.09, -0.02, -0.02)
+var _fp_rest_pos: Vector3 = Vector3.ZERO
 var _fp_idle_breath_phase: float = 0.0
 var _fp_is_sprinting: bool = false
 var _fp_sprint_blend: float = 0.0
@@ -424,6 +429,9 @@ func _exit_tree() -> void:
 	_fp_hands_bones.clear()
 	_fp_pose_nodes.clear()
 	_fp_pose_bones.clear()
+	_fp_pose_meta.clear()
+	_fp_active_pose_node = null
+	_fp_grip_binding.clear()
 	_fp_modular_layers.clear()
 	_fp_hands_is_v2_modular = false
 	_fp_glove_style = "none"
@@ -883,17 +891,7 @@ func set_viewmodel_item(item_id: String) -> Dictionary:
 	var slot_cfg: Dictionary = _get_slot_grip_profile(norm)
 	_fp_rest_pos = _parse_fp_vec3(slot_cfg.get("rig_rest_offset", null), Vector3.ZERO)
 	_fp_active_hand_pose = str(slot_cfg.get("hand_pose", "open_idle"))
-
-	# Align the grip anchor cleanly to the slot's calibrated grip socket (R or L)
-	var socket_name: String = str(slot_cfg.get("grip_socket", "weapon_grip_R"))
-	var anchor_pos: Vector3 = _get_grip_socket_anchor_pos(socket_name)
-	var socket_side: String = _get_grip_socket_side(socket_name)
-	if socket_side == "L":
-		if _fp_left_grip_anchor != null and is_instance_valid(_fp_left_grip_anchor):
-			_fp_left_grip_anchor.position = anchor_pos
-	else:
-		if _fp_right_grip_anchor != null and is_instance_valid(_fp_right_grip_anchor):
-			_fp_right_grip_anchor.position = anchor_pos
+	_select_fp_slot_asset(norm, item_id.strip_edges().to_lower())
 
 	for key_raw: Variant in _fp_viewmodel_nodes.keys():
 		var key: String = str(key_raw)
@@ -903,6 +901,7 @@ func set_viewmodel_item(item_id: String) -> Dictionary:
 
 	_sync_fp_focal_lights()
 	_apply_fp_hand_pose(_fp_active_hand_pose, 0.0)
+	_bind_fp_active_grip()
 
 	if _fp_viewmodel_root != null and is_instance_valid(_fp_viewmodel_root):
 		_fp_viewmodel_root.visible = is_first_person()
@@ -1045,6 +1044,7 @@ func set_fp_hand_pose(pose_name: String) -> Dictionary:
 		}
 	_fp_active_hand_pose = clean
 	_apply_fp_hand_pose(_fp_active_hand_pose, 0.0)
+	_bind_fp_active_grip()
 	_apply_fp_glove_visibility()
 	if _fp_viewmodel_root != null and is_instance_valid(_fp_viewmodel_root):
 		_fp_viewmodel_root.set_meta("active_hand_pose", _fp_active_hand_pose)
@@ -1193,6 +1193,11 @@ func _emit_motion_v2_combat_hint(action_kind: String, delivery_override: String 
 func update_viewmodel_bucket_water(liters: float, max_liters: float = 28.0) -> Dictionary:
 	_fp_bucket_max_liters = maxf(1.0, max_liters)
 	_fp_bucket_liters = clampf(liters, 0.0, _fp_bucket_max_liters)
+	_apply_fp_bucket_water_level()
+	return get_viewmodel_state()
+
+
+func _apply_fp_bucket_water_level() -> void:
 	var ratio: float = _fp_bucket_liters / _fp_bucket_max_liters
 	if _fp_bucket_water_mesh != null and is_instance_valid(_fp_bucket_water_mesh):
 		_fp_bucket_water_mesh.visible = (ratio > 0.01)
@@ -1207,7 +1212,6 @@ func update_viewmodel_bucket_water(liters: float, max_liters: float = 28.0) -> D
 			lerpf(0.92, 0.88, ratio),
 			lerpf(0.74, 0.90, ratio)
 		)
-	return get_viewmodel_state()
 
 
 func trigger_viewmodel_action(action_kind: String = "swing") -> Dictionary:
@@ -1280,13 +1284,14 @@ func get_fp_viewmodel_snapshot() -> Dictionary:
 	var slot_cfg: Dictionary = _get_slot_grip_profile(_fp_active_item_id)
 	var resolved: Dictionary = _fp_slot_resolved_assets.get(_fp_active_item_id, {}) as Dictionary
 	var active_mount: Node3D = _fp_viewmodel_nodes.get(_fp_active_item_id, null) as Node3D
+	var active_model := active_mount.get_child(0) as Node3D if active_mount != null and active_mount.get_child_count() > 0 else null
 	var cam_near: float = camera.near if camera != null else 0.05
 	var cam_fov: float = get_camera_fov()
 
-	var hands_cam_xf: Transform3D = _relative_transform_to_fp_root(_fp_hands_root)
+	var hands_cam_xf: Transform3D = _fp_camera_space_transform(_fp_hands_root)
 	var hands_aabb: AABB = _compute_fp_camera_space_aabb(_fp_hands_root)
 
-	var item_cam_xf: Transform3D = _relative_transform_to_fp_root(active_mount)
+	var item_cam_xf: Transform3D = _fp_camera_space_transform(active_mount)
 	var item_world_xf: Transform3D = active_mount.global_transform if (active_mount != null and is_instance_valid(active_mount) and active_mount.is_inside_tree()) else item_cam_xf
 	var item_aabb: AABB = _compute_fp_camera_space_aabb(active_mount)
 	if _fp_active_item_id == "empty" or item_aabb.size.length_squared() <= 1e-8:
@@ -1294,12 +1299,13 @@ func get_fp_viewmodel_snapshot() -> Dictionary:
 	var item_max_z: float = item_aabb.position.z + item_aabb.size.z
 	var near_clearance: float = (-item_max_z) - cam_near
 
-	var eff_transform: Dictionary = _get_effective_asset_transform(slot_cfg, str(resolved.get("asset_id", "")))
 	var focal_light: OmniLight3D = _fp_focal_lights.get(_fp_active_item_id, null) as OmniLight3D
 	var focal_cfg: Dictionary = slot_cfg.get("focal_vfx", {}) as Dictionary if (slot_cfg.get("focal_vfx", null) is Dictionary) else {}
 
 	var rig_pos: Vector3 = _fp_viewmodel_rig.position if (_fp_viewmodel_rig != null and is_instance_valid(_fp_viewmodel_rig)) else Vector3.ZERO
 	var rig_rot_deg: Vector3 = _fp_viewmodel_rig.rotation_degrees if (_fp_viewmodel_rig != null and is_instance_valid(_fp_viewmodel_rig)) else Vector3.ZERO
+	var anchor: Node3D = _fp_grip_binding.get("anchor")
+	var side := _get_grip_socket_side(str(slot_cfg.get("grip_socket", "weapon_grip_R")))
 
 	return {
 		"schema": "seed_fp_viewmodel_snapshot_v1",
@@ -1325,22 +1331,26 @@ func get_fp_viewmodel_snapshot() -> Dictionary:
 			"v2_modular": _fp_hands_is_v2_modular,
 			"glove_style": _fp_glove_style,
 			"loaded_poses": _fp_pose_nodes.keys(),
+			"active_pose_glb_path": str(_fp_active_pose_node.get_meta("glb_path", "")) if _fp_active_pose_node != null else "",
+			"active_pose_camera_space_transform_12": _transform_to_arr12(_fp_camera_space_transform(_fp_active_pose_node)),
 			"mount_offset": _vec3_to_arr(_fp_hands_mount_offset),
 			"camera_space_transform_12": _transform_to_arr12(hands_cam_xf),
 			"camera_space_aabb": _aabb_to_dict(hands_aabb),
 			"near_plane_clearance_m": (-(hands_aabb.position.z + hands_aabb.size.z)) - cam_near,
 		},
 		"item_transform": {
-			"local_position": _vec3_to_arr(eff_transform["position"] as Vector3),
-			"local_rotation_deg": _vec3_to_arr(eff_transform["rotation_deg"] as Vector3),
-			"local_scale": _vec3_to_arr(eff_transform["scale"] as Vector3),
-			"grip_anchor_pos": _vec3_to_arr((_fp_left_grip_anchor.position if (_fp_left_grip_anchor != null and is_instance_valid(_fp_left_grip_anchor)) else Vector3.ZERO) if _get_grip_socket_side(str(slot_cfg.get("grip_socket", "weapon_grip_R"))) == "L" else (_fp_right_grip_anchor.position if (_fp_right_grip_anchor != null and is_instance_valid(_fp_right_grip_anchor)) else Vector3.ZERO)),
+			"local_position": _vec3_to_arr(active_mount.position if active_mount != null else Vector3.ZERO),
+			"local_rotation_deg": _vec3_to_arr(active_mount.rotation_degrees if active_mount != null else Vector3.ZERO),
+			"local_scale": _vec3_to_arr(active_mount.scale if active_mount != null else Vector3.ONE),
+			"grip_anchor_pos": _vec3_to_arr(anchor.position if anchor != null else Vector3.ZERO),
 			"rig_rest_offset": _vec3_to_arr(_fp_rest_pos),
 			"camera_space_transform_12": _transform_to_arr12(item_cam_xf),
+			"model_camera_space_transform_12": _transform_to_arr12(_fp_camera_space_transform(active_model)),
 			"world_transform_12": _transform_to_arr12(item_world_xf),
 			"camera_space_aabb": _aabb_to_dict(item_aabb),
 			"near_plane_clearance_m": near_clearance,
 		},
+		"grip_contact": _fp_grip_contact_snapshot(active_model, anchor, resolved.get("grip", {}), side),
 		"action": {
 			"kind": _fp_action_kind,
 			"active": _fp_action_timer > 0.0,
@@ -1372,6 +1382,36 @@ func get_fp_viewmodel_snapshot() -> Dictionary:
 		"held_equipment": get_held_equipment_state(),
 		"motion_v2_hint": _last_motion_v2_combat_hint.duplicate(true),
 	}
+
+
+func _fp_grip_contact_snapshot(model: Node3D, anchor: Node3D, grip: Dictionary, side: String) -> Dictionary:
+	if model == null or anchor == null or grip.is_empty():
+		return {}
+	var local_point: Vector3 = grip["point"]
+	var item_point := _fp_camera_space_transform(model) * local_point
+	var hand_point := _fp_camera_space_transform(anchor).origin
+	var result := {
+		"hand_source": str(_fp_grip_binding["source"]),
+		"item_source": str(grip["source"]),
+		"side": side,
+		"item_local": _vec3_to_arr(local_point),
+		"item_camera_space": _vec3_to_arr(item_point),
+		"hand_camera_space": _vec3_to_arr(hand_point),
+		"alignment_error_m": item_point.distance_to(hand_point),
+	}
+	if camera != null and model.is_inside_tree() and item_point.z < -camera.near:
+		var rect := camera.get_viewport().get_visible_rect()
+		if rect.has_area():
+			var pixel := camera.unproject_position(model.global_transform * local_point)
+			var uv := (pixel - rect.position) / rect.size
+			result["item_viewport_uv"] = [uv.x, uv.y]
+	for joint: String in ["hand", "fingers"]:
+		var mesh := _fp_hand_surface(_fp_hands_bones.get(joint + "." + side))
+		if mesh != null:
+			var center := _fp_camera_space_transform(mesh) * mesh.mesh.get_aabb().get_center()
+			var label := "palm" if joint == "hand" else joint
+			result[label + "_camera_space"] = _vec3_to_arr(center)
+	return result
 
 
 func get_viewmodel_root() -> Node3D:
@@ -1849,56 +1889,20 @@ func _get_slot_grip_profile(slot_key: String) -> Dictionary:
 	return {}
 
 
-func _get_grip_socket_anchor_pos(socket_name: String) -> Vector3:
+func _get_grip_socket_profile(socket_name: String) -> Dictionary:
 	_ensure_fp_grip_profiles_loaded()
 	var hands_cfg: Dictionary = _fp_grip_profiles.get("hands_rig", {}) as Dictionary
 	var sockets: Dictionary = hands_cfg.get("sockets", {}) as Dictionary
-	if sockets.has(socket_name) and sockets[socket_name] is Dictionary:
-		var sdict: Dictionary = sockets[socket_name] as Dictionary
-		return _parse_fp_vec3(sdict.get("anchor_pos", null), Vector3(0.236, -0.146, -0.415))
-	return Vector3(0.236, -0.146, -0.415)
+	return sockets.get(socket_name, {}) as Dictionary
 
 
 func _get_grip_socket_side(socket_name: String) -> String:
-	_ensure_fp_grip_profiles_loaded()
-	var hands_cfg: Dictionary = _fp_grip_profiles.get("hands_rig", {}) as Dictionary
-	var sockets: Dictionary = hands_cfg.get("sockets", {}) as Dictionary
-	if sockets.has(socket_name) and sockets[socket_name] is Dictionary:
-		return str((sockets[socket_name] as Dictionary).get("side", "R")).to_upper()
+	var socket_profile := _get_grip_socket_profile(socket_name)
+	if socket_profile.has("side"):
+		return str(socket_profile["side"]).to_upper()
 	if socket_name.ends_with("_L") or socket_name.ends_with(".L"):
 		return "L"
 	return "R"
-
-
-func _get_effective_asset_transform(slot_cfg: Dictionary, asset_id: String) -> Dictionary:
-	var pos: Vector3 = _parse_fp_vec3(slot_cfg.get("local_position", null), Vector3.ZERO)
-	var rot_deg: Vector3 = _parse_fp_vec3(slot_cfg.get("local_rotation_deg", null), Vector3.ZERO)
-	var scl: Vector3 = _parse_fp_vec3(slot_cfg.get("local_scale", null), Vector3.ONE)
-	var tip: Vector3 = _parse_fp_vec3(slot_cfg.get("tip_anchor", null), Vector3(0.0, 0.5, 0.0))
-	var focal_cfg: Dictionary = slot_cfg.get("focal_vfx", {}) as Dictionary if (slot_cfg.get("focal_vfx", null) is Dictionary) else {}
-	var focal_pos: Vector3 = _parse_fp_vec3(focal_cfg.get("socket_local", null), tip)
-
-	var overrides: Dictionary = slot_cfg.get("asset_overrides", {}) as Dictionary if (slot_cfg.get("asset_overrides", null) is Dictionary) else {}
-	if not asset_id.is_empty() and overrides.has(asset_id) and overrides[asset_id] is Dictionary:
-		var ov: Dictionary = overrides[asset_id] as Dictionary
-		if ov.has("local_position"):
-			pos = _parse_fp_vec3(ov["local_position"], pos)
-		if ov.has("local_rotation_deg"):
-			rot_deg = _parse_fp_vec3(ov["local_rotation_deg"], rot_deg)
-		if ov.has("local_scale"):
-			scl = _parse_fp_vec3(ov["local_scale"], scl)
-		if ov.has("tip_anchor"):
-			tip = _parse_fp_vec3(ov["tip_anchor"], tip)
-		if ov.has("focal_socket_local"):
-			focal_pos = _parse_fp_vec3(ov["focal_socket_local"], focal_pos)
-
-	return {
-		"position": pos,
-		"rotation_deg": rot_deg,
-		"scale": scl,
-		"tip_anchor": tip,
-		"focal_socket_local": focal_pos,
-	}
 
 
 func _resolve_slot_action_timeline(slot_key: String, action_kind: String) -> Dictionary:
@@ -2001,12 +2005,10 @@ func _ensure_fp_viewmodel_rig() -> void:
 	# 2. Calibrated right & left palm grip anchors aligned directly to the curled hand cavities
 	_fp_right_grip_anchor = Node3D.new()
 	_fp_right_grip_anchor.name = "RightGripAnchor"
-	_fp_right_grip_anchor.position = _get_grip_socket_anchor_pos("weapon_grip_R")
 	_fp_viewmodel_rig.add_child(_fp_right_grip_anchor)
 
 	_fp_left_grip_anchor = Node3D.new()
 	_fp_left_grip_anchor.name = "LeftGripAnchor"
-	_fp_left_grip_anchor.position = _get_grip_socket_anchor_pos("torch_grip_L")
 	_fp_viewmodel_rig.add_child(_fp_left_grip_anchor)
 
 	# 3. Hydrate REAL catalog .glb gear for every hotbar slot via fp_grip_profiles.json
@@ -2027,10 +2029,7 @@ func _ensure_fp_viewmodel_rig() -> void:
 		"empty",
 	]
 	for slot_key: String in slot_order:
-		var slot_node: Node3D = _build_fp_slot_mount(slot_key)
-		slot_node.visible = (slot_key == _fp_active_item_id)
-		_fp_right_grip_anchor.add_child(slot_node)
-		_fp_viewmodel_nodes[slot_key] = slot_node
+		_mount_fp_slot(slot_key)
 
 	# Mount extended weapon slots (e.g. bow) onto their matching R/L grip anchor
 	var ext_slots: Dictionary = _fp_grip_profiles.get("extended_slots", {}) as Dictionary
@@ -2038,24 +2037,20 @@ func _ensure_fp_viewmodel_rig() -> void:
 		var ext_key: String = str(ext_key_raw)
 		if _fp_viewmodel_nodes.has(ext_key):
 			continue
-		var ext_cfg: Dictionary = ext_slots[ext_key] as Dictionary
-		var ext_node: Node3D = _build_fp_slot_mount(ext_key)
-		ext_node.visible = (ext_key == _fp_active_item_id)
-		var ext_side: String = _get_grip_socket_side(str(ext_cfg.get("grip_socket", "weapon_grip_R")))
-		var parent_anchor: Node3D = _fp_left_grip_anchor if ext_side == "L" else _fp_right_grip_anchor
-		parent_anchor.add_child(ext_node)
-		_fp_viewmodel_nodes[ext_key] = ext_node
+		_mount_fp_slot(ext_key)
 
 	_sync_fp_focal_lights()
 	_apply_fp_hand_pose(_fp_active_hand_pose, 0.0)
+	_bind_fp_active_grip()
 	_apply_fp_glove_visibility()
 	_fp_viewmodel_root.visible = is_first_person()
 
 
-func _resolve_existing_catalog_glb(asset_id: String) -> Dictionary:
+func _resolve_existing_catalog_glbs(asset_id: String) -> Array[Dictionary]:
 	var clean_id: String = asset_id.strip_edges()
+	var variants: Array[Dictionary] = []
 	if clean_id.is_empty():
-		return {"found": false}
+		return variants
 	var search_dirs: Array[Array] = [
 		["catalog", "res://assets/catalog"],
 		["m1_samples", "res://assets/m1_samples"],
@@ -2070,19 +2065,24 @@ func _resolve_existing_catalog_glb(asset_id: String) -> Dictionary:
 			var cand_meta: String = dir_path.path_join("%s.meta.json" % clean_id)
 			var abs_meta: String = ProjectSettings.globalize_path(cand_meta)
 			var has_meta: bool = FileAccess.file_exists(cand_meta) or FileAccess.file_exists(abs_meta)
-			return {
-				"found": true,
+			variants.append({
 				"asset_id": clean_id,
 				"source": src_name,
 				"glb_path": cand_glb,
 				"meta_path": cand_meta if has_meta else "",
-			}
-	return {"found": false}
+			})
+	return variants
+
+
+func _hydrate_fp_asset(asset_id: String, node_name: String) -> Dictionary:
+	for variant: Dictionary in _resolve_existing_catalog_glbs(asset_id):
+		var item := _instantiate_real_fp_glb(variant, node_name)
+		if bool(item.get("ok", false)):
+			return item
+	return {"ok": false}
 
 
 func _instantiate_real_fp_glb(resolved: Dictionary, node_name: String) -> Dictionary:
-	if not bool(resolved.get("found", false)):
-		return {"ok": false}
 	var asset_id: String = str(resolved.get("asset_id", ""))
 	var glb_path: String = str(resolved.get("glb_path", ""))
 	var meta_path: String = str(resolved.get("meta_path", ""))
@@ -2095,6 +2095,7 @@ func _instantiate_real_fp_glb(resolved: Dictionary, node_name: String) -> Dictio
 		"meta_path": meta_path,
 		"collision": false,
 		"dynamic_body": true,
+		"forbid_temp_fallback": true,
 		"node_name": node_name,
 	})
 	var hyd_node: Variant = hyd.get("node", null)
@@ -2137,7 +2138,7 @@ func _instantiate_real_fp_glb(resolved: Dictionary, node_name: String) -> Dictio
 					"asset_id": asset_id,
 					"glb_path": glb_path,
 					"source": str(resolved.get("source", "catalog")),
-					"meta": {},
+					"meta": hyd.get("meta", {}) as Dictionary,
 					"bounds": _compute_local_aabb(inst3d),
 				}
 			if inst != null:
@@ -2171,6 +2172,7 @@ func _build_fp_sculpted_hands_rig() -> void:
 	_fp_hands_bones.clear()
 	_fp_pose_nodes.clear()
 	_fp_pose_bones.clear()
+	_fp_pose_meta.clear()
 	_fp_modular_layers = {
 		"bare_hands": [],
 		"bare_wrist_strap": [],
@@ -2189,59 +2191,31 @@ func _build_fp_sculpted_hands_rig() -> void:
 	_fp_viewmodel_rig.add_child(_fp_hands_root)
 
 	# 1. Prefer real 0.004m sculpted modular GLB (`fp_first_person_arms_hands.glb`) + companion pose GLBs
-	var resolved_hands: Dictionary = _resolve_existing_catalog_glb(_fp_hands_asset_id)
-	if bool(resolved_hands.get("found", false)):
-		var inst_res: Dictionary = _instantiate_real_fp_glb(resolved_hands, "FirstPersonSculptedArmsGLB")
-		if bool(inst_res.get("ok", false)):
-			var arms_glb: Node3D = inst_res["node"] as Node3D
-			var meta_d: Dictionary = inst_res.get("meta", {}) as Dictionary
-			var view_cfg: Variant = meta_d.get("viewConfig", null)
-			if view_cfg is Dictionary and (view_cfg as Dictionary).has("cameraMountOffset"):
-				_fp_hands_mount_offset = _parse_fp_vec3((view_cfg as Dictionary)["cameraMountOffset"], _fp_hands_mount_offset)
-			arms_glb.position = _fp_hands_mount_offset
-			_fp_hands_root.add_child(arms_glb)
-			_fp_hands_source = "catalog_glb"
-			_fp_hands_glb_path = str(inst_res.get("glb_path", ""))
-			_fp_hands_root.set_meta("glb_path", _fp_hands_glb_path)
-			_fp_hands_root.set_meta("entry_id", _fp_hands_asset_id)
-			if _fp_viewmodel_root != null:
-				_fp_viewmodel_root.set_meta("fp_hands_glb", _fp_hands_glb_path)
-				_fp_viewmodel_root.set_meta("fp_hands_asset_id", _fp_hands_asset_id)
+	var inst_res := _hydrate_fp_asset(_fp_hands_asset_id, "FirstPersonSculptedArmsGLB")
+	if bool(inst_res.get("ok", false)):
+		var arms_glb := _mount_fp_hand_pose("weapon_grip", inst_res)
+		_fp_hands_mount_offset = arms_glb.position
+		_fp_hands_source = "%s_glb" % str(inst_res.get("source", "catalog"))
+		_fp_hands_glb_path = str(inst_res.get("glb_path", ""))
+		_fp_hands_root.set_meta("glb_path", _fp_hands_glb_path)
+		_fp_hands_root.set_meta("entry_id", _fp_hands_asset_id)
+		_fp_viewmodel_root.set_meta("fp_hands_glb", _fp_hands_glb_path)
+		_fp_viewmodel_root.set_meta("fp_hands_asset_id", _fp_hands_asset_id)
+		_fp_hands_bones = _fp_pose_bones["weapon_grip"] as Dictionary
 
-			_fp_pose_nodes["weapon_grip"] = arms_glb
-			_fp_pose_bones["weapon_grip"] = _collect_fp_hand_bones(arms_glb)
-			_fp_hands_bones = _fp_pose_bones["weapon_grip"] as Dictionary
-			_index_fp_modular_layers(arms_glb)
-			if str(meta_d.get("exportStrategy", "")) == "modular_fp_hands_v2":
-				_fp_hands_is_v2_modular = true
-
-			# Hydrate all companion 0.004m pose GLBs once for instant zero-rebuild pose switching
-			var pose_assets_raw: Variant = hands_cfg.get("pose_assets", {})
-			if pose_assets_raw is Dictionary:
-				var pose_assets: Dictionary = pose_assets_raw as Dictionary
-				for p_key_raw: Variant in pose_assets.keys():
-					var p_key: String = str(p_key_raw)
-					if _fp_pose_nodes.has(p_key):
-						continue
-					var p_aid: String = str(pose_assets[p_key]).strip_edges()
-					if p_aid.is_empty() or p_aid == _fp_hands_asset_id:
-						continue
-					var p_res: Dictionary = _resolve_existing_catalog_glb(p_aid)
-					if not bool(p_res.get("found", false)):
-						continue
-					var p_inst: Dictionary = _instantiate_real_fp_glb(p_res, "PoseRig_%s" % p_key)
-					if bool(p_inst.get("ok", false)):
-						var p_node: Node3D = p_inst["node"] as Node3D
-						p_node.position = _fp_hands_mount_offset
-						p_node.visible = false
-						_fp_hands_root.add_child(p_node)
-						_fp_pose_nodes[p_key] = p_node
-						_fp_pose_bones[p_key] = _collect_fp_hand_bones(p_node)
-						_index_fp_modular_layers(p_node)
-						_fp_hands_is_v2_modular = true
-
-			_apply_fp_glove_visibility()
-			return
+		# Hydrate companion pose GLBs once for zero-rebuild pose switching.
+		var pose_assets: Dictionary = hands_cfg.get("pose_assets", {})
+		for pose_key: String in pose_assets:
+			if _fp_pose_nodes.has(pose_key):
+				continue
+			var pose_asset_id: String = str(pose_assets[pose_key]).strip_edges()
+			if pose_asset_id.is_empty() or pose_asset_id == _fp_hands_asset_id:
+				continue
+			var pose_inst := _hydrate_fp_asset(pose_asset_id, "PoseRig_%s" % pose_key)
+			if bool(pose_inst.get("ok", false)):
+				_mount_fp_hand_pose(pose_key, pose_inst).visible = false
+		_apply_fp_glove_visibility()
+		return
 
 	# 2. Clean articulated sculpted multi-segment bilateral ArrayMesh fallback (ZERO BoxMesh!)
 	_fp_hands_source = "sculpted_procedural_arraymesh"
@@ -2400,6 +2374,20 @@ func _build_fp_sculpted_hands_rig() -> void:
 		fingers_bone.add_child(mi_fingers)
 
 
+func _mount_fp_hand_pose(pose_key: String, instance: Dictionary) -> Node3D:
+	var node: Node3D = instance["node"]
+	var metadata: Dictionary = instance.get("meta", {})
+	var view_config: Dictionary = metadata.get("viewConfig", {})
+	node.position = _parse_fp_vec3(view_config.get("cameraMountOffset"), _fp_hands_mount_offset)
+	_fp_hands_root.add_child(node)
+	_fp_pose_nodes[pose_key] = node
+	_fp_pose_bones[pose_key] = _collect_fp_hand_bones(node)
+	_fp_pose_meta[pose_key] = metadata
+	_index_fp_modular_layers(node)
+	_fp_hands_is_v2_modular = _fp_hands_is_v2_modular or str(metadata.get("exportStrategy", "")) == "modular_fp_hands_v2"
+	return node
+
+
 func _collect_fp_hand_bones(root_node: Node) -> Dictionary:
 	var out: Dictionary = {}
 	if root_node == null:
@@ -2423,6 +2411,7 @@ func _collect_fp_hand_bones(root_node: Node) -> Dictionary:
 			var ckey: String = str(canonical_map[cur.name])
 			out[ckey] = cur
 			out[ckey + "_base_pos"] = (cur as Node3D).position
+			out[ckey + "_base_rotation_deg"] = (cur as Node3D).rotation_degrees
 		for child: Node in cur.get_children():
 			stack.append(child)
 	return out
@@ -2500,7 +2489,8 @@ func _apply_fp_hand_pose(pose_name: String, curl_delta: float = 0.0) -> void:
 		return
 
 	# Activate pre-sculpted 0.004m modular pose GLB when loaded (O(1) visibility switch, 0 rebuilds!)
-	var using_baked_pose: bool = false
+	_fp_active_pose_node = null
+	_fp_active_pose_is_baked = false
 	if not _fp_pose_nodes.is_empty():
 		var active_key: String = pose_name if _fp_pose_nodes.has(pose_name) else ("weapon_grip" if _fp_pose_nodes.has("weapon_grip") else str(_fp_pose_nodes.keys()[0]))
 		var active_node: Node3D = _fp_pose_nodes.get(active_key, null) as Node3D
@@ -2510,40 +2500,36 @@ func _apply_fp_hand_pose(pose_name: String, curl_delta: float = 0.0) -> void:
 			if pn != null and is_instance_valid(pn):
 				pn.visible = (pk == active_key)
 		if active_node != null and is_instance_valid(active_node) and _fp_hands_root != null:
+			_fp_active_pose_node = active_node
 			# Keep active visible pose at child index 0 so find_child("LOD0") always resolves active pose!
 			if active_node.get_index() != 0:
 				_fp_hands_root.move_child(active_node, 0)
 			if _fp_pose_bones.has(active_key):
 				_fp_hands_bones = _fp_pose_bones[active_key] as Dictionary
-			using_baked_pose = bool(pose.get("baked_in_camera_space", false)) and (pk_matches_pose(active_key, pose_name))
+			_fp_active_pose_is_baked = bool(pose.get("baked_in_camera_space", false)) and active_key == pose_name
 
-	if using_baked_pose:
-		# Pre-sculpted 0.004m pose already sits at exact camera-space wrap; only animate action curl_delta!
-		var fa_r: Node3D = _fp_hands_bones.get("forearm.R", null) as Node3D
-		if fa_r != null and is_instance_valid(fa_r):
-			fa_r.position = _fp_hands_bones.get("forearm.R_base_pos", fa_r.position) as Vector3
-		var fa_l: Node3D = _fp_hands_bones.get("forearm.L", null) as Node3D
-		if fa_l != null and is_instance_valid(fa_l):
-			fa_l.position = _fp_hands_bones.get("forearm.L_base_pos", fa_l.position) as Vector3
-			fa_l.visible = bool(pose.get("show_left_hand", true))
-		var wr_r: Node3D = _fp_hands_bones.get("wrist.R", null) as Node3D
-		if wr_r != null and is_instance_valid(wr_r):
-			wr_r.rotation_degrees = Vector3.ZERO
-		var wr_l: Node3D = _fp_hands_bones.get("wrist.L", null) as Node3D
-		if wr_l != null and is_instance_valid(wr_l):
-			wr_l.rotation_degrees = Vector3.ZERO
-		var fi_r: Node3D = _fp_hands_bones.get("fingers.R", null) as Node3D
-		if fi_r != null and is_instance_valid(fi_r):
-			fi_r.rotation_degrees = Vector3(curl_delta * -18.0, curl_delta * 8.0, 0.0)
-		var fi_l: Node3D = _fp_hands_bones.get("fingers.L", null) as Node3D
-		if fi_l != null and is_instance_valid(fi_l):
-			fi_l.rotation_degrees = Vector3.ZERO
-		var th_r: Node3D = _fp_hands_bones.get("thumb.R", null) as Node3D
-		if th_r != null and is_instance_valid(th_r):
-			th_r.rotation_degrees = Vector3(0.0, curl_delta * 10.0, curl_delta * -6.0)
-		var th_l: Node3D = _fp_hands_bones.get("thumb.L", null) as Node3D
-		if th_l != null and is_instance_valid(th_l):
-			th_l.rotation_degrees = Vector3.ZERO
+	if _fp_active_pose_is_baked:
+		# Keep the GLB's bind transforms and layer action curl on the gripping hand.
+		var slot := _get_slot_grip_profile(_fp_active_item_id)
+		var grip_side := _get_grip_socket_side(str(slot.get("grip_socket", "weapon_grip_R")))
+		for side: String in ["R", "L"]:
+			var forearm_key := "forearm." + side
+			var forearm: Node3D = _fp_hands_bones.get(forearm_key)
+			if forearm != null:
+				forearm.position = _fp_hands_bones[forearm_key + "_base_pos"]
+				forearm.visible = side == "R" or bool(pose.get("show_left_hand", true))
+			var curl: float = curl_delta if side == grip_side else 0.0
+			var curl_sign: float = 1.0 if side == "R" else -1.0
+			var rotations := {
+				"wrist": Vector3.ZERO,
+				"fingers": Vector3(-18.0, 8.0 * curl_sign, 0.0) * curl,
+				"thumb": Vector3(0.0, 10.0 * curl_sign, -6.0 * curl_sign) * curl,
+			}
+			for joint: String in rotations:
+				var key := joint + "." + side
+				var bone: Node3D = _fp_hands_bones.get(key)
+				if bone != null:
+					bone.rotation_degrees = (_fp_hands_bones[key + "_base_rotation_deg"] as Vector3) + (rotations[joint] as Vector3)
 		return
 
 	var r_off: Vector3 = _parse_fp_vec3(pose.get("right_arm_offset", null), Vector3.ZERO)
@@ -2587,11 +2573,33 @@ func _apply_fp_hand_pose(pose_name: String, curl_delta: float = 0.0) -> void:
 		th_l2.rotation_degrees = Vector3(0.0, (l_thumb - 0.5) * -26.0, (l_thumb - 0.5) * 16.0)
 
 
-func pk_matches_pose(active_key: String, pose_name: String) -> bool:
-	return active_key == pose_name
+func _select_fp_slot_asset(slot_key: String, item_id: String) -> void:
+	if slot_key == "empty":
+		return
+	var slot := _get_slot_grip_profile(slot_key)
+	var primary_id := str(slot.get("primary_asset_id", ""))
+	var fallback_ids: Array = slot.get("fallback_asset_ids", [])
+	var selected_id: String = item_id if fallback_ids.has(item_id) else primary_id
+	var resolved: Dictionary = _fp_slot_resolved_assets.get(slot_key, {})
+	if selected_id != str(resolved.get("requested_id", "")):
+		_mount_fp_slot(slot_key, selected_id)
 
 
-func _build_fp_slot_mount(slot_key: String) -> Node3D:
+func _mount_fp_slot(slot_key: String, requested_id: String = "") -> void:
+	var old_mount: Node3D = _fp_viewmodel_nodes.get(slot_key)
+	if old_mount != null:
+		old_mount.get_parent().remove_child(old_mount)
+		old_mount.queue_free()
+	var slot := _get_slot_grip_profile(slot_key)
+	var side := _get_grip_socket_side(str(slot.get("grip_socket", "weapon_grip_R")))
+	var grip_anchor: Node3D = _fp_left_grip_anchor if side == "L" else _fp_right_grip_anchor
+	var mount := _build_fp_slot_mount(slot_key, requested_id)
+	mount.visible = slot_key == _fp_active_item_id
+	grip_anchor.add_child(mount)
+	_fp_viewmodel_nodes[slot_key] = mount
+
+
+func _build_fp_slot_mount(slot_key: String, requested_id: String) -> Node3D:
 	var mount := Node3D.new()
 	mount.name = "SlotMount_%s" % slot_key
 	var slot_cfg: Dictionary = _get_slot_grip_profile(slot_key)
@@ -2605,9 +2613,10 @@ func _build_fp_slot_mount(slot_key: String) -> Node3D:
 		}
 		return mount
 
-	var candidates: Array[String] = []
 	var primary_id: String = str(slot_cfg.get("primary_asset_id", "")).strip_edges()
-	if not primary_id.is_empty():
+	var selected_id: String = primary_id if requested_id.is_empty() else requested_id
+	var candidates: Array[String] = [selected_id]
+	if primary_id != selected_id:
 		candidates.append(primary_id)
 	var fb_raw: Variant = slot_cfg.get("fallback_asset_ids", [])
 	if fb_raw is Array:
@@ -2616,64 +2625,132 @@ func _build_fp_slot_mount(slot_key: String) -> Node3D:
 			if not fb_id.is_empty() and not candidates.has(fb_id):
 				candidates.append(fb_id)
 
-	var hydrated_node: Node3D = null
-	var chosen_id: String = ""
-	var chosen_glb: String = ""
-	var chosen_source: String = ""
-	var chosen_meta: Dictionary = {}
-
+	var resolved: Dictionary = {}
+	var model: Node3D = null
 	for cand_id: String in candidates:
-		var res_info: Dictionary = _resolve_existing_catalog_glb(cand_id)
-		if not bool(res_info.get("found", false)):
-			continue
-		var inst: Dictionary = _instantiate_real_fp_glb(res_info, "RealGLB_%s" % cand_id)
+		var inst := _hydrate_fp_asset(cand_id, "RealGLB_%s" % cand_id)
 		if bool(inst.get("ok", false)):
-			hydrated_node = inst["node"] as Node3D
-			chosen_id = str(inst.get("asset_id", cand_id))
-			chosen_glb = str(inst.get("glb_path", ""))
-			chosen_source = str(inst.get("source", "catalog"))
-			chosen_meta = inst.get("meta", {}) as Dictionary
+			model = inst["node"]
+			var source := str(inst["source"])
+			resolved = {
+				"asset_id": inst["asset_id"], "glb_path": inst["glb_path"], "source": source,
+				"used_fallback": cand_id != primary_id or source != "catalog", "meta": inst["meta"],
+			}
+			mount.set_meta("glb_path", inst["glb_path"])
+			mount.set_meta("asset_id", inst["asset_id"])
+			mount.set_meta("entry_id", inst["asset_id"])
+			mount.set_meta("hydrated_from", source)
 			break
 
-	var eff: Dictionary = _get_effective_asset_transform(slot_cfg, chosen_id)
-	mount.position = eff["position"] as Vector3
-	mount.rotation_degrees = eff["rotation_deg"] as Vector3
-	mount.scale = eff["scale"] as Vector3
-
-	if hydrated_node != null:
-		mount.add_child(hydrated_node)
-		mount.set_meta("glb_path", chosen_glb)
-		mount.set_meta("entry_id", chosen_id)
-		mount.set_meta("asset_id", chosen_id)
-		mount.set_meta("hydrated_from", chosen_source)
-		_fp_slot_resolved_assets[slot_key] = {
-			"asset_id": chosen_id,
-			"glb_path": chosen_glb,
-			"source": chosen_source,
-			"used_fallback": (chosen_id != primary_id),
-			"meta": chosen_meta,
-		}
-	else:
+	if model == null:
 		# Sculpted non-BoxMesh ArrayMesh emergency fallback (only if running without baked catalog)
-		var sculpted: Node3D = _build_fp_sculpted_arraymesh_fallback(slot_key)
-		mount.add_child(sculpted)
-		_fp_slot_resolved_assets[slot_key] = {
+		model = _build_fp_sculpted_arraymesh_fallback(slot_key)
+		resolved = {
 			"asset_id": primary_id,
 			"glb_path": "",
 			"source": "sculpted_procedural_arraymesh",
 			"used_fallback": true,
 			"meta": {},
 		}
+	mount.add_child(model)
+	var pose_meta: Dictionary = _fp_pose_meta.get(str(slot_cfg.get("hand_pose", "")), {})
+	var socket_name := str(slot_cfg.get("grip_socket", "weapon_grip_R"))
+	var calibration := FpGrip.weapon_calibration(pose_meta, socket_name)
+	if str(calibration.get("slotKey", "")) != slot_key:
+		calibration = {}
+	var side := _get_grip_socket_side(socket_name)
+	var effective := FpGrip.effective_item(slot_cfg, resolved, model, calibration, side, _fp_grip_profiles.get("asset_variant_overrides", {}))
+	resolved["grip"] = effective
+	resolved["requested_id"] = selected_id
+	_fp_slot_resolved_assets[slot_key] = resolved
 
 	# Attach live runtime water meniscus strictly inside the wooden bucket's hollow cavity
 	if slot_key == "bucket":
-		_attach_fp_bucket_water_meniscus(mount, slot_cfg, chosen_meta)
+		_attach_fp_bucket_water_meniscus(model, slot_cfg, resolved["meta"])
 
 	# Attach subtle staff focal crystal orb + colored OmniLight3D (and lantern amber OmniLight3D)
 	if slot_cfg.has("focal_vfx") and slot_cfg["focal_vfx"] is Dictionary:
-		_attach_fp_focal_vfx(mount, slot_key, slot_cfg["focal_vfx"] as Dictionary, eff["focal_socket_local"] as Vector3)
+		_attach_fp_focal_vfx(model, slot_key, slot_cfg["focal_vfx"] as Dictionary, effective["focal_socket_local"] as Vector3)
 
 	return mount
+
+
+func _bind_fp_active_grip() -> void:
+	_fp_grip_binding.clear()
+	var mount: Node3D = _fp_viewmodel_nodes.get(_fp_active_item_id)
+	var resolved: Dictionary = _fp_slot_resolved_assets.get(_fp_active_item_id, {})
+	var item_grip: Dictionary = resolved.get("grip", {})
+	if item_grip.is_empty() or mount == null:
+		return
+
+	var slot := _get_slot_grip_profile(_fp_active_item_id)
+	var socket_name := str(slot.get("grip_socket", "weapon_grip_R"))
+	var side := _get_grip_socket_side(socket_name)
+	var hand: Node3D = _fp_hands_bones.get("hand." + side)
+	var pose_meta: Dictionary = _fp_pose_meta.get(_fp_active_hand_pose, {})
+	var binding := FpGrip.socket_binding(_fp_active_pose_node, pose_meta, [socket_name])
+	if binding.is_empty():
+		var grip_profile := _get_grip_socket_profile(socket_name)
+		var profile_pos := _parse_fp_vec3(grip_profile.get("anchor_pos"), Vector3.ZERO)
+		var grip_in_rig := Transform3D(item_grip["basis"], profile_pos)
+		var source := "slot_profile"
+		var calibration := FpGrip.weapon_calibration(pose_meta, socket_name)
+		if _fp_active_pose_is_baked and (not calibration.is_empty() or _fp_active_hand_pose == str(slot.get("hand_pose"))):
+			if not calibration.is_empty():
+				grip_in_rig = FpGrip.calibration_frame(calibration, profile_pos)
+				source = "weapon_calibration"
+			grip_in_rig = FpGrip.relative_transform(_fp_active_pose_node, _fp_viewmodel_rig) * grip_in_rig
+		elif hand != null:
+			# A missing baked pose uses the actual posed hand as its fallback anchor.
+			var palm := _fp_hand_surface(hand)
+			var fingers: Node3D = _fp_hands_bones.get("fingers." + side)
+			var finger_surface := _fp_hand_surface(fingers)
+			if palm != null and finger_surface != null:
+				var palm_center := FpGrip.relative_transform(palm, _fp_viewmodel_rig) * palm.mesh.get_aabb().get_center()
+				var finger_center := FpGrip.relative_transform(finger_surface, _fp_viewmodel_rig) * finger_surface.mesh.get_aabb().get_center()
+				grip_in_rig.origin = palm_center.lerp(finger_center, 0.5)
+				source = "hand_geometry"
+		var driver := hand if hand != null else _fp_viewmodel_rig
+		binding = {
+			"node": driver,
+			"frame": FpGrip.relative_transform(driver, _fp_viewmodel_rig).affine_inverse() * grip_in_rig,
+			"source": source,
+		}
+
+	var anchor := mount.get_parent() as Node3D
+	_fp_grip_binding = binding
+	_fp_grip_binding["anchor"] = anchor
+	_update_fp_grip_anchor()
+	var pose_basis := FpGrip.relative_transform(_fp_active_pose_node, _fp_viewmodel_rig).basis
+	var basis: Basis = anchor.basis.inverse() * pose_basis * (item_grip["basis"] as Basis)
+	var scale_basis := Basis.from_scale(item_grip["scale"])
+	if bool(item_grip["uses_item_socket"]):
+		basis = scale_basis * (item_grip["orientation"] as Basis).inverse()
+	else:
+		basis = basis * scale_basis
+	var model := mount.get_child(0) as Node3D
+	var point: Vector3 = item_grip["point"]
+	# Solve once in the hand frame. Animating that frame keeps the actual model
+	# contact locked while the rig swings, bobs and changes orientation.
+	var model_in_anchor := Transform3D(basis, -(basis * point))
+	mount.transform = model_in_anchor * model.transform.affine_inverse()
+
+
+func _update_fp_grip_anchor() -> void:
+	if _fp_grip_binding.is_empty():
+		return
+	var driver: Node3D = _fp_grip_binding["node"]
+	var anchor: Node3D = _fp_grip_binding["anchor"]
+	var frame: Transform3D = _fp_grip_binding["frame"]
+	anchor.transform = FpGrip.relative_transform(driver, _fp_viewmodel_rig) * frame
+
+
+func _fp_hand_surface(joint: Node3D) -> MeshInstance3D:
+	if joint != null:
+		for child: Node in joint.get_children():
+			if child is MeshInstance3D and child.visible and child.mesh != null:
+				return child
+	return null
 
 
 func _attach_fp_bucket_water_meniscus(mount: Node3D, slot_cfg: Dictionary, meta: Dictionary) -> void:
@@ -2740,9 +2817,8 @@ func _attach_fp_bucket_water_meniscus(mount: Node3D, slot_cfg: Dictionary, meta:
 	_fp_bucket_water_mat.emission_energy_multiplier = 0.42
 
 	_fp_bucket_water_mesh = _make_fp_array_mesh_instance("BucketWaterMeniscus", st.commit(), _fp_bucket_water_mat)
-	_fp_bucket_water_mesh.position = Vector3(0.0, _fp_bucket_water_bottom_y, 0.0)
-	_fp_bucket_water_mesh.visible = (_fp_bucket_liters > 0.05)
 	mount.add_child(_fp_bucket_water_mesh)
+	_apply_fp_bucket_water_level()
 
 
 func _attach_fp_focal_vfx(mount: Node3D, slot_key: String, focal_cfg: Dictionary, socket_local: Vector3) -> void:
@@ -2932,15 +3008,7 @@ func _append_faceted_octahedron(st: SurfaceTool, center: Vector3, radii: Vector3
 
 
 func _parse_fp_vec3(raw: Variant, fallback: Vector3) -> Vector3:
-	if raw is Vector3:
-		return raw as Vector3
-	if raw is Array and (raw as Array).size() >= 3:
-		var a: Array = raw as Array
-		return Vector3(float(a[0]), float(a[1]), float(a[2]))
-	if raw is Dictionary:
-		var d: Dictionary = raw as Dictionary
-		return Vector3(float(d.get("x", fallback.x)), float(d.get("y", fallback.y)), float(d.get("z", fallback.z)))
-	return fallback
+	return FpGrip.vec3(raw, fallback)
 
 
 func _parse_fp_color(raw: Variant, fallback: Color) -> Color:
@@ -2974,19 +3042,10 @@ func _aabb_to_dict(b: AABB) -> Dictionary:
 	}
 
 
-func _relative_transform_to_fp_root(target: Node3D) -> Transform3D:
-	if target == null or not is_instance_valid(target):
-		return Transform3D.IDENTITY
-	var chain: Array[Transform3D] = []
-	var cur: Node = target
-	while cur != null and cur != _fp_viewmodel_root:
-		if cur is Node3D:
-			chain.append((cur as Node3D).transform)
-		cur = cur.get_parent()
-	var acc: Transform3D = Transform3D.IDENTITY
-	for i: int in range(chain.size() - 1, -1, -1):
-		acc = acc * chain[i]
-	return acc
+func _fp_camera_space_transform(target: Node3D) -> Transform3D:
+	if target != null and camera != null and target.is_inside_tree():
+		return camera.get_camera_transform().affine_inverse() * target.global_transform
+	return FpGrip.relative_transform(target, _fp_viewmodel_root)
 
 
 func _compute_local_aabb(root_node: Node3D) -> AABB:
@@ -2998,7 +3057,7 @@ func _compute_local_aabb(root_node: Node3D) -> AABB:
 func _compute_fp_camera_space_aabb(target: Node3D) -> AABB:
 	if target == null or not is_instance_valid(target):
 		return AABB()
-	var base_xf: Transform3D = _relative_transform_to_fp_root(target)
+	var base_xf: Transform3D = _fp_camera_space_transform(target)
 	var state: Dictionary = {"has_any": false, "aabb": AABB()}
 	_accumulate_fp_aabb(target, base_xf, state, true)
 	return state["aabb"] as AABB if bool(state["has_any"]) else AABB()
@@ -3289,6 +3348,7 @@ func _apply_viewmodel_transform_now() -> void:
 	var sway_rot := Vector3(_fp_look_sway.y * 2.0, _fp_look_sway.x * 2.4, -_walk_bob_offset_x * 1.2) if _fp_viewmodel_bob_enabled else Vector3.ZERO
 	_fp_viewmodel_rig.rotation = act_rot + sprint_rot + sway_rot
 	_apply_fp_hand_pose(_fp_active_hand_pose, curl_delta)
+	_update_fp_grip_anchor()
 
 
 func _unhandled_input(event: InputEvent) -> void:

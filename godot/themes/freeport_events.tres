@@ -1,0 +1,103 @@
+[gd_resource type="Theme" format=3]
+
+[sub_resource type="StyleBoxFlat" id="Ledger"]
+content_margin_left = 12.0
+content_margin_top = 9.0
+content_margin_right = 12.0
+content_margin_bottom = 10.0
+bg_color = Color(0.035, 0.11, 0.145, 0.965)
+border_width_left = 1
+border_width_top = 2
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.71, 0.59, 0.43, 0.9)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_left = 5
+corner_radius_bottom_right = 5
+shadow_color = Color(0.01, 0.035, 0.055, 0.55)
+shadow_size = 5
+shadow_offset = Vector2(0, 3)
+
+[sub_resource type="StyleBoxFlat" id="Chip"]
+content_margin_left = 9.0
+content_margin_right = 9.0
+content_margin_top = 4.0
+content_margin_bottom = 4.0
+bg_color = Color(0.055, 0.105, 0.13, 0.94)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.71, 0.59, 0.43, 0.66)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_left = 3
+corner_radius_bottom_right = 3
+
+[sub_resource type="StyleBoxFlat" id="Selected"]
+content_margin_left = 10.0
+content_margin_right = 10.0
+content_margin_top = 5.0
+content_margin_bottom = 6.0
+bg_color = Color(0.13, 0.26, 0.29, 1)
+border_width_bottom = 2
+border_color = Color(1, 0.81, 0.55, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+
+[sub_resource type="StyleBoxEmpty" id="Idle"]
+content_margin_left = 10.0
+content_margin_right = 10.0
+content_margin_top = 5.0
+content_margin_bottom = 6.0
+
+[sub_resource type="StyleBoxFlat" id="Page"]
+content_margin_left = 4.0
+content_margin_right = 3.0
+content_margin_top = 8.0
+content_margin_bottom = 3.0
+bg_color = Color(0.015, 0.055, 0.07, 0.48)
+border_width_top = 1
+border_color = Color(0.55, 0.88, 0.81, 0.28)
+
+[sub_resource type="StyleBoxFlat" id="Track"]
+content_margin_left = 4.0
+content_margin_right = 4.0
+bg_color = Color(0.07, 0.19, 0.23, 1)
+
+[sub_resource type="StyleBoxFlat" id="Thumb"]
+content_margin_left = 4.0
+content_margin_right = 4.0
+content_margin_top = 6.0
+content_margin_bottom = 6.0
+bg_color = Color(0.71, 0.59, 0.43, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_left = 3
+corner_radius_bottom_right = 3
+
+[resource]
+default_font_size = 14
+PanelContainer/styles/panel = SubResource("Ledger")
+Label/colors/font_color = Color(1, 0.81, 0.55, 1)
+Button/colors/font_color = Color(1, 0.957, 0.85, 1)
+Button/colors/font_hover_color = Color(1, 0.81, 0.55, 1)
+Button/font_sizes/font_size = 13
+Button/styles/normal = SubResource("Chip")
+Button/styles/hover = SubResource("Selected")
+Button/styles/pressed = SubResource("Selected")
+TabContainer/colors/font_unselected_color = Color(0.7, 0.79, 0.79, 1)
+TabContainer/colors/font_selected_color = Color(1, 0.81, 0.55, 1)
+TabContainer/colors/font_hovered_color = Color(1, 0.957, 0.85, 1)
+TabContainer/styles/tab_selected = SubResource("Selected")
+TabContainer/styles/tab_unselected = SubResource("Idle")
+TabContainer/styles/tab_hovered = SubResource("Chip")
+TabContainer/styles/panel = SubResource("Page")
+RichTextLabel/colors/default_color = Color(1, 0.957, 0.85, 1)
+RichTextLabel/constants/line_separation = 4
+RichTextLabel/font_sizes/normal_font_size = 14
+VScrollBar/styles/scroll = SubResource("Track")
+VScrollBar/styles/grabber = SubResource("Thumb")
+VScrollBar/styles/grabber_highlight = SubResource("Thumb")
+VScrollBar/styles/grabber_pressed = SubResource("Thumb")

@@ -167,9 +167,7 @@ var _reflection_parent: Node3D = null
 var _reflection_rig_root: Node3D = null
 var _planar_viewport: SubViewport = null
 var _planar_camera: Camera3D = null
-var _planar_env: Environment = null
-var _planar_sky: Sky = null
-var _planar_sky_mat: ProceduralSkyMaterial = null
+var _reflection_world_env: WorldEnvironment = null
 var _planar_compositor: Compositor = null
 var _planar_sync_frame: int = 0
 var _planar_viewport_updates: int = 0
@@ -211,6 +209,7 @@ var _lighting_sync: Dictionary = {
 	"sky_top_color": Color(0.13, 0.30, 0.62, 1.0),
 	"sky_horizon_color": Color(0.95, 0.69, 0.45, 1.0),
 	"sky_night_color": Color(0.035, 0.055, 0.105, 1.0),
+	"native_atmosphere": false,
 	"city_silhouette_color": Color(0.20, 0.17, 0.16, 1.0),
 	"tonemap_exposure": 1.05,
 	"daylight_factor": 1.0,
@@ -850,9 +849,11 @@ func get_wake_state() -> Dictionary:
 # ------------------------------------------------------------------------------
 
 func set_quality_tier(tier: String) -> Dictionary:
-	_quality_tier = normalize_quality_tier(tier)
-	if _reflection_parent != null and is_instance_valid(_reflection_parent):
-		_rebuild_reflection_rig_for_tier()
+	var next_tier: String = normalize_quality_tier(tier)
+	if next_tier != _quality_tier:
+		_quality_tier = next_tier
+		if is_instance_valid(_reflection_parent):
+			_rebuild_reflection_rig_for_tier()
 	_push_reflection_uniforms()
 	_last_binding_digest = _compute_binding_digest()
 	return get_reflection_tier_config(_quality_tier)
@@ -867,9 +868,16 @@ func set_external_reflection_texture(tex: Texture2D) -> void:
 	_push_reflection_uniforms()
 
 
+## Binds the main World's environment directly to the planar camera.
+func bind_reflection_environment(world_env: WorldEnvironment) -> void:
+	_reflection_world_env = world_env
+	if is_instance_valid(_planar_camera):
+		_planar_camera.environment = world_env.environment if is_instance_valid(world_env) else null
+
+
 ## Optional live planar reflection SubViewport / ReflectionProbe rig mounted under `parent_node`.
-## On `Ultra`, mounts an isolated half-rate mirrored SubViewport + Camera3D (lightweight Environment +
-## empty Compositor, far capped at 350m, restricted cull_mask) + ReflectionProbe.
+## On `Ultra`, a half-rate mirrored Camera3D shares the main Environment and uses
+## an empty Compositor, a restricted cull mask, and a capped render distance.
 ## On `Medium` and `High`, mounts only a lightweight UPDATE_ONCE ReflectionProbe + sky/city silhouette Fresnel.
 ## On `Low`, detaches all viewport/probe nodes and uses graded sky + city silhouette Fresnel.
 func attach_reflection_rig(parent_node: Node3D, tier: String = "") -> Dictionary:
@@ -889,6 +897,14 @@ func sync_planar_reflection_camera(main_camera: Camera3D, water_plane_y: float =
 		return {"ok": false, "active": false, "reason": "planar_camera_inactive"}
 	if main_camera == null or not is_instance_valid(main_camera):
 		return {"ok": false, "active": false, "reason": "invalid_main_camera"}
+
+	var environment: Environment = main_camera.environment
+	if is_instance_valid(_reflection_world_env):
+		environment = _reflection_world_env.environment
+	elif environment == null and main_camera.is_inside_tree():
+		environment = main_camera.get_world_3d().environment
+	if _planar_camera.environment != environment:
+		_planar_camera.environment = environment
 
 	var plane_y: float = _water_datum_y_m if is_nan(water_plane_y) else water_plane_y
 	var src_xf: Transform3D = main_camera.global_transform
@@ -981,9 +997,6 @@ func detach_reflection_rig() -> void:
 	_reflection_rig_root = null
 	_planar_viewport = null
 	_planar_camera = null
-	_planar_env = null
-	_planar_sky = null
-	_planar_sky_mat = null
 	_planar_compositor = null
 	_planar_sync_frame = 0
 	_planar_last_was_active = false
@@ -998,7 +1011,6 @@ func get_reflection_rig_status() -> Dictionary:
 	var has_cam: bool = _planar_camera != null and is_instance_valid(_planar_camera)
 	var has_probe: bool = _reflection_probe != null and is_instance_valid(_reflection_probe)
 	var active_tex: Texture2D = _get_active_reflection_texture()
-	var has_iso_env: bool = has_cam and _planar_camera.environment != null
 	var has_empty_comp: bool = (
 		has_cam
 		and _planar_camera.compositor != null
@@ -1015,7 +1027,8 @@ func get_reflection_rig_status() -> Dictionary:
 		"has_planar_camera": has_cam,
 		"has_reflection_probe": has_probe,
 		"has_reflection_texture": active_tex != null,
-		"has_isolated_environment": has_iso_env,
+		"has_isolated_environment": false,
+		"uses_shared_environment": has_cam and _planar_camera.environment != null,
 		"has_empty_compositor": has_empty_comp,
 		"planar_far_m": _planar_camera.far if has_cam else 0.0,
 		"planar_cull_mask": _planar_camera.cull_mask if has_cam else 0,
@@ -1042,6 +1055,7 @@ func sync_lighting_frame(frame: Dictionary) -> Dictionary:
 	var metrics_d: Dictionary = frame.get("metrics", {}) as Dictionary
 	var intent_d: Dictionary = frame.get("intent", {}) as Dictionary
 	var fog_d: Dictionary = frame.get("fog", {}) as Dictionary
+	var native_atmosphere: bool = str(frame.get("atmosphere_backend", "")) == "native"
 
 	var sun_dir: Vector3 = _to_vec3(sun_d.get("direction", _lighting_sync["sun_direction"]), Vector3(0.35, 0.80, 0.48)).normalized()
 	var sun_col: Color = sun_d.get("color", _lighting_sync["sun_color"]) as Color
@@ -1081,14 +1095,17 @@ func sync_lighting_frame(frame: Dictionary) -> Dictionary:
 		"is_night": is_night,
 		"wind_dir_xz": wind_dir,
 		"wind_speed_mps": wind_spd,
-		"aerial_fog_enabled": bool(frame.get("unified_aerial_active", false)),
+		"native_atmosphere": native_atmosphere,
+		"aerial_fog_enabled": not native_atmosphere and bool(frame.get("unified_aerial_active", false)),
 		"aerial_near_start_m": clampf(float(fog_d.get("volumetric_fog_length_m", 192.0)), 96.0, 320.0),
 	}
 
 	if frame.has("quality_tier"):
-		_quality_tier = normalize_quality_tier(str(frame["quality_tier"]))
-		if _reflection_parent != null and is_instance_valid(_reflection_parent):
-			_rebuild_reflection_rig_for_tier()
+		var next_tier: String = normalize_quality_tier(str(frame["quality_tier"]))
+		if next_tier != _quality_tier:
+			_quality_tier = next_tier
+			if is_instance_valid(_reflection_parent):
+				_rebuild_reflection_rig_for_tier()
 
 	_push_lighting_uniforms()
 	_push_reflection_uniforms()
@@ -1251,6 +1268,7 @@ func get_physics_mutation_count() -> int:
 ## Clean synchronous teardown freeing any attached reflection SubViewport/Camera/Probe
 ## and clearing GPU texture/material references (0 orphan nodes, 0 RID leaks).
 func shutdown() -> void:
+	_reflection_world_env = null
 	detach_water_sections()
 	_shoreline_mesh = null
 	detach_reflection_rig()
@@ -1841,9 +1859,6 @@ func _rebuild_reflection_rig_for_tier() -> void:
 	_reflection_rig_root = null
 	_planar_viewport = null
 	_planar_camera = null
-	_planar_env = null
-	_planar_sky = null
-	_planar_sky_mat = null
 	_planar_compositor = null
 	_planar_sync_frame = 0
 	_planar_last_was_active = false
@@ -1881,34 +1896,7 @@ func _rebuild_reflection_rig_for_tier() -> void:
 		)
 		_reflection_rig_root.add_child(_planar_viewport)
 
-		# Isolated lightweight Environment (no SSAO/SSIL/SSR/SDFGI/VolumetricFog/Fog/Glow)
-		_planar_sky_mat = ProceduralSkyMaterial.new()
-		_planar_sky_mat.sky_top_color = _lighting_sync["sky_top_color"] as Color
-		_planar_sky_mat.sky_horizon_color = _lighting_sync["sky_horizon_color"] as Color
-		_planar_sky_mat.ground_bottom_color = Color(0.08, 0.11, 0.14, 1.0)
-		_planar_sky_mat.ground_horizon_color = _lighting_sync["sky_horizon_color"] as Color
-		_planar_sky = Sky.new()
-		_planar_sky.sky_material = _planar_sky_mat
-		_planar_sky.radiance_size = Sky.RADIANCE_SIZE_32
-
-		_planar_env = Environment.new()
-		_planar_env.background_mode = Environment.BG_SKY
-		_planar_env.sky = _planar_sky
-		_planar_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		_planar_env.ambient_light_color = _lighting_sync["ambient_color"] as Color
-		_planar_env.ambient_light_energy = float(_lighting_sync["ambient_energy"])
-		_planar_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-		_planar_env.tonemap_exposure = float(_lighting_sync["tonemap_exposure"])
-		_planar_env.ssao_enabled = false
-		_planar_env.ssil_enabled = false
-		_planar_env.ssr_enabled = false
-		_planar_env.sdfgi_enabled = false
-		_planar_env.volumetric_fog_enabled = false
-		_planar_env.fog_enabled = false
-		_planar_env.glow_enabled = false
-
-		# Explicit empty Compositor so reflection camera NEVER inherits WorldEnvironment's
-		# FluidCompositorEffect or SeedAerialCompositor (prevents per-frame VRAM thrash!)
+		# Keep shared sky lighting while skipping recursive fluid post-processing.
 		_planar_compositor = Compositor.new()
 		var empty_effects: Array[CompositorEffect] = []
 		_planar_compositor.compositor_effects = empty_effects
@@ -1918,7 +1906,8 @@ func _rebuild_reflection_rig_for_tier() -> void:
 		_planar_camera.current = true
 		_planar_camera.far = PLANAR_REFLECTION_MAX_FAR_M
 		_planar_camera.cull_mask = PLANAR_REFLECTION_CULL_MASK
-		_planar_camera.environment = _planar_env
+		if is_instance_valid(_reflection_world_env):
+			_planar_camera.environment = _reflection_world_env.environment
 		_planar_camera.compositor = _planar_compositor
 		_planar_viewport.add_child(_planar_camera)
 
@@ -2023,7 +2012,6 @@ func _push_reflection_uniforms() -> void:
 
 
 func _push_lighting_uniforms() -> void:
-	var sun_dir: Vector3 = _lighting_sync["sun_direction"] as Vector3
 	var sun_col: Color = _lighting_sync["sun_color"] as Color
 	var sun_en: float = float(_lighting_sync["sun_energy"])
 	var amb_col: Color = _lighting_sync["ambient_color"] as Color
@@ -2038,29 +2026,18 @@ func _push_lighting_uniforms() -> void:
 	var wind_dir: Vector2 = _lighting_sync["wind_dir_xz"] as Vector2
 	var wind_spd: float = float(_lighting_sync["wind_speed_mps"])
 	var glint_cap: float = 0.0 if is_night else 1.15
+	var legacy_sun_readback: bool = not bool(_lighting_sync.get("native_atmosphere", false))
+	var sun_dir: Vector3 = _lighting_sync["sun_direction"] as Vector3
 	var aerial_on: bool = bool(_lighting_sync.get("aerial_fog_enabled", false))
 	var aerial_start: float = float(_lighting_sync.get("aerial_near_start_m", 192.0))
-
-	# Keep Ultra planar camera's isolated lightweight sky & ambient synced without touching post-FX
-	if _planar_env != null:
-		if not _planar_env.ambient_light_color.is_equal_approx(amb_col):
-			_planar_env.ambient_light_color = amb_col
-		if absf(_planar_env.ambient_light_energy - amb_en) > 0.005:
-			_planar_env.ambient_light_energy = amb_en
-		if absf(_planar_env.tonemap_exposure - exposure) > 0.005:
-			_planar_env.tonemap_exposure = exposure
-	if _planar_sky_mat != null:
-		if not _planar_sky_mat.sky_top_color.is_equal_approx(sky_top):
-			_planar_sky_mat.sky_top_color = sky_top
-		if not _planar_sky_mat.sky_horizon_color.is_equal_approx(sky_hor):
-			_planar_sky_mat.sky_horizon_color = sky_hor
-			_planar_sky_mat.ground_horizon_color = sky_hor
 
 	for mat: ShaderMaterial in _water_materials:
 		if mat == null:
 			continue
+		if legacy_sun_readback:
+			mat.set_shader_parameter("sun_direction", sun_dir)
+			mat.set_shader_parameter("aerial_sun_dir", sun_dir)
 		mat.set_shader_parameter("daylight_factor", day_fac)
-		mat.set_shader_parameter("sun_direction", sun_dir)
 		mat.set_shader_parameter("sun_color", sun_col)
 		mat.set_shader_parameter("sun_energy", sun_en)
 		mat.set_shader_parameter("ambient_energy", amb_en)
@@ -2074,14 +2051,15 @@ func _push_lighting_uniforms() -> void:
 		mat.set_shader_parameter("wind_dir_xz", wind_dir)
 		mat.set_shader_parameter("wind_speed_mps", wind_spd)
 		mat.set_shader_parameter("aerial_fog_enabled", aerial_on)
-		mat.set_shader_parameter("aerial_sun_dir", sun_dir)
 		mat.set_shader_parameter("aerial_near_start_m", aerial_start)
 
 	for rmat: ShaderMaterial in _river_materials:
 		if rmat == null:
 			continue
+		if legacy_sun_readback:
+			rmat.set_shader_parameter("sun_direction", sun_dir)
+			rmat.set_shader_parameter("aerial_sun_dir", sun_dir)
 		rmat.set_shader_parameter("daylight_factor", day_fac)
-		rmat.set_shader_parameter("sun_direction", sun_dir)
 		rmat.set_shader_parameter("sun_color", sun_col)
 		rmat.set_shader_parameter("sun_energy", sun_en)
 		rmat.set_shader_parameter("lighting_exposure", exposure)
@@ -2092,14 +2070,15 @@ func _push_lighting_uniforms() -> void:
 		rmat.set_shader_parameter("sky_night_reflect", sky_night)
 		rmat.set_shader_parameter("city_silhouette_color", sil_col)
 		rmat.set_shader_parameter("aerial_fog_enabled", aerial_on)
-		rmat.set_shader_parameter("aerial_sun_dir", sun_dir)
 		rmat.set_shader_parameter("aerial_near_start_m", aerial_start)
 
 	for wfmat: ShaderMaterial in _waterfall_materials:
 		if wfmat == null:
 			continue
+		if legacy_sun_readback:
+			wfmat.set_shader_parameter("sun_direction", sun_dir)
+			wfmat.set_shader_parameter("aerial_sun_dir", sun_dir)
 		wfmat.set_shader_parameter("daylight_factor", day_fac)
-		wfmat.set_shader_parameter("sun_direction", sun_dir)
 		wfmat.set_shader_parameter("sun_color", sun_col)
 		wfmat.set_shader_parameter("sun_energy", sun_en)
 		wfmat.set_shader_parameter("sky_ambient_color", amb_col)
@@ -2107,7 +2086,6 @@ func _push_lighting_uniforms() -> void:
 		wfmat.set_shader_parameter("lighting_exposure", exposure)
 		wfmat.set_shader_parameter("sky_night_reflect", sky_night)
 		wfmat.set_shader_parameter("aerial_fog_enabled", aerial_on)
-		wfmat.set_shader_parameter("aerial_sun_dir", sun_dir)
 		wfmat.set_shader_parameter("aerial_near_start_m", aerial_start)
 
 

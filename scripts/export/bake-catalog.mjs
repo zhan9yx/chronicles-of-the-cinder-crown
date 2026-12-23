@@ -971,7 +971,7 @@ function formatManifestBounds(metaBounds) {
   };
 }
 
-function buildCatalogManifestEntry(meta, resPrefix, outDir) {
+export function buildCatalogManifestEntry(meta, resPrefix, outDir) {
   const id = meta.entryId;
   const cvoxDiskPath = path.join(outDir, `${id}.cvox`);
   const hasCvox = Boolean(meta.stats?.cvoxWritten) && fs.existsSync(cvoxDiskPath);
@@ -1013,6 +1013,7 @@ function normalizeBakeCacheStore(raw) {
       schemaVersion: 1,
       bakerVersion: BAKER_VERSION,
       entries: { ...raw.entries },
+      discoveredCatalog: raw.bakerVersion === BAKER_VERSION ? raw.discoveredCatalog : undefined,
     };
   }
   // Upgrade legacy flat map (.bake-cache-index.json)
@@ -1046,7 +1047,7 @@ function loadBakeCacheStore(outDir, force = false) {
   return { schemaVersion: 1, bakerVersion: BAKER_VERSION, entries: {} };
 }
 
-function writeJsonAtomic(targetPath, obj) {
+export function writeJsonAtomic(targetPath, obj) {
   fs.mkdirSync(path.dirname(targetPath), { recursive: true });
   const tmpPath = `${targetPath}.tmp.${process.pid}.${Date.now()}`;
   fs.writeFileSync(tmpPath, `${JSON.stringify(obj, null, 2)}\n`, 'utf8');
@@ -1167,19 +1168,50 @@ function tryLoadFastTargetsFromRegistry(catSet, limit) {
   }
 }
 
+function catalogDiscoveryFingerprint() {
+  try {
+    // Packs load descriptors and sidecars transitively, so stamping only their index files misses edits.
+    const files = ['src', 'data', 'scripts/export'].flatMap((folder) =>
+      fs.readdirSync(path.join(REPO_ROOT, folder), { recursive: true, withFileTypes: true })
+        .filter((entry) => !entry.isDirectory())
+        .map((entry) => path.join(entry.parentPath ?? entry.path, entry.name))
+    );
+    files.push(path.join(REPO_ROOT, 'package.json'), path.join(REPO_ROOT, 'scripts/engineering/lib/asset-catalog.mjs'));
+    const digest = crypto.createHash('sha256').update(REPO_ROOT).update(process.versions.node);
+    for (const file of files.sort(asciiCompare)) {
+      const { mtimeMs, ctimeMs, size, ino } = fs.statSync(file);
+      digest.update(JSON.stringify([file, mtimeMs, ctimeMs, size, ino]));
+    }
+    return digest.digest('hex');
+  } catch {
+    return null;
+  }
+}
+
+function selectCatalogTargets(targets, catSet, limit) {
+  const selected = catSet ? targets.filter((target) => catSet.has(target.category)) : targets;
+  return limit && limit > 0 ? selected.slice(0, limit) : selected;
+}
+
 /**
  * Loads ALL live catalog targets via `loadAssetCatalog()`, handling `mod.pack?.entries`
  * before `mod.entries`, deterministically sorted by `entryId`, with optional category/limit filters.
- * Uses the up-to-date compact `full_catalog_registry.json` fast path when no pack files
- * changed since registry build so warm `--resume` runs complete in milliseconds.
+ * Uses the up-to-date compact registry, or remembers live discovery in the output cache
+ * so a stale registry does not require importing the catalog on every resume.
  */
-export async function discoverFullCatalogTargets({ categories = null, limit = null } = {}) {
+export async function discoverFullCatalogTargets({ categories = null, limit = null, cacheStore = null } = {}) {
   const catList = normalizeCategoriesOption(categories);
   const catSet = catList ? new Set(catList) : null;
 
   const fastTargets = tryLoadFastTargetsFromRegistry(catSet, limit);
   if (fastTargets) {
     return fastTargets;
+  }
+
+  const fingerprint = cacheStore ? catalogDiscoveryFingerprint() : null;
+  const cached = cacheStore?.discoveredCatalog;
+  if (fingerprint && cached?.fingerprint === fingerprint && Array.isArray(cached.targets)) {
+    return selectCatalogTargets(cached.targets, catSet, limit);
   }
 
   ensureFullThreeShim();
@@ -1200,7 +1232,6 @@ export async function discoverFullCatalogTargets({ categories = null, limit = nu
       if (typeof e.buildVisual !== 'function') continue;
       if (seen.has(e.id)) continue;
       const category = String(e.category || packDomain || 'unknown').trim().toLowerCase();
-      if (catSet && !catSet.has(category)) continue;
       seen.add(e.id);
       targets.push({
         entryId: e.id,
@@ -1212,7 +1243,8 @@ export async function discoverFullCatalogTargets({ categories = null, limit = nu
   }
 
   targets.sort((a, b) => asciiCompare(a.entryId, b.entryId));
-  return limit && limit > 0 ? targets.slice(0, limit) : targets;
+  if (fingerprint) cacheStore.discoveredCatalog = { fingerprint, targets };
+  return selectCatalogTargets(targets, catSet, limit);
 }
 
 function isTargetCacheHit({
@@ -1293,6 +1325,7 @@ function writeCatalogManifestAndCacheAtomic({
   writeJsonAtomic(cachePath, {
     schemaVersion: 1,
     bakerVersion: BAKER_VERSION,
+    discoveredCatalog: cacheStore.discoveredCatalog,
     entries: Object.fromEntries(
       Object.keys(cacheStore.entries)
         .sort(asciiCompare)
@@ -1405,6 +1438,7 @@ export async function bakeCatalogBundle(options = {}) {
   const heroExemplarsDir = path.resolve(options.heroExemplarsDir || HERO_AVATAR_EXEMPLARS_DIR);
   const includeOptional = options.includeOptional !== false;
   const resPrefix = deriveResPrefix(outDir, options.resPrefix || null);
+  const cacheStore = dryRun ? null : loadBakeCacheStore(outDir, force);
 
   if (!dryRun) {
     fs.mkdirSync(outDir, { recursive: true });
@@ -1443,6 +1477,7 @@ export async function bakeCatalogBundle(options = {}) {
     discovered = await discoverFullCatalogTargets({
       categories,
       limit: options.limit ?? null,
+      cacheStore,
     });
   } else {
     try {
@@ -1591,7 +1626,6 @@ export async function bakeCatalogBundle(options = {}) {
 
   const packStatMap = buildPackSourceStatMap();
   const packHashMemo = new Map();
-  const cacheStore = loadBakeCacheStore(outDir, force);
   const cacheIndex = cacheStore.entries;
   const manifestEntries = mergeManifest ? loadExistingManifestEntries(outDir) : {};
 
@@ -1726,6 +1760,7 @@ export async function bakeCatalogBundle(options = {}) {
 
     const finalEntries = loadExistingManifestEntries(outDir);
     const finalCache = loadBakeCacheStore(outDir, false);
+    finalCache.discoveredCatalog ??= cacheStore.discoveredCatalog;
     const { catalogManifestPath, catalogManifest, cachePath } = writeCatalogManifestAndCacheAtomic({
       outDir,
       bundleName,

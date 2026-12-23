@@ -585,23 +585,44 @@ test('collectFidelityWarnings flags Forward+ unsupported features, legacy fallba
   assert.ok(artWarnings.some((w) => w.code === 'ART_PREVIEW_MODE_ACTIVE'));
 });
 
-test('Real v0.6 H1 snapshot (when present) audits honestly with zero silent Forward+ claims', () => {
+test('Local H1 snapshot reports replay limits and preserves recorded lighting', (t) => {
   const h1Path = path.join(REPO_ROOT, 'scratch', 'v06_scene_snapshots', 'H1', 'world_dump.json');
-  if (!fs.existsSync(h1Path)) return;
+  if (!fs.existsSync(h1Path)) {
+    t.skip('Local H1 capture is unavailable');
+    return;
+  }
   const dump = JSON.parse(fs.readFileSync(h1Path, 'utf8'));
   const warnings = collectFidelityWarnings(dump, { mode: 'diagnostic' });
-  const codes = new Set(warnings.map((w) => w.code));
-  assert.ok(codes.has('BACKEND_NOT_FORWARD_PLUS'));
-  assert.ok(codes.has('UNSUPPORTED_FORWARD_PLUS_FEATURE'));
-  assert.ok(codes.has('AERIAL_SUN_DIR_MISMATCH'));
-  assert.ok(codes.has('LEGACY_GRASS_CARD_METADATA_FALLBACK'));
-  assert.ok(codes.has('LEGACY_WATER_DOMAIN_FALLBACK'));
+  const backend = warnings.find((w) => w.code === 'BACKEND_NOT_FORWARD_PLUS');
+  assert.ok(backend, 'Expected the replay backend disclosure');
+  assert.equal(backend.details.is_native_godot_forward_plus, false);
+  assert.equal(backend.details.forward_plus_equivalent, false);
+  const unsupported = new Set(warnings
+    .filter((w) => w.code === 'UNSUPPORTED_FORWARD_PLUS_FEATURE')
+    .map((w) => w.feature));
+  assert.ok(unsupported.size > 0);
+  for (const entry of [...(dump.unsupported_features ?? []), ...(dump.unsupported_effects ?? [])]) {
+    const effectId = typeof entry === 'string' ? entry : entry.effect_id;
+    assert.ok(unsupported.has(effectId), `Expected a replay warning for capture effect ${effectId}`);
+  }
+
+  const recorded = dump.effective_lighting ?? dump.lighting_frame;
+  const sunDir = recorded?.sun_dir;
+  const aerial = dump.aerial_uniforms ?? recorded?.aerial_uniforms;
+  const aerialSunDir = aerial?.aerial_sun_dir;
+  assert.ok(Array.isArray(sunDir) && sunDir.length === 3 && sunDir.every(Number.isFinite));
+  assert.ok(Array.isArray(aerialSunDir) && aerialSunDir.length === 3 && aerialSunDir.every(Number.isFinite));
+  const sunDrift = vectorAngleDeg(sunDir, aerialSunDir);
+  const mismatch = warnings.find((w) => w.code === 'AERIAL_SUN_DIR_MISMATCH');
+  assert.equal(Boolean(mismatch), sunDrift > 0.1, `Recorded sun direction drift is ${sunDrift} degrees`);
 
   const light = resolveProofLighting(dump, 'diagnostic');
   assert.equal(light.mode, 'diagnostic');
+  assert.equal(light.isNativeGodotForwardPlus, false);
+  assert.equal(light.forwardPlusEquivalent, false);
   assert.equal(light.sunAutoRotated, false);
-  assert.ok(vectorAngleDeg(light.sun.dir, dump.lighting_frame.sun_dir) < 0.001);
-  assert.equal(light.sun.intensity, dump.lighting_frame.sun_energy);
+  assert.ok(vectorAngleDeg(light.sun.dir, sunDir) < 0.001);
+  assert.equal(light.sun.intensity, recorded.sun_energy);
 });
 
 // ============================================================================

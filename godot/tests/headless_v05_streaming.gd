@@ -16,21 +16,12 @@ const TEST_SEED: int = 202604
 const MAX_TERRAIN_TRIS: int = 250000
 const MAX_HORIZON_TRIS: int = 120000
 const MAX_COMMIT_P95_MS: float = 2.0
+const BASE_SETTLE_TIMEOUT_MS: int = 90000
 
 const POS_MARKET: Vector3 = Vector3(-180.0, 12.0, -370.0)
 const POS_ARCH_UNDER: Vector3 = Vector3(-324.0, 15.0, -389.0)
 const POS_HYDRO_MILL: Vector3 = Vector3(-324.0, 34.0, -468.0)
 const POS_GUILD_CORNER: Vector3 = Vector3(-196.0, 54.0, -568.0)
-
-const REQUIRED_AERIAL_UNIFORMS: Array[String] = [
-	"aerial_fog_enabled",
-	"aerial_beta0",
-	"aerial_scale_height_m",
-	"aerial_near_start_m",
-	"aerial_sun_dir",
-	"aerial_air_color",
-	"aerial_sun_inscatter_color",
-]
 
 var _phase: int = 0
 var _wait_frames: int = 0
@@ -40,6 +31,7 @@ var _baseline_orphans: int = 0
 
 var _stage: Node3D = null
 var _world_env: WorldEnvironment = null
+var _sun: DirectionalLight3D = null
 var _wg: Node = null
 var _horizon: Horizon = null
 var _micro_runtime: Node3D = null
@@ -50,6 +42,8 @@ var _plan_json: String = ""
 
 # Multi-frame streaming & traversal state
 var _async_pump_ticks: int = 0
+var _async_settle_started_ms: int = 0
+var _async_settle_elapsed_ms: int = 0
 var _traversal_points: Array[Vector3] = []
 var _traversal_idx: int = 0
 var _traversal_jolt_hits: int = 0
@@ -169,13 +163,19 @@ func _phase_0_configure_and_spawn() -> void:
 	root.add_child(_stage)
 
 	var env: Environment = Environment.new()
-	env.fog_enabled = true  # Must be disabled by unified SeedReliefSkyline.sync_aerial_uniforms!
-	env.volumetric_fog_enabled = true
-	env.volumetric_fog_length = 240.0
 	_world_env = WorldEnvironment.new()
 	_world_env.name = "WorldEnvironment"
 	_world_env.environment = env
+	var old_aerial_compositor := Compositor.new()
+	old_aerial_compositor.compositor_effects = [SeedAerialCompositor.new()]
+	_world_env.compositor = old_aerial_compositor
 	_stage.add_child(_world_env)
+	_sun = DirectionalLight3D.new()
+	_stage.add_child(_sun)
+	SeedLightingFrame.enable_native_atmosphere(_world_env)
+	var frame: Dictionary = SeedLightingFrame.resolve_calibrated_frame(12.5, {"weather_id": "clear"}, "High", {"preset_id": "B"})
+	var lighting: Dictionary = SeedLightingFrame.apply_lighting_frame(frame, _sun, _world_env, _stage)
+	_check(bool(lighting.get("ok", false)), "the production native lighting frame applies")
 
 	_wg = ClassDB.instantiate(&"SeedWorldGenNode") as Node
 	_wg.name = "LiveSeedWorldGenNode"
@@ -220,22 +220,20 @@ func _phase_0_configure_and_spawn() -> void:
 	_check(_streamer.is_relief_v5_active(), "is_relief_v5_active() is true after configure_relief_v5")
 	_check(bool(cfg.get("horizon_configured", false)), "configure_relief_v5 configured Horizon in v0.5 mode")
 	_check(bool(cfg.get("habitat_configured", false)), "configure_relief_v5 configured SeedMicroLandscapeRuntime habitat v0.5")
-	_check(bool(cfg.get("aerial_synced", false)), "configure_relief_v5 synced unified aerial uniforms")
-	_check(not _world_env.environment.fog_enabled, "unified aerial sync disabled duplicate WorldEnvironment distance fog")
+	_check(bool(cfg.get("aerial_synced", false)), "near terrain uses the shared sun shader global")
+	var atmosphere: Dictionary = SeedLightingFrame.sync_effective_atmosphere(_world_env, _sun)
+	_check(bool(atmosphere["ok"]) and bool(atmosphere["native_fog_active"]) and _world_env.environment.fog_aerial_perspective > 0.0, "the native Environment applies distance fog and aerial perspective")
+	_check(int(atmosphere["active_fog_passes"]) == 1 and int(atmosphere["double_fog_count"]) == 0 and _world_env.environment.volumetric_fog_density == 0.0, "one atmosphere pass and zero duplicate or global volumetric fog")
 
-	# Verify Ring 0 terrain shader flags and bit-identical aerial uniforms with Horizon
+	# Both scene meshes receive Environment fog and keep material fog disabled.
 	var tmat: Material = _streamer.get_terrain_material()
 	var hmat: ShaderMaterial = _horizon.get_aerial_material()
-	_check(tmat is ShaderMaterial, "v0.5 terrain material is ShaderMaterial")
+	_check(tmat is ShaderMaterial and hmat != null, "terrain and Horizon both use ShaderMaterial")
 	if tmat is ShaderMaterial and hmat != null:
 		var tsm: ShaderMaterial = tmat as ShaderMaterial
-		_check(bool(tsm.get_shader_parameter("use_relief_semantic_channels")), "terrain shader enables use_relief_semantic_channels=true")
-		_check(bool(tsm.get_shader_parameter("aerial_fog_enabled")), "terrain shader enables aerial_fog_enabled=true")
-		for uname: String in REQUIRED_AERIAL_UNIFORMS:
-			_check(
-				tsm.get_shader_parameter(uname) == hmat.get_shader_parameter(uname),
-				"aerial uniform '%s' matches identically between Ring 0 terrain and Horizon" % uname
-			)
+		_check(tsm.get_shader_parameter("use_relief_semantic_channels") == true, "terrain enables semantic channels")
+		_check(tsm.get_shader_parameter("aerial_fog_enabled") != true and hmat.get_shader_parameter("aerial_fog_enabled") != true, "terrain and Horizon leave material fog disabled")
+		_check(not tsm.shader.code.contains("fog_disabled") and not hmat.shader.code.contains("fog_disabled"), "both terrain shaders receive native Environment fog")
 
 	# Immediate first spawn at Hydro-Mill (-324, 34, -468) -> player NEVER spawns over void!
 	var spawn_res: Dictionary = _streamer.stream_relief_around(POS_HYDRO_MILL, 1, MAX_COMMIT_P95_MS)
@@ -272,18 +270,24 @@ func _phase_1_stream_async_rings_tick() -> void:
 		if not hit.is_empty():
 			var hy: float = (hit["position"] as Vector3).y
 			_check(absf(hy - sup_y) <= 0.6, "Hydro-Mill spawn Jolt hit y=%.2f matches sample_support_v5 %.2f" % [hy, sup_y])
+		_async_settle_started_ms = Time.get_ticks_msec()
 
 	var res: Dictionary = _streamer.stream_relief_around(POS_HYDRO_MILL, 1, MAX_COMMIT_P95_MS)
 	_async_pump_ticks += 1
+	_async_settle_elapsed_ms = Time.get_ticks_msec() - _async_settle_started_ms
 	var pending: int = int(res.get("pending_tiles", 0))
 	var loaded: int = int(res.get("loaded_tiles", 0))
 	var tris: int = int(res.get("terrain_tris", 0))
 	_peak_terrain_tris = maxi(_peak_terrain_tris, tris)
 
-	if pending > 0 and _async_pump_ticks < 900:
-		# Brief yield ONLY when main-thread commit/staging queues are empty and Rust workers are busy
-		if int(res.get("ready_to_commit", 0)) == 0 and int(res.get("staging_tiles", 0)) == 0:
-			OS.delay_msec(40)
+	if pending > 0 and _async_settle_elapsed_ms < BASE_SETTLE_TIMEOUT_MS:
+		# Let native workers run when the main thread has no packet to mount.
+		if (
+			int(res.get("inflight_tiles", 0)) > 0
+			and int(res.get("ready_to_commit", 0)) == 0
+			and int(res.get("staging_tiles", 0)) == 0
+		):
+			OS.delay_msec(2)
 		return
 
 	# Async rings settled: run full structural, semantic channel, collider & budget audit!
@@ -302,11 +306,32 @@ func _phase_1_stream_async_rings_tick() -> void:
 	]:
 		_check(st.has(req_k), "get_relief_streaming_stats() exposes required key '%s'" % req_k)
 
-	_check(loaded >= 60, "async rings streamed full multi-ring disk (loaded=%d)" % loaded)
+	_check(
+		pending == 0 and loaded == 317,
+		"High tier settles all 317 tiles of the 320 m terrain disk (loaded=%d pending=%d queued=%d inflight=%d ready=%d staging=%d pumps=%d elapsed_ms=%d)" % [
+			loaded, pending, int(st.get("queued_tiles", 0)), int(st.get("inflight_tiles", 0)),
+			int(st.get("ready_to_commit", 0)), int(st.get("staging_tiles", 0)), _async_pump_ticks, _async_settle_elapsed_ms,
+		]
+	)
 	_check(int(lod_counts.get("lod0", 0)) >= 1, "LOD 0 (0.5m) hero tiles active (count=%d)" % int(lod_counts.get("lod0", 0)))
 	_check(int(lod_counts.get("lod1", 0)) >= 4, "LOD 1 (1.0m) near ring tiles active (count=%d)" % int(lod_counts.get("lod1", 0)))
 	_check(int(lod_counts.get("lod2", 0)) >= 12, "LOD 2 (2.0m) mid ring tiles active (count=%d)" % int(lod_counts.get("lod2", 0)))
 	_check(int(lod_counts.get("lod3", 0)) >= 12, "LOD 3 (4.0m) outer ring tiles active (count=%d)" % int(lod_counts.get("lod3", 0)))
+
+	var support_mismatches: Array[Vector2i] = []
+	if _wg.has_method("canonical_support_lod"):
+		var focus_tile: Vector2i = _streamer.world_to_chunk(POS_HYDRO_MILL)
+		for dz: int in range(-2, 3):
+			for dx: int in range(-2, 3):
+				if dx * dx + dz * dz > 4:
+					continue
+				var tile := focus_tile + Vector2i(dx, dz)
+				var chunk: Node3D = _streamer.get_chunk_node(tile.x, tile.y)
+				var required: int = int(_wg.call("canonical_support_lod", tile.x, tile.y))
+				if not is_instance_valid(chunk) or int(chunk.get_meta("lod", -1)) != required:
+					support_mismatches.append(tile)
+	_check(_wg.has_method("canonical_support_lod") and support_mismatches.is_empty(),
+		"Near terrain LODs match native arch/overhang/single-span support (mismatches=%s)" % str(support_mismatches))
 
 	# Arch tile (-11, -13) must be resident at LOD 0 (0.5m)
 	var arch_node: Node3D = _streamer.get_chunk_node(-11, -13)
@@ -314,10 +339,12 @@ func _phase_1_stream_async_rings_tick() -> void:
 	if arch_node != null:
 		_check(int(arch_node.get_meta("lod", -1)) == 0, "South Bluff Arch tile (-11, -13) streamed at LOD 0 (got LOD %d)" % int(arch_node.get_meta("lod", -1)))
 
-	# Audit ArrayMesh CUSTOM0/CUSTOM1 semantic channels and ConcavePolygonShape3D colliders
+	# Audit every loaded mesh and the actual Jolt collision shape attached to it.
 	var tiles_audited: int = 0
 	var custom_ok_tiles: int = 0
 	var collider_ok_tiles: int = 0
+	var heightmap_tiles: int = 0
+	var concave_tiles: int = 0
 	var weight_violations: int = 0
 	var chunks_root: Node = _streamer.get_node_or_null("ProceduralTerrainChunks")
 	_check(chunks_root != null, "ProceduralTerrainChunks scene root mounted")
@@ -348,31 +375,45 @@ func _phase_1_stream_async_rings_tick() -> void:
 							weight_violations += 1
 						vi += step_v
 			var body: StaticBody3D = ch.get_node_or_null("TerrainJoltBody") as StaticBody3D
-			if body != null and body.get_child_count() > 0:
-				var body_faces: int = 0
+			if body != null and body.is_inside_tree() and body.collision_layer != 0 and body.get_child_count() > 0:
 				var all_shapes_valid: bool = true
+				var has_heightmap: bool = false
 				for c_node: Node in body.get_children():
 					var cs: CollisionShape3D = c_node as CollisionShape3D
-					if cs == null or not (cs.shape is ConcavePolygonShape3D):
+					if cs == null or cs.disabled:
 						all_shapes_valid = false
 						break
-					var faces: PackedVector3Array = (cs.shape as ConcavePolygonShape3D).get_faces()
-					if faces.size() < 3 or faces.size() % 3 != 0:
+					if cs.shape is ConcavePolygonShape3D:
+						var faces: PackedVector3Array = (cs.shape as ConcavePolygonShape3D).get_faces()
+						all_shapes_valid = faces.size() >= 3 and faces.size() % 3 == 0
+					elif cs.shape is HeightMapShape3D:
+						var heightmap: HeightMapShape3D = cs.shape as HeightMapShape3D
+						has_heightmap = true
+						all_shapes_valid = body.get_child_count() == 1 and heightmap.map_width > 1 and heightmap.map_width == heightmap.map_depth and heightmap.map_data.size() == heightmap.map_width * heightmap.map_depth
+					else:
 						all_shapes_valid = false
+					if not all_shapes_valid:
 						break
-					body_faces += faces.size()
-				if all_shapes_valid and body_faces >= 3:
+				if all_shapes_valid:
 					collider_ok_tiles += 1
+					if has_heightmap:
+						heightmap_tiles += 1
+					else:
+						concave_tiles += 1
 
 	_check(tiles_audited == loaded and custom_ok_tiles == tiles_audited, "ALL %d streamed tiles carry valid RGBA_FLOAT ARRAY_CUSTOM0 & ARRAY_CUSTOM1 (ok=%d)" % [tiles_audited, custom_ok_tiles])
 	_check(weight_violations == 0, "ALL sampled CUSTOM1 semantic weights are finite & normalized (violations=%d)" % weight_violations)
-	_check(collider_ok_tiles == tiles_audited, "ALL %d streamed tiles carry real StaticBody3D/ConcavePolygonShape3D colliders (ok=%d)" % [tiles_audited, collider_ok_tiles])
+	_check(collider_ok_tiles == tiles_audited and heightmap_tiles > 0 and concave_tiles > 0, "ALL %d streamed tiles carry live Jolt colliders (heightmap=%d concave=%d)" % [tiles_audited, heightmap_tiles, concave_tiles])
+	var arch_body: Node = arch_node.get_node_or_null("TerrainJoltBody") if is_instance_valid(arch_node) else null
+	var arch_shape: CollisionShape3D = arch_body.get_child(0) as CollisionShape3D if arch_body != null and arch_body.get_child_count() > 0 else null
+	_check(arch_shape != null and arch_shape.shape is ConcavePolygonShape3D, "multi-span arch retains exact concave collision")
 	_check(tris > 0 and tris <= MAX_TERRAIN_TRIS, "active Ring 0 terrain_tris=%d strictly <= %d budget" % [tris, MAX_TERRAIN_TRIS])
 	_check(_steady_p95_commit_ms <= MAX_COMMIT_P95_MS, "main-thread commit budget P95=%.3f ms <= %.1f ms/frame" % [_steady_p95_commit_ms, MAX_COMMIT_P95_MS])
 	_check(_steady_habitat_tiles > 0, "matching v0.5 habitat tiles streamed cleanly (count=%d)" % _steady_habitat_tiles)
 
 	var h_stats: Dictionary = _horizon.get_ring_stats()
 	_check(int(h_stats.get("ring_count", 0)) == 3, "Horizon mounted 3 adaptive v0.5 rings")
+	_check(bool(h_stats["near_residency_enabled"]) and int(h_stats["near_tiles"]) == loaded and is_equal_approx(float(h_stats["ring0_outer_m"]), 320.0), "Horizon near coverage tracks all installed tiles over the 320 m radius")
 	_check(int(h_stats.get("total_triangles", 999999)) <= MAX_HORIZON_TRIS, "Horizon triangles=%d <= %d" % [int(h_stats.get("total_triangles", 0)), MAX_HORIZON_TRIS])
 	_check(int(st.get("underfoot_missing_count", 1)) == 0, "underfoot_missing_count == 0 after full async settle")
 
@@ -426,7 +467,7 @@ func _phase_2_rapid_traversal_tick() -> void:
 		_check(_arch_jolt_verified, "verified multi-span arch under/over during rapid traversal")
 		_check(int(st.get("underfoot_missing_count", 1)) == 0, "underfoot_missing_count == 0 across entire 37-step rapid traversal")
 		_check(int(st.get("horizon_rebuilds", 0)) >= 2, "Horizon recentered atomically during long traversal (rebuilds=%d)" % int(st.get("horizon_rebuilds", 0)))
-		_check(int(st.get("terrain_tris", 999999)) <= MAX_TERRAIN_TRIS, "terrain_tris=%d stayed <= %d during rapid traversal" % [int(st.get("terrain_tris", 0)), MAX_TERRAIN_TRIS])
+		_check(_peak_terrain_tris <= MAX_TERRAIN_TRIS, "peak terrain_tris=%d stayed <= %d across streaming and rapid traversal" % [_peak_terrain_tris, MAX_TERRAIN_TRIS])
 		_phase = 3
 		_edit_substage = 0
 		return
@@ -569,6 +610,8 @@ func _phase_4_quality_tier_and_lru_tick() -> void:
 
 
 func _phase_5_teardown() -> void:
+	if is_instance_valid(_world_env) and is_instance_valid(_sun):
+		SeedLightingFrame.clear_target_state(_world_env, _sun)
 	if _streamer != null and is_instance_valid(_streamer):
 		_streamer.clear_terrain()
 		_check(not _streamer.is_relief_v5_active(), "clear_terrain resets is_relief_v5_active() to false")
@@ -587,6 +630,7 @@ func _phase_5_teardown() -> void:
 		_stage.free()
 	_stage = null
 	_world_env = null
+	_sun = null
 	_wg = null
 	_horizon = null
 	_micro_runtime = null
@@ -601,10 +645,12 @@ func _phase_6_verify_zero_leaks_and_finish() -> void:
 
 	if _failures.is_empty():
 		print(
-			"PASS headless_v05_streaming checks=%d loaded=%d peak_tris=%d p95_commit_ms=%.3f last_commit_ms=%.3f habitat_tiles=%d traversal_jolt=%d/%d underfoot_missing=%d dropped_stale=%d lru_evictions=%d orphans=0"
+			"PASS headless_v05_streaming checks=%d loaded=%d settle_pumps=%d settle_ms=%d peak_tris=%d p95_commit_ms=%.3f last_commit_ms=%.3f habitat_tiles=%d traversal_jolt=%d/%d underfoot_missing=%d dropped_stale=%d lru_evictions=%d orphans=0"
 			% [
 				_checks,
 				_steady_loaded_tiles,
+				_async_pump_ticks,
+				_async_settle_elapsed_ms,
 				_peak_terrain_tris,
 				_steady_p95_commit_ms,
 				_steady_last_commit_ms,

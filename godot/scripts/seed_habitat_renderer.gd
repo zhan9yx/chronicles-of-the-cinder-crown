@@ -192,6 +192,7 @@ var _cached_stats: Dictionary = {}
 var _asset_defect_diagnostics: Array[Dictionary] = []
 var _asset_defect_keys: Dictionary = {}
 var _exclusion_masks: Dictionary = {}
+var _vegetation_exclusion_query: Callable = Callable()
 var _excluded_by_mask_count: int = 0
 var _ecological_plan_digest: String = ""
 var _ecological_zones: Array[Dictionary] = []
@@ -621,12 +622,22 @@ func set_exclusion_masks(masks: Dictionary) -> void:
 	_exclusion_masks = masks.duplicate(true)
 
 
+func set_vegetation_exclusion_query(query: Callable) -> void:
+	_vegetation_exclusion_query = query
+
+
 func clear_exclusion_masks() -> void:
 	_exclusion_masks.clear()
 	_excluded_by_mask_count = 0
 
 
 func is_point_excluded(world_pos: Vector3, clearance_r: float = 0.25) -> Dictionary:
+	if _vegetation_exclusion_query.is_valid() and bool(_vegetation_exclusion_query.call(world_pos, clearance_r)):
+		return {"excluded": true, "reason": "terrain_footprint"}
+	return _is_point_excluded_by_masks(world_pos, clearance_r)
+
+
+func _is_point_excluded_by_masks(world_pos: Vector3, clearance_r: float) -> Dictionary:
 	if _exclusion_masks.is_empty():
 		return {"excluded": false, "reason": ""}
 	var r: float = maxf(clearance_r, 0.0)
@@ -829,6 +840,11 @@ func apply_habitat_tile(
 		var sc: float = maxf(raw_scales[i] if i < raw_scales.size() else 1.0, 0.1)
 		var cr: float = raw_crowns[i] if i < raw_crowns.size() else (3.2 * sc)
 		var sl: float = raw_slopes[i] if i < raw_slopes.size() else 0.0
+		var excl_r: float = clampf(cr * 0.25, 0.25, 1.5) if lyr in [LAYER_CANOPY_TREE, LAYER_SAPLING] else clampf(0.35 * sc, 0.20, 1.2)
+		# Spatial footprints apply at every elevation. Check before requesting live support.
+		if _vegetation_exclusion_query.is_valid() and bool(_vegetation_exclusion_query.call(pos, excl_r)):
+			_excluded_by_mask_count += 1
+			continue
 
 		if active_support.is_valid():
 			var resampled: Dictionary = _eval_support_callback(active_support, pos)
@@ -840,8 +856,7 @@ func apply_habitat_tile(
 				sl = eff_slope
 
 		if not _exclusion_masks.is_empty():
-			var excl_r: float = clampf(cr * 0.25, 0.25, 1.5) if lyr in [LAYER_CANOPY_TREE, LAYER_SAPLING] else clampf(0.35 * sc, 0.20, 1.2)
-			var excl_res: Dictionary = is_point_excluded(pos, excl_r)
+			var excl_res: Dictionary = _is_point_excluded_by_masks(pos, excl_r)
 			if bool(excl_res.get("excluded", false)):
 				_excluded_by_mask_count += 1
 				continue

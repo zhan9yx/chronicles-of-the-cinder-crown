@@ -1,7 +1,10 @@
 //! Authored geography in Godot meters. The chart is shared by the legacy biome
 //! query, relief stencils, streamed habitat and map. No tile owns a feature.
 
-use super::{mix_region_seed, natural_terrain, rank_biomes, MultiBiomeId, MultiNoiseSample};
+use super::{
+    mix_region_seed, natural_terrain, rank_biomes, MultiBiomeId, MultiNoiseSample,
+    MULTI_BIOME_COUNT,
+};
 use crate::terrain_blend::smootherstep;
 use serde::Deserialize;
 use std::sync::OnceLock;
@@ -12,6 +15,7 @@ pub const ATLAS_JSON: &str = include_str!("../../../godot/data/world_atlas_v1.js
 pub struct WorldAtlas {
     /// Chooses lots, not weather, inhabitants, site revision or encounter RNG.
     pub freeport_survey_seed: u64,
+    pub bounds: [f64; 4],
     pub sites: Vec<Site>,
     pub roads: Vec<Route>,
     pub rivers: Vec<Route>,
@@ -28,6 +32,7 @@ pub struct Site {
     pub elevation_m: f64,
     #[serde(deserialize_with = "biome")]
     pub biome_id: MultiBiomeId,
+    terrain: Option<SiteTerrain>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -37,6 +42,8 @@ pub struct Route {
     pub width_m: f64,
     pub elevations_m: Vec<f64>,
     pub axis: char,
+    #[serde(skip)]
+    bounds: Bounds,
 }
 
 #[derive(Debug, Deserialize)]
@@ -46,6 +53,53 @@ pub struct Belt {
     pub points: Vec<[f64; 2]>,
     #[serde(deserialize_with = "biome")]
     pub biome_id: MultiBiomeId,
+    #[serde(skip)]
+    bounds: Bounds,
+}
+
+/// Surveyed local X/Z coordinates use the first connected road's tangent.
+#[derive(Debug, Deserialize)]
+struct SiteTerrain {
+    reach_m: f64,
+    /// [along, across, radius, signed height offset] in meters.
+    landforms: Vec<[f64; 4]>,
+    /// [along, across, half length, half width] in meters.
+    foundations: Vec<[f64; 4]>,
+    #[serde(skip)]
+    tangent: [f64; 2],
+}
+
+#[derive(Debug, Default)]
+struct Bounds {
+    min_x: f64,
+    min_z: f64,
+    max_x: f64,
+    max_z: f64,
+}
+
+impl Bounds {
+    fn from_points(points: &[[f64; 2]]) -> Self {
+        let mut bounds = Self {
+            min_x: f64::INFINITY,
+            min_z: f64::INFINITY,
+            max_x: f64::NEG_INFINITY,
+            max_z: f64::NEG_INFINITY,
+        };
+        for &[x, z] in points {
+            bounds.min_x = bounds.min_x.min(x);
+            bounds.min_z = bounds.min_z.min(z);
+            bounds.max_x = bounds.max_x.max(x);
+            bounds.max_z = bounds.max_z.max(z);
+        }
+        bounds
+    }
+
+    fn contains(&self, x: f64, z: f64, reach: f64) -> bool {
+        x >= self.min_x - reach
+            && x <= self.max_x + reach
+            && z >= self.min_z - reach
+            && z <= self.max_z + reach
+    }
 }
 
 fn biome<'de, D: serde::Deserializer<'de>>(d: D) -> Result<MultiBiomeId, D::Error> {
@@ -58,12 +112,43 @@ fn biome<'de, D: serde::Deserializer<'de>>(d: D) -> Result<MultiBiomeId, D::Erro
 
 pub fn atlas() -> &'static WorldAtlas {
     static DATA: OnceLock<WorldAtlas> = OnceLock::new();
-    DATA.get_or_init(|| serde_json::from_str(ATLAS_JSON).expect("invalid bundled world atlas"))
+    DATA.get_or_init(|| {
+        let mut atlas: WorldAtlas =
+            serde_json::from_str(ATLAS_JSON).expect("invalid bundled world atlas");
+        for route in atlas.roads.iter_mut().chain(&mut atlas.rivers) {
+            route.bounds = Bounds::from_points(&route.points);
+        }
+        for belt in &mut atlas.belts {
+            belt.bounds = Bounds::from_points(&belt.points);
+        }
+        for site in &mut atlas.sites {
+            if let Some(terrain) = &mut site.terrain {
+                let [dx, dz] = atlas
+                    .roads
+                    .iter()
+                    .find_map(|road| {
+                        let i = road.points.iter().position(|p| *p == [site.x, site.z])?;
+                        let [a, b] = if i == 0 { [0, 1] } else { [i - 1, i] };
+                        Some([
+                            road.points[b][0] - road.points[a][0],
+                            road.points[b][1] - road.points[a][1],
+                        ])
+                    })
+                    .expect("a surveyed site must connect to a road vertex");
+                let length = dx.hypot(dz);
+                terrain.tangent = [dx / length, dz / length];
+            }
+        }
+        atlas
+    })
 }
 
-/// Reject segments outside their expanded boxes before projecting. This stays
-/// allocation-free inside all five/nine-point normal stencils.
-fn distance(x: f64, z: f64, points: &[[f64; 2]], reach: f64) -> f64 {
+/// Reject the entire feature and then any segment outside its expanded box.
+/// The survey is allocation-free inside all five/nine-point normal stencils.
+fn distance(x: f64, z: f64, points: &[[f64; 2]], bounds: &Bounds, reach: f64) -> f64 {
+    if !bounds.contains(x, z, reach) {
+        return f64::INFINITY;
+    }
     let mut best = f64::INFINITY;
     for pair in points.windows(2) {
         let [ax, az] = pair[0];
@@ -80,6 +165,42 @@ fn distance(x: f64, z: f64, points: &[[f64; 2]], reach: f64) -> f64 {
         best = best.min((x - ax - t * dx).powi(2) + (z - az - t * dz).powi(2));
     }
     best.sqrt()
+}
+
+impl SiteTerrain {
+    fn local_point(&self, dx: f64, dz: f64) -> [f64; 2] {
+        let [tx, tz] = self.tangent;
+        [tx * dx + tz * dz, tx * dz - tz * dx]
+    }
+
+    fn relief(&self, [u, v]: [f64; 2]) -> f64 {
+        self.landforms
+            .iter()
+            .map(|&[x, z, radius, height]| {
+                let d2 = (u - x).powi(2) + (v - z).powi(2);
+                if d2 >= radius * radius {
+                    return 0.0;
+                }
+                height * (1.0 - smootherstep(0.0, radius, d2.sqrt()))
+            })
+            .sum()
+    }
+
+    fn foundation_distance(&self, [u, v]: [f64; 2]) -> f64 {
+        let mut best = f64::INFINITY;
+        for &[x, z, half_x, half_z] in &self.foundations {
+            let dx = ((u - x).abs() - half_x).max(0.0);
+            let dz = ((v - z).abs() - half_z).max(0.0);
+            best = best.min(dx * dx + dz * dz);
+        }
+        best.sqrt()
+    }
+}
+
+impl Site {
+    pub fn has_rolling_terrain(&self) -> bool {
+        self.terrain.is_some()
+    }
 }
 
 impl Route {
@@ -119,9 +240,10 @@ pub struct Influence {
     pub dry: f64,
     natural: f64,
     offset_m: f64,
-    biome: Option<MultiBiomeId>,
+    biome_weights: [f64; MULTI_BIOME_COUNT],
     biome_weight: f64,
     belt_wetness: f64,
+    belt_weight: f64,
 }
 
 impl Influence {
@@ -135,12 +257,11 @@ impl Influence {
     }
 
     pub fn wetness(&self, base: f64) -> f64 {
-        blend(base, self.belt_wetness, self.biome_weight).max(self.channel)
-            * (1.0 - 0.75 * self.dry)
+        blend(base, self.belt_wetness, self.belt_weight).max(self.channel) * (1.0 - 0.75 * self.dry)
     }
 
     pub(super) fn apply(&self, s: &mut MultiNoiseSample) {
-        if self.natural == 1.0 && self.biome.is_none() {
+        if self.natural == 1.0 && self.biome_weight == 0.0 {
             return;
         }
         s.height_m = self.height(f64::from(s.height_m)) as f32;
@@ -151,23 +272,72 @@ impl Influence {
             self.water_m,
             self.channel,
         ) as f32;
-        if let Some(id) = self.biome {
-            for w in &mut s.biome_weights {
-                *w *= (1.0 - self.biome_weight) as f32;
+        if self.biome_weight > 0.0 {
+            for (w, authored) in s.biome_weights.iter_mut().zip(self.biome_weights) {
+                *w = *w * (1.0 - self.biome_weight) as f32 + authored as f32;
             }
-            s.biome_weights[id.code() as usize] += self.biome_weight as f32;
             (_, s.primary_biome, s.secondary_biome, s.secondary_weight) =
                 rank_biomes(s.biome_weights);
             s.channels.humidity = blend(
                 s.channels.humidity,
                 2.0 * self.belt_wetness - 1.0,
-                self.biome_weight,
+                self.belt_weight,
             );
-            if id == MultiBiomeId::AlpineSnowpeak {
-                s.channels.temperature = blend(s.channels.temperature, -1.0, self.biome_weight);
-                s.temperature_c = blend(f64::from(s.temperature_c), -7.0, self.biome_weight) as f32;
-            }
+            let alpine_weight = self.biome_weights[MultiBiomeId::AlpineSnowpeak.code() as usize];
+            s.channels.temperature = blend(s.channels.temperature, -1.0, alpine_weight);
+            s.temperature_c = blend(f64::from(s.temperature_c), -7.0, alpine_weight) as f32;
         }
+    }
+}
+
+/// Reference elevation, cut/fill attenuation, soil moisture, and vegetation density.
+fn biome_profile(id: MultiBiomeId) -> (f64, f64, f64, f64) {
+    match id {
+        MultiBiomeId::WhisperingForest => (62.0, 0.46, 0.72, 1.48),
+        MultiBiomeId::HighlandSteppe => (118.0, 0.58, 0.28, 0.61),
+        MultiBiomeId::AlpineSnowpeak => (362.0, 0.68, 0.20, 0.24),
+        MultiBiomeId::TerracottaCanyon => (105.0, 0.42, 0.12, 0.32),
+        MultiBiomeId::MarshFen => (7.0, 0.92, 0.92, 0.84),
+        _ => (16.0, 0.81, 0.48, 0.82),
+    }
+}
+
+fn apply_belts(f: &mut Influence, chart: &'static WorldAtlas, x: f64, z: f64, envelope: f64) {
+    let (mut total, mut complement, mut strongest) = (0.0, 1.0, 0.0);
+    let (mut ground_mass, mut elevation, mut moisture, mut scatter) = (0.0, 0.0, 0.0, 0.0);
+    for belt in &chart.belts {
+        let radius = belt.width_m * 0.5;
+        let d = distance(x, z, &belt.points, &belt.bounds, radius);
+        if d >= radius {
+            continue;
+        }
+        let w = 1.0 - smootherstep(0.22 * radius, radius, d);
+        let share = w * w;
+        let (base, strength, wet, density) = biome_profile(belt.biome_id);
+        total += share;
+        complement *= 1.0 - w;
+        ground_mass += share * strength;
+        elevation += share * strength * base;
+        moisture += share * wet;
+        scatter += share * density;
+        f.biome_weights[belt.biome_id.code() as usize] += share;
+        if w > strongest {
+            strongest = w;
+            f.belt_id = &belt.id;
+        }
+    }
+    if total == 0.0 {
+        return;
+    }
+    // Partition of unity across ecotones. Only the descriptive belt ID uses a rank.
+    let weight = (1.0 - complement) * envelope;
+    f.grade(elevation / ground_mass, weight * ground_mass / total);
+    f.scatter_scale = blend(f.scatter_scale, scatter / total, weight);
+    f.belt_wetness = moisture / total;
+    f.belt_weight = weight;
+    f.biome_weight = weight;
+    for w in &mut f.biome_weights {
+        *w *= weight / total;
     }
 }
 
@@ -190,44 +360,41 @@ pub fn influence(x: f64, z: f64) -> Influence {
         dry: 0.0,
         natural: 1.0,
         offset_m: 0.0,
-        biome: None,
+        biome_weights: [0.0; MULTI_BIOME_COUNT],
         biome_weight: 0.0,
         belt_wetness: 0.0,
+        belt_weight: 0.0,
     };
     let envelope = apron(x, z);
     if envelope == 0.0 {
         return f;
     }
     let chart = atlas();
-    for belt in &chart.belts {
-        let radius = belt.width_m * 0.5;
-        let d = distance(x, z, &belt.points, radius);
-        if d >= radius {
-            continue;
-        }
-        let w = (1.0 - smootherstep(0.22 * radius, radius, d)) * envelope;
-        // Target elevation, relief attenuation, soil moisture and vegetation density.
-        let (base, strength, wet, density) = match belt.biome_id {
-            MultiBiomeId::WhisperingForest => (62.0, 0.46, 0.72, 1.42),
-            MultiBiomeId::HighlandSteppe => (118.0, 0.58, 0.28, 0.61),
-            MultiBiomeId::AlpineSnowpeak => (362.0, 0.68, 0.20, 0.24),
-            MultiBiomeId::TerracottaCanyon => (105.0, 0.42, 0.12, 0.32),
-            MultiBiomeId::MarshFen => (7.0, 0.92, 0.92, 0.84),
-            _ => (16.0, 0.81, 0.48, 0.66),
-        };
-        f.grade(base, w * strength);
-        f.scatter_scale = blend(f.scatter_scale, density, w);
-        if w > f.biome_weight {
-            f.biome = Some(belt.biome_id);
-            f.biome_weight = w;
-            f.belt_id = &belt.id;
-            f.belt_wetness = wet;
+    apply_belts(&mut f, chart, x, z, envelope);
+
+    let mut local_relief = 0.0_f64;
+    let mut foundation = None;
+    for site in chart.sites.iter().skip(1) {
+        if let Some(terrain) = &site.terrain {
+            let (dx, dz) = (x - site.x, z - site.z);
+            let d2 = dx * dx + dz * dz;
+            if d2 >= terrain.reach_m.powi(2) {
+                continue;
+            }
+            let local = terrain.local_point(dx, dz);
+            let w = 1.0 - smootherstep(site.radius_m, terrain.reach_m, d2.sqrt());
+            f.grade(site.elevation_m + terrain.relief(local), w);
+            local_relief = local_relief.max(w);
+            let pad = 1.0 - smootherstep(0.0, 10.0, terrain.foundation_distance(local));
+            if pad > 0.0 {
+                foundation = Some((site.elevation_m, pad));
+            }
         }
     }
 
     for river in &chart.rivers {
         let radius = river.width_m * 0.5;
-        let d = distance(x, z, &river.points, radius + 140.0);
+        let d = distance(x, z, &river.points, &river.bounds, radius + 140.0);
         if d >= radius + 140.0 {
             continue;
         }
@@ -247,14 +414,15 @@ pub fn influence(x: f64, z: f64) -> Influence {
 
     for road in &chart.roads {
         let radius = road.width_m * 0.5;
-        let d = distance(x, z, &road.points, radius + 115.0);
-        if d >= radius + 115.0 {
+        let shoulder = blend(115.0, 32.0, local_relief);
+        let d = distance(x, z, &road.points, &road.bounds, radius + shoulder);
+        if d >= radius + shoulder {
             continue;
         }
         let weight = envelope * (1.0 - smootherstep(radius, radius + 2.0, d));
         f.grade(
             road.grade(x, z),
-            envelope * (1.0 - smootherstep(radius + 2.0, radius + 115.0, d)),
+            envelope * (1.0 - smootherstep(radius + 2.0, radius + shoulder, d)),
         );
         f.road_weight = f.road_weight.max(weight);
         f.dry = f.dry.max(weight);
@@ -264,22 +432,32 @@ pub fn influence(x: f64, z: f64) -> Influence {
         }
     }
 
+    if let Some((height, pad)) = foundation {
+        // A verge still follows its surveyed grade where it meets a building apron.
+        f.grade(height, pad * (1.0 - f.road_weight));
+        f.scatter_scale *= 1.0 - pad;
+    }
+
     for site in chart.sites.iter().skip(1) {
-        let d = ((x - site.x).powi(2) + (z - site.z).powi(2)).sqrt();
-        if d >= site.radius_m + 185.0 {
+        let d2 = (x - site.x).powi(2) + (z - site.z).powi(2);
+        if d2 >= (site.radius_m + 185.0).powi(2) {
             continue;
         }
+        let d = d2.sqrt();
         let w = 1.0 - smootherstep(site.radius_m, site.radius_m + 185.0, d);
-        f.grade(site.elevation_m, w);
+        if site.terrain.is_none() {
+            f.grade(site.elevation_m, w);
+            f.scatter_scale *= smootherstep(site.radius_m, site.radius_m + 26.0, d);
+        }
         f.dry = f.dry.max(w);
-        f.scatter_scale *= smootherstep(site.radius_m, site.radius_m + 26.0, d);
         if d <= site.radius_m {
             f.site_id = &site.id;
         }
-        if w >= f.biome_weight {
-            f.biome = Some(site.biome_id);
-            f.biome_weight = w;
+        for weight in &mut f.biome_weights {
+            *weight *= 1.0 - w;
         }
+        f.biome_weights[site.biome_id.code() as usize] += w;
+        f.biome_weight = blend(f.biome_weight, 1.0, w);
     }
     f
 }
@@ -290,14 +468,20 @@ pub(crate) fn occupied(x: f64, z: f64, r: f64) -> bool {
         return false;
     }
     let a = atlas();
-    a.sites
-        .iter()
-        .skip(1)
-        .any(|s| (x - s.x).powi(2) + (z - s.z).powi(2) <= (s.radius_m + r).powi(2))
-        || a.roads.iter().chain(&a.rivers).any(|path| {
-            let pad = path.width_m * 0.5 + r;
-            distance(x, z, &path.points, pad) <= pad
-        })
+    a.sites.iter().skip(1).any(|s| {
+        let (dx, dz) = (x - s.x, z - s.z);
+        if dx * dx + dz * dz > (s.radius_m + r).powi(2) {
+            return false;
+        }
+        if let Some(terrain) = &s.terrain {
+            terrain.foundation_distance(terrain.local_point(dx, dz)) <= r
+        } else {
+            true
+        }
+    }) || a.roads.iter().chain(&a.rivers).any(|path| {
+        let pad = path.width_m * 0.5 + r;
+        distance(x, z, &path.points, &path.bounds, pad) <= pad
+    })
 }
 
 /// Independent 64 m population stream. Never use this discontinuous seed for

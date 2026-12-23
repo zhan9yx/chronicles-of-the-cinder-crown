@@ -16,6 +16,7 @@ const Q_PER_METER: float = 2000.0
 const METERS_PER_Q: float = 0.0005
 
 const CAPITAL_COBBLE_SHADER_PATH: String = "res://shaders/capital_cobble_relief.gdshader"
+const GroundContacts = preload("res://scripts/seed_ground_contacts.gd")
 
 const PLINTH_EMBED_M: float = 0.25
 const PLINTH_MAX_GAP_M: float = 0.025
@@ -446,6 +447,9 @@ static func build_plinth_node(
 	stats["max_gap_m"] = eff_gap_m
 
 	root.set_meta("footprint_xz", footprint_meta)
+	if mesh_parts_created > 0 and corners_xz.size() >= 3:
+		root.set_meta(GroundContacts.FOOTPRINT_META, [{"polygon": PackedVector2Array(corners_xz), "kind": "foundation"}])
+		_add_foundation_contacts(root, wall_segments, shared_sides_set, kind, floor_y, base_y)
 	root.set_meta("max_exposed_height_m", max_exposed_h)
 	root.set_meta("requires_segmentation", req_seg)
 	root.set_meta("is_properly_segmented", properly_segmented)
@@ -470,6 +474,48 @@ static func build_plinth_node(
 	root.set_meta("underpass_clearances", hollow_apertures)
 	root.set_meta("stats", stats)
 	return root
+
+
+static func _add_foundation_contacts(
+	root: Node3D,
+	wall_segments: Array,
+	shared_sides: Dictionary,
+	kind: String,
+	floor_y: float,
+	base_y: float
+) -> void:
+	# On open vaults, only the built piers touch the ground. Do not stain the aperture.
+	if kind == "vaulted_piers":
+		return
+	var by_side: Dictionary = {}
+	for entry: Variant in wall_segments:
+		if not (entry is Dictionary):
+			continue
+		var wall: Dictionary = entry
+		var side: String = str(wall.get("side", "front")).to_lower()
+		if shared_sides.has(side):
+			continue
+		var a: Vector2 = parse_xz_point(wall.get("start_xz_q", wall.get("start_xz", [0, 0])), wall.has("start_xz_q"))
+		var b: Vector2 = parse_xz_point(wall.get("end_xz_q", wall.get("end_xz", [0, 0])), wall.has("end_xz_q"))
+		var span: float = a.distance_to(b)
+		var current: Dictionary = by_side.get(side, {})
+		if span < maxf(0.35, float(current.get("span", 0.0))):
+			continue
+		var bearing_y: float = minf(read_q_or_m(wall, "support_y_q", "support_y_m", base_y + PLINTH_EMBED_M), floor_y)
+		var forward: Vector2 = (b - a) / span
+		var outside: Vector2 = _parse_normal_xz(wall.get("outward_normal_xz", [-forward.y, forward.x]))
+		var thickness: float = clampf(read_q_or_m(wall, "thickness_q", "thickness_m", 0.58), 0.35, 1.40)
+		var p: Vector2 = (a + b) * 0.5 + outside * (thickness * 0.5 + 0.10)
+		by_side[side] = {"span": span, "position": Vector3(p.x, bearing_y + 0.08, p.y), "axis": forward}
+	var emitted: int = 0
+	for side: String in ["front", "right", "left", "back"]:
+		var contact: Dictionary = by_side.get(side, {})
+		if contact.is_empty():
+			continue
+		GroundContacts.add_contact(root, "FoundationGrime", contact.position, contact.axis, minf(float(contact.span), 7.2), 1.35, 0.8, 0.80)
+		emitted += 1
+		if emitted == 2:
+			break
 
 
 ## Direct WP-060-P delegation entry point for multi-tier vaulted arcade retaining walls
@@ -2346,29 +2392,39 @@ static func emit_quad_oriented(
 	d: Vector3,
 	desired_outward: Vector3,
 	col: Color,
-	uv_tag: Vector2 = Vector2.ZERO
+	uv_tag: Vector2 = Vector2.ZERO,
+	vertex_roles: Vector4 = Vector4(-1.0, -1.0, -1.0, -1.0)
 ) -> void:
 	# Godot 4 renders clockwise triangles as front-facing and computes SurfaceTool normals
 	# via Plane(v0, v1, v2).normal = (v2 - v0).cross(v1 - v0).
 	var n_acb: Vector3 = (b - a).cross(c - a)
 	var use_acb: bool = n_acb.dot(desired_outward) >= 0.0
+	var uv_a: Vector2 = uv_tag
+	var uv_b: Vector2 = uv_tag
+	var uv_c: Vector2 = uv_tag
+	var uv_d: Vector2 = uv_tag
+	if vertex_roles.x >= 0.0:
+		uv_a.y = vertex_roles.x
+		uv_b.y = vertex_roles.y
+		uv_c.y = vertex_roles.z
+		uv_d.y = vertex_roles.w
 	st.set_smooth_group(-1)
 	if use_acb:
-		_add_st_vert(st, a, col, uv_tag)
-		_add_st_vert(st, c, col, uv_tag)
-		_add_st_vert(st, b, col, uv_tag)
+		_add_st_vert(st, a, col, uv_a)
+		_add_st_vert(st, c, col, uv_c)
+		_add_st_vert(st, b, col, uv_b)
 		st.set_smooth_group(-1)
-		_add_st_vert(st, a, col, uv_tag)
-		_add_st_vert(st, d, col, uv_tag)
-		_add_st_vert(st, c, col, uv_tag)
+		_add_st_vert(st, a, col, uv_a)
+		_add_st_vert(st, d, col, uv_d)
+		_add_st_vert(st, c, col, uv_c)
 	else:
-		_add_st_vert(st, a, col, uv_tag)
-		_add_st_vert(st, b, col, uv_tag)
-		_add_st_vert(st, c, col, uv_tag)
+		_add_st_vert(st, a, col, uv_a)
+		_add_st_vert(st, b, col, uv_b)
+		_add_st_vert(st, c, col, uv_c)
 		st.set_smooth_group(-1)
-		_add_st_vert(st, a, col, uv_tag)
-		_add_st_vert(st, c, col, uv_tag)
-		_add_st_vert(st, d, col, uv_tag)
+		_add_st_vert(st, a, col, uv_a)
+		_add_st_vert(st, c, col, uv_c)
+		_add_st_vert(st, d, col, uv_d)
 
 
 static func _add_st_vert(st: SurfaceTool, pos: Vector3, col: Color, uv_tag: Vector2) -> void:
@@ -2410,6 +2466,8 @@ static func commit_surface_mesh(
 	mi.name = sanitize_node_name(node_name)
 	mi.mesh = mesh
 	mi.material_override = mat
+	if mat is ShaderMaterial and (mat as ShaderMaterial).shader == _cached_cobble_shader:
+		mi.layers |= GroundContacts.RECEIVER_LAYER
 	mi.set_meta("relief_category", relief_cat)
 	mi.set_meta("owner_id", owner_id)
 	return mi

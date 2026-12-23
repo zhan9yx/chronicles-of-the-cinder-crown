@@ -24,6 +24,7 @@ signal building_hydrated(building_id: String, room_count: int, placement_count: 
 signal building_dehydrated(building_id: String, reason: String)
 
 const GDEXT_PLACEMENT_CLASS: StringName = &"SeedPropPlacementNode"
+const Fixtures = preload("res://scripts/seed_fixture_library.gd")
 const DEFAULT_RULES_PATH: String = "res://data/prop_placement_rules.json"
 const DEFAULT_SURFACE_INDEX_PATH: String = "res://data/prop_surface_index.json"
 
@@ -32,6 +33,16 @@ const DEFAULT_MAX_MULTIMESH_TOP_PROTOS: int = 4
 const DEFAULT_INTERIOR_HYDRATE_RADIUS_M: float = 28.0
 const DEFAULT_INTERIOR_DEHYDRATE_RADIUS_M: float = 34.0
 const DEFAULT_DOORWAY_SIGHTLINE_EXTRA_M: float = 4.0
+const MERGED_FIXTURE_SHADER := """
+shader_type spatial;
+uniform float emissive_strength = 2.4;
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	ROUGHNESS = 0.72;
+	METALLIC = 0.08;
+	EMISSION = COLOR.rgb * COLOR.a * emissive_strength;
+}
+"""
 const DEFAULT_SMALL_PROP_MAX_EXTENT_M: float = 1.50
 const DEFAULT_SMALL_PROP_SHADOW_CUTOFF_M: float = 25.0
 const DEFAULT_ACTIVE_INTERACTIVE_CAP: int = 24
@@ -187,6 +198,7 @@ var _interior_root: Node3D = null
 
 var _prototype_cache: Dictionary = {}
 var _merged_clutter_material: StandardMaterial3D = null
+var _merged_fixture_material: ShaderMaterial
 
 var _districts: Dictionary = {}          # district_id -> DistrictRecord Dictionary
 var _buildings: Dictionary = {}          # building_id -> BuildingRecord Dictionary
@@ -806,7 +818,7 @@ func _dress_exterior_common(
 	}
 
 	if mount_scene:
-		mount_info = _mount_exterior_district_nodes(district_id, placements)
+		mount_info = _mount_exterior_district_nodes(district_id, placements, "wilderness" if is_wilderness else "city")
 
 	var dist_record: Dictionary = {
 		"district_id": district_id,
@@ -1019,13 +1031,14 @@ func _is_hydraulic_vessel_id(entry_id: String) -> bool:
 	return false
 
 
-func _mount_exterior_district_nodes(district_id: String, placements: Array) -> Dictionary:
+func _mount_exterior_district_nodes(district_id: String, placements: Array, area: String) -> Dictionary:
 	_ensure_scene_roots()
 
 	var dist_root: Node3D = Node3D.new()
 	dist_root.name = "District_%s" % _sanitize_name(district_id)
 	dist_root.set_meta("district_id", district_id)
 	_exterior_root.add_child(dist_root)
+	var fixture_pool := Fixtures.pool_for(dist_root)
 
 	var static_root: Node3D = Node3D.new()
 	static_root.name = "StaticBatches"
@@ -1147,6 +1160,7 @@ func _mount_exterior_district_nodes(district_id: String, placements: Array) -> D
 		_apply_visibility_range_recursive(hnode, vis_range_m, 16.0)
 		if is_rug:
 			_apply_cast_shadow_recursive(hnode, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		Fixtures.register_hydrated(hnode, hres, area)
 
 		var b_local: AABB = hres.get("bounds", _get_entry_aabb(eid)) as AABB
 		var world_aabb: AABB = _transform_aabb(xform, b_local)
@@ -1235,6 +1249,10 @@ func _mount_exterior_district_nodes(district_id: String, placements: Array) -> D
 		var mm: MultiMesh = MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = single_mesh
+		var dim_baked_emission := fixture_pool != null and bool(proto["fixture_material"])
+		var compiled_for_batch: bool = proto["compiled_for_batch"]
+		if dim_baked_emission and not compiled_for_batch:
+			mm.mesh = fixture_pool.fixture_mesh(single_mesh)
 		mm.instance_count = grp.size()
 
 		var proto_bounds: AABB = proto.get("bounds", _get_entry_aabb(eid)) as AABB
@@ -1243,6 +1261,9 @@ func _mount_exterior_district_nodes(district_id: String, placements: Array) -> D
 		var batch_aabb: AABB = AABB()
 		var has_aabb: bool = false
 		var inst_positions: Array[Vector3] = []
+		var sockets: Array[Dictionary] = proto["fixture_sockets"]
+		var fixture_transform: Transform3D = proto["fixture_transform"]
+		var fixture_xforms: Array[Transform3D] = []
 
 		for i: int in range(grp.size()):
 			var p: Dictionary = grp[i] as Dictionary
@@ -1251,6 +1272,8 @@ func _mount_exterior_district_nodes(district_id: String, placements: Array) -> D
 			var scale_f: float = float(p.get("scale", 1.0))
 			var xform: Transform3D = _build_placement_xform(pos, yaw_rad, scale_f)
 			mm.set_instance_transform(i, xform)
+			if fixture_pool != null and not sockets.is_empty():
+				fixture_xforms.append(xform * fixture_transform)
 			inst_positions.append(pos)
 			var waabb: AABB = _transform_aabb(xform, proto_bounds)
 			batch_aabb = waabb if not has_aabb else batch_aabb.merge(waabb)
@@ -1271,6 +1294,8 @@ func _mount_exterior_district_nodes(district_id: String, placements: Array) -> D
 		var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
 		mmi.name = "MM_Top%d_%s" % [rank_idx + 1, _sanitize_name(eid)]
 		mmi.multimesh = mm
+		if dim_baked_emission and compiled_for_batch:
+			mmi.material_override = fixture_pool.fixture_material(_get_merged_fixture_material())
 		mmi.visibility_range_end = vis_range_m * (0.72 if is_small_proto else 1.0)
 		mmi.visibility_range_end_margin = 14.0
 		mmi.set_meta("entry_id", eid)
@@ -1281,6 +1306,9 @@ func _mount_exterior_district_nodes(district_id: String, placements: Array) -> D
 		mmi.set_meta("world_aabb", batch_aabb)
 		mmi.set_meta("instance_positions", inst_positions)
 		static_root.add_child(mmi)
+		for i in range(fixture_xforms.size()):
+			var pid := str((grp[i] as Dictionary).get("placement_id", i))
+			fixture_pool.register_fixture(mmi, eid, pid, fixture_xforms[i], sockets, area)
 		multimesh_nodes.append(mmi)
 		static_draw_calls += single_mesh.get_surface_count()
 
@@ -1295,6 +1323,8 @@ func _mount_exterior_district_nodes(district_id: String, placements: Array) -> D
 		var merged_small_count: int = 0
 		var merged_tall_count: int = 0
 		var merged_entry_ids: Array[String] = []
+		var merged_fixtures: Array[Dictionary] = []
+		var has_fixture_emission := false
 
 		for rank_idx: int in range(max_mm_slots, baked_group_entries.size()):
 			var g: Dictionary = baked_group_entries[rank_idx]
@@ -1310,6 +1340,9 @@ func _mount_exterior_district_nodes(district_id: String, placements: Array) -> D
 			var proto_bounds: AABB = proto.get("bounds", _get_entry_aabb(eid)) as AABB
 			var max_dim: float = maxf(proto_bounds.size.x, maxf(proto_bounds.size.y, proto_bounds.size.z))
 			var is_small_proto: bool = max_dim < small_cutoff_m
+			var sockets: Array[Dictionary] = proto["fixture_sockets"]
+			var fixture_transform: Transform3D = proto["fixture_transform"]
+			has_fixture_emission = has_fixture_emission or bool(proto["fixture_material"])
 
 			for p_raw: Variant in grp:
 				var p: Dictionary = p_raw as Dictionary
@@ -1318,6 +1351,13 @@ func _mount_exterior_district_nodes(district_id: String, placements: Array) -> D
 				var scale_f: float = float(p.get("scale", 1.0))
 				var xform: Transform3D = _build_placement_xform(pos, yaw_rad, scale_f)
 				merged_tris += _append_baked_tris_to_surface_tool(st, baked_tris, xform)
+				if fixture_pool != null and not sockets.is_empty():
+					merged_fixtures.append({
+						"entry_id": eid,
+						"placement_id": str(p.get("placement_id", merged_instance_count)),
+						"xform": xform * fixture_transform,
+						"sockets": sockets,
+					})
 				var waabb: AABB = _transform_aabb(xform, proto_bounds)
 				merged_aabb = waabb if not has_merged_aabb else merged_aabb.merge(waabb)
 				has_merged_aabb = true
@@ -1347,6 +1387,8 @@ func _mount_exterior_district_nodes(district_id: String, placements: Array) -> D
 				merged_clutter_mesh = MeshInstance3D.new()
 				merged_clutter_mesh.name = "StaticDistrictClutterMesh"
 				merged_clutter_mesh.mesh = arr_mesh
+				if fixture_pool != null and has_fixture_emission:
+					merged_clutter_mesh.material_override = fixture_pool.fixture_material(_get_merged_fixture_material())
 				merged_clutter_mesh.visibility_range_end = vis_range_m * 0.85
 				merged_clutter_mesh.visibility_range_end_margin = 14.0
 				merged_clutter_mesh.set_meta("district_id", district_id)
@@ -1357,6 +1399,8 @@ func _mount_exterior_district_nodes(district_id: String, placements: Array) -> D
 				merged_clutter_mesh.set_meta("tall_prop_count", merged_tall_count)
 				merged_clutter_mesh.set_meta("world_aabb", merged_aabb)
 				static_root.add_child(merged_clutter_mesh)
+				for fixture: Dictionary in merged_fixtures:
+					fixture_pool.register_fixture(merged_clutter_mesh, fixture["entry_id"], fixture["placement_id"], fixture["xform"], fixture["sockets"], area)
 				static_draw_calls += arr_mesh.get_surface_count()
 
 	return {
@@ -1451,6 +1495,7 @@ func register_building(spec: Dictionary) -> Dictionary:
 		"dry_fluid_containers": [],
 		"parent_bindings": {},
 		"room_stream_revision": int(spec.get("revision", 1)),
+		"interior_volume_verified": bool(spec.get("interior_volume_verified", false)),
 	}
 	_buildings[bid] = rec
 	return {"ok": true, "building_id": bid, "hydrated": false}
@@ -1469,6 +1514,80 @@ func is_building_hydrated(building_id: String) -> bool:
 	if not _buildings.has(bid):
 		return false
 	return bool((_buildings[bid] as Dictionary).get("hydrated", false))
+
+
+func get_interior_volumes() -> Array[Dictionary]:
+	var volumes: Array[Dictionary] = []
+	var root_transform := _interior_root.global_transform if is_instance_valid(_interior_root) and _interior_root.is_inside_tree() else Transform3D.IDENTITY
+	var building_ids := _buildings.keys()
+	building_ids.sort()
+	for building_id: String in building_ids:
+		var record: Dictionary = _buildings[building_id]
+		var solved: Dictionary = record["cached_solve"]
+		if str(solved.get("stratum", "")).to_lower() != "enterable" or not str(solved.get("rejected_building_reason", "")).is_empty():
+			continue
+		var request: Dictionary = record["solve_request"]
+		var rooms: Array = []
+		var slabs: Array = []
+		var part_graph: Dictionary = request.get("part_graph", {})
+		if not part_graph.is_empty():
+			var floors: Variant = part_graph.get("floors")
+			if floors is Dictionary:
+				slabs = floors.get("Measured", [])
+				rooms = part_graph.get("rooms", [])
+		elif bool(record.get("interior_volume_verified", false)):
+			rooms = [request.get("room", {})]
+			slabs = [request.get("floor_slab", {})]
+		var room_by_id: Dictionary = {}
+		var slab_by_floor: Dictionary = {}
+		for room: Dictionary in rooms:
+			room_by_id[str(room.get("room_id", ""))] = room
+		for slab: Dictionary in slabs:
+			slab_by_floor[int(slab.get("floor_id", -1))] = slab
+		for room: Dictionary in solved.get("rooms", []):
+			var invariants: Dictionary = room.get("invariants", {})
+			if not bool(invariants.get("passed", false)):
+				continue
+			var room_id := str(room.get("room_id", ""))
+			var shape: Dictionary = room_by_id.get(room_id, {})
+			var slab: Dictionary = slab_by_floor.get(int(shape.get("floor_id", -1)), {})
+			var transform_m: Transform3D = root_transform * (record["world_transform"] as Transform3D)
+			var volume := _interior_rectangle(shape.get("vertices", []), slab, transform_m)
+			if not volume.is_empty():
+				volume["room_id"] = room_id
+				volume["building_id"] = building_id
+				volumes.append(volume)
+	return volumes
+
+
+func _interior_rectangle(vertices: Array, slab: Dictionary, world_xform: Transform3D) -> Dictionary:
+	if vertices.size() != 4 or slab.is_empty() or not world_xform.is_finite():
+		return {}
+	var corners := PackedVector2Array()
+	for vertex: Dictionary in vertices:
+		var point := Vector2(float(vertex.get("x", INF)), float(vertex.get("z", INF)))
+		if not point.is_finite():
+			return {}
+		corners.append(point)
+	var edge_x := corners[1] - corners[0]
+	var edge_z := corners[3] - corners[0]
+	if edge_x.length() < 0.25 or edge_z.length() < 0.25 or absf(edge_x.normalized().dot(edge_z.normalized())) > 0.002:
+		return {}
+	if corners[2].distance_squared_to(corners[0] + edge_x + edge_z) > 0.0001:
+		return {}
+	var floor_y := float(slab.get("elevation_m", INF))
+	var height := float(slab.get("ceiling_m", INF))
+	if not is_finite(floor_y) or not is_finite(height) or height <= 0.0:
+		return {}
+	var axis_x := Vector3(edge_x.x, 0.0, edge_x.y).normalized()
+	var center := (corners[0] + corners[2]) * 0.5
+	var room_xform := Transform3D(Basis(axis_x, Vector3.UP, axis_x.cross(Vector3.UP)), Vector3(center.x, 0.0, center.y))
+	return {
+		"world_transform": world_xform * room_xform,
+		"half_extents": Vector3(edge_x.length(), height, edge_z.length()) * 0.5,
+		"floor_y": floor_y,
+		"ceiling_y": floor_y + height,
+	}
 
 
 ## Drive `< 28.0 m` hydrate / `> 34.0 m` dehydrate hysteresis for all registered buildings.
@@ -2367,8 +2486,11 @@ func export_state_snapshot() -> Dictionary:
 			"half_extents": [he.x, he.y, he.z],
 			"yaw_rad": float(brec.get("yaw_rad", 0.0)),
 			"world_origin": [xf.origin.x, xf.origin.y, xf.origin.z],
+			"world_basis": [[xf.basis.x.x, xf.basis.x.y, xf.basis.x.z],
+				[xf.basis.y.x, xf.basis.y.y, xf.basis.y.z], [xf.basis.z.x, xf.basis.z.y, xf.basis.z.z]],
 			"doorway_portals": (brec.get("doorway_portals", []) as Array).duplicate(true),
 			"solve_request": (brec.get("solve_request", {}) as Dictionary).duplicate(true),
+			"interior_volume_verified": bool(brec.get("interior_volume_verified", false)),
 			"hydrated": bool(brec.get("hydrated", false)),
 			"layout_digest_sha256": str(brec.get("layout_digest_sha256", "")),
 			"room_digests": (brec.get("room_digests", {}) as Dictionary).duplicate(true),
@@ -2455,14 +2577,23 @@ func import_state_snapshot(snapshot: Dictionary, remount: bool = true) -> Dictio
 		var bid: String = str(bs.get("building_id", ""))
 		var expected_b: String = str(bs.get("layout_digest_sha256", ""))
 		var wo: Vector3 = _parse_vec3_default(bs.get("world_origin", [0.0, 0.0, 0.0]), Vector3.ZERO)
+		var wb := Basis.IDENTITY
+		var basis_axes: Array = bs.get("world_basis", [])
+		if basis_axes.size() == 3:
+			wb = Basis(
+				_parse_vec3_default(basis_axes[0], Vector3.RIGHT),
+				_parse_vec3_default(basis_axes[1], Vector3.UP),
+				_parse_vec3_default(basis_axes[2], Vector3.BACK)
+			)
 		register_building({
 			"building_id": bid,
 			"center": bs.get("center", [0.0, 0.0, 0.0]),
 			"half_extents": bs.get("half_extents", [6.0, 4.0, 6.0]),
 			"yaw_rad": float(bs.get("yaw_rad", 0.0)),
-			"world_transform": Transform3D(Basis.IDENTITY, wo),
+			"world_transform": Transform3D(wb, wo),
 			"doorway_portals": bs.get("doorway_portals", []),
 			"solve_request": bs.get("solve_request", {}),
+			"interior_volume_verified": bool(bs.get("interior_volume_verified", false)),
 			"revision": int(bs.get("revision", 1)),
 		})
 		var actual_b: String = ""
@@ -2655,8 +2786,12 @@ func _get_or_extract_baked_prototype(entry_id: String) -> Dictionary:
 	var root_node: Node3D = hres.get("node", null) as Node3D
 	var bounds: AABB = hres.get("bounds", AABB()) as AABB
 	var chosen_parts: Array = []
+	var fixture_transform := Transform3D.IDENTITY
 
 	if root_node != null:
+		var visual := root_node.get_child(0) as Node3D if root_node.get_child_count() > 0 else null
+		if visual != null:
+			fixture_transform = visual.transform
 		# Prefer LOD1 / LOD2 baked meshes for high-density exterior static batching when available
 		var lod1_parts: Array = []
 		var lod2_parts: Array = []
@@ -2678,7 +2813,10 @@ func _get_or_extract_baked_prototype(entry_id: String) -> Dictionary:
 	if bounds.size.length_squared() < 1e-5:
 		bounds = _get_entry_aabb(entry_id)
 
-	var baked_tris: Dictionary = _extract_baked_tris_from_parts(chosen_parts)
+	var meta: Dictionary = hres.get("meta", {})
+	var sockets := Fixtures.sockets_for(entry_id, meta)
+	var fixture_material := not sockets.is_empty() and Fixtures.should_control_baked_emission(entry_id, meta)
+	var baked_tris: Dictionary = _extract_baked_tris_from_parts(chosen_parts, fixture_material)
 	var single_surface_mesh: Mesh = null
 
 	# If single part with 1 surface and identity-compatible local_xform, preserve native voxel_atlas ShaderMaterial directly!
@@ -2690,7 +2828,8 @@ func _get_or_extract_baked_prototype(entry_id: String) -> Dictionary:
 			single_surface_mesh = only_mesh
 
 	# Otherwise compile into a guaranteed single-surface indexed ArrayMesh (1 draw call!)
-	if single_surface_mesh == null:
+	var compiled_for_batch := single_surface_mesh == null
+	if compiled_for_batch:
 		single_surface_mesh = _build_single_surface_mesh_from_tris(baked_tris)
 
 	var proto: Dictionary = {
@@ -2699,7 +2838,11 @@ func _get_or_extract_baked_prototype(entry_id: String) -> Dictionary:
 		"hydrated_from": str(hres.get("hydrated_from", "catalog")),
 		"bounds": bounds,
 		"single_surface_mesh": single_surface_mesh,
+		"compiled_for_batch": compiled_for_batch,
 		"baked_tris": baked_tris,
+		"fixture_sockets": sockets,
+		"fixture_transform": fixture_transform,
+		"fixture_material": fixture_material,
 	}
 	_prototype_cache[entry_id] = proto
 	return proto
@@ -2755,7 +2898,7 @@ func _collect_visible_mesh_parts(node: Node, acc_xform: Transform3D, out_parts: 
 		_collect_visible_mesh_parts(child, cur_xform, out_parts)
 
 
-func _extract_baked_tris_from_parts(parts: Array) -> Dictionary:
+func _extract_baked_tris_from_parts(parts: Array, capture_fixture_emission: bool) -> Dictionary:
 	var out_verts: PackedVector3Array = PackedVector3Array()
 	var out_norms: PackedVector3Array = PackedVector3Array()
 	var out_uvs: PackedVector2Array = PackedVector2Array()
@@ -2784,6 +2927,7 @@ func _extract_baked_tris_from_parts(parts: Array) -> Dictionary:
 			var indices: PackedInt32Array = arrs[Mesh.ARRAY_INDEX] as PackedInt32Array if (arrs[Mesh.ARRAY_INDEX] is PackedInt32Array) else PackedInt32Array()
 
 			var mat: Material = mesh.surface_get_material(s_idx)
+			var emission_mask := 1.0 if capture_fixture_emission and Fixtures.Pool.baked_emission_energy(mat) > 0.0 else 0.0
 			var mat_sampler: Dictionary = _prepare_material_color_sampler(mat)
 			var img: Image = mat_sampler.get("image", null) as Image
 			var tint: Color = mat_sampler.get("tint", Color.WHITE) as Color
@@ -2811,6 +2955,8 @@ func _extract_baked_tris_from_parts(parts: Array) -> Dictionary:
 						var tex_c: Color = img.get_pixel(px, py)
 						var ao_f: float = clampf(tex_c.a, 0.35, 1.0)
 						vc = Color(tex_c.r * ao_f * tint.r, tex_c.g * ao_f * tint.g, tex_c.b * ao_f * tint.b, 1.0)
+				# Static merged geometry is opaque, leaving vertex alpha available for the lamp mask.
+				vc.a = emission_mask
 				out_verts.append(vp)
 				out_norms.append(vn)
 				out_uvs.append(vu)
@@ -2892,6 +3038,17 @@ func _get_merged_clutter_material() -> StandardMaterial3D:
 		_merged_clutter_material.metallic = 0.08
 		_merged_clutter_material.cull_mode = BaseMaterial3D.CULL_BACK
 	return _merged_clutter_material
+
+
+func _get_merged_fixture_material() -> ShaderMaterial:
+	if _merged_fixture_material == null:
+		var shader := Shader.new()
+		shader.code = MERGED_FIXTURE_SHADER
+		_merged_fixture_material = ShaderMaterial.new()
+		_merged_fixture_material.shader = shader
+		_merged_fixture_material.set_shader_parameter("emissive_strength", 2.4)
+		_merged_fixture_material.set_meta("render_bucket", "emissive")
+	return _merged_fixture_material
 
 
 # ============================================================================

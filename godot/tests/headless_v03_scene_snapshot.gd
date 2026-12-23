@@ -165,7 +165,7 @@ func _phase_export_and_verify_snapshot() -> void:
 		_check(g0.has("lod_level") and g0.has("material_hint") and g0.has("bounds"), "glb_instances[0] missing lod_level/material_hint/bounds")
 
 	var mm_list: Array = snap.get("multimesh_batches", []) as Array
-	var recovered_city_dresser_batches: int = 0
+	var city_dresser_batches: int = 0
 	var micro_scatter_present: int = 0
 	var recovered_micro_scatter_batches: int = 0
 	for b_raw: Variant in mm_list:
@@ -176,18 +176,21 @@ func _phase_export_and_verify_snapshot() -> void:
 			_check(t12.size() == ic * 12, "MultiMesh batch %s transforms_12 size mismatch (%d vs %d)" % [str(b.get("node_path", "")), t12.size(), ic * 12])
 			var npath: String = str(b.get("node_path", ""))
 			var tsrc: String = str(b.get("transform_source", ""))
-			if tsrc == "city_dresser_placed_props" or tsrc == "multimesh_gpu_buffer":
-				recovered_city_dresser_batches += 1
+			if npath.contains("/CapitalCityDresser/DressedStaticMultiMeshes/"):
+				city_dresser_batches += 1
+				var batch: MultiMeshInstance3D = instance_from_id(int(b.get("godot_instance_id", 0))) as MultiMeshInstance3D
+				_check(_matches_city_dresser_transforms(batch, t12, ic), "City Dresser batch %s must export its authored world transforms" % npath)
 			if npath.contains("BiomeCatalogScatter/Scatter_"):
 				micro_scatter_present += 1
 				if tsrc == "micro_landscape_scatter_items" or tsrc == "multimesh_gpu_buffer":
 					recovered_micro_scatter_batches += 1
-	_check(recovered_city_dresser_batches > 0, "Expected SeedCityDresser MultiMesh batches to recover exact world transforms under headless")
+	_check(city_dresser_batches > 0, "Expected real SeedCityDresser MultiMesh batches in the boot camera")
 	if micro_scatter_present > 0:
 		_check(recovered_micro_scatter_batches == micro_scatter_present, "Expected all SeedMicroLandscapeRuntime MultiMesh batches to recover exact transforms")
 
 	var dyn_list: Array = snap.get("dynamic_surfaces", []) as Array
-	_check(dyn_list.size() >= 2, "Expected dynamic_surfaces (terrace cobble / water / terrain) >= 2 (got %d)" % dyn_list.size())
+	_check(dyn_list.size() >= 2, "Expected at least two dynamic surfaces in the boot camera (got %d)" % dyn_list.size())
+	_check(bool((snap.get("visibility_summary", {}) as Dictionary).get("frustum_culling_active", false)), "Default snapshot must cull geometry against the boot camera")
 	var seen_roles: Dictionary = {}
 	for ds_raw: Variant in dyn_list:
 		if ds_raw is Dictionary:
@@ -195,7 +198,6 @@ func _phase_export_and_verify_snapshot() -> void:
 			seen_roles[str(ds.get("shader_role", ""))] = true
 			_check((ds.get("world_transform_4x4", []) as Array).size() == 16, "dynamic_surface missing world_transform_4x4")
 	_check(seen_roles.has("capital_cobble_relief"), "dynamic_surfaces must tag capital_cobble_relief shader role (seen: %s)" % str(seen_roles.keys()))
-	_check(seen_roles.has("seed_water_surface"), "dynamic_surfaces must tag seed_water_surface shader role (seen: %s)" % str(seen_roles.keys()))
 
 	# 6. Verify First-Person Viewmodel snapshot
 	var vm: Dictionary = snap.get("first_person_viewmodel", {}) as Dictionary
@@ -256,9 +258,17 @@ func _phase_export_and_verify_snapshot() -> void:
 	if hud_node != null and hud_node.has_method("open_panel"):
 		hud_node.call("open_panel", "journal")
 
-	var snap3: Dictionary = SnapshotExporter.export_scene_snapshot(_world)
+	# Include the active shoreline water outside the Hydro-Mill camera frustum.
+	var snap3: Dictionary = SnapshotExporter.export_scene_snapshot(_world, {"enable_frustum_culling": false})
 	_check(str((snap3.get("camera", {}) as Dictionary).get("mode", "")) == "third_person", "Camera mode failed to reflect 3P toggle")
 	_check(not bool((snap3.get("first_person_viewmodel", {}) as Dictionary).get("visible", true)), "Viewmodel visibility failed to reflect 3P hide")
+	var has_water_surface: bool = false
+	for surface: Dictionary in snap3.get("dynamic_surfaces", []) as Array:
+		if str(surface.get("shader_role", "")) == "seed_water_surface" and int(surface.get("triangle_count", 0)) > 0:
+			_check((surface.get("world_transform_4x4", []) as Array).size() == 16, "Water surface missing world_transform_4x4")
+			has_water_surface = true
+			break
+	_check(has_water_surface, "Uncropped snapshot must export live geometry tagged seed_water_surface")
 	if atmo_v2 != null:
 		_check(str((snap3.get("lighting_and_atmosphere", {}) as Dictionary).get("water_style", "")) == "stylized", "water_style failed to reflect stylized toggle")
 	if hud_node != null:
@@ -272,6 +282,25 @@ func _phase_export_and_verify_snapshot() -> void:
 		atmo_v2.call("set_water_render_style", 0)
 	if player != null and player.has_method("toggle_camera_perspective"):
 		player.call("toggle_camera_perspective")
+
+
+func _matches_city_dresser_transforms(batch: MultiMeshInstance3D, serialized: Array, count: int) -> bool:
+	if batch == null or count <= 0 or serialized.size() != count * 12:
+		return false
+	var authored: Array = batch.get_meta("instance_transforms", []) as Array
+	if authored.size() < count:
+		return false
+	var batch_world: Transform3D = batch.global_transform
+	for instance_index: int in range(count):
+		var world_transform: Transform3D = batch_world * (authored[instance_index] as Transform3D)
+		var columns: Array[Vector3] = [world_transform.basis.x, world_transform.basis.y, world_transform.basis.z, world_transform.origin]
+		for column: int in range(columns.size()):
+			for axis: int in range(3):
+				var component: int = instance_index * 12 + column * 3 + axis
+				# The scene snapshot serializes transform components to four decimal places.
+				if not absf(float(serialized[component]) - columns[column][axis]) <= 0.000051:
+					return false
+	return true
 
 
 func _phase_verify_multimesh_scale_benchmark() -> void:

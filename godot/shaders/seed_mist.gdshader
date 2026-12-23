@@ -29,6 +29,8 @@ uniform float detail_scale : hint_range(0.25, 2.0) = 1.0;
 
 // WP-060-R single-source sun, linear HDR, and single-pass compositor guard uniforms
 uniform bool single_pass_compositor_active = false;
+global uniform vec3 seed_sun_dir;
+// Retain this parameter for legacy calibration readback.
 uniform vec3 sun_direction = vec3(-0.774, 0.326, -0.542);
 uniform vec4 sun_color : source_color = vec4(1.0, 0.851, 0.651, 1.0);
 uniform vec4 sky_horizon_color : source_color = vec4(0.95, 0.69, 0.45, 1.0);
@@ -154,7 +156,7 @@ void fog() {
 		float total_density = clamp(local_mist + local_smoke, 0.0, 1.0);
 		float smoke_ratio = total_density > 0.0001 ? clamp(local_smoke / total_density, 0.0, 1.0) : 0.0;
 
-		vec3 sun_n = (length(sun_direction) > 1e-4) ? normalize(sun_direction) : vec3(0.0, 1.0, 0.0);
+		vec3 sun_n = (length(seed_sun_dir) > 1e-4) ? normalize(seed_sun_dir) : vec3(0.0, 1.0, 0.0);
 		float sun_warm_w = clamp(1.0 - smoothstep(0.08, 0.55, abs(sun_n.y)), 0.0, 1.0) * smoothstep(-0.08, 0.12, sun_n.y);
 		vec3 linear_mist_col = mix(mist_albedo.rgb, mix(sky_horizon_color.rgb, sun_color.rgb, clamp(mie_g * 0.45, 0.0, 0.45)), sun_warm_w * 0.32);
 

@@ -2,19 +2,27 @@
   "version": 1,
   "freeport_survey_seed": 20261221,
   "coordinate_space": "godot_world_m",
-  "bounds": [-5400, -6300, 5400, 1800],
+  "bounds": [-10300, -12000, 10700, 3000],
   "sites": [
     {"id":"pilot_port_hydro_megacity","region_id":"hub_grand_freeport","name":"灰帆港","kind":"capital","x":0,"z":-520,"radius_m":720,"elevation_m":34,"biome_id":"coastal_bay"},
     {"id":"capital_morningstar_dawncrest","name":"晨辉城","kind":"capital","x":4020,"z":880,"radius_m":238,"elevation_m":18,"biome_id":"wildflower_meadow"},
     {"id":"capital_emeraldbough_whitebirch","name":"白桦城","kind":"capital","x":4360,"z":-2020,"radius_m":204,"elevation_m":52,"biome_id":"whispering_forest"},
     {"id":"capital_copperanvil_ironvein","name":"铁脉城","kind":"capital","x":-4370,"z":-1790,"radius_m":220,"elevation_m":128,"biome_id":"terracotta_canyon"},
     {"id":"capital_ironthorn_frostgate","name":"霜关城","kind":"capital","x":-950,"z":-5440,"radius_m":224,"elevation_m":208,"biome_id":"alpine_snowpeak"},
-    {"id":"town_caravan_crossing","name":"风帆驿镇","kind":"town","x":-1660,"z":-590,"radius_m":112,"elevation_m":32,"biome_id":"wildflower_meadow"},
+    {"id":"town_caravan_crossing","name":"风帆驿镇","kind":"town","x":-1660,"z":-590,"radius_m":112,"elevation_m":32,"biome_id":"wildflower_meadow",
+     "terrain": {
+       "reach_m":340,
+       "landforms":[[-152,-104,155,19],[138,96,159,23],[-54,112,79,-6],[46,-103,90,13],[-195,123,134,11],[234,-91,155,14]],
+       "foundations":[[0,-14,5.5,5.5],[0,14,6.5,5.5],[-21,-16,6.5,5],[21,16,7,5.5],[22,-16,8,5.5],[-22,17,6,6],[-43,-15,6,5.5],[44,19,6,5.5],[0,53,9,6.5]]
+     }},
     {"id":"town_silver_claim","name":"青纹银镇","kind":"town","x":-3030,"z":-1060,"radius_m":126,"elevation_m":76,"biome_id":"terracotta_canyon"},
     {"id":"town_steppe","name":"苍风集","kind":"town","x":-3200,"z":-2600,"radius_m":124,"elevation_m":112,"biome_id":"highland_steppe"},
     {"id":"town_observatory","name":"云顶镇","kind":"town","x":-2670,"z":-4090,"radius_m":108,"elevation_m":178,"biome_id":"alpine_snowpeak"},
     {"id":"town_mistfen","name":"雾泽寨","kind":"town","x":1580,"z":-515,"radius_m":108,"elevation_m":14,"biome_id":"marsh_fen"},
-    {"id":"town_oak_ring","name":"古橡镇","kind":"town","x":2960,"z":-1360,"radius_m":118,"elevation_m":36,"biome_id":"whispering_forest"}
+    {"id":"town_oak_ring","name":"古橡镇","kind":"town","x":2960,"z":-1360,"radius_m":118,"elevation_m":36,"biome_id":"whispering_forest"},
+    {"id":"town_copper_springs","name":"铜泉关","kind":"town","x":-8020,"z":-3780,"radius_m":112,"elevation_m":145,"biome_id":"terracotta_canyon"},
+    {"id":"town_white_horn","name":"白角哨镇","kind":"town","x":-3150,"z":-10500,"radius_m":112,"elevation_m":264,"biome_id":"alpine_snowpeak"},
+    {"id":"town_eastmere","name":"东丘驿","kind":"town","x":8600,"z":-3220,"radius_m":116,"elevation_m":132,"biome_id":"whispering_forest"}
   ],
   "roads": [
     {"id":"west_trade","name":"铜砧商道","width_m":9,"axis":"x",
@@ -28,7 +36,16 @@
      "elevations_m":[34,29,23,14,17,22,28,36,41,48,52]},
     {"id":"grain_road","name":"晨星粮道","width_m":10,"axis":"x",
      "points":[[1580,-515],[2020,-375],[2410,40],[2800,300],[3270,455],[3670,780],[4020,880]],
-     "elevations_m":[14,13,12,14,16,17,18]}
+     "elevations_m":[14,13,12,14,16,17,18]},
+    {"id":"copper_crest_road","name":"铜泉脊道","width_m":8,"axis":"x",
+     "points":[[-4370,-1790],[-4880,-2380],[-5620,-2650],[-6370,-3100],[-7180,-3290],[-8020,-3780]],
+     "elevations_m":[128,136,117,131,123,145]},
+    {"id":"white_horn_pass","name":"白角山道","width_m":7,"axis":"z",
+     "points":[[-950,-5440],[-1190,-6050],[-1640,-6880],[-2240,-7710],[-2770,-8690],[-2630,-9630],[-3150,-10500]],
+     "elevations_m":[208,227,249,271,249,255,264]},
+    {"id":"east_mere_road","name":"东丘驿道","width_m":8,"axis":"x",
+     "points":[[4360,-2020],[4850,-2570],[5380,-2840],[6210,-2740],[7040,-2390],[7900,-2670],[8600,-3220]],
+     "elevations_m":[52,68,86,97,85,102,132]}
   ],
   "rivers": [
     {"id":"copper_run","name":"赤岩河","width_m":38,"axis":"z",
@@ -44,6 +61,13 @@
     {"id":"snow_divide","name":"霜脊雪线","biome_id":"alpine_snowpeak","width_m":1590,"points":[[-3550,-4050],[-2560,-4630],[-950,-5440],[1960,-5150],[4110,-4490]]},
     {"id":"silverwoods","name":"银镜林海","biome_id":"whispering_forest","width_m":1600,"points":[[2360,-1300],[3260,-1740],[3980,-2390],[4630,-3540]]},
     {"id":"mist_marsh","name":"迷雾草泽","biome_id":"marsh_fen","width_m":660,"points":[[1490,-470],[1800,-80],[2100,240]]},
-    {"id":"alluvial","name":"晨辉平原","biome_id":"wildflower_meadow","width_m":1470,"points":[[2550,330],[3440,590],[4170,970]]}
+    {"id":"alluvial","name":"晨辉平原","biome_id":"wildflower_meadow","width_m":1470,"points":[[2550,330],[3440,590],[4170,970]]},
+    {"id":"windward_meadows","name":"迎风草甸","biome_id":"wildflower_meadow","width_m":990,"points":[[-1300,-540],[-1730,-610],[-2220,-760]]},
+    {"id":"copper_uplands","name":"铜泉丘陵","biome_id":"terracotta_canyon","width_m":2050,"points":[[-4770,-2240],[-5670,-2800],[-7000,-3260],[-8200,-3800],[-9020,-4130]]},
+    {"id":"windscar_prairie","name":"风痕草原","biome_id":"highland_steppe","width_m":2350,"points":[[-5320,-3710],[-6680,-4550],[-8040,-4870],[-9010,-4890]]},
+    {"id":"white_horn_foothills","name":"白角山麓","biome_id":"highland_steppe","width_m":2060,"points":[[-2100,-6030],[-2860,-7060],[-3550,-8160],[-3960,-9340],[-4510,-10440]]},
+    {"id":"white_horn_range","name":"白角群峰","biome_id":"alpine_snowpeak","width_m":2250,"points":[[-570,-5780],[-990,-7020],[-1340,-8380],[-1710,-9690],[-2370,-10840]]},
+    {"id":"eastmere_woods","name":"东丘林地","biome_id":"whispering_forest","width_m":2240,"points":[[4650,-3140],[5830,-3070],[7230,-2720],[8440,-3240],[9530,-3590]]},
+    {"id":"eastmere_lowlands","name":"东丘草谷","biome_id":"wildflower_meadow","width_m":1880,"points":[[5330,-1700],[6440,-1650],[7520,-1100],[8810,-1410],[9460,-1880]]}
   ]
 }

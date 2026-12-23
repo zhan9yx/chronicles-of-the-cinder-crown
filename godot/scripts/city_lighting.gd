@@ -8,6 +8,8 @@ extends Node
 
 const MAX_HAZE_OPACITY_HARD_LIMIT: float = 0.715
 const DISTANCE_HAZE_SHADER_PATH: String = "res://shaders/distance_haze.gdshader"
+const FIXTURE_TWILIGHT_START_DEG := 7.0
+const FIXTURE_TWILIGHT_END_DEG := -8.0
 
 const ZONE_PROFILES: Dictionary = {
 	"A": {
@@ -178,6 +180,18 @@ const WEATHER_PROFILES: Dictionary = {
 }
 
 var _last_profile: Dictionary = {}
+
+
+static func fixture_power(sun_elevation_deg: float) -> float:
+	return 1.0 - smoothstep(FIXTURE_TWILIGHT_END_DEG, FIXTURE_TWILIGHT_START_DEG, sun_elevation_deg)
+
+
+static func fixture_phase(sun_elevation_deg: float) -> String:
+	if sun_elevation_deg >= FIXTURE_TWILIGHT_START_DEG:
+		return "day"
+	if sun_elevation_deg <= FIXTURE_TWILIGHT_END_DEG:
+		return "night"
+	return "twilight"
 
 
 static func normalize_zone(zone: String) -> String:

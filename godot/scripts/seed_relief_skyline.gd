@@ -72,10 +72,20 @@ static func analyze_skyline(root: Node, camera_dict: Dictionary) -> Dictionary:
 	return analyzer._analyze(root, camera_dict)
 
 
-## Registers an atmospheric/aerial `ShaderMaterial` into `env_root`'s cached list in O(1)
-## so newly mounted chunks/horizons/sites receive uniform updates without full scene walks.
+static func _native_environment_for(env_root: Node) -> WorldEnvironment:
+	if not is_instance_valid(env_root):
+		return null
+	var world_env: WorldEnvironment = env_root as WorldEnvironment
+	if world_env == null:
+		world_env = env_root.get_node_or_null("WorldEnvironment") as WorldEnvironment
+	return world_env if SeedLightingFrame.uses_native_atmosphere(world_env) else null
+
+
+## Registers a material for the standalone legacy aerial calibration path.
 static func register_aerial_material(env_root: Node, smat: ShaderMaterial, category: String = "other") -> void:
 	if env_root == null or not is_instance_valid(env_root) or smat == null or smat.shader == null:
+		return
+	if _native_environment_for(env_root) != null:
 		return
 	var root_id: int = env_root.get_instance_id()
 	if not _aerial_cache_by_root.has(root_id):
@@ -225,6 +235,10 @@ static func sync_aerial_uniforms(
 ) -> Dictionary:
 	if env_root == null or not is_instance_valid(env_root):
 		return {"ok": false, "error": "invalid_env_root", "synced_materials_count": 0}
+	var native_env: WorldEnvironment = _native_environment_for(env_root)
+	if native_env != null:
+		var sun: DirectionalLight3D = native_env.get_node_or_null("../SunLight") as DirectionalLight3D
+		return SeedLightingFrame.sync_effective_atmosphere(native_env, sun)
 
 	var force_rescan: bool = bool(weather_state.get("force_rescan", false))
 	var runtime_fast_tick: bool = bool(weather_state.get("runtime_fast_tick", false))
@@ -544,6 +558,10 @@ static func sync_aerial_uniforms_from_frame(
 ) -> Dictionary:
 	if env_root == null or not is_instance_valid(env_root):
 		return {"ok": false, "error": "invalid_env_root", "synced_materials_count": 0}
+	var native_env: WorldEnvironment = _native_environment_for(env_root)
+	if native_env != null:
+		var sun: DirectionalLight3D = native_env.get_node_or_null("../SunLight") as DirectionalLight3D
+		return SeedLightingFrame.sync_effective_atmosphere(native_env, sun)
 	var sun_d: Dictionary = lighting_frame.get("sun", {}) as Dictionary
 	var sun_dir: Vector3 = (sun_d.get("direction", Vector3(-0.774, 0.326, -0.542)) as Vector3).normalized()
 	var tod: float = float(lighting_frame.get("time_of_day_h", 16.5))

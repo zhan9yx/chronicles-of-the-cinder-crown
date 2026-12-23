@@ -8,6 +8,7 @@
 pub mod columns;
 pub mod composition_spec;
 pub mod density;
+mod distant_surface;
 pub mod foundation;
 pub mod habitat;
 pub mod mesher;

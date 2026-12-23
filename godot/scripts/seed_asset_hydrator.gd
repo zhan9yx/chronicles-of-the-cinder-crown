@@ -54,6 +54,8 @@ const SEARCH_SOURCES: Array = [
 const EYE_CORNEA_SEMANTIC_ID: int = 30
 const VOXEL_RENDER_MODE_OPAQUE: String = "render_mode cull_back, depth_draw_opaque;"
 const VOXEL_PASS_MODE_HOOK: String = "// VOXEL_PASS_MODE_HOOK"
+const MAX_VISUAL_LOADS := 3
+const MAX_PREPARED_VISUALS := 6
 
 var _asset_reader: SeedAssetReader = SeedAssetReader.new()
 var _catalog_manifest_path: String = DEFAULT_CATALOG_MANIFEST_PATH
@@ -77,6 +79,8 @@ var _packed_scene_cache: Dictionary = {}
 var _atlas_bundle_cache: Dictionary = {}
 var _sibling_texture_cache: Dictionary = {}
 var _static_material_cache: Dictionary = {}
+var _visual_loads: Dictionary = {}
+var _prepared_visuals: Dictionary = {}
 var _voxel_shader: Shader = null
 var _voxel_cutout_shader: Shader = null
 var _voxel_translucent_shader: Shader = null
@@ -344,14 +348,14 @@ func set_full_catalog_registry_path(path: String) -> Dictionary:
 	return _full_registry
 
 
-func _ensure_manifests_and_registry_loaded() -> void:
+func _ensure_manifests_and_registry_loaded(include_baked_index: bool = true) -> void:
 	if not _manifest_loaded:
 		_catalog_manifest = load_catalog_manifest(_catalog_manifest_path)
 		_manifest_loaded = true
 	if not _full_registry_loaded:
 		_full_registry = load_full_catalog_registry(_full_registry_path)
 		_full_registry_loaded = true
-	if not _baked_index_built:
+	if include_baked_index and not _baked_index_built:
 		_rebuild_baked_index()
 
 
@@ -433,6 +437,8 @@ func get_hydration_counts() -> Dictionary:
 
 
 func clear_cache() -> void:
+	_wait_for_visual_loads(_visual_loads)
+	_prepared_visuals.clear()
 	_catalog_manifest.clear()
 	_manifest_loaded = false
 	_full_registry.clear()
@@ -559,8 +565,6 @@ func hydrate_asset(
 			"error": "empty_entry_id",
 		}
 
-	_ensure_manifests_and_registry_loaded()
-
 	var as_creature: bool = bool(opts.get("as_creature", false))
 	var is_character_v2_asset: bool = bool(opts.get("character_v2_asset", false))
 	var forbid_temp_fallback: bool = (
@@ -568,6 +572,7 @@ func hydrate_asset(
 		or (_production_strict_character_assets and is_character_v2_asset and not bool(opts.get("allow_temp_fallback", false)))
 	)
 	var allow_registry_fallback: bool = not forbid_temp_fallback and bool(opts.get("allow_registry_fallback", true))
+	_ensure_manifests_and_registry_loaded(allow_registry_fallback)
 
 	var resolved: Dictionary = _resolve_asset_paths(clean_id, opts, allow_registry_fallback)
 	var hydrated_from: String = str(resolved.get("source", "fallback"))
@@ -575,7 +580,10 @@ func hydrate_asset(
 	var meta_path: String = str(resolved.get("meta_path", ""))
 	var fallback_resolved: bool = bool(resolved.get("fallback_resolved", false))
 	var resolved_entry_id: String = str(resolved.get("resolved_entry_id", clean_id))
-	var meta: Dictionary = _load_meta_json(meta_path) if not meta_path.is_empty() else {}
+	var prepared: Dictionary = _prepared_visuals.get(glb_path, {})
+	var meta: Dictionary = prepared.get("meta", {}) if prepared.get("meta_path") == meta_path else {}
+	if meta.is_empty() and not meta_path.is_empty():
+		meta = _load_meta_json(meta_path)
 
 	var asset_root: Node3D = Node3D.new()
 	asset_root.name = _sanitize_node_name(str(opts.get("node_name", clean_id)))
@@ -589,12 +597,12 @@ func hydrate_asset(
 
 	var visual_node: Node3D = null
 	var atlas_bundle: Dictionary = {}
-	var from_packed_scene: bool = false
+	var shares_cached_meshes: bool = false
 	if hydrated_from != "fallback" and not glb_path.is_empty():
 		var inst_ctx: Dictionary = _instantiate_glb_with_context(glb_path, resolved_entry_id, meta)
 		visual_node = inst_ctx.get("node", null) as Node3D
 		atlas_bundle = inst_ctx.get("atlas_bundle", {}) as Dictionary
-		from_packed_scene = bool(inst_ctx.get("from_packed_scene", false))
+		shares_cached_meshes = bool(inst_ctx.get("shares_cached_meshes", false))
 		if visual_node == null:
 			hydrated_from = "fallback"
 			fallback_resolved = false
@@ -670,7 +678,7 @@ func hydrate_asset(
 		glb_path,
 		clean_id,
 		atlas_bundle,
-		from_packed_scene
+		shares_cached_meshes
 	)
 	asset_root.set_meta("material_summary", material_summary)
 
@@ -944,7 +952,7 @@ func _find_nearest_baked_fallback(entry_id: String, reg_entry: Dictionary, opts:
 func _resolve_asset_paths(entry_id: String, opts: Dictionary, allow_registry_fallback: bool = true) -> Dictionary:
 	var override_glb: String = str(opts.get("glb_path", "")).strip_edges()
 	var override_meta: String = str(opts.get("meta_path", "")).strip_edges()
-	if not override_glb.is_empty() and _path_exists(override_glb):
+	if not override_glb.is_empty() and _formal_glb_exists(override_glb):
 		var inferred_source: String = "catalog"
 		if override_glb.contains("/m1_samples/"):
 			inferred_source = "m1_samples"
@@ -963,7 +971,7 @@ func _resolve_asset_paths(entry_id: String, opts: Dictionary, allow_registry_fal
 			var rec: Dictionary = by_id[entry_id] as Dictionary
 			var m_glb: String = str(rec.get("glb_path", ""))
 			var m_meta: String = str(rec.get("meta_path", ""))
-			if not m_glb.is_empty() and _path_exists(m_glb):
+			if not m_glb.is_empty() and _formal_glb_exists(m_glb):
 				if m_meta.is_empty():
 					var cand_meta: String = m_glb.get_basename() + ".meta.json"
 					if _path_exists(cand_meta):
@@ -975,7 +983,7 @@ func _resolve_asset_paths(entry_id: String, opts: Dictionary, allow_registry_fal
 	if reg_by_id.has(entry_id):
 		var reg_entry: Dictionary = reg_by_id[entry_id] as Dictionary
 		var reg_glb: String = str(reg_entry.get("glbRelPath", "")).strip_edges()
-		if not reg_glb.is_empty() and _path_exists(reg_glb):
+		if not reg_glb.is_empty() and _formal_glb_exists(reg_glb):
 			var reg_meta: String = str(reg_entry.get("metaRelPath", "")).strip_edges()
 			if reg_meta.is_empty() or not _path_exists(reg_meta):
 				var sib_meta: String = reg_glb.get_basename() + ".meta.json"
@@ -990,7 +998,7 @@ func _resolve_asset_paths(entry_id: String, opts: Dictionary, allow_registry_fal
 		var dir_path: String = str(spec["dir"])
 		var cand_glb: String = dir_path.path_join("%s.glb" % entry_id)
 		var cand_meta: String = dir_path.path_join("%s.meta.json" % entry_id)
-		if _path_exists(cand_glb):
+		if _formal_glb_exists(cand_glb):
 			_register_baked_candidate(entry_id, src_name, cand_glb, cand_meta if _path_exists(cand_meta) else "")
 			return {
 				"source": src_name,
@@ -1000,7 +1008,7 @@ func _resolve_asset_paths(entry_id: String, opts: Dictionary, allow_registry_fal
 				"resolved_entry_id": entry_id,
 			}
 		var nested_glb: String = dir_path.path_join(entry_id).path_join("model.glb")
-		if _path_exists(nested_glb):
+		if _formal_glb_exists(nested_glb):
 			var nested_meta: String = dir_path.path_join(entry_id).path_join("meta.json")
 			var eff_meta: String = nested_meta if _path_exists(nested_meta) else (cand_meta if _path_exists(cand_meta) else "")
 			_register_baked_candidate(entry_id, src_name, nested_glb, eff_meta)
@@ -1037,6 +1045,10 @@ func _resolve_asset_paths(entry_id: String, opts: Dictionary, allow_registry_fal
 	return {"source": "fallback", "glb_path": "", "meta_path": "", "fallback_resolved": false, "resolved_entry_id": entry_id}
 
 
+func _formal_glb_exists(path: String) -> bool:
+	return _path_exists(path) or ResourceLoader.exists(path, "PackedScene")
+
+
 func _path_exists(res_path: String) -> bool:
 	if res_path.is_empty():
 		return false
@@ -1065,6 +1077,100 @@ func _load_meta_json(meta_path: String) -> Dictionary:
 		_meta_cache[meta_path] = (parsed as Dictionary).duplicate(true)
 		return (parsed as Dictionary).duplicate(true)
 	return {}
+
+
+## True once the exact asset can be hydrated from the prepared visual or the
+## normal missing-asset path. The caller retries while preparation is in flight.
+func prepare_visual_asset(entry_id: String) -> bool:
+	_collect_visual_preparations()
+	_ensure_manifests_and_registry_loaded(false)
+	var resolved := _resolve_asset_paths(entry_id, {}, false)
+	var path := str(resolved.get("glb_path", ""))
+	if path.is_empty() or _lru_scene_cache.has(path) or _prepared_visuals.has(path):
+		return true
+	if _visual_loads.has(path) or _visual_loads.size() >= MAX_VISUAL_LOADS:
+		return false
+	if not _path_exists(path):
+		if ResourceLoader.exists(path, "PackedScene") \
+				and ResourceLoader.load_threaded_request(path, "PackedScene") == OK:
+			_visual_loads[path] = null
+			return false
+		return true
+	var thread := Thread.new()
+	if thread.start(_prepare_runtime_visual.bind(path, entry_id, str(resolved.get("meta_path", "")))) != OK:
+		return true
+	_visual_loads[path] = thread
+	return false
+
+
+func _collect_visual_preparations() -> void:
+	for path: String in _visual_loads.keys():
+		var thread: Thread = _visual_loads[path]
+		var prepared: Dictionary
+		if thread != null:
+			if thread.is_alive():
+				continue
+			prepared = thread.wait_to_finish()
+		else:
+			if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				continue
+			prepared = {"packed_scene": ResourceLoader.load_threaded_get(path)}
+		_visual_loads.erase(path)
+		if not _lru_scene_cache.has(path):
+			if _prepared_visuals.size() >= MAX_PREPARED_VISUALS:
+				_prepared_visuals.erase(_prepared_visuals.keys()[0])
+			_prepared_visuals[path] = prepared
+
+
+static func _wait_for_visual_loads(active: Dictionary) -> void:
+	for path: String in active:
+		var thread: Thread = active[path]
+		if thread != null:
+			thread.wait_to_finish()
+		else:
+			ResourceLoader.load_threaded_get(path)
+	active.clear()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and not _visual_loads.is_empty():
+		SeedAssetHydrator._wait_for_visual_loads(_visual_loads)
+
+
+static func _prepare_runtime_visual(path: String, entry_id: String, meta_path: String) -> Dictionary:
+	# The worker owns its resources and caches. Scene generation, normalization
+	# and mounting all stay on the caller's thread.
+	var reader := SeedAssetHydrator.new()
+	var decoded := reader._decode_visual_glb(path)
+	var state: GLTFState = decoded.get("state")
+	var meta := reader._load_meta_json(meta_path)
+	decoded["atlas_bundle"] = reader._build_atlas_bundle_for_glb(path, entry_id, state, meta)
+	decoded["entry_id"] = entry_id
+	decoded["meta_path"] = meta_path
+	decoded["meta"] = meta
+	if state == null and ResourceLoader.exists(path, "PackedScene"):
+		decoded["packed_scene"] = ResourceLoader.load(path, "PackedScene")
+	return decoded
+
+
+func _decode_visual_glb(glb_path: String) -> Dictionary:
+	var raw_bytes := _asset_reader.read_pck_bytes(glb_path)
+	if raw_bytes.is_empty():
+		var abs_path := ProjectSettings.globalize_path(glb_path)
+		if FileAccess.file_exists(abs_path):
+			raw_bytes = FileAccess.get_file_as_bytes(abs_path)
+	if raw_bytes.is_empty() or not _asset_reader.validate_asset_bytes(raw_bytes, "glb").get("ok", false):
+		return {}
+	var document := GLTFDocument.new()
+	var state := GLTFState.new()
+	var base_dir := ProjectSettings.globalize_path(glb_path.get_base_dir())
+	var err := document.append_from_buffer(raw_bytes, base_dir, state)
+	if err != OK:
+		var abs_glb := ProjectSettings.globalize_path(glb_path)
+		if FileAccess.file_exists(abs_glb):
+			state = GLTFState.new()
+			err = document.append_from_file(abs_glb, state)
+	return {"document": document, "state": state} if err == OK else {}
 
 
 func _instantiate_glb_runtime(glb_path: String) -> Node3D:
@@ -1166,7 +1272,7 @@ func _instantiate_glb_with_context(
 				return {
 					"node": inst_cached as Node3D,
 					"atlas_bundle": cached_bundle,
-					"from_packed_scene": true,
+					"shares_cached_meshes": true,
 					"cache_hit": true,
 				}
 			if inst_cached != null:
@@ -1175,63 +1281,41 @@ func _instantiate_glb_with_context(
 	# Cache miss: lazy-load GLB from disk/PCK, pack into bounded LRU PackedScene cache
 	_cache_misses += 1
 
-	# Primary load path: runtime-safe GLTFDocument + GLTFState from bytes (works for unimported catalog GLBs & PCKs).
-	var raw_bytes: PackedByteArray = _asset_reader.read_pck_bytes(glb_path)
-	if raw_bytes.is_empty():
-		var abs_path: String = ProjectSettings.globalize_path(glb_path)
-		if FileAccess.file_exists(abs_path):
-			raw_bytes = FileAccess.get_file_as_bytes(abs_path)
-	if not raw_bytes.is_empty():
-		var glb_check: Dictionary = _asset_reader.validate_asset_bytes(raw_bytes, "glb")
-		if not bool(glb_check.get("ok", false)):
-			raw_bytes = PackedByteArray()
+	# The same runtime GLB path is used with and without asynchronous preparation.
+	var was_prepared := _prepared_visuals.has(glb_path)
+	var decoded: Dictionary = _prepared_visuals.get(glb_path, {}) if was_prepared else _decode_visual_glb(glb_path)
+	_prepared_visuals.erase(glb_path)
+	var gltf_doc: GLTFDocument = decoded.get("document")
+	var gltf_state: GLTFState = decoded.get("state")
+	if decoded.has("atlas_bundle") and decoded.get("entry_id") == entry_id and decoded.get("meta") == meta:
+		_atlas_bundle_cache[glb_path] = decoded.atlas_bundle
+	if gltf_doc != null and gltf_state != null:
+		var bundle := _get_or_build_atlas_bundle(glb_path, entry_id, gltf_state, meta)
+		var root_node := gltf_doc.generate_scene(gltf_state)
+		if root_node is Node3D:
+			var packed_ps := _pack_node_for_lru_cache(root_node)
+			if packed_ps != null:
+				_lru_put(glb_path, packed_ps, bundle)
+			# Packing retains the original mesh resources even for the first generated
+			# instance. Material normalization must write into instance-owned meshes.
+			return {"node": root_node, "atlas_bundle": bundle, "shares_cached_meshes": packed_ps != null, "cache_hit": false}
+		if root_node != null:
+			root_node.free()
 
-	if not raw_bytes.is_empty():
-		var gltf_doc: GLTFDocument = GLTFDocument.new()
-		var gltf_state: GLTFState = GLTFState.new()
-		var base_dir: String = ProjectSettings.globalize_path(glb_path.get_base_dir())
-		var err: Error = gltf_doc.append_from_buffer(raw_bytes, base_dir, gltf_state)
-		if err != OK:
-			var abs_glb: String = ProjectSettings.globalize_path(glb_path)
-			if FileAccess.file_exists(abs_glb):
-				gltf_state = GLTFState.new()
-				err = gltf_doc.append_from_file(abs_glb, gltf_state)
-		if err == OK:
-			var bundle: Dictionary = _get_or_build_atlas_bundle(glb_path, entry_id, gltf_state, meta)
-			var root_node: Node = gltf_doc.generate_scene(gltf_state)
-			if root_node is Node3D:
-				var root_n3: Node3D = root_node as Node3D
-				var packed_ps: PackedScene = _pack_node_for_lru_cache(root_n3)
-				if packed_ps != null:
-					_lru_put(glb_path, packed_ps, bundle)
-				return {
-					"node": root_n3,
-					"atlas_bundle": bundle,
-					"from_packed_scene": false,
-					"cache_hit": false,
-				}
-			if root_node != null:
-				root_node.free()
+	# In an export the original GLB can be remapped to an imported PackedScene.
+	var ps := decoded.get("packed_scene") as PackedScene
+	if ps == null and not decoded.has("packed_scene") and ResourceLoader.exists(glb_path):
+		ps = ResourceLoader.load(glb_path) as PackedScene
+	if ps != null:
+		var ps_bundle := _get_or_build_atlas_bundle(glb_path, entry_id, null, meta)
+		_lru_put(glb_path, ps, ps_bundle)
+		var inst := ps.instantiate()
+		if inst is Node3D:
+			return {"node": inst, "atlas_bundle": ps_bundle, "shares_cached_meshes": true, "cache_hit": false}
+		if inst != null:
+			inst.free()
 
-	# Fallback load path: ResourceLoader.load for imported PackedScene GLBs
-	if ResourceLoader.exists(glb_path):
-		var res: Resource = ResourceLoader.load(glb_path)
-		if res is PackedScene:
-			var ps: PackedScene = res as PackedScene
-			var ps_bundle: Dictionary = _get_or_build_atlas_bundle(glb_path, entry_id, null, meta)
-			_lru_put(glb_path, ps, ps_bundle)
-			var inst: Node = ps.instantiate()
-			if inst is Node3D:
-				return {
-					"node": inst as Node3D,
-					"atlas_bundle": ps_bundle,
-					"from_packed_scene": true,
-					"cache_hit": false,
-				}
-			if inst != null:
-				inst.free()
-
-	return {"node": null, "atlas_bundle": {}, "from_packed_scene": false, "cache_hit": false}
+	return {"node": null, "atlas_bundle": {}, "shares_cached_meshes": false, "cache_hit": false}
 
 
 func _get_or_build_atlas_bundle(
@@ -1695,7 +1779,7 @@ func _normalize_materials_and_eyes(
 	glb_path: String = "",
 	entry_id: String = "",
 	atlas_bundle: Dictionary = {},
-	from_packed_scene: bool = false
+	shares_cached_meshes: bool = false
 ) -> Dictionary:
 	var summary: Dictionary = {
 		"atlas_shader_surfaces": 0,
@@ -1723,7 +1807,7 @@ func _normalize_materials_and_eyes(
 			summary["flat_fallback_surfaces"] = int(summary["flat_fallback_surfaces"]) + maxi(1, mi.mesh.get_surface_count())
 			continue
 
-		if from_packed_scene:
+		if shares_cached_meshes:
 			var dup_ps_mesh: Mesh = mi.mesh.duplicate(false) as Mesh
 			if dup_ps_mesh != null:
 				mi.mesh = dup_ps_mesh
@@ -1918,6 +2002,8 @@ func _normalize_single_material(
 	if mat is ShaderMaterial:
 		var sm: ShaderMaterial = mat as ShaderMaterial
 		if is_eye_surface or (as_creature and bool(sm.get_meta("has_eye_cornea", false))):
+			if as_creature:
+				sm = sm.duplicate(false) as ShaderMaterial
 			if not out_eye_materials.has(sm):
 				out_eye_materials.append(sm)
 		return sm
@@ -2241,6 +2327,8 @@ func _apply_semantic_pbr_to_base_material(
 func _surface_has_uvs(mesh: Mesh, surface_idx: int) -> bool:
 	if mesh == null or surface_idx < 0 or surface_idx >= mesh.get_surface_count():
 		return false
+	if mesh is ArrayMesh:
+		return bool(mesh.surface_get_format(surface_idx) & Mesh.ARRAY_FORMAT_TEX_UV)
 	var arrays: Array = mesh.surface_get_arrays(surface_idx)
 	if arrays.size() <= Mesh.ARRAY_TEX_UV:
 		return false
@@ -2251,6 +2339,8 @@ func _surface_has_uvs(mesh: Mesh, surface_idx: int) -> bool:
 func _surface_has_vertex_colors(mesh: Mesh, surface_idx: int) -> bool:
 	if mesh == null or surface_idx < 0 or surface_idx >= mesh.get_surface_count():
 		return false
+	if mesh is ArrayMesh:
+		return bool(mesh.surface_get_format(surface_idx) & Mesh.ARRAY_FORMAT_COLOR)
 	var arrays: Array = mesh.surface_get_arrays(surface_idx)
 	if arrays.size() <= Mesh.ARRAY_COLOR:
 		return false
@@ -3393,7 +3483,7 @@ func get_formal_asset_glb_path(entry_id: String, opts: Dictionary = {}) -> Strin
 	var clean_id: String = entry_id.strip_edges()
 	if clean_id.is_empty():
 		return ""
-	_ensure_manifests_and_registry_loaded()
+	_ensure_manifests_and_registry_loaded(false)
 	var resolved: Dictionary = _resolve_asset_paths(clean_id, opts, false)
 	if str(resolved.get("source", "fallback")) == "fallback":
 		return ""

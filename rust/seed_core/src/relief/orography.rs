@@ -1633,11 +1633,12 @@ fn eval_point_core(
     let flank_east = (1.0 - smootherstep_f64(130.0, 420.0, (x - 900.0).abs()))
         * (1.0 - smootherstep_f64(110.0, 340.0, (z + 230.0).abs()));
     let outer_headland_w = flank_west.max(flank_east);
+    let basalt_headland = outer_headland_w > 0.35;
     if outer_headland_w > 1e-4 {
         h += outer_headland_w * (22.0 + 34.0 * r_coast);
         cliff_mask = cliff_mask.max(outer_headland_w * 0.72);
         strata_strength = strata_strength.max(outer_headland_w * 0.70);
-        if outer_headland_w > 0.35 {
+        if basalt_headland {
             lithology = LithologyId::Basalt;
         }
     }
@@ -1663,8 +1664,9 @@ fn eval_point_core(
                 cliff_mask = cliff_mask.max(gauss * 0.84);
                 strata_strength = strata_strength.max(gauss * 0.78);
                 ridge_weight = ridge_weight.max(gauss * (0.55 + 0.45 * r_coast));
-                if gauss > 0.28 {
-                    lithology = LithologyId::CoastalCliff;
+                // Where the two formations overlap, keep the stronger lithology mask.
+                if gauss > 0.28 && (!basalt_headland || gauss > outer_headland_w) {
+                    lithology = cape.lithology;
                 }
             }
         }

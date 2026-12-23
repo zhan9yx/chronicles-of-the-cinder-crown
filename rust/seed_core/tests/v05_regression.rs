@@ -31,6 +31,7 @@ use seed_core::relief::{
 };
 
 const CAPITAL_RELIEF_V05_JSON: &str = include_str!("../../../godot/data/capital_relief_v05.json");
+const RELIEF_CAMERA_PROBES_JSON: &str = include_str!("../../../godot/data/relief_camera_probes.json");
 const PRIMARY_SEED: u64 = 20_261_221;
 const SECONDARY_SEEDS: [u64; 3] = [202_604, 42, 777_888];
 
@@ -675,14 +676,35 @@ fn horizon_rings_1_to_3_peaks_11_to_19_deg_and_120k_budget() {
     let l18 = [192.0_f64, 180.0, -1144.0];
     let l20 = [544.0_f64, 184.0, -1184.0];
 
-    // Authoritative cameras from `godot/data/relief_camera_probes.json`
-    let cameras: &[(&str, [f64; 3], [f64; 2])] = &[
-        ("H3", [-204.0, 43.62, -548.0], [-45.0, 25.0]),
-        ("V1", [-420.0, 85.0, 480.0], [-35.0, 35.0]),
-        ("V4", [-180.0, 62.0, -560.0], [-95.0, 15.0]),
+    #[derive(serde::Deserialize)]
+    struct CameraRegistry {
+        cameras: Vec<CameraProbe>,
+    }
+
+    #[derive(serde::Deserialize)]
+    struct CameraProbe {
+        id: String,
+        pos: [f64; 3],
+    }
+
+    let registry: CameraRegistry =
+        serde_json::from_str(RELIEF_CAMERA_PROBES_JSON).expect("parse relief_camera_probes.json");
+    let camera_position = |id: &str| {
+        registry
+            .cameras
+            .iter()
+            .find(|camera| camera.id == id)
+            .unwrap_or_else(|| panic!("missing {id} in relief_camera_probes.json"))
+            .pos
+    };
+    let h3 = camera_position("H3");
+    let cameras = [
+        ("H3", h3, [-45.0, 25.0]),
+        ("V1", camera_position("V1"), [-35.0, 35.0]),
+        ("V4", camera_position("V4"), [-95.0, 15.0]),
     ];
 
-    for &(cid, cam_pos, az_band) in cameras {
+    for (cid, cam_pos, az_band) in cameras {
         let r1 = pipeline.build_horizon_ring(1, cam_pos, Some(plan.bounds_xz));
         let r2 = pipeline.build_horizon_ring(2, cam_pos, Some(plan.bounds_xz));
         let r3 = pipeline.build_horizon_ring(3, cam_pos, Some(plan.bounds_xz));
@@ -788,14 +810,14 @@ fn horizon_rings_1_to_3_peaks_11_to_19_deg_and_120k_budget() {
     }
 
     // Zero distance-based vertex fog baking invariance check on Ring 3
-    let cam_a = [-204.0, 43.62, -548.0];
-    let cam_b = [-204.0, 43.62, -548.0 + 384.0];
+    let mut cam_b = h3;
+    cam_b[2] += 384.0;
     let opts = HorizonRingOptions {
         city_exclusion_bounds: Some(plan.bounds_xz),
         include_skirts: false,
         ..HorizonRingOptions::default()
     };
-    let r3_a = pipeline.build_horizon_ring_with_options(3, cam_a, &opts);
+    let r3_a = pipeline.build_horizon_ring_with_options(3, h3, &opts);
     let r3_b = pipeline.build_horizon_ring_with_options(3, cam_b, &opts);
     let mut cols_a: HashMap<(i64, i64), [f32; 4]> = HashMap::new();
     for (p, c) in r3_a.positions.iter().zip(r3_a.colors.iter()) {

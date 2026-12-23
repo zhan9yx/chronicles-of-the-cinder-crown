@@ -267,6 +267,7 @@ var _mock_streamer: SeedTerrainStreamer = null
 var _mock_stage_ticks: int = 0
 var _mock_jolt_hits: int = 0
 var _mock_jolt_misses: int = 0
+var _mock_cross_lod_staging_seen: bool = false
 
 var _rust_wg: Node = null
 var _rust_horizon: Horizon = null
@@ -489,12 +490,20 @@ func _phase_1_mock_stationary_starvation_focus_band_setup() -> void:
 	)
 	_check(bool(cfg.get("ok", false)) and bool(cfg.get("v6_active", false)), "Mock configure_relief_v6 activated")
 
+	# Establish the two predecessor tiles before the measured handoffs.
+	# The streaming pump only builds exact underfoot support synchronously.
+	for source: Vector3i in [Vector3i(0, -1, 1), Vector3i(1, 1, 2)]:
+		var packet: Dictionary = _mock_wg.build_relief_tile_sync(source.x, source.y, source.z)
+		var install: Dictionary = _mock_streamer.install_tile_packet_compat(packet)
+		_check(bool(install.get("ok", false)) and is_instance_valid(_mock_streamer.get_chunk_node(source.x, source.y)),
+			"Mock predecessor mounted at tile %d,%d" % [source.x, source.y])
+
 	# Request focus ONCE (camera remains 100% stationary for all pumps!)
 	var cam_xf := Transform3D(Basis.IDENTITY, Vector3(26.0, 11.6, 16.0)).looking_at(Vector3(48.0, 10.0, 16.0), Vector3.UP)
 	_mock_streamer.request_visual_focus(cam_xf, 72.0, DEFAULT_VP_SIZE)
 	_check(_mock_streamer.has_pending_visual_work(), "Immediately after request_visual_focus, has_pending_visual_work() == true")
 
-	# Initial pump mounts underfoot 3x3 ring synchronously
+	# Initial pump mounts exact underfoot synchronously.
 	var p0: Dictionary = _mock_streamer.pump_visual_work(4.0)
 	_check(bool(p0.get("ok", false)), "Mock initial pump_visual_work succeeded")
 	_mock_stage_ticks = 1
@@ -503,6 +512,7 @@ func _phase_1_mock_stationary_starvation_focus_band_setup() -> void:
 
 
 func _phase_2_mock_stationary_pump_and_jolt_handoff() -> void:
+	_mock_cross_lod_staging_seen = _mock_cross_lod_staging_seen or _mock_streamer.is_tile_staging(0, -1)
 	# Fire live Jolt raycasts at (0, -1) (cross-LOD staged tile) & (1, 1) (corrupt collider test) & (0, 0) (underfoot) EVERY frame!
 	for probe_xz: Vector2 in [Vector2(16.0, 16.0), Vector2(16.0, -16.0), Vector2(48.0, 48.0)]:
 		var hit: Dictionary = _raycast_vertical(probe_xz.x, 40.0, -20.0, probe_xz.y)
@@ -562,6 +572,7 @@ func _phase_2_mock_stationary_pump_and_jolt_handoff() -> void:
 
 	# Verify cross-LOD staged tile (0,-1) completed atomically with ZERO Jolt misses
 	var st_0m1: Dictionary = per_status.get("0,-1", {}) as Dictionary
+	_check(_mock_cross_lod_staging_seen, "Cross-LOD replacement spent a measured tick staging beside the existing collider")
 	_check(bool(st_0m1.get("refined", false)), "Cross-LOD staged tile (0,-1) refined atomically")
 	_check(_mock_jolt_misses == 0 and _mock_jolt_hits >= 9, "Zero Jolt raycast misses across staged atomic handoff & corrupt-collider refusal (hits=%d, misses=%d)" % [_mock_jolt_hits, _mock_jolt_misses])
 	_check(int(col_sec.get("collision_gap_frames", -1)) == 0, "Mock collision_gap_frames == 0")

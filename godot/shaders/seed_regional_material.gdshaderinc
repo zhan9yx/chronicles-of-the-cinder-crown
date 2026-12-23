@@ -75,6 +75,33 @@ float seed_reg_noise2(vec2 p) {
 	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
+// The medium band stays in world space as fine voxel grain becomes subpixel.
+// Its slanted projection gives vertical faces detail without height-only bands.
+float seed_reg_terrain_landform(vec3 world_pos, vec3 world_normal, float cam_dist) {
+	float cliff = 1.0 - smoothstep(0.32, 0.82, world_normal.y);
+	vec2 p = vec2(
+		dot(world_pos.xz, vec2(0.84, 0.54)),
+		dot(world_pos.xz, vec2(-0.54, 0.84)) * (1.0 - 0.62 * cliff) + world_pos.y * 0.86 * cliff
+	);
+	vec2 fw = fwidth(p);
+	float footprint = max(fw.x, fw.y);
+	float gentle_fade = (1.0 - smoothstep(118.0, 238.0, cam_dist)) * (1.0 - smoothstep(1.65, 3.8, footprint));
+	float fine_fade = (1.0 - smoothstep(52.0, 125.0, cam_dist)) * (1.0 - smoothstep(0.34, 1.20, footprint));
+	float broad = seed_reg_noise2(p * 0.19 + vec2(11.4, 31.8)) - 0.5;
+	float fractured = seed_reg_noise2(p * 0.63 + vec2(-7.4, 19.2) + vec2(broad * 0.56, -broad * 0.68)) - 0.5;
+	return broad * gentle_fade * 0.76 + fractured * fine_fade * 0.52;
+}
+
+vec3 seed_reg_relief_normal(vec3 position, vec3 normal, float height) {
+	vec3 dx = dFdx(position);
+	vec3 dy = dFdy(position);
+	vec3 tangent_x = cross(dy, normal);
+	vec3 tangent_y = cross(normal, dx);
+	float det = dot(dx, tangent_x);
+	vec3 grad = sign(det) * (dFdx(height) * tangent_x + dFdy(height) * tangent_y);
+	return normalize(max(abs(det), 0.0000001) * normal - grad);
+}
+
 float seed_reg_fbm3(vec2 p) {
 	float v = 0.0;
 	float amp = 0.5;

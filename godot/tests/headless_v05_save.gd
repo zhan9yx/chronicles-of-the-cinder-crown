@@ -2,8 +2,8 @@ extends SceneTree
 
 ## WP-050-S Headless Acceptance Suite:
 ##   1. New world boots with generatorVersion=5, sitePlanVersion=2, 64-char terrainPlanDigest,
-##      shared Rust SeedWorldGenNode relief context, frozen initialization order, unified
-##      aerial perspective (0 double fog), and exact unified camera.far across Low/Medium/High/Ultra
+##      shared Rust SeedWorldGenNode relief context, frozen initialization order, native
+##      distance fog with one owner, and exact unified camera.far across Low/Medium/High/Ultra
 ##      (1400 / 2600 / 4000 / 4800 m) matching SeedPerfTelemetryV2 100% with 0 simulation drift.
 ##   2. Legacy v0.4 save (missing generatorVersion) loads strictly into generatorVersion=4
 ##      and stays strictly 4 across Low/Medium/High/Ultra quality switches (never silently upgraded).
@@ -176,8 +176,8 @@ func _run_all_tests() -> void:
 	_expect(bool(v5_st.get("habitat_v5_configured", false)), "SeedMicroLandscapeRuntime habitat_v5 configured")
 	_expect(bool(v5_st.get("city_solution_ok", false)), "Authoritative Rust city solution retrieved")
 	_expect(bool(v5_st.get("horizon_v5_active", false)), "Adaptive v0.5 Horizon active")
-	_expect(bool(v5_st.get("aerial_sync_ok", false)), "SeedReliefSkyline.sync_aerial_uniforms synced >= 1 material")
-	_expect(bool(v5_st.get("double_fog_eliminated", false)), "Unified aerial perspective eliminated double fog")
+	_expect(bool(v5_st.get("aerial_sync_ok", false)), "Native atmosphere synchronized at world boot")
+	_expect(bool(v5_st.get("double_fog_eliminated", false)), "World boot reported zero duplicate fog passes")
 	_expect(bool(v5_st.get("player_input_enabled", false)), "Player input enabled cleanly at end of frozen init order")
 
 	# Verify live WP-050-Q + WP-050-R + WP-050-S end-to-end interoperability inside SeedWorldMain
@@ -238,8 +238,13 @@ func _run_all_tests() -> void:
 		if ts_a != null and is_instance_valid(ts_a) and ts_a.has_method("get_relief_streaming_stats"):
 			var qt_ts: Dictionary = ts_a.call("get_relief_streaming_stats") as Dictionary
 			_expect(str(qt_ts.get("quality_tier", "")) == tier_name, "Live WP-050-Q SeedTerrainStreamer quality_tier synced to %s (got '%s')" % [tier_name, str(qt_ts.get("quality_tier", ""))])
-		if world_a.world_env != null and world_a.world_env.environment != null:
-			_expect(not world_a.world_env.environment.fog_enabled, "Built-in distance fog stays disabled on %s (0 double fog)" % tier_name)
+		var fog: Dictionary = SeedLightingFrame.sync_effective_atmosphere(world_a.world_env, world_a.sun_light)
+		_expect(
+			bool(fog["native_fog_active"]) and int(fog["active_fog_passes"]) == 1 and int(fog["double_fog_count"]) == 0,
+			"Native Environment owns distance fog on %s (one active pass, zero duplicates)" % tier_name
+		)
+		var env: Environment = world_a.world_env.environment if world_a.world_env != null else null
+		_expect(env != null and is_zero_approx(env.volumetric_fog_density), "Local FogVolumes supply volumetric density on %s" % tier_name)
 
 	# ------------------------------------------------------------------
 	# 2. Citadel Spire & Skyline Silhouette Protection (MegacityHlod + SeedDistrictStreamerV2)

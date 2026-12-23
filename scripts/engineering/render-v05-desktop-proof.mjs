@@ -317,6 +317,7 @@ export function collectSnapshotGlbBindings(dump, roots, sharedGlbIndex, sharedGl
         receive_shadow: b.receive_shadow,
         count: b.count,
         xforms: b.xforms,
+        instance_custom: b.instance_custom,
       });
     }
   }
@@ -419,7 +420,8 @@ function stampPngFileProvenance(filePath, provenance) {
 // 3. Self-Contained v0.6 WebGL2 PBR + CSM + SSAO + Linear Haze + 6-Pass HTML App
 // ============================================================================
 
-export function buildV05Webgl2Html() {
+export function buildV05Webgl2Html({ fileReplay = false } = {}) {
+  const resourceRoot = fileReplay ? './' : '/';
   return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -427,8 +429,8 @@ export function buildV05Webgl2Html() {
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="proof-backend" content="${PROOF_BACKEND_LABEL}" />
   <title>The Seed v0.6.0 - WebGL2 Reconstruction (Chromium) Proof Renderer</title>
-  <link rel="stylesheet" href="/tokens.css" />
-  <link rel="stylesheet" href="/freeport-hud-overlay.css" />
+  <link rel="stylesheet" href="${resourceRoot}tokens.css" />
+  <link rel="stylesheet" href="${resourceRoot}freeport-hud-overlay.css" />
   <style>
     .fp-folio-backdrop.is-with-ots {
       align-items: flex-start;
@@ -450,8 +452,8 @@ export function buildV05Webgl2Html() {
   <script type="importmap">
   {
     "imports": {
-      "three": "/vendor/three/build/three.module.js",
-      "three/addons/": "/vendor/three/examples/jsm/"
+      "three": "${resourceRoot}vendor/three/build/three.module.js",
+      "three/addons/": "${resourceRoot}vendor/three/examples/jsm/"
     }
   }
   </script>
@@ -487,7 +489,7 @@ export function buildV05Webgl2Html() {
       createV06WaterfallMaterial,
       createV06PostPipeline,
       queryHonestGlProvenance,
-    } from '/v06-proof-lighting.mjs';
+    } from '${resourceRoot}v06-proof-lighting.mjs';
     import {
       resolveProofMaterial,
       collectFidelityWarnings,
@@ -495,7 +497,8 @@ export function buildV05Webgl2Html() {
       createVoxelLeafSprigDataTexture,
       normalizeCastShadowFlag,
       normalizeReceiveShadowFlag,
-    } from '/v07-proof-materials.mjs';
+    } from '${resourceRoot}v07-proof-materials.mjs';
+    const fileReplay = ${fileReplay};
 
     // ========================================================================
     // 1. WebGL2 Renderer, Honest Provenance & Shared v0.7 Lighting Uniforms
@@ -1470,7 +1473,7 @@ export function buildV05Webgl2Html() {
         roughness: p.roughness ?? (hasEm ? 0.35 : 0.80),
         metalness: p.metalness ?? 0.04,
         emissive: hasEm ? new THREE.Color(em[0], em[1], em[2]) : new THREE.Color(0, 0, 0),
-        emissiveIntensity: hasEm ? 1.5 : 0.0,
+        emissiveIntensity: fileReplay ? 1.0 : (hasEm ? 1.5 : 0.0),
         transparent: resolved.transparent,
         depthWrite: resolved.depthWrite,
         alphaTest: resolved.alphaMode === 'scissor' ? resolved.alphaTest : 0,
@@ -1506,7 +1509,7 @@ export function buildV05Webgl2Html() {
 
       const csmRig = createV06CascadedShadowRig(THREE, scene, currentFrame);
 
-      const dumpUrl = snapKey ? ('/dump.bin?snap=' + encodeURIComponent(snapKey)) : '/dump.bin';
+      const dumpUrl = worldCfg.binaryUrl ?? (snapKey ? ('/dump.bin?snap=' + encodeURIComponent(snapKey)) : '/dump.bin');
       const resp = await fetch(dumpUrl);
       if (!resp.ok) throw new Error('Failed to fetch ' + dumpUrl + ': ' + resp.status);
       const binBuf = await resp.arrayBuffer();
@@ -1528,6 +1531,19 @@ export function buildV05Webgl2Html() {
         skipped_glbs: 0,
         failedGlbs: [],
       };
+      if (fileReplay) {
+        const points = worldCfg.omniLights || [];
+        for (const point of points) {
+          const rgb = new THREE.Color().setRGB(...point.color, THREE.SRGBColorSpace);
+          const light = new THREE.PointLight(rgb, point.negative ? -point.energy : point.energy, point.range, point.attenuation);
+          light.name = point.nodePath || '';
+          light.position.fromArray(point.pos);
+          light.castShadow = Boolean(point.shadowEnabled);
+          if (light.castShadow) light.shadow.camera.far = point.range;
+          scene.add(light);
+        }
+        stats.snapshotPointLightCount = points.length;
+      }
       const ownedGeometries = [];
       const opaqueMeshes = [];
       const waterMeshes = [];
@@ -1542,7 +1558,12 @@ export function buildV05Webgl2Html() {
           const hasVcol = Boolean(geo.attributes.color);
           const { mat, castShadow, receiveShadow, isWater, resolved } = pickSurfaceMaterial(am, surf, hasVcol, materialManifest, stats);
           const mesh = new THREE.Mesh(geo, mat);
-          mesh.applyMatrix4(xform);
+          if (fileReplay) {
+            mesh.matrixAutoUpdate = false;
+            mesh.matrix.copy(xform);
+          } else {
+            mesh.applyMatrix4(xform);
+          }
           mesh.castShadow = castShadow;
           mesh.receiveShadow = receiveShadow;
           if (castShadow && mat.alphaTest > 0 && mat.map) {
@@ -1642,14 +1663,21 @@ export function buildV05Webgl2Html() {
           });
           const batchCast = normalizeCastShadowFlag(batch.cast_shadow, true).value;
           const batchRecv = normalizeReceiveShadowFlag(batch.receive_shadow, true).value;
+          const tintRef = batch.instance_custom?.colors_rgba_ref;
+          const tints = fileReplay && tintRef && tintRef.off >= 0 && tintRef.count === batch.count * 4
+            ? new Float32Array(binBuf, tintRef.off, tintRef.count)
+            : null;
           for (const sm of subMeshes) {
             const im = new THREE.InstancedMesh(sm.geo, sm.mat, batch.count);
             const tmpM = new THREE.Matrix4();
+            const tint = new THREE.Color();
             for (let i = 0; i < batch.count; i += 1) {
               tmpM.copy(threeMat4FromGodot12(xfArr, i * 12)).multiply(sm.localMat);
               im.setMatrixAt(i, tmpM);
+              if (tints) im.setColorAt(i, tint.fromArray(tints, i * 4));
             }
             im.instanceMatrix.needsUpdate = true;
+            if (im.instanceColor) im.instanceColor.needsUpdate = true;
             im.castShadow = batchCast;
             im.receiveShadow = batchRecv;
             im.userData.semanticClassId = semId;
@@ -1674,7 +1702,13 @@ export function buildV05Webgl2Html() {
         try {
           const obj = await loadCatalogGlb(asset.url, asset.lod ?? 0);
           const m4 = new THREE.Matrix4().fromArray(asset.mat4);
-          obj.applyMatrix4(m4);
+          if (fileReplay) {
+            obj.updateMatrix();
+            obj.matrix.premultiply(m4);
+            obj.matrixAutoUpdate = false;
+          } else {
+            obj.applyMatrix4(m4);
+          }
           const semId = classifyMeshSemanticId({
             category: asset.category,
             asset_id: asset.asset_id,
@@ -2235,7 +2269,7 @@ export function buildV05Webgl2Html() {
     let uiPreloaded = false;
 
     window.__v05InitWorld = async function(worldCfg, snapKey = 'default') {
-      if (!uiPreloaded) {
+      if (!fileReplay && !uiPreloaded) {
         await preloadUi();
         uiPreloaded = true;
       }
@@ -2316,8 +2350,14 @@ export function buildV05Webgl2Html() {
       const sunEnvAngleDeg = vectorAngleDeg(frame.sun.dir, envInfo.envMapSunDir);
 
       const cam = new THREE.PerspectiveCamera(shot.fovDeg || 68, W / H, shot.near || 0.18, shot.far || 4800);
-      cam.position.set(shot.camPos[0], shot.camPos[1], shot.camPos[2]);
-      cam.lookAt(shot.camTarget[0], shot.camTarget[1], shot.camTarget[2]);
+      if (shot.cameraMatrix) {
+        cam.matrixAutoUpdate = false;
+        cam.matrix.fromArray(shot.cameraMatrix);
+        cam.position.setFromMatrixPosition(cam.matrix);
+      } else {
+        cam.position.fromArray(shot.camPos);
+        cam.lookAt(...shot.camTarget);
+      }
       cam.updateMatrixWorld(true);
       cam.updateProjectionMatrix();
 

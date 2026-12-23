@@ -2,23 +2,22 @@ extends SceneTree
 
 ## Headless Acceptance Test for WP-050-L:
 ## Geological Strata & Triplanar PBR Terrain Shader (v0.5.0 Semantic CUSTOM0/CUSTOM1
-## Channels + Backward-Compatible Legacy v0.4 Mesh Support + Unified Astra Section 6.2
-## Aerial-Perspective Uniform Contract for WP-050-O).
+## Channels, Backward-Compatible Legacy v0.4 Mesh Support, and Native Atmosphere).
 ##
 ## Run strictly headless (macOS zero-window redline):
 ##   godot --headless --path godot --script res://tests/headless_v05_material.gd
 ##
 ## Verifies:
 ## 1. Strictly headless execution (0 windows).
-## 2. `res://shaders/seed_terrain_triplanar_pbr.gdshader` loads & compiles with 0 errors,
-##    passes character hygiene (no spaced middle dot), and exposes ALL expected v0.4 legacy,
-##    v0.5 semantic, and unified Astra Section 6.2 aerial-perspective uniforms.
+## 2. `res://shaders/seed_terrain_triplanar_pbr.gdshader` loads and exposes the expected
+##    legacy, semantic, and tooling compatibility uniforms.
 ## 3. Shader binds cleanly to a legacy v0.4 `ArrayMesh` (NO `CUSTOM0`/`CUSTOM1` channels).
 ## 4. Shader binds cleanly to a v0.5 semantic `ArrayMesh` (WITH RGBA_FLOAT `CUSTOM0` &
 ##    `CUSTOM1` channels covering steep coastal cliff top, gentle meadow, wet mossy basalt
 ##    wall, alpine north-slope granite snow, and stone bridge cobble) in BOTH auto-detect
-##    mode and explicit semantic + unified aerial-perspective mode.
-## 5. Strictly 0 orphan node leaks and 0 active physics leaks after teardown.
+##    mode and explicit semantic mode.
+## 5. WorldEnvironment applies native fog and terrain samples the shared sun elevation.
+## 6. Strictly 0 orphan node leaks and 0 active physics leaks after teardown.
 
 const TERRAIN_SHADER_PATH: String = "res://shaders/seed_terrain_triplanar_pbr.gdshader"
 
@@ -31,7 +30,7 @@ const REQUIRED_SEMANTIC_UNIFORMS: Array[String] = [
 	"alpine_snowline_m",
 ]
 
-const REQUIRED_AERIAL_UNIFORMS: Array[String] = [
+const LEGACY_AERIAL_UNIFORMS: Array[String] = [
 	"aerial_fog_enabled",
 	"aerial_beta0",
 	"aerial_scale_height_m",
@@ -313,14 +312,15 @@ func _phase_0_compile_and_bind_meshes() -> void:
 		return
 
 	var code: String = shader.code
-	_check(code.length() > 8000, "upgraded v0.5 triplanar PBR shader has full semantic + aerial code (%d chars)" % code.length())
+	_check(code.length() > 8000, "v0.5 triplanar PBR shader has substantial semantic material code (%d chars)" % code.length())
 	_check(not code.contains(" \u00b7 "), "shader satisfies character hygiene (zero spaced middle dot)")
 	_check(code.contains("CUSTOM0") and code.contains("CUSTOM1"), "shader reads vertex CUSTOM0 and CUSTOM1 semantic channels")
 	_check(code.contains("decode_lithology_palette"), "shader implements 8-lithology geological palette decoding")
-	_check(code.contains("eval_aerial_perspective"), "shader implements exact Astra Section 6.2 aerial perspective integral")
+	_check(code.contains("global uniform vec3 seed_sun_dir") and code.contains("seed_sun_dir.y"), "Terrain shading consumes the shared sun elevation")
+	_check(not code.contains("fog_disabled") and not code.contains("eval_aerial_perspective"), "Terrain surfaces receive native fog without an additional aerial integral")
 	_check(code.contains("eval_top_relief_height") and code.contains("eval_cliff_strata_height"), "shader preserves v0.4 relief/strata helpers")
 
-	# 3. Verify uniform list parses cleanly & includes ALL semantic, aerial, and legacy uniforms
+	# 3. Verify semantic controls and compatibility readback uniforms.
 	var uniform_list: Array = shader.get_shader_uniform_list()
 	_uniform_count = uniform_list.size()
 	var uniform_names: Dictionary = {}
@@ -332,13 +332,13 @@ func _phase_0_compile_and_bind_meshes() -> void:
 
 	_check(
 		_uniform_count >= 34,
-		"GDShader parser registered >= 34 uniforms (legacy + semantic + aerial; got %d)" % _uniform_count
+		"GDShader parser registered at least 34 uniforms (got %d)" % _uniform_count
 	)
 
 	for u: String in REQUIRED_SEMANTIC_UNIFORMS:
 		_check(uniform_names.has(u), "semantic uniform '%s' declared and parsed" % u)
-	for u: String in REQUIRED_AERIAL_UNIFORMS:
-		_check(uniform_names.has(u), "aerial-perspective contract uniform '%s' declared and parsed" % u)
+	for u: String in LEGACY_AERIAL_UNIFORMS:
+		_check(uniform_names.has(u), "legacy aerial readback uniform '%s' declared and parsed" % u)
 	for u: String in REQUIRED_LEGACY_UNIFORMS:
 		_check(uniform_names.has(u), "legacy v0.4 uniform '%s' preserved" % u)
 
@@ -408,7 +408,7 @@ func _phase_0_compile_and_bind_meshes() -> void:
 	_semantic_auto_inst.mesh = sem_mesh
 	_stage.add_child(_semantic_auto_inst)
 
-	# Bind explicit semantic + unified Astra Section 6.2 aerial-perspective material (WP-050-O contract)
+	# Bind explicit semantic material and exercise the older snapshot readback parameters.
 	var sem_explicit_mat: ShaderMaterial = ShaderMaterial.new()
 	sem_explicit_mat.shader = shader
 	sem_explicit_mat.set_shader_parameter("use_relief_semantic_channels", true)
@@ -438,12 +438,30 @@ func _phase_0_compile_and_bind_meshes() -> void:
 	_check(is_equal_approx(rt_ins.r, 0.98) and is_equal_approx(rt_ins.b, 0.68), "aerial_sun_inscatter_color round-trip succeeded")
 
 	_semantic_explicit_inst = MeshInstance3D.new()
-	_semantic_explicit_inst.name = "SemanticV05ExplicitAerialMesh"
+	_semantic_explicit_inst.name = "SemanticV05ExplicitMesh"
 	_semantic_explicit_inst.mesh = sem_mesh
 	_semantic_explicit_inst.material_override = sem_explicit_mat
 	_stage.add_child(_semantic_explicit_inst)
 
-	_check(_stage.get_child_count() == 3, "mounted legacy v0.4, semantic auto, and semantic+aerial MeshInstance3Ds cleanly")
+	_check(_stage.get_child_count() == 3, "Mounted legacy v0.4, auto semantic, and explicit semantic meshes")
+	_check_native_atmosphere()
+
+
+func _check_native_atmosphere() -> void:
+	var world_env := WorldEnvironment.new()
+	world_env.environment = Environment.new()
+	_stage.add_child(world_env)
+	var sun := DirectionalLight3D.new()
+	_stage.add_child(sun)
+	SeedLightingFrame.enable_native_atmosphere(world_env)
+	var frame: Dictionary = SeedLightingFrame.resolve_calibrated_frame(-1.0, {"weather_id": "clear"}, "Medium", {"preset_id": "B"})
+	var applied: Dictionary = SeedLightingFrame.apply_lighting_frame(frame, sun, world_env, _stage)
+	var atmosphere: Dictionary = applied.get("aerial_report", {}) as Dictionary
+	_check(bool(applied.get("ok", false)) and bool(atmosphere.get("native_fog_active", false)), "Native Environment fog is active for all terrain meshes")
+	_check(int(atmosphere.get("active_fog_passes", 0)) == 1 and int(atmosphere.get("double_fog_count", -1)) == 0, "One native fog owner with legacy material readback values present")
+	var published_sun: Vector3 = atmosphere.get("shader_global_sun_direction", Vector3.ZERO)
+	_check(published_sun.is_equal_approx(sun.global_basis.z.normalized()), "Terrain sun global follows the scene light")
+	SeedLightingFrame.clear_target_state(world_env, sun)
 
 
 func _phase_1_teardown() -> void:

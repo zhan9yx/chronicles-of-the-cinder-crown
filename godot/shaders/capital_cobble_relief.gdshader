@@ -19,8 +19,9 @@ render_mode cull_back, depth_draw_opaque, blend_mix;
 //         7=Outer Wilds rural gravel track, verges & stepping stones [Pattern 4],
 //         8=Canal wet basalt masonry, 9=Cut-stone stepped curb / edging,
 //         10=Cast-iron drainage grate, 11=Ancient Ruin cracked ashlar [Pattern 5])
-//   UV.y: surface role (0.0=field, 0.25=avenue with wheel ruts,
+//   UV.y: surface role (0.0=field, 0.10=central court, 0.25=avenue,
 //         0.50=sidewalk/curb edging, 0.75=stair landing treads, 1.0=grate/metal)
+//   For a cambered street mesh, UV.y interpolates from 0.16 at the gutters to 0.38 at the crown.
 //   NOTE: When `v07_ground_pavement_pattern` in [0..5] is explicitly locked, the top surface renders
 //   that exact reusable world-space pattern cleanly on ANY mesh regardless of UV tags.
 //
@@ -29,7 +30,7 @@ render_mode cull_back, depth_draw_opaque, blend_mix;
 //   - fwidth + 60-180 m procedural brick/cobble anti-aliasing (zero distant shimmer/aliasing).
 //   - Calibrated PBR roughness/specular (dry stone 0.58-0.78, wet stone 0.18-0.32, metal 0.25-0.42).
 //   - Ground/waterline moisture, vertical rain-soot streaks, climbing moss & >50 m macro breakup.
-//   - Single-pass contact AO (`AO_LIGHT_AFFECT ~ 0.24`) + optional post-lighting HDR `FOG`.
+//   - Single-pass contact AO (`AO_LIGHT_AFFECT ~ 0.24`) and native atmosphere.
 
 uniform float relief_strength : hint_range(0.0, 2.0) = 1.05;
 uniform float mortar_depth : hint_range(0.0, 1.0) = 0.68;
@@ -41,8 +42,9 @@ uniform float detail_fade_start_m : hint_range(16.0, 180.0) = 48.0;
 uniform float detail_fade_end_m : hint_range(60.0, 600.0) = 230.0;
 uniform float waterline_height_m : hint_range(-4.0, 12.0) = 2.4;
 uniform float weathering_strength : hint_range(0.0, 1.5) = 0.85;
+uniform bool road_cross_section = false;
 
-// Unified v0.6 Post-Lighting Aerial Perspective Contract (opt-in: strict no-op when false)
+// Legacy snapshot and tooling parameters. Atmosphere comes from WorldEnvironment.
 uniform bool aerial_fog_enabled = false;
 uniform float aerial_beta0 : hint_range(0.0, 0.01) = 0.00042;
 uniform float aerial_scale_height_m : hint_range(10.0, 4000.0) = 320.0;
@@ -232,11 +234,23 @@ float eval_ground_height(
 		float id_pat = 0.5;
 		float acc_pat = 0.0;
 		float sec_pat = 0.0;
+		vec2 laid_xz = xz;
+		float course_scale = v07_ground_pavement_scale;
+		if (!explicit_pattern && mat_id >= 2 && mat_id <= 6) {
+			// Districts lay their courses at different angles. Courts inside a
+			// district have a separate bed of wider cut stones within their coping.
+			float angle = (float(mat_id) - 4.0) * 0.13;
+			vec2 axis = vec2(cos(angle), sin(angle));
+			laid_xz = vec2(dot(xz, axis), dot(xz, vec2(-axis.y, axis.x)));
+			bool is_court = role > 0.06 && role < 0.14;
+			laid_xz += vec2(float(mat_id) * 13.7, is_court ? 7.1 : 0.0);
+			course_scale *= is_court ? 1.40 : (mat_id == 4 ? 1.18 : 1.0);
+		}
 		seed_gnd_eval_road_pavement_pattern(
-			xz,
+			laid_xz,
 			active_pattern_id,
 			cam_dist,
-			v07_ground_pavement_scale,
+			course_scale,
 			v07_ground_mortar_width,
 			cell_fw_max,
 			aa_w,
@@ -446,9 +460,25 @@ void fragment() {
 			secondary
 		);
 
-		// Worn wheel-rut modulation on avenues / roadways (role ~ 0.25), branch-skipped when weight == 0
+		// Paved road wear follows the actual curb and camber across bends.
+		// Older tagged avenues still have their authored pattern-based wear.
 		float rut_mask = 0.0;
-		if (!explicit_pattern && wheel_rut_strength > 0.005 && role >= 0.18 && role <= 0.34 && mat_id != 6 && mat_id != 7) {
+		float dirty_edge = is_curb_or_stair ? 0.42 : 0.0;
+		bool has_road_profile = road_cross_section && !explicit_pattern && role >= 0.15 && role <= 0.39;
+		if (has_road_profile) {
+			dirty_edge = 1.0 - smoothstep(0.163, 0.233, role);
+			float track = 1.0 - smoothstep(0.012, 0.039, abs(role - 0.281));
+			rut_mask = track * (0.32 + gnd_patch_wear * 0.60) * wheel_rut_strength;
+			if (active_pattern_id == PATTERN_0_HERRINGBONE_FAN_COBBLE) {
+				special = rut_mask * 0.85;
+			} else if (active_pattern_id == PATTERN_2_MOSSY_RIVER_COBBLE_RUTS) {
+				secondary = rut_mask * 0.24 + dirty_edge * gnd_patch_moss * 0.36;
+				special *= 0.24 + dirty_edge * 0.72;
+			} else if (active_pattern_id == PATTERN_4_RURAL_GRAVEL_STEPPING_STONES) {
+				// The mesh ends at the verge, so its packed track has no grassy stripe.
+				secondary = 0.0;
+			}
+		} else if (!explicit_pattern && wheel_rut_strength > 0.005 && role >= 0.18 && role <= 0.34 && mat_id != 6 && mat_id != 7) {
 			if (use_reusable_pattern && active_pattern_id == PATTERN_0_HERRINGBONE_FAN_COBBLE) {
 				rut_mask = special * wheel_rut_strength;
 			} else if (!use_reusable_pattern && cam_dist < 42.0) {
@@ -457,7 +487,7 @@ void fragment() {
 				rut_mask = rut_wear * wheel_rut_strength * ground_aa * (1.0 - smoothstep(32.0, 42.0, cam_dist));
 			}
 		}
-		if (use_reusable_pattern && active_pattern_id == PATTERN_2_MOSSY_RIVER_COBBLE_RUTS) {
+		if (!has_road_profile && use_reusable_pattern && active_pattern_id == PATTERN_2_MOSSY_RIVER_COBBLE_RUTS) {
 			rut_mask = max(rut_mask, secondary * wheel_rut_strength);
 		}
 
@@ -500,7 +530,8 @@ void fragment() {
 		vec3 seam_col = mix(albedo * 0.36, v07_ground_mortar_tint, style_w * 0.72);
 		float stone_jitter = (stone_id - 0.5) * 0.18 * ground_aa;
 		float eff_waterline = max(waterline_height_m, v07_ground_waterline_y_m);
-		float shore_wet = (1.0 - smoothstep(0.0, max(v07_ground_wet_band_height_m, 0.25), max(v_world_pos.y - eff_waterline, 0.0))) * weathering_strength;
+		float shore_exposure = (mat_id == 1 || mat_id == 8) ? 1.0 : 0.0;
+		float shore_wet = (1.0 - smoothstep(0.0, max(v07_ground_wet_band_height_m, 0.25), max(v_world_pos.y - eff_waterline, 0.0))) * weathering_strength * shore_exposure;
 		float local_wet = clamp(max(wetness_global, shore_wet * 0.72), 0.0, 1.0);
 		float pat_ao_penalty = 0.0;
 
@@ -550,7 +581,8 @@ void fragment() {
 					pat_wet_boost = max(pat_wet_boost, clamp(0.40 + seam * 0.35 - max(v_world_pos.y - waterline_height_m, 0.0) * 0.05, 0.16, 0.84));
 				}
 			}
-			local_wet = max(local_wet, pat_wet_boost);
+			float retained_water = explicit_pattern ? 1.0 : mix(0.18, 1.0, max(shore_exposure, wetness_global));
+			local_wet = max(local_wet, pat_wet_boost * retained_water);
 		} else if (mat_id == 8) {
 			// Canal bed wet basalt masonry (0.18-0.32 wet stone)
 			albedo = mix(albedo, srgb_to_linear(vec3(0.28, 0.30, 0.29)), 0.55) * (1.0 + stone_jitter * 0.8);
@@ -646,6 +678,10 @@ void fragment() {
 				rough = clamp(mix(rough, max(rough - 0.08, 0.54), eff_wear * 0.55), 0.16, 0.86);
 				spec = mix(spec, 0.62, eff_wear * 0.45);
 			}
+			if (!explicit_pattern && mat_id != 7 && mat_id != 8) {
+				float edge = max(dirty_edge, eff_seam * 0.36 * gnd_patch_intrusion);
+				seed_gnd_apply_paving_weathering(gnd_macro_geo, gnd_patch_intrusion, edge, eff_wear, metal, albedo, rough);
+			}
 
 			// Separate geometric AO strictly for AO output channel (NEVER multiplied into ALBEDO!)
 			ao_val = seed_gnd_eval_separate_proc_ao(eff_seam, pat_ao_penalty, 1.0, 1.0);
@@ -664,6 +700,7 @@ void fragment() {
 				wetness_global,
 				eff_waterline,
 				v07_ground_wet_band_height_m,
+				shore_exposure,
 				gnd_macro_wet,
 				gnd_patch_moss,
 				rough,
@@ -682,6 +719,9 @@ void fragment() {
 				spec = mix(wet_s_out, spec, metal * 0.50);
 				clearcoat_val = wet_cc * (1.0 - metal * 0.65);
 				clearcoat_rough = wet_cc_r;
+			}
+			if (has_road_profile && mat_id == 7) {
+				seed_gnd_limit_porous_sheen(0.78, rough, spec, clearcoat_val);
 			}
 		}
 	} else {
@@ -813,6 +853,7 @@ void fragment() {
 			wetness_global * 0.72,
 			eff_wall_waterline,
 			v07_ground_wet_band_height_m,
+			(mat_id == 1 || mat_id == 8) ? 1.0 : 0.0,
 			gnd_macro_wet,
 			gnd_patch_moss,
 			dry_wall_pbr.x,
@@ -842,37 +883,12 @@ void fragment() {
 	vec2 ao_cal = seed_calibrate_single_pass_ao(1.0, ao_val, v07_ground_ao_strength);
 	float final_ao_light_affect = min(ao_cal.y, v07_ground_ao_light_affect);
 
-	// Post-lighting HDR aerial perspective (strict no-op when aerial_fog_enabled == false)
-	float transmittance = 1.0;
-	vec4 aerial_fog_out = seed_eval_post_lighting_aerial_fog(
-		CAMERA_POSITION_WORLD,
-		v_world_pos,
-		aerial_fog_enabled,
-		aerial_beta0,
-		aerial_scale_height_m,
-		aerial_near_start_m,
-		aerial_sun_dir,
-		aerial_air_color,
-		aerial_sun_inscatter_color,
-		360.0,
-		4500.0,
-		0.0,
-		aerial_air_color,
-		night_sky_color,
-		aerial_sun_inscatter_color,
-		aerial_sun_dir,
-		daylight_factor,
-		0.0,
-		transmittance
-	);
-
 	ALBEDO = clamp(albedo, vec3(0.004), vec3(0.95));
-	ROUGHNESS = clamp(rough + (micro_grain - 0.5) * 0.04 * micro_fade * mix(wall_aa, ground_aa, is_top_surface ? 1.0 : 0.0), 0.14, 0.86);
+	ROUGHNESS = clamp(rough + (micro_grain - 0.5) * 0.04 * micro_fade * mix(wall_aa, ground_aa, is_top_surface ? 1.0 : 0.0), 0.14, 0.94);
 	METALLIC = clamp(metal, 0.0, 1.0);
-	SPECULAR = clamp(spec, 0.22, 0.96);
+	SPECULAR = clamp(spec, 0.0, 0.96);
 	AO = clamp(ao_cal.x, 0.22, 1.0);
 	AO_LIGHT_AFFECT = final_ao_light_affect;
 	CLEARCOAT = clamp(clearcoat_val, 0.0, 1.0);
 	CLEARCOAT_ROUGHNESS = clamp(clearcoat_rough, 0.04, 1.0);
-	FOG = aerial_fog_out;
 }

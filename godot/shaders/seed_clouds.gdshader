@@ -8,6 +8,8 @@ render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, fog_disabled;
 uniform float cloud_cover : hint_range(0.0, 1.0) = 0.45;
 uniform vec2 wind_offset = vec2(0.0, 0.0);
 uniform vec3 wind_direction = vec3(1.0, 0.0, 0.0);
+global uniform vec3 seed_sun_dir;
+// Retain this parameter for legacy calibration readback.
 uniform vec3 sun_direction = vec3(-0.774, 0.326, -0.542);
 uniform vec4 sun_color : source_color = vec4(1.0, 0.95, 0.86, 1.0);
 uniform vec4 cloud_lit_color : source_color = vec4(0.96, 0.97, 0.99, 1.0);
@@ -125,7 +127,7 @@ void fragment() {
 	if (view_dir.y <= 0.0) {
 		discard;
 	}
-	vec3 sun_dir = (length(sun_direction) > 1e-4) ? normalize(sun_direction) : vec3(0.0, 1.0, 0.0);
+	vec3 sun_dir = (length(seed_sun_dir) > 1e-4) ? normalize(seed_sun_dir) : vec3(0.0, 1.0, 0.0);
 
 	float horizon_fade = smoothstep(0.005, 0.17, view_dir.y);
 	vec2 projected_xz = view_dir.xz / sqrt(view_dir.y * view_dir.y + 0.008);

@@ -17,6 +17,7 @@ extends Node3D
 ##   - Zero prop-to-prop overlaps via 2D spatial hash grid.
 ##   - Zero orphan node leaks on clear_dressing() / _exit_tree().
 
+const Fixtures = preload("res://scripts/seed_fixture_library.gd")
 const SPATIAL_CELL_SIZE_M: float = 4.5
 const HEIGHT_OVERLAP_TOLERANCE_M: float = 18.0
 const PROP_SURFACE_LIFT_M: float = 0.010
@@ -1234,6 +1235,7 @@ func dress_capital(
 	var interactive_hydrated: int = 0
 	var static_instanced: int = 0
 	var collider_count: int = 0
+	var fixture_pool := Fixtures.pool_for(self)
 
 	# Collect static placements grouped by entry_id; hydrate interactive placements directly
 	var static_records_by_id: Dictionary = {}
@@ -1289,6 +1291,7 @@ func dress_capital(
 				if _relief_v5_active:
 					hnode.set_meta("relief_category", "other")
 				_apply_visibility_range_recursive(hnode, 260.0, 22.0)
+				Fixtures.register_hydrated(hnode, hres, "city")
 				_interactive_nodes.append(hnode)
 				interactive_hydrated += 1
 			for it: Variant in (hres.get("interactables", []) as Array):
@@ -1309,6 +1312,8 @@ func dress_capital(
 		var proto: Dictionary = _get_or_extract_glb_prototype(effective_hydrator, eid)
 		var src: String = str(proto.get("hydrated_from", "fallback"))
 		var parts: Array = proto.get("parts", []) as Array
+		var fixture_sockets: Array[Dictionary] = proto["fixture_sockets"]
+		var dim_baked_emission := fixture_pool != null and not fixture_sockets.is_empty() and bool(proto["fixture_material"])
 		var bounds: AABB = proto.get("bounds", AABB(Vector3(-0.5, 0.0, -0.5), Vector3(1.0, 1.0, 1.0))) as AABB
 		var ground_lift: float = _compute_ground_lift_y(bounds)
 		var is_flush_ground: bool = eid == "c10_urb_irongrate_storm_drain"
@@ -1358,7 +1363,7 @@ func dress_capital(
 				var rec: Dictionary = rec_raw as Dictionary
 				var pos_v: Vector3 = rec["pos"] as Vector3
 				var dist_to_pilot: float = Vector2(pos_v.x, pos_v.z).distance_to(V05_ACTIVE_DISTRICT_CENTER_XZ)
-				if bool(rec.get("regrounded_v5", false)) or dist_to_pilot <= V05_ACTIVE_NEAR_RADIUS_M:
+				if not fixture_sockets.is_empty() or bool(rec.get("regrounded_v5", false)) or dist_to_pilot <= V05_ACTIVE_NEAR_RADIUS_M:
 					near_recs.append(rec)
 				else:
 					# Keep 1 in 2 distant street props as stylized silhouette proxies
@@ -1384,7 +1389,7 @@ func dress_capital(
 					var part_local_xform: Transform3D = part.get("local_xform", Transform3D.IDENTITY) as Transform3D
 					var mm: MultiMesh = MultiMesh.new()
 					mm.transform_format = MultiMesh.TRANSFORM_3D
-					mm.mesh = part_mesh
+					mm.mesh = fixture_pool.fixture_mesh(part_mesh) if dim_baked_emission else part_mesh
 					mm.instance_count = near_recs.size()
 					var inst_xforms: Array = []
 					inst_xforms.resize(near_recs.size())
@@ -1415,6 +1420,8 @@ func dress_capital(
 					mmi.set_meta("relief_category", "other")
 					_multimesh_root.add_child(mmi)
 					_multimesh_nodes.append(mmi)
+					if part_idx == 0 and fixture_pool != null:
+						_register_fixture_batch(fixture_pool, mmi, eid, near_recs, fixture_sockets, ground_lift, proto["fixture_transform"])
 
 			if not far_recs.is_empty():
 				var proxy_mesh: Mesh = proto.get("proxy_mesh", null) as Mesh
@@ -1459,7 +1466,7 @@ func dress_capital(
 				var part_local_xform: Transform3D = part.get("local_xform", Transform3D.IDENTITY) as Transform3D
 				var mm: MultiMesh = MultiMesh.new()
 				mm.transform_format = MultiMesh.TRANSFORM_3D
-				mm.mesh = part_mesh
+				mm.mesh = fixture_pool.fixture_mesh(part_mesh) if dim_baked_emission else part_mesh
 				mm.instance_count = group_recs.size()
 
 				for inst_idx: int in range(group_recs.size()):
@@ -1484,6 +1491,8 @@ func dress_capital(
 				mmi.set_meta("instance_count", group_recs.size())
 				_multimesh_root.add_child(mmi)
 				_multimesh_nodes.append(mmi)
+				if part_idx == 0 and fixture_pool != null:
+					_register_fixture_batch(fixture_pool, mmi, eid, group_recs, fixture_sockets, ground_lift, proto["fixture_transform"])
 
 	# 4. Run self-audit against all building footprints
 	var overlap_audit: Dictionary = audit_building_overlaps()
@@ -2420,6 +2429,18 @@ func _peek_entry_bounds(hydrator: SeedAssetHydrator, entry_id: String) -> AABB:
 	return proto.get("bounds", AABB(Vector3(-0.6, 0.0, -0.6), Vector3(1.2, 1.4, 1.2))) as AABB
 
 
+func _register_fixture_batch(pool: Fixtures.Pool, owner: Node3D, entry_id: String,
+		records: Array, sockets: Array[Dictionary], ground_lift: float, fixture_transform: Transform3D) -> void:
+	if sockets.is_empty():
+		return
+	for rec: Dictionary in records:
+		var pos: Vector3 = rec["pos"]
+		var scale_f := float(rec.get("scale", 1.0))
+		var basis := Basis(Vector3.UP, float(rec["rot_y"])).scaled(Vector3.ONE * scale_f)
+		var xform := Transform3D(basis, pos + Vector3.UP * ground_lift)
+		pool.register_fixture(owner, entry_id, str(rec["id"]), xform * fixture_transform, sockets, "city")
+
+
 func _get_or_extract_glb_prototype(hydrator: SeedAssetHydrator, entry_id: String) -> Dictionary:
 	if _prototype_cache.has(entry_id):
 		return _prototype_cache[entry_id] as Dictionary
@@ -2436,8 +2457,12 @@ func _get_or_extract_glb_prototype(hydrator: SeedAssetHydrator, entry_id: String
 	var lod1_parts: Array = []
 	var lod2_parts: Array = []
 	var lod0_tris: int = 0
+	var fixture_transform := Transform3D.IDENTITY
 	var root_node: Node3D = hres.get("node", null) as Node3D
 	if root_node != null:
+		var visual := root_node.get_child(0) as Node3D if root_node.get_child_count() > 0 else null
+		if visual != null:
+			fixture_transform = visual.transform
 		_collect_visible_mesh_parts(root_node, Transform3D.IDENTITY, parts)
 		if _relief_v5_active:
 			lod0_tris = _count_parts_tris(parts)
@@ -2451,6 +2476,10 @@ func _get_or_extract_glb_prototype(hydrator: SeedAssetHydrator, entry_id: String
 		bounds = AABB(Vector3(-0.5, 0.0, -0.5), Vector3(1.0, 1.0, 1.0))
 
 	var proxy_mesh: Mesh = _build_lowpoly_prop_proxy_mesh(entry_id, bounds) if _relief_v5_active else null
+	var meta: Dictionary = hres.get("meta", {})
+	var sockets: Array[Dictionary] = []
+	if src != "fallback" and not bool(hres.get("fallback_resolved", false)):
+		sockets = Fixtures.sockets_for(entry_id, meta)
 	var proto: Dictionary = {
 		"entry_id": entry_id,
 		"hydrated_from": src,
@@ -2460,6 +2489,9 @@ func _get_or_extract_glb_prototype(hydrator: SeedAssetHydrator, entry_id: String
 		"lod2_parts": lod2_parts,
 		"lod0_tris": lod0_tris,
 		"proxy_mesh": proxy_mesh,
+		"fixture_sockets": sockets,
+		"fixture_transform": fixture_transform,
+		"fixture_material": not sockets.is_empty() and Fixtures.should_control_baked_emission(entry_id, meta),
 	}
 	_prototype_cache[entry_id] = proto
 	return proto
@@ -3365,6 +3397,8 @@ func _dress_relief_v5_hillside_streets(rng: RandomNumberGenerator) -> void:
 		"c10_urb_bluestone_low_bollard",
 		"c8_str_nightlamp_hitching_post",
 	]
+	var brazier_id := "c10_run_stone_hand_brazier"
+	var have_brazier := _catalog_glb_exists(brazier_id)
 	var street_benches: Array[String] = [
 		"c10_urb_stoneslab_alley_bench",
 		"c9_exh_wrought_seaview_bench",
@@ -3431,6 +3465,8 @@ func _dress_relief_v5_hillside_streets(rng: RandomNumberGenerator) -> void:
 						mode = "interactive"
 					elif pat in [1, 4, 7]:
 						prop_eid = street_lamps[(edge_idx + seg_sample_i) % street_lamps.size()]
+						if have_brazier and pat == 7 and (edge_idx + seg_sample_i) % 7 == 2:
+							prop_eid = brazier_id
 					elif pat in [2, 6]:
 						prop_eid = street_planters[(edge_idx + seg_sample_i) % street_planters.size()]
 					elif pat == 3:

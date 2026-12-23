@@ -24,9 +24,10 @@ extends SceneTree
 ##      - `res://shaders/voxel_atlas.gdshader` (plus cutout & translucent variants)
 ##      - `res://shaders/seed_surface.gdshader`
 ##    Each includes `seed_regional_material.gdshaderinc`, exposes required legacy + v0.6
-##    uniforms, converts sRGB to linear, uses Godot 4 `FOG =` output (ZERO ALBEDO-baked
-##    haze or N dot L bounce tint), eliminates duplicate AO, and binds cleanly onto live
-##    MeshInstance3D nodes with full uniform round-trip verification.
+##    uniforms, converts sRGB to linear, keeps haze out of ALBEDO, eliminates duplicate
+##    AO, and binds cleanly onto live MeshInstance3D nodes with uniform round trips.
+##    Terrain and cobbles use the live native WorldEnvironment fog. Voxel and surface
+##    shaders keep the opt-in legacy Godot 4 `FOG` output for other scene paths.
 ## 5. Strictly 0 orphan node leaks and 0 active physics leaks after teardown.
 
 const PALETTE_JSON_PATH: String = "res://data/regional_palette_v06.json"
@@ -370,7 +371,6 @@ func _mount_shader_probe_mesh(node_name: String, shader: Shader, pos: Vector3) -
 	smat.set_shader_parameter("regional_harmony_strength", 0.40)
 	smat.set_shader_parameter("regional_aa_fade_start_m", 60.0)
 	smat.set_shader_parameter("regional_aa_fade_end_m", 180.0)
-	smat.set_shader_parameter("aerial_fog_enabled", true)
 	smat.set_shader_parameter("aerial_beta0", 0.00042)
 	smat.set_shader_parameter("aerial_scale_height_m", 320.0)
 	smat.set_shader_parameter("aerial_near_start_m", 180.0)
@@ -390,7 +390,8 @@ func _mount_shader_probe_mesh(node_name: String, shader: Shader, pos: Vector3) -
 func _validate_common_shader_contract(
 	label: String,
 	shader_path: String,
-	required_legacy: Array[String]
+	required_legacy: Array[String],
+	uses_native_fog: bool = false
 ) -> Shader:
 	_check(ResourceLoader.exists(shader_path), "%s exists (%s)" % [label, shader_path])
 	var sh: Shader = ResourceLoader.load(shader_path) as Shader
@@ -409,10 +410,15 @@ func _validate_common_shader_contract(
 		clean_code.contains("srgb_to_linear(") or clean_code.contains("srgb_vertex_to_linear("),
 		"%s converts authored sRGB inputs to linear space" % label
 	)
-	_check(
-		clean_code.contains("FOG ="),
-		"%s outputs atmospheric haze through Godot 4 post-lighting FOG" % label
-	)
+	var legacy_fog_off := RegEx.create_from_string("\\buniform\\s+bool\\s+aerial_fog_enabled\\s*=\\s*false\\s*;")
+	_check(legacy_fog_off.search(clean_code) != null, "%s legacy fog defaults off" % label)
+	if uses_native_fog:
+		var custom_fog_tokens := RegEx.create_from_string("\\b(FOG|fog_disabled|seed_eval_post_lighting_aerial_fog|seed_eval_aerial_fog_output)\\b")
+		_check(custom_fog_tokens.search(clean_code) == null,
+			"%s accepts native Environment fog without a material-level fog pass" % label)
+	else:
+		_check(clean_code.contains("FOG =") and clean_code.contains("if (aerial_fog_enabled)"),
+			"%s preserves opt-in Godot 4 post-lighting FOG" % label)
 	_check(
 		not clean_code.contains("final_albedo = eval_aerial_perspective")
 		and not clean_code.contains("mix(night_grounded, aerial_col")
@@ -457,10 +463,10 @@ func _phase_0_verify_palette_include_and_shaders() -> void:
 
 	# 3. Validate all 4 core Godot PBR shaders
 	var sh_terrain: Shader = _validate_common_shader_contract(
-		"seed_terrain_triplanar_pbr", TERRAIN_SHADER_PATH, REQUIRED_TERRAIN_LEGACY_UNIFORMS
+		"seed_terrain_triplanar_pbr", TERRAIN_SHADER_PATH, REQUIRED_TERRAIN_LEGACY_UNIFORMS, true
 	)
 	var sh_cobble: Shader = _validate_common_shader_contract(
-		"capital_cobble_relief", COBBLE_SHADER_PATH, REQUIRED_COBBLE_LEGACY_UNIFORMS
+		"capital_cobble_relief", COBBLE_SHADER_PATH, REQUIRED_COBBLE_LEGACY_UNIFORMS, true
 	)
 	var sh_voxel: Shader = _validate_common_shader_contract(
 		"voxel_atlas", VOXEL_SHADER_PATH, REQUIRED_VOXEL_LEGACY_UNIFORMS
@@ -534,10 +540,42 @@ func _phase_0_verify_palette_include_and_shaders() -> void:
 		_check(int(mat.get_shader_parameter("regional_style_preset")) == 1, "%s regional_style_preset round-trip == 1 (B_aldermere_hybrid)" % pname)
 		_check(is_equal_approx(float(mat.get_shader_parameter("regional_aa_fade_start_m")), 60.0), "%s regional_aa_fade_start_m round-trip == 60.0" % pname)
 		_check(is_equal_approx(float(mat.get_shader_parameter("regional_aa_fade_end_m")), 180.0), "%s regional_aa_fade_end_m round-trip == 180.0" % pname)
+		mat.set_shader_parameter("aerial_fog_enabled", true)
 		_check(bool(mat.get_shader_parameter("aerial_fog_enabled")), "%s aerial_fog_enabled round-trip == true" % pname)
 		_check(is_equal_approx(float(mat.get_shader_parameter("aerial_beta0")), 0.00042), "%s aerial_beta0 round-trip == 0.00042" % pname)
+		if sh_item == sh_voxel or sh_item == sh_surface:
+			mat.set_shader_parameter("aerial_fog_enabled", false)
 
 	_check(_stage.get_child_count() == 4, "mounted all 4 live core PBR shader MeshInstance3Ds cleanly")
+	_verify_native_fog_environment()
+
+
+func _verify_native_fog_environment() -> void:
+	var world_env := WorldEnvironment.new()
+	world_env.environment = Environment.new()
+	world_env.compositor = Compositor.new()
+	var legacy := SeedAerialCompositor.new()
+	legacy.enabled = true
+	world_env.compositor.compositor_effects = [legacy]
+	_stage.add_child(world_env)
+	var sun := DirectionalLight3D.new()
+	_stage.add_child(sun)
+	var city := SeedCityCompositionRuntime.new()
+	_stage.add_child(city)
+	var result: Dictionary = city.configure_lighting_and_atmosphere(_stage, sun, world_env)
+	var fog: Dictionary = SeedLightingFrame.sync_effective_atmosphere(world_env, sun)
+	_check(bool(result.get("ok", false)) and _stage.get_world_3d().environment == world_env.environment,
+		"Capital lighting binds the native Environment to the live material probes")
+	_check(world_env.environment.fog_enabled and world_env.environment.fog_density > 0.0
+		and world_env.environment.fog_aerial_perspective > 0.0,
+		"Native aerial fog is enabled with positive extinction and sky blending")
+	_check(world_env.compositor == null and int(fog.get("active_fog_passes", 0)) == 1
+		and int(fog.get("double_fog_count", -1)) == 0,
+		"Exactly one native fog pass remains after replacing the legacy compositor")
+	SeedLightingFrame.clear_target_state(world_env, sun)
+	city.free()
+	sun.free()
+	world_env.free()
 
 
 func _phase_1_teardown() -> void:

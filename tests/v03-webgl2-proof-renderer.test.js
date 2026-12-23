@@ -169,16 +169,27 @@ function buildMinimalGodotDump(tmpDir, glbAbsPath) {
 test('Freeport at Sundown CSS invariants: zero blur, zero !important, authentic tokens', () => {
   const cssPath = path.join(REPO_ROOT, 'scripts/engineering/lib/freeport-hud-overlay.css');
   const css = fs.readFileSync(cssPath, 'utf8');
+  const tokensCss = fs.readFileSync(path.join(REPO_ROOT, 'src/ui/design/tokens.css'), 'utf8');
 
   assert.equal(/backdrop-filter\s*:/i.test(css), false, 'Must have strictly ZERO backdrop-filter');
   assert.equal(/\bblur\s*\(/i.test(css), false, 'Must have strictly ZERO CSS blur()');
   assert.equal(/!important/i.test(css), false, 'Must have strictly ZERO !important');
 
-  for (const token of [
-    '#071c25ed',
+  const plate = css.match(/^\s*--hud-plate\s*:\s*([^;]+);/m)?.[1].trim();
+  assert.ok(plate, 'Expected the HUD plate color declaration');
+  const rgba = plate.match(/^rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d*\.?\d+)\s*\)$/i);
+  if (rgba) {
+    const [red, green, blue, alpha] = rgba.slice(1).map(Number);
+    assert.deepEqual([red, green, blue, Math.round(alpha * 255)], [7, 28, 37, 0xed]);
+  } else {
+    assert.equal(plate.toLowerCase(), '#071c25ed');
+  }
+  assert.match(css, /background:\s*var\(--hud-plate\)\s*;/);
+
+  const declaredTokens = new Set(Array.from(tokensCss.matchAll(/^\s*(--cc-[\w-]+)\s*:/gm), ([, token]) => token));
+  const overlayTokens = new Set(Array.from(css.matchAll(/var\(\s*(--cc-[\w-]+)\s*[),]/g), ([, token]) => token));
+  const requiredOverlayTokens = [
     '--cc-night',
-    '--cc-sea',
-    '--cc-paper',
     '--cc-ink',
     '--cc-rust',
     '--cc-flame',
@@ -186,13 +197,21 @@ test('Freeport at Sundown CSS invariants: zero blur, zero !important, authentic 
     '--cc-salt',
     '--cc-mist',
     '--cc-verdigris',
+    '--cc-display',
+    '--cc-copy',
+  ];
+  for (const token of requiredOverlayTokens) {
+    assert.ok(overlayTokens.has(token), `Expected the Freeport HUD to use ${token}`);
+  }
+  for (const token of [
+    ...overlayTokens,
+    '--cc-sea',
+    '--cc-paper',
     '--cc-hairline',
     '--cc-rule',
     '--cc-lift',
-    '--cc-display',
-    '--cc-copy',
   ]) {
-    assert.ok(css.includes(token), `Expected Freeport token ${token} in freeport-hud-overlay.css`);
+    assert.ok(declaredTokens.has(token), `Expected ${token} in the shared Freeport theme`);
   }
 });
 

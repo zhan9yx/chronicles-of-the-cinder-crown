@@ -87,7 +87,8 @@ uniform int reflection_tier : hint_range(0, 3) = 2;
 uniform float reflection_distortion : hint_range(0.0, 0.15) = 0.032;
 uniform float reflection_strength : hint_range(0.0, 1.5) = 1.0;
 uniform float daylight_factor : hint_range(0.0, 1.0) = 1.0;
-uniform vec3 sun_direction = vec3(0.35, 0.80, 0.48);
+// Retain this parameter for legacy calibration readback.
+uniform vec3 sun_direction = vec3(0.0, 1.0, 0.0);
 uniform vec3 sun_color : source_color = vec3(1.0, 0.96, 0.88);
 uniform float sun_energy : hint_range(0.0, 6.0) = 2.6;
 uniform float lighting_exposure : hint_range(0.2, 3.0) = 1.05;
@@ -366,7 +367,7 @@ void fragment() {
 	vec3 water_base = mix(shallow_mid, deep_tint, smoothstep(0.35, 1.0, depth_norm));
 
 	float day = clamp(daylight_factor, 0.0, 1.0);
-	vec3 sun_n = length(sun_direction) > 1e-4 ? normalize(sun_direction) : vec3(0.0, 1.0, 0.0);
+	vec3 sun_n = length(seed_sun_dir) > 1e-4 ? normalize(seed_sun_dir) : vec3(0.0, 1.0, 0.0);
 	float sun_elev = clamp(sun_n.y, 0.0, 1.0);
 
 	if (optics_tier == 0) {
@@ -468,7 +469,9 @@ void fragment() {
 			ALPHA = base_alpha_r;
 		}
 
-		float aerial_t = 1.0;
-		FOG = seed_eval_aerial_fog_output(CAMERA_POSITION_WORLD, v_world_pos, day, sky_night_reflect, aerial_t);
+		if (aerial_fog_enabled) {
+			float aerial_t = 1.0;
+			FOG = seed_eval_aerial_fog_output(CAMERA_POSITION_WORLD, v_world_pos, day, sky_night_reflect, aerial_t);
+		}
 	}
 }

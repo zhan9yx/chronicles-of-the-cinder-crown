@@ -13,6 +13,7 @@ import {
   listSeedWorldBundleSpecs,
 } from '../scripts/export/bake-catalog.mjs';
 import {
+  discoverBatchTargets,
   exportSingleAsset,
   resolveStyleVariantEntry,
 } from '../scripts/export/export-assets.mjs';
@@ -23,22 +24,34 @@ const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '..');
 const BAKER_CLI = path.join(REPO_ROOT, 'scripts', 'export', 'bake-catalog.mjs');
 
-test('SEED_WORLD_BUNDLE covers all 8 gameplay/megacity slots with 147 unique real catalog IDs matching capital_site_plan + ecology', () => {
-  assert.equal(SEED_WORLD_GROUPS.megacity_landmarks.length, 20);
-  assert.equal(SEED_WORLD_GROUPS.megacity_kit.length, 20);
-  assert.equal(SEED_WORLD_GROUPS.v1_buildings.length, 37);
-  assert.equal(SEED_WORLD_GROUPS.dry_fluid_hydro_props.length, 15);
-  assert.equal(SEED_WORLD_GROUPS.option_b_creatures.length, 27);
-  assert.equal(SEED_WORLD_GROUPS.hero_avatars.length, 4);
-  assert.equal(SEED_WORLD_GROUPS.npc_wearables_and_weapons.length, 6);
-  assert.equal(SEED_WORLD_GROUPS.atomic_furnishings_and_portables.length, 18);
+test('SEED_WORLD_BUNDLE resolves every configured group and capital_site_plan ID', async () => {
+  const groupCounts = Object.fromEntries(
+    Object.entries(SEED_WORLD_GROUPS).map(([group, ids]) => [group, ids.length])
+  );
+  assert.deepEqual(groupCounts, {
+    megacity_landmarks: 20,
+    megacity_kit: 20,
+    v1_buildings: 37,
+    dry_fluid_hydro_props: 15,
+    option_b_creatures: 27,
+    hero_avatars: 4,
+    npc_wearables_and_weapons: 6,
+    atomic_furnishings_and_portables: 18,
+    capital_street_dressing: 96,
+    wilds_and_city_flora: 32,
+    maritime_vessels: 8,
+    first_person_weapons_and_tools: 16,
+    scenic_rocks_cliffs_and_ruins: 16,
+  });
 
+  const groupedIds = Object.values(SEED_WORLD_GROUPS).flat();
   const specs = listSeedWorldBundleSpecs();
-  assert.equal(specs.length, 147);
-  assert.equal(SEED_WORLD_BUNDLE.length, 147);
+  const bundleIds = specs.map((spec) => spec.entryId);
+  assert.deepEqual(bundleIds, groupedIds);
+  assert.deepEqual(SEED_WORLD_BUNDLE, specs);
 
-  const unique = new Set(specs.map((s) => s.entryId));
-  assert.equal(unique.size, 147, 'SEED_WORLD_BUNDLE must contain 147 strictly unique IDs');
+  const unique = new Set(bundleIds);
+  assert.equal(unique.size, groupedIds.length, 'SEED_WORLD_BUNDLE must contain strictly unique IDs');
 
   // Verify L01..L20 and MC01..MC20 prefix coverage
   for (let i = 1; i <= 20; i += 1) {
@@ -58,18 +71,19 @@ test('SEED_WORLD_BUNDLE covers all 8 gameplay/megacity slots with 147 unique rea
   // 100% reconciliation lock: every entry_id & wearable_id placed in capital_site_plan.json
   // must exist in SEED_WORLD_BUNDLE so Godot boots with 0 fallback meshes.
   const sitePlanPath = path.join(REPO_ROOT, 'godot', 'data', 'capital_site_plan.json');
-  if (fs.existsSync(sitePlanPath)) {
-    const plan = JSON.parse(fs.readFileSync(sitePlanPath, 'utf8'));
-    const requiredFromPlan = new Set();
-    for (const arrKey of ['landmarks', 'kit_placements', 'v1_buildings', 'fluid_and_furnishing_props', 'npc_stations']) {
-      for (const item of plan[arrKey] || []) {
-        if (item.entry_id) requiredFromPlan.add(item.entry_id);
-        if (item.wearable_id) requiredFromPlan.add(item.wearable_id);
-      }
+  const plan = JSON.parse(fs.readFileSync(sitePlanPath, 'utf8'));
+  const requiredFromPlan = new Set();
+  for (const arrKey of ['landmarks', 'kit_placements', 'v1_buildings', 'fluid_and_furnishing_props', 'npc_stations']) {
+    for (const item of plan[arrKey]) {
+      if (item.entry_id) requiredFromPlan.add(item.entry_id);
+      if (item.wearable_id) requiredFromPlan.add(item.wearable_id);
     }
-    const missing = [...requiredFromPlan].filter((id) => !unique.has(id));
-    assert.deepEqual(missing, [], `capital_site_plan IDs missing from SEED_WORLD_BUNDLE: ${missing.join(', ')}`);
   }
+  const missing = [...requiredFromPlan].filter((id) => !unique.has(id));
+  assert.deepEqual(missing, [], `capital_site_plan IDs missing from SEED_WORLD_BUNDLE: ${missing.join(', ')}`);
+
+  const resolved = await discoverBatchTargets({ ids: bundleIds });
+  assert.deepEqual(resolved.map((target) => target.entryId).sort(), [...bundleIds].sort());
 });
 
 test('exportSingleAsset resolves --variant v1 vs v2 cleanly for dual-variant buildings', async () => {
@@ -213,7 +227,7 @@ test('bake-catalog.mjs CLI exports real catalog slice with exact catalog_manifes
     assert.ok(goblinMeta.eyeSockets.length >= 2);
     assert.equal(goblinMeta.eyeSockets[0].bone, 'head');
     assert.ok(goblinMeta.eyeSockets[0].bounds && goblinMeta.eyeSockets[0].facing);
-    assert.ok(typeof goblinMeta.eyeSockets[0].irisHex === 'number');
+    assert.match(goblinMeta.eyeSockets[0].irisHex, /^#[0-9a-f]{6}$/i);
     assert.ok(typeof goblinMeta.eyeSockets[0].pupilShape === 'string');
     assert.ok(goblinMeta.eyeProfile && goblinMeta.motionProfile && goblinMeta.motionFit);
     assert.ok(goblinMeta.rig && goblinMeta.rig.boneCount >= 16 && Array.isArray(goblinMeta.rig.boneNames));

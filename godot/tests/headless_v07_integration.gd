@@ -343,7 +343,11 @@ func _phase_3_verify_style_presets_lighting_and_ground_binding() -> void:
 
 		var aer: Dictionary = res.get("aerial_sync", {}) as Dictionary
 		_check(int(aer.get("double_fog_count", -1)) == 0, "Style '%s' preserves 0 double fog" % code)
-		_check(int(aer.get("active_fog_passes", -1)) == 1, "Style '%s' preserves single active fog pass" % code)
+		_check(
+			bool(aer.get("native_fog_active", false)) and not bool(aer.get("single_pass_compositor_active", true))
+			and int(aer.get("active_fog_passes", -1)) == 1,
+			"Style '%s' preserves one native fog pass" % code
+		)
 
 		var ldiag: Dictionary = _world.get_lighting_diagnostics_v7()
 		var live_d: Dictionary = ldiag.get("diagnostics", {}) as Dictionary
@@ -368,10 +372,10 @@ func _phase_3_verify_style_presets_lighting_and_ground_binding() -> void:
 	_world.apply_lighting_ablation("plus_ssil_sdfgi_volfog")
 	_world.apply_visual_style_preset("B")
 
-	# Verify Environment invariants (no double fog, 0 bloom)
+	# Verify the restored Environment applies native distance fog with zero bloom.
 	if _world.world_env != null and _world.world_env.environment != null:
 		var env: Environment = _world.world_env.environment
-		_check(not env.fog_enabled, "Built-in Environment.fog_enabled stays false (0 double fog)")
+		_check(env.fog_enabled and env.fog_density > 0.0, "Native Environment distance fog is active")
 		_check(is_zero_approx(env.glow_bloom), "Environment.glow_bloom == 0.0")
 
 	# Verify legacy toggle_water_render_style() hook preserved 100%

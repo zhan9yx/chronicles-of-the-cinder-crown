@@ -22,6 +22,9 @@ const TERRAIN_PBR_SHADER_PATH: String = "res://shaders/seed_terrain_triplanar_pb
 const HORIZON_AERIAL_INCLUDE_PATH: String = "res://shaders/seed_horizon_aerial.gdshaderinc"
 const WATER_SURFACE_SHADER_PATH: String = "res://shaders/seed_water_surface.gdshader"
 
+const DISTANT_SHADER_PATH := "res://shaders/seed_distant_relief.gdshader"
+const NEAR_TILE_M := 32.0
+const NEAR_GRID_SIZE := 64
 const V5_MAX_TOTAL_TRIANGLES: int = 120000
 const V5_DEFAULT_ERROR_THRESHOLD_PX: float = 1.85
 const V5_RING3_FAR_CLIP_MARGIN_M: float = 50.0
@@ -48,7 +51,8 @@ const V5_RING_SPECS: Array[Dictionary] = [
 		"root_step_m": 128.0,
 		"base_step_m": 16.0,
 		"min_step_m": 4.0,
-		"overlap_m": 24.0,
+		# Max offset of adjacent snapped anchors plus one coarse cell.
+		"overlap_m": 80.0,
 		"recenter_m": 128.0,
 		"max_tris": 34000,
 		"skirt_drop_m": 42.0,
@@ -62,7 +66,7 @@ const V5_RING_SPECS: Array[Dictionary] = [
 		"root_step_m": 384.0,
 		"base_step_m": 48.0,
 		"min_step_m": 12.0,
-		"overlap_m": 48.0,
+		"overlap_m": 160.0,
 		"recenter_m": 384.0,
 		"max_tris": 62000,
 		"skirt_drop_m": 84.0,
@@ -172,7 +176,35 @@ var _v5_last_budget_passes: int = 0
 
 # v0.7.0 Hard-Edge Strata Faceting, CanopyPatch Forest Belt & Single-Source Atmosphere (WP-070-Q)
 var _single_pass_compositor_active: bool = false
-var _last_sun_dir: Vector3 = Vector3(-0.774, 0.326, -0.542).normalized()
+var _last_sun_dir := Vector3.UP
+var _native_atmosphere := true
+var _near_residency_enabled := false
+var _near_tiles: Dictionary[Vector2i, int] = {}
+var _resident_tile_pairs: Array[Array] = []
+var _near_pixels: Image
+var _near_texture: ImageTexture
+var _near_origin := Vector2i.ZERO
+var _near_dirty := false
+var _near_recentered := false
+var _near_upload_count := 0
+var _ring_thread: Thread
+var _ring_job: Horizon
+var _ring_started_usec := 0
+var _native_generation := 0
+var _request_lock := Mutex.new()
+var _packet_ready := Semaphore.new()
+var _packet_request := {}
+var _packet_reply := {}
+var _async_worker := false
+var _cancelled := false
+var _vegetation_query := Callable()
+var _refresh_vegetation := false
+var _ring_staged := {}
+var _ring_payload := {}
+var _ring_job_focus := Vector3.ZERO
+var _ring_job_radius := 0.0
+var _forest_exclusions: Array[Rect2] = []
+var _forest_corridors: Array[Dictionary] = []
 var _canopy_patches: Array[Dictionary] = []
 var _forest_belt_shader: Shader = null
 var _forest_belt_material: ShaderMaterial = null
@@ -188,9 +220,74 @@ func _init() -> void:
 func _process(delta: float) -> void:
 	if not _attached:
 		return
+	flush_near_tile_residency()
+	if _refresh_vegetation:
+		for rec: Dictionary in _rings.values():
+			_refresh_forest_exclusions(rec)
+		_refresh_vegetation = false
 	if _water_material is ShaderMaterial:
 		_water_sim_time_s += maxf(delta, 0.0)
 		(_water_material as ShaderMaterial).set_shader_parameter("sim_time", _water_sim_time_s)
+
+
+# The CPU tracks actual resident tiles. Upload at most one 4 KiB mask per
+# changed batch. Clamping in the shader prevents aliasing on distant rings.
+func enable_near_tile_residency() -> void:
+	_near_residency_enabled = true
+	_near_dirty = true
+
+
+func clear_near_tile_residency() -> void:
+	_near_tiles.clear()
+	_resident_tile_pairs.clear()
+	if _near_pixels != null:
+		_near_pixels.fill(Color.BLACK)
+	_near_dirty = true
+
+
+func set_near_tile_resident(tile: Vector2i, is_resident: bool) -> void:
+	if not _near_residency_enabled or _near_tiles.has(tile) == is_resident:
+		return
+	if is_resident:
+		_near_tiles[tile] = _resident_tile_pairs.size()
+		_resident_tile_pairs.append([tile.x, tile.y])
+		# A large warp may arrive before the replacement rings finish.
+		var local_tile := tile - _near_origin
+		if local_tile.x < 0 or local_tile.y < 0 or local_tile.x >= NEAR_GRID_SIZE or local_tile.y >= NEAR_GRID_SIZE:
+			_near_origin = tile - Vector2i.ONE * (NEAR_GRID_SIZE / 2)
+			_near_recentered = true
+	else:
+		var removed: int = _near_tiles[tile]
+		var last_pair: Array = _resident_tile_pairs.pop_back()
+		if removed < _resident_tile_pairs.size():
+			_resident_tile_pairs[removed] = last_pair
+			_near_tiles[Vector2i(last_pair[0], last_pair[1])] = removed
+		_near_tiles.erase(tile)
+	if not _near_recentered and _near_pixels != null:
+		var cell := tile - _near_origin
+		if cell.x >= 0 and cell.y >= 0 and cell.x < NEAR_GRID_SIZE and cell.y < NEAR_GRID_SIZE:
+			_near_pixels.set_pixelv(cell, Color.WHITE if is_resident else Color.BLACK)
+	_near_dirty = true
+
+
+func flush_near_tile_residency() -> void:
+	if not _near_dirty or _near_texture == null:
+		return
+	if _near_recentered:
+		_near_pixels.fill(Color.BLACK)
+		for tile: Vector2i in _near_tiles:
+			var local_tile := tile - _near_origin
+			if local_tile.x >= 0 and local_tile.y >= 0 and local_tile.x < NEAR_GRID_SIZE and local_tile.y < NEAR_GRID_SIZE:
+				_near_pixels.set_pixelv(local_tile, Color.WHITE)
+		_v5_aerial_material.set_shader_parameter("near_tile_origin", Vector2(_near_origin))
+		_near_recentered = false
+	_near_texture.update(_near_pixels)
+	_near_dirty = false
+	_near_upload_count += 1
+
+
+func get_effective_sun_direction() -> Vector3:
+	return _last_sun_dir
 
 
 func _exit_tree() -> void:
@@ -215,9 +312,10 @@ func attach_to_world(
 	detach_from_world()
 
 	_world_seed = seed_value
+	_native_atmosphere = false
 	_capital_rects = capital_rects.duplicate(true)
 	_last_camera_pos = initial_camera_pos
-	_last_ring0_outer_m = clampf(ring0_outer_m, 96.0, 320.0)
+	_last_ring0_outer_m = clampf(ring0_outer_m, 96.0, 384.0)
 
 	_ensure_horizon_materials()
 	_bind_world_gen_node(shared_world_gen_node, _capital_rects)
@@ -263,7 +361,7 @@ func sync_camera(camera_pos: Vector3, ring0_outer_m: float = RING_1_INNER_M) -> 
 		}
 
 	if _relief_v5_enabled:
-		var eff_r0_v5: float = clampf(ring0_outer_m, 96.0, 320.0)
+		var eff_r0_v5: float = clampf(ring0_outer_m, 96.0, 384.0)
 		var r0_changed_v5: bool = absf(eff_r0_v5 - _last_ring0_outer_m) > 8.0
 		var needs_v5_rebuild: bool = _rings.size() < 3 or r0_changed_v5
 		if not needs_v5_rebuild:
@@ -288,7 +386,7 @@ func sync_camera(camera_pos: Vector3, ring0_outer_m: float = RING_1_INNER_M) -> 
 		st_v5["physics_activated"] = false
 		return st_v5
 
-	var eff_r0: float = clampf(ring0_outer_m, 96.0, 320.0)
+	var eff_r0: float = clampf(ring0_outer_m, 96.0, 384.0)
 	var r0_changed: bool = absf(eff_r0 - _last_ring0_outer_m) > 8.0
 	_last_camera_pos = camera_pos
 	_last_ring0_outer_m = eff_r0
@@ -502,6 +600,11 @@ func get_ring_stats() -> Dictionary:
 		"single_pass_compositor_active": _single_pass_compositor_active,
 		"hard_edge_strata": _last_hard_edge_stats.duplicate(true),
 		"forest_belt": _last_forest_belt_stats.duplicate(true),
+		"native_atmosphere": _native_atmosphere,
+		"near_tiles": _near_tiles.size(),
+		"ring0_outer_m": _last_ring0_outer_m,
+		"near_upload_count": _near_upload_count,
+		"near_residency_enabled": _near_residency_enabled,
 		"rings": ring_summaries,
 		"physics_activated": false,
 	}
@@ -559,7 +662,9 @@ func is_single_pass_compositor_active() -> bool:
 
 func set_single_pass_compositor_active(active: bool) -> void:
 	_single_pass_compositor_active = active
-	var per_mat_fog: bool = not active
+	if _native_atmosphere:
+		return
+	var per_mat_fog: bool = not _native_atmosphere and not active
 	for mat_v: Variant in [_v5_aerial_material, _terrain_material, _water_material, _forest_belt_material]:
 		if mat_v is ShaderMaterial:
 			var sm: ShaderMaterial = mat_v as ShaderMaterial
@@ -606,9 +711,10 @@ func sync_from_lighting_frame(
 	var metrics_d: Dictionary = lighting_frame.get("metrics", {}) as Dictionary
 	var intent_d: Dictionary = lighting_frame.get("intent", {}) as Dictionary
 	var sun_dir: Vector3 = _v5_parse_vec3(sun_d.get("direction", _last_sun_dir))
-	if sun_dir.length_squared() <= 1e-6:
+	if not sun_dir.is_finite() or sun_dir.length_squared() <= 1e-6:
 		sun_dir = _last_sun_dir
 	sun_dir = sun_dir.normalized()
+	_last_sun_dir = sun_dir
 	var day: float = clampf(float(metrics_d.get("daylight_factor", 0.78)), 0.0, 1.0)
 	var sky_hor: Color = sky_d.get("horizon_color", Color(0.95, 0.69, 0.45, 1.0)) as Color
 	var sun_col: Color = sun_d.get("color", Color(1.0, 0.851, 0.651, 1.0)) as Color
@@ -618,7 +724,7 @@ func sync_from_lighting_frame(
 		"ok": true,
 		"sun_direction": sun_dir,
 		"single_pass_compositor_active": _single_pass_compositor_active,
-		"horizon_aerial_fog_enabled": not _single_pass_compositor_active,
+		"horizon_aerial_fog_enabled": not _native_atmosphere and not _single_pass_compositor_active,
 	}
 
 
@@ -633,13 +739,24 @@ func sync_atmosphere(
 ) -> void:
 	if compositor_active_override >= 0:
 		_single_pass_compositor_active = (compositor_active_override != 0)
-	var per_mat_aerial: bool = not _single_pass_compositor_active
+	var per_mat_aerial: bool = not _native_atmosphere and not _single_pass_compositor_active
 	var clamped_day: float = clampf(daylight_factor, 0.0, 1.0)
-	var safe_sun: Vector3 = sun_dir.normalized() if sun_dir.length_squared() > 1e-6 else _last_sun_dir
-	_last_sun_dir = safe_sun
+	var safe_sun: Vector3 = sun_dir.normalized() if sun_dir.is_finite() and sun_dir.length_squared() > 1e-6 else _last_sun_dir
 	if sim_time_s >= 0.0:
 		_water_sim_time_s = sim_time_s
 
+	if _native_atmosphere:
+		# Only water has local wind and optical parameters. Sunlight is global.
+		if _water_material is ShaderMaterial:
+			var water := _water_material as ShaderMaterial
+			water.set_shader_parameter("aerial_fog_enabled", false)
+			water.set_shader_parameter("daylight_factor", clamped_day)
+			water.set_shader_parameter("sky_day_reflect", Vector3(horizon_sky.r, horizon_sky.g, horizon_sky.b))
+			water.set_shader_parameter("wind_dir_xz", Vector2(wind_vec.x, wind_vec.z))
+			water.set_shader_parameter("wind_speed_mps", clampf(Vector2(wind_vec.x, wind_vec.z).length(), 0.2, 30.0))
+		return
+
+	_last_sun_dir = safe_sun
 	if _v5_aerial_material is ShaderMaterial:
 		_v5_aerial_material.set_shader_parameter("aerial_fog_enabled", per_mat_aerial)
 		_v5_aerial_material.set_shader_parameter("daylight_factor", clamped_day)
@@ -686,6 +803,7 @@ func is_attached() -> bool:
 
 
 func detach_from_world() -> void:
+	_finish_ring_job()
 	for ridx_v: Variant in _rings.keys():
 		var rec: Dictionary = _rings[ridx_v] as Dictionary
 		var rnode_v: Variant = rec.get("node", null)
@@ -711,6 +829,21 @@ func detach_from_world() -> void:
 	_owns_world_gen_node = false
 	_rust_active = false
 
+	_near_tiles.clear()
+	_resident_tile_pairs.clear()
+	_near_dirty = false
+	_near_recentered = false
+	_near_origin = Vector2i.ZERO
+	_near_residency_enabled = false
+	_near_texture = null
+	_near_pixels = null
+	_near_upload_count = 0
+	_forest_exclusions.clear()
+	_forest_corridors.clear()
+	_refresh_vegetation = false
+	_vegetation_query = Callable()
+	_last_sun_dir = Vector3.UP
+	_native_atmosphere = true
 	_terrain_material = null
 	_water_material = null
 	_v5_aerial_material = null
@@ -785,6 +918,8 @@ func _make_water_field_texture(fill_color: Color) -> ImageTexture:
 
 
 func _ensure_horizon_materials() -> void:
+	if _native_atmosphere and _relief_v5_enabled:
+		_terrain_material = _v5_aerial_material
 	if _terrain_material == null:
 		if ResourceLoader.exists(TERRAIN_PBR_SHADER_PATH):
 			var t_shader: Shader = ResourceLoader.load(TERRAIN_PBR_SHADER_PATH) as Shader
@@ -1370,7 +1505,7 @@ func configure_relief_v5(
 	_v5_screen_height_px = clampf(float(options.get("screen_height_px", 1080.0)), 360.0, 4320.0)
 	_v5_error_threshold_px = clampf(float(options.get("error_threshold_px", V5_DEFAULT_ERROR_THRESHOLD_PX)), 0.4, 12.0)
 	_v5_max_total_triangles = clampi(int(options.get("max_total_triangles", V5_MAX_TOTAL_TRIANGLES)), 12000, V5_MAX_TOTAL_TRIANGLES)
-	_last_ring0_outer_m = clampf(float(options.get("ring0_outer_m", RING_1_INNER_M)), 96.0, 320.0)
+	_last_ring0_outer_m = clampf(float(options.get("ring0_outer_m", RING_1_INNER_M)), 96.0, 384.0)
 
 	if plan_dict.is_empty():
 		_v5_plan = _read_json_file(DEFAULT_RELIEF_V5_PLAN_PATH)
@@ -1378,6 +1513,7 @@ func configure_relief_v5(
 		_v5_plan = plan_dict.duplicate(true)
 
 	# Prepare v0.5/v0.7 single-pass atmospheric shader material, forest-belt canopy material & water material
+	_native_atmosphere = str(options.get("atmosphere_mode", "native")) != "material_aerial"
 	_single_pass_compositor_active = bool(options.get("single_pass_compositor_active", false))
 	_ensure_v5_aerial_material()
 	_ensure_v07_forest_belt_resources()
@@ -1407,6 +1543,7 @@ func configure_relief_v5(
 	_resolve_v5_city_exclusion_bounds(_v5_plan, options)
 	_build_v5_sightline_corridors(_v5_plan, options)
 	_build_v5_orography_spines(_v5_plan)
+	_load_forest_exclusions(options)
 	_build_v07_canopy_patches(_v5_plan, options)
 
 	# Create scene root container
@@ -1459,11 +1596,201 @@ func rebuild_relief_rings_atomic(camera_pos: Vector3, ring0_outer_m: float = -1.
 		add_child(_horizon_root)
 		_attached = true
 
-	var eff_r0: float = _last_ring0_outer_m if ring0_outer_m <= 0.0 else clampf(ring0_outer_m, 96.0, 320.0)
+	var eff_r0: float = _last_ring0_outer_m if ring0_outer_m <= 0.0 else clampf(ring0_outer_m, 96.0, 384.0)
 	_last_camera_pos = camera_pos
 	_last_ring0_outer_m = eff_r0
 
 	var t0: int = Time.get_ticks_usec()
+	_finish_ring_job()
+	var result := _prepare_ring_arrays(camera_pos, eff_r0)
+	var staged := {}
+	for spec: Dictionary in V5_RING_SPECS:
+		var ridx: int = spec.ring_index
+		staged[ridx] = _instantiate_v5_ring_off_tree(spec, result[ridx], float(result[ridx].effective_inner))
+	return _mount_ring_arrays(staged, camera_pos, t0)
+
+
+# The detached job handles only mesh arrays, never GDExtension bindings,
+# RenderingServer or scene objects. Godot-Rust is main-thread only.
+func _prepare_async(camera_pos: Vector3, radius: float) -> Dictionary:
+	_last_camera_pos = camera_pos
+	_async_worker = true
+	return _prepare_ring_arrays(camera_pos, radius)
+
+
+func _request_packet(ridx: int, camera_pos: Vector3, opts: Dictionary) -> Dictionary:
+	_request_lock.lock()
+	if _cancelled:
+		_request_lock.unlock()
+		return {}
+	_packet_request = {"ring": ridx, "camera": camera_pos, "options": opts}
+	_request_lock.unlock()
+	_packet_ready.wait()
+	_request_lock.lock()
+	var reply := _packet_reply
+	_packet_reply = {}
+	_request_lock.unlock()
+	return reply
+
+
+func _is_cancelled() -> bool:
+	_request_lock.lock()
+	var cancelled := _cancelled
+	_request_lock.unlock()
+	return cancelled
+
+
+func _pump_native_packet() -> void:
+	_ring_job._request_lock.lock()
+	var request := _ring_job._packet_request
+	_ring_job._request_lock.unlock()
+	if request.is_empty():
+		return
+	if _native_generation == 0:
+		_native_generation = _world_gen_node.call("request_relief_horizon", request.ring, request.camera, request.options)
+		if _native_generation >= 0:
+			return
+	var reply: Dictionary = _world_gen_node.call("poll_relief_horizon", _native_generation)
+	if reply.get("pending", false):
+		return
+	_native_generation = 0
+	_ring_job._request_lock.lock()
+	_ring_job._packet_request = {}
+	_ring_job._packet_reply = reply
+	if not reply.get("ok", false):
+		_ring_job._cancelled = true
+	_ring_job._request_lock.unlock()
+	_ring_job._packet_ready.post()
+
+
+func set_vegetation_exclusion_query(query: Callable) -> void:
+	_vegetation_query = query
+
+
+func invalidate_vegetation_coverage() -> void:
+	_refresh_vegetation = true
+
+
+func has_pending_ring_job() -> bool:
+	return _ring_job != null
+
+
+## The old rings can remain visible during a swap. Only a complete, published
+## set is ready for a geometry probe, including when its world is off-tree.
+func is_geometry_ready() -> bool:
+	if not is_attached() or has_pending_ring_job() or _rings.size() != 3:
+		return false
+	for ridx: int in [1, 2, 3]:
+		var rec: Dictionary = _rings.get(ridx, {})
+		var terrain: MeshInstance3D = rec.get("terrain_mesh_inst")
+		if not is_instance_valid(terrain) or not _horizon_root.is_ancestor_of(terrain):
+			return false
+		if terrain.mesh == null or terrain.mesh.get_surface_count() == 0 or int(rec.get("triangle_count", 0)) <= 0:
+			return false
+	return true
+
+
+func _finish_ring_job() -> void:
+	if _native_generation > 0 and is_instance_valid(_world_gen_node):
+		_world_gen_node.call("cancel_relief_horizon", _native_generation)
+	_native_generation = 0
+	if _ring_thread != null:
+		_ring_job._request_lock.lock()
+		_ring_job._cancelled = true
+		_ring_job._request_lock.unlock()
+		_ring_job._packet_ready.post()
+		_ring_thread.wait_to_finish()
+		_ring_thread = null
+	if _ring_job != null:
+		_ring_job.free()
+		_ring_job = null
+	for rec: Dictionary in _ring_staged.values():
+		rec.node.free()
+	_ring_staged.clear()
+	_ring_payload.clear()
+
+
+# Called only for a new focus or an unfinished job. Each pump commits at
+# most one ring; the previous complete set stays visible until atomic swap.
+func pump_relief_rings(camera_pos: Vector3, ring0_outer_m: float) -> Dictionary:
+	if not _relief_v5_enabled or not _attached:
+		return {"ok": false, "pending": false}
+	var pending := {"ok": false, "pending": true}
+	if _ring_job == null:
+		if _v5_rust_horizon_available and not _world_gen_node.has_method("request_relief_horizon"):
+			# An older installed runtime still owns its synchronous ABI.
+			return rebuild_relief_rings_atomic(camera_pos, ring0_outer_m)
+		_ring_job = Horizon.new()
+		_ring_job._world_seed = _world_seed
+		_ring_job._native_atmosphere = _native_atmosphere
+		_ring_job._near_residency_enabled = _near_residency_enabled
+		_ring_job._v5_rust_horizon_available = _v5_rust_horizon_available and ClassDB.class_exists(&"SeedWorldGenNode")
+		_ring_job._v5_max_total_triangles = _v5_max_total_triangles
+		_ring_job._v5_screen_height_px = _v5_screen_height_px
+		_ring_job._v5_fov_y_deg = _v5_fov_y_deg
+		_ring_job._v5_error_threshold_px = _v5_error_threshold_px
+		_ring_job._v5_city_cutout_rects = _v5_city_cutout_rects.duplicate(true)
+		_ring_job._v5_city_exclusion_bounds = _v5_city_exclusion_bounds.duplicate()
+		_ring_job._v5_sightline_corridors = _v5_sightline_corridors.duplicate(true)
+		_ring_job._v5_spines = _v5_spines.duplicate(true)
+		_ring_job._canopy_patches = _canopy_patches.duplicate(true)
+		_ring_job._forest_exclusions = _forest_exclusions.duplicate()
+		_ring_job._forest_corridors = _forest_corridors.duplicate(true)
+		_ring_job_focus = camera_pos
+		_ring_job_radius = ring0_outer_m
+		_ring_started_usec = Time.get_ticks_usec()
+		_ring_thread = Thread.new()
+		if _ring_thread.start(_ring_job._prepare_async.bind(camera_pos, ring0_outer_m)) != OK:
+			_ring_thread = null
+			_finish_ring_job()
+			return {"ok": false, "error": "horizon_worker_unavailable"}
+		return pending
+
+	if _ring_thread != null:
+		if camera_pos.distance_to(_ring_job_focus) > RING_1_OUTER_M * 0.5 and _native_generation > 0:
+			# The worker is waiting on this exact request, so cancellation
+			# wakes it without blocking on the active native ring.
+			_finish_ring_job()
+			return pending
+		if _ring_thread.is_alive():
+			_pump_native_packet()
+			return pending
+		var result: Variant = _ring_thread.wait_to_finish()
+		_ring_thread = null
+		if not result is Dictionary or result.size() != 3:
+			_finish_ring_job()
+			return {"ok": false, "error": "horizon_generation_failed"}
+		_ring_payload = result
+	if camera_pos.distance_to(_ring_job_focus) > RING_1_OUTER_M * 0.5:
+		_finish_ring_job()
+		return pending
+	var ridx: int = _ring_staged.size() + 1
+	var data: Dictionary = _ring_payload[ridx]
+	_ring_staged[ridx] = _instantiate_v5_ring_off_tree(V5_RING_SPECS[ridx - 1], data, data.effective_inner)
+	if ridx < 3:
+		return pending
+	_last_camera_pos = _ring_job_focus
+	_last_ring0_outer_m = _ring_job_radius
+	_v5_rust_horizon_used = _ring_job._v5_rust_horizon_used
+	_v5_last_refined_cells_by_ring = _ring_job._v5_last_refined_cells_by_ring
+	_v5_last_rust_options_by_ring = _ring_job._v5_last_rust_options_by_ring
+	_v5_last_rust_rings_used = _ring_job._v5_last_rust_rings_used
+	_v5_last_cutout_quads_skipped = _ring_job._v5_last_cutout_quads_skipped
+	_v5_last_sightline_clamped = _ring_job._v5_last_sightline_clamped
+	_v5_last_budget_passes = _ring_job._v5_last_budget_passes
+	_last_hard_edge_stats = _ring_job._last_hard_edge_stats
+	_last_forest_belt_stats = _ring_job._last_forest_belt_stats
+	var report := _mount_ring_arrays(_ring_staged, _ring_job_focus, _ring_started_usec)
+	_ring_staged.clear()
+	_finish_ring_job()
+	return report
+
+
+func _prepare_ring_arrays(camera_pos: Vector3, eff_r0: float) -> Dictionary:
+	if _near_residency_enabled:
+		# Resident tile fragments are culled in the shader. Generate the entire
+		# inner square to keep ground visible through pending or evicted tiles.
+		eff_r0 = 0.0
 	_v5_last_cutout_quads_skipped = 0
 	_v5_last_sightline_clamped = 0
 	_v5_last_refined_cells_by_ring.clear()
@@ -1514,7 +1841,7 @@ func rebuild_relief_rings_atomic(camera_pos: Vector3, ring0_outer_m: float = -1.
 	var rust_ok: Dictionary = {1: false, 2: false, 3: false}
 	var rust_total_tris: int = 0
 
-	if _v5_rust_horizon_available and _world_gen_node != null and is_instance_valid(_world_gen_node):
+	if _v5_rust_horizon_available and (_async_worker or is_instance_valid(_world_gen_node)):
 		for spec: Dictionary in V5_RING_SPECS:
 			var ridx: int = int(spec["ring_index"])
 			var eff_inner: float = eff_r0 if ridx == 1 else float(spec["inner_m"])
@@ -1601,6 +1928,8 @@ func rebuild_relief_rings_atomic(camera_pos: Vector3, ring0_outer_m: float = -1.
 			maxi(2000, remaining_budget - (V5_RING_SPECS.size() - 1 - spec_i) * 4000)
 		)
 
+		if _async_worker and _is_cancelled():
+			return {}
 		var mesh_data: Dictionary = {}
 		if bool(rust_ok[ridx]) and rust_meshes.has(ridx):
 			var cand: Dictionary = rust_meshes[ridx] as Dictionary
@@ -1613,11 +1942,12 @@ func rebuild_relief_rings_atomic(camera_pos: Vector3, ring0_outer_m: float = -1.
 		if not bool(mesh_data.get("ok", false)):
 			mesh_data = _build_v5_ring_quadtree(spec, camera_pos, eff_inner, ring_cap)
 
-		var ring_rec: Dictionary = _instantiate_v5_ring_off_tree(spec, mesh_data, eff_inner)
-		var rtris: int = int(ring_rec.get("triangle_count", 0))
+		_prepare_surface_arrays(mesh_data, ridx)
+		mesh_data["effective_inner"] = eff_inner
+		var rtris: int = int(mesh_data.get("triangle_count", 0))
 		staged_total_tris += rtris
 		remaining_budget = maxi(0, _v5_max_total_triangles - staged_total_tris)
-		staged_rings[ridx] = ring_rec
+		staged_rings[ridx] = mesh_data
 
 	_v5_rust_horizon_used = used_rust_any
 
@@ -1629,6 +1959,11 @@ func rebuild_relief_rings_atomic(camera_pos: Vector3, ring0_outer_m: float = -1.
 	var fb_tot: int = int(_last_forest_belt_stats.get("total_cluster_instances", 0))
 	_last_forest_belt_stats["mean_canopy_height_m"] = (float(_last_forest_belt_stats.get("canopy_height_sum_m", 0.0)) / float(fb_tot)) if fb_tot > 0 else 0.0
 
+	return staged_rings
+
+
+func _mount_ring_arrays(staged_rings: Dictionary, camera_pos: Vector3, t0: int) -> Dictionary:
+	flush_near_tile_residency()
 	# Phase 2: Atomic swap! Mount ALL new rings BEFORE removing old rings -> 0 blank-frame flashes.
 	var old_nodes: Array[Node] = []
 	for old_key: Variant in _rings.keys():
@@ -1649,6 +1984,7 @@ func rebuild_relief_rings_atomic(camera_pos: Vector3, ring0_outer_m: float = -1.
 			var rnode: Node3D = rec["node"] as Node3D
 			_horizon_root.add_child(rnode)
 			_rings[ridx] = rec
+			_refresh_forest_exclusions(rec)
 
 	# Phase 3: Free retired rings immediately AFTER atomic mount -> 0 orphan leaks!
 	for old_n: Node in old_nodes:
@@ -1680,6 +2016,19 @@ func _ensure_v5_aerial_material() -> void:
 	if _v5_aerial_material != null and _v5_aerial_shader != null:
 		return
 
+	if _native_atmosphere:
+		_v5_aerial_shader = load(DISTANT_SHADER_PATH) as Shader
+		_v5_aerial_uniforms_verified = _v5_aerial_shader != null and _shader_has_uniform(_v5_aerial_shader, "near_residency")
+		_v5_aerial_material = ShaderMaterial.new()
+		_v5_aerial_material.shader = _v5_aerial_shader
+		_near_pixels = Image.create(NEAR_GRID_SIZE, NEAR_GRID_SIZE, false, Image.FORMAT_R8)
+		_near_pixels.fill(Color.BLACK)
+		_near_texture = ImageTexture.create_from_image(_near_pixels)
+		_v5_aerial_material.set_shader_parameter("near_residency", _near_texture)
+		_v5_aerial_material.set_shader_parameter("near_tile_size_m", NEAR_TILE_M)
+		return
+
+	# Explicit material-aerial calibration path for scenes without a WorldEnvironment.
 	var sh: Shader = Shader.new()
 	sh.code = """shader_type spatial;
 render_mode cull_back, depth_draw_opaque, blend_mix;
@@ -1901,6 +2250,10 @@ void fragment() {
 
 
 func _ensure_v07_forest_belt_resources() -> void:
+	if _forest_belt_material == null and _native_atmosphere:
+		_forest_belt_shader = load("res://shaders/seed_distant_forest.gdshader") as Shader
+		_forest_belt_material = ShaderMaterial.new()
+		_forest_belt_material.shader = _forest_belt_shader
 	if _forest_belt_material == null:
 		var fsh := Shader.new()
 		fsh.code = """shader_type spatial;
@@ -1954,29 +2307,21 @@ void fragment() {
 		_forest_belt_material = fmat
 
 	if _forest_crown_mesh == null:
-		# Lightweight faceted conifer/canopy cluster crown (12 tris, base anchored at y=0, apex at y=1)
-		var v_pos := PackedVector3Array([
-			Vector3(0.0, 1.0, 0.0),
-			Vector3(0.55, 0.38, 0.0),
-			Vector3(0.0, 0.38, 0.55),
-			Vector3(-0.55, 0.38, 0.0),
-			Vector3(0.0, 0.38, -0.55),
-			Vector3(0.75, 0.0, 0.0),
-			Vector3(0.0, 0.0, 0.75),
-			Vector3(-0.75, 0.0, 0.0),
-			Vector3(0.0, 0.0, -0.75),
-		])
-		var v_idx := PackedInt32Array([
-			0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 1,
-			1, 5, 6, 1, 6, 2, 2, 6, 7, 2, 7, 3,
-			3, 7, 8, 3, 8, 4, 4, 8, 5, 4, 5, 1,
-		])
+		# Three unequal, offset conifer crowns share one 15-triangle mesh.
+		# Lower skirts sink into slopes to avoid floating on the downhill side.
+		var v_pos := PackedVector3Array()
+		var v_idx := PackedInt32Array()
 		var v_nrm := PackedVector3Array()
-		v_nrm.resize(v_pos.size())
-		v_nrm[0] = Vector3.UP
-		for i: int in range(1, v_pos.size()):
-			var p: Vector3 = v_pos[i]
-			v_nrm[i] = Vector3(p.x, 0.55, p.z).normalized()
+		for crown: Vector4 in [Vector4(-0.36, -0.16, 0.74, 0.35), Vector4(0.27, -0.27, 1.0, 0.37), Vector4(0.03, 0.31, 0.86, 0.39)]:
+			var start := v_pos.size()
+			v_pos.append(Vector3(crown.x, crown.z, crown.y))
+			v_nrm.append(Vector3.UP)
+			for i: int in 5:
+				var theta := TAU * float(i) / 5.0 + crown.y
+				var axis := Vector3(cos(theta), 0.0, sin(theta))
+				v_pos.append(Vector3(crown.x, -0.34, crown.y) + axis * crown.w)
+				v_nrm.append((axis + Vector3.UP * 0.38).normalized())
+				v_idx.append_array(PackedInt32Array([start, start + 1 + i, start + 1 + (i + 1) % 5]))
 		var arr: Array = []
 		arr.resize(Mesh.ARRAY_MAX)
 		arr[Mesh.ARRAY_VERTEX] = v_pos
@@ -2538,7 +2883,7 @@ func _try_build_rust_relief_horizon(
 	eff_inner_m: float,
 	error_threshold_px: float
 ) -> Dictionary:
-	if _world_gen_node == null or not is_instance_valid(_world_gen_node) or not _world_gen_node.has_method("build_relief_horizon"):
+	if not _async_worker and not (is_instance_valid(_world_gen_node) and _world_gen_node.has_method("build_relief_horizon")):
 		return {"ok": false}
 
 	var ridx: int = int(spec["ring_index"])
@@ -2550,8 +2895,8 @@ func _try_build_rust_relief_horizon(
 	var eff_err_px: float = clampf(error_threshold_px, 0.4, 12.0)
 
 	# Inspect exact GDExtension signature dynamically so Rust WP-050-M bindings match seamlessly
-	var arg_count: int = -1
-	for m: Dictionary in _world_gen_node.get_method_list():
+	var arg_count: int = 3 if _async_worker else -1
+	for m: Dictionary in ([] if _async_worker else _world_gen_node.get_method_list()):
 		if str(m.get("name", "")) == "build_relief_horizon":
 			var args_v: Variant = m.get("args", [])
 			if args_v is Array:
@@ -2575,7 +2920,10 @@ func _try_build_rust_relief_horizon(
 		if apply_cutout and _v5_city_exclusion_bounds.size() == 4:
 			opts["city_exclusion_bounds"] = _v5_city_exclusion_bounds.duplicate()
 		_v5_last_rust_options_by_ring["ring_%d" % ridx] = opts.duplicate(true)
-		res_v = _world_gen_node.call("build_relief_horizon", ridx, camera_pos, opts)
+		if _async_worker:
+			res_v = _request_packet(ridx, camera_pos, opts)
+		else:
+			res_v = _world_gen_node.call("build_relief_horizon", ridx, camera_pos, opts)
 	elif arg_count == 1:
 		var req: Dictionary = {
 			"seed": _world_seed,
@@ -3160,6 +3508,19 @@ func _build_v5_ring_quadtree(
 	}
 
 
+func _prepare_surface_arrays(data: Dictionary, ridx: int) -> void:
+	var positions: PackedVector3Array = data.positions
+	var normals: PackedVector3Array = data.normals
+	var colors: PackedColorArray = data.colors
+	var ax: float = data.get("snapped_anchor_x", _last_camera_pos.x)
+	var az: float = data.get("snapped_anchor_z", _last_camera_pos.z)
+	if ridx <= 2:
+		data["forest"] = _prepare_forest_instances(positions, normals, colors, ax, az, ridx)
+	var smooth := _apply_v07_hard_edge_strata_normals(positions, normals, colors, data.indices, ax, az, ridx)
+	data.merge(smooth, true)
+	data["vertex_count"] = smooth.positions.size()
+
+
 func _instantiate_v5_ring_off_tree(
 	spec: Dictionary,
 	mesh_data: Dictionary,
@@ -3185,20 +3546,16 @@ func _instantiate_v5_ring_off_tree(
 	var colors: PackedColorArray = mesh_data.get("colors", PackedColorArray()) as PackedColorArray
 	var indices: PackedInt32Array = mesh_data.get("indices", PackedInt32Array()) as PackedInt32Array
 
-	# WP-070-Q: Split normals on exposed rock strata cliffs & sharp ridge scarps while preserving
-	# continuous smooth normals on snowfields, scree aprons, and gentle valley slopes
-	# (0 extra triangles, 0 vertex position shift -> preserves <= 120k budget & P95 <= 2.0 px!).
-	if not positions.is_empty() and not indices.is_empty():
-		var split_res: Dictionary = _apply_v07_hard_edge_strata_normals(positions, normals, colors, indices, ax, az, ridx)
-		positions = split_res["positions"] as PackedVector3Array
-		normals = split_res["normals"] as PackedVector3Array
-		colors = split_res["colors"] as PackedColorArray
-		indices = split_res["indices"] as PackedInt32Array
-
 	var terrain_inst: MeshInstance3D = MeshInstance3D.new()
 	terrain_inst.name = "TerrainSkirtMesh"
 	terrain_inst.set_meta("relief_category", "horizon")
 	terrain_inst.set_meta("horizon_ring_index", ridx)
+	if _near_residency_enabled:
+		# Shared array with O(1) insert/erase. The offline snapshot cannot
+		# read this texture from a dummy RenderingServer.
+		terrain_inst.set_meta("near_tile_origin", [0, 0])
+		terrain_inst.set_meta("near_tile_size_m", NEAR_TILE_M)
+		terrain_inst.set_meta("near_resident_tiles", _resident_tile_pairs)
 	if not positions.is_empty() and not indices.is_empty():
 		var arrays: Array = []
 		arrays.resize(Mesh.ARRAY_MAX)
@@ -3218,7 +3575,7 @@ func _instantiate_v5_ring_off_tree(
 	# MeshInstance3D draw calls, strictly outside city cutouts and L18/L20 sightline corridors).
 	var forest_belt_inst: MultiMeshInstance3D = null
 	if ridx <= 2 and not positions.is_empty():
-		forest_belt_inst = _build_v07_ring_forest_belt_multimesh(positions, normals, colors, ax, az, ridx)
+		forest_belt_inst = _build_v07_ring_forest_belt_multimesh(mesh_data.get("forest", {}), ridx)
 		if forest_belt_inst != null:
 			ring_node.add_child(forest_belt_inst)
 
@@ -3250,6 +3607,7 @@ func _instantiate_v5_ring_off_tree(
 		"terrain_mesh_inst": terrain_inst,
 		"water_mesh_inst": water_inst,
 		"forest_belt_inst": forest_belt_inst,
+		"forest_instances": mesh_data.get("forest", {}),
 		"anchor_xz": Vector2(center_x, center_z),
 		"inner_radius_m": eff_inner_m,
 		"effective_hole_m": maxf(0.0, eff_inner_m - overlap_m),
@@ -3887,16 +4245,17 @@ func _apply_v07_hard_edge_strata_normals(
 			continue
 
 		# Exposed bedrock cliff / strata fault / sharp ridge crest -> split normals for crisp voxel-strata edges!
-		var is_steep_rock: bool = fn.y < 0.80
-		var is_ridge_crease: bool = avg_dot < 0.965 and avg_y > 18.0
-		var is_high_crag: bool = avg_y >= 165.0 and fn.y < 0.88
-		if is_steep_rock or is_ridge_crease or is_high_crag:
+		var is_steep_rock: bool = fn.y < 0.56 and avg_y > 12.0
+		var is_ridge_crease: bool = fn.y < 0.68 and avg_dot < 0.88 and avg_y >= 165.0
+		if is_steep_rock or is_ridge_crease:
 			# World-locked strata bench check (shared across all 3 rings)
 			var cx_w: float = ax + (p0.x + p1.x + p2.x) * (1.0 / 3.0)
 			var cz_w: float = az + (p0.z + p1.z + p2.z) * (1.0 / 3.0)
 			var strata_q: float = (avg_y - (0.028 * cx_w + 0.018 * cz_w)) / 3.2
 			var strata_frac: float = strata_q - floor(strata_q)
-			var facet_blend: float = 1.0 if (fn.y < 0.72 or dev_deg >= 14.0 or strata_frac > 0.65) else 0.86
+			# Keep the continuous terrain normal dominant. Never flatten a
+			# whole quadtree triangle into one solid lighting swatch.
+			var facet_blend: float = (0.09 + 0.14 * (1.0 - fn.y)) * (0.84 + 0.16 * strata_frac)
 
 			var base_v: int = out_pos.size()
 			out_pos.append(p0)
@@ -4008,6 +4367,38 @@ func _normalize_canopy_patch_dict(raw: Dictionary) -> Dictionary:
 	}
 
 
+func _load_forest_exclusions(options: Dictionary) -> void:
+	var atlas: Dictionary = options.get("atlas", {})
+	if atlas.is_empty():
+		atlas = _read_json_file("res://data/world_atlas_v1.json")
+	for site: Dictionary in atlas.get("sites", []):
+		# The surveyed capital has exact footprint and sightline cutouts.
+		# Its broad region radius also contains wooded coastal headlands.
+		if site.get("region_id", "") == "hub_grand_freeport":
+			continue
+		var center := Vector2(site.x, site.z)
+		var size := Vector2.ONE * (float(site.radius_m) + 12.0)
+		_forest_exclusions.append(Rect2(center - size, 2.0 * size))
+	for layer: String in ["roads", "rivers"]:
+		for road: Dictionary in atlas.get(layer, []):
+			var points: Array = road.points
+			for i: int in range(1, points.size()):
+				var a := Vector2(points[i - 1][0], points[i - 1][1])
+				var b := Vector2(points[i][0], points[i][1])
+				var width := float(road.width_m) * 0.5 + 14.0
+				_forest_corridors.append({"bounds": Rect2(a, b - a).abs().grow(width), "a": a, "b": b, "width_sq": width * width})
+
+
+func _canopy_excluded(p: Vector2) -> bool:
+	for site: Rect2 in _forest_exclusions:
+		if site.has_point(p):
+			return true
+	for seg: Dictionary in _forest_corridors:
+		if seg.bounds.has_point(p) and p.distance_squared_to(Geometry2D.get_closest_point_to_segment(p, seg.a, seg.b)) <= float(seg.width_sq):
+			return true
+	return false
+
+
 func _build_v07_canopy_patches(plan_dict: Dictionary, options: Dictionary) -> void:
 	_canopy_patches.clear()
 	var explicit_v: Variant = options.get("canopy_patches", null)
@@ -4113,7 +4504,7 @@ func _sample_v07_canopy_patch_at(wx: float, wz: float, y: float, slope_grad: flo
 				best_d = dens
 				best_p = p
 	if best_p.is_empty():
-		return {"active": false, "density": 0.0, "canopy_height_m": 0.0, "dominant_species": 0}
+		return {}
 	var treeline_fade: float = 1.0 - _v5_smootherstep(168.0, 224.0, y)
 	var slope_fade: float = 1.0 - _v5_smootherstep(0.42, 0.72, slope_grad)
 	var eff_dens: float = clampf(best_d * treeline_fade * slope_fade, 0.0, 0.92)
@@ -4127,17 +4518,16 @@ func _sample_v07_canopy_patch_at(wx: float, wz: float, y: float, slope_grad: flo
 	}
 
 
-func _build_v07_ring_forest_belt_multimesh(
+func _prepare_forest_instances(
 	positions: PackedVector3Array,
 	normals: PackedVector3Array,
 	colors: PackedColorArray,
 	ax: float,
 	az: float,
 	ridx: int
-) -> MultiMeshInstance3D:
-	_ensure_v07_forest_belt_resources()
-	if _forest_crown_mesh == null or _canopy_patches.is_empty():
-		return null
+) -> Dictionary:
+	if _canopy_patches.is_empty():
+		return {}
 
 	var max_instances: int = 320 if ridx == 1 else 420
 	var transforms: Array[Transform3D] = []
@@ -4152,9 +4542,24 @@ func _build_v07_ring_forest_belt_multimesh(
 	var h_sum: float = 0.0
 	var sp_seen: Dictionary = {}
 
+	# Native vertices arrive in quadtree order. A coprime stride distributes
+	# the instance cap over every compass sector instead of exhausting it
+	# in the first rows of the mesh.
+	var visit_stride := maxi(1, floori(n_verts * 0.618034))
+	while visit_stride > 1:
+		var divisor := n_verts
+		var remainder := visit_stride
+		while remainder != 0:
+			var next := divisor % remainder
+			divisor = remainder
+			remainder = next
+		if divisor == 1:
+			break
+		visit_stride -= 1
 	var vi: int = 0
 	while vi < n_verts and transforms.size() < max_instances:
-		var lp: Vector3 = positions[vi]
+		var sample_index := (vi * visit_stride) % n_verts
+		var lp: Vector3 = positions[sample_index]
 		var wx: float = ax + lp.x
 		var wz: float = az + lp.z
 		var wy: float = lp.y
@@ -4170,17 +4575,26 @@ func _build_v07_ring_forest_belt_multimesh(
 			vi += stride
 			continue
 
-		var nrm: Vector3 = normals[vi] if vi < normals.size() else Vector3.UP
+		var nrm: Vector3 = normals[sample_index] if sample_index < normals.size() else Vector3.UP
 		if nrm.y < 0.62:
 			vi += stride
 			continue
-		var col_v: Color = colors[vi] if vi < colors.size() else Color.BLACK
+		var col_v: Color = colors[sample_index] if sample_index < colors.size() else Color.BLACK
 		if col_v.a >= 0.18:
 			vi += stride
 			continue
 
 		var slope_grad: float = sqrt(nrm.x * nrm.x + nrm.z * nrm.z) / maxf(nrm.y, 0.1)
 		var cp: Dictionary = _sample_v07_canopy_patch_at(wx, wz, wy, slope_grad)
+		if cp.is_empty() and _native_atmosphere and slope_grad < 0.6 and wy < 185.0:
+			# Beyond the surveyed capital, follow the native field's turf and
+			# moss albedo. Break woodland into world-locked copses and glades.
+			var green := smoothstep(-0.025, 0.105, col_v.g - maxf(col_v.r, col_v.b))
+			var wet := _v5_vnoise(wx, wz, 146.0, _world_seed + 651)
+			var density := green * smoothstep(-0.52, 0.4, wet) * (1.0 - smoothstep(135.0, 185.0, wy))
+			cp = {"active": density > 0.1, "density": density, "age_variance": 0.46,
+				"canopy_height_m": 10.5 + 2.0 * wet, "dominant_species": 1 if wy < 90.0 else 2,
+				"foliage_color": Color(0.25, 0.41, 0.21) if wy < 90.0 else Color(0.18, 0.34, 0.23)}
 		if not bool(cp.get("active", false)):
 			vi += stride
 			continue
@@ -4193,7 +4607,7 @@ func _build_v07_ring_forest_belt_multimesh(
 			continue
 
 		var h_rand: float = _v5_hash2(gx, gz, _world_seed + 811)
-		if h_rand > float(cp["density"]):
+		if h_rand > float(cp["density"]) or _canopy_excluded(Vector2(wx, wz)):
 			vi += stride
 			continue
 
@@ -4208,7 +4622,7 @@ func _build_v07_ring_forest_belt_multimesh(
 			continue
 
 		used_cells[ckey] = true
-		var radius_scale: float = (14.0 if dist_cam <= 450.0 else 26.0) * lerpf(0.82, 1.24, _v5_hash2(gx - 5, gz + 13, _world_seed + 971))
+		var radius_scale: float = clampf(final_h * 0.91, 6.0, 11.5) * lerpf(0.82, 1.24, _v5_hash2(gx - 5, gz + 13, _world_seed + 971))
 		var yaw: float = _v5_hash2(gx + 3, gz + 7, _world_seed + 997) * TAU
 		var basis: Basis = Basis(Vector3.UP, yaw).scaled(Vector3(radius_scale, final_h, radius_scale))
 		transforms.append(Transform3D(basis, Vector3(lp.x, lp.y - 0.65, lp.z)))
@@ -4225,24 +4639,7 @@ func _build_v07_ring_forest_belt_multimesh(
 		vi += stride
 
 	if transforms.is_empty():
-		return null
-
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = _forest_crown_mesh
-	mm.instance_count = transforms.size()
-	for i: int in range(transforms.size()):
-		mm.set_instance_transform(i, transforms[i])
-		mm.set_instance_color(i, inst_cols[i])
-
-	var mmi := MultiMeshInstance3D.new()
-	mmi.name = "ForestBeltCanopyClusters"
-	mmi.set_meta("relief_category", "habitat")
-	mmi.set_meta("canopy_band_m", "120_450" if ridx == 1 else "450_1400")
-	mmi.multimesh = mm
-	mmi.material_override = _forest_belt_material
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		return {}
 
 	_last_forest_belt_stats["total_cluster_instances"] = int(_last_forest_belt_stats.get("total_cluster_instances", 0)) + transforms.size()
 	_last_forest_belt_stats["cluster_band_120_450_count"] = int(_last_forest_belt_stats.get("cluster_band_120_450_count", 0)) + band_120_450
@@ -4260,4 +4657,56 @@ func _build_v07_ring_forest_belt_multimesh(
 		"band_450_1400": band_450_1400,
 	}
 	_last_forest_belt_stats["by_ring"] = by_ring
+	return {"transforms": transforms, "colors": inst_cols}
+
+
+func _refresh_forest_exclusions(rec: Dictionary) -> void:
+	var inst: MultiMeshInstance3D = rec.get("forest_belt_inst")
+	if inst == null or not _vegetation_query.is_valid():
+		return
+	var data: Dictionary = rec.forest_instances
+	var transforms: Array[Transform3D] = data.transforms
+	var colors: PackedColorArray = data.colors
+	var visible_transforms: Array[Transform3D] = []
+	var visible_colors := PackedColorArray()
+	var visible_count := 0
+	for i: int in transforms.size():
+		var t := transforms[i]
+		var position: Vector3 = rec.node.position + t.origin
+		if _vegetation_query.call(position, t.basis.x.length() * 0.9):
+			continue
+		inst.multimesh.set_instance_transform(visible_count, t)
+		inst.multimesh.set_instance_color(visible_count, colors[i])
+		visible_transforms.append(t)
+		visible_colors.append(colors[i])
+		visible_count += 1
+	inst.multimesh.visible_instance_count = visible_count
+	inst.set_meta("instance_transforms", visible_transforms)
+	inst.set_meta("instance_colors", visible_colors)
+
+
+func _build_v07_ring_forest_belt_multimesh(data: Dictionary, ridx: int) -> MultiMeshInstance3D:
+	if data.is_empty():
+		return null
+	var transforms: Array[Transform3D] = data.transforms
+	var inst_cols: PackedColorArray = data.colors
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = _forest_crown_mesh
+	mm.instance_count = transforms.size()
+	for i: int in range(transforms.size()):
+		mm.set_instance_transform(i, transforms[i])
+		mm.set_instance_color(i, inst_cols[i])
+
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "ForestBeltCanopyClusters"
+	mmi.set_meta("instance_transforms", transforms)
+	mmi.set_meta("instance_colors", inst_cols)
+	mmi.set_meta("relief_category", "habitat")
+	mmi.set_meta("canopy_band_m", "120_450" if ridx == 1 else "450_1400")
+	mmi.multimesh = mm
+	mmi.material_override = _forest_belt_material
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
 	return mmi

@@ -6,13 +6,16 @@ extends SceneTree
 ##      with 0 BoxMesh and zero mid-air float on boot and after real physics frames.
 ##   3. 1P `bucket_carry` grip alignment (`fp_grip_profiles.json`): zero right-hand finger clipping
 ##      into the water meniscus (3D cavity & 2D projection) while gripping the right rim/iron bail.
-##   4. South Coastal Bluff Grove (`coastal_bluff_grove`, `x: -390..-170, z: -450..-330`):
+##   4. South Coastal Bluff Grove (`coastal_bluff_grove`, `x: -390..-170, z: -450..-330`)
+##      in the legacy composer with its original terrain and capital masks:
 ##      >= 50 real catalog .glb instances (`>= 22` trees, `>= 20` shrubs/wildflowers, `>= 10`
 ##      mossy boulders & dry-stone walls), strictly terrain-grounded (0 floating, 0 underwater,
 ##      0 ramp overlap, 0 Brigantine harbor sightline blockage, flanking postcard trees on both sides).
+##      The live relief world checks the retained stonework and the streamed habitat handoff.
 ##   5. Clean teardown with strictly 0 orphan node leaks (`godot --headless`).
 
 const WORLD_SCENE_PATH: String = "res://scenes/seed_world_main.tscn"
+const WORLD_SEED: int = 20261221
 
 var _phase: int = 0
 var _phys_frames: int = 0
@@ -46,7 +49,7 @@ func _physics_process(_delta: float) -> bool:
 			return false
 		_world.configure_launch({
 			"quality_tier": "High",
-			"world_seed": 20261221,
+			"world_seed": WORLD_SEED,
 			"selected_character_id": "race_morningstar_human",
 		})
 		root.add_child(_world)
@@ -82,7 +85,7 @@ func _collect_mesh_verts_in_space(node: Node, target_inv: Transform3D) -> Array[
 	var stack: Array[Node] = [node]
 	while not stack.is_empty():
 		var cur: Node = stack.pop_back()
-		if cur is MeshInstance3D and (cur as MeshInstance3D).visible:
+		if cur is MeshInstance3D and (cur as MeshInstance3D).is_visible_in_tree():
 			var mi: MeshInstance3D = cur as MeshInstance3D
 			if mi.mesh != null:
 				var xf: Transform3D = target_inv * mi.global_transform
@@ -292,28 +295,67 @@ func _verify_defect_3_1p_bucket_grip_clearance() -> void:
 
 
 func _verify_defect_4_coastal_bluff_grove() -> void:
-	var ws: Node = _world._world_stream
-	var ts: Node = _world._terrain_streamer
-	_check(ws != null and ws.has_method("get_hydromill_slice_composer"), "SeedWorldStream missing on SeedWorldMain")
-	_check(ts != null and ts.has_method("sample_biome_and_height"), "SeedTerrainStreamer missing on SeedWorldMain")
+	var ws := _world._world_stream as SeedWorldStream
+	var ts := _world._terrain_streamer as SeedTerrainStreamer
+	_check(ws != null, "SeedWorldStream missing on SeedWorldMain")
+	_check(ts != null, "SeedTerrainStreamer missing on SeedWorldMain")
 	if ws == null or ts == null:
 		return
 
-	var composer: SeedHydromillSliceComposer = ws.call("get_hydromill_slice_composer") as SeedHydromillSliceComposer
+	var composer := ws.get_hydromill_slice_composer()
 	_check(composer != null, "SeedHydromillSliceComposer missing from SeedWorldStream")
 	if composer == null:
 		return
 
+	if composer.is_relief_v5_active():
+		var habitat := ts._v5_habitat_renderer as SeedHabitatRenderer
+		_check(ts.is_relief_v5_active() and is_instance_valid(habitat) and habitat.is_inside_tree(),
+			"Live relief terrain bound the streamed habitat renderer")
+		_summary["coastal_bluff_relief_hardscape"] = _audit_coastal_bluff(composer, ts)
+		_verify_legacy_coastal_bluff_grove(_world._hydrator as SeedAssetHydrator)
+	else:
+		_summary["coastal_bluff_grove"] = _audit_coastal_bluff(composer, ts)
+
+
+func _verify_legacy_coastal_bluff_grove(hydrator: SeedAssetHydrator) -> void:
+	var viewport := SubViewport.new()
+	viewport.own_world_3d = true
+	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	root.add_child(viewport)
+	var legacy_site := SeedWorldStream.new()
+	viewport.add_child(legacy_site)
+	var terrain := SeedTerrainStreamer.new()
+	terrain.name = "SeedTerrainStreamer"
+	legacy_site.add_child(terrain)
+	var terrain_result := terrain.init_terrain(WORLD_SEED, legacy_site.get_capital_mask_rects(), "Low")
+	_check(bool(terrain_result["ok"]) and not terrain.is_relief_v5_active(), "Legacy bluff uses initialized pre-relief terrain")
+	var result := SeedHydromillSliceComposer.attach_to_world(legacy_site, hydrator)
+	var composer := result.get("composer") as SeedHydromillSliceComposer
+	_check(bool(result.get("ok", false)) and composer != null and not composer.is_relief_v5_active(),
+		"Legacy bluff mounts through the pre-relief composer entry point")
+	if composer != null:
+		_summary["coastal_bluff_grove"] = _audit_coastal_bluff(composer, terrain)
+		composer.clear_slice()
+	terrain.clear_terrain()
+	viewport.free()
+
+
+func _audit_coastal_bluff(composer: SeedHydromillSliceComposer, ts: SeedTerrainStreamer) -> Dictionary:
+	var legacy := not composer.is_relief_v5_active()
+	var label := "Legacy CoastalBluffGrove" if legacy else "Live relief CoastalBluffGrove"
 	var bluff_root: Node3D = composer.get_coastal_bluff_root()
 	var items: Array[Dictionary] = composer.get_coastal_bluff_items()
-	_check(bluff_root != null, "CoastalBluffGrove root node missing")
-	_check(_count_box_meshes(bluff_root) == 0, "CoastalBluffGrove must contain 0 BoxMesh primitives")
+	_check(is_instance_valid(bluff_root) and bluff_root.is_inside_tree(), "%s root node missing" % label)
+	if not is_instance_valid(bluff_root):
+		return {}
+	_check(_count_box_meshes(bluff_root) == 0, "%s must contain 0 BoxMesh primitives" % label)
 
 	var total: int = items.size()
 	var trees: int = 0
 	var shrubs: int = 0
 	var rocks_walls: int = 0
-	var fallbacks: int = 0
+	var bluff_stats: Dictionary = composer.get_stats().get("coastal_bluff_stats", {})
+	var fallbacks: int = int(bluff_stats.get("fallback_count", 0))
 	var floating: int = 0
 	var underwater: int = 0
 	var ramp_overlaps: int = 0
@@ -330,9 +372,11 @@ func _verify_defect_4_coastal_bluff_grove() -> void:
 		var wz: float = float(rec.get("z", 0.0))
 		var fp_r: float = float(rec.get("footprint_r", 1.0))
 		var nd: Node3D = rec.get("node", null) as Node3D
+		_check(is_instance_valid(nd) and bluff_root.is_ancestor_of(nd) and nd.is_visible_in_tree(),
+			"%s item %s has visible geometry mounted in the grove" % [label, eid])
 
 		species_seen[eid] = true
-		if src == "fallback":
+		if src == "fallback" or (is_instance_valid(nd) and bool(nd.get_meta("fallback_resolved", false))):
 			fallbacks += 1
 		match cat:
 			"tree":
@@ -346,12 +390,12 @@ func _verify_defect_4_coastal_bluff_grove() -> void:
 		_check(wx >= -390.0 and wx <= -170.0 and wz >= -450.0 and wz <= -330.0, "Bluff item %s out of coastal bluff bounds (%.1f, %.1f)" % [eid, wx, wz])
 
 		# Sample live SeedTerrainStreamer at center & 4 footprint edges
-		var cs: Dictionary = ts.call("sample_biome_and_height", Vector3(wx, 0.0, wz)) as Dictionary
+		var cs := ts.sample_biome_and_height(Vector3(wx, 0.0, wz))
 		var h_c: float = float(cs.get("height_m", 0.0))
 		var h_min: float = h_c
 		var r: float = maxf(fp_r, 0.45)
 		for off: Vector2 in [Vector2(r, 0.0), Vector2(-r, 0.0), Vector2(0.0, r), Vector2(0.0, -r)]:
-			var es: Dictionary = ts.call("sample_biome_and_height", Vector3(wx + off.x, 0.0, wz + off.y)) as Dictionary
+			var es := ts.sample_biome_and_height(Vector3(wx + off.x, 0.0, wz + off.y))
 			h_min = minf(h_min, float(es.get("height_m", h_c)))
 
 		if h_c < 1.5 or h_min < 0.5:
@@ -375,19 +419,23 @@ func _verify_defect_4_coastal_bluff_grove() -> void:
 			else:
 				east_flank_trees += 1
 
-	_check(total >= 50, "CoastalBluffGrove must place >= 50 real grounded instances (got %d)" % total)
-	_check(trees >= 22 and trees <= 30, "CoastalBluffGrove tree count must be 22..30 (got %d)" % trees)
-	_check(shrubs >= 20, "CoastalBluffGrove shrub/wildflower count must be >= 20 (got %d)" % shrubs)
-	_check(rocks_walls >= 10, "CoastalBluffGrove mossy boulder & dry-stone wall count must be >= 10 (got %d)" % rocks_walls)
-	_check(fallbacks == 0, "CoastalBluffGrove must have 0 fallback assets (got %d)" % fallbacks)
-	_check(floating == 0, "CoastalBluffGrove must have 0 floating instances (got %d)" % floating)
-	_check(underwater == 0, "CoastalBluffGrove must have 0 underwater instances (got %d)" % underwater)
-	_check(ramp_overlaps == 0, "CoastalBluffGrove must have 0 coastal ramp overlaps (got %d)" % ramp_overlaps)
-	_check(ship_sightline_blocks == 0, "CoastalBluffGrove must have 0 tall trees blocking Harbor Brigantine sightline (got %d)" % ship_sightline_blocks)
-	_check(west_flank_trees >= 10 and east_flank_trees >= 8, "CoastalBluffGrove must frame Brigantine on BOTH west & east flanks (west=%d east=%d)" % [west_flank_trees, east_flank_trees])
-	_check(species_seen.size() >= 14, "CoastalBluffGrove must use rich variety of >= 14 real catalog species/props (got %d)" % species_seen.size())
+	_check(rocks_walls >= 10, "%s must have >= 10 mossy boulders and dry-stone walls (got %d)" % [label, rocks_walls])
+	_check(fallbacks == 0, "%s must have 0 fallback assets (got %d)" % [label, fallbacks])
+	_check(floating == 0, "%s must have 0 floating instances (got %d)" % [label, floating])
+	_check(underwater == 0, "%s must have 0 underwater instances (got %d)" % [label, underwater])
+	_check(ramp_overlaps == 0, "%s must have 0 coastal ramp overlaps (got %d)" % [label, ramp_overlaps])
+	_check(ship_sightline_blocks == 0, "%s must keep the Brigantine sightline clear (got %d blockers)" % [label, ship_sightline_blocks])
+	if legacy:
+		_check(total >= 50, "%s must place >= 50 real grounded instances (got %d)" % [label, total])
+		_check(trees >= 22 and trees <= 30, "%s tree count must be 22..30 (got %d)" % [label, trees])
+		_check(shrubs >= 20, "%s shrub and wildflower count must be >= 20 (got %d)" % [label, shrubs])
+		_check(west_flank_trees >= 10 and east_flank_trees >= 8,
+			"%s must frame the Brigantine on both flanks (west=%d east=%d)" % [label, west_flank_trees, east_flank_trees])
+		_check(species_seen.size() >= 14, "%s must use >= 14 real catalog species and props (got %d)" % [label, species_seen.size()])
+	else:
+		_check(trees == 0 and shrubs == 0, "%s delegates all foliage to the streamed habitat renderer" % label)
 
-	_summary["coastal_bluff_grove"] = {
+	return {
 		"total_grounded_instances": total,
 		"trees": trees,
 		"shrubs_and_wildflowers": shrubs,

@@ -80,6 +80,8 @@ uniform bool aerial_fog_enabled = false;
 uniform float aerial_beta0 : hint_range(0.0, 0.01) = 0.00042;
 uniform float aerial_scale_height_m : hint_range(10.0, 4000.0) = 320.0;
 uniform float aerial_near_start_m : hint_range(0.0, 2000.0) = 180.0;
+global uniform vec3 seed_sun_dir;
+// Retain this parameter for legacy calibration readback.
 uniform vec3 aerial_sun_dir = vec3(0.35, 0.80, 0.48);
 uniform vec3 aerial_air_color : source_color = vec3(0.62, 0.74, 0.88);
 uniform vec3 aerial_sun_inscatter_color : source_color = vec3(0.98, 0.86, 0.68);
@@ -349,30 +351,6 @@ void fragment() {
 	// Single-pass physically grounded AO: ALBEDO stays un-occluded so AO never double-darkens crevices.
 	vec2 ao_cal = seed_calibrate_single_pass_ao(baked_ao, 1.0, ao_weight);
 
-	// Post-lighting HDR aerial perspective (strict no-op when aerial_fog_enabled == false)
-	float transmittance = 1.0;
-	vec4 aerial_fog_out = seed_eval_post_lighting_aerial_fog(
-		CAMERA_POSITION_WORLD,
-		v_world_pos,
-		aerial_fog_enabled,
-		aerial_beta0,
-		aerial_scale_height_m,
-		aerial_near_start_m,
-		aerial_sun_dir,
-		aerial_air_color,
-		aerial_sun_inscatter_color,
-		360.0,
-		4500.0,
-		0.0,
-		aerial_air_color,
-		night_sky_color,
-		aerial_sun_inscatter_color,
-		aerial_sun_dir,
-		daylight_factor,
-		0.0,
-		transmittance
-	);
-
 	ALBEDO = base_albedo;
 	ROUGHNESS = clamp(roughness_val, 0.04, 1.0);
 	METALLIC = clamp(metallic_val, 0.0, 1.0);
@@ -382,6 +360,31 @@ void fragment() {
 	AO = baked_ao;
 	AO_LIGHT_AFFECT = ao_cal.y;
 	EMISSION = base_albedo * emission_mask * emissive_strength + extra_emission;
-	FOG = aerial_fog_out;
+	if (aerial_fog_enabled) {
+		// Post-lighting HDR aerial perspective (strict no-op when aerial_fog_enabled == false)
+		float transmittance = 1.0;
+		vec4 aerial_fog_out = seed_eval_post_lighting_aerial_fog(
+			CAMERA_POSITION_WORLD,
+			v_world_pos,
+			aerial_fog_enabled,
+			aerial_beta0,
+			aerial_scale_height_m,
+			aerial_near_start_m,
+			seed_sun_dir,
+			aerial_air_color,
+			aerial_sun_inscatter_color,
+			360.0,
+			4500.0,
+			0.0,
+			aerial_air_color,
+			night_sky_color,
+			aerial_sun_inscatter_color,
+			seed_sun_dir,
+			daylight_factor,
+			0.0,
+			transmittance
+		);
+		FOG = aerial_fog_out;
+	}
 	// VOXEL_PASS_MODE_HOOK
 }

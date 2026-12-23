@@ -32,18 +32,21 @@ use seed_core::relief::site_contract::{
 use seed_core::relief::streets::waterfront::{
     ShorelineSpec, SolvedWaterfront, WaterDomain, WaterDomainCellState, solve_waterfront,
 };
+use seed_core::relief::types::{ColumnTile, SurfaceHit, SurfaceQuery};
 use seed_core::relief::{
     MeshPacket, Q, ReliefMaterialId, Sha256, SpanFlags, TerrainRevision, digest_to_hex,
     meters_to_q, q_to_meters,
 };
 use seed_core::serde_json::{self, Map, Value};
 use seed_core::terrain_blend::GroundMaterial;
+use seed_core::world_gen::atlas::{self, Influence};
 use seed_core::world_gen::{
-    BiomeKind, CapitalGradingField, CapitalTerraceMask, MultiBiomeId, TerrainEditStamp,
+    BiomeKind, CapitalGradingField, CapitalTerraceMask, MultiBiomeId, MultiNoiseSample, TerrainEditStamp,
     WATER_LEVEL_Y, WorldGen, evaluate_multi_noise_terrain, hash_2d_u32, sample_graded_chunk_grid,
     sample_overhang_spec,
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread::JoinHandle;
 use std::time::Instant;
@@ -60,6 +63,8 @@ pub struct SeedWorldGenNode {
     bound_epoch: u64,
     bound_revision: u64,
     relief_v5: Option<ReliefV5Runtime>,
+    horizon_job: Option<HorizonJob>,
+    horizon_generation: i64,
     site_v7: Option<Arc<SiteSolutionV7>>,
     composition_rock_formations: Vec<RockFormationSpec>,
     composition_feature_hints: Vec<FeatureEdgeHint>,
@@ -77,6 +82,8 @@ impl INode for SeedWorldGenNode {
             bound_epoch: 0,
             bound_revision: 0,
             relief_v5: None,
+            horizon_job: None,
+            horizon_generation: 0,
             site_v7: None,
             composition_rock_formations: Vec::new(),
             composition_feature_hints: Vec::new(),
@@ -152,7 +159,7 @@ impl SeedWorldGenNode {
     /// Read once on world activation; no tile or scene construction is required.
     #[func]
     pub fn get_world_atlas(&self) -> VarDictionary {
-        let data = serde_json::from_str(seed_core::world_gen::atlas::ATLAS_JSON)
+        let data = serde_json::from_str(atlas::ATLAS_JSON)
             .expect("invalid bundled world atlas");
         json_object_to_dict(&data)
     }
@@ -165,7 +172,7 @@ impl SeedWorldGenNode {
             out.set("ok", false);
             return out;
         }
-        let (f, s, region_seed) = seed_core::world_gen::atlas::sample(seed as u64, wx, wz);
+        let (f, s, region_seed) = atlas::sample(seed as u64, wx, wz);
         out.set("ok", true);
         out.set("site_id", f.site_id);
         out.set("road_id", f.road_id);
@@ -173,10 +180,12 @@ impl SeedWorldGenNode {
         out.set("belt_id", f.belt_id);
         out.set("biome_id", s.primary_biome.id_str());
         out.set("biome_code", i32::from(s.primary_biome.code()));
+        out.set("secondary_biome_id", s.secondary_biome.id_str());
+        out.set("secondary_weight", s.secondary_weight);
         out.set("height_m", s.height_m);
         out.set("water_surface_y_m", s.water_surface_y_m);
         out.set("river_factor", s.river_factor);
-        out.set("scatter_scale", f.scatter_scale);
+        set_atlas_ecology(&mut out, &f, &s);
         out.set("region_seed", region_seed as i64);
         out
     }
@@ -547,7 +556,7 @@ impl SeedWorldGenNode {
         let wx64 = f64::from(wx);
         let wz64 = f64::from(wz);
 
-        let s = evaluate_multi_noise_terrain(u_seed, wx64, wz64);
+        let (atlas_sample, s, _) = atlas::sample(u_seed, wx64, wz64);
         let h_w = f64::from(evaluate_multi_noise_terrain(u_seed, wx64 - cs, wz64).height_m);
         let h_e = f64::from(evaluate_multi_noise_terrain(u_seed, wx64 + cs, wz64).height_m);
         let h_n = f64::from(evaluate_multi_noise_terrain(u_seed, wx64, wz64 - cs).height_m);
@@ -609,6 +618,7 @@ impl SeedWorldGenNode {
         dict.set("biome_code", i32::from(s.primary_biome.code()));
         dict.set("secondary_biome_id", s.secondary_biome.id_str());
         dict.set("secondary_weight", s.secondary_weight);
+        set_atlas_ecology(&mut dict, &atlas_sample, &s);
         dict.set("continentalness", s.channels.continentalness as f32);
         dict.set("erosion", s.channels.erosion as f32);
         dict.set("peaks_and_valleys", s.channels.peaks_and_valleys as f32);
@@ -1468,6 +1478,7 @@ impl SeedWorldGenNode {
         self.relief_v5 = Some(ReliefV5Runtime {
             pipeline,
             pool,
+            support_worker: None,
             dropped_stale_count: 0,
         });
 
@@ -1487,6 +1498,15 @@ impl SeedWorldGenNode {
     #[func]
     pub fn is_relief_v5_configured(&self) -> bool {
         self.relief_v5.is_some()
+    }
+
+    /// Use the same arch, sea cave and overhang envelopes for streaming and
+    /// contact sampling. This query never constructs a terrain column.
+    #[func]
+    pub fn canonical_support_lod(&self, tile_x: i32, tile_z: i32) -> i32 {
+        self.relief_v5.as_ref().map_or(-1, |rt| {
+            i32::from(rt.pipeline.canonical_support_lod(tile_x, tile_z))
+        })
     }
 
     /// Return the live authoritative v0.5.0 [`TerrainRevision`] envelope and queue stats.
@@ -1644,55 +1664,54 @@ impl SeedWorldGenNode {
         max_drop_m: f64,
         clearance_m: f64,
     ) -> VarDictionary {
-        let mut dict = VarDictionary::new();
         let Some(ref rt) = self.relief_v5 else {
-            dict.set("ok", false);
-            dict.set("found", false);
-            dict.set("error", "relief_v5_not_configured");
-            return dict;
+            return relief_support_unavailable("relief_v5_not_configured");
         };
-        let rev = rt.pipeline.revision();
-        dict.set("ok", true);
-        dict.set("revision", &revision_to_dict(rev, rt.dropped_stale_count));
+        let hit = rt.pipeline.sample_support(x, y, z, max_drop_m, clearance_m);
+        relief_support_dict(rt, hit)
+    }
 
-        if let Some(hit) = rt.pipeline.sample_support(x, y, z, max_drop_m, clearance_m) {
-            dict.set("found", true);
-            dict.set("y_m", hit.y_m());
-            dict.set("y_q", hit.y_q.0);
-            dict.set("span_index", i32::from(hit.span_index));
-            dict.set("material_id", i32::from(hit.material.0));
-            dict.set("owner_id", i64::from(hit.owner_id));
-            dict.set("flags", i64::from(hit.flags));
-            let clear_m = if hit.clearance_above_q.0 == i64::MAX {
-                1_000_000.0_f64
-            } else {
-                hit.clearance_above_q.to_meters()
-            };
-            dict.set("clearance_above_m", clear_m);
-            dict.set("clearance_above_q", hit.clearance_above_q.0);
-            dict.set(
-                "normal",
-                Vector3::new(
-                    hit.normal_approx[0],
-                    hit.normal_approx[1],
-                    hit.normal_approx[2],
-                ),
-            );
-            dict.set("is_protected", hit.is_protected());
-        } else {
-            dict.set("found", false);
-            dict.set("y_m", 0.0_f64);
-            dict.set("y_q", 0_i64);
-            dict.set("span_index", -1_i32);
-            dict.set("material_id", 0_i32);
-            dict.set("owner_id", 0_i64);
-            dict.set("flags", 0_i64);
-            dict.set("clearance_above_m", 0.0_f64);
-            dict.set("clearance_above_q", 0_i64);
-            dict.set("normal", Vector3::UP);
-            dict.set("is_protected", false);
+    /// Use the same canonical columns as player bearing. Cold columns are resolved on a
+    /// bounded Rust worker; `pending` asks the caller to retry the same world position.
+    #[func]
+    pub fn sample_support_v5_streamed(
+        &mut self,
+        x: f64,
+        y: f64,
+        z: f64,
+        max_drop_m: f64,
+        clearance_m: f64,
+    ) -> VarDictionary {
+        let Some(ref mut rt) = self.relief_v5 else {
+            return relief_support_unavailable("relief_v5_not_configured");
+        };
+        if ![x, y, z, max_drop_m, clearance_m].iter().all(|v| v.is_finite())
+            || max_drop_m < 0.0
+            || clearance_m < 0.0
+        {
+            return relief_support_dict(rt, None);
         }
-        dict
+        let (tile_x, tile_z) = seed_core::relief::pipeline::world_xz_to_tile(x, z);
+        let revision = rt.pipeline.revision();
+        let site_digest = rt.pipeline.active_site_v7().map(|site| site.digest);
+        let key = SupportTileKey { tile_x, tile_z, revision, site_digest };
+        if let Some(tile) = rt.pipeline.cached_canonical_support_tile(tile_x, tile_z, revision, site_digest) {
+            return relief_support_dict(rt, tile.support_below(x, y, z, max_drop_m, clearance_m));
+        }
+        if rt.support_worker.is_none() {
+            rt.support_worker = SupportTileWorker::spawn(Arc::clone(&rt.pipeline));
+        }
+        let Some(worker) = rt.support_worker.as_mut() else {
+            return relief_support_unavailable("support_worker_unavailable");
+        };
+        if let Some(tile) = worker.request(key) {
+            return relief_support_dict(rt, tile.support_below(x, y, z, max_drop_m, clearance_m));
+        }
+        let mut out = VarDictionary::new();
+        out.set("ok", true);
+        out.set("found", false);
+        out.set("pending", true);
+        out
     }
 
     /// Export the complete solved hillside city solution (`parcels`, `streets`, stairs, `plinths`,
@@ -1775,29 +1794,89 @@ impl SeedWorldGenNode {
         );
         let build_ms = t0.elapsed().as_secs_f64() * 1000.0;
 
-        let mut min_y = f32::INFINITY;
-        let mut max_y = f32::NEG_INFINITY;
-        for p in &packet.positions {
-            if p[1] < min_y {
-                min_y = p[1];
+        horizon_packet_to_dict(&packet, clamped_ring, build_ms)
+    }
+
+    /// Single-flight background generation. No Godot values enter the worker.
+    /// A cancelled request keeps its slot until the current ring has finished.
+    #[func]
+    pub fn request_relief_horizon(
+        &mut self,
+        ring_idx: i32,
+        camera_pos: Vector3,
+        options: VarDictionary,
+    ) -> i64 {
+        if let Some(job) = self.horizon_job.as_ref() {
+            if !job.cancelled || !job.handle.is_finished() {
+                return 0;
             }
-            if p[1] > max_y {
-                max_y = p[1];
+            self.horizon_job.take();
+        }
+        let Some(rt) = &self.relief_v5 else { return -1 };
+        if !(1..=3).contains(&ring_idx) || !camera_pos.is_finite() {
+            return -1;
+        }
+        let mut opts = parse_horizon_options(&options);
+        // The streaming contract is bounded even if called by another script.
+        opts.outer_radius_m = Some(opts.outer_radius_m.unwrap_or([640.0, 1600.0, 4500.0][ring_idx as usize - 1])
+            .clamp(128.0, [640.0, 1600.0, 4500.0][ring_idx as usize - 1]));
+        let xyz = [camera_pos.x as f64, camera_pos.y as f64, camera_pos.z as f64];
+        let pipeline = Arc::clone(&rt.pipeline);
+        let submission = pipeline.revision();
+        let site = pipeline.active_site_v7().map(|s| s.digest);
+        let handle = std::thread::Builder::new().name("seed-horizon".into()).spawn(move || {
+            let start = Instant::now();
+            let packet = pipeline.build_horizon_ring_with_options(ring_idx as u8, xyz, &opts);
+            (packet, start.elapsed().as_secs_f64() * 1000.0)
+        });
+        let Ok(handle) = handle else { return -1 };
+        self.horizon_generation = self.horizon_generation.wrapping_add(1).max(1);
+        self.horizon_job = Some(HorizonJob {
+            handle,
+            submission,
+            site,
+            pipeline: Arc::downgrade(&rt.pipeline),
+            cancelled: false,
+        });
+        self.horizon_generation
+    }
+
+    #[func]
+    pub fn cancel_relief_horizon(&mut self, generation: i64) {
+        if generation == self.horizon_generation {
+            if let Some(job) = &mut self.horizon_job {
+                job.cancelled = true;
             }
         }
+    }
 
-        let mut dict = mesh_packet_to_dict(&packet, 0, 0, build_ms);
-        dict.set("ring_index", i32::from(clamped_ring));
-        dict.set("anchor_x", 0.0_f32);
-        dict.set("anchor_z", 0.0_f32);
-        dict.set("ring_center_x", packet.tile_coords[0] as f32);
-        dict.set("ring_center_z", packet.tile_coords[1] as f32);
-        dict.set("world_space", true);
-        dict.set("vertex_fog_baked", false);
-        dict.set("physics_activated", false);
-        dict.set("min_y", if min_y.is_finite() { min_y } else { 0.0_f32 });
-        dict.set("max_y", if max_y.is_finite() { max_y } else { 0.0_f32 });
-        dict
+    /// Never join unfinished work from the frame pump. A replacement pipeline,
+    /// terrain edit or changed site invalidates the completed packet.
+    #[func]
+    pub fn poll_relief_horizon(&mut self, generation: i64) -> VarDictionary {
+        let mut result = VarDictionary::new();
+        result.set("ok", false);
+        let Some(job) = self.horizon_job.as_ref() else { return result };
+        if generation != self.horizon_generation || job.cancelled {
+            return result;
+        }
+        if !job.handle.is_finished() {
+            result.set("pending", true);
+            return result;
+        }
+        let Some(job) = self.horizon_job.take() else { return result };
+        let Some(rt) = &self.relief_v5 else { return result };
+        if !job.pipeline.ptr_eq(&Arc::downgrade(&rt.pipeline))
+            || job.submission != rt.pipeline.revision()
+            || job.site != rt.pipeline.active_site_v7().map(|s| s.digest)
+        {
+            return result;
+        }
+        let Ok((packet, elapsed)) = job.handle.join() else { return result };
+        if packet.revision != job.submission {
+            return result;
+        }
+        horizon_packet_to_dict(&packet, packet.lod, elapsed)
     }
 
     /// Validate and apply a volumetric v0.5.0 terrain edit (`carve` / `fill` / `paint`),
@@ -2174,6 +2253,7 @@ impl SeedWorldGenNode {
             self.relief_v5 = Some(ReliefV5Runtime {
                 pipeline,
                 pool: ReliefWorkerPool::new(worker_threads),
+                support_worker: None,
                 dropped_stale_count: 0,
             });
         }
@@ -2485,6 +2565,50 @@ impl SeedWorldGenNode {
 // v0.5.0 Pure-Rust Background Worker Pool & Main-Thread Godot Marshal Helpers
 // =============================================================================
 
+struct HorizonJob {
+    handle: JoinHandle<(MeshPacket, f64)>,
+    submission: TerrainRevision,
+    site: Option<[u8; 32]>,
+    pipeline: std::sync::Weak<ReliefWorldPipeline>,
+    cancelled: bool,
+}
+
+// Wait for at most one bounded ring when unloading the extension; never
+// detach a worker that could still execute code from an unloaded library.
+impl Drop for SeedWorldGenNode {
+    fn drop(&mut self) {
+        if let Some(job) = self.horizon_job.take() {
+            let _ = job.handle.join();
+        }
+    }
+}
+
+fn horizon_packet_to_dict(packet: &MeshPacket, clamped_ring: u8, build_ms: f64) -> VarDictionary {
+    let mut min_y = f32::INFINITY;
+    let mut max_y = f32::NEG_INFINITY;
+    for p in &packet.positions {
+        if p[1] < min_y {
+            min_y = p[1];
+        }
+        if p[1] > max_y {
+            max_y = p[1];
+        }
+    }
+
+    let mut dict = mesh_packet_to_dict(packet, 0, 0, build_ms);
+    dict.set("ring_index", i32::from(clamped_ring));
+    dict.set("anchor_x", 0.0_f32);
+    dict.set("anchor_z", 0.0_f32);
+    dict.set("ring_center_x", packet.tile_coords[0] as f32);
+    dict.set("ring_center_z", packet.tile_coords[1] as f32);
+    dict.set("world_space", true);
+    dict.set("vertex_fog_baked", false);
+    dict.set("physics_activated", false);
+    dict.set("min_y", if min_y.is_finite() { min_y } else { 0.0_f32 });
+    dict.set("max_y", if max_y.is_finite() { max_y } else { 0.0_f32 });
+    dict
+}
+
 struct ReliefWorkerJob {
     pipeline: Arc<ReliefWorldPipeline>,
     request: TileBuildRequest,
@@ -2577,7 +2701,147 @@ impl Drop for ReliefWorkerPool {
 struct ReliefV5Runtime {
     pipeline: Arc<ReliefWorldPipeline>,
     pool: ReliefWorkerPool,
+    support_worker: Option<SupportTileWorker>,
     dropped_stale_count: u64,
+}
+
+const SUPPORT_REQUEST_LIMIT: usize = 4;
+const SUPPORT_TILE_RETAIN: usize = 12;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct SupportTileKey {
+    tile_x: i32,
+    tile_z: i32,
+    revision: TerrainRevision,
+    site_digest: Option<[u8; 32]>,
+}
+
+impl SupportTileKey {
+    fn matches_revision(self, other: Self) -> bool {
+        self.revision == other.revision && self.site_digest == other.site_digest
+    }
+}
+
+struct SupportTileWorker {
+    tx: Option<mpsc::SyncSender<SupportTileKey>>,
+    rx: mpsc::Receiver<(SupportTileKey, Option<Arc<ColumnTile>>)>,
+    pending: Vec<SupportTileKey>,
+    // Retain recently returned support tiles even if display streaming evicts
+    // them from the shared column cache between a request and its retry.
+    ready: VecDeque<(SupportTileKey, Arc<ColumnTile>)>,
+    stop: Arc<AtomicBool>,
+    handle: Option<JoinHandle<()>>,
+}
+
+impl SupportTileWorker {
+    fn spawn(pipeline: Arc<ReliefWorldPipeline>) -> Option<Self> {
+        let (tx, jobs) = mpsc::sync_channel::<SupportTileKey>(SUPPORT_REQUEST_LIMIT);
+        let (done, rx) = mpsc::channel();
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_worker = Arc::clone(&stop);
+        let handle = std::thread::Builder::new()
+            .name("seed-regional-support".into())
+            .spawn(move || {
+                while let Ok(key) = jobs.recv() {
+                    if stop_worker.load(Ordering::Relaxed) {
+                        break;
+                    }
+                    let tile = if pipeline.revision() == key.revision
+                        && pipeline.active_site_v7().map(|site| site.digest) == key.site_digest
+                    {
+                        let lod = pipeline.canonical_support_lod(key.tile_x, key.tile_z);
+                        Some(pipeline.get_column_tile(key.tile_x, key.tile_z, lod))
+                    } else {
+                        None
+                    };
+                    if done.send((key, tile)).is_err() {
+                        break;
+                    }
+                }
+            })
+            .ok()?;
+        Some(Self { tx: Some(tx), rx, pending: Vec::new(), ready: VecDeque::new(), stop, handle: Some(handle) })
+    }
+
+    fn request(&mut self, key: SupportTileKey) -> Option<Arc<ColumnTile>> {
+        self.ready.retain(|(recent, _)| recent.matches_revision(key));
+        while let Ok((finished, result)) = self.rx.try_recv() {
+            self.pending.retain(|pending| *pending != finished);
+            if finished.matches_revision(key) {
+                if let Some(tile) = result.filter(|tile| tile.revision == key.revision) {
+                    if self.ready.len() == SUPPORT_TILE_RETAIN {
+                        self.ready.pop_front();
+                    }
+                    self.ready.push_back((finished, tile));
+                }
+            }
+        }
+        if let Some((_, tile)) = self.ready.iter().find(|(recent, _)| *recent == key) {
+            return Some(Arc::clone(tile));
+        }
+        if self.pending.len() < SUPPORT_REQUEST_LIMIT && !self.pending.contains(&key) {
+            if self.tx.as_ref().is_some_and(|tx| tx.try_send(key).is_ok()) {
+                self.pending.push(key);
+            }
+        }
+        None
+    }
+}
+
+impl Drop for SupportTileWorker {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        self.tx.take();
+        if let Some(handle) = self.handle.take() {
+            let _ = handle.join();
+        }
+    }
+}
+
+fn relief_support_unavailable(reason: &str) -> VarDictionary {
+    let mut out = VarDictionary::new();
+    out.set("ok", false);
+    out.set("found", false);
+    out.set("error", reason);
+    out
+}
+
+fn relief_support_dict(rt: &ReliefV5Runtime, hit: Option<SurfaceHit>) -> VarDictionary {
+    let mut out = VarDictionary::new();
+    out.set("ok", true);
+    out.set("revision", &revision_to_dict(rt.pipeline.revision(), rt.dropped_stale_count));
+    if let Some(hit) = hit {
+        out.set("found", true);
+        out.set("y_m", hit.y_m());
+        out.set("y_q", hit.y_q.0);
+        out.set("span_index", i32::from(hit.span_index));
+        out.set("material_id", i32::from(hit.material.0));
+        out.set("owner_id", i64::from(hit.owner_id));
+        out.set("flags", i64::from(hit.flags));
+        let clear_m = if hit.clearance_above_q.0 == i64::MAX {
+            1_000_000.0_f64
+        } else {
+            hit.clearance_above_q.to_meters()
+        };
+        out.set("clearance_above_m", clear_m);
+        out.set("clearance_above_q", hit.clearance_above_q.0);
+        let [nx, ny, nz] = hit.normal_approx;
+        out.set("normal", Vector3::new(nx, ny, nz));
+        out.set("is_protected", hit.is_protected());
+    } else {
+        out.set("found", false);
+        out.set("y_m", 0.0_f64);
+        out.set("y_q", 0_i64);
+        out.set("span_index", -1_i32);
+        out.set("material_id", 0_i32);
+        out.set("owner_id", 0_i64);
+        out.set("flags", 0_i64);
+        out.set("clearance_above_m", 0.0_f64);
+        out.set("clearance_above_q", 0_i64);
+        out.set("normal", Vector3::UP);
+        out.set("is_protected", false);
+    }
+    out
 }
 
 #[inline]
@@ -4888,6 +5152,17 @@ fn biome_label(biome: BiomeKind) -> &'static str {
         BiomeKind::MegacityTerrace => "megacity_terrace",
         BiomeKind::Ashlands => "ashlands",
     }
+}
+
+fn set_atlas_ecology(out: &mut VarDictionary, influence: &Influence, sample: &MultiNoiseSample) {
+    let mut biome_weights = VarDictionary::new();
+    for biome in MultiBiomeId::ALL {
+        biome_weights.set(biome.id_str(), sample.biome_weights[usize::from(biome.code())]);
+    }
+    out.set("biome_weights", &biome_weights);
+    out.set("road_weight", influence.road_weight);
+    out.set("scatter_scale", influence.scatter_scale);
+    out.set("atlas_wetness", influence.wetness(0.5 * (sample.channels.humidity + 1.0)));
 }
 
 fn ground_material_label(mat: GroundMaterial) -> &'static str {

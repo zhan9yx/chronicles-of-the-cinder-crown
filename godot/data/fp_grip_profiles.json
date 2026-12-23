@@ -9,6 +9,22 @@
     "far_clip_m": 4000.0,
     "coordinate_convention": "camera_space_right_handed_neg_z_forward"
   },
+  "asset_variant_overrides": {
+    "res://assets/catalog/c9_wpn_dawn_giltridge_longsword.glb": {
+      "primary_grip": [0.0, 0.23125, 0.0],
+      "tip_anchor": [0.0, 1.3625, 0.0]
+    },
+    "res://assets/m1_samples/c9_wpn_dawn_giltridge_longsword.glb": {
+      "primary_grip": [0.0, 0.1792, 0.0],
+      "tip_anchor": [0.0, 1.2288, 0.0]
+    },
+    "res://assets/catalog/c2_wep_copperanvil_runic_warhammer.glb": {
+      "primary_grip": [0.0, 0.276, 0.0]
+    },
+    "res://assets/m1_samples/c2_wep_copperanvil_runic_warhammer.glb": {
+      "primary_grip": [0.0, 0.276, 0.0]
+    }
+  },
   "hands_rig": {
     "asset_id": "fp_first_person_arms_hands",
     "glb_path": "res://assets/catalog/fp_first_person_arms_hands.glb",
@@ -240,13 +256,13 @@
       ],
       "hand_pose": "weapon_grip",
       "grip_socket": "weapon_grip_R",
-      "rig_rest_offset": [0.0, 0.0, 0.0],
-      "local_position": [0.0446, -0.1189, 0.0625],
+      "rig_rest_offset": [0.0, 0.046, -0.065],
+      "local_position": [0.0423, -0.1127, 0.0593],
       "local_rotation_deg": [-12.8142, -33.9127, 30.5288],
       "local_scale": [0.58, 0.58, 0.58],
-      "primary_grip": [0.0, 0.244, 0.0],
+      "primary_grip": [0.0, 0.23125, 0.0],
       "secondary_grip": [0.0, 0.10, 0.0],
-      "action_pivot": [0.0, 0.244, 0.0],
+      "action_pivot": [0.0, 0.23125, 0.0],
       "tip_anchor": [0.0, 1.3625, 0.0],
       "clearance_envelope": {
         "min_near_clearance_m": 0.14,
@@ -254,7 +270,7 @@
       },
       "asset_overrides": {
         "c2_wep_morningstar_fluted_longsword": {
-          "local_position": [0.0460, -0.1220, 0.0640],
+          "primary_grip": [0.0, 0.184, 0.0],
           "local_rotation_deg": [-12.8142, -33.9127, 30.5288],
           "local_scale": [0.64, 0.64, 0.64],
           "tip_anchor": [0.0, 1.136, 0.0]
@@ -281,7 +297,7 @@
             "windup_rot_deg": [26.0, -22.0, -34.0],
             "strike_pos": [-0.210, -0.075, -0.155],
             "strike_rot_deg": [-52.0, 44.0, 56.0],
-            "follow_through_pos": [-0.245, -0.115, -0.110],
+            "follow_through_pos": [-0.245, -0.055, -0.110],
             "follow_through_rot_deg": [-62.0, 54.0, 68.0],
             "hand_curl_delta": 0.08
           },

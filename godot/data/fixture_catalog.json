@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "coordinateSpace": "Baked GLB local meters, Y up. Centers from emissive LOD0 geometry and authored lantern interaction sockets.",
+  "fixtures": {
+    "c10_urb_twinarm_iron_lamppost": [
+      {"id":"left_wick","position":[-0.5625,2.525,-0.0125],"color":"#ffd19a","radius":9.8,"energy":1.65,"lensSize":[0.10,0.15,0.10],"haloRadius":0.43,"kind":"street_lamp"},
+      {"id":"right_wick","position":[0.5375,2.525,-0.0125],"color":"#ffd19a","radius":9.8,"energy":1.65,"lensSize":[0.10,0.15,0.10],"haloRadius":0.43,"kind":"street_lamp"}
+    ],
+    "c10_urb_gooseneck_wall_sconce": [
+      {"id":"wick","position":[0.054,1.368,0.279],"color":"#ffc183","radius":10.8,"energy":2.8,"lensSize":[0.108,0.18,0.108],"haloRadius":0.48,"kind":"wall_sconce"}
+    ],
+    "c10_urb_brass_windproof_lamp": [
+      {"id":"wick","position":[-0.0125,1.0,-0.0125],"color":"#ffca85","radius":6.8,"energy":2.0,"lensSize":[0.10,0.15,0.10],"haloRadius":0.36,"kind":"lantern"}
+    ],
+    "c10_urb_beam_paper_lantern_row": [
+      {"id":"west","position":[-0.5625,1.45,0.0],"color":"#ffac63","radius":5.6,"energy":0.85,"lensSize":[0.15,0.21,0.15],"haloRadius":0.39,"kind":"paper_lantern"},
+      {"id":"center","position":[0.0125,1.40,0.0],"color":"#ffd49a","radius":6.6,"energy":1.25,"lensSize":[0.18,0.24,0.18],"haloRadius":0.43,"kind":"paper_lantern"},
+      {"id":"east","position":[0.5875,1.45,0.0],"color":"#ffac63","radius":5.6,"energy":0.85,"lensSize":[0.15,0.21,0.15],"haloRadius":0.39,"kind":"paper_lantern"}
+    ],
+    "c9_exh_castiron_promenade_lamp": [
+      {"id":"left_wick","position":[-0.451,2.629,0.055],"color":"#ffd5a0","radius":9.4,"energy":1.6,"lensSize":[0.11,0.198,0.11],"haloRadius":0.44,"kind":"street_lamp"},
+      {"id":"right_wick","position":[0.649,2.629,0.055],"color":"#ffd5a0","radius":9.4,"energy":1.6,"lensSize":[0.11,0.198,0.11],"haloRadius":0.44,"kind":"street_lamp"}
+    ],
+    "c9_exh_twin_pillar_lantern_arch": [
+      {"id":"outer_left","position":[-0.75,2.175,0.0],"color":"#ffb06b","radius":6.1,"energy":0.9,"lensSize":[0.15,0.15,0.15],"haloRadius":0.36,"kind":"paper_lantern"},
+      {"id":"inner_left","position":[-0.39,2.175,0.0],"color":"#ffd49a","radius":6.1,"energy":0.9,"lensSize":[0.15,0.15,0.15],"haloRadius":0.36,"kind":"paper_lantern"},
+      {"id":"inner_right","position":[0.39,2.175,0.0],"color":"#ffd49a","radius":6.1,"energy":0.9,"lensSize":[0.15,0.15,0.15],"haloRadius":0.36,"kind":"paper_lantern"},
+      {"id":"outer_right","position":[0.75,2.175,0.0],"color":"#ffb06b","radius":6.1,"energy":0.9,"lensSize":[0.15,0.15,0.15],"haloRadius":0.36,"kind":"paper_lantern"}
+    ],
+    "c8_str_nightlamp_hitching_post": [
+      {"id":"hanging_wick","position":[-0.60,1.05,-0.29],"color":"#ffc985","radius":6.4,"energy":1.9,"lensSize":[0.08,0.10,0.06],"haloRadius":0.34,"kind":"lantern"}
+    ],
+    "c10_rdw_night_guide_stone_lantern": [
+      {"id":"chamber","position":[0.0,1.3125,0.0],"color":"#ffce8d","radius":9.0,"energy":2.2,"lensSize":[0.16,0.21,0.16],"haloRadius":0.42,"kind":"road_lantern"}
+    ],
+    "c3_ca_furn_geothermal_slag_brazier_lamp": [
+      {"id":"ember_bed","position":[0.032,1.16,0.024],"color":"#ff9b55","radius":7.5,"energy":2.35,"lensSize":[0.25,0.16,0.25],"haloRadius":0.46,"kind":"brazier"}
+    ],
+    "c8_war_purifying_brazier_array": [
+      {"id":"left_bowl","position":[-0.616,1.441,0.484],"color":"#ff9756","radius":7.5,"energy":1.35,"lensSize":[0.22,0.17,0.22],"haloRadius":0.37,"kind":"brazier"},
+      {"id":"right_bowl","position":[0.616,1.441,0.484],"color":"#ff9756","radius":7.5,"energy":1.35,"lensSize":[0.22,0.17,0.22],"haloRadius":0.37,"kind":"brazier"},
+      {"id":"back_bowl","position":[0.0,1.595,-0.66],"color":"#ffb479","radius":8.4,"energy":1.65,"lensSize":[0.22,0.17,0.22],"haloRadius":0.42,"kind":"brazier"}
+    ],
+    "c10_run_stone_hand_brazier": [
+      {"id":"ember_bed","position":[-0.02,1.335,-0.02],"color":"#ffac68","radius":9.0,"energy":2.8,"lensSize":[0.26,0.2,0.26],"haloRadius":0.51,"kind":"brazier"}
+    ],
+    "c10_rdw_caravan_campfire_laager": [
+      {"id":"camp_coals","position":[0.125,0.49,0.469],"color":"#ffa167","radius":9.0,"energy":2.7,"lensSize":[0.23,0.16,0.23],"haloRadius":0.49,"kind":"brazier"},
+      {"id":"firewood_coals","position":[-5.969,0.50,-5.063],"color":"#ffab6c","radius":7.0,"energy":1.8,"lensSize":[0.17,0.20,0.17],"haloRadius":0.40,"kind":"brazier"}
+    ],
+    "c3_gh_furn_shipwheel_brass_lantern_chandelier": [
+      {"id":"fore","position":[0.0,0.6875,0.594],"color":"#ffd290","radius":5.5,"energy":0.65,"lensSize":[0.12,0.16,0.12],"haloRadius":0.34,"kind":"chandelier"},
+      {"id":"aft","position":[0.0,0.6875,-0.594],"color":"#ffd290","radius":5.5,"energy":0.65,"lensSize":[0.12,0.16,0.12],"haloRadius":0.34,"kind":"chandelier"},
+      {"id":"port_fore","position":[-0.5,0.6875,0.281],"color":"#ffd290","radius":5.5,"energy":0.65,"lensSize":[0.12,0.16,0.12],"haloRadius":0.34,"kind":"chandelier"},
+      {"id":"port_aft","position":[-0.5,0.6875,-0.281],"color":"#ffd290","radius":5.5,"energy":0.65,"lensSize":[0.12,0.16,0.12],"haloRadius":0.34,"kind":"chandelier"},
+      {"id":"starboard_fore","position":[0.5,0.6875,0.281],"color":"#ffd290","radius":5.5,"energy":0.65,"lensSize":[0.12,0.16,0.12],"haloRadius":0.34,"kind":"chandelier"},
+      {"id":"starboard_aft","position":[0.5,0.6875,-0.281],"color":"#ffd290","radius":5.5,"energy":0.65,"lensSize":[0.12,0.16,0.12],"haloRadius":0.34,"kind":"chandelier"}
+    ]
+  },
+  "facades": {
+    "c7_town_housing_cottage_t1":{"position":[3.37,1.45,2.9063],"scale":0.48},
+    "c7_town_housing_rowhouse_t2":{"position":[-4.12,1.40,2.7813],"scale":0.48},
+    "c8_shop_redbrick_hearth_bakery":{"position":[1.06,1.38,2.7813],"scale":0.48},
+    "c5_prem_golden_crust_brick_oven_bakery":{"position":[1.69,1.35,3.2813],"scale":0.48}
+  }
+}

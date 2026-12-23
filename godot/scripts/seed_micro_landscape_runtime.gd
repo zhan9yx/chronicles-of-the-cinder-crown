@@ -24,6 +24,16 @@ const TERRAIN_PBR_SHADER_PATH: String = "res://shaders/seed_terrain_triplanar_pb
 const FLORA_SPRIG_WIND_SHADER_PATH: String = "res://shaders/seed_flora_sprig_wind.gdshader"
 const DEFAULT_CATALOG_DIR: String = "res://assets/catalog"
 
+const SCATTER_BATCH_SIZE_M: float = 32.0
+const SCATTER_LOD0_RANGE_M: float = 35.0
+const SCATTER_LOD1_RANGE_M: float = 85.0
+const SCATTER_LOD_MARGIN_M: float = 3.0
+const SCATTER_BATCH_RANGE_M: float = 220.0
+const SCATTER_PROP_RANGE_M: float = 210.0
+const SCATTER_RANGE_MARGIN_M: float = 18.0
+const SCATTER_RANGE_SCALE: Dictionary = {"Low": 0.58, "Medium": 0.80, "High": 1.0, "Ultra": 1.35}
+const SCATTER_BATCH_KINDS: Array[String] = ["boulder_cluster", "wildflower_patch", "landmark_tree", "mineral_vein"]
+
 const CATALOG_SCATTER_POOLS: Dictionary = {
 	"landmark_tree": [
 		"c1_flora_summer_canopy_white_oak",
@@ -103,6 +113,10 @@ var _interactables: Array[Dictionary] = []
 var _interactable_by_key: Dictionary = {}
 var _ecology_spawn_zones: Array[Dictionary] = []
 var _scatter_items: Array[Dictionary] = []
+var _scatter_batches: Array[Dictionary] = []
+var _scatter_props: Array[Dictionary] = []
+var _scatter_view_position: Vector3 = Vector3.INF
+var _scatter_range_scale: float = 1.0
 
 var _hydration_counts: Dictionary = {
 	"catalog": 0,
@@ -126,6 +140,7 @@ var _shared_ember_mat: StandardMaterial3D = null
 var _grass_blade_tex: ImageTexture = null
 var _scatter_meshes: Dictionary = {}
 var _scatter_materials: Dictionary = {}
+var _scatter_catalog_lods: Dictionary = {}
 var _catalog_dir: String = DEFAULT_CATALOG_DIR
 var _catalog_loaded_ids: Dictionary = {}
 var _catalog_uses_direct_mesh: Dictionary = {}
@@ -146,6 +161,10 @@ func _process(delta: float) -> void:
 	var has_habitat: bool = _habitat_renderer != null and is_instance_valid(_habitat_renderer)
 	if not has_dioramas and not has_habitat:
 		return
+	if not _habitat_v5_configured and not _scatter_items.is_empty():
+		var camera: Camera3D = get_viewport().get_camera_3d()
+		if camera != null:
+			_update_scatter_view(camera.global_position)
 	_foliage_sim_time_s += maxf(delta, 0.0)
 	if _shared_foliage_mat is ShaderMaterial:
 		(_shared_foliage_mat as ShaderMaterial).set_shader_parameter("sim_time", _foliage_sim_time_s)
@@ -229,6 +248,10 @@ func attach_to_world(
 	_hydrate_all_dioramas(raw_dioramas, effective_hydrator, enable_collision)
 	if enable_scatter:
 		_hydrate_biome_scatter(raw_scatter, effective_hydrator, enable_collision)
+		if is_inside_tree():
+			var camera: Camera3D = get_viewport().get_camera_3d()
+			if camera != null:
+				_update_scatter_view(camera.global_position)
 
 	var stats: Dictionary = get_stats()
 	stats["ok"] = true
@@ -564,6 +587,11 @@ func set_habitat_quality_tier(tier: String) -> void:
 	_ensure_habitat_renderer()
 	if _habitat_renderer != null and is_instance_valid(_habitat_renderer):
 		_habitat_renderer.call("set_quality_tier", tier)
+		var normalized: String = str(_habitat_renderer.call("get_quality_tier"))
+		var range_scale: float = float(SCATTER_RANGE_SCALE.get(normalized, 1.0))
+		if not is_equal_approx(range_scale, _scatter_range_scale):
+			_scatter_range_scale = range_scale
+			_update_scatter_view(_scatter_view_position, true)
 
 
 func set_habitat_camera_projection(fov_deg: float, viewport_h: float) -> void:
@@ -593,6 +621,7 @@ func set_habitat_focus_position(
 	fov_deg: float = -1.0,
 	viewport_h: float = -1.0
 ) -> void:
+	_update_scatter_view(world_pos)
 	if not is_nan(fov_deg) and fov_deg > 0.0:
 		_habitat_camera_fov_deg = clampf(fov_deg, 20.0, 140.0)
 		_has_explicit_habitat_projection = true
@@ -822,8 +851,13 @@ func clear_world() -> void:
 	_interactable_by_key.clear()
 	_ecology_spawn_zones.clear()
 	_scatter_items.clear()
+	_scatter_batches.clear()
+	_scatter_props.clear()
+	_scatter_view_position = Vector3.INF
+	_scatter_range_scale = 1.0
 	_scatter_meshes.clear()
 	_scatter_materials.clear()
+	_scatter_catalog_lods.clear()
 	_catalog_loaded_ids.clear()
 	_catalog_uses_direct_mesh.clear()
 
@@ -904,9 +938,8 @@ func _resolve_catalog_glb_path(entry_id: String) -> String:
 	return ""
 
 
-## Extract LOD0 sculpted mesh & active material from a real catalog `.glb` file
-## directly via runtime-safe GLTFDocument with strictly 0 orphan node leaks.
-func extract_catalog_lod0_mesh(glb_path: String) -> Dictionary:
+## Extract the full catalog mesh and, for scatter pools, its authored lower LODs.
+func extract_catalog_lod0_mesh(glb_path: String, include_lower_lods: bool = false) -> Dictionary:
 	if glb_path.is_empty() or not _path_exists_any(glb_path):
 		return {"ok": false, "error": "glb_not_found", "path": glb_path}
 
@@ -929,11 +962,30 @@ func extract_catalog_lod0_mesh(glb_path: String) -> Dictionary:
 	if root_node == null:
 		return {"ok": false, "error": "gltf_scene_null", "path": glb_path}
 
-	var lod0_items: Array[Dictionary] = []
-	var all_items: Array[Dictionary] = []
-	_collect_lod0_meshes_recursive(root_node, Transform3D.IDENTITY, lod0_items, all_items)
-	var chosen: Array[Dictionary] = lod0_items if not lod0_items.is_empty() else all_items
+	var groups: Dictionary = {-1: [], 0: [], 1: [], 2: []}
+	_collect_catalog_meshes(root_node, Transform3D.IDENTITY, -1, groups, include_lower_lods)
+	var chosen: Array[Dictionary] = []
+	chosen.assign(groups[0] if not (groups[0] as Array).is_empty() else groups[-1])
+	var result: Dictionary = _extract_catalog_mesh(chosen)
+	if include_lower_lods:
+		var lower_lods: Dictionary = {}
+		for lod: int in [1, 2]:
+			var items: Array[Dictionary] = []
+			items.assign(groups[lod])
+			var variant_mesh: Dictionary = _extract_catalog_mesh(items)
+			if not variant_mesh.is_empty():
+				lower_lods[lod] = variant_mesh
+		result["lower_lods"] = lower_lods
+	root_node.free()
 
+	if not result.has("mesh"):
+		return {"ok": false, "error": "no_lod0_mesh_surface", "path": glb_path}
+	result["ok"] = true
+	result["path"] = glb_path
+	return result
+
+
+func _extract_catalog_mesh(chosen: Array[Dictionary]) -> Dictionary:
 	var extracted_mesh: Mesh = null
 	var extracted_mat: Material = null
 	var total_verts: int = 0
@@ -962,42 +1014,48 @@ func extract_catalog_lod0_mesh(glb_path: String) -> Dictionary:
 		extracted_mesh = baked.get("mesh", null) as Mesh
 		total_verts = int(baked.get("vertex_count", 0))
 
-	root_node.free()
-
 	if extracted_mesh == null or extracted_mesh.get_surface_count() == 0:
-		return {"ok": false, "error": "no_lod0_mesh_surface", "path": glb_path}
+		return {}
 
 	return {
-		"ok": true,
-		"path": glb_path,
 		"mesh": extracted_mesh,
 		"material": extracted_mat,
 		"vertex_count": total_verts,
 	}
 
 
-func _collect_lod0_meshes_recursive(
+func _collect_catalog_meshes(
 	node: Node,
 	parent_xf: Transform3D,
-	lod0_out: Array[Dictionary],
-	all_out: Array[Dictionary]
+	ancestor_lod: int,
+	groups: Dictionary,
+	include_lower_lods: bool
 ) -> void:
 	var local_xf: Transform3D = parent_xf
 	if node is Node3D:
 		local_xf = parent_xf * (node as Node3D).transform
 	var lower: String = node.name.to_lower()
-	if lower.contains("lod1") or lower.contains("lod2") or lower.contains("collider") or lower.contains("collision"):
+	if lower.contains("collider") or lower.contains("collision"):
+		return
+	var lod: int = ancestor_lod
+	var extras: Variant = node.get_meta("extras", null) if node.has_meta("extras") else null
+	if extras is Dictionary and int((extras as Dictionary).get("lodIndex", -1)) in [0, 1, 2]:
+		lod = int((extras as Dictionary)["lodIndex"])
+	elif lower.contains("lod0"):
+		lod = 0
+	elif lower.contains("lod1"):
+		lod = 1
+	elif lower.contains("lod2"):
+		lod = 2
+	if lod > 0 and not include_lower_lods:
 		return
 	if node is MeshInstance3D:
 		var mi: MeshInstance3D = node as MeshInstance3D
 		if mi.mesh != null and mi.mesh.get_surface_count() > 0:
 			var mat: Material = mi.material_override if mi.material_override != null else mi.get_active_material(0)
-			var rec: Dictionary = {"mesh": mi.mesh, "xform": local_xf, "material": mat}
-			all_out.append(rec)
-			if lower.contains("lod0"):
-				lod0_out.append(rec)
+			(groups[lod] as Array).append({"mesh": mi.mesh, "xform": local_xf, "material": mat})
 	for child: Node in node.get_children():
-		_collect_lod0_meshes_recursive(child, local_xf, lod0_out, all_out)
+		_collect_catalog_meshes(child, local_xf, lod, groups, include_lower_lods)
 
 
 func _normalize_catalog_material(src_mat: Material, mesh: Mesh, surf_idx: int) -> Material:
@@ -1082,8 +1140,10 @@ func _try_load_catalog_pool_mesh(pool_key: String) -> Dictionary:
 		var glb_path: String = _resolve_catalog_glb_path(cid)
 		if glb_path.is_empty():
 			continue
-		var res: Dictionary = extract_catalog_lod0_mesh(glb_path)
+		var res: Dictionary = extract_catalog_lod0_mesh(glb_path, pool_key in SCATTER_BATCH_KINDS)
 		if bool(res.get("ok", false)):
+			if res.has("lower_lods"):
+				_scatter_catalog_lods[pool_key] = res["lower_lods"]
 			res["entry_id"] = cid
 			return res
 	return {"ok": false}
@@ -1460,12 +1520,7 @@ func _hydrate_biome_scatter(
 	hydrator: RefCounted,
 	enable_collision: bool
 ) -> void:
-	var grouped_multi: Dictionary = {
-		"boulder_cluster": [],
-		"wildflower_patch": [],
-		"landmark_tree": [],
-		"mineral_vein": [],
-	}
+	var cells: Dictionary = {}
 
 	for item_v: Variant in raw_scatter:
 		if not (item_v is Dictionary):
@@ -1491,64 +1546,156 @@ func _hydrate_biome_scatter(
 			_hydration_counts[h_src] = int(_hydration_counts.get(h_src, 0)) + 1
 			_scatter_glb_count += 1
 			item["hydrated_from"] = h_src
-		elif grouped_multi.has(kind):
+			var prop: Node3D = hres.get("node", null) as Node3D
+			if prop != null:
+				prop.hide()
+				prop.set_meta("scatter_item_id", sid)
+				_scatter_props.append({"node": prop, "groups": hres.get("lod_nodes", {}), "lod": -1})
+		elif kind in SCATTER_BATCH_KINDS:
 			var xf: Transform3D = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(sc, sc, sc)), wpos)
-			(grouped_multi[kind] as Array).append({"xform": xf, "color": tint})
+			var cell := Vector2i(floori(wpos.x / SCATTER_BATCH_SIZE_M), floori(wpos.z / SCATTER_BATCH_SIZE_M))
+			if not cells.has(cell):
+				cells[cell] = {}
+			var kinds: Dictionary = cells[cell]
+			if not kinds.has(kind):
+				kinds[kind] = []
+			(kinds[kind] as Array).append({"id": sid, "xform": xf, "color": tint})
 			item["hydrated_from"] = "sculpted_multimesh"
 		_scatter_items.append(item)
 
-	for mkey_v: Variant in grouped_multi.keys():
-		var mkey: String = str(mkey_v)
-		var entries: Array = grouped_multi[mkey] as Array
-		if entries.is_empty() or not _scatter_meshes.has(mkey):
+	for cell: Vector2i in cells:
+		var kinds: Dictionary = cells[cell]
+		for kind: String in kinds:
+			var entries: Array = kinds[kind]
+			_create_scatter_batch(kind, kind, cell, entries)
+			# The procedural fallback has a separate trunk and canopy with the same placements.
+			if kind == "landmark_tree" and _scatter_meshes.has("landmark_tree_trunk"):
+				_create_scatter_batch("landmark_tree_trunk", kind, cell, entries)
+			_scatter_multimesh_count += entries.size()
+
+
+func _create_scatter_batch(mesh_key: String, kind: String, cell: Vector2i, entries: Array) -> void:
+	var mesh: Mesh = _scatter_meshes[mesh_key] as Mesh
+	var origin := Vector3(cell.x * SCATTER_BATCH_SIZE_M, 0.0, cell.y * SCATTER_BATCH_SIZE_M)
+	var variants: Dictionary = _scatter_catalog_lods.get(mesh_key, {})
+	var mesh_bounds: AABB = mesh.get_aabb()
+	for variant_data: Dictionary in variants.values():
+		var variant_mesh: Mesh = variant_data["mesh"] as Mesh
+		mesh_bounds = mesh_bounds.merge(variant_mesh.get_aabb())
+
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = not bool(_catalog_uses_direct_mesh.get(mesh_key, false))
+	mm.mesh = mesh
+	mm.instance_count = entries.size()
+	var xforms: Array[Transform3D] = []
+	var colors := PackedFloat32Array()
+	var ids := PackedStringArray()
+	var batch_bounds := AABB()
+	for i: int in range(entries.size()):
+		var entry: Dictionary = entries[i]
+		var xf: Transform3D = entry["xform"]
+		xf.origin -= origin
+		mm.set_instance_transform(i, xf)
+		xforms.append(xf)
+		ids.append(str(entry["id"]))
+		var inst_bounds: AABB = xf * mesh_bounds
+		batch_bounds = inst_bounds if i == 0 else batch_bounds.merge(inst_bounds)
+		if mm.use_colors:
+			var tint: Color = Color.WHITE if mesh_key == "landmark_tree_trunk" else entry["color"] as Color
+			mm.set_instance_color(i, tint)
+			colors.append_array(PackedFloat32Array([tint.r, tint.g, tint.b, tint.a]))
+	mm.custom_aabb = batch_bounds
+
+	var node := MultiMeshInstance3D.new()
+	node.name = "Scatter_%s_%d_%d" % [mesh_key, cell.x, cell.y]
+	node.position = origin
+	node.multimesh = mm
+	node.material_override = _scatter_materials[mesh_key] as Material
+	node.visibility_range_end = SCATTER_BATCH_RANGE_M * _scatter_range_scale
+	node.visibility_range_end_margin = SCATTER_RANGE_MARGIN_M
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.hide()
+	# Snapshots and geometry probes recover the exact transforms even on the dummy renderer.
+	node.set_meta("instance_transforms", xforms)
+	if mm.use_colors:
+		node.set_meta("instance_colors_rgba", colors)
+	node.set_meta("scatter_item_ids", ids)
+	node.set_meta("scatter_kind", kind)
+	node.set_meta("scatter_primary_part", mesh_key == kind)
+	node.set_meta("scatter_catalog_id", str(_catalog_loaded_ids.get(mesh_key, "")))
+	_scatter_root.add_child(node)
+	_scatter_batches.append({"node": node, "mesh_key": mesh_key, "xforms": xforms, "lod": -1})
+
+
+func _update_scatter_view(world_pos: Vector3, quality_changed: bool = false) -> void:
+	if _scatter_items.is_empty() or not world_pos.is_finite() or not is_inside_tree():
+		return
+	if not quality_changed and _scatter_view_position.distance_squared_to(world_pos) < 1.0:
+		return
+	_scatter_view_position = world_pos
+	var batch_range: float = SCATTER_BATCH_RANGE_M * _scatter_range_scale
+	var prop_range: float = SCATTER_PROP_RANGE_M * _scatter_range_scale
+	for batch: Dictionary in _scatter_batches:
+		var node: MultiMeshInstance3D = batch["node"] as MultiMeshInstance3D
+		if quality_changed:
+			node.visibility_range_end = batch_range
+		var node_xf: Transform3D = node.global_transform
+		var dist_sq: float = INF
+		for xf: Transform3D in batch["xforms"]:
+			dist_sq = minf(dist_sq, world_pos.distance_squared_to(node_xf * xf.origin))
+		var previous_lod: int = int(batch["lod"])
+		var wanted_lod: int = _scatter_lod(sqrt(dist_sq), batch_range, previous_lod)
+		if wanted_lod != previous_lod:
+			batch["lod"] = wanted_lod
+			node.visible = wanted_lod >= 0
+			if wanted_lod >= 0:
+				_apply_scatter_batch_lod(node, str(batch["mesh_key"]), wanted_lod)
+
+	for record: Dictionary in _scatter_props:
+		var prop: Node3D = record["node"] as Node3D
+		if not is_instance_valid(prop):
 			continue
+		var previous_lod: int = int(record["lod"])
+		var wanted_lod: int = _scatter_lod(world_pos.distance_to(prop.global_position), prop_range, previous_lod)
+		if wanted_lod != previous_lod:
+			record["lod"] = wanted_lod
+			prop.visible = wanted_lod >= 0
+			if wanted_lod >= 0:
+				_apply_scatter_prop_lod(record["groups"], wanted_lod)
 
-		# When procedural landmark_tree is active (no catalog tree GLB yet), emit paired solid trunk + wind-swaying sprig canopy
-		if mkey == "landmark_tree" and not bool(_catalog_uses_direct_mesh.get("landmark_tree", false)) and _scatter_meshes.has("landmark_tree_trunk"):
-			var mm_tr: MultiMesh = MultiMesh.new()
-			mm_tr.transform_format = MultiMesh.TRANSFORM_3D
-			mm_tr.use_colors = true
-			mm_tr.mesh = _scatter_meshes["landmark_tree_trunk"] as Mesh
-			mm_tr.instance_count = entries.size()
-			for i_tr: int in range(entries.size()):
-				var e_tr: Dictionary = entries[i_tr] as Dictionary
-				mm_tr.set_instance_transform(i_tr, e_tr["xform"] as Transform3D)
-				mm_tr.set_instance_color(i_tr, Color.WHITE)
-			var mmi_tr: MultiMeshInstance3D = MultiMeshInstance3D.new()
-			mmi_tr.name = "Scatter_landmark_tree_trunks"
-			mmi_tr.multimesh = mm_tr
-			mmi_tr.material_override = _shared_bark_mat
-			mmi_tr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			_scatter_root.add_child(mmi_tr)
 
-		var use_inst_col: bool = not bool(_catalog_uses_direct_mesh.get(mkey, false))
-		var mm: MultiMesh = MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = use_inst_col
-		mm.mesh = _scatter_meshes[mkey] as Mesh
-		mm.instance_count = entries.size()
-		for i: int in range(entries.size()):
-			var e: Dictionary = entries[i] as Dictionary
-			mm.set_instance_transform(i, e["xform"] as Transform3D)
-			if use_inst_col:
-				mm.set_instance_color(i, e["color"] as Color)
+func _scatter_lod(distance_m: float, view_range_m: float, previous_lod: int) -> int:
+	if distance_m > view_range_m + (SCATTER_RANGE_MARGIN_M if previous_lod >= 0 else 0.0):
+		return -1
+	if distance_m <= SCATTER_LOD0_RANGE_M + (SCATTER_LOD_MARGIN_M if previous_lod == 0 else 0.0):
+		return 0
+	if distance_m <= SCATTER_LOD1_RANGE_M + (SCATTER_LOD_MARGIN_M if previous_lod in [0, 1] else 0.0):
+		return 1
+	return 2
 
-		var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
-		mmi.name = "Scatter_%s" % mkey
-		mmi.multimesh = mm
-		if _scatter_materials.has(mkey) and _scatter_materials[mkey] != null:
-			mmi.material_override = _scatter_materials[mkey] as Material
-		elif mkey == "wildflower_patch":
-			mmi.material_override = _shared_grass_mat
-		elif mkey == "landmark_tree":
-			mmi.material_override = _shared_foliage_mat
-		elif mkey == "mineral_vein":
-			mmi.material_override = _shared_crystal_mat
-		else:
-			mmi.material_override = _shared_rock_mat
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if mkey == "wildflower_patch" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		_scatter_root.add_child(mmi)
-		_scatter_multimesh_count += entries.size()
+
+func _apply_scatter_batch_lod(node: MultiMeshInstance3D, mesh_key: String, wanted_lod: int) -> void:
+	var lod: int = wanted_lod
+	var variants: Dictionary = _scatter_catalog_lods.get(mesh_key, {})
+	while lod > 0 and not variants.has(lod):
+		lod -= 1
+	var variant_data: Dictionary = variants.get(lod, {})
+	node.multimesh.mesh = variant_data.get("mesh", _scatter_meshes[mesh_key]) as Mesh
+	node.material_override = variant_data.get("material", _scatter_materials[mesh_key]) as Material
+	node.set_meta("lod_level", lod)
+
+
+func _apply_scatter_prop_lod(groups: Dictionary, wanted_lod: int) -> void:
+	var lod: int = wanted_lod
+	while lod > 0 and (groups.get(lod, []) as Array).is_empty():
+		lod -= 1
+	while lod < 2 and (groups.get(lod, []) as Array).is_empty():
+		lod += 1
+	for index: int in groups:
+		for part: Node3D in groups[index]:
+			if is_instance_valid(part):
+				part.visible = index == lod
 
 
 # ==============================================================================

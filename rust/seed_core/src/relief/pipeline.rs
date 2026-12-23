@@ -1060,6 +1060,23 @@ impl ReliefWorldPipeline {
         )
     }
 
+    /// Read an already-built canonical support tile without building a missing column or basin.
+    pub fn cached_canonical_support_tile(
+        &self,
+        tile_x: i32,
+        tile_z: i32,
+        revision: TerrainRevision,
+        site_digest: Option<[u8; 32]>,
+    ) -> Option<Arc<ColumnTile>> {
+        let lod = self.canonical_support_lod(tile_x, tile_z);
+        self.column_cache
+            .read()
+            .expect("column_cache lock poisoned")
+            .get(&(tile_x, tile_z, lod, site_digest))
+            .filter(|tile| tile.revision == revision)
+            .cloned()
+    }
+
     /// Build a real multi-span [`MeshPacket`] for chunk `(tile_x, tile_z, lod)` using
     /// `columns::build_columns_with_context` + `surface::make_mesher_material_callback` +
     /// `mesher::mesh_tile` + `stitch::stitch_lod_border` (ZERO fake heightfield fallback).
@@ -1151,6 +1168,7 @@ impl ReliefWorldPipeline {
             mesh_tile(center.as_ref(), clamped_lod, &neighbors, Some(&mat_cb))
         };
 
+        super::distant_surface::reduce(&mut packet, center.as_ref());
         // 4. Cross-LOD border stitching on every cardinal edge facing a strictly coarser neighbor.
         let edge_specs = [
             (TileEdge::West, tile_x - 1, tile_z, resolved_nbrs[0]),

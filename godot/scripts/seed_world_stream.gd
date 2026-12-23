@@ -15,7 +15,13 @@ extends Node3D
 
 const DEFAULT_SITE_PLAN_PATH: String = "res://data/capital_site_plan.json"
 const CAPITAL_COBBLE_SHADER_PATH: String = "res://shaders/capital_cobble_relief.gdshader"
+const GroundContacts = preload("res://scripts/seed_ground_contacts.gd")
+const Fixtures = preload("res://scripts/seed_fixture_library.gd")
+
 const COPLANAR_TERRACE_LIFT_M: float = 0.025
+## Visual wearing course above the solved, walkable datum. The relief mesh and
+## the collision top both stay at top_y. Inlays start 6 mm above that datum.
+const PAVING_SKIN_M: float = 0.003
 
 const QUALITY_LOD_DISTANCES: Dictionary = {
 	"Low": [40.0, 110.0, 280.0],
@@ -491,6 +497,10 @@ func get_capital_mask_rects() -> Array[Dictionary]:
 			"is_water_basin": tid == "seabed_harbor_basin" or tid == "t2_hydro_canal_bed",
 		})
 	return out
+
+
+func get_vegetation_exclusion_records() -> Array[Dictionary]:
+	return GroundContacts.collect_vegetation_exclusions(self)
 
 
 func _get_coplanar_lift_y(pos: Vector3) -> float:
@@ -1160,6 +1170,15 @@ func _record_hydrated_placement(
 			if is_monumental:
 				bnode.set_meta("hlod_monumental", true)
 			_hlod.register_building(bnode, is_monumental)
+		if register_hlod:
+			var bounds: AABB = hres.get("bounds", AABB())
+			if bounds.size.x > 0.1 and bounds.size.z > 0.1:
+				var footprint: PackedVector2Array = GroundContacts.strip_footprint(
+					Vector2(bounds.get_center().x, bounds.position.z),
+					Vector2(bounds.get_center().x, bounds.end.z),
+					bounds.size.x * 0.5
+				)
+				bnode.set_meta(GroundContacts.FOOTPRINT_META, [{"polygon": footprint, "kind": "building"}])
 
 	var fcs: Variant = hres.get("fluid_containers", [])
 	if fcs is Array:
@@ -1202,6 +1221,7 @@ func _build_terraced_terrain(
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 	var exclusions: Array[Dictionary] = _collect_paving_exclusion_rects(plan, connectors)
+	var vegetation_exclusions: Array[Dictionary] = []
 
 	var terrace_count: int = 0
 	var curb_segment_count: int = 0
@@ -1236,7 +1256,14 @@ func _build_terraced_terrain(
 		var col_arr: Array = t.get("color", [0.55, 0.52, 0.47]) as Array
 		var base_col: Color = Color(float(col_arr[0]), float(col_arr[1]), float(col_arr[2]), 1.0)
 		var mat_id: float = _resolve_terrace_shader_mat_id(t)
-		_append_terrace_box(st, center, size, base_col, Vector2(mat_id, 0.0))
+		var skin_m := 0.0 if tid in ["seabed_harbor_basin", "t2_hydro_canal_bed"] else PAVING_SKIN_M
+		_append_terrace_box(st, center + Vector3.UP * (0.5 * skin_m),
+			size + Vector3.UP * skin_m, base_col, Vector2(mat_id, 0.0))
+		if str(t.get("zone_id", "")) != "Zone W":
+			vegetation_exclusions.append({
+				"polygon": GroundContacts.strip_footprint(Vector2(center.x, z_min), Vector2(center.x, z_max), size.x * 0.5),
+				"kind": "pavement",
+			})
 
 		if tid == "t2_hydro_canal_bed":
 			_append_hydro_canal_masonry(st, terrain_body, x_min, x_max, z_min, z_max, top_y)
@@ -1247,7 +1274,8 @@ func _build_terraced_terrain(
 				terraces,
 				exclusions,
 				base_col,
-				mat_id
+				mat_id,
+				vegetation_exclusions
 			)
 			curb_segment_count += int(detail_counts.get("curbs", 0))
 			drain_grate_count += int(detail_counts.get("grates", 0))
@@ -1310,6 +1338,12 @@ func _build_terraced_terrain(
 		if flat_fwd.length_squared() > 0.01:
 			flat_fwd = flat_fwd.normalized()
 			var flat_right: Vector3 = flat_fwd.cross(Vector3.UP).normalized()
+			var road_start: Vector3 = p_from - flat_fwd
+			var road_end: Vector3 = p_to + flat_fwd
+			vegetation_exclusions.append({
+				"polygon": GroundContacts.strip_footprint(Vector2(road_start.x, road_start.z), Vector2(road_end.x, road_end.z), width_m * 0.5),
+				"kind": "road",
+			})
 			var land_basis: Basis = Basis(flat_right, Vector3.UP, -flat_fwd)
 			var land_col: Color = r_col.lightened(0.05)
 			var plinth_col: Color = r_col.darkened(0.18)
@@ -1326,6 +1360,11 @@ func _build_terraced_terrain(
 					land_col,
 					Vector2(9.0, 0.75)
 				)
+				var landing_end: Vector3 = end_pt + flat_fwd * (out_sgn * 2.8)
+				vegetation_exclusions.append({
+					"polygon": GroundContacts.strip_footprint(Vector2(end_pt.x, end_pt.z), Vector2(landing_end.x, landing_end.z), (width_m + 1.2) * 0.5),
+					"kind": "pavement",
+				})
 				for side_sgn: float in [-1.0, 1.0]:
 					var plinth_ctr: Vector3 = end_pt + flat_fwd * (out_sgn * 1.1) + flat_right * (side_sgn * (width_m * 0.5 + 0.38)) + Vector3(0.0, 0.44, 0.0)
 					if _relief_v5_active and _v5_point_in_cut_polygons(plinth_ctr.x, plinth_ctr.z, 1.0):
@@ -1368,6 +1407,7 @@ func _build_terraced_terrain(
 	var terrain_mi: MeshInstance3D = MeshInstance3D.new()
 	terrain_mi.name = "CapitalTerraceMesh"
 	terrain_mi.mesh = terrain_mesh
+	terrain_mi.layers |= GroundContacts.RECEIVER_LAYER
 	terrain_mi.visibility_range_begin = 0.0
 	terrain_mi.visibility_range_end = 2800.0
 	terrain_mi.visibility_range_end_margin = 48.0
@@ -1394,6 +1434,7 @@ func _build_terraced_terrain(
 		terrain_mat.roughness = 0.88
 		terrain_mi.material_override = terrain_mat
 	_terrain_root.add_child(terrain_mi)
+	_terrain_root.set_meta(GroundContacts.FOOTPRINT_META, vegetation_exclusions)
 
 	return {
 		"terrace_count": terrace_count,
@@ -1566,7 +1607,8 @@ func _append_terrace_paving_and_accents(
 	all_terraces: Array,
 	exclusions: Array[Dictionary],
 	base_col: Color,
-	mat_id: float
+	mat_id: float,
+	vegetation_exclusions: Array[Dictionary]
 ) -> Dictionary:
 	var tid: String = str(t.get("id", ""))
 	if tid == "seabed_harbor_basin":
@@ -1595,6 +1637,16 @@ func _append_terrace_paving_and_accents(
 		var cz: float = (z_min + z_max) * 0.5
 		_append_flat_inlay_quad(st, cx - 5.0, cx + 5.0, z_min + 10.0, z_max - 10.0, top_y + 0.008, trail_col, Vector2(7.0, 0.25))
 		_append_flat_inlay_quad(st, x_min + 14.0, x_max - 14.0, cz - 4.0, cz + 4.0, top_y + 0.008, trail_col, Vector2(7.0, 0.25))
+		if span_z > 20.05:
+			vegetation_exclusions.append({
+				"polygon": GroundContacts.strip_footprint(Vector2(cx, z_min + 10.0), Vector2(cx, z_max - 10.0), 5.0),
+				"kind": "trail",
+			})
+		if span_x > 28.05:
+			vegetation_exclusions.append({
+				"polygon": GroundContacts.strip_footprint(Vector2(x_min + 14.0, cz), Vector2(x_max - 14.0, cz), 4.0),
+				"kind": "trail",
+			})
 		for gx: int in range(int(x_min) + 24, int(x_max) - 24, 48):
 			for gz: int in range(int(z_min) + 24, int(z_max) - 24, 48):
 				var pcol: Color = patch_col if ((gx + gz) % 96 == 0) else dark_patch
@@ -1659,8 +1711,8 @@ func _append_terrace_paving_and_accents(
 			seg_idx += 1
 
 		# Central courtyard stone inlay carpet + stepped 2-tier plaza edging plinths
-		_append_flat_inlay_quad(st, mid_x - plaza_hx, mid_x + plaza_hx, mid_z - plaza_hz, mid_z + plaza_hz, top_y + 0.006, inlay_warm, Vector2(mat_id, 0.0))
-		_append_flat_inlay_quad(st, mid_x - plaza_hx + 2.2, mid_x + plaza_hx - 2.2, mid_z - plaza_hz + 2.2, mid_z + plaza_hz - 2.2, top_y + 0.008, inlay_light, Vector2(mat_id, 0.0))
+		_append_flat_inlay_quad(st, mid_x - plaza_hx, mid_x + plaza_hx, mid_z - plaza_hz, mid_z + plaza_hz, top_y + 0.006, inlay_warm, Vector2(mat_id, 0.50))
+		_append_flat_inlay_quad(st, mid_x - plaza_hx + 2.2, mid_x + plaza_hx - 2.2, mid_z - plaza_hz + 2.2, mid_z + plaza_hz - 2.2, top_y + 0.008, inlay_light, Vector2(mat_id, 0.10))
 		if plaza_hx >= 18.0 and plaza_hz >= 16.0:
 			for s_sgn: float in [-1.0, 1.0]:
 				var edge_z_p: float = mid_z + s_sgn * (plaza_hz - 0.8)
@@ -1673,23 +1725,7 @@ func _append_terrace_paving_and_accents(
 						_append_terrace_box(st, Vector3(qx, top_y + 0.125, edge_z_p + s_sgn * 0.25), Vector3(qlen - 0.8, 0.10, 0.68), rim_col, Vector2(9.0, 0.50))
 						curbs_added += 1
 
-	# 3. Rhythmic ashlar paver bays across broad terraces so zero huge monochrome slabs remain
-	if span_x >= 60.0 and span_z >= 40.0:
-		var bay: float = 36.0 if span_x >= 200.0 else 24.0
-		var x_cur: float = x_min + curb_w + 6.0
-		var col_idx: int = 0
-		while x_cur + bay * 0.65 < x_max - curb_w - 4.0:
-			var z_cur: float = z_min + curb_w + 6.0
-			var row_idx: int = 0
-			while z_cur + bay * 0.65 < z_max - curb_w - 4.0:
-				var pcol: Color = inlay_light if ((col_idx + row_idx) % 2 == 0) else base_col.darkened(0.045)
-				_append_flat_inlay_quad(st, x_cur, x_cur + bay * 0.56, z_cur, z_cur + bay * 0.56, top_y + 0.005, pcol, Vector2(mat_id, 0.0))
-				z_cur += bay
-				row_idx += 1
-			x_cur += bay
-			col_idx += 1
-
-	# 4. Architectural cut-stone parapet walls & merlons along exposed terrace drop-offs
+	# Architectural cut-stone parapet walls & merlons along exposed terrace drop-offs
 	# (All street lanterns, bollards, planters, and street furniture are now real catalog props
 	# placed by SeedCityDresser — zero hardcoded 4-box fake lanterns or 2-box fake planters!)
 	if top_y >= 2.0 and span_x >= 32.0 and span_z >= 32.0:
@@ -2676,6 +2712,7 @@ func _build_border_corridor_dressing(
 			var bounds: AABB = hres.get("bounds", AABB()) as AABB
 			if bounds.size.length_squared() > 1e-4 and absf(bounds.position.y) <= 2.0:
 				hnode.position.y = pos.y - bounds.position.y + 0.012
+			Fixtures.register_hydrated(hnode, hres, "city")
 		for it: Variant in (hres.get("interactables", []) as Array):
 			_interactables.append(it)
 
@@ -2708,6 +2745,7 @@ func _build_border_corridor_dressing(
 			groups_by_zone_eid[gkey] = {"zone_id": zid, "entry_id": eid, "items": []}
 		(groups_by_zone_eid[gkey]["items"] as Array).append(srec)
 
+	var fixture_pool := Fixtures.pool_for(_borders_root)
 	for gkey_raw: Variant in groups_by_zone_eid.keys():
 		var grp: Dictionary = groups_by_zone_eid[gkey_raw] as Dictionary
 		var zid: String = str(grp["zone_id"])
@@ -2725,8 +2763,14 @@ func _build_border_corridor_dressing(
 		var parts: Array = proto.get("parts", []) as Array
 		var lod1_parts: Array = proto.get("lod1_parts", []) as Array
 		var lod2_parts: Array = proto.get("lod2_parts", []) as Array
+		var fixture_sockets: Array[Dictionary] = proto["fixture_sockets"]
+		var fixture_visual_xf: Transform3D = proto["fixture_visual_xform"]
+		var fixtures_pending := fixture_pool != null and not fixture_sockets.is_empty()
+		var dim_baked_emission := fixtures_pending and bool(proto["fixture_material"])
 		var bounds: AABB = proto.get("bounds", AABB(Vector3(-0.5, 0.0, -0.5), Vector3(1.0, 1.0, 1.0))) as AABB
 		var ground_lift: float = (-bounds.position.y + 0.012) if (bounds.size.length_squared() > 1e-4 and absf(bounds.position.y) <= 2.0) else 0.012
+		var first_placement_idx := _border_placed_props.size()
+		var instance_transforms: Array[Transform3D] = []
 
 		for item_raw: Variant in items:
 			var srec: Dictionary = item_raw as Dictionary
@@ -2734,6 +2778,9 @@ func _build_border_corridor_dressing(
 			var rot_y: float = float(srec["rot_y"])
 			var scale_f: float = float(srec.get("scale", 1.0))
 			var ckey: String = str(srec["corridor"])
+			instance_transforms.append(Transform3D(
+				Basis(Vector3.UP, rot_y).scaled(Vector3.ONE * scale_f), pos + Vector3.UP * ground_lift
+			))
 			static_count += 1
 			corridor_counts[ckey] = int(corridor_counts.get(ckey, 0)) + 1
 			zone_counts[zid] = int(zone_counts.get(zid, 0)) + 1
@@ -2782,6 +2829,12 @@ func _build_border_corridor_dressing(
 			var part_local_xf: Transform3D = part.get("local_xform", Transform3D.IDENTITY) as Transform3D
 			var lod1_mesh: Mesh = _match_border_lod_mesh(part_mesh, part_local_xf, part_idx, lod1_parts)
 			var lod2_mesh: Mesh = _match_border_lod_mesh(lod1_mesh, part_local_xf, part_idx, lod2_parts)
+			if dim_baked_emission:
+				var fixture_mesh := fixture_pool.fixture_mesh(part_mesh)
+				var fixture_lod1 := fixture_mesh if lod1_mesh == part_mesh else fixture_pool.fixture_mesh(lod1_mesh)
+				lod2_mesh = fixture_lod1 if lod2_mesh == lod1_mesh else fixture_pool.fixture_mesh(lod2_mesh)
+				part_mesh = fixture_mesh
+				lod1_mesh = fixture_lod1
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.mesh = part_mesh
@@ -2791,15 +2844,7 @@ func _build_border_corridor_dressing(
 			var batch_aabb: AABB = AABB()
 			var has_batch_aabb: bool = false
 			for inst_i: int in range(items.size()):
-				var srec: Dictionary = items[inst_i] as Dictionary
-				var pos: Vector3 = srec["pos"] as Vector3
-				var rot_y: float = float(srec["rot_y"])
-				var scale_f: float = float(srec.get("scale", 1.0))
-				var inst_xf := Transform3D(
-					Basis(Vector3.UP, rot_y).scaled(Vector3(scale_f, scale_f, scale_f)),
-					pos + Vector3(0.0, ground_lift, 0.0)
-				)
-				var final_xf: Transform3D = inst_xf * part_local_xf
+				var final_xf: Transform3D = instance_transforms[inst_i] * part_local_xf
 				mm.set_instance_transform(inst_i, final_xf)
 				var wb: AABB = final_xf * part_local_aabb
 				if not has_batch_aabb:
@@ -2834,6 +2879,12 @@ func _build_border_corridor_dressing(
 			mmi.set_meta("hlod_mesh_lod1", lod1_mesh)
 			mmi.set_meta("hlod_mesh_lod2", lod2_mesh)
 			_borders_root.add_child(mmi)
+			if fixtures_pending:
+				for inst_i: int in range(items.size()):
+					var placement_id: String = _border_placed_props[first_placement_idx + inst_i]["id"]
+					var placement_xf := instance_transforms[inst_i] * fixture_visual_xf
+					fixture_pool.register_fixture(mmi, eid, placement_id, placement_xf, fixture_sockets, "city")
+				fixtures_pending = false
 			mm_batches += 1
 
 	return {
@@ -3069,22 +3120,34 @@ func _extract_border_multimesh_lods(hydrator: SeedAssetHydrator, entry_id: Strin
 	var parts: Array[Dictionary] = []
 	var lod1_parts: Array[Dictionary] = []
 	var lod2_parts: Array[Dictionary] = []
+	var ok := bool(hres.get("ok", false))
+	var meta: Dictionary = hres.get("meta", {})
+	var fixture_sockets: Array[Dictionary] = []
+	var fixture_visual_xform := Transform3D.IDENTITY
 	var root_node: Node3D = hres.get("node", null) as Node3D
 	if root_node != null and is_instance_valid(root_node):
 		_collect_border_visible_parts(root_node, Transform3D.IDENTITY, parts)
 		_collect_border_lod_tier_parts(root_node, 1, lod1_parts)
 		_collect_border_lod_tier_parts(root_node, 2, lod2_parts)
+		if ok and src != "fallback" and not bool(hres.get("fallback_resolved", false)):
+			fixture_sockets = Fixtures.sockets_for(entry_id, meta)
+			var visual := root_node.get_child(0) as Node3D if root_node.get_child_count() > 0 else null
+			if visual != null:
+				fixture_visual_xform = visual.transform
 		if root_node.get_parent() != null:
 			root_node.get_parent().remove_child(root_node)
 		root_node.free()
 	return {
-		"ok": bool(hres.get("ok", false)),
+		"ok": ok,
 		"entry_id": entry_id,
 		"hydrated_from": src,
 		"bounds": bounds,
 		"parts": parts,
 		"lod1_parts": lod1_parts,
 		"lod2_parts": lod2_parts,
+		"fixture_sockets": fixture_sockets,
+		"fixture_visual_xform": fixture_visual_xform,
+		"fixture_material": not fixture_sockets.is_empty() and Fixtures.should_control_baked_emission(entry_id, meta),
 	}
 
 

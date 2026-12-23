@@ -33,6 +33,8 @@ import { encodeCvox } from './lib/voxel-pack-format.mjs';
 import { inspectGlb, validateGlbHeader, writeGlb } from './lib/glb-writer.mjs';
 import { downsampleVoxelGrid, pageFaces } from './lib/atlas-greedy-mesher.mjs';
 import { captureParts } from './lib/part-capture.mjs';
+import { extractFixtureSidecars } from './lib/fixture-sidecars.mjs';
+import { inspectCraftBuild } from '../../src/core/VoxelV3SurfaceCraft.js';
 import { validateBundleIndex, writeBundle } from './lib/asset-manifest.mjs';
 import {
   isArchitecturalCategory,
@@ -43,7 +45,7 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 const DEFAULT_MAX_GLB_BYTES = 5 * 1024 * 1024;
 const DEFAULT_LOD_STEPS = Object.freeze([1, 2, 4]);
 export const EXPORT_META_SCHEMA_VERSION = 1;
-export const EXPORT_SIDECAR_REVISION = 2;
+export const EXPORT_SIDECAR_REVISION = 3;
 
 let cachedManifestData = null;
 const cachedPackModules = new Map();
@@ -2095,7 +2097,7 @@ export async function exportSingleAsset(targetSpec, options = {}) {
         });
       },
     };
-    const handle = resolved.buildFn(ctx);
+    const handle = inspectCraftBuild(resolved.entryId, ctx, resolved.buildFn);
     if (strictMaterials) requireCoverage(capturedGrids, `LOD${lodLevel}`);
     return { handle, capturedGrids, strippedStaticWaterVoxels };
   }
@@ -2107,6 +2109,7 @@ export async function exportSingleAsset(targetSpec, options = {}) {
   if (!lod0.capturedGrids || lod0.capturedGrids.length === 0) {
     throw new Error(`Missing required LOD0: no VoxelCraftGrid captured for "${resolved.entryId}"`);
   }
+  const fixtures = extractFixtureSidecars(lod0.handle, resolved.entry, resolved.rawEntry, resolved.mod);
   const partGraph = captureParts(lod0.handle, lod0.capturedGrids);
   const mergedGrid = mergeCapturedGrids(lod0.capturedGrids);
   const semanticCoverage = strictMaterials ? requireCoverage(mergedGrid, 'CVOX') : null;
@@ -2564,6 +2567,7 @@ export async function exportSingleAsset(targetSpec, options = {}) {
     },
     semanticMaterials,
     ...receipt,
+    ...fixtures,
     sockets,
     interactionSockets,
     atomicSpec,

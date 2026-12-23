@@ -30,6 +30,8 @@ const MAX_NEAR_TERRAIN_TRIS: int = 250000
 const MAX_HORIZON_TRIS: int = 120000
 const MAX_FOLIAGE_TRIS: int = 250000
 const MAX_COMMIT_P95_MS: float = 2.0
+const STREAM_SETTLE_TIMEOUT_MS: int = 90000
+const QUALITY_SEQUENCE: Array[String] = ["Low", "Medium", "High", "Ultra", "High"]
 
 const POS_MARKET: Vector3 = Vector3(-180.0, 12.0, -370.0)
 const POS_ARCH_UNDER: Vector3 = Vector3(-324.0, 15.0, -389.0)
@@ -46,7 +48,7 @@ var _baseline_orphans: int = 0
 var _baseline_root_children: int = 0
 
 var _world: SeedWorldMain = null
-var _settle_ticks: int = 0
+var _boot_settle_started_ms: int = -1
 var _traversal_pts: Array[Vector3] = []
 var _traversal_idx: int = 0
 var _traversal_jolt_hits: int = 0
@@ -55,6 +57,10 @@ var _arch_verified: bool = false
 
 var _vault_substage: int = 0
 var _vault_wait_ticks: int = 0
+var _quality_settle_started_ms: int = -1
+var _quality_index: int = -1
+var _quality_baseline: Dictionary = {}
+var _tier_budgets: Dictionary = {}
 
 var _edit_substage: int = 0
 var _edit_pos: Vector3 = Vector3(-440.0, 30.0, -435.0)
@@ -86,7 +92,7 @@ func _physics_process(_delta: float) -> bool:
 				_phase = 6
 			else:
 				_phase = 1
-				_settle_ticks = 0
+				_boot_settle_started_ms = -1
 				_wait_frames = 1
 		1:
 			_phase_1_settle_and_verify_boot()
@@ -98,7 +104,6 @@ func _physics_process(_delta: float) -> bool:
 			_phase_4_edits_protected_and_unprotected()
 		5:
 			_phase_5_quality_tiers_budgets_and_legacy_v4()
-			_phase = 6
 		6:
 			_phase_6_teardown()
 			_phase = 7
@@ -200,14 +205,22 @@ func _phase_0_boot_v5_world() -> void:
 
 
 func _phase_1_settle_and_verify_boot() -> void:
-	var res: Dictionary = _pump_world_stream(POS_HYDRO_MILL, 1 if _settle_ticks == 0 else 0)
-	_settle_ticks += 1
+	var first_pump: bool = _boot_settle_started_ms < 0
+	if first_pump:
+		_boot_settle_started_ms = Time.get_ticks_msec()
+	var res: Dictionary = _pump_world_stream(POS_HYDRO_MILL, 1 if first_pump else 0)
 	var pending: int = int(res.get("pending_tiles", 0))
 	var staging: int = int(res.get("staging_tiles", 0))
 	var ready: int = int(res.get("ready_to_commit", 0))
-	if (pending > 0 or staging > 0 or ready > 0) and _settle_ticks < 900:
-		if ready == 0 and staging == 0:
-			OS.delay_msec(30)
+	var habitat_pending: int = int(res.get("habitat_pending", 0))
+	var hz: Horizon = _world.get_v5_horizon()
+	if not bool(res.get("ok", false)) or not is_instance_valid(hz):
+		_check(false, "Missing relief streamer or Horizon at boot, stream=%s" % res)
+		_phase = 6
+		return
+	# Horizon runs an independent job and can publish after the tile queue empties.
+	if pending > 0 or staging > 0 or ready > 0 or habitat_pending > 0 or not hz.is_geometry_ready():
+		_wait_for_stream_workers(res, hz, "Boot", _boot_settle_started_ms)
 		return
 
 	# 1. Verify ALL live Rust GDExtension nodes & v0.5 relief state (zero fallback!)
@@ -377,13 +390,17 @@ func _phase_3_vault_clearances() -> void:
 			OS.delay_msec(25)
 		return
 
+	# Use the same standing probe for both backends so a higher street layer
+	# cannot intercept the vault deck ray above the support query's origin.
+	var deck_probe_y: float = deck_y + 2.0
 	var u_sup: Dictionary = _world.sample_relief_support_v5(ctr.x, floor_y + 1.8, ctr.z, 4.0, 2.0)
-	var o_sup: Dictionary = _world.sample_relief_support_v5(ctr.x, deck_y + 2.0, ctr.z, 4.0, 2.0)
+	var o_sup: Dictionary = _world.sample_relief_support_v5(ctr.x, deck_probe_y, ctr.z, 4.0, 2.0)
 	_check(bool(u_sup.get("found", false)) and absf(float(u_sup.get("y_m", -999.0)) - floor_y) <= 0.75, "%s Rust support lower floor ~%.1f m (got %.2f m)" % [vid, floor_y, float(u_sup.get("y_m", -999.0))])
 	_check(bool(o_sup.get("found", false)) and absf(float(o_sup.get("y_m", -999.0)) - deck_y) <= 0.75, "%s Rust support upper deck ~%.1f m (got %.2f m)" % [vid, deck_y, float(o_sup.get("y_m", -999.0))])
 
 	var j_floor: Dictionary = _raycast_vertical(ctr.x, floor_y + 1.8, floor_y - 3.0, ctr.z)
-	var j_deck: Dictionary = _raycast_vertical(ctr.x, deck_y + 3.0, deck_y - 2.5, ctr.z)
+	var j_deck: Dictionary = _raycast_vertical(ctr.x, deck_probe_y, deck_y - 2.5, ctr.z)
+	var j_deck_high: Dictionary = _raycast_vertical(ctr.x, deck_y + 3.0, deck_y - 2.5, ctr.z)
 	var j_headroom: Dictionary = _raycast_vertical(ctr.x, floor_y + 0.5, floor_y + 3.3, ctr.z)
 	var j_ceil: Dictionary = _raycast_vertical(ctr.x, floor_y + 0.5, deck_y + 0.5, ctr.z)
 	var j_horiz: Dictionary = _raycast_3d(vs["walk_a"] as Vector3, vs["walk_b"] as Vector3)
@@ -401,6 +418,7 @@ func _phase_3_vault_clearances() -> void:
 	_metrics[vid] = {
 		"jolt_floor_y": snappedf(jf_y, 0.01),
 		"jolt_deck_y": snappedf(jd_y, 0.01),
+		"jolt_deck_ray_from_3m_above": _fmt_hit(j_deck_high),
 		"jolt_ceil_y": snappedf(jc_y, 0.01),
 		"jolt_horiz_clear": j_horiz.is_empty(),
 	}
@@ -485,63 +503,34 @@ func _phase_4_edits_protected_and_unprotected() -> void:
 
 
 func _phase_5_quality_tiers_budgets_and_legacy_v4() -> void:
-	# 5a. Quality Tier Matrix (`Low/Medium/High/Ultra`): 0 terrain/hydro/physics SHA-256 drift + Astra 10.3 budgets!
-	var ref_plan_digest: String = _world.get_terrain_plan_digest()
-	var ref_edit_rev: int = _world.get_terrain_edit_revision()
-	var ref_mill_digest: String = str(_world._runtime_node.call("mill_get_digest"))
-	var ref_sup_spawn: float = float(_world.sample_relief_support_v5(-324.0, 38.0, -468.0, 12.0, 2.0).get("y_m", -999.0))
-	var ref_sup_arch_u: float = float(_world.sample_relief_support_v5(-324.0, 16.8, -389.0, 4.0, 2.0).get("y_m", -999.0))
-	var ref_sup_arch_o: float = float(_world.sample_relief_support_v5(-324.0, 24.5, -389.0, 4.0, 2.0).get("y_m", -999.0))
-	var hab_hr: Node3D = _world._micro_landscape.call("get_habitat_renderer") as Node3D if (_world._micro_landscape != null and _world._micro_landscape.has_method("get_habitat_renderer")) else null
-	var ref_hab_ids: PackedInt64Array = hab_hr.call("get_authoritative_instance_ids") as PackedInt64Array if (hab_hr != null and hab_hr.has_method("get_authoritative_instance_ids")) else PackedInt64Array()
+	# Freeze the Hydro-Mill clock while stream work settles at a fixed focus.
+	# That isolates changes from quality switching from normal simulation ticks.
+	if _quality_settle_started_ms < 0:
+		_quality_settle_started_ms = Time.get_ticks_msec()
+		if _quality_index < 0:
+			_world.set_world_paused(true)
+	var stats: Dictionary = _pump_world_stream(POS_HYDRO_MILL, 0)
+	var hz: Horizon = _world.get_v5_horizon()
+	var label: String = "baseline" if _quality_index < 0 else QUALITY_SEQUENCE[_quality_index]
+	if not bool(stats.get("ok", false)) or not is_instance_valid(hz):
+		_check(false, "Missing terrain or Horizon during quality %s" % label)
+		_phase = 6
+		return
+	if int(stats["pending_tiles"]) > 0 or int(stats["habitat_pending"]) > 0 or not hz.is_geometry_ready():
+		_wait_for_stream_workers(stats, hz, "Quality %s" % label, _quality_settle_started_ms)
+		return
 
-	var tier_budgets: Dictionary = {}
-	for tier_name: String in ["Low", "Medium", "High", "Ultra", "High"]:
-		_world.set_quality_tier(tier_name)
-		_pump_world_stream(POS_HYDRO_MILL, 0)
-
-		var cur_plan: String = _world.get_terrain_plan_digest()
-		var cur_rev: int = _world.get_terrain_edit_revision()
-		var cur_mill: String = str(_world._runtime_node.call("mill_get_digest"))
-		var cur_spawn: float = float(_world.sample_relief_support_v5(-324.0, 38.0, -468.0, 12.0, 2.0).get("y_m", -999.0))
-		var cur_au: float = float(_world.sample_relief_support_v5(-324.0, 16.8, -389.0, 4.0, 2.0).get("y_m", -999.0))
-		var cur_ao: float = float(_world.sample_relief_support_v5(-324.0, 24.5, -389.0, 4.0, 2.0).get("y_m", -999.0))
-		var cur_hab_ids: PackedInt64Array = hab_hr.call("get_authoritative_instance_ids") as PackedInt64Array if (hab_hr != null and hab_hr.has_method("get_authoritative_instance_ids")) else PackedInt64Array()
-
-		_check(_world.get_generator_version() == 5, "Tier %s preserves generatorVersion == 5" % tier_name)
-		_check(cur_plan == ref_plan_digest, "Tier %s preserves bit-exact terrainPlanDigest" % tier_name)
-		_check(cur_rev == ref_edit_rev, "Tier %s preserves terrainEditRevision == %d" % [tier_name, ref_edit_rev])
-		_check(cur_mill == ref_mill_digest, "Tier %s preserves bit-exact mill_get_digest()" % tier_name)
-		_check(is_equal_approx(cur_spawn, ref_sup_spawn) and is_equal_approx(cur_au, ref_sup_arch_u) and is_equal_approx(cur_ao, ref_sup_arch_o), "Tier %s produces 0 authoritative terrain support drift" % tier_name)
-		_check(cur_hab_ids == ref_hab_ids, "Tier %s preserves 100%% identical habitat authoritative instance_id set" % tier_name)
-
-		var cam_far: float = _world.player.camera.far if (_world.player != null and _world.player.camera != null) else 0.0
-		var want_far: float = SeedPerfTelemetryV2.get_camera_far_for_tier(tier_name)
-		_check(is_equal_approx(cam_far, want_far), "Tier %s unified camera.far == %.1f m (got %.1f m)" % [tier_name, want_far, cam_far])
-
-		var ts_st: Dictionary = _world._terrain_streamer.call("get_relief_streaming_stats") as Dictionary
-		var hz: Horizon = _world.get_v5_horizon()
-		var hz_st: Dictionary = hz.get_ring_stats() if (hz != null and is_instance_valid(hz)) else {}
-		var hab_st: Dictionary = _world._micro_landscape.call("get_habitat_stats") as Dictionary if (_world._micro_landscape != null and _world._micro_landscape.has_method("get_habitat_stats")) else {}
-
-		var near_tris: int = int(ts_st.get("terrain_tris", 0))
-		var hz_tris: int = int(hz_st.get("total_triangles", 0))
-		var fol_tris: int = int(hab_st.get("estimated_visible_triangles", 0))
-		var p95_ms: float = float(ts_st.get("p95_commit_ms", 0.0))
-
-		_check(near_tris > 0 and near_tris <= MAX_NEAR_TERRAIN_TRIS, "Tier %s near_terrain_tris=%d <= %d" % [tier_name, near_tris, MAX_NEAR_TERRAIN_TRIS])
-		_check(hz_tris > 0 and hz_tris <= MAX_HORIZON_TRIS, "Tier %s horizon_tris=%d <= %d" % [tier_name, hz_tris, MAX_HORIZON_TRIS])
-		_check(fol_tris <= MAX_FOLIAGE_TRIS, "Tier %s foliage_tris=%d <= %d" % [tier_name, fol_tris, MAX_FOLIAGE_TRIS])
-		_check(p95_ms <= MAX_COMMIT_P95_MS, "Tier %s p95_commit_ms=%.3f <= %.1f ms" % [tier_name, p95_ms, MAX_COMMIT_P95_MS])
-
-		tier_budgets[tier_name] = {
-			"camera_far_m": cam_far,
-			"near_terrain_tris": near_tris,
-			"horizon_tris": hz_tris,
-			"foliage_tris": fol_tris,
-			"p95_commit_ms": snappedf(p95_ms, 0.001),
-		}
-	_metrics["tier_budgets"] = tier_budgets
+	if _quality_index < 0:
+		_quality_baseline = _quality_authority_snapshot()
+	else:
+		_audit_settled_tier(label, stats, hz)
+	_quality_index += 1
+	if _quality_index < QUALITY_SEQUENCE.size():
+		_world.set_quality_tier(QUALITY_SEQUENCE[_quality_index])
+		_quality_settle_started_ms = -1
+		return
+	_metrics["tier_budgets"] = _tier_budgets
+	_world.set_world_paused(false)
 
 	# 5b. Legacy v0.4 save (omitting generatorVersion) MUST load strictly into generatorVersion == 4!
 	var legacy_payload: Dictionary = {
@@ -574,7 +563,7 @@ func _phase_5_quality_tiers_budgets_and_legacy_v4() -> void:
 		},
 		"hydro_mill": {
 			"mill_state_json": str(_world._runtime_node.call("mill_get_state_json")),
-			"mill_digest_sha256": ref_mill_digest,
+			"mill_digest_sha256": _quality_baseline["mill_digest"],
 		},
 		"inventory": {"copper": 55, "flour_sacks": 0, "flour": 0, "water_vials": 1},
 		"weapon_bonus_pct": 0,
@@ -601,6 +590,72 @@ func _phase_5_quality_tiers_budgets_and_legacy_v4() -> void:
 	if FileAccess.file_exists(LEGACY_V4_SAVE_PATH):
 		DirAccess.remove_absolute(abs_p)
 	_completed_suite = true
+	_phase = 6
+
+
+func _wait_for_stream_workers(stats: Dictionary, horizon: Horizon, phase_label: String, started_ms: int) -> void:
+	var inflight: int = int(stats.get("inflight_tiles", 0))
+	var ready: int = int(stats.get("ready_to_commit", 0))
+	var staging: int = int(stats.get("staging_tiles", 0))
+	if Time.get_ticks_msec() - started_ms >= STREAM_SETTLE_TIMEOUT_MS:
+		_check(false, "%s timed out (loaded=%d queued=%d inflight=%d ready=%d staging=%d backlog=%d evictions=%d habitat_pending=%d horizon_pending=%s)" % [
+			phase_label, int(stats.get("loaded_tiles", 0)), int(stats.get("queued_tiles", 0)), inflight,
+			ready, staging, int(stats.get("ring_request_backlog", 0)), int(stats.get("pending_evictions", 0)),
+			int(stats.get("habitat_pending", 0)), horizon.has_pending_ring_job()])
+		_phase = 6
+	elif ready == 0 and staging == 0 and (inflight > 0 or horizon.has_pending_ring_job()):
+		OS.delay_msec(2)
+
+
+func _quality_authority_snapshot() -> Dictionary:
+	var hab_hr: Node3D = _world._micro_landscape.call("get_habitat_renderer") as Node3D if (_world._micro_landscape != null and _world._micro_landscape.has_method("get_habitat_renderer")) else null
+	return {
+		"plan_digest": _world.get_terrain_plan_digest(),
+		"edit_revision": _world.get_terrain_edit_revision(),
+		"mill_digest": str(_world._runtime_node.call("mill_get_digest")),
+		"supports": Vector3(
+			float(_world.sample_relief_support_v5(-324.0, 38.0, -468.0, 12.0, 2.0).get("y_m", -999.0)),
+			float(_world.sample_relief_support_v5(-324.0, 16.8, -389.0, 4.0, 2.0).get("y_m", -999.0)),
+			float(_world.sample_relief_support_v5(-324.0, 24.5, -389.0, 4.0, 2.0).get("y_m", -999.0))),
+		"habitat_ids": hab_hr.call("get_authoritative_instance_ids") as PackedInt64Array if (hab_hr != null and hab_hr.has_method("get_authoritative_instance_ids")) else PackedInt64Array(),
+	}
+
+
+func _audit_settled_tier(tier_name: String, terrain_stats: Dictionary, hz: Horizon) -> void:
+	var current: Dictionary = _quality_authority_snapshot()
+	var supports: Vector3 = current["supports"]
+	var ids: PackedInt64Array = current["habitat_ids"]
+	var reference_ids: PackedInt64Array = _quality_baseline["habitat_ids"]
+	_check(_world.get_generator_version() == 5, "Tier %s preserves generatorVersion == 5" % tier_name)
+	_check(current["plan_digest"] == _quality_baseline["plan_digest"], "Tier %s preserves bit-exact terrainPlanDigest" % tier_name)
+	_check(current["edit_revision"] == _quality_baseline["edit_revision"], "Tier %s preserves terrainEditRevision == %d" % [tier_name, _quality_baseline["edit_revision"]])
+	_check(current["mill_digest"] == _quality_baseline["mill_digest"], "Tier %s preserves bit-exact mill_get_digest()" % tier_name)
+	_check(supports.is_equal_approx(_quality_baseline["supports"]), "Tier %s produces 0 authoritative terrain support drift" % tier_name)
+	_check(ids == reference_ids, "Tier %s preserves 100%% identical habitat authoritative instance_id set (%d current, %d baseline)" % [tier_name, ids.size(), reference_ids.size()])
+
+	var cam_far: float = _world.player.camera.far if (_world.player != null and _world.player.camera != null) else 0.0
+	var want_far: float = SeedPerfTelemetryV2.get_camera_far_for_tier(tier_name)
+	_check(is_equal_approx(cam_far, want_far), "Tier %s unified camera.far == %.1f m (got %.1f m)" % [tier_name, want_far, cam_far])
+
+	var horizon_stats: Dictionary = hz.get_ring_stats()
+	var habitat_stats: Dictionary = _world._micro_landscape.call("get_habitat_stats") as Dictionary if (_world._micro_landscape != null and _world._micro_landscape.has_method("get_habitat_stats")) else {}
+	var near_tris: int = int(terrain_stats.get("terrain_tris", 0))
+	var hz_tris: int = int(horizon_stats.get("total_triangles", 0))
+	var fol_tris: int = int(habitat_stats.get("estimated_visible_triangles", 0))
+	var p95_ms: float = float(terrain_stats.get("p95_commit_ms", 0.0))
+
+	_check(near_tris > 0 and near_tris <= MAX_NEAR_TERRAIN_TRIS, "Tier %s near_terrain_tris=%d <= %d" % [tier_name, near_tris, MAX_NEAR_TERRAIN_TRIS])
+	_check(hz_tris > 0 and hz_tris <= MAX_HORIZON_TRIS, "Tier %s horizon_tris=%d <= %d" % [tier_name, hz_tris, MAX_HORIZON_TRIS])
+	_check(fol_tris <= MAX_FOLIAGE_TRIS, "Tier %s foliage_tris=%d <= %d" % [tier_name, fol_tris, MAX_FOLIAGE_TRIS])
+	_check(p95_ms <= MAX_COMMIT_P95_MS, "Tier %s p95_commit_ms=%.3f <= %.1f ms" % [tier_name, p95_ms, MAX_COMMIT_P95_MS])
+
+	_tier_budgets[tier_name] = {
+		"camera_far_m": cam_far,
+		"near_terrain_tris": near_tris,
+		"horizon_tris": hz_tris,
+		"foliage_tris": fol_tris,
+		"p95_commit_ms": snappedf(p95_ms, 0.001),
+	}
 
 
 func _phase_6_teardown() -> void:

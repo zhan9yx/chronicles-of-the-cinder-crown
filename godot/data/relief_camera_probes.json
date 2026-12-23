@@ -220,16 +220,16 @@
       "id": "V3",
       "group": "blueprint_view_cone",
       "source": "site_plan_metrics.json:viewCones:V3",
-      "stream_focus_pos": [92.0, 13.75, -412.0],
-      "pos": [92.0, 13.75, -412.0],
+      "stream_focus_pos": [103.0, 13.75, -428.0],
+      "pos": [103.0, 13.75, -428.0],
       "look_at": [216.0, 19.5, -384.0],
       "fov_deg": 65.0,
       "far_m": 2400.0,
       "expected_tier": "High",
-      "verified_ground_y_m": 12.01,
-      "verified_eye_clearance_m": 1.74,
+      "verified_ground_y_m": 12.0,
+      "verified_eye_clearance_m": 1.75,
       "target_landmarks": ["L06", "L07"],
-      "purpose": "Verify Tier 1 port market street hierarchy, Customs Arcade and 2-3F shophouse texture."
+      "purpose": "Verify Tier 1 port market street hierarchy, Customs Arcade and 2-3F shophouse texture from the open street south of the market fountain courtyard."
     },
     {
       "id": "V4",

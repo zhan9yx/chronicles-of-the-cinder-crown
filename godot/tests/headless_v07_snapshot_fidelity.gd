@@ -966,7 +966,6 @@ func _test_5_effective_lighting_horizon_divergence_and_unsupported() -> void:
 		"forward_plus_sdfgi",
 		"forward_plus_ssr",
 		"forward_plus_volumetric_fog",
-		"forward_plus_compositor_aerial",
 		"forward_plus_hdr_bloom_tonemap",
 		"custom_vertex_wind_sway",
 		"shader_backlit_subsurface_scattering",
@@ -975,6 +974,13 @@ func _test_5_effective_lighting_horizon_divergence_and_unsupported() -> void:
 	]
 	for req_id: String in required_unsup:
 		_check(unsup_ids.has(req_id), "T5 unsupported_features discloses " + req_id, str(unsup_ids.keys()))
+	# The fixture's legacy uniform dictionary is stale. Only an actual installed
+	# compositor or its explicit runtime readback should produce this warning.
+	_check(not unsup_ids.has("forward_plus_compositor_aerial"),
+		"T5 no phantom compositor inferred from legacy uniforms")
+	var legacy := SeedSceneSnapshotExporter.collect_unsupported_features(world, {}, {}, {"has_aerial_compositor": true})
+	_check(legacy.any(func(f: Dictionary) -> bool: return f.feature_id == "forward_plus_compositor_aerial"),
+		"T5 an installed legacy compositor still requires explicit disclosure")
 
 	_free_test_root(world)
 

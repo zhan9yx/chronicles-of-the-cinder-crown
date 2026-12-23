@@ -13,7 +13,10 @@
 //     and linear post-lighting `FOG` output helper (`seed_eval_aerial_fog_output`) so aerial haze
 //     is NEVER baked into `ALBEDO` before lighting.
 
-// Exact 7-uniform contract shared with `seed_terrain_triplanar_pbr.gdshader` (WP-050-L)
+// Ground-to-sun, published once per LightingFrame. No per-ring sun override.
+global uniform vec3 seed_sun_dir;
+#ifndef SEED_DISTANT_NATIVE
+// Standalone optical fallback for legacy water and calibration scenes.
 uniform bool aerial_fog_enabled = false;
 uniform float aerial_beta0 : hint_range(0.0, 0.01) = 0.00042;
 uniform float aerial_scale_height_m : hint_range(10.0, 4000.0) = 320.0;
@@ -21,6 +24,7 @@ uniform float aerial_near_start_m : hint_range(0.0, 2000.0) = 180.0;
 uniform vec3 aerial_sun_dir = vec3(0.35, 0.80, 0.48);
 uniform vec3 aerial_air_color : source_color = vec3(0.62, 0.74, 0.88);
 uniform vec3 aerial_sun_inscatter_color : source_color = vec3(0.98, 0.86, 0.68);
+#endif
 
 // Exact IEC 61966-2-1 sRGB to linear RGB conversion for vertex colors and sRGB-authored palettes.
 // Godot custom spatial shaders do NOT auto-linearize vertex `COLOR`, so converting once here
@@ -63,6 +67,7 @@ float seed_eval_strata_riser_mask(vec3 world_pos, float fault_offset_m, float be
 	return smoothstep(0.64, 0.90, phase) * (1.0 - smoothstep(0.95, 1.0, phase));
 }
 
+#ifndef SEED_DISTANT_NATIVE
 // Analytical average exponential factor `(1 - exp(-u)) / u` with Taylor-safe small-|u| branch.
 float seed_aerial_avg_exp_factor(float u) {
 	if (abs(u) > 0.001) {
@@ -129,7 +134,7 @@ vec3 seed_eval_aerial_air_color(
 	float day,
 	vec3 night_sky_col
 ) {
-	vec3 sun_n = (length(aerial_sun_dir) > 1e-4) ? normalize(aerial_sun_dir) : vec3(0.0, 1.0, 0.0);
+	vec3 sun_n = (length(seed_sun_dir) > 1e-4) ? normalize(seed_sun_dir) : vec3(0.0, 1.0, 0.0);
 	float cos_theta = dot(view_dir, sun_n);
 	float fwd_cos = max(cos_theta, 0.0);
 	float back_cos = max(-cos_theta, 0.0);
@@ -161,7 +166,7 @@ vec3 seed_eval_alpine_snow_rim(
 	float day
 ) {
 	vec3 n = (length(world_normal) > 1e-4) ? normalize(world_normal) : vec3(0.0, 1.0, 0.0);
-	vec3 sun_n = (length(aerial_sun_dir) > 1e-4) ? normalize(aerial_sun_dir) : vec3(0.0, 1.0, 0.0);
+	vec3 sun_n = (length(seed_sun_dir) > 1e-4) ? normalize(seed_sun_dir) : vec3(0.0, 1.0, 0.0);
 
 	float ndl = dot(n, sun_n);
 	float lit_t = smoothstep(-0.22, 0.68, ndl);
@@ -253,3 +258,4 @@ vec4 seed_eval_aerial_fog_output(
 	float fog_alpha = clamp(1.0 - T, 0.0, 1.0);
 	return vec4(fog_rgb_linear, fog_alpha);
 }
+#endif

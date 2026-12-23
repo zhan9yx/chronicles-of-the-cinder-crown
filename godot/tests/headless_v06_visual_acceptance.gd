@@ -42,6 +42,7 @@ var _world: SeedWorldMain = null
 var _cameras_by_id: Dictionary = {}
 var _cam_idx: int = 0
 var _settle_ticks: int = 0
+var _focus_start_ms: int = 0
 var _per_camera_metrics: Dictionary = {}
 var _horizon_p95_by_cam: Dictionary = {}
 var _foreground_proxy_details: Array[String] = []
@@ -151,22 +152,24 @@ func _phase_1_settle_and_measure_camera() -> void:
 	var pos_a: Array = cam_dict.get("pos", [0.0, 0.0, 0.0]) as Array
 	var cam_pos := Vector3(float(pos_a[0]), float(pos_a[1]), float(pos_a[2]))
 
-	# Settle independent near-field terrain + habitat around THIS camera
-	var ts: Node = _world._terrain_streamer
-	if ts != null and is_instance_valid(ts):
-		var res: Dictionary = {}
-		if ts.has_method("stream_relief_v6_around"):
-			res = ts.call("stream_relief_v6_around", cam_pos, 1 if _settle_ticks == 0 else 0, 2.0) as Dictionary
-		elif ts.has_method("stream_relief_around"):
-			res = ts.call("stream_relief_around", cam_pos, 1 if _settle_ticks == 0 else 0, 2.0) as Dictionary
-		_settle_ticks += 1
-		var pending: int = int(res.get("pending_tiles", 0))
-		var staging: int = int(res.get("staging_tiles", 0))
-		var ready: int = int(res.get("ready_to_commit", 0))
-		if (pending > 0 or staging > 0 or ready > 0) and _settle_ticks < 600:
-			if ready == 0 and staging == 0:
-				OS.delay_msec(20)
-			return
+	# Base tiles alone leave the old camera's building LOD, skirts and
+	# collision handoff in the scene. Use the same focus path as live play.
+	if _settle_ticks == 0:
+		var a: Array = cam_dict["look_at"]
+		var focus := Transform3D(Basis.IDENTITY, cam_pos).looking_at(Vector3(a[0], a[1], a[2]), Vector3.UP)
+		_world.request_visual_focus(focus, float(cam_dict["fov_deg"]), Vector2i(1280, 720))
+		_focus_start_ms = Time.get_ticks_msec()
+	_settle_ticks += 1
+	var pump := _world.pump_visual_work(4.0)
+	var state := _world.get_visual_readiness()
+	var settled := bool(state.get("ready", false)) and not _world.has_pending_visual_work()
+	if not settled and Time.get_ticks_msec() - _focus_start_ms < 90000:
+		if int(pump.get("base_committed", 0)) == 0 and int(pump.get("staging_finalized", 0)) == 0:
+			OS.delay_msec(15)
+		return
+	_check(settled, "[%s] live focus fully settled after %d ticks" % [cid, _settle_ticks])
+	_check(int(state.get("collision_handoff", {}).get("missing_collider_tiles", -1)) == 0,
+		"[%s] collision handoff complete" % cid)
 
 	# Recenter Horizon rings around THIS camera cleanly
 	var hz: Horizon = _world.get_v5_horizon()

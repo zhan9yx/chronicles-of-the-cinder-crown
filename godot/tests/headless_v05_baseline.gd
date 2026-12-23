@@ -14,11 +14,13 @@ extends SceneTree
 const WORLD_SCENE_PATH: String = "res://scenes/seed_world_main.tscn"
 const PROBES_JSON_PATH: String = "res://data/relief_camera_probes.json"
 const BASELINE_OUT_PATH: String = "user://v04_relief_baseline.json"
+const HORIZON_TIMEOUT_MS: int = 60000
 const REQUIRED_CAMERA_IDS: Array[String] = ["H1", "H2", "H3", "V1", "V2", "V3", "V4", "V5", "V6", "V7"]
 const MANDATORY_LANDMARKS: Array[String] = ["L18", "L20", "L17", "L19", "L08"]
 
 var _phase: int = 0
 var _phys_frames: int = 0
+var _horizon_deadline_ms: int = 0
 var _teardown_frames: int = 0
 var _checks: int = 0
 var _failures: Array[String] = []
@@ -39,14 +41,27 @@ func _physics_process(_delta: float) -> bool:
 	match _phase:
 		0:
 			_phase_boot_world()
+			_horizon_deadline_ms = Time.get_ticks_msec() + HORIZON_TIMEOUT_MS
 			_phase = 1
 		1:
 			_phys_frames += 1
-			if _phys_frames >= 15:
+			if _phys_frames < 15:
+				return false
+			# Budgeted generation may still be building the initial ring set.
+			# Keep the real camera focus and let the normal streamer publish it.
+			var hz: Horizon = _world.get_v5_horizon() if is_instance_valid(_world) else null
+			if not is_instance_valid(hz):
+				_check(false, "Missing live Horizon controller")
+			elif hz.is_geometry_ready():
 				_phase_run_probe_and_verify()
-				_phase_teardown()
-				_phase = 2
-				_teardown_frames = 0
+			elif Time.get_ticks_msec() >= _horizon_deadline_ms:
+				_check(false, "Horizon geometry timeout after %d ms, pending=%s stats=%s" % [HORIZON_TIMEOUT_MS, hz.has_pending_ring_job(), hz.get_ring_stats()])
+			else:
+				_world.pump_visual_work(4.0)
+				return false
+			_phase_teardown()
+			_phase = 2
+			_teardown_frames = 0
 		2:
 			_teardown_frames += 1
 			if _teardown_frames >= 3:

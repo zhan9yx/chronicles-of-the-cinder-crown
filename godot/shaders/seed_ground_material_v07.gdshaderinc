@@ -908,6 +908,7 @@ void seed_gnd_eval_wetness_response(
 	float global_wetness,
 	float waterline_y_m,
 	float wet_band_h_m,
+	float shore_exposure,
 	float macro_wet_01,
 	float patch_wet_01,
 	float dry_rough,
@@ -922,10 +923,11 @@ void seed_gnd_eval_wetness_response(
 ) {
 	float above_water = max(world_pos.y - waterline_y_m, 0.0);
 	float band_h = max(wet_band_h_m, 0.25);
-	float shore_capillary = 1.0 - smoothstep(band_h * 0.08, band_h, above_water);
+	float shore_capillary = (1.0 - smoothstep(band_h * 0.08, band_h, above_water)) * clamp(shore_exposure, 0.0, 1.0);
 	float tide_mod = 0.78 + 0.22 * patch_wet_01;
 	float drainage = smoothstep(0.26, 0.74, macro_wet_01 * 0.56 + patch_wet_01 * 0.44);
-	float runoff_wet = clamp(v07_ground_cover_runoff * mix(0.16, 1.0, drainage), 0.0, 1.0);
+	float water_supply = max(max(sem_wetness, global_wetness), shore_capillary);
+	float runoff_wet = clamp(v07_ground_cover_runoff * drainage * water_supply, 0.0, 1.0);
 	float rain_up = 0.45 + 0.55 * clamp(world_normal.y, 0.0, 1.0);
 
 	float eff_wet = clamp(
@@ -944,8 +946,30 @@ void seed_gnd_eval_wetness_response(
 	float wet_spec_target = mix(0.58, 0.88, clamp(v07_ground_wet_spec_boost, 0.0, 1.0));
 	out_roughness = mix(dry_rough, target_wet_r, eff_wet * 0.90);
 	out_specular = mix(dry_spec, wet_spec_target, eff_wet * 0.88);
-	out_clearcoat = clamp(eff_wet * 0.58 * clamp(v07_ground_wet_spec_boost, 0.0, 1.0), 0.0, 0.65);
+	out_clearcoat = smoothstep(0.63, 0.96, eff_wet) * 0.58 * clamp(v07_ground_wet_spec_boost, 0.0, 1.0);
 	out_clearcoat_rough = mix(0.24, 0.06, eff_wet);
+}
+
+void seed_gnd_limit_porous_sheen(float porous, inout float roughness, inout float specular, inout float coat) {
+	float porosity = clamp(porous, 0.0, 1.0);
+	roughness = mix(roughness, max(roughness, 0.87), porosity);
+	specular = mix(specular, min(specular, 0.17), porosity);
+	coat *= 1.0 - porosity;
+}
+
+// Meter-scale repairs and dust keep the dressed stone legible after joints fade.
+// Edge and wear come from the built cross-section where the mesh supplies it.
+void seed_gnd_apply_paving_weathering(
+	float macro_geo, float patch, float edge, float wear, float metal,
+	inout vec3 stone, inout float roughness
+) {
+	float repair = smoothstep(0.42, 0.68, patch * 0.56 + macro_geo * 0.44);
+	float stone_weight = 1.0 - clamp(metal, 0.0, 1.0);
+	vec3 weathered = mix(vec3(0.79, 0.82, 0.84), vec3(1.16, 1.12, 1.04), repair);
+	stone *= mix(vec3(1.0), weathered, stone_weight);
+	float dust = edge * (0.34 + 0.30 * patch) * (1.0 - wear * 0.60) * stone_weight;
+	stone = mix(stone, stone * 0.63 + vec3(0.019, 0.011, 0.005), dust);
+	roughness = mix(roughness, max(roughness, 0.84), dust * 0.72);
 }
 
 // -----------------------------------------------------------------------------

@@ -5,7 +5,7 @@ render_mode cull_back, depth_draw_opaque, blend_mix;
 #include "res://shaders/seed_ground_material_v07.gdshaderinc"
 
 // WP-060-G + WP-050-L + WP-V03-TERRAIN-PBR:
-// Linear-Space Triplanar Geological-Strata PBR Terrain Shader with Post-Lighting HDR FOG
+// Linear-space triplanar geological-strata PBR terrain.
 // Shared seamlessly across:
 //   - v0.5/v0.6 multi-span relief terrain chunks (CUSTOM0/CUSTOM1 semantic material channels)
 //   - Legacy v0.4 SeedTerrainStreamer Ring 0 chunks (vertex-color fallback, 100% compatible)
@@ -14,8 +14,7 @@ render_mode cull_back, depth_draw_opaque, blend_mix;
 //
 // v0.6.0 Material Unity Upgrades (WP-060-G):
 //   - Exact IEC srgb_to_linear() on ALL vertex colors & authored geological/botanical sRGB palettes.
-//   - Aerial perspective moved OUT of ALBEDO and strictly into Godot 4 post-lighting HDR `FOG`
-//     (ZERO N dot L / shadow darkening of the air column; ZERO lighting baked into ALBEDO).
+//   - Atmosphere is supplied by WorldEnvironment after terrain lighting.
 //   - Multi-scale world-space macro geological breakup (> 50 m: 62 m / 145 m / 270 m wavelengths).
 //   - Distance-filtered procedural cobble & strata anti-aliasing (fwidth + 60-180 m attenuation).
 //   - Calibrated PBR roughness/specular (stone 0.58-0.78, wet stone 0.18-0.32, grass 0.68-0.82).
@@ -43,7 +42,9 @@ uniform float semantic_moss_strength : hint_range(0.0, 1.5) = 1.0;
 uniform float semantic_contact_ao_strength : hint_range(0.0, 1.0) = 0.78;
 uniform float alpine_snowline_m : hint_range(80.0, 320.0) = 178.0;
 
-// Legacy v0.4 atmospheric haze uniforms (active ONLY when `aerial_fog_enabled == false`, routed to FOG)
+global uniform vec3 seed_sun_dir;
+
+// Legacy snapshot and tooling parameters. Native fog owns terrain atmosphere.
 uniform float aerial_haze_start_m : hint_range(120.0, 2400.0) = 360.0;
 uniform float aerial_haze_end_m : hint_range(800.0, 6000.0) = 4500.0;
 uniform float aerial_haze_strength : hint_range(0.0, 0.88) = 0.62;
@@ -54,8 +55,6 @@ uniform vec3 sun_direction = vec3(0.35, 0.80, 0.48);
 uniform float daylight_factor : hint_range(0.0, 1.0) = 1.0;
 uniform float is_horizon_ring : hint_range(0.0, 1.0) = 0.0;
 
-// Unified v0.5/v0.6 Aerial-Perspective Contract (Astra Section 6.2, wired by WP-050-O / WP-060-R)
-// Exact optical depth integral over [aerial_near_start_m, d] routed strictly to Godot 4 `FOG`.
 uniform bool aerial_fog_enabled = false;
 uniform float aerial_beta0 : hint_range(0.0, 0.01) = 0.00042;
 uniform float aerial_scale_height_m : hint_range(10.0, 4000.0) = 320.0;
@@ -343,39 +342,6 @@ float eval_masonry_cobble_pattern(
 	return h;
 }
 
-// Exact Astra Section 6.2 height-exponential atmospheric aerial perspective integral:
-//   T(d, h) = exp(-integral_{d0}^{d} beta0 * exp(-h(s) / H_a) ds)
-// Returns Godot 4 post-lighting linear HDR `FOG = vec4(aerial_color_linear, 1.0 - T)`
-// so atmospheric in-scattering is NEVER baked into ALBEDO or shadowed by N dot L.
-vec4 eval_aerial_perspective(
-	vec3 cam_pos,
-	vec3 frag_pos,
-	float day,
-	out float out_transmittance
-) {
-	return seed_eval_post_lighting_aerial_fog(
-		cam_pos,
-		frag_pos,
-		aerial_fog_enabled,
-		aerial_beta0,
-		aerial_scale_height_m,
-		aerial_near_start_m,
-		aerial_sun_dir,
-		aerial_air_color,
-		aerial_sun_inscatter_color,
-		aerial_haze_start_m,
-		aerial_haze_end_m,
-		aerial_haze_strength,
-		horizon_sky_color,
-		night_sky_color,
-		sun_haze_color,
-		sun_direction,
-		day,
-		is_horizon_ring,
-		out_transmittance
-	);
-}
-
 void vertex() {
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -462,7 +428,8 @@ void fragment() {
 	float final_clearcoat = 0.0;
 	float final_clearcoat_rough = 0.18;
 	float top_micro_for_rough = 0.5;
-	float day = clamp(daylight_factor, 0.0, 1.0);
+	float surface_porosity = 0.0;
+	float day = smoothstep(-0.08, 0.26, seed_sun_dir.y);
 
 	vec3 reg_foliage_lin = seed_regional_foliage_tint_linear(regional_style_preset);
 	vec3 reg_paving_lin = seed_regional_paving_tint_linear(regional_style_preset);
@@ -547,6 +514,7 @@ void fragment() {
 			w_moss_duff *= 1.0 + gain;
 			w_cobble -= loss;
 		}
+		surface_porosity = clamp(w_grass + w_moss_duff + w_sand * 0.70, 0.0, 1.0);
 
 		// Normalized |normal|^4 triplanar projection weights
 		vec3 tri_w4 = pow(abs(wn), vec3(4.0));
@@ -1062,6 +1030,11 @@ void fragment() {
 			}
 		}
 
+		if (w_cobble > 0.01) {
+			seed_gnd_apply_paving_weathering(gnd_macro_geo, gnd_patch_intrusion,
+				shoulder * 1.6, cobble_wear, cobble_metal, cobble_col, cobble_pat_rough);
+		}
+
 		// Combine all linear semantic material layers cleanly (weights sum to 1.0)
 		final_albedo = grass_col * w_grass
 			+ rock_col * w_rock
@@ -1130,6 +1103,7 @@ void fragment() {
 			wetness_global,
 			eff_waterline,
 			eff_wet_band,
+			w_sand + w_rock * 0.66 + w_cobble * 0.65,
 			gnd_macro_wet,
 			gnd_patch_moss,
 			final_rough,
@@ -1201,6 +1175,7 @@ void fragment() {
 			0.0, 1.0
 		);
 		float rock_w = clamp(1.0 - clamp(grass_w + warm_sand + snow_w, 0.0, 1.0), 0.0, 1.0);
+		surface_porosity = clamp(grass_w + warm_sand * 0.70, 0.0, 1.0);
 
 		// Convert legacy vertex color strictly to linear space
 		vec3 base_col = srgb_to_linear(base_col_srgb);
@@ -1439,6 +1414,7 @@ void fragment() {
 			wetness_global,
 			v07_ground_waterline_y_m,
 			max(v07_ground_wet_band_height_m, wet_shore_height_m),
+			warm_sand + rock_w * 0.66,
 			gnd_macro_wet,
 			gnd_patch_moss,
 			final_rough,
@@ -1460,23 +1436,20 @@ void fragment() {
 		}
 	}
 
-	// =========================================================================
-	// POST-LIGHTING HDR AERIAL PERSPECTIVE -> GODOT 4 `FOG` OUTPUT
-	// Strictly separated from ALBEDO so N dot L & shadow maps never darken haze!
-	// =========================================================================
-	float transmittance = 1.0;
-	vec4 aerial_fog_out = eval_aerial_perspective(
-		CAMERA_POSITION_WORLD, v_world_pos, day, transmittance
-	);
+	float landform = seed_reg_terrain_landform(v_world_pos, wn, cam_dist);
+	float relief_depth = mix(0.18, 0.055, surface_porosity) * relief_strength;
+	vec3 landform_normal = seed_reg_relief_normal(v_world_pos, wn, landform * relief_depth);
+	final_world_n = normalize(final_world_n + landform_normal - wn);
+	final_albedo *= 1.0 + landform * mix(0.52, 0.38, surface_porosity);
+	seed_gnd_limit_porous_sheen(surface_porosity, final_rough, final_spec, final_clearcoat);
 
 	NORMAL = normalize((VIEW_MATRIX * vec4(final_world_n, 0.0)).xyz);
 	ALBEDO = clamp(final_albedo, vec3(0.004), vec3(0.95));
-	ROUGHNESS = clamp(final_rough + (top_micro_for_rough - 0.5) * 0.04 * micro_fade, 0.14, 0.86);
+	ROUGHNESS = clamp(final_rough + (top_micro_for_rough - 0.5) * 0.04 * micro_fade * (1.0 - surface_porosity), 0.14, 0.94);
 	METALLIC = clamp(final_metal, 0.0, 1.0);
-	SPECULAR = clamp(final_spec, 0.22, 0.96);
+	SPECULAR = clamp(final_spec, 0.0, 0.96);
 	AO = clamp(final_ao, 0.22, 1.0);
 	AO_LIGHT_AFFECT = final_ao_light_affect;
 	CLEARCOAT = clamp(final_clearcoat, 0.0, 1.0);
 	CLEARCOAT_ROUGHNESS = clamp(final_clearcoat_rough, 0.04, 1.0);
-	FOG = aerial_fog_out;
 }

@@ -18,6 +18,7 @@ extends Node3D
 ##
 ## Strictly zero BoxMesh primitives, zero fallbacks, zero orphan leaks on cleanup.
 
+const Fixtures = preload("res://scripts/seed_fixture_library.gd")
 const SLICE_X_MIN: float = -380.0
 const SLICE_X_MAX: float = -260.0
 const SLICE_Z_MIN: float = -545.0
@@ -398,6 +399,9 @@ func compose_slice(
 			if src == "fallback":
 				fallback_count += 1
 			var cnode: Node3D = hres.get("node", null) as Node3D
+			if cnode != null:
+				Fixtures.register_hydrated(cnode, hres, "city")
+				Fixtures.mount_wall_sconce(cnode, hres, eff_h, "city")
 			if cnode != null and world_stream != null and world_stream.has_method("get_hlod"):
 				var hlod_ref: Variant = world_stream.call("get_hlod")
 				if hlod_ref is MegacityHlod and is_instance_valid(hlod_ref):
@@ -409,6 +413,17 @@ func compose_slice(
 				"pos": pos,
 				"hydrated_from": src,
 			})
+	elif world_stream != null and world_stream.has_method("get_pilot_buildings_v5"):
+		for building: Dictionary in world_stream.call("get_pilot_buildings_v5"):
+			var node := building.get("node") as Node3D
+			if is_instance_valid(node):
+				var result := {
+					"ok": true,
+					"entry_id": building["entry_id"],
+					"hydrated_from": building["hydrated_from"],
+					"fallback_resolved": bool(node.get_meta("fallback_resolved", false)),
+				}
+				Fixtures.mount_wall_sconce(node, result, eff_h, "city")
 
 	# 2. Build sculpted architectural stonework for all 5 zones (ZERO BoxMesh!)
 	#    - Forecourt cobblestone curb steps & lantern plinths
@@ -730,6 +745,7 @@ func _populate_five_zone_curated_props(hydrator: SeedAssetHydrator) -> int:
 		{"zone": "spawn_forecourt", "id": "c10_urb_twinarm_iron_lamppost", "pos": Vector3(-310.5, 34.0, -463.5), "yaw": -45.0},
 		{"zone": "spawn_forecourt", "id": "c10_urb_brass_windproof_lamp", "pos": Vector3(-333.5, 34.0, -472.5), "yaw": 90.0},
 		{"zone": "spawn_forecourt", "id": "c10_urb_brass_windproof_lamp", "pos": Vector3(-310.0, 34.0, -471.5), "yaw": -90.0},
+		{"zone": "spawn_forecourt", "id": "c10_run_stone_hand_brazier", "pos": Vector3(-332.0, 34.0, -475.4), "yaw": 24.0},
 		{"zone": "spawn_forecourt", "id": "c10_urb_striped_market_awning", "pos": Vector3(-336.5, 34.0, -468.0), "yaw": 90.0, "interactive": true, "kind": "market_stall", "label": "磨坊早市商棚", "hint": "按 E 选购鲜果面点"},
 		{"zone": "spawn_forecourt", "id": "c10_urb_burlap_grain_pallet", "pos": Vector3(-336.5, 34.0, -471.2), "yaw": 12.0},
 		{"zone": "spawn_forecourt", "id": "c10_urb_oak_ale_cask_stack", "pos": Vector3(-336.5, 34.0, -464.8), "yaw": -18.0},
@@ -787,6 +803,7 @@ func _populate_five_zone_curated_props(hydrator: SeedAssetHydrator) -> int:
 		{"zone": "tomas_courtyard", "id": "c10_urb_oak_ale_cask_stack", "pos": Vector3(-304.2, 34.0, -477.5), "yaw": 25.0},
 		{"zone": "tomas_courtyard", "id": "c10_urb_tinbucket_yoke_set", "pos": Vector3(-310.2, 34.0, -488.2), "yaw": -20.0},
 		{"zone": "tomas_courtyard", "id": "c10_rdw_shaded_traveler_bench", "pos": Vector3(-297.5, 34.0, -490.5), "yaw": -90.0},
+		{"zone": "tomas_courtyard", "id": "c3_ca_furn_geothermal_slag_brazier_lamp", "pos": Vector3(-296.0, 34.0, -486.2), "yaw": -15.0},
 		{"zone": "tomas_courtyard", "id": "c4_ca_furn_double_horn_mithril_anvil_station", "pos": Vector3(-289.2, 34.0, -495.2), "yaw": 45.0, "interactive": true, "kind": "workbench", "label": "双角打铁砧台", "hint": "按 E 锻打农具与铁件"},
 		{"zone": "tomas_courtyard", "id": "c11_mch_twin_gear_bellows_forge", "pos": Vector3(-288.2, 34.0, -498.5), "yaw": 120.0, "interactive": true, "kind": "workbench", "label": "风箱锻冶熔炉", "hint": "按 E 生火锻造"},
 
@@ -879,6 +896,7 @@ func _populate_five_zone_curated_props(hydrator: SeedAssetHydrator) -> int:
 			var b: AABB = hres.get("bounds", AABB()) as AABB
 			if b.size.length_squared() > 1e-4 and absf(b.position.y) <= 2.0:
 				hnode.position.y = pos.y - b.position.y + lift_m
+			Fixtures.register_hydrated(hnode, hres, "city")
 		for it: Variant in (hres.get("interactables", []) as Array):
 			_interactables_out.append(it)
 		for fc: Variant in (hres.get("fluid_containers", []) as Array):

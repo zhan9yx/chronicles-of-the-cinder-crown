@@ -2,10 +2,13 @@ extends RefCounted
 
 ## The routing graph is split at every junction. Draw a single continuous
 ## carriageway per surveyed street and batch its narrow approaches together.
+const GroundContacts = preload("res://scripts/seed_ground_contacts.gd")
 const FLAGSTONE := Color(0.65, 0.59, 0.50)
 const DRESSED := Color(0.76, 0.70, 0.61)
 const STONE := Vector2(3.0, 0.0)
 const TRIM := Vector2(9.0, 0.5)
+const PIER_COURSE_WIDTH_M := 1.24
+const PIER_COURSE_DEPTH_M := 1.38
 
 
 static func index_survey(packet: Dictionary) -> Dictionary:
@@ -99,13 +102,19 @@ static func mount(root: Node3D, survey: Dictionary, mounted: Dictionary) -> Dict
 		var paths: Dictionary = paths_by_road[id]
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var footprints: Array[Dictionary] = []
 		for pid: String in paths:
 			var pts: PackedVector3Array = paths[pid]
 			var width: float = survey.paths[pid].widthM
 			for i: int in range(pts.size() - 1):
 				stats.stair_steps += _append_walk(st, pts[i], pts[i + 1], width)
+				var a := Vector2(pts[i].x, pts[i].z)
+				var b := Vector2(pts[i + 1].x, pts[i + 1].z)
+				if not a.is_equal_approx(b) and width > 0.0:
+					footprints.append({"polygon": GroundContacts.strip_footprint(a, b, width * 0.5), "kind": "approach"})
 		var batch := _commit(group, st, "Approaches_" + id, "street", stats)
 		batch.set_meta("placement_ids", paths.keys())
+		batch.set_meta(GroundContacts.FOOTPRINT_META, footprints)
 		stats.entrance_count += paths.size()
 	return stats
 
@@ -181,6 +190,8 @@ static func _mount_balcony(parent: Node, road: Dictionary, stats: Dictionary) ->
 			Vector3(0.21, 0.70, length - opening), FLAGSTONE, STONE)
 		SeedPlinthBuilder.append_oriented_box(st, Transform3D(basis, rail + Vector3.UP * 0.76),
 			Vector3(0.30, 0.12, length - opening), DRESSED, TRIM)
+	var footprints: Array[Dictionary] = []
+	var course_offset := Vector2(basis.z.x, basis.z.z) * (PIER_COURSE_DEPTH_M * 0.5)
 	for foot: Vector3 in piers:
 		var height := center.y - thick - foot.y + SeedPlinthBuilder.PLINTH_EMBED_M
 		var base := foot - Vector3.UP * SeedPlinthBuilder.PLINTH_EMBED_M
@@ -192,7 +203,12 @@ static func _mount_balcony(parent: Node, road: Dictionary, stats: Dictionary) ->
 		for t: float in [0.0, 0.5, 1.0]:
 			var course := base + Vector3.UP * lerpf(0.22, height - 0.22, t)
 			SeedPlinthBuilder.append_oriented_box(st, Transform3D(basis, course),
-				Vector3(1.24, 0.44, 1.38), DRESSED, TRIM)
+				Vector3(PIER_COURSE_WIDTH_M, 0.44, PIER_COURSE_DEPTH_M), DRESSED, TRIM)
+		var foot_xz := Vector2(foot.x, foot.z)
+		footprints.append({
+			"polygon": GroundContacts.strip_footprint(foot_xz - course_offset, foot_xz + course_offset, PIER_COURSE_WIDTH_M * 0.5),
+			"kind": "bridge_pier",
+		})
 		var beam := base + Vector3.UP * (height - 0.32)
 		beam -= basis.x * basis.x.dot(beam - center)
 		SeedPlinthBuilder.append_oriented_box(st, Transform3D(basis, beam),
@@ -207,6 +223,7 @@ static func _mount_balcony(parent: Node, road: Dictionary, stats: Dictionary) ->
 	deck.set_meta("edge_id", road.id)
 	deck.set_meta("is_elevated_bridge", true)
 	deck.set_meta("width_m", width)
+	deck.set_meta(GroundContacts.FOOTPRINT_META, footprints)
 	stats.deck_count += 1
 	stats.pier_count += piers.size()
 

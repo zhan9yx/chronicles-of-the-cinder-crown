@@ -30,6 +30,7 @@ const BRIDGE_DECK_THICKNESS_M: float = 1.25
 const PARAPET_HEIGHT_M: float = 0.95
 const PARAPET_THICKNESS_M: float = 0.48
 const ROAD_SUBBASE_EMBED_M: float = 0.42
+const GroundContacts = preload("res://scripts/seed_ground_contacts.gd")
 
 
 # ============================================================================
@@ -295,6 +296,8 @@ static func build_street_edge(
 		)
 
 	var road_mat: Material = SeedPlinthBuilder.create_masonry_material(zone_mat_id, 0.84)
+	if road_mat is ShaderMaterial and not is_bridge:
+		(road_mat as ShaderMaterial).set_shader_parameter("road_cross_section", true)
 	var trim_mat: Material = SeedPlinthBuilder.create_masonry_material(9.0, 0.78)
 	var timber_mat: Material = SeedPlinthBuilder.create_timber_material()
 	var iron_mat: Material = SeedPlinthBuilder.create_wrought_iron_material()
@@ -329,9 +332,44 @@ static func build_street_edge(
 
 	stats["triangle_count"] = total_tris
 	stats["mesh_part_count"] = mesh_parts
+	if mi_road != null and not is_bridge:
+		_mark_ground_contacts(node, waypoints, width_m, kind)
 	node.set_meta("underpass_clearances", underpasses)
 	node.set_meta("stats", stats)
 	return node
+
+
+static func _mark_ground_contacts(node: Node3D, waypoints: Array[Vector3], width_m: float, kind: String) -> void:
+	var actual_width: float = width_m
+	match kind:
+		"main_axis":
+			actual_width = maxf(width_m, 14.0)
+		"normal_street":
+			actual_width = maxf(width_m, 2.4 + 2.0 * (0.36 + 0.35))
+		"steep_street":
+			actual_width = maxf(width_m, 2.8 + 2.0 * (0.44 + 0.36))
+		_:
+			actual_width = maxf(width_m, 2.0 + 2.0 * 0.52)
+	var footprints: Array[Dictionary] = []
+	for index: int in range(waypoints.size() - 1):
+		var a := Vector2(waypoints[index].x, waypoints[index].z)
+		var b := Vector2(waypoints[index + 1].x, waypoints[index + 1].z)
+		if a.distance_squared_to(b) >= 0.01:
+			footprints.append({"polygon": GroundContacts.strip_footprint(a, b, actual_width * 0.5), "kind": "road"})
+	node.set_meta(GroundContacts.FOOTPRINT_META, footprints)
+
+	if kind != "main_axis" and kind != "normal_street":
+		return
+	var length_m: float = _polyline_horiz_length(waypoints)
+	var stain_count: int = clampi(ceili(length_m / 24.0), 1, 6)
+	for index: int in stain_count:
+		var station: float = length_m * (float(index) + 0.5) / float(stain_count)
+		var p: Vector3 = _sample_polyline_3d(waypoints, station)
+		var forward: Vector2 = _sample_polyline_tangent_xz(waypoints, station)
+		var curb_offset: float = actual_width * 0.5 - (1.60 if kind == "main_axis" else 0.0) - 0.28
+		var side: float = -1.0 if index % 2 == 0 else 1.0
+		p += Vector3(-forward.y * curb_offset * side, 0.08, forward.x * curb_offset * side)
+		GroundContacts.add_contact(node, "CurbGrime", p, forward, minf(length_m * 0.6, 5.6), 1.15, 0.62, 0.65)
 
 
 static func decompose_stair_flights(total_rise_m: float, horizontal_run_m: float) -> Array[Dictionary]:
@@ -1876,7 +1914,7 @@ static func _append_cambered_road_strip(
 	var f2: Vector2 = hdelta / hlen
 	var r2 := Vector2(-f2.y, f2.x)
 	var r3 := Vector3(r2.x, 0.0, r2.y)
-	var road_uv := Vector2(zone_mat_id, 0.25)
+	var road_uv := Vector2(zone_mat_id, 0.16)
 	var gutter_col: Color = road_col.darkened(0.20)
 	var sub_col: Color = road_col.darkened(0.28)
 
@@ -1896,8 +1934,9 @@ static func _append_cambered_road_strip(
 	var n_left: Vector3 = (Vector3.UP - r3 * (crown_h / maxf(half_cw, 0.5))).normalized()
 	var n_right: Vector3 = (Vector3.UP + r3 * (crown_h / maxf(half_cw, 0.5))).normalized()
 
-	SeedPlinthBuilder.emit_quad_oriented(st_road, l0, c0, c1, l1, n_left, road_col, road_uv)
-	SeedPlinthBuilder.emit_quad_oriented(st_road, c0, r0, r1, c1, n_right, road_col, road_uv)
+	var crown_uv := Vector2(zone_mat_id, 0.38)
+	SeedPlinthBuilder.emit_quad_oriented(st_road, l0, c0, c1, l1, n_left, road_col, road_uv, Vector4(road_uv.y, crown_uv.y, crown_uv.y, road_uv.y))
+	SeedPlinthBuilder.emit_quad_oriented(st_road, c0, r0, r1, c1, n_right, road_col, road_uv, Vector4(crown_uv.y, road_uv.y, road_uv.y, crown_uv.y))
 
 	# Bottom soffit & embedded sub-base skirt so road never floats on hillside slopes!
 	var b_l0: Vector3 = p0 - r3 * walk_out - Vector3(0.0, ROAD_SUBBASE_EMBED_M, 0.0)

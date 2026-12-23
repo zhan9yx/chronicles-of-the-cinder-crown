@@ -172,6 +172,7 @@ func _phase_0_verify_shader_include_and_setup() -> void:
 	_stage.add_child(_horizon)
 
 	var cfg_res: Dictionary = _horizon.configure_relief_v5(_plan, null, {
+		"atmosphere_mode": "material_aerial",
 		"world_root": _stage,
 		"seed": 202604,
 		"ring0_outer_m": 256.0,
@@ -378,6 +379,7 @@ func _phase_2_verify_unified_aerial_sync_and_atomic_swap() -> void:
 		rust_hz.name = "HorizonControllerV5Rust"
 		rust_stage.add_child(rust_hz)
 		var rcfg: Dictionary = rust_hz.configure_relief_v5(_plan, rust_wg, {
+			"atmosphere_mode": "material_aerial",
 			"world_root": rust_stage,
 			"seed": 202604,
 			"ring0_outer_m": 256.0,

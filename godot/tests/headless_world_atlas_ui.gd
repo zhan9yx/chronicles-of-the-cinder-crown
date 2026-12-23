@@ -26,9 +26,11 @@ func _run() -> void:
 	root.add_child(world)
 	await physics_frame
 	var hud := world.hud
-	var roster: Array = world.wilderness_atlas().get("sites", [])
-	_check(roster.size() == 11 and world._v7_site_solution.get("foundations", []).size() == 308, "same surveyed city and atlas at seed 17")
+	var atlas := world.wilderness_atlas()
+	var roster: Array = atlas.get("sites", [])
+	_check(roster.size() == 14 and world._v7_site_solution.get("foundations", []).size() == 308, "expanded atlas with the original capital survey at seed 17")
 	_check(world._handle_key_shortcut(KEY_M) and hud.get_active_panel() == "map", "atlas opens")
+	_check_expanded_atlas(world, atlas)
 	_check(world._handle_key_shortcut(KEY_I) and hud.get_active_panel() == "inventory", "inventory opens")
 	var wardrobe := world.get_wardrobe_1p_sync()
 	var clothes: Dictionary = wardrobe.call("get_equipped_slots")
@@ -75,7 +77,7 @@ func _run() -> void:
 	world._handle_key_shortcut(KEY_ESCAPE)
 	_check(not hud.is_npc_dialogue_open() and root.get_camera_3d() == before, "restore camera on Escape")
 	# Exercise the actual post-load world callbacks, including the capital
-	# exclusion mask. The isolated regional test covers the other eight sites.
+	# exclusion mask. The isolated regional test also visits the remaining sites.
 	for site_id in ["capital_morningstar_dawncrest", "town_caravan_crossing"]:
 		var visited := false
 		for site: Dictionary in roster:
@@ -105,3 +107,29 @@ func _run() -> void:
 	_check(int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)) == baseline, "zero leaked nodes")
 	print("WORLD_ATLAS_UI checks=", checks, " failures=", failed)
 	quit(1 if failed > 0 else 0)
+
+
+func _check_expanded_atlas(world: SeedWorldMain, atlas: Dictionary) -> void:
+	var sheet: Control = world.hud._world_map.find_child("AtlasSheet", true, false) as Control
+	_check(sheet != null, "the atlas sheet is mounted")
+	if sheet == null:
+		return
+	var bounds: Rect2 = sheet.get("bounds")
+	var old_bounds := Rect2(-5400.0, -6300.0, 10800.0, 8100.0)
+	_check(bounds.encloses(old_bounds) and bounds.get_area() > old_bounds.get_area() * 3.0,
+		"map frames the larger land area")
+	var roads: Array = sheet.get("roads")
+	_check(roads == atlas.get("roads", []) and sheet.get("belts") == atlas.get("belts", []),
+		"map draws the same roads and biomes as the native atlas")
+	for route_id in ["copper_crest_road", "white_horn_pass", "east_mere_road"]:
+		var found := false
+		for road: Dictionary in roads:
+			if road.id != route_id:
+				continue
+			var endpoint: Array = road.points.back()
+			var position := Vector2(endpoint[0], endpoint[1])
+			var sample: Dictionary = world._world_gen_node.call("sample_world_atlas", 17, position.x, position.y)
+			found = bounds.has_point(position) and not old_bounds.has_point(position) \
+				and sample.get("road_id", "") == route_id and not str(sample.get("site_id", "")).is_empty()
+			break
+		_check(found, "displayed route reaches native terrain at " + route_id)

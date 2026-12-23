@@ -3,7 +3,7 @@ extends Node3D
 
 ## Unified 5-Channel Multi-Noise Spline Terrain & 4-Ring Horizon Streamer (WP-V02-A).
 ##
-## Streams contiguous 32m x 32m stepped 3D micro-voxel terrain chunks (Ring 0: 0-256m)
+## Streams contiguous 32m x 32m stepped 3D micro-voxel terrain chunks (Ring 0: 160-384m by tier)
 ## around the camera/player and automatically mounts & syncs the 4-Ring Continuous
 ## Distance-LOD Far Horizon (`Horizon`: Ring 1 256-640m @4m, Ring 2 640-1600m @16m,
 ## Ring 3 1600-4500m @48m) from the EXACT same Rust `SeedWorldGenNode` heightfield:
@@ -23,51 +23,54 @@ extends Node3D
 
 const HORIZON_SCRIPT = preload("res://scripts/horizon.gd")
 const RELIEF_TILE_QUEUE_SCRIPT = preload("res://scripts/seed_relief_tile_queue.gd")
-const RELIEF_SKYLINE_SCRIPT = preload("res://scripts/seed_relief_skyline.gd")
 const REFINEMENT_SCHEDULER_SCRIPT = preload("res://scripts/seed_refinement_scheduler.gd")
+const HEIGHTMAP_SCRIPT = preload("res://scripts/seed_terrain_heightmap.gd")
+const COVERAGE_SCRIPT = preload("res://scripts/seed_terrain_coverage.gd")
+const STREAM_BUDGET = preload("res://scripts/seed_terrain_stream_budget.gd")
 const TERRAIN_PBR_SHADER_PATH: String = "res://shaders/seed_terrain_triplanar_pbr.gdshader"
 const FLORA_SPRIG_WIND_SHADER_PATH: String = "res://shaders/seed_flora_sprig_wind.gdshader"
 const DEFAULT_CATALOG_DIR: String = "res://assets/catalog"
 const DEFAULT_RELIEF_V5_PLAN_PATH: String = "res://data/capital_relief_v05.json"
+const CONTACT_DECAL_RECEIVER_LAYER: int = 1 << 14
 
-# v0.5.0 Quality-tier streaming budgets (quality tier adjusts draw distance and visual foliage
-# tier ONLY without altering authoritative collision or tile IDs).
+# Keep one 49-tile local habitat window at every quality tier. Regional
+# ecotones and the Horizon canopy supply the outer landscape.
+const V5_HABITAT_RADIUS_TILES: int = 4
+
+# Reserve the inner two rings for canonical collisions and hero refinement.
+# The 96 m mid ring keeps headroom for the 320 m High disk at cliff sites.
 const V5_QUALITY_CONFIGS: Dictionary = {
 	"Low": {
 		"lod0_hero_radius": 2,
 		"lod1_radius": 2,
 		"lod2_radius": 3,
-		"lod3_radius": 4,
+		"lod3_radius": 5,
 		"evict_pad": 2,
-		"max_resident_tiles": 96,
-		"habitat_radius": 2,
+		"max_resident_tiles": 120,
 	},
 	"Medium": {
 		"lod0_hero_radius": 2,
 		"lod1_radius": 2,
-		"lod2_radius": 4,
-		"lod3_radius": 5,
+		"lod2_radius": 3,
+		"lod3_radius": 7,
 		"evict_pad": 2,
-		"max_resident_tiles": 140,
-		"habitat_radius": 2,
+		"max_resident_tiles": 190,
 	},
 	"High": {
 		"lod0_hero_radius": 2,
 		"lod1_radius": 2,
-		"lod2_radius": 4,
-		"lod3_radius": 6,
+		"lod2_radius": 3,
+		"lod3_radius": 10,
 		"evict_pad": 2,
-		"max_resident_tiles": 190,
-		"habitat_radius": 3,
+		"max_resident_tiles": 380,
 	},
 	"Ultra": {
 		"lod0_hero_radius": 2,
 		"lod1_radius": 2,
-		"lod2_radius": 5,
-		"lod3_radius": 8,
+		"lod2_radius": 4,
+		"lod3_radius": 12,
 		"evict_pad": 2,
-		"max_resident_tiles": 260,
-		"habitat_radius": 4,
+		"max_resident_tiles": 520,
 	},
 }
 const V5_DEFAULT_HORIZON_RECENTER_M: float = 96.0
@@ -75,7 +78,8 @@ const V5_DEFAULT_MAX_DISPATCH_PER_CALL: int = 16
 const V5_DEFAULT_MAX_HABITAT_PER_CALL: int = 1
 const V5_DEFAULT_TRIANGLE_BUDGET: int = 250000
 const V5_COLLIDER_SLICE_THRESHOLD_TRIS: int = 1200
-const V5_COLLIDER_PART_TRIS_PER_STEP: int = 1000
+const V5_COLLIDER_PART_TRIS_PER_STEP: int = 128
+const V5_HEIGHTMAP_PROBE_STEPS: int = 80
 
 # Ordered real-catalog GLB pools (res://assets/catalog/<id>.glb) aligned 1:1 with
 # WP-V03-CATALOG's verified 72-asset bake. All present GLBs in each pool are extracted
@@ -256,6 +260,9 @@ var _catalog_uses_direct_mesh: Dictionary = {}
 var _catalog_pool_variants: Dictionary = {}
 var _catalog_mesh_cache: Dictionary = {}
 var _foliage_sim_time_s: float = 0.0
+var _vegetation_coverage: COVERAGE_SCRIPT = COVERAGE_SCRIPT.new()
+var _stream_budget: STREAM_BUDGET = STREAM_BUDGET.new()
+var _legacy_dirty_scatter: Dictionary = {}
 
 # Telemetry counters
 var _total_chunks_built: int = 0
@@ -276,8 +283,8 @@ var _v5_horizon_node: Node = null
 var _owns_v5_horizon: bool = false
 var _v5_micro_runtime: Node = null
 var _owns_v5_micro_runtime: bool = false
+var _v5_habitat_renderer: Node = null
 var _v5_hydrator: Object = null
-var _v5_env_root: Node = null
 var _v5_queue: RELIEF_TILE_QUEUE_SCRIPT = null
 var _v5_tiles_root: Node3D = null
 var _v5_staging_root: Node3D = null
@@ -285,8 +292,10 @@ var _v5_resident_tiles: Dictionary = {}  # "tx,tz" -> Dictionary
 var _v5_staging_tiles: Dictionary = {}   # "tx,tz" -> Dictionary (incremental Jolt collider staging)
 var _v5_loaded_habitat_keys: Dictionary = {}  # "tx_tz" -> Vector2i(tx, tz)
 var _v5_dirty_habitat_keys: Dictionary = {}   # "tx_tz" -> true
+var _v5_pending_habitat_evictions: Dictionary = {} # "tx_tz" -> true
 var _v5_hero_aabbs_xz: Array[Array] = []      # Array of [min_x, min_z, max_x, max_z]
 var _v5_multispan_aabbs_xz: Array[Array] = [] # Exact arches / sea caves / passageways requiring LOD 0 sync
+var _v5_canonical_support_lods: Dictionary[Vector2i, int] = {}
 var _v5_pilot_bounds_xz: Array[float] = [-460.0, -610.0, -140.0, -310.0]
 var _v5_revision: int = 0
 var _v5_rust_dropped_stale: int = 0
@@ -306,10 +315,23 @@ var _v5_last_heading_xz: Vector2 = Vector2(0.0, -1.0)
 var _v5_last_habitat_focus_pos: Vector3 = Vector3(INF, INF, INF)
 var _v5_max_dispatch_per_call: int = V5_DEFAULT_MAX_DISPATCH_PER_CALL
 var _v5_max_habitat_per_call: int = V5_DEFAULT_MAX_HABITAT_PER_CALL
-var _v5_aerial_sun_dir: Vector3 = Vector3(0.35, 0.80, 0.48).normalized()
-var _v5_aerial_tod: float = 12.5
-var _v5_aerial_weather: Dictionary = {}
 var _v5_overrides: Dictionary = {}
+var _v5_ring_request_cursor: int = 0
+var _v5_ring_offsets: Array[Vector3i] = []
+var _v5_inflight_limit: int = RELIEF_TILE_QUEUE_SCRIPT.DEFAULT_MAX_INFLIGHT
+var _v5_pending_evictions: Array[String] = []
+var _v5_destination_key: String = ""
+var _v5_destination_pos: Vector3 = Vector3.ZERO
+var _v5_destination_requested_revision: int = -1
+var _v5_habitat_candidates: Dictionary = {} # Vector2i -> true, updated on terrain residency changes
+var _v5_habitat_candidate_order: Array[Vector2i] = []
+var _v5_habitat_candidate_order_dirty: bool = true
+var _v5_habitat_window_dirty: bool = true
+var _v5_habitat_focus_tile: Vector2i = Vector2i.ZERO
+var _v5_habitat_window_radius: int = 0
+var _v5_habitat_window_revision: int = 0
+var _v5_last_pump_ms: float = 0.0
+var _v5_peak_pump_ms: float = 0.0
 
 # v0.6.0 Near-Field Refined Tile Streaming, Mesh Deduplication Cache & Zero-Gap Handover (WP-060-S)
 const V6_MAX_CACHED_TILE_MESHES: int = 256
@@ -368,6 +390,15 @@ var _v7_last_readiness_has_pending: bool = true
 
 
 func _process(delta: float) -> void:
+	if not _legacy_dirty_scatter.is_empty():
+		var key: String = str(_legacy_dirty_scatter.keys()[0])
+		_legacy_dirty_scatter.erase(key)
+		if _chunks.has(key):
+			var rec: Dictionary = _chunks[key]
+			var origin: Vector3 = rec["origin"]
+			var result: Dictionary = _build_chunk_scatter(rec["node"], rec["scatter_heights"], rec["scatter_biomes"], rec["cells"], rec["cell_size_m"], origin.x, origin.z, _masks_affecting_chunk(origin.x, origin.z))
+			rec["scatter_count"] = result["total"]
+			rec["ore_count"] = result["ore_count"]
 	if not _initialized or _foliage_wind_materials.is_empty():
 		return
 	_foliage_sim_time_s += maxf(delta, 0.0)
@@ -659,7 +690,7 @@ func sample_biome_and_height(world_pos: Vector3) -> Dictionary:
 ## Additive on-demand 8-biome wilderness sampler (zero impact on WP-PERF-A streaming budgets).
 ## Accurately classifies all 8 biomes even while v0.5/v0.7 relief mode is active and grounds
 ## height using live relief support when available.
-func sample_wilderness_biome_and_ground(world_pos: Vector3) -> Dictionary:
+func sample_wilderness_biome_and_ground(world_pos: Vector3, streamed_support: bool = false) -> Dictionary:
 	var px: float = world_pos.x
 	var pz: float = world_pos.z
 
@@ -684,6 +715,7 @@ func sample_wilderness_biome_and_ground(world_pos: Vector3) -> Dictionary:
 	var slope_deg: float = 0.0
 	var temperature_c: float = 17.0
 	var queried_rust: bool = false
+	var atlas_fields: Dictionary = {}
 
 	if wg != null and is_instance_valid(wg) and wg.has_method("sample_graded_point"):
 		var rg: Variant = wg.call("sample_graded_point", _world_seed, px, pz, 2.0, _terrain_edits)
@@ -697,6 +729,9 @@ func sample_wilderness_biome_and_ground(world_pos: Vector3) -> Dictionary:
 			river_factor = float(rgd.get("river_factor", 0.0))
 			slope_deg = float(rgd.get("slope_deg", 0.0))
 			temperature_c = float(rgd.get("temperature_c", 17.0))
+			for key: String in ["biome_weights", "secondary_biome_id", "secondary_weight", "road_weight", "atlas_wetness", "scatter_scale"]:
+				if rgd.has(key):
+					atlas_fields[key] = rgd[key]
 			queried_rust = true
 
 	if not queried_rust:
@@ -719,7 +754,15 @@ func sample_wilderness_biome_and_ground(world_pos: Vector3) -> Dictionary:
 
 	var relief_grounded: bool = false
 	if _relief_v5_active:
-		var sup: Dictionary = sample_support_v5(Vector3(px, maxf(height_m + 32.0, 220.0), pz), 320.0, 1.0)
+		var probe_y := maxf(height_m + 32.0, 220.0)
+		var sup: Dictionary
+		if streamed_support and is_instance_valid(_v5_world_gen_node) \
+				and _v5_world_gen_node.has_method("sample_support_v5_streamed"):
+			sup = _v5_world_gen_node.call("sample_support_v5_streamed", px, probe_y, pz, 320.0, 1.0)
+			if sup.get("pending", false):
+				return {"ok": false, "pending": true}
+		else:
+			sup = sample_support_v5(Vector3(px, probe_y, pz), 320.0, 1.0)
 		if bool(sup.get("found", false)):
 			var sy: float = float(sup.get("y_m", height_m))
 			if is_finite(sy):
@@ -729,7 +772,7 @@ func sample_wilderness_biome_and_ground(world_pos: Vector3) -> Dictionary:
 				relief_grounded = true
 
 	var near_water: bool = river_factor >= 0.22 or height_m <= (water_y_m + 3.5) or biome_id == "coastal_bay" or biome_id == "marsh_fen"
-	return {
+	var result: Dictionary = {
 		"ok": true,
 		"biome_id": biome_id,
 		"biome_name_cn": biome_name_cn,
@@ -743,6 +786,8 @@ func sample_wilderness_biome_and_ground(world_pos: Vector3) -> Dictionary:
 		"in_capital_bounds": in_cap_masks or in_v5_pilot,
 		"relief_grounded": relief_grounded,
 	}
+	result.merge(atlas_fields)
+	return result
 
 
 func apply_terrain_edit(world_pos: Vector3, radius_m: float, delta_y: float) -> Dictionary:
@@ -915,6 +960,8 @@ func restore_edits_json(json_text: String) -> bool:
 
 func clear_terrain() -> void:
 	_clear_relief_v5_state()
+	_vegetation_coverage.clear()
+	_legacy_dirty_scatter.clear()
 
 	# Detach and free 4-ring continuous horizon first (before freeing shared _world_gen_node)
 	if _horizon != null and is_instance_valid(_horizon):
@@ -1040,22 +1087,16 @@ func sync_atmosphere(
 	snow_dusting_01: float = 0.0
 ) -> void:
 	var clamped_day: float = clampf(daylight_factor, 0.0, 1.0)
-	var safe_sun: Vector3 = sun_dir.normalized() if sun_dir.length_squared() > 1e-6 else Vector3(0.35, 0.80, 0.48).normalized()
 	if sim_time_s >= 0.0:
 		_foliage_sim_time_s = sim_time_s
 
 	if _terrain_material is ShaderMaterial:
 		var tmat: ShaderMaterial = _terrain_material as ShaderMaterial
-		tmat.set_shader_parameter("daylight_factor", clamped_day)
-		tmat.set_shader_parameter("sun_direction", safe_sun)
-		tmat.set_shader_parameter("horizon_sky_color", Vector3(horizon_sky.r, horizon_sky.g, horizon_sky.b))
-		tmat.set_shader_parameter("sun_haze_color", Vector3(sun_haze.r, sun_haze.g, sun_haze.b))
 		tmat.set_shader_parameter("wetness_global", clampf(wetness_01, 0.0, 1.0))
 
 	for fmat: ShaderMaterial in _foliage_wind_materials:
 		if fmat != null:
 			fmat.set_shader_parameter("daylight_factor", clamped_day)
-			fmat.set_shader_parameter("sun_direction", safe_sun)
 			fmat.set_shader_parameter("world_wind_vector", wind_vec)
 			fmat.set_shader_parameter("wet_gloss_01", clampf(wetness_01, 0.0, 1.0))
 			fmat.set_shader_parameter("snow_dusting_01", clampf(snow_dusting_01, 0.0, 1.0))
@@ -1063,13 +1104,51 @@ func sync_atmosphere(
 				fmat.set_shader_parameter("sim_time", _foliage_sim_time_s)
 
 	if _horizon != null and is_instance_valid(_horizon):
-		_horizon.sync_atmosphere(clamped_day, safe_sun, horizon_sky, sun_haze, wind_vec, sim_time_s)
+		_horizon.sync_atmosphere(clamped_day, sun_dir, horizon_sky, sun_haze, wind_vec, sim_time_s)
 
-	if _relief_v5_active:
-		_v5_aerial_sun_dir = safe_sun
-		if _v5_horizon_node != null and is_instance_valid(_v5_horizon_node) and _v5_horizon_node.has_method("sync_atmosphere"):
-			_v5_horizon_node.call("sync_atmosphere", clamped_day, safe_sun, horizon_sky, sun_haze, wind_vec, sim_time_s)
-		_sync_v5_aerial_uniforms()
+
+
+## Producers replace one source at a time with polygons, rectangles or road capsules in world XZ.
+func set_vegetation_exclusions(source_id: String, records: Array) -> void:
+	var changed: Array[Vector2i] = _vegetation_coverage.replace_source(source_id, records)
+	if changed.is_empty():
+		return
+	var affected: Dictionary = {}
+	for tile: Vector2i in changed:
+		# Root clearances can reach across a tile boundary from either side.
+		for z: int in range(-1, 2):
+			for x: int in range(-1, 2):
+				affected[tile + Vector2i(x, z)] = true
+	for tile: Vector2i in affected:
+		var hkey: String = RELIEF_TILE_QUEUE_SCRIPT.habitat_key(tile.x, tile.y)
+		if _v5_loaded_habitat_keys.has(hkey):
+			_drop_v5_habitat(hkey)
+		if _v5_attempted_empty_habitat_keys.erase(hkey):
+			_v7_last_readiness_cache_valid = false
+		_add_v5_habitat_candidate(tile)
+		_invalidate_legacy_scatter(tile)
+	if is_instance_valid(_v5_horizon_node) and _v5_horizon_node.has_method("invalidate_vegetation_coverage"):
+		_v5_horizon_node.call("invalidate_vegetation_coverage")
+	_v7_last_readiness_cache_valid = false
+
+
+func is_vegetation_excluded(world_pos: Vector3, margin_m: float = 0.0) -> bool:
+	return _vegetation_coverage.is_excluded(world_pos, margin_m)
+
+
+func _invalidate_legacy_scatter(tile: Vector2i) -> void:
+	var key: String = _chunk_key(tile.x, tile.y)
+	if not _chunks.has(key) or _legacy_dirty_scatter.has(key):
+		return
+	var rec: Dictionary = _chunks[key]
+	var chunk: Node3D = rec["node"]
+	for mesh: Node in chunk.get_children():
+		if mesh is MultiMeshInstance3D:
+			chunk.remove_child(mesh)
+			mesh.queue_free()
+	rec["scatter_count"] = 0
+	rec["ore_count"] = 0
+	_legacy_dirty_scatter[key] = true
 
 
 func get_capital_masks() -> Array[Dictionary]:
@@ -1430,6 +1509,7 @@ func _build_and_store_chunk(cx: int, cz: int, with_physics: bool, is_near_lod: b
 	var mesh_inst: MeshInstance3D = MeshInstance3D.new()
 	mesh_inst.name = "VoxelSurfaceMesh"
 	mesh_inst.mesh = array_mesh
+	mesh_inst.layers |= CONTACT_DECAL_RECEIVER_LAYER
 	mesh_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	chunk_node.add_child(mesh_inst)
 
@@ -1472,6 +1552,8 @@ func _build_and_store_chunk(cx: int, cz: int, with_physics: bool, is_near_lod: b
 		"max_y": float(mesh_data.get("max_y", 0.0)),
 		"biomes": biome_ids,
 		"scatter_count": int(scatter_info["total"]),
+		"scatter_heights": final_heights,
+		"scatter_biomes": padded_biomes,
 		"ore_count": int(scatter_info["ore_count"]),
 		"last_used": _lru_tick,
 	}
@@ -1527,6 +1609,7 @@ func _detach_chunk_physics(rec: Dictionary) -> void:
 
 
 func _evict_chunk(key: String, count_stat: bool = true) -> void:
+	_legacy_dirty_scatter.erase(key)
 	if not _chunks.has(key):
 		return
 	var rec: Dictionary = _chunks[key] as Dictionary
@@ -1937,9 +2020,6 @@ func _create_terrain_pbr_material(is_rock_scatter: bool = false) -> Material:
 			sm.set_shader_parameter("turf_speckle_strength", 0.70 if is_rock_scatter else 0.92)
 			sm.set_shader_parameter("snow_sparkle_strength", 0.88)
 			sm.set_shader_parameter("wet_shore_height_m", 2.2)
-			sm.set_shader_parameter("aerial_haze_start_m", 360.0)
-			sm.set_shader_parameter("aerial_haze_end_m", 4500.0)
-			sm.set_shader_parameter("aerial_haze_strength", 0.62)
 			return sm
 	var fb: StandardMaterial3D = StandardMaterial3D.new()
 	fb.vertex_color_use_as_albedo = true
@@ -2116,6 +2196,8 @@ func _build_chunk_scatter(
 			var sc: float = 0.80 + _hash_2d(_seed_lo, _seed_hi, gx, gz, 163) * 0.52
 			var off_x: float = (_hash_2d(_seed_lo, _seed_hi, gx, gz, 173) - 0.5) * 0.9
 			var off_z: float = (_hash_2d(_seed_lo, _seed_hi, gx, gz, 181) - 0.5) * 0.9
+			if is_vegetation_excluded(Vector3(wx + off_x, y_top, wz + off_z), 0.5):
+				continue
 			var xform: Transform3D = Transform3D(
 				Basis(Vector3.UP, yaw).scaled(Vector3(sc, sc, sc)),
 				Vector3(local_x + off_x, y_top, local_z + off_z)
@@ -3319,15 +3401,16 @@ func configure_relief_v5(
 
 	# Configure SeedReliefTileQueue
 	var qcfg: Dictionary = _get_v5_quality_config()
+	_v5_inflight_limit = clampi(int(_v5_overrides.get("max_inflight", RELIEF_TILE_QUEUE_SCRIPT.DEFAULT_MAX_INFLIGHT)), 2, 64)
 	_v5_queue = RELIEF_TILE_QUEUE_SCRIPT.new()
 	_v5_queue.configure({
 		"max_resident_tiles": int(_v5_overrides.get("max_resident_tiles", qcfg["max_resident_tiles"])),
 		"max_memory_mib": float(_v5_overrides.get("max_memory_mib", RELIEF_TILE_QUEUE_SCRIPT.DEFAULT_MAX_MEMORY_MIB)),
-		"max_inflight": int(_v5_overrides.get("max_inflight", RELIEF_TILE_QUEUE_SCRIPT.DEFAULT_MAX_INFLIGHT)),
+		"max_inflight": _v5_inflight_limit,
 		"initial_revision": _v5_revision,
 	})
 
-	# Create semantic v0.5 PBR terrain material (CUSTOM0/CUSTOM1 + unified aerial fog)
+	# Create semantic terrain material. Directional light and atmosphere are scene state.
 	_terrain_material = _create_v5_semantic_terrain_material()
 
 	# Create scene root for atomic relief tiles (classified as terrain by SeedReliefProbe/Skyline)
@@ -3352,6 +3435,7 @@ func configure_relief_v5(
 			_v5_horizon_last_ring0_m = r0_outer
 			var hz_opts: Dictionary = {
 				"seed": _world_seed,
+				"plan_json": _v5_plan_json,
 				"ring0_outer_m": r0_outer,
 				"fov_y_deg": float(options.get("fov_y_deg", 72.0)),
 				"screen_height_px": float(options.get("screen_height_px", 1080.0)),
@@ -3365,6 +3449,10 @@ func configure_relief_v5(
 			var hz_v: Variant = _v5_horizon_node.call("configure_relief_v5", _v5_plan_dict, _v5_world_gen_node, hz_opts)
 			if hz_v is Dictionary:
 				horizon_cfg = hz_v as Dictionary
+			if _v5_horizon_node.has_method("enable_near_tile_residency"):
+				_v5_horizon_node.call("enable_near_tile_residency")
+			if _v5_horizon_node.has_method("set_vegetation_exclusion_query"):
+				_v5_horizon_node.call("set_vegetation_exclusion_query", Callable(self, "is_vegetation_excluded"))
 
 	# Configure optional SeedMicroLandscapeRuntime in v0.5 habitat mode
 	var habitat_cfg: Dictionary = {}
@@ -3380,16 +3468,7 @@ func configure_relief_v5(
 			_v5_micro_runtime.call("set_habitat_support_query", Callable(self, "_v5_habitat_support_callback"))
 		if _v5_micro_runtime.has_method("set_habitat_quality_tier"):
 			_v5_micro_runtime.call("set_habitat_quality_tier", _quality_tier)
-
-	# Synchronize unified Astra Section 6.2 aerial uniforms across Ring 0 terrain & Horizon
-	_v5_env_root = options.get("env_root", null) as Node
-	_v5_aerial_sun_dir = options.get("sun_dir", Vector3(0.35, 0.80, 0.48)) as Vector3
-	if _v5_aerial_sun_dir.length_squared() < 1e-6:
-		_v5_aerial_sun_dir = Vector3(0.35, 0.80, 0.48).normalized()
-	else:
-		_v5_aerial_sun_dir = _v5_aerial_sun_dir.normalized()
-	_v5_aerial_tod = float(options.get("time_of_day", 12.5))
-	_v5_aerial_weather = (options.get("weather_state", {}) as Dictionary).duplicate(true)
+		_bind_v5_habitat_exclusions(Callable(self, "is_vegetation_excluded"))
 
 	_lru_tick = 1
 	_v5_underfoot_missing_count = 0
@@ -3404,8 +3483,7 @@ func configure_relief_v5(
 	_relief_v5_active = true
 	_initialized = true
 
-	var aerial_sync: Dictionary = _sync_v5_aerial_uniforms()
-	_v7_aerial_synced = bool(aerial_sync.get("ok", false))
+	_v7_aerial_synced = ProjectSettings.has_setting("shader_globals/seed_sun_dir")
 	_ensure_v7_scheduler()
 	_v7_scheduler.configure({
 		"enabled": false,
@@ -3427,8 +3505,8 @@ func configure_relief_v5(
 		"world_gen_configured": bool(wg_cfg.get("ok", true)),
 		"horizon_configured": bool(horizon_cfg.get("ok", false)),
 		"habitat_configured": bool(habitat_cfg.get("ok", false)),
-		"aerial_synced": bool(aerial_sync.get("ok", false)),
-		"aerial_sync": aerial_sync,
+		"aerial_synced": _v7_aerial_synced,
+		"aerial_sync": {"ok": _v7_aerial_synced},
 		"stats": get_relief_streaming_stats(),
 	}
 
@@ -3439,6 +3517,33 @@ func stream_relief_around(
 	max_commit_ms: float = 2.0
 ) -> Dictionary:
 	return _stream_relief_around_core(focus_pos, sync_immediate_radius_tiles, max_commit_ms, Time.get_ticks_usec(), true)
+
+
+## Ask the existing worker pool for a teleport destination while the actor stays at its
+## current position. Arrival can proceed when is_terrain_collision_ready() succeeds.
+func prepare_terrain_destination(world_pos: Vector3) -> bool:
+	if not _relief_v5_active or _v5_queue == null or not world_pos.is_finite():
+		return false
+	var tile: Vector2i = world_to_chunk(world_pos)
+	_v5_destination_key = RELIEF_TILE_QUEUE_SCRIPT.tile_key(tile.x, tile.y)
+	_v5_destination_pos = world_pos
+	_v5_destination_requested_revision = _v5_revision
+	if not is_terrain_collision_ready(world_pos):
+		var lod: int = _get_v5_exact_support_lod(tile.x, tile.y)
+		var neighbor_lods: Array[int] = [lod, lod, lod, lod]
+		_v5_queue.enqueue_urgent_tile(tile.x, tile.y, lod, neighbor_lods, _last_center_chunk, _v5_last_heading_xz)
+		_v7_last_readiness_cache_valid = false
+	return true
+
+
+func is_terrain_collision_ready(world_pos: Vector3) -> bool:
+	if not _relief_v5_active or not world_pos.is_finite():
+		return false
+	var tile: Vector2i = world_to_chunk(world_pos)
+	var key: String = RELIEF_TILE_QUEUE_SCRIPT.tile_key(tile.x, tile.y)
+	var resident: Dictionary = _v5_resident_tiles.get(key, {})
+	var required_lod: int = _get_v5_exact_support_lod(tile.x, tile.y)
+	return int(resident.get("revision", -1)) == _v5_revision and int(resident.get("lod", 3)) <= required_lod and _verify_v5_underfoot_resident(tile)
 
 
 func _stream_relief_around_core(
@@ -3463,6 +3568,8 @@ func _stream_relief_around_core(
 	var focus_tile: Vector2i = world_to_chunk(focus_pos)
 	var focus_tile_changed: bool = (focus_tile != _last_center_chunk)
 	_last_center_chunk = focus_tile
+	if focus_tile_changed:
+		_v5_canonical_support_lods.clear()
 
 	# Update movement / view heading vector for directional priority boost
 	if _v5_has_focus:
@@ -3474,11 +3581,12 @@ func _stream_relief_around_core(
 
 	# Sync authoritative revision snapshot from Rust node
 	_sync_v5_revision_from_rust()
+	if not _v5_destination_key.is_empty() and _v5_destination_requested_revision != _v5_revision:
+		prepare_terrain_destination(_v5_destination_pos)
 
 	var qcfg: Dictionary = _get_v5_quality_config()
 	var outer_r: int = int(qcfg["lod3_radius"])
-	var evict_pad: int = int(qcfg["evict_pad"])
-	var outer_r_sq: int = outer_r * outer_r
+	var keep_r: int = outer_r + maxi(1, int(qcfg["evict_pad"]))
 	var imm_r: int = clampi(sync_immediate_radius_tiles, -1, 3)
 
 	var ring_needs_enqueue: bool = (
@@ -3488,16 +3596,11 @@ func _stream_relief_around_core(
 		or _quality_tier != _v5_last_enqueued_tier
 	)
 
-	# 1. Touch all resident tiles inside active keep radius when focus moved or ring refreshed
-	if ring_needs_enqueue or focus_tile_changed:
-		for dz: int in range(-outer_r, outer_r + 1):
-			for dx: int in range(-outer_r, outer_r + 1):
-				if dx * dx + dz * dz <= outer_r_sq:
-					_v5_queue.touch_resident(focus_tile.x + dx, focus_tile.y + dz, _lru_tick)
-
 	# 2. Synchronous immediate ring on spawn / missing underfoot guarantee (NEVER spawn over void!)
 	var sync_built_this_call: int = 0
 	var need_underfoot_key: String = RELIEF_TILE_QUEUE_SCRIPT.tile_key(focus_tile.x, focus_tile.y)
+	if _v5_destination_key == need_underfoot_key:
+		_v5_destination_key = ""
 	var eff_imm_r: int = imm_r if imm_r >= 0 else 0
 	var imm_coords: Array[Vector3i] = []
 	for dz: int in range(-eff_imm_r, eff_imm_r + 1):
@@ -3515,10 +3618,10 @@ func _stream_relief_around_core(
 		if _v5_resident_tiles.has(tkey):
 			continue
 		var target_lod: int = _compute_v5_target_lod(tx, tz, focus_tile, qcfg)
-		# Build synchronous spawn tiles at LOD 1 (fast + watertight) except exact underfoot multi-span arch/passageway;
-		# async workers immediately upgrade remaining hero tiles to LOD 0 via time-sliced atomic swap.
+		# Use canonical support underfoot on cold arrival. Workers install the
+		# neighboring seam-aware view without blocking the arrival frame.
 		var is_underfoot: bool = (tx == focus_tile.x and tz == focus_tile.y)
-		var sync_lod: int = 0 if (is_underfoot and target_lod == 0 and _is_v5_multispan_tile(tx, tz)) else maxi(1, target_lod)
+		var sync_lod: int = _get_v5_exact_support_lod(tx, tz) if is_underfoot else maxi(1, target_lod)
 		var pkt_v: Variant = _v5_world_gen_node.call("build_relief_tile_sync", tx, tz, sync_lod)
 		if pkt_v is Dictionary and bool((pkt_v as Dictionary).get("ok", false)):
 			var same_nl: String = RELIEF_TILE_QUEUE_SCRIPT.neighbor_lods_signature([sync_lod, sync_lod, sync_lod, sync_lod])
@@ -3531,16 +3634,17 @@ func _stream_relief_around_core(
 	var polled: Array = []
 	var stage_res: Dictionary = {"staged": 0, "dropped_stale": 0}
 	if _v5_queue.get_inflight_count() > 0:
-		var polled_v: Variant = _v5_world_gen_node.call("poll_relief_tiles", 48)
+		var poll_limit: int = STREAM_BUDGET.POLL_BATCH if interactive_mode else 48
+		var polled_v: Variant = _v5_world_gen_node.call("poll_relief_tiles", poll_limit)
 		polled = polled_v as Array if (polled_v is Array) else []
 		if not polled.is_empty():
 			stage_res = _v5_queue.stage_polled_packets(polled, focus_tile)
 			_v7_last_readiness_cache_valid = false
 		_sync_v5_revision_from_rust()
 	if not _v5_staging_tiles.is_empty():
-		_purge_stale_v5_staging_jobs()
 		if ring_needs_enqueue or focus_tile_changed:
-			_prune_distant_v5_staging_jobs(focus_tile, outer_r + 1)
+			_purge_stale_v5_staging_jobs()
+			_prune_distant_v5_staging_jobs(focus_tile, keep_r)
 
 	# 4. Budgeted main-thread atomic installation with strict wall-clock Time.get_ticks_usec() guard.
 	var commit_t0_usec: int = Time.get_ticks_usec()
@@ -3587,6 +3691,11 @@ func _stream_relief_around_core(
 		if pkt_rev < _v5_revision:
 			_v5_queue.add_dropped_stale(1)
 			continue
+		# The old worker request has finished, but its mesh need not enter the scene
+		# after the actor moves away. The pinned destination can remain out of range.
+		var packet_tile := Vector2i(staged_rec["tile_x"], staged_rec["tile_z"])
+		if str(staged_rec["key"]) != _v5_destination_key and (packet_tile - focus_tile).length_squared() > keep_r * keep_r:
+			continue
 		var tile_t0_usec: int = Time.get_ticks_usec()
 		var pkt: Dictionary = staged_rec["packet"] as Dictionary
 		var nl_sig: String = str(staged_rec.get("neighbor_sig", "1,1,1,1"))
@@ -3615,55 +3724,51 @@ func _stream_relief_around_core(
 	if commit_work_units > 0:
 		_v5_queue.record_commit_duration_ms(commit_elapsed_ms)
 
-	# 5. Build desired 4-LOD ring requests ONLY when focus tile / revision / tier changed (avoids O(113*5) AABB scans/frame)
+	# 5. Incremental Ring 0 requests. Keep the Rust queue fed without a full
+	# traversal/sort of the expanded ring on movement or on stationary frames.
 	var enqueued_local: int = 0
 	var dispatched_rust: int = 0
+	var previous_focus_tile: Vector2i = _v5_last_enqueued_focus_tile
 	if ring_needs_enqueue:
 		_v5_queue.prune_pending_outside(focus_tile, outer_r + 1)
-		var desired_reqs: Array[Dictionary] = []
-		for dz: int in range(-outer_r, outer_r + 1):
-			for dx: int in range(-outer_r, outer_r + 1):
-				var d2: int = dx * dx + dz * dz
-				if d2 > outer_r_sq:
-					continue
-				var tx: int = focus_tile.x + dx
-				var tz: int = focus_tile.y + dz
-				var tkey_req: String = RELIEF_TILE_QUEUE_SCRIPT.tile_key(tx, tz)
-				# Protect resident or actively-staging refined near-field tiles at current revision/tier
-				# from being overwritten back to unrefined base v5 tiles on subsequent ticks.
-				if _v6_refinement_enabled and _v7_scheduler != null and _v7_scheduler.is_tile_in_active_refinement_zone(tx, tz):
-					if _v5_resident_tiles.has(tkey_req):
-						var r_cur: Dictionary = _v5_resident_tiles[tkey_req] as Dictionary
-						if (
-							bool(r_cur.get("refined", false))
-							and int(r_cur.get("revision", -1)) == _v5_revision
-							and str(r_cur.get("quality_tier", "")) == _quality_tier
-						):
-							continue
-					if _v5_staging_tiles.has(tkey_req):
-						var s_cur: Dictionary = _v5_staging_tiles[tkey_req] as Dictionary
-						if bool(s_cur.get("refined", false)) and int(s_cur.get("revision", -1)) == _v5_revision:
-							continue
-				var lod: int = _compute_v5_target_lod(tx, tz, focus_tile, qcfg)
-				var nl: Array[int] = _compute_v5_neighbor_lods(tx, tz, focus_tile, qcfg)
-				desired_reqs.append({
-					"tile_x": tx,
-					"tile_z": tz,
-					"lod": lod,
-					"neighbor_lods": nl,
-					"urgent": d2 <= 1,
-				})
-		enqueued_local = _v5_queue.enqueue_requests(desired_reqs, focus_tile, _v5_last_heading_xz)
+		_v5_ring_offsets = _stream_budget.ring_offsets(outer_r)
+		_v5_ring_request_cursor = 0
 		_v5_enqueued_ring_valid = true
 		_v5_last_enqueued_focus_tile = focus_tile
 		_v5_last_enqueued_revision = _v5_revision
 		_v5_last_enqueued_tier = _quality_tier
+
+	if _v5_ring_request_cursor < _v5_ring_offsets.size() and _v5_queue.get_queued_count() < _v5_inflight_limit * 2:
+		var desired_reqs: Array[Dictionary] = []
+		var end: int = mini(_v5_ring_offsets.size(), _v5_ring_request_cursor + STREAM_BUDGET.REQUEST_BATCH)
+		while _v5_ring_request_cursor < end:
+			if not desired_reqs.is_empty() and STREAM_BUDGET.elapsed_ms(frame_t0_usec) >= budget_ms * 0.80:
+				break
+			var offset: Vector3i = _v5_ring_offsets[_v5_ring_request_cursor]
+			_v5_ring_request_cursor += 1
+			var tx: int = focus_tile.x + offset.x
+			var tz: int = focus_tile.y + offset.y
+			_v5_queue.touch_resident(tx, tz, _lru_tick)
+			if _has_current_v5_refinement(tx, tz):
+				continue
+			desired_reqs.append({
+				"tile_x": tx,
+				"tile_z": tz,
+				"lod": _compute_v5_target_lod(tx, tz, focus_tile, qcfg),
+				"neighbor_lods": _compute_v5_neighbor_lods(tx, tz, focus_tile, qcfg),
+				"urgent": offset.z <= 2,
+			})
+		enqueued_local = _v5_queue.enqueue_requests(desired_reqs, focus_tile, _v5_last_heading_xz)
 		if enqueued_local > 0:
 			_v7_last_readiness_cache_valid = false
 
-	if _v5_queue.get_queued_count() > 0:
+	# Keep completed Rust packets and partially built Jolt shapes in the same
+	# bounded pipeline as running jobs, so fast workers cannot outrun commits.
+	var active_jobs: int = _v5_queue.get_inflight_count() + _v5_queue.peek_ready_count() + _v5_staging_tiles.size()
+	var dispatch_slots: int = _v5_inflight_limit - active_jobs
+	if _v5_queue.get_queued_count() > 0 and dispatch_slots > 0:
 		var dispatch_batch: Array = _v5_queue.pop_dispatch_batch(
-			_v5_max_dispatch_per_call,
+			mini(_v5_max_dispatch_per_call, dispatch_slots),
 			focus_tile,
 			_v5_last_heading_xz
 		)
@@ -3672,18 +3777,18 @@ func _stream_relief_around_core(
 
 	# 6. Safe LRU eviction STRICTLY OUTSIDE active keep radius (only when focus/resident set changed)
 	var evicted_this_call: int = 0
-	var max_res_cfg: int = int(_v5_overrides.get("max_resident_tiles", qcfg["max_resident_tiles"]))
-	if ring_needs_enqueue or committed_this_call > 0 or sync_built_this_call > 0 or _v5_resident_tiles.size() > max_res_cfg:
+	var max_res_cfg: int = int(qcfg["max_resident_tiles"])
+	var max_bytes: float = float(_v5_overrides.get("max_memory_mib", RELIEF_TILE_QUEUE_SCRIPT.DEFAULT_MAX_MEMORY_MIB)) * RELIEF_TILE_QUEUE_SCRIPT.BYTES_PER_MIB
+	var limits_exceeded: bool = _v5_resident_tiles.size() > max_res_cfg or _v5_queue.get_total_resident_bytes() > max_bytes
+	if ring_needs_enqueue or (_v5_pending_evictions.is_empty() and limits_exceeded and (committed_this_call > 0 or sync_built_this_call > 0)):
 		var protected_evict: Dictionary = {need_underfoot_key: true}
-		for dirty_hk_v: Variant in _v5_dirty_habitat_keys.keys():
-			var parts: PackedStringArray = str(dirty_hk_v).split("_")
-			if parts.size() == 2:
-				protected_evict[RELIEF_TILE_QUEUE_SCRIPT.tile_key(int(parts[0]), int(parts[1]))] = true
+		if not _v5_destination_key.is_empty():
+			protected_evict[_v5_destination_key] = true
 
 		var evict_keys: Array[String] = _v5_queue.collect_eviction_keys(
 			focus_tile,
 			outer_r,
-			outer_r + evict_pad,
+			keep_r,
 			protected_evict
 		)
 		var evict_set: Dictionary = {}
@@ -3706,7 +3811,7 @@ func _stream_relief_around_core(
 				if absi(rdx) <= 1 and absi(rdz) <= 1:
 					continue
 				var rd2: int = rdx * rdx + rdz * rdz
-				if rd2 > outer_r_sq:
+				if rd2 > outer_r * outer_r:
 					if bool(rrec.get("refined", false)):
 						evict_keys.append(rk)
 						evict_set[rk] = true
@@ -3733,14 +3838,32 @@ func _stream_relief_around_core(
 					evict_keys.append(okey)
 					evict_set[okey] = true
 					projected_tris_ev = maxi(0, projected_tris_ev - int(oc["tris"]))
-		for ev_key: String in evict_keys:
-			if _evict_v5_tile(ev_key, true):
-				evicted_this_call += 1
-		if evicted_this_call > 0:
-			_v7_last_readiness_cache_valid = false
+		# Release the previous exact support first when a jump leaves its keep ring.
+		# Other stale tiles still retire in bounded batches.
+		if previous_focus_tile != focus_tile:
+			var departed_key: String = RELIEF_TILE_QUEUE_SCRIPT.tile_key(previous_focus_tile.x, previous_focus_tile.y)
+			var departed_idx: int = evict_keys.find(departed_key)
+			if departed_idx >= 0:
+				evict_keys.remove_at(departed_idx)
+				evict_keys.append(departed_key)
+		_v5_pending_evictions = evict_keys
+	var evict_limit: int = STREAM_BUDGET.EVICT_BATCH if interactive_mode else 12
+	for i: int in range(mini(evict_limit, _v5_pending_evictions.size())):
+		if STREAM_BUDGET.elapsed_ms(frame_t0_usec) >= budget_ms * 0.85 and (commit_work_units > 0 or i > 0):
+			break
+		var key: String = _v5_pending_evictions.pop_back()
+		if key != _v5_destination_key and _evict_v5_tile(key, true):
+			evicted_this_call += 1
+	if evicted_this_call > 0:
+		_v7_last_readiness_cache_valid = false
 
 	# 7. Trigger atomic Horizon recenter when focus drift exceeds threshold
-	var horizon_rebuilt: bool = _maybe_rebuild_v5_horizon(focus_pos)
+	var horizon_budgeted: bool = not include_full_stats or bool(_v5_options.get("budgeted_horizon", false))
+	var horizon_rebuilt: bool = false
+	if not horizon_budgeted or STREAM_BUDGET.elapsed_ms(frame_t0_usec) < budget_ms * 0.85:
+		horizon_rebuilt = _maybe_rebuild_v5_horizon(focus_pos, horizon_budgeted)
+	if include_full_stats and is_instance_valid(_v5_horizon_node) and _v5_horizon_node.has_method("flush_near_tile_residency"):
+		_v5_horizon_node.call("flush_near_tile_residency")
 	if horizon_rebuilt:
 		_v7_horizon_stable_frames = 0
 		_v7_last_readiness_cache_valid = false
@@ -3765,6 +3888,8 @@ func _stream_relief_around_core(
 			hab_tile_cap = 1
 	if allow_hab_here:
 		habitat_streamed = _stream_v5_habitat_around(focus_pos, focus_tile, qcfg, frame_t0_usec, budget_ms, hab_tile_cap)
+	if habitat_streamed == 0 and STREAM_BUDGET.elapsed_ms(frame_t0_usec) < budget_ms * 0.80:
+		_step_v5_dirty_habitat()
 	if habitat_streamed > 0:
 		_v7_foliage_stable_frames = 0
 		_v7_last_readiness_cache_valid = false
@@ -3779,10 +3904,10 @@ func _stream_relief_around_core(
 	var stats: Dictionary = {}
 	if include_full_stats:
 		stats = get_relief_streaming_stats()
-		# Preserve pure base-queue pending_tiles on stream_relief_around() so legacy v5-only settle loops never spin
+		# Direct v5 callers settle base terrain without waiting for refinement.
 		stats["pending_tiles"] = int(stats.get("base_pending_tiles", stats.get("pending_tiles", 0)))
 	else:
-		stats["pending_tiles"] = _v5_queue.get_pending_count()
+		stats["pending_tiles"] = _v5_queue.get_pending_count() + _v5_ring_backlog_size() + _v5_pending_evictions.size()
 		stats["last_commit_ms"] = _v5_queue.get_last_commit_ms()
 		stats["staging_tiles"] = _v5_staging_tiles.size()
 	stats["ok"] = true
@@ -3858,7 +3983,7 @@ func apply_relief_edit_v5(edit_dict: Dictionary) -> Dictionary:
 		var tkey: String = RELIEF_TILE_QUEUE_SCRIPT.tile_key(tx, tz)
 		var hkey: String = RELIEF_TILE_QUEUE_SCRIPT.habitat_key(tx, tz)
 		if _v5_loaded_habitat_keys.has(hkey):
-			_v5_dirty_habitat_keys[hkey] = true
+			_reground_resident_habitat(tx, tz)
 		if _v5_resident_tiles.has(tkey):
 			var rec: Dictionary = _v5_resident_tiles[tkey] as Dictionary
 			var lod: int = int(rec.get("lod", _compute_v5_target_lod(tx, tz, _last_center_chunk, qcfg)))
@@ -3924,8 +4049,7 @@ func set_relief_quality_tier(tier: String) -> void:
 	if _v5_queue != null:
 		var max_res: int = int(_v5_overrides.get("max_resident_tiles", qcfg["max_resident_tiles"]))
 		var max_mib: float = float(_v5_overrides.get("max_memory_mib", RELIEF_TILE_QUEUE_SCRIPT.DEFAULT_MAX_MEMORY_MIB))
-		var max_inf: int = int(_v5_overrides.get("max_inflight", RELIEF_TILE_QUEUE_SCRIPT.DEFAULT_MAX_INFLIGHT))
-		_v5_queue.set_limits(max_res, max_mib, max_inf)
+		_v5_queue.set_limits(max_res, max_mib, _v5_inflight_limit)
 
 	# Visual foliage tier ONLY (never alters authoritative instance IDs, positions, or collision)
 	if _v5_micro_runtime != null and is_instance_valid(_v5_micro_runtime) and _v5_micro_runtime.has_method("set_habitat_quality_tier"):
@@ -3947,6 +4071,7 @@ func get_relief_streaming_stats() -> Dictionary:
 		hab_tiles = maxi(hab_tiles, int(hst.get("tile_count", 0)))
 
 	var lod_counts: Dictionary = {"lod0": 0, "lod1": 0, "lod2": 0, "lod3": 0}
+	var collider_counts: Dictionary = {"heightmap": 0, "concave": 0}
 	var total_collider_tris: int = 0
 	var refined_tile_count: int = 0
 	for rec_v: Variant in _v5_resident_tiles.values():
@@ -3956,8 +4081,12 @@ func get_relief_streaming_stats() -> Dictionary:
 		total_collider_tris += int(rec.get("collider_triangle_count", 0))
 		if bool(rec.get("refined", false)):
 			refined_tile_count += 1
+		var body: StaticBody3D = rec.get("body", null) as StaticBody3D
+		if is_instance_valid(body):
+			var kind: String = str(body.get_meta("collision_kind", "concave"))
+			collider_counts[kind] = int(collider_counts.get(kind, 0)) + 1
 
-	var base_pending: int = int(qstats.get("pending_tiles", 0))
+	var base_pending: int = int(qstats.get("pending_tiles", 0)) + _v5_ring_backlog_size() + _v5_pending_evictions.size()
 	var ref_pending: int = _v7_scheduler.get_refinement_pending_count() if (_v6_refinement_enabled and _v7_scheduler != null) else 0
 	var total_pending: int = base_pending + ref_pending
 
@@ -3979,10 +4108,17 @@ func get_relief_streaming_stats() -> Dictionary:
 		"p95_commit_ms": float(qstats.get("p95_commit_ms", 0.0)),
 		"terrain_tris": int(qstats.get("terrain_tris", 0)),
 		"habitat_tiles": hab_tiles,
+		"habitat_pending": _v5_habitat_candidates.size() + _v5_dirty_habitat_keys.size() + _v5_pending_habitat_evictions.size(),
 		"lru_evictions": int(qstats.get("lru_evictions", 0)),
+		"pending_evictions": _v5_pending_evictions.size(),
 		"quality_tier": _quality_tier,
 		"lod_counts": lod_counts,
+		"collider_counts": collider_counts,
 		"collider_tris": total_collider_tris,
+		"ring_request_backlog": _v5_ring_backlog_size(),
+		"ring0_outer_m": _get_v5_ring0_outer_m(),
+		"last_live_pump_ms": _v5_last_pump_ms,
+		"peak_live_pump_ms": _v5_peak_pump_ms,
 		"estimated_memory_mib": float(qstats.get("estimated_memory_mib", 0.0)),
 		"queued_tiles": int(qstats.get("queued_tiles", 0)),
 		"inflight_tiles": int(qstats.get("inflight_tiles", 0)),
@@ -4002,6 +4138,7 @@ func get_relief_streaming_stats() -> Dictionary:
 func _clear_relief_v5_state() -> void:
 	# Evict any habitat tiles we streamed into an externally owned micro_runtime
 	if _v5_micro_runtime != null and is_instance_valid(_v5_micro_runtime):
+		_bind_v5_habitat_exclusions(Callable())
 		if _v5_micro_runtime.has_method("evict_habitat_tile_v5"):
 			for hk_v: Variant in _v5_loaded_habitat_keys.keys():
 				_v5_micro_runtime.call("evict_habitat_tile_v5", str(hk_v))
@@ -4013,17 +4150,24 @@ func _clear_relief_v5_state() -> void:
 			_v5_micro_runtime.free()
 	_v5_micro_runtime = null
 	_owns_v5_micro_runtime = false
+	_v5_habitat_renderer = null
 	_v5_hydrator = null
 	_v5_loaded_habitat_keys.clear()
 	_v5_dirty_habitat_keys.clear()
+	_v5_pending_habitat_evictions.clear()
 	_v5_attempted_empty_habitat_keys.clear()
 
-	if _v5_horizon_node != null and is_instance_valid(_v5_horizon_node) and _owns_v5_horizon:
-		if _v5_horizon_node.has_method("detach_from_world"):
-			_v5_horizon_node.call("detach_from_world")
-		if _v5_horizon_node.get_parent() == self:
-			remove_child(_v5_horizon_node)
-		_v5_horizon_node.free()
+	if _v5_horizon_node != null and is_instance_valid(_v5_horizon_node):
+		if _v5_horizon_node.has_method("clear_near_tile_residency"):
+			_v5_horizon_node.call("clear_near_tile_residency")
+		if _v5_horizon_node.has_method("set_vegetation_exclusion_query"):
+			_v5_horizon_node.call("set_vegetation_exclusion_query", Callable())
+		if _owns_v5_horizon:
+			if _v5_horizon_node.has_method("detach_from_world"):
+				_v5_horizon_node.call("detach_from_world")
+			if _v5_horizon_node.get_parent() == self:
+				remove_child(_v5_horizon_node)
+			_v5_horizon_node.free()
 	_v5_horizon_node = null
 	_owns_v5_horizon = false
 
@@ -4067,13 +4211,13 @@ func _clear_relief_v5_state() -> void:
 		_v5_queue.clear()
 		_v5_queue = null
 
-	_v5_env_root = null
 	_v5_plan_dict.clear()
 	_v5_plan_json = ""
 	_v5_options.clear()
 	_v5_overrides.clear()
 	_v5_hero_aabbs_xz.clear()
 	_v5_multispan_aabbs_xz.clear()
+	_v5_canonical_support_lods.clear()
 	_v7_edge_aabbs_xz.clear()
 	_v7_seating_aabbs_xz.clear()
 	_v7_road_aabbs_xz.clear()
@@ -4098,6 +4242,17 @@ func _clear_relief_v5_state() -> void:
 	_v5_last_enqueued_focus_tile = Vector2i(2147483647, 2147483647)
 	_v5_last_enqueued_revision = -1
 	_v5_last_enqueued_tier = ""
+	_v5_ring_request_cursor = 0
+	_v5_ring_offsets = []
+	_v5_pending_evictions.clear()
+	_v5_destination_key = ""
+	_v5_destination_requested_revision = -1
+	_v5_habitat_candidates.clear()
+	_v5_habitat_candidate_order.clear()
+	_v5_habitat_candidate_order_dirty = true
+	_v5_habitat_window_dirty = true
+	_v5_last_pump_ms = 0.0
+	_v5_peak_pump_ms = 0.0
 	_v7_cached_desired_base_r = -1
 	_v7_cached_desired_base_cnt = 0
 	_v7_cached_col_commits = -1
@@ -4117,13 +4272,30 @@ func _get_v5_quality_config() -> Dictionary:
 		var k: String = str(k_v)
 		if base.has(k):
 			base[k] = _v5_overrides[k]
+	base["lod3_radius"] = clampi(int(base["lod3_radius"]), 1, 12)
+	base["habitat_radius"] = clampi(int(_v5_overrides.get("habitat_radius", V5_HABITAT_RADIUS_TILES)), 0, int(base["lod3_radius"]))
 	return base
+
+
+func _v5_ring_backlog_size() -> int:
+	return _v5_ring_offsets.size() - _v5_ring_request_cursor
+
+
+func _has_current_v5_refinement(tx: int, tz: int) -> bool:
+	if not _v6_refinement_enabled or _v7_scheduler == null or not _v7_scheduler.is_tile_in_active_refinement_zone(tx, tz):
+		return false
+	var key: String = RELIEF_TILE_QUEUE_SCRIPT.tile_key(tx, tz)
+	var resident: Dictionary = _v5_resident_tiles.get(key, {})
+	if bool(resident.get("refined", false)) and int(resident.get("revision", -1)) == _v5_revision and str(resident.get("quality_tier", "")) == _quality_tier:
+		return true
+	var staging: Dictionary = _v5_staging_tiles.get(key, {})
+	return bool(staging.get("refined", false)) and int(staging.get("revision", -1)) == _v5_revision
 
 
 func _get_v5_ring0_outer_m() -> float:
 	var qcfg: Dictionary = _get_v5_quality_config()
 	var outer_r: int = int(qcfg.get("lod3_radius", 7))
-	return clampf(float(outer_r) * CHUNK_SIZE_M, 128.0, 256.0)
+	return clampf(float(outer_r) * CHUNK_SIZE_M, 128.0, 384.0)
 
 
 func _create_v5_semantic_terrain_material() -> Material:
@@ -4134,7 +4306,6 @@ func _create_v5_semantic_terrain_material() -> Material:
 			sm.shader = sh
 			sm.set_shader_parameter("is_horizon_ring", 0.0)
 			sm.set_shader_parameter("use_relief_semantic_channels", true)
-			sm.set_shader_parameter("aerial_fog_enabled", true)
 			sm.set_shader_parameter("voxel_grid_size_m", 0.25)
 			sm.set_shader_parameter("voxel_step_edge_m", 0.50)
 			sm.set_shader_parameter("relief_strength", 1.08)
@@ -4192,13 +4363,12 @@ func _extract_v5_hero_envelopes() -> void:
 								]
 								_v5_hero_aabbs_xz.append(box)
 								_v7_edge_aabbs_xz.append(box)
-								if list_key == "arches":
-									_v5_multispan_aabbs_xz.append([
-										float(fb[0]) - 0.5,
-										float(fb[1]) - 0.5,
-										float(fb[2]) + 0.5,
-										float(fb[3]) + 0.5,
-									])
+								_v5_multispan_aabbs_xz.append([
+									float(fb[0]) - 0.5,
+									float(fb[1]) - 0.5,
+									float(fb[2]) + 0.5,
+									float(fb[3]) + 0.5,
+								])
 
 	# Include explicit cliffEdge polylines (for C_edge priority ONLY, not base LOD 0 inflation)
 	# and passageways (for base LOD 0 multi-span support).
@@ -4280,6 +4450,38 @@ func _is_v5_multispan_tile(tx: int, tz: int) -> bool:
 	return false
 
 
+func _get_v5_native_support_lod(tx: int, tz: int) -> int:
+	var tile := Vector2i(tx, tz)
+	if _v5_canonical_support_lods.has(tile):
+		return _v5_canonical_support_lods[tile]
+	if not is_instance_valid(_v5_world_gen_node) or not _v5_world_gen_node.has_method("canonical_support_lod"):
+		return -1
+	var lod: int = int(_v5_world_gen_node.call("canonical_support_lod", tx, tz))
+	if lod == 0 or lod == 1:
+		_v5_canonical_support_lods[tile] = lod
+	return lod
+
+
+func _get_v5_exact_support_lod(tx: int, tz: int) -> int:
+	var lod: int = _get_v5_native_support_lod(tx, tz)
+	if lod == 0 or lod == 1:
+		return lod
+	return 0 if _is_v5_multispan_tile(tx, tz) else 1
+
+
+func _heightmap_candidate(faces: PackedVector3Array, tx: int, tz: int) -> HEIGHTMAP_SCRIPT.Candidate:
+	if _is_v5_multispan_tile(tx, tz):
+		return null
+	return HEIGHTMAP_SCRIPT.begin(faces, CHUNK_SIZE_M)
+
+
+func _set_v5_near_coverage(tx: int, tz: int, mesh_inst: MeshInstance3D) -> void:
+	if not is_instance_valid(_v5_horizon_node) or not _v5_horizon_node.has_method("set_near_tile_resident"):
+		return
+	var covered: bool = mesh_inst != null and mesh_inst.mesh != null and mesh_inst.mesh.get_surface_count() > 0
+	_v5_horizon_node.call("set_near_tile_resident", Vector2i(tx, tz), covered)
+
+
 func _compute_v5_target_lod(tx: int, tz: int, focus_tile: Vector2i, qcfg: Dictionary) -> int:
 	var dx: int = tx - focus_tile.x
 	var dz: int = tz - focus_tile.y
@@ -4289,9 +4491,12 @@ func _compute_v5_target_lod(tx: int, tz: int, focus_tile: Vector2i, qcfg: Dictio
 	var lod1_r: int = int(qcfg.get("lod1_radius", 2))
 	var lod2_r: int = int(qcfg.get("lod2_radius", 4))
 
-	# LOD 0 (0.5 m): hero tiles (arch / south bluff / sea caves) in near ring
-	if d2 <= lod0_r * lod0_r and _is_v5_hero_tile(tx, tz):
-		return 0
+	# Keep 0.5 m base tiles where the authoritative terrain has overlapping
+	# spans. The separate hero refinement still handles visual detail.
+	if d2 <= lod0_r * lod0_r:
+		var support_lod: int = _get_v5_native_support_lod(tx, tz)
+		if support_lod == 0 or (support_lod < 0 and _is_v5_hero_tile(tx, tz)):
+			return 0
 
 	if d2 <= lod1_r * lod1_r:
 		return 1
@@ -4317,6 +4522,7 @@ func _sync_v5_revision_from_rust() -> void:
 		var r_rev: int = int(rev_d.get("terrain_edit_revision", _v5_revision))
 		if r_rev > _v5_revision:
 			_v5_revision = r_rev
+			_v5_canonical_support_lods.clear()
 			if _v5_queue != null:
 				_v5_queue.set_expected_revision(_v5_revision)
 		_v5_rust_dropped_stale = int(rev_d.get("dropped_stale_count", _v5_rust_dropped_stale))
@@ -4357,6 +4563,7 @@ func _build_v5_tile_mesh_node(pkt: Dictionary, tx: int, tz: int, lod: int, pkt_r
 	var mesh_inst: MeshInstance3D = MeshInstance3D.new()
 	mesh_inst.name = "VoxelSurfaceMesh"
 	mesh_inst.set_meta("relief_category", "terrain")
+	mesh_inst.layers |= CONTACT_DECAL_RECEIVER_LAYER
 	mesh_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 	var cache_hit: bool = false
@@ -4438,6 +4645,7 @@ func _begin_v5_staging_tile(pkt: Dictionary, nl_sig: String, is_urgent: bool) ->
 
 	var collider_tris: PackedVector3Array = pkt.get("collider_tris", PackedVector3Array()) as PackedVector3Array
 	var col_tris: int = collider_tris.size() / 3
+	var heightmap: HEIGHTMAP_SCRIPT.Candidate = _heightmap_candidate(collider_tris, tx, tz)
 	var body: StaticBody3D = StaticBody3D.new()
 	body.name = "TerrainJoltBody"
 	body.collision_layer = 0
@@ -4476,7 +4684,8 @@ func _begin_v5_staging_tile(pkt: Dictionary, nl_sig: String, is_urgent: bool) ->
 		"mesh_inst": mesh_inst,
 		"body": body,
 		"collider_tris": collider_tris,
-		"stage": "partition",
+		"heightmap": heightmap,
+		"stage": "heightmap_probe" if heightmap != null else "partition",
 		"grid_n": grid_n,
 		"pad_m": pad_m,
 		"cell_buckets": cell_buckets,
@@ -4510,6 +4719,10 @@ func _pick_best_v5_staging_key(focus_tile: Vector2i) -> String:
 
 func _estimate_v5_staging_step_ms(job: Dictionary) -> float:
 	var stage: String = str(job.get("stage", "finalize"))
+	if stage == "heightmap_probe":
+		return 0.75
+	if stage == "heightmap_attach":
+		return 0.90
 	if stage == "partition":
 		return 0.85
 	if stage == "attach":
@@ -4532,11 +4745,29 @@ func _step_v5_staging_job(tkey: String) -> Dictionary:
 		return {"advanced": false, "finalized": false}
 
 	var stage: String = str(job.get("stage", "finalize"))
+	if stage == "heightmap_probe":
+		var heightmap: HEIGHTMAP_SCRIPT.Candidate = job["heightmap"]
+		heightmap.advance(V5_HEIGHTMAP_PROBE_STEPS)
+		if heightmap.failed:
+			job.erase("heightmap")
+			job["stage"] = "partition"
+		elif heightmap.is_complete():
+			job["stage"] = "heightmap_attach"
+		return {"advanced": true, "finalized": false}
+	if stage == "heightmap_attach":
+		var heightmap: HEIGHTMAP_SCRIPT.Candidate = job["heightmap"]
+		var body: StaticBody3D = job["body"]
+		heightmap.attach_to(body)
+		body.set_meta("collision_kind", "heightmap")
+		job.erase("heightmap")
+		job["stage"] = "finalize"
+		return {"advanced": true, "finalized": false}
 	if stage == "partition":
 		var faces: PackedVector3Array = job["collider_tris"] as PackedVector3Array
 		var total_tris: int = faces.size() / 3
 		var t_start: int = int(job.get("part_tri_idx", 0))
 		var t_end: int = mini(total_tris, t_start + V5_COLLIDER_PART_TRIS_PER_STEP)
+		var deadline_usec := Time.get_ticks_usec() + 650
 		var grid_n: int = int(job.get("grid_n", 6))
 		var pad_m: float = float(job.get("pad_m", 0.6))
 		var cell_size: float = CHUNK_SIZE_M / float(grid_n)
@@ -4544,6 +4775,11 @@ func _step_v5_staging_job(tkey: String) -> Dictionary:
 		var buckets: Array[PackedVector3Array] = job["cell_buckets"] as Array[PackedVector3Array]
 
 		for t: int in range(t_start, t_end):
+			# Wide cliff faces can cross many cells. Keep the shared overlap
+			# for Jolt, but yield the remainder of this partition on a busy CPU.
+			if t > t_start and (t - t_start) % 16 == 0 and Time.get_ticks_usec() >= deadline_usec:
+				t_end = t
+				break
 			var b3: int = t * 3
 			var a: Vector3 = faces[b3]
 			var b: Vector3 = faces[b3 + 1]
@@ -4587,6 +4823,7 @@ func _step_v5_staging_job(tkey: String) -> Dictionary:
 			concave.set_faces(sub_faces)
 			cs.shape = concave
 			body.add_child(cs)
+			body.set_meta("collision_kind", "concave")
 			job["slice_index"] = sidx + 1
 			idx += 1
 			while idx < buckets.size() and buckets[idx].size() < 3:
@@ -4703,6 +4940,7 @@ func _finalize_v5_staging_job(tkey: String) -> bool:
 	_v7_total_commits += 1
 	if _v7_scheduler != null:
 		_v7_scheduler.record_staging_finalized(tkey, is_refined_job, finest_vox_m, tri_count)
+	_set_v5_near_coverage(tx, tz, mesh_inst)
 
 	# Free retired tile ONLY AFTER the new tile + full Jolt collider are active in _v5_tiles_root!
 	if old_node != null and is_instance_valid(old_node):
@@ -4754,9 +4992,9 @@ func _prune_distant_v5_staging_jobs(focus_tile: Vector2i, max_radius_tiles: int)
 	var max_r_sq: int = max_radius_tiles * max_radius_tiles
 	var drop_keys: Array[String] = []
 	for k_v: Variant in _v5_staging_tiles.keys():
-		var job: Dictionary = _v5_staging_tiles[k_v] as Dictionary
-		if bool(job.get("urgent", false)):
+		if str(k_v) == _v5_destination_key:
 			continue
+		var job: Dictionary = _v5_staging_tiles[k_v] as Dictionary
 		var dx: int = int(job["tile_x"]) - focus_tile.x
 		var dz: int = int(job["tile_z"]) - focus_tile.y
 		if dx * dx + dz * dz > max_r_sq:
@@ -4791,7 +5029,7 @@ func _install_v5_tile_atomic(pkt: Dictionary, nl_sig: String, is_sync: bool) -> 
 	var collider_tris: PackedVector3Array = pkt.get("collider_tris", PackedVector3Array()) as PackedVector3Array
 	var col_tri_count: int = collider_tris.size() / 3
 
-	# Phase 1: Construct ArrayMesh + StaticBody3D/ConcavePolygonShape3D strictly OFF-TREE
+	# Phase 1: Construct the ArrayMesh and physics shape off-tree.
 	var built: Dictionary = _build_v5_tile_mesh_node(pkt, tx, tz, lod, pkt_rev)
 	var tile_node: Node3D = built["tile_node"] as Node3D
 	var mesh_inst: MeshInstance3D = built["mesh_inst"] as MeshInstance3D
@@ -4805,13 +5043,21 @@ func _install_v5_tile_atomic(pkt: Dictionary, nl_sig: String, is_sync: bool) -> 
 		body.set_meta("relief_category", "terrain")
 		body.set_meta("tile_x", tx)
 		body.set_meta("tile_z", tz)
-		var col_shape: CollisionShape3D = CollisionShape3D.new()
-		col_shape.name = "TerrainConcaveShape"
-		var concave: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
-		concave.backface_collision = false
-		concave.set_faces(collider_tris)
-		col_shape.shape = concave
-		body.add_child(col_shape)
+		var heightmap: HEIGHTMAP_SCRIPT.Candidate = _heightmap_candidate(collider_tris, tx, tz)
+		if heightmap != null:
+			heightmap.advance(col_tri_count * 2)
+		if heightmap != null and heightmap.is_complete():
+			heightmap.attach_to(body)
+			body.set_meta("collision_kind", "heightmap")
+		else:
+			var col_shape := CollisionShape3D.new()
+			col_shape.name = "TerrainConcaveShape"
+			var concave := ConcavePolygonShape3D.new()
+			concave.backface_collision = false
+			concave.set_faces(collider_tris)
+			col_shape.shape = concave
+			body.add_child(col_shape)
+			body.set_meta("collision_kind", "concave")
 		tile_node.add_child(body)
 
 	# Phase 2: Atomic swap! Mount new tile BEFORE removing or freeing any existing tile!
@@ -4871,6 +5117,7 @@ func _install_v5_tile_atomic(pkt: Dictionary, nl_sig: String, is_sync: bool) -> 
 	if _v5_queue != null:
 		_v5_queue.register_resident(tx, tz, lod, pkt_rev, nl_sig, tri_count, est_bytes, _lru_tick)
 	_v7_total_commits += 1
+	_set_v5_near_coverage(tx, tz, mesh_inst)
 
 	# Phase 3: Free retired tile ONLY AFTER the new tile + collider are live in the scene tree
 	if old_node != null and is_instance_valid(old_node):
@@ -4889,9 +5136,11 @@ func _install_v5_tile_atomic(pkt: Dictionary, nl_sig: String, is_sync: bool) -> 
 func _reground_resident_habitat(tx: int, tz: int) -> void:
 	# A change of terrain LOD can move a root even when the edit revision is unchanged.
 	var hkey: String = RELIEF_TILE_QUEUE_SCRIPT.habitat_key(tx, tz)
-	_v5_dirty_habitat_keys.erase(hkey)
-	if _v5_loaded_habitat_keys.has(hkey) and is_instance_valid(_v5_micro_runtime) and _v5_micro_runtime.has_method("reground_habitat_tile_v5"):
-		_v5_micro_runtime.call("reground_habitat_tile_v5", hkey, Callable(self, "_v5_habitat_support_callback"))
+	if _v5_loaded_habitat_keys.has(hkey):
+		if is_instance_valid(_v5_micro_runtime) and _v5_micro_runtime.has_method("reground_habitat_tile_v5"):
+			_v5_dirty_habitat_keys[hkey] = true
+	else:
+		_add_v5_habitat_candidate(Vector2i(tx, tz))
 
 
 func _evict_v5_tile(tkey: String, count_stat: bool = true) -> bool:
@@ -4904,6 +5153,9 @@ func _evict_v5_tile(tkey: String, count_stat: bool = true) -> bool:
 	var tz: int = int(rec.get("tile_z", 0))
 	var tnode_v: Variant = rec.get("node", null)
 	_v5_resident_tiles.erase(tkey)
+	_set_v5_near_coverage(tx, tz, null)
+	if _v5_habitat_candidates.erase(Vector2i(tx, tz)):
+		_v5_habitat_candidate_order_dirty = true
 	if _v5_queue != null:
 		_v5_queue.unregister_resident_key(tkey, count_stat)
 	if _v7_scheduler != null:
@@ -4919,10 +5171,7 @@ func _evict_v5_tile(tkey: String, count_stat: bool = true) -> bool:
 	var hkey: String = RELIEF_TILE_QUEUE_SCRIPT.habitat_key(tx, tz)
 	_v5_attempted_empty_habitat_keys.erase(hkey)
 	if _v5_loaded_habitat_keys.has(hkey):
-		_v5_loaded_habitat_keys.erase(hkey)
-		_v5_dirty_habitat_keys.erase(hkey)
-		if _v5_micro_runtime != null and is_instance_valid(_v5_micro_runtime) and _v5_micro_runtime.has_method("evict_habitat_tile_v5"):
-			_v5_micro_runtime.call("evict_habitat_tile_v5", hkey)
+		_drop_v5_habitat(hkey)
 	return true
 
 
@@ -4940,9 +5189,7 @@ func _verify_v5_underfoot_resident(focus_tile: Vector2i) -> bool:
 	if mi == null or not is_instance_valid(mi) or mi.mesh == null or mi.mesh.get_surface_count() == 0:
 		return false
 	var body: StaticBody3D = rec.get("body", null) as StaticBody3D
-	if body == null or not is_instance_valid(body) or body.get_child_count() == 0:
-		return false
-	return true
+	return _is_body_collider_active(body)
 
 
 func _v5_habitat_support_callback(x: float, y: float, z: float) -> Dictionary:
@@ -4961,6 +5208,71 @@ func _v5_habitat_support_callback(x: float, y: float, z: float) -> Dictionary:
 		"y_m": float(sup.get("y_m", 0.0)),
 		"normal": sup.get("normal", Vector3.UP),
 	}
+
+
+func _bind_v5_habitat_exclusions(query: Callable) -> void:
+	if query.is_valid() and not is_instance_valid(_v5_habitat_renderer) and _v5_micro_runtime.has_method("get_habitat_renderer"):
+		_v5_habitat_renderer = _v5_micro_runtime.call("get_habitat_renderer") as Node
+	if is_instance_valid(_v5_habitat_renderer) and _v5_habitat_renderer.has_method("set_vegetation_exclusion_query"):
+		_v5_habitat_renderer.call("set_vegetation_exclusion_query", query)
+
+
+func _drop_v5_habitat(hkey: String) -> void:
+	_v5_loaded_habitat_keys.erase(hkey)
+	_v5_dirty_habitat_keys.erase(hkey)
+	_v5_pending_habitat_evictions.erase(hkey)
+	_v7_foliage_stable_frames = 0
+	_v7_last_readiness_cache_valid = false
+	if is_instance_valid(_v5_micro_runtime) and _v5_micro_runtime.has_method("evict_habitat_tile_v5"):
+		_v5_micro_runtime.call("evict_habitat_tile_v5", hkey)
+
+
+func _step_v5_dirty_habitat() -> void:
+	if _v5_dirty_habitat_keys.is_empty() or not is_instance_valid(_v5_micro_runtime) or not _v5_micro_runtime.has_method("reground_habitat_tile_v5"):
+		return
+	for hkey: String in _v5_dirty_habitat_keys.keys():
+		if _v5_pending_habitat_evictions.has(hkey):
+			continue
+		var tile: Vector2i = _v5_loaded_habitat_keys.get(hkey, Vector2i.ZERO)
+		if _v5_staging_tiles.has(RELIEF_TILE_QUEUE_SCRIPT.tile_key(tile.x, tile.y)):
+			continue
+		_v5_dirty_habitat_keys.erase(hkey)
+		_v5_micro_runtime.call("reground_habitat_tile_v5", hkey, Callable(self, "_v5_habitat_support_callback"))
+		_v7_foliage_stable_frames = 0
+		_v7_last_readiness_cache_valid = false
+		return
+
+
+func _add_v5_habitat_candidate(tile: Vector2i) -> void:
+	if _v5_habitat_window_dirty or not is_instance_valid(_v5_micro_runtime):
+		return
+	if tile.distance_squared_to(_v5_habitat_focus_tile) > _v5_habitat_window_radius * _v5_habitat_window_radius:
+		return
+	var hkey: String = RELIEF_TILE_QUEUE_SCRIPT.habitat_key(tile.x, tile.y)
+	if _v5_loaded_habitat_keys.has(hkey) or int(_v5_attempted_empty_habitat_keys.get(hkey, -1)) == _v5_habitat_window_revision:
+		return
+	var tkey: String = RELIEF_TILE_QUEUE_SCRIPT.tile_key(tile.x, tile.y)
+	if _v5_resident_tiles.has(tkey) and not _v5_staging_tiles.has(tkey):
+		_v5_habitat_candidates[tile] = true
+		_v5_habitat_candidate_order_dirty = true
+
+
+func _refresh_v5_habitat_window(focus_tile: Vector2i, radius: int, revision: int) -> void:
+	if not _v5_habitat_window_dirty and focus_tile == _v5_habitat_focus_tile and radius == _v5_habitat_window_radius and revision == _v5_habitat_window_revision:
+		return
+	_v5_habitat_window_dirty = false
+	_v5_habitat_focus_tile = focus_tile
+	_v5_habitat_window_radius = radius
+	_v5_habitat_window_revision = revision
+	_v5_habitat_candidate_order_dirty = true
+	_v5_habitat_candidates.clear()
+	_v5_pending_habitat_evictions.clear()
+	for hkey: String in _v5_loaded_habitat_keys.keys():
+		var tile: Vector2i = _v5_loaded_habitat_keys[hkey]
+		if tile.distance_squared_to(focus_tile) > radius * radius:
+			_v5_pending_habitat_evictions[hkey] = true
+	for offset: Vector3i in _stream_budget.ring_offsets(radius):
+		_add_v5_habitat_candidate(focus_tile + Vector2i(offset.x, offset.y))
 
 
 func _stream_v5_habitat_around(
@@ -4983,63 +5295,41 @@ func _stream_v5_habitat_around(
 			_v5_micro_runtime.call("set_habitat_focus_position", focus_pos)
 			_v5_last_habitat_focus_pos = focus_pos
 
-	var hab_r: int = int(qcfg.get("habitat_radius", 3))
-	var hab_r_sq: int = hab_r * hab_r
-	var hab_evict_sq: int = (hab_r + 2) * (hab_r + 2)
-
-	# Evict out-of-range habitat tiles outside habitat_radius + 1
-	var drop_hkeys: Array[String] = []
-	for hk_v: Variant in _v5_loaded_habitat_keys.keys():
-		var hk: String = str(hk_v)
-		var tc: Vector2i = _v5_loaded_habitat_keys[hk] as Vector2i
-		var dx: int = tc.x - focus_tile.x
-		var dz: int = tc.y - focus_tile.y
-		if dx * dx + dz * dz > hab_evict_sq:
-			drop_hkeys.append(hk)
-	for hk: String in drop_hkeys:
-		_v5_loaded_habitat_keys.erase(hk)
-		_v5_dirty_habitat_keys.erase(hk)
-		if _v5_micro_runtime.has_method("evict_habitat_tile_v5"):
-			_v5_micro_runtime.call("evict_habitat_tile_v5", hk)
-
 	if _v5_max_habitat_per_call <= 0:
 		return 0
 
 	var hab_rev: int = maxi(1, _v5_revision + 1)
-	# Collect nearest resident terrain tiles inside habitat_radius missing habitat batches
-	var missing: Array[Vector3i] = []
-	for dz: int in range(-hab_r, hab_r + 1):
-		for dx: int in range(-hab_r, hab_r + 1):
-			var d2: int = dx * dx + dz * dz
-			if d2 > hab_r_sq:
-				continue
-			var tx: int = focus_tile.x + dx
-			var tz: int = focus_tile.y + dz
-			var tkey: String = RELIEF_TILE_QUEUE_SCRIPT.tile_key(tx, tz)
-			if not _v5_resident_tiles.has(tkey) or _v5_staging_tiles.has(tkey):
-				continue
-			var hkey: String = RELIEF_TILE_QUEUE_SCRIPT.habitat_key(tx, tz)
-			if _v5_loaded_habitat_keys.has(hkey):
-				continue
-			if int(_v5_attempted_empty_habitat_keys.get(hkey, -1)) == hab_rev:
-				continue
-			missing.append(Vector3i(tx, tz, d2))
-
-	if missing.is_empty():
+	_refresh_v5_habitat_window(focus_tile, int(qcfg.get("habitat_radius", 3)), hab_rev)
+	if not _v5_pending_habitat_evictions.is_empty():
+		_drop_v5_habitat(str(_v5_pending_habitat_evictions.keys()[0]))
 		return 0
-
-	missing.sort_custom(func(a: Vector3i, b: Vector3i) -> bool: return a.z < b.z)
+	if _v5_habitat_candidates.is_empty():
+		return 0
+	if _v5_habitat_candidate_order_dirty:
+		_v5_habitat_candidate_order.assign(_v5_habitat_candidates.keys())
+		_v5_habitat_candidate_order.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+			var da: int = a.distance_squared_to(focus_tile)
+			var db: int = b.distance_squared_to(focus_tile)
+			if da != db:
+				return da > db
+			if a.x != b.x:
+				return a.x > b.x
+			return a.y > b.y
+		)
+		_v5_habitat_candidate_order_dirty = false
 
 	var streamed: int = 0
 	var support_cb: Callable = Callable(self, "_v5_habitat_support_callback")
 	var eff_max_hab: int = _v5_max_habitat_per_call if max_tiles_override < 0 else mini(_v5_max_habitat_per_call, max_tiles_override)
-	var limit: int = mini(eff_max_hab, missing.size())
+	var limit: int = mini(eff_max_hab, _v5_habitat_candidate_order.size())
 	for i: int in range(limit):
-		if i > 0 and deadline_t0_usec > 0 and budget_ms > 0.0:
-			var hab_el_ms: float = float(Time.get_ticks_usec() - deadline_t0_usec) / 1000.0
-			if hab_el_ms >= budget_ms:
-				break
-		var m: Vector3i = missing[i]
+		if deadline_t0_usec > 0 and budget_ms > 0.0 and STREAM_BUDGET.elapsed_ms(deadline_t0_usec) >= budget_ms:
+			break
+		var m: Vector2i = _v5_habitat_candidate_order.pop_back()
+		_v5_habitat_candidates.erase(m)
+		var tkey: String = RELIEF_TILE_QUEUE_SCRIPT.tile_key(m.x, m.y)
+		if _v5_staging_tiles.has(tkey):
+			continue
 		var hnode_v: Variant = _v5_micro_runtime.call(
 			"stream_habitat_tile_v5",
 			m.x,
@@ -5056,10 +5346,11 @@ func _stream_v5_habitat_around(
 			streamed += 1
 		else:
 			_v5_attempted_empty_habitat_keys[hk] = hab_rev
+			_v7_last_readiness_cache_valid = false
 	return streamed
 
 
-func _maybe_rebuild_v5_horizon(focus_pos: Vector3) -> bool:
+func _maybe_rebuild_v5_horizon(focus_pos: Vector3, budgeted: bool = false) -> bool:
 	if _v5_horizon_node == null or not is_instance_valid(_v5_horizon_node):
 		return false
 	if not _v5_horizon_node.has_method("rebuild_relief_rings_atomic"):
@@ -5071,59 +5362,27 @@ func _maybe_rebuild_v5_horizon(focus_pos: Vector3) -> bool:
 		not _v5_horizon_built
 		or drift >= _v5_horizon_recenter_m
 		or absf(eff_r0 - _v5_horizon_last_ring0_m) > 8.0
+		or _v5_horizon_has_pending_job()
 	)
 	if not need_rebuild:
 		return false
 
-	var res_v: Variant = _v5_horizon_node.call("rebuild_relief_rings_atomic", focus_pos, eff_r0)
+	var method: StringName = &"rebuild_relief_rings_atomic"
+	if budgeted and _v5_horizon_node.has_method("pump_relief_rings"):
+		method = &"pump_relief_rings"
+	var res_v: Variant = _v5_horizon_node.call(method, focus_pos, eff_r0)
 	if res_v is Dictionary and bool((res_v as Dictionary).get("ok", false)):
+		var built_focus: Vector3 = (res_v as Dictionary).get("camera_pos", focus_pos)
 		_v5_horizon_built = true
-		_v5_horizon_anchor_xz = Vector2(focus_pos.x, focus_pos.z)
-		_v5_horizon_last_ring0_m = eff_r0
+		_v5_horizon_anchor_xz = Vector2(built_focus.x, built_focus.z)
+		_v5_horizon_last_ring0_m = float((res_v as Dictionary).get("ring0_outer_m", eff_r0))
 		_v5_horizon_rebuilds += 1
-		_sync_v5_aerial_uniforms()
 		return true
 	return false
 
 
-func _sync_v5_aerial_uniforms() -> Dictionary:
-	var target_root: Node = _v5_env_root
-	if target_root == null or not is_instance_valid(target_root):
-		target_root = get_parent() if get_parent() != null else self
-
-	# Register freshly created terrain & rebuilt horizon materials directly in O(1)
-	if _terrain_material is ShaderMaterial:
-		RELIEF_SKYLINE_SCRIPT.register_aerial_material(target_root, _terrain_material as ShaderMaterial, "terrain")
-	if _v5_horizon_node != null and is_instance_valid(_v5_horizon_node):
-		if _v5_horizon_node.has_method("get_aerial_material"):
-			var ham: Variant = _v5_horizon_node.call("get_aerial_material")
-			if ham is ShaderMaterial:
-				RELIEF_SKYLINE_SCRIPT.register_aerial_material(target_root, ham as ShaderMaterial, "horizon")
-		if _v5_horizon_node.has_method("get_forest_belt_material"):
-			var hfm: Variant = _v5_horizon_node.call("get_forest_belt_material")
-			if hfm is ShaderMaterial:
-				RELIEF_SKYLINE_SCRIPT.register_aerial_material(target_root, hfm as ShaderMaterial, "horizon")
-		if _v5_horizon_node.has_method("get_water_material"):
-			var hwm: Variant = _v5_horizon_node.call("get_water_material")
-			if hwm is ShaderMaterial:
-				RELIEF_SKYLINE_SCRIPT.register_aerial_material(target_root, hwm as ShaderMaterial, "horizon")
-
-	var res: Dictionary = RELIEF_SKYLINE_SCRIPT.sync_aerial_uniforms(
-		target_root,
-		_v5_aerial_sun_dir,
-		_v5_aerial_tod,
-		_v5_aerial_weather
-	) as Dictionary
-
-	# Guarantee both self and externally parented horizon_node receive identical uniforms
-	if target_root != self and (not is_ancestor_of(target_root) and not target_root.is_ancestor_of(self)):
-		RELIEF_SKYLINE_SCRIPT.sync_aerial_uniforms(self, _v5_aerial_sun_dir, _v5_aerial_tod, _v5_aerial_weather)
-	if _v5_horizon_node != null and is_instance_valid(_v5_horizon_node):
-		if target_root != _v5_horizon_node and not target_root.is_ancestor_of(_v5_horizon_node):
-			RELIEF_SKYLINE_SCRIPT.sync_aerial_uniforms(_v5_horizon_node, _v5_aerial_sun_dir, _v5_aerial_tod, _v5_aerial_weather)
-
-	_v7_aerial_synced = bool(res.get("ok", false))
-	return res
+func _v5_horizon_has_pending_job() -> bool:
+	return is_instance_valid(_v5_horizon_node) and _v5_horizon_node.has_method("has_pending_ring_job") and bool(_v5_horizon_node.call("has_pending_ring_job"))
 
 
 # ==============================================================================
@@ -5408,6 +5667,7 @@ func install_tile_packet_compat(pkt: Dictionary, allow_staged: bool = false) -> 
 				_v6_handover_count += 1
 				if is_v6_refined:
 					_v6_refined_swap_count += 1
+				_set_v5_near_coverage(tx, tz, existing_mi)
 				installed = true
 
 	if not installed:
@@ -5500,7 +5760,8 @@ func stream_relief_v6_around(
 	if _v5_world_gen_node != null and is_instance_valid(_v5_world_gen_node) and _v5_world_gen_node.has_method("set_refinement_focus_v6"):
 		_v5_world_gen_node.call("set_refinement_focus_v6", focus_pos)
 
-	var base_stats: Dictionary = stream_relief_around(focus_pos, sync_immediate_radius_tiles, max_commit_ms)
+	var start_usec: int = Time.get_ticks_usec()
+	var base_stats: Dictionary = _stream_relief_around_core(focus_pos, sync_immediate_radius_tiles, max_commit_ms, start_usec, true)
 	if not bool(base_stats.get("ok", false)):
 		return base_stats
 	if int(base_stats.get("committed_this_call", 0)) > 0 or int(base_stats.get("staging_tiles", 0)) > 0:
@@ -5508,7 +5769,10 @@ func stream_relief_v6_around(
 		if base_commit_ms > 0.0:
 			_record_v6_commit_ms(base_commit_ms)
 
-	var ref_step: Dictionary = _pump_v7_refinement_candidates(max_commit_ms, 1)
+	var ref_step: Dictionary = {"evaluated": 0, "refined_started": 0}
+	var time_left: float = max_commit_ms - STREAM_BUDGET.elapsed_ms(start_usec)
+	if time_left > 0.25 and int(base_stats.get("pending_tiles", 0)) == 0:
+		ref_step = _pump_v7_refinement_candidates(time_left, 1)
 	_v7_scheduler.mark_pump_executed()
 	_sync_v7_candidate_window_now()
 
@@ -5585,7 +5849,6 @@ func request_visual_focus(camera: Transform3D, fov_y: float, viewport_size: Vect
 	if bool(res.get("changed", false)):
 		_v7_horizon_stable_frames = 0
 		_v7_foliage_stable_frames = 0
-		_v5_enqueued_ring_valid = false
 		_v7_last_readiness_cache_valid = false
 
 	if _v5_world_gen_node != null and is_instance_valid(_v5_world_gen_node) and _v5_world_gen_node.has_method("set_refinement_focus_v6"):
@@ -5597,24 +5860,26 @@ func request_visual_focus(camera: Transform3D, fov_y: float, viewport_size: Vect
 		if _v5_horizon_node.get("_v5_fov_y_deg") != null:
 			_v5_horizon_node.set("_v5_fov_y_deg", safe_fov)
 
-	if _relief_v5_active:
-		_sync_v7_candidate_window_now()
-
-
 func has_pending_visual_work() -> bool:
 	if not _relief_v5_active:
 		return false
 	# O(1) fast path: check active queues/staging/dirty/focus before falling back to full readiness scan
 	if not _v5_staging_tiles.is_empty() or not _v5_dirty_habitat_keys.is_empty():
 		return true
+	if not _v5_enqueued_ring_valid or _v5_ring_backlog_size() > 0 or not _v5_pending_evictions.is_empty():
+		return true
+	if not _v5_habitat_candidates.is_empty() or not _v5_pending_habitat_evictions.is_empty():
+		return true
 	if _v5_queue != null and _v5_queue.get_pending_count() > 0:
+		return true
+	if _last_center_chunk != _v5_last_enqueued_focus_tile:
 		return true
 	if _v7_scheduler != null and _v7_scheduler.has_focus() and _v7_scheduler._pumps_for_focus <= 0:
 		return true
 	if _v6_refinement_enabled and _v7_scheduler != null and _v7_scheduler.get_refinement_pending_count() > 0:
 		return true
 	if _v5_horizon_node != null and is_instance_valid(_v5_horizon_node) and _v5_horizon_node.has_method("rebuild_relief_rings_atomic"):
-		if not _v5_horizon_built:
+		if not _v5_horizon_built or _v5_horizon_has_pending_job():
 			return true
 		var fp_hz: Vector3 = _v7_scheduler.get_focus_pos() if (_v7_scheduler != null and _v7_scheduler.has_focus()) else (_v5_last_focus_pos if _v5_has_focus else _last_camera_pos)
 		var hz_d: float = maxf(absf(fp_hz.x - _v5_horizon_anchor_xz.x), absf(fp_hz.z - _v5_horizon_anchor_xz.y))
@@ -5645,23 +5910,13 @@ func pump_visual_work(max_commit_ms: float) -> Dictionary:
 		_v7_scheduler.sync_focus_position(fallback_pos, _v5_last_heading_xz)
 
 	var focus_pos: Vector3 = _v7_scheduler.get_focus_pos()
-	var focus_tile: Vector2i = world_to_chunk(focus_pos)
 	if _v5_world_gen_node != null and is_instance_valid(_v5_world_gen_node) and _v5_world_gen_node.has_method("set_refinement_focus_v6"):
 		_v5_world_gen_node.call("set_refinement_focus_v6", focus_pos)
 
-	# 1. Base streaming & staging commits (sync ring=1 only if immediate 3x3 underfoot isn't resident)
-	var need_sync_ring: bool = not _verify_v5_underfoot_resident(focus_tile)
-	if not need_sync_ring and _v7_scheduler.get_focus_revision() > 0:
-		for dz: int in range(-1, 2):
-			for dx: int in range(-1, 2):
-				var k3: String = RELIEF_TILE_QUEUE_SCRIPT.tile_key(focus_tile.x + dx, focus_tile.y + dz)
-				if not _v5_resident_tiles.has(k3):
-					need_sync_ring = true
-					break
-			if need_sync_ring:
-				break
-	var sync_r: int = 1 if need_sync_ring else 0
-	var base_res: Dictionary = _stream_relief_around_core(focus_pos, sync_r, budget_ms, t0_usec, false)
+	# 1. Guarantee the exact underfoot collider synchronously. Adjacent tiles
+	# receive urgent worker requests during interactive movement and teleports.
+	var focus_tile: Vector2i = world_to_chunk(focus_pos)
+	var base_res: Dictionary = _stream_relief_around_core(focus_pos, 0, budget_ms, t0_usec, false)
 	if not bool(base_res.get("ok", false)):
 		return base_res
 
@@ -5679,15 +5934,6 @@ func pump_visual_work(max_commit_ms: float) -> Dictionary:
 			var st_out: Dictionary = pump_v6_staging_budget(focus_pos, maxf(0.25, budget_ms - elapsed_ms))
 			staging_finalized += int(st_out.get("finalized", 0))
 			if int(st_out.get("advanced", 0)) > 0:
-				_v7_last_readiness_cache_valid = false
-
-	# 3. Ensure Horizon stability around current focus (respecting budget unless unbuilt)
-	elapsed_ms = float(Time.get_ticks_usec() - t0_usec) / 1000.0
-	if not horizon_rebuilt and _v5_horizon_node != null and is_instance_valid(_v5_horizon_node):
-		if not _v5_horizon_built or elapsed_ms < budget_ms:
-			if _maybe_rebuild_v5_horizon(focus_pos):
-				horizon_rebuilt = true
-				_v7_horizon_stable_frames = 0
 				_v7_last_readiness_cache_valid = false
 
 	# 4. Ensure Foliage / Habitat stability & dirty reground flush within wall-clock budget
@@ -5708,23 +5954,6 @@ func pump_visual_work(max_commit_ms: float) -> Dictionary:
 			_v7_foliage_stable_frames = 0
 			_v7_last_readiness_cache_valid = false
 			did_work_so_far = true
-	if not _v5_dirty_habitat_keys.is_empty() and _v5_micro_runtime != null and is_instance_valid(_v5_micro_runtime) and _v5_micro_runtime.has_method("reground_habitat_tile_v5"):
-		var regrounded: int = 0
-		var dirty_keys: Array = _v5_dirty_habitat_keys.keys()
-		for hk_v: Variant in dirty_keys:
-			elapsed_ms = float(Time.get_ticks_usec() - t0_usec) / 1000.0
-			if (regrounded > 0 or did_work_so_far) and elapsed_ms >= budget_ms:
-				break
-			var hk: String = str(hk_v)
-			var parts: PackedStringArray = hk.split("_")
-			if parts.size() == 2:
-				var tk_d: String = RELIEF_TILE_QUEUE_SCRIPT.tile_key(int(parts[0]), int(parts[1]))
-				if _v5_resident_tiles.has(tk_d) and not _v5_staging_tiles.has(tk_d):
-					_v5_dirty_habitat_keys.erase(hk)
-					_v5_micro_runtime.call("reground_habitat_tile_v5", hk, Callable(self, "_v5_habitat_support_callback"))
-					_v7_foliage_stable_frames = 0
-					_v7_last_readiness_cache_valid = false
-					regrounded += 1
 
 	# 5. Advance near-field refinement candidates (works on 100% stationary cameras!)
 	# Wait until base ring requests finish streaming and strictly respect wall-clock budget.
@@ -5746,8 +5975,9 @@ func pump_visual_work(max_commit_ms: float) -> Dictionary:
 			_v7_last_readiness_cache_valid = false
 
 	_v7_scheduler.mark_pump_executed()
+	if is_instance_valid(_v5_horizon_node) and _v5_horizon_node.has_method("flush_near_tile_residency"):
+		_v5_horizon_node.call("flush_near_tile_residency")
 
-	var total_elapsed_ms: float = float(Time.get_ticks_usec() - t0_usec) / 1000.0
 	# Fast interactive readiness summary when base tiles are still actively draining; full audit when settled or non-interactive
 	var readiness: Dictionary = {}
 	var is_ready_out: bool = false
@@ -5768,9 +5998,11 @@ func pump_visual_work(max_commit_ms: float) -> Dictionary:
 		readiness = get_visual_readiness()
 		is_ready_out = bool(readiness.get("ready", false))
 		has_pend_out = bool(readiness.get("has_pending_work", false))
+	_v5_last_pump_ms = STREAM_BUDGET.elapsed_ms(t0_usec)
+	_v5_peak_pump_ms = maxf(_v5_peak_pump_ms, _v5_last_pump_ms)
 	return {
 		"ok": true,
-		"elapsed_ms": total_elapsed_ms,
+		"elapsed_ms": _v5_last_pump_ms,
 		"base_committed": base_committed,
 		"staging_finalized": staging_finalized,
 		"refined_this_pump": int(ref_step.get("refined_started", 0)),
@@ -5802,7 +6034,7 @@ func get_visual_readiness() -> Dictionary:
 	var queued_tiles: int = int(qstats.get("queued_tiles", 0))
 	var inflight_tiles: int = int(qstats.get("inflight_tiles", 0))
 	var ready_to_commit: int = int(qstats.get("ready_to_commit", 0))
-	var base_pending: int = queued_tiles + inflight_tiles + ready_to_commit + base_staging
+	var base_pending: int = queued_tiles + inflight_tiles + ready_to_commit + base_staging + _v5_ring_backlog_size() + _v5_pending_evictions.size()
 	var total_tris: int = int(qstats.get("terrain_tris", 0))
 
 	if _relief_v5_active and _v7_scheduler.has_focus():
@@ -5811,7 +6043,7 @@ func get_visual_readiness() -> Dictionary:
 			_v5_staging_tiles,
 			base_pending == 0,
 			total_tris,
-			queued_tiles + inflight_tiles + ready_to_commit
+			queued_tiles + inflight_tiles + ready_to_commit + _v5_ring_backlog_size()
 		)
 
 	# Compute desired base tile count in active ring (cached by outer_r)
@@ -5900,6 +6132,7 @@ func get_visual_readiness() -> Dictionary:
 		not _v5_horizon_built
 		or hz_drift >= _v5_horizon_recenter_m
 		or absf(eff_r0 - _v5_horizon_last_ring0_m) > 8.0
+		or _v5_horizon_has_pending_job()
 	)
 
 	var snapshot: Dictionary = {
@@ -5913,6 +6146,7 @@ func get_visual_readiness() -> Dictionary:
 			"inflight_tiles": inflight_tiles,
 			"ready_to_commit": ready_to_commit,
 			"pending_tiles": base_pending,
+			"pending_evictions": _v5_pending_evictions.size(),
 			"dropped_stale": int(qstats.get("dropped_stale", 0)) + _v5_rust_dropped_stale,
 			"underfoot_resident": underfoot_ok,
 			"underfoot_missing_count": _v5_underfoot_missing_count,
@@ -5943,6 +6177,7 @@ func get_visual_readiness() -> Dictionary:
 			"desired_habitat_tiles": desired_hab,
 			"missing_habitat_tiles": missing_hab,
 			"dirty_reground_tiles": _v5_dirty_habitat_keys.size(),
+			"pending_evictions": _v5_pending_habitat_evictions.size(),
 			"stable_frames": _v7_foliage_stable_frames,
 		},
 		"horizon_stability": {
@@ -5990,13 +6225,13 @@ func _sync_v7_candidate_window_now() -> void:
 	var queued_t: int = int(qstats.get("queued_tiles", 0))
 	var inflight_t: int = int(qstats.get("inflight_tiles", 0))
 	var ready_t: int = int(qstats.get("ready_to_commit", 0))
-	var base_pending: int = queued_t + inflight_t + ready_t + base_staging
+	var base_pending: int = queued_t + inflight_t + ready_t + base_staging + _v5_ring_backlog_size()
 	_v7_scheduler.sync_candidate_window(
 		_v5_resident_tiles,
 		_v5_staging_tiles,
 		base_pending == 0,
 		int(qstats.get("terrain_tris", 0)),
-		queued_t + inflight_t + ready_t
+		queued_t + inflight_t + ready_t + _v5_ring_backlog_size()
 	)
 
 
