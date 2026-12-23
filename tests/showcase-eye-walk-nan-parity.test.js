@@ -282,19 +282,32 @@ test('HeroPose walk cycle is C1 smooth across [0, 2pi], extends trailing leg bac
 });
 
 test('qa-parity-gates detects eye issues, missing/collapsed bones, building glass/cloth defects, and vs metadata drift', async () => {
-  // 1. Eye parity gate on stag: flags raw stale vsMismatch + drift, proves live LivingEyeController has 0 doubleEyeRisk + 3 blink frames
+  // 1. Eye parity gate on synced stag: verifies synced source passes vsMismatch & drift cleanly,
+  //    synthetic stale socket triggers vsMismatch + drift, and live LivingEyeController has 0 doubleEyeRisk + 3 blink frames
   const stagMod = await import('../src/content/packs/monsters/mh_monster_ecology_parts/b6_p2_frosthorn_stag.js');
   const stagHandle = stagMod.buildVisual({ lodLevel: 0 });
   try {
     const eyeRep = await evaluateEyeParity(stagHandle, stagMod, stagMod.ASSET_ENTRY || null);
     assert.equal(eyeRep.applicable, true);
-    assert.equal(eyeRep.vsMismatch, true, 'must flag stale EYE_SOCKETS voxelSize 0.024 vs runtime 0.014');
-    assert.ok(eyeRep.maxCenterDriftVoxels > 4, 'must flag floating socket center drift');
+    assert.equal(eyeRep.vsMismatch, false, 'synced stag EYE_SOCKETS voxelSize must match runtime 0.014');
+    assert.ok(eyeRep.maxCenterDriftVoxels <= 1.5, 'synced stag EYE_SOCKETS must not drift from baked cornea');
     assert.equal(eyeRep.doubleEyeRisk, false, 'live LivingEyeController reconciliation must eliminate doubleEyeRisk');
     assert.equal(eyeRep.liveHiddenExplicitCount, 1, 'live controller must hide baked eye_cornea mesh');
     assert.equal(eyeRep.blinkFrames.length, 3, 'must evaluate 0.0 / 0.5 / 1.0 blink frames');
     assert.equal(eyeRep.blinkFrames[0].visibleLids, 0, 'open blink frame hides lids');
     assert.equal(eyeRep.blinkFrames[2].visibleLids, 2, 'closed blink frame shows both lids');
+
+    const staleHandle = {
+      ...stagHandle,
+      eyeSockets: stagMod.EYE_SOCKETS.map((s) => ({
+        ...s,
+        voxelSize: 0.024,
+        center: [s.center[0], s.center[1] + 0.12, s.center[2] + 0.12],
+      })),
+    };
+    const staleEyeRep = await evaluateEyeParity(staleHandle, null, null, { mountLiveController: false });
+    assert.equal(staleEyeRep.vsMismatch, true, 'must flag stale EYE_SOCKETS voxelSize 0.024 vs runtime 0.014');
+    assert.ok(staleEyeRep.maxCenterDriftVoxels > 4, 'must flag floating socket center drift');
   } finally {
     stagHandle.dispose?.();
   }

@@ -107,40 +107,72 @@ export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
 export const expressionSpec = EXPRESSION_SPEC;
 
 export const EYE_SOCKETS = Object.freeze([
-  Object.freeze({
-    side: 'L',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([-0.068, 0.0425, 0.034]),
-      max: Object.freeze([-0.0425, 0.085, 0.068]),
-    }),
-    center: Object.freeze([-0.0595, 0.06375, 0.05525]),
-    facing: Object.freeze([-1, 0, 0]),
-    voxelSize: 0.0085,
-    pupilShape: 'Round',
-    irisHex: 0xeab308,
-    eyelidHex: 0x3b9c4a,
-    nocturnal: false,
-    nearLodMode: 'option_2_recessed_cornea',
-    farLodMode: 'option_1_baked_emissive',
-  }),
-  Object.freeze({
-    side: 'R',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([0.051, 0.0425, 0.034]),
-      max: Object.freeze([0.0765, 0.085, 0.068]),
-    }),
-    center: Object.freeze([0.068, 0.06375, 0.05525]),
-    facing: Object.freeze([1, 0, 0]),
-    voxelSize: 0.0085,
-    pupilShape: 'Round',
-    irisHex: 0xeab308,
-    eyelidHex: 0x3b9c4a,
-    nocturnal: false,
-    nearLodMode: 'option_2_recessed_cornea',
-    farLodMode: 'option_1_baked_emissive',
-  }),
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.06795,
+        0.051,
+        0.0425
+      ],
+      "max": [
+        -0.05095,
+        0.0765,
+        0.068
+      ]
+    },
+    "center": [
+      -0.05945,
+      0.06375,
+      0.05525
+    ],
+    "facing": [
+      -1,
+      0,
+      0
+    ],
+    "voxelSize": 0.0085,
+    "pupilShape": "Round",
+    "irisHex": 15381256,
+    "eyelidHex": 3906634,
+    "nocturnal": false,
+    "nearLodMode": "option_2_recessed_cornea",
+    "farLodMode": "option_1_baked_emissive"
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.05955,
+        0.051,
+        0.0425
+      ],
+      "max": [
+        0.07655,
+        0.0765,
+        0.068
+      ]
+    },
+    "center": [
+      0.06805,
+      0.06375,
+      0.05525
+    ],
+    "facing": [
+      1,
+      0,
+      0
+    ],
+    "voxelSize": 0.0085,
+    "pupilShape": "Round",
+    "irisHex": 15381256,
+    "eyelidHex": 3906634,
+    "nocturnal": false,
+    "nearLodMode": "option_2_recessed_cornea",
+    "farLodMode": "option_1_baked_emissive"
+  }
 ]);
 
 export const MOTION_PROFILE = Object.freeze({

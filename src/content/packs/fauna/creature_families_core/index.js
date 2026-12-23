@@ -235,7 +235,7 @@ const _phase2BasePack = Object.freeze({
 
 const _PHASE2_OVERRIDES = Object.freeze({
   cfam_goblin_elite_hierarchy: Object.freeze({ mod: _p2Mod0, creature: true, vs: 0.015, bounds: Object.freeze({ min: Object.freeze({ x: -0.3375, y: 0.0, z: -0.3525 }), max: Object.freeze({ x: 0.3375, y: 1.155, z: 0.3525 }) }) }),
-  cfam_skeleton_crypt_warden: Object.freeze({ mod: _p2Mod1, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.28, y: 0.0, z: -0.216 }), max: Object.freeze({ x: 0.28, y: 1.776, z: 0.216 }) }) }),
+  cfam_skeleton_crypt_warden: Object.freeze({ mod: _p2Mod1, creature: true, vs: 0.016, bounds: Object.freeze({ min: Object.freeze({ x: -0.28, y: 0.0, z: -0.216 }), max: Object.freeze({ x: 0.28, y: 1.776, z: 0.216 }) }) }),
   cfam_slime_mire_gel: Object.freeze({ mod: _p2Mod2, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.3675, y: 0.0, z: -0.3375 }), max: Object.freeze({ x: 0.3675, y: 0.63, z: 0.3375 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);

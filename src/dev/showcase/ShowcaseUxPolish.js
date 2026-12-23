@@ -460,17 +460,6 @@ export class ShowcaseUxPolishController {
       this.viewer?.showcaseExperience?.setDetailsOpen?.(false);
       this.doc.getElementById('btn-dock-ledger')?.click();
     });
-
-    const mobileV1 = this.doc.getElementById('btn-mobile-style-v1');
-    const mobileV2 = this.doc.getElementById('btn-mobile-style-v2');
-    this._listen(mobileV1, 'click', () => {
-      this.viewer?.setStyleVariant?.('v1');
-      this._syncMobileContextMirrors();
-    });
-    this._listen(mobileV2, 'click', () => {
-      this.viewer?.setStyleVariant?.('v2');
-      this._syncMobileContextMirrors();
-    });
   }
 
   _installObservers() {
@@ -484,9 +473,6 @@ export class ShowcaseUxPolishController {
 
     watch(this.doc.getElementById('app'), { attributes: true, attributeFilter: ['class'] }, () => {
       this.syncDetailsToggleState();
-    });
-    watch(this.doc.getElementById('style-variant-bar'), { attributes: true, subtree: true, childList: true }, () => {
-      this._syncMobileContextMirrors();
     });
     watch(this.doc.getElementById('expression-spec-bar'), { attributes: true, subtree: true, childList: true }, () => {
       this._syncMobileContextMirrors();
@@ -530,28 +516,7 @@ export class ShowcaseUxPolishController {
   }
 
   _syncMobileContextMirrors() {
-    // 1. Mirror Dual-Variant switcher into mobile control sheet when active
-    const srcVarBar = this.doc?.getElementById('style-variant-bar');
-    const dstVarSec = this.doc?.getElementById('mobile-style-variant-section');
-    if (srcVarBar && dstVarSec) {
-      dstVarSec.hidden = Boolean(srcVarBar.hidden);
-      const srcV1 = this.doc.getElementById('btn-style-v1');
-      const srcV2 = this.doc.getElementById('btn-style-v2');
-      const dstV1 = this.doc.getElementById('btn-mobile-style-v1');
-      const dstV2 = this.doc.getElementById('btn-mobile-style-v2');
-      if (srcV1 && dstV1) {
-        const active = srcV1.classList.contains('active');
-        dstV1.classList.toggle('active', active);
-        dstV1.setAttribute('aria-pressed', String(active));
-      }
-      if (srcV2 && dstV2) {
-        const active = srcV2.classList.contains('active');
-        dstV2.classList.toggle('active', active);
-        dstV2.setAttribute('aria-pressed', String(active));
-      }
-    }
-
-    // 2. Mirror Expression switcher into mobile control sheet when active
+    // Mirror Expression switcher into mobile control sheet when active
     const srcExprBar = this.doc?.getElementById('expression-spec-bar');
     const srcExprChips = this.doc?.getElementById('expression-spec-chips');
     const dstExprSec = this.doc?.getElementById('mobile-expression-section');

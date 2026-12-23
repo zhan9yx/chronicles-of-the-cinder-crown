@@ -71,13 +71,13 @@ export const EYE_SOCKETS = Object.freeze([
     "bounds": {
       "min": [
         -0.224,
-        0,
-        0.192
+        0.032,
+        0.224
       ],
       "max": [
-        -0.128,
-        0.192,
-        0.32
+        -0.16,
+        0.128,
+        0.288
       ]
     },
     "center": [
@@ -103,14 +103,14 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.16,
-        0,
-        0.192
+        0.192,
+        0.032,
+        0.224
       ],
       "max": [
         0.256,
-        0.192,
-        0.32
+        0.128,
+        0.288
       ]
     },
     "center": [

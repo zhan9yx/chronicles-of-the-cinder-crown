@@ -104,7 +104,74 @@ function dnkEyeSock(side, s) {
   });
 }
 
-export const EYE_SOCKETS = Object.freeze([dnkEyeSock('L', -1), dnkEyeSock('R', 1)]);
+export const EYE_SOCKETS = Object.freeze([
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.1305,
+        0.0435,
+        0.1015
+      ],
+      "max": [
+        -0.1015,
+        0.087,
+        0.174
+      ]
+    },
+    "center": [
+      -0.1087,
+      0.0653,
+      0.1378
+    ],
+    "facing": [
+      -1,
+      0,
+      0
+    ],
+    "voxelSize": 0.0145,
+    "pupilShape": "HorizontalRect",
+    "irisHex": "#8f6b44",
+    "eyelidHex": "#3e3e44",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.116,
+        0.0435,
+        0.1015
+      ],
+      "max": [
+        0.145,
+        0.087,
+        0.174
+      ]
+    },
+    "center": [
+      0.1233,
+      0.0653,
+      0.1378
+    ],
+    "facing": [
+      1,
+      0,
+      0
+    ],
+    "voxelSize": 0.0145,
+    "pupilShape": "HorizontalRect",
+    "irisHex": "#8f6b44",
+    "eyelidHex": "#3e3e44",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  }
+]);
 export const eyeSockets = EYE_SOCKETS;
 
 export const AVAILABLE_ACTIONS = Object.freeze(['idle', 'walk', 'run', 'graze', 'hit_flinch', 'stagger', 'sleep', 'death']);

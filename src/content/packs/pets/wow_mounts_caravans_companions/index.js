@@ -432,10 +432,10 @@ const _phase2BasePack = Object.freeze({
 
 const _PHASE2_OVERRIDES = Object.freeze({
   c6_mnt_ash_feather_wood_owl: Object.freeze({ mod: _p2Mod0, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.1155, y: 0.0, z: -0.253 }), max: Object.freeze({ x: 0.1155, y: 0.484, z: 0.253 }) }) }),
-  c6_mnt_dapple_saddle_horse: Object.freeze({ mod: _p2Mod1, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.27, y: 0.0, z: -1.3 }), max: Object.freeze({ x: 0.27, y: 1.88, z: 1.3 }) }) }),
+  c6_mnt_dapple_saddle_horse: Object.freeze({ mod: _p2Mod1, creature: true, vs: 0.014, bounds: Object.freeze({ min: Object.freeze({ x: -0.27, y: 0.0, z: -1.3 }), max: Object.freeze({ x: 0.27, y: 1.88, z: 1.3 }) }) }),
   c6_mnt_magma_saddle_drake: Object.freeze({ mod: _p2Mod2, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.9125, y: 0.0, z: -1.725 }), max: Object.freeze({ x: 1.9125, y: 1.675, z: 1.725 }) }) }),
   c6_mnt_short_leg_hound: Object.freeze({ mod: _p2Mod3, creature: true, vs: 0.01, bounds: Object.freeze({ min: Object.freeze({ x: -0.165, y: 0.0, z: -0.375 }), max: Object.freeze({ x: 0.165, y: 0.38, z: 0.375 }) }) }),
-  c6_mnt_stormfeather_hippogriff: Object.freeze({ mod: _p2Mod4, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -1.595, y: 0.0, z: -1.056 }), max: Object.freeze({ x: 1.595, y: 1.782, z: 1.056 }) }) }),
+  c6_mnt_stormfeather_hippogriff: Object.freeze({ mod: _p2Mod4, creature: true, vs: 0.022, bounds: Object.freeze({ min: Object.freeze({ x: -1.595, y: 0.0, z: -1.056 }), max: Object.freeze({ x: 1.595, y: 1.782, z: 1.056 }) }) }),
   c6_mnt_strider_featherbeast: Object.freeze({ mod: _p2Mod5, creature: true, vs: 0.02, bounds: Object.freeze({ min: Object.freeze({ x: -0.31, y: 0.0, z: -0.91 }), max: Object.freeze({ x: 0.31, y: 1.92, z: 0.91 }) }) }),
   c6_mnt_amber_ooze_companion: Object.freeze({ mod: _p3Mod0, creature: true, vs: 0.0115, bounds: Object.freeze({ min: Object.freeze({ x: -0.25875, y: 0.0, z: -0.2357 }), max: Object.freeze({ x: 0.25875, y: 0.5405, z: 0.2357 }) }), interactionSockets: [{"socketId": "familiar_core_touch", "socketType": "pet_interact", "localPosition": {"x": 0, "y": 0.38, "z": 0.2}}] }),
   c6_mnt_antlered_stag_mount: Object.freeze({ mod: _p3Mod1, creature: true, vs: 0.02, bounds: Object.freeze({ min: Object.freeze({ x: -0.49, y: 0.0, z: -1.2 }), max: Object.freeze({ x: 0.49, y: 2.46, z: 1.2 }) }) }),

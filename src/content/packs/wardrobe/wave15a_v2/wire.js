@@ -85,6 +85,7 @@ export function wireWave15aGarment(entry, mod) {
   return Object.freeze({
     ...entry,
     ...forwarded,
+    ...(Number.isFinite(desc.voxelSizeMeters) && desc.voxelSizeMeters > 0 ? { budget: Object.freeze({ ...(entry.budget ?? {}), voxelSizeMeters: desc.voxelSizeMeters }) } : {}),
     ...(hybridRenderHints !== entry.hybridRenderHints ? { hybridRenderHints } : {}),
     garmentMeta,
     wave15aV2: true,

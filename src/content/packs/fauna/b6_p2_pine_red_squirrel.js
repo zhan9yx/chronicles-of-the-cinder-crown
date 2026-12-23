@@ -105,7 +105,74 @@ function makePineSocket(side, dir) {
   });
 }
 
-export const EYE_SOCKETS = Object.freeze([makePineSocket('L', -1), makePineSocket('R', 1)]);
+export const EYE_SOCKETS = Object.freeze([
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.0286,
+        0.0132,
+        0.0274
+      ],
+      "max": [
+        -0.0236,
+        0.0282,
+        0.0524
+      ]
+    },
+    "center": [
+      -0.0261,
+      0.0207,
+      0.0399
+    ],
+    "facing": [
+      -1,
+      0,
+      0
+    ],
+    "voxelSize": 0.0042,
+    "pupilShape": "Round",
+    "irisHex": "#5c341f",
+    "eyelidHex": "#6f2e18",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.0414,
+        0.0132,
+        0.0274
+      ],
+      "max": [
+        0.0464,
+        0.0282,
+        0.0524
+      ]
+    },
+    "center": [
+      0.0439,
+      0.0207,
+      0.0399
+    ],
+    "facing": [
+      1,
+      0,
+      0
+    ],
+    "voxelSize": 0.0042,
+    "pupilShape": "Round",
+    "irisHex": "#5c341f",
+    "eyelidHex": "#6f2e18",
+    "nocturnal": false,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  }
+]);
 export const eyeSockets = EYE_SOCKETS;
 
 export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
@@ -448,7 +515,7 @@ export function buildVisual(ctx = {}) {
   res.speciesTaxonomy = SPECIES_TAXONOMY;
   res.expressionSpec = EXPRESSION_SPEC;
   res.eyeProfile = EYE_PROFILE;
-  res.eyeSockets = sockets;
+  res.eyeSockets = EYE_SOCKETS;
   res.availableActions = AVAILABLE_ACTIONS;
   res.motionProfile = MOTION_PROFILE;
   res.motionFit = MOTION_FIT;

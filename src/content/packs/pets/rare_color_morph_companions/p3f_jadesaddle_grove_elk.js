@@ -85,27 +85,27 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        -0.154,
-        0.044,
-        0.132
+        -0.056,
+        0,
+        0.07
       ],
       "max": [
-        -0.11,
-        0.088,
-        0.176
+        -0.042,
+        0.042,
+        0.14
       ]
     },
     "center": [
-      -0.132,
-      0.066,
-      0.154
+      -0.049,
+      0.021,
+      0.105
     ],
     "facing": [
       -1,
       0,
       0
     ],
-    "voxelSize": 0.022,
+    "voxelSize": 0.014,
     "pupilShape": "HorizontalRect",
     "irisHex": "#eab858",
     "eyelidHex": "#4b5c3b",
@@ -124,27 +124,27 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.132,
-        0.044,
-        0.132
+        0.056,
+        0,
+        0.07
       ],
       "max": [
-        0.176,
-        0.088,
-        0.176
+        0.07,
+        0.042,
+        0.14
       ]
     },
     "center": [
-      0.154,
-      0.066,
-      0.154
+      0.063,
+      0.021,
+      0.105
     ],
     "facing": [
       1,
       0,
       0
     ],
-    "voxelSize": 0.022,
+    "voxelSize": 0.014,
     "pupilShape": "HorizontalRect",
     "irisHex": "#eab858",
     "eyelidHex": "#4b5c3b",

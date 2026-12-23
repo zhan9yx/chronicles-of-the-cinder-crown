@@ -1617,10 +1617,9 @@ export class AssetMuseumViewer {
     this._refreshCapabilitySelectOptions();
     this._syncAdvancedSettingsUi();
     this._requestedAssetId = p.asset;
-    this._requestedStyleVariant = p.variant || null;
-    if (p.variant) {
-      this.activeStyleVariant = p.variant;
-    }
+    // Legacy ?variant= query param is gracefully ignored under single-version policy.
+    this._requestedStyleVariant = null;
+    this.activeStyleVariant = 'v1';
     this._requestedAudit12 = p.preset === 'audit12';
     this._requestedAuditIndex = p.auditIndex;
   }
@@ -1891,54 +1890,23 @@ export class AssetMuseumViewer {
   _syncDualVariantFilterUi() {
     if (typeof document === 'undefined') return;
     const btn = document.getElementById('btn-filter-dual-variant');
-    const countEl = document.getElementById('dual-variant-count');
-    const count = this._dualVariantCount ?? 0;
-    if (countEl) {
-      countEl.textContent = String(count);
-    }
     if (btn) {
-      const active = this.selectedCapabilityFilter === 'dual_variant';
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-pressed', String(active));
+      btn.hidden = true;
+      btn.classList.remove('active');
+      btn.setAttribute('aria-pressed', 'false');
     }
   }
 
-  _syncStyleVariantUi(item = this.currentItem) {
+  _syncStyleVariantUi() {
     if (typeof document === 'undefined') return;
     const bar = document.getElementById('style-variant-bar');
-    const toggle = document.getElementById('style-variant-toggle');
-    const btnV1 = document.getElementById('btn-style-v1');
-    const btnV2 = document.getElementById('btn-style-v2');
     const pill = document.getElementById('style-variant-pill');
-    if (!bar) return;
-
-    const status = item?.entry ? describeStyleVariantStatus(item.entry, this.activeStyleVariant) : null;
-    if (!status) {
+    if (bar) {
       bar.hidden = true;
-      if (pill) {
-        pill.textContent = '';
-        delete pill.dataset.tone;
-      }
-      return;
-    }
-
-    bar.hidden = false;
-    if (toggle) {
-      toggle.hidden = !status.isDualVariant;
-    }
-    if (btnV1) {
-      const isV1 = status.activeVariant === 'v1';
-      btnV1.classList.toggle('active', isV1);
-      btnV1.setAttribute('aria-pressed', String(isV1));
-    }
-    if (btnV2) {
-      const isV2 = status.activeVariant === 'v2';
-      btnV2.classList.toggle('active', isV2);
-      btnV2.setAttribute('aria-pressed', String(isV2));
     }
     if (pill) {
-      pill.textContent = status.pillText;
-      pill.dataset.tone = status.pillTone;
+      pill.textContent = '';
+      delete pill.dataset.tone;
     }
   }
 
@@ -2329,16 +2297,6 @@ export class AssetMuseumViewer {
     document.getElementById('capability-select')?.addEventListener('change', (e) => {
       this.setCapabilityFilter(e.target.value || 'all');
     });
-    document.getElementById('btn-filter-dual-variant')?.addEventListener('click', () => {
-      const next = this.selectedCapabilityFilter === 'dual_variant' ? 'all' : 'dual_variant';
-      this.setCapabilityFilter(next);
-    });
-    document.getElementById('btn-style-v1')?.addEventListener('click', () => {
-      this.setStyleVariant('v1');
-    });
-    document.getElementById('btn-style-v2')?.addEventListener('click', () => {
-      this.setStyleVariant('v2');
-    });
 
     document.getElementById('btn-open-advanced')?.addEventListener('click', () => {
       this.openAdvancedSettings();
@@ -2642,16 +2600,7 @@ export class AssetMuseumViewer {
       } else {
         url.searchParams.delete('preset');
         url.searchParams.delete('index');
-        if (this.currentItem && isDualVariantAsset(this.currentItem)) {
-          if (this.activeStyleVariant === 'v2' || url.searchParams.has('variant')) {
-            if (this.currentItem.entry?.id) {
-              url.searchParams.set('asset', this.currentItem.entry.id);
-            }
-            url.searchParams.set('variant', this.activeStyleVariant);
-          }
-        } else {
-          url.searchParams.delete('variant');
-        }
+        url.searchParams.delete('variant');
       }
       window.history.replaceState(null, '', url.toString());
     } catch (_err) {}
@@ -2675,8 +2624,8 @@ export class AssetMuseumViewer {
           assetId,
           name: item.entry.name || assetId,
           auditLabel: auditMeta ? `#${String(auditMeta.index + 1).padStart(2, '0')}` : '',
-          variantBadgeLabel: isDualVariantAsset(item) ? '双风格' : '',
-          variantBadgeTitle: '双风格建筑：默认主风格精雕，可切换风格变体',
+          variantBadgeLabel: '',
+          variantBadgeTitle: '',
           tierClass: '',
           tierLabel: '',
           domainLabel,

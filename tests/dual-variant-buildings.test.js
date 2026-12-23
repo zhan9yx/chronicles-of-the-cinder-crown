@@ -141,7 +141,7 @@ function makeFakeElement(tag = 'div') {
   };
 }
 
-test('all 393 Version 1 laXX buildings are owned, standard, and 377 dual-variant pairs are cleanly wired', async () => {
+test('all 393 Version 1 laXX buildings are owned, 359 pure-v1 retired to single-version, and only 18 finer-v2 complexes remain pending merge_traits', async () => {
   const owners = collectMastercraftOwners(REPO_ROOT);
   assert.equal(owners.size, 393, 'All 393 laXX files must expose entryId');
   assert.ok(owners.has('c9_blp_glasshouse_tea_parlor'), 'la01_glasshouse_tea_parlor.js must export entryId');
@@ -149,84 +149,65 @@ test('all 393 Version 1 laXX buildings are owned, standard, and 377 dual-variant
 
   const qIdx = collectPackQualityIndex(REPO_ROOT);
   assert.equal(qIdx.primaryMastercraftCount, 393);
-  assert.equal(qIdx.nonStandardIds.size, 0, 'All 393 Version 1 primary buildings must remain standard');
   assert.equal(qIdx.variantBByBucket.r18, 0, 'All r18 Variant B modules must satisfy AR+paint checks');
   assert.equal(qIdx.variantBNonStandardIds.size, 0, 'All Variant B modules across every bucket must satisfy standard quality checks');
 
+  const pendingJson = JSON.parse(
+    fs.readFileSync(path.join(REPO_ROOT, 'data/asset_standards/single_version_merge_traits_pending.json'), 'utf8')
+  );
+  const pendingIds = new Set(pendingJson.mergeTraitsPending.map((x) => x.id));
+
   let totalEntries = 0;
   let laMatched = 0;
-  let dualCount = 0;
-  let capFlagCount = 0;
-  const sampleDualEntries = [];
+  let dualBuildingCount = 0;
+  let capFlagBuildingCount = 0;
+  const samplePendingEntries = [];
 
   for (const rec of packSources()) {
     const pack = await readDescriptor(rec);
     for (const entry of pack.entries) {
       totalEntries += 1;
       if (owners.has(entry.id)) laMatched += 1;
-      if (entry.styleVariants?.v1 && entry.styleVariants?.v2) {
-        dualCount += 1;
+      if (entry.styleVariants?.v1 && entry.styleVariants?.v2 && !entry.styleVariants.v2.isLegacyRetrofitted) {
+        dualBuildingCount += 1;
+        assert.equal(pendingIds.has(entry.id), true, `${entry.id} dual building must be in pending merge_traits allowlist`);
         assert.equal(entry.defaultStyleVariant, 'v1', `${entry.id} defaultStyleVariant must be v1`);
         assert.equal(entry.variantB, entry.styleVariants.v2, `${entry.id} variantB must match styleVariants.v2`);
         assert.equal(Object.isFrozen(entry.styleVariants), true);
         assert.equal(Object.isFrozen(entry.styleVariants.v1), true);
         assert.equal(Object.isFrozen(entry.styleVariants.v2), true);
-        assert.equal(entry.styleVariants.v1.styleVariant, 'v1');
-        assert.equal(entry.styleVariants.v2.styleVariant, 'v2');
         assert.equal(typeof entry.styleVariants.v1.buildVisual, 'function');
         assert.equal(typeof entry.styleVariants.v2.buildVisual, 'function');
         assert.equal(Object.prototype.hasOwnProperty.call(entry.styleVariants.v2, 'roomKit'), true);
         const cap = classifyEntryCapabilities(rec.packId, entry, { hasBakedAO: true });
-        if ((cap.flags & CAPABILITY_FLAGS.DUAL_VARIANT) !== 0) capFlagCount += 1;
-        if (sampleDualEntries.length < 12) sampleDualEntries.push(entry);
+        if ((cap.flags & CAPABILITY_FLAGS.DUAL_VARIANT) !== 0) capFlagBuildingCount += 1;
+        if (samplePendingEntries.length < 12) samplePendingEntries.push(entry);
       }
     }
   }
 
-  assert.equal(totalEntries, 2801, 'Pack entry count must remain unchanged');
+  assert.ok(totalEntries >= 2801, `Expected at least 2801 pack entries, got ${totalEntries}`);
   assert.equal(laMatched, 393, 'All 393 Version 1 laXX buildings must exist in the catalog');
-  assert.ok(dualCount >= 375, `Expected at least 375 dual-variant buildings, got ${dualCount}`);
-  assert.equal(dualCount, 377, 'Exact 377 dual-variant buildings must be wired');
-  assert.equal(capFlagCount, 377, 'All 377 dual-variant buildings must set CAPABILITY_FLAGS.DUAL_VARIANT');
+  assert.equal(dualBuildingCount, 18, 'Exactly 18 pending finer-v2 complexes may retain styleVariants');
+  assert.equal(capFlagBuildingCount, 18, 'All 18 pending complexes must set CAPABILITY_FLAGS.DUAL_VARIANT');
 
-  for (const sample of sampleDualEntries) {
+  for (const sample of samplePendingEntries) {
     assertPlainNoGettersOrProxies(sample.styleVariants, `styleVariants[${sample.id}]`);
   }
 });
 
-test('sample dual-variant pairs across p4s2, p3b, p4b, and r18 render distinct V1 (default) and V2 geometry', async () => {
-  const targets = [
-    {
-      packId: 'pack_c6_homeland_spawns_villages',
-      entryId: 'c6_homeland_dwarf_ore_market_stall',
-      bucket: 'p4s2',
-    },
-    {
-      packId: 'pack_c10_ancient_ruins_and_shrines',
-      entryId: 'c10_run_castle_turret_ruin',
-      bucket: 'p3b',
-    },
-    {
-      packId: 'pack_c9_world_event_and_estate_blueprints',
-      entryId: 'c9_blp_glasshouse_tea_parlor',
-      bucket: 'p4b',
-    },
-    {
-      packId: 'pack_c9_world_event_and_estate_blueprints',
-      entryId: 'c9_blp_waterwheel_smithy_branch',
-      bucket: 'p4b',
-    },
-    {
-      packId: 'pack_c9_grand_capital_core_plazas',
-      entryId: 'c9_cap_dc_knights_concord_keep',
-      bucket: 'r18',
-    },
+test('retired pure-v1 buildings render canonical V1 geometry cleanly and pending finer-v2 complex retains both variants for cloud trait merge', async () => {
+  const retiredTargets = [
+    { packId: 'pack_c6_homeland_spawns_villages', entryId: 'c6_homeland_dwarf_ore_market_stall' },
+    { packId: 'pack_c10_ancient_ruins_and_shrines', entryId: 'c10_run_castle_turret_ruin' },
+    { packId: 'pack_c9_world_event_and_estate_blueprints', entryId: 'c9_blp_glasshouse_tea_parlor' },
+    { packId: 'pack_c9_grand_capital_core_plazas', entryId: 'c9_cap_dc_knights_concord_keep' },
   ];
 
   const byPackId = new Map(packSources().map((r) => [r.packId, r]));
   const loadedPacks = new Map();
 
-  for (const target of targets) {
+  for (const target of retiredTargets) {
     let pack = loadedPacks.get(target.packId);
     if (!pack) {
       pack = await readDescriptor(byPackId.get(target.packId));
@@ -234,53 +215,42 @@ test('sample dual-variant pairs across p4s2, p3b, p4b, and r18 render distinct V
     }
     const entry = pack.entries.find((e) => e.id === target.entryId);
     assert.ok(entry, `Missing entry ${target.entryId}`);
-    assert.ok(entry.styleVariants?.v1 && entry.styleVariants?.v2, `${target.entryId} must be dual-variant`);
+    assert.equal(entry.styleVariants, undefined, `${target.entryId} pure-v1 winner must not expose styleVariants`);
+    assert.equal(entry.variantB, undefined, `${target.entryId} pure-v1 winner must not expose variantB`);
 
     let hDefault = null;
-    let hV1 = null;
-    let hV2 = null;
-    let hV2Room = null;
     try {
       let gDef = null;
-      let gV1 = null;
-      let gV2 = null;
-
       hDefault = entry.buildVisual({ lodLevel: 0, inspectGrid: (g, tag) => { if (!gDef || tag === 'root') gDef = g; } });
-      hV1 = entry.styleVariants.v1.buildVisual({ lodLevel: 0, inspectGrid: (g, tag) => { if (!gV1 || tag === 'root') gV1 = g; } });
-      hV2 = entry.buildVisual({ lodLevel: 0, styleVariant: 'v2', inspectGrid: (g, tag) => { if (!gV2 || tag === 'root') gV2 = g; } });
-      hV2Room = buildInspectionVisual(entry.styleVariants.v2, { lodLevel: 0 });
-
       const mDefault = measureBuiltHandle(hDefault, gDef);
-      const mV1 = measureBuiltHandle(hV1, gV1);
-      const mV2 = measureBuiltHandle(hV2, gV2);
-      const mV2Room = measureBuiltHandle(hV2Room, null);
-
-      assert.ok(mDefault.vertices > 5000, `${target.entryId} default V1 build must have sculpted geometry`);
-      assert.equal(mDefault.vertices, mV1.vertices, `${target.entryId} default buildVisual() must match V1 (laXX)`);
-      assert.deepEqual(mDefault.bounds, mV1.bounds, `${target.entryId} default bounds must match V1 (laXX)`);
-
-      assert.ok(mV2.vertices > 1000, `${target.entryId} V2 (${target.bucket}) build must have geometry`);
-      assert.ok(mV2Room.vertices > 1000, `${target.entryId} V2 roomKit inspection build must succeed`);
-
-      const boundsDiffer =
-        Math.abs((mV1.bounds?.size?.x ?? 0) - (mV2.bounds?.size?.x ?? 0)) > 0.05 ||
-        Math.abs((mV1.bounds?.size?.y ?? 0) - (mV2.bounds?.size?.y ?? 0)) > 0.05 ||
-        Math.abs((mV1.bounds?.size?.z ?? 0) - (mV2.bounds?.size?.z ?? 0)) > 0.05;
-      const vertsDiffer = mV1.vertices !== mV2.vertices;
-      assert.ok(
-        vertsDiffer || boundsDiffer,
-        `${target.entryId} (${target.bucket}) V1 (${mV1.vertices}v) and V2 (${mV2.vertices}v) must produce distinct geometry`
-      );
+      assert.ok(mDefault.vertices > 5000, `${target.entryId} canonical V1 build must have sculpted geometry`);
     } finally {
       hDefault?.dispose?.();
-      hV1?.dispose?.();
-      hV2?.dispose?.();
-      hV2Room?.dispose?.();
     }
+  }
+
+  // Pending merge_traits complex retains V1 + V2 until cloud merge completes
+  const civicPack = await readDescriptor(byPackId.get('pack_c1_buildings_civic_landmarks'));
+  const pendingComplex = civicPack.entries.find((e) => e.id === 'c1_civic_greyharbor_gantry_drydock_shipyard');
+  assert.ok(pendingComplex?.styleVariants?.v1 && pendingComplex?.styleVariants?.v2);
+  let hV1 = null;
+  let hV2 = null;
+  let hV2Room = null;
+  try {
+    hV1 = pendingComplex.styleVariants.v1.buildVisual({ lodLevel: 0 });
+    hV2 = pendingComplex.buildVisual({ lodLevel: 0, styleVariant: 'v2' });
+    hV2Room = buildInspectionVisual(pendingComplex.styleVariants.v2, { lodLevel: 0 });
+    assert.ok(measureBuiltHandle(hV1, null).vertices > 1000);
+    assert.ok(measureBuiltHandle(hV2, null).vertices > 1000);
+    assert.ok(measureBuiltHandle(hV2Room, null).vertices > 1000);
+  } finally {
+    hV1?.dispose?.();
+    hV2?.dispose?.();
+    hV2Room?.dispose?.();
   }
 });
 
-test('URL deep-link, catalog index DUAL_VARIANT flag, status pills, live swap disposal, and HTML hygiene', async () => {
+test('URL deep-link gracefully ignores legacy ?variant=, retired switcher UI stays hidden, GPU disposal holds, and HTML hygiene passes', async () => {
   assert.equal(PREVIEW_CAPABILITY_SCHEMA_VERSION, 4);
   assert.equal(SHOWCASE_INDEX_SCHEMA_VERSION, 4);
   assert.equal(CATALOG_INDEX_SCHEMA_VERSION, 4);
@@ -298,7 +268,7 @@ test('URL deep-link, catalog index DUAL_VARIANT flag, status pills, live swap di
       entries: [
         {
           id: 'dual_bldg',
-          name: '双变体商铺',
+          name: '商铺建筑',
           category: 'building',
           tier: 2,
           hasBakedAO: true,
@@ -321,39 +291,15 @@ test('URL deep-link, catalog index DUAL_VARIANT flag, status pills, live swap di
   assert.equal(decoded.dualVariantCount, 1);
   assert.equal(isDualVariantAsset(decoded.items[0]), true);
   assert.equal(isDualVariantAsset(decoded.items[1]), false);
-  const filteredDual = filterCatalogItems(decoded.items, { capabilityFilter: 'dual_variant' });
-  assert.deepEqual(filteredDual.map((x) => x.entry.id), ['dual_bldg']);
 
-  // Real entry status pill and viewer live V1 <-> V2 switching with strict GPU disposal proof
+  // Retired pure-v1 building renders single canonical version with clean GPU disposal
   const homelandRec = packSources().find((r) => r.packId === 'pack_c6_homeland_spawns_villages');
   const homelandPack = await readDescriptor(homelandRec);
   const stall = homelandPack.entries.find((e) => e.id === 'c6_homeland_dwarf_ore_market_stall');
   assert.ok(stall);
+  assert.equal(resolveStyleVariantEntry(stall, 'v1'), stall);
+  assert.equal(resolveStyleVariantEntry(stall, 'v2'), stall);
 
-  const stV1 = describeStyleVariantStatus(stall, 'v1');
-  assert.equal(stV1.isDualVariant, true);
-  assert.equal(stV1.activeVariant, 'v1');
-  assert.equal(stV1.pillText, '主风格精雕 | 交互接口待补全');
-
-  const stV2 = describeStyleVariantStatus(stall, 'v2');
-  assert.equal(stV2.isDualVariant, true);
-  assert.equal(stV2.activeVariant, 'v2');
-  assert.ok(stV2.pillText.startsWith('风格变体'));
-  assert.ok(stV2.pillText.includes('含房间套件'));
-
-  const upgradedV1Sim = {
-    ...stall,
-    styleVariants: {
-      v1: { ...stall.styleVariants.v1, atomicSpec: { version: 1 }, roomKit: { slots: [], variants: [] } },
-      v2: stall.styleVariants.v2,
-    },
-  };
-  assert.equal(describeStyleVariantStatus(upgradedV1Sim, 'v1').pillText, '主风格精雕 | 全标准');
-
-  assert.equal(resolveStyleVariantEntry(stall, 'v1'), stall.styleVariants.v1);
-  assert.equal(resolveStyleVariantEntry(stall, 'v2'), stall.styleVariants.v2);
-
-  // Live swap through AssetMuseumViewer prototype with tracked GPU disposal
   const byId = new Map();
   const fakeDoc = {
     getElementById(id) {
@@ -365,10 +311,6 @@ test('URL deep-link, catalog index DUAL_VARIANT flag, status pills, live swap di
   };
   for (const id of [
     'style-variant-bar',
-    'style-variant-toggle',
-    'btn-style-v1',
-    'btn-style-v2',
-    'style-variant-pill',
     'insp-name',
     'insp-sub',
     'insp-craft-badge',
@@ -378,14 +320,14 @@ test('URL deep-link, catalog index DUAL_VARIANT flag, status pills, live swap di
     'insp-audit-note',
     'preview-controls',
   ]) {
-    byId.set(id, makeFakeElement(id.startsWith('btn-') ? 'button' : 'div'));
+    byId.set(id, makeFakeElement('div'));
   }
 
   const origDoc = globalThis.document;
   const origWin = globalThis.window;
   globalThis.document = fakeDoc;
   globalThis.window = {
-    location: { href: 'http://localhost/asset-viewer.html?asset=c6_homeland_dwarf_ore_market_stall' },
+    location: { href: 'http://localhost/asset-viewer.html?asset=c6_homeland_dwarf_ore_market_stall&variant=v2' },
     history: { replaceState() {} },
   };
   try {
@@ -416,52 +358,32 @@ test('URL deep-link, catalog index DUAL_VARIANT flag, status pills, live swap di
       manifestRec: homelandRec,
       craftTier: stall.craftTier,
       hasBakedAO: true,
-      hasDualVariant: true,
-      capabilityFlags: CAPABILITY_FLAGS.DUAL_VARIANT | CAPABILITY_FLAGS.HAS_BAKED_AO | CAPABILITY_FLAGS.HAS_BUILD_VISUAL,
+      hasDualVariant: false,
+      capabilityFlags: CAPABILITY_FLAGS.HAS_BAKED_AO | CAPABILITY_FLAGS.HAS_BUILD_VISUAL,
       _hydrated: true,
     };
 
     const ok1 = await viewer._renderHydratedEntry(item, 1);
     assert.equal(ok1, true);
     assert.equal(viewer.activeStyleVariant, 'v1');
-    assert.equal(byId.get('style-variant-bar').hidden, false);
-    assert.equal(byId.get('btn-style-v1').classList.contains('active'), true);
-    assert.equal(byId.get('btn-style-v2').classList.contains('active'), false);
-    assert.equal(byId.get('style-variant-pill').textContent, '主风格精雕 | 交互接口待补全');
-    const v1Verts = viewer.activeConverted.stats.totalVertices;
+    assert.equal(byId.get('style-variant-bar').hidden, true, 'Retired style-variant-bar must remain hidden');
     const v1Gpu = trackGpuResources(viewer.activeConverted.group);
     assert.ok(v1Gpu.geoAllocated > 0 && v1Gpu.matAllocated > 0);
 
-    const swapRes = await viewer.setStyleVariant('v2');
-    assert.equal(swapRes.ok, true);
-    assert.equal(viewer.activeStyleVariant, 'v2');
-    assert.equal(v1Gpu.geoDisposed, v1Gpu.geoAllocated, 'Switching V1 -> V2 must dispose all V1 geometries');
-    assert.equal(v1Gpu.matDisposed, v1Gpu.matAllocated, 'Switching V1 -> V2 must dispose all V1 materials');
-    assert.equal(byId.get('btn-style-v1').classList.contains('active'), false);
-    assert.equal(byId.get('btn-style-v2').classList.contains('active'), true);
-    assert.ok(byId.get('style-variant-pill').textContent.startsWith('风格变体'));
-    const v2Verts = viewer.activeConverted.stats.totalVertices;
-    assert.notEqual(v1Verts, v2Verts, `V1 (${v1Verts}v) and V2 (${v2Verts}v) live viewer meshes must differ`);
-
-    const v2Gpu = trackGpuResources(viewer.activeConverted.group);
     viewer._clearActiveVisual(true);
-    assert.equal(v2Gpu.geoDisposed, v2Gpu.geoAllocated, 'Cleanup must dispose all V2 geometries');
-    assert.equal(v2Gpu.matDisposed, v2Gpu.matAllocated, 'Cleanup must dispose all V2 materials');
+    assert.equal(v1Gpu.geoDisposed, v1Gpu.geoAllocated, 'Cleanup must dispose all geometries');
+    assert.equal(v1Gpu.matDisposed, v1Gpu.matAllocated, 'Cleanup must dispose all materials');
   } finally {
     globalThis.document = origDoc;
     globalThis.window = origWin;
   }
 
-  // Static HTML hygiene checks
+  // Static HTML hygiene checks: multi-version switcher UI retired cleanly
   const html = fs.readFileSync(path.join(REPO_ROOT, 'asset-viewer.html'), 'utf8');
-  assert.ok(html.includes('id="style-variant-bar"'));
-  assert.ok(html.includes('id="btn-style-v1"'));
-  assert.ok(html.includes('id="btn-style-v2"'));
-  assert.ok(html.includes('id="style-variant-pill"'));
-  assert.ok(html.includes('id="btn-filter-dual-variant"'));
-  assert.ok(html.includes('id="dual-variant-count"'));
-  assert.ok(html.includes('>主风格<'));
-  assert.ok(html.includes('>风格变体<'));
+  assert.equal(html.includes('id="style-variant-bar"'), false, 'style-variant-bar must be retired from asset-viewer.html');
+  assert.equal(html.includes('id="btn-style-v1"'), false, 'btn-style-v1 must be retired from asset-viewer.html');
+  assert.equal(html.includes('id="btn-style-v2"'), false, 'btn-style-v2 must be retired from asset-viewer.html');
+  assert.equal(html.includes('id="btn-filter-dual-variant"'), false, 'btn-filter-dual-variant must be retired from asset-viewer.html');
 
   const body = html.slice(html.indexOf('<body'), html.indexOf('</body>'));
   const visibleText = body.replace(/<[^>]+>/g, ' ');

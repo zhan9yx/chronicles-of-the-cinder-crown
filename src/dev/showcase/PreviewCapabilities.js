@@ -369,7 +369,6 @@ export const CAPABILITY_FILTER_OPTIONS = Object.freeze([
   Object.freeze({ id: 'wearable', label: '人体试穿', mask: CAPABILITY_FLAGS.WEARABLE }),
   Object.freeze({ id: 'animated', label: '骨骼动作', mask: CAPABILITY_FLAGS.ANIMATED_RIG }),
   Object.freeze({ id: 'building', label: '建筑剖切', mask: CAPABILITY_FLAGS.CUTAWAY_BUILDING }),
-  Object.freeze({ id: 'dual_variant', label: '双风格变体', mask: CAPABILITY_FLAGS.DUAL_VARIANT }),
   Object.freeze({ id: 'static', label: '静态展品', mask: 0 }),
   Object.freeze({
     id: 'replacement_stub',
@@ -394,7 +393,6 @@ const CAPABILITY_BADGE_LABELS = Object.freeze([
   Object.freeze([CAPABILITY_FLAGS.ACTUATOR, '可动开合']),
   Object.freeze([CAPABILITY_FLAGS.ANIMATED_RIG, '骨骼动作']),
   Object.freeze([CAPABILITY_FLAGS.CUTAWAY_BUILDING, '建筑剖切']),
-  Object.freeze([CAPABILITY_FLAGS.DUAL_VARIANT, '双风格变体']),
   Object.freeze([CAPABILITY_FLAGS.DYNAMIC_SURFACE, '动态材质']),
   Object.freeze([CAPABILITY_FLAGS.DEFERRED_MECHANISM, '待拆件标注']),
   Object.freeze([CAPABILITY_FLAGS.HIDDEN_REPLACEMENT, '静态替代占位']),

@@ -576,17 +576,17 @@ const _phase2BasePack = Object.freeze({
 
 const _PHASE2_OVERRIDES = Object.freeze({
   c4_wildlife_brook_fish: Object.freeze({ mod: _p2Mod0, creature: true, vs: 0.005, bounds: Object.freeze({ min: Object.freeze({ x: -0.0725, y: 0.0, z: -0.2125 }), max: Object.freeze({ x: 0.0725, y: 0.145, z: 0.2125 }) }) }),
-  c4_wildlife_cattle: Object.freeze({ mod: _p2Mod1, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.45, y: 0.0, z: -1.15 }), max: Object.freeze({ x: 0.45, y: 1.38, z: 1.15 }) }) }),
+  c4_wildlife_cattle: Object.freeze({ mod: _p2Mod1, creature: true, vs: 0.0145, bounds: Object.freeze({ min: Object.freeze({ x: -0.45, y: 0.0, z: -1.15 }), max: Object.freeze({ x: 0.45, y: 1.38, z: 1.15 }) }) }),
   c4_wildlife_chicken: Object.freeze({ mod: _p2Mod2, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.292, y: 0.0, z: -0.2 }), max: Object.freeze({ x: 0.292, y: 0.368, z: 0.2 }) }) }),
-  c4_wildlife_deer: Object.freeze({ mod: _p2Mod3, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.279, y: 0.0, z: -0.72 }), max: Object.freeze({ x: 0.279, y: 1.566, z: 0.72 }) }) }),
+  c4_wildlife_deer: Object.freeze({ mod: _p2Mod3, creature: true, vs: 0.011, bounds: Object.freeze({ min: Object.freeze({ x: -0.279, y: 0.0, z: -0.72 }), max: Object.freeze({ x: 0.279, y: 1.566, z: 0.72 }) }) }),
   c4_wildlife_donkey: Object.freeze({ mod: _p2Mod4, creature: true, vs: 0.02, bounds: Object.freeze({ min: Object.freeze({ x: -0.23, y: 0.0, z: -0.86 }), max: Object.freeze({ x: 0.23, y: 1.58, z: 0.86 }) }) }),
-  c4_wildlife_duck: Object.freeze({ mod: _p2Mod5, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.138, y: 0.0, z: -0.408 }), max: Object.freeze({ x: 0.138, y: 0.468, z: 0.408 }) }) }),
+  c4_wildlife_duck: Object.freeze({ mod: _p2Mod5, creature: true, vs: 0.012, bounds: Object.freeze({ min: Object.freeze({ x: -0.138, y: 0.0, z: -0.408 }), max: Object.freeze({ x: 0.138, y: 0.468, z: 0.408 }) }) }),
   c4_wildlife_frog: Object.freeze({ mod: _p2Mod6, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.0925, y: 0.0, z: -0.1075 }), max: Object.freeze({ x: 0.0925, y: 0.12, z: 0.1075 }) }) }),
   c4_wildlife_goat: Object.freeze({ mod: _p2Mod7, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.216, y: 0.0, z: -0.584 }), max: Object.freeze({ x: 0.216, y: 1.12, z: 0.584 }) }) }),
   c4_wildlife_hare: Object.freeze({ mod: _p2Mod8, creature: true, vs: 0.008, bounds: Object.freeze({ min: Object.freeze({ x: -0.084, y: 0.0, z: -0.212 }), max: Object.freeze({ x: 0.084, y: 0.416, z: 0.212 }) }) }),
-  c4_wildlife_pig: Object.freeze({ mod: _p2Mod9, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.248, y: 0.0, z: -0.632 }), max: Object.freeze({ x: 0.248, y: 0.688, z: 0.632 }) }) }),
+  c4_wildlife_pig: Object.freeze({ mod: _p2Mod9, creature: true, vs: 0.0125, bounds: Object.freeze({ min: Object.freeze({ x: -0.248, y: 0.0, z: -0.632 }), max: Object.freeze({ x: 0.248, y: 0.688, z: 0.632 }) }) }),
   c4_wildlife_red_fox: Object.freeze({ mod: _p2Mod10, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.1155, y: 0.0, z: -0.539 }), max: Object.freeze({ x: 0.1155, y: 0.583, z: 0.539 }) }) }),
-  c4_wildlife_sand_crab: Object.freeze({ mod: _p2Mod11, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.228, y: 0.0, z: -0.18 }), max: Object.freeze({ x: 0.228, y: 0.176, z: 0.18 }) }) }),
+  c4_wildlife_sand_crab: Object.freeze({ mod: _p2Mod11, creature: true, vs: 0.008, bounds: Object.freeze({ min: Object.freeze({ x: -0.228, y: 0.0, z: -0.18 }), max: Object.freeze({ x: 0.228, y: 0.176, z: 0.18 }) }) }),
   c4_wildlife_sheep: Object.freeze({ mod: _p2Mod12, creature: true, vs: 0.02, bounds: Object.freeze({ min: Object.freeze({ x: -0.27, y: 0.0, z: -0.6 }), max: Object.freeze({ x: 0.27, y: 0.96, z: 0.6 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);

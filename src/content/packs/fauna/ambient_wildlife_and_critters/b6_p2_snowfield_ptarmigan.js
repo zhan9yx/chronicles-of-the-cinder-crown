@@ -809,36 +809,68 @@ export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
 export const expressionSpec = EXPRESSION_SPEC;
 
 export const EYE_SOCKETS = Object.freeze([
-  Object.freeze({
-    side: 'L',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([-0.045, 0, 0.027]),
-      max: Object.freeze([-0.027, 0.045, 0.063]),
-    }),
-    center: Object.freeze([-0.045, 0.018, 0.045]),
-    facing: Object.freeze([-1, 0, 0]),
-    voxelSize: 0.009,
-    pupilShape: 'Round',
-    irisHex: '#e8a846',
-    eyelidHex: '#c42c24',
-    nocturnal: false,
-  }),
-  Object.freeze({
-    side: 'R',
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([0.036, 0, 0.027]),
-      max: Object.freeze([0.054, 0.045, 0.063]),
-    }),
-    center: Object.freeze([0.045, 0.018, 0.045]),
-    facing: Object.freeze([1, 0, 0]),
-    voxelSize: 0.009,
-    pupilShape: 'Round',
-    irisHex: '#e8a846',
-    eyelidHex: '#c42c24',
-    nocturnal: false,
-  }),
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.045,
+        0.009,
+        0.036
+      ],
+      "max": [
+        -0.027,
+        0.027,
+        0.054
+      ]
+    },
+    "center": [
+      -0.036,
+      0.018,
+      0.045
+    ],
+    "facing": [
+      -1,
+      0,
+      0
+    ],
+    "voxelSize": 0.009,
+    "pupilShape": "Round",
+    "irisHex": "#e8a846",
+    "eyelidHex": "#c42c24",
+    "nocturnal": false
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.036,
+        0.009,
+        0.036
+      ],
+      "max": [
+        0.054,
+        0.027,
+        0.054
+      ]
+    },
+    "center": [
+      0.045,
+      0.018,
+      0.045
+    ],
+    "facing": [
+      1,
+      0,
+      0
+    ],
+    "voxelSize": 0.009,
+    "pupilShape": "Round",
+    "irisHex": "#e8a846",
+    "eyelidHex": "#c42c24",
+    "nocturnal": false
+  }
 ]);
 export const eyeSockets = EYE_SOCKETS;
 

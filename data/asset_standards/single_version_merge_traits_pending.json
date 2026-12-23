@@ -1,0 +1,229 @@
+{
+  "schemaVersion": 1,
+  "policy": "single_version_canonical_gold",
+  "description": "Explicit pending allowlist for the 19 finer-v2 merge_traits entries and 7 unresolved duplicate concept groups awaiting cloud session_builder trait merge, plus the modular outfit showcase exemption.",
+  "retiredPureV1Count": 677,
+  "mergeTraitsPending": [
+    {
+      "id": "c1_civic_greyharbor_gantry_drydock_shipyard",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "category": "complex",
+      "v1VoxelSizeM": 0.078125,
+      "v2VoxelSizeM": 0.0625,
+      "reason": "v2 geometry is finer (0.0625m vs 0.078125m); pending cloud trait merge of v1 sidecars"
+    },
+    {
+      "id": "c1_civic_adventurer_guild_grand_headquarters",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "category": "complex",
+      "v1VoxelSizeM": 0.078125,
+      "v2VoxelSizeM": 0.0625,
+      "reason": "v2 geometry is finer (0.0625m vs 0.078125m); pending cloud trait merge of v1 sidecars"
+    },
+    {
+      "id": "c1_civic_dawn_crown_twin_belfry_sanctuary",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "category": "complex",
+      "v1VoxelSizeM": 0.078125,
+      "v2VoxelSizeM": 0.0625,
+      "reason": "v2 geometry is finer (0.0625m vs 0.078125m); pending cloud trait merge of v1 sidecars"
+    },
+    {
+      "id": "c5_civ_twin_turret_portcullis_gatehouse",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "category": "complex",
+      "v1VoxelSizeM": 0.078125,
+      "v2VoxelSizeM": 0.0625,
+      "reason": "v2 geometry is finer (0.0625m vs 0.078125m); pending cloud trait merge of v1 sidecars"
+    },
+    {
+      "id": "c5_civ_vaulted_colonnade_arcade_market",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "category": "complex",
+      "v1VoxelSizeM": 0.078125,
+      "v2VoxelSizeM": 0.0625,
+      "reason": "v2 geometry is finer (0.0625m vs 0.078125m); pending cloud trait merge of v1 sidecars"
+    },
+    {
+      "id": "c6_guild_mercenary_drill_hall",
+      "packId": "pack_c6_guild_and_frontier_halls",
+      "category": "complex",
+      "v1VoxelSizeM": 0.078125,
+      "v2VoxelSizeM": 0.0625,
+      "reason": "v2 geometry is finer (0.0625m vs 0.078125m); pending cloud trait merge of v1 sidecars"
+    },
+    {
+      "id": "c9_fpt_harbor_beacon_lighthouse",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "category": "complex",
+      "v1VoxelSizeM": 0.08,
+      "v2VoxelSizeM": 0.0625,
+      "reason": "v2 geometry is finer (0.0625m vs 0.08m); pending cloud trait merge of v1 sidecars"
+    },
+    {
+      "id": "c9_fpt_airship_mooring_bridge",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "category": "complex",
+      "v1VoxelSizeM": 0.075,
+      "v2VoxelSizeM": 0.0625,
+      "reason": "v2 geometry is finer (0.0625m vs 0.075m); pending cloud trait merge of v1 sidecars"
+    },
+    {
+      "id": "c9_fpt_octagonal_auction_hall",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "category": "complex",
+      "v1VoxelSizeM": 0.075,
+      "v2VoxelSizeM": 0.0625,
+      "reason": "v2 geometry is finer (0.0625m vs 0.075m); pending cloud trait merge of v1 sidecars"
+    },
+    {
+      "id": "c9_fpt_skylit_market_arcade",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "category": "complex",
+      "v1VoxelSizeM": 0.075,
+      "v2VoxelSizeM": 0.0625,
+      "reason": "v2 geometry is finer (0.0625m vs 0.075m); pending cloud trait merge of v1 sidecars"
+    },
+    {
+      "id": "c9_fpt_grand_adventurers_guild",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "category": "complex",
+      "v1VoxelSizeM": 0.075,
+      "v2VoxelSizeM": 0.0625,
+      "reason": "v2 geometry is finer (0.0625m vs 0.075m); pending cloud trait merge of v1 sidecars"
+    },
+    {
+      "id": "c9_fpt_deepwell_collar_plaza",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "category": "complex",
+      "v1VoxelSizeM": 0.075,
+      "v2VoxelSizeM": 0.0625,
+      "reason": "v2 geometry is finer (0.0625m vs 0.075m); pending cloud trait merge of v1 sidecars"
+    },
+    {
+      "id": "c9_fpt_counterweight_winch_tower",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "category": "complex",
+      "v1VoxelSizeM": 0.078125,
+      "v2VoxelSizeM": 0.0625,
+      "reason": "v2 geometry is finer (0.0625m vs 0.078125m); pending cloud trait merge of v1 sidecars"
+    },
+    {
+      "id": "c9_fpt_seafront_grand_tavern",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "category": "complex",
+      "v1VoxelSizeM": 0.078125,
+      "v2VoxelSizeM": 0.0625,
+      "reason": "v2 geometry is finer (0.0625m vs 0.078125m); pending cloud trait merge of v1 sidecars"
+    },
+    {
+      "id": "c9_cap_dc_sun_crown_chancery",
+      "packId": "pack_c9_grand_capital_core_plazas",
+      "category": "complex",
+      "v1VoxelSizeM": 0.078125,
+      "v2VoxelSizeM": 0.0625,
+      "reason": "v2 geometry is finer (0.0625m vs 0.078125m); pending cloud trait merge of v1 sidecars"
+    },
+    {
+      "id": "c9_cap_wb_lattice_flora_conservatory",
+      "packId": "pack_c9_grand_capital_core_plazas",
+      "category": "complex",
+      "v1VoxelSizeM": 0.078125,
+      "v2VoxelSizeM": 0.0625,
+      "reason": "v2 geometry is finer (0.0625m vs 0.078125m); pending cloud trait merge of v1 sidecars"
+    },
+    {
+      "id": "c9_blp_twin_wagon_caravan_camp",
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "category": "complex",
+      "v1VoxelSizeM": 0.078125,
+      "v2VoxelSizeM": 0.0625,
+      "reason": "v2 geometry is finer (0.0625m vs 0.078125m); pending cloud trait merge of v1 sidecars"
+    },
+    {
+      "id": "c9_blp_steppe_felt_trade_camp",
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "category": "complex",
+      "v1VoxelSizeM": 0.078125,
+      "v2VoxelSizeM": 0.0625,
+      "reason": "v2 geometry is finer (0.0625m vs 0.078125m); pending cloud trait merge of v1 sidecars"
+    },
+    {
+      "id": "c2_fauna_coastal_humpback_whale",
+      "packId": "pack_c2_fauna_natural_wildlife",
+      "category": "fauna",
+      "v1VoxelSizeM": 0.088,
+      "v2VoxelSizeM": 0.072,
+      "reason": "v2 geometry is finer (0.072m vs 0.088m) and v1 has 4 vs 2 eye_cornea outlier; pending cloud trait merge"
+    }
+  ],
+  "duplicateConceptGroupsPending": [
+    {
+      "group": "forest_sika_deer",
+      "category": "fauna",
+      "conflictType": "duplicate_zh_en_stem",
+      "ids": [
+        "c2_fauna_forest_sika_deer",
+        "c10_amb_forest_sika_deer",
+        "c4_wildlife_deer"
+      ]
+    },
+    {
+      "group": "customs_colonnade_hall",
+      "category": "complex",
+      "conflictType": "duplicate_zh_name",
+      "ids": [
+        "mc08_customs_colonnade_hall",
+        "l06_maritime_customs_arcade_tax"
+      ]
+    },
+    {
+      "group": "bramble_wild_boar",
+      "category": "fauna",
+      "conflictType": "duplicate_en_name",
+      "ids": [
+        "c2_fauna_bramble_wild_boar",
+        "cfam_boar_bramble_wild"
+      ]
+    },
+    {
+      "group": "woodland_red_fox",
+      "category": "fauna",
+      "conflictType": "duplicate_en_name",
+      "ids": [
+        "c5_fau_woodland_red_fox",
+        "c4_wildlife_red_fox"
+      ]
+    },
+    {
+      "group": "spring_blossom_cherry_tree",
+      "category": "flora",
+      "conflictType": "duplicate_stem",
+      "ids": [
+        "c1_flora_spring_blossom_cherry_tree",
+        "c5_flr_spring_blossom_cherry_tree"
+      ]
+    },
+    {
+      "group": "autumn_crimson_maple_tree",
+      "category": "flora",
+      "conflictType": "duplicate_stem",
+      "ids": [
+        "c1_flora_autumn_crimson_maple_tree",
+        "c5_flr_autumn_crimson_maple_tree"
+      ]
+    },
+    {
+      "group": "thicket_hedgehog",
+      "category": "fauna",
+      "conflictType": "duplicate_stem",
+      "ids": [
+        "c2_fauna_thicket_hedgehog",
+        "c5_fau_thicket_hedgehog"
+      ]
+    }
+  ],
+  "outfitShowcaseExemptions": [
+    "race_steppe_nomad_human"
+  ]
+}

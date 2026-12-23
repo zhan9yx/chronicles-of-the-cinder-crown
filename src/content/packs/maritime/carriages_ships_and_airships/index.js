@@ -365,7 +365,7 @@ export function verifyTransportPackContract() {
 }
 
 const _PHASE2_OVERRIDES = Object.freeze({
-  c11_veh_steam_paddlewheel_riverboat: Object.freeze({ mod: _p3Mod0, vs: 0.04, span: Object.freeze([96, 120, 192]), bounds: Object.freeze({ min: Object.freeze({ x: -1.78, y: 0.0, z: -3.66 }), max: Object.freeze({ x: 1.78, y: 4.6, z: 3.66 }) }), kineticParts: [] }),
+  c11_veh_steam_paddlewheel_riverboat: Object.freeze({ mod: _p3Mod0, vs: 0.0625, span: Object.freeze([96, 120, 192]), bounds: Object.freeze({ min: Object.freeze({ x: -1.78, y: 0.0, z: -3.66 }), max: Object.freeze({ x: 1.78, y: 4.6, z: 3.66 }) }), kineticParts: [] }),
   c11_veh_single_axle_mail_gig: Object.freeze({ mod: _p6aMod0, vs: 0.03125, span: Object.freeze([72, 58, 112]), bounds: Object.freeze({ min: Object.freeze({ x: -0.9844, y: 0, z: -1.3438 }), max: Object.freeze({ x: 0.9844, y: 1.6875, z: 1.3438 }) }) }),
   c11_veh_biplane_balsa_patrolcraft: Object.freeze({ mod: _w7Ves0, vs: 0.0625, span: Object.freeze([53, 63, 224]), bounds: Object.freeze({ min: Object.freeze({ x: -1.6563, y: 0, z: -7 }), max: Object.freeze({ x: 1.6563, y: 3.9375, z: 7 }) }) }),
   c11_veh_canopied_blackawn_ferry: Object.freeze({ mod: _w7Ves1, vs: 0.0625, span: Object.freeze([45, 63, 128]), bounds: Object.freeze({ min: Object.freeze({ x: -1.4063, y: 0, z: -4 }), max: Object.freeze({ x: 1.4063, y: 3.9375, z: 4 }) }) }),
@@ -385,7 +385,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c11_veh_oceangoing_threemast_galleon: Object.freeze({ mod: _w7Ves15, vs: 0.0625, span: Object.freeze([197, 395, 736]), bounds: Object.freeze({ min: Object.freeze({ x: -6.1563, y: 0, z: -21 }), max: Object.freeze({ x: 6.1563, y: 24.6875, z: 25 }) }) }),
   c11_veh_silverlake_painted_pleasureboat: Object.freeze({ mod: _w7Ves16, vs: 0.0625, span: Object.freeze([44, 64, 144]), bounds: Object.freeze({ min: Object.freeze({ x: -1.375, y: 0, z: -4.5 }), max: Object.freeze({ x: 1.375, y: 4, z: 4.5 }) }) }),
   c11_veh_striped_silk_aerostat: Object.freeze({ mod: _w7Ves17, vs: 0.0625, span: Object.freeze([72, 96, 320]), bounds: Object.freeze({ min: Object.freeze({ x: -2.25, y: 0, z: -10 }), max: Object.freeze({ x: 2.25, y: 6, z: 10 }) }) }),
-  c11_veh_twinprop_magitech_airship: Object.freeze({ mod: _w7Ves18, vs: 0.0625, span: Object.freeze([80, 104, 384]), bounds: Object.freeze({ min: Object.freeze({ x: -2.5, y: 0, z: -12 }), max: Object.freeze({ x: 2.5, y: 6.5, z: 12 }) }) }),
+  c11_veh_twinprop_magitech_airship: Object.freeze({ mod: _w7Ves18, vs: 0.08, span: Object.freeze([80, 104, 384]), bounds: Object.freeze({ min: Object.freeze({ x: -2.5, y: 0, z: -12 }), max: Object.freeze({ x: 2.5, y: 6.5, z: 12 }) }) }),
 });
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 

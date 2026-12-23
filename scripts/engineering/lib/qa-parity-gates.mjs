@@ -436,8 +436,9 @@ export async function evaluateEyeParity(handle, mod = null, entry = null, option
     const vs = runtimeVs || s.voxelSize || 0.01;
     const axis = snapFacingAxis(s.facing) || c.dominantAxis;
     const dir = AXIS_DIR[axis] || [0, 0, 1];
+    const normalLen = Math.hypot(c.unitNormal[0], c.unitNormal[1], c.unitNormal[2]);
     const align = dir[0] * c.unitNormal[0] + dir[1] * c.unitNormal[1] + dir[2] * c.unitNormal[2];
-    if (align < 0.35) facingMismatch = true;
+    if (normalLen > 1e-3 && align < 0.35) facingMismatch = true;
 
     const axIdx = axis.endsWith('x') ? 0 : axis.endsWith('y') ? 1 : 2;
     const axSign = axis.startsWith('-') ? -1 : 1;
@@ -700,6 +701,7 @@ export function evaluateArticulatedSeamParity(handle, mod = null, entry = null) 
       seamGapMeters: 0,
       restSeamGapMeters: 0,
       idleSeamGapMeters: 0,
+      seamGapThresholdMeters: 0.025,
     };
   }
   const vs = getRuntimeVoxelSize(handle, mod, entry) || 0.015;
@@ -811,6 +813,7 @@ export function evaluateArticulatedSeamParity(handle, mod = null, entry = null) 
       seamGapMeters: 0,
       restSeamGapMeters: 0,
       idleSeamGapMeters: 0,
+      seamGapThresholdMeters: +Math.max(0.025, 2.0 * vs).toFixed(4),
     };
   }
 
@@ -857,6 +860,7 @@ export function evaluateArticulatedSeamParity(handle, mod = null, entry = null) 
     seamGapMeters: +Math.max(restSeamGapMeters, idleSeamGapMeters).toFixed(4),
     restSeamGapMeters: +restSeamGapMeters.toFixed(4),
     idleSeamGapMeters: +idleSeamGapMeters.toFixed(4),
+    seamGapThresholdMeters: +Math.max(0.025, 2.0 * vs).toFixed(4),
   };
 }
 
@@ -1159,6 +1163,12 @@ export async function evaluateAssetQaParity({
   if (boneRelief.emptyBoneCount > 0) issues.push('empty_bone_mesh');
   if (boneRelief.nonFiniteBoneCount > 0 || boneRelief.nanReliefSuspect) issues.push('nan_relief_suspect');
   if (articulatedSeam.flaggedFlatEndCaps.length > 0) issues.push('articulated_flat_end_cap');
+  const seamGapThreshold = Number.isFinite(articulatedSeam.seamGapThresholdMeters)
+    ? articulatedSeam.seamGapThresholdMeters
+    : Math.max(0.025, 2.0 * (metadataSync.runtimeVs || eyeParity.runtimeVoxelSize || 0.015));
+  if (articulatedSeam.applicable && articulatedSeam.seamGapMeters > seamGapThreshold) {
+    issues.push('articulated_seam_gap');
+  }
   if (buildingContact.applicable) {
     if (!buildingContact.doorClearancePassed) issues.push('building_door_blocked');
     if (buildingContact.occludedGlassCount > 0) issues.push('building_glass_occluded');

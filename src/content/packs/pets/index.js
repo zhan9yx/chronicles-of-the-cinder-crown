@@ -1178,9 +1178,9 @@ const _phase2BasePack = Object.freeze({
 });
 
 const _PHASE2_OVERRIDES = Object.freeze({
-  c2_pet_royal_homing_dove: Object.freeze({ mod: _p2Mod0, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.076, y: 0.0, z: -0.22 }), max: Object.freeze({ x: 0.076, y: 0.256, z: 0.22 }) }) }),
+  c2_pet_royal_homing_dove: Object.freeze({ mod: _p2Mod0, creature: true, vs: 0.008, bounds: Object.freeze({ min: Object.freeze({ x: -0.076, y: 0.0, z: -0.22 }), max: Object.freeze({ x: 0.076, y: 0.256, z: 0.22 }) }) }),
   c2_pet_steppe_redtail_falcon: Object.freeze({ mod: _p2Mod1, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.444, y: 0.0, z: -0.244 }), max: Object.freeze({ x: 0.444, y: 0.384, z: 0.244 }) }) }),
-  c5_pet_carrier_homing_pigeon: Object.freeze({ mod: _p2Mod2, creature: true, bounds: Object.freeze({ min: Object.freeze({ x: -0.324, y: 0.0, z: -0.24 }), max: Object.freeze({ x: 0.324, y: 0.312, z: 0.24 }) }) }),
+  c5_pet_carrier_homing_pigeon: Object.freeze({ mod: _p2Mod2, creature: true, vs: 0.008, bounds: Object.freeze({ min: Object.freeze({ x: -0.324, y: 0.0, z: -0.24 }), max: Object.freeze({ x: 0.324, y: 0.312, z: 0.24 }) }) }),
   c5_pet_perch_crested_parakeet: Object.freeze({ mod: _p2Mod3, creature: true, vs: 0.008, bounds: Object.freeze({ min: Object.freeze({ x: -0.084, y: 0.0, z: -0.244 }), max: Object.freeze({ x: 0.084, y: 0.424, z: 0.244 }) }) }),
   c2_pet_border_shepherd_dog: Object.freeze({ mod: _p3Mod0, creature: true, vs: 0.011, bounds: Object.freeze({ min: Object.freeze({ x: -0.1155, y: 0.0, z: -0.605 }), max: Object.freeze({ x: 0.1155, y: 0.704, z: 0.605 }) }) }),
   c2_pet_calico_mouser_cat: Object.freeze({ mod: _p3Mod1, creature: true, vs: 0.0085, bounds: Object.freeze({ min: Object.freeze({ x: -0.0638, y: 0.0, z: -0.31875 }), max: Object.freeze({ x: 0.0638, y: 0.3995, z: 0.31875 }) }) }),
