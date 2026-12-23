@@ -35,9 +35,9 @@
 - `steppedPier(stamp, { center, base, spring, half, stone, trim })`：生成带阶梯柱础、柱身、腰线与柱头的附壁扶壁/立柱（`half >= 2`、`spring - base >= 14`）。
 
 ### 3.2 `src/core/VoxelV3SurfaceCraft.js`
-导出符号：`MASTER`（`'v3_mastercraft'`）、`grid`、`paint`、`strand`、`drape`、`lathe`、`relief`、`windowBay`、`lockRoof`、`finish`、`upgrade`。
+导出符号：`MASTER`（`'v3_mastercraft'`）、`grid`、`paint`、`strand`、`drape`、`lathe`、`relief`、`windowBay`、`lockRoof`、`finish`、`upgrade`；以及 `MegaFacadeCraftV2` 超大建筑立面辅助族：`MEGA_FACADE_STANDARD_LIMITS`、`dressedBlockColor`、`verticalWeatheringMod`、`bandedCourseColor`、`recessedReliefColor`、`FACADE_GRAMMAR_PRESETS`、`createMegaFacadePainter`（详见本标准 §10）。
 
-`paint(kind, base)` 内部通过 `shadeColorHex(base, 0.72 + i * 0.035)` 生成 17 级量化调色板，沿材质真实纹理方向量化特征（**严禁逐体素独立 RGB 随机噪点**）。全部 **12 个真实预设**如下（传入未知名称会在采样调用时抛出 `Error`）：
+`paint(kind, base, opts)` 内部通过 `shadeColorHex(base, ...)` 生成 17 级量化调色板，沿材质真实纹理方向量化特征（**严禁逐体素独立 RGB 随机噪点**）；支持柯里化 `paint(kind, base, opts)` 与直接采样 `paint(kind, base, x, y, z, opts)`，并支持 `opts.plane` / `opts.axis`（`'xy' | 'zy' | 'xz'`）与默认正交 3D 砌块投影，彻底消除旧版 `u = x + z` 在水平屋顶/女儿墙/步道顶面产生 45 度斜向斑马条纹的缺陷。全部 **12 个真实预设**如下（传入未知名称会在采样调用时抛出 `Error`）：
 
 | # | 预设名 | 适用材质与纹理特征 |
 |---:|---|---|
@@ -204,3 +204,92 @@ node scripts/engineering/check-asset-quality-regression.mjs --self-check
    - 变更影响面规划：[`scripts/engineering/plan-asset-checks.mjs`](../../scripts/engineering/plan-asset-checks.mjs)（`--base <sha>` / `--file <path>`）按变更文件类型精确选择 `creature`、`garment`、`humanoid`、`vessel`、`building`、`motion`、`standards` 对应门禁。
    - 统一入口与 CI：[`scripts/engineering/check-asset-standard.mjs`](../../scripts/engineering/check-asset-standard.mjs)（`--self-check` / `--domain <name>` / `--scope changed`）与 [`.github/workflows/asset-standard.yml`](../../.github/workflows/asset-standard.yml)。
    - 零 AI 资产合入与展馆同步：`npm run asset:land-publish`（[`scripts/engineering/land-staged-assets.mjs`](../../scripts/engineering/land-staged-assets.mjs)）+ `npm run showcase:sync`（[`scripts/showcase/sync-and-deploy-pages.mjs`](../../scripts/showcase/sync-and-deploy-pages.mjs)）+ carry-forward `gh-pages`。
+
+---
+
+## 8. 人形角色精雕与独立表情规范索引
+
+人形角色、同伴、玩家替身与具名/群演 NPC 的 Rev C3 面型、`Option B` 凹陷眼眶微体素眼球（零重复眼与 `SphereGeometry` 回退）、独立 12 预设表情及可穿戴装备骨架绑定，统一执行 [Skill 22（人形精雕与独立表情规范）](22_HUMANOID_CRAFT_AND_EXPRESSION_STANDARD.md) 与 [Skill 12（可穿戴装备与玩家骨架）](12_WEARABLE_EQUIPMENT_AND_AVATAR_RIG.md)。
+
+---
+
+## 9. 多角度离线审图与七大支柱视觉 QA 索引
+
+所有本地 Subagent 与云端 Gemini Web 会话（`Session 2 / 4 / 5 / QA`）交付前必须离线渲染多角度拼图（`scripts/engineering/render-voxel-contact-sheet.mjs`）并逐柱自检、原地修复后再打包签收，完整流程执行 [Skill 23（七大支柱多角度视觉质检方法论）](23_VISUAL_QA_AND_INSPECTION_METHODOLOGY.md)。
+
+---
+
+## 10. `MegaFacadeCraftV2` 超大建筑多尺度工艺与多元立面规范
+
+> **适用范围**：所有 `16 m–288 m` 跨度的主城地标、城墙套件、海门灯塔、引水高架桥、巨型圣殿/议院/图书馆/藏书阁/大剧场/大商行交易所与高耸要塞（包括既有 `MC-13` / `L01–L20` 原地升格及 `Wave-24+` 新建超大建筑）。本节将 `MC-13` 三方案原型验证与用户拍板结论固化为仓库级强制工艺规范。
+
+### 10.1 核心硬红线（块级贪心网格纪律与跨引擎约束）
+
+所有遵循 `MegaFacadeCraftV2` 的超大建筑与模块化主件必须同时满足以下全部硬性指标（对应内核常量 `MEGA_FACADE_STANDARD_LIMITS`）：
+
+| 检查维度 | 强制阈值 / 纪律 | 工程依据与验证点 |
+|---|---|---|
+| **体素精度** | 精确 `0.0625 m`（`16` 格/米） | 超过 `16 m` 的巨构拆分为 `<= 16 m`（`256` 格/轴）零接缝模块化子件，严禁放大格距 |
+| **LOD0 顶点硬顶** | **`<= 330,000` 顶点**（单件 / 主体模块） | 采用块级量化着色（`8x4` / `12x6` / `16x8` / `24x12` 砌块粒度）+ 实心遮蔽内芯 + 节制背墙，较逐体素高频噪点自然削减 `30%–50%` 顶点数，保证 RTX 4060 桌面端与展馆流畅 |
+| **建筑立体浮雕深度** | 常规立面 **`>= 2–4` 格**（`0.125–0.25 m`），主拱龛/飞扶壁/门廊藻井 **`>= 10–16` 格**（`0.625–1.0 m`） | 结合 `ArchitecturalRelief`（`wallFrame` / `archRing` / `steppedPier`）与 `recessedReliefColor()` 离散景深分级着色，禁止大面积单薄平板死墙 |
+| **色彩色相丰富度** | **`>= 5` 个可辨 chromatic hue buckets**（15 度色相桶，饱和度差可辨） | 严禁整栋单调灰/炭黑/米白“平色大盒子”；通过底座、主墙、嵌带、金属构件、发光窗与有机植被形成远中近三段层次 |
+| **水平面零斜纹** | **`0` 条 `u = x + z` 45 度斜向斑马条纹** | 屋顶、女儿墙顶面、城墙步道、广场地坪与挑台必须使用正交 `(x, z)` 铺装（`plane: 'xz'` 或默认正交 3D 砌块），立面使用切面投影 `plane: 'xy'`（前后墙）或 `plane: 'zy'`（侧墙） |
+| **零预设静态水体** | **`0` 格烘焙假水体素** | 所有引水槽、蓄水池、喷泉、船闸、暗渠与港池一律只造**空置闭合干壳**（`closedShell: true, initialMass: 0`），并在侧车声明纯数据 `fluidContainers`（进出水口、溢流口、容积包络）交由 Godot/Rust 真物理引擎动态注排 |
+| **跨引擎纯 JS 约束** | **`0` 条 `three` 导入** | 所有新/改超大建筑模块严禁导入 `three`；位姿用纯 `{ x, y, z }`，`kineticParts` / `atomicSpec` / `interactionSockets` / `fluidContainers` 一律为纯数据侧车 |
+| **语义材质 ID 强制** | 全表面使用显式语义材质键 | 必须使用语义材质（如 `stone`、`ashlar`、`plaster`、`timber`、`tile`、`glaze`、`iron`、`brass`、`glass`、`foliage`、`emissive_rune`），支撑 Godot 4.7 Forward+ 按材质拆分 PBR 粗糙度/金属度/次表面/HDR 发光 |
+
+> **与 §4.1 逐体素采样的关系说明**：§4.1 对常规中小单体建筑（`< 16 m`）默认推荐逐体素 `paint()` 精细采样；而对于 `16 m–288 m` 超大巨构，逐体素高频 RGB 噪点会打碎贪心网格并导致 `L01–L20` 膨胀至 `454K–4.47M` 顶点，因此**超大建筑统一采用 `MegaFacadeCraftV2` 块级量化砌石 + 课程对齐风化带**，在保留精确 `0.0625 m` 实体雕刻与精细微构件（铁艺、窗棂、拱券、柱头、浮雕）的同时，把立面顶点控制在 `<= 330,000` 硬顶之内。
+
+### 10.2 七大超大建筑立面文法家族（`FACADE_GRAMMAR_PRESETS`）
+
+主城高差分层支持经用户拍板的 **Opt 1 / Opt 2 / Opt 3 混合分区策略**（低层海港/护岸用 `OPT1`，中层城防/要塞/圣殿用 `OPT3`，顶层卫城/礼仪宫墙用 `OPT2`）；同时，**其余所有超大建筑必须沿用同一套多尺度工艺与顶点效率方法论，采用彼此截然不同的立面文法（`OPT4–OPT7` 及后续分区专属文法）**。
+
+全部 **7 套官方立面文法预设**已冻结导出于 `src/core/VoxelV3SurfaceCraft.js` 的 `FACADE_GRAMMAR_PRESETS`：
+
+| 预设 ID | 中文名与视觉母题 | 典型地标与区划 | 砌块量子 (`W x H`) | 浮雕深度 | 语义材质集合 |
+|---|---|---|---|---|---|
+| `OPT1_ASHLAR_WEATHERING` | **精砌条石与多带风化**：错缝蜜色石灰岩 + 潮湿青苔玄武岩底座 + 檐下雨痕 + 暴晒泛白女儿墙 | 海港海墙、码头护岸、石拱桥、船闸、下层挡土墙（`Tier 0–1`） | `24 x 8` 格（顶面 `24 x 16`） | 常规 `>= 3` 格 / 盲拱 `>= 12` 格 | `stone`, `ashlar`, `iron`, `brass`, `glass`, `foliage`, `emissive_rune` |
+| `OPT2_POLYCHROME_MOSAIC` | **多色嵌带与拱龛镶嵌壁画**：暖奶油洞石 + 岩青/赤陶水平嵌带 + 凹陷拱形壁画马赛克龛 + 镀金拱顶石与希腊回纹腰线 | 卫城礼仪城墙、帝国广场、王宫冠顶、大朝圣仪仗石阶（`Tier 4–5`） | `24 x 12` 格（顶面 `24 x 16`） | 常规 `>= 3` 格 / 拱龛 `>= 12` 格 | `stone`, `ashlar`, `tile`, `glaze`, `iron`, `brass`, `emissive_rune` |
+| `OPT3_BUTTRESS_IRON_IVY` | **阶梯飞扶壁、锻铁拉杆与攀缘常春藤**：深挑阶梯哥特扶壁 + 尖拱柳叶/玫瑰花窗 + 暖琥珀背光彩玻 + 锻铁锚板挑灯 + 扎根攀爬常春藤 | 城防关隘、悬崖堡垒、玫瑰窗大圣殿、行会棱堡、双子天桥塔（`Tier 2–3`） | `22 x 9` 格（顶面 `24 x 16`） | 常规 `>= 4` 格 / 扶壁 `>= 15` 格 | `stone`, `ashlar`, `timber`, `iron`, `brass`, `glass`, `foliage`, `emissive_rune` |
+| `OPT4_CLASSICAL_COLONNADE_COFFERED` | **古典槽纹柱廊、藻井门廊与浮雕山花**：凹槽淡大理石/石灰岩巨柱列 + 深凹门廊藻井天花 + 斑岩底浮雕山花檐壁 + 青铜柱头 | 大议院、万神庙、帝国大图书馆、市政高等法院、柱廊会堂 | `20 x 10` 格（顶面 `20 x 20`） | 常规 `>= 4` 格 / 门廊藻井 `>= 16` 格 | `stone`, `ashlar`, `brass`, `iron`, `glaze`, `emissive_rune` |
+| `OPT5_MERCANTILE_TIMBER_COPPER` | **商行石拱廊、悬挑深橡木构与铜绿穹顶**：底层精砌暖砂岩拱廊 + 上层悬挑深烟熏橡木半木构连廊 + 赤陶/氧化铜绿肋拱穹顶与商铺遮篷 | 万国大巴扎圆厅、总行会交易宫殿、海港海关署、保税商馆 | `16 x 8` 格（顶面 `16 x 16`） | 常规 `>= 3` 格 / 拱廊悬挑 `>= 10` 格 | `stone`, `ashlar`, `plaster`, `timber`, `tile`, `brass`, `iron`, `glass`, `emissive_rune` |
+| `OPT6_BASALT_FORTRESS_AQUEDUCT` | **巨块粗琢玄武岩、锤锻青铜箍与叠拱引水桥墩**：巨石粗琢暗玄武岩砌块 + 铆钉锤锻青铜箍带 + 多层叠拱高架引水墩 + 堞口突堞牛腿（干槽 `fluidContainers`） | 大港海门灯塔、跨河要塞引水巨桥、峡谷叠拱高架桥、水力要塞 | `24 x 12` 格（顶面 `24 x 16`） | 常规 `>= 4` 格 / 叠拱突堞 `>= 14` 格 | `stone`, `ashlar`, `iron`, `brass`, `foliage`, `emissive_rune` |
+| `OPT7_TRAVERTINE_LATTICE_HANGING_GARDEN` | **暖砂岩镂空窗格、阶梯空中花园与天文浑仪铜环**：日晒暖杏砂岩/洞石 + 几何镂空石花窗屏（窗格/圆眼） + 阶梯空中花园种植台 + 镀金天文黄铜浑仪环与青金石嵌饰 | 帝国天文观星台、大城竞技圆剧场、悬崖造船台、阶梯空中花园 | `20 x 8` 格（顶面 `20 x 16`） | 常规 `>= 4` 格 / 镂空露台 `>= 12` 格 | `stone`, `ashlar`, `glaze`, `tile`, `brass`, `timber`, `foliage`, `emissive_rune` |
+
+### 10.3 反克隆多元文法铁律（Anti-Clone Mandate）
+
+1. **严禁跨地标整墙克隆**：每个新建或重制的超大建筑必须按其所属城市区划、功能定位与建筑文化，从 `OPT1–OPT7` 中择一最契合的主立面文法（或在多层级巨构中按高差组合主次文法），**严禁把同一套 `MC-13` 或单一城墙立面配方复制粘贴到毫无关联的议院、商行、灯塔、剧场或天文台上**。
+2. **禁止与 `OPT1/2/3` 视觉同质化**：凡不属于海港挡土墙、卫城礼仪墙或哥特城防堡垒的大型公共建筑，优先选用 `OPT4`（古典柱廊藻井）、`OPT5`（商行木构铜绿穹顶）、`OPT6`（巨石玄武岩青铜引水墩）或 `OPT7`（暖砂岩镂空窗格与空中花园），确保城市天际线在 `5 m–2 km` 视距下具备鲜明分区轮廓与文化识别度。
+3. **模块化拼装零接缝与干式水力契约**：所有含多层堆叠子件的巨构须传递统一的 `yOffset`（世界 Y 体素偏移）保证上下砌层对齐；凡含水渠、喷泉、船闸、暗渠、浴池或蓄水池的超大建筑，必须声明空壳 `fluidContainers`（`closedShell: true, initialMass: 0`），严禁任何蓝/青静态假水体素。
+
+### 10.4 共享内核辅助 API 用法（`src/core/VoxelV3SurfaceCraft.js`）
+
+云端与本地资产模块统一直接从 `src/core/VoxelV3SurfaceCraft.js` 导入以下纯 JS、零分配辅助函数：
+
+- **`paint(kind, base, opts)`**：传统 12 预设画刷，现已修复 `ashlar` 与 `plaster` 的 `u = x + z` 水平斜纹缺陷，支持显式 `{ plane: 'xy' | 'zy' | 'xz', courseH, blockW, blockD, mortar, yOffset }`；不传 `opts` 时默认启用正交 3D 砌块投影，100% 兼容全库既有 109 个资产包。
+- **`dressedBlockColor(x, y, z, opts)`**：面向超大立面的块级错缝条石/地砖着色器；支持 `plane: 'xy' | 'zy' | 'xz'` 或默认正交 3D 砌块，按 `blockW x courseH` 整块量化色调，天然友好贪心网格。
+- **`verticalWeatheringMod(hex, y, height, opts)`**：按石材皮层（`courseH`）量化对齐的 4 段垂直风化调制器（潮湿青苔底座 -> 溅水下墙 -> 日照中墙 -> 檐下雨痕与暴晒泛白顶冠），不打碎块内水平合并。
+- **`bandedCourseColor(x, y, z, opts)`**：多色水平嵌带、希腊回纹腰线（`inlaid_key`）、古典三陇板/墙间板交错檐壁（`checker_frieze`）与锤锻青铜铆钉箍带（`bronze_band`）生成器，支持显式 `bands: [{ y0, y1, ... }]` 标高带与周期带。
+- **`recessedReliefColor(baseHex, depthOffset, opts)`**：按 `stepSize`（默认 `2` 格）离散分级的建筑景深着色器；凹陷面（`depthOffset < 0`）施加冷调环境阴影，凸出构件（`depthOffset > 0`）施加暖调日光提亮。
+- **`createMegaFacadePainter(presetId, opts)`**：一键组合 `FACADE_GRAMMAR_PRESETS[presetId]` 的块级砌石/嵌带、皮层风化与景深分级，返回零分配 `(x, y, z) => hex` 回调，支持 `mode: 'wall' | 'banded' | 'plinth' | 'deck' | 'back'` 与 `plane: 'xy' | 'zy' | 'xz'`。
+
+```js
+import {
+  FACADE_GRAMMAR_PRESETS,
+  createMegaFacadePainter,
+  dressedBlockColor,
+  verticalWeatheringMod,
+  bandedCourseColor,
+  recessedReliefColor,
+} from '../../../../core/VoxelV3SurfaceCraft.js';
+
+const wallFront = createMegaFacadePainter('OPT4_CLASSICAL_COLONNADE_COFFERED', {
+  plane: 'xy',
+  wallHeight: 192,
+});
+const roofDeck = createMegaFacadePainter('OPT4_CLASSICAL_COLONNADE_COFFERED', {
+  mode: 'deck',
+  plane: 'xz',
+});
+const cofferShadow = recessedReliefColor(FACADE_GRAMMAR_PRESETS.OPT4_CLASSICAL_COLONNADE_COFFERED.palette.wall[0], -6);
+```
