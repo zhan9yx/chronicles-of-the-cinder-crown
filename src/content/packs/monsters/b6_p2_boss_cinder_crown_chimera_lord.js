@@ -79,13 +79,13 @@ export const EYE_SOCKETS = Object.freeze([
     "bounds": {
       "min": [
         -0.325,
-        0.025,
-        0.4
+        0.05,
+        0.425
       ],
       "max": [
-        -0.225,
-        0.15,
-        0.575
+        -0.25,
+        0.125,
+        0.55
       ]
     },
     "center": [
@@ -94,9 +94,9 @@ export const EYE_SOCKETS = Object.freeze([
       0.4875
     ],
     "facing": [
+      -1,
       0,
-      0,
-      1
+      0
     ],
     "voxelSize": 0.025,
     "pupilShape": "VerticalSlit",
@@ -117,14 +117,14 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.25,
-        0.025,
-        0.4
+        0.275,
+        0.05,
+        0.425
       ],
       "max": [
         0.35,
-        0.15,
-        0.575
+        0.125,
+        0.55
       ]
     },
     "center": [
@@ -133,9 +133,9 @@ export const EYE_SOCKETS = Object.freeze([
       0.4875
     ],
     "facing": [
+      1,
       0,
-      0,
-      1
+      0
     ],
     "voxelSize": 0.025,
     "pupilShape": "VerticalSlit",
@@ -630,14 +630,14 @@ function _w7b_orig_buildVisual(ctx = {}) {
       );
       // Fierce brow ridge and glowing molten eyes (semantic eyelid + cornea)
       __w17cSweep(point, [[s * 9.0, 94.5, 82.0, 2.0], [s * 12.0, 95.0, 74.0, 1.6]], PALETTE.hideCharcoal);
-      for (let ax = 10; ax <= 13; ax++) {
+      for (let ax = 11; ax <= 13; ax++) {
         const x = s * ax;
-        for (let y = 89; y <= 93; y++) {
-          for (let z = 79; z <= 85; z++) {
-            const isCore = y >= 90 && y <= 92 && z >= 80 && z <= 84 && ax >= 11;
+        for (let y = 90; y <= 93; y++) {
+          for (let z = 80; z <= 84; z++) {
+            const isCore = y >= 90 && y <= 92 && z >= 80 && z <= 84;
             if (isCore) {
               setMat(x, y, z, PALETTE.eyeMolten, 'eye_cornea');
-            } else if (ax <= 12 && (y === 93 || y === 89 || z === 79 || z === 85)) {
+            } else if (ax <= 13 && y === 93) {
               setMat(x, y, z, PALETTE.hideCharcoal, 'eyelid_skin');
             }
           }

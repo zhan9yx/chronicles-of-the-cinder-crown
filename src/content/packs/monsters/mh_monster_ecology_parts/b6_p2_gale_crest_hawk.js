@@ -76,13 +76,13 @@ export const EYE_SOCKETS = Object.freeze([
     "bounds": {
       "min": [
         -0.11,
-        0,
-        0.022
+        0.022,
+        0.044
       ],
       "max": [
         -0.066,
-        0.11,
-        0.132
+        0.088,
+        0.11
       ]
     },
     "center": [
@@ -115,13 +115,13 @@ export const EYE_SOCKETS = Object.freeze([
     "bounds": {
       "min": [
         0.088,
-        0,
-        0.022
+        0.022,
+        0.044
       ],
       "max": [
         0.132,
-        0.11,
-        0.132
+        0.088,
+        0.11
       ]
     },
     "center": [
@@ -628,7 +628,7 @@ export function buildGaleCrestHawkRig(assetId = ASSET_ID, ctx = {}) {
               const col = (Math.abs(x) === 5 && y === 49 && z === 24) ? PAL.eyeGlint
                 : (Math.abs(x) === 5 && y === 48 && z === 23 ? PAL.eyePupil : PAL.eyeAmber);
               setMat(x, y, z, col, 'eye_cornea');
-            } else if (y === 50 || y === 46 || z === 21 || z === 25) {
+            } else if (y === 50 && z >= 22 && z <= 24) {
               setMat(x, y, z, PAL.browIron, 'eyelid_skin');
             }
           }

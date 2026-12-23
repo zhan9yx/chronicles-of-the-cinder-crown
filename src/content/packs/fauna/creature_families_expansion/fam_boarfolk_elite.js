@@ -77,13 +77,13 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        -0.16,
-        0.02,
+        -0.14,
+        0.04,
         0.14
       ],
       "max": [
-        -0.06,
-        0.12,
+        -0.08,
+        0.1,
         0.2
       ]
     },
@@ -110,13 +110,13 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.08,
-        0.02,
+        0.1,
+        0.04,
         0.14
       ],
       "max": [
-        0.18,
-        0.12,
+        0.16,
+        0.1,
         0.2
       ]
     },
@@ -725,12 +725,7 @@ function buildBoarfolkEliteRig(id = ASSET_ID, ctx = {}) {
 
     // Fierce deep-set amber boar eyes ('eye_cornea') framed by bristled orbital eyelid rims ('eyelid_skin')
     for (const s of [-1, 1]) {
-      fillBox(point, s * 6 - 2, 81, 10, s * 6 + 2, 85, 12, (x, y, z) => {
-        const inEye = x >= s * 6 - 1 && x <= s * 6 + 1 && y >= 82 && y <= 84 && z >= 10 && z <= 12;
-        if (inEye) return null;
-        if (z < 11 && y < 84) return null;
-        return shadePigskin(x, y, z, 0.15);
-      }, 'eyelid_skin');
+      fillBox(point, s * 6 - 1, 85, 11, s * 6 + 1, 85, 12, (x, y, z) => shadePigskin(x, y, z, 0.15), 'eyelid_skin');
       fillBox(point, s * 6 - 1, 82, 10, s * 6 + 1, 84, 12, (x, y, z) => {
         if (y === 84 && z === 12 && x === s * 6) return PAL.eyeGlint;
         if (y === 83 && z === 12 && Math.abs(x) === 6) return PAL.eyePupil;

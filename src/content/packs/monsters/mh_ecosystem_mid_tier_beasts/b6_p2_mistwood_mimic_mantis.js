@@ -670,8 +670,8 @@ function sculptorWithHeadMat(r) {
           }
           point(_es * 8, _ey, 22, 0x111014);
         }
-        for (let _ex = 8; _ex <= 14; _ex++) {
-          for (let _ez = 22; _ez <= 27; _ez++) {
+        for (let _ex = 8; _ex <= 11; _ex++) {
+          for (let _ez = 23; _ez <= 26; _ez++) {
             point(_es * _ex, 62, _ez, 0xd888a4, 'eyelid_skin');
             point(_es * _ex, 63, _ez, PAL.petalPink, 'eyelid_skin');
           }
@@ -684,11 +684,9 @@ function sculptorWithHeadMat(r) {
           if (z >= 26 && Math.abs(x) >= 10 && y === 59) return PAL.eyeCore;
           return ((x + y + z) & 1) === 0 ? PAL.eyeFacet : PAL.mistPale;
         }, 'eye_cornea');
-        for (let bz = 21; bz <= 27; bz++) {
+        for (let bz = 22; bz <= 26; bz++) {
           point(s * 8, 63, bz, PAL.petalPink, 'eyelid_skin');
-          point(s * 9, 64, bz, PAL.petalBlush, 'eyelid_skin');
           point(s * 9, 63, bz, PAL.petalPink, 'eyelid_skin');
-          point(s * 8, 56, bz, PAL.mossDeep, 'eyelid_skin');
         }
         rod(
           [

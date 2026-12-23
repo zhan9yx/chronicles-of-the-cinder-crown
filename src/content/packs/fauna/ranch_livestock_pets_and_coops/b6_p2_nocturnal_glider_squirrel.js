@@ -83,29 +83,74 @@ export const eyeProfile = EYE_PROFILE;
 const GLIDER_HEAD_PIVOT = [0, 22, 14];
 const G_EYE = Object.freeze({ x: 9, y: 25, z: 22 });
 
-export const EYE_SOCKETS = Object.freeze(['L', 'R'].map((side, i) => {
-  const s = i === 0 ? -1 : 1;
-  const toM = (v, p) => Math.round((v - p) * VOXEL_SIZE * 10000) / 10000;
-  const cx = s * (G_EYE.x - 1);
-  const ox = s * G_EYE.x;
-  return Object.freeze({
-    side,
-    bone: 'head',
-    bounds: Object.freeze({
-      min: Object.freeze([toM(Math.min(cx, ox), 0), toM(G_EYE.y - 2, GLIDER_HEAD_PIVOT[1]), toM(G_EYE.z - 2, GLIDER_HEAD_PIVOT[2])]),
-      max: Object.freeze([toM(Math.max(cx, ox) + 1, 0), toM(G_EYE.y + 3, GLIDER_HEAD_PIVOT[1]), toM(G_EYE.z + 3, GLIDER_HEAD_PIVOT[2])]),
-    }),
-    center: Object.freeze([toM(cx + 0.5, 0), toM(G_EYE.y + 0.5, GLIDER_HEAD_PIVOT[1]), toM(G_EYE.z + 0.5, GLIDER_HEAD_PIVOT[2])]),
-    facing: Object.freeze([s, 0, 0]),
-    voxelSize: VOXEL_SIZE,
-    pupilShape: 'Round',
-    irisHex: '#c98528',
-    eyelidHex: '#3f4759',
-    nocturnal: true,
-    lod0Style: 'option2_flush_rpg',
-    lod1Style: 'option1_micro_iris',
-  });
-}));
+export const EYE_SOCKETS = Object.freeze([
+  {
+    "side": "L",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        -0.0414,
+        0.0066,
+        0.0308
+      ],
+      "max": [
+        -0.0314,
+        0.0316,
+        0.0558
+      ]
+    },
+    "center": [
+      -0.0364,
+      0.0191,
+      0.0433
+    ],
+    "facing": [
+      -1,
+      0,
+      0
+    ],
+    "voxelSize": 0.0046,
+    "pupilShape": "Round",
+    "irisHex": "#c98528",
+    "eyelidHex": "#3f4759",
+    "nocturnal": true,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  },
+  {
+    "side": "R",
+    "bone": "head",
+    "bounds": {
+      "min": [
+        0.0436,
+        0.0066,
+        0.0308
+      ],
+      "max": [
+        0.0536,
+        0.0316,
+        0.0558
+      ]
+    },
+    "center": [
+      0.0486,
+      0.0191,
+      0.0433
+    ],
+    "facing": [
+      1,
+      0,
+      0
+    ],
+    "voxelSize": 0.0046,
+    "pupilShape": "Round",
+    "irisHex": "#c98528",
+    "eyelidHex": "#3f4759",
+    "nocturnal": true,
+    "lod0Style": "option2_flush_rpg",
+    "lod1Style": "option1_micro_iris"
+  }
+]);
 export const eyeSockets = EYE_SOCKETS;
 
 export const EXPRESSION_SPEC = createDefaultHumanoidExpressionSpec({
@@ -466,7 +511,7 @@ export function buildVisual(ctx = {}) {
     });
     // Upgrade 5x5 nocturnal cornea from 5-voxel cross to organic dilated 3x3 dark round pupil + crisp catchlight
     for (const s of [-1, 1]) {
-      const cx = s * (G_EYE.x - 1);
+      const cx = s * G_EYE.x;
       for (const dy of [-1, 0, 1]) {
         for (const dz of [-1, 0, 1]) {
           const isGlint = dy === 1 && dz === 1;
@@ -495,7 +540,7 @@ export function buildVisual(ctx = {}) {
   out.speciesTaxonomy = SPECIES_TAXONOMY;
   out.expressionSpec = EXPRESSION_SPEC;
   out.eyeProfile = EYE_PROFILE;
-  out.eyeSockets = sockets;
+  out.eyeSockets = EYE_SOCKETS;
   out.availableActions = AVAILABLE_ACTIONS;
   out.motionProfile = MOTION_PROFILE;
   out.motionFit = MOTION_FIT;

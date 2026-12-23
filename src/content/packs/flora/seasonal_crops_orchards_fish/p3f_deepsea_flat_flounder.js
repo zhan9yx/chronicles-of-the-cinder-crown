@@ -69,24 +69,24 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        -0.036,
+        -0.0504,
         0.03312,
         0.036
       ],
       "max": [
-        -0.0144,
+        -0.0288,
         0.04752,
         0.0504
       ]
     },
     "center": [
-      -0.0252,
+      -0.0396,
       0.04032,
       0.0432
     ],
     "facing": [
-      -1,
       0,
+      1,
       0
     ],
     "voxelSize": 0.0072,
@@ -124,8 +124,8 @@ export const EYE_SOCKETS = Object.freeze([
       0.0216
     ],
     "facing": [
-      1,
       0,
+      1,
       0
     ],
     "voxelSize": 0.0072,
@@ -483,7 +483,7 @@ export function buildDeepseaFlatFlounderRig(id = ASSET_ID, ctx = {}) {
     draw.loft(BODY_PROFILE, 19, 31, shadeUpperHead);
 
     // Option B micro-recessed dorsal flatfish eyes on upper sandy eye turrets
-    for (const [ex, ez] of [[-4, 24], [-1, 21]]) {
+    for (const [ex, ez] of [[-6, 24], [-1, 21]]) {
       draw.rod([[ex, 7.2, ez, 2.2], [ex, 8.6, ez, 1.8]], PAL.sandLight);
       for (let x = ex - 1; x <= ex + 1; x++) {
         for (let z = ez - 1; z <= ez + 1; z++) {
@@ -495,10 +495,7 @@ export function buildDeepseaFlatFlounderRig(id = ASSET_ID, ctx = {}) {
       // Upper/posterior sandy eyelid shutter hood & brow ridge
       for (let x = ex - 1; x <= ex + 1; x++) {
         draw.point(x, 11, ez - 3, PAL.sandBase);
-        draw.point(x, 10, ez - 2, 0x9c8662, 'eyelid_skin');
-        draw.point(x, 11, ez - 2, 0x9c8662, 'eyelid_skin');
         draw.point(x, 10, ez - 1, 0x9c8662, 'eyelid_skin');
-        draw.point(x, 11, ez - 1, 0x9c8662, 'eyelid_skin');
       }
       // Recessed upward-looking golden cornea + pupil + glint (2-voxel thick in Y so LOD1 downsample(2) preserves cornea)
       for (let x = ex - 1; x <= ex + 1; x++) {

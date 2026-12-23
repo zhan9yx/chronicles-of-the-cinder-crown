@@ -69,13 +69,13 @@ export const EYE_SOCKETS = Object.freeze([
     "bounds": {
       "min": [
         -0.136,
-        0,
-        0
+        0.017,
+        0.017
       ],
       "max": [
         -0.085,
-        0.136,
-        0.136
+        0.119,
+        0.119
       ]
     },
     "center": [
@@ -84,9 +84,9 @@ export const EYE_SOCKETS = Object.freeze([
       0.068
     ],
     "facing": [
+      -1,
       0,
-      0,
-      1
+      0
     ],
     "voxelSize": 0.017,
     "pupilShape": "Round",
@@ -102,13 +102,13 @@ export const EYE_SOCKETS = Object.freeze([
     "bounds": {
       "min": [
         0.102,
-        0,
-        0
+        0.017,
+        0.017
       ],
       "max": [
         0.153,
-        0.136,
-        0.136
+        0.119,
+        0.119
       ]
     },
     "center": [
@@ -117,9 +117,9 @@ export const EYE_SOCKETS = Object.freeze([
       0.068
     ],
     "facing": [
+      1,
       0,
-      0,
-      1
+      0
     ],
     "voxelSize": 0.017,
     "pupilShape": "Round",
@@ -629,7 +629,6 @@ export function buildAntfolkBaseRig(id = ASSET_ID, ctx = {}) {
           const isRim = y === 78 || y === 85 || z === 4 || z === 11;
           if (isRim) {
             draw.point(ex, y, z, chitinDark(ex, y, z), 'eyelid_skin');
-            draw.point(ex - s, y, z, chitinBlack(ex - s, y, z), 'eyelid_skin');
           }
         }
       }

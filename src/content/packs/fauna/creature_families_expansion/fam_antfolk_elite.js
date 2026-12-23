@@ -72,13 +72,13 @@ export const EYE_SOCKETS = Object.freeze([
     "bounds": {
       "min": [
         -0.2,
-        0.02,
-        0.06
+        0.04,
+        0.08
       ],
       "max": [
         -0.16,
-        0.14,
-        0.18
+        0.12,
+        0.16
       ]
     },
     "center": [
@@ -87,9 +87,9 @@ export const EYE_SOCKETS = Object.freeze([
       0.12
     ],
     "facing": [
+      -1,
       0,
-      0,
-      1
+      0
     ],
     "voxelSize": 0.02,
     "pupilShape": "Round",
@@ -105,13 +105,13 @@ export const EYE_SOCKETS = Object.freeze([
     "bounds": {
       "min": [
         0.18,
-        0.02,
-        0.06
+        0.04,
+        0.08
       ],
       "max": [
         0.22,
-        0.14,
-        0.18
+        0.12,
+        0.16
       ]
     },
     "center": [
@@ -120,9 +120,9 @@ export const EYE_SOCKETS = Object.freeze([
       0.12
     ],
     "facing": [
+      1,
       0,
-      0,
-      1
+      0
     ],
     "voxelSize": 0.02,
     "pupilShape": "Round",
@@ -629,9 +629,13 @@ function buildAntfolkEliteRig(id = ASSET_ID, ctx = {}) {
         for (let z = 9; z <= 14; z++) {
           const isRim = y === 93 || y === 98 || z === 9 || z === 14;
           const isGlint = (y === 96 && z === 12) || (y === 95 && z === 11);
-          const col = isRim ? PAL.eyeFacetDark : isGlint ? PAL.amberCore : PAL.amberGlow;
-          draw.point(s * 9, y, z, col, isRim ? 'eyelid_skin' : 'eye_cornea');
-          if (!isRim) draw.point(s * 10, y, z, PAL.amberDeep, 'eye_cornea');
+          if (isRim) {
+            if (y === 98 && z >= 10 && z <= 13) draw.point(s * 9, y, z, PAL.eyeFacetDark, 'eyelid_skin');
+          } else {
+            const col = isGlint ? PAL.amberCore : PAL.amberGlow;
+            draw.point(s * 9, y, z, col, 'eye_cornea');
+            draw.point(s * 10, y, z, PAL.amberDeep, 'eye_cornea');
+          }
         }
       }
 

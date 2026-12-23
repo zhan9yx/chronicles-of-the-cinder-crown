@@ -44,10 +44,10 @@ export const eyeSockets = Object.freeze([
     side: 'L',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([-0.108, 0.126, 0.144]),
-      max: Object.freeze([-0.018, 0.18, 0.18]),
+      min: Object.freeze([-0.09, 0.144, 0.162]),
+      max: Object.freeze([-0.036, 0.18, 0.18]),
     }),
-    center: Object.freeze([-0.063, 0.162, 0.162]),
+    center: Object.freeze([-0.063, 0.162, 0.171]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.018,
     pupilShape: 'Round',
@@ -59,10 +59,10 @@ export const eyeSockets = Object.freeze([
     side: 'R',
     bone: 'head',
     bounds: Object.freeze({
-      min: Object.freeze([0.036, 0.126, 0.144]),
-      max: Object.freeze([0.126, 0.18, 0.18]),
+      min: Object.freeze([0.054, 0.144, 0.162]),
+      max: Object.freeze([0.108, 0.18, 0.18]),
     }),
-    center: Object.freeze([0.081, 0.162, 0.162]),
+    center: Object.freeze([0.081, 0.162, 0.171]),
     facing: Object.freeze([0, 0, 1]),
     voxelSize: 0.018,
     pupilShape: 'Round',
@@ -333,9 +333,7 @@ export function buildHeroHeadStandardRig(id = ASSET_ID, ctx = {}) {
       box(s * 2, 14, 7, s * 6, 17, 7, EYE_SOCKET_BACKING_HEX, 'skin_living');
       box(s * 2, 14, 8, s * 6, 17, 8, EYE_SOCKET_BACKING_HEX, 'skin_living');
       // Lower eyelid & lateral orbital rim (semantic 'eyelid_skin')
-      box(s * 2, 14, 8, s * 6, 14, 9, heroEyelidTone, 'eyelid_skin');
-      box(s * 6, 15, 8, s * 6, 16, 9, heroEyelidTone, 'eyelid_skin');
-      box(s * 2, 15, 8, s * 2, 16, 9, heroEyelidTone, 'eyelid_skin');
+      box(s * 3, 14, 8, s * 5, 14, 9, heroEyelidTone, 'eyelid_skin');
       // Layered micro-voxel eye strictly inside socket bounds (sclera + iris + pupil + highlight)
       box(s * 3, 15, 8, s * 5, 16, 9, EYE_SCLERA_HEX, 'eye_cornea');
       box(s * 4, 15, 8, s * 4, 16, 9, EYE_IRIS_HEX, 'eye_cornea');
@@ -392,7 +390,7 @@ export function buildHeroHeadStandardRig(id = ASSET_ID, ctx = {}) {
     const hiX = s < 0 ? -2 : 6;
     part(`eyelid_${side}`, 'head', [s * 4, 17, 9], [loX, 15, 8], [hiX, 18, 11], ({ box }) => {
       // Hard-edge voxel sliding upper eyelid shutter (2-vox thick for clean LOD0/LOD1)
-      box(s * 2, 17, 9, s * 6, 18, 10, heroEyelidTone, 'eyelid_skin');
+      box(s * 3, 17, 9, s * 5, 17, 10, heroEyelidTone, 'eyelid_skin');
       box(s * 3, 17, 10, s * 5, 17, 10, LASH_LINE_HEX, 'eyelid_skin');
     });
   }

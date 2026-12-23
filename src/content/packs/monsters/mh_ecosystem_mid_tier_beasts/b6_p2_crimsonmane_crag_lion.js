@@ -91,13 +91,13 @@ export const EYE_SOCKETS = Object.freeze([
     "bounds": {
       "min": [
         -0.132,
-        0.022,
-        0.154
+        0.044,
+        0.198
       ],
       "max": [
         -0.088,
-        0.132,
-        0.286
+        0.088,
+        0.242
       ]
     },
     "center": [
@@ -130,13 +130,13 @@ export const EYE_SOCKETS = Object.freeze([
     "bounds": {
       "min": [
         0.11,
-        0.022,
-        0.154
+        0.044,
+        0.198
       ],
       "max": [
         0.154,
-        0.132,
-        0.286
+        0.088,
+        0.242
       ]
     },
     "center": [
@@ -670,11 +670,14 @@ function sculptorWithHeadMat(r) {
       // Option B recessed eye socket cavity + solid dark backing + 1-vox brow overhang
       for (const _es of [-1, 1]) {
         for (let _ey = 38; _ey <= 39; _ey++) {
+          for (let _ez = 41; _ez <= 44; _ez++) {
+            for (let _ex = 5; _ex <= 9; _ex++) clear(_es * _ex, _ey, _ez);
+          }
           for (let _ez = 41; _ez <= 42; _ez++) {
-            for (let _ex = 5; _ex <= 6; _ex++) clear(_es * _ex, _ey, _ez);
             point(_es * 4, _ey, _ez, 0x111014);
           }
           point(_es * 5, _ey, 40, 0x111014);
+          point(_es * 6, _ey, 40, 0x111014);
         }
         for (let _ex = 5; _ex <= 6; _ex++) {
           for (let _ez = 41; _ez <= 42; _ez++) {
@@ -684,10 +687,9 @@ function sculptorWithHeadMat(r) {
       }
     // Fierce amber eyes, crag brow ridges, crimson cheek ruffs & upper fangs
     for (const sx of [-1, 1]) {
-      for (let z = 39; z <= 44; z += 1) {
+      for (let z = 40; z <= 43; z += 1) {
         point(sx * 6, 40, z, CRAG_PLATE_DARK(sx * 6, 40, z), 'eyelid_skin');
-        point(sx * 5, 41, z, CRAG_PLATE_MID(sx * 5, 41, z), 'eyelid_skin');
-        point(sx * 6, 37, z, CRAG_PLATE_DARK(sx * 6, 37, z), 'eyelid_skin');
+        point(sx * 5, 40, z, CRAG_PLATE_MID(sx * 5, 40, z), 'eyelid_skin');
       }
       // Wave-18C Option B front-contrast polish: crisp dark socket backing + bright amber iris + specular catchlight
       for (let _sy = 37; _sy <= 40; _sy += 1) {

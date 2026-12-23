@@ -79,12 +79,12 @@ export const EYE_SOCKETS = Object.freeze([
     "bounds": {
       "min": [
         -0.12,
-        0,
-        0.1
+        0.02,
+        0.12
       ],
       "max": [
         -0.06,
-        0.1,
+        0.08,
         0.2
       ]
     },
@@ -112,12 +112,12 @@ export const EYE_SOCKETS = Object.freeze([
     "bounds": {
       "min": [
         0.08,
-        0,
-        0.1
+        0.02,
+        0.12
       ],
       "max": [
         0.14,
-        0.1,
+        0.08,
         0.2
       ]
     },
@@ -738,9 +738,7 @@ function buildGoatmanEliteRig(id = ASSET_ID, ctx = {}) {
     for (const s of [-1, 1]) {
       const ex0 = Math.min(s * 4, s * 6);
       const ex1 = Math.max(s * 4, s * 6);
-      fillBox(point, ex0, 80, 8, ex1, 80, 11, (x, y, z) => paintFurDark(x, y, z), 'eyelid_skin');
       fillBox(point, ex0, 84, 8, ex1, 84, 11, (x, y, z) => paintFurDark(x, y, z), 'eyelid_skin');
-      fillBox(point, ex0, 81, 7, ex1, 83, 7, (x, y, z) => paintFurDark(x, y, z), 'eyelid_skin');
       fillBox(point, ex0, 81, 8, ex1, 83, 11, (x, y, z) => {
         if (y === 83 && z === 11 && x === s * 5) return PAL.eyeGlint;
         if (y === 82 && z >= 10 && Math.abs(x) >= 4 && Math.abs(x) <= 6) return PAL.eyePupil;

@@ -571,19 +571,19 @@ function sculptorWithEyeMat(r) {
     for (const sx of [-1, 1]) {
       for (let dx = 2; dx <= 4; dx += 1) {
         for (let z = 4; z <= 6; z += 1) {
-          point(sx * dx, 18, z, CORE_MINERAL(sx * dx, 18, z), 'eyelid_skin');
-          point(sx * dx, 14, z, CORE_MINERAL(sx * dx, 14, z), 'eyelid_skin');
+          point(sx * dx, 18, z, CORE_MINERAL(sx * dx, 18, z), 1);
+          point(sx * dx, 14, z, CORE_MINERAL(sx * dx, 14, z), 1);
         }
       }
       for (let dx = 2; dx <= 3; dx += 1) {
         for (let dy = 15; dy <= 17; dy += 1) {
-          point(sx * dx, dy, 4, CORE_GLOW, 'eye_cornea');
-          point(sx * dx, dy, 5, CORE_GLOW, 'eye_cornea');
-          point(sx * dx, dy, 6, CORE_GLOW, 'eye_cornea');
+          point(sx * dx, dy, 4, CORE_GLOW, 1);
+          point(sx * dx, dy, 5, CORE_GLOW, 1);
+          point(sx * dx, dy, 6, CORE_GLOW, 1);
         }
       }
-      // Subtle specular catchlight inside core eye
-      point(sx * 2, 17, 6, 0xfff6d6, 'eye_cornea');
+      // Subtle specular catchlight inside core node
+      point(sx * 2, 17, 6, 0xfff6d6, 1);
     }
     // Wave-16C sculptural internal amber mineral ribs via sweepTransportTube
     for (let i = 0; i < 6; i += 1) {

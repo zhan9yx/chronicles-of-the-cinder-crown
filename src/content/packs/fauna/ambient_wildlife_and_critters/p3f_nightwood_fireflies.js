@@ -45,20 +45,20 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        -0.033,
-        -0.011,
-        0.0055
+        -0.03305,
+        -0.0055,
+        0.01105
       ],
       "max": [
-        -0.0165,
-        0.0275,
-        0.044
+        -0.02755,
+        0.022,
+        0.03855
       ]
     },
     "center": [
-      -0.02475,
+      -0.0303,
       0.00825,
-      0.02475
+      0.0248
     ],
     "facing": [
       -1,
@@ -84,20 +84,20 @@ export const EYE_SOCKETS = Object.freeze([
     "bone": "head",
     "bounds": {
       "min": [
-        0.022,
-        -0.011,
-        0.0055
+        0.03295,
+        -0.0055,
+        0.01105
       ],
       "max": [
-        0.0385,
-        0.0275,
-        0.044
+        0.03845,
+        0.022,
+        0.03855
       ]
     },
     "center": [
-      0.03025,
+      0.0357,
       0.00825,
-      0.02475
+      0.0248
     ],
     "facing": [
       1,
@@ -526,7 +526,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
           for (let z = 13; z <= 19; z++) {
             clearMat(x, y, z);
             setMat(x, y, z, 0x161414, 1);
-            const isCore = y >= 15 && y <= 19 && z >= 14 && z <= 18;
+            const isCore = Math.abs(x) >= 5 && y >= 15 && y <= 19 && z >= 14 && z <= 18;
             if (isCore) {
               const isPupil = y === 17 && z === 16;
               const isCatchlight = y === 18 && z === 17;
@@ -538,7 +538,7 @@ function _w8aOrig_buildVisual(ctx = {}) {
                   : (isInnerRing ? 0xffd65c : 0xf4ba3c);
               setMat(x, y, z, eyeCol, 'eye_cornea');
             }
-            else if (y === 20 || y === 14 || z === 13 || z === 19) setMat(x, y, z, pal.elytraWarm, 'eyelid_skin');
+            else if (y === 20 && z >= 14 && z <= 18) setMat(x, y, z, pal.elytraWarm, 'eyelid_skin');
           }
         }
       }
