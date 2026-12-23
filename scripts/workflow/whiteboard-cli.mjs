@@ -37,7 +37,8 @@ export const WHITEBOARD_FOLDER_NAME = 'whiteboard';
 export const BOARD_STATE_FILENAME = 'BOARD_STATE.json';
 export const PROTOCOL_FILENAME = 'WHITEBOARD_PROTOCOL.md';
 
-export const VALID_SEATS = Object.freeze(['session2', 'session4', 'session5', 'session_qa']);
+export const LEGACY_SEATS = Object.freeze(['session2', 'session4', 'session5', 'session_qa']);
+export const VALID_SEATS = Object.freeze(['session2', 'session4', 'session5', 'session_qa', 'session_builder']);
 export const VALID_SEAT_STATUSES = Object.freeze([
   'PREPARING',
   'PENDING',
@@ -47,6 +48,7 @@ export const VALID_SEAT_STATUSES = Object.freeze([
   'BLOCKED',
   'REVIEWED',
   'IDLE',
+  'RETIRED',
 ]);
 export const VALID_OUTBOX_STATUSES = Object.freeze([
   'CLAIMED',
@@ -396,20 +398,102 @@ export function createGdriveRunner(opts = {}) {
   };
 }
 
-export function seatInboxName(seat) {
-  return `INBOX_${seat}.md`;
+function escapeRegExp(str) {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-export function seatOutboxName(seat) {
-  return `OUTBOX_${seat}.json`;
+export function seatInboxName(seat, wave = null) {
+  const waveSuffix = typeof wave === 'string' && wave.trim() ? `_${wave.trim()}` : '';
+  return `INBOX_${seat}${waveSuffix}.md`;
 }
 
-const DEFAULT_SEAT_LABELS = Object.freeze({
+export function seatOutboxName(seat, wave = null) {
+  const waveSuffix = typeof wave === 'string' && wave.trim() ? `_${wave.trim()}` : '';
+  return `OUTBOX_${seat}${waveSuffix}.json`;
+}
+
+export function isValidSeatInboxName(seat, fileName) {
+  if (!VALID_SEATS.includes(seat) || typeof fileName !== 'string') return false;
+  const escaped = escapeRegExp(seat);
+  return new RegExp(`^INBOX_${escaped}(?:_[A-Za-z0-9][A-Za-z0-9_-]*)?\\.md$`).test(fileName);
+}
+
+export function isValidSeatOutboxName(seat, fileName) {
+  if (!VALID_SEATS.includes(seat) || typeof fileName !== 'string') return false;
+  const escaped = escapeRegExp(seat);
+  return new RegExp(`^OUTBOX_${escaped}(?:_[A-Za-z0-9][A-Za-z0-9_-]*)?\\.json$`).test(fileName);
+}
+
+export const DEFAULT_SEAT_LABELS = Object.freeze({
   session2: 'Session 2 (Buildings / Vessels / Wonders / Atomic)',
   session4: 'Session 4 (Creatures / Fauna / Eyes / Expressions)',
   session5: 'Session 5 (Garments / Props / Anti-Clone Resculpt)',
   session_qa: 'Session QA (Dedicated Read-Only Full-Catalog Visual Inspector)',
+  session_builder: 'Session Builder (Unified Subagent-Capable Asset Factory)',
 });
+
+export function createDefaultSeatEntry(seat) {
+  return {
+    label: DEFAULT_SEAT_LABELS[seat] || seat,
+    taskId: null,
+    status: 'IDLE',
+    inboxFile: seatInboxName(seat),
+    outboxFile: seatOutboxName(seat),
+    expectedZipName: null,
+    inboxFileId: null,
+    inboxSha256: null,
+    outboxFileId: null,
+    lastPublishedAt: null,
+    lastDeliveredZip: null,
+    notes: '',
+  };
+}
+
+export function normalizeBoardState(state, {
+  deliveriesFolderId,
+  whiteboardFolderId,
+  updatedAt,
+  baseMainSha,
+} = {}) {
+  const base = state && typeof state === 'object' && !Array.isArray(state) ? state : {};
+  const rawSeats = base.seats && typeof base.seats === 'object' && !Array.isArray(base.seats)
+    ? base.seats
+    : {};
+  const seats = {};
+  for (const [key, value] of Object.entries(rawSeats)) {
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      seats[key] = { ...value };
+    }
+  }
+  for (const seat of VALID_SEATS) {
+    const existing = seats[seat];
+    if (!existing) {
+      seats[seat] = createDefaultSeatEntry(seat);
+    } else {
+      seats[seat] = {
+        ...createDefaultSeatEntry(seat),
+        ...existing,
+        label: existing.label || DEFAULT_SEAT_LABELS[seat] || seat,
+        inboxFile: existing.inboxFile ?? seatInboxName(seat),
+        outboxFile: existing.outboxFile ?? seatOutboxName(seat),
+      };
+    }
+  }
+  const normalized = {
+    ...base,
+    schemaVersion: base.schemaVersion ?? WHITEBOARD_SCHEMA_VERSION,
+    project: base.project || 'Chronicles of the Cinder Crown (dod)',
+    deliveriesFolderId: deliveriesFolderId ?? base.deliveriesFolderId ?? DEFAULT_DELIVERIES_FOLDER_ID,
+    whiteboardFolderId: whiteboardFolderId ?? base.whiteboardFolderId ?? DEFAULT_WHITEBOARD_FOLDER_ID,
+    updatedAt: updatedAt ?? base.updatedAt ?? new Date().toISOString(),
+    updatedBy: base.updatedBy || 'local_antigravity_coordinator',
+    seats,
+  };
+  if (baseMainSha) {
+    normalized.baseMainSha = baseMainSha;
+  }
+  return normalized;
+}
 
 export function createInitialBoardState({
   deliveriesFolderId = DEFAULT_DELIVERIES_FOLDER_ID,
@@ -419,20 +503,7 @@ export function createInitialBoardState({
 } = {}) {
   const seats = {};
   for (const seat of VALID_SEATS) {
-    seats[seat] = {
-      label: DEFAULT_SEAT_LABELS[seat] || seat,
-      taskId: null,
-      status: 'IDLE',
-      inboxFile: seatInboxName(seat),
-      outboxFile: seatOutboxName(seat),
-      expectedZipName: null,
-      inboxFileId: null,
-      inboxSha256: null,
-      outboxFileId: null,
-      lastPublishedAt: null,
-      lastDeliveredZip: null,
-      notes: '',
-    };
+    seats[seat] = createDefaultSeatEntry(seat);
   }
   return {
     schemaVersion: WHITEBOARD_SCHEMA_VERSION,
@@ -467,19 +538,35 @@ export function validateBoardState(state) {
     errors.push('seats must be an object keyed by seat name');
   } else {
     for (const seat of VALID_SEATS) {
+      const hasOwn = Object.prototype.hasOwnProperty.call(state.seats, seat);
       const entry = state.seats[seat];
-      if (!entry || typeof entry !== 'object') {
-        errors.push(`Missing seat entry: ${seat}`);
+      if (!hasOwn) {
+        if (LEGACY_SEATS.includes(seat)) {
+          errors.push(`Missing seat entry: ${seat}`);
+        }
+        continue;
+      }
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+        errors.push(`Invalid seat entry: ${seat}`);
         continue;
       }
       const normStatus = String(entry.status || '').toUpperCase();
       if (!VALID_SEAT_STATUSES.includes(normStatus)) {
         errors.push(`Invalid status for ${seat}: ${entry.status}`);
       }
-      if (entry.inboxFile !== seatInboxName(seat)) {
+      const allowOmittedFiles = normStatus === 'RETIRED';
+      if (entry.inboxFile !== undefined && entry.inboxFile !== null) {
+        if (!isValidSeatInboxName(seat, entry.inboxFile)) {
+          errors.push(`Unexpected inboxFile for ${seat}: ${entry.inboxFile}`);
+        }
+      } else if (!allowOmittedFiles) {
         errors.push(`Unexpected inboxFile for ${seat}: ${entry.inboxFile}`);
       }
-      if (entry.outboxFile !== seatOutboxName(seat)) {
+      if (entry.outboxFile !== undefined && entry.outboxFile !== null) {
+        if (!isValidSeatOutboxName(seat, entry.outboxFile)) {
+          errors.push(`Unexpected outboxFile for ${seat}: ${entry.outboxFile}`);
+        }
+      } else if (!allowOmittedFiles) {
         errors.push(`Unexpected outboxFile for ${seat}: ${entry.outboxFile}`);
       }
     }
@@ -490,7 +577,7 @@ export function validateBoardState(state) {
   return { ok: errors.length === 0, errors };
 }
 
-export function validateOutboxPayload(outbox) {
+export function validateOutboxPayload(outbox, options = {}) {
   const errors = [];
   if (!outbox || typeof outbox !== 'object' || Array.isArray(outbox)) {
     return { ok: false, errors: ['OUTBOX payload must be a JSON object'] };
@@ -498,7 +585,8 @@ export function validateOutboxPayload(outbox) {
   if (outbox.schemaVersion !== undefined && outbox.schemaVersion !== WHITEBOARD_SCHEMA_VERSION) {
     errors.push(`Expected schemaVersion=${WHITEBOARD_SCHEMA_VERSION}, got ${outbox.schemaVersion}`);
   }
-  if (!VALID_SEATS.includes(outbox.seat)) {
+  const seatValid = VALID_SEATS.includes(outbox.seat);
+  if (!seatValid) {
     errors.push(`Invalid seat: ${outbox.seat}`);
   }
   if (typeof outbox.taskId !== 'string' || !outbox.taskId.trim()) {
@@ -514,6 +602,12 @@ export function validateOutboxPayload(outbox) {
   }
   if (outbox.deliveries !== undefined && !Array.isArray(outbox.deliveries)) {
     errors.push('deliveries must be an array when present');
+  }
+  const fileName = options?.fileName ?? outbox.outboxFile;
+  if (seatValid && fileName !== undefined && fileName !== null) {
+    if (!isValidSeatOutboxName(outbox.seat, fileName)) {
+      errors.push(`Unexpected outbox filename for ${outbox.seat}: ${fileName}`);
+    }
   }
   return { ok: errors.length === 0, errors };
 }
@@ -539,9 +633,9 @@ export function buildWhiteboardProtocolMarkdown({
     '## Rules for Both Sides',
     '1. **Cloud Sessions / Scheduled Dispatch Agent**:',
     '   - Read `BOARD_STATE.json` first.',
-    '   - Check every active seat (`session2`, `session4`, `session5`, `session_qa`).',
-    '   - If a seat is `PENDING` and idle (not actively running in any open session), execute `INBOX_<seat>.md` verbatim and write `OUTBOX_<seat>.json` when finished.',
-    `   - Upload the final ZIP as raw binary preserving \`.zip\` extension to \`DoD_Cloud_Deliveries\` (\`${deliveriesFolderId}\`) and write \`OUTBOX_<seat>.json\` in \`${whiteboardFolderId}\` with \`status: "DONE"\`.`,
+    '   - Check every active seat (`session_builder`, `session_qa`, plus legacy `session2`, `session4`, `session5` when non-retired).',
+    '   - If a seat is `PENDING` and idle (not actively running in any open session), execute `INBOX_<seat>.md` (or `INBOX_<seat>_<wave>.md`) verbatim and write `OUTBOX_<seat>.json` (or `OUTBOX_<seat>_<wave>.json`) when finished.',
+    `   - Upload the final ZIP as raw binary preserving \`.zip\` extension to \`DoD_Cloud_Deliveries\` (\`${deliveriesFolderId}\`) and write \`OUTBOX_<seat>.json\` (or \`OUTBOX_<seat>_<wave>.json\`) in \`${whiteboardFolderId}\` with \`status: "DONE"\`.`,
     '   - NEVER overwrite `BOARD_STATE.json` or `INBOX_*.md` from cloud sessions; NEVER interrupt an active session.',
     '   - Always use **`Gemini Neon`** (NEVER `Hydrogen` or `Helium`) and follow **Skill 23** (7-Pillar Pre-Delivery Visual QA).',
     '2. **Local Coordinator (0-Token Background Watcher)**:',
@@ -614,20 +708,21 @@ export async function runInitPlan({
     const parsed = JSON.parse(fs.readFileSync(tmpBoard, 'utf8'));
     const check = validateBoardState(parsed);
     if (check.ok) {
-      boardState = {
-        ...parsed,
+      boardState = normalizeBoardState(parsed, {
         deliveriesFolderId,
         whiteboardFolderId: resolvedWhiteboardId,
         updatedAt: nowIso,
-      };
+      });
     }
     fs.rmSync(tmpBoard, { force: true });
   }
 
   // Record known existing Drive IDs into boardState
   for (const seat of VALID_SEATS) {
-    const existingInbox = whiteboardFiles.find((f) => !f.isFolder && f.name === seatInboxName(seat));
-    const existingOutbox = whiteboardFiles.find((f) => !f.isFolder && f.name === seatOutboxName(seat));
+    const inboxName = boardState.seats[seat].inboxFile || seatInboxName(seat);
+    const outboxName = boardState.seats[seat].outboxFile || seatOutboxName(seat);
+    const existingInbox = whiteboardFiles.find((f) => !f.isFolder && f.name === inboxName);
+    const existingOutbox = whiteboardFiles.find((f) => !f.isFolder && f.name === outboxName);
     if (existingInbox) boardState.seats[seat].inboxFileId = existingInbox.id;
     if (existingOutbox) boardState.seats[seat].outboxFileId = existingOutbox.id;
   }
@@ -742,6 +837,9 @@ export async function runPublish({
   deliveriesFolderId = DEFAULT_DELIVERIES_FOLDER_ID,
   whiteboardFolderId = DEFAULT_WHITEBOARD_FOLDER_ID,
   expectedZipName = null,
+  wave = null,
+  inboxFile = null,
+  outboxFile = null,
   notes = '',
   apply = false,
   offline = false,
@@ -755,6 +853,16 @@ export async function runPublish({
   }
   if (!promptPath || !fs.existsSync(promptPath)) {
     throw new Error(`Prompt file not found: ${promptPath}`);
+  }
+  const resolvedInboxName = inboxFile ? String(inboxFile).trim() : seatInboxName(seat, wave);
+  if (!isValidSeatInboxName(seat, resolvedInboxName)) {
+    throw new Error(`Invalid inboxFile "${resolvedInboxName}" for seat "${seat}"`);
+  }
+  const explicitOutboxName = outboxFile
+    ? String(outboxFile).trim()
+    : (wave ? seatOutboxName(seat, wave) : null);
+  if (explicitOutboxName && !isValidSeatOutboxName(seat, explicitOutboxName)) {
+    throw new Error(`Invalid outboxFile "${explicitOutboxName}" for seat "${seat}"`);
   }
 
   const dryRun = !apply;
@@ -788,14 +896,14 @@ export async function runPublish({
       if (!check.ok) {
         throw new Error(`Existing Drive BOARD_STATE.json failed validation: ${check.errors.join('; ')}`);
       }
-      boardState = parsed;
+      boardState = normalizeBoardState(parsed);
     }
 
-    const inboxName = seatInboxName(seat);
+    const inboxName = resolvedInboxName;
     const localInboxCopy = path.join(tempDir, inboxName);
     fs.writeFileSync(localInboxCopy, promptText, 'utf8');
 
-    // Step 1: Upsert INBOX_<seat>.md FIRST so cloud sessions never see a new taskId before the inbox is written.
+    // Step 1: Upsert INBOX_<seat>[_<wave>].md FIRST so cloud sessions never see a new taskId before the inbox is written.
     const inboxAction = await runner.upsertByName(
       whiteboardFolderId,
       whiteboardFiles,
@@ -805,7 +913,7 @@ export async function runPublish({
     );
 
     // Step 2: Update BOARD_STATE.json atomically via upsertByName (preserving Drive file ID).
-    const prevSeat = boardState.seats[seat] || {};
+    const prevSeat = boardState.seats[seat] || createDefaultSeatEntry(seat);
     boardState.updatedAt = nowIso;
     boardState.updatedBy = 'local_antigravity_coordinator';
     boardState.deliveriesFolderId = deliveriesFolderId;
@@ -816,7 +924,7 @@ export async function runPublish({
       taskId: String(taskId).trim(),
       status: 'PENDING',
       inboxFile: inboxName,
-      outboxFile: prevSeat.outboxFile || seatOutboxName(seat),
+      outboxFile: explicitOutboxName || prevSeat.outboxFile || seatOutboxName(seat),
       inboxFileId: inboxAction.fileId || prevSeat.inboxFileId || null,
       inboxSha256: promptSha256,
       lastPublishedAt: nowIso,
@@ -900,7 +1008,7 @@ export async function runStatus({
     }
 
     for (const file of whiteboardFiles) {
-      if (!file.isFolder && /^OUTBOX_[a-z0-9_]+\.json$/i.test(file.name)) {
+      if (!file.isFolder && /^OUTBOX_[a-z0-9_-]+\.json$/i.test(file.name)) {
         const dl = path.join(tempDir, file.name);
         await runner.download(file.id, dl);
         try {
@@ -908,7 +1016,7 @@ export async function runStatus({
           outboxes[file.name] = {
             fileId: file.id,
             modifiedTime: file.modifiedTime,
-            validation: validateOutboxPayload(parsed),
+            validation: validateOutboxPayload(parsed, { fileName: file.name }),
             payload: parsed,
           };
         } catch (err) {
@@ -948,6 +1056,9 @@ export function parseCliArgs(argv) {
     prompt: null,
     outDir: null,
     expectedZip: null,
+    wave: null,
+    inboxFile: null,
+    outboxFile: null,
     notes: '',
     apply: false,
     force: false,
@@ -972,6 +1083,9 @@ export function parseCliArgs(argv) {
     else if (tok === '--prompt') flags.prompt = argv[++i] || null;
     else if (tok === '--out-dir') flags.outDir = argv[++i] || null;
     else if (tok === '--expected-zip') flags.expectedZip = argv[++i] || null;
+    else if (tok === '--wave') flags.wave = argv[++i] || null;
+    else if (tok === '--inbox-file') flags.inboxFile = argv[++i] || null;
+    else if (tok === '--outbox-file') flags.outboxFile = argv[++i] || null;
     else if (tok === '--notes') flags.notes = argv[++i] || '';
     else if (tok === '--spacing-ms') flags.spacingMs = Number(argv[++i] || DEFAULT_MIN_SPACING_MS);
     else if (tok.startsWith('--')) throw new Error(`Unknown CLI flag: ${tok}`);
@@ -987,7 +1101,7 @@ function printUsage() {
     '',
     'Commands:',
     `  init-plan  [--folder ${DEFAULT_DELIVERIES_FOLDER_ID}] [--whiteboard-folder ${DEFAULT_WHITEBOARD_FOLDER_ID}] [--out-dir <dir>] [--apply] [--force] [--offline] [--json]`,
-    `  publish    --seat <session2|session4|session5|session_qa> --task-id <id> --prompt <file> [--notes <text>] [--apply] [--offline] [--json]`,
+    `  publish    --seat <${VALID_SEATS.join('|')}> --task-id <id> --prompt <file> [--wave <wave>] [--inbox-file <name>] [--outbox-file <name>] [--notes <text>] [--apply] [--offline] [--json]`,
     `  status     [--folder ${DEFAULT_DELIVERIES_FOLDER_ID}] [--whiteboard-folder ${DEFAULT_WHITEBOARD_FOLDER_ID}] [--json]`,
     '',
     'Safety & Quota Defaults:',
@@ -1011,8 +1125,10 @@ function printHumanSummary(result) {
     if (result.boardState) {
       console.log(`BOARD_STATE.json (valid=${result.boardValidation?.ok}, updatedAt=${result.boardState.updatedAt}):`);
       for (const seat of VALID_SEATS) {
-        const s = result.boardState.seats[seat];
-        console.log(`  - ${seat}: status=${s.status} task=${s.taskId || '-'} lastZip=${s.lastDeliveredZip || '-'}`);
+        const s = result.boardState.seats?.[seat];
+        if (!s) continue;
+        const mergedTag = s.retiredMergedInto ? ` mergedInto=${s.retiredMergedInto}` : '';
+        console.log(`  - ${seat}: status=${s.status} task=${s.taskId || '-'} lastZip=${s.lastDeliveredZip || '-'}${mergedTag}`);
       }
     } else {
       console.log('BOARD_STATE.json: not initialized yet');
@@ -1072,6 +1188,9 @@ async function main() {
       deliveriesFolderId: flags.folder,
       whiteboardFolderId: flags.whiteboardFolder,
       expectedZipName: flags.expectedZip,
+      wave: flags.wave,
+      inboxFile: flags.inboxFile,
+      outboxFile: flags.outboxFile,
       notes: flags.notes,
       apply: flags.apply,
       offline: flags.offline,

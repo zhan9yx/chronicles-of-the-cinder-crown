@@ -10,17 +10,23 @@ import {
   DEFAULT_MAX_ATTEMPTS,
   DEFAULT_MIN_SPACING_MS,
   DEFAULT_RETRY_BACKOFF_MS,
+  DEFAULT_SEAT_LABELS,
   DEFAULT_WHITEBOARD_FOLDER_ID,
   PROTOCOL_FILENAME,
   VALID_SEATS,
   createGdriveRunner,
   createInitialBoardState,
   isRateLimitError,
+  isValidSeatInboxName,
+  isValidSeatOutboxName,
+  normalizeBoardState,
   parseLsOutput,
   parseMutateIdOutput,
   runInitPlan,
   runPublish,
   runStatus,
+  seatInboxName,
+  seatOutboxName,
   sha256Buffer,
   validateBoardState,
   validateOutboxPayload,
@@ -47,7 +53,8 @@ test('defaults lock live Drive folder IDs, >=4s spacing, 120s interval, and 5s->
   assert.equal(DEFAULT_MAX_ATTEMPTS, 4);
   assert.deepEqual([...DEFAULT_RETRY_BACKOFF_MS], [5000, 15000, 30000]);
   assert.equal(DEFAULT_POLL_INTERVAL_SEC, 120);
-  assert.deepEqual([...VALID_SEATS], ['session2', 'session4', 'session5', 'session_qa']);
+  assert.deepEqual([...VALID_SEATS], ['session2', 'session4', 'session5', 'session_qa', 'session_builder']);
+  assert.equal(DEFAULT_SEAT_LABELS.session_builder, 'Session Builder (Unified Subagent-Capable Asset Factory)');
 });
 
 test('BOARD_STATE.json and OUTBOX_<seat>.json schema validators accept valid docs and reject invalid ones', () => {
@@ -79,6 +86,146 @@ test('BOARD_STATE.json and OUTBOX_<seat>.json schema validators accept valid doc
   assert.equal(validateOutboxPayload({ ...validOutbox, seat: 'unknown_seat' }).ok, false);
   assert.equal(validateOutboxPayload({ ...validOutbox, taskId: '' }).ok, false);
   assert.equal(validateOutboxPayload({ ...validOutbox, status: 'BAD_STATE' }).ok, false);
+});
+
+test('session_builder supports wave-suffixed inbox/outbox, retired legacy seats, and optional metadata', async () => {
+  assert.equal(seatInboxName('session_builder'), 'INBOX_session_builder.md');
+  assert.equal(seatInboxName('session_builder', 'wave25a'), 'INBOX_session_builder_wave25a.md');
+  assert.equal(seatOutboxName('session_builder'), 'OUTBOX_session_builder.json');
+  assert.equal(seatOutboxName('session_builder', 'wave25a'), 'OUTBOX_session_builder_wave25a.json');
+
+  assert.equal(isValidSeatInboxName('session_builder', 'INBOX_session_builder.md'), true);
+  assert.equal(isValidSeatInboxName('session_builder', 'INBOX_session_builder_wave25a.md'), true);
+  assert.equal(isValidSeatInboxName('session_builder', 'INBOX_session2.md'), false);
+  assert.equal(isValidSeatOutboxName('session_builder', 'OUTBOX_session_builder.json'), true);
+  assert.equal(isValidSeatOutboxName('session_builder', 'OUTBOX_session_builder_wave25a.json'), true);
+  assert.equal(isValidSeatOutboxName('session_builder', 'OUTBOX_session4_wave25a.json'), false);
+
+  const board = createInitialBoardState({ updatedAt: '2026-12-23T04:00:00.000Z' });
+  board.subagentBudget = { maxConcurrent: 6, model: 'Gemini Neon' };
+  board.seats.session_builder.status = 'PENDING';
+  board.seats.session_builder.taskId = 'wave25a_unified_builder';
+  board.seats.session_builder.inboxFile = 'INBOX_session_builder_wave25a.md';
+  board.seats.session_builder.outboxFile = 'OUTBOX_session_builder_wave25a.json';
+  board.seats.session_builder.subagentBudget = { maxWorkers: 4 };
+  for (const legacy of ['session2', 'session4', 'session5']) {
+    board.seats[legacy].status = 'RETIRED';
+    board.seats[legacy].retiredMergedInto = 'session_builder';
+  }
+  assert.deepEqual(validateBoardState(board), { ok: true, errors: [] });
+
+  const normalized = normalizeBoardState(board);
+  assert.deepEqual(normalized.subagentBudget, { maxConcurrent: 6, model: 'Gemini Neon' });
+  assert.deepEqual(normalized.seats.session_builder.subagentBudget, { maxWorkers: 4 });
+  assert.equal(normalized.seats.session2.retiredMergedInto, 'session_builder');
+  assert.equal(normalized.seats.session_builder.inboxFile, 'INBOX_session_builder_wave25a.md');
+  assert.equal(normalized.seats.session_builder.outboxFile, 'OUTBOX_session_builder_wave25a.json');
+
+  // Legacy 4-seat BOARD_STATE.json without session_builder remains valid and normalizes cleanly
+  const legacy4 = createInitialBoardState({ updatedAt: '2026-12-22T04:00:00.000Z' });
+  delete legacy4.seats.session_builder;
+  assert.deepEqual(validateBoardState(legacy4), { ok: true, errors: [] });
+  const upgraded = normalizeBoardState(legacy4);
+  assert.equal(upgraded.seats.session_builder.status, 'IDLE');
+  assert.equal(upgraded.seats.session_builder.inboxFile, 'INBOX_session_builder.md');
+
+  const builderOutbox = {
+    seat: 'session_builder',
+    taskId: 'wave25a_unified_builder',
+    status: 'DONE',
+    zipName: 'wave25a_session_builder_20261223.zip',
+    sha256: 'a'.repeat(64),
+    fileCount: 48,
+    subagentBudget: { maxWorkers: 4, workersUsed: 4 },
+    summary: 'Wave 25A complete',
+    completedAt: '2026-12-23T04:15:00Z',
+  };
+  assert.deepEqual(
+    validateOutboxPayload(builderOutbox, { fileName: 'OUTBOX_session_builder_wave25a.json' }),
+    { ok: true, errors: [] }
+  );
+  assert.equal(
+    validateOutboxPayload(builderOutbox, { fileName: 'OUTBOX_session2_wave25a.json' }).ok,
+    false
+  );
+
+  // Publish with wave-suffixed inbox/outbox preserves top-level subagentBudget & retiredMergedInto
+  const tmp = makeTmpDir();
+  const promptPath = path.join(tmp, 'wave25a.md');
+  fs.writeFileSync(promptPath, '# Wave 25A Unified Builder Prompt\n', 'utf8');
+  const driveFiles = new Map([
+    [
+      'id_board',
+      {
+        id: 'id_board',
+        name: BOARD_STATE_FILENAME,
+        mimeType: 'application/json',
+        modifiedTime: '2026-12-23T04:00:00Z',
+        content: Buffer.from(JSON.stringify(board, null, 2)),
+      },
+    ],
+  ]);
+  const runner = createGdriveRunner({
+    minSpacingMs: 0,
+    sleepFn: async () => {},
+    execFn: async (args) => {
+      const [ns, cmd] = args;
+      if (ns === 'readonly' && cmd === 'ls') {
+        const rows = [...driveFiles.values()].map((f) => ({
+          id: f.id,
+          name: f.name,
+          mimeType: f.mimeType,
+          modifiedTime: f.modifiedTime,
+          size: String(f.content.byteLength),
+        }));
+        return { stdout: JSON.stringify(rows), stderr: '' };
+      }
+      if (ns === 'readonly' && cmd === 'download') {
+        const rec = driveFiles.get(args[2]);
+        fs.writeFileSync(args[args.indexOf('--out') + 1], rec.content);
+        return { stdout: '', stderr: '' };
+      }
+      if (ns === 'mutate' && cmd === 'upload') {
+        const localPath = args[2];
+        const name = path.basename(localPath);
+        const id = 'id_inbox_wave25a';
+        driveFiles.set(id, {
+          id,
+          name,
+          mimeType: 'text/markdown',
+          modifiedTime: '2026-12-23T04:12:00Z',
+          content: fs.readFileSync(localPath),
+        });
+        return { stdout: JSON.stringify({ id, name }), stderr: '' };
+      }
+      if (ns === 'mutate' && cmd === 'update') {
+        const rec = driveFiles.get(args[2]);
+        rec.content = fs.readFileSync(args[3]);
+        return { stdout: JSON.stringify({ id: rec.id, name: rec.name }), stderr: '' };
+      }
+      throw new Error(`Unexpected mock args: ${args.join(' ')}`);
+    },
+  });
+
+  const pub = await runPublish({
+    runner,
+    seat: 'session_builder',
+    taskId: 'wave25a_unified_builder',
+    wave: 'wave25a',
+    promptPath,
+    apply: true,
+    nowIso: '2026-12-23T04:12:00.000Z',
+  });
+  assert.equal(pub.actions[0].name, 'INBOX_session_builder_wave25a.md');
+  assert.equal(pub.boardState.seats.session_builder.inboxFile, 'INBOX_session_builder_wave25a.md');
+  assert.equal(pub.boardState.seats.session_builder.outboxFile, 'OUTBOX_session_builder_wave25a.json');
+  assert.deepEqual(pub.boardState.subagentBudget, { maxConcurrent: 6, model: 'Gemini Neon' });
+  assert.deepEqual(pub.boardState.seats.session_builder.subagentBudget, { maxWorkers: 4 });
+  assert.equal(pub.boardState.seats.session2.retiredMergedInto, 'session_builder');
+  assert.equal(pub.boardState.seats.session4.retiredMergedInto, 'session_builder');
+  assert.equal(pub.boardState.seats.session5.retiredMergedInto, 'session_builder');
+
+  fs.rmSync(tmp, { recursive: true, force: true });
 });
 
 test('gdrive runner enforces >=4s spacing and 5s->15s->30s exponential backoff on rate limits', async () => {
