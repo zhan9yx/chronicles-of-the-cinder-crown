@@ -1,44 +1,46 @@
 /**
  * @file src/content/packs/wardrobe/wave10c_v2/c4_as_garment_silver_thread_monastic_cowl.js
- * Wave-10C V2 Handcrafted Headwear Hat (G-OPT1, L2): Silver-Thread Monastic Cowl.
- * Open-faced pointed monastic hood & shoulder cowl embroidered with silver-thread geometric face trim.
+ * Wave-27C V3 Hero Wearable Headwear (L2): Silver-Thread Monastic Cowl.
+ * Open-faced pointed monastic hood with shoulder mantle and silver-thread embroidered border trim.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import { normalizeHexNumber, scaleLinearHex, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
 
-const SMC_ID = 'c4_as_garment_silver_thread_monastic_cowl';
-const U = 0.01;
-const GAP = 0.022;
-const MATS = Object.freeze(['fabric', 'forged_metal']);
-const SAFE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const COWL_ID = 'c4_as_garment_silver_thread_monastic_cowl';
+const UNIT_M = 0.01;
+const CLEARANCE_M = 0.022;
+const MATERIAL_PALETTE = Object.freeze(['fabric', 'silk', 'metal']);
+const PRESERVE_REGIONS = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: SMC_ID,
-  entryId: SMC_ID,
+  schemaVersion: 3,
+  id: COWL_ID,
+  entryId: COWL_ID,
   label: 'Silver-Thread Monastic Cowl',
   labelZh: '银线修士风帽',
   hostSlot: 'headwear_hat',
   slot: 'headwear_hat',
+  mountSlot: 'hat',
   mountSlots: Object.freeze(['hat']),
   layer: 2,
   layerToken: 'L2',
-  shellOffsetMeters: GAP,
-  clearanceM: GAP,
+  shellOffsetMeters: CLEARANCE_M,
+  clearanceM: CLEARANCE_M,
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
-  voxelSizeMeters: U,
+  voxelSizeMeters: UNIT_M,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze(['head', 'neck']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze([]),
-  preserveMask: SAFE,
+  occludesBodyRegions: Object.freeze([]),
+  preserveMask: PRESERVE_REGIONS,
   declaredOpenings: Object.freeze(['head_cavity', 'face_window']),
   coexistsWith: Object.freeze(['hair.under_hat']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/cultures/astral_order_scriptorium_sanctuary/mastercraftPart1.js',
@@ -46,66 +48,273 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function cowlPalette(o) {
-  const s = o?.dyePalette && typeof o.dyePalette === 'object' ? o.dyePalette : {};
-  const cloth = normalizeHexNumber(s.primary, 0x262b40);
-  const silver = normalizeHexNumber(s.metal, 0xd4dbe8);
+function resolveIndigoScheme(opts) {
+  const src = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
+  const indigo = normalizeHexNumber(src.primary, 0x242c47);
+  const slateTrim = normalizeHexNumber(src.secondary, 0x3b486f);
+  const thread = normalizeHexNumber(src.metal ?? src.accent, 0xd4dbe8);
   return {
-    primary: hexNumberToString(cloth),
-    secondary: hexNumberToString(scaleLinearHex(cloth, 0.68)),
-    accent: hexNumberToString(silver),
-    metal: hexNumberToString(silver),
-    leather: hexNumberToString(0x3a2a1e),
-    c: { cloth, silver },
+    primary: hexNumberToString(indigo),
+    secondary: hexNumberToString(slateTrim),
+    accent: hexNumberToString(thread),
+    metal: hexNumberToString(thread),
+    indigoShades: [
+      scaleLinearHex(indigo, 0.72),
+      scaleLinearHex(indigo, 0.85),
+      indigo,
+      scaleLinearHex(indigo, 1.14),
+      scaleLinearHex(indigo, 1.26),
+    ],
+    trimShades: [
+      scaleLinearHex(slateTrim, 0.84),
+      slateTrim,
+      scaleLinearHex(slateTrim, 1.18),
+    ],
+    threadShades: [
+      scaleLinearHex(thread, 0.78),
+      scaleLinearHex(thread, 0.90),
+      thread,
+      scaleLinearHex(thread, 1.08),
+    ],
   };
 }
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = cowlPalette(o);
-  const g = new VoxelCraftGrid(34, 34, 38, { voxelSizeMeters: U, materialKeys: MATS });
-  const cCloth = makeScaledPaint('silk', pal.c.cloth, U, { blendBase: 0.42 });
-  const cSilver = makeScaledPaint('metal', pal.c.silver, U, { blendBase: 0.22 });
+function shadePick(arr, x, y, z) {
+  const ix = Math.round(x);
+  const iy = Math.round(y);
+  const iz = Math.round(z);
+  const h = Math.abs((ix * 17 + iy * 31 + iz * 13) % 97);
+  return arr[h % arr.length];
+}
 
-  const cx = 17;
-  const cz = 18;
-  // Hollow draped monastic hood sloping backward to a pointed tail (y=4..30)
-  for (let y = 4; y <= 30; y += 1) {
-    const f = (y - 4) / 26;
-    const zShift = f > 0.55 ? -(f - 0.55) * 14.0 : 0;
-    const rx = f < 0.2 ? 13.8 - f * 8.0 : 12.6 - Math.max(0, f - 0.55) * 10.0;
-    const rz = f < 0.2 ? 12.8 - f * 6.0 : 12.6 - Math.max(0, f - 0.55) * 8.0;
-    for (let z = 2; z <= 35; z += 1) {
-      for (let x = 2; x <= 32; x += 1) {
+function assembleMonasticCowlVoxels(scheme) {
+  const voxMap = new Map();
+  const put = (x, y, z, color, material) => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    if (iy < 146 || iy > 192) return;
+    // Clear HeroBody skull ellipsoid and neck/chest core smoothly without slicing hood corners
+    if (iy >= 157 && iy <= 183) {
+      const sdx = (ix + 0.5) / 11.8;
+      const sdz = (iz + 1.0) / 13.8;
+      if (sdx * sdx + sdz * sdz < 1.0) return;
+    }
+    if (iy >= 149 && iy <= 156 && ix >= -6 && ix <= 5 && iz >= -8 && iz <= 3) return;
+    if (iy <= 148 && ix >= -10 && ix <= 9 && iz >= -8 && iz <= 5) return;
+    const bone = iy >= 156 ? 'head' : 'neck';
+    const region = iy >= 156 ? 'HEAD' : 'NECK';
+    voxMap.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
+  };
+
+  // Shoulder mantle flaring gently outward above upper chest/neck (y=147..158)
+  const cx = -0.5;
+  const cz = -1.5;
+  for (let y = 147; y <= 158; y += 1) {
+    const t = (158 - y) / 11;
+    const outerRx = 12.2 + t * 5.2;
+    const outerRz = 11.4 + t * 4.4;
+    const innerRx = Math.max(8.2, outerRx - 2.6);
+    const innerRz = Math.max(7.6, outerRz - 2.6);
+    for (let z = -19; z <= 15; z += 1) {
+      for (let x = -19; x <= 18; x += 1) {
         const dx = x - cx;
-        const dz = z - (cz + zShift);
-        if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-        if (y < 28 && (dx / Math.max(2, rx - 2.2)) ** 2 + (dz / Math.max(2, rz - 2.2)) ** 2 < 1.0) continue;
-        // Wide open front face window leaving head/face fully visible
-        if (dz > 2 && y >= 7 && y <= 23 && Math.abs(dx) < 8.4) continue;
-        const isFaceBorder = dz > 1 && y >= 6 && y <= 24 && Math.abs(Math.abs(dx) - 9.0) <= 1.1;
-        const isHem = y === 4 || y === 5;
-        g.set(x, y, z, isFaceBorder || isHem ? cSilver(x, y, z) : cCloth(x, y, z), isFaceBorder || isHem ? 2 : 1);
+        const dz = z - cz;
+        const qOut = (dx / outerRx) ** 2 + (dz / outerRz) ** 2;
+        const qIn = (dx / innerRx) ** 2 + (dz / innerRz) ** 2;
+        if (qOut > 1.0 || qIn < 1.0) continue;
+        // Scalloped front notch for throat drape
+        if (dz > 5 && y <= 148 && Math.abs(dx) < 3.0) continue;
+        const isHem = y === 147 || (y === 148 && ((x + z) & 1) === 0);
+        const isFrontEdge = dz > 4.5 && Math.abs(dx) <= 2.4;
+        const isFold = Math.sin(Math.atan2(dz, dx) * 9) > 0.42;
+        if (isHem) {
+          put(x, y, z, shadePick(scheme.threadShades, x, y, z), 'metal');
+        } else if (isFrontEdge) {
+          put(x, y, z, shadePick(scheme.trimShades, x, y, z), 'silk');
+        } else {
+          const col = isFold ? scheme.indigoShades[0] : shadePick(scheme.indigoShades, x, y, z);
+          put(x, y, z, col, 'fabric');
+        }
       }
     }
   }
 
-  const handle = buildCraftAssetHandle(SMC_ID, g, {
-    lodLevel: lod,
-    id: SMC_ID,
-    entryId: SMC_ID,
+  // Hollow domed cowl wrapping head completely with wide open front face window (y=157..191)
+  for (let y = 157; y <= 191; y += 1) {
+    const f = (y - 157) / 34;
+    const topT = y > 183 ? (y - 183) / 8 : 0;
+    const sweepBack = y > 180 ? -Math.pow((y - 180) / 11, 1.3) * 4.5 : 0;
+    const zCtr = -1.0 + sweepBack;
+    const outerRx = y <= 183 ? 14.8 - f * 0.4 : 14.4 * (1 - topT * 0.62);
+    const outerRz = y <= 183 ? 16.4 - f * 0.4 : 16.0 * (1 - topT * 0.48);
+    const innerRx = Math.max(0, outerRx - 2.6);
+    const innerRz = Math.max(0, outerRz - 2.6);
+    const capSolid = y >= 184;
+    for (let z = -26; z <= 17; z += 1) {
+      for (let x = -17; x <= 16; x += 1) {
+        const dx = x - cx;
+        const dz = z - zCtr;
+        const qOut = (dx / outerRx) ** 2 + (dz / outerRz) ** 2;
+        if (qOut > 1.0) continue;
+        if (!capSolid) {
+          const qIn = (dx / Math.max(1, innerRx)) ** 2 + (dz / Math.max(1, innerRz)) ** 2;
+          if (qIn < 1.0) continue;
+        }
+        // Wide open front face window leaving eyes/brow/face clearly visible
+        if (z > 1 && y >= 157 && y <= 175 && Math.abs(dx) < 8.8) continue;
+        const browEdge = 176 + Math.max(0, (7 - Math.abs(dx)) * 0.5);
+        if (z > 8 && y < browEdge && Math.abs(dx) < 9.0) continue;
+
+        const isFaceBorder = z > 0 && y >= 157 && y <= 182 && (
+          Math.abs(Math.abs(dx) - 9.4) <= 1.3 || (z > 7 && Math.abs(y - browEdge) <= 1.5 && Math.abs(dx) <= 10.2)
+        );
+        const isRidge = Math.abs(dx) <= 1.0 && z < -4 && y >= 168;
+        const isWeave = (y + x) % 5 === 0 && !isFaceBorder;
+
+        if (isFaceBorder) {
+          put(x, y, z, shadePick(scheme.threadShades, x, y, z), 'metal');
+        } else if (isRidge) {
+          put(x, y, z, shadePick(scheme.trimShades, x, y, z), 'silk');
+        } else {
+          const col = isWeave ? scheme.indigoShades[1] : shadePick(scheme.indigoShades, x, y, z);
+          put(x, y, z, col, 'fabric');
+        }
+      }
+    }
+  }
+
+  // Sweeping pointed monastic tail behind the crown curving backward and down
+  for (let s = 0; s <= 18; s += 1) {
+    const t = s / 18;
+    const tz = -11 - t * 14.0;
+    const ty = 181 - t * 14.0 + Math.sin(t * Math.PI) * 3.5;
+    const radX = Math.max(1.4, 4.6 * (1 - t * 0.70));
+    const radY = Math.max(1.4, 3.8 * (1 - t * 0.65));
+    for (let dy = -Math.ceil(radY); dy <= Math.ceil(radY); dy += 1) {
+      for (let dx = -Math.ceil(radX); dx <= Math.ceil(radX); dx += 1) {
+        if ((dx / radX) ** 2 + (dy / radY) ** 2 > 1.0) continue;
+        const px = Math.round(cx + dx);
+        const py = Math.round(ty + dy);
+        const pz = Math.round(tz);
+        const isTipThread = s >= 16 || (Math.abs(dx) <= 0.6 && dy > 0);
+        put(
+          px,
+          py,
+          pz,
+          isTipThread ? shadePick(scheme.threadShades, px, py, pz) : shadePick(scheme.indigoShades, px, py, pz),
+          isTipThread ? 'metal' : 'fabric',
+        );
+      }
+    }
+  }
+
+  // Silver throat clasp centered at front cowl collar
+  for (let dy = 0; dy <= 3; dy += 1) {
+    for (let dx = -2; dx <= 2; dx += 1) {
+      if (Math.hypot(dx, dy - 1.5) <= 2.1) {
+        const px = Math.round(cx + dx);
+        const py = 151 + dy;
+        const pz = Math.round(10.0 + (Math.hypot(dx, dy - 1.5) < 1.1 ? 1 : 0));
+        put(px, py, pz, shadePick(scheme.threadShades, px, py, pz), 'metal');
+      }
+    }
+  }
+
+  return [...voxMap.values()];
+}
+
+function buildWearableObject(voxels) {
+  const headVox = [];
+  const neckVox = [];
+  for (const v of voxels) {
+    if (v.bone === 'neck') neckVox.push(v);
+    else headVox.push(v);
+  }
+  const wearableParts = [];
+  if (headVox.length > 0) wearableParts.push({ bone: 'head', voxels: headVox });
+  if (neckVox.length > 0) wearableParts.push({ bone: 'neck', voxels: neckVox });
+  return {
+    id: COWL_ID,
+    name: COWL_ID,
+    voxelSizeMeters: UNIT_M,
+    hostSlot: 'headwear_hat',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'hat',
+    layer: 2,
+    occludesBodyRegions: [],
+    wearableParts,
+  };
+}
+
+function voxelsToGrid(voxels, lodLevel) {
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (const v of voxels) {
+    if (v.x < minX) minX = v.x;
+    if (v.y < minY) minY = v.y;
+    if (v.z < minZ) minZ = v.z;
+    if (v.x > maxX) maxX = v.x;
+    if (v.y > maxY) maxY = v.y;
+    if (v.z > maxZ) maxZ = v.z;
+  }
+  const step = lodLevel >= 1 ? 2 : 1;
+  const dimX = Math.max(4, Math.ceil((maxX - minX + 1) / step) + 2);
+  const dimY = Math.max(4, Math.ceil((maxY - minY + 1) / step) + 2);
+  const dimZ = Math.max(4, Math.ceil((maxZ - minZ + 1) / step) + 2);
+  const grid = new VoxelCraftGrid(dimX, dimY, dimZ, {
+    voxelSizeMeters: UNIT_M * step,
+    materialKeys: MATERIAL_PALETTE,
+  });
+  for (const v of voxels) {
+    const gx = Math.floor((v.x - minX) / step) + 1;
+    const gy = Math.floor((v.y - minY) / step) + 1;
+    const gz = Math.floor((v.z - minZ) / step) + 1;
+    const matIdx = Math.max(1, MATERIAL_PALETTE.indexOf(v.material) + 1);
+    grid.set(gx, gy, gz, v.color, matIdx);
+  }
+  return grid;
+}
+
+export function build(options = {}) {
+  const o = options && typeof options === 'object' ? options : {};
+  const scheme = resolveIndigoScheme(o);
+  const voxels = assembleMonasticCowlVoxels(scheme);
+  const wearable = buildWearableObject(voxels);
+  if (o.mode === 'wearable') return wearable;
+
+  const lodLevel = o.lodLevel ?? o.lod ?? 0;
+  const grid = voxelsToGrid(voxels, lodLevel);
+  const metaCopy = { ...ASSET_ENTRY, voxelSizeMeters: UNIT_M };
+  const handle = buildCraftAssetHandle(COWL_ID, grid, {
+    lodLevel: lodLevel >= 1 ? 1 : 0,
+    id: COWL_ID,
+    entryId: COWL_ID,
     slot: 'headwear_hat',
     hostSlot: 'headwear_hat',
     mountSlots: ['hat'],
     layer: 2,
-    shellOffsetMeters: GAP,
-    clearanceM: GAP,
+    shellOffsetMeters: CLEARANCE_M,
+    clearanceM: CLEARANCE_M,
     optTier: 'G-OPT1',
     materialId: 'fabric',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U },
+    garmentMeta: metaCopy,
   });
-  return { ...handle, grid: g, materialKeys: MATS, dyePalette: pal, garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U }, meta: { ...ASSET_ENTRY, voxelSizeMeters: U } };
+  return {
+    ...handle,
+    wearable,
+    grid,
+    materialKeys: MATERIAL_PALETTE,
+    dyePalette: {
+      primary: scheme.primary,
+      secondary: scheme.secondary,
+      accent: scheme.accent,
+      metal: scheme.metal,
+    },
+    garmentMeta: metaCopy,
+    meta: metaCopy,
+  };
 }
 
 export const buildVisual = build;

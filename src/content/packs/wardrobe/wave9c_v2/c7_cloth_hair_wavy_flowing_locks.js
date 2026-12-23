@@ -1,188 +1,300 @@
 /**
  * @file src/content/packs/wardrobe/wave9c_v2/c7_cloth_hair_wavy_flowing_locks.js
- * Wave-9C V2 Handcrafted Hair (G-OPT13): Asymmetric Cascading Wavy Ringlets.
- * WP-AC18 clearance-fail fix (all 3 tiers): conformed inner cranial shell to HumanoidBodyCage.
- * Includes full 16-field XPBD clothParts (wavy_flowing_locks_drape).
- * Zero three imports. Lazy build export. Zero U+00B7/emoji.
+ * Hero Wearable v3 Hair: Asymmetric Cascading Wavy Flowing Locks.
+ * Voluminous copper-bronze waves with soft fur/silk contrast, diagonal crown
+ * ripples, woven linen headband, and eleven staggered S-wave cascading ringlets.
+ * Zero three imports. Zero U+00B7. Zero emoji. Zero top-level build().
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
-  clamp,
-  makeScaledPaint,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
   normalizeHexNumber,
-  scaleLinearHex,
   hexNumberToString,
+  scaleLinearHex,
 } from '../../../../avatar/HumanoidBodyCage.js';
 
-const ENTRY_ID = 'c7_cloth_hair_wavy_flowing_locks';
-const VS = 0.008;
-const SHELL_OFFSET_M = 0.012;
-const MATERIAL_KEYS = Object.freeze(['silk', 'fabric']);
-const PROTECTED = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
-const HAIR_VARIANTS = Object.freeze(['hair.default', 'hair.under_hat', 'hair.under_helmet']);
-
-const CLOTH_PARTS = Object.freeze([
-  Object.freeze({
-    id: 'wavy_flowing_locks_drape',
-    socketId: 'head.crown',
-    anchorBones: Object.freeze(['head', 'neck']),
-    anchorOffset: Object.freeze([0, -0.07, -0.14]),
-    widthM: 0.26,
-    heightM: 0.44,
-    pinnedEdge: 'top',
-    gridSize: Object.freeze([8, 10]),
-    thicknessM: 0.009,
-    minClearanceM: 0.036,
-    maxBackwardPenetrationM: 0,
-    collisionCapsules: Object.freeze(['head', 'neck', 'chest', 'spine']),
-    stiffness: 0.64,
-    damping: 0.2,
-    windDrag: 0.52,
-    materialId: 'fabric',
-  }),
-]);
+const MODULE_ID = 'c7_cloth_hair_wavy_flowing_locks';
+const VOX_M = 0.01;
+const MATERIAL_SET = Object.freeze(['fur', 'silk', 'fabric']);
+const HAIR_STYLES = Object.freeze(['hair.default', 'hair.under_hat', 'hair.under_helmet']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: ENTRY_ID,
-  entryId: ENTRY_ID,
+  schemaVersion: 3,
+  id: MODULE_ID,
+  entryId: MODULE_ID,
+  name: MODULE_ID,
   label: 'Wavy Flowing Cascade Locks',
   labelZh: '波浪流苏长卷发',
   hostSlot: 'hair',
   slot: 'hair',
+  mountSlot: 'hair',
   mountSlots: Object.freeze(['hair']),
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
   layer: 1,
   layerToken: 'L1',
-  shellOffsetMeters: SHELL_OFFSET_M,
-  clearanceM: SHELL_OFFSET_M,
-  optTier: 'G-OPT13',
-  hasSplitSkirt: false,
-  hasDynamicCloth: true,
-  voxelSizeMeters: VS,
-  materialId: 'silk',
-  compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['head', 'neck']),
-  requiredSockets: Object.freeze(['head.crown']),
-  coverageMask: Object.freeze([]),
-  preserveMask: PROTECTED,
-  declaredOpenings: Object.freeze(['head', 'neck']),
+  voxelSizeMeters: VOX_M,
+  materialId: 'fur',
+  occludesBodyRegions: Object.freeze([]),
+  requiredBones: Object.freeze(['head', 'neck', 'chest']),
+  preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   hairCoexistence: Object.freeze({
-    supportedVariants: HAIR_VARIANTS,
+    supportedVariants: HAIR_STYLES,
     neverCulls: Object.freeze(['HEAD']),
   }),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent']),
   expectedConnectedComponents: 1,
-  clothParts: CLOTH_PARTS,
-  sourceRefPath: 'src/content/packs/wardrobe/route_c_soft_cloth_parts/mastercraftPart2.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function ringletDye(opts) {
-  const d = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
-  const main = normalizeHexNumber(d.primary, 0x5f3829);
-  const crest = normalizeHexNumber(d.secondary, 0x996045);
+function mixHex24(u, v, ratio) {
+  const f = Math.max(0, Math.min(1, ratio));
+  const r = Math.round(((u >> 16) & 255) * (1 - f) + ((v >> 16) & 255) * f);
+  const g = Math.round(((u >> 8) & 255) + (((v >> 8) & 255) - ((u >> 8) & 255)) * f);
+  const b = Math.round((u & 255) * (1 - f) + (v & 255) * f);
+  return (r << 16) | (g << 8) | b;
+}
+
+function buildCopperPalette(cfg) {
+  const src = cfg?.dyePalette && typeof cfg.dyePalette === 'object' ? cfg.dyePalette : {};
+  const deepBase = normalizeHexNumber(src.primary, 0x613829);
+  const sunlitCrest = normalizeHexNumber(src.secondary, 0xd49663);
+  const linenBand = normalizeHexNumber(src.accent, 0xc7baa2);
+
+  const waveShades = [
+    scaleLinearHex(deepBase, 0.45),
+    scaleLinearHex(deepBase, 0.62),
+    scaleLinearHex(deepBase, 0.80),
+    deepBase,
+    mixHex24(deepBase, sunlitCrest, 0.20),
+    mixHex24(deepBase, sunlitCrest, 0.38),
+    mixHex24(deepBase, sunlitCrest, 0.56),
+    mixHex24(deepBase, sunlitCrest, 0.74),
+    mixHex24(deepBase, sunlitCrest, 0.90),
+    sunlitCrest,
+  ];
+  const bandShades = [
+    scaleLinearHex(linenBand, 0.74),
+    linenBand,
+    mixHex24(linenBand, 0xe8dfd0, 0.50),
+  ];
+
   return {
-    primary: hexNumberToString(main),
-    secondary: hexNumberToString(crest),
-    accent: hexNumberToString(scaleLinearHex(main, 0.7)),
-    metal: hexNumberToString(normalizeHexNumber(d.metal, 0xd8b468)),
-    leather: hexNumberToString(scaleLinearHex(main, 0.56)),
-    hex: { main, crest, deep: scaleLinearHex(main, 0.62) },
+    primary: hexNumberToString(deepBase),
+    secondary: hexNumberToString(sunlitCrest),
+    accent: hexNumberToString(linenBand),
+    waveShades,
+    bandShades,
   };
 }
 
-export function build(options = {}) {
-  const opts = options && typeof options === 'object' ? options : {};
-  const lod = opts.lod === 1 ? 1 : 0;
-  const variant = HAIR_VARIANTS.includes(opts.hairVariant) ? opts.hairVariant : 'hair.default';
-  const hatPressed = variant !== 'hair.default';
-  const pal = ringletDye(opts);
+function synthesizeWavyHair(opts) {
+  const pal = buildCopperPalette(opts);
+  const variant = HAIR_STYLES.includes(opts?.hairVariant) ? opts.hairVariant : 'hair.default';
+  const pressed = variant !== 'hair.default';
+  const cells = new Map();
 
-  const grid = new VoxelCraftGrid(52, 70, 50, { voxelSizeMeters: VS, materialKeys: MATERIAL_KEYS });
-  const pDeep = makeScaledPaint('silk', pal.hex.deep, VS, { blendBase: 0.56 });
-  const pMain = makeScaledPaint('silk', pal.hex.main, VS, { blendBase: 0.50 });
-  const pCrest = makeScaledPaint('silk', pal.hex.crest, VS, { blendBase: 0.44 });
-
-  const cx = 26;
-  const cy = 50;
-  const cz = 26;
-
-  function place(x, y, z, col) {
+  const plot = (x, y, z, color, material) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (ix >= 2 && ix < 50 && iy >= 2 && iy < 68 && iz >= 2 && iz < 48) grid.set(ix, iy, iz, col, 1);
-  }
+    if (iy < 114 || iy > 192) return;
+    const bone = iy >= 158 ? 'head' : (iy >= 146 ? 'neck' : 'chest');
+    const region = iy >= 158 ? 'HEAD' : (iy >= 146 ? 'NECK' : 'BACK');
+    cells.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
+  };
 
-  // Wide conformed cranial shell clearing all 3 stature tiers
-  for (let y = cy - 6; y <= cy + 16; y += 1) {
-    for (let z = cz - 17; z <= cz + 17; z += 1) {
-      for (let x = cx - 17; x <= cx + 17; x += 1) {
-        const dx = x - cx;
-        const dy = y - cy;
-        const dz = z - cz;
-        if ((dx / 13.4) ** 2 + (dy / 13.4) ** 2 + (dz / 13.6) ** 2 < 1.0) continue;
-        const wave = Math.sin(dx * 0.35 + dz * 0.25) * (hatPressed ? 0.3 : 1.0);
-        if ((dx / (16.2 + wave * 0.5)) ** 2 + (dy / ((hatPressed ? 15.0 : 16.4) + wave * 0.4)) ** 2 + (dz / (16.4 + wave * 0.5)) ** 2 > 1.0) continue;
-        if (dz > 5.0 && dy < 6.4 - 0.03 * dx * dx) continue;
-        place(x, y, z, wave > 0.3 ? pCrest(x, y, z) : (dy < -2 ? pDeep(x, y, z) : pMain(x, y, z)));
+  const sampleWaveColor = (x, y, z, shift = 0) => {
+    const bx = Math.floor(x / 2);
+    const by = Math.floor(y / 3);
+    const ripple = Math.sin(bx * 0.95 + by * 0.85) * 0.16;
+    const lift = Math.max(0, Math.min(1, (y - 120) / 62)) * 0.28;
+    const idx = Math.floor(Math.max(0, Math.min(0.999, 0.30 + lift + ripple + shift)) * pal.waveShades.length);
+    return pal.waveShades[idx];
+  };
+
+  const hX = -0.5;
+  const hY = 171.0;
+  const hZ = -1.0;
+
+  // Voluminous undulating crown shell leaving face completely clear
+  for (let y = 160; y <= (pressed ? 185 : 188); y += 1) {
+    for (let z = -19; z <= 11; z += 1) {
+      for (let x = -16; x <= 15; x += 1) {
+        const dx = x - hX;
+        const dy = y - hY;
+        const dz = z - hZ;
+        if ((dx / 11.4) ** 2 + (dy / 13.7) ** 2 + (dz / 13.9) ** 2 < 1.0) continue;
+        if (y >= 175 && y <= 181 && (dx / 12.1) ** 2 + (dy / 14.1) ** 2 + (dz / 14.1) ** 2 < 1.0) continue;
+        if (y >= 175 && y <= 181 && z >= 10 && Math.abs(dx) <= 8.0) continue;
+        if (z === -13 && y >= 165 && y <= 178 && Math.abs(dx) <= 9.5) continue;
+
+        const ripple = Math.sin(dx * 0.42 + dz * 0.30) * (pressed ? 0.25 : 0.9);
+        const rx = 14.4 + ripple * 0.55;
+        const ry = (pressed ? 14.6 : 16.4) + ripple * 0.35;
+        const rz = 16.4 + ripple * 0.55;
+        if ((dx / rx) ** 2 + (dy / ry) ** 2 + (dz / rz) ** 2 > 1.0) continue;
+
+        const hairline = 173.4 + 0.04 * dx * dx;
+        if (dz > 2.8 && y < hairline) continue;
+        if (dz > 0.8 && y < 166.5 && Math.abs(dx) < 11.4) continue;
+
+        const isBand = !pressed && Math.abs((y - 177.2) + dz * 0.18) < 1.05 && dz > -12;
+        if (isBand) {
+          const bi = ((Math.floor(x / 2) + Math.floor(z / 2)) & 1) ? 2 : 1;
+          plot(x, y, z, pal.bandShades[bi], 'fabric');
+        } else {
+          const mat = ripple > 0.38 ? 'silk' : 'fur';
+          const shift = ripple > 0.38 ? 0.24 : (dy < -3 ? -0.18 : 0);
+          plot(x, y, z, sampleWaveColor(x, y, z, shift), mat);
+        }
       }
     }
   }
 
-  // Eleven cascading asymmetric spiral wavy ringlets framing cheeks and sweeping back
-  const ringlets = [-13, -10.5, -8, -5.5, -3, 0, 3, 5.5, 8, 10.5, 13];
-  for (let i = 0; i < ringlets.length; i += 1) {
-    const ox = ringlets[i];
-    const phase = i * 0.9;
-    const len = 34 + (i % 3) * 4.5 + (ox < 0 ? 2.5 : 0);
-    for (let step = 0; step <= 44; step += 1) {
-      const u = step / 44;
-      const swayX = cx + ox * (1 + u * 0.14) + Math.sin(u * Math.PI * 3.8 + phase) * (1.8 + u * 0.8);
-      const swayZ = cz - 14.2 + (Math.abs(ox) / 14) * 5.6 + Math.cos(u * Math.PI * 3.8 + phase) * 1.6 - u * 1.4;
-      const wy = cy - 2.0 - u * len;
-      const r = Math.max(1.1, 2.7 * (1 - (u ** 2) * 0.52));
-      for (let ax = -3; ax <= 3; ax += 1) {
-        for (let az = -3; az <= 3; az += 1) {
-          if (ax * ax + az * az <= r * r) {
-            place(swayX + ax, wy, swayZ + az, az > 0.8 ? pCrest(swayX, wy, swayZ) : (az < -1.0 ? pDeep(swayX, wy, swayZ) : pMain(swayX, wy, swayZ)));
+  // Solid occiput shelf joining crown seamlessly to all eleven cascading locks
+  for (let y = 160; y <= 169; y += 1) {
+    for (let ox = -12; ox <= 12; ox += 1) {
+      const zEnd = -16.8 + (Math.abs(ox) / 14) * 3.8;
+      for (let z = -14; z >= Math.floor(zEnd); z -= 1) {
+        plot(hX + ox, y, z, sampleWaveColor(hX + ox, y, z, -0.1), 'fur');
+      }
+    }
+  }
+
+  // Eleven staggered asymmetric S-wave / spiral locks flowing down the back
+  const anchors = [-12.0, -9.6, -7.2, -4.8, -2.4, 0, 2.4, 4.8, 7.2, 9.6, 12.0];
+  for (let i = 0; i < anchors.length; i += 1) {
+    const baseOffX = anchors[i];
+    const phase = i * 0.85;
+    const dropLen = 36 + (i % 3) * 4.5 + (baseOffX < 0 ? 3.5 : 0);
+    const totalSteps = 44;
+
+    for (let step = 0; step <= totalSteps; step += 1) {
+      const u = step / totalSteps;
+      const swayX = hX + baseOffX * (1.0 - u * 0.08) + Math.sin(u * Math.PI * 3.4 + phase) * (1.6 + u * 0.7);
+      const baseZ = -15.4 + (Math.abs(baseOffX) / 13.0) * 3.6;
+      const swayZ = baseZ - u * 2.2 + Math.cos(u * Math.PI * 3.4 + phase) * 1.45;
+      const wy = 164.0 - u * dropLen;
+      const rad = Math.max(1.05, 2.55 * (1.0 - Math.pow(u, 2.0) * 0.56));
+
+      for (let dx = -3; dx <= 3; dx += 1) {
+        for (let dz = -3; dz <= 3; dz += 1) {
+          if (dx * dx + dz * dz <= rad * rad) {
+            const px = Math.round(swayX + dx);
+            const py = Math.round(wy);
+            const pz = Math.round(swayZ + dz);
+            // Strictly clear hero back / shoulders
+            if (py < 146 && pz > -12.0) continue;
+            if (py >= 146 && py <= 157 && pz > -9.0 && Math.abs(px + 0.5) < 7.5) continue;
+
+            const onCrest = dz <= -1 || Math.cos(u * Math.PI * 3.4 + phase) < -0.35;
+            plot(px, py, pz, sampleWaveColor(px, py, pz, onCrest ? 0.22 : -0.12), onCrest ? 'silk' : 'fur');
           }
         }
       }
     }
   }
 
-  const handle = buildCraftAssetHandle(ENTRY_ID, grid, {
-    lodLevel: lod,
-    id: ENTRY_ID,
-    entryId: ENTRY_ID,
+  return { voxels: [...cells.values()], palette: pal, variant };
+}
+
+function asWearable(voxels) {
+  const perBone = new Map();
+  for (const v of voxels) {
+    if (!perBone.has(v.bone)) perBone.set(v.bone, []);
+    perBone.get(v.bone).push(v);
+  }
+  return {
+    id: MODULE_ID,
+    name: MODULE_ID,
+    voxelSizeMeters: VOX_M,
+    hostSlot: 'hair',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'hair',
+    layer: 1,
+    occludesBodyRegions: [],
+    wearableParts: [...perBone.entries()].map(([bone, list]) => ({ bone, voxels: list })),
+  };
+}
+
+function buildCraftGrid(voxels, lodLevel) {
+  let minX = Infinity;
+  let minY = Infinity;
+  let minZ = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let maxZ = -Infinity;
+  for (const v of voxels) {
+    if (v.x < minX) minX = v.x;
+    if (v.y < minY) minY = v.y;
+    if (v.z < minZ) minZ = v.z;
+    if (v.x > maxX) maxX = v.x;
+    if (v.y > maxY) maxY = v.y;
+    if (v.z > maxZ) maxZ = v.z;
+  }
+  const decimate = lodLevel >= 1 ? 2 : 1;
+  const pad = 2;
+  const grid = new VoxelCraftGrid(
+    Math.ceil((maxX - minX + 1) / decimate) + pad * 2,
+    Math.ceil((maxY - minY + 1) / decimate) + pad * 2,
+    Math.ceil((maxZ - minZ + 1) / decimate) + pad * 2,
+    { voxelSizeMeters: VOX_M * decimate, materialKeys: MATERIAL_SET }
+  );
+  for (const v of voxels) {
+    grid.set(
+      Math.floor((v.x - minX) / decimate) + pad,
+      Math.floor((v.y - minY) / decimate) + pad,
+      Math.floor((v.z - minZ) / decimate) + pad,
+      v.color,
+      v.material
+    );
+  }
+  return grid;
+}
+
+export function buildVisual(options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const result = synthesizeWavyHair(opts);
+  const wearable = asWearable(result.voxels);
+  if (opts.mode === 'wearable') return wearable;
+
+  const lodLevel = opts.lodLevel >= 1 || opts.lod === 1 ? 1 : 0;
+  const grid = buildCraftGrid(result.voxels, lodLevel);
+  const handle = buildCraftAssetHandle(MODULE_ID, grid, {
+    lodLevel: 0,
+    id: MODULE_ID,
+    entryId: MODULE_ID,
     slot: 'hair',
     hostSlot: 'hair',
     mountSlots: ['hair'],
     layer: 1,
-    shellOffsetMeters: SHELL_OFFSET_M,
-    clearanceM: SHELL_OFFSET_M,
-    optTier: 'G-OPT13',
-    hairVariant: variant,
-    materialId: 'silk',
-    clothParts: CLOTH_PARTS,
-    garmentMeta: { ...ASSET_ENTRY, hairVariant: variant, voxelSizeMeters: VS },
+    materialId: 'fur',
+    hairVariant: result.variant,
+    garmentMeta: { ...ASSET_ENTRY, hairVariant: result.variant },
   });
+
+  const meta = { ...ASSET_ENTRY, hairVariant: result.variant };
   return {
     ...handle,
+    stats: { ...handle.stats, drawBatches: handle.stats.drawCalls },
+    wearable,
     grid,
-    materialKeys: MATERIAL_KEYS,
-    dyePalette: pal,
-    clothParts: CLOTH_PARTS,
-    garmentMeta: { ...ASSET_ENTRY, hairVariant: variant, voxelSizeMeters: VS },
-    meta: { ...ASSET_ENTRY, hairVariant: variant, voxelSizeMeters: VS },
+    materialKeys: MATERIAL_SET,
+    dyePalette: {
+      primary: result.palette.primary,
+      secondary: result.palette.secondary,
+      accent: result.palette.accent,
+    },
+    garmentMeta: meta,
+    meta,
   };
 }
 
-export const buildVisual = build;
+export const build = buildVisual;
 export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };

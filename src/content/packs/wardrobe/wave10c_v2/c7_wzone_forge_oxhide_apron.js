@@ -1,193 +1,312 @@
 /**
  * @file src/content/packs/wardrobe/wave10c_v2/c7_wzone_forge_oxhide_apron.js
- * Wave-10C V2 Handcrafted Waist Ornament (G-OPT13, L3): Forge Oxhide Waist Apron.
- * Thick riveted smithing oxhide waist belt and split lower leg flaps + 16-field XPBD heavy leather panel.
+ * Wave-27F Hero Wearable v3 Waist Ornament (L3, belt): Forge Oxhide Waist Apron.
+ * Heavy smithing oxhide belt with brass double-prong buckle, riveted chest bib,
+ * deeply split lower leg-guard flaps with reinforced knee plates, open left-hip
+ * hammer ring, and right-hip riveted tongs holster.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
-import { normalizeHexNumber, scaleLinearHex, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import { normalizeHexNumber, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
 
-const FOA_ID = 'c7_wzone_forge_oxhide_apron';
-const U = 0.01;
-const GAP = 0.044;
-const MATS = Object.freeze(['leather', 'iron', 'brass']);
-const SAFE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
-
-const OXHIDE_CLOTH = Object.freeze([
-  Object.freeze({
-    id: 'forge_oxhide_apron_flap',
-    socketId: 'pelvis',
-    anchorBones: Object.freeze(['pelvis']),
-    anchorOffset: Object.freeze([0, -0.02, 0.17]),
-    widthM: 0.38,
-    heightM: 0.56,
-    pinnedEdge: 'top',
-    gridSize: Object.freeze([7, 9]),
-    thicknessM: 0.009,
-    minClearanceM: 0.038,
-    maxBackwardPenetrationM: 0,
-    collisionCapsules: Object.freeze(['pelvis', 'thigh.L', 'thigh.R']),
-    stiffness: 0.88,
-    damping: 0.28,
-    windDrag: 0.20,
-    materialId: 'leather',
-  }),
-]);
+const FORGE_ID = 'c7_wzone_forge_oxhide_apron';
+const SCALE_CM = 0.01;
+const FORGE_MATS = Object.freeze(['fabric', 'iron', 'brass']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: FOA_ID,
-  entryId: FOA_ID,
+  schemaVersion: 3,
+  id: FORGE_ID,
+  entryId: FORGE_ID,
   label: 'Forge Oxhide Waist Apron',
   labelZh: '锻炉牛皮铆钉腰裙',
   hostSlot: 'waist_ornament',
   slot: 'waist_ornament',
+  mountSlot: 'belt',
   mountSlots: Object.freeze(['belt']),
   layer: 3,
   layerToken: 'L3',
-  shellOffsetMeters: GAP,
-  clearanceM: GAP,
-  optTier: 'G-OPT13',
-  hasSplitSkirt: false,
-  hasDynamicCloth: true,
-  voxelSizeMeters: U,
-  materialId: 'leather',
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
+  voxelSizeMeters: SCALE_CM,
+  materialId: 'fabric',
+  hasSplitSkirt: true,
+  hasDynamicCloth: false,
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis']),
+  requiredBones: Object.freeze(['pelvis', 'spine', 'thigh.L', 'thigh.R']),
   requiredSockets: Object.freeze(['pelvis']),
+  occludesBodyRegions: Object.freeze([]),
   coverageMask: Object.freeze([]),
-  preserveMask: SAFE,
-  declaredOpenings: Object.freeze(['waist_open']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
-  clothParts: OXHIDE_CLOTH,
   sourceRefPath: 'src/content/packs/wardrobe/legacy_wardrobe_zone_meta/dailyWorkwearSculptors.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function oxhidePalette(o) {
-  const s = o?.dyePalette && typeof o.dyePalette === 'object' ? o.dyePalette : {};
-  const hide = normalizeHexNumber(s.leather, 0x52311f);
-  const iron = normalizeHexNumber(s.metal, 0x5e636b);
-  const brass = normalizeHexNumber(s.accent, 0xd4a442);
+function tintRgb(rgb, k) {
+  const rr = Math.max(0, Math.min(255, Math.round(((rgb >> 16) & 0xff) * k)));
+  const gg = Math.max(0, Math.min(255, Math.round(((rgb >> 8) & 0xff) * k)));
+  const bb = Math.max(0, Math.min(255, Math.round((rgb & 0xff) * k)));
+  return (rr << 16) | (gg << 8) | bb;
+}
+
+function smithTone(x, y, z, baseHex, spread) {
+  const cell = (((x >> 1) * 41) ^ ((y >> 1) * 97) ^ ((z >> 1) * 193)) & 15;
+  const factor = 1 - spread * 0.5 + (cell / 15) * spread;
+  return tintRgb(baseHex, factor);
+}
+
+function deriveSmithColors(cfg) {
+  const d = cfg?.dyePalette && typeof cfg.dyePalette === 'object' ? cfg.dyePalette : {};
+  const oxhide = normalizeHexNumber(d.primary, 0x5c3621);
+  const scorched = tintRgb(oxhide, 0.58);
+  const iron = normalizeHexNumber(d.metal, 0x626973);
+  const brass = normalizeHexNumber(d.accent, 0xd8a541);
   return {
-    primary: hexNumberToString(hide),
-    secondary: hexNumberToString(scaleLinearHex(hide, 0.62)),
+    primary: hexNumberToString(oxhide),
+    secondary: hexNumberToString(scorched),
     accent: hexNumberToString(brass),
     metal: hexNumberToString(iron),
-    leather: hexNumberToString(hide),
-    x: { hide, burn: scaleLinearHex(hide, 0.56), iron, brass },
+    swatches: { oxhide, scorched, iron, brass },
   };
 }
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = oxhidePalette(o);
-  const g = new VoxelCraftGrid(48, 60, 40, { voxelSizeMeters: U, materialKeys: MATS });
-  const cHide = makeScaledPaint('timber', pal.x.hide, U, { blendBase: 0.42 });
-  const cBurn = makeScaledPaint('timber', pal.x.burn, U, { blendBase: 0.48 });
-  const cIron = makeScaledPaint('metal', pal.x.iron, U, { blendBase: 0.28 });
-  const cBrass = makeScaledPaint('metal', pal.x.brass, U, { blendBase: 0.24 });
-
-  const mx = 24;
-  const mz = 19;
-  // Heavy riveted oxhide smithing belt (y=37..44) with bold brass double-prong buckle
-  for (let y = 37; y <= 44; y += 1) {
-    for (let z = 3; z <= 36; z += 1) {
-      for (let x = 3; x <= 45; x += 1) {
-        const dx = x - mx;
-        const dz = z - mz;
-        if ((dx / 18.9) ** 2 + (dz / 14.6) ** 2 > 1.0) continue;
-        if ((dx / 16.3) ** 2 + (dz / 12.1) ** 2 < 1.0) continue;
-        const isBuckleFrame = dz > 12 && Math.abs(dx) <= 3.0 && y >= 37 && y <= 44;
-        const isBuckleCore = dz > 12 && Math.abs(dx) <= 1.2 && y >= 39 && y <= 42;
-        const isBeltStud = (Math.abs(dx) % 5 === 0) && y === 40 && Math.abs(dx) > 4;
-        const col = isBuckleCore ? cBurn(x, y, z) : isBuckleFrame ? cBrass(x, y, z) : isBeltStud ? cIron(x, y, z) : cBurn(x, y, z);
-        const mat = isBuckleCore ? 1 : isBuckleFrame ? 3 : isBeltStud ? 2 : 1;
-        g.set(x, y, z, col, mat);
-        if (isBuckleFrame && !isBuckleCore && z + 1 <= 39) g.set(x, y, z + 1, cBrass(x, y, z + 1), 3);
-      }
-    }
-  }
-  // Tall heavy riveted blacksmith chest bib (y=44..56) tapering sharply toward collar straps
-  for (let y = 44; y <= 56; y += 1) {
-    const u = (y - 44) / 12;
-    const hw = 13.0 - u * 4.8;
-    for (let x = Math.floor(mx - hw); x <= Math.ceil(mx + hw); x += 1) {
-      const dx = x - mx;
-      const zFace = Math.round(mz + 14.0 - (dx * dx) / 36);
-      const isEdge = Math.abs(Math.abs(dx) - hw) < 1.4 || y >= 55;
-      const isRivet = (y === 54 || y === 48) && (Math.abs(dx) <= hw - 1) && (Math.abs(dx) % 4 === 0);
-      for (let k = 0; k < 2; k += 1) {
-        const z = zFace + k;
-        g.set(x, y, z, isRivet ? cIron(x, y, z) : isEdge ? cBurn(x, y, z) : cHide(x, y, z), isRivet ? 2 : 1);
-      }
-      if (isRivet && zFace + 2 <= 39) g.set(x, y, zFace + 2, cIron(x, y, zFace + 2), 2);
-    }
-  }
-  // Wide twin iron-studded leather tool holsters / hammer loops on left and right hips
-  for (const sgn of [-1, 1]) {
-    const loopX = mx + sgn * 19;
-    // Left hip: leather hammer ring loop + reinforced strap block
-    // Right hip: heavy riveted tongs holster pocket
-    for (let y = 26; y <= 41; y += 1) {
-      for (let z = 14; z <= 24; z += 1) {
-        const inRing = sgn < 0 && y >= 28 && y <= 36 && z >= 16 && z <= 22;
-        if (inRing && y >= 30 && y <= 34 && z >= 18 && z <= 20) continue; // real open hammer-loop hole
-        const txBase = mx + sgn * 18;
-        const depth = sgn > 0 ? (y <= 38 ? 3 : 1) : (y >= 34 || inRing ? 2 : 0);
-        if (depth <= 0) continue;
-        for (let d = 0; d <= depth; d += 1) {
-          const x = txBase + sgn * d;
-          if (x < 1 || x >= 47) continue;
-          const isStud = (y === 39 || y === 29) && (z === 15 || z === 23) && d === depth;
-          g.set(x, y, z, isStud ? cBrass(x, y, z) : (y >= 38 ? cIron(x, y, z) : cBurn(x, y, z)), isStud ? 3 : (y >= 38 ? 2 : 1));
+function carveBeltRing(plot, sw) {
+  const rxOut = 20.8;
+  const rzOut = 13.6;
+  const rxIn = 18.8;
+  const rzIn = 11.8;
+  for (let y = 90; y <= 98; y += 1) {
+    for (let x = -21; x <= 20; x += 1) {
+      for (let z = -14; z <= 12; z += 1) {
+        const dx = x + 0.5;
+        const dz = z + 1.0;
+        if ((dx / rxOut) ** 2 + (dz / rzOut) ** 2 > 1.0) continue;
+        if ((dx / rxIn) ** 2 + (dz / rzIn) ** 2 < 1.0) continue;
+        const isRim = y === 90 || y === 98;
+        const isStud = !isRim && y === 94 && Math.abs(Math.round(dx)) % 6 === 0 && Math.abs(dx) > 4;
+        if (isStud) {
+          plot(x, y, z, smithTone(x, y, z, sw.iron, 0.2), 'iron', 'pelvis', 'PELVIS');
+        } else {
+          const base = isRim ? sw.scorched : sw.oxhide;
+          plot(x, y, z, smithTone(x, y, z, base, 0.18), 'fabric', 'pelvis', 'PELVIS');
         }
       }
     }
   }
-  // Deeply split heavy oxhide leg-guard flaps (y=3..38) with reinforced curved knee shields
-  for (let y = 3; y <= 38; y += 1) {
-    const f = (38 - y) / 35;
-    const hw = 15.6 - f * 0.6;
-    const notchHalf = y < 26 ? 2.6 + (26 - y) * 0.14 : 0;
-    for (let x = Math.floor(mx - hw); x <= Math.ceil(mx + hw); x += 1) {
-      const dx = x - mx;
-      if (notchHalf > 0 && Math.abs(dx) <= notchHalf) continue;
-      const zFace = Math.round(mz + 13.8 - (dx * dx) / 36);
-      const isKneePlate = y >= 11 && y <= 20 && Math.abs(Math.abs(dx) - 9.0) <= 4.0;
-      const isPlateBorder = isKneePlate && (y === 11 || y === 20 || Math.abs(Math.abs(dx) - 9.0) >= 3.2);
-      const isRivet = ((y === 36 || y === 5 || y === 26) && Math.abs(dx) % 4 === 0) || (isKneePlate && (y === 12 || y === 19) && (Math.abs(dx) === 6 || Math.abs(dx) === 12));
-      for (let k = 0; k < 2; k += 1) {
-        const z = zFace + k;
-        const col = isRivet ? cIron(x, y, z) : isPlateBorder ? cBurn(x, y, z) : (y <= 7 ? cBurn(x, y, z) : cHide(x, y, z));
-        g.set(x, y, z, col, isRivet ? 2 : 1);
-      }
-      if (isKneePlate && !isPlateBorder && zFace + 2 <= 39) {
-        g.set(x, y, zFace + 2, isRivet ? cIron(x, y, zFace + 2) : cBurn(x, y, zFace + 2), isRivet ? 2 : 1);
+  // Bold front brass double-prong buckle frame (z=11..13)
+  for (let y = 90; y <= 98; y += 1) {
+    for (let x = -4; x <= 3; x += 1) {
+      const outer = Math.abs(x + 0.5) >= 2.4 || y === 90 || y === 98;
+      const prong = (x === -1 || x === 1) && y >= 92 && y <= 96;
+      if (outer || prong) {
+        plot(x, y, 12, smithTone(x, y, 12, sw.brass, 0.16), 'brass', 'pelvis', 'PELVIS');
+        plot(x, y, 13, smithTone(x, y, 13, sw.brass, 0.12), 'brass', 'pelvis', 'PELVIS');
+      } else {
+        plot(x, y, 12, smithTone(x, y, 12, sw.scorched, 0.12), 'fabric', 'pelvis', 'PELVIS');
       }
     }
   }
+}
 
-  const handle = buildCraftAssetHandle(FOA_ID, g, {
-    lodLevel: lod,
-    id: FOA_ID,
-    entryId: FOA_ID,
+function carveChestBib(plot, sw) {
+  for (let y = 99; y <= 115; y += 1) {
+    const frac = (y - 99) / 16;
+    const halfW = 12.2 - frac * 4.4;
+    for (let x = Math.floor(-0.5 - halfW); x <= Math.ceil(-0.5 + halfW); x += 1) {
+      const dx = x + 0.5;
+      const zFace = Math.max(9, Math.round(10.6 - (dx * dx) / 48));
+      const border = y >= 114 || Math.abs(Math.abs(dx) - halfW) < 1.5;
+      const rivet = (y === 113 || y === 106 || y === 100) && Math.abs(dx) <= halfW - 1.2 && Math.abs(Math.round(dx)) % 4 === 0;
+      for (let dz = 0; dz < 2; dz += 1) {
+        const z = zFace + dz;
+        if (rivet) {
+          plot(x, y, z, smithTone(x, y, z, sw.iron, 0.18), 'iron', 'spine', 'ABDOMEN');
+        } else {
+          plot(x, y, z, smithTone(x, y, z, border ? sw.scorched : sw.oxhide, 0.2), 'fabric', 'spine', 'ABDOMEN');
+        }
+      }
+      if (rivet) {
+        plot(x, y, zFace + 2, smithTone(x, y, zFace + 2, sw.iron, 0.15), 'iron', 'spine', 'ABDOMEN');
+      }
+    }
+  }
+  // Reinforced bridge linking bib into top belt edge
+  for (let x = -12; x <= 11; x += 1) {
+    plot(x, 98, 10, smithTone(x, 98, 10, sw.scorched, 0.15), 'fabric', 'pelvis', 'PELVIS');
+    plot(x, 99, 10, smithTone(x, 99, 10, sw.scorched, 0.15), 'fabric', 'spine', 'ABDOMEN');
+  }
+}
+
+function carveSplitLegFlaps(plot, sw) {
+  for (let y = 52; y <= 90; y += 1) {
+    const f = (90 - y) / 38;
+    const hw = 15.2 - f * 0.4;
+    const splitHalf = y < 80 ? 1.8 + (80 - y) * 0.16 : 0;
+    for (let x = Math.floor(-0.5 - hw); x <= Math.ceil(-0.5 + hw); x += 1) {
+      const dx = x + 0.5;
+      if (splitHalf > 0 && Math.abs(dx) <= splitHalf) continue;
+      const bone = y >= 86 ? 'pelvis' : (x <= -1 ? 'thigh.L' : 'thigh.R');
+      const region = y >= 86 ? 'PELVIS' : (x <= -1 ? 'THIGH_L' : 'THIGH_R');
+      const zSurf = Math.max(10, Math.round(10.6 - (dx * dx) / 60));
+      const inKneePlate = y >= 60 && y <= 70 && Math.abs(Math.abs(dx) - 8.5) <= 4.0;
+      const plateRim = inKneePlate && (y === 60 || y === 70 || Math.abs(Math.abs(dx) - 8.5) >= 3.2);
+      const isRivet = (
+        ((y === 88 || y === 54 || y === 81) && Math.abs(Math.round(dx)) % 4 === 0) ||
+        (inKneePlate && (y === 61 || y === 69) && (Math.abs(Math.round(dx)) === 5 || Math.abs(Math.round(dx)) === 11))
+      );
+      const hemDark = y <= 56 || Math.abs(Math.abs(dx) - hw) < 1.2 || (splitHalf > 0 && Math.abs(dx) <= splitHalf + 1.2);
+      for (let d = 0; d < 2; d += 1) {
+        const z = zSurf + d;
+        if (isRivet) {
+          plot(x, y, z, smithTone(x, y, z, sw.iron, 0.2), 'iron', bone, region);
+        } else {
+          const base = (plateRim || hemDark) ? sw.scorched : sw.oxhide;
+          plot(x, y, z, smithTone(x, y, z, base, 0.22), 'fabric', bone, region);
+        }
+      }
+      if (inKneePlate && !plateRim) {
+        plot(x, y, zSurf + 2, smithTone(x, y, zSurf + 2, isRivet ? sw.iron : sw.scorched, 0.18), isRivet ? 'iron' : 'fabric', bone, region);
+      }
+    }
+  }
+}
+
+function carveHipTools(plot, sw) {
+  // Left hip: forged iron hammer loop ring anchored to belt (x=-23..-19, y=82..95)
+  for (let y = 82; y <= 95; y += 1) {
+    for (let z = -6; z <= 2; z += 1) {
+      const hole = y >= 84 && y <= 89 && z >= -4 && z <= 0;
+      if (hole) continue;
+      if (y >= 91) {
+        plot(-20, y, z, smithTone(-20, y, z, sw.scorched, 0.16), 'fabric', 'pelvis', 'PELVIS');
+        plot(-19, y, z, smithTone(-19, y, z, sw.scorched, 0.16), 'fabric', 'pelvis', 'PELVIS');
+        if ((z === -5 || z === 1) && y === 93) {
+          plot(-21, y, z, smithTone(-21, y, z, sw.brass, 0.15), 'brass', 'pelvis', 'PELVIS');
+        }
+      } else {
+        plot(-21, y, z, smithTone(-21, y, z, sw.iron, 0.2), 'iron', 'pelvis', 'PELVIS');
+        if (y === 82 || y === 83 || y === 90) {
+          plot(-22, y, z, smithTone(-22, y, z, sw.iron, 0.18), 'iron', 'pelvis', 'PELVIS');
+        }
+        plot(-20, y, z, smithTone(-20, y, z, sw.iron, 0.16), 'iron', 'pelvis', 'PELVIS');
+      }
+    }
+  }
+  // Right hip: heavy riveted tongs holster pocket (x=19..23, y=80..95)
+  for (let y = 80; y <= 95; y += 1) {
+    for (let z = -6; z <= 3; z += 1) {
+      const maxX = y >= 92 ? 21 : 23;
+      for (let x = 19; x <= maxX; x += 1) {
+        const isTopBand = y === 92 || y === 91;
+        const isCornerStud = x === maxX && (y === 82 || y === 90) && (z === -5 || z === 2);
+        if (isCornerStud) {
+          plot(x, y, z, smithTone(x, y, z, sw.brass, 0.15), 'brass', 'pelvis', 'PELVIS');
+        } else if (isTopBand) {
+          plot(x, y, z, smithTone(x, y, z, sw.iron, 0.2), 'iron', 'pelvis', 'PELVIS');
+        } else {
+          plot(x, y, z, smithTone(x, y, z, y <= 82 ? sw.scorched : sw.oxhide, 0.2), 'fabric', 'pelvis', 'PELVIS');
+        }
+      }
+    }
+  }
+}
+
+function assembleWearable(voxels) {
+  const byBone = new Map();
+  for (const vox of voxels) {
+    let arr = byBone.get(vox.bone);
+    if (!arr) {
+      arr = [];
+      byBone.set(vox.bone, arr);
+    }
+    arr.push(vox);
+  }
+  return {
+    id: FORGE_ID,
+    name: FORGE_ID,
+    voxelSizeMeters: SCALE_CM,
+    hostSlot: 'waist_ornament',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'belt',
+    layer: 3,
+    occludesBodyRegions: [],
+    wearableParts: [...byBone.entries()].map(([bone, v]) => ({ bone, voxels: v })),
+  };
+}
+
+function toCraftGrid(voxels, lod) {
+  const xs = voxels.map((v) => v.x);
+  const ys = voxels.map((v) => v.y);
+  const zs = voxels.map((v) => v.z);
+  const minX = Math.min(...xs), maxX = Math.max(...xs);
+  const minY = Math.min(...ys), maxY = Math.max(...ys);
+  const minZ = Math.min(...zs), maxZ = Math.max(...zs);
+  const step = lod >= 1 ? 2 : 1;
+  const g = new VoxelCraftGrid(
+    Math.max(1, Math.ceil((maxX - minX + 1) / step)),
+    Math.max(1, Math.ceil((maxY - minY + 1) / step)),
+    Math.max(1, Math.ceil((maxZ - minZ + 1) / step)),
+    { voxelSizeMeters: SCALE_CM * step, materialKeys: [...FORGE_MATS] },
+  );
+  for (const v of voxels) {
+    const mi = FORGE_MATS.indexOf(v.material) + 1;
+    g.set(
+      Math.floor((v.x - minX) / step),
+      Math.floor((v.y - minY) / step),
+      Math.floor((v.z - minZ) / step),
+      v.color,
+      mi,
+    );
+  }
+  return g;
+}
+
+export function build(options = {}) {
+  const cfg = options && typeof options === 'object' ? options : {};
+  const pal = deriveSmithColors(cfg);
+  const store = new Map();
+  const plot = (x, y, z, color, material, bone, region) => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    if (iy < 0) return;
+    store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: color & 0xffffff, material, bone, region });
+  };
+
+  carveBeltRing(plot, pal.swatches);
+  carveChestBib(plot, pal.swatches);
+  carveSplitLegFlaps(plot, pal.swatches);
+  carveHipTools(plot, pal.swatches);
+
+  const voxels = [...store.values()];
+  const wearable = assembleWearable(voxels);
+  if (cfg.mode === 'wearable') return wearable;
+
+  const lodLevel = cfg.lodLevel ?? cfg.lod ?? 0;
+  const grid = toCraftGrid(voxels, lodLevel);
+  const handle = buildCraftAssetHandle(FORGE_ID, grid, {
+    lodLevel,
+    id: FORGE_ID,
+    entryId: FORGE_ID,
     slot: 'waist_ornament',
     hostSlot: 'waist_ornament',
     mountSlots: ['belt'],
     layer: 3,
-    shellOffsetMeters: GAP,
-    clearanceM: GAP,
-    optTier: 'G-OPT13',
-    hasDynamicCloth: true,
-    clothParts: OXHIDE_CLOTH,
-    materialId: 'leather',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U },
+    materialId: 'fabric',
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: SCALE_CM },
   });
-  return { ...handle, grid: g, materialKeys: MATS, dyePalette: pal, garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U }, meta: { ...ASSET_ENTRY, voxelSizeMeters: U } };
+  return {
+    ...handle,
+    stats: { ...handle.stats, drawBatches: handle.stats?.drawCalls ?? FORGE_MATS.length },
+    wearable,
+    grid,
+    materialKeys: FORGE_MATS,
+    dyePalette: pal,
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: SCALE_CM },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: SCALE_CM },
+  };
 }
 
 export const buildVisual = build;

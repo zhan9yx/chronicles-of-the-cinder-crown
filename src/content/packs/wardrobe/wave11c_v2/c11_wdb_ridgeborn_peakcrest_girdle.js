@@ -1,123 +1,306 @@
 /**
  * @file src/content/packs/wardrobe/wave11c_v2/c11_wdb_ridgeborn_peakcrest_girdle.js
- * Wave-11C V2 Handcrafted Waist Ornament (G-OPT1, L3): Ridgeborn Peakcrest Girdle.
- * Broad reinforced mountain leather girdle crowned with a pointed forged-iron peak buckle.
+ * Wave-27F Hero Wearable v3 Belt (waist_ornament, L3): Ridgeborn Peakcrest Girdle.
+ * Reinforced woven alpine fabric girdle banded with riveted iron plates, granite stone studs,
+ * a tall chevron peakcrest front buckle, lumbar anchor plate, and twin thigh-bound hip tassets.
+ * Zero three imports. Lazy build export. Zero U+00B7/emoji.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
-import { normalizeHexNumber, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+} from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 
-const RPG_ID = 'c11_wdb_ridgeborn_peakcrest_girdle';
-const VS = 0.01;
-const GAP = 0.036;
-const MATS = Object.freeze(['leather', 'iron', 'brass']);
-const KEEP = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const GIRDLE_ID = 'c11_wdb_ridgeborn_peakcrest_girdle';
+const VOX_SIZE = 0.01;
+const OFFSET_M = 0.036;
+const RIDGE_MATS = Object.freeze(['fabric', 'iron', 'brass', 'stone']);
+const SAFE_ZONES = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: RPG_ID,
-  entryId: RPG_ID,
+  schemaVersion: 3,
+  id: GIRDLE_ID,
+  entryId: GIRDLE_ID,
   label: 'Ridgeborn Peakcrest Girdle',
   labelZh: '岭裔峰徽铁扣宽腰带',
   hostSlot: 'waist_ornament',
   slot: 'waist_ornament',
+  mountSlot: 'belt',
   mountSlots: Object.freeze(['belt']),
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
   layer: 3,
   layerToken: 'L3',
-  shellOffsetMeters: GAP,
-  clearanceM: GAP,
+  shellOffsetMeters: OFFSET_M,
+  clearanceM: OFFSET_M,
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
-  voxelSizeMeters: VS,
-  materialId: 'leather',
+  voxelSizeMeters: VOX_SIZE,
+  materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis']),
+  requiredBones: Object.freeze(['pelvis', 'thigh.L', 'thigh.R']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['WAIST']),
-  preserveMask: KEEP,
+  preserveMask: SAFE_ZONES,
+  occludesBodyRegions: Object.freeze([]),
   declaredOpenings: Object.freeze(['waist_ring']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
-  sourceRefPath: 'src/content/packs/wardrobe/civilian_wardrobe_17race_b/mastercraftPart2.js',
+  sourceRefPath: 'src/content/packs/wardrobe/wave11c_v2/c11_wdb_ridgeborn_peakcrest_girdle.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const s = o?.dyePalette && typeof o.dyePalette === 'object' ? o.dyePalette : {};
-  const hide = normalizeHexNumber(s.leather, 0x45352b);
-  const iron = normalizeHexNumber(s.metal, 0x626c7a);
-  const brass = normalizeHexNumber(s.accent, 0xc79d46);
-  const pal = {
-    primary: hexNumberToString(hide),
-    secondary: hexNumberToString(iron),
-    accent: hexNumberToString(brass),
-    metal: hexNumberToString(iron),
-    leather: hexNumberToString(hide),
-  };
-  const g = new VoxelCraftGrid(48, 24, 44, { voxelSizeMeters: VS, materialKeys: MATS });
-  const cHide = makeScaledPaint('timber', hide, VS, { blendBase: 0.44 });
-  const cIron = makeScaledPaint('metal', iron, VS, { blendBase: 0.24 });
-  const cBrass = makeScaledPaint('metal', brass, VS, { blendBase: 0.22 });
-  const cx = 24;
-  const cz = 22;
+function clampColor(val, fallback) {
+  if (typeof val === 'number' && Number.isFinite(val)) return (val >>> 0) & 0xffffff;
+  if (typeof val === 'string') {
+    const num = parseInt(val.replace(/^#/, ''), 16);
+    if (Number.isFinite(num)) return (num >>> 0) & 0xffffff;
+  }
+  return fallback;
+}
 
-  for (let y = 4; y <= 18; y += 1) {
-    const rx = 18.6;
-    const rz = 15.8;
-    for (let x = 2; x <= 46; x += 1) {
-      for (let z = 2; z <= 42; z += 1) {
+function mulRgb(c, factor) {
+  const r = Math.min(255, Math.max(0, Math.round(((c >> 16) & 255) * factor)));
+  const g = Math.min(255, Math.max(0, Math.round(((c >> 8) & 255) * factor)));
+  const b = Math.min(255, Math.max(0, Math.round((c & 255) * factor)));
+  return (r << 16) | (g << 8) | b;
+}
+
+function toHex(c) {
+  return '#' + c.toString(16).padStart(6, '0');
+}
+
+function generatePeakcrestGeometry(opts) {
+  const pal = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
+  const weaveBase = clampColor(pal.primary, 0x4b3b2f);
+  const ironBase = clampColor(pal.metal, 0x5c6674);
+  const brassBase = clampColor(pal.accent, 0xc99c42);
+  const stoneBase = 0x8b9299;
+
+  const dyePalette = {
+    primary: toHex(weaveBase),
+    secondary: toHex(ironBase),
+    accent: toHex(brassBase),
+    metal: toHex(ironBase),
+  };
+
+  const fDark = mulRgb(weaveBase, 0.56);
+  const fMid = mulRgb(weaveBase, 0.84);
+  const fMain = weaveBase;
+  const fWarm = mulRgb(weaveBase, 1.24);
+  const iDark = mulRgb(ironBase, 0.58);
+  const iMain = ironBase;
+  const iEdge = mulRgb(ironBase, 1.28);
+  const bDark = mulRgb(brassBase, 0.68);
+  const bMain = brassBase;
+  const bBright = 0xf0cf75;
+  const sDark = mulRgb(stoneBase, 0.68);
+  const sMain = stoneBase;
+  const sLight = 0xbec5cc;
+
+  const voxels = new Map();
+  const add = (x, y, z, color, material, bone = 'pelvis', region = 'PELVIS') => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    if (iy < 0) return;
+    voxels.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
+  };
+
+  const noise3 = (x, y, z) => (Math.abs(x * 7 + y * 13 + z * 5) % 4);
+  const pick3 = (x, y, z, lo, mid, hi) => {
+    const n = noise3(Math.floor(x / 2), Math.floor(y / 2), Math.floor(z / 2));
+    return n === 0 ? lo : (n === 3 ? hi : mid);
+  };
+
+  // Reinforced pelvis girdle ring (y=88..98)
+  const cx = -0.5;
+  const cz = -1.0;
+  for (let y = 88; y <= 98; y += 1) {
+    for (let z = -15; z <= 13; z += 1) {
+      for (let x = -22; x <= 21; x += 1) {
         const dx = x - cx;
         const dz = z - cz;
-        if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-        if ((dx / 16.0) ** 2 + (dz / 13.2) ** 2 < 1.0) continue;
-        const isPlate = y === 4 || y === 18 || (Math.abs(dx) % 7 === 0);
-        g.set(x, y, z, isPlate ? cIron(x, y, z) : cHide(x, y, z), isPlate ? 2 : 1);
-      }
-    }
-  }
-  // Stepped mountain-ridge crest buckle with beveled brass rim rising above front rim
-  for (let y = 5; y <= 22; y += 1) {
-    const hw = Math.max(0, 7.2 - Math.abs(y - 10.5) * 0.68);
-    const hwInt = Math.round(hw);
-    if (hwInt < 0) continue;
-    for (let x = cx - hwInt; x <= cx + hwInt; x += 1) {
-      const adx = Math.abs(x - cx);
-      const isOuterRim = adx >= hwInt - 1 || y <= 6 || y >= 21;
-      // Base iron shield backing at z=38
-      g.set(x, y, 38, isOuterRim ? cBrass(x, y, 38) : cIron(x, y, 38), isOuterRim ? 3 : 2);
-      // Beveled mid layer at z=39: exposed brass frame & dark iron recessed interior field
-      if (isOuterRim) {
-        g.set(x, y, 39, cBrass(x, y, 39), 3);
-      } else if (y >= 7 && y <= 19) {
-        // Stepped central mountain peak & twin shoulder ridges carved in relief
-        const mainPeak = y <= Math.round(19 - adx * 1.45) && y >= 9;
-        const sidePeaks = adx >= 2 && adx <= 5 && y <= Math.round(15 - Math.abs(adx - 3.5) * 1.6) && y >= 8;
-        const isRidgeCrest = (adx <= 1 && y >= 11 && y <= 19) || (y === Math.round(19 - adx * 1.45) && adx <= 4);
-        if (mainPeak || sidePeaks) {
-          g.set(x, y, 39, isRidgeCrest ? cBrass(x, y, 39) : cIron(x, y, 39), isRidgeCrest ? 3 : 2);
-          if (isRidgeCrest || (adx === 0 && y >= 10 && y <= 18)) {
-            g.set(x, y, 40, cBrass(x, y, 40), 3);
-          }
-        } else if (y === 8 && adx <= 4) {
-          // Base plinth bar beneath the mountain range
-          g.set(x, y, 39, cBrass(x, y, 39), 3);
+        const outer = (Math.abs(dx) / 19.8) ** 2.6 + (Math.abs(dz) / 12.4) ** 2.6;
+        const inner = (Math.abs(dx) / 18.3) ** 2.6 + (Math.abs(dz) / 11.1) ** 2.6;
+        if (outer > 1.0 || inner < 1.0) continue;
+
+        const isIronRim = y === 88 || y === 98;
+        const isPlateRib = Math.abs(Math.round(dx)) % 7 === 0;
+        const isRivet = isPlateRib && (y === 90 || y === 96);
+        const isStudBand = y === 93 && Math.abs(Math.round(dx)) % 7 === 3;
+
+        if (isRivet) {
+          add(x, y, z, bMain, 'brass');
+        } else if (isStudBand) {
+          add(x, y, z, pick3(x, y, z, sDark, sMain, sLight), 'stone');
+        } else if (isIronRim || isPlateRib) {
+          add(x, y, z, pick3(x, y, z, iDark, iMain, iEdge), 'iron');
+        } else {
+          add(x, y, z, pick3(x, y, z, fDark, fMain, fWarm), 'fabric');
         }
       }
     }
   }
 
-  const handle = buildCraftAssetHandle(RPG_ID, g, {
-    lodLevel: lod, id: RPG_ID, entryId: RPG_ID, slot: 'waist_ornament', hostSlot: 'waist_ornament',
-    mountSlots: ['belt'], layer: 3, shellOffsetMeters: GAP, clearanceM: GAP, optTier: 'G-OPT1',
-    materialId: 'leather', garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
-  });
-  return { ...handle, grid: g, materialKeys: MATS, dyePalette: pal, garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS }, meta: { ...ASSET_ENTRY, voxelSizeMeters: VS } };
+  // Towering chevron mountain-peak buckle rising cleanly above front belt rim (y=87..105, z=10..12)
+  for (let y = 87; y <= 105; y += 1) {
+    const hw = y <= 95 ? 7 : Math.max(1, Math.round(7 - (y - 95) * 0.65));
+    for (let dx = -hw; dx <= hw; dx += 1) {
+      const px = Math.round(cx + dx);
+      const isSpineLine = Math.abs(dx) <= 1;
+      const isRim = Math.abs(dx) >= hw - 1 || y === 87 || y === 105;
+      const isPeakStone = y >= 94 && y <= 100 && Math.abs(dx) <= Math.max(0, 3 - Math.abs(y - 97));
+
+      add(px, y, 10, iDark, 'iron');
+      if (isPeakStone) {
+        add(px, y, 11, y >= 98 ? sLight : sMain, 'stone');
+        add(px, y, 12, sLight, 'stone');
+      } else if (isRim) {
+        add(px, y, 11, pick3(px, y, 11, bDark, bMain, bBright), 'brass');
+        if (Math.abs(dx) === hw || y === 105) {
+          add(px, y, 12, bBright, 'brass');
+        }
+      } else if (isSpineLine) {
+        add(px, y, 11, bMain, 'brass');
+      } else {
+        add(px, y, 11, pick3(px, y, 11, iDark, iMain, iEdge), 'iron');
+      }
+    }
+  }
+
+  // Lumbar forged-iron anchor plate across lower back (z=-12..-13, y=90..97)
+  for (let y = 90; y <= 97; y += 1) {
+    for (let x = -8; x <= 7; x += 1) {
+      const isFrame = y === 90 || y === 97 || x === -8 || x === 7;
+      const isStoneInlay = Math.abs(x + 0.5) <= 2.5 && y >= 92 && y <= 95;
+      add(x, y, -12, isFrame ? iDark : fMid, isFrame ? 'iron' : 'fabric');
+      add(x, y, -13, isStoneInlay ? sMain : (isFrame ? bMain : iMain), isStoneInlay ? 'stone' : (isFrame ? 'brass' : 'iron'));
+    }
+  }
+
+  // Twin armored hip tassets curved forward onto thigh.L and thigh.R
+  const attachTasset = (side) => {
+    const bone = side < 0 ? 'thigh.L' : 'thigh.R';
+    const region = side < 0 ? 'THIGH_L' : 'THIGH_R';
+    const xInner = side < 0 ? -15 : 8;
+    const xOuter = side < 0 ? -9 : 14;
+
+    // Bridge row on pelvis at y=88..89 so connectivity is strictly 1
+    for (let x = xInner; x <= xOuter; x += 1) {
+      add(x, 88, 10, iDark, 'iron', 'pelvis', 'PELVIS');
+      add(x, 89, 10, fMid, 'fabric', 'pelvis', 'PELVIS');
+    }
+
+    for (let y = 78; y <= 87; y += 1) {
+      const taper = y <= 80 ? 1 : 0;
+      const lo = xInner + taper;
+      const hi = xOuter - taper;
+      for (let x = lo; x <= hi; x += 1) {
+        const isEdge = x === lo || x === hi || y === 78;
+        const isChevron = (y === 82 || y === 83) && Math.abs(x - (lo + hi) * 0.5) <= 1.2;
+        add(x, y, 10, isEdge ? iDark : fDark, isEdge ? 'iron' : 'fabric', bone, region);
+        add(x, y, 11, isChevron ? bMain : (isEdge ? iEdge : pick3(x, y, 11, fMid, fMain, fWarm)), isChevron ? 'brass' : (isEdge ? 'iron' : 'fabric'), bone, region);
+      }
+    }
+  };
+  attachTasset(-1);
+  attachTasset(1);
+
+  return { voxels: Array.from(voxels.values()), dyePalette };
 }
 
-export const buildVisual = build;
+function partitionByBone(list) {
+  const map = new Map();
+  for (const item of list) {
+    if (!map.has(item.bone)) map.set(item.bone, []);
+    map.get(item.bone).push(item);
+  }
+  return Array.from(map.entries()).map(([bone, voxels]) => ({ bone, voxels }));
+}
+
+function buildLodArtifacts(voxels, lodLevel) {
+  let loX = Infinity, hiX = -Infinity, loY = Infinity, hiY = -Infinity, loZ = Infinity, hiZ = -Infinity;
+  for (const v of voxels) {
+    if (v.x < loX) loX = v.x;
+    if (v.x > hiX) hiX = v.x;
+    if (v.y < loY) loY = v.y;
+    if (v.y > hiY) hiY = v.y;
+    if (v.z < loZ) loZ = v.z;
+    if (v.z > hiZ) hiZ = v.z;
+  }
+
+  const div = lodLevel >= 1 ? 2 : 1;
+  const idxMap = new Map(RIDGE_MATS.map((m, i) => [m, i + 1]));
+  const grid = new VoxelCraftGrid(
+    Math.ceil((hiX - loX + 1) / div) + 2,
+    Math.ceil((hiY - loY + 1) / div) + 2,
+    Math.ceil((hiZ - loZ + 1) / div) + 2,
+    { voxelSizeMeters: VOX_SIZE * div, materialKeys: RIDGE_MATS },
+  );
+
+  for (const v of voxels) {
+    grid.set(
+      Math.floor((v.x - loX) / div) + 1,
+      Math.floor((v.y - loY) / div) + 1,
+      Math.floor((v.z - loZ) / div) + 1,
+      v.color,
+      idxMap.get(v.material) || 1,
+    );
+  }
+
+  const handle = buildCraftAssetHandle(GIRDLE_ID, grid, {
+    lodLevel: lodLevel >= 1 ? 1 : 0,
+    id: GIRDLE_ID,
+    entryId: GIRDLE_ID,
+    slot: 'waist_ornament',
+    hostSlot: 'waist_ornament',
+    mountSlots: ['belt'],
+    layer: 3,
+    shellOffsetMeters: OFFSET_M,
+    clearanceM: OFFSET_M,
+    optTier: 'G-OPT1',
+    materialId: 'fabric',
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VOX_SIZE },
+  });
+
+  return { grid, handle };
+}
+
+export function buildVisual(options = {}) {
+  const o = options && typeof options === 'object' ? options : {};
+  const { voxels, dyePalette } = generatePeakcrestGeometry(o);
+  const wearable = {
+    id: GIRDLE_ID,
+    name: ASSET_ENTRY.label,
+    voxelSizeMeters: VOX_SIZE,
+    hostSlot: 'waist_ornament',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'belt',
+    layer: 3,
+    occludesBodyRegions: [],
+    wearableParts: partitionByBone(voxels),
+  };
+
+  if (o.mode === 'wearable') return wearable;
+
+  const lodLevel = Number.isFinite(o.lodLevel) ? o.lodLevel : (o.lod === 1 ? 1 : 0);
+  const { grid, handle } = buildLodArtifacts(voxels, lodLevel);
+  return {
+    ...handle,
+    stats: { ...(handle.stats || {}), drawBatches: handle.stats?.drawCalls ?? RIDGE_MATS.length },
+    wearable,
+    grid,
+    materialKeys: RIDGE_MATS,
+    dyePalette,
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VOX_SIZE },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: VOX_SIZE },
+  };
+}
+
+export const build = buildVisual;
 export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };

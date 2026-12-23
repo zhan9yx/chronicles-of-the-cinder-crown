@@ -1,55 +1,56 @@
 /**
  * @file src/content/packs/wardrobe/wave9c_v2/c4_eb_garment_starweave_ranger_tunic.js
- * Wave-9C V2 Handcrafted Upper Outfit (G-OPT12, L2): Starweave Ranger Tunic.
- * Agile mid-thigh archer tunic: asymmetric left-shoulder leaf capelet, diagonal quiver strap, chevron split skirt.
- * Zero three imports. Lazy build export. Zero U+00B7/emoji.
+ * Wave-27D Hero Wearable V3 (upper_outfit / outer_top, L2): Starweave Ranger Tunic.
+ * Emerald Bough agile archer tunic with asymmetric left-shoulder leaf mantle,
+ * diagonal woven quiver strap, cinched waist belt, pointed chevron split skirt,
+ * and tapered forearm ranger sleeves. Zero three imports. Zero U+00B7/emoji.
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
-  makeScaledPaint,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
   normalizeHexNumber,
-  scaleLinearHex,
   hexNumberToString,
 } from '../../../../avatar/HumanoidBodyCage.js';
 
 const RANGER_ID = 'c4_eb_garment_starweave_ranger_tunic';
-const GRID_VS = 0.01;
-const OFFSET_M = 0.023;
-const RANGER_MATS = Object.freeze(['fabric', 'leather', 'silk', 'brass']);
-const SAFE_ZONES = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const VOXEL_M = 0.01;
+const MAT_KEYS = Object.freeze(['silk', 'fabric', 'brass']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: RANGER_ID,
   entryId: RANGER_ID,
   label: 'Starweave Ranger Tunic',
   labelZh: '星织游侠长衫',
   hostSlot: 'upper_outfit',
   slot: 'upper_outfit',
+  mountSlot: 'outer_top',
   mountSlots: Object.freeze(['outer_top']),
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
   layer: 2,
   layerToken: 'L2',
-  shellOffsetMeters: OFFSET_M,
-  clearanceM: OFFSET_M,
+  shellOffsetMeters: 0.02,
+  clearanceM: 0.02,
   optTier: 'G-OPT12',
   hasSplitSkirt: true,
   hasDynamicCloth: false,
-  voxelSizeMeters: GRID_VS,
-  materialId: 'fabric',
+  voxelSizeMeters: VOXEL_M,
+  materialId: 'silk',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze([
-    'pelvis', 'skirt_F', 'skirt_B', 'spine', 'chest',
-    'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
+    'pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R',
+    'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
+    'thigh.L', 'thigh.R',
   ]),
   requiredSockets: Object.freeze([]),
-  coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'HIP', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
-  preserveMask: SAFE_ZONES,
+  coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'PELVIS', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
+  preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   declaredOpenings: Object.freeze(['neck', 'armhole.L', 'armhole.R', 'cuff.L', 'cuff.R', 'hem', 'slit.L', 'slit.R']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/cultures/emerald_bough_starlight_sanctum/mastercraftPart1.js',
@@ -57,155 +58,316 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function rangerTones(options) {
-  const src = options?.dyePalette && typeof options.dyePalette === 'object' ? options.dyePalette : {};
-  const moss = normalizeHexNumber(src.primary, 0x264b37);
-  const sage = normalizeHexNumber(src.secondary, 0x4f785c);
-  const bark = normalizeHexNumber(src.leather, 0x523724);
-  const silver = normalizeHexNumber(src.metal, 0xc9d2ce);
+const BONE_REGION_MAP = Object.freeze({
+  pelvis: 'PELVIS',
+  spine: 'ABDOMEN',
+  chest: 'CHEST',
+  'shoulder.L': 'UPPER_ARM_L',
+  'shoulder.R': 'UPPER_ARM_R',
+  'upperArm.L': 'UPPER_ARM_L',
+  'upperArm.R': 'UPPER_ARM_R',
+  'forearm.L': 'FOREARM_L',
+  'forearm.R': 'FOREARM_R',
+  'thigh.L': 'THIGH_L',
+  'thigh.R': 'THIGH_R',
+});
+
+function resolvePalette(opts) {
+  const src = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
+  const moss = normalizeHexNumber(src.primary, 0x244c36);
+  const sage = normalizeHexNumber(src.secondary, 0x4c7c5b);
+  const bark = normalizeHexNumber(src.accent, 0x563923);
+  const star = normalizeHexNumber(src.metal, 0xd4be7a);
   return {
     primary: hexNumberToString(moss),
     secondary: hexNumberToString(sage),
-    accent: hexNumberToString(silver),
-    metal: hexNumberToString(silver),
-    leather: hexNumberToString(bark),
-    raw: { moss, mossDark: scaleLinearHex(moss, 0.62), sage, bark, silver },
+    accent: hexNumberToString(bark),
+    metal: hexNumberToString(star),
+    swatches: {
+      mossShades: [0x1c3a29, moss, 0x2e5e44, 0x397052],
+      sageShades: [0x3c6348, sage, 0x61916f, 0x76a684],
+      barkShades: [0x3d2717, bark, 0x6d4a2f, 0x805a3b],
+      brassShades: [0xa69052, star, 0xe5d396, 0xf0e3b6],
+    },
   };
 }
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = rangerTones(o);
+function blockShade(shades, x, y, z, block = 3) {
+  const bx = Math.floor(x / block);
+  const by = Math.floor(y / block);
+  const bz = Math.floor(z / block);
+  const h = Math.abs((bx * 73856093) ^ (by * 19349663) ^ (bz * 83492791)) % shades.length;
+  return shades[h];
+}
 
-  const vg = new VoxelCraftGrid(76, 68, 48, { voxelSizeMeters: GRID_VS, materialKeys: RANGER_MATS });
-  const mMoss = makeScaledPaint('silk', pal.raw.moss, GRID_VS, { blendBase: 0.45 });
-  const mMossD = makeScaledPaint('silk', pal.raw.mossDark, GRID_VS, { blendBase: 0.48 });
-  const mSage = makeScaledPaint('silk', pal.raw.sage, GRID_VS, { blendBase: 0.42 });
-  const mBark = makeScaledPaint('timber', pal.raw.bark, GRID_VS, { blendBase: 0.42 });
-  const mStar = makeScaledPaint('metal', pal.raw.silver, GRID_VS, { blendBase: 0.25 });
+function pickTorsoHalfAxes(y) {
+  if (y < 96) {
+    const t = (96 - y) / 24;
+    return { rx: 21.8 + t * 4.5, rz: 15.0 + t * 4.2, cz: -0.5 };
+  }
+  if (y <= 108) {
+    return { rx: 20.0, rz: 13.4, cz: -1.0 };
+  }
+  if (y <= 139) {
+    const t = (y - 108) / 31;
+    const swell = Math.sin(t * Math.PI * 0.78);
+    return { rx: 20.5 + swell * 3.0, rz: 13.6 + swell * 2.2, cz: -0.8 };
+  }
+  const t = (y - 139) / 10;
+  return { rx: 22.8 - t * 9.0, rz: 15.0 - t * 5.0, cz: -1.4 };
+}
 
-  const cx = 38;
-  const cz = 24;
-  const mark = (x, y, z, col, mat) => {
+function buildRangerVoxelMap(opts) {
+  const pal = resolvePalette(opts);
+  const sw = pal.swatches;
+  const cells = new Map();
+  const cx = -0.5;
+
+  const put = (x, y, z, color, material, bone) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (ix >= 2 && ix < 74 && iy >= 2 && iy < 66 && iz >= 2 && iz < 46) vg.set(ix, iy, iz, col, mat);
+    if (iy < 0) return;
+    const key = `${ix},${iy},${iz}`;
+    cells.set(key, {
+      x: ix,
+      y: iy,
+      z: iz,
+      color,
+      material,
+      bone,
+      region: BONE_REGION_MAP[bone] || (iz < -1 ? 'BACK' : 'CHEST'),
+    });
   };
 
-  // Distinct compact cinched-waist archer tunic with dramatic chevron split skirt and asymmetric shoulder scarf
-  for (let y = 6; y <= 58; y += 1) {
-    const isSkirt = y <= 24;
-    const isWaist = y >= 25 && y <= 29;
-    const isYoke = y >= 50;
+  // Torso body and chevron split skirt (y=72..149)
+  for (let y = 72; y <= 149; y += 1) {
+    const { rx, rz, cz } = pickTorsoHalfAxes(y);
+    const wall = y >= 141 ? 2.6 : 1.9;
+    const isSkirt = y < 96;
 
-    let rx = 16.0;
-    let rz = 12.2;
-    if (isSkirt) {
-      const f = (24 - y) / 18;
-      rx = 16.0 + f * 4.4;
-      rz = 12.2 + f * 3.0;
-    } else if (isWaist) {
-      rx = 15.2;
-      rz = 11.4;
-    } else if (isYoke) {
-      const f = (y - 50) / 8;
-      rx = 18.8 * (1 - f * 0.48);
-      rz = 13.6 * (1 - f * 0.36);
-    } else {
-      const f = (y - 29) / 21;
-      rx = 15.4 + f * 3.4;
-      rz = 11.6 + f * 2.0;
-    }
-
-    const wall = isYoke ? 3.2 : 2.1;
-    for (let z = Math.floor(cz - rz - 2); z <= Math.ceil(cz + rz + 2); z += 1) {
-      for (let x = Math.floor(cx - rx - 2); x <= Math.ceil(cx + rx + 2); x += 1) {
+    for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
+      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
         const dx = x - cx;
         const dz = z - cz;
-        const qo = (dx / rx) ** 2 + (dz / rz) ** 2;
-        const qi = (dx / Math.max(2, rx - wall)) ** 2 + (dz / Math.max(2, rz - wall)) ** 2;
-        if (qo > 1.0 || qi < 1.0) continue;
+        const qOut = (dx / rx) ** 2 + (dz / rz) ** 2;
+        const qIn = (dx / Math.max(4, rx - wall)) ** 2 + (dz / Math.max(4, rz - wall)) ** 2;
+        if (qOut > 1.0 || qIn < 1.0) continue;
 
-        // Real Opt-2 side slits spanning y=6..19
-        if (isSkirt && y <= 19 && Math.abs(dz) <= 4.2) continue;
-        // Steep pointed chevron hem
-        const chevDrop = Math.max(0, 6 - Math.floor(Math.abs(dx) / 2.6));
-        if (isSkirt && y < 6 + (6 - chevDrop)) continue;
+        // Open neck well
+        if (y >= 144 && Math.hypot(dx, z + 2.2) < 8.4) continue;
+        // Side slits on split skirt (y=72..92)
+        if (isSkirt && y <= 92 && Math.abs(dz) <= 4.2 && Math.abs(dx) > rx - 6.0) continue;
+        // Pointed front/back chevron hem cutout
+        const chevDrop = Math.max(0, 10 - Math.floor(Math.abs(dx) / 2.2));
+        if (isSkirt && y < 82 - chevDrop) continue;
 
-        // Diagonal woven leather quiver strap
-        if (!isSkirt && Math.abs((y - 36) + dx * 0.85) <= 2.0) {
-          const buckle = dz > 0 && Math.abs(dx) <= 1.8 && Math.abs(y - 36) <= 2.1;
-          mark(x, y, z, buckle ? mStar(x, y, z) : mBark(x, y, z), buckle ? 4 : 2);
-          continue;
+        // Armhole openings so torso shell clears hanging upper arms in neutral, raise, and step
+        if (y >= 112 && y <= 142 && Math.abs(dx) > rx - 5.6 && z >= -10 && z <= 7) continue;
+        if (y >= 138 && y <= 145 && ((x <= -15 && x >= -21) || (x >= 14 && x <= 20)) && z >= -9 && z <= 6) continue;
+
+        let bone = 'chest';
+        if (y < 93) {
+          bone = dx < 0 ? 'thigh.L' : 'thigh.R';
+        } else if (y < 99) {
+          bone = 'pelvis';
+        } else if (y < 116) {
+          bone = 'spine';
         }
-        if (isWaist) {
-          mark(x, y, z, dz > 0 && Math.abs(dx) <= 2.0 ? mStar(x, y, z) : mBark(x, y, z), dz > 0 && Math.abs(dx) <= 2.0 ? 4 : 2);
-          continue;
+
+        const isBelt = y >= 99 && y <= 104;
+        const isBuckle = isBelt && dz > 9 && Math.abs(dx) <= 2.6;
+        const isStrap = !isSkirt && y >= 104 && y <= 142 && Math.abs((y - 123) + dx * 0.92) <= 2.1;
+        const isHemTrim = y >= 143 || (isSkirt && y <= 84 - chevDrop + 1);
+        const isStarLine = y === 138 && dz > 6;
+
+        let col;
+        let mat;
+        if (isBuckle || isStarLine || (isStrap && dz > 9 && Math.abs(dx) <= 2.0 && Math.abs(y - 123) <= 2.2)) {
+          col = blockShade(sw.brassShades, x, y, z, 2);
+          mat = 'brass';
+        } else if (isBelt || isStrap) {
+          col = blockShade(sw.barkShades, x, y, z, 3);
+          mat = 'fabric';
+        } else if (isHemTrim) {
+          col = blockShade(sw.sageShades, x, y, z, 2);
+          mat = 'silk';
+        } else {
+          col = blockShade(sw.mossShades, x, y, z, 3);
+          mat = 'silk';
         }
-        const trim = y === 12 || y === 50;
-        mark(x, y, z, trim ? mStar(x, y, z) : (dz < 0 ? mMossD(x, y, z) : mMoss(x, y, z)), trim ? 4 : 1);
+        put(x, y, z, col, mat, bone);
       }
     }
   }
 
-  // Asymmetric left-shoulder sage leaf-pointed mantle drape fused onto shoulder & chest
-  for (let y = 34; y <= 55; y += 1) {
-    const f = (55 - y) / 21;
-    const widthX = 11.5 - f * 4.5;
-    for (let dx = -19; dx <= -4; dx += 1) {
-      if (dx < -4 - widthX - 7) continue;
-      for (let dz = -13; dz <= 12; dz += 1) {
-        const d2 = ((dx + 12) / 9.5) ** 2 + (dz / 13.5) ** 2;
-        if (d2 > 1.0 || d2 < 0.45) continue;
-        if (y < 38 && Math.abs(dz) > 6 - (38 - y)) continue;
-        mark(cx + dx, y, cz + dz, y === 34 || y === 55 ? mStar(cx + dx, y, cz + dz) : mSage(cx + dx, y, cz + dz), y === 34 || y === 55 ? 4 : 3);
+  // Asymmetric left-shoulder sage leaf-pointed mantle drape fused onto chest
+  for (let y = 123; y <= 146; y += 1) {
+    const t = (146 - y) / 23;
+    const minDx = -24 + t * 2;
+    const maxDx = -2 - t * 6;
+    for (let dx = Math.floor(minDx); dx <= Math.ceil(maxDx); dx += 1) {
+      for (let dz = -19; dz <= 17; dz += 1) {
+        const px = Math.round(cx + dx);
+        const pz = Math.round(-1.0 + dz);
+        const el = ((dx + 12) / 14.5) ** 2 + (dz / 18.0) ** 2;
+        if (el > 1.0 || el < 0.89) continue;
+        if (y >= 112 && y <= 144 && px <= -15 && pz >= -10 && pz <= 7) continue;
+        if (y >= 138 && y <= 146 && pz >= -10 && pz <= 10 && px >= -10 && px <= 10) continue;
+        if (y < 127 && Math.abs(dz) > 10 - (127 - y) * 1.4) continue;
+        const isBorder = y <= 125 || y >= 145 || el > 0.94;
+        const col = isBorder
+          ? blockShade(sw.brassShades, px, y, pz, 2)
+          : blockShade(sw.sageShades, px, y, pz, 3);
+        const mat = isBorder ? 'brass' : 'silk';
+        put(px, y, pz, col, mat, 'chest');
       }
     }
   }
 
-  // Tapered forest sleeves raised slightly higher for dynamic archer profile
+  // Connective shoulder arch (chest bone) and elliptical tapered archer sleeves (arm bones)
   for (const sgn of [-1, 1]) {
-    for (let s = 0; s <= 31; s += 1) {
-      const f = s / 31;
-      const sx = cx + sgn * (17.2 + f * 15.2);
-      const sy = 50.0 - (f ** 1.05) * 19.0;
-      const sz = cz + f * 4.2;
-      const r = 5.0 - f * 1.4;
-      for (let a = 0; a < 36; a += 1) {
-        const ang = (a / 36) * Math.PI * 2;
-        const px = sx + Math.cos(ang) * r * 0.72;
-        const py = sy + Math.cos(ang) * r * 0.70;
-        const pz = sz + Math.sin(ang) * r;
-        const isLace = f > 0.72 && (s % 3 === 0);
-        mark(px, py, pz, isLace ? mBark(px, py, pz) : mMoss(px, py, pz), isLace ? 2 : 1);
+    const side = sgn < 0 ? 'L' : 'R';
+    for (let y = 145; y <= 147; y += 1) {
+      const kMax = y === 145 ? 30 : 25;
+      for (let z = -6; z <= 3; z += 1) {
+        for (let k = 14; k <= kMax; k += 1) {
+          const px = sgn < 0 ? -k : k - 1;
+          const isTrim = y === 147;
+          put(px, y, z, blockShade(isTrim ? sw.brassShades : sw.sageShades, px, y, z, 2), isTrim ? 'brass' : 'silk', 'chest');
+        }
+      }
+    }
+    // Elliptical sleeve tube centered on HeroBody arm slope with clearance through elbow
+    for (let y = 100; y <= 144; y += 1) {
+      const f = (144 - y) / 44;
+      const centerX = sgn < 0 ? -22.8 - f * 6.8 : 21.8 + f * 6.8;
+      const centerZ = y >= 112 ? -1.8 : -1.8 + ((112 - y) / 12) * 3.8;
+      const inRx = y >= 112 ? 6.8 : 5.6 - ((112 - y) / 12) * 1.0;
+      const inRz = y >= 112 ? 8.6 : 6.4 - ((112 - y) / 12) * 1.1;
+      const outRx = inRx + 1.5;
+      const outRz = inRz + 1.5;
+      for (let dx = -10; dx <= 10; dx += 1) {
+        for (let dz = -11; dz <= 11; dz += 1) {
+          const qO = (dx / outRx) ** 2 + (dz / outRz) ** 2;
+          const qI = (dx / inRx) ** 2 + (dz / inRz) ** 2;
+          if (qO > 1.0 || qI < 1.0) continue;
+          const px = Math.round(centerX + dx);
+          const pz = Math.round(centerZ + dz);
+          if (y >= 112 && y <= 144 && Math.abs(px) <= 22 && pz >= -10 && pz <= 7) continue;
+          const bone = y >= 112 ? `upperArm.${side}` : `forearm.${side}`;
+          const isCuff = y <= 104;
+          const isLace = y >= 105 && y <= 113 && dz > 3 && (y % 3 === 0);
+          const col = isCuff
+            ? blockShade(sw.brassShades, px, y, pz, 2)
+            : (isLace ? blockShade(sw.barkShades, px, y, pz, 2) : blockShade(sw.mossShades, px, y, pz, 3));
+          const mat = isCuff ? 'brass' : (isLace ? 'fabric' : 'silk');
+          put(px, y, pz, col, mat, bone);
+        }
       }
     }
   }
 
-  const handle = buildCraftAssetHandle(RANGER_ID, vg, {
-    lodLevel: lod,
+  return { pal, cells };
+}
+
+function packWearable(cells) {
+  const byBone = new Map();
+  for (const v of cells.values()) {
+    let bucket = byBone.get(v.bone);
+    if (!bucket) {
+      bucket = [];
+      byBone.set(v.bone, bucket);
+    }
+    bucket.push(v);
+  }
+  const wearableParts = [];
+  for (const [bone, voxels] of byBone.entries()) {
+    wearableParts.push({ bone, voxels });
+  }
+  return {
+    id: RANGER_ID,
+    name: ASSET_ENTRY.label,
+    voxelSizeMeters: VOXEL_M,
+    hostSlot: 'upper_outfit',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'outer_top',
+    layer: 2,
+    occludesBodyRegions: [],
+    wearableParts,
+  };
+}
+
+function buildGridFromCells(cells, lodLevel) {
+  const step = lodLevel >= 1 ? 2 : 1;
+  const vs = VOXEL_M * step;
+  const matIdx = new Map(MAT_KEYS.map((k, i) => [k, i + 1]));
+
+  let minX = Infinity;
+  let minY = Infinity;
+  let minZ = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let maxZ = -Infinity;
+  for (const v of cells.values()) {
+    const x = Math.floor(v.x / step);
+    const y = Math.floor(v.y / step);
+    const z = Math.floor(v.z / step);
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (z < minZ) minZ = z;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
+    if (z > maxZ) maxZ = z;
+  }
+  const sx = maxX - minX + 3;
+  const sy = maxY - minY + 3;
+  const sz = maxZ - minZ + 3;
+  const grid = new VoxelCraftGrid(sx, sy, sz, { voxelSizeMeters: vs, materialKeys: MAT_KEYS });
+  for (const v of cells.values()) {
+    const gx = Math.floor(v.x / step) - minX + 1;
+    const gy = Math.floor(v.y / step) - minY + 1;
+    const gz = Math.floor(v.z / step) - minZ + 1;
+    grid.set(gx, gy, gz, v.color, matIdx.get(v.material) || 1);
+  }
+  return grid;
+}
+
+export function build(options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const { pal, cells } = buildRangerVoxelMap(opts);
+  const wearable = packWearable(cells);
+  if (opts.mode === 'wearable') return wearable;
+
+  const lodLevel = opts.lodLevel ?? (opts.lod === 1 ? 1 : 0);
+  const grid = buildGridFromCells(cells, lodLevel);
+  const handle = buildCraftAssetHandle(RANGER_ID, grid, {
+    lodLevel,
     id: RANGER_ID,
     entryId: RANGER_ID,
     slot: 'upper_outfit',
     hostSlot: 'upper_outfit',
+    mountSlot: 'outer_top',
     mountSlots: ['outer_top'],
     layer: 2,
-    shellOffsetMeters: OFFSET_M,
-    clearanceM: OFFSET_M,
+    shellOffsetMeters: 0.02,
+    clearanceM: 0.02,
     optTier: 'G-OPT12',
     hasSplitSkirt: true,
-    materialId: 'fabric',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: GRID_VS },
+    materialId: 'silk',
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VOXEL_M },
   });
+  const drawBatches = handle.stats?.drawBatches ?? handle.stats?.drawCalls ?? MAT_KEYS.length;
   return {
     ...handle,
-    grid: vg,
-    materialKeys: RANGER_MATS,
+    stats: { ...handle.stats, drawBatches },
+    wearable,
+    grid,
+    materialKeys: MAT_KEYS,
     dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: GRID_VS },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: GRID_VS },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VOXEL_M },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: VOXEL_M },
   };
 }
 

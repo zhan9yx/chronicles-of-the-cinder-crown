@@ -1,15 +1,14 @@
 /**
  * @file src/content/packs/wardrobe/wave17b_v2/c11_wdb_catfolk_earslot_hoodcape.js
- * Wave-17B V2 Handcrafted Headwear (G-OPT1, L2): Catfolk Ear-Slotted Hooded Shortcape.
- * Contoured rounded/pointed cowl hood with dual clearly visible carved leather-trimmed cat ear slots,
- * flared shoulder mantle drape, leather throat clasp, and sweeping pointed tail tip.
+ * Wave-27C Hero Wearable v3 Headwear (L2): Catfolk Ear-Slotted Hooded Shortcape.
+ * Contoured sea-teal cowl hood with twin unmistakably open carved feline ear cutouts
+ * framed by fur-and-silk cuffs, flared shoulder shortcape, brass throat clasp, and swept tail tip.
  * Zero three imports. Lazy build export. Zero U+00B7/emoji.
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
-  makeScaledPaint,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
   normalizeHexNumber,
@@ -17,16 +16,14 @@ import {
   hexNumberToString,
 } from '../../../../avatar/HumanoidBodyCage.js';
 
-const HOOD_ID = 'c11_wdb_catfolk_earslot_hoodcape';
-const VS_M = 0.01;
-const CLEAR_M = 0.023;
-const HOOD_MATS = Object.freeze(['fabric', 'leather', 'brass']);
-const SAFE_Z = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const ITEM_ID = 'c11_wdb_catfolk_earslot_hoodcape';
+const UNIT_M = 0.01;
+const MAT_LIST = Object.freeze(['fabric', 'silk', 'fur', 'brass']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: HOOD_ID,
-  entryId: HOOD_ID,
+  schemaVersion: 3,
+  id: ITEM_ID,
+  entryId: ITEM_ID,
   label: 'Catfolk Ear-Slotted Hooded Shortcape',
   labelZh: '猫裔开耳兜帽短披肩',
   hostSlot: 'headwear_hat',
@@ -34,21 +31,21 @@ export const ASSET_ENTRY = Object.freeze({
   mountSlots: Object.freeze(['hat']),
   layer: 2,
   layerToken: 'L2',
-  shellOffsetMeters: CLEAR_M,
-  clearanceM: CLEAR_M,
+  shellOffsetMeters: 0.023,
+  clearanceM: 0.023,
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
-  voxelSizeMeters: VS_M,
+  voxelSizeMeters: UNIT_M,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['head']),
+  requiredBones: Object.freeze(['head', 'neck', 'chest']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze([]),
-  preserveMask: SAFE_Z,
+  preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   declaredOpenings: Object.freeze(['head_socket', 'face_opening', 'ear_slot.L', 'ear_slot.R']),
   hairCoexistence: Object.freeze({ supportedVariants: Object.freeze(['hair.under_hat']) }),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/wardrobe/civilian_wardrobe_17race_b/mastercraftPart1.js',
@@ -56,190 +53,295 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function mixHoodPalette(opts) {
+function mixHoodTones(opts) {
   const d = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
-  const teal = normalizeHexNumber(d.primary, 0x2c4c4f);
-  const trim = normalizeHexNumber(d.secondary, 0x5c3e2c);
+  const teal = normalizeHexNumber(d.primary, 0x2b5559);
+  const trim = normalizeHexNumber(d.secondary, 0x62422e);
+  const fur = normalizeHexNumber(d.accent, 0xd9cbb8);
   const brass = normalizeHexNumber(d.metal, 0xd4a44a);
   return {
     primary: hexNumberToString(teal),
     secondary: hexNumberToString(trim),
-    accent: hexNumberToString(brass),
+    accent: hexNumberToString(fur),
     metal: hexNumberToString(brass),
-    leather: hexNumberToString(trim),
-    rgb: { teal, tealSh: scaleLinearHex(teal, 0.68), tealHi: scaleLinearHex(teal, 1.22), trim, trimHi: scaleLinearHex(trim, 1.28), brass },
+    teal,
+    tealDk: scaleLinearHex(teal, 0.70),
+    tealHi: scaleLinearHex(teal, 1.22),
+    trim,
+    trimHi: scaleLinearHex(trim, 1.24),
+    fur,
+    furDk: scaleLinearHex(fur, 0.80),
+    brass,
   };
 }
 
-export function build(options = {}) {
-  const cfg = options && typeof options === 'object' ? options : {};
-  const lodLv = cfg.lod === 1 ? 1 : 0;
-  const pal = mixHoodPalette(cfg);
+function modulateColor(hex, x, y, z) {
+  const wave = Math.sin(x * 0.7 + y * 0.5 + z * 0.6) * 0.045;
+  const grain = (((x * 31 ^ y * 17 ^ z * 13) & 7) - 3.5) * 0.011;
+  const s = 1.0 + wave + grain;
+  const r = Math.max(0, Math.min(255, Math.round(((hex >> 16) & 255) * s)));
+  const g = Math.max(0, Math.min(255, Math.round(((hex >> 8) & 255) * s)));
+  const b = Math.max(0, Math.min(255, Math.round((hex & 255) * s)));
+  return (r << 16) | (g << 8) | b;
+}
 
-  const vg = new VoxelCraftGrid(44, 42, 48, { voxelSizeMeters: VS_M, materialKeys: HOOD_MATS });
-  const pTeal = makeScaledPaint('silk', pal.rgb.teal, VS_M, { blendBase: 0.44 });
-  const pSh = makeScaledPaint('silk', pal.rgb.tealSh, VS_M, { blendBase: 0.48 });
-  const pHi = makeScaledPaint('silk', pal.rgb.tealHi, VS_M, { blendBase: 0.40 });
-  const pTrim = makeScaledPaint('timber', pal.rgb.trim, VS_M, { blendBase: 0.42 });
-  const pTrimHi = makeScaledPaint('timber', pal.rgb.trimHi, VS_M, { blendBase: 0.36 });
-  const pBrass = makeScaledPaint('metal', pal.rgb.brass, VS_M, { blendBase: 0.24 });
+function isInsideEarAperture(dx, y, zAbs) {
+  if (y < 179 || y > 188) return false;
+  const ax = Math.abs(dx);
+  // Twin symmetrical feline ear cutouts placed cleanly on upper left/right crown
+  const ex = (ax - 5.6) / 2.6;
+  const ez = (zAbs - 0.5) / 3.4;
+  return ex * ex + ez * ez <= 1.0;
+}
 
-  const midX = 22;
-  const midZ = 23;
-  const dot = (x, y, z, c, m) => {
+function isOnEarCuffRing(dx, y, zAbs) {
+  if (y < 178 || y > 188) return false;
+  const ax = Math.abs(dx);
+  const ex = (ax - 5.6) / 2.6;
+  const ez = (zAbs - 0.5) / 3.4;
+  const d2 = ex * ex + ez * ez;
+  return d2 > 1.0 && d2 <= 2.35;
+}
+
+function constructCatfolkHood(opts) {
+  const pal = mixHoodTones(opts);
+  const store = new Map();
+  const cx = -0.5;
+  const cz = -1.0;
+
+  const setVox = (x, y, z, color, material, bone, region) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (ix >= 2 && ix < 42 && iy >= 2 && iy < 40 && iz >= 2 && iz < 46) vg.set(ix, iy, iz, c, m);
+    if (iy < 0) return;
+    store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: color & 0xffffff, material, bone, region });
   };
 
-  // Helper: test whether world voxel falls inside either left/right carved cat-ear slot aperture
-  const earSlotDist = (x, y, z) => {
-    const ax = Math.abs(x - midX);
-    // Ear slots sit high on the crown sides, angled gently forward for clear 3/4 & top-down readability
-    const ex = (ax - 7.0) / 2.2;
-    const ez = (z - (midZ + 1.0)) / 3.0;
-    return ex * ex + ez * ez;
-  };
+  // Flared shoulder shortcape collar (y = 147..156) clearing neck and shoulders completely
+  for (let y = 147; y <= 156; y += 1) {
+    const k = (y - 147) / 9;
+    const rx = 18.8 - k * 6.8;
+    const rz = 14.8 - k * 4.4;
+    const bone = y <= 149 ? 'chest' : 'neck';
+    const region = y <= 149 ? 'CHEST' : 'NECK';
 
-  // Lower flared shortcape cowl collar wrapping neck/shoulders cleanly (y=4..12)
-  for (let y = 4; y <= 12; y += 1) {
-    const k = (y - 4) / 8;
-    const rx = 18.2 - k * 4.4;
-    const rz = 16.0 - k * 3.0;
-    for (let z = Math.floor(midZ - rz - 1); z <= Math.ceil(midZ + rz + 1); z += 1) {
-      for (let x = Math.floor(midX - rx - 1); x <= Math.ceil(midX + rx + 1); x += 1) {
-        const dx = x - midX;
-        const dz = z - midZ;
+    for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
+      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
+        const dx = x - cx;
+        const dz = z - cz;
         if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-        if ((dx / (rx - 2.4)) ** 2 + (dz / (rz - 2.4)) ** 2 < 1.0) continue;
-        // Front throat notch with brass toggle clasp
-        if (dz > 6 && Math.abs(dx) < 3.4) {
-          if (y === 8 && Math.abs(dx) <= 3.5) dot(x, y, z, pBrass(x, y, z), 3);
-          continue;
+        if ((dx / (rx - 2.3)) ** 2 + (dz / (rz - 2.3)) ** 2 < 1.0) continue;
+        if (y >= 156 && dz > 3.5 && Math.abs(dx) < 5.8) continue;
+
+        // Subtle front throat V-notch with brass toggle clasp bridge
+        if (dz > 5.0 && Math.abs(dx) < 3.0 && y <= 151) continue;
+
+        if (y <= 148) {
+          setVox(x, y, z, modulateColor(pal.trim, x, y, z), 'silk', bone, region);
+        } else {
+          const base = dz < -3.0 ? pal.tealDk : pal.teal;
+          setVox(x, y, z, modulateColor(base, x, y, z), 'fabric', bone, region);
         }
-        const edge = y <= 5;
-        dot(x, y, z, edge ? pTrim(x, y, z) : (dz < 0 ? pSh(x, y, z) : pTeal(x, y, z)), edge ? 2 : 1);
       }
     }
   }
 
-  for (let x = midX - 4; x <= midX + 4; x += 1) {
-    dot(x, 8, midZ + 12, pBrass(x, 8, midZ + 12), 3);
-    dot(x, 8, midZ + 13, pBrass(x, 8, midZ + 13), 3);
+  // Brass toggle clasp bar bridging the throat opening (y = 152..154)
+  for (let dx = -4; dx <= 4; dx += 1) {
+    const czBar = Math.round(cz + 11.2 - Math.abs(dx) * 0.25);
+    setVox(cx + dx, 152, czBar, pal.brass, 'brass', 'neck', 'NECK');
+    setVox(cx + dx, 153, czBar, pal.brass, 'brass', 'neck', 'NECK');
+    if (Math.abs(dx) <= 1) {
+      setVox(cx + dx, 154, czBar + 1, pal.brass, 'brass', 'neck', 'NECK');
+    }
   }
 
-  // Contoured rounded & pointed cowl hood dome (y=11..35) curving back gracefully into a hood point
-  // Carves TWO unmistakable open cat-ear slots on the upper crown (y>=24) framed by raised leather rims
-  for (let y = 11; y <= 35; y += 1) {
-    const u = (y - 11) / 24;
-    // Smooth cowl dome taper: full width through head region, then graceful dome curve into a peak
-    const dome = u < 0.35
+  // Contoured hood dome (y = 157..188) with twin real carved cat-ear apertures
+  for (let y = 157; y <= 188; y += 1) {
+    const u = (y - 157) / 31;
+    const domeScale = u < 0.48
       ? 1.0
-      : Math.max(0.14, Math.cos(((u - 0.35) / 0.65) * (Math.PI * 0.46)));
-    const zBack = -Math.pow(u, 1.55) * 9.0;
-    const rx = 13.8 * dome;
-    const rz = 13.4 * (u < 0.35 ? 1.0 : Math.max(0.22, Math.cos(((u - 0.35) / 0.65) * (Math.PI * 0.42))));
-    const wall = u > 0.85 ? Math.max(rx, rz) : 2.3;
-    const inRx = Math.max(0.0, rx - wall);
-    const inRz = Math.max(0.0, rz - wall);
-    const isApex = y >= 32;
+      : Math.max(0.22, Math.cos(((u - 0.48) / 0.52) * Math.PI * 0.46));
+    const backCurve = -Math.pow(u, 1.55) * 6.8;
+    const rx = 13.6 * domeScale;
+    const rz = 14.8 * (u < 0.48 ? 1.0 : Math.max(0.28, Math.cos(((u - 0.48) / 0.52) * Math.PI * 0.42)));
+    const isApex = y >= 186;
+    const headInRx = isApex ? 0 : Math.max(11.3, rx - 2.2);
+    const headInRz = isApex ? 0 : Math.max(13.0, rz - 2.2);
 
-    for (let z = Math.floor(midZ + zBack - rz - 1); z <= Math.ceil(midZ + zBack + rz + 1); z += 1) {
-      for (let x = Math.floor(midX - rx - 1); x <= Math.ceil(midX + rx + 1); x += 1) {
-        const dx = x - midX;
-        const dz = z - (midZ + zBack);
-        const qO = (dx / rx) ** 2 + (dz / rz) ** 2;
-        if (qO > 1.0) continue;
-        if (!isApex && inRx > 0.5 && inRz > 0.5) {
-          const qI = (dx / inRx) ** 2 + (dz / inRz) ** 2;
-          if (qI < 1.0) continue;
+    for (let z = Math.floor(cz + backCurve - rz - 1); z <= Math.ceil(cz + backCurve + rz + 1); z += 1) {
+      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
+        const dx = x - cx;
+        const dz = z - (cz + backCurve);
+        if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
+
+        if (!isApex) {
+          if (y <= 183) {
+            if (((x - cx) / headInRx) ** 2 + ((z - cz) / headInRz) ** 2 < 1.0) continue;
+          } else {
+            const innerR = Math.max(1.2, rx - 2.2);
+            const innerZ = Math.max(1.2, rz - 2.2);
+            if ((dx / innerR) ** 2 + (dz / innerZ) ** 2 < 1.0) continue;
+          }
         }
 
-        // Arched front face opening with gentle brow peak
-        const faceTopY = 25.0 - (Math.abs(dx) / 8.0) ** 2 * 3.0;
-        if (dz > 3.6 && y <= faceTopY && Math.abs(dx) < 7.8) continue;
+        // Arched front face opening exposing catfolk face
+        const browY = 177.0 - (Math.abs(dx) / 8.4) ** 2 * 3.0;
+        if (dz > 4.2 && y <= browY && Math.abs(dx) < 8.2) continue;
 
-        // Dual clearly carved through-holes for cat ears on the upper curved crown (y=24..34)
-        const ed = earSlotDist(x, y, z);
-        if (y >= 24 && y <= 34 && ed < 1.0) continue;
+        // Carve twin real through-cutouts for feline ears in upper crown
+        const zFromHead = z - cz;
+        if (isInsideEarAperture(dx, y, zFromHead)) continue;
 
-        const isFaceRim = dz > 3.0 && Math.abs(dx) <= 8.6 && y <= faceTopY + 1.4 && (Math.abs(dx) >= 6.8 || y >= faceTopY - 0.8);
-        const isEarRim = y >= 23 && y <= 34 && ed >= 1.0 && ed <= 2.3;
-        const isSeam = Math.abs(dx) <= 0.7 && dz < -1.0 && y >= 20;
-        let col = y >= 28 ? pHi(x, y, z) : (dz < -2 ? pSh(x, y, z) : pTeal(x, y, z));
-        let mat = 1;
-        if (isFaceRim || isEarRim) { col = isEarRim ? pTrimHi(x, y, z) : pTrim(x, y, z); mat = 2; }
-        else if (isSeam) { col = pSh(x, y, z); mat = 1; }
-        dot(x, y, z, col, mat);
+        const onEarRim = isOnEarCuffRing(dx, y, zFromHead);
+        const onFaceRim = dz > 3.6 && y <= browY + 1.5 && (Math.abs(dx) >= 7.0 || y >= browY - 1.0);
+        const onRidge = Math.abs(dx) <= 0.7 && dz < -3.0 && y >= 166;
+
+        if (onEarRim) {
+          const isBrassStitch = y % 3 === 0 && (Math.round(Math.abs(dx) + zFromHead) % 3 === 0);
+          const col = isBrassStitch ? pal.brass : modulateColor(y >= 184 ? pal.fur : pal.trimHi, x, y, z);
+          const mat = isBrassStitch ? 'brass' : (y >= 184 ? 'fur' : 'silk');
+          setVox(x, y, z, col, mat, 'head', 'HEAD');
+        } else if (onFaceRim) {
+          setVox(x, y, z, modulateColor(pal.fur, x, y, z), 'fur', 'head', 'HEAD');
+        } else if (onRidge) {
+          setVox(x, y, z, modulateColor(pal.tealHi, x, y, z), 'fabric', 'head', 'HEAD');
+        } else {
+          const base = y >= 181 ? pal.tealHi : (dz < -4 ? pal.tealDk : pal.teal);
+          setVox(x, y, z, modulateColor(base, x, y, z), 'fabric', 'head', 'HEAD');
+        }
       }
     }
   }
 
-  // Smooth leather-bound stitched cat-ear slot cuffs around BOTH ear apertures (visible from all 6 views!)
+  // Sculpted raised fur-and-silk cat ear cuffs framing BOTH open ear apertures
   for (const sgn of [-1, 1]) {
-    const ecX = midX + sgn * 7.0;
-    const ecZ = midZ + 1.0;
-    for (let deg = 0; deg < 360; deg += 8) {
+    const ecX = cx + sgn * 5.6;
+    const ecZ = cz + 0.5;
+    for (let deg = 0; deg < 360; deg += 10) {
       const th = (deg * Math.PI) / 180;
-      const rx = 2.6;
-      const rz = 3.4;
-      const px = ecX + Math.cos(th) * rx;
-      const pz = ecZ + Math.sin(th) * rz;
-      // Follow the sloping crown contour height so each leather collar hugs the hood dome smoothly
-      const distOut = Math.abs(px - midX);
-      const baseCrownY = Math.round(32.0 - Math.max(0, distOut - 4.5) * 0.85 - (pz < ecZ ? (ecZ - pz) * 0.45 : 0));
+      const px = ecX + Math.cos(th) * 3.0;
+      const pz = ecZ + Math.sin(th) * 3.8;
+      const distOut = Math.abs(px - cx);
+      const cuffY = Math.round(186.2 - Math.max(0, distOut - 4.0) * 0.9 - Math.max(0, ecZ - pz) * 0.35);
       for (let h = -2; h <= 0; h += 1) {
-        const py = baseCrownY + h;
-        const isStitch = h === 0 && (deg % 64 === 0);
-        dot(px, py, pz, isStitch ? pBrass(px, py, pz) : (h === 0 ? pTrimHi(px, py, pz) : pTrim(px, py, pz)), isStitch ? 3 : 2);
+        const py = cuffY + h;
+        const isDot = h === 0 && deg % 60 === 0;
+        const col = isDot ? pal.brass : (h === 0 ? modulateColor(pal.fur, px, py, pz) : modulateColor(pal.trim, px, py, pz));
+        const mat = isDot ? 'brass' : (h === 0 ? 'fur' : 'silk');
+        setVox(px, py, pz, col, mat, 'head', 'HEAD');
       }
     }
   }
 
-  // Contoured swept pointed hood tail drape curving smoothly from the dome apex (y=34 -> y=17)
-  for (let i = 0; i <= 15; i += 1) {
-    const t = i / 15;
-    const z = midZ - 8.5 - t * 11.5;
-    const y = 34.0 - Math.pow(t, 0.88) * 16.5;
-    const r = Math.max(1.1, 3.8 * (1 - t * 0.72));
+  // Sweeping pointed hood tail curving cleanly backward from apex with brass tassel
+  for (let i = 0; i <= 14; i += 1) {
+    const t = i / 14;
+    const z = cz - 7.5 - t * 11.5;
+    const y = 186.5 - Math.pow(t, 0.88) * 16.0;
+    const r = Math.max(1.0, 3.6 * (1 - t * 0.72));
     for (let dx = -Math.ceil(r); dx <= Math.ceil(r); dx += 1) {
       for (let dy = -Math.ceil(r * 0.85); dy <= Math.ceil(r * 0.85); dy += 1) {
-        if ((dx / r) ** 2 + (dy / (r * 0.85)) ** 2 <= 1.0) {
-          const isTassel = i >= 12;
-          const isRidge = i < 12 && Math.abs(dx) <= 0.7 && dy >= 0;
-          dot(midX + dx, y + dy, z, isTassel ? pBrass(midX + dx, y + dy, z) : (isRidge ? pHi(midX + dx, y + dy, z) : pSh(midX + dx, y + dy, z)), isTassel ? 3 : 1);
-        }
+        if ((dx / r) ** 2 + (dy / (r * 0.85)) ** 2 > 1.0) continue;
+        const tassel = i >= 12;
+        const col = tassel ? pal.brass : modulateColor(dy > 0 ? pal.tealHi : pal.tealDk, cx + dx, y + dy, z);
+        setVox(cx + dx, y + dy, z, col, tassel ? 'brass' : 'fabric', 'head', 'HEAD');
       }
     }
   }
 
-  const handle = buildCraftAssetHandle(HOOD_ID, vg, {
-    lodLevel: lodLv,
-    id: HOOD_ID,
-    entryId: HOOD_ID,
+  const byBone = new Map();
+  for (const v of store.values()) {
+    if (!byBone.has(v.bone)) byBone.set(v.bone, []);
+    byBone.get(v.bone).push(v);
+  }
+  return {
+    pal,
+    all: [...store.values()],
+    parts: [...byBone.entries()].map(([bone, voxels]) => ({ bone, voxels })),
+  };
+}
+
+function makeCraftGrid(voxels, lodLevel) {
+  const idxMap = { fabric: 1, silk: 2, fur: 3, brass: 4 };
+  let src = voxels;
+  if (lodLevel >= 1) {
+    const m = new Map();
+    for (const v of voxels) {
+      const bx = Math.floor(v.x / 2);
+      const by = Math.floor(v.y / 2);
+      const bz = Math.floor(v.z / 2);
+      const key = `${bx},${by},${bz}`;
+      if (!m.has(key)) m.set(key, { x: bx, y: by, z: bz, color: v.color, material: v.material });
+    }
+    src = [...m.values()];
+  }
+
+  let minX = Infinity, maxX = -Infinity;
+  let minY = Infinity, maxY = -Infinity;
+  let minZ = Infinity, maxZ = -Infinity;
+  for (const v of src) {
+    minX = Math.min(minX, v.x); maxX = Math.max(maxX, v.x);
+    minY = Math.min(minY, v.y); maxY = Math.max(maxY, v.y);
+    minZ = Math.min(minZ, v.z); maxZ = Math.max(maxZ, v.z);
+  }
+
+  const g = new VoxelCraftGrid(
+    Math.max(4, maxX - minX + 5),
+    Math.max(4, maxY - minY + 5),
+    Math.max(4, maxZ - minZ + 5),
+    { voxelSizeMeters: lodLevel >= 1 ? UNIT_M * 2 : UNIT_M, materialKeys: MAT_LIST }
+  );
+  for (const v of src) {
+    g.set(v.x - minX + 2, v.y - minY + 2, v.z - minZ + 2, v.color, idxMap[v.material] || 1);
+  }
+  return g;
+}
+
+export function buildVisual(options = {}) {
+  const cfg = options && typeof options === 'object' ? options : {};
+  const { pal, all, parts } = constructCatfolkHood(cfg);
+  const wearable = {
+    id: ITEM_ID,
+    name: ASSET_ENTRY.label,
+    voxelSizeMeters: UNIT_M,
+    hostSlot: 'headwear_hat',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'hat',
+    layer: 2,
+    occludesBodyRegions: [],
+    wearableParts: parts,
+  };
+  if (cfg.mode === 'wearable') return wearable;
+
+  const lodLevel = cfg.lodLevel >= 1 || cfg.lod >= 1 ? 1 : 0;
+  const grid = makeCraftGrid(all, lodLevel);
+  const handle = buildCraftAssetHandle(ITEM_ID, grid, {
+    lodLevel: 0,
+    id: ITEM_ID,
+    entryId: ITEM_ID,
     slot: 'headwear_hat',
     hostSlot: 'headwear_hat',
     mountSlots: ['hat'],
     layer: 2,
-    shellOffsetMeters: CLEAR_M,
-    clearanceM: CLEAR_M,
+    shellOffsetMeters: 0.023,
+    clearanceM: 0.023,
     optTier: 'G-OPT1',
     materialId: 'fabric',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS_M },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT_M },
   });
+
   return {
     ...handle,
-    grid: vg,
-    materialKeys: HOOD_MATS,
+    wearable,
+    grid,
+    materialKeys: MAT_LIST,
     dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS_M },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: VS_M },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT_M },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT_M },
   };
 }
 
-export function buildVisual(options = {}) {
-  return build(options);
-}
-
-export default ASSET_ENTRY;
+export const build = buildVisual;
+export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };

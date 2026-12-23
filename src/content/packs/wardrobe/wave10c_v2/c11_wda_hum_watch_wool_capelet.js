@@ -1,147 +1,276 @@
 /**
  * @file src/content/packs/wardrobe/wave10c_v2/c11_wda_hum_watch_wool_capelet.js
- * Wave-10C V2 Handcrafted Cloak (G-OPT13, L4): City Watch Wool Capelet.
- * Short flared military shoulder capelet with scalloped lower hem, leather throat strap, brass lion badge + XPBD panel.
+ * Wave-27E Hero Wearable v3 Cloak (L4): City Watch Wool Capelet.
+ * Short flared military shoulder capelet with scalloped lower hem, crimson braid piping,
+ * woven throat strap, and embossed brass lion badge.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import { normalizeHexNumber, scaleLinearHex, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
 
 const WCP_ID = 'c11_wda_hum_watch_wool_capelet';
 const STEP = 0.01;
-const CLEAR = 0.064;
-const W_MATS = Object.freeze(['fabric', 'leather', 'brass']);
-const PROTECTED = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
-
-const DRAPE = Object.freeze([
-  Object.freeze({
-    id: 'watch_wool_capelet_drape',
-    socketId: 'cape.root',
-    anchorBones: Object.freeze(['spine', 'chest']),
-    anchorOffset: Object.freeze([0, 0.02, -0.14]),
-    widthM: 0.42,
-    heightM: 0.46,
-    pinnedEdge: 'top',
-    gridSize: Object.freeze([7, 8]),
-    thicknessM: 0.007,
-    minClearanceM: 0.032,
-    maxBackwardPenetrationM: 0,
-    collisionCapsules: Object.freeze(['neck', 'chest', 'spine']),
-    stiffness: 0.85,
-    damping: 0.24,
-    windDrag: 0.28,
-    materialId: 'fabric',
-  }),
-]);
+const W_MATS = Object.freeze(['fabric', 'silk', 'brass']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: WCP_ID,
   entryId: WCP_ID,
   label: 'City Watch Wool Capelet',
   labelZh: '守夜队呢料短披肩',
   hostSlot: 'cloak_backpiece',
   slot: 'cloak_backpiece',
+  mountSlot: 'cape',
   mountSlots: Object.freeze(['cape']),
   layer: 4,
   layerToken: 'L4',
-  shellOffsetMeters: CLEAR,
-  clearanceM: CLEAR,
+  voxelSizeMeters: STEP,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
+  materialId: 'fabric',
+  shellOffsetMeters: 0.03,
+  clearanceM: 0.03,
   optTier: 'G-OPT13',
   hasSplitSkirt: false,
   hasDynamicCloth: true,
-  voxelSizeMeters: STEP,
-  materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['spine', 'chest', 'shoulder.L', 'shoulder.R']),
+  requiredBones: Object.freeze(['chest']),
   requiredSockets: Object.freeze(['cape.root']),
-  coverageMask: Object.freeze([]),
-  preserveMask: PROTECTED,
+  coverageMask: Object.freeze(['BACK']),
+  preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   declaredOpenings: Object.freeze(['neck_window', 'front_open']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
-  clothParts: DRAPE,
-  sourceRefPath: 'src/content/packs/wardrobe/civilian_wardrobe_17race_a/mastercraftPart1.js',
+  clothPanel: Object.freeze({ pinnedEdge: 'top', minClearanceM: 0.025 }),
+  sourceRefPath: 'src/content/packs/wardrobe/wave10c_v2/c11_wda_hum_watch_wool_capelet.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function watchColors(cfg) {
+function watchPalette(cfg) {
   const src = cfg?.dyePalette && typeof cfg.dyePalette === 'object' ? cfg.dyePalette : {};
   const wool = normalizeHexNumber(src.primary, 0x2a3f59);
   const braid = normalizeHexNumber(src.secondary, 0x8f2c2c);
   const badge = normalizeHexNumber(src.metal, 0xdcb44a);
-  const strap = normalizeHexNumber(src.leather, 0x452d1c);
   return {
     primary: hexNumberToString(wool),
     secondary: hexNumberToString(braid),
     accent: hexNumberToString(badge),
     metal: hexNumberToString(badge),
-    leather: hexNumberToString(strap),
-    hex: { wool, woolDark: scaleLinearHex(wool, 0.65), braid, badge, strap },
+    woolShades: [
+      scaleLinearHex(wool, 1.22),
+      scaleLinearHex(wool, 1.12),
+      scaleLinearHex(wool, 1.03),
+      wool,
+      scaleLinearHex(wool, 0.85),
+      scaleLinearHex(wool, 0.70),
+    ],
+    braidShades: [
+      scaleLinearHex(braid, 1.22),
+      scaleLinearHex(braid, 1.08),
+      braid,
+      scaleLinearHex(braid, 0.76),
+    ],
+    badgeShades: [
+      scaleLinearHex(badge, 1.16),
+      scaleLinearHex(badge, 1.04),
+      badge,
+      scaleLinearHex(badge, 0.74),
+    ],
   };
 }
 
-export function build(options = {}) {
-  const req = options && typeof options === 'object' ? options : {};
-  const lod = req.lod === 1 ? 1 : 0;
-  const pal = watchColors(req);
-  const g = new VoxelCraftGrid(58, 36, 40, { voxelSizeMeters: STEP, materialKeys: W_MATS });
-  const cWool = makeScaledPaint('silk', pal.hex.wool, STEP, { blendBase: 0.45 });
-  const cDark = makeScaledPaint('silk', pal.hex.woolDark, STEP, { blendBase: 0.48 });
-  const cBraid = makeScaledPaint('silk', pal.hex.braid, STEP, { blendBase: 0.36 });
-  const cStrap = makeScaledPaint('timber', pal.hex.strap, STEP, { blendBase: 0.42 });
-  const cBadge = makeScaledPaint('metal', pal.hex.badge, STEP, { blendBase: 0.24 });
+function sculptWatchCapelet(pal) {
+  const out = new Map();
+  const add = (x, y, z, color, material, region, cloth) => {
+    const v = { x, y, z, color, material, bone: 'chest', region };
+    if (cloth) v.cloth = true;
+    out.set(`${x},${y},${z}`, v);
+  };
 
-  const cx = 29;
-  const cz = 19;
-  for (let y = 4; y <= 31; y += 1) {
-    const frac = (31 - y) / 27;
-    const rx = 11.4 + Math.pow(frac, 0.85) * 15.8;
-    const rz = 10.6 + Math.pow(frac, 0.85) * 6.8;
-    for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        const ang = Math.atan2(dz, dx);
-        const scallop = y <= 7 ? Math.sin(ang * 8) * 1.4 : 0;
-        if (y - scallop < 4.5) continue;
-        if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-        if ((dx / Math.max(2, rx - 2.3)) ** 2 + (dz / Math.max(2, rz - 2.3)) ** 2 < 1.0) continue;
-        if (dz > 3 && y < 24 && Math.abs(dx) < 5.5 + frac * 6.5) continue;
-
-        const isThroatStrap = dz > 0 && y >= 25 && y <= 27 && Math.abs(dx) <= 7.5;
-        const isLionBadge = isThroatStrap && Math.abs(dx) <= 2.2;
-        const isHemBraid = y <= 8 && dz < 4;
-        const isShoulderPiping = y >= 29;
-        let col = cWool(x, y, z);
-        let m = 1;
-        if (isLionBadge) { col = cBadge(x, y, z); m = 3; }
-        else if (isThroatStrap) { col = cStrap(x, y, z); m = 2; }
-        else if (isHemBraid || isShoulderPiping) { col = cBraid(x, y, z); m = 1; }
-        else if (dz < 0 && Math.abs(dx) % 5 === 0) { col = cDark(x, y, z); m = 1; }
-        if (x >= 2 && x < 56 && y >= 2 && y < 34 && z >= 2 && z < 38) g.set(x, y, z, col, m);
+  // Structured military shoulder yoke & crimson-piped collar (y 149..152)
+  for (let y = 149; y <= 152; y += 1) {
+    const zLimit = y >= 151 ? -8 : 11;
+    const rx = 16.0 - (y - 149) * 0.9;
+    const rz = 12.0;
+    for (let x = -17; x <= 16; x += 1) {
+      const ax = Math.abs(x + 0.5);
+      for (let z = -14; z <= zLimit; z += 1) {
+        if (z > -8 && z < 4 && ax < 7.6) continue;
+        if (y === 149 && z > -12 && z < 11) continue;
+        if (y === 152 && ax > 13.5) continue;
+        if (z > -3 && ((ax / rx) ** 2 + ((z + 1) / rz) ** 2) > 1.0) continue;
+        const block = Math.abs(Math.floor(x / 3) + y) % 5;
+        const isPiping = y === 152 || ax >= rx - 1.4;
+        const isBrassStud = y === 151 && z >= 8 && z <= 10 && ax >= 11.5 && ax <= 13.5;
+        if (isBrassStud) {
+          add(x, y, z, pal.badgeShades[0], 'brass', 'CHEST', false);
+        } else if (isPiping) {
+          add(x, y, z, pal.braidShades[block % pal.braidShades.length], 'silk', z > 0 ? 'CHEST' : 'BACK', false);
+        } else {
+          add(x, y, z, pal.woolShades[block], 'fabric', z > 0 ? 'CHEST' : 'BACK', false);
+        }
       }
     }
   }
 
-  const handle = buildCraftAssetHandle(WCP_ID, g, {
+  // Front military throat strap with embossed brass lion badge (y 143..149, z 11..12)
+  for (let y = 143; y <= 149; y += 1) {
+    const span = y >= 147 ? 8 : 6;
+    for (let x = -span; x < span; x += 1) {
+      const ax = Math.abs(x + 0.5);
+      const isBadge = y >= 144 && y <= 148 && ax <= 2.5;
+      const isEdge = y === 143 || ax >= span - 1;
+      if (isBadge) {
+        const bi = Math.abs(x + y) % pal.badgeShades.length;
+        add(x, y, 11, pal.badgeShades[bi], 'brass', 'CHEST', false);
+        if (ax <= 1.5 && y >= 145 && y <= 147) {
+          add(x, y, 12, pal.badgeShades[0], 'brass', 'CHEST', false);
+        }
+      } else if (y >= 145 || ax >= span - 2) {
+        add(
+          x, y, 11,
+          isEdge ? pal.braidShades[Math.abs(x) % pal.braidShades.length] : pal.woolShades[Math.abs(x + y) % 5],
+          isEdge ? 'silk' : 'fabric',
+          'CHEST',
+          false,
+        );
+      }
+    }
+  }
+
+  // Back shoulder connector yoke (y 136..149, z -14..-12)
+  for (let y = 136; y <= 149; y += 1) {
+    for (let x = -16; x <= 15; x += 1) {
+      const ax = Math.abs(x + 0.5);
+      if (ax > 15.5) continue;
+      for (let z = -14; z <= -12; z += 1) {
+        const isPiping = y >= 148 || ax >= 14.2;
+        const idx = Math.abs(Math.floor(x / 3) + Math.floor(y / 3)) % 5;
+        add(
+          x, y, z,
+          isPiping ? pal.braidShades[idx % pal.braidShades.length] : pal.woolShades[idx],
+          isPiping ? 'silk' : 'fabric',
+          'BACK',
+          z <= -14 && y <= 146,
+        );
+      }
+    }
+  }
+
+  // Flared pleated watch wool capelet with scalloped crimson-bordered hem (y 98..146, cloth: true, z <= -14)
+  for (let y = 98; y <= 146; y += 1) {
+    const t = (146 - y) / 48;
+    const halfW = 15.2 + Math.pow(t, 0.9) * 5.8;
+    const zBack = -14.8 - Math.pow(t, 0.9) * 4.4;
+    for (let x = -22; x <= 21; x += 1) {
+      const dx = x + 0.5;
+      const ax = Math.abs(dx);
+      if (ax > halfW) continue;
+      const scallop = Math.round(Math.abs(Math.sin(dx * 0.42)) * 3.2);
+      const bottomY = 98 + scallop;
+      if (y < bottomY) continue;
+      const fold = Math.sin(dx * 0.65) * (0.4 + t * 0.8);
+      const z = Math.min(-14, Math.round(zBack + fold));
+      const isBorder = y <= bottomY + 2 || ax >= halfW - 1.3;
+      const isEmblem = y >= 118 && y <= 128 && ax <= 3.0 && (Math.abs(y - 123) + ax <= 4.5);
+      const isCenterPleat = Math.abs(dx) % 5 < 1.2 && !isBorder;
+      const idx = Math.abs(Math.floor((x + 22) / 2) + Math.floor(y / 4)) % 5;
+      if (isEmblem) {
+        add(x, y, z, pal.badgeShades[idx % pal.badgeShades.length], 'brass', 'BACK', true);
+      } else if (isBorder) {
+        add(x, y, z, pal.braidShades[idx % pal.braidShades.length], 'silk', 'BACK', true);
+      } else if (isCenterPleat) {
+        add(x, y, z, pal.woolShades[Math.min(4, idx + 1)], 'fabric', 'BACK', true);
+      } else {
+        add(x, y, z, pal.woolShades[idx], 'fabric', 'BACK', true);
+      }
+    }
+  }
+
+  return [...out.values()];
+}
+
+function rasterize(voxels, matList, lodLevel) {
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (const v of voxels) {
+    if (v.x < minX) minX = v.x;
+    if (v.y < minY) minY = v.y;
+    if (v.z < minZ) minZ = v.z;
+    if (v.x > maxX) maxX = v.x;
+    if (v.y > maxY) maxY = v.y;
+    if (v.z > maxZ) maxZ = v.z;
+  }
+  const div = lodLevel >= 1 ? 2 : 1;
+  const g = new VoxelCraftGrid(
+    Math.ceil((maxX - minX + 1) / div) + 2,
+    Math.ceil((maxY - minY + 1) / div) + 2,
+    Math.ceil((maxZ - minZ + 1) / div) + 2,
+    { voxelSizeMeters: STEP * div, materialKeys: matList },
+  );
+  const matId = new Map(matList.map((m, i) => [m, i + 1]));
+  for (const v of voxels) {
+    g.set(
+      Math.floor((v.x - minX) / div) + 1,
+      Math.floor((v.y - minY) / div) + 1,
+      Math.floor((v.z - minZ) / div) + 1,
+      v.color,
+      matId.get(v.material) || 1,
+    );
+  }
+  return g;
+}
+
+export function build(options = {}) {
+  const req = options && typeof options === 'object' ? options : {};
+  const lod = req.lodLevel ?? req.lod ?? 0;
+  const pal = watchPalette(req);
+  const voxels = sculptWatchCapelet(pal);
+
+  const wearable = {
+    id: WCP_ID,
+    name: WCP_ID,
+    voxelSizeMeters: STEP,
+    hostSlot: 'cloak_backpiece',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'cape',
+    layer: 4,
+    occludesBodyRegions: [],
+    clothPanel: { pinnedEdge: 'top', minClearanceM: 0.025 },
+    wearableParts: [{ bone: 'chest', voxels }],
+  };
+
+  if (req.mode === 'wearable') return wearable;
+
+  const grid = rasterize(voxels, W_MATS, lod);
+  const handle = buildCraftAssetHandle(WCP_ID, grid, {
     lodLevel: lod,
     id: WCP_ID,
     entryId: WCP_ID,
     slot: 'cloak_backpiece',
     hostSlot: 'cloak_backpiece',
+    mountSlot: 'cape',
     mountSlots: ['cape'],
     layer: 4,
-    shellOffsetMeters: CLEAR,
-    clearanceM: CLEAR,
-    optTier: 'G-OPT13',
-    hasDynamicCloth: true,
-    clothParts: DRAPE,
     materialId: 'fabric',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: STEP },
+    garmentMeta: { ...ASSET_ENTRY },
   });
-  return { ...handle, grid: g, materialKeys: W_MATS, dyePalette: pal, garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: STEP }, meta: { ...ASSET_ENTRY, voxelSizeMeters: STEP } };
+  const stats = {
+    ...handle.stats,
+    drawBatches: handle.stats?.drawBatches ?? handle.stats?.drawCalls ?? W_MATS.length,
+  };
+  return {
+    ...handle,
+    stats,
+    wearable,
+    grid,
+    materialKeys: W_MATS,
+    dyePalette: { primary: pal.primary, secondary: pal.secondary, accent: pal.accent, metal: pal.metal },
+    garmentMeta: { ...ASSET_ENTRY },
+    meta: { ...ASSET_ENTRY },
+  };
 }
 
 export const buildVisual = build;

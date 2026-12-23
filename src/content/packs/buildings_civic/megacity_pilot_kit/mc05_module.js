@@ -131,7 +131,7 @@ export const moduleMeta = Object.freeze({
   kitId,
   entryId,
   nameZh: '跨河三拱主石桥模块',
-  nameEn: 'Three-Arch Main Stone River/Harbor Bridge Module',
+  nameEn: 'Three-Arch Main Stone River and Harbor Bridge Module',
   tierRange: Object.freeze(['Tier 1', 'Tier 2']),
   nominalSizeM: Object.freeze([16, 12, 12]),
   voxelSizeMeters: VS,

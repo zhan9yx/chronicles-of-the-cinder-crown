@@ -1,201 +1,248 @@
 /**
  * @file src/content/packs/wardrobe/wave15a_v2/c7_cloth_scarf_hemp_sandwrap.js
- * Wave-15A V2 Handcrafted Upper Outfit (G-OPT13, L3): Hemp Sandwrap Scarf & Desert Tunic.
- * Sun-bleached coarse hemp desert sandwrap coiled in layered diagonal wraps over a breathable
- * sandstone traveler tunic with turquoise woven stripe accents, wood pin, and hoisted 16-field clothParts.
+ * Hero Wearable v3 (upper_outfit / outer_top, L3): Hemp Sandwrap Scarf.
+ * Sun-bleached coarse hemp desert sandwrap coiled in layered diagonal wraps around the neck
+ * and upper chest, pinned with a carved timber toggle and accented with turquoise woven stripes.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import { normalizeHexNumber, scaleLinearHex, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
 
 const SAND_ID = 'c7_cloth_scarf_hemp_sandwrap';
-const CELL = 0.01;
-const CLEAR_M = 0.032;
-const SAND_MATS = Object.freeze(['fabric', 'silk', 'timber', 'leather']);
-const KEEP = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
-
-const SAND_CLOTH = Object.freeze([Object.freeze({
-  id: 'hemp_sandwrap_trailing_end',
-  socketId: 'neck',
-  anchorBones: Object.freeze(['chest', 'shoulder.L', 'spine']),
-  anchorOffset: Object.freeze([-0.06, 0.01, -0.11]),
-  widthM: 0.22,
-  heightM: 0.40,
-  pinnedEdge: 'top',
-  gridSize: Object.freeze([7, 9]),
-  thicknessM: 0.012,
-  minClearanceM: 0.032,
-  maxBackwardPenetrationM: 0,
-  collisionCapsules: Object.freeze(['torso']),
-  stiffness: 0.62,
-  damping: 0.24,
-  windDrag: 0.46,
-  materialId: 'fabric',
-})]);
+const CELL_M = 0.01;
+const SAND_MATS = Object.freeze(['fabric', 'silk', 'timber']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: SAND_ID,
   entryId: SAND_ID,
   label: 'Hemp Sandwrap Scarf',
-  labelZh: '粗麻防沙围巾上装',
+  labelZh: '粗麻防沙围巾',
   hostSlot: 'upper_outfit',
   slot: 'upper_outfit',
+  mountSlot: 'outer_top',
   mountSlots: Object.freeze(['outer_top']),
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
   layer: 3,
-  layerToken: 'L3',
-  shellOffsetMeters: CLEAR_M,
-  clearanceM: CLEAR_M,
-  optTier: 'G-OPT13',
-  hasSplitSkirt: false,
-  hasDynamicCloth: true,
-  voxelSizeMeters: CELL,
+  voxelSizeMeters: CELL_M,
   materialId: 'fabric',
-  compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R']),
-  requiredSockets: Object.freeze(['neck']),
-  coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN']),
-  preserveMask: KEEP,
-  declaredOpenings: Object.freeze(['neck', 'armhole.L', 'armhole.R', 'hem']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  materialKeys: SAND_MATS,
+  occludesBodyRegions: Object.freeze([]),
+  requiredBones: Object.freeze(['chest', 'neck']),
   expectedConnectedComponents: 1,
-  clothParts: SAND_CLOTH,
-  sourceRefPath: 'src/content/packs/wardrobe/route_c_soft_cloth_parts/mastercraftPart2.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function sandwrapPalette(opts) {
+function sandPalette(opts) {
   const d = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
-  const hemp = normalizeHexNumber(d.primary, 0xd4be94);
+  const hemp = normalizeHexNumber(d.primary, 0xd8c196);
   const dune = normalizeHexNumber(d.secondary, 0xb89668);
-  const turq = normalizeHexNumber(d.accent, 0x2e888a);
+  const turq = normalizeHexNumber(d.accent, 0x2c8c8e);
   const wood = normalizeHexNumber(d.leather, 0x5c3c24);
+
   return {
-    primary: hexNumberToString(hemp),
-    secondary: hexNumberToString(dune),
-    accent: hexNumberToString(turq),
-    metal: hexNumberToString(0x9a825a),
-    leather: hexNumberToString(wood),
-    h: { hemp, hempSh: scaleLinearHex(hemp, 0.78), dune, turq, wood },
+    publicPal: {
+      primary: hexNumberToString(hemp),
+      secondary: hexNumberToString(dune),
+      accent: hexNumberToString(turq),
+      metal: hexNumberToString(wood),
+    },
+    h: {
+      hempHi: scaleLinearHex(hemp, 1.07),
+      hempMid: hemp,
+      hempLo: scaleLinearHex(hemp, 0.80),
+      duneHi: scaleLinearHex(dune, 1.08),
+      duneMid: dune,
+      duneLo: scaleLinearHex(dune, 0.78),
+      turqHi: scaleLinearHex(turq, 1.15),
+      turqMid: turq,
+      turqLo: scaleLinearHex(turq, 0.74),
+      woodHi: scaleLinearHex(wood, 1.18),
+      woodMid: wood,
+      woodLo: scaleLinearHex(wood, 0.75),
+    },
+  };
+}
+
+function weaveTone(x, y, z, hi, mid, lo) {
+  const band = (Math.floor(x / 3) + Math.floor(y / 2) * 2 + Math.floor(z / 3)) % 3;
+  if (band === 0) return hi;
+  if (band === 1) return mid;
+  return lo;
+}
+
+function sculptSandwrap(opts) {
+  const { publicPal, h } = sandPalette(opts);
+  const cells = new Map();
+
+  const emit = (x, y, z, color, material, bone, region) => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    cells.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
+  };
+
+  // Multi-coil desert neck cowl wrapping neck (y=148..155) clearing neck and jaw
+  for (let y = 148; y <= 155; y += 1) {
+    const fy = (y - 148) / 7;
+    const swell = Math.sin(fy * Math.PI) * 1.6;
+    const rx = 11.4 + swell;
+    const rz = 9.4 + swell * 0.8;
+    const cnt = 88;
+    for (let i = 0; i < cnt; i += 1) {
+      const a = (i / cnt) * Math.PI * 2;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      const ripple = Math.sin(a * 3 + fy * 4.2) * 0.55;
+      for (let t = 0; t < 2; t += 1) {
+        const px = -0.5 + ca * (rx + ripple + t);
+        const pz = -2.2 + sa * (rz + ripple + t);
+        const isStripe = y === 150 || y === 154;
+        const isPin = sa > 0.72 && y >= 149 && y <= 153 && Math.abs(px - 3) <= 2;
+        const col = isPin
+          ? weaveTone(px, y, pz, h.woodHi, h.woodMid, h.woodLo)
+          : (isStripe
+            ? weaveTone(px, y, pz, h.turqHi, h.turqMid, h.turqLo)
+            : weaveTone(px, y, pz, h.hempHi, h.hempMid, h.hempLo));
+        const mat = isPin ? 'timber' : (isStripe ? 'silk' : 'fabric');
+        emit(px, y, pz, col, mat, 'neck', 'NECK');
+      }
+    }
+  }
+
+  // Asymmetric diagonal shoulder wrap draping over upper chest and back (y=126..148)
+  for (let y = 126; y <= 148; y += 1) {
+    const f = (148 - y) / 22;
+    const rx = y >= 145 ? 15.8 + (148 - y) * 1.2 : 19.6 + f * 0.8;
+    const rz = y >= 145 ? 9.8 + (148 - y) * 0.9 : 12.6 + f * 0.8;
+    const cnt = 124;
+    for (let i = 0; i < cnt; i += 1) {
+      const a = (i / cnt) * Math.PI * 2;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      // Asymmetric nomad drape: longer on right-front chest and left-back shoulder
+      const floor = 126 + Math.max(0, (ca * 0.55 - sa * 0.45) * 14.0 + 3.0);
+      if (y < floor) continue;
+      // Keep armhole areas strictly clear of upper arms (y < 143 and |x| > 15.5)
+      const px0 = -0.5 + ca * rx;
+      if (y <= 143 && Math.abs(px0) > 15.5 && Math.abs(sa) < 0.72) continue;
+
+      for (let t = 0; t < 2; t += 1) {
+        const px = -0.5 + ca * (rx + t);
+        const pz = -1.2 + sa * (rz + t);
+        if (y <= 143 && Math.abs(px) > 15.5 && Math.abs(pz + 1.2) < 9.5) continue;
+        const isStripe = y === 133 || y === 139 || Math.abs(y - floor) < 1.6;
+        const useDune = ((Math.floor(a * 4) + Math.floor(y / 3)) % 2) === 0;
+        const col = isStripe
+          ? weaveTone(px, y, pz, h.turqHi, h.turqMid, h.turqLo)
+          : (useDune
+            ? weaveTone(px, y, pz, h.duneHi, h.duneMid, h.duneLo)
+            : weaveTone(px, y, pz, h.hempHi, h.hempMid, h.hempLo));
+        const mat = isStripe ? 'silk' : 'fabric';
+        const reg = pz >= 0 ? 'CHEST' : 'BACK';
+        emit(px, y, pz, col, mat, 'chest', reg);
+      }
+    }
+  }
+
+  // Carved diagonal timber toggle pin on right chest coil
+  for (let d = -3; d <= 3; d += 1) {
+    emit(3 + d, 151 + Math.round(d * 0.35), 9, h.woodHi, 'timber', 'neck', 'NECK');
+    emit(3 + d, 152 + Math.round(d * 0.35), 9, h.woodMid, 'timber', 'neck', 'NECK');
+  }
+
+  // Trailing fringed sandwrap tail draped down left back shoulder (y=105..144)
+  for (let y = 105; y <= 144; y += 1) {
+    const sway = Math.sin((144 - y) * 0.14) * 1.5;
+    const bone = y >= 116 ? 'chest' : 'spine';
+    const isFringe = y <= 109;
+    for (let dx = -4; dx <= 4; dx += 1) {
+      if (isFringe && Math.abs(dx) % 2 === 1) continue;
+      const px = -6 + dx + sway;
+      const pz = y >= 116 ? -14 : -13;
+      const isBand = y <= 112 || y === 124 || y === 136;
+      const col = isBand
+        ? weaveTone(px, y, pz, h.turqHi, h.turqMid, h.turqLo)
+        : weaveTone(px, y, pz, h.hempHi, h.hempMid, h.hempLo);
+      const mat = isBand ? 'silk' : 'fabric';
+      emit(px, y, pz, col, mat, bone, 'BACK');
+      emit(px, y, pz - 1, col, mat, bone, 'BACK');
+    }
+  }
+
+  const buckets = new Map();
+  for (const v of cells.values()) {
+    if (!buckets.has(v.bone)) buckets.set(v.bone, []);
+    buckets.get(v.bone).push(v);
+  }
+
+  return {
+    dyePalette: publicPal,
+    voxels: [...cells.values()],
+    wearable: {
+      id: SAND_ID,
+      name: SAND_ID,
+      voxelSizeMeters: CELL_M,
+      hostSlot: 'upper_outfit',
+      rigSchema: 'voxel_v3_wearable',
+      cageId: 'body_cage_8head_v1',
+      mountSlot: 'outer_top',
+      layer: 3,
+      occludesBodyRegions: [],
+      wearableParts: [...buckets.entries()].map(([bone, voxels]) => ({ bone, voxels })),
+    },
   };
 }
 
 export function build(options = {}) {
   const o = options && typeof options === 'object' ? options : {};
-  const pal = sandwrapPalette(o);
-  const g = new VoxelCraftGrid(54, 58, 46, { voxelSizeMeters: CELL, materialKeys: SAND_MATS });
+  const { dyePalette, voxels, wearable } = sculptSandwrap(o);
+  if (o.mode === 'wearable') return wearable;
 
-  const cHemp = makeScaledPaint('silk', pal.h.hemp, CELL, { blendBase: 0.42 });
-  const cHempSh = makeScaledPaint('silk', pal.h.hempSh, CELL, { blendBase: 0.45 });
-  const cDune = makeScaledPaint('silk', pal.h.dune, CELL, { blendBase: 0.44 });
-  const cTurq = makeScaledPaint('silk', pal.h.turq, CELL, { blendBase: 0.36 });
-  const cWood = makeScaledPaint('timber', pal.h.wood, CELL, { blendBase: 0.44 });
-
-  const cx = 27;
-  const cz = 23;
-
-  // Breathable sandstone desert tunic base (y=8..48) clearing 1.14 body cage (rx>=19.0, rz>=14.4)
-  for (let y = 8; y <= 48; y += 1) {
-    const f = (y - 8) / 40;
-    const rx = y > 42 ? 19.6 - ((y - 42) / 6) * 6.8 : 19.0 + Math.sin(f * Math.PI) * 1.2;
-    const rz = y > 42 ? 14.6 - ((y - 42) / 6) * 3.8 : 14.2 + Math.sin(f * Math.PI) * 0.9;
-    for (let z = 3; z <= 43; z += 1) {
-      for (let x = 3; x <= 51; x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        const qO = (dx / rx) ** 2 + (dz / rz) ** 2;
-        const qI = (dx / (rx - 2.4)) ** 2 + (dz / (rz - 2.4)) ** 2;
-        if (qO > 1.0 || qI < 1.0) continue;
-        // Scalloped armholes on left/right sides of sandstone tunic
-        if (y >= 29 && y <= 40 && Math.abs(dx) > rx * 0.78 && Math.abs(dz) < 6.0) continue;
-
-        const isBelt = y >= 21 && y <= 24;
-        const isTurqHem = y === 10 || y === 11;
-        if (isBelt) {
-          g.set(x, y, z, cWood(x, y, z), 4);
-        } else if (isTurqHem) {
-          g.set(x, y, z, cTurq(x, y, z), 2);
-        } else {
-          g.set(x, y, z, dz < 0 ? cHempSh(x, y, z) : cDune(x, y, z), 1);
-        }
-      }
-    }
+  const lodLevel = o.lodLevel ?? o.lod ?? 0;
+  let mnX = Infinity, mnY = Infinity, mnZ = Infinity;
+  let mxX = -Infinity, mxY = -Infinity, mxZ = -Infinity;
+  for (const v of voxels) {
+    if (v.x < mnX) mnX = v.x;
+    if (v.y < mnY) mnY = v.y;
+    if (v.z < mnZ) mnZ = v.z;
+    if (v.x > mxX) mxX = v.x;
+    if (v.y > mxY) mxY = v.y;
+    if (v.z > mxZ) mxZ = v.z;
   }
 
-  // Layered diagonal hemp sandwrap cowl & cross-chest nomad scarf draping over shoulders (y=28..54)
-  for (let y = 28; y <= 54; y += 1) {
-    const isNeckCoil = y >= 43;
-    const f = isNeckCoil ? (y - 43) / 11 : (43 - y) / 15;
-    const rx = isNeckCoil ? 15.6 + Math.sin(f * Math.PI) * 2.2 : 20.2 + f * 1.4;
-    const rz = isNeckCoil ? 14.4 + Math.sin(f * Math.PI) * 2.0 : 15.4 + f * 1.0;
-    const steps = Math.ceil((2 * Math.PI * rx) / 0.35);
-
-    for (let i = 0; i < steps; i += 1) {
-      const a = (i / steps) * Math.PI * 2;
-      const ca = Math.cos(a);
-      const sa = Math.sin(a);
-      // Asymmetric diagonal wrap across chest below collar
-      if (!isNeckCoil) {
-        const diagMin = 28 + Math.max(0, ca * 12.0 + sa * 5.0);
-        if (y < diagMin) continue;
-      }
-      // Keep bilateral armhole openings clear below the coiled neck wrap
-      if (y >= 29 && y <= 40 && Math.abs(ca) > 0.86 && Math.abs(sa) < 0.42) continue;
-      const ridge = Math.sin(y * 0.9 + a * 2) * 0.55;
-      for (let w = 0; w < 2; w += 1) {
-        const px = Math.round(cx + ca * (rx + ridge - w));
-        const pz = Math.round(cz + sa * (rz + ridge - w));
-        if (px < 2 || px >= 52 || pz < 2 || pz >= 44) continue;
-
-        const isStripe = (y === 34 || y === 46 || y === 51);
-        const isPin = sa > 0.72 && y >= 45 && y <= 49 && Math.abs(px - (cx - 4)) <= 2;
-        const col = isPin ? cWood(px, y, pz) : isStripe ? cTurq(px, y, pz) : (y % 4 === 0 ? cHempSh(px, y, pz) : cHemp(px, y, pz));
-        g.set(px, y, pz, col, isPin ? 3 : isStripe ? 2 : 1);
-      }
-    }
+  const grid = new VoxelCraftGrid(mxX - mnX + 3, mxY - mnY + 3, mxZ - mnZ + 3, {
+    voxelSizeMeters: CELL_M,
+    materialKeys: SAND_MATS,
+  });
+  const matId = { fabric: 1, silk: 2, timber: 3 };
+  for (const v of voxels) {
+    grid.set(v.x - mnX + 1, v.y - mnY + 1, v.z - mnZ + 1, v.color, matId[v.material] || 1);
   }
 
-  // Trailing fringed sandwrap tail draped over left back shoulder (y=12..44, -X/-Z)
-  for (let y = 12; y <= 44; y += 1) {
-    const wave = Math.sin((44 - y) * 0.16) * 1.4;
-    for (let dx = -4; dx <= 4; dx += 1) {
-      if (y <= 15 && Math.abs(dx) % 2 === 1) continue;
-      const px = Math.round(cx - 7 + dx + wave);
-      const pz = cz - 16;
-      for (let d = 0; d < 2; d += 1) {
-        if (px >= 2 && px < 52 && pz - d >= 2) {
-          g.set(px, y, pz - d, y <= 17 ? cTurq(px, y, pz - d) : cHemp(px, y, pz - d), y <= 17 ? 2 : 1);
-        }
-      }
-    }
-  }
-
-  const handle = buildCraftAssetHandle(SAND_ID, g, {
-    lodLevel: o.lod === 1 ? 1 : 0,
+  const handle = buildCraftAssetHandle(SAND_ID, grid, {
+    lodLevel,
     id: SAND_ID,
     entryId: SAND_ID,
     slot: 'upper_outfit',
     hostSlot: 'upper_outfit',
-    mountSlots: ['outer_top'],
+    mountSlot: 'outer_top',
     layer: 3,
-    shellOffsetMeters: CLEAR_M,
-    clearanceM: CLEAR_M,
-    optTier: 'G-OPT13',
-    hasSplitSkirt: false,
     materialId: 'fabric',
-    clothParts: SAND_CLOTH,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: CELL },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: CELL_M },
   });
 
   return {
     ...handle,
-    grid: g,
-    clothParts: SAND_CLOTH,
+    stats: { ...handle.stats, drawBatches: handle.stats.drawCalls },
+    wearable,
+    grid,
     materialKeys: SAND_MATS,
-    dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: CELL },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: CELL },
+    dyePalette,
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: CELL_M },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: CELL_M },
   };
 }
 

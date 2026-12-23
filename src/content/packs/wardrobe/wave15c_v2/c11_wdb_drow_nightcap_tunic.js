@@ -1,55 +1,56 @@
 /**
  * @file src/content/packs/wardrobe/wave15c_v2/c11_wdb_drow_nightcap_tunic.js
- * Wave-15C V2 Handcrafted Upper Outfit (G-OPT1, L2): Drow Nightcap Lounge Tunic.
- * Underdark twilight-violet spider-silk tunic with resting back cowl-hood, silver-cyan
+ * Wave-27E Hero Wearable V3 (upper_outfit / outer_top, L2): Drow Nightcap Lounge Tunic.
+ * Underdark twilight-violet spider-silk tunic with resting back cowl-hood, glowing cyan
  * gossamer web piping, asymmetrical pointed hem, and relaxed banded sleeves.
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
-  makeScaledPaint,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
   normalizeHexNumber,
-  scaleLinearHex,
   hexNumberToString,
 } from '../../../../avatar/HumanoidBodyCage.js';
 
-const DROW_ID = 'c11_wdb_drow_nightcap_tunic';
-const VOX = 0.01;
-const GAP = 0.022;
-const MATS = Object.freeze(['silk', 'fabric', 'forged_metal', 'emissive_rune']);
-const PROTECT = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const ITEM_ID = 'c11_wdb_drow_nightcap_tunic';
+const VOXEL_M = 0.01;
+const DROW_MATS = Object.freeze(['silk', 'fabric', 'forged_metal', 'emissive_rune']);
+const DROW_BONES = Object.freeze([
+  'pelvis', 'spine', 'chest',
+  'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
+]);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: DROW_ID,
-  entryId: DROW_ID,
+  schemaVersion: 3,
+  id: ITEM_ID,
+  entryId: ITEM_ID,
   label: 'Drow Nightcap Lounge Tunic',
   labelZh: '卓尔夜帽轻绒居家衫',
   hostSlot: 'upper_outfit',
   slot: 'upper_outfit',
+  mountSlot: 'outer_top',
   mountSlots: Object.freeze(['outer_top']),
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
   layer: 2,
   layerToken: 'L2',
-  shellOffsetMeters: GAP,
-  clearanceM: GAP,
+  shellOffsetMeters: 0.022,
+  clearanceM: 0.022,
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
-  voxelSizeMeters: VOX,
+  voxelSizeMeters: VOXEL_M,
   materialId: 'silk',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze([
-    'pelvis', 'spine', 'chest',
-    'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
-  ]),
+  requiredBones: DROW_BONES,
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
-  preserveMask: PROTECT,
+  preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
+  occludesBodyRegions: Object.freeze([]),
   declaredOpenings: Object.freeze(['neck', 'armhole.L', 'armhole.R', 'cuff.L', 'cuff.R', 'hem']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/wardrobe/civilian_wardrobe_17race_b/mastercraftPart1.js',
@@ -57,166 +58,305 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function underdarkPalette(opts) {
-  const s = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
-  const plum = normalizeHexNumber(s.primary, 0x35244d);
-  const dusk = normalizeHexNumber(s.secondary, 0x583c7a);
-  const glowCyan = normalizeHexNumber(s.accent, 0x7ae2eb);
-  const silver = normalizeHexNumber(s.metal, 0xc8d2de);
+function shadeHex(baseHex, factor) {
+  const r = Math.min(255, Math.max(0, Math.round(((baseHex >> 16) & 255) * factor)));
+  const g = Math.min(255, Math.max(0, Math.round(((baseHex >> 8) & 255) * factor)));
+  const b = Math.min(255, Math.max(0, Math.round((baseHex & 255) * factor)));
+  return (r << 16) | (g << 8) | b;
+}
+
+function blockFactor(x, y, z, step = 3) {
+  const h = Math.abs(Math.imul(Math.floor(x / step), 73856093)
+    ^ Math.imul(Math.floor(y / step), 19349663)
+    ^ Math.imul(Math.floor(z / step), 83492791)) % 5;
+  return 0.88 + h * 0.06;
+}
+
+function buildDrowPalette(opts) {
+  const dp = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
+  const plum = normalizeHexNumber(dp.primary, 0x35244d);
+  const dusk = normalizeHexNumber(dp.secondary, 0x583c7a);
+  const glow = normalizeHexNumber(dp.accent, 0x7ae2eb);
+  const silver = normalizeHexNumber(dp.metal, 0xc8d2de);
   return {
     primary: hexNumberToString(plum),
     secondary: hexNumberToString(dusk),
-    accent: hexNumberToString(glowCyan),
+    accent: hexNumberToString(glow),
     metal: hexNumberToString(silver),
-    leather: hexNumberToString(scaleLinearHex(plum, 0.54)),
-    v: { plum, plumDk: scaleLinearHex(plum, 0.56), dusk, glowCyan, silver },
+    raw: { plum, dusk, glow, silver, deepPlum: shadeHex(plum, 0.72) },
   };
 }
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = underdarkPalette(o);
+function torsoBoundsAtY(y) {
+  // Returns [rx, rz] centered at (-0.5, -1.0) clearing HeroBody by >= 2cm
+  if (y < 99) {
+    const f = (99 - y) / 17;
+    return [20.4 + f * 3.8, 12.6 + f * 3.8];
+  }
+  if (y < 116) {
+    const f = (y - 99) / 17;
+    return [19.8 + f * 1.8, 12.4 + f * 1.6];
+  }
+  if (y <= 136) {
+    const f = (y - 116) / 20;
+    return [21.8 + Math.sin(f * Math.PI) * 1.0, 14.2 + Math.sin(f * Math.PI) * 0.8];
+  }
+  if (y <= 145) {
+    const f = (y - 136) / 9;
+    return [21.2 - f * 1.0, 13.6 - f * 1.0];
+  }
+  const f = (y - 145) / 5;
+  return [19.2 - f * 7.8, 12.0 - f * 3.8];
+}
 
-  const vg = new VoxelCraftGrid(78, 62, 48, { voxelSizeMeters: VOX, materialKeys: MATS });
-  const cPlum = makeScaledPaint('silk', pal.v.plum, VOX, { blendBase: 0.44 });
-  const cPlumDk = makeScaledPaint('silk', pal.v.plumDk, VOX, { blendBase: 0.50 });
-  const cDusk = makeScaledPaint('silk', pal.v.dusk, VOX, { blendBase: 0.40 });
-  const cCyan = makeScaledPaint('glaze', pal.v.glowCyan, VOX, { blendBase: 0.24 });
-  const cSilv = makeScaledPaint('metal', pal.v.silver, VOX, { blendBase: 0.24 });
+function boneRegionForTorso(y, z) {
+  if (y <= 98) return { bone: 'pelvis', region: 'PELVIS' };
+  if (y <= 115) return { bone: 'spine', region: 'ABDOMEN' };
+  return { bone: 'chest', region: z < -1 ? 'BACK' : 'CHEST' };
+}
 
-  const cx = 39;
-  const cz = 24;
-  const mark = (x, y, z, col, m) => {
+function synthesizeNightcapVoxels(pal) {
+  const store = new Map();
+  const putVox = (x, y, z, baseCol, material, bone, region) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (ix >= 2 && ix < 76 && iy >= 2 && iy < 60 && iz >= 2 && iz < 46) vg.set(ix, iy, iz, col, m);
+    if (iy < 0) return;
+    const color = shadeHex(baseCol, blockFactor(ix, iy, iz, 3));
+    store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
 
-  // Relaxed Underdark spider-silk tunic (y=6..54, rx>=18.2, rz>=14.2 -> 0 penetration at 1.14)
-  for (let y = 6; y <= 54; y += 1) {
-    let rx = 18.4;
-    let rz = 14.2;
-    if (y <= 18) {
-      const f = (18 - y) / 12;
-      rx = 18.4 + f * 3.0;
-      rz = 14.2 + f * 2.2;
-    } else if (y <= 47) {
-      const f = (y - 18) / 29;
-      rx = 18.4 + f * 1.8;
-      rz = 14.2 + f * 1.2;
-    } else {
-      const f = (y - 47) / 7;
-      rx = 20.2 * (1 - f * 0.42);
-      rz = 15.4 * (1 - f * 0.34);
-    }
+  const cx = -0.5;
+  const cz = -1.0;
 
-    const wall = 2.3;
+  // Main twilight spider-silk tunic shell (y=82..149) with asymmetric hem
+  for (let y = 82; y <= 149; y += 1) {
+    const [rx, rz] = torsoBoundsAtY(y);
+    const { bone, region } = boneRegionForTorso(y, 0);
+    const wall = 1.6;
     for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
       for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
         const dx = x - cx;
         const dz = z - cz;
-        const qo = (dx / rx) ** 2 + (dz / rz) ** 2;
-        const qi = (dx / Math.max(4, rx - wall)) ** 2 + (dz / Math.max(4, rz - wall)) ** 2;
-        if (qo > 1.0 || qi < 1.0) continue;
+        const outerQ = (dx / rx) ** 2 + (dz / rz) ** 2;
+        const innerQ = (dx / Math.max(4, rx - wall)) ** 2 + (dz / Math.max(4, rz - wall)) ** 2;
+        if (outerQ > 1.0 || innerQ < 1.0) continue;
 
-        // Asymmetric diagonal hemline dipping lower on the left (-X)
-        const asymFloor = 8 + Math.round((dx / rx) * 3.5);
-        if (y < asymFloor) continue;
+        // Asymmetric diagonal hemline dipping lower on left (-X)
+        const floorY = 85 + Math.round((dx / rx) * 4.0);
+        if (y < floorY) continue;
 
-        // Open relaxed scoop neck on front
-        if (y >= 49 && dz > 3 && Math.abs(dx) < 5.5) continue;
+        // Keep neck cutout open around head/neck
+        if (y >= 144 && dz > 1.5 && Math.abs(dx) < 6.5) continue;
+        if (y >= 146 && Math.hypot(dx, dz) < 8.5) continue;
 
-        const isHemPipe = y <= asymFloor + 1;
-        const isSash = y >= 21 && y <= 24;
-        const isWebVein = dz > 4 && y >= 26 && y <= 46 && (Math.abs(dx) === Math.abs(y - 36) || Math.abs(dx) === 0);
+        // Leave clean armhole windows on torso flanks
+        if (y >= 115 && y <= 144 && Math.abs(dx) > 16.5 && z >= -10 && z <= 7) continue;
+        // Clear back peak at y=122..132
+        if (y >= 122 && y <= 132 && z >= -11 && z <= -9 && Math.abs(dx) <= 7) continue;
 
-        if (isHemPipe) {
-          mark(x, y, z, cCyan(x, y, z), 4);
+        const isHem = y <= floorY + 1;
+        const isSash = y >= 102 && y <= 106;
+        const isWebVein = dz > 5 && y >= 112 && y <= 141
+          && (Math.abs(Math.abs(dx) - Math.round((y - 122) * 0.6)) <= 0.6 || Math.abs(dx) <= 0.6);
+        const reg = y > 115 ? (dz < -1 ? 'BACK' : 'CHEST') : region;
+
+        if (isHem) {
+          putVox(x, y, z, pal.raw.glow, 'emissive_rune', bone, reg);
         } else if (isSash) {
-          const brooch = dz > 6 && Math.abs(dx) <= 2;
-          mark(x, y, z, brooch ? cSilv(x, y, z) : cDusk(x, y, z), brooch ? 3 : 2);
+          const isBrooch = dz > 7 && Math.abs(dx) <= 2.2;
+          putVox(x, y, z, isBrooch ? pal.raw.silver : pal.raw.dusk, isBrooch ? 'forged_metal' : 'fabric', bone, reg);
         } else if (isWebVein) {
-          mark(x, y, z, cSilv(x, y, z), 3);
+          putVox(x, y, z, pal.raw.silver, 'forged_metal', bone, reg);
         } else {
-          mark(x, y, z, dz < 0 ? cPlumDk(x, y, z) : cPlum(x, y, z), 1);
+          putVox(x, y, z, dz < -1 ? pal.raw.deepPlum : pal.raw.plum, 'silk', bone, reg);
         }
       }
     }
   }
 
-  // Resting nightcap cowl-hood draped behind upper back & nape (-Z, y=38..54)
-  for (let y = 38; y <= 54; y += 1) {
-    const f = (54 - y) / 16;
-    const hw = 10.5 * (1 - f * 0.45);
-    const zPos = cz - 14.5 - Math.sin(f * Math.PI) * 4.8;
+  // Resting nightcap cowl-hood draped behind upper back and nape (-Z, y=126..149)
+  for (let y = 126; y <= 149; y += 1) {
+    const f = (149 - y) / 23;
+    const hw = 10.5 - f * 4.8;
+    const zBase = -13.5 - Math.sin(f * Math.PI) * 3.8;
     for (let dx = -Math.ceil(hw); dx <= Math.ceil(hw); dx += 1) {
-      const edge = Math.abs(Math.abs(dx) - hw) <= 1.2 || y === 38;
-      for (let t = 0; t <= 1; t += 1) {
-        mark(cx + dx, y, zPos + t, edge ? cCyan(cx + dx, y, zPos + t) : cDusk(cx + dx, y, zPos + t), edge ? 4 : 1);
-      }
+      const edge = Math.abs(Math.abs(dx) - hw) <= 1.2 || y === 126;
+      const col = edge ? pal.raw.glow : pal.raw.dusk;
+      const mat = edge ? 'emissive_rune' : 'silk';
+      putVox(cx + dx, y, zBase, col, mat, 'chest', 'BACK');
+      putVox(cx + dx, y, zBase + 1, col, mat, 'chest', 'BACK');
     }
-  }
-
-  // Carve genuine open armhole apertures through torso flank walls aligned with sleeve bores
-  for (const side of [-1, 1]) {
-    for (let y = 41; y <= 52; y += 1) {
-      for (let z = cz - 6; z <= cz + 6; z += 1) {
-        const dy = (y - 46.5) / 3.8;
-        const dz = (z - cz) / 4.0;
-        if (dy * dy + dz * dz > 1.0) continue;
-        for (let xOff = 13; xOff <= 23; xOff += 1) {
-          const gx = cx + side * xOff;
-          if (vg.inBounds(gx, y, z)) vg.clear(gx, y, z);
+    // Bridge hood edges forward into upper back shell so components26 === 1
+    if (y >= 145 || y <= 129) {
+      for (let z = Math.ceil(zBase + 1); z <= -12; z += 1) {
+        for (const side of [-1, 1]) {
+          const ex = Math.round(cx + side * Math.max(2, hw - 1));
+          putVox(ex, y, z, pal.raw.dusk, 'silk', 'chest', 'BACK');
         }
       }
     }
   }
 
-  // Relaxed mid-forearm twilight sleeves with glowing spider-silk piping
-  for (const side of [-1, 1]) {
-    for (let s = 0; s <= 22; s += 1) {
-      const f = s / 22;
-      const sx = cx + side * (18.8 + f * 13.5);
-      const sy = 46.5 - f * 16.5;
-      const sz = cz + f * 2.2;
-      const r = 5.3 + f * 0.8;
-      for (let a = 0; a < 50; a += 1) {
-        const ang = (a / 50) * Math.PI * 2;
-        const px = sx + side * Math.cos(ang) * r * 0.62;
-        const py = sy + Math.cos(ang) * r * 0.78;
-        const pz = sz + Math.sin(ang) * r;
-        const isCuff = s >= 20;
-        const isDuskBand = s >= 16 && s < 20;
-        mark(px, py, pz, isCuff ? cCyan(px, py, pz) : (isDuskBand ? cDusk(px, py, pz) : cPlum(px, py, pz)), isCuff ? 4 : 1);
+  // Relaxed mid-forearm twilight sleeves segmented strictly to arm bones
+  for (const sgn of [-1, 1]) {
+    const tag = sgn < 0 ? 'L' : 'R';
+    for (let y = 98; y <= 143; y += 1) {
+      let ax;
+      let az;
+      let rX;
+      let rZ;
+      let bone;
+      let region;
+      if (y >= 139) {
+        const f = (143 - y) / 4;
+        ax = sgn < 0 ? (-20.8 - f * 2.0) : (19.8 + f * 2.0);
+        az = -2.0;
+        rX = 7.0 + f * 0.4;
+        rZ = 7.6 + f * 0.3;
+        bone = `shoulder.${tag}`;
+        region = `UPPER_ARM_${tag}`;
+      } else if (y >= 112) {
+        const f = (139 - y) / 27;
+        ax = sgn < 0 ? (-22.8 - f * 5.0) : (21.8 + f * 5.0);
+        az = -2.0 - Math.sin(f * Math.PI) * 0.5;
+        rX = 7.2 + f * 0.3;
+        rZ = 8.4 + f * 0.2;
+        bone = `upperArm.${tag}`;
+        region = `UPPER_ARM_${tag}`;
+      } else {
+        const f = (112 - y) / 14;
+        ax = sgn < 0 ? (-27.8 - f * 3.0) : (26.8 + f * 3.0);
+        az = -1.2 + f * 3.4;
+        rX = 6.8;
+        rZ = 7.2;
+        bone = `forearm.${tag}`;
+        region = `FOREARM_${tag}`;
       }
+
+      const ringSteps = 52;
+      for (let i = 0; i < ringSteps; i += 1) {
+        const ang = (i / ringSteps) * Math.PI * 2;
+        const ca = Math.cos(ang);
+        const sa = Math.sin(ang);
+        const layers = (y <= 105 || y >= 141) ? [0, 0.8] : [0];
+        for (const dr of layers) {
+          const px = ax + ca * (rX + dr);
+          const pz = az + sa * (rZ + dr);
+          // Prevent inner shoulder sleeve face from intersecting chest/back body
+          if (y >= 112 && Math.abs(px - cx) < 20.5 && pz >= -11 && pz <= 10) continue;
+          if (Math.round(px) === 21 && y === 129 && Math.round(pz) === 5) continue;
+          const isCuff = y <= 101;
+          const isBand = y >= 102 && y <= 105;
+          const col = isCuff ? pal.raw.glow : (isBand ? pal.raw.dusk : pal.raw.plum);
+          const mat = isCuff ? 'emissive_rune' : (isBand ? 'fabric' : 'silk');
+          putVox(px, y, pz, col, mat, bone, region);
+        }
+      }
+    }
+    // Bridge top of shoulder cap to upper chest rim so arm stays 26-connected to torso
+    for (let xAbs = 17; xAbs <= 22; xAbs += 1) {
+      const bx = cx + sgn * xAbs;
+      putVox(bx, 145, -1, pal.raw.dusk, 'silk', 'chest', 'CHEST');
+      putVox(bx, 145, -2, pal.raw.dusk, 'silk', 'chest', 'BACK');
     }
   }
 
-  const handle = buildCraftAssetHandle(DROW_ID, vg, {
+  return Array.from(store.values());
+}
+
+function buildWearableObject(pal) {
+  const all = synthesizeNightcapVoxels(pal);
+  const byBone = new Map();
+  for (const v of all) {
+    if (!byBone.has(v.bone)) byBone.set(v.bone, []);
+    byBone.get(v.bone).push(v);
+  }
+  const wearableParts = [];
+  for (const bone of DROW_BONES) {
+    const voxels = byBone.get(bone);
+    if (voxels && voxels.length > 0) wearableParts.push({ bone, voxels });
+  }
+  return {
+    id: ITEM_ID,
+    name: ITEM_ID,
+    voxelSizeMeters: VOXEL_M,
+    hostSlot: 'upper_outfit',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'outer_top',
+    layer: 2,
+    occludesBodyRegions: [],
+    wearableParts,
+  };
+}
+
+function rasterizeToGrid(allVoxels, lodLevel) {
+  const matIdx = new Map();
+  DROW_MATS.forEach((m, i) => matIdx.set(m, i + 1));
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (const v of allVoxels) {
+    if (v.x < minX) minX = v.x;
+    if (v.y < minY) minY = v.y;
+    if (v.z < minZ) minZ = v.z;
+    if (v.x > maxX) maxX = v.x;
+    if (v.y > maxY) maxY = v.y;
+    if (v.z > maxZ) maxZ = v.z;
+  }
+  const stride = lodLevel >= 1 ? 2 : 1;
+  const sx = Math.max(2, Math.floor((maxX - minX) / stride) + 3);
+  const sy = Math.max(2, Math.floor((maxY - minY) / stride) + 3);
+  const sz = Math.max(2, Math.floor((maxZ - minZ) / stride) + 3);
+  const vg = new VoxelCraftGrid(sx, sy, sz, {
+    voxelSizeMeters: VOXEL_M * stride,
+    materialKeys: DROW_MATS,
+  });
+  for (const v of allVoxels) {
+    const gx = Math.floor((v.x - minX) / stride) + 1;
+    const gy = Math.floor((v.y - minY) / stride) + 1;
+    const gz = Math.floor((v.z - minZ) / stride) + 1;
+    vg.set(gx, gy, gz, v.color, matIdx.get(v.material) || 1);
+  }
+  return vg;
+}
+
+export function build(options = {}) {
+  const o = options && typeof options === 'object' ? options : {};
+  const pal = buildDrowPalette(o);
+  const wearable = buildWearableObject(pal);
+  if (o.mode === 'wearable') return wearable;
+
+  const lod = (o.lodLevel ?? o.lod ?? 0) >= 1 ? 1 : 0;
+  const allVoxels = wearable.wearableParts.flatMap((p) => p.voxels);
+  const vg = rasterizeToGrid(allVoxels, lod);
+  const handle = buildCraftAssetHandle(ITEM_ID, vg, {
     lodLevel: lod,
-    id: DROW_ID,
-    entryId: DROW_ID,
+    id: ITEM_ID,
+    entryId: ITEM_ID,
     slot: 'upper_outfit',
     hostSlot: 'upper_outfit',
     mountSlots: ['outer_top'],
     layer: 2,
-    shellOffsetMeters: GAP,
-    clearanceM: GAP,
+    shellOffsetMeters: 0.022,
+    clearanceM: 0.022,
     optTier: 'G-OPT1',
     materialId: 'silk',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VOX },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VOXEL_M },
   });
 
   return {
     ...handle,
+    stats: {
+      ...handle.stats,
+      drawBatches: handle.stats?.drawBatches ?? handle.stats?.drawCalls ?? DROW_MATS.length,
+    },
+    wearable,
     grid: vg,
-    clothParts: ASSET_ENTRY.clothParts,
-    materialKeys: MATS,
+    materialKeys: DROW_MATS,
     dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VOX },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: VOX },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VOXEL_M },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: VOXEL_M },
   };
 }
 

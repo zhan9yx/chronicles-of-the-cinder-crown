@@ -1,299 +1,315 @@
 /**
  * @file src/content/packs/wardrobe/wave11c_v2/c7_cloth_sash_belted_long_streamers.js
- * Wave-11C V2 Handcrafted Waist Ornament (G-OPT13, L3): Belted Long Streamers Sash.
- * Broad crimson ceremonial obi belt with layered silk pleats, ornate brass edging,
- * front ceremonial clasp, sculpted rear bow knot, and twin wavy gold-tipped streamers.
+ * Wave-27F Hero Wearable v3 Belt (L3): Belted Long Streamers Sash.
+ * Broad pleated crimson ceremonial obi belt with brass medallion clasp,
+ * sculpted rear bow knot with twin plump wings, and long wavy tapered streamers.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import { normalizeHexNumber, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
 
 const BLS_ID = 'c7_cloth_sash_belted_long_streamers';
-const U = 0.00625;
+const VS = 0.01;
 const OFF = 0.036;
 const MATS = Object.freeze(['silk', 'brass']);
 const KEEP = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
-const CLOTH = Object.freeze([Object.freeze({
-  id: 'long_streamer_pair',
-  socketId: 'pelvis',
-  anchorBones: Object.freeze(['pelvis']),
-  anchorOffset: Object.freeze([0, 0.0, -0.10]),
-  widthM: 0.24,
-  heightM: 0.56,
-  pinnedEdge: 'top',
-  gridSize: Object.freeze([6, 10]),
-  thicknessM: 0.010,
-  minClearanceM: 0.028,
-  maxBackwardPenetrationM: 0,
-  collisionCapsules: Object.freeze(['pelvis', 'thigh.L', 'thigh.R']),
-  stiffness: 0.44,
-  damping: 0.16,
-  windDrag: 0.66,
-  materialId: 'silk',
-})]);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: BLS_ID,
   entryId: BLS_ID,
   label: 'Belted Long Streamers Sash',
   labelZh: '长垂绶带朱绸腰封',
   hostSlot: 'waist_ornament',
   slot: 'waist_ornament',
+  mountSlot: 'belt',
   mountSlots: Object.freeze(['belt']),
   layer: 3,
   layerToken: 'L3',
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
   shellOffsetMeters: OFF,
   clearanceM: OFF,
   optTier: 'G-OPT13',
-  hasSplitSkirt: false,
-  hasDynamicCloth: true,
-  voxelSizeMeters: U,
+  hasSplitSkirt: true,
+  hasDynamicCloth: false,
+  voxelSizeMeters: VS,
   materialId: 'silk',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis']),
+  requiredBones: Object.freeze(['pelvis', 'spine', 'thigh.L', 'thigh.R']),
   requiredSockets: Object.freeze(['pelvis']),
-  coverageMask: Object.freeze(['WAIST']),
+  coverageMask: Object.freeze([]),
+  occludesBodyRegions: Object.freeze([]),
   preserveMask: KEEP,
   declaredOpenings: Object.freeze(['waist_ring']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
-  clothParts: CLOTH,
   sourceRefPath: 'src/content/packs/wardrobe/route_c_soft_cloth_parts/mastercraftPart2.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function shadeHex(hex, factor) {
-  const r = Math.min(255, Math.max(0, Math.round(((hex >> 16) & 0xff) * factor)));
-  const g = Math.min(255, Math.max(0, Math.round(((hex >> 8) & 0xff) * factor)));
-  const b = Math.min(255, Math.max(0, Math.round((hex & 0xff) * factor)));
+function mulColor(hex, s) {
+  const r = Math.min(255, Math.max(0, Math.round(((hex >> 16) & 0xff) * s)));
+  const g = Math.min(255, Math.max(0, Math.round(((hex >> 8) & 0xff) * s)));
+  const b = Math.min(255, Math.max(0, Math.round((hex & 0xff) * s)));
   return (r << 16) | (g << 8) | b;
 }
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const s = o?.dyePalette && typeof o.dyePalette === 'object' ? o.dyePalette : {};
-  const crimson = normalizeHexNumber(s.primary, 0x99262c);
-  const crimsonDeep = shadeHex(crimson, 0.72);
-  const crimsonLight = shadeHex(crimson, 1.16);
-  const gold = normalizeHexNumber(s.metal, 0xd8a842);
-  const goldDark = shadeHex(gold, 0.78);
-  const pal = {
+function makeObiPalette(o) {
+  const src = o?.dyePalette && typeof o.dyePalette === 'object' ? o.dyePalette : {};
+  const crimson = normalizeHexNumber(src.primary, 0x99262c);
+  const brass = normalizeHexNumber(src.metal, 0xd8a842);
+  return {
     primary: hexNumberToString(crimson),
-    secondary: hexNumberToString(gold),
-    accent: hexNumberToString(gold),
-    metal: hexNumberToString(gold),
-    leather: hexNumberToString(0x3a241f),
+    secondary: hexNumberToString(brass),
+    accent: hexNumberToString(brass),
+    metal: hexNumberToString(brass),
+    silkDeep: [mulColor(crimson, 0.58), mulColor(crimson, 0.72), mulColor(crimson, 0.84)],
+    silkMid: [crimson, mulColor(crimson, 1.12), mulColor(crimson, 1.24)],
+    silkLit: [mulColor(crimson, 1.32), 0xd86b6f],
+    brassRamp: [mulColor(brass, 0.70), mulColor(brass, 0.85), brass, mulColor(brass, 1.14), 0xf6d887],
+  };
+}
+
+function pickPatch(ramp, x, y, z, step) {
+  const ix = Math.floor((x + 64) / step);
+  const iy = Math.floor((y + 64) / step);
+  const iz = Math.floor((z + 64) / step);
+  const n = Math.abs((ix * 92837111) ^ (iy * 689287499) ^ (iz * 283923481));
+  return ramp[n % ramp.length];
+}
+
+function generateObiWearable(pal) {
+  const store = new Map();
+  const plot = (x, y, z, color, material, bone) => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    if (iy < 0) return;
+    const region = bone === 'spine' ? 'ABDOMEN' : bone === 'thigh.L' ? 'THIGH_L' : bone === 'thigh.R' ? 'THIGH_R' : 'PELVIS';
+    store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: color >>> 0, material, bone, region });
   };
 
-  // Grid dimensions at U = 0.00625m preserving original wearable waist cavity (inner 0.158m x 0.132m)
-  const GX = 76; // 0.475m
-  const GY = 84; // 0.525m
-  const GZ = 66; // 0.4125m
-  const g = new VoxelCraftGrid(GX, GY, GZ, { voxelSizeMeters: U, materialKeys: MATS });
-
-  const cCrim = makeScaledPaint('silk', crimson, U, { blendBase: 0.36 });
-  const cCrimDeep = makeScaledPaint('silk', crimsonDeep, U, { blendBase: 0.38 });
-  const cCrimLight = makeScaledPaint('silk', crimsonLight, U, { blendBase: 0.34 });
-  const cGold = makeScaledPaint('metal', gold, U, { blendBase: 0.22 });
-  const cGoldDark = makeScaledPaint('metal', goldDark, U, { blendBase: 0.24 });
-
-  const cx = 38;
-  const cz = 35;
-
-  // Inner waist cavity exact semi-axes (matching original 15.8 * 0.01 = 0.158m, 13.2 * 0.01 = 0.132m)
-  const rxIn = 0.158 / U;  // 25.28 vox
-  const rzIn = 0.132 / U;  // 21.12 vox
-  // Outer base obi semi-axes (matching original 18.4 * 0.01 = 0.184m, 15.8 * 0.01 = 0.158m)
-  const rxOutBase = 0.184 / U; // 29.44 vox
-  const rzOutBase = 0.158 / U; // 25.28 vox
-
-  const yBot = 60; // 0.375m
-  const yTop = 79; // 0.49375m (height 0.125m)
+  const cx = -0.5;
+  const cz = -1.0;
+  const yBot = 92;
+  const yTop = 103;
   const yMid = (yBot + yTop) * 0.5;
 
-  // 1. Broad layered crimson silk obi band with sculpted horizontal pleats & ornate brass edging
+  // 1. Broad pleated crimson silk obi wrap around pelvis & lower spine
   for (let y = yBot; y <= yTop; y += 1) {
-    const v = (y - yBot) / (yTop - yBot); // 0..1 bottom to top
-    const isTrimOuter = (y === yBot || y === yBot + 1 || y === yTop || y === yTop - 1);
-    const isPipingInner = (y === yBot + 2 || y === yTop - 2);
-    // Layered soft horizontal cloth fold swells (3 pleats around the waist)
-    const pleatWave = Math.sin(v * Math.PI * 3.0);
-    const pleatSwell = 0.95 * Math.max(0, pleatWave) + 0.35 * Math.sin(v * Math.PI);
-    const trimLip = isTrimOuter ? 0.55 : 0.0;
+    const v = (y - yBot) / (yTop - yBot);
+    const bone = y >= 99 ? 'spine' : 'pelvis';
+    const isTrim = y === yBot || y === yTop;
+    const isPiping = y === yBot + 1 || y === yTop - 1;
+    const pleat = Math.sin(v * Math.PI * 3.0);
+    const swell = isTrim ? 0.8 : Math.max(0, pleat) * 0.7;
 
-    for (let x = 2; x <= GX - 3; x += 1) {
-      for (let z = 2; z <= GZ - 3; z += 1) {
+    for (let x = -23; x <= 22; x += 1) {
+      for (let z = -16; z <= 14; z += 1) {
         const dx = x - cx;
         const dz = z - cz;
-        const innerNorm = (dx / rxIn) ** 2 + (dz / rzIn) ** 2;
-        if (innerNorm < 1.0) continue;
+        if ((dx / 18.2) ** 2 + (dz / 11.2) ** 2 < 1.0) continue;
+        const rxOut = 20.6 + swell;
+        const rzOut = 13.4 + swell;
+        if ((dx / rxOut) ** 2 + (dz / rzOut) ** 2 > 1.0) continue;
 
         const theta = Math.atan2(dz, dx);
-        // Subtle organic cloth tension ripples along the circumference
-        const tension = 0.38 * Math.sin(theta * 6.0 + v * 2.2) + 0.22 * Math.cos(theta * 10.0 - v * 1.5);
-        const swell = isTrimOuter ? trimLip : (pleatSwell + tension);
-        const rxOut = rxOutBase + swell;
-        const rzOut = rzOutBase + swell;
-        const outerNorm = (dx / rxOut) ** 2 + (dz / rzOut) ** 2;
-        if (outerNorm > 1.0) continue;
+        const stud = isPiping && (Math.round((theta + Math.PI) * 5) % 2 === 0) && ((dx / rxOut) ** 2 + (dz / rzOut) ** 2 > 0.82);
 
-        // Subtle repeating gold brocade diamond studs along inner trim piping
-        const angleIdx = Math.round(((theta + Math.PI) / (2 * Math.PI)) * 32);
-        const isGoldStitch = isPipingInner && (angleIdx % 2 === 0) && outerNorm > 0.88;
-
-        if (isTrimOuter) {
-          const col = (y === yBot || y === yTop) ? cGoldDark(x, y, z) : cGold(x, y, z);
-          g.set(x, y, z, col, 2);
-        } else if (isGoldStitch) {
-          g.set(x, y, z, cGold(x, y, z), 2);
+        if (isTrim || stud) {
+          plot(x, y, z, pickPatch(pal.brassRamp, x, y, z, 2), 'brass', bone);
+        } else if (pleat < -0.2) {
+          plot(x, y, z, pickPatch(pal.silkDeep, x, y, z, 3), 'silk', bone);
+        } else if (pleat > 0.45) {
+          plot(x, y, z, pickPatch(pal.silkLit, x, y, z, 3), 'silk', bone);
         } else {
-          // Shade pleat valleys darker and ridges lighter for crisp cloth read
-          const col = pleatWave < -0.25
-            ? cCrimDeep(x, y, z)
-            : (pleatWave > 0.45 ? cCrimLight(x, y, z) : cCrim(x, y, z));
-          g.set(x, y, z, col, 1);
+          plot(x, y, z, pickPatch(pal.silkMid, x, y, z, 3), 'silk', bone);
         }
       }
     }
   }
 
-  // 2. Front ornamental brass ceremonial clasp / medallion (+Z face)
-  const frontZ = Math.round(cz + rzOutBase + 0.8);
-  for (let y = yBot + 4; y <= yTop - 4; y += 1) {
-    for (let x = cx - 5; x <= cx + 5; x += 1) {
+  // 2. Front brass ceremonial diamond medallion clasp (+Z)
+  for (let y = yBot + 2; y <= yTop - 2; y += 1) {
+    const bone = y >= 99 ? 'spine' : 'pelvis';
+    for (let x = -5; x <= 4; x += 1) {
       const dx = x - cx;
       const dy = y - yMid;
-      const m = Math.abs(dx) / 4.8 + Math.abs(dy) / 5.4;
-      if (m <= 1.0) {
-        const isCore = Math.hypot(dx, dy) <= 2.1;
-        const isRim = m >= 0.72;
-        for (let z = frontZ - 1; z <= frontZ + (isCore ? 1 : 0); z += 1) {
-          const col = isCore ? cCrimLight(x, y, z) : (isRim ? cGoldDark(x, y, z) : cGold(x, y, z));
-          const mat = isCore ? 1 : 2;
-          g.set(x, y, z, col, mat);
+      const diamond = Math.abs(dx) / 4.2 + Math.abs(dy) / 4.6;
+      if (diamond > 1.0) continue;
+      const isCore = Math.hypot(dx, dy) <= 1.9;
+      for (let z = 11; z <= (isCore ? 14 : 13); z += 1) {
+        if (isCore) {
+          plot(x, y, z, pickPatch(pal.silkLit, x, y, z, 2), 'silk', bone);
+        } else {
+          plot(x, y, z, pickPatch(pal.brassRamp, x, y, z, 2), 'brass', bone);
         }
       }
     }
   }
 
-  // 3. Sculpted rear ceremonial knot & twin plump bow loops (-Z face)
-  const backWallZ = Math.round(cz - rzOutBase);
-  const knotCz = backWallZ - 2.6;
-  // Tightly wrapped vertical crimson center knot body
-  for (let y = yBot + 2; y <= yTop - 2; y += 1) {
-    const dy = (y - yMid) / 7.5;
-    for (let x = cx - 4; x <= cx + 4; x += 1) {
-      const dx = (x - cx) / 4.2;
-      for (let z = backWallZ - 6; z <= backWallZ + 1; z += 1) {
-        const dz = (z - (knotCz - 0.3)) / 3.4;
-        const d = dx * dx + dy * dy + dz * dz;
-        if (d <= 1.0) {
-          const isBand = Math.abs(x - cx) <= 2 && Math.abs(y - yMid) <= 2.2 && z <= backWallZ - 4;
-          const isTrim = Math.abs(y - yBot - 2) <= 0.5 || Math.abs(y - yTop + 2) <= 0.5;
-          if (isBand) {
-            g.set(x, y, z, cGold(x, y, z), 2);
-          } else if (isTrim && z <= backWallZ - 3) {
-            g.set(x, y, z, cGoldDark(x, y, z), 2);
-          } else {
-            g.set(x, y, z, dy < -0.25 ? cCrimDeep(x, y, z) : cCrim(x, y, z), 1);
-          }
+  // 3. Sculpted rear obi knot (-Z face) on pelvis
+  for (let y = yBot + 1; y <= yTop - 2; y += 1) {
+    const dy = (y - (yMid - 0.5)) / 5.5;
+    for (let x = -5; x <= 4; x += 1) {
+      const dx = (x - cx) / 4.6;
+      for (let z = -17; z <= -12; z += 1) {
+        const dz = (z + 14.5) / 3.0;
+        if (dx * dx + dy * dy + dz * dz > 1.0) continue;
+        const isBand = Math.abs(x - cx) <= 1.6 && z <= -15;
+        const isRim = y === yBot + 1 || y === yTop - 2;
+        if (isBand || isRim) {
+          plot(x, y, z, pickPatch(pal.brassRamp, x, y, z, 2), 'brass', 'pelvis');
+        } else {
+          const ramp = dy < -0.25 ? pal.silkDeep : pal.silkMid;
+          plot(x, y, z, pickPatch(ramp, x, y, z, 2), 'silk', 'pelvis');
         }
       }
     }
   }
-  // Twin plump pinched obi bow wings radiating left & right from the knot
-  for (const dir of [-1, 1]) {
-    for (let i = 0; i <= 14; i += 1) {
-      const t = i / 14; // 0 = center knot, 1 = outer bow loop tip
-      const bx = cx + dir * (3.2 + t * 10.5);
-      const by = yMid + Math.sin(t * Math.PI * 0.85) * 2.2 - t * 1.4;
-      const bz = backWallZ - 2.6 + t * 1.9; // wraps gently around back curve
-      const halfH = 2.6 + Math.sin(t * Math.PI) * 3.8; // pinched at knot, wide in loop, rounded tip
-      const halfT = 1.6 + Math.sin(t * Math.PI) * 1.5;
-      for (let y = Math.floor(by - halfH); y <= Math.ceil(by + halfH); y += 1) {
-        const vy = (y - by) / halfH;
+
+  // 4. Twin plump rear bow wings radiating left & right from knot
+  for (const side of [-1, 1]) {
+    for (let i = 0; i <= 12; i += 1) {
+      const t = i / 12;
+      const wx = cx + side * (3.5 + t * 11.0);
+      const wy = yMid - 0.5 + Math.sin(t * Math.PI * 0.85) * 1.8 - t * 1.2;
+      const wz = -14.8 + t * 2.2;
+      const hh = 2.6 + Math.sin(t * Math.PI) * 3.0;
+      const ht = 1.6 + Math.sin(t * Math.PI) * 1.1;
+      for (let y = Math.floor(wy - hh); y <= Math.ceil(wy + hh); y += 1) {
+        const vy = (y - wy) / hh;
         if (Math.abs(vy) > 1.0) continue;
-        // Hollow pinch crease along the middle of each bow loop
-        const crease = Math.exp(-(vy * vy) / 0.16) * 0.85 * Math.sin(t * Math.PI);
-        for (let z = Math.floor(bz - halfT); z <= Math.ceil(bz + halfT); z += 1) {
-          const vz = (z - bz) / halfT;
+        const isTrim = Math.abs(vy) > 0.76 && t > 0.15;
+        for (let z = Math.floor(wz - ht); z <= Math.ceil(wz + ht); z += 1) {
+          const vz = (z - wz) / ht;
           if (vy * vy + vz * vz > 1.0) continue;
-          const xInt = Math.round(bx);
-          const isEdgeTrim = Math.abs(vy) > 0.78 && t > 0.18;
-          if (isEdgeTrim) {
-            g.set(xInt, y, z, cGold(xInt, y, z), 2);
+          const bone = y >= 99 ? 'spine' : 'pelvis';
+          if (isTrim) {
+            plot(wx, y, z, pickPatch(pal.brassRamp, wx, y, z, 2), 'brass', bone);
           } else {
-            const col = crease > 0.45 ? cCrimDeep(xInt, y, z) : (vy > 0.3 ? cCrimLight(xInt, y, z) : cCrim(xInt, y, z));
-            g.set(xInt, y, z, col, 1);
+            const ramp = Math.abs(vy) < 0.25 ? pal.silkDeep : (vy > 0.35 ? pal.silkLit : pal.silkMid);
+            plot(wx, y, z, pickPatch(ramp, wx, y, z, 2), 'silk', bone);
           }
         }
       }
     }
   }
 
-  // 4. Twin gracefully tapered, wavy flowing rear streamers anchored seamlessly into the knot
-  const stTop = yBot + 5; // tucks directly into the lower half of the rear bow knot
-  const stBot = 3;
-  for (const dir of [-1, 1]) {
-    let prevX = cx + dir * 2.5;
-    let prevZ = backWallZ - 3.0;
+  // 5. Twin long flowing rear wavy streamers hanging from knot (y=91 down to y=32)
+  // Left streamer bound to thigh.L, right streamer bound to thigh.R
+  const stTop = 92;
+  const stBot = 47;
+  for (const side of [-1, 1]) {
+    let prevZ = -14.0;
     for (let y = stBot; y <= stTop; y += 1) {
-      const f = (stTop - y) / (stTop - stBot); // 0 = knot attachment, 1 = tip near floor
-      // Natural outward sweep with gentle S-curve flutter in both X and Z
-      const waveX = Math.sin(f * Math.PI * 1.65 + (dir === 1 ? 0.15 : 0.0)) * 2.2 * f;
-      const scx = cx + dir * (2.6 + f * 9.8) + dir * waveX;
-      const waveZ = Math.sin(f * Math.PI * 2.15 + (dir === 1 ? 0.55 : 0.0)) * 2.4 * f - f * 2.2;
-      const scz = backWallZ - 3.0 + waveZ;
+      const f = (stTop - y) / (stTop - stBot);
+      const waveX = Math.sin(f * Math.PI * 1.6 + (side === 1 ? 0.18 : 0)) * 2.1 * f;
+      const scx = cx + side * (3.2 + f * 9.5) + side * waveX;
+      const waveZ = Math.sin(f * Math.PI * 2.1 + (side === 1 ? 0.5 : 0)) * 2.2 * f - f * 2.5;
+      const scz = -14.0 + waveZ;
 
-      // Graceful ribbon taper: narrow at knot, broad & flowing in mid-drop, tapered aglet tip
-      let halfW;
-      if (f < 0.18) {
-        halfW = 2.6 + (f / 0.18) * 1.4;
-      } else if (f < 0.80) {
-        halfW = 4.0 + Math.sin(((f - 0.18) / 0.62) * Math.PI) * 1.3;
-      } else {
-        const tf = (f - 0.80) / 0.20; // 0..1 into beveled tip
-        halfW = 4.0 * (1.0 - 0.58 * tf);
-      }
+      let halfW = 2.6 + Math.sin(Math.min(1, f / 0.8) * Math.PI) * 1.8;
+      if (f >= 0.82) halfW = 2.8 * (1.0 - ((f - 0.82) / 0.18) * 0.55);
+      const isAglet = f >= 0.88;
+      const xLo = Math.floor(scx - halfW);
+      const xHi = Math.ceil(scx + halfW);
 
-      const isAgletCap = f >= 0.86;
-      const isTipTassel = f >= 0.94;
-      const xMin = Math.floor(Math.min(scx, prevX) - halfW);
-      const xMax = Math.ceil(Math.max(scx, prevX) + halfW);
-
-      for (let ix = xMin; ix <= xMax; ix += 1) {
+      for (let ix = xLo; ix <= xHi; ix += 1) {
+        // Keep left/right strictly separated on thighs
+        if (side < 0 && ix > -1) continue;
+        if (side > 0 && ix < 0) continue;
         const rel = Math.abs(ix - scx) / Math.max(halfW, 0.5);
         if (rel > 1.02) continue;
-
-        // Slight ribbon roll/twist across width so streamers read as supple silk cloth
-        const rollZ = Math.round(scz + Math.sin(((ix - scx) / Math.max(halfW, 1)) * 1.3) * 0.65);
-        const zA = Math.min(rollZ, Math.round(prevZ));
-        const zB = Math.max(rollZ, Math.round(prevZ));
-        const isEdge = rel >= 0.72;
-        const isCenterStripe = rel <= 0.22 && f > 0.14 && !isAgletCap;
+        const bone = y >= 91 ? 'pelvis' : (side < 0 ? 'thigh.L' : 'thigh.R');
+        const rz = Math.round(scz);
+        const zA = Math.min(rz, Math.round(prevZ));
+        const zB = Math.max(rz, Math.round(prevZ));
+        const isEdge = rel >= 0.68;
+        const isDot = rel <= 0.22 && f > 0.12 && !isAglet && (y % 5 === 0);
 
         for (let iz = zA; iz <= zB + 1; iz += 1) {
-          if (isAgletCap) {
-            // Beveled ornate gold aglet / tassel end cap
-            if (isTipTassel && rel > 0.68) continue;
-            const col = (isTipTassel || rel > 0.55) ? cGoldDark(ix, y, iz) : cGold(ix, y, iz);
-            g.set(ix, y, iz, col, 2);
-          } else if (isEdge || (isCenterStripe && (y % 4 === 0))) {
-            g.set(ix, y, iz, cGold(ix, y, iz), 2);
+          if (isAglet || isEdge || isDot) {
+            plot(ix, y, iz, pickPatch(pal.brassRamp, ix, y, iz, 2), 'brass', bone);
           } else {
-            const col = Math.sin(f * Math.PI * 2.15) > 0.25 ? cCrimLight(ix, y, iz) : (iz > rollZ ? cCrimDeep(ix, y, iz) : cCrim(ix, y, iz));
-            g.set(ix, y, iz, col, 1);
+            const ramp = Math.sin(f * Math.PI * 2.1) > 0.25 ? pal.silkLit : (iz > rz ? pal.silkDeep : pal.silkMid);
+            plot(ix, y, iz, pickPatch(ramp, ix, y, iz, 3), 'silk', bone);
           }
         }
       }
-      prevX = scx;
       prevZ = scz;
     }
   }
 
+  const order = ['pelvis', 'spine', 'thigh.L', 'thigh.R'];
+  const groups = new Map(order.map((b) => [b, []]));
+  for (const v of store.values()) {
+    groups.get(v.bone).push(v);
+  }
+  const wearableParts = [];
+  for (const bone of order) {
+    const arr = groups.get(bone);
+    if (arr.length > 0) wearableParts.push({ bone, voxels: arr });
+  }
+  return {
+    id: BLS_ID,
+    name: BLS_ID,
+    voxelSizeMeters: VS,
+    hostSlot: 'waist_ornament',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'belt',
+    layer: 3,
+    occludesBodyRegions: [],
+    wearableParts,
+  };
+}
+
+function packGrid(voxels, lod) {
+  const step = lod >= 1 ? 2 : 1;
+  let lx = Infinity, ly = Infinity, lz = Infinity;
+  let hx = -Infinity, hy = -Infinity, hz = -Infinity;
+  for (const v of voxels) {
+    const x = Math.floor(v.x / step);
+    const y = Math.floor(v.y / step);
+    const z = Math.floor(v.z / step);
+    if (x < lx) lx = x;
+    if (y < ly) ly = y;
+    if (z < lz) lz = z;
+    if (x > hx) hx = x;
+    if (y > hy) hy = y;
+    if (z > hz) hz = z;
+  }
+  const g = new VoxelCraftGrid(hx - lx + 3, hy - ly + 3, hz - lz + 3, {
+    voxelSizeMeters: VS * step,
+    materialKeys: MATS,
+  });
+  for (const v of voxels) {
+    const gx = Math.floor(v.x / step) - lx + 1;
+    const gy = Math.floor(v.y / step) - ly + 1;
+    const gz = Math.floor(v.z / step) - lz + 1;
+    g.set(gx, gy, gz, v.color, v.material === 'brass' ? 2 : 1);
+  }
+  return g;
+}
+
+export function build(options = {}) {
+  const o = options && typeof options === 'object' ? options : {};
+  const pal = makeObiPalette(o);
+  const wearable = generateObiWearable(pal);
+  if (o.mode === 'wearable') return wearable;
+
+  const lod = o.lodLevel >= 1 || o.lod >= 1 ? 1 : 0;
+  const flat = wearable.wearableParts.flatMap((p) => p.voxels);
+  const g = packGrid(flat, lod);
+  const dyePalette = {
+    primary: pal.primary,
+    secondary: pal.secondary,
+    accent: pal.accent,
+    metal: pal.metal,
+  };
   const handle = buildCraftAssetHandle(BLS_ID, g, {
     lodLevel: lod,
     id: BLS_ID,
@@ -306,17 +322,21 @@ export function build(options = {}) {
     clearanceM: OFF,
     optTier: 'G-OPT13',
     materialId: 'silk',
-    clothParts: CLOTH,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS * (lod >= 1 ? 2 : 1) },
   });
+  const stats = {
+    ...(handle.stats || {}),
+    drawBatches: handle.stats?.drawBatches ?? handle.stats?.drawCalls ?? MATS.length,
+  };
   return {
     ...handle,
+    stats,
+    wearable,
     grid: g,
     materialKeys: MATS,
-    dyePalette: pal,
-    clothParts: CLOTH,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: U },
+    dyePalette,
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
   };
 }
 

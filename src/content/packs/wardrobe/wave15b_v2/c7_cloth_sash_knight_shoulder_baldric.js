@@ -1,197 +1,248 @@
 /**
  * @file src/content/packs/wardrobe/wave15b_v2/c7_cloth_sash_knight_shoulder_baldric.js
- * Wave-15B V2 Handcrafted Upper Baldric (G-OPT13, L3): Knight Shoulder Baldric.
- * Ceremonial leather-and-scarlet heraldic shoulder baldric with gilded crest medallion, waist belt, and hanging banner tail.
+ * Hero Wearable v3 (upper_outfit / outer_top, L3): Knight Shoulder Baldric.
+ * Ceremonial scarlet-and-ivory diagonal shoulder baldric with gilded brass heraldic crest boss,
+ * woven waist sword-belt, front buckle, and swallowtail banner streamer hanging at the right hip.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import { normalizeHexNumber, scaleLinearHex, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
 
 const BALDRIC_ID = 'c7_cloth_sash_knight_shoulder_baldric';
-const V = 0.01;
-const OFF = 0.036;
-const MATS = Object.freeze(['leather', 'silk', 'brass']);
-const PROTECT = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
-
-const BALDRIC_CLOTH = Object.freeze([
-  Object.freeze({
-    id: 'knight_baldric_banner_tail',
-    socketId: 'belt.R',
-    anchorBones: Object.freeze(['pelvis', 'spine']),
-    anchorOffset: Object.freeze([0.16, -0.02, 0.04]),
-    widthM: 0.14,
-    heightM: 0.32,
-    pinnedEdge: 'top',
-    gridSize: Object.freeze([6, 8]),
-    thicknessM: 0.012,
-    minClearanceM: 0.036,
-    maxBackwardPenetrationM: 0,
-    collisionCapsules: Object.freeze(['pelvis', 'thigh.R']),
-    stiffness: 0.6,
-    damping: 0.22,
-    windDrag: 0.45,
-    materialId: 'silk',
-  }),
-]);
+const V_M = 0.01;
+const MATS = Object.freeze(['fabric', 'silk', 'brass']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: BALDRIC_ID,
   entryId: BALDRIC_ID,
   label: 'Knight Shoulder Baldric',
   labelZh: '骑士肩带绶带',
   hostSlot: 'upper_outfit',
   slot: 'upper_outfit',
+  mountSlot: 'outer_top',
   mountSlots: Object.freeze(['outer_top']),
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
   layer: 3,
-  layerToken: 'L3',
-  shellOffsetMeters: OFF,
-  clearanceM: OFF,
-  optTier: 'G-OPT13',
-  hasSplitSkirt: false,
-  hasDynamicCloth: true,
-  voxelSizeMeters: V,
-  materialId: 'leather',
-  compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'chest', 'shoulder.L']),
-  requiredSockets: Object.freeze(['belt.R']),
-  coverageMask: Object.freeze(['CHEST', 'BACK']),
-  preserveMask: PROTECT,
-  declaredOpenings: Object.freeze(['neck', 'waist']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  voxelSizeMeters: V_M,
+  materialId: 'fabric',
+  materialKeys: MATS,
+  occludesBodyRegions: Object.freeze([]),
+  requiredBones: Object.freeze(['spine', 'chest']),
   expectedConnectedComponents: 1,
-  clothParts: BALDRIC_CLOTH,
-  sourceRefPath: 'src/content/packs/wardrobe/route_c_soft_cloth_parts/mastercraftPart2.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const dp = o?.dyePalette && typeof o.dyePalette === 'object' ? o.dyePalette : {};
-  const crimson = normalizeHexNumber(dp.primary, 0x8a1f28);
-  const gold = normalizeHexNumber(dp.metal ?? dp.accent, 0xd8ad48);
-  const leather = normalizeHexNumber(dp.leather, 0x452b1d);
-  const ivory = normalizeHexNumber(dp.secondary, 0xe5dcc8);
+function makeBaldricTones(opts) {
+  const dp = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
+  const crimson = normalizeHexNumber(dp.primary, 0x8e1e29);
+  const ivory = normalizeHexNumber(dp.secondary, 0xe8dec8);
+  const brass = normalizeHexNumber(dp.metal ?? dp.accent, 0xd8ab44);
+  const umber = normalizeHexNumber(dp.leather, 0x4a2f20);
 
-  const pal = {
-    primary: hexNumberToString(crimson),
-    secondary: hexNumberToString(ivory),
-    accent: hexNumberToString(gold),
-    metal: hexNumberToString(gold),
-    leather: hexNumberToString(leather),
+  return {
+    dyePalette: {
+      primary: hexNumberToString(crimson),
+      secondary: hexNumberToString(ivory),
+      accent: hexNumberToString(brass),
+      metal: hexNumberToString(brass),
+    },
+    t: {
+      crimHi: scaleLinearHex(crimson, 1.15),
+      crimMid: crimson,
+      crimLo: scaleLinearHex(crimson, 0.70),
+      ivoryHi: scaleLinearHex(ivory, 1.04),
+      ivoryMid: ivory,
+      ivoryLo: scaleLinearHex(ivory, 0.84),
+      brassHi: scaleLinearHex(brass, 1.16),
+      brassMid: brass,
+      brassLo: scaleLinearHex(brass, 0.72),
+      beltHi: scaleLinearHex(umber, 1.22),
+      beltMid: umber,
+      beltLo: scaleLinearHex(umber, 0.76),
+    },
   };
+}
 
-  // Clears 1.14 upper_refRx=0.1526m, upper_refRz=0.1151m -> belt rx=18.2, rz=13.8, open center axis
-  const g = new VoxelCraftGrid(48, 56, 36, { voxelSizeMeters: V, materialKeys: MATS });
-  const cCrim = makeScaledPaint('silk', crimson, V, { blendBase: 0.42 });
-  const cCrimD = makeScaledPaint('silk', scaleLinearHex(crimson, 0.65), V, { blendBase: 0.45 });
-  const cGold = makeScaledPaint('metal', gold, V, { blendBase: 0.24 });
-  const cLeather = makeScaledPaint('timber', leather, V, { blendBase: 0.42 });
-  const cIvory = makeScaledPaint('silk', ivory, V, { blendBase: 0.36 });
+function cellPick(x, y, z, c0, c1, c2) {
+  const v = ((Math.floor(x / 2) * 31) ^ (Math.floor(y / 3) * 17) ^ (Math.floor(z / 2) * 13)) & 3;
+  return v === 0 ? c0 : (v === 1 ? c1 : c2);
+}
 
-  const cx = 24;
-  const cz = 18;
-  const put = (x, y, z, col, m) => {
+function generateBaldricVoxels(opts) {
+  const { dyePalette, t } = makeBaldricTones(opts);
+  const store = new Map();
+
+  const record = (x, y, z, color, material, bone, region) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (ix >= 1 && ix < 47 && iy >= 1 && iy < 55 && iz >= 1 && iz < 35) g.set(ix, iy, iz, col, m);
+    store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
 
-  // Horizontal sword-belt anchoring the baldric at waist (y=19..24)
-  const beltRx = 18.2;
-  const beltRz = 13.8;
-  const bSteps = Math.ceil((Math.PI * 2) / (0.35 / beltRx));
-  for (let i = 0; i < bSteps; i += 1) {
-    const th = (i / bSteps) * Math.PI * 2;
-    const ca = Math.cos(th);
-    const sa = Math.sin(th);
-    for (let y = 19; y <= 24; y += 1) {
-      for (let t = 0; t < 2; t += 1) {
-        const px = cx + ca * (beltRx - t * 0.9);
-        const pz = cz + sa * (beltRz - t * 0.9);
-        const isBuckle = sa > 0.8 && Math.abs(ca) < 0.22 && y >= 19 && y <= 24;
-        const isTrim = y === 19 || y === 24;
-        put(px, y, pz, isBuckle || isTrim ? cGold(px, y, pz) : cLeather(px, y, pz), isBuckle || isTrim ? 3 : 1);
+  // Horizontal sword-belt around waist on spine (y=99..104), clearing spine x=[-16,15], z=[-10,8]
+  const beltSteps = 120;
+  for (let i = 0; i < beltSteps; i += 1) {
+    const ang = (i / beltSteps) * Math.PI * 2;
+    const ca = Math.cos(ang);
+    const sa = Math.sin(ang);
+    const rx = 18.2;
+    const rz = 11.4;
+    for (let y = 99; y <= 104; y += 1) {
+      for (let layer = 0; layer < 2; layer += 1) {
+        const px = -0.5 + ca * (rx + layer * 0.9);
+        const pz = -1.0 + sa * (rz + layer * 0.9);
+        const isFrontBuckle = sa > 0.85 && Math.abs(ca) < 0.22;
+        const isBorder = y === 99 || y === 104;
+        const isGold = isFrontBuckle || isBorder;
+        const col = isGold
+          ? cellPick(px, y, pz, t.brassHi, t.brassMid, t.brassLo)
+          : cellPick(px, y, pz, t.beltHi, t.beltMid, t.beltLo);
+        const mat = isGold ? 'brass' : 'fabric';
+        const reg = pz >= 0 ? 'ABDOMEN' : 'BACK';
+        record(px, y, pz, col, mat, 'spine', reg);
       }
     }
   }
 
-  // Diagonal baldric sash sweeping from left shoulder (-x, y=50) to right hip (+x, y=22), front and back
-  for (let s = 0; s <= 90; s += 1) {
-    const f = s / 90;
-    // Parametrize loop: 0..0.5 front diagonal, 0.5..1.0 back diagonal
-    const isFront = f <= 0.5;
-    const u = isFront ? f * 2 : (1 - (f - 0.5) * 2);
-    const sy = 50.0 - u * 28.0;
-    const sx = cx + (-12.5 + u * 30.5);
-    const nx = (sx - cx) / 18.8;
-    const zSign = isFront ? 1 : -1;
-    const sz = cz + zSign * Math.sqrt(Math.max(0.05, 1 - Math.min(0.95, nx * nx))) * 13.8;
+  // Diagonal scarlet-and-ivory baldric sash sweeping front and back from left shoulder to right hip
+  for (let pass = 0; pass < 2; pass += 1) {
+    const frontFace = pass === 0;
+    const zSign = frontFace ? 1 : -1;
+    for (let s = 0; s <= 110; s += 1) {
+      const u = s / 110;
+      const sx = -12.5 + u * 29.0;
+      const sy = 146.0 - u * 44.0;
+      const nx = Math.max(-0.92, Math.min(0.92, (sx + 0.5) / 20.5));
+      const baseZ = -1.0 + zSign * Math.sqrt(Math.max(0.08, 1 - nx * nx)) * (sy >= 116 ? 13.0 : 11.8);
+      const bone = sy >= 116 ? 'chest' : 'spine';
+      const region = frontFace ? (sy >= 116 ? 'CHEST' : 'ABDOMEN') : 'BACK';
 
-    for (let dw = -3; dw <= 3; dw += 1) {
-      for (let dt = 0; dt < 2; dt += 1) {
-        const px = sx + dw * 0.55;
-        const py = sy + dw * 0.72;
-        const pz = sz + zSign * dt * 0.8;
-        const isEdge = Math.abs(dw) === 3;
-        const isStripe = Math.abs(dw) === 1;
-        const col = isEdge ? cGold(px, py, pz) : (isStripe ? cIvory(px, py, pz) : (isFront ? cCrim(px, py, pz) : cCrimD(px, py, pz)));
-        put(px, py, pz, col, isEdge ? 3 : 2);
+      for (let w = -3; w <= 3; w += 1) {
+        const px = sx + w * 0.52;
+        const py = sy + w * 0.68;
+        const isEdge = Math.abs(w) === 3;
+        const isIvory = Math.abs(w) === 1;
+        const col = isEdge
+          ? cellPick(px, py, baseZ, t.brassHi, t.brassMid, t.brassLo)
+          : (isIvory
+            ? cellPick(px, py, baseZ, t.ivoryHi, t.ivoryMid, t.ivoryLo)
+            : cellPick(px, py, baseZ, t.crimHi, t.crimMid, t.crimLo));
+        const mat = isEdge ? 'brass' : 'silk';
+        record(px, py, baseZ, col, mat, bone, region);
+        record(px, py, baseZ + zSign, col, mat, bone, region);
       }
     }
   }
 
-  // Left-shoulder brass heraldic boss plate bridging front & back baldric straps over shoulder
-  for (let dz = -9; dz <= 9; dz += 1) {
-    for (let dx = -4; dx <= 4; dx += 1) {
-      const py = 51.5 - (dz * dz) * 0.04;
-      const isCrest = dx * dx + dz * dz <= 10;
-      put(cx - 12.5 + dx, py, cz + dz, isCrest ? cGold(cx - 12 + dx, py, cz + dz) : cLeather(cx - 12 + dx, py, cz + dz), isCrest ? 3 : 1);
-      put(cx - 12.5 + dx, py - 1, cz + dz, cLeather(cx - 12 + dx, py - 1, cz + dz), 1);
+  // Left-shoulder gilded brass heraldic crest boss bridging front and back sashes
+  for (let z = -13; z <= 10; z += 1) {
+    for (let x = -15; x <= -9; x += 1) {
+      const zNorm = (z + 1.5) / 12.5;
+      const yTop = Math.round(149.8 - zNorm * zNorm * 4.5);
+      const isEmblem = Math.abs(x + 12) <= 1 && Math.abs(z + 1) <= 3;
+      const isRim = x === -15 || x === -9;
+      const col = isEmblem || isRim
+        ? cellPick(x, yTop, z, t.brassHi, t.brassMid, t.brassLo)
+        : cellPick(x, yTop, z, t.crimHi, t.crimMid, t.crimLo);
+      const mat = isEmblem || isRim ? 'brass' : 'silk';
+      record(x, yTop, z, col, mat, 'chest', z >= 0 ? 'CHEST' : 'BACK');
+      record(x, yTop + 1, z, col, mat, 'chest', z >= 0 ? 'CHEST' : 'BACK');
     }
   }
 
-  // Hanging heraldic swallowtail banner streamer from right hip buckle (y=4..21)
-  for (let y = 4; y <= 21; y += 1) {
-    const f = (21 - y) / 17;
-    const bx = cx + 18.2 + f * 1.4;
+  // Swallowtail heraldic banner streamer hanging cleanly outside right hip (x=19..21, y=82..102)
+  for (let y = 82; y <= 102; y += 1) {
+    const f = (102 - y) / 20;
+    const xBase = 19 + (f > 0.5 ? 1 : 0);
     for (let dz = -4; dz <= 4; dz += 1) {
-      // Swallowtail notch at bottom
-      if (y < 9 && Math.abs(dz) < (9 - y) * 0.7) continue;
-      for (let dx = -1; dx <= 1; dx += 1) {
-        const isGold = Math.abs(dz) === 4 || y <= 9;
-        put(bx + dx, y, cz + dz, isGold ? cGold(bx + dx, y, cz + dz) : (Math.abs(dz) <= 1 ? cIvory(bx + dx, y, cz + dz) : cCrim(bx + dx, y, cz + dz)), isGold ? 3 : 2);
+      if (y < 88 && Math.abs(dz) < (88 - y) * 0.65) continue;
+      for (let dx = 0; dx <= 1; dx += 1) {
+        const px = xBase + dx;
+        const pz = -1 + dz;
+        const isTrim = Math.abs(dz) === 4 || y <= 88;
+        const isCenter = Math.abs(dz) <= 1 && y > 88;
+        const col = isTrim
+          ? cellPick(px, y, pz, t.brassHi, t.brassMid, t.brassLo)
+          : (isCenter
+            ? cellPick(px, y, pz, t.ivoryHi, t.ivoryMid, t.ivoryLo)
+            : cellPick(px, y, pz, t.crimHi, t.crimMid, t.crimLo));
+        record(px, y, pz, col, isTrim ? 'brass' : 'silk', 'spine', 'ABDOMEN');
       }
     }
+  }
+
+  const partGroups = new Map();
+  for (const v of store.values()) {
+    if (!partGroups.has(v.bone)) partGroups.set(v.bone, []);
+    partGroups.get(v.bone).push(v);
+  }
+  const wearableParts = [...partGroups.entries()].map(([bone, voxels]) => ({ bone, voxels }));
+
+  return {
+    dyePalette,
+    voxels: [...store.values()],
+    wearable: {
+      id: BALDRIC_ID,
+      name: BALDRIC_ID,
+      voxelSizeMeters: V_M,
+      hostSlot: 'upper_outfit',
+      rigSchema: 'voxel_v3_wearable',
+      cageId: 'body_cage_8head_v1',
+      mountSlot: 'outer_top',
+      layer: 3,
+      occludesBodyRegions: [],
+      wearableParts,
+    },
+  };
+}
+
+export function build(options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const { dyePalette, voxels, wearable } = generateBaldricVoxels(opts);
+  if (opts.mode === 'wearable') return wearable;
+
+  const lodLevel = opts.lodLevel ?? opts.lod ?? 0;
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity;
+  let x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  for (const v of voxels) {
+    if (v.x < x0) x0 = v.x;
+    if (v.y < y0) y0 = v.y;
+    if (v.z < z0) z0 = v.z;
+    if (v.x > x1) x1 = v.x;
+    if (v.y > y1) y1 = v.y;
+    if (v.z > z1) z1 = v.z;
+  }
+
+  const g = new VoxelCraftGrid(x1 - x0 + 3, y1 - y0 + 3, z1 - z0 + 3, { voxelSizeMeters: V_M, materialKeys: MATS });
+  const mMap = { fabric: 1, silk: 2, brass: 3 };
+  for (const v of voxels) {
+    g.set(v.x - x0 + 1, v.y - y0 + 1, v.z - z0 + 1, v.color, mMap[v.material] || 1);
   }
 
   const handle = buildCraftAssetHandle(BALDRIC_ID, g, {
-    lodLevel: lod,
+    lodLevel,
     id: BALDRIC_ID,
     entryId: BALDRIC_ID,
     slot: 'upper_outfit',
     hostSlot: 'upper_outfit',
-    mountSlots: ['outer_top'],
+    mountSlot: 'outer_top',
     layer: 3,
-    shellOffsetMeters: OFF,
-    clearanceM: OFF,
-    optTier: 'G-OPT13',
-    materialId: 'leather',
-    clothParts: BALDRIC_CLOTH,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: V },
+    materialId: 'fabric',
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: V_M },
   });
 
   return {
     ...handle,
+    stats: { ...handle.stats, drawBatches: handle.stats.drawCalls },
+    wearable,
     grid: g,
-    clothParts: BALDRIC_CLOTH,
     materialKeys: MATS,
-    dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: V },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: V },
+    dyePalette,
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: V_M },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: V_M },
   };
 }
 

@@ -1,14 +1,14 @@
 /**
  * @file src/content/packs/wardrobe/wave17b_v2/c11_wdb_duergar_deepmine_dustwrap.js
- * Wave-17B V2 Handcrafted Face Accessory (G-OPT1, L2): Duergar Deepmine Sootfilter Nosewrap.
- * Lower-face charcoal cloth respirator wrap with front brass soot-filter canister & iron grille slats.
+ * Wave-27C Hero Wearable v3 Face Accessory (L2, mask): Duergar Deepmine Sootfilter Nosewrap.
+ * Lower-face pleated charcoal respirator wrap with sculpted protruding brass soot-filter snout,
+ * slotted iron intake grille, side exhaust valves, and snug lower neck collar flap.
  * Zero three imports. Lazy build export. Zero U+00B7/emoji.
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
-  makeScaledPaint,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
   normalizeHexNumber,
@@ -16,37 +16,37 @@ import {
   hexNumberToString,
 } from '../../../../avatar/HumanoidBodyCage.js';
 
-const DW_ID = 'c11_wdb_duergar_deepmine_dustwrap';
-const V = 0.01;
-const OFF = 0.023;
-const DW_MATS = Object.freeze(['fabric', 'brass', 'iron']);
-const SAFE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const MODULE_ID = 'c11_wdb_duergar_deepmine_dustwrap';
+const UNIT_M = 0.01;
+const OFFSET_M = 0.025;
+const MATERIALS = Object.freeze(['fabric', 'brass', 'iron']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: DW_ID,
-  entryId: DW_ID,
+  schemaVersion: 3,
+  id: MODULE_ID,
+  entryId: MODULE_ID,
   label: 'Duergar Deepmine Sootfilter Nosewrap',
   labelZh: '灰矮人深矿滤烟护鼻巾',
   hostSlot: 'face_accessory',
   slot: 'face_accessory',
+  mountSlot: 'mask',
   mountSlots: Object.freeze(['mask']),
   layer: 2,
   layerToken: 'L2',
-  shellOffsetMeters: OFF,
-  clearanceM: OFF,
+  shellOffsetMeters: OFFSET_M,
+  clearanceM: OFFSET_M,
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
-  voxelSizeMeters: V,
+  voxelSizeMeters: UNIT_M,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['head']),
+  requiredBones: Object.freeze(['head', 'neck']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze([]),
-  preserveMask: SAFE,
+  preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   declaredOpenings: Object.freeze(['head_cavity']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/wardrobe/civilian_wardrobe_17race_b/mastercraftPart1.js',
@@ -54,155 +54,206 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function sootPalette(opts) {
-  const s = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
-  const cloth = normalizeHexNumber(s.primary, 0x383230);
-  const brass = normalizeHexNumber(s.metal, 0xc78f3c);
-  const iron = normalizeHexNumber(s.secondary, 0x454a52);
+function resolveSootColors(opts) {
+  const dp = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
+  const fabricBase = normalizeHexNumber(dp.primary, 0x3b3532);
+  const fabricDk = scaleLinearHex(fabricBase, 0.58);
+  const fabricAsh = scaleLinearHex(fabricBase, 1.38);
+  const brassBase = normalizeHexNumber(dp.metal, 0xc78f3c);
+  const brassBright = scaleLinearHex(brassBase, 1.30);
+  const brassTarnish = scaleLinearHex(brassBase, 0.65);
+  const ironBase = normalizeHexNumber(dp.secondary, 0x4b5159);
+  const ironDark = scaleLinearHex(ironBase, 0.60);
+  const ironEdge = scaleLinearHex(ironBase, 1.32);
   return {
-    primary: hexNumberToString(cloth),
-    secondary: hexNumberToString(iron),
-    accent: hexNumberToString(brass),
-    metal: hexNumberToString(brass),
-    leather: hexNumberToString(scaleLinearHex(cloth, 0.62)),
-    d: { cloth, clothDk: scaleLinearHex(cloth, 0.62), brass, iron },
+    primary: hexNumberToString(fabricBase),
+    secondary: hexNumberToString(ironBase),
+    accent: hexNumberToString(brassBase),
+    metal: hexNumberToString(brassBase),
+    swatches: {
+      fabricBase, fabricDk, fabricAsh,
+      brassBase, brassBright, brassTarnish,
+      ironBase, ironDark, ironEdge,
+    },
+  };
+}
+
+function tint(hex, seed) {
+  const wave = ((seed * 37) % 11) / 10;
+  return scaleLinearHex(hex, 0.92 + wave * 0.16) & 0xffffff;
+}
+
+function sculptDustwrap(pal) {
+  const headMap = new Map();
+  const neckMap = new Map();
+  const sw = pal.swatches;
+
+  const setHead = (x, y, z, color, material) => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    headMap.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: color & 0xffffff, material, bone: 'head', region: 'HEAD' });
+  };
+  const setNeck = (x, y, z, color, material) => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    neckMap.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: color & 0xffffff, material, bone: 'neck', region: 'NECK' });
+  };
+
+  // Lower-face pleated respirator wrap (head bone, y=158..165) clearing chin/jaw/nose/back skull
+  const cx = -0.5;
+  const cz = -1.0;
+  for (let y = 158; y <= 165; y += 1) {
+    for (let z = -14; z <= 12; z += 1) {
+      for (let x = -12; x <= 11; x += 1) {
+        const dx = x - cx;
+        const dz = z - cz;
+        // Narrower near bottom chin/neck, wider at cheekbones
+        const rx = y <= 160 ? 9.6 : 11.2;
+        const rz = y <= 160 ? 11.2 : 12.6;
+        const d = Math.hypot(dx / rx, dz / rz);
+        if (d > 1.04 || d < 0.88) continue;
+        // Taper rear strap height
+        if (dz < 1.5 && (y < 161 || y > 163)) continue;
+        // Guarantee zero overlap with HeroBody chin/jaw/head
+        if (y <= 162 && x >= -7 && x <= 6 && z >= -10 && z <= 9) continue;
+        if (y >= 163 && x >= -10 && x <= 9 && z >= -11 && z <= 10) continue;
+
+        const isPleat = (y & 1) === 0;
+        const isRearBuckle = dz <= -9.5 && Math.abs(dx) <= 2.2;
+        const isStitch = y === 165 && dz > 3 && ((x & 1) === 0);
+        if (isRearBuckle) {
+          setHead(x, y, z, tint(Math.abs(dx) < 1 ? sw.ironEdge : sw.ironBase, x + y), 'iron');
+        } else if (isStitch) {
+          setHead(x, y, z, tint(sw.fabricAsh, x * 3 + y), 'fabric');
+        } else {
+          setHead(x, y, z, tint(isPleat ? sw.fabricDk : sw.fabricBase, x * 2 + y * 5 + z), 'fabric');
+        }
+      }
+    }
+  }
+
+  // Front respirator bridge & main cylindrical brass-rimmed soot-filter canister
+  for (let y = 158; y <= 165; y += 1) {
+    for (let dx = -4; dx <= 3; dx += 1) {
+      const dist = Math.hypot(dx + 0.5, y - 161.2);
+      if (dist > 3.9) continue;
+      for (let dz = 0; dz <= 4; dz += 1) {
+        const z = 11 + dz;
+        if (dz === 4 && (y === 160 || y === 162) && Math.abs(dx + 0.5) <= 2.0) continue; // Intake slits
+        const isOuterRim = dist >= 2.75;
+        const isBacking = dz === 0;
+        if (isOuterRim || isBacking) {
+          const isRivet = dz === 3 && (Math.abs(dx + 0.5) > 2.4 && (y === 161 || y === 162));
+          setHead(dx, y, z, tint(isRivet ? sw.brassBright : (isBacking ? sw.brassTarnish : sw.brassBase), dx + y + dz), 'brass');
+        } else {
+          setHead(dx, y, z, tint(dz === 4 ? sw.ironEdge : sw.ironDark, dx * 3 + dz), 'iron');
+        }
+      }
+    }
+  }
+
+  // Twin compact side exhaust valve pods connecting smoothly into cheek wrap
+  for (const sgn of [-1, 1]) {
+    const vx = sgn < 0 ? -6 : 5;
+    for (let y = 159; y <= 163; y += 1) {
+      for (let z = 8; z <= 11; z += 1) {
+        const isCap = z === 11 && y >= 160 && y <= 162;
+        setHead(vx + sgn, y, z, tint(isCap ? sw.brassBright : sw.ironBase, y + z), isCap ? 'brass' : 'iron');
+        if (y === 161) {
+          setHead(vx + sgn * 2, y, z - 1, tint(sw.brassTarnish, z), 'brass');
+        }
+      }
+    }
+  }
+
+  // Lower neck dust-bib flap attached cleanly under chin (neck bone, y=153..157)
+  for (let y = 153; y <= 157; y += 1) {
+    const halfW = y === 153 ? 2 : (y === 154 ? 4 : 6);
+    const zFront = y <= 154 ? 4 : (y === 155 ? 5 : (y === 156 ? 8 : 9));
+    for (let x = -halfW; x <= halfW - 1; x += 1) {
+      const zCurve = Math.round(zFront - (x * x) / 16);
+      const isTrim = y === 153 || Math.abs(x + 0.5) >= halfW - 1.2;
+      setNeck(x, y, zCurve, tint(isTrim ? sw.brassTarnish : (y % 2 === 0 ? sw.fabricBase : sw.fabricDk), x + y), isTrim ? 'brass' : 'fabric');
+    }
+  }
+
+  // Solid front stepped bridge uniting neck bib into lower rim of head mask (y=155..158)
+  for (let x = -3; x <= 2; x += 1) {
+    setNeck(x, 155, 5, tint(sw.fabricDk, x + 1), 'fabric');
+    setNeck(x, 155, 6, tint(sw.fabricBase, x + 3), 'fabric');
+    setNeck(x, 156, 8, tint(sw.fabricDk, x + 4), 'fabric');
+    setHead(x, 157, 8, tint(sw.fabricDk, x + 5), 'fabric');
+    setHead(x, 158, 9, tint(sw.fabricDk, x + 2), 'fabric');
+    setHead(x, 158, 10, tint(sw.fabricDk, x), 'fabric');
+  }
+
+  return {
+    headVoxels: Array.from(headMap.values()),
+    neckVoxels: Array.from(neckMap.values()),
   };
 }
 
 export function build(options = {}) {
   const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = sootPalette(o);
+  const lodLevel = o.lodLevel >= 1 || o.lod === 1 ? 1 : 0;
+  const pal = resolveSootColors(o);
+  const { headVoxels, neckVoxels } = sculptDustwrap(pal);
 
-  const g = new VoxelCraftGrid(34, 20, 34, { voxelSizeMeters: V, materialKeys: DW_MATS });
-  const cCl = makeScaledPaint('silk', pal.d.cloth, V, { blendBase: 0.45 });
-  const cDk = makeScaledPaint('silk', pal.d.clothDk, V, { blendBase: 0.50 });
-  const cBr = makeScaledPaint('metal', pal.d.brass, V, { blendBase: 0.24 });
-  const cFe = makeScaledPaint('metal', pal.d.iron, V, { blendBase: 0.28 });
+  const wearable = {
+    id: MODULE_ID,
+    name: MODULE_ID,
+    voxelSizeMeters: UNIT_M,
+    hostSlot: 'face_accessory',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'mask',
+    layer: 2,
+    occludesBodyRegions: [],
+    wearableParts: [
+      { bone: 'head', voxels: headVoxels },
+      { bone: 'neck', voxels: neckVoxels },
+    ],
+  };
 
-  const cClHi = makeScaledPaint('silk', scaleLinearHex(pal.d.cloth, 1.32), V, { blendBase: 0.35 });
-  const cBrHi = makeScaledPaint('metal', scaleLinearHex(pal.d.brass, 1.24), V, { blendBase: 0.18 });
-  const cBrDk = makeScaledPaint('metal', scaleLinearHex(pal.d.brass, 0.72), V, { blendBase: 0.25 });
-  const cFeDk = makeScaledPaint('metal', scaleLinearHex(pal.d.iron, 0.70), V, { blendBase: 0.28 });
-
-  const cx = 17;
-  const cz = 16;
-  // Sculpted lower-face respirator wrap band with organic diagonal cloth folds & hem stitching
-  for (let y = 5; y <= 13; y += 1) {
-    for (let z = 3; z <= 29; z += 1) {
-      for (let x = 4; x <= 30; x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        const d = Math.hypot(dx / 12.2, dz / 12.6);
-        if (d > 1.0 || d < 0.84) continue;
-        // Smoothly taper height from front face mask (y=5..13) toward rear strap (y=7..11)
-        const frontRatio = Math.max(0, Math.min(1, (dz + 12.6) / 25.2));
-        const yMin = Math.round(7.4 - frontRatio * 2.1);
-        const yMax = Math.round(10.6 + frontRatio * 2.2);
-        if (y < yMin || y > yMax) continue;
-
-        const ang = Math.atan2(dz, dx);
-        const foldWave = Math.sin(ang * 7 + y * 1.15) * 0.55 + Math.cos(ang * 13 - y * 0.65) * 0.30;
-        const isHem = y === yMin || y === yMax;
-        // Upper front brass nose-bridge bar along top rim
-        const isNoseBar = y === yMax && dz >= 9 && Math.abs(dx) <= 4;
-        if (isNoseBar) {
-          g.set(x, y, z, Math.abs(dx) === 4 ? cBrDk(x, y, z) : cBrHi(x, y, z), 2);
-        } else if (isHem) {
-          const stitch = (Math.round(ang * 18) & 1) === 0;
-          g.set(x, y, z, stitch ? cClHi(x, y, z) : cDk(x, y, z), 1);
-        } else if (foldWave > 0.25) {
-          g.set(x, y, z, cClHi(x, y, z), 1);
-        } else if (foldWave < -0.25) {
-          g.set(x, y, z, cDk(x, y, z), 1);
-        } else {
-          g.set(x, y, z, cCl(x, y, z), 1);
-        }
-      }
-    }
+  if (o.mode === 'wearable') {
+    return wearable;
   }
 
-  // Chamfered octagonal brass soot-filter canister with recessed iron intake grille, side vents & corner rivets
-  const fcy = 8.5;
-  for (let y = 4; y <= 13; y += 1) {
-    for (let dx = -5; dx <= 5; dx += 1) {
-      const adx = Math.abs(dx);
-      const ady = Math.abs(y - fcy);
-      const oct = Math.max(adx, ady, (adx + ady) * 0.72);
-      if (oct > 4.4) continue;
-      for (let dz = 0; dz <= 4; dz += 1) {
-        const z = 28 + dz;
-        // Chamfer front outer edge (dz === 4) inward so housing reads octagonal & beveled, not boxy
-        const maxOct = dz === 4 ? 3.55 : (dz === 3 ? 4.25 : 4.4);
-        if (oct > maxOct) continue;
-
-        const isBackCollar = dz === 0;
-        const isSideVent = (dz === 1 || dz === 2) && adx >= 3.5 && (y % 2 === 0) && ady <= 2;
-        const isRivet = dz === 3 && adx === 3 && ady >= 2.2 && ady <= 3.2;
-        const isFrontRim = dz >= 3 && oct >= 2.6;
-        const isInnerWell = dz === 4 && oct < 2.6;
-        const isGrilleBar = dz === 3 && oct < 2.6;
-
-        if (isSideVent) {
-          g.set(cx + dx, y, z, cFeDk(cx + dx, y, z), 3);
-        } else if (isRivet) {
-          g.set(cx + dx, y, z, cBrHi(cx + dx, y, z), 2);
-        } else if (isBackCollar) {
-          g.set(cx + dx, y, z, cBrDk(cx + dx, y, z), 2);
-        } else if (isInnerWell) {
-          // Recessed slotted iron breather grille slats
-          if ((y === 7 || y === 9 || y === 11) && adx <= 2) continue;
-          g.set(cx + dx, y, z, adx <= 1 && (y === 8 || y === 10) ? cFe(cx + dx, y, z) : cFeDk(cx + dx, y, z), 3);
-        } else if (isGrilleBar) {
-          g.set(cx + dx, y, z, cFeDk(cx + dx, y, z), 3);
-        } else if (isFrontRim) {
-          g.set(cx + dx, y, z, y >= 10 || dz === 4 ? cBrHi(cx + dx, y, z) : cBr(cx + dx, y, z), 2);
-        } else {
-          // Outer chamfered brass canister wall
-          g.set(cx + dx, y, z, oct >= 3.6 ? cBrDk(cx + dx, y, z) : cBr(cx + dx, y, z), 2);
-        }
-      }
-    }
+  const all = headVoxels.concat(neckVoxels);
+  const lookup = new Map(MATERIALS.map((k, idx) => [k, idx + 1]));
+  const grid = new VoxelCraftGrid(30, 22, 34, { voxelSizeMeters: UNIT_M, materialKeys: MATERIALS });
+  for (const v of all) {
+    if (lodLevel >= 1 && (v.y & 1)) continue;
+    grid.set(v.x + 15, v.y - 150, v.z + 16, v.color, lookup.get(v.material) || 1);
   }
 
-  // Rear forged iron-and-brass tension buckle & strap keeper clasp closing the hollow loop
-  for (let y = 7; y <= 11; y += 1) {
-    for (let dx = -3; dx <= 3; dx += 1) {
-      const isFrame = Math.abs(dx) === 3 || y === 7 || y === 11;
-      const isPin = dx === 0 && y >= 8 && y <= 10;
-      const z = 3;
-      if (isFrame) {
-        g.set(cx + dx, y, z, y === 11 ? cBrHi(cx + dx, y, z) : cBr(cx + dx, y, z), 2);
-      } else if (isPin) {
-        g.set(cx + dx, y, z - 1, cFe(cx + dx, y, z - 1), 3);
-      } else {
-        g.set(cx + dx, y, z, cFeDk(cx + dx, y, z), 3);
-      }
-    }
-  }
-  // Keeper loops flanking rear buckle
-  for (const kx of [-5, 5]) {
-    for (let y = 7; y <= 11; y += 1) {
-      g.set(cx + kx, y, 4, cBrDk(cx + kx, y, 4), 2);
-    }
-  }
-
-  const out = buildCraftAssetHandle(DW_ID, g, {
-    lodLevel: lod,
-    id: DW_ID,
-    entryId: DW_ID,
+  const handle = buildCraftAssetHandle(MODULE_ID, grid, {
+    lodLevel,
+    id: MODULE_ID,
+    entryId: MODULE_ID,
     slot: 'face_accessory',
     hostSlot: 'face_accessory',
     mountSlots: ['mask'],
     layer: 2,
-    shellOffsetMeters: OFF,
-    clearanceM: OFF,
+    shellOffsetMeters: OFFSET_M,
+    clearanceM: OFFSET_M,
     optTier: 'G-OPT1',
     materialId: 'fabric',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: V },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT_M },
   });
-  return { ...out, grid: g, materialKeys: DW_MATS, dyePalette: pal, garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: V }, meta: { ...ASSET_ENTRY, voxelSizeMeters: V } };
+
+  return {
+    ...handle,
+    wearable,
+    grid,
+    materialKeys: MATERIALS,
+    dyePalette: pal,
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT_M },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT_M },
+  };
 }
 
-export function buildVisual(options = {}) { return build(options); }
+export const buildVisual = build;
 export default ASSET_ENTRY;

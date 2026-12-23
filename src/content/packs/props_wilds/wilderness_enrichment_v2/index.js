@@ -54,12 +54,12 @@ const RAW_MODULES = Object.freeze([
 ]);
 
 const ENTRY_SPECS = Object.freeze([
-  {"idx":0,"id":"mc_node_ember_crystal_cluster","name":"Ember Crystal Cluster Node","nameEn":"Ember Crystal Cluster Node","vs":0.02,"bounds":{"min":{"x":-0.8,"y":0,"z":-0.73},"max":{"x":0.8,"y":1.98,"z":0.73}},"materialKeys":["stone","timber","iron","brass"]},
-  {"idx":1,"id":"mc_wild_bandit_hide_leanto","name":"Bandit Hide Lean-To","nameEn":"Bandit Hide Lean-To","vs":0.02,"bounds":{"min":{"x":-1.55,"y":0,"z":-1.06},"max":{"x":1.55,"y":1.98,"z":1.06}},"materialKeys":["stone","timber","iron","brass"]},
-  {"idx":2,"id":"mc_wild_campfire_log_ring_kit","name":"Wilderness Campfire Log Ring Kit","nameEn":"Wilderness Campfire Log Ring Kit","vs":0.02,"bounds":{"min":{"x":-1.85,"y":0,"z":-1.82},"max":{"x":1.85,"y":1.8,"z":1.82}},"materialKeys":["stone","timber","iron","brass"]},
-  {"idx":3,"id":"mc_wild_explorer_canvas_tent","name":"Explorer Canvas Tent","nameEn":"Explorer Canvas Tent","vs":0.02,"bounds":{"min":{"x":-1.67,"y":0,"z":-1.83},"max":{"x":1.67,"y":2.3,"z":1.83}},"materialKeys":["stone","timber","iron","brass"]},
-  {"idx":4,"id":"mc_wild_heraldic_field_pavilion_tent","name":"Heraldic Field Pavilion Tent","nameEn":"Heraldic Field Pavilion Tent","vs":0.03125,"bounds":{"min":{"x":-2.2344,"y":0,"z":-2.2344},"max":{"x":2.2344,"y":4.4063,"z":2.2344}},"materialKeys":["stone","timber","iron","brass"]},
-  {"idx":5,"id":"mc_wild_ruined_archway_frame","name":"Ruined Stone Archway Frame","nameEn":"Ruined Stone Archway Frame","vs":0.03125,"bounds":{"min":{"x":-2.1875,"y":0,"z":-1.1563},"max":{"x":2.1875,"y":3.75,"z":1.1563}},"materialKeys":["stone","timber","iron","brass"]},
+  {"idx":0,"id":"mc_node_ember_crystal_cluster","name":"余烬水晶矿簇","nameEn":"Ember Crystal Cluster Node","vs":0.02,"bounds":{"min":{"x":-0.8,"y":0,"z":-0.73},"max":{"x":0.8,"y":1.98,"z":0.73}},"materialKeys":["stone","timber","iron","brass"]},
+  {"idx":1,"id":"mc_wild_bandit_hide_leanto","name":"盗匪兽皮偏棚","nameEn":"Bandit Hide Lean-To","vs":0.02,"bounds":{"min":{"x":-1.55,"y":0,"z":-1.06},"max":{"x":1.55,"y":1.98,"z":1.06}},"materialKeys":["stone","timber","iron","brass"]},
+  {"idx":2,"id":"mc_wild_campfire_log_ring_kit","name":"荒野圆木围圈篝火","nameEn":"Wilderness Campfire Log Ring Kit","vs":0.02,"bounds":{"min":{"x":-1.85,"y":0,"z":-1.82},"max":{"x":1.85,"y":1.8,"z":1.82}},"materialKeys":["stone","timber","iron","brass"]},
+  {"idx":3,"id":"mc_wild_explorer_canvas_tent","name":"探险家帆布帐篷","nameEn":"Explorer Canvas Tent","vs":0.02,"bounds":{"min":{"x":-1.67,"y":0,"z":-1.83},"max":{"x":1.67,"y":2.3,"z":1.83}},"materialKeys":["stone","timber","iron","brass"]},
+  {"idx":4,"id":"mc_wild_heraldic_field_pavilion_tent","name":"纹章野战大帐","nameEn":"Heraldic Field Pavilion Tent","vs":0.03125,"bounds":{"min":{"x":-2.2344,"y":0,"z":-2.2344},"max":{"x":2.2344,"y":4.4063,"z":2.2344}},"materialKeys":["stone","timber","iron","brass"]},
+  {"idx":5,"id":"mc_wild_ruined_archway_frame","name":"残破石拱门框","nameEn":"Ruined Stone Archway Frame","vs":0.03125,"bounds":{"min":{"x":-2.1875,"y":0,"z":-1.1563},"max":{"x":2.1875,"y":3.75,"z":1.1563}},"materialKeys":["stone","timber","iron","brass"]},
   {"idx":6,"id":"mc_node_copper_ore_vein","name":"Copper Ore Vein Outcrop","nameEn":"Copper Ore Vein Outcrop","vs":0.02,"bounds":{"min":{"x":-0.8,"y":0,"z":-0.625},"max":{"x":0.8,"y":1,"z":0.625}},"materialKeys":["stone","copper"]},
   {"idx":7,"id":"mc_node_iron_ore_vein","name":"Iron Ore Vein Outcrop","nameEn":"Iron Ore Vein Outcrop","vs":0.02,"bounds":{"min":{"x":-0.825,"y":0,"z":-0.625},"max":{"x":0.825,"y":1.25,"z":0.625}},"materialKeys":["stone","iron"]}
 ]);

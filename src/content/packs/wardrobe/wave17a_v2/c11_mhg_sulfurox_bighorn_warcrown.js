@@ -1,9 +1,8 @@
 /**
  * @file src/content/packs/wardrobe/wave17a_v2/c11_mhg_sulfurox_bighorn_warcrown.js
- * Wave-17A V2 Handcrafted Headwear Hat (G-OPT1, L3): Sulfur-Ox Bighorn Hunter Warcrown.
- * Forged iron-grey brow band bearing symmetric sweeping obsidian bighorns and a draped
- * sulfur-ochre heat-resistant oxhide neck curtain.
- * Zero three imports. Lazy build export. Zero U+00B7/emoji.
+ * Wave-27C Hero Wearable v3 Headwear Hat (G-OPT1, L3): Sulfur-Ox Bighorn Hunter Warcrown.
+ * Forged iron brow circlet with brass rims, front crest plate, sweeping ringed obsidian
+ * bighorns, and draped sulfur-ochre oxhide neck curtain.
  */
 
 import {
@@ -18,37 +17,39 @@ import {
 } from '../../../../avatar/HumanoidBodyCage.js';
 
 const CROWN_ID = 'c11_mhg_sulfurox_bighorn_warcrown';
-const VOX_M = 0.01;
-const HEAD_OFF = 0.032;
-const OX_MATS = Object.freeze(['iron', 'horn', 'leather', 'brass']);
-const SAFE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const VOX = 0.01;
+const MAT_LIST = Object.freeze(['iron', 'forged_metal', 'fabric', 'brass']);
+const CLEAR_LIST = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: CROWN_ID,
   entryId: CROWN_ID,
   label: 'Sulfur-Ox Bighorn Hunter Warcrown',
   labelZh: '双角牛骨战冠',
   hostSlot: 'headwear_hat',
   slot: 'headwear_hat',
+  mountSlot: 'hat',
   mountSlots: Object.freeze(['hat']),
   layer: 3,
   layerToken: 'L3',
-  shellOffsetMeters: HEAD_OFF,
-  clearanceM: HEAD_OFF,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
+  shellOffsetMeters: 0.025,
+  clearanceM: 0.025,
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
-  voxelSizeMeters: VOX_M,
+  voxelSizeMeters: VOX,
   materialId: 'iron',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze(['head']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze([]),
-  preserveMask: SAFE,
+  preserveMask: CLEAR_LIST,
   declaredOpenings: Object.freeze(['head_socket']),
   hairCoexistence: Object.freeze({ supportedVariants: Object.freeze(['hair.under_hat']) }),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'fabric']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/mastercraftPart2.js',
@@ -56,118 +57,242 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function oxPalette(opt) {
-  const d = opt?.dyePalette && typeof opt.dyePalette === 'object' ? opt.dyePalette : {};
-  const iron = normalizeHexNumber(d.metal, 0x4b5058);
-  const horn = normalizeHexNumber(d.primary, 0x1e1d22);
-  const hide = normalizeHexNumber(d.leather, 0x9c8236);
-  const brass = normalizeHexNumber(d.accent, 0xc29e4a);
-  const hornHi = normalizeHexNumber(d.secondary, 0x3b3840);
+function buildOxPalette(opt) {
+  const s = opt?.dyePalette && typeof opt.dyePalette === 'object' ? opt.dyePalette : {};
+  const iron = normalizeHexNumber(s.metal, 0x4f5660);
+  const ironDark = scaleLinearHex(iron, 0.62);
+  const horn = normalizeHexNumber(s.primary, 0x222026);
+  const hornRing = normalizeHexNumber(s.secondary, 0x44404d);
+  const curtain = normalizeHexNumber(s.fabric, 0xa88b37);
+  const brass = normalizeHexNumber(s.accent, 0xc8a146);
   return {
     primary: hexNumberToString(horn),
-    secondary: hexNumberToString(hornHi),
+    secondary: hexNumberToString(hornRing),
     accent: hexNumberToString(brass),
     metal: hexNumberToString(iron),
-    leather: hexNumberToString(hide),
-    c: { iron, ironD: scaleLinearHex(iron, 0.62), horn, hornHi, hide, brass },
+    fabric: hexNumberToString(curtain),
+    rgb: { iron, ironDark, horn, hornRing, curtain, brass },
   };
+}
+
+function hitHeroHead(x, y, z) {
+  if (y < 156 || y > 183 || x < -10 || x > 9 || z < -13 || z > 11) return false;
+  if (y <= 158) return x >= -5 && x <= 4 && z >= -6 && z <= 8;
+  if (y <= 161) return x >= -6 && x <= 5 && z >= -9 && z <= 9;
+  if (y <= 164) return x >= -9 && x <= 8 && z >= -11 && z <= 10;
+  if (y <= 167) return x >= -10 && x <= 9 && z >= -12 && z <= 10;
+  if (y <= 173) {
+    return ((x + 0.5) / 10.6) ** 2 + ((z + 1.0) / 12.6) ** 2 <= 1.0;
+  }
+  if (y <= 178) {
+    return ((x + 0.5) / 11.6) ** 2 + ((z + 1.0) / 13.8) ** 2 <= 1.0;
+  }
+  return x >= -8 && x <= 7 && z >= -10 && z <= 10;
+}
+
+function generateWarcrownVoxels(rgb) {
+  const fIron = makeScaledPaint('metal', rgb.iron, VOX, { blendBase: 0.28 });
+  const fIronD = makeScaledPaint('metal', rgb.ironDark, VOX, { blendBase: 0.34 });
+  const fHorn = makeScaledPaint('metal', rgb.horn, VOX, { blendBase: 0.34 });
+  const fHornR = makeScaledPaint('metal', rgb.hornRing, VOX, { blendBase: 0.28 });
+  const fCloth = makeScaledPaint('silk', rgb.curtain, VOX, { blendBase: 0.36 });
+  const fBrass = makeScaledPaint('metal', rgb.brass, VOX, { blendBase: 0.20 });
+
+  const store = new Map();
+  const emit = (x, y, z, color, material) => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    if (hitHeroHead(ix, iy, iz)) return;
+    store.set(`${ix},${iy},${iz}`, {
+      x: ix,
+      y: iy,
+      z: iz,
+      color: color & 0xffffff,
+      material,
+      bone: 'head',
+      region: 'HEAD',
+    });
+  };
+
+  const cx = -0.5;
+  const cz = -1.0;
+
+  // Heavy forged iron brow circlet ring (y=172..178) with brass upper/lower rims
+  for (let y = 172; y <= 178; y += 1) {
+    const rx = 11.4 + (y === 172 || y === 178 ? 0.6 : 0.2);
+    const rz = 13.5 + (y === 172 || y === 178 ? 0.6 : 0.2);
+    for (let i = 0; i < 180; i += 1) {
+      const a = (i / 180) * Math.PI * 2;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      const px = cx + ca * rx;
+      const pz = cz + sa * rz;
+      const isRim = y === 172 || y === 178;
+      emit(
+        px,
+        y,
+        pz,
+        isRim ? fBrass(px, y, pz) : (sa < 0 ? fIronD(px, y, pz) : fIron(px, y, pz)),
+        isRim ? 'brass' : 'iron'
+      );
+      if (y >= 173 && y <= 177) {
+        const px2 = cx + ca * (rx + 0.9);
+        const pz2 = cz + sa * (rz + 0.9);
+        const isStud = i % 15 === 0 && y === 175;
+        emit(
+          px2,
+          y,
+          pz2,
+          isStud ? fBrass(px2, y, pz2) : fIron(px2, y, pz2),
+          isStud ? 'brass' : 'iron'
+        );
+      }
+    }
+  }
+
+  // Pointed iron & brass front crest plate rising above brow (y=177..184)
+  for (let y = 177; y <= 184; y += 1) {
+    const hw = Math.max(0, 4 - Math.floor((y - 177) * 0.6));
+    for (let dx = -hw; dx <= hw; dx += 1) {
+      const edge = Math.abs(dx) === hw || y === 184;
+      const pz = 13;
+      emit(cx + dx, y, pz, edge ? fBrass(cx + dx, y, pz) : fIron(cx + dx, y, pz), edge ? 'brass' : 'iron');
+      emit(cx + dx, y, pz - 1, fIronD(cx + dx, y, pz - 1), 'iron');
+    }
+  }
+
+  // Sweeping twin curved obsidian sulfur-ox bighorns anchored directly into side circlet
+  for (const side of [-1, 1]) {
+    const steps = 42;
+    for (let s = 0; s <= steps; s += 1) {
+      const u = s / steps;
+      const hx = cx + side * (11.2 + Math.sin(u * Math.PI * 0.66) * 14.2);
+      const hy = 175.0 + Math.pow(u, 1.25) * 16.5 - Math.sin(u * Math.PI) * 3.5;
+      const hz = cz + 1.5 + Math.sin(u * Math.PI * 0.88) * 7.8 - u * 4.5;
+      const rad = Math.max(1.0, 3.4 * (1 - u * 0.72));
+      const segs = 16;
+      for (let k = 0; k < segs; k += 1) {
+        const th = (k / segs) * Math.PI * 2;
+        const px = hx + Math.cos(th) * rad * 0.62;
+        const py = hy + Math.sin(th) * rad;
+        const pz = hz + Math.cos(th) * rad * 0.86;
+        const isRing = s % 4 === 0 && u < 0.78;
+        emit(
+          px,
+          py,
+          pz,
+          isRing ? fHornR(px, py, pz) : fHorn(px, py, pz),
+          'forged_metal'
+        );
+      }
+      // Solid core along horn centerline so tips stay watertight
+      emit(hx, hy, hz, fHorn(hx, hy, hz), 'forged_metal');
+    }
+  }
+
+  // Heat-resistant sulfur-ochre oxhide rear neck curtain (y=157..172)
+  for (let y = 157; y <= 172; y += 1) {
+    const drop = (172 - y) / 15;
+    for (let deg = 115; deg <= 245; deg += 2) {
+      const a = (deg * Math.PI) / 180;
+      const rx = 11.4 + drop * 1.4;
+      const rz = 13.8 + drop * 2.1;
+      const px = cx + Math.sin(a) * rx;
+      const pz = cz + Math.cos(a) * rz;
+      const trim = y <= 158 || y === 172 || deg <= 119 || deg >= 241;
+      emit(px, y, pz, trim ? fBrass(px, y, pz) : fCloth(px, y, pz), trim ? 'brass' : 'fabric');
+      emit(px, y, pz - 0.9, fCloth(px, y, pz - 0.9), 'fabric');
+    }
+  }
+
+  return [...store.values()];
+}
+
+function buildCraftGrid(voxels, coarse) {
+  const matMap = new Map();
+  MAT_LIST.forEach((k, idx) => matMap.set(k, idx + 1));
+  const mul = coarse ? 0.5 : 1;
+  const vs = coarse ? 0.02 : VOX;
+  let loX = Infinity, loY = Infinity, loZ = Infinity;
+  let hiX = -Infinity, hiY = -Infinity, hiZ = -Infinity;
+  for (const v of voxels) {
+    const qx = Math.floor(v.x * mul);
+    const qy = Math.floor(v.y * mul);
+    const qz = Math.floor(v.z * mul);
+    if (qx < loX) loX = qx;
+    if (qy < loY) loY = qy;
+    if (qz < loZ) loZ = qz;
+    if (qx > hiX) hiX = qx;
+    if (qy > hiY) hiY = qy;
+    if (qz > hiZ) hiZ = qz;
+  }
+  const vg = new VoxelCraftGrid(
+    Math.max(2, hiX - loX + 3),
+    Math.max(2, hiY - loY + 3),
+    Math.max(2, hiZ - loZ + 3),
+    { voxelSizeMeters: vs, materialKeys: MAT_LIST }
+  );
+  for (const v of voxels) {
+    vg.set(
+      Math.floor(v.x * mul) - loX + 1,
+      Math.floor(v.y * mul) - loY + 1,
+      Math.floor(v.z * mul) - loZ + 1,
+      v.color,
+      matMap.get(v.material) || 1
+    );
+  }
+  return vg;
 }
 
 export function build(options = {}) {
   const cfg = options && typeof options === 'object' ? options : {};
-  const pal = oxPalette(cfg);
-  const vg = new VoxelCraftGrid(58, 42, 42, { voxelSizeMeters: VOX_M, materialKeys: OX_MATS });
+  const pal = buildOxPalette(cfg);
+  const voxels = generateWarcrownVoxels(pal.rgb);
 
-  const cIron = makeScaledPaint('metal', pal.c.iron, VOX_M, { blendBase: 0.28 });
-  const cIronD = makeScaledPaint('metal', pal.c.ironD, VOX_M, { blendBase: 0.34 });
-  const cHorn = makeScaledPaint('timber', pal.c.horn, VOX_M, { blendBase: 0.38 });
-  const cHornHi = makeScaledPaint('timber', pal.c.hornHi, VOX_M, { blendBase: 0.34 });
-  const cHide = makeScaledPaint('timber', pal.c.hide, VOX_M, { blendBase: 0.42 });
-  const cBrass = makeScaledPaint('metal', pal.c.brass, VOX_M, { blendBase: 0.22 });
-
-  const cx = 29;
-  const cz = 21;
-  const putV = (x, y, z, col, m) => {
-    const ix = Math.round(x);
-    const iy = Math.round(y);
-    const iz = Math.round(z);
-    if (ix >= 2 && ix < 56 && iy >= 2 && iy < 40 && iz >= 2 && iz < 40) vg.set(ix, iy, iz, col, m);
+  const wearable = {
+    id: CROWN_ID,
+    name: CROWN_ID,
+    voxelSizeMeters: VOX,
+    hostSlot: 'headwear_hat',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'hat',
+    layer: 3,
+    occludesBodyRegions: [],
+    wearableParts: [{ bone: 'head', voxels }],
   };
 
-  // Forged iron brow circlet ring (y=16..24) with front crest plate
-  for (let y = 16; y <= 24; y += 1) {
-    const r = 12.8;
-    const nSeg = Math.ceil((2 * Math.PI * (r + 1)) / 0.36);
-    for (let i = 0; i < nSeg; i += 1) {
-      const a = (i / nSeg) * Math.PI * 2;
-      const ca = Math.cos(a);
-      const sa = Math.sin(a);
-      const crest = sa > 0.85 && Math.abs(ca) < 0.25 && y >= 18;
-      for (let t = 0; t <= 2.1; t += 0.7) {
-        const px = cx + ca * (r - t);
-        const pz = cz + sa * (r - t);
-        if (crest && y === 24) {
-          putV(px, y + 1, pz, cBrass(px, y + 1, pz), 4);
-        }
-        putV(px, y, pz, y === 16 || y === 24 ? cBrass(px, y, pz) : (sa < 0 ? cIronD(px, y, pz) : cIron(px, y, pz)), y === 16 || y === 24 ? 4 : 1);
-      }
-    }
+  if (cfg.mode === 'wearable') {
+    return wearable;
   }
 
-  // Sweeping twin curved obsidian sulfur-ox bighorns
-  for (const side of [-1, 1]) {
-    for (let s = 0; s <= 38; s += 1) {
-      const u = s / 38;
-      const hx = cx + side * (12.0 + Math.sin(u * Math.PI * 0.65) * 14.2);
-      const hy = 20.5 + Math.pow(u, 1.3) * 15.0 - Math.sin(u * Math.PI) * 3.8;
-      const hz = cz + 2.0 + Math.sin(u * Math.PI * 0.9) * 8.5 - u * 4.0;
-      const rad = Math.max(0.95, 3.6 * (1 - u * 0.76));
-      const nR = 16;
-      for (let k = 0; k < nR; k += 1) {
-        const th = (k / nR) * Math.PI * 2;
-        const px = hx + Math.cos(th) * rad * 0.6;
-        const py = hy + Math.sin(th) * rad;
-        const pz = hz + Math.cos(th) * rad * 0.85;
-        const ring = s % 4 === 0 && u < 0.72;
-        putV(px, py, pz, ring ? cHornHi(px, py, pz) : cHorn(px, py, pz), 2);
-      }
-    }
-  }
-
-  // Heat-resistant sulfur-yellow oxhide rear neck curtain (y=4..17)
-  for (let y = 4; y <= 17; y += 1) {
-    const f = (17 - y) / 13;
-    for (let a = Math.PI * 1.12; a <= Math.PI * 1.88; a += 0.045) {
-      const r = 13.0 + f * 2.2;
-      const px = cx + Math.cos(a) * r;
-      const pz = cz + Math.sin(a) * r;
-      const trim = y <= 5 || y === 17;
-      putV(px, y, pz, trim ? cBrass(px, y, pz) : cHide(px, y, pz), trim ? 4 : 3);
-      putV(px, y, pz + 0.8, cHide(px, y, pz + 0.8), 3);
-    }
-  }
-
+  const coarse = (cfg.lodLevel ?? cfg.lod ?? 0) >= 1;
+  const vg = buildCraftGrid(voxels, coarse);
   const handle = buildCraftAssetHandle(CROWN_ID, vg, {
-    lodLevel: cfg.lod === 1 ? 1 : 0,
+    lodLevel: 0,
     id: CROWN_ID,
     entryId: CROWN_ID,
     slot: 'headwear_hat',
     hostSlot: 'headwear_hat',
+    mountSlot: 'hat',
     mountSlots: ['hat'],
     layer: 3,
-    shellOffsetMeters: HEAD_OFF,
-    clearanceM: HEAD_OFF,
+    shellOffsetMeters: 0.025,
+    clearanceM: 0.025,
     optTier: 'G-OPT1',
     materialId: 'iron',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VOX_M },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VOX },
   });
+
   return {
     ...handle,
+    wearable,
     grid: vg,
-    materialKeys: OX_MATS,
+    materialKeys: MAT_LIST,
     dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VOX_M },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: VOX_M },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VOX },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: VOX },
   };
 }
 

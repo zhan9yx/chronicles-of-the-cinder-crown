@@ -1,25 +1,17 @@
 /**
  * @file src/content/packs/wardrobe/wave15c_v2/c7_cloth_cloak_shadowweave_night.js
- * Wave-15C V2 Handcrafted Cloak (G-OPT13, L4): Shadowweave Night Cloak.
- * Stealth rogue's asymmetric tattered-hem shadow cloak with pointed high stealth cowl,
- * diagonal blackened-steel chest bandolier, deep swallowtail points, and 16-field XPBD cape.
+ * Wave-27E Hero Wearable v3 Cape (G-OPT13, L4): Shadowweave Night Cloak.
+ * Stealth rogue's long asymmetric tattered swallowtail cloak with high winged dusk-indigo cowl,
+ * blackened-iron front harness clasps, and violet emissive rune-tipped hem points.
  */
 
-import {
-  VoxelCraftGrid,
-  buildCraftAssetHandle,
-  makeScaledPaint,
-} from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
-import {
-  normalizeHexNumber,
-  scaleLinearHex,
-  hexNumberToString,
-} from '../../../../avatar/HumanoidBodyCage.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import { normalizeHexNumber, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
 
 const SHADOW_ID = 'c7_cloth_cloak_shadowweave_night';
 const STEP = 0.01;
-const GAP = 0.064;
-const MATS = Object.freeze(['silk', 'leather', 'iron', 'emissive_rune']);
+const GAP = 0.032;
+const MATS = Object.freeze(['silk', 'iron', 'emissive_rune', 'fabric']);
 const PROTECT = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 const SHADOW_CLOTH = Object.freeze([
@@ -27,13 +19,13 @@ const SHADOW_CLOTH = Object.freeze([
     id: 'shadowweave_night_tattered_panel',
     socketId: 'cape.root',
     anchorBones: Object.freeze(['spine', 'chest', 'shoulder.L', 'shoulder.R']),
-    anchorOffset: Object.freeze([0, -0.02, -0.15]),
+    anchorOffset: Object.freeze([0, -0.02, -0.14]),
     widthM: 0.48,
-    heightM: 0.92,
+    heightM: 1.14,
     pinnedEdge: 'top',
     gridSize: Object.freeze([8, 12]),
-    thicknessM: 0.007,
-    minClearanceM: 0.038,
+    thicknessM: 0.02,
+    minClearanceM: 0.025,
     maxBackwardPenetrationM: 0,
     collisionCapsules: Object.freeze(['head', 'neck', 'chest', 'spine', 'pelvis']),
     stiffness: 0.56,
@@ -44,7 +36,7 @@ const SHADOW_CLOTH = Object.freeze([
 ]);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: SHADOW_ID,
   entryId: SHADOW_ID,
   label: 'Shadowweave Night Cloak',
@@ -64,10 +56,10 @@ export const ASSET_ENTRY = Object.freeze({
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze(['spine', 'chest', 'shoulder.L', 'shoulder.R']),
   requiredSockets: Object.freeze(['cape.root']),
-  coverageMask: Object.freeze([]),
+  coverageMask: Object.freeze(['BACK']),
   preserveMask: PROTECT,
   declaredOpenings: Object.freeze(['neck_window', 'front_open']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothParts: SHADOW_CLOTH,
   sourceRefPath: 'src/content/packs/wardrobe/route_c_soft_cloth_parts/mastercraftPart1.js',
@@ -75,103 +67,208 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function nightPalette(opts) {
-  const s = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
+function rgbShift(hex, k) {
+  const r = Math.min(255, Math.max(0, Math.round(((hex >> 16) & 255) * k)));
+  const g = Math.min(255, Math.max(0, Math.round(((hex >> 8) & 255) * k)));
+  const b = Math.min(255, Math.max(0, Math.round((hex & 255) * k)));
+  return (r << 16) | (g << 8) | b;
+}
+
+function buildNightSwatches(dp) {
+  const s = dp && typeof dp === 'object' ? dp : {};
   const shadow = normalizeHexNumber(s.primary, 0x1e202b);
-  const duskIndigo = normalizeHexNumber(s.secondary, 0x342c4d);
-  const wispViolet = normalizeHexNumber(s.accent, 0x7b5cd6);
-  const darkSteel = normalizeHexNumber(s.metal, 0x5c6470);
-  const leather = normalizeHexNumber(s.leather, 0x2b2528);
+  const dusk = normalizeHexNumber(s.secondary, 0x342c4d);
+  const wisp = normalizeHexNumber(s.accent, 0x7b5cd6);
+  const steel = normalizeHexNumber(s.metal, 0x5c6470);
   return {
-    primary: hexNumberToString(shadow),
-    secondary: hexNumberToString(duskIndigo),
-    accent: hexNumberToString(wispViolet),
-    metal: hexNumberToString(darkSteel),
-    leather: hexNumberToString(leather),
-    h: { shadow, shadowDeep: scaleLinearHex(shadow, 0.56), duskIndigo, wispViolet, darkSteel, leather },
+    meta: {
+      primary: hexNumberToString(shadow),
+      secondary: hexNumberToString(dusk),
+      accent: hexNumberToString(wisp),
+      metal: hexNumberToString(steel),
+    },
+    shVoid: rgbShift(shadow, 0.72),
+    shCore: shadow,
+    shMid: rgbShift(shadow, 1.15),
+    shLift: rgbShift(shadow, 1.32),
+    duskDark: rgbShift(dusk, 0.76),
+    duskCore: dusk,
+    duskSoft: rgbShift(dusk, 1.16),
+    duskTrim: rgbShift(dusk, 1.34),
+    wispGlow: rgbShift(wisp, 1.24),
+    wispCore: wisp,
+    wispDim: rgbShift(wisp, 0.72),
+    ironDark: rgbShift(steel, 0.74),
+    ironCore: steel,
+    ironHi: rgbShift(steel, 1.30),
   };
 }
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = nightPalette(o);
+function layShadowCowl(put, c) {
+  // High pointed stealth wing-collar behind neck (y=147..164, z=-14..-20)
+  for (let y = 147; y <= 164; y += 1) {
+    const f = (y - 147) / 17;
+    const hw = Math.round(13 - f * 4.5);
+    const wingZ = -14 - Math.round(Math.sin(f * Math.PI) * 3.5);
+    for (let x = -hw; x <= hw - 1; x += 1) {
+      const edgeX = Math.abs(x + 0.5) >= hw - 1.5;
+      const tipY = y >= 162;
+      for (let z = wingZ - 2; z <= -14; z += 1) {
+        if (y > 154 && z > -15) continue;
+        const runeTip = tipY && Math.abs(x + 0.5) <= 2;
+        const col = runeTip ? c.wispGlow : ((edgeX || y === 164) ? c.duskTrim : (z === -14 ? c.duskCore : c.shCore));
+        const mat = runeTip ? 'emissive_rune' : (edgeX ? 'fabric' : 'silk');
+        put(x, y, z, col, mat, 'BACK', true);
+      }
+    }
+  }
+}
 
-  const vg = new VoxelCraftGrid(66, 66, 48, { voxelSizeMeters: STEP, materialKeys: MATS });
-  const cShad = makeScaledPaint('silk', pal.h.shadow, STEP, { blendBase: 0.44 });
-  const cDeep = makeScaledPaint('silk', pal.h.shadowDeep, STEP, { blendBase: 0.50 });
-  const cDusk = makeScaledPaint('silk', pal.h.duskIndigo, STEP, { blendBase: 0.42 });
-  const cWisp = makeScaledPaint('glaze', pal.h.wispViolet, STEP, { blendBase: 0.24 });
-  const cSteel = makeScaledPaint('metal', pal.h.darkSteel, STEP, { blendBase: 0.28 });
-  const cHide = makeScaledPaint('timber', pal.h.leather, STEP, { blendBase: 0.46 });
+function layHarnessAndYoke(put, c) {
+  // Rigid shoulder yoke bridging back to front (y=150)
+  for (let x = -17; x <= 16; x += 1) {
+    const ax = Math.abs(x + 0.5);
+    for (let z = -15; z <= 3; z += 1) {
+      if (ax < 6.5 && z >= -7 && z <= 3) continue;
+      const edge = ax >= 15.0;
+      put(x, 150, z, edge ? c.duskTrim : c.shCore, edge ? 'fabric' : 'silk', z >= 0 ? 'CHEST' : 'BACK', false);
+      if (ax >= 12.5 && z >= -13 && z <= 1) {
+        put(x, 151, z, c.shLift, 'silk', 'BACK', false);
+      }
+    }
+  }
+  // Front lapels + crossed blackened-iron stealth harness clasp (z=11..12)
+  for (const side of [-1, 1]) {
+    const xStart = side < 0 ? -11 : 6;
+    const xEnd = side < 0 ? -7 : 10;
+    for (let x = xStart; x <= xEnd; x += 1) {
+      for (let z = 3; z <= 11; z += 1) {
+        put(x, 150, z, c.duskCore, 'silk', 'CHEST', false);
+      }
+      for (let y = 138; y <= 149; y += 1) {
+        put(x, y, 11, y === 138 ? c.wispDim : c.shCore, y === 138 ? 'emissive_rune' : 'silk', 'CHEST', false);
+      }
+    }
+  }
+  // Diagonal strap crossing from upper left to lower right front chest
+  for (let x = -10; x <= 9; x += 1) {
+    const sy = Math.round(144 - x * 0.28);
+    for (let dy = -1; dy <= 1; dy += 1) {
+      const y = sy + dy;
+      const isBuckle = (x >= -5 && x <= -3) || (x >= 3 && x <= 5);
+      if (isBuckle) {
+        put(x, y, 11, c.ironCore, 'iron', 'CHEST', false);
+        put(x, y, 12, dy === 0 ? c.wispCore : c.ironHi, dy === 0 ? 'emissive_rune' : 'iron', 'CHEST', false);
+      } else {
+        put(x, y, 11, dy === 1 ? c.duskTrim : c.shVoid, 'fabric', 'CHEST', false);
+      }
+    }
+  }
+}
 
-  const cx = 33;
-  const cz = 25;
-
-  // Jagged asymmetric swallowtail night-cape falling long on left (-X) and cut higher on right (+X)
-  for (let y = 4; y <= 50; y += 1) {
-    const f = (50 - y) / 46;
-    const xMin = -15.5 - f * 12.0;
-    const xMax = 14.5 + f * 7.5;
-    const zBack = cz - 11.5 - f * 5.5;
-
-    for (let dx = Math.floor(xMin); dx <= Math.ceil(xMax); dx += 1) {
-      const nx = dx / 22;
-      const pz0 = zBack + (nx * nx) * 7.5 + Math.sin(dx * 0.45) * (1.2 * f);
-      // Tattered swallowtail jagged bottom points (deeper on left, angled upward on right)
-      const jag = Math.abs(((dx + 30) % 9) - 4.5) * 2.2;
-      const asymSlope = Math.max(0, dx * 0.32);
-      const hemFloor = 4 + Math.round(jag + asymSlope);
-      if (y < hemFloor) continue;
-
-      const isWispEdge = y <= hemFloor + 1;
-      for (let t = 0; t <= 2; t += 1) {
-        const px = Math.round(cx + dx);
-        const pz = Math.round(pz0 + t);
-        if (px < 2 || px >= 64 || pz < 2 || pz >= 46) continue;
-        if (isWispEdge) {
-          vg.set(px, y, pz, cWisp(px, y, pz), 4);
+function laySwallowtailCurtain(put, c) {
+  // Dramatic long tattered swallowtail falling down to y=32 on left & center-right split tails
+  for (let x = -23; x <= 21; x += 1) {
+    const fx = x + 0.5;
+    // Deep center cleft + asymmetric long outer points
+    const cleft = Math.max(0, 1 - Math.abs(fx - 1.5) / 5.5) * 44;
+    const rightLift = Math.max(0, fx * 0.55);
+    const tooth = Math.abs(((x + 30) % 7) - 3) * 4.2;
+    const floorY = Math.round(32 + cleft + rightLift + tooth);
+    for (let y = floorY; y <= 148; y += 1) {
+      const f = (148 - y) / 116;
+      const maxX = 16 + f * 7.5;
+      if (Math.abs(fx) > maxX) continue;
+      const wave = Math.round(Math.sin(fx * 0.36 + f * 3.0) * 1.1);
+      const zOut = Math.min(-14, Math.round(-15.0 - f * 10.5 + wave));
+      const isTipGlow = y <= floorY + 2;
+      const isInnerGlow = y === floorY + 3 && (Math.abs(x) % 2 === 0);
+      const isEdgeTrim = Math.abs(fx) >= maxX - 1.6;
+      const weave = (Math.floor((x + 25) / 3) + Math.floor(y / 6)) % 4;
+      for (let d = 0; d < 2; d += 1) {
+        const z = zOut - d;
+        if (isTipGlow) {
+          put(x, y, z, d === 1 ? c.wispGlow : c.wispCore, 'emissive_rune', 'BACK', true);
+        } else if (isInnerGlow) {
+          put(x, y, z, c.wispDim, 'emissive_rune', 'BACK', true);
+        } else if (isEdgeTrim) {
+          put(x, y, z, d === 1 ? (y % 6 < 3 ? c.duskTrim : c.duskSoft) : c.duskDark, 'fabric', 'BACK', true);
         } else {
-          vg.set(px, y, pz, t === 2 ? cDusk(px, y, pz) : ((px + y) % 5 === 0 ? cDeep(px, y, pz) : cShad(px, y, pz)), 1);
+          const base = d === 0 ? c.duskDark : (weave === 0 ? c.shLift : (weave === 1 ? c.shMid : (weave === 3 ? c.shVoid : c.shCore)));
+          put(x, y, z, base, 'silk', 'BACK', true);
         }
       }
     }
   }
+}
 
-  // Deep pointed stealth hood-cowl rising behind nape (y=47..62)
-  for (let y = 47; y <= 62; y += 1) {
-    const f = (y - 47) / 15;
-    const rx = 14.5 * (1 - f * 0.35);
-    const rz = 13.0 + Math.sin(f * Math.PI) * 3.5;
-    const wall = 2.5;
-    for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        if (dz > 3 && Math.abs(dx) < 6.5) continue;
-        if (y > 54 && dz > -1) continue;
-        const qo = (dx / rx) ** 2 + (dz / rz) ** 2;
-        const qi = (dx / Math.max(3, rx - wall)) ** 2 + (dz / Math.max(3, rz - wall)) ** 2;
-        if (qo > 1.0 || qi < 1.0) continue;
-        const isRim = y === 62 || Math.abs(dz - 3) <= 1.2;
-        vg.set(x, y, z, isRim ? cDusk(x, y, z) : cShad(x, y, z), 1);
-      }
-    }
+function createShadowGrid(voxels, downscale) {
+  const idxMap = { silk: 1, iron: 2, emissive_rune: 3, fabric: 4 };
+  let xLo = Infinity, yLo = Infinity, zLo = Infinity;
+  let xHi = -Infinity, yHi = -Infinity, zHi = -Infinity;
+  for (const v of voxels) {
+    xLo = Math.min(xLo, v.x); yLo = Math.min(yLo, v.y); zLo = Math.min(zLo, v.z);
+    xHi = Math.max(xHi, v.x); yHi = Math.max(yHi, v.y); zHi = Math.max(zHi, v.z);
   }
-
-  // Diagonal blackened-steel & leather stealth strap crossing front chest with twin buckle clasps
-  for (let dx = -12; dx <= 12; dx += 1) {
-    const sy = Math.round(45 - dx * 0.35);
-    const sz = cz + 12;
-    for (let dy = -1; dy <= 1; dy += 1) {
-      const isBuckle = Math.abs(dx + 4) <= 1 || Math.abs(dx - 5) <= 1;
-      vg.set(cx + dx, sy + dy, sz, isBuckle ? cSteel(cx + dx, sy + dy, sz) : cHide(cx + dx, sy + dy, sz), isBuckle ? 3 : 2);
-      vg.set(cx + dx, sy + dy, sz - 1, cHide(cx + dx, sy + dy, sz - 1), 2);
-    }
+  const s = downscale ? 2 : 1;
+  const g = new VoxelCraftGrid(
+    Math.floor((xHi - xLo) / s) + 3,
+    Math.floor((yHi - yLo) / s) + 3,
+    Math.floor((zHi - zLo) / s) + 3,
+    { voxelSizeMeters: STEP * s, materialKeys: MATS },
+  );
+  for (const v of voxels) {
+    g.set(
+      Math.floor((v.x - xLo) / s) + 1,
+      Math.floor((v.y - yLo) / s) + 1,
+      Math.floor((v.z - zLo) / s) + 1,
+      v.color,
+      idxMap[v.material] ?? 1,
+    );
   }
+  return g;
+}
 
+export function build(options = {}) {
+  const o = options && typeof options === 'object' ? options : {};
+  const c = buildNightSwatches(o.dyePalette);
+  const store = new Map();
+  const put = (x, y, z, color, material, region, cloth) => {
+    if (y < 128 && z > -6) return;
+    if (cloth && z > -14) return;
+    store.set(
+      `${x}:${y}:${z}`,
+      cloth
+        ? { x, y, z, color, material, bone: 'chest', region, cloth: true }
+        : { x, y, z, color, material, bone: 'chest', region },
+    );
+  };
+
+  layHarnessAndYoke(put, c);
+  layShadowCowl(put, c);
+  laySwallowtailCurtain(put, c);
+
+  const voxels = Array.from(store.values());
+  const wearable = {
+    id: SHADOW_ID,
+    name: 'Shadowweave Night Cloak',
+    voxelSizeMeters: STEP,
+    hostSlot: 'cloak_backpiece',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'cape',
+    layer: 4,
+    occludesBodyRegions: [],
+    clothPanel: { pinnedEdge: 'top', minClearanceM: 0.025 },
+    wearableParts: [{ bone: 'chest', voxels }],
+  };
+
+  if (o.mode === 'wearable') return wearable;
+
+  const lodLevel = (o.lodLevel >= 1 || o.lod >= 1) ? 1 : 0;
+  const vg = createShadowGrid(voxels, lodLevel >= 1);
   const handle = buildCraftAssetHandle(SHADOW_ID, vg, {
-    lodLevel: lod,
+    lodLevel,
     id: SHADOW_ID,
     entryId: SHADOW_ID,
     slot: 'cloak_backpiece',
@@ -189,10 +286,11 @@ export function build(options = {}) {
 
   return {
     ...handle,
+    stats: { ...handle.stats, drawBatches: handle.stats?.drawBatches ?? handle.stats?.drawCalls ?? MATS.length },
+    wearable,
     grid: vg,
-    clothParts: SHADOW_CLOTH,
     materialKeys: MATS,
-    dyePalette: pal,
+    dyePalette: c.meta,
     garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: STEP },
     meta: { ...ASSET_ENTRY, voxelSizeMeters: STEP },
   };

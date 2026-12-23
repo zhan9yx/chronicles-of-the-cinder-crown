@@ -1,16 +1,13 @@
 /**
  * @file src/content/packs/wardrobe/wave9c_v2/c6_rc_hair_fluffy_curled_bun.js
- * Wave-9C V2 Handcrafted Hair: Fluffy Curled High Bun (c6_rc_hair_fluffy_curled_bun).
- * Migrated from legacy headwear_hat to canonical hair slot (L1, 0.012m clearance).
- * Zero three imports. Lazy build export. Zero U+00B7/emoji.
+ * Wave-27F Hero Wearable v3 Hair: Fluffy Curled High Bun (c6_rc_hair_fluffy_curled_bun).
+ * Absolute HeroBody 1cm coordinates. Zero three imports, zero U+00B7, zero emoji.
  */
 
 import {
-  VOXEL_SIZE_METERS,
   VoxelCraftGrid,
   buildCraftAssetHandle,
   clamp,
-  makeScaledPaint,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
   normalizeHexNumber,
@@ -18,42 +15,45 @@ import {
   hexNumberToString,
 } from '../../../../avatar/HumanoidBodyCage.js';
 
-const ENTRY_ID = 'c6_rc_hair_fluffy_curled_bun';
-const VS = 0.008;
-const SHELL_OFFSET_M = 0.012;
-const MATERIAL_KEYS = Object.freeze(['silk', 'fabric', 'brass', 'timber']);
-const PROTECTED = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
-const HAIR_VARIANTS = Object.freeze(['hair.default', 'hair.under_hat', 'hair.under_helmet']);
+const ITEM_ID = 'c6_rc_hair_fluffy_curled_bun';
+const VOXEL_M = 0.01;
+const MAT_KEYS = Object.freeze(['fur', 'silk', 'brass', 'timber']);
+const PROTECTED_REGIONS = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const VARIANT_MODES = Object.freeze(['hair.default', 'hair.under_hat', 'hair.under_helmet']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: ENTRY_ID,
-  entryId: ENTRY_ID,
+  schemaVersion: 3,
+  id: ITEM_ID,
+  entryId: ITEM_ID,
   label: 'Fluffy Curled High Bun',
   labelZh: '蓬松卷发高盘发髻',
   hostSlot: 'hair',
   slot: 'hair',
+  mountSlot: 'hair',
   mountSlots: Object.freeze(['hair']),
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
   layer: 1,
   layerToken: 'L1',
-  shellOffsetMeters: SHELL_OFFSET_M,
-  clearanceM: SHELL_OFFSET_M,
+  shellOffsetMeters: 0.01,
+  clearanceM: 0.01,
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
-  voxelSizeMeters: VS,
-  materialId: 'silk',
+  voxelSizeMeters: VOXEL_M,
+  materialId: 'fur',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze(['head', 'neck']),
   requiredSockets: Object.freeze(['head.crown']),
   coverageMask: Object.freeze([]),
-  preserveMask: PROTECTED,
+  occludesBodyRegions: Object.freeze([]),
+  preserveMask: PROTECTED_REGIONS,
   declaredOpenings: Object.freeze(['head', 'neck']),
   hairCoexistence: Object.freeze({
-    supportedVariants: HAIR_VARIANTS,
+    supportedVariants: VARIANT_MODES,
     neverCulls: Object.freeze(['HEAD']),
   }),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'timber']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/wardrobe/route_c_cloaks_hair_expressions/mastercraftPart2.js',
@@ -61,184 +61,342 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function resolvePalette(opts) {
-  const dye = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
-  const primary = normalizeHexNumber(dye.primary, 0x3b261c);
-  const secondary = normalizeHexNumber(dye.secondary, 0x5c3c2a);
-  const accent = normalizeHexNumber(dye.accent, 0xa83e38);
-  const metal = normalizeHexNumber(dye.metal, 0xd4a44a);
-  const leather = normalizeHexNumber(dye.leather, 0x2c1b12);
+function resolveBunPalette(input) {
+  const src = input && typeof input === 'object' ? input : {};
+  const primary = normalizeHexNumber(src.primary, 0x4b2c1d);
+  const secondary = normalizeHexNumber(src.secondary, 0x7a4e32);
+  const accent = normalizeHexNumber(src.accent, 0xa6342f);
+  const metal = normalizeHexNumber(src.metal, 0xd8a645);
+  const timber = normalizeHexNumber(src.timber, 0x3b2116);
+  const hairRamp = [
+    scaleLinearHex(primary, 0.56),
+    scaleLinearHex(primary, 0.68),
+    scaleLinearHex(primary, 0.78),
+    scaleLinearHex(primary, 0.89),
+    primary,
+    scaleLinearHex(primary, 1.12),
+    scaleLinearHex(secondary, 0.82),
+    scaleLinearHex(secondary, 0.94),
+    secondary,
+    scaleLinearHex(secondary, 1.12),
+    scaleLinearHex(secondary, 1.24),
+    scaleLinearHex(secondary, 1.35),
+  ];
+  const bandRamp = [
+    scaleLinearHex(accent, 0.74),
+    accent,
+    scaleLinearHex(accent, 1.18),
+  ];
+  const brassRamp = [
+    scaleLinearHex(metal, 0.76),
+    metal,
+    scaleLinearHex(metal, 1.22),
+  ];
+  const woodRamp = [
+    scaleLinearHex(timber, 0.80),
+    timber,
+    scaleLinearHex(timber, 1.18),
+  ];
   return {
     primary: hexNumberToString(primary),
     secondary: hexNumberToString(secondary),
     accent: hexNumberToString(accent),
     metal: hexNumberToString(metal),
-    leather: hexNumberToString(leather),
-    hex: {
-      root: scaleLinearHex(primary, 0.72),
-      mid: primary,
-      tip: scaleLinearHex(secondary, 1.24),
-      band: accent,
-      bead: metal,
-      shadow: leather,
-    },
+    timber: hexNumberToString(timber),
+    hairRamp,
+    bandRamp,
+    brassRamp,
+    woodRamp,
   };
 }
 
-export function build(options = {}) {
-  const opts = options && typeof options === 'object' ? options : {};
-  const lod = opts.lod === 1 ? 1 : 0;
-  const variant = HAIR_VARIANTS.includes(opts.hairVariant) ? opts.hairVariant : 'hair.default';
-  const underCover = variant !== 'hair.default';
-  const pal = resolvePalette(opts);
+class VoxelSculptBuffer {
+  constructor() {
+    this.cells = new Map();
+  }
 
-  const vStep = VS;
-  const dimX = 44;
-  const dimY = 48;
-  const dimZ = 48;
-  const g = new VoxelCraftGrid(dimX, dimY, dimZ, { voxelSizeMeters: vStep, materialKeys: MATERIAL_KEYS });
-  const scale = 1.0;
+  static isInsideHeroHead(x, y, z) {
+    if (y >= 156 && y <= 184) {
+      const dx = Math.abs(x + 0.5);
+      const dy = Math.abs(y - 170.5);
+      const dz = z + 0.8;
+      const rx = y >= 182 ? 6.0 : y >= 180 ? 8.2 : y >= 178 ? 10.2 : y >= 163 ? 11.1 : y >= 161 ? 8.8 : 7.0;
+      const rzBack = y >= 182 ? 8.8 : y >= 178 ? 12.2 : y >= 166 ? 14.0 : y >= 160 ? 11.6 : 8.6;
+      const rzFront = y >= 182 ? 5.8 : y >= 174 ? 12.8 : y >= 162 ? 11.8 : 10.4;
+      const rz = dz < 0 ? rzBack : rzFront;
+      const ell = (dx / rx) ** 2.8 + (dy / 14.4) ** 2.8 + (Math.abs(dz) / rz) ** 2.8;
+      if (ell < 1.0) return true;
+    }
+    if (y >= 144 && y <= 158 && x >= -6 && x <= 5 && z >= -7 && z <= 2) return true;
+    return false;
+  }
 
-  const paintRoot = makeScaledPaint('silk', pal.hex.root, vStep, { blendBase: 0.55 });
-  const paintMid = makeScaledPaint('silk', pal.hex.mid, vStep, { blendBase: 0.55 });
-  const paintTip = makeScaledPaint('silk', pal.hex.tip, vStep, { blendBase: 0.52 });
-  const paintBand = makeScaledPaint('silk', pal.hex.band, vStep, { blendBase: 0.45 });
-  const paintBead = makeScaledPaint('metal', pal.hex.bead, vStep, { blendBase: 0.35 });
-
-  const cx = dimX / 2;
-  const cz = dimZ / 2;
-  const skullCy = 15 * scale;
-  const rxIn = 12.2 * scale;
-  const ryIn = 12.8 * scale;
-  const rzIn = 13.0 * scale;
-
-  function put(x, y, z, col, matIdx) {
+  write(x, y, z, color, material, bone = 'head', region = 'HEAD') {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (ix < 2 || ix >= dimX - 2 || iy < 2 || iy >= dimY - 2 || iz < 2 || iz >= dimZ - 2) return;
-    g.set(ix, iy, iz, col, matIdx);
+    if (iy < 0) return;
+    if (VoxelSculptBuffer.isInsideHeroHead(ix, iy, iz)) return;
+    this.cells.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   }
 
-  // Smooth inner scalp dome with clean forehead parting arc (no waffle holes)
-  for (let y = Math.floor(skullCy - 7 * scale); y <= Math.ceil(skullCy + 15.5 * scale); y += 1) {
-    for (let z = Math.floor(cz - 16 * scale); z <= Math.ceil(cz + 15.5 * scale); z += 1) {
-      for (let x = Math.floor(cx - 15.5 * scale); x <= Math.ceil(cx + 15.5 * scale); x += 1) {
+  toArray() {
+    return Array.from(this.cells.values());
+  }
+}
+
+function pickHairTone(pal, x, y, z, bias = 0) {
+  const bx = Math.floor(x / 2);
+  const by = Math.floor(y / 2);
+  const bz = Math.floor(z / 2);
+  const ripple = Math.sin(bx * 0.9 + bz * 0.7) * 0.14 + Math.cos(by * 0.8 - bx * 0.5) * 0.10;
+  const hNorm = clamp((y - 164) / 31 + ripple + bias, 0, 1);
+  const idx = Math.min(pal.hairRamp.length - 1, Math.max(0, Math.floor(hNorm * pal.hairRamp.length)));
+  return pal.hairRamp[idx];
+}
+
+function stampSphere(buf, cx, cy, cz, r, colorFn, mat) {
+  const ir = Math.ceil(r);
+  const r2 = r * r;
+  for (let dy = -ir; dy <= ir; dy += 1) {
+    for (let dz = -ir; dz <= ir; dz += 1) {
+      for (let dx = -ir; dx <= ir; dx += 1) {
+        if (dx * dx + dy * dy + dz * dz <= r2) {
+          const px = cx + dx;
+          const py = cy + dy;
+          const pz = cz + dz;
+          buf.write(px, py, pz, colorFn(px, py, pz), mat);
+        }
+      }
+    }
+  }
+}
+
+function buildBunGeometry(pal, underHat) {
+  const buf = new VoxelSculptBuffer();
+  const cx = -0.5;
+  const headCy = 171.0;
+  const headCz = -1.2;
+
+  // 1. Fluted scalp cap with open face/brow arch
+  for (let y = 162; y <= 187; y += 1) {
+    for (let z = -17; z <= 13; z += 1) {
+      for (let x = -14; x <= 13; x += 1) {
         const dx = x - cx;
-        const dy = y - skullCy;
-        const dz = z - cz;
-        const qIn = (dx / rxIn) ** 2 + (dy / ryIn) ** 2 + (dz / rzIn) ** 2;
-        const crownLift = underCover ? 1.8 * scale : 3.2 * scale;
-        const waveRidge = underCover ? 0 : 0.45 * scale * Math.sin(Math.atan2(dx, -dz) * 5.0);
-        const rxOut = rxIn + 2.4 * scale + waveRidge * 0.4;
-        const ryOut = ryIn + crownLift;
-        const rzOut = rzIn + 2.5 * scale + waveRidge * 0.3;
+        const dy = y - headCy;
+        const dz = z - headCz;
+        const qIn = (dx / 10.6) ** 2 + (dy / 13.0) ** 2 + (dz / 13.0) ** 2;
+        const ridge = underHat ? 0 : 0.48 * Math.sin(Math.atan2(dx, -dz) * 6.0);
+        const rxOut = 13.8 + ridge * 0.4;
+        const ryOut = (underHat ? 15.0 : 16.4);
+        const rzOut = 15.4 + ridge * 0.35;
         const qOut = (dx / rxOut) ** 2 + (dy / ryOut) ** 2 + (dz / rzOut) ** 2;
-        if (qIn < 1.0 || qOut > 1.0) continue;
+        if (qIn < 0.96 || qOut > 1.0) continue;
 
-        // Open face front cleanly below brow with a soft curved hairline arch
-        if (dz > 5.0 * scale) {
-          const browY = skullCy + 5.8 * scale - 0.045 * (dx * dx) / Math.max(0.5, scale);
-          if (dy < browY - skullCy - 0.8 * scale) continue;
+        // Keep eyes, brow, cheeks, jaw clearly unobstructed
+        if (dz > 1.2) {
+          const hairlineY = 176.2 - 0.045 * dx * dx;
+          if (y < hairlineY) continue;
         }
-        // Taper nape collar cleanly
-        if (dy < -4.2 * scale && dz < 0 && Math.abs(dx) > 10.5 * scale) continue;
-        const tShade = clamp((dy + 6 * scale) / (20 * scale), 0, 1);
-        const col = tShade < 0.35 ? paintRoot(x, y, z) : tShade < 0.72 ? paintMid(x, y, z) : paintTip(x, y, z);
-        put(x, y, z, col, 1);
+        // Taper nape neatly behind neck
+        if (y < 163 && dz < -1 && Math.abs(dx) > 9.5) continue;
+        if (y < 161 && dz > -5) continue;
+
+        const shade = pickHairTone(pal, x, y, z, dz > 4 ? 0.08 : -0.05);
+        buf.write(x, y, z, shade, 'fur');
       }
     }
   }
 
-  // Soft parted curtain bangs curving outward along temples (solid contoured wisps)
-  for (const side of [-1, 1]) {
-    for (let s = 0; s <= 28; s += 1) {
-      const t = s / 28;
-      const bx = cx + side * (1.8 + t * 10.8) * scale;
-      const by = skullCy + (8.6 - t * 9.8 + Math.sin(t * Math.PI) * 1.4) * scale;
-      const bz = cz + (12.2 - t * 4.4 + Math.sin(t * Math.PI) * 0.8) * scale;
-      const rad = (2.1 - t * 0.7) * scale;
-      for (let oy = -2; oy <= 2; oy += 1) {
-        for (let ox = -2; ox <= 2; ox += 1) {
-          for (let oz = -1; oz <= 1; oz += 1) {
-            if (ox * ox + oy * oy + oz * oz <= rad * rad + 0.6) {
-              const col = t > 0.55 ? paintTip(bx + ox, by + oy, bz + oz) : paintMid(bx + ox, by + oy, bz + oz);
-              put(bx + ox, by + oy, bz + oz, col, 1);
-            }
-          }
-        }
+  // 2. Softly parted curtain bangs curving outward along temples
+  for (const dir of [-1, 1]) {
+    for (let s = 0; s <= 26; s += 1) {
+      const t = s / 26;
+      const bx = cx + dir * (1.5 + t * 9.8);
+      const by = 178.4 - t * 9.2 + Math.sin(t * Math.PI) * 1.1;
+      const bz = 11.4 - t * 5.2 + Math.sin(t * Math.PI) * 0.9;
+      const r = 1.65 - t * 0.42;
+      stampSphere(buf, bx, by, bz, r, (px, py, pz) => pickHairTone(pal, px, py, pz, t * 0.16), 'fur');
+    }
+  }
+
+  // 3. Sculpted pedestal weld connecting crown dome directly to bun core
+  const bunX = cx;
+  const bunY = underHat ? 186.5 : 191.5;
+  const bunZ = underHat ? -6.5 : -4.2;
+  const bunR = underHat ? 5.2 : 7.6;
+
+  stampSphere(buf, bunX, bunY - bunR * 0.55, bunZ, bunR * 0.62, (px, py, pz) => pickHairTone(pal, px, py, pz, -0.14), 'fur');
+
+  // 4. Crimson silk ribbon band wrapping bun base + brass studs
+  const bandY = bunY - bunR * 0.52;
+  for (let i = 0; i < 48; i += 1) {
+    const ang = (i / 48) * Math.PI * 2;
+    const rx = Math.cos(ang) * (bunR * 0.72);
+    const rz = Math.sin(ang) * (bunR * 0.72);
+    const isStud = i % 8 === 0;
+    for (let dy = -1; dy <= 1; dy += 1) {
+      const tone = isStud
+        ? pal.brassRamp[(i + dy + 3) % pal.brassRamp.length]
+        : pal.bandRamp[dy === 1 ? 2 : dy === 0 ? 1 : 0];
+      buf.write(bunX + rx, bandY + dy, bunZ + rz, tone, isStud ? 'brass' : 'silk');
+      if (!isStud) {
+        buf.write(bunX + rx * 0.86, bandY + dy, bunZ + rz * 0.86, pal.bandRamp[0], 'silk');
       }
     }
   }
 
-  // Fluffy volumetric spiral curled high bun welded firmly onto crown (reduced when under hat)
-  const bunCy = skullCy + (underCover ? 10.5 : 17.5) * scale;
-  const bunCz = cz - (underCover ? 10.0 : 5.8) * scale;
-  const bunR = (underCover ? 4.4 : 7.8) * scale;
-
-  // Anchored crimson fabric bun band + brass stud beads wrapping the bun base
-  for (let a = 0; a < 40; a += 1) {
-    const ang = (a / 40) * Math.PI * 2;
-    const rx = Math.cos(ang) * (bunR * 0.78);
-    const rz = Math.sin(ang) * (bunR * 0.78);
-    for (let dy = -1.2 * scale; dy <= 1.2 * scale; dy += 1) {
-      const col = a % 10 === 0 ? paintBead(cx + rx, bunCy - bunR * 0.58 + dy, bunCz + rz) : paintBand(cx + rx, bunCy - bunR * 0.58 + dy, bunCz + rz);
-      put(cx + rx, bunCy - bunR * 0.58 + dy, bunCz + rz, col, a % 10 === 0 ? 3 : 2);
-    }
-  }
-
-  // Spiral curl coils forming the fluffy layered bun silhouette
-  const coils = 160;
-  for (let i = 0; i <= coils; i += 1) {
-    const u = i / coils;
-    const theta = u * Math.PI * 5.2;
-    const phi = (1 - u) * Math.PI * 0.85;
-    const radLocal = bunR * (0.35 + 0.65 * Math.sin(phi));
-    const puff = 1.0 + 0.14 * Math.sin(theta * 3.0);
-    const px = cx + Math.cos(theta) * radLocal * puff;
-    const py = bunCy + Math.cos(phi) * bunR * 0.78 - 1.5 * scale;
-    const pz = bunCz + Math.sin(theta) * radLocal * puff;
-    const tubeR = (2.2 + 0.6 * Math.sin(u * Math.PI)) * scale;
-    for (let ox = -3; ox <= 3; ox += 1) {
-      for (let oy = -3; oy <= 3; oy += 1) {
-        for (let oz = -3; oz <= 3; oz += 1) {
-          if (ox * ox + oy * oy + oz * oz <= tubeR * tubeR) {
-            const col = u > 0.45 ? paintTip(px + ox, py + oy, pz + oz) : paintMid(px + ox, py + oy, pz + oz);
-            put(px + ox, py + oy, pz + oz, col, 1);
-          }
-        }
+  // Rear silk bow loops and short trailing ends anchored to band
+  if (!underHat) {
+    const bowZ = bunZ - bunR * 0.78;
+    for (const sgn of [-1, 1]) {
+      for (let t = 0; t <= 12; t += 1) {
+        const f = t / 12;
+        const lx = bunX + sgn * (0.8 + Math.sin(f * Math.PI) * 3.8);
+        const ly = bandY + 0.5 + Math.sin(f * Math.PI * 2) * 1.4;
+        const lz = bowZ - f * 1.6;
+        stampSphere(buf, lx, ly, lz, 0.9, () => pal.bandRamp[f > 0.5 ? 2 : 1], 'silk');
+      }
+      // Short trailing tail
+      for (let t = 0; t <= 8; t += 1) {
+        const f = t / 8;
+        const tx = bunX + sgn * (1.2 + f * 2.2);
+        const ty = bandY - f * 4.5;
+        const tz = bowZ - 0.8 - f * 1.2;
+        buf.write(tx, ty, tz, pal.bandRamp[1], 'silk');
+        buf.write(tx + sgn, ty, tz, pal.bandRamp[0], 'silk');
       }
     }
   }
 
-  const handle = buildCraftAssetHandle(ENTRY_ID, g, {
-    lodLevel: lod,
-    id: ENTRY_ID,
-    entryId: ENTRY_ID,
+  // 5. Spiral fluffy curl coils forming the volumetric high bun
+  const coilSteps = 180;
+  for (let i = 0; i <= coilSteps; i += 1) {
+    const u = i / coilSteps;
+    const theta = u * Math.PI * 5.6;
+    const phi = (1 - u) * Math.PI * 0.86;
+    const radOrbit = bunR * (0.28 + 0.72 * Math.sin(phi));
+    const puff = 1.0 + 0.16 * Math.sin(theta * 3.0);
+    const px = bunX + Math.cos(theta) * radOrbit * puff;
+    const py = bunY + Math.cos(phi) * bunR * 0.78;
+    const pz = bunZ + Math.sin(theta) * radOrbit * puff;
+    const tubeR = (2.1 + 0.55 * Math.sin(u * Math.PI)) * (underHat ? 0.75 : 1.0);
+    stampSphere(buf, px, py, pz, tubeR, (qx, qy, qz) => pickHairTone(pal, qx, qy, qz, u * 0.22 - 0.04), 'fur');
+  }
+
+  // 6. Twin asymmetric decorative hairpins (timber shaft + brass finial) piercing the bun
+  if (!underHat) {
+    const pins = [
+      { ox: -11, oy: -4, oz: -2, dx: 22, dy: 9, dz: -2 },
+      { ox: 9, oy: -3, oz: -5, dx: -18, dy: 8, dz: 3 },
+    ];
+    for (let pIdx = 0; pIdx < pins.length; pIdx += 1) {
+      const p = pins[pIdx];
+      const steps = 28;
+      for (let i = 0; i <= steps; i += 1) {
+        const f = i / steps;
+        const px = bunX + p.ox + p.dx * f;
+        const py = bunY + p.oy + p.dy * f;
+        const pz = bunZ + p.oz + p.dz * f;
+        const isTip = f > 0.86 || f < 0.08;
+        const c = isTip ? pal.brassRamp[i % pal.brassRamp.length] : pal.woodRamp[i % pal.woodRamp.length];
+        buf.write(px, py, pz, c, isTip ? 'brass' : 'timber');
+        buf.write(px, py + 1, pz, c, isTip ? 'brass' : 'timber');
+      }
+      // Lotus/sphere finial at outer end
+      stampSphere(buf, bunX + p.ox + p.dx, bunY + p.oy + p.dy, bunZ + p.oz + p.dz, 1.35, () => pal.brassRamp[2], 'brass');
+    }
+  }
+
+  return buf.toArray();
+}
+
+function makeWearablePayload(voxels) {
+  return {
+    id: ITEM_ID,
+    name: ITEM_ID,
+    voxelSizeMeters: VOXEL_M,
+    hostSlot: 'hair',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'hair',
+    layer: 1,
+    occludesBodyRegions: [],
+    wearableParts: [
+      {
+        bone: 'head',
+        voxels,
+      },
+    ],
+  };
+}
+
+function buildGridFromVoxels(voxels) {
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (const v of voxels) {
+    if (v.x < minX) minX = v.x;
+    if (v.y < minY) minY = v.y;
+    if (v.z < minZ) minZ = v.z;
+    if (v.x > maxX) maxX = v.x;
+    if (v.y > maxY) maxY = v.y;
+    if (v.z > maxZ) maxZ = v.z;
+  }
+  const pad = 2;
+  const gx = Math.max(4, maxX - minX + 1 + pad * 2);
+  const gy = Math.max(4, maxY - minY + 1 + pad * 2);
+  const gz = Math.max(4, maxZ - minZ + 1 + pad * 2);
+  const grid = new VoxelCraftGrid(gx, gy, gz, { voxelSizeMeters: VOXEL_M, materialKeys: MAT_KEYS });
+  for (const v of voxels) {
+    const mIdx = MAT_KEYS.indexOf(v.material);
+    grid.set(v.x - minX + pad, v.y - minY + pad, v.z - minZ + pad, v.color, mIdx >= 0 ? mIdx + 1 : 1);
+  }
+  return grid;
+}
+
+export function buildVisual(options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const variant = VARIANT_MODES.includes(opts.hairVariant) ? opts.hairVariant : 'hair.default';
+  const underHat = variant !== 'hair.default';
+  const pal = resolveBunPalette(opts.dyePalette);
+  const voxels = buildBunGeometry(pal, underHat);
+  const wearable = makeWearablePayload(voxels);
+
+  if (opts.mode === 'wearable') {
+    return wearable;
+  }
+
+  const lodLevel = Number(opts.lodLevel ?? opts.lod ?? 0) >= 1 ? 1 : 0;
+  const grid = buildGridFromVoxels(voxels);
+  const handle = buildCraftAssetHandle(ITEM_ID, grid, {
+    lodLevel,
+    id: ITEM_ID,
+    entryId: ITEM_ID,
     slot: 'hair',
     hostSlot: 'hair',
     mountSlots: ['hair'],
     layer: 1,
-    shellOffsetMeters: SHELL_OFFSET_M,
-    clearanceM: SHELL_OFFSET_M,
+    shellOffsetMeters: 0.01,
+    clearanceM: 0.01,
     optTier: 'G-OPT1',
     hairVariant: variant,
-    materialId: 'silk',
-    garmentMeta: {
-      ...ASSET_ENTRY,
-      hairVariant: variant,
-      voxelSizeMeters: vStep,
-    },
+    materialId: 'fur',
+    garmentMeta: { ...ASSET_ENTRY, hairVariant: variant, voxelSizeMeters: VOXEL_M },
   });
+
+  const usedMats = new Set(voxels.map((v) => v.material)).size;
+  const metaObj = { ...ASSET_ENTRY, hairVariant: variant, voxelSizeMeters: VOXEL_M };
   return {
     ...handle,
-    grid: g,
-    materialKeys: MATERIAL_KEYS,
+    stats: { ...handle.stats, drawBatches: usedMats },
+    wearable,
+    grid,
+    materialKeys: MAT_KEYS,
     dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, hairVariant: variant, voxelSizeMeters: vStep },
-    meta: { ...ASSET_ENTRY, hairVariant: variant, voxelSizeMeters: vStep },
+    garmentMeta: metaObj,
+    meta: metaObj,
   };
 }
 
-export const buildVisual = build;
+export const build = buildVisual;
 export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };

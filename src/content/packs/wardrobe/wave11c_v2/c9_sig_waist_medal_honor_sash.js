@@ -1,271 +1,267 @@
 /**
  * @file src/content/packs/wardrobe/wave11c_v2/c9_sig_waist_medal_honor_sash.js
- * Wave-11C V2 Handcrafted Waist Ornament (G-OPT13, L3) - Wave 25C1 Track A Rework:
- * Medal Honor Sash.
- * Pleated royal crimson-and-gold ceremonial sash with central brass crest clasp,
- * braided gold cord swags, and 5 separate sculpted hanging silk ribbons carrying
- * distinct beveled star & circular ruby-inlaid honor medallions at varied relief depths.
+ * Wave-27F Hero Wearable v3 Waist Ornament (L3, belt): Medal Honor Sash.
+ * Pleated royal crimson silk ceremonial sash with double beaded gold brocade borders,
+ * central ruby-inlaid brass crest clasp, twin braided gold cord swags, and five
+ * separate hanging silk ribbons bearing star and circular honor medallions.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import { normalizeHexNumber, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
 
-const MHS_ID = 'c9_sig_waist_medal_honor_sash';
-const U = 0.00625;
-const OFF = 0.036;
-const MATS = Object.freeze(['silk', 'brass', 'glass']);
-const KEEP = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
-const CLOTH = Object.freeze([Object.freeze({
-  id: 'medal_honor_drape',
-  socketId: 'pelvis',
-  anchorBones: Object.freeze(['pelvis']),
-  anchorOffset: Object.freeze([0, 0.0, 0.10]),
-  widthM: 0.24,
-  heightM: 0.22,
-  pinnedEdge: 'top',
-  gridSize: Object.freeze([6, 8]),
-  thicknessM: 0.010,
-  minClearanceM: 0.028,
-  maxBackwardPenetrationM: 0,
-  collisionCapsules: Object.freeze(['pelvis', 'thigh.L', 'thigh.R']),
-  stiffness: 0.56,
-  damping: 0.22,
-  windDrag: 0.42,
-  materialId: 'silk',
-})]);
+const HONOR_ID = 'c9_sig_waist_medal_honor_sash';
+const CELL_M = 0.01;
+const SASH_MATS = Object.freeze(['silk', 'brass', 'glaze']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: MHS_ID,
-  entryId: MHS_ID,
+  schemaVersion: 3,
+  id: HONOR_ID,
+  entryId: HONOR_ID,
   label: 'Medal Honor Sash',
   labelZh: '勋章荣誉礼仪腰带',
   hostSlot: 'waist_ornament',
   slot: 'waist_ornament',
+  mountSlot: 'belt',
   mountSlots: Object.freeze(['belt']),
   layer: 3,
   layerToken: 'L3',
-  shellOffsetMeters: OFF,
-  clearanceM: OFF,
-  optTier: 'G-OPT13',
-  hasSplitSkirt: false,
-  hasDynamicCloth: true,
-  voxelSizeMeters: U,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
+  voxelSizeMeters: CELL_M,
   materialId: 'silk',
+  hasSplitSkirt: false,
+  hasDynamicCloth: false,
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis']),
+  requiredBones: Object.freeze(['pelvis', 'spine', 'thigh.L', 'thigh.R']),
   requiredSockets: Object.freeze(['pelvis']),
-  coverageMask: Object.freeze(['WAIST']),
-  preserveMask: KEEP,
-  declaredOpenings: Object.freeze(['waist_ring']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  occludesBodyRegions: Object.freeze([]),
+  coverageMask: Object.freeze([]),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
-  clothParts: CLOTH,
   sourceRefPath: 'src/content/packs/wardrobe/signature_relics_and_garments/mastercraftPart2.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function setSafe(g, x, y, z, col, mat) {
-  const ix = Math.round(x);
-  const iy = Math.round(y);
-  const iz = Math.round(z);
-  if (ix < 0 || ix >= g.w || iy < 0 || iy >= g.h || iz < 0 || iz >= g.d) return;
-  g.set(ix, iy, iz, col, mat);
+function mulHex(hex, f) {
+  const r = Math.min(255, Math.max(0, Math.round(((hex >> 16) & 255) * f)));
+  const g = Math.min(255, Math.max(0, Math.round(((hex >> 8) & 255) * f)));
+  const b = Math.min(255, Math.max(0, Math.round((hex & 255) * f)));
+  return (r << 16) | (g << 8) | b;
+}
+
+function weaveShade(hex, x, y, z) {
+  const k = (((x >> 1) * 19 + (y >> 1) * 53 + (z >> 1) * 89) & 7) / 7;
+  return mulHex(hex, 0.91 + k * 0.16);
+}
+
+function ribbonBone(x, y) {
+  if (y >= 99) return ['spine', 'ABDOMEN'];
+  if (y >= 86) return ['pelvis', 'PELVIS'];
+  return x <= -1 ? ['thigh.L', 'THIGH_L'] : ['thigh.R', 'THIGH_R'];
 }
 
 export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const s = o?.dyePalette && typeof o.dyePalette === 'object' ? o.dyePalette : {};
-  const royal = normalizeHexNumber(s.primary, 0x821d2b);
-  const royalDeep = 0x56101b;
-  const gold = normalizeHexNumber(s.metal, 0xdba942);
-  const goldBright = 0xf5cf6e;
-  const ruby = normalizeHexNumber(s.accent, 0xe8384d);
+  const params = options && typeof options === 'object' ? options : {};
+  const dp = params?.dyePalette && typeof params.dyePalette === 'object' ? params.dyePalette : {};
+  const crimson = normalizeHexNumber(dp.primary, 0x821d2b);
+  const wine = mulHex(crimson, 0.62);
+  const gold = normalizeHexNumber(dp.metal, 0xdba942);
+  const goldLight = 0xf5cf6e;
+  const ruby = normalizeHexNumber(dp.accent, 0xe8384d);
   const pal = {
-    primary: hexNumberToString(royal),
+    primary: hexNumberToString(crimson),
     secondary: hexNumberToString(gold),
     accent: hexNumberToString(ruby),
     metal: hexNumberToString(gold),
-    leather: hexNumberToString(0x3a241e),
   };
 
-  const W = 78;
-  const H = 44;
-  const D = 74;
-  const g = new VoxelCraftGrid(W, H, D, { voxelSizeMeters: U, materialKeys: MATS });
-  const cRoyal = makeScaledPaint('silk', royal, U, { blendBase: 0.34 });
-  const cRoyalDeep = makeScaledPaint('silk', royalDeep, U, { blendBase: 0.34 });
-  const cGold = makeScaledPaint('metal', gold, U, { blendBase: 0.22 });
-  const cGoldBright = makeScaledPaint('metal', goldBright, U, { blendBase: 0.18 });
-  const cRuby = makeScaledPaint('glaze', ruby, U, { blendBase: 0.18 });
+  const cloud = new Map();
+  const put = (x, y, z, color, material, forceBone = null, forceRegion = null) => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    if (iy < 0) return;
+    const [b, reg] = forceBone ? [forceBone, forceRegion] : ribbonBone(ix, iy);
+    cloud.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: color & 0xffffff, material, bone: b, region: reg });
+  };
 
-  const cx = 39;
-  const cz = 35;
-  const rxIn = 25.6; // 0.160m inner waist cavity
-  const rzIn = 21.1; // 0.132m inner waist cavity
-  const yLo = 22;
-  const yHi = 40;
+  const cx = -0.5;
+  const cz = -1.0;
 
-  // 1. Pleated royal crimson silk sash with double gold brocade edging
-  for (let y = yLo; y <= yHi; y += 1) {
-    const vNorm = (y - yLo) / (yHi - yLo);
-    const isBorder = y <= yLo + 1 || y >= yHi - 1;
-    const pleat = Math.sin(vNorm * Math.PI * 4.0) * 0.65;
-    const isFold = Math.abs(vNorm - 0.25) < 0.05 || Math.abs(vNorm - 0.5) < 0.05 || Math.abs(vNorm - 0.75) < 0.05;
-
-    for (let x = 6; x <= W - 7; x += 1) {
-      for (let z = 6; z <= D - 7; z += 1) {
+  // 1. Pleated royal crimson silk cummerbund/sash (y=88..101) with double gold brocade rims
+  for (let y = 88; y <= 101; y += 1) {
+    const rim = y <= 89 || y >= 100;
+    const fold = y === 92 || y === 95 || y === 98;
+    const [b, reg] = y >= 99 ? ['spine', 'ABDOMEN'] : ['pelvis', 'PELVIS'];
+    for (let x = -21; x <= 20; x += 1) {
+      for (let z = -14; z <= 12; z += 1) {
         const dx = x - cx;
         const dz = z - cz;
-        const inner = (dx / rxIn) ** 2 + (dz / rzIn) ** 2;
-        if (inner < 1.0) continue;
-
+        if ((dx / 19.4) ** 2 + (dz / 12.4) ** 2 < 1.0) continue;
+        const rxOut = rim ? 21.4 : 21.0;
+        const rzOut = rim ? 14.2 : 13.8;
+        if ((dx / rxOut) ** 2 + (dz / rzOut) ** 2 > 1.0) continue;
         const ang = Math.atan2(dz, dx);
-        const swell = isBorder ? 0.55 : pleat;
-        const rxOut = 29.6 + swell;
-        const rzOut = 25.0 + swell;
-        const outer = (dx / rxOut) ** 2 + (dz / rzOut) ** 2;
-        if (outer > 1.0) continue;
-
-        if (isBorder) {
-          const isRim = y === yLo || y === yHi;
-          const bead = ((Math.round(ang * 20) + y) & 1) === 0;
-          g.set(x, y, z, isRim && bead ? cGoldBright(x, y, z) : cGold(x, y, z), 2);
-        } else if (isFold) {
-          g.set(x, y, z, cRoyalDeep(x, y, z), 1);
+        if (rim) {
+          const bead = ((Math.round(ang * 16) + y) & 1) === 0;
+          put(x, y, z, weaveShade(bead ? goldLight : gold, x, y, z), 'brass', b, reg);
         } else {
-          g.set(x, y, z, cRoyal(x, y, z), 1);
+          put(x, y, z, weaveShade(fold ? wine : crimson, x, y, z), 'silk', b, reg);
         }
       }
     }
   }
 
-  // 2. Central front brass honor crest clasp with faceted ruby cabochon
-  const frontZ = cz + 25;
-  const claspY = 31;
-  for (let y = claspY - 5; y <= claspY + 5; y += 1) {
-    for (let ox = -5; ox <= 5; ox += 1) {
-      const r = Math.hypot(ox * 0.9, (y - claspY) * 0.95);
-      if (r > 5.2) continue;
-      const px = cx + ox;
-      const isGem = r <= 2.3;
-      const isRim = r >= 3.6;
-      setSafe(g, px, y, frontZ + 1, isGem ? cRuby(px, y, frontZ + 1) : cGold(px, y, frontZ + 1), isGem ? 3 : 2);
-      if (r <= 4.4) {
-        setSafe(g, px, y, frontZ + 2, isGem ? cRuby(px, y, frontZ + 2) : (isRim ? cGoldBright(px, y, frontZ + 2) : cGold(px, y, frontZ + 2)), isGem ? 3 : 2);
+  // 2. Central front brass honor crest clasp with faceted ruby glaze cabochon (y=90..99)
+  for (let y = 90; y <= 99; y += 1) {
+    const [b, reg] = y >= 99 ? ['spine', 'ABDOMEN'] : ['pelvis', 'PELVIS'];
+    for (let x = -5; x <= 4; x += 1) {
+      const r = Math.hypot((x - cx) * 0.95, (y - 94.5) * 0.95);
+      if (r > 4.6) continue;
+      const isGem = r <= 2.0;
+      const isOuter = r >= 3.2;
+      put(x, y, 12, weaveShade(isGem ? ruby : gold, x, y, 12), isGem ? 'glaze' : 'brass', b, reg);
+      if (r <= 3.8) {
+        put(x, y, 13, weaveShade(isGem ? ruby : (isOuter ? goldLight : gold), x, y, 13), isGem ? 'glaze' : 'brass', b, reg);
       }
-      if (r <= 1.6) {
-        setSafe(g, px, y, frontZ + 3, cRuby(px, y, frontZ + 3), 3);
+      if (r <= 1.5) {
+        put(x, y, 14, weaveShade(ruby, x, y, 14), 'glaze', b, reg);
       }
     }
   }
 
-  // Braided gold cord swags looping across front sash from clasp toward hips
-  for (const side of [-1, 1]) {
-    for (let i = 0; i <= 26; i += 1) {
-      const t = i / 26;
-      const ang = Math.PI * 0.5 - side * (0.16 + t * 0.68);
-      const gx = cx + Math.cos(ang) * 30.2;
-      const gz = cz + Math.sin(ang) * 25.6;
-      const gy = 31.0 - Math.sin(t * Math.PI) * 5.2;
-      const col = i % 2 === 0 ? cGoldBright(gx, gy, gz) : cGold(gx, gy, gz);
-      setSafe(g, gx, gy, gz, col, 2);
-      setSafe(g, gx, gy - 1, gz, cGold(gx, gy - 1, gz), 2);
+  // 3. Twin braided gold cord swags looping from central clasp to hips
+  for (const sgn of [-1, 1]) {
+    for (let step = 0; step <= 20; step += 1) {
+      const t = step / 20;
+      const ang = Math.PI * 0.5 - sgn * (0.20 + t * 0.72);
+      const sx = cx + Math.cos(ang) * 20.1;
+      const sz = cz + Math.sin(ang) * 12.9;
+      const sy = 94.5 - Math.sin(t * Math.PI) * 3.8;
+      put(sx, sy, sz, step % 2 === 0 ? goldLight : gold, 'brass', 'pelvis', 'PELVIS');
+      put(sx, sy - 1, sz, gold, 'brass', 'pelvis', 'PELVIS');
     }
   }
 
-  // 3. Five SEPARATE sculpted hanging silk ribbons + distinct beveled honor medallions along front waist arc
-  const medalSpecs = [
-    { angOffset: -0.62, drop: 14, isStar: false, radius: 3.4, relief: 0 },
-    { angOffset: -0.31, drop: 16, isStar: true,  radius: 3.9, relief: 1 },
-    { angOffset:  0.00, drop: 19, isStar: true,  radius: 4.6, relief: 2 }, // Center hero grand-cross star medal
-    { angOffset:  0.31, drop: 16, isStar: true,  radius: 3.9, relief: 1 },
-    { angOffset:  0.62, drop: 14, isStar: false, radius: 3.4, relief: 0 },
+  // 4. Five separate hanging crimson silk ribbons with beveled star & circular honor medallions
+  const specs = [
+    { xOff: -12, drop: 13, star: false, rad: 2.5 },
+    { xOff: -6, drop: 15, star: true, rad: 2.9 },
+    { xOff: -0.5, drop: 18, star: true, rad: 3.3 },
+    { xOff: 5, drop: 15, star: true, rad: 2.9 },
+    { xOff: 11, drop: 13, star: false, rad: 2.5 },
   ];
 
-  for (const ms of medalSpecs) {
-    const ang = Math.PI * 0.5 + ms.angOffset;
-    const nx = Math.cos(ang);
-    const nz = Math.sin(ang);
-    const tx = -nz;
-    const tz = nx;
-    const baseR_x = 29.8;
-    const baseR_z = 25.4;
-    const bx = cx + nx * baseR_x;
-    const bz = cz + nz * baseR_z;
-
-    // 3a. Horizontal brass suspension clasp bar attached to lower belt rim
-    for (let u = -2; u <= 2; u += 1) {
-      const sx = bx + tx * u;
-      const sz = bz + tz * u;
-      setSafe(g, sx, yLo + 1, sz, cGoldBright(sx, yLo + 1, sz), 2);
-      setSafe(g, sx, yLo, sz, cGold(sx, yLo, sz), 2);
-      setSafe(g, sx + nx * 0.8, yLo, sz + nz * 0.8, cGoldBright(sx, yLo, sz), 2);
+  for (const sp of specs) {
+    const dx = sp.xOff - cx;
+    const zBase = Math.max(10, Math.round(cz + 13.2 * Math.sqrt(Math.max(0.25, 1 - (dx / 21.0) ** 2))));
+    // Clasp bar anchored cleanly on lower sash rim
+    for (let ux = -1; ux <= 1; ux += 1) {
+      put(sp.xOff + ux, 89, zBase, goldLight, 'brass', 'pelvis', 'PELVIS');
+      put(sp.xOff + ux, 88, zBase, gold, 'brass', 'pelvis', 'PELVIS');
     }
-
-    // 3b. Separate hanging crimson silk ribbon strip (clear air gap between neighbors!)
-    const ribbonTop = yLo - 1;
-    const medalCy = yLo - ms.drop + ms.radius + 1;
-    const ribbonBot = Math.round(medalCy + ms.radius - 0.5);
-    for (let y = ribbonBot; y <= ribbonTop; y += 1) {
-      const t = (ribbonTop - y) / Math.max(1, ribbonTop - ribbonBot);
-      const hw = t > 0.72 ? 1 : 2; // Gently narrows into V-point at medallion ring
-      for (let u = -hw; u <= hw; u += 1) {
-        const isStripe = Math.abs(u) === hw;
-        const rx = bx + tx * u + nx * 0.4;
-        const rz = bz + tz * u + nz * 0.4;
-        setSafe(g, rx, y, rz, isStripe ? cGold(rx, y, rz) : cRoyal(rx, y, rz), isStripe ? 2 : 1);
-        setSafe(g, rx - nx * 0.8, y, rz - nz * 0.8, cRoyalDeep(rx, y, rz), 1);
+    const medalCy = 88 - sp.drop + sp.rad;
+    const ribBot = Math.round(medalCy + sp.rad - 0.5);
+    for (let y = ribBot; y <= 87; y += 1) {
+      for (let ux = -1; ux <= 1; ux += 1) {
+        const edge = Math.abs(ux) === 1;
+        put(sp.xOff + ux, y, zBase, weaveShade(edge ? gold : crimson, sp.xOff + ux, y, zBase), edge ? 'brass' : 'silk');
+        if (zBase >= 11) {
+          put(sp.xOff + ux, y, zBase - 1, weaveShade(wine, sp.xOff + ux, y, zBase - 1), 'silk');
+        }
       }
     }
-
-    // Small brass suspension ring connecting ribbon tip to medallion
-    setSafe(g, bx + nx * 0.8, ribbonBot - 1, bz + nz * 0.8, cGoldBright(bx, ribbonBot - 1, bz), 2);
-
-    // 3c. Distinct beveled brass & ruby-enamel honor medallion at varied relief depth
-    const rad = ms.radius;
-    const rCeil = Math.ceil(rad);
-    for (let dy = -rCeil; dy <= rCeil; dy += 1) {
-      for (let u = -rCeil; u <= rCeil; u += 1) {
-        const r = Math.hypot(u, dy);
-        let inside;
-        if (ms.isStar) {
-          // 8-point sculpted ceremonial star medallion
-          const a = Math.atan2(dy, u);
-          const starR = rad * (0.76 + 0.24 * Math.cos(a * 4));
-          inside = r <= starR;
-        } else {
-          // Beveled circular laurel medallion
-          inside = r <= rad;
-        }
+    // Suspension ring
+    put(sp.xOff, ribBot - 1, zBase + 1, goldLight, 'brass');
+    // Medallion disc / 8-point star
+    const rc = Math.ceil(sp.rad);
+    for (let dy = -rc; dy <= rc; dy += 1) {
+      for (let ux = -rc; ux <= rc; ux += 1) {
+        const r = Math.hypot(ux, dy);
+        const inside = sp.star
+          ? r <= sp.rad * (0.76 + 0.24 * Math.cos(Math.atan2(dy, ux) * 4))
+          : r <= sp.rad;
         if (!inside) continue;
-
-        const mx = bx + tx * u + nx * (0.8 + ms.relief * 0.45);
-        const mz = bz + tz * u + nz * (0.8 + ms.relief * 0.45);
+        const mx = Math.round(sp.xOff + ux);
         const my = Math.round(medalCy + dy);
-        const isGem = r <= rad * 0.42;
-        const isInnerBevel = r <= rad * 0.72;
-
-        // Back brass plate
-        setSafe(g, mx - nx * 0.7, my, mz - nz * 0.7, cGold(mx, my, mz), 2);
-        // Main face
-        setSafe(g, mx, my, mz, isGem ? cRuby(mx, my, mz) : (isInnerBevel ? cGoldBright(mx, my, mz) : cGold(mx, my, mz)), isGem ? 3 : 2);
-        // Raised central cabochon / star boss relief
-        if (isGem || (ms.isStar && r <= rad * 0.56)) {
-          setSafe(g, mx + nx * 0.9, my, mz + nz * 0.9, isGem ? cRuby(mx, my, mz) : cGoldBright(mx, my, mz), isGem ? 3 : 2);
+        const isRuby = r <= sp.rad * 0.45;
+        put(mx, my, zBase, weaveShade(gold, mx, my, zBase), 'brass');
+        put(mx, my, zBase + 1, weaveShade(isRuby ? ruby : (r <= sp.rad * 0.72 ? goldLight : gold), mx, my, zBase + 1), isRuby ? 'glaze' : 'brass');
+        if (isRuby) {
+          put(mx, my, zBase + 2, ruby, 'glaze');
         }
       }
     }
   }
 
-  const handle = buildCraftAssetHandle(MHS_ID, g, {
-    lodLevel: lod, id: MHS_ID, entryId: MHS_ID, slot: 'waist_ornament', hostSlot: 'waist_ornament',
-    mountSlots: ['belt'], layer: 3, shellOffsetMeters: OFF, clearanceM: OFF, optTier: 'G-OPT13',
-    materialId: 'silk', clothParts: CLOTH, garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U },
+  const voxels = [...cloud.values()];
+  const groups = new Map();
+  for (const v of voxels) {
+    if (!groups.has(v.bone)) groups.set(v.bone, []);
+    groups.get(v.bone).push(v);
+  }
+  const wearable = {
+    id: HONOR_ID,
+    name: HONOR_ID,
+    voxelSizeMeters: CELL_M,
+    hostSlot: 'waist_ornament',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'belt',
+    layer: 3,
+    occludesBodyRegions: [],
+    wearableParts: [...groups.entries()].map(([bone, list]) => ({ bone, voxels: list })),
+  };
+  if (params.mode === 'wearable') return wearable;
+
+  const lodLevel = params.lodLevel ?? params.lod ?? 0;
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const v of voxels) {
+    if (v.x < minX) minX = v.x;
+    if (v.x > maxX) maxX = v.x;
+    if (v.y < minY) minY = v.y;
+    if (v.y > maxY) maxY = v.y;
+    if (v.z < minZ) minZ = v.z;
+    if (v.z > maxZ) maxZ = v.z;
+  }
+  const k = lodLevel >= 1 ? 2 : 1;
+  const grid = new VoxelCraftGrid(
+    Math.max(1, Math.ceil((maxX - minX + 1) / k)),
+    Math.max(1, Math.ceil((maxY - minY + 1) / k)),
+    Math.max(1, Math.ceil((maxZ - minZ + 1) / k)),
+    { voxelSizeMeters: CELL_M * k, materialKeys: [...SASH_MATS] },
+  );
+  for (const v of voxels) {
+    grid.set(
+      Math.floor((v.x - minX) / k),
+      Math.floor((v.y - minY) / k),
+      Math.floor((v.z - minZ) / k),
+      v.color,
+      SASH_MATS.indexOf(v.material) + 1,
+    );
+  }
+  const handle = buildCraftAssetHandle(HONOR_ID, grid, {
+    lodLevel,
+    id: HONOR_ID,
+    entryId: HONOR_ID,
+    slot: 'waist_ornament',
+    hostSlot: 'waist_ornament',
+    mountSlots: ['belt'],
+    layer: 3,
+    materialId: 'silk',
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: CELL_M },
   });
-  return { ...handle, grid: g, materialKeys: MATS, dyePalette: pal, clothParts: CLOTH, garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U }, meta: { ...ASSET_ENTRY, voxelSizeMeters: U } };
+  return {
+    ...handle,
+    stats: { ...handle.stats, drawBatches: handle.stats?.drawCalls ?? SASH_MATS.length },
+    wearable,
+    grid,
+    materialKeys: SASH_MATS,
+    dyePalette: pal,
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: CELL_M },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: CELL_M },
+  };
 }
 
 export const buildVisual = build;

@@ -1,15 +1,15 @@
 /**
  * @file src/content/packs/wardrobe/wave17a_v2/c11_wda_horc_porter_wide_girdle.js
- * Wave-17A V2 Handcrafted Waist Ornament (G-OPT1, L3): Caravan Porter Wide Oxhide Lumbar Girdle.
- * Broad double-buckled thick oxhide weight-bearing waist belt with four hanging canvas
- * chafing flaps and forged cast-iron cargo tie-down hooks.
+ * Wave-27F Hero Wearable v3 Waist Ornament (L3, belt): Caravan Porter Wide Oxhide Lumbar Girdle.
+ * Broad double-buckled weight-bearing waist girdle reinforced with timber lumbar support
+ * staves across the back, four hanging heavy canvas chafing hip flaps, and forged cast-iron
+ * cargo tie-down D-rings on the outer hips.
  * Zero three imports. Lazy build export. Zero U+00B7/emoji.
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
-  makeScaledPaint,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
   normalizeHexNumber,
@@ -18,36 +18,38 @@ import {
 } from '../../../../avatar/HumanoidBodyCage.js';
 
 const GIRDLE_ID = 'c11_wda_horc_porter_wide_girdle';
-const VS = 0.01;
-const GAP = 0.036;
-const PORT_MATS = Object.freeze(['leather', 'fabric', 'iron', 'brass']);
-const SAFE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const UNIT = 0.01;
+const PORT_MATS = Object.freeze(['fabric', 'iron', 'brass', 'timber']);
+const EXCLUDED = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: GIRDLE_ID,
   entryId: GIRDLE_ID,
   label: 'Caravan Porter Wide Oxhide Lumbar Girdle',
   labelZh: '驮队力夫腰封',
   hostSlot: 'waist_ornament',
   slot: 'waist_ornament',
+  mountSlot: 'belt',
   mountSlots: Object.freeze(['belt']),
   layer: 3,
   layerToken: 'L3',
-  shellOffsetMeters: GAP,
-  clearanceM: GAP,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
+  shellOffsetMeters: 0.02,
+  clearanceM: 0.02,
   optTier: 'G-OPT1',
-  hasSplitSkirt: false,
+  hasSplitSkirt: true,
   hasDynamicCloth: false,
-  voxelSizeMeters: VS,
-  materialId: 'leather',
+  voxelSizeMeters: UNIT,
+  materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine']),
+  requiredBones: Object.freeze(['pelvis', 'spine', 'thigh.L', 'thigh.R']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['WAIST']),
-  preserveMask: SAFE,
+  preserveMask: EXCLUDED,
   declaredOpenings: Object.freeze(['waist_top', 'waist_bottom']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/wardrobe/civilian_wardrobe_17race_a/mastercraftPart2.js',
@@ -55,117 +57,263 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function porterColors(opt) {
-  const s = opt?.dyePalette && typeof opt.dyePalette === 'object' ? opt.dyePalette : {};
-  const oxhide = normalizeHexNumber(s.leather, 0x5c3a24);
-  const canvas = normalizeHexNumber(s.primary, 0x8f7e60);
-  const iron = normalizeHexNumber(s.metal, 0x35383e);
-  const brass = normalizeHexNumber(s.accent, 0xc29842);
-  const stitch = normalizeHexNumber(s.secondary, 0x855a3b);
+function buildPorterToneSet(options) {
+  const d = options?.dyePalette && typeof options.dyePalette === 'object' ? options.dyePalette : {};
+  const oxhide = normalizeHexNumber(d.primary, 0x5c3a24);
+  const canvas = normalizeHexNumber(d.secondary, 0x948262);
+  const brass = normalizeHexNumber(d.accent, 0xc99c42);
+  const iron = normalizeHexNumber(d.metal, 0x343840);
+  const stave = 0x6b482c;
   return {
-    primary: hexNumberToString(canvas),
-    secondary: hexNumberToString(stitch),
+    primary: hexNumberToString(oxhide),
+    secondary: hexNumberToString(canvas),
     accent: hexNumberToString(brass),
     metal: hexNumberToString(iron),
-    leather: hexNumberToString(oxhide),
-    c: { oxhide, oxhideD: scaleLinearHex(oxhide, 0.60), canvas, iron, brass, stitch },
+    t: {
+      oxHi: scaleLinearHex(oxhide, 1.28),
+      oxMid: oxhide,
+      oxDark: scaleLinearHex(oxhide, 0.72),
+      stitchTan: 0x8c5e3c,
+      canHi: scaleLinearHex(canvas, 1.16),
+      canMid: canvas,
+      canShade: scaleLinearHex(canvas, 0.80),
+      ironMid: iron,
+      ironEdge: scaleLinearHex(iron, 1.42),
+      brassHi: scaleLinearHex(brass, 1.22),
+      brassMid: brass,
+      brassLow: scaleLinearHex(brass, 0.72),
+      staveMid: stave,
+      staveDark: scaleLinearHex(stave, 0.76),
+    },
   };
 }
 
-export function build(options = {}) {
-  const cfg = options && typeof options === 'object' ? options : {};
-  const pal = porterColors(cfg);
-  const g = new VoxelCraftGrid(54, 34, 44, { voxelSizeMeters: VS, materialKeys: PORT_MATS });
-
-  const cOx = makeScaledPaint('timber', pal.c.oxhide, VS, { blendBase: 0.44 });
-  const cOxD = makeScaledPaint('timber', pal.c.oxhideD, VS, { blendBase: 0.48 });
-  const cCan = makeScaledPaint('silk', pal.c.canvas, VS, { blendBase: 0.36 });
-  const cIron = makeScaledPaint('metal', pal.c.iron, VS, { blendBase: 0.28 });
-  const cBrass = makeScaledPaint('metal', pal.c.brass, VS, { blendBase: 0.22 });
-  const cSti = makeScaledPaint('timber', pal.c.stitch, VS, { blendBase: 0.40 });
-
-  const cx = 27;
-  const cz = 22;
-  const emit = (x, y, z, col, m) => {
+function forgeGirdleVoxels(pal) {
+  const t = pal.t;
+  const cells = [];
+  const occupied = new Set();
+  const addVoxel = (x, y, z, color, material, bone, region) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (ix >= 2 && ix < 52 && iy >= 2 && iy < 32 && iz >= 2 && iz < 42) g.set(ix, iy, iz, col, m);
+    if (iy < 0) return;
+    const key = `${ix}|${iy}|${iz}`;
+    if (occupied.has(key)) return;
+    occupied.add(key);
+    cells.push({ x: ix, y: iy, z: iz, color, material, bone, region });
   };
 
-  // Extra-wide reinforced oxhide lumbar girdle (y=16..30)
-  for (let y = 16; y <= 30; y += 1) {
-    const lumbarBoost = Math.sin(((y - 16) / 14) * Math.PI) * 1.1;
-    const rx = 18.8 + lumbarBoost * 0.5;
-    const rz = 14.2 + lumbarBoost * 0.6;
-    const isRowBuckle = (y >= 18 && y <= 21) || (y >= 25 && y <= 28);
-    const nSeg = Math.ceil((2 * Math.PI * (rx + 1)) / 0.35);
+  const cx = -0.5;
+  const cz = -1.0;
 
-    for (let i = 0; i < nSeg; i += 1) {
-      const a = (i / nSeg) * Math.PI * 2;
-      const ca = Math.cos(a);
-      const sa = Math.sin(a);
-      const buckleFront = isRowBuckle && sa > 0.85 && Math.abs(ca) < 0.24;
-      for (let t = 0; t <= 2.4; t += 0.65) {
-        const px = cx + ca * (rx - t);
-        const pz = cz + sa * (rz - t);
-        if (buckleFront) {
-          emit(px, y, pz, cBrass(px, y, pz), 4);
-        } else if (y === 16 || y === 30) {
-          emit(px, y, pz, cSti(px, y, pz), 1);
-        } else if (y === 23 && Math.abs(ca) > 0.3) {
-          emit(px, y, pz, i % 8 === 0 ? cIron(px, y, pz) : cOxD(px, y, pz), i % 8 === 0 ? 3 : 1);
+  // Extra-wide reinforced lumbar girdle: pelvis (y=90..98) + lower spine (y=99..103)
+  for (let y = 90; y <= 103; y += 1) {
+    const isSpine = y >= 99;
+    const bone = isSpine ? 'spine' : 'pelvis';
+    const region = isSpine ? 'ABDOMEN' : 'WAIST';
+    const taper = isSpine ? (y - 98) * 0.35 : 0;
+    const bulge = Math.sin(((y - 90) / 13) * Math.PI) * 0.9;
+    const rx = 19.3 - taper + bulge * 0.4;
+    const rz = 12.6 - taper * 0.3 + bulge * 0.5;
+    const isStitchRow = y === 90 || y === 103 || y === 96;
+    const isStrapMid = y === 96;
+    const samples = 168;
+
+    for (let i = 0; i < samples; i += 1) {
+      const th = (i / samples) * Math.PI * 2;
+      const ca = Math.cos(th);
+      const sa = Math.sin(th);
+      const isBackZone = sa < -0.52;
+      const isStave = isBackZone && (Math.abs(Math.round(ca * 10)) % 3 === 0) && y >= 91 && y <= 102;
+      const isBuckleBand = ((y >= 91 && y <= 94) || (y >= 98 && y <= 101)) && sa > 0.82 && Math.abs(ca) < 0.25;
+      const depthMax = isBuckleBand ? 2.4 : (isStave ? 2.2 : 1.6);
+
+      for (let r = depthMax; r >= 0; r -= 0.6) {
+        const px = cx + ca * (rx + r);
+        const pz = cz + sa * (rz + r);
+        if (isBuckleBand && r >= 1.2) {
+          const inner = Math.abs(ca) < 0.12 && (y === 92 || y === 93 || y === 99 || y === 100);
+          addVoxel(px, y, pz, inner ? t.oxDark : (r > 1.8 ? t.brassHi : t.brassMid), inner ? 'fabric' : 'brass', bone, region);
+        } else if (isStave && r >= 1.2) {
+          addVoxel(px, y, pz, (y % 4 === 0) ? t.ironEdge : (r > 1.6 ? t.staveMid : t.staveDark), (y % 4 === 0) ? 'iron' : 'timber', bone, region);
+        } else if (isStrapMid && r >= 1.0 && (i % 12 === 0)) {
+          addVoxel(px, y, pz, t.ironEdge, 'iron', bone, region);
+        } else if (isStitchRow && r >= 1.0) {
+          addVoxel(px, y, pz, t.stitchTan, 'fabric', bone, region);
         } else {
-          emit(px, y, pz, sa < -0.25 ? cOxD(px, y, pz) : cOx(px, y, pz), 1);
+          const shade = (Math.floor(i / 14) + Math.floor(y / 3)) % 3;
+          const col = shade === 0 ? t.oxHi : (shade === 2 ? t.oxDark : t.oxMid);
+          addVoxel(px, y, pz, col, 'fabric', bone, region);
         }
       }
     }
   }
 
-  // Four hanging thick canvas chafing hip flaps (front-left, front-right, back-left, back-right)
-  const flapAngles = [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75];
-  for (const fa of flapAngles) {
-    for (let y = 5; y <= 17; y += 1) {
-      const f = (17 - y) / 12;
-      for (let dA = -0.28; dA <= 0.28; dA += 0.045) {
-        const a = fa + dA;
-        const px = cx + Math.cos(a) * (19.0 + f * 1.2);
-        const pz = cz + Math.sin(a) * (14.4 + f * 0.8);
-        emit(px, y, pz, y <= 7 ? cOxD(px, y, pz) : cCan(px, y, pz), y <= 7 ? 1 : 2);
-        emit(px, y, pz + (Math.sin(a) > 0 ? -0.8 : 0.8), cCan(px, y, pz), 2);
+  // Twin protruding brass prong bars on front (+Z)
+  for (const by of [91, 92, 93, 94, 98, 99, 100, 101]) {
+    const bone = by >= 99 ? 'spine' : 'pelvis';
+    const reg = by >= 99 ? 'ABDOMEN' : 'WAIST';
+    addVoxel(-1, by, 14, t.brassHi, 'brass', bone, reg);
+    addVoxel(0, by, 14, t.brassLow, 'brass', bone, reg);
+  }
+
+  // Four thick rectangular canvas chafing hip flaps (bound to thigh.L / thigh.R, joined at y=90)
+  const flapSpec = [
+    { ang: Math.PI * 0.28, bone: 'thigh.R', reg: 'THIGH_R' },
+    { ang: Math.PI * 0.72, bone: 'thigh.L', reg: 'THIGH_L' },
+    { ang: Math.PI * 1.28, bone: 'thigh.L', reg: 'THIGH_L' },
+    { ang: Math.PI * 1.72, bone: 'thigh.R', reg: 'THIGH_R' },
+  ];
+  for (const fl of flapSpec) {
+    for (let y = 71; y <= 90; y += 1) {
+      const drop = (90 - y) / 19;
+      const rx = 19.8 + drop * 1.3;
+      const rz = 13.2 + drop * 0.9;
+      for (let dA = -0.27; dA <= 0.27; dA += 0.042) {
+        const a = fl.ang + dA;
+        const isBottomLeather = y <= 73;
+        const isEdge = Math.abs(Math.abs(dA) - 0.27) < 0.045;
+        const isRivet = y === 88 && Math.abs(dA) < 0.14;
+        for (let w = 0; w <= 1.0; w += 0.55) {
+          const px = cx + Math.cos(a) * (rx + w);
+          const pz = cz + Math.sin(a) * (rz + w);
+          if ((fl.bone === 'thigh.L' && Math.round(px) > -1) || (fl.bone === 'thigh.R' && Math.round(px) < 0)) continue;
+          if (isBottomLeather) {
+            addVoxel(px, y, pz, t.oxDark, 'fabric', fl.bone, fl.reg);
+          } else if (isRivet && w >= 0.5) {
+            addVoxel(px, y, pz, t.ironEdge, 'iron', fl.bone, fl.reg);
+          } else if (isEdge) {
+            addVoxel(px, y, pz, t.canShade, 'fabric', fl.bone, fl.reg);
+          } else {
+            const stripe = ((Math.floor(y / 3) + Math.round(dA * 8)) & 1) === 0;
+            addVoxel(px, y, pz, stripe ? t.canHi : t.canMid, 'fabric', fl.bone, fl.reg);
+          }
+        }
       }
     }
   }
 
-  // Twin forged cast-iron cargo tie-down D-hooks on outer hips
-  for (const side of [-1, 1]) {
-    for (let a = 0; a < 14; a += 1) {
-      const th = (a / 14) * Math.PI * 2;
-      emit(cx + side * (20.4 + Math.cos(th) * 1.4), 19 + Math.sin(th) * 1.8, cz, cIron(cx + side * 20, 19, cz), 3);
+  // Twin forged cast-iron cargo tie-down D-rings mounted solidly onto outer hips (pelvis)
+  for (const sgn of [-1, 1]) {
+    const anchorX = sgn < 0 ? -20 : 19;
+    // Heavy mounting tab into belt
+    for (let y = 93; y <= 96; y += 1) {
+      for (let z = -2; z <= 0; z += 1) {
+        addVoxel(anchorX, y, z, t.ironMid, 'iron', 'pelvis', 'WAIST');
+        addVoxel(anchorX + sgn, y, z, t.brassMid, 'brass', 'pelvis', 'WAIST');
+      }
+    }
+    // Protruding D-ring loop
+    for (let a = 0; a < 18; a += 1) {
+      const phi = (a / 18) * Math.PI * 2;
+      const rx = anchorX + sgn * 2 + Math.round(Math.cos(phi) * 1.4);
+      const ry = 93 + Math.round(Math.sin(phi) * 2.4);
+      addVoxel(rx, ry, -1, a % 3 === 0 ? t.ironEdge : t.ironMid, 'iron', 'pelvis', 'WAIST');
+      addVoxel(rx, ry, -2, t.ironMid, 'iron', 'pelvis', 'WAIST');
     }
   }
 
-  const handle = buildCraftAssetHandle(GIRDLE_ID, g, {
-    lodLevel: cfg.lod === 1 ? 1 : 0,
+  const mapByBone = new Map();
+  for (const c of cells) {
+    if (!mapByBone.has(c.bone)) mapByBone.set(c.bone, []);
+    mapByBone.get(c.bone).push(c);
+  }
+  return Array.from(mapByBone, ([bone, voxels]) => ({ bone, voxels }));
+}
+
+function buildWearableData(opt) {
+  const pal = buildPorterToneSet(opt);
+  const wearableParts = forgeGirdleVoxels(pal);
+  return {
+    pal,
+    wearable: {
+      id: GIRDLE_ID,
+      name: GIRDLE_ID,
+      voxelSizeMeters: UNIT,
+      hostSlot: 'waist_ornament',
+      rigSchema: 'voxel_v3_wearable',
+      cageId: 'body_cage_8head_v1',
+      mountSlot: 'belt',
+      layer: 3,
+      occludesBodyRegions: [],
+      wearableParts,
+    },
+  };
+}
+
+function fillVoxelGrid(wearableParts, lod) {
+  const matLookup = { fabric: 1, iron: 2, brass: 3, timber: 4 };
+  const list = [];
+  for (const p of wearableParts) {
+    for (const v of p.voxels) list.push(v);
+  }
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let z0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  let z1 = -Infinity;
+  for (const v of list) {
+    x0 = Math.min(x0, v.x);
+    y0 = Math.min(y0, v.y);
+    z0 = Math.min(z0, v.z);
+    x1 = Math.max(x1, v.x);
+    y1 = Math.max(y1, v.y);
+    z1 = Math.max(z1, v.z);
+  }
+  const div = lod >= 1 ? 2 : 1;
+  const g = new VoxelCraftGrid(
+    Math.floor((x1 - x0) / div) + 3,
+    Math.floor((y1 - y0) / div) + 3,
+    Math.floor((z1 - z0) / div) + 3,
+    { voxelSizeMeters: UNIT * div, materialKeys: PORT_MATS },
+  );
+  for (const v of list) {
+    g.set(
+      Math.floor((v.x - x0) / div) + 1,
+      Math.floor((v.y - y0) / div) + 1,
+      Math.floor((v.z - z0) / div) + 1,
+      v.color,
+      matLookup[v.material] || 1,
+    );
+  }
+  return g;
+}
+
+export function build(options = {}) {
+  const cfg = options && typeof options === 'object' ? options : {};
+  const { wearable, pal } = buildWearableData(cfg);
+  if (cfg.mode === 'wearable') return wearable;
+
+  const lodLevel = (cfg.lodLevel >= 1 || cfg.lod === 1) ? 1 : 0;
+  const grid = fillVoxelGrid(wearable.wearableParts, lodLevel);
+  const handle = buildCraftAssetHandle(GIRDLE_ID, grid, {
+    lodLevel,
     id: GIRDLE_ID,
     entryId: GIRDLE_ID,
     slot: 'waist_ornament',
     hostSlot: 'waist_ornament',
+    mountSlot: 'belt',
     mountSlots: ['belt'],
     layer: 3,
-    shellOffsetMeters: GAP,
-    clearanceM: GAP,
+    shellOffsetMeters: 0.02,
+    clearanceM: 0.02,
     optTier: 'G-OPT1',
-    materialId: 'leather',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
+    materialId: 'fabric',
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT },
   });
   return {
     ...handle,
-    grid: g,
+    stats: {
+      ...handle.stats,
+      drawBatches: handle.stats?.drawBatches ?? handle.stats?.drawCalls ?? PORT_MATS.length,
+    },
+    wearable,
+    grid,
     materialKeys: PORT_MATS,
     dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT },
   };
 }
 

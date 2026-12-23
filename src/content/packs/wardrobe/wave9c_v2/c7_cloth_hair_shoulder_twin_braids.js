@@ -1,200 +1,362 @@
 /**
  * @file src/content/packs/wardrobe/wave9c_v2/c7_cloth_hair_shoulder_twin_braids.js
- * Wave-9C V2 Handcrafted Hair (G-OPT13): Forward-Draping Shoulder Twin Braids.
- * WP-AC18 clearance-fail fix: widened temple cavity for 0.88..1.14 tiers.
- * Includes full 16-field XPBD clothParts (shoulder_twin_braid_tails).
- * Zero three imports. Lazy build export. Zero U+00B7/emoji.
+ * Hero Wearable v3 Hair: Forward-Draping Shoulder Twin Braids.
+ * Sculpted cranial dome with side-swept temple volume, twin helical 3-strand
+ * braids draping forward over the collarbones, teal silk wraps, and brass beads.
+ * Zero three imports. Zero U+00B7. Zero emoji. Zero top-level build().
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
-  clamp,
-  makeScaledPaint,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
   normalizeHexNumber,
-  scaleLinearHex,
   hexNumberToString,
+  scaleLinearHex,
 } from '../../../../avatar/HumanoidBodyCage.js';
 
-const ENTRY_ID = 'c7_cloth_hair_shoulder_twin_braids';
-const VS = 0.008;
-const SHELL_OFFSET_M = 0.012;
-const MATERIAL_KEYS = Object.freeze(['silk', 'fabric', 'brass']);
-const PROTECTED = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
-const HAIR_VARIANTS = Object.freeze(['hair.default', 'hair.under_hat', 'hair.under_helmet']);
-
-const CLOTH_PARTS = Object.freeze([
-  Object.freeze({
-    id: 'shoulder_twin_braid_tails',
-    socketId: 'head.crown',
-    anchorBones: Object.freeze(['head', 'neck']),
-    anchorOffset: Object.freeze([0, -0.08, 0.04]),
-    widthM: 0.24,
-    heightM: 0.34,
-    pinnedEdge: 'top',
-    gridSize: Object.freeze([7, 9]),
-    thicknessM: 0.007,
-    minClearanceM: 0.032,
-    maxBackwardPenetrationM: 0,
-    collisionCapsules: Object.freeze(['head', 'neck', 'chest', 'shoulder.L', 'shoulder.R']),
-    stiffness: 0.72,
-    damping: 0.19,
-    windDrag: 0.4,
-    materialId: 'fabric',
-  }),
-]);
+const ITEM_ID = 'c7_cloth_hair_shoulder_twin_braids';
+const VOXEL_M = 0.01;
+const MAT_LIST = Object.freeze(['silk', 'fabric', 'brass']);
+const HAIR_MODES = Object.freeze(['hair.default', 'hair.under_hat', 'hair.under_helmet']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: ENTRY_ID,
-  entryId: ENTRY_ID,
+  schemaVersion: 3,
+  id: ITEM_ID,
+  entryId: ITEM_ID,
+  name: ITEM_ID,
   label: 'Shoulder Forward Twin Braids',
   labelZh: '肩前双股麻花辫',
   hostSlot: 'hair',
   slot: 'hair',
+  mountSlot: 'hair',
   mountSlots: Object.freeze(['hair']),
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
   layer: 1,
   layerToken: 'L1',
-  shellOffsetMeters: SHELL_OFFSET_M,
-  clearanceM: SHELL_OFFSET_M,
-  optTier: 'G-OPT13',
-  hasSplitSkirt: false,
-  hasDynamicCloth: true,
-  voxelSizeMeters: VS,
+  voxelSizeMeters: VOXEL_M,
   materialId: 'silk',
-  compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['head', 'neck']),
-  requiredSockets: Object.freeze(['head.crown']),
-  coverageMask: Object.freeze([]),
-  preserveMask: PROTECTED,
-  declaredOpenings: Object.freeze(['head', 'neck']),
+  occludesBodyRegions: Object.freeze([]),
+  requiredBones: Object.freeze(['head', 'neck', 'chest']),
+  preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   hairCoexistence: Object.freeze({
-    supportedVariants: HAIR_VARIANTS,
+    supportedVariants: HAIR_MODES,
     neverCulls: Object.freeze(['HEAD']),
   }),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
-  clothParts: CLOTH_PARTS,
-  sourceRefPath: 'src/content/packs/wardrobe/route_c_soft_cloth_parts/mastercraftPart2.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function resolveColorSet(opts) {
+function mixRgb(a, b, t) {
+  const f = Math.max(0, Math.min(1, t));
+  const ar = (a >> 16) & 255;
+  const ag = (a >> 8) & 255;
+  const ab = a & 255;
+  const br = (b >> 16) & 255;
+  const bg = (b >> 8) & 255;
+  const bb = b & 255;
+  const r = Math.round(ar + (br - ar) * f);
+  const g = Math.round(ag + (bg - ag) * f);
+  const bl = Math.round(ab + (bb - ab) * f);
+  return (r << 16) | (g << 8) | bl;
+}
+
+function buildChestnutPalette(opts) {
   const src = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
-  const tone = normalizeHexNumber(src.primary, 0x875633);
-  const bright = normalizeHexNumber(src.secondary, 0xb8814d);
-  const cuff = normalizeHexNumber(src.accent, 0x3b6e68);
-  const bead = normalizeHexNumber(src.metal, 0xd8b662);
+  const baseHex = normalizeHexNumber(src.primary, 0x85522f);
+  const lightHex = normalizeHexNumber(src.secondary, 0xc98f54);
+  const wrapHex = normalizeHexNumber(src.accent, 0x2f706b);
+  const beadHex = normalizeHexNumber(src.metal, 0xdcb860);
+
+  const strandRamp = [
+    scaleLinearHex(baseHex, 0.42),
+    scaleLinearHex(baseHex, 0.54),
+    scaleLinearHex(baseHex, 0.68),
+    scaleLinearHex(baseHex, 0.82),
+    baseHex,
+    mixRgb(baseHex, lightHex, 0.22),
+    mixRgb(baseHex, lightHex, 0.45),
+    mixRgb(baseHex, lightHex, 0.68),
+    mixRgb(baseHex, lightHex, 0.86),
+    lightHex,
+  ];
+  const wrapRamp = [
+    scaleLinearHex(wrapHex, 0.65),
+    wrapHex,
+    mixRgb(wrapHex, 0x6ec2b8, 0.45),
+  ];
+  const beadRamp = [
+    scaleLinearHex(beadHex, 0.72),
+    beadHex,
+    mixRgb(beadHex, 0xf7e3a4, 0.55),
+  ];
+
   return {
-    primary: hexNumberToString(tone),
-    secondary: hexNumberToString(bright),
-    accent: hexNumberToString(cuff),
-    metal: hexNumberToString(bead),
-    leather: hexNumberToString(scaleLinearHex(tone, 0.56)),
-    hex: { tone, bright, cuff, bead, deep: scaleLinearHex(tone, 0.65) },
+    primary: hexNumberToString(baseHex),
+    secondary: hexNumberToString(lightHex),
+    accent: hexNumberToString(wrapHex),
+    metal: hexNumberToString(beadHex),
+    strandRamp,
+    wrapRamp,
+    beadRamp,
   };
 }
 
-export function build(options = {}) {
-  const cfg = options && typeof options === 'object' ? options : {};
-  const lod = cfg.lod === 1 ? 1 : 0;
-  const variant = HAIR_VARIANTS.includes(cfg.hairVariant) ? cfg.hairVariant : 'hair.default';
-  const lowHat = variant !== 'hair.default';
-  const pal = resolveColorSet(cfg);
+function classifyTwinBraidBone(y) {
+  if (y >= 158) return { bone: 'head', region: 'HEAD' };
+  if (y >= 146) return { bone: 'neck', region: 'NECK' };
+  return { bone: 'chest', region: 'CHEST' };
+}
 
-  const grid = new VoxelCraftGrid(50, 62, 50, { voxelSizeMeters: VS, materialKeys: MATERIAL_KEYS });
-  const pDeep = makeScaledPaint('silk', pal.hex.deep, VS, { blendBase: 0.55 });
-  const pTone = makeScaledPaint('silk', pal.hex.tone, VS, { blendBase: 0.50 });
-  const pBright = makeScaledPaint('silk', pal.hex.bright, VS, { blendBase: 0.45 });
-  const pCuff = makeScaledPaint('silk', pal.hex.cuff, VS, { blendBase: 0.42 });
-  const pBead = makeScaledPaint('metal', pal.hex.bead, VS, { blendBase: 0.30 });
+function generateTwinBraidVoxels(opts) {
+  const pal = buildChestnutPalette(opts);
+  const variant = HAIR_MODES.includes(opts?.hairVariant) ? opts.hairVariant : 'hair.default';
+  const lowProfile = variant !== 'hair.default';
+  const voxMap = new Map();
 
-  const cx = 25;
-  const cy = 42;
-  const cz = 22;
-
-  const stamp = (x, y, z, col, m = 1) => {
+  const putVox = (x, y, z, color, material) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (ix >= 2 && ix < 48 && iy >= 2 && iy < 60 && iz >= 2 && iz < 48) grid.set(ix, iy, iz, col, m);
+    if (iy < 115 || iy > 192) return;
+    const { bone, region } = classifyTwinBraidBone(iy);
+    voxMap.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
 
-  // Expanded temple & crown cavity clearing stout/tall/petite bounds cleanly
-  for (let y = cy - 6; y <= cy + 16; y += 1) {
-    for (let z = cz - 17; z <= cz + 17; z += 1) {
-      for (let x = cx - 17; x <= cx + 17; x += 1) {
-        const dx = x - cx;
-        const dy = y - cy;
-        const dz = z - cz;
-        if ((dx / 13.2) ** 2 + (dy / 13.2) ** 2 + (dz / 13.4) ** 2 < 1.0) continue;
-        if ((dx / 15.8) ** 2 + (dy / (lowHat ? 14.9 : 15.9)) ** 2 + (dz / 16.0) ** 2 > 1.0) continue;
-        if (dz > 5.0 && dy < 6.4 - 0.03 * dx * dx) continue;
-        const grad = clamp((dy + 5) / 18, 0, 1);
-        stamp(x, y, z, grad > 0.7 ? pBright(x, y, z) : grad < 0.25 ? pDeep(x, y, z) : pTone(x, y, z), 1);
+  // Block-shaded color selector using 2-4cm bands so shading stays crisp and painterly
+  const pickStrandColor = (x, y, z, bias = 0) => {
+    const bx = Math.floor(x / 2);
+    const by = Math.floor(y / 3);
+    const bz = Math.floor(z / 2);
+    const crownLift = (y - 160) / 26;
+    const wave = Math.sin(bx * 0.9 + bz * 0.7) * 0.14 + Math.cos(by * 0.8 + bx * 0.5) * 0.1;
+    const t = Math.max(0, Math.min(0.999, 0.34 + crownLift * 0.38 + wave + bias));
+    return pal.strandRamp[Math.floor(t * pal.strandRamp.length)];
+  };
+
+  // 1) Sculpted cranial hair dome hugging outside HeroBody head (cx=-0.5, cy=171, cz=-1.0)
+  const hcx = -0.5;
+  const hcy = 171.0;
+  const hcz = -1.0;
+  const maxY = lowProfile ? 185 : 187;
+  for (let y = 160; y <= maxY; y += 1) {
+    for (let z = -18; z <= 11; z += 1) {
+      for (let x = -15; x <= 14; x += 1) {
+        const dx = x - hcx;
+        const dy = y - hcy;
+        const dz = z - hcz;
+        const rInner = (dx / 11.4) ** 2 + (dy / 13.6) ** 2 + (dz / 13.8) ** 2;
+        if (rInner < 1.0) continue;
+        // Extra safety clearance around HeroBody crown corners, forehead, and occiput
+        if (y >= 175 && y <= 181 && (dx / 12.1) ** 2 + (dy / 14.1) ** 2 + (dz / 14.1) ** 2 < 1.0) continue;
+        if (y >= 175 && y <= 181 && z >= 10 && Math.abs(dx) <= 8.0) continue;
+        if (z === -13 && y >= 165 && y <= 178 && Math.abs(dx) <= 9.5) continue;
+        const crownRx = 14.2 + (dy > 2 ? 0.6 : 0.2);
+        const crownRy = lowProfile ? 14.8 : 16.2;
+        const crownRz = 16.2;
+        if ((dx / crownRx) ** 2 + (dy / crownRy) ** 2 + (dz / crownRz) ** 2 > 1.0) continue;
+        // Open face window: leave forehead hairline curving above brows (y=170..171, z=7..9)
+        const hairlineY = 173.8 + 0.045 * dx * dx - (dx < 0 ? 0.5 : 0);
+        if (dz > 3.2 && y < hairlineY) continue;
+        // Keep side ears/cheeks carved slightly behind front plane unless part of swept side locks
+        if (dz > 1.5 && dz <= 3.2 && y < 166 && Math.abs(dx) < 11.5) continue;
+
+        const partCrease = Math.abs(dx + 1.5) < 1.1 && y > 180 && dz > -8;
+        const bias = partCrease ? -0.28 : (dy > 8 ? 0.16 : dy < -4 ? -0.18 : 0);
+        putVox(x, y, z, pickStrandColor(x, y, z, bias), 'silk');
       }
     }
   }
 
-  // Twin forward-draping braids sweeping past ears forward over collarbone
-  for (const sgn of [-1, 1]) {
-    for (let k = 0; k <= 78; k += 1) {
-      const f = k / 78;
-      const bx = cx + sgn * (13.6 + Math.sin(f * Math.PI * 0.75) * 1.9 - f * 1.4);
-      const by = cy - 2.0 - f * 35.0;
-      const bz = cz - 2.8 + Math.pow(f, 0.85) * 16.5;
-      const wrap = f > 0.78 && f < 0.87;
-      if (wrap) {
-        for (let a = 0; a < 22; a += 1) {
-          const ang = (a / 22) * Math.PI * 2;
-          const isBead = Math.abs(f - 0.825) < 0.015;
-          stamp(bx + Math.cos(ang) * 2.5, by, bz + Math.sin(ang) * 2.5, isBead ? pBead(bx, by, bz) : pCuff(bx, by, bz), isBead ? 3 : 2);
-        }
-      }
-      const amp = f > 0.84 ? 0.55 : 1.0;
-      for (let q = 0; q < 2; q += 1) {
-        const theta = f * Math.PI * 14.0 + q * Math.PI;
-        const sx = bx + Math.cos(theta) * 1.8 * amp;
-        const sz = bz + Math.sin(theta) * 1.7 * amp;
-        for (let ox = -1; ox <= 1; ox += 1) {
-          for (let oz = -1; oz <= 1; oz += 1) {
-            if (ox * ox + oz * oz <= 1.2) stamp(sx + ox, by, sz + oz, q === 0 ? pBright(sx, by, sz) : pTone(sx, by, sz), 1);
+  // 2) Swept upper-temple side puffs framing the head without obstructing the face
+  for (const side of [-1, 1]) {
+    for (let s = 0; s <= 18; s += 1) {
+      const u = s / 18;
+      const sx = hcx + side * (10.8 + Math.sin(u * Math.PI) * 3.0);
+      const sy = 176.5 - u * 16.5;
+      const sz = -2.5 + Math.cos(u * Math.PI) * 3.2;
+      for (let ox = -2; ox <= 2; ox += 1) {
+        for (let oy = -1; oy <= 1; oy += 1) {
+          for (let oz = -2; oz <= 2; oz += 1) {
+            if (ox * ox + oy * oy * 1.4 + oz * oz <= 4.4) {
+              const px = Math.round(sx + ox);
+              const py = Math.round(sy + oy);
+              const pz = Math.round(sz + oz);
+              if (pz > 4 && py < 173) continue;
+              const dHead = ((px - hcx) / 11.6) ** 2 + ((py - hcy) / 13.7) ** 2 + ((pz - hcz) / 13.8) ** 2;
+              if (dHead < 1.0) continue;
+              putVox(px, py, pz, pickStrandColor(px, py, pz, 0.06), 'silk');
+            }
           }
         }
       }
-      stamp(bx, by, bz, pDeep(bx, by, bz), 1);
     }
   }
 
-  const handle = buildCraftAssetHandle(ENTRY_ID, grid, {
-    lodLevel: lod,
-    id: ENTRY_ID,
-    entryId: ENTRY_ID,
+  // 3) Twin forward-draping braided tails sweeping past the neck over front shoulders/chest
+  for (const side of [-1, 1]) {
+    const steps = 64;
+    for (let k = 0; k <= steps; k += 1) {
+      const u = k / steps;
+      // Anchor right into temple hair at u=0, sweep outward past neck, forward over chest
+      const bx = hcx + side * (12.8 + Math.sin(u * Math.PI * 0.72) * 2.8 - u * 1.8);
+      const by = 163.0 - u * 39.5;
+      const bz = -2.5 + Math.pow(u, 0.78) * 16.2;
+
+      const taper = u > 0.80 ? Math.max(0.42, 1.0 - (u - 0.80) * 2.4) : 1.0;
+      const isWrap = u >= 0.73 && u <= 0.81;
+      const isBead = u >= 0.755 && u <= 0.785;
+
+      // Helical 3-strand braid lobes for unmistakable plaited silhouette
+      for (let lobe = 0; lobe < 3; lobe += 1) {
+        const theta = u * Math.PI * 13.0 + (lobe * Math.PI * 2) / 3;
+        const offR = (isWrap ? 1.05 : 1.55) * taper;
+        const lx = bx + Math.cos(theta) * offR;
+        const lz = bz + Math.sin(theta) * (offR * 0.92);
+        const lobeRad = isWrap ? 1.65 : 1.55 * taper + (u < 0.12 ? 0.5 : 0);
+
+        for (let ox = -2; ox <= 2; ox += 1) {
+          for (let oz = -2; oz <= 2; oz += 1) {
+            if (ox * ox + oz * oz <= lobeRad * lobeRad) {
+              const px = Math.round(lx + ox);
+              const py = Math.round(by);
+              const pz = Math.round(lz + oz);
+              // Keep clear of neck/chest/shoulders
+              if (py >= 145 && py <= 157 && Math.abs(px + 0.5) <= 6.5 && pz >= -7 && pz <= 3) continue;
+              if (py <= 145 && pz <= 10.5 && Math.abs(px + 0.5) <= 19.5) continue;
+              if (isWrap) {
+                const bandMat = isBead ? 'brass' : 'fabric';
+                const cList = isBead ? pal.beadRamp : pal.wrapRamp;
+                const cIdx = (Math.floor((px + pz) / 2) & 1) ? 2 : 1;
+                putVox(px, py, pz, cList[cIdx], bandMat);
+              } else {
+                const bBias = lobe === 0 ? 0.18 : lobe === 1 ? -0.02 : -0.18;
+                putVox(px, py, pz, pickStrandColor(px, py, pz, bBias), 'silk');
+              }
+            }
+          }
+        }
+      }
+
+      // Solid spine core inside each braid to guarantee components26 === 1
+      if (!isWrap) {
+        putVox(bx, by, bz, pickStrandColor(bx, by, bz, -0.22), 'silk');
+      } else {
+        const ringR = 2.65;
+        for (let a = 0; a < 16; a += 1) {
+          const ang = (a / 16) * Math.PI * 2;
+          const rx = Math.round(bx + Math.cos(ang) * ringR);
+          const rz = Math.round(bz + Math.sin(ang) * ringR);
+          const mat = isBead ? 'brass' : 'fabric';
+          const col = isBead ? pal.beadRamp[a % 3 === 0 ? 2 : 1] : pal.wrapRamp[a % 3 === 0 ? 0 : 1];
+          putVox(rx, by, rz, col, mat);
+        }
+      }
+    }
+  }
+
+  return { voxels: [...voxMap.values()], palette: pal, variant };
+}
+
+function packWearable(voxels) {
+  const byBone = new Map();
+  for (const v of voxels) {
+    if (!byBone.has(v.bone)) byBone.set(v.bone, []);
+    byBone.get(v.bone).push(v);
+  }
+  const wearableParts = [];
+  for (const [bone, list] of byBone.entries()) {
+    wearableParts.push({ bone, voxels: list });
+  }
+  return {
+    id: ITEM_ID,
+    name: ITEM_ID,
+    voxelSizeMeters: VOXEL_M,
+    hostSlot: 'hair',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'hair',
+    layer: 1,
+    occludesBodyRegions: [],
+    wearableParts,
+  };
+}
+
+function buildGridFromVoxels(voxels, lodLevel) {
+  let minX = Infinity;
+  let minY = Infinity;
+  let minZ = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let maxZ = -Infinity;
+  for (const v of voxels) {
+    if (v.x < minX) minX = v.x;
+    if (v.y < minY) minY = v.y;
+    if (v.z < minZ) minZ = v.z;
+    if (v.x > maxX) maxX = v.x;
+    if (v.y > maxY) maxY = v.y;
+    if (v.z > maxZ) maxZ = v.z;
+  }
+  const pad = 2;
+  const step = lodLevel >= 1 ? 2 : 1;
+  const w = Math.ceil((maxX - minX + 1) / step) + pad * 2;
+  const h = Math.ceil((maxY - minY + 1) / step) + pad * 2;
+  const d = Math.ceil((maxZ - minZ + 1) / step) + pad * 2;
+  const grid = new VoxelCraftGrid(w, h, d, {
+    voxelSizeMeters: VOXEL_M * step,
+    materialKeys: MAT_LIST,
+  });
+  for (const v of voxels) {
+    const gx = Math.floor((v.x - minX) / step) + pad;
+    const gy = Math.floor((v.y - minY) / step) + pad;
+    const gz = Math.floor((v.z - minZ) / step) + pad;
+    grid.set(gx, gy, gz, v.color, v.material);
+  }
+  return grid;
+}
+
+export function buildVisual(options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const { voxels, palette, variant } = generateTwinBraidVoxels(opts);
+  const wearable = packWearable(voxels);
+  if (opts.mode === 'wearable') return wearable;
+
+  const lodLevel = opts.lodLevel >= 1 || opts.lod === 1 ? 1 : 0;
+  const grid = buildGridFromVoxels(voxels, lodLevel);
+  const handle = buildCraftAssetHandle(ITEM_ID, grid, {
+    lodLevel: 0,
+    id: ITEM_ID,
+    entryId: ITEM_ID,
     slot: 'hair',
     hostSlot: 'hair',
     mountSlots: ['hair'],
     layer: 1,
-    shellOffsetMeters: SHELL_OFFSET_M,
-    clearanceM: SHELL_OFFSET_M,
-    optTier: 'G-OPT13',
-    hairVariant: variant,
     materialId: 'silk',
-    clothParts: CLOTH_PARTS,
-    garmentMeta: { ...ASSET_ENTRY, hairVariant: variant, voxelSizeMeters: VS },
+    hairVariant: variant,
+    garmentMeta: { ...ASSET_ENTRY, hairVariant: variant },
   });
+
+  const meta = { ...ASSET_ENTRY, hairVariant: variant };
   return {
     ...handle,
+    stats: { ...handle.stats, drawBatches: handle.stats.drawCalls },
+    wearable,
     grid,
-    materialKeys: MATERIAL_KEYS,
-    dyePalette: pal,
-    clothParts: CLOTH_PARTS,
-    garmentMeta: { ...ASSET_ENTRY, hairVariant: variant, voxelSizeMeters: VS },
-    meta: { ...ASSET_ENTRY, hairVariant: variant, voxelSizeMeters: VS },
+    materialKeys: MAT_LIST,
+    dyePalette: {
+      primary: palette.primary,
+      secondary: palette.secondary,
+      accent: palette.accent,
+      metal: palette.metal,
+    },
+    garmentMeta: meta,
+    meta,
   };
 }
 
-export const buildVisual = build;
+export const build = buildVisual;
 export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };

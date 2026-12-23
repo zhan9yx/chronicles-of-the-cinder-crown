@@ -1,15 +1,14 @@
 /**
  * @file src/content/packs/wardrobe/wave9c_v2/c11_wda_hum_linen_farmer_tunic.js
- * Wave-9C V2 Handcrafted Upper Outfit (G-OPT12): Belted Linen Farmer Tunic.
- * Features real Opt-2 split skirt hem (pelvis/skirt_F/skirt_B, lateral slits >= 35%),
- * V-laced chest placket, stitched shoulder yokes, rolled forearm sleeves.
- * Zero three imports. Lazy build export. Zero U+00B7/emoji.
+ * Wave-27E Hero Wearable v3 (upper_outfit / outer_top, L2): Belted Linen Farmer Tunic.
+ * Features split lower skirt hem clearing thighs, V-laced chest placket, stitched shoulder yokes,
+ * timber-buckled waist belt, and short rolled linen sleeves.
+ * Zero three imports. Zero U+00B7/emoji. Lazy build export.
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
-  makeScaledPaint,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
   normalizeHexNumber,
@@ -17,16 +16,15 @@ import {
   hexNumberToString,
 } from '../../../../avatar/HumanoidBodyCage.js';
 
-const ENTRY_ID = 'c11_wda_hum_linen_farmer_tunic';
-const VS = 0.01;
-const SHELL_OFFSET_M = 0.022;
-const MATERIAL_KEYS = Object.freeze(['fabric', 'leather', 'brass']);
-const PROTECTED = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const TUNIC_ID = 'c11_wda_hum_linen_farmer_tunic';
+const SCALE_M = 0.01;
+const MAT_LIST = Object.freeze(['fabric', 'silk', 'timber', 'brass']);
+const PRESERVE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: ENTRY_ID,
-  entryId: ENTRY_ID,
+  schemaVersion: 3,
+  id: TUNIC_ID,
+  entryId: TUNIC_ID,
   label: 'Belted Linen Farmer Tunic',
   labelZh: '束腰亚麻农夫长衫',
   hostSlot: 'upper_outfit',
@@ -34,20 +32,26 @@ export const ASSET_ENTRY = Object.freeze({
   mountSlots: Object.freeze(['outer_top']),
   layer: 2,
   layerToken: 'L2',
-  shellOffsetMeters: SHELL_OFFSET_M,
-  clearanceM: SHELL_OFFSET_M,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
+  shellOffsetMeters: 0.022,
+  clearanceM: 0.022,
   optTier: 'G-OPT12',
   hasSplitSkirt: true,
   hasDynamicCloth: false,
-  voxelSizeMeters: VS,
+  voxelSizeMeters: SCALE_M,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'skirt_F', 'skirt_B']),
+  requiredBones: Object.freeze([
+    'pelvis', 'spine', 'chest',
+    'shoulder.L', 'shoulder.R',
+    'upperArm.L', 'upperArm.R',
+  ]),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'PELVIS', 'UPPER_ARM_L', 'UPPER_ARM_R']),
-  preserveMask: PROTECTED,
+  preserveMask: PRESERVE,
   declaredOpenings: Object.freeze(['neck', 'armhole.L', 'armhole.R', 'cuff.L', 'cuff.R', 'hem']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/wardrobe/civilian_wardrobe_17race_a/mastercraftPart1.js',
@@ -55,138 +59,289 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function farmerPalette(opts) {
-  const src = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
-  const linen = normalizeHexNumber(src.primary, 0xbca989);
-  const yoke = normalizeHexNumber(src.secondary, 0x8f7a5a);
-  const cord = normalizeHexNumber(src.accent, 0x5c4632);
-  const belt = normalizeHexNumber(src.leather, 0x4b3222);
-  const buckle = normalizeHexNumber(src.metal, 0xc69d4c);
+function blockTone(hex, x, y, z, span = 3, delta = 0.09) {
+  const gx = Math.floor(x / span);
+  const gy = Math.floor(y / span);
+  const gz = Math.floor(z / span);
+  const n = (((gx * 92837111) ^ (gy * 689287499) ^ (gz * 283923481)) >>> 0) % 5;
+  return scaleLinearHex(hex, 1 + (n - 2) * (delta / 2)) & 0xffffff;
+}
+
+function readFarmerDyes(opts) {
+  const d = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
+  const linen = normalizeHexNumber(d.primary, 0xbca989);
+  const yoke = normalizeHexNumber(d.secondary, 0x8f7a5a);
+  const cord = normalizeHexNumber(d.accent, 0x5c4632);
+  const belt = normalizeHexNumber(d.timber, 0x4b3222);
+  const buckle = normalizeHexNumber(d.metal, 0xc69d4c);
   return {
     primary: hexNumberToString(linen),
     secondary: hexNumberToString(yoke),
     accent: hexNumberToString(cord),
     metal: hexNumberToString(buckle),
-    leather: hexNumberToString(belt),
-    hex: { linen, yoke, cord, belt, buckle, shade: scaleLinearHex(linen, 0.72) },
+    raw: {
+      linen,
+      linenDark: scaleLinearHex(linen, 0.78),
+      yoke,
+      cord,
+      belt,
+      buckle,
+    },
   };
+}
+
+function buildWearableData(options = {}) {
+  const dyes = readFarmerDyes(options);
+  const voxels = new Map();
+
+  const record = (x, y, z, color, material, bone, region) => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    if (iy < 0) return;
+    voxels.set(`${ix},${iy},${iz}`, {
+      x: ix,
+      y: iy,
+      z: iz,
+      color: color & 0xffffff,
+      material,
+      bone,
+      region,
+    });
+  };
+
+  const cx = -0.5;
+  const cz = -1.0;
+
+  // Lower split skirt hem (y=80..95) flared cleanly in front/back to avoid thigh clipping in step pose
+  for (let y = 80; y <= 95; y += 1) {
+    const flare = (95 - y) / 15;
+    const rx = 19.6 + flare * 3.0;
+    const rz = 13.2 + flare * 5.0;
+    const slitWidthZ = flare > 0.1 ? 3.2 + flare * 3.2 : 0;
+    for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
+      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
+        const dx = x - cx;
+        const dz = z - cz;
+        if (Math.abs(dz) < slitWidthZ && Math.abs(dx) > rx - 6.5) continue;
+        const o = (dx / rx) ** 2 + (dz / rz) ** 2;
+        const inn = (dx / (rx - 1.8)) ** 2 + (dz / (rz - 1.8)) ** 2;
+        if (o > 1.0 || inn < 1.0) continue;
+        const pleat = Math.sin(dx * 0.55) > 0.35;
+        const base = y <= 82 ? dyes.raw.yoke : (pleat ? dyes.raw.linenDark : dyes.raw.linen);
+        record(x, y, z, blockTone(base, x, y, z, 2, 0.09), 'fabric', 'pelvis', 'PELVIS');
+      }
+    }
+  }
+
+  // Belted waist and upper tunic body (y=96..147)
+  for (let y = 96; y <= 147; y += 1) {
+    const isBelt = y >= 96 && y <= 101;
+    const isYoke = y >= 138;
+    let rx = 19.6;
+    let rz = 12.2;
+    let cz = -1.0;
+    let p = 2.6;
+    let bone = 'pelvis';
+    if (y >= 99 && y <= 115) {
+      bone = 'spine';
+      const t = (y - 99) / 16;
+      rx = isBelt ? 19.4 : 18.8 + t * 1.4;
+      rz = isBelt ? 12.4 : 12.0 + t * 0.7;
+    } else if (y >= 116) {
+      bone = 'chest';
+      cz = -0.6;
+      p = 2.7;
+      if (y <= 134) {
+        const t = (y - 116) / 18;
+        rx = 20.6 + Math.sin(t * Math.PI * 0.8) * 0.8;
+        rz = 13.0 + Math.sin(t * Math.PI * 0.8) * 0.6;
+      } else if (y <= 141) {
+        const t = (y - 135) / 6;
+        rx = 20.4 - t * 0.8;
+        rz = 13.0 - t * 1.0;
+        cz = -0.8;
+      } else if (y <= 144) {
+        const t = (y - 142) / 2;
+        rx = 18.8 - t * 1.2;
+        rz = 11.4 - t * 1.0;
+        cz = -1.4;
+      } else {
+        const t = (y - 145) / 2;
+        rx = 16.0 - t * 2.5;
+        rz = 9.8 - t * 1.2;
+        cz = -2.0;
+        p = 2.4;
+      }
+    }
+
+    for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
+      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
+        const dx = x - cx;
+        const dz = z - cz;
+        const qO = Math.abs(dx / rx) ** p + Math.abs(dz / rz) ** p;
+        const qI = Math.abs(dx / Math.max(2, rx - 1.5)) ** p + Math.abs(dz / Math.max(2, rz - 1.5)) ** p;
+        if (qO > 1.0 || qI < 1.0) continue;
+
+        if (y >= 145 && Math.abs(dx) < 7.6 && Math.abs(dz) < 6.8) continue;
+        if (y >= 116 && y <= 144 && Math.abs(dx) >= 17.5 && z >= -9 && z <= 6) continue;
+        if (y >= 143 && y <= 144 && Math.abs(dx) >= 15.0 && z >= -7 && z <= 3) continue;
+
+        const region = bone === 'pelvis' ? 'PELVIS' : bone === 'spine' ? 'ABDOMEN' : (dz < -1 ? 'BACK' : 'CHEST');
+
+        if (isBelt) {
+          const isBuckle = dz > 5 && Math.abs(dx) <= 3.0 && y >= 97 && y <= 100;
+          if (isBuckle) {
+            record(x, y, z, blockTone(dyes.raw.buckle, x, y, z, 2, 0.08), 'brass', bone, region);
+          } else {
+            record(x, y, z, blockTone(dyes.raw.belt, x, y, z, 2, 0.08), 'timber', bone, region);
+          }
+          continue;
+        }
+
+        // V-laced chest placket
+        if (dz > 6 && y >= 129 && y <= 144 && Math.abs(dx) <= 1.2 + Math.floor((y - 129) / 6)) {
+          record(x, y, z, blockTone(dyes.raw.cord, x, y, z, 2, 0.09), 'silk', bone, region);
+          continue;
+        }
+
+        const base = isYoke ? dyes.raw.yoke : ((x + y) % 9 === 0 ? dyes.raw.linenDark : dyes.raw.linen);
+        record(x, y, z, blockTone(base, x, y, z, 3, 0.08), 'fabric', bone, region);
+      }
+    }
+  }
+
+  // Short rolled linen sleeves (y=117..144) with high shoulder bridge
+  for (const sgn of [-1, 1]) {
+    const left = sgn < 0;
+    const shBone = left ? 'shoulder.L' : 'shoulder.R';
+    const upBone = left ? 'upperArm.L' : 'upperArm.R';
+    const reg = left ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
+
+    for (let y = 144; y <= 146; y += 1) {
+      for (let z = -6; z <= 3; z += 1) {
+        const xStart = left ? -22 : 16;
+        const xEnd = left ? -17 : 21;
+        for (let x = xStart; x <= xEnd; x += 1) {
+          if (y === 144 && Math.abs(x) < 20.5) continue;
+          record(x, y, z, blockTone(dyes.raw.yoke, x, y, z, 2, 0.08), 'fabric', shBone, reg);
+        }
+      }
+    }
+
+    for (let y = 117; y <= 144; y += 1) {
+      const u = (144 - y) / 27;
+      const sx = left ? -22.8 - u * 4.4 : 21.8 + u * 4.4;
+      const sz = -2.0;
+      const isRoll = y <= 120;
+      const rx = y >= 140 ? 6.2 : (isRoll ? 7.9 : 7.4);
+      const rz = y >= 140 ? 7.4 : (isRoll ? 8.8 : 8.4);
+      for (let a = 0; a < 52; a += 1) {
+        const ang = (a / 52) * Math.PI * 2;
+        const c = Math.cos(ang);
+        const s = Math.sin(ang);
+        const px = Math.round(sx + Math.sign(c) * Math.pow(Math.abs(c), 0.78) * rx);
+        const pz = Math.round(sz + Math.sign(s) * Math.pow(Math.abs(s), 0.78) * rz);
+        if (Math.abs(px) < 20) continue;
+        if (y >= 136 && Math.abs(px) < 21 && pz >= -8 && pz <= 5) continue;
+        const base = isRoll ? dyes.raw.yoke : dyes.raw.linen;
+        record(px, y, pz, blockTone(base, px, y, pz, 2, 0.09), isRoll ? 'silk' : 'fabric', upBone, reg);
+      }
+    }
+  }
+
+  const groups = new Map();
+  for (const v of voxels.values()) {
+    if (!groups.has(v.bone)) groups.set(v.bone, []);
+    groups.get(v.bone).push(v);
+  }
+  const wearableParts = [...groups.entries()].map(([bone, list]) => ({ bone, voxels: list }));
+
+  return {
+    wearable: {
+      id: TUNIC_ID,
+      name: TUNIC_ID,
+      voxelSizeMeters: SCALE_M,
+      hostSlot: 'upper_outfit',
+      rigSchema: 'voxel_v3_wearable',
+      cageId: 'body_cage_8head_v1',
+      mountSlot: 'outer_top',
+      layer: 2,
+      occludesBodyRegions: [],
+      wearableParts,
+    },
+    allVoxels: [...voxels.values()],
+    dyes,
+  };
+}
+
+function packGrid(allVoxels, lodLevel) {
+  const s = lodLevel >= 1 ? 2 : 1;
+  let loX = Infinity;
+  let loY = Infinity;
+  let loZ = Infinity;
+  let hiX = -Infinity;
+  let hiY = -Infinity;
+  let hiZ = -Infinity;
+  const dedup = new Map();
+  for (const v of allVoxels) {
+    const x = s > 1 ? Math.floor(v.x / s) : v.x;
+    const y = s > 1 ? Math.floor(v.y / s) : v.y;
+    const z = s > 1 ? Math.floor(v.z / s) : v.z;
+    const key = `${x},${y},${z}`;
+    if (dedup.has(key)) continue;
+    dedup.set(key, { x, y, z, color: v.color, material: v.material });
+    if (x < loX) loX = x;
+    if (y < loY) loY = y;
+    if (z < loZ) loZ = z;
+    if (x > hiX) hiX = x;
+    if (y > hiY) hiY = y;
+    if (z > hiZ) hiZ = z;
+  }
+  const grid = new VoxelCraftGrid(
+    Math.max(4, hiX - loX + 3),
+    Math.max(4, hiY - loY + 3),
+    Math.max(4, hiZ - loZ + 3),
+    { voxelSizeMeters: SCALE_M * s, materialKeys: MAT_LIST },
+  );
+  for (const v of dedup.values()) {
+    grid.set(v.x - loX + 1, v.y - loY + 1, v.z - loZ + 1, v.color, Math.max(1, MAT_LIST.indexOf(v.material) + 1));
+  }
+  return grid;
 }
 
 export function build(options = {}) {
   const opts = options && typeof options === 'object' ? options : {};
-  const lod = opts.lod === 1 ? 1 : 0;
-  const pal = farmerPalette(opts);
+  const { wearable, allVoxels, dyes } = buildWearableData(opts);
+  if (opts.mode === 'wearable') return wearable;
 
-  const grid = new VoxelCraftGrid(64, 78, 46, { voxelSizeMeters: VS, materialKeys: MATERIAL_KEYS });
-  const pLinen = makeScaledPaint('silk', pal.hex.linen, VS, { blendBase: 0.48 });
-  const pShade = makeScaledPaint('silk', pal.hex.shade, VS, { blendBase: 0.50 });
-  const pYoke = makeScaledPaint('silk', pal.hex.yoke, VS, { blendBase: 0.46 });
-  const pBelt = makeScaledPaint('timber', pal.hex.belt, VS, { blendBase: 0.42 });
-  const pBuckle = makeScaledPaint('metal', pal.hex.buckle, VS, { blendBase: 0.30 });
-
-  const cx = 32;
-  const cz = 23;
-  const stamp = (x, y, z, col, m = 1) => {
-    const ix = Math.round(x);
-    const iy = Math.round(y);
-    const iz = Math.round(z);
-    if (ix >= 2 && ix < 62 && iy >= 2 && iy < 76 && iz >= 2 && iz < 44) grid.set(ix, iy, iz, col, m);
-  };
-
-  // Sculpt upper tunic torso (y=28..69) with generous chest clearance (+0.022m)
-  for (let y = 28; y <= 69; y += 1) {
-    const isBelt = y >= 28 && y <= 33;
-    const isYoke = y >= 59;
-    const t = (y - 28) / 41;
-    const rx = (isBelt ? 15.6 : 16.0 + t * 2.8 + Math.sin(t * Math.PI) * 1.1);
-    const rz = (isBelt ? 11.8 : 12.6 + Math.sin(t * Math.PI * 0.85) * 1.8 - (t > 0.82 ? (t - 0.82) * 8 : 0));
-
-    for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        const qO = (dx / rx) ** 2 + (dz / rz) ** 2;
-        const qI = (dx / (rx - 2.1)) ** 2 + (dz / (rz - 2.1)) ** 2;
-        if (qO > 1.0 || qI < 1.0) continue;
-        if (y >= 65 && Math.abs(dx) < 8.5 && Math.abs(dz) < 7.5) continue;
-
-        if (isBelt) {
-          const isBuckle = dz > 0 && Math.abs(dx) <= 3 && y >= 29 && y <= 32;
-          stamp(x, y, z, isBuckle ? pBuckle(x, y, z) : pBelt(x, y, z), isBuckle ? 3 : 2);
-          continue;
-        }
-        // V-laced chest placket
-        if (dz > 0 && y >= 50 && y <= 66 && Math.abs(dx) <= 1 + Math.floor((y - 50) / 7)) {
-          stamp(x, y, z, pBelt(x, y, z), 2);
-          continue;
-        }
-        stamp(x, y, z, isYoke ? pYoke(x, y, z) : ((x + z) % 7 === 0 ? pShade(x, y, z) : pLinen(x, y, z)), 1);
-      }
-    }
-  }
-
-  // Opt-2 Split Skirt (y=4..28) with real wide open lateral slits (>> 35% height!)
-  for (let y = 4; y <= 28; y += 1) {
-    const f = (28 - y) / 24;
-    const rx = 15.8 + f * 4.2;
-    const rz = 12.2 + f * 3.4;
-    const slitHalfZ = f > 0.1 ? 3.5 + f * 3.0 : 0; // wide open side slits below belt
-    for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        if (Math.abs(dz) < slitHalfZ && Math.abs(dx) > rx - 6.0) continue;
-        const qO = (dx / rx) ** 2 + (dz / rz) ** 2;
-        const qI = (dx / (rx - 2.0)) ** 2 + (dz / (rz - 2.0)) ** 2;
-        if (qO > 1.0 || qI < 1.0) continue;
-        const pleat = Math.sin(dx * 0.65) > 0.35;
-        stamp(x, y, z, y <= 6 ? pYoke(x, y, z) : (pleat ? pShade(x, y, z) : pLinen(x, y, z)), 1);
-      }
-    }
-  }
-
-  // Sloping gusseted rolled linen sleeves
-  for (const sgn of [-1, 1]) {
-    for (let i = 0; i <= 25; i += 1) {
-      const u = i / 25;
-      const sx = cx + sgn * (17.2 + u * 9.5);
-      const sy = 63.0 - (u ** 1.08) * 24.5;
-      const sz = cz + u * 2.4;
-      const roll = u > 0.84;
-      const rad = roll ? 5.6 : 5.2 - u * 1.0;
-      for (let a = 0; a < 36; a += 1) {
-        const phi = (a / 36) * Math.PI * 2;
-        const px = sx + Math.cos(phi) * rad * 0.7;
-        const py = sy + Math.cos(phi) * rad * 0.68;
-        const pz = sz + Math.sin(phi) * rad;
-        stamp(px, py, pz, roll ? pYoke(px, py, pz) : pLinen(px, py, pz), 1);
-        stamp(px - sgn, py + 0.5, pz, pShade(px, py, pz), 1);
-      }
-    }
-  }
-
-  const handle = buildCraftAssetHandle(ENTRY_ID, grid, {
-    lodLevel: lod,
-    id: ENTRY_ID,
-    entryId: ENTRY_ID,
+  const lodLevel = opts.lodLevel >= 1 || opts.lod === 1 ? 1 : 0;
+  const grid = packGrid(allVoxels, lodLevel);
+  const handle = buildCraftAssetHandle(TUNIC_ID, grid, {
+    lodLevel,
+    id: TUNIC_ID,
+    entryId: TUNIC_ID,
     slot: 'upper_outfit',
     hostSlot: 'upper_outfit',
     mountSlots: ['outer_top'],
     layer: 2,
-    shellOffsetMeters: SHELL_OFFSET_M,
-    clearanceM: SHELL_OFFSET_M,
+    shellOffsetMeters: 0.022,
+    clearanceM: 0.022,
     optTier: 'G-OPT12',
     hasSplitSkirt: true,
     materialId: 'fabric',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: SCALE_M },
   });
+
   return {
     ...handle,
+    stats: { ...handle.stats, drawBatches: handle.stats?.drawCalls ?? MAT_LIST.length },
+    wearable,
     grid,
-    materialKeys: MATERIAL_KEYS,
-    dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
+    materialKeys: MAT_LIST,
+    dyePalette: dyes,
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: SCALE_M },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: SCALE_M },
   };
 }
 

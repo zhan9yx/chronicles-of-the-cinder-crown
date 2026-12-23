@@ -1,43 +1,44 @@
 /**
  * @file src/content/packs/wardrobe/wave11c_v2/c11_wda_horc_lumberjack_flannel.js
- * Wave-11C V2 Handcrafted Upper Outfit (G-OPT1, L2): Half-Orc Lumberjack Flannel.
- * Heavy crimson-and-charcoal checkered woodcutter flannel shirt with rolled elbow sleeves.
+ * Wave-27E Hero Wearable v3 (L2, outer_top): Half-Orc Lumberjack Flannel Shirt.
+ * Crimson-and-charcoal buffalo-check woodcutter shirt with turned-down collar, chest pockets, and rolled cuffs.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import { normalizeHexNumber, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
 
-const LJF_ID = 'c11_wda_horc_lumberjack_flannel';
-const VS = 0.01;
-const GAP = 0.022;
-const MATS = Object.freeze(['fabric', 'iron']);
-const KEEP = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const FLANNEL_ID = 'c11_wda_horc_lumberjack_flannel';
+const SIZE_M = 0.01;
+const MAT_KEYS = Object.freeze(['fabric', 'iron', 'timber']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: LJF_ID,
-  entryId: LJF_ID,
+  schemaVersion: 3,
+  id: FLANNEL_ID,
+  entryId: FLANNEL_ID,
   label: 'Lumberjack Check Flannel Shirt',
   labelZh: '伐木工红黑格纹衬衣',
   hostSlot: 'upper_outfit',
   slot: 'upper_outfit',
+  mountSlot: 'outer_top',
   mountSlots: Object.freeze(['outer_top']),
   layer: 2,
   layerToken: 'L2',
-  shellOffsetMeters: GAP,
-  clearanceM: GAP,
+  shellOffsetMeters: 0.022,
+  clearanceM: 0.022,
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
-  voxelSizeMeters: VS,
+  voxelSizeMeters: SIZE_M,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R']),
+  requiredBones: Object.freeze(['pelvis', 'spine', 'chest', 'upperArm.L', 'upperArm.R']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['TORSO', 'BACK']),
-  preserveMask: KEEP,
+  preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   declaredOpenings: Object.freeze(['neck_window', 'sleeve.L', 'sleeve.R', 'waist_open']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'metal', 'accent']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/wardrobe/civilian_wardrobe_17race_a/mastercraftPart2.js',
@@ -45,126 +46,260 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
+function offsetHex(base, delta) {
+  const rr = Math.min(255, Math.max(0, ((base >> 16) & 255) + delta));
+  const gg = Math.min(255, Math.max(0, ((base >> 8) & 255) + delta));
+  const bb = Math.min(255, Math.max(0, (base & 255) + delta));
+  return (rr << 16) | (gg << 8) | bb;
+}
+
+function plaidColor(x, y, z, crimson, charcoal, blend) {
+  const gx = Math.floor((x + 40) / 4) & 1;
+  const gy = Math.floor(y / 4) & 1;
+  const weave = ((Math.floor(x / 2) + Math.floor(y / 2) + Math.floor(z / 2)) & 1) ? 7 : -7;
+  if (gx && gy) return offsetHex(charcoal, weave);
+  if (gx || gy) return offsetHex(blend, weave);
+  return offsetHex(crimson, weave);
+}
+
+const SHIRT_RING = [
+  [87, 16.5, 9.8], [94, 17.5, 10.0], [99, 16.4, 9.8], [104, 14.8, 9.2],
+  [109, 15.6, 9.2], [114, 16.6, 10.0], [119, 17.8, 10.2], [124, 19.2, 11.4],
+  [128, 19.6, 12.2], [134, 19.9, 12.0], [138, 19.0, 11.8], [142, 17.8, 10.2],
+  [146, 12.8, 8.4],
+];
+
+function getRing(y) {
+  if (y <= SHIRT_RING[0][0]) return [SHIRT_RING[0][1], SHIRT_RING[0][2]];
+  for (let i = 1; i < SHIRT_RING.length; i++) {
+    const prev = SHIRT_RING[i - 1], curr = SHIRT_RING[i];
+    if (y <= curr[0]) {
+      const k = (y - prev[0]) / (curr[0] - prev[0]);
+      return [prev[1] + (curr[1] - prev[1]) * k, prev[2] + (curr[2] - prev[2]) * k];
+    }
+  }
+  const last = SHIRT_RING[SHIRT_RING.length - 1];
+  return [last[1], last[2]];
+}
+
+function synthesizeFlannel(pal) {
+  const store = new Map();
+  const write = (x, y, z, color, material, bone, region) => {
+    store.set(`${x},${y},${z}`, { x, y, z, color, material, bone, region });
+  };
+
+  const torsoCx = -0.5;
+  const torsoCz = -1.0;
+
+  for (let y = 89; y <= 145; y++) {
+    const bone = y <= 98 ? 'pelvis' : y <= 115 ? 'spine' : 'chest';
+    const [bRx, bRz] = getRing(y);
+    const rxIn = bRx + 0.6;
+    const rzIn = bRz + 0.6;
+    const rxOut = rxIn + 2.1;
+    const rzOut = rzIn + 2.1;
+
+    for (let x = -24; x <= 23; x++) {
+      for (let z = -17; z <= 16; z++) {
+        const dx = Math.abs(x - torsoCx);
+        const dz = Math.abs(z - torsoCz);
+        const isFront = z >= torsoCz;
+
+        if ((dx / rxOut) ** 2.4 + (dz / rzOut) ** 2.4 > 1.0) continue;
+        if ((dx / rxIn) ** 2.4 + (dz / rzIn) ** 2.4 < 1.0) continue;
+
+        if (y <= 90 && dx > 10.5) continue;
+        if (y >= 141 && dx < 7.2 && z > -8 && z < 4) continue;
+        if (y >= 139 && isFront && dx < 2.2) continue;
+        if (y >= 118 && y <= 141 && dx > 16.5 && dz < 10.6) continue;
+        if (y >= 141 && dx > 14.5) continue;
+
+        const region = isFront ? (bone === 'pelvis' ? 'PELVIS' : bone === 'spine' ? 'ABDOMEN' : 'CHEST') : 'BACK';
+        const isCollar = y >= 142 && dx <= 9.5;
+        const isPlacket = isFront && y <= 138 && y >= 88 && dx <= 1.3;
+        const isButton = isPlacket && (y % 7 === 0) && dx <= 0.7;
+        const isPocketFlap = isFront && y >= 128 && y <= 133 && Math.abs(dx - 7.5) <= 2.8;
+        const isPocketBtn = isFront && y === 131 && Math.abs(dx - 7.5) <= 0.7;
+
+        if (isButton || isPocketBtn) {
+          write(x, y, z, offsetHex(pal.iron, (y & 2) ? 8 : -6), 'iron', bone, region);
+        } else if (isCollar) {
+          write(x, y, z, offsetHex(pal.charcoal, ((x + y) & 2) ? 8 : -4), 'fabric', bone, region);
+        } else if (isPocketFlap) {
+          const trim = y === 133 ? pal.charcoal : pal.crimson;
+          write(x, y, z, offsetHex(trim, ((x + z) & 2) ? 5 : -8), 'fabric', bone, region);
+        } else if (isPlacket) {
+          write(x, y, z, offsetHex(pal.timber, ((y / 3) & 1) ? 8 : -8), 'timber', bone, region);
+        } else {
+          write(x, y, z, plaidColor(x, y, z, pal.crimson, pal.charcoal, pal.blend), 'fabric', bone, region);
+        }
+      }
+    }
+  }
+
+  for (const s of [-1, 1]) {
+    const bone = s < 0 ? 'upperArm.L' : 'upperArm.R';
+    const region = s < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
+
+    for (let y = 146; y <= 147; y++) {
+      for (let z = -4; z <= 2; z++) {
+        for (let bx = 11; bx <= 23; bx++) {
+          const x = s < 0 ? -bx : bx - 1;
+          if (y === 146 && bx <= 21) continue;
+          write(x, y, z, plaidColor(x, y, z, pal.crimson, pal.charcoal, pal.blend), 'fabric', 'chest', region);
+        }
+      }
+    }
+    for (let y = 142; y <= 146; y++) {
+      for (let z = 6; z <= 8; z++) {
+        if (y === 142 && z === 6) continue;
+        for (let bx = 12; bx <= 14; bx++) {
+          const x = s < 0 ? -bx : bx - 1;
+          write(x, y, z, plaidColor(x, y, z, pal.crimson, pal.charcoal, pal.blend), 'fabric', 'chest', region);
+        }
+      }
+    }
+    for (let y = 137; y <= 146; y++) {
+      for (let z = 6; z <= 7; z++) {
+        for (let bx = 22; bx <= 23; bx++) {
+          const x = s < 0 ? -bx : bx - 1;
+          write(x, y, z, plaidColor(x, y, z, pal.crimson, pal.charcoal, pal.blend), 'fabric', 'chest', region);
+        }
+      }
+    }
+    for (let z = 2; z <= 8; z++) {
+      for (let bx = 12; bx <= 23; bx++) {
+        if (bx > 14 && bx < 22) continue;
+        const x = s < 0 ? -bx : bx - 1;
+        write(x, 146, z, plaidColor(x, 146, z, pal.crimson, pal.charcoal, pal.blend), 'fabric', 'chest', region);
+      }
+    }
+
+    for (let y = 115; y <= 138; y++) {
+      const t = (138 - y) / 23;
+      const sx = s < 0 ? -23.0 - t * 4.4 : 22.0 + t * 4.4;
+      const sz = -2.0;
+      const rolledCuff = y <= 120;
+      const rIn = rolledCuff ? 7.6 : 7.6;
+      const rOut = rolledCuff ? 9.8 : 9.2;
+      for (let x = Math.floor(sx - rOut - 1); x <= Math.ceil(sx + rOut + 1); x++) {
+        for (let z = -12; z <= 11; z++) {
+          const d = Math.hypot(x - sx, z - sz);
+          if (d > rOut || d < rIn) continue;
+          if (s < 0 && x > -22) continue;
+          if (s > 0 && x < 21) continue;
+          const col = rolledCuff
+            ? offsetHex(y <= 117 ? pal.charcoal : pal.crimson, ((x + z) & 2) ? 8 : -8)
+            : plaidColor(x, y, z, pal.crimson, pal.charcoal, pal.blend);
+          write(x, y, z, col, 'fabric', bone, region);
+        }
+      }
+    }
+  }
+
+  return Array.from(store.values());
+}
+
+function toWearableParts(voxels) {
+  const groups = new Map();
+  for (const v of voxels) {
+    let g = groups.get(v.bone);
+    if (!g) {
+      g = [];
+      groups.set(v.bone, g);
+    }
+    g.push(v);
+  }
+  return [...groups.entries()].map(([bone, vox]) => ({ bone, voxels: vox }));
+}
+
+function buildLodGrid(voxels, decimated) {
+  const stride = decimated ? 2 : 1;
+  let minX = 9999, maxX = -9999, minY = 9999, maxY = -9999, minZ = 9999, maxZ = -9999;
+  for (const v of voxels) {
+    if (v.x < minX) minX = v.x; if (v.x > maxX) maxX = v.x;
+    if (v.y < minY) minY = v.y; if (v.y > maxY) maxY = v.y;
+    if (v.z < minZ) minZ = v.z; if (v.z > maxZ) maxZ = v.z;
+  }
+  const g = new VoxelCraftGrid(
+    Math.max(1, Math.ceil((maxX - minX + 1) / stride)),
+    Math.max(1, Math.ceil((maxY - minY + 1) / stride)),
+    Math.max(1, Math.ceil((maxZ - minZ + 1) / stride)),
+    { voxelSizeMeters: SIZE_M * stride, materialKeys: MAT_KEYS },
+  );
+  for (const v of voxels) {
+    g.set(
+      Math.floor((v.x - minX) / stride),
+      Math.floor((v.y - minY) / stride),
+      Math.floor((v.z - minZ) / stride),
+      v.color,
+      MAT_KEYS.indexOf(v.material) + 1,
+    );
+  }
+  return g;
+}
+
 export function build(options = {}) {
   const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const s = o?.dyePalette && typeof o.dyePalette === 'object' ? o.dyePalette : {};
-  const red = normalizeHexNumber(s.primary, 0x9c2824);
-  const dark = normalizeHexNumber(s.secondary, 0x262426);
-  const iron = normalizeHexNumber(s.metal, 0x626873);
-  const pal = {
-    primary: hexNumberToString(red),
-    secondary: hexNumberToString(dark),
-    accent: hexNumberToString(iron),
-    metal: hexNumberToString(iron),
-    leather: hexNumberToString(0x4a3324),
+  const dp = o.dyePalette && typeof o.dyePalette === 'object' ? o.dyePalette : {};
+  const crimson = normalizeHexNumber(dp.primary, 0xa62624);
+  const charcoal = normalizeHexNumber(dp.secondary, 0x2a272a);
+  const blend = 0x5c1d1f;
+  const iron = normalizeHexNumber(dp.metal, 0x676f7b);
+  const timber = 0x684830;
+
+  const voxels = synthesizeFlannel({ crimson, charcoal, blend, iron, timber });
+  const wearable = {
+    id: FLANNEL_ID,
+    name: FLANNEL_ID,
+    voxelSizeMeters: SIZE_M,
+    hostSlot: 'upper_outfit',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'outer_top',
+    layer: 2,
+    occludesBodyRegions: [],
+    wearableParts: toWearableParts(voxels),
   };
-  const g = new VoxelCraftGrid(76, 60, 44, { voxelSizeMeters: VS, materialKeys: MATS });
-  const cRed = makeScaledPaint('silk', red, VS, { blendBase: 0.42 });
-  const cDark = makeScaledPaint('silk', dark, VS, { blendBase: 0.44 });
-  const cIron = makeScaledPaint('metal', iron, VS, { blendBase: 0.24 });
-  const cx = 38;
-  const cz = 22;
 
-  for (let y = 2; y <= 55; y += 1) {
-    // Subtle shoulder rounding near top so torso doesn't end as a razor-flat barrel
-    const topTaper = y >= 48 ? (y - 48) * 0.32 : 0;
-    const rx = 16.4 - topTaper;
-    const rz = 12.6 - topTaper * 0.45;
-    for (let x = 14; x <= 62; x += 1) {
-      for (let z = 5; z <= 39; z += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-        if ((dx / Math.max(2, rx - 2.4)) ** 2 + (dz / Math.max(2, rz - 2.4)) ** 2 < 1.0) continue;
-        // Real open 3D armholes matching the fuller sleeve inner bore
-        if (Math.abs(dx) >= 10) {
-          const kApprox = (Math.abs(dx) - 14.2) / 1.15;
-          const syAtX = 43 - kApprox * 0.55;
-          if (Math.hypot(y - syAtX, dz) < 4.5) continue;
-        }
-        // Open front V-neck throat notch below folded collar
-        if (y >= 46 && dz > 3 && Math.abs(dx) < 3.6 + Math.max(0, y - 48) * 0.55) continue;
-        // Drop outer neck opening slightly so the raised folded collar reads cleanly
-        if (y > 52 && Math.abs(dx) > 9.5) continue;
-        // Curved shirttail hem dip at front/back
-        if (y <= 5 && Math.abs(dx) > 10.5) continue;
-        // Dual chest button-flap pockets & center buttons
-        const isCollarStand = y >= 50 && Math.abs(dx) <= 9.8;
-        const isPocket = y >= 33 && y <= 40 && dz > 9.5 && Math.abs(Math.abs(dx) - 7.5) <= 2.8;
-        const isBtn = dz > 9.5 && Math.abs(dx) <= 0.8 && (y % 6 === 0) && y < 46;
-        const check = ((Math.abs(dx) % 6 < 3) !== (y % 6 < 3));
-        g.set(
-          x, y, z,
-          (isBtn || (isPocket && y === 40)) ? cIron(x, y, z) : (isCollarStand ? cDark(x, y, z) : (check ? cDark(x, y, z) : cRed(x, y, z))),
-          isBtn ? 2 : 1
-        );
-      }
-    }
+  if (o.mode === 'wearable') {
+    return wearable;
   }
 
-  // Sculpted folded turn-down shirt collar lapel wrapping sides/back and flaring outward at front V-neck
-  for (let i = 0; i <= 96; i += 1) {
-    const ang = (i / 96) * Math.PI * 2;
-    const cosA = Math.cos(ang);
-    const sinA = Math.sin(ang);
-    // Leave open front gap between the two lapel points
-    if (sinA > 0.72 && Math.abs(cosA) < 0.42) continue;
-    const isFrontLapel = sinA > 0.15;
-    const baseY = isFrontLapel ? Math.round(50 - (sinA - 0.15) * 3.8) : 51;
-    const collarR = isFrontLapel ? 10.6 : 10.0;
-    const flareR = collarR + (isFrontLapel ? 2.4 : 1.7);
-    for (let dy = 0; dy <= 4; dy += 1) {
-      const rr = dy === 0 ? flareR : collarR + (4 - dy) * 0.45;
-      const px = Math.round(cx + cosA * rr * 1.16);
-      const pz = Math.round(cz + sinA * rr * 0.98);
-      const py = baseY + dy;
-      if (px >= 1 && px < 75 && pz >= 1 && pz < 43 && py < 59) {
-        g.set(px, py, pz, (dy <= 1 && isFrontLapel) ? cRed(px, py, pz) : cDark(px, py, pz), 1);
-        // Thicken folded lip outward by 1 voxel so collar reads boldly and bridges solidly to torso
-        const ox = Math.round(cx + cosA * (rr + 1.0) * 1.16);
-        const oz = Math.round(cz + sinA * (rr + 1.0) * 0.98);
-        if (dy <= 2 && ox >= 1 && ox < 75 && oz >= 1 && oz < 43) {
-          g.set(ox, py, oz, cDark(ox, py, oz), 1);
-        }
-      }
-    }
-    // Bridge collar stand base solidly into torso wall
-    const bx = Math.round(cx + cosA * 12.6);
-    const bz = Math.round(cz + sinA * 10.2);
-    if (bx >= 1 && bx < 75 && bz >= 1 && bz < 43 && baseY >= 1) {
-      g.set(bx, baseY, bz, cDark(bx, baseY, bz), 1);
-      g.set(bx, baseY + 1, bz, cDark(bx, baseY + 1, bz), 1);
-    }
-  }
-
-  // Fuller cylindrical lumberjack sleeves angled naturally outward with rolled cuffs
-  for (const s of [-1, 1]) {
-    for (let k = -1.5; k <= 14; k += 0.5) {
-      const sx = cx + s * (14.2 + k * 1.05);
-      const sy = 43 - k * 0.55;
-      const r = k >= 11 ? 7.4 : (6.8 - Math.max(0, k) * 0.04);
-      for (let dy = -8; dy <= 8; dy += 1) {
-        for (let dz = -8; dz <= 8; dz += 1) {
-          const d = Math.hypot(dy, dz);
-          if (d > r || d < r - 2.2) continue;
-          const check = (Math.floor(Math.max(0, k) / 3) % 2) === (Math.floor((dy + 8) / 3) % 2);
-          const gx = Math.round(sx);
-          const gy = Math.round(sy + dy);
-          const gz = cz + dz;
-          if (gx < 1 || gx >= 75 || gy < 1 || gy >= 59 || gz < 1 || gz >= 43) continue;
-          g.set(gx, gy, gz, k >= 11 ? cDark(gx, gy, gz) : (check ? cDark(gx, gy, gz) : cRed(gx, gy, gz)), 1);
-        }
-      }
-    }
-  }
-
-  const handle = buildCraftAssetHandle(LJF_ID, g, {
-    lodLevel: lod, id: LJF_ID, entryId: LJF_ID, slot: 'upper_outfit', hostSlot: 'upper_outfit',
-    mountSlots: ['outer_top'], layer: 2, shellOffsetMeters: GAP, clearanceM: GAP, optTier: 'G-OPT1',
-    materialId: 'fabric', garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
+  const lodLevel = o.lodLevel >= 1 || o.lod >= 1 ? 1 : 0;
+  const grid = buildLodGrid(voxels, lodLevel >= 1);
+  const dyePalette = {
+    primary: hexNumberToString(crimson),
+    secondary: hexNumberToString(charcoal),
+    metal: hexNumberToString(iron),
+    accent: hexNumberToString(timber),
+  };
+  const meta = { ...ASSET_ENTRY, voxelSizeMeters: SIZE_M };
+  const handle = buildCraftAssetHandle(FLANNEL_ID, grid, {
+    lodLevel,
+    id: FLANNEL_ID,
+    entryId: FLANNEL_ID,
+    slot: 'upper_outfit',
+    hostSlot: 'upper_outfit',
+    mountSlots: ['outer_top'],
+    layer: 2,
+    shellOffsetMeters: 0.022,
+    clearanceM: 0.022,
+    optTier: 'G-OPT1',
+    materialId: 'fabric',
+    garmentMeta: meta,
   });
-  return { ...handle, grid: g, materialKeys: MATS, dyePalette: pal, garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS }, meta: { ...ASSET_ENTRY, voxelSizeMeters: VS } };
+
+  return {
+    ...handle,
+    stats: { ...handle.stats, drawBatches: handle.stats?.drawCalls ?? MAT_KEYS.length },
+    wearable,
+    grid,
+    materialKeys: MAT_KEYS,
+    dyePalette,
+    garmentMeta: meta,
+    meta,
+  };
 }
 
 export const buildVisual = build;

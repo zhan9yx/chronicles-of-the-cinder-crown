@@ -1,171 +1,281 @@
 /**
  * @file src/content/packs/wardrobe/wave11c_v2/c11_wda_horc_frontier_wolfpelt_cape.js
- * Wave-11C V2 Handcrafted Cloak (G-OPT13, L4): Half-Orc Frontier Wolfpelt Cape.
- * Broad rugged grey-wolf pelt cloak with high layered fur shoulders and leather cross-straps.
+ * Wave-27E Hero Wearable v3 Cloak (L4): Half-Orc Frontier Wolfpelt Cape.
+ * Broad rugged grey-wolf pelt cloak with high silver-mane ruff collar, chest strap, iron clasp,
+ * dorsal spine stripe, and notched three-lobe wolf-tail hem.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import { normalizeHexNumber, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
 
 const WPC_ID = 'c11_wda_horc_frontier_wolfpelt_cape';
-const VS = 0.01;
-const GAP = 0.064;
-const MATS = Object.freeze(['fur', 'leather', 'iron']);
-const KEEP = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
-const CLOTH = Object.freeze([Object.freeze({
-  id: 'wolfpelt_cloak_panel',
-  socketId: 'cape.root',
-  anchorBones: Object.freeze(['spine', 'chest']),
-  anchorOffset: Object.freeze([0, 0.0, -0.10]),
-  widthM: 0.48,
-  heightM: 0.72,
-  pinnedEdge: 'top',
-  gridSize: Object.freeze([8, 11]),
-  thicknessM: 0.022,
-  minClearanceM: 0.056,
-  maxBackwardPenetrationM: 0,
-  collisionCapsules: Object.freeze(['torso', 'pelvis']),
-  stiffness: 0.78,
-  damping: 0.28,
-  windDrag: 0.32,
-  materialId: 'fur',
-})]);
+const VOX_M = 0.01;
+const PELT_MATS = Object.freeze(['fur', 'fabric', 'iron']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: WPC_ID,
   entryId: WPC_ID,
   label: 'Frontier Wolfpelt Cape',
   labelZh: '边荒狼皮毛领披风',
   hostSlot: 'cloak_backpiece',
   slot: 'cloak_backpiece',
+  mountSlot: 'cape',
   mountSlots: Object.freeze(['cape']),
   layer: 4,
   layerToken: 'L4',
-  shellOffsetMeters: GAP,
-  clearanceM: GAP,
+  voxelSizeMeters: VOX_M,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
+  materialId: 'fur',
+  shellOffsetMeters: 0.03,
+  clearanceM: 0.03,
   optTier: 'G-OPT13',
   hasSplitSkirt: false,
   hasDynamicCloth: true,
-  voxelSizeMeters: VS,
-  materialId: 'fur',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['spine', 'chest', 'shoulder.L', 'shoulder.R']),
+  requiredBones: Object.freeze(['chest']),
   requiredSockets: Object.freeze(['cape.root']),
   coverageMask: Object.freeze(['BACK']),
-  preserveMask: KEEP,
+  preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   declaredOpenings: Object.freeze(['neck_window', 'front_open', 'hem_open']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
-  clothParts: CLOTH,
-  sourceRefPath: 'src/content/packs/wardrobe/civilian_wardrobe_17race_a/mastercraftPart2.js',
+  clothPanel: Object.freeze({ pinnedEdge: 'top', minClearanceM: 0.025 }),
+  sourceRefPath: 'src/content/packs/wardrobe/wave11c_v2/c11_wda_horc_frontier_wolfpelt_cape.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const s = o?.dyePalette && typeof o.dyePalette === 'object' ? o.dyePalette : {};
-  const pelt = normalizeHexNumber(s.primary, 0x6b6762);
-  const mane = normalizeHexNumber(s.secondary, 0x9c968d);
-  const hide = normalizeHexNumber(s.leather, 0x3b2a1f);
-  const pal = {
-    primary: hexNumberToString(pelt),
-    secondary: hexNumberToString(mane),
-    accent: hexNumberToString(0x525761),
-    metal: hexNumberToString(0x525761),
-    leather: hexNumberToString(hide),
-  };
-  const g = new VoxelCraftGrid(78, 76, 52, { voxelSizeMeters: VS, materialKeys: MATS });
-  const cPelt = makeScaledPaint('fur', pelt, VS, { blendBase: 0.40 });
-  const cPeltDark = makeScaledPaint('fur', 0x45413d, VS, { blendBase: 0.36 });
-  const cMane = makeScaledPaint('fur', mane, VS, { blendBase: 0.34 });
-  const cHide = makeScaledPaint('timber', hide, VS, { blendBase: 0.44 });
-  const cIron = makeScaledPaint('metal', 0x676d78, VS, { blendBase: 0.25 });
-  const cx = 39;
-  const cz = 27;
+function mixRgb(hex, gain) {
+  const ch = (s) => Math.max(0, Math.min(255, Math.round(((hex >> s) & 0xff) * gain)));
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+}
 
-  for (let y = 2; y <= 73; y += 1) {
-    const isUpperCollar = y >= 65;
-    const isMantle = y >= 47 && y <= 66;
-    const bodyT = Math.max(0, (47 - y) / 45);
-    // Broad heroic shoulder mantle overhanging a full, wide, flared wolfpelt cloak
-    const mantleT = Math.max(0, Math.min(1, (y - 47) / 19));
-    const mantleFlareX = isMantle ? Math.sin(mantleT * Math.PI * 0.85) * 6.5 + 2.5 : 0;
-    const mantleFlareZ = isMantle ? Math.sin(mantleT * Math.PI * 0.85) * 5.0 + 2.0 : 0;
-    const rxInner = 18.0 + bodyT * 6.5 + (isUpperCollar ? -(y - 65) * 0.25 : 0);
-    const rzInner = 12.2 + bodyT * 3.0 + (isUpperCollar ? -(y - 65) * 0.20 : 0);
-    // Keep outer lower cloak flaring generously so silhouette stays unmistakably cloak-shaped
-    const hemFlareX = bodyT * 4.2;
-    const hemFlareZ = bodyT * 2.5;
-    const rxOuter = rxInner + 3.0 + mantleFlareX + hemFlareX + (y >= 43 && y < 47 ? (y - 42) * 0.65 : 0);
-    const rzOuter = rzInner + 3.0 + mantleFlareZ + hemFlareZ + (y >= 43 && y < 47 ? (y - 42) * 0.55 : 0);
+class WolfPeltBuilder {
+  constructor(peltHex, maneHex, strapHex, ironHex) {
+    this.map = new Map();
+    this.pelt = [mixRgb(peltHex, 1.12), peltHex, mixRgb(peltHex, 0.86), mixRgb(peltHex, 0.72)];
+    this.spine = [mixRgb(peltHex, 0.62), 0x3b3733, 0x2f2b28];
+    this.mane = [mixRgb(maneHex, 1.14), mixRgb(maneHex, 1.03), maneHex, mixRgb(maneHex, 0.86)];
+    this.strap = [mixRgb(strapHex, 1.12), strapHex, mixRgb(strapHex, 0.76)];
+    this.iron = [mixRgb(ironHex, 1.12), ironHex, mixRgb(ironHex, 0.74)];
+  }
 
-    for (let x = 2; x <= 75; x += 1) {
-      for (let z = 2; z <= 49; z += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        const adx = Math.abs(dx);
-        // Sweeping front opening wider toward lower hem, fastened across upper chest
-        const frontOpenHW = 10.5 + bodyT * 4.0;
-        if (dz > 4 && y < 60 && adx < frontOpenHW) continue;
-        // High feral ruff collar dips downward toward front chest
-        const topLimit = dz > 0 ? 67 - Math.round((dz / 18) * 3.5) : 73 - Math.round(adx * 0.14);
-        if (y > topLimit) continue;
+  stamp(x, y, z, color, material, region, clothFlag) {
+    const item = { x, y, z, color, material, bone: 'chest', region };
+    if (clothFlag) item.cloth = true;
+    this.map.set(`${x},${y},${z}`, item);
+  }
 
-        // Clean dramatic notched & scalloped lower wolf-pelt hem (kept in y=2..21 so cloak body stays full!)
-        const theta = Math.atan2(dx, -(dz - 2)); // 0 at back center, +/- at sides
-        // Three broad pelt lobes: deep center wolf-tail lobe + two outer side lobes, separated by crisp scallops
-        const scallop = Math.cos(theta * 3.0); // +1 at back & outer-sides, -1 at notches
-        const furTuft = ((Math.abs(Math.round(dx * 2 + z)) % 3) * 1.0);
-        const hemCut = Math.max(
-          2,
-          Math.round(9.5 - scallop * 6.5 + furTuft + (dz > 4 ? 3.0 : 0))
-        );
-        if (y < hemCut) continue;
-
-        // Shaggy uneven mantle lower overhang fringe (y=47..52)
-        const mantleEdgeWave = 47 + (Math.abs(Math.round(dx * 2 + z)) % 4);
-        const inOuterEll = (dx / rxOuter) ** 2 + (dz / rzOuter) ** 2;
-        const inInnerEll = (dx / rxInner) ** 2 + (dz / rzInner) ** 2;
-        if (inOuterEll > 1.0 || inInnerEll < 1.0) continue;
-        // Keep mantle thick and overhanging along back & shoulders, blending neatly to body
-        const thick = Math.sqrt(inOuterEll) - Math.sqrt(inInnerEll);
-        if (isMantle && y < mantleEdgeWave && thick > 0.18 && dz < 6) continue;
-
-        // Subtle dark dorsal wolf-spine stripe down back center
-        const isDorsalStripe = dz < -6 && adx <= 3.8 + bodyT * 1.8 && y <= 58;
-        // Upper shoulder mantle layered light silver-grey mane ruff
-        const isRuffFur = y >= mantleEdgeWave && y <= topLimit && (dz < 8 || adx > 13 || y >= 62);
-        // Thick rugged leather chest cross-straps & iron wolf clasp
-        const isStrap = dz > 5 && y >= 59 && y <= 64 && Math.abs(adx - 10) <= 10.5 &&
-          (Math.abs(y - (61 + Math.round(dx * 0.10))) <= 1 || Math.abs(y - (61 - Math.round(dx * 0.10))) <= 1);
-        const isClasp = dz > 11 && y >= 60 && y <= 63 && adx <= 2.5 && inOuterEll > 0.72;
-        // Dark fur trim along bottom scalloped tips
-        const isHemTrim = y <= hemCut + 2;
-
-        if (isClasp) {
-          g.set(x, y, z, cIron(x, y, z), 3);
-        } else if (isStrap) {
-          g.set(x, y, z, cHide(x, y, z), 2);
-        } else if (isRuffFur) {
-          g.set(x, y, z, (x + y + z) % 8 === 0 ? cPelt(x, y, z) : cMane(x, y, z), 1);
-        } else if (isDorsalStripe || isHemTrim) {
-          g.set(x, y, z, cPeltDark(x, y, z), 1);
-        } else {
-          g.set(x, y, z, cPelt(x, y, z), 1);
+  sculptRuffCollar() {
+    // High shaggy silver-grey wolf mane collar (y 150..155) clearing neck and head
+    for (let y = 150; y <= 155; y += 1) {
+      const zFront = y >= 153 ? -8 : 11;
+      const rx = 17.5 - (y - 150) * 1.1;
+      const rz = 12.6 - (y - 150) * 0.5;
+      for (let x = -18; x <= 17; x += 1) {
+        const ax = Math.abs(x + 0.5);
+        for (let z = -15; z <= zFront; z += 1) {
+          if (z > -8 && z < 4 && ax < 7.8) continue;
+          if (y >= 154 && (ax > 13 || z > -10)) continue;
+          if (y === 155 && (ax > 10 || (Math.abs(x * 3 + z) % 2 === 1))) continue;
+          if (y >= 151 && z > -10 && z < 11 && ax < 14) continue;
+          if (z > -3 && ((ax / rx) ** 2 + ((z + 1) / rz) ** 2) > 1.0) continue;
+          const tuft = Math.abs(x * 5 + y * 3 + z * 7) % 4;
+          const useDark = y === 150 && z < -11 && ax < 4;
+          const col = useDark ? this.spine[tuft % this.spine.length] : this.mane[tuft];
+          this.stamp(x, y, z, col, 'fur', z > 0 ? 'CHEST' : 'BACK', false);
         }
       }
     }
   }
 
-  const handle = buildCraftAssetHandle(WPC_ID, g, {
-    lodLevel: lod, id: WPC_ID, entryId: WPC_ID, slot: 'cloak_backpiece', hostSlot: 'cloak_backpiece',
-    mountSlots: ['cape'], layer: 4, shellOffsetMeters: GAP, clearanceM: GAP, optTier: 'G-OPT13',
-    materialId: 'fur', clothParts: CLOTH, garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
+  sculptChestHarness() {
+    // Rugged woven cross-strap & iron wolf clasp across upper chest (y 142..150, z 11..12)
+    for (let y = 142; y <= 150; y += 1) {
+      for (let x = -11; x <= 10; x += 1) {
+        const ax = Math.abs(x + 0.5);
+        const isClasp = y >= 143 && y <= 147 && ax <= 3.0;
+        const onBand = (y >= 147 && y <= 150) || (y >= 143 && y <= 146 && Math.abs(y - (145 + ax * 0.25)) <= 1.6);
+        if (!isClasp && !onBand) continue;
+        const h = Math.abs(x * 3 + y * 5) % 3;
+        if (isClasp) {
+          this.stamp(x, y, 11, this.iron[h], 'iron', 'CHEST', false);
+          if (y >= 144 && y <= 146 && ax <= 1.8) {
+            this.stamp(x, y, 12, this.iron[0], 'iron', 'CHEST', false);
+          }
+        } else {
+          this.stamp(x, y, 11, this.strap[h], 'fabric', 'CHEST', false);
+        }
+      }
+    }
+  }
+
+  sculptShoulderMantle() {
+    // Thick overhanging back shoulder fur bridge (y 136..149, z -16..-12)
+    for (let y = 136; y <= 149; y += 1) {
+      const f = (149 - y) / 13;
+      const halfW = 16.5 + Math.sin(f * Math.PI * 0.8) * 3.5;
+      for (let x = -21; x <= 20; x += 1) {
+        const ax = Math.abs(x + 0.5);
+        if (ax > halfW) continue;
+        const jag = Math.abs(x * 11 + y) % 3;
+        if (y === 136 && jag === 0 && ax > 14) continue;
+        for (let z = -15; z <= -12; z += 1) {
+          const isCloth = z <= -14 && y <= 145;
+          const idx = Math.abs(x * 5 + y * 7 + z) % 4;
+          const isDorsal = ax <= 3.0 && y < 146;
+          if (isDorsal) {
+            this.stamp(x, y, z, this.spine[idx % this.spine.length], 'fur', 'BACK', isCloth);
+          } else if (y >= 142) {
+            this.stamp(x, y, z, this.mane[idx], 'fur', 'BACK', isCloth);
+          } else {
+            this.stamp(x, y, z, this.pelt[idx], 'fur', 'BACK', isCloth);
+          }
+        }
+      }
+    }
+  }
+
+  sculptTailPeltDrape() {
+    // Heavy notched 3-lobe wolfpelt flowing drape (y 56..145, cloth: true, z <= -14)
+    for (let y = 56; y <= 145; y += 1) {
+      const t = (145 - y) / 89;
+      const halfW = 15.5 + t * 7.5;
+      const zMid = -15.5 - t * 6.0;
+      for (let x = -24; x <= 23; x += 1) {
+        const dx = x + 0.5;
+        const ax = Math.abs(dx);
+        if (ax > halfW) continue;
+        // 3 broad pelt lobes: deep central wolf-tail + two side haunches
+        const lobeWave = Math.cos((dx / halfW) * Math.PI * 2.0);
+        const tuft = (Math.abs(x * 5) % 3);
+        const bottomY = 66 - Math.round(lobeWave * 8.0) + tuft;
+        if (y < bottomY) continue;
+        // Keep side edges clear of swinging arms in step pose
+        const armBack = ax > 16 && y > 108 ? -2 : 0;
+        const zBack = Math.min(-14, Math.round(zMid + armBack + Math.cos(dx * 0.35) * 0.8));
+        const depth = y >= 128 ? 3 : 2;
+        for (let k = 0; k < depth; k += 1) {
+          const z = zBack - k;
+          const idx = Math.abs(x * 3 + y * 5 + k) % 4;
+          const isDorsal = ax <= 3.2 + t * 1.4;
+          const isHemDark = y <= bottomY + 3;
+          const isUpperMane = y >= 131 + (Math.abs(x * 7) % 4);
+          if (isUpperMane) {
+            this.stamp(x, y, z, this.mane[idx], 'fur', 'BACK', true);
+          } else if (isDorsal || isHemDark) {
+            this.stamp(x, y, z, this.spine[idx % this.spine.length], 'fur', 'BACK', true);
+          } else {
+            this.stamp(x, y, z, this.pelt[idx], 'fur', 'BACK', true);
+          }
+        }
+      }
+    }
+  }
+
+  result() {
+    return [...this.map.values()];
+  }
+}
+
+function voxelsToGrid(voxels, matKeys, lodLevel) {
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (const v of voxels) {
+    if (v.x < minX) minX = v.x;
+    if (v.y < minY) minY = v.y;
+    if (v.z < minZ) minZ = v.z;
+    if (v.x > maxX) maxX = v.x;
+    if (v.y > maxY) maxY = v.y;
+    if (v.z > maxZ) maxZ = v.z;
+  }
+  const step = lodLevel >= 1 ? 2 : 1;
+  const grid = new VoxelCraftGrid(
+    Math.ceil((maxX - minX + 1) / step) + 2,
+    Math.ceil((maxY - minY + 1) / step) + 2,
+    Math.ceil((maxZ - minZ + 1) / step) + 2,
+    { voxelSizeMeters: VOX_M * step, materialKeys: matKeys },
+  );
+  const idMap = new Map(matKeys.map((m, idx) => [m, idx + 1]));
+  for (const v of voxels) {
+    grid.set(
+      Math.floor((v.x - minX) / step) + 1,
+      Math.floor((v.y - minY) / step) + 1,
+      Math.floor((v.z - minZ) / step) + 1,
+      v.color,
+      idMap.get(v.material) || 1,
+    );
+  }
+  return grid;
+}
+
+export function build(options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const lod = opts.lodLevel ?? opts.lod ?? 0;
+  const s = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
+  const pelt = normalizeHexNumber(s.primary, 0x6b6762);
+  const mane = normalizeHexNumber(s.secondary, 0x9c968d);
+  const strap = normalizeHexNumber(s.accent, 0x3b2a1f);
+  const iron = normalizeHexNumber(s.metal, 0x676d78);
+  const dyePalette = {
+    primary: hexNumberToString(pelt),
+    secondary: hexNumberToString(mane),
+    accent: hexNumberToString(strap),
+    metal: hexNumberToString(iron),
+  };
+
+  const builder = new WolfPeltBuilder(pelt, mane, strap, iron);
+  builder.sculptRuffCollar();
+  builder.sculptChestHarness();
+  builder.sculptShoulderMantle();
+  builder.sculptTailPeltDrape();
+  const voxels = builder.result();
+
+  const wearable = {
+    id: WPC_ID,
+    name: WPC_ID,
+    voxelSizeMeters: VOX_M,
+    hostSlot: 'cloak_backpiece',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'cape',
+    layer: 4,
+    occludesBodyRegions: [],
+    clothPanel: { pinnedEdge: 'top', minClearanceM: 0.025 },
+    wearableParts: [{ bone: 'chest', voxels }],
+  };
+
+  if (opts.mode === 'wearable') return wearable;
+
+  const grid = voxelsToGrid(voxels, PELT_MATS, lod);
+  const handle = buildCraftAssetHandle(WPC_ID, grid, {
+    lodLevel: lod,
+    id: WPC_ID,
+    entryId: WPC_ID,
+    slot: 'cloak_backpiece',
+    hostSlot: 'cloak_backpiece',
+    mountSlot: 'cape',
+    mountSlots: ['cape'],
+    layer: 4,
+    materialId: 'fur',
+    garmentMeta: { ...ASSET_ENTRY },
   });
-  return { ...handle, grid: g, materialKeys: MATS, dyePalette: pal, clothParts: CLOTH, garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS }, meta: { ...ASSET_ENTRY, voxelSizeMeters: VS } };
+  const stats = {
+    ...handle.stats,
+    drawBatches: handle.stats?.drawBatches ?? handle.stats?.drawCalls ?? PELT_MATS.length,
+  };
+  return {
+    ...handle,
+    stats,
+    wearable,
+    grid,
+    materialKeys: PELT_MATS,
+    dyePalette,
+    garmentMeta: { ...ASSET_ENTRY },
+    meta: { ...ASSET_ENTRY },
+  };
 }
 
 export const buildVisual = build;

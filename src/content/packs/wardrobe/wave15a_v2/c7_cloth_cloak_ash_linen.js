@@ -1,40 +1,40 @@
 /**
  * @file src/content/packs/wardrobe/wave15a_v2/c7_cloth_cloak_ash_linen.js
- * Wave-15A V2 Handcrafted Cloak Backpiece (G-OPT13, L4): Ash Linen Cloak.
+ * Wave-27E Hero Wearable v3 Cape (G-OPT13, L4): Ash Linen Cloak.
  * Pilgrim coarse ash-linen cloak with folded rear cowl hood resting behind the shoulders,
- * carved wood throat toggle, vertical box-pleats, and charcoal woven border stripes.
+ * carved timber throat toggle, hemp cord loop, vertical box-pleats, and charcoal woven border stripes.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
-import { normalizeHexNumber, scaleLinearHex, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import { normalizeHexNumber, hexNumberToString, scaleLinearHex } from '../../../../avatar/HumanoidBodyCage.js';
 
 const LINEN_ID = 'c7_cloth_cloak_ash_linen';
 const CELL_M = 0.01;
-const OFF = 0.064;
-const LINEN_MATS = Object.freeze(['fabric', 'timber', 'leather']);
+const OFF = 0.032;
+const LINEN_MATS = Object.freeze(['fabric', 'timber', 'iron']);
 const SAFE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 const ASH_CLOTH = Object.freeze([Object.freeze({
   id: 'ash_linen_back_panel',
   socketId: 'cape.root',
   anchorBones: Object.freeze(['spine', 'chest']),
-  anchorOffset: Object.freeze([0, -0.01, -0.09]),
-  widthM: 0.45,
-  heightM: 0.56,
+  anchorOffset: Object.freeze([0, -0.01, -0.14]),
+  widthM: 0.44,
+  heightM: 0.88,
   pinnedEdge: 'top',
-  gridSize: Object.freeze([8, 10]),
-  thicknessM: 0.013,
-  minClearanceM: 0.055,
+  gridSize: Object.freeze([8, 12]),
+  thicknessM: 0.02,
+  minClearanceM: 0.025,
   maxBackwardPenetrationM: 0,
   collisionCapsules: Object.freeze(['torso', 'pelvis']),
   stiffness: 0.64,
   damping: 0.25,
-  windDrag: 0.40,
+  windDrag: 0.4,
   materialId: 'fabric',
 })]);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: LINEN_ID,
   entryId: LINEN_ID,
   label: 'Ash Linen Cloak',
@@ -57,7 +57,7 @@ export const ASSET_ENTRY = Object.freeze({
   coverageMask: Object.freeze(['BACK']),
   preserveMask: SAFE,
   declaredOpenings: Object.freeze(['neck_cowl', 'front_open', 'hem']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothParts: ASH_CLOTH,
   sourceRefPath: 'src/content/packs/wardrobe/route_c_soft_cloth_parts/mastercraftPart1.js',
@@ -65,84 +65,258 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function ashSwatches(opts) {
+function mixRgbHex(base, delta) {
+  const r = Math.max(0, Math.min(255, ((base >> 16) & 255) + delta));
+  const g = Math.max(0, Math.min(255, ((base >> 8) & 255) + delta));
+  const b = Math.max(0, Math.min(255, (base & 255) + delta));
+  return (r << 16) | (g << 8) | b;
+}
+
+function buildAshPalette(opts) {
   const s = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
   const ash = normalizeHexNumber(s.primary, 0x8e8b84);
   const soot = normalizeHexNumber(s.secondary, 0x4b4945);
-  const wood = normalizeHexNumber(s.leather, 0x5c3e26);
   const hemp = normalizeHexNumber(s.accent, 0xbcb5a2);
+  const timber = normalizeHexNumber(s.timber ?? s.leather, 0x5c3e26);
+  const iron = normalizeHexNumber(s.metal, 0x6c727a);
   return {
     primary: hexNumberToString(ash),
     secondary: hexNumberToString(soot),
     accent: hexNumberToString(hemp),
-    metal: hexNumberToString(0x887c68),
-    leather: hexNumberToString(wood),
-    tone: { ash, ashDk: scaleLinearHex(ash, 0.72), soot, wood, hemp },
+    metal: hexNumberToString(iron),
+    shades: {
+      ashLight: mixRgbHex(ash, 16),
+      ashMid: ash,
+      ashShade: mixRgbHex(ash, -16),
+      ashDeep: scaleLinearHex(ash, 0.72),
+      sootMain: soot,
+      sootDeep: mixRgbHex(soot, -14),
+      hempLight: mixRgbHex(hemp, 14),
+      hempMain: hemp,
+      hempDark: mixRgbHex(hemp, -18),
+      woodMain: timber,
+      woodLit: mixRgbHex(timber, 22),
+      woodDark: mixRgbHex(timber, -18),
+      ironMain: iron,
+      ironBright: mixRgbHex(iron, 26),
+    },
   };
+}
+
+function createVoxelAccumulator() {
+  const map = new Map();
+  function put(x, y, z, color, material, bone, region, cloth) {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    if (iy < 128 && iz > -6) return;
+    if (cloth && iz > -14) return;
+    const key = `${ix},${iy},${iz}`;
+    const entry = cloth
+      ? { x: ix, y: iy, z: iz, color, material, bone, region, cloth: true }
+      : { x: ix, y: iy, z: iz, color, material, bone, region };
+    map.set(key, entry);
+  }
+  function values() {
+    return Array.from(map.values());
+  }
+  return { put, values };
+}
+
+function generateAshCloakWearable(opts) {
+  const pal = buildAshPalette(opts);
+  const sh = pal.shades;
+  const acc = createVoxelAccumulator();
+
+  // 1) Rigid shoulder yoke & neck collar (y=142..152, clear of neck/chest/head/arms)
+  for (let y = 143; y <= 151; y += 1) {
+    for (let x = -17; x <= 16; x += 1) {
+      const absX = Math.abs(x + 0.5);
+      // Skip inner neck hole
+      if (absX < 7 && y >= 145) {
+        // Rear arc behind neck stays filled
+        for (let z = -16; z <= -12; z += 1) {
+          const isTrim = y >= 150;
+          const col = isTrim ? sh.hempMain : sh.ashMid;
+          acc.put(x, y, z, col, 'fabric', 'chest', 'BACK', false);
+        }
+        continue;
+      }
+      // Shoulders drape above chest top (y>=150) and wrap gently back
+      if (y >= 148 && absX <= 16.5) {
+        for (let z = -16; z <= 4; z += 1) {
+          const inChest = z >= -11 && z <= 10 && y <= 149;
+          const inNeck = absX <= 6.5 && z >= -7 && z <= 2;
+          if (inChest || inNeck) continue;
+          const blk = (Math.floor((x + 20) / 3) + Math.floor(z / 3)) % 2;
+          const col = y === 151 ? sh.hempLight : (blk ? sh.ashLight : sh.ashMid);
+          acc.put(x, y, z, col, 'fabric', 'chest', 'BACK', false);
+        }
+      }
+    }
+  }
+
+  // Front collar wrap & carved wood throat toggle bridge (y=138..146, z=11..13)
+  for (let y = 140; y <= 146; y += 1) {
+    for (let x = -11; x <= 10; x += 1) {
+      const dist = Math.abs(x + 0.5);
+      // Two front lapels descending from the shoulder yoke
+      if (y >= 144 && dist >= 6 && dist <= 11) {
+        for (let z = 3; z <= 11; z += 1) {
+          if (z <= 10 && y <= 149) continue;
+          acc.put(x, y, z, y === 146 ? sh.hempMain : sh.ashMid, 'fabric', 'chest', 'CHEST', false);
+        }
+      }
+      // Front throat bridge band at z=11..12
+      if (y >= 141 && y <= 144 && dist <= 9.5) {
+        const isLapel = dist >= 5.5;
+        const isCord = y === 142 || y === 143;
+        const isToggle = dist <= 2.2 && y >= 141 && y <= 144;
+        const isEyelet = (Math.abs(dist - 4.0) < 0.8) && (y === 142 || y === 143);
+        if (isLapel) {
+          acc.put(x, y, 11, y === 144 ? sh.hempLight : sh.ashShade, 'fabric', 'chest', 'CHEST', false);
+        } else if (isToggle) {
+          const wcol = y === 144 ? sh.woodLit : (y === 141 ? sh.woodDark : sh.woodMain);
+          acc.put(x, y, 12, wcol, 'timber', 'chest', 'CHEST', false);
+          acc.put(x, y, 11, sh.woodDark, 'timber', 'chest', 'CHEST', false);
+        } else if (isEyelet) {
+          acc.put(x, y, 12, y === 143 ? sh.ironBright : sh.ironMain, 'iron', 'chest', 'CHEST', false);
+          acc.put(x, y, 11, sh.ironMain, 'iron', 'chest', 'CHEST', false);
+        } else if (isCord) {
+          acc.put(x, y, 11, sh.hempDark, 'fabric', 'chest', 'CHEST', false);
+        }
+      }
+    }
+  }
+
+  // Connect front lapels smoothly up over the top of the chest to the rear yoke
+  for (let x = -11; x <= 10; x += 1) {
+    const dist = Math.abs(x + 0.5);
+    if (dist < 6 || dist > 11) continue;
+    for (let z = 3; z <= 11; z += 1) {
+      acc.put(x, 150, z, z > 8 ? sh.hempMain : sh.ashMid, 'fabric', 'chest', 'CHEST', false);
+      if (z >= 10) {
+        for (let y = 144; y <= 149; y += 1) {
+          acc.put(x, y, 11, dist > 9 ? sh.ashShade : sh.ashLight, 'fabric', 'chest', 'CHEST', false);
+        }
+      }
+    }
+  }
+
+  // 2) Folded resting pilgrim cowl hood bunched behind neck (y=147..158, z=-15..-19)
+  for (let y = 147; y <= 157; y += 1) {
+    const f = (y - 147) / 10;
+    const halfW = Math.round(13 - f * 2.5);
+    const bulkZ = -16 - Math.round(Math.sin(f * Math.PI) * 3.0);
+    for (let x = -halfW; x <= halfW - 1; x += 1) {
+      for (let z = bulkZ; z <= -14; z += 1) {
+        const foldBand = Math.floor((y - 147) / 2) % 2;
+        const edge = Math.abs(x + 0.5) > halfW - 1.5 || y === 157;
+        const col = edge ? sh.hempLight : (foldBand ? sh.ashShade : sh.ashLight);
+        acc.put(x, y, z, col, 'fabric', 'chest', 'BACK', true);
+      }
+    }
+  }
+
+  // 3) Box-pleated rear flowing curtain (y=58..146, cloth: true, z <= -14)
+  for (let y = 58; y <= 146; y += 1) {
+    const t = (146 - y) / 88;
+    const halfW = 16.5 + t * 7.0;
+    const baseZ = -15.0 - t * 7.0;
+    for (let x = -24; x <= 23; x += 1) {
+      const fx = x + 0.5;
+      if (Math.abs(fx) > halfW) continue;
+      // Vertical box-pleats spaced every 5 cm
+      const pleatPhase = Math.floor((x + 25) / 3) % 2;
+      const pleatOff = pleatPhase === 0 ? 0 : -1;
+      const archCurve = Math.round(((fx / halfW) ** 2) * 1.6);
+      const zOut = Math.min(-14, Math.round(baseZ + archCurve) + pleatOff);
+      const isBorder = Math.abs(fx) >= halfW - 1.8;
+      const isHem = y <= 60;
+      const isStripeA = y >= 64 && y <= 66;
+      const isStripeB = y >= 71 && y <= 72;
+      const isMidRune = y >= 106 && y <= 107 && (Math.abs(x) % 4 < 2);
+      const blkShade = Math.floor((y + pleatPhase * 2) / 4) % 3;
+
+      for (let d = 0; d < 2; d += 1) {
+        const pz = zOut - d;
+        if (pz > -14) continue;
+        let col;
+        if (isHem) col = d === 0 ? sh.hempMain : sh.hempDark;
+        else if (isStripeA) col = d === 0 ? sh.sootMain : sh.sootDeep;
+        else if (isStripeB) col = sh.sootDeep;
+        else if (isBorder) col = sh.hempDark;
+        else if (isMidRune) col = sh.sootMain;
+        else if (pleatPhase === 1) col = blkShade === 0 ? sh.ashDeep : sh.ashShade;
+        else col = blkShade === 2 ? sh.ashLight : sh.ashMid;
+        acc.put(x, y, pz, col, 'fabric', 'chest', 'BACK', true);
+      }
+    }
+  }
+
+  // Connect upper rear drape cleanly into rigid yoke
+  for (let y = 144; y <= 148; y += 1) {
+    for (let x = -16; x <= 15; x += 1) {
+      acc.put(x, y, -14, y === 148 ? sh.hempMain : sh.ashMid, 'fabric', 'chest', 'BACK', true);
+      acc.put(x, y, -15, sh.ashShade, 'fabric', 'chest', 'BACK', true);
+    }
+  }
+
+  const voxels = acc.values();
+  const wearable = {
+    id: LINEN_ID,
+    name: 'Ash Linen Cloak',
+    voxelSizeMeters: CELL_M,
+    hostSlot: 'cloak_backpiece',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'cape',
+    layer: 4,
+    occludesBodyRegions: [],
+    clothPanel: { pinnedEdge: 'top', minClearanceM: 0.025 },
+    wearableParts: [{ bone: 'chest', voxels }],
+  };
+  return { wearable, voxels, pal };
+}
+
+function voxelsToCraftGrid(voxels, lodLevel) {
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  const matIndex = new Map(LINEN_MATS.map((m, i) => [m, i + 1]));
+  for (const v of voxels) {
+    if (v.x < minX) minX = v.x;
+    if (v.y < minY) minY = v.y;
+    if (v.z < minZ) minZ = v.z;
+    if (v.x > maxX) maxX = v.x;
+    if (v.y > maxY) maxY = v.y;
+    if (v.z > maxZ) maxZ = v.z;
+  }
+  const stride = lodLevel >= 1 ? 2 : 1;
+  const sx = Math.floor((maxX - minX) / stride) + 3;
+  const sy = Math.floor((maxY - minY) / stride) + 3;
+  const sz = Math.floor((maxZ - minZ) / stride) + 3;
+  const vg = new VoxelCraftGrid(sx, sy, sz, {
+    voxelSizeMeters: CELL_M * stride,
+    materialKeys: LINEN_MATS,
+  });
+  for (const v of voxels) {
+    const gx = Math.floor((v.x - minX) / stride) + 1;
+    const gy = Math.floor((v.y - minY) / stride) + 1;
+    const gz = Math.floor((v.z - minZ) / stride) + 1;
+    vg.set(gx, gy, gz, v.color, matIndex.get(v.material) ?? 1);
+  }
+  return vg;
 }
 
 export function build(options = {}) {
   const o = options && typeof options === 'object' ? options : {};
-  const pal = ashSwatches(o);
-  const vg = new VoxelCraftGrid(54, 62, 42, { voxelSizeMeters: CELL_M, materialKeys: LINEN_MATS });
+  const { wearable, voxels, pal } = generateAshCloakWearable(o);
+  if (o.mode === 'wearable') return wearable;
 
-  const cAsh = makeScaledPaint('silk', pal.tone.ash, CELL_M, { blendBase: 0.44 });
-  const cAshDk = makeScaledPaint('silk', pal.tone.ashDk, CELL_M, { blendBase: 0.46 });
-  const cSoot = makeScaledPaint('silk', pal.tone.soot, CELL_M, { blendBase: 0.45 });
-  const cHemp = makeScaledPaint('silk', pal.tone.hemp, CELL_M, { blendBase: 0.40 });
-  const cWood = makeScaledPaint('timber', pal.tone.wood, CELL_M, { blendBase: 0.44 });
-
-  const cx = 27;
-  const cz = 22;
-
-  // Box-pleated coarse ash-linen cloak curtain (y=4..52)
-  for (let y = 4; y <= 52; y += 1) {
-    const t = (52 - y) / 48;
-    const halfW = 16.5 + t * 7.8;
-    const depth = 11.5 + t * 4.8;
-    for (let dx = -25; dx <= 25; dx += 1) {
-      if (Math.abs(dx) > halfW) continue;
-      const u = dx / halfW;
-      const boxPleat = Math.cos(dx * 0.55) * 0.85;
-      const zCurve = -Math.sqrt(Math.max(0.02, 1 - u * u)) * depth + boxPleat * t;
-      for (let d = 0; d < 3; d += 1) {
-        const px = cx + dx;
-        const pz = Math.round(cz + zCurve + d);
-        if (px < 2 || px >= 52 || pz < 2 || pz >= 40) continue;
-        const isStripe = y === 8 || y === 9 || y === 13;
-        const isHem = y <= 5;
-        const col = isStripe ? cSoot(px, y, pz) : isHem ? cHemp(px, y, pz) : (boxPleat > 0 ? cAsh(px, y, pz) : cAshDk(px, y, pz));
-        vg.set(px, y, pz, col, 1);
-      }
-    }
-  }
-
-  // Draped shoulder yoke & folded rear resting cowl hood (y=46..58)
-  for (let y = 46; y <= 58; y += 1) {
-    const f = (y - 46) / 12;
-    const rx = 17.0 - f * 2.5;
-    const rz = 12.2 - f * 1.2;
-    const n = Math.ceil((2 * Math.PI * rx) / 0.35);
-    for (let i = 0; i < n; i += 1) {
-      const a = (i / n) * Math.PI * 2;
-      const sa = Math.sin(a);
-      const ca = Math.cos(a);
-      // Folded cowl bunches thicker in the back (-Z)
-      const cowlBulk = sa < -0.2 ? 3.5 * Math.sin(f * Math.PI) : 0;
-      if (y > 53 && sa > 0.35) continue;
-      for (let w = 0; w < 2; w += 1) {
-        const px = Math.round(cx + ca * (rx - w));
-        const pz = Math.round(cz + sa * (rz + cowlBulk - w));
-        if (px < 2 || px >= 52 || pz < 2 || pz >= 40) continue;
-        const isToggle = sa > 0.72 && y >= 48 && y <= 51 && Math.abs(px - cx) <= 3;
-        const isCord = sa > 0.65 && y === 50 && Math.abs(px - cx) <= 6;
-        vg.set(px, y, pz, isToggle ? cWood(px, y, pz) : isCord ? cSoot(px, y, pz) : cHemp(px, y, pz), isToggle ? 2 : isCord ? 3 : 1);
-      }
-    }
-  }
-
+  const lodLevel = (o.lodLevel >= 1 || o.lod >= 1) ? 1 : 0;
+  const vg = voxelsToCraftGrid(voxels, lodLevel);
   const handle = buildCraftAssetHandle(LINEN_ID, vg, {
-    lodLevel: o.lod === 1 ? 1 : 0,
+    lodLevel,
     id: LINEN_ID,
     entryId: LINEN_ID,
     slot: 'cloak_backpiece',
@@ -160,10 +334,11 @@ export function build(options = {}) {
 
   return {
     ...handle,
+    stats: { ...handle.stats, drawBatches: handle.stats?.drawBatches ?? handle.stats?.drawCalls ?? LINEN_MATS.length },
+    wearable,
     grid: vg,
-    clothParts: ASH_CLOTH,
     materialKeys: LINEN_MATS,
-    dyePalette: pal,
+    dyePalette: { primary: pal.primary, secondary: pal.secondary, accent: pal.accent, metal: pal.metal },
     garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: CELL_M },
     meta: { ...ASSET_ENTRY, voxelSizeMeters: CELL_M },
   };

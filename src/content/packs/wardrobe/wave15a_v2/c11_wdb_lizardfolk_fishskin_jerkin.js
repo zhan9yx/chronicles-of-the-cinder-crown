@@ -1,44 +1,47 @@
 /**
  * @file src/content/packs/wardrobe/wave15a_v2/c11_wdb_lizardfolk_fishskin_jerkin.js
- * Wave-15A V2 Handcrafted Upper Outfit (G-OPT1, L2): Lizardfolk Fishskin Jerkin.
- * Sleeveless iridescent teal-emerald fishscale leather jerkin with bone-laced V-neck,
- * woven reed sash, shell-bead collar, and scalloped dorsal-fin shoulder guards.
+ * Wave-27E Hero Wearable V3 (upper_outfit / outer_top, L2): Lizardfolk Fishskin Jerkin.
+ * Sleeveless iridescent teal-emerald fishscale jerkin with glazed shell-bead laced V-neck,
+ * woven reed sash, timber hem binding, and scalloped dorsal-fin shoulder guards.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
-import { normalizeHexNumber, scaleLinearHex, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import { normalizeHexNumber, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
 
-const JERK_ID = 'c11_wdb_lizardfolk_fishskin_jerkin';
-const STEP = 0.01;
-const OFF = 0.022;
-const FISH_MATS = Object.freeze(['scale', 'leather', 'bone', 'fabric']);
-const SAFE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const JERKIN_ID = 'c11_wdb_lizardfolk_fishskin_jerkin';
+const UNIT = 0.01;
+const FISH_MATS = Object.freeze(['scale', 'fabric', 'timber', 'glaze']);
+const USED_BONES = Object.freeze(['pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: JERK_ID,
-  entryId: JERK_ID,
+  schemaVersion: 3,
+  id: JERKIN_ID,
+  entryId: JERKIN_ID,
   label: 'Lizardfolk Fishskin Jerkin',
   labelZh: '蜥蜴人鱼皮鳞甲背心',
   hostSlot: 'upper_outfit',
   slot: 'upper_outfit',
+  mountSlot: 'outer_top',
   mountSlots: Object.freeze(['outer_top']),
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
   layer: 2,
   layerToken: 'L2',
-  shellOffsetMeters: OFF,
-  clearanceM: OFF,
+  shellOffsetMeters: 0.022,
+  clearanceM: 0.022,
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
-  voxelSizeMeters: STEP,
+  voxelSizeMeters: UNIT,
   materialId: 'scale',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R']),
+  requiredBones: USED_BONES,
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN']),
-  preserveMask: SAFE,
+  preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
+  occludesBodyRegions: Object.freeze([]),
   declaredOpenings: Object.freeze(['neck', 'armhole.L', 'armhole.R', 'hem']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/wardrobe/civilian_wardrobe_17race_b/mastercraftPart2.js',
@@ -46,121 +49,236 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
+const clampByte = (n) => (n < 0 ? 0 : n > 255 ? 255 : Math.round(n));
+const scaleColor = (c, f) => (
+  (clampByte(((c >> 16) & 255) * f) << 16)
+  | (clampByte(((c >> 8) & 255) * f) << 8)
+  | clampByte((c & 255) * f)
+);
+
+function scaleShadeAt(x, y, z) {
+  const bx = Math.floor(x / 2);
+  const by = Math.floor(y / 2);
+  const bz = Math.floor(z / 2);
+  const n = ((bx * 11 + by * 23 + bz * 7) & 3);
+  return 0.86 + n * 0.09;
+}
+
 function fishskinColors(opts) {
   const s = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
   const teal = normalizeHexNumber(s.primary, 0x266a64);
   const jade = normalizeHexNumber(s.secondary, 0x4ca488);
   const reed = normalizeHexNumber(s.accent, 0xb89f68);
-  const hide = normalizeHexNumber(s.leather, 0x4b3828);
+  const bark = normalizeHexNumber(s.metal, 0x4b3828);
   return {
     primary: hexNumberToString(teal),
     secondary: hexNumberToString(jade),
     accent: hexNumberToString(reed),
-    metal: hexNumberToString(0xdfd5bc),
-    leather: hexNumberToString(hide),
-    c: { teal, tealDk: scaleLinearHex(teal, 0.65), jade, reed, hide, shell: 0xe6dec6 },
+    metal: hexNumberToString(0xe6dec6),
+    raw: { teal, tealDark: scaleColor(teal, 0.7), jade, reed, bark, shell: 0xe6dec6 },
   };
+}
+
+function generateJerkinVoxels(pal) {
+  const map = new Map();
+  const plot = (x, y, z, col, material, bone, region) => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    if (iy < 0) return;
+    map.set(`${ix},${iy},${iz}`, {
+      x: ix,
+      y: iy,
+      z: iz,
+      color: scaleColor(col, scaleShadeAt(ix, iy, iz)),
+      material,
+      bone,
+      region,
+    });
+  };
+
+  const cx = -0.5;
+  const cz = -1.0;
+
+  // Polar angular scan for sleeveless fishskin jerkin (y=89..147)
+  let y = 89;
+  while (y <= 147) {
+    let wR = 19.6;
+    let dR = 11.8;
+    if (y <= 98) {
+      wR = 20.6 + (98 - y) * 0.14;
+      dR = 12.8 + (98 - y) * 0.12;
+    } else if (y <= 115) {
+      wR = 19.6 + ((y - 98) / 17) * 1.8;
+      dR = 12.4 + ((y - 98) / 17) * 1.4;
+    } else if (y <= 139) {
+      const u = (y - 115) / 24;
+      wR = 21.8 + Math.sin(u * Math.PI) * 1.0;
+      dR = 14.0 + Math.sin(u * Math.PI) * 0.8;
+    } else {
+      const u = (y - 139) / 8;
+      wR = 21.0 - u * 5.8;
+      dR = 13.2 - u * 2.8;
+    }
+
+    const bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
+    const samples = 156;
+    for (let k = 0; k < samples; k += 1) {
+      const ang = (k / samples) * Math.PI * 2;
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+
+      // Deep V-neck opening on front (+Z)
+      if (sa > 0.55 && y > 128 && Math.abs(ca) < (y - 126) * 0.045) continue;
+      // Clear upper shoulder/neck edge
+      if (y >= 141 && y <= 147 && Math.abs(ca) * wR < 17.5 && sa * dR >= -8 && sa * dR <= 5) continue;
+      // Wide sleeveless armholes
+      if (y >= 115 && y <= 144 && Math.abs(ca) * wR > 15.8 && sa * dR >= -10 && sa * dR <= 7) continue;
+
+      for (let layer = 0; layer < 2; layer += 1) {
+        const px = cx + ca * (wR - layer * 0.9);
+        const pz = cz + sa * (dR - layer * 0.9);
+        if (y >= 130 && y <= 138 && px <= -18.5 && pz >= 5.5 && pz <= 6.5) continue;
+        const reg = bone === 'chest' ? (pz < -1 ? 'BACK' : 'CHEST') : (bone === 'spine' ? 'ABDOMEN' : 'PELVIS');
+
+        const isSash = Math.abs((y - 112) - (px - cx) * 0.52) <= 2.2;
+        const isLace = sa > 0.65 && y >= 118 && y <= 130 && Math.abs(px - cx) <= 2.2 && y % 3 === 0;
+        const isBeads = y === 142 || y === 143;
+        const isHem = y <= 92;
+        const shimmer = ((Math.round(px) + y * 2) & 3) === 0;
+
+        if (isLace || (isBeads && k % 6 === 0)) {
+          plot(px, y, pz, pal.raw.shell, 'glaze', bone, reg);
+        } else if (isSash) {
+          plot(px, y, pz, pal.raw.reed, 'fabric', bone, reg);
+        } else if (isHem) {
+          plot(px, y, pz, pal.raw.bark, 'timber', bone, reg);
+        } else {
+          const base = shimmer ? pal.raw.jade : (sa < -0.25 ? pal.raw.tealDark : pal.raw.teal);
+          plot(px, y, pz, base, 'scale', bone, reg);
+        }
+      }
+    }
+    y += 1;
+  }
+
+  // Scalloped dorsal-fin scale shoulder caps crowning left & right deltoids
+  for (const sgn of [-1, 1]) {
+    const tag = sgn < 0 ? 'L' : 'R';
+    for (let k = 0; k <= 7; k += 1) {
+      const fx = Math.round(cx + sgn * (15 + k * 0.9));
+      const fyBase = 146 + Math.round(Math.sin((k / 7) * Math.PI) * 2.2);
+      for (let dz = -5; dz <= 4; dz += 1) {
+        const fz = Math.round(cz + dz);
+        const crest = Math.round((1 - (dz / 5.5) ** 2) * 2.2);
+        for (let dy = -1; dy <= crest; dy += 1) {
+          const py = fyBase + dy;
+          const isBoneRidge = dy === crest && Math.abs(dz) <= 1;
+          const col = isBoneRidge ? pal.raw.shell : (dy === crest ? pal.raw.jade : pal.raw.tealDark);
+          const mat = isBoneRidge ? 'glaze' : 'scale';
+          const bone = k <= 2 ? 'chest' : `shoulder.${tag}`;
+          const reg = k <= 2 ? (fz < -1 ? 'BACK' : 'CHEST') : `UPPER_ARM_${tag}`;
+          plot(fx, py, fz, col, mat, bone, reg);
+        }
+      }
+    }
+    // Anchor shoulder cap to front & back torso rim cleanly outside armhole
+    for (let ay = 141; ay <= 145; ay += 1) {
+      plot(cx + sgn * 15, ay, 6, pal.raw.tealDark, 'scale', 'chest', 'CHEST');
+      plot(cx + sgn * 15, ay, -9, pal.raw.tealDark, 'scale', 'chest', 'BACK');
+    }
+  }
+
+  return Array.from(map.values());
+}
+
+function makeWearable(pal) {
+  const all = generateJerkinVoxels(pal);
+  const parts = [];
+  for (const b of USED_BONES) {
+    const vx = all.filter((v) => v.bone === b);
+    if (vx.length > 0) parts.push({ bone: b, voxels: vx });
+  }
+  return {
+    id: JERKIN_ID,
+    name: JERKIN_ID,
+    voxelSizeMeters: UNIT,
+    hostSlot: 'upper_outfit',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'outer_top',
+    layer: 2,
+    occludesBodyRegions: [],
+    wearableParts: parts,
+  };
+}
+
+function fillGrid(voxels, lodLevel) {
+  const lut = new Map(FISH_MATS.map((m, i) => [m, i + 1]));
+  const div = lodLevel >= 1 ? 2 : 1;
+  let xs = [Infinity, -Infinity];
+  let ys = [Infinity, -Infinity];
+  let zs = [Infinity, -Infinity];
+  for (const v of voxels) {
+    if (v.x < xs[0]) xs[0] = v.x; if (v.x > xs[1]) xs[1] = v.x;
+    if (v.y < ys[0]) ys[0] = v.y; if (v.y > ys[1]) ys[1] = v.y;
+    if (v.z < zs[0]) zs[0] = v.z; if (v.z > zs[1]) zs[1] = v.z;
+  }
+  const g = new VoxelCraftGrid(
+    Math.max(2, Math.floor((xs[1] - xs[0]) / div) + 3),
+    Math.max(2, Math.floor((ys[1] - ys[0]) / div) + 3),
+    Math.max(2, Math.floor((zs[1] - zs[0]) / div) + 3),
+    { voxelSizeMeters: UNIT * div, materialKeys: FISH_MATS },
+  );
+  for (const v of voxels) {
+    g.set(
+      Math.floor((v.x - xs[0]) / div) + 1,
+      Math.floor((v.y - ys[0]) / div) + 1,
+      Math.floor((v.z - zs[0]) / div) + 1,
+      v.color,
+      lut.get(v.material) || 1,
+    );
+  }
+  return g;
 }
 
 export function build(options = {}) {
   const cfg = options && typeof options === 'object' ? options : {};
   const pal = fishskinColors(cfg);
-  const grid = new VoxelCraftGrid(54, 54, 42, { voxelSizeMeters: STEP, materialKeys: FISH_MATS });
+  const wearable = makeWearable(pal);
+  if (cfg.mode === 'wearable') return wearable;
 
-  const cTeal = makeScaledPaint('scale', pal.c.teal, STEP, { blendBase: 0.34 });
-  const cTealDk = makeScaledPaint('scale', pal.c.tealDk, STEP, { blendBase: 0.38 });
-  const cJade = makeScaledPaint('scale', pal.c.jade, STEP, { blendBase: 0.32 });
-  const cReed = makeScaledPaint('silk', pal.c.reed, STEP, { blendBase: 0.42 });
-  const cHide = makeScaledPaint('timber', pal.c.hide, STEP, { blendBase: 0.44 });
-  const cShell = makeScaledPaint('glaze', pal.c.shell, STEP, { blendBase: 0.28 });
-
-  const ox = 27;
-  const oz = 21;
-
-  // Sleeveless fishskin scale jerkin constructed via angular polar scan (y=6..48)
-  let row = 6;
-  while (row <= 48) {
-    const u = (row - 6) / 42;
-    const widthR = row > 42 ? 19.4 - ((row - 42) / 6) * 6.8 : 18.6 + Math.sin(u * Math.PI) * 1.4;
-    const depthR = row > 42 ? 14.4 - ((row - 42) / 6) * 3.8 : 13.8 + Math.sin(u * Math.PI) * 1.0;
-    const nSteps = Math.ceil((2 * Math.PI * 21) / 0.35);
-
-    for (let k = 0; k < nSteps; k += 1) {
-      const ang = (k / nSteps) * Math.PI * 2;
-      const ca = Math.cos(ang);
-      const sa = Math.sin(ang);
-      // Deep V-neck chest opening on front (+Z)
-      if (sa > 0.65 && row > 36 && Math.abs(ca) < (row - 35) * 0.045) continue;
-      // Wide scalloped armholes on left/right upper sides
-      if (row >= 30 && row <= 44 && Math.abs(ca) > 0.86 && Math.abs(sa) < 0.42) continue;
-
-      for (let w = 0; w < 2; w += 1) {
-        const px = Math.round(ox + ca * (widthR - w));
-        const pz = Math.round(oz + sa * (depthR - w));
-        if (px < 2 || px >= 52 || pz < 2 || pz >= 40) continue;
-
-        const isSash = Math.abs((row - 24) - (px - ox) * 0.55) <= 2.2;
-        const isLace = sa > 0.72 && row >= 26 && row <= 36 && Math.abs(px - ox) <= 2 && row % 3 === 0;
-        const isBeads = row === 44 || row === 45;
-        const isHem = row <= 9;
-        const shimmer = ((px + row * 2) % 5 === 0);
-
-        if (isLace || (isBeads && k % 6 === 0)) {
-          grid.set(px, row, pz, cShell(px, row, pz), 3);
-        } else if (isSash) {
-          grid.set(px, row, pz, cReed(px, row, pz), 4);
-        } else if (isHem) {
-          grid.set(px, row, pz, cHide(px, row, pz), 2);
-        } else {
-          grid.set(px, row, pz, shimmer ? cJade(px, row, pz) : (sa < -0.3 ? cTealDk(px, row, pz) : cTeal(px, row, pz)), 1);
-        }
-      }
-    }
-    row += 1;
-  }
-
-  // Sculpted dorsal-fin scale shoulder caps crowning left and right shoulders (y=42..50)
-  for (const sgn of [-1, 1]) {
-    for (let k = 0; k <= 8; k += 1) {
-      const fx = Math.round(ox + sgn * (15 + k * 0.95));
-      const fyBase = 44 + Math.round(Math.sin((k / 8) * Math.PI) * 3.2);
-      for (let dz = -5; dz <= 5; dz += 1) {
-        const fz = oz + dz;
-        const arch = Math.round((1 - (dz / 6) ** 2) * 2.2);
-        for (let dy = -1; dy <= arch; dy += 1) {
-          const py = fyBase + dy;
-          if (fx >= 2 && fx < 52 && py >= 2 && py < 52 && fz >= 2 && fz < 40) {
-            grid.set(fx, py, fz, dy === arch ? cJade(fx, py, fz) : cTealDk(fx, py, fz), 1);
-          }
-        }
-      }
-    }
-  }
-
-  const handle = buildCraftAssetHandle(JERK_ID, grid, {
-    lodLevel: cfg.lod === 1 ? 1 : 0,
-    id: JERK_ID,
-    entryId: JERK_ID,
+  const lod = (cfg.lodLevel ?? cfg.lod ?? 0) >= 1 ? 1 : 0;
+  const flat = wearable.wearableParts.flatMap((p) => p.voxels);
+  const grid = fillGrid(flat, lod);
+  const handle = buildCraftAssetHandle(JERKIN_ID, grid, {
+    lodLevel: lod,
+    id: JERKIN_ID,
+    entryId: JERKIN_ID,
     slot: 'upper_outfit',
     hostSlot: 'upper_outfit',
     mountSlots: ['outer_top'],
     layer: 2,
-    shellOffsetMeters: OFF,
-    clearanceM: OFF,
+    shellOffsetMeters: 0.022,
+    clearanceM: 0.022,
     optTier: 'G-OPT1',
     hasSplitSkirt: false,
     materialId: 'scale',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: STEP },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT },
   });
 
   return {
     ...handle,
+    stats: {
+      ...handle.stats,
+      drawBatches: handle.stats?.drawBatches ?? handle.stats?.drawCalls ?? FISH_MATS.length,
+    },
+    wearable,
     grid,
-    clothParts: ASSET_ENTRY.clothParts,
     materialKeys: FISH_MATS,
     dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: STEP },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: STEP },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT },
   };
 }
 

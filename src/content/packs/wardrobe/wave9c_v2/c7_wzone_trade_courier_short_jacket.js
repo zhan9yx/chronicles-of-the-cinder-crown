@@ -1,14 +1,13 @@
 /**
  * @file src/content/packs/wardrobe/wave9c_v2/c7_wzone_trade_courier_short_jacket.js
- * Wave-9C V2 Handcrafted Upper Outfit (G-OPT1, L2): Courier Short Cropped Jacket.
- * Snug waist-length cut, high storm collar, diagonal leather satchel strap, buttoned dispatch pocket, pleated elbow sleeves.
- * Zero three imports. Lazy build export. Zero U+00B7/emoji.
+ * Wave-27D Hero Wearable v3 (upper_outfit / outer_top, L2): Courier Short Dispatch Jacket.
+ * Cropped waist-length riding jacket with high storm collar, diagonal cross-body
+ * satchel strap, brass chest buckle, buttoned dispatch pocket flap, and elbow sleeves.
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
-  makeScaledPaint,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
   normalizeHexNumber,
@@ -16,37 +15,41 @@ import {
   hexNumberToString,
 } from '../../../../avatar/HumanoidBodyCage.js';
 
-const COURIER_KEY = 'c7_wzone_trade_courier_short_jacket';
-const GRID_CELL = 0.01;
-const SKIN_GAP = 0.023;
-const USED_MATS = Object.freeze(['fabric', 'leather', 'brass']);
-const KEEP_MASK = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const JACKET_SLUG = 'c7_wzone_trade_courier_short_jacket';
+const CELL_M = 0.01;
+const GAP_M = 0.025;
+const USED_MATS = Object.freeze(['fabric', 'silk', 'brass']);
+const PROTECTED = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: COURIER_KEY,
-  entryId: COURIER_KEY,
+  schemaVersion: 3,
+  id: JACKET_SLUG,
+  entryId: JACKET_SLUG,
   label: 'Courier Short Dispatch Jacket',
   labelZh: '驿使短款束腰夹克',
   hostSlot: 'upper_outfit',
   slot: 'upper_outfit',
+  mountSlot: 'outer_top',
   mountSlots: Object.freeze(['outer_top']),
   layer: 2,
   layerToken: 'L2',
-  shellOffsetMeters: SKIN_GAP,
-  clearanceM: SKIN_GAP,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
+  shellOffsetMeters: GAP_M,
+  clearanceM: GAP_M,
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
-  voxelSizeMeters: GRID_CELL,
+  voxelSizeMeters: CELL_M,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']),
+  requiredBones: Object.freeze(['pelvis', 'spine', 'chest', 'neck', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
-  preserveMask: KEEP_MASK,
+  preserveMask: PROTECTED,
+  occludesBodyRegions: Object.freeze([]),
   declaredOpenings: Object.freeze(['neck', 'armhole.L', 'armhole.R', 'cuff.L', 'cuff.R', 'hem']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/wardrobe/legacy_wardrobe_zone_meta/mastercraftPart1.js',
@@ -54,114 +57,277 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function courierColors(opts) {
-  const s = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
-  const ochre = normalizeHexNumber(s.primary, 0x9b6b37);
-  const strap = normalizeHexNumber(s.leather, 0x452a1b);
-  const buckle = normalizeHexNumber(s.metal, 0xcda14a);
+function courierSwatches(opts) {
+  const dp = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
+  const ochre = normalizeHexNumber(dp.primary, 0x9e6c38);
+  const strap = normalizeHexNumber(dp.secondary, 0x452a1b);
+  const brass = normalizeHexNumber(dp.metal, 0xd4a64a);
+  const lining = normalizeHexNumber(dp.accent, 0xc9c0a8);
   return {
     primary: hexNumberToString(ochre),
     secondary: hexNumberToString(strap),
-    accent: hexNumberToString(buckle),
-    metal: hexNumberToString(buckle),
-    leather: hexNumberToString(strap),
-    h: { ochre, ochreDeep: scaleLinearHex(ochre, 0.62), strap, buckle },
+    accent: hexNumberToString(lining),
+    metal: hexNumberToString(brass),
+    ochre: [scaleLinearHex(ochre, 0.72), ochre, scaleLinearHex(ochre, 1.16), scaleLinearHex(ochre, 0.88)],
+    strap: [scaleLinearHex(strap, 0.76), strap, scaleLinearHex(strap, 1.24)],
+    brass: [scaleLinearHex(brass, 0.78), brass, scaleLinearHex(brass, 1.22)],
+    lining: [scaleLinearHex(lining, 0.82), lining, scaleLinearHex(lining, 1.14)],
   };
+}
+
+function quantTone(x, y, z, ramp) {
+  const key = Math.floor((x + 90) / 3) * 11 + Math.floor((y + 40) / 3) * 17 + Math.floor((z + 90) / 3) * 23;
+  return ramp[Math.abs(key) % ramp.length];
+}
+
+function mapRegion(bone, z) {
+  if (bone === 'spine') return 'ABDOMEN';
+  if (bone === 'pelvis') return 'PELVIS';
+  if (bone === 'neck') return 'NECK';
+  if (bone.endsWith('.L')) return bone.startsWith('forearm') ? 'FOREARM_L' : 'UPPER_ARM_L';
+  if (bone.endsWith('.R')) return bone.startsWith('forearm') ? 'FOREARM_R' : 'UPPER_ARM_R';
+  return z >= 0 ? 'CHEST' : 'BACK';
+}
+
+function sculptCourierData(opts) {
+  const sw = courierSwatches(opts);
+  const store = new Map();
+  const stamp = (x, y, z, color, material, bone) => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    if (iy < 0) return;
+    store.set(`${ix},${iy},${iz}`, {
+      x: ix, y: iy, z: iz, color, material, bone, region: mapRegion(bone, iz),
+    });
+  };
+
+  const lp = (dx, dz, rx, rz, p = 2.8) => (Math.abs(dx) / Math.max(1, rx)) ** p + (Math.abs(dz) / Math.max(1, rz)) ** p;
+
+  // Cropped waist-length riding jacket body (y=98..148)
+  for (let y = 98; y <= 148; y += 1) {
+    const isHem = y <= 101;
+    const isShoulder = y >= 141;
+    let rx = 18.6;
+    let rz = 11.4;
+    let cz = -1.0;
+    if (y <= 115) {
+      const f = (y - 98) / 17;
+      rx = 18.6 + f * 0.8;
+      rz = 11.3 + f * 0.7;
+    } else if (y <= 126) {
+      const f = (y - 115) / 11;
+      rx = 19.4 + f * 1.9;
+      rz = 12.0 + f * 1.3;
+      cz = -0.8 + f * 0.3;
+    } else if (y <= 141) {
+      const f = (y - 126) / 15;
+      rx = 21.3 - f * 1.5;
+      rz = 13.3 - f * 0.8;
+      cz = -0.5 - f * 0.7;
+    } else {
+      const f = (y - 141) / 7;
+      rx = 20.6 - f * 8.4;
+      rz = 13.0 - f * 3.8;
+      cz = -1.2 - f * 1.3;
+    }
+    const wall = isShoulder ? 1.8 : 1.6;
+    const bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
+
+    for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
+      for (let x = Math.floor(-rx - 1); x <= Math.ceil(rx + 1); x += 1) {
+        const dx = x + 0.5;
+        const dz = z - cz;
+        const qO = lp(dx, dz, rx, rz, 2.8);
+        const qI = lp(dx, dz, rx - wall, rz - wall, 2.8);
+        if (qO > 1.0 || qI < 1.0) continue;
+        // Clean armholes clearing upperArm and shoulder
+        if (y >= 120 && y <= 144 && Math.abs(dx) >= (y >= 139 ? 15.0 : 16.5) && z >= -8 && z <= 5) continue;
+
+        // Open front neck notch
+        if (y >= 146 && lp(dx, z + 2.5, 7.6, 6.2, 2.4) < 1.0) continue;
+
+        // Diagonal cross-body dispatch satchel strap (right shoulder to left waist)
+        const strapDist = Math.abs((y - 122) - dx * 0.88);
+        if (strapDist <= 2.2 && !isHem) {
+          const isBuckle = dz > 2 && Math.abs(dx) <= 2.0 && Math.abs(y - 122) <= 2.3;
+          stamp(x, y, z, isBuckle ? quantTone(x, y, z, sw.brass) : quantTone(x, y, z, sw.strap), isBuckle ? 'brass' : 'fabric', bone);
+          continue;
+        }
+        // Center front zipper / storm flap seam
+        if (dz > 3 && Math.abs(dx) <= 1.2 && !isHem) {
+          const isBtn = y % 7 === 0;
+          stamp(x, y, z, isBtn ? quantTone(x, y, z, sw.brass) : quantTone(x, y, z, sw.strap), isBtn ? 'brass' : 'fabric', bone);
+          continue;
+        }
+        stamp(x, y, z, isHem ? quantTone(x, y, z, sw.strap) : quantTone(x, y, z, sw.ochre), 'fabric', bone);
+      }
+    }
+  }
+
+  // High storm collar hugging outside neck (y=149..154) clearing chest top at y=148
+  for (let y = 149; y <= 154; y += 1) {
+    const cz = -2.5;
+    const rx = 8.6;
+    const rz = 7.0;
+    for (let z = -10; z <= 5; z += 1) {
+      for (let x = -10; x <= 9; x += 1) {
+        const dx = x + 0.5;
+        const dz = z - cz;
+        const qO = lp(dx, dz, rx, rz, 2.6);
+        const qI = lp(dx, dz, rx - 1.5, rz - 1.5, 2.6);
+        if (qO > 1.0 || qI < 1.0) continue;
+        // Slight front V-opening at upper collar edge
+        if (dz > 2.5 && y >= 152 && Math.abs(dx) <= 2.5) continue;
+        const innerLip = y === 154;
+        stamp(x, y, z, innerLip ? quantTone(x, y, z, sw.lining) : quantTone(x, y, z, sw.ochre), innerLip ? 'silk' : 'fabric', 'neck');
+      }
+    }
+  }
+
+  // Buttoned chest dispatch pocket on upper left front (+Z, -X)
+  for (let y = 123; y <= 132; y += 1) {
+    for (let x = -11; x <= -4; x += 1) {
+      const zOut = 13;
+      const isFlap = y >= 130;
+      const isBrass = y === 130 && x === -7;
+      stamp(x, y, zOut, isBrass ? quantTone(x, y, zOut, sw.brass) : (isFlap ? quantTone(x, y, zOut, sw.strap) : quantTone(x, y, zOut, sw.ochre)), isBrass ? 'brass' : 'fabric', 'chest');
+    }
+  }
+
+  // Pleated 3/4 courier elbow sleeves on shoulder + upperArm + top forearm (y=105..146)
+  for (const sgn of [-1, 1]) {
+    const shBone = sgn < 0 ? 'shoulder.L' : 'shoulder.R';
+    const uaBone = sgn < 0 ? 'upperArm.L' : 'upperArm.R';
+    const faBone = sgn < 0 ? 'forearm.L' : 'forearm.R';
+
+    // Shoulder arch above shoulder.L/R
+    const xA = sgn < 0 ? -26 : 14;
+    const xB = sgn < 0 ? -15 : 25;
+    for (let y = 145; y <= 146; y += 1) {
+      for (let z = -9; z <= 6; z += 1) {
+        if (Math.abs(z + 1.5) > 7.2) continue;
+        for (let x = xA; x <= xB; x += 1) {
+          stamp(x, y, z, quantTone(x, y, z, y === 146 ? sw.strap : sw.ochre), 'fabric', shBone);
+        }
+      }
+    }
+    const fx = sgn < 0 ? -26 : 25;
+    for (let y = 141; y <= 145; y += 1) {
+      for (let z = -8; z <= 5; z += 1) {
+        if (Math.abs(z + 1.5) > 6.5) continue;
+        stamp(fx, y, z, quantTone(fx, y, z, sw.ochre), 'fabric', uaBone);
+      }
+    }
+
+    // Main sleeve tube down to elbow / upper forearm (y=105..140)
+    for (let y = 105; y <= 140; y += 1) {
+      const f = (140 - y) / 35;
+      const cxL = -22.8 - f * 6.0;
+      const cx = sgn < 0 ? cxL : (-1 - cxL);
+      const cz = y >= 112 ? (-1.5 - f * 0.8) : (-2.0 + (112 - y) * 0.25);
+      const isCuff = y <= 108;
+      const rx = isCuff ? 7.2 : 7.2;
+      const rz = isCuff ? 8.6 : 8.6;
+      const bone = y >= 112 ? uaBone : faBone;
+
+      for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
+        for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
+          if (sgn < 0 && x > -23 && y >= 120) continue;
+          if (sgn > 0 && x < 22 && y >= 120) continue;
+          const dx = x - cx;
+          const dz = z - cz;
+          const o = lp(dx, dz, rx, rz, 2.8);
+          const i = lp(dx, dz, rx - 1.5, rz - 1.5, 2.8);
+          if (o > 1.0 || i < 1.0) continue;
+          const cuffPiping = y === 109;
+          stamp(
+            x, y, z,
+            isCuff ? quantTone(x, y, z, sw.strap) : (cuffPiping ? quantTone(x, y, z, sw.lining) : quantTone(x, y, z, sw.ochre)),
+            cuffPiping ? 'silk' : 'fabric',
+            bone
+          );
+        }
+      }
+    }
+  }
+
+  const buckets = new Map();
+  for (const v of store.values()) {
+    if (!buckets.has(v.bone)) buckets.set(v.bone, []);
+    buckets.get(v.bone).push(v);
+  }
+  const wearable = {
+    id: JACKET_SLUG,
+    name: 'Courier Short Dispatch Jacket',
+    voxelSizeMeters: CELL_M,
+    hostSlot: 'upper_outfit',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'outer_top',
+    layer: 2,
+    occludesBodyRegions: [],
+    wearableParts: [...buckets.entries()].map(([bone, voxels]) => ({ bone, voxels })),
+  };
+  return { wearable, sw, list: [...store.values()] };
+}
+
+function voxelsToGrid(list, lodLevel) {
+  let loX = Infinity, loY = Infinity, loZ = Infinity;
+  let hiX = -Infinity, hiY = -Infinity, hiZ = -Infinity;
+  for (const v of list) {
+    if (v.x < loX) loX = v.x;
+    if (v.y < loY) loY = v.y;
+    if (v.z < loZ) loZ = v.z;
+    if (v.x > hiX) hiX = v.x;
+    if (v.y > hiY) hiY = v.y;
+    if (v.z > hiZ) hiZ = v.z;
+  }
+  const matLUT = { fabric: 1, silk: 2, brass: 3 };
+  const stride = lodLevel >= 1 ? 2 : 1;
+  const gxLen = Math.max(1, Math.ceil((hiX - loX + 1) / stride) + 2);
+  const gyLen = Math.max(1, Math.ceil((hiY - loY + 1) / stride) + 2);
+  const gzLen = Math.max(1, Math.ceil((hiZ - loZ + 1) / stride) + 2);
+  const grid = new VoxelCraftGrid(gxLen, gyLen, gzLen, { voxelSizeMeters: CELL_M * stride, materialKeys: USED_MATS });
+  for (const v of list) {
+    const px = Math.floor((v.x - loX) / stride) + 1;
+    const py = Math.floor((v.y - loY) / stride) + 1;
+    const pz = Math.floor((v.z - loZ) / stride) + 1;
+    grid.set(px, py, pz, v.color, matLUT[v.material] || 1);
+  }
+  return grid;
 }
 
 export function build(options = {}) {
   const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = courierColors(o);
+  const { wearable, sw, list } = sculptCourierData(o);
+  if (o.mode === 'wearable') return wearable;
 
-  // Compact cropped height (y=6..48 -> ~0.42m torso) giving distinct silhouette ratio vs long coats
-  const blk = new VoxelCraftGrid(70, 56, 44, { voxelSizeMeters: GRID_CELL, materialKeys: USED_MATS });
-  const mCanvas = makeScaledPaint('silk', pal.h.ochre, GRID_CELL, { blendBase: 0.44 });
-  const mCanvasDk = makeScaledPaint('silk', pal.h.ochreDeep, GRID_CELL, { blendBase: 0.48 });
-  const mStrap = makeScaledPaint('timber', pal.h.strap, GRID_CELL, { blendBase: 0.40 });
-  const mBuckle = makeScaledPaint('metal', pal.h.buckle, GRID_CELL, { blendBase: 0.28 });
-
-  const cx = 35;
-  const cz = 22;
-  const poke = (x, y, z, col, m) => {
-    const ix = Math.round(x);
-    const iy = Math.round(y);
-    const iz = Math.round(z);
-    if (ix >= 2 && ix < 68 && iy >= 2 && iy < 54 && iz >= 2 && iz < 42) blk.set(ix, iy, iz, col, m);
-  };
-
-  for (let y = 6; y <= 49; y += 1) {
-    const highCollar = y >= 44;
-    const shoulderTaper = y >= 39 && y < 44;
-    const t = Math.max(0, Math.min(1, (y - 6) / 33));
-    const rx = highCollar ? 10.2 : (shoulderTaper ? 19.6 * (1 - (y - 39) / 5) + 10.2 * ((y - 39) / 5) : 16.4 + t * 3.2);
-    const rz = highCollar ? 9.2 : (shoulderTaper ? 13.8 * (1 - (y - 39) / 5) + 9.2 * ((y - 39) / 5) : 12.2 + Math.sin(t * Math.PI * 0.9) * 1.8);
-    const thick = shoulderTaper ? 3.4 : 2.1;
-
-    for (let z = Math.floor(cz - rz - 2); z <= Math.ceil(cz + rz + 2); z += 1) {
-      for (let x = Math.floor(cx - rx - 2); x <= Math.ceil(cx + rx + 2); x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-        if ((dx / Math.max(2, rx - thick)) ** 2 + (dz / Math.max(2, rz - thick)) ** 2 < 1.0) continue;
-
-        // Angled dispatch satchel cross-strap running right shoulder to left lower hip
-        if (!highCollar && Math.abs((y - 24) - dx * 0.9) <= 2.3) {
-          const isBrass = dz > 0 && Math.abs(dx) <= 1.8 && Math.abs(y - 24) <= 2.4;
-          poke(x, y, z, isBrass ? mBuckle(x, y, z) : mStrap(x, y, z), isBrass ? 3 : 2);
-          continue;
-        }
-        // Buttoned chest dispatch pocket on upper left front
-        if (dz > 0 && dx >= -11 && dx <= -4 && y >= 25 && y <= 33) {
-          const isFlap = y === 32 || y === 33;
-          const isBtn = y === 31 && dx === -7;
-          poke(x, y, z + 1, isBtn ? mBuckle(x, y, z) : (isFlap ? mStrap(x, y, z) : mCanvasDk(x, y, z)), isBtn ? 3 : (isFlap ? 2 : 1));
-        }
-        const isHem = y <= 8;
-        poke(x, y, z, isHem ? mStrap(x, y, z) : (highCollar ? mCanvasDk(x, y, z) : mCanvas(x, y, z)), isHem ? 2 : 1);
-      }
-    }
-  }
-
-  // Short pleated courier elbow sleeves extending slightly out for brisk silhouette
-  for (const sgn of [-1, 1]) {
-    for (let k = 0; k <= 24; k += 1) {
-      const f = k / 24;
-      const sx = cx + sgn * (17.8 + f * 11.2);
-      const sy = 38.0 - (f ** 1.05) * 18.0;
-      const sz = cz + f * 2.5;
-      const rad = 5.4 - f * 0.8 + (f > 0.78 ? 0.9 : 0);
-      for (let a = 0; a < 36; a += 1) {
-        const ang = (a / 36) * Math.PI * 2;
-        const px = sx + Math.cos(ang) * rad * 0.72;
-        const py = sy + Math.cos(ang) * rad * 0.72;
-        const pz = sz + Math.sin(ang) * rad;
-        poke(px, py, pz, f > 0.82 ? mStrap(px, py, pz) : mCanvas(px, py, pz), f > 0.82 ? 2 : 1);
-      }
-    }
-  }
-
-  const handle = buildCraftAssetHandle(COURIER_KEY, blk, {
-    lodLevel: lod,
-    id: COURIER_KEY,
-    entryId: COURIER_KEY,
+  const lodLevel = (o.lodLevel ?? o.lod ?? 0) >= 1 ? 1 : 0;
+  const blk = voxelsToGrid(list, lodLevel);
+  const handle = buildCraftAssetHandle(JACKET_SLUG, blk, {
+    lodLevel,
+    id: JACKET_SLUG,
+    entryId: JACKET_SLUG,
     slot: 'upper_outfit',
     hostSlot: 'upper_outfit',
     mountSlots: ['outer_top'],
     layer: 2,
-    shellOffsetMeters: SKIN_GAP,
-    clearanceM: SKIN_GAP,
+    shellOffsetMeters: GAP_M,
+    clearanceM: GAP_M,
     optTier: 'G-OPT1',
     materialId: 'fabric',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: GRID_CELL },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: CELL_M },
   });
   return {
     ...handle,
+    stats: { ...handle.stats, drawBatches: handle.stats?.drawCalls ?? USED_MATS.length },
+    wearable,
     grid: blk,
     materialKeys: USED_MATS,
-    dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: GRID_CELL },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: GRID_CELL },
+    dyePalette: { primary: sw.primary, secondary: sw.secondary, accent: sw.accent, metal: sw.metal },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: CELL_M },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: CELL_M },
   };
 }
 

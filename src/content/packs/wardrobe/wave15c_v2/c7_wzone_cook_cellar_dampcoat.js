@@ -1,184 +1,325 @@
 /**
  * @file src/content/packs/wardrobe/wave15c_v2/c7_wzone_cook_cellar_dampcoat.js
- * Wave-15C V2 Handcrafted Cloak (G-OPT13, L4): Cellar Cook Waxed Dampcoat.
- * Waxed olive-drab oilcloth cellar storm-poncho cape with double rain-baffle yoke,
- * high damp-proof collar, wooden toggle closures, and 16-field XPBD oilcloth drape.
+ * Wave-27D Hero Wearable v3 Cape (G-OPT13, L4): Cellar Cook Waxed Dampcoat.
+ * Boxy oilcloth storm-poncho cape with squared double rain-baffle shoulder yoke,
+ * high damp-proof collar, wooden toggle placket, and vertical rain-channel drape.
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
-  makeScaledPaint,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
   normalizeHexNumber,
-  scaleLinearHex,
   hexNumberToString,
 } from '../../../../avatar/HumanoidBodyCage.js';
 
 const DAMP_ID = 'c7_wzone_cook_cellar_dampcoat';
 const STEP_V = 0.01;
-const L4_OFF = 0.064;
-const MATS = Object.freeze(['leather', 'fabric', 'timber', 'brass']);
-const SAFE_ZONES = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
-
-const DAMP_CLOTH = Object.freeze([
-  Object.freeze({
-    id: 'cellar_dampcoat_oilcloth_skirt',
-    socketId: 'cape.root',
-    anchorBones: Object.freeze(['spine', 'chest', 'shoulder.L', 'shoulder.R']),
-    anchorOffset: Object.freeze([0, -0.02, -0.15]),
-    widthM: 0.50,
-    heightM: 0.72,
-    pinnedEdge: 'top',
-    gridSize: Object.freeze([8, 10]),
-    thicknessM: 0.011,
-    minClearanceM: 0.040,
-    maxBackwardPenetrationM: 0,
-    collisionCapsules: Object.freeze(['neck', 'chest', 'spine', 'pelvis']),
-    stiffness: 0.76,
-    damping: 0.28,
-    windDrag: 0.30,
-    materialId: 'leather',
-  }),
-]);
+const MATS = Object.freeze(['fabric', 'glaze', 'timber', 'brass']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: DAMP_ID,
   entryId: DAMP_ID,
   label: 'Cellar Cook Waxed Dampcoat',
   labelZh: '酒窖防潮衣',
   hostSlot: 'cloak_backpiece',
   slot: 'cloak_backpiece',
+  mountSlot: 'cape',
   mountSlots: Object.freeze(['cape']),
   layer: 4,
   layerToken: 'L4',
-  shellOffsetMeters: L4_OFF,
-  clearanceM: L4_OFF,
+  shellOffsetMeters: 0.03,
+  clearanceM: 0.03,
   optTier: 'G-OPT13',
   hasSplitSkirt: false,
   hasDynamicCloth: true,
   voxelSizeMeters: STEP_V,
-  materialId: 'leather',
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
+  materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['spine', 'chest', 'shoulder.L', 'shoulder.R']),
+  requiredBones: Object.freeze(['chest']),
   requiredSockets: Object.freeze(['cape.root']),
-  coverageMask: Object.freeze([]),
-  preserveMask: SAFE_ZONES,
-  declaredOpenings: Object.freeze(['neck_window', 'front_open']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  occludesBodyRegions: Object.freeze([]),
+  clothPanel: Object.freeze({ pinnedEdge: 'top', minClearanceM: 0.03 }),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'timber']),
   expectedConnectedComponents: 1,
-  clothParts: DAMP_CLOTH,
   sourceRefPath: 'src/content/packs/wardrobe/legacy_wardrobe_zone_meta/dailyWorkwearSculptors.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function cellarTones(opts) {
+function dampcoatColors(opts) {
   const s = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
   const waxOlive = normalizeHexNumber(s.primary, 0x4e5735);
-  const cellarSlate = normalizeHexNumber(s.secondary, 0x353b2c);
-  const toggleWood = normalizeHexNumber(s.leather, 0x7a502d);
+  const slate = normalizeHexNumber(s.secondary, 0x353b2c);
+  const wood = normalizeHexNumber(s.timber, 0x7a502d);
   const brass = normalizeHexNumber(s.metal, 0xc29848);
   return {
     primary: hexNumberToString(waxOlive),
-    secondary: hexNumberToString(cellarSlate),
+    secondary: hexNumberToString(slate),
     accent: hexNumberToString(brass),
     metal: hexNumberToString(brass),
-    leather: hexNumberToString(toggleWood),
-    raw: { waxOlive, waxShine: scaleLinearHex(waxOlive, 1.24), cellarSlate, toggleWood, brass },
+    timber: hexNumberToString(wood),
+    blocks: {
+      oliveBase: waxOlive,
+      oliveMid: 0x58623d,
+      oliveDark: 0x41492c,
+      oliveDeep: 0x383f25,
+      glazeHi: 0x6c774a,
+      glazeSoft: 0x606a41,
+      slateMain: slate,
+      slateDark: 0x292e22,
+      slateEdge: 0x424937,
+      woodMain: wood,
+      woodDark: 0x5f3d21,
+      brassBright: 0xd4ad5b,
+      brassMain: brass,
+      brassAged: 0x997634,
+    },
   };
 }
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = cellarTones(o);
+function buildDampcoatVoxels(pal) {
+  const map = new Map();
+  const c = pal.blocks;
 
-  const vg = new VoxelCraftGrid(64, 52, 46, { voxelSizeMeters: STEP_V, materialKeys: MATS });
-  const cWax = makeScaledPaint('timber', pal.raw.waxOlive, STEP_V, { blendBase: 0.42 });
-  const cShine = makeScaledPaint('glaze', pal.raw.waxShine, STEP_V, { blendBase: 0.34 });
-  const cSlate = makeScaledPaint('silk', pal.raw.cellarSlate, STEP_V, { blendBase: 0.46 });
-  const cWood = makeScaledPaint('timber', pal.raw.toggleWood, STEP_V, { blendBase: 0.40 });
-  const cBrass = makeScaledPaint('metal', pal.raw.brass, STEP_V, { blendBase: 0.24 });
+  const put = (x, y, z, color, material, region, cloth = false) => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    if (iy < 128 && iz > -6) return;
+    if (cloth && iz > -14) return;
+    const entry = { x: ix, y: iy, z: iz, color, material, bone: 'chest', region };
+    if (cloth) entry.cloth = true;
+    map.set(`${ix},${iy},${iz}`, entry);
+  };
 
-  const cx = 32;
-  const cz = 22;
+  const blockHash = (x, y, z, size = 3) => {
+    const bx = Math.floor(x / size);
+    const by = Math.floor(y / size);
+    const bz = Math.floor(z / size);
+    return Math.abs((bx * 17 + by * 31 + bz * 13) % 4);
+  };
 
-  // Boxy waxed oilcloth storm-poncho coat body (y=6..45) with double shoulder rain-baffle
-  for (let y = 6; y <= 45; y += 1) {
-    const isHoodCollar = y >= 39;
-    const isBaffle = y >= 28 && y <= 38;
-    let rx;
-    let rz;
-    if (isHoodCollar) {
-      const f = (y - 39) / 6;
-      rx = 13.0 + f * 2.5;
-      rz = 11.8 + f * 2.2;
-    } else if (isBaffle) {
-      const f = (38 - y) / 10;
-      rx = 15.0 + f * 13.5;
-      rz = 13.0 + f * 6.5;
-    } else {
-      const f = (28 - y) / 22;
-      rx = 21.5 + f * 5.0;
-      rz = 15.5 + f * 4.5;
+  // 1. Rear damp-proof funnel collar rising behind neck (y=147..155, z=-14..-16)
+  for (let y = 147; y <= 155; y += 1) {
+    const span = y >= 153 ? 11 : 13;
+    const zBack = y >= 152 ? -15 : -14;
+    for (let x = -span; x <= span; x += 1) {
+      const topRim = y === 155;
+      const edgeTrim = Math.abs(x) >= span - 1;
+      const col = topRim ? c.brassAged : (edgeTrim ? c.slateDark : c.slateMain);
+      const mat = topRim ? 'brass' : 'fabric';
+      put(x, y, zBack, col, mat, 'BACK', false);
+      if (y <= 153) put(x, y, zBack - 1, edgeTrim ? c.slateEdge : c.oliveDark, 'fabric', 'BACK', false);
     }
+  }
 
-    const wall = isBaffle ? 3.2 : 2.6;
-    for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        const qo = (dx / rx) ** 2 + (dz / rz) ** 2;
-        const qi = (dx / Math.max(3, rx - wall)) ** 2 + (dz / Math.max(3, rz - wall)) ** 2;
-        if (qo > 1.0 || qi < 1.0) continue;
-
-        // Open front cellar work slit below toggle placket
-        if (dz > 4 && isHoodCollar && Math.abs(dx) < 4.5) continue;
-        if (dz > 5 && y < 22 && Math.abs(dx) < 6.5 + (22 - y) * 0.35) continue;
-
-        const isPlacket = dz > 8 && Math.abs(dx) <= 3.0 && y >= 22 && y <= 38;
-        const isToggle = isPlacket && (y === 25 || y === 30 || y === 35);
-        const isBaffleHem = y === 28 || y <= 8;
-        const isSeam = Math.abs(dx) === 12 && y < 28;
-
-        if (isToggle) {
-          vg.set(x, y, z + 1, Math.abs(dx) <= 1 ? cWood(x, y, z) : cBrass(x, y, z), Math.abs(dx) <= 1 ? 3 : 4);
-          vg.set(x, y, z, cSlate(x, y, z), 2);
-        } else if (isBaffleHem) {
-          vg.set(x, y, z, cSlate(x, y, z), 2);
-        } else if (isSeam) {
-          vg.set(x, y, z, cShine(x, y, z), 1);
-        } else {
-          vg.set(x, y, z, dz < 0 ? cSlate(x, y, z) : cWax(x, y, z), dz < 0 ? 2 : 1);
+  // 2. Shoulder yoke arches connecting rear collar/drape cleanly over shoulders (y=150..151)
+  for (let side of [-1, 1]) {
+    for (let z = -15; z <= 11; z += 1) {
+      const zFrac = (z + 15) / 26;
+      const maxAx = Math.round(16 - zFrac * 4.5);
+      for (let ax = 7; ax <= maxAx; ax += 1) {
+        const x = side * ax;
+        const outer = ax === maxAx;
+        const seam = ax === 11 || ax === 12;
+        const hIdx = blockHash(x, 150, z, 3);
+        const col = outer
+          ? c.slateDark
+          : seam
+            ? (hIdx % 2 === 0 ? c.glazeHi : c.glazeSoft)
+            : (hIdx === 0 ? c.oliveMid : hIdx === 1 ? c.oliveBase : c.oliveDark);
+        const mat = seam ? 'glaze' : 'fabric';
+        put(x, 150, z, col, mat, 'CHEST', false);
+        if (!outer && z <= 9) {
+          put(x, 151, z, seam ? c.glazeHi : c.oliveBase, mat, 'CHEST', false);
         }
       }
     }
   }
 
-  const handle = buildCraftAssetHandle(DAMP_ID, vg, {
-    lodLevel: lod,
+  // 3. Front cellar chest bib & wooden toggle placket (y=133..150, z=11..12)
+  for (let y = 134; y <= 150; y += 1) {
+    const halfW = y >= 145 ? 12 : (y >= 140 ? 11 : 9);
+    for (let x = -halfW; x <= halfW; x += 1) {
+      // Neck opening at upper center
+      if (y >= 147 && Math.abs(x) <= 5) continue;
+      // Front open slit notch at bottom
+      if (y <= 135 && Math.abs(x) <= 1) continue;
+      const isPlacket = Math.abs(x) <= 3 && y <= 146 && y >= 136;
+      const isHem = y === 134 || Math.abs(x) >= halfW - 1;
+      const h = blockHash(x, y, 11, 2);
+      const col = isHem
+        ? c.slateDark
+        : isPlacket
+          ? c.slateMain
+          : (h === 0 ? c.oliveMid : h === 1 ? c.oliveBase : c.oliveDark);
+      put(x, y, 11, col, 'fabric', 'CHEST', false);
+      if (y >= 144 && Math.abs(x) >= 6 && Math.abs(x) <= 11) {
+        put(x, y, 12, c.oliveMid, 'fabric', 'CHEST', false);
+      }
+    }
+  }
+
+  // Raised wooden toggles with brass eyelets across placket
+  for (const ty of [138, 143]) {
+    for (let x = -4; x <= 4; x += 1) {
+      const isRing = Math.abs(x) === 4 || Math.abs(x) === 3;
+      const col = isRing ? (x > 0 ? c.brassBright : c.brassMain) : (x % 2 === 0 ? c.woodMain : c.woodDark);
+      const mat = isRing ? 'brass' : 'timber';
+      put(x, ty, 12, col, mat, 'CHEST', false);
+      if (Math.abs(x) <= 2) put(x, ty, 13, c.woodMain, 'timber', 'CHEST', false);
+    }
+  }
+
+  // 4. Squared double rain-baffle upper rear yoke (y=133..150, z=-14..-18)
+  for (let y = 133; y <= 150; y += 1) {
+    const drop = (150 - y) / 17;
+    const halfW = Math.round(17 + drop * 4.5);
+    const zOuter = y >= 146 ? -15 : (y >= 140 ? -16 : -17);
+    for (let x = -halfW; x <= halfW; x += 1) {
+      const isRim = y === 133 || y === 134 || Math.abs(x) >= halfW - 1;
+      const isRainChannel = Math.abs(x) % 5 === 0 && !isRim;
+      const h = blockHash(x, y, zOuter, 3);
+      for (let z = -14; z >= zOuter; z -= 1) {
+        const outerFace = z === zOuter;
+        let col = c.oliveDark;
+        let mat = 'fabric';
+        if (isRim && outerFace) {
+          col = y === 133 ? c.slateDark : c.slateMain;
+        } else if (isRainChannel && outerFace) {
+          col = h % 2 === 0 ? c.glazeHi : c.glazeSoft;
+          mat = 'glaze';
+        } else if (outerFace) {
+          col = h === 0 ? c.oliveMid : h === 1 ? c.oliveBase : h === 2 ? c.oliveDark : c.oliveDeep;
+        } else {
+          col = c.slateDark;
+        }
+        put(x, y, z, col, mat, 'BACK', y <= 144);
+      }
+    }
+  }
+
+  // 5. Lower heavy oilcloth poncho drape (y=68..132, strictly cloth:true, z <= -14)
+  for (let y = 68; y <= 132; y += 1) {
+    const t = (132 - y) / 64;
+    const halfW = Math.round(20 + t * 5.0);
+    const stepFlare = y < 94 ? Math.round((94 - y) * 0.18) : 0;
+    const zBase = -14 - Math.round(t * 2.5) - stepFlare;
+    for (let x = -halfW; x <= halfW; x += 1) {
+      const rib = Math.round(Math.sin((x / 5.2)) * 0.8);
+      const zOut = zBase - 1 - (rib > 0 ? 1 : 0);
+      const zIn = -14 - Math.round(t * 1.4) - stepFlare;
+      const isHem = y <= 73;
+      const isSideTrim = Math.abs(x) >= halfW - 1;
+      const isChannel = (Math.abs(x) === 5 || Math.abs(x) === 11 || Math.abs(x) === 17) && !isHem;
+      const isEyelet = y === 71 && (Math.abs(x) === halfW - 3 || Math.abs(x) === 0);
+      const h = blockHash(x, y, zOut, 4);
+
+      for (let z = zIn; z >= zOut; z -= 1) {
+        let col;
+        let mat = 'fabric';
+        if (isEyelet && z === zOut) {
+          col = c.brassBright;
+          mat = 'brass';
+        } else if (isHem) {
+          col = y <= 69 ? c.slateDark : (h % 2 === 0 ? c.slateMain : c.slateEdge);
+        } else if (isSideTrim) {
+          col = c.slateDark;
+        } else if (isChannel && z === zOut) {
+          col = h % 2 === 0 ? c.glazeHi : c.glazeSoft;
+          mat = 'glaze';
+        } else if (z === zOut) {
+          col = h === 0 ? c.oliveMid : h === 1 ? c.oliveBase : h === 2 ? c.oliveDark : c.oliveDeep;
+        } else {
+          col = h % 2 === 0 ? c.slateDark : c.oliveDeep;
+        }
+        put(x, y, z, col, mat, 'BACK', true);
+      }
+    }
+  }
+
+  return [...map.values()];
+}
+
+function buildGridFromVoxels(voxels) {
+  let minX = Infinity;
+  let minY = Infinity;
+  let minZ = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let maxZ = -Infinity;
+  for (const v of voxels) {
+    if (v.x < minX) minX = v.x;
+    if (v.y < minY) minY = v.y;
+    if (v.z < minZ) minZ = v.z;
+    if (v.x > maxX) maxX = v.x;
+    if (v.y > maxY) maxY = v.y;
+    if (v.z > maxZ) maxZ = v.z;
+  }
+  const sx = Math.max(4, maxX - minX + 3);
+  const sy = Math.max(4, maxY - minY + 3);
+  const sz = Math.max(4, maxZ - minZ + 3);
+  const grid = new VoxelCraftGrid(sx, sy, sz, {
+    voxelSizeMeters: STEP_V,
+    materialKeys: MATS,
+  });
+  const matIdx = (m) => {
+    const i = MATS.indexOf(m);
+    return i >= 0 ? i + 1 : 1;
+  };
+  for (const v of voxels) {
+    grid.set(v.x - minX + 1, v.y - minY + 1, v.z - minZ + 1, v.color, matIdx(v.material));
+  }
+  return grid;
+}
+
+export function build(options = {}) {
+  const o = options && typeof options === 'object' ? options : {};
+  const pal = dampcoatColors(o);
+  const voxels = buildDampcoatVoxels(pal);
+  const wearable = {
+    id: DAMP_ID,
+    name: DAMP_ID,
+    voxelSizeMeters: STEP_V,
+    hostSlot: 'cloak_backpiece',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'cape',
+    layer: 4,
+    occludesBodyRegions: [],
+    clothPanel: { pinnedEdge: 'top', minClearanceM: 0.03 },
+    wearableParts: [{ bone: 'chest', voxels }],
+  };
+  if (o.mode === 'wearable') return wearable;
+
+  const lodLevel = o.lodLevel >= 1 || o.lod >= 1 ? 1 : 0;
+  const grid = buildGridFromVoxels(voxels);
+  const handle = buildCraftAssetHandle(DAMP_ID, grid, {
+    lodLevel,
     id: DAMP_ID,
     entryId: DAMP_ID,
     slot: 'cloak_backpiece',
     hostSlot: 'cloak_backpiece',
     mountSlots: ['cape'],
     layer: 4,
-    shellOffsetMeters: L4_OFF,
-    clearanceM: L4_OFF,
+    shellOffsetMeters: 0.03,
+    clearanceM: 0.03,
     optTier: 'G-OPT13',
     hasDynamicCloth: true,
-    clothParts: DAMP_CLOTH,
-    materialId: 'leather',
+    materialId: 'fabric',
     garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: STEP_V },
   });
 
   return {
     ...handle,
-    grid: vg,
-    clothParts: DAMP_CLOTH,
+    stats: { ...handle.stats, drawBatches: handle.stats?.drawCalls ?? MATS.length },
+    wearable,
+    grid,
     materialKeys: MATS,
     dyePalette: pal,
     garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: STEP_V },
