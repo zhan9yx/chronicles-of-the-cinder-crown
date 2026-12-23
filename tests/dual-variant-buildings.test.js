@@ -141,7 +141,7 @@ function makeFakeElement(tag = 'div') {
   };
 }
 
-test('all 393 Version 1 laXX buildings are owned, 359 pure-v1 retired to single-version, and only 18 finer-v2 complexes remain pending merge_traits', async () => {
+test('all 393 Version 1 laXX buildings are owned and 100% single-version consolidated (0 dual-variant buildings, 0 dual-variant creatures, 0 dual-variant assets total)', async () => {
   const owners = collectMastercraftOwners(REPO_ROOT);
   assert.equal(owners.size, 393, 'All 393 laXX files must expose entryId');
   assert.ok(owners.has('c9_blp_glasshouse_tea_parlor'), 'la01_glasshouse_tea_parlor.js must export entryId');
@@ -156,47 +156,45 @@ test('all 393 Version 1 laXX buildings are owned, 359 pure-v1 retired to single-
     fs.readFileSync(path.join(REPO_ROOT, 'data/asset_standards/single_version_merge_traits_pending.json'), 'utf8')
   );
   const pendingIds = new Set(pendingJson.mergeTraitsPending.map((x) => x.id));
+  assert.equal(pendingIds.size, 0, 'mergeTraitsPending must be empty (0 pending across entire catalog)');
 
   let totalEntries = 0;
   let laMatched = 0;
-  let dualBuildingCount = 0;
+  let dualBuildings = 0;
+  let dualCreatures = 0;
+  let dualTotal = 0;
   let capFlagBuildingCount = 0;
-  const samplePendingEntries = [];
 
   for (const rec of packSources()) {
     const pack = await readDescriptor(rec);
     for (const entry of pack.entries) {
       totalEntries += 1;
       if (owners.has(entry.id)) laMatched += 1;
-      if (entry.styleVariants?.v1 && entry.styleVariants?.v2 && !entry.styleVariants.v2.isLegacyRetrofitted) {
-        dualBuildingCount += 1;
-        assert.equal(pendingIds.has(entry.id), true, `${entry.id} dual building must be in pending merge_traits allowlist`);
-        assert.equal(entry.defaultStyleVariant, 'v1', `${entry.id} defaultStyleVariant must be v1`);
-        assert.equal(entry.variantB, entry.styleVariants.v2, `${entry.id} variantB must match styleVariants.v2`);
-        assert.equal(Object.isFrozen(entry.styleVariants), true);
-        assert.equal(Object.isFrozen(entry.styleVariants.v1), true);
-        assert.equal(Object.isFrozen(entry.styleVariants.v2), true);
-        assert.equal(typeof entry.styleVariants.v1.buildVisual, 'function');
-        assert.equal(typeof entry.styleVariants.v2.buildVisual, 'function');
-        assert.equal(Object.prototype.hasOwnProperty.call(entry.styleVariants.v2, 'roomKit'), true);
-        const cap = classifyEntryCapabilities(rec.packId, entry, { hasBakedAO: true });
-        if ((cap.flags & CAPABILITY_FLAGS.DUAL_VARIANT) !== 0) capFlagBuildingCount += 1;
-        if (samplePendingEntries.length < 12) samplePendingEntries.push(entry);
+      const cap = classifyEntryCapabilities(rec.packId, entry, { hasBakedAO: true });
+      if ((cap.flags & CAPABILITY_FLAGS.DUAL_VARIANT) !== 0) {
+        dualTotal += 1;
+        if (entry.styleVariants?.v2?.isLegacyRetrofitted) {
+          dualCreatures += 1;
+        } else {
+          dualBuildings += 1;
+          capFlagBuildingCount += 1;
+        }
+      }
+      if (entry.styleVariants?.v1 && entry.styleVariants?.v2) {
+        assert.fail(`${entry.id} must not expose multi-version styleVariants after 100% single-version consolidation`);
       }
     }
   }
 
   assert.ok(totalEntries >= 2801, `Expected at least 2801 pack entries, got ${totalEntries}`);
   assert.equal(laMatched, 393, 'All 393 Version 1 laXX buildings must exist in the catalog');
-  assert.equal(dualBuildingCount, 18, 'Exactly 18 pending finer-v2 complexes may retain styleVariants');
-  assert.equal(capFlagBuildingCount, 18, 'All 18 pending complexes must set CAPABILITY_FLAGS.DUAL_VARIANT');
-
-  for (const sample of samplePendingEntries) {
-    assertPlainNoGettersOrProxies(sample.styleVariants, `styleVariants[${sample.id}]`);
-  }
+  assert.equal(dualBuildings, 0, '0 dual-variant buildings may remain across the catalog');
+  assert.equal(dualCreatures, 0, '0 dual-variant creatures may remain across the catalog');
+  assert.equal(dualTotal, 0, '0 dual-variant assets may remain across the catalog');
+  assert.equal(capFlagBuildingCount, 0, '0 buildings may set CAPABILITY_FLAGS.DUAL_VARIANT');
 });
 
-test('retired pure-v1 buildings render canonical V1 geometry cleanly and pending finer-v2 complex retains both variants for cloud trait merge', async () => {
+test('consolidated buildings including final 18 inline complexes render canonical single-version geometry cleanly', async () => {
   const retiredTargets = [
     { packId: 'pack_c6_homeland_spawns_villages', entryId: 'c6_homeland_dwarf_ore_market_stall' },
     { packId: 'pack_c10_ancient_ruins_and_shrines', entryId: 'c10_run_castle_turret_ruin' },
@@ -215,38 +213,36 @@ test('retired pure-v1 buildings render canonical V1 geometry cleanly and pending
     }
     const entry = pack.entries.find((e) => e.id === target.entryId);
     assert.ok(entry, `Missing entry ${target.entryId}`);
-    assert.equal(entry.styleVariants, undefined, `${target.entryId} pure-v1 winner must not expose styleVariants`);
-    assert.equal(entry.variantB, undefined, `${target.entryId} pure-v1 winner must not expose variantB`);
+    assert.equal(entry.styleVariants, undefined, `${target.entryId} canonical winner must not expose styleVariants`);
+    assert.equal(entry.variantB, undefined, `${target.entryId} canonical winner must not expose variantB`);
 
     let hDefault = null;
     try {
       let gDef = null;
       hDefault = entry.buildVisual({ lodLevel: 0, inspectGrid: (g, tag) => { if (!gDef || tag === 'root') gDef = g; } });
       const mDefault = measureBuiltHandle(hDefault, gDef);
-      assert.ok(mDefault.vertices > 5000, `${target.entryId} canonical V1 build must have sculpted geometry`);
+      assert.ok(mDefault.vertices > 5000, `${target.entryId} canonical build must have sculpted geometry`);
     } finally {
       hDefault?.dispose?.();
     }
   }
 
-  // Pending merge_traits complex retains V1 + V2 until cloud merge completes
+  // Formerly pending QA-Wave-35 inline complex is now single-version canonical gold with interior inspection
   const civicPack = await readDescriptor(byPackId.get('pack_c1_buildings_civic_landmarks'));
-  const pendingComplex = civicPack.entries.find((e) => e.id === 'c1_civic_greyharbor_gantry_drydock_shipyard');
-  assert.ok(pendingComplex?.styleVariants?.v1 && pendingComplex?.styleVariants?.v2);
-  let hV1 = null;
-  let hV2 = null;
-  let hV2Room = null;
+  const mergedComplex = civicPack.entries.find((e) => e.id === 'c1_civic_greyharbor_gantry_drydock_shipyard');
+  assert.ok(mergedComplex, 'Missing c1_civic_greyharbor_gantry_drydock_shipyard');
+  assert.equal(mergedComplex.styleVariants, undefined, 'Merged inline complex must not expose styleVariants');
+  assert.equal(mergedComplex.variantB, undefined, 'Merged inline complex must not expose variantB');
+  let hMerged = null;
+  let hMergedRoom = null;
   try {
-    hV1 = pendingComplex.styleVariants.v1.buildVisual({ lodLevel: 0 });
-    hV2 = pendingComplex.buildVisual({ lodLevel: 0, styleVariant: 'v2' });
-    hV2Room = buildInspectionVisual(pendingComplex.styleVariants.v2, { lodLevel: 0 });
-    assert.ok(measureBuiltHandle(hV1, null).vertices > 1000);
-    assert.ok(measureBuiltHandle(hV2, null).vertices > 1000);
-    assert.ok(measureBuiltHandle(hV2Room, null).vertices > 1000);
+    hMerged = mergedComplex.buildVisual({ lodLevel: 0 });
+    hMergedRoom = buildInspectionVisual(mergedComplex, { lodLevel: 0 });
+    assert.ok(measureBuiltHandle(hMerged, null).vertices > 1000);
+    assert.ok(measureBuiltHandle(hMergedRoom, null).vertices > 1000);
   } finally {
-    hV1?.dispose?.();
-    hV2?.dispose?.();
-    hV2Room?.dispose?.();
+    hMerged?.dispose?.();
+    hMergedRoom?.dispose?.();
   }
 });
 

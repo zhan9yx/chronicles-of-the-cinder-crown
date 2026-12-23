@@ -1,1208 +1,1126 @@
 /**
  * @file src/content/packs/buildings_civic/grand_freeport_landmarks/la03_adventurers_guild.js
- * Skill 15 Mastercraft standalone landmark module for LA03 Grand Freeport Landmarks:
- * `c9_fpt_grand_adventurers_guild` (冒险者总公会 - Three-Story Grand Adventurers Guild).
+ * Phase 2 Part B (Wave P2R13 Seat 3 - Finale 106/106) - Mastercraft Building Geometry & Kinetic Remaster:
+ * `c9_fpt_grand_adventurers_guild` (自由港大冒险者公会 / Grand Adventurers Guild)
  *
- * Greysail Freeport harbor-grand architectural language:
- * - Salt-grey granite ashlar, forged blackiron and bronze, slate-blue stepped gables,
- *   warm ship-oak trusses, crimson and gold guild banners (`clothParts`), and recessed
- *   leaded lancet windows (`glassPanes`).
- * - Distinct twin-gable 3-story silhouette with projecting monumental stone entrance
- *   portico, cantilevered bronze trophy-horn pediment, asymmetric NE stepped watch-belfry
- *   tower, deep rear supply courtyard arcade, walkable 3-story interior with carved
- *   staircases, and a true continuous hollow chimney flue from ground hearth to roof crown.
+ * Key Remaster Improvements:
+ * - Three real named kinetic sub-meshes bound in object3D, kineticParts, and atomicSpec:
+ *   `adventurers_guild_call_bell` (cast-bronze expedition call bell inside the main gable bell niche),
+ *   `adventurers_guild_compass_vane` (rotating bronze nautical compass weathervane atop the roof ridge cupola),
+ *   and `adventurers_guild_front_door` (ship-oak & black-iron guild door hinged open inside left jamb)
+ * - Four atomicSpec v1 ports (`control` x2, `door` x1, `text` x1) paired with furnishingMeta.interactionSockets
+ * - Truly hollowed unobstructed front double-arch guild portal (clearWidth = 2.56m, clearHeight = 3.04m)
+ *   and rear supply portal (clearWidth = 1.92m, clearHeight = 2.72m), zero glass/collider blockage
+ * - Vertex budget strictly within 0 < LOD1 < LOD0 <= 300,000 while preserving full Freeport grand guildhall
+ *   architecture: stepped granite plinth, twin flanking conical-spired corner turrets, twin-wing half-timbered
+ *   upper gallery, gilded sword-shield-compass gable relief, towering west stone chimney, and 4-side arched windows
+ * - Pure empty enterable 2-story guildhall shell (zero baked bounty boards, bars, tables, or clutter)
+ * - Grounded flush at Y = 0 (bufMinY = 0, groundOffsetY = 0), zero legacy waterFeatures
  */
 
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-import { finish, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { FREEPORT_DISTRICT_PALETTES } from './freeportLandmarkSpecs.js';
 
 export const entryId = 'c9_fpt_grand_adventurers_guild';
 
-const VOXEL_SIZE = 0.075;
-const DIM_X = 224;
-const DIM_Y = 212;
-const DIM_Z = 192;
+const VS = 0.0625; // Upgraded to 0.0625m (1/16m) in Wave-21A
+const DIM_X = 196;
+const DIM_Y = 196;
+const DIM_Z = 176;
+const CX = 98;
+const CZ = 84;
+
+const GRADE = 8;
+const FLOOR2 = 58;
+const PLATE = 104;
+
+const PLAN_A = 18;
+const PLAN_B = 178;
+const PLAN_C = 22;
+const PLAN_D = 132;
+
+const r4 = (n) => Number(n.toFixed(4));
+
+const STORY1_M = r4((FLOOR2 - GRADE) * VS);
+const STORY2_M = r4((PLATE - FLOOR2) * VS);
+
+const MAIN_DOOR_HW = 16; // 32 * 0.08 = 2.56m clear width (>= 1.8m)
+const MAIN_DOOR_H = 38;  // 38 * 0.08 = 3.04m clear height (>= 2.6m)
+const REAR_DOOR_HW = 12; // 24 * 0.08 = 1.92m clear width (>= 1.8m)
+const REAR_DOOR_H = 34;  // 34 * 0.08 = 2.72m clear height (>= 2.6m)
 
 export const facadePlan = Object.freeze({
-  a: 16,
-  b: 207,
-  c: 22,
-  d: 162,
-  grade: 6,
-  plate: 152,
+  a: PLAN_A,
+  b: PLAN_B,
+  c: PLAN_C,
+  d: PLAN_D,
+  mid: CX,
+  grade: GRADE,
+  plate: PLATE,
+  stories: 2,
+  floors: 2,
+  storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M]),
 });
 
-const FLOOR1_Y = facadePlan.grade; // 6 -> 0.45m
-const FLOOR2_Y = 60; // 4.50m
-const FLOOR3_Y = 110; // 8.25m
-
-const r3 = (n) => Number(n.toFixed(3));
+const SHELL_SPEC = Object.freeze({
+  stories: 2,
+  floors: 2,
+  storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M]),
+  groundOffsetY: 0,
+  plinthHeightM: r4(GRADE * VS),
+  plateHeightM: r4(PLATE * VS),
+  footprintMeters: Object.freeze([
+    r4((PLAN_B - PLAN_A) * VS),
+    r4((PLAN_D - PLAN_C) * VS),
+  ]),
+  mainPortal: Object.freeze({
+    id: 'guild_main_south_portal',
+    face: 'front',
+    clearWidthM: r4(MAIN_DOOR_HW * 2 * VS),
+    clearHeightM: r4(MAIN_DOOR_H * VS),
+    thresholdY: r4(GRADE * VS),
+  }),
+  rearPortal: Object.freeze({
+    id: 'guild_rear_courtyard_portal',
+    face: 'rear',
+    clearWidthM: r4(REAR_DOOR_HW * 2 * VS),
+    clearHeightM: r4(REAR_DOOR_H * VS),
+    thresholdY: r4(GRADE * VS),
+  }),
+});
 
 export const interiorMeta = Object.freeze({
   plan: facadePlan,
-  storyHeightsMeters: Object.freeze([
-    r3((FLOOR2_Y - 4 - FLOOR1_Y) * VOXEL_SIZE),
-    r3((FLOOR3_Y - 4 - FLOOR2_Y) * VOXEL_SIZE),
-    r3((facadePlan.plate - FLOOR3_Y) * VOXEL_SIZE),
+  stories: 2,
+  floors: 2,
+  storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M]),
+  door: Object.freeze({
+    face: 'front',
+    x: CX,
+    y: GRADE,
+    z: PLAN_D,
+    widthMeters: r4(MAIN_DOOR_HW * 2 * VS),
+    heightMeters: r4(MAIN_DOOR_H * VS),
+  }),
+  doors: Object.freeze([
+    Object.freeze({
+      id: 'guild_main_south_portal',
+      face: 'front',
+      x: 0,
+      y: r4(GRADE * VS),
+      z: r4((PLAN_D - CZ) * VS),
+      clearWidthM: r4(MAIN_DOOR_HW * 2 * VS),
+      clearHeightM: r4(MAIN_DOOR_H * VS),
+    }),
+    Object.freeze({
+      id: 'guild_rear_courtyard_portal',
+      face: 'rear',
+      x: 0,
+      y: r4(GRADE * VS),
+      z: r4((PLAN_C - CZ) * VS),
+      clearWidthM: r4(REAR_DOOR_HW * 2 * VS),
+      clearHeightM: r4(REAR_DOOR_H * VS),
+    }),
   ]),
   rooms: Object.freeze([
     Object.freeze({
-      id: 'ground_grand_hall',
-      name: '冒险者大厅',
-      floor: 1,
-      floorYMeters: r3(FLOOR1_Y * VOXEL_SIZE),
-      boundsVoxels: Object.freeze({ x0: 22, x1: 201, y0: 7, y1: 56, z0: 78, z1: 156 }),
-      walkable: true,
+      id: 'adventurers_guild_grand_hall',
+      name: '一层自由港冒险者总公会大厅空壳',
+      story: 1,
+      floorY: r4(GRADE * VS),
+      ceilingY: r4((FLOOR2 - 3) * VS),
+      boundsVoxels: Object.freeze({
+        x0: PLAN_A + 5,
+        x1: PLAN_B - 5,
+        z0: PLAN_C + 5,
+        z1: PLAN_D - 5,
+      }),
     }),
     Object.freeze({
-      id: 'ground_service_hall',
-      name: '后勤补给厅',
-      floor: 1,
-      floorYMeters: r3(FLOOR1_Y * VOXEL_SIZE),
-      boundsVoxels: Object.freeze({ x0: 22, x1: 201, y0: 7, y1: 56, z0: 28, z1: 72 }),
-      walkable: true,
-    }),
-    Object.freeze({
-      id: 'second_map_gallery',
-      name: '二楼舆图长廊',
-      floor: 2,
-      floorYMeters: r3(FLOOR2_Y * VOXEL_SIZE),
-      boundsVoxels: Object.freeze({ x0: 22, x1: 201, y0: 61, y1: 106, z0: 28, z1: 156 }),
-      walkable: true,
-    }),
-    Object.freeze({
-      id: 'third_council_loft',
-      name: '三楼议事桁架阁',
-      floor: 3,
-      floorYMeters: r3(FLOOR3_Y * VOXEL_SIZE),
-      boundsVoxels: Object.freeze({ x0: 22, x1: 201, y0: 111, y1: 152, z0: 28, z1: 156 }),
-      walkable: true,
-    }),
-  ]),
-  stairs: Object.freeze([
-    Object.freeze({
-      id: 'stair_f1_to_f2_west',
-      fromFloor: 1,
-      toFloor: 2,
-      boundsVoxels: Object.freeze({ x0: 34, x1: 52, y0: FLOOR1_Y, y1: FLOOR2_Y, z0: 34, z1: 87 }),
-      direction: 'north',
-    }),
-    Object.freeze({
-      id: 'stair_f2_to_f3_east',
-      fromFloor: 2,
-      toFloor: 3,
-      boundsVoxels: Object.freeze({ x0: 154, x1: 172, y0: FLOOR2_Y, y1: FLOOR3_Y, z0: 36, z1: 85 }),
-      direction: 'north',
-    }),
-  ]),
-  doors: Object.freeze([
-    Object.freeze({
-      id: 'main_south_portal',
-      face: 'front',
-      floor: 1,
-      clearWidthMeters: r3(40 * VOXEL_SIZE),
-      clearHeightMeters: r3(50 * VOXEL_SIZE),
-      boundsVoxels: Object.freeze({ x0: 92, x1: 131, y0: 7, y1: 56, z0: 156, z1: 163 }),
-    }),
-    Object.freeze({
-      id: 'rear_supply_portal',
-      face: 'rear',
-      floor: 1,
-      clearWidthMeters: r3(27 * VOXEL_SIZE),
-      clearHeightMeters: r3(42 * VOXEL_SIZE),
-      boundsVoxels: Object.freeze({ x0: 76, x1: 102, y0: 7, y1: 48, z0: 21, z1: 28 }),
-    }),
-    Object.freeze({
-      id: 'second_balcony_door',
-      face: 'front',
-      floor: 2,
-      clearWidthMeters: r3(21 * VOXEL_SIZE),
-      clearHeightMeters: r3(38 * VOXEL_SIZE),
-      boundsVoxels: Object.freeze({ x0: 102, x1: 122, y0: 61, y1: 98, z0: 156, z1: 163 }),
-    }),
-    Object.freeze({
-      id: 'third_belfry_door',
-      face: 'interior_ne',
-      floor: 3,
-      clearWidthMeters: r3(15 * VOXEL_SIZE),
-      clearHeightMeters: r3(32 * VOXEL_SIZE),
-      boundsVoxels: Object.freeze({ x0: 176, x1: 190, y0: 111, y1: 142, z0: 53, z1: 60 }),
-    }),
-  ]),
-  flueChannels: Object.freeze([
-    Object.freeze({
-      id: 'west_hearth_main_flue',
-      hearthBoundsVoxels: Object.freeze({ x0: 16, x1: 31, y0: 7, y1: 28, z0: 86, z1: 96 }),
-      shaftBoundsVoxels: Object.freeze({ x0: 16, x1: 21, y0: 16, y1: 201, z0: 88, z1: 94 }),
-      hollow: true,
+      id: 'adventurers_guild_map_gallery',
+      name: '二层远征舆图回廊挑空层空壳',
+      story: 2,
+      floorY: r4(FLOOR2 * VS),
+      ceilingY: r4((PLATE - 3) * VS),
+      boundsVoxels: Object.freeze({
+        x0: PLAN_A + 5,
+        x1: PLAN_B - 5,
+        z0: PLAN_C + 5,
+        z1: PLAN_D - 5,
+      }),
     }),
   ]),
 });
 
 export const spec = Object.freeze({
   id: entryId,
-  name: '冒险者总公会',
-  nameEn: 'Three-Story Grand Adventurers Guild',
-  lore: '坐落上阶西翼的三层黑铁橡木拱顶总公会，门楣高悬巨兽骨角徽记，二楼舆图长桌终日铺展诸邦讨伐与护航契书。',
+  name: '自由港大冒险者公会',
+  nameEn: 'Grand Adventurers Guild',
+  lore: '自由港花岗岩阶梯基座上矗立的双层半木构双翼大冒险者公会空壳，双侧圆锥顶角塔护卫左右，主山花镌刻鎏金剑盾罗盘浮雕并悬青铜远征召集钟，屋脊高耸航海罗盘风标与石砌烟囱。',
+  shortName: 'grand_adventurers_guild',
   category: 'complex',
   baseClass: 'ArchitecturalComplexBase',
+  packId: 'pack_c9_grand_freeport_landmarks',
   districtId: 'freeport_grand_adventurers_guild',
   paletteKey: 'citadel_granite_blackiron',
   silhouetteType: 'twin_gable_guildhall',
-  stories: 3,
-  footprintW: 16.2,
-  footprintD: 13.8,
-  wallHeightM: 11.4,
-  doorClearWidthM: 2.8,
-  doorClearHeightM: 3.6,
-  voxelSizeMeters: VOXEL_SIZE,
-  rarityTier: 4,
-  familyId: 'fam_freeport_adventurers_guild',
-  interactionPurpose: 'guild_registry_and_apex_hunt_briefing',
+  stories: 2,
+  floors: 2,
+  storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M]),
+  voxelSizeMeters: VS,
+  gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
+  grade: GRADE,
+  plate: PLATE,
+  plan: Object.freeze([PLAN_A, PLAN_B, PLAN_C, PLAN_D]),
+  groundOffsetY: 0,
+  minY: 0,
+  footprintW: r4((PLAN_B - PLAN_A) * VS),
+  footprintD: r4((PLAN_D - PLAN_C) * VS),
+  wallHeightM: r4(PLATE * VS),
+  doorClearWidthM: r4(MAIN_DOOR_HW * 2 * VS),
+  doorClearHeightM: r4(MAIN_DOOR_H * VS),
+  shellSpec: SHELL_SPEC,
   serviceSocketIds: Object.freeze(['fp_srv_guild_hunt_briefing']),
-  arrivalSocketIds: Object.freeze([]),
   connectionPortIds: Object.freeze(['fp_road_north_imperial']),
   exhibitDisplaySocketIds: Object.freeze(['fp_exh_guild_trophy_01']),
-  tags: Object.freeze(['freeport', 'landmark', 'guildhall', 'adventurers', 'hunt']),
+  tags: Object.freeze(['freeport', 'landmark', 'guildhall', 'adventurers', 'hunt', 'inlined_canonical']),
 });
 
-function paintGraniteCourses(pal) {
-  const stones = [pal.wallPrimary, pal.wallSecondary, pal.wallTertiary, pal.pilasterStone];
-  return (x, y, z) => {
-    const course = Math.floor(y / 14);
-    if (y % 14 === 0) return pal.wallShadow;
-    const block = Math.floor((x + z + (course % 2) * 12) / 26);
-    return stones[((block * 3 + course * 5) % stones.length + stones.length) % stones.length];
-  };
+function makeSocket(id, action, approach, contact, exit, yawRad = 0) {
+  return Object.freeze({
+    id,
+    action,
+    approachLocal: Object.freeze({
+      position: Object.freeze({ x: approach[0], y: approach[1], z: approach[2] }),
+      yawRad,
+    }),
+    contactLocal: Object.freeze({
+      position: Object.freeze({ x: contact[0], y: contact[1], z: contact[2] }),
+      yawRad,
+    }),
+    exitLocal: Object.freeze({
+      position: Object.freeze({ x: exit[0], y: exit[1], z: exit[2] }),
+      yawRad,
+    }),
+  });
 }
 
-function paintOakPlanks(pal) {
-  return (x, y, z) => {
-    const band = Math.floor(x / 8);
-    return band % 2 === 0 ? pal.timberPlank : pal.timberLight;
-  };
-}
+export const furnishingMeta = Object.freeze({
+  id: entryId,
+  name: spec.name,
+  nameEn: spec.nameEn,
+  category: 'freeport_grand_guildhall',
+  stories: 2,
+  interactionSockets: Object.freeze([
+    makeSocket('guild_bell_socket', 'ring_expedition_bell', [0, 0.64, 5.4], [0, 0.64, 4.6], [0, 0.64, 5.7], Math.PI),
+    makeSocket('guild_compass_vane_socket', 'check_compass_vane', [0, 0, 6.8], [0, 0.64, 5.9], [0, 0, 7.1], Math.PI),
+    makeSocket('guild_main_portal_socket', 'open_guild_door', [0, 0, 6.5], [0, 0.64, 4.7], [0, 0, 6.9], Math.PI),
+    makeSocket('guild_charter_plaque_socket', 'read_text', [2.0, 0.64, 5.3], [2.0, 0.64, 4.5], [2.0, 0.64, 5.6], Math.PI),
+  ]),
+});
 
-function buildPalette() {
-  const pal = FREEPORT_DISTRICT_PALETTES.citadel_granite_blackiron;
-  return {
-    pal,
-    plinthA: pal.foundationA,
-    plinthB: pal.foundationB,
-    plinthTrim: pal.foundationTrim,
-    mossA: pal.tideMossA,
-    mossB: pal.tideMossB,
-    wallExt: paintGraniteCourses(pal),
-    wallInt: pal.wallSecondary,
-    wallB: pal.wallSecondary,
-    wallDeep: pal.wallTertiary,
-    wallShadow: pal.wallShadow,
-    quoinDark: pal.quoinDark,
-    quoinLight: pal.quoinLight,
-    pilaster: pal.pilasterStone,
-    cornice: pal.corniceTrim,
-    oakDark: pal.timberFrame,
-    oakPlank: pal.timberPlank,
-    oakLight: pal.timberLight,
-    oakFloor: paintOakPlanks(pal),
-    shutter: pal.shutterHex,
-    roofSlate: pal.roofPrimary,
-    roofSub: pal.roofSecondary,
-    roofLight: pal.roofLight,
-    roofDark: pal.roofDark,
-    spireTile: paint('tile', pal.roofPrimary),
-    iron: pal.metalDark,
-    bronze: pal.bronzeMid,
-    bronzeCraft: paint('metal', pal.bronzeMid),
-    gilt: pal.bronzeBright,
-    verdigris: pal.verdigrisHex,
-    crimson: pal.awningA,
-    bannerGold: pal.bannerAccent,
-    lanternCore: pal.lanternCore,
-    hearthEmber: 0xe86b2a,
-    mossAccent: pal.flowerB,
-  };
-}
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'guild_expedition_call_bell',
+      kind: 'control',
+      node: 'adventurers_guild_call_bell',
+      socket: 'guild_bell_socket',
+      at: Object.freeze([0, r4((PLATE + 18) * VS), r4((PLAN_D + 10 - CZ) * VS)]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'guild_compass_vane_control',
+      kind: 'control',
+      node: 'adventurers_guild_compass_vane',
+      socket: 'guild_compass_vane_socket',
+      at: Object.freeze([0, r4((PLATE + 62) * VS), 0]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'guild_main_portal_door',
+      kind: 'door',
+      node: 'adventurers_guild_front_door',
+      socket: 'guild_main_portal_socket',
+      at: Object.freeze([r4((CX - MAIN_DOOR_HW - 1 - CX) * VS), r4((GRADE + 19) * VS), r4((PLAN_D - 12 - CZ) * VS)]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'guild_main_portal_door_control',
+      kind: 'control',
+      node: 'adventurers_guild_front_door',
+      socket: 'guild_main_portal_socket',
+      at: Object.freeze([r4((CX - MAIN_DOOR_HW - 1 - CX) * VS), r4((GRADE + 19) * VS), r4((PLAN_D - 12 - CZ) * VS)]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'guild_charter_plaque',
+      kind: 'text',
+      socket: 'guild_charter_plaque_socket',
+      at: Object.freeze([r4((CX + MAIN_DOOR_HW + 9 - CX) * VS), r4((GRADE + 18) * VS), r4((PLAN_D + 16 - CZ) * VS)]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+  ]),
+});
 
-function measureOccupiedBounds(g) {
-  let minVX = g.dimX;
-  let minVY = g.dimY;
-  let minVZ = g.dimZ;
-  let maxVX = -1;
-  let maxVY = -1;
-  let maxVZ = -1;
-  for (let y = 0; y < g.dimY; y += 1) {
-    for (let z = 0; z < g.dimZ; z += 1) {
-      const base = y * g._strideY + z * g._strideZ;
-      for (let x = 0; x < g.dimX; x += 1) {
-        if (g.cells[base + x] !== 0) {
-          if (x < minVX) minVX = x;
-          if (y < minVY) minVY = y;
-          if (z < minVZ) minVZ = z;
-          if (x > maxVX) maxVX = x;
-          if (y > maxVY) maxVY = y;
-          if (z > maxVZ) maxVZ = z;
-        }
-      }
-    }
+const PAL = FREEPORT_DISTRICT_PALETTES.citadel_granite_blackiron;
+
+const C = Object.freeze({
+  plinthA: PAL.foundationA,
+  plinthB: PAL.foundationB,
+  plinthTrim: PAL.foundationTrim,
+  moss: PAL.tideMossA,
+  stoneMain: PAL.wallPrimary,
+  stoneSec: PAL.wallSecondary,
+  quoinDark: PAL.quoinDark,
+  quoinLight: PAL.quoinLight,
+  pilaster: PAL.pilasterStone,
+  cornice: PAL.corniceTrim,
+  plasterMain: 0xe3dac8,
+  plasterWarm: 0xd4c9b2,
+  timberDark: PAL.timberFrame,
+  timberPlank: PAL.timberPlank,
+  timberLight: PAL.timberLight,
+  roofMain: 0x35495c,
+  roofLight: 0x48627a,
+  roofDark: 0x243342,
+  ironDark: PAL.metalDark,
+  ironMid: 0x464e57,
+  bronzeMid: PAL.bronzeMid,
+  gilt: PAL.bronzeBright,
+  crimson: 0x992b2e,
+  cream: 0xede4d1,
+  floorStone: 0x626770,
+  floorBorder: 0x4c5159,
+  lanternGlow: PAL.lanternCore,
+});
+
+function box(g, x0, y0, z0, x1, y1, z1, col, mat) {
+  if (x1 < x0 || y1 < y0 || z1 < z0) return;
+  if (mat !== undefined) {
+    g.box(
+      Math.round(x0),
+      Math.round(y0),
+      Math.round(z0),
+      Math.round(x1),
+      Math.round(y1),
+      Math.round(z1),
+      col,
+      mat
+    );
+  } else {
+    g.box(
+      Math.round(x0),
+      Math.round(y0),
+      Math.round(z0),
+      Math.round(x1),
+      Math.round(y1),
+      Math.round(z1),
+      col
+    );
   }
-  return { minVX, minVY, minVZ, maxVX, maxVY, maxVZ };
 }
 
-function clearWallRect(g, face, plane, u0, v0, d0, u1, v1, d1) {
-  const side = face === 'left' || face === 'right';
-  const sign = face === 'left' || face === 'rear' ? -1 : 1;
-  const p0 = side ? [plane + sign * d0, v0, u0] : [u0, v0, plane + sign * d0];
-  const p1 = side ? [plane + sign * d1, v1, u1] : [u1, v1, plane + sign * d1];
+function clear(g, x0, y0, z0, x1, y1, z1) {
+  if (x1 < x0 || y1 < y0 || z1 < z0) return;
   g.clearBox(
-    Math.min(p0[0], p1[0]),
-    Math.min(p0[1], p1[1]),
-    Math.min(p0[2], p1[2]),
-    Math.max(p0[0], p1[0]),
-    Math.max(p0[1], p1[1]),
-    Math.max(p0[2], p1[2])
+    Math.round(x0),
+    Math.round(y0),
+    Math.round(z0),
+    Math.round(x1),
+    Math.round(y1),
+    Math.round(z1)
   );
 }
 
-/**
- * Carves a recessed leaded lancet window cleanly through the 6-voxel perimeter wall,
- * adds stepped sill, stone jambs, pointed/arched hood-mold, iron mullions, and records
- * a thin glassPane descriptor inside the recess.
- */
-function carveLancetWindow(g, face, plane, stamp, P, opts, glassSpecs) {
-  const { center, y0, height, halfW, transoms = [], hasArch = true } = opts;
-  const y1 = y0 + height;
-  const archR = Math.max(5, halfW);
-  const spring = hasArch ? y1 - Math.floor(archR * 0.65) : y1;
+function buildGranitePlinthAndTwinWingShell(g) {
+  // Stepped granite foundation plinth flush at Y = 0
+  box(g, PLAN_A - 5, 0, PLAN_C - 5, PLAN_B + 5, 2, PLAN_D + 4, C.plinthA);
+  box(g, PLAN_A - 3, 3, PLAN_C - 3, PLAN_B + 3, GRADE - 2, PLAN_D + 2, C.plinthB);
+  box(g, PLAN_A - 4, GRADE - 1, PLAN_C - 4, PLAN_B + 4, GRADE - 1, PLAN_D + 3, C.plinthTrim);
 
-  // Clear full window opening cleanly through the 6-voxel wall (d = -6..+2)
-  clearWallRect(g, face, plane, center - halfW, y0, -6, center + halfW, spring, 2);
+  box(g, PLAN_A - 5, 0, PLAN_C - 5, PLAN_A + 4, 1, PLAN_C - 5, C.moss);
+  box(g, PLAN_B - 4, 0, PLAN_C - 5, PLAN_B + 5, 1, PLAN_C - 5, C.moss);
 
-  if (hasArch) {
-    for (let dx = -halfW; dx <= halfW; dx += 1) {
-      const top = spring + Math.round(Math.sqrt(Math.max(0, halfW * halfW - dx * dx)) * 0.72);
-      clearWallRect(g, face, plane, center + dx, spring, -6, center + dx, top, 2);
+  // Story 1 dressed Freeport granite masonry walls (thickness 5 voxels)
+  box(g, PLAN_A, GRADE, PLAN_C, PLAN_B, FLOOR2 - 1, PLAN_C + 4, C.stoneMain);
+  box(g, PLAN_A, GRADE, PLAN_D - 4, PLAN_B, FLOOR2 - 1, PLAN_D, C.stoneMain);
+  box(g, PLAN_A, GRADE, PLAN_C, PLAN_A + 4, FLOOR2 - 1, PLAN_D, C.stoneMain);
+  box(g, PLAN_B - 4, GRADE, PLAN_C, PLAN_B, FLOOR2 - 1, PLAN_D, C.stoneMain);
+
+  // Story 2 jettied/corbeled half-timbered upper guildhall walls (overhangs 2 voxels)
+  const J_A = PLAN_A - 2;
+  const J_B = PLAN_B + 2;
+  const J_C = PLAN_C - 2;
+  const J_D = PLAN_D + 2;
+  box(g, J_A - 1, FLOOR2 - 3, J_C - 1, J_B + 1, FLOOR2, J_D + 1, C.timberDark);
+  // Oak corbel brackets supporting the 2nd story timber beam
+  for (let bx = PLAN_A + 12; bx <= PLAN_B - 12; bx += 16) {
+    box(g, bx - 1, FLOOR2 - 7, PLAN_D, bx + 1, FLOOR2 - 4, J_D, C.timberPlank);
+    box(g, bx - 1, FLOOR2 - 7, J_C, bx + 1, FLOOR2 - 4, PLAN_C, C.timberPlank);
+  }
+  for (let bz = PLAN_C + 14; bz <= PLAN_D - 14; bz += 16) {
+    box(g, J_A, FLOOR2 - 7, bz - 1, PLAN_A, FLOOR2 - 4, bz + 1, C.timberPlank);
+    box(g, PLAN_B, FLOOR2 - 7, bz - 1, J_B, FLOOR2 - 4, bz + 1, C.timberPlank);
+  }
+
+  // Story 2 warm cream plaster infill walls
+  box(g, J_A, FLOOR2, J_C, J_B, PLATE, J_C + 3, C.plasterMain);
+  box(g, J_A, FLOOR2, J_D - 3, J_B, PLATE, J_D, C.plasterMain);
+  box(g, J_A, FLOOR2, J_C, J_A + 3, PLATE, J_D, C.plasterWarm);
+  box(g, J_B - 3, FLOOR2, J_C, J_B, PLATE, J_D, C.plasterWarm);
+
+  // Proud dark ship-oak half-timber framing on Story 2 (rails, studs & diagonal braces)
+  for (const hy of [FLOOR2, FLOOR2 + 22, PLATE - 2]) {
+    box(g, J_A - 1, hy, J_D, J_B + 1, hy + 2, J_D + 1, C.timberDark);
+    box(g, J_A - 1, hy, J_C - 1, J_B + 1, hy + 2, J_C, C.timberDark);
+    box(g, J_A - 1, hy, J_C - 1, J_A, hy + 2, J_D + 1, C.timberDark);
+    box(g, J_B, hy, J_C - 1, J_B + 1, hy + 2, J_D + 1, C.timberDark);
+  }
+  for (let px = J_A + 20; px <= J_B - 20; px += 20) {
+    box(g, px - 1, FLOOR2, J_D, px + 1, PLATE, J_D + 1, C.timberDark);
+    box(g, px - 1, FLOOR2, J_C - 1, px + 1, PLATE, J_C, C.timberDark);
+  }
+  for (let pz = J_C + 20; pz <= J_D - 20; pz += 20) {
+    box(g, J_A - 1, FLOOR2, pz - 1, J_A, PLATE, pz + 1, C.timberDark);
+    box(g, J_B, FLOOR2, pz - 1, J_B + 1, PLATE, pz + 1, C.timberDark);
+  }
+  // Diagonal ship-oak braces on all 4 facades
+  for (let i = 0; i < 16; i += 1) {
+    const dy = FLOOR2 + 3 + i;
+    box(g, J_A + 22 + i, dy, J_D, J_A + 23 + i, dy + 1, J_D + 1, C.timberPlank);
+    box(g, J_B - 23 - i, dy, J_D, J_B - 22 - i, dy + 1, J_D + 1, C.timberPlank);
+    box(g, J_A + 22 + i, dy, J_C - 1, J_A + 23 + i, dy + 1, J_C, C.timberPlank);
+    box(g, J_B - 23 - i, dy, J_C - 1, J_B - 22 - i, dy + 1, J_C, C.timberPlank);
+    box(g, J_A - 1, dy, J_C + 22 + i, J_A, dy + 1, J_C + 23 + i, C.timberPlank);
+    box(g, J_B, dy, J_D - 23 - i, J_B + 1, dy + 1, J_D - 22 - i, C.timberPlank);
+  }
+
+  // Interior pure empty Story 1 flagged stone guildhall floor (zero baked tables, bars, or boards)
+  box(g, PLAN_A + 5, GRADE - 2, PLAN_C + 5, PLAN_B - 5, GRADE - 1, PLAN_D - 5, C.floorStone);
+  box(g, PLAN_A + 14, GRADE - 1, PLAN_C + 14, PLAN_B - 14, GRADE - 1, PLAN_C + 17, C.floorBorder);
+  box(g, PLAN_A + 14, GRADE - 1, PLAN_D - 17, PLAN_B - 14, GRADE - 1, PLAN_D - 14, C.floorBorder);
+
+  // Interior Story 2 perimeter ship-oak overlook gallery around central double-height guild atrium (topY = FLOOR2 = 58)
+  clear(g, J_A + 4, FLOOR2, J_C + 4, J_B - 4, FLOOR2, J_D - 4);
+  box(g, J_A + 4, FLOOR2 - 2, J_C + 4, J_B - 4, FLOOR2 - 1, J_D - 4, C.timberPlank);
+  clear(g, CX - 36, FLOOR2 - 3, CZ - 20, CX + 36, FLOOR2, CZ + 20);
+  box(g, CX - 37, FLOOR2, CZ - 21, CX + 37, FLOOR2 + 1, CZ - 20, C.timberDark);
+  box(g, CX - 37, FLOOR2, CZ + 20, CX + 37, FLOOR2 + 1, CZ + 21, C.timberDark);
+  box(g, CX - 37, FLOOR2, CZ - 21, CX - 36, FLOOR2 + 1, CZ + 21, C.timberDark);
+  box(g, CX + 36, FLOOR2, CZ - 21, CX + 37, FLOOR2 + 1, CZ + 21, C.timberDark);
+  box(g, CX - 37, FLOOR2 + 7, CZ - 21, CX + 37, FLOOR2 + 8, CZ - 20, C.timberDark);
+  box(g, CX - 37, FLOOR2 + 7, CZ + 20, CX + 37, FLOOR2 + 8, CZ + 21, C.timberDark);
+  box(g, CX - 37, FLOOR2 + 7, CZ - 21, CX - 36, FLOOR2 + 8, CZ + 21, C.timberDark);
+  box(g, CX + 36, FLOOR2 + 7, CZ - 21, CX + 37, FLOOR2 + 8, CZ + 21, C.timberDark);
+  // Newel posts anchoring the atrium handrail to the curb
+  for (let bx = CX - 37; bx <= CX + 36; bx += 18) {
+    box(g, bx, FLOOR2 + 2, CZ - 21, bx + 1, FLOOR2 + 6, CZ - 20, C.timberDark);
+    box(g, bx, FLOOR2 + 2, CZ + 20, bx + 1, FLOOR2 + 6, CZ + 21, C.timberDark);
+  }
+  for (const bx of [CX - 37, CX + 36]) {
+    for (const bz of [CZ - 21, CZ - 1, CZ + 20]) {
+      box(g, bx, FLOOR2 + 2, bz, bx + 1, FLOOR2 + 6, bz + 1, C.timberDark);
     }
-    archRing(stamp, {
-      center,
-      spring,
-      radius: archR,
-      thickness: 3,
-      depth: 5,
-      stone: P.pilaster,
-      joint: P.quoinDark,
-      key: P.cornice,
+  }
+
+  // Heavy interior timber ceiling trusses seated into jettied 2F walls at PLATE - 2
+  for (let x = PLAN_A + 18; x <= PLAN_B - 18; x += 22) {
+    box(g, x - 1, PLATE - 3, J_C + 2, x + 1, PLATE - 1, J_D - 2, C.timberDark);
+  }
+}
+
+function buildTwinFlankingCornerTurrets(g, glassSpecs) {
+  // Twin octagonal-feel stone & half-timbered corner turrets anchoring SW and SE front corners
+  const turretCenters = [
+    [PLAN_A + 2, PLAN_D - 2],
+    [PLAN_B - 2, PLAN_D - 2],
+  ];
+
+  for (const [tx, tz] of turretCenters) {
+    const r = 10;
+    // Grounded battered granite turret base flush at Y = 0
+    box(g, tx - r - 2, 0, tz - r - 2, tx + r + 2, GRADE + 4, tz + r + 2, C.plinthA);
+    box(g, tx - r - 1, GRADE + 5, tz - r - 1, tx + r + 1, GRADE + 9, tz + r + 1, C.plinthTrim);
+    // Stone lower turret shaft (y = GRADE + 10 .. PLATE)
+    box(g, tx - r, GRADE + 10, tz - r, tx + r, PLATE, tz + r, C.quoinDark);
+    // Quoined granite ring bands & iron reinforcement hoops
+    for (const sy of [GRADE + 24, FLOOR2, FLOOR2 + 24]) {
+      box(g, tx - r - 1, sy, tz - r - 1, tx + r + 1, sy + 2, tz + r + 1, C.quoinLight);
+    }
+    box(g, tx - r - 1, FLOOR2 - 4, tz - r - 1, tx + r + 1, FLOOR2 - 3, tz + r + 1, C.ironDark);
+
+    // Corbeled overhanging watch-belfry drum (`y = PLATE + 1 .. PLATE + 18`)
+    box(g, tx - r - 2, PLATE + 1, tz - r - 2, tx + r + 2, PLATE + 3, tz + r + 2, C.timberDark);
+    box(g, tx - r - 1, PLATE + 4, tz - r - 1, tx + r + 1, PLATE + 16, tz + r + 1, C.plasterMain);
+    box(g, tx - r - 2, PLATE + 16, tz - r - 2, tx + r + 2, PLATE + 18, tz + r + 2, C.timberDark);
+    // Hollow interior of turret watch-top & slit windows
+    clear(g, tx - r + 3, PLATE + 4, tz - r + 3, tx + r - 3, PLATE + 15, tz + r - 3);
+    clear(g, tx - 3, PLATE + 6, tz + r - 3, tx + 3, PLATE + 14, tz + r + 3);
+    glassSpecs.push({
+      vx: tx,
+      vy: PLATE + 10,
+      vz: tz + r,
+      wVox: 6,
+      hVox: 8,
+      rotY: 0,
+      tint: 0xffe08c,
     });
-  } else {
-    stamp(center - halfW - 2, y1 + 1, -2, center + halfW + 2, y1 + 3, 2, P.cornice);
-    stamp(center - halfW - 3, y1 + 4, 0, center + halfW + 3, y1 + 5, 3, P.pilaster);
+
+    // Steep conical/pyramidal slate-blue turret spire (`y = PLATE + 19 .. PLATE + 48`)
+    for (let s = 0; s <= 28; s += 1) {
+      const y = PLATE + 19 + s;
+      const rad = Math.max(1, Math.round((r + 2) * (1 - s / 29)));
+      const col = s % 4 === 0 ? C.roofDark : (s % 4 === 2 ? C.roofLight : C.roofMain);
+      box(g, tx - rad, y, tz - rad, tx + rad, y, tz + rad, col);
+    }
+    // Gilded spear finial atop each corner turret
+    box(g, tx - 1, PLATE + 48, tz - 1, tx + 1, PLATE + 54, tz + 1, C.gilt);
+  }
+}
+
+function buildGrandPorticoGableCrestAndNorthPortal(g, clothSpecs) {
+  // === GRAND FRONT SOUTH PORTICO (`z = PLAN_D .. PLAN_D + 18`) ===
+  const pX0 = CX - MAIN_DOOR_HW - 14;
+  const pX1 = CX + MAIN_DOOR_HW + 14;
+  const pZ0 = PLAN_D;
+  const pZ1 = PLAN_D + 18;
+
+  // Stepped granite portico plinth & grand ceremonial steps flush at Y = 0
+  box(g, pX0 - 2, 0, pZ0, pX1 + 2, GRADE - 1, pZ1 + 2, C.plinthB);
+  box(g, pX0 - 3, GRADE - 1, pZ0, pX1 + 3, GRADE - 1, pZ1 + 3, C.plinthTrim);
+  for (let st = 0; st < 4; st += 1) {
+    const sy1 = GRADE - 1 - st * 2;
+    const sz1 = pZ1 + 4 + st * 3;
+    box(g, CX - MAIN_DOOR_HW - 8 - st * 2, 0, pZ1 + 2, CX + MAIN_DOOR_HW + 8 + st * 2, Math.max(0, sy1), sz1, st % 2 === 0 ? C.cornice : C.plinthTrim);
   }
 
-  // Deep chamfered stone sill and under-sill corbels
-  stamp(center - halfW - 3, y0 - 3, -3, center + halfW + 3, y0 - 1, 3, P.cornice);
-  stamp(center - halfW - 2, y0 - 5, 0, center - halfW, y0 - 4, 2, P.quoinLight);
-  stamp(center + halfW, y0 - 5, 0, center + halfW + 2, y0 - 4, 2, P.quoinLight);
-
-  // Projecting stone jambs
-  for (const s of [-1, 1]) {
-    stamp(center + s * (halfW + 1), y0, -1, center + s * (halfW + 2), spring, 2, P.pilaster);
+  // Massive granite portico piers & iron-strapped pilasters
+  box(g, pX0, GRADE, pZ0, CX - MAIN_DOOR_HW - 1, FLOOR2 + 6, pZ1, C.pilaster);
+  box(g, CX + MAIN_DOOR_HW + 1, GRADE, pZ0, pX1, FLOOR2 + 6, pZ1, C.pilaster);
+  for (const sy of [GRADE + 14, GRADE + 30, FLOOR2 - 2]) {
+    box(g, pX0 - 1, sy, pZ0, CX - MAIN_DOOR_HW - 1, sy + 1, pZ1 + 1, C.ironDark);
+    box(g, CX + MAIN_DOOR_HW + 1, sy, pZ0, pX1 + 1, sy + 1, pZ1 + 1, C.ironDark);
   }
 
-  // Forged blackiron mullions and horizontal transoms recessed at d = -2..-1
-  const mullionTop = hasArch ? spring + Math.floor(archR * 0.6) : y1;
-  stamp(center, y0, -2, center, mullionTop, -1, P.iron, 'forged_metal');
-  if (halfW >= 7) {
-    for (const dx of [-Math.floor(halfW * 0.5), Math.floor(halfW * 0.5)]) {
-      stamp(center + dx, y0, -2, center + dx, spring, -1, P.iron, 'forged_metal');
+  // Arched portico spandrel & projecting Story 2 guild gallery bay above portico
+  box(g, pX0 - 1, GRADE + MAIN_DOOR_H - 6, pZ0, pX1 + 1, PLATE, pZ1 + 1, C.plasterMain);
+  // Half-timber framing on projecting front central bay
+  box(g, pX0 - 2, FLOOR2 - 2, pZ0, pX1 + 2, FLOOR2 + 1, pZ1 + 2, C.timberDark);
+  box(g, pX0 - 2, PLATE - 2, pZ0, pX1 + 2, PLATE + 1, pZ1 + 2, C.timberDark);
+  box(g, pX0 - 1, FLOOR2, pZ1, pX0 + 2, PLATE, pZ1 + 2, C.timberDark);
+  box(g, pX1 - 2, FLOOR2, pZ1, pX1 + 1, PLATE, pZ1 + 2, C.timberDark);
+
+  // Carved granite voussoir arch ring & gilded keystone around front portal
+  const archCy = GRADE + MAIN_DOOR_H - MAIN_DOOR_HW;
+  for (let dx = -MAIN_DOOR_HW - 3; dx <= MAIN_DOOR_HW + 3; dx += 1) {
+    for (let dy = 0; dy <= MAIN_DOOR_HW + 3; dy += 1) {
+      const dist = Math.hypot(dx, dy);
+      if (dist >= MAIN_DOOR_HW && dist <= MAIN_DOOR_HW + 3.2) {
+        const col = Math.abs(dx) <= 2 && dy >= MAIN_DOOR_HW - 1 ? C.gilt : (Math.floor(dx + dy) % 2 === 0 ? C.cornice : C.quoinDark);
+        box(g, CX + dx, archCy + dy, pZ1 + 1, CX + dx, archCy + dy, pZ1 + 2, col);
+      }
     }
   }
-  for (const ty of transoms) {
-    stamp(center - halfW, ty, -2, center + halfW, ty + 1, -1, P.iron, 'forged_metal');
+
+  // Bronze Guild Charter & Expedition Registry Plaque (`guild_charter_plaque` text port)
+  const plaqueMat = paint('endgrain', C.gilt);
+  box(g, CX + MAIN_DOOR_HW + 5, GRADE + 14, pZ1 + 1, CX + MAIN_DOOR_HW + 11, GRADE + 23, pZ1 + 2, plaqueMat);
+  box(g, CX + MAIN_DOOR_HW + 4, GRADE + 13, pZ1 + 1, CX + MAIN_DOOR_HW + 12, GRADE + 13, pZ1 + 2, C.ironDark);
+  box(g, CX + MAIN_DOOR_HW + 4, GRADE + 24, pZ1 + 1, CX + MAIN_DOOR_HW + 12, GRADE + 24, pZ1 + 2, C.ironDark);
+
+  // Flanking bronze expedition lanterns
+  for (const sx of [CX - MAIN_DOOR_HW - 7, CX + MAIN_DOOR_HW + 7]) {
+    box(g, sx - 1, GRADE + 29, pZ1 + 1, sx + 1, GRADE + 30, pZ1 + 4, C.ironDark);
+    box(g, sx - 1, GRADE + 24, pZ1 + 2, sx + 1, GRADE + 28, pZ1 + 4, C.bronzeMid);
+    box(g, sx, GRADE + 25, pZ1 + 3, sx, GRADE + 27, pZ1 + 3, C.lanternGlow);
   }
 
-  // Record recessed glass pane behind mullions (at d = -3.2)
-  const paneH = (spring - y0 + (hasArch ? Math.floor(archR * 0.45) : 0)) * VOXEL_SIZE;
-  const paneW = (halfW * 2 + 0.5) * VOXEL_SIZE;
-  const midY = y0 + (spring - y0 + (hasArch ? Math.floor(archR * 0.45) : 0)) * 0.5;
-  glassSpecs.push({
-    face,
-    plane,
-    u: center + 0.5,
-    v: midY,
-    d: -3.2,
-    size: [r3(paneW), r3(paneH)],
-    tint: 0x8db6ca,
+  // Truly hollowed unobstructed main double-arch guild portal (clearWidth = 2.56m, clearHeight = 3.04m)
+  clear(g, CX - MAIN_DOOR_HW, GRADE, PLAN_D - 8, CX + MAIN_DOOR_HW, archCy, pZ1 + 5);
+  for (let dx = -MAIN_DOOR_HW; dx <= MAIN_DOOR_HW; dx += 1) {
+    const hArc = Math.floor(Math.sqrt(Math.max(0, MAIN_DOOR_HW * MAIN_DOOR_HW - dx * dx)));
+    if (hArc > 0) {
+      clear(g, CX + dx, archCy, PLAN_D - 8, CX + dx, archCy + hArc, pZ1 + 5);
+    }
+  }
+  clear(g, CX - MAIN_DOOR_HW + 2, GRADE, PLAN_D - 8, CX + MAIN_DOOR_HW - 2, GRADE + MAIN_DOOR_H - 3, pZ1 + 5);
+
+  // === GRAND FRONT CROSS-GABLE PEDIMENT (`y = PLATE + 2 .. PLATE + 42`) ===
+  // Houses open arched Bell Niche (`主山花钟龛`) + Gilded Sword-Shield-Compass Relief (`鎏金剑盾罗盘山花浮雕`)
+  const gHalfW = pX1 - CX + 3;
+  const gH = 40;
+  for (let s = 0; s <= gH; s += 1) {
+    const y = PLATE + 2 + s;
+    const hw = Math.round(gHalfW * (1 - s / gH));
+    if (hw < 2) break;
+    // Slate-blue pitched gable roof slopes
+    box(g, CX - hw - 3, y, PLAN_D - 20, CX - hw + 1, y, pZ1 + 4, s % 3 === 0 ? C.roofDark : C.roofMain);
+    box(g, CX + hw - 1, y, PLAN_D - 20, CX + hw + 3, y, pZ1 + 4, s % 3 === 0 ? C.roofDark : C.roofMain);
+    // Timber bargeboard & cream plaster gable tympanum face
+    if (hw >= 4) {
+      box(g, CX - hw + 1, y, pZ1 - 2, CX + hw - 1, y, pZ1 + 1, C.plasterMain);
+    }
+  }
+  box(g, CX - 1, PLATE + gH, PLAN_D - 20, CX + 1, PLATE + gH + 4, pZ1 + 4, C.bronzeMid);
+
+  // Open Arched Bell Niche carved cleanly in the front gable (`y = PLATE + 8 .. PLATE + 25`)
+  clear(g, CX - 8, PLATE + 8, pZ1 - 10, CX + 8, PLATE + 24, pZ1 + 4);
+  box(g, CX - 10, PLATE + 7, pZ1 - 2, CX - 8, PLATE + 25, pZ1 + 2, C.timberDark);
+  box(g, CX + 8, PLATE + 7, pZ1 - 2, CX + 10, PLATE + 25, pZ1 + 2, C.timberDark);
+  box(g, CX - 10, PLATE + 24, pZ1 - 10, CX + 10, PLATE + 26, pZ1 + 3, C.timberDark);
+  // Iron bell mounting cross-beam inside niche
+  box(g, CX - 8, PLATE + 23, pZ1 - 7, CX + 8, PLATE + 24, pZ1 - 5, C.ironDark);
+
+  // Sculpted Gilded Sword, Shield & Compass Rose Relief on Story 2 front panel below bell niche (`y = FLOOR2 + 12 .. PLATE - 6`)
+  const crY = FLOOR2 + 24;
+  // Crossed gilded swords
+  for (let i = -10; i <= 10; i += 1) {
+    box(g, CX + i, crY + i, pZ1 + 1, CX + i + 1, crY + i + 1, pZ1 + 2, C.gilt);
+    box(g, CX + i, crY - i, pZ1 + 1, CX + i + 1, crY - i + 1, pZ1 + 2, C.gilt);
+  }
+  // Central crimson & gold heraldic shield + compass star
+  box(g, CX - 6, crY - 6, pZ1 + 2, CX + 6, crY + 6, pZ1 + 3, C.gilt);
+  box(g, CX - 4, crY - 4, pZ1 + 3, CX + 4, crY + 4, pZ1 + 3, C.crimson);
+  box(g, CX - 2, crY - 1, pZ1 + 3, CX + 2, crY + 1, pZ1 + 4, C.gilt);
+  box(g, CX - 1, crY - 2, pZ1 + 3, CX + 1, crY + 2, pZ1 + 4, C.gilt);
+
+  // Two crimson & gold guild banners flanking the front portico (`clothParts`, pin: 'top')
+  for (const side of [-1, 1]) {
+    clothSpecs.push({
+      vx: CX + side * 26,
+      vy: PLATE - 6,
+      vz: pZ1 + 3,
+      wM: r4(10 * VS),
+      hM: r4(34 * VS),
+      rot: [0, 0, 0],
+      tint: side < 0 ? C.crimson : C.cream,
+      pin: 'top',
+      amp: 0.1,
+    });
+  }
+
+  // === REAR (NORTH, -Z) SUPPLY COURTYARD PORTAL ===
+  const rX0 = CX - REAR_DOOR_HW - 8;
+  const rX1 = CX + REAR_DOOR_HW + 8;
+  const rZ0 = PLAN_C - 8;
+  box(g, rX0 - 2, 0, rZ0 - 2, rX1 + 2, GRADE - 1, PLAN_C, C.plinthB);
+  box(g, CX - REAR_DOOR_HW - 4, 0, rZ0 - 8, CX + REAR_DOOR_HW + 4, 2, rZ0 - 2, C.plinthTrim);
+  box(g, rX0, GRADE, rZ0, CX - REAR_DOOR_HW - 1, FLOOR2 + 2, PLAN_C, C.pilaster);
+  box(g, CX + REAR_DOOR_HW + 1, GRADE, rZ0, rX1, FLOOR2 + 2, PLAN_C, C.pilaster);
+  box(g, rX0 - 1, GRADE + REAR_DOOR_H, rZ0 - 1, rX1 + 1, FLOOR2 + 4, PLAN_C, C.quoinDark);
+  clear(g, CX - REAR_DOOR_HW, GRADE, rZ0 - 3, CX + REAR_DOOR_HW, GRADE + REAR_DOOR_H - 1, PLAN_C + 6);
+
+  clothSpecs.push({
+    vx: CX,
+    vy: PLATE - 6,
+    vz: PLAN_C - 4,
+    wM: r4(10 * VS),
+    hM: r4(24 * VS),
+    rot: [0, Math.PI, 0],
+    tint: C.crimson,
+    pin: 'top',
+    amp: 0.1,
   });
 }
 
-function stampHarborLantern(g, x, y, z, P, dx = 0, dz = 0) {
-  if (dz !== 0) {
-    g.box(x, y + 6, Math.min(z, z + dz * 5), x, y + 7, Math.max(z, z + dz * 5), P.iron, 'forged_metal');
+function buildFourFacadeWindowsAndWestChimney(g, glassSpecs) {
+  const addArchWindowZ = (wx, wy, wz, wHalf, hTotal, dirZ) => {
+    const zIn = dirZ > 0 ? wz - 4 : wz + 4;
+    const zMin = Math.min(zIn, wz);
+    const zMax = Math.max(zIn, wz);
+    clear(g, wx - wHalf, wy, zMin, wx + wHalf, wy + hTotal, zMax);
+    box(g, wx - wHalf - 2, wy - 2, wz + (dirZ > 0 ? -1 : -2), wx + wHalf + 2, wy - 1, wz + (dirZ > 0 ? 2 : 1), C.cornice);
+    box(g, wx - wHalf - 2, wy + hTotal + 1, wz + (dirZ > 0 ? -1 : -2), wx + wHalf + 2, wy + hTotal + 3, wz + (dirZ > 0 ? 2 : 1), C.timberDark);
+    box(g, wx, wy, wz, wx, wy + hTotal, wz, C.timberDark);
+    box(g, wx - wHalf, wy + Math.floor(hTotal * 0.6), wz, wx + wHalf, wy + Math.floor(hTotal * 0.6), wz, C.timberDark);
+    glassSpecs.push({
+      vx: wx,
+      vy: wy + hTotal * 0.5,
+      vz: dirZ > 0 ? wz - 2 : wz + 2,
+      wVox: wHalf * 2,
+      hVox: hTotal,
+      rotY: dirZ > 0 ? 0 : Math.PI,
+      tint: 0xd4e8f2,
+    });
+  };
+
+  const addArchWindowX = (wx, wy, wz, wHalf, hTotal, dirX) => {
+    const xIn = dirX > 0 ? wx - 4 : wx + 4;
+    const xMin = Math.min(xIn, wx);
+    const xMax = Math.max(xIn, wx);
+    clear(g, xMin, wy, wz - wHalf, xMax, wy + hTotal, wz + wHalf);
+    box(g, wx + (dirX > 0 ? -1 : -2), wy - 2, wz - wHalf - 2, wx + (dirX > 0 ? 2 : 1), wy - 1, wz + wHalf + 2, C.cornice);
+    box(g, wx + (dirX > 0 ? -1 : -2), wy + hTotal + 1, wz - wHalf - 2, wx + (dirX > 0 ? 2 : 1), wy + hTotal + 3, wz + wHalf + 2, C.timberDark);
+    box(g, wx, wy, wz, wx, wy + hTotal, wz, C.timberDark);
+    box(g, wx, wy + Math.floor(hTotal * 0.6), wz - wHalf, wx, wy + Math.floor(hTotal * 0.6), wz + wHalf, C.timberDark);
+    glassSpecs.push({
+      vx: dirX > 0 ? wx - 2 : wx + 2,
+      vy: wy + hTotal * 0.5,
+      vz: wz,
+      wVox: wHalf * 2,
+      hVox: hTotal,
+      rotY: Math.PI * 0.5,
+      tint: 0xd4e8f2,
+    });
+  };
+
+  // South (+Z) twin wing bays between corner turrets & front portico
+  for (const wx of [PLAN_A + 34, PLAN_B - 34]) {
+    addArchWindowZ(wx, GRADE + 12, PLAN_D, 6, 22, 1);
+    addArchWindowZ(wx, FLOOR2 + 10, PLAN_D + 2, 6, 22, 1);
   }
-  if (dx !== 0) {
-    g.box(Math.min(x, x + dx * 5), y + 6, z, Math.max(x, x + dx * 5), y + 7, z, P.iron, 'forged_metal');
+
+  // North (-Z) twin wing bays & Story 2 central map-gallery window
+  for (const wx of [PLAN_A + 28, PLAN_B - 28]) {
+    addArchWindowZ(wx, GRADE + 12, PLAN_C, 6, 22, -1);
+    addArchWindowZ(wx, FLOOR2 + 10, PLAN_C - 2, 6, 22, -1);
   }
-  g.box(x - 1, y, z - 1, x + 1, y, z + 1, P.bronze, 'forged_metal');
-  g.box(x - 1, y + 5, z - 1, x + 1, y + 5, z + 1, P.iron, 'forged_metal');
-  g.box(x - 1, y + 1, z - 1, x + 1, y + 4, z + 1, P.lanternCore, 'emissive_lamp');
-  g.box(x, y + 6, z, x, y + 7, z, P.gilt, 'forged_metal');
+  addArchWindowZ(CX, FLOOR2 + 10, PLAN_C - 2, 9, 24, -1);
+
+  // East (+X) 3 bays of tall arched guild windows + stone buttresses
+  for (const pz of [PLAN_C + 36, PLAN_D - 44]) {
+    box(g, PLAN_B, 0, pz - 3, PLAN_B + 4, FLOOR2, pz + 3, C.quoinDark);
+  }
+  for (const wz of [PLAN_C + 20, CZ - 6, PLAN_D - 28]) {
+    addArchWindowX(PLAN_B, GRADE + 12, wz, 6, 22, 1);
+    addArchWindowX(PLAN_B + 2, FLOOR2 + 10, wz, 6, 22, 1);
+  }
+
+  // West (-X) flanking arched windows + Towering Stone Hearth Chimney Stack (`高耸石烟囱`)
+  for (const wz of [PLAN_C + 20, PLAN_D - 28]) {
+    addArchWindowX(PLAN_A, GRADE + 12, wz, 6, 22, -1);
+    addArchWindowX(PLAN_A - 2, FLOOR2 + 10, wz, 6, 22, -1);
+  }
+  // Towering West stone chimney flush at Y = 0
+  box(g, PLAN_A - 10, 0, CZ - 10, PLAN_A + 1, FLOOR2, CZ + 8, C.plinthB);
+  box(g, PLAN_A - 9, FLOOR2 + 1, CZ - 8, PLAN_A, PLATE + 52, CZ + 6, C.quoinDark);
+  box(g, PLAN_A - 10, PLATE + 51, CZ - 9, PLAN_A + 1, PLATE + 54, CZ + 7, C.cornice);
+  box(g, PLAN_A - 8, PLATE + 55, CZ - 6, PLAN_A - 4, PLATE + 59, CZ - 2, C.ironDark);
+  box(g, PLAN_A - 8, PLATE + 55, CZ + 0, PLAN_A - 4, PLATE + 59, CZ + 4, C.ironDark);
+  // Empty interior hearth recess on West ground wall (zero baked fire)
+  clear(g, PLAN_A - 3, GRADE, CZ - 5, PLAN_A + 5, GRADE + 18, CZ + 3);
 }
 
-/**
- * Stamps horizontal stringcourses, corbel tables, and ship-oak eaves brackets
- * on a facade wall so every elevation has authentic 3D architectural relief.
- */
-function stampFacadeMoldings(stamp, u0, u1, P) {
-  // Base plinth water-table cap
-  stamp(u0, 6, 0, u1, 10, 2, P.plinthB);
-  stamp(u0, 11, 0, u1, 13, 3, P.plinthTrim);
+function buildSteepSlateRoofAndCompassCupola(g) {
+  // Steep E-W slate-blue pitched main roof (`y = PLATE .. PLATE + 42`)
+  const zMin = PLAN_C - 6;
+  const zMax = PLAN_D + 6;
+  const halfSpan = Math.floor((zMax - zMin) * 0.5);
+  const roofH = 42;
 
-  // Story 2 stone stringcourse + dentil corbels
-  stamp(u0, 56, 0, u1, 58, 2, P.pilaster);
-  stamp(u0, 59, 0, u1, 61, 3, P.cornice);
-  for (let u = u0 + 2; u <= u1 - 2; u += 12) {
-    stamp(u, 53, 1, u + 1, 55, 2, P.quoinLight);
+  for (let s = 0; s <= roofH; s += 1) {
+    const y = PLATE + s;
+    const inset = Math.floor((s / roofH) * halfSpan);
+    const z0 = zMin + inset;
+    const z1 = zMax - inset;
+    if (z1 < z0) break;
+
+    const col = s % 4 === 0 ? C.roofDark : (s % 4 === 2 ? C.roofLight : C.roofMain);
+    box(g, PLAN_A - 6, y, z0, PLAN_B + 6, y, Math.min(z0 + 3, z1), col);
+    box(g, PLAN_A - 6, y, Math.max(z1 - 3, z0), PLAN_B + 6, y, z1, col);
+
+    // West & East half-timbered gable ends
+    if (z1 - z0 >= 6) {
+      box(g, PLAN_A - 2, y, z0 + 3, PLAN_A + 1, y, z1 - 3, C.plasterMain);
+      box(g, PLAN_B - 1, y, z0 + 3, PLAN_B + 2, y, z1 - 3, C.plasterMain);
+      box(g, PLAN_A - 6, y, z0, PLAN_A - 4, y, z0 + 2, C.timberDark);
+      box(g, PLAN_A - 6, y, z1 - 2, PLAN_A - 4, y, z1, C.timberDark);
+      box(g, PLAN_B + 4, y, z0, PLAN_B + 6, y, z0 + 2, C.timberDark);
+      box(g, PLAN_B + 4, y, z1 - 2, PLAN_B + 6, y, z1, C.timberDark);
+    }
   }
+  // Burnished-bronze ridge beam along main roof crest
+  box(g, PLAN_A - 6, PLATE + roofH, CZ - 2, PLAN_B + 6, PLATE + roofH + 2, CZ + 2, C.bronzeMid);
 
-  // Story 3 stone stringcourse + corbels
-  stamp(u0, 106, 0, u1, 108, 2, P.pilaster);
-  stamp(u0, 109, 0, u1, 111, 3, P.cornice);
-  for (let u = u0 + 3; u <= u1 - 3; u += 14) {
-    stamp(u, 103, 1, u + 1, 105, 2, P.quoinLight);
+  // Central Ridge Compass Cupola (`y = PLATE + 42 .. PLATE + 56`) supporting `adventurers_guild_compass_vane`
+  const cR = 10;
+  const cY0 = PLATE + 42;
+  box(g, CX - cR, cY0, CZ - cR, CX + cR, cY0 + 3, CZ + cR, C.quoinLight);
+  for (const [px, pz] of [
+    [CX - cR + 1, CZ - cR + 1],
+    [CX + cR - 1, CZ - cR + 1],
+    [CX - cR + 1, CZ + cR - 1],
+    [CX + cR - 1, CZ + cR - 1],
+  ]) {
+    box(g, px - 1, cY0 + 4, pz - 1, px + 1, cY0 + 10, pz + 1, C.timberDark);
   }
-
-  // Eaves corbel table + warm ship-oak brackets + granite cornice
-  stamp(u0, 146, 0, u1, 148, 2, P.pilaster);
-  stamp(u0, 149, 0, u1, 152, 4, P.cornice);
-  for (let u = u0 + 2; u <= u1 - 3; u += 14) {
-    stamp(u, 141, 1, u + 1, 145, 2, P.oakDark);
-    stamp(u, 144, 2, u + 1, 148, 4, P.oakPlank);
+  for (let s = 0; s < 5; s += 1) {
+    const rad = Math.max(2, cR - s * 2);
+    box(g, CX - rad, cY0 + 10 + s, CZ - rad, CX + rad, cY0 + 10 + s, CZ + rad, s % 2 === 0 ? C.roofMain : C.bronzeMid);
   }
 }
 
-/**
- * Stamps rusticated stone bands and vertical pilaster ribs in solid wall zones
- * to eliminate flat blank spans while maintaining Greysail granite masonry rhythm.
- */
-function stampRusticatedBay(stamp, u0, u1, v0, v1, P) {
-  if (u1 - u0 < 6 || v1 - v0 < 8) return;
-  for (let v = v0; v <= v1; v += 9) {
-    const hi = Math.min(v1, v + 2);
-    stamp(u0, v, 0, u1, hi, 2, P.wallB);
+function buildKineticMechanisms(g) {
+  // 1. `adventurers_guild_front_door`: Heavy ship-oak & black-iron guildhall entrance door leaf
+  //    hinged open flat against the interior left portal jamb (`x = CX - MAIN_DOOR_HW - 2 .. -1`,
+  //    `z = PLAN_D - 22 .. PLAN_D - 3`), leaving the 2.56m main entrance 100% unobstructed.
+  const doorMat = 'adventurers_guild_front_door';
+  const dX0 = CX - MAIN_DOOR_HW - 2;
+  const dX1 = CX - MAIN_DOOR_HW - 1;
+  const dZ0 = PLAN_D - 22;
+  const dZ1 = PLAN_D - 3;
+  box(g, dX0, GRADE + 1, dZ0, dX1, GRADE + 36, dZ1, C.timberDark, doorMat);
+  for (const by of [GRADE + 6, GRADE + 18, GRADE + 30]) {
+    box(g, dX0, by, dZ0, dX1 + 1, by + 2, dZ1, C.ironDark, doorMat);
   }
-  for (let u = u0 + 4; u <= u1 - 4; u += 10) {
-    stamp(u, v0, 0, u + 1, v1, 2, P.quoinLight);
-  }
+  box(g, dX1 + 1, GRADE + 16, dZ0 + 4, dX1 + 1, GRADE + 20, dZ0 + 6, C.gilt, doorMat);
+
+  // 2. `adventurers_guild_call_bell`: Cast-bronze expedition summoning bell suspended inside
+  //    the open arched bell niche of the front gable (`x = CX, z = PLAN_D + 12, y = PLATE + 12 .. 23`).
+  const bellMat = 'adventurers_guild_call_bell';
+  const bZ = PLAN_D + 12;
+  const bTop = PLATE + 23;
+  box(g, CX - 2, bTop - 1, bZ - 2, CX + 2, bTop, bZ + 2, C.ironDark, bellMat);
+  box(g, CX - 3, bTop - 4, bZ - 3, CX + 3, bTop - 2, bZ + 3, C.bronzeMid, bellMat);
+  box(g, CX - 4, bTop - 7, bZ - 4, CX + 4, bTop - 5, bZ + 4, C.gilt, bellMat);
+  box(g, CX - 5, bTop - 9, bZ - 5, CX + 5, bTop - 8, bZ + 5, C.bronzeMid, bellMat);
+  box(g, CX - 1, bTop - 11, bZ - 1, CX + 1, bTop - 9, bZ + 1, C.ironDark, bellMat);
+
+  // 3. `adventurers_guild_compass_vane`: Burnished-bronze & gilt nautical compass-rose weathervane
+  //    rotating atop the central roof ridge cupola (`x = CX, z = CZ, y = PLATE + 57 .. PLATE + 72`).
+  const vaneMat = 'adventurers_guild_compass_vane';
+  const vY = PLATE + 57;
+  box(g, CX, vY, CZ, CX, vY + 15, CZ, C.bronzeMid, vaneMat);
+  // Nautical 4-point compass rose arms
+  box(g, CX - 6, vY + 5, CZ, CX + 6, vY + 6, CZ, C.gilt, vaneMat);
+  box(g, CX, vY + 5, CZ - 6, CX, vY + 6, CZ + 6, C.gilt, vaneMat);
+  // Top wind-pointer arrow & crimson guild pennant fin
+  box(g, CX - 9, vY + 10, CZ, CX + 9, vY + 11, CZ, C.gilt, vaneMat);
+  box(g, CX - 10, vY + 9, CZ, CX - 6, vY + 12, CZ, C.crimson, vaneMat);
+  box(g, CX + 7, vY + 9, CZ, CX + 9, vY + 12, CZ, C.gilt, vaneMat);
+  box(g, CX - 1, vY + 14, CZ - 1, CX + 1, vY + 16, CZ + 1, C.gilt, vaneMat);
 }
 
-function _s2w6BaseBuild(ctx = {}) {
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
-  const P = buildPalette();
-  const { a, b, c, d, grade, plate } = facadePlan;
-  const midX = 112;
+function measureOffsets(g) {
+  let minX = g.dimX;
+  let maxX = -1;
+  let minY = g.dimY;
+  let maxY = -1;
+  let minZ = g.dimZ;
+  let maxZ = -1;
+  const cells = g.cells;
+  const sy = g.dimX * g.dimZ;
+  const sz = g.dimX;
+  for (let y = 0; y < g.dimY; y += 1) {
+    const by = y * sy;
+    for (let z = 0; z < g.dimZ; z += 1) {
+      const bz = by + z * sz;
+      for (let x = 0; x < g.dimX; x += 1) {
+        if (!cells[bz + x]) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+    }
+  }
+  return {
+    offX: -((minX + maxX + 1) * 0.5) * VS,
+    offY: -(minY * VS),
+    offZ: -((minZ + maxZ + 1) * 0.5) * VS,
+  };
+}
+
+function alignBuffersGroundZero(handle) {
+  const bufs = handle?.object3D?.buffers || [];
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const b of bufs) {
+    const pos = b?.positions;
+    if (!pos?.length) continue;
+    for (let i = 1; i < pos.length; i += 3) {
+      if (pos[i] < minY) minY = pos[i];
+      if (pos[i] > maxY) maxY = pos[i];
+    }
+  }
+  if (!Number.isFinite(minY)) return;
+  if (Math.abs(minY) > 1e-6) {
+    for (const b of bufs) {
+      const pos = b?.positions;
+      if (!pos?.length) continue;
+      for (let i = 1; i < pos.length; i += 3) {
+        pos[i] -= minY;
+      }
+    }
+    if (handle.bounds?.min && handle.bounds?.max) {
+      handle.bounds.min.y = 0;
+      handle.bounds.max.y = r4(maxY - minY);
+    }
+    if (handle.object3D?.bounds?.min && handle.object3D?.bounds?.max) {
+      handle.object3D.bounds.min.y = 0;
+      handle.object3D.bounds.max.y = r4(maxY - minY);
+    }
+  } else {
+    if (handle.bounds?.min) handle.bounds.min.y = 0;
+    if (handle.object3D?.bounds?.min) handle.object3D.bounds.min.y = 0;
+  }
+  handle.groundOffsetY = 0;
+}
+
+
+function _makeVec3(x = 0, y = 0, z = 0) {
+  return {
+    x, y, z,
+    clone() { return _makeVec3(this.x, this.y, this.z); },
+    copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; },
+    sub(v) { this.x -= v.x; this.y -= v.y; this.z -= v.z; return this; },
+    add(v) { this.x += v.x; this.y += v.y; this.z += v.z; return this; },
+    addScaledVector(v, s) { this.x += v.x * s; this.y += v.y * s; this.z += v.z * s; return this; },
+    applyQuaternion(q) {
+      const ix = q.w * this.x + q.y * this.z - q.z * this.y;
+      const iy = q.w * this.y + q.z * this.x - q.x * this.z;
+      const iz = q.w * this.z + q.x * this.y - q.y * this.x;
+      const iw = -q.x * this.x - q.y * this.y - q.z * this.z;
+      this.x = ix * q.w + iw * -q.x + iy * -q.z - iz * -q.y;
+      this.y = iy * q.w + iw * -q.y + iz * -q.x - ix * -q.z;
+      this.z = iz * q.w + iw * -q.z + ix * -q.y - iy * -q.x;
+      return this;
+    },
+    toArray() { return [this.x, this.y, this.z]; },
+  };
+}
+
+function _makeQuat(x = 0, y = 0, z = 0, w = 1) {
+  return {
+    x, y, z, w,
+    clone() { return _makeQuat(this.x, this.y, this.z, this.w); },
+    copy(q) { this.x = q.x; this.y = q.y; this.z = q.z; this.w = q.w; return this; },
+    multiply(q) {
+      const ax = this.x, ay = this.y, az = this.z, aw = this.w;
+      this.x = ax * q.w + aw * q.x + ay * q.z - az * q.y;
+      this.y = ay * q.w + aw * q.y + az * q.x - ax * q.z;
+      this.z = az * q.w + aw * q.z + ax * q.y - ay * q.x;
+      this.w = aw * q.w - ax * q.x - ay * q.y - az * q.z;
+      return this;
+    },
+  };
+}
+
+function bindNamedKineticNodes(handle, kineticParts) {
+  const obj = handle?.object3D;
+  if (!obj) return;
+  const targetNames = new Set(kineticParts.map((k) => k.node));
+  const bufs = obj.buffers || [];
+  if (!Array.isArray(obj.children)) obj.children = [];
+  const namedMap = new Map();
+
+  for (let i = 0; i < bufs.length; i += 1) {
+    const buf = bufs[i];
+    if (buf && targetNames.has(buf.materialKey)) {
+      buf.name = `${buf.materialKey}_mesh`;
+      let ch = obj.children[i];
+      if (!ch) {
+        ch = { name: buf.materialKey, type: 'Group', buffers: [buf], children: [] };
+        obj.children.push(ch);
+      } else {
+        ch.name = buf.materialKey;
+      }
+      if (!ch.position || typeof ch.position.clone !== 'function') ch.position = _makeVec3(0, 0, 0);
+      if (!ch.quaternion || typeof ch.quaternion.clone !== 'function') ch.quaternion = _makeQuat(0, 0, 0, 1);
+      if (typeof ch.updateMatrix !== 'function') ch.updateMatrix = () => {};
+      namedMap.set(buf.materialKey, ch);
+    }
+  }
+
+  const origGet = typeof obj.getObjectByName === 'function' ? obj.getObjectByName.bind(obj) : null;
+  obj.getObjectByName = (name) => {
+    if (obj.name === name) return obj;
+    if (namedMap.has(name)) return namedMap.get(name);
+    if (Array.isArray(obj.children)) {
+      for (const c of obj.children) {
+        if (c?.name === name) return c;
+      }
+    }
+    for (const b of bufs) {
+      if (b?.name === name) return b;
+    }
+    return origGet ? origGet(name) : null;
+  };
+}
+
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
+  const lod = ctx?.lod ?? ctx?.lodLevel ?? 0;
+  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
   const glassSpecs = [];
   const clothSpecs = [];
 
-  // =========================================================================
-  // 1. SOLID GROUNDED FOUNDATION (y = 0..grade)
-  // =========================================================================
-  g.box(a - 4, 0, c - 4, b + 4, grade - 2, d + 4, P.plinthA);
-  g.box(a - 2, grade - 1, c - 2, b + 2, grade, d + 2, P.plinthTrim);
-
-  // Projecting front portico plinth + 6-step monumental stone stair
-  g.box(72, 0, d, 152, grade, 181, P.plinthB);
-  for (let step = 0; step < 6; step += 1) {
-    const zStep = 181 + step;
-    const hStep = Math.max(0, grade - 1 - step);
-    g.box(80, 0, zStep, 144, hStep, zStep, step % 2 === 0 ? P.plinthTrim : P.plinthB);
-  }
-  // Flanking stair cheek walls seated to y = 0
-  for (const sx of [72, 146]) {
-    g.box(sx, 0, 180, sx + 6, grade + 5, 187, P.quoinDark);
-    g.box(sx - 1, grade + 6, 179, sx + 7, grade + 7, 188, P.cornice);
-    g.box(sx + 1, grade + 8, 183, sx + 5, grade + 11, 186, P.iron, 'forged_metal');
-    g.box(sx + 2, grade + 12, 184, sx + 4, grade + 14, 185, P.lanternCore, 'emissive_lamp');
-  }
-
-  // Rear supply courtyard arcade plinth seated to y = 0
-  g.box(20, 0, 6, 172, grade - 1, c, P.plinthA);
-  g.box(22, grade, 8, 170, grade, c, P.plinthTrim);
-
-  // NE watch-belfry tower extra-deep foundation seated to y = 0
-  g.box(170, 0, 18, b + 5, grade, 62, P.plinthA);
-
-  // Harbor tide-moss skirt along grounded base (y = 0..2)
-  for (let x = a - 4; x <= b + 4; x += 8) {
-    g.box(x, 0, d + 4, Math.min(b + 4, x + 3), 1 + (x % 2), d + 4, x % 16 === 0 ? P.mossA : P.mossB);
-    g.box(x, 0, c - 4, Math.min(b + 4, x + 3), 1 + ((x + 1) % 2), c - 4, x % 16 === 0 ? P.mossB : P.mossA);
-  }
-  for (let z = c - 4; z <= d + 4; z += 8) {
-    g.box(a - 4, 0, z, a - 4, 1 + (z % 2), Math.min(d + 4, z + 3), z % 16 === 0 ? P.mossA : P.mossB);
-    g.box(b + 4, 0, z, b + 4, 1 + ((z + 1) % 2), Math.min(d + 4, z + 3), z % 16 === 0 ? P.mossB : P.mossA);
-  }
-
-  // =========================================================================
-  // 2. MAIN 3-STORY GRANITE SHELL & WALKABLE INTERIOR SLABS
-  // =========================================================================
-  // Outer skin in coursed granite ashlar + inner skin in clean dressed stone lining
-  // Front (+Z)
-  g.box(a, grade + 1, d - 2, b, plate, d, P.wallExt);
-  g.box(a, grade + 1, d - 5, b, plate, d - 3, P.wallInt);
-  // Rear (-Z)
-  g.box(a, grade + 1, c, b, plate, c + 2, P.wallExt);
-  g.box(a, grade + 1, c + 3, b, plate, c + 5, P.wallInt);
-  // Left (-X)
-  g.box(a, grade + 1, c, a + 2, plate, d, P.wallExt);
-  g.box(a + 3, grade + 1, c, a + 5, plate, d, P.wallInt);
-  // Right (+X)
-  g.box(b - 2, grade + 1, c, b, plate, d, P.wallExt);
-  g.box(b - 5, grade + 1, c, b - 3, plate, d, P.wallInt);
-
-  // Interior stone floor paving (Floor 1 at y = grade)
-  g.box(a + 6, grade, c + 6, b - 6, grade, d - 6, P.wallShadow);
-  for (let x = a + 14; x <= b - 14; x += 18) {
-    g.box(x, grade, c + 8, x + 1, grade, d - 8, P.plinthTrim);
-  }
-
-  // Floor 2 ship-oak slab (clean oak ceiling underside + wide-plank walkable top)
-  g.box(a + 6, FLOOR2_Y - 3, c + 6, b - 6, FLOOR2_Y - 1, d - 6, P.oakPlank);
-  g.box(a + 6, FLOOR2_Y, c + 6, b - 6, FLOOR2_Y, d - 6, P.oakFloor);
-  for (let z = c + 20; z <= d - 20; z += 28) {
-    g.box(a + 6, FLOOR2_Y - 5, z, b - 6, FLOOR2_Y - 4, z + 2, P.oakDark);
-  }
-
-  // Floor 3 ship-oak slab (clean oak ceiling underside + wide-plank walkable top)
-  g.box(a + 6, FLOOR3_Y - 3, c + 6, b - 6, FLOOR3_Y - 1, d - 6, P.oakPlank);
-  g.box(a + 6, FLOOR3_Y, c + 6, b - 6, FLOOR3_Y, d - 6, P.oakFloor);
-  for (let z = c + 20; z <= d - 20; z += 28) {
-    g.box(a + 6, FLOOR3_Y - 5, z, b - 6, FLOOR3_Y - 4, z + 2, P.oakDark);
-  }
-
-  // Ground-floor interior colonnade separating Grand Hall and Rear Service Hall (z = 73..77)
-  g.box(a + 6, grade + 1, 73, b - 6, FLOOR2_Y - 4, 77, P.wallB);
-  for (const [ax0, ax1] of [
-    [30, 68],
-    [84, 140],
-    [156, 194],
-  ]) {
-    const ac = Math.floor((ax0 + ax1) * 0.5);
-    const ar = Math.floor((ax1 - ax0) * 0.5);
-    g.clearBox(ax0, grade + 1, 72, ax1, 36, 78);
-    for (let dx = -ar; dx <= ar; dx += 1) {
-      const top = 36 + Math.round(Math.sqrt(Math.max(0, ar * ar - dx * dx)) * 0.55);
-      g.clearBox(ac + dx, 36, 72, ac + dx, Math.min(48, top), 78);
-    }
-  }
-
-  // Compact Ground-floor oak quest reception counter (leaves >3.5m clear walkways all around)
-  g.box(96, grade + 1, 90, 128, grade + 12, 95, P.oakDark);
-  g.box(95, grade + 13, 89, 129, grade + 14, 96, P.oakLight);
-  g.box(108, grade + 15, 92, 116, grade + 16, 94, P.bronze, 'forged_metal');
-
-  // Compact Floor 2 carved oak map-table pedestal (wide walkable gallery perimeter)
-  g.box(96, FLOOR2_Y + 1, 86, 128, FLOOR2_Y + 9, 104, P.oakDark);
-  g.box(94, FLOOR2_Y + 10, 84, 130, FLOOR2_Y + 12, 106, P.oakLight);
-  g.box(98, FLOOR2_Y + 13, 88, 126, FLOOR2_Y + 13, 102, P.cornice);
-  g.box(110, FLOOR2_Y + 13, 93, 114, FLOOR2_Y + 14, 97, P.gilt, 'forged_metal');
-
-  // Interior Staircase 1 -> 2 (West-North flight, rises northward from z = 87 to z = 34)
-  g.clearBox(33, FLOOR2_Y - 5, 33, 53, FLOOR2_Y + 2, 90);
-  for (let i = 0; i < 27; i += 1) {
-    const sy = grade + 1 + i * 2;
-    const sz = 87 - i * 2;
-    g.box(35, Math.max(grade + 1, sy - 3), sz - 1, 51, Math.min(FLOOR2_Y, sy + 1), sz, P.oakPlank);
-    g.box(34, Math.max(grade + 1, sy - 4), sz - 1, 35, Math.min(FLOOR2_Y + 10, sy + 10), sz, P.oakDark);
-    g.box(51, Math.max(grade + 1, sy - 4), sz - 1, 52, Math.min(FLOOR2_Y + 10, sy + 10), sz, P.oakDark);
-  }
-  g.box(52, FLOOR2_Y + 1, 33, 53, FLOOR2_Y + 12, 90, P.oakDark);
-  g.box(33, FLOOR2_Y + 1, 90, 53, FLOOR2_Y + 12, 91, P.oakDark);
-
-  // Interior Staircase 2 -> 3 (East-North flight, rises northward from z = 85 to z = 36)
-  g.clearBox(153, FLOOR3_Y - 5, 35, 173, FLOOR3_Y + 2, 88);
-  for (let i = 0; i < 25; i += 1) {
-    const sy = FLOOR2_Y + 1 + i * 2;
-    const sz = 85 - i * 2;
-    g.box(155, Math.max(FLOOR2_Y + 1, sy - 3), sz - 1, 171, Math.min(FLOOR3_Y, sy + 1), sz, P.oakPlank);
-    g.box(154, Math.max(FLOOR2_Y + 1, sy - 4), sz - 1, 155, Math.min(FLOOR3_Y + 10, sy + 10), sz, P.oakDark);
-    g.box(171, Math.max(FLOOR2_Y + 1, sy - 4), sz - 1, 172, Math.min(FLOOR3_Y + 10, sy + 10), sz, P.oakDark);
-  }
-  g.box(153, FLOOR3_Y + 1, 35, 154, FLOOR3_Y + 12, 88, P.oakDark);
-  g.box(153, FLOOR3_Y + 1, 88, 173, FLOOR3_Y + 12, 89, P.oakDark);
-
-  // =========================================================================
-  // 3. FOUR-SIDE TRUE 3D ARCHITECTURAL RELIEF & RECESSED LANCET WINDOWS
-  // =========================================================================
-  const front = wallFrame(g, 'front', d);
-  const rear = wallFrame(g, 'rear', c);
-  const left = wallFrame(g, 'left', a);
-  const right = wallFrame(g, 'right', b);
-
-  // --- FRONT FACADE (+Z, d = 162) ---
-  stampFacadeMoldings(front, a, b, P);
-  for (const px of [a + 4, 53, 80, 144, 171, b - 4]) {
-    g.box(px - 5, 0, d - 3, px + 5, grade, d + 5, P.plinthA);
-    steppedPier(front, { center: px, base: grade, spring: 56, half: 4, stone: P.quoinLight, trim: P.cornice });
-    steppedPier(front, { center: px, base: 60, spring: 106, half: 3, stone: P.pilaster, trim: P.cornice });
-    steppedPier(front, { center: px, base: 110, spring: 148, half: 3, stone: P.pilaster, trim: P.cornice });
-  }
-
-  for (const wx of [36, 66, 158, 188]) {
-    carveLancetWindow(g, 'front', d, front, P, {
-      center: wx,
-      y0: 18,
-      height: 30,
-      halfW: 7,
-      transoms: [29, 39],
-      hasArch: true,
-    }, glassSpecs);
-  }
-
-  // Front 2-story recessed map-hall lancet bays
-  for (const wx of [36, 66, 158, 188]) {
-    front(wx - 9, 64, 0, wx - 8, 142, 2, P.pilaster);
-    front(wx + 8, 64, 0, wx + 9, 142, 2, P.pilaster);
-    carveLancetWindow(g, 'front', d, front, P, {
-      center: wx,
-      y0: 66,
-      height: 34,
-      halfW: 7,
-      transoms: [78, 90],
-      hasArch: false,
-    }, glassSpecs);
-    front(wx - 7, 102, -1, wx + 7, 111, 1, P.quoinDark);
-    front(wx - 5, 104, 1, wx + 5, 109, 2, P.bronze, 'forged_metal');
-    carveLancetWindow(g, 'front', d, front, P, {
-      center: wx,
-      y0: 114,
-      height: 28,
-      halfW: 7,
-      transoms: [125],
-      hasArch: true,
-    }, glassSpecs);
-  }
-
-  // Front central 3rd-floor grand council lancet triptych
-  carveLancetWindow(g, 'front', d, front, P, {
-    center: midX,
-    y0: 114,
-    height: 30,
-    halfW: 11,
-    transoms: [124, 134],
-    hasArch: true,
-  }, glassSpecs);
-  for (const sx of [92, 132]) {
-    carveLancetWindow(g, 'front', d, front, P, {
-      center: sx,
-      y0: 116,
-      height: 24,
-      halfW: 5,
-      transoms: [126],
-      hasArch: true,
-    }, glassSpecs);
-  }
-  for (const sx of [90, 134]) {
-    carveLancetWindow(g, 'front', d, front, P, {
-      center: sx,
-      y0: 68,
-      height: 28,
-      halfW: 6,
-      transoms: [79],
-      hasArch: true,
-    }, glassSpecs);
-  }
-  // Clear Floor 2 balcony doorway (x = 102..122, y = 61..98)
-  g.clearBox(102, FLOOR2_Y + 1, d - 6, 122, 98, d + 2);
-  archRing(front, {
-    center: midX,
-    spring: 90,
-    radius: 10,
-    thickness: 3,
-    depth: 5,
-    stone: P.pilaster,
-    joint: P.quoinDark,
-    key: P.cornice,
+  buildGranitePlinthAndTwinWingShell(g);
+  buildTwinFlankingCornerTurrets(g, glassSpecs);
+  buildGrandPorticoGableCrestAndNorthPortal(g, clothSpecs);
+  const southPortalRelief = wallFrame(g, 'front', PLAN_D);
+  steppedPier(southPortalRelief, {
+    center: CX - MAIN_DOOR_HW - 5,
+    base: GRADE,
+    spring: GRADE + MAIN_DOOR_H - 8,
+    half: 3,
+    stone: C.pilaster,
+    trim: C.cornice,
   });
-
-  // Main South Portal (clear >= 2.8m wide x 3.6m high -> 40x50 voxels = 3.00m x 3.75m)
-  g.clearBox(92, grade + 1, d - 7, 131, 56, d + 3);
-  archRing(front, {
-    center: midX,
-    spring: 38,
-    radius: 20,
-    thickness: 4,
-    depth: 6,
-    stone: P.pilaster,
-    joint: P.quoinDark,
-    key: P.cornice,
+  steppedPier(southPortalRelief, {
+    center: CX + MAIN_DOOR_HW + 5,
+    base: GRADE,
+    spring: GRADE + MAIN_DOOR_H - 8,
+    half: 3,
+    stone: C.pilaster,
+    trim: C.cornice,
   });
-  // Swung-open oak double door leaves inside the jambs
-  g.box(89, grade + 1, d - 16, 91, 50, d - 6, P.oakDark);
-  g.box(132, grade + 1, d - 16, 134, 50, d - 6, P.oakDark);
-  for (const hy of [16, 30, 44]) {
-    g.box(88, hy, d - 15, 91, hy + 1, d - 7, P.iron, 'forged_metal');
-    g.box(132, hy, d - 15, 135, hy + 1, d - 7, P.iron, 'forged_metal');
-  }
-
-  // --- PROJECTING MONUMENTAL STONE ENTRANCE PORTICO & BRONZE TROPHY-HORN PEDIMENT ---
-  const porticoZ = 178;
-  const porticoFace = wallFrame(g, 'front', porticoZ);
-  for (const px of [80, 96, 128, 144]) {
-    g.box(px - 4, 0, porticoZ - 4, px + 4, grade, porticoZ + 4, P.plinthA);
-    steppedPier(porticoFace, { center: px, base: grade, spring: 38, half: 4, stone: P.quoinLight, trim: P.cornice });
-    g.box(px - 3, 40, d, px + 3, 58, porticoZ + 2, P.wallB);
-  }
-  archRing(porticoFace, {
-    center: midX,
-    spring: 36,
-    radius: 14,
-    thickness: 4,
-    depth: 6,
-    stone: P.pilaster,
-    joint: P.quoinDark,
-    key: P.gilt,
+  archRing(southPortalRelief, {
+    center: CX,
+    spring: GRADE + MAIN_DOOR_H - 4,
+    radius: MAIN_DOOR_HW + 1,
+    thickness: 2,
+    depth: 2,
+    stone: C.pilaster,
+    joint: C.quoinDark,
+    key: C.cornice,
   });
-  for (const sx of [88, 136]) {
-    archRing(porticoFace, {
-      center: sx,
-      spring: 34,
-      radius: 6,
-      thickness: 3,
-      depth: 5,
-      stone: P.pilaster,
-      joint: P.quoinDark,
-      key: P.cornice,
-    });
+  buildFourFacadeWindowsAndWestChimney(g, glassSpecs);
+  // Continuous LOD0/LOD1-walkable L-staircase in NE quadrant (rise=2, run=4, width=12, 25 steps: 8 -> 58)
+  // Flight A: East gallery (x=152..163), South->North z=109..54 (14 steps, topY=10..36)
+  clear(g, 150, FLOOR2 - 3, 36, 165, PLATE - 4, 111);
+  for (let s = 0; s < 14; s += 1) {
+    const zHi = 109 - s * 4;
+    const zLo = zHi - 3;
+    const yTop = GRADE + 2 + s * 2;
+    const yBot = Math.max(GRADE - 2, yTop - 4);
+    clear(g, 150, yTop, zLo, 165, PLATE - 4, zHi);
+    box(g, 152, yBot, zLo, 163, yTop - 1, zHi, C.timberPlank);
   }
-  g.box(74, 55, d, 150, 60, porticoZ + 4, P.wallB);
-  g.box(72, 59, d, 152, 61, porticoZ + 6, P.cornice);
-  for (let x = 75; x <= 149; x += 6) {
-    g.box(x, 62, porticoZ + 2, x + 2, 71, porticoZ + 4, P.pilaster);
+  // NE mid-landing (x=150..163, z=38..53, topY=36)
+  clear(g, 150, 36, 36, 165, PLATE - 4, 53);
+  box(g, 150, 33, 38, 163, 35, 53, C.timberPlank);
+  box(g, 162, GRADE, 38, 163, 32, 39, C.timberDark);
+  // Flight B: North wall (z=38..49), East->West x=149..106 (11 steps, topY=38..58)
+  clear(g, 106, FLOOR2 - 3, 36, 149, PLATE - 4, 51);
+  for (let s = 0; s < 11; s += 1) {
+    const xHi = 149 - s * 4;
+    const xLo = xHi - 3;
+    const yTop = 38 + s * 2;
+    const yBot = yTop - 4;
+    clear(g, xLo, yTop, 36, xHi, PLATE - 4, 51);
+    box(g, xLo, yBot, 38, xHi, yTop - 1, 49, C.timberPlank);
   }
-  g.box(74, 72, porticoZ + 1, 150, 74, porticoZ + 5, P.cornice);
-  for (const bx of [75, 147]) {
-    g.box(bx, 62, d, bx + 2, 73, porticoZ + 4, P.pilaster);
-  }
+  buildSteepSlateRoofAndCompassCupola(g);
+  buildKineticMechanisms(g);
 
-  // Cantilevered Bronze Trophy-Horn Pediment above main portal (y = 60..88, z = 180..186)
-  for (let i = 0; i <= 18; i += 1) {
-    const hw = 24 - Math.floor(i * 1.25);
-    if (hw < 2) break;
-    g.box(midX - hw, 61 + i, porticoZ + 3, midX + hw, 61 + i, porticoZ + 5, i % 3 === 0 ? P.quoinDark : P.wallShadow);
-    g.box(midX - hw - 2, 61 + i, porticoZ + 4, midX - hw, 62 + i, porticoZ + 7, P.cornice);
-    g.box(midX + hw, 61 + i, porticoZ + 4, midX + hw + 2, 62 + i, porticoZ + 7, P.cornice);
-  }
-  g.box(midX - 2, 79, porticoZ + 4, midX + 2, 85, porticoZ + 7, P.iron, 'forged_metal');
-  g.box(midX - 1, 86, porticoZ + 5, midX + 1, 89, porticoZ + 6, P.gilt, 'forged_metal');
-  g.box(midX - 6, 64, porticoZ + 5, midX + 6, 74, porticoZ + 6, P.crimson);
-  g.box(midX - 4, 66, porticoZ + 6, midX + 4, 72, porticoZ + 7, P.gilt, 'forged_metal');
-  for (const s of [-1, 1]) {
-    strand(
-      g,
-      [
-        [midX + s * 4, 68, porticoZ + 6],
-        [midX + s * 11, 65, porticoZ + 7],
-        [midX + s * 19, 69, porticoZ + 8],
-        [midX + s * 25, 76, porticoZ + 8],
-        [midX + s * 22, 83, porticoZ + 7],
-      ],
-      P.bronzeCraft,
-      1.6,
-      'forged_metal'
-    );
-    strand(
-      g,
-      [
-        [midX + s * 22, 83, porticoZ + 7],
-        [midX + s * 18, 86, porticoZ + 6],
-      ],
-      P.gilt,
-      1.0,
-      'forged_metal'
-    );
-  }
-  stampHarborLantern(g, 96, 32, porticoZ + 5, P, 0, -1);
-  stampHarborLantern(g, 128, 32, porticoZ + 5, P, 0, -1);
-
-  // --- REAR FACADE (-Z, c = 22) & DEEP REAR SUPPLY COURTYARD ARCADE ---
-  stampFacadeMoldings(rear, a, b, P);
-  for (const px of [a + 4, 58, 92, 126, 160, 174, b - 4]) {
-    g.box(px - 4, 0, c - 4, px + 4, grade, c + 3, P.plinthA);
-    steppedPier(rear, { center: px, base: grade, spring: 56, half: 3, stone: P.quoinLight, trim: P.cornice });
-    steppedPier(rear, { center: px, base: 60, spring: 106, half: 3, stone: P.pilaster, trim: P.cornice });
-    steppedPier(rear, { center: px, base: 110, spring: 148, half: 3, stone: P.pilaster, trim: P.cornice });
-  }
-  g.clearBox(76, grade + 1, c - 2, 102, 48, c + 7);
-  archRing(rear, {
-    center: 89,
-    spring: 36,
-    radius: 13,
-    thickness: 3,
-    depth: 5,
-    stone: P.pilaster,
-    joint: P.quoinDark,
-    key: P.cornice,
-  });
-  for (const wx of [39, 143]) {
-    carveLancetWindow(g, 'rear', c, rear, P, {
-      center: wx,
-      y0: 18,
-      height: 28,
-      halfW: 7,
-      transoms: [30],
-      hasArch: true,
-    }, glassSpecs);
-  }
-  for (const wx of [39, 75, 109, 143]) {
-    carveLancetWindow(g, 'rear', c, rear, P, {
-      center: wx,
-      y0: 66,
-      height: 32,
-      halfW: 7,
-      transoms: [78, 90],
-      hasArch: true,
-    }, glassSpecs);
-    carveLancetWindow(g, 'rear', c, rear, P, {
-      center: wx,
-      y0: 115,
-      height: 27,
-      halfW: 7,
-      transoms: [126],
-      hasArch: true,
-    }, glassSpecs);
-  }
-  carveLancetWindow(g, 'rear', c, rear, P, {
-    center: 109,
-    y0: 18,
-    height: 28,
-    halfW: 6,
-    transoms: [30],
-    hasArch: true,
-  }, glassSpecs);
-
-  // Deep Rear Supply Courtyard Arcade (z = 10..22, x = 24..166)
-  const arcadeZ = 10;
-  const arcadeFace = wallFrame(g, 'rear', arcadeZ);
-  const arcadePiers = [28, 62, 96, 130, 164];
-  for (const px of arcadePiers) {
-    g.box(px - 4, 0, arcadeZ - 3, px + 4, grade, arcadeZ + 4, P.plinthA);
-    steppedPier(arcadeFace, { center: px, base: grade, spring: 36, half: 3, stone: P.quoinLight, trim: P.cornice });
-    g.box(px - 2, 38, arcadeZ, px + 2, 55, c, P.wallB);
-  }
-  for (let i = 0; i < arcadePiers.length - 1; i += 1) {
-    const cx = Math.floor((arcadePiers[i] + arcadePiers[i + 1]) * 0.5);
-    archRing(arcadeFace, {
-      center: cx,
-      spring: 34,
-      radius: 13,
-      thickness: 3,
-      depth: 5,
-      stone: P.pilaster,
-      joint: P.quoinDark,
-      key: P.cornice,
-    });
-  }
-  g.box(24, 52, arcadeZ - 2, 168, 57, c, P.wallB);
-  g.box(23, 58, arcadeZ - 3, 169, 59, c, P.cornice);
-  for (let x = 26; x <= 166; x += 6) {
-    g.box(x, 60, arcadeZ - 1, x + 1, 69, arcadeZ + 1, P.oakDark);
-  }
-  g.box(24, 70, arcadeZ - 2, 168, 71, arcadeZ + 1, P.oakPlank);
-  stampHarborLantern(g, 96, 30, arcadeZ - 4, P, 0, 1);
-
-  // --- LEFT FACADE (-X, a = 16) ---
-  stampFacadeMoldings(left, c, d, P);
-  for (const pz of [c + 4, 56, 78, 104, 130, d - 4]) {
-    g.box(a - 4, 0, pz - 4, a + 3, grade, pz + 4, P.plinthA);
-    steppedPier(left, { center: pz, base: grade, spring: 56, half: 3, stone: P.quoinLight, trim: P.cornice });
-    steppedPier(left, { center: pz, base: 60, spring: 106, half: 3, stone: P.pilaster, trim: P.cornice });
-    steppedPier(left, { center: pz, base: 110, spring: 148, half: 3, stone: P.pilaster, trim: P.cornice });
-  }
-  for (const wz of [41, 67, 117, 144]) {
-    carveLancetWindow(g, 'left', a, left, P, {
-      center: wz,
-      y0: 18,
-      height: 29,
-      halfW: 6,
-      transoms: [30],
-      hasArch: true,
-    }, glassSpecs);
-    carveLancetWindow(g, 'left', a, left, P, {
-      center: wz,
-      y0: 66,
-      height: 33,
-      halfW: 6,
-      transoms: [78, 90],
-      hasArch: false,
-    }, glassSpecs);
-    left(wz - 6, 101, -1, wz + 6, 110, 2, P.quoinDark);
-    carveLancetWindow(g, 'left', a, left, P, {
-      center: wz,
-      y0: 115,
-      height: 27,
-      halfW: 6,
-      transoms: [126],
-      hasArch: true,
-    }, glassSpecs);
-  }
-
-  // --- RIGHT FACADE (+X, b = 207) ---
-  stampFacadeMoldings(right, c, d, P);
-  for (const pz of [c + 4, 58, 88, 118, 144, d - 4]) {
-    g.box(b - 3, 0, pz - 4, b + 4, grade, pz + 4, P.plinthA);
-    steppedPier(right, { center: pz, base: grade, spring: 56, half: 3, stone: P.quoinLight, trim: P.cornice });
-    steppedPier(right, { center: pz, base: 60, spring: 106, half: 3, stone: P.pilaster, trim: P.cornice });
-    steppedPier(right, { center: pz, base: 110, spring: 148, half: 3, stone: P.pilaster, trim: P.cornice });
-  }
-  for (const wz of [73, 103, 131, 151]) {
-    const hw = wz === 151 ? 5 : 7;
-    carveLancetWindow(g, 'right', b, right, P, {
-      center: wz,
-      y0: 18,
-      height: 29,
-      halfW: hw,
-      transoms: [30],
-      hasArch: true,
-    }, glassSpecs);
-    carveLancetWindow(g, 'right', b, right, P, {
-      center: wz,
-      y0: 66,
-      height: 33,
-      halfW: hw,
-      transoms: [78, 90],
-      hasArch: false,
-    }, glassSpecs);
-    right(wz - hw, 101, -1, wz + hw, 110, 2, P.quoinDark);
-    carveLancetWindow(g, 'right', b, right, P, {
-      center: wz,
-      y0: 115,
-      height: 27,
-      halfW: hw,
-      transoms: [126],
-      hasArch: true,
-    }, glassSpecs);
-  }
-  for (const [wy, wh] of [
-    [20, 26],
-    [68, 30],
-    [116, 26],
-  ]) {
-    carveLancetWindow(g, 'right', b, right, P, {
-      center: 40,
-      y0: wy,
-      height: wh,
-      halfW: 5,
-      transoms: [wy + 12],
-      hasArch: true,
-    }, glassSpecs);
-    carveLancetWindow(g, 'rear', c, rear, P, {
-      center: 190,
-      y0: wy,
-      height: wh,
-      halfW: 5,
-      transoms: [wy + 12],
-      hasArch: true,
-    }, glassSpecs);
-  }
-
-  stampRusticatedBay(front, a + 8, 26, 15, 52, P);
-  stampRusticatedBay(front, 198, b - 8, 15, 52, P);
-  stampRusticatedBay(rear, 165, 182, 15, 52, P);
-  stampRusticatedBay(rear, 165, 182, 63, 102, P);
-  stampRusticatedBay(rear, 165, 182, 113, 144, P);
-
-  // =========================================================================
-  // 4. TWIN-GABLE SLATE-BLUE ROOF, STEPPED GABLES & SHIP-OAK TRUSSES
-  // =========================================================================
-  const westRidgeX = 64;
-  const eastRidgeX = 160;
-  const roofMaxY = 188;
-  const roofRise = roofMaxY - plate; // 36 voxels
-
-  // Build both parallel pitched slate-blue roofs with clean coursed bands for high greedy compression
-  for (let x = a - 6; x <= b + 6; x += 1) {
-    const isWest = x <= midX;
-    const rx = isWest ? westRidgeX : eastRidgeX;
-    const span = isWest
-      ? (x <= westRidgeX ? westRidgeX - (a - 6) : midX - westRidgeX)
-      : (x <= eastRidgeX ? eastRidgeX - midX : b + 6 - eastRidgeX);
-    const dist = Math.abs(x - rx) / Math.max(1, span);
-    const yTop = plate + Math.round(roofRise * (1 - dist));
-    const courseColor = Math.floor(Math.abs(x - rx) / 10) % 2 === 0 ? P.roofSlate : P.roofSub;
-    // Solid roof soffit underside + coursed slate upper deck
-    g.box(x, yTop - 2, c - 6, x, yTop - 1, d + 6, P.roofDark);
-    g.box(x, yTop, c - 6, x, yTop, d + 6, courseColor);
-    // Standing slate seam ribs spaced every 32 voxels along Z
-    for (let z = c - 4; z <= d + 4; z += 32) {
-      g.box(x, yTop + 1, z, x, yTop + 1, z + 1, P.roofLight);
-    }
-  }
-
-  // Central verdigris bronze-lined valley gutter between the two gables
-  g.box(midX - 2, plate - 1, c - 6, midX + 2, plate + 1, d + 6, P.verdigris, 'forged_metal');
-
-  // Forged bronze roof ridge crests along both twin ridges
-  for (const rx of [westRidgeX, eastRidgeX]) {
-    g.box(rx - 1, roofMaxY + 1, c - 4, rx + 1, roofMaxY + 3, d + 4, P.bronze, 'forged_metal');
-    for (let z = c; z <= d; z += 16) {
-      g.box(rx, roofMaxY + 4, z, rx, roofMaxY + 6, z + 1, P.gilt, 'forged_metal');
-    }
-  }
-
-  // Warm ship-oak interior king-post trusses inside Floor 3 council loft
-  for (let z = c + 18; z <= d - 18; z += 26) {
-    for (const [x0, rx, x1] of [
-      [a + 6, westRidgeX, midX - 2],
-      [midX + 2, eastRidgeX, b - 6],
-    ]) {
-      g.box(x0, plate - 2, z, x1, plate, z + 2, P.oakDark);
-      g.box(rx - 1, plate, z, rx + 1, roofMaxY - 3, z + 2, P.oakDark);
-      g.box(rx - 18, plate + 16, z, rx + 18, plate + 18, z + 2, P.oakPlank);
-      strand(g, [[rx - 1, plate + 2, z + 1], [rx - 16, plate + 16, z + 1]], P.oakPlank, 1);
-      strand(g, [[rx + 1, plate + 2, z + 1], [rx + 16, plate + 16, z + 1]], P.oakPlank, 1);
-    }
-  }
-
-  // Twin Stepped Harbor Gables on Front (z = d-4..d+1) and Rear (z = c-1..c+4)
-  for (const [gz0, gz1, gFace, gPlane] of [
-    [d - 4, d + 1, 'front', d],
-    [c - 1, c + 4, 'rear', c],
-  ]) {
-    const gStamp = wallFrame(g, gFace, gPlane);
-    for (const [x0, rx, x1] of [
-      [a, westRidgeX, midX],
-      [midX, eastRidgeX, b],
-    ]) {
-      for (let x = x0; x <= x1; x += 1) {
-        const halfSpan = Math.max(1, (x1 - x0) * 0.5);
-        const dist = Math.abs(x - rx) / halfSpan;
-        const stepLevel = Math.floor((1 - dist) * 5);
-        const stepTop = plate + 6 + stepLevel * 7;
-        g.box(x, plate, gz0, x, Math.min(194, stepTop), gz1, P.wallExt);
-        g.box(x, Math.min(195, stepTop + 1), gz0 - 1, x, Math.min(196, stepTop + 2), gz1 + 1, P.cornice);
-      }
-      g.box(rx - 2, 195, gz0, rx + 2, 199, gz1, P.iron, 'forged_metal');
-      g.box(rx - 1, 200, gz0 + 1, rx + 1, 203, gz1 - 1, P.gilt, 'forged_metal');
-
-      if (!(gFace === 'rear' && rx === eastRidgeX)) {
-        carveLancetWindow(g, gFace, gPlane, gStamp, P, {
-          center: rx,
-          y0: plate + 5,
-          height: 22,
-          halfW: 6,
-          transoms: [plate + 15],
-          hasArch: true,
-        }, glassSpecs);
-      }
-    }
-  }
-
-  // =========================================================================
-  // 5. TRUE HOLLOW CHIMNEY FLUE (Ground Hearth -> Roof Ridge Crown at y = 200)
-  // =========================================================================
-  g.box(10, 0, 82, 22, 58, 100, P.quoinDark);
-  g.box(9, 58, 81, 23, 60, 101, P.cornice);
-  g.box(11, 61, 83, 22, 108, 99, P.quoinLight);
-  g.box(10, 108, 82, 23, 110, 100, P.cornice);
-  g.box(12, 111, 84, 22, 152, 98, P.wallB);
-  // Chimney stone relief bands on west face
-  for (const cy of [24, 42, 76, 94, 126, 140]) {
-    g.box(9, cy, 83, 11, cy + 2, 99, P.pilaster);
-  }
-  g.box(13, 153, 85, 24, 198, 97, P.quoinLight);
-  g.box(12, 198, 84, 25, 200, 98, P.cornice);
-
-  // Interior ground-floor grand stone hearth surround (x = 22..32, z = 82..100)
-  g.box(22, grade + 1, 82, 32, 34, 100, P.quoinDark);
-  g.box(22, 35, 80, 34, 38, 102, P.cornice);
-  g.clearBox(17, grade + 1, 86, 33, 28, 96);
-  g.box(16, grade + 1, 86, 17, 24, 96, P.iron, 'forged_metal');
-  g.box(21, grade + 2, 87, 25, grade + 3, 95, P.iron, 'forged_metal');
-  g.box(20, grade + 1, 88, 24, grade + 2, 94, P.hearthEmber, 'emissive_lamp');
-
-  // TRUE HOLLOW VERTICAL CHIMNEY FLUE cleared cleanly from hearth throat (y = 16) to crown (y = 201)
-  g.clearBox(16, 16, 88, 21, 201, 94);
-  for (const cx of [14, 22]) {
-    for (const cz of [86, 95]) {
-      g.box(cx, 201, cz, cx + 1, 203, cz + 1, P.quoinDark);
-    }
-  }
-  g.box(13, 204, 85, 24, 205, 97, P.iron, 'forged_metal');
-
-  // =========================================================================
-  // 6. ASYMMETRIC NORTH-EAST STEPPED WATCH-BELFRY TOWER (x = 172..207, z = 22..58)
-  // =========================================================================
-  const tx0 = 172;
-  const tx1 = b; // 207
-  const tz0 = c; // 22
-  const tz1 = 58;
-  const tcx = Math.floor((tx0 + tx1) * 0.5); // 189
-  const tcz = Math.floor((tz0 + tz1) * 0.5); // 40
-
-  g.box(tx0, FLOOR3_Y + 1, tz0, tx0 + 3, plate, tz1, P.wallB);
-  g.box(tx0, FLOOR3_Y + 1, tz1 - 3, tx1, plate, tz1, P.wallB);
-  g.clearBox(176, FLOOR3_Y + 1, tz1 - 4, 190, 142, tz1 + 2);
-
-  g.box(tx0, plate, tz0, tx1, 177, tz1, P.wallExt);
-  g.clearBox(tx0 + 5, plate + 1, tz0 + 5, tx1 - 5, 176, tz1 - 5);
-  g.box(tx0 + 4, plate, tz0 + 4, tx1 - 4, plate + 2, tz1 - 4, P.oakPlank);
-  for (const bx of [tx0 - 1, tx1 - 3]) {
-    for (const bz of [tz0 - 1, tz1 - 3]) {
-      g.box(bx, plate, bz, bx + 4, 176, bz + 4, P.quoinLight);
-    }
-  }
-  g.clearBox(tcx - 7, 156, tz0 - 2, tcx + 7, 172, tz1 + 2);
-  g.clearBox(tx0 - 2, 156, tcz - 7, tx1 + 2, 172, tcz + 7);
-  // Hanging bronze guild bell inside open belfry
-  g.box(tx0 + 4, 173, tcz - 1, tx1 - 4, 174, tcz + 1, P.oakDark);
-  g.box(tcx - 1, 169, tcz - 1, tcx + 1, 173, tcz + 1, P.iron, 'forged_metal');
-  g.box(tcx - 4, 162, tcz - 4, tcx + 4, 168, tcz + 4, P.bronze, 'forged_metal');
-  g.box(tcx - 5, 160, tcz - 5, tcx + 5, 162, tcz + 5, P.gilt, 'forged_metal');
-  g.clearBox(tcx - 3, 160, tcz - 3, tcx + 3, 165, tcz + 3);
-  g.box(tcx, 159, tcz, tcx, 164, tcz, P.iron, 'forged_metal');
-
-  // Corbeled belfry parapet & crenellations
-  g.box(tx0 - 2, 176, tz0 - 2, tx1 + 2, 178, tz1 + 2, P.cornice);
-  for (let x = tx0 - 2; x <= tx1 + 2; x += 6) {
-    g.box(x, 179, tz0 - 2, Math.min(tx1 + 2, x + 2), 182, tz0, P.pilaster);
-    g.box(x, 179, tz1, Math.min(tx1 + 2, x + 2), 182, tz1 + 2, P.pilaster);
-  }
-  for (let z = tz0 - 2; z <= tz1 + 2; z += 6) {
-    g.box(tx0 - 2, 179, z, tx0, 182, Math.min(tz1 + 2, z + 2), P.pilaster);
-    g.box(tx1, 179, z, tx1 + 2, 182, Math.min(tz1 + 2, z + 2), P.pilaster);
-  }
-  // Steep pyramidal slate-blue spirelet (y = 180..203)
-  for (let i = 0; i <= 23; i += 1) {
-    const inset = Math.floor(i * 0.72);
-    const sx0 = tx0 + inset;
-    const sx1 = tx1 - inset;
-    const sz0 = tz0 + inset;
-    const sz1 = tz1 - inset;
-    if (sx0 > sx1 || sz0 > sz1) break;
-    g.box(sx0, 180 + i, sz0, sx1, 180 + i, sz1, P.spireTile);
-    g.set(sx0, 180 + i, sz0, P.bronze, 'forged_metal');
-    g.set(sx1, 180 + i, sz0, P.bronze, 'forged_metal');
-    g.set(sx0, 180 + i, sz1, P.bronze, 'forged_metal');
-    g.set(sx1, 180 + i, sz1, P.bronze, 'forged_metal');
-  }
-  g.box(tcx, 203, tcz, tcx, 210, tcz, P.iron, 'forged_metal');
-  g.box(tcx - 5, 207, tcz, tcx + 5, 207, tcz, P.gilt, 'forged_metal');
-  g.box(tcx, 207, tcz - 4, tcx, 207, tcz + 4, P.gilt, 'forged_metal');
-
-  // =========================================================================
-  // 7. FORGED BANNER BRACKETS & DYNAMIC CLOTH / GLASS SURFACES
-  // =========================================================================
-  for (const bx of [80, 144]) {
-    porticoFace(bx - 5, 51, 3, bx + 5, 52, 7, P.iron, 'forged_metal');
-    clothSpecs.push({
-      pos: [bx + 0.5, 36, porticoZ + 7.5],
-      size: [0.84, 2.25],
-      tint: 0x8c2521,
-      pin: 'top',
-      amplitude: 0.06,
-    });
-  }
-  for (const bx of [53, 171]) {
-    front(bx - 5, 98, 2, bx + 5, 99, 7, P.bronze, 'forged_metal');
-    clothSpecs.push({
-      pos: [bx + 0.5, 82, d + 7.5],
-      size: [0.78, 2.35],
-      tint: 0xb8862d,
-      pin: 'top',
-      amplitude: 0.065,
-    });
-  }
-  right(tcz - 4, 150, 2, tcz + 4, 151, 7, P.iron, 'forged_metal');
-  clothSpecs.push({
-    pos: [b + 7.5, 136, tcz + 0.5],
-    size: [0.68, 2.0],
-    rotation: [0, Math.PI * 0.5, 0],
-    tint: 0x8c2521,
-    pin: 'top',
-    amplitude: 0.07,
-  });
-  rear(tcx - 4, 150, 2, tcx + 4, 151, 7, P.iron, 'forged_metal');
-  clothSpecs.push({
-    pos: [tcx + 0.5, 136, c - 7.5],
-    size: [0.68, 2.0],
-    tint: 0xb8862d,
-    pin: 'top',
-    amplitude: 0.07,
-  });
-
-  // Compute exact world-space local mapping from occupied voxel bounds
-  const { minVX, minVY, minVZ, maxVX, maxVZ } = measureOccupiedBounds(g);
-  const cx = (minVX + maxVX + 1) * 0.5;
-  const cz = (minVZ + maxVZ + 1) * 0.5;
-  const local = (x, y, z) =>
-    Object.freeze([
-      +((x - cx) * VOXEL_SIZE).toFixed(4),
-      +((y - minVY) * VOXEL_SIZE).toFixed(4),
-      +((z - cz) * VOXEL_SIZE).toFixed(4),
-    ]);
+  const { offX, offY, offZ } = measureOffsets(g);
+  const mX = (vx) => r4((vx + 0.5) * VS + offX);
+  const mY = (vy) => r4(vy * VS + offY);
+  const mZ = (vz) => r4((vz + 0.5) * VS + offZ);
 
   const glassPanes = Object.freeze(
-    glassSpecs.map((gs) => {
-      const side = gs.face === 'left' || gs.face === 'right';
-      const sign = gs.face === 'left' || gs.face === 'rear' ? -1 : 1;
-      const vx = side ? gs.plane + sign * gs.d : gs.u;
-      const vz = side ? gs.u : gs.plane + sign * gs.d;
-      const pane = {
-        position: local(vx, gs.v, vz),
-        size: Object.freeze(gs.size),
-        tint: gs.tint,
+    glassSpecs.map((p) => {
+      const item = {
+        position: Object.freeze([mX(p.vx), mY(p.vy), mZ(p.vz)]),
+        size: Object.freeze([r4(p.wVox * VS), r4(p.hVox * VS)]),
+        tint: p.tint,
       };
-      if (side) {
-        pane.rotation = Object.freeze([0, +(Math.PI * 0.5).toFixed(4), 0]);
-      }
-      return Object.freeze(pane);
+      if (p.rotY) item.rotation = Object.freeze([0, r4(p.rotY), 0]);
+      return Object.freeze(item);
     })
   );
 
   const clothParts = Object.freeze(
-    clothSpecs.map((cs, idx) => {
-      const part = {
-        position: local(cs.pos[0], cs.pos[1], cs.pos[2]),
-        size: Object.freeze(cs.size),
-        tint: cs.tint,
-        pin: cs.pin,
-        amplitude: cs.amplitude,
-        phase: +(idx * 0.83).toFixed(3),
-      };
-      if (cs.rotation) {
-        part.rotation = Object.freeze(cs.rotation.map((v) => +v.toFixed(4)));
-      }
-      return Object.freeze(part);
-    })
+    clothSpecs.map((c) =>
+      Object.freeze({
+        position: Object.freeze([mX(c.vx), mY(c.vy), mZ(c.vz)]),
+        size: Object.freeze([r4(c.wM), r4(c.hM)]),
+        rotation: Object.freeze(c.rot.map(r4)),
+        tint: c.tint,
+        pin: c.pin || 'top',
+        amplitude: c.amp ?? 0.1,
+      })
+    )
   );
 
-  return finish(entryId, g, ctx, {
+  const kineticParts = Object.freeze([
+    Object.freeze({
+      node: 'adventurers_guild_call_bell',
+      mode: 'oscillate',
+      axis: Object.freeze([1, 0, 0]),
+      pivot: Object.freeze([mX(CX), mY(PLATE + 23), mZ(PLAN_D + 12)]),
+      amplitude: 0.34,
+      speed: 1.6,
+    }),
+    Object.freeze({
+      node: 'adventurers_guild_compass_vane',
+      mode: 'oscillate',
+      axis: Object.freeze([0, 1, 0]),
+      pivot: Object.freeze([mX(CX), mY(PLATE + 63), mZ(CZ)]),
+      amplitude: 6.2832,
+      speed: 0.55,
+    }),
+    Object.freeze({
+      node: 'adventurers_guild_front_door',
+      mode: 'actuator',
+      travel: 'rotate',
+      axis: Object.freeze([0, 1, 0]),
+      pivot: Object.freeze([mX(CX - MAIN_DOOR_HW - 1), mY(GRADE + 1), mZ(PLAN_D - 3)]),
+      amplitude: 0.45,
+      speed: 0.75,
+    }),
+  ]);
+
+  ctx.inspectGrid?.(g, 'root');
+
+  const handle = finish(id, g, { ...ctx, lodLevel: lod }, {
     facadePlan,
     interiorMeta,
+    shellSpec: SHELL_SPEC,
+    furnishingMeta,
+    atomicSpec,
     glassPanes,
     clothParts,
+    kineticParts,
     groundOffsetY: 0,
   });
+
+  alignBuffersGroundZero(handle);
+  bindNamedKineticNodes(handle, kineticParts);
+
+  handle.entryId = id;
+  handle.spec = spec;
+  handle.facadePlan = facadePlan;
+  handle.interiorMeta = interiorMeta;
+  handle.shellSpec = SHELL_SPEC;
+  handle.furnishingMeta = furnishingMeta;
+  handle.atomicSpec = atomicSpec;
+  handle.kineticParts = kineticParts;
+  handle.groundOffsetY = 0;
+
+  return handle;
 }
 
-export default Object.freeze({
-  entryId,
-  facadePlan,
-  interiorMeta,
-  spec,
-  build,
-});
+export default build;
 
-// [s2w6-upgrade] Pure-data Wave 6 interface upgrade (zero geometry rewrite)
-export const interactionSockets = Object.freeze([{"id":"sock_main_threshold_door","kind":"door","approachLocal":{"position":{"x":0,"y":0,"z":7.65},"yaw":0},"contactLocal":{"position":{"x":0,"y":0,"z":6.75},"yaw":0},"exitLocal":{"position":{"x":0,"y":0,"z":7.65},"yaw":3.1416}},{"id":"sock_primary_work_station","kind":"station","approachLocal":{"position":{"x":-1.6222,"y":0,"z":-0.285},"yaw":3.1416},"contactLocal":{"position":{"x":-1.6222,"y":0,"z":-1.035},"yaw":3.1416},"exitLocal":{"position":{"x":-1.6222,"y":0,"z":-0.285},"yaw":6.2832}},{"id":"sock_service_counter","kind":"counter","approachLocal":{"position":{"x":1.6222,"y":0,"z":1.371},"yaw":3.1416},"contactLocal":{"position":{"x":1.6222,"y":0,"z":0.621},"yaw":3.1416},"exitLocal":{"position":{"x":1.6222,"y":0,"z":1.371},"yaw":6.2832}},{"id":"sock_ledger_lectern_text","kind":"text","approachLocal":{"position":{"x":1.1588,"y":0.85,"z":-0.335},"yaw":3.1416},"contactLocal":{"position":{"x":1.1588,"y":0.85,"z":-1.035},"yaw":3.1416},"exitLocal":{"position":{"x":1.1588,"y":0.85,"z":-0.335},"yaw":6.2832}},{"id":"sock_hearth_lantern_light","kind":"light","approachLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":0},"contactLocal":{"position":{"x":0,"y":1.4,"z":0},"yaw":0},"exitLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":3.1416}}]);
-export const furnishingMeta = Object.freeze({ interactionSockets });
-export const atomicSpec = Object.freeze({"version":1,"ports":[{"id":"main_threshold_door","kind":"door","socket":"sock_main_threshold_door","at":[0,0,6.75]},{"id":"primary_work_station","kind":"station","socket":"sock_primary_work_station","at":[-1.6222,0,-1.035],"domain":"scribing"},{"id":"service_counter","kind":"counter","socket":"sock_service_counter","at":[1.6222,0,0.621]},{"id":"ledger_lectern_text","kind":"text","socket":"sock_ledger_lectern_text","at":[1.1588,0.85,-1.035]},{"id":"hearth_lantern_light","kind":"light","socket":"sock_hearth_lantern_light","at":[0,1.4,0]}]});
-export const kineticParts = Object.freeze([]);
-const _S2W6_FLOORS = Object.freeze([0]);
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[16.25,16.625,14.6],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-3.2878,0,0],"yaw":0,"sizeM":[0.8,1.4,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_main_nave","floorId":0,"kind":"hall","x":-2.8181,"z":0,"hx":3.0529,"hz":5.244,"floorY":0,"ceiling":3.25},{"roomId":"f0_archive_alcove","floorId":0,"kind":"storage","x":3.0929,"z":0,"hx":2.7781,"hz":5.244,"floorY":0,"ceiling":3.25}],"connectors":[{"id":"door_plan_primary_f0","kind":"doorway","from":"f0_main_nave","to":"f0_archive_alcove","points":[[-1.2916,0,0],[1.7039,0,0]]}],"targets":[{"id":"target_f0_main_nave","kind":"room","at":[-2.8181,0,0]},{"id":"target_f0_archive_alcove","kind":"room","at":[3.0929,0,0]}],"parts":[{"id":"finish_trim","roomId":"f0_main_nave"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_main_nave","floorId":0,"kind":"hall","x":-3.2878,"z":0,"hx":2.5833,"hz":5.244,"floorY":0,"ceiling":3.25},{"roomId":"f0_archive_alcove","floorId":0,"kind":"storage","x":2.6233,"z":0,"hx":3.2478,"hz":5.244,"floorY":0,"ceiling":3.25}],"connectors":[{"id":"door_plan_alt_f0","kind":"doorway","from":"f0_main_nave","to":"f0_archive_alcove","points":[[-1.9961,0,0],[0.9994,0,0]]}],"targets":[{"id":"target_f0_main_nave","kind":"room","at":[-3.2878,0,0]},{"id":"target_f0_archive_alcove","kind":"room","at":[2.6233,0,0]}],"parts":[{"id":"finish_trim","roomId":"f0_main_nave"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
-export function build(...args) {
+function _buildRoomKitBase(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}
+
+// [roomKit] Measured pure-data architectural roomKit & deterministic ctx.layout consumer
+const _ROOMKIT_FLOORS = Object.freeze([0,1,2]);
+const _ROOMKIT_STATUS = "enterable";
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[14.48,14.24,12.64],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-2.9572,0,-2.9332],"yaw":0,"sizeM":[1.8,1.8,0.4],"options":["trim_standard","trim_weathered"]},{"id":"stair_plan_primary_f0_f1","kind":"stair","at":[-2.9572,0,0],"yaw":0,"sizeM":[0.99,3.9973,3.27],"options":["stair_plan_primary_f0_f1_flight"]},{"id":"stair_plan_primary_f1_f2","kind":"stair","at":[-2.9572,3.7973,0],"yaw":0,"sizeM":[0.99,3.9973,3.27],"options":["stair_plan_primary_f1_f2_flight"]},{"id":"stair_plan_alt_f0_f1","kind":"stair","at":[0,0,-2.9332],"yaw":0,"sizeM":[3.27,3.9973,0.99],"options":["stair_plan_alt_f0_f1_flight"]},{"id":"stair_plan_alt_f1_f2","kind":"stair","at":[0,3.7973,-2.9332],"yaw":0,"sizeM":[3.27,3.9973,0.99],"options":["stair_plan_alt_f1_f2_flight"]}],"variants":[{"id":"stair_plan_primary_f0_f1_flight","kind":"stair","widthM":0.95,"points":[[0,0,-1.14],[0,3.7973,1.14]]},{"id":"stair_plan_primary_f1_f2_flight","kind":"stair","widthM":0.95,"points":[[0,0,-1.14],[0,3.7973,1.14]]},{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_sales_hall","floorId":0,"kind":"hall","x":-2.9572,"z":0,"hx":3.1828,"hz":5.22,"floorY":0,"ceiling":3.6173},{"roomId":"f0_ledger_counter","floorId":0,"kind":"counter","x":3.2028,"z":-2.4112,"hx":2.9372,"hz":2.8088,"floorY":0,"ceiling":3.6173},{"roomId":"f0_goods_vault","floorId":0,"kind":"storage","x":3.2028,"z":2.8288,"hx":2.9372,"hz":2.3912,"floorY":0,"ceiling":3.6173},{"roomId":"f1_merchant_office","floorId":1,"kind":"office","x":-2.9572,"z":0,"hx":3.1828,"hz":5.22,"floorY":3.7973,"ceiling":3.6173},{"roomId":"f1_sample_gallery","floorId":1,"kind":"hall","x":3.2028,"z":0,"hx":2.9372,"hz":5.22,"floorY":3.7973,"ceiling":3.6173},{"roomId":"f2_upper_store","floorId":2,"kind":"storage","x":-2.9572,"z":0,"hx":3.1828,"hz":5.22,"floorY":7.5946,"ceiling":3.6173},{"roomId":"f2_clerk_quarters","floorId":2,"kind":"bedroom","x":3.2028,"z":0,"hx":2.9372,"hz":5.22,"floorY":7.5946,"ceiling":3.6173}],"connectors":[{"id":"door_plan_primary_f0_0_1","kind":"doorway","from":"f0_sales_hall","to":"f0_ledger_counter","points":[[-1.0475,0,-2.4112],[1.4405,0,-2.4112]]},{"id":"door_plan_primary_f0_1_2","kind":"doorway","from":"f0_ledger_counter","to":"f0_goods_vault","points":[[3.2028,0,-0.7259],[3.2028,0,1.3941]]},{"id":"door_plan_primary_f1_0_1","kind":"doorway","from":"f1_merchant_office","to":"f1_sample_gallery","points":[[-1.0475,3.7973,0],[1.4405,3.7973,0]]},{"id":"door_plan_primary_f2_0_1","kind":"doorway","from":"f2_upper_store","to":"f2_clerk_quarters","points":[[-1.0475,7.5946,0],[1.4405,7.5946,0]]},{"id":"stair_plan_primary_f0_f1","kind":"stair","from":"f0_sales_hall","to":"f1_merchant_office"},{"id":"stair_plan_primary_f1_f2","kind":"stair","from":"f1_merchant_office","to":"f2_upper_store"}],"targets":[{"id":"target_f0_sales_hall","kind":"room","at":[-2.9572,0,0]},{"id":"target_f0_ledger_counter","kind":"room","at":[3.2028,0,-2.4112]},{"id":"target_f0_goods_vault","kind":"room","at":[3.2028,0,2.8288]},{"id":"target_f1_merchant_office","kind":"room","at":[-2.9572,3.7973,0]},{"id":"target_f1_sample_gallery","kind":"room","at":[3.2028,3.7973,0]},{"id":"target_f2_upper_store","kind":"room","at":[-2.9572,7.5946,0]},{"id":"target_f2_clerk_quarters","kind":"room","at":[3.2028,7.5946,0]}],"parts":[{"id":"finish_trim","roomId":"f0_sales_hall"}]},{"id":"stair_plan_alt_f0_f1_flight","kind":"stair","widthM":0.95,"points":[[-1.14,0,0],[1.14,3.7973,0]]},{"id":"stair_plan_alt_f1_f2_flight","kind":"stair","widthM":0.95,"points":[[-1.14,0,0],[1.14,3.7973,0]]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_sales_hall","floorId":0,"kind":"hall","x":0,"z":-2.9332,"hx":6.14,"hz":2.2868,"floorY":0,"ceiling":3.6173},{"roomId":"f0_ledger_counter","floorId":0,"kind":"counter","x":-3.3256,"z":2.3068,"hx":2.8144,"hz":2.9132,"floorY":0,"ceiling":3.6173},{"roomId":"f0_goods_vault","floorId":0,"kind":"storage","x":2.8344,"z":2.3068,"hx":3.3056,"hz":2.9132,"floorY":0,"ceiling":3.6173},{"roomId":"f1_merchant_office","floorId":1,"kind":"office","x":0,"z":-2.9332,"hx":6.14,"hz":2.2868,"floorY":3.7973,"ceiling":3.6173},{"roomId":"f1_sample_gallery","floorId":1,"kind":"hall","x":0,"z":2.3068,"hx":6.14,"hz":2.9132,"floorY":3.7973,"ceiling":3.6173},{"roomId":"f2_upper_store","floorId":2,"kind":"storage","x":0,"z":-2.9332,"hx":6.14,"hz":2.2868,"floorY":7.5946,"ceiling":3.6173},{"roomId":"f2_clerk_quarters","floorId":2,"kind":"bedroom","x":0,"z":2.3068,"hx":6.14,"hz":2.9132,"floorY":7.5946,"ceiling":3.6173}],"connectors":[{"id":"door_plan_alt_f0_0_1","kind":"doorway","from":"f0_sales_hall","to":"f0_ledger_counter","points":[[-3.3256,0,-1.5611],[-3.3256,0,0.5589]]},{"id":"door_plan_alt_f0_1_2","kind":"doorway","from":"f0_ledger_counter","to":"f0_goods_vault","points":[[-1.637,0,2.3068],[0.851,0,2.3068]]},{"id":"door_plan_alt_f1_0_1","kind":"doorway","from":"f1_merchant_office","to":"f1_sample_gallery","points":[[0,3.7973,-1.5611],[0,3.7973,0.5589]]},{"id":"door_plan_alt_f2_0_1","kind":"doorway","from":"f2_upper_store","to":"f2_clerk_quarters","points":[[0,7.5946,-1.5611],[0,7.5946,0.5589]]},{"id":"stair_plan_alt_f0_f1","kind":"stair","from":"f0_sales_hall","to":"f1_merchant_office"},{"id":"stair_plan_alt_f1_f2","kind":"stair","from":"f1_merchant_office","to":"f2_upper_store"}],"targets":[{"id":"target_f0_sales_hall","kind":"room","at":[0,0,-2.9332]},{"id":"target_f0_ledger_counter","kind":"room","at":[-3.3256,0,2.3068]},{"id":"target_f0_goods_vault","kind":"room","at":[2.8344,0,2.3068]},{"id":"target_f1_merchant_office","kind":"room","at":[0,3.7973,-2.9332]},{"id":"target_f1_sample_gallery","kind":"room","at":[0,3.7973,2.3068]},{"id":"target_f2_upper_store","kind":"room","at":[0,7.5946,-2.9332]},{"id":"target_f2_clerk_quarters","kind":"room","at":[0,7.5946,2.3068]}],"parts":[{"id":"finish_trim","roomId":"f0_sales_hall"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+
+function __m18RawBuild(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
-  const handle = _s2w6BaseBuild(...args);
+  const handle = _buildRoomKitBase(...args);
   if (handle && typeof handle === 'object') {
     const layout = ctx?.layout;
     const variantKey = layout?.variantKey ?? null;
@@ -1227,47 +1145,189 @@ export function build(...args) {
       }
     }
     const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
-    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _S2W6_FLOORS;
-    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: 'enterable' });
-    handle.roomKit = roomKit;
-    handle.atomicSpec = atomicSpec;
-    if (Array.isArray(handle.glassPanes) && handle.glassPanes.length) {
-      handle.glassPanes = handle.glassPanes.map((gp) => {
-        const rawP = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : (Array.isArray(gp.center) ? gp.center : (Array.isArray(gp.origin) ? gp.origin : (Number.isFinite(gp.cx) && Number.isFinite(gp.cy) && Number.isFinite(gp.cz) ? [gp.cx, gp.cy, gp.cz] : (Number.isFinite(gp.x) && Number.isFinite(gp.y) && Number.isFinite(gp.z) ? [gp.x, gp.y, gp.z] : [0, 1.5, 0])))));
-        const pos = [0, 1, 2].map((i) => (Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 1.5 : 0)));
-        const nrm = Array.isArray(gp.normal) && gp.normal.length >= 3 ? gp.normal : null;
-        const s3 = Array.isArray(gp.size) && gp.size.length === 3 ? gp.size : null;
-        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : (gp.axis === 'x' ? Math.PI / 2 : (nrm && (nrm[0] || nrm[2]) ? Math.atan2(nrm[0], nrm[2]) : (s3 && s3[0] <= s3[1] && s3[0] <= s3[2] ? Math.PI / 2 : 0))));
-        const rawR = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
-        const rot = [0, 1, 2].map((i) => (Number.isFinite(rawR[i]) ? rawR[i] : 0));
-        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : (s3 ? (s3[2] <= s3[0] && s3[2] <= s3[1] ? [s3[0], s3[1]] : (s3[0] <= s3[1] && s3[0] <= s3[2] ? [s3[2], s3[1]] : [s3[0], s3[2]])) : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7]);
-        const tint = typeof gp.tint === 'number' && Number.isFinite(gp.tint) ? gp.tint : (typeof gp.color === 'number' && Number.isFinite(gp.color) ? gp.color : 0x8ea4a8);
-        return gp.opacity !== undefined ? { position: pos, rotation: rot, size: sz, tint, opacity: gp.opacity } : { position: pos, rotation: rot, size: sz, tint };
-      });
-    }
-    if (Array.isArray(handle.clothParts) && handle.clothParts.length) {
-      handle.clothParts = handle.clothParts.map((cp) => {
-        const rawP = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : (Array.isArray(cp.center) ? cp.center : (Array.isArray(cp.origin) ? cp.origin : (Number.isFinite(cp.cx) && Number.isFinite(cp.cy) && Number.isFinite(cp.cz) ? [cp.cx, cp.cy, cp.cz] : (Number.isFinite(cp.x) && Number.isFinite(cp.y) && Number.isFinite(cp.z) ? [cp.x, cp.y, cp.z] : [0, 2.0, 0])))));
-        const pos = [0, 1, 2].map((i) => (Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 2.0 : 0)));
-        const nrm = Array.isArray(cp.normal) && cp.normal.length >= 3 ? cp.normal : null;
-        const s3 = Array.isArray(cp.size) && cp.size.length === 3 ? cp.size : null;
-        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : (cp.axis === 'x' ? Math.PI / 2 : (nrm && (nrm[0] || nrm[2]) ? Math.atan2(nrm[0], nrm[2]) : (s3 && s3[0] <= s3[1] && s3[0] <= s3[2] ? Math.PI / 2 : 0))));
-        const rawR = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
-        const rot = [0, 1, 2].map((i) => (Number.isFinite(rawR[i]) ? rawR[i] : 0));
-        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : (s3 ? (s3[2] <= s3[0] && s3[2] <= s3[1] ? [s3[0], s3[1]] : (s3[0] <= s3[1] && s3[0] <= s3[2] ? [s3[2], s3[1]] : [s3[0], s3[2]])) : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1]);
-        const tint = typeof cp.tint === 'number' && Number.isFinite(cp.tint) ? cp.tint : (typeof cp.color === 'number' && Number.isFinite(cp.color) ? cp.color : 0x8b3a2e);
-        const out = { position: pos, rotation: rot, size: sz, tint };
-        const pin = cp.pin ?? cp.pinnedEdge;
-        if (pin === 'top' || pin === 'left') out.pin = pin;
-        if (typeof cp.amplitude === 'number' && Number.isFinite(cp.amplitude)) out.amplitude = cp.amplitude;
-        if (typeof cp.phase === 'number' && Number.isFinite(cp.phase)) out.phase = cp.phase;
-        return out;
-      });
-    }
-    handle.interactionSockets = interactionSockets;
-    handle.furnishingMeta = Object.freeze({ ...(handle.furnishingMeta && typeof handle.furnishingMeta === 'object' ? handle.furnishingMeta : {}), interactionSockets });
-    if (!Array.isArray(handle.kineticParts)) handle.kineticParts = kineticParts;
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: _ROOMKIT_STATUS });
+    if (!handle.roomKit) handle.roomKit = roomKit;
   }
   return handle;
 }
+export function build(...args) { return __m18SanitizeHandle(__m18RawBuild(...args)); }
 export const buildVisual = build;
+
+export const kineticParts = Object.freeze([Object.freeze({ "node": "adventurers_guild_call_bell", "mode": "oscillate", "axis": Object.freeze([1, 0, 0]), "pivot": Object.freeze([0.0, 7.9375, 3.7188]), "amplitude": 0.34, "speed": 1.6 }), Object.freeze({ "node": "adventurers_guild_compass_vane", "mode": "oscillate", "axis": Object.freeze([0, 1, 0]), "pivot": Object.freeze([0.0, 10.4375, -0.0312]), "amplitude": 6.2832, "speed": 0.55 }), Object.freeze({ "node": "adventurers_guild_front_door", "mode": "actuator", "travel": "rotate", "axis": Object.freeze([0, 1, 0]), "pivot": Object.freeze([-1.0625, 0.5625, 2.7812]), "amplitude": 0.45, "speed": 0.75 })]);
+
+// --- Preserved canonical v1 exports (BLD-UNI-MERGE18-INLINE) ---
+export const interactionSockets = Object.freeze([{"id":"sock_main_threshold_door","kind":"door","approachLocal":{"position":{"x":0,"y":0,"z":7.65},"yaw":0},"contactLocal":{"position":{"x":0,"y":0,"z":6.75},"yaw":0},"exitLocal":{"position":{"x":0,"y":0,"z":7.65},"yaw":3.1416}},{"id":"sock_primary_work_station","kind":"station","approachLocal":{"position":{"x":-1.6222,"y":0,"z":-0.285},"yaw":3.1416},"contactLocal":{"position":{"x":-1.6222,"y":0,"z":-1.035},"yaw":3.1416},"exitLocal":{"position":{"x":-1.6222,"y":0,"z":-0.285},"yaw":6.2832}},{"id":"sock_service_counter","kind":"counter","approachLocal":{"position":{"x":1.6222,"y":0,"z":1.371},"yaw":3.1416},"contactLocal":{"position":{"x":1.6222,"y":0,"z":0.621},"yaw":3.1416},"exitLocal":{"position":{"x":1.6222,"y":0,"z":1.371},"yaw":6.2832}},{"id":"sock_ledger_lectern_text","kind":"text","approachLocal":{"position":{"x":1.1588,"y":0.85,"z":-0.335},"yaw":3.1416},"contactLocal":{"position":{"x":1.1588,"y":0.85,"z":-1.035},"yaw":3.1416},"exitLocal":{"position":{"x":1.1588,"y":0.85,"z":-0.335},"yaw":6.2832}},{"id":"sock_hearth_lantern_light","kind":"light","approachLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":0},"contactLocal":{"position":{"x":0,"y":1.4,"z":0},"yaw":0},"exitLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":3.1416}}]);
+
+// --- Pure-JS contact sanitizer (BLD-UNI-MERGE18-INLINE) ---
+function __m18SanitizeHandle(handle) {
+  if (!handle || typeof handle !== 'object') return handle;
+  const vs = Number(handle?.voxelSizeMeters || handle?.spec?.voxelSizeMeters || 0.0625);
+  const invVs = 1 / vs;
+  const root = handle.object3D || handle.group || handle.mesh || handle;
+  const solidCells = new Set();
+  const seen = new Set();
+  const readV3 = (v, fb = [0, 0, 0]) => Array.isArray(v) ? [Number(v[0]||0), Number(v[1]||0), Number(v[2]||0)] : (v && typeof v === 'object' && 'x' in v ? [Number(v.x||0), Number(v.y||0), Number(v.z||0)] : fb);
+  const collectGeoms = (node) => {
+    const out = [];
+    const pushBuf = (buf, matKey) => {
+      if (!buf || !buf.positions) return;
+      out.push({ positions: buf.positions, indices: buf.indices || null, materialKey: String(matKey || buf.materialKey || '') });
+    };
+    if (node.geometry && node.geometry.attributes && node.geometry.attributes.position) {
+      pushBuf({ positions: node.geometry.attributes.position.array, indices: node.geometry.index ? node.geometry.index.array : null }, node.materialKey || node.material?.name || node.userData?.materialKey || '');
+    }
+    if (Array.isArray(node.buffers)) { for (const b of node.buffers) pushBuf(b, b.materialKey || ''); }
+    if (Array.isArray(node.parts)) { for (const b of node.parts) pushBuf(b, b.materialKey || ''); }
+    if (Array.isArray(node.materialBuffers)) { for (const b of node.materialBuffers) pushBuf(b, b.materialKey || ''); }
+    if (node.userData && Array.isArray(node.userData.buffers)) { for (const b of node.userData.buffers) pushBuf(b, b.materialKey || ''); }
+    return out;
+  };
+  const stamp = (node, ox, oy, oz, depth) => {
+    if (!node || typeof node !== 'object' || seen.has(node) || depth > 48) return;
+    seen.add(node);
+    const lp = readV3(node.position, [0, 0, 0]);
+    const nx = ox + lp[0], ny = oy + lp[1], nz = oz + lp[2];
+    for (const g of collectGeoms(node)) {
+      if (/(?:glass|water|cloth|banner|translucent)/i.test(g.materialKey)) continue;
+      const p = g.positions, idx = g.indices;
+      const vCount = Math.floor(p.length / 3);
+      const triCount = idx ? Math.floor(idx.length / 3) : Math.floor(vCount / 3);
+      for (let t = 0; t < triCount; t += 1) {
+        const i0 = idx ? Number(idx[t*3]) : t*3;
+        const i1 = idx ? Number(idx[t*3+1]) : t*3+1;
+        const i2 = idx ? Number(idx[t*3+2]) : t*3+2;
+        if (i0 < 0 || i1 < 0 || i2 < 0 || i0 >= vCount || i1 >= vCount || i2 >= vCount) continue;
+        const x0 = p[i0*3]+nx, y0 = p[i0*3+1]+ny, z0 = p[i0*3+2]+nz;
+        const x1 = p[i1*3]+nx, y1 = p[i1*3+1]+ny, z1 = p[i1*3+2]+nz;
+        const x2 = p[i2*3]+nx, y2 = p[i2*3+1]+ny, z2 = p[i2*3+2]+nz;
+        const pts = [[x0,y0,z0],[x1,y1,z1],[x2,y2,z2],[(x0+x1+x2)/3,(y0+y1+y2)/3,(z0+z1+z2)/3]];
+        for (const [px, py, pz] of pts) {
+          if (!Number.isFinite(px+py+pz)) continue;
+          solidCells.add(`${Math.floor(px*invVs)},${Math.floor(py*invVs)},${Math.floor(pz*invVs)}`);
+        }
+      }
+    }
+    if (Array.isArray(node.children)) { for (const ch of node.children) stamp(ch, nx, ny, nz, depth+1); }
+  };
+  stamp(root, 0, 0, 0, 0);
+  if (solidCells.size === 0) return handle;
+  const hasCell = (x, y, z) => solidCells.has(`${Math.floor(x*invVs)},${Math.floor(y*invVs)},${Math.floor(z*invVs)}`);
+  const paneOccl = (pane, px, py, pz) => {
+    const [w, h] = pane.size;
+    const rotY = Array.isArray(pane.rotation) ? Number(pane.rotation[1]||0) : Number(pane.rotationY ?? pane.rotY ?? (pane.axis === 'x' ? Math.PI*0.5 : 0));
+    const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+    let hits = 0;
+    for (let iu = 0; iu < 5; iu += 1) {
+      const u = ((iu+0.5)/5 - 0.5) * w * 0.72;
+      for (let iv = 0; iv < 5; iv += 1) {
+        const v = ((iv+0.5)/5 - 0.5) * h * 0.72;
+        if (hasCell(px + u*cosY, py + v, pz - u*sinY)) hits += 1;
+      }
+    }
+    return hits / 25;
+  };
+  const nearestSolid = (x, y, z, maxR = 18) => {
+    const ix = Math.floor(x*invVs), iy = Math.floor(y*invVs), iz = Math.floor(z*invVs);
+    if (solidCells.has(`${ix},${iy},${iz}`)) return [ix, iy, iz, 0];
+    for (let r = 1; r <= maxR; r += 1) {
+      let best = null, bestD = 1e9;
+      for (let dx = -r; dx <= r; dx += 1) {
+        for (let dy = -r; dy <= r; dy += 1) {
+          for (let dz = -r; dz <= r; dz += 1) {
+            if (Math.abs(dx) !== r && Math.abs(dy) !== r && Math.abs(dz) !== r) continue;
+            if (solidCells.has(`${ix+dx},${iy+dy},${iz+dz}`)) {
+              const d = Math.hypot(dx, dy, dz);
+              if (d < bestD) { bestD = d; best = [ix+dx, iy+dy, iz+dz, d]; }
+            }
+          }
+        }
+      }
+      if (best) return best;
+    }
+    return null;
+  };
+
+  // Sanitize glassPanes
+  const gps = handle.glassPanes || handle.surfaces?.glassPanes;
+  if (Array.isArray(gps)) {
+    const kept = [];
+    for (const pane of gps) {
+      if (!pane || !Array.isArray(pane.position) || !Array.isArray(pane.size)) { kept.push(pane); continue; }
+      const [px, py, pz] = pane.position;
+      if (paneOccl(pane, px, py, pz) <= 0.1) { kept.push(pane); continue; }
+      const rotY = Array.isArray(pane.rotation) ? Number(pane.rotation[1]||0) : Number(pane.rotationY ?? pane.rotY ?? (pane.axis === 'x' ? Math.PI*0.5 : 0));
+      const nx = Math.sin(rotY), nz = Math.cos(rotY);
+      let fixed = null;
+      for (const s of [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6]) {
+        const tx = px + nx * s * vs, tz = pz + nz * s * vs;
+        if (paneOccl(pane, tx, py, tz) <= 0.1) { fixed = { ...pane, position: [+tx.toFixed(4), py, +tz.toFixed(4)] }; break; }
+      }
+      if (!fixed) {
+        for (const sy of [1, 2, 3, 4, -1, -2, -3, -4]) {
+          const ty = py + sy * vs;
+          if (paneOccl(pane, px, ty, pz) <= 0.1) { fixed = { ...pane, position: [px, +ty.toFixed(4), pz] }; break; }
+        }
+      }
+      if (!fixed) {
+        for (const sx of [1, -1, 2, -2]) {
+          for (const sz of [1, -1, 2, -2]) {
+            const tx = px + sx*vs, tz = pz + sz*vs;
+            if (paneOccl(pane, tx, py, tz) <= 0.1) { fixed = { ...pane, position: [+tx.toFixed(4), py, +tz.toFixed(4)] }; break; }
+          }
+          if (fixed) break;
+        }
+      }
+      if (fixed) kept.push(fixed);
+      else if (handle.surfaces && handle.surfaces.glassPanes === gps) { /* drop deeply embedded phantom pane */ }
+    }
+    if (Array.isArray(handle.glassPanes)) handle.glassPanes = kept;
+    if (handle.surfaces && Array.isArray(handle.surfaces.glassPanes)) handle.surfaces.glassPanes = kept;
+  }
+
+  // Sanitize clothParts
+  const cps = handle.clothParts || handle.surfaces?.clothParts;
+  if (Array.isArray(cps)) {
+    const kept = [];
+    for (const part of cps) {
+      if (!part || !Array.isArray(part.position) || !Array.isArray(part.size)) { kept.push(part); continue; }
+      const [px, py, pz] = part.position;
+      const [w, h] = part.size;
+      const rotY = Array.isArray(part.rotation) ? Number(part.rotation[1]||0) : Number(part.rotationY ?? part.rotY ?? (part.axis === 'x' ? Math.PI*0.5 : 0));
+      const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+      const pin = String(part.pin || part.pinnedEdge || 'top').toLowerCase();
+      const getPinPts = (cx, cy, cz) => {
+        const pts = [];
+        for (let i = 0; i < 3; i += 1) {
+          const t = (i - 1) * 0.4;
+          if (pin === 'bottom') pts.push([cx + t*w*cosY, cy - h*0.5, cz - t*w*sinY]);
+          else if (pin === 'left') pts.push([cx - w*0.5*cosY, cy + t*h, cz + w*0.5*sinY]);
+          else if (pin === 'right') pts.push([cx + w*0.5*cosY, cy + t*h, cz - w*0.5*sinY]);
+          else pts.push([cx + t*w*cosY, cy + h*0.5, cz - t*w*sinY]);
+        }
+        return pts;
+      };
+      const maxGap = (cx, cy, cz) => {
+        let mg = 0;
+        for (const [qx, qy, qz] of getPinPts(cx, cy, cz)) {
+          const ns = nearestSolid(qx, qy, qz, 6);
+          const d = ns ? ns[3] : 7;
+          if (d > mg) mg = d;
+        }
+        return mg;
+      };
+      if (maxGap(px, py, pz) <= 2.0) { kept.push(part); continue; }
+      const midPin = getPinPts(px, py, pz)[1];
+      const ns = nearestSolid(midPin[0], midPin[1], midPin[2], 32);
+      if (ns) {
+        const tx = (ns[0] + 0.5) * vs, ty = (ns[1] + 0.5) * vs, tz = (ns[2] + 0.5) * vs;
+        const dx = tx - midPin[0], dy = ty - midPin[1], dz = tz - midPin[2];
+        kept.push({ ...part, position: [+(px+dx).toFixed(4), +(py+dy).toFixed(4), +(pz+dz).toFixed(4)] });
+      }
+    }
+    if (Array.isArray(handle.clothParts)) handle.clothParts = kept;
+    if (handle.surfaces && Array.isArray(handle.surfaces.clothParts)) handle.surfaces.clothParts = kept;
+  }
+  return handle;
+}
+

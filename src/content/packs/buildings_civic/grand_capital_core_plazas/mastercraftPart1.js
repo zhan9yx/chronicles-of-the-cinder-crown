@@ -4408,7 +4408,7 @@ function la05CapitalSpec(mod, vs, span, buildOverride = null) {
 
 export const CAPITAL_MASTERCRAFT_SPECS = Object.freeze({
   // 1. Dawncrest Royal Capital (6 — All 6 upgraded to Skill 15 LA05)
-  c9_cap_dc_sun_crown_chancery: la05CapitalSpec(la05SunCrownChancery, VS_CPLX, [191, 218, 171]),
+  c9_cap_dc_sun_crown_chancery: la05CapitalSpec(la05SunCrownChancery, VS, [165, 196, 176]),
   c9_cap_dc_sundial_obelisk_fountain: la05CapitalSpec(la05SundialObeliskFountain, VS, [175, 199, 175], buildLa05SundialObeliskFountain),
   c9_cap_dc_knights_concord_keep: la05CapitalSpec(la05KnightsConcordKeep, VS_CPLX, [204, 195, 158]),
   c9_cap_dc_vaulted_grain_arcade: la05CapitalSpec(la05VaultedGrainArcade, VS, [171, 147, 132]),
@@ -4418,7 +4418,7 @@ export const CAPITAL_MASTERCRAFT_SPECS = Object.freeze({
   // 2. Whitebirch Sylvan Capital (6 — 4 LA05 + 2 LA11, 100% Skill 15)
   c9_cap_wb_rootwoven_council_spire: la05CapitalSpec(la05RootwovenCouncilSpire, VS_CPLX, [169, 235, 179]),
   c9_cap_wb_canopy_lantern_bridge: la05CapitalSpec(la05CanopyLanternBridge, VS, [201, 133, 77]),
-  c9_cap_wb_lattice_flora_conservatory: la05CapitalSpec(la05LatticeFloraConservatory, VS_CPLX, [177, 216, 137]),
+  c9_cap_wb_lattice_flora_conservatory: la05CapitalSpec(la05LatticeFloraConservatory, VS, [166, 203, 129]),
   c9_cap_wb_silvermirror_moon_pavilion: la05CapitalSpec(la05SilvermirrorMoonPavilion, VS, [161, 197, 167]),
   c9_cap_wb_spring_lyric_stage: la05CapitalSpec(la11SpringLyricStage, VS, [165, 152, 143], buildLa11SpringLyricStage),
   c9_cap_wb_living_bough_gatehouse: la05CapitalSpec(la11LivingBoughGatehouse, VS, [167, 181, 117]),

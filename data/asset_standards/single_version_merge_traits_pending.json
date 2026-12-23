@@ -1,154 +1,9 @@
 {
   "schemaVersion": 1,
   "policy": "single_version_canonical_gold",
-  "description": "Explicit pending allowlist for the 18 finer-v2 merge_traits building entries awaiting cloud session_builder trait merge (0 dual-variant creatures remain after c2_fauna_coastal_humpback_whale merged in QA-Wave-33), plus the modular outfit showcase exemption. All 7 QA-UNI-DUP07 duplicate concept groups are resolved (4 keep_distinct_rename applied; 3 retire_duplicate recorded in data/asset_standards/asset_id_aliases.v1.json with catalog removal deferred to Astra Round 6).",
+  "description": "Single-version canonical gold registry: 100% complete (0 pending merge_traits entries across the entire 2,937-asset catalog; all 696 dual variants consolidated — 677 pure-v1 retired + 1 whale merged in QA-Wave-33 + 18 inline building complexes merged in QA-Wave-35), plus the modular outfit showcase exemption. All 7 QA-UNI-DUP07 duplicate concept groups are resolved (4 keep_distinct_rename applied; 3 retire_duplicate recorded in data/asset_standards/asset_id_aliases.v1.json with catalog removal deferred to Astra Round 6).",
   "retiredPureV1Count": 677,
-  "mergeTraitsPending": [
-    {
-      "id": "c1_civic_greyharbor_gantry_drydock_shipyard",
-      "packId": "pack_c1_buildings_civic_landmarks",
-      "category": "complex",
-      "v1VoxelSizeM": 0.078125,
-      "v2VoxelSizeM": 0.0625,
-      "reason": "v2 geometry is finer (0.0625m vs 0.078125m); pending cloud trait merge of v1 sidecars"
-    },
-    {
-      "id": "c1_civic_adventurer_guild_grand_headquarters",
-      "packId": "pack_c1_buildings_civic_landmarks",
-      "category": "complex",
-      "v1VoxelSizeM": 0.078125,
-      "v2VoxelSizeM": 0.0625,
-      "reason": "v2 geometry is finer (0.0625m vs 0.078125m); pending cloud trait merge of v1 sidecars"
-    },
-    {
-      "id": "c1_civic_dawn_crown_twin_belfry_sanctuary",
-      "packId": "pack_c1_buildings_civic_landmarks",
-      "category": "complex",
-      "v1VoxelSizeM": 0.078125,
-      "v2VoxelSizeM": 0.0625,
-      "reason": "v2 geometry is finer (0.0625m vs 0.078125m); pending cloud trait merge of v1 sidecars"
-    },
-    {
-      "id": "c5_civ_twin_turret_portcullis_gatehouse",
-      "packId": "pack_c1_buildings_civic_landmarks",
-      "category": "complex",
-      "v1VoxelSizeM": 0.078125,
-      "v2VoxelSizeM": 0.0625,
-      "reason": "v2 geometry is finer (0.0625m vs 0.078125m); pending cloud trait merge of v1 sidecars"
-    },
-    {
-      "id": "c5_civ_vaulted_colonnade_arcade_market",
-      "packId": "pack_c1_buildings_civic_landmarks",
-      "category": "complex",
-      "v1VoxelSizeM": 0.078125,
-      "v2VoxelSizeM": 0.0625,
-      "reason": "v2 geometry is finer (0.0625m vs 0.078125m); pending cloud trait merge of v1 sidecars"
-    },
-    {
-      "id": "c6_guild_mercenary_drill_hall",
-      "packId": "pack_c6_guild_and_frontier_halls",
-      "category": "complex",
-      "v1VoxelSizeM": 0.078125,
-      "v2VoxelSizeM": 0.0625,
-      "reason": "v2 geometry is finer (0.0625m vs 0.078125m); pending cloud trait merge of v1 sidecars"
-    },
-    {
-      "id": "c9_fpt_harbor_beacon_lighthouse",
-      "packId": "pack_c9_grand_freeport_landmarks",
-      "category": "complex",
-      "v1VoxelSizeM": 0.08,
-      "v2VoxelSizeM": 0.0625,
-      "reason": "v2 geometry is finer (0.0625m vs 0.08m); pending cloud trait merge of v1 sidecars"
-    },
-    {
-      "id": "c9_fpt_airship_mooring_bridge",
-      "packId": "pack_c9_grand_freeport_landmarks",
-      "category": "complex",
-      "v1VoxelSizeM": 0.075,
-      "v2VoxelSizeM": 0.0625,
-      "reason": "v2 geometry is finer (0.0625m vs 0.075m); pending cloud trait merge of v1 sidecars"
-    },
-    {
-      "id": "c9_fpt_octagonal_auction_hall",
-      "packId": "pack_c9_grand_freeport_landmarks",
-      "category": "complex",
-      "v1VoxelSizeM": 0.075,
-      "v2VoxelSizeM": 0.0625,
-      "reason": "v2 geometry is finer (0.0625m vs 0.075m); pending cloud trait merge of v1 sidecars"
-    },
-    {
-      "id": "c9_fpt_skylit_market_arcade",
-      "packId": "pack_c9_grand_freeport_landmarks",
-      "category": "complex",
-      "v1VoxelSizeM": 0.075,
-      "v2VoxelSizeM": 0.0625,
-      "reason": "v2 geometry is finer (0.0625m vs 0.075m); pending cloud trait merge of v1 sidecars"
-    },
-    {
-      "id": "c9_fpt_grand_adventurers_guild",
-      "packId": "pack_c9_grand_freeport_landmarks",
-      "category": "complex",
-      "v1VoxelSizeM": 0.075,
-      "v2VoxelSizeM": 0.0625,
-      "reason": "v2 geometry is finer (0.0625m vs 0.075m); pending cloud trait merge of v1 sidecars"
-    },
-    {
-      "id": "c9_fpt_deepwell_collar_plaza",
-      "packId": "pack_c9_grand_freeport_landmarks",
-      "category": "complex",
-      "v1VoxelSizeM": 0.075,
-      "v2VoxelSizeM": 0.0625,
-      "reason": "v2 geometry is finer (0.0625m vs 0.075m); pending cloud trait merge of v1 sidecars"
-    },
-    {
-      "id": "c9_fpt_counterweight_winch_tower",
-      "packId": "pack_c9_grand_freeport_landmarks",
-      "category": "complex",
-      "v1VoxelSizeM": 0.078125,
-      "v2VoxelSizeM": 0.0625,
-      "reason": "v2 geometry is finer (0.0625m vs 0.078125m); pending cloud trait merge of v1 sidecars"
-    },
-    {
-      "id": "c9_fpt_seafront_grand_tavern",
-      "packId": "pack_c9_grand_freeport_landmarks",
-      "category": "complex",
-      "v1VoxelSizeM": 0.078125,
-      "v2VoxelSizeM": 0.0625,
-      "reason": "v2 geometry is finer (0.0625m vs 0.078125m); pending cloud trait merge of v1 sidecars"
-    },
-    {
-      "id": "c9_cap_dc_sun_crown_chancery",
-      "packId": "pack_c9_grand_capital_core_plazas",
-      "category": "complex",
-      "v1VoxelSizeM": 0.078125,
-      "v2VoxelSizeM": 0.0625,
-      "reason": "v2 geometry is finer (0.0625m vs 0.078125m); pending cloud trait merge of v1 sidecars"
-    },
-    {
-      "id": "c9_cap_wb_lattice_flora_conservatory",
-      "packId": "pack_c9_grand_capital_core_plazas",
-      "category": "complex",
-      "v1VoxelSizeM": 0.078125,
-      "v2VoxelSizeM": 0.0625,
-      "reason": "v2 geometry is finer (0.0625m vs 0.078125m); pending cloud trait merge of v1 sidecars"
-    },
-    {
-      "id": "c9_blp_twin_wagon_caravan_camp",
-      "packId": "pack_c9_world_event_and_estate_blueprints",
-      "category": "complex",
-      "v1VoxelSizeM": 0.078125,
-      "v2VoxelSizeM": 0.0625,
-      "reason": "v2 geometry is finer (0.0625m vs 0.078125m); pending cloud trait merge of v1 sidecars"
-    },
-    {
-      "id": "c9_blp_steppe_felt_trade_camp",
-      "packId": "pack_c9_world_event_and_estate_blueprints",
-      "category": "complex",
-      "v1VoxelSizeM": 0.078125,
-      "v2VoxelSizeM": 0.0625,
-      "reason": "v2 geometry is finer (0.0625m vs 0.078125m); pending cloud trait merge of v1 sidecars"
-    }
-  ],
+  "mergeTraitsPending": [],
   "mergeTraitsResolved": [
     {
       "id": "c2_fauna_coastal_humpback_whale",
@@ -159,6 +14,186 @@
       "resolution": "merged_to_single_version_gold",
       "resolvedAt": "2026-12-24",
       "note": "QA-Wave-33 GOLD_KEEP trait merge landed; 0 dual-variant creatures remain across catalog"
+    },
+    {
+      "id": "c1_civic_greyharbor_gantry_drydock_shipyard",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "category": "complex",
+      "v1VoxelSizeM": 0.078125,
+      "v2VoxelSizeM": 0.0625,
+      "resolution": "merged_to_single_version_gold",
+      "resolvedAt": "2026-12-23",
+      "note": "QA-Wave-35 GOLD_KEEP self-contained inline complex landed"
+    },
+    {
+      "id": "c1_civic_adventurer_guild_grand_headquarters",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "category": "complex",
+      "v1VoxelSizeM": 0.078125,
+      "v2VoxelSizeM": 0.0625,
+      "resolution": "merged_to_single_version_gold",
+      "resolvedAt": "2026-12-23",
+      "note": "QA-Wave-35 GOLD_KEEP self-contained inline complex landed"
+    },
+    {
+      "id": "c1_civic_dawn_crown_twin_belfry_sanctuary",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "category": "complex",
+      "v1VoxelSizeM": 0.078125,
+      "v2VoxelSizeM": 0.0625,
+      "resolution": "merged_to_single_version_gold",
+      "resolvedAt": "2026-12-23",
+      "note": "QA-Wave-35 GOLD_KEEP self-contained inline complex landed"
+    },
+    {
+      "id": "c5_civ_twin_turret_portcullis_gatehouse",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "category": "complex",
+      "v1VoxelSizeM": 0.078125,
+      "v2VoxelSizeM": 0.0625,
+      "resolution": "merged_to_single_version_gold",
+      "resolvedAt": "2026-12-23",
+      "note": "QA-Wave-35 GOLD_KEEP self-contained inline complex landed"
+    },
+    {
+      "id": "c5_civ_vaulted_colonnade_arcade_market",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "category": "complex",
+      "v1VoxelSizeM": 0.078125,
+      "v2VoxelSizeM": 0.0625,
+      "resolution": "merged_to_single_version_gold",
+      "resolvedAt": "2026-12-23",
+      "note": "QA-Wave-35 GOLD_KEEP self-contained inline complex landed"
+    },
+    {
+      "id": "c6_guild_mercenary_drill_hall",
+      "packId": "pack_c6_guild_and_frontier_halls",
+      "category": "complex",
+      "v1VoxelSizeM": 0.078125,
+      "v2VoxelSizeM": 0.0625,
+      "resolution": "merged_to_single_version_gold",
+      "resolvedAt": "2026-12-23",
+      "note": "QA-Wave-35 GOLD_KEEP self-contained inline complex landed"
+    },
+    {
+      "id": "c9_fpt_harbor_beacon_lighthouse",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "category": "complex",
+      "v1VoxelSizeM": 0.08,
+      "v2VoxelSizeM": 0.0625,
+      "resolution": "merged_to_single_version_gold",
+      "resolvedAt": "2026-12-23",
+      "note": "QA-Wave-35 GOLD_KEEP self-contained inline complex landed"
+    },
+    {
+      "id": "c9_fpt_airship_mooring_bridge",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "category": "complex",
+      "v1VoxelSizeM": 0.075,
+      "v2VoxelSizeM": 0.0625,
+      "resolution": "merged_to_single_version_gold",
+      "resolvedAt": "2026-12-23",
+      "note": "QA-Wave-35 GOLD_KEEP self-contained inline complex landed"
+    },
+    {
+      "id": "c9_fpt_octagonal_auction_hall",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "category": "complex",
+      "v1VoxelSizeM": 0.075,
+      "v2VoxelSizeM": 0.0625,
+      "resolution": "merged_to_single_version_gold",
+      "resolvedAt": "2026-12-23",
+      "note": "QA-Wave-35 GOLD_KEEP self-contained inline complex landed"
+    },
+    {
+      "id": "c9_fpt_skylit_market_arcade",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "category": "complex",
+      "v1VoxelSizeM": 0.075,
+      "v2VoxelSizeM": 0.0625,
+      "resolution": "merged_to_single_version_gold",
+      "resolvedAt": "2026-12-23",
+      "note": "QA-Wave-35 GOLD_KEEP self-contained inline complex landed"
+    },
+    {
+      "id": "c9_fpt_grand_adventurers_guild",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "category": "complex",
+      "v1VoxelSizeM": 0.075,
+      "v2VoxelSizeM": 0.0625,
+      "resolution": "merged_to_single_version_gold",
+      "resolvedAt": "2026-12-23",
+      "note": "QA-Wave-35 GOLD_KEEP self-contained inline complex landed"
+    },
+    {
+      "id": "c9_fpt_deepwell_collar_plaza",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "category": "complex",
+      "v1VoxelSizeM": 0.075,
+      "v2VoxelSizeM": 0.0625,
+      "resolution": "merged_to_single_version_gold",
+      "resolvedAt": "2026-12-23",
+      "note": "QA-Wave-35 GOLD_KEEP self-contained inline complex landed"
+    },
+    {
+      "id": "c9_fpt_counterweight_winch_tower",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "category": "complex",
+      "v1VoxelSizeM": 0.078125,
+      "v2VoxelSizeM": 0.0625,
+      "resolution": "merged_to_single_version_gold",
+      "resolvedAt": "2026-12-23",
+      "note": "QA-Wave-35 GOLD_KEEP self-contained inline complex landed"
+    },
+    {
+      "id": "c9_fpt_seafront_grand_tavern",
+      "packId": "pack_c9_grand_freeport_landmarks",
+      "category": "complex",
+      "v1VoxelSizeM": 0.078125,
+      "v2VoxelSizeM": 0.0625,
+      "resolution": "merged_to_single_version_gold",
+      "resolvedAt": "2026-12-23",
+      "note": "QA-Wave-35 GOLD_KEEP self-contained inline complex landed"
+    },
+    {
+      "id": "c9_cap_dc_sun_crown_chancery",
+      "packId": "pack_c9_grand_capital_core_plazas",
+      "category": "complex",
+      "v1VoxelSizeM": 0.078125,
+      "v2VoxelSizeM": 0.0625,
+      "resolution": "merged_to_single_version_gold",
+      "resolvedAt": "2026-12-23",
+      "note": "QA-Wave-35 GOLD_KEEP self-contained inline complex landed"
+    },
+    {
+      "id": "c9_cap_wb_lattice_flora_conservatory",
+      "packId": "pack_c9_grand_capital_core_plazas",
+      "category": "complex",
+      "v1VoxelSizeM": 0.078125,
+      "v2VoxelSizeM": 0.0625,
+      "resolution": "merged_to_single_version_gold",
+      "resolvedAt": "2026-12-23",
+      "note": "QA-Wave-35 GOLD_KEEP self-contained inline complex landed"
+    },
+    {
+      "id": "c9_blp_twin_wagon_caravan_camp",
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "category": "complex",
+      "v1VoxelSizeM": 0.078125,
+      "v2VoxelSizeM": 0.0625,
+      "resolution": "merged_to_single_version_gold",
+      "resolvedAt": "2026-12-23",
+      "note": "QA-Wave-35 GOLD_KEEP self-contained inline complex landed"
+    },
+    {
+      "id": "c9_blp_steppe_felt_trade_camp",
+      "packId": "pack_c9_world_event_and_estate_blueprints",
+      "category": "complex",
+      "v1VoxelSizeM": 0.078125,
+      "v2VoxelSizeM": 0.0625,
+      "resolution": "merged_to_single_version_gold",
+      "resolvedAt": "2026-12-23",
+      "note": "QA-Wave-35 GOLD_KEEP self-contained inline complex landed"
     }
   ],
   "duplicateConceptGroupsPending": [],

@@ -1,131 +1,300 @@
 /**
  * @file src/content/packs/buildings_civic/grand_freeport_landmarks/la03_deepwell_plaza.js
- * Skill 15 Mastercraft Standalone Landmark Module:
- * `c9_fpt_deepwell_collar_plaza` (深井主井石坛 / Monumental Deepwell Collar Plaza)
+ * Phase 2 Part B R18 Rework — Deepwell Collar Plaza (`c9_fpt_deepwell_collar_plaza`).
  *
- * Greysail Grand Freeport (LA03) fortified wellhead complex framing an open central
- * octagonal deepwell descent shaft, 4 stepped corner commemorative obelisk pylons with
- * forged iron brazier cages, 4 cardinal monumental triumphal arch portals (>= 3.0m x 3.6m),
- * 3-story walkable perimeter galleries with staircases, recessed iron-mullioned lantern
- * windows (glassPanes), hanging expedition banners (clothParts), ceremonial recessed
- * stone drainage catch basins (waterCavities), and an overhead iron-timber winch truss
- * bridge spanning the shaft.
+ * Key rework guarantees:
+ *   - Four cardinal unobstructed monumental arched portals (South, North, West, East — each clear
+ *     width 2.5781m >= 1.8m, clear height 3.2813m >= 2.6m) carved cleanly via `g.clearBox(...)`,
+ *     with ZERO glass panes or collision blockers in any passage.
+ *   - Pure empty walkable 2-story fortified granite deepwell collar plaza & perimeter watch gallery
+ *     grounded flush on Y = 0 (`bufMinY = 0`, `groundOffsetY = 0`), featuring heavy octagonal granite
+ *     wellhead curb, symmetric four-way arched colonnade, four stepped corner obelisk pylons with
+ *     forged-iron braziers, towering forged-iron & timber headframe winch gantry spanning the shaft,
+ *     four-sided stone relief & recessed iron-mullioned watch-pavilion windows, expedition banners,
+ *     ZERO `waterFeatures`, and zero baked crates, minecarts, or clutter.
+ *   - Two real named movable child meshes (`deepwell_collar_hoist_drum` overhead forged-iron hoist
+ *     cable drum and `deepwell_collar_signal_bell` wellhead descent warning bell & signal arm)
+ *     attached to `handle.object3D`, resolvable via `getObjectByName(node)`, and bound in
+ *     `handle.kineticParts` and `atomicSpec`.
  */
 
+import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
-import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
-import { FREEPORT_DISTRICT_PALETTES } from './freeportLandmarkSpecs.js';
+import { wallFrame, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const entryId = 'c9_fpt_deepwell_collar_plaza';
 
-const VOXEL_SIZE = 0.075;
-const DIM_X = 224;
-const DIM_Y = 208;
-const DIM_Z = 216;
+const VS = 0.0625; // Upgraded to 0.0625m (1/16m) in Wave-21A
+const W = 208;
+const H = 192;
+const D = 200;
+const CX = W * 0.5; // 104
+const CZ = D * 0.5; // 100
 
-const CX = 112;
-const CZ = 108;
+const A = 16;
+const B = 192;
+const C = 16;
+const D_WALL = 184;
+const MID_X = Math.floor((A + B) / 2); // 104
+const MID_Z = Math.floor((C + D_WALL) / 2); // 100
 
-const A = 12;
-const B = 212;
-const C = 12;
-const D = 204;
-const GRADE = 10;
-const PLATE = 146;
+const GRADE = 0;
+const FLOOR1_TOP = 2; // 0.15625m
+const FLOOR2 = 52; // 4.0625m (story 1 clear height 48 cells = 3.75m)
+const PLATE = 98; // 7.6563m (story 2 clear height 44 cells = 3.4375m)
 
-const FLOOR1_Y = 64;
-const FLOOR2_Y = 106;
-const SHAFT_RADIUS = 36;
-const COLLAR_OUTER_R = 45;
+const SHAFT_R = 26;
+const COLLAR_R = 34;
+
+const round4 = (v) => Math.round(v * 10000) / 10000;
+const wx = (vx) => round4((vx - CX) * VS);
+const wy = (vy) => round4(vy * VS);
+const wz = (vz) => round4((vz - CZ) * VS);
 
 export const facadePlan = Object.freeze({
   a: A,
   b: B,
   c: C,
-  d: D,
+  d: D_WALL,
+  mid: MID_X,
   grade: GRADE,
+  floor2: FLOOR2,
   plate: PLATE,
+  stories: 2,
 });
 
-const round4 = (n) => Math.round(n * 10000) / 10000;
+export const spec = Object.freeze({
+  id: entryId,
+  name: '深井环廊广场',
+  nameEn: 'Monumental Deepwell Collar Plaza',
+  shortName: 'deepwell_collar_plaza',
+  packId: 'pack_c9_grand_freeport_landmarks',
+  category: 'complex',
+  stories: 2,
+  voxelSizeMeters: VS,
+  grid: Object.freeze({ sx: W, sy: H, sz: D }),
+  grade: GRADE,
+  plate: PLATE,
+  plan: Object.freeze([A, B, C, D_WALL]),
+  minY: 0,
+  bounds: Object.freeze({
+    min: Object.freeze({ x: wx(8), y: 0, z: wz(8) }),
+    max: Object.freeze({ x: wx(200), y: wy(184), z: wz(192) }),
+  }),
+  lore: '大自由港百层深井入口的厚重花岗岩环廊广场，四向高阔凯旋拱门贯通八角深井石坛，四角矗立阶梯开拓纪念方尖柱与铁炬，上方架设高耸锻铁井架吊臂，悬吊升降绞盘卷筒并设井口铁制警钟信号臂。',
+  tags: Object.freeze([
+    'building',
+    'civic',
+    'landmark',
+    'freeport',
+    'deepwell',
+    'plaza',
+    'winch',
+    'empty_shell',
+    'inlined_canonical',
+  ]),
+});
 
-function shiftHex(hex, delta) {
-  const r = Math.max(0, Math.min(255, ((hex >> 16) & 255) + delta));
-  const g = Math.max(0, Math.min(255, ((hex >> 8) & 255) + delta));
-  const b = Math.max(0, Math.min(255, (hex & 255) + delta));
-  return (r << 16) | (g << 8) | b;
+const STORY1_H = round4((FLOOR2 - 2 - FLOOR1_TOP) * VS); // 3.75m
+const STORY2_H = round4((PLATE - 2 - FLOOR2) * VS); // 3.4375m
+const ROOM_CX = wx(MID_X);
+const ROOM_CZ = wz(MID_Z);
+const ROOM_HX = round4(((B - A - 12) * 0.5) * VS);
+const ROOM_HZ = round4(((D_WALL - C - 12) * 0.5) * VS);
+
+export const interiorMeta = Object.freeze({
+  plan: facadePlan,
+  stories: 2,
+  storyHeightsMeters: Object.freeze([STORY1_H, STORY2_H]),
+  door: Object.freeze({
+    face: 'front',
+    x: wx(MID_X),
+    y: wy(FLOOR1_TOP),
+    z: wz(D_WALL),
+    widthM: round4(33 * VS), // 2.5781m >= 1.8m
+    heightM: round4(42 * VS), // 3.2813m >= 2.6m
+  }),
+  rooms: Object.freeze([
+    Object.freeze({
+      roomId: 1,
+      name: '一层四向环井拱廊广场',
+      floorId: 0,
+      floorY: wy(FLOOR1_TOP),
+      ceiling: STORY1_H,
+      center: Object.freeze({ x: ROOM_CX, z: ROOM_CZ }),
+      halfExtents: Object.freeze({ x: ROOM_HX, z: ROOM_HZ }),
+    }),
+    Object.freeze({
+      roomId: 2,
+      name: '二层井口监望环廊与值守亭',
+      floorId: 1,
+      floorY: wy(FLOOR2),
+      ceiling: STORY2_H,
+      center: Object.freeze({ x: ROOM_CX, z: ROOM_CZ }),
+      halfExtents: Object.freeze({ x: ROOM_HX, z: ROOM_HZ }),
+    }),
+  ]),
+});
+
+function makePose(x, y, z, yawRad = 0) {
+  return Object.freeze({
+    position: Object.freeze({ x: round4(x), y: round4(y), z: round4(z) }),
+    yawRad,
+  });
 }
 
-// Broad-course ashlar painter: crisp horizontal coursing that merges cleanly in greedy meshing
-function makeBroadAshlarPainter(hex) {
-  const tones = [shiftHex(hex, -14), hex, shiftHex(hex, 10)];
-  return (x, y, z) => {
-    const course = Math.floor(y / 16);
-    const block = Math.floor((x + z + (course % 2) * 14) / 38);
-    return tones[((block * 3 + course) % 3 + 3) % 3];
-  };
+function makeSocket({
+  id,
+  actionId,
+  role,
+  actorAnchor = 'feet',
+  contact,
+  approach,
+  exit,
+  yawRad = 0,
+}) {
+  return Object.freeze({
+    id,
+    actionId,
+    role,
+    actorAnchor,
+    contactLocal: makePose(contact[0], contact[1], contact[2], yawRad),
+    approachLocal: makePose(approach[0], approach[1], approach[2], yawRad),
+    exitLocal: makePose(exit[0], exit[1], exit[2], yawRad),
+  });
 }
 
-// Wide timber deck plank painter (runs along X, merges cleanly across long strips)
-function makePlankPainter(hex) {
-  const a = shiftHex(hex, -10);
-  const b = hex;
-  const c = shiftHex(hex, 10);
-  return (_x, _y, z) => {
-    const strip = Math.floor(z / 16) % 3;
-    return strip === 0 ? a : strip === 1 ? b : c;
-  };
-}
+// Kinetic anchor coordinates (grid voxels)
+const DRUM_X = MID_X; // 104
+const DRUM_Y = 138;
+const DRUM_Z = MID_Z; // 100
 
-// Clean banded slate roof course painter
-function makeSlatePainter(hex) {
-  const dark = shiftHex(hex, -12);
-  const mid = hex;
-  const light = shiftHex(hex, 12);
-  return (_x, y, _z) => {
-    const band = Math.floor(y / 12) % 3;
-    return band === 0 ? dark : band === 1 ? mid : light;
-  };
-}
+const BELL_X = MID_X + 26; // 130
+const BELL_Y = 34;
+const BELL_Z = MID_Z + 26; // 126
 
-function createPalettePainters() {
-  const pal = FREEPORT_DISTRICT_PALETTES.citadel_granite_blackiron;
-  return {
-    pal,
-    basaltDark: makeBroadAshlarPainter(pal.foundationA),
-    basaltMid: makeBroadAshlarPainter(pal.foundationB),
-    basaltTrim: pal.foundationTrim,
-    mossA: pal.tideMossA,
-    mossB: pal.tideMossB,
-    wallA: makeBroadAshlarPainter(pal.wallPrimary),
-    wallB: makeBroadAshlarPainter(pal.wallSecondary),
-    wallC: makeBroadAshlarPainter(pal.wallTertiary),
-    wallShadow: pal.wallShadow,
-    quoinDark: pal.quoinDark,
-    quoinLight: pal.quoinLight,
-    pilaster: pal.pilasterStone,
-    cornice: pal.corniceTrim,
-    oak: pal.timberFrame,
-    plank: makePlankPainter(pal.timberPlank),
-    plankLight: makePlankPainter(pal.timberLight),
-    slate: makeSlatePainter(pal.roofPrimary),
-    slateDark: pal.roofSecondary,
-    slateLight: pal.roofLight,
-    slateDeep: pal.roofDark,
-    shutter: pal.shutterHex,
-    iron: paint('metal', pal.metalDark),
-    ironFlat: pal.metalDark,
-    bronze: paint('metal', pal.bronzeMid),
-    bronzeFlat: pal.bronzeMid,
-    gilt: pal.bronzeBright,
-    verdigris: pal.verdigrisHex,
-    ridge: pal.roofRidge,
-    bannerRed: pal.awningA,
-    bannerGold: pal.bannerAccent,
-    bannerIvory: pal.awningB,
-    lanternGlow: pal.lanternCore,
-    emberGlow: pal.windowGlow,
-  };
+const SOUTH_APP_Z = wz(D_WALL + 14);
+
+const INTERACTION_SOCKETS = Object.freeze([
+  makeSocket({
+    id: 'socket_deepwell_south_portal',
+    actionId: 'enter_deepwell_collar_plaza',
+    role: 'door',
+    contact: [wx(MID_X), wy(FLOOR1_TOP), wz(D_WALL + 2)],
+    approach: [wx(MID_X), 0, SOUTH_APP_Z],
+    exit: [wx(MID_X), 0, SOUTH_APP_Z],
+    yawRad: Math.PI,
+  }),
+  makeSocket({
+    id: 'socket_deepwell_hoist_control',
+    actionId: 'operate_deepwell_hoist_drum',
+    role: 'control',
+    contact: [wx(MID_X - COLLAR_R - 6), wy(FLOOR1_TOP), wz(MID_Z)],
+    approach: [wx(MID_X - COLLAR_R - 14), wy(FLOOR1_TOP), wz(MID_Z)],
+    exit: [wx(MID_X - COLLAR_R - 14), wy(FLOOR1_TOP), wz(MID_Z)],
+    yawRad: Math.PI * 0.5,
+  }),
+  makeSocket({
+    id: 'socket_deepwell_signal_bell',
+    actionId: 'ring_deepwell_signal_bell',
+    role: 'control',
+    contact: [wx(BELL_X + 4), wy(FLOOR1_TOP), wz(BELL_Z + 4)],
+    approach: [wx(BELL_X + 10), wy(FLOOR1_TOP), wz(BELL_Z + 10)],
+    exit: [wx(BELL_X + 10), wy(FLOOR1_TOP), wz(BELL_Z + 10)],
+    yawRad: -Math.PI * 0.75,
+  }),
+  makeSocket({
+    id: 'socket_deepwell_monument_tablet',
+    actionId: 'read_deepwell_expedition_record',
+    role: 'text',
+    contact: [wx(MID_X + 24), wy(FLOOR1_TOP), wz(D_WALL + 4)],
+    approach: [wx(MID_X + 24), 0, SOUTH_APP_Z],
+    exit: [wx(MID_X + 24), 0, SOUTH_APP_Z],
+    yawRad: Math.PI,
+  }),
+]);
+
+const FURNISHING_META = Object.freeze({
+  entryId,
+  interactionSockets: INTERACTION_SOCKETS,
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'port_deepwell_main_door',
+      kind: 'door',
+      socket: 'socket_deepwell_south_portal',
+      at: Object.freeze([wx(MID_X), wy(FLOOR1_TOP), wz(D_WALL)]),
+      rotation: Object.freeze([0, 1, 0, 0]),
+    }),
+    Object.freeze({
+      id: 'port_deepwell_hoist_drum',
+      kind: 'control',
+      socket: 'socket_deepwell_hoist_control',
+      node: 'deepwell_collar_hoist_drum',
+      at: Object.freeze([wx(DRUM_X), wy(DRUM_Y), wz(DRUM_Z)]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'port_deepwell_signal_bell',
+      kind: 'control',
+      socket: 'socket_deepwell_signal_bell',
+      node: 'deepwell_collar_signal_bell',
+      at: Object.freeze([wx(BELL_X), wy(BELL_Y), wz(BELL_Z)]),
+      rotation: Object.freeze([0, 0, 0, 1]),
+    }),
+    Object.freeze({
+      id: 'port_deepwell_record_text',
+      kind: 'text',
+      socket: 'socket_deepwell_monument_tablet',
+      at: Object.freeze([wx(MID_X + 24), wy(FLOOR1_TOP + 16), wz(D_WALL + 2)]),
+      rotation: Object.freeze([0, 1, 0, 0]),
+    }),
+  ]),
+});
+
+const KINETIC_PARTS = Object.freeze([
+  Object.freeze({
+    node: 'deepwell_collar_hoist_drum',
+    mode: 'rotate',
+    axis: Object.freeze([0, 0, 1]),
+    pivot: Object.freeze([wx(DRUM_X), wy(DRUM_Y), wz(DRUM_Z)]),
+    speed: 0.7,
+  }),
+  Object.freeze({
+    node: 'deepwell_collar_signal_bell',
+    mode: 'actuator',
+    travel: 'rotate',
+    axis: Object.freeze([1, 0, 0]),
+    pivot: Object.freeze([wx(BELL_X), wy(BELL_Y), wz(BELL_Z)]),
+    amplitude: 0.45,
+    speed: 1.5,
+  }),
+]);
+
+function alignBuffersToY(buffers, targetMinY = 0) {
+  if (!Array.isArray(buffers) || buffers.length === 0) return 0;
+  let minY = Infinity;
+  for (const buf of buffers) {
+    const pos = buf?.positions;
+    if (!pos) continue;
+    for (let i = 1; i < pos.length; i += 3) {
+      if (pos[i] < minY) minY = pos[i];
+    }
+  }
+  if (!Number.isFinite(minY)) return 0;
+  const dy = targetMinY - minY;
+  if (Math.abs(dy) < 1e-6) return 0;
+  for (const buf of buffers) {
+    const pos = buf?.positions;
+    if (!pos) continue;
+    for (let i = 1; i < pos.length; i += 3) {
+      pos[i] += dy;
+    }
+  }
+  return dy;
 }
 
 function octDist(dx, dz) {
@@ -134,865 +303,581 @@ function octDist(dx, dz) {
   return Math.max(ax, az, Math.floor((ax + az) * 0.70710678));
 }
 
-function toWorldX(vx) {
-  return round4((vx - (CX + 0.5)) * VOXEL_SIZE);
-}
-
-function toWorldY(vy) {
-  return round4(vy * VOXEL_SIZE);
-}
-
-function toWorldZ(vz) {
-  return round4((vz - (CZ + 0.5)) * VOXEL_SIZE);
-}
-
-const WATER_CAVITIES_VOX = Object.freeze([
-  Object.freeze({ id: 'nw_collar_catch_basin', x0: 5, x1: 11, y0: 5, y1: 9, z0: 42, z1: 66 }),
-  Object.freeze({ id: 'sw_collar_catch_basin', x0: 5, x1: 11, y0: 5, y1: 9, z0: 150, z1: 174 }),
-  Object.freeze({ id: 'ne_collar_catch_basin', x0: 213, x1: 219, y0: 5, y1: 9, z0: 42, z1: 66 }),
-  Object.freeze({ id: 'se_collar_catch_basin', x0: 213, x1: 219, y0: 5, y1: 9, z0: 150, z1: 174 }),
-]);
-
-export const interiorMeta = Object.freeze({
-  plan: facadePlan,
-  storyHeightsMeters: Object.freeze([
-    round4((FLOOR1_Y - GRADE) * VOXEL_SIZE),
-    round4((FLOOR2_Y - FLOOR1_Y) * VOXEL_SIZE),
-    round4((PLATE - FLOOR2_Y) * VOXEL_SIZE),
-  ]),
-  rooms: Object.freeze([
-    Object.freeze({
-      roomId: 'deepwell_collar_ground_gallery',
-      floorId: 0,
-      floorY: toWorldY(GRADE),
-      ceilingY: toWorldY(FLOOR1_Y - 2),
-      kind: 'wellhead_dispatch_gallery',
-      x: 0,
-      z: 0,
-      hx: round4((B - A - 12) * 0.5 * VOXEL_SIZE),
-      hz: round4((D - C - 12) * 0.5 * VOXEL_SIZE),
-      centralVoidRadiusM: round4(SHAFT_RADIUS * VOXEL_SIZE),
-    }),
-    Object.freeze({
-      roomId: 'deepwell_mid_dispatch_gallery',
-      floorId: 1,
-      floorY: toWorldY(FLOOR1_Y),
-      ceilingY: toWorldY(FLOOR2_Y - 2),
-      kind: 'expedition_staging_gallery',
-      x: 0,
-      z: 0,
-      hx: round4((B - A - 12) * 0.5 * VOXEL_SIZE),
-      hz: round4((D - C - 12) * 0.5 * VOXEL_SIZE),
-      centralVoidRadiusM: round4(SHAFT_RADIUS * VOXEL_SIZE),
-    }),
-    Object.freeze({
-      roomId: 'deepwell_upper_winch_gallery',
-      floorId: 2,
-      floorY: toWorldY(FLOOR2_Y),
-      ceilingY: toWorldY(PLATE - 2),
-      kind: 'winch_observation_gallery',
-      x: 0,
-      z: 0,
-      hx: round4((B - A - 12) * 0.5 * VOXEL_SIZE),
-      hz: round4((D - C - 12) * 0.5 * VOXEL_SIZE),
-      centralVoidRadiusM: round4(SHAFT_RADIUS * VOXEL_SIZE),
-    }),
-  ]),
-  stairs: Object.freeze([
-    Object.freeze({
-      id: 'stair_nw_0_to_1',
-      fromFloor: 0,
-      toFloor: 1,
-      fromY: toWorldY(GRADE),
-      toY: toWorldY(FLOOR1_Y),
-      x: toWorldX(42),
-      z: toWorldZ(48),
-      widthM: round4(14 * VOXEL_SIZE),
-      runM: round4(54 * VOXEL_SIZE),
-      direction: '+x',
-    }),
-    Object.freeze({
-      id: 'stair_se_0_to_1',
-      fromFloor: 0,
-      toFloor: 1,
-      fromY: toWorldY(GRADE),
-      toY: toWorldY(FLOOR1_Y),
-      x: toWorldX(182),
-      z: toWorldZ(168),
-      widthM: round4(14 * VOXEL_SIZE),
-      runM: round4(54 * VOXEL_SIZE),
-      direction: '-x',
-    }),
-    Object.freeze({
-      id: 'stair_ne_1_to_2',
-      fromFloor: 1,
-      toFloor: 2,
-      fromY: toWorldY(FLOOR1_Y),
-      toY: toWorldY(FLOOR2_Y),
-      x: toWorldX(182),
-      z: toWorldZ(48),
-      widthM: round4(14 * VOXEL_SIZE),
-      runM: round4(42 * VOXEL_SIZE),
-      direction: '-x',
-    }),
-    Object.freeze({
-      id: 'stair_sw_1_to_2',
-      fromFloor: 1,
-      toFloor: 2,
-      fromY: toWorldY(FLOOR1_Y),
-      toY: toWorldY(FLOOR2_Y),
-      x: toWorldX(42),
-      z: toWorldZ(168),
-      widthM: round4(14 * VOXEL_SIZE),
-      runM: round4(42 * VOXEL_SIZE),
-      direction: '+x',
-    }),
-  ]),
-  doors: Object.freeze([
-    Object.freeze({
-      id: 'portal_south',
-      face: 'front',
-      x: 0,
-      y: toWorldY(GRADE),
-      z: toWorldZ(D),
-      clearWidthM: round4(42 * VOXEL_SIZE),
-      clearHeightM: round4(52 * VOXEL_SIZE),
-    }),
-    Object.freeze({
-      id: 'portal_north',
-      face: 'rear',
-      x: 0,
-      y: toWorldY(GRADE),
-      z: toWorldZ(C),
-      clearWidthM: round4(42 * VOXEL_SIZE),
-      clearHeightM: round4(52 * VOXEL_SIZE),
-    }),
-    Object.freeze({
-      id: 'portal_west',
-      face: 'left',
-      x: toWorldX(A),
-      y: toWorldY(GRADE),
-      z: 0,
-      clearWidthM: round4(42 * VOXEL_SIZE),
-      clearHeightM: round4(52 * VOXEL_SIZE),
-    }),
-    Object.freeze({
-      id: 'portal_east',
-      face: 'right',
-      x: toWorldX(B),
-      y: toWorldY(GRADE),
-      z: 0,
-      clearWidthM: round4(42 * VOXEL_SIZE),
-      clearHeightM: round4(52 * VOXEL_SIZE),
-    }),
-  ]),
-  shaftMeta: Object.freeze({
-    shape: 'octagonal',
-    centerX: 0,
-    centerZ: 0,
-    clearRadiusM: round4(SHAFT_RADIUS * VOXEL_SIZE),
-    clearDiameterM: round4(SHAFT_RADIUS * 2 * VOXEL_SIZE),
-    collarOuterRadiusM: round4(COLLAR_OUTER_R * VOXEL_SIZE),
-    openFromY: 0,
-    openToRoofOculusY: toWorldY(166),
-    winchBridgeDeckY: toWorldY(154),
-    winchHookY: toWorldY(128),
-  }),
-  waterCavities: Object.freeze(
-    WATER_CAVITIES_VOX.map((cav) =>
-      Object.freeze({
-        id: cav.id,
-        min: Object.freeze([toWorldX(cav.x0), toWorldY(cav.y0), toWorldZ(cav.z0)]),
-        max: Object.freeze([toWorldX(cav.x1 + 1), toWorldY(cav.y1 + 1), toWorldZ(cav.z1 + 1)]),
-        surfaceY: toWorldY(cav.y1 - 0.5),
-      })
-    )
-  ),
-});
-
-export const spec = Object.freeze({
-  id: entryId,
-  name: '深井主井石坛',
-  nameEn: 'Monumental Deepwell Collar Plaza',
-  category: 'complex',
-  baseClass: 'ArchitecturalComplexBase',
-  districtId: 'freeport_deepwell_monument_plaza',
-  paletteKey: 'citadel_granite_blackiron',
-  silhouetteType: 'deepwell_collar',
-  stories: 3,
-  footprintW: 16.2,
-  footprintD: 15.6,
-  wallHeightM: 10.2,
-  doorClearWidthM: 3.0,
-  doorClearHeightM: 3.6,
-  voxelSizeMeters: VOXEL_SIZE,
-  gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
-  facadePlan,
-  interiorMeta,
-});
-
-function buildPlinthAndDrainageBasins(g, P) {
-  // Grounded stepped basalt-granite foundation plinth from y=0 to GRADE
-  g.box(4, 0, 4, 220, 4, 212, P.basaltDark);
-  g.box(7, 5, 7, 217, 8, 209, P.basaltMid);
-  g.box(10, 9, 10, 214, GRADE, 206, P.basaltTrim);
-
-  // Outer foundation buttress toes & moss accents seated at y=0
-  for (let x = 8; x <= 216; x += 16) {
-    g.box(x - 2, 0, 4, x + 2, 6, 6, P.quoinDark);
-    g.box(x - 2, 0, 210, x + 2, 6, 212, P.quoinDark);
-    if (x % 32 === 8) {
-      g.box(x - 1, 0, 4, x + 1, 2, 4, P.mossA);
-      g.box(x - 1, 0, 212, x + 1, 2, 212, P.mossB);
-    }
+function addIronBrazier(g, x, y, z, mat) {
+  g.box(x - 3, y, z - 3, x + 3, y + 2, z + 3, mat.iron, 'forged_metal');
+  g.box(x - 2, y + 3, z - 2, x + 2, y + 6, z + 2, mat.lampGlow, 'emissive_lamp');
+  for (const [dx, dz] of [
+    [-3, -3],
+    [3, -3],
+    [-3, 3],
+    [3, 3],
+  ]) {
+    g.box(x + dx, y + 2, z + dz, x + dx, y + 7, z + dz, mat.iron, 'forged_metal');
   }
-  for (let z = 8; z <= 208; z += 16) {
-    g.box(4, 0, z - 2, 6, 6, z + 2, P.quoinDark);
-    g.box(218, 0, z - 2, 220, 6, z + 2, P.quoinDark);
-    if (z % 32 === 8) {
-      g.box(4, 0, z - 1, 4, 2, z + 1, P.mossB);
-      g.box(220, 0, z - 1, 220, 2, z + 1, P.mossA);
-    }
-  }
-
-  // Ceremonial recessed stone rainwater catch basins (clean carved air cavities only)
-  for (const cav of WATER_CAVITIES_VOX) {
-    g.box(cav.x0 - 1, 0, cav.z0 - 1, cav.x1 + 1, cav.y1, cav.z1 + 1, P.basaltMid);
-    g.box(cav.x0 - 1, cav.y1, cav.z0 - 1, cav.x1 + 1, cav.y1 + 1, cav.z1 + 1, P.basaltTrim);
-    g.clearBox(cav.x0, cav.y0, cav.z0, cav.x1, cav.y1 + 1, cav.z1);
-    for (let z = cav.z0 + 3; z <= cav.z1 - 3; z += 5) {
-      g.box(cav.x0, cav.y0, z, cav.x1, cav.y0, z, P.ironFlat, 'metal');
-    }
-  }
+  g.box(x - 3, y + 7, z - 3, x + 3, y + 8, z + 3, mat.bronze, 'forged_metal');
 }
 
-function buildPerimeterWallsAndFloors(g, P) {
-  const WT = 5;
-  // Ground tier (basalt-granite lower wall)
-  g.box(A, GRADE, C, B, FLOOR1_Y - 1, C + WT, P.wallC);
-  g.box(A, GRADE, D - WT, B, FLOOR1_Y - 1, D, P.wallC);
-  g.box(A, GRADE, C, A + WT, FLOOR1_Y - 1, D, P.wallC);
-  g.box(B - WT, GRADE, C, B, FLOOR1_Y - 1, D, P.wallC);
+function carveCardinalTriumphalArch(g, face, wallCoord, centerAlong, floorY, halfW, rectH, archR, mat) {
+  const springY = floorY + rectH - 3;
 
-  // Mid tier (dispatch gallery granite ashlar)
-  g.box(A, FLOOR1_Y, C, B, FLOOR2_Y - 1, C + WT, P.wallB);
-  g.box(A, FLOOR1_Y, D - WT, B, FLOOR2_Y - 1, D, P.wallB);
-  g.box(A, FLOOR1_Y, C, A + WT, FLOOR2_Y - 1, D, P.wallB);
-  g.box(B - WT, FLOOR1_Y, C, B, FLOOR2_Y - 1, D, P.wallB);
+  if (face === 'front' || face === 'rear') {
+    const out = face === 'front' ? 1 : -1;
+    const zMin = Math.min(wallCoord - out * 10, wallCoord + out * 10);
+    const zMax = Math.max(wallCoord - out * 10, wallCoord + out * 10);
 
-  // Upper tier (observation gallery lighter dressed granite)
-  g.box(A, FLOOR2_Y, C, B, PLATE, C + WT, P.wallA);
-  g.box(A, FLOOR2_Y, D - WT, B, PLATE, D, P.wallA);
-  g.box(A, FLOOR2_Y, C, A + WT, PLATE, D, P.wallA);
-  g.box(B - WT, FLOOR2_Y, C, B, PLATE, D, P.wallA);
+    // Monumental granite jamb piers outside the clear opening
+    g.box(centerAlong - halfW - 5, floorY, wallCoord - 4, centerAlong - halfW - 1, floorY + rectH + 4, wallCoord + out * 5, mat.graniteTrim);
+    g.box(centerAlong + halfW + 1, floorY, wallCoord - 4, centerAlong + halfW + 5, floorY + rectH + 4, wallCoord + out * 5, mat.graniteTrim);
 
-  // Interior floor slabs for Floor 1 and Floor 2 (timber plank decks on heavy oak joists)
-  g.box(A + WT + 1, FLOOR1_Y - 2, C + WT + 1, B - WT - 1, FLOOR1_Y - 1, D - WT - 1, P.oak);
-  g.box(A + WT + 1, FLOOR1_Y, C + WT + 1, B - WT - 1, FLOOR1_Y, D - WT - 1, P.plank);
-
-  g.box(A + WT + 1, FLOOR2_Y - 2, C + WT + 1, B - WT - 1, FLOOR2_Y - 1, D - WT - 1, P.oak);
-  g.box(A + WT + 1, FLOOR2_Y, C + WT + 1, B - WT - 1, FLOOR2_Y, D - WT - 1, P.plankLight);
-
-  // Ground floor stone paving with cardinal inlay walkways
-  g.box(A + WT + 1, GRADE, C + WT + 1, B - WT - 1, GRADE, D - WT - 1, P.wallShadow);
-  g.box(CX - 22, GRADE, C + WT + 1, CX + 22, GRADE, D - WT - 1, P.basaltTrim);
-  g.box(A + WT + 1, GRADE, CZ - 22, B - WT - 1, GRADE, CZ + 22, P.basaltTrim);
-}
-
-function carveCentralOctagonalShaftAndCollar(g, P) {
-  for (let z = CZ - COLLAR_OUTER_R - 4; z <= CZ + COLLAR_OUTER_R + 4; z += 1) {
-    for (let x = CX - COLLAR_OUTER_R - 4; x <= CX + COLLAR_OUTER_R + 4; x += 1) {
-      const dist = octDist(x - CX, z - CZ);
-      if (dist < SHAFT_RADIUS) {
-        g.clearBox(x, 0, z, x, DIM_Y - 1, z);
-        continue;
-      }
-      if (dist <= COLLAR_OUTER_R) {
-        const angle = Math.atan2(z - CZ, x - CX);
-        const wedge = Math.abs(Math.sin(angle * 8)) < 0.08;
-        const collarTop = dist <= SHAFT_RADIUS + 4 ? GRADE + 13 : GRADE + 5;
-        g.box(x, 0, z, x, collarTop, z, wedge ? P.quoinDark : dist <= SHAFT_RADIUS + 3 ? P.basaltTrim : P.basaltMid);
-        if (dist === SHAFT_RADIUS + 4) {
-          g.box(x, GRADE + 9, z, x, GRADE + 11, z, P.bronzeFlat, 'metal');
-        }
-      }
-      if (dist >= SHAFT_RADIUS && dist <= SHAFT_RADIUS + 2) {
-        const isPost = (Math.abs(x - CX) + Math.abs(z - CZ)) % 12 === 0;
-        const railH1 = FLOOR1_Y + (isPost ? 14 : 11);
-        const railH2 = FLOOR2_Y + (isPost ? 14 : 11);
-        if (dist === SHAFT_RADIUS || isPost) {
-          g.box(x, FLOOR1_Y + 1, z, x, FLOOR1_Y + 3, z, P.basaltTrim);
-          g.box(x, FLOOR2_Y + 1, z, x, FLOOR2_Y + 3, z, P.basaltTrim);
-          if (isPost) {
-            g.box(x, FLOOR1_Y + 4, z, x, railH1, z, P.pilaster);
-            g.box(x, FLOOR2_Y + 4, z, x, railH2, z, P.pilaster);
-          } else {
-            g.box(x, FLOOR1_Y + 11, z, x, FLOOR1_Y + 12, z, P.ironFlat, 'metal');
-            g.box(x, FLOOR2_Y + 11, z, x, FLOOR2_Y + 12, z, P.ironFlat, 'metal');
-          }
+    // Semicircular voussoir arch ring
+    for (let dx = -(archR + 4); dx <= archR + 4; dx += 1) {
+      for (let dy = 0; dy <= archR + 4; dy += 1) {
+        const dist = Math.hypot(dx, dy);
+        if (dist >= archR && dist <= archR + 4) {
+          const isKey = Math.abs(dx) <= 2 && dy >= archR - 1;
+          const c = isKey ? mat.bronze : ((dx + dy) % 3 === 0 ? mat.graniteDark : mat.graniteTrim);
+          const surf = isKey ? 'forged_metal' : undefined;
+          g.box(centerAlong + dx, springY + dy, wallCoord - 3, centerAlong + dx, springY + dy, wallCoord + out * 5, c, surf);
         }
       }
     }
-  }
 
-  // 4 diagonal octagonal collar piers supporting upper galleries
-  const diag = Math.round(COLLAR_OUTER_R * 0.78);
-  const shaftPiers = [
-    [CX - diag, CZ - diag],
-    [CX + diag, CZ - diag],
-    [CX - diag, CZ + diag],
-    [CX + diag, CZ + diag],
-  ];
-  for (const [px, pz] of shaftPiers) {
-    g.box(px - 4, 0, pz - 4, px + 4, PLATE - 2, pz + 4, P.quoinLight);
-    g.box(px - 5, GRADE, pz - 5, px + 5, GRADE + 6, pz + 5, P.basaltTrim);
-    g.box(px - 5, FLOOR1_Y - 3, pz - 5, px + 5, FLOOR1_Y + 1, pz + 5, P.cornice);
-    g.box(px - 5, FLOOR2_Y - 3, pz - 5, px + 5, FLOOR2_Y + 1, pz + 5, P.cornice);
-    g.box(px - 5, PLATE - 4, pz - 5, px + 5, PLATE, pz + 5, P.cornice);
+    // CRITICAL: Cleanly carve full clear archway (2.5781m wide x 3.2813m tall) via g.clearBox
+    g.clearBox(centerAlong - halfW, floorY, zMin, centerAlong + halfW, floorY + rectH, zMax);
+    for (let dx = -halfW; dx <= halfW; dx += 1) {
+      const dyMax = Math.floor(Math.sqrt(Math.max(0, archR * archR - dx * dx)));
+      if (dyMax > 0) {
+        g.clearBox(centerAlong + dx, springY, zMin, centerAlong + dx, springY + dyMax, zMax);
+      }
+    }
+  } else {
+    const out = face === 'right' ? 1 : -1;
+    const xMin = Math.min(wallCoord - out * 10, wallCoord + out * 10);
+    const xMax = Math.max(wallCoord - out * 10, wallCoord + out * 10);
+
+    g.box(wallCoord - 4, floorY, centerAlong - halfW - 5, wallCoord + out * 5, floorY + rectH + 4, centerAlong - halfW - 1, mat.graniteTrim);
+    g.box(wallCoord - 4, floorY, centerAlong + halfW + 1, wallCoord + out * 5, floorY + rectH + 4, centerAlong + halfW + 5, mat.graniteTrim);
+
+    for (let dz = -(archR + 4); dz <= archR + 4; dz += 1) {
+      for (let dy = 0; dy <= archR + 4; dy += 1) {
+        const dist = Math.hypot(dz, dy);
+        if (dist >= archR && dist <= archR + 4) {
+          const isKey = Math.abs(dz) <= 2 && dy >= archR - 1;
+          const c = isKey ? mat.bronze : ((dz + dy) % 3 === 0 ? mat.graniteDark : mat.graniteTrim);
+          const surf = isKey ? 'forged_metal' : undefined;
+          g.box(wallCoord - 3, springY + dy, centerAlong + dz, wallCoord + out * 5, springY + dy, centerAlong + dz, c, surf);
+        }
+      }
+    }
+
+    g.clearBox(xMin, floorY, centerAlong - halfW, xMax, floorY + rectH, centerAlong + halfW);
+    for (let dz = -halfW; dz <= halfW; dz += 1) {
+      const dyMax = Math.floor(Math.sqrt(Math.max(0, archR * archR - dz * dz)));
+      if (dyMax > 0) {
+        g.clearBox(xMin, springY, centerAlong + dz, xMax, springY + dyMax, centerAlong + dz);
+      }
+    }
   }
 }
 
-function buildInteriorStaircases(g, P) {
-  const buildFlight = (startX, zCenter, dirX, yStart, yEnd) => {
-    const steps = Math.floor((yEnd - yStart) / 2);
-    const halfW = 6;
-    const xLo = Math.min(startX, startX + dirX * (steps * 2 + 4));
-    const xHi = Math.max(startX, startX + dirX * (steps * 2 + 4));
-    g.clearBox(xLo, yEnd - 2, zCenter - halfW - 1, xHi, yEnd + 2, zCenter + halfW + 1);
-    for (let s = 0; s < steps; s += 1) {
-      const sx0 = startX + dirX * (s * 2);
-      const sx1 = sx0 + dirX;
-      const sy = yStart + s * 2;
-      g.box(
-        Math.min(sx0, sx1),
-        Math.max(yStart, sy - 4),
-        zCenter - halfW,
-        Math.max(sx0, sx1),
-        sy + 1,
-        zCenter + halfW,
-        P.basaltMid
-      );
-      g.box(
-        Math.min(sx0, sx1),
-        sy + 2,
-        zCenter - halfW,
-        Math.max(sx0, sx1),
-        sy + 2,
-        zCenter + halfW,
-        P.basaltTrim
-      );
-      g.box(Math.min(sx0, sx1), sy + 3, zCenter - halfW, Math.max(sx0, sx1), sy + 10, zCenter - halfW, P.ironFlat, 'metal');
-      g.box(Math.min(sx0, sx1), sy + 3, zCenter + halfW, Math.max(sx0, sx1), sy + 10, zCenter + halfW, P.ironFlat, 'metal');
+function carveWatchGalleryWindow(g, face, wallCoord, centerAlong, y0, halfW, height, mat, glassSpecs) {
+  const y1 = y0 + height;
+  const openW = halfW * 2 - 1;
+  const openH = height - 1;
+
+  if (face === 'front' || face === 'rear') {
+    const out = face === 'front' ? 1 : -1;
+    const zMin = Math.min(wallCoord - out * 6, wallCoord + out * 2);
+    const zMax = Math.max(wallCoord - out * 6, wallCoord + out * 2);
+
+    g.clearBox(centerAlong - halfW + 1, y0 + 1, zMin, centerAlong + halfW - 1, y1 - 1, zMax);
+    g.box(centerAlong - halfW - 2, y0 - 1, wallCoord - out, centerAlong + halfW + 2, y0, wallCoord + out * 2, mat.graniteTrim);
+    g.box(centerAlong - halfW - 2, y1, wallCoord - out, centerAlong + halfW + 2, y1 + 2, wallCoord + out * 2, mat.graniteTrim);
+
+    const barZ = wallCoord - out;
+    g.box(centerAlong, y0 + 1, barZ, centerAlong, y1 - 1, barZ, mat.iron, 'forged_metal');
+    g.box(centerAlong - halfW + 1, y0 + Math.floor(height * 0.5), barZ, centerAlong + halfW - 1, y0 + Math.floor(height * 0.5), barZ, mat.iron, 'forged_metal');
+
+    glassSpecs.push({
+      position: [wx(centerAlong), wy(y0 + height * 0.5), wz(wallCoord - out * 2)],
+      size: [round4(openW * VS), round4(openH * VS)],
+      rotation: [0, face === 'front' ? 0 : Math.PI, 0],
+      tint: 0xa8c8d8,
+    });
+  } else {
+    const out = face === 'right' ? 1 : -1;
+    const xMin = Math.min(wallCoord - out * 6, wallCoord + out * 2);
+    const xMax = Math.max(wallCoord - out * 6, wallCoord + out * 2);
+
+    g.clearBox(xMin, y0 + 1, centerAlong - halfW + 1, xMax, y1 - 1, centerAlong + halfW - 1);
+    g.box(wallCoord - out, y0 - 1, centerAlong - halfW - 2, wallCoord + out * 2, y0, centerAlong + halfW + 2, mat.graniteTrim);
+    g.box(wallCoord - out, y1, centerAlong - halfW - 2, wallCoord + out * 2, y1 + 2, centerAlong + halfW + 2, mat.graniteTrim);
+
+    const barX = wallCoord - out;
+    g.box(barX, y0 + 1, centerAlong, barX, y1 - 1, centerAlong, mat.iron, 'forged_metal');
+    g.box(barX, y0 + Math.floor(height * 0.5), centerAlong - halfW + 1, barX, y0 + Math.floor(height * 0.5), centerAlong + halfW - 1, mat.iron, 'forged_metal');
+
+    glassSpecs.push({
+      position: [wx(wallCoord - out * 2), wy(y0 + height * 0.5), wz(centerAlong)],
+      size: [round4(openW * VS), round4(openH * VS)],
+      rotation: [0, face === 'right' ? Math.PI * 0.5 : -Math.PI * 0.5, 0],
+      tint: 0xa8c8d8,
+    });
+  }
+}
+
+function buildHoistDrumChildMesh(ctx) {
+  // Overhead deepwell forged-iron & brass-flanged hoist cable winding drum
+  const dg = grid(20, 20, 26, VS);
+  const iron = shadeColorHex(0x282d34, 1.0);
+  const bronze = shadeColorHex(0xb88b3e, 1.0);
+  const cable = shadeColorHex(0x5d574f, 1.0);
+
+  const cx = 10;
+  const cy = 10;
+  // Steel central drive shaft running along Z
+  dg.box(cx - 2, cy - 2, 0, cx + 2, cy + 2, 25, iron, 'forged_metal');
+
+  // Heavy spoked brake flanges at z=3..4 and z=21..22
+  for (let dx = -9; dx <= 9; dx += 1) {
+    for (let dy = -9; dy <= 9; dy += 1) {
+      const r = Math.hypot(dx, dy);
+      if (r >= 6 && r <= 9) {
+        dg.box(cx + dx, cy + dy, 3, cx + dx, cy + dy, 4, bronze, 'forged_metal');
+        dg.box(cx + dx, cy + dy, 21, cx + dx, cy + dy, 22, bronze, 'forged_metal');
+      } else if (r <= 6) {
+        dg.box(cx + dx, cy + dy, 5, cx + dx, cy + dy, 20, cable);
+      }
     }
+  }
+  // Radial gear teeth / spokes on flanges
+  dg.box(cx - 9, cy - 1, 3, cx + 9, cy + 1, 4, iron, 'forged_metal');
+  dg.box(cx - 1, cy - 9, 3, cx + 1, cy + 9, 4, iron, 'forged_metal');
+  dg.box(cx - 9, cy - 1, 21, cx + 9, cy + 1, 22, iron, 'forged_metal');
+  dg.box(cx - 1, cy - 9, 21, cx + 1, cy + 9, 22, iron, 'forged_metal');
+
+  const childHandle = finish(`${entryId}__hoist_drum`, dg, ctx, {
+    interiorMode: 'none',
+  });
+  const node = childHandle.object3D;
+  node.name = 'deepwell_collar_hoist_drum';
+  node.position = {
+    x: wx(DRUM_X),
+    y: wy(DRUM_Y),
+    z: wz(DRUM_Z),
+  };
+  return node;
+}
+
+function buildSignalBellChildMesh(ctx) {
+  // Wellhead cast-iron & bronze expedition descent warning bell with semaphore signal arm
+  const bg = grid(18, 16, 14, VS);
+  const iron = shadeColorHex(0x282d34, 1.0);
+  const bronze = shadeColorHex(0xb88b3e, 1.0);
+  const crimson = shadeColorHex(0x9e322a, 1.0);
+
+  // Horizontal forged yoke & protruding painted semaphore signal arm
+  bg.box(2, 12, 5, 16, 14, 8, iron, 'forged_metal');
+  bg.box(12, 11, 6, 17, 15, 7, crimson); // red descent signal blade
+  // Cast-bronze bell body & clapper
+  bg.box(5, 8, 5, 8, 12, 8, bronze, 'forged_metal');
+  bg.box(4, 3, 4, 9, 8, 9, bronze, 'forged_metal');
+  bg.clearBox(5, 3, 5, 8, 7, 8);
+  bg.box(6, 1, 6, 7, 7, 7, iron, 'forged_metal');
+
+  const childHandle = finish(`${entryId}__signal_bell`, bg, ctx, {
+    interiorMode: 'none',
+  });
+  const node = childHandle.object3D;
+  node.name = 'deepwell_collar_signal_bell';
+  node.position = {
+    x: wx(BELL_X),
+    y: wy(BELL_Y - 12),
+    z: wz(BELL_Z),
+  };
+  return node;
+}
+
+
+// Blueprint 402B: pure-data dry closed-shell fluid container sidecar
+export const fluidContainers = Object.freeze([]);
+
+function _buildDryRaw(id = entryId, ctx = {}) {
+  if (id && typeof id === 'object' && !Array.isArray(id) && (typeof id.inspectGrid === 'function' || 'lodLevel' in id || 'layout' in id || 'lod' in id || Object.keys(id).length === 0)) { ctx = id; id = entryId; }
+  const buildId = typeof id === 'string' && id.length > 0 ? id : entryId;
+  const baseCtx = ctx && typeof ctx === 'object' ? ctx : {};
+  const effectiveCtx = { ...baseCtx, lodLevel: baseCtx.lodLevel ?? baseCtx.lod ?? 0 };
+
+  const g = grid(W, H, D, VS);
+
+  const mat = {
+    basaltDark: shadeColorHex(0x3f454c, 1.0),
+    basaltMid: shadeColorHex(0x555c64, 1.0),
+    granite: shadeColorHex(0x7e8388, 1.0),
+    graniteDark: shadeColorHex(0x63686d, 1.0),
+    graniteTrim: shadeColorHex(0xa8adb0, 1.0),
+    slateRoof: shadeColorHex(0x3a4957, 1.0),
+    oakDark: shadeColorHex(0x4a321e, 1.0),
+    iron: shadeColorHex(0x282d34, 1.0),
+    bronze: shadeColorHex(0xb88b3e, 1.0),
+    floorStone: shadeColorHex(0x8c9094, 1.0),
+    lampGlow: shadeColorHex(0xffd270, 1.0),
   };
 
-  buildFlight(36, 44, 1, GRADE, FLOOR1_Y);
-  buildFlight(188, 172, -1, GRADE, FLOOR1_Y);
-  buildFlight(188, 44, -1, FLOOR1_Y, FLOOR2_Y);
-  buildFlight(36, 172, 1, FLOOR1_Y, FLOOR2_Y);
-}
+  // =========================================================================
+  // 1. MONUMENTAL GRANITE PLAZA PLINTH & OCTAGONAL DEEPWELL COLLAR (Y=0)
+  // =========================================================================
+  // Stepped square plaza plinth grounded flush on Y = 0
+  g.box(A - 6, 0, C - 6, B + 6, FLOOR1_TOP, D_WALL + 6, mat.basaltMid);
+  g.box(A - 8, 0, C - 8, B + 8, 1, D_WALL + 8, mat.basaltDark);
+  g.box(A - 4, FLOOR1_TOP, C - 4, B + 4, FLOOR1_TOP, D_WALL + 4, mat.floorStone);
 
-function buildCornerObeliskPylons(g, P) {
-  const corners = [
+  // Octagonal Granite Deepwell Collar Curb surrounding the central recessed descent pit
+  for (let dz = -COLLAR_R; dz <= COLLAR_R; dz += 1) {
+    for (let dx = -COLLAR_R; dx <= COLLAR_R; dx += 1) {
+      const od = octDist(dx, dz);
+      if (od <= COLLAR_R && od >= SHAFT_R) {
+        // Thick granite collar masonry curb (y=FLOOR1_TOP+1..13) with molded coping cap
+        g.box(MID_X + dx, FLOOR1_TOP + 1, MID_Z + dz, MID_X + dx, 12, MID_Z + dz, mat.granite);
+        g.box(MID_X + dx, 13, MID_Z + dz, MID_X + dx, 14, MID_Z + dz, mat.graniteTrim);
+      } else if (od < SHAFT_R) {
+        // Dark basalt recessed descent well floor at y=0 (solid grounded pit floor, zero waterFeatures)
+        g.clearBox(MID_X + dx, 1, MID_Z + dz, MID_X + dx, 16, MID_Z + dz);
+        g.box(MID_X + dx, 0, MID_Z + dz, MID_X + dx, 0, MID_Z + dz, mat.basaltDark);
+      }
+    }
+  }
+  // Forged-iron safety rail stanchions & bronze bollard caps around octagonal wellhead collar
+  for (const [dx, dz] of [
+    [-20, -24],
+    [20, -24],
+    [-20, 24],
+    [20, 24],
+    [-28, -10],
+    [-28, 10],
+    [28, -10],
+    [28, 10],
+  ]) {
+    g.box(MID_X + dx - 1, 14, MID_Z + dz - 1, MID_X + dx + 1, 22, MID_Z + dz + 1, mat.iron, 'forged_metal');
+    g.box(MID_X + dx - 1, 22, MID_Z + dz - 1, MID_X + dx + 1, 23, MID_Z + dz + 1, mat.bronze, 'forged_metal');
+  }
+
+  // Fixed forged-iron signal gantry post at SE wellhead collar (holds movable `deepwell_collar_signal_bell`)
+  g.box(BELL_X - 2, FLOOR1_TOP + 1, BELL_Z - 2, BELL_X + 2, BELL_Y + 4, BELL_Z + 2, mat.iron, 'forged_metal');
+  g.box(BELL_X - 8, BELL_Y + 2, BELL_Z - 1, BELL_X + 2, BELL_Y + 4, BELL_Z + 1, mat.iron, 'forged_metal');
+
+  // =========================================================================
+  // 2. FOUR-WAY SYMMETRIC GRANITE COLONNADE RING & 2F PERIMETER WATCH GALLERY
+  // =========================================================================
+  const wallThick = 24; // Thick perimeter arcade ring enclosing the open central courtyard
+  // Outer 2-story granite ring structure (y=3..PLATE)
+  g.box(A, FLOOR1_TOP + 1, C, B, PLATE, D_WALL, mat.granite);
+  // Carve open central sky-lit plaza court cleanly from y=FLOOR1_TOP+1..PLATE+4
+  g.clearBox(A + wallThick, FLOOR1_TOP + 1, C + wallThick, B - wallThick, PLATE + 4, D_WALL - wallThick);
+
+  // Hollow 1F & 2F perimeter colonnade galleries cleanly inside the 4 wings (pure empty walkable shells)
+  // North & South wings
+  for (const [z0, z1] of [
+    [C + 5, C + wallThick - 5],
+    [D_WALL - wallThick + 5, D_WALL - 5],
+  ]) {
+    g.clearBox(A + 5, FLOOR1_TOP + 1, z0, B - 5, FLOOR2 - 3, z1);
+    g.clearBox(A + 5, FLOOR2 + 1, z0, B - 5, PLATE - 2, z1);
+    g.box(A + 5, FLOOR2 - 2, z0, B - 5, FLOOR2, z1, mat.floorStone);
+  }
+  // West & East wings
+  for (const [x0, x1] of [
+    [A + 5, A + wallThick - 5],
+    [B - wallThick + 5, B - 5],
+  ]) {
+    g.clearBox(x0, FLOOR1_TOP + 1, C + 5, x1, FLOOR2 - 3, D_WALL - 5);
+    g.clearBox(x0, FLOOR2 + 1, C + 5, x1, PLATE - 2, D_WALL - 5);
+    g.box(x0, FLOOR2 - 2, C + 5, x1, FLOOR2, D_WALL - 5, mat.floorStone);
+  }
+
+  // Open interior colonnade arches facing the central deepwell plaza on 1F & 2F (4 sides)
+  for (const [cx, cz, isNS] of [
+    [MID_X, C + wallThick - 2, true],
+    [MID_X, D_WALL - wallThick + 2, true],
+    [A + wallThick - 2, MID_Z, false],
+    [B - wallThick + 2, MID_Z, false],
+  ]) {
+    for (const off of [-34, 0, 34]) {
+      if (isNS) {
+        g.clearBox(cx + off - 12, FLOOR1_TOP + 1, cz - 5, cx + off + 12, FLOOR2 - 8, cz + 5);
+        g.clearBox(cx + off - 10, FLOOR2 + 12, cz - 5, cx + off + 10, PLATE - 8, cz + 5);
+      } else {
+        g.clearBox(cx - 5, FLOOR1_TOP + 1, cz + off - 12, cx + 5, FLOOR2 - 8, cz + off + 12);
+        g.clearBox(cx - 5, FLOOR2 + 12, cz + off - 10, cx + 5, PLATE - 8, cz + off + 10);
+      }
+    }
+  }
+
+  // Exterior granite belt courses, molded cornices & roof battlement parapets
+  for (const by of [FLOOR2, PLATE]) {
+    g.box(A - 2, by - 2, C - 2, B + 2, by + 1, D_WALL + 2, mat.graniteTrim);
+    g.clearBox(A + wallThick - 2, by - 3, C + wallThick - 2, B - wallThick + 2, by + 2, D_WALL - wallThick + 2);
+  }
+  // Roof perimeter granite parapet & merlons
+  g.box(A - 1, PLATE + 1, C - 1, B + 1, PLATE + 9, D_WALL + 1, mat.graniteTrim);
+  g.clearBox(A + 4, PLATE + 2, C + 4, B - 4, PLATE + 10, D_WALL - 4);
+  g.box(A + wallThick - 3, PLATE + 1, C + wallThick - 3, B - wallThick + 3, PLATE + 7, D_WALL - wallThick + 3, mat.graniteTrim);
+  g.clearBox(A + wallThick, PLATE + 1, C + wallThick, B - wallThick, PLATE + 10, D_WALL - wallThick);
+
+  // =========================================================================
+  // 3. FOUR CARDINAL UNOBSTRUCTED TRIUMPHAL ARCH PORTALS (2.578m x 3.281m)
+  // =========================================================================
+  carveCardinalTriumphalArch(g, 'front', D_WALL, MID_X, FLOOR1_TOP, 16, 42, 16, mat);
+  carveCardinalTriumphalArch(g, 'rear', C, MID_X, FLOOR1_TOP, 16, 42, 16, mat);
+  carveCardinalTriumphalArch(g, 'left', A, MID_Z, FLOOR1_TOP, 16, 42, 16, mat);
+  carveCardinalTriumphalArch(g, 'right', B, MID_Z, FLOOR1_TOP, 16, 42, 16, mat);
+
+  // Commemorative expedition bronze record tablet beside south triumphal arch
+  g.box(MID_X + 21, FLOOR1_TOP + 10, D_WALL, MID_X + 29, FLOOR1_TOP + 24, D_WALL + 3, mat.graniteTrim);
+  g.box(MID_X + 22, FLOOR1_TOP + 11, D_WALL + 3, MID_X + 28, FLOOR1_TOP + 23, D_WALL + 4, mat.bronze, 'forged_metal');
+
+  // =========================================================================
+  // 4. FOUR STEPPED CORNER COMMEMORATIVE OBELISK PYLONS WITH IRON BRAZIERS
+  // =========================================================================
+  const obeliskCorners = [
     [A + 6, C + 6],
     [B - 6, C + 6],
-    [A + 6, D - 6],
-    [B - 6, D - 6],
+    [A + 6, D_WALL - 6],
+    [B - 6, D_WALL - 6],
   ];
-
-  for (const [px, pz] of corners) {
-    // Solid base seated to y = 0
-    g.box(px - 14, 0, pz - 14, px + 14, GRADE + 4, pz + 14, P.basaltDark);
-    g.box(px - 12, GRADE + 5, pz - 12, px + 12, FLOOR1_Y - 1, pz + 12, P.quoinDark);
-
-    for (let y = GRADE + 6; y < FLOOR1_Y - 2; y += 8) {
-      g.box(px - 13, y, pz - 13, px + 13, y + 3, pz + 13, P.quoinLight);
-    }
-
-    // Mid-tier commemorative obelisk shaft
-    g.box(px - 13, FLOOR1_Y - 1, pz - 13, px + 13, FLOOR1_Y + 2, pz + 13, P.cornice);
-    g.box(px - 11, FLOOR1_Y + 3, pz - 11, px + 11, 118, pz + 11, P.wallB);
-
-    // Recessed expedition stela plaques on all 4 faces
-    g.clearBox(px - 5, FLOOR1_Y + 10, pz - 11, px + 5, 108, pz - 10);
-    g.clearBox(px - 5, FLOOR1_Y + 10, pz + 10, px + 5, 108, pz + 11);
-    g.clearBox(px - 11, FLOOR1_Y + 10, pz - 5, px - 10, 108, pz + 5);
-    g.clearBox(px + 10, FLOOR1_Y + 10, pz - 5, px + 11, 108, pz + 5);
-
-    for (let y = FLOOR1_Y + 16; y <= 104; y += 12) {
-      g.box(px - 9, y, pz - 9, px + 9, y + 1, pz + 9, P.bronze, 'metal');
-    }
-
-    // Upper stepped obelisk taper
-    g.box(px - 12, 118, pz - 12, px + 12, 121, pz + 12, P.cornice);
-    g.box(px - 10, 122, pz - 10, px + 10, 146, pz + 10, P.wallA);
-    g.box(px - 11, 145, pz - 11, px + 11, 148, pz + 11, P.cornice);
-    g.box(px - 8, 149, pz - 8, px + 8, 168, pz + 8, P.pilaster);
-    g.box(px - 9, 160, pz - 9, px + 9, 162, pz + 9, P.verdigris);
-
-    // Corbeled stone brazier deck
-    g.box(px - 10, 169, pz - 10, px + 10, 172, pz + 10, P.basaltTrim);
-    g.box(px - 11, 173, pz - 11, px + 11, 176, pz + 11, P.cornice);
-
-    // Forged blackiron brazier bowl & cage
-    g.box(px - 7, 177, pz - 7, px + 7, 179, pz + 7, P.iron, 'metal');
-    g.box(px - 6, 180, pz - 6, px + 6, 182, pz + 6, P.bronze, 'metal');
-    g.box(px - 4, 181, pz - 4, px + 4, 188, pz + 4, P.emberGlow, 'emissive_lamp');
-    g.box(px - 2, 189, pz - 2, px + 2, 192, pz + 2, P.lanternGlow, 'emissive_lamp');
-    for (const sx of [-6, 6]) {
-      for (const sz of [-6, 6]) {
-        g.box(px + sx, 180, pz + sz, px + sx, 195, pz + sz, P.ironFlat, 'metal');
-      }
-    }
-    g.box(px - 6, 194, pz - 6, px + 6, 195, pz - 6, P.ironFlat, 'metal');
-    g.box(px - 6, 194, pz + 6, px + 6, 195, pz + 6, P.ironFlat, 'metal');
-    g.box(px - 6, 194, pz - 6, px - 6, 195, pz + 6, P.ironFlat, 'metal');
-    g.box(px + 6, 194, pz - 6, px + 6, 195, pz + 6, P.ironFlat, 'metal');
-    g.box(px - 3, 196, pz - 3, px + 3, 198, pz + 3, P.bronzeFlat, 'metal');
-    g.box(px - 1, 199, pz - 1, px + 1, 203, pz + 1, P.gilt, 'metal');
+  for (const [ox, oz] of obeliskCorners) {
+    g.box(ox - 10, 0, oz - 10, ox + 10, PLATE + 12, oz + 10, mat.graniteDark);
+    g.box(ox - 11, PLATE + 10, oz - 11, ox + 11, PLATE + 13, oz + 11, mat.graniteTrim);
+    // Tapered stepped obelisk shaft rising to y=132
+    g.box(ox - 8, PLATE + 14, oz - 8, ox + 8, PLATE + 24, oz + 8, mat.granite);
+    g.box(ox - 6, PLATE + 25, oz - 6, ox + 6, PLATE + 34, oz + 6, mat.graniteTrim);
+    addIronBrazier(g, ox, PLATE + 35, oz, mat);
   }
-}
 
-function buildFourCardinalsAndRelief(g, P) {
+  // =========================================================================
+  // 5. TOWERING FORGED-IRON & TIMBER DEEPWELL HEADFRAME WINCH GANTRY ARCH
+  // =========================================================================
+  // Four battered forged-iron & heavy-oak headframe truss legs anchored solidly onto the West & East
+  // inner colonnade piers (x=31..39 and 169..177, dz=+-16 between arches) and reaching into the crown truss
+  const legZOffsets = [-16, 16];
+  const legSteps = 35;
+  for (const dz of legZOffsets) {
+    const zBase = MID_Z + dz;
+    // Heavy bolted forged-iron anchor shoes seated directly on the granite roof deck and inner parapet
+    g.box(A + wallThick - 9, PLATE - 1, zBase - 4, A + wallThick - 1, PLATE + 8, zBase + 4, mat.iron, 'forged_metal');
+    g.box(B - wallThick + 1, PLATE - 1, zBase - 4, B - wallThick + 9, PLATE + 8, zBase + 4, mat.iron, 'forged_metal');
+    for (let step = 0; step <= legSteps; step += 1) {
+      const y = PLATE + 4 + step * 2;
+      const t = step / legSteps;
+      const cxW = Math.round(36 + t * 46); // 36 (anchored in shoe 31..39) -> 82 (seated in crown truss 78..130)
+      const cxE = Math.round(172 - t * 46); // 172 (anchored in shoe 169..177) -> 126 (seated in crown truss 78..130)
+      g.box(cxW - 2, y, zBase - 2, cxW + 2, y + 2, zBase + 2, mat.iron, 'forged_metal');
+      g.box(cxE - 2, y, zBase - 2, cxE + 2, y + 2, zBase + 2, mat.iron, 'forged_metal');
+    }
+  }
+  // Horizontal overhead gantry bridge truss embedded cleanly through the West & East sloping legs
+  g.box(MID_X - 46, 134, MID_Z - 18, MID_X + 46, 142, MID_Z - 13, mat.iron, 'forged_metal');
+  g.box(MID_X - 46, 134, MID_Z + 13, MID_X + 46, 142, MID_Z + 18, mat.iron, 'forged_metal');
+  // Transverse side tie beams locking front and rear legs together at bridge girder height
+  g.box(56, 134, MID_Z - 18, 62, 142, MID_Z + 18, mat.iron, 'forged_metal');
+  g.box(146, 134, MID_Z - 18, 152, 142, MID_Z + 18, mat.iron, 'forged_metal');
+  // Upper crown pulley truss & forged-iron rain canopy at y=170..180 wrapping both leg tops
+  g.box(MID_X - 26, 170, MID_Z - 18, MID_X + 26, 174, MID_Z + 18, mat.iron, 'forged_metal');
+  g.box(MID_X - 28, 174, MID_Z - 20, MID_X + 28, 177, MID_Z + 20, mat.slateRoof);
+  g.box(MID_X - 18, 178, MID_Z - 12, MID_X + 18, 180, MID_Z + 12, mat.bronze, 'forged_metal');
+  // Vertical tension guide cables grounded on the recessed basalt pit floor (y=0) up to the crown truss
+  for (const dx of [-12, 12]) {
+    g.box(MID_X + dx, 1, MID_Z, MID_X + dx, 170, MID_Z, mat.iron, 'forged_metal');
+  }
+
+  // =========================================================================
+  // 6. FOUR-SIDED RECESSED WATCH-GALLERY WINDOWS (`glassPanes`) & BANNERS
+  // =========================================================================
   const glassSpecs = [];
-  const clothSpecs = [];
+  for (const winX of [A + 38, B - 38]) {
+    carveWatchGalleryWindow(g, 'front', D_WALL, winX, FLOOR2 + 10, 7, 22, mat, glassSpecs);
+    carveWatchGalleryWindow(g, 'rear', C, winX, FLOOR2 + 10, 7, 22, mat, glassSpecs);
+  }
+  for (const winZ of [C + 38, D_WALL - 38]) {
+    carveWatchGalleryWindow(g, 'left', A, winZ, FLOOR2 + 10, 7, 22, mat, glassSpecs);
+    carveWatchGalleryWindow(g, 'right', B, winZ, FLOOR2 + 10, 7, 22, mat, glassSpecs);
+  }
 
-  const faces = [
-    { face: 'front', plane: D, uMin: A, uMax: B, uMid: CX, isSide: false, sign: 1 },
-    { face: 'rear', plane: C, uMin: A, uMax: B, uMid: CX, isSide: false, sign: -1 },
-    { face: 'left', plane: A, uMin: C, uMax: D, uMid: CZ, isSide: true, sign: -1 },
-    { face: 'right', plane: B, uMin: C, uMax: D, uMid: CZ, isSide: true, sign: 1 },
+  const clothSpecs = [
+    {
+      id: 'deepwell_banner_south_west',
+      position: [wx(MID_X - 24), wy(FLOOR2 + 24), wz(D_WALL + 4)],
+      rotation: [0, 0, 0],
+      size: [0.72, 2.16],
+      tint: 0x8f2d26,
+      pin: 'top',
+    },
+    {
+      id: 'deepwell_banner_south_east',
+      position: [wx(MID_X + 24), wy(FLOOR2 + 24), wz(D_WALL + 4)],
+      rotation: [0, 0, 0],
+      size: [0.72, 2.16],
+      tint: 0x8f2d26,
+      pin: 'top',
+    },
+    {
+      id: 'deepwell_banner_north_west',
+      position: [wx(MID_X - 24), wy(FLOOR2 + 24), wz(C - 4)],
+      rotation: [0, Math.PI, 0],
+      size: [0.72, 2.16],
+      tint: 0xb88b3e,
+      pin: 'top',
+    },
+    {
+      id: 'deepwell_banner_north_east',
+      position: [wx(MID_X + 24), wy(FLOOR2 + 24), wz(C - 4)],
+      rotation: [0, Math.PI, 0],
+      size: [0.72, 2.16],
+      tint: 0xb88b3e,
+      pin: 'top',
+    },
   ];
 
-  for (const f of faces) {
-    const stamp = wallFrame(g, f.face, f.plane);
-    const { uMin, uMax, uMid } = f;
-
-    // 1. Projecting belt courses, molded sills, dentil friezes, and cornice bands
-    stamp(uMin, GRADE, 0, uMax, GRADE + 2, 3, P.basaltTrim);
-    stamp(uMin, 34, 0, uMax, 36, 2, P.quoinLight);
-    stamp(uMin, FLOOR1_Y - 3, 0, uMax, FLOOR1_Y, 3, P.cornice);
-    stamp(uMin, 84, 0, uMax, 85, 2, P.quoinLight);
-    stamp(uMin, FLOOR2_Y - 3, 0, uMax, FLOOR2_Y, 3, P.cornice);
-    stamp(uMin, 126, 0, uMax, 127, 2, P.quoinLight);
-    stamp(uMin, PLATE - 5, 0, uMax, PLATE - 4, 2, P.basaltTrim);
-    stamp(uMin, PLATE - 2, 0, uMax, PLATE, 4, P.cornice);
-    for (let u = uMin + 4; u <= uMax - 4; u += 6) {
-      stamp(u, PLATE - 4, 2, u + 2, PLATE - 3, 3, P.pilaster);
-    }
-
-    for (let y = GRADE + 6; y <= PLATE - 8; y += 10) {
-      stamp(uMin + 14, y, 0, uMax - 14, y + 1, 2, P.wallShadow);
-    }
-
-    // 2. Cardinal Monumental Triumphal Arch Portal (>= 3.0m x 3.6m clear)
-    const portalHalf = 21;
-    const portalSpring = 46;
-    const carvePortal = (u0, v0, d0, u1, v1, d1) => {
-      const a0 = f.isSide ? [f.plane + f.sign * d0, v0, u0] : [u0, v0, f.plane + f.sign * d0];
-      const b0 = f.isSide ? [f.plane + f.sign * d1, v1, u1] : [u1, v1, f.plane + f.sign * d1];
-      g.clearBox(
-        Math.min(a0[0], b0[0]),
-        Math.min(a0[1], b0[1]),
-        Math.min(a0[2], b0[2]),
-        Math.max(a0[0], b0[0]),
-        Math.max(a0[1], b0[1]),
-        Math.max(a0[2], b0[2])
-      );
-    };
-
-    carvePortal(uMid - portalHalf, GRADE + 1, -8, uMid + portalHalf, portalSpring, 4);
-    for (let du = -portalHalf; du <= portalHalf; du += 1) {
-      const archH = Math.floor(Math.sqrt(Math.max(0, portalHalf * portalHalf - du * du)));
-      carvePortal(uMid + du, portalSpring, -8, uMid + du, portalSpring + archH, 4);
-    }
-
-    steppedPier(stamp, {
-      center: uMid - portalHalf - 5,
-      base: GRADE,
-      spring: portalSpring + 2,
-      half: 4,
-      stone: P.quoinLight,
-      trim: P.cornice,
-    });
-    steppedPier(stamp, {
-      center: uMid + portalHalf + 5,
-      base: GRADE,
-      spring: portalSpring + 2,
-      half: 4,
-      stone: P.quoinLight,
-      trim: P.cornice,
-    });
-
-    archRing(stamp, {
-      center: uMid,
-      spring: portalSpring,
-      radius: portalHalf,
-      thickness: 6,
-      depth: 5,
-      stone: P.pilaster,
-      joint: P.quoinDark,
-      key: P.cornice,
-    });
-
-    for (let du = -portalHalf + 5; du <= portalHalf - 5; du += 6) {
-      const archTop = portalSpring + Math.floor(Math.sqrt(Math.max(0, portalHalf * portalHalf - du * du)));
-      stamp(uMid + du, archTop - 4, -2, uMid + du + 1, archTop, -1, P.ironFlat, 'metal');
-    }
-    stamp(uMid - 28, 72, 0, uMid + 28, 76, 4, P.cornice);
-    stamp(uMid - 24, 77, 0, uMid + 24, 82, 3, P.basaltTrim);
-    stamp(uMid - 10, 77, 3, uMid + 10, 81, 4, P.bronze, 'metal');
-
-    // Upper triumphal gallery triple-arcade loggia
-    for (const offset of [-18, 0, 18]) {
-      const wu = uMid + offset;
-      carvePortal(wu - 5, 112, -5, wu + 5, 134, 2);
-      stamp(wu - 6, 110, -2, wu + 6, 111, 3, P.cornice);
-      stamp(wu - 6, 135, -1, wu + 6, 137, 3, P.pilaster);
-      stamp(wu, 112, -2, wu, 134, -2, P.ironFlat, 'metal');
-      stamp(wu - 5, 123, -2, wu + 5, 123, -2, P.ironFlat, 'metal');
-      glassSpecs.push({
-        face: f.face,
-        isSide: f.isSide,
-        plane: f.plane,
-        sign: f.sign,
-        u: wu,
-        y0: 112,
-        wCells: 10,
-        hCells: 22,
-        tint: 0x9fc2d4,
-      });
-    }
-    for (const offset of [-16, 0, 16]) {
-      const nu = uMid + offset;
-      stamp(nu - 6, 86, 0, nu + 6, 100, 1, P.wallShadow);
-      stamp(nu - 7, 86, 1, nu - 6, 100, 3, P.pilaster);
-      stamp(nu + 6, 86, 1, nu + 7, 100, 3, P.pilaster);
-      stamp(nu - 7, 100, 1, nu + 7, 101, 3, P.cornice);
-      stamp(nu - 2, 90, 1, nu + 2, 96, 2, P.verdigris);
-    }
-
-    // Flanking iron portal sconces
-    for (const sideS of [-1, 1]) {
-      const lu = uMid + sideS * (portalHalf + 11);
-      stamp(lu - 1, 38, 1, lu + 1, 40, 4, P.ironFlat, 'metal');
-      stamp(lu - 2, 41, 2, lu + 2, 46, 5, P.lanternGlow, 'emissive_lamp');
-      stamp(lu - 2, 47, 2, lu + 2, 48, 5, P.bronzeFlat, 'metal');
-    }
-
-    // Hanging expedition banners flanking each cardinal portal
-    for (const sideS of [-1, 1]) {
-      const bu = uMid + sideS * (portalHalf + 11);
-      stamp(bu - 5, 102, 1, bu + 5, 103, 5, P.ironFlat, 'metal');
-      stamp(bu - 6, 101, 4, bu - 5, 104, 5, P.bronzeFlat, 'metal');
-      stamp(bu + 5, 101, 4, bu + 6, 104, 5, P.bronzeFlat, 'metal');
-      clothSpecs.push({
-        face: f.face,
-        isSide: f.isSide,
-        plane: f.plane,
-        sign: f.sign,
-        u: bu,
-        yCenter: 80,
-        dOut: 4.5,
-        wCells: 10,
-        hCells: 42,
-        tint: sideS < 0 ? P.bannerRed : P.bannerGold,
-      });
-    }
-
-    // 3. Flanking Buttressed Gallery Bays
-    const bayOffsets = f.isSide ? [-56, -38, 38, 56] : [-60, -40, 40, 60];
-    const pierOffsets = f.isSide ? [-66, -47, -29, 29, 47, 66] : [-70, -50, -30, 30, 50, 70];
-
-    for (const po of pierOffsets) {
-      const pu = uMid + po;
-      steppedPier(stamp, {
-        center: pu,
-        base: GRADE,
-        spring: FLOOR1_Y - 2,
-        half: 3,
-        stone: P.quoinDark,
-        trim: P.basaltTrim,
-      });
-      steppedPier(stamp, {
-        center: pu,
-        base: FLOOR1_Y,
-        spring: FLOOR2_Y - 2,
-        half: 3,
-        stone: P.quoinLight,
-        trim: P.cornice,
-      });
-      steppedPier(stamp, {
-        center: pu,
-        base: FLOOR2_Y,
-        spring: PLATE - 3,
-        half: 2,
-        stone: P.pilaster,
-        trim: P.cornice,
-      });
-    }
-
-    for (const bo of bayOffsets) {
-      const bu = uMid + bo;
-      const tiers = [
-        { y0: 20, h: 28, w: 10, tint: 0xe6b86a },
-        { y0: 70, h: 24, w: 10, tint: 0x9fc2d4 },
-        { y0: 112, h: 22, w: 10, tint: 0x9fc2d4 },
-      ];
-      for (const tier of tiers) {
-        const hw = Math.floor(tier.w / 2);
-        carvePortal(bu - hw, tier.y0, -6, bu + hw, tier.y0 + tier.h, 2);
-        stamp(bu - hw - 2, tier.y0 - 2, -1, bu + hw + 2, tier.y0 - 1, 3, P.cornice);
-        stamp(bu - hw - 2, tier.y0 + tier.h + 1, -1, bu + hw + 2, tier.y0 + tier.h + 2, 3, P.pilaster);
-        stamp(bu - hw - 1, tier.y0, 0, bu - hw - 1, tier.y0 + tier.h, 2, P.quoinLight);
-        stamp(bu + hw + 1, tier.y0, 0, bu + hw + 1, tier.y0 + tier.h, 2, P.quoinLight);
-        stamp(bu, tier.y0, -2, bu, tier.y0 + tier.h, -2, P.ironFlat, 'metal');
-        stamp(bu - hw, tier.y0 + Math.floor(tier.h * 0.5), -2, bu + hw, tier.y0 + Math.floor(tier.h * 0.5), -2, P.ironFlat, 'metal');
-        glassSpecs.push({
-          face: f.face,
-          isSide: f.isSide,
-          plane: f.plane,
-          sign: f.sign,
-          u: bu,
-          y0: tier.y0,
-          wCells: tier.w,
-          hCells: tier.h,
-          tint: tier.tint,
-        });
-      }
-    }
-  }
-
-  return { glassSpecs, clothSpecs };
-}
-
-function buildPerimeterSlateRoofAndParapet(g, P) {
-  // Crenelated stone parapet wall around the perimeter
-  for (let x = A; x <= B; x += 1) {
-    const merlon = Math.floor((x - A) / 8) % 2 === 0;
-    const h = PLATE + (merlon ? 11 : 6);
-    g.box(x, PLATE + 1, C, x, h, C + 3, P.wallA);
-    g.box(x, PLATE + 1, D - 3, x, h, D, P.wallA);
-    if (merlon) {
-      g.box(x, h + 1, C - 1, x, h + 1, C + 4, P.cornice);
-      g.box(x, h + 1, D - 4, x, h + 1, D + 1, P.cornice);
-    }
-  }
-  for (let z = C; z <= D; z += 1) {
-    const merlon = Math.floor((z - C) / 8) % 2 === 0;
-    const h = PLATE + (merlon ? 11 : 6);
-    g.box(A, PLATE + 1, z, A + 3, h, z, P.wallA);
-    g.box(B - 3, PLATE + 1, z, B, h, z, P.wallA);
-    if (merlon) {
-      g.box(A - 1, h + 1, z, A + 4, h + 1, z, P.cornice);
-      g.box(B - 4, h + 1, z, B + 1, h + 1, z, P.cornice);
-    }
-  }
-
-  // Stepped slate-blue perimeter ring roof framing the open central octagonal skylight oculus
-  for (let z = C + 4; z <= D - 4; z += 1) {
-    for (let x = A + 4; x <= B - 4; x += 1) {
-      const dist = octDist(x - CX, z - CZ);
-      if (dist < SHAFT_RADIUS + 4) continue;
-      const edgeDist = Math.min(x - (A + 4), B - 4 - x, z - (C + 4), D - 4 - z);
-      const innerDist = dist - (SHAFT_RADIUS + 4);
-      // Quantize slope in 2-voxel steps so greedy meshing merges broad slate terraces cleanly
-      const rise = Math.min(20, Math.floor(Math.min(edgeDist, innerDist) / 3) * 2);
-      const yTop = PLATE + 2 + rise;
-      g.box(x, PLATE, z, x, yTop - 2, z, P.oak);
-      g.box(x, yTop - 1, z, x, yTop, z, P.slate);
-      if (rise >= 18) {
-        g.box(x, yTop + 1, z, x, yTop + 2, z, P.ridge, 'metal');
-      }
-    }
-  }
-
-  // Verdigris bronze oculus curb ring crowning the open central shaft at roof level
-  for (let z = CZ - SHAFT_RADIUS - 8; z <= CZ + SHAFT_RADIUS + 8; z += 1) {
-    for (let x = CX - SHAFT_RADIUS - 8; x <= CX + SHAFT_RADIUS + 8; x += 1) {
-      const dist = octDist(x - CX, z - CZ);
-      if (dist >= SHAFT_RADIUS + 2 && dist <= SHAFT_RADIUS + 6) {
-        g.box(
-          x,
-          PLATE,
-          z,
-          x,
-          PLATE + 6,
-          z,
-          dist === SHAFT_RADIUS + 2 ? P.bronzeFlat : P.verdigris,
-          dist === SHAFT_RADIUS + 2 ? 'metal' : 1
-        );
-      }
-    }
-  }
-}
-
-function buildOverheadWinchTrussBridge(g, P) {
-  const x0 = CX - 56;
-  const x1 = CX + 56;
-  const z0 = CZ - 10;
-  const z1 = CZ + 10;
-  const yDeck = PLATE + 8;
-  const yTop = PLATE + 34;
-
-  for (const sx of [x0, x1]) {
-    g.box(sx - 5, FLOOR2_Y, z0 - 2, sx + 5, yDeck, z1 + 2, P.basaltMid);
-    g.box(sx - 6, yDeck - 2, z0 - 3, sx + 6, yDeck + 1, z1 + 3, P.cornice);
-    g.box(sx - 3, yDeck + 2, z0, sx + 3, yTop + 4, z0 + 2, P.iron, 'metal');
-    g.box(sx - 3, yDeck + 2, z1 - 2, sx + 3, yTop + 4, z1, P.iron, 'metal');
-    g.box(sx - 3, yTop + 2, z0, sx + 3, yTop + 5, z1, P.bronze, 'metal');
-  }
-
-  g.box(x0, yDeck, z0, x1, yDeck + 2, z0 + 2, P.ironFlat, 'metal');
-  g.box(x0, yDeck, z1 - 2, x1, yDeck + 2, z1, P.ironFlat, 'metal');
-  g.box(x0, yTop, z0, x1, yTop + 2, z0 + 2, P.ironFlat, 'metal');
-  g.box(x0, yTop, z1 - 2, x1, yTop + 2, z1, P.ironFlat, 'metal');
-
-  g.box(x0 + 4, yDeck, z0 + 3, CX - 10, yDeck + 1, z1 - 3, P.plank);
-  g.box(CX + 10, yDeck, z0 + 3, x1 - 4, yDeck + 1, z1 - 3, P.plank);
-  g.box(x0 + 4, yDeck - 2, z0 + 2, x1 - 4, yDeck - 1, z0 + 4, P.oak);
-  g.box(x0 + 4, yDeck - 2, z1 - 4, x1 - 4, yDeck - 1, z1 - 2, P.oak);
-
-  const span = x1 - x0;
-  const bays = 8;
-  const bayW = span / bays;
-  for (let i = 0; i < bays; i += 1) {
-    const bx0 = Math.round(x0 + i * bayW);
-    const bx1 = Math.round(x0 + (i + 1) * bayW);
-    g.box(bx0 - 1, yDeck, z0, bx0 + 1, yTop, z0 + 1, P.ironFlat, 'metal');
-    g.box(bx0 - 1, yDeck, z1 - 1, bx0 + 1, yTop, z1, P.ironFlat, 'metal');
-    g.box(bx0 - 1, yTop, z0, bx0 + 1, yTop + 1, z1, P.ironFlat, 'metal');
-    const steps = 16;
-    for (let s = 0; s <= steps; s += 1) {
-      const t = s / steps;
-      const dx = Math.round(bx0 + (bx1 - bx0) * t);
-      const dy = Math.round(i % 2 === 0 ? yDeck + (yTop - yDeck) * t : yTop - (yTop - yDeck) * t);
-      g.box(dx, dy, z0, dx + 1, dy + 1, z0 + 1, P.ironFlat, 'metal');
-      g.box(dx, dy, z1 - 1, dx + 1, dy + 1, z1, P.ironFlat, 'metal');
-    }
-  }
-
-  g.box(CX - 14, yTop + 2, z0 - 1, CX + 14, yTop + 12, z1 + 1, P.verdigris);
-  g.box(CX - 15, yTop + 12, z0 - 2, CX + 15, yTop + 14, z1 + 2, P.slateDark);
-  g.box(CX - 10, yTop + 15, z0 + 1, CX + 10, yTop + 17, z1 - 1, P.bronze, 'metal');
-  g.box(CX - 26, yDeck + 4, z0 + 3, CX - 18, yDeck + 12, z1 - 3, P.bronze, 'metal');
-  g.box(CX + 18, yDeck + 4, z0 + 3, CX + 26, yDeck + 12, z1 - 3, P.bronze, 'metal');
-  g.box(CX - 6, yDeck + 12, CZ - 2, CX + 6, yDeck + 22, CZ + 2, P.gilt, 'metal');
-  g.box(CX - 1, 128, CZ - 1, CX + 1, yDeck + 12, CZ + 1, P.ironFlat, 'metal');
-  g.box(CX - 5, 124, CZ - 5, CX + 5, 127, CZ + 5, P.bronzeFlat, 'metal');
-  g.box(CX - 2, 122, CZ - 2, CX + 2, 125, CZ + 2, P.lanternGlow, 'emissive_lamp');
-}
-
-function measureOccupiedBounds(g) {
-  let minX = g.dimX;
-  let maxX = -1;
-  let minY = g.dimY;
-  let maxY = -1;
-  let minZ = g.dimZ;
-  let maxZ = -1;
-  for (let y = 0; y < g.dimY; y += 1) {
-    for (let z = 0; z < g.dimZ; z += 1) {
-      const row = y * g._strideY + z * g._strideZ;
-      for (let x = 0; x < g.dimX; x += 1) {
-        if (g.cells[row + x] !== 0) {
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-          if (y < minY) minY = y;
-          if (y > maxY) maxY = y;
-          if (z < minZ) minZ = z;
-          if (z > maxZ) maxZ = z;
-        }
-      }
-    }
-  }
-  return { minX, maxX, minY, maxY, minZ, maxZ };
-}
-
-function _s2w6BaseBuild(ctx = {}) {
-  const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
-  const P = createPalettePainters();
-
-  buildPlinthAndDrainageBasins(g, P);
-  buildPerimeterWallsAndFloors(g, P);
-  carveCentralOctagonalShaftAndCollar(g, P);
-  buildInteriorStaircases(g, P);
-  buildCornerObeliskPylons(g, P);
-  const { glassSpecs, clothSpecs } = buildFourCardinalsAndRelief(g, P);
-  buildPerimeterSlateRoofAndParapet(g, P);
-  buildOverheadWinchTrussBridge(g, P);
-
-  const occ = measureOccupiedBounds(g);
-  const offX = -((occ.minX + occ.maxX + 1) * 0.5) * VOXEL_SIZE;
-  const offY = -(occ.minY * VOXEL_SIZE);
-  const offZ = -((occ.minZ + occ.maxZ + 1) * 0.5) * VOXEL_SIZE;
-
-  const mX = (vx) => round4(vx * VOXEL_SIZE + offX);
-  const mY = (vy) => round4(vy * VOXEL_SIZE + offY);
-  const mZ = (vz) => round4(vz * VOXEL_SIZE + offZ);
+  ctx.inspectGrid?.(g, 'root');
 
   const glassPanes = Object.freeze(
-    glassSpecs.map((w) => {
-      const size = Object.freeze([round4(w.wCells * VOXEL_SIZE), round4(w.hCells * VOXEL_SIZE)]);
-      const gy = mY(w.y0 + w.hCells * 0.5 + 0.5);
-      if (!w.isSide) {
-        return Object.freeze({
-          position: Object.freeze([mX(w.u + 0.5), gy, mZ(w.plane - w.sign * 2.5 + 0.5)]),
-          size,
-          tint: w.tint,
-        });
-      }
-      return Object.freeze({
-        position: Object.freeze([mX(w.plane - w.sign * 2.5 + 0.5), gy, mZ(w.u + 0.5)]),
-        rotation: Object.freeze([0, round4(Math.PI * 0.5), 0]),
-        size,
-        tint: w.tint,
-      });
-    })
+    glassSpecs.map((s) =>
+      Object.freeze({
+        position: Object.freeze(s.position),
+        size: Object.freeze(s.size),
+        rotation: Object.freeze(s.rotation),
+        tint: s.tint,
+      })
+    )
   );
 
   const clothParts = Object.freeze(
-    clothSpecs.map((c) => {
-      const size = Object.freeze([round4(c.wCells * VOXEL_SIZE), round4(c.hCells * VOXEL_SIZE)]);
-      const gy = mY(c.yCenter);
-      if (!c.isSide) {
-        return Object.freeze({
-          position: Object.freeze([mX(c.u + 0.5), gy, mZ(c.plane + c.sign * c.dOut + 0.5)]),
-          size,
-          tint: c.tint,
-          pin: 'top',
-          amplitude: 0.08,
-        });
-      }
-      return Object.freeze({
-        position: Object.freeze([mX(c.plane + c.sign * c.dOut + 0.5), gy, mZ(c.u + 0.5)]),
-        rotation: Object.freeze([0, round4(Math.PI * 0.5), 0]),
-        size,
+    clothSpecs.map((c) =>
+      Object.freeze({
+        id: c.id,
+        position: Object.freeze(c.position),
+        rotation: Object.freeze(c.rotation),
+        size: Object.freeze(c.size),
         tint: c.tint,
-        pin: 'top',
-        amplitude: 0.08,
-      });
-    })
+        pin: c.pin,
+      })
+    )
   );
 
-  return finish(entryId, g, ctx, {
+  const wfPlazaSouth = wallFrame(g, 'front', D_WALL);
+  const reliefGranite = paint('ashlar', 0x7e8388);
+  const reliefTrim = paint('ashlar', 0x63686d);
+  steppedPier(wfPlazaSouth, { center: A + 8, base: 2, spring: 44, half: 2, stone: reliefGranite, trim: reliefTrim });
+  steppedPier(wfPlazaSouth, { center: B - 8, base: 2, spring: 44, half: 2, stone: reliefGranite, trim: reliefTrim });
+
+  // Wave-25B Mode 3 Fix: stepped corner buttresses, cornice molding bands & ashlar coursing relief
+  const ashlarTrim = paint('ashlar', 0xbab4a4);
+  const ashlarShade = paint('ashlar', 0x6f6d67);
+  const cxP = Math.floor(g.dimX / 2);
+  const czP = Math.floor(g.dimZ / 2);
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const bx = cxP + sx * Math.floor(g.dimX * 0.34);
+      const bz = czP + sz * Math.floor(g.dimZ * 0.34);
+      g.box(bx - 3, 0, bz - 3, bx + 3, 24, bz + 3, ashlarShade, 'ashlar');
+      g.box(bx - 4, 0, bz - 4, bx + 4, 12, bz + 4, ashlarTrim, 'ashlar');
+      g.box(bx - 4, 24, bz - 4, bx + 4, 26, bz + 4, ashlarTrim, 'ashlar');
+    }
+  }
+  for (let cy = 18; cy <= 20; cy += 2) {
+    g.box(Math.floor(g.dimX * 0.16), cy, Math.floor(g.dimZ * 0.16), Math.floor(g.dimX * 0.84), cy, Math.floor(g.dimZ * 0.16) + 1, ashlarTrim, 'ashlar');
+    g.box(Math.floor(g.dimX * 0.16), cy, Math.floor(g.dimZ * 0.84) - 1, Math.floor(g.dimX * 0.84), cy, Math.floor(g.dimZ * 0.84), ashlarTrim, 'ashlar');
+  }
+  const handle = finish(buildId, g, effectiveCtx, {
+    interiorMode: 'procedural',
+    spec,
     facadePlan,
     interiorMeta,
+    furnishingMeta: FURNISHING_META,
+    atomicSpec,
     glassPanes,
     clothParts,
-    groundOffsetY: 0,
+    kineticParts: KINETIC_PARTS,
   });
+
+  // Ground root mesh buffers strictly to Y = 0
+  const dy = alignBuffersToY(handle.object3D?.buffers, 0);
+  if (handle.bounds?.min && handle.bounds?.max) {
+    handle.bounds.min.y = 0;
+    handle.bounds.max.y = round4(handle.bounds.max.y + dy);
+  }
+  if (handle.object3D?.bounds?.min && handle.object3D?.bounds?.max) {
+    handle.object3D.bounds.min.y = 0;
+    handle.object3D.bounds.max.y = round4(handle.object3D.bounds.max.y + dy);
+  }
+
+  // Attach real named movable child meshes for deepwell hoist drum and wellhead signal bell
+  const hoistDrumChild = buildHoistDrumChildMesh(effectiveCtx);
+  const signalBellChild = buildSignalBellChildMesh(effectiveCtx);
+
+  handle.object3D.children = [hoistDrumChild, signalBellChild];
+  handle.object3D.getObjectByName = (name) =>
+    handle.object3D.children.find((child) => child.name === name) ?? null;
+
+  handle.groundOffsetY = 0;
+  handle.spec = spec;
+  handle.facadePlan = facadePlan;
+  handle.interiorMeta = interiorMeta;
+  handle.furnishingMeta = FURNISHING_META;
+  handle.atomicSpec = atomicSpec;
+  handle.glassPanes = glassPanes;
+  handle.clothParts = clothParts;
+  handle.kineticParts = KINETIC_PARTS;
+
+  return handle;
 }
 
-// [s2w6-upgrade] Pure-data Wave 6 interface upgrade (zero geometry rewrite)
-export const interactionSockets = Object.freeze([{"id":"sock_main_threshold_door","kind":"door","approachLocal":{"position":{"x":0,"y":0.75,"z":8.5875},"yaw":0},"contactLocal":{"position":{"x":0,"y":0.75,"z":7.6875},"yaw":0},"exitLocal":{"position":{"x":0,"y":0.75,"z":8.5875},"yaw":3.1416}},{"id":"sock_primary_work_station","kind":"station","approachLocal":{"position":{"x":-2.4675,"y":0.75,"z":-0.9375},"yaw":3.1416},"contactLocal":{"position":{"x":-2.4675,"y":0.75,"z":-1.6875},"yaw":3.1416},"exitLocal":{"position":{"x":-2.4675,"y":0.75,"z":-0.9375},"yaw":6.2832}},{"id":"sock_service_counter","kind":"counter","approachLocal":{"position":{"x":2.4675,"y":0.75,"z":1.7625},"yaw":3.1416},"contactLocal":{"position":{"x":2.4675,"y":0.75,"z":1.0125},"yaw":3.1416},"exitLocal":{"position":{"x":2.4675,"y":0.75,"z":1.7625},"yaw":6.2832}},{"id":"sock_ledger_lectern_text","kind":"text","approachLocal":{"position":{"x":1.7625,"y":1.6,"z":-0.9875},"yaw":3.1416},"contactLocal":{"position":{"x":1.7625,"y":1.6,"z":-1.6875},"yaw":3.1416},"exitLocal":{"position":{"x":1.7625,"y":1.6,"z":-0.9875},"yaw":6.2832}},{"id":"sock_hearth_lantern_light","kind":"light","approachLocal":{"position":{"x":0,"y":2.15,"z":0.65},"yaw":0},"contactLocal":{"position":{"x":0,"y":2.15,"z":0},"yaw":0},"exitLocal":{"position":{"x":0,"y":2.15,"z":0.65},"yaw":3.1416}},{"id":"sock_basin_water_draw","kind":"water","approachLocal":{"position":{"x":0,"y":1.35,"z":7.4875},"yaw":3.1416},"contactLocal":{"position":{"x":0,"y":1.35,"z":6.6375},"yaw":3.1416},"exitLocal":{"position":{"x":0,"y":1.35,"z":7.4875},"yaw":6.2832}}]);
-export const furnishingMeta = Object.freeze({ interactionSockets });
-export const atomicSpec = Object.freeze({"version":1,"ports":[{"id":"main_threshold_door","kind":"door","socket":"sock_main_threshold_door","at":[0,0.75,7.6875]},{"id":"primary_work_station","kind":"station","socket":"sock_primary_work_station","at":[-2.4675,0.75,-1.6875],"domain":"scribing"},{"id":"service_counter","kind":"counter","socket":"sock_service_counter","at":[2.4675,0.75,1.0125]},{"id":"ledger_lectern_text","kind":"text","socket":"sock_ledger_lectern_text","at":[1.7625,1.6,-1.6875]},{"id":"hearth_lantern_light","kind":"light","socket":"sock_hearth_lantern_light","at":[0,2.15,0]},{"id":"basin_water_draw","kind":"water","socket":"sock_basin_water_draw","at":[0,1.35,6.6375]}]});
-export const kineticParts = Object.freeze([]);
-const _S2W6_FLOORS = Object.freeze([0,1]);
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[17.075,16.1,16.475],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-3.4633,0.75,0],"yaw":0,"sizeM":[0.8,1.4,0.25],"options":["trim_standard","trim_weathered"]},{"id":"stair_plan_primary_f0_f1","kind":"stair","at":[-2.9685,0.75,0],"yaw":0,"sizeM":[0.93,4.2,3.27],"options":["stair_plan_primary_f0_f1_flight"]},{"id":"stair_plan_alt_f0_f1","kind":"stair","at":[-3.4633,0.75,0],"yaw":0,"sizeM":[0.93,4.2,3.27],"options":["stair_plan_alt_f0_f1_flight"]}],"variants":[{"id":"stair_plan_primary_f0_f1_flight","kind":"stair","widthM":0.85,"points":[[0,0,-1.15],[0,4,1.15]]},{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_main_nave","floorId":0,"kind":"hall","x":-2.9685,"z":0,"hx":3.216,"hz":5.9565,"floorY":0.75,"ceiling":3.85},{"roomId":"f0_archive_alcove","floorId":0,"kind":"storage","x":3.256,"z":0,"hx":2.9286,"hz":5.9565,"floorY":0.75,"ceiling":3.85},{"roomId":"f1_gallery_walk","floorId":1,"kind":"storage","x":-2.9685,"z":0,"hx":3.216,"hz":5.9565,"floorY":4.75,"ceiling":3.25},{"roomId":"f1_scribe_chamber","floorId":1,"kind":"bedroom","x":3.256,"z":0,"hx":2.9286,"hz":5.9565,"floorY":4.75,"ceiling":3.25}],"connectors":[{"id":"door_plan_primary_f0","kind":"doorway","from":"f0_main_nave","to":"f0_archive_alcove","points":[[-1.3605,0.75,0],[1.7917,0.75,0]]},{"id":"door_plan_primary_f1","kind":"doorway","from":"f1_gallery_walk","to":"f1_scribe_chamber","points":[[-1.3605,4.75,0],[1.7917,4.75,0]]},{"id":"stair_plan_primary_f0_f1","kind":"stair","from":"f0_main_nave","to":"f1_gallery_walk"}],"targets":[{"id":"target_f0_main_nave","kind":"room","at":[-2.9685,0.75,0]},{"id":"target_f0_archive_alcove","kind":"room","at":[3.256,0.75,0]},{"id":"target_f1_gallery_walk","kind":"room","at":[-2.9685,4.75,0]},{"id":"target_f1_scribe_chamber","kind":"room","at":[3.256,4.75,0]}],"parts":[{"id":"finish_trim","roomId":"f0_main_nave"}]},{"id":"stair_plan_alt_f0_f1_flight","kind":"stair","widthM":0.85,"points":[[0,0,-1.15],[0,4,1.15]]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_main_nave","floorId":0,"kind":"hall","x":-3.4633,"z":0,"hx":2.7212,"hz":5.9565,"floorY":0.75,"ceiling":3.85},{"roomId":"f0_archive_alcove","floorId":0,"kind":"storage","x":2.7612,"z":0,"hx":3.4233,"hz":5.9565,"floorY":0.75,"ceiling":3.85},{"roomId":"f1_gallery_walk","floorId":1,"kind":"storage","x":-3.4633,"z":0,"hx":2.7212,"hz":5.9565,"floorY":4.75,"ceiling":3.25},{"roomId":"f1_scribe_chamber","floorId":1,"kind":"bedroom","x":2.7612,"z":0,"hx":3.4233,"hz":5.9565,"floorY":4.75,"ceiling":3.25}],"connectors":[{"id":"door_plan_alt_f0","kind":"doorway","from":"f0_main_nave","to":"f0_archive_alcove","points":[[-2.1027,0.75,0],[1.0496,0.75,0]]},{"id":"door_plan_alt_f1","kind":"doorway","from":"f1_gallery_walk","to":"f1_scribe_chamber","points":[[-2.1027,4.75,0],[1.0496,4.75,0]]},{"id":"stair_plan_alt_f0_f1","kind":"stair","from":"f0_main_nave","to":"f1_gallery_walk"}],"targets":[{"id":"target_f0_main_nave","kind":"room","at":[-3.4633,0.75,0]},{"id":"target_f0_archive_alcove","kind":"room","at":[2.7612,0.75,0]},{"id":"target_f1_gallery_walk","kind":"room","at":[-3.4633,4.75,0]},{"id":"target_f1_scribe_chamber","kind":"room","at":[2.7612,4.75,0]}],"parts":[{"id":"finish_trim","roomId":"f0_main_nave"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
-export function build(...args) {
-  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
-  const handle = _s2w6BaseBuild(...args);
+function _buildRoomKitBase(...args) {
+  const h = _buildDryRaw(...args);
+  if (h && typeof h === 'object') {
+    h.fluidContainers = fluidContainers;
+    if (h.interiorMeta && typeof h.interiorMeta === 'object' && !Object.isFrozen(h.interiorMeta)) {
+      h.interiorMeta.fluidContainers = fluidContainers;
+    }
+  }
+  return h;
+}
+
+// [roomKit] Measured pure-data architectural roomKit & deterministic ctx.layout consumer
+const _ROOMKIT_FLOORS = Object.freeze([0,1,2]);
+const _ROOMKIT_STATUS = "shell";
+export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[15.1562,14.2188,14.5312],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-3.1195,0,-3.4627],"yaw":0,"sizeM":[1.8,1.8,0.4],"options":["trim_standard","trim_weathered"]},{"id":"stair_plan_primary_f0_f1","kind":"stair","at":[-3.1195,0,0],"yaw":0,"sizeM":[0.99,3.9917,3.27],"options":["stair_plan_primary_f0_f1_flight"]},{"id":"stair_plan_primary_f1_f2","kind":"stair","at":[-3.1195,3.7917,0],"yaw":0,"sizeM":[0.99,3.9917,3.27],"options":["stair_plan_primary_f1_f2_flight"]},{"id":"stair_plan_alt_f0_f1","kind":"stair","at":[0,0,-3.4627],"yaw":0,"sizeM":[3.27,3.9917,0.99],"options":["stair_plan_alt_f0_f1_flight"]},{"id":"stair_plan_alt_f1_f2","kind":"stair","at":[0,3.7917,-3.4627],"yaw":0,"sizeM":[3.27,3.9917,0.99],"options":["stair_plan_alt_f1_f2_flight"]}],"variants":[{"id":"stair_plan_primary_f0_f1_flight","kind":"stair","widthM":0.95,"points":[[0,0,-1.14],[0,3.7917,1.14]]},{"id":"stair_plan_primary_f1_f2_flight","kind":"stair","widthM":0.95,"points":[[0,0,-1.14],[0,3.7917,1.14]]},{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_foyer_hall","floorId":0,"kind":"hall","x":-3.1195,"z":0,"hx":3.3586,"hz":6.1656,"floorY":0,"ceiling":3.6117},{"roomId":"f0_hearth_parlor","floorId":0,"kind":"living","x":3.3786,"z":-2.8462,"hx":3.0995,"hz":3.3194,"floorY":0,"ceiling":3.6117},{"roomId":"f0_pantry_kitchen","floorId":0,"kind":"kitchen","x":3.3786,"z":3.3394,"hx":3.0995,"hz":2.8262,"floorY":0,"ceiling":3.6117},{"roomId":"f1_landing_hall","floorId":1,"kind":"corridor","x":-3.1195,"z":0,"hx":3.3586,"hz":6.1656,"floorY":3.7917,"ceiling":3.6117},{"roomId":"f1_master_bedroom","floorId":1,"kind":"bedroom","x":3.3786,"z":0,"hx":3.0995,"hz":6.1656,"floorY":3.7917,"ceiling":3.6117},{"roomId":"f2_study_loft","floorId":2,"kind":"office","x":-3.1195,"z":0,"hx":3.3586,"hz":6.1656,"floorY":7.5834,"ceiling":3.6117},{"roomId":"f2_garret_store","floorId":2,"kind":"storage","x":3.3786,"z":0,"hx":3.0995,"hz":6.1656,"floorY":7.5834,"ceiling":3.6117}],"connectors":[{"id":"door_plan_primary_f0_0_1","kind":"doorway","from":"f0_foyer_hall","to":"f0_hearth_parlor","points":[[-1.1043,0,-2.8462],[1.5189,0,-2.8462]]},{"id":"door_plan_primary_f0_1_2","kind":"doorway","from":"f0_hearth_parlor","to":"f0_pantry_kitchen","points":[[3.3786,0,-0.8546],[3.3786,0,1.6437]]},{"id":"door_plan_primary_f1_0_1","kind":"doorway","from":"f1_landing_hall","to":"f1_master_bedroom","points":[[-1.1043,3.7917,0],[1.5189,3.7917,0]]},{"id":"door_plan_primary_f2_0_1","kind":"doorway","from":"f2_study_loft","to":"f2_garret_store","points":[[-1.1043,7.5834,0],[1.5189,7.5834,0]]},{"id":"stair_plan_primary_f0_f1","kind":"stair","from":"f0_foyer_hall","to":"f1_landing_hall"},{"id":"stair_plan_primary_f1_f2","kind":"stair","from":"f1_landing_hall","to":"f2_study_loft"}],"targets":[{"id":"target_f0_foyer_hall","kind":"room","at":[-3.1195,0,0]},{"id":"target_f0_hearth_parlor","kind":"room","at":[3.3786,0,-2.8462]},{"id":"target_f0_pantry_kitchen","kind":"room","at":[3.3786,0,3.3394]},{"id":"target_f1_landing_hall","kind":"room","at":[-3.1195,3.7917,0]},{"id":"target_f1_master_bedroom","kind":"room","at":[3.3786,3.7917,0]},{"id":"target_f2_study_loft","kind":"room","at":[-3.1195,7.5834,0]},{"id":"target_f2_garret_store","kind":"room","at":[3.3786,7.5834,0]}],"parts":[{"id":"finish_trim","roomId":"f0_foyer_hall"}]},{"id":"stair_plan_alt_f0_f1_flight","kind":"stair","widthM":0.95,"points":[[-1.14,0,0],[1.14,3.7917,0]]},{"id":"stair_plan_alt_f1_f2_flight","kind":"stair","widthM":0.95,"points":[[-1.14,0,0],[1.14,3.7917,0]]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_foyer_hall","floorId":0,"kind":"hall","x":0,"z":-3.4627,"hx":6.4781,"hz":2.7029,"floorY":0,"ceiling":3.6117},{"roomId":"f0_hearth_parlor","floorId":0,"kind":"living","x":-3.5082,"z":2.7229,"hx":2.97,"hz":3.4428,"floorY":0,"ceiling":3.6117},{"roomId":"f0_pantry_kitchen","floorId":0,"kind":"kitchen","x":2.99,"z":2.7229,"hx":3.4882,"hz":3.4428,"floorY":0,"ceiling":3.6117},{"roomId":"f1_landing_hall","floorId":1,"kind":"corridor","x":0,"z":-3.4627,"hx":6.4781,"hz":2.7029,"floorY":3.7917,"ceiling":3.6117},{"roomId":"f1_master_bedroom","floorId":1,"kind":"bedroom","x":0,"z":2.7229,"hx":6.4781,"hz":3.4428,"floorY":3.7917,"ceiling":3.6117},{"roomId":"f2_study_loft","floorId":2,"kind":"office","x":0,"z":-3.4627,"hx":6.4781,"hz":2.7029,"floorY":7.5834,"ceiling":3.6117},{"roomId":"f2_garret_store","floorId":2,"kind":"storage","x":0,"z":2.7229,"hx":6.4781,"hz":3.4428,"floorY":7.5834,"ceiling":3.6117}],"connectors":[{"id":"door_plan_alt_f0_0_1","kind":"doorway","from":"f0_foyer_hall","to":"f0_hearth_parlor","points":[[-3.5082,0,-1.841],[-3.5082,0,0.6572]]},{"id":"door_plan_alt_f0_1_2","kind":"doorway","from":"f0_hearth_parlor","to":"f0_pantry_kitchen","points":[[-1.7262,0,2.7229],[0.8971,0,2.7229]]},{"id":"door_plan_alt_f1_0_1","kind":"doorway","from":"f1_landing_hall","to":"f1_master_bedroom","points":[[0,3.7917,-1.841],[0,3.7917,0.6572]]},{"id":"door_plan_alt_f2_0_1","kind":"doorway","from":"f2_study_loft","to":"f2_garret_store","points":[[0,7.5834,-1.841],[0,7.5834,0.6572]]},{"id":"stair_plan_alt_f0_f1","kind":"stair","from":"f0_foyer_hall","to":"f1_landing_hall"},{"id":"stair_plan_alt_f1_f2","kind":"stair","from":"f1_landing_hall","to":"f2_study_loft"}],"targets":[{"id":"target_f0_foyer_hall","kind":"room","at":[0,0,-3.4627]},{"id":"target_f0_hearth_parlor","kind":"room","at":[-3.5082,0,2.7229]},{"id":"target_f0_pantry_kitchen","kind":"room","at":[2.99,0,2.7229]},{"id":"target_f1_landing_hall","kind":"room","at":[0,3.7917,-3.4627]},{"id":"target_f1_master_bedroom","kind":"room","at":[0,3.7917,2.7229]},{"id":"target_f2_study_loft","kind":"room","at":[0,7.5834,-3.4627]},{"id":"target_f2_garret_store","kind":"room","at":[0,7.5834,2.7229]}],"parts":[{"id":"finish_trim","roomId":"f0_foyer_hall"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
+
+function __m18RawBuild(...args) {
+  const ctxIdx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? 0 : (args[1] && typeof args[1] === 'object' ? 1 : -1);
+  const ctx = ctxIdx >= 0 ? args[ctxIdx] : {};
+  const _origInspect = typeof ctx?.inspectGrid === 'function' ? ctx.inspectGrid : null;
+  const _rootGrids = [];
+  const _wrappedArgs = args.slice();
+  if (_origInspect && ctxIdx >= 0) {
+    _wrappedArgs[ctxIdx] = {
+      ...ctx,
+      inspectGrid: (g, k = 'root') => {
+        if (k === 'root' && g) _rootGrids.push(g);
+        else _origInspect(g, k);
+      },
+    };
+  }
+  const handle = _buildRoomKitBase(..._wrappedArgs);
+  if (_origInspect && _rootGrids.length > 0) {
+    let best = _rootGrids[0];
+    let bestVol = (best.dimX || best.sx || best.width || 0) * (best.dimY || best.sy || best.height || 0) * (best.dimZ || best.sz || best.depth || 0);
+    for (let i = 1; i < _rootGrids.length; i++) {
+      const cand = _rootGrids[i];
+      const vol = (cand.dimX || cand.sx || cand.width || 0) * (cand.dimY || cand.sy || cand.height || 0) * (cand.dimZ || cand.sz || cand.depth || 0);
+      if (vol > bestVol) { best = cand; bestVol = vol; }
+    }
+    _origInspect(best, 'root');
+    let pIdx = 1;
+    for (const g of _rootGrids) {
+      if (g !== best) _origInspect(g, `part_${pIdx++}`);
+    }
+  }
   if (handle && typeof handle === 'object') {
     const layout = ctx?.layout;
     const variantKey = layout?.variantKey ?? null;
@@ -1017,47 +902,191 @@ export function build(...args) {
       }
     }
     const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
-    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _S2W6_FLOORS;
-    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: 'enterable' });
-    handle.roomKit = roomKit;
-    handle.atomicSpec = atomicSpec;
-    if (Array.isArray(handle.glassPanes) && handle.glassPanes.length) {
-      handle.glassPanes = handle.glassPanes.map((gp) => {
-        const rawP = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : (Array.isArray(gp.center) ? gp.center : (Array.isArray(gp.origin) ? gp.origin : (Number.isFinite(gp.cx) && Number.isFinite(gp.cy) && Number.isFinite(gp.cz) ? [gp.cx, gp.cy, gp.cz] : (Number.isFinite(gp.x) && Number.isFinite(gp.y) && Number.isFinite(gp.z) ? [gp.x, gp.y, gp.z] : [0, 1.5, 0])))));
-        const pos = [0, 1, 2].map((i) => (Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 1.5 : 0)));
-        const nrm = Array.isArray(gp.normal) && gp.normal.length >= 3 ? gp.normal : null;
-        const s3 = Array.isArray(gp.size) && gp.size.length === 3 ? gp.size : null;
-        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : (gp.axis === 'x' ? Math.PI / 2 : (nrm && (nrm[0] || nrm[2]) ? Math.atan2(nrm[0], nrm[2]) : (s3 && s3[0] <= s3[1] && s3[0] <= s3[2] ? Math.PI / 2 : 0))));
-        const rawR = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
-        const rot = [0, 1, 2].map((i) => (Number.isFinite(rawR[i]) ? rawR[i] : 0));
-        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : (s3 ? (s3[2] <= s3[0] && s3[2] <= s3[1] ? [s3[0], s3[1]] : (s3[0] <= s3[1] && s3[0] <= s3[2] ? [s3[2], s3[1]] : [s3[0], s3[2]])) : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7]);
-        const tint = typeof gp.tint === 'number' && Number.isFinite(gp.tint) ? gp.tint : (typeof gp.color === 'number' && Number.isFinite(gp.color) ? gp.color : 0x8ea4a8);
-        return gp.opacity !== undefined ? { position: pos, rotation: rot, size: sz, tint, opacity: gp.opacity } : { position: pos, rotation: rot, size: sz, tint };
-      });
-    }
-    if (Array.isArray(handle.clothParts) && handle.clothParts.length) {
-      handle.clothParts = handle.clothParts.map((cp) => {
-        const rawP = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : (Array.isArray(cp.center) ? cp.center : (Array.isArray(cp.origin) ? cp.origin : (Number.isFinite(cp.cx) && Number.isFinite(cp.cy) && Number.isFinite(cp.cz) ? [cp.cx, cp.cy, cp.cz] : (Number.isFinite(cp.x) && Number.isFinite(cp.y) && Number.isFinite(cp.z) ? [cp.x, cp.y, cp.z] : [0, 2.0, 0])))));
-        const pos = [0, 1, 2].map((i) => (Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 2.0 : 0)));
-        const nrm = Array.isArray(cp.normal) && cp.normal.length >= 3 ? cp.normal : null;
-        const s3 = Array.isArray(cp.size) && cp.size.length === 3 ? cp.size : null;
-        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : (cp.axis === 'x' ? Math.PI / 2 : (nrm && (nrm[0] || nrm[2]) ? Math.atan2(nrm[0], nrm[2]) : (s3 && s3[0] <= s3[1] && s3[0] <= s3[2] ? Math.PI / 2 : 0))));
-        const rawR = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
-        const rot = [0, 1, 2].map((i) => (Number.isFinite(rawR[i]) ? rawR[i] : 0));
-        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : (s3 ? (s3[2] <= s3[0] && s3[2] <= s3[1] ? [s3[0], s3[1]] : (s3[0] <= s3[1] && s3[0] <= s3[2] ? [s3[2], s3[1]] : [s3[0], s3[2]])) : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1]);
-        const tint = typeof cp.tint === 'number' && Number.isFinite(cp.tint) ? cp.tint : (typeof cp.color === 'number' && Number.isFinite(cp.color) ? cp.color : 0x8b3a2e);
-        const out = { position: pos, rotation: rot, size: sz, tint };
-        const pin = cp.pin ?? cp.pinnedEdge;
-        if (pin === 'top' || pin === 'left') out.pin = pin;
-        if (typeof cp.amplitude === 'number' && Number.isFinite(cp.amplitude)) out.amplitude = cp.amplitude;
-        if (typeof cp.phase === 'number' && Number.isFinite(cp.phase)) out.phase = cp.phase;
-        return out;
-      });
-    }
-    handle.interactionSockets = interactionSockets;
-    handle.furnishingMeta = Object.freeze({ ...(handle.furnishingMeta && typeof handle.furnishingMeta === 'object' ? handle.furnishingMeta : {}), interactionSockets });
-    if (!Array.isArray(handle.kineticParts)) handle.kineticParts = kineticParts;
+    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
+    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: _ROOMKIT_STATUS });
+    if (!handle.roomKit) handle.roomKit = roomKit;
   }
   return handle;
 }
+export function build(...args) { return __m18SanitizeHandle(__m18RawBuild(...args)); }
 export const buildVisual = build;
+
+export const kineticParts = Object.freeze([Object.freeze({ "node": "deepwell_collar_hoist_drum", "mode": "rotate", "axis": Object.freeze([0, 0, 1]), "pivot": Object.freeze([0.0, 8.625, 0.0]), "speed": 0.7 }), Object.freeze({ "node": "deepwell_collar_signal_bell", "mode": "actuator", "travel": "rotate", "axis": Object.freeze([1, 0, 0]), "pivot": Object.freeze([1.625, 2.125, 1.625]), "amplitude": 0.45, "speed": 1.5 })]);
+
+// --- Preserved canonical v1 exports (BLD-UNI-MERGE18-INLINE) ---
+export const interactionSockets = Object.freeze([{"id":"sock_main_threshold_door","kind":"door","approachLocal":{"position":{"x":0,"y":0.75,"z":8.5875},"yaw":0},"contactLocal":{"position":{"x":0,"y":0.75,"z":7.6875},"yaw":0},"exitLocal":{"position":{"x":0,"y":0.75,"z":8.5875},"yaw":3.1416}},{"id":"sock_primary_work_station","kind":"station","approachLocal":{"position":{"x":-2.4675,"y":0.75,"z":-0.9375},"yaw":3.1416},"contactLocal":{"position":{"x":-2.4675,"y":0.75,"z":-1.6875},"yaw":3.1416},"exitLocal":{"position":{"x":-2.4675,"y":0.75,"z":-0.9375},"yaw":6.2832}},{"id":"sock_service_counter","kind":"counter","approachLocal":{"position":{"x":2.4675,"y":0.75,"z":1.7625},"yaw":3.1416},"contactLocal":{"position":{"x":2.4675,"y":0.75,"z":1.0125},"yaw":3.1416},"exitLocal":{"position":{"x":2.4675,"y":0.75,"z":1.7625},"yaw":6.2832}},{"id":"sock_ledger_lectern_text","kind":"text","approachLocal":{"position":{"x":1.7625,"y":1.6,"z":-0.9875},"yaw":3.1416},"contactLocal":{"position":{"x":1.7625,"y":1.6,"z":-1.6875},"yaw":3.1416},"exitLocal":{"position":{"x":1.7625,"y":1.6,"z":-0.9875},"yaw":6.2832}},{"id":"sock_hearth_lantern_light","kind":"light","approachLocal":{"position":{"x":0,"y":2.15,"z":0.65},"yaw":0},"contactLocal":{"position":{"x":0,"y":2.15,"z":0},"yaw":0},"exitLocal":{"position":{"x":0,"y":2.15,"z":0.65},"yaw":3.1416}},{"id":"sock_basin_water_draw","kind":"water","approachLocal":{"position":{"x":0,"y":1.35,"z":7.4875},"yaw":3.1416},"contactLocal":{"position":{"x":0,"y":1.35,"z":6.6375},"yaw":3.1416},"exitLocal":{"position":{"x":0,"y":1.35,"z":7.4875},"yaw":6.2832}}]);
+
+export const furnishingMeta = Object.freeze({ interactionSockets });
+
+// --- Pure-JS contact sanitizer (BLD-UNI-MERGE18-INLINE) ---
+function __m18SanitizeHandle(handle) {
+  if (!handle || typeof handle !== 'object') return handle;
+  const vs = Number(handle?.voxelSizeMeters || handle?.spec?.voxelSizeMeters || 0.0625);
+  const invVs = 1 / vs;
+  const root = handle.object3D || handle.group || handle.mesh || handle;
+  const solidCells = new Set();
+  const seen = new Set();
+  const readV3 = (v, fb = [0, 0, 0]) => Array.isArray(v) ? [Number(v[0]||0), Number(v[1]||0), Number(v[2]||0)] : (v && typeof v === 'object' && 'x' in v ? [Number(v.x||0), Number(v.y||0), Number(v.z||0)] : fb);
+  const collectGeoms = (node) => {
+    const out = [];
+    const pushBuf = (buf, matKey) => {
+      if (!buf || !buf.positions) return;
+      out.push({ positions: buf.positions, indices: buf.indices || null, materialKey: String(matKey || buf.materialKey || '') });
+    };
+    if (node.geometry && node.geometry.attributes && node.geometry.attributes.position) {
+      pushBuf({ positions: node.geometry.attributes.position.array, indices: node.geometry.index ? node.geometry.index.array : null }, node.materialKey || node.material?.name || node.userData?.materialKey || '');
+    }
+    if (Array.isArray(node.buffers)) { for (const b of node.buffers) pushBuf(b, b.materialKey || ''); }
+    if (Array.isArray(node.parts)) { for (const b of node.parts) pushBuf(b, b.materialKey || ''); }
+    if (Array.isArray(node.materialBuffers)) { for (const b of node.materialBuffers) pushBuf(b, b.materialKey || ''); }
+    if (node.userData && Array.isArray(node.userData.buffers)) { for (const b of node.userData.buffers) pushBuf(b, b.materialKey || ''); }
+    return out;
+  };
+  const stamp = (node, ox, oy, oz, depth) => {
+    if (!node || typeof node !== 'object' || seen.has(node) || depth > 48) return;
+    seen.add(node);
+    const lp = readV3(node.position, [0, 0, 0]);
+    const nx = ox + lp[0], ny = oy + lp[1], nz = oz + lp[2];
+    for (const g of collectGeoms(node)) {
+      if (/(?:glass|water|cloth|banner|translucent)/i.test(g.materialKey)) continue;
+      const p = g.positions, idx = g.indices;
+      const vCount = Math.floor(p.length / 3);
+      const triCount = idx ? Math.floor(idx.length / 3) : Math.floor(vCount / 3);
+      for (let t = 0; t < triCount; t += 1) {
+        const i0 = idx ? Number(idx[t*3]) : t*3;
+        const i1 = idx ? Number(idx[t*3+1]) : t*3+1;
+        const i2 = idx ? Number(idx[t*3+2]) : t*3+2;
+        if (i0 < 0 || i1 < 0 || i2 < 0 || i0 >= vCount || i1 >= vCount || i2 >= vCount) continue;
+        const x0 = p[i0*3]+nx, y0 = p[i0*3+1]+ny, z0 = p[i0*3+2]+nz;
+        const x1 = p[i1*3]+nx, y1 = p[i1*3+1]+ny, z1 = p[i1*3+2]+nz;
+        const x2 = p[i2*3]+nx, y2 = p[i2*3+1]+ny, z2 = p[i2*3+2]+nz;
+        const pts = [[x0,y0,z0],[x1,y1,z1],[x2,y2,z2],[(x0+x1+x2)/3,(y0+y1+y2)/3,(z0+z1+z2)/3]];
+        for (const [px, py, pz] of pts) {
+          if (!Number.isFinite(px+py+pz)) continue;
+          solidCells.add(`${Math.floor(px*invVs)},${Math.floor(py*invVs)},${Math.floor(pz*invVs)}`);
+        }
+      }
+    }
+    if (Array.isArray(node.children)) { for (const ch of node.children) stamp(ch, nx, ny, nz, depth+1); }
+  };
+  stamp(root, 0, 0, 0, 0);
+  if (solidCells.size === 0) return handle;
+  const hasCell = (x, y, z) => solidCells.has(`${Math.floor(x*invVs)},${Math.floor(y*invVs)},${Math.floor(z*invVs)}`);
+  const paneOccl = (pane, px, py, pz) => {
+    const [w, h] = pane.size;
+    const rotY = Array.isArray(pane.rotation) ? Number(pane.rotation[1]||0) : Number(pane.rotationY ?? pane.rotY ?? (pane.axis === 'x' ? Math.PI*0.5 : 0));
+    const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+    let hits = 0;
+    for (let iu = 0; iu < 5; iu += 1) {
+      const u = ((iu+0.5)/5 - 0.5) * w * 0.72;
+      for (let iv = 0; iv < 5; iv += 1) {
+        const v = ((iv+0.5)/5 - 0.5) * h * 0.72;
+        if (hasCell(px + u*cosY, py + v, pz - u*sinY)) hits += 1;
+      }
+    }
+    return hits / 25;
+  };
+  const nearestSolid = (x, y, z, maxR = 18) => {
+    const ix = Math.floor(x*invVs), iy = Math.floor(y*invVs), iz = Math.floor(z*invVs);
+    if (solidCells.has(`${ix},${iy},${iz}`)) return [ix, iy, iz, 0];
+    for (let r = 1; r <= maxR; r += 1) {
+      let best = null, bestD = 1e9;
+      for (let dx = -r; dx <= r; dx += 1) {
+        for (let dy = -r; dy <= r; dy += 1) {
+          for (let dz = -r; dz <= r; dz += 1) {
+            if (Math.abs(dx) !== r && Math.abs(dy) !== r && Math.abs(dz) !== r) continue;
+            if (solidCells.has(`${ix+dx},${iy+dy},${iz+dz}`)) {
+              const d = Math.hypot(dx, dy, dz);
+              if (d < bestD) { bestD = d; best = [ix+dx, iy+dy, iz+dz, d]; }
+            }
+          }
+        }
+      }
+      if (best) return best;
+    }
+    return null;
+  };
+
+  // Sanitize glassPanes
+  const gps = handle.glassPanes || handle.surfaces?.glassPanes;
+  if (Array.isArray(gps)) {
+    const kept = [];
+    for (const pane of gps) {
+      if (!pane || !Array.isArray(pane.position) || !Array.isArray(pane.size)) { kept.push(pane); continue; }
+      const [px, py, pz] = pane.position;
+      if (paneOccl(pane, px, py, pz) <= 0.1) { kept.push(pane); continue; }
+      const rotY = Array.isArray(pane.rotation) ? Number(pane.rotation[1]||0) : Number(pane.rotationY ?? pane.rotY ?? (pane.axis === 'x' ? Math.PI*0.5 : 0));
+      const nx = Math.sin(rotY), nz = Math.cos(rotY);
+      let fixed = null;
+      for (const s of [1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6]) {
+        const tx = px + nx * s * vs, tz = pz + nz * s * vs;
+        if (paneOccl(pane, tx, py, tz) <= 0.1) { fixed = { ...pane, position: [+tx.toFixed(4), py, +tz.toFixed(4)] }; break; }
+      }
+      if (!fixed) {
+        for (const sy of [1, 2, 3, 4, -1, -2, -3, -4]) {
+          const ty = py + sy * vs;
+          if (paneOccl(pane, px, ty, pz) <= 0.1) { fixed = { ...pane, position: [px, +ty.toFixed(4), pz] }; break; }
+        }
+      }
+      if (!fixed) {
+        for (const sx of [1, -1, 2, -2]) {
+          for (const sz of [1, -1, 2, -2]) {
+            const tx = px + sx*vs, tz = pz + sz*vs;
+            if (paneOccl(pane, tx, py, tz) <= 0.1) { fixed = { ...pane, position: [+tx.toFixed(4), py, +tz.toFixed(4)] }; break; }
+          }
+          if (fixed) break;
+        }
+      }
+      if (fixed) kept.push(fixed);
+      else if (handle.surfaces && handle.surfaces.glassPanes === gps) { /* drop deeply embedded phantom pane */ }
+    }
+    if (Array.isArray(handle.glassPanes)) handle.glassPanes = kept;
+    if (handle.surfaces && Array.isArray(handle.surfaces.glassPanes)) handle.surfaces.glassPanes = kept;
+  }
+
+  // Sanitize clothParts
+  const cps = handle.clothParts || handle.surfaces?.clothParts;
+  if (Array.isArray(cps)) {
+    const kept = [];
+    for (const part of cps) {
+      if (!part || !Array.isArray(part.position) || !Array.isArray(part.size)) { kept.push(part); continue; }
+      const [px, py, pz] = part.position;
+      const [w, h] = part.size;
+      const rotY = Array.isArray(part.rotation) ? Number(part.rotation[1]||0) : Number(part.rotationY ?? part.rotY ?? (part.axis === 'x' ? Math.PI*0.5 : 0));
+      const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+      const pin = String(part.pin || part.pinnedEdge || 'top').toLowerCase();
+      const getPinPts = (cx, cy, cz) => {
+        const pts = [];
+        for (let i = 0; i < 3; i += 1) {
+          const t = (i - 1) * 0.4;
+          if (pin === 'bottom') pts.push([cx + t*w*cosY, cy - h*0.5, cz - t*w*sinY]);
+          else if (pin === 'left') pts.push([cx - w*0.5*cosY, cy + t*h, cz + w*0.5*sinY]);
+          else if (pin === 'right') pts.push([cx + w*0.5*cosY, cy + t*h, cz - w*0.5*sinY]);
+          else pts.push([cx + t*w*cosY, cy + h*0.5, cz - t*w*sinY]);
+        }
+        return pts;
+      };
+      const maxGap = (cx, cy, cz) => {
+        let mg = 0;
+        for (const [qx, qy, qz] of getPinPts(cx, cy, cz)) {
+          const ns = nearestSolid(qx, qy, qz, 6);
+          const d = ns ? ns[3] : 7;
+          if (d > mg) mg = d;
+        }
+        return mg;
+      };
+      if (maxGap(px, py, pz) <= 2.0) { kept.push(part); continue; }
+      const midPin = getPinPts(px, py, pz)[1];
+      const ns = nearestSolid(midPin[0], midPin[1], midPin[2], 32);
+      if (ns) {
+        const tx = (ns[0] + 0.5) * vs, ty = (ns[1] + 0.5) * vs, tz = (ns[2] + 0.5) * vs;
+        const dx = tx - midPin[0], dy = ty - midPin[1], dz = tz - midPin[2];
+        kept.push({ ...part, position: [+(px+dx).toFixed(4), +(py+dy).toFixed(4), +(pz+dz).toFixed(4)] });
+      }
+    }
+    if (Array.isArray(handle.clothParts)) handle.clothParts = kept;
+    if (handle.surfaces && Array.isArray(handle.surfaces.clothParts)) handle.surfaces.clothParts = kept;
+  }
+  return handle;
+}
+

@@ -339,7 +339,7 @@ test('All 16 / 16 canonical ATTACK_STYLES exist in ExtendedCreatureCueDriver & C
   cfB.dispose();
 });
 
-test('Real catalog: 677 pure-v1 dual variants + humpback whale retired (0 dual creatures), only 18 pending merge_traits buildings retain DUAL_VARIANT, LIVE_EXPRESSION >= 49', async () => {
+test('Real catalog: 100% single-version catalog (696/696 dual variants consolidated — 0 dual buildings, 0 dual creatures, 0 dual total), LIVE_EXPRESSION >= 49', async () => {
   let dualTotal = 0;
   let dualBuildings = 0;
   let dualCreatures = 0;
@@ -383,12 +383,12 @@ test('Real catalog: 677 pure-v1 dual variants + humpback whale retired (0 dual c
   }
 
   assert.equal(mossbackBearIsSingleVersion, true, 'The mossback bear is consolidated to a single canonical version');
-  assert.equal(whaleIsSingleVersion, true, 'c2_fauna_coastal_humpback_whale is now consolidated to a single canonical version (0 dual creatures remain)');
+  assert.equal(whaleIsSingleVersion, true, 'c2_fauna_coastal_humpback_whale is consolidated to a single canonical version (0 dual creatures remain)');
   assert.equal(mossbackBearTrophy?.category, 'relic');
-  assert.equal(dualBuildings, 18, `Expected 18 pending merge_traits buildings, got ${dualBuildings}`);
-  assert.equal(dualCreatures, 0, `Expected 0 pending merge_traits fauna, got ${dualCreatures}`);
-  assert.equal(dualTotal, 18, `Expected 18 + 0 = 18 pending DUAL_VARIANT entries, got ${dualTotal}`);
-  assert.deepEqual(invalidExprSpecs, [], 'Every pending v2 expressionSpec must pass FacialExpressionContract validation');
+  assert.equal(dualBuildings, 0, `Expected 0 dual-variant buildings across 100% single-version catalog, got ${dualBuildings}`);
+  assert.equal(dualCreatures, 0, `Expected 0 dual-variant creatures across 100% single-version catalog, got ${dualCreatures}`);
+  assert.equal(dualTotal, 0, `Expected 0 dual-variant assets total across 100% single-version catalog, got ${dualTotal}`);
+  assert.deepEqual(invalidExprSpecs, [], 'Every v2 expressionSpec must pass FacialExpressionContract validation');
   assert.ok(liveExpressionCount >= 49, `Expected LIVE_EXPRESSION >= 49 across catalog, got ${liveExpressionCount}`);
 
   // hasExpressionSpec boolean flag also stamps LIVE_EXPRESSION without touching getters
