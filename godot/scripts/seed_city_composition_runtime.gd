@@ -1020,6 +1020,11 @@ static func _site_draw_packet(site: Dictionary, seed_value: int, region: String)
 		if not site.has(key):
 			return {"ok": false, "error": "site_render_missing_" + key}
 		packet[key] = site[key]
+	# Share the immutable civil data from this solve. Never synthesize an
+	# entrance from a differently seeded placement or duplicate the probe grid.
+	for key: String in ["foundations", "entrance_approaches", "authored_roads"]:
+		if site.has(key):
+			packet[key] = site[key]
 	return packet
 
 
@@ -1591,6 +1596,7 @@ func _upgrade_urban_blocks_and_citadel_metadata(locked_mounted_ids: Array) -> vo
 				(by_cit_asset[eid] as Array).append({
 					"transform": xf,
 					"structure_id": sid,
+					"expected_base_y": float(ss_entry.get("baseYM", sd.get("baseYM", sd.get("base_y_m", pos.y)))),
 					"segment_id": seg_id,
 					"uniform_scale": u_scale,
 				})
@@ -1633,6 +1639,12 @@ func _upgrade_urban_blocks_and_citadel_metadata(locked_mounted_ids: Array) -> vo
 						if si == 0:
 							_snapshot_anchor_counts["citadel_structures"] = int(_snapshot_anchor_counts["citadel_structures"]) + 1
 
+		# The solver returns the occupied halls and belfries. Their intermediate
+		# supports and finials exist only in the authored load-bearing graph.
+		var masonry: Array = _mount_belfry_stages(citadel_group, support_index, seen_struct_ids)
+		bearing_digest_records.append_array(masonry)
+		bearing_digest_records.append_array(_mount_court_footings(citadel_group, support_index, seen_struct_ids, _world_gen_node))
+
 		# Rebuild CitadelCrown MultiMesh batches with strictly uniform isotropic modular transforms
 		# and verify bit-exact parity against packed instance_transforms_12, SnapshotGlbAnchors,
 		# and GPU MultiMesh readback (when available outside headless Dummy renderer).
@@ -1670,11 +1682,17 @@ func _upgrade_urban_blocks_and_citadel_metadata(locked_mounted_ids: Array) -> vo
 				local_xf = (parts_arr[p_idx] as Dictionary).get("local_xform", Transform3D.IDENTITY) as Transform3D
 
 			var packed12: PackedFloat32Array = _pack_transforms_12(xfs_typed, local_xf)
+			var part_transforms: Array[Transform3D] = []
+			var structure_ids: Array[String] = []
+			var base_ys: Array[float] = []
 			if mmi.multimesh != null:
 				mmi.multimesh.instance_count = xfs_typed.size()
 				for xi2: int in range(xfs_typed.size()):
 					var mm_xf: Transform3D = xfs_typed[xi2] * local_xf
 					mmi.multimesh.set_instance_transform(xi2, mm_xf)
+					part_transforms.append(mm_xf)
+					structure_ids.append(str(seg_recs[xi2]["structure_id"]))
+					base_ys.append(float(seg_recs[xi2]["expected_base_y"]))
 
 				# Check if RenderingServer retains GPU MultiMesh readback (headless Dummy returns IDENTITY)
 				var probe_rb: Transform3D = mmi.multimesh.get_instance_transform(0) if xfs_typed.size() > 0 else Transform3D.IDENTITY
@@ -1697,6 +1715,11 @@ func _upgrade_urban_blocks_and_citadel_metadata(locked_mounted_ids: Array) -> vo
 						var rb_xf: Transform3D = mmi.multimesh.get_instance_transform(xi3)
 						max_parity_drift_m = maxf(max_parity_drift_m, rb_xf.origin.distance_to(mm_xf.origin))
 
+			# The bearing audit and headless renderer also read the unpacked
+			# transforms. Replace the old one-per-structure rows in the same order.
+			mmi.set_meta("instance_transforms", part_transforms)
+			mmi.set_meta("instance_structure_ids", structure_ids)
+			mmi.set_meta("instance_expected_base_ys", base_ys)
 			mmi.set_meta("instance_transforms_12", packed12)
 			mmi.set_meta("instance_count", xfs_typed.size())
 			mmi.set_meta("segment_ids", seg_id_list)
@@ -1741,6 +1764,100 @@ func _upgrade_urban_blocks_and_citadel_metadata(locked_mounted_ids: Array) -> vo
 
 	_citadel_transforms_digest = SeedVisualBudget.sha256_canonical_json(cit_digest_records)
 	_bearing_support_digest = SeedVisualBudget.sha256_canonical_json(bearing_digest_records)
+
+
+## A surveyed court can extend beyond its mountain shelf. Seat the exposed
+## section on a vaulted undercroft reaching the lowest measured bearing point.
+static func _mount_court_footings(group: Node3D, index: Dictionary, mounted: Dictionary, surface: Object) -> Array:
+	var rows: Array = []
+	if not is_instance_valid(surface):
+		return rows
+	var structs: Dictionary = index["structures_by_id"]
+	for sid: String in mounted:
+		var hall: Dictionary = structs.get(sid, {})
+		if hall.get("role", "") not in ["council_wing", "cloister_wing", "bastion_curtain"]:
+			continue
+		var top: float = float(hall["baseYM"])
+		var rect: Array[float] = _polygon_bounds_xz(hall["footprintXZ"])
+		var probes: Array = []
+		for u: float in [0.0, 0.5, 1.0]:
+			for v: float in [0.0, 0.5, 1.0]:
+				probes.append({"x": lerpf(rect[0], rect[2], u), "z": lerpf(rect[1], rect[3], v),
+					"start_y": top + 0.5, "max_drop_m": 128.0})
+		var hits := SeedPlinthBuilder.query_bearing_points(surface, probes)
+		var low: float = top
+		for hit: Dictionary in hits:
+			if bool(hit.get("ok", false)) and SeedPlinthBuilder.is_authoritative_bearing_source(str(hit["hit_source"])):
+				low = minf(low, float(hit["y_m"]))
+		if top - low <= 0.025:
+			continue
+		var seat := AABB(Vector3(rect[0], low, rect[1]), Vector3(rect[2] - rect[0], top - low, rect[3] - rect[1]))
+		var mi := SeedArcadeBuilder.build_belfry_stage("foundation_" + sid, "vaulted_footing", seat, low)
+		group.add_child(mi)
+		rows.append({"hall_id": sid, "base_y": low, "top_y": top})
+	return rows
+
+
+## Only materialize a branch whose actual tower is present in this packet.
+## A partial site must never populate unrelated districts from the full plan.
+static func _mount_belfry_stages(group: Node3D, index: Dictionary, mounted: Dictionary) -> Array:
+	var structs: Dictionary = index["structures_by_id"]
+	var links: Dictionary = index["links_by_child"]
+	var result: Array = []
+	var needed: Dictionary = {}
+	for tower_id: String in mounted:
+		var cursor: String = tower_id
+		while links.has(cursor) and (links[cursor] as Array).size() == 1:
+			var parent_id: String = str(links[cursor][0].get("parentId", ""))
+			if needed.has(parent_id) or mounted.has(parent_id) or not structs.has(parent_id):
+				break
+			if str(structs[parent_id].get("role", "")) not in ["tower_plinth", "tower_shaft"]:
+				break
+			needed[parent_id] = true
+			cursor = parent_id
+	for sid: String in structs:
+		if not links.has(sid) or (links[sid] as Array).size() != 1:
+			continue
+		var stage: Dictionary = structs[sid]
+		var role: String = str(stage["role"])
+		var link: Dictionary = links[sid][0]
+		var parent_id: String = str(link.get("parentId", ""))
+		var parent: Dictionary = structs.get(parent_id, {})
+		if mounted.has(sid):
+			# A whole gable cluster needs a bearing gallery. A domed hall's
+			# bounding-box maximum supports only the central point of its roof.
+			if role == "pitched_roof_cluster" and mounted.has(parent_id) and not parent.is_empty():
+				var socket: float = float(link["socketYM"])
+				var bottom: float = float(parent["baseYM"])
+				var spring: float = maxf(bottom, socket - 10.0)
+				var plan: Array[float] = _polygon_bounds_xz(link["bearingXZ"])
+				var gallery := AABB(Vector3(plan[0], spring, plan[1]), Vector3(plan[2] - plan[0], socket - spring, plan[3] - plan[1]))
+				var support := SeedArcadeBuilder.build_belfry_stage("gallery_" + sid, "roof_gallery", gallery, bottom)
+				support.set_meta("support_parent_id", parent_id)
+				group.add_child(support)
+				result.append({"structure_id": sid, "parent_id": parent_id, "footprint": link["bearingXZ"],
+					"base_y": spring, "top_y": socket, "pier_y": bottom})
+			continue
+		if not needed.has(sid) and not (role == "spire_crown" and mounted.has(parent_id)):
+			continue
+		var base: float = float(stage["baseYM"])
+		var top: float = float(stage["topYM"])
+		if parent.is_empty() or not is_equal_approx(float(link["socketYM"]), base) or not is_equal_approx(float(parent["topYM"]), base):
+			continue
+		var rect: Array[float] = _polygon_bounds_xz(stage["footprintXZ"])
+		var seat := AABB(Vector3(rect[0], base, rect[1]), Vector3(rect[2] - rect[0], top - base, rect[3] - rect[1]))
+		var pier_y: float = base
+		if parent["supportTier"] == "inner_court_and_keep":
+			pier_y = float(parent["baseYM"])
+		elif role == "spire_crown":
+			# Tie the lantern into the parent's belfry walls below the tapering roof.
+			pier_y = lerpf(float(parent["baseYM"]), base, 0.5)
+		var mi := SeedArcadeBuilder.build_belfry_stage(sid, role, seat, pier_y)
+		mi.set_meta("support_parent_id", parent_id)
+		group.add_child(mi)
+		result.append({"structure_id": sid, "parent_id": parent_id, "footprint": stage["footprintXZ"],
+			"base_y": base, "top_y": top, "pier_y": pier_y})
+	return result
 
 
 ## Resolves strictly uniform isotropic modular segment transforms for a Citadel structure.

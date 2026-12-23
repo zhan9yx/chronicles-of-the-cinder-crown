@@ -939,6 +939,9 @@ impl<'a> CompiledPlanContext<'a> {
     /// street deck, ground street cut/fill corridor, or elevated bridge deck/headroom envelope.
     fn intrudes_street(&self, x: f64, z: f64, y_min: f64, y_max: f64, margin_m: f64) -> bool {
         let m = margin_m.max(0.0);
+        if crate::world_gen::atlas::occupied(x, z, m) {
+            return true;
+        }
         let street_headroom_m = 4.5;
         for seg in &self.road_segments {
             if !aabb_contains_pad(seg.aabb_xz, x, z, m) {
@@ -1792,7 +1795,8 @@ fn compute_macro_spawn_probability(
     density_mult: f32,
 ) -> f64 {
     let zone_scale = zone_opt.map(|z| f64::from(z.density_scale.max(0.0))).unwrap_or(1.0);
-    let total_scale = f64::from(density_mult.max(0.0)) * zone_scale;
+    let total_scale = f64::from(density_mult.max(0.0)) * zone_scale
+        * crate::world_gen::atlas::influence(wx, wz).scatter_scale;
     if total_scale <= 0.0 {
         return 0.0;
     }

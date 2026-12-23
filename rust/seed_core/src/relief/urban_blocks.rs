@@ -35,6 +35,10 @@ use crate::relief::types::{
     q_to_meters, quantize_step, validate_polygon_xz,
 };
 
+#[path = "overlook.rs"]
+mod overlook;
+pub(crate) use overlook::{plan_guild_overlook, solve_guild_terraces};
+
 #[path = "urban_visibility.rs"]
 pub mod urban_visibility;
 
@@ -2262,6 +2266,39 @@ fn evaluate_block_candidate(
 }
 
 // ---------------------------------------------------------------------------
+/// Recompute visibility, spacing and interference on the final engineered
+/// surface after civil works have resolved the doors and ground elevations.
+pub(crate) fn refresh_civil_metrics(
+    urban: &mut UrbanBlocksSolution,
+    plan: &UrbanBlocksPlan,
+    catalog: &[AssetEnvelopeSpec],
+    surface: &dyn SiteSurface,
+) -> Result<(), SiteError> {
+    let canonical = plan.canonicalized();
+    let streets = &canonical.street_frontages;
+    let geoms = streets
+        .iter()
+        .map(StreetPolyline2D::from_spec)
+        .collect::<Result<Vec<_>, _>>()?;
+    let assets = catalog
+        .iter()
+        .map(|a| (a.asset_id.clone(), a.clone()))
+        .collect();
+    urban.metrics = compute_urban_blocks_metrics(
+        &urban.blocks,
+        &urban.buildings,
+        streets,
+        &geoms,
+        &canonical.visual_corridors,
+        &canonical.protected_volumes,
+        &assets,
+        surface,
+    );
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+
 // Global Honest Metrics & H3 Roof-Sea Depth Tier Verification
 // ---------------------------------------------------------------------------
 
@@ -2620,7 +2657,7 @@ fn classify_signed_foundation(floor_y: f64, nat_y: f64) -> (f64, f64, f64, Suppo
 // Deterministic SHA-256 Solution Digest
 // ---------------------------------------------------------------------------
 
-fn compute_solution_digest(sol: &UrbanBlocksSolution) -> [u8; 32] {
+pub(crate) fn compute_solution_digest(sol: &UrbanBlocksSolution) -> [u8; 32] {
     let mut h = Sha256::new();
     h.update(b"SEED_URBAN_BLOCKS_V6\0");
     h.update(&sol.schema_version.to_le_bytes());

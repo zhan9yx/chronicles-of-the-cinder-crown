@@ -522,7 +522,7 @@ func _phase_exercise_instant_feel_and_interactions() -> void:
 	_world.call("_on_interacted", {"interactable_id": "npc_blacksmith_bren", "interactable_kind": "blacksmith_npc", "interactable_label": "铜砧铁匠布伦", "world_position": player.global_position})
 	_check(hud.is_npc_dialogue_open() and hud.get_dialogue_choice_count() >= 3, "B9 NPC dialogue choice bar failed to open")
 	_check(hud.trigger_dialogue_choice_index(3), "B9 NPC dialogue quick-reply hotkey [3] (open_station) failed")
-	_check(hud.is_panel_open() and hud.get_active_panel() == "inventory", "B9 open_station did not open Forge station panel")
+	_check(hud.is_panel_open() and hud.get_active_panel() == "station_workshop" and hud.is_station_workshop_open(), "B9 open_station did not open Forge station panel")
 	_check(hud.get_station_info_text().contains("铜砧锻造台"), "Forge station HUD header missing: " + hud.get_station_info_text())
 	hud.close_panels()
 	hud.close_npc_dialogue()

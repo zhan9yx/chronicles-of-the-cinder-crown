@@ -25,6 +25,10 @@ use std::time::Instant;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+#[path = "civil_works.rs"]
+mod civil_works;
+pub use civil_works::EntranceApproach;
+
 #[path = "citadel.rs"]
 pub mod citadel;
 
@@ -46,7 +50,7 @@ use super::columns::site_grading::{
     RoadPointQ, RoadSection, RoadTransitionProfile, solve_engineered_surface_with_config,
 };
 use super::columns::{
-    TerrainEditOp, build_columns_from_grading_plan, build_columns_with_context,
+    TerrainEditOp, build_columns_with_site_context,
     edit_intrudes_protected, extract_road_sections_from_street_graph, parse_relief_site_plan_v05,
 };
 use super::composition_spec::{CompositionSpec, V06_GENERATOR_VERSION};
@@ -513,6 +517,7 @@ struct EditState {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 struct MeshCacheKey {
+    site_digest: Option<[u8; 32]>,
     tile_x: i32,
     tile_z: i32,
     lod: u8,
@@ -540,7 +545,7 @@ pub struct ReliefWorldPipeline {
     city_json_cached: String,
     macro_watersheds: RwLock<BTreeMap<(i32, i32), Arc<MacroWatershed>>>,
     edit_state: RwLock<EditState>,
-    column_cache: RwLock<BTreeMap<(i32, i32, u8), Arc<ColumnTile>>>,
+    column_cache: RwLock<BTreeMap<(i32, i32, u8, Option<[u8; 32]>), Arc<ColumnTile>>>,
     mesh_cache: RwLock<BTreeMap<MeshCacheKey, Arc<MeshPacket>>>,
     site_v7: RwLock<Option<Arc<SiteSolutionV7>>>,
 }
@@ -1050,7 +1055,9 @@ impl ReliefWorldPipeline {
     /// Build or fetch a cached multi-span [`ColumnTile`] at `(tile_x, tile_z, lod)` for the live revision.
     pub fn get_column_tile(&self, tile_x: i32, tile_z: i32, lod: u8) -> Arc<ColumnTile> {
         let (rev, edits) = self.snapshot_edit_state();
-        self.get_or_build_column_tile(tile_x, tile_z, lod.min(MAX_TILE_LOD), rev, &edits)
+        self.get_or_build_column_tile(
+            tile_x, tile_z, lod.min(MAX_TILE_LOD), rev, &edits, self.active_site_v7().as_deref(),
+        )
     }
 
     /// Build a real multi-span [`MeshPacket`] for chunk `(tile_x, tile_z, lod)` using
@@ -1080,7 +1087,14 @@ impl ReliefWorldPipeline {
         let resolved_nbrs = neighbor_lods.resolved(clamped_lod);
         let (rev, edits) = self.snapshot_edit_state();
 
+        // A solve can change the grading without a terrain edit. Pin the same immutable
+        // site for the centre, AO halo and LOD stitches, including background jobs.
+        let site = self.active_site_v7();
+        let get_col = |tx, tz, lod| {
+            self.get_or_build_column_tile(tx, tz, lod, rev, &edits, site.as_deref())
+        };
         let key = MeshCacheKey {
+            site_digest: site.as_ref().map(|s| s.digest),
             tile_x,
             tile_z,
             lod: clamped_lod,
@@ -1105,11 +1119,11 @@ impl ReliefWorldPipeline {
         }
 
         // 1. Center tile + 4 same-LOD cardinal halo tiles for exact exposed-interval culling & AO.
-        let center = self.get_or_build_column_tile(tile_x, tile_z, clamped_lod, rev, &edits);
-        let west_same = self.get_or_build_column_tile(tile_x - 1, tile_z, clamped_lod, rev, &edits);
-        let east_same = self.get_or_build_column_tile(tile_x + 1, tile_z, clamped_lod, rev, &edits);
-        let north_same = self.get_or_build_column_tile(tile_x, tile_z - 1, clamped_lod, rev, &edits);
-        let south_same = self.get_or_build_column_tile(tile_x, tile_z + 1, clamped_lod, rev, &edits);
+        let center = get_col(tile_x, tile_z, clamped_lod);
+        let west_same = get_col(tile_x - 1, tile_z, clamped_lod);
+        let east_same = get_col(tile_x + 1, tile_z, clamped_lod);
+        let north_same = get_col(tile_x, tile_z - 1, clamped_lod);
+        let south_same = get_col(tile_x, tile_z + 1, clamped_lod);
 
         let neighbors = NeighborColumns::cardinal(
             Some(west_same.as_ref()),
@@ -1146,7 +1160,7 @@ impl ReliefWorldPipeline {
         ];
         for (edge, nx, nz, nbr_lod) in edge_specs {
             if nbr_lod > clamped_lod {
-                let coarse_nbr = self.get_or_build_column_tile(nx, nz, nbr_lod, rev, &edits);
+                let coarse_nbr = get_col(nx, nz, nbr_lod);
                 stitch_lod_border(&mut packet, center.as_ref(), coarse_nbr.as_ref(), edge);
             }
         }
@@ -1256,7 +1270,7 @@ impl ReliefWorldPipeline {
                 .column_cache
                 .write()
                 .expect("column_cache lock poisoned");
-            col_cache.retain(|&(tx, tz, _), _| {
+            col_cache.retain(|&(tx, tz, _, _), _| {
                 tx < min_tx || tx > max_tx || tz < min_tz || tz > max_tz
             });
         }
@@ -1332,8 +1346,9 @@ impl ReliefWorldPipeline {
         lod: u8,
         rev: TerrainRevision,
         edits: &[TerrainEditOp],
+        site: Option<&SiteSolutionV7>,
     ) -> Arc<ColumnTile> {
-        let key = (tile_x, tile_z, lod);
+        let key = (tile_x, tile_z, lod, site.map(|s| s.digest));
         if let Some(cached) = self
             .column_cache
             .read()
@@ -1350,7 +1365,7 @@ impl ReliefWorldPipeline {
         let tile_center_z = (f64::from(tile_z) + 0.5) * TILE_SPAN_M;
         let macro_ws = self.macro_watershed_for_world(tile_center_x, tile_center_z);
 
-        let tile = Arc::new(build_columns_with_context(
+        let tile = Arc::new(build_columns_with_site_context(
             tile_x,
             tile_z,
             cell_size_m,
@@ -1364,6 +1379,8 @@ impl ReliefWorldPipeline {
             &self.plan,
             &self.density_ctx,
             rev,
+            site.filter(|s| !s.migration_report.preserved_legacy_terrain)
+                .map(|s| &s.grading_plan),
         ));
 
         if self.revision() == rev {
@@ -2373,7 +2390,24 @@ fn build_adaptive_horizon_ring_mesh(
                         }
                     };
 
-                    if e_px > level_thresh {
+                    // A sharp crest can face away on one side even though its tip
+                    // is visible. Bound its protrusion above *both* endpoints
+                    // separately from the mean normal of the whole cell. Reuse
+                    // the nine samples, without an additional terrain stencil.
+                    let crest_tip = (hn - h00.max(h10))
+                        .max(hs - h01.max(h11))
+                        .max(hw - h00.max(h01))
+                        .max(he - h10.max(h11))
+                        .max(hc - hn.max(hs))
+                        .max(hc - hw.max(he));
+                    // Only spend extra subdivisions at the apparent horizon:
+                    // the eye ray must be close to tangent to the mean slope.
+                    // Front-facing flanks and hidden backs retain the ordinary
+                    // projected-error rule even when their local relief is high.
+                    let exposed_tip = max_h > cam_y
+                        && ndotv.abs() < 0.16
+                        && crest_tip * proj_scale > dist * err_thresh;
+                    if exposed_tip || e_px > level_thresh {
                         split = true;
                     } else if crosses_coast && step > spec.base_land_step_m * 2.0 {
                         split = true;
@@ -2689,8 +2723,15 @@ fn build_adaptive_horizon_ring_mesh(
 
         if !(split_n || split_e || split_s || split_w) {
             // Standard quad with Godot 4 CW front-face winding (`dot(cross(v1-v0, v2-v0), +Y) < 0`).
-            let diag_a = (y00 - y11).abs();
-            let diag_b = (y10 - y01).abs();
+            // At saddle points the flatter diagonal can erase a whole ridge.
+            // Fit the two candidate triangles to the measured center whenever
+            // the subdivision pass sampled it. Finest leaves have no midpoint.
+            let (diag_a, diag_b) = if fine_span > 1 {
+                let h = sample_elev_grid(gx0 + fine_span / 2, gz0 + fine_span / 2) as f32;
+                ((y00 + y11 - 2.0 * h).abs(), (y10 + y01 - 2.0 * h).abs())
+            } else {
+                ((y00 - y11).abs(), (y10 - y01).abs())
+            };
             if diag_a <= diag_b {
                 indices.extend_from_slice(&[v00, v10, v11, v00, v11, v01]);
             } else {
@@ -4152,6 +4193,8 @@ pub struct SiteSolutionV7 {
     pub building_seats: Vec<BuildingSeat>,
     pub foundation_plans: Vec<FoundationPlan>,
     pub rejected_building_seats: Vec<BuildingSeatRejection>,
+    #[serde(default)]
+    pub entrance_approaches: Vec<EntranceApproach>,
     pub shared_wall_merges: SharedWallMergeResult,
     pub bearing_graph: BearingGraph,
     pub bearing_graph_report: BearingGraphReport,
@@ -4696,7 +4739,7 @@ impl ReliefWorldPipeline {
         let macro_field = CapitalCorridorMacroField;
         let is_capital_corridor = canonical_spec.region_id == "capital_h3_acropolis_corridor_v06";
 
-        let (climbing_streets, waterfront_v06, active_road_graph) =
+        let (mut climbing_streets, waterfront_v06, active_road_graph) =
             solve_composition_waterfront_stage(&canonical_spec, None, &macro_field)?;
 
         // 4. Frozen Natural Surface (`S0`) + Engineered Quintic Grading (`WP-070-I`).
@@ -4723,12 +4766,12 @@ impl ReliefWorldPipeline {
             arches: &self.density_ctx.arches,
         };
 
-        let road_sections = build_v7_road_sections(
+        let mut road_sections = build_v7_road_sections(
             &climbing_streets,
             &waterfront_v06.bathymetry,
             grading_bounds,
         )?;
-        let parcel_constraints = build_v7_parcel_constraints(
+        let mut parcel_constraints = build_v7_parcel_constraints(
             &self.city.parcels,
             is_capital_corridor,
             grading_bounds,
@@ -4741,7 +4784,7 @@ impl ReliefWorldPipeline {
             revision: site_revision,
             ..GradingConfig::default()
         };
-        let grading_plan = solve_engineered_surface_with_config(
+        let mut grading_plan = solve_engineered_surface_with_config(
             &natural_s0,
             &road_sections,
             &parcel_constraints,
@@ -4775,16 +4818,29 @@ impl ReliefWorldPipeline {
             expand_h3_neighborhood: options.expand_h3_neighborhood,
             apply_v07_rowhouse_spacing: true,
         };
-        let urban_blocks =
-            optimize_visible_blocks_with_context(&blocks_plan, &grading_plan, &cameras, &vis_ctx)?;
-        let visibility_report = evaluate_blocks_visibility(
-            &urban_blocks,
-            &blocks_plan,
-            &grading_plan,
-            &cameras,
-            &vis_ctx,
-        )?;
-
+        let mut urban_blocks = if is_capital_corridor {
+            super::parcels::urban_blocks::solve_guild_terraces(
+                &blocks_plan, &grading_plan, &vis_ctx.catalog,
+            )?
+        } else {
+            optimize_visible_blocks_with_context(&blocks_plan, &grading_plan, &cameras, &vis_ctx)?
+        };
+        let entrance_approaches = if is_capital_corridor {
+            // Preserve the deterministic winning massing. Only after plot assignment do
+            // local street surveys, retaining terraces and pedestrian landings exist.
+            super::parcels::urban_blocks::plan_guild_overlook(
+                &mut urban_blocks, &blocks_plan, &grading_plan,
+            )?;
+            super::streets::align_capital_switchbacks(&mut road_sections)?;
+            let approaches = civil_works::plan(
+                &mut urban_blocks, &blocks_plan, &mut road_sections, &mut parcel_constraints,
+            )?;
+            super::streets::sync_capital_streets(&mut climbing_streets, &road_sections)?;
+            grading_plan = solve_engineered_surface_with_config(
+                &natural_s0, &road_sections, &parcel_constraints, &merged_protected, &grading_cfg,
+            )?;
+            approaches
+        } else { Vec::new() };
         // 7. Signed Cut/Fill Building Bearing, Stepped Foundations, Shared-Wall Terraces &
         //    Support DAG (`WP-070-J`).
         let mut bearing_limits = options.bearing_limits.clone();
@@ -4802,7 +4858,10 @@ impl ReliefWorldPipeline {
             .max_building_seats
             .unwrap_or(urban_blocks.buildings.len());
         for bld in urban_blocks.buildings.iter().take(seat_limit) {
-            let mut seat = match building_seat_from_envelope(&bld.envelope, bld.support_mode) {
+            // The massing pass uses a single natural ground sample to estimate support.
+            // Classify the built terrace afresh using all live edge and interior probes.
+            let mode = if is_capital_corridor { SupportMode::Adaptive } else { bld.support_mode };
+            let mut seat = match building_seat_from_envelope(&bld.envelope, mode) {
                 Ok(s) => s,
                 Err(err) => {
                     if options.strict_all_building_seats {
@@ -4851,6 +4910,26 @@ impl ReliefWorldPipeline {
         foundation_plans.sort_by(|a, b| a.placement_id.cmp(&b.placement_id));
         rejected_building_seats.sort_by(|a, b| a.placement_id.cmp(&b.placement_id));
 
+        if is_capital_corridor {
+            civil_works::refresh(&mut urban_blocks, &foundation_plans);
+            super::parcels::urban_blocks::refresh_civil_metrics(
+                &mut urban_blocks, &blocks_plan, &canonical_spec.asset_envelopes, &grading_plan,
+            )?;
+            urban_blocks.digest = super::parcels::urban_blocks::compute_solution_digest(&urban_blocks);
+            urban_blocks.digest_hex = digest_to_hex(&urban_blocks.digest);
+        }
+        // The final profile includes any revised setbacks and entrance orientations.
+        let visibility_report = evaluate_blocks_visibility(
+            &urban_blocks,
+            &blocks_plan,
+            &grading_plan,
+            &cameras,
+            &vis_ctx,
+        )?;
+
+        if is_capital_corridor {
+            urban_blocks.visibility_report = Some(visibility_report.clone());
+        }
         let shared_wall_merges =
             merge_adjacent_shared_wall_terraces(&mut foundation_plans, &options.shared_wall_policy);
 
@@ -5198,6 +5277,7 @@ impl ReliefWorldPipeline {
             building_seats,
             foundation_plans,
             rejected_building_seats,
+            entrance_approaches,
             shared_wall_merges,
             bearing_graph,
             bearing_graph_report,
@@ -5436,47 +5516,15 @@ impl ReliefWorldPipeline {
         let tile_cz = 0.5 * (tile_aabb[1] + tile_aabb[3]);
         let in_pilot = aabb_overlaps(tile_aabb, self.plan.bounds_xz);
 
-        // Fetch or build authoritative multi-span column tile + cardinal halo.
-        // Inside the pilot (arches/caves/volumetric edits) or legacy-preserved saves, keep full
-        // multi-span column synthesis; outside the pilot inside the v0.7 GradingPlan domain,
-        // materialize directly from WP-070-I `build_columns_from_grading_plan`!
-        let get_col = |tx: i32, tz: i32, lod: u8| -> Result<Arc<ColumnTile>, SiteError> {
-            let b = tile_bounds_xz(tx, tz);
-            let overlaps_pilot = aabb_overlaps(b, self.plan.bounds_xz);
-            if !overlaps_pilot {
-                if let Some(ref sol) = active_sol {
-                    if !sol.migration_report.preserved_legacy_terrain {
-                        if let Ok(tb) = BoundsXZ::from_meters(b[0], b[1], b[2], b[3]) {
-                            if sol.grading_plan.bounds.contains_point(PointQ::new(tb.min_x_q, tb.min_z_q))
-                                && sol
-                                    .grading_plan
-                                    .bounds
-                                    .contains_point(PointQ::new(tb.max_x_q, tb.max_z_q))
-                            {
-                                let (cs, cps) = lod_grid_params(lod);
-                                let col_tile = build_columns_from_grading_plan(
-                                    tx,
-                                    tz,
-                                    cs,
-                                    cps,
-                                    lod,
-                                    &sol.grading_plan,
-                                    rev,
-                                )?;
-                                return Ok(Arc::new(col_tile));
-                            }
-                        }
-                    }
-                }
-            }
-            Ok(self.get_or_build_column_tile(tx, tz, lod, rev, &edits))
+        // Base streaming, refinement, collision and support use the same graded columns.
+        let get_col = |tx, tz, lod| {
+            self.get_or_build_column_tile(tx, tz, lod, rev, &edits, active_sol.as_deref())
         };
-
-        let center = get_col(tile_x, tile_z, clamped_lod)?;
-        let west_same = get_col(tile_x - 1, tile_z, clamped_lod)?;
-        let east_same = get_col(tile_x + 1, tile_z, clamped_lod)?;
-        let north_same = get_col(tile_x, tile_z - 1, clamped_lod)?;
-        let south_same = get_col(tile_x, tile_z + 1, clamped_lod)?;
+        let center = get_col(tile_x, tile_z, clamped_lod);
+        let west_same = get_col(tile_x - 1, tile_z, clamped_lod);
+        let east_same = get_col(tile_x + 1, tile_z, clamped_lod);
+        let north_same = get_col(tile_x, tile_z - 1, clamped_lod);
+        let south_same = get_col(tile_x, tile_z + 1, clamped_lod);
         let neighbors = NeighborColumns::cardinal(
             Some(west_same.as_ref()),
             Some(east_same.as_ref()),
@@ -5513,7 +5561,7 @@ impl ReliefWorldPipeline {
         let mut coarse_cols: [Option<Arc<ColumnTile>>; 4] = [None, None, None, None];
         for (idx, &(_, nx, nz, nbr_lod)) in edge_specs.iter().enumerate() {
             if nbr_lod > clamped_lod {
-                coarse_cols[idx] = Some(get_col(nx, nz, nbr_lod)?);
+                coarse_cols[idx] = Some(get_col(nx, nz, nbr_lod));
             }
         }
 
@@ -5964,7 +6012,18 @@ fn derive_terrain_revision_u64(seed: u64, rev: TerrainRevision, generator_tag: u
     buf.extend_from_slice(&seed.to_le_bytes());
     buf.extend_from_slice(&generator_tag.to_le_bytes());
     buf.extend_from_slice(&rev.canonical_digest());
+    if generator_tag >= V07_SITE_GENERATOR_VERSION {
+        buf.extend_from_slice(&survey_digest(crate::world_gen::atlas::ATLAS_JSON));
+    }
     hash_bytes_48(b"SEED_V07_TERRAIN_REV\0", &buf)
+}
+
+// These embedded surveys are outside CompositionSpec. Invalidate old in-flight
+// geometry when any of them changes, independent of checkout line endings.
+fn survey_digest(json: &str) -> [u8; 32] {
+    let mut hash = Sha256::new();
+    hash.update(json.replace("\r\n", "\n").as_bytes());
+    hash.finalize()
 }
 
 fn derive_composition_revision_u64(spec: &CompositionSpec, epoch: u64) -> u64 {
@@ -5972,6 +6031,18 @@ fn derive_composition_revision_u64(spec: &CompositionSpec, epoch: u64) -> u64 {
     buf.extend_from_slice(&V07_SITE_GENERATOR_VERSION.to_le_bytes());
     buf.extend_from_slice(&epoch.to_le_bytes());
     buf.extend_from_slice(&spec.canonical_digest());
+    if spec.region_id == "capital_h3_acropolis_corridor_v06" {
+        // Previously generated city data has no surveyed access network. Never
+        // combine it with the new subgrade, routes or support graph.
+        buf.extend_from_slice(b"civil-works-v1");
+        for survey in [
+            include_str!("../../../../godot/data/capital_blocks_v06.json"),
+            include_str!("../../../../godot/data/capital_citadel_v06.json"),
+            include_str!("../../../../godot/data/capital_parade_v07.json"),
+        ] {
+            buf.extend_from_slice(&survey_digest(survey));
+        }
+    }
     hash_bytes_48(b"SEED_V07_COMP_REV\0", &buf)
 }
 

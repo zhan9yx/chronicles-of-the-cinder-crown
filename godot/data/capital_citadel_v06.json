@@ -69,6 +69,15 @@
     ],
     "wings": [
       {
+        "id": "wing_west_minster",
+        "role": "council_wing",
+        "positionXYZ": [111, 136, -1098],
+        "sizeM": [40, 36, 32],
+        "rotationDeg": 0,
+        "roofPalette": "aldermere_slate_blue_spires",
+        "assetId": "mc16_colonnaded_domed_civic_hall"
+      },
+      {
         "id": "wing_council_west_hall",
         "role": "council_wing",
         "positionXYZ": [264.0, 136.0, -1134.0],
@@ -107,7 +116,7 @@
       {
         "id": "wing_keep_curtain_gallery",
         "role": "bastion_curtain",
-        "positionXYZ": [484.0, 152.0, -1172.0],
+        "positionXYZ": [484.0, 152.0, -1204.0],
         "sizeM": [48.0, 32.0, 40.0],
         "rotationDeg": 0.0,
         "roofPalette": "aldermere_slate_blue_spires",
@@ -115,6 +124,15 @@
       }
     ],
     "secondaryTowers": [
+      {
+        "id": "twr_west_minster_belfry",
+        "role": "secondary_belfry",
+        "positionXYZ": [111, 205, -1098],
+        "baseRadiusM": 10,
+        "heightM": 55,
+        "spirePalette": "aldermere_slate_blue_spires",
+        "assetId": "mc17_twin_belfry_observatory_spire"
+      },
       {
         "id": "twr_acropolis_high_crown_spire",
         "role": "crown_spire",
@@ -331,7 +349,7 @@
     },
     {
       "id": "roof_cluster_keep_bailey_slate",
-      "positionXYZ": [484.0, 184.0, -1172.0],
+      "positionXYZ": [484.0, 184.0, -1204.0],
       "sizeM": [43.52, 9.69, 32.0],
       "rotationDeg": 0.0,
       "pitchDeg": 50.0,
@@ -667,6 +685,63 @@
     "contractVersion": 1,
     "bedrockRootId": "natural_bedrock",
     "structures": [
+      {
+        "id": "wing_west_minster",
+        "role": "council_wing",
+        "supportTier": "inner_court_and_keep",
+        "assetId": "mc16_colonnaded_domed_civic_hall",
+        "footprintXZ": [[91, -1114], [131, -1114], [131, -1082], [91, -1082]],
+        "bearingXZ": [[91, -1114], [131, -1114], [131, -1082], [91, -1082]],
+        "baseYM": 136,
+        "topYM": 172,
+        "scaleXYZ": [1, 1, 1],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [40, 36, 32]
+        }
+      },
+      {
+        "id": "shaft_west_minster",
+        "role": "tower_shaft",
+        "supportTier": "tower_shafts",
+        "assetId": "mc17_twin_belfry_observatory_spire",
+        "footprintXZ": [[101, -1108], [121, -1108], [121, -1088], [101, -1088]],
+        "bearingXZ": [[101, -1108], [121, -1108], [121, -1088], [101, -1088]],
+        "baseYM": 172,
+        "topYM": 205,
+        "scaleXYZ": [1.25, 1.25, 1.25],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.25,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [16, 44, 16]
+        }
+      },
+      {
+        "id": "twr_west_minster_belfry",
+        "role": "spire_crown",
+        "supportTier": "roofs_and_spires",
+        "assetId": "mc17_twin_belfry_observatory_spire",
+        "footprintXZ": [[101, -1108], [121, -1108], [121, -1088], [101, -1088]],
+        "bearingXZ": [[101, -1108], [121, -1108], [121, -1088], [101, -1088]],
+        "baseYM": 205,
+        "topYM": 260,
+        "scaleXYZ": [1.25, 1.25, 1.25],
+        "scalePolicy": "uniform",
+        "modularAssembly": {
+          "uniformScale": 1.25,
+          "bayCountX": 1,
+          "storyOrSegmentCountY": 1,
+          "bayCountZ": 1,
+          "nativeAssetBoundsM": [16, 44, 16]
+        }
+      },
       {
         "id": "natural_bedrock",
         "role": "bedrock_substrate",
@@ -1483,8 +1558,8 @@
         "role": "bastion_curtain",
         "supportTier": "inner_court_and_keep",
         "assetId": "mc18_eastern_cliffside_keep_citadel",
-        "footprintXZ": [[460.0, -1192.0], [508.0, -1192.0], [508.0, -1152.0], [460.0, -1152.0]],
-        "bearingXZ": [[460.0, -1192.0], [508.0, -1192.0], [508.0, -1152.0], [460.0, -1152.0]],
+        "footprintXZ": [[460.0, -1224.0], [508.0, -1224.0], [508.0, -1184.0], [460.0, -1184.0]],
+        "bearingXZ": [[460.0, -1224.0], [508.0, -1224.0], [508.0, -1184.0], [460.0, -1184.0]],
         "baseYM": 152.0,
         "topYM": 184.0,
         "scaleXYZ": [1.0, 1.0, 1.0],
@@ -1996,8 +2071,8 @@
         "role": "pitched_roof_cluster",
         "supportTier": "roofs_and_spires",
         "assetId": "c3_ms_bld_griffin_chancery_manor",
-        "footprintXZ": [[462.24, -1188.0], [505.76, -1188.0], [505.76, -1156.0], [462.24, -1156.0]],
-        "bearingXZ": [[462.24, -1188.0], [505.76, -1188.0], [505.76, -1156.0], [462.24, -1156.0]],
+        "footprintXZ": [[462.24, -1220.0], [505.76, -1220.0], [505.76, -1188.0], [462.24, -1188.0]],
+        "bearingXZ": [[462.24, -1220.0], [505.76, -1220.0], [505.76, -1188.0], [462.24, -1188.0]],
         "baseYM": 184.0,
         "topYM": 193.69,
         "scaleXYZ": [1.0, 1.0, 1.0],
@@ -2012,6 +2087,27 @@
       }
     ],
     "supportLinks": [
+      {
+        "childId": "wing_west_minster",
+        "parentId": "wall_deck_acropolis_vaulted_court",
+        "bearingXZ": [[91, -1114], [131, -1114], [131, -1082], [91, -1082]],
+        "socketYM": 136,
+        "kind": "arcade_deck"
+      },
+      {
+        "childId": "shaft_west_minster",
+        "parentId": "wing_west_minster",
+        "bearingXZ": [[101, -1108], [121, -1108], [121, -1088], [101, -1088]],
+        "socketYM": 172,
+        "kind": "courtyard_deck"
+      },
+      {
+        "childId": "twr_west_minster_belfry",
+        "parentId": "shaft_west_minster",
+        "bearingXZ": [[101, -1108], [121, -1108], [121, -1088], [101, -1088]],
+        "socketYM": 205,
+        "kind": "spire_mount"
+      },
       {
         "childId": "plinth_main_lower_rampart_terrace",
         "parentId": "natural_bedrock",
@@ -2330,7 +2426,7 @@
       {
         "childId": "wing_keep_curtain_gallery",
         "parentId": "wall_deck_keep_l20_vaulted_bailey",
-        "bearingXZ": [[460.0, -1192.0], [508.0, -1192.0], [508.0, -1152.0], [460.0, -1152.0]],
+        "bearingXZ": [[460.0, -1224.0], [508.0, -1224.0], [508.0, -1184.0], [460.0, -1184.0]],
         "socketYM": 152.0,
         "kind": "arcade_deck"
       },
@@ -2526,7 +2622,7 @@
       {
         "childId": "roof_cluster_keep_bailey_slate",
         "parentId": "wing_keep_curtain_gallery",
-        "bearingXZ": [[462.24, -1188.0], [505.76, -1188.0], [505.76, -1156.0], [462.24, -1156.0]],
+        "bearingXZ": [[462.24, -1220.0], [505.76, -1220.0], [505.76, -1188.0], [462.24, -1188.0]],
         "socketYM": 184.0,
         "kind": "spire_mount"
       }

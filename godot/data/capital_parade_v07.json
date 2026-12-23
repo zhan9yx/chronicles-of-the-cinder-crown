@@ -1,0 +1,74 @@
+[
+  {
+    "placementId": "parade_loom",
+    "blockId": "blk_acropolis_apron_s_25",
+    "footprintXZ": [[164.56, -1060.35], [177.44, -1060.35], [177.44, -1052.04], [164.56, -1052.04]],
+    "floorYM": 120.625,
+    "eaveYM": 127.4666,
+    "ridgeYM": 131.315,
+    "entranceXYZ": [171, 120.625, -1060.35],
+    "streetEdgeId": "st_acropolis_crown_parade",
+    "entryId": "c7_town_housing_rowhouse_t2",
+    "lodGroup": 1
+  },
+  {
+    "placementId": "parade_scribe",
+    "blockId": "blk_acropolis_apron_s_25",
+    "footprintXZ": [[178.25, -1060.35], [190.25, -1060.35], [190.25, -1050.35], [178.25, -1050.35]],
+    "floorYM": 121.625,
+    "eaveYM": 129.305,
+    "ridgeYM": 133.625,
+    "entranceXYZ": [184.25, 121.625, -1060.35],
+    "streetEdgeId": "st_acropolis_crown_parade",
+    "entryId": "mc11_lower_town_arcaded_shophouse",
+    "lodGroup": 1
+  },
+  {
+    "placementId": "parade_chancery",
+    "blockId": "blk_acropolis_apron_s_25",
+    "footprintXZ": [[191.31, -1060.35], [202.19, -1060.35], [202.19, -1052.35], [191.31, -1052.35]],
+    "floorYM": 122.5,
+    "eaveYM": 128.7016,
+    "ridgeYM": 132.19,
+    "entranceXYZ": [196.75, 122.5, -1060.35],
+    "streetEdgeId": "st_acropolis_crown_parade",
+    "entryId": "c3_ms_bld_griffin_chancery_manor",
+    "lodGroup": 1
+  },
+  {
+    "placementId": "parade_bindery",
+    "blockId": "blk_acropolis_apron_s_25",
+    "footprintXZ": [[206.75, -1060.35], [218.75, -1060.35], [218.75, -1050.35], [206.75, -1050.35]],
+    "floorYM": 123.625,
+    "eaveYM": 131.305,
+    "ridgeYM": 135.625,
+    "entranceXYZ": [212.75, 123.625, -1060.35],
+    "streetEdgeId": "st_acropolis_crown_parade",
+    "entryId": "mc11_lower_town_arcaded_shophouse",
+    "lodGroup": 1
+  },
+  {
+    "placementId": "parade_embassy",
+    "blockId": "blk_acropolis_apron_s_25",
+    "footprintXZ": [[219.81, -1060.35], [232.69, -1060.35], [232.69, -1052.04], [219.81, -1052.04]],
+    "floorYM": 124.0,
+    "eaveYM": 130.8416,
+    "ridgeYM": 134.69,
+    "entranceXYZ": [226.25, 124.0, -1060.35],
+    "streetEdgeId": "st_acropolis_crown_parade",
+    "entryId": "c7_town_housing_rowhouse_t2",
+    "lodGroup": 1
+  },
+  {
+    "placementId": "parade_archive",
+    "blockId": "blk_acropolis_cloister_n_26",
+    "footprintXZ": [[206.44, -1071.65], [195.56, -1071.65], [195.56, -1079.65], [206.44, -1079.65]],
+    "floorYM": 124.0,
+    "eaveYM": 130.2016,
+    "ridgeYM": 133.69,
+    "entranceXYZ": [201.0, 124.0, -1071.65],
+    "streetEdgeId": "st_acropolis_crown_parade",
+    "entryId": "c3_ms_bld_griffin_chancery_manor",
+    "lodGroup": 1
+  }
+]

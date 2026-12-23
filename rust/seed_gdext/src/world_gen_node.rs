@@ -149,6 +149,38 @@ impl SeedWorldGenNode {
         self.world_gen = WorldGen::new(world_seed as u64, [city_cx, city_cz], city_radius);
     }
 
+    /// Read once on world activation; no tile or scene construction is required.
+    #[func]
+    pub fn get_world_atlas(&self) -> VarDictionary {
+        let data = serde_json::from_str(seed_core::world_gen::atlas::ATLAS_JSON)
+            .expect("invalid bundled world atlas");
+        json_object_to_dict(&data)
+    }
+
+    /// Raw geographical sample. Use live support for the final edited or built surface.
+    #[func]
+    pub fn sample_world_atlas(&self, seed: i64, wx: f64, wz: f64) -> VarDictionary {
+        let mut out = VarDictionary::new();
+        if !wx.is_finite() || !wz.is_finite() {
+            out.set("ok", false);
+            return out;
+        }
+        let (f, s, region_seed) = seed_core::world_gen::atlas::sample(seed as u64, wx, wz);
+        out.set("ok", true);
+        out.set("site_id", f.site_id);
+        out.set("road_id", f.road_id);
+        out.set("river_id", f.river_id);
+        out.set("belt_id", f.belt_id);
+        out.set("biome_id", s.primary_biome.id_str());
+        out.set("biome_code", i32::from(s.primary_biome.code()));
+        out.set("height_m", s.height_m);
+        out.set("water_surface_y_m", s.water_surface_y_m);
+        out.set("river_factor", s.river_factor);
+        out.set("scatter_scale", f.scatter_scale);
+        out.set("region_seed", region_seed as i64);
+        out
+    }
+
     /// Deterministically sample terrain surface height in M1 voxel Y units at `(wx, wz)`.
     #[func]
     pub fn sample_height(&self, wx: i32, wz: i32) -> i32 {
@@ -1482,6 +1514,7 @@ impl SeedWorldGenNode {
             return 0;
         };
         let rev = rt.pipeline.revision();
+        let submitted_site = rt.pipeline.active_site_v7().map(|s| s.digest);
         let mut enqueued: i32 = 0;
 
         for item in tile_requests.iter_shared() {
@@ -1504,6 +1537,7 @@ impl SeedWorldGenNode {
                     neighbor_lods,
                 },
                 submitted_revision: rev,
+                submitted_site,
             };
             if rt.pool.enqueue(job) {
                 enqueued += 1;
@@ -1527,11 +1561,13 @@ impl SeedWorldGenNode {
             (max_results as usize).min(256)
         };
         let current_rev = rt.pipeline.revision();
+        let current_site = rt.pipeline.active_site_v7().map(|s| s.digest);
 
         while out.len() < limit {
             match rt.pool.rx.try_recv() {
                 Ok(res) => {
                     if res.submitted_revision != current_rev
+                        || res.submitted_site != current_site
                         || res.output.packet.revision != current_rev
                     {
                         rt.dropped_stale_count = rt.dropped_stale_count.saturating_add(1);
@@ -1569,6 +1605,31 @@ impl SeedWorldGenNode {
             NeighborLods::same(clamped_lod),
         );
         mesh_packet_to_dict(&output.packet, output.tile_x, output.tile_z, output.build_ms)
+    }
+
+    /// Root habitat against the actual resident collider LOD. The habitat generator's
+    /// pre-grading height may now be inside a cut/fill, so retry from above if needed.
+    #[func]
+    pub fn sample_habitat_support_lod(&self, x: f64, y: f64, z: f64, lod: i32) -> VarDictionary {
+        use seed_core::relief::types::SurfaceQuery;
+        let mut d = VarDictionary::new();
+        d.set("ok", false);
+        let Some(ref rt) = self.relief_v5 else { return d };
+        if !x.is_finite() || !y.is_finite() || !z.is_finite() || !(0..=3).contains(&lod) {
+            return d;
+        }
+        let (tx, tz) = seed_core::relief::pipeline::world_xz_to_tile(x, z);
+        let tile = rt.pipeline.get_column_tile(tx, tz, lod as u8);
+        if let Some(hit) = tile.support_below(x, y, z, 12.0, 1.5)
+            .or_else(|| tile.highest_walkable(x, z))
+        {
+            d.set("ok", true);
+            d.set("y_m", hit.y_m());
+            d.set("flags", i64::from(hit.flags));
+            let [nx, ny, nz] = hit.normal_approx;
+            d.set("normal", Vector3::new(nx, ny, nz));
+        }
+        d
     }
 
     /// Query authoritative multi-span walkable support directly beneath `(x, y, z)` within
@@ -2428,11 +2489,13 @@ struct ReliefWorkerJob {
     pipeline: Arc<ReliefWorldPipeline>,
     request: TileBuildRequest,
     submitted_revision: TerrainRevision,
+    submitted_site: Option<[u8; 32]>,
 }
 
 struct ReliefWorkerResult {
     output: TileBuildOutput,
     submitted_revision: TerrainRevision,
+    submitted_site: Option<[u8; 32]>,
 }
 
 struct ReliefWorkerPool {
@@ -2478,6 +2541,7 @@ impl ReliefWorkerPool {
                         .send(ReliefWorkerResult {
                             output,
                             submitted_revision: job.submitted_revision,
+                            submitted_site: job.submitted_site,
                         })
                         .is_err()
                     {
@@ -5624,6 +5688,50 @@ fn site_solution_v7_to_dict(
         &GString::from(digest_to_hex(&sol.grading_plan.canonical_digest()).as_str()),
     );
     d.set("grading_summary", &grading_d);
+
+    // Export only surveyed frontages and structural decks. Access paths are
+    // separate so a renderer never has to guess which block owns an entrance.
+    if let Ok(val) = serde_json::to_value(&sol.entrance_approaches) {
+        d.set("entrance_approaches", &json_value_to_variant(&val));
+    }
+    let mut streets = VarArray::new();
+    for road in &sol.grading_plan.roads {
+        if road.layer <= 0 && !road.id.starts_with("st_") && spec.street_frontage_for(&road.id).is_none() {
+            continue;
+        }
+        let mut points = Vec::new();
+        let mut ground = Vec::new();
+        let mut piers = Vec::new();
+        for p in &road.centerline {
+            let xyz = p.to_meters();
+            points.push(xyz);
+            let foot_y = |z| {
+                let column = sol.grading_plan.column_spans_at_xz_q(
+                    p.x_q, z, SurfaceLayer::Bearing,
+                ).ok()?;
+                column.as_slice().iter().rev()
+                    .find(|s| s.hi_q < p.y_q.saturating_sub(road.deck_thickness_q))
+                    .map(|s| s.hi_q.to_meters())
+            };
+            ground.push(foot_y(p.z_q));
+            // The guild walk straddles a lower lane. Seat the columns on its
+            // north shoulder at surveyed elevations, clear of the carriageway.
+            if road.id == "e_guild_overlook_walk" {
+                if let Ok(z) = meters_to_q(xyz[2] - 1.55) {
+                    if let Some(y) = foot_y(z) {
+                        piers.push([xyz[0], y, z.to_meters()]);
+                    }
+                }
+            }
+        }
+        let value = serde_json::json!({
+            "id": road.id, "pathXyz": points, "widthM": road.width_q.to_meters(),
+            "deckThicknessM": road.deck_thickness_q.to_meters(), "layer": road.layer,
+            "kind": road.kind, "bearingYM": ground, "pierXyz": piers,
+        });
+        streets.push(&json_value_to_variant(&value));
+    }
+    d.set("authored_roads", &streets);
 
     // The site schema and the desktop rendering protocol evolve separately.
     write_urban_geometry(

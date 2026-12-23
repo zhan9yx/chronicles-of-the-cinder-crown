@@ -62,6 +62,9 @@ const V06_COMPOSITION_PLAN_PATH: String = "res://data/capital_composition_v06.js
 const V07_VISUAL_TOUR_CONFIG_PATH: String = "res://data/visual_tour_v07.json"
 const PROP_DRESSER_PATH: String = "res://scripts/seed_prop_dresser.gd"
 const WildernessComposition = preload("res://scripts/seed_wilderness_composition.gd")
+const FieldLoadout = preload("res://scripts/seed_field_loadout.gd")
+const ConversationCamera = preload("res://scripts/seed_conversation_camera.gd")
+const WildernessRegionalStream = preload("res://scripts/seed_regional_stream.gd")
 const ROOM_STREAM_PATH: String = "res://scripts/room_stream.gd"
 const PROP_VIEWER_THROTTLE_S: float = 0.25
 const PROP_VIEWER_MOVE_M: float = 2.0
@@ -311,6 +314,9 @@ var _wilderness_chunks_hydrated_total: int = 0
 var _wilderness_chunks_dehydrated_total: int = 0
 var _wilderness_registry_picks_total: int = 0
 var _wilderness_bearing_adapter: RefCounted = null
+var _wilderness_regions: WildernessRegionalStream
+var _wilderness_atlas: Dictionary = {}
+var _wilderness_capital_masks: Array = []
 var _micro_landscape_dioramas_attached_v5: bool = false
 
 # Single authoritative GDExtension runtime + save codec (strictly untyped)
@@ -466,6 +472,7 @@ var _focus_target_pos: Vector3 = Vector3.ZERO
 var _interactive_doors: Dictionary = {}
 var _interactive_chests: Dictionary = {}
 var _active_dialogue_npc: Dictionary = {}
+var _conversation_camera: ConversationCamera
 
 # Soft Lock-On target metadata
 var _locked_creature_ref: Dictionary = {}
@@ -705,6 +712,10 @@ func cleanup() -> void:
 		vp.size_changed.disconnect(_on_viewport_size_changed)
 
 	_disconnect_signals()
+	if is_instance_valid(_conversation_camera):
+		_conversation_camera.end()
+		_conversation_camera.queue_free()
+		_conversation_camera = null
 	_teardown_compositor_effect()
 
 	if _interaction_ray != null and is_instance_valid(_interaction_ray):
@@ -4255,6 +4266,10 @@ func _wire_player_and_hud() -> void:
 		if player != null and hud.has_method("bind_player_controller"):
 			hud.bind_player_controller(player)
 		hud.configure_districts(_districts)
+		hud.configure_world_atlas(wilderness_atlas())
+		hud.enable_encounter_panels()
+		if not hud.field_book_action_requested.is_connected(_on_field_book_action):
+			hud.field_book_action_requested.connect(_on_field_book_action)
 		hud.configure_playable_races(PLAYABLE_RACES, _selected_character_id)
 		# The live tool dispatcher ends at the map. Tactical mode currently
 		# changes combat pacing but has no world command to advance a round.
@@ -4347,6 +4362,8 @@ func _disconnect_signals() -> void:
 			hud.character_customizer_closed.disconnect(_on_hud_character_customizer_closed)
 		if hud.dialogue_choice_selected.is_connected(_on_hud_dialogue_choice):
 			hud.dialogue_choice_selected.disconnect(_on_hud_dialogue_choice)
+		if hud.field_book_action_requested.is_connected(_on_field_book_action):
+			hud.field_book_action_requested.disconnect(_on_field_book_action)
 
 
 func _input(event: InputEvent) -> void:
@@ -4412,6 +4429,9 @@ func _handle_key_shortcut(keycode: Key) -> bool:
 				return hud.trigger_dialogue_choice_index(4)
 			KEY_E:
 				return hud.trigger_dialogue_choice_index(1)
+		# Do not start an attack, a roll or a camera switch behind a conversation.
+		if keycode != KEY_F5 and keycode != KEY_F9:
+			return false
 
 	match keycode:
 		KEY_F1:
@@ -5374,7 +5394,10 @@ func open_world_station(station_type: String) -> Dictionary:
 		if hud != null:
 			hud.update_station_panel(st_res, st_res.get("estate", {}) as Dictionary)
 			_refresh_hud_panels()
-			hud.open_panel("inventory")
+			if _active_station_type == "market_ledger":
+				hud.open_panel("workshop")
+			else:
+				hud.open_station_workshop(_last_station_payload)
 			hud.show_toast("已开启工位: %s (副职 Lv.%d)" % [str(st_res.get("name_zh", _active_station_type)), int(st_res.get("profession_level", 1))], 2.0)
 	return st_res
 
@@ -5767,6 +5790,7 @@ func _refresh_hud_panels() -> void:
 	var explain: Array[String] = _fetch_explain_lines(6)
 	hud.update_journal(_quests, explain)
 	hud.update_inventory(_inventory, _weapon_bonus_pct)
+	_refresh_field_book()
 
 	if _dungeon_delve != null and is_instance_valid(_dungeon_delve) and _dungeon_delve.has_method("get_macro_world_summary"):
 		var ms: Variant = _dungeon_delve.call("get_macro_world_summary")
@@ -5793,6 +5817,49 @@ func _refresh_hud_panels() -> void:
 			if st_ref is Dictionary and bool((st_ref as Dictionary).get("ok", false)):
 				_last_station_payload = st_ref as Dictionary
 		hud.update_station_panel(_last_station_payload, est)
+		if hud.is_station_workshop_open():
+			hud.update_station_workshop(_last_station_payload)
+
+
+func _refresh_field_book() -> void:
+	var rpg: Node
+	if is_instance_valid(_subsystem_hub) and _subsystem_hub.has_method("get_rpg_progression"):
+		rpg = _subsystem_hub.call("get_rpg_progression") as Node
+	hud.update_field_book_profile(FieldLoadout.profile(
+		_inventory, _get_race_spec(_selected_character_id), _wardrobe_1p_sync, rpg, get_active_combat_weapon_state()))
+
+
+func _on_field_book_action(action: Dictionary) -> void:
+	if hud == null or hud.get_active_panel() not in ["inventory", "character"]:
+		return
+	var done := false
+	match str(action.get("kind", "")):
+		"hold":
+			var slot := int(action.get("slot", -1))
+			if FieldLoadout.TOOLS.has(slot):
+				select_hotbar_slot(slot)
+				hud.close_panels()
+				return
+		"use":
+			if action.get("item_id") == "hearth_bread":
+				done = _eat_travel_ration()
+		"equip", "unequip":
+			done = FieldLoadout.transfer(action, _inventory, _wardrobe_1p_sync)
+			if done:
+				_refresh_hud_panels()
+	hud.show_field_book_action_status("已更新行囊" if done else "请检查库存及装备栏，先卸下同部位的衣物")
+
+
+func _eat_travel_ration() -> bool:
+	if int(_inventory.get("hearth_bread", 0)) <= 0:
+		return false
+	_inventory["hearth_bread"] = int(_inventory["hearth_bread"]) - 1
+	if player != null:
+		player.restore_vitals(35.0, 35.0)
+	apply_player_buff("well_fed", "Well-Fed", 120.0, Color(0.42, 0.86, 0.44, 1.0))
+	_play_sfx("ui_click", player.get_muzzle_origin() if player != null else global_position)
+	_refresh_hud_panels()
+	return true
 
 
 func select_hotbar_slot(slot_index: int) -> int:
@@ -5880,13 +5947,7 @@ func trigger_primary_action() -> Dictionary:
 			_submit_canonical_melee_attack(mine_dmg, int(mine_dest.get("hit_count", 0)) > 0)
 			return {"ok": true, "slot": 5, "action": "pickaxe_mine", "destruction": mine_dest}
 		6:
-			if int(_inventory.get("hearth_bread", 0)) > 0:
-				_inventory["hearth_bread"] = int(_inventory["hearth_bread"]) - 1
-				if player != null:
-					player.restore_vitals(35.0, 35.0)
-				apply_player_buff("well_fed", "Well-Fed", 120.0, Color(0.42, 0.86, 0.44, 1.0))
-				_play_sfx("ui_click", origin)
-				_refresh_hud_panels()
+			if _eat_travel_ration():
 				return {"ok": true, "slot": 6, "action": "eat_ration"}
 			return {"ok": false, "slot": 6, "reason": "no_ration"}
 		7:
@@ -6388,6 +6449,7 @@ func _present_ecology_interaction(rdict: Dictionary) -> void:
 		_play_sfx("ui_click")
 		if hud != null:
 			hud.open_npc_dialogue(enriched)
+			_frame_speaker(resolved_npc_id)
 			var line: String = str(enriched.get("dialogue_line", "已完成对话。"))
 			hud.push_log(line)
 		submit_runtime_command("interact_object", {
@@ -6500,11 +6562,11 @@ func _on_interacted(meta: Dictionary) -> void:
 			elif hud != null:
 				hud.push_log("掌柜台: 水磨坊磨出面粉后可在此高价换取铜币。")
 		"workbench":
-			if hud != null:
-				_refresh_hud_panels()
-				hud.open_panel("inventory")
+			open_world_station("alchemy_bench")
 		"blacksmith_npc", "quest_giver", "npc", "npc_miller", "npc_harbor", "npc_blacksmith", "npc_warden":
 			_open_dialogue_for_npc_meta(iid, kind, label)
+			if hud != null and hud.is_npc_dialogue_open():
+				_frame_speaker(iid, meta.get("world_position", Vector3.INF))
 		"creature":
 			if hud != null:
 				hud.push_log("侦察目标 %s: 切 [1] 长剑、[3/4] 水火法术或 [5] 精铁矿镐，按中键/R 软锁定。" % label)
@@ -6577,6 +6639,22 @@ func _open_interactive_chest(chest_id: String, label: String, wpos: Vector3, met
 			hud.push_log("已开启 %s, 缴获铜币 +25 与余烬结晶 x1。" % label)
 	elif hud != null:
 		hud.show_toast("%s 已被搜寻一空" % label, 1.4)
+
+
+func _frame_speaker(npc_id: String, position_hint: Vector3 = Vector3.INF) -> void:
+	if not is_instance_valid(player):
+		return
+	var actor: Node3D
+	if is_instance_valid(_npc_ecology) and _npc_ecology.has_method("get_npc_by_id"):
+		var npc: Dictionary = _npc_ecology.call("get_npc_by_id", npc_id)
+		actor = npc.get("node") as Node3D
+	if not is_instance_valid(actor) and not position_hint.is_finite():
+		return
+	if not is_instance_valid(_conversation_camera):
+		_conversation_camera = ConversationCamera.new()
+		_conversation_camera.name = "SpeakerView"
+		add_child(_conversation_camera)
+	_conversation_camera.begin(player, actor, position_hint)
 
 
 func _open_dialogue_for_npc_meta(npc_id: String, kind: String, label: String) -> void:
@@ -7280,6 +7358,9 @@ func quick_load(custom_path: String = "") -> Dictionary:
 		return _make_rollback_failure(fail_reason, fail_detail, target_path)
 
 	# Phase 2: COMMIT VALIDATED CANDIDATE TO LIVE WORLD
+	if hud != null:
+		hud.close_npc_dialogue()
+		hud.close_station_workshop()
 	var target_gen_ver: int = int(cand.get("generatorVersion", LEGACY_GENERATOR_VERSION))
 	var target_seed: int = int(cand.get("world_seed", _world_seed))
 	var validated_v5_edits: Array = cand.get("validated_v5_edits", []) as Array
@@ -8173,6 +8254,10 @@ func _switch_world_generator_version(target_gen_ver: int, target_seed: int) -> v
 		_init_world_v4_legacy_order()
 		_init_v02_micro_landscape()
 	_init_v07_prop_dresser_and_wilderness()
+	# The HUD outlives the generator on F9, including when crossing to a
+	# legacy save with no regional survey. Rebind after the world commits.
+	if is_instance_valid(hud):
+		hud.configure_world_atlas(wilderness_atlas())
 
 	# 4. Re-attach SeedPerfTelemetryV2 & re-assert unified quality tier without changing _generator_version
 	if _perf_telemetry_v2 != null and is_instance_valid(_perf_telemetry_v2) and _perf_telemetry_v2.has_method("attach_to_world"):
@@ -8500,7 +8585,7 @@ func _solve_capital_site_v7() -> bool:
 	var sol_v: Variant = _world_gen_node.call(
 		"solve_capital_site_v7",
 		comp_json,
-		{"seed": _world_seed, "worker_threads": 2}
+		{"seed": _world_seed, "worker_threads": 2, "strict_all_building_seats": true}
 	)
 	if not (sol_v is Dictionary) or not bool((sol_v as Dictionary).get("ok", false)):
 		push_warning("SeedWorldMain: solve_capital_site_v7 failed: %s" % str(sol_v))
@@ -9749,6 +9834,10 @@ func _on_player_status_changed(hp: float, max_hp: float, stamina: float, max_sta
 
 
 func _on_hud_modal_changed(is_open: bool, _panel_name: String) -> void:
+	if not is_open and _panel_name == "dialogue" and is_instance_valid(_conversation_camera):
+		_conversation_camera.end()
+	if is_open and _panel_name in ["inventory", "character"]:
+		_refresh_field_book()
 	_play_sfx("ui_click")
 	if player != null:
 		player.set_ui_focused(is_open)
@@ -9769,6 +9858,15 @@ func _on_hud_race_selected(race_id: String) -> void:
 
 
 func _on_hud_craft_requested(recipe_id: String) -> void:
+	if hud != null and hud.is_station_workshop_open():
+		# Several quick recipes share IDs with workstation recipes and have
+		# different costs. A live workshop always uses its own validated offer.
+		for recipe: Dictionary in _last_station_payload.get("recipes", []):
+			if recipe.get("recipe_id") == recipe_id and _last_station_payload.get("station_type") == _active_station_type:
+				hud.show_station_craft_result(execute_station_recipe(recipe_id))
+				return
+		hud.show_station_craft_result({"ok": false, "reason": "recipe_not_at_station"})
+		return
 	var cam: Camera3D = player.camera if player != null else null
 	var p_pos: Vector3 = player.global_position if player != null else Vector3.ZERO
 	if recipe_id != "hearth_bread" and recipe_id != "quenched_blade" and recipe_id != "ember_lantern":
@@ -12164,6 +12262,11 @@ class LiveWorldBearingProvider extends RefCounted:
 
 
 func _cleanup_prop_dresser_and_wilderness() -> void:
+	if is_instance_valid(_wilderness_regions):
+		_wilderness_regions.free()
+	_wilderness_regions = null
+	_wilderness_atlas = {}
+	_wilderness_capital_masks.clear()
 	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("get_city_dresser"):
 		var cd_v: Variant = _world_stream.call("get_city_dresser")
 		if cd_v is SeedCityDresser and is_instance_valid(cd_v):
@@ -12209,6 +12312,17 @@ func _cleanup_prop_dresser_and_wilderness() -> void:
 
 func _init_v07_prop_dresser_and_wilderness() -> void:
 	_cleanup_prop_dresser_and_wilderness()
+	if _v5_relief_active and is_instance_valid(_world_gen_node) and _world_gen_node.has_method("get_world_atlas"):
+		_wilderness_atlas = _world_gen_node.call("get_world_atlas")
+		if not _wilderness_atlas.get("sites", []).is_empty():
+			# Terrace masks are immutable for this world binding. Do not rebuild
+			# the whole city mask array for each road vertex and lot corner.
+			_wilderness_capital_masks = _collect_non_wilds_capital_masks()
+			_wilderness_regions = WildernessRegionalStream.new()
+			_wilderness_regions.name = "RegionalStream"
+			(world_stream_root if world_stream_root != null else self).add_child(_wilderness_regions)
+			_wilderness_regions.configure(_wilderness_atlas, _world_seed, _hydrator, _wilderness_ground,
+				is_outside_capital_for_wilderness, _build_wilderness_diorama_clearings())
 	if not ClassDB.class_exists(&"SeedPropPlacementNode"):
 		return
 	var host: Node3D = world_stream_root if world_stream_root != null else self
@@ -12349,6 +12463,8 @@ func _spawn_capital_surface_loot_chests(host: Node3D) -> void:
 
 func _step_prop_dresser_and_wilderness(delta: float) -> void:
 	if not _prop_dresser_v7_active or _prop_dresser == null or not is_instance_valid(_prop_dresser):
+		if is_instance_valid(_wilderness_regions) and player != null:
+			_wilderness_regions.update_viewer(player.global_position, _quality_tier, _terrain_edit_revision)
 		return
 	var p_pos: Vector3 = player.global_position if player != null else _get_district_pos("hydro_mill", Vector3(-324.0, 34.0, -468.0))
 	_prop_viewer_accum_s += maxf(delta, 0.0)
@@ -12388,7 +12504,7 @@ func is_outside_capital_for_wilderness(world_xz: Vector2) -> bool:
 		if world_xz.x >= x0 and world_xz.x <= x1 and world_xz.y >= z0 and world_xz.y <= z1:
 			return false
 	# Exclude all non-wilds Capital mask rects with >= 20m margin
-	var non_wilds_masks: Array = _collect_non_wilds_capital_masks()
+	var non_wilds_masks: Array = _wilderness_capital_masks if is_instance_valid(_wilderness_regions) else _collect_non_wilds_capital_masks()
 	for m_raw: Variant in non_wilds_masks:
 		if not (m_raw is Dictionary):
 			continue
@@ -12450,6 +12566,22 @@ func _build_wilderness_diorama_clearings() -> Array:
 	return out
 
 
+func wilderness_atlas() -> Dictionary:
+	return _wilderness_atlas.duplicate(true)
+
+
+func wilderness_stream_status() -> Dictionary:
+	return _wilderness_regions.status() if is_instance_valid(_wilderness_regions) else {}
+
+
+func _wilderness_ground(wx: float, wz: float) -> Dictionary:
+	var sample := _sample_wilderness_point(wx, wz)
+	# A procedural estimate on a missing relief column is not a foundation.
+	if _v5_relief_active and not sample.get("relief_grounded", false):
+		sample.ok = false
+	return sample
+
+
 func _sample_wilderness_point(wx: float, wz: float) -> Dictionary:
 	if _terrain_streamer != null and is_instance_valid(_terrain_streamer):
 		if _terrain_streamer.has_method("sample_wilderness_biome_and_ground"):
@@ -12469,6 +12601,8 @@ func _sample_wilderness_point(wx: float, wz: float) -> Dictionary:
 ## Stream deterministic outside-city wilderness micro-encounters & biome props strictly
 ## outside Capital mask rects, bounded by chunk radius (hydrate near, dehydrate far -> 0 creep).
 func update_wilderness_chunk_dressing(viewer_pos: Vector3, max_new_chunks: int = 1) -> Dictionary:
+	if is_instance_valid(_wilderness_regions):
+		_wilderness_regions.update_viewer(viewer_pos, _quality_tier, _terrain_edit_revision)
 	if not _prop_dresser_v7_active or _prop_dresser == null or not is_instance_valid(_prop_dresser):
 		return {"ok": false, "reason": "prop_dresser_v7_inactive"}
 	if _wilderness_chunk_root == null or not is_instance_valid(_wilderness_chunk_root):
@@ -12577,6 +12711,8 @@ func _hydrate_single_wilderness_chunk(
 ) -> Dictionary:
 	var ckey: String = "%d,%d" % [cx, cz]
 	var region_id: String = "wilds_%d_%d" % [cx, cz]
+	if is_instance_valid(_wilderness_regions):
+		dio_clearings = dio_clearings + _wilderness_regions.reservations(Vector2i(cx, cz))
 	var samp: Dictionary = _sample_wilderness_point(center_x, center_z)
 	var biome_id: String = str(samp.get("biome_id", "wildflower_meadow"))
 	var base_y: float = float(samp.get("height_m", 18.0))
@@ -12717,9 +12853,9 @@ func _hydrate_single_wilderness_chunk(
 	if _hydrator != null and _hydrator.has_method("hydrate_asset") and slope_deg <= 22.0:
 		var ch_x: float = center_x - perp_x * 13.5
 		var ch_z: float = center_z - perp_z * 13.5
-		if is_outside_capital_for_wilderness(Vector2(ch_x, ch_z)):
+		if is_outside_capital_for_wilderness(Vector2(ch_x, ch_z)) and WildernessComposition.is_clear(Vector2(ch_x, ch_z), 1.5, dio_clearings, []):
 			var ch_samp: Dictionary = _sample_wilderness_point(ch_x, ch_z)
-			if float(ch_samp.get("slope_deg", 0.0)) <= 22.0:
+			if WildernessComposition.dry_site(ch_samp, 22.0, 0.1):
 				var ch_y: float = float(ch_samp.get("height_m", base_y))
 				var ch_pos := Vector3(ch_x, ch_y + 0.01, ch_z)
 				var ch_xf := Transform3D(Basis(Vector3.UP, trail_ang + PI * 0.5), ch_pos)
@@ -12857,6 +12993,7 @@ func get_city_wilderness_richness_status() -> Dictionary:
 		"wilderness_chunks_hydrated_total": _wilderness_chunks_hydrated_total,
 		"wilderness_chunks_dehydrated_total": _wilderness_chunks_dehydrated_total,
 		"wilderness_registry_picks_total": _wilderness_registry_picks_total,
+		"wilderness_regions": wilderness_stream_status(),
 		"fallback_box_count": int(pd_stats.get("fallback_box_count", 0)),
 		"dry_fluid_violations": int(pd_stats.get("dry_fluid_violations", 0)),
 	}

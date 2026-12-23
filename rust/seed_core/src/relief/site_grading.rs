@@ -1180,6 +1180,58 @@ pub struct GradingPlan {
     pub diagnostics: GradingDiagnostics,
 }
 
+/// Precompile just the constraints that can affect a tile, in canonical order.
+/// The grid, protected volumes and analytical evaluation stay shared with point queries.
+pub(super) struct TileGrading<'a> {
+    plan: &'a GradingPlan,
+    roads: Vec<CompiledRoad<'a>>,
+    parcels: Vec<CompiledParcel<'a>>,
+}
+
+impl<'a> TileGrading<'a> {
+    pub(super) fn new(plan: &'a GradingPlan, [x0, z0, x1, z1]: [f64; 4]) -> Self {
+        let cx = (x0 + x1) * 0.5;
+        let cz = (z0 + z1) * 0.5;
+        let radius = (cx - x0).hypot(cz - z0) + 0.001;
+        let mut nearest = f64::INFINITY;
+        let mut roads = Vec::new();
+        for spec in &plan.roads {
+            let road = CompiledRoad::new(spec);
+            let d = road.project(cx, cz).0;
+            nearest = nearest.min(d);
+            roads.push((road, d));
+        }
+        // Signed edge distance is 1-Lipschitz. Moving from the centre to a corner
+        // can close at most 2*r of the gap between the closest and another road.
+        let roads = roads.into_iter().filter_map(|(road, d)| {
+            (d <= (nearest + 2.0 * radius).max(road.transition_m + radius)).then_some(road)
+        }).collect();
+        let parcels = plan.parcels.iter().filter(|p| {
+            let r = p.transition_width_q.to_meters() + 0.001;
+            !(p.footprint.iter().all(|v| v.x_q.to_meters() < x0 - r)
+                || p.footprint.iter().all(|v| v.x_q.to_meters() > x1 + r)
+                || p.footprint.iter().all(|v| v.z_q.to_meters() < z0 - r)
+                || p.footprint.iter().all(|v| v.z_q.to_meters() > z1 + r))
+        }).map(CompiledParcel::new).collect();
+        Self { plan, roads, parcels }
+    }
+
+    pub(super) fn bearing_column(&self, x: Q, z: Q, bedrock: Q) -> Result<ColumnSpans, SiteError> {
+        self.plan.check_bounds(x, z)?;
+        let eval = self.plan.evaluate_point_with_tile(x, z, Some(self))?;
+        let mut solid = Vec::with_capacity(eval.bearing_spans.len());
+        for s in &eval.bearing_spans {
+            solid.push(s.to_solid_span()?);
+        }
+        // A bearing probe only guarantees a minimum thickness. Fill the bottom to
+        // shared bedrock so adjacent cuts can't expose a hollow, floating hillside.
+        if let Some(bottom) = solid.first_mut() {
+            bottom.lo_q = bottom.lo_q.min(bedrock);
+        }
+        Ok(ColumnSpans::from_sorted_normalized(solid)?)
+    }
+}
+
 impl GradingPlan {
     /// Register an isolated visual-only micro-relief offset at global vertex `(gx, gz)`.
     ///
@@ -1440,6 +1492,15 @@ impl GradingPlan {
     /// quintic formulas for `roads`, `parcels`, and `protected` — guaranteeing exact `0 Q`
     /// continuity along shared tile boundaries and true C2 curvature at arbitrary resolution!
     fn evaluate_point(&self, x_q: Q, z_q: Q) -> Result<PointEval, SiteError> {
+        self.evaluate_point_with_tile(x_q, z_q, None)
+    }
+
+    fn evaluate_point_with_tile(
+        &self,
+        x_q: Q,
+        z_q: Q,
+        tile: Option<&TileGrading<'_>>,
+    ) -> Result<PointEval, SiteError> {
         let step = self.config.sample_step_q.0;
         let rx = x_q.0.rem_euclid(step);
         let rz = z_q.0.rem_euclid(step);
@@ -1599,10 +1660,32 @@ impl GradingPlan {
         ]);
         let curvature = bilerp_f32(n00.curvature, n10.curvature, n01.curvature, n11.curvature);
 
-        let road_pre: Vec<CompiledRoad<'_>> =
-            self.roads.iter().map(CompiledRoad::new).collect();
-        let parcel_pre: Vec<CompiledParcel<'_>> =
-            self.parcels.iter().map(CompiledParcel::new).collect();
+        // The distance to the nearest road is 1-Lipschitz. The nearest baked node
+        // bounds the search radius even *between* grid vertices. Always retain every
+        // road whose shoulder can affect the query, including elevated structures.
+        let search_m = (f64::from(nearest.road_distance_m)
+            + (x_m - q_to_meters(Q(near_gx * step))).hypot(z_m - q_to_meters(Q(near_gz * step)))
+            + 0.01).max(0.0);
+        let nearby = |x: Q, z: Q, radius: f64| {
+            (x.to_meters()-x_m).abs() <= radius && (z.to_meters()-z_m).abs() <= radius
+        };
+        let road_pre: Vec<CompiledRoad<'_>> = if tile.is_some() { Vec::new() } else { self.roads.iter().filter(|r| {
+            let radius = search_m.max(r.transition_width_q.to_meters()) + r.width_q.to_meters() * 0.5;
+            r.centerline.windows(2).any(|w| {
+                let [a,b] = [w[0].to_meters(),w[1].to_meters()];
+                a[0].min(b[0]) <= x_m+radius && a[0].max(b[0]) >= x_m-radius
+                    && a[2].min(b[2]) <= z_m+radius && a[2].max(b[2]) >= z_m-radius
+            })
+        }).map(CompiledRoad::new).collect() };
+        let parcel_pre: Vec<CompiledParcel<'_>> = if tile.is_some() { Vec::new() } else { self.parcels.iter().filter(|p| {
+            let r=p.transition_width_q.to_meters();
+            let first=p.footprint[0];
+            nearby(first.x_q,first.z_q,r) || !(
+                p.footprint.iter().all(|v|v.x_q.to_meters()<x_m-r)
+                || p.footprint.iter().all(|v|v.x_q.to_meters()>x_m+r)
+                || p.footprint.iter().all(|v|v.z_q.to_meters()<z_m-r)
+                || p.footprint.iter().all(|v|v.z_q.to_meters()>z_m+r))
+        }).map(CompiledParcel::new).collect() };
 
         let base_spans = if ref_node.natural_spans.len() >= 2 {
             ref_node.natural_spans.clone()
@@ -1626,8 +1709,8 @@ impl GradingPlan {
             ref_node.natural_owner_id,
             shore_distance_m,
             &base_spans,
-            &road_pre,
-            &parcel_pre,
+            tile.map_or(&road_pre, |t| &t.roads),
+            tile.map_or(&parcel_pre, |t| &t.parcels),
             &self.protected,
             &self.config,
         );
@@ -2612,6 +2695,21 @@ fn evaluate_column_analytical(
         }
     }
 
+    // Building terraces are surveyed right-of-way exclusions. An intersecting
+    // supply road may not excavate a load-bearing pad. At street junctions use
+    // the detailed pedestrian survey instead of averaging different road levels.
+    let approach_core = surface_road_entries.iter()
+        .any(|e| e.0 == 1.0 && e.4.spec.id.starts_with("approach/"));
+    let surveyed_pad = parcel_blend.in_core && parcel_blend.dominant
+        .is_some_and(|p| p.spec.locked && p.spec.id.starts_with("terrace/"));
+    if approach_core {
+        // The apron extends under the sill; a flat threshold is part of its survey.
+        surface_road_entries.retain(|e| e.4.spec.id.starts_with("approach/"));
+    } else if surveyed_pad {
+        surface_road_entries.clear();
+    } else if surface_road_entries.iter().any(|e| e.0 == 1.0 && e.4.spec.id.starts_with("st_")) {
+        surface_road_entries.retain(|e| e.4.spec.id.starts_with("st_"));
+    }
     let road_blend = combine_tier_quintic(h_after_parcels_q, &surface_road_entries, |_| false);
     let proposed_ground_y_q = road_blend.blended_y_q;
 

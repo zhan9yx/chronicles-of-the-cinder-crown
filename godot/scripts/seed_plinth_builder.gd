@@ -1267,15 +1267,15 @@ static func _build_plinth_perimeter_walls(
 					Vector2(9.0, 0.50)
 				)
 
-				# Solid wall segment collider (for VaultedPiers, only emit if this wall side is NOT open vaulted bays)
-				if kind != "vaulted_piers" or not _side_has_vault_arch(side, arches):
-					add_box_collider(
-						body,
-						"WallSegCol_%s_%02d_%d" % [side, si, sub_idx],
-						Transform3D(seg_basis, Vector3(mid2.x, eff_base_y + seg_h * 0.5, mid2.y)),
-						Vector3(thick_m, seg_h, sub_len)
-					)
-					stats["collider_count"] = int(stats["collider_count"]) + 1
+				# The cuts above already removed every opening. Adjacent solid
+				# masonry on a vaulted side still needs its own collision.
+				add_box_collider(
+					body,
+					"WallSegCol_%s_%02d_%d" % [side, si, sub_idx],
+					Transform3D(seg_basis, Vector3(mid2.x, eff_base_y + seg_h * 0.5, mid2.y)),
+					Vector3(thick_m, seg_h, sub_len)
+				)
+				stats["collider_count"] = int(stats["collider_count"]) + 1
 				sub_idx += 1
 
 	stats["course_band_count"] = course_bands
@@ -2782,7 +2782,7 @@ static func _rect_frame_from_corners(corners: Array[Vector2]) -> Dictionary:
 	var az2: Vector2 = vz / sz
 	var ax3 := Vector3(ax2.x, 0.0, ax2.y)
 	var az3 := Vector3(az2.x, 0.0, az2.y)
-	if ax3.cross(Vector3.UP).dot(az3) > 0.0:
+	if ax3.cross(Vector3.UP).dot(az3) < 0.0:
 		az3 = -az3
 	var basis := Basis(ax3, Vector3.UP, az3).orthonormalized()
 	return {"center": center2, "size": Vector2(sx, sz), "basis": basis}
@@ -2882,13 +2882,6 @@ static func _find_arch_overlapping_segment(side: String, seg_mid: Vector2, arche
 			if seg_mid.distance_to(proj) <= 0.65:
 				return ar
 	return {}
-
-
-static func _side_has_vault_arch(side: String, arches: Array[Dictionary]) -> bool:
-	for ar: Dictionary in arches:
-		if str(ar["wall_side"]) == side:
-			return true
-	return false
 
 
 static func _find_corner_base_y(corner: Vector2, wall_segments: Array, fallback_base_y: float) -> float:
@@ -3504,6 +3497,130 @@ static func compute_rotated_footprint_xz(building: Dictionary) -> Array[Vector2]
 		ctr2 + ax_x * hw + ax_z * hd,  # Front-Right
 		ctr2 - ax_x * hw + ax_z * hd,  # Front-Left
 	]
+
+
+## Rust's samples are half-metre structural probes, not individual masonry
+## blocks. Join contiguous runs at equal founding levels only, preserving
+## stepped bases, lintels, wall thickness and every change of direction.
+static func _surveyed_wall_runs(walls: Array) -> Array:
+	var runs: Array = []
+	var prev: Dictionary = {}
+	for wall: Dictionary in walls:
+		if not prev.is_empty() and prev.side == wall.side and prev.end_xz_q == wall.start_xz_q \
+				and prev.outward_normal_xz == wall.outward_normal_xz and prev.base_y_q == wall.base_y_q \
+				and prev.top_y_q == wall.top_y_q and prev.thickness_q == wall.thickness_q \
+				and prev.get("lintel_cutout_lo_y_q") == wall.get("lintel_cutout_lo_y_q"):
+			prev.end_xz_q = wall.end_xz_q
+			prev.support_y_q = mini(prev.support_y_q, wall.support_y_q)
+		else:
+			prev = wall.duplicate(false)
+			runs.append(prev)
+	return runs
+
+
+static func _check_foundation(building: Dictionary, plan: Dictionary) -> String:
+	if plan.is_empty() or plan.get("placement_id") != building.get("placement_id"):
+		return "missing or mismatched solved foundation"
+	if not plan.get("all_sources_authoritative", false) or plan.get("used_macro_fallback", true):
+		return "non-authoritative bearing"
+	var sources: Array = plan.get("bearing_sources", [])
+	if sources.is_empty():
+		return "missing bearing sources"
+	for source: String in sources:
+		if source not in ["natural_column", "engineered_column", "masonry_plinth", "arcade_deck", "bridge_structure", "structural_deck"]:
+			return "invalid bearing source " + source
+	if int(plan.get("max_air_gap_q", 51)) > roundi(PLINTH_MAX_GAP_M * Q_PER_METER):
+		return "excessive bearing gap"
+	if absf(float(plan.floor_y_q) * METERS_PER_Q - float(building.floor_y_m)) > METERS_PER_Q:
+		return "floor differs from the solved foundation"
+	var corners := compute_rotated_footprint_xz(building)
+	if corners.size() < 3 or plan.footprint.size() != corners.size() or plan.edges.size() != corners.size():
+		return "incomplete perimeter"
+	var wall_count := 0
+	for i: int in range(corners.size()):
+		if corners[i].distance_to(parse_xz_point(plan.footprint[i])) > 0.001:
+			return "footprint differs from the solved foundation"
+		var edge: Dictionary = plan.edges[i]
+		if not edge.load_bearing or edge.samples.size() < 2 or edge.max_air_gap_q > 50:
+			return "unsupported wall"
+		wall_count += edge.samples.size() - 1
+		for sample: Dictionary in edge.samples:
+			if sample.hit_source not in sources or sample.owner_id == plan.owner_id or sample.air_gap_q > 50:
+				return "invalid wall bearing"
+	if wall_count != plan.wall_segments.size() or plan.collision_segments.is_empty():
+		return "missing wall or collision geometry"
+	# Rust emits wall collisions in perimeter order, then piers and cuts.
+	# Check before merging adjacent bays so a mismatched physical span cannot
+	# be hidden by its neighbours or a valid floor slab.
+	var cursor := 0
+	for wall: Dictionary in plan.wall_segments:
+		var lo: int = wall.base_y_q if wall.lintel_cutout_lo_y_q == null else wall.lintel_cutout_lo_y_q
+		if wall.top_y_q <= lo:
+			continue
+		if cursor >= plan.collision_segments.size():
+			return "missing wall collision"
+		var shape: Dictionary = plan.collision_segments[cursor]
+		if shape.lo_y_q != lo or shape.hi_y_q != wall.top_y_q or shape.thickness_q != wall.thickness_q \
+				or shape.start_xz.x_q != wall.start_xz_q[0] or shape.start_xz.z_q != wall.start_xz_q[1] \
+				or shape.end_xz.x_q != wall.end_xz_q[0] or shape.end_xz.z_q != wall.end_xz_q[1]:
+			return "wall and collision geometries disagree"
+		cursor += 1
+	if plan.interior_columns.is_empty():
+		return "missing interior samples"
+	for sample: Dictionary in plan.interior_columns:
+		if sample.hit_source not in sources or sample.owner_id == plan.owner_id or sample.air_gap_q > 50:
+			return "invalid interior bearing"
+	if not plan.segmentation.is_properly_segmented:
+		return "missing structural segmentation"
+	if plan.entrance_connections.is_empty() or not plan.entrance_connections[0].connected:
+		return "disconnected threshold"
+	return ""
+
+
+## Consume the same foundation that Rust admitted on the engineered surface.
+## No new slope is derived from the legacy envelope's single depth value.
+static func build_surveyed_plinth(building: Dictionary, plan: Dictionary, options: Dictionary) -> Dictionary:
+	var error := _check_foundation(building, plan)
+	var result := {"ok": false, "rejected": true, "error_code": "InvalidFoundation", "reason": error}
+	if not error.is_empty():
+		return result
+	var sol := plan.duplicate(false)
+	sol.kind = normalize_plinth_kind(plan.resolved_mode)
+	sol.resolved_support_mode = plan.resolved_mode
+	sol.block_id = building.block_id
+	sol.rotation_deg = building.yaw_deg
+	sol.uniform_scale = building.uniform_scale
+	sol.rotated_corners_xz_q = plan.footprint
+	sol.wall_segments = _surveyed_wall_runs(plan.wall_segments)
+	sol.shared_wall_sides = options.get("shared_wall_sides", [])
+	sol.max_depth_q = plan.signed_deltas.max_fill_depth_q
+	sol.max_gap_q = plan.max_air_gap_q
+	sol.bearing_source = plan.bearing_sources[0]
+	sol.bearing_verified = plan.all_sources_authoritative
+	sol.back_wall_cuts = plan.hillside_cuts
+	var port: Dictionary = plan.entrance_connections[0]
+	sol.door_threshold_q = [port.threshold_xz.x_q, port.threshold_y_q, port.threshold_xz.z_q]
+	var node := build_plinth_node(sol, sol)
+	if node == null:
+		result.reason = "foundation build failed"
+		return result
+	var stats: Dictionary = node.get_meta("stats")
+	if not stats.bearing_verified or not stats.is_properly_segmented or stats.collider_count <= 0:
+		node.free()
+		result.reason = "unverified, unsegmented or non-colliding foundation geometry"
+		return result
+	node.set_meta("foundation_digest", PackedByteArray(plan.digest).hex_encode())
+	node.set_meta("surveyed_wall_count", plan.wall_segments.size())
+	node.set_meta("max_fill_m", plan.signed_deltas.max_fill_depth_q * METERS_PER_Q)
+	node.set_meta("max_cut_m", plan.signed_deltas.max_cut_depth_q * METERS_PER_Q)
+	return {
+		"ok": true, "rejected": false, "node": node, "placement_id": plan.placement_id,
+		"plinth_kind": sol.kind, "resolved_support_mode": plan.resolved_mode,
+		"base_y_m": node.get_meta("base_y_m"), "max_gap_m": stats.max_gap_m,
+		"bearing_source": stats.bearing_source, "bearing_verified": stats.bearing_verified,
+		"support_state": node.get_meta("support_state"), "used_macro_fallback": stats.used_macro_fallback,
+		"triangle_count": stats.triangle_count, "collider_count": stats.collider_count,
+	}
 
 
 ## WP-070-T: Solve & build a real v0.7 engineered building foundation plinth via SeedPlinthBuilder.

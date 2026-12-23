@@ -15,6 +15,7 @@ extends RefCounted
 
 const DEFAULT_RELIEF_PLAN_PATH: String = "res://data/capital_relief_v05.json"
 const DEFAULT_COMPOSITION_V6_PATH: String = "res://data/capital_composition_v06.json"
+const CivilWorks = preload("res://scripts/seed_civil_works.gd")
 
 const Q_PER_METER: float = 2000.0
 const METERS_PER_Q: float = 0.0005
@@ -296,7 +297,7 @@ static func build_v6_composition_patch(
 	root.set_meta("relief_category", "plinth")
 	root.set_meta("owner_id", int(options.get("owner_id", 60000)))
 	root.set_meta("region_id", str(packet.get("region_id", "capital_h3_acropolis_corridor_v06")))
-	root.set_meta("schema_version", 6)
+	root.set_meta("schema_version", int(packet.get("schema_version", 6)))
 	root.set_meta("packet_hash", str(packet.get("packet_hash", "")))
 	root.set_meta("fallback_v5_used", false)
 	if packet.has("revision"):
@@ -353,7 +354,8 @@ static func build_v6_composition_patch(
 		street_graph = packet["streets"] as Dictionary
 	elif packet.get("street_graph", null) is Dictionary:
 		street_graph = packet["street_graph"] as Dictionary
-	var street_net: Node3D = SeedStreetBuilder.build_street_network(street_graph, hydrator)
+	var survey := CivilWorks.index_survey(packet)
+	var street_net: Node3D = SeedStreetBuilder.build_street_network(CivilWorks.draw_graph(street_graph, survey), hydrator)
 	var streets_group: Node3D = street_net.get_node_or_null("ClimbingStreets") as Node3D
 	var bridges_group: Node3D = street_net.get_node_or_null("VaultedBridges") as Node3D
 	var street_stats: Dictionary = street_net.get_meta("stats", {}) as Dictionary
@@ -375,6 +377,10 @@ static func build_v6_composition_patch(
 	street_net.free()
 	total_tris += int(street_stats.get("triangle_count", 0))
 	total_colliders += int(street_stats.get("collider_count", 0))
+	var plinth_options := options.duplicate(false)
+	if packet.has("foundations"):
+		plinth_options["surveyed_foundations"] = survey.foundations
+	var mounted_ids := {}
 
 	# 2. Index solved buildings by block_id and route EVERY V6 block building through
 	#    SeedPlinthBuilder (ZERO 12-tri unrotated box plinth shortcut!) + shared-wall terrace merges.
@@ -451,7 +457,7 @@ static func build_v6_composition_patch(
 			blk_buildings,
 			wall_pal,
 			surface_obj,
-			options
+			plinth_options
 		)
 		var blk_plinth_group: Node3D = blk_plinth_res.get("node", null) as Node3D
 		if blk_plinth_group != null:
@@ -496,6 +502,7 @@ static func build_v6_composition_patch(
 			if int(packet.get("schema_version", 6)) >= 7 and (bool(pr.get("rejected", false)) or pr.get("node") == null):
 				continue
 			mounted_placements[pid] = true
+			mounted_ids[pid] = true
 			if not by_entry.has(eid):
 				by_entry[eid] = []
 			(by_entry[eid] as Array).append(bd)
@@ -656,6 +663,10 @@ static func build_v6_composition_patch(
 		})
 		block_count += 1
 
+	var works := CivilWorks.mount(root, survey, mounted_ids)
+	total_tris += works.triangle_count
+	total_colliders += works.collider_count
+
 	# 3. Vaulted monumental arcade retaining runs built via REAL 3D SeedArcadeBuilder
 	#    (merges packet.arcades + citadel.arcade_plinth_runs / vaultedArcadePlinths deduplicated by ID!)
 	var solved_citadel: Dictionary = packet.get("citadel", {}) as Dictionary if (packet.get("citadel", null) is Dictionary) else {}
@@ -800,15 +811,16 @@ static func build_v6_composition_patch(
 		"failing_placement_ids": failing_ids_sorted,
 		"unverified_macro_plinth_ids": unverified_macro_plinth_ids,
 		"shared_wall_merge_count": shared_wall_merges_all.size(),
+		"civil_works": works,
 		"box_plinth_count": 0,
 		"retaining_wall_count": arcade_run_count,
 		"retaining_buttress_count": arcade_bay_count,
 		"retaining_weep_hole_count": 0,
-		"street_edge_count": int(street_stats.get("street_edge_count", 0)),
-		"bridge_edge_count": int(street_stats.get("bridge_edge_count", 0)) + int(wf_stats.get("bridge_count", 0)),
+		"street_edge_count": int(street_stats.get("street_edge_count", 0)) + int(works.entrance_count),
+		"bridge_edge_count": int(street_stats.get("bridge_edge_count", 0)) + int(wf_stats.get("bridge_count", 0)) + int(works.deck_count),
 		"streets_by_kind": street_stats.get("by_kind", {}),
 		"stair_edge_count": int(street_stats.get("stair_edge_count", 0)),
-		"total_stair_steps": int(street_stats.get("total_stair_steps", 0)),
+		"total_stair_steps": int(street_stats.get("total_stair_steps", 0)) + int(works.stair_steps),
 		"hollow_aperture_count": hollow_apertures.size(),
 		"bridge_underpass_count": bridge_underpasses.size(),
 		"total_underpass_clearances": all_clearances.size(),
@@ -2608,7 +2620,12 @@ static func _build_v7_block_engineered_plinths(
 		if shared_sides_by_pid.has(pid):
 			p_opts["shared_wall_sides"] = shared_sides_by_pid[pid]
 
-		var res: Dictionary = SeedPlinthBuilder.build_engineered_building_plinth(bd, surface, null, p_opts)
+		var res: Dictionary
+		if options.has("surveyed_foundations"):
+			var plan: Dictionary = options.surveyed_foundations.get(pid, {})
+			res = SeedPlinthBuilder.build_surveyed_plinth(bd, plan, p_opts)
+		else:
+			res = SeedPlinthBuilder.build_engineered_building_plinth(bd, surface, null, p_opts)
 		by_pid[pid] = res
 		if bool(res.get("rejected", false)) or res.get("node", null) == null:
 			rejected_count += 1

@@ -2939,6 +2939,9 @@ impl<'a> CompiledWorldExclusions<'a> {
 
         // 0. Real v0.7 exclusion mask: paved roads, cobblestone plazas, retaining-wall footings,
         //    and water bodies / harbor datum.
+        if crate::world_gen::atlas::occupied(x, z, r) {
+            return ExclusionVerdict::Excluded(ExclusionReason::ProtectedVolume);
+        }
         let mask_verdict = self.exclusion_mask.evaluate_point(
             x,
             z,
@@ -3493,7 +3496,8 @@ fn collect_canopy_candidates(
             }
             let p_roll = u64_to_unit_f64(hash_cell(seed, salt, gx, gz, 2));
             let grove = grove_cluster_noise(seed, wx, wz);
-            let prob = (base_accept_prob * (0.68 + 0.32 * smoothstep_f64(0.18, 0.72, grove)))
+            let density = crate::world_gen::atlas::influence(wx, wz).scatter_scale;
+            let prob = (base_accept_prob * density * (0.68 + 0.32 * smoothstep_f64(0.18, 0.72, grove)))
                 .clamp(0.0, 0.98);
             if p_roll >= prob {
                 continue;

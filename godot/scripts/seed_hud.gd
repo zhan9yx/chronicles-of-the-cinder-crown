@@ -23,8 +23,13 @@ signal combat_mode_changed(in_combat: bool)
 signal end_turn_requested()
 signal character_customizer_confirmed(receipt: Dictionary)
 signal character_customizer_closed(committed: bool)
+signal field_book_action_requested(action: Dictionary)
+signal world_atlas_waypoint_changed(place: Dictionary)
 
 const CHARACTER_CUSTOMIZER_SCENE_PATH: String = "res://scenes/character_customizer.tscn"
+const FieldBookScript := preload("res://scripts/seed_field_book.gd")
+const WorldMapScript := preload("res://scripts/seed_world_map.gd")
+const EncounterPanelsScript := preload("res://scripts/seed_encounter_panels.gd")
 const MAX_LOG_LINES: int = 3
 const MAX_ACTIVE_POPUPS: int = 24
 
@@ -187,6 +192,7 @@ class MinimapCanvas extends Control:
 	var heading_deg: float = 0.0
 	var district_id: String = "hydro_mill"
 	var blips: Array[Dictionary] = []
+	var waypoint_offset: Variant = null
 
 	func _draw() -> void:
 		var sz: Vector2 = size
@@ -246,6 +252,17 @@ class MinimapCanvas extends Control:
 			else:
 				draw_circle(bpos, 3.4, CC_NIGHT)
 				draw_circle(bpos, 2.2, CC_OCHRE)
+		if waypoint_offset is Vector2:
+			var offset: Vector2 = (waypoint_offset as Vector2) / radar_range_m
+			var waypoint_pos: Vector2 = center + offset.limit_length(0.81) * map_r
+			draw_colored_polygon(PackedVector2Array([
+				waypoint_pos + Vector2.UP * 6.0, waypoint_pos + Vector2.RIGHT * 5.0,
+				waypoint_pos + Vector2.DOWN * 6.0, waypoint_pos + Vector2.LEFT * 5.0,
+			]), FIELD_OUTLINE)
+			draw_colored_polygon(PackedVector2Array([
+				waypoint_pos + Vector2.UP * 4.0, waypoint_pos + Vector2.RIGHT * 3.0,
+				waypoint_pos + Vector2.DOWN * 4.0, waypoint_pos + Vector2.LEFT * 3.0,
+			]), CC_OCHRE)
 
 		# Player directional chevron at center
 		var ang: float = deg_to_rad(heading_deg)
@@ -308,6 +325,11 @@ class FirstPersonReticleCanvas extends Control:
 var _root: Control = null
 var _popup_layer: Control = null
 var _panels: SeedGamePanels = null
+var _field_book: FieldBookScript
+var _world_map: WorldMapScript
+var _encounter_panels: EncounterPanelsScript
+var _field_book_profile: Dictionary = {}
+var _atlas_waypoint_position: Variant = null
 var _character_customizer: CharacterCustomizer = null
 var _customizer_open: bool = false
 var _bound_player: Node = null
@@ -509,19 +531,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var kev: InputEventKey = event as InputEventKey
 		if not kev.pressed or kev.echo:
 			return
-		if kev.physical_keycode == KEY_F3:
-			toggle_debug_telemetry()
-			get_viewport().set_input_as_handled()
-			return
-		if _customizer_open and kev.physical_keycode == KEY_ESCAPE:
-			close_character_customizer(true)
-			get_viewport().set_input_as_handled()
-			return
-		if _dialogue_open and kev.physical_keycode == KEY_ESCAPE:
-			close_npc_dialogue()
-			get_viewport().set_input_as_handled()
-			return
-		if not _customizer_open and _panels != null and _panels.handle_hotkey(kev.physical_keycode):
+		if handle_hotkey(kev.physical_keycode):
 			get_viewport().set_input_as_handled()
 			return
 		if not is_panel_open() and not _dialogue_open and not _customizer_open:
@@ -963,7 +973,10 @@ func handle_hotkey(keycode: Key) -> bool:
 	if _dialogue_open and keycode == KEY_ESCAPE:
 		close_npc_dialogue()
 		return true
-	if not _customizer_open and _panels != null:
+	if is_station_workshop_open() and keycode == KEY_ESCAPE:
+		close_station_workshop()
+		return true
+	if not _customizer_open and not _dialogue_open and not is_station_workshop_open() and _panels != null:
 		return _panels.handle_hotkey(keycode)
 	return false
 
@@ -972,6 +985,8 @@ func configure_districts(districts: Array[Dictionary]) -> void:
 	_district_entries = districts.duplicate(true)
 	if _panels != null:
 		_panels.configure_districts(_district_entries)
+	if _world_map != null:
+		_world_map.configure_districts(_district_entries)
 	_rebuild_compass_markers_from_districts()
 
 
@@ -1037,6 +1052,8 @@ func update_vitals(hp: float, max_hp: float, stamina: float, max_stamina: float,
 	if not _party_hp_bars.is_empty() and _party_hp_bars[0] != null:
 		_party_hp_bars[0].max_value = _max_hp_val
 		_party_hp_bars[0].value = clampf(_hp_val, 0.0, _max_hp_val)
+	if _field_book != null:
+		_field_book.update_vitals(hp, max_hp, stamina, max_stamina, mana, max_mana)
 
 
 func update_environment_and_buffs(
@@ -1130,8 +1147,43 @@ func update_minimap(
 			_minimap_canvas.district_id = _active_district_id
 			_minimap_canvas.blips = _minimap_blips
 			_minimap_canvas.queue_redraw()
-	if _panels != null and (district_changed or _panels.get_active_panel() == "map"):
+		_refresh_minimap_waypoint()
+	if _panels != null and district_changed:
 		_panels.set_active_district(_active_district_id, player_pos, _compass_heading_deg)
+	if _layout_viewport != Vector2.ZERO:
+		update_world_atlas_position(player_pos, heading_deg)
+
+
+func configure_world_atlas(atlas: Dictionary) -> void:
+	if _world_map != null:
+		_world_map.configure_atlas(atlas)
+
+
+func update_world_atlas_position(player_pos: Vector3, heading_deg: float) -> void:
+	if _world_map != null:
+		_world_map.set_player_pose(player_pos, heading_deg, _active_district_id)
+
+
+func get_world_atlas_waypoint() -> Dictionary:
+	return _world_map.get_waypoint() if _world_map != null else {}
+
+
+func _on_map_waypoint_selected(place: Dictionary) -> void:
+	_atlas_waypoint_position = place.get("world_position", null)
+	_refresh_minimap_waypoint()
+	world_atlas_waypoint_changed.emit(place)
+
+
+func _refresh_minimap_waypoint() -> void:
+	if _minimap_canvas == null:
+		return
+	var offset: Variant = null
+	if _atlas_waypoint_position is Vector3:
+		var relative: Vector3 = (_atlas_waypoint_position as Vector3) - _player_pos_cache
+		offset = Vector2(relative.x, relative.z)
+	if offset != _minimap_canvas.waypoint_offset:
+		_minimap_canvas.waypoint_offset = offset
+		_minimap_canvas.queue_redraw()
 
 
 func _refresh_hud_heading(heading_deg: float) -> void:
@@ -1274,8 +1326,19 @@ func show_dialogue(npc_data: Dictionary) -> void:
 
 
 func open_npc_dialogue(npc_data: Dictionary) -> void:
+	if is_panel_open():
+		close_panels()
+	if _customizer_open:
+		close_character_customizer(true)
+	var was_open: bool = _dialogue_open
 	_dialogue_context = npc_data.duplicate(true)
 	_dialogue_open = true
+	if _encounter_panels != null:
+		_encounter_panels.open_dialogue(npc_data)
+		_set_world_hud_visibility(false)
+		if not was_open:
+			modal_visibility_changed.emit(true, "dialogue")
+		return
 	_set_world_hud_visibility(false)
 	if _dialogue_panel != null:
 		_dialogue_panel.visible = true
@@ -1333,6 +1396,9 @@ func open_npc_dialogue(npc_data: Dictionary) -> void:
 func update_npc_dialogue_response(response_text: String, next_choices: Array = []) -> void:
 	if not _dialogue_open:
 		return
+	if _encounter_panels != null:
+		_encounter_panels.update_dialogue_response(response_text, next_choices)
+		return
 	if _dialogue_line_label != null and not response_text.strip_edges().is_empty():
 		_dialogue_line_label.text = _sanitize_quest_text(response_text)
 	if not next_choices.is_empty():
@@ -1349,12 +1415,17 @@ func update_npc_dialogue_response(response_text: String, next_choices: Array = [
 
 
 func close_npc_dialogue() -> void:
+	if not _dialogue_open:
+		return
 	_dialogue_open = false
 	_dialogue_context.clear()
 	_dialogue_choices.clear()
+	_set_world_hud_visibility(not is_panel_open() and not _customizer_open)
+	if _encounter_panels != null:
+		_encounter_panels.close()
+		modal_visibility_changed.emit(false, "dialogue")
 	if _dialogue_panel != null:
 		_dialogue_panel.visible = false
-	_set_world_hud_visibility(not is_panel_open() and not _customizer_open)
 
 
 func is_npc_dialogue_open() -> bool:
@@ -1362,12 +1433,16 @@ func is_npc_dialogue_open() -> bool:
 
 
 func get_dialogue_choice_count() -> int:
+	if _encounter_panels != null:
+		return _encounter_panels.get_dialogue_choice_count()
 	return _dialogue_choices.size()
 
 
 func trigger_dialogue_choice_index(idx_1_based: int) -> bool:
 	if not _dialogue_open:
 		return false
+	if _encounter_panels != null:
+		return _encounter_panels.trigger_dialogue_choice_index(idx_1_based)
 	var idx: int = idx_1_based - 1
 	if idx < 0 or idx >= _dialogue_choices.size():
 		return false
@@ -1520,9 +1595,79 @@ func get_station_info_text() -> String:
 	return _panels.get_station_info_text() if _panels != null else ""
 
 
+func enable_encounter_panels() -> void:
+	if _encounter_panels != null:
+		return
+	if _dialogue_open:
+		close_npc_dialogue()
+	_encounter_panels = EncounterPanelsScript.new()
+	add_child(_encounter_panels)
+	_encounter_panels.dialogue_choice_selected.connect(func(id: String, context: Dictionary) -> void: dialogue_choice_selected.emit(id, context))
+	_encounter_panels.craft_recipe_requested.connect(func(id: String) -> void: craft_recipe_requested.emit(id))
+	_encounter_panels.close_requested.connect(_close_encounter)
+
+
+func open_station_workshop(payload: Dictionary) -> void:
+	enable_encounter_panels()
+	if _dialogue_open:
+		close_npc_dialogue()
+	if _customizer_open:
+		close_character_customizer(true)
+	if _panels != null and _panels.is_panel_open():
+		_panels.close_panels()
+	var was_open: bool = is_station_workshop_open()
+	_encounter_panels.open_station(payload)
+	_set_world_hud_visibility(false)
+	if not was_open:
+		modal_visibility_changed.emit(true, "station_workshop")
+
+
+func update_station_workshop(payload: Dictionary) -> void:
+	if is_station_workshop_open():
+		_encounter_panels.update_station(payload)
+
+
+func show_station_craft_result(result: Dictionary) -> void:
+	if is_station_workshop_open():
+		_encounter_panels.show_craft_result(result)
+
+
+func close_station_workshop() -> void:
+	if not is_station_workshop_open():
+		return
+	var folio_open: bool = _panels != null and _panels.is_panel_open()
+	_set_world_hud_visibility(not folio_open and not _dialogue_open and not _customizer_open)
+	_encounter_panels.close()
+	modal_visibility_changed.emit(false, "station_workshop")
+
+
+func is_station_workshop_open() -> bool:
+	return _encounter_panels != null and _encounter_panels.is_station_open()
+
+
+func _close_encounter() -> void:
+	if _dialogue_open:
+		close_npc_dialogue()
+	else:
+		close_station_workshop()
+
+
 func update_inventory(inv: Dictionary, weapon_bonus_pct: int = 0) -> void:
 	if _panels != null:
 		_panels.update_inventory(inv, weapon_bonus_pct)
+	if _field_book != null:
+		_field_book.update_inventory(inv, weapon_bonus_pct)
+
+
+func update_field_book_profile(profile: Dictionary) -> void:
+	_field_book_profile = profile.duplicate(true)
+	if _field_book != null:
+		_field_book.update_profile(profile)
+
+
+func show_field_book_action_status(message: String) -> void:
+	if _field_book != null:
+		_field_book.set_action_status(message)
 
 
 func register_world_pack_content(pack_id: String, recipes: Array[Dictionary], quests: Array[Dictionary]) -> void:
@@ -1548,6 +1693,8 @@ func toggle_panel(panel_name: String) -> bool:
 		close_character_customizer(true)
 	if _dialogue_open:
 		close_npc_dialogue()
+	if is_station_workshop_open():
+		close_station_workshop()
 	return _panels.toggle_panel(panel_name)
 
 
@@ -1558,19 +1705,25 @@ func open_panel(panel_name: String) -> void:
 		close_character_customizer(true)
 	if _dialogue_open:
 		close_npc_dialogue()
+	if is_station_workshop_open():
+		close_station_workshop()
 	_panels.open_panel(panel_name)
 
 
 func close_panels() -> void:
+	if is_station_workshop_open():
+		close_station_workshop()
 	if _panels != null:
 		_panels.close_panels()
 
 
 func is_panel_open() -> bool:
-	return _panels.is_panel_open() if _panels != null else false
+	return is_station_workshop_open() or (_panels != null and _panels.is_panel_open())
 
 
 func get_active_panel() -> String:
+	if is_station_workshop_open():
+		return "station_workshop"
 	return _panels.get_active_panel() if _panels != null else ""
 
 
@@ -1693,6 +1846,15 @@ func get_hud_snapshot() -> Dictionary:
 		})
 
 	var cprof: Dictionary = _panels.get_character_profile() if _panels != null else {}
+	var panels_snapshot: Dictionary = _panels.get_panels_snapshot() if _panels != null else {
+		"available_panels": ["inventory", "character", "map", "journal", "workshop", "help"],
+	}
+	panels_snapshot["is_open"] = is_panel_open()
+	panels_snapshot["active_panel"] = get_active_panel()
+	panels_snapshot["world_atlas_waypoint"] = get_world_atlas_waypoint()
+	if _field_book != null and not _field_book_profile.is_empty():
+		panels_snapshot["equipment"] = _field_book.get_equipment()
+		panels_snapshot["character_profile"] = _field_book_profile.duplicate(true)
 	var combined_q: Array[Dictionary] = _get_combined_quests()
 	var quest_items: Array[Dictionary] = []
 	for q: Dictionary in combined_q:
@@ -1782,11 +1944,7 @@ func get_hud_snapshot() -> Dictionary:
 			"recent_popups": _recent_popup_records.duplicate(true),
 			"recent_logs": _log_entries.duplicate(),
 		},
-		"panels": _panels.get_panels_snapshot() if _panels != null else {
-			"is_open": false,
-			"active_panel": "",
-			"available_panels": ["inventory", "character", "map", "journal", "workshop", "help"],
-		},
+		"panels": panels_snapshot,
 		"camera": cam_info,
 		"viewmodel": vm_state,
 	}
@@ -2779,6 +2937,25 @@ func _build_game_panels() -> void:
 	_panels.equipment_changed.connect(func(s: String, item_id: String) -> void: equipment_changed.emit(s, item_id))
 	_panels.profession_changed.connect(_on_panel_profession_changed)
 
+	_field_book = FieldBookScript.new()
+	_field_book.display_font = _font_display
+	_field_book.copy_font = _font_copy
+	_field_book.hide()
+	_root.add_child(_field_book)
+	_field_book.action_requested.connect(func(action: Dictionary) -> void: field_book_action_requested.emit(action))
+	_world_map = WorldMapScript.new()
+	_world_map.display_font = _font_display
+	_world_map.copy_font = _font_copy
+	_world_map.hide()
+	_root.add_child(_world_map)
+	_world_map.waypoint_selected.connect(_on_map_waypoint_selected)
+	_world_map.fast_travel_requested.connect(_on_map_fast_travel_requested)
+
+
+func _on_map_fast_travel_requested(district_id: String) -> void:
+	close_panels()
+	district_fast_travel_requested.emit(district_id)
+
 
 func _seed_default_world_data() -> void:
 	_district_entries = [
@@ -2799,8 +2976,7 @@ func _seed_default_world_data() -> void:
 		{"id": "q_hydro_mill", "title": "重启水磨坊水轮", "detail": "开启水闸推动水轮磨粉，并用橡木水桶接水倒入蓝石槽", "completed": false},
 		{"id": "q_capital_tour", "title": "巡行灰帆港六大城区", "detail": "开启舆图浏览港湾、集市、公会台地与王城穹顶", "completed": false},
 	]
-	if _panels != null:
-		_panels.configure_districts(_district_entries)
+	configure_districts(_district_entries)
 	update_compass(18.0, _player_pos_cache)
 	update_minimap(_player_pos_cache, 18.0, _active_district_id, _minimap_blips)
 	_refresh_quest_tracker_card(_quests_cache)
@@ -2962,10 +3138,34 @@ func _on_hotbar_slot_clicked(slot_num: int) -> void:
 
 
 func _on_panels_visibility_changed(is_open: bool, panel_name: String) -> void:
-	if is_open and panel_name == "map":
-		_panels.set_active_district(_active_district_id, _player_pos_cache, _compass_heading_deg)
-	_set_world_hud_visibility(not is_open and not _dialogue_open and not _customizer_open)
+	if is_open:
+		match panel_name:
+			"inventory", "character":
+				_mount_live_panel(_field_book)
+				var avatar: Node3D = null
+				if is_instance_valid(_bound_player):
+					avatar = _bound_player.get_node_or_null("AvatarVisual") as Node3D
+				_field_book.open_page(panel_name, avatar, str(_field_book_profile.get("portrait_id", _active_race_id)))
+			"map":
+				_mount_live_panel(_world_map)
+				_world_map.open_atlas()
+	_set_world_hud_visibility(not is_open and not is_station_workshop_open() and not _dialogue_open and not _customizer_open)
 	modal_visibility_changed.emit(is_open, panel_name)
+
+
+func _mount_live_panel(page: Control) -> void:
+	var host: Control = _panels.get_active_panel_root()
+	if host == null:
+		return
+	for child: Node in host.get_children():
+		if child is Control and child != page:
+			(child as Control).hide()
+	var banner := host.get_parent().get_node_or_null("FreeportOmenBanner") as Control
+	if banner != null:
+		banner.hide()
+	if page.get_parent() != host:
+		page.reparent(host, false)
+	page.show()
 
 
 func _on_panel_profession_changed(kind: String, prof_id: String) -> void:

@@ -4694,6 +4694,7 @@ func _finalize_v5_staging_job(tkey: String) -> bool:
 		"vertex_count": vcount,
 		"triangle_count": tri_count,
 		"collider_triangle_count": col_tri_count,
+		"collider_tris": job["collider_tris"],
 		"est_bytes": est_bytes,
 		"is_sync": false,
 	}
@@ -4713,11 +4714,7 @@ func _finalize_v5_staging_job(tkey: String) -> bool:
 		if is_refined_job:
 			_v6_refined_swap_count += 1
 
-	var hkey: String = RELIEF_TILE_QUEUE_SCRIPT.habitat_key(tx, tz)
-	if _v5_dirty_habitat_keys.has(hkey):
-		_v5_dirty_habitat_keys.erase(hkey)
-		if _v5_micro_runtime != null and is_instance_valid(_v5_micro_runtime) and _v5_micro_runtime.has_method("reground_habitat_tile_v5"):
-			_v5_micro_runtime.call("reground_habitat_tile_v5", hkey, Callable(self, "_v5_habitat_support_callback"))
+	_reground_resident_habitat(tx, tz)
 	job.clear()
 	return true
 
@@ -4867,6 +4864,7 @@ func _install_v5_tile_atomic(pkt: Dictionary, nl_sig: String, is_sync: bool) -> 
 		"vertex_count": vcount,
 		"triangle_count": tri_count,
 		"collider_triangle_count": col_tri_count,
+		"collider_tris": collider_tris,
 		"est_bytes": est_bytes,
 		"is_sync": is_sync,
 	}
@@ -4884,14 +4882,16 @@ func _install_v5_tile_atomic(pkt: Dictionary, nl_sig: String, is_sync: bool) -> 
 		if is_refined_pkt:
 			_v6_refined_swap_count += 1
 
-	# Re-ground habitat on this tile if a terrain edit just swapped in fresh support
-	var hkey: String = RELIEF_TILE_QUEUE_SCRIPT.habitat_key(tx, tz)
-	if _v5_dirty_habitat_keys.has(hkey):
-		_v5_dirty_habitat_keys.erase(hkey)
-		if _v5_micro_runtime != null and is_instance_valid(_v5_micro_runtime) and _v5_micro_runtime.has_method("reground_habitat_tile_v5"):
-			_v5_micro_runtime.call("reground_habitat_tile_v5", hkey, Callable(self, "_v5_habitat_support_callback"))
-
+	_reground_resident_habitat(tx, tz)
 	return true
+
+
+func _reground_resident_habitat(tx: int, tz: int) -> void:
+	# A change of terrain LOD can move a root even when the edit revision is unchanged.
+	var hkey: String = RELIEF_TILE_QUEUE_SCRIPT.habitat_key(tx, tz)
+	_v5_dirty_habitat_keys.erase(hkey)
+	if _v5_loaded_habitat_keys.has(hkey) and is_instance_valid(_v5_micro_runtime) and _v5_micro_runtime.has_method("reground_habitat_tile_v5"):
+		_v5_micro_runtime.call("reground_habitat_tile_v5", hkey, Callable(self, "_v5_habitat_support_callback"))
 
 
 func _evict_v5_tile(tkey: String, count_stat: bool = true) -> bool:
@@ -4946,6 +4946,11 @@ func _verify_v5_underfoot_resident(focus_tile: Vector2i) -> bool:
 
 
 func _v5_habitat_support_callback(x: float, y: float, z: float) -> Dictionary:
+	if is_instance_valid(_v5_world_gen_node) and _v5_world_gen_node.has_method("sample_habitat_support_lod"):
+		var key: String = RELIEF_TILE_QUEUE_SCRIPT.tile_key(floori(x / CHUNK_SIZE_M), floori(z / CHUNK_SIZE_M))
+		if _v5_resident_tiles.has(key):
+			var resident: Dictionary = _v5_resident_tiles[key]
+			return _v5_world_gen_node.call("sample_habitat_support_lod", x, y, z, int(resident["lod"])) as Dictionary
 	var sup: Dictionary = sample_support_v5(Vector3(x, y, z), 12.0, 1.5)
 	if not bool(sup.get("found", false)):
 		sup = sample_support_v5(Vector3(x, y + 12.0, z), 48.0, 1.0)
@@ -5354,7 +5359,7 @@ func install_tile_packet_compat(pkt: Dictionary, allow_staged: bool = false) -> 
 	var staged: bool = false
 
 	# Zero-gap fast path: when upgrading/switching a resident tile whose authoritative multi-span
-	# collider is bit-for-bit identical (same LOD, same revision, same collider triangle count,
+	# collider is bit-for-bit identical (same LOD, same revision, same collider faces,
 	# live active StaticBody3D already in tree), swap ONLY the cached ArrayMesh in-place (~0.1ms,
 	# literally zero collider detachment!).
 	if _v5_resident_tiles.has(tkey):
@@ -5366,6 +5371,7 @@ func install_tile_packet_compat(pkt: Dictionary, allow_staged: bool = false) -> 
 			int(rec.get("lod", -1)) == lod
 			and int(rec.get("revision", -1)) == pkt_rev
 			and int(rec.get("collider_triangle_count", -1)) == col_tris
+			and rec.get("collider_tris", null) == col_v
 			and _is_body_collider_active(existing_body)
 			and existing_mi != null
 			and is_instance_valid(existing_mi)

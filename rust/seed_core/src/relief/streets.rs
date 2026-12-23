@@ -19,6 +19,8 @@ pub mod waterfront;
 
 pub use crate::city_routes::TravelMode;
 
+use super::columns::site_grading::{RoadPointQ, RoadSection, RoadTransitionProfile};
+use super::site_contract::SiteError;
 use super::composition_spec::CompositionSpec;
 use super::types::{
     AVATAR_MAX_STEP_Q, HARBOR_BRIDGE_NAV_CLEAR_Q, MIN_PEDESTRIAN_CLEARANCE_Q, MacroField,
@@ -28,6 +30,303 @@ use super::types::{
     StreetGraph, StreetKind, StreetNode, TerrainRevision, V05_GENERATOR_VERSION,
     V05_SITE_PLAN_VERSION, ViewCorridorSpec, meters_to_q, q_to_meters, quantize_step,
 };
+
+// ---------------------------------------------------------------------------
+// Capital street survey
+// ---------------------------------------------------------------------------
+
+/// Replace the contour search through the occupied guild lots with the west rim
+/// route. Keep both macro termini, freight access and the independent stair.
+pub(crate) fn align_capital_switchbacks(roads: &mut Vec<RoadSection>) -> Result<(), SiteError> {
+    if !roads
+        .iter()
+        .any(|r| r.id == "e_sw06_guild_h3_to_crescent_west")
+    {
+        return Ok(());
+    }
+    let points = |path: &[[f64; 3]]| {
+        path.iter()
+            .map(|&[x, y, z]| RoadPointQ::from_meters(x, y, z))
+            .collect::<Result<Vec<_>, _>>()
+    };
+    for r in roads.iter_mut() {
+        let path: &[[f64; 3]] = match r.id.as_str() {
+            "e_sw06_guild_h3_to_crescent_west" => &[
+                [-196., 54., -568.],
+                [-214., 55.5, -584.],
+                [-222., 62., -676.],
+                [-209., 70., -785.],
+                [-160., 78., -868.],
+            ],
+            "e_sw04_h3_to_guild_west_descent" => &[
+                [-196., 54., -568.],
+                [-234., 49., -556.],
+                [-238., 48.5, -560.],
+                [-232., 46., -580.],
+                [-196., 42., -580.],
+                [-140., 43.25, -580.],
+                [-140., 42., -590.],
+            ],
+            "e_ped_h3_to_guild_stairs" => &[
+                [-196., 54., -568.],
+                [-205., 51., -568.],
+                [-205., 48., -577.],
+                [-205., 45., -586.],
+                [-196., 42., -580.],
+                [-140., 43.25, -580.],
+                [-140., 42., -590.],
+            ],
+            "e_guild_west_to_l13" => &[
+                [-140., 42., -590.],
+                [-140., 43.25, -580.],
+                [-92., 44.375, -580.],
+                [-92., 48., -622.],
+                [-48., 44., -622.],
+                [-48., 42., -640.],
+            ],
+            _ => continue,
+        };
+        r.centerline = points(path)?;
+        r.profile = RoadTransitionProfile::RetainingShoulder;
+        r.transition_width_q = meters_to_q(1.)?;
+        r.validate()?;
+    }
+    // A masonry balcony crosses the lower shopping street without raising
+    // its paving or obstructing shop doors. The west landing has its own stair.
+    let stairs = RoadSection::new_stairs(
+        "e_guild_overlook_steps",
+        points(&[
+            [-196., 54., -568.],
+            [-198., 56., -574.],
+            [-198., 56., -576.],
+            [-198., 58., -580.5],
+            [-198., 58., -582.5],
+        ])?,
+        meters_to_q(3.)?,
+        meters_to_q(0.75)?,
+    );
+    let walk = RoadSection::new_bridge(
+        "e_guild_overlook_walk",
+        points(&[[-198., 58., -582.5], [-184., 58., -582.5]])?,
+        meters_to_q(4.5)?,
+        meters_to_q(1.25)?,
+        CART_MIN_CLEARANCE_Q,
+    );
+    let west_lane = RoadSection::new_surface(
+        "st_guild_west_lane",
+        points(&[
+            [-196., 42., -580.],
+            [-196., 45.5, -619.],
+            [-192., 46., -622.],
+        ])?,
+        meters_to_q(3.5)?,
+        RoadTransitionProfile::FlagstoneAlley,
+    );
+    for r in [stairs, walk, west_lane] {
+        r.validate()?;
+        roads.push(r);
+    }
+    Ok(())
+}
+
+fn street_xyz(p: &RoadPointQ) -> [Q; 3] {
+    [p.x_q, p.y_q, p.z_q]
+}
+
+pub(crate) fn sync_capital_streets(
+    streets: &mut StreetGraph,
+    roads: &[RoadSection],
+) -> Result<(), SiteError> {
+    for e in &mut streets.edges {
+        let Some(r) = roads.iter().find(|r| r.id == e.id) else {
+            continue;
+        };
+        let points: Vec<_> = r.centerline.iter().map(street_xyz).collect();
+        if points == e.waypoints_q {
+            continue;
+        }
+        r.validate()?;
+        e.waypoints_q = points;
+        e.horizontal_length_m = polyline_horizontal_length_m(&e.waypoints_q);
+        e.grade = e.elevation_delta_m.abs() / e.horizontal_length_m;
+        if e.kind == StreetKind::StairStreet {
+            e.stair_flights = build_stair_flights(
+                meters_to_q(e.elevation_delta_m.abs())?,
+                meters_to_q(e.horizontal_length_m)?,
+            )?;
+        }
+    }
+    // Frontage roads are polylines, not single graph edges: a shop entrance
+    // generally lands mid-segment. Split at these surveyed XYZs so the walk
+    // remains reachable from either direction without a cross-layer snap.
+    let mut nodes: BTreeMap<_, _> = streets
+        .nodes
+        .iter()
+        .map(|n| (n.position_q, n.id.clone()))
+        .collect();
+    let mut road_order: Vec<_> = roads
+        .iter()
+        .filter(|r| {
+            r.id.starts_with("st_")
+                || r.id.starts_with("approach/")
+                || r.id.starts_with("e_guild_overlook_")
+        })
+        .collect();
+    road_order.sort_by_key(|r| &r.id);
+    let landings: BTreeSet<_> = road_order
+        .iter()
+        .filter(|r| r.id.starts_with("approach/"))
+        .filter_map(|r| r.centerline.last().map(street_xyz))
+        .collect();
+    for road in road_order {
+        road.validate()?;
+        if road.id.starts_with("st_") {
+            let mut segment = 0;
+            for pair in road.centerline.windows(2) {
+                let a = street_xyz(&pair[0]);
+                let b = street_xyz(&pair[1]);
+                let len = horizontal_dist_m(a, b);
+                let mut cuts = vec![a, b];
+                for &p in &landings {
+                    let t = horizontal_dist_m(a, p) / len;
+                    // One fixed-point unit per axis of projection roundoff.
+                    if t > 0.
+                        && t < 1.
+                        && (0..3).all(|i| {
+                            (a[i].0 as f64 + (b[i].0 - a[i].0) as f64 * t - p[i].0 as f64).abs()
+                                <= 1.1
+                        })
+                    {
+                        cuts.push(p);
+                    }
+                }
+                cuts.sort_by(|p, q| horizontal_dist_m(a, *p).total_cmp(&horizontal_dist_m(a, *q)));
+                for pts in cuts.windows(2) {
+                    let id = if segment == 0 {
+                        road.id.clone()
+                    } else {
+                        format!("{}/{}", road.id, segment)
+                    };
+                    add_surveyed_edge(streets, &mut nodes, road, id, pts.to_vec())?;
+                    segment += 1;
+                }
+            }
+        } else {
+            add_surveyed_edge(
+                streets,
+                &mut nodes,
+                road,
+                road.id.clone(),
+                road.centerline.iter().map(street_xyz).collect(),
+            )?;
+        }
+    }
+    // The descent reaches the west lane before continuing to the old
+    // guild-west terminus. A shared XZ crossing alone is not a route: split
+    // the pedestrian link at this exact surveyed landing, keeping its far end.
+    if let Some(stair) = streets
+        .edges
+        .iter_mut()
+        .find(|e| e.id == "e_ped_h3_to_guild_stairs")
+    {
+        if let Some((cut, junction)) = stair
+            .waypoints_q
+            .iter()
+            .enumerate()
+            .skip(1)
+            .take(stair.waypoints_q.len().saturating_sub(2))
+            .find_map(|(i, p)| nodes.get(p).map(|node| (i, node.clone())))
+        {
+            let mut continuation = stair.clone();
+            continuation.id.push_str("/landing");
+            continuation.from_node = junction.clone();
+            continuation.waypoints_q.drain(..cut);
+            continuation.kind = StreetKind::NormalStreet;
+            continuation.owner_id = owner_id_for_kind(continuation.kind);
+            continuation.stair_flights.clear();
+            stair.to_node = junction;
+            stair.waypoints_q.truncate(cut + 1);
+            for e in [&mut *stair, &mut continuation] {
+                e.horizontal_length_m = polyline_horizontal_length_m(&e.waypoints_q);
+                e.elevation_delta_m =
+                    e.waypoints_q.last().unwrap()[1].to_meters() - e.waypoints_q[0][1].to_meters();
+                e.grade = e.elevation_delta_m.abs() / e.horizontal_length_m;
+            }
+            stair.stair_flights = build_stair_flights(
+                meters_to_q(stair.elevation_delta_m.abs())?,
+                meters_to_q(stair.horizontal_length_m)?,
+            )?;
+            streets.edges.push(continuation);
+        }
+    }
+    streets.nodes.sort_by(|a, b| a.id.cmp(&b.id));
+    streets.edges.sort_by(|a, b| a.id.cmp(&b.id));
+    validate_street_graph(streets)?;
+    Ok(())
+}
+
+fn add_surveyed_edge(
+    graph: &mut StreetGraph,
+    nodes: &mut BTreeMap<[Q; 3], String>,
+    road: &RoadSection,
+    id: String,
+    waypoints_q: Vec<[Q; 3]>,
+) -> Result<(), SiteError> {
+    let start = waypoints_q[0];
+    let end = *waypoints_q.last().unwrap();
+    if start == end {
+        return Ok(());
+    }
+    let mut join = |p: [Q; 3]| {
+        nodes
+            .entry(p)
+            .or_insert_with(|| {
+                let id = format!("junction/{}/{}/{}", p[0].0, p[1].0, p[2].0);
+                let tier = elevation_to_tier(p[1].to_meters());
+                let layer = road.layer;
+                graph.nodes.push(StreetNode {
+                    id: id.clone(),
+                    position_q: p,
+                    tier,
+                    layer,
+                    span_id: compute_street_node_span_id(&id, p, layer, tier),
+                    is_landing: true,
+                });
+                id
+            })
+            .clone()
+    };
+    let from_node = join(start);
+    let to_node = join(end);
+    let length = polyline_horizontal_length_m(&waypoints_q);
+    let dy = end[1].to_meters() - start[1].to_meters();
+    let stair_flights = if road.kind == StreetKind::StairStreet {
+        build_stair_flights(meters_to_q(dy.abs())?, meters_to_q(length)?)?
+    } else {
+        Vec::new()
+    };
+    graph.edges.push(StreetEdge {
+        id,
+        from_node,
+        to_node,
+        kind: road.kind,
+        width_q: road.width_q,
+        horizontal_length_m: length,
+        elevation_delta_m: dy,
+        grade: dy.abs() / length,
+        layer: road.layer,
+        allows_pedestrian: true,
+        allows_cart: road.id.starts_with("st_")
+            && road.width_q >= CART_MIN_WIDTH_Q
+            && road.kind.allows_cart()
+            && max_segment_grade(&waypoints_q) <= CART_MAX_GRADE + GRADE_EPS,
+        clearance_above_q: Q::MAX,
+        waypoints_q,
+        stair_flights,
+        owner_id: owner_id_for_kind(road.kind),
+    });
+    Ok(())
+}
 
 // ---------------------------------------------------------------------------
 // Engineering Constants

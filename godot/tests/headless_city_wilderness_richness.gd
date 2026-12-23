@@ -170,6 +170,8 @@ func _phase_1_verify_wilderness_dioramas_and_capital_prop_dresser() -> void:
 	_check(not structural.has("") and not refusal_codes.has("") and structural.size() == drawn.buildings.size() \
 			and structural.size() == total_decisions and planned_ids.size() == structural.size() and structural.has_all(planned_ids.keys()),
 			"Every placement has exactly one Rust seat decision and refusals carry a reason")
+	_check(rejected.is_empty() and refusal_codes.is_empty() and mounted_without_seat == 0 and visible_ids.size() == planned_ids.size(),
+			"All urban addresses must be physically seated and mounted, with no hidden refusals")
 	_summary["urban_seats"] = {
 		"planned": drawn.buildings.size(), "rejected": rejected.size(), "mounted": visible_ids.size(),
 		"rust_accepted": site.get("building_seats", []).size(), "rust_refusals": refusal_codes,

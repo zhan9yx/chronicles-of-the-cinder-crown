@@ -555,6 +555,7 @@ func open_station(
 	var prof_key: String = str(spec["profession"])
 	var prof_xp: int = int(_profession_xp.get(prof_key, 0))
 	var prof_level: int = 1 + (prof_xp / 100)
+	var tool_state: Dictionary = _tool_states.get(norm_type, {}) as Dictionary
 
 	var available_recipes: Array[Dictionary] = []
 	var rkeys: Array = RECIPES.keys()
@@ -564,17 +565,34 @@ func open_station(
 		if str(rec["station_type"]) != norm_type:
 			continue
 		var check_res: Dictionary = _check_recipe_requirements(rec, inventory, coins)
+		var tool_wear: int = _effective_tool_wear(rec)
+		var tool_ready: bool = int(tool_state.get("durability", 0)) >= tool_wear
+		var ingredients: Array[Dictionary] = []
+		var inputs: Dictionary = rec["inputs"] as Dictionary
+		for raw_id: Variant in inputs:
+			var item_id: String = str(raw_id)
+			var item_spec: Dictionary = COMMODITY_CATALOG.get(item_id, {}) as Dictionary
+			ingredients.append({
+				"item_id": item_id,
+				"name_zh": str(item_spec.get("name_zh", item_id)),
+				"required": int(inputs[raw_id]),
+				"in_inventory": int(inventory.get(_find_inventory_key(inventory, item_id), 0)),
+			})
 		available_recipes.append({
 			"recipe_id": str(rec["recipe_id"]),
 			"name_en": str(rec["name_en"]),
 			"name_zh": str(rec["name_zh"]),
 			"inputs": (rec["inputs"] as Dictionary).duplicate(true),
+			"ingredients": ingredients,
 			"output_item": str(rec["output_item"]),
 			"output_qty": int(rec["output_qty"]),
 			"coin_fee": int(rec["coin_fee"]),
-			"can_craft": bool(check_res["ok"]),
+			"can_craft": bool(check_res["ok"]) and tool_ready,
+			"blocked_reason": str(check_res["reason"]) if tool_ready else "tool_broken",
 			"missing": check_res["missing"],
+			"tool_wear": tool_wear,
 			"food_buff": (rec.get("food_buff", {}) as Dictionary).duplicate(true),
+			"effect": (rec.get("effect", {}) as Dictionary).duplicate(true),
 		})
 
 	var market_board: Array[Dictionary] = []
@@ -589,7 +607,7 @@ func open_station(
 		"profession": prof_key,
 		"profession_level": prof_level,
 		"profession_xp": prof_xp,
-		"tool_state": (_tool_states.get(norm_type, {}) as Dictionary).duplicate(true),
+		"tool_state": tool_state.duplicate(true),
 		"coins": coins,
 		"day": _current_day,
 		"weather": _current_weather,
@@ -618,8 +636,7 @@ func execute_recipe(
 		return {"ok": false, "reason": "free_recipe_rejected", "recipe_id": norm_id, "coins": coins}
 
 	var stype: String = str(rec["station_type"])
-	var tier_cfg: Dictionary = _get_estate_tier_cfg(_estate_tier)
-	var eff_wear: int = maxi(1, int(rec["tool_wear"]) - int(tier_cfg["wear_discount"]))
+	var eff_wear: int = _effective_tool_wear(rec)
 	var tool: Dictionary = _tool_states[stype] as Dictionary
 	if int(tool["durability"]) < eff_wear:
 		return {
@@ -1401,6 +1418,11 @@ func _apply_food_buff_and_sync(
 		"dining_synced": bool(dining_reply.get("ok", false)),
 		"status_synced": bool(status_reply.get("ok", false)),
 	}
+
+
+func _effective_tool_wear(rec: Dictionary) -> int:
+	var tier_cfg: Dictionary = _get_estate_tier_cfg(_estate_tier)
+	return maxi(1, int(rec["tool_wear"]) - int(tier_cfg["wear_discount"]))
 
 
 func _check_recipe_requirements(rec: Dictionary, inventory: Dictionary, coins: int) -> Dictionary:

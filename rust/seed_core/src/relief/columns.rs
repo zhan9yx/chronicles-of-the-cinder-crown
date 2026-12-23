@@ -625,6 +625,31 @@ pub fn build_columns_with_context(
     ctx: &DensityContext,
     revision: TerrainRevision,
 ) -> ColumnTile {
+    build_columns_with_site_context(
+        tile_x, tile_z, cell_size_m, cells_per_side, lod, field, basin, parcels, streets,
+        edits, plan, ctx, revision, None,
+    )
+}
+
+/// Use the installed engineered surface in the same pass as volumetric synthesis.
+/// Apply live terrain edits once, after assembling both terrain sources.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn build_columns_with_site_context(
+    tile_x: i32,
+    tile_z: i32,
+    cell_size_m: f64,
+    cells_per_side: u32,
+    lod: u8,
+    field: &OrographyField,
+    basin: Option<&BasinTile>,
+    parcels: Option<&ParcelSolution>,
+    streets: Option<&StreetGraph>,
+    edits: &[TerrainEditOp],
+    plan: &ReliefSitePlan,
+    ctx: &DensityContext,
+    revision: TerrainRevision,
+    grading: Option<&GradingPlan>,
+) -> ColumnTile {
     let Ok(mut tile) = ColumnTile::new(
         i64::from(tile_x),
         i64::from(tile_z),
@@ -652,6 +677,10 @@ pub fn build_columns_with_context(
     let tile_max_z = ((origin_cz + i64::from(cells_per_side)) as f64) * cell_size_m;
     let tile_bounds = [tile_min_x, tile_min_z, tile_max_x, tile_max_z];
     let half_cell = 0.5 * cell_size_m;
+    let grading = grading.filter(|g| {
+        tile_max_x >= g.bounds.min_x_q.to_meters() && tile_min_x <= g.bounds.max_x_q.to_meters()
+            && tile_max_z >= g.bounds.min_z_q.to_meters() && tile_min_z <= g.bounds.max_z_q.to_meters()
+    }).map(|g| (g.bounds, site_grading::TileGrading::new(g, tile_bounds)));
 
     // Vertical discretization step cleanly aligned across LOD 0 (0.5 m) and LOD 1 (1.0 m)
     // so `stitch_lod_border` sees crisp coplanar strata benches with zero vertical jitter.
@@ -710,10 +739,7 @@ pub fn build_columns_with_context(
             let gx = origin_cx + i64::from(lx);
             let wx = (gx as f64 + 0.5) * cell_size_m;
 
-            // 1. Sample macro orography (`WP-050-D`).
-            let mut macro_s = field.sample_macro(wx, wz);
-
-            // 2. Collect ProtectedVolumes overlapping this cell's XZ footprint.
+            // Collect ProtectedVolumes overlapping this cell's XZ footprint.
             let mut prot_intervals_q: Vec<(Q, Q)> = Vec::new();
             let mut canal_bed_y_m: Option<f64> = None;
             let mut protected_support_y_m: Option<f64> = None;
@@ -759,6 +785,29 @@ pub fn build_columns_with_context(
             }
             let is_protected_cell = !prot_intervals_q.is_empty();
 
+            // Test each cell, including tiles straddling the domain boundary. A coarse
+            // survey cannot replace a protected mill or a carved passage's actual roof.
+            let mut macro_s = field.sample_macro(wx, wz);
+            let mut graded = None;
+            if let Some((bounds, survey)) = &grading {
+                // Grid coordinates are bounded by the i32 tile range and finite LOD step.
+                let x = meters_to_q(wx).expect("finite tile x");
+                let z = meters_to_q(wz).expect("finite tile z");
+                if !is_protected_cell
+                    && !ctx.arches.iter().any(|a| a.contains_bounds_xz(wx, wz))
+                    && !ctx.sea_caves.iter().any(|c| c.contains_bounds_xz(wx, wz))
+                    && bounds.contains_point(super::site_contract::PointQ::new(x, z))
+                {
+                    let col = survey.bearing_column(x, z, bedrock_q)
+                        .expect("validated site must provide in-bounds bearing columns");
+                    if !ctx.needs_3d_column_sampling(wx, wz, &macro_s) {
+                        let _ = tile.set_column(lx, lz, col);
+                        continue;
+                    }
+                    graded = Some(col);
+                }
+            }
+
             // 3. Apply `Watershed` (`WP-050-E`) fluvial channel incision & riparian wetness
             //    (strictly disabled inside ProtectedVolumes!).
             let mut base_h = macro_s.elevation;
@@ -766,9 +815,14 @@ pub fn build_columns_with_context(
             if !is_protected_cell {
                 if let Some(bt) = basin {
                     if let Some((incision_m, basin_wet)) = sample_basin_bilinear(bt, wx, wz) {
+                        // Authored channels have already been incised by the atlas.
+                        let geo = crate::world_gen::atlas::influence(wx, wz);
+                        let incision_m = incision_m * (1.0 - geo.dry.max(geo.channel));
+                        let basin_wet = basin_wet * (1.0 - geo.dry as f32);
+                        in_river_bed = geo.channel > 0.75;
                         if incision_m > 0.05 {
                             base_h = (base_h - incision_m).max(DEFAULT_BEDROCK_FLOOR_M + 2.0);
-                            in_river_bed = incision_m >= 0.75;
+                            in_river_bed |= incision_m >= 0.75;
                         }
                         if basin_wet > macro_s.wetness {
                             macro_s.wetness = basin_wet.clamp(0.0, 1.0);
@@ -930,6 +984,15 @@ pub fn build_columns_with_context(
                 }
                 c
             };
+
+            // Keep actual undercuts, not the conservative bounding box of a cliff.
+            if let Some(survey) = graded {
+                if col.len() == 1 {
+                    col = survey;
+                }
+                let _ = tile.set_column(lx, lz, col);
+                continue;
+            }
 
             // 6. Stamp street decks, stepped stairways, and elevated ravine/canal bridges.
             if !local_streets.is_empty() {

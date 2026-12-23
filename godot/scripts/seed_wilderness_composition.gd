@@ -84,3 +84,170 @@ static func is_clear(point: Vector2, radius: float, clearings: Array, placed: Ar
 			if point.distance_to(closest) < radius + 1.0:
 				return false
 	return true
+
+
+## Roads are divided into small, independently streamed lengths. Shared mitres
+## keep both verges joined where the trade path turns through a village.
+static func road_sections(atlas: Dictionary, layer: String = "roads") -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for road: Dictionary in atlas.get(layer, []):
+		var points := PackedVector2Array()
+		for pair: Array in road.points:
+			points.append(Vector2(pair[0], pair[1]))
+		var sides := PackedVector2Array()
+		for i in points.size():
+			var before := points[maxi(0, i - 1)].direction_to(points[i])
+			var after := points[i].direction_to(points[mini(i + 1, points.size() - 1)])
+			var tangent := (before + after).normalized()
+			var correction := maxf(0.7, tangent.dot(after if after != Vector2.ZERO else before))
+			sides.append(Vector2(-tangent.y, tangent.x) * (0.5 * float(road.width_m) / correction))
+		for i in range(1, points.size()):
+			var length_m := points[i - 1].distance_to(points[i])
+			var n := ceili(length_m / 32.0)
+			for j in n:
+				var u := float(j) / n
+				var v := float(j + 1) / n
+				var a := points[i - 1].lerp(points[i], u)
+				var b := points[i - 1].lerp(points[i], v)
+				if absf((a.x + b.x) * 0.5) < 1100.0 and (a.y + b.y) * 0.5 > -3500.0:
+					continue # existing freeport streets own this corridor
+				result.append({
+					"id": "%s_%d_%d" % [road.id, i, j], "a": a, "b": b,
+					"side_a": sides[i - 1].lerp(sides[i], u),
+					"side_b": sides[i - 1].lerp(sides[i], v),
+					"marker": j % 3 == 1, "route": road.id, "river": layer == "rivers",
+				})
+	return result
+
+
+static func _lot(entry: String, x: float, z: float, yaw: float, role: String) -> Dictionary:
+	return {"entry": entry, "point": Vector2(x, z), "yaw": yaw, "role": role}
+
+
+## Keep the surveyed main street, lot boundaries and civic identity fixed.
+## The world seed is confined to cultivation, ecology and wilderness encounters.
+static func settlement(site: Dictionary, roads: Array, seed_value: int) -> Array[Dictionary]:
+	var center := Vector2(site.x, site.z)
+	var axis := Vector2.RIGHT
+	var nearest := INF
+	for section: Dictionary in roads:
+		var d := center.distance_to(Geometry2D.get_closest_point_to_segment(center, section.a, section.b))
+		if d < nearest:
+			nearest = d
+			axis = section.a.direction_to(section.b)
+	var town := str(site.kind) == "town"
+	var biome := str(site.biome_id)
+	var orchard := biome in ["wildflower_meadow", "whispering_forest", "marsh_fen"]
+	var lodge := "c7_town_housing_cottage_t1"
+	var trade := "c6_homeland_human_wheat_market_pavilion"
+	var landmark := "mc16_colonnaded_domed_civic_hall"
+	match biome:
+		"alpine_snowpeak":
+			lodge = "c6_guild_frontier_camp_cabin"
+			trade = "c3_gh_bld_shiprib_cantilever_sailor_inn"
+			landmark = "mc18_eastern_cliffside_keep_citadel"
+		"terracotta_canyon", "basalt_gorge":
+			trade = "c9_blp_reopened_hearth_smithy"
+			landmark = "mc17_twin_belfry_observatory_spire"
+		"whispering_forest":
+			trade = "c3_eb_bld_canopy_herb_tea_house"
+			landmark = "c9_fpt_grand_adventurers_guild"
+		"marsh_fen":
+			trade = "c8_shop_hundred_herb_apothecary"
+			lodge = "c6_homeland_harbor_shipwood_cot"
+		"highland_steppe":
+			trade = "c6_homeland_human_postroad_stable"
+	var lots: Array[Dictionary] = [
+		_lot("c7_town_civic_well_pavilion", 0, -14, 0, "civic"),
+		_lot("c7_town_market_stalls_t1", 0, 14, PI, "market"),
+		_lot(trade, -21, -16, 0, "trade"),
+		_lot("c8_shop_redbrick_hearth_bakery", 21, 16, PI, "trade"),
+		_lot("c7_town_housing_rowhouse_t2", 22, -16, 0, "housing"),
+		_lot(lodge, -22, 17, PI, "housing"),
+		_lot("c6_homeland_human_postroad_stable", -43, -15, 0, "stable"),
+		_lot("c9_blp_renewed_stone_watchtower", 44, 19, PI, "watch"),
+		_lot("c10_rdw_fourway_wood_signpost", -5, 7, PI, "sign"),
+		_lot("c10_urb_slanted_veggie_stall", 6, 8, PI, "stall"),
+		_lot("c10_urb_twinarm_iron_lamppost", -8, -8, 0, "lamp"),
+		_lot("c10_urb_twowheel_plank_handcart", 10, -10, 0.3, "stall"),
+	]
+	if not town:
+		lots.append(_lot(landmark, 0, -65, 0, "civic"))
+		for side: float in [-1.0, 1.0]:
+			lots.append(_lot("mc12_corner_inn_and_guildhouse", 48 * side, -44, 0, "trade"))
+			lots.append(_lot("mc17_twin_belfry_observatory_spire", 70 * side, -71, 0, "watch"))
+			lots.append(_lot("c9_fpt_skylit_market_arcade", 71 * side, 31, PI, "market"))
+			for i in 4:
+				lots.append(_lot("mc11_lower_town_arcaded_shophouse", side * (36 + i * 19), 58, PI, "housing"))
+				lots.append(_lot("c7_town_housing_rowhouse_t2", side * (39 + i * 18), -95, 0, "housing"))
+	# Farmsteads face inward onto an orchard and a kitchen garden. Fence ends
+	# leave an open lane from the stable for livestock, people and carts.
+	lots.append(_lot("c9_blp_windmill_granary_estate" if orchard else lodge, 0, 53, PI, "farmhouse"))
+	lots.append(_lot("c10_frm_castiron_lever_pump_well", 6, 36, PI, "farm"))
+	lots.append(_lot("c6_home_hay_feeding_trough", -10, 35, PI, "farm"))
+	for i in 5:
+		lots.append(_lot("c10_frm_crossed_log_corral_fence", -10 - i * 2.44, 30, 0, "farm"))
+		lots.append(_lot("c10_frm_field_stone_drain_ditch", 9, 32 + i * 1.66, 0, "farm"))
+	for i in 3:
+		lots.append(_lot("c2_fauna_highland_wool_sheep", -14 - i * 3, 35 + i % 2 * 4, float(i) * 1.3, "pasture"))
+		if orchard:
+			lots.append(_lot("c6_home_red_apple_tree", 13 + i * 6, 45, 0.2 * i, "orchard"))
+	if orchard:
+		for row in 3:
+			for col in 6:
+				var flowering := ((seed_value ^ int(site.x)) + row) % 3 == 0
+				lots.append(_lot("c10_urb_claypot_geranium_box" if flowering else "c6_home_herb_wood_planter",
+					12 + col * 1.8, 32 + row * 2.2, 0, "garden"))
+	for lot: Dictionary in lots:
+		lot.point = center + lot.point.rotated(axis.angle())
+		lot.yaw -= axis.angle()
+	return lots
+
+
+static func _cluster_mix(cell: Vector2i, seed_value: int) -> int:
+	# At most one compact scene per two-by-two group, with its entire footprint
+	# inside the owning 64 m cell. Never compete with the exterior solver's camp.
+	var region := Vector2i(floori(cell.x / 2.0), floori(cell.y / 2.0))
+	var mix := ((region.x * 73856093) ^ (region.y * 19349663) ^ (seed_value * 83492791)) & 0x7fffffff
+	mix = ((mix ^ (mix >> 16)) * 2246822519) & 0x7fffffff
+	if cell != region * 2 + Vector2i(mix & 1, (mix >> 1) & 1) or is_camp_cell(cell, seed_value):
+		return -1
+	return mix
+
+
+static func is_cluster_cell(cell: Vector2i, seed_value: int) -> bool:
+	return _cluster_mix(cell, seed_value) >= 0
+
+
+static func wild_cluster(cell: Vector2i, seed_value: int, biome: String) -> Array[Dictionary]:
+	var mix := _cluster_mix(cell, seed_value)
+	if mix < 0:
+		return []
+	var anchor := (Vector2(cell) + Vector2(0.5, 0.5)) * 64.0
+	var angle := float((mix >> 2) % 360) * PI / 180.0
+	var entries: Array[String]
+	match biome:
+		"alpine_snowpeak":
+			entries = ["c11_trp_icecavern_stove_felt_tent", "c10_alp_heavy_snow_tower_fir",
+				"c10_rdw_mountain_windbreak_hearth", "c11_trp_expedition_two_wheel_cart"]
+		"highland_steppe":
+			entries = ["c10_run_broken_pillar_colonnade", "c10_bir_golden_autumn_sugar_maple",
+				"c4_wildlife_deer", "c10_run_weathered_saint_statue"]
+		"terracotta_canyon", "basalt_gorge":
+			entries = ["c8_lnd_windcarved_natural_arch", "c8_lnd_basalt_pillar_cluster",
+				"c10_dsv_hematite_vein_outcrop", "c10_alp_wind_eroded_shale_outcrop"]
+		"whispering_forest":
+			entries = ["c10_run_vine_broken_belfry", "c10_bir_twin_trunk_silverbirch",
+				"c10_bir_broadleaf_wood_fern_clump", "c10_bir_crimson_five_lobe_maple"]
+		"marsh_fen", "coastal_bay":
+			entries = ["c10_bir_waterside_weeping_willow", "c10_run_ancient_aqueduct_pier",
+				"c10_bir_bluebell_meadow_tuft", "c10_bir_broadleaf_wood_fern_clump"]
+		_:
+			entries = ["c1_biome_morningstar_chalk_escarpment", "c10_alp_cliff_welcome_pine",
+				"c10_bir_clover_wildflower_sward", "c2_fauna_forest_sika_deer"]
+	var positions := [Vector2(-4, -3), Vector2(8, -5), Vector2(2, 6), Vector2(-7, 8)]
+	var lots: Array[Dictionary] = []
+	for i in entries.size():
+		var point := anchor + (positions[i] as Vector2).rotated(angle)
+		lots.append(_lot(entries[i], point.x, point.y, -angle + i * 0.23, "wilderness"))
+	return lots

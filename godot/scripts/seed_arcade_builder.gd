@@ -494,6 +494,93 @@ static func build_arcade_run(run: Dictionary, materials: Dictionary = {}) -> Dic
 	}
 
 
+## Linked belfry stages. All dimensions are measured in metres in the local masonry
+## frame. An open, four-pier saddle carries the load around a hall's pitched roof
+## down to its floor instead of balancing a tower on the tip of a dome.
+static func build_belfry_stage(sid: String, role: String, seat: AABB, pier_y: float) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ctx := {
+		"rock_ctx": {"has_contact": false}, "masonry_min_y": INF, "degenerate_skipped": 0,
+		"voussoir_total_count": 0, "keystone_count": 0,
+	}
+	var palette: Dictionary = _resolve_stone_palette(0, seat.position.y, seat.end.y, "acropolis")
+	var stone: Color = palette["stone"]
+	var trim: Color = palette["trim"]
+	var width: float = seat.size.x
+	var depth: float = seat.size.z
+	var height: float = seat.size.y
+	var gallery: bool = role == "roof_gallery"
+	var pier_w: float = minf(width, depth) * (0.06 if gallery else 0.125)
+	var bearing_drop: float = maxf(0.0, seat.position.y - pier_y)
+	var finial: bool = role == "spire_crown"
+	var footing: bool = role == "vaulted_footing"
+	var shallow: bool = footing and height < 4.0
+	var head: float = height * 0.37 if finial else height
+	var stages: int = maxi(1, roundi(head / 10.0))
+	var stage_h: float = head / stages
+	var cap: float = minf(1.0, stage_h * 0.115)
+	var tag := Vector2(6.0, 0.0)
+	# Four continuous corner piers, cross-tied at each floor and at the upper seat.
+	for dx: float in [-1.0, 1.0]:
+		for dz: float in [-1.0, 1.0]:
+			var corner := Vector3(dx * (width - pier_w) * 0.5, (head - bearing_drop) * 0.5, dz * (depth - pier_w) * 0.5)
+			_append_ashlar_box(st, Transform3D(Basis.IDENTITY, corner), Vector3(pier_w, head + bearing_drop, pier_w), stone, tag, 1.0, ctx)
+	for i: int in range(stages + 1):
+		var y: float = cap * 0.5 if i == 0 else i * stage_h - cap * 0.5
+		_append_ashlar_box(st, Transform3D(Basis.IDENTITY, Vector3.UP * y), Vector3(width, cap, depth), trim, Vector2(9.0, 0.5), 1.0, ctx)
+	# Recessed stair core, pierced arcades and individually cut arch stones on all four sides.
+	if shallow:
+		_append_ashlar_box(st, Transform3D(Basis.IDENTITY, Vector3.UP * head * 0.5),
+			Vector3(width - 0.35, head - cap, depth - 0.35), stone, tag, 1.0, ctx)
+	elif not finial and not gallery:
+		_append_ashlar_box(st, Transform3D(Basis.IDENTITY, Vector3.UP * head * 0.5),
+			Vector3(width * 0.56, head - cap, depth * 0.56), palette["soffit"], tag, 0.88, ctx)
+	for side: int in range(0 if shallow else 4):
+		var frame := Basis(Vector3.UP, side * PI * 0.5)
+		var span: float = (width if side % 2 == 0 else depth) - 2.0 * pier_w
+		var wall_z: float = (depth if side % 2 == 0 else width) * 0.5 - pier_w * 0.55
+		var bays: int = maxi(1, roundi(span / (7.0 if gallery else 5.0)))
+		var pitch: float = span / bays
+		var jamb: float = pitch * 0.19
+		for k: int in range(1, bays):
+			var axis: Vector3 = frame * Vector3(pitch * k - span * 0.5, head * 0.5, wall_z)
+			_append_ashlar_box(st, Transform3D(frame, axis), Vector3(jamb, head, pier_w * 0.75), stone, tag, 1.0, ctx)
+		for k: int in range(bays):
+			var axis: Vector3 = frame * Vector3(pitch * (k + 0.5) - span * 0.5, 0.0, wall_z)
+			for floor_i: int in range(stages):
+				var crown: float = (floor_i + 1) * stage_h - cap - jamb * 0.35
+				_append_voussoir_arch_ring(st, st, st, axis, frame.x, frame.z,
+					(pitch - jamb) * 0.5, crown - stage_h * 0.32, crown, jamb * 0.5,
+					0.18, pier_w * 0.36, -pier_w * 0.36, 7, "pointed", true, false,
+					stone, trim, palette["soffit"], 6.0, ctx)
+	if finial:
+		# Slate courses taper to a copper ridge. Each course rests on the one below.
+		var courses: int = ceili((height - head) / 0.65)
+		var rise: float = (height - head) / courses
+		for i: int in range(courses):
+			var t: float = float(i) / courses
+			var r: float = 0.05 + 0.95 * pow(1.0 - t, 1.4)
+			var slate := Color(0.25, 0.33, 0.38).lightened(0.04 * (i % 3))
+			var pos: Vector3 = Vector3.UP * (head + (i + 0.5) * rise)
+			_append_ashlar_box(st, Transform3D(Basis.IDENTITY, pos), Vector3(width * r, rise, depth * r),
+				Color(0.70, 0.48, 0.24) if i >= courses - 2 else slate, tag, 1.0, ctx)
+	st.index()
+	var mi := MeshInstance3D.new()
+	mi.name = SeedPlinthBuilder.sanitize_node_name("Belfry_" + sid)
+	mi.position = Vector3(seat.get_center().x, seat.position.y, seat.get_center().z)
+	mi.mesh = st.commit()
+	mi.material_override = _resolve_material({}, [], 6.0, 0, 0.72)
+	mi.set_meta("structure_id", sid)
+	mi.set_meta("is_citadel", not footing)
+	mi.set_meta("relief_category", "retaining" if footing else "landmark")
+	if footing:
+		mi.set_meta("arcade_articulated", not shallow)
+		mi.create_trimesh_collision()
+	mi.set_meta("keystone_count", ctx["keystone_count"])
+	return mi
+
+
 ## Convenience wrapper returning the built Node3D directly (with all diagnostics and
 ## passable_openings stored in node metadata).
 static func build_arcade_run_node(run: Dictionary, materials: Dictionary = {}) -> Node3D:

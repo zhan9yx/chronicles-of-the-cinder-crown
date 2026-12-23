@@ -1533,6 +1533,15 @@
       ],
       "wings": [
         {
+          "id": "wing_west_minster",
+          "role": "council_wing",
+          "positionXYZ": [111, 136, -1098],
+          "sizeM": [40, 36, 32],
+          "rotationDeg": 0,
+          "roofPalette": "aldermere_slate_blue_spires",
+          "assetId": "mc16_colonnaded_domed_civic_hall"
+        },
+        {
           "id": "wing_council_west_hall",
           "role": "council_wing",
           "positionXYZ": [264.0, 136.0, -1134.0],
@@ -1571,7 +1580,7 @@
         {
           "id": "wing_keep_curtain_gallery",
           "role": "bastion_curtain",
-          "positionXYZ": [484.0, 152.0, -1172.0],
+          "positionXYZ": [484.0, 152.0, -1204.0],
           "sizeM": [48.0, 32.0, 40.0],
           "rotationDeg": 0.0,
           "roofPalette": "aldermere_slate_blue_spires",
@@ -1579,6 +1588,15 @@
         }
       ],
       "secondaryTowers": [
+        {
+          "id": "twr_west_minster_belfry",
+          "role": "secondary_belfry",
+          "positionXYZ": [111, 205, -1098],
+          "baseRadiusM": 10,
+          "heightM": 55,
+          "spirePalette": "aldermere_slate_blue_spires",
+          "assetId": "mc17_twin_belfry_observatory_spire"
+        },
         {
           "id": "twr_acropolis_high_crown_spire",
           "role": "crown_spire",

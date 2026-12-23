@@ -1203,8 +1203,10 @@ fn eval_ridge_core(x: f64, z: f64, seed: u64) -> RidgeCoreEval {
         strata_alpha,
     );
 
+    // Apply before finite differences so normals and the support query see the same cuts.
+    let atlas = crate::world_gen::atlas::influence(x, z);
     RidgeCoreEval {
-        elevation_m: h_stratified,
+        elevation_m: atlas.height(h_stratified),
         base_elevation_m,
         spine_elevation_m: spine_sum_m * land_w,
         river_valley_depth_m,
@@ -1260,7 +1262,8 @@ fn eval_ridge_forest_belt(
 
     // Keep natural clearings / canopy cluster gaps matching WP-070-N 55%-80% natural stand closure
     let stand_patch = (0.52 + 0.36 * grove_n + 0.18 * cluster_n).clamp(0.0, 1.0);
-    let coverage = (low_ramp * high_fade * slope_ok * snow_ok * rock_damp * stand_patch)
+    let density = crate::world_gen::atlas::influence(x, z).scatter_scale;
+    let coverage = (low_ramp * high_fade * slope_ok * snow_ok * rock_damp * stand_patch * density)
         .clamp(0.0, 0.92);
 
     if coverage < 0.04 {
@@ -2235,14 +2238,15 @@ fn eval_point_core(
         .max(climate_wet)
         .clamp(0.0, 1.0) as f32;
 
+    let atlas = crate::world_gen::atlas::influence(x, z);
     CoreEval {
-        elevation: h_stratified,
+        elevation: atlas.height(h_stratified),
         ridge_weight: ridge_weight.clamp(0.0, 1.0) as f32,
-        cliff_mask: cliff_mask.clamp(0.0, 1.0) as f32,
+        cliff_mask: (cliff_mask.clamp(0.0, 1.0) * (1.0 - atlas.dry)) as f32,
         lithology,
         fault_offset: fault_offset as f32,
         strata_phase,
-        wetness,
+        wetness: atlas.wetness(f64::from(wetness)) as f32,
         boundary_mode,
         explicit_boundary_locked,
     }

@@ -12,6 +12,9 @@ use crate::terrain_blend::{
 use crate::voxel_field::{VoxelCell, VoxelField};
 use serde::{Deserialize, Serialize};
 
+#[path = "world_atlas.rs"]
+pub mod atlas;
+
 /// Canonical water surface elevation in M1 integer voxel coordinates.
 pub const WATER_LEVEL_Y: i32 = 4;
 
@@ -384,6 +387,7 @@ impl CapitalGradingField {
         half_cell_pad_m: f64,
     ) -> GradedTerrainPoint {
         if self.is_outside_influence(wx, wz, half_cell_pad_m) {
+            let road = atlas::influence(wx, wz).road_weight as f32;
             let slope_deg = raw_slope.atan().to_degrees();
             let shore_w = if raw_h <= 2.5 && raw_h >= -2.5 {
                 (1.0 - smoothstep(0.0, 2.5, raw_h.abs())) as f32
@@ -391,7 +395,9 @@ impl CapitalGradingField {
                 0.0
             };
             let cliff_w = smoothstep(26.0, 38.0, slope_deg) as f32;
-            let dom = if raw_h < -0.2 {
+            let dom = if road > 0.5 {
+                GroundMaterial::StoneCobble
+            } else if raw_h < -0.2 {
                 GroundMaterial::WetSilt
             } else if shore_w > 0.45 {
                 GroundMaterial::ShoreSand
@@ -406,7 +412,7 @@ impl CapitalGradingField {
                 in_capital_bounds: false,
                 apron_blend: 0.0,
                 terrace_blend: 0.0,
-                road_blend: 0.0,
+                road_blend: road,
                 quay_blend: 0.0,
                 cliff_blend: cliff_w,
                 shore_blend: shore_w,
@@ -879,6 +885,12 @@ fn fbm_2d(s_lo: u32, s_hi: u32, wx: f64, wz: f64, base_scale: f64, octaves: u32,
 /// and all 4 rings of `Horizon` so near chunks (`1m`/`2m`) and far rings (`4m`/`16m`/`48m`)
 /// stitch seamlessly from `0m` out to `4500m+`.
 pub fn evaluate_multi_noise_terrain(seed: u64, wx: f64, wz: f64) -> MultiNoiseSample {
+    let mut sample = natural_terrain(seed, wx, wz);
+    atlas::influence(wx, wz).apply(&mut sample);
+    sample
+}
+
+fn natural_terrain(seed: u64, wx: f64, wz: f64) -> MultiNoiseSample {
     let s_lo = (seed & 0xFFFF_FFFF) as u32;
     let s_hi = ((seed >> 32) & 0xFFFF_FFFF) as u32;
 
@@ -1170,14 +1182,21 @@ fn classify_multi_biomes(
 
     let inv = if exp_sum > 1e-12 { 1.0 / exp_sum } else { 1.0 };
     let mut weights = [0.0_f32; MULTI_BIOME_COUNT];
+    for i in 0..MULTI_BIOME_COUNT {
+        weights[i] = (exps[i] * inv) as f32;
+    }
+    rank_biomes(weights)
+}
+
+fn rank_biomes(
+    weights: [f32; MULTI_BIOME_COUNT],
+) -> ([f32; MULTI_BIOME_COUNT], MultiBiomeId, MultiBiomeId, f32) {
     let mut best_i = 1_usize;
     let mut best_w = -1.0_f32;
     let mut second_i = 1_usize;
     let mut second_w = -1.0_f32;
 
-    for i in 0..MULTI_BIOME_COUNT {
-        let w = (exps[i] * inv) as f32;
-        weights[i] = w;
+    for (i, &w) in weights.iter().enumerate() {
         if w > best_w {
             second_w = best_w;
             second_i = best_i;
@@ -1717,8 +1736,8 @@ impl WorldGen {
     /// Evaluate the v0.5.0 macro orography field (`seed_core::relief::orography`) using this
     /// generator's `world_seed` and an authoritative v0.5 [`crate::relief::ReliefSitePlan`].
     ///
-    /// Leaves all legacy v0.4 `evaluate_multi_noise_terrain`, `sample_height`, `sample_biome`,
-    /// and `sample_graded_chunk_grid` paths 100% bit-exact unchanged for legacy saves.
+    /// The regional atlas shapes both relief and multi-noise surfaces outside the pilot.
+    /// The original capital terrain and M1 terrace reserve retain their existing grading.
     #[inline]
     pub fn sample_v05_macro(
         &self,
