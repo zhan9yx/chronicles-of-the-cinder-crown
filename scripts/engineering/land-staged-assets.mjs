@@ -44,6 +44,7 @@ export const IGNORED_UNTRACKED_PREFIXES = Object.freeze([
   'scratch/',
   'node_modules/',
   'dist-pages/',
+  'visual_targets/',
 ]);
 
 export const PROTECTED_PATH_PREFIXES = Object.freeze([
