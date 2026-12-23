@@ -1635,7 +1635,8 @@ function buildSpringGoldWheatPlot(id, ctx) {
   g.box(2, 0, 77, 93, 8, 81, clayBund);
   g.box(2, 0, 2, 6, 8, 81, clayBund);
   g.box(89, 0, 2, 93, 8, 81, clayBund);
-  g.box(8, 5, 71, 87, 6, 75, springWater);
+  // Empty closed irrigation channel carved into clay-bunded loam base (runtime fluid container)
+  g.clearBox(8, 5, 71, 87, 6, 75);
 
   // Five ploughed soil ridges & dense swaying green-culm to golden-bearded-ear wheat waves
   const rowZs = [14, 26, 38, 50, 62];
@@ -1669,7 +1670,28 @@ function buildSpringGoldWheatPlot(id, ctx) {
     strand(g, [[81, 43, 71], [81 + dx, 43 + dy, 72]], dy > 0 ? breamCrimson : strawMulch, 1);
   }
 
-  return finalizeFlora(id, g, ctx);
+  _w23aAttachAndPrune26(g);
+  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (y > 35 && r > 155 && r > gr + 55) return 'cloth';
+    if (y > 10 && r > 155 && gr > 118 && (b < 115 || r > 220)) return 'crop_grain';
+    if (gr > r + 6 && gr > b + 4) return 'foliage_leaf';
+    if (y > 8 && x >= 78 && z >= 62 && r > gr + 14 && r > 80 && r < 215) return 'timber';
+    return 'soil_loam';
+  });
+  const handle = finalizeFlora(id, g, ctx);
+  if (handle && typeof handle === 'object') {
+    handle.fluidContainers = Object.freeze([
+      Object.freeze({
+        id: 'wheat_irrigation_channel',
+        kind: 'irrigation_furrow',
+        fluidType: 'water',
+        bounds: Object.freeze({ min: [-1.04, 0.13, 0.754], max: [1.014, 0.208, 0.858] }),
+        fillRatioDefault: 0,
+        dryShell: true,
+      }),
+    ]);
+  }
+  return handle;
 }
 
 /**
@@ -1720,6 +1742,14 @@ function buildCrispWhiteRadish(id, ctx) {
   strand(g, [[78, 28, 65], [82, 38, 67]], radishWhite, 3);
   strand(g, [[82, 38, 67], [86, 49, 70]], sproutLime, 2);
 
+  _w23aAttachAndPrune26(g);
+  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (r > 180 && gr > 180 && b > 175 && y > 8) return 'crop_fruit';
+    if (gr > r + 6 && gr > b + 4) return 'foliage_leaf';
+    if (r > gr + 14 && r > 120 && y > 12 && x >= 62 && z >= 49) return 'bamboo';
+    if (r > gr + 14 && r > 80 && y > 10) return 'timber';
+    return 'soil_loam';
+  });
   return finalizeFlora(id, g, ctx);
 }
 
@@ -1783,6 +1813,15 @@ function buildPurplePeaTrellis(id, ctx) {
   lathe(g, 80, 48, [[6, 5], [15, 6]], oakTimber);
   lathe(g, 80, 48, [[13, 4.8], [14, 4.8]], springWater);
 
+  _w23aAttachAndPrune26(g);
+  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (y > 12 && b > gr + 10 && r > 95) return 'petal_blossom';
+    if (y > 14 && r > 190 && gr > 180 && b > 170) return 'petal_blossom';
+    if (gr > r + 6 && gr > b + 4 && y > 10) return 'foliage_leaf';
+    if (y > 8 && r > gr + 10 && r > 95 && b < 105) return 'bamboo';
+    if (y <= 14 && b >= gr && gr >= r && b - r <= 40) return 'stone';
+    return 'soil_loam';
+  });
   return finalizeFlora(id, g, ctx);
 }
 
@@ -2158,4 +2197,136 @@ export function upgradeSlowLifePart2Entry(entry) {
     overrides.colliders = colliders;
   }
   return upgrade(entry, cfg.build, cfg.vs, cfg.span, overrides);
+}
+
+
+function _w23aAttachAndPrune26(g) {
+  const { dimX, dimY, dimZ, _strideY, _strideZ, cells } = g;
+  const total = cells.length;
+  const visited = new Uint8Array(total);
+  const components = [];
+  const queue = [];
+
+  for (let i = 0; i < total; i += 1) {
+    if (cells[i] === 0 || visited[i]) continue;
+    visited[i] = 1;
+    let head = 0;
+    queue.length = 0;
+    queue.push(i);
+    let minY = dimY;
+    while (head < queue.length) {
+      const cur = queue[head++];
+      const y = (cur / _strideY) | 0;
+      if (y < minY) minY = y;
+      const rem = cur - y * _strideY;
+      const z = (rem / _strideZ) | 0;
+      const x = rem - z * _strideZ;
+      for (let dy = -1; dy <= 1; dy += 1) {
+        const ny = y + dy;
+        if (ny < 0 || ny >= dimY) continue;
+        const yOff = ny * _strideY;
+        for (let dz = -1; dz <= 1; dz += 1) {
+          const nz = z + dz;
+          if (nz < 0 || nz >= dimZ) continue;
+          const yzOff = yOff + nz * _strideZ;
+          for (let dx = -1; dx <= 1; dx += 1) {
+            if (dx === 0 && dy === 0 && dz === 0) continue;
+            const nx = x + dx;
+            if (nx < 0 || nx >= dimX) continue;
+            const ni = yzOff + nx;
+            if (cells[ni] !== 0 && !visited[ni]) {
+              visited[ni] = 1;
+              queue.push(ni);
+            }
+          }
+        }
+      }
+    }
+    components.push({ size: queue.length, minY, cells: queue.slice() });
+  }
+
+  if (components.length <= 1) return;
+  let mainIdx = 0;
+  for (let c = 1; c < components.length; c += 1) {
+    if (components[c].size > components[mainIdx].size) mainIdx = c;
+  }
+
+  const isMain = new Uint8Array(total);
+  for (const idx of components[mainIdx].cells) isMain[idx] = 1;
+
+  for (let c = 0; c < components.length; c += 1) {
+    if (c === mainIdx) continue;
+    const comp = components[c];
+    if (comp.size <= 48) {
+      // Remove tiny orphaned floating debris crumbs
+      for (const idx of comp.cells) cells[idx] = 0;
+    } else {
+      // Attach larger detached clusters cleanly downward to the nearest main/solid voxel
+      let anchor = comp.cells[0];
+      let bestY = dimY;
+      for (const idx of comp.cells) {
+        const y = (idx / _strideY) | 0;
+        if (y < bestY) { bestY = y; anchor = idx; }
+      }
+      const ay = (anchor / _strideY) | 0;
+      const arem = anchor - ay * _strideY;
+      const az = (arem / _strideZ) | 0;
+      const ax = arem - az * _strideZ;
+      const val = cells[anchor];
+      let hit = false;
+      for (let ny = ay - 1; ny >= 0; ny -= 1) {
+        const ni = ny * _strideY + az * _strideZ + ax;
+        if (cells[ni] !== 0 && isMain[ni]) {
+          for (let fy = ay - 1; fy > ny; fy -= 1) {
+            cells[fy * _strideY + az * _strideZ + ax] = val;
+          }
+          hit = true;
+          break;
+        }
+      }
+      if (!hit) {
+        for (const idx of comp.cells) cells[idx] = 0;
+      } else {
+        for (const idx of comp.cells) isMain[idx] = 1;
+      }
+    }
+  }
+}
+
+function _w23aRetagMatte(g, classify) {
+  const matteIdx = g.materialKeys.indexOf('matte_voxel');
+  if (matteIdx === -1) return;
+  const matteId = matteIdx + 1;
+  const oldKeys = g.materialKeys;
+  const newKeys = [];
+  const newIndex = new Map();
+  const getNewId = (key) => {
+    let id = newIndex.get(key);
+    if (!id) {
+      newKeys.push(key);
+      id = newKeys.length;
+      newIndex.set(key, id);
+    }
+    return id;
+  };
+  const { _strideY, _strideZ, cells } = g;
+  for (let idx = 0; idx < cells.length; idx += 1) {
+    const v = cells[idx];
+    if (v === 0) continue;
+    const oldId = (v >>> 24) & 0xff;
+    const rgb = v & 0xffffff;
+    let key;
+    if (oldId === matteId) {
+      const y = (idx / _strideY) | 0;
+      const rem = idx - y * _strideY;
+      const z = (rem / _strideZ) | 0;
+      const x = rem - z * _strideZ;
+      key = classify(x, y, z, (rgb >>> 16) & 255, (rgb >>> 8) & 255, rgb & 255);
+    } else {
+      key = oldKeys[oldId - 1] || 'stone';
+    }
+    cells[idx] = ((getNewId(key) << 24) | rgb) >>> 0;
+  }
+  g.materialKeys = newKeys.length > 0 ? newKeys : ['stone'];
+  g._matIndexByKey = new Map(g.materialKeys.map((k, i) => [k, i + 1]));
 }

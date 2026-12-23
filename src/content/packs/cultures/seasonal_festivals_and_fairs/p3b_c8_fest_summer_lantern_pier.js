@@ -700,6 +700,8 @@ const _ROOMKIT_FLOORS = Object.freeze([0]);
 const _ROOMKIT_STATUS = "shell";
 export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[7.5,9.5,12],"options":["primary_plan"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"primary_plan","kind":"plan","use":"landmark","rooms":[{"roomId":"main_zone","floorId":0,"kind":"shell","x":0,"z":0,"hx":3,"hz":4.8,"floorY":0,"ceiling":8.075}],"connectors":[],"targets":[{"id":"primary_focus","kind":"room","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"main_zone"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
 
+export const fluidContainers = Object.freeze([{"id":"summer_lantern_river_launch_basin","kind":"dry_cobblestone_river_basin","closedShell":true,"initialMass":0,"floorY":0.0625,"rimY":0.5625,"maxLevelY":0.375,"bounds":{"minX":-3.5,"maxX":3.5,"minY":0.0625,"maxY":0.5625,"minZ":2.375,"maxZ":4.375},"inlet":{"x":-3.5,"y":0.25,"z":3.375,"width":1.5,"direction":"+X"},"outlet":{"x":3.5,"y":0.25,"z":3.375,"width":1.5,"direction":"+X"}}]);
+
 export function build(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
   const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
@@ -726,6 +728,7 @@ export function build(...args) {
     const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
     handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: _ROOMKIT_STATUS });
     if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!Array.isArray(handle.fluidContainers) || !handle.fluidContainers.length) handle.fluidContainers = fluidContainers;
   }
   return handle;
 }

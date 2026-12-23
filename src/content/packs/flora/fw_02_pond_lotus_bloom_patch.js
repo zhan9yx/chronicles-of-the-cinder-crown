@@ -496,6 +496,16 @@ export function build(options = {}) {
     }),
   ]);
 
+    _w23aAttachAndPrune26(g);
+  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (r > gr + 20 && r > 145) return 'petal_blossom';
+    if (r > 175 && gr > 145 && b < 95 && y > 8) return 'petal_blossom';
+    if (y > 18 && r > 180 && gr > 155 && b > 130) return 'petal_blossom';
+    if (gr > r + 6 && gr > b + 4) return 'foliage_leaf';
+    if (b >= gr && gr >= r && b - r <= 35) return 'stone';
+    if (Math.abs(r - b) < 20 && r > 70 && r < 150) return 'stone';
+    return 'soil_loam';
+  });
   return finish(ITEM_ID, g, options, {
     spec,
     facadePlan,
@@ -554,3 +564,135 @@ export const fluidContainers = Object.freeze([
     pourPort: { localPos: [0.78, 0.18, 0], normal: [0.707, 0.707, 0], radiusM: 0.28 },
   }),
 ]);
+
+
+function _w23aAttachAndPrune26(g) {
+  const { dimX, dimY, dimZ, _strideY, _strideZ, cells } = g;
+  const total = cells.length;
+  const visited = new Uint8Array(total);
+  const components = [];
+  const queue = [];
+
+  for (let i = 0; i < total; i += 1) {
+    if (cells[i] === 0 || visited[i]) continue;
+    visited[i] = 1;
+    let head = 0;
+    queue.length = 0;
+    queue.push(i);
+    let minY = dimY;
+    while (head < queue.length) {
+      const cur = queue[head++];
+      const y = (cur / _strideY) | 0;
+      if (y < minY) minY = y;
+      const rem = cur - y * _strideY;
+      const z = (rem / _strideZ) | 0;
+      const x = rem - z * _strideZ;
+      for (let dy = -1; dy <= 1; dy += 1) {
+        const ny = y + dy;
+        if (ny < 0 || ny >= dimY) continue;
+        const yOff = ny * _strideY;
+        for (let dz = -1; dz <= 1; dz += 1) {
+          const nz = z + dz;
+          if (nz < 0 || nz >= dimZ) continue;
+          const yzOff = yOff + nz * _strideZ;
+          for (let dx = -1; dx <= 1; dx += 1) {
+            if (dx === 0 && dy === 0 && dz === 0) continue;
+            const nx = x + dx;
+            if (nx < 0 || nx >= dimX) continue;
+            const ni = yzOff + nx;
+            if (cells[ni] !== 0 && !visited[ni]) {
+              visited[ni] = 1;
+              queue.push(ni);
+            }
+          }
+        }
+      }
+    }
+    components.push({ size: queue.length, minY, cells: queue.slice() });
+  }
+
+  if (components.length <= 1) return;
+  let mainIdx = 0;
+  for (let c = 1; c < components.length; c += 1) {
+    if (components[c].size > components[mainIdx].size) mainIdx = c;
+  }
+
+  const isMain = new Uint8Array(total);
+  for (const idx of components[mainIdx].cells) isMain[idx] = 1;
+
+  for (let c = 0; c < components.length; c += 1) {
+    if (c === mainIdx) continue;
+    const comp = components[c];
+    if (comp.size <= 48) {
+      // Remove tiny orphaned floating debris crumbs
+      for (const idx of comp.cells) cells[idx] = 0;
+    } else {
+      // Attach larger detached clusters cleanly downward to the nearest main/solid voxel
+      let anchor = comp.cells[0];
+      let bestY = dimY;
+      for (const idx of comp.cells) {
+        const y = (idx / _strideY) | 0;
+        if (y < bestY) { bestY = y; anchor = idx; }
+      }
+      const ay = (anchor / _strideY) | 0;
+      const arem = anchor - ay * _strideY;
+      const az = (arem / _strideZ) | 0;
+      const ax = arem - az * _strideZ;
+      const val = cells[anchor];
+      let hit = false;
+      for (let ny = ay - 1; ny >= 0; ny -= 1) {
+        const ni = ny * _strideY + az * _strideZ + ax;
+        if (cells[ni] !== 0 && isMain[ni]) {
+          for (let fy = ay - 1; fy > ny; fy -= 1) {
+            cells[fy * _strideY + az * _strideZ + ax] = val;
+          }
+          hit = true;
+          break;
+        }
+      }
+      if (!hit) {
+        for (const idx of comp.cells) cells[idx] = 0;
+      } else {
+        for (const idx of comp.cells) isMain[idx] = 1;
+      }
+    }
+  }
+}
+
+function _w23aRetagMatte(g, classify) {
+  const matteIdx = g.materialKeys.indexOf('matte_voxel');
+  if (matteIdx === -1) return;
+  const matteId = matteIdx + 1;
+  const oldKeys = g.materialKeys;
+  const newKeys = [];
+  const newIndex = new Map();
+  const getNewId = (key) => {
+    let id = newIndex.get(key);
+    if (!id) {
+      newKeys.push(key);
+      id = newKeys.length;
+      newIndex.set(key, id);
+    }
+    return id;
+  };
+  const { _strideY, _strideZ, cells } = g;
+  for (let idx = 0; idx < cells.length; idx += 1) {
+    const v = cells[idx];
+    if (v === 0) continue;
+    const oldId = (v >>> 24) & 0xff;
+    const rgb = v & 0xffffff;
+    let key;
+    if (oldId === matteId) {
+      const y = (idx / _strideY) | 0;
+      const rem = idx - y * _strideY;
+      const z = (rem / _strideZ) | 0;
+      const x = rem - z * _strideZ;
+      key = classify(x, y, z, (rgb >>> 16) & 255, (rgb >>> 8) & 255, rgb & 255);
+    } else {
+      key = oldKeys[oldId - 1] || 'stone';
+    }
+    cells[idx] = ((getNewId(key) << 24) | rgb) >>> 0;
+  }
+  g.materialKeys = newKeys.length > 0 ? newKeys : ['stone'];
+  g._matIndexByKey = new Map(g.materialKeys.map((k, i) => [k, i + 1]));
+}

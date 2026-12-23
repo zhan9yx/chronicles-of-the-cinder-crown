@@ -969,6 +969,15 @@ function buildCabbageGardenRidgeV3(id, ctx) {
   g.ellipsoid(26, 25, 97, 4.2, 3.8, 4.2, cabbageHeart);
   g.ellipsoid(31, 24, 100, 4.0, 3.5, 4.0, midLeaf);
 
+  _w23aAttachAndPrune26(g);
+  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (y > 18 && gr > r + 3 && gr > b + 12) return 'foliage_leaf';
+    if (y > 12 && r > 130 && gr > 110 && b < 115 && r > gr + 8) return 'bamboo';
+    if (y > 12 && r > gr + 14 && r < 140 && b < 85) return 'timber';
+    if (b >= gr && gr >= r && b - r <= 45) return 'stone';
+    if (Math.abs(r - gr) < 16 && Math.abs(gr - b) < 16 && r > 70) return 'stone';
+    return 'soil_loam';
+  });
   return finishPart2RuralV3(id, g, ctx);
 }
 
@@ -1130,11 +1139,11 @@ function buildGrapeTimberPergolaV3(id, ctx) {
       cx,
       cz,
       [
-        [85, 2.5],
-        [81, 4.6],
-        [76, 4.2],
-        [71, 3.0],
         [67, 1.6],
+        [71, 3.0],
+        [76, 4.2],
+        [81, 4.6],
+        [85, 2.5],
       ],
       isPurple ? purpleGrape : jadeGrape
     );
@@ -1145,6 +1154,16 @@ function buildGrapeTimberPergolaV3(id, ctx) {
   g.box(86, 12, 50, 90, 22, 64, cedarTimber);
   g.box(44, 21, 48, 94, 24, 66, cedarTimber);
 
+  _w23aAttachAndPrune26(g);
+  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (y >= 64 && y <= 88 && b > gr + 18 && r > 60) return 'crop_fruit';
+    if (y >= 64 && y <= 88 && gr > r + 15 && r > 80 && r > b + 45) return 'crop_fruit';
+    if (gr > r + 6 && gr > b + 4 && y > 22) return 'foliage_leaf';
+    if (b >= gr && gr >= r && b - r <= 45) return 'stone';
+    if (Math.abs(r - gr) < 16 && Math.abs(gr - b) < 16 && r > 70) return 'stone';
+    if (r > gr + 12 && r > 60 && y > 10) return 'timber';
+    return 'soil_loam';
+  });
   return finishPart2RuralV3(id, g, ctx);
 }
 
@@ -1326,6 +1345,18 @@ function buildHerbStonegridBedV3(id, ctx) {
   lathe(g, 86, 118, [[21, 4.2], [27, 5.5], [32, 3.8]], terracotta);
   sweepTaper(g, [[89, 26, 118], [95, 31, 118]], 1.3, 1.0, terracotta);
 
+  _w23aAttachAndPrune26(g);
+  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (y > 20 && b > gr + 25 && (r > 95 || b > r + 40)) return 'petal_blossom';
+    if (y > 24 && y < 38 && r > 215 && gr > 210 && b > 180) return 'petal_blossom';
+    if (y >= 26 && y <= 34 && r > 210 && gr > 170 && b < 70) return 'petal_blossom';
+    if (gr > r + 6 && gr > b + 4 && y > 12) return 'foliage_leaf';
+    if (y > 30 && r > gr + 16 && r < 145 && b < 85) return 'timber';
+    if (y >= 18 && y <= 36 && r > 125 && gr < 105 && r > gr + 40 && b < 80) return 'stone';
+    if (b >= gr && gr >= r && b - r <= 45) return 'stone';
+    if (Math.abs(r - gr) < 14 && Math.abs(gr - b) < 14 && Math.abs(r - b) < 18 && r > 80) return 'stone';
+    return 'soil_loam';
+  });
   return finishPart2RuralV3(id, g, ctx);
 }
 
@@ -2303,6 +2334,138 @@ function upgradeW04Part2RuralEntry(entry) {
 
 
 function _w22aRetagMatte(g, classify) {
+  const matteIdx = g.materialKeys.indexOf('matte_voxel');
+  if (matteIdx === -1) return;
+  const matteId = matteIdx + 1;
+  const oldKeys = g.materialKeys;
+  const newKeys = [];
+  const newIndex = new Map();
+  const getNewId = (key) => {
+    let id = newIndex.get(key);
+    if (!id) {
+      newKeys.push(key);
+      id = newKeys.length;
+      newIndex.set(key, id);
+    }
+    return id;
+  };
+  const { _strideY, _strideZ, cells } = g;
+  for (let idx = 0; idx < cells.length; idx += 1) {
+    const v = cells[idx];
+    if (v === 0) continue;
+    const oldId = (v >>> 24) & 0xff;
+    const rgb = v & 0xffffff;
+    let key;
+    if (oldId === matteId) {
+      const y = (idx / _strideY) | 0;
+      const rem = idx - y * _strideY;
+      const z = (rem / _strideZ) | 0;
+      const x = rem - z * _strideZ;
+      key = classify(x, y, z, (rgb >>> 16) & 255, (rgb >>> 8) & 255, rgb & 255);
+    } else {
+      key = oldKeys[oldId - 1] || 'stone';
+    }
+    cells[idx] = ((getNewId(key) << 24) | rgb) >>> 0;
+  }
+  g.materialKeys = newKeys.length > 0 ? newKeys : ['stone'];
+  g._matIndexByKey = new Map(g.materialKeys.map((k, i) => [k, i + 1]));
+}
+
+
+function _w23aAttachAndPrune26(g) {
+  const { dimX, dimY, dimZ, _strideY, _strideZ, cells } = g;
+  const total = cells.length;
+  const visited = new Uint8Array(total);
+  const components = [];
+  const queue = [];
+
+  for (let i = 0; i < total; i += 1) {
+    if (cells[i] === 0 || visited[i]) continue;
+    visited[i] = 1;
+    let head = 0;
+    queue.length = 0;
+    queue.push(i);
+    let minY = dimY;
+    while (head < queue.length) {
+      const cur = queue[head++];
+      const y = (cur / _strideY) | 0;
+      if (y < minY) minY = y;
+      const rem = cur - y * _strideY;
+      const z = (rem / _strideZ) | 0;
+      const x = rem - z * _strideZ;
+      for (let dy = -1; dy <= 1; dy += 1) {
+        const ny = y + dy;
+        if (ny < 0 || ny >= dimY) continue;
+        const yOff = ny * _strideY;
+        for (let dz = -1; dz <= 1; dz += 1) {
+          const nz = z + dz;
+          if (nz < 0 || nz >= dimZ) continue;
+          const yzOff = yOff + nz * _strideZ;
+          for (let dx = -1; dx <= 1; dx += 1) {
+            if (dx === 0 && dy === 0 && dz === 0) continue;
+            const nx = x + dx;
+            if (nx < 0 || nx >= dimX) continue;
+            const ni = yzOff + nx;
+            if (cells[ni] !== 0 && !visited[ni]) {
+              visited[ni] = 1;
+              queue.push(ni);
+            }
+          }
+        }
+      }
+    }
+    components.push({ size: queue.length, minY, cells: queue.slice() });
+  }
+
+  if (components.length <= 1) return;
+  let mainIdx = 0;
+  for (let c = 1; c < components.length; c += 1) {
+    if (components[c].size > components[mainIdx].size) mainIdx = c;
+  }
+
+  const isMain = new Uint8Array(total);
+  for (const idx of components[mainIdx].cells) isMain[idx] = 1;
+
+  for (let c = 0; c < components.length; c += 1) {
+    if (c === mainIdx) continue;
+    const comp = components[c];
+    if (comp.size <= 48) {
+      // Remove tiny orphaned floating debris crumbs
+      for (const idx of comp.cells) cells[idx] = 0;
+    } else {
+      // Attach larger detached clusters cleanly downward to the nearest main/solid voxel
+      let anchor = comp.cells[0];
+      let bestY = dimY;
+      for (const idx of comp.cells) {
+        const y = (idx / _strideY) | 0;
+        if (y < bestY) { bestY = y; anchor = idx; }
+      }
+      const ay = (anchor / _strideY) | 0;
+      const arem = anchor - ay * _strideY;
+      const az = (arem / _strideZ) | 0;
+      const ax = arem - az * _strideZ;
+      const val = cells[anchor];
+      let hit = false;
+      for (let ny = ay - 1; ny >= 0; ny -= 1) {
+        const ni = ny * _strideY + az * _strideZ + ax;
+        if (cells[ni] !== 0 && isMain[ni]) {
+          for (let fy = ay - 1; fy > ny; fy -= 1) {
+            cells[fy * _strideY + az * _strideZ + ax] = val;
+          }
+          hit = true;
+          break;
+        }
+      }
+      if (!hit) {
+        for (const idx of comp.cells) cells[idx] = 0;
+      } else {
+        for (const idx of comp.cells) isMain[idx] = 1;
+      }
+    }
+  }
+}
+
+function _w23aRetagMatte(g, classify) {
   const matteIdx = g.materialKeys.indexOf('matte_voxel');
   if (matteIdx === -1) return;
   const matteId = matteIdx + 1;

@@ -838,6 +838,8 @@ const _ROOMKIT_FLOORS = Object.freeze([0]);
 const _ROOMKIT_STATUS = "partial";
 export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[11.5,8.875,10.375],"options":["primary_plan"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"primary_plan","kind":"plan","use":"landmark","rooms":[{"roomId":"main_zone","floorId":0,"kind":"chamber","x":0,"z":0,"hx":4.6,"hz":4.15,"floorY":0,"ceiling":7.5438}],"connectors":[],"targets":[{"id":"primary_focus","kind":"room","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"main_zone"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
 
+export const fluidContainers = Object.freeze([{"id":"pelagic_coral_oyster_pearl_washing_basin","closedShell":true,"initialMass":0,"capacityL":220,"spillRimY":0.6875,"allowedKinds":["water"],"ports":[{"id":"pearl_basin_open_top","kind":"open_top","localPos":{"x":4.4375,"y":0.6875,"z":-0.75},"normal":{"x":0,"y":1,"z":0},"radiusM":0.4375},{"id":"pearl_basin_inlet","kind":"inlet","localPos":{"x":4,"y":0.75,"z":-0.75},"normal":{"x":1,"y":0,"z":0},"radiusM":0.08},{"id":"pearl_basin_outlet","kind":"outlet","localPos":{"x":4.875,"y":0.125,"z":-0.75},"normal":{"x":1,"y":0,"z":0},"radiusM":0.06}]}]);
+
 export function build(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
   const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
@@ -864,6 +866,7 @@ export function build(...args) {
     const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
     handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: _ROOMKIT_STATUS });
     if (!handle.roomKit) handle.roomKit = roomKit;
+    if (!Array.isArray(handle.fluidContainers) || !handle.fluidContainers.length) handle.fluidContainers = fluidContainers;
   }
   return handle;
 }

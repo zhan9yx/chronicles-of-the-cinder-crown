@@ -259,6 +259,16 @@ function buildSweetCornStalks(id, ctx) {
     strand(g, [[74 + ox, 20, 20 + oz], [75 + ox, 28, 21 + oz]], P.cornGold, 2.0);
   }
 
+  _w23aAttachAndPrune26(g);
+  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (y > 12 && r > 175 && gr > 135 && b < 85) return 'crop_grain';
+    if (y >= 34 && r > 110 && r > gr + 40 && b < 50) return 'crop_grain';
+    if (gr > r + 6 && gr > b + 4) return 'foliage_leaf';
+    if (y >= 11 && y <= 23 && x >= 62 && z <= 32 && r > 130 && gr > 100 && b < 100) return 'bamboo';
+    if (r > gr + 14 && r > 80 && y > 10) return 'timber';
+    if (y <= 14 && b >= gr && gr >= r && b - r <= 40) return 'stone';
+    return 'soil_loam';
+  });
   return finalizeFlora(id, g, ctx);
 }
 
@@ -324,6 +334,14 @@ function buildRipeTomatoTrellis(id, ctx) {
     g.ellipsoid(tx, 22, tz, 2.8, 2.6, 2.8, P.tomatoRed);
   }
 
+  _w23aAttachAndPrune26(g);
+  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (y > 12 && r > gr + 40 && r > 140) return 'crop_fruit';
+    if (gr > r + 6 && gr > b + 4 && y > 10) return 'foliage_leaf';
+    if (y > 8 && r > gr + 10 && r > 95 && b < 105) return 'bamboo';
+    if (y <= 12 && Math.abs(r - b) < 28 && r > 70) return 'stone';
+    return 'soil_loam';
+  });
   return finalizeFlora(id, g, ctx);
 }
 
@@ -450,6 +468,15 @@ function buildSunflowerPlot(id, ctx) {
     g.ellipsoid(sx, hy, hz + 0.6, headR * 0.54, headR * 0.52, 2.2, P.sunflowerDisc);
   }
 
+  _w23aAttachAndPrune26(g);
+  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (y > 24 && r > 180 && gr > 135 && b < 75) return 'petal_blossom';
+    if (y >= 44 && r < 115 && gr < 65 && b < 45 && r > gr + 14) return 'crop_grain';
+    if (gr > r + 6 && gr > b + 4) return 'foliage_leaf';
+    if (y <= 10 && Math.abs(r - b) <= 28 && r >= 80) return 'stone';
+    if (r > gr + 14 && r > 75 && y > 12) return 'timber';
+    return 'soil_loam';
+  });
   return finalizeFlora(id, g, ctx);
 }
 
@@ -751,7 +778,8 @@ function buildRipeRicePaddyPlot(id, ctx) {
 
   // Clay paddy bunds enclosing reflective shallow blue-teal paddy water (y = 0..13)
   g.box(4, 0, 5, 87, 12, 72, P.paddyMud);
-  g.box(9, 4, 10, 82, 10, 67, P.paddyWater, MAT_GLOW);
+  // Empty closed clay-bunded rice paddy basin (zero static water voxels; runtime fluid container)
+  g.clearBox(9, 4, 10, 82, 12, 67);
   // Grassy bund top border
   for (const bz of [7, 70]) {
     g.box(6, 12, bz - 1, 85, 13, bz + 1, P.lushGreen);
@@ -760,6 +788,7 @@ function buildRipeRicePaddyPlot(id, ctx) {
   // 4 dense rows of bowing golden-ripe rice hills swaying toward +X!
   for (const rz of [19, 32, 45, 58]) {
     for (let rx = 14; rx <= 72; rx += 8) {
+      g.box(rx - 2, 3, rz - 2, rx + 2, 10, rz + 2, P.paddyMud);
       g.ellipsoid(rx, 10, rz, 3.2, 2.5, 3.2, P.paddyMud);
       for (const [ox, oz] of [
         [-1, -1],
@@ -795,7 +824,28 @@ function buildRipeRicePaddyPlot(id, ctx) {
   strand(g, [[px + 10, 42, pz], [px + 10, 31, pz]], P.dryStraw, 1.3);
   lathe(g, px, pz, [[51, 9.5], [55, 5.5], [58, 2.0]], P.dryStraw);
 
-  return finalizeFlora(id, g, ctx);
+  _w23aAttachAndPrune26(g);
+  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (y > 12 && r > 155 && gr > 125 && b < 95) return 'crop_grain';
+    if (gr > r + 6 && gr > b + 4) return y >= 41 && y <= 45 && z <= 18 && x >= 66 ? 'bamboo' : 'foliage_leaf';
+    if (y > 12 && x >= 75 && z <= 18 && r > gr + 12 && r < 145) return 'timber';
+    if (Math.abs(r - gr) < 16 && Math.abs(gr - b) < 16 && r > 80) return 'stone';
+    return 'soil_loam';
+  });
+  const handle = finalizeFlora(id, g, ctx);
+  if (handle && typeof handle === 'object') {
+    handle.fluidContainers = Object.freeze([
+      Object.freeze({
+        id: 'rice_paddy_basin',
+        kind: 'terraced_paddy_basin',
+        fluidType: 'water',
+        bounds: Object.freeze({ min: [-0.888, 0.096, -0.696], max: [0.864, 0.288, 0.672] }),
+        fillRatioDefault: 0,
+        dryShell: true,
+      }),
+    ]);
+  }
+  return handle;
 }
 
 /* ==========================================================================
@@ -869,6 +919,15 @@ function buildPurpleWineGrapeRack(id, ctx) {
   lathe(g, 45, 33, [[9, 8], [17, 9.5]], P.oakTimber);
   lathe(g, 45, 33, [[16, 7.5], [20, 5.5]], P.grapeDeepPurple);
 
+  _w23aAttachAndPrune26(g);
+  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (y > 18 && b > gr + 16 && r > 60) return 'crop_fruit';
+    if (y > 16 && gr > r + 6 && gr > b + 4) return 'foliage_leaf';
+    if (y <= 11 && b >= gr && gr >= r && b - r <= 40) return 'stone';
+    if (y <= 6 && Math.abs(r - b) <= 28 && r >= 80) return 'stone';
+    if (y > 8 && r > gr + 12 && r > 60) return 'timber';
+    return 'soil_loam';
+  });
   return finalizeFlora(id, g, ctx);
 }
 
@@ -1651,4 +1710,136 @@ export function upgradeSlowLifePart3Entry(entry) {
     overrides.colliders = colliders;
   }
   return upgrade(entry, cfg.build, cfg.vs, cfg.span, overrides);
+}
+
+
+function _w23aAttachAndPrune26(g) {
+  const { dimX, dimY, dimZ, _strideY, _strideZ, cells } = g;
+  const total = cells.length;
+  const visited = new Uint8Array(total);
+  const components = [];
+  const queue = [];
+
+  for (let i = 0; i < total; i += 1) {
+    if (cells[i] === 0 || visited[i]) continue;
+    visited[i] = 1;
+    let head = 0;
+    queue.length = 0;
+    queue.push(i);
+    let minY = dimY;
+    while (head < queue.length) {
+      const cur = queue[head++];
+      const y = (cur / _strideY) | 0;
+      if (y < minY) minY = y;
+      const rem = cur - y * _strideY;
+      const z = (rem / _strideZ) | 0;
+      const x = rem - z * _strideZ;
+      for (let dy = -1; dy <= 1; dy += 1) {
+        const ny = y + dy;
+        if (ny < 0 || ny >= dimY) continue;
+        const yOff = ny * _strideY;
+        for (let dz = -1; dz <= 1; dz += 1) {
+          const nz = z + dz;
+          if (nz < 0 || nz >= dimZ) continue;
+          const yzOff = yOff + nz * _strideZ;
+          for (let dx = -1; dx <= 1; dx += 1) {
+            if (dx === 0 && dy === 0 && dz === 0) continue;
+            const nx = x + dx;
+            if (nx < 0 || nx >= dimX) continue;
+            const ni = yzOff + nx;
+            if (cells[ni] !== 0 && !visited[ni]) {
+              visited[ni] = 1;
+              queue.push(ni);
+            }
+          }
+        }
+      }
+    }
+    components.push({ size: queue.length, minY, cells: queue.slice() });
+  }
+
+  if (components.length <= 1) return;
+  let mainIdx = 0;
+  for (let c = 1; c < components.length; c += 1) {
+    if (components[c].size > components[mainIdx].size) mainIdx = c;
+  }
+
+  const isMain = new Uint8Array(total);
+  for (const idx of components[mainIdx].cells) isMain[idx] = 1;
+
+  for (let c = 0; c < components.length; c += 1) {
+    if (c === mainIdx) continue;
+    const comp = components[c];
+    if (comp.size <= 48) {
+      // Remove tiny orphaned floating debris crumbs
+      for (const idx of comp.cells) cells[idx] = 0;
+    } else {
+      // Attach larger detached clusters cleanly downward to the nearest main/solid voxel
+      let anchor = comp.cells[0];
+      let bestY = dimY;
+      for (const idx of comp.cells) {
+        const y = (idx / _strideY) | 0;
+        if (y < bestY) { bestY = y; anchor = idx; }
+      }
+      const ay = (anchor / _strideY) | 0;
+      const arem = anchor - ay * _strideY;
+      const az = (arem / _strideZ) | 0;
+      const ax = arem - az * _strideZ;
+      const val = cells[anchor];
+      let hit = false;
+      for (let ny = ay - 1; ny >= 0; ny -= 1) {
+        const ni = ny * _strideY + az * _strideZ + ax;
+        if (cells[ni] !== 0 && isMain[ni]) {
+          for (let fy = ay - 1; fy > ny; fy -= 1) {
+            cells[fy * _strideY + az * _strideZ + ax] = val;
+          }
+          hit = true;
+          break;
+        }
+      }
+      if (!hit) {
+        for (const idx of comp.cells) cells[idx] = 0;
+      } else {
+        for (const idx of comp.cells) isMain[idx] = 1;
+      }
+    }
+  }
+}
+
+function _w23aRetagMatte(g, classify) {
+  const matteIdx = g.materialKeys.indexOf('matte_voxel');
+  if (matteIdx === -1) return;
+  const matteId = matteIdx + 1;
+  const oldKeys = g.materialKeys;
+  const newKeys = [];
+  const newIndex = new Map();
+  const getNewId = (key) => {
+    let id = newIndex.get(key);
+    if (!id) {
+      newKeys.push(key);
+      id = newKeys.length;
+      newIndex.set(key, id);
+    }
+    return id;
+  };
+  const { _strideY, _strideZ, cells } = g;
+  for (let idx = 0; idx < cells.length; idx += 1) {
+    const v = cells[idx];
+    if (v === 0) continue;
+    const oldId = (v >>> 24) & 0xff;
+    const rgb = v & 0xffffff;
+    let key;
+    if (oldId === matteId) {
+      const y = (idx / _strideY) | 0;
+      const rem = idx - y * _strideY;
+      const z = (rem / _strideZ) | 0;
+      const x = rem - z * _strideZ;
+      key = classify(x, y, z, (rgb >>> 16) & 255, (rgb >>> 8) & 255, rgb & 255);
+    } else {
+      key = oldKeys[oldId - 1] || 'stone';
+    }
+    cells[idx] = ((getNewId(key) << 24) | rgb) >>> 0;
+  }
+  g.materialKeys = newKeys.length > 0 ? newKeys : ['stone'];
+  g._matIndexByKey = new Map(g.materialKeys.map((k, i) => [k, i + 1]));
 }

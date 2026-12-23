@@ -900,6 +900,14 @@ function buildDuneColumnarCactusV3(id, ctx) {
     stampRibbedColumn(elbowX, elbowZ, arm.yJoint + 5, arm.topY, arm.r, true);
   }
 
+  _w23aAttachAndPrune26(g);
+  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (y > 20 && ((r > 175 && b > 95 && r > gr + 18) || (r > 195 && gr > 165 && b < 110))) return 'petal_blossom';
+    if (gr > r + 6 && gr > b + 4) return 'foliage_leaf';
+    if (y > 16 && r > 195 && gr > 190 && b > 175) return 'bark_rough';
+    if (y <= 17 && ((r > 95 && gr < 105 && r > gr + 35) || (Math.abs(r - gr) < 24 && Math.abs(gr - b) < 30 && r < 185))) return 'stone';
+    return 'sand_dune';
+  });
   return finalizeSingleGrounded(id, g, ctx);
 }
 
@@ -995,6 +1003,14 @@ function buildDesertTamariskThicketV3(id, ctx) {
     );
   }
 
+  _w23aAttachAndPrune26(g);
+  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (y > 40 && r > 165 && b >= gr - 25 && r > gr + 20 && b > 100) return 'petal_blossom';
+    if (gr > r + 6 && gr > b + 4) return 'foliage_leaf';
+    if (r > gr + 14 && r < 145 && gr < 95) return 'bark_rough';
+    if (y <= 5 && r > 195 && gr > 190 && b > 175) return 'stone';
+    return 'sand_dune';
+  });
   return finalizeSingleGrounded(id, g, ctx);
 }
 
@@ -1329,6 +1345,14 @@ function buildCamelthornScrubPatchV3(id, ctx) {
     }
   }
 
+  _w23aAttachAndPrune26(g);
+  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
+    if (gr > r + 6 && gr > b + 4) return 'foliage_leaf';
+    if (y > 12 && r > 195 && gr > 190 && b > 180) return 'bark_rough';
+    if (r > gr + 14 && r < 130 && gr < 95 && y > 3) return 'bark_rough';
+    if (y <= 9 && ((r > 125 && gr < 95 && r > gr + 40) || (Math.abs(r - b) < 42 && r < 175))) return 'stone';
+    return 'sand_dune';
+  });
   return finalizeSingleGrounded(id, g, ctx);
 }
 
@@ -1469,4 +1493,136 @@ export function upgradePart1DesertVolcanicEntry(entry) {
     });
   }
   return upgrade(entry, spec.build, spec.vs, span);
+}
+
+
+function _w23aAttachAndPrune26(g) {
+  const { dimX, dimY, dimZ, _strideY, _strideZ, cells } = g;
+  const total = cells.length;
+  const visited = new Uint8Array(total);
+  const components = [];
+  const queue = [];
+
+  for (let i = 0; i < total; i += 1) {
+    if (cells[i] === 0 || visited[i]) continue;
+    visited[i] = 1;
+    let head = 0;
+    queue.length = 0;
+    queue.push(i);
+    let minY = dimY;
+    while (head < queue.length) {
+      const cur = queue[head++];
+      const y = (cur / _strideY) | 0;
+      if (y < minY) minY = y;
+      const rem = cur - y * _strideY;
+      const z = (rem / _strideZ) | 0;
+      const x = rem - z * _strideZ;
+      for (let dy = -1; dy <= 1; dy += 1) {
+        const ny = y + dy;
+        if (ny < 0 || ny >= dimY) continue;
+        const yOff = ny * _strideY;
+        for (let dz = -1; dz <= 1; dz += 1) {
+          const nz = z + dz;
+          if (nz < 0 || nz >= dimZ) continue;
+          const yzOff = yOff + nz * _strideZ;
+          for (let dx = -1; dx <= 1; dx += 1) {
+            if (dx === 0 && dy === 0 && dz === 0) continue;
+            const nx = x + dx;
+            if (nx < 0 || nx >= dimX) continue;
+            const ni = yzOff + nx;
+            if (cells[ni] !== 0 && !visited[ni]) {
+              visited[ni] = 1;
+              queue.push(ni);
+            }
+          }
+        }
+      }
+    }
+    components.push({ size: queue.length, minY, cells: queue.slice() });
+  }
+
+  if (components.length <= 1) return;
+  let mainIdx = 0;
+  for (let c = 1; c < components.length; c += 1) {
+    if (components[c].size > components[mainIdx].size) mainIdx = c;
+  }
+
+  const isMain = new Uint8Array(total);
+  for (const idx of components[mainIdx].cells) isMain[idx] = 1;
+
+  for (let c = 0; c < components.length; c += 1) {
+    if (c === mainIdx) continue;
+    const comp = components[c];
+    if (comp.size <= 48) {
+      // Remove tiny orphaned floating debris crumbs
+      for (const idx of comp.cells) cells[idx] = 0;
+    } else {
+      // Attach larger detached clusters cleanly downward to the nearest main/solid voxel
+      let anchor = comp.cells[0];
+      let bestY = dimY;
+      for (const idx of comp.cells) {
+        const y = (idx / _strideY) | 0;
+        if (y < bestY) { bestY = y; anchor = idx; }
+      }
+      const ay = (anchor / _strideY) | 0;
+      const arem = anchor - ay * _strideY;
+      const az = (arem / _strideZ) | 0;
+      const ax = arem - az * _strideZ;
+      const val = cells[anchor];
+      let hit = false;
+      for (let ny = ay - 1; ny >= 0; ny -= 1) {
+        const ni = ny * _strideY + az * _strideZ + ax;
+        if (cells[ni] !== 0 && isMain[ni]) {
+          for (let fy = ay - 1; fy > ny; fy -= 1) {
+            cells[fy * _strideY + az * _strideZ + ax] = val;
+          }
+          hit = true;
+          break;
+        }
+      }
+      if (!hit) {
+        for (const idx of comp.cells) cells[idx] = 0;
+      } else {
+        for (const idx of comp.cells) isMain[idx] = 1;
+      }
+    }
+  }
+}
+
+function _w23aRetagMatte(g, classify) {
+  const matteIdx = g.materialKeys.indexOf('matte_voxel');
+  if (matteIdx === -1) return;
+  const matteId = matteIdx + 1;
+  const oldKeys = g.materialKeys;
+  const newKeys = [];
+  const newIndex = new Map();
+  const getNewId = (key) => {
+    let id = newIndex.get(key);
+    if (!id) {
+      newKeys.push(key);
+      id = newKeys.length;
+      newIndex.set(key, id);
+    }
+    return id;
+  };
+  const { _strideY, _strideZ, cells } = g;
+  for (let idx = 0; idx < cells.length; idx += 1) {
+    const v = cells[idx];
+    if (v === 0) continue;
+    const oldId = (v >>> 24) & 0xff;
+    const rgb = v & 0xffffff;
+    let key;
+    if (oldId === matteId) {
+      const y = (idx / _strideY) | 0;
+      const rem = idx - y * _strideY;
+      const z = (rem / _strideZ) | 0;
+      const x = rem - z * _strideZ;
+      key = classify(x, y, z, (rgb >>> 16) & 255, (rgb >>> 8) & 255, rgb & 255);
+    } else {
+      key = oldKeys[oldId - 1] || 'stone';
+    }
+    cells[idx] = ((getNewId(key) << 24) | rgb) >>> 0;
+  }
+  g.materialKeys = newKeys.length > 0 ? newKeys : ['stone'];
+  g._matIndexByKey = new Map(g.materialKeys.map((k, i) => [k, i + 1]));
 }
