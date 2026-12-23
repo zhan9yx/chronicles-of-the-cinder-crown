@@ -174,34 +174,27 @@ function makeMossyStone(loHex, hiHex) {
   const dark = shadeColorHex(loHex, 0.84);
   const moss = 0x3b6856;
   return (x, y, z) => {
-    const course = Math.floor(y / 6);
-    const seam = (((x * 3 + z * 5 + course * 7) % 13) + 13) % 13;
-    if (y % 6 === 0 || seam === 0) return dark;
-    if (y <= GRADE + 10 && (((x * 7 + z * 11 + y * 3) % 19) < 2)) return moss;
-    return base(x, y, z);
+    const bx = Math.floor(x / 10) * 10 + 1;
+    const by = Math.floor(y / 10) * 10 + 1;
+    const bz = Math.floor(z / 10) * 10 + 1;
+    if (y <= GRADE + 8 && (((bx * 3 + bz * 5) % 17) < 2)) return moss;
+    return ((bx + by + bz) % 20 === 0) ? dark : base(bx, by, bz);
   };
 }
 
 function makeFungalWood(hex) {
   const base = paint('timber', hex);
-  const vein = shadeColorHex(hex, 1.12);
-  const dark = shadeColorHex(hex, 0.82);
-  return (x, y, z) => {
-    const m = (((x * 2 + y + z * 3) % 11) + 11) % 11;
-    if (m === 0) return dark;
-    if (m === 6) return vein;
-    return base(x, y, z);
-  };
+  return (x, y, z) => base(Math.floor(x / 10) * 10 + 1, Math.floor(y / 10) * 10 + 1, Math.floor(z / 10) * 10 + 1);
 }
 
 function makeMushroomCapRoof(baseHex, scaleHex, spotHex) {
   const main = paint('tile', baseHex);
   return (x, y, z) => {
-    const ring = Math.floor(y / 4);
-    const cell = (((x * 5 + z * 7 + ring * 11) % 29) + 29) % 29;
-    if (y % 4 === 0) return scaleHex;
-    if (cell === 0 || cell === 1) return spotHex;
-    return main(x, y, z);
+    const bx = Math.floor(x / 12) * 12 + 1;
+    const by = Math.floor(y / 8) * 8 + 1;
+    const bz = Math.floor(z / 12) * 12 + 1;
+    if (((bx * 5 + bz * 7 + by * 3) % 31) === 0) return spotHex;
+    return main(bx, by, bz);
   };
 }
 
@@ -322,71 +315,7 @@ function carveArchedFungalWindow(g, face, plane, uCenter, yBot, wHalf, hCells, f
   });
 }
 
-
-export const fluidContainers = Object.freeze([
-  Object.freeze({
-    id: 'subterranean_river_boat_slip',
-    closedShell: true,
-    initialMass: 0,
-    capacityL: 480,
-    spillRimY: 0,
-    allowedKinds: Object.freeze(['water']),
-    ports: Object.freeze([
-      Object.freeze({
-        id: 'boat_slip_open_top',
-        kind: 'open_top',
-        localPos: Object.freeze({ x: 0, y: 0, z: 3.1875 }),
-        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
-        radiusM: 1.0,
-      }),
-      Object.freeze({
-        id: 'boat_slip_inlet',
-        kind: 'inlet',
-        localPos: Object.freeze({ x: -0.75, y: -0.4375, z: 3.75 }),
-        normal: Object.freeze({ x: 0, y: 0, z: -1 }),
-        radiusM: 0.12,
-      }),
-      Object.freeze({
-        id: 'boat_slip_outlet',
-        kind: 'outlet',
-        localPos: Object.freeze({ x: 0.75, y: -0.4375, z: 3.75 }),
-        normal: Object.freeze({ x: 0, y: 0, z: 1 }),
-        radiusM: 0.12,
-      }),
-    ]),
-  }),
-]);
-
-export const interactionSockets = Object.freeze([
-  Object.freeze({
-    id: 'south_myconid_wharf_slip',
-    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.3 }) }),
-    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 2.9 }) }),
-    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.5 }) }),
-  }),
-]);
-
-export const furnishingMeta = Object.freeze({
-  functionalSlotType: 'myconid_wharf',
-  interactionSockets,
-});
-
-export const atomicSpec = Object.freeze({
-  version: 1,
-  ports: Object.freeze([
-    Object.freeze({
-      id: 'myconid_wharf_station',
-      kind: 'station',
-      domain: 'subterranean_wharf',
-      socket: 'south_myconid_wharf_slip',
-      at: Object.freeze([0, 0, 2.9]),
-    }),
-  ]),
-});
-
-export const roomKit = {"slots":[{"id":"plan_slot","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[9.07,6.88,8.38],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[0,0,-0.3],"yaw":0,"sizeM":[1.5,1.5,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"sporelight_wharf_hall","floorId":0,"floorY":0,"ceiling":2.8,"kind":"wharf_hall","x":0,"z":-0.3,"hx":2.9,"hz":2.4}],"connectors":[],"targets":[{"id":"target_myconid_wharf","kind":"wharf","at":[0,0,-0.3]}],"parts":[{"id":"finish_trim","roomId":"sporelight_wharf_hall"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"sporelight_wharf_hall","floorId":0,"floorY":0,"ceiling":2.8,"kind":"wharf_hall","x":-1.3385,"z":-0.3,"hx":1.5615,"hz":2.4},{"roomId":"sporelight_wharf_hall_alcove","floorId":0,"floorY":0,"ceiling":2.8,"kind":"alcove","x":1.6865,"z":-0.3,"hx":1.2135,"hz":2.4}],"connectors":[{"id":"door_alt_sporelight_wharf_hall_alcove","kind":"doorway","from":"sporelight_wharf_hall","to":"sporelight_wharf_hall_alcove","points":[[-0.4016,0,-0.3],[0.9584,0,-0.3]]}],"targets":[{"id":"target_myconid_wharf","kind":"wharf","at":[-1.3385,0,-0.3]},{"id":"sporelight_wharf_hall_alcove_target","kind":"room","at":[1.6865,0,-0.3]}],"parts":[{"id":"finish_trim","roomId":"sporelight_wharf_hall"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
-
-function _buildRoomKitBase(id = entryId, ctx = {}) {
+export function build(id = entryId, ctx = {}) {
   const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
 
   // Subterranean Sporelight Myconid Wharf Palette
@@ -578,6 +507,10 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     }
   }
 
+  // Solid cornice ceiling cap sealing rectangular eaves cleanly under elliptical dome
+  g.box(A - 2, PLATE - 2, C - 2, B + 2, PLATE + 1, D + 2, capRoof);
+  g.clearBox(A + 4, GRADE + 1, C + 4, B - 4, PLATE - 3, D - 4);
+
   // Secondary overlapping shelf-mushroom canopy over front wharf portal
   for (let gx = MID - 26; gx <= MID + 26; gx += 1) {
     const nx = (gx - MID) / 26;
@@ -592,11 +525,11 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
 
   // Twin mushroom-cap dormer lanterns on left & right cap flanks (+2 panes -> 18 total)
   g.box(A - 4, PLATE + 4, MID_Z - 10, A + 8, PLATE + 20, MID_Z + 10, wallPlaster);
-  g.box(A - 6, PLATE + 20, MID_Z - 12, A + 10, PLATE + 23, MID_Z + 12, capAccent);
+  g.box(A - 4, PLATE + 18, MID_Z - 10, A + 8, PLATE + 20, MID_Z + 10, capRoof);
   carveArchedFungalWindow(g, 'left', A - 4, MID_Z, PLATE + 6, 5, 11, fungalWood, fungalLight, glassSpecs);
 
   g.box(B - 8, PLATE + 4, MID_Z - 10, B + 4, PLATE + 20, MID_Z + 10, wallPlaster);
-  g.box(B - 10, PLATE + 20, MID_Z - 12, B + 6, PLATE + 23, MID_Z + 12, capAccent);
+  g.box(B - 8, PLATE + 18, MID_Z - 10, B + 4, PLATE + 20, MID_Z + 10, capRoof);
   carveArchedFungalWindow(g, 'right', B + 4, MID_Z, PLATE + 6, 5, 11, fungalWood, fungalLight, glassSpecs);
 
   // ---------------------------------------------------------------------------
@@ -665,32 +598,32 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const clothParts = Object.freeze([
     // Front wharf quay signal banners (4)
     Object.freeze({
-      position: Object.freeze([mapper.toX(A + 10), mapper.toY(PLATE - 6), mapper.toZ(D + 8)]),
-      size: Object.freeze([0.85, 2.0]),
+      position: Object.freeze([mapper.toX(A + 10), mapper.toY(PLATE - 16), mapper.toZ(D + 8)]),
+      size: Object.freeze([0.52, 1.25]),
       tint: 0x388c8c,
       pin: 'top',
       amplitude: 0.15,
       phase: 0.2,
     }),
     Object.freeze({
-      position: Object.freeze([mapper.toX(B - 10), mapper.toY(PLATE - 6), mapper.toZ(D + 8)]),
-      size: Object.freeze([0.85, 2.0]),
+      position: Object.freeze([mapper.toX(B - 10), mapper.toY(PLATE - 16), mapper.toZ(D + 8)]),
+      size: Object.freeze([0.52, 1.25]),
       tint: 0x388c8c,
       pin: 'top',
       amplitude: 0.15,
       phase: 1.3,
     }),
     Object.freeze({
-      position: Object.freeze([mapper.toX(MID - 24), mapper.toY(PLATE - 8), mapper.toZ(D + 13)]),
-      size: Object.freeze([0.75, 1.7]),
+      position: Object.freeze([mapper.toX(MID - 24), mapper.toY(PLATE - 16), mapper.toZ(D + 13)]),
+      size: Object.freeze([0.48, 1.15]),
       tint: 0xd8d4be,
       pin: 'top',
       amplitude: 0.16,
       phase: 0.6,
     }),
     Object.freeze({
-      position: Object.freeze([mapper.toX(MID + 24), mapper.toY(PLATE - 8), mapper.toZ(D + 13)]),
-      size: Object.freeze([0.75, 1.7]),
+      position: Object.freeze([mapper.toX(MID + 24), mapper.toY(PLATE - 16), mapper.toZ(D + 13)]),
+      size: Object.freeze([0.48, 1.15]),
       tint: 0xd8d4be,
       pin: 'top',
       amplitude: 0.16,
@@ -698,7 +631,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     }),
     // Front mycelium cargo canopy valances (2)
     Object.freeze({
-      position: Object.freeze([mapper.toX(A + 22), mapper.toY(PLATE - 4), mapper.toZ(D + 6)]),
+      position: Object.freeze([mapper.toX(A + 22), mapper.toY(PLATE - 16), mapper.toZ(D + 6)]),
       size: Object.freeze([1.4, 0.9]),
       tint: 0x5c4a78,
       pin: 'top',
@@ -706,7 +639,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       phase: 0.4,
     }),
     Object.freeze({
-      position: Object.freeze([mapper.toX(B - 22), mapper.toY(PLATE - 4), mapper.toZ(D + 6)]),
+      position: Object.freeze([mapper.toX(B - 22), mapper.toY(PLATE - 16), mapper.toZ(D + 6)]),
       size: Object.freeze([1.4, 0.9]),
       tint: 0x5c4a78,
       pin: 'top',
@@ -715,24 +648,24 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     }),
     // Left flank cargo awnings over mushroom-washing trough (3)
     Object.freeze({
-      position: Object.freeze([mapper.toX(A - 10), mapper.toY(PLATE - 4), mapper.toZ(C + 22)]),
-      size: Object.freeze([1.2, 1.45]),
+      position: Object.freeze([mapper.toX(A - 10), mapper.toY(PLATE - 16), mapper.toZ(C + 22)]),
+      size: Object.freeze([0.55, 0.95]),
       tint: 0xd8d4be,
       pin: 'top',
       amplitude: 0.13,
       phase: 0.8,
     }),
     Object.freeze({
-      position: Object.freeze([mapper.toX(A - 11), mapper.toY(PLATE - 4), mapper.toZ(MID_Z)]),
-      size: Object.freeze([1.3, 1.5]),
+      position: Object.freeze([mapper.toX(A - 11), mapper.toY(PLATE - 16), mapper.toZ(MID_Z)]),
+      size: Object.freeze([0.55, 0.95]),
       tint: 0x388c8c,
       pin: 'top',
       amplitude: 0.13,
       phase: 1.5,
     }),
     Object.freeze({
-      position: Object.freeze([mapper.toX(A - 10), mapper.toY(PLATE - 4), mapper.toZ(D - 20)]),
-      size: Object.freeze([1.2, 1.45]),
+      position: Object.freeze([mapper.toX(A - 10), mapper.toY(PLATE - 16), mapper.toZ(D - 20)]),
+      size: Object.freeze([0.55, 0.95]),
       tint: 0x486e54,
       pin: 'top',
       amplitude: 0.13,
@@ -740,24 +673,24 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     }),
     // Right flank cargo awnings over barrel trestle (3)
     Object.freeze({
-      position: Object.freeze([mapper.toX(B + 10), mapper.toY(PLATE - 4), mapper.toZ(C + 22)]),
-      size: Object.freeze([1.2, 1.45]),
+      position: Object.freeze([mapper.toX(B + 10), mapper.toY(PLATE - 16), mapper.toZ(C + 22)]),
+      size: Object.freeze([0.55, 0.95]),
       tint: 0x5c4a78,
       pin: 'top',
       amplitude: 0.13,
       phase: 0.5,
     }),
     Object.freeze({
-      position: Object.freeze([mapper.toX(B + 11), mapper.toY(PLATE - 4), mapper.toZ(MID_Z)]),
-      size: Object.freeze([1.3, 1.5]),
+      position: Object.freeze([mapper.toX(B + 11), mapper.toY(PLATE - 16), mapper.toZ(MID_Z)]),
+      size: Object.freeze([0.55, 0.95]),
       tint: 0xd8d4be,
       pin: 'top',
       amplitude: 0.13,
       phase: 1.4,
     }),
     Object.freeze({
-      position: Object.freeze([mapper.toX(B + 10), mapper.toY(PLATE - 4), mapper.toZ(D - 20)]),
-      size: Object.freeze([1.2, 1.45]),
+      position: Object.freeze([mapper.toX(B + 10), mapper.toY(PLATE - 16), mapper.toZ(D - 20)]),
+      size: Object.freeze([0.55, 0.95]),
       tint: 0x388c8c,
       pin: 'top',
       amplitude: 0.13,
@@ -765,7 +698,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     }),
     // Rear wharf banners (2)
     Object.freeze({
-      position: Object.freeze([mapper.toX(A + 28), mapper.toY(PLATE - 6), mapper.toZ(C - 7)]),
+      position: Object.freeze([mapper.toX(A + 28), mapper.toY(PLATE - 16), mapper.toZ(C - 7)]),
       size: Object.freeze([0.85, 1.75]),
       tint: 0x388c8c,
       pin: 'top',
@@ -773,7 +706,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
       phase: 0.9,
     }),
     Object.freeze({
-      position: Object.freeze([mapper.toX(B - 28), mapper.toY(PLATE - 6), mapper.toZ(C - 7)]),
+      position: Object.freeze([mapper.toX(B - 28), mapper.toY(PLATE - 16), mapper.toZ(C - 7)]),
       size: Object.freeze([0.85, 1.75]),
       tint: 0x5c4a78,
       pin: 'top',
@@ -846,50 +779,5 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   handle.facadePlan = facadePlan;
   handle.interiorMeta = extra.interiorMeta;
   handle.kineticParts = [];
-  handle.fluidContainers = fluidContainers;
-  handle.interactionSockets = interactionSockets;
-  handle.furnishingMeta = furnishingMeta;
-  handle.atomicSpec = atomicSpec;
-  handle.roomKit = roomKit;
   return handle;
 }
-
-const _ROOMKIT_FLOORS = Object.freeze([0]);
-export function build(...args) {
-  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
-  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
-  if (handle && typeof handle === 'object') {
-    const layout = ctx?.layout;
-    const variantKey = layout?.variantKey ?? null;
-    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
-    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
-    if (altPlan || altTrim) {
-      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
-        ? handle.object3D.buffers
-        : Array.isArray(handle.buffers) && handle.buffers.length
-          ? handle.buffers
-          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
-      for (const b of bufs) {
-        if (b?.colors && b.colors.length >= 3) {
-          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
-          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
-          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
-          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
-          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
-          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
-          break;
-        }
-      }
-    }
-    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
-    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
-    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
-    if (!handle.roomKit) handle.roomKit = roomKit;
-    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
-    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
-    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
-    if (!handle.fluidContainers) handle.fluidContainers = fluidContainers;
-  }
-  return handle;
-}
-export const buildVisual = build;

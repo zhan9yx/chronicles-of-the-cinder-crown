@@ -82,41 +82,57 @@ export function build(options = {}) {
 
   const cx = 16;
   const cz = 15;
-  // Thin brass temple wire arch wrapping right side (+X) to back of head
+  // Sturdy 2-voxel-tall, 2-voxel-thick brass temple band wrapping cleanly around head with copper rivets
   for (let a = 0; a < 360; a += 1) {
     const th = (a / 180) * Math.PI;
-    const x = Math.round(cx + Math.cos(th) * 12.2);
-    const z = Math.round(cz - Math.sin(th) * 12.2);
-    g.set(x, 10, z, cBr(x, 10, z), 1);
+    for (const rOff of [11.8, 12.6]) {
+      const x = Math.round(cx + Math.cos(th) * rOff);
+      const z = Math.round(cz - Math.sin(th) * rOff);
+      const isRivet = rOff > 12.2 && a % 30 < 5;
+      g.set(x, 9, z, isRivet ? cCop(x, 9, z) : cBr(x, 9, z), isRivet ? 3 : 1);
+      g.set(x, 10, z, isRivet ? cHi(x, 10, z) : cBr(x, 10, z), 1);
+    }
   }
-  // Right-eye gear-toothed brass monocle bezel & translucent cyan lens
+  // Right-eye gear-toothed octagonal brass monocle bezel, inner copper ring & translucent cyan lens
   const lx = cx + 5;
   const ly = 10;
   const lz = cz + 12;
-  for (let dy = -4; dy <= 4; dy += 1) {
-    for (let dx = -4; dx <= 4; dx += 1) {
+  for (let dy = -5; dy <= 5; dy += 1) {
+    for (let dx = -5; dx <= 5; dx += 1) {
       const r = Math.hypot(dx, dy);
-      if (r <= 2.3) {
+      const ang = Math.atan2(dy, dx);
+      if (r <= 2.4) {
         g.set(lx + dx, ly + dy, lz, cLens(lx + dx, ly + dy, lz), 2);
-      } else if (r <= 3.8) {
-        const gearTooth = Math.abs(Math.sin(Math.atan2(dy, dx) * 6)) > 0.6;
+      } else if (r <= 3.9) {
+        const gearTooth = Math.abs(Math.sin(ang * 4)) > 0.68 && r > 3.2;
         g.set(lx + dx, ly + dy, lz, gearTooth ? cHi(lx + dx, ly + dy, lz) : cBr(lx + dx, ly + dy, lz), 1);
-        g.set(lx + dx, ly + dy, lz + 1, cCop(lx + dx, ly + dy, lz + 1), 3);
+        g.set(lx + dx, ly + dy, lz + 1, r < 3.1 ? cCop(lx + dx, ly + dy, lz + 1) : cBr(lx + dx, ly + dy, lz + 1), r < 3.1 ? 3 : 1);
+      } else if (r <= 4.7 && Math.abs(Math.sin(ang * 4)) > 0.78) {
+        // Protruding clockwork gear teeth around outer bezel rim
+        g.set(lx + dx, ly + dy, lz, cHi(lx + dx, ly + dy, lz), 1);
       }
     }
   }
-  // Bridge arm connecting monocle bezel solidly into temple wire ring
+  // Side vernier adjustment dial knob mounted on right rim
+  g.set(lx + 4, ly, lz + 1, cHi(lx + 4, ly, lz + 1), 1);
+  g.set(lx + 5, ly, lz + 1, cCop(lx + 5, ly, lz + 1), 3);
+  g.set(lx + 5, ly + 1, lz + 1, cBr(lx + 5, ly + 1, lz + 1), 1);
+  // Sturdy bridge arm connecting monocle bezel solidly into temple band
   for (let x = lx + 2; x <= cx + 12; x += 1) {
     const zBridge = Math.round(lz - ((x - (lx + 2)) / Math.max(1, (cx + 12) - (lx + 2))) * 6);
-    g.set(x, 10, zBridge, cBr(x, 10, zBridge), 1);
-    g.set(x, 10, zBridge + 1, cBr(x, 10, zBridge + 1), 1);
+    for (const dy of [9, 10]) {
+      g.set(x, dy, zBridge, cBr(x, dy, zBridge), 1);
+      g.set(x, dy, zBridge + 1, cBr(x, dy, zBridge + 1), 1);
+    }
   }
-  for (let z = lz - 6; z <= lz; z += 1) {
+  for (let z = cz; z <= lz - 6; z += 1) {
+    g.set(cx + 12, 9, z, cBr(cx + 12, 9, z), 1);
     g.set(cx + 12, 10, z, cBr(cx + 12, 10, z), 1);
   }
-  // Tiny hanging brass ear-drop chain off right bezel edge
+  // Hanging brass ear-drop chain off right bezel edge (connected solidly at y=9)
   for (let y = 4; y <= 9; y += 1) {
-    g.set(lx + 4, y, lz - 1, y === 4 ? cHi(lx + 4, y, lz) : cCop(lx + 4, y, lz), y === 4 ? 1 : 3);
+    g.set(lx + 4, y, lz - 1, y === 4 ? cHi(lx + 4, y, lz - 1) : cCop(lx + 4, y, lz - 1), y === 4 ? 1 : 3);
+    if (y >= 8) g.set(lx + 3, y, lz, cBr(lx + 3, y, lz), 1);
   }
 
   const h = buildCraftAssetHandle(MON_ID, g, {

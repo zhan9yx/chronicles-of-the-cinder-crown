@@ -1,8 +1,9 @@
 /**
  * @file src/content/packs/wardrobe/wave15c_v2/c7_apex_gear_coralback_seaturtle.js
- * Wave-15C V2 Handcrafted Upper Outfit (G-OPT1, L3): Coralback Seaturtle Shell Cuirass.
- * Apex sea-turtle carapace cuirass with hexagonal jade-chitin plastron & domed dorsal shell,
- * living branching reef-coral shoulder growths, pearl rivets, and sturdy strapped pauldrons.
+ * Wave-27A Hero V3 Upper Outfit (outer_top, L3): Coralback Seaturtle Shell Cuirass.
+ * Domed jade-green dorsal carapace with hexagonal scute seams, cream-sand segmented plastron,
+ * open teal-lined collar, branching crimson reef-coral antlers, turtle-scute pauldrons,
+ * upper-arm guards, and corded wrist wraps.
  */
 
 import {
@@ -16,40 +17,84 @@ import {
   hexNumberToString,
 } from '../../../../avatar/HumanoidBodyCage.js';
 
-const CORAL_ID = 'c7_apex_gear_coralback_seaturtle';
-const VS = 0.01;
-const GAP = 0.032;
-const MATS = Object.freeze(['scale', 'bone', 'leather', 'glaze']);
-const SAFE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const SHELL_ID = 'c7_apex_gear_coralback_seaturtle';
+const SHELL_NAME = 'Coralback Seaturtle Shell Cuirass';
+const VOX_M = 0.01;
+const MAT_LIST = Object.freeze(['scale', 'ashlar', 'glaze', 'fabric']);
+const MAT_IDX = Object.freeze({ scale: 1, ashlar: 2, glaze: 3, fabric: 4 });
+const KEEP_REGIONS = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+
+// HeroBody 1cm slice envelopes (xMin, xMax, zMin, zMax) for exact contour clearance
+const TORSO_ROWS = Object.freeze({
+  89: [-16, 15, -10, 7], 90: [-16, 15, -10, 8], 91: [-16, 15, -10, 8],
+  92: [-17, 16, -10, 8], 93: [-17, 16, -10, 8], 94: [-17, 16, -10, 8],
+  95: [-17, 16, -10, 8], 96: [-16, 15, -10, 8], 97: [-16, 15, -9, 8],
+  98: [-16, 15, -9, 8], 99: [-15, 14, -9, 7], 100: [-15, 14, -9, 7],
+  101: [-15, 14, -9, 7], 102: [-14, 13, -9, 7], 103: [-14, 13, -8, 7],
+  104: [-14, 13, -8, 7], 105: [-14, 13, -9, 7], 106: [-14, 13, -9, 7],
+  107: [-14, 13, -9, 7], 108: [-15, 14, -9, 7], 109: [-15, 14, -9, 7],
+  110: [-15, 14, -9, 7], 111: [-15, 14, -9, 8], 112: [-15, 14, -9, 8],
+  113: [-16, 15, -9, 8], 114: [-16, 15, -10, 8], 115: [-16, 15, -10, 8],
+  116: [-16, 15, -10, 8], 117: [-17, 16, -10, 8], 118: [-17, 16, -10, 8],
+  119: [-17, 16, -10, 9], 120: [-17, 16, -10, 9], 121: [-18, 17, -10, 9],
+  122: [-18, 17, -10, 9], 123: [-18, 17, -11, 9], 124: [-18, 17, -11, 9],
+  125: [-19, 18, -11, 10], 126: [-19, 18, -11, 10], 127: [-19, 18, -11, 10],
+  128: [-19, 18, -11, 10], 129: [-18, 17, -11, 10], 130: [-18, 17, -11, 10],
+  131: [-18, 17, -11, 10], 132: [-18, 17, -11, 10], 133: [-18, 17, -11, 10],
+  134: [-18, 17, -11, 9], 135: [-17, 16, -11, 9], 136: [-17, 16, -11, 9],
+  137: [-17, 16, -11, 9], 138: [-17, 16, -11, 9], 139: [-17, 16, -10, 9],
+  140: [-17, 16, -10, 8], 141: [-17, 16, -10, 8], 142: [-17, 16, -10, 7],
+  143: [-16, 15, -9, 7], 144: [-15, 14, -9, 6], 145: [-13, 12, -8, 5],
+  146: [-11, 10, -8, 5], 147: [-10, 9, -7, 4], 148: [-8, 7, -7, 3],
+  149: [-7, 6, -7, 2],
+});
+
+const UPPER_ARM_L = Object.freeze({
+  122: [-29, -21, -7, 2], 123: [-29, -21, -7, 3], 124: [-29, -20, -7, 3],
+  125: [-29, -20, -7, 3], 126: [-29, -20, -7, 3], 127: [-28, -19, -7, 3],
+  128: [-28, -19, -7, 4], 129: [-28, -19, -7, 4], 130: [-28, -18, -7, 4],
+  131: [-28, -18, -7, 4], 132: [-27, -18, -7, 4], 133: [-27, -18, -8, 4],
+  134: [-27, -18, -8, 4], 135: [-27, -18, -8, 4], 136: [-27, -18, -8, 4],
+  137: [-26, -18, -7, 4], 138: [-26, -18, -7, 4], 139: [-25, -21, -7, 4],
+});
+
+const FOREARM_L = Object.freeze({
+  96: [-33, -28, 0, 5], 97: [-33, -28, 0, 5], 98: [-33, -28, -1, 5],
+  99: [-32, -27, -1, 5], 100: [-32, -27, -1, 5], 101: [-32, -27, -2, 4],
+  102: [-32, -27, -2, 4], 103: [-32, -26, -3, 4],
+});
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: CORAL_ID,
-  entryId: CORAL_ID,
-  label: 'Coralback Seaturtle Shell Cuirass',
+  schemaVersion: 3,
+  id: SHELL_ID,
+  entryId: SHELL_ID,
+  label: SHELL_NAME,
   labelZh: '珊甲护胸铠',
   hostSlot: 'upper_outfit',
   slot: 'upper_outfit',
+  mountSlot: 'outer_top',
   mountSlots: Object.freeze(['outer_top']),
   layer: 3,
   layerToken: 'L3',
-  shellOffsetMeters: GAP,
-  clearanceM: GAP,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
+  shellOffsetMeters: 0.02,
+  clearanceM: 0.02,
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
-  voxelSizeMeters: VS,
+  voxelSizeMeters: VOX_M,
   materialId: 'scale',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze([
     'pelvis', 'spine', 'chest',
-    'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R',
+    'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
   ]),
   requiredSockets: Object.freeze([]),
-  coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R']),
-  preserveMask: SAFE,
+  coverageMask: Object.freeze(['PELVIS', 'ABDOMEN', 'CHEST', 'BACK', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
+  preserveMask: KEEP_REGIONS,
   declaredOpenings: Object.freeze(['neck', 'armhole.L', 'armhole.R', 'hem']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'fabric']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/monsters/mh_apex_monsters_and_gear/apexGearSpecs.js',
@@ -57,197 +102,413 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function reefPalette(opts) {
-  const s = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
-  const jadeShell = normalizeHexNumber(s.primary, 0x265e54);
-  const plastron = normalizeHexNumber(s.secondary, 0xcab88c);
-  const coral = normalizeHexNumber(s.accent, 0xe05845);
-  const pearl = normalizeHexNumber(s.metal, 0xeef3f0);
-  const kelpHide = normalizeHexNumber(s.leather, 0x3b4032);
+function resolveReefColors(opts) {
+  const dp = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
+  const jade = normalizeHexNumber(dp.primary, 0x246257);
+  const plastron = normalizeHexNumber(dp.secondary, 0xd4c294);
+  const coral = normalizeHexNumber(dp.accent, 0xe45740);
+  const pearl = normalizeHexNumber(dp.metal, 0xebf2ee);
+  const kelp = normalizeHexNumber(dp.fabric ?? dp.leather, 0x354032);
   return {
-    primary: hexNumberToString(jadeShell),
-    secondary: hexNumberToString(plastron),
-    accent: hexNumberToString(coral),
-    metal: hexNumberToString(pearl),
-    leather: hexNumberToString(kelpHide),
-    v: { jadeShell, jadeDk: scaleLinearHex(jadeShell, 0.56), plastron, coral, coralHi: scaleLinearHex(coral, 1.24), pearl, kelpHide },
+    dye: {
+      primary: hexNumberToString(jade),
+      secondary: hexNumberToString(plastron),
+      accent: hexNumberToString(coral),
+      metal: hexNumberToString(pearl),
+      fabric: hexNumberToString(kelp),
+    },
+    tones: {
+      jadeMain: jade,
+      jadeLight: scaleLinearHex(jade, 1.24),
+      jadeDeep: scaleLinearHex(jade, 0.56),
+      jadeSeam: scaleLinearHex(jade, 0.38),
+      plastronMain: plastron,
+      plastronLight: scaleLinearHex(plastron, 1.16),
+      plastronShade: scaleLinearHex(plastron, 0.72),
+      coralBase: coral,
+      coralMid: scaleLinearHex(coral, 1.16),
+      coralTip: scaleLinearHex(coral, 1.38),
+      coralDark: scaleLinearHex(coral, 0.68),
+      pearlMain: pearl,
+      pearlShade: scaleLinearHex(pearl, 0.80),
+      kelpMain: kelp,
+      kelpDark: scaleLinearHex(kelp, 0.62),
+      liningTeal: 0x1a3f3a,
+    },
   };
 }
 
-function sculptCoralBranch(g, start, stepVec, len, rad, cCoral, cHi) {
-  for (let i = 0; i <= len; i += 1) {
-    const t = i / len;
-    const r = Math.max(0.8, rad * (1 - t * 0.55));
-    const px = start.x + stepVec.x * i;
-    const py = start.y + stepVec.y * i;
-    const pz = start.z + stepVec.z * i;
-    const rc = Math.ceil(r);
-    for (let dx = -rc; dx <= rc; dx += 1) {
-      for (let dy = -rc; dy <= rc; dy += 1) {
-        for (let dz = -rc; dz <= rc; dz += 1) {
-          if (Math.hypot(dx, dy, dz) > r) continue;
-          const gx = Math.round(px + dx);
-          const gy = Math.round(py + dy);
-          const gz = Math.round(pz + dz);
-          if (gx < 2 || gx >= 78 || gy < 2 || gy >= 64 || gz < 2 || gz >= 52) continue;
-          g.set(gx, gy, gz, t > 0.65 ? cHi(gx, gy, gz) : cCoral(gx, gy, gz), 4);
+function createVoxelLedger() {
+  const byCoord = new Map();
+  const put = (x, y, z, color, material, bone, region) => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    const key = `${ix},${iy},${iz}`;
+    if (byCoord.has(key)) return;
+    byCoord.set(key, { x: ix, y: iy, z: iz, color, material, bone, region });
+  };
+  const overwrite = (x, y, z, color, material, bone, region) => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    byCoord.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
+  };
+  const has = (x, y, z) => byCoord.has(`${Math.round(x)},${Math.round(y)},${Math.round(z)}`);
+  const remove = (x, y, z) => byCoord.delete(`${Math.round(x)},${Math.round(y)},${Math.round(z)}`);
+  const toParts = () => {
+    const grouped = new Map();
+    for (const v of byCoord.values()) {
+      if (!grouped.has(v.bone)) grouped.set(v.bone, []);
+      grouped.get(v.bone).push(v);
+    }
+    const order = ['pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R'];
+    const parts = [];
+    for (const b of order) {
+      if (grouped.has(b) && grouped.get(b).length > 0) {
+        parts.push({ bone: b, voxels: grouped.get(b) });
+      }
+    }
+    return parts;
+  };
+  return { put, overwrite, has, remove, toParts, byCoord };
+}
+
+function growReefAntler(ledger, root, dir, steps, baseR, tones) {
+  for (let i = 0; i <= steps; i += 1) {
+    const u = i / steps;
+    const rad = Math.max(0.75, baseR * (1 - u * 0.56));
+    const cx = root.x + dir.x * i + Math.sin(u * Math.PI) * (dir.bendX || 0);
+    const cy = root.y + dir.y * i;
+    const cz = root.z + dir.z * i + Math.sin(u * Math.PI) * (dir.bendZ || 0);
+    const ri = Math.ceil(rad);
+    for (let ox = -ri; ox <= ri; ox += 1) {
+      for (let oy = -ri; oy <= ri; oy += 1) {
+        for (let oz = -ri; oz <= ri; oz += 1) {
+          if (Math.hypot(ox, oy, oz) > rad) continue;
+          const col = u > 0.72
+            ? tones.coralTip
+            : u > 0.42
+              ? tones.coralMid
+              : (i % 3 === 0 ? tones.coralDark : tones.coralBase);
+          ledger.overwrite(cx + ox, cy + oy, cz + oz, col, 'glaze', root.bone, root.region);
         }
       }
     }
   }
+}
+
+function buildWearableData(options = {}) {
+  const { dye, tones } = resolveReefColors(options);
+  const ledger = createVoxelLedger();
+
+  // 1. Torso carapace (dorsal domed shell on BACK) & segmented plastron (CHEST/ABDOMEN/PELVIS)
+  for (let y = 92; y <= 145; y += 1) {
+    const b = TORSO_ROWS[y];
+    if (!b) continue;
+    const [bx0, bx1, bz0, bz1] = b;
+    const cx = (bx0 + bx1) * 0.5;
+    const cz = (bz0 + bz1) * 0.5;
+    const f = (y - 92) / 53;
+    const domeBack = Math.sin(f * Math.PI) * 5.2;
+    const bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
+
+    // Keep sides trimmed cleanly around armhole path while clearing torso corners
+    const sidePad = 2.15;
+    const frontPad = 2.6;
+    const backPad = 2.6 + domeBack;
+
+    const rxOut = (bx1 - bx0) * 0.5 + sidePad;
+    const rzFront = (bz1 - cz) + frontPad;
+    const rzBack = (cz - bz0) + backPad;
+    const wall = 1.75;
+
+    for (let z = Math.floor(cz - rzBack - 1); z <= Math.ceil(cz + rzFront + 1); z += 1) {
+      for (let x = Math.floor(cx - rxOut - 1); x <= Math.ceil(cx + rxOut + 1); x += 1) {
+        const dx = x - cx;
+        const dz = z - cz;
+        const rzUse = dz < 0 ? rzBack : rzFront;
+        const qo = Math.pow(Math.abs(dx) / rxOut, 4) + Math.pow(Math.abs(dz) / rzUse, 4);
+        const qi = Math.pow(Math.abs(dx) / Math.max(2, rxOut - wall), 4) + Math.pow(Math.abs(dz) / Math.max(2, rzUse - wall), 4);
+        if (qo > 1.0 || qi < 1.0) continue;
+
+        // Open U-shaped neckline on front upper chest for clear neck visibility
+        if (y >= 139 && dz > 1.5 && Math.abs(dx) < 5.5 + (y - 139) * 0.9) continue;
+        // High collar opening around neck base
+        if (y >= 143 && dz > -2 && Math.abs(dx) < 8.5) continue;
+        // Generous armhole clearance notches on chest flanks for neutral + raise poses
+        if (y >= 123 && y <= 145 && Math.abs(dx) > (bx1 - cx) - 2.2 && dz > -10 && dz < 7) continue;
+        // Slight hip flank arch at bottom hem for step pose leg swing
+        if (y <= 94 && Math.abs(dx) > 12 && dz > -6 && dz < 9) continue;
+
+        const isBack = dz < -2;
+        const region = bone === 'chest' ? (isBack ? 'BACK' : 'CHEST') : (bone === 'spine' ? 'ABDOMEN' : 'PELVIS');
+
+        // Hexagonal scute grid pattern on dorsal carapace
+        const hexRow = Math.floor((y - 92) / 8);
+        const hexShift = (hexRow % 2) * 5;
+        const isScuteSeam = isBack && (((y - 92) % 8 === 0) || (Math.abs(Math.round(dx) + hexShift) % 10 === 0));
+        const isBackRim = isBack && (y === 92 || y === 93 || y === 145 || Math.abs(dx) > rxOut - 2.3);
+        const isFrontPlastron = dz > 3.5 && Math.abs(dx) < 11.5 && y >= 97 && y <= 137;
+        const isStrap = !isFrontPlastron && !isBack && (y === 104 || y === 116 || y === 126);
+        const isPearlRivet = isStrap && (Math.abs(Math.round(dz) - Math.round(cz)) <= 1);
+        const isCollarLining = (y >= 138 && y <= 144 && dz > 0 && Math.abs(dx) >= 4.5 + (y - 138) * 0.7 && Math.abs(dx) <= 7.8 + (y - 138) * 0.7);
+
+        let col = tones.jadeMain;
+        let mat = 'scale';
+        if (isCollarLining) {
+          col = tones.liningTeal;
+          mat = 'fabric';
+        } else if (isPearlRivet) {
+          col = tones.pearlMain;
+          mat = 'glaze';
+        } else if (isStrap) {
+          col = y % 2 === 0 ? tones.kelpMain : tones.kelpDark;
+          mat = 'fabric';
+        } else if (isFrontPlastron) {
+          const plSeam = ((y - 97) % 7 === 0) || Math.abs(dx) < 0.9;
+          if (plSeam) {
+            col = tones.kelpDark;
+            mat = 'fabric';
+          } else {
+            col = ((y + Math.abs(Math.round(dx))) % 5 === 0) ? tones.plastronLight : (dz > bz1 + 1.5 ? tones.plastronMain : tones.plastronShade);
+            mat = 'ashlar';
+          }
+        } else if (isBackRim) {
+          col = tones.plastronShade;
+          mat = 'ashlar';
+        } else if (isScuteSeam) {
+          col = tones.jadeSeam;
+          mat = 'scale';
+        } else if (isBack) {
+          col = (hexRow % 2 === 0 && (Math.abs(Math.round(dx)) % 3 === 0)) ? tones.jadeLight : (dz < bz0 - 4 ? tones.jadeMain : tones.jadeDeep);
+          mat = 'scale';
+        } else {
+          col = y % 4 === 0 ? tones.jadeDeep : tones.jadeMain;
+        }
+        ledger.put(x, y, z, col, mat, bone, region);
+      }
+    }
+  }
+
+  // 2. Sculpted curved carapace back-ridge bosses & pearl rivets
+  for (let y = 102; y <= 140; y += 9) {
+    const b = TORSO_ROWS[y];
+    if (!b) continue;
+    const f = (y - 92) / 53;
+    const bz = Math.round(b[2] - 2.6 - Math.sin(f * Math.PI) * 5.2);
+    for (let dx = -2; dx <= 2; dx += 1) {
+      for (let dy = -1; dy <= 1; dy += 1) {
+        if (Math.abs(dx) + Math.abs(dy) > 2) continue;
+        ledger.overwrite(dx - 0.5, y + dy, bz, (dx === 0 && dy === 0) ? tones.pearlMain : tones.jadeLight, (dx === 0 && dy === 0) ? 'glaze' : 'scale', 'chest', 'BACK');
+      }
+    }
+  }
+
+  // 3. Asymmetric branching crimson reef-coral antlers on dorsal carapace (chest / BACK)
+  growReefAntler(ledger, { x: -10, y: 136, z: -17, bone: 'chest', region: 'BACK' }, { x: -0.45, y: 0.72, z: -0.45, bendX: -1.5 }, 11, 2.2, tones);
+  growReefAntler(ledger, { x: -14, y: 141, z: -20, bone: 'chest', region: 'BACK' }, { x: 0.25, y: 0.85, z: -0.25 }, 7, 1.5, tones);
+  growReefAntler(ledger, { x: 10, y: 135, z: -17, bone: 'chest', region: 'BACK' }, { x: 0.50, y: 0.75, z: -0.42, bendX: 1.5 }, 13, 2.3, tones);
+  growReefAntler(ledger, { x: 15, y: 141, z: -20, bone: 'chest', region: 'BACK' }, { x: -0.22, y: 0.86, z: -0.28 }, 7, 1.4, tones);
+
+  // 4. Turtle-scute shoulder pauldrons bound strictly to shoulder.L / shoulder.R (y>=145)
+  for (const sgn of [-1, 1]) {
+    const bone = sgn < 0 ? 'shoulder.L' : 'shoulder.R';
+    const region = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
+    const baseX = sgn < 0 ? -15 : 14;
+    for (let s = 0; s <= 11; s += 1) {
+      const f = s / 11;
+      const px = baseX + sgn * s;
+      const archY = 146.5 - f * 1.5;
+      const pyBase = Math.max(145, Math.round(archY));
+      const zHalf = 6.5 - f * 1.0;
+      for (let dz = -Math.ceil(zHalf); dz <= Math.ceil(zHalf); dz += 1) {
+        const isRim = s === 11 || Math.abs(dz) >= Math.ceil(zHalf) - 1;
+        const isRidge = Math.abs(dz) <= 1;
+        const py = pyBase + (isRidge ? 1 : 0);
+        const col = isRim || isRidge ? tones.plastronMain : (s % 2 === 0 ? tones.jadeMain : tones.jadeDeep);
+        const mat = isRim || isRidge ? 'ashlar' : 'scale';
+        ledger.put(Math.round(px), py, -2 + dz, col, mat, bone, region);
+        ledger.put(Math.round(px), 145, -2 + dz, tones.jadeDeep, 'scale', bone, region);
+      }
+    }
+    // Short flared rim lip clearing upperArm in raise pose (y>=144)
+    const outerX = sgn < 0 ? -25 : 24;
+    for (let dz = -5; dz <= 2; dz += 1) {
+      ledger.put(outerX, 145, -2 + dz, tones.plastronMain, 'ashlar', bone, region);
+      ledger.put(outerX, 144, -2 + dz, tones.jadeMain, 'scale', bone, region);
+    }
+    // Bridge shoulder arch cleanly to upper torso carapace (y>=145)
+    for (let dz = -6; dz <= 2; dz += 1) {
+      ledger.put(sgn < 0 ? -14 : 13, 146, -2 + dz, tones.plastronMain, 'ashlar', 'chest', dz < -1 ? 'BACK' : 'CHEST');
+      ledger.put(sgn < 0 ? -14 : 13, 145, -2 + dz, tones.jadeMain, 'scale', 'chest', dz < -1 ? 'BACK' : 'CHEST');
+    }
+    // Right shoulder coral crest bud for asymmetric apex silhouette
+    if (sgn > 0) {
+      growReefAntler(ledger, { x: 22, y: 147, z: -2, bone: 'shoulder.R', region: 'UPPER_ARM_R' }, { x: 0.60, y: 0.75, z: -0.20 }, 6, 1.6, tones);
+    }
+  }
+
+  // 5. Connected upper-arm shell sleeves (upperArm.L / upperArm.R, y=112..138)
+  const fullUpperL = {
+    112: [-31, -23, -6, 2], 113: [-31, -23, -6, 2], 114: [-30, -23, -6, 2],
+    115: [-30, -23, -7, 2], 116: [-30, -22, -7, 2], 117: [-30, -22, -7, 2],
+    118: [-30, -22, -7, 2], 119: [-30, -22, -7, 2], 120: [-29, -21, -7, 2],
+    121: [-29, -21, -7, 2], 122: [-29, -21, -7, 2], 123: [-29, -21, -7, 3],
+    124: [-29, -20, -7, 3], 125: [-29, -20, -7, 3], 126: [-29, -20, -7, 3],
+    127: [-28, -19, -7, 3], 128: [-28, -19, -7, 4], 129: [-28, -19, -7, 4],
+    130: [-28, -18, -7, 4], 131: [-28, -18, -7, 4], 132: [-27, -18, -7, 4],
+    133: [-27, -18, -8, 4], 134: [-27, -18, -8, 4], 135: [-27, -18, -8, 4],
+    136: [-27, -18, -8, 4], 137: [-26, -18, -7, 4], 138: [-26, -18, -7, 4],
+  };
+  for (const sgn of [-1, 1]) {
+    const bone = sgn < 0 ? 'upperArm.L' : 'upperArm.R';
+    const region = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
+    for (let y = 112; y <= 138; y += 1) {
+      const ref = fullUpperL[y];
+      if (!ref) continue;
+      const x0 = sgn < 0 ? ref[0] : -ref[1] - 1;
+      const x1 = sgn < 0 ? ref[1] : -ref[0] - 1;
+      const z0 = ref[2];
+      const z1 = ref[3];
+      const cx = (x0 + x1) * 0.5;
+      const cz = (z0 + z1) * 0.5;
+      const rx = (x1 - x0) * 0.5 + 2.7;
+      const rz = (z1 - z0) * 0.5 + 2.7;
+      for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
+        for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
+          // Omit inner armpit wall that would intersect chest ribcage
+          if (y >= 116 && sgn < 0 && x > -21) continue;
+          if (y >= 116 && sgn > 0 && x < 20) continue;
+          const qo = Math.pow(Math.abs(x - cx) / rx, 3.6) + Math.pow(Math.abs(z - cz) / rz, 3.6);
+          const qi = Math.pow(Math.abs(x - cx) / Math.max(1.3, rx - 1.3), 3.6) + Math.pow(Math.abs(z - cz) / Math.max(1.3, rz - 1.3), 3.6);
+          if (qo > 1.0 || qi < 1.0) continue;
+          const isRim = y === 124 || y === 135 || y === 112;
+          const isBand = y === 129 || y === 130;
+          const col = isRim ? tones.plastronMain : (isBand ? tones.coralBase : (y < 124 ? tones.kelpMain : tones.jadeMain));
+          const mat = isRim ? 'ashlar' : (isBand ? 'glaze' : (y < 124 ? 'fabric' : 'scale'));
+          ledger.put(x, y, z, col, mat, bone, region);
+        }
+      }
+    }
+  }
+
+  // 6. Corded reef wrist-wraps connected to elbow (forearm.L / forearm.R, y=96..111)
+  const fullForeL = {
+    96: [-33, -28, 0, 5], 97: [-33, -28, 0, 5], 98: [-33, -28, -1, 5],
+    99: [-32, -27, -1, 5], 100: [-32, -27, -1, 5], 101: [-32, -27, -2, 4],
+    102: [-32, -27, -2, 4], 103: [-32, -26, -3, 4], 104: [-32, -26, -3, 4],
+    105: [-32, -26, -3, 4], 106: [-32, -25, -4, 4], 107: [-32, -25, -4, 4],
+    108: [-32, -24, -5, 4], 109: [-31, -24, -5, 3], 110: [-31, -24, -6, 3],
+    111: [-31, -24, -6, 2],
+  };
+  for (const sgn of [-1, 1]) {
+    const bone = sgn < 0 ? 'forearm.L' : 'forearm.R';
+    const region = sgn < 0 ? 'FOREARM_L' : 'FOREARM_R';
+    for (let y = 96; y <= 111; y += 1) {
+      const ref = fullForeL[y];
+      if (!ref) continue;
+      const x0 = sgn < 0 ? ref[0] : -ref[1] - 1;
+      const x1 = sgn < 0 ? ref[1] : -ref[0] - 1;
+      const z0 = ref[2];
+      const z1 = ref[3];
+      const cx = (x0 + x1) * 0.5;
+      const cz = (z0 + z1) * 0.5;
+      const rx = (x1 - x0) * 0.5 + 2.7;
+      const rz = (z1 - z0) * 0.5 + 2.7;
+      for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
+        for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
+          const qo = Math.pow(Math.abs(x - cx) / rx, 3.6) + Math.pow(Math.abs(z - cz) / rz, 3.6);
+          const qi = Math.pow(Math.abs(x - cx) / Math.max(1.2, rx - 1.3), 3.6) + Math.pow(Math.abs(z - cz) / Math.max(1.2, rz - 1.3), 3.6);
+          if (qo > 1.0 || qi < 1.0) continue;
+          const isPearl = y === 100 && ((sgn < 0 && x <= cx) || (sgn > 0 && x >= cx)) && Math.abs(z - cz) < 1.2;
+          const isWrap = y <= 103;
+          const col = isPearl ? tones.pearlShade : (isWrap ? (y % 2 === 0 ? tones.kelpMain : tones.jadeDeep) : tones.kelpDark);
+          const mat = isPearl ? 'glaze' : (y % 2 === 0 || !isWrap ? 'fabric' : 'scale');
+          ledger.put(x, y, z, col, mat, bone, region);
+        }
+      }
+    }
+  }
+
+  return {
+    dye,
+    wearable: {
+      id: SHELL_ID,
+      name: SHELL_NAME,
+      voxelSizeMeters: VOX_M,
+      hostSlot: 'upper_outfit',
+      rigSchema: 'voxel_v3_wearable',
+      cageId: 'body_cage_8head_v1',
+      mountSlot: 'outer_top',
+      layer: 3,
+      occludesBodyRegions: [],
+      wearableParts: ledger.toParts(),
+    },
+  };
+}
+
+function buildDisplayGrid(wearable, lodLevel) {
+  let minX = Infinity; let minY = Infinity; let minZ = Infinity;
+  let maxX = -Infinity; let maxY = -Infinity; let maxZ = -Infinity;
+  const flat = [];
+  for (const part of wearable.wearableParts) {
+    for (const v of part.voxels) {
+      flat.push(v);
+      if (v.x < minX) minX = v.x; if (v.x > maxX) maxX = v.x;
+      if (v.y < minY) minY = v.y; if (v.y > maxY) maxY = v.y;
+      if (v.z < minZ) minZ = v.z; if (v.z > maxZ) maxZ = v.z;
+    }
+  }
+  const stride = lodLevel >= 1 ? 2 : 1;
+  const ox = minX - 2;
+  const oy = minY - 2;
+  const oz = minZ - 2;
+  const sx = Math.max(8, Math.ceil((maxX - minX + 5) / stride));
+  const sy = Math.max(8, Math.ceil((maxY - minY + 5) / stride));
+  const sz = Math.max(8, Math.ceil((maxZ - minZ + 5) / stride));
+  const g = new VoxelCraftGrid(sx, sy, sz, { voxelSizeMeters: VOX_M * stride, materialKeys: MAT_LIST });
+  for (const v of flat) {
+    const gx = Math.floor((v.x - ox) / stride);
+    const gy = Math.floor((v.y - oy) / stride);
+    const gz = Math.floor((v.z - oz) / stride);
+    if (!g.inBounds(gx, gy, gz)) continue;
+    const mi = MAT_IDX[v.material] || 1;
+    g.set(gx, gy, gz, v.color, mi);
+  }
+  return g;
 }
 
 export function build(options = {}) {
   const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = reefPalette(o);
+  const { dye, wearable } = buildWearableData(o);
+  if (o.mode === 'wearable') return wearable;
 
-  const g = new VoxelCraftGrid(80, 66, 54, { voxelSizeMeters: VS, materialKeys: MATS });
-  const cJade = makeScaledPaint('scale', pal.v.jadeShell, VS, { blendBase: 0.40 });
-  const cJadeDk = makeScaledPaint('scale', pal.v.jadeDk, VS, { blendBase: 0.48 });
-  const cPlas = makeScaledPaint('ashlar', pal.v.plastron, VS, { blendBase: 0.36 });
-  const cCoral = makeScaledPaint('glaze', pal.v.coral, VS, { blendBase: 0.28 });
-  const cCoralHi = makeScaledPaint('glaze', pal.v.coralHi, VS, { blendBase: 0.22 });
-  const cPearl = makeScaledPaint('glaze', pal.v.pearl, VS, { blendBase: 0.20 });
-  const cHide = makeScaledPaint('timber', pal.v.kelpHide, VS, { blendBase: 0.44 });
-
-  const cx = 40;
-  const cz = 28;
-
-  // Sculpted sea-turtle shell cuirass (y=8..54, contoured neckline/waist + domed dorsal carapace)
-  for (let y = 8; y <= 54; y += 1) {
-    const f = (y - 8) / 46;
-    const domeBulge = Math.sin(f * Math.PI);
-    // Slight anatomical taper at waist and shoulders instead of a straight barrel
-    const waistPinch = y < 28 ? Math.sin(((28 - y) / 20) * Math.PI) * -1.4 : 0;
-    const shoulderNarrow = y > 47 ? (y - 47) * 0.65 : 0;
-    const rx = 18.8 + domeBulge * 3.8 + waistPinch - shoulderNarrow;
-    // Pronounced domed carapace bulge on back (-Z)
-    const rzFront = 14.8 + domeBulge * 1.4 - shoulderNarrow * 0.45;
-    const rzBack = 16.5 + domeBulge * 6.8 - shoulderNarrow * 0.45;
-    const wall = 3.0;
-
-    for (let z = Math.floor(cz - rzBack - 1); z <= Math.ceil(cz + rzFront + 1); z += 1) {
-      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        const rzUse = dz < 0 ? rzBack : rzFront;
-        const qo = (dx / rx) ** 2 + (dz / rzUse) ** 2;
-        const qi = (dx / Math.max(4, rx - wall)) ** 2 + (dz / Math.max(4, rzUse - wall)) ** 2;
-        if (qo > 1.0 || qi < 1.0) continue;
-
-        // Contoured U-neckline dip in front (+Z) & slight collar rise in back (-Z)
-        if (y >= 49 && dz > 3 && Math.abs(dx) < (y - 48) * 1.45) continue;
-        // Subtle arch cut at bottom hem flanks for leg mobility
-        if (y <= 11 && Math.abs(dx) > 12 && Math.abs(dz) < 8) continue;
-
-        const isPlastronFront = dz > 5 && Math.abs(dx) < 13 && y >= 14 && y <= 46;
-        const isScuteSeam = dz < -3 && ((y % 9 === 0) || (Math.abs(dx) % 8 === 0));
-        const isSideStrap = Math.abs(dz) <= 4 && (y === 18 || y === 28 || y === 38);
-        const isPearlRivet = isSideStrap && Math.abs(dz) <= 1;
-
-        if (isPearlRivet) {
-          g.set(x, y, z, cPearl(x, y, z), 2);
-        } else if (isSideStrap) {
-          g.set(x, y, z, cHide(x, y, z), 3);
-        } else if (isPlastronFront) {
-          const seam = (y % 8 === 0) || Math.abs(dx) <= 0.5;
-          g.set(x, y, z, seam ? cHide(x, y, z) : cPlas(x, y, z), seam ? 3 : 2);
-        } else {
-          g.set(x, y, z, isScuteSeam ? cJadeDk(x, y, z) : cJade(x, y, z), 1);
-        }
-      }
-    }
-  }
-
-  // Genuine open oval side armhole apertures carved straight through torso flank walls (y=36..49)
-  for (const sgn of [-1, 1]) {
-    const holeCY = 42.5;
-    const holeCZ = cz + 0.5;
-    const holeRY = 6.5;
-    const holeRZ = 6.8;
-    for (let y = 35; y <= 50; y += 1) {
-      for (let z = cz - 8; z <= cz + 9; z += 1) {
-        const dy = (y - holeCY) / holeRY;
-        const dz = (z - holeCZ) / holeRZ;
-        const d2 = dy * dy + dz * dz;
-        for (let xOff = 12; xOff <= 28; xOff += 1) {
-          const gx = cx + sgn * xOff;
-          if (!g.inBounds(gx, y, z)) continue;
-          if (d2 <= 1.0) {
-            g.clear(gx, y, z);
-          } else if (d2 <= 1.32 && xOff >= 15 && xOff <= 24 && g.get(gx, y, z) !== 0) {
-            g.set(gx, y, z, cHide(gx, y, z), 3);
-          }
-        }
-      }
-    }
-  }
-
-  // Sculpted curved chitinous turtle-scute shoulder pauldrons arching cleanly over the open armholes
-  for (const sgn of [-1, 1]) {
-    for (let i = 0; i <= 10; i += 1) {
-      const f = i / 10;
-      const ox = cx + sgn * (15.5 + f * 9.5);
-      const archY = 53.0 - Math.sin(f * Math.PI * 0.55) * 4.5 - f * 2.5;
-      const zSpan = 9.0 - f * 1.5;
-      for (let dz = -Math.ceil(zSpan); dz <= Math.ceil(zSpan); dz += 1) {
-        const zCurve = Math.round((dz / Math.max(1, zSpan)) ** 2 * 2.2);
-        const py = Math.round(archY - zCurve);
-        // Keep pauldron canopy strictly above the lower armhole clearance (py >= 46)
-        if (py < 46) continue;
-        const isRim = i === 10 || Math.abs(dz) >= Math.ceil(zSpan) - 1;
-        const isRidge = Math.abs(dz) <= 1;
-        for (let dy = 0; dy <= 1; dy += 1) {
-          const gy = py + dy;
-          const gx = Math.round(ox);
-          const gz = cz + dz;
-          if (!g.inBounds(gx, gy, gz)) continue;
-          const col = isRim || isRidge ? cPlas(gx, gy, gz) : (i % 3 === 0 ? cJadeDk(gx, gy, gz) : cJade(gx, gy, gz));
-          g.set(gx, gy, gz, col, isRim || isRidge ? 2 : 1);
-        }
-      }
-    }
-    // Bridge top arch into shoulder strap so pauldron seats solidly above the carved armhole
-    for (let dz = -6; dz <= 6; dz += 1) {
-      for (let xOff = 14; xOff <= 18; xOff += 1) {
-        const gx = cx + sgn * xOff;
-        if (g.inBounds(gx, 50, cz + dz)) g.set(gx, 50, cz + dz, cJade(gx, 50, cz + dz), 1);
-        if (g.inBounds(gx, 51, cz + dz)) g.set(gx, 51, cz + dz, cPlas(gx, 51, cz + dz), 2);
-      }
-    }
-  }
-
-  // Living branching crimson reef-coral antlers sprouting from dorsal carapace & right shoulder
-  sculptCoralBranch(g, { x: cx - 10, y: 46, z: cz - 17 }, { x: -0.45, y: 0.80, z: -0.35 }, 11, 2.3, cCoral, cCoralHi);
-  sculptCoralBranch(g, { x: cx - 14, y: 52, z: cz - 19 }, { x: 0.25, y: 0.90, z: -0.15 }, 7, 1.6, cCoral, cCoralHi);
-  sculptCoralBranch(g, { x: cx + 12, y: 45, z: cz - 16 }, { x: 0.55, y: 0.78, z: -0.25 }, 12, 2.4, cCoral, cCoralHi);
-  sculptCoralBranch(g, { x: cx + 17, y: 51, z: cz - 18 }, { x: -0.20, y: 0.88, z: -0.25 }, 7, 1.5, cCoral, cCoralHi);
-  sculptCoralBranch(g, { x: cx + 22, y: 49, z: cz - 2 }, { x: 0.65, y: 0.72, z: -0.10 }, 8, 1.9, cCoral, cCoralHi);
-
-  const handle = buildCraftAssetHandle(CORAL_ID, g, {
-    lodLevel: lod,
-    id: CORAL_ID,
-    entryId: CORAL_ID,
+  const lodLevel = (o.lodLevel ?? o.lod ?? 0) >= 1 ? 1 : 0;
+  const grid = buildDisplayGrid(wearable, lodLevel);
+  const handle = buildCraftAssetHandle(SHELL_ID, grid, {
+    lodLevel,
+    id: SHELL_ID,
+    entryId: SHELL_ID,
     slot: 'upper_outfit',
     hostSlot: 'upper_outfit',
     mountSlots: ['outer_top'],
     layer: 3,
-    shellOffsetMeters: GAP,
-    clearanceM: GAP,
+    shellOffsetMeters: 0.02,
+    clearanceM: 0.02,
     optTier: 'G-OPT1',
     materialId: 'scale',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
+    garmentMeta: { ...ASSET_ENTRY },
   });
 
   return {
     ...handle,
-    grid: g,
-    clothParts: ASSET_ENTRY.clothParts,
-    materialKeys: MATS,
-    dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
+    wearable,
+    grid,
+    materialKeys: MAT_LIST,
+    dyePalette: dye,
+    garmentMeta: { ...ASSET_ENTRY },
+    meta: { ...ASSET_ENTRY },
   };
 }
 

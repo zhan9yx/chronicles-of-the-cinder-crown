@@ -389,7 +389,9 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     if (dz < 18) continue; // Leave open center for raised glazed clerestory lantern monitor!
     const t = (dz - 18) / (57 - 18);
     const roofY = 142 - Math.round(t * 28);
-    const col = Math.floor(dz / 5) % 2 === 0 ? pal.tileRed : pal.tileSlate;
+    const isEdgeTrim = dz >= 53 || dz <= 19;
+    const isCourseRib = !isEdgeTrim && (dz % 6 === 0);
+    const col = isEdgeTrim ? pal.tileSlate : isCourseRib ? 0x8a4834 : pal.tileRed;
     g.box(A - 4, roofY - 2, z, B + 4, roofY, z, col);
     // Solid side gable walls at Left (A) & Right (B).
     if (z >= C && z <= D_WALL && roofY > PLATE + 1) {
@@ -410,10 +412,31 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     g.box(mx - 1, 142, monZ0, mx + 1, 152, monZ0 + 2, pal.timber);
     g.box(mx - 1, 142, monZ1 - 2, mx + 1, 152, monZ1, pal.timber);
   }
-  // End gable closures on monitor drum.
+  // End gable closures on monitor drum with framed timber louvers & glazed transom panels (eliminates blank rectangular opening on SIDE +X/-X).
   g.box(A + 4, 142, monZ0, A + 7, 152, monZ1, pal.plaster);
   g.box(B - 7, 142, monZ0, B - 4, 152, monZ1, pal.plaster);
-
+  for (const [gxOuter, gxInner] of [[A + 4, A + 6], [B - 4, B - 6]]) {
+    const xMin = Math.min(gxOuter, gxInner);
+    const xMax = Math.max(gxOuter, gxInner);
+    // Stone frame surround flush with monitor end
+    g.box(xMin, 142, monZ0 + 2, xMax, 143, monZ1 - 2, pal.trim);
+    g.box(xMin, 151, monZ0 + 2, xMax, 152, monZ1 - 2, pal.trim);
+    g.box(xMin, 142, monZ0 + 2, xMax, 152, monZ0 + 4, pal.trim);
+    g.box(xMin, 142, monZ1 - 4, xMax, 152, monZ1 - 2, pal.trim);
+    // Recessed dark timber backplate & angled louver slats / glazing mullions
+    g.box(gxInner, 144, monZ0 + 5, gxInner, 150, monZ1 - 5, 0x3b4d58);
+    for (let mz = monZ0 + 9; mz <= monZ1 - 9; mz += 7) {
+      g.box(xMin, 143, mz, xMax, 151, mz + 1, pal.timber);
+    }
+    for (const ly of [145, 147, 149]) {
+      g.box(xMin, ly, monZ0 + 5, xMax, ly, monZ1 - 5, pal.timber);
+    }
+  }
+  // Close the lower gable rectangle (y = PLATE+1..141, z = monZ0..monZ1) beneath the monitor drum on both SIDE (+X/-X) walls
+  for (const [x0, x1] of [[A, A + 4], [B - 4, B]]) {
+    g.box(x0, PLATE + 1, monZ0, x1, 141, monZ1, pal.plaster);
+    g.box(x0, 140, monZ0 - 1, x1, 141, monZ1 + 1, pal.trim);
+  }
   // Register 8 true clerestory glass panes (4 South + 4 North along the monitor lantern!).
   for (const cx of [44, 80, 120, 156]) {
     pushPane(rawPanes, cx, 147, monZ1 - 1, 32 * VS, 10 * VS, 0, 0xb2d8e6);
@@ -545,23 +568,32 @@ export function build(...args) {
     handle.atomicSpec = atomicSpec;
     if (Array.isArray(handle.glassPanes) && handle.glassPanes.length) {
       handle.glassPanes = handle.glassPanes.map((gp) => {
-        const pos = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : [0, 1.5, 0]);
-        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : 0);
-        const rot = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7];
+        const rawP = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : (Array.isArray(gp.center) ? gp.center : (Array.isArray(gp.origin) ? gp.origin : (Number.isFinite(gp.cx) && Number.isFinite(gp.cy) && Number.isFinite(gp.cz) ? [gp.cx, gp.cy, gp.cz] : (Number.isFinite(gp.x) && Number.isFinite(gp.y) && Number.isFinite(gp.z) ? [gp.x, gp.y, gp.z] : [0, 1.5, 0])))));
+        const pos = [0, 1, 2].map((i) => (Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 1.5 : 0)));
+        const nrm = Array.isArray(gp.normal) && gp.normal.length >= 3 ? gp.normal : null;
+        const s3 = Array.isArray(gp.size) && gp.size.length === 3 ? gp.size : null;
+        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : (gp.axis === 'x' ? Math.PI / 2 : (nrm && (nrm[0] || nrm[2]) ? Math.atan2(nrm[0], nrm[2]) : (s3 && s3[0] <= s3[1] && s3[0] <= s3[2] ? Math.PI / 2 : 0))));
+        const rawR = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
+        const rot = [0, 1, 2].map((i) => (Number.isFinite(rawR[i]) ? rawR[i] : 0));
+        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : (s3 ? (s3[2] <= s3[0] && s3[2] <= s3[1] ? [s3[0], s3[1]] : (s3[0] <= s3[1] && s3[0] <= s3[2] ? [s3[2], s3[1]] : [s3[0], s3[2]])) : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7]);
         const tint = typeof gp.tint === 'number' && Number.isFinite(gp.tint) ? gp.tint : (typeof gp.color === 'number' && Number.isFinite(gp.color) ? gp.color : 0x8ea4a8);
         return gp.opacity !== undefined ? { position: pos, rotation: rot, size: sz, tint, opacity: gp.opacity } : { position: pos, rotation: rot, size: sz, tint };
       });
     }
     if (Array.isArray(handle.clothParts) && handle.clothParts.length) {
       handle.clothParts = handle.clothParts.map((cp) => {
-        const pos = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : [0, 2.0, 0]);
-        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : 0);
-        const rot = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1];
+        const rawP = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : (Array.isArray(cp.center) ? cp.center : (Array.isArray(cp.origin) ? cp.origin : (Number.isFinite(cp.cx) && Number.isFinite(cp.cy) && Number.isFinite(cp.cz) ? [cp.cx, cp.cy, cp.cz] : (Number.isFinite(cp.x) && Number.isFinite(cp.y) && Number.isFinite(cp.z) ? [cp.x, cp.y, cp.z] : [0, 2.0, 0])))));
+        const pos = [0, 1, 2].map((i) => (Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 2.0 : 0)));
+        const nrm = Array.isArray(cp.normal) && cp.normal.length >= 3 ? cp.normal : null;
+        const s3 = Array.isArray(cp.size) && cp.size.length === 3 ? cp.size : null;
+        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : (cp.axis === 'x' ? Math.PI / 2 : (nrm && (nrm[0] || nrm[2]) ? Math.atan2(nrm[0], nrm[2]) : (s3 && s3[0] <= s3[1] && s3[0] <= s3[2] ? Math.PI / 2 : 0))));
+        const rawR = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
+        const rot = [0, 1, 2].map((i) => (Number.isFinite(rawR[i]) ? rawR[i] : 0));
+        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : (s3 ? (s3[2] <= s3[0] && s3[2] <= s3[1] ? [s3[0], s3[1]] : (s3[0] <= s3[1] && s3[0] <= s3[2] ? [s3[2], s3[1]] : [s3[0], s3[2]])) : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1]);
         const tint = typeof cp.tint === 'number' && Number.isFinite(cp.tint) ? cp.tint : (typeof cp.color === 'number' && Number.isFinite(cp.color) ? cp.color : 0x8b3a2e);
         const out = { position: pos, rotation: rot, size: sz, tint };
-        if (cp.pin === 'top' || cp.pin === 'left') out.pin = cp.pin;
+        const pin = cp.pin ?? cp.pinnedEdge;
+        if (pin === 'top' || pin === 'left') out.pin = pin;
         if (typeof cp.amplitude === 'number' && Number.isFinite(cp.amplitude)) out.amplitude = cp.amplitude;
         if (typeof cp.phase === 'number' && Number.isFinite(cp.phase)) out.phase = cp.phase;
         return out;

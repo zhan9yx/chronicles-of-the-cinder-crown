@@ -1,14 +1,13 @@
 /**
  * @file src/content/packs/wardrobe/wave15c_v2/c8_end_gear_obsidian_magmaape.js
- * Wave-15C V2 Handcrafted Upper Outfit (G-OPT1, L3): Obsidian Magma-Ape Heavy Cuirass.
- * Heavy volcanic obsidian plate cuirass with glowing magma chest fissures, massive terraced
- * basalt shoulder pauldrons, spiked gorget rim, and banded short battle sleeves.
+ * Wave-27A V3 Wearable Upper Outfit (G-OPT1, L3): Obsidian Magma-Ape Heavy Cuirass.
+ * Heavy volcanic obsidian plate cuirass with glowing magma chest ribs, terraced
+ * basalt shoulder pauldrons, open lined gorget, segmented faulds, and banded sleeves.
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
-  makeScaledPaint,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
   normalizeHexNumber,
@@ -16,16 +15,14 @@ import {
   hexNumberToString,
 } from '../../../../avatar/HumanoidBodyCage.js';
 
-const MAGMA_ID = 'c8_end_gear_obsidian_magmaape';
-const VS = 0.01;
-const L3_OFF = 0.036;
-const PLATE_MATS = Object.freeze(['forged_metal', 'emissive_rune', 'brass', 'leather']);
-const KEEP_MASK = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const ITEM_ID = 'c8_end_gear_obsidian_magmaape';
+const VOXEL_M = 0.01;
+const MAT_KEYS = Object.freeze(['forged_metal', 'stone', 'emissive_rune', 'brass']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: MAGMA_ID,
-  entryId: MAGMA_ID,
+  schemaVersion: 3,
+  id: ITEM_ID,
+  entryId: ITEM_ID,
   label: 'Obsidian Magma-Ape Heavy Cuirass',
   labelZh: '黑曜重战衣',
   hostSlot: 'upper_outfit',
@@ -33,23 +30,25 @@ export const ASSET_ENTRY = Object.freeze({
   mountSlots: Object.freeze(['outer_top']),
   layer: 3,
   layerToken: 'L3',
-  shellOffsetMeters: L3_OFF,
-  clearanceM: L3_OFF,
+  shellOffsetMeters: 0.036,
+  clearanceM: 0.036,
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
-  voxelSizeMeters: VS,
+  voxelSizeMeters: VOXEL_M,
   materialId: 'forged_metal',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze([
     'pelvis', 'spine', 'chest',
-    'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
+    'shoulder.L', 'shoulder.R',
+    'upperArm.L', 'upperArm.R',
+    'forearm.L', 'forearm.R',
   ]),
   requiredSockets: Object.freeze([]),
-  coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R']),
-  preserveMask: KEEP_MASK,
+  coverageMask: Object.freeze(['PELVIS', 'ABDOMEN', 'CHEST', 'BACK', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
+  preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   declaredOpenings: Object.freeze(['neck', 'armhole.L', 'armhole.R', 'hem']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/monsters/mh_subspecies_and_endgame_gear/endgameGearSpecs.js',
@@ -57,208 +56,411 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function magmaPalette(options) {
+function resolveMagmaPalette(options) {
   const s = options?.dyePalette && typeof options.dyePalette === 'object' ? options.dyePalette : {};
-  const obsidian = normalizeHexNumber(s.primary, 0x222026);
-  const basalt = normalizeHexNumber(s.secondary, 0x3b353c);
-  const lava = normalizeHexNumber(s.accent, 0xff5a1f);
-  const bronze = normalizeHexNumber(s.metal, 0xb87638);
-  const hide = normalizeHexNumber(s.leather, 0x3f2419);
+  const obsidian = normalizeHexNumber(s.primary, 0x201d24);
+  const basalt = normalizeHexNumber(s.secondary, 0x3e3740);
+  const magma = normalizeHexNumber(s.accent, 0xff5a1f);
+  const bronze = normalizeHexNumber(s.metal, 0xc2803a);
   return {
     primary: hexNumberToString(obsidian),
     secondary: hexNumberToString(basalt),
-    accent: hexNumberToString(lava),
+    accent: hexNumberToString(magma),
     metal: hexNumberToString(bronze),
-    leather: hexNumberToString(hide),
-    p: { obsidian, basalt, lava, emberCore: scaleLinearHex(lava, 1.35), bronze, hide },
+    swatches: {
+      obsDark: scaleLinearHex(obsidian, 0.78),
+      obsMid: obsidian,
+      obsLit: scaleLinearHex(obsidian, 1.32),
+      basDark: scaleLinearHex(basalt, 0.80),
+      basMid: basalt,
+      basLit: scaleLinearHex(basalt, 1.24),
+      magmaCore: 0xffd268,
+      magmaHot: 0xff8228,
+      magmaMid: magma,
+      magmaDeep: scaleLinearHex(magma, 0.65),
+      brzDark: scaleLinearHex(bronze, 0.75),
+      brzMid: bronze,
+      brzBright: scaleLinearHex(bronze, 1.25),
+      lining: 0x4b2a1e,
+      liningShade: 0x361d14,
+    },
   };
 }
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = magmaPalette(o);
+function jitterTone(baseHex, x, y, z, step) {
+  const h = (((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) >>> 0) % 5;
+  const mul = 1 + (h - 2) * step;
+  return scaleLinearHex(baseHex, mul);
+}
 
-  const g = new VoxelCraftGrid(84, 62, 50, { voxelSizeMeters: VS, materialKeys: PLATE_MATS });
-  const cObs = makeScaledPaint('metal', pal.p.obsidian, VS, { blendBase: 0.34 });
-  const cBas = makeScaledPaint('ashlar', pal.p.basalt, VS, { blendBase: 0.42 });
-  const cLava = makeScaledPaint('glaze', pal.p.lava, VS, { blendBase: 0.24 });
-  const cEmber = makeScaledPaint('glaze', pal.p.emberCore, VS, { blendBase: 0.18 });
-  const cBrz = makeScaledPaint('metal', pal.p.bronze, VS, { blendBase: 0.26 });
-  const cHide = makeScaledPaint('timber', pal.p.hide, VS, { blendBase: 0.44 });
+function carveWearableCuirass(options) {
+  const pal = resolveMagmaPalette(options);
+  const sw = pal.swatches;
+  const placed = new Map();
 
-  const cx = 42;
-  const cz = 25;
-  const put = (x, y, z, col, mat) => {
+  const setVox = (x, y, z, color, material, bone, region) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (ix >= 2 && ix < 82 && iy >= 2 && iy < 60 && iz >= 2 && iz < 48) g.set(ix, iy, iz, col, mat);
+    const key = `${ix},${iy},${iz}`;
+    placed.set(key, { x: ix, y: iy, z: iz, color: color & 0xffffff, material, bone, region });
   };
 
-  // Heavy muscular obsidian cuirass (y=8..54) with clear interior ray at (cx, cz)
-  for (let y = 8; y <= 54; y += 1) {
-    let rx;
-    let rz;
-    let wall = 3.0;
-    if (y <= 19) {
-      // Segmented abdominal faulds
-      const step = (y % 4 === 0) ? -0.6 : 0;
-      rx = 19.6 + step;
-      rz = 15.2 + step * 0.7;
-      wall = 2.6;
-    } else if (y <= 46) {
-      // Broad barrel-chested magma-ape torso
-      const f = (y - 19) / 27;
-      rx = 19.4 + Math.sin(f * Math.PI * 0.75) * 4.2;
-      rz = 15.2 + Math.sin(f * Math.PI * 0.7) * 3.0;
-      wall = 3.2;
-    } else {
-      // Heavy sloped obsidian gorget
-      const f = (y - 46) / 8;
-      rx = 23.0 * (1 - f * 0.44);
-      rz = 17.6 * (1 - f * 0.34);
-      wall = 3.4;
-    }
+  const cx = -0.5;
+  const cz = -0.5;
 
-    for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
+  // 1) Pelvis fauld plates (y=88..98)
+  for (let y = 88; y <= 98; y += 1) {
+    const tierOffset = (y % 4 === 0) ? 0.5 : 0;
+    const outerX = 20.3 + tierOffset;
+    const outerZ = 13.0 + tierOffset * 0.6;
+    const innerX = 18.2;
+    const innerZ = 11.2;
+    for (let z = -15; z <= 14; z += 1) {
+      for (let x = -22; x <= 21; x += 1) {
         const dx = x - cx;
         const dz = z - cz;
-        const qo = (dx / rx) ** 2 + (dz / rz) ** 2;
-        const qi = (dx / Math.max(4, rx - wall)) ** 2 + (dz / Math.max(4, rz - wall)) ** 2;
+        const qo = (dx / outerX) ** 2 + (dz / outerZ) ** 2;
+        const qi = (dx / innerX) ** 2 + (dz / innerZ) ** 2;
         if (qo > 1.0 || qi < 1.0) continue;
 
-        // Glowing jagged magma fissure veins across chest and dorsal plates
-        const chestCrack = dz > 4 && y >= 24 && y <= 46 && Math.abs(Math.abs(dx) - (y - 26) * 0.55) <= 1.25;
-        const backCrack = dz < -5 && y >= 22 && y <= 48 && Math.abs(dx - Math.sin(y * 0.35) * 4.0) <= 1.3;
-        const fauldSeam = y <= 19 && (y % 4 === 0);
-        const gorgetRim = y >= 52;
+        const isBelt = y >= 96;
+        const isBeltBuckle = isBelt && dz > 8 && Math.abs(dx) <= 3.5;
+        const isHem = y === 88 || (y === 93 && dz > 3);
+        const isSplit = dz > 3 && y <= 92;
+        if (isSplit) continue;
 
-        if (chestCrack || backCrack) {
-          const core = Math.abs(dx) < 3 || y === 35;
-          put(x, y, z, core ? cEmber(x, y, z) : cLava(x, y, z), 2);
-        } else if (gorgetRim || (y === 20)) {
-          put(x, y, z, cBrz(x, y, z), 3);
-        } else if (fauldSeam) {
-          put(x, y, z, cHide(x, y, z), 4);
+        if (isBeltBuckle) {
+          setVox(x, y, z, Math.abs(dx) <= 1.2 && y === 97 ? sw.magmaCore : sw.brzBright, Math.abs(dx) <= 1.2 && y === 97 ? 'emissive_rune' : 'brass', 'pelvis', 'PELVIS');
+        } else if (isBelt || isHem) {
+          setVox(x, y, z, y === 98 ? sw.brzDark : sw.brzMid, 'brass', 'pelvis', 'PELVIS');
+        } else if (y === 92 && (Math.abs(dx) % 5 < 2)) {
+          setVox(x, y, z, sw.magmaDeep, 'emissive_rune', 'pelvis', 'PELVIS');
         } else {
-          const isFacet = ((Math.floor(x / 3) + Math.floor(y / 3)) % 2) === 0;
-          put(x, y, z, isFacet ? cObs(x, y, z) : cBas(x, y, z), 1);
+          const panel = ((Math.floor((dx + 25) / 5) + Math.floor(y / 4)) % 2) === 0;
+          const col = panel ? jitterTone(sw.obsMid, x, y, z, 0.04) : jitterTone(sw.basMid, x, y, z, 0.04);
+          setVox(x, y, z, col, panel ? 'forged_metal' : 'stone', 'pelvis', 'PELVIS');
         }
       }
     }
   }
 
-  // Carve genuine open armhole apertures through torso flank walls aligned with short bicep sleeves
-  for (const sgn of [-1, 1]) {
-    for (let y = 37; y <= 49; y += 1) {
-      for (let z = cz - 6; z <= cz + 6; z += 1) {
-        const dy = (y - 43.0) / 4.2;
-        const dz = (z - cz) / 4.6;
-        if (dy * dy + dz * dz > 1.0) continue;
-        for (let xOff = 15; xOff <= 26; xOff += 1) {
-          const gx = cx + sgn * xOff;
-          if (g.inBounds(gx, y, z)) g.clear(gx, y, z);
+  // 2) Spine segmented abdominal armor (y=99..115)
+  for (let y = 99; y <= 115; y += 1) {
+    const t = (y - 99) / 16;
+    const outerX = 19.2 + t * 1.4;
+    const outerZ = 12.2 + t * 1.2;
+    const innerX = 17.0 + t * 0.9;
+    const innerZ = 10.6 + t * 0.6;
+    for (let z = -15; z <= 14; z += 1) {
+      for (let x = -22; x <= 21; x += 1) {
+        const dx = x - cx;
+        const dz = z - cz;
+        const qo = (dx / outerX) ** 2 + (dz / outerZ) ** 2;
+        const qi = (dx / innerX) ** 2 + (dz / innerZ) ** 2;
+        if (qo > 1.0 || qi < 1.0) continue;
+
+        const vRib = dz > 5 && Math.abs(Math.abs(dx) - (y - 96) * 0.65) <= 1.1;
+        const dorsalSpine = dz < -8 && Math.abs(dx) <= 1.4 && (y % 3 !== 0);
+        const seam = (y === 104 || y === 110);
+        if (vRib || dorsalSpine) {
+          setVox(x, y, z, Math.abs(dx) < 2.2 ? sw.magmaHot : sw.magmaMid, 'emissive_rune', 'spine', 'ABDOMEN');
+        } else if (seam) {
+          setVox(x, y, z, sw.brzDark, 'brass', 'spine', 'ABDOMEN');
+        } else if (qi < 1.14) {
+          setVox(x, y, z, sw.liningShade, 'forged_metal', 'spine', 'ABDOMEN');
+        } else {
+          const isObs = (Math.floor(y / 3) + Math.floor(Math.abs(dx) / 4)) % 2 === 0;
+          setVox(x, y, z, isObs ? sw.obsDark : sw.basDark, isObs ? 'forged_metal' : 'stone', 'spine', 'ABDOMEN');
         }
       }
     }
   }
 
-  // Massive terraced volcanic pauldrons + heavy bicep armor cuffs
-  for (const sgn of [-1, 1]) {
-    // 3-tier overlapping basalt shoulder dome arched strictly above the armhole bore
+  // 3) Chest heavy obsidian cuirass with open lined collar & magma ribs (y=116..146)
+  for (let y = 116; y <= 146; y += 1) {
+    const f = (y - 116) / 30;
+    const bulge = Math.sin(Math.min(1, f * 1.15) * Math.PI) * 2.4;
+    let outerX = 22.8 + bulge;
+    let outerZ = 14.8 + bulge * 0.7;
+    let innerX = 20.6 + (y >= 122 && y <= 136 ? 1.8 : 0.6);
+    let innerZ = 12.6 + (y >= 123 && y <= 136 ? 1.3 : 0.5);
+
+    if (y >= 140) {
+      const cf = (y - 140) / 6;
+      outerX = 23.2 - cf * 6.0;
+      outerZ = 15.2 - cf * 3.4;
+      innerX = Math.max(13.0, 20.6 - cf * 6.0);
+      innerZ = Math.max(9.6, 12.8 - cf * 3.2);
+    }
+
+    for (let z = -18; z <= 17; z += 1) {
+      for (let x = -26; x <= 25; x += 1) {
+        const dx = x - cx;
+        const dz = z - cz;
+        const qo = (dx / outerX) ** 2 + (dz / outerZ) ** 2;
+        const qi = (dx / innerX) ** 2 + (dz / innerZ) ** 2;
+        if (qo > 1.0 || qi < 1.0) continue;
+
+        // Open front V-notch at collar
+        if (y >= 141 && dz > 2 && Math.abs(dx) < (y - 139) * 1.15) continue;
+        // Wide armhole clearance window for upper arms
+        if (y >= 116 && y <= 144 && Math.abs(dx) > 15.5 && dz > -10 && dz < 7) continue;
+
+        const region = dz >= -1 ? 'CHEST' : 'BACK';
+        const isCollarRim = y >= 145;
+        const isLining = y >= 140 && qi < 1.18;
+        const chestHeart = dz > 8 && Math.hypot(dx, y - 130) <= 3.1;
+        const chestFissure = dz > 7 && y >= 119 && y <= 140 && (
+          Math.abs(Math.abs(dx) - (y - 122) * 0.58) <= 1.05 ||
+          (y === 127 && Math.abs(dx) <= 11) ||
+          (y === 134 && Math.abs(dx) <= 13)
+        );
+        const backFissure = dz < -10 && y >= 118 && y <= 140 && (
+          Math.abs(dx - Math.sin(y * 0.32) * 3.2) <= 1.15 ||
+          (Math.abs(dx) >= 4 && Math.abs(dx) <= 11 && Math.abs(Math.abs(dx) - (142 - y) * 0.45) <= 0.9)
+        );
+
+        if (isCollarRim) {
+          setVox(x, y, z, dz > 0 ? sw.brzBright : sw.brzMid, 'brass', 'chest', region);
+        } else if (isLining) {
+          setVox(x, y, z, sw.lining, 'forged_metal', 'chest', region);
+        } else if (chestHeart) {
+          const core = Math.hypot(dx, y - 130) <= 1.6;
+          setVox(x, y, z, core ? sw.magmaCore : sw.magmaHot, 'emissive_rune', 'chest', region);
+        } else if (chestFissure || backFissure) {
+          setVox(x, y, z, y % 2 === 0 ? sw.magmaHot : sw.magmaMid, 'emissive_rune', 'chest', region);
+        } else if (y === 116) {
+          setVox(x, y, z, sw.brzMid, 'brass', 'chest', region);
+        } else {
+          const facet = ((Math.floor((dx + 30) / 3) + Math.floor(y / 3)) % 2) === 0;
+          const base = facet ? sw.obsLit : sw.basMid;
+          setVox(x, y, z, jitterTone(base, x, y, z, 0.05), facet ? 'forged_metal' : 'stone', 'chest', region);
+        }
+      }
+    }
+  }
+
+  // 4) Terraced volcanic pauldrons on shoulder.L / shoulder.R (clear of shoulder & upperArm bounds)
+  for (const side of ['L', 'R']) {
+    const sgn = side === 'L' ? -1 : 1;
+    const bone = side === 'L' ? 'shoulder.L' : 'shoulder.R';
+    const region = side === 'L' ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
     for (let tier = 0; tier < 3; tier += 1) {
-      const yMin = 44 + tier * 3;
-      const yMax = 49 + tier * 3;
-      const px0 = cx + sgn * (21.5 + tier * 2.4);
-      const radX = 6.2 - tier * 0.6;
-      const radZ = 9.2 - tier * 1.0;
+      const yMin = 146 + tier * 2;
+      const yMax = 149 + tier * 2;
+      const centerX = cx + sgn * (22.5 + tier * 1.6);
+      const radX = 5.4 - tier * 0.5;
+      const radZ = 7.4 - tier * 0.8;
       for (let y = yMin; y <= yMax; y += 1) {
-        const fy = (y - yMin) / Math.max(1, yMax - yMin);
         for (let dz = -Math.ceil(radZ); dz <= Math.ceil(radZ); dz += 1) {
           for (let dx = -Math.ceil(radX); dx <= Math.ceil(radX); dx += 1) {
-            const d2 = (dx / radX) ** 2 + (dz / radZ) ** 2 + (fy * 0.65) ** 2;
-            if (d2 > 1.0 || d2 < 0.48) continue;
-            const gx = px0 + dx;
-            const gz = cz + dz;
-            const magmaEdge = y === yMin;
-            put(gx, y, gz, magmaEdge ? cLava(gx, y, gz) : (tier === 2 ? cObs(gx, y, gz) : cBas(gx, y, gz)), magmaEdge ? 2 : 1);
+            const gx = Math.round(centerX + dx);
+            const gz = Math.round(cz + dz);
+            const d2 = (dx / radX) ** 2 + (dz / radZ) ** 2;
+            if (d2 > 1.0 || d2 < 0.25) continue;
+
+            const isEdge = d2 > 0.72;
+            if (isEdge && y === yMin) {
+              setVox(gx, y, gz, sw.magmaMid, 'emissive_rune', bone, region);
+            } else if (tier === 2 && Math.abs(dz) <= 1 && dx * sgn >= 0) {
+              setVox(gx, y, gz, sw.brzBright, 'brass', bone, region);
+            } else {
+              const col = tier === 1 ? sw.basLit : sw.obsMid;
+              setVox(gx, y, gz, col, tier === 1 ? 'stone' : 'forged_metal', bone, region);
+            }
           }
         }
       }
     }
-
-    // Short muscular armored upper-arm guard sleeves
-    for (let s = 0; s <= 15; s += 1) {
-      const f = s / 15;
-      const ax = cx + sgn * (21.2 + f * 10.5);
-      const ay = 43.0 - f * 13.5;
-      const r = 6.2 - f * 0.7;
-      for (let a = 0; a < 56; a += 1) {
-        const ang = (a / 56) * Math.PI * 2;
-        const px = ax + sgn * Math.cos(ang) * r * 0.58;
-        const py = ay + Math.cos(ang) * r * 0.78;
-        const pz = cz + Math.sin(ang) * r;
-        const cuffTrim = s >= 13;
-        put(px, py, pz, cuffTrim ? cBrz(px, py, pz) : cObs(px, py, pz), cuffTrim ? 3 : 1);
-      }
+    // Bridge shoulder dome inward to chest collar ridge above shoulder/chest bones for 26-connectivity
+    for (let bxOff = 14; bxOff <= 20; bxOff += 1) {
+      const bx = Math.round(cx + sgn * bxOff);
+      setVox(bx, 146, -2, sw.brzDark, 'brass', bone, region);
+      setVox(bx, 146, -1, sw.obsDark, 'forged_metal', bone, region);
+      setVox(bx, 147, -2, sw.obsMid, 'forged_metal', bone, region);
     }
+    // Connect pauldron down to upperArm cuff outer rim (lower half moves with upperArm)
+    const armBone = side === 'L' ? 'upperArm.L' : 'upperArm.R';
+    for (let y = 142; y <= 146; y += 1) {
+      const dx = Math.round(cx + sgn * 28);
+      const bUse = y <= 143 ? armBone : bone;
+      setVox(dx, y, -2, sw.brzDark, 'brass', bUse, region);
+      setVox(dx, y, -1, sw.obsDark, 'forged_metal', bUse, region);
+    }
+  }
 
-    // Re-carve clean open tunnel bore from torso interior straight through shoulder into upper bicep sleeve
-    for (let s = 0; s <= 6; s += 1) {
-      const f = s / 15;
-      const bx = cx + sgn * (15.0 + s * 1.4);
-      const by = 43.0 - f * 4.0;
-      for (let y = Math.floor(by - 4); y <= Math.ceil(by + 4); y += 1) {
-        for (let z = cz - 5; z <= cz + 5; z += 1) {
-          const dy = (y - by) / 3.8;
-          const dz = (z - cz) / 4.2;
-          if (dy * dy + dz * dz <= 1.0 && g.inBounds(Math.round(bx), y, z)) {
-            g.clear(Math.round(bx), y, z);
+  // 5) Upper arm armored sleeves (y=112..142) - centered per bone height envelope
+  for (const side of ['L', 'R']) {
+    const sgn = side === 'L' ? -1 : 1;
+    const bone = side === 'L' ? 'upperArm.L' : 'upperArm.R';
+    const region = side === 'L' ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
+    for (let y = 112; y <= 142; y += 1) {
+      const f = (142 - y) / 30;
+      const ax = side === 'L' ? (-23.2 - f * 4.0) : (22.2 + f * 4.0);
+      const az = -2.0;
+      const outerR = 8.4 - f * 0.2;
+      const innerR = 7.0;
+      for (let gz = Math.floor(az - outerR - 1); gz <= Math.ceil(az + outerR + 1); gz += 1) {
+        for (let gx = Math.floor(ax - outerR - 1); gx <= Math.ceil(ax + outerR + 1); gx += 1) {
+          const rx = gx - ax;
+          const rz = gz - az;
+          const d = Math.hypot(rx, rz);
+          if (d > outerR || d < innerR) continue;
+          // Ensure clearance from torso side and shoulder cap
+          if (y >= 118 && y <= 142 && sgn * gx < 22.5 && gz > -9 && gz < 6) continue;
+          const isBand = y === 112 || y === 127 || y === 142;
+          const isMagmaStripe = !isBand && Math.abs(rx - sgn * 6.5) <= 1.4 && y >= 117 && y <= 137;
+          if (isBand) {
+            setVox(gx, y, gz, sw.brzMid, 'brass', bone, region);
+          } else if (isMagmaStripe) {
+            setVox(gx, y, gz, y % 3 === 0 ? sw.magmaHot : sw.magmaMid, 'emissive_rune', bone, region);
+          } else {
+            const panel = (Math.floor(y / 4) % 2) === 0;
+            setVox(gx, y, gz, panel ? sw.obsMid : sw.basMid, panel ? 'forged_metal' : 'stone', bone, region);
           }
-        }
-      }
-    }
-    // Keep inner torso wall passage cleanly open between xOff=14..27
-    for (let y = 38; y <= 46; y += 1) {
-      for (let z = cz - 5; z <= cz + 5; z += 1) {
-        const dy = (y - 42.0) / 3.8;
-        const dz = (z - cz) / 4.2;
-        if (dy * dy + dz * dz > 1.0) continue;
-        for (let xOff = 14; xOff <= 27; xOff += 1) {
-          const gx = cx + sgn * xOff;
-          if (g.inBounds(gx, y, z)) g.clear(gx, y, z);
         }
       }
     }
   }
 
-  const handle = buildCraftAssetHandle(MAGMA_ID, g, {
-    lodLevel: lod,
-    id: MAGMA_ID,
-    entryId: MAGMA_ID,
+  // 6) Forearm battle bracers (y=96..111)
+  for (const side of ['L', 'R']) {
+    const bone = side === 'L' ? 'forearm.L' : 'forearm.R';
+    const region = side === 'L' ? 'FOREARM_L' : 'FOREARM_R';
+    for (let y = 96; y <= 111; y += 1) {
+      const f = (111 - y) / 15;
+      const fx = side === 'L' ? (-27.8 - f * 3.0) : (26.8 + f * 3.0);
+      const fz = -1.5 + f * 4.5;
+      const outerR = 6.9 - f * 0.2;
+      const innerR = 5.7;
+      for (let gz = Math.floor(fz - outerR - 1); gz <= Math.ceil(fz + outerR + 1); gz += 1) {
+        for (let gx = Math.floor(fx - outerR - 1); gx <= Math.ceil(fx + outerR + 1); gx += 1) {
+          const d = Math.hypot(gx - fx, gz - fz);
+          if (d > outerR || d < innerR) continue;
+          const isTrim = y === 96 || y === 111;
+          const isVein = y >= 100 && y <= 107 && Math.abs(gz - fz) <= 0.8 && (side === 'L' ? gx < fx : gx > fx);
+          if (isTrim) {
+            setVox(gx, y, gz, sw.brzBright, 'brass', bone, region);
+          } else if (isVein) {
+            setVox(gx, y, gz, sw.magmaHot, 'emissive_rune', bone, region);
+          } else {
+            setVox(gx, y, gz, y % 2 === 0 ? sw.obsDark : sw.basDark, y % 2 === 0 ? 'forged_metal' : 'stone', bone, region);
+          }
+        }
+      }
+    }
+  }
+
+  // Group into wearableParts by bone
+  const byBone = new Map();
+  for (const v of placed.values()) {
+    let arr = byBone.get(v.bone);
+    if (!arr) {
+      arr = [];
+      byBone.set(v.bone, arr);
+    }
+    arr.push(v);
+  }
+  const wearableParts = [];
+  for (const [bone, voxels] of byBone.entries()) {
+    wearableParts.push({ bone, voxels });
+  }
+
+  return {
+    pal,
+    wearable: {
+      id: ITEM_ID,
+      name: ASSET_ENTRY.label,
+      voxelSizeMeters: VOXEL_M,
+      hostSlot: 'upper_outfit',
+      rigSchema: 'voxel_v3_wearable',
+      cageId: 'body_cage_8head_v1',
+      mountSlot: 'outer_top',
+      layer: 3,
+      occludesBodyRegions: [],
+      wearableParts,
+    },
+    allVoxels: [...placed.values()],
+  };
+}
+
+function buildDisplayGrid(allVoxels, lodLevel) {
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (const v of allVoxels) {
+    if (v.x < minX) minX = v.x;
+    if (v.y < minY) minY = v.y;
+    if (v.z < minZ) minZ = v.z;
+    if (v.x > maxX) maxX = v.x;
+    if (v.y > maxY) maxY = v.y;
+    if (v.z > maxZ) maxZ = v.z;
+  }
+  const ox = 2 - minX;
+  const oy = 2 - minY;
+  const oz = 2 - minZ;
+  const matIdx = new Map();
+  for (let i = 0; i < MAT_KEYS.length; i += 1) matIdx.set(MAT_KEYS[i], i + 1);
+
+  if (lodLevel >= 1) {
+    const sx = Math.max(8, Math.ceil((maxX - minX + 5) / 2) + 2);
+    const sy = Math.max(8, Math.ceil((maxY - minY + 5) / 2) + 2);
+    const sz = Math.max(8, Math.ceil((maxZ - minZ + 5) / 2) + 2);
+    const grid = new VoxelCraftGrid(sx, sy, sz, { voxelSizeMeters: VOXEL_M * 2, materialKeys: MAT_KEYS });
+    for (const v of allVoxels) {
+      if (((v.x & 1) !== 0) || ((v.y & 1) !== 0)) continue;
+      const gx = Math.floor((v.x + ox) / 2);
+      const gy = Math.floor((v.y + oy) / 2);
+      const gz = Math.floor((v.z + oz) / 2);
+      if (gx >= 0 && gx < sx && gy >= 0 && gy < sy && gz >= 0 && gz < sz) {
+        grid.set(gx, gy, gz, v.color, matIdx.get(v.material) || 1);
+      }
+    }
+    return grid;
+  }
+
+  const sx = maxX - minX + 5;
+  const sy = maxY - minY + 5;
+  const sz = maxZ - minZ + 5;
+  const grid = new VoxelCraftGrid(sx, sy, sz, { voxelSizeMeters: VOXEL_M, materialKeys: MAT_KEYS });
+  for (const v of allVoxels) {
+    grid.set(v.x + ox, v.y + oy, v.z + oz, v.color, matIdx.get(v.material) || 1);
+  }
+  return grid;
+}
+
+export function buildVisual(options = {}) {
+  const o = options && typeof options === 'object' ? options : {};
+  const { pal, wearable, allVoxels } = carveWearableCuirass(o);
+  if (o.mode === 'wearable') return wearable;
+
+  const lodLevel = Number(o.lodLevel ?? o.lod ?? 0) >= 1 ? 1 : 0;
+  const grid = buildDisplayGrid(allVoxels, lodLevel);
+  const handle = buildCraftAssetHandle(ITEM_ID, grid, {
+    lodLevel,
+    id: ITEM_ID,
+    entryId: ITEM_ID,
     slot: 'upper_outfit',
     hostSlot: 'upper_outfit',
     mountSlots: ['outer_top'],
     layer: 3,
-    shellOffsetMeters: L3_OFF,
-    clearanceM: L3_OFF,
+    shellOffsetMeters: 0.036,
+    clearanceM: 0.036,
     optTier: 'G-OPT1',
     materialId: 'forged_metal',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VOXEL_M },
   });
 
   return {
     ...handle,
-    grid: g,
-    clothParts: ASSET_ENTRY.clothParts,
-    materialKeys: PLATE_MATS,
+    wearable,
+    grid,
+    materialKeys: MAT_KEYS,
     dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VOXEL_M },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: VOXEL_M },
   };
 }
 
-export const buildVisual = build;
+export const build = buildVisual;
 export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };

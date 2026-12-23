@@ -26,6 +26,7 @@ import DESCRIPTOR_METRICS from './descriptorMetrics.json' with { type: 'json' };
 import { upgradeBirchForestPart1Entry } from './mastercraftPart1.js';
 import { upgradeBirchForestPart2Entry } from './mastercraftPart2.js';
 import { applyPhase2Pack } from '../../phase2Wire.js';
+import { finish as _w25Finish, grid as _w25Grid, paint as _w25Paint, strand as _w25Strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 import * as _w7Flr0 from './standalone/w7_flora_c10_bir_buttress_giant_whitebirch.js';
 import * as _w7Flr1 from './standalone/w7_flora_c10_bir_crimson_five_lobe_maple.js';
 import * as _w7Flr2 from './standalone/w7_flora_c10_bir_forest_floor_moss_boulder.js';
@@ -499,8 +500,416 @@ function createBirchFloraEntryDescriptor(spec) {
   return Object.freeze(entry);
 }
 
+function _w25PruneDisconnected(g, sx, sy, sz) {
+  const { cells, dimX: X, dimY: Y, dimZ: Z } = g;
+  const strideY = X * Z;
+  const cx = Math.max(0, Math.min(X - 1, Math.round(sx)));
+  const cy = Math.max(0, Math.min(Y - 1, Math.round(sy)));
+  const cz = Math.max(0, Math.min(Z - 1, Math.round(sz)));
+  let start = cy * strideY + cz * X + cx;
+  if (!cells[start]) {
+    let bestDist = Infinity;
+    let bestIdx = -1;
+    for (let y = 0; y < Math.min(Y, 24); y += 1) {
+      for (let z = 0; z < Z; z += 1) {
+        for (let x = 0; x < X; x += 1) {
+          const idx = y * strideY + z * X + x;
+          if (!cells[idx]) continue;
+          const d = Math.abs(x - cx) + Math.abs(y - cy) + Math.abs(z - cz);
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = idx;
+          }
+        }
+      }
+    }
+    if (bestIdx < 0) return;
+    start = bestIdx;
+  }
+  const visited = new Uint8Array(cells.length);
+  const queue = new Uint32Array(cells.length);
+  let head = 0;
+  let tail = 0;
+  visited[start] = 1;
+  queue[tail++] = start;
+  while (head < tail) {
+    const cur = queue[head++];
+    const y = (cur / strideY) | 0;
+    const rem = cur - y * strideY;
+    const z = (rem / X) | 0;
+    const x = rem - z * X;
+    if (x > 0 && cells[cur - 1] && !visited[cur - 1]) { visited[cur - 1] = 1; queue[tail++] = cur - 1; }
+    if (x + 1 < X && cells[cur + 1] && !visited[cur + 1]) { visited[cur + 1] = 1; queue[tail++] = cur + 1; }
+    if (z > 0 && cells[cur - X] && !visited[cur - X]) { visited[cur - X] = 1; queue[tail++] = cur - X; }
+    if (z + 1 < Z && cells[cur + X] && !visited[cur + X]) { visited[cur + X] = 1; queue[tail++] = cur + X; }
+    if (y > 0 && cells[cur - strideY] && !visited[cur - strideY]) { visited[cur - strideY] = 1; queue[tail++] = cur - strideY; }
+    if (y + 1 < Y && cells[cur + strideY] && !visited[cur + strideY]) { visited[cur + strideY] = 1; queue[tail++] = cur + strideY; }
+  }
+  for (let i = 0; i < cells.length; i += 1) {
+    if (cells[i] && !visited[i]) cells[i] = 0;
+  }
+}
+
+function _w25RetagMatte(g, classify) {
+  const matteIdx = g.materialKeys.indexOf('matte_voxel');
+  if (matteIdx === -1) return;
+  const matteId = matteIdx + 1;
+  const oldKeys = g.materialKeys;
+  const newKeys = [];
+  const newIndex = new Map();
+  const getNewId = (key) => {
+    let id = newIndex.get(key);
+    if (!id) {
+      newKeys.push(key);
+      id = newKeys.length;
+      newIndex.set(key, id);
+    }
+    return id;
+  };
+  const { _strideY, _strideZ, cells } = g;
+  for (let idx = 0; idx < cells.length; idx += 1) {
+    const v = cells[idx];
+    if (v === 0) continue;
+    const oldId = (v >>> 24) & 0xff;
+    const rgb = v & 0xffffff;
+    let key;
+    if (oldId === matteId) {
+      const y = (idx / _strideY) | 0;
+      const rem = idx - y * _strideY;
+      const z = (rem / _strideZ) | 0;
+      const x = rem - z * _strideZ;
+      key = classify(x, y, z, (rgb >>> 16) & 255, (rgb >>> 8) & 255, rgb & 255);
+    } else {
+      key = oldKeys[oldId - 1] || 'stone';
+    }
+    cells[idx] = ((getNewId(key) << 24) | rgb) >>> 0;
+  }
+  g.materialKeys = newKeys.length > 0 ? newKeys : ['stone'];
+  g._matIndexByKey = new Map(g.materialKeys.map((k, i) => [k, i + 1]));
+}
+
+function _w25MakeFoliageShader(paletteHexes, baseY, spanY) {
+  const n = paletteHexes.length;
+  const painters = paletteHexes.map((h) => _w25Paint('thatch', h));
+  return (x, y, z) => {
+    const hNorm = (y - baseY) / Math.max(4, spanY);
+    const organic =
+      Math.sin(x * 0.33 + z * 0.29) * Math.cos(y * 0.37 - x * 0.21) * 0.65 +
+      Math.sin(x * 0.71 - y * 0.53 + z * 0.61) * 0.25;
+    const sunBias = (x * 0.012 + z * 0.01) > 0.35 ? 0.38 : 0;
+    const idx = Math.max(0, Math.min(n - 1, Math.round(hNorm * (n - 1) + organic + sunBias)));
+    return painters[idx](x, y, z);
+  };
+}
+
+function _w25TaperedLimb(g, pts, r0, r1, painter) {
+  if (pts.length < 2) return;
+  for (let i = 1; i < pts.length; i += 1) {
+    const a = pts[i - 1];
+    const b = pts[i];
+    const sub = 3;
+    for (let s = 0; s < sub; s += 1) {
+      const t0 = s / sub;
+      const t1 = (s + 1) / sub;
+      const gt = (i - 1 + (t0 + t1) * 0.5) / (pts.length - 1);
+      const r = Math.max(0.85, r0 + (r1 - r0) * gt);
+      const p0 = [a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0, a[2] + (b[2] - a[2]) * t0];
+      const p1 = [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1, a[2] + (b[2] - a[2]) * t1];
+      _w25Strand(g, [p0, p1], painter, r);
+    }
+  }
+}
+
+function _w25FoliageCloud(g, cx, cy, cz, rx, ry, rz, shader, seed = 0) {
+  g.ellipsoid(cx, cy, cz, rx, ry, rz, shader);
+  const offsets = [
+    [rx * 0.48, ry * 0.16, rz * 0.22, 0.68, 0.74, 0.66],
+    [-rx * 0.46, -ry * 0.1, rz * 0.3, 0.66, 0.72, 0.68],
+    [rx * 0.18, ry * 0.24, -rz * 0.46, 0.64, 0.7, 0.68],
+    [-rx * 0.28, ry * 0.3, -rz * 0.2, 0.58, 0.68, 0.6],
+  ];
+  for (let i = 0; i < offsets.length; i += 1) {
+    const [ox, oy, oz, sx, sy, sz] = offsets[i];
+    const rot = seed * 0.7 + i * 1.1;
+    const dx = ox * Math.cos(rot) - oz * Math.sin(rot);
+    const dz = ox * Math.sin(rot) + oz * Math.cos(rot);
+    g.ellipsoid(cx + dx, cy + oy, cz + dz, rx * sx, ry * sy, rz * sz, shader);
+  }
+}
+
+function _w25BuildHydrangeaShrub(id, ctx) {
+  const vs = 0.02;
+  const g = _w25Grid(101, 90, 97, vs);
+  const cx = 50;
+  const cz = 48;
+  const woodyStem = _w25Paint('timber', 0x5e4b3c);
+  const soilFn = _w25Paint('ashlar', 0x382b20);
+  const mossFn = _w25Paint('thatch', 0x457335);
+  const deepLeaves = _w25MakeFoliageShader([0x193d21, 0x26572e, 0x38753f, 0x4f9453, 0x6eb36c], 10, 58);
+
+  // Grounded multi-lobed woodland humus & moss pad with fallen petals
+  g.ellipsoid(cx, 1, cz, 32, 2.3, 30, (x, y, z) => {
+    const w = Math.sin(x * 0.21 + 14) + Math.cos(z * 0.23 - 14);
+    return y >= 2 || w > 0.15 ? mossFn(x, y, z) : soilFn(x, y, z);
+  });
+  for (let i = 0; i < 7; i += 1) {
+    const ang = i * 0.9 + 7;
+    const dist = 32 * (0.58 + (i % 3) * 0.14);
+    g.ellipsoid(
+      cx + Math.cos(ang) * dist,
+      1,
+      cz + Math.sin(ang) * (30 / 32) * dist,
+      9 + (i % 4) * 2,
+      1.8,
+      8 + ((i + 1) % 4) * 2,
+      i % 2 === 0 ? mossFn : soilFn
+    );
+  }
+  for (let i = 0; i < 6; i += 1) {
+    const ang = (i / 6) * Math.PI * 2 + Math.sin(i * 1.7 + 14) * 0.22;
+    const reach = 24 * (0.82 + ((i * 3) % 5) * 0.08);
+    const p = (r, y, twist = 0) => [cx + Math.cos(ang + twist) * r, y, cz + Math.sin(ang + twist) * r];
+    _w25TaperedLimb(g, [p(2, 6, 0), p(reach * 0.35, 2.7, 0.08), p(reach * 0.72, 4, -0.06), p(reach, 1, 0.05)], 3.2, 1.2, woodyStem);
+  }
+  for (let i = 0; i < 24; i += 1) {
+    const ang = i * 2.399 + 14;
+    const dist = 8 + ((i * 7) % 26);
+    g.ellipsoid(Math.round(cx + Math.cos(ang) * dist), 2, Math.round(cz + Math.sin(ang) * dist * 0.94), 2.1, 0.9, 1.7, i % 2 === 0 ? 0x89b4f5 : 0xd9a7eb);
+  }
+
+  // Hydrangea palettes: [deep crevice, mid-tone, soft sunlit, bright floret tip]
+  const bloomPalettes = [
+    [0x3c62b5, 0x6290e0, 0x99c4fa, 0xdbeeff], // Ice-blue
+    [0x5940a8, 0x8265d1, 0xb59ef0, 0xe8e0ff], // Lavender-violet
+    [0x913f88, 0xbf68b5, 0xeb9fda, 0xfce3f6], // Soft rose-lilac
+  ];
+
+  for (let i = 0; i < 15; i += 1) {
+    const tier = i < 3 ? 0 : i < 9 ? 1 : 2;
+    const ang = i * 2.399 + 0.3;
+    const rad = tier === 0 ? 10 : tier === 1 ? 23 : 33;
+    const by = tier === 0 ? 66 : tier === 1 ? 52 - (i % 3) * 4 : 34 - (i % 3) * 4;
+    const bx = cx + Math.cos(ang) * rad;
+    const bz = cz + Math.sin(ang) * (rad * 0.94);
+
+    _w25TaperedLimb(g, [[cx, 3, cz], [cx + Math.cos(ang) * (rad * 0.5), by * 0.55, cz + Math.sin(ang) * (rad * 0.5)], [bx, by, bz]], 2.4, 1.2, woodyStem);
+    _w25FoliageCloud(g, bx, by - 7, bz, 12.5, 7.5, 12.0, deepLeaves, i);
+
+    // Organic irregular mophead hydrangea bloom made of clustered floret tufts (zero linear stripes)
+    const pal = bloomPalettes[i % 3];
+    const centerY = by + 4.2;
+    const seed = i * 3.17 + 1.1;
+    const tuftShader = (x, y, z) => {
+      const dx = x - bx;
+      const dy = y - centerY;
+      const dz = z - bz;
+      const relH = dy / 7.8; // -1 underside .. +1 crown peak
+      // Multi-frequency organic floret pocket noise (breaks all diagonal stripes)
+      const n1 = Math.sin(x * 0.62 + z * 0.51 + seed) * Math.cos(y * 0.68 - x * 0.37 + seed * 0.7);
+      const n2 = Math.cos(z * 1.07 - y * 0.93 + x * 0.45 + seed * 1.4) * 0.45;
+      const radialLift = Math.min(1, Math.hypot(dx, dz) / 9.0) * 0.25;
+      const sunLift = (dx * 0.03 + dz * 0.025);
+      const score = relH * 0.72 + radialLift + (n1 + n2) * 0.52 + sunLift;
+      if (score < -0.28) return pal[0];
+      if (score < 0.14) return pal[1];
+      if (score < 0.52) return pal[2];
+      return pal[3];
+    };
+
+    // Sculpted core bloom cluster with organic scalloped silhouette (replaces uniform sphere)
+    const rx = 8.1;
+    const ry = 6.9;
+    const rz = 7.9;
+    for (let dy = -9; dy <= 9; dy += 1) {
+      for (let dz = -10; dz <= 10; dz += 1) {
+        for (let dx = -10; dx <= 10; dx += 1) {
+          const angL = Math.atan2(dz, dx);
+          const lobe = 1 + 0.14 * Math.sin(angL * 3 + seed) + 0.1 * Math.cos(angL * 5 - seed * 1.3) + 0.08 * Math.sin(dy * 0.65 + seed);
+          const d2 = (dx / (rx * lobe)) ** 2 + (dy / (ry * (dy < 0 ? 0.88 : 1.04))) ** 2 + (dz / (rz * lobe)) ** 2;
+          if (d2 <= 1.0) {
+            const vx = Math.round(bx + dx);
+            const vy = Math.round(centerY + dy);
+            const vz = Math.round(bz + dz);
+            // Tiny shallow floret dimples along the outer rim for lush mophead texture
+            if (d2 > 0.82 && Math.sin(vx * 0.9 + vy * 1.1 + vz * 0.8 + seed) > 0.58) continue;
+            g.set(vx, vy, vz, tuftShader(vx, vy, vz));
+          }
+        }
+      }
+    }
+
+    // 9 irregular protruding floret tufts breaking the spherical outline in all 3D directions
+    for (let f = 0; f < 9; f += 1) {
+      const fa = f * 2.39996 + i * 0.85;
+      const elev = (f % 3 === 0 ? 0.55 : f % 3 === 1 ? 0.05 : -0.32) + Math.sin(f + i) * 0.18;
+      const dist = 4.8 + (f % 3) * 0.8;
+      const tx = bx + Math.cos(fa) * dist * Math.cos(elev);
+      const ty = centerY + Math.sin(elev) * 4.8;
+      const tz = bz + Math.sin(fa) * dist * Math.cos(elev);
+      const tr = 2.6 + (f % 2) * 0.9;
+      g.ellipsoid(tx, ty, tz, tr, tr * 0.86, tr * 0.94, tuftShader);
+    }
+  }
+
+  _w25PruneDisconnected(g, cx, 2, cz);
+  _w25RetagMatte(g, (x, y, z, r, gr, b) => {
+    if (b > gr + 10 && (r > 95 || b > 140)) return 'blossom';
+    if (r > gr + 18 && b > gr + 12 && r > 140) return 'blossom';
+    if (gr > r + 8 && gr > b + 6) return y <= 4 ? 'moss' : 'foliage';
+    if (y <= 4 && r < 95 && gr < 75) return 'soil';
+    return 'bark';
+  });
+  return _w25Finish(id, g, ctx);
+}
+
+function _w25BuildWildBriarRoseHedge(id, ctx) {
+  const vs = 0.022;
+  const g = _w25Grid(111, 88, 81, vs);
+  const cx = 55;
+  const cz = 40;
+  const thornyCane = _w25Paint('timber', 0x524c30);
+  const thornTip = _w25Paint('timber', 0x6b5838);
+  const briarLeaves = _w25MakeFoliageShader([0x1f4522, 0x2f602d, 0x457f3c, 0x629d4f, 0x84bc66], 8, 60);
+
+  // Elongated hedge turf apron (wider along X)
+  g.ellipsoid(cx, 1, cz, 46, 2.4, 28, _w25Paint('thatch', 0x4b7834));
+  g.ellipsoid(cx, 0, cz, 48, 1.5, 30, _w25Paint('ashlar', 0x3b2d22));
+
+  // Dense lower/mid hedge body with irregular asymmetrical crown tufts (zero smooth top balls)
+  for (let hx = -36; hx <= 36; hx += 10) {
+    const hVar = ((Math.abs(hx) * 11) % 13) - 6;
+    const zShift = Math.sin(hx * 0.19) * 5;
+    _w25FoliageCloud(g, cx + hx, 16 + (hVar % 4), cz + zShift * 0.4, 13.5, 11.5, 17.5, briarLeaves, hx + 100);
+    _w25FoliageCloud(g, cx + hx + 2, 29 + hVar * 0.7, cz + (hx % 2 === 0 ? 6 : -6), 12.5, 10.5, 14.5, briarLeaves, hx + 200);
+    // Irregular jagged upper tufts with varied heights & widths
+    const topH = 40 + ((Math.abs(hx * 5 + 17) % 15) - 4);
+    const topRx = 8.5 + (Math.abs(hx) % 5);
+    const topRz = 9.0 + (Math.abs(hx * 3) % 5);
+    g.ellipsoid(cx + hx - 2, topH, cz + zShift * 0.7, topRx, 7.2 + (Math.abs(hx) % 3), topRz, briarLeaves);
+    // Offset sprig tuft breaking up rounded tops
+    g.ellipsoid(cx + hx + (hx % 2 === 0 ? 5 : -5), topH + 5, cz + (hx % 3 - 1) * 4, 5.2, 4.4, 5.0, briarLeaves);
+  }
+
+  // Roughen crown silhouette with jagged protruding leafy sprays
+  for (let s = 0; s < 16; s += 1) {
+    const sx = cx - 40 + (s * 5.3);
+    const sz = cz + Math.sin(s * 2.1) * 11;
+    const sy = 42 + ((s * 7) % 14);
+    g.ellipsoid(sx, sy, sz, 4.5 + (s % 3), 3.8 + (s % 2) * 1.4, 4.2 + (s % 3), briarLeaves);
+  }
+
+  // Graceful slender arching thorny briar canes reaching outward & slightly above the top canopy
+  for (let i = 0; i < 16; i += 1) {
+    const xBase = cx - 35 + (i % 8) * 10;
+    const zDir = i < 8 ? 1 : -1;
+    const archH = 51 + (i % 4) * 4; // graceful wide arcs instead of tall vertical horns
+    const tipX = xBase + (i % 2 === 0 ? 15 : -14);
+    const tipZ = cz + zDir * (20 + (i % 3) * 5);
+    const pMid = [xBase + (i % 2 === 0 ? 6 : -6), archH * 0.80, cz + zDir * 8];
+    const pPeak = [xBase + (i % 2 === 0 ? 11 : -10), archH, cz + zDir * 14];
+    const pTip = [tipX, 32 + (i % 4) * 5, tipZ];
+    _w25TaperedLimb(g, [[xBase, 2, cz], pMid, pPeak, pTip], 1.5, 0.7, thornyCane);
+    // Tiny thorn spurs along the arching cane
+    g.box(Math.round(pPeak[0]), Math.round(pPeak[1] + 1), Math.round(pPeak[2]), Math.round(pPeak[0]), Math.round(pPeak[1] + 1), Math.round(pPeak[2] + zDir), thornTip);
+    g.box(Math.round(pMid[0]), Math.round(pMid[1] + 1), Math.round(pMid[2] + zDir), Math.round(pMid[0]), Math.round(pMid[1] + 1), Math.round(pMid[2] + zDir), thornTip);
+    // Leaf sprigs along the arching cane & peak so canes blend organically into the wild hedge
+    g.ellipsoid(pPeak[0], pPeak[1] - 1, pPeak[2], 3.8, 3.0, 3.6, briarLeaves);
+    g.ellipsoid((pPeak[0] + tipX) * 0.5, (pPeak[1] + pTip[1]) * 0.5, (pPeak[2] + tipZ) * 0.5, 4.8, 3.8, 4.4, briarLeaves);
+    g.ellipsoid(tipX, pTip[1], tipZ - zDir * 2, 4.2, 3.4, 3.8, briarLeaves);
+  }
+
+  // Varied open five-petal wild briar roses distributed organically across ALL faces & crown top
+  const roseCoords = [];
+  for (let r = 0; r < 28; r += 1) {
+    const u = ((r * 37 + 11) % 100) / 100;
+    const rx = Math.round(cx - 41 + u * 82);
+    const faceMode = r % 5;
+    let ry;
+    let rz;
+    let nz = 0;
+    let ny = 0;
+    if (faceMode === 4) {
+      // Top crown blossom (breaks horizontal mid-band pattern!)
+      ry = 48 + ((r * 13) % 16);
+      rz = Math.round(cz + Math.sin(r * 2.4) * 10);
+      ny = 1;
+    } else {
+      const side = faceMode < 2 ? 1 : -1;
+      ry = 14 + ((r * 19) % 44);
+      rz = Math.round(cz + side * (13 + (r % 4) * 3.5));
+      nz = side;
+    }
+    roseCoords.push([rx, ry, rz, nz, ny]);
+    _w25Strand(g, [[rx, Math.max(4, ry - 4), cz], [rx, ry, rz]], briarLeaves, 1.1);
+    const petalHex = r % 3 === 0 ? 0xfbf0f4 : r % 3 === 1 ? 0xf5b3c6 : 0xe4809b;
+    for (let p = 0; p < 5; p += 1) {
+      const pa = (p / 5) * Math.PI * 2 + r * 0.41;
+      if (ny > 0) {
+        g.ellipsoid(rx + Math.cos(pa) * 2.3, ry + 1.0, rz + Math.sin(pa) * 2.3, 1.9, 1.4, 1.9, petalHex);
+      } else {
+        g.ellipsoid(rx + Math.cos(pa) * 2.3, ry + Math.sin(pa) * 2.0, rz + nz * 1.1, 1.9, 1.8, 1.4, petalHex);
+      }
+    }
+    if (ny > 0) {
+      g.box(rx - 1, ry + 1, rz - 1, rx + 1, ry + 2, rz + 1, 0xf5c838);
+    } else {
+      g.box(rx - 1, ry - 1, rz + nz, rx + 1, ry + 1, rz + nz * 2, 0xf5c838);
+    }
+  }
+
+  // Scattered clusters of scarlet-red rosehips across lower, mid, side, and upper hedge
+  for (let h = 0; h < 20; h += 1) {
+    const hx = Math.round(cx - 40 + ((h * 29 + 7) % 81));
+    const side = h % 2 === 0 ? 1 : -1;
+    const isTop = h % 4 === 0;
+    const hy = isTop ? 46 + (h % 12) : 12 + ((h * 17) % 38);
+    const hz = isTop ? Math.round(cz + Math.cos(h * 1.9) * 11) : Math.round(cz + side * (14 + (h % 3) * 3));
+    _w25Strand(g, [[hx, Math.max(4, hy - 3), cz + (isTop ? 0 : side * 5)], [hx, hy, hz]], thornyCane, 0.9);
+    const hipHex = h % 3 === 0 ? 0xd93829 : h % 3 === 1 ? 0xc22b20 : 0xe3542d;
+    g.ellipsoid(hx, hy, hz, 1.5, 1.8, 1.5, hipHex);
+    // Secondary twin rosehip berry on alternating clusters
+    if (h % 2 === 0) {
+      g.ellipsoid(hx + (h % 4 === 0 ? 2 : -2), hy + 1.5, hz + side, 1.3, 1.6, 1.3, hipHex);
+    }
+  }
+
+  _w25PruneDisconnected(g, cx, 1, cz);
+  _w25RetagMatte(g, (x, y, z, r, gr, b) => {
+    if (r > gr + 25 && r > 150) return 'blossom';
+    if (r > 180 && gr > 140 && b < 90) return 'blossom';
+    if (gr > r + 8 && gr > b + 6) return y <= 4 ? 'moss' : 'foliage';
+    if (y <= 3 && r < 90 && gr < 70) return 'soil';
+    return 'bark';
+  });
+  return _w25Finish(id, g, ctx);
+}
+
+function _w25PolishAssignedEntry(entry) {
+  if (entry.id === 'c10_bir_hydrangea_bloom_shrub') {
+    return Object.freeze({
+      ...entry,
+      buildVisual(ctx = {}) {
+        return _w25BuildHydrangeaShrub(entry.id, ctx);
+      },
+    });
+  }
+  if (entry.id === 'c10_bir_wild_briar_rose_hedge') {
+    return Object.freeze({
+      ...entry,
+      buildVisual(ctx = {}) {
+        return _w25BuildWildBriarRoseHedge(entry.id, ctx);
+      },
+    });
+  }
+  return entry;
+}
+
 export const BIRCH_FOREST_FLORA_ENTRIES = Object.freeze(
-  BIRCH_FOREST_FLORA_SPECS.map((spec) => upgradeBirchForestPart2Entry(upgradeBirchForestPart1Entry(createBirchFloraEntryDescriptor(spec))))
+  BIRCH_FOREST_FLORA_SPECS.map((spec) =>
+    _w25PolishAssignedEntry(
+      upgradeBirchForestPart2Entry(upgradeBirchForestPart1Entry(createBirchFloraEntryDescriptor(spec)))
+    )
+  )
 );
 
 if (DESCRIPTOR_METRICS_BY_ID.size !== BIRCH_FOREST_FLORA_ENTRIES.length) {

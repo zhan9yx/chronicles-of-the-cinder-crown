@@ -217,7 +217,7 @@ function coarsePaint(kind, base, step = 4) {
 function addStreetLantern(g, cx, topY, cz, bronze, iron, glow) {
   clampBox(g, cx, topY - 2, cz, cx, topY, cz, iron, 'forged_metal');
   clampBox(g, cx - 2, topY - 4, cz - 2, cx + 2, topY - 3, cz + 2, bronze, 'forged_metal');
-  clampBox(g, cx - 2, topY - 9, cz - 2, cx + 2, topY - 5, cz + 2, glow, 'emissive_glass');
+  clampBox(g, cx - 2, topY - 9, cz - 2, cx + 2, topY - 5, cz + 2, glow, 'emissive_lamp');
   for (const dx of [-2, 2]) {
     for (const dz of [-2, 2]) {
       clampBox(g, cx + dx, topY - 9, cz + dz, cx + dx, topY - 5, cz + dz, iron, 'forged_metal');
@@ -246,7 +246,7 @@ function addDyehouseWindowBay(g, stamp, face, plane, uCenter, vBase, halfW, heig
   );
 
   // Recessed warm interior window glow at d = -4
-  stamp(u0 + 1, vBase + 1, -4, u1 - 1, v1 - 1, -4, P.windowGlow, 'emissive_glass');
+  stamp(u0 + 1, vBase + 1, -4, u1 - 1, v1 - 1, -4, P.windowGlow, 'emissive_lamp');
 
   // Fine dark timber mullions at d = -3..-2
   for (let u = u0; u <= u1; u += 4) {
@@ -371,30 +371,30 @@ function addTimberHalfFraming(stamp, u0, u1, y0, y1, P) {
   }
 }
 
-function _buildRoomKitBase(ctx = {}) {
+export function build(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
   const { a, b, c, d, grade, plate } = facadePlan;
 
   const P = {
-    plinthDark: coarsePaint('ashlar', 0x4b4a46, 4),
-    plinthStone: coarsePaint('ashlar', 0x6c6860, 4),
+    plinthDark: coarsePaint('ashlar', 0x4b4a46, 16),
+    plinthStone: coarsePaint('ashlar', 0x6c6860, 16),
     plinthWet: 0x3b3d3e,
     stoneTrim: 0xa99e8a,
     mortarJoint: 0x766e60,
-    cobbleFloor: coarsePaint('ashlar', 0x948d80, 4),
-    wallPrimary: coarsePaint('plaster', 0xeee4cf, 6),
-    wallUpper: coarsePaint('plaster', 0xf4eddc, 6),
+    cobbleFloor: coarsePaint('ashlar', 0x948d80, 16),
+    wallPrimary: coarsePaint('plaster', 0xeee4cf, 18),
+    wallUpper: coarsePaint('plaster', 0xf4eddc, 18),
     wallSecondaryFlat: 0xd9cdb4,
     terracottaTrim: 0xb95a3d,
     terracottaDark: 0x8e3f28,
-    roofSlate: coarsePaint('tile', 0x35485e, 4),
-    roofSlateAlt: coarsePaint('tile', 0x465d76, 4),
+    roofSlate: 0x35485e,
+    roofSlateAlt: 0x465d76,
     roofRidge: 0x263547,
-    timberDark: coarsePaint('timber', 0x4e3524, 4),
+    timberDark: coarsePaint('timber', 0x4e3524, 16),
     timberDarkFlat: 0x4e3524,
-    timberLight: coarsePaint('timber', 0x8a5f3b, 4),
+    timberLight: coarsePaint('timber', 0x8a5f3b, 16),
     timberLightFlat: 0x8a5f3b,
-    timberPlank: coarsePaint('timber', 0xa6794d, 4),
+    timberPlank: coarsePaint('timber', 0xa6794d, 18),
     madderRed: 0xb42f39,
     madderDark: 0x7e1f27,
     madderStain: 0x6f393c,
@@ -625,7 +625,7 @@ function _buildRoomKitBase(ctx = {}) {
     const t = (z - 5) / (c - 6);
     const h = 52 + Math.round(t * 9);
     for (let x = 18; x <= 202; x += 1) {
-      const rib = Math.floor(x / 5) % 2 === 0 ? 1 : 0;
+      const rib = Math.floor(x / 8) % 2 === 0 ? 1 : 0;
       clampBox(g, x, h - 1, z, x, h + rib, z, rib ? P.roofSlate : P.roofSlateAlt);
     }
   }
@@ -796,7 +796,7 @@ function _buildRoomKitBase(ctx = {}) {
   // Rear-west dye-liquor boiling stove & TRUE HOLLOW CHIMNEY FLUE (x = 31..35, z = 31..35, y = 16..145)
   clampBox(g, 26, grade + 1, 36, 42, 32, 48, P.plinthStone);
   g.clearBox(30, grade + 2, 41, 38, 24, 49);
-  clampBox(g, 31, grade + 2, 42, 37, grade + 4, 46, P.hearthGlow, 'emissive_glass');
+  clampBox(g, 31, grade + 2, 42, 37, grade + 4, 46, P.hearthGlow, 'emissive_lamp');
   // Copper dye-boiling cauldron embedded atop the stove
   clampBox(g, 29, 27, 39, 39, 33, 47, P.copperKettle, 'forged_metal');
   g.clearBox(31, 31, 41, 37, 34, 45);
@@ -856,7 +856,7 @@ function _buildRoomKitBase(ctx = {}) {
       const hipT = Math.max(v, Math.max(0, (u - 0.44) / 0.56));
       if (hipT > 1.02) continue;
       const h = plate + Math.round(roofRise * Math.max(0, 1 - hipT));
-      const rib = Math.floor(x / 5) % 2 === 0 && v > 0.08 ? 1 : 0;
+      const rib = Math.floor(x / 8) % 2 === 0 && v > 0.08 ? 1 : 0;
       clampBox(g, x, Math.max(plate, h - 2), z, x, h + rib, z, rib ? P.roofSlate : P.roofSlateAlt);
     }
   }
@@ -874,7 +874,7 @@ function _buildRoomKitBase(ctx = {}) {
     const v = Math.abs(z - rcz) / 13;
     const h = 136 + Math.round(7 * Math.max(0, 1 - v));
     for (let x = 68; x <= 152; x += 1) {
-      const rib = Math.floor(x / 4) % 2 === 0 ? 1 : 0;
+      const rib = Math.floor(x / 8) % 2 === 0 ? 1 : 0;
       clampBox(g, x, Math.max(136, h - 1), z, x, h + rib, z, rib ? P.roofSlate : P.roofSlateAlt);
     }
   }
@@ -889,7 +889,7 @@ function _buildRoomKitBase(ctx = {}) {
     const t = Math.max(0, (z - 122) / 22);
     const h = 107 - Math.round(t * 7);
     for (let x = 62; x <= 158; x += 1) {
-      const rib = Math.floor(x / 5) % 2 === 0 ? 1 : 0;
+      const rib = Math.floor(x / 8) % 2 === 0 ? 1 : 0;
       clampBox(g, x, h - 1, z, x, h + rib, z, rib ? P.roofSlate : P.roofSlateAlt);
     }
   }
@@ -1004,19 +1004,13 @@ function _buildRoomKitBase(ctx = {}) {
     })
   );
 
-  const h = finish(entryId, g, ctx, {
+  return finish(entryId, g, ctx, {
     facadePlan,
     interiorMeta,
     glassPanes,
     clothParts,
     groundOffsetY: 0,
   });
-  h.interactionSockets = interactionSockets;
-  h.furnishingMeta = furnishingMeta;
-  h.atomicSpec = atomicSpec;
-  h.kineticParts = kineticParts;
-  h.roomKit = roomKit;
-  return h;
 }
 
 export default Object.freeze({
@@ -1026,82 +1020,3 @@ export default Object.freeze({
   spec,
   build,
 });
-
-export const interactionSockets = Object.freeze([
-  Object.freeze({
-    id: 'sock_silk_dyehouse_entry',
-    role: 'entry',
-    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.8 }) }),
-    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 3.6 }) }),
-    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 5.2 }) }),
-  }),
-  Object.freeze({
-    id: 'sock_silk_dyehouse_station',
-    role: 'station',
-    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 1.8 }) }),
-    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.9, z: 1.0 }) }),
-    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 2.2 }) }),
-  }),
-]);
-
-export const furnishingMeta = Object.freeze({
-  category: 'building',
-  functionalSlotType: 'workbench_anvil',
-  interactionSockets,
-});
-
-export const atomicSpec = Object.freeze({
-  version: 1,
-  ports: Object.freeze([
-    Object.freeze({
-      id: 'silk_dyehouse_branch_station',
-      kind: 'station',
-      domain: 'silk_dyehouse',
-      socket: 'sock_silk_dyehouse_station',
-      at: Object.freeze([0, 0.9, 1.0]),
-    }),
-  ]),
-});
-
-export const kineticParts = Object.freeze([]);
-
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[12.5,9.5,10.5],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"ground_silk_showroom","floorId":0,"kind":"hall","x":0,"z":0,"hx":4,"hz":3,"floorY":0,"ceiling":3.6}],"connectors":[],"targets":[{"id":"primary_focus","kind":"room","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"ground_silk_showroom"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"ground_silk_showroom","floorId":0,"kind":"hall","x":-1.8225,"z":0,"hx":2.1775,"hz":3,"floorY":0,"ceiling":3.6},{"roomId":"ground_silk_showroom_alcove","floorId":0,"floorY":0,"ceiling":3.6,"kind":"alcove","x":2.3025,"z":0,"hx":1.6975,"hz":3}],"connectors":[{"id":"door_alt_ground_silk_showroom_alcove","kind":"doorway","from":"ground_silk_showroom","to":"ground_silk_showroom_alcove","points":[[-0.516,0,0],[1.284,0,0]]}],"targets":[{"id":"primary_focus","kind":"room","at":[-1.8225,0,0]},{"id":"ground_silk_showroom_alcove_target","kind":"room","at":[2.3025,0,0]}],"parts":[{"id":"finish_trim","roomId":"ground_silk_showroom"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
-
-const _ROOMKIT_FLOORS = Object.freeze([0]);
-export function build(...args) {
-  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
-  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
-  if (handle && typeof handle === 'object') {
-    const layout = ctx?.layout;
-    const variantKey = layout?.variantKey ?? null;
-    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
-    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
-    if (altPlan || altTrim) {
-      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
-        ? handle.object3D.buffers
-        : Array.isArray(handle.buffers) && handle.buffers.length
-          ? handle.buffers
-          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
-      for (const b of bufs) {
-        if (b?.colors && b.colors.length >= 3) {
-          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
-          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
-          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
-          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
-          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
-          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
-          break;
-        }
-      }
-    }
-    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
-    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
-    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
-    if (!handle.roomKit) handle.roomKit = roomKit;
-    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
-    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
-    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
-  }
-  return handle;
-}
-export const buildVisual = build;

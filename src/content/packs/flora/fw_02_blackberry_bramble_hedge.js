@@ -219,66 +219,130 @@ export function build(options = {}) {
   };
 
   // =========================================================================
-  // 1. GROUNDED MEADOW TURF & DRY-STONE FIELD-RIDGE BANK (y = 0..18)
+  // 1. ORGANIC SOIL / MOSS / LEAF-LITTER SKIRT & DRY-STONE RIDGE BANK (y = 0..17)
   // =========================================================================
-  // Solid grounded meadow earth pad at y = 0..2 so LOD0 and LOD1 ground cleanly at y = 0
-  clampBox(g, 4, 0, 4, 155, 2, 75, P.soilDark);
-  clampBox(g, 6, 3, 6, 153, 4, 73, P.turfDark);
-  clampBox(g, 10, 4, 10, 149, 4, 69, P.turfMid);
+  // Replace rigid rectangular tray base with an undulating scalloped organic earth skirt
+  const litterWarm = 0x6b472b;
+  const litterOchre = 0x875c34;
+  for (let z = 3; z <= 76; z += 1) {
+    for (let x = 3; x <= 156; x += 1) {
+      const u = (x - CX) / 73;
+      const v = (z - CZ) / 34;
+      // Rounded stadium-like superellipse with organic multi-harmonic scalloped edge
+      const rad = Math.pow(Math.pow(Math.abs(u), 2.8) + Math.pow(Math.abs(v), 2.2), 1 / 2.4);
+      const wave =
+        Math.sin(x * 0.14 + z * 0.08) * 0.08 +
+        Math.cos(x * 0.09 - z * 0.17) * 0.06 +
+        Math.sin(x * 0.31 + z * 0.27) * 0.04;
+      const edge = 0.96 + wave;
+      if (rad > edge) continue;
 
-  // Elevated dry-stone field-ridge bank core running along X (x = 12..148, z = 24..56, y = 5..17)
-  clampBox(g, 14, 5, 26, 146, 14, 54, P.soilMid);
-  clampBox(g, 18, 15, 29, 142, 17, 51, P.turfDark);
+      const t = 1 - rad / edge; // 1 in center -> 0 at feathered rim
+      // Solid grounded y=0 footprint across the entire skirt
+      const h = t > 0.32 ? 4 : t > 0.16 ? 3 : t > 0.07 ? 2 : 1;
+      for (let y = 0; y < h; y += 1) {
+        g.set(x, y, z, y === 0 ? P.soilDark : P.soilMid, 1);
+      }
+      // Top dressing: mottled meadow turf, moss patches, and fallen russet leaf-litter flecks
+      const noise = ((x * 73856093) ^ (z * 19349663)) & 255;
+      let topCol;
+      if (t < 0.18) {
+        // Outer feathered soil & fallen leaf-litter rim
+        topCol = noise % 5 === 0 ? litterOchre : noise % 3 === 0 ? litterWarm : P.soilMid;
+      } else if (t < 0.36 && noise % 6 === 0) {
+        topCol = noise % 2 === 0 ? litterWarm : P.mossLush;
+      } else {
+        topCol = noise % 4 === 0 ? P.turfMid : noise % 7 === 0 ? P.mossBright : P.turfDark;
+      }
+      g.set(x, h - 1, z, topCol, 1);
+      if (t > 0.28) {
+        g.set(x, h, z, noise % 3 === 0 ? P.turfMid : P.turfDark, 1);
+      }
+    }
+  }
+
+  // Elevated organic earth core running along X beneath the hedge
+  for (let z = 25; z <= 55; z += 1) {
+    for (let x = 13; x <= 147; x += 1) {
+      const dx = (x - CX) / 67;
+      const dz = (z - CZ) / 15;
+      const d = Math.pow(Math.abs(dx), 3.4) + Math.pow(Math.abs(dz), 2.0);
+      if (d > 1.0) continue;
+      const crownH = 14 + Math.round(Math.sin(x * 0.11) * 1.6 + Math.cos(z * 0.22) * 0.8);
+      for (let y = 5; y <= crownH; y += 1) {
+        g.set(x, y, z, y >= crownH - 1 ? P.turfDark : P.soilMid, 1);
+      }
+    }
+  }
 
   // Weathered dry-stacked mossy fieldstone cobbles lining both north & south ridge faces
-  for (let x = 14; x <= 144; x += 8) {
-    const hS = 7 + ((x * 3) % 5);
-    const hN = 7 + ((x * 5) % 5);
+  for (let x = 16; x <= 142; x += 8) {
+    const hS = 6 + ((x * 3) % 5);
+    const hN = 6 + ((x * 5) % 5);
     const colS = x % 16 === 0 ? P.cobbleWarm : x % 24 === 0 ? P.cobbleDark : P.cobbleMid;
     const colN = x % 24 === 0 ? P.cobbleWarm : P.cobbleMid;
-    clampBox(g, x, 5, 52, x + 6, 5 + hS, 57, colS);
-    clampBox(g, x + 1, 5 + hS + 1, 53, x + 5, 5 + hS + 1, 56, P.mossLush);
-    clampBox(g, x, 5, 23, x + 6, 5 + hN, 28, colN);
-    clampBox(g, x + 1, 5 + hN + 1, 24, x + 5, 5 + hN + 1, 27, P.mossBright);
+    const zOffS = (x % 3) - 1;
+    const zOffN = ((x + 1) % 3) - 1;
+    clampBox(g, x, 4, 52 + zOffS, x + 5, 4 + hS, 56 + zOffS, colS);
+    clampBox(g, x + 1, 4 + hS + 1, 53 + zOffS, x + 4, 4 + hS + 1, 55 + zOffS, P.mossLush);
+    clampBox(g, x, 4, 24 + zOffN, x + 5, 4 + hN, 28 + zOffN, colN);
+    clampBox(g, x + 1, 4 + hN + 1, 25 + zOffN, x + 4, 4 + hN + 1, 27 + zOffN, P.mossBright);
   }
   // End-cap dry-stone cobble cairns on West & East ridge termini
-  clampBox(g, 10, 5, 28, 16, 13, 52, P.cobbleDark);
-  clampBox(g, 144, 5, 28, 150, 13, 52, P.cobbleDark);
+  clampBox(g, 11, 4, 29, 17, 11, 51, P.cobbleDark);
+  clampBox(g, 12, 12, 31, 16, 12, 49, P.mossLush);
+  clampBox(g, 143, 4, 29, 149, 11, 51, P.cobbleDark);
+  clampBox(g, 144, 12, 31, 148, 12, 49, P.mossBright);
 
   // =========================================================================
-  // 2. RUSTIC TIMBER BOUNDARY STAKE & SPLIT-RAIL STUB (y = 5..58)
+  // 2. RUSTIC TIMBER BOUNDARY STAKE & SPLIT-RAIL STUB (y = 4..57)
   // =========================================================================
-  // West weathered oak boundary stake (x = 19..24, z = 46..51, y = 5..57)
-  clampBox(g, 19, 5, 46, 24, 54, 51, P.stakeBark);
-  clampBox(g, 20, 55, 47, 23, 57, 50, P.stakeSilver);
+  // West weathered oak boundary stake (x = 19..24, z = 46..51, y = 4..56)
+  clampBox(g, 19, 4, 46, 24, 53, 51, P.stakeBark);
+  clampBox(g, 20, 54, 47, 23, 56, 50, P.stakeSilver);
   // Notched weathered split-rail stub extending into the bramble thicket
-  clampBox(g, 21, 32, 47, 48, 35, 50, P.stakeSilver);
-  clampBox(g, 18, 31, 45, 25, 36, 52, P.hempTwine);
-  // East shorter timber boundary peg (x = 138..142, z = 30..34, y = 5..46)
-  clampBox(g, 138, 5, 30, 142, 43, 34, P.stakeBark);
-  clampBox(g, 139, 44, 31, 141, 46, 33, P.stakeSilver);
+  clampBox(g, 21, 31, 47, 48, 34, 50, P.stakeSilver);
+  clampBox(g, 18, 30, 45, 25, 35, 52, P.hempTwine);
+  // East shorter timber boundary peg (x = 138..142, z = 30..34, y = 4..45)
+  clampBox(g, 138, 4, 30, 142, 42, 34, P.stakeBark);
+  clampBox(g, 139, 43, 31, 141, 45, 33, P.stakeSilver);
 
   // =========================================================================
-  // 3. ARCHING TANGLED BLACKBERRY & BRIAR-ROSE THORNY CANES (y = 14..68)
+  // 3. SMOOTH ORGANIC ARCHING BLACKBERRY & BRIAR-ROSE CANES (y = 14..60)
   // =========================================================================
+  // Sample cubic Bezier curves with 18 points so arches curve organically without sharp V-spikes
+  const sampleCubicArc = (p0, p1, p2, p3, steps = 18) => {
+    const pts = [];
+    for (let s = 0; s <= steps; s += 1) {
+      const t = s / steps;
+      const u = 1 - t;
+      const x = u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0];
+      const y = u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1];
+      const z = u * u * u * p0[2] + 3 * u * u * t * p1[2] + 3 * u * t * t * p2[2] + t * t * t * p3[2];
+      pts.push([Math.round(x), Math.round(y), Math.round(z)]);
+    }
+    return pts;
+  };
   const caneArcs = [
-    [[26, 16, 40], [34, 48, 50], [42, 56, 58], [46, 40, 64]],
-    [[38, 16, 36], [48, 52, 28], [56, 62, 20], [62, 44, 15]],
-    [[54, 16, 42], [64, 58, 52], [74, 66, 59], [80, 48, 65]],
-    [[70, 16, 38], [80, 60, 28], [90, 68, 22], [96, 50, 16]],
-    [[86, 16, 42], [98, 58, 52], [108, 66, 58], [116, 46, 64]],
-    [[104, 16, 36], [114, 54, 26], [124, 62, 20], [132, 44, 16]],
-    [[118, 16, 42], [128, 50, 52], [136, 56, 58], [142, 38, 63]],
-    // Low sweeping bramble runners creeping over the west timber rail & cobbles
-    [[30, 16, 46], [24, 36, 50], [17, 42, 54], [12, 28, 58]],
-    [[134, 16, 36], [142, 34, 32], [149, 26, 26]],
+    sampleCubicArc([25, 16, 40], [31, 46, 46], [42, 50, 56], [48, 34, 61]),
+    sampleCubicArc([38, 16, 36], [45, 48, 30], [56, 54, 23], [63, 36, 18]),
+    sampleCubicArc([54, 16, 42], [63, 52, 49], [74, 56, 56], [82, 38, 61]),
+    sampleCubicArc([70, 16, 38], [79, 54, 30], [90, 58, 24], [97, 40, 19]),
+    sampleCubicArc([86, 16, 42], [96, 52, 49], [107, 56, 55], [116, 36, 60]),
+    sampleCubicArc([104, 16, 36], [113, 48, 29], [123, 52, 23], [131, 34, 19]),
+    sampleCubicArc([118, 16, 42], [126, 44, 48], [135, 47, 55], [142, 30, 59]),
+    // Low sweeping bramble runners draping gently over the west rail & east cobbles
+    sampleCubicArc([32, 16, 46], [27, 36, 49], [20, 38, 53], [15, 22, 56]),
+    sampleCubicArc([132, 16, 36], [138, 32, 33], [143, 30, 29], [147, 18, 26]),
   ];
   for (let i = 0; i < caneArcs.length; i += 1) {
     const col = i % 3 === 0 ? P.caneReddish : i % 3 === 1 ? P.caneDark : P.caneGreen;
-    strand(g, caneArcs[i], col, 1.0);
-    // Tiny pale thorn barbs along cane midpoints
-    const mid = caneArcs[i][1];
-    g.set(mid[0], mid[1] + 2, mid[2], P.thornPale, 1);
+    strand(g, caneArcs[i], col, 0.9);
+    // Subtle pale thorns tucked tightly along mid-arch points
+    const midA = caneArcs[i][6];
+    const midB = caneArcs[i][11];
+    g.set(midA[0], midA[1] + 1, midA[2], P.thornPale, 1);
+    g.set(midB[0], midB[1] + 1, midB[2], P.thornPale, 1);
   }
 
   // =========================================================================
@@ -368,25 +432,25 @@ export function build(options = {}) {
   }
 
   // =========================================================================
-  // 6. MEADOW WILDFLOWERS & TALL GRASS TUFTS ALONG THE HEDGE BASE (y = 5..14)
+  // 6. MEADOW WILDFLOWERS & TALL GRASS TUFTS ALONG THE HEDGE BASE (y = 3..13)
   // =========================================================================
   const flowerSpots = [
-    [18, 63, 'daisy'],
-    [36, 66, 'buttercup'],
-    [58, 67, 'blue'],
-    [82, 66, 'daisy'],
-    [106, 67, 'buttercup'],
-    [130, 65, 'blue'],
-    [144, 62, 'daisy'],
-    [22, 15, 'buttercup'],
-    [48, 13, 'daisy'],
-    [74, 12, 'blue'],
-    [100, 13, 'daisy'],
-    [126, 14, 'buttercup'],
-    [144, 16, 'blue'],
+    [28, 61, 'daisy'],
+    [42, 63, 'buttercup'],
+    [60, 64, 'blue'],
+    [82, 64, 'daisy'],
+    [104, 64, 'buttercup'],
+    [122, 62, 'blue'],
+    [134, 60, 'daisy'],
+    [30, 18, 'buttercup'],
+    [50, 16, 'daisy'],
+    [74, 15, 'blue'],
+    [100, 16, 'daisy'],
+    [122, 17, 'buttercup'],
+    [134, 19, 'blue'],
   ];
   for (const [fx, fz, kind] of flowerSpots) {
-    addWildflowerClump(g, fx, 5, fz, kind, P);
+    addWildflowerClump(g, fx, 3, fz, kind, P);
   }
 
     _w22aRetagMatte(g, (x, y, z, r, gr, b) => {

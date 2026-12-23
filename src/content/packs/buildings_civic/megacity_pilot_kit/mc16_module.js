@@ -12,6 +12,62 @@
  */
 
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
+
+function _pbDownsampleGridSmart(src, factor = 2) {
+  const nx = Math.max(1, Math.ceil(src.dimX / factor));
+  const ny = Math.max(1, Math.ceil(src.dimY / factor));
+  const nz = Math.max(1, Math.ceil(src.dimZ / factor));
+  const dst = new VoxelCraftGrid(nx, ny, nz, {
+    voxelSizeMeters: src.voxelSizeMeters * factor,
+    palette: src.palette,
+  });
+  if (Array.isArray(src._matKeys)) {
+    for (let i = 1; i < src._matKeys.length; i += 1) dst._resolveMatId(src._matKeys[i]);
+  }
+  const emissiveIds = new Set();
+  if (Array.isArray(src._matKeys)) {
+    src._matKeys.forEach((k, idx) => {
+      if (typeof k === 'string' && k.includes('emissive')) emissiveIds.add(idx);
+    });
+  }
+  for (let y = 0; y < ny; y += 1) {
+    const sy0 = y * factor;
+    const sy1 = Math.min(src.dimY, sy0 + factor);
+    for (let z = 0; z < nz; z += 1) {
+      const sz0 = z * factor;
+      const sz1 = Math.min(src.dimZ, sz0 + factor);
+      for (let x = 0; x < nx; x += 1) {
+        const sx0 = x * factor;
+        const sx1 = Math.min(src.dimX, sx0 + factor);
+        let best = 0;
+        let emissive = 0;
+        let count = 0;
+        const counts = new Map();
+        let topCount = 0;
+        for (let sy = sy0; sy < sy1; sy += 1) {
+          const yOff = sy * src._strideY;
+          for (let sz = sz0; sz < sz1; sz += 1) {
+            const zOff = yOff + sz * src._strideZ;
+            for (let sx = sx0; sx < sx1; sx += 1) {
+              const v = src.cells[zOff + sx];
+              if (!v) continue;
+              count += 1;
+              const matId = (v >>> 24) & 0xff;
+              if (emissiveIds.has(matId)) emissive = v;
+              const c = (counts.get(v) || 0) + 1;
+              counts.set(v, c);
+              if (c > topCount) { topCount = c; best = v; }
+            }
+          }
+        }
+        const chosen = emissive || (count >= Math.max(1, Math.floor((factor * factor * factor) * 0.25)) ? best : 0);
+        if (chosen) dst.cells[dst._idx(x, y, z)] = chosen;
+      }
+    }
+  }
+  return dst;
+}
+
 import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
@@ -152,13 +208,13 @@ export const spec = Object.freeze({
 
 function createPalette() {
   return {
-    limestoneBase: paint('ashlar', 0xc8bfb0),
-    limestoneMain: paint('ashlar', 0xd8d0bf),
-    limestoneLight: paint('ashlar', 0xe5dfd0),
-    limestoneJoint: paint('ashlar', 0xaba292),
-    slateDark: paint('tile', 0x3b4d63),
-    slateMid: paint('tile', 0x485c75),
-    slateLight: paint('tile', 0x50647d),
+    limestoneBase: paint('ashlar', 0xc8bfb0, { courseH: 20, blockW: 44, mortar: false, variance: 0.012 }),
+    limestoneMain: paint('ashlar', 0xd8d0bf, { courseH: 20, blockW: 44, mortar: false, variance: 0.012 }),
+    limestoneLight: paint('ashlar', 0xe5dfd0, { courseH: 20, blockW: 44, mortar: false, variance: 0.012 }),
+    limestoneJoint: 0xaba292,
+    slateDark: paint('tile', 0x3b4d63, { courseH: 16, blockW: 36, mortar: false, variance: 0.012 }),
+    slateMid: paint('tile', 0x485c75, { courseH: 16, blockW: 36, mortar: false, variance: 0.012 }),
+    slateLight: paint('tile', 0x50647d, { courseH: 16, blockW: 36, mortar: false, variance: 0.012 }),
     brassWarm: paint('metal', 0xc49c48),
     ironDark: paint('metal', 0x323a44),
     glassTint: paint('glaze', 0x9ec0d8),
@@ -317,7 +373,9 @@ function buildNaveWingGrid(pal) {
     g.box(xInset, y, 0, W - 1 - xInset, y, zMax, dy % 4 === 0 ? pal.slateLight : pal.slateDark, 'tile');
   }
   // Brass ridge cresting along roof crown at y = 255 (16.0m)
-  g.box(28, 255, 0, W - 29, 255, 196, pal.brassWarm, 'brass');
+  g.box(28, 255, 0, W - 29, 255, 196, pal.slateDark, 'tile');
+  g.box(28, 255, 192, W - 29, 255, 196, pal.ashlarTrim, 'ashlar');
+  g.box(28, 255, 0, W - 29, 255, 4, pal.brassWarm, 'brass');
 
   return g;
 }
@@ -705,7 +763,7 @@ function downsampleGridForLod(grid, factor = 2) {
 }
 
 function buildCornerOriginMesh(name, grid, lodLevel) {
-  const meshGrid = lodLevel >= 1 ? downsampleGridForLod(grid, 2) : grid;
+  const meshGrid = _pbDownsampleGridSmart(grid, lodLevel >= 1 ? 4 : 4);
   const h = buildCraftAssetHandle(name, meshGrid, {
     lodLevel,
     pivotOrigin: 'feet_bottom_center',
@@ -811,8 +869,8 @@ function _buildRoomKitBase(idOrCtx = entryId, maybeCtx = {}) {
   ctx.inspectGrid?.(drumGrid, 'dome_drum_quadrant');
   ctx.inspectGrid?.(domeGrid, 'ribbed_dome_quadrant');
 
-  const wingMeshGrid = lodLevel >= 1 ? downsampleGridForLod(wingGrid, 2) : wingGrid;
-  const porticoMeshGrid = lodLevel >= 1 ? downsampleGridForLod(porticoGrid, 2) : porticoGrid;
+  const wingMeshGrid = _pbDownsampleGridSmart(wingGrid, lodLevel >= 1 ? 4 : 4);
+  const porticoMeshGrid = _pbDownsampleGridSmart(porticoGrid, lodLevel >= 1 ? 4 : 4);
   const wingTpl = neutralizeHorizontalFaceShade(buildCraftAssetHandle('nave_wing_bay', wingMeshGrid, { lodLevel, pivotOrigin: 'feet_bottom_center' }));
   const porticoTpl = neutralizeHorizontalFaceShade(buildCraftAssetHandle('central_portico_bay', porticoMeshGrid, { lodLevel, pivotOrigin: 'feet_bottom_center' }));
   const drumTpl = buildCornerOriginMesh('dome_drum_quadrant', drumGrid, lodLevel);

@@ -11,6 +11,62 @@
  */
 
 import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
+
+function _pbDownsampleGridSmart(src, factor = 2) {
+  const nx = Math.max(1, Math.ceil(src.dimX / factor));
+  const ny = Math.max(1, Math.ceil(src.dimY / factor));
+  const nz = Math.max(1, Math.ceil(src.dimZ / factor));
+  const dst = new VoxelCraftGrid(nx, ny, nz, {
+    voxelSizeMeters: src.voxelSizeMeters * factor,
+    palette: src.palette,
+  });
+  if (Array.isArray(src._matKeys)) {
+    for (let i = 1; i < src._matKeys.length; i += 1) dst._resolveMatId(src._matKeys[i]);
+  }
+  const emissiveIds = new Set();
+  if (Array.isArray(src._matKeys)) {
+    src._matKeys.forEach((k, idx) => {
+      if (typeof k === 'string' && k.includes('emissive')) emissiveIds.add(idx);
+    });
+  }
+  for (let y = 0; y < ny; y += 1) {
+    const sy0 = y * factor;
+    const sy1 = Math.min(src.dimY, sy0 + factor);
+    for (let z = 0; z < nz; z += 1) {
+      const sz0 = z * factor;
+      const sz1 = Math.min(src.dimZ, sz0 + factor);
+      for (let x = 0; x < nx; x += 1) {
+        const sx0 = x * factor;
+        const sx1 = Math.min(src.dimX, sx0 + factor);
+        let best = 0;
+        let emissive = 0;
+        let count = 0;
+        const counts = new Map();
+        let topCount = 0;
+        for (let sy = sy0; sy < sy1; sy += 1) {
+          const yOff = sy * src._strideY;
+          for (let sz = sz0; sz < sz1; sz += 1) {
+            const zOff = yOff + sz * src._strideZ;
+            for (let sx = sx0; sx < sx1; sx += 1) {
+              const v = src.cells[zOff + sx];
+              if (!v) continue;
+              count += 1;
+              const matId = (v >>> 24) & 0xff;
+              if (emissiveIds.has(matId)) emissive = v;
+              const c = (counts.get(v) || 0) + 1;
+              counts.set(v, c);
+              if (c > topCount) { topCount = c; best = v; }
+            }
+          }
+        }
+        const chosen = emissive || (count >= Math.max(1, Math.floor((factor * factor * factor) * 0.25)) ? best : 0);
+        if (chosen) dst.cells[dst._idx(x, y, z)] = chosen;
+      }
+    }
+  }
+  return dst;
+}
+
 import { paint, strand, windowBay, lockRoof, finish } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
@@ -181,7 +237,7 @@ function createPalette() {
     ashlarWarm: paint('ashlar', 0xa3957f),
     ashlarTrim: paint('ashlar', 0xb6a892),
     ashlarJoint: paint('ashlar', 0x776c5b),
-    plasterIvory: paint('plaster', 0xe2d6c2),
+    plasterIvory: 0xe2d6c2,
     timberDark: paint('timber', 0x523b2a),
     timberMid: paint('timber', 0x6b4e38),
     shutterGreen: paint('timber', 0x45594c),
@@ -593,6 +649,33 @@ function buildGuildhouseGrid(pal) {
   // Dry closed-shell stone assay cistern / fountain basin centered at (x = 192, z = 64)
   addCourtyardDryBasin(g, 192, 64, FLOOR_Y, pal);
 
+
+  // Half-timbered bracing & warm glowing windows on East (+X = sx1) & North (-Z = wz0) gable facades
+  for (const yBeam of [88, 134, 180]) {
+    g.box(sx1 - 2, yBeam, sz0 + 2, sx1 + 1, yBeam + 4, sz1 - 2, pal.timberDark, 'timber');
+    g.box(wx0 + 2, yBeam, wz0 - 1, wx1 - 2, yBeam + 4, wz0 + 2, pal.timberDark, 'timber');
+  }
+  for (const tz of [sz0 + 6, Math.floor((sz0 + sz1) * 0.5) - 2, sz1 - 10]) {
+    g.box(sx1 - 2, 88, tz, sx1 + 1, 184, tz + 4, pal.timberDark, 'timber');
+  }
+  for (const tx of [wx0 + 6, Math.floor((wx0 + wx1) * 0.5) - 2, wx1 - 10]) {
+    g.box(tx, 88, wz0 - 1, tx + 4, 184, wz0 + 2, pal.timberDark, 'timber');
+  }
+  // Glowing recessed gable windows on East & North facades (Stories 2 & 3)
+  for (const wy of [100, 146]) {
+    for (const wz of [sz0 + 26, sz1 - 42]) {
+      g.box(sx1 - 1, wy, wz, sx1 + 1, wy + 22, wz + 16, pal.timberDark, 'timber');
+      g.box(sx1, wy + 3, wz + 3, sx1 + 1, wy + 19, wz + 13, pal.lanternGlow, 'emissive_rune');
+      g.box(sx1 + 1, wy + 3, wz + 7, sx1 + 1, wy + 19, wz + 9, pal.timberDark, 'timber');
+      g.box(sx1 + 1, wy + 10, wz + 3, sx1 + 1, wy + 12, wz + 13, pal.timberDark, 'timber');
+    }
+    for (const wx of [wx0 + 26, wx1 - 42]) {
+      g.box(wx, wy, wz0 - 1, wx + 16, wy + 22, wz0 + 1, pal.timberDark, 'timber');
+      g.box(wx + 3, wy + 3, wz0 - 1, wx + 13, wy + 19, wz0, pal.lanternGlow, 'emissive_rune');
+      g.box(wx + 7, wy + 3, wz0 - 1, wx + 9, wy + 19, wz0 - 1, pal.timberDark, 'timber');
+      g.box(wx + 3, wy + 10, wz0 - 1, wx + 13, wy + 12, wz0 - 1, pal.timberDark, 'timber');
+    }
+  }
   return g;
 }
 
@@ -602,7 +685,8 @@ function _buildRoomKitBase(idOrCtx = entryId, maybeCtx = {}) {
   const lodLevel = ctx.lodLevel ?? ctx.lod ?? 0;
 
   const pal = createPalette();
-  const g = buildGuildhouseGrid(pal);
+  const gRaw = buildGuildhouseGrid(pal);
+  const g = _pbDownsampleGridSmart(gRaw, 2);
 
   const handle = finish(id, g, { ...ctx, lodLevel }, {
     kitId,

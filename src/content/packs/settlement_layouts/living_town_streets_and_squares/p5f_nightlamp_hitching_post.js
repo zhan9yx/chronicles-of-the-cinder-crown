@@ -52,9 +52,7 @@ const OAK_WARM = paint('timber', 0x7c5332);
 const OAK_DARK = paint('timber', 0x4f331e);
 const HEMP_ROPE = paint('silk', 0xc2a370);
 const HEMP_DARK = paint('silk', 0x8f7143);
-const TROUGH_DEEP = paint('glaze', 0x1e6e85);
-const TROUGH_MID = paint('glaze', 0x2e94ad);
-const TROUGH_RIPPLE = paint('glaze', 0x6ecad9);
+// Dry trough: static water pigments removed per Wave-26D dry-basin standard
 const HAY_GOLD = paint('thatch', 0xd6a642);
 const HAY_SHADOW = paint('thatch', 0xa67a29);
 
@@ -292,20 +290,13 @@ function buildHitchingPostGrid() {
       }
     }
   }
-  // Solid micro-voxel rippled clear azure-teal water inside trough (y = 13..22, zero fluid channel)
-  for (let y = 13; y <= 22; y += 1) {
-    for (let z = 19; z <= 34; z += 1) {
-      for (let x = 37; x <= 68; x += 1) {
-        if (y < 22) {
-          pSet(g, x, y, z, TROUGH_DEEP, MAT_STONE);
-        } else {
-          const r = Math.hypot((x - 52) * 0.7, z - 26.5);
-          const wave = Math.sin(r * 0.9);
-          pSet(g, x, y, z, wave > 0.35 ? TROUGH_RIPPLE : (wave > -0.35 ? TROUGH_MID : TROUGH_DEEP), MAT_STONE);
-        }
-      }
+  // Dry hollowed granite basin floor & inner drainage groove (zero static baked water)
+  for (let z = 19; z <= 34; z += 1) {
+    for (let x = 37; x <= 68; x += 1) {
+      pSet(g, x, 12, z, ((x + z) % 5 === 0 ? GRANITE_DARK : GRANITE_MID), MAT_STONE);
     }
   }
+  pSet(g, 52, 12, 26, IRON_DARK, MAT_METAL);
 
   // Twine-bound Golden Hay Sheaf resting on cobblestones beside right post (x = 79..94, z = 36..49, y = 3..17)
   for (let y = 3; y <= 17; y += 1) {
@@ -530,3 +521,13 @@ export default {
   kineticParts,
   build,
 };
+
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'stone_horse_trough',
+    closedShell: true,
+    initialVolumeLiters: 0,
+    initialMass: 0,
+    capacityLiters: 95,
+  }),
+]);

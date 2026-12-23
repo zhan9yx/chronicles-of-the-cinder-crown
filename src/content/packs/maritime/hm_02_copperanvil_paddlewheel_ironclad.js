@@ -18,13 +18,13 @@ export const ITEM_ID = 'c2_sea_vessel_copperanvil_paddlewheel_ironclad';
 export const entryId = ITEM_ID;
 
 const VS = 0.0625;
-const SEG_X = 128; // 8.00m beam (target 6.5-8.5m)
+const SEG_X = 160; // 10.00m total width (7.4m hull beam + protruding port/starboard paddlewheel sponsons)
 const SEG_Y = 128; // 8.00m height (keel to ringed iron funnel crown)
 const SEG_Z = 160; // 10.00m x 3 = 30.00m length (target 25-34m)
 
 export const facadePlan = Object.freeze({
-  a: 12,
-  b: 116,
+  a: 20,
+  b: 140,
   c: 16,
   d: 464,
   grade: 0,
@@ -95,8 +95,8 @@ export const windPropulsion = Object.freeze({
 });
 
 export const kineticParts = Object.freeze([
-  Object.freeze({ id: 'port_paddlewheel', node: 'port_paddlewheel', kind: 'paddlewheel', axis: 'x', pivot: Object.freeze([-3.6, 2.2, 0.0]) }),
-  Object.freeze({ id: 'starboard_paddlewheel', node: 'starboard_paddlewheel', kind: 'paddlewheel', axis: 'x', pivot: Object.freeze([3.6, 2.2, 0.0]) }),
+  Object.freeze({ id: 'port_paddlewheel', node: 'port_paddlewheel', kind: 'paddlewheel', axis: 'x', pivot: Object.freeze([-4.1, 2.2, 0.0]) }),
+  Object.freeze({ id: 'starboard_paddlewheel', node: 'starboard_paddlewheel', kind: 'paddlewheel', axis: 'x', pivot: Object.freeze([4.1, 2.2, 0.0]) }),
   Object.freeze({ id: 'stern_rudder', node: 'stern_rudder', kind: 'rudder', axis: 'y', pivot: Object.freeze([0.0, 1.4, 14.2]) }),
 ]);
 
@@ -294,15 +294,16 @@ export const roomKit = Object.freeze({
 
 function hullHalfWidthM(globalZ) {
   // globalZ in [-15, +15]; dwarven faceted ram bow (-15) & squared armored stern (+15)
+  // Core hull beam = 7.4m so side paddlewheels + wheelhouses protrude boldly beyond the hull flanks.
   if (globalZ < -5.5) {
     const t = Math.max(0, Math.min(1, (globalZ + 15.0) / 9.5));
-    return 0.45 + 3.55 * Math.pow(t, 0.85);
+    return 0.45 + 3.25 * Math.pow(t, 0.85);
   }
   if (globalZ > 9.5) {
     const t = Math.max(0, Math.min(1, (15.0 - globalZ) / 5.5));
-    return 2.4 + 1.6 * Math.pow(t, 0.72);
+    return 2.25 + 1.45 * Math.pow(t, 0.72);
   }
-  return 4.0; // 8.0m beam
+  return 3.7;
 }
 
 const CANONICAL_MATERIALS = Object.freeze([
@@ -315,7 +316,7 @@ const CANONICAL_MATERIALS = Object.freeze([
   'emissive_rune',
 ]);
 
-function coarsePaint(kind, hex, sx = 4, sy = 4, sz = 4) {
+function coarsePaint(kind, hex, sx = 8, sy = 8, sz = 8) {
   const fn = paint(kind, hex);
   return (x, y, z) =>
     fn(
@@ -330,20 +331,23 @@ function buildIroncladSegment(segName, zCenterM, options = {}) {
     voxelSizeMeters: VS,
     materialKeys: CANONICAL_MATERIALS,
   });
-  const ironDark = coarsePaint('metal', 0x262c33, 4, 4, 4);
-  const ironMid = coarsePaint('metal', 0x3f4752, 4, 4, 4);
-  const copper = coarsePaint('metal', 0xb86238, 4, 2, 4);
-  const brass = coarsePaint('metal', 0xd6ad4b, 4, 2, 4);
-  const deckOak = coarsePaint('timber', 0x61442c, 2, 2, 6);
-  const coalDark = coarsePaint('ashlar', 0x1e2124, 2, 2, 2);
+  // Broad riveted ironclad plate coursing keeps greedy-mesh vertex count <= 180K while preserving rich tone variation
+  const ironDark = coarsePaint('metal', 0x242a31, 16, 12, 16);
+  const ironMid = coarsePaint('metal', 0x3b444f, 16, 12, 16);
+  const ironTrim = coarsePaint('metal', 0x525c69, 12, 8, 12);
+  const copper = coarsePaint('metal', 0xb35d34, 16, 8, 16);
+  const brass = coarsePaint('metal', 0xcfa044, 12, 8, 12);
+  const deckOak = coarsePaint('timber', 0x5c4028, 8, 4, 16);
+  const coalDark = coarsePaint('ashlar', 0x1c1f23, 8, 8, 8);
 
-  const cx = Math.floor(SEG_X / 2);
+  const cx = Math.floor(SEG_X / 2); // 80
   const halfSegM = (SEG_Z * VS) * 0.5;
+  const hullHW = Math.floor(3.7 / VS); // 59 -> hull sides at x = 21 and x = 139
 
   for (let z = 0; z < SEG_Z; z++) {
     const globalZ = zCenterM - halfSegM + z * VS;
     const hwM = hullHalfWidthM(globalZ);
-    const halfV = Math.max(3, Math.min(cx - 2, Math.floor(hwM / VS)));
+    const halfV = Math.max(3, Math.min(hullHW, Math.floor(hwM / VS)));
 
     // Heavy flat-keel bottom (y = 0..4)
     g.box(cx - halfV, 0, z, cx + halfV, 4, z, ironDark, 'forged_metal');
@@ -365,97 +369,216 @@ function buildIroncladSegment(segName, zCenterM, options = {}) {
     // Armored main work deck (y = 56..58) with brass-riveted bulwark coping (y = 59..64)
     const isForeOak = globalZ < -4.0;
     g.box(cx - halfV, 56, z, cx + halfV, 58, z, isForeOak ? deckOak : ironMid, isForeOak ? 'timber' : 'forged_metal');
-    const isRivet = z % 12 === 0;
-    g.box(cx - halfV, 59, z, cx - halfV + 2, 64, z, isRivet ? brass : ironDark, isRivet ? 'brass' : 'forged_metal');
-    g.box(cx + halfV - 2, 59, z, cx + halfV, 64, z, isRivet ? brass : ironDark, isRivet ? 'brass' : 'forged_metal');
+    const isRivetPost = z % 24 === 0;
+    g.box(cx - halfV, 59, z, cx - halfV + 2, 64, z, isRivetPost ? ironTrim : ironDark, 'forged_metal');
+    g.box(cx + halfV - 2, 59, z, cx + halfV, 64, z, isRivetPost ? ironTrim : ironDark, 'forged_metal');
+    if (isRivetPost) {
+      g.box(cx - halfV, 63, z, cx - halfV + 2, 64, z, brass, 'brass');
+      g.box(cx + halfV - 2, 63, z, cx + halfV, 64, z, brass, 'brass');
+    }
   }
 
+  // Helper: sturdy riveted deck bollard pair
+  const addBollards = (bx, bz) => {
+    for (const s of [-1, 1]) {
+      g.box(bx + s * 3 - 2, 59, bz - 2, bx + s * 3 + 2, 66, bz + 2, ironDark, 'iron');
+      g.box(bx + s * 3 - 3, 66, bz - 3, bx + s * 3 + 3, 67, bz + 3, brass, 'brass');
+    }
+  };
+
   if (segName === 'bow') {
-    // Copper-spined armored ram prow (hollowed core) & foredeck winch pedestal (hollowed core)
+    // Copper-spined armored ram prow (hollowed core)
     g.box(cx - 6, 6, 0, cx + 6, 36, 18, copper, 'brass');
     g.clearBox(cx - 4, 8, 2, cx + 4, 34, 16);
     g.box(cx - 3, 18, 0, cx + 3, 46, 10, brass, 'brass');
+    // Armored foredeck anchor winch & capstan
     g.box(cx - 10, 59, 68, cx + 10, 72, 86, ironDark, 'forged_metal');
     g.clearBox(cx - 8, 61, 70, cx + 8, 70, 84);
     g.box(cx - 12, 64, 74, cx + 12, 68, 80, brass, 'brass');
-    // Bow jack mast
-    g.box(cx - 1, 59, 12, cx + 1, 86, 14, ironMid, 'iron');
+    // Foredeck armored bollards & riveted hatch
+    addBollards(cx - 24, 96);
+    addBollards(cx + 24, 96);
+    g.box(cx - 10, 59, 112, cx + 10, 62, 134, ironDark, 'forged_metal');
+    g.box(cx - 8, 63, 114, cx + 8, 63, 132, copper, 'brass');
+    // Bow jack mast with copper collar & yardarm
+    g.box(cx - 1, 59, 14, cx + 1, 90, 16, ironMid, 'iron');
+    g.box(cx - 2, 86, 13, cx + 2, 89, 17, brass, 'brass');
   } else if (segName === 'mid') {
-    // Stepped armored side paddlewheel housings (port & starboard, hollowed interiors)
+    // =====================================================================
+    // GENUINELY PROTRUDING SIDE PADDLEWHEELS + ARCHED COPPER/IRON WHEELHOUSES
+    // Hull walls sit at x = cx - 59 (21) and x = cx + 59 (139).
+    // Wheelhouse sponsons & exposed rotating paddlewheels extend boldly to x = 2..22 and x = 138..158!
+    // =====================================================================
+    const wCY = 36;
+    const wCZ = 80;
     for (const side of [-1, 1]) {
-      const px = side < 0 ? 4 : SEG_X - 22;
-      g.box(px, 24, 52, px + 18, 66, 108, ironMid, 'forged_metal');
-      g.clearBox(px + 2, 26, 54, px + 16, 64, 106);
-      g.box(px + 2, 67, 60, px + 16, 78, 100, ironDark, 'iron');
-      g.clearBox(px + 4, 67, 62, px + 14, 76, 98);
-      g.box(px + 4, 79, 68, px + 14, 86, 92, copper, 'brass');
-      g.clearBox(px + 6, 79, 70, px + 12, 84, 90);
-      g.box(px, 65, 52, px + 18, 66, 108, brass, 'brass');
-      // Wave-18C: proud exterior riveted bronze/brass paddlewheel clearly protruding outside housing
-      const wX0 = side < 0 ? 0 : SEG_X - 7;
-      const wX1 = side < 0 ? 6 : SEG_X - 1;
-      const wOuterX = side < 0 ? 0 : SEG_X - 1;
-      const wAxleX0 = side < 0 ? 1 : SEG_X - 10;
-      const wAxleX1 = side < 0 ? 9 : SEG_X - 2;
-      const wCY = 34;
-      const wCZ = 80;
-      // Open outer housing lower arch so the wheel silhouette reads cleanly from side & 3/4 views
-      g.clearBox(side < 0 ? 3 : SEG_X - 8, 24, 62, side < 0 ? 6 : SEG_X - 4, 54, 98);
-      // Heavy bronze hub & axle protruding beyond the armored sponson
-      g.box(wAxleX0, wCY - 4, wCZ - 4, wAxleX1, wCY + 4, wCZ + 4, brass, 'brass');
-      g.box(wOuterX, wCY - 2, wCZ - 2, wOuterX, wCY + 2, wCZ + 2, copper, 'brass');
-      // Twin concentric outer rim rings + 8 radial brass spokes + broad riveted paddle blades
-      const rimR = 17;
-      for (let i = 0; i < 48; i++) {
-        const ang = (i / 48) * Math.PI * 2;
-        const ry = Math.round(wCY + Math.sin(ang) * rimR);
-        const rz = Math.round(wCZ + Math.cos(ang) * rimR);
-        if (ry >= 4 && ry < SEG_Y - 2 && rz >= 50 && rz < 110) {
-          g.box(wX0 + 1, ry - 1, rz - 1, wX1 - 1, ry + 1, rz + 1, copper, 'brass');
+      const hullEdge = side < 0 ? cx - hullHW : cx + hullHW; // 21 or 139
+      const outerX0 = side < 0 ? 2 : SEG_X - 21; // 2 or 139
+      const outerX1 = side < 0 ? 21 : SEG_X - 3; // 21 or 157
+      const wheelX0 = side < 0 ? 5 : SEG_X - 18;
+      const wheelX1 = side < 0 ? 17 : SEG_X - 6;
+      const outerFace = side < 0 ? 3 : SEG_X - 4;
+      const capX0 = side < 0 ? 1 : SEG_X - 5;
+      const capX1 = side < 0 ? 4 : SEG_X - 2;
+
+      // Arched upper paddlewheel guard / wheelhouse hood (half-cylinder covering upper wheel y = 36..68)
+      for (let dz = -29; dz <= 29; dz++) {
+        for (let dy = 0; dy <= 29; dy++) {
+          const r = Math.hypot(dz, dy);
+          if (r > 28 || r < 23) continue;
+          const pz = wCZ + dz;
+          const py = wCY + dy;
+          const isTrim = r >= 27;
+          const col = isTrim ? copper : ironDark;
+          const mat = isTrim ? 'brass' : 'forged_metal';
+          g.box(outerX0, py, pz, outerX1, py, pz, col, mat);
         }
       }
+      // Solid sponson deck aprons fore & aft linking wheelhouse seamlessly into the hull side
+      g.box(outerX0, 34, 48, hullEdge, 39, 55, ironMid, 'forged_metal');
+      g.box(outerX0, 34, 105, hullEdge, 39, 112, ironMid, 'forged_metal');
+      g.box(outerX0, 40, 48, hullEdge, 41, 55, brass, 'brass');
+      g.box(outerX0, 40, 105, hullEdge, 41, 112, brass, 'brass');
+      // Heavy iron bearing bridge spanning horizontally across the axle mouth (anchors hub solidly)
+      g.box(outerX0, wCY - 3, 52, outerX1, wCY + 3, 108, ironDark, 'forged_metal');
+      g.clearBox(wheelX0 - (side < 0 ? 1 : 0), wCY - 2, 56, wheelX1 + (side > 0 ? 1 : 0), wCY + 2, 104);
+
+      // Horizontal brass/copper upper sponsons handrail walk on top of the wheelhouse
+      g.box(outerX0 + 2, 65, 68, outerX1 - 2, 67, 92, copper, 'brass');
+      g.box(outerX0 + 3, 68, 70, outerX1 - 3, 72, 90, ironMid, 'iron');
+      g.box(outerX0 + 2, 73, 69, outerX1 - 2, 74, 91, brass, 'brass');
+
+      // Heavy bronze hub & protruding outer axle bearing cap
+      g.box(outerX0, wCY - 5, wCZ - 5, hullEdge + (side < 0 ? 2 : -2), wCY + 5, wCZ + 5, ironMid, 'iron');
+      g.box(capX0, wCY - 3, wCZ - 3, capX1, wCY + 3, wCZ + 3, brass, 'brass');
+
+      // Twin outer copper rim rings (radius 20) — fully exposed in side, front, and 3/4 views!
+      const rimR = 20;
+      for (let i = 0; i < 40; i++) {
+        const ang = (i / 40) * Math.PI * 2;
+        const ry = Math.round(wCY + Math.sin(ang) * rimR);
+        const rz = Math.round(wCZ + Math.cos(ang) * rimR);
+        if (ry >= 10 && ry < SEG_Y - 2 && rz >= 50 && rz < 110) {
+          g.box(wheelX0, ry - 1, rz - 1, wheelX0 + 2, ry + 1, rz + 1, copper, 'brass');
+          g.box(wheelX1 - 2, ry - 1, rz - 1, wheelX1, ry + 1, rz + 1, copper, 'brass');
+        }
+      }
+
+      // 8 thick radial brass spokes + wide oak/copper paddle blades protruding past rim
       for (let s = 0; s < 8; s++) {
         const ang = (s / 8) * Math.PI * 2;
         const sinA = Math.sin(ang);
         const cosA = Math.cos(ang);
-        for (let r = 4; r <= 18; r++) {
+        for (let r = 5; r <= 21; r += 2) {
           const sy = Math.round(wCY + sinA * r);
           const sz = Math.round(wCZ + cosA * r);
-          if (sy >= 4 && sy < SEG_Y - 2 && sz >= 48 && sz < 112) {
-            g.box(wX0 + 1, sy, sz, wX1 - 1, sy, sz, brass, 'brass');
+          if (sy >= 8 && sy < SEG_Y - 2 && sz >= 48 && sz < 112) {
+            g.box(outerFace - 1, sy - 1, sz - 1, outerFace + 1, sy + 1, sz + 1, brass, 'brass');
+            g.box(wheelX0 + 1, sy, sz, wheelX1 - 1, sy, sz, brass, 'brass');
           }
         }
-        // Broad proud paddle blade seated across the full exterior wheel width
-        const by = Math.round(wCY + sinA * 19);
-        const bz = Math.round(wCZ + cosA * 19);
-        if (by >= 4 && by < SEG_Y - 2 && bz >= 46 && bz < 114) {
-          g.box(wX0, by - 2, bz - 2, wX1, by + 2, bz + 2, copper, 'brass');
-          g.box(wOuterX, by - 1, bz - 1, wOuterX, by + 1, bz + 1, brass, 'brass');
+        const by = Math.round(wCY + sinA * 21);
+        const bz = Math.round(wCZ + cosA * 21);
+        if (by >= 8 && by < SEG_Y - 2 && bz >= 46 && bz < 114) {
+          g.box(wheelX0, by - 2, bz - 2, wheelX1, by + 2, bz + 2, deckOak, 'timber');
+          g.box(outerFace, by - 2, bz - 2, outerFace, by + 2, bz + 2, copper, 'brass');
         }
       }
     }
-    // Copper-banded boiler drum (hollowed core) & tall hollow ringed iron funnel smokestack (y = 59..124)
-    g.box(cx - 14, 59, 36, cx + 14, 78, 72, ironDark, 'iron');
-    g.clearBox(cx - 12, 61, 38, cx + 12, 76, 70);
-    g.box(cx - 15, 62, 42, cx + 15, 65, 45, copper, 'brass');
-    g.box(cx - 15, 62, 62, cx + 15, 65, 65, copper, 'brass');
-    // Hollow chimney flue: clearBox inside funnel
-    g.box(cx - 9, 78, 45, cx + 9, 124, 63, ironDark, 'forged_metal');
-    g.clearBox(cx - 5, 78, 49, cx + 5, 125, 59);
-    g.box(cx - 10, 120, 44, cx + 10, 124, 64, copper, 'brass');
+
+    // =====================================================================
+    // SLOPED ARMORED BOILER CASEMATE WITH RECESSED GUNPORTS & RIVETED SEAMS
+    // =====================================================================
+    for (let y = 59; y <= 82; y++) {
+      const slope = Math.floor((y - 59) * 0.25); // inward bevel as it rises
+      const x0 = cx - 22 + slope;
+      const x1 = cx + 22 - slope;
+      const z0 = 30 + Math.floor(slope * 0.8);
+      const z1 = 78 - Math.floor(slope * 0.8);
+      const isTrim = y === 59 || y === 82;
+      g.box(x0, y, z0, x1, y, z1, isTrim ? copper : ironDark, isTrim ? 'brass' : 'forged_metal');
+      if (!isTrim && y < 80) {
+        g.clearBox(x0 + 3, y, z0 + 3, x1 - 3, y, z1 - 3);
+      }
+    }
+    // Copper boiler straps & riveted brass-framed broadside gunports
+    for (const pz of [40, 54, 68]) {
+      g.box(cx - 21, 66, pz - 4, cx - 18, 74, pz + 4, brass, 'brass');
+      g.box(cx - 21, 68, pz - 2, cx - 18, 72, pz + 2, coalDark, 'iron');
+      g.box(cx + 18, 66, pz - 4, cx + 21, 74, pz + 4, brass, 'brass');
+      g.box(cx + 18, 68, pz - 2, cx + 21, 72, pz + 2, coalDark, 'iron');
+    }
+    // Tall hollow ringed iron funnel smokestack (y = 82..124) with copper crown band
+    g.box(cx - 9, 82, 45, cx + 9, 124, 63, ironDark, 'forged_metal');
+    g.clearBox(cx - 5, 82, 49, cx + 5, 125, 59);
+    g.box(cx - 10, 118, 44, cx + 10, 123, 64, copper, 'brass');
+    g.box(cx - 10, 96, 44, cx + 10, 99, 64, brass, 'brass');
+    // Smokestack diagonal guy-wire struts anchored solidly to the boiler casemate deck
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        for (let k = 0; k <= 18; k += 1) {
+          const ft = k / 18;
+          const gx = Math.round(cx + sx * (9 + ft * 24));
+          const gy = Math.round(115 - ft * 56);
+          const gz = Math.round(54 + sz * (9 + ft * 28));
+          g.box(gx, gy, gz, gx, gy + 1, gz, ironMid, 'iron');
+        }
+      }
+    }
+    // Mid-deck copper-capped steam vents & hatch
+    for (const vx of [-28, 28]) {
+      g.box(cx + vx - 3, 59, 18, cx + vx + 3, 72, 24, ironMid, 'iron');
+      g.box(cx + vx - 4, 73, 17, cx + vx + 4, 75, 25, copper, 'brass');
+    }
+    g.box(cx - 14, 59, 102, cx + 14, 64, 134, ironDark, 'forged_metal');
+    g.box(cx - 12, 65, 104, cx + 12, 65, 132, copper, 'brass');
   } else {
-    // Armored wheelhouse citadel with >= 2.5m clear interior headroom (y = 59..100 -> 2.56m)
-    const wh = 28;
-    g.box(cx - wh, 59, 16, cx + wh, 100, 68, ironMid, 'forged_metal');
-    g.clearBox(cx - wh + 3, 59, 19, cx + wh - 3, 98, 65);
-    g.box(cx - wh - 2, 101, 14, cx + wh + 2, 104, 70, brass, 'brass');
+    // =====================================================================
+    // SLOPED ARMORED WHEELHOUSE CITADEL (beveled tumblehome casemate + iron cupola)
+    // =====================================================================
+    for (let y = 59; y <= 98; y++) {
+      const slope = Math.floor((y - 59) * 0.22); // crisp sloped ironclad casemate walls
+      const whX = 32 - slope;
+      const z0 = 14 + Math.floor(slope * 0.6);
+      const z1 = 72 - Math.floor(slope * 0.6);
+      const isBand = y === 59 || y === 76 || y === 98;
+      g.box(cx - whX, y, z0, cx + whX, y, z1, isBand ? ironTrim : ironMid, 'forged_metal');
+      if (y < 97) {
+        g.clearBox(cx - whX + 3, y, z0 + 3, cx + whX - 3, y, z1 - 3);
+      }
+    }
+    // Beveled stepped armored iron pilot cupola roof (replaces flat yellow slab!)
+    g.box(cx - 26, 99, 20, cx + 26, 101, 66, ironDark, 'forged_metal');
+    g.box(cx - 27, 99, 19, cx + 27, 100, 67, copper, 'brass');
+    g.clearBox(cx - 25, 100, 21, cx + 25, 100, 65);
+    g.box(cx - 18, 102, 26, cx + 18, 106, 60, ironMid, 'forged_metal');
+    g.box(cx - 19, 107, 25, cx + 19, 108, 61, brass, 'brass');
+
+    // Armored wheelhouse viewport slits & side riveted gunports with brass frames
+    for (const sx of [-1, 1]) {
+      for (const wz of [26, 43, 60]) {
+        const xWall = sx < 0 ? cx - 28 : cx + 28;
+        g.box(xWall - 1, 78, wz - 4, xWall + 1, 86, wz + 4, brass, 'brass');
+        g.box(xWall - 1, 80, wz - 3, xWall + 1, 84, wz + 3, coalDark, 'iron');
+      }
+    }
+    for (const fx of [-14, 0, 14]) {
+      g.box(cx + fx - 4, 82, 16, cx + fx + 4, 89, 20, brass, 'brass');
+      g.box(cx + fx - 3, 84, 16, cx + fx + 3, 87, 20, coalDark, 'iron');
+    }
+
     // Stern open coal bunker heaped with dark anthracite (hollowed under coal cap)
     g.box(cx - 24, 59, 86, cx + 24, 72, 134, ironDark, 'iron');
     g.clearBox(cx - 21, 61, 89, cx + 21, 73, 131);
     g.box(cx - 19, 61, 91, cx + 19, 69, 129, coalDark, 'stone');
     g.clearBox(cx - 17, 61, 93, cx + 17, 67, 127);
-    // Ensign mast & stern rudder post
+
+    // Stern deck bollards
+    addBollards(cx - 24, 140);
+    addBollards(cx + 24, 140);
+    // Ensign mast & stern copper rudder
     g.box(cx - 1, 59, 140, cx + 1, 122, 142, ironMid, 'iron');
+    g.box(cx - 2, 118, 139, cx + 2, 121, 143, brass, 'brass');
     g.box(cx - 2, 8, 150, cx + 2, 48, 157, copper, 'brass');
   }
 

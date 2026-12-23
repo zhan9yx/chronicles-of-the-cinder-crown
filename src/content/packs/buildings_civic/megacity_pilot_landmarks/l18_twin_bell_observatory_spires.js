@@ -11,6 +11,89 @@
  */
 
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
+
+function _pbShadeHex(hex, f) {
+  const r = Math.max(0, Math.min(255, Math.round(((hex >> 16) & 255) * f)));
+  const g = Math.max(0, Math.min(255, Math.round(((hex >> 8) & 255) * f)));
+  const b = Math.max(0, Math.min(255, Math.round((hex & 255) * f)));
+  return (r << 16) | (g << 8) | b;
+}
+
+function _pbPaint(kind, base, step = 10) {
+  const k = String(kind || 'ashlar');
+  return (x, y, z) => {
+    const bx = Math.floor(x / step);
+    const by = Math.floor(y / step);
+    const bz = Math.floor(z / step);
+    const h = (((bx * 73 + by * 151 + bz * 283) ^ (bx * 19 + bz * 37)) & 7);
+    if (k === 'timber') {
+      const f = h === 0 ? 0.93 : h === 7 ? 1.06 : 1.0;
+      return _pbShadeHex(base, f);
+    }
+    if (k === 'tile') {
+      const f = (by & 1) === 0 ? 1.0 : 0.94;
+      return _pbShadeHex(base, f);
+    }
+    if (k === 'metal') {
+      const f = h === 0 ? 0.92 : h === 7 ? 1.08 : 1.0;
+      return _pbShadeHex(base, f);
+    }
+    const f = h === 0 ? 0.94 : h === 7 ? 1.05 : 1.0;
+    return _pbShadeHex(base, f);
+  };
+}
+
+function _pbDownsampleGridSmart(g, factor = 2) {
+  if (!g || factor <= 1) return g;
+  const nx = Math.max(2, Math.ceil(g.dimX / factor));
+  const ny = Math.max(2, Math.ceil(g.dimY / factor));
+  const nz = Math.max(2, Math.ceil(g.dimZ / factor));
+  const out = new VoxelCraftGrid(nx, ny, nz, {
+    voxelSizeMeters: g.voxelSizeMeters * factor,
+    materialKeys: [...g.materialKeys],
+  });
+  const emIds = new Set();
+  for (let i = 0; i < g.materialKeys.length; i += 1) {
+    if (String(g.materialKeys[i]).startsWith('emissive_')) emIds.add(i + 1);
+  }
+  const src = g.cells;
+  const dst = out.cells;
+  const sY = g._strideY;
+  const sZ = g._strideZ;
+  const dY = out._strideY;
+  const dZ = out._strideZ;
+  for (let y = 0; y < ny; y += 1) {
+    const y0 = y * factor;
+    const y1 = Math.min(g.dimY, y0 + factor);
+    for (let z = 0; z < nz; z += 1) {
+      const z0 = z * factor;
+      const z1 = Math.min(g.dimZ, z0 + factor);
+      for (let x = 0; x < nx; x += 1) {
+        const x0 = x * factor;
+        const x1 = Math.min(g.dimX, x0 + factor);
+        let chosen = 0;
+        let emChosen = 0;
+        for (let yy = y0; yy < y1; yy += 1) {
+          const yOff = yy * sY;
+          for (let zz = z0; zz < z1; zz += 1) {
+            const zOff = yOff + zz * sZ;
+            for (let xx = x0; xx < x1; xx += 1) {
+              const v = src[zOff + xx];
+              if (v !== 0) {
+                if (chosen === 0) chosen = v;
+                if (emChosen === 0 && emIds.has(v >>> 24)) emChosen = v;
+              }
+            }
+          }
+        }
+        const pick = emChosen || chosen;
+        if (pick !== 0) dst[y * dY + z * dZ + x] = pick;
+      }
+    }
+  }
+  return out;
+}
+
 import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
@@ -202,14 +285,14 @@ export const roomKit = {
 
 function makePainters() {
   return {
-    ashlarBase: paint('ashlar', PAL.ashlarBase),
-    ashlarMid: paint('ashlar', PAL.ashlarMid),
-    ashlarBright: paint('ashlar', PAL.ashlarBright),
-    slateDark: paint('tile', PAL.slateDark),
-    slateLight: paint('tile', PAL.slateLight),
-    brassGold: paint('metal', PAL.brassGold),
-    bronzeBell: paint('metal', PAL.bronzeBell),
-    ironDark: paint('metal', PAL.ironDark),
+    ashlarBase: _pbPaint('ashlar', PAL.ashlarBase),
+    ashlarMid: _pbPaint('ashlar', PAL.ashlarMid),
+    ashlarBright: _pbPaint('ashlar', PAL.ashlarBright),
+    slateDark: _pbPaint('tile', PAL.slateDark),
+    slateLight: _pbPaint('tile', PAL.slateLight),
+    brassGold: _pbPaint('metal', PAL.brassGold),
+    bronzeBell: _pbPaint('metal', PAL.bronzeBell),
+    ironDark: _pbPaint('metal', PAL.ironDark),
   };
 }
 
@@ -394,7 +477,7 @@ function buildSpireBase(P, options) {
   g.box(12, 248, 12, 243, 251, 243, P.brassGold, 'brass');
 
   if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
-  return buildCraftAssetHandle(`${entryId}_spire_base`, g, { lodLevel: options.lodLevel ?? 0,
+  return buildCraftAssetHandle(`${entryId}_spire_base`, (g.dimX > 96 || g.dimY > 96 || g.dimZ > 96) ? _pbDownsampleGridSmart(g, 2) : g, { lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
   });
 }
@@ -448,7 +531,7 @@ function buildSpireBelfry(P, options) {
   }
 
   if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
-  return buildCraftAssetHandle(`${entryId}_spire_belfry`, g, {
+  return buildCraftAssetHandle(`${entryId}_spire_belfry`, (g.dimX > 96 || g.dimY > 96 || g.dimZ > 96) ? _pbDownsampleGridSmart(g, 2) : g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
   });
@@ -496,10 +579,10 @@ function buildSpireCrown(P, options) {
   // Brass lightning rod finial & crown orb reaching exact y = 191 (44.0m peak / +180.0m world)
   g.box(cx - 5, 174, cz - 5, cx + 5, 182, cz + 5, P.brassGold, 'brass');
   g.box(cx - 2, 182, cz - 2, cx + 2, 191, cz + 2, P.brassGold, 'brass');
-  g.box(cx - 1, 186, cz - 1, cx + 1, 189, cz + 1, PAL.lanternGlow, 'emissive_rune');
+  g.box(cx - 3, 182, cz - 3, cx + 3, 190, cz + 3, PAL.lanternGlow, 'emissive_rune');
 
   if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
-  return buildCraftAssetHandle(`${entryId}_spire_crown`, g, {
+  return buildCraftAssetHandle(`${entryId}_spire_crown`, (g.dimX > 96 || g.dimY > 96 || g.dimZ > 96) ? _pbDownsampleGridSmart(g, 2) : g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
   });
@@ -568,7 +651,7 @@ function buildClepsydraBridge(P, options) {
   g.box(0, 229, 124, 255, 232, 131, P.brassGold, 'brass');
 
   if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
-  return buildCraftAssetHandle(`${entryId}_clepsydra_bridge`, g, {
+  return buildCraftAssetHandle(`${entryId}_clepsydra_bridge`, (g.dimX > 96 || g.dimY > 96 || g.dimZ > 96) ? _pbDownsampleGridSmart(g, 2) : g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
   });
@@ -595,7 +678,7 @@ function buildTerraceApron(P, options) {
   }
 
   if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
-  return buildCraftAssetHandle(`${entryId}_terrace_apron`, g, {
+  return buildCraftAssetHandle(`${entryId}_terrace_apron`, (g.dimX > 96 || g.dimY > 96 || g.dimZ > 96) ? _pbDownsampleGridSmart(g, 2) : g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
   });
@@ -632,7 +715,7 @@ function buildBelfryBell(P, options) {
   g.box(cx - 4, 4, cz - 4, cx + 4, 12, cz + 4, P.brassGold, 'brass');
 
   if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
-  return buildCraftAssetHandle(`${entryId}_kp_belfry_bronze_bell`, g, {
+  return buildCraftAssetHandle(`${entryId}_kp_belfry_bronze_bell`, (g.dimX > 96 || g.dimY > 96 || g.dimZ > 96) ? _pbDownsampleGridSmart(g, 2) : g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
   });
@@ -662,7 +745,7 @@ function buildArmillaryRing(P, options) {
   }
 
   if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
-  return buildCraftAssetHandle(`${entryId}_kp_observatory_armillary_ring`, g, {
+  return buildCraftAssetHandle(`${entryId}_kp_observatory_armillary_ring`, (g.dimX > 96 || g.dimY > 96 || g.dimZ > 96) ? _pbDownsampleGridSmart(g, 2) : g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
   });

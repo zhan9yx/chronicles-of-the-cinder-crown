@@ -2331,6 +2331,7 @@ export const MH_MONSTER_SPECS = Object.freeze([
   // 20. gloomglow_medusa — 幽荧浮母
   Object.freeze({
     id: 'c6_mhe_gloomglow_medusa',
+    eyelessWaiver: true,
     sculptScale: 0.54,
     monsterSlug: 'gloomglow_medusa',
     name: '幽荧浮母',

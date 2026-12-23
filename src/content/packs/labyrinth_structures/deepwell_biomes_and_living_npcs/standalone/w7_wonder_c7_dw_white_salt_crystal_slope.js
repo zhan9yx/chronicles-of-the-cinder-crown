@@ -8,7 +8,7 @@
  * Zero `three` imports, zero top-level eager `build()`/`grid()`, zero static water voxels.
  */
 
-import { grid, paint, strand, finish } from '../../../../../core/VoxelV3SurfaceCraft.js';
+import { grid, paint, finish } from '../../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c7_dw_white_salt_crystal_slope';
 export const VOXEL_SIZE = 0.05;
@@ -108,7 +108,12 @@ function buildGrid() {
   const paintHaliteBlue = paint('glaze', 0xaee8f5);
   const paintHaliteDeep = paint('glaze', 0x7ec8db);
 
-  // 1. Cascading white salt-crust terrace slope rising toward -Z
+  // Height lookup for embedding veins/spires cleanly on terrace surfaces
+  const heightMap = new Int16Array(W * D);
+  heightMap.fill(-1);
+
+  // 1. Cascading white salt-crust terrace slope peaking on a rear-center ridge and
+  //    tapering organically down on ALL sides (eliminating the flat vertical rear cliff wall)
   for (let z = 6; z < D - 6; z++) {
     for (let x = 6; x < W - 6; x++) {
       const dx = (x - cx) / 66;
@@ -117,12 +122,20 @@ function buildGrid() {
       const warp = fbm2(x, z, 15, 29) * 0.22 - 0.11;
       if (d + warp > 1.0) continue;
 
-      const slope = Math.max(0, (D - 10 - z) / (D - 20));
+      // Ridge crest sits around z = cz - 24; front (+Z) cascades gently, rear (-Z) tapers down into rocky outcrop
+      const crestZ = cz - 24;
+      const slopeFactor = z >= crestZ
+        ? Math.max(0, 1 - (z - crestZ) / (D - 10 - crestZ))
+        : Math.max(0, 1 - (crestZ - z) / (crestZ - 6));
+
+      const edgeTaper = Math.max(0, 1 - Math.max(0, d + warp - 0.62) / 0.38);
       const wave = Math.sin(z * 0.14 + fbm2(x, z, 18, 47) * 5.2) * 3.5;
-      const rawY = 8 + slope * 58 + wave + (1 - Math.abs(dx)) * 10;
-      const terraceStep = 9;
-      const terraceY = Math.max(4, Math.min(H - 28, Math.floor(rawY / terraceStep) * terraceStep));
+      const ridgeVar = (fbm2(x, z, 11, 131) - 0.5) * 6.0;
+      const rawY = 7 + (Math.pow(slopeFactor, 0.85) * 56 + wave + (1 - Math.abs(dx)) * 11 + ridgeVar) * (0.28 + 0.72 * edgeTaper);
+      const terraceStep = z < crestZ ? 7 : 9;
+      const terraceY = Math.max(3, Math.min(H - 28, Math.floor(rawY / terraceStep) * terraceStep));
       const isLip = Math.abs((rawY % terraceStep) - terraceStep) < 1.8;
+      heightMap[z * W + x] = terraceY;
 
       for (let y = 0; y <= terraceY; y++) {
         let col;
@@ -151,22 +164,25 @@ function buildGrid() {
     }
   }
 
-  // 2. Faceted halite salt crystal spires erupting from upper & mid terraces
+  // 2. Faceted halite salt crystal spires erupting from ridge crest, front, and rear slopes
   const spires = [
-    { ox: -18, oz: -28, h: 36, r: 5.5, leanX: -0.18, leanZ: 0.12 },
-    { ox: 12, oz: -34, h: 42, r: 6.2, leanX: 0.14, leanZ: 0.16 },
-    { ox: 34, oz: -18, h: 28, r: 4.5, leanX: 0.22, leanZ: 0.1 },
-    { ox: -32, oz: -8, h: 26, r: 4.2, leanX: -0.2, leanZ: 0.14 },
+    { ox: -18, oz: -26, h: 34, r: 5.4, leanX: -0.18, leanZ: 0.12 },
+    { ox: 12, oz: -30, h: 40, r: 6.0, leanX: 0.14, leanZ: 0.14 },
+    { ox: 34, oz: -18, h: 26, r: 4.4, leanX: 0.22, leanZ: 0.1 },
+    { ox: -32, oz: -8, h: 24, r: 4.1, leanX: -0.2, leanZ: 0.14 },
     { ox: -4, oz: 6, h: 22, r: 3.8, leanX: 0.08, leanZ: 0.18 },
     { ox: 22, oz: 12, h: 19, r: 3.4, leanX: 0.18, leanZ: 0.14 },
+    // Rear outcrop crystal accents so BACK 3/4 is cohesive
+    { ox: -8, oz: -42, h: 20, r: 3.8, leanX: -0.12, leanZ: -0.14 },
+    { ox: 24, oz: -38, h: 17, r: 3.3, leanX: 0.15, leanZ: -0.12 },
   ];
 
   for (let i = 0; i < spires.length; i++) {
     const s = spires[i];
-    const bx = cx + s.ox;
-    const bz = cz + s.oz;
-    const slope = Math.max(0, (D - 10 - bz) / (D - 20));
-    const baseY = Math.max(12, Math.floor((8 + slope * 58) / 9) * 9 - 2);
+    const bx = Math.round(cx + s.ox);
+    const bz = Math.round(cz + s.oz);
+    const surfY = heightMap[bz * W + bx];
+    const baseY = surfY >= 4 ? surfY - 2 : 12;
 
     for (let dy = 0; dy <= s.h; dy++) {
       const t = dy / s.h;
@@ -194,19 +210,25 @@ function buildGrid() {
     }
   }
 
-  // 3. Diagonal white salt crust vein stitching the mid terrace
-  strand(
-    g,
-    [
-      [Math.round(cx - 34), 34, Math.round(cz + 6)],
-      [Math.round(cx - 4), 46, Math.round(cz - 10)],
-      [Math.round(cx + 28), 58, Math.round(cz - 24)],
-    ],
-    0xffffff,
-    1,
-    'mineral'
-  );
+  // 3. Surface-hugging diagonal white salt crust vein stitching the mid terrace (zero floating bridge)
+  for (let s = 0; s <= 70; s++) {
+    const t = s / 70;
+    const vx = Math.round(cx - 34 + t * 62);
+    const vz = Math.round(cz + 6 - t * 30);
+    for (let ox = -1; ox <= 1; ox++) {
+      for (let oz = -1; oz <= 1; oz++) {
+        const px = vx + ox;
+        const pz = vz + oz;
+        if (px < 0 || px >= W || pz < 0 || pz >= D) continue;
+        const sy = heightMap[pz * W + px];
+        if (sy >= 0) {
+          g.set(px, sy, pz, 0xffffff, 'mineral');
+        }
+      }
+    }
+  }
 
+  g.pruneFloatingVoxels?.({ policy: 'ground' });
   return g;
 }
 

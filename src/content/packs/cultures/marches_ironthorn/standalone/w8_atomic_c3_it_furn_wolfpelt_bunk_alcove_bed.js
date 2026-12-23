@@ -13,12 +13,12 @@ import { VoxelCraftGrid } from '../../../../../core/VoxelCraftKernel.js';
 export const ITEM_ID = 'c3_it_furn_wolfpelt_bunk_alcove_bed';
 export const entryId = ITEM_ID;
 
-const CANONICAL_MATERIALS = Object.freeze(['timber', 'iron', 'brass', 'fur', 'fabric', 'leather']);
+const CANONICAL_MATERIALS = Object.freeze(['timber', 'iron', 'fabric', 'fur']);
 
-const BASE_VOXEL_SIZE = 0.024;
-const DIM_X = 72;
-const DIM_Y = 96;
-const DIM_Z = 88;
+const BASE_VOXEL_SIZE = 0.02;
+const DIM_X = 88;
+const DIM_Y = 116;
+const DIM_Z = 104;
 
 export const interactionSockets = Object.freeze([
   Object.freeze({
@@ -75,6 +75,11 @@ function boxClamped(g, x0, y0, z0, x1, y1, z1, color, mat) {
   g.box(ax, ay, az, bx, by, bz, color, mat);
 }
 
+/** Roof underside height at voxel z (rear wall high -> front overhang low). */
+function roofYAtZ(z) {
+  return 101 + Math.round((1 - Math.max(0, Math.min(96, z)) / 96) * 8);
+}
+
 function buildGrid() {
   const g = new VoxelCraftGrid(DIM_X, DIM_Y, DIM_Z, {
     voxelSizeMeters: BASE_VOXEL_SIZE,
@@ -85,6 +90,7 @@ function buildGrid() {
     pineDark: 0x3b2a1e,
     pineMid: 0x563d2b,
     pineWarm: 0x6f5038,
+    pineTrim: 0x2c1e15,
     ironDark: 0x2f343c,
     ironMid: 0x454c56,
     brassRing: 0xc29842,
@@ -98,72 +104,141 @@ function buildGrid() {
   };
 
   // 1. Heavy timber corner posts grounded at y = 0 with iron base shoes
+  //    Rear posts rise flush to roofYAtZ(5)=109; front posts rise flush to roofYAtZ(90)=102.
   const posts = [
-    [3, 4],
-    [68, 4],
-    [3, 74],
-    [68, 74],
+    [4, 5, roofYAtZ(5)],
+    [83, 5, roofYAtZ(5)],
+    [4, 90, roofYAtZ(90)],
+    [83, 90, roofYAtZ(90)],
   ];
-  for (const [px, pz] of posts) {
-    boxClamped(g, px - 3, 0, pz - 3, px + 3, 5, pz + 3, P.ironDark, 'iron');
-    boxClamped(g, px - 2, 6, pz - 2, px + 2, 86, pz + 2, P.pineDark, 'timber');
-    // Iron strap collars at bunk tiers
-    for (const ry of [18, 52, 80]) {
+  for (const [px, pz, topY] of posts) {
+    boxClamped(g, px - 3, 0, pz - 3, px + 3, 6, pz + 3, P.ironDark, 'iron');
+    boxClamped(g, px - 2, 7, pz - 2, px + 2, topY + 1, pz + 2, P.pineDark, 'timber');
+    // Iron strap collars at bunk tiers and eave junction
+    for (const ry of [22, 62, topY - 4]) {
       boxClamped(g, px - 3, ry, pz - 3, px + 3, ry + 2, pz + 3, P.ironMid, 'iron');
     }
   }
 
   // 2. Enclosed three-sided windproof timber alcove walls (-Z, -X, +X)
-  boxClamped(g, 3, 6, 3, 68, 84, 6, P.pineMid, 'timber');
-  boxClamped(g, 2, 6, 4, 5, 84, 74, P.pineMid, 'timber');
-  boxClamped(g, 66, 6, 4, 69, 84, 74, P.pineMid, 'timber');
-  // Subtle horizontal plank grooves along back wall
-  for (let y = 12; y <= 78; y += 8) {
-    boxClamped(g, 6, y, 6, 65, y, 7, P.pineDark, 'timber');
-  }
-  // Slanted windproof alcove roof canopy overhang (y = 84..92)
-  for (let z = 2; z <= 79; z += 1) {
-    const ry = 85 + Math.round((1 - z / 80) * 6);
-    boxClamped(g, 1, ry, z, 70, ry + 2, z, z % 6 === 0 ? P.pineDark : P.pineWarm, 'timber');
-  }
-  boxClamped(g, 1, 84, 78, 70, 86, 80, P.ironDark, 'iron');
+  //    Back wall grounded flush on y = 0 via solid stone-iron base sill and rises all the way to roofYAtZ(4).
+  const rearRoofY = roofYAtZ(5);
+  boxClamped(g, 3, 0, 3, 84, 5, 7, P.ironDark, 'iron');
+  boxClamped(g, 3, 6, 4, 84, rearRoofY, 7, P.pineMid, 'timber');
 
-  // 3. Under-bunk grounded storage chest & brass pull rings (y = 0..13)
-  boxClamped(g, 6, 0, 8, 46, 13, 73, P.pineDark, 'timber');
-  boxClamped(g, 8, 2, 73, 25, 11, 75, P.pineWarm, 'timber');
-  boxClamped(g, 27, 2, 73, 44, 11, 75, P.pineWarm, 'timber');
-  boxClamped(g, 15, 6, 75, 18, 8, 76, P.brassRing, 'brass');
-  boxClamped(g, 34, 6, 75, 37, 8, 76, P.brassRing, 'brass');
+  // Side walls follow the exact roof slope so zero gap exists anywhere along -X or +X.
+  boxClamped(g, 2, 0, 4, 6, 5, 90, P.ironDark, 'iron');
+  boxClamped(g, 81, 0, 4, 85, 5, 90, P.ironDark, 'iron');
+  for (let z = 4; z <= 90; z += 1) {
+    const ry = roofYAtZ(z);
+    boxClamped(g, 2, 6, z, 6, ry, z, P.pineMid, 'timber');
+    boxClamped(g, 81, 6, z, 85, ry, z, P.pineMid, 'timber');
+    // Subtle recessed plank trim on exterior side walls
+    if (z % 12 === 0) {
+      boxClamped(g, 1, 8, z, 2, ry - 1, z + 1, P.pineDark, 'timber');
+      boxClamped(g, 85, 8, z, 86, ry - 1, z + 1, P.pineDark, 'timber');
+    }
+  }
+  // Horizontal exterior side rails framing the bunk tiers
+  for (const ry of [22, 62]) {
+    boxClamped(g, 1, ry, 5, 2, ry + 3, 89, P.pineDark, 'timber');
+    boxClamped(g, 85, ry, 5, 86, ry + 3, 89, P.pineDark, 'timber');
+  }
 
-  // 4. Lower bunk frame, wool quilt, leather bolster & draped grey wolf pelt (y = 14..29)
-  boxClamped(g, 5, 14, 7, 66, 18, 74, P.pineDark, 'timber');
-  boxClamped(g, 6, 19, 8, 65, 23, 71, P.woolOat, 'fabric'); // mattress
-  boxClamped(g, 8, 24, 10, 22, 28, 32, P.leatherDark, 'leather'); // bolster
-  boxClamped(g, 20, 24, 8, 65, 26, 71, P.woolRust, 'fabric'); // wool quilt
+  // Interior horizontal plank grooves along back wall
+  for (let y = 14; y <= 94; y += 10) {
+    boxClamped(g, 7, y, 7, 80, y, 8, P.pineDark, 'timber');
+  }
+
+  // Articulated exterior rear wall (-Z, z = 1..4): timber framing stiles, cross-rails, recessed panels & iron rivets
+  // Center vertical mullion & intermediate stiles
+  for (const sx of [28, 43, 58]) {
+    boxClamped(g, sx - 1, 6, 2, sx + 1, rearRoofY, 4, P.pineDark, 'timber');
+  }
+  // Horizontal framing rails matching bunk tiers & eaves
+  for (const ry of [6, 22, 62, 92, rearRoofY - 3]) {
+    boxClamped(g, 2, ry, 2, 85, ry + 3, 4, P.pineDark, 'timber');
+    // Forged-iron rivet studs along each rail
+    for (let rx = 10; rx <= 78; rx += 14) {
+      boxClamped(g, rx, ry + 1, 1, rx + 1, ry + 2, 2, P.ironMid, 'iron');
+    }
+  }
+  // Raised chamfered timber panel inlays inside the 4x3 rear bays
+  const bayXs = [
+    [9, 25],
+    [31, 40],
+    [46, 55],
+    [61, 78],
+  ];
+  const bayYs = [
+    [11, 19],
+    [27, 59],
+    [67, 89],
+  ];
+  for (const [bx0, bx1] of bayXs) {
+    for (const [by0, by1] of bayYs) {
+      boxClamped(g, bx0, by0, 3, bx1, by1, 4, P.pineWarm, 'timber');
+      boxClamped(g, bx0 + 2, by0 + 2, 2, bx1 - 2, by1 - 2, 3, P.pineTrim, 'timber');
+    }
+  }
+  // Central decorative ironthorn diamond shield medallion on upper rear wall
+  for (let dx = -5; dx <= 5; dx += 1) {
+    const h = 5 - Math.abs(dx);
+    boxClamped(g, 44 + dx, 78 - h, 1, 44 + dx, 78 + h, 2, P.ironDark, 'iron');
+  }
+  boxClamped(g, 43, 77, 1, 45, 79, 1, P.brassRing, 'iron');
+
+  // Solid sloped windproof alcove roof canopy seated flush onto walls & posts (z = 2..96)
+  for (let z = 2; z <= 96; z += 1) {
+    const ry = roofYAtZ(z);
+    const col = z % 7 === 0 ? P.pineDark : P.pineWarm;
+    boxClamped(g, 1, ry, z, 86, ry + 3, z, col, 'timber');
+    // Continuous underside beam seal directly over left & right walls (x=2..6, x=81..85)
+    boxClamped(g, 2, ry - 1, z, 6, ry, z, P.pineDark, 'timber');
+    boxClamped(g, 81, ry - 1, z, 85, ry, z, P.pineDark, 'timber');
+  }
+  // Rear eave fascia beam closing the rear seam at z = 2..5
+  boxClamped(g, 1, rearRoofY - 1, 2, 86, rearRoofY + 3, 4, P.pineDark, 'timber');
+  // Front iron eave drip-edge fascia seated flush to front posts
+  const frontRoofY = roofYAtZ(96);
+  boxClamped(g, 1, frontRoofY - 1, 93, 86, frontRoofY + 3, 97, P.ironDark, 'iron');
+
+  // 3. Under-bunk grounded storage chest & brass pull rings (y = 0..16)
+  boxClamped(g, 7, 0, 9, 57, 16, 88, P.pineDark, 'timber');
+  boxClamped(g, 9, 2, 88, 30, 14, 90, P.pineWarm, 'timber');
+  boxClamped(g, 33, 2, 88, 54, 14, 90, P.pineWarm, 'timber');
+  boxClamped(g, 18, 7, 90, 22, 10, 91, P.brassRing, 'iron');
+  boxClamped(g, 41, 7, 90, 45, 10, 91, P.brassRing, 'iron');
+
+  // 4. Lower bunk frame, wool quilt, bolster & draped grey wolf pelt (y = 17..35)
+  boxClamped(g, 6, 17, 8, 81, 22, 89, P.pineDark, 'timber');
+  boxClamped(g, 7, 23, 9, 80, 28, 86, P.woolOat, 'fabric'); // mattress
+  boxClamped(g, 10, 29, 12, 27, 34, 38, P.leatherDark, 'fabric'); // bolster
+  boxClamped(g, 24, 29, 9, 80, 32, 86, P.woolRust, 'fabric'); // wool quilt
   // Draped thick wolf pelt spilling over front bunk rail
-  for (let x = 16; x <= 50; x += 1) {
-    const wave = Math.round(2 * Math.sin(x * 0.45));
-    boxClamped(g, x, 24, 48, x, 28, 75, (x % 3 === 0) ? P.peltLight : (x % 2 === 0) ? P.peltGrey : P.peltDark, 'fur');
-    boxClamped(g, x, 13 + wave, 74, x, 27, 76, (x % 4 === 0) ? P.peltDark : P.peltGrey, 'fur');
+  for (let x = 20; x <= 60; x += 1) {
+    const wave = Math.round(2.4 * Math.sin(x * 0.38));
+    boxClamped(g, x, 29, 58, x, 34, 90, (x % 3 === 0) ? P.peltLight : (x % 2 === 0) ? P.peltGrey : P.peltDark, 'fur');
+    boxClamped(g, x, 16 + wave, 89, x, 33, 91, (x % 4 === 0) ? P.peltDark : P.peltGrey, 'fur');
   }
 
-  // 5. Upper bunk frame, wool quilt, bolster & wolf pelt throw (y = 48..63)
-  boxClamped(g, 5, 48, 7, 66, 52, 74, P.pineDark, 'timber');
-  boxClamped(g, 5, 53, 72, 48, 59, 75, P.pineWarm, 'timber'); // safety guard rail
-  boxClamped(g, 6, 53, 8, 65, 57, 71, P.woolOat, 'fabric');
-  boxClamped(g, 8, 58, 10, 22, 62, 32, P.leatherDark, 'leather');
-  boxClamped(g, 20, 58, 8, 65, 60, 71, P.woolCharcoal, 'fabric');
-  for (let x = 22; x <= 46; x += 1) {
-    const wave = Math.round(1.8 * Math.cos(x * 0.5));
-    boxClamped(g, x, 58, 50, x, 62, 75, (x % 3 === 0) ? P.peltLight : P.peltGrey, 'fur');
-    boxClamped(g, x, 46 + wave, 75, x, 61, 77, (x % 3 === 0) ? P.peltDark : P.peltGrey, 'fur');
+  // 5. Upper bunk frame, wool quilt, bolster & wolf pelt throw (y = 58..76)
+  boxClamped(g, 6, 58, 8, 81, 63, 89, P.pineDark, 'timber');
+  boxClamped(g, 6, 64, 87, 58, 72, 90, P.pineWarm, 'timber'); // safety guard rail
+  boxClamped(g, 7, 64, 9, 80, 69, 86, P.woolOat, 'fabric');
+  boxClamped(g, 10, 70, 12, 27, 75, 38, P.leatherDark, 'fabric');
+  boxClamped(g, 24, 70, 9, 80, 73, 86, P.woolCharcoal, 'fabric');
+  for (let x = 26; x <= 56; x += 1) {
+    const wave = Math.round(2.1 * Math.cos(x * 0.42));
+    boxClamped(g, x, 70, 60, x, 75, 90, (x % 3 === 0) ? P.peltLight : P.peltGrey, 'fur');
+    boxClamped(g, x, 56 + wave, 90, x, 74, 92, (x % 3 === 0) ? P.peltDark : P.peltGrey, 'fur');
   }
 
-  // 6. Heavy timber-and-iron climb ladder on front-right (+Z, x = 51..64)
-  boxClamped(g, 51, 0, 77, 53, 60, 79, P.pineDark, 'timber');
-  boxClamped(g, 62, 0, 77, 64, 60, 79, P.pineDark, 'timber');
-  for (let ry = 10; ry <= 54; ry += 10) {
-    boxClamped(g, 52, ry, 76, 63, ry + 2, 79, P.ironMid, 'iron');
+  // 6. Heavy timber-and-iron climb ladder on front-right (+Z, x = 62..78)
+  boxClamped(g, 62, 0, 92, 65, 72, 95, P.pineDark, 'timber');
+  boxClamped(g, 75, 0, 92, 78, 72, 95, P.pineDark, 'timber');
+  for (let ry = 12; ry <= 64; ry += 12) {
+    boxClamped(g, 63, ry, 91, 77, ry + 2, 95, P.ironMid, 'iron');
   }
 
   return g;

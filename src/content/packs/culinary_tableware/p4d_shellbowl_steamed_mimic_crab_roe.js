@@ -240,7 +240,7 @@ function buildScallopShellAndCrabRoe(g, pal) {
  * crisp green scallion slivers (`glazed_ceramic`), and continuous rising
  * translucent steam wisps (`translucent_crystal`).
  */
-function buildCrabGarnishAndSteam(g, pal) {
+function buildCrabGarnish(g, pal) {
   // 1. Two plump sweet white crab claw meat pieces with coral-red tips atop the custard
   const claws = [
     { cx: SH_CX - 3.2, cy: 12.2, cz: SH_CZ - 1.0, yaw: 0.45 },
@@ -295,30 +295,6 @@ function buildCrabGarnishAndSteam(g, pal) {
     );
   }
 
-  // 3. Light continuous translucent steam wisps rising gently from the hot roe custard
-  const steamWisps = [
-    [
-      [SH_CX - 1, 12, SH_CZ - 2],
-      [SH_CX - 2, 15, SH_CZ - 1],
-      [SH_CX, 18, SH_CZ - 2],
-      [SH_CX - 1, 22, SH_CZ - 1],
-    ],
-    [
-      [SH_CX + 3, 12, SH_CZ + 1],
-      [SH_CX + 4, 15, SH_CZ + 2],
-      [SH_CX + 2, 18, SH_CZ + 1],
-      [SH_CX + 3, 21, SH_CZ + 2],
-    ],
-  ];
-  for (const pts of steamWisps) {
-    strand(
-      g,
-      pts,
-      (x, y, z) => (y >= 19 ? pal.steamTip(x, y, z) : pal.steamCore(x, y, z)),
-      0,
-      'translucent_crystal'
-    );
-  }
 }
 
 /**
@@ -384,8 +360,6 @@ export function build(id = ASSET_ID, ctx = {}) {
     scallionBright: paint('glaze', 0x3ba834),
     scallionDeep: paint('glaze', 0x226e22),
 
-    steamCore: paint('glaze', 0xe3f2fa),
-    steamTip: paint('glaze', 0xffffff),
 
     brassDark: paint('metal', 0x8a641c),
     brassMid: paint('metal', 0xba8f32),
@@ -398,8 +372,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 2. Large fluted pearlescent scallop-shell bowl & velvety golden crab roe custard
   buildScallopShellAndCrabRoe(g, pal);
 
-  // 3. Sweet white crab claw meat, ginger julienne, scallion slivers & rising steam wisps
-  buildCrabGarnishAndSteam(g, pal);
+  // 3. Sweet white crab claw meat, ginger julienne, scallion slivers
+  buildCrabGarnish(g, pal);
 
   // 4. Small forged brass tasting spoon resting beside the shell bowl
   buildBrassSpoon(g, pal);

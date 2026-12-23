@@ -1,189 +1,262 @@
 /**
  * @file src/content/packs/wardrobe/wave15c_v2/c7_cloth_hem_pleated_battle_skirt.js
- * Wave-15C V2 Handcrafted Lower Outfit (G-OPT12, L3): Pleated Battle Skirt.
- * Compact straight-walled armored war-kilt with stepped battle-cut hem, projecting riveted
- * iron hip tasset wings, left-hip belt pouch, and wide open lateral split-skirt slits.
+ * Wave-27B Hero Wearable v3 (lower_outfit / outer_bottom, L3): Pleated Battle Skirt.
+ * Crimson box-pleated armored war-kilt with flared iron hip tasset wings and front sporran tab.
  */
 
-import {
-  VoxelCraftGrid,
-  buildCraftAssetHandle,
-  makeScaledPaint,
-} from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
-import {
-  normalizeHexNumber,
-  scaleLinearHex,
-  hexNumberToString,
-} from '../../../../avatar/HumanoidBodyCage.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import { normalizeHexNumber, scaleLinearHex, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
 
 const BSKIRT_ID = 'c7_cloth_hem_pleated_battle_skirt';
-const VOX = 0.01;
-const GAP = 0.032;
-const MATS = Object.freeze(['fabric', 'iron', 'brass', 'leather']);
-const KEEP = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const UNIT = 0.01;
+const BMATS = Object.freeze(['fabric', 'iron', 'brass', 'silk']);
+const PROTECTED = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: BSKIRT_ID,
   entryId: BSKIRT_ID,
   label: 'Pleated Battle Skirt',
   labelZh: '褶皱战裙甲摆',
   hostSlot: 'lower_outfit',
   slot: 'lower_outfit',
+  mountSlot: 'outer_bottom',
   mountSlots: Object.freeze(['outer_bottom']),
   layer: 3,
   layerToken: 'L3',
-  shellOffsetMeters: GAP,
-  clearanceM: GAP,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
+  shellOffsetMeters: 0.034,
+  clearanceM: 0.034,
   optTier: 'G-OPT12',
   hasSplitSkirt: true,
   hasDynamicCloth: false,
-  voxelSizeMeters: VOX,
+  voxelSizeMeters: UNIT,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'skirt_F', 'skirt_B', 'thigh.L', 'thigh.R']),
+  requiredBones: Object.freeze(['pelvis', 'thigh.L', 'thigh.R']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['PELVIS', 'THIGH_L', 'THIGH_R']),
-  preserveMask: KEEP,
+  preserveMask: PROTECTED,
   declaredOpenings: Object.freeze(['waist', 'hem', 'slit.L', 'slit.R']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
-  clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/wardrobe/route_c_soft_cloth_parts/mastercraftPart1.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function warKiltPalette(opts) {
+function buildKiltPalette(opts) {
   const s = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
-  const crimson = normalizeHexNumber(s.primary, 0x822224);
-  const charcoal = normalizeHexNumber(s.secondary, 0x33363c);
-  const iron = normalizeHexNumber(s.metal, 0x8c959e);
+  const crimson = normalizeHexNumber(s.primary, 0x852326);
+  const charcoal = normalizeHexNumber(s.secondary, 0x30343a);
+  const iron = normalizeHexNumber(s.metal, 0x8a939c);
   const brass = normalizeHexNumber(s.accent, 0xd8a846);
-  const leather = normalizeHexNumber(s.leather, 0x422a1b);
   return {
-    primary: hexNumberToString(crimson),
-    secondary: hexNumberToString(charcoal),
-    accent: hexNumberToString(brass),
-    metal: hexNumberToString(iron),
-    leather: hexNumberToString(leather),
-    v: { crimson, crimsonDk: scaleLinearHex(crimson, 0.58), charcoal, iron, brass, leather },
+    dyePalette: {
+      primary: hexNumberToString(crimson),
+      secondary: hexNumberToString(charcoal),
+      accent: hexNumberToString(brass),
+      metal: hexNumberToString(iron),
+    },
+    swatches: {
+      crimson: [scaleLinearHex(crimson, 0.72), crimson, scaleLinearHex(crimson, 1.24), scaleLinearHex(crimson, 0.56)],
+      valley: [scaleLinearHex(charcoal, 0.78), charcoal, scaleLinearHex(charcoal, 1.24)],
+      iron: [scaleLinearHex(iron, 0.76), iron, scaleLinearHex(iron, 1.2)],
+      brass: [scaleLinearHex(brass, 0.78), brass, scaleLinearHex(brass, 1.2)],
+    },
   };
+}
+
+function pickBlockColor(list, x, y, z) {
+  return list[(((x >> 1) * 3 + (y >> 2) * 7 + (z >> 1) * 13) & 0x7fffffff) % list.length];
+}
+
+function sculptWarKilt(swatches) {
+  const map = new Map();
+  const setVox = (x, y, z, color, material, bone, region) => {
+    map.set(`${x},${y},${z}`, { x, y, z, color, material, bone, region });
+  };
+
+  // Heavy pelvis belt with front brass buckle & sporran flap (y=89..98)
+  for (let y = 89; y <= 98; y++) {
+    const beltBand = y >= 92;
+    const swingFlare = y <= 91 ? 3.2 : 0;
+    const rxIn = 19.6;
+    const rzIn = 12.4 + swingFlare;
+    const wall = beltBand ? 2.6 : 2.3;
+    for (let z = -20; z <= 20; z++) {
+      for (let x = -25; x <= 24; x++) {
+        const dx = x + 0.5;
+        const dz = z + 1.0;
+        if (Math.hypot(dx / rxIn, dz / rzIn) < 1.0) continue;
+        if (Math.hypot(dx / (rxIn + wall), dz / (rzIn + wall)) > 1.0) continue;
+
+        const buckle = beltBand && dz > 11.2 && Math.abs(dx) <= 3.5 && y >= 93 && y <= 97;
+        const mat = buckle ? 'brass' : (beltBand ? 'silk' : 'fabric');
+        const col = buckle
+          ? pickBlockColor(swatches.brass, x, y, z)
+          : pickBlockColor(beltBand ? swatches.valley : swatches.crimson, x, y, z);
+        setVox(x, y, z, col, mat, 'pelvis', 'PELVIS');
+      }
+    }
+  }
+
+  // Front armored sporran tab attached directly to pelvis belt (y=79..93, stays on pelvis!)
+  for (let y = 79; y <= 93; y++) {
+    const w = y <= 81 ? 3 : 4;
+    const zFront = y >= 90 ? 17 : 16;
+    for (let x = -w; x <= w; x++) {
+      const isEdge = Math.abs(x) === w || y === 79;
+      const isBoss = y === 86 && Math.abs(x) <= 1;
+      for (let z = zFront - 1; z <= zFront + 1; z++) {
+        const mat = (isEdge || isBoss) ? 'brass' : 'silk';
+        const col = pickBlockColor((isEdge || isBoss) ? swatches.brass : swatches.valley, x, y, z);
+        setVox(x, y, z, col, mat, 'pelvis', 'PELVIS');
+      }
+    }
+  }
+
+  // Pleated split war-kilt thighs (y=58..89)
+  for (const sgn of [-1, 1]) {
+    const isL = sgn < 0;
+    const bone = isL ? 'thigh.L' : 'thigh.R';
+    const region = isL ? 'THIGH_L' : 'THIGH_R';
+    for (let y = 58; y <= 88; y++) {
+      const t = (88 - y) / 30;
+      const cx = isL ? (-9.2 - t * 1.8) : (8.2 + t * 1.8);
+      const cz = -0.6;
+      const rxBase = 9.8 + t * 1.6;
+      const rzBase = 11.2 + t * 1.6;
+
+      for (let z = -17; z <= 17; z++) {
+        for (let x = isL ? -26 : 0; x <= (isL ? -1 : 25); x++) {
+          const dx = x - cx;
+          const dz = z - cz;
+          const ang = Math.atan2(dz, dx);
+          const wave = Math.sin(ang * 8);
+          const pleat = wave * 1.0;
+          const rxIn = rxBase + pleat * 0.4;
+          const rzIn = rzBase + pleat * 0.35;
+          if (Math.hypot(dx / rxIn, dz / rzIn) < 1.0) continue;
+          if (Math.hypot(dx / (rxIn + 2.3), dz / (rzIn + 2.3)) > 1.0) continue;
+          if (y < 88 && isL && x > -1) continue;
+          if (y < 88 && !isL && x < 0) continue;
+          if (y >= 85 && x >= -4 && x <= 3 && z >= -10 && z <= 8) continue;
+
+          // Stepped battle cut on outer flanks
+          const cutY = Math.abs(dz) < 3.5 ? 61 : 58;
+          if (y < cutY) continue;
+
+          const isHem = y <= cutY + 1;
+          const isValley = wave < -0.2;
+          const mat = isHem ? 'brass' : (isValley ? 'silk' : 'fabric');
+          const col = isHem
+            ? pickBlockColor(swatches.brass, x, y, z)
+            : pickBlockColor(isValley ? swatches.valley : swatches.crimson, x, y, z);
+          setVox(x, y, z, col, mat, bone, region);
+        }
+      }
+    }
+
+    // Flared iron hip-wing tasset plates attached cleanly to outer flank of each thigh
+    for (let y = 71; y <= 88; y++) {
+      const f = (88 - y) / 17;
+      const wx = isL ? Math.round(-21.2 - f * 2.4) : Math.round(20.2 + f * 2.4);
+      const zSpan = Math.max(2, Math.round(6.8 - f * 1.8));
+      for (let dz = -zSpan; dz <= zSpan; dz++) {
+        const z = dz;
+        const isRim = y === 71 || y === 88 || Math.abs(dz) === zSpan;
+        const isRivet = (y === 83 || y === 77) && Math.abs(dz) % 3 === 0;
+        for (let tx = 0; tx < 2; tx++) {
+          const px = wx + (isL ? -tx : tx);
+          const mat = (isRim || isRivet) ? 'brass' : 'iron';
+          const col = pickBlockColor((isRim || isRivet) ? swatches.brass : swatches.iron, px, y, z);
+          setVox(px, y, z, col, mat, bone, region);
+        }
+      }
+    }
+  }
+
+  return [...map.values()];
+}
+
+function wrapWearable(voxels) {
+  const buckets = new Map();
+  for (const v of voxels) {
+    if (!buckets.has(v.bone)) buckets.set(v.bone, []);
+    buckets.get(v.bone).push(v);
+  }
+  return {
+    id: BSKIRT_ID,
+    name: ASSET_ENTRY.label,
+    voxelSizeMeters: UNIT,
+    hostSlot: 'lower_outfit',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'outer_bottom',
+    layer: 3,
+    occludesBodyRegions: [],
+    wearableParts: ['pelvis', 'thigh.L', 'thigh.R']
+      .filter((b) => buckets.has(b))
+      .map((bone) => ({ bone, voxels: buckets.get(bone) })),
+  };
+}
+
+function constructGrid(voxels, lodLevel) {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const v of voxels) {
+    if (v.x < x0) x0 = v.x;
+    if (v.x > x1) x1 = v.x;
+    if (v.y < y0) y0 = v.y;
+    if (v.y > y1) y1 = v.y;
+    if (v.z < z0) z0 = v.z;
+    if (v.z > z1) z1 = v.z;
+  }
+  const grid = new VoxelCraftGrid(x1 - x0 + 5, y1 - y0 + 5, z1 - z0 + 5, {
+    voxelSizeMeters: UNIT,
+    materialKeys: BMATS,
+  });
+  const mIdx = { fabric: 1, iron: 2, brass: 3, silk: 4 };
+  for (const v of voxels) {
+    if (lodLevel >= 1 && (v.y & 1)) continue;
+    grid.set(v.x - x0 + 2, v.y - y0 + 2, v.z - z0 + 2, v.color, mIdx[v.material] || 1);
+  }
+  return grid;
 }
 
 export function build(options = {}) {
   const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = warKiltPalette(o);
+  const { dyePalette, swatches } = buildKiltPalette(o);
+  const voxels = sculptWarKilt(swatches);
+  const wearable = wrapWearable(voxels);
+  if (o.mode === 'wearable') return wearable;
 
-  const g = new VoxelCraftGrid(72, 34, 50, { voxelSizeMeters: VOX, materialKeys: MATS });
-  const cCrim = makeScaledPaint('silk', pal.v.crimson, VOX, { blendBase: 0.42 });
-  const cCrimDk = makeScaledPaint('silk', pal.v.crimsonDk, VOX, { blendBase: 0.48 });
-  const cChar = makeScaledPaint('silk', pal.v.charcoal, VOX, { blendBase: 0.46 });
-  const cIron = makeScaledPaint('metal', pal.v.iron, VOX, { blendBase: 0.28 });
-  const cBrass = makeScaledPaint('metal', pal.v.brass, VOX, { blendBase: 0.24 });
-  const cHide = makeScaledPaint('timber', pal.v.leather, VOX, { blendBase: 0.44 });
-
-  const cx = 36;
-  const cz = 25;
-
-  // Compact boxy war-kilt (y=5..29) with steep battle-cut pleats and deep open side slits
-  for (let y = 5; y <= 29; y += 1) {
-    const isBelt = y >= 24;
-    const f = Math.max(0, (24 - y) / 19);
-    const rxBase = 19.6 + f * 3.0;
-    const rzBase = 15.2 + f * 2.2;
-
-    for (let z = Math.floor(cz - rzBase - 3); z <= Math.ceil(cz + rzBase + 3); z += 1) {
-      for (let x = Math.floor(cx - rxBase - 3); x <= Math.ceil(cx + rxBase + 3); x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        const ang = Math.atan2(dz, dx);
-        const pleatWave = isBelt ? 0 : Math.sin(ang * 10);
-        const pleat = isBelt ? 0 : pleatWave * 1.15;
-        const rx = rxBase + pleat;
-        const rz = rzBase + pleat * 0.72;
-        const wall = isBelt ? 3.0 : 2.8;
-
-        const qo = (dx / rx) ** 2 + (dz / rz) ** 2;
-        const qi = (dx / Math.max(4, rx - wall)) ** 2 + (dz / Math.max(4, rz - wall)) ** 2;
-        if (qo > 1.0 || qi < 1.0) continue;
-
-        // Wide open lateral slits spanning y=5..19 (>60% of skirt height)
-        if (y <= 19 && Math.abs(dz) <= 6.0) continue;
-
-        // Clean stepped battle-cut hem (slightly shorter toward sides, solid center banner tongues)
-        const flankCut = Math.abs(dx) > 10 ? 2 : 0;
-        if (y < 5 + flankCut) continue;
-
-        if (isBelt) {
-          const buckle = dz > 6 && Math.abs(dx) <= 3.0;
-          g.set(x, y, z, buckle ? cBrass(x, y, z) : cHide(x, y, z), buckle ? 3 : 4);
-        } else if (y === 5 + flankCut || (y <= 7 && Math.abs(dx) <= 10 && y === 5)) {
-          g.set(x, y, z, cBrass(x, y, z), 3);
-        } else {
-          g.set(x, y, z, pleatWave < -0.15 ? cChar(x, y, z) : (dz < 0 ? cCrimDk(x, y, z) : cCrim(x, y, z)), 1);
-        }
-      }
-    }
-  }
-
-  // Contoured curved riveted iron hip tasset armor plates hugging the hip flanks (+-X, y=15..26)
-  for (const sgn of [-1, 1]) {
-    for (let y = 15; y <= 26; y += 1) {
-      const f = (26 - y) / 11;
-      const tier = Math.floor((26 - y) / 4);
-      const wxBase = cx + sgn * (20.2 + f * 2.4 + tier * 0.45);
-      const zSpan = 7.2 - f * 1.6;
-      for (let dz = -Math.ceil(zSpan); dz <= Math.ceil(zSpan); dz += 1) {
-        const zArch = Math.round((dz / Math.max(1, zSpan)) ** 2 * 1.8);
-        const wx = Math.round(wxBase - sgn * zArch);
-        const isRim = y === 15 || y === 26 || (y % 4 === 2) || Math.abs(dz) === Math.ceil(zSpan);
-        const isRivet = (y === 24 || y === 20) && Math.abs(dz) % 3 === 0;
-        for (let t = -1; t <= 1; t += 1) {
-          const px = wx + sgn * t;
-          if (px < 2 || px >= 70) continue;
-          g.set(px, y, cz + dz, isRim || isRivet ? cBrass(px, y, cz + dz) : cIron(px, y, cz + dz), isRim || isRivet ? 3 : 2);
-        }
-      }
-    }
-  }
-
-  // Armored front belt sporran/pouch projecting at +Z
-  for (let y = 13; y <= 24; y += 1) {
-    for (let dx = -4; dx <= 4; dx += 1) {
-      for (let dz = 16; dz <= 19; dz += 1) {
-        if (y <= 14 && Math.abs(dx) > 2) continue;
-        const stud = y === 18 && Math.abs(dx) <= 1 && dz === 19;
-        g.set(cx + dx, y, cz + dz, stud ? cBrass(cx + dx, y, cz + dz) : cHide(cx + dx, y, cz + dz), stud ? 3 : 4);
-      }
-    }
-  }
-
-  const handle = buildCraftAssetHandle(BSKIRT_ID, g, {
-    lodLevel: lod,
+  const lodLevel = Number.isFinite(o.lodLevel) ? o.lodLevel : (o.lod === 1 ? 1 : 0);
+  const grid = constructGrid(voxels, lodLevel);
+  const handle = buildCraftAssetHandle(BSKIRT_ID, grid, {
+    lodLevel,
     id: BSKIRT_ID,
     entryId: BSKIRT_ID,
     slot: 'lower_outfit',
     hostSlot: 'lower_outfit',
     mountSlots: ['outer_bottom'],
     layer: 3,
-    shellOffsetMeters: GAP,
-    clearanceM: GAP,
+    shellOffsetMeters: 0.034,
+    clearanceM: 0.034,
     optTier: 'G-OPT12',
     hasSplitSkirt: true,
     materialId: 'fabric',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VOX },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT },
   });
-
   return {
     ...handle,
-    grid: g,
-    clothParts: ASSET_ENTRY.clothParts,
-    materialKeys: MATS,
-    dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VOX },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: VOX },
+    wearable,
+    grid,
+    materialKeys: BMATS,
+    dyePalette,
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT },
   };
 }
 

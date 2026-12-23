@@ -129,6 +129,7 @@ export const MONSTER_SCULPT_SPECS = Object.freeze([
 
   {
     id: 'c2_mon_shrieking_abyss_mandrake',
+    eyeSocketStyle: 'optionB_recessed',
     name: '深窟尖叫曼德拉草怪',
     nameEn: 'Shrieking Abyssal Mandrake',
     lore: '迷宫第一层天光草坡潜伏的人形块根魔植，受惊拔出泥土时会张开裂口发出震碎心神的尖啸，去皮炖煮却甘甜粉糯。',
@@ -136,7 +137,7 @@ export const MONSTER_SCULPT_SPECS = Object.freeze([
     tags: ['monster', 'isekai_ecology', 'mandrake', 'plant_monster', 'stratum_1'],
     rigCategory: 'biped',
     sizeTier: 'small',
-    voxelSizeMeters: 0.038,
+    voxelSizeMeters: 0.025,
     declaredVertices: 7600,
     declaredDrawCalls: 2,
     combatStats: {
@@ -356,6 +357,8 @@ export const MONSTER_SCULPT_SPECS = Object.freeze([
 
   {
     id: 'c2_mon_treasure_chest_hermit_mimic',
+    expectedEyeCount: 2,
+    eyeSocketStyle: 'optionB_recessed',
     name: '晶壳拟态宝箱寄居蟹',
     nameEn: 'Crystal-Shell Treasure Chest Hermit Mimic',
     lore: '迷宫第三层黄金乡废墟专挑旧樟木镶铜宝箱寄居的巨型甲壳魔物，箱盖开启时探出猩红巨钳，蒸熟后箱底满盛浓香金红蟹膏。',
@@ -363,7 +366,7 @@ export const MONSTER_SCULPT_SPECS = Object.freeze([
     tags: ['monster', 'isekai_ecology', 'mimic', 'hermit_crab', 'stratum_3'],
     rigCategory: 'arachnid',
     sizeTier: 'medium',
-    voxelSizeMeters: 0.046,
+    voxelSizeMeters: 0.025,
     declaredVertices: 7600,
     declaredDrawCalls: 2,
     combatStats: {
@@ -469,6 +472,7 @@ export const MONSTER_SCULPT_SPECS = Object.freeze([
 
   {
     id: 'c2_mon_stalactite_amber_gel_slime',
+    eyeSocketStyle: 'optionB_recessed',
     name: '钟乳琥珀凝胶史莱姆',
     nameEn: 'Stalactite Amber-Gel Slime',
     lore: '迷宫第二层钟乳石洞顶滴落聚集的半透明琥珀色原生质魔物，体内悬浮紫红魔石消化核，洗净酸液晾晒成片便是耐储便携的迷宫明胶干粮。',
@@ -476,7 +480,7 @@ export const MONSTER_SCULPT_SPECS = Object.freeze([
     tags: ['monster', 'isekai_ecology', 'slime', 'ooze', 'stratum_2'],
     rigCategory: 'floating',
     sizeTier: 'medium',
-    voxelSizeMeters: 0.044,
+    voxelSizeMeters: 0.025,
     declaredVertices: 7600,
     declaredDrawCalls: 2,
     combatStats: {

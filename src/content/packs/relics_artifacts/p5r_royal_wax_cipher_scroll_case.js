@@ -286,14 +286,15 @@ function buildDrapedDecreeAndTwinGriffinSeal(g, pal) {
   const xMin = 20;
   const xMax = 33;
 
-  // 1. Curved vertical waterfall drape of the royal parchment emerging from the cylinder slot (y = 2..15)
-  for (let y = 2; y <= 15; y += 1) {
-    const t = (15 - y) / 13; // 0 at cylinder slot -> 1 at tabletop landing
-    const fz = Math.round(18 + Math.pow(t, 0.82) * 3.8);
+  // 1. Softly curved waterfall drape of the royal parchment emerging from cylinder slot (y = 1..15)
+  for (let y = 1; y <= 15; y += 1) {
+    const t = (15 - y) / 14; // 0 at cylinder slot -> 1 at tabletop landing
+    // Smooth ease-out S-curve flowing gently forward onto the tabletop
+    const fz = Math.round(18 + (1 - Math.cos(t * Math.PI * 0.5)) * 4.4);
     for (let x = xMin; x <= xMax; x += 1) {
       const isEdge = x === xMin || x === xMax;
       const isGoldRule = x === xMin + 1 || x === xMax - 1;
-      const isScript = !isEdge && !isGoldRule && y >= 5 && y <= 13 && (y % 2 === 1) && ((x + y) % 4 !== 0);
+      const isScript = !isEdge && !isGoldRule && y >= 4 && y <= 13 && (y % 2 === 1) && ((x + y) % 4 !== 0);
 
       let col = pal.parchmentTop(x, y, fz);
       if (isEdge) col = pal.parchmentEdge(x, y, fz);
@@ -301,12 +302,14 @@ function buildDrapedDecreeAndTwinGriffinSeal(g, pal) {
       else if (isScript) col = pal.inkSepia(x, y, fz);
 
       g.set(x, y, fz, col, 'parchment_aged');
-      // Backing thickness layer behind the draped parchment
-      g.set(x, y, fz - 1, pal.parchmentShade(x, y, fz - 1), 'parchment_aged');
+      // Subtle single-voxel backing on steep upper section for zero gaps
+      if (y >= 3) {
+        g.set(x, y, fz - 1, pal.parchmentShade(x, y, fz - 1), 'parchment_aged');
+      }
     }
   }
 
-  // 2. Forward-extended lower royal decree tongue resting flush at y = 0..2 (z = 21..30)
+  // 2. Thin, elegant forward-extended lower royal decree tongue resting flush at y = 0 (z = 21..30)
   for (let z = 21; z <= 30; z += 1) {
     for (let x = xMin; x <= xMax; x += 1) {
       const isFrontCurl = z === 30;
@@ -314,13 +317,17 @@ function buildDrapedDecreeAndTwinGriffinSeal(g, pal) {
       const isRedBorder = (x === xMin + 1 || x === xMax - 1 || z === 29) && !isEdge;
       const isScript = !isEdge && !isRedBorder && z >= 22 && z <= 27 && (z % 2 === 0) && ((x + z) % 3 !== 0);
 
-      g.set(x, 0, z, pal.parchmentEdge(x, 0, z), 'parchment_aged');
-      g.set(x, 1, z, pal.parchmentShade(x, 1, z), 'parchment_aged');
-
-      const topY = isFrontCurl ? 3 : 2;
+      const topY = isFrontCurl ? 1 : 0;
       if (isFrontCurl) {
-        g.set(x, 2, z, pal.parchmentShade(x, 2, z), 'parchment_aged');
+        g.set(x, 0, z, pal.parchmentShade(x, 0, z), 'parchment_aged');
       }
+      // Slight gentle scroll arch right where the waterfall meets the tabletop (z = 21..22)
+      if (z === 21) {
+        g.set(x, 0, z, pal.parchmentShade(x, 0, z), 'parchment_aged');
+        g.set(x, 1, z, isEdge ? pal.parchmentEdge(x, 1, z) : (isRedBorder ? pal.ribbonRed(x, 1, z) : pal.parchmentTop(x, 1, z)), 'parchment_aged');
+        continue;
+      }
+
       let col = pal.parchmentTop(x, topY, z);
       if (isEdge) col = pal.parchmentEdge(x, topY, z);
       else if (isRedBorder) col = pal.ribbonRed(x, topY, z);
@@ -329,48 +336,44 @@ function buildDrapedDecreeAndTwinGriffinSeal(g, pal) {
     }
   }
 
-  // 3. Bold 3D Vermilion Twin-Griffin Royal Wax Seal stamped on the decree center (cx = 26.5, cz = 25.5, y = 3..5)
+  // 3. Delicate 3D Vermilion Twin-Griffin Royal Wax Seal stamped flush onto thinned decree (cx = 26.5, cz = 25.5, y = 1..3)
   const sealCx = 26.5;
   const sealCz = 25.5;
-  for (let z = 21; z <= 30; z += 1) {
-    for (let x = 22; x <= 31; x += 1) {
+  for (let z = 22; z <= 29; z += 1) {
+    for (let x = 23; x <= 30; x += 1) {
       const dx = x - sealCx;
       const dz = z - sealCz;
       const r = Math.hypot(dx, dz);
       const ang = Math.atan2(dz, dx);
       // Organic scalloped molten wax outer puddle rim
-      const waxLim = 3.75 + Math.sin(ang * 5) * 0.25;
+      const waxLim = 3.55 + Math.sin(ang * 5) * 0.25;
       if (r > waxLim) continue;
 
-      // Base wax cushion at y = 3
-      g.set(x, 3, z, r >= 3.1 ? pal.waxDark(x, 3, z) : pal.waxMain(x, 3, z), 'glazed_ceramic');
+      // Thin base wax cushion at y = 1
+      g.set(x, 1, z, r >= 2.9 ? pal.waxDark(x, 1, z) : pal.waxMain(x, 1, z), 'glazed_ceramic');
 
-      // Raised outer circular seal lip (r = 2.4..3.3) & recessed inner field at y = 4
-      if (r >= 2.35 && r <= 3.35) {
-        g.set(x, 4, z, pal.waxBright(x, 4, z), 'glazed_ceramic');
-      } else if (r < 2.35) {
-        // Sculpted 3D twin-griffin heraldic bas-relief rising inside the seal basin (y = 4..5)
-        const isTwinGriffinWing = (Math.abs(dx) >= 1.0 && Math.abs(dx) <= 2.1 && dz <= 0.6 && dz >= -1.6);
-        const isGriffinCrest = (Math.abs(dx) <= 0.7 && dz >= -1.2 && dz <= 1.2);
+      // Raised outer circular seal lip (r = 2.2..3.15) & sculpted inner twin-griffin relief (y = 2..3)
+      if (r >= 2.2 && r <= 3.15) {
+        g.set(x, 2, z, pal.waxBright(x, 2, z), 'glazed_ceramic');
+      } else if (r < 2.2) {
+        const isTwinGriffinWing = (Math.abs(dx) >= 0.9 && Math.abs(dx) <= 1.95 && dz <= 0.6 && dz >= -1.5);
+        const isGriffinCrest = (Math.abs(dx) <= 0.65 && dz >= -1.1 && dz <= 1.1);
         if (isTwinGriffinWing || isGriffinCrest) {
-          g.set(x, 4, z, pal.waxBright(x, 4, z), 'glazed_ceramic');
-          if (Math.abs(dx) >= 1.1 && Math.abs(dx) <= 1.9 && dz <= 0.2 && dz >= -1.2) {
-            g.set(x, 5, z, pal.waxHighlight(x, 5, z), 'glazed_ceramic');
+          g.set(x, 2, z, pal.waxBright(x, 2, z), 'glazed_ceramic');
+          if (Math.abs(dx) >= 1.0 && Math.abs(dx) <= 1.75 && dz <= 0.2 && dz >= -1.0) {
+            g.set(x, 3, z, pal.waxHighlight(x, 3, z), 'glazed_ceramic');
           }
         } else {
-          g.set(x, 4, z, pal.waxDark(x, 4, z), 'glazed_ceramic');
+          g.set(x, 2, z, pal.waxDark(x, 2, z), 'glazed_ceramic');
         }
       }
     }
   }
 
-  // Twin crimson wax-sealed ribbon tails peeking past the front scroll edge (z = 30..32, y = 0..1)
+  // Twin crimson wax-sealed ribbon tails peeking flush past the front scroll edge (z = 30..32, y = 0)
   for (const rx of [25, 28]) {
     for (let z = 30; z <= 32; z += 1) {
       g.set(rx, 0, z, pal.ribbonRed(rx, 0, z), 'cord_hemp');
-      if (z <= 31) {
-        g.set(rx, 1, z, pal.ribbonRed(rx, 1, z), 'cord_hemp');
-      }
     }
   }
 }

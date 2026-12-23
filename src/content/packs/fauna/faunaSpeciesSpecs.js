@@ -2060,12 +2060,14 @@ export const FAUNA_SPECIES_SPECS = Object.freeze([
 
   finalizeSpeciesSpec({
     id: 'c5_fau_meadow_brown_hare',
+    eyeSocketStyle: 'optionB_recessed',
+    expectedEyeCount: 2,
     name: '野兔',
     nameEn: 'Meadow Brown Hare',
     lore: '田野草坡最常见的褐毛野兔，毛色呈温暖赭褐色以融于枯草泥土，一对长耳直立且耳尖乌黑，善于疾奔与急转脱身。',
     sizeTier: 'tiny_critter',
     bodySizeM: 0.34,
-    voxelSizeMeters: 0.018,
+    voxelSizeMeters: 0.008,
     gridDims: [10, 14, 14],
     rigCategory: 'quadruped',
     habitatMedium: 'terrestrial',

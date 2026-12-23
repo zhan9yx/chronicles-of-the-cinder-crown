@@ -733,7 +733,7 @@ function buildLateralPavilions(g, m, glassSpecList, clothSpecList, isHighDetail)
       vz: CZ,
       wM: 3.1,
       hM: 1.3,
-      rot: [-0.42, rotY, 0],
+      rot: [0, rotY, 0],
       tint: sx > 0 ? m.pal.awningA : m.pal.awningB,
       pin: 'top',
       amp: 0.08,

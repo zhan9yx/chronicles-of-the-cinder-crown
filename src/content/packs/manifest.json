@@ -2345,6 +2345,48 @@
         "neutral_clockwork_relic_expedition"
       ],
       "enabled": true
+    },
+    {
+      "packId": "pack_city_and_road_lighting_fixtures",
+      "domain": "furnishings",
+      "packVersion": "1.0.0",
+      "modulePath": "./props/city_and_road_lighting_fixtures/index.js",
+      "baseClassesUsed": [
+        "PlaceableInteriorFurnishingBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_wilderness_town_edge_companions",
+      "domain": "furnishings",
+      "packVersion": "1.0.0",
+      "modulePath": "./props/wilderness_town_edge_companions/index.js",
+      "baseClassesUsed": [
+        "PlaceableInteriorFurnishingBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
     }
   ]
 }

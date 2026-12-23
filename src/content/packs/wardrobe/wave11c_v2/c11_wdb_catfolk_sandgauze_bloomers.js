@@ -1,43 +1,43 @@
 /**
  * @file src/content/packs/wardrobe/wave11c_v2/c11_wdb_catfolk_sandgauze_bloomers.js
- * Wave-11C V2 Handcrafted Lower Outfit (G-OPT1, L2): Catfolk Sandgauze Bloomers.
- * Billowing desert silk harem trousers gathered tightly at the ankle cuffs with brass bell ties.
+ * Wave-27B Hero Wearable v3 (lower_outfit, outer_bottom, L2): Catfolk Sandgauze Bloomers.
+ * Billowing desert silk harem trousers with draped hip sash, cleanly separated balloon legs,
+ * and gathered brass-ringed ankle cuffs.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
-import { normalizeHexNumber, scaleLinearHex, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import { normalizeHexNumber, hexNumberToString, scaleLinearHex } from '../../../../avatar/HumanoidBodyCage.js';
 
-const CSB_ID = 'c11_wdb_catfolk_sandgauze_bloomers';
-const VS = 0.01;
-const GAP = 0.022;
-const MATS = Object.freeze(['silk', 'brass']);
-const KEEP = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const BLOOMER_ID = 'c11_wdb_catfolk_sandgauze_bloomers';
+const UNIT = 0.01;
+const MATS = Object.freeze(['silk', 'fabric', 'brass']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: CSB_ID,
-  entryId: CSB_ID,
+  schemaVersion: 3,
+  id: BLOOMER_ID,
+  entryId: BLOOMER_ID,
   label: 'Catfolk Sandgauze Bloomers',
   labelZh: '猫裔沙纱灯笼裤',
   hostSlot: 'lower_outfit',
   slot: 'lower_outfit',
+  mountSlot: 'outer_bottom',
   mountSlots: Object.freeze(['outer_bottom']),
   layer: 2,
   layerToken: 'L2',
-  shellOffsetMeters: GAP,
-  clearanceM: GAP,
+  shellOffsetMeters: 0.024,
+  clearanceM: 0.024,
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
-  voxelSizeMeters: VS,
+  voxelSizeMeters: UNIT,
   materialId: 'silk',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze(['pelvis', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['PELVIS', 'THIGH_L', 'THIGH_R', 'CALF_L', 'CALF_R']),
-  preserveMask: KEEP,
+  preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   declaredOpenings: Object.freeze(['waist_open', 'ankle.L', 'ankle.R']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/wardrobe/civilian_wardrobe_17race_b/mastercraftPart1.js',
@@ -45,100 +45,213 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function duneColors(o) {
-  const s = o?.dyePalette && typeof o.dyePalette === 'object' ? o.dyePalette : {};
-  const gauze = normalizeHexNumber(s.primary, 0xd8b88a);
-  const sash = normalizeHexNumber(s.secondary, 0xa83e2b);
-  const brass = normalizeHexNumber(s.metal, 0xd8b25c);
+function mixTone(hexVal, gx, gy, gz, spread) {
+  const wave = Math.sin(gx * 0.91 + gy * 1.37 + gz * 0.63) + Math.cos(gx * 0.43 - gy * 0.77 + gz * 1.19);
+  const shift = Math.round(wave * spread * 0.5);
+  const r = Math.min(255, Math.max(0, ((hexVal >> 16) & 255) + shift));
+  const g = Math.min(255, Math.max(0, ((hexVal >> 8) & 255) + shift));
+  const b = Math.min(255, Math.max(0, (hexVal & 255) + shift));
+  return (r << 16) | (g << 8) | b;
+}
+
+function getDunePalette(opts) {
+  const d = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
+  const sand = normalizeHexNumber(d.primary, 0xd9ba8c);
+  const terracotta = normalizeHexNumber(d.secondary, 0xa83e2a);
+  const brass = normalizeHexNumber(d.metal, 0xd9b154);
+  const fold = scaleLinearHex(sand, 0.78);
   return {
-    primary: hexNumberToString(gauze),
-    secondary: hexNumberToString(sash),
-    accent: hexNumberToString(scaleLinearHex(gauze, 0.80)),
+    primary: hexNumberToString(sand),
+    secondary: hexNumberToString(terracotta),
+    accent: hexNumberToString(fold),
     metal: hexNumberToString(brass),
-    leather: hexNumberToString(0x523523),
-    k: { gauze, sash, brass, deep: scaleLinearHex(gauze, 0.78) },
+    raw: { sand, terracotta, fold, brass },
   };
 }
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = duneColors(o);
-  const g = new VoxelCraftGrid(52, 70, 38, { voxelSizeMeters: VS, materialKeys: MATS });
-  const cGauze = makeScaledPaint('silk', pal.k.gauze, VS, { blendBase: 0.36 });
-  const cDeep = makeScaledPaint('silk', pal.k.deep, VS, { blendBase: 0.42 });
-  const cSash = makeScaledPaint('silk', pal.k.sash, VS, { blendBase: 0.34 });
-  const cBrass = makeScaledPaint('metal', pal.k.brass, VS, { blendBase: 0.22 });
+function constructBloomerParts(pal) {
+  const buckets = {
+    pelvis: [],
+    'thigh.L': [],
+    'thigh.R': [],
+    'shin.L': [],
+    'shin.R': [],
+  };
+  const seen = new Set();
+  const put = (x, y, z, col, mat, bone, region) => {
+    const key = (x + 256) * 1000000 + (y + 256) * 1000 + (z + 256);
+    if (seen.has(key)) return;
+    seen.add(key);
+    buckets[bone].push({ x, y, z, color: col, material: mat, bone, region });
+  };
 
-  const cx = 26;
-  const cz = 19;
-  // Hip waist yoke with smooth curved hip taper into gathered bloomers (y=41..66)
-  for (let y = 41; y <= 66; y += 1) {
-    const f = (y - 41) / 25;
-    const bell = Math.sin(f * Math.PI) * 1.4;
-    const rx = 18.0 + bell - f * 3.0;
-    const rz = 13.0 + bell * 0.6 - f * 1.8;
-    for (let z = 2; z <= 36; z += 1) {
-      for (let x = 3; x <= 49; x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        const out = (dx / rx) ** 2 + (dz / rz) ** 2;
-        const inn = (dx / (rx - 2.3)) ** 2 + (dz / (rz - 2.3)) ** 2;
-        if (out > 1.0) continue;
-        // Open waist shaft (zero plugged crotch slab at center cx,cz)
-        if (inn < 1.0) continue;
-        const isSash = y >= 61;
-        const isStud = isSash && dz > 7 && (Math.abs(dx) % 5 === 0);
-        g.set(x, y, z, isStud ? cBrass(x, y, z) : (isSash ? cSash(x, y, z) : cGauze(x, y, z)), isStud ? 2 : 1);
+  const c = pal.raw;
+
+  // Draped pelvis hip sash and waistband yoke: y=88..99
+  for (let y = 88; y <= 99; y += 1) {
+    const t = (y - 88) / 11;
+    const rx = 20.6 - t * 1.4;
+    const rz = 14.2 - t * 2.4;
+    const thick = 2.1;
+    for (let z = -16; z <= 16; z += 1) {
+      for (let x = -23; x <= 22; x += 1) {
+        const dx = x + 0.5;
+        const dz = z + 0.5;
+        const oDist = (dx / rx) ** 2 + (dz / rz) ** 2;
+        const iDist = (dx / (rx - thick)) ** 2 + (dz / (rz - thick)) ** 2;
+        if (oDist > 1.0 || iDist < 1.0) continue;
+        if (x >= -17 && x <= 16 && z >= -10 && z <= (y <= 91 ? 12 : 8) && y <= 98) continue;
+
+        const isSash = y >= 92 || (dz > 6 && y >= 90 + Math.sin(dx * 0.22) * 1.8);
+        const isCoin = isSash && y === 91 && dz > 7 && Math.abs(Math.round(dx)) % 4 === 0;
+        const mat = isCoin ? 'brass' : isSash ? 'fabric' : 'silk';
+        const base = isCoin ? c.brass : isSash ? c.terracotta : c.sand;
+        put(x, y, z, mixTone(base, x >> 1, y >> 1, z >> 1, 14), mat, 'pelvis', 'PELVIS');
       }
     }
   }
-  // Billowing balloon legs with cleanly separated medial curve (zero calf webbing!)
-  for (const side of [-1, 1]) {
-    const legX = cx + side * 10.6;
-    for (let y = 4; y <= 46; y += 1) {
-      const p = (y - 4) / 42;
-      const puff = Math.sin(p * Math.PI) * 4.5;
-      const hipJoin = y > 39 ? (y - 39) / 7 : 0;
-      const rxOuter = 5.2 + puff + hipJoin * 0.6;
-      const rxInner = Math.max(4.4, Math.min(7.8, 4.8 + puff * 0.64 - hipJoin * 0.7));
-      const rz = 5.2 + puff * 0.92 + hipJoin * 3.2;
-      const cuff = y <= 9;
-      for (let dz = -13; dz <= 13; dz += 1) {
-        for (let dx = -13; dx <= 13; dx += 1) {
-          const medial = side * dx < 0;
-          const rxUse = medial ? rxInner : rxOuter;
-          const d = Math.hypot(dx / rxUse, dz / rz);
-          const dIn = Math.hypot(dx / Math.max(1.8, rxUse - 2.2), dz / Math.max(1.8, rz - 2.2));
-          if (d > 1.0 || dIn < 1.0) continue;
-          const px = Math.round(legX + dx);
-          const pz = cz + dz;
-          // Maintain crisp separated midline gap between billowing calves
-          if (y < 42 && Math.abs(px - cx) < 2) continue;
-          if (y >= 42 && medial && Math.abs(px - cx) <= 2.3 && Math.abs(dz) < 6.5) continue;
-          if (px < 1 || px >= 51 || pz < 1 || pz >= 37) continue;
-          const col = cuff ? (y === 9 ? cBrass(px, y, pz) : cSash(px, y, pz)) : (p < 0.25 ? cDeep(px, y, pz) : cGauze(px, y, pz));
-          g.set(px, y, pz, col, (cuff && y === 9) ? 2 : 1);
+
+  // Ballooning legs: L centered near x=-11.5, R centered near x=10.5
+  const legSpecs = [
+    { sign: -1, thighBone: 'thigh.L', shinBone: 'shin.L', thighReg: 'THIGH_L', shinReg: 'CALF_L', cxBase: -11.5 },
+    { sign: 1, thighBone: 'thigh.R', shinBone: 'shin.R', thighReg: 'THIGH_R', shinReg: 'CALF_R', cxBase: 10.5 },
+  ];
+
+  for (const leg of legSpecs) {
+    for (let y = 14; y <= 87; y += 1) {
+      const p = (y - 14) / 73;
+      // Billow peaks in mid-thigh/upper-calf then gathers snugly at ankle cuff (y=14..19)
+      const balloon = y <= 19 ? 0.6 : Math.sin(Math.min(1, (y - 19) / 68) * Math.PI) * 5.2;
+      const hipFlare = y > 76 ? (y - 76) / 11 : 0;
+      const isShin = y <= 44;
+
+      // Calf center shifts backward slightly to match HeroBody shin envelope
+      const cz = isShin ? -3.4 + ((y - 14) / 30) * 3.0 : -0.2;
+      const cx = leg.cxBase + (isShin ? -leg.sign * 0.6 : leg.sign * hipFlare * 0.8);
+      const rxOut = (isShin ? 7.6 : 8.0) + balloon * 0.75 + hipFlare * 2.2;
+      const rxIn = Math.max(5.4, Math.min(8.6, (isShin ? 6.8 : 7.0) + balloon * 0.42));
+      const rz = (isShin ? 8.2 : 9.8) + balloon * 0.85 + hipFlare * 1.4;
+      const wall = y <= 19 ? 2.2 : 2.3;
+
+      for (let dz = -17; dz <= 17; dz += 1) {
+        for (let dx = -17; dx <= 17; dx += 1) {
+          const isMedial = leg.sign * dx < 0;
+          const rx = isMedial ? rxIn : rxOut;
+          const ext = Math.hypot(dx / rx, dz / rz);
+          const inn = Math.hypot(dx / Math.max(2.0, rx - wall), dz / Math.max(2.0, rz - wall));
+          if (ext > 1.0 || inn < 1.0) continue;
+
+          const wx = Math.round(cx + dx);
+          const wz = Math.round(cz + dz);
+          // Enforce clean midline separation between billowing legs
+          if (leg.sign < 0 && wx > -1) continue;
+          if (leg.sign > 0 && wx < 0) continue;
+          if (y < 80 && Math.abs(wx + 0.5) < 1.3) continue;
+
+          // Guarantee clearance from HeroBody bounds
+          if (isShin) {
+            if (leg.sign < 0 && wx >= -17 && wx <= -6 && wz >= -9 && wz <= 6) continue;
+            if (leg.sign > 0 && wx >= 5 && wx <= 16 && wz >= -9 && wz <= 6) continue;
+          } else {
+            if (leg.sign < 0 && wx >= -17 && wx <= -1 && wz >= -10 && wz <= 9) continue;
+            if (leg.sign > 0 && wx >= 0 && wx <= 16 && wz >= -10 && wz <= 9) continue;
+          }
+
+          const bone = isShin ? leg.shinBone : leg.thighBone;
+          const region = isShin ? leg.shinReg : leg.thighReg;
+          const isCuff = y <= 19;
+          const isBell = isCuff && (y === 19 || (y === 16 && (Math.abs(wx) + Math.abs(wz)) % 4 === 0));
+          const isGatherFold = !isCuff && (p < 0.2 || ((wx + wz) & 3) === 0 && y % 5 < 2);
+
+          if (isBell) {
+            put(wx, y, wz, mixTone(c.brass, wx >> 1, y >> 1, wz >> 1, 14), 'brass', bone, region);
+          } else if (isCuff) {
+            put(wx, y, wz, mixTone(c.terracotta, wx >> 1, y >> 1, wz >> 1, 12), 'fabric', bone, region);
+          } else if (isGatherFold) {
+            put(wx, y, wz, mixTone(c.fold, wx >> 1, y >> 1, wz >> 1, 11), 'silk', bone, region);
+          } else {
+            put(wx, y, wz, mixTone(c.sand, wx >> 1, y >> 1, wz >> 1, 13), 'silk', bone, region);
+          }
         }
       }
     }
   }
 
-  const handle = buildCraftAssetHandle(CSB_ID, g, {
+  return ['pelvis', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R']
+    .map((bone) => ({ bone, voxels: buckets[bone] }))
+    .filter((entry) => entry.voxels.length > 0);
+}
+
+function makeWearable(opts) {
+  const pal = getDunePalette(opts);
+  return {
+    id: BLOOMER_ID,
+    name: ASSET_ENTRY.label,
+    voxelSizeMeters: UNIT,
+    hostSlot: 'lower_outfit',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'outer_bottom',
+    layer: 2,
+    occludesBodyRegions: [],
+    wearableParts: constructBloomerParts(pal),
+  };
+}
+
+export function build(options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const lod = opts.lodLevel === 1 || opts.lod === 1 ? 1 : 0;
+  const wearable = makeWearable(opts);
+  if (opts.mode === 'wearable') {
+    return wearable;
+  }
+
+  const pal = getDunePalette(opts);
+  const flat = wearable.wearableParts.flatMap((part) => part.voxels);
+  let loX = Infinity, loY = Infinity, loZ = Infinity;
+  let hiX = -Infinity, hiY = -Infinity, hiZ = -Infinity;
+  for (let i = 0; i < flat.length; i += 1) {
+    const v = flat[i];
+    if (v.x < loX) loX = v.x;
+    if (v.y < loY) loY = v.y;
+    if (v.z < loZ) loZ = v.z;
+    if (v.x > hiX) hiX = v.x;
+    if (v.y > hiY) hiY = v.y;
+    if (v.z > hiZ) hiZ = v.z;
+  }
+  const g = new VoxelCraftGrid(hiX - loX + 3, hiY - loY + 3, hiZ - loZ + 3, {
+    voxelSizeMeters: UNIT,
+    materialKeys: MATS,
+  });
+  for (let i = 0; i < flat.length; i += 1) {
+    const v = flat[i];
+    if (lod >= 1 && (v.y & 1)) continue;
+    g.set(v.x - loX + 1, v.y - loY + 1, v.z - loZ + 1, v.color, MATS.indexOf(v.material) + 1);
+  }
+
+  const handle = buildCraftAssetHandle(BLOOMER_ID, g, {
     lodLevel: lod,
-    id: CSB_ID,
-    entryId: CSB_ID,
+    id: BLOOMER_ID,
+    entryId: BLOOMER_ID,
     slot: 'lower_outfit',
     hostSlot: 'lower_outfit',
     mountSlots: ['outer_bottom'],
     layer: 2,
-    shellOffsetMeters: GAP,
-    clearanceM: GAP,
+    shellOffsetMeters: 0.024,
+    clearanceM: 0.024,
     optTier: 'G-OPT1',
     materialId: 'silk',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT },
   });
-  return { ...handle, grid: g, materialKeys: MATS, dyePalette: pal, garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS }, meta: { ...ASSET_ENTRY, voxelSizeMeters: VS } };
+  return {
+    ...handle,
+    wearable,
+    grid: g,
+    materialKeys: MATS,
+    dyePalette: pal,
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT },
+  };
 }
 
 export const buildVisual = build;

@@ -69,7 +69,7 @@ export const spec = Object.freeze({
   grade: GRADE,
   plate: PLATE,
   plan: Object.freeze([PLAN_A, PLAN_B, PLAN_C, PLAN_D]),
-  minY: -(GRADE * VS),
+  minY: 0,
 });
 
 function measureOccupiedCenter(g) {
@@ -145,7 +145,7 @@ function carveDepotGratedWindow(g, face, wallCoord, centerAlong, y0, halfW, heig
     const zMin = Math.min(wallCoord - out * 4, wallCoord + out * 1);
     const zMax = Math.max(wallCoord - out * 4, wallCoord + out * 1);
 
-    g.clear(centerAlong - halfW + 1, y0 + 1, zMin, centerAlong + halfW - 1, y1 - 1, zMax);
+    g.clearBox(centerAlong - halfW + 1, y0 + 1, zMin, centerAlong + halfW - 1, y1 - 1, zMax);
 
     g.box(centerAlong - halfW - 2, y0 - 2, wallCoord - out, centerAlong + halfW + 2, y0, wallCoord + out * 3, mat.trim);
     g.box(centerAlong - halfW - 1, y0 - 4, wallCoord, centerAlong - halfW + 1, y0 - 2, wallCoord + out * 2, mat.trimDark);
@@ -174,7 +174,7 @@ function carveDepotGratedWindow(g, face, wallCoord, centerAlong, y0, halfW, heig
     const xMin = Math.min(wallCoord - out * 4, wallCoord + out * 1);
     const xMax = Math.max(wallCoord - out * 4, wallCoord + out * 1);
 
-    g.clear(xMin, y0 + 1, centerAlong - halfW + 1, xMax, y1 - 1, centerAlong + halfW - 1);
+    g.clearBox(xMin, y0 + 1, centerAlong - halfW + 1, xMax, y1 - 1, centerAlong + halfW - 1);
 
     g.box(wallCoord - out, y0 - 2, centerAlong - halfW - 2, wallCoord + out * 3, y0, centerAlong + halfW + 2, mat.trim);
     g.box(wallCoord, y0 - 4, centerAlong - halfW - 1, wallCoord + out * 2, y0 - 2, centerAlong - halfW + 1, mat.trimDark);
@@ -210,8 +210,8 @@ function addRoofDormer(g, cx, zFace, baseY, outSign, mat, glassPanes, local) {
   const z1 = Math.max(zFace, zBack);
 
   g.box(cx - halfW, baseY, z0, cx + halfW, baseY + h, z1, mat.timber);
-  g.clear(cx - halfW + 2, baseY + 2, z0 + 1, cx + halfW - 2, baseY + h - 2, z1 - 1);
-  g.clear(cx - halfW + 2, baseY + 2, zFace - outSign * 2, cx + halfW - 2, baseY + h - 2, zFace + outSign);
+  g.clearBox(cx - halfW + 2, baseY + 2, z0 + 1, cx + halfW - 2, baseY + h - 2, z1 - 1);
+  g.clearBox(cx - halfW + 2, baseY + 2, zFace - outSign * 2, cx + halfW - 2, baseY + h - 2, zFace + outSign);
 
   g.box(cx - halfW - 1, baseY, zFace, cx + halfW + 1, baseY + 1, zFace + outSign * 2, mat.trim);
   g.box(cx, baseY + 2, zFace, cx, baseY + h - 2, zFace, mat.timberDark);
@@ -328,8 +328,8 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   g.box(PLAN_A, GRADE + 1, PLAN_C, PLAN_B, FLOOR_2, PLAN_D, mat.stone);
   g.box(PLAN_A, FLOOR_2 + 1, PLAN_C, PLAN_B, PLATE, PLAN_D, mat.plaster);
 
-  g.clear(PLAN_A + 4, FLOOR_1 + 1, PLAN_C + 4, PLAN_B - 4, FLOOR_2 - 3, PLAN_D - 4);
-  g.clear(PLAN_A + 4, FLOOR_2 + 1, PLAN_C + 4, PLAN_B - 4, PLATE - 2, PLAN_D - 4);
+  g.clearBox(PLAN_A + 4, FLOOR_1 + 1, PLAN_C + 4, PLAN_B - 4, FLOOR_2 - 3, PLAN_D - 4);
+  g.clearBox(PLAN_A + 4, FLOOR_2 + 1, PLAN_C + 4, PLAN_B - 4, PLATE - 2, PLAN_D - 4);
 
   g.box(PLAN_A + 4, FLOOR_1, PLAN_C + 4, PLAN_B - 4, FLOOR_1, PLAN_D - 4, mat.floorStone);
   g.box(PLAN_A + 4, FLOOR_2 - 2, PLAN_C + 4, PLAN_B - 4, FLOOR_2, PLAN_D - 4, mat.floorWood);
@@ -341,7 +341,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   // Heavy belt course & eaves cornice with timber corbels around all 4 facades.
   for (const by of [FLOOR_2, PLATE]) {
     g.box(PLAN_A - 2, by - 2, PLAN_C - 2, PLAN_B + 2, by + 1, PLAN_D + 2, mat.timberDark);
-    g.clear(PLAN_A + 4, by - 2, PLAN_C + 4, PLAN_B - 4, by + 1, PLAN_D - 4);
+    g.clearBox(PLAN_A + 4, by - 2, PLAN_C + 4, PLAN_B - 4, by + 1, PLAN_D - 4);
   }
   g.box(PLAN_A + 4, FLOOR_2 - 2, PLAN_C + 4, PLAN_B - 4, FLOOR_2, PLAN_D - 4, mat.floorWood);
 
@@ -393,7 +393,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   // =========================================================================
   // 4. FRONT RIVERSIDE STONE ARCHED GATE, 2F HOIST BEAM & DOUBLE CARGO DOORS
   // =========================================================================
-  g.clear(PLAN_MID - 12, FLOOR_1 + 1, PLAN_D - 5, PLAN_MID + 12, FLOOR_1 + 26, PLAN_D + 5);
+  g.clearBox(PLAN_MID - 12, FLOOR_1 + 1, PLAN_D - 5, PLAN_MID + 12, FLOOR_1 + 26, PLAN_D + 5);
   archRing(stampFront, {
     center: PLAN_MID,
     spring: FLOOR_1 + 24,
@@ -406,7 +406,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   });
   for (let dx = -12; dx <= 12; dx += 1) {
     const dyMax = Math.floor(Math.sqrt(Math.max(0, 144 - dx * dx)));
-    g.clear(PLAN_MID + dx, FLOOR_1 + 24, PLAN_D - 4, PLAN_MID + dx, FLOOR_1 + 24 + dyMax, PLAN_D + 2);
+    g.clearBox(PLAN_MID + dx, FLOOR_1 + 24, PLAN_D - 4, PLAN_MID + dx, FLOOR_1 + 24 + dyMax, PLAN_D + 2);
   }
   // Twin riverside gate beacon lanterns.
   addWharfBeaconLantern(g, PLAN_MID - 17, FLOOR_1 + 24, PLAN_D + 3, mat);
@@ -414,7 +414,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
 
   // 2F Double Cargo-Hoist Doors (双开吊货门) & Projecting Timber-Iron Pulley Hoist Beam.
   g.box(PLAN_MID - 11, FLOOR_2 + 2, PLAN_D - 2, PLAN_MID + 11, FLOOR_2 + 32, PLAN_D + 2, mat.trim);
-  g.clear(PLAN_MID - 8, FLOOR_2 + 4, PLAN_D - 4, PLAN_MID + 8, FLOOR_2 + 29, PLAN_D + 3);
+  g.clearBox(PLAN_MID - 8, FLOOR_2 + 4, PLAN_D - 4, PLAN_MID + 8, FLOOR_2 + 29, PLAN_D + 3);
   // Half-open iron-strapped timber cargo doors.
   g.box(PLAN_MID - 9, FLOOR_2 + 4, PLAN_D + 1, PLAN_MID - 7, FLOOR_2 + 24, PLAN_D + 6, mat.timber);
   g.box(PLAN_MID + 7, FLOOR_2 + 4, PLAN_D + 1, PLAN_MID + 9, FLOOR_2 + 24, PLAN_D + 6, mat.timber);
@@ -442,7 +442,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   // =========================================================================
   // 5. REAR OVERLAND WAGON ARCH & CANTILEVERED RAIN CANOPY
   // =========================================================================
-  g.clear(PLAN_MID - 12, FLOOR_1 + 1, PLAN_C - 5, PLAN_MID + 12, FLOOR_1 + 26, PLAN_C + 5);
+  g.clearBox(PLAN_MID - 12, FLOOR_1 + 1, PLAN_C - 5, PLAN_MID + 12, FLOOR_1 + 26, PLAN_C + 5);
   archRing(stampRear, {
     center: PLAN_MID,
     spring: FLOOR_1 + 24,
@@ -455,7 +455,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   });
   for (let dx = -12; dx <= 12; dx += 1) {
     const dyMax = Math.floor(Math.sqrt(Math.max(0, 144 - dx * dx)));
-    g.clear(PLAN_MID + dx, FLOOR_1 + 24, PLAN_C - 3, PLAN_MID + dx, FLOOR_1 + 24 + dyMax, PLAN_C + 4);
+    g.clearBox(PLAN_MID + dx, FLOOR_1 + 24, PLAN_C - 3, PLAN_MID + dx, FLOOR_1 + 24 + dyMax, PLAN_C + 4);
   }
   // Cantilevered wagon loading rain canopy on rear facade.
   for (let dz = 1; dz <= 16; dz += 1) {
@@ -503,7 +503,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   }
 
   // Interior timber staircase (1F -> 2F) in northwest bay with stairwell cutout.
-  g.clear(46, FLOOR_2 - 3, 46, 62, FLOOR_2 + 2, 84);
+  g.clearBox(46, FLOOR_2 - 3, 46, 62, FLOOR_2 + 2, 84);
   for (let step = 0; step < 26; step += 1) {
     const sy = FLOOR_1 + 1 + step * 2;
     const sz = 82 - step;
@@ -511,11 +511,11 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     g.box(46, sy, sz, 60, sy + 1, sz + 1, mat.timberLight);
   }
   g.box(61, FLOOR_2 + 1, 46, 62, FLOOR_2 + 13, 84, mat.timber);
-  g.clear(61, FLOOR_2 + 2, 48, 62, FLOOR_2 + 10, 82);
+  g.clearBox(61, FLOOR_2 + 2, 48, 62, FLOOR_2 + 10, 82);
 
   // 2F River-Shipping Counting Desk & Iron-Banded High-Value Cargo Chests.
   g.box(92, FLOOR_2 + 1, 66, 124, FLOOR_2 + 12, 80, mat.timberDark);
-  g.clear(96, FLOOR_2 + 1, 68, 120, FLOOR_2 + 9, 78);
+  g.clearBox(96, FLOOR_2 + 1, 68, 120, FLOOR_2 + 9, 78);
   g.box(91, FLOOR_2 + 12, 65, 125, FLOOR_2 + 13, 81, mat.timberLight);
   for (const [cx, cz] of [[PLAN_B - 20, 62], [PLAN_B - 20, 82], [PLAN_B - 20, 102]]) {
     g.box(cx, FLOOR_2 + 1, cz, cx + 10, FLOOR_2 + 9, cz + 12, mat.chestWood);
@@ -548,7 +548,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const occ = measureOccupiedCenter(g);
   const local = (gx, gy, gz) => [
     (gx - occ.cx) * VS,
-    (gy - GRADE) * VS,
+    gy * VS,
     (gz - occ.cz) * VS,
   ];
 
@@ -621,7 +621,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   const foundationMeta = Object.freeze({
     gradeVoxels: GRADE,
     depthMeters: GRADE * VS,
-    minY: -(GRADE * VS),
+    minY: 0,
     slopeSkirt: true,
     solidFootings: true,
     wharfPierFootings: true,
@@ -647,10 +647,10 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     foundationMeta,
     glassPanes,
     clothParts,
-    groundOffsetY: -(GRADE * VS),
+    groundOffsetY: 0,
   });
 
-  shiftHandleByGrade(handle, GRADE * VS);
+  // Rebased to minY = 0.0m (no negative grade shift)
   return handle;
 }
 
@@ -694,23 +694,32 @@ export function build(...args) {
     handle.atomicSpec = atomicSpec;
     if (Array.isArray(handle.glassPanes) && handle.glassPanes.length) {
       handle.glassPanes = handle.glassPanes.map((gp) => {
-        const pos = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : [0, 1.5, 0]);
-        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : 0);
-        const rot = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7];
+        const rawP = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : (Array.isArray(gp.center) ? gp.center : (Array.isArray(gp.origin) ? gp.origin : (Number.isFinite(gp.cx) && Number.isFinite(gp.cy) && Number.isFinite(gp.cz) ? [gp.cx, gp.cy, gp.cz] : (Number.isFinite(gp.x) && Number.isFinite(gp.y) && Number.isFinite(gp.z) ? [gp.x, gp.y, gp.z] : [0, 1.5, 0])))));
+        const pos = [0, 1, 2].map((i) => (Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 1.5 : 0)));
+        const nrm = Array.isArray(gp.normal) && gp.normal.length >= 3 ? gp.normal : null;
+        const s3 = Array.isArray(gp.size) && gp.size.length === 3 ? gp.size : null;
+        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : (gp.axis === 'x' ? Math.PI / 2 : (nrm && (nrm[0] || nrm[2]) ? Math.atan2(nrm[0], nrm[2]) : (s3 && s3[0] <= s3[1] && s3[0] <= s3[2] ? Math.PI / 2 : 0))));
+        const rawR = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
+        const rot = [0, 1, 2].map((i) => (Number.isFinite(rawR[i]) ? rawR[i] : 0));
+        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : (s3 ? (s3[2] <= s3[0] && s3[2] <= s3[1] ? [s3[0], s3[1]] : (s3[0] <= s3[1] && s3[0] <= s3[2] ? [s3[2], s3[1]] : [s3[0], s3[2]])) : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7]);
         const tint = typeof gp.tint === 'number' && Number.isFinite(gp.tint) ? gp.tint : (typeof gp.color === 'number' && Number.isFinite(gp.color) ? gp.color : 0x8ea4a8);
         return gp.opacity !== undefined ? { position: pos, rotation: rot, size: sz, tint, opacity: gp.opacity } : { position: pos, rotation: rot, size: sz, tint };
       });
     }
     if (Array.isArray(handle.clothParts) && handle.clothParts.length) {
       handle.clothParts = handle.clothParts.map((cp) => {
-        const pos = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : [0, 2.0, 0]);
-        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : 0);
-        const rot = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1];
+        const rawP = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : (Array.isArray(cp.center) ? cp.center : (Array.isArray(cp.origin) ? cp.origin : (Number.isFinite(cp.cx) && Number.isFinite(cp.cy) && Number.isFinite(cp.cz) ? [cp.cx, cp.cy, cp.cz] : (Number.isFinite(cp.x) && Number.isFinite(cp.y) && Number.isFinite(cp.z) ? [cp.x, cp.y, cp.z] : [0, 2.0, 0])))));
+        const pos = [0, 1, 2].map((i) => (Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 2.0 : 0)));
+        const nrm = Array.isArray(cp.normal) && cp.normal.length >= 3 ? cp.normal : null;
+        const s3 = Array.isArray(cp.size) && cp.size.length === 3 ? cp.size : null;
+        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : (cp.axis === 'x' ? Math.PI / 2 : (nrm && (nrm[0] || nrm[2]) ? Math.atan2(nrm[0], nrm[2]) : (s3 && s3[0] <= s3[1] && s3[0] <= s3[2] ? Math.PI / 2 : 0))));
+        const rawR = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
+        const rot = [0, 1, 2].map((i) => (Number.isFinite(rawR[i]) ? rawR[i] : 0));
+        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : (s3 ? (s3[2] <= s3[0] && s3[2] <= s3[1] ? [s3[0], s3[1]] : (s3[0] <= s3[1] && s3[0] <= s3[2] ? [s3[2], s3[1]] : [s3[0], s3[2]])) : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1]);
         const tint = typeof cp.tint === 'number' && Number.isFinite(cp.tint) ? cp.tint : (typeof cp.color === 'number' && Number.isFinite(cp.color) ? cp.color : 0x8b3a2e);
         const out = { position: pos, rotation: rot, size: sz, tint };
-        if (cp.pin === 'top' || cp.pin === 'left') out.pin = cp.pin;
+        const pin = cp.pin ?? cp.pinnedEdge;
+        if (pin === 'top' || pin === 'left') out.pin = pin;
         if (typeof cp.amplitude === 'number' && Number.isFinite(cp.amplitude)) out.amplitude = cp.amplitude;
         if (typeof cp.phase === 'number' && Number.isFinite(cp.phase)) out.phase = cp.phase;
         return out;

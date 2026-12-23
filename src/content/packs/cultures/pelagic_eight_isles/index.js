@@ -141,7 +141,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c3_pi_furn_driftwood_pearl_barter_counter: Object.freeze({ mod: _p45Mod3, vs: 0.02, span: Object.freeze([112, 86, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -1.04, y: 0.0, z: -0.39 }), max: Object.freeze({ x: 1.04, y: 1.62, z: 0.39 }) }) }),
   c3_pi_vessel_outrigger_crabclaw_proa: Object.freeze({ mod: _w7Ves0, vs: 0.0625, span: Object.freeze([81, 127, 256]), bounds: Object.freeze({ min: Object.freeze({ x: -2.5313, y: 0, z: -8 }), max: Object.freeze({ x: 2.5313, y: 7.9375, z: 8 }) }) }),
   c3_pi_island_sunken_navigator_monolith_atoll: Object.freeze({ mod: _w7bS2Mod0, vs: 0.05, span: Object.freeze([60, 77, 58]), bounds: Object.freeze({ min: Object.freeze({ x: -1.5, y: 0, z: -1.45 }), max: Object.freeze({ x: 1.5, y: 3.85, z: 1.45 }) }) }),
-  c3_pi_furn_woven_rattan_hammock_daybed: Object.freeze({ mod: _w8aMod0, vs: 0.028, span: Object.freeze([78, 40, 37]), bounds: Object.freeze({ min: Object.freeze({ x: -1.092, y: 0, z: -0.518 }), max: Object.freeze({ x: 1.092, y: 1.12, z: 0.518 }) }), interactionSockets: _w8aMod0.interactionSockets }),
+  c3_pi_furn_woven_rattan_hammock_daybed: Object.freeze({ mod: _w8aMod0, vs: 0.018, span: Object.freeze([78, 40, 37]), bounds: Object.freeze({ min: Object.freeze({ x: -1.092, y: 0, z: -0.518 }), max: Object.freeze({ x: 1.092, y: 1.12, z: 0.518 }) }), interactionSockets: _w8aMod0.interactionSockets }),
 });
 import { applyWave10cV2Pack } from '../../wardrobe/wave10c_v2/wire.js';
 import * as _w10cMod0 from '../../wardrobe/wave10c_v2/c3_pi_garment_shell_beaded_voyager_tunic.js';

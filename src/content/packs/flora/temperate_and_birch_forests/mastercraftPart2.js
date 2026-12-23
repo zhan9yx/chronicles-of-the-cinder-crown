@@ -1839,19 +1839,36 @@ function buildLeafLitterSeedpodMatW07(id, ctx) {
   );
   sculptTaperedStem(g, [[28, 10, 31], [21, 7, 46], [16, 0, 53]], 3.2, 1.6, darkWood);
   sculptTaperedStem(g, [[42, 13, 35], [49, 9, 49], [55, 0, 55]], 3.2, 1.6, darkWood);
-  // Weathered diagonal birch snag stub & angular forest stone rising to y = 52
+  // Weathered diagonal birch snag stub & organic mossy forest boulder rising to y = 52 (zero boxy cube!)
   sculptTaperedStem(g, [[45, 15, 32], [50, 36, 28], [52, 50, 26]], 4.4, 2.6, birchBark);
   g.ellipsoid(52, 50, 26, 2.6, 1.4, 2.6, paint('endgrain', 0xc8a474));
-  g.box(29, 4, 16, 39, 15, 25, (u, v) => ((u + v) & 1 ? 0x5f656b : 0x787f87));
-  g.box(30, 15, 17, 37, 17, 23, (u, w) => mossStops[(u + w) % 3]);
+  // Organic layered granite boulder anchored directly to the birch limb & ground
+  g.ellipsoid(34, 6, 21, 7.2, 6.2, 6.4, (x, y, z) => (((x + y + z) & 1) ? 0x5f656b : 0x787f87));
+  g.ellipsoid(32, 10, 22, 5.2, 4.4, 4.8, (x, y, z) => (((x * 2 + z) & 1) ? 0x676e75 : 0x53595f));
+  g.ellipsoid(33, 13, 21, 4.8, 1.9, 4.4, (u, v, w) => mossStops[(u + v + w) % 3]);
 
-  // Irregular scattered autumn leaf pockets & pine-needle tufts caught along the forked root/branch hollows (above y = 8!)
+  // Cohesive low humus & leaf-litter mound anchoring the Y-forked roots and eliminating floating specks
+  const humusBase = dualPaint('timber', 0x3f2a1d, 'ashlar', 0x2f1e14, 3);
+  const litterClusters = [
+    [35, 4, 34, 17.5, 4.5, 15.5],
+    [24, 3, 30, 11.5, 3.8, 10.0],
+    [22, 3, 44, 10.5, 3.5, 9.8],
+    [48, 3, 47, 11.0, 3.6, 10.2],
+    [52, 4, 25, 12.0, 4.2, 10.5],
+  ];
+  for (const [hx, hy, hz, rx, ry, rz] of litterClusters) {
+    g.ellipsoid(hx, hy, hz, rx, ry, rz, humusBase);
+  }
+
+  // Irregular layered autumn leaf pockets & pine-needle tufts caught solidly along the mound & root hollows
   const pockets = [
-    [23, 11, 29, 7.5, 2.6, 6.2],
-    [35, 14, 34, 8.2, 2.8, 6.8],
-    [22, 9, 44, 6.8, 2.4, 5.8],
-    [48, 11, 47, 7.0, 2.5, 6.0],
-    [54, 20, 26, 6.5, 2.6, 5.6],
+    [23, 10, 29, 8.8, 3.0, 7.2],
+    [35, 13, 34, 9.8, 3.2, 8.2],
+    [22, 8, 44, 8.2, 2.8, 7.0],
+    [48, 10, 47, 8.5, 2.9, 7.2],
+    [54, 18, 26, 7.6, 3.0, 6.6],
+    [33, 7, 42, 7.4, 2.6, 6.4],
+    [42, 8, 24, 7.2, 2.6, 6.2],
   ];
   for (let i = 0; i < pockets.length; i += 1) {
     const [dx, dy, dz, rx, ry, rz] = pockets[i];
@@ -1859,33 +1876,39 @@ function buildLeafLitterSeedpodMatW07(id, ctx) {
       const k = ((Math.floor(x / 3) * 3 + Math.floor(z / 3) * 5 + y) % 5 + 5) % 5;
       return leafStops[k];
     });
-    // Radiating fallen pine-needle fascicle sprays jutting off each drift
+    // Scattered overlapping leaf pads hugging the pocket top
+    const oa = i * 1.1;
+    g.ellipsoid(dx + Math.cos(oa) * 3.8, dy + 2.2, dz + Math.sin(oa) * 3.2, 3.6, 1.1, 3.0, leafStops[(i + 2) % 5]);
+    // Radiating fallen pine-needle fascicle sprays anchored into each drift
     const na = i * 1.35 + 0.3;
-    strand(g, [[dx, dy + 1, dz], [dx + Math.cos(na) * 8, dy + 3, dz + Math.sin(na) * 8]], pineNeedle, 0.9);
-    strand(g, [[dx, dy + 1, dz], [dx + Math.cos(na + 0.55) * 7, dy + 2, dz + Math.sin(na + 0.55) * 7]], pineNeedle, 0.9);
+    strand(g, [[dx, dy + 1, dz], [dx + Math.cos(na) * 8, dy + 2.5, dz + Math.sin(na) * 8]], pineNeedle, 1.0);
+    strand(g, [[dx, dy + 1, dz], [dx + Math.cos(na + 0.55) * 7, dy + 1.8, dz + Math.sin(na + 0.55) * 7]], pineNeedle, 1.0);
   }
 
-  // V-winged maple samara seedpods, woody strobiles & young woodland shoots rising to y = 55
+  // V-winged maple samara seedpods, woody strobiles & young woodland shoots firmly anchored to the mound
   const podSites = [
-    [25, 13, 30, 0.4, 18],
-    [37, 16, 35, 1.9, 24],
-    [23, 11, 43, 3.2, 16],
-    [47, 13, 46, 4.7, 21],
-    [53, 22, 27, 2.5, 31],
+    [25, 11, 30, 0.4, 17],
+    [37, 14, 35, 1.9, 23],
+    [23, 9, 43, 3.2, 15],
+    [47, 11, 46, 4.7, 20],
+    [53, 19, 27, 2.5, 28],
+    [33, 8, 42, 0.9, 14],
   ];
   for (const [px, py, pz, sAng, shootH] of podSites) {
-    g.ellipsoid(px, py + 2, pz, 2.6, 3.4, 2.6, woodyStrobile);
-    // Paired V-winged samara seedpod blades
+    // Solid pedestal stem anchoring strobile down into the litter mound
+    sculptTaperedStem(g, [[px, Math.max(2, py - 4), pz], [px, py + 2, pz]], 2.2, 1.8, woodyStrobile);
+    g.ellipsoid(px, py + 2.5, pz, 2.8, 3.6, 2.8, woodyStrobile);
+    // Paired V-winged samara seedpod blades anchored at the strobile collar
     stampFrondVane(
       g,
-      [px + 2, py + 2, pz],
-      [px + 2 + Math.cos(sAng) * 6, py + 5, pz + Math.sin(sAng) * 6],
-      [px + 2 + Math.cos(sAng + 0.35) * 4, py + 3, pz + Math.sin(sAng + 0.35) * 4],
+      [px + 1, py + 2, pz],
+      [px + 1 + Math.cos(sAng) * 6, py + 4.5, pz + Math.sin(sAng) * 6],
+      [px + 1 + Math.cos(sAng + 0.35) * 4, py + 2.8, pz + Math.sin(sAng + 0.35) * 4],
       leafStops[1],
       leafStops[4],
-      0.8
+      0.9
     );
-    sculptTaperedStem(g, [[px - 2, py, pz + 1], [px - 1, py + shootH, pz + 2]], 1.15, 0.85, tenderSprout);
+    sculptTaperedStem(g, [[px - 2, Math.max(2, py - 2), pz + 1], [px - 1, py + shootH, pz + 2]], 1.25, 0.9, tenderSprout);
     stampFrondVane(
       g,
       [px - 1, py + shootH - 2, pz + 2],
@@ -1893,7 +1916,7 @@ function buildLeafLitterSeedpodMatW07(id, ctx) {
       [px + 3, py + shootH - 3, pz + 3],
       tenderSprout,
       leafStops[0],
-      0.85
+      0.9
     );
   }
 
@@ -2103,30 +2126,60 @@ function buildRedTwigDogwoodShrubW08(id, ctx) {
     ],
     rootWood,
     mossStops,
-    [cx - 17, 4, cz + 8, cx - 9, 12, cz + 16]
+    null
   );
+  // Organic mossy granite boulder nestled beside the root crown (replaces flat rectangular box)
+  g.ellipsoid(cx - 13, 6, cz + 12, 5.8, 5.0, 5.2, (x, y, z) => (((x + y + z) & 1) ? 0x686e73 : 0x50555a));
+  g.ellipsoid(cx - 13, 10, cz + 11, 4.4, 2.0, 4.0, (u, v, w) => mossStops[(u + v + w) % 3]);
 
-  // 15 vivid coral-crimson dogwood canes radiating from the multi-stem root crown
+  // 15 vivid coral-crimson dogwood canes with varied curved heights, forked twigs & layered asymmetric leaf/bloom sprays
   for (let i = 0; i < 15; i += 1) {
-    const ang = (i / 15) * Math.PI * 2 + 0.18;
+    const jitter = Math.sin(i * 2.7) * 0.14;
+    const ang = (i / 15) * Math.PI * 2 + 0.18 + jitter;
     const isOuter = i % 2 === 0;
-    const reach = isOuter ? 32 : 20;
-    const topY = isOuter ? 60 + (i % 3) * 5 : 79 + (i % 3) * 5;
-    const mx = cx + Math.cos(ang) * (reach * 0.52);
-    const mz = cz + Math.sin(ang) * (reach * 0.52);
-    const tx = cx + Math.cos(ang + 0.08) * reach;
-    const tz = cz + Math.sin(ang + 0.08) * reach;
+    const reach = (isOuter ? 30 : 19) + (i % 4) * 2.2;
+    const topY = (isOuter ? 54 : 74) + ((i * 7) % 13) - 4;
+    const mx = cx + Math.cos(ang - 0.1) * (reach * 0.5);
+    const mz = cz + Math.sin(ang - 0.1) * (reach * 0.5);
+    const tx = cx + Math.cos(ang + 0.12) * reach;
+    const tz = cz + Math.sin(ang + 0.12) * reach;
 
     sculptTaperedStem(
       g,
-      [[cx + Math.cos(ang) * 2, 10, cz + Math.sin(ang) * 2], [mx, Math.round(topY * 0.52), mz], [tx, topY, tz]],
+      [[cx + Math.cos(ang) * 2, 10, cz + Math.sin(ang) * 2], [mx, Math.round(topY * 0.5), mz], [tx, topY, tz]],
       2.2,
-      1.15,
+      1.1,
       crimsonCane
     );
-    stampW08QuantizedLobe(g, tx, topY - 1, tz, 9.6, 6.6, 9.2, leafStops);
-    g.ellipsoid(tx, topY + 5, tz, 5.8, 2.4, 5.8, (u, v, w) => corymbStops[(u + v + w) % 3]);
-    g.ellipsoid(tx + 2, topY + 6, tz - 1, 1.9, 1.8, 1.9, 0xd9f99d);
+
+    // Secondary forked sub-twig fanning outward for irregular natural shrub silhouette
+    const forkAng = ang + (i % 2 === 0 ? 0.42 : -0.38);
+    const fx = mx + Math.cos(forkAng) * (9 + (i % 3) * 2);
+    const fz = mz + Math.sin(forkAng) * (9 + (i % 3) * 2);
+    const fy = Math.round(topY * 0.72) + (i % 5);
+    sculptTaperedStem(g, [[mx, Math.round(topY * 0.5), mz], [fx, fy, fz]], 1.45, 0.9, crimsonCane);
+
+    // Asymmetric layered leaf sprays (zero spherical lollipop balls!)
+    const lobes = [
+      [tx, topY - 2, tz, 6.8 + (i % 3) * 0.9, 3.6, 5.4 + ((i + 1) % 3) * 0.8],
+      [tx + Math.cos(ang + 0.9) * 5.2, topY + 1.5, tz + Math.sin(ang + 0.9) * 4.8, 5.2, 2.8, 4.4],
+      [tx + Math.cos(ang - 1.1) * 4.6, topY - 4.2, tz + Math.sin(ang - 1.1) * 4.6, 4.8, 2.6, 4.2],
+      [fx, fy - 1, fz, 5.6, 2.9, 4.6],
+    ];
+    for (let li = 0; li < lobes.length; li += 1) {
+      const [lx, ly, lz, rx, ry, rz] = lobes[li];
+      stampW08QuantizedLobe(g, lx, ly, lz, rx, ry, rz, leafStops);
+    }
+
+    // Irregular flat-topped white dogwood corymb clusters nestled asymmetrically on outer tips & fork
+    const bx = tx + Math.cos(ang + 0.35) * 3.0;
+    const bz = tz + Math.sin(ang + 0.35) * 2.8;
+    g.ellipsoid(bx, topY + 2.8, bz, 3.8, 1.5, 3.2, (u, v, w) => corymbStops[(u + v + w) % 3]);
+    g.ellipsoid(bx - Math.cos(ang) * 3.6, topY + 1.2, bz - Math.sin(ang) * 3.2, 2.8, 1.3, 2.4, (u, v, w) => corymbStops[(u + v + w) % 3]);
+    if (i % 2 === 0) {
+      g.ellipsoid(fx + 1, fy + 2.4, fz - 1, 2.6, 1.2, 2.4, (u, v, w) => corymbStops[(u + v + w) % 3]);
+    }
+    g.ellipsoid(bx + 1.5, topY + 3.8, bz - 1, 1.3, 1.1, 1.3, 0xd9f99d);
   }
 
   pruneDisconnected(g, cx, 10, cz);
@@ -2398,28 +2451,65 @@ function buildMottledSaxifrageRosetteW08(id, ctx) {
   const redPanicleStem = paint('glaze', 0x9f1239);
   const starryBloom = dualPaint('plaster', 0xfdf2f8, 'glaze', 0xf9a8d4, 2);
 
-  // Asymmetric L/Z-stepped damp granite crevice crags plunging to y = 0..1 (open concave bays, zero circular coaster disk!)
-  g.box(cx - 21, 0, cz + 3, cx - 5, 16, cz + 17, graniteDark);
-  g.box(cx - 9, 2, cz - 7, cx + 9, 24, cz + 8, (x, y, z) => (x + z > cx + cz ? graniteLight(x, y, z) : graniteDark(x, y, z)));
-  g.box(cx + 4, 0, cz - 18, cx + 20, 29, cz - 3, graniteLight);
-  g.box(cx - 12, 10, cz - 14, cx + 2, 21, cz - 3, graniteDark);
-  g.box(cx + 5, 29, cz - 16, cx + 18, 31, cz - 5, (u, w) => mossStops[(u + w) % 3]);
+  // Organic tapered & chamfered damp granite scree boulders plunging to y = 0..1 (zero flat box walls!)
+  const stoneMottle = (x, y, z) => {
+    const h = Math.sin(x * 0.71 + y * 0.53 + z * 0.67) + Math.cos(x * 0.37 - y * 0.41 + z * 0.29);
+    return h > 0.15 ? graniteLight(x, y, z) : graniteDark(x, y, z);
+  };
+  const boulders = [
+    [cx - 13, cz + 10, 10.5, 9.5, 16],
+    [cx - 1, cz + 1, 11.2, 9.8, 24],
+    [cx + 11, cz - 10, 11.0, 10.2, 30],
+    [cx - 7, cz - 9, 8.8, 8.4, 21],
+    [cx + 8, cz + 11, 8.2, 7.6, 10],
+  ];
+  for (let bi = 0; bi < boulders.length; bi += 1) {
+    const [bx, bz, rx0, rz0, topH] = boulders[bi];
+    for (let y = 0; y <= topH; y += 1) {
+      const t = y / topH;
+      // Wide grounded base flaring into bevelled tapered summit
+      const scale = t < 0.25 ? 1.15 - t * 0.4 : Math.max(0.62, 1.05 - Math.pow((t - 0.25) / 0.75, 1.45) * 0.42);
+      const rx = rx0 * scale;
+      const rz = rz0 * scale;
+      const shiftX = (t - 0.3) * (bi % 2 === 0 ? 1.8 : -1.4);
+      const shiftZ = (t - 0.3) * (bi % 3 === 0 ? -1.4 : 1.2);
+      for (let x = Math.floor(bx + shiftX - rx - 1); x <= Math.ceil(bx + shiftX + rx + 1); x += 1) {
+        for (let z = Math.floor(bz + shiftZ - rz - 1); z <= Math.ceil(bz + shiftZ + rz + 1); z += 1) {
+          const dx = (x - (bx + shiftX)) / rx;
+          const dz = (z - (bz + shiftZ)) / rz;
+          const warp = Math.sin(x * 0.48 + z * 0.39 + y * 0.27) * 0.14;
+          const d = Math.hypot(dx, dz);
+          if (d > 1.0 + warp) continue;
+          const isMossCap = y >= topH - 1 && bi === 2 && d < 0.88;
+          g.set(x, y, z, isMossCap ? mossStops[(x + z) % 3] : stoneMottle(x, y, z));
+        }
+      }
+    }
+  }
   // Fibrous red-tinted creeping saxifrage stolons bridging the rock fissures & rooting to y = 1
   sculptTaperedStem(g, [[cx - 14, 15, cz + 11], [cx - 1, 23, cz + 1], [cx + 11, 29, cz - 9]], 1.8, 1.3, redPanicleStem);
-  sculptTaperedStem(g, [[cx - 6, 13, cz + 5], [cx + 8, 9, cz + 12], [cx + 15, 1, cz + 16]], 2.2, 1.2, graniteDark);
+  sculptTaperedStem(g, [[cx - 6, 13, cz + 5], [cx + 8, 9, cz + 12], [cx + 15, 1, cz + 16]], 2.0, 1.2, graniteDark);
 
   const rosettes = [
-    [cx - 13, 16, cz + 10, 22],
-    [cx + 8, 10, cz + 11, 24],
-    [cx - 1, 24, cz + 1, 27],
-    [cx - 7, 21, cz - 9, 25],
-    [cx + 11, 31, cz - 10, 27],
+    [cx - 13, 16, cz + 10, 20],
+    [cx + 8, 10, cz + 11, 22],
+    [cx - 1, 24, cz + 1, 25],
+    [cx - 7, 21, cz - 9, 23],
+    [cx + 11, 30, cz - 10, 25],
   ];
 
   for (let i = 0; i < rosettes.length; i += 1) {
     const [rx, ry, rz, panicleH] = rosettes[i];
-    g.ellipsoid(rx, ry, rz, 6.6, 1.8, 6.6, burgundyBack);
-    g.ellipsoid(rx, ry + 1.5, rz, 6.2, 2.1, 6.2, mottledLeaf);
+    // Layered radiating scalloped rosette leaves with burgundy undersides
+    g.ellipsoid(rx, ry, rz, 5.4, 1.5, 5.4, burgundyBack);
+    for (let lf = 0; lf < 7; lf += 1) {
+      const la = (lf / 7) * Math.PI * 2 + i * 0.5;
+      const lx = rx + Math.cos(la) * 4.4;
+      const lz = rz + Math.sin(la) * 4.4;
+      g.ellipsoid(lx, ry + 0.8, lz, 2.8, 1.1, 2.6, burgundyBack);
+      g.ellipsoid(lx, ry + 1.8, lz, 2.6, 1.2, 2.4, mottledLeaf);
+    }
+    g.ellipsoid(rx, ry + 1.8, rz, 4.4, 1.6, 4.4, mottledLeaf);
 
     const topY = ry + panicleH;
     strand(g, [[rx, ry + 2, rz], [rx, topY, rz]], redPanicleStem, 1.0);

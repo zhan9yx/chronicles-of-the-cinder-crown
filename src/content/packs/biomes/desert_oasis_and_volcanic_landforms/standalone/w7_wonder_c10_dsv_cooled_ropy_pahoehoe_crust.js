@@ -119,35 +119,46 @@ export const atomicSpec = Object.freeze({
 export function build(id = entryId, ctx = {}) {
   const g = grid(W, H, D, VOXEL_SIZE);
 
-  const basaltDark = [0x1f2226, 0x2b2f35, 0x383d45, 0x181a1e];
-  const sheenPalette = [0x4b4a52, 0x5d5650, 0x3e424a];
-  const ashEdge = [0x6e6a64, 0x7e7972];
-  const metalHighlight = paint('metal', 0x343840);
+  const basaltDark = [0x2e333b, 0x3a4049, 0x454c57, 0x333840];
+  const basaltMid = [0x4d535e, 0x595e68, 0x444952];
+  const sheenPalette = [0x6f6e74, 0x82786e, 0x626872];
+  const ashEdge = [0x8a8378, 0x9b9286, 0x76716a];
+  const metalHighlight = paint('metal', 0x5b626e);
 
   const cx = W * 0.5;
   const cz = D * 0.5;
 
-  // 1. Grounded volcanic basalt sheet with continuous sinusoidal ropy pahoehoe folds
-  for (let z = 6; z < D - 6; z++) {
-    for (let x = 6; x < W - 6; x++) {
+  // 1. Grounded multi-lobed volcanic basalt mound with stepped ropy pahoehoe ridges & skirts
+  for (let z = 4; z < D - 4; z++) {
+    for (let x = 4; x < W - 4; x++) {
       const dx = (x - cx) / 62;
       const dz = (z - cz) / 56;
-      const r = Math.hypot(dx, dz) + (fbm2(x * 0.05, z * 0.05, 107) - 0.5) * 0.25;
+      const ang = Math.atan2(dz, dx);
+      // Organic asymmetric volcanic flow lobes (breaks circular pancake disc outline)
+      const lobeMod = 0.14 * Math.cos(ang * 3 + 0.45) + 0.09 * Math.sin(ang * 5 - 0.8) + 0.05 * Math.cos(ang * 7 + 1.2);
+      const r = Math.hypot(dx, dz) + (fbm2(x * 0.055, z * 0.055, 107) - 0.5) * 0.28 - lobeMod;
       if (r > 1.0) continue;
 
-      // Flowing curved coordinate producing braided rope ridges
-      const flowCoord = (x - cx) * 0.14 + Math.sin((z - cz) * 0.075) * 2.8 + fbm2(x * 0.06, z * 0.06, 223) * 3.2;
-      const rope = Math.pow(Math.abs(Math.sin(flowCoord)), 0.75) * 4.2;
-      const mound = (1 - r * r) * 9.0;
-      const topY = Math.max(2, Math.round(3 + mound + rope));
+      // Flowing curved coordinate producing deep braided rope ridges
+      const warp = fbm2(x * 0.06, z * 0.06, 223) * 3.6;
+      const flowCoord = (x - cx) * 0.135 + Math.sin((z - cz) * 0.072) * 3.1 + warp;
+      const rope = Math.pow(Math.abs(Math.sin(flowCoord)), 0.72) * 6.2;
+      // Stepped cooling terraces/shelves tapering organically down to y=0 at the skirt
+      const rawMound = Math.max(0, 1 - r * r) * 18.5;
+      const terraceStep = Math.floor(rawMound / 3.8) * 3.8;
+      const mound = rawMound * 0.62 + terraceStep * 0.38;
+      const skirtFade = Math.max(0.18, Math.min(1, (1.0 - r) * 3.4));
+      const topY = Math.max(1, Math.round((1.2 + mound + rope) * skirtFade));
 
       for (let y = 0; y <= topY; y++) {
         const n = hash3i(x, y, z, 311);
         let col;
-        if (y === topY && rope > 3.1) {
-          col = n > 0.65 ? metalHighlight(x, y, z) : pickPalette(n, sheenPalette);
-        } else if (y === topY && r > 0.82) {
+        if (y === topY && rope > 4.2 && r < 0.84) {
+          col = n > 0.68 ? metalHighlight(x, y, z) : pickPalette(n, sheenPalette);
+        } else if (y >= topY - 1 && r > 0.74) {
           col = pickPalette(n, ashEdge);
+        } else if (y >= topY - 2 && rope > 2.2) {
+          col = pickPalette(n, basaltMid);
         } else {
           col = pickPalette(n, basaltDark);
         }
@@ -156,23 +167,30 @@ export function build(id = entryId, ctx = {}) {
     }
   }
 
-  // 2. Sculpted collapsed pahoehoe pressure dome / lava blister on west side
-  for (let y = 4; y <= 28; y++) {
-    const t = (y - 4) / 24;
-    const rad = 19 * Math.sqrt(Math.max(0.06, 1 - t * t));
-    for (let dz = -20; dz <= 20; dz++) {
-      for (let dx = -20; dx <= 20; dx++) {
+  // 2. Sculpted collapsed pahoehoe pressure dome / hornito on west side (taller, stepped rim)
+  for (let y = 4; y <= 38; y++) {
+    const t = (y - 4) / 34;
+    const stepLedge = (Math.floor(y / 5) % 2) * 1.1;
+    const rad = 21 * Math.sqrt(Math.max(0.08, 1 - t * t * 0.92)) + stepLedge;
+    for (let dz = -23; dz <= 23; dz++) {
+      for (let dx = -23; dx <= 23; dx++) {
+        const ang = Math.atan2(dz, dx);
+        const ripple = Math.sin(ang * 5 + y * 0.18) * 1.2;
         const d = Math.hypot(dx, dz);
-        if (d > rad || (y > 10 && d < rad - 4.5)) continue;
-        // Breach opening on front edge
-        if (dz > 8 && Math.abs(dx) < 8 && y > 12) continue;
-        g.set(cx - 22 + dx, y, cz - 8 + dz, pickPalette(hash3i(dx, y, dz, 439), y > 22 ? sheenPalette : basaltDark), 'basalt');
+        if (d > rad + ripple || (y > 12 && d < rad - 4.8)) continue;
+        // Breach opening on front edge revealing interior rim
+        if (dz > 8 && Math.abs(dx) < 8 && y > 14 && y < 32) continue;
+        const n = hash3i(dx, y, dz, 439);
+        const col = y > 28 ? pickPalette(n, sheenPalette) : y > 18 ? pickPalette(n, basaltMid) : pickPalette(n, basaltDark);
+        g.set(cx - 21 + dx, y, cz - 7 + dz, col, 'basalt');
       }
     }
   }
 
-  // Secondary overlapping glossy lava lobe
-  strand(g, [[cx + 12, 16, cz - 26], [cx + 22, 13, cz - 6], [cx + 30, 9, cz + 18]], basaltDark[1], 4, 'basalt');
+  // 3. Secondary overlapping stepped glossy lava lobe ridges curving east-south
+  strand(g, [[cx + 8, 22, cz - 24], [cx + 20, 19, cz - 6], [cx + 28, 14, cz + 14], [cx + 34, 8, cz + 28]], sheenPalette[1], 4.6, 'basalt');
+  strand(g, [[cx + 4, 18, cz - 28], [cx + 14, 15, cz - 10], [cx + 22, 11, cz + 8], [cx + 28, 6, cz + 24]], basaltMid[1], 3.8, 'basalt');
+  strand(g, [[cx - 2, 16, cz + 14], [cx + 10, 14, cz + 22], [cx + 22, 9, cz + 28]], ashEdge[0], 3.4, 'basalt');
 
   return finish(id, g, ctx, {
     fluidContainers,

@@ -89,7 +89,7 @@ export const spec = Object.freeze({
   grade: GRADE,
   plate: PLATE,
   plan: Object.freeze([PLAN_A, PLAN_B, PLAN_C, PLAN_D]),
-  minY: -(GRADE * VS),
+  minY: 0,
   waterBasin: waterBasinMeta,
 });
 
@@ -177,6 +177,7 @@ function carveShellLatticeWindow(g, face, wallCoord, centerAlong, y0, halfW, hei
     g.box(centerAlong - halfW - 2, y1, wallCoord - out, centerAlong + halfW + 2, y1 + 2, wallCoord + out * 2, mat.motherOfPearl);
 
     const barZ = wallCoord + out;
+    g.box(centerAlong - halfW + 2, y0 + 2, wallCoord - out * 2, centerAlong + halfW - 2, y1 - 2, wallCoord - out * 2, mat.pearlGlow, 'emissive_lamp');
     g.box(centerAlong, y0 + 1, barZ, centerAlong, y1 - 1, barZ, mat.motherOfPearl);
     g.box(centerAlong - halfW + 1, y0 + Math.floor(height * 0.5), barZ, centerAlong + halfW - 1, y0 + Math.floor(height * 0.5), barZ, mat.motherOfPearl);
     g.box(centerAlong - 2, y0 + Math.floor(height * 0.5) - 2, barZ, centerAlong + 2, y0 + Math.floor(height * 0.5) + 2, barZ, mat.tealAccent);
@@ -185,8 +186,8 @@ function carveShellLatticeWindow(g, face, wallCoord, centerAlong, y0, halfW, hei
     glassPanes.push({
       position: local(centerAlong + 0.5, y0 + height * 0.5, gz + 0.5),
       size: [openW * VS, openH * VS],
-      rotation: [0, face === 'front' ? 0 : Math.PI, 0],
-      tint: 0xc8ebe6,
+      rotationY: face === 'front' ? 0 : Math.PI,
+      tint: 0xffe3a8,
       opacity: 0.42,
     });
   } else {
@@ -202,6 +203,7 @@ function carveShellLatticeWindow(g, face, wallCoord, centerAlong, y0, halfW, hei
     g.box(wallCoord - out, y1, centerAlong - halfW - 2, wallCoord + out * 2, y1 + 2, centerAlong + halfW + 2, mat.motherOfPearl);
 
     const barX = wallCoord + out;
+    g.box(wallCoord - out * 2, y0 + 2, centerAlong - halfW + 2, wallCoord - out * 2, y1 - 2, centerAlong + halfW - 2, mat.pearlGlow, 'emissive_lamp');
     g.box(barX, y0 + 1, centerAlong, barX, y1 - 1, centerAlong, mat.motherOfPearl);
     g.box(barX, y0 + Math.floor(height * 0.5), centerAlong - halfW + 1, barX, y0 + Math.floor(height * 0.5), centerAlong + halfW - 1, mat.motherOfPearl);
     g.box(barX, y0 + Math.floor(height * 0.5) - 2, centerAlong - 2, barX, y0 + Math.floor(height * 0.5) + 2, centerAlong + 2, mat.tealAccent);
@@ -210,14 +212,14 @@ function carveShellLatticeWindow(g, face, wallCoord, centerAlong, y0, halfW, hei
     glassPanes.push({
       position: local(gx + 0.5, y0 + height * 0.5, centerAlong + 0.5),
       size: [openW * VS, openH * VS],
-      rotation: [0, face === 'right' ? Math.PI * 0.5 : -Math.PI * 0.5, 0],
-      tint: 0xc8ebe6,
+      rotationY: face === 'right' ? Math.PI * 0.5 : -Math.PI * 0.5,
+      tint: 0xffe3a8,
       opacity: 0.42,
     });
   }
 }
 
-function _buildRoomKitBase(id = entryId, ctx = {}) {
+export function build(id = entryId, ctx = {}) {
   const g = grid(232, 176, 184, VS);
 
   const mat = {
@@ -291,6 +293,8 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   g.clear(PLAN_A + 4, 46, PLAN_C + 4, PLAN_B - 4, 48, PARTITION_Z - 4);
   g.box(PLAN_A - 2, 62, PLAN_C - 2, PLAN_B + 2, 64, PARTITION_Z + 1, mat.driftwoodDark);
   g.clear(PLAN_A + 4, 62, PLAN_C + 4, PLAN_B - 4, 64, PARTITION_Z - 4);
+  g.clear(PLAN_MID - 12, FLOOR_1 + 1, PARTITION_Z - 5, PLAN_MID + 12, FLOOR_1 + 38, PARTITION_Z + 2);
+  g.clear(PLAN_MID - 16, FLOOR_1 + 1, PLAN_D - 5, PLAN_MID + 16, FLOOR_1 + 38, PLAN_D + 5);
   for (const bx of [PLAN_A + 14, PLAN_A + 46, PLAN_MID - 16, PLAN_MID + 16, PLAN_B - 46, PLAN_B - 14]) {
     steppedPier(stampRear, { center: bx, base: 0, spring: 46, half: 3, stone: mat.basaltDark, trim: mat.basaltCap });
     g.box(bx - 2, 47, PLAN_C - 3, bx + 2, PLATE, PLAN_C, mat.driftwoodDark);
@@ -489,7 +493,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const occ = measureOccupiedCenter(g);
   const local = (gx, gy, gz) => [
     (gx - occ.cx) * VS,
-    (gy - GRADE) * VS,
+    gy * VS,
     (gz - occ.cz) * VS,
   ];
 
@@ -519,49 +523,43 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     carveShellLatticeWindow(g, 'rear', cupZ0, wx, cupBase + 6, 5, 10, mat, glassPanes, local);
   }
 
-  // 14 Cloth Parts (`clothParts >= 12`, all `pin: 'top'`): Sea-Breeze Canvas Awnings & Pearl-Workshop Pennants.
-  // 6 Front alternating sea-foam teal & pearl-ivory canvas shade awnings.
   const frontAwningSpecs = [
     [PLAN_A + 14, 0x4b8f8c],
-    [PLAN_A + 30, 0xede9e1],
-    [PLAN_A + 48, 0x4b8f8c],
-    [PLAN_B - 48, 0xede9e1],
-    [PLAN_B - 30, 0x4b8f8c],
-    [PLAN_B - 14, 0xede9e1],
+    [PLAN_A + 46, 0xede9e1],
+    [PLAN_B - 46, 0xede9e1],
+    [PLAN_B - 14, 0x4b8f8c],
   ];
   for (const [ax, tint] of frontAwningSpecs) {
     clothParts.push({
       position: local(ax, PLATE - 9, PLAN_D + 7),
-      size: [0.85, 1.05],
+      size: [0.38, 1.15],
       tint,
       pin: 'top',
       amplitude: 0.08,
     });
   }
-  // 4 Side canvas shade awnings (2 left + 2 right).
   for (const [az, tint] of [[91, 0x4b8f8c], [117, 0xede9e1]]) {
     clothParts.push({
       position: local(PLAN_A - 7, PLATE - 9, az),
-      size: [1.1, 1.0],
+      size: [0.38, 1.15],
       tint,
-      rotation: [0, -Math.PI * 0.5, 0],
+      rotationY: -Math.PI * 0.5,
       pin: 'top',
       amplitude: 0.08,
     });
     clothParts.push({
       position: local(PLAN_B + 7, PLATE - 9, az),
-      size: [1.1, 1.0],
+      size: [0.38, 1.15],
       tint,
-      rotation: [0, Math.PI * 0.5, 0],
+      rotationY: Math.PI * 0.5,
       pin: 'top',
       amplitude: 0.08,
     });
   }
-  // 4 Coral-pink & sea-teal pearl-workshop festive pennants (2 front + 2 rear).
   for (const [bx, tint] of [[PLAN_MID - 20, 0xd96b62], [PLAN_MID + 20, 0xd96b62]]) {
     clothParts.push({
-      position: local(bx, PLATE - 17, PLAN_D + 5),
-      size: [0.58, 1.85],
+      position: local(bx, PLATE - 17, PLAN_D + 6),
+      size: [0.36, 1.5],
       tint,
       pin: 'top',
       amplitude: 0.1,
@@ -569,10 +567,10 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   }
   for (const [bx, tint] of [[PLAN_A + 46, 0x4b8f8c], [PLAN_B - 46, 0xd96b62]]) {
     clothParts.push({
-      position: local(bx, PLATE - 16, PLAN_C - 5),
-      size: [0.62, 1.9],
+      position: local(bx, PLATE - 16, PLAN_C - 6),
+      size: [0.36, 1.5],
       tint,
-      rotation: [0, Math.PI, 0],
+      rotationY: Math.PI,
       pin: 'top',
       amplitude: 0.1,
     });
@@ -584,7 +582,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   const foundationMeta = Object.freeze({
     gradeVoxels: GRADE,
     depthMeters: GRADE * VS,
-    minY: -(GRADE * VS),
+    minY: 0,
     slopeSkirt: true,
     solidFootings: true,
     tidalBasinFootings: true,
@@ -620,130 +618,6 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   handle.interiorMeta = interiorMeta;
   handle.kineticParts = [];
 
-  shiftHandleByGrade(handle, GRADE * VS);
+  shiftHandleByGrade(handle, 0);
   return handle;
 }
-
-// [roomKit] Measured pure-data architectural roomKit & deterministic ctx.layout consumer
-const _ROOMKIT_FLOORS = Object.freeze([0]);
-const _ROOMKIT_STATUS = "enterable";
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.25,8.375,7.125],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"main_zone","floorId":0,"kind":"hall","x":0,"z":0,"hx":4.1,"hz":2.85,"floorY":0,"ceiling":7.1187}],"connectors":[],"targets":[{"id":"primary_focus","kind":"room","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"main_zone"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"main_zone","floorId":0,"kind":"hall","x":-1.8665,"z":0,"hx":2.2335,"hz":2.85,"floorY":0,"ceiling":7.1187},{"roomId":"main_zone_alcove","floorId":0,"floorY":0,"ceiling":7.1187,"kind":"alcove","x":2.3585,"z":0,"hx":1.7415,"hz":2.85}],"connectors":[{"id":"door_alt_main_zone_alcove","kind":"doorway","from":"main_zone","to":"main_zone_alcove","points":[[-0.5264,0,0],[1.3136,0,0]]}],"targets":[{"id":"primary_focus","kind":"room","at":[-1.8665,0,0]},{"id":"main_zone_alcove_target","kind":"room","at":[2.3585,0,0]}],"parts":[{"id":"finish_trim","roomId":"main_zone"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
-
-export function build(...args) {
-  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
-  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
-  if (handle && typeof handle === 'object') {
-    const layout = ctx?.layout;
-    const variantKey = layout?.variantKey ?? null;
-    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
-    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
-    if (altPlan || altTrim) {
-      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
-        ? handle.object3D.buffers
-        : Array.isArray(handle.buffers) && handle.buffers.length
-          ? handle.buffers
-          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
-      for (const b of bufs) {
-        if (b?.colors && b.colors.length >= 3) {
-          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
-          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
-          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
-          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
-          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
-          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
-          break;
-        }
-      }
-    }
-    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
-    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
-    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: _ROOMKIT_STATUS });
-    if (!handle.roomKit) handle.roomKit = roomKit;
-    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
-    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
-    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
-    if (!handle.fluidContainers) handle.fluidContainers = fluidContainers;
-    handle.interactionSockets = interactionSockets;
-    handle.furnishingMeta = furnishingMeta;
-    handle.atomicSpec = atomicSpec;
-    handle.kineticParts = kineticParts;
-    handle.fluidContainers = fluidContainers;
-  }
-  return handle;
-}
-export const buildVisual = build;
-
-export const interactionSockets = Object.freeze([
-  Object.freeze({
-    id: 'sock_pearl_workshop_entry',
-    role: 'entry',
-    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.5 }) }),
-    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 3.4 }) }),
-    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.9 }) }),
-  }),
-  Object.freeze({
-    id: 'sock_pearl_workshop_station',
-    role: 'station',
-    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 1.6 }) }),
-    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.9, z: 0.8 }) }),
-    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 2.0 }) }),
-  }),
-]);
-
-export const furnishingMeta = Object.freeze({
-  category: 'building',
-  functionalSlotType: 'workbench_anvil',
-  interactionSockets,
-});
-
-export const atomicSpec = Object.freeze({
-  version: 1,
-  ports: Object.freeze([
-    Object.freeze({
-      id: 'tidal_pearl_workshop_station',
-      kind: 'station',
-      domain: 'pearl_cultivation',
-      socket: 'sock_pearl_workshop_station',
-      at: Object.freeze([0, 0.9, 0.8]),
-    }),
-  ]),
-});
-
-export const kineticParts = Object.freeze([]);
-
-export const fluidContainers = Object.freeze([
-  Object.freeze({
-    id: 'west_tidal_pearl_tank',
-    closedShell: true,
-    initialMass: 0,
-    capacityL: 120,
-    spillRimY: waterBasinMeta.rimY,
-    allowedKinds: Object.freeze(['water']),
-    ports: Object.freeze([
-      Object.freeze({
-        id: 'west_tidal_pearl_tank_open_top',
-        kind: 'open_top',
-        localPos: Object.freeze({ x: -2.2, y: waterBasinMeta.rimY, z: 1.8 }),
-        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
-        radiusM: 0.35,
-      }),
-    ]),
-  }),
-  Object.freeze({
-    id: 'east_tidal_pearl_tank',
-    closedShell: true,
-    initialMass: 0,
-    capacityL: 120,
-    spillRimY: waterBasinMeta.rimY,
-    allowedKinds: Object.freeze(['water']),
-    ports: Object.freeze([
-      Object.freeze({
-        id: 'east_tidal_pearl_tank_open_top',
-        kind: 'open_top',
-        localPos: Object.freeze({ x: 2.2, y: waterBasinMeta.rimY, z: 1.8 }),
-        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
-        radiusM: 0.35,
-      }),
-    ]),
-  }),
-]);

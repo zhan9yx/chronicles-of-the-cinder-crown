@@ -80,35 +80,110 @@ export function build(options = {}) {
   const cBr = makeScaledPaint('metal', pal.d.brass, V, { blendBase: 0.24 });
   const cFe = makeScaledPaint('metal', pal.d.iron, V, { blendBase: 0.28 });
 
+  const cClHi = makeScaledPaint('silk', scaleLinearHex(pal.d.cloth, 1.32), V, { blendBase: 0.35 });
+  const cBrHi = makeScaledPaint('metal', scaleLinearHex(pal.d.brass, 1.24), V, { blendBase: 0.18 });
+  const cBrDk = makeScaledPaint('metal', scaleLinearHex(pal.d.brass, 0.72), V, { blendBase: 0.25 });
+  const cFeDk = makeScaledPaint('metal', scaleLinearHex(pal.d.iron, 0.70), V, { blendBase: 0.28 });
+
   const cx = 17;
   const cz = 16;
-  // Pleated lower-face respirator wrap band (y=6..12)
-  for (let y = 6; y <= 12; y += 1) {
+  // Sculpted lower-face respirator wrap band with organic diagonal cloth folds & hem stitching
+  for (let y = 5; y <= 13; y += 1) {
     for (let z = 3; z <= 29; z += 1) {
       for (let x = 4; x <= 30; x += 1) {
         const dx = x - cx;
         const dz = z - cz;
         const d = Math.hypot(dx / 12.2, dz / 12.6);
-        if (d > 1.0 || d < 0.85) continue;
-        // Narrower rear strap, taller front nose/mouth cover
-        if (dz < 2 && (y < 8 || y > 10)) continue;
-        const pleat = y % 2 === 0;
-        g.set(x, y, z, pleat ? cDk(x, y, z) : cCl(x, y, z), 1);
+        if (d > 1.0 || d < 0.84) continue;
+        // Smoothly taper height from front face mask (y=5..13) toward rear strap (y=7..11)
+        const frontRatio = Math.max(0, Math.min(1, (dz + 12.6) / 25.2));
+        const yMin = Math.round(7.4 - frontRatio * 2.1);
+        const yMax = Math.round(10.6 + frontRatio * 2.2);
+        if (y < yMin || y > yMax) continue;
+
+        const ang = Math.atan2(dz, dx);
+        const foldWave = Math.sin(ang * 7 + y * 1.15) * 0.55 + Math.cos(ang * 13 - y * 0.65) * 0.30;
+        const isHem = y === yMin || y === yMax;
+        // Upper front brass nose-bridge bar along top rim
+        const isNoseBar = y === yMax && dz >= 9 && Math.abs(dx) <= 4;
+        if (isNoseBar) {
+          g.set(x, y, z, Math.abs(dx) === 4 ? cBrDk(x, y, z) : cBrHi(x, y, z), 2);
+        } else if (isHem) {
+          const stitch = (Math.round(ang * 18) & 1) === 0;
+          g.set(x, y, z, stitch ? cClHi(x, y, z) : cDk(x, y, z), 1);
+        } else if (foldWave > 0.25) {
+          g.set(x, y, z, cClHi(x, y, z), 1);
+        } else if (foldWave < -0.25) {
+          g.set(x, y, z, cDk(x, y, z), 1);
+        } else {
+          g.set(x, y, z, cCl(x, y, z), 1);
+        }
       }
     }
   }
-  // Sculpted front brass-rimmed soot filter canister with slotted iron grille
-  for (let y = 5; y <= 11; y += 1) {
-    for (let dx = -4; dx <= 4; dx += 1) {
-      const r = Math.hypot(dx, y - 8);
-      if (r > 3.8) continue;
-      for (let dz = 0; dz <= 3; dz += 1) {
-        const z = 29 + dz;
-        const isRim = r >= 2.6 || dz === 0;
-        const isSlit = dz === 3 && (y % 2 === 1) && Math.abs(dx) <= 2;
-        if (isSlit) continue;
-        g.set(cx + dx, y, z, isRim ? cBr(cx + dx, y, z) : cFe(cx + dx, y, z), isRim ? 2 : 3);
+
+  // Chamfered octagonal brass soot-filter canister with recessed iron intake grille, side vents & corner rivets
+  const fcy = 8.5;
+  for (let y = 4; y <= 13; y += 1) {
+    for (let dx = -5; dx <= 5; dx += 1) {
+      const adx = Math.abs(dx);
+      const ady = Math.abs(y - fcy);
+      const oct = Math.max(adx, ady, (adx + ady) * 0.72);
+      if (oct > 4.4) continue;
+      for (let dz = 0; dz <= 4; dz += 1) {
+        const z = 28 + dz;
+        // Chamfer front outer edge (dz === 4) inward so housing reads octagonal & beveled, not boxy
+        const maxOct = dz === 4 ? 3.55 : (dz === 3 ? 4.25 : 4.4);
+        if (oct > maxOct) continue;
+
+        const isBackCollar = dz === 0;
+        const isSideVent = (dz === 1 || dz === 2) && adx >= 3.5 && (y % 2 === 0) && ady <= 2;
+        const isRivet = dz === 3 && adx === 3 && ady >= 2.2 && ady <= 3.2;
+        const isFrontRim = dz >= 3 && oct >= 2.6;
+        const isInnerWell = dz === 4 && oct < 2.6;
+        const isGrilleBar = dz === 3 && oct < 2.6;
+
+        if (isSideVent) {
+          g.set(cx + dx, y, z, cFeDk(cx + dx, y, z), 3);
+        } else if (isRivet) {
+          g.set(cx + dx, y, z, cBrHi(cx + dx, y, z), 2);
+        } else if (isBackCollar) {
+          g.set(cx + dx, y, z, cBrDk(cx + dx, y, z), 2);
+        } else if (isInnerWell) {
+          // Recessed slotted iron breather grille slats
+          if ((y === 7 || y === 9 || y === 11) && adx <= 2) continue;
+          g.set(cx + dx, y, z, adx <= 1 && (y === 8 || y === 10) ? cFe(cx + dx, y, z) : cFeDk(cx + dx, y, z), 3);
+        } else if (isGrilleBar) {
+          g.set(cx + dx, y, z, cFeDk(cx + dx, y, z), 3);
+        } else if (isFrontRim) {
+          g.set(cx + dx, y, z, y >= 10 || dz === 4 ? cBrHi(cx + dx, y, z) : cBr(cx + dx, y, z), 2);
+        } else {
+          // Outer chamfered brass canister wall
+          g.set(cx + dx, y, z, oct >= 3.6 ? cBrDk(cx + dx, y, z) : cBr(cx + dx, y, z), 2);
+        }
       }
+    }
+  }
+
+  // Rear forged iron-and-brass tension buckle & strap keeper clasp closing the hollow loop
+  for (let y = 7; y <= 11; y += 1) {
+    for (let dx = -3; dx <= 3; dx += 1) {
+      const isFrame = Math.abs(dx) === 3 || y === 7 || y === 11;
+      const isPin = dx === 0 && y >= 8 && y <= 10;
+      const z = 3;
+      if (isFrame) {
+        g.set(cx + dx, y, z, y === 11 ? cBrHi(cx + dx, y, z) : cBr(cx + dx, y, z), 2);
+      } else if (isPin) {
+        g.set(cx + dx, y, z - 1, cFe(cx + dx, y, z - 1), 3);
+      } else {
+        g.set(cx + dx, y, z, cFeDk(cx + dx, y, z), 3);
+      }
+    }
+  }
+  // Keeper loops flanking rear buckle
+  for (const kx of [-5, 5]) {
+    for (let y = 7; y <= 11; y += 1) {
+      g.set(cx + kx, y, 4, cBrDk(cx + kx, y, 4), 2);
     }
   }
 

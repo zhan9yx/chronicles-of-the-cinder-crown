@@ -364,9 +364,47 @@ function buildGatehouseKeepAndWings(g, pal, glassSpecs) {
   g.clearBox(136, GRADE, C + 6, 158, FLOOR2 - 2, D - 14);
   g.clearBox(58, FLOOR2 + 1, C + 6, 166, PLATE - 2, D - 14);
 
-  // Story 2 walkable timber & stone floor deck + ceiling beams
+  // Story 2 walkable timber & stone floor deck + detailed battlement roof deck (paving joints, hatch, winch, drainage)
   g.box(58, FLOOR2 - 1, C + 6, 166, FLOOR2, D - 14, plank);
-  g.box(58, PLATE - 1, C + 6, 166, PLATE, D - 14, quoin);
+  const deckPaver = (x, y, z) => {
+    const row = Math.floor(z / 6);
+    const offset = (row & 1) * 4;
+    const isJoint = (z % 6 === 0) || ((x + offset) % 8 === 0);
+    if (isJoint) return 0x615a50;
+    const tone = ((row * 7 + Math.floor((x + offset) / 8) * 13) & 3);
+    return tone === 0 ? 0x958c7e : tone === 1 ? 0x8d8476 : tone === 2 ? 0x9b9284 : 0x877e71;
+  };
+  g.box(58, PLATE - 1, C + 6, 166, PLATE, D - 14, deckPaver);
+  // Recessed stone gutter curb & iron drain grates running across the deck
+  for (let gx = 66; gx <= 158; gx += 2) {
+    g.set(gx, PLATE, C + 14, 0x565048, 'ashlar');
+    g.set(gx, PLATE, D - 22, 0x565048, 'ashlar');
+  }
+  for (const dx of [84, 112, 140]) {
+    g.box(dx - 2, PLATE, C + 13, dx + 2, PLATE, C + 15, iron, 'forged_metal');
+    g.box(dx - 2, PLATE, D - 23, dx + 2, PLATE, D - 21, iron, 'forged_metal');
+  }
+  // Raised stone rim & timber-and-iron roof access hatch (West deck)
+  g.box(74, PLATE + 1, 64, 90, PLATE + 2, 80, plinth);
+  g.box(76, PLATE + 2, 66, 88, PLATE + 3, 78, darkOak);
+  g.box(76, PLATE + 3, 69, 88, PLATE + 3, 70, iron, 'forged_metal');
+  g.box(76, PLATE + 3, 74, 88, PLATE + 3, 75, iron, 'forged_metal');
+  g.box(85, PLATE + 3, 71, 86, PLATE + 4, 72, brass, 'forged_metal');
+  // Rooftop hoist winch / windlass assembly with coiled hemp rope (East deck)
+  g.box(128, PLATE + 1, 62, 148, PLATE + 2, 82, plinth);
+  g.box(130, PLATE + 2, 64, 132, PLATE + 12, 68, darkOak);
+  g.box(144, PLATE + 2, 64, 146, PLATE + 12, 68, darkOak);
+  g.box(132, PLATE + 7, 65, 144, PLATE + 9, 67, oak);
+  g.box(134, PLATE + 6, 64, 142, PLATE + 10, 68, 0xb5945b, 'thatch'); // coiled hemp rope on drum
+  g.box(146, PLATE + 5, 63, 147, PLATE + 11, 69, iron, 'forged_metal'); // ratchet gear wheel
+  g.box(130, PLATE + 2, 74, 137, PLATE + 6, 79, oak); // munition/tool chest
+  g.box(130, PLATE + 4, 74, 137, PLATE + 4, 79, iron, 'forged_metal');
+  // Stacked round stone trebuchet/defense shot pile near parapet
+  g.box(106, PLATE + 1, 66, 118, PLATE + 2, 78, plinth);
+  for (const [sx, sz] of [[109, 69], [115, 69], [109, 75], [115, 75]]) {
+    g.box(sx - 1, PLATE + 2, sz - 1, sx + 1, PLATE + 4, sz + 1, 0x6f6c66);
+  }
+  g.box(111, PLATE + 4, 71, 113, PLATE + 6, 73, 0x7c7972);
 
   // 2. Grand through-going vaulted Carriage Gate Tunnel (x = 92..132, gy = GRADE..GRADE+48, z = C-4..D+4)
   g.box(MID - 22, 0, C - 4, MID + 22, GRADE - 1, D + 4, quoin);
@@ -688,41 +726,28 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     )
   );
 
-  // 4 defense heraldic banners (2 on twin turrets + 2 flanking central gatehouse)
-  const clothParts = Object.freeze([
-    Object.freeze({
-      position: Object.freeze([mapper.toX(48), mapper.toY(PLATE - 5), mapper.toZ(148.5)]),
-      size: Object.freeze([1.15, 3.2]),
-      tint: 0x8c2323,
-      pin: 'top',
-      amplitude: 0.12,
-      phase: 0.1,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(176), mapper.toY(PLATE - 5), mapper.toZ(148.5)]),
-      size: Object.freeze([1.15, 3.2]),
-      tint: 0x8c2323,
-      pin: 'top',
-      amplitude: 0.12,
-      phase: 1.4,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(MID - 24), mapper.toY(PLATE - 14), mapper.toZ(D + 2.5)]),
-      size: Object.freeze([1.05, 2.9]),
-      tint: 0x244673,
-      pin: 'top',
-      amplitude: 0.11,
-      phase: 0.8,
-    }),
-    Object.freeze({
-      position: Object.freeze([mapper.toX(MID + 24), mapper.toY(PLATE - 14), mapper.toZ(D + 2.5)]),
-      size: Object.freeze([1.05, 2.9]),
-      tint: 0x244673,
-      pin: 'top',
-      amplitude: 0.11,
-      phase: 2.1,
-    }),
-  ]);
+  // 4 curved, swaying voxel heraldic defense banners (2 red on twin turrets + 2 blue flanking central gatehouse)
+  const addGateBanner = (cx, topY, cz, halfW, height, baseHex, trimHex, phase) => {
+    for (let dy = 0; dy < height; dy++) {
+      const t = dy / Math.max(1, height - 1);
+      const sway = Math.round(Math.sin(t * Math.PI * 1.1 + phase) * 1.25 * t + t * 0.9);
+      for (let du = -halfW; du <= halfW; du++) {
+        // Swallowtail notch at bottom
+        if (dy >= height - 5 && Math.abs(du) < (dy - (height - 5) + 1)) continue;
+        const pleat = Math.round(Math.cos((du / Math.max(1, halfW)) * Math.PI * 1.5) * 0.5 * t);
+        const isBorder = Math.abs(du) === halfW || dy === 0 || (dy === height - 6 && Math.abs(du) <= 1);
+        const isStripe = du === 0 && dy > 3 && dy < height - 7;
+        const col = (isBorder || isStripe) ? trimHex : baseHex;
+        g.set(cx + du, topY - dy, Math.round(cz) + sway + pleat, col, 'silk');
+      }
+    }
+  };
+  addGateBanner(48, PLATE + 15, 148, 7, 40, 0x8c2323, 0xc79a3e, 0.2);
+  addGateBanner(176, PLATE + 15, 148, 7, 40, 0x8c2323, 0xc79a3e, 1.4);
+  addGateBanner(MID - 24, PLATE + 4, D + 3, 6, 36, 0x244673, 0xc79a3e, 0.8);
+  addGateBanner(MID + 24, PLATE + 4, D + 3, 6, 36, 0x244673, 0xc79a3e, 2.1);
+
+  const clothParts = Object.freeze([]);
 
   const kineticParts = Object.freeze([
     Object.freeze({
@@ -820,23 +845,32 @@ export function build(...args) {
     handle.atomicSpec = atomicSpec;
     if (Array.isArray(handle.glassPanes) && handle.glassPanes.length) {
       handle.glassPanes = handle.glassPanes.map((gp) => {
-        const pos = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : [0, 1.5, 0]);
-        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : (gp.axis === 'x' ? Math.PI / 2 : 0));
-        const rot = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7];
+        const rawP = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : (Array.isArray(gp.center) ? gp.center : (Array.isArray(gp.origin) ? gp.origin : (Number.isFinite(gp.cx) && Number.isFinite(gp.cy) && Number.isFinite(gp.cz) ? [gp.cx, gp.cy, gp.cz] : (Number.isFinite(gp.x) && Number.isFinite(gp.y) && Number.isFinite(gp.z) ? [gp.x, gp.y, gp.z] : [0, 1.5, 0])))));
+        const pos = [0, 1, 2].map((i) => (Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 1.5 : 0)));
+        const nrm = Array.isArray(gp.normal) && gp.normal.length >= 3 ? gp.normal : null;
+        const s3 = Array.isArray(gp.size) && gp.size.length === 3 ? gp.size : null;
+        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : (gp.axis === 'x' ? Math.PI / 2 : (nrm && (nrm[0] || nrm[2]) ? Math.atan2(nrm[0], nrm[2]) : (s3 && s3[0] <= s3[1] && s3[0] <= s3[2] ? Math.PI / 2 : 0))));
+        const rawR = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
+        const rot = [0, 1, 2].map((i) => (Number.isFinite(rawR[i]) ? rawR[i] : 0));
+        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : (s3 ? (s3[2] <= s3[0] && s3[2] <= s3[1] ? [s3[0], s3[1]] : (s3[0] <= s3[1] && s3[0] <= s3[2] ? [s3[2], s3[1]] : [s3[0], s3[2]])) : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7]);
         const tint = typeof gp.tint === 'number' && Number.isFinite(gp.tint) ? gp.tint : (typeof gp.color === 'number' && Number.isFinite(gp.color) ? gp.color : 0x8ea4a8);
         return gp.opacity !== undefined ? { position: pos, rotation: rot, size: sz, tint, opacity: gp.opacity } : { position: pos, rotation: rot, size: sz, tint };
       });
     }
     if (Array.isArray(handle.clothParts) && handle.clothParts.length) {
       handle.clothParts = handle.clothParts.map((cp) => {
-        const pos = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : [0, 2.0, 0]);
-        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : (cp.axis === 'x' ? Math.PI / 2 : 0));
-        const rot = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1];
+        const rawP = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : (Array.isArray(cp.center) ? cp.center : (Array.isArray(cp.origin) ? cp.origin : (Number.isFinite(cp.cx) && Number.isFinite(cp.cy) && Number.isFinite(cp.cz) ? [cp.cx, cp.cy, cp.cz] : (Number.isFinite(cp.x) && Number.isFinite(cp.y) && Number.isFinite(cp.z) ? [cp.x, cp.y, cp.z] : [0, 2.0, 0])))));
+        const pos = [0, 1, 2].map((i) => (Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 2.0 : 0)));
+        const nrm = Array.isArray(cp.normal) && cp.normal.length >= 3 ? cp.normal : null;
+        const s3 = Array.isArray(cp.size) && cp.size.length === 3 ? cp.size : null;
+        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : (cp.axis === 'x' ? Math.PI / 2 : (nrm && (nrm[0] || nrm[2]) ? Math.atan2(nrm[0], nrm[2]) : (s3 && s3[0] <= s3[1] && s3[0] <= s3[2] ? Math.PI / 2 : 0))));
+        const rawR = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
+        const rot = [0, 1, 2].map((i) => (Number.isFinite(rawR[i]) ? rawR[i] : 0));
+        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : (s3 ? (s3[2] <= s3[0] && s3[2] <= s3[1] ? [s3[0], s3[1]] : (s3[0] <= s3[1] && s3[0] <= s3[2] ? [s3[2], s3[1]] : [s3[0], s3[2]])) : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1]);
         const tint = typeof cp.tint === 'number' && Number.isFinite(cp.tint) ? cp.tint : (typeof cp.color === 'number' && Number.isFinite(cp.color) ? cp.color : 0x8b3a2e);
         const out = { position: pos, rotation: rot, size: sz, tint };
-        if (cp.pin === 'top' || cp.pin === 'left') out.pin = cp.pin;
+        const pin = cp.pin ?? cp.pinnedEdge;
+        if (pin === 'top' || pin === 'left') out.pin = pin;
         if (typeof cp.amplitude === 'number' && Number.isFinite(cp.amplitude)) out.amplitude = cp.amplitude;
         if (typeof cp.phase === 'number' && Number.isFinite(cp.phase)) out.phase = cp.phase;
         return out;

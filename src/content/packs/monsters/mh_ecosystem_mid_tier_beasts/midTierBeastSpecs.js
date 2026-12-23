@@ -755,6 +755,7 @@ export const MID_TIER_HUNTING_BEAST_SPECS = Object.freeze([
   },
   {
     id: 'c11_mhb_mon_blind_hookclaw_olm',
+    eyelessWaiver: true,
     name: '盲眼钩爪螈',
     nameEn: 'Blind Hook-Claw Cavern Olm',
     lore: '栖息下界暗河溶洞的苍白无眼巨螈，外鳃鲜红敏锐，攀附湿滑钟乳石壁悄然接近，投石入水制造假声即可诱其扑空。',

@@ -129,7 +129,7 @@ export const facilities = Object.freeze({
 export const clothParts = Object.freeze([
   Object.freeze({
     position: localPos(32, 87, 85),
-    size: Object.freeze([0.64, 0.22]),
+    size: Object.freeze([0.52, 0.14]),
     rotation: Object.freeze([0, 0, 0]),
     tint: 0xb8462c,
     pin: 'top',
@@ -138,7 +138,7 @@ export const clothParts = Object.freeze([
   }),
   Object.freeze({
     position: localPos(92, 87, 85),
-    size: Object.freeze([0.64, 0.22]),
+    size: Object.freeze([0.52, 0.14]),
     rotation: Object.freeze([0, 0, 0]),
     tint: 0xede2ca,
     pin: 'top',
@@ -146,18 +146,18 @@ export const clothParts = Object.freeze([
     phase: 1.4,
   }),
   Object.freeze({
-    position: localPos(6, 68, 76),
-    size: Object.freeze([0.38, 0.72]),
-    rotation: Object.freeze([0, 0.25, 0]),
+    position: localPos(2, 73, 75),
+    size: Object.freeze([0.14, 0.42]),
+    rotation: Object.freeze([0, 0.35, 0]),
     tint: 0xc93b24,
     pin: 'top',
     amplitude: 0.19,
     phase: 0.7,
   }),
   Object.freeze({
-    position: localPos(118, 68, 76),
-    size: Object.freeze([0.38, 0.72]),
-    rotation: Object.freeze([0, -0.25, 0]),
+    position: localPos(121, 73, 75),
+    size: Object.freeze([0.14, 0.42]),
+    rotation: Object.freeze([0, -0.35, 0]),
     tint: 0xd99b32,
     pin: 'top',
     amplitude: 0.18,
@@ -369,6 +369,30 @@ function buildStallFrameAndAwning(g) {
     boxSafe(g, lx, 68, 78, lx + 3, 70, 81, PAL.flameOrange, 'emissive_lamp');
     boxSafe(g, lx - 1, 66, 77, lx + 4, 67, 82, PAL.ironDark, 'metal');
   }
+
+  // Sculpted beveled wood-framed hanging flatbread-and-soup sign mounted on front-left post (x=2..10, y=54..72, z=73..76)
+  // Forged-iron scroll bracket & twin short suspension rings
+  boxSafe(g, 1, 74, 74, 11, 75, 75, PAL.ironDark, 'metal');
+  boxSafe(g, 3, 72, 74, 4, 73, 75, PAL.ironMid, 'metal');
+  boxSafe(g, 8, 72, 74, 9, 73, 75, PAL.ironMid, 'metal');
+  // Beveled dark-oak outer frame with stepped swallowtail bottom
+  boxSafe(g, 2, 57, 73, 10, 71, 76, PAL.oakDeep, 'matte');
+  boxSafe(g, 2, 55, 73, 4, 56, 76, PAL.oakDeep, 'matte');
+  boxSafe(g, 8, 55, 73, 10, 56, 76, PAL.oakDeep, 'matte');
+  // Crimson banner inset panel with warm brass trim frame (both +Z and -Z faces)
+  boxSafe(g, 3, 58, 73, 9, 70, 76, PAL.awningRed, 'matte');
+  boxSafe(g, 3, 70, 73, 9, 70, 76, PAL.brassMid, 'metal');
+  boxSafe(g, 3, 58, 73, 9, 58, 76, PAL.brassMid, 'metal');
+  // Crisp cream/gold soup-bowl & rising steam emblem centered on sign
+  boxSafe(g, 4, 61, 73, 8, 63, 76, PAL.awningCream, 'matte');
+  boxSafe(g, 5, 60, 73, 7, 60, 76, PAL.awningCream, 'matte');
+  boxSafe(g, 5, 63, 73, 7, 63, 76, PAL.soupBroth, 'matte');
+  setSafe(g, 5, 65, 76, PAL.breadLight, 'matte');
+  setSafe(g, 6, 66, 76, PAL.breadLight, 'matte');
+  setSafe(g, 7, 68, 76, PAL.breadLight, 'matte');
+  setSafe(g, 5, 65, 73, PAL.breadLight, 'matte');
+  setSafe(g, 6, 66, 73, PAL.breadLight, 'matte');
+  setSafe(g, 7, 68, 73, PAL.breadLight, 'matte');
 }
 
 /**

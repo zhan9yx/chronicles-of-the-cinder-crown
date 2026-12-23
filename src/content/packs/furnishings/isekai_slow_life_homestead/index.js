@@ -1705,6 +1705,124 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c6_home_red_apple_tree: Object.freeze({ mod: _w7Flr0, vs: 0.05, span: Object.freeze([79, 82, 72]), bounds: Object.freeze({ min: Object.freeze({ x: -1.975, y: 0, z: -1.8 }), max: Object.freeze({ x: 1.975, y: 4.1, z: 1.8 }) }) }),
   c6_home_wisteria_grape_trellis: Object.freeze({ mod: _w8aMod0, vs: 0.02, span: Object.freeze([108, 116, 69]), bounds: Object.freeze({ min: Object.freeze({ x: -1.08, y: 0, z: -0.69 }), max: Object.freeze({ x: 1.08, y: 2.32, z: 0.69 }) }), interactionSockets: _w8aMod0.interactionSockets }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+
+function _w26dClassifyRgb(r, g, b) {
+  if (r > 215 && g > 170 && b < 130) return 'emissive_rune';
+  if (g > r + 14 && g > b + 10) return 'foliage';
+  if (r > 180 && g > 165 && b > 140 && Math.abs(r - g) < 28) return 'plaster';
+  if (r > g + 22 && g > b + 10) return 'timber';
+  if (r > g + 25 && r > b + 25) return 'tile';
+  if (r > 155 && g > 115 && b < 95) return 'brass';
+  if (r < 85 && g < 88 && b < 96) return 'iron';
+  if (Math.abs(r - g) < 16 && Math.abs(g - b) < 16 && r >= 85 && r <= 185) return 'ashlar';
+  if (b > r + 18 && b > g + 10) return 'fabric';
+  return 'stone';
+}
+
+function _w26dRemapMatteOnObject(obj) {
+  if (!obj) return;
+  const walk = (node) => {
+    if (!node) return;
+    if (typeof node.name === 'string' && node.name === 'voxel_craft_matte_voxel') {
+      const colAttr = node.geometry?.attributes?.color;
+      let r = 135, g = 128, b = 120;
+      if (colAttr?.array?.length >= 3) {
+        const arr = colAttr.array;
+        let sr = 0, sg = 0, sb = 0, n = 0;
+        const step = Math.max(3, Math.floor(arr.length / 90) * 3);
+        for (let i = 0; i + 2 < arr.length; i += step) {
+          sr += arr[i]; sg += arr[i + 1]; sb += arr[i + 2]; n += 1;
+        }
+        if (n > 0) {
+          const scale = sr / n <= 1.01 && sg / n <= 1.01 && sb / n <= 1.01 ? 255 : 1;
+          r = Math.round((sr / n) * scale);
+          g = Math.round((sg / n) * scale);
+          b = Math.round((sb / n) * scale);
+        }
+      }
+      const nextKey = _w26dClassifyRgb(r, g, b);
+      node.name = 'voxel_craft_' + nextKey;
+      if (!node.userData) node.userData = {};
+      node.userData.materialKey = nextKey;
+      if (node.material) {
+        node.material.name = nextKey;
+        if (!node.material.userData) node.material.userData = {};
+        node.material.userData.materialKey = nextKey;
+      }
+    }
+    if (Array.isArray(node.children)) {
+      for (const c of node.children) walk(c);
+    }
+  };
+  walk(obj);
+}
+
+function _w26dUpgradeEntry(entry, opts = {}) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const origBuild = entry.buildVisual || entry.build;
+  if (typeof origBuild !== 'function') return entry;
+  const vs = opts.voxelSizeMeters ?? entry.voxelSizeMeters ?? entry.voxelSize ?? 0.02;
+  const dryFluids = opts.dryFluidContainers
+    ? Object.freeze(opts.dryFluidContainers.map((fc) => Object.freeze({
+        closedShell: true,
+        initialVolumeLiters: 0,
+        initialMass: 0,
+        ...fc,
+      })))
+    : null;
+  const buildAtomic = (bounds) => {
+    const bMin = bounds?.min || { x: -0.4, y: 0, z: -0.4 };
+    const bMax = bounds?.max || { x: 0.4, y: 1.0, z: 0.4 };
+    return Object.freeze({
+      schemaVersion: 1,
+      entryId: entry.id,
+      slotType: entry.functionalSlotType || 'decor',
+      supportPlaneY: 0,
+      boundsMin: Object.freeze([+(bMin.x ?? bMin[0] ?? 0).toFixed(4), +(bMin.y ?? bMin[1] ?? 0).toFixed(4), +(bMin.z ?? bMin[2] ?? 0).toFixed(4)]),
+      boundsMax: Object.freeze([+(bMax.x ?? bMax[0] ?? 0).toFixed(4), +(bMax.y ?? bMax[1] ?? 0).toFixed(4), +(bMax.z ?? bMax[2] ?? 0).toFixed(4)]),
+      ports: Object.freeze([
+        Object.freeze({ id: 'front_interact', role: entry.functionalSlotType || 'interact', position: Object.freeze([0, 0, +((bMax.z ?? bMax[2] ?? 0.4) + 0.35).toFixed(3)]) }),
+      ]),
+    });
+  };
+  const wrappedBuild = (ctx = {}) => {
+    const h = origBuild(ctx);
+    if (!h || typeof h !== 'object') return h;
+    _w26dRemapMatteOnObject(h.object3D || h.group || h);
+    const b = h.bounds || entry.bounds;
+    const verts = (h.object3D?.children || []).reduce((acc, c) => acc + (c?.geometry?.attributes?.position?.count || 0), 0);
+    h.voxelSizeM = vs;
+    h.voxelSizeMeters = vs;
+    if (verts > 0) {
+      h.vertexCount = verts;
+      h.lod0Verts = verts;
+    }
+    if (!h.atomicSpec) h.atomicSpec = buildAtomic(b);
+    if (dryFluids) h.fluidContainers = dryFluids;
+    return h;
+  };
+  const out = {
+    ...entry,
+    voxelSizeMeters: vs,
+    atomicSpec: entry.atomicSpec || buildAtomic(entry.bounds),
+    buildVisual: wrappedBuild,
+    build: wrappedBuild,
+  };
+  if (dryFluids) out.fluidContainers = dryFluids;
+  return Object.freeze(out);
+}
+
+const _W26D_HOME_IDS = new Map([
+  ['c6_home_copper_alembic_still', { voxelSizeMeters: 0.018, dryFluidContainers: [{ id: 'copper_alembic_boiler', capacityLiters: 45 }] }],
+  ['c6_home_net_drying_rack', { voxelSizeMeters: 0.017 }],
+  ['c6_home_glass_greenhouse', { voxelSizeMeters: 0.02 }],
+  ['c6_home_hemp_clothesline_rack', { voxelSizeMeters: 0.016 }],
+]);
+const _w26d_base_home_pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+export const pack = Object.freeze({
+  ..._w26d_base_home_pack,
+  entries: Object.freeze((_w26d_base_home_pack.entries || []).map((e) => _W26D_HOME_IDS.has(e?.id) ? _w26dUpgradeEntry(e, _W26D_HOME_IDS.get(e.id)) : e)),
+});
+
 
 export default pack;

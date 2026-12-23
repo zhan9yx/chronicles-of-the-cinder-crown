@@ -363,13 +363,13 @@ const PAL = Object.freeze({
   graniteLight: 0x8d9092,
   graniteTrim: 0x9e9a8f,
   graniteMoss: 0x62705d,
-  mossDark: 0x3b5938,
-  mossBright: 0x567a48,
-  creeperRed: 0x8f332c,
-  creeperBright: 0xb24436,
+  mossDark: 0x385236,
+  mossBright: 0x4f6e44,
+  creeperRed: 0x614436,
+  creeperBright: 0x765240,
   rustedIron: 0x3c3431,
   weatheredOak: 0x5b4634,
-  bannerCrimson: 0x862c28,
+  bannerCrimson: 0x7a3430,
   bannerLinen: 0xc2b294,
   emberGlow: 0xff8a30,
   sconceGlow: 0xffc66e,
@@ -635,18 +635,82 @@ function buildTurretRuinVoxels() {
   g.box(120, FLOOR2 + 1, 53, 130, FLOOR2 + 8, 70, mats.graniteLight);
   g.box(120, FLOOR2 + 8, 53, 130, FLOOR2 + 9, 70, mats.graniteTrim);
 
+  // 2F Lookout Roof Deck Subtle Flagstone Relief, Moss Tufts & Fallen Masonry Rubble
+  // Breaks up the plain flat grey checkerboard deck while keeping the brazier/bench/stairs clear.
+  for (let rx = A + 6; rx <= B - 6; rx += 12) {
+    for (let rz = C + 6; rz <= D - 6; rz += 12) {
+      // Skip stairwell cutout, brazier footprint, and bench footprint
+      if (rx < ST_X1 + 8 && rz > 30 && rz < 118) continue;
+      if (rx > 80 && rx < 104 && rz > 56 && rz < 78) continue;
+      if (rx > 114 && rz > 48 && rz < 76) continue;
+      const hash = ((rx * 13 + rz * 7) % 11);
+      if (hash < 4) {
+        g.box(rx, FLOOR2, rz, Math.min(B - 7, rx + 9), FLOOR2, Math.min(D - 7, rz + 9), mats.graniteDark);
+      } else if (hash === 5 || hash === 8) {
+        g.box(rx + 1, FLOOR2 + 1, rz + 1, Math.min(B - 7, rx + 6), FLOOR2 + 1, Math.min(D - 7, rz + 5), mats.graniteLight);
+      } else if (hash === 9) {
+        g.box(rx + 2, FLOOR2, rz + 2, Math.min(B - 7, rx + 7), FLOOR2, Math.min(D - 7, rz + 6), mats.graniteMoss);
+      }
+    }
+  }
+  // Small moss cushions tucked in 2F parapet corners
+  g.box(B - 14, FLOOR2 + 1, C + 6, B - 6, FLOOR2 + 1, C + 12, mats.mossDark);
+  g.box(B - 10, FLOOR2 + 1, C + 7, B - 7, FLOOR2 + 2, C + 10, mats.mossBright);
+  g.box(A + 28, FLOOR2 + 1, D - 11, A + 38, FLOOR2 + 1, D - 6, mats.mossDark);
+  // Fallen rubble chunks scattered inside SE collapsed parapet corner (anchored flush on FLOOR2)
+  g.box(112, FLOOR2 + 1, 98, 121, FLOOR2 + 4, 107, mats.graniteDark);
+  g.box(115, FLOOR2 + 5, 101, 119, FLOOR2 + 6, 105, mats.graniteMoss);
+  g.box(104, FLOOR2 + 1, 108, 111, FLOOR2 + 3, 114, mats.graniteMid);
+  g.box(123, FLOOR2 + 1, 90, 129, FLOOR2 + 3, 96, mats.graniteLight);
+  g.box(124, FLOOR2 + 4, 92, 127, FLOOR2 + 4, 95, mats.mossDark);
+
   // =========================================================================
-  // 5. 3D MOSS PATCHES, CRIMSON CREEPER VINES, LANCET WINDOWS & BANNER ARMS
+  // 5. ORGANIC WEATHERED MOSS, SUBTLE RUSSET LICHEN, LANCET WINDOWS & BANNER ARMS
   // =========================================================================
-  g.box(A - 2, 16, 35, A, 74, 51, mats.mossDark);
-  g.box(A - 2, 38, 38, A, 86, 46, mats.creeperRed);
-  g.box(A - 2, 48, 40, A, 77, 43, mats.creeperBright);
-  g.box(35, 19, D, 54, 77, D + 2, mats.mossBright);
-  g.box(38, 29, D, 50, 67, D + 2, mats.creeperRed);
-  g.box(109, 16, D, 125, 61, D + 2, mats.mossDark);
-  g.box(112, 22, D, 120, 51, D + 2, mats.creeperBright);
-  g.box(B, 22, 38, B + 2, 80, 58, mats.mossBright);
-  g.box(B, 35, 42, B + 2, 70, 53, mats.creeperRed);
+  // Helper stamps organic vertical creeping moss/lichen tendrils instead of rigid stripes
+  const stampOrganicPatch = (fixedAxis, fixedPos, outDir, uCenter, uHalf, yBot, yTop, seed) => {
+    for (let u = uCenter - uHalf; u <= uCenter + uHalf; u += 1) {
+      const nu = Math.abs(u - uCenter) / Math.max(1, uHalf);
+      const waveTop = Math.round(5 * Math.sin(u * 0.45 + seed) + 3 * Math.cos(u * 0.9 - seed * 0.7));
+      const waveBot = Math.round(4 * Math.cos(u * 0.38 + seed * 1.3));
+      const py0 = Math.round(yBot + nu * 14 + waveBot);
+      const py1 = Math.round(yTop - nu * 12 + waveTop);
+      if (py1 <= py0) continue;
+      for (let y = py0; y <= py1; y += 2) {
+        const h = ((u * 31 + y * 17 + seed * 13) & 15);
+        if (h > 10 && nu > 0.35) continue;
+        const mat = h < 2
+          ? mats.creeperRed
+          : h === 2 && nu < 0.45
+            ? mats.creeperBright
+            : h < 7
+              ? mats.mossDark
+              : h < 11
+                ? mats.graniteMoss
+                : mats.mossBright;
+        const depth = (h < 5 && nu < 0.55) ? 2 : 1;
+        if (fixedAxis === 'x') {
+          const x0 = outDir > 0 ? fixedPos : fixedPos - depth;
+          const x1 = outDir > 0 ? fixedPos + depth : fixedPos;
+          g.box(x0, y, u, x1, Math.min(py1, y + 1), u, mat);
+        } else {
+          const z0 = outDir > 0 ? fixedPos : fixedPos - depth;
+          const z1 = outDir > 0 ? fixedPos + depth : fixedPos;
+          g.box(u, y, z0, u, Math.min(py1, y + 1), z1, mat);
+        }
+      }
+    }
+  };
+
+  // West wall (-X) subtle moss & weathered lichen creeping up masonry
+  stampOrganicPatch('x', A, -1, 43, 8, 16, 68, 1.1);
+  // South front wall (+Z) flanking barbican: cohesive moss + sparse muted rust accents
+  stampOrganicPatch('z', D, 1, 45, 9, 14, 70, 2.7);
+  stampOrganicPatch('z', D, 1, 117, 8, 14, 58, 4.3);
+  // East wall (+X) organic moss around buttress and rear corner
+  stampOrganicPatch('x', B, 1, 48, 10, 18, 72, 5.9);
+  // North rear wall (-Z) subtle damp moss along lower/mid ashlar
+  stampOrganicPatch('z', C, -1, 78, 9, 12, 54, 7.2);
 
   // 4 Deep-Recessed Arrow-Slit Lancet Windows with Moulded Sills, Lintels & Iron Mullions
   for (const wx of [sc(34), sc(66)]) {
@@ -691,9 +755,56 @@ function buildTurretRuinVoxels() {
   return { g, glassPanes, clothParts };
 }
 
+function _retagTurretMatte(g) {
+  const matteIdx = g.materialKeys.indexOf('matte_voxel');
+  if (matteIdx === -1) return;
+  const matteId = matteIdx + 1;
+  const oldKeys = g.materialKeys;
+  const newKeys = [];
+  const newIndex = new Map();
+  const getNewId = (key) => {
+    let id = newIndex.get(key);
+    if (!id) {
+      newKeys.push(key);
+      id = newKeys.length;
+      newIndex.set(key, id);
+    }
+    return id;
+  };
+  const { cells } = g;
+  for (let idx = 0; idx < cells.length; idx += 1) {
+    const v = cells[idx];
+    if (v === 0) continue;
+    const oldId = (v >>> 24) & 0xff;
+    const rgb = v & 0xffffff;
+    let key;
+    if (oldId === matteId) {
+      const r = (rgb >>> 16) & 255;
+      const gr = (rgb >>> 8) & 255;
+      const b = rgb & 255;
+      if (gr > r + 6 && gr > b + 6) {
+        key = 'moss_tuft';
+      } else if (r > gr + 16 && r > b + 16 && r < 160) {
+        key = 'bark_rough';
+      } else if (r < 75 && gr < 68 && b < 68 && Math.abs(r - b) <= 18) {
+        key = 'metal';
+      } else {
+        key = 'ashlar';
+      }
+    } else {
+      key = oldKeys[oldId - 1] || 'ashlar';
+    }
+    cells[idx] = ((getNewId(key) << 24) | rgb) >>> 0;
+  }
+  g.materialKeys = newKeys.length > 0 ? newKeys : ['ashlar'];
+  g._matIndexByKey = new Map(g.materialKeys.map((k, i) => [k, i + 1]));
+}
+
 function _buildRoomKitBase(id = entryId, ctx = {}) {
   const { g, glassPanes, clothParts } = buildTurretRuinVoxels();
   const brazierGrid = buildHangingBrazierCageGrid();
+  _retagTurretMatte(g);
+  _retagTurretMatte(brazierGrid);
 
   ctx.inspectGrid?.(g, 'root');
   ctx.inspectGrid?.(brazierGrid, BRAZIER_NODE);

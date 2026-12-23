@@ -215,7 +215,7 @@ function pruneFloating26CC(g) {
 
 export function build(id = entryId, ctx = {}) {
   const VS = 0.0625;
-  const g = grid(84, 96, 84, VS);
+  const g = grid(104, 96, 96, VS);
   g.materialKeys = [];
   g._matIndexByKey.clear();
   const lod1 = (ctx.lodLevel ?? 0) >= 1;
@@ -230,18 +230,21 @@ export function build(id = entryId, ctx = {}) {
   const leafCore = paint('scale', 0x457828);
   const leafShade = paint('scale', 0x274d18);
   const mossCol = paint('scale', 0x4e7531);
+  const vineBright = paint('scale', 0x7cb348);
+  const vineMid = paint('scale', 0x4f8430);
+  const vineDeep = paint('scale', 0x2d5920);
 
-  const cx = 42, cz = 42;
-  stampFlaredRoots(g, cx, cz, 6, 10, 15, 11, barkDark, mossCol, rnd);
+  const cx = 50, cz = 48;
+  stampFlaredRoots(g, cx, cz, 6, 11, 16, 11, barkDark, mossCol, rnd);
   // Gnarled fluted trunk with organic lean and bark ridges
   const trunkTop = 48;
   const phaseX = (seed % 7) * 0.9;
   const phaseZ = ((seed >> 3) % 7) * 0.9;
   for (let y = 0; y <= trunkTop; y++) {
     const t = y / trunkTop;
-    const swayX = Math.sin(t * 2.3 + phaseX) * 3.0;
-    const swayZ = Math.cos(t * 1.9 + phaseZ) * 2.4;
-    const rad = Math.max(1.4, (1 - t * 0.68) * 5.2 + Math.pow(1 - t, 3.0) * 1.8);
+    const swayX = Math.sin(t * 2.3 + phaseX) * 3.2 + t * 1.4;
+    const swayZ = Math.cos(t * 1.9 + phaseZ) * 2.6 - t * 0.8;
+    const rad = Math.max(1.5, (1 - t * 0.66) * 5.4 + Math.pow(1 - t, 3.0) * 1.9);
     const rMax = Math.ceil(rad + 1);
     for (let dz = -rMax; dz <= rMax; dz++) {
       for (let dx = -rMax; dx <= rMax; dx++) {
@@ -254,51 +257,57 @@ export function build(id = entryId, ctx = {}) {
       }
     }
   }
-  // Forked primary limbs + secondary branches visibly extending into canopy cavities
+  // Forked primary limbs + wide sweeping asymmetric secondary branches
   const limbCount = 7;
   const clusters = [];
+  const boughAnchors = [];
   for (let i = 0; i < limbCount; i++) {
-    const a = (i / limbCount) * Math.PI * 2 + (rnd() - 0.5) * 0.36;
-    const reach = 15 + rnd() * 13;
-    const startY = 30 + (i % 3) * 5;
-    const midY = startY + 9 + rnd() * 6;
-    const endY = midY + 9 + rnd() * 8;
+    const a = (i / limbCount) * Math.PI * 2 + (rnd() - 0.5) * 0.38;
+    // Asymmetric sweeping bias toward +X / -Z so silhouette differs cleanly from golden sugar maple
+    const asymBoost = Math.cos(a - 0.35) * 5.5 + (i === 0 || i === 1 ? 4.0 : 0);
+    const reach = Math.max(16, 19 + rnd() * 12 + asymBoost);
+    const startY = 30 + (i % 3) * 4;
+    const midY = startY + 8 + rnd() * 5;
+    const endY = midY + 8 + rnd() * 7;
     const mx = cx + Math.cos(a) * reach * 0.52;
     const mz = cz + Math.sin(a) * reach * 0.52;
-    const ex = cx + Math.cos(a) * reach;
-    const ez = cz + Math.sin(a) * reach;
+    const ex = Math.max(14, Math.min(g.dimX - 15, cx + Math.cos(a) * reach));
+    const ez = Math.max(14, Math.min(g.dimZ - 15, cz + Math.sin(a) * reach));
     strand(g, [[cx, startY, cz], [mx, midY, mz], [ex, endY, ez]], barkMid, 1.55, 'bark_rough');
-    // Secondary forked sub-branch
-    const fa = a + (i % 2 === 0 ? 0.58 : -0.58);
-    const fx = mx + Math.cos(fa) * (9 + rnd() * 6);
-    const fz = mz + Math.sin(fa) * (9 + rnd() * 6);
-    const fy = midY + 8 + rnd() * 6;
+    boughAnchors.push([Math.round(ex), Math.round(endY), Math.round(ez)]);
+    // Secondary forked sub-branch extending lower and wider
+    const fa = a + (i % 2 === 0 ? 0.56 : -0.56);
+    const fReach = 10 + rnd() * 7;
+    const fx = Math.max(13, Math.min(g.dimX - 14, mx + Math.cos(fa) * fReach));
+    const fz = Math.max(13, Math.min(g.dimZ - 14, mz + Math.sin(fa) * fReach));
+    const fy = midY + 6 + rnd() * 6;
     strand(g, [[mx, midY, mz], [fx, fy, fz]], barkDark, 1.0, 'bark_rough');
-    clusters.push([ex, endY + 4, ez, 10.5 + rnd() * 4.0, 6.4 + rnd() * 2.6]);
-    clusters.push([fx, fy + 4, fz, 9.2 + rnd() * 3.4, 5.8 + rnd() * 2.2]);
+    boughAnchors.push([Math.round(fx), Math.round(fy), Math.round(fz)]);
+    clusters.push([ex, endY + 3, ez, 11.2 + rnd() * 4.2, 6.2 + rnd() * 2.4]);
+    clusters.push([fx, fy + 3, fz, 9.8 + rnd() * 3.6, 5.6 + rnd() * 2.1]);
   }
-  clusters.push([cx - 2, 69, cz + 2, 13.0, 8.2]);
-  clusters.push([cx + 5, 74, cz - 4, 10.8, 7.2]);
-  clusters.push([cx - 5, 64, cz - 6, 9.8, 6.4]);
+  clusters.push([cx - 3, 68, cz + 2, 13.8, 7.8]);
+  clusters.push([cx + 7, 73, cz - 4, 11.8, 7.0]);
+  clusters.push([cx - 7, 63, cz - 6, 10.6, 6.2]);
 
-  // Wave-22C audit fix: organic branch-anchored sub-clusters routed through 3D noise carving (zero smooth pancakes)
+  // Organic branch-anchored sub-clusters routed through 3D noise carving (zero smooth pancakes)
   const baseClusterLen = clusters.length;
   for (let sc = 0; sc < 4; sc++) {
     const [ax, ay, az, arx, ary] = clusters[(sc * 3) % baseClusterLen];
     const ang = (sc / 4) * Math.PI * 2 + 0.45;
-    const ox = Math.max(10, Math.min(g.dimX - 11, ax + Math.cos(ang) * 4.5));
-    const oz = Math.max(10, Math.min(g.dimZ - 11, az + Math.sin(ang) * 4.5));
-    const oy = Math.max(38, Math.min(g.dimY - 11, ay - 2.0 + (sc % 2) * 3.5));
-    clusters.push([ox, oy, oz, arx * 0.86, ary * 0.88]);
+    const ox = Math.max(13, Math.min(g.dimX - 14, ax + Math.cos(ang) * 5.0));
+    const oz = Math.max(13, Math.min(g.dimZ - 14, az + Math.sin(ang) * 5.0));
+    const oy = Math.max(36, Math.min(g.dimY - 12, ay - 2.0 + (sc % 2) * 3.5));
+    clusters.push([ox, oy, oz, arx * 0.88, ary * 0.85]);
   }
 
   // Jagged 3D-noise-eroded botanical leaf clusters with sky-light cavities & per-voxel sun-dappled gradients
-  const canopyMinY = 34;
+  const canopyMinY = 32;
   const canopySpanY = 48;
   const stride = lod1 ? 2 : 1;
   for (let ci = 0; ci < clusters.length; ci++) {
     const [bx, by, bz, rx, ry] = clusters[ci];
-    const rz = rx * (0.9 + (ci % 3) * 0.08);
+    const rz = rx * (0.88 + (ci % 3) * 0.08);
     const x0 = Math.max(1, Math.floor(bx - rx * 1.25));
     const x1 = Math.min(g.dimX - 2, Math.ceil(bx + rx * 1.25));
     const y0 = Math.max(8, Math.floor(by - ry * 1.25));
@@ -342,6 +351,79 @@ export function build(id = entryId, ctx = {}) {
       }
     }
   }
+
+  // Draping hanging vines & ivy curtains descending solidly from lower boughs and outer canopy rims
+  const vineStep = lod1 ? 2 : 1;
+  const findSolidAnchorY = (vx, vz, yStart) => {
+    for (let y = Math.min(g.dimY - 4, yStart); y >= 24; y--) {
+      if (g.get(vx, y, vz) !== 0 && g.get(vx, y - 1, vz) === 0) return y;
+    }
+    for (let y = Math.min(g.dimY - 4, yStart + 10); y >= 24; y--) {
+      if (g.get(vx, y, vz) !== 0 && g.get(vx, y - 1, vz) === 0) return y;
+    }
+    return -1;
+  };
+  const dropVineCurtain = (ax, az, yHint, len, seedOff) => {
+    const startY = findSolidAnchorY(ax, az, yHint);
+    if (startY < 26) return;
+    let curX = ax;
+    let curZ = az;
+    const swayPhase = seedOff * 1.37;
+    const swayAmpX = (hash3(ax, startY, az, seed + 411) - 0.5) * 0.9;
+    const swayAmpZ = (hash3(az, startY, ax, seed + 617) - 0.5) * 0.9;
+    for (let k = 0; k < len; k += vineStep) {
+      const y = startY - k;
+      if (y < 14) break;
+      const t = k / Math.max(1, len);
+      // Gentle organic drift that stays 26-connected step-by-step (max +/-1 voxel shift per step)
+      const wantX = ax + Math.round(Math.sin(t * Math.PI * 1.6 + swayPhase) * swayAmpX);
+      const wantZ = az + Math.round(Math.cos(t * Math.PI * 1.4 + swayPhase) * swayAmpZ);
+      const nx = curX + Math.max(-1, Math.min(1, wantX - curX));
+      const nz = curZ + Math.max(-1, Math.min(1, wantZ - curZ));
+      if (nx < 2 || nx >= g.dimX - 2 || nz < 2 || nz >= g.dimZ - 2) break;
+      curX = nx;
+      curZ = nz;
+      const col = t < 0.25 ? vineDeep : (k % 3 === 0 ? vineBright : vineMid);
+      if (vineStep === 1) {
+        g.set(curX, y, curZ, col, 'foliage_leaf');
+        // Lush leafy ivy tufts near top/mid section of each vine curtain
+        if (k < len * 0.72 && (k + seedOff) % 4 === 0) {
+          const ox = (k % 8 === 0) ? 1 : -1;
+          const oz = ((k + seedOff) % 2 === 0) ? 1 : -1;
+          g.set(curX + ox, y, curZ, k % 2 === 0 ? vineMid : vineBright, 'foliage_leaf');
+          if (k < len * 0.35) {
+            g.set(curX, y, curZ + oz, vineDeep, 'foliage_leaf');
+          }
+        }
+      } else {
+        g.box(curX, y, curZ, Math.min(g.dimX - 2, curX + 1), Math.min(g.dimY - 2, y + 1), Math.min(g.dimZ - 2, curZ + 1), col, 'foliage_leaf');
+      }
+    }
+  };
+
+  // Primary curtains anchored directly beneath the bough tips & outer skirts
+  for (let i = 0; i < boughAnchors.length; i++) {
+    const [bx, by, bz] = boughAnchors[i];
+    const curtainCount = i % 2 === 0 ? 4 : 3;
+    for (let j = 0; j < curtainCount; j++) {
+      const ang = (j / curtainCount) * Math.PI * 2 + rnd() * 0.8;
+      const rad = 2 + rnd() * 7;
+      const vx = Math.max(4, Math.min(g.dimX - 5, Math.round(bx + Math.cos(ang) * rad)));
+      const vz = Math.max(4, Math.min(g.dimZ - 5, Math.round(bz + Math.sin(ang) * rad)));
+      const len = Math.round(11 + rnd() * 17);
+      dropVineCurtain(vx, vz, by + 4, len, i * 13 + j);
+    }
+  }
+  // Extra shorter fringe tendrils around the outer lower crown for lush layered draping
+  for (let k = 0; k < 28; k++) {
+    const ang = (k / 28) * Math.PI * 2 + (rnd() - 0.5) * 0.25;
+    const dist = 14 + rnd() * 20;
+    const vx = Math.max(4, Math.min(g.dimX - 5, Math.round(cx + Math.cos(ang) * dist)));
+    const vz = Math.max(4, Math.min(g.dimZ - 5, Math.round(cz + Math.sin(ang) * dist)));
+    const len = Math.round(7 + rnd() * 13);
+    dropVineCurtain(vx, vz, 52, len, 100 + k);
+  }
+
   pruneFloating26CC(g);
 
   return finish(id, g, ctx);

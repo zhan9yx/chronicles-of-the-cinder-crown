@@ -336,15 +336,39 @@ export function build(options = {}) {
   // =========================================================================
   // 3. VELVET MOSS CARPETS, IVY TENDRILS, SHELF-FUNGI, FERNS & CAP MUSHROOMS
   // =========================================================================
-  // Lush velvet moss carpets cascading down the shady north/west stump rim & bark crevices
-  for (let deg = 135; deg <= 325; deg += 7) {
-    const rad = (deg * Math.PI) / 180;
-    const mx = Math.round(CX + Math.cos(rad) * 21);
-    const mz = Math.round(CZ + Math.sin(rad) * 21);
-    const drop = 10 + ((deg * 3) % 14);
-    for (let dy = 0; dy < drop; dy += 1) {
-      const col = dy < 3 ? P.mossGold : dy % 3 === 0 ? P.mossDark : P.mossBright;
-      clampBox(g, mx - 1, 52 - dy, mz - 1, mx + 1, 52 - dy, mz + 1, col);
+  // Natural organic creeping moss patches draping unevenly across the shady north/west bark
+  // (breaks up the former straight-edged horizontal collar with bare bark channels and varied drops)
+  const mossPatches = [
+    { startDeg: 138, endDeg: 178, peakTop: 51, maxDrop: 18, phase: 0.4 },
+    { startDeg: 188, endDeg: 226, peakTop: 55, maxDrop: 24, phase: 1.9 },
+    { startDeg: 238, endDeg: 278, peakTop: 48, maxDrop: 19, phase: 3.1 },
+    { startDeg: 290, endDeg: 322, peakTop: 52, maxDrop: 14, phase: 4.6 },
+  ];
+  for (const patch of mossPatches) {
+    const span = patch.endDeg - patch.startDeg;
+    for (let deg = patch.startDeg; deg <= patch.endDeg; deg += 4) {
+      const t = (deg - patch.startDeg) / span; // 0..1 across patch
+      const env = Math.sin(t * Math.PI); // tapers cleanly to organic edges on both sides
+      const rad = (deg * Math.PI) / 180;
+      const waveTop = Math.round(3 * Math.sin(deg * 0.21 + patch.phase) + 2 * Math.cos(deg * 0.37));
+      const topY = patch.peakTop - Math.round((1 - env) * 7) + waveTop;
+      const waveDrop = 0.55 + 0.45 * Math.abs(Math.sin(deg * 0.17 + patch.phase * 1.4));
+      const drop = Math.max(2, Math.round(patch.maxDrop * (0.25 + 0.75 * env) * waveDrop));
+      const mx = Math.round(CX + Math.cos(rad) * 21);
+      const mz = Math.round(CZ + Math.sin(rad) * 21);
+      for (let dy = 0; dy < drop; dy += 1) {
+        const py = topY - dy;
+        const edgeFade = dy >= drop - 2;
+        const r = env > 0.55 && !edgeFade ? 1 : 0;
+        const col = dy === 0 && env > 0.65
+          ? P.mossGold
+          : edgeFade || (deg + dy * 3) % 5 === 0
+            ? P.mossDark
+            : dy < 4
+              ? P.mossBright
+              : P.mossMid;
+        clampBox(g, mx - r, py, mz - r, mx + r, py, mz + r, col);
+      }
     }
   }
 

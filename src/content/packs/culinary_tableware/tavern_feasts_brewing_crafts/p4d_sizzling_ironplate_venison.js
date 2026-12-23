@@ -422,38 +422,6 @@ function buildRosemarySprig(g, pal) {
   }
 }
 
-/**
- * Stamps curling wisps of hot translucent sizzle steam rising above the venison
- * and cast-iron plate (`translucent_crystal`, gy = 12..25).
- */
-function buildSizzleSteam(g, pal) {
-  const plumes = [
-    { x0: 21, z0: 19, y0: 12, y1: 23, ampX: 1.8, ampZ: 1.3, phase: 0.2 },
-    { x0: 31, z0: 20, y0: 13, y1: 25, ampX: 2.1, ampZ: 1.5, phase: 1.7 },
-    { x0: 40, z0: 22, y0: 12, y1: 22, ampX: 1.6, ampZ: 1.4, phase: 3.1 },
-    { x0: 27, z0: 25, y0: 11, y1: 20, ampX: 1.4, ampZ: 1.1, phase: 4.5 },
-  ];
-
-  for (let p = 0; p < plumes.length; p += 1) {
-    const pl = plumes[p];
-    const pts = [];
-    for (let y = pl.y0; y <= pl.y1; y += 2) {
-      const t = (y - pl.y0) / Math.max(1, pl.y1 - pl.y0);
-      const angle = t * Math.PI * 1.9 + pl.phase;
-      const sx = Math.round(pl.x0 + Math.sin(angle) * pl.ampX * (0.4 + t * 0.8));
-      const sz = Math.round(pl.z0 + Math.cos(angle * 0.85) * pl.ampZ * (0.4 + t * 0.8));
-      pts.push([sx, y, sz]);
-    }
-    strand(
-      g,
-      pts,
-      (x, y, z) => (y > 19 ? pal.steamLight(x, y, z) : pal.steamMid(x, y, z)),
-      0,
-      'translucent_crystal',
-    );
-  }
-}
-
 export function build(id = ASSET_ID, ctx = {}) {
   if (id && typeof id === 'object') {
     ctx = id;
@@ -496,8 +464,6 @@ export function build(id = ASSET_ID, ctx = {}) {
     rosemaryDeep: paint('glaze', 0x235927),
     rosemaryBright: paint('glaze', 0x438a3f),
 
-    steamMid: paint('silk', 0xd9e4ee),
-    steamLight: paint('silk', 0xf2f7fb),
   };
 
   // 1. Carved dark-oak under-tray grounded at gy = 0 & nested oval cast-iron plate
@@ -529,8 +495,6 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 5. Fresh pine-green rosemary sprig draped over the seared medallions
   buildRosemarySprig(g, pal);
 
-  // 6. Curling translucent sizzle steam wisps rising from the hot ironplate
-  buildSizzleSteam(g, pal);
 
   // Explicit 2x downsampling for LOD1 so lod1Vertices is ~25%-38% of lod0Vertices
   const targetGrid = isLod1 ? downsampleGrid2x(g) : g;

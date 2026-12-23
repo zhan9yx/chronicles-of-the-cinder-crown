@@ -148,6 +148,23 @@ export function build(options = {}) {
     }
   }
 
+  // Rounded crown apex cap closing the top cutout seamlessly (y=38..41) while keeping interior hollow
+  for (let y = 38; y <= 41; y += 1) {
+    const capT = (y - 38) / 3;
+    const capRx = 6.2 * Math.sqrt(Math.max(0.08, 1 - capT * capT * 0.88));
+    const capRz = 7.4 * Math.sqrt(Math.max(0.08, 1 - capT * capT * 0.88));
+    const capShiftZ = -2.5 - capT * 0.8;
+    for (let dz = -Math.ceil(capRz) - 1; dz <= Math.ceil(capRz) + 1; dz += 1) {
+      for (let dx = -Math.ceil(capRx) - 1; dx <= Math.ceil(capRx) + 1; dx += 1) {
+        if ((dx * dx) / (capRx * capRx) + (dz * dz) / (capRz * capRz) > 1.0) continue;
+        const px = cx + dx;
+        const pz = cz + dz + capShiftZ;
+        const isSeam = Math.abs(dx) <= 0.6 && dz <= 1;
+        draw(px, y, pz, isSeam ? cTrim(px, y, pz) : (dz < -1 ? cFeltD(px, y, pz) : cFelt(px, y, pz)), 1);
+      }
+    }
+  }
+
   // Front iron-clasp wind guard chin-strap bar
   for (let dx = -8; dx <= 8; dx += 1) {
     draw(cx + dx, 17, cz + 12.6, Math.abs(dx) <= 2 ? cIron(cx + dx, 17, cz + 12.6) : cStrap(cx + dx, 17, cz + 12.6), Math.abs(dx) <= 2 ? 3 : 2);

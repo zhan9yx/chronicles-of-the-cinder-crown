@@ -1210,18 +1210,35 @@ function buildGoldveinCloudTea(id, ctx = {}) {
   const cliffMoss = paint('thatch', 0x365314);
   const teaSoil = paint('ashlar', 0x4e342e);
 
-  // Three-stepped cloud-cliff dry-stone tea terrace (y = 0..22) + front stone stair treads
+  // Three-stepped cloud-cliff dry-stone tea terrace (y = 0..21) with softened/chamfered stone corners
   g.box(4, 0, 5, 65, 9, 58, cliffStone);
   g.box(7, 2, 8, 62, 8, 55, teaSoil);
   g.box(6, 9, 7, 63, 15, 41, cliffStone);
   g.box(9, 10, 10, 60, 14, 38, teaSoil);
   g.box(8, 15, 8, 61, 21, 24, cliffStone);
   g.box(11, 16, 11, 58, 20, 21, teaSoil);
-  g.box(4, 9, 54, 13, 10, 58, cliffMoss);
+  // Chamfer outer razor-sharp 90-degree corners of each stone terrace tier
+  for (const [cx0, cz0, cx1, cz1] of [
+    [4, 5, 7, 8], [62, 5, 65, 8], [4, 55, 7, 58], [62, 55, 65, 58],
+  ]) {
+    g.clearBox(cx0, 0, cz0, cx1, 9, cz1);
+  }
+  for (const [cx0, cz0, cx1, cz1] of [
+    [6, 7, 8, 9], [61, 7, 63, 9], [6, 39, 8, 41], [61, 39, 63, 41],
+  ]) {
+    g.clearBox(cx0, 9, cz0, cx1, 15, cz1);
+  }
+  for (const [cx0, cz0, cx1, cz1] of [
+    [8, 8, 10, 10], [59, 8, 61, 10], [8, 22, 10, 24], [59, 22, 61, 24],
+  ]) {
+    g.clearBox(cx0, 15, cz0, cx1, 21, cz1);
+  }
+  g.ellipsoid(9, 9.5, 55, 4.2, 1.5, 3.0, cliffMoss);
 
   // Woven bamboo tea-picking basket (`采茶竹篓`) on front-left lower terrace brimming with golden-veined tea shoots
   const rattan = dualPaint('thatch', 0xc8963e, 'timber', 0x8f6122, 2);
   const deepTea = paint('thatch', 0x065f46);
+  const midTea = paint('thatch', 0x0f766e);
   const sproutTea = paint('thatch', 0x4ade80);
   const goldVein = paint('glaze', 0xfacc15);
 
@@ -1241,29 +1258,61 @@ function buildGoldveinCloudTea(id, ctx = {}) {
   });
   g.ellipsoid(16, 20, 47, 5.5, 2.5, 5.5, (x, y, z) => ((x + z) % 3 === 0 ? goldVein(x, y, z) : sproutTea(x, y, z)));
 
-  // Three contoured rows of ancient gnarled cloud-tea bushes (heights grow across 3 stages)
-  const bushLift = stage === 'seedling' ? 11 : stage === 'flowering' ? 21 : 31;
+  // Three contoured rows of layered asymmetric terraced cloud-tea bushes (NO lollipop spheres!)
+  const bushLift = stage === 'seedling' ? 11 : stage === 'flowering' ? 20 : 28;
   const rows = [
-    [46, 9, 36, 48],
-    [30, 15, 20, 52],
-    [16, 21, 16, 50],
+    [46, 9, 34, 52],
+    [31, 15, 19, 53],
+    [16, 21, 16, 51],
   ];
-  const teaBark = paint('timber', 0x451a03);
+  const teaBark = paint('timber', 0x4e220a);
+  const sprayOffsets = [
+    [0, 0, 0, 1.0, 0.56, 0.92],
+    [-6, -3, 2, 0.78, 0.5, 0.74],
+    [6, -2, -2, 0.82, 0.48, 0.76],
+    [-3, 3, -3, 0.68, 0.46, 0.64],
+    [4, 4, 2, 0.64, 0.44, 0.62],
+  ];
   for (let r = 0; r < rows.length; r += 1) {
     const [rz, baseY, xStart, xEnd] = rows[r];
-    for (let bx = xStart; bx <= xEnd; bx += 14) {
-      const topY = baseY + bushLift + (r === 2 ? 3 : 0);
-      sweepPath(g, [[bx, baseY - 1, rz], [bx - 2, baseY + Math.round(bushLift * 0.55), rz]], 2.6, 1.6, teaBark);
-      const bushRx = stage === 'seedling' ? 5.2 : stage === 'flowering' ? 7.6 : 9.5;
-      const bushRz = stage === 'seedling' ? 4.0 : stage === 'flowering' ? 5.5 : 6.8;
-      g.ellipsoid(bx, topY - 4, rz, bushRx, Math.max(3.5, bushLift * 0.28), bushRz, (x, y, z) => {
-        if (stage === 'fruiting' && y > topY - 4 && (x + z * 2) % 5 === 0) return goldVein(x, y, z);
-        if (y > topY - 3) return sproutTea(x, y, z);
-        return deepTea(x, y, z);
-      });
+    let idx = 0;
+    for (let bx = xStart; bx <= xEnd; bx += 13) {
+      idx += 1;
+      const hVar = ((r * 3 + idx * 5) % 5) - 2;
+      const topY = baseY + bushLift + (r === 2 ? 2 : 0) + hVar;
+      const leanX = idx % 2 === 0 ? 2 : -2;
+      // Multi-stemmed woody frame grounded inside the soil terrace
+      sweepPath(g, [[bx, baseY - 1, rz], [bx + leanX, baseY + Math.round(bushLift * 0.45), rz + (r % 2 === 0 ? 1 : -1)], [bx + leanX * 0.5, topY - 4, rz]], 2.4, 1.4, teaBark);
+      sweepPath(g, [[bx - 1, baseY - 1, rz + 1], [bx - 4, baseY + Math.round(bushLift * 0.48), rz + 2]], 1.8, 1.1, teaBark);
+      sweepPath(g, [[bx + 1, baseY - 1, rz - 1], [bx + 5, baseY + Math.round(bushLift * 0.44), rz - 2]], 1.8, 1.1, teaBark);
+
+      const baseRx = stage === 'seedling' ? 5.2 : stage === 'flowering' ? 7.8 : 9.8;
+      const baseRy = stage === 'seedling' ? 3.2 : stage === 'flowering' ? 4.4 : 5.4;
+      const baseRz = stage === 'seedling' ? 4.2 : stage === 'flowering' ? 6.0 : 7.4;
+
+      // Overlapping flattened asymmetric tea-hedge foliage clusters
+      const count = stage === 'seedling' ? 3 : sprayOffsets.length;
+      for (let s = 0; s < count; s += 1) {
+        const [ox, oy, oz, sx, sy, sz] = sprayOffsets[s];
+        const jx = ((idx * 7 + s * 3 + r) % 3) - 1;
+        const jz = ((idx * 5 + s * 7 + r) % 3) - 1;
+        const px = Math.min(59, Math.max(9, bx + ox * (stage === 'seedling' ? 0.55 : 1) + jx));
+        const py = topY - 6 + oy * (stage === 'seedling' ? 0.5 : 1);
+        const pz = Math.min(56, Math.max(9, rz + oz + jz));
+        g.ellipsoid(px, py, pz, baseRx * sx, baseRy * sy, baseRz * sz, (x, y, z) => {
+          const topBand = py + baseRy * sy * 0.3;
+          if (y >= topBand && ((x * 3 + z * 5 + r) % 7 === 0)) return goldVein(x, y, z);
+          if (y >= topBand - 0.5) return sproutTea(x, y, z);
+          if (y >= py - 1.0) return midTea(x, y, z);
+          return deepTea(x, y, z);
+        });
+      }
       if (stage === 'flowering' || stage === 'fruiting') {
-        g.ellipsoid(bx + 3, topY + 1, rz + 3, 2.0, 1.8, 2.0, 0xffffff);
-        g.set(bx + 3, topY + 2, rz + 3, 0xf59e0b);
+        const fx = Math.min(59, bx + (idx % 2 === 0 ? 3 : -3));
+        const fy = topY - 1;
+        const fz = Math.min(56, Math.max(9, rz + (idx % 2 === 0 ? 3 : -2)));
+        g.ellipsoid(fx, fy, fz, 1.9, 1.4, 1.9, 0xffffff);
+        g.set(fx, fy + 1, fz, 0xf59e0b);
       }
     }
   }
@@ -1364,6 +1413,13 @@ function buildCrimsonSunwarmPepper(id, ctx = {}) {
     badgeHex: 0xdc2626,
   });
 
+  // Soften sharp 90-degree corners of the masonry soil tile (keep front-right plaque intact)
+  for (const [cx0, cz0, cx1, cz1] of [
+    [5, 5, 7, 7], [60, 5, 62, 7], [5, 52, 7, 54],
+  ]) {
+    g.clearBox(cx0, 0, cz0, cx1, 10, cz1);
+  }
+
   // Woven split-bamboo windbreak garden lattice along rear & flanks (y = 10..48)
   const bamboo = paint('timber', 0xb58945);
   const hemp = paint('thatch', 0x78350f);
@@ -1376,37 +1432,72 @@ function buildCrimsonSunwarmPepper(id, ctx = {}) {
 
   const stemGreen = paint('timber', 0x3f6212);
   const leafDark = dualPaint('thatch', 0x15803d, 'thatch', 0x166534, 3);
+  const leafMid = paint('thatch', 0x4d9c20);
   const leafBright = paint('thatch', 0x84cc16);
-  const pepperCrimson = dualPaint('glaze', 0xdc2626, 'glaze', 0xf97316, 2);
+  const pepperCrimson = dualPaint('glaze', 0xdc2626, 'glaze', 0xb91c1c, 2);
+  const pepperWarm = dualPaint('glaze', 0xef4444, 'glaze', 0xf97316, 2);
 
   const bushes = [
-    [21, 31, 38],
-    [35, 27, 43],
-    [48, 33, 37],
+    [20, 32, 37, -1],
+    [35, 27, 43, 1],
+    [49, 34, 35, -1],
   ];
   const scale = stage === 'seedling' ? 0.45 : stage === 'flowering' ? 0.78 : 1.0;
 
-  for (const [bx, bz, bushH] of bushes) {
+  for (let b = 0; b < bushes.length; b += 1) {
+    const [bx, bz, bushH, dir] = bushes[b];
     const topY = 10 + Math.round(bushH * scale);
-    sweepPath(g, [[bx, 10, bz], [bx - 2, Math.round((10 + topY) * 0.6), bz + 1], [bx, topY, bz]], 2.6, 1.4, stemGreen);
-    g.ellipsoid(bx, topY - 2, bz, 11.0 * scale + 2, 7.5 * scale + 1.5, 10.0 * scale + 2, (x, y, z) =>
-      y > topY ? leafBright(x, y, z) : leafDark(x, y, z)
-    );
+    // Main curving pepper stalk + two asymmetric lateral forks
+    sweepPath(g, [[bx, 10, bz], [bx + dir * 2, Math.round((10 + topY) * 0.52), bz + 1], [bx - dir * 1, topY - 3, bz]], 2.4, 1.3, stemGreen);
+    sweepPath(g, [[bx + dir * 1, 10 + Math.round(bushH * 0.35 * scale), bz], [bx + dir * 7, topY - 9, bz + 4]], 1.7, 1.0, stemGreen);
+    sweepPath(g, [[bx, 10 + Math.round(bushH * 0.42 * scale), bz], [bx - dir * 6, topY - 7, bz - 4]], 1.7, 1.0, stemGreen);
+
+    // Layered irregular flattened foliage sprays (NO smooth lollipop balls!)
+    const sprays = [
+      [0, -2, 0, 8.2, 4.0, 7.6],
+      [dir * 6, -7, 4, 6.2, 3.3, 5.6],
+      [-dir * 6, -6, -3, 6.0, 3.2, 5.4],
+      [dir * 2, 3, -2, 5.4, 3.0, 5.0],
+      [-dir * 3, -1, 5, 5.2, 2.8, 4.8],
+      [dir * 4, 2, 3, 4.4, 2.4, 4.2],
+    ];
+    const sCount = stage === 'seedling' ? 3 : sprays.length;
+    for (let s = 0; s < sCount; s += 1) {
+      const [ox, oy, oz, rx, ry, rz] = sprays[s];
+      const px = bx + ox * scale;
+      const py = topY + oy * scale;
+      const pz = bz + oz * scale;
+      g.ellipsoid(px, py, pz, rx * scale + 0.8, ry * scale + 0.6, rz * scale + 0.8, (x, y, z) => {
+        if (y > py + ry * scale * 0.35) return leafBright(x, y, z);
+        if (y > py - 0.5) return leafMid(x, y, z);
+        return leafDark(x, y, z);
+      });
+    }
+
     if (stage === 'flowering') {
       for (const [ox, oz] of [[-5, 4], [5, 3], [0, -5]]) {
         g.ellipsoid(bx + ox, topY - 4, bz + oz, 2.0, 1.8, 2.0, 0xfef9c3);
       }
     } else if (stage === 'fruiting') {
-      // Plump ribbed crimson-and-gold lantern peppers hanging beneath foliage boughs!
-      for (const [ox, oy, oz] of [
-        [-6, -8, 5],
-        [6, -9, 4],
-        [0, -10, 7],
-        [-4, -7, -6],
-      ]) {
-        g.box(bx + ox, topY + oy + 3, bz + oz, bx + ox, topY + oy + 6, bz + oz, stemGreen);
-        g.ellipsoid(bx + ox, topY + oy, bz + oz, 3.2, 4.2, 3.2, pepperCrimson);
-        g.set(bx + ox + 1, topY + oy + 1, bz + oz + 2, 0xfef08a);
+      // Crisp tapered crimson/scarlet sunwarm peppers hanging clearly beneath leaf sprays!
+      const peppers = [
+        [-6, -9, 6, 1],
+        [6, -10, 5, -1],
+        [0, -11, 8, 0],
+        [-4, -8, -6, 1],
+        [5, -6, -5, -1],
+      ];
+      for (let p = 0; p < peppers.length; p += 1) {
+        const [ox, oy, oz, lean] = peppers[p];
+        const px = bx + ox;
+        const py = topY + oy;
+        const pz = bz + oz;
+        const pCol = p % 2 === 0 ? pepperCrimson : pepperWarm;
+        // Green calyx stem
+        g.box(px, py + 3, pz, px, py + 6, pz, stemGreen);
+        // Tapered hanging pepper pod
+        sweepPath(g, [[px, py + 3, pz], [px + lean, py - 2, pz + 1], [px + lean * 2, py - 6, pz + 1]], 2.5, 0.9, pCol);
+        g.set(px + 1, py + 1, pz + 2, 0xfef08a);
       }
     }
   }
@@ -1657,6 +1748,13 @@ function buildCoralSeasaltEggplant(id, ctx = {}) {
     badgeHex: 0xf43f5e,
   });
 
+  // Soften sharp 90-degree corners of the coral-stone planter tile (keep front-right plaque intact)
+  for (const [cx0, cz0, cx1, cz1] of [
+    [5, 5, 7, 7], [60, 5, 62, 7], [5, 52, 7, 54],
+  ]) {
+    g.clearBox(cx0, 0, cz0, cx1, 10, cz1);
+  }
+
   // Bleached porous coral-rock outcrops & weathered driftwood support trellis (y = 10..52)
   const coralStone = dualPaint('ashlar', 0xe2e8f0, 'plaster', 0xfda4af, 3);
   const driftwood = paint('timber', 0x7c5c43);
@@ -1669,29 +1767,82 @@ function buildCoralSeasaltEggplant(id, ctx = {}) {
   sweepPath(g, [[17, frameTop - 2, 29], [50, frameTop - 2, 29]], 1.7, 1.7, driftwood);
 
   const seaFoliage = dualPaint('thatch', 0x047857, 'thatch', 0x065f46, 3);
+  const tealLeaf = paint('thatch', 0x0d9488);
   const mintLeaf = paint('thatch', 0x6ee7b7);
-  const coralGradient = (x, y, z) =>
-    y % 5 <= 1 ? paint('glaze', 0xf43f5e)(x, y, z) : paint('glaze', 0x9333ea)(x, y, z);
+  const stemGreen = paint('timber', 0x3b5228);
+  const coralSkin = paint('glaze', 0xf43f5e);
+  const roseSkin = paint('glaze', 0xfb7185);
+  const plumSkin = paint('glaze', 0x9333ea);
+  const coralGradient = (yBase, len) => (x, y, z) => {
+    const t = Math.max(0, Math.min(1, (yBase - y) / len));
+    if (t < 0.34) return plumSkin(x, y, z);
+    if (t < 0.7) return coralSkin(x, y, z);
+    return roseSkin(x, y, z);
+  };
 
-  for (const [bx, bz] of [[25, 29], [42, 30]]) {
-    sweepPath(g, [[bx, 10, bz], [bx, frameTop - 5, bz + 2]], 2.5, 1.5, paint('timber', 0x3b5228));
-    g.ellipsoid(bx, frameTop - 6, bz + 1, 12, 7.5, 11, (x, y, z) => (y > frameTop - 4 ? mintLeaf(x, y, z) : seaFoliage(x, y, z)));
+  const plants = [
+    [24, 29, -1, 0],
+    [43, 30, 1, -2],
+  ];
+  for (let i = 0; i < plants.length; i += 1) {
+    const [bx, bz, dir, hOff] = plants[i];
+    const topY = frameTop - 4 + hOff;
+    // Main arching eggplant stem + side forks draping over driftwood bar
+    sweepPath(g, [[bx, 10, bz], [bx + dir * 2, Math.round((10 + topY) * 0.56), bz + 2], [bx - dir * 1, topY, bz + 1]], 2.4, 1.4, stemGreen);
+    sweepPath(g, [[bx, Math.round((10 + topY) * 0.58), bz + 1], [bx + dir * 7, topY - 8, bz + 5]], 1.7, 1.0, stemGreen);
+    sweepPath(g, [[bx, Math.round((10 + topY) * 0.62), bz + 1], [bx - dir * 7, topY - 6, bz - 4]], 1.7, 1.0, stemGreen);
+
+    // Layered irregular overlapping broad leaf sprays (NO spherical turquoise lollipops!)
+    const sprays = [
+      [0, -3, 1, 9.0, 4.2, 8.2],
+      [dir * 7, -8, 4, 6.8, 3.3, 6.0],
+      [-dir * 7, -7, -3, 6.6, 3.2, 5.8],
+      [-dir * 2, 2, 2, 5.8, 2.8, 5.4],
+      [dir * 3, -1, -5, 5.4, 2.6, 5.0],
+      [dir * 4, 3, 4, 4.6, 2.2, 4.2],
+    ];
+    for (let s = 0; s < sprays.length; s += 1) {
+      const [ox, oy, oz, rx, ry, rz] = sprays[s];
+      const px = bx + ox;
+      const py = topY + oy;
+      const pz = bz + oz;
+      g.ellipsoid(px, py, pz, rx, ry, rz, (x, y, z) => {
+        if (y > py + ry * 0.35) return mintLeaf(x, y, z);
+        if (y > py - 0.5) return tealLeaf(x, y, z);
+        return seaFoliage(x, y, z);
+      });
+    }
+
     if (stage === 'flowering') {
-      for (const ox of [-5, 5]) g.ellipsoid(bx + ox, frameTop - 8, bz + 6, 2.2, 2.0, 2.2, 0xc084fc);
+      for (const ox of [-5, 5]) g.ellipsoid(bx + ox, topY - 6, bz + 6, 2.2, 2.0, 2.2, 0xc084fc);
     } else if (stage === 'fruiting') {
-      // Elongated coral-crimson to royal-purple seasalt eggplants dangling beneath emerald calyces!
-      for (const [ox, oz] of [[-6, 6], [5, 5], [-2, -6], [6, -4]]) {
-        g.ellipsoid(bx + ox, frameTop - 11, bz + oz, 2.4, 1.8, 2.4, mintLeaf);
+      // Plump teardrop coral-rose-to-plum seasalt eggplants dangling beneath emerald calyx caps
+      const fruits = [
+        [-6, -9, 6, 12, 1],
+        [5, -8, 6, 11, -1],
+        [-2, -10, -6, 12, 0],
+        [6, -9, -4, 10, 1],
+      ];
+      for (let f = 0; f < fruits.length; f += 1) {
+        const [ox, oy, oz, len, lean] = fruits[f];
+        const fx = bx + ox;
+        const fy = topY + oy;
+        const fz = bz + oz;
+        // Emerald calyx cap
+        g.ellipsoid(fx, fy, fz, 2.6, 1.8, 2.6, mintLeaf);
+        // Natural teardrop gradient body (wider near bottom)
         sweepPath(
           g,
           [
-            [bx + ox, frameTop - 12, bz + oz],
-            [bx + ox, frameTop - 23, bz + oz + 1],
+            [fx, fy - 1, fz],
+            [fx + lean, fy - Math.round(len * 0.55), fz + 1],
+            [fx + lean, fy - len, fz + 1],
           ],
-          2.2,
-          3.1,
-          coralGradient
+          1.9,
+          3.4,
+          coralGradient(fy - 1, len)
         );
+        g.set(fx + lean + 1, fy - Math.round(len * 0.6), fz + 3, 0xffe4e6);
       }
     }
   }

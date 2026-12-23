@@ -23,6 +23,7 @@ const ORIGIN_Y = -(GRADE * VS);
 
 const MAT_METAL = 'forged_metal';
 const MAT_LAMP = 'emissive_lamp';
+const MAT_RUNE = 'emissive_rune';
 const MAT_ROTOR = 'granary_rotor';
 
 const PLAN_BOUNDS = Object.freeze([14, 146, 28, 146]);
@@ -176,10 +177,11 @@ function sculptGableRoof(g, { x0, x1, z0, z1, plate, rise, over = 5, cover, wall
   fillBox(g, x0 - over, ridgeTop - 1, ridgeZ - 1, x1 + over, ridgeTop + 1, ridgeZ + 1, timber);
 }
 
-function carveOpenWindowZ(g, wx, wy, zWall, dirZ, halfW, height, m, panes, tint = 0xd9eef5) {
+function carveOpenWindowZ(g, wx, wy, zWall, dirZ, halfW, height, m, panes, tint = 0xffe2a4) {
   const zIn = dirZ > 0 ? zWall - 4 : zWall;
   const zOut = dirZ > 0 ? zWall : zWall + 4;
   const zMullion = dirZ > 0 ? zWall - 2 : zWall + 2;
+  const zGlaze = zMullion - dirZ;
   const zFace = dirZ > 0 ? zWall + 1 : zWall - 1;
   const zHood = dirZ > 0 ? zWall + 3 : zWall - 3;
 
@@ -187,6 +189,9 @@ function carveOpenWindowZ(g, wx, wy, zWall, dirZ, halfW, height, m, panes, tint 
     const arch = Math.round((dx * dx) / Math.max(4, halfW * 1.9));
     const topY = wy + height - arch;
     clearRegion(g, wx + dx, wy, zIn - 1, wx + dx, topY, zOut + 1);
+    if (dx > -halfW && dx < halfW) {
+      fillBox(g, wx + dx, wy, zGlaze, wx + dx, topY - 1, zGlaze, 0xffd98a, MAT_RUNE);
+    }
     for (let y = topY + 1; y <= topY + 2; y += 1) {
       fillBox(g, wx + dx, y, Math.min(zWall, zHood), wx + dx, y, Math.max(zWall, zHood), m.trim);
     }
@@ -225,10 +230,11 @@ function carveOpenWindowZ(g, wx, wy, zWall, dirZ, halfW, height, m, panes, tint 
   });
 }
 
-function carveOpenWindowX(g, xWall, wy, wz, dirX, halfD, height, m, panes, tint = 0xd9eef5) {
+function carveOpenWindowX(g, xWall, wy, wz, dirX, halfD, height, m, panes, tint = 0xffe2a4) {
   const xIn = dirX > 0 ? xWall - 4 : xWall;
   const xOut = dirX > 0 ? xWall : xWall + 4;
   const xMullion = dirX > 0 ? xWall - 2 : xWall + 2;
+  const xGlaze = xMullion - dirX;
   const xFace = dirX > 0 ? xWall + 1 : xWall - 1;
   const xHood = dirX > 0 ? xWall + 3 : xWall - 3;
 
@@ -236,6 +242,9 @@ function carveOpenWindowX(g, xWall, wy, wz, dirX, halfD, height, m, panes, tint 
     const arch = Math.round((dz * dz) / Math.max(4, halfD * 1.9));
     const topY = wy + height - arch;
     clearRegion(g, xIn - 1, wy, wz + dz, xOut + 1, topY, wz + dz);
+    if (dz > -halfD && dz < halfD) {
+      fillBox(g, xGlaze, wy, wz + dz, xGlaze, topY - 1, wz + dz, 0xffd98a, MAT_RUNE);
+    }
     for (let y = topY + 1; y <= topY + 2; y += 1) {
       fillBox(g, Math.min(xWall, xHood), y, wz + dz, Math.max(xWall, xHood), y, wz + dz, m.trim);
     }
@@ -316,13 +325,15 @@ function stampGableAtticLouver(stamp, { center, y0, halfU = 6, height = 13 }, m,
 }
 
 // Keep zOut at zEdge - side * 6 so clearRegion (za-1 .. zb+1) stays strictly inside the 5-cell roofSeams perimeter!
-function stampDormerOpenZ(g, cx, plate, zEdge, side, m, panes, tint = 0xd9eef5) {
+function stampDormerOpenZ(g, cx, plate, zEdge, side, m, panes, tint = 0xffe2a4) {
   const zIn = zEdge - side * 17;
   const zOut = zEdge - side * 6;
+  const zGlaze = zOut - side;
   const za = Math.min(zIn, zOut);
   const zb = Math.max(zIn, zOut);
   fillBox(g, cx - 8, plate + 6, za, cx + 8, plate + 19, zb, m.wall);
   clearRegion(g, cx - 5, plate + 9, za - 1, cx + 5, plate + 17, zb + 1);
+  fillBox(g, cx - 5, plate + 9, zGlaze, cx + 5, plate + 17, zGlaze, 0xffd98a, MAT_RUNE);
   fillBox(g, cx, plate + 9, zOut, cx, plate + 17, zOut, m.timber);
   fillBox(g, cx - 5, plate + 13, zOut, cx + 5, plate + 13, zOut, m.timber);
   fillBox(g, cx - 7, plate + 7, zOut, cx + 7, plate + 8, zOut + side, m.trim);
@@ -899,6 +910,45 @@ function _buildRoomKitBase(id = 'c9_blp_windmill_granary_estate', ctx = {}) {
   fillBox(g, 108, GRADE + 7, 17, 115, GRADE + 12, 24, m.silkB);
   fillBox(g, 110, GRADE + 12, 19, 113, GRADE + 14, 22, m.plankWear);
 
+  // SE Courtyard Plinth Cargo Dressing: wooden crates, coopered barrel & tied grain sacks
+  if (!isDistant) {
+    // Low plank pallet on inner SE courtyard corner (x = 157..185, z = 116..130)
+    fillBox(g, 157, GRADE, 116, 185, GRADE + 1, 130, m.timberDark);
+    // Large timber crate with iron corner straps
+    fillBox(g, 158, GRADE + 2, 117, 169, GRADE + 11, 128, m.plank);
+    fillBox(g, 158, GRADE + 2, 117, 169, GRADE + 3, 118, m.timberDark);
+    fillBox(g, 158, GRADE + 10, 117, 169, GRADE + 11, 118, m.timberDark);
+    fillBox(g, 158, GRADE + 2, 127, 169, GRADE + 3, 128, m.timberDark);
+    fillBox(g, 158, GRADE + 10, 127, 169, GRADE + 11, 128, m.timberDark);
+    fillBox(g, 158, GRADE + 2, 117, 159, GRADE + 11, 118, m.iron, MAT_METAL);
+    fillBox(g, 168, GRADE + 2, 127, 169, GRADE + 11, 128, m.iron, MAT_METAL);
+    // Smaller stacked crate slightly offset
+    fillBox(g, 160, GRADE + 12, 119, 167, GRADE + 18, 126, m.plankWear);
+    fillBox(g, 160, GRADE + 12, 119, 167, GRADE + 13, 120, m.timber);
+    fillBox(g, 160, GRADE + 17, 125, 167, GRADE + 18, 126, m.timber);
+    // Two plump tied grain sacks resting beside the crates
+    fillBox(g, 171, GRADE + 2, 119, 177, GRADE + 8, 126, m.silkB);
+    fillBox(g, 172, GRADE + 9, 120, 176, GRADE + 10, 125, m.plankWear);
+    fillBox(g, 173, GRADE + 11, 121, 175, GRADE + 11, 124, m.timber);
+    fillBox(g, 178, GRADE + 2, 121, 184, GRADE + 7, 128, m.silkB);
+    fillBox(g, 179, GRADE + 8, 122, 183, GRADE + 8, 127, m.plankWear);
+    // Coopered oak barrel with forged-iron hoops
+    fillBox(g, 169, GRADE, 108, 174, GRADE + 9, 113, m.plank);
+    fillBox(g, 169, GRADE + 2, 108, 174, GRADE + 2, 113, m.iron, MAT_METAL);
+    fillBox(g, 169, GRADE + 7, 108, 174, GRADE + 7, 113, m.iron, MAT_METAL);
+    fillBox(g, 170, GRADE + 10, 109, 173, GRADE + 10, 112, m.timberDark);
+
+    // Outer SE corner grain-sack & crate pallet (x = 215..230, z = 114..129, clear of south tower door)
+    fillBox(g, 215, GRADE, 115, 230, GRADE + 1, 129, m.timberDark);
+    fillBox(g, 216, GRADE + 2, 117, 224, GRADE + 10, 125, m.plank);
+    fillBox(g, 216, GRADE + 2, 117, 224, GRADE + 3, 125, m.timberDark);
+    fillBox(g, 216, GRADE + 9, 117, 224, GRADE + 10, 125, m.timberDark);
+    fillBox(g, 225, GRADE + 2, 117, 229, GRADE + 7, 123, m.silkB);
+    fillBox(g, 226, GRADE + 8, 118, 228, GRADE + 8, 122, m.plankWear);
+    fillBox(g, 218, GRADE + 2, 126, 225, GRADE + 6, 129, m.silkB);
+    fillBox(g, 219, GRADE + 7, 126, 224, GRADE + 7, 128, m.plankWear);
+  }
+
   // ==========================================================================
   // 9. Enforce Doorway & Stairwell Walkability Clearances BEFORE Rotor Drapes
   // ==========================================================================
@@ -1053,6 +1103,39 @@ function _buildRoomKitBase(id = 'c9_blp_windmill_granary_estate', ctx = {}) {
     footprintMeters: [+((b - a - 9) * VS).toFixed(4), +((d - c - 9) * VS).toFixed(4)],
   };
 
+
+  // Remap any default matte_voxel cells to canonical semantic material keys (zero matte_voxel)
+  const _matteId = g?._matIndexByKey?.get('matte_voxel');
+  if (_matteId && g?.cells) {
+    const _getMat = (k) => {
+      if (!g._matIndexByKey.has(k)) {
+        g.materialKeys.push(k);
+        g._matIndexByKey.set(k, g.materialKeys.length);
+      }
+      return g._matIndexByKey.get(k);
+    };
+    const _ashlarId = _getMat('ashlar');
+    const _plasterId = _getMat('plaster');
+    const _timberId = _getMat('timber');
+    const _tileId = _getMat('tile');
+    const _foliageId = _getMat('foliage');
+    const _stoneId = _getMat('stone');
+    for (let i = 0; i < g.cells.length; i += 1) {
+      const cell = g.cells[i];
+      if (!cell || ((cell >>> 24) & 0xff) !== _matteId) continue;
+      const rgb = cell & 0xffffff;
+      const r = (rgb >> 16) & 255;
+      const gr = (rgb >> 8) & 255;
+      const b = rgb & 255;
+      let nextMat = _ashlarId;
+      if (gr > r + 14 && gr > b + 10) nextMat = _foliageId;
+      else if (r > 195 && gr > 180 && b > 150) nextMat = _plasterId;
+      else if (r > gr + 24 && gr > b + 12) nextMat = _timberId;
+      else if (r > gr + 28 && r > b + 28) nextMat = _tileId;
+      else if (r < 115 && gr < 115 && b < 120) nextMat = _stoneId;
+      g.cells[i] = ((nextMat << 24) | rgb) >>> 0;
+    }
+  }
   const h = finish(id, g, ctx, {
     interiorMeta,
     interiorMode: 'procedural',

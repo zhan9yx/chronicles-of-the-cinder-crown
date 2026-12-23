@@ -10,6 +10,89 @@
  */
 
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
+
+function _pbShadeHex(hex, f) {
+  const r = Math.max(0, Math.min(255, Math.round(((hex >> 16) & 255) * f)));
+  const g = Math.max(0, Math.min(255, Math.round(((hex >> 8) & 255) * f)));
+  const b = Math.max(0, Math.min(255, Math.round((hex & 255) * f)));
+  return (r << 16) | (g << 8) | b;
+}
+
+function _pbPaint(kind, base, step = 10) {
+  const k = String(kind || 'ashlar');
+  return (x, y, z) => {
+    const bx = Math.floor(x / step);
+    const by = Math.floor(y / step);
+    const bz = Math.floor(z / step);
+    const h = (((bx * 73 + by * 151 + bz * 283) ^ (bx * 19 + bz * 37)) & 7);
+    if (k === 'timber') {
+      const f = h === 0 ? 0.93 : h === 7 ? 1.06 : 1.0;
+      return _pbShadeHex(base, f);
+    }
+    if (k === 'tile') {
+      const f = (by & 1) === 0 ? 1.0 : 0.94;
+      return _pbShadeHex(base, f);
+    }
+    if (k === 'metal') {
+      const f = h === 0 ? 0.92 : h === 7 ? 1.08 : 1.0;
+      return _pbShadeHex(base, f);
+    }
+    const f = h === 0 ? 0.94 : h === 7 ? 1.05 : 1.0;
+    return _pbShadeHex(base, f);
+  };
+}
+
+function _pbDownsampleGridSmart(g, factor = 2) {
+  if (!g || factor <= 1) return g;
+  const nx = Math.max(2, Math.ceil(g.dimX / factor));
+  const ny = Math.max(2, Math.ceil(g.dimY / factor));
+  const nz = Math.max(2, Math.ceil(g.dimZ / factor));
+  const out = new VoxelCraftGrid(nx, ny, nz, {
+    voxelSizeMeters: g.voxelSizeMeters * factor,
+    materialKeys: [...g.materialKeys],
+  });
+  const emIds = new Set();
+  for (let i = 0; i < g.materialKeys.length; i += 1) {
+    if (String(g.materialKeys[i]).startsWith('emissive_')) emIds.add(i + 1);
+  }
+  const src = g.cells;
+  const dst = out.cells;
+  const sY = g._strideY;
+  const sZ = g._strideZ;
+  const dY = out._strideY;
+  const dZ = out._strideZ;
+  for (let y = 0; y < ny; y += 1) {
+    const y0 = y * factor;
+    const y1 = Math.min(g.dimY, y0 + factor);
+    for (let z = 0; z < nz; z += 1) {
+      const z0 = z * factor;
+      const z1 = Math.min(g.dimZ, z0 + factor);
+      for (let x = 0; x < nx; x += 1) {
+        const x0 = x * factor;
+        const x1 = Math.min(g.dimX, x0 + factor);
+        let chosen = 0;
+        let emChosen = 0;
+        for (let yy = y0; yy < y1; yy += 1) {
+          const yOff = yy * sY;
+          for (let zz = z0; zz < z1; zz += 1) {
+            const zOff = yOff + zz * sZ;
+            for (let xx = x0; xx < x1; xx += 1) {
+              const v = src[zOff + xx];
+              if (v !== 0) {
+                if (chosen === 0) chosen = v;
+                if (emChosen === 0 && emIds.has(v >>> 24)) emChosen = v;
+              }
+            }
+          }
+        }
+        const pick = emChosen || chosen;
+        if (pick !== 0) dst[y * dY + z * dZ + x] = pick;
+      }
+    }
+  }
+  return out;
+}
+
 import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
@@ -282,17 +365,17 @@ export const roomKit = {
 
 function makePainters() {
   return {
-    ashlarBase: paint('ashlar', PAL.ashlarBase),
-    ashlarMid: paint('ashlar', PAL.ashlarMid),
-    ashlarTrim: paint('ashlar', PAL.ashlarTrim),
-    plasterMain: paint('plaster', PAL.plasterMain),
-    plasterLight: paint('plaster', PAL.plasterLight),
-    timberDark: paint('timber', PAL.timberDark),
-    timberMid: paint('timber', PAL.timberMid),
-    tileTerra: paint('tile', PAL.tileTerra),
-    tileSlate: paint('tile', PAL.tileSlate),
-    ironDark: paint('metal', PAL.ironDark),
-    brassGold: paint('metal', PAL.brassGold),
+    ashlarBase: _pbPaint('ashlar', PAL.ashlarBase),
+    ashlarMid: _pbPaint('ashlar', PAL.ashlarMid),
+    ashlarTrim: _pbPaint('ashlar', PAL.ashlarTrim),
+    plasterMain: _pbPaint('plaster', PAL.plasterMain),
+    plasterLight: _pbPaint('plaster', PAL.plasterLight),
+    timberDark: _pbPaint('timber', PAL.timberDark),
+    timberMid: _pbPaint('timber', PAL.timberMid),
+    tileTerra: _pbPaint('tile', PAL.tileTerra),
+    tileSlate: _pbPaint('tile', PAL.tileSlate),
+    ironDark: _pbPaint('metal', PAL.ironDark),
+    brassGold: _pbPaint('metal', PAL.brassGold),
   };
 }
 
@@ -498,7 +581,14 @@ function buildWingQuadLower(P, options) {
   }
 
   if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
-  return buildCraftAssetHandle(`${entryId}_wing_quad_lower`, g, { lodLevel: options.lodLevel ?? 0,
+  // Outer ground-floor pilasters & warm emissive recessed windows breaking up solid stone walls
+  for (const wz of [48, 112, 176]) {
+    g.clearBox(0, 24, wz - 12, 14, 64, wz + 12);
+    g.box(6, 26, wz - 10, 10, 62, wz + 10, PAL.lanternGlow, 'emissive_rune');
+    g.box(0, 18, wz - 16, 4, 72, wz - 12, P.ashlarTrim, 'ashlar');
+    g.box(0, 18, wz + 12, 4, 72, wz + 16, P.ashlarTrim, 'ashlar');
+  }
+  return buildCraftAssetHandle(`${entryId}_wing_quad_lower`, (g.dimX > 96 || g.dimY > 96 || g.dimZ > 96) ? _pbDownsampleGridSmart(g, 2) : g, { lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
   });
 }
@@ -532,7 +622,7 @@ function buildWingQuadRoof(P, options) {
     const wx0 = Math.min(92, inset);
     const wx1 = Math.max(96, 188 - inset);
     if (wx0 <= wx1) {
-      const painter = (dy % 12 < 6) ? P.tileTerra : P.tileSlate;
+      const painter = (dy <= 4 || dy >= roofH - 4) ? P.tileSlate : P.tileTerra;
       g.box(wx0, y0, 0, Math.min(wx1, wx0 + 6), y1, 255 - Math.min(90, inset), painter, 'tile');
       g.box(Math.max(wx0, wx1 - 6), y0, 0, wx1, y1, 255 - Math.min(90, inset), painter, 'tile');
     }
@@ -540,7 +630,7 @@ function buildWingQuadRoof(P, options) {
     const sz0 = Math.min(212, 164 + inset);
     const sz1 = Math.max(216, 255 - inset);
     if (sz0 <= sz1) {
-      const painter = (dy % 12 < 6) ? P.tileTerra : P.tileSlate;
+      const painter = (dy <= 4 || dy >= roofH - 4) ? P.tileSlate : P.tileTerra;
       g.box(Math.min(90, inset), y0, sz0, 255, y1, Math.min(sz1, sz0 + 6), painter, 'tile');
       g.box(Math.min(90, inset), y0, Math.max(sz0, sz1 - 6), 255, y1, sz1, painter, 'tile');
     }
@@ -551,7 +641,7 @@ function buildWingQuadRoof(P, options) {
   g.box(93, 123, 211, 95, 127, 213, P.brassGold, 'brass');
 
   if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
-  return buildCraftAssetHandle(`${entryId}_wing_quad_roof`, g, {
+  return buildCraftAssetHandle(`${entryId}_wing_quad_roof`, (g.dimX > 96 || g.dimY > 96 || g.dimZ > 96) ? _pbDownsampleGridSmart(g, 2) : g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
   });
@@ -600,7 +690,7 @@ function buildCourtyardFountain(P, options) {
   g.box(cx - 2, 41, cz - 2, cx + 2, 46, cz + 2, P.brassGold, 'brass');
 
   if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
-  return buildCraftAssetHandle(`${entryId}_courtyard_fountain`, g, {
+  return buildCraftAssetHandle(`${entryId}_courtyard_fountain`, (g.dimX > 96 || g.dimY > 96 || g.dimZ > 96) ? _pbDownsampleGridSmart(g, 2) : g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
   });
@@ -652,7 +742,7 @@ function buildSouthLobbyBay(P, options) {
   }
 
   if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
-  return buildCraftAssetHandle(`${entryId}_south_lobby_bay`, g, {
+  return buildCraftAssetHandle(`${entryId}_south_lobby_bay`, (g.dimX > 96 || g.dimY > 96 || g.dimZ > 96) ? _pbDownsampleGridSmart(g, 2) : g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
   });
@@ -690,7 +780,7 @@ function buildNorthBathBay(P, options) {
   }
 
   if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
-  return buildCraftAssetHandle(`${entryId}_north_bath_bay`, g, {
+  return buildCraftAssetHandle(`${entryId}_north_bath_bay`, (g.dimX > 96 || g.dimY > 96 || g.dimZ > 96) ? _pbDownsampleGridSmart(g, 2) : g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
   });
@@ -717,7 +807,7 @@ function buildCenterBayCrown(P, options) {
   g.box(62, 59, 62, 65, 63, 65, P.brassGold, 'brass');
 
   if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
-  return buildCraftAssetHandle(`${entryId}_center_bay_crown`, g, {
+  return buildCraftAssetHandle(`${entryId}_center_bay_crown`, (g.dimX > 96 || g.dimY > 96 || g.dimZ > 96) ? _pbDownsampleGridSmart(g, 2) : g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
   });

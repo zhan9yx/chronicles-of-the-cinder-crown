@@ -1,0 +1,226 @@
+{
+  "packId": "pack_city_and_road_lighting_fixtures",
+  "itemCount": 20,
+  "entries": [
+    {
+      "id": "mc_lit_single_arm_iron_streetlamp",
+      "entryId": "mc_lit_single_arm_iron_streetlamp",
+      "packId": "pack_city_and_road_lighting_fixtures",
+      "category": "prop",
+      "file": "src/content/packs/props/city_and_road_lighting_fixtures/mc_lit_single_arm_iron_streetlamp.js",
+      "voxelSizeM": 0.025,
+      "mountMode": "ground_minY_0",
+      "lightSocketsCount": 1,
+      "vfxAnchorsCount": 0
+    },
+    {
+      "id": "mc_lit_arched_boulevard_streetlamp",
+      "entryId": "mc_lit_arched_boulevard_streetlamp",
+      "packId": "pack_city_and_road_lighting_fixtures",
+      "category": "prop",
+      "file": "src/content/packs/props/city_and_road_lighting_fixtures/mc_lit_arched_boulevard_streetlamp.js",
+      "voxelSizeM": 0.025,
+      "mountMode": "ground_minY_0",
+      "lightSocketsCount": 2,
+      "vfxAnchorsCount": 0
+    },
+    {
+      "id": "mc_lit_harbor_stone_bollard_lamp",
+      "entryId": "mc_lit_harbor_stone_bollard_lamp",
+      "packId": "pack_city_and_road_lighting_fixtures",
+      "category": "prop",
+      "file": "src/content/packs/props/city_and_road_lighting_fixtures/mc_lit_harbor_stone_bollard_lamp.js",
+      "voxelSizeM": 0.025,
+      "mountMode": "ground_minY_0",
+      "lightSocketsCount": 1,
+      "vfxAnchorsCount": 0
+    },
+    {
+      "id": "mc_lit_harbor_tall_beacon_pillar",
+      "entryId": "mc_lit_harbor_tall_beacon_pillar",
+      "packId": "pack_city_and_road_lighting_fixtures",
+      "category": "prop",
+      "file": "src/content/packs/props/city_and_road_lighting_fixtures/mc_lit_harbor_tall_beacon_pillar.js",
+      "voxelSizeM": 0.03125,
+      "mountMode": "ground_minY_0",
+      "lightSocketsCount": 1,
+      "vfxAnchorsCount": 0
+    },
+    {
+      "id": "mc_lit_eave_bracket_wall_sconce",
+      "entryId": "mc_lit_eave_bracket_wall_sconce",
+      "packId": "pack_city_and_road_lighting_fixtures",
+      "category": "prop",
+      "file": "src/content/packs/props/city_and_road_lighting_fixtures/mc_lit_eave_bracket_wall_sconce.js",
+      "voxelSizeM": 0.025,
+      "mountMode": "wall_mount_flush_z0",
+      "lightSocketsCount": 1,
+      "vfxAnchorsCount": 0
+    },
+    {
+      "id": "mc_lit_tavern_brass_wall_lantern",
+      "entryId": "mc_lit_tavern_brass_wall_lantern",
+      "packId": "pack_city_and_road_lighting_fixtures",
+      "category": "prop",
+      "file": "src/content/packs/props/city_and_road_lighting_fixtures/mc_lit_tavern_brass_wall_lantern.js",
+      "voxelSizeM": 0.025,
+      "mountMode": "wall_mount_flush_z0",
+      "lightSocketsCount": 1,
+      "vfxAnchorsCount": 0
+    },
+    {
+      "id": "mc_lit_plaza_tripod_iron_brazier",
+      "entryId": "mc_lit_plaza_tripod_iron_brazier",
+      "packId": "pack_city_and_road_lighting_fixtures",
+      "category": "prop",
+      "file": "src/content/packs/props/city_and_road_lighting_fixtures/mc_lit_plaza_tripod_iron_brazier.js",
+      "voxelSizeM": 0.025,
+      "mountMode": "ground_minY_0",
+      "lightSocketsCount": 1,
+      "vfxAnchorsCount": 1
+    },
+    {
+      "id": "mc_lit_gatehouse_stone_fire_bowl",
+      "entryId": "mc_lit_gatehouse_stone_fire_bowl",
+      "packId": "pack_city_and_road_lighting_fixtures",
+      "category": "prop",
+      "file": "src/content/packs/props/city_and_road_lighting_fixtures/mc_lit_gatehouse_stone_fire_bowl.js",
+      "voxelSizeM": 0.025,
+      "mountMode": "ground_minY_0",
+      "lightSocketsCount": 1,
+      "vfxAnchorsCount": 1
+    },
+    {
+      "id": "mc_lit_market_catenary_lantern_span",
+      "entryId": "mc_lit_market_catenary_lantern_span",
+      "packId": "pack_city_and_road_lighting_fixtures",
+      "category": "prop",
+      "file": "src/content/packs/props/city_and_road_lighting_fixtures/mc_lit_market_catenary_lantern_span.js",
+      "voxelSizeM": 0.03125,
+      "mountMode": "ground_minY_0",
+      "lightSocketsCount": 5,
+      "vfxAnchorsCount": 0
+    },
+    {
+      "id": "mc_lit_glowing_tavern_sign_post",
+      "entryId": "mc_lit_glowing_tavern_sign_post",
+      "packId": "pack_city_and_road_lighting_fixtures",
+      "category": "prop",
+      "file": "src/content/packs/props/city_and_road_lighting_fixtures/mc_lit_glowing_tavern_sign_post.js",
+      "voxelSizeM": 0.025,
+      "mountMode": "ground_minY_0",
+      "lightSocketsCount": 1,
+      "vfxAnchorsCount": 0
+    },
+    {
+      "id": "mc_lit_glowing_apothecary_sign_post",
+      "entryId": "mc_lit_glowing_apothecary_sign_post",
+      "packId": "pack_city_and_road_lighting_fixtures",
+      "category": "prop",
+      "file": "src/content/packs/props/city_and_road_lighting_fixtures/mc_lit_glowing_apothecary_sign_post.js",
+      "voxelSizeM": 0.025,
+      "mountMode": "ground_minY_0",
+      "lightSocketsCount": 1,
+      "vfxAnchorsCount": 0
+    },
+    {
+      "id": "mc_lit_glowing_smithy_sign_post",
+      "entryId": "mc_lit_glowing_smithy_sign_post",
+      "packId": "pack_city_and_road_lighting_fixtures",
+      "category": "prop",
+      "file": "src/content/packs/props/city_and_road_lighting_fixtures/mc_lit_glowing_smithy_sign_post.js",
+      "voxelSizeM": 0.025,
+      "mountMode": "ground_minY_0",
+      "lightSocketsCount": 1,
+      "vfxAnchorsCount": 0
+    },
+    {
+      "id": "mc_lit_bridge_parapet_stone_lamp",
+      "entryId": "mc_lit_bridge_parapet_stone_lamp",
+      "packId": "pack_city_and_road_lighting_fixtures",
+      "category": "prop",
+      "file": "src/content/packs/props/city_and_road_lighting_fixtures/mc_lit_bridge_parapet_stone_lamp.js",
+      "voxelSizeM": 0.025,
+      "mountMode": "ground_minY_0",
+      "lightSocketsCount": 1,
+      "vfxAnchorsCount": 0
+    },
+    {
+      "id": "mc_lit_roadside_milestone_lantern",
+      "entryId": "mc_lit_roadside_milestone_lantern",
+      "packId": "pack_city_and_road_lighting_fixtures",
+      "category": "prop",
+      "file": "src/content/packs/props/city_and_road_lighting_fixtures/mc_lit_roadside_milestone_lantern.js",
+      "voxelSizeM": 0.025,
+      "mountMode": "ground_minY_0",
+      "lightSocketsCount": 1,
+      "vfxAnchorsCount": 0
+    },
+    {
+      "id": "mc_lit_wilderness_trail_cairn_lantern",
+      "entryId": "mc_lit_wilderness_trail_cairn_lantern",
+      "packId": "pack_city_and_road_lighting_fixtures",
+      "category": "prop",
+      "file": "src/content/packs/props/city_and_road_lighting_fixtures/mc_lit_wilderness_trail_cairn_lantern.js",
+      "voxelSizeM": 0.025,
+      "mountMode": "ground_minY_0",
+      "lightSocketsCount": 1,
+      "vfxAnchorsCount": 0
+    },
+    {
+      "id": "mc_lit_cottage_doorstep_post_lamp",
+      "entryId": "mc_lit_cottage_doorstep_post_lamp",
+      "packId": "pack_city_and_road_lighting_fixtures",
+      "category": "prop",
+      "file": "src/content/packs/props/city_and_road_lighting_fixtures/mc_lit_cottage_doorstep_post_lamp.js",
+      "voxelSizeM": 0.025,
+      "mountMode": "ground_minY_0",
+      "lightSocketsCount": 1,
+      "vfxAnchorsCount": 0
+    },
+    {
+      "id": "mc_lit_dockside_crane_storm_lantern",
+      "entryId": "mc_lit_dockside_crane_storm_lantern",
+      "packId": "pack_city_and_road_lighting_fixtures",
+      "category": "prop",
+      "file": "src/content/packs/props/city_and_road_lighting_fixtures/mc_lit_dockside_crane_storm_lantern.js",
+      "voxelSizeM": 0.025,
+      "mountMode": "ground_minY_0",
+      "lightSocketsCount": 1,
+      "vfxAnchorsCount": 0
+    },
+    {
+      "id": "mc_lit_town_square_fourway_lamp_clock",
+      "entryId": "mc_lit_town_square_fourway_lamp_clock",
+      "packId": "pack_city_and_road_lighting_fixtures",
+      "category": "prop",
+      "file": "src/content/packs/props/city_and_road_lighting_fixtures/mc_lit_town_square_fourway_lamp_clock.js",
+      "voxelSizeM": 0.025,
+      "mountMode": "ground_minY_0",
+      "lightSocketsCount": 4,
+      "vfxAnchorsCount": 0
+    },
+    {
+      "id": "mc_lit_camp_stake_oil_lantern",
+      "entryId": "mc_lit_camp_stake_oil_lantern",
+      "packId": "pack_city_and_road_lighting_fixtures",
+      "category": "prop",
+      "file": "src/content/packs/props/city_and_road_lighting_fixtures/mc_lit_camp_stake_oil_lantern.js",
+      "voxelSizeM": 0.025,
+      "mountMode": "ground_minY_0",
+      "lightSocketsCount": 1,
+      "vfxAnchorsCount": 0
+    },
+    {
+      "id": "mc_lit_canal_quay_ring_lamp_post",
+      "entryId": "mc_lit_canal_quay_ring_lamp_post",
+      "packId": "pack_city_and_road_lighting_fixtures",
+      "category": "prop",
+      "file": "src/content/packs/props/city_and_road_lighting_fixtures/mc_lit_canal_quay_ring_lamp_post.js",
+      "voxelSizeM": 0.025,
+      "mountMode": "ground_minY_0",
+      "lightSocketsCount": 1,
+      "vfxAnchorsCount": 0
+    }
+  ]
+}

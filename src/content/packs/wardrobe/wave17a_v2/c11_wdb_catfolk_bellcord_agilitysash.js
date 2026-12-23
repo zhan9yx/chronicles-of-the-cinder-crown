@@ -105,8 +105,17 @@ export function build(options = {}) {
       // High tail-arch lift over center back (sa < 0)
       const tailLift = sa < -0.5 ? Math.round((-sa - 0.5) * 6.0) : 0;
       const py = y + tailLift;
-      const braid = (Math.floor(i * 0.5) + y) % 3;
-      const colFn = braid === 0 ? cCrim : (braid === 1 ? cInd : cGold);
+      // Clean banded weave: indigo border stripes, rich crimson body, subtle diagonal gold braid
+      const bandY = y - 18;
+      let colFn;
+      if (bandY === 0 || bandY === 6) {
+        colFn = ((Math.floor(i * 0.25) + bandY) % 8 === 0) ? cGold : cInd;
+      } else if (bandY === 1 || bandY === 5) {
+        colFn = ((Math.floor(i * 0.5) % 4) === 0) ? cGold : cCrimD;
+      } else {
+        const diagGold = ((Math.floor(i * 0.35) + bandY) % 10) === 0;
+        colFn = diagGold ? cGold : (bandY === 3 ? cCrim : cCrimD);
+      }
 
       for (let t = 0; t <= 2.0; t += 0.65) {
         const px = cx + ca * (rx - t);
@@ -116,22 +125,39 @@ export function build(options = {}) {
     }
   }
 
-  // Front dangling braided cord knot & square mute-toggle brass bell
-  for (let y = 9; y <= 20; y += 1) {
-    const px = cx - 2.5 + Math.sin(y * 0.4) * 0.6;
-    const pz = cz + 14.2;
-    plot(px, y, pz, y % 2 === 0 ? cCrim(px, y, pz) : cGold(px, y, pz), 1);
+  // Front dangling braided cord knot & sculpted rounded hollow/flared brass bell
+  const bellX = cx - 2.5;
+  const bellZ = cz + 14.5;
+  for (let y = 11; y <= 20; y += 1) {
+    const px = bellX + Math.sin(y * 0.4) * 0.35;
+    const pz = cz + 13.8 + (20 - y) * 0.08;
+    plot(px, y, pz, y % 3 === 0 ? cGold(px, y, pz) : cCrim(px, y, pz), 1);
   }
-  for (let dy = -2; dy <= 2; dy += 1) {
-    for (let dx = -2; dx <= 2; dx += 1) {
-      for (let dz = -1; dz <= 1; dz += 1) {
-        const bx = cx - 2.5 + dx;
-        const by = 8 + dy;
-        const bz = cz + 14.8 + dz;
-        plot(bx, by, bz, cBrass(bx, by, bz), 3);
+  // Suspension loop cap directly meeting the cord
+  plot(bellX, 10, bellZ, cBrass(bellX, 10, bellZ), 3);
+  // Rounded bell dome & flared hollow lip (y = 5..9)
+  const bellProfile = [
+    { y: 9, rOut: 1.5, rIn: -1 },
+    { y: 8, rOut: 2.1, rIn: -1 },
+    { y: 7, rOut: 2.4, rIn: 1.1 },
+    { y: 6, rOut: 2.9, rIn: 1.6 },
+    { y: 5, rOut: 3.2, rIn: 2.1 },
+  ];
+  for (const row of bellProfile) {
+    for (let dz = -4; dz <= 4; dz += 1) {
+      for (let dx = -4; dx <= 4; dx += 1) {
+        const r = Math.hypot(dx, dz);
+        if (r > row.rOut || r < row.rIn) continue;
+        const bx = bellX + dx;
+        const bz = bellZ + dz;
+        plot(bx, row.y, bz, row.y === 5 ? cGold(bx, row.y, bz) : cBrass(bx, row.y, bz), 3);
       }
     }
   }
+  // Central brass clapper bead suspended inside the hollow flared mouth
+  plot(bellX, 7, bellZ, cBrass(bellX, 7, bellZ), 3);
+  plot(bellX, 6, bellZ, cBrass(bellX, 6, bellZ), 3);
+  plot(bellX, 5, bellZ, cGold(bellX, 5, bellZ), 3);
 
   // Secondary tassel hanging beside bell
   for (let y = 7; y <= 19; y += 1) {

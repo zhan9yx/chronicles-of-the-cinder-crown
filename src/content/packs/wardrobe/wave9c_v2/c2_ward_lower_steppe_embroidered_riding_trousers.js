@@ -1,14 +1,12 @@
 /**
  * @file src/content/packs/wardrobe/wave9c_v2/c2_ward_lower_steppe_embroidered_riding_trousers.js
- * Wave-9C V2 Handcrafted Lower Outfit (G-OPT1, L2): Steppe Embroidered Riding Trousers.
- * Tailored riding thighs, closed crotch gusset, suede inner-thigh patches, outer stripe, mid-calf tucked boot cuffs.
- * Zero three imports. Lazy build export. Zero U+00B7/emoji.
+ * Wave-27B Hero Wearable v3: Steppe Embroidered Riding Trousers.
+ * Tailored cavalry riding thighs, suede-toned inner leg reinforcement, diamond side stripe, fur-trimmed tucked cuffs.
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
-  makeScaledPaint,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
   normalizeHexNumber,
@@ -17,19 +15,21 @@ import {
 } from '../../../../avatar/HumanoidBodyCage.js';
 
 const PANTS_ID = 'c2_ward_lower_steppe_embroidered_riding_trousers';
+const PANTS_LABEL = 'Steppe Embroidered Riding Trousers';
 const UNIT = 0.01;
-const GAP = 0.022;
-const MAT_LIST = Object.freeze(['fabric', 'leather', 'silk', 'brass']);
+const GAP = 0.024;
+const MAT_LIST = Object.freeze(['fabric', 'silk', 'brass', 'fur']);
 const SAFE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: PANTS_ID,
   entryId: PANTS_ID,
-  label: 'Steppe Embroidered Riding Trousers',
+  label: PANTS_LABEL,
   labelZh: '草原绣纹骑行长裤',
   hostSlot: 'lower_outfit',
   slot: 'lower_outfit',
+  mountSlot: 'outer_bottom',
   mountSlots: Object.freeze(['outer_bottom']),
   layer: 2,
   layerToken: 'L2',
@@ -46,7 +46,7 @@ export const ASSET_ENTRY = Object.freeze({
   coverageMask: Object.freeze(['HIP', 'THIGH_L', 'THIGH_R', 'CALF_L', 'CALF_R']),
   preserveMask: SAFE,
   declaredOpenings: Object.freeze(['waist', 'ankle.L', 'ankle.R']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/wardrobe/mastercraftPart1.js',
@@ -54,101 +54,300 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function pantsPalette(opts) {
-  const s = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
-  const indigo = normalizeHexNumber(s.primary, 0x2c3b54);
-  const suede = normalizeHexNumber(s.leather, 0x6b4a32);
-  const red = normalizeHexNumber(s.secondary, 0xb83c2f);
-  const gold = normalizeHexNumber(s.accent, 0xe0b24e);
+function resolvePalette(opts) {
+  const src = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
+  const indigo = normalizeHexNumber(src.primary, 0x2a3b58);
+  const vermilion = normalizeHexNumber(src.secondary, 0xb8382c);
+  const brass = normalizeHexNumber(src.accent, 0xd8ad4a);
+  const patch = normalizeHexNumber(src.patch, 0x6c4c34);
+  const fur = normalizeHexNumber(src.trim, 0xd8cfc0);
   return {
     primary: hexNumberToString(indigo),
-    secondary: hexNumberToString(red),
-    accent: hexNumberToString(gold),
-    metal: hexNumberToString(gold),
-    leather: hexNumberToString(suede),
-    raw: { indigo, indigoDk: scaleLinearHex(indigo, 0.62), suede, red, gold },
+    secondary: hexNumberToString(vermilion),
+    accent: hexNumberToString(brass),
+    metal: hexNumberToString(brass),
+    raw: {
+      indigo,
+      indigoHi: scaleLinearHex(indigo, 1.18),
+      indigoLo: scaleLinearHex(indigo, 0.72),
+      indigoDeep: scaleLinearHex(indigo, 0.56),
+      patch,
+      patchLo: scaleLinearHex(patch, 0.76),
+      vermilion,
+      vermilionLo: scaleLinearHex(vermilion, 0.74),
+      brass,
+      brassLo: scaleLinearHex(brass, 0.75),
+      fur,
+      furLo: scaleLinearHex(fur, 0.80),
+    },
   };
 }
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = pantsPalette(o);
+function shadeBlock(baseHex, x, y, z, hiFactor = 1.10, loFactor = 0.86) {
+  const h = (((x >> 1) * 73856093) ^ ((y >> 1) * 19349663) ^ ((z >> 1) * 83492791)) & 3;
+  if (h === 0) return scaleLinearHex(baseHex, hiFactor);
+  if (h === 3) return scaleLinearHex(baseHex, loFactor);
+  return baseHex;
+}
 
-  const g = new VoxelCraftGrid(48, 78, 42, { voxelSizeMeters: UNIT, materialKeys: MAT_LIST });
-  const cMain = makeScaledPaint('silk', pal.raw.indigo, UNIT, { blendBase: 0.45 });
-  const cDark = makeScaledPaint('silk', pal.raw.indigoDk, UNIT, { blendBase: 0.48 });
-  const cSuede = makeScaledPaint('timber', pal.raw.suede, UNIT, { blendBase: 0.42 });
-  const cRed = makeScaledPaint('silk', pal.raw.red, UNIT, { blendBase: 0.38 });
-  const cGold = makeScaledPaint('metal', pal.raw.gold, UNIT, { blendBase: 0.30 });
+function lerpNum(a, b, t) {
+  return a + (b - a) * t;
+}
 
-  const cx = 24;
-  const cz = 21;
-  const put = (x, y, z, col, m) => {
+function generateWearable(options = {}) {
+  const pal = resolvePalette(options);
+  const c = pal.raw;
+  const byBone = {
+    pelvis: [],
+    'thigh.L': [],
+    'thigh.R': [],
+    'shin.L': [],
+    'shin.R': [],
+  };
+  const used = new Set();
+
+  function addVox(x, y, z, colorHex, material, bone, region) {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (ix >= 2 && ix < 46 && iy >= 2 && iy < 76 && iz >= 2 && iz < 40) g.set(ix, iy, iz, col, m);
-  };
+    if (iy < 0) return;
+    const key = `${ix},${iy},${iz}`;
+    if (used.has(key)) return;
+    used.add(key);
+    byBone[bone].push({
+      x: ix,
+      y: iy,
+      z: iz,
+      color: colorHex >>> 0,
+      material,
+      bone,
+      region,
+    });
+  }
 
-  // Smooth contoured pelvis waistband & hollow hip yoke (y = 53..72)
-  for (let y = 53; y <= 72; y += 1) {
-    const f = (y - 53) / 19;
-    const hipCurve = Math.sin(f * Math.PI) * 1.1;
-    const rx = 17.6 + hipCurve - f * 0.8;
-    const rz = 14.2 + hipCurve * 0.8 - f * 0.6;
-    for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
+  // 1. Pelvis waistband & embroidered steppe sash (y = 89..99)
+  for (let y = 89; y <= 99; y += 1) {
+    const frac = (y - 89) / 10;
+    const stepFlare = y <= 92 ? (92 - y) * 0.45 : 0;
+    const rxIn = 18.6 - frac * 0.6 + stepFlare * 0.5;
+    const rzIn = 11.4 - frac * 0.4 + stepFlare;
+    const rxOut = rxIn + 1.8;
+    const rzOut = rzIn + 1.8;
+    const cx = -0.5;
+    const cz = -1.0;
+
+    for (let z = Math.floor(cz - rzOut - 1); z <= Math.ceil(cz + rzOut + 1); z += 1) {
+      for (let x = Math.floor(cx - rxOut - 1); x <= Math.ceil(cx + rxOut + 1); x += 1) {
         const dx = x - cx;
         const dz = z - cz;
-        const outer = (dx / rx) ** 2 + (dz / rz) ** 2;
-        if (outer > 1.0) continue;
-        const inner = (dx / (rx - 2.3)) ** 2 + (dz / (rz - 2.3)) ** 2;
-        if (inner < 1.0) continue;
-        const isCord = y >= 70;
-        const isFrontSeam = y <= 60 && dz > 0 && Math.abs(dx) <= 1.4 && (rx - Math.abs(dx)) > 2;
-        put(x, y, z, isCord ? cGold(x, y, z) : (isFrontSeam ? cSuede(x, y, z) : (dz < 0 ? cDark(x, y, z) : cMain(x, y, z))), isCord ? 4 : (isFrontSeam ? 2 : 1));
+        const dOut = Math.abs(dx / rxOut) ** 4 + Math.abs(dz / rzOut) ** 4;
+        if (dOut > 1.0) continue;
+        const dIn = Math.abs(dx / rxIn) ** 4 + Math.abs(dz / rzIn) ** 4;
+        if (dIn < 1.0) continue;
+
+        let col = shadeBlock(dz < -2 ? c.indigoLo : c.indigo, x, y, z);
+        let mat = 'fabric';
+        if (y >= 98) {
+          col = shadeBlock(c.fur, x, y, z, 1.06, 0.88);
+          mat = 'fur';
+        } else if (y === 94 || y === 95 || y === 96) {
+          const buckle = dz > 5 && Math.abs(dx) <= 2.6;
+          if (buckle) {
+            col = shadeBlock(c.brass, x, y, z, 1.12, 0.82);
+            mat = 'brass';
+          } else {
+            const zig = (Math.abs(Math.round(dx)) + y) % 4 === 0;
+            col = zig ? c.brass : shadeBlock(c.vermilion, x, y, z);
+            mat = zig ? 'brass' : 'silk';
+          }
+        } else if (y === 93 || y === 97) {
+          col = shadeBlock(c.brassLo, x, y, z);
+          mat = 'brass';
+        }
+        addVox(x, y, z, col, mat, 'pelvis', 'waistband');
       }
     }
   }
 
-  // Tapered mid-calf tucked-for-boots riding legs with smooth curved Y-bifurcation (width <= 0.39m)
-  for (const sgn of [-1, 1]) {
-    const legX = cx + sgn * 8.6;
-    for (let y = 6; y <= 58; y += 1) {
-      const u = (58 - y) / 52;
-      const billow = u < 0.5 ? Math.sin((u / 0.5) * Math.PI) * 1.3 : 0;
-      const topJoin = y > 51 ? (y - 51) / 7 : 0;
-      const rxOuter = 8.1 + billow - u * 3.1 + topJoin * 0.9;
-      const rxInner = Math.max(4.4, Math.min(6.4, (7.4 + billow * 0.3 - u * 2.5) - topJoin * 0.8));
-      const rz = 8.2 + billow * 0.6 - u * 3.0 + topJoin * 3.2;
-      for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-        for (let x = Math.floor(legX - Math.max(rxOuter, rxInner) - 1); x <= Math.ceil(legX + Math.max(rxOuter, rxInner) + 1); x += 1) {
-          const dx = x - legX;
-          const dz = z - cz;
-          const isMedial = sgn * dx < 0;
-          // Smooth organic medial arch keeps midline open and hollow with zero square punch
-          const rxUse = isMedial ? rxInner : rxOuter;
-          const normR = Math.hypot(dx / rxUse, dz / rz);
-          if (normR > 1.0) continue;
-          const rxInWall = Math.max(1.8, rxUse - 2.0);
-          const rzInWall = Math.max(1.8, rz - 2.0);
-          if (Math.hypot(dx / rxInWall, dz / rzInWall) < 1.0) continue;
-          if (y >= 54 && isMedial && Math.hypot((x - cx) / 2.2, dz / 10.5) < 1.0) continue;
-          const isInnerSuede = isMedial && Math.abs(dx) > rxUse * 0.32 && y >= 24 && y <= 55;
-          const isOuterStripe = !isMedial && Math.abs(dx) > rxUse * 0.65 && Math.abs(dz) <= 1.6;
-          const isCuff = y <= 10;
-          if (isCuff) put(x, y, z, cRed(x, y, z), 3);
-          else if (isInnerSuede) put(x, y, z, cSuede(x, y, z), 2);
-          else if (isOuterStripe) put(x, y, z, (y % 4 < 2) ? cRed(x, y, z) : cGold(x, y, z), (y % 4 < 2) ? 3 : 4);
-          else put(x, y, z, cMain(x, y, z), 1);
+  // 2. Left & Right Thighs (y = 45..88) with bloused riding cut & suede-toned inner patch
+  for (const side of [-1, 1]) {
+    const bone = side < 0 ? 'thigh.L' : 'thigh.R';
+    const region = side < 0 ? 'thigh_left' : 'thigh_right';
+    const xBase = side < 0 ? -0.5 : 0.0;
+
+    for (let y = 45; y <= 88; y += 1) {
+      const t = (y - 45) / 43; // 0 = knee, 1 = hip
+      const ridePuff = Math.sin(t * Math.PI) * 1.4;
+      const legCx = side < 0 ? lerpNum(-11.5, -9.2, t) : lerpNum(10.5, 8.2, t);
+      const legCz = lerpNum(0.8, -0.5, t);
+      const outerExtra = 2.0 + ridePuff;
+      const rxIn = lerpNum(6.8, 10.2, t) + ridePuff * 0.45;
+      const rzIn = lerpNum(7.6, 11.2, t) + ridePuff * 0.3;
+      const rxOut = rxIn + 1.8;
+      const rzOut = rzIn + 1.8;
+
+      for (let z = Math.floor(legCz - rzOut - 2); z <= Math.ceil(legCz + rzOut + 2); z += 1) {
+        for (let x = Math.floor(legCx - rxOut - 2); x <= Math.ceil(legCx + rxOut + 2); x += 1) {
+          if (side < 0 && x >= 0) continue;
+          if (side > 0 && x < 0) continue;
+
+          const dx = x - legCx;
+          const dz = z - legCz;
+          const isMedial = side * dx < 0;
+          const rxUseOut = isMedial ? rxOut : rxOut + (outerExtra * 0.2);
+          const rxUseIn = isMedial ? rxIn : rxIn;
+          const dOut = Math.abs(dx / rxUseOut) ** 4 + Math.abs(dz / rzOut) ** 4;
+          if (dOut > 1.0) continue;
+          const dIn = Math.abs(dx / rxUseIn) ** 4 + Math.abs(dz / rzIn) ** 4;
+          if (dIn < 1.0) continue;
+
+          if (Math.abs(x - xBase) < 1.0 && y < 74) continue;
+
+          const isOuterStripe = !isMedial && Math.abs(dz) <= 1.8;
+          const isInnerPatch = isMedial && y >= 50 && y <= 82 && Math.abs(dx) >= rxUseIn * 0.42;
+          const isKneeSeam = y === 45 || y === 46;
+
+          let col = shadeBlock(dz < -2 ? c.indigoLo : c.indigo, x, y, z);
+          let mat = 'fabric';
+          if (isKneeSeam) {
+            col = shadeBlock(c.vermilionLo, x, y, z);
+            mat = 'silk';
+          } else if (isOuterStripe) {
+            const diamond = ((Math.abs(Math.round(dz)) + Math.abs((y % 6) - 3)) === 2);
+            if (diamond) {
+              col = shadeBlock(c.brass, x, y, z, 1.12, 0.84);
+              mat = 'brass';
+            } else {
+              col = shadeBlock(c.vermilion, x, y, z);
+              mat = 'silk';
+            }
+          } else if (isInnerPatch) {
+            col = shadeBlock(c.patch, x, y, z, 1.08, 0.82);
+            mat = 'fabric';
+          } else if ((Math.abs(x) & 3) === 0 && dz > 1) {
+            col = c.indigoHi;
+          }
+          addVox(x, y, z, col, mat, bone, region);
         }
       }
     }
   }
 
+  // 3. Left & Right Shins (y = 20..44) tucked into embroidered riding boot cuffs
+  for (const side of [-1, 1]) {
+    const bone = side < 0 ? 'shin.L' : 'shin.R';
+    const region = side < 0 ? 'shin_left' : 'shin_right';
+
+    for (let y = 20; y <= 44; y += 1) {
+      const t = (y - 20) / 24; // 0 = lower calf cuff, 1 = knee
+      const legCx = side < 0 ? lerpNum(-12.2, -11.5, t) : lerpNum(11.2, 10.5, t);
+      const legCz = lerpNum(-3.8, 0.8, t);
+      const calfBulge = (y >= 26 && y <= 38) ? 1.4 : 0.4;
+      const rxIn = lerpNum(6.0, 6.6, t) + calfBulge;
+      const rzIn = lerpNum(6.2, 7.0, t) + calfBulge;
+      const rxOut = rxIn + 1.8;
+      const rzOut = rzIn + 1.8;
+
+      for (let z = Math.floor(legCz - rzOut - 1); z <= Math.ceil(legCz + rzOut + 1); z += 1) {
+        for (let x = Math.floor(legCx - rxOut - 1); x <= Math.ceil(legCx + rxOut + 1); x += 1) {
+          const dx = x - legCx;
+          const dz = z - legCz;
+          const dOut = Math.abs(dx / rxOut) ** 4 + Math.abs(dz / rzOut) ** 4;
+          if (dOut > 1.0) continue;
+          const dIn = Math.abs(dx / rxIn) ** 4 + Math.abs(dz / rzIn) ** 4;
+          if (dIn < 1.0) continue;
+
+          const isOuterStripe = side * dx > 0 && Math.abs(dz) <= 1.6;
+          const isCuff = y <= 24;
+          const isFurLip = y === 25;
+
+          let col = shadeBlock(c.indigo, x, y, z);
+          let mat = 'fabric';
+          if (isFurLip) {
+            col = shadeBlock(c.fur, x, y, z, 1.06, 0.88);
+            mat = 'fur';
+          } else if (isCuff) {
+            const stud = !isOuterStripe && (y === 22) && side * dx > 2.5 && Math.abs(dz) <= 1.0;
+            col = stud ? c.brass : shadeBlock(c.vermilion, x, y, z);
+            mat = stud ? 'brass' : 'silk';
+          } else if (isOuterStripe) {
+            const chevron = (y + Math.abs(Math.round(dz))) % 4 === 0;
+            col = chevron ? c.brass : shadeBlock(c.vermilionLo, x, y, z);
+            mat = chevron ? 'brass' : 'silk';
+          } else if (y < 29) {
+            col = shadeBlock(c.indigoDeep, x, y, z);
+          }
+          addVox(x, y, z, col, mat, bone, region);
+        }
+      }
+    }
+  }
+
+  const wearableParts = Object.entries(byBone)
+    .filter(([, voxels]) => voxels.length > 0)
+    .map(([bone, voxels]) => ({ bone, voxels }));
+
+  return {
+    wearable: {
+      id: PANTS_ID,
+      name: PANTS_LABEL,
+      voxelSizeMeters: UNIT,
+      hostSlot: 'lower_outfit',
+      rigSchema: 'voxel_v3_wearable',
+      cageId: 'body_cage_8head_v1',
+      mountSlot: 'outer_bottom',
+      layer: 2,
+      occludesBodyRegions: [],
+      wearableParts,
+    },
+    pal,
+  };
+}
+
+function buildGridFromWearable(wearable, lodLevel = 0) {
+  const all = [];
+  for (const part of wearable.wearableParts) {
+    for (const v of part.voxels) all.push(v);
+  }
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const v of all) {
+    if (v.x < minX) minX = v.x;
+    if (v.x > maxX) maxX = v.x;
+    if (v.y < minY) minY = v.y;
+    if (v.y > maxY) maxY = v.y;
+    if (v.z < minZ) minZ = v.z;
+    if (v.z > maxZ) maxZ = v.z;
+  }
+  const pad = 2;
+  const g = new VoxelCraftGrid(
+    maxX - minX + 1 + pad * 2,
+    maxY - minY + 1 + pad * 2,
+    maxZ - minZ + 1 + pad * 2,
+    { voxelSizeMeters: UNIT, materialKeys: MAT_LIST },
+  );
+  const matIdx = {};
+  MAT_LIST.forEach((m, i) => { matIdx[m] = i + 1; });
+
+  for (const v of all) {
+    if (lodLevel >= 1 && (v.y & 1)) continue;
+    const gx = v.x - minX + pad;
+    const gy = v.y - minY + pad;
+    const gz = v.z - minZ + pad;
+    g.set(gx, gy, gz, v.color >>> 0, matIdx[v.material] || 1);
+  }
+  return g;
+}
+
+export function buildVisual(options = {}) {
+  const o = options && typeof options === 'object' ? options : {};
+  const { wearable, pal } = generateWearable(o);
+  if (o.mode === 'wearable') {
+    return wearable;
+  }
+  const lod = o.lodLevel ?? o.lod ?? 0;
+  const g = buildGridFromWearable(wearable, lod >= 1 ? 1 : 0);
   const handle = buildCraftAssetHandle(PANTS_ID, g, {
-    lodLevel: lod,
+    lodLevel: lod >= 1 ? 1 : 0,
     id: PANTS_ID,
     entryId: PANTS_ID,
     slot: 'lower_outfit',
@@ -163,6 +362,7 @@ export function build(options = {}) {
   });
   return {
     ...handle,
+    wearable,
     grid: g,
     materialKeys: MAT_LIST,
     dyePalette: pal,
@@ -171,5 +371,5 @@ export function build(options = {}) {
   };
 }
 
-export const buildVisual = build;
+export const build = buildVisual;
 export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };

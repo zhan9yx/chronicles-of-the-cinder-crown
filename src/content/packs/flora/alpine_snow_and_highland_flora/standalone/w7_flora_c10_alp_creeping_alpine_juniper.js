@@ -120,80 +120,125 @@ export function build(id = entryId, ctx = {}) {
 
   const cx = 42, cz = 39;
 
-  // Irregular asymmetric fractured granite outcrop (NO circular puck base)
-  g.ellipsoid(cx - 12, 4.5, cz - 3, 14, 7.5, 11, rockDark, 'stone');
-  g.ellipsoid(cx - 17, 10.5, cz - 5, 11, 8.2, 9, rockLight, 'stone');
-  g.ellipsoid(cx + 6, 3.0, cz + 7, 11, 4.8, 9, rockDark, 'stone');
-  g.ellipsoid(cx - 2, 2.5, cz - 11, 9, 4.5, 8, rockLight, 'stone');
-  g.ellipsoid(cx - 14, 16.5, cz - 4, 9.5, 3.6, 8.2, snowTop, 'stone');
+  // Irregular asymmetric fractured granite outcrop & sloping ledges hugging the creeping branches
+  g.ellipsoid(cx - 12, 4.5, cz - 3, 14.5, 7.5, 11.5, rockDark, 'stone');
+  g.ellipsoid(cx - 17, 10.5, cz - 5, 11.2, 8.0, 9.2, rockLight, 'stone');
+  g.ellipsoid(cx + 8, 3.2, cz + 6, 13.0, 4.8, 10.5, rockDark, 'stone');
+  g.ellipsoid(cx + 18, 2.2, cz + 2, 9.0, 3.4, 7.5, rockLight, 'stone');
+  g.ellipsoid(cx + 14, 2.0, cz + 14, 8.5, 3.0, 6.8, rockDark, 'stone');
+  g.ellipsoid(cx - 2, 2.5, cz - 11, 10.5, 4.5, 8.5, rockLight, 'stone');
+  g.ellipsoid(cx + 14, 2.4, cz - 14, 8.2, 3.2, 6.6, rockDark, 'stone');
+  g.ellipsoid(cx - 23, 2.2, cz + 10, 7.5, 3.4, 6.5, rockLight, 'stone');
+  g.ellipsoid(cx - 22, 2.0, cz - 12, 7.2, 3.0, 6.2, rockDark, 'stone');
+  // Irregular wind-drifted snow shelf on peak granite crag
+  g.ellipsoid(cx - 15, 16.4, cz - 4.5, 8.5, 2.8, 6.8, snowTop, 'stone');
+  g.ellipsoid(cx - 11.5, 15.6, cz - 2.5, 5.2, 2.0, 4.4, snowTop, 'stone');
 
-  // Grounded flared woody roots gripping down into soil/rock at y = 0
-  const rootAnchors = [
-    [[cx - 14, 15, cz - 4], [cx - 22, 6, cz + 3], [cx - 28, 0.8, cz + 8]],
-    [[cx - 12, 13, cz - 6], [cx - 16, 5, cz - 14], [cx - 19, 0.8, cz - 20]],
-    [[cx - 9, 12, cz + 2], [cx - 2, 5, cz + 9], [cx + 4, 0.8, cz + 14]],
-  ];
-  for (const rpts of rootAnchors) {
-    strand(g, rpts, barkDeep, 2.1, 'bark');
+  // Helper: irregular wind-drifted snow cap with varying thickness & asymmetric tail (no flat circular discs)
+  function placeSnowDrift(sx, sy, sz, rx, ryBase, rz) {
+    const x0 = Math.max(2, Math.floor(sx - rx - 1));
+    const x1 = Math.min(g.dimX - 3, Math.ceil(sx + rx + 1));
+    const z0 = Math.max(2, Math.floor(sz - rz - 1));
+    const z1 = Math.min(g.dimZ - 3, Math.ceil(sz + rz + 1));
+    for (let z = z0; z <= z1; z += 1) {
+      const nz = (z - sz) / Math.max(1, rz);
+      for (let x = x0; x <= x1; x += 1) {
+        const nx = (x - sx) / Math.max(1, rx);
+        const warp = Math.sin(x * 0.55 + z * 0.35) * 0.28 + Math.cos(z * 0.65 - x * 0.25) * 0.22;
+        const d = nx * nx + nz * nz + warp;
+        if (d > 0.92) continue;
+        // Windward crest thicker on -X side, feathered thin drift on +X side
+        const windBias = Math.max(0.25, 0.95 - nx * 0.45);
+        const h = Math.max(0.8, (1.0 - d) * ryBase * windBias + (rnd() - 0.35) * 0.6);
+        const iy0 = Math.max(1, Math.floor(sy - 0.6));
+        const iy1 = Math.min(g.dimY - 2, Math.round(sy + h));
+        for (let y = iy0; y <= iy1; y += 1) {
+          g.set(x, y, z, snowTop, 'foliage');
+        }
+      }
+    }
   }
 
-  // Five sinuous prostrate krummholz juniper trunks hugging the crag slope
+  // Grounded flared woody roots gripping down into the fractured rock at y = 0
+  const rootAnchors = [
+    [[cx - 14, 15, cz - 4], [cx - 21, 7, cz + 3], [cx - 27, 1.2, cz + 9]],
+    [[cx - 12, 13, cz - 6], [cx - 16, 5.5, cz - 14], [cx - 19, 1.0, cz - 19]],
+    [[cx - 9, 12, cz + 2], [cx - 2, 5.5, cz + 9], [cx + 4, 1.0, cz + 14]],
+  ];
+  for (const rpts of rootAnchors) {
+    strand(g, rpts, barkDeep, 2.2, 'bark');
+  }
+
+  // Five sinuous gnarled prostrate krummholz juniper trunks sprawling & hugging the rock down to the ground
   const limbs = [
-    [[cx - 14, 16, cz - 5], [cx - 2, 13, cz - 3], [cx + 14, 10, cz - 1], [cx + 28, 7.5, cz + 2]],
-    [[cx - 12, 14, cz + 4], [cx + 1, 12, cz + 8], [cx + 16, 9, cz + 14], [cx + 27, 6.5, cz + 18]],
-    [[cx - 10, 16, cz - 10], [cx + 3, 15, cz - 14], [cx + 17, 11.5, cz - 17], [cx + 25, 8.5, cz - 20]],
-    [[cx - 16, 13, cz + 2], [cx - 24, 10, cz + 10], [cx - 31, 6.5, cz + 16]],
-    [[cx - 15, 15, cz - 6], [cx - 23, 11.5, cz - 14], [cx - 29, 8.5, cz - 18]],
+    [[cx - 14, 15.5, cz - 5], [cx - 2, 11.5, cz - 3], [cx + 12, 7.2, cz - 1], [cx + 22, 4.2, cz + 1], [cx + 28, 2.5, cz + 2]],
+    [[cx - 12, 13.5, cz + 4], [cx + 1, 10.0, cz + 8], [cx + 14, 6.2, cz + 13], [cx + 23, 3.6, cz + 16], [cx + 27, 2.2, cz + 18]],
+    [[cx - 10, 15.0, cz - 10], [cx + 3, 12.2, cz - 14], [cx + 15, 7.5, cz - 16], [cx + 22, 4.2, cz - 18], [cx + 25, 2.6, cz - 20]],
+    [[cx - 16, 12.5, cz + 2], [cx - 22, 7.5, cz + 8], [cx - 27, 3.8, cz + 13], [cx - 31, 2.2, cz + 16]],
+    [[cx - 15, 14.0, cz - 6], [cx - 21, 8.8, cz - 12], [cx - 26, 4.8, cz - 16], [cx - 29, 2.6, cz - 18]],
   ];
 
   for (let li = 0; li < limbs.length; li++) {
     const pts = limbs[li];
-    strand(g, pts, li % 2 === 0 ? barkRusset : barkDeep, 2.4, 'bark');
-    // Ground every limb end cleanly with an anchor root or rock contact
-    const [lx, ly, lz] = pts[pts.length - 2];
-    strand(g, [[lx, ly, lz], [lx + 1, 1.0, lz + 1]], barkDeep, 1.35, 'bark');
+    strand(g, pts, li % 2 === 0 ? barkRusset : barkDeep, 2.35, 'bark');
 
     for (let pi = 1; pi < pts.length; pi++) {
       const [px, py, pz] = pts[pi];
       const puffs = lod1 ? 3 : 5;
       for (let k = 0; k < puffs; k++) {
         const ang = rnd() * Math.PI * 2;
-        const ox = Math.cos(ang) * (2.5 + rnd() * 4.5);
-        const oz = Math.sin(ang) * (2.5 + rnd() * 4.5);
-        const rx = 5.5 + rnd() * 3.8;
-        const ry = 2.8 + rnd() * 2.0;
-        const pyOff = py + 2.4 + (rnd() - 0.3) * 2.4;
-        g.ellipsoid(px + ox, pyOff, pz + oz, rx, ry, rx * 0.9, k === 0 ? needleShade : k % 2 === 0 ? needleMid : needleBright, 'foliage');
-        if (k % 2 === 0) {
-          g.ellipsoid(px + ox, pyOff + ry * 0.62, pz + oz, rx * 0.72, 1.35, rx * 0.65, snowTop, 'foliage');
+        const ox = Math.cos(ang) * (2.2 + rnd() * 4.2);
+        const oz = Math.sin(ang) * (2.0 + rnd() * 3.8);
+        // Varied oblong asymmetric needle-pad profiles (not uniform round cushions)
+        const aspect = 0.65 + rnd() * 0.72;
+        const rx = (5.0 + rnd() * 3.6) * (k % 2 === 0 ? 1.15 : 0.9);
+        const rz = rx * aspect;
+        const ry = 2.4 + rnd() * 2.4;
+        const pyOff = py + 2.0 + (rnd() - 0.35) * 2.2;
+        g.ellipsoid(px + ox, pyOff, pz + oz, rx, ry, rz, k === 0 ? needleShade : k % 2 === 0 ? needleMid : needleBright, 'foliage');
+        // Irregular wind-drifted snow caps offset asymmetrically, leaving dark needles exposed
+        if (k === 1 || (k === 3 && rnd() > 0.35)) {
+          placeSnowDrift(
+            px + ox - (rnd() * 1.4 - 0.4),
+            pyOff + ry * 0.68,
+            pz + oz + (rnd() - 0.5) * 1.2,
+            rx * (0.58 + rnd() * 0.24),
+            1.4 + rnd() * 1.4,
+            rz * (0.52 + rnd() * 0.24),
+          );
         }
       }
       if (!lod1) {
-        g.ellipsoid(px + 3, py + 1.5, pz + 3.5, 1.4, 1.4, 1.4, berryBlue, 'blossom');
-        g.ellipsoid(px - 2.5, py + 1.2, pz - 3.0, 1.2, 1.2, 1.2, berryBlue, 'blossom');
+        g.ellipsoid(px + 3, py + 1.5, pz + 3.5, 1.35, 1.35, 1.35, berryBlue, 'blossom');
+        g.ellipsoid(px - 2.5, py + 1.2, pz - 3.0, 1.15, 1.15, 1.15, berryBlue, 'blossom');
       }
     }
   }
 
-  // Thick gnarled braced leader crest rising over the granite peak (zero fragile 1-voxel twig)
-  strand(g, [[cx - 14, 16, cz - 5], [cx - 9, 25, cz - 3], [cx - 2, 33, cz - 1], [cx + 6, 36, cz + 1]], barkRusset, 2.8, 'bark');
-  strand(g, [[cx - 8, 16, cz + 1], [cx - 5, 24, cz], [cx - 1, 31, cz]], barkDeep, 2.1, 'bark');
-  const crestNodes = [[cx - 4, 31, cz - 2, 8.8, 4.4], [cx + 4, 35, cz + 1, 9.4, 4.6], [cx + 10, 32, cz + 3, 7.6, 3.9]];
-  for (const [kx, ky, kz, kr, kry] of crestNodes) {
-    g.ellipsoid(kx, ky, kz, kr, kry, kr * 0.88, needleMid, 'foliage');
-    g.ellipsoid(kx + 1, ky + kry * 0.68, kz, kr * 0.76, 1.5, kr * 0.7, snowTop, 'foliage');
+  // Thick gnarled braced leader crest rising over the granite peak
+  strand(g, [[cx - 14, 15.5, cz - 5], [cx - 9, 24.5, cz - 3], [cx - 2, 32, cz - 1], [cx + 6, 35.5, cz + 1]], barkRusset, 2.8, 'bark');
+  strand(g, [[cx - 8, 15.5, cz + 1], [cx - 5, 23.5, cz], [cx - 1, 30.5, cz]], barkDeep, 2.1, 'bark');
+  const crestNodes = [
+    [cx - 4, 30.5, cz - 2, 8.6, 4.2, 6.8],
+    [cx + 4, 34.5, cz + 1, 9.2, 4.8, 7.6],
+    [cx + 10, 31.5, cz + 3, 7.4, 3.6, 6.0],
+  ];
+  for (const [kx, ky, kz, kr, kry, krz] of crestNodes) {
+    g.ellipsoid(kx, ky, kz, kr, kry, krz, needleMid, 'foliage');
+    placeSnowDrift(kx - 1.0, ky + kry * 0.72, kz + 0.4, kr * 0.68, 2.2, krz * 0.64);
   }
 
-  // Wave-22C: denser creeping conifer needle pads anchored across branches
+  // Denser creeping conifer needle pads anchored across sprawling branches
   const jCount = lod1 ? 10 : 22;
   for (let ji = 0; ji < jCount; ji++) {
     const ja = (ji / jCount) * Math.PI * 2 + (rnd() - 0.5) * 0.3;
     const jr = 4 + rnd() * 14;
     const jx = Math.max(5, Math.min(g.dimX - 6, g.dimX * 0.5 + Math.cos(ja) * jr));
     const jz = Math.max(5, Math.min(g.dimZ - 6, g.dimZ * 0.5 + Math.sin(ja) * jr));
-    const jy = 5 + rnd() * 16;
-    g.ellipsoid(jx, jy, jz, 3.6 + rnd() * 2.4, 2.0 + rnd() * 1.2, 3.4 + rnd() * 2.2, ji % 3 === 0 ? needleBright : needleMid, 'foliage_leaf');
+    const jy = 5 + rnd() * 13;
+    g.ellipsoid(jx, jy, jz, 3.6 + rnd() * 2.6, 1.8 + rnd() * 1.4, 3.0 + rnd() * 2.2, ji % 3 === 0 ? needleBright : needleMid, 'foliage_leaf');
   }
+  g.pruneFloatingVoxels({ policy: 'ground' });
   return finish(id, g, ctx);
 }
 

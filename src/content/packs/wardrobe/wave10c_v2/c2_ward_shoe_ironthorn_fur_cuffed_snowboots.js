@@ -1,43 +1,53 @@
 /**
  * @file src/content/packs/wardrobe/wave10c_v2/c2_ward_shoe_ironthorn_fur_cuffed_snowboots.js
- * Wave-10C V2 Handcrafted Paired Footwear (G-OPT1, L3): Ironthorn Fur-Cuffed Snowboots.
- * Thick lugged tread soles, iron toe caps, plush wolf-fur cuffed mid-calf shafts, grounded flush at y=0 (2 balanced components).
+ * Wave-27B Hero Wearable v3 (G-OPT1, L3): Ironthorn Fur-Cuffed Snowboots.
+ * Thick lugged tread soles, riveted iron toe caps, plush wolf-fur cuffed mid-calf shafts,
+ * grounded flush at y=0 (2 balanced components).
+ * Zero three imports. Lazy build export. Zero U+00B7/emoji.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
-import { normalizeHexNumber, scaleLinearHex, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+} from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import {
+  normalizeHexNumber,
+  scaleLinearHex,
+  hexNumberToString,
+} from '../../../../avatar/HumanoidBodyCage.js';
 
-const SNB_ID = 'c2_ward_shoe_ironthorn_fur_cuffed_snowboots';
-const V = 0.01;
-const OFF = 0.038;
-const MATS = Object.freeze(['leather', 'fur', 'iron']);
-const KEEP = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const SNOW_ID = 'c2_ward_shoe_ironthorn_fur_cuffed_snowboots';
+const SCALE = 0.01;
+const CLEAR = 0.036;
+const SNOW_MATS = Object.freeze(['fabric', 'fur', 'iron', 'timber']);
+const PRESERVE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: SNB_ID,
-  entryId: SNB_ID,
+  schemaVersion: 3,
+  id: SNOW_ID,
+  entryId: SNOW_ID,
   label: 'Ironthorn Fur-Cuffed Snowboots',
   labelZh: '铁荆毛领雪地厚靴',
   hostSlot: 'footwear_shoes',
   slot: 'footwear_shoes',
+  mountSlot: 'footwear',
   mountSlots: Object.freeze(['foot.L', 'foot.R']),
   layer: 3,
   layerToken: 'L3',
-  shellOffsetMeters: OFF,
-  clearanceM: OFF,
+  shellOffsetMeters: CLEAR,
+  clearanceM: CLEAR,
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
-  voxelSizeMeters: V,
-  materialId: 'leather',
+  voxelSizeMeters: SCALE,
+  materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze(['shin.L', 'shin.R', 'foot.L', 'foot.R']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['FOOT_L', 'FOOT_R']),
-  preserveMask: KEEP,
+  preserveMask: PRESERVE,
   declaredOpenings: Object.freeze(['calf.L', 'calf.R']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'fabric']),
   expectedConnectedComponents: 2,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/wardrobe/garmentCatalog.js',
@@ -45,97 +55,235 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function snowPalette(o) {
+function resolveSnowPalette(o) {
   const s = o?.dyePalette && typeof o.dyePalette === 'object' ? o.dyePalette : {};
-  const hide = normalizeHexNumber(s.leather, 0x3b2c26);
-  const fur = normalizeHexNumber(s.secondary, 0xcac3b6);
-  const iron = normalizeHexNumber(s.metal, 0x5c636d);
+  const hide = normalizeHexNumber(s.primary, 0x3b2c26);
+  const fur = normalizeHexNumber(s.secondary, 0xd4cdc0);
+  const iron = normalizeHexNumber(s.metal, 0x616873);
+  const sole = scaleLinearHex(hide, 0.48);
   return {
     primary: hexNumberToString(hide),
     secondary: hexNumberToString(fur),
     accent: hexNumberToString(iron),
     metal: hexNumberToString(iron),
-    leather: hexNumberToString(hide),
-    raw: { hide, sole: scaleLinearHex(hide, 0.45), fur, iron },
+    fabric: hexNumberToString(hide),
+    raw: { hide, fur, iron, sole },
   };
 }
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = snowPalette(o);
-  const g = new VoxelCraftGrid(50, 40, 38, { voxelSizeMeters: V, materialKeys: MATS });
-  const cHide = makeScaledPaint('timber', pal.raw.hide, V, { blendBase: 0.42 });
-  const cSole = makeScaledPaint('timber', pal.raw.sole, V, { blendBase: 0.50 });
-  const cFur = makeScaledPaint('fur', pal.raw.fur, V, { blendBase: 0.38 });
-  const cIron = makeScaledPaint('metal', pal.raw.iron, V, { blendBase: 0.25 });
+function bandNoise(hex, x, y, z) {
+  const s = ((x >> 1) * 19 + (y >> 1) * 41 + (z >> 1) * 29) & 3;
+  return scaleLinearHex(hex, [0.90, 0.97, 1.03, 1.11][s]);
+}
 
-  for (const sgn of [-1, 1]) {
-    const cx = 25 + sgn * 12.0;
-    // Heavy lugged snow sole grounded at y=0..2 with subtle waist
-    for (let z = 6; z <= 31; z += 1) {
-      const f = (z - 6) / 25;
-      const hw = f < 0.28 ? 4.4 : f < 0.50 ? 3.8 : f < 0.78 ? 4.9 : Math.max(2.1, 4.9 - (f - 0.78) * 11.0);
-      const tread = z % 3 === 0;
-      for (let x = Math.floor(cx - hw); x <= Math.ceil(cx + hw); x += 1) {
-        if (tread || f < 0.26 || f > 0.74) g.set(x, 0, z, cSole(x, 0, z), 1);
-        g.set(x, 1, z, cSole(x, 1, z), 1);
-        g.set(x, 2, z, cSole(x, 2, z), 1);
-      }
-    }
-    // Rounded insulated leather vamp with forged iron toe-plate
-    for (let z = 7; z <= 31; z += 1) {
-      const f = (z - 7) / 24;
-      const hw = f < 0.28 ? 4.2 : f < 0.50 ? 3.6 : f < 0.78 ? 4.6 : Math.max(1.8, 4.6 - (f - 0.78) * 10.5);
-      const maxY = f > 0.62 ? Math.round(9.5 * (1 - ((f - 0.62) / 0.38) ** 1.3) + 3) : 13;
-      const isToeCap = f > 0.78;
-      for (let y = 2; y <= maxY; y += 1) {
-        for (let x = Math.floor(cx - hw); x <= Math.ceil(cx + hw); x += 1) {
-          // Keep the rear heel counter fully solid and watertight from z=7..10; only hollow the footwell interior
-          if (Math.abs(x - cx) < hw - 1.7 && y < maxY - 1 && z > 10 && z < 28) continue;
-          const isHeelCap = z <= 9 && y <= 8 && (Math.abs(x - cx) >= hw - 1.2 || y <= 5 || z <= 7);
-          const col = isToeCap ? cIron(x, y, z) : isHeelCap ? cSole(x, y, z) : cHide(x, y, z);
-          const mat = isToeCap ? 3 : 1;
-          g.set(x, y, z, col, mat);
+// Per-y left body span [minX, maxX, minZ, maxZ]
+function footBoxL(y) {
+  const rows = [
+    [-18, -7, -8, 16], [-18, -7, -8, 17], [-18, -7, -8, 17], [-18, -7, -8, 16],
+    [-18, -8, -8, 15], [-17, -8, -8, 12], [-17, -8, -8, 9], [-16, -8, -7, 7],
+    [-16, -9, -7, 4], [-16, -9, -7, 3], [-16, -9, -6, 2], [-16, -9, -6, 1],
+  ];
+  return rows[y];
+}
+
+function shinBoxL(y) {
+  if (y === 12) return [-15, -9, -6, 2];
+  if (y === 13) return [-15, -9, -6, 1];
+  if (y <= 15) return [-16, -9, -6, 0];
+  if (y <= 20) return [-16, -9, -7, 0];
+  if (y <= 25) return [-16, -8, -8, 0];
+  if (y === 26) return [-17, -8, -9, 0];
+  if (y <= 29) return [-17, -8, -9, 1];
+  if (y <= 32) return [-17, -7, -8, 1];
+  return [-17, -7, -8, 2];
+}
+
+function mirrorIfRight(b, right) {
+  return right ? [-1 - b[1], -1 - b[0], b[2], b[3]] : b;
+}
+
+function buildOneSnowboot(right, raw) {
+  const store = new Map();
+  const fBone = right ? 'foot.R' : 'foot.L';
+  const sBone = right ? 'shin.R' : 'shin.L';
+  const fReg = right ? 'foot_R' : 'foot_L';
+  const sReg = right ? 'shin_R' : 'shin_L';
+
+  const emit = (x, y, z, col, mat, bone, region) => {
+    if (y < 0) return;
+    store.set(`${x}|${y}|${z}`, { x, y, z, color: bandNoise(col, x, y, z), material: mat, bone, region });
+  };
+
+  // Chunky insulated foot shell (y=0..11) with wide lugged snow welt
+  for (let y = 0; y <= 11; y += 1) {
+    const [bx0, bx1, bz0, bz1] = mirrorIfRight(footBoxL(y), right);
+    const pad = y <= 3 ? 3 : 2;
+    const ox0 = bx0 - pad;
+    const ox1 = bx1 + pad;
+    const oz0 = bz0 - pad;
+    const oz1 = bz1 + pad;
+    for (let z = oz0; z <= oz1; z += 1) {
+      for (let x = ox0; x <= ox1; x += 1) {
+        if (x >= bx0 && x <= bx1 && z >= bz0 && z <= bz1) continue;
+        // Deep winter lugged tread cutouts on bottom layer
+        if (y === 0 && (Math.abs(z) % 3 === 1) && x > ox0 && x < ox1) continue;
+        const isSole = y <= 2;
+        const isHeelCap = z <= bz0 - 1 && y <= 7;
+        const isToeBand = z >= bz1 + 1 && y >= 3 && y <= 6;
+        let mat = 'fabric';
+        let col = raw.hide;
+        if (isSole) {
+          mat = 'timber';
+          col = raw.sole;
+        } else if (isToeBand) {
+          mat = 'iron';
+          col = raw.iron;
+        } else if (isHeelCap) {
+          mat = 'timber';
+          col = raw.sole;
         }
-      }
-    }
-    // Mid-calf leather shaft topped with thick rounded wolf-fur cuff (y=11..35)
-    for (let y = 11; y <= 35; y += 1) {
-      const isCuff = y >= 27;
-      const bulge = isCuff ? Math.sin(((y - 27) / 8) * Math.PI) * 1.8 : 0;
-      const rx = (isCuff ? 6.8 : 5.2) + bulge;
-      const rz = (isCuff ? 7.2 : 5.6) + bulge;
-      const cz = 13.5;
-      for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-        for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
-          const dx = x - cx;
-          const dz = z - cz;
-          if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-          if ((dx / (rx - 2.1)) ** 2 + (dz / (rz - 2.1)) ** 2 < 1.0) continue;
-          const isBuckle = y >= 22 && y <= 24 && sgn * dx > rx * 0.5 && Math.abs(dz) <= 1.5;
-          g.set(x, y, z, isCuff ? cFur(x, y, z) : isBuckle ? cIron(x, y, z) : cHide(x, y, z), isCuff ? 2 : isBuckle ? 3 : 1);
-        }
+        emit(x, y, z, col, mat, fBone, fReg);
       }
     }
   }
 
-  const handle = buildCraftAssetHandle(SNB_ID, g, {
-    lodLevel: lod,
-    id: SNB_ID,
-    entryId: SNB_ID,
-    slot: 'footwear_shoes',
-    hostSlot: 'footwear_shoes',
-    mountSlots: ['foot.L', 'foot.R'],
-    layer: 3,
-    shellOffsetMeters: OFF,
-    clearanceM: OFF,
-    optTier: 'G-OPT1',
-    materialId: 'leather',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: V },
-  });
-  return { ...handle, grid: g, materialKeys: MATS, dyePalette: pal, garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: V }, meta: { ...ASSET_ENTRY, voxelSizeMeters: V } };
+  // Rounded bulbous iron toe bumper extending beyond z=17 (z=18..22)
+  const b1 = mirrorIfRight(footBoxL(1), right);
+  const fcx = Math.round(0.5 * (b1[0] + b1[1]));
+  for (let z = 18; z <= 22; z += 1) {
+    const hw = z <= 19 ? 5 : (z === 20 ? 5 : (z === 21 ? 4 : 3));
+    const maxY = z <= 19 ? 7 : (z === 20 ? 6 : (z === 21 ? 5 : 4));
+    for (let y = 0; y <= maxY; y += 1) {
+      for (let x = fcx - hw; x <= fcx + hw; x += 1) {
+        if (y === 0 && z === 22 && Math.abs(x - fcx) > 2) continue;
+        const mat = y <= 1 ? 'timber' : 'iron';
+        const col = y <= 1 ? raw.sole : raw.iron;
+        emit(x, y, z, col, mat, fBone, fReg);
+      }
+    }
+  }
+
+  // Wide mid-calf shaft (y=12..25) with strap + iron buckle, topped by thick plush wolf-fur cuff (y=26..35)
+  for (let y = 12; y <= 35; y += 1) {
+    const [bx0, bx1, bz0, bz1] = mirrorIfRight(shinBoxL(y), right);
+    const inCuff = y >= 26;
+    const puff = inCuff ? Math.round(Math.sin(((y - 26) / 9) * Math.PI) * 2.2) : 0;
+    const padX = inCuff ? 3 + puff : 2;
+    const padZ = inCuff ? 3 + puff : 2;
+    const ox0 = bx0 - padX;
+    const ox1 = bx1 + padX;
+    const oz0 = bz0 - padZ;
+    const oz1 = bz1 + padZ;
+    const cx = 0.5 * (bx0 + bx1);
+    const cz = 0.5 * (bz0 + bz1);
+    const rx = (ox1 - ox0) * 0.5 + 0.4;
+    const rz = (oz1 - oz0) * 0.5 + 0.4;
+
+    for (let z = oz0; z <= oz1; z += 1) {
+      for (let x = ox0; x <= ox1; x += 1) {
+        if (x >= bx0 && x <= bx1 && z >= bz0 && z <= bz1) continue;
+        const nx = (x - cx) / rx;
+        const nz = (z - cz) / rz;
+        if (nx * nx + nz * nz > 1.15) continue;
+
+        let mat = 'fabric';
+        let col = raw.hide;
+        if (inCuff) {
+          mat = 'fur';
+          col = raw.fur;
+        } else if (y >= 20 && y <= 22) {
+          const isBuckle = (right ? x >= ox1 - 1 : x <= ox0 + 1) && Math.abs(z - cz) <= 1.6;
+          mat = isBuckle ? 'iron' : 'timber';
+          col = isBuckle ? raw.iron : raw.sole;
+        }
+        emit(x, y, z, col, mat, sBone, sReg);
+      }
+    }
+  }
+
+  return [...store.values()];
 }
 
-export const buildVisual = build;
+export function buildVisual(options = {}) {
+  const o = options && typeof options === 'object' ? options : {};
+  const pal = resolveSnowPalette(o);
+  const left = buildOneSnowboot(false, pal.raw);
+  const right = buildOneSnowboot(true, pal.raw);
+
+  const footL = left.filter((v) => v.bone === 'foot.L');
+  const shinL = left.filter((v) => v.bone === 'shin.L');
+  const footR = right.filter((v) => v.bone === 'foot.R');
+  const shinR = right.filter((v) => v.bone === 'shin.R');
+
+  const wearable = {
+    id: SNOW_ID,
+    name: 'Ironthorn Fur-Cuffed Snowboots',
+    voxelSizeMeters: SCALE,
+    hostSlot: 'footwear_shoes',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'footwear',
+    layer: 3,
+    occludesBodyRegions: [],
+    wearableParts: [
+      { bone: 'foot.L', voxels: footL },
+      { bone: 'shin.L', voxels: shinL },
+      { bone: 'foot.R', voxels: footR },
+      { bone: 'shin.R', voxels: shinR },
+    ],
+  };
+
+  if (o.mode === 'wearable') return wearable;
+
+  const allVoxels = [...footL, ...shinL, ...footR, ...shinR];
+  const lodLevel = Number(o.lodLevel ?? o.lod ?? 0);
+  let lx = Infinity; let ly = Infinity; let lz = Infinity;
+  let hx = -Infinity; let hy = -Infinity; let hz = -Infinity;
+  for (const v of allVoxels) {
+    if (v.x < lx) lx = v.x;
+    if (v.y < ly) ly = v.y;
+    if (v.z < lz) lz = v.z;
+    if (v.x > hx) hx = v.x;
+    if (v.y > hy) hy = v.y;
+    if (v.z > hz) hz = v.z;
+  }
+  const matLUT = new Map(SNOW_MATS.map((m, i) => [m, i + 1]));
+  const g = new VoxelCraftGrid(hx - lx + 3, hy - ly + 3, hz - lz + 3, {
+    voxelSizeMeters: SCALE,
+    materialKeys: [...SNOW_MATS],
+  });
+  for (const v of allVoxels) {
+    if (lodLevel >= 1 && (v.y & 1)) continue;
+    g.set(v.x - lx + 1, v.y - ly + 1, v.z - lz + 1, v.color, matLUT.get(v.material) || 1);
+  }
+
+  const handle = buildCraftAssetHandle(SNOW_ID, g, {
+    lodLevel,
+    id: SNOW_ID,
+    entryId: SNOW_ID,
+    slot: 'footwear_shoes',
+    hostSlot: 'footwear_shoes',
+    mountSlot: 'footwear',
+    layer: 3,
+    shellOffsetMeters: CLEAR,
+    clearanceM: CLEAR,
+    optTier: 'G-OPT1',
+    materialId: 'fabric',
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: SCALE },
+  });
+  return {
+    ...handle,
+    wearable,
+    grid: g,
+    materialKeys: SNOW_MATS,
+    dyePalette: pal,
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: SCALE },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: SCALE },
+  };
+}
+
+export function build(options = {}) {
+  return buildVisual(options);
+}
+
 export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };

@@ -929,6 +929,10 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c11_mhb_trk_tundra_wolf_iceboneden: Object.freeze({ mod: _w7bS2Mod4, vs: 0.05, span: Object.freeze([124, 69, 93]), bounds: Object.freeze({ min: Object.freeze({ x: -3.1, y: 0, z: -2.325 }), max: Object.freeze({ x: 3.1, y: 3.45, z: 2.325 }) }) }),
   c11_mhb_trk_venomsilk_cocoon_hollow: Object.freeze({ mod: _w7bS2Mod5, vs: 0.05, span: Object.freeze([104, 85, 102]), bounds: Object.freeze({ min: Object.freeze({ x: -2.6, y: 0, z: -2.55 }), max: Object.freeze({ x: 2.6, y: 4.25, z: 2.55 }) }) }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+const _w26dBasePack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
+// Wave-26D eyelessWaiver live metadata forwarding
+const _w26dPatchedEntries = Object.freeze(_w26dBasePack.entries.map((e) => (e && e.id === 'c11_mhb_mon_blind_hookclaw_olm' ? Object.freeze({ ...e, eyelessWaiver: true }) : e)));
+export const pack = Object.freeze({ ..._w26dBasePack, entries: _w26dPatchedEntries });
 export default pack;
+

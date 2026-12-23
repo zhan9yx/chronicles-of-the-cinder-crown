@@ -1,14 +1,14 @@
 /**
  * @file src/content/packs/wardrobe/wave9c_v2/c5_wrd_foot_cross_strapped_calfskin_boots.js
- * Wave-9C V2 Handcrafted Paired Footwear (G-OPT1, L2): Cross-Strapped Calfskin Boots.
- * Balanced L/R anatomical calfskin riding boots, arched instep, rounded toe, stacked heel grounded at y=0, criss-cross straps.
- * Zero three imports. Lazy build export. Zero U+00B7/emoji.
+ * Wave-27B Hero Wearable v3 (footwear_shoes / footwear, L2): Cross-Strapped Calfskin Boots.
+ * Tall cognac riding boots (y=0..36) with criss-crossing diagonal X-straps, twin outer brass buckles,
+ * contoured scalloped riding collar rim, and beveled heel welt.
+ * Zero three imports. Zero U+00B7. Zero emojis. Lazy build export.
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
-  makeScaledPaint,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
   normalizeHexNumber,
@@ -18,140 +18,270 @@ import {
 
 const CALF_ID = 'c5_wrd_foot_cross_strapped_calfskin_boots';
 const UNIT = 0.01;
-const GAP = 0.023;
-const C_MATS = Object.freeze(['leather', 'brass']);
-const SAFE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const C_MATS = Object.freeze(['fabric', 'silk', 'brass']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: CALF_ID,
   entryId: CALF_ID,
   label: 'Cross-Strapped Calfskin Boots',
   labelZh: '交叉束带小牛皮靴',
   hostSlot: 'footwear_shoes',
   slot: 'footwear_shoes',
-  mountSlots: Object.freeze(['foot.L', 'foot.R']),
+  mountSlot: 'footwear',
   layer: 2,
   layerToken: 'L2',
-  shellOffsetMeters: GAP,
-  clearanceM: GAP,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
+  shellOffsetMeters: 0.02,
+  clearanceM: 0.02,
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
   voxelSizeMeters: UNIT,
-  materialId: 'leather',
+  materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze(['shin.L', 'shin.R', 'foot.L', 'foot.R']),
   requiredSockets: Object.freeze([]),
+  occludesBodyRegions: Object.freeze([]),
   coverageMask: Object.freeze(['FOOT_L', 'FOOT_R']),
-  preserveMask: SAFE,
+  preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   declaredOpenings: Object.freeze(['calf.L', 'calf.R']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent']),
   expectedConnectedComponents: 2,
-  clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/wardrobe/mastercraftPart2.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function calfColors(opts) {
+function ridingPalette(opts) {
   const s = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
-  const cognac = normalizeHexNumber(s.leather, 0x6b3e24);
-  const dark = normalizeHexNumber(s.secondary, 0x3b2316);
-  const brass = normalizeHexNumber(s.metal, 0xd4a448);
+  const cognac = normalizeHexNumber(s.primary, 0x704125);
+  const espresso = normalizeHexNumber(s.secondary, 0x382014);
+  const brass = normalizeHexNumber(s.accent ?? s.metal, 0xd4a448);
   return {
     primary: hexNumberToString(cognac),
-    secondary: hexNumberToString(dark),
+    secondary: hexNumberToString(espresso),
     accent: hexNumberToString(brass),
-    metal: hexNumberToString(brass),
-    leather: hexNumberToString(cognac),
-    v: { cognac, dark, sole: scaleLinearHex(dark, 0.55), brass },
+    v: {
+      cognac,
+      cognacHi: scaleLinearHex(cognac, 1.24),
+      cognacDk: scaleLinearHex(cognac, 0.76),
+      espresso,
+      espressoHi: scaleLinearHex(espresso, 1.22),
+      espressoDk: scaleLinearHex(espresso, 0.65),
+      sole: 0x221610,
+      brass,
+      brassHi: scaleLinearHex(brass, 1.2),
+      brassDk: scaleLinearHex(brass, 0.75),
+    },
   };
 }
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = calfColors(o);
+function saddleGrain(base, hi, dk, x, y, z) {
+  const idx = ((x >> 1) * 5 + (y >> 1) * 19 + (z >> 1) * 3) & 7;
+  if (idx === 0) return hi;
+  if (idx === 3) return dk;
+  if (idx === 5) return scaleLinearHex(base, 0.87);
+  if (idx === 6) return scaleLinearHex(base, 1.11);
+  if (idx === 2) return scaleLinearHex(base, 1.05);
+  return base;
+}
 
-  const g = new VoxelCraftGrid(44, 42, 36, { voxelSizeMeters: UNIT, materialKeys: C_MATS });
-  const cMain = makeScaledPaint('timber', pal.v.cognac, UNIT, { blendBase: 0.42 });
-  const cStrap = makeScaledPaint('timber', pal.v.dark, UNIT, { blendBase: 0.46 });
-  const cSole = makeScaledPaint('timber', pal.v.sole, UNIT, { blendBase: 0.52 });
-  const cBrass = makeScaledPaint('metal', pal.v.brass, UNIT, { blendBase: 0.25 });
+function buildRidingLeg(isLeft, pal) {
+  const v = pal.v;
+  const sgn = isLeft ? -1 : 1;
+  const fx = isLeft ? -12.5 : 11.5;
+  const fBone = isLeft ? 'foot.L' : 'foot.R';
+  const sBone = isLeft ? 'shin.L' : 'shin.R';
+  const footVoxels = new Map();
+  const shinVoxels = new Map();
 
-  const mark = (x, y, z, col, m) => {
+  const putF = (x, y, z, color, material, region) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (ix >= 2 && ix < 42 && iy >= 0 && iy < 40 && iz >= 2 && iz < 34) g.set(ix, iy, iz, col, m);
+    footVoxels.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone: fBone, region });
+  };
+  const putS = (x, y, z, color, material, region) => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    shinVoxels.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone: sBone, region });
   };
 
-  for (const sgn of [-1, 1]) {
-    const cx = 22 + sgn * 10.6;
-    // Stacked heel grounded at y=0..2 with arched waisted midfoot
-    for (let z = 6; z <= 31; z += 1) {
-      const f = (z - 6) / 25;
-      const halfW = f < 0.28 ? 3.8 : (f < 0.52 ? 3.3 : (f < 0.72 ? 4.4 : Math.max(1.9, 4.4 - (f - 0.72) * 8.4)));
-      const inArch = f >= 0.30 && f <= 0.48;
-      for (let x = Math.floor(cx - halfW); x <= Math.ceil(cx + halfW); x += 1) {
-        if (!inArch) mark(x, 0, z, cSole(x, 0, z), 1);
-        mark(x, 1, z, cSole(x, 1, z), 1);
-      }
-    }
+  // Foot envelope lookup
+  const fSpan = (y) => {
+    if (y <= 3) return [5.5, -8, 17];
+    if (y === 4) return [5.0, -8, 15];
+    if (y === 5) return [4.5, -8, 12];
+    if (y === 6) return [4.5, -8, 9];
+    if (y === 7) return [4.0, -7, 7];
+    if (y === 8) return [3.5, -7, 4];
+    if (y === 9) return [3.5, -7, 3];
+    return [3.5, -6, 2];
+  };
 
-    // Smoothly tapered rounded toe box & arched instep
-    for (let z = 7; z <= 31; z += 1) {
-      const f = (z - 7) / 24;
-      const halfW = f < 0.28 ? 3.7 : (f < 0.52 ? 3.2 : (f < 0.72 ? 4.3 : Math.max(1.8, 4.3 - (f - 0.72) * 8.6)));
-      const maxY = f > 0.65 ? Math.round(8.2 * (1 - ((f - 0.65) / 0.35) ** 1.5) + 1.5) : Math.round(13.0 - Math.max(0, f - 0.25) * 11.5);
-      for (let y = 1; y <= maxY; y += 1) {
-        for (let x = Math.floor(cx - halfW); x <= Math.ceil(cx + halfW); x += 1) {
-          const dx = Math.abs(x - cx);
-          if (dx < halfW - 1.5 && y < maxY - 1 && z < 28) continue;
-          mark(x, y, z, cMain(x, y, z), 1);
-        }
-      }
-    }
-
-    // Mid-calf shaft with criss-crossing buckled leather straps (y=11..35)
-    for (let y = 11; y <= 35; y += 1) {
-      const u = (y - 11) / 24;
-      const rx = 4.6 + u * 1.6;
-      const rz = 5.2 + u * 1.2;
-      const cz = 13.0;
-      for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
-        for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
-          const dx = x - cx;
-          const dz = z - cz;
-          if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-          if ((dx / (rx - 1.8)) ** 2 + (dz / (rz - 1.8)) ** 2 < 1.0) continue;
-          const diag1 = Math.abs((y - 20) - dx * 1.1) <= 1.2;
-          const diag2 = Math.abs((y - 24) + dx * 1.1) <= 1.2;
-          const rim = y >= 33;
-          const isBuckle = (diag1 || diag2) && sgn * dx > rx * 0.55 && Math.abs(dz) <= 1.2;
-          mark(x, y, z, isBuckle ? cBrass(x, y, z) : (rim || diag1 || diag2 ? cStrap(x, y, z) : cMain(x, y, z)), isBuckle ? 2 : 1);
+  // Arched riding foot & rounded tapered toe box (y=0..11)
+  for (let y = 0; y <= 11; y += 1) {
+    const [hw, z0, z1] = fSpan(y);
+    const pad = y <= 1 ? 2.4 : 2.2;
+    const isHeelRow = y === 0;
+    for (let z = z0 - 3; z <= z1 + 3; z += 1) {
+      if (isHeelRow && z > 1 && z < 7) continue;
+      const tCut = z > z1 ? Math.max(0, (z - z1) * 0.65) : 0;
+      for (let x = Math.floor(fx - hw - pad); x <= Math.ceil(fx + hw + pad); x += 1) {
+        const dx = Math.abs(x - fx);
+        if (dx <= hw + 1.1 && z >= z0 - 1.1 && z <= z1 + 1.1) continue;
+        if (dx > hw + pad - tCut || z < z0 - pad || z > z1 + pad) continue;
+        if (y <= 1) {
+          putF(x, y, z, saddleGrain(v.sole, v.espressoDk, v.sole, x, y, z), 'fabric', 'riding_sole');
+        } else {
+          const isInstepStrap = y >= 7 && y <= 9 && z >= 6 && z <= 9;
+          const col = isInstepStrap
+            ? saddleGrain(v.espresso, v.espressoHi, v.espressoDk, x, y, z)
+            : saddleGrain(v.cognac, v.cognacHi, v.cognacDk, x, y, z);
+          putF(x, y, z, col, isInstepStrap ? 'silk' : 'fabric', isInstepStrap ? 'instep_strap' : 'vamp');
         }
       }
     }
   }
 
+  // Smooth rounded toe roof joined down to vamp sides
+  for (let z = 12; z <= 19; z += 1) {
+    const ry = z <= 14 ? 6 : (z <= 16 ? 5 : 4);
+    const span = 5.4 - Math.max(0, z - 15) * 0.9;
+    for (let x = Math.floor(fx - span); x <= Math.ceil(fx + span); x += 1) {
+      if (Math.abs(x - fx) > span) continue;
+      putF(x, ry, z, saddleGrain(v.cognac, v.cognacHi, v.cognacDk, x, ry, z), 'fabric', 'toe_cap');
+      if (Math.abs(x - fx) >= span - 1.2 || z >= 18) {
+        putF(x, Math.max(2, ry - 1), z, saddleGrain(v.cognac, v.cognacHi, v.cognacDk, x, ry - 1, z), 'fabric', 'toe_cap');
+      }
+    }
+  }
+
+  // Shin envelope helper for tall riding shaft (y=12..36)
+  const sSpan = (y) => {
+    if (y <= 15) return { cx: isLeft ? -12.5 : 11.5, cz: -3.0, rx: 3.5, rz: 3.5 };
+    if (y <= 20) return { cx: isLeft ? -12.5 : 11.5, cz: -3.5, rx: 3.6, rz: 3.6 };
+    if (y <= 25) return { cx: isLeft ? -12.0 : 11.0, cz: -4.0, rx: 4.1, rz: 4.1 };
+    if (y <= 29) return { cx: isLeft ? -12.5 : 11.5, cz: -4.0, rx: 4.6, rz: 5.0 };
+    if (y <= 32) return { cx: isLeft ? -12.0 : 11.0, cz: -3.5, rx: 5.1, rz: 4.6 };
+    if (y <= 35) return { cx: isLeft ? -12.0 : 11.0, cz: -3.0, rx: 5.1, rz: 5.1 };
+    return { cx: isLeft ? -12.0 : 11.0, cz: -2.0, rx: 5.1, rz: 5.1 };
+  };
+
+  for (let y = 12; y <= 36; y += 1) {
+    const sh = sSpan(y);
+    const aPad = y === 12 ? 0.7 : 0;
+    const rxIn = sh.rx + 1.25 + aPad;
+    const rzIn = sh.rz + 1.25 + aPad;
+    const rimFlare = y >= 33 ? 0.5 : 0;
+    const rxOut = sh.rx + 2.35 + rimFlare + aPad;
+    const rzOut = sh.rz + 2.35 + rimFlare + aPad;
+
+    for (let z = Math.floor(sh.cz - rzOut - 1); z <= Math.ceil(sh.cz + rzOut + 1); z += 1) {
+      for (let x = Math.floor(sh.cx - rxOut - 1); x <= Math.ceil(sh.cx + rxOut + 1); x += 1) {
+        const dx = x - sh.cx;
+        const dz = z - sh.cz;
+        if ((dx / rxOut) ** 2 + (dz / rzOut) ** 2 > 1.0) continue;
+        if ((dx / rxIn) ** 2 + (dz / rzIn) ** 2 < 1.0) continue;
+
+        // Subtle curved riding top edge (higher on outer calf, dips slightly at back)
+        const collarLift = sgn * dx > 0 ? 1 : (dz < -2 ? -1 : 0);
+        if (y > 35 + collarLift) continue;
+
+        const isCollarRim = y >= 33 + collarLift;
+        const diagA = y >= 15 && y <= 29 && Math.abs((y - 21) - dx * 1.15) <= 1.15;
+        const diagB = y >= 15 && y <= 29 && Math.abs((y - 23) + dx * 1.15) <= 1.15;
+        const isStrap = diagA || diagB;
+        const isBuckle = isStrap && sgn * dx > rxIn * 0.65 && Math.abs(dz) <= 1.5 && (y === 17 || y === 18 || y === 26 || y === 27);
+
+        if (isBuckle) {
+          putS(x, y, z, saddleGrain(v.brass, v.brassHi, v.brassDk, x, y, z), 'brass', 'strap_buckle');
+        } else if (isCollarRim || isStrap) {
+          putS(x, y, z, saddleGrain(v.espresso, v.espressoHi, v.espressoDk, x, y, z), 'silk', isCollarRim ? 'collar_rim' : 'x_strap');
+        } else {
+          putS(x, y, z, saddleGrain(v.cognac, v.cognacHi, v.cognacDk, x, y, z), 'fabric', 'calf_shaft');
+        }
+      }
+    }
+  }
+
+  // Solid ankle bridge (y=10..13)
+  const az = -2.0;
+  for (let y = 10; y <= 13; y += 1) {
+    for (let z = -9; z <= 5; z += 1) {
+      for (let x = Math.floor(fx - 7); x <= Math.ceil(fx + 7); x += 1) {
+        const dO = ((x - fx) / 6.3) ** 2 + ((z - az) / 6.5) ** 2;
+        const dI = ((x - fx) / 5.3) ** 2 + ((z - az) / 5.4) ** 2;
+        if (dO <= 1.0 && dI >= 1.0) {
+          const col = saddleGrain(v.cognac, v.cognacHi, v.cognacDk, x, y, z);
+          if (y <= 11) putF(x, y, z, col, 'fabric', 'ankle_bridge');
+          else putS(x, y, z, col, 'fabric', 'ankle_bridge');
+        }
+      }
+    }
+  }
+
+  return [
+    { bone: fBone, voxels: [...footVoxels.values()] },
+    { bone: sBone, voxels: [...shinVoxels.values()] },
+  ];
+}
+
+export function buildVisual(opts = {}) {
+  const o = opts && typeof opts === 'object' ? opts : {};
+  const pal = ridingPalette(o);
+  const wearableParts = [
+    ...buildRidingLeg(true, pal),
+    ...buildRidingLeg(false, pal),
+  ];
+
+  const wearable = {
+    id: CALF_ID,
+    name: ASSET_ENTRY.label,
+    voxelSizeMeters: UNIT,
+    hostSlot: 'footwear_shoes',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'footwear',
+    layer: 2,
+    occludesBodyRegions: [],
+    wearableParts,
+  };
+
+  if (o.mode === 'wearable') {
+    return wearable;
+  }
+
+  const lodLevel = o.lodLevel ?? o.lod ?? 0;
+  const g = new VoxelCraftGrid(64, 48, 48, { voxelSizeMeters: UNIT, materialKeys: [...C_MATS] });
+  for (const part of wearableParts) {
+    for (const vx of part.voxels) {
+      if (lodLevel >= 1 && (vx.y & 1)) continue;
+      g.set(vx.x + 32, vx.y, vx.z + 20, vx.color, vx.material);
+    }
+  }
+
   const handle = buildCraftAssetHandle(CALF_ID, g, {
-    lodLevel: lod,
+    lodLevel,
     id: CALF_ID,
     entryId: CALF_ID,
     slot: 'footwear_shoes',
     hostSlot: 'footwear_shoes',
-    mountSlots: ['foot.L', 'foot.R'],
+    mountSlot: 'footwear',
     layer: 2,
-    shellOffsetMeters: GAP,
-    clearanceM: GAP,
+    shellOffsetMeters: 0.02,
+    clearanceM: 0.02,
     optTier: 'G-OPT1',
-    materialId: 'leather',
+    materialId: 'fabric',
     garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT },
   });
+
   return {
     ...handle,
+    wearable,
     grid: g,
     materialKeys: C_MATS,
     dyePalette: pal,
@@ -160,5 +290,5 @@ export function build(options = {}) {
   };
 }
 
-export const buildVisual = build;
+export const build = buildVisual;
 export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };

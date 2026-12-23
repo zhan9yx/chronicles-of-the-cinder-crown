@@ -266,31 +266,34 @@ export function build(options = {}) {
   }
 
   // ---------------------------------------------------------------------------
-  // 2. Stratified wind-carved ochre yardang mesa with fluted overhangs (y = 3..102)
+  // 2. Stratified wind-carved ochre yardang mesa with sharp horizontal overhangs (y = 3..105)
   //    Main mesa massif centered around (x = 64, z = 62) + eastern arch spur (x = 108, z = 66)
   // ---------------------------------------------------------------------------
-  for (let y = 3; y <= 100; y += 1) {
-    // Quantize cliff profile every 3 voxels vertically for crisp geological ledges & fast greedy mesh
-    const qy = Math.floor(y / 3) * 3;
+  for (let y = 3; y <= 104; y += 1) {
     const col = strataColor(y);
 
-    // Classic yardang undercut profile: wide talus base -> pinched wind-scoured waist -> overhanging caprock!
+    // Sharper wind-scoured horizontal overhang strata profile (distinct softer/harder beds)
     let scale;
-    if (qy < 18) {
-      // Talus scree skirt flaring wide at base
-      scale = 1.24 - (qy / 18) * 0.28; // 1.24 -> 0.96
-    } else if (qy < 48) {
-      // Wind-scoured fluted undercut waist (pinches inward!)
-      const t = (qy - 18) / 30;
-      scale = 0.96 - Math.sin(t * Math.PI) * 0.22; // dips to 0.74
-    } else if (qy < 78) {
-      // Dramatic overhanging upper sandstone beds flaring back outward
-      const t = (qy - 48) / 30;
-      scale = 0.94 + Math.sin(t * Math.PI * 0.85) * 0.14; // swells to 1.08
+    if (y < 16) {
+      scale = 1.24 - (y / 16) * 0.26; // flaring talus apron
+    } else if (y < 24) {
+      scale = 0.99; // resistant lower bench ledge
+    } else if (y < 36) {
+      scale = 0.72 + (y < 27 ? 0.08 : y > 33 ? 0.06 : 0); // crisp undercut notch 1
+    } else if (y < 43) {
+      scale = 0.96; // sharp protruding ironstone shelf
+    } else if (y < 52) {
+      scale = 0.79; // wind-scoured horizontal recess 2
+    } else if (y < 64) {
+      scale = 1.04 + (y >= 54 && y <= 59 ? 0.06 : 0); // dramatic overhanging upper cliff band
+    } else if (y < 71) {
+      scale = 0.90; // narrow eroded marl notch
+    } else if (y < 84) {
+      scale = 1.05; // broad sandstone bastion overhang
+    } else if (y < 93) {
+      scale = 0.97 - ((y - 84) / 9) * 0.14; // stepped caprock shoulder
     } else {
-      // Stepped flat-topped mesa caprock crown
-      const t = (qy - 78) / 24;
-      scale = 1.02 - t * 0.28; // 1.02 -> 0.74
+      scale = 0.84 - ((y - 93) / 11) * 0.24; // irregular stepped plateau ridge zone
     }
 
     const rxMain = 42 * scale;
@@ -298,25 +301,51 @@ export function build(options = {}) {
     const mainCx = 66;
     const mainCz = 60;
 
-    // Eastern wind-carved arch spur rises up to y = 72
+    // Eastern wind-carved arch spur rises up to y = 72 with matching sharp horizontal ledges
     const hasSpur = y <= 72;
-    const spurScale = qy < 18 ? 1.18 - (qy / 18) * 0.2 : qy < 52 ? 0.96 : 0.96 - ((qy - 52) / 20) * 0.35;
+    const spurScale = y < 16
+      ? 1.18 - (y / 16) * 0.20
+      : y < 28
+        ? 0.92
+        : y < 44
+          ? 0.99
+          : y < 56
+            ? 0.92
+            : 0.92 - ((y - 56) / 16) * 0.34;
     const rxSpur = 28 * spurScale;
     const rzSpur = 22 * spurScale;
     const spurCx = 108;
     const spurCz = 66;
 
-    const minX = Math.max(8, Math.floor(mainCx - rxMain - 4));
-    const maxX = Math.min(146, Math.ceil(hasSpur ? spurCx + rxSpur + 4 : mainCx + rxMain + 4));
-    const minZ = Math.max(10, Math.floor(mainCz - rzMain - 4));
-    const maxZ = Math.min(120, Math.ceil(Math.max(mainCz + rzMain, spurCz + rzSpur) + 4));
+    const minX = Math.max(8, Math.floor(mainCx - rxMain - 6));
+    const maxX = Math.min(146, Math.ceil(hasSpur ? spurCx + rxSpur + 6 : mainCx + rxMain + 6));
+    const minZ = Math.max(10, Math.floor(mainCz - rzMain - 6));
+    const maxZ = Math.min(120, Math.ceil(Math.max(mainCz + rzMain, spurCz + rzSpur) + 6));
 
     for (let z = minZ; z <= maxZ; z += 1) {
       for (let x = minX; x <= maxX; x += 1) {
-        // Horizontal wind-fluting modulation along Z edges
-        const flute = Math.sin(x * 0.17) * 0.06 + Math.cos(z * 0.21) * 0.05;
+        // Multi-frequency angular fluting & strata fractures to break up oval symmetry
+        const flute =
+          Math.sin(x * 0.19 + y * 0.04) * 0.09 +
+          Math.cos(z * 0.23 - x * 0.08) * 0.08 +
+          Math.sin((x - z) * 0.31) * 0.04;
         const dm = ((x - mainCx) / rxMain) ** 2 + ((z - mainCz) / rzMain) ** 2 + flute;
         let inside = dm <= 1.0;
+
+        // Break up top plateau edge (y >= 91) with stepped asymmetric caprock ridges & fissures
+        if (inside && y >= 91) {
+          const ridgeHeight =
+            93 +
+            Math.round(
+              Math.max(0, 6.5 - Math.abs(z - 54) * 0.38) +
+              (x < 64 ? 3.5 : 0.8) +
+              Math.sin(x * 0.27) * 2.2 +
+              Math.cos(z * 0.33 + x * 0.12) * 1.9
+            );
+          // Keep solid flat footing right under the summit waypoint pole (x=58..66, z=56..64)
+          const nearPole = Math.abs(x - 62) <= 5 && Math.abs(z - 60) <= 5 && y <= 99;
+          if (!nearPole && y > ridgeHeight) inside = false;
+        }
 
         if (!inside && hasSpur) {
           const ds = ((x - spurCx) / rxSpur) ** 2 + ((z - spurCz) / rzSpur) ** 2 + flute;
@@ -324,9 +353,30 @@ export function build(options = {}) {
         }
 
         if (inside) {
-          // Top mesa caprock surface weathering
-          const c = y >= 98 ? P.ironstoneDeep : y >= 95 ? P.terracottaDark : col;
-          g.set(x, y, z, c, 1);
+          const edgeWeather = y >= 99 ? P.terracottaDark : y >= 95 ? P.ironstoneDeep : col;
+          g.set(x, y, z, edgeWeather, 1);
+        }
+      }
+    }
+  }
+
+  // Scattered stepped caprock scree blocks & ledges along the broken top plateau
+  const capScree = [
+    [44, 96, 50, 7, 5, 4, P.ironstoneDeep],
+    [52, 98, 46, 5, 4, 4, P.terracottaDark],
+    [74, 95, 56, 6, 4, 5, P.ochreRich],
+    [82, 94, 65, 5, 3, 4, P.terracottaMid],
+    [56, 95, 72, 6, 3, 4, P.shadowUmber],
+    [48, 97, 64, 4, 3, 4, P.buffGold],
+  ];
+  for (const [bx, by, bz, rx, ry, rz, bcol] of capScree) {
+    for (let y = by - 2; y <= by + ry; y += 1) {
+      for (let z = bz - rz; z <= bz + rz; z += 1) {
+        for (let x = bx - rx; x <= bx + rx; x += 1) {
+          const d = Math.abs(x - bx) / rx + Math.abs(z - bz) / rz + Math.max(0, (y - by) / ry) * 0.9;
+          if (d <= 1.25) {
+            g.set(x, y, z, y >= by + ry - 1 ? P.ochreWarm : bcol, 1);
+          }
         }
       }
     }
@@ -350,21 +400,47 @@ export function build(options = {}) {
   clampBox(g, archCx - 14, 3, 44, archCx + 14, 5, 88, P.sandDrift);
 
   // ---------------------------------------------------------------------------
-  // 3. Stepped talus scree boulders & wind-drifted rubble fans at cliff base
+  // 3. Beveled, irregular multi-faceted talus sandstone boulders & scree rubble
   // ---------------------------------------------------------------------------
   const talusBoulders = [
-    [22, 3, 40, 32, 9, 50, P.screeDark],
-    [34, 3, 24, 46, 11, 34, P.screeMid],
-    [76, 3, 22, 88, 10, 32, P.screeLight],
-    [126, 3, 48, 138, 12, 60, P.screeMid],
-    [130, 3, 74, 140, 9, 86, P.screeDark],
-    [72, 3, 92, 86, 11, 104, P.screeLight],
-    [48, 3, 94, 58, 8, 104, P.screeMid],
-    [98, 3, 92, 108, 8, 102, P.screeDark],
+    { cx: 27, cz: 45, rx: 6.2, ry: 5.8, rz: 5.4, col: P.screeDark, top: P.terracottaMid },
+    { cx: 40, cz: 29, rx: 7.0, ry: 7.2, rz: 6.0, col: P.screeMid, top: P.ochreWarm },
+    { cx: 82, cz: 27, rx: 6.8, ry: 6.4, rz: 5.6, col: P.screeLight, top: P.buffGold },
+    { cx: 132, cz: 54, rx: 6.8, ry: 7.6, rz: 6.5, col: P.screeMid, top: P.ochreRich },
+    { cx: 135, cz: 80, rx: 5.8, ry: 5.8, rz: 6.2, col: P.screeDark, top: P.terracottaDark },
+    { cx: 79, cz: 98, rx: 7.8, ry: 6.8, rz: 6.4, col: P.screeLight, top: P.buffGold },
+    { cx: 53, cz: 99, rx: 5.6, ry: 5.2, rz: 5.4, col: P.screeMid, top: P.ochreWarm },
+    { cx: 103, cz: 97, rx: 5.8, ry: 5.0, rz: 5.5, col: P.screeDark, top: P.terracottaMid },
   ];
-  for (const [x0, y0, z0, x1, y1, z1, col] of talusBoulders) {
-    clampBox(g, x0, y0, z0, x1, y1, z1, col);
-    clampBox(g, x0 + 2, y1, z0 + 2, x1 - 2, y1 + 2, z1 - 2, P.ochreWarm);
+  for (let bi = 0; bi < talusBoulders.length; bi += 1) {
+    const b = talusBoulders[bi];
+    const x0 = Math.max(4, Math.floor(b.cx - b.rx - 1));
+    const x1 = Math.min(DIM_X - 5, Math.ceil(b.cx + b.rx + 1));
+    const z0 = Math.max(4, Math.floor(b.cz - b.rz - 1));
+    const z1 = Math.min(DIM_Z - 5, Math.ceil(b.cz + b.rz + 1));
+    const y1 = Math.ceil(3 + b.ry);
+    for (let y = 3; y <= y1; y += 1) {
+      const ny = (y - 3) / b.ry;
+      for (let z = z0; z <= z1; z += 1) {
+        const nz = (z - b.cz) / b.rz;
+        for (let x = x0; x <= x1; x += 1) {
+          const nx = (x - b.cx) / b.rx;
+          // Faceted chamfered distance + shear so boulders look fractured & beveled, never boxy cubes
+          const facet = Math.sin(x * 0.65 + bi * 1.9) * 0.14 + Math.cos(z * 0.72 - bi * 1.3) * 0.14;
+          const octDist = Math.max(Math.abs(nx), Math.abs(nz)) * 0.55 + (Math.abs(nx) + Math.abs(nz)) * 0.35 + ny * 0.68 + facet;
+          if (octDist <= 1.05 && ny <= 1.0) {
+            const c = ny > 0.72 ? b.top : (Math.floor((y - 3) / 2) % 2 === 0 ? b.col : P.shadowUmber);
+            g.set(x, y, z, c, 1);
+          }
+        }
+      }
+    }
+    // Companion chipped scree stone next to each main boulder
+    const sx = Math.round(b.cx + (bi % 2 === 0 ? b.rx + 1.5 : -b.rx - 1.5));
+    const sz = Math.round(b.cz + (bi % 3 === 0 ? 2 : -2));
+    if (sx > 6 && sx < DIM_X - 7 && sz > 6 && sz < DIM_Z - 7) {
+      g.ellipsoid(sx, 3.5, sz, 2.5, 2.0, 2.2, b.col, 'sandstone');
+    }
   }
 
   // ---------------------------------------------------------------------------

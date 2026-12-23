@@ -189,7 +189,7 @@ function buildCastIronSkillet(g, pal) {
  * central glossy onion-gravy well, 3 seared coiled tavern pork sausages,
  * chopped green chives, and translucent steam wisps.
  */
-function buildMashSausagesAndSteam(g, pal, isLod1) {
+function buildMashAndSausages(g, pal, isLod1) {
   // 1. Swirled whipped buttered mashed potatoes filling the skillet (gy = 5..11)
   for (let dz = -16; dz <= 16; dz += 1) {
     for (let dx = -16; dx <= 16; dx += 1) {
@@ -299,25 +299,6 @@ function buildMashSausagesAndSteam(g, pal, isLod1) {
     }
   }
 
-  // 4. Gentle translucent steam wisps curling above the hot skillet (gy = 16..24)
-  const wisps = isLod1
-    ? [{ bx: CX, bz: CZ, phase: 0.5, hMax: 6 }]
-    : [
-        { bx: CX - 3, bz: CZ - 2, phase: 0.3, hMax: 8 },
-        { bx: CX + 4, bz: CZ + 2, phase: 2.2, hMax: 7 },
-        { bx: CX - 1, bz: CZ + 4, phase: 4.1, hMax: 6 },
-      ];
-  for (const w of wisps) {
-    for (let i = 0; i <= w.hMax; i += 1) {
-      const sy = 16 + i;
-      const sx = Math.round(w.bx + Math.sin(i * 0.7 + w.phase) * 1.5);
-      const sz = Math.round(w.bz + Math.cos(i * 0.6 + w.phase) * 1.2);
-      setSafe(g, sx, sy, sz, pal.steamMist(sx, sy, sz), 'translucent_crystal');
-      if (i >= 2 && i <= w.hMax - 2) {
-        setSafe(g, sx + 1, sy, sz, pal.steamSoft(sx + 1, sy, sz), 'translucent_crystal');
-      }
-    }
-  }
 }
 
 export function build(id = ASSET_ID, ctx = {}) {
@@ -351,8 +332,6 @@ export function build(id = ASSET_ID, ctx = {}) {
     chiveGreen: paint('silk', 0x3d9c3c),
     chiveBright: paint('silk', 0x73cc52),
 
-    steamMist: paint('glaze', 0xf2f7fa),
-    steamSoft: paint('glaze', 0xd8e5ec),
   };
 
   // 1. Round dark-walnut trivet grounded strictly flush at gy = 0
@@ -361,8 +340,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 2. Heavy cast-iron skillet with pour spouts, helper tab & long forged handle
   buildCastIronSkillet(g, pal);
 
-  // 3. Swirled buttered mash, onion-gravy well, 3 seared sausages, chives & steam
-  buildMashSausagesAndSteam(g, pal, isLod1);
+  // 3. Swirled buttered mash, onion-gravy well, 3 seared sausages, chives
+  buildMashAndSausages(g, pal, isLod1);
 
   const handle = finish(id, g, { ...ctx, lodLevel }, {
     spec,

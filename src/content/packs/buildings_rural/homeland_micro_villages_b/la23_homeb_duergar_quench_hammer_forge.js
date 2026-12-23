@@ -38,7 +38,7 @@ const DIM_X = 208;
 const DIM_Y = 200;
 const DIM_Z = 180;
 const GRADE = 14;
-const ORIGIN_Y = -(GRADE * VS);
+const ORIGIN_Y = 0;
 
 const MAT_METAL = 'forged_metal';
 const MAT_LAMP = 'emissive_lamp';
@@ -140,10 +140,10 @@ export const interiorMeta = Object.freeze({
 });
 
 const PAL = Object.freeze({
-  basaltDeep: paint('ashlar', 0x222328),
-  basaltDark: paint('ashlar', 0x303136),
-  basaltWall: paint('ashlar', 0x484b54),
-  basaltTrim: paint('ashlar', 0x5c5f69),
+  basaltDeep: paint('ashlar', 0x2c2f38),
+  basaltDark: paint('ashlar', 0x3c404b),
+  basaltWall: paint('ashlar', 0x565b68),
+  basaltTrim: paint('ashlar', 0x737988),
   cobble: paint('tile', 0x3e4047),
   firebrick: paint('ashlar', 0x6f3b2c),
   ironDark: paint('metal', 0x23252b),
@@ -199,7 +199,7 @@ function addForgeBrazier(g, cx, cy, cz) {
 function addForgeWindowZ(g, x0, x1, y0, y1, wallZ, outDir, glassPanes) {
   const zIn = outDir > 0 ? wallZ - 5 : wallZ;
   const zOut = outDir > 0 ? wallZ : wallZ - 5;
-  g.clear(x0 + 1, y0 + 1, zIn, x1 - 1, y1 - 1, zOut + (outDir > 0 ? 1 : -1));
+  g.clearBox(x0 + 1, y0 + 1, zIn, x1 - 1, y1 - 1, zOut + (outDir > 0 ? 1 : -1));
   g.box(x0, y0, zIn, x0 + 1, y1, wallZ + outDir, PAL.ironDark, MAT_METAL);
   g.box(x1 - 1, y0, zIn, x1, y1, wallZ + outDir, PAL.ironDark, MAT_METAL);
   g.box(x0, y1 - 1, zIn, x1, y1, wallZ + outDir, PAL.ironDark, MAT_METAL);
@@ -227,7 +227,7 @@ function addForgeWindowZ(g, x0, x1, y0, y1, wallZ, outDir, glassPanes) {
 function addForgeWindowX(g, z0, z1, y0, y1, wallX, outDir, glassPanes) {
   const xIn = outDir > 0 ? wallX - 5 : wallX;
   const xOut = outDir > 0 ? wallX : wallX - 5;
-  g.clear(xIn, y0 + 1, z0 + 1, xOut + (outDir > 0 ? 1 : -1), y1 - 1, z1 - 1);
+  g.clearBox(xIn, y0 + 1, z0 + 1, xOut + (outDir > 0 ? 1 : -1), y1 - 1, z1 - 1);
   g.box(xIn, y0, z0, wallX + outDir, y1, z0 + 1, PAL.ironDark, MAT_METAL);
   g.box(xIn, y0, z1 - 1, wallX + outDir, y1, z1, PAL.ironDark, MAT_METAL);
   g.box(xIn, y1 - 1, z0, wallX + outDir, y1, z1, PAL.ironDark, MAT_METAL);
@@ -279,7 +279,7 @@ function buildDuergarForgeVoxels() {
   addCorniceBand(g, A, B, C, D, PLATE - 3, 3, 3, PAL.ironPlate, MAT_METAL);
 
   // Carve lofty hollow hot-forging hall interior
-  g.clear(A + 6, FLOOR1, C + 6, B - 6, PLATE - 2, D - 6);
+  g.clearBox(A + 6, FLOOR1, C + 6, B - 6, PLATE - 2, D - 6);
 
   const frontStamp = wallFrame(g, 'front', D);
   const rearStamp = wallFrame(g, 'rear', C);
@@ -304,7 +304,7 @@ function buildDuergarForgeVoxels() {
   // =========================================================================
   // 3. FRONT (+Z) WIDE ARCHED FORGE BAY, MECHANICAL TRIP-HAMMER & ANVIL
   // =========================================================================
-  g.clear(MID_X - 24, FLOOR1, D - 7, MID_X + 24, FLOOR1 + 48, D + 3);
+  g.clearBox(MID_X - 24, FLOOR1, D - 7, MID_X + 24, FLOOR1 + 48, D + 3);
   archRing(frontStamp, { center: MID_X, spring: FLOOR1 + 26, radius: 24, thickness: 4, depth: 4, stone: PAL.basaltTrim, joint: PAL.ironDark, key: PAL.copperTrim });
   // Riveted iron lintel canopy hood above front forge archway
   for (let dz = 0; dz <= 12; dz += 1) {
@@ -314,18 +314,18 @@ function buildDuergarForgeVoxels() {
   addForgeBrazier(g, MID_X - 28, FLOOR1 + 42, D + 6);
   addForgeBrazier(g, MID_X + 28, FLOOR1 + 42, D + 6);
 
-  // Heavy Rust-Red & Ash Clan Forge Banners flanking archway (`clothParts`)
+  // Warm forge hearth glow inside open front doorway
+  g.box(MID_X - 16, FLOOR1 + 2, D - 18, MID_X + 16, FLOOR1 + 14, D - 16, PAL.forgeGlow, MAT_LAMP);
+  // Slimmer Rust-Red Clan Forge Banners flanking outer bays (`clothParts`)
   for (const [bx, tint, ph] of [
-    [A + 20, 0x8f3e24, 0.3],
-    [B - 20, 0x8f3e24, 1.1],
-    [MID_X - 28, 0x9e9a93, 1.8],
-    [MID_X + 28, 0x9e9a93, 2.4],
+    [A + 16, 0x8f3e24, 0.3],
+    [B - 16, 0x8f3e24, 1.1],
   ]) {
-    g.box(bx - 4, PLATE - 10, D + 1, bx + 4, PLATE - 9, D + 6, PAL.ironDark, MAT_METAL);
-    const [wx, wy, wz] = vxToWorld(bx, PLATE - 24, D + 6.2);
+    g.box(bx - 3, PLATE - 10, D + 1, bx + 3, PLATE - 9, D + 5, PAL.ironDark, MAT_METAL);
+    const [wx, wy, wz] = vxToWorld(bx, PLATE - 20, D + 5.2);
     clothParts.push({
       position: [wx, wy, wz],
-      size: [0.68, 1.55],
+      size: [0.44, 1.05],
       rotation: [0, 0, 0],
       tint,
       pin: 'top',
@@ -361,9 +361,9 @@ function buildDuergarForgeVoxels() {
     g.box(cx, GRADE + 4, cz, cx + 1, GRADE + 16, cz + 1, PAL.ironDark, MAT_METAL);
   }
   // Carve CLEAN EMPTY dry-masonry stone basin cavity (x = 144..176, y = 21..30, z = 134..146)
-  g.clear(B - 28, GRADE + 7, D + 8, B + 4, GRADE + 18, D + 20);
+  g.clearBox(B - 28, GRADE + 7, D + 8, B + 4, GRADE + 18, D + 20);
   // Carved drainage spout notch on +Z rim lip (x = B-14..B-10, z = D+20..D+26)
-  g.clear(B - 14, GRADE + 14, D + 20, B - 10, GRADE + 17, D + 26);
+  g.clearBox(B - 14, GRADE + 14, D + 20, B - 10, GRADE + 17, D + 26);
   g.box(B - 15, GRADE + 13, D + 24, B - 9, GRADE + 14, D + 27, PAL.ironDark, MAT_METAL);
 
   // =========================================================================
@@ -385,8 +385,8 @@ function buildDuergarForgeVoxels() {
   g.box(A - 15, 176, 61, A + 7, 178, 89, PAL.ironDark, MAT_METAL);
 
   // Carve roaring firebox mouth facing +X into hall & TRUE UNINTERRUPTED HOLLOW FLUE straight to sky!
-  g.clear(A - 8, FLOOR1 + 4, 66, A + 15, FLOOR1 + 28, 84);
-  g.clear(A - 8, FLOOR1 + 14, 70, A, 182, 80);
+  g.clearBox(A - 8, FLOOR1 + 4, 66, A + 15, FLOOR1 + 28, 84);
+  g.clearBox(A - 8, FLOOR1 + 14, 70, A, 182, 80);
   g.box(A - 7, FLOOR1 + 2, 68, A + 8, FLOOR1 + 6, 82, PAL.forgeGlow, MAT_LAMP);
 
   // North-West covered coal & coke bunker (x = A-16..A, z = C+2..52)
@@ -407,7 +407,7 @@ function buildDuergarForgeVoxels() {
   for (const fz of [56, 68, 82, 94]) {
     g.box(A - 18, FLOOR1, fz - 1, A - 16, PLATE - 10, fz + 1, PAL.ironPlate, MAT_METAL);
   }
-  g.clear(A - 16, FLOOR1 + 5, 70, A - 13, FLOOR1 + 20, 80);
+  g.clearBox(A - 16, FLOOR1 + 5, 70, A - 13, FLOOR1 + 20, 80);
   g.box(A - 14, FLOOR1 + 6, 71, A - 13, FLOOR1 + 12, 79, PAL.forgeGlow, MAT_LAMP);
   for (let bz = 72; bz <= 78; bz += 2) {
     g.box(A - 16, FLOOR1 + 5, bz, A - 16, FLOOR1 + 20, bz, PAL.ironDark, MAT_METAL);
@@ -421,7 +421,7 @@ function buildDuergarForgeVoxels() {
   // 6. EAST (+X) HEAVY IRON ORE HOPPER, CHUTE & OVERHEAD CRANE HOIST
   // =========================================================================
   g.box(B + 1, GRADE + 3, 46, B + 16, FLOOR1 + 32, 92, PAL.basaltDark);
-  g.clear(B + 3, FLOOR1 + 10, 50, B + 14, FLOOR1 + 34, 88);
+  g.clearBox(B + 3, FLOOR1 + 10, 50, B + 14, FLOOR1 + 34, 88);
   // Raw iron ore & dark coal mound heaped inside hopper
   g.box(B + 3, FLOOR1 + 10, 50, B + 14, FLOOR1 + 26, 88, PAL.oreChunk);
   g.box(B + 5, FLOOR1 + 27, 54, B + 12, FLOOR1 + 33, 84, PAL.basaltDeep);
@@ -437,7 +437,7 @@ function buildDuergarForgeVoxels() {
   g.box(B, PLATE - 6, 68, B + 18, PLATE - 3, 72, PAL.ironDark, MAT_METAL);
   g.box(B + 14, PLATE - 14, 69, B + 16, PLATE - 7, 71, PAL.copperTrim, MAT_METAL);
   addForgeBrazier(g, B + 8, FLOOR1 + 40, 106);
-  g.clear(B + 14, FLOOR1 + 4, 62, B + 17, FLOOR1 + 18, 76);
+  g.clearBox(B + 14, FLOOR1 + 4, 62, B + 17, FLOOR1 + 18, 76);
   g.box(B + 15, FLOOR1 + 18, 60, B + 18, FLOOR1 + 20, 78, PAL.copperTrim, MAT_METAL);
   g.box(B + 16, FLOOR1 + 3, 62, B + 18, FLOOR1 + 8, 76, PAL.ironPlate, MAT_METAL);
   for (let rz = C + 6; rz <= D - 6; rz += 8) {
@@ -447,7 +447,7 @@ function buildDuergarForgeVoxels() {
   // =========================================================================
   // 7. REAR (-Z) ARCHED RIVETED-IRON SERVICE GATE, AWNING & INGOT STACKS
   // =========================================================================
-  g.clear(MID_X - 12, FLOOR1, C - 2, MID_X + 12, FLOOR1 + 38, C + 6);
+  g.clearBox(MID_X - 12, FLOOR1, C - 2, MID_X + 12, FLOOR1 + 38, C + 6);
   g.box(MID_X - 12, FLOOR1, C + 2, MID_X + 12, FLOOR1 + 38, C + 4, PAL.ironDark, MAT_METAL);
   g.box(MID_X - 10, FLOOR1 + 10, C + 1, MID_X + 10, FLOOR1 + 12, C + 2, PAL.ironPlate, MAT_METAL);
   g.box(MID_X - 10, FLOOR1 + 24, C + 1, MID_X + 10, FLOOR1 + 26, C + 2, PAL.ironPlate, MAT_METAL);
@@ -492,7 +492,7 @@ function buildDuergarForgeVoxels() {
   const MON_Y0 = RIDGE_Y - 4;
   const MON_Y1 = RIDGE_Y + 14;
   g.box(MON_X0, MON_Y0, MON_Z0, MON_X1, MON_Y1, MON_Z1, PAL.ironDark, MAT_METAL);
-  g.clear(MON_X0 + 3, MON_Y0 + 2, MON_Z0 + 3, MON_X1 - 3, MON_Y1 - 2, MON_Z1 - 3);
+  g.clearBox(MON_X0 + 3, MON_Y0 + 2, MON_Z0 + 3, MON_X1 - 3, MON_Y1 - 2, MON_Z1 - 3);
   addForgeWindowZ(g, MID_X - 28, MID_X - 8, MON_Y0 + 3, MON_Y1 - 2, MON_Z1, 1, glassPanes);
   addForgeWindowZ(g, MID_X + 8, MID_X + 28, MON_Y0 + 3, MON_Y1 - 2, MON_Z1, 1, glassPanes);
   addForgeWindowZ(g, MID_X - 28, MID_X - 8, MON_Y0 + 3, MON_Y1 - 2, MON_Z0, -1, glassPanes);
@@ -537,7 +537,7 @@ function buildDuergarForgeVoxels() {
   return { g, glassPanes, clothParts };
 }
 
-function _s2w6BaseBuild(id = entryId, ctx = {}) {
+export function build(id = entryId, ctx = {}) {
   const { g, glassPanes, clothParts } = buildDuergarForgeVoxels();
   ctx.inspectGrid?.(g, 'root');
   const h = finish(id, g, ctx, {
@@ -560,87 +560,3 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   h.object3D.bounds = h.bounds;
   return h;
 }
-
-// [s2w6-upgrade] Pure-data Wave 6 interface upgrade (zero geometry rewrite)
-export const interactionSockets = Object.freeze([{"id":"sock_main_threshold_door","kind":"door","approachLocal":{"position":{"x":0,"y":0,"z":4.9063},"yaw":0},"contactLocal":{"position":{"x":0,"y":0,"z":4.0063},"yaw":0},"exitLocal":{"position":{"x":0,"y":0,"z":4.9063},"yaw":3.1416}},{"id":"sock_primary_work_station","kind":"station","approachLocal":{"position":{"x":-1.1353,"y":0,"z":0.1266},"yaw":3.1416},"contactLocal":{"position":{"x":-1.1353,"y":0,"z":-0.6234},"yaw":3.1416},"exitLocal":{"position":{"x":-1.1353,"y":0,"z":0.1266},"yaw":6.2832}},{"id":"sock_supply_storage_chest","kind":"storage","approachLocal":{"position":{"x":1.1353,"y":0,"z":-0.0481},"yaw":3.1416},"contactLocal":{"position":{"x":1.1353,"y":0,"z":-0.7481},"yaw":3.1416},"exitLocal":{"position":{"x":1.1353,"y":0,"z":-0.0481},"yaw":6.2832}},{"id":"sock_hearth_lantern_light","kind":"light","approachLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":0},"contactLocal":{"position":{"x":0,"y":1.4,"z":0},"yaw":0},"exitLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":3.1416}},{"id":"sock_basin_water_draw","kind":"water","approachLocal":{"position":{"x":0,"y":0.6,"z":3.8063},"yaw":3.1416},"contactLocal":{"position":{"x":0,"y":0.6,"z":2.9563},"yaw":3.1416},"exitLocal":{"position":{"x":0,"y":0.6,"z":3.8063},"yaw":6.2832}}]);
-export const furnishingMeta = Object.freeze({ interactionSockets });
-export const atomicSpec = Object.freeze({"version":1,"ports":[{"id":"main_threshold_door","kind":"door","socket":"sock_main_threshold_door","at":[0,0,4.0063]},{"id":"primary_work_station","kind":"station","socket":"sock_primary_work_station","at":[-1.1353,0,-0.6234],"domain":"smithing"},{"id":"supply_storage_chest","kind":"storage","socket":"sock_supply_storage_chest","at":[1.1353,0,-0.7481],"accepts":["goods","supplies"],"slots":12},{"id":"hearth_lantern_light","kind":"light","socket":"sock_hearth_lantern_light","at":[0,1.4,0]},{"id":"basin_water_draw","kind":"water","socket":"sock_basin_water_draw","at":[0,0.6,2.9563]}]});
-export const kineticParts = Object.freeze([]);
-const _S2W6_FLOORS = Object.freeze([0]);
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[11.6126,11.9875,9.1126],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-2.3009,0,0],"yaw":0,"sizeM":[0.8,1.4,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_forge_hall","floorId":0,"kind":"hall","x":-1.9722,"z":0,"hx":2.1366,"hz":3.1588,"floorY":0,"ceiling":3.25},{"roomId":"f0_quench_bay","floorId":0,"kind":"storage","x":2.1766,"z":0,"hx":1.9322,"hz":3.1588,"floorY":0,"ceiling":3.25}],"connectors":[{"id":"door_plan_primary_f0","kind":"doorway","from":"f0_forge_hall","to":"f0_quench_bay","points":[[-0.9039,0,0],[1.2105,0,0]]}],"targets":[{"id":"target_f0_forge_hall","kind":"room","at":[-1.9722,0,0]},{"id":"target_f0_quench_bay","kind":"room","at":[2.1766,0,0]}],"parts":[{"id":"finish_trim","roomId":"f0_forge_hall"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_forge_hall","floorId":0,"kind":"hall","x":-2.3009,"z":0,"hx":1.8079,"hz":3.1588,"floorY":0,"ceiling":3.25},{"roomId":"f0_quench_bay","floorId":0,"kind":"storage","x":1.8478,"z":0,"hx":2.2609,"hz":3.1588,"floorY":0,"ceiling":3.25}],"connectors":[{"id":"door_plan_alt_f0","kind":"doorway","from":"f0_forge_hall","to":"f0_quench_bay","points":[[-1.3969,0,0],[0.7174,0,0]]}],"targets":[{"id":"target_f0_forge_hall","kind":"room","at":[-2.3009,0,0]},{"id":"target_f0_quench_bay","kind":"room","at":[1.8478,0,0]}],"parts":[{"id":"finish_trim","roomId":"f0_forge_hall"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
-export const fluidContainers = Object.freeze([{"id":"c7_homeb_duergar_quench_hammer_forge_basin","closedShell":true,"initialMass":0,"capacityL":240,"spillRimY":0.75,"allowedKinds":["water"],"ports":[{"id":"c7_homeb_duergar_quench_hammer_forge_basin_open_top","kind":"open_top","localPos":{"x":0,"y":0.75,"z":0},"normal":{"x":0,"y":1,"z":0},"radiusM":0.65}]}]);
-export function build(...args) {
-  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
-  const handle = _s2w6BaseBuild(...args);
-  if (handle && typeof handle === 'object') {
-    const layout = ctx?.layout;
-    const variantKey = layout?.variantKey ?? null;
-    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
-    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'finish_trim' && s?.variantId === 'trim_weathered');
-    if (altPlan || altTrim) {
-      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
-        ? handle.object3D.buffers
-        : Array.isArray(handle.buffers) && handle.buffers.length
-          ? handle.buffers
-          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
-      for (const b of bufs) {
-        if (b?.colors && b.colors.length >= 3) {
-          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
-          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
-          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
-          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
-          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
-          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
-          break;
-        }
-      }
-    }
-    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
-    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _S2W6_FLOORS;
-    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: 'enterable' });
-    handle.roomKit = roomKit;
-    handle.atomicSpec = atomicSpec;
-    if (Array.isArray(handle.glassPanes) && handle.glassPanes.length) {
-      handle.glassPanes = handle.glassPanes.map((gp) => {
-        const pos = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : [0, 1.5, 0]);
-        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : 0);
-        const rot = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7];
-        const tint = typeof gp.tint === 'number' && Number.isFinite(gp.tint) ? gp.tint : (typeof gp.color === 'number' && Number.isFinite(gp.color) ? gp.color : 0x8ea4a8);
-        return gp.opacity !== undefined ? { position: pos, rotation: rot, size: sz, tint, opacity: gp.opacity } : { position: pos, rotation: rot, size: sz, tint };
-      });
-    }
-    if (Array.isArray(handle.clothParts) && handle.clothParts.length) {
-      handle.clothParts = handle.clothParts.map((cp) => {
-        const pos = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : [0, 2.0, 0]);
-        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : 0);
-        const rot = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1];
-        const tint = typeof cp.tint === 'number' && Number.isFinite(cp.tint) ? cp.tint : (typeof cp.color === 'number' && Number.isFinite(cp.color) ? cp.color : 0x8b3a2e);
-        const out = { position: pos, rotation: rot, size: sz, tint };
-        if (cp.pin === 'top' || cp.pin === 'left') out.pin = cp.pin;
-        if (typeof cp.amplitude === 'number' && Number.isFinite(cp.amplitude)) out.amplitude = cp.amplitude;
-        if (typeof cp.phase === 'number' && Number.isFinite(cp.phase)) out.phase = cp.phase;
-        return out;
-      });
-    }
-    handle.interactionSockets = interactionSockets;
-    handle.furnishingMeta = Object.freeze({ ...(handle.furnishingMeta && typeof handle.furnishingMeta === 'object' ? handle.furnishingMeta : {}), interactionSockets });
-    if (Array.isArray(handle.kineticParts) && handle.kineticParts.length) {
-      const childNames = new Set((handle.object3D?.children ?? []).map((c) => c?.name).filter(Boolean));
-      const validModes = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator', 'wind']);
-      const validK = handle.kineticParts.filter((p) => p && typeof p.node === 'string' && validModes.has(p.mode) && childNames.has(p.node));
-      if (validK.length !== handle.kineticParts.length) {
-        handle.kineticMetadata = handle.kineticMetadata ?? handle.kineticParts;
-        handle.kineticParts = validK;
-      }
-    } else if (!Array.isArray(handle.kineticParts)) {
-      handle.kineticParts = kineticParts;
-    }
-    handle.fluidContainers = fluidContainers;
-    delete handle.waterLayout;
-    delete handle.waterFeatures;
-  }
-  return handle;
-}
-export const buildVisual = build;

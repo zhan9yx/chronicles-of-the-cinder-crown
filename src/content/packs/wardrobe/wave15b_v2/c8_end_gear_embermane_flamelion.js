@@ -1,43 +1,76 @@
 /**
  * @file src/content/packs/wardrobe/wave15b_v2/c8_end_gear_embermane_flamelion.js
- * Wave-15B V2 Handcrafted Upper Armor (G-OPT1, L3): Embermane Flamelion Chestplate.
- * Endgame volcanic lion-plate armor with glowing magma runes, forged gold lion-head chest relief, and flared mane ruff.
+ * Wave-27A Hero V3 Upper Outfit (outer_top, L3): Embermane Flamelion Chestplate.
+ * Volcanic obsidian forged-metal armor with brass lion-head chest relief, glowing emissive magma
+ * fissures, split hip tassets, flared ember-tipped fur mane ruff, leonine pauldrons, and
+ * vambrace/gauntlet arm armor.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
-import { normalizeHexNumber, scaleLinearHex, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+} from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import {
+  normalizeHexNumber,
+  scaleLinearHex,
+  hexNumberToString,
+} from '../../../../avatar/HumanoidBodyCage.js';
 
 const LION_ID = 'c8_end_gear_embermane_flamelion';
-const V = 0.01;
-const OFF = 0.032;
-const MAT_KEYS = Object.freeze(['forged_metal', 'brass', 'fur', 'emissive_rune']);
-const SAFE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const LION_LABEL = 'Embermane Flamelion Chestplate';
+const VOX = 0.01;
+const MAT_NAMES = Object.freeze(['forged_metal', 'brass', 'fur', 'emissive_rune']);
+const MAT_SLOT = Object.freeze({ forged_metal: 1, brass: 2, fur: 3, emissive_rune: 4 });
+
+// Compact slice table keyed by Y for body_cage_8head_v1 clearance
+const TORSO_PROFILE = {
+  89: [-16, 15, -10, 7], 91: [-16, 15, -10, 8], 93: [-17, 16, -10, 8],
+  95: [-17, 16, -10, 8], 97: [-16, 15, -9, 8], 99: [-15, 14, -9, 7],
+  101: [-15, 14, -9, 7], 103: [-14, 13, -8, 7], 105: [-14, 13, -9, 7],
+  107: [-14, 13, -9, 7], 109: [-15, 14, -9, 7], 111: [-15, 14, -9, 8],
+  113: [-16, 15, -9, 8], 115: [-16, 15, -10, 8], 117: [-17, 16, -10, 8],
+  119: [-17, 16, -10, 9], 121: [-18, 17, -10, 9], 123: [-18, 17, -11, 9],
+  125: [-19, 18, -11, 10], 127: [-19, 18, -11, 10], 129: [-18, 17, -11, 10],
+  131: [-18, 17, -11, 10], 133: [-18, 17, -11, 10], 135: [-17, 16, -11, 9],
+  137: [-17, 16, -11, 9], 139: [-17, 16, -10, 9], 141: [-17, 16, -10, 8],
+  143: [-16, 15, -9, 7], 145: [-13, 12, -8, 5],
+};
+
+function getTorsoBounds(y) {
+  return TORSO_PROFILE[y] || TORSO_PROFILE[y - 1] || TORSO_PROFILE[y + 1];
+}
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: LION_ID,
   entryId: LION_ID,
-  label: 'Embermane Flamelion Chestplate',
+  label: LION_LABEL,
   labelZh: '烬鬃重胸铠',
   hostSlot: 'upper_outfit',
   slot: 'upper_outfit',
+  mountSlot: 'outer_top',
   mountSlots: Object.freeze(['outer_top']),
   layer: 3,
   layerToken: 'L3',
-  shellOffsetMeters: OFF,
-  clearanceM: OFF,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
+  shellOffsetMeters: 0.022,
+  clearanceM: 0.022,
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
-  voxelSizeMeters: V,
+  voxelSizeMeters: VOX,
   materialId: 'forged_metal',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R']),
+  requiredBones: Object.freeze([
+    'pelvis', 'spine', 'chest',
+    'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
+  ]),
   requiredSockets: Object.freeze([]),
-  coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R']),
-  preserveMask: SAFE,
+  coverageMask: Object.freeze(['PELVIS', 'ABDOMEN', 'CHEST', 'BACK', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
+  preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   declaredOpenings: Object.freeze(['neck', 'armhole.L', 'armhole.R', 'waist']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'fur']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/monsters/mh_subspecies_and_endgame_gear/endgameGearSpecs.js',
@@ -45,151 +78,318 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const dp = o?.dyePalette && typeof o.dyePalette === 'object' ? o.dyePalette : {};
-  const obsidian = normalizeHexNumber(dp.primary, 0x2a2426);
+function lionPalette(opts) {
+  const dp = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
+  const obsidian = normalizeHexNumber(dp.primary, 0x2a2326);
+  const brass = normalizeHexNumber(dp.metal ?? dp.secondary, 0xdaa03a);
   const flame = normalizeHexNumber(dp.accent, 0xe85a1c);
-  const gold = normalizeHexNumber(dp.metal ?? dp.secondary, 0xd9a13b);
-  const mane = normalizeHexNumber(dp.leather, 0x8f2918);
+  const mane = normalizeHexNumber(dp.fur ?? dp.leather, 0x912817);
+  return {
+    dye: {
+      primary: hexNumberToString(obsidian),
+      secondary: hexNumberToString(brass),
+      accent: hexNumberToString(flame),
+      metal: hexNumberToString(brass),
+      fur: hexNumberToString(mane),
+    },
+    p: {
+      obs: obsidian,
+      obsHi: scaleLinearHex(obsidian, 1.48),
+      obsDk: scaleLinearHex(obsidian, 0.65),
+      brass,
+      brassHi: scaleLinearHex(brass, 1.24),
+      brassDk: scaleLinearHex(brass, 0.68),
+      flame,
+      flameHot: 0xffaa33,
+      flameDeep: scaleLinearHex(flame, 0.72),
+      mane,
+      maneLight: scaleLinearHex(mane, 1.30),
+      maneDark: scaleLinearHex(mane, 0.65),
+    },
+  };
+}
 
-  const pal = {
-    primary: hexNumberToString(obsidian),
-    secondary: hexNumberToString(gold),
-    accent: hexNumberToString(flame),
-    metal: hexNumberToString(gold),
-    leather: hexNumberToString(mane),
+function forgeArmor(opts = {}) {
+  const { dye, p } = lionPalette(opts);
+  const store = new Map();
+  const add = (x, y, z, color, material, bone, region) => {
+    const ix = Math.round(x); const iy = Math.round(y); const iz = Math.round(z);
+    const key = `${ix},${iy},${iz}`;
+    if (!store.has(key)) store.set(key, { x: ix, y: iy, z: iz, color, material, bone, region });
+  };
+  const set = (x, y, z, color, material, bone, region) => {
+    const ix = Math.round(x); const iy = Math.round(y); const iz = Math.round(z);
+    store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
 
-  const vg = new VoxelCraftGrid(64, 62, 42, { voxelSizeMeters: V, materialKeys: MAT_KEYS });
-  const cObs = makeScaledPaint('metal', obsidian, V, { blendBase: 0.34 });
-  const cObsHi = makeScaledPaint('metal', scaleLinearHex(obsidian, 1.45), V, { blendBase: 0.32 });
-  const cGold = makeScaledPaint('metal', gold, V, { blendBase: 0.22 });
-  const cMane = makeScaledPaint('fur', mane, V, { blendBase: 0.38 });
-  const cFlame = makeScaledPaint('glaze', flame, V, { blendBase: 0.2 });
+  // 1. Obsidian cuirass + brass lion-head chest relief + magma fissures + split hip tassets
+  for (let y = 89; y <= 145; y += 1) {
+    const b = getTorsoBounds(y);
+    if (!b) continue;
+    const cx = (b[0] + b[1]) * 0.5;
+    const cz = (b[2] + b[3]) * 0.5;
+    const isTasset = y <= 98;
+    const isChest = y >= 116 && y <= 140;
+    const bone = isTasset ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
+    const flare = isTasset ? (99 - y) * 0.42 : 0;
+    const chestBoost = isChest ? Math.sin(((y - 116) / 24) * Math.PI) * 1.4 : 0;
 
-  const cx = 32;
-  const cz = 21;
-  const put = (x, y, z, col, m) => {
-    const ix = Math.round(x);
-    const iy = Math.round(y);
-    const iz = Math.round(z);
-    if (ix >= 2 && ix < 62 && iy >= 2 && iy < 60 && iz >= 2 && iz < 40) vg.set(ix, iy, iz, col, m);
-  };
+    const rx = (b[1] - b[0]) * 0.5 + 2.8 + flare + chestBoost * 0.4;
+    const rzF = (b[3] - cz) + 2.7 + flare * 0.5 + chestBoost;
+    const rzB = (cz - b[2]) + 2.8 + flare * 0.4 + chestBoost * 0.7;
+    const wall = 1.75;
 
-  // Heavy heroic obsidian plate breastplate + dual split hip tassets (y=6..49)
-  for (let y = 6; y <= 49; y += 1) {
-    const isTasset = y < 18;
-    const isChest = y >= 26 && y <= 45;
-    let rx = 18.6;
-    let rz = 13.8;
-    if (isTasset) {
-      const f = (18 - y) / 12;
-      rx = 18.6 + f * 3.0;
-      rz = 13.8 + f * 2.2;
-    } else if (isChest) {
-      const f = Math.sin(((y - 26) / 19) * Math.PI);
-      rx = 18.8 + f * 3.5;
-      rz = 14.0 + f * 3.0;
-    } else if (y > 45) {
-      const f = (y - 45) / 4;
-      rx = 19.8 * (1 - f * 0.25);
-      rz = 14.4 * (1 - f * 0.2);
-    }
-
-    const wall = 3.0;
-    for (let z = 2; z <= 39; z += 1) {
-      for (let x = 2; x <= 61; x += 1) {
+    for (let z = Math.floor(cz - rzB - 1); z <= Math.ceil(cz + rzF + 1); z += 1) {
+      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
         const dx = x - cx;
         const dz = z - cz;
-        const out = (dx / rx) ** 2 + (dz / rz) ** 2;
-        const inn = (dx / (rx - wall)) ** 2 + (dz / (rz - wall)) ** 2;
-        if (out > 1.0 || inn < 1.0) continue;
+        const rzUse = dz < 0 ? rzB : rzF;
+        if (Math.pow(Math.abs(dx) / rx, 4) + Math.pow(Math.abs(dz) / rzUse, 4) > 1.0) continue;
+        if (Math.pow(Math.abs(dx) / Math.max(2, rx - wall), 4) + Math.pow(Math.abs(dz) / Math.max(2, rzUse - wall), 4) < 1.0) continue;
 
-        // Articulated armored hip tassets with front/back leg gaps
+        // Open U-neckline on upper front chest
+        if (y >= 138 && dz > 1 && Math.abs(dx) < 5.0 + (y - 138) * 1.0) continue;
+        // Split front & back tasset gaps for clean leg clearance in step pose
         if (isTasset && Math.abs(dx) < 5.5) continue;
-        // Cut clean armholes
-        if (y >= 34 && y <= 47 && Math.abs(dx) > rx - 3.2 && Math.abs(dz) < 6.5) continue;
+        if (isTasset && y <= 93 && Math.abs(dx) > 16) continue;
+        if (isTasset && y <= 90 && dz > 8) continue;
+        // Generous armhole cuts on chest sides
+        if (y >= 120 && y <= 145 && Math.abs(dx) > (b[1] - cx) - 2.6 && dz > -10 && dz < 7) continue;
 
-        // Sculpted golden lion crest & glowing ember fissure on front chest
-        const isLionCrest = isChest && dz > 9 && (dx * dx + (y - 36) ** 2 <= 36);
-        const isEmberRune = isChest && dz > 9 && (Math.abs(dx) <= 1.2 && y >= 31 && y <= 41 || Math.abs(y - 36) <= 1 && Math.abs(dx) <= 4);
-        const isGoldTrim = y === 18 || y === 26 || (isTasset && (y === 6 || Math.abs(dx) <= 6.5));
+        const isBack = dz < -2;
+        const region = bone === 'chest' ? (isBack ? 'BACK' : 'CHEST') : (bone === 'spine' ? 'ABDOMEN' : 'PELVIS');
 
-        if (isEmberRune) {
-          put(x, y, z, cFlame(x, y, z), 4);
-        } else if (isLionCrest || isGoldTrim) {
-          put(x, y, z, cGold(x, y, z), 2);
-        } else {
-          put(x, y, z, (y % 5 === 0) ? cObsHi(x, y, z) : cObs(x, y, z), 1);
+        const lionDist = Math.hypot(dx, y - 127);
+        const isLionMask = isChest && !isBack && dz > 8.5 && lionDist <= 6.2;
+        const isEmberCross = isChest && !isBack && dz > 8.5 && (
+          (Math.abs(dx) <= 1.1 && y >= 122 && y <= 132) ||
+          (Math.abs(y - 127) <= 1.0 && Math.abs(dx) <= 3.5)
+        );
+        const isBackMagma = isBack && Math.abs(dx) <= 1.1 && y >= 112 && y <= 136;
+        const isBrassTrim = y === 98 || y === 104 || y === 115 || (isTasset && (y === 89 || Math.abs(Math.abs(dx) - 5.5) <= 1.2));
+        const isCollarRim = y >= 138 && dz > 0 && Math.abs(Math.abs(dx) - (5.2 + (y - 138) * 1.0)) <= 1.4;
+
+        let col = (y % 5 === 0) ? p.obsHi : (isBack ? p.obsDk : p.obs);
+        let mat = 'forged_metal';
+        if (isEmberCross || isBackMagma) {
+          col = (Math.abs(dx) < 0.7 && y % 2 === 0) ? p.flameHot : p.flame;
+          mat = 'emissive_rune';
+        } else if (isLionMask) {
+          col = lionDist > 4.5 ? p.brassHi : p.brass;
+          mat = 'brass';
+        } else if (isBrassTrim || isCollarRim) {
+          col = y === 104 || isCollarRim ? p.brassHi : p.brassDk;
+          mat = 'brass';
         }
+        add(x, y, z, col, mat, bone, region);
       }
     }
   }
 
-  // Flared flaming lion-mane ruff encircling collar & upper shoulders (y=46..57)
-  for (let y = 46; y <= 57; y += 1) {
-    const f = (y - 46) / 11;
-    const rx = 22.5 - f * 5.0;
-    const rz = 16.0 - f * 3.0;
-    const steps = Math.ceil((Math.PI * 2) / (0.35 / rx));
-    for (let i = 0; i < steps; i += 1) {
-      const th = (i / steps) * Math.PI * 2;
+  // 2. Flared spiky ember-tipped lion-mane ruff encircling collar & back (y=145..153, open front neck)
+  for (let y = 145; y <= 153; y += 1) {
+    const f = (y - 145) / 8;
+    const rx = 20.6 - f * 3.5;
+    const rzF = 11.8 - f * 1.4;
+    const rzB = 14.5 - f * 1.2;
+    const n = 140;
+    for (let i = 0; i < n; i += 1) {
+      const th = (i / n) * Math.PI * 2;
       const ca = Math.cos(th);
       const sa = Math.sin(th);
-      if (sa > 0.6 && y > 50 && Math.abs(ca) < 0.35) continue;
-      const spike = Math.abs(Math.sin(th * 9)) * (2.5 + f * 1.5);
-      for (let t = 0; t < 3; t += 1) {
-        const px = cx + ca * (rx + spike - t * 0.9);
-        const pz = cz + sa * (rz + spike * 0.7 - t * 0.9);
-        const isEmberTip = spike > 2.2 && t === 0;
-        put(px, y, pz, isEmberTip ? cFlame(px, y, pz) : cMane(px, y, pz), isEmberTip ? 4 : 3);
+      // Open front arc so hero head/neck stay cleanly visible
+      if (sa > 0.30) continue;
+      const spike = Math.abs(Math.sin(th * 9)) * (2.2 + f * 1.6);
+      const rzBase = sa < 0 ? rzB : rzF;
+      for (let d = 0; d < 2; d += 1) {
+        const px = ca * (rx + spike - d * 0.9);
+        const pz = -1 + sa * (rzBase + spike * 0.7 - d * 0.9);
+        const tip = spike > 2.3 && d === 0;
+        const col = tip ? (y > 149 ? p.flameHot : p.flame) : (d === 0 ? p.maneLight : (y % 2 === 0 ? p.mane : p.maneDark));
+        const mat = tip ? 'emissive_rune' : 'fur';
+        set(px, y, pz, col, mat, 'chest', sa < 0 ? 'BACK' : 'CHEST');
       }
     }
   }
 
-  // Massive lion-head flared shoulder pauldrons with ember crest ridges
-  for (const side of [-1, 1]) {
-    for (let dy = -6; dy <= 5; dy += 1) {
-      for (let dz = -8; dz <= 8; dz += 1) {
-        for (let dx = -5; dx <= 5; dx += 1) {
-          const d = Math.hypot(dx * 0.95, dy * 0.9, dz * 0.8);
-          if (d > 6.8 || d < 4.2 || dy < -4) continue;
-          const px = cx + side * (22.5 + dx * side * 0.75);
-          const py = 44 + dy;
-          const pz = cz + dz;
-          const isCrest = Math.abs(dz) <= 1 && dy >= 2;
-          const isRim = dy === -4 || Math.abs(dz) >= 7;
-          put(px, py, pz, isCrest ? cFlame(px, py, pz) : (isRim ? cGold(px, py, pz) : cObs(px, py, pz)), isCrest ? 4 : isRim ? 2 : 1);
+  // 3. Leonine flared shoulder pauldrons with ember crest ridges (shoulder.L / shoulder.R, y>=145)
+  for (const sgn of [-1, 1]) {
+    const bone = sgn < 0 ? 'shoulder.L' : 'shoulder.R';
+    const region = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
+    const ox = sgn < 0 ? -15 : 14;
+    for (let s = 0; s <= 12; s += 1) {
+      const px = ox + sgn * s;
+      for (let dz = -6; dz <= 4; dz += 1) {
+        const isCrest = Math.abs(dz + 1) <= 1;
+        const isRim = s === 12 || dz === -6 || dz === 4;
+        const py = 146 + (isCrest ? 1 : 0);
+        const col = isCrest ? (s % 2 === 0 ? p.flameHot : p.flame) : (isRim ? p.brass : p.obsHi);
+        const mat = isCrest ? 'emissive_rune' : (isRim ? 'brass' : 'forged_metal');
+        add(px, py, dz, col, mat, bone, region);
+        add(px, 145, dz, isRim ? p.brassDk : p.obs, isRim ? 'brass' : 'forged_metal', bone, region);
+      }
+    }
+  }
+
+  // 4. Segmented upper-arm vambrace plates (upperArm.L / upperArm.R) down to elbow y=112
+  const armL = {
+    112: [-31, -23, -6, 2], 113: [-31, -23, -6, 2], 114: [-30, -23, -6, 2],
+    115: [-30, -23, -7, 2], 116: [-30, -22, -7, 2], 117: [-30, -22, -7, 2],
+    118: [-30, -22, -7, 2], 119: [-30, -22, -7, 2], 120: [-29, -21, -7, 2],
+    121: [-29, -21, -7, 2], 122: [-29, -21, -7, 2], 123: [-29, -21, -7, 3],
+    124: [-29, -20, -7, 3], 125: [-29, -20, -7, 3], 126: [-29, -20, -7, 3],
+    127: [-28, -19, -7, 3], 128: [-28, -19, -7, 4], 129: [-28, -19, -7, 4],
+    130: [-28, -18, -7, 4], 131: [-28, -18, -7, 4], 132: [-27, -18, -7, 4],
+    133: [-27, -18, -8, 4], 134: [-27, -18, -8, 4], 135: [-27, -18, -8, 4],
+    136: [-27, -18, -8, 4], 137: [-26, -18, -7, 4], 138: [-26, -18, -7, 4],
+  };
+  for (const sgn of [-1, 1]) {
+    const bone = sgn < 0 ? 'upperArm.L' : 'upperArm.R';
+    const region = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
+    for (let y = 112; y <= 138; y += 1) {
+      const ref = armL[y];
+      if (!ref) continue;
+      const x0 = sgn < 0 ? ref[0] : -ref[1] - 1;
+      const x1 = sgn < 0 ? ref[1] : -ref[0] - 1;
+      const cx = (x0 + x1) * 0.5;
+      const cz = (ref[2] + ref[3]) * 0.5;
+      const rx = (x1 - x0) * 0.5 + 2.7;
+      const rz = (ref[3] - ref[2]) * 0.5 + 2.7;
+      for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
+        for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
+          // Omit inner armpit wall that would intersect chest ribcage
+          if (y >= 116 && sgn < 0 && x > -21) continue;
+          if (y >= 116 && sgn > 0 && x < 20) continue;
+          const qo = Math.pow(Math.abs(x - cx) / rx, 3.6) + Math.pow(Math.abs(z - cz) / rz, 3.6);
+          const qi = Math.pow(Math.abs(x - cx) / Math.max(1.3, rx - 1.3), 3.6) + Math.pow(Math.abs(z - cz) / Math.max(1.3, rz - 1.3), 3.6);
+          if (qo > 1.0 || qi < 1.0) continue;
+          const isTrim = y === 112 || y === 120 || y === 128 || y === 136;
+          add(x, y, z, isTrim ? p.brass : p.obs, isTrim ? 'brass' : 'forged_metal', bone, region);
         }
       }
     }
   }
 
-  const handle = buildCraftAssetHandle(LION_ID, vg, {
-    lodLevel: lod,
+  // 5. Ember-trimmed forearm gauntlets (forearm.L / forearm.R) connected up to elbow y=111
+  const foreL = {
+    95: [-33, -28, 0, 5], 96: [-33, -28, 0, 5], 97: [-33, -28, 0, 5],
+    98: [-33, -28, -1, 5], 99: [-32, -27, -1, 5], 100: [-32, -27, -1, 5],
+    101: [-32, -27, -2, 4], 102: [-32, -27, -2, 4], 103: [-32, -26, -3, 4],
+    104: [-32, -26, -3, 4], 105: [-32, -26, -3, 4], 106: [-32, -25, -4, 4],
+    107: [-32, -25, -4, 4], 108: [-32, -24, -5, 4], 109: [-31, -24, -5, 3],
+    110: [-31, -24, -6, 3], 111: [-31, -24, -6, 2],
+  };
+  for (const sgn of [-1, 1]) {
+    const bone = sgn < 0 ? 'forearm.L' : 'forearm.R';
+    const region = sgn < 0 ? 'FOREARM_L' : 'FOREARM_R';
+    for (let y = 95; y <= 111; y += 1) {
+      const ref = foreL[y];
+      if (!ref) continue;
+      const x0 = sgn < 0 ? ref[0] : -ref[1] - 1;
+      const x1 = sgn < 0 ? ref[1] : -ref[0] - 1;
+      const cx = (x0 + x1) * 0.5;
+      const cz = (ref[2] + ref[3]) * 0.5;
+      const rx = (x1 - x0) * 0.5 + 2.7;
+      const rz = (ref[3] - ref[2]) * 0.5 + 2.7;
+      for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
+        for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
+          const qo = Math.pow(Math.abs(x - cx) / rx, 3.6) + Math.pow(Math.abs(z - cz) / rz, 3.6);
+          const qi = Math.pow(Math.abs(x - cx) / Math.max(1.1, rx - 1.3), 3.6) + Math.pow(Math.abs(z - cz) / Math.max(1.1, rz - 1.3), 3.6);
+          if (qo > 1.0 || qi < 1.0) continue;
+          const isEmber = y === 100 && Math.abs(z - cz) < 1.2 && ((sgn < 0 && x < cx) || (sgn > 0 && x > cx));
+          const isBrass = y === 95 || y === 105 || y === 111;
+          const col = isEmber ? p.flameDeep : (isBrass ? p.brassHi : p.obsDk);
+          const mat = isEmber ? 'emissive_rune' : (isBrass ? 'brass' : 'forged_metal');
+          add(x, y, z, col, mat, bone, region);
+        }
+      }
+    }
+  }
+
+  const buckets = new Map();
+  for (const v of store.values()) {
+    if (!buckets.has(v.bone)) buckets.set(v.bone, []);
+    buckets.get(v.bone).push(v);
+  }
+  const wearableParts = ['pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']
+    .filter((b) => buckets.has(b))
+    .map((b) => ({ bone: b, voxels: buckets.get(b) }));
+
+  return {
+    dye,
+    wearable: {
+      id: LION_ID,
+      name: LION_LABEL,
+      voxelSizeMeters: VOX,
+      hostSlot: 'upper_outfit',
+      rigSchema: 'voxel_v3_wearable',
+      cageId: 'body_cage_8head_v1',
+      mountSlot: 'outer_top',
+      layer: 3,
+      occludesBodyRegions: [],
+      wearableParts,
+    },
+  };
+}
+
+function fillVoxelGrid(wearable, lodLevel) {
+  const skip = lodLevel >= 1 ? 2 : 1;
+  let mnX = Infinity; let mnY = Infinity; let mnZ = Infinity;
+  let mxX = -Infinity; let mxY = -Infinity; let mxZ = -Infinity;
+  const rows = [];
+  for (const part of wearable.wearableParts) {
+    for (const v of part.voxels) {
+      rows.push(v);
+      mnX = Math.min(mnX, v.x); mxX = Math.max(mxX, v.x);
+      mnY = Math.min(mnY, v.y); mxY = Math.max(mxY, v.y);
+      mnZ = Math.min(mnZ, v.z); mxZ = Math.max(mxZ, v.z);
+    }
+  }
+  const g = new VoxelCraftGrid(
+    Math.max(8, Math.ceil((mxX - mnX + 5) / skip)),
+    Math.max(8, Math.ceil((mxY - mnY + 5) / skip)),
+    Math.max(8, Math.ceil((mxZ - mnZ + 5) / skip)),
+    { voxelSizeMeters: VOX * skip, materialKeys: MAT_NAMES }
+  );
+  for (const v of rows) {
+    const gx = Math.floor((v.x - mnX + 2) / skip);
+    const gy = Math.floor((v.y - mnY + 2) / skip);
+    const gz = Math.floor((v.z - mnZ + 2) / skip);
+    if (g.inBounds(gx, gy, gz)) g.set(gx, gy, gz, v.color, MAT_SLOT[v.material] || 1);
+  }
+  return g;
+}
+
+export function build(options = {}) {
+  const o = options && typeof options === 'object' ? options : {};
+  const { dye, wearable } = forgeArmor(o);
+  if (o.mode === 'wearable') return wearable;
+
+  const lodLevel = (o.lodLevel ?? o.lod ?? 0) >= 1 ? 1 : 0;
+  const grid = fillVoxelGrid(wearable, lodLevel);
+  const handle = buildCraftAssetHandle(LION_ID, grid, {
+    lodLevel,
     id: LION_ID,
     entryId: LION_ID,
     slot: 'upper_outfit',
     hostSlot: 'upper_outfit',
     mountSlots: ['outer_top'],
     layer: 3,
-    shellOffsetMeters: OFF,
-    clearanceM: OFF,
+    shellOffsetMeters: 0.022,
+    clearanceM: 0.022,
     optTier: 'G-OPT1',
     materialId: 'forged_metal',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: V },
+    garmentMeta: { ...ASSET_ENTRY },
   });
 
   return {
     ...handle,
-    grid: vg,
-    clothParts: ASSET_ENTRY.clothParts,
-    materialKeys: MAT_KEYS,
-    dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: V },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: V },
+    wearable,
+    grid,
+    materialKeys: MAT_NAMES,
+    dyePalette: dye,
+    garmentMeta: { ...ASSET_ENTRY },
+    meta: { ...ASSET_ENTRY },
   };
 }
 

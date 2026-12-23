@@ -1,15 +1,14 @@
 /**
  * @file src/content/packs/wardrobe/wave17a_v2/c11_wda_horc_snowfield_puttee_pants.js
- * Wave-17A V2 Handcrafted Lower Outfit (G-OPT1, L2): Snowfield Quilted Puttee Winter Trousers.
- * Baggy quilted winter wool trousers (bifurcated legs + crotch gusset) bound tightly around
- * the lower legs in criss-crossed snow-guard wool puttees with iron crampon buckles.
+ * Wave-27B Hero Wearable v3 (lower_outfit / outer_bottom, L2): Snowfield Quilted Puttee Winter Trousers.
+ * Puffy quilted winter wool trousers tapering sharply into criss-crossed cream wool shin puttees
+ * with iron ankle crampon collars, brass strap pins, and a frosty fur-trimmed high waistband.
  * Zero three imports. Lazy build export. Zero U+00B7/emoji.
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
-  makeScaledPaint,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
   normalizeHexNumber,
@@ -17,37 +16,40 @@ import {
   hexNumberToString,
 } from '../../../../avatar/HumanoidBodyCage.js';
 
-const PANTS_ID = 'c11_wda_horc_snowfield_puttee_pants';
-const U = 0.01;
-const GAP = 0.028;
-const SNOW_MATS = Object.freeze(['fabric', 'fur', 'leather', 'iron']);
-const SAFE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const PUTTEE_ID = 'c11_wda_horc_snowfield_puttee_pants';
+const VOX_M = 0.01;
+const SNOW_KEYS = Object.freeze(['fabric', 'fur', 'iron', 'brass']);
+const PROTECT_LIST = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: PANTS_ID,
-  entryId: PANTS_ID,
+  schemaVersion: 3,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
+  id: PUTTEE_ID,
+  entryId: PUTTEE_ID,
   label: 'Snowfield Quilted Puttee Winter Trousers',
   labelZh: '雪原厚绑腿裤',
   hostSlot: 'lower_outfit',
   slot: 'lower_outfit',
+  mountSlot: 'outer_bottom',
   mountSlots: Object.freeze(['outer_bottom']),
   layer: 2,
   layerToken: 'L2',
-  shellOffsetMeters: GAP,
-  clearanceM: GAP,
+  shellOffsetMeters: 0.028,
+  clearanceM: 0.028,
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
-  voxelSizeMeters: U,
+  voxelSizeMeters: VOX_M,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze(['pelvis', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['PELVIS', 'THIGH_L', 'THIGH_R', 'SHIN_L', 'SHIN_R']),
-  preserveMask: SAFE,
+  preserveMask: PROTECT_LIST,
+  occludesBodyRegions: Object.freeze([]),
   declaredOpenings: Object.freeze(['waist', 'hem.L', 'hem.R']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/wardrobe/civilian_wardrobe_17race_a/mastercraftPart2.js',
@@ -55,162 +57,251 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function snowColors(opt) {
+function snowPalette(opt) {
   const s = opt?.dyePalette && typeof opt.dyePalette === 'object' ? opt.dyePalette : {};
-  const wool = normalizeHexNumber(s.primary, 0x454e58);
-  const puttee = normalizeHexNumber(s.secondary, 0xc8c2b2);
-  const trim = normalizeHexNumber(s.accent, 0xe0e4e8);
-  const belt = normalizeHexNumber(s.leather, 0x4a3525);
-  const iron = normalizeHexNumber(s.metal, 0x32373d);
+  const wool = normalizeHexNumber(s.primary, 0x46505c);
+  const puttee = normalizeHexNumber(s.secondary, 0xcdc6b4);
+  const fur = normalizeHexNumber(s.accent, 0xe2e6ea);
+  const iron = normalizeHexNumber(s.metal, 0x333840);
+  const brass = 0xa88744;
   return {
     primary: hexNumberToString(wool),
     secondary: hexNumberToString(puttee),
-    accent: hexNumberToString(trim),
+    accent: hexNumberToString(fur),
     metal: hexNumberToString(iron),
-    leather: hexNumberToString(belt),
-    c: { wool, woolD: scaleLinearHex(wool, 0.68), puttee, trim, belt, iron },
+    wool,
+    woolLit: scaleLinearHex(wool, 1.22),
+    woolDark: scaleLinearHex(wool, 0.72),
+    puttee,
+    putteeLit: scaleLinearHex(puttee, 1.1),
+    putteeShade: scaleLinearHex(puttee, 0.8),
+    fur,
+    furShade: scaleLinearHex(fur, 0.84),
+    iron,
+    ironLit: scaleLinearHex(iron, 1.32),
+    ironDark: scaleLinearHex(iron, 0.72),
+    brass,
+    brassLit: scaleLinearHex(brass, 1.2),
   };
 }
 
-export function build(options = {}) {
-  const cfg = options && typeof options === 'object' ? options : {};
-  const pal = snowColors(cfg);
-  const vg = new VoxelCraftGrid(54, 54, 44, { voxelSizeMeters: U, materialKeys: SNOW_MATS });
+function buildWinterTrousers(pal) {
+  const bucket = new Map();
+  const cx = -0.5;
+  const cz = -1.0;
 
-  const cWool = makeScaledPaint('silk', pal.c.wool, U, { blendBase: 0.40 });
-  const cWoolD = makeScaledPaint('silk', pal.c.woolD, U, { blendBase: 0.46 });
-  const cPut = makeScaledPaint('silk', pal.c.puttee, U, { blendBase: 0.30 });
-  const cTrim = makeScaledPaint('silk', pal.c.trim, U, { blendBase: 0.24 });
-  const cBelt = makeScaledPaint('timber', pal.c.belt, U, { blendBase: 0.44 });
-  const cIron = makeScaledPaint('metal', pal.c.iron, U, { blendBase: 0.28 });
-
-  const cx = 27;
-  const cz = 22;
-  const set = (x, y, z, col, m) => {
+  const putVoxel = (x, y, z, color, material, bone, region) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (ix >= 2 && ix < 52 && iy >= 2 && iy < 52 && iz >= 2 && iz < 42) vg.set(ix, iy, iz, col, m);
-  };
-  const clr = (x, y, z) => {
-    const ix = Math.round(x);
-    const iy = Math.round(y);
-    const iz = Math.round(z);
-    if (ix >= 2 && ix < 52 && iy >= 2 && iy < 52 && iz >= 2 && iz < 42) vg.clear(ix, iy, iz);
+    bucket.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
 
-  // Bifurcated quilted winter legs (y=4..36) tapering sharply into wrapped shin puttees
-  for (const side of [-1, 1]) {
-    const legX = cx + side * 8.6;
-    for (let y = 4; y <= 36; y += 1) {
-      const isPuttee = y <= 19;
-      const quiltPuff = isPuttee ? 0 : Math.sin(((y - 19) / 17) * Math.PI) * 1.4;
-      const rx = isPuttee ? 6.2 : 8.2 + quiltPuff;
-      const rz = isPuttee ? 6.8 : 8.8 + quiltPuff;
-      const n = Math.ceil((2 * Math.PI * (rx + 1)) / 0.36);
-      for (let i = 0; i < n; i += 1) {
-        const a = (i / n) * Math.PI * 2;
-        const ca = Math.cos(a);
-        const sa = Math.sin(a);
-        for (let t = 0; t <= 2.0; t += 0.65) {
-          const px = legX + ca * (rx - t);
-          const pz = cz + sa * (rz - t);
-          if (isPuttee) {
-            // Criss-crossed spiral wool puttee bindings & crampon iron strap at ankle
-            const cross = Math.abs(Math.sin(y * 0.85 + a * 3.0)) < 0.28;
-            const crampon = y >= 6 && y <= 8 && sa > 0.5;
-            if (crampon) {
-              set(px, y, pz, cIron(px, y, pz), 4);
-            } else {
-              set(px, y, pz, cross ? cBelt(px, y, pz) : cPut(px, y, pz), cross ? 3 : 1);
-            }
+  // Bifurcated quilted legs (y=15..88): puffy diamond-quilted thighs -> tight wool puttees
+  const legs = [
+    { side: -1, xC: -11.5, bT: 'thigh.L', rT: 'THIGH_L', bS: 'shin.L', rS: 'SHIN_L' },
+    { side: 1, xC: 10.5, bT: 'thigh.R', rT: 'THIGH_R', bS: 'shin.R', rS: 'SHIN_R' },
+  ];
+
+  for (const lg of legs) {
+    for (let y = 15; y <= 88; y += 1) {
+      const inPuttee = y <= 44;
+      const bone = inPuttee ? lg.bS : lg.bT;
+      const region = inPuttee ? lg.rS : lg.rT;
+      let rx, rz, legX, zC;
+      if (inPuttee) {
+        const u = Math.max(0, (y - 28) / 16);
+        rx = 8.4;
+        rz = 8.8;
+        legX = lg.xC;
+        zC = -3.4 + u * 4.4;
+      } else {
+        const t = (y - 45) / 43;
+        const puff = Math.sin(t * Math.PI) * 1.4;
+        const innerLim = Math.max(0.2, (lg.side < 0 ? 6.4 : 4.8) - t * 6.0);
+        const outerLim = 19.2 + puff;
+        legX = lg.side < 0 ? -(outerLim + innerLim) * 0.5 : (outerLim + innerLim) * 0.5;
+        rx = (outerLim - innerLim) * 0.5 + 0.8;
+        const zMin = -12.2 - t * 1.4 - puff * 0.6;
+        const zMax = 9.4 + t * 2.2 + puff * 0.6;
+        zC = (zMin + zMax) * 0.5;
+        rz = (zMax - zMin) * 0.5;
+      }
+      const samples = inPuttee ? 96 : 168;
+
+      for (let i = 0; i < samples; i += 1) {
+        const th = (i / samples) * Math.PI * 2;
+        const ca = Math.cos(th);
+        const sa = Math.sin(th);
+        const sx = inPuttee ? ca : Math.sign(ca) * Math.pow(Math.abs(ca), 0.6);
+        const sz = inPuttee ? sa : Math.sign(sa) * Math.pow(Math.abs(sa), 0.6);
+        const px = legX + sx * rx;
+        const pz = zC + sz * rz;
+        const ix = Math.round(px);
+
+        if (lg.side < 0 && ix >= -1) continue;
+        if (lg.side > 0 && ix <= 0) continue;
+
+        if (inPuttee) {
+          const isCrampon = y >= 15 && y <= 19;
+          const spiralStrap = Math.abs(Math.sin(y * 0.65 + th * 3.0)) < 0.25;
+          const pin = isCrampon && (i % 16 === 0) && y === 17;
+          if (pin) {
+            putVoxel(ix, y, pz, pal.brassLit, 'brass', bone, region);
+          } else if (isCrampon) {
+            putVoxel(ix, y, pz, (y === 15 || y === 19) ? pal.ironLit : pal.iron, 'iron', bone, region);
+          } else if (spiralStrap) {
+            putVoxel(ix, y, pz, pal.ironDark, 'iron', bone, region);
           } else {
-            const seam = y % 5 === 0;
-            set(px, y, pz, seam ? cWoolD(px, y, pz) : cWool(px, y, pz), 1);
+            const pTone = ((y >> 1) & 1) ? pal.puttee : (((ix >> 1) & 1) ? pal.putteeLit : pal.putteeShade);
+            putVoxel(ix, y, pz, pTone, 'fabric', bone, region);
+          }
+        } else {
+          const quiltSeam = (y % 6 === 0) || (Math.abs((ix + y) % 8) === 0);
+          const wTone = quiltSeam
+            ? pal.woolDark
+            : ((((ix >> 1) + (y >> 1)) & 1) ? pal.woolLit : pal.wool);
+          putVoxel(ix, y, pz, wTone, 'fabric', bone, region);
+          if ((y >= 84 && y < 87) || y <= 46) {
+            putVoxel(ix, y, zC + sz * (rz - 0.8), pal.woolDark, 'fabric', bone, region);
           }
         }
       }
     }
   }
 
-  // Pelvis & fur-trimmed high winter waistband (y=25..48) enclosing hips front-and-back smoothly
-  for (let y = 25; y <= 48; y += 1) {
-    const rx = 17.2;
-    const rz = y < 35 ? 11.4 + ((y - 25) / 10) * 1.4 : 12.8;
-    const isWaistFur = y >= 45;
-    const n = Math.ceil((2 * Math.PI * (rx + 1)) / 0.36);
-    for (let i = 0; i < n; i += 1) {
-      const a = (i / n) * Math.PI * 2;
+  // Pelvis winter wool wrap & high frosty fur-trimmed waistband (y=88..100)
+  for (let y = 88; y <= 100; y += 1) {
+    const isSpine = y >= 99;
+    const isFurTrim = y >= 96;
+    const isBelt = y === 93 || y === 94;
+    const rx = isFurTrim ? 21.8 : 21.4;
+    const rz = isFurTrim ? 14.0 : 13.8;
+    const segs = 224;
+
+    for (let i = 0; i < segs; i += 1) {
+      const a = (i / segs) * Math.PI * 2;
       const ca = Math.cos(a);
       const sa = Math.sin(a);
-      // Leave open inner leg sides below y=30 only where thighs already form outer walls
-      if (y < 30 && Math.abs(ca) > 0.72) continue;
-      for (let t = 0; t <= 2.1; t += 0.65) {
-        const px = cx + ca * (rx - t);
-        const pz = cz + sa * (rz - t);
-        if (isWaistFur) {
-          set(px, y, pz, cTrim(px, y, pz), 2);
-        } else if (y === 43 || y === 44) {
-          set(px, y, pz, sa > 0.85 && Math.abs(ca) < 0.22 ? cIron(px, y, pz) : cBelt(px, y, pz), sa > 0.85 && Math.abs(ca) < 0.22 ? 4 : 3);
-        } else if (y % 5 === 0) {
-          set(px, y, pz, cWoolD(px, y, pz), 1);
-        } else {
-          set(px, y, pz, sa < -0.25 ? cWoolD(px, y, pz) : cWool(px, y, pz), 1);
-        }
+      const sx = Math.sign(ca) * Math.pow(Math.abs(ca), 0.78);
+      const sz = Math.sign(sa) * Math.pow(Math.abs(sa), 0.78);
+      const px = cx + sx * rx;
+      const pz = cz + sz * rz;
+      const ix = Math.round(px);
+      const bone = isSpine ? 'spine' : (y >= 90 ? 'pelvis' : (ix < 0 ? 'thigh.L' : 'thigh.R'));
+      const region = isSpine ? 'SPINE' : (y >= 90 ? 'PELVIS' : (ix < 0 ? 'THIGH_L' : 'THIGH_R'));
+
+      if (isFurTrim) {
+        const tuft = ((i + y) % 3 === 0) ? pal.fur : pal.furShade;
+        putVoxel(px, y, pz, tuft, 'fur', bone, region);
+        putVoxel(cx + sx * (rx - 1.0), y, cz + sz * (rz - 1.0), pal.furShade, 'fur', bone, region);
+      } else if (isBelt) {
+        const buckle = sa > 0.88 && Math.abs(ca) < 0.22;
+        const pin = buckle && Math.abs(ca) < 0.06;
+        const col = pin ? pal.brassLit : (buckle ? pal.ironLit : pal.ironDark);
+        const mat = pin ? 'brass' : 'iron';
+        putVoxel(px, y, pz, col, mat, bone, region);
+        putVoxel(cx + sx * (rx - 1.0), y, cz + sz * (rz - 1.0), pal.ironDark, 'iron', bone, region);
+      } else {
+        const tone = (y % 4 === 0) ? pal.woolDark : (((ix >> 1) & 1) ? pal.woolLit : pal.wool);
+        putVoxel(px, y, pz, tone, 'fabric', bone, region);
+        putVoxel(cx + sx * (rx - 1.0), y, cz + sz * (rz - 1.0), pal.woolDark, 'fabric', bone, region);
       }
+    }
+    if (y >= 90) {
+      const fz = Math.round(cz + rz);
+      const bz = Math.round(cz - rz);
+      const b = isSpine ? 'spine' : 'pelvis';
+      const r = isSpine ? 'SPINE' : 'PELVIS';
+      const wMat = isFurTrim ? 'fur' : (isBelt ? 'iron' : 'fabric');
+      const wCol = isFurTrim ? pal.fur : (isBelt ? pal.iron : pal.wool);
+      putVoxel(-1, y, fz, wCol, wMat, b, r);
+      putVoxel(0, y, fz, wCol, wMat, b, r);
+      putVoxel(-1, y, bz, wCol, wMat, b, r);
+      putVoxel(0, y, bz, wCol, wMat, b, r);
     }
   }
 
-  // Hollow anatomical waist-to-leg Y-bifurcation (strictly inside outer pelvis shell)
-  for (let y = 24; y <= 44; y += 1) {
-    if (y === 24) {
-      for (let dx = -2; dx <= 2; dx += 1) {
-        for (let dz = -5; dz <= 5; dz += 1) {
-          clr(cx + dx, y, cz + dz);
-        }
-      }
-      continue;
-    }
-    const maxW = y <= 28 ? 5.2 : (y <= 32 ? 8.2 : 11.2);
-    const rzInner = (y < 35 ? 11.4 + ((y - 25) / 10) * 1.4 : 12.8) - 2.6;
-    for (let dx = -Math.ceil(maxW); dx <= Math.ceil(maxW); dx += 1) {
-      for (let dz = -Math.floor(rzInner); dz <= Math.floor(rzInner); dz += 1) {
-        if ((dx / 14.5) ** 2 + (dz / rzInner) ** 2 < 0.92) {
-          clr(cx + dx, y, cz + dz);
-        }
-      }
-    }
-  }
-  // Clean curved crotch seam arch linking both hollow leg tubes front-to-back
-  for (let dz = -9; dz <= 9; dz += 1) {
-    const sag = Math.round((1 - (dz / 9) ** 2) * 1.4);
-    const sy = 25 - sag;
-    set(cx, sy, cz + dz, cWoolD(cx, sy, cz + dz), 1);
-    set(cx - 1, sy, cz + dz, cWoolD(cx - 1, sy, cz + dz), 1);
-    set(cx + 1, sy, cz + dz, cWoolD(cx + 1, sy, cz + dz), 1);
-  }
+  return [...bucket.values()];
+}
 
-  const handle = buildCraftAssetHandle(PANTS_ID, vg, {
-    lodLevel: cfg.lod === 1 ? 1 : 0,
-    id: PANTS_ID,
-    entryId: PANTS_ID,
+function buildWearableData(opt) {
+  const pal = snowPalette(opt);
+  const vox = buildWinterTrousers(pal);
+  const parts = new Map();
+  for (const v of vox) {
+    if (!parts.has(v.bone)) parts.set(v.bone, []);
+    parts.get(v.bone).push(v);
+  }
+  return {
+    id: PUTTEE_ID,
+    name: 'Snowfield Quilted Puttee Winter Trousers',
+    voxelSizeMeters: VOX_M,
+    hostSlot: 'lower_outfit',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'outer_bottom',
+    layer: 2,
+    occludesBodyRegions: [],
+    wearableParts: [...parts.entries()].map(([bone, voxels]) => ({ bone, voxels })),
+  };
+}
+
+function makeGrid(vox, lod) {
+  let xMin = Infinity, yMin = Infinity, zMin = Infinity;
+  let xMax = -Infinity, yMax = -Infinity, zMax = -Infinity;
+  for (const v of vox) {
+    if (v.x < xMin) xMin = v.x;
+    if (v.y < yMin) yMin = v.y;
+    if (v.z < zMin) zMin = v.z;
+    if (v.x > xMax) xMax = v.x;
+    if (v.y > yMax) yMax = v.y;
+    if (v.z > zMax) zMax = v.z;
+  }
+  const vg = new VoxelCraftGrid(xMax - xMin + 3, yMax - yMin + 3, zMax - zMin + 3, {
+    voxelSizeMeters: VOX_M,
+    materialKeys: SNOW_KEYS,
+  });
+  for (const v of vox) {
+    if (lod >= 1 && (v.y & 1)) continue;
+    const idx = SNOW_KEYS.indexOf(v.material) + 1;
+    vg.set(v.x - xMin + 1, v.y - yMin + 1, v.z - zMin + 1, v.color, idx > 0 ? idx : 1);
+  }
+  return vg;
+}
+
+export function build(options = {}) {
+  const cfg = options && typeof options === 'object' ? options : {};
+  const wearable = buildWearableData(cfg);
+  if (cfg.mode === 'wearable') return wearable;
+
+  const lodLevel = (cfg.lodLevel ?? cfg.lod ?? 0) >= 1 ? 1 : 0;
+  const flat = wearable.wearableParts.flatMap((p) => p.voxels);
+  const grid = makeGrid(flat, lodLevel);
+  const pal = snowPalette(cfg);
+  const gMeta = { ...ASSET_ENTRY, voxelSizeMeters: VOX_M };
+  const handle = buildCraftAssetHandle(PUTTEE_ID, grid, {
+    lodLevel,
+    id: PUTTEE_ID,
+    entryId: PUTTEE_ID,
     slot: 'lower_outfit',
     hostSlot: 'lower_outfit',
     mountSlots: ['outer_bottom'],
     layer: 2,
-    shellOffsetMeters: GAP,
-    clearanceM: GAP,
+    shellOffsetMeters: 0.028,
+    clearanceM: 0.028,
     optTier: 'G-OPT1',
     materialId: 'fabric',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U },
+    garmentMeta: gMeta,
   });
   return {
     ...handle,
-    grid: vg,
-    materialKeys: SNOW_MATS,
+    wearable,
+    grid,
+    materialKeys: SNOW_KEYS,
     dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: U },
+    garmentMeta: gMeta,
+    meta: gMeta,
   };
 }
 

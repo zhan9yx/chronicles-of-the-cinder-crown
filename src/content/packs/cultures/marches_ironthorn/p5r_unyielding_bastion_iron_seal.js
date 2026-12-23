@@ -327,129 +327,103 @@ function buildInterlockingTallySeal(g, p) {
     setSafe(g, CX + sx, 13, CZ - 3, p.beaconAmber(CX + sx, 13, CZ - 3), 'emissive_glow');
   }
 
-  // 2. Twin Heraldic Beast Body & Interlocking Crest Shield (y = 17..29)
+  // 2. Twin Heraldic Bastion Shield Body & Interlocking Crest (y = 17..29)
   // Left half (dx < seamDx): Dire-Wolf Bastion Half
   // Right half (dx > seamDx): Armored Snow-Tiger Bastion Half
   for (let y = 17; y <= 29; y++) {
     const seamDx = seamCenterDx(y);
-    // Shield/crest silhouette widens at chest (y=19..24) and tapers toward crown
+    // Crisper polygonal bastion escutcheon silhouette widening at mid-shield and tapering cleanly to crown
     let hx = 12;
-    if (y >= 24) hx = 11;
-    if (y >= 26) hx = 9;
-    if (y >= 28) hx = 7;
+    if (y === 17 || y === 18) hx = 12;
+    else if (y >= 19 && y <= 23) hx = 12;
+    else if (y === 24 || y === 25) hx = 11;
+    else if (y === 26 || y === 27) hx = 9;
+    else hx = 7;
 
-    const hz = y <= 25 ? 4 : 3;
+    const hz = y <= 24 ? 4 : 3;
 
     for (let dx = -hx; dx <= hx; dx++) {
       if (dx === seamDx) continue;
       const isLeftWolf = dx < seamDx;
+      const adx = Math.abs(dx);
       for (let dz = -hz; dz <= hz; dz++) {
-        // Sculpted bevel on outer shoulders & front/back edges
-        if (Math.abs(dx) === hx && Math.abs(dz) === hz) continue;
+        const adz = Math.abs(dz);
+        // Double-bevel chamfer on outer shoulders & front/back edges
+        if (adx === hx && adz === hz) continue;
+        if (y >= 26 && adx >= hx - 1 && adz === hz) continue;
         const x = CX + dx;
         const z = CZ + dz;
         const isToothEdge = Math.abs(dx - seamDx) === 1;
-        const isOuterSpine = Math.abs(dx) === hx;
+        const isOuterRim = adx === hx || (y === 17 && adz === hz) || (y === 29 && adz === hz);
+        const isBevelEdge = adx === hx - 1 && adz === hz;
+        const isFrameLine = (y === 18 || y === 24) && adx >= 3 && adx <= hx - 1 && adz === hz;
+        const isRecessedPanel = adz === hz && adx >= 3 && adx <= hx - 2 && y >= 19 && y <= 23;
+        const isRivet = adz === hz && (y === 19 || y === 23) && (adx === 4 || adx === hx - 2);
 
-        // Distinct surface patterning:
-        // Left wolf: angular forged iron fur-plates & jagged silver-steel ribs
-        // Right tiger: transverse silver-inlaid tiger armor stripes
         let col;
         if (isToothEdge) {
           col = p.steelBright(x, y, z);
-        } else if (isOuterSpine) {
+        } else if (isOuterRim) {
+          col = p.steelEdge(x, y, z);
+        } else if (isBevelEdge || isFrameLine) {
           col = p.blackIronEdge(x, y, z);
-        } else if (isLeftWolf) {
-          const isWolfRib = ((dx + y) % 4 === 0) && Math.abs(dz) >= hz - 1;
-          col = isWolfRib
-            ? p.steelEdge(x, y, z)
-            : hash3(x, y, z) > 0.5
-              ? p.blackIronMid(x, y, z)
-              : p.blackIronDark(x, y, z);
+        } else if (isRivet) {
+          col = p.steelBright(x, y, z);
+        } else if (isRecessedPanel) {
+          // Subtle hammered iron field without any diagonal or zebra striping
+          const h = hash3(x >> 1, y >> 1, z);
+          col = isLeftWolf
+            ? (h > 0.6 ? p.blackIronMid(x, y, z) : p.blackIronDark(x, y, z))
+            : (h > 0.6 ? p.blackIronWarm(x, y, z) : p.blackIronDark(x, y, z));
         } else {
-          const isTigerStripe = (y % 3 === 0) && Math.abs(dx) >= 3 && Math.abs(dz) >= hz - 1;
-          col = isTigerStripe
-            ? p.steelBright(x, y, z)
-            : hash3(x, y, z) > 0.5
-              ? p.blackIronWarm(x, y, z)
-              : p.blackIronDark(x, y, z);
+          col = isLeftWolf
+            ? p.blackIronMid(x, y, z)
+            : p.blackIronWarm(x, y, z);
         }
         setSafe(g, x, y, z, col, 'metallic_forged');
       }
     }
   }
 
-  // 3. Sculpted Left Dire-Wolf Head & Snout projecting outward (-X, y = 20..27)
-  // Snout & lower jaw
-  for (let dx = -15; dx <= -11; dx++) {
-    for (let y = 21; y <= 24; y++) {
-      const hz = dx <= -14 ? 1 : 2;
-      for (let dz = -hz; dz <= hz; dz++) {
-        // Open snarling wolf mouth gap at y = 22, dx = -15..-13
-        if (y === 22 && dx <= -13 && Math.abs(dz) <= 1) continue;
-        const x = CX + dx;
-        const z = CZ + dz;
-        const isFang = y === 22 && dx === -14 && Math.abs(dz) === 1;
-        const col = isFang
-          ? p.steelBright(x, y, z)
-          : y === 24
-            ? p.blackIronEdge(x, y, z)
-            : p.blackIronMid(x, y, z);
-        setSafe(g, x, y, z, col, 'metallic_forged');
+  // 3. Symmetrical Forged Bastion Shoulder-Wing Brackets (-X & +X, y = 19..25)
+  // Replaces stubby asymmetric side nubs with crisp chamfered heraldic ironthorn flanges.
+  for (const side of [-1, 1]) {
+    for (let y = 19; y <= 25; y++) {
+      const ext = y >= 21 && y <= 23 ? 13 : 12;
+      const hz = y >= 21 && y <= 23 ? 2 : 1;
+      for (let adx = 11; adx <= ext; adx++) {
+        for (let dz = -hz; dz <= hz; dz++) {
+          if (adx === ext && Math.abs(dz) === hz) continue;
+          const x = CX + side * adx;
+          const z = CZ + dz;
+          const isCrest = adx === ext || y === 25;
+          const col = isCrest ? p.steelEdge(x, y, z) : p.blackIronEdge(x, y, z);
+          setSafe(g, x, y, z, col, 'metallic_forged');
+        }
       }
     }
+    // Crisp recessed amber sentinel eye studs inset symmetrically into the shoulder guards
+    setSafe(g, CX + side * 12, 23, CZ + 2, p.beaconAmber(CX + side * 12, 23, CZ + 2), 'emissive_glow');
+    setSafe(g, CX + side * 12, 23, CZ - 2, p.beaconAmber(CX + side * 12, 23, CZ - 2), 'emissive_glow');
   }
-  // Swept-back pointed iron wolf ears (y = 26..29, dx = -12..-10)
-  for (const ez of [-2, 2]) {
-    setSafe(g, CX - 11, 26, CZ + ez, p.blackIronEdge(CX - 11, 26, CZ + ez), 'metallic_forged');
-    setSafe(g, CX - 10, 27, CZ + ez, p.steelEdge(CX - 10, 27, CZ + ez), 'metallic_forged');
-    setSafe(g, CX - 9, 28, CZ + ez, p.steelBright(CX - 9, 28, CZ + ez), 'metallic_forged');
-  }
-  // Fierce glowing wolf eyes (front & back profile)
-  setSafe(g, CX - 12, 24, CZ + 2, p.beaconAmber(CX - 12, 24, CZ + 2), 'emissive_glow');
-  setSafe(g, CX - 12, 24, CZ - 2, p.beaconAmber(CX - 12, 24, CZ - 2), 'emissive_glow');
 
-  // 4. Sculpted Right Armored Snow-Tiger Head & Jaws projecting outward (+X, y = 20..27)
-  for (let dx = 11; dx <= 15; dx++) {
-    for (let y = 20; y <= 25; y++) {
-      const hz = dx >= 14 ? 2 : 3;
-      if (dx === 15 && (y === 20 || y === 25)) continue;
-      for (let dz = -hz; dz <= hz; dz++) {
-        // Snarling tiger jaw cavity at y = 21, dx = 13..15
-        if (y === 21 && dx >= 13 && Math.abs(dz) <= 1) continue;
-        const x = CX + dx;
-        const z = CZ + dz;
-        const isCheekRuff = dx === 12 && Math.abs(dz) === hz;
-        const col = isCheekRuff
-          ? p.steelBright(x, y, z)
-          : y >= 24
-            ? p.blackIronEdge(x, y, z)
-            : p.blackIronWarm(x, y, z);
-        setSafe(g, x, y, z, col, 'metallic_forged');
-      }
-    }
-  }
-  // Rounded armored tiger ears (y = 26..27)
-  for (const ez of [-2, 2]) {
-    setSafe(g, CX + 11, 26, CZ + ez, p.blackIronEdge(CX + 11, 26, CZ + ez), 'metallic_forged');
-    setSafe(g, CX + 10, 27, CZ + ez, p.steelBright(CX + 10, 27, CZ + ez), 'metallic_forged');
-  }
-  // Fierce glowing tiger eyes (front & back profile)
-  setSafe(g, CX + 12, 24, CZ + 2, p.beaconAmber(CX + 12, 24, CZ + 2), 'emissive_glow');
-  setSafe(g, CX + 12, 24, CZ - 2, p.beaconAmber(CX + 12, 24, CZ - 2), 'emissive_glow');
-
-  // 5. Cold Beacon-Flame & Frost-Ward Resonance deep inside the jagged mating seam
+  // 4. Cold Beacon-Flame & Frost-Ward Resonance deeply inset inside the jagged mating seam
   for (let y = 11; y <= 28; y++) {
     const seamDx = seamCenterDx(y);
     const x = CX + seamDx;
-    // Recessed core glow inside the interlocking blade-teeth gap (dz = -1..+1)
-    for (let dz = -1; dz <= 1; dz++) {
+    // Recessed glowing cyan core running cleanly through the interlocking blade-teeth channel
+    for (let dz = -2; dz <= 2; dz++) {
       const z = CZ + dz;
-      const isNode = y % 3 === 0;
-      const col = isNode ? p.frostCore(x, y, z) : p.frostRune(x, y, z);
+      const isNode = y % 4 === 0;
+      const isOuter = Math.abs(dz) === 2;
+      const col = isNode && !isOuter
+        ? p.frostCore(x, y, z)
+        : isOuter
+          ? p.frostRune(x, y, z)
+          : p.frostCore(x, y, z);
       setSafe(g, x, y, z, col, 'emissive_glow');
     }
-    // Keep outer front/back faces of seam cleanly recessed (g.clear()) so teeth silhouette pops
+    // Keep outer front/back faces of seam cleanly recessed (g.clear()) for crisp relief shadow
     clearSafe(g, x, y, CZ + 4);
     clearSafe(g, x, y, CZ - 4);
     clearSafe(g, x, y, CZ + 3);

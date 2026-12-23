@@ -502,17 +502,62 @@ function buildCorinthianPorticoBelfryAndNorthApse(g, glassSpecs, clothSpecs) {
     box(g, CX - hw, y, pZ0, CX - hw + 2, y, pZ1 - 2, C.domeMain);
     box(g, CX + hw - 2, y, pZ0, CX + hw, y, pZ1 - 2, C.domeMain);
   }
-  // Sculpted Gilded Sun-Crown emblem & radiating sunbeams inside tympanum
+  // Sculpted Gilded Sun-Crown Crest & radiating sunbeams inside tympanum
   const scY = PLATE + 12;
-  box(g, CX - 10, scY - 3, pZ1 + 1, CX + 10, scY + 2, pZ1 + 3, C.giltBright);
-  box(g, CX - 6, scY + 3, pZ1 + 1, CX + 6, scY + 6, pZ1 + 3, C.giltMid);
-  // Crown spikes & sunrays
-  for (const rx of [-14, -8, 0, 8, 14]) {
-    box(g, CX + rx - 1, scY + 3, pZ1 + 2, CX + rx + 1, scY + 8 - Math.abs(rx) * 0.25, pZ1 + 3, C.giltBright);
+  // Curved gilded base scroll / lower crown band
+  box(g, CX - 9, scY - 4, pZ1 + 1, CX + 9, scY - 3, pZ1 + 2, C.bronzeDark);
+  box(g, CX - 11, scY - 2, pZ1 + 1, CX + 11, scY - 2, pZ1 + 3, C.giltMid);
+  box(g, CX - 7, scY - 3, pZ1 + 2, CX + 7, scY - 1, pZ1 + 3, C.giltBright);
+  // Crisp beveled solar medallion ring
+  for (let dy = -3; dy <= 3; dy += 1) {
+    for (let dx = -3; dx <= 3; dx += 1) {
+      const dist = Math.hypot(dx, dy);
+      if (dist > 3.6) continue;
+      if (dist <= 1.6) {
+        box(g, CX + dx, scY + 1 + dy, pZ1 + 2, CX + dx, scY + 1 + dy, pZ1 + 4, C.crimson);
+      } else if (dist <= 2.6) {
+        box(g, CX + dx, scY + 1 + dy, pZ1 + 2, CX + dx, scY + 1 + dy, pZ1 + 3, C.giltBright);
+      } else {
+        box(g, CX + dx, scY + 1 + dy, pZ1 + 1, CX + dx, scY + 1 + dy, pZ1 + 3, C.giltMid);
+      }
+    }
   }
-  box(g, CX - 3, scY - 1, pZ1 + 2, CX + 3, scY + 2, pZ1 + 4, C.crimson);
+  // Tapered royal sun-crown spires rising cleanly above the medallion
+  const spires = [
+    { dx: 0, h: 7 },
+    { dx: -4, h: 5 },
+    { dx: 4, h: 5 },
+    { dx: -8, h: 3 },
+    { dx: 8, h: 3 },
+  ];
+  for (const sp of spires) {
+    const sx = CX + sp.dx;
+    box(g, sx - 1, scY + 3, pZ1 + 1, sx + 1, scY + 3 + Math.max(1, sp.h - 2), pZ1 + 2, C.giltMid);
+    box(g, sx, scY + 4, pZ1 + 2, sx, scY + 3 + sp.h, pZ1 + 3, C.giltBright);
+  }
+  // Crisp diagonal radiating sunbeams sweeping symmetrically across the tympanum
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 11; i += 1) {
+      const bx = CX + side * (5 + i);
+      // Lower horizontal wing beam
+      if (i < 10) {
+        box(g, bx, scY + 1 - Math.floor(i / 6), pZ1 + 1, bx, scY + 1 - Math.floor(i / 6), pZ1 + 2, i % 3 === 0 ? C.giltBright : C.giltMid);
+      }
+      // Mid upper diagonal ray
+      if (i < 8) {
+        const by = scY + 3 + Math.floor(i * 0.45);
+        box(g, bx, by, pZ1 + 1, bx, by, pZ1 + 2, i < 5 ? C.giltBright : C.giltMid);
+      }
+      // Lower angled accent ray
+      if (i < 6) {
+        const by = scY - 2 - Math.floor(i * 0.35);
+        box(g, bx, by, pZ1 + 1, bx, by, pZ1 + 2, C.giltMid);
+      }
+    }
+  }
   // Apex & corner gilded acroteria
-  box(g, CX - 2, PLATE + pedH + 3, pZ1, CX + 2, PLATE + pedH + 8, pZ1 + 3, C.giltBright);
+  box(g, CX - 2, PLATE + pedH + 3, pZ1, CX + 2, PLATE + pedH + 6, pZ1 + 3, C.giltMid);
+  box(g, CX - 1, PLATE + pedH + 7, pZ1 + 1, CX + 1, PLATE + pedH + 9, pZ1 + 2, C.giltBright);
   box(g, pX0 - 3, PLATE + 3, pZ1 + 1, pX0 + 1, PLATE + 7, pZ1 + 4, C.giltMid);
   box(g, pX1 - 1, PLATE + 3, pZ1 + 1, pX1 + 3, PLATE + 7, pZ1 + 4, C.giltMid);
 

@@ -3,8 +3,9 @@ import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRel
 import { MASTER, finish, grid, lockRoof, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c1_civic_adventurer_guild_grand_headquarters';
+export const id = entryId;
 
-const VS = 5 / 64; // 0.078125m exact binary fraction
+const VS = 0.0625; // 1/16m exact binary fraction
 const GRADE = 14;
 const FLOOR_1 = GRADE; // 14 -> 0.0m
 const FLOOR_2 = 60; // +3.59375m
@@ -172,13 +173,16 @@ function carveTrueWindow(g, face, plane, uCenter, yBase, halfW, height, mat, gla
   const midY = yBase + Math.floor(height * 0.52);
   stamp(uCenter - halfW, midY, -1, uCenter + halfW, midY, 0, mat.timber);
 
+  // Warm amber emissive window glazing recessed behind timber mullions.
+  stamp(uCenter - halfW, yBase, -2, uCenter + halfW, yBase + height, -2, mat.windowGlow, 'emissive_rune');
+
   // Record thin transparent glass pane at window center.
   const gp = pt(uCenter, yBase + height * 0.5, -1);
   glassList.push({
     position: localFn(gp[0], gp[1], gp[2]),
     size: [(halfW * 2 + 1) * VS, (height + 1) * VS],
     rotationY: side ? Math.PI * 0.5 : 0,
-    tint: 0x9fc2cc,
+    tint: 0xf2c678,
   });
 }
 
@@ -217,18 +221,19 @@ function addDormer(g, cx, zFront, yBase, mat, glassList, localFn, facingSign) {
   g.box(cx + 7, yBase, zMin, cx + 8, yBase + 18, zMax, mat.plaster);
   g.box(cx - 8, yBase, zFront, cx + 8, yBase + 18, zFront + facingSign, mat.timberDark);
   g.clearBox(cx - 5, yBase + 3, zFront - facingSign * 2, cx + 5, yBase + 15, zFront + facingSign * 2);
-  g.box(cx, yBase + 3, zFront, cx, yBase + 15, zFront, mat.timber);
-  g.box(cx - 5, yBase + 9, zFront, cx + 5, yBase + 9, zFront, mat.timber);
+  g.box(cx - 5, yBase + 3, zFront - facingSign, cx + 5, yBase + 15, zFront - facingSign, mat.windowGlow, 'emissive_rune');
+  g.box(cx, yBase + 3, zFront, cx, yBase + 15, zFront, mat.timber, 'timber');
+  g.box(cx - 5, yBase + 9, zFront, cx + 5, yBase + 9, zFront, mat.timber, 'timber');
   // Steep dormer pitched roof.
   for (let dx = -10; dx <= 10; dx += 1) {
     const ry = yBase + 18 + Math.max(0, 10 - Math.abs(dx));
-    g.box(cx + dx, ry, zMin - 1, cx + dx, ry + 1, zMax + 2, mat.roofSlate);
+    g.box(cx + dx, ry, zMin - 1, cx + dx, ry + 1, zMax + 2, mat.roofSlate, 'tile');
   }
   glassList.push({
     position: localFn(cx, yBase + 9, zFront),
     size: [11 * VS, 13 * VS],
     rotationY: 0,
-    tint: 0x9fc2cc,
+    tint: 0xf2c678,
   });
 }
 
@@ -253,7 +258,38 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     shieldRed: paint('silk', 0x8f2924),
     parchment: paint('plaster', 0xefe3c6),
     lampGlow: shadeColorHex(0xffcb78, 1.0),
+    windowGlow: shadeColorHex(0xf2b552, 1.0),
   };
+
+  // Resolve canonical semantic material key for every voxel (zero matte_voxel).
+  const matKeyMap = new Map([
+    [mat.plinth, 'ashlar'],
+    [mat.stone, 'ashlar'],
+    [mat.stoneDark, 'ashlar'],
+    [mat.trim, 'ashlar'],
+    [mat.floorStone, 'ashlar'],
+    [mat.plaster, 'plaster'],
+    [mat.plasterWarm, 'plaster'],
+    [mat.parchment, 'plaster'],
+    [mat.timber, 'timber'],
+    [mat.timberDark, 'timber'],
+    [mat.floorWood, 'timber'],
+    [mat.roofSlate, 'tile'],
+    [mat.roofRidge, 'forged_metal'],
+    [mat.iron, 'forged_metal'],
+    [mat.bronze, 'forged_metal'],
+    [mat.shieldRed, 'silk'],
+    [mat.lampGlow, 'emissive_lamp'],
+    [mat.windowGlow, 'emissive_rune'],
+  ]);
+  const resolveMatKey = (colorOrFn, key) => {
+    if (key && key !== 'matte_voxel') return key;
+    return matKeyMap.get(colorOrFn) || 'ashlar';
+  };
+  const _rawSet = g.set.bind(g);
+  const _rawBox = g.box.bind(g);
+  g.set = (x, y, z, color, key) => _rawSet(x, y, z, color, resolveMatKey(color, key));
+  g.box = (x0, y0, z0, x1, y1, z1, color, key) => _rawBox(x0, y0, z0, x1, y1, z1, color, resolveMatKey(color, key));
 
   // =========================================================================
   // 1. DEEP SOLID FOUNDATION PLINTH (gy = 0..14) WITH SLOPED SKIRT
@@ -576,6 +612,9 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   // =========================================================================
   // 8. MAIN PITCHED SLATE ROOF, RIDGE CRESTING & GABLE TRIMS
   // =========================================================================
+  // Smooth warm gable plaster (eliminates checkerboard/banding on SIDE +X/-X and uses semantic plaster key).
+  const gablePlaster = () => 0xe0ceb0;
+  matKeyMap.set(gablePlaster, 'plaster');
   lockRoof(g, {
     x0: PLAN_A,
     x1: PLAN_B,
@@ -587,9 +626,24 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
     kick: 4,
     sag: 2,
     cover: mat.roofSlate,
-    wall: mat.plasterWarm,
+    wall: gablePlaster,
     over: 8,
   });
+  // Half-timber king-post, collar beam, and diagonal strut framing on West & East gable triangles
+  for (const gx of [PLAN_A - 1, PLAN_B + 1]) {
+    // Collar beam above eaves
+    g.box(gx, PLATE + 20, PLAN_C + 22, gx, PLATE + 22, PLAN_D - 22, mat.timberDark, 'timber');
+    // Central king-post
+    g.box(gx, PLATE + 1, 84, gx, PLATE + 52, 86, mat.timberDark, 'timber');
+    // Flanking queen-posts
+    g.box(gx, PLATE + 1, 64, gx, PLATE + 22, 66, mat.timberDark, 'timber');
+    g.box(gx, PLATE + 1, 104, gx, PLATE + 22, 106, mat.timberDark, 'timber');
+    // Small gabled attic louver vent above collar beam
+    g.box(gx, PLATE + 26, 80, gx, PLATE + 38, 90, mat.timberDark, 'timber');
+    for (const ly of [PLATE + 29, PLATE + 32, PLATE + 35]) {
+      g.box(gx, ly, 82, gx, ly, 88, mat.stoneDark, 'ashlar');
+    }
+  }
   // Ornate metal ridge beam & guild roof crest finials.
   g.box(PLAN_A - 8, PLATE + 59, 84, PLAN_B + 8, PLATE + 62, 86, mat.roofRidge, 'forged_metal');
   for (const fx of [PLAN_A - 4, PLAN_MID, PLAN_B + 4]) {
@@ -647,31 +701,44 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   addDormer(g, 72, PLAN_C + 8, PLATE + 8, mat, glassPanes, local, -1);
   addDormer(g, 168, PLAN_C + 8, PLATE + 8, mat, glassPanes, local, -1);
 
-  // Wind-driven Adventurer Guild Heraldic Banners (6 clothParts).
-  for (const bx of [90, 110, 130, 150]) {
-    clothParts.push({
-      position: local(bx, 118, PLAN_D + 14),
-      size: [0.85, 2.2],
-      tint: bx === 110 || bx === 130 ? 0x9b2722 : 0x2a4f6d,
-      pin: 'top',
-      amplitude: 0.06,
-    });
+  // Curved, swaying voxel heraldic banners (adds real 3D cloth curvature, pleating, and swallowtail bottom)
+  const addCurvedBanner = (cx, topY, cz, halfW, height, baseHex, trimHex, phase, axis = 'z') => {
+    for (let dy = 0; dy < height; dy++) {
+      const t = dy / Math.max(1, height - 1);
+      const sway = Math.round(Math.sin(t * Math.PI * 1.15 + phase) * 1.15 * t + t * 0.8);
+      for (let du = -halfW; du <= halfW; du++) {
+        // Swallowtail V-notch cutout at bottom
+        if (dy >= height - 4 && Math.abs(du) < (dy - (height - 4) + 1)) continue;
+        const pleat = Math.round(Math.cos((du / Math.max(1, halfW)) * Math.PI * 1.5) * 0.45 * t);
+        const isEdge = Math.abs(du) === halfW || dy === 0 || (dy === height - 5 && Math.abs(du) <= 1);
+        const shade = isEdge ? trimHex : ((du === 0 && dy > 2 && dy < height - 6) ? trimHex : baseHex);
+        if (axis === 'z') {
+          g.set(cx + du, topY - dy, cz + sway + pleat, shade, 'silk');
+        } else {
+          g.set(cx + sway + pleat, topY - dy, cz + du, shade, 'silk');
+        }
+      }
+    }
+  };
+  const frontBannerSpecs = [
+    [90, 0x2a4f6d, 0.2],
+    [110, 0x9b2722, 1.1],
+    [130, 0x9b2722, 2.0],
+    [150, 0x2a4f6d, 2.9],
+  ];
+  for (const [bx, tintHex, ph] of frontBannerSpecs) {
+    addCurvedBanner(bx, 132, PLAN_D + 14, 5, 28, tintHex, 0xc79a3e, ph, 'z');
   }
-  clothParts.push({
-    position: local(29, 154, 147),
-    size: [0.8, 2.0],
-    tint: 0xb88b3b,
-    pin: 'top',
-    amplitude: 0.07,
-  });
-  clothParts.push({
-    position: local(PLAN_B + 4, 126, 88),
-    size: [0.75, 1.9],
-    tint: 0x9b2722,
-    rotationY: Math.PI * 0.5,
-    pin: 'top',
-    amplitude: 0.06,
-  });
+  addCurvedBanner(29, 166, 147, 4, 24, 0xb88b3b, 0x6b4730, 0.6, 'z');
+  addCurvedBanner(PLAN_B + 4, 138, 88, 4, 24, 0x9b2722, 0xc79a3e, 1.5, 'x');
+
+  // Two named movable kinetic submeshes (zero doorway obstruction, anchored cleanly).
+  // 1) guild_portico_crest_sign: hanging gilded crest sign mounted above central portico arch.
+  g.box(PLAN_MID - 2, 49, 167, PLAN_MID + 2, 54, 168, mat.iron, 'guild_portico_crest_sign');
+  g.box(PLAN_MID - 6, 44, 167, PLAN_MID + 6, 50, 169, mat.bronze, 'guild_portico_crest_sign');
+  // 2) guild_spire_weathervane: rotating gilded compass-sword weathervane on central ridge finial.
+  g.box(PLAN_MID - 10, PLATE + 70, 85, PLAN_MID + 10, PLATE + 71, 85, mat.iron, 'guild_spire_weathervane');
+  g.box(PLAN_MID + 5, PLATE + 71, 85, PLAN_MID + 10, PLATE + 73, 85, mat.bronze, 'guild_spire_weathervane');
 
   // =========================================================================
   // 10. FINALIZE V3 MASTERCRAFT HANDLE WITH GRADE SHIFT & METADATA
@@ -712,11 +779,53 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
 }
 
 // [s2w6-upgrade] Pure-data Wave 6 interface upgrade (zero geometry rewrite)
-export const interactionSockets = Object.freeze([{"id":"sock_main_threshold_door","kind":"door","approachLocal":{"position":{"x":0,"y":0,"z":7.0391},"yaw":0},"contactLocal":{"position":{"x":0,"y":0,"z":6.1391},"yaw":0},"exitLocal":{"position":{"x":0,"y":0,"z":7.0391},"yaw":3.1416}},{"id":"sock_primary_work_station","kind":"station","approachLocal":{"position":{"x":-1.8457,"y":0,"z":-0.1934},"yaw":3.1416},"contactLocal":{"position":{"x":-1.8457,"y":0,"z":-0.9434},"yaw":3.1416},"exitLocal":{"position":{"x":-1.8457,"y":0,"z":-0.1934},"yaw":6.2832}},{"id":"sock_service_counter","kind":"counter","approachLocal":{"position":{"x":1.8457,"y":0,"z":1.316},"yaw":3.1416},"contactLocal":{"position":{"x":1.8457,"y":0,"z":0.566},"yaw":3.1416},"exitLocal":{"position":{"x":1.8457,"y":0,"z":1.316},"yaw":6.2832}},{"id":"sock_ledger_lectern_text","kind":"text","approachLocal":{"position":{"x":1.3184,"y":0.85,"z":-0.2434},"yaw":3.1416},"contactLocal":{"position":{"x":1.3184,"y":0.85,"z":-0.9434},"yaw":3.1416},"exitLocal":{"position":{"x":1.3184,"y":0.85,"z":-0.2434},"yaw":6.2832}},{"id":"sock_hearth_lantern_light","kind":"light","approachLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":0},"contactLocal":{"position":{"x":0,"y":1.4,"z":0},"yaw":0},"exitLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":3.1416}}]);
-export const furnishingMeta = Object.freeze({ interactionSockets });
-export const atomicSpec = Object.freeze({"version":1,"ports":[{"id":"main_threshold_door","kind":"door","socket":"sock_main_threshold_door","at":[0,0,6.1391]},{"id":"primary_work_station","kind":"station","socket":"sock_primary_work_station","at":[-1.8457,0,-0.9434],"domain":"scribing"},{"id":"service_counter","kind":"counter","socket":"sock_service_counter","at":[1.8457,0,0.566]},{"id":"ledger_lectern_text","kind":"text","socket":"sock_ledger_lectern_text","at":[1.3184,0.85,-0.9434]},{"id":"hearth_lantern_light","kind":"light","socket":"sock_hearth_lantern_light","at":[0,1.4,0]}]});
-export const kineticParts = Object.freeze([]);
-const _S2W6_FLOORS = Object.freeze([0,1]);
+export const interactionSockets = Object.freeze([
+  Object.freeze({ id: 'socket_guild_grand_south', kind: 'door', role: 'entrance', approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 5.5 }), yaw: 0 }), contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.5 }), yaw: 0 }), exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 3.5 }), yaw: 3.1416 }) }),
+  Object.freeze({ id: 'socket_quest_reception', kind: 'counter', role: 'counter', approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 0.4 }), yaw: 3.1416 }), contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: -0.4 }), yaw: 3.1416 }), exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 0.8 }), yaw: 0 }) }),
+  Object.freeze({ id: 'socket_bounty_notice_board', kind: 'text', role: 'text', approachLocal: Object.freeze({ position: Object.freeze({ x: -5.8, y: 0, z: -1.1 }), yaw: 1.5708 }), contactLocal: Object.freeze({ position: Object.freeze({ x: -5.2, y: 0, z: -1.1 }), yaw: 1.5708 }), exitLocal: Object.freeze({ position: Object.freeze({ x: -6.1, y: 0, z: -1.1 }), yaw: 4.7124 }) }),
+  Object.freeze({ id: 'socket_guild_treasury_vault', kind: 'storage', role: 'storage', approachLocal: Object.freeze({ position: Object.freeze({ x: 2.2, y: 2.875, z: -0.8 }), yaw: 3.1416 }), contactLocal: Object.freeze({ position: Object.freeze({ x: 2.2, y: 2.875, z: -1.4 }), yaw: 3.1416 }), exitLocal: Object.freeze({ position: Object.freeze({ x: 2.2, y: 2.875, z: -0.4 }), yaw: 0 }) }),
+  Object.freeze({ id: 'socket_guild_portico_crest_sign', kind: 'control', role: 'control', part: 'guild_portico_crest_sign', approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 5.5 }), yaw: 0 }), contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.9 }), yaw: 0 }), exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 5.8 }), yaw: 3.1416 }) }),
+  Object.freeze({ id: 'socket_guild_spire_weathervane', kind: 'control', role: 'control', part: 'guild_spire_weathervane', approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 5.625, z: 1.0 }), yaw: 0 }), contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 5.625, z: 0.4 }), yaw: 0 }), exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 5.625, z: 1.4 }), yaw: 3.1416 }) }),
+]);
+export const furnishingMeta = Object.freeze({
+  buildingRole: 'adventurer_guild_headquarters',
+  storageProfile: Object.freeze({ kind: 'guild_treasury_vault', slots: 24 }),
+  interactionSockets,
+});
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({ id: 'door_guild_grand_south', kind: 'door', socket: 'socket_guild_grand_south', at: Object.freeze([0, 0, 4.5]) }),
+    Object.freeze({ id: 'counter_quest_reception', kind: 'counter', socket: 'socket_quest_reception', at: Object.freeze([0, 0.9, -0.4]) }),
+    Object.freeze({ id: 'text_bounty_notice_board', kind: 'text', socket: 'socket_bounty_notice_board', at: Object.freeze([-5.2, 1.1, -1.1]) }),
+    Object.freeze({ id: 'storage_guild_treasury_vault', kind: 'storage', slots: 24, accepts: Object.freeze(['coin', 'document', 'gear', 'relic']), socket: 'socket_guild_treasury_vault', at: Object.freeze([2.2, 2.875, -1.4]) }),
+    Object.freeze({ id: 'control_guild_portico_crest_sign', kind: 'control', node: 'guild_portico_crest_sign', socket: 'socket_guild_portico_crest_sign', at: Object.freeze([0, 2.125, 4.65]) }),
+    Object.freeze({ id: 'control_guild_spire_weathervane', kind: 'control', node: 'guild_spire_weathervane', socket: 'socket_guild_spire_weathervane', at: Object.freeze([0, 12.875, -0.5]) }),
+  ]),
+});
+export const kineticParts = Object.freeze([
+  Object.freeze({
+    node: 'guild_portico_crest_sign',
+    kind: 'guild_portico_crest_sign',
+    mode: 'oscillate',
+    axis: Object.freeze([1, 0, 0]),
+    pivot: Object.freeze([0, 2.375, 4.65]),
+    amplitude: 0.16,
+    periodSec: 4.5,
+    phase: 0.3,
+  }),
+  Object.freeze({
+    node: 'guild_spire_weathervane',
+    kind: 'guild_spire_weathervane',
+    mode: 'oscillate',
+    axis: Object.freeze([0, 1, 0]),
+    pivot: Object.freeze([0, 12.75, -0.5]),
+    amplitude: 0.85,
+    periodSec: 8.6,
+    phase: 1.0,
+  }),
+]);
+const _S2W6_FLOORS = Object.freeze([0,1,2]);
 export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[18.3782,18.3781,13.3782],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-3.7407,0,0],"yaw":0,"sizeM":[0.8,1.4,0.25],"options":["trim_standard","trim_weathered"]},{"id":"stair_plan_primary_f0_f1","kind":"stair","at":[-3.2063,0,0],"yaw":0,"sizeM":[0.93,3.7,3.27],"options":["stair_plan_primary_f0_f1_flight"]},{"id":"stair_plan_alt_f0_f1","kind":"stair","at":[-3.7407,0,0],"yaw":0,"sizeM":[0.93,3.7,3.27],"options":["stair_plan_alt_f0_f1_flight"]}],"variants":[{"id":"stair_plan_primary_f0_f1_flight","kind":"stair","widthM":0.85,"points":[[0,0,-1.15],[0,3.5,1.15]]},{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_main_nave","floorId":0,"kind":"hall","x":-3.2063,"z":0,"hx":3.4735,"hz":4.7797,"floorY":0,"ceiling":3.35},{"roomId":"f0_archive_alcove","floorId":0,"kind":"storage","x":3.5135,"z":0,"hx":3.1662,"hz":4.7797,"floorY":0,"ceiling":3.35},{"roomId":"f1_gallery_walk","floorId":1,"kind":"storage","x":-3.2063,"z":0,"hx":3.4735,"hz":4.7797,"floorY":3.5,"ceiling":3.25},{"roomId":"f1_scribe_chamber","floorId":1,"kind":"bedroom","x":3.5135,"z":0,"hx":3.1662,"hz":4.7797,"floorY":3.5,"ceiling":3.25}],"connectors":[{"id":"door_plan_primary_f0","kind":"doorway","from":"f0_main_nave","to":"f0_archive_alcove","points":[[-1.4696,0,0],[1.9304,0,0]]},{"id":"door_plan_primary_f1","kind":"doorway","from":"f1_gallery_walk","to":"f1_scribe_chamber","points":[[-1.4696,3.5,0],[1.9304,3.5,0]]},{"id":"stair_plan_primary_f0_f1","kind":"stair","from":"f0_main_nave","to":"f1_gallery_walk"}],"targets":[{"id":"target_f0_main_nave","kind":"room","at":[-3.2063,0,0]},{"id":"target_f0_archive_alcove","kind":"room","at":[3.5135,0,0]},{"id":"target_f1_gallery_walk","kind":"room","at":[-3.2063,3.5,0]},{"id":"target_f1_scribe_chamber","kind":"room","at":[3.5135,3.5,0]}],"parts":[{"id":"finish_trim","roomId":"f0_main_nave"}]},{"id":"stair_plan_alt_f0_f1_flight","kind":"stair","widthM":0.85,"points":[[0,0,-1.15],[0,3.5,1.15]]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_main_nave","floorId":0,"kind":"hall","x":-3.7407,"z":0,"hx":2.9391,"hz":4.7797,"floorY":0,"ceiling":3.35},{"roomId":"f0_archive_alcove","floorId":0,"kind":"storage","x":2.9791,"z":0,"hx":3.7007,"hz":4.7797,"floorY":0,"ceiling":3.35},{"roomId":"f1_gallery_walk","floorId":1,"kind":"storage","x":-3.7407,"z":0,"hx":2.9391,"hz":4.7797,"floorY":3.5,"ceiling":3.25},{"roomId":"f1_scribe_chamber","floorId":1,"kind":"bedroom","x":2.9791,"z":0,"hx":3.7007,"hz":4.7797,"floorY":3.5,"ceiling":3.25}],"connectors":[{"id":"door_plan_alt_f0","kind":"doorway","from":"f0_main_nave","to":"f0_archive_alcove","points":[[-2.2711,0,0],[1.1288,0,0]]},{"id":"door_plan_alt_f1","kind":"doorway","from":"f1_gallery_walk","to":"f1_scribe_chamber","points":[[-2.2711,3.5,0],[1.1288,3.5,0]]},{"id":"stair_plan_alt_f0_f1","kind":"stair","from":"f0_main_nave","to":"f1_gallery_walk"}],"targets":[{"id":"target_f0_main_nave","kind":"room","at":[-3.7407,0,0]},{"id":"target_f0_archive_alcove","kind":"room","at":[2.9791,0,0]},{"id":"target_f1_gallery_walk","kind":"room","at":[-3.7407,3.5,0]},{"id":"target_f1_scribe_chamber","kind":"room","at":[2.9791,3.5,0]}],"parts":[{"id":"finish_trim","roomId":"f0_main_nave"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
 export function build(...args) {
   const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
@@ -751,42 +860,64 @@ export function build(...args) {
     handle.atomicSpec = atomicSpec;
     if (Array.isArray(handle.glassPanes) && handle.glassPanes.length) {
       handle.glassPanes = handle.glassPanes.map((gp) => {
-        const pos = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : [0, 1.5, 0]);
-        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : 0);
-        const rot = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7];
+        const rawP = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : (Array.isArray(gp.center) ? gp.center : (Array.isArray(gp.origin) ? gp.origin : (Number.isFinite(gp.cx) && Number.isFinite(gp.cy) && Number.isFinite(gp.cz) ? [gp.cx, gp.cy, gp.cz] : (Number.isFinite(gp.x) && Number.isFinite(gp.y) && Number.isFinite(gp.z) ? [gp.x, gp.y, gp.z] : [0, 1.5, 0])))));
+        const pos = [0, 1, 2].map((i) => (Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 1.5 : 0)));
+        const nrm = Array.isArray(gp.normal) && gp.normal.length >= 3 ? gp.normal : null;
+        const s3 = Array.isArray(gp.size) && gp.size.length === 3 ? gp.size : null;
+        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : (gp.axis === 'x' ? Math.PI / 2 : (nrm && (nrm[0] || nrm[2]) ? Math.atan2(nrm[0], nrm[2]) : (s3 && s3[0] <= s3[1] && s3[0] <= s3[2] ? Math.PI / 2 : 0))));
+        const rawR = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
+        const rot = [0, 1, 2].map((i) => (Number.isFinite(rawR[i]) ? rawR[i] : 0));
+        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : (s3 ? (s3[2] <= s3[0] && s3[2] <= s3[1] ? [s3[0], s3[1]] : (s3[0] <= s3[1] && s3[0] <= s3[2] ? [s3[2], s3[1]] : [s3[0], s3[2]])) : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7]);
         const tint = typeof gp.tint === 'number' && Number.isFinite(gp.tint) ? gp.tint : (typeof gp.color === 'number' && Number.isFinite(gp.color) ? gp.color : 0x8ea4a8);
         return gp.opacity !== undefined ? { position: pos, rotation: rot, size: sz, tint, opacity: gp.opacity } : { position: pos, rotation: rot, size: sz, tint };
       });
     }
     if (Array.isArray(handle.clothParts) && handle.clothParts.length) {
       handle.clothParts = handle.clothParts.map((cp) => {
-        const pos = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : [0, 2.0, 0]);
-        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : 0);
-        const rot = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1];
+        const rawP = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : (Array.isArray(cp.center) ? cp.center : (Array.isArray(cp.origin) ? cp.origin : (Number.isFinite(cp.cx) && Number.isFinite(cp.cy) && Number.isFinite(cp.cz) ? [cp.cx, cp.cy, cp.cz] : (Number.isFinite(cp.x) && Number.isFinite(cp.y) && Number.isFinite(cp.z) ? [cp.x, cp.y, cp.z] : [0, 2.0, 0])))));
+        const pos = [0, 1, 2].map((i) => (Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 2.0 : 0)));
+        const nrm = Array.isArray(cp.normal) && cp.normal.length >= 3 ? cp.normal : null;
+        const s3 = Array.isArray(cp.size) && cp.size.length === 3 ? cp.size : null;
+        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : (cp.axis === 'x' ? Math.PI / 2 : (nrm && (nrm[0] || nrm[2]) ? Math.atan2(nrm[0], nrm[2]) : (s3 && s3[0] <= s3[1] && s3[0] <= s3[2] ? Math.PI / 2 : 0))));
+        const rawR = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
+        const rot = [0, 1, 2].map((i) => (Number.isFinite(rawR[i]) ? rawR[i] : 0));
+        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : (s3 ? (s3[2] <= s3[0] && s3[2] <= s3[1] ? [s3[0], s3[1]] : (s3[0] <= s3[1] && s3[0] <= s3[2] ? [s3[2], s3[1]] : [s3[0], s3[2]])) : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1]);
         const tint = typeof cp.tint === 'number' && Number.isFinite(cp.tint) ? cp.tint : (typeof cp.color === 'number' && Number.isFinite(cp.color) ? cp.color : 0x8b3a2e);
         const out = { position: pos, rotation: rot, size: sz, tint };
-        if (cp.pin === 'top' || cp.pin === 'left') out.pin = cp.pin;
+        const pin = cp.pin ?? cp.pinnedEdge;
+        if (pin === 'top' || pin === 'left') out.pin = pin;
         if (typeof cp.amplitude === 'number' && Number.isFinite(cp.amplitude)) out.amplitude = cp.amplitude;
         if (typeof cp.phase === 'number' && Number.isFinite(cp.phase)) out.phase = cp.phase;
         return out;
       });
     }
     handle.interactionSockets = interactionSockets;
-    handle.furnishingMeta = Object.freeze({ ...(handle.furnishingMeta && typeof handle.furnishingMeta === 'object' ? handle.furnishingMeta : {}), interactionSockets });
-    if (Array.isArray(handle.kineticParts) && handle.kineticParts.length) {
-      const childNames = new Set((handle.object3D?.children ?? []).map((c) => c?.name).filter(Boolean));
-      const validModes = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator', 'wind']);
-      const validK = handle.kineticParts.filter((p) => p && typeof p.node === 'string' && validModes.has(p.mode) && childNames.has(p.node));
-      if (validK.length !== handle.kineticParts.length) {
-        handle.kineticMetadata = handle.kineticMetadata ?? handle.kineticParts;
-        handle.kineticParts = validK;
+    handle.furnishingMeta = furnishingMeta;
+    // Normalize kinetic child node names so kineticParts resolve directly against object3D.children.
+    if (Array.isArray(handle.object3D?.children)) {
+      for (const child of handle.object3D.children) {
+        if (child?.name === 'voxel_craft_guild_portico_crest_sign') child.name = 'guild_portico_crest_sign';
+        if (child?.name === 'voxel_craft_guild_spire_weathervane') child.name = 'guild_spire_weathervane';
       }
-    } else if (!Array.isArray(handle.kineticParts)) {
-      handle.kineticParts = kineticParts;
     }
+    handle.kineticParts = kineticParts;
+    handle.voxelSizeM = VS;
   }
   return handle;
 }
 export const buildVisual = build;
+export const entry = Object.freeze({
+  id,
+  entryId,
+  spec,
+  facadePlan,
+  interiorMeta,
+  furnishingMeta,
+  interactionSockets,
+  kineticParts,
+  atomicSpec,
+  roomKit,
+  build,
+  buildVisual,
+});
+export default entry;

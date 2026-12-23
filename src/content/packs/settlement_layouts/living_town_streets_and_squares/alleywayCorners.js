@@ -45,7 +45,8 @@ function sculptAlleyClotheslineRack(vol, pal) {
 
   // Carved stone laundry tub, soapy water & angled wooden washboard + lantern hook
   vol.box(12, 2, 11, 21, 5, 15, pal.wallQuoin);
-  vol.box(14, 5, 12, 19, 5, 14, pal.waterGlow, MAT_EMISSIVE);
+  // Dry empty closed-bottom stone washbasin (zero static water plane)
+  vol.box(14, 4, 12, 19, 4, 14, pal.wallQuoin);
   vol.box(20, 5, 12, 22, 7, 14, pal.crateWood);
   vol.set(6, 17, 19, pal.windowGlow, MAT_EMISSIVE);
 }
@@ -255,7 +256,9 @@ function sculptNightlampHitchingPost(vol, pal) {
   vol.box(8, 16, 16, 10, 17, 17, pal.metalBronze);
   vol.box(11, 9, 12, 21, 10, 13, pal.metalIron);
   vol.box(13, 2, 15, 18, 6, 19, pal.crateWood);
-  vol.box(14, 6, 16, 17, 7, 18, pal.wickerStraw);
+  // Dry empty closed-bottom horse trough basin (zero static water plane)
+  vol.box(13, 3, 15, 18, 6, 19, pal.wallQuoin);
+  vol.box(14, 4, 16, 17, 6, 18, 0);
 
   // Tall forged-iron gooseneck streetlamp post & warm glowing glass lantern cage
   vol.box(21, 2, 10, 25, 4, 14, pal.plinthA);
@@ -480,6 +483,126 @@ export const ALLEYWAY_CORNER_SPECS = [
   },
 ];
 
+
+function _w26dClassifyRgb(r, g, b) {
+  if (r > 215 && g > 170 && b < 130) return 'emissive_rune';
+  if (g > r + 14 && g > b + 10) return 'foliage';
+  if (r > 180 && g > 165 && b > 140 && Math.abs(r - g) < 28) return 'plaster';
+  if (r > g + 22 && g > b + 10) return 'timber';
+  if (r > g + 25 && r > b + 25) return 'tile';
+  if (r > 155 && g > 115 && b < 95) return 'brass';
+  if (r < 85 && g < 88 && b < 96) return 'iron';
+  if (Math.abs(r - g) < 16 && Math.abs(g - b) < 16 && r >= 85 && r <= 185) return 'ashlar';
+  if (b > r + 18 && b > g + 10) return 'fabric';
+  return 'stone';
+}
+
+function _w26dRemapMatteOnObject(obj) {
+  if (!obj) return;
+  const walk = (node) => {
+    if (!node) return;
+    if (typeof node.name === 'string' && node.name === 'voxel_craft_matte_voxel') {
+      const colAttr = node.geometry?.attributes?.color;
+      let r = 135, g = 128, b = 120;
+      if (colAttr?.array?.length >= 3) {
+        const arr = colAttr.array;
+        let sr = 0, sg = 0, sb = 0, n = 0;
+        const step = Math.max(3, Math.floor(arr.length / 90) * 3);
+        for (let i = 0; i + 2 < arr.length; i += step) {
+          sr += arr[i]; sg += arr[i + 1]; sb += arr[i + 2]; n += 1;
+        }
+        if (n > 0) {
+          const scale = sr / n <= 1.01 && sg / n <= 1.01 && sb / n <= 1.01 ? 255 : 1;
+          r = Math.round((sr / n) * scale);
+          g = Math.round((sg / n) * scale);
+          b = Math.round((sb / n) * scale);
+        }
+      }
+      const nextKey = _w26dClassifyRgb(r, g, b);
+      node.name = 'voxel_craft_' + nextKey;
+      if (!node.userData) node.userData = {};
+      node.userData.materialKey = nextKey;
+      if (node.material) {
+        node.material.name = nextKey;
+        if (!node.material.userData) node.material.userData = {};
+        node.material.userData.materialKey = nextKey;
+      }
+    }
+    if (Array.isArray(node.children)) {
+      for (const c of node.children) walk(c);
+    }
+  };
+  walk(obj);
+}
+
+function _w26dUpgradeEntry(entry, opts = {}) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const origBuild = entry.buildVisual || entry.build;
+  if (typeof origBuild !== 'function') return entry;
+  const vs = opts.voxelSizeMeters ?? entry.voxelSizeMeters ?? entry.voxelSize ?? 0.02;
+  const dryFluids = opts.dryFluidContainers
+    ? Object.freeze(opts.dryFluidContainers.map((fc) => Object.freeze({
+        closedShell: true,
+        initialVolumeLiters: 0,
+        initialMass: 0,
+        ...fc,
+      })))
+    : null;
+  const buildAtomic = (bounds) => {
+    const bMin = bounds?.min || { x: -0.4, y: 0, z: -0.4 };
+    const bMax = bounds?.max || { x: 0.4, y: 1.0, z: 0.4 };
+    return Object.freeze({
+      schemaVersion: 1,
+      entryId: entry.id,
+      slotType: entry.functionalSlotType || 'decor',
+      supportPlaneY: 0,
+      boundsMin: Object.freeze([+(bMin.x ?? bMin[0] ?? 0).toFixed(4), +(bMin.y ?? bMin[1] ?? 0).toFixed(4), +(bMin.z ?? bMin[2] ?? 0).toFixed(4)]),
+      boundsMax: Object.freeze([+(bMax.x ?? bMax[0] ?? 0).toFixed(4), +(bMax.y ?? bMax[1] ?? 0).toFixed(4), +(bMax.z ?? bMax[2] ?? 0).toFixed(4)]),
+      ports: Object.freeze([
+        Object.freeze({ id: 'front_interact', role: entry.functionalSlotType || 'interact', position: Object.freeze([0, 0, +((bMax.z ?? bMax[2] ?? 0.4) + 0.35).toFixed(3)]) }),
+      ]),
+    });
+  };
+  const wrappedBuild = (ctx = {}) => {
+    const h = origBuild(ctx);
+    if (!h || typeof h !== 'object') return h;
+    _w26dRemapMatteOnObject(h.object3D || h.group || h);
+    const b = h.bounds || entry.bounds;
+    const verts = (h.object3D?.children || []).reduce((acc, c) => acc + (c?.geometry?.attributes?.position?.count || 0), 0);
+    h.voxelSizeM = vs;
+    h.voxelSizeMeters = vs;
+    if (verts > 0) {
+      h.vertexCount = verts;
+      h.lod0Verts = verts;
+    }
+    if (!h.atomicSpec) h.atomicSpec = buildAtomic(b);
+    if (dryFluids) h.fluidContainers = dryFluids;
+    return h;
+  };
+  const out = {
+    ...entry,
+    voxelSizeMeters: vs,
+    atomicSpec: entry.atomicSpec || buildAtomic(entry.bounds),
+    buildVisual: wrappedBuild,
+    build: wrappedBuild,
+  };
+  if (dryFluids) out.fluidContainers = dryFluids;
+  return Object.freeze(out);
+}
+
+const _W26D_ALLEY_IDS = new Map([
+  ['c8_str_alley_clothesline_rack', { voxelSizeMeters: 0.018, dryFluidContainers: [{ id: 'stone_wash_tub_basin', capacityLiters: 42 }] }],
+  ['c8_str_sloped_cellar_hatch', { voxelSizeMeters: 0.017 }],
+  ['c8_str_firewood_stack_corner', { voxelSizeMeters: 0.018 }],
+  ['c8_str_eave_dovecote_stand', { voxelSizeMeters: 0.018 }],
+  ['c8_str_wallbase_planter_steps', { voxelSizeMeters: 0.014 }],
+  ['c8_str_backalley_crate_pile', { voxelSizeMeters: 0.017 }],
+  ['c8_str_nightlamp_hitching_post', { voxelSizeMeters: 0.02, dryFluidContainers: [{ id: 'stone_horse_trough', capacityLiters: 95 }] }],
+]);
 export const ALLEYWAY_CORNER_ENTRIES = Object.freeze(
-  ALLEYWAY_CORNER_SPECS.map((spec) => upgradeStreetPart2Entry(upgradeStreetPart1Entry(createStreetSceneDescriptor(spec))))
+  ALLEYWAY_CORNER_SPECS.map((spec) => {
+    const built = upgradeStreetPart2Entry(upgradeStreetPart1Entry(createStreetSceneDescriptor(spec)));
+    const opts = _W26D_ALLEY_IDS.get(spec.id);
+    return opts ? _w26dUpgradeEntry(built, opts) : built;
+  })
 );

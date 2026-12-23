@@ -608,6 +608,8 @@ export const PLAZA_COAST_WETLAND_WILDLIFE_SPECS = Object.freeze([
   },
   {
     id: 'c10_amb_beach_sand_crabs',
+    eyeSocketStyle: 'optionB_recessed',
+    expectedEyeCount: 2,
     name: '海滩沙蟹群',
     nameEn: 'Tideline Ghost Sand-Crab Cluster',
     lore: '保护色与浅金细沙几乎融为一体的海滩疾行小蟹群，竖着黑亮眼柄在浪线边缘筛食有机碎屑，遇影即入沙洞。',

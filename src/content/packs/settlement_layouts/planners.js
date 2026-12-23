@@ -1,3 +1,4 @@
+import { grid, finish, paint, lockRoof, windowBay, lathe, strand, drape } from '../../../core/VoxelV3SurfaceCraft.js';
 import { upgradeSettlementMastercraftEntry } from './mastercraftPart1.js';
 /**
  * @file src/content/packs/settlement_layouts/planners.js
@@ -1413,8 +1414,419 @@ const PLANNER_SPECS = Object.freeze([
   },
 ]);
 
+
+// [phaseB_legacy_buildings_w01] Upgraded voxel builders for the 4 targeted planner entries
+const _PB_MAT_METAL = 'forged_metal';
+const _PB_MAT_GLOW = 'emissive_lamp';
+
+function _pbOctLayer(g, cx, cz, y0, y1, rOut, rIn, col, mat) {
+  for (let z = cz - rOut; z <= cz + rOut; z += 1) {
+    for (let x = cx - rOut; x <= cx + rOut; x += 1) {
+      const dx = Math.abs(x - cx), dz = Math.abs(z - cz);
+      const d = Math.max(dx, dz, Math.floor((dx + dz) * 0.7071));
+      if (d <= rOut && d >= rIn) g.box(x, y0, z, x, y1, z, col, mat);
+    }
+  }
+}
+
+function _pbRoof(g, cfg) {
+  lockRoof(g, {
+    x0: cfg.x0, x1: cfg.x1, z0: cfg.z0, z1: cfg.z1,
+    plate: cfg.plate, rise: cfg.rise, hip: !!cfg.hip,
+    kick: cfg.kick ?? 0, sag: cfg.sag ?? 0,
+    cover: cfg.cover, wall: cfg.wall ?? 0xe8e0d2, over: cfg.over ?? 6,
+  });
+}
+
+function _pbWindow(g, face, plane, u, vBase, halfW, h, wood, shutter) {
+  const side = face === 'left' || face === 'right';
+  const sign = face === 'left' || face === 'rear' ? -1 : 1;
+  const box = (u0, v0, d0, u1, v1, d1, col, mat) => {
+    if (side) g.box(plane + sign * d0, v0, u0, plane + sign * d1, v1, u1, col, mat);
+    else g.box(u0, v0, plane + sign * d0, u1, v1, plane + sign * d1, col, mat);
+  };
+  const clr = (u0, v0, d0, u1, v1, d1) => {
+    if (side) g.clearBox(plane + sign * d0, v0, u0, plane + sign * d1, v1, u1);
+    else g.clearBox(u0, v0, plane + sign * d0, u1, v1, plane + sign * d1);
+  };
+  clr(u - halfW, vBase, -5, u + halfW, vBase + h, 2);
+  box(u - halfW, vBase, -3, u + halfW, vBase + h, -3, 0xffd57e, _PB_MAT_GLOW);
+  box(u, vBase, -2, u, vBase + h, -1, wood);
+  const midV = vBase + Math.floor(h * 0.5);
+  box(u - halfW, midV, -2, u + halfW, midV, -1, wood);
+  box(u - halfW - 2, vBase - 2, -1, u + halfW + 2, vBase - 1, 3, 0xd8d0c2);
+  box(u - halfW - 2, vBase + h + 1, -1, u + halfW + 2, vBase + h + 2, 2, wood);
+  if (shutter) {
+    box(u - halfW - 5, vBase, 1, u - halfW - 2, vBase + h, 2, shutter);
+    box(u + halfW + 2, vBase, 1, u + halfW + 5, vBase + h, 2, shutter);
+  }
+}
+
+function _buildUpgradedPastoralHamlet(id, ctx) {
+  const g = grid(160, 116, 144, 1 / 16);
+  const deckY = 5;
+  const cobble = paint('ashlar', 0x8f887d, { courseH: 10, blockW: 18, mortar: false, variance: 0.025 });
+  const sandstone = paint('ashlar', 0xc7b699, { courseH: 10, blockW: 22, mortar: false, variance: 0.02 });
+  const plaster = 0xeee6d5; // smooth clean lime plaster (no checkerboard noise)
+  const darkOak = 0x523926;
+  const pine = 0x9b7248;
+  const thatch = paint('thatch', 0xc79e4f, { variance: 0.03 });
+  const moss = 0x627d4e;
+
+  g.box(4, 0, 4, 155, deckY, 139, cobble);
+  g.box(12, deckY + 1, 12, 147, deckY + 11, 16, sandstone);
+  for (const fx of [12, 144]) g.box(fx, deckY + 1, 16, fx + 3, deckY + 10, 52, sandstone);
+
+  // Half-timbered elder barn with smooth plaster gable & diagonal oak bracing on +X/-X
+  g.box(20, deckY + 1, 20, 139, 22, 24, sandstone);
+  g.box(20, 23, 20, 139, 58, 24, plaster);
+  // Side half-timbered end walls (x=20..24 and x=135..139, z=20..80)
+  for (const sx of [20, 135]) {
+    g.box(sx, deckY + 1, 20, sx + 4, 22, 80, sandstone);
+    g.box(sx, 23, 20, sx + 4, 58, 80, plaster);
+    // Horizontal timber beams & diagonal oak braces
+    g.box(sx - 1, 22, 20, sx + 5, 24, 80, darkOak);
+    g.box(sx - 1, 56, 20, sx + 5, 58, 80, darkOak);
+    for (const tz of [20, 40, 60, 78]) g.box(sx - 1, 22, tz, sx + 5, 58, tz + 2, darkOak);
+    for (let s = 0; s < 16; s += 1) {
+      g.box(sx - 1, 25 + s * 2, 23 + s, sx + 5, 26 + s * 2, 24 + s, darkOak);
+      g.box(sx - 1, 25 + s * 2, 76 - s, sx + 5, 26 + s * 2, 77 - s, darkOak);
+    }
+  }
+  _pbWindow(g, 'rear', 20, 52, 28, 7, 18, darkOak, 0x4c6e46);
+  _pbWindow(g, 'rear', 20, 108, 28, 7, 18, darkOak, 0x4c6e46);
+  _pbWindow(g, 'right', 139, 50, 28, 7, 18, darkOak, 0x4c6e46);
+  _pbWindow(g, 'left', 20, 50, 28, 7, 18, darkOak, 0x4c6e46);
+
+  // Front open timber posts & soft muted olive/ochre harvest pennants
+  for (const cx of [22, 60, 99, 137]) {
+    g.box(cx - 2, deckY + 1, 76, cx + 2, 58, 80, darkOak);
+  }
+  g.box(20, 54, 76, 139, 58, 80, darkOak);
+  for (const bx of [41, 118]) {
+    drape(g, 8, 16, (u, v) => [bx - 4 + u, 53 - v, 81 + (v % 5 === 0 ? 1 : 0)], 0x9b6b3f);
+  }
+
+  // Steep golden-thatch gable roof with clean smooth plaster gable triangles & oak ridge pins
+  _pbRoof(g, { x0: 20, x1: 139, z0: 20, z1: 80, plate: 58, rise: 42, hip: false, kick: 2, sag: 3, cover: thatch, wall: plaster, over: 7 });
+  for (let rx = 24; rx <= 136; rx += 18) {
+    strand(g, [[rx, 101, 48], [rx, 107, 50], [rx, 101, 52]], darkOak, 1);
+  }
+
+  // Central Hamlet Topographic Sand-Table inside barn
+  g.box(64, deckY + 1, 40, 95, deckY + 14, 62, pine);
+  g.box(62, deckY + 14, 38, 97, deckY + 16, 64, darkOak);
+  g.box(65, deckY + 17, 41, 94, deckY + 18, 61, moss);
+  for (const [mx, mz, col] of [[70, 46, 0xc99c4a], [88, 47, 0xb85c42], [71, 55, 0x5d6770], [87, 56, 0xc99c4a]]) {
+    g.box(mx, deckY + 19, mz, mx + 4, deckY + 23, mz + 4, col);
+  }
+
+  // Grain sacks, barrel, dry carved stone village well (no baked water plane) & harvest hay-cart
+  g.box(30, deckY + 1, 30, 46, deckY + 13, 46, 0xd8c394);
+  g.box(114, deckY + 1, 30, 130, deckY + 15, 46, pine);
+  _pbOctLayer(g, 34, 110, deckY + 1, deckY + 13, 10, 7, 0xd2c9b8);
+  g.box(25, deckY + 14, 109, 27, deckY + 32, 111, 0x383c40, _PB_MAT_METAL);
+  g.box(41, deckY + 14, 109, 43, deckY + 32, 111, 0x383c40, _PB_MAT_METAL);
+  g.box(25, deckY + 31, 109, 43, deckY + 33, 111, 0x383c40, _PB_MAT_METAL);
+  g.box(112, deckY + 6, 100, 138, deckY + 16, 120, pine);
+  g.box(115, deckY + 16, 102, 135, deckY + 23, 118, thatch);
+  for (const wz of [99, 121]) g.ellipsoid(125, deckY + 7, wz, 6, 6, 1, darkOak);
+  // Warm village lantern post
+  g.box(105, deckY + 1, 95, 107, deckY + 42, 97, 0x383c40, _PB_MAT_METAL);
+  g.box(104, deckY + 42, 94, 108, deckY + 47, 98, 0xffd57e, _PB_MAT_GLOW);
+
+  return finish(id, g, ctx, { groundOffsetY: 0 });
+}
+
+function _buildUpgradedCrossroadMarketTown(id, ctx) {
+  const g = grid(176, 138, 176, 1 / 16);
+  const deckY = 6;
+  const paver = paint('ashlar', 0xc9c2b4, { courseH: 10, blockW: 20, mortar: false, variance: 0.02 });
+  const cobble = paint('ashlar', 0x7d7a74, { courseH: 10, blockW: 16, mortar: false, variance: 0.025 });
+  const limestone = paint('ashlar', 0xd6c7ad, { courseH: 12, blockW: 26, mortar: false, variance: 0.02 });
+  const bluestone = paint('ashlar', 0x5c6670, { courseH: 12, blockW: 24, mortar: false, variance: 0.02 });
+  const plaster = 0xeee5d2;
+  const darkOak = 0x4a3222;
+  const slate = paint('tile', 0x455463, { courseH: 10, blockW: 22, mortar: false, variance: 0.02 });
+  const copper = 0x4f8c7a;
+  const gold = 0xc99c42;
+
+  g.box(4, 0, 4, 171, deckY, 171, paver);
+  g.box(74, deckY, 10, 101, deckY, 165, cobble);
+  g.box(10, deckY, 74, 165, deckY, 101, cobble);
+
+  // Main Market Hall (lower ashlar + upper half-timbered frieze to break boxy monotony)
+  g.box(32, deckY + 1, 32, 143, 42, 143, limestone);
+  g.box(31, 42, 31, 144, 44, 144, bluestone);
+  g.box(32, 45, 32, 143, 62, 143, plaster);
+  g.clearBox(38, deckY + 1, 38, 137, 60, 137);
+
+  // Timber framing & corner stone quoins on upper frieze
+  for (const px of [32, 137]) {
+    for (const pz of [32, 137]) g.box(px - 2, deckY + 1, pz - 2, px + 8, 64, pz + 8, bluestone);
+  }
+  for (let u = 48; u <= 128; u += 20) {
+    g.box(u, 45, 31, u + 2, 62, 33, darkOak);
+    g.box(u, 45, 142, u + 2, 62, 144, darkOak);
+    g.box(31, 45, u, 33, 62, u + 2, darkOak);
+    g.box(142, 45, u, 144, 62, u + 2, darkOak);
+  }
+
+  // 4 Grand Cardinal Market Archways
+  for (let u = 72; u <= 103; u += 1) {
+    const du = Math.abs(u - 87.5);
+    const archY = 36 + Math.round(Math.sqrt(Math.max(0, 256 - du * du)) * 0.72);
+    g.clearBox(u, deckY + 1, 30, u, archY, 40);
+    g.clearBox(u, deckY + 1, 135, u, archY, 145);
+    g.clearBox(30, deckY + 1, u, 40, archY, u);
+    g.clearBox(135, deckY + 1, u, 145, archY, u);
+    g.box(u, archY + 1, 31, u, archY + 3, 38, bluestone);
+    g.box(u, archY + 1, 137, u, archY + 3, 144, bluestone);
+    g.box(31, archY + 1, u, 38, archY + 3, u, bluestone);
+    g.box(137, archY + 1, u, 144, archY + 3, u, bluestone);
+  }
+
+  // Warm recessed glowing windows on ALL 4 facades
+  for (const wu of [54, 121]) {
+    _pbWindow(g, 'front', 143, wu, 22, 6, 15, darkOak, 0x8f3a32);
+    _pbWindow(g, 'rear', 32, wu, 22, 6, 15, darkOak, 0x8f3a32);
+    _pbWindow(g, 'left', 32, wu, 22, 6, 15, darkOak, 0x3b6652);
+    _pbWindow(g, 'right', 143, wu, 22, 6, 15, darkOak, 0x3b6652);
+  }
+
+  // Asymmetric Projecting Striped Market Stall Awnings & Goods on +Z and +X facades (breaks 4-way symmetry!)
+  for (const [sx0, sx1, sz0, sz1, stripeA] of [
+    [40, 68, 144, 160, 0x9e3b33],
+    [108, 136, 144, 160, 0x356955],
+  ]) {
+    for (const px of [sx0 + 1, sx1 - 2]) g.box(px, deckY + 1, sz1 - 2, px + 1, 28, sz1, darkOak);
+    for (let z = sz0; z <= sz1; z += 1) {
+      const ay = 32 - Math.floor((z - sz0) * 0.35);
+      for (let x = sx0; x <= sx1; x += 1) {
+        const col = Math.floor((x - sx0) / 4) % 2 === 0 ? stripeA : 0xefe7d5;
+        g.box(x, ay, z, x, ay + 1, z, col);
+      }
+    }
+    g.box(sx0 + 3, deckY + 1, sz0 + 2, sx1 - 3, deckY + 10, sz1 - 4, 0x9b7248);
+    g.box(sx0 + 5, deckY + 11, sz0 + 4, sx0 + 11, deckY + 15, sz0 + 10, 0xd4a348);
+    g.box(sx1 - 11, deckY + 11, sz0 + 4, sx1 - 5, deckY + 14, sz0 + 10, 0x7c8f46);
+  }
+  // East (+X) merchant spice & pottery awning
+  for (const pz of [42, 66]) g.box(156, deckY + 1, pz, 158, 28, pz + 1, darkOak);
+  for (let x = 144; x <= 158; x += 1) {
+    const ay = 32 - Math.floor((x - 144) * 0.35);
+    for (let z = 40; z <= 68; z += 1) {
+      const col = Math.floor((z - 40) / 4) % 2 === 0 ? 0x3c5d82 : 0xefe7d5;
+      g.box(x, ay, z, x, ay + 1, z, col);
+    }
+  }
+  g.box(146, deckY + 1, 44, 155, deckY + 10, 64, 0x9b7248);
+
+  // Hipped slate main roof + front (+Z) & east (+X) dormer gables
+  _pbRoof(g, { x0: 32, x1: 143, z0: 32, z1: 143, plate: 62, rise: 36, hip: true, kick: 3, cover: slate, wall: plaster, over: 7 });
+  // Front Dormer (+Z)
+  g.box(78, 66, 126, 97, 84, 141, plaster);
+  g.box(82, 70, 141, 93, 80, 142, 0xffd57e, _PB_MAT_GLOW);
+  g.box(87, 70, 142, 88, 80, 142, darkOak);
+  _pbRoof(g, { x0: 76, x1: 99, z0: 124, z1: 143, plate: 84, rise: 12, hip: false, cover: slate, wall: plaster, over: 3 });
+
+  // Asymmetric NW Corner Clock-and-Bell Turret (x = 30..62, z = 30..62, y = 62..135)
+  g.box(32, 62, 32, 60, 102, 60, limestone);
+  g.box(30, 102, 30, 62, 105, 62, bluestone);
+  // Warm arched belfry openings & gilded clock face
+  g.clearBox(41, 82, 30, 51, 98, 62);
+  g.clearBox(30, 82, 41, 62, 98, 51);
+  g.box(44, 86, 44, 48, 94, 48, gold, _PB_MAT_METAL);
+  g.box(42, 68, 59, 50, 76, 61, 0xffd57e, _PB_MAT_GLOW);
+  g.box(45, 70, 61, 47, 75, 61, darkOak);
+  // Steep pyramidal copper spire on turret
+  for (let s = 0; s < 24; s += 1) {
+    const r = Math.max(1, 16 - Math.floor(s * 0.65));
+    g.box(46 - r, 106 + s, 46 - r, 46 + r, 106 + s, 46 + r, s % 4 === 0 ? gold : copper);
+  }
+  lathe(g, 46, 46, [[130, 2], [135, 1]], gold, _PB_MAT_METAL);
+
+  // Central Sand-Table inside rotunda
+  g.box(74, deckY + 1, 70, 101, deckY + 14, 97, darkOak);
+  g.box(72, deckY + 14, 68, 103, deckY + 16, 99, 0xd8c6a4);
+  lathe(g, 87, 83, [[deckY + 17, 4], [deckY + 23, 2], [deckY + 26, 1]], gold, _PB_MAT_METAL);
+
+  return finish(id, g, ctx, { groundOffsetY: 0 });
+}
+
+function _buildUpgradedConcentricRoyalCapital(id, ctx) {
+  const g = grid(200, 160, 168, 1 / 16);
+  const deckY = 7;
+  const marble = paint('ashlar', 0xe6e1d8, { courseH: 14, blockW: 28, mortar: false, variance: 0.015 });
+  const alabaster = paint('ashlar', 0xf0ece4, { courseH: 14, blockW: 28, mortar: false, variance: 0.015 });
+  const ashlar = 0xd6cfc2;
+  const royalBlue = paint('tile', 0x2c4d78, { courseH: 10, blockW: 22, mortar: false, variance: 0.02 });
+  const gold = 0xd4a948;
+  const darkOak = 0x4a3324;
+
+  g.box(4, 0, 4, 195, deckY, 163, marble);
+
+  // 4 Corner Concentric Octagonal Bastion Turrets
+  for (const [tx, tz] of [[20, 20], [179, 20], [20, 147], [179, 147]]) {
+    _pbOctLayer(g, tx, tz, deckY + 1, 52, 11, 0, alabaster);
+    _pbOctLayer(g, tx, tz, 53, 56, 12, 9, ashlar);
+    for (let s = 0; s < 10; s += 1) _pbOctLayer(g, tx, tz, 57 + s, 57 + s, Math.max(2, 11 - s), 0, royalBlue);
+    lathe(g, tx, tz, [[67, 2], [72, 1]], gold, _PB_MAT_METAL);
+  }
+
+  // Grand Royal Chancery Colonnade Hall + rear/side pilasters & belt courses
+  g.box(36, deckY + 1, 20, 163, 66, 26, alabaster);
+  g.box(35, 34, 18, 164, 37, 27, ashlar);
+  g.box(35, 62, 18, 164, 66, 27, ashlar);
+  for (const px of [38, 80, 120, 161]) g.box(px - 2, deckY + 1, 18, px + 2, 65, 20, ashlar);
+  for (const wx of [60, 100, 140]) _pbWindow(g, 'rear', 20, wx, 26, 7, 20, darkOak, 0x2c4d78);
+
+  // Front & mid colonnade columns
+  for (const cx of [38, 70, 130, 162]) {
+    lathe(g, cx, 110, [[deckY + 1, 5], [deckY + 6, 3.5], [60, 3.2], [65, 5]], alabaster);
+    lathe(g, cx, 66, [[deckY + 1, 4.5], [deckY + 5, 3.2], [60, 3], [65, 4.5]], alabaster);
+  }
+  for (const bx of [44, 156]) {
+    drape(g, 8, 24, (u, v) => [bx - 4 + u, 56 - v, 113 + (v % 4 === 0 ? 1 : 0)], 0x2c4d78);
+  }
+
+  // Concentric Royal Capital Relief Sand-Table
+  g.box(74, deckY + 1, 42, 125, deckY + 15, 84, alabaster);
+  g.box(72, deckY + 15, 40, 127, deckY + 17, 86, gold, _PB_MAT_METAL);
+  _pbOctLayer(g, 100, 63, deckY + 18, deckY + 20, 20, 17, ashlar);
+  _pbOctLayer(g, 100, 63, deckY + 18, deckY + 23, 13, 10, 0xd4be9a);
+  lathe(g, 100, 63, [[deckY + 18, 6], [deckY + 27, 4], [deckY + 33, 1.5]], gold, _PB_MAT_METAL);
+
+  // Colonnade hip roof + Clerestory Drum with recessed mullioned glowing windows & pilasters
+  _pbRoof(g, { x0: 36, x1: 163, z0: 20, z1: 112, plate: 66, rise: 30, hip: true, kick: 4, cover: royalBlue, wall: alabaster, over: 7 });
+  _pbOctLayer(g, 100, 66, 86, 112, 27, 21, alabaster);
+  _pbOctLayer(g, 100, 66, 110, 112, 28, 21, ashlar);
+  for (let a = 0; a < 8; a += 1) {
+    const ang = (a / 8) * Math.PI * 2;
+    const wx = Math.round(100 + Math.cos(ang) * 24);
+    const wz = Math.round(66 + Math.sin(ang) * 24);
+    g.box(wx - 3, 93, wz - 3, wx + 3, 107, wz + 3, 0xffe082, _PB_MAT_GLOW);
+    g.box(wx, 93, wz, wx, 107, wz, darkOak);
+    const pang = ang + Math.PI / 8;
+    const px = Math.round(100 + Math.cos(pang) * 27);
+    const pz = Math.round(66 + Math.sin(pang) * 27);
+    g.box(px - 1, 88, pz - 1, px + 1, 111, pz + 1, ashlar);
+  }
+  for (let dy = 0; dy <= 28; dy += 1) {
+    const t = dy / 28;
+    const rad = Math.max(2, Math.round(Math.sqrt(Math.max(0, 1 - t * t)) * 27));
+    lathe(g, 100, 66, [[113 + dy, rad], [113 + dy, rad]], dy % 6 === 0 ? gold : royalBlue);
+  }
+  for (let r = 0; r < 8; r += 1) {
+    const ang = (r / 8) * Math.PI * 2;
+    const pts = [];
+    for (let s = 0; s <= 7; s += 1) {
+      const t = s / 7;
+      const rad = Math.sqrt(Math.max(0, 1 - t * t)) * 27.5;
+      pts.push([100 + Math.cos(ang) * rad, 113 + t * 28, 66 + Math.sin(ang) * rad]);
+    }
+    strand(g, pts, gold, 1, _PB_MAT_METAL);
+  }
+  lathe(g, 100, 66, [[141, 5], [147, 3], [153, 4], [157, 1]], gold, _PB_MAT_METAL);
+
+  return finish(id, g, ctx, { groundOffsetY: 0 });
+}
+
+function _buildUpgradedCoastalHarborPort(id, ctx) {
+  const g = grid(186, 148, 138, 1 / 16);
+  const deckY = 6;
+  const cobble = paint('ashlar', 0x7d7a74, { courseH: 10, blockW: 18, mortar: false, variance: 0.025 });
+  const coral = paint('ashlar', 0xd6c7ad, { courseH: 12, blockW: 26, mortar: false, variance: 0.02 });
+  const ashlar = 0xd2cbbd;
+  const bluestone = 0x5c6670;
+  const plaster = 0xeee5d2;
+  const teak = 0x5a3e28;
+  const pine = 0x9b7248;
+  const copper = paint('tile', 0x458070, { courseH: 10, blockW: 20, mortar: false, variance: 0.02 });
+  const iron = 0x35393e;
+
+  // Carved dry quay apron & Harbor Quay Esplanade (no baked MAT_WATER plane)
+  g.box(4, 0, 4, 181, 3, 133, cobble);
+  g.box(6, 3, 6, 179, deckY, 113, coral);
+  g.box(10, deckY, 10, 175, deckY, 110, cobble);
+
+  // Quay bollards, capstan, cargo crates & barrels
+  for (let bx = 18; bx <= 168; bx += 30) g.box(bx, deckY + 1, 111, bx + 3, deckY + 8, 113, iron, _PB_MAT_METAL);
+  lathe(g, 24, 98, [[deckY + 1, 5], [deckY + 8, 3.5], [deckY + 12, 6]], teak);
+  g.box(152, deckY + 1, 90, 168, deckY + 12, 106, pine);
+  g.box(156, deckY + 13, 94, 164, deckY + 19, 102, 0xb88b54);
+  lathe(g, 142, 98, [[deckY + 1, 4], [deckY + 6, 5], [deckY + 11, 4]], teak);
+
+  // Ground-floor Admiralty Customs Building + rear stone buttresses & belt course
+  g.box(34, deckY + 1, 14, 166, 56, 78, coral);
+  for (const bx of [36, 76, 120, 162]) g.box(bx, deckY + 1, 11, bx + 4, 55, 14, bluestone);
+  g.box(33, 52, 12, 167, 56, 15, ashlar);
+  for (let x = 82; x <= 114; x += 1) {
+    const dx = Math.abs(x - 98);
+    const archY = 38 + Math.round(Math.sqrt(Math.max(0, 289 - dx * dx)) * 0.65);
+    g.clearBox(x, deckY + 1, 12, x, archY, 80);
+  }
+  for (const wx of [54, 142]) {
+    _pbWindow(g, 'front', 78, wx, 24, 6, 18, teak, 0x325b69);
+    _pbWindow(g, 'rear', 14, wx, 24, 6, 18, teak, 0x325b69);
+  }
+
+  // Exterior West stone quay stair
+  for (let step = 0; step < 17; step += 1) {
+    const sy = 7 + step * 3;
+    const sz1 = 88 - step * 4;
+    const sz0 = Math.max(16, sz1 - 5);
+    g.box(16, 7, sz0, 33, sy, sz1, ashlar);
+    g.box(15, sy + 1, sz0, 17, sy + 11, sz1, bluestone);
+  }
+  g.box(16, 7, 14, 33, 56, 28, coral);
+
+  // Upper Admiralty Chart Deck with full perimeter timber railings, stacked crates & barrels
+  g.box(34, 56, 14, 166, 56, 78, ashlar);
+  g.box(34, 65, 76, 166, 67, 78, teak);
+  g.box(164, 65, 44, 166, 67, 78, teak);
+  g.box(34, 65, 44, 36, 67, 78, teak);
+  for (let x = 36; x <= 164; x += 8) g.box(x, 57, 77, x + 2, 65, 78, ashlar);
+  for (let z = 46; z <= 74; z += 8) {
+    g.box(164, 57, z, 166, 65, z + 2, ashlar);
+    g.box(34, 57, z, 36, 65, z + 2, ashlar);
+  }
+  // Upper terrace crates & barrels
+  g.box(40, 57, 52, 52, 66, 64, pine);
+  lathe(g, 58, 58, [[57, 4], [62, 4.5], [66, 4]], teak);
+  g.box(144, 57, 54, 158, 65, 66, pine);
+  g.box(148, 66, 56, 155, 72, 63, 0xb88b54);
+
+  // North Upper Harbor-Master Navigation Cabin + Teak Semaphore Signal Mast
+  g.box(40, 57, 16, 142, 98, 44, plaster);
+  g.clearBox(46, 57, 22, 136, 94, 38);
+  g.clearBox(82, 57, 38, 100, 86, 46);
+  _pbWindow(g, 'front', 44, 60, 68, 6, 16, teak, 0x325b69);
+  _pbWindow(g, 'front', 44, 122, 68, 6, 16, teak, 0x325b69);
+  _pbWindow(g, 'rear', 16, 91, 68, 7, 16, teak, 0x325b69);
+  _pbRoof(g, { x0: 40, x1: 142, z0: 16, z1: 44, plate: 98, rise: 26, hip: true, kick: 3, cover: copper, wall: plaster, over: 5 });
+
+  g.box(150, 57, 26, 156, 70, 32, bluestone);
+  lathe(g, 153, 29, [[70, 3.5], [110, 2.5], [142, 1.5]], teak);
+  g.box(136, 118, 28, 170, 120, 30, teak);
+  g.box(142, 132, 28, 164, 134, 30, teak);
+  drape(g, 10, 12, (u, v) => [138 + u, 117 - v, 29 + (u % 3 === 0 ? 1 : 0)], 0x3b7a62);
+  drape(g, 8, 10, (u, v) => [160 + u, 117 - v, 29 + (v % 3 === 0 ? 1 : 0)], 0xd4a348);
+  g.box(150, 142, 26, 156, 146, 32, 0xffe28a, _PB_MAT_GLOW);
+
+  return finish(id, g, ctx, { groundOffsetY: 0 });
+}
+
+const _PHASEB_W01_PLANNER_OVERRIDES = Object.freeze({
+  c1_settle_planner_pastoral_hamlet: _buildUpgradedPastoralHamlet,
+  c1_settle_planner_crossroad_market_town: _buildUpgradedCrossroadMarketTown,
+  c1_settle_planner_concentric_royal_capital: _buildUpgradedConcentricRoyalCapital,
+  c1_settle_planner_coastal_harbor_port: _buildUpgradedCoastalHarborPort,
+});
+
 export const PLANNER_ENTRIES = Object.freeze(
-  PLANNER_SPECS.map((spec) => upgradeSettlementMastercraftEntry((() => {
+  PLANNER_SPECS.map((spec) => {
+    const upgraded = upgradeSettlementMastercraftEntry((() => {
     const bounds = {
       min: { x: -4.5, y: -1.5, z: -4.5 },
       max: { x: 4.5, y: 4.0, z: 4.5 },
@@ -1532,5 +1944,8 @@ export const PLANNER_ENTRIES = Object.freeze(
         return buildSettlementSandTableDioramaHandle(inst, ctx);
       },
     });
-  })()))
+    })());
+    const overrideFn = _PHASEB_W01_PLANNER_OVERRIDES[spec.id];
+    return overrideFn ? Object.freeze({ ...upgraded, buildVisual: (ctx = {}) => overrideFn(spec.id, ctx) }) : upgraded;
+  })
 );

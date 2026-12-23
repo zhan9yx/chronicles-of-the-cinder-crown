@@ -102,6 +102,7 @@ function buildGrid() {
   const paintSteel = paint('metal', 0x9aa4ad);
 
   // 1. Weeded black-loam garden bed enclosed by low dry-stone wall (y = 0..22)
+  // Uses coursed stone blocks and broader organic loam patches to stay crisp and avoid micro-noise vertex bloat.
   for (let z = 12; z < D - 12; z++) {
     for (let x = 12; x < W - 12; x++) {
       const ax = Math.abs(x - cx);
@@ -112,73 +113,199 @@ function buildGrid() {
       const inGate = z > cz && ax <= 10;
 
       if (isWall && !inGate) {
-        const wallH = 18 + Math.round(fbm2(x, z, 8, 29) * 5);
+        const wallH = 18 + Math.round(fbm2(Math.floor(x / 3) * 3, Math.floor(z / 3) * 3, 12, 29) * 4);
+        const courseH = 4;
         for (let y = 0; y <= wallH; y++) {
-          const v = hash3i(x, y, z, 61);
+          const course = Math.floor(y / courseH);
+          const bx = Math.floor((x + (course % 2) * 3) / 6);
+          const bz = Math.floor((z + (course % 2) * 3) / 6);
+          const v = hash3i(bx, course, bz, 61);
           const col = y === wallH
-            ? paintWallLight(x, y, z)
-            : (v > 0.6 ? paintWallLight(x, y, z) : (v > 0.25 ? paintWallMid(x, y, z) : paintWallDark(x, y, z)));
+            ? paintWallLight(x & ~1, y & ~1, z & ~1)
+            : (v > 0.62 ? paintWallLight(x & ~1, y & ~1, z & ~1) : (v > 0.28 ? paintWallMid(x & ~1, y & ~1, z & ~1) : paintWallDark(x & ~1, y & ~1, z & ~1)));
           g.set(x, y, z, col, 'stone');
         }
       } else {
-        const soilY = 6 + Math.round(fbm2(x, z, 9, 47) * 2);
+        const sx = Math.floor(x / 4) * 4;
+        const sz = Math.floor(z / 4) * 4;
+        const soilY = 6 + Math.round(fbm2(sx, sz, 14, 47) * 1.4);
+        const patch = hash2i(Math.floor(x / 3), Math.floor(z / 3), 97);
         for (let y = 0; y <= soilY; y++) {
-          g.set(x, y, z, y === soilY && hash2i(x, z, 97) > 0.45 ? paintLoamRich(x, y, z) : paintLoam(x, y, z), 'soil');
+          const col = y === soilY && patch > 0.55
+            ? paintLoamRich(sx, y, sz)
+            : paintLoam(sx, y, sz);
+          g.set(x, y, z, col, 'soil');
+        }
+        // Subtle scattered fallen orchard petals on loam near the tree base
+        if (Math.hypot(x - cx, z - cz) < 36 && hash2i(x, z, 881) > 0.992) {
+          g.set(x, soilY + 1, z, hash2i(x, z, 887) > 0.5 ? 0xf2e8d8 : 0xeec8cc, 'foliage');
         }
       }
     }
   }
 
-  // 2. Gnarled dwarf orchard tree laden with golden-crimson fruit
+  // Subtle low ground-cover tufts tucked along the interior base of the stone wall
+  const tuftSpots = [
+    [cx - 38, cz - 34, 4], [cx + 36, cz - 36, 4], [cx - 37, cz + 28, 3],
+    [cx + 36, cz + 2, 3], [cx - 18, cz - 39, 3], [cx + 16, cz - 38, 3],
+  ];
+  for (const [gx, gz, gr] of tuftSpots) {
+    const r = Math.round(gr);
+    for (let dx = -r; dx <= r; dx++) {
+      for (let dz = -r; dz <= r; dz++) {
+        const d = Math.hypot(dx, dz);
+        if (d > r + 0.2) continue;
+        const px = Math.round(gx + dx);
+        const pz = Math.round(gz + dz);
+        const h = Math.max(1, Math.round(3 * (1 - d / (r + 1))));
+        for (let dy = 0; dy < h; dy++) {
+          g.set(px, 7 + dy, pz, dy === h - 1 ? 0x5c8c42 : 0x365c32, 'foliage');
+        }
+      }
+    }
+  }
+
+  // 2. Gnarled dwarf orchard tree with irregular layered canopy clusters,
+  //    fragrant pale-cream/blush blossoms, and visible golden-crimson fruit.
+  const tx0 = Math.round(cx - 2);
+  const tz0 = Math.round(cz - 3);
   strand(
     g,
     [
-      [Math.round(cx - 2), 6, Math.round(cz - 4)],
-      [Math.round(cx + 4), 28, Math.round(cz - 2)],
-      [Math.round(cx - 2), 52, Math.round(cz - 4)],
+      [tx0, 6, tz0],
+      [tx0 + 6, 26, tz0 + 2],
+      [tx0 - 1, 48, tz0 - 2],
+      [tx0 + 2, 62, tz0 - 5],
     ],
     0x5c422e,
     4,
     'wood'
   );
+  // Subtle exposed root flares anchoring the trunk into the loam
+  for (let ri = 0; ri < 5; ri++) {
+    const ra = (ri / 5) * Math.PI * 2 + 0.35;
+    strand(
+      g,
+      [
+        [tx0, 12, tz0],
+        [Math.round(tx0 + Math.cos(ra) * 9), 8, Math.round(tz0 + Math.sin(ra) * 9)],
+        [Math.round(tx0 + Math.cos(ra) * 16), 6, Math.round(tz0 + Math.sin(ra) * 16)],
+      ],
+      0x4e3726,
+      2,
+      'wood'
+    );
+  }
 
-  const limbs = [
-    { pts: [[cx - 1, 40, cz - 3], [cx - 22, 58, cz - 14], [cx - 32, 68, cz - 18]], rx: 22, ry: 14 },
-    { pts: [[cx + 2, 44, cz - 2], [cx + 24, 62, cz - 10], [cx + 32, 72, cz - 6]], rx: 21, ry: 14 },
-    { pts: [[cx - 2, 48, cz - 4], [cx - 6, 74, cz + 14], [cx - 4, 84, cz + 20]], rx: 22, ry: 15 },
-    { pts: [[cx, 50, cz - 4], [cx + 4, 78, cz - 20], [cx + 2, 92, cz - 24]], rx: 20, ry: 15 },
+  // Primary gnarled limbs fanning out asymmetrically across different heights
+  const primaryLimbs = [
+    [[tx0 + 1, 36, tz0], [cx - 20, 52, cz - 14], [cx - 34, 62, cz - 16]],
+    [[tx0 + 3, 40, tz0], [cx + 22, 56, cz - 8], [cx + 35, 66, cz - 4]],
+    [[tx0, 44, tz0 - 1], [cx - 10, 66, cz + 14], [cx - 12, 76, cz + 22]],
+    [[tx0 + 1, 48, tz0 - 2], [cx + 6, 72, cz - 16], [cx + 4, 88, cz - 22]],
+    [[tx0 + 2, 56, tz0 - 4], [cx + 16, 76, cz + 8], [cx + 20, 82, cz + 12]],
+  ];
+  for (const pts of primaryLimbs) {
+    strand(g, pts.map(([a, b, c]) => [Math.round(a), Math.round(b), Math.round(c)]), 0x5c422e, 2, 'wood');
+  }
+
+  // Irregular layered foliage sub-clusters (main pads + flanking tufts + open sky gaps)
+  const canopyClusters = [
+    // West lower-mid sweeping bough
+    { x: cx - 33, y: 63, z: cz - 16, rx: 16, ry: 7, rz: 14 },
+    { x: cx - 22, y: 68, z: cz - 11, rx: 13, ry: 6, rz: 12 },
+    { x: cx - 40, y: 60, z: cz - 8, rx: 10, ry: 5, rz: 10 },
+    // East mid bough
+    { x: cx + 33, y: 66, z: cz - 4, rx: 16, ry: 7, rz: 14 },
+    { x: cx + 22, y: 72, z: cz - 10, rx: 13, ry: 6, rz: 12 },
+    { x: cx + 39, y: 63, z: cz + 5, rx: 10, ry: 5, rz: 9 },
+    // South-front overhanging terrace
+    { x: cx - 10, y: 77, z: cz + 21, rx: 16, ry: 7, rz: 13 },
+    { x: cx + 2, y: 82, z: cz + 13, rx: 12, ry: 6, rz: 11 },
+    // North high crown tier (asymmetric peak)
+    { x: cx + 4, y: 90, z: cz - 20, rx: 17, ry: 8, rz: 14 },
+    { x: cx - 10, y: 86, z: cz - 15, rx: 12, ry: 6, rz: 11 },
+    { x: cx + 14, y: 85, z: cz - 13, rx: 11, ry: 5, rz: 10 },
+    // East-upper flanking lobe
+    { x: cx + 19, y: 82, z: cz + 10, rx: 13, ry: 6, rz: 11 },
   ];
 
-  for (let li = 0; li < limbs.length; li++) {
-    const l = limbs[li];
-    strand(g, l.pts, 0x5c422e, 2, 'wood');
-    const [tx, ty, tz] = l.pts[2];
-    for (let dy = -l.ry; dy <= l.ry; dy++) {
-      for (let dz = -l.rx; dz <= l.rx; dz++) {
-        for (let dx = -l.rx; dx <= l.rx; dx++) {
-          const nd = Math.hypot(dx / l.rx, dy / l.ry, dz / l.rx);
-          const fuzz = fbm2(tx + dx, tz + dz, 5, 409 + li) * 0.14 + hash3i((tx + dx) >> 1, (ty + dy) >> 1, (tz + dz) >> 1, 409 + li) * 0.08;
-          if (nd + fuzz > 1.0) continue;
-          const px = tx + dx, py = ty + dy, pz = tz + dz;
+  // Clean flat-bottomed organic leaf pads (drastically reduces greedy-mesh triangle count)
+  const leafDarkFlat = 0x2f5a30;
+  const leafMidFlat = 0x4b8540;
+  const leafBrightFlat = 0x74b052;
+  const blossomCream = 0xf6efe0;
+  const blossomBlush = 0xf0c7cc;
+
+  for (let ci = 0; ci < canopyClusters.length; ci++) {
+    const c = canopyClusters[ci];
+    const cxR = Math.round(c.x);
+    const cyR = Math.round(c.y);
+    const czR = Math.round(c.z);
+    for (let dy = -c.ry; dy <= c.ry; dy++) {
+      // Slightly flatten undersides and dome tops like real layered orchard boughs
+      const yScale = dy < 0 ? c.ry * 0.78 : c.ry;
+      for (let dz = -c.rz; dz <= c.rz; dz++) {
+        for (let dx = -c.rx; dx <= c.rx; dx++) {
+          const nd = Math.hypot(dx / c.rx, dy / yScale, dz / c.rz);
+          // Broad low-frequency harmonic undulation instead of high-frequency voxel fuzz
+          const ang = Math.atan2(dz, dx);
+          const wave = 0.08 * Math.sin(ang * 3 + ci * 1.7) + 0.05 * Math.cos(ang * 5 - ci * 0.9);
+          if (nd + wave > 1.0) continue;
+          const px = cxR + dx;
+          const py = cyR + dy;
+          const pz = czR + dz;
           if (px < 0 || px >= W || py < 0 || py >= H || pz < 0 || pz >= D) continue;
-          const col = dy > 4 ? paintLeafBright(px, py, pz) : (dy > -4 ? paintLeafMid(px, py, pz) : paintLeafDark(px, py, pz));
+          let col;
+          const bNoise = hash2i(Math.floor(px / 2), Math.floor(pz / 2), 311 + ci);
+          if (dy >= c.ry - 2 && bNoise > 0.78) {
+            col = bNoise > 0.89 ? blossomCream : blossomBlush;
+          } else if (dy > 2) {
+            col = leafBrightFlat;
+          } else if (dy > -2) {
+            col = leafMidFlat;
+          } else {
+            col = leafDarkFlat;
+          }
           g.set(px, py, pz, col, 'foliage');
         }
       }
     }
 
-    // Hanging golden-crimson fragrant fruits clustered around each canopy lobe
-    for (let fi = 0; fi < 5; fi++) {
-      const a = (fi / 5) * Math.PI * 2 + li * 0.8;
-      const fx = Math.round(tx + Math.cos(a) * (l.rx * 0.65));
-      const fz = Math.round(tz + Math.sin(a) * (l.rx * 0.65));
-      const fy = Math.round(ty - 6 + hash2i(fx, fz, 521 + li) * 8);
-      for (let dy = -2; dy <= 2; dy++) {
-        for (let dz = -2; dz <= 2; dz++) {
-          for (let dx = -2; dx <= 2; dx++) {
-            if (Math.hypot(dx, dy, dz) <= 2.2) {
-              const col = dy > 0 ? paintFruitGold(fx + dx, fy + dy, fz + dz) : paintFruitRed(fx + dx, fy + dy, fz + dz);
-              g.set(fx + dx, fy + dy, fz + dz, col, 'wood');
+    // Add 3-4 delicate fragrant blossom tufts perched along the outer upper rim of each pad
+    for (let bi = 0; bi < 4; bi++) {
+      const ba = (bi / 4) * Math.PI * 2 + ci * 1.1;
+      const bx = Math.round(cxR + Math.cos(ba) * (c.rx * 0.72));
+      const bz = Math.round(czR + Math.sin(ba) * (c.rz * 0.72));
+      const by = cyR + Math.round(c.ry * 0.45);
+      const bCol = (bi + ci) % 2 === 0 ? blossomCream : blossomBlush;
+      for (let dy = 0; dy <= 1; dy++) {
+        for (let dz = -1; dz <= 1; dz++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            if (Math.abs(dx) + Math.abs(dz) + dy <= 2) {
+              g.set(bx + dx, by + dy, bz + dz, bCol, 'foliage');
+            }
+          }
+        }
+      }
+    }
+
+    // Exposed hanging golden-crimson fragrant fruits dangling below the outer rim
+    const fruitCount = ci % 2 === 0 ? 2 : 1;
+    for (let fi = 0; fi < fruitCount; fi++) {
+      const fa = (fi / fruitCount) * Math.PI * 2 + ci * 1.45;
+      const fx = Math.round(cxR + Math.cos(fa) * (c.rx * 0.62));
+      const fz = Math.round(czR + Math.sin(fa) * (c.rz * 0.62));
+      const fy = cyR - Math.round(c.ry * 0.75) - 1;
+      // Short dark twig connecting fruit cleanly to the canopy underside (no floating!)
+      g.set(fx, fy + 2, fz, 0x4e3726, 'wood');
+      g.set(fx, fy + 3, fz, 0x4e3726, 'wood');
+      for (let dy = -2; dy <= 1; dy++) {
+        for (let dz = -1; dz <= 1; dz++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            if (Math.hypot(dx, dy, dz) <= 1.8) {
+              const fCol = dy >= 0 ? 0xf2b138 : 0xd95634;
+              g.set(fx + dx, fy + dy, fz + dz, fCol, 'wood');
             }
           }
         }
@@ -223,8 +350,14 @@ function buildGrid() {
     'metal'
   );
 
-  // Suppress unused warning on paintBark while keeping clean import
+  // Suppress unused paint helpers kept for reference compatibility
   void paintBark;
+  void paintLeafDark;
+  void paintLeafMid;
+  void paintLeafBright;
+  void paintFruitGold;
+  void paintFruitRed;
+  void paintSteel;
 
   return g;
 }

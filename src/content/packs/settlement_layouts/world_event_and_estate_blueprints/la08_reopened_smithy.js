@@ -213,7 +213,7 @@ function coarsePaint(kind, base, step = 4) {
 function addForgeLantern(g, cx, topY, cz, iron, brass, glow) {
   clampBox(g, cx, topY - 2, cz, cx, topY, cz, iron, 'forged_metal');
   clampBox(g, cx - 2, topY - 4, cz - 2, cx + 2, topY - 3, cz + 2, iron, 'forged_metal');
-  clampBox(g, cx - 2, topY - 9, cz - 2, cx + 2, topY - 5, cz + 2, glow, 'emissive_glass');
+  clampBox(g, cx - 2, topY - 9, cz - 2, cx + 2, topY - 5, cz + 2, glow, 'emissive_lamp');
   for (const dx of [-2, 2]) {
     for (const dz of [-2, 2]) {
       clampBox(g, cx + dx, topY - 9, cz + dz, cx + dx, topY - 5, cz + dz, iron, 'forged_metal');
@@ -259,7 +259,7 @@ function addSmithyWindowBay(g, stamp, face, plane, uCenter, vBase, halfW, height
   );
 
   // Recessed warm interior glazing at d = -4
-  stamp(u0 + 1, vBase + 1, -4, u1 - 1, v1 - 1, -4, P.windowGlow, 'emissive_glass');
+  stamp(u0 + 1, vBase + 1, -4, u1 - 1, v1 - 1, -4, P.windowGlow, 'emissive_lamp');
 
   // Forged iron vertical bars & cross-bars at d = -2
   for (let u = u0 + 3; u <= u1 - 3; u += 4) {
@@ -373,39 +373,36 @@ function addCornerQuoins(stamp, uEdge, inwardSign, y0, y1, P, isBrick = false) {
   }
 }
 
-function _buildRoomKitBase(ctx = {}) {
+export function build(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
   const { a, b, c, d, grade, plate } = facadePlan;
 
   const P = {
     // Weathered original smithy stone palette
-    plinthDark: coarsePaint('ashlar', 0x4b4844, 4),
-    plinthStone: coarsePaint('ashlar', 0x625e57, 4),
+    plinthDark: coarsePaint('ashlar', 0x4b4844, 16),
+    plinthStone: coarsePaint('ashlar', 0x625e57, 16),
     plinthTrim: 0x7b756b,
-    cobbleFloor: coarsePaint('ashlar', 0x746f67, 4),
+    cobbleFloor: coarsePaint('ashlar', 0x746f67, 16),
     wetStoneBed: 0x3b3d3f,
-    wallStone: coarsePaint('ashlar', 0x878073, 4),
+    wallStone: coarsePaint('ashlar', 0x878073, 16),
     wallStoneAltFlat: 0x767064,
     stoneQuoin: 0x9c9484,
     mortarJoint: 0x575249,
-    sootStone: coarsePaint('ashlar', 0x4d4945, 4),
-    // Fresh kiln-fired red brick repair palette
-    freshBrick: coarsePaint('tile', 0xb64a34, 4),
-    freshBrickAlt: coarsePaint('tile', 0xc95a3f, 4),
+    sootStone: coarsePaint('ashlar', 0x4d4945, 16),
+    freshBrick: 0xb64a34,
+    freshBrickAlt: 0xc95a3f,
     freshBrickFlat: 0xb64a34,
     freshBrickTrim: 0x933927,
-    firebrick: coarsePaint('tile', 0x8f3e2d, 4),
-    // Roof slate (old) and terracotta patch tiles (repaired west section)
-    oldRoofSlate: coarsePaint('tile', 0x4c5258, 4),
-    oldRoofSlateAlt: coarsePaint('tile', 0x5c636a, 4),
-    newRoofTile: coarsePaint('tile', 0xb85236, 4),
-    newRoofTileAlt: coarsePaint('tile', 0xce6243, 4),
-    // Timber & leather
-    timberDark: coarsePaint('timber', 0x4a3322, 4),
+    firebrick: 0x8f3e2d,
+    oldRoofSlate: 0x4c5258,
+    oldRoofSlateAlt: 0x5c636a,
+    newRoofTile: 0xb85236,
+    newRoofTileAlt: 0xce6243,
+    timberDark: coarsePaint('timber', 0x4a3322, 16),
     timberDarkFlat: 0x4a3322,
-    timberOak: coarsePaint('timber', 0x7d5738, 4),
+    timberOak: coarsePaint('timber', 0x7d5738, 16),
     timberOakFlat: 0x7d5738,
-    timberNewOak: coarsePaint('timber', 0xa6784b, 4),
+    timberNewOak: coarsePaint('timber', 0xa6784b, 16),
     timberNewOakFlat: 0xa6784b,
     bellowsLeather: 0x693a24,
     // Forged metals & charcoal
@@ -760,6 +757,7 @@ function _buildRoomKitBase(ctx = {}) {
   g.clearBox(52, 16, 30, 70, 34, 48);
   // Cold dark refractory charcoal bed and forged iron grate bars inside firebox
   clampBox(g, 53, 16, 31, 69, 18, 43, P.charcoalDark);
+  clampBox(g, 56, 18, 33, 66, 18, 40, 0xd45b1f, 'emissive_lamp');
   for (let gx = 54; gx <= 68; gx += 3) {
     clampBox(g, gx, 19, 32, gx, 19, 43, P.ironDark, 'forged_metal');
   }
@@ -964,7 +962,7 @@ function _buildRoomKitBase(ctx = {}) {
     for (let x = rx0; x <= rx1; x += 1) {
       const patchLine = 84 + ((Math.floor(z / 5) % 2) * 8);
       const isRepaired = x <= patchLine;
-      const rib = Math.floor(x / 5) % 2 === 0 ? 1 : 0;
+      const rib = Math.floor(x / 8) % 2 === 0 ? 1 : 0;
       const col = isRepaired
         ? rib
           ? P.newRoofTile
@@ -1100,101 +1098,19 @@ function _buildRoomKitBase(ctx = {}) {
     })
   );
 
-  const h = finish(entryId, g, ctx, {
+  return finish(entryId, g, ctx, {
     facadePlan,
     interiorMeta,
     glassPanes,
     clothParts,
     groundOffsetY: 0,
   });
-  h.kineticParts = kineticParts;
-  h.interactionSockets = interactionSockets;
-  h.furnishingMeta = furnishingMeta;
-  h.atomicSpec = atomicSpec;
-  h.roomKit = roomKit;
-  return h;
 }
-
-
-export const kineticParts = Object.freeze([]);
-
-export const interactionSockets = Object.freeze([
-  Object.freeze({
-    id: 'reopened_smithy_south_porch',
-    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 5.6 }) }),
-    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.1 }) }),
-    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 6.0 }) }),
-  }),
-]);
-
-export const furnishingMeta = Object.freeze({
-  functionalSlotType: 'reopened_hearth_smithy',
-  interactionSockets,
-});
-
-export const atomicSpec = Object.freeze({
-  version: 1,
-  ports: Object.freeze([
-    Object.freeze({
-      id: 'reopened_smithy_station',
-      kind: 'station',
-      domain: 'craft',
-      socket: 'reopened_smithy_south_porch',
-      at: Object.freeze([0, 0, 4.1]),
-    }),
-  ]),
-});
-
-export const roomKit = {"slots":[{"id":"plan_slot","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[12.75,9.13,10],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[1.5,1.5,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"ground_forge_hall","floorId":0,"floorY":0,"ceiling":3.4,"kind":"smithy","x":0,"z":0,"hx":4.5,"hz":3.4}],"connectors":[],"targets":[{"id":"target_reopened_smithy","kind":"craft","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"ground_forge_hall"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"ground_forge_hall","floorId":0,"floorY":0,"ceiling":3.4,"kind":"smithy","x":-2.0425,"z":0,"hx":2.4575,"hz":3.4},{"roomId":"ground_forge_hall_alcove","floorId":0,"floorY":0,"ceiling":3.4,"kind":"alcove","x":2.5825,"z":0,"hx":1.9175,"hz":3.4}],"connectors":[{"id":"door_alt_ground_forge_hall_alcove","kind":"doorway","from":"ground_forge_hall","to":"ground_forge_hall_alcove","points":[[-0.568,0,0],[1.432,0,0]]}],"targets":[{"id":"target_reopened_smithy","kind":"craft","at":[-2.0425,0,0]},{"id":"ground_forge_hall_alcove_target","kind":"room","at":[2.5825,0,0]}],"parts":[{"id":"finish_trim","roomId":"ground_forge_hall"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
 
 export default Object.freeze({
   entryId,
   facadePlan,
   interiorMeta,
   spec,
-  kineticParts,
-  interactionSockets,
-  furnishingMeta,
-  atomicSpec,
-  roomKit,
   build,
 });
-
-const _ROOMKIT_FLOORS = Object.freeze([0]);
-export function build(...args) {
-  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
-  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
-  if (handle && typeof handle === 'object') {
-    const layout = ctx?.layout;
-    const variantKey = layout?.variantKey ?? null;
-    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
-    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
-    if (altPlan || altTrim) {
-      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
-        ? handle.object3D.buffers
-        : Array.isArray(handle.buffers) && handle.buffers.length
-          ? handle.buffers
-          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
-      for (const b of bufs) {
-        if (b?.colors && b.colors.length >= 3) {
-          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
-          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
-          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
-          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
-          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
-          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
-          break;
-        }
-      }
-    }
-    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
-    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
-    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
-    if (!handle.roomKit) handle.roomKit = roomKit;
-    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
-    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
-    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
-  }
-  return handle;
-}
-export const buildVisual = build;

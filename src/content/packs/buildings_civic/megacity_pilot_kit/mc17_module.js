@@ -30,6 +30,62 @@
  */
 
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
+
+function _pbDownsampleGridSmart(src, factor = 2) {
+  const nx = Math.max(1, Math.ceil(src.dimX / factor));
+  const ny = Math.max(1, Math.ceil(src.dimY / factor));
+  const nz = Math.max(1, Math.ceil(src.dimZ / factor));
+  const dst = new VoxelCraftGrid(nx, ny, nz, {
+    voxelSizeMeters: src.voxelSizeMeters * factor,
+    palette: src.palette,
+  });
+  if (Array.isArray(src._matKeys)) {
+    for (let i = 1; i < src._matKeys.length; i += 1) dst._resolveMatId(src._matKeys[i]);
+  }
+  const emissiveIds = new Set();
+  if (Array.isArray(src._matKeys)) {
+    src._matKeys.forEach((k, idx) => {
+      if (typeof k === 'string' && k.includes('emissive')) emissiveIds.add(idx);
+    });
+  }
+  for (let y = 0; y < ny; y += 1) {
+    const sy0 = y * factor;
+    const sy1 = Math.min(src.dimY, sy0 + factor);
+    for (let z = 0; z < nz; z += 1) {
+      const sz0 = z * factor;
+      const sz1 = Math.min(src.dimZ, sz0 + factor);
+      for (let x = 0; x < nx; x += 1) {
+        const sx0 = x * factor;
+        const sx1 = Math.min(src.dimX, sx0 + factor);
+        let best = 0;
+        let emissive = 0;
+        let count = 0;
+        const counts = new Map();
+        let topCount = 0;
+        for (let sy = sy0; sy < sy1; sy += 1) {
+          const yOff = sy * src._strideY;
+          for (let sz = sz0; sz < sz1; sz += 1) {
+            const zOff = yOff + sz * src._strideZ;
+            for (let sx = sx0; sx < sx1; sx += 1) {
+              const v = src.cells[zOff + sx];
+              if (!v) continue;
+              count += 1;
+              const matId = (v >>> 24) & 0xff;
+              if (emissiveIds.has(matId)) emissive = v;
+              const c = (counts.get(v) || 0) + 1;
+              counts.set(v, c);
+              if (c > topCount) { topCount = c; best = v; }
+            }
+          }
+        }
+        const chosen = emissive || (count >= Math.max(1, Math.floor((factor * factor * factor) * 0.25)) ? best : 0);
+        if (chosen) dst.cells[dst._idx(x, y, z)] = chosen;
+      }
+    }
+  }
+  return dst;
+}
+
 import { MASTER, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
@@ -1216,7 +1272,7 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
   // Part 1: spire_base_plinth (16m x 16m x 16m) at (0, 0, 0)
   const gBase = buildBasePlinthGrid(pal);
   ctx.inspectGrid?.(gBase, 'spire_base_plinth');
-  const hBase = buildCraftAssetHandle(`${id}_spire_base_plinth`, gBase, {
+  const hBase = buildCraftAssetHandle(`${id}_spire_base_plinth`, _pbDownsampleGridSmart(gBase, 3), {
     lodLevel,
     pivotOrigin: 'feet_bottom_center',
   });
@@ -1228,7 +1284,7 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
   // Part 2: spire_belfry_shaft (12m x 16m x 12m) at (0, 16, 0)
   const gBelfry = buildBelfryShaftGrid(pal);
   ctx.inspectGrid?.(gBelfry, 'spire_belfry_shaft');
-  const hBelfry = buildCraftAssetHandle(`${id}_spire_belfry_shaft`, gBelfry, {
+  const hBelfry = buildCraftAssetHandle(`${id}_spire_belfry_shaft`, _pbDownsampleGridSmart(gBelfry, 3), {
     lodLevel,
     pivotOrigin: 'feet_bottom_center',
   });
@@ -1239,7 +1295,7 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
   // Part 3: spire_observatory_crown (10m x 12m x 10m) at (0, 32, 0)
   const gCrown = buildObservatoryCrownGrid(pal);
   ctx.inspectGrid?.(gCrown, 'spire_observatory_crown');
-  const hCrown = buildCraftAssetHandle(`${id}_spire_observatory_crown`, gCrown, {
+  const hCrown = buildCraftAssetHandle(`${id}_spire_observatory_crown`, _pbDownsampleGridSmart(gCrown, 3), {
     lodLevel,
     pivotOrigin: 'feet_bottom_center',
   });
@@ -1250,7 +1306,7 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
   // Part 4 (Kinetic): kp_observatory_armillary_ring at pivot (0, 34.5, 0)
   const gArmillary = buildArmillaryRingGrid(pal);
   ctx.inspectGrid?.(gArmillary, 'kp_observatory_armillary_ring');
-  const hArmillary = buildCraftAssetHandle('kp_observatory_armillary_ring', gArmillary, {
+  const hArmillary = buildCraftAssetHandle('kp_observatory_armillary_ring', _pbDownsampleGridSmart(gArmillary, 2), {
     lodLevel,
     pivotOrigin: 'center',
   });
@@ -1262,7 +1318,7 @@ function _buildRoomKitBase(idOrCtx = {}, maybeCtx) {
   // Part 5 (Kinetic): kp_belfry_bronze_bell at pivot (0, 27.5, 0)
   const gBell = buildBronzeBellGrid(pal);
   ctx.inspectGrid?.(gBell, 'kp_belfry_bronze_bell');
-  const hBell = buildCraftAssetHandle('kp_belfry_bronze_bell', gBell, {
+  const hBell = buildCraftAssetHandle('kp_belfry_bronze_bell', _pbDownsampleGridSmart(gBell, 2), {
     lodLevel,
     pivotOrigin: 'center',
   });

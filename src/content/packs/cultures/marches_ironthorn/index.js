@@ -2318,7 +2318,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c3_it_dish_spiced_rye_firewater_horn_cup: Object.freeze({ mod: _p45Mod2, vs: 0.006, span: Object.freeze([62, 40, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.162, y: 0.0, z: -0.096 }), max: Object.freeze({ x: 0.162, y: 0.198, z: 0.096 }) }) }),
   c3_it_furn_ironbound_pine_feast_bench_table: Object.freeze({ mod: _p45Mod3, vs: 0.016, span: Object.freeze([132, 86, 92]), bounds: Object.freeze({ min: Object.freeze({ x: -0.96, y: 0.0, z: -0.64 }), max: Object.freeze({ x: 0.96, y: 1.328, z: 0.64 }) }) }),
   c3_it_relic_unyielding_bastion_iron_seal: Object.freeze({ mod: _p45Mod4, vs: 0.008, span: Object.freeze([48, 38, 32]), bounds: Object.freeze({ min: Object.freeze({ x: -0.164, y: 0.0, z: -0.1 }), max: Object.freeze({ x: 0.164, y: 0.296, z: 0.1 }) }) }),
-  c3_it_furn_wolfpelt_bunk_alcove_bed: Object.freeze({ mod: _w8aMod0, vs: 0.024, span: Object.freeze([72, 94, 80]), bounds: Object.freeze({ min: Object.freeze({ x: -0.864, y: 0, z: -0.96 }), max: Object.freeze({ x: 0.864, y: 2.256, z: 0.96 }) }), interactionSockets: _w8aMod0.interactionSockets }),
+  c3_it_furn_wolfpelt_bunk_alcove_bed: Object.freeze({ mod: _w8aMod0, vs: 0.02, span: Object.freeze([88, 116, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -0.88, y: 0, z: -1.04 }), max: Object.freeze({ x: 0.88, y: 2.32, z: 1.04 }) }), interactionSockets: _w8aMod0.interactionSockets }),
 });
 import { applyWave9cV2Pack } from '../../wardrobe/wave9c_v2/wire.js';
 import * as _w9cMod0 from '../../wardrobe/wave9c_v2/c3_it_garment_frostwolf_collar_greatcoat.js';

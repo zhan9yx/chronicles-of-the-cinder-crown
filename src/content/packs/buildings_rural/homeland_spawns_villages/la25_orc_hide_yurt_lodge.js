@@ -1,12 +1,11 @@
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
-// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
-import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c6_homeland_orc_hide_yurt_lodge';
 
 const VS = 1 / 16; // 0.0625 m
 const GRADE = 14;
-const MIN_Y = -(GRADE * VS); // -0.875 m
+const MIN_Y = 0; // grounded at y = 0
 
 const W = 196;
 const H = 152;
@@ -24,26 +23,26 @@ const MID_Y = 48;
 const PLATE = 82;
 
 const PALETTE = Object.freeze({
-  earthDark: paint('ashlar', 0x57483b), // packed_steppe_earth
-  rubbleDark: paint('ashlar', 0x5c5a55), // dark_rubble_plinth
-  rubbleMid: paint('ashlar', 0x7a766d), // dressed_rubble_ring
-  rubbleLight: 0x999386, // light_stone_coping
-  timberDark: paint('timber', 0x4a311e), // heavy_lodge_timber
-  timberMid: paint('timber', 0x6e4a2d), // structural_pine_pole
-  timberWarm: 0x8f623c, // warm_timber_frame
-  hideLight: 0xc9a373, // stretched_steppe_hide
-  hideMid: 0xa87d4f, // tanned_yurt_hide
-  hideDark: 0x7d5735, // oiled_hide_seam
-  hideRed: 0x8f4330, // dyed_crimson_hide
-  furPale: 0xd9cbb6, // pale_pelt_trim
-  furBrown: 0x6b4b32, // brown_pelt_trim
-  boneIvory: 0xe6decb, // bleached_beast_bone
-  boneShade: 0xc7bba3, // weathered_bone_brace
-  warPaintRed: 0xa8362a, // tribal_red_pigment
-  warPaintOchre: 0xd1983b, // ochre_totem_pigment
-  ironDark: 0x33363b, // forged_iron_strap
-  ironSteel: 0x6a7078, // hammered_steel_ring
-  lamp: 0xffc663, // emissive_lamp
+  earthDark: 0x57483b,
+  rubbleDark: 0x5c5a55,
+  rubbleMid: 0x7a766d,
+  rubbleLight: 0x999386,
+  timberDark: 0x4a311e,
+  timberMid: 0x6e4a2d,
+  timberWarm: 0x8f623c,
+  hideLight: 0xc9a373,
+  hideMid: 0xa87d4f,
+  hideDark: 0x7d5735,
+  hideRed: 0x8f4330,
+  furPale: 0xd9cbb6,
+  furBrown: 0x6b4b32,
+  boneIvory: 0xe6decb,
+  boneShade: 0xc7bba3,
+  warPaintRed: 0xa8362a,
+  warPaintOchre: 0xd1983b,
+  ironDark: 0x33363b,
+  ironSteel: 0x6a7078,
+  lamp: 0xffc663,
 });
 
 export const facadePlan = Object.freeze({
@@ -161,6 +160,8 @@ function buildHornFramedWindow(g, { face, plane, centerU, y0, halfW, height, pan
     g.box(centerU + halfW + 1, y1 + 2, plane + outDir * 3, centerU + halfW + 3, y1 + 4, plane + outDir * 4, PALETTE.boneIvory);
     g.box(centerU - halfW - 2, y0, plane - 1, centerU - halfW, y1, plane + outDir * 2, PALETTE.timberDark);
     g.box(centerU + halfW, y0, plane - 1, centerU + halfW + 2, y1, plane + outDir * 2, PALETTE.timberDark);
+    // Recessed warm interior emissive window glow
+    g.box(centerU - halfW + 1, y0 + 1, plane - outDir * 2, centerU + halfW - 1, y1 - 1, plane - outDir * 2, PALETTE.lamp, 'emissive_lamp');
     // Bone/timber cross mullions
     g.box(centerU, y0, plane, centerU, y1, plane + outDir, PALETTE.boneShade);
     g.box(centerU - halfW, midY, plane, centerU + halfW, midY, plane + outDir, PALETTE.boneShade);
@@ -171,7 +172,7 @@ function buildHornFramedWindow(g, { face, plane, centerU, y0, halfW, height, pan
       w: +((halfW * 2 - 1) * VS).toFixed(4),
       h: +((height - 1) * VS).toFixed(4),
       rotY: 0,
-      tint: 0xd6c7a8,
+      tint: 0xffdca0,
     });
   } else {
     const xMin = Math.min(plane - 4, plane + outDir * 2);
@@ -183,6 +184,7 @@ function buildHornFramedWindow(g, { face, plane, centerU, y0, halfW, height, pan
     g.box(plane + outDir * 3, y1 + 2, centerU + halfW + 1, plane + outDir * 4, y1 + 4, centerU + halfW + 3, PALETTE.boneIvory);
     g.box(plane - 1, y0, centerU - halfW - 2, plane + outDir * 2, y1, centerU - halfW, PALETTE.timberDark);
     g.box(plane - 1, y0, centerU + halfW, plane + outDir * 2, y1, centerU + halfW + 2, PALETTE.timberDark);
+    g.box(plane - outDir * 2, y0 + 1, centerU - halfW + 1, plane - outDir * 2, y1 - 1, centerU + halfW - 1, PALETTE.lamp, 'emissive_lamp');
     g.box(plane, y0, centerU, plane + outDir, y1, centerU, PALETTE.boneShade);
     g.box(plane, midY, centerU - halfW, plane + outDir, midY, centerU + halfW, PALETTE.boneShade);
     paneRecords.push({
@@ -192,7 +194,7 @@ function buildHornFramedWindow(g, { face, plane, centerU, y0, halfW, height, pan
       w: +((halfW * 2 - 1) * VS).toFixed(4),
       h: +((height - 1) * VS).toFixed(4),
       rotY: Math.PI / 2,
-      tint: 0xd6c7a8,
+      tint: 0xffdca0,
     });
   }
 }
@@ -218,7 +220,7 @@ function buildTotemGuardPost(g, cx, cz, topY) {
   }
 }
 
-function _s2w6BaseBuild(id, ctx = {}) {
+export function build(id, ctx = {}) {
   const isLod1 = (ctx.lodLevel ?? 0) >= 1;
   const g = grid(W, H, D, VS);
   const paneRecords = [];
@@ -241,7 +243,7 @@ function _s2w6BaseBuild(id, ctx = {}) {
         const baseCol = isEdge ? PALETTE.rubbleMid : PALETTE.earthDark;
         g.box(gx, 0, gz, gx, FLOOR_Y, gz, baseCol);
         if (isEdge) {
-          g.box(gx, FLOOR_Y + 1, gz, gx, FLOOR_Y + 4, gz, (gx + gz) % 4 === 0 ? PALETTE.rubbleLight : PALETTE.rubbleDark);
+          g.box(gx, FLOOR_Y + 1, gz, gx, FLOOR_Y + 4, gz, Math.floor((gx + gz) / 16) % 2 === 0 ? PALETTE.rubbleLight : PALETTE.rubbleDark);
         }
       }
     }
@@ -262,7 +264,7 @@ function _s2w6BaseBuild(id, ctx = {}) {
       const inOuter = manhattan <= octLimitWall;
       const inInner = dx <= 59 && dz <= 59 && manhattan <= octLimitWall - 6;
       if (inOuter && !inInner) {
-        const col = ((gx + gz) % 9 < 3) ? PALETTE.hideMid : PALETTE.hideLight;
+        const col = (Math.floor(gx / 8) + Math.floor(gz / 8)) % 2 === 0 ? PALETTE.hideMid : PALETTE.hideLight;
         g.box(gx, FLOOR_Y + 5, gz, gx, PLATE, gz, col);
       }
     }
@@ -507,26 +509,22 @@ function _s2w6BaseBuild(id, ctx = {}) {
 
   // 7. Ring-Eave Hanging Hide Drapes & Clan War-Banners (16 clothParts >= 12)
   for (const [cx, cy, cz, cw, ch, tint] of [
-    // 4 Front eave hide drapes & flanking clan war-banners
-    [68, PLATE - 10, D_WALL + 4, 16, 16, 0x9e3b2c],
-    [128, PLATE - 10, D_WALL + 4, 16, 16, 0x9e3b2c],
-    [MID_X - 18, PLATE - 18, D_WALL + 10, 10, 24, 0xd49c42],
-    [MID_X + 18, PLATE - 18, D_WALL + 10, 10, 24, 0xd49c42],
-    // 4 Rear hide valances & clan banners
-    [70, PLATE - 10, C - 4, 16, 16, 0xb88c5a],
-    [126, PLATE - 10, C - 4, 16, 16, 0xb88c5a],
-    [MID_X - 12, PLATE - 16, C - 5, 10, 22, 0x9e3b2c],
-    [MID_X + 12, PLATE - 16, C - 5, 10, 22, 0xd49c42],
-    // 4 Left eave hide drapes & totem ribbons
-    [A - 4, PLATE - 10, 70, 16, 16, 0x9e3b2c],
-    [A - 4, PLATE - 10, 126, 16, 16, 0xb88c5a],
-    [A - 5, PLATE - 16, MID_Z - 10, 10, 22, 0xd49c42],
-    [A - 5, PLATE - 16, MID_Z + 10, 10, 22, 0x9e3b2c],
-    // 4 Right eave hide drapes & totem ribbons
-    [B + 4, PLATE - 10, 70, 16, 16, 0xb88c5a],
-    [B + 4, PLATE - 10, 126, 16, 16, 0x9e3b2c],
-    [B + 5, PLATE - 16, MID_Z - 10, 10, 22, 0x9e3b2c],
-    [B + 5, PLATE - 16, MID_Z + 10, 10, 22, 0xd49c42],
+    [58, PLATE - 6, D_WALL + 2, 10, 12, 0x9e3b2c],
+    [138, PLATE - 6, D_WALL + 2, 10, 12, 0x9e3b2c],
+    [MID_X - 20, PLATE - 10, D_WALL + 5, 7, 14, 0xd49c42],
+    [MID_X + 20, PLATE - 10, D_WALL + 5, 7, 14, 0xd49c42],
+    [58, PLATE - 6, C - 2, 10, 12, 0xb88c5a],
+    [138, PLATE - 6, C - 2, 10, 12, 0xb88c5a],
+    [MID_X - 14, PLATE - 10, C - 3, 7, 14, 0x9e3b2c],
+    [MID_X + 14, PLATE - 10, C - 3, 7, 14, 0xd49c42],
+    [A - 2, PLATE - 6, 58, 10, 12, 0x9e3b2c],
+    [A - 2, PLATE - 6, 138, 10, 12, 0xb88c5a],
+    [A - 3, PLATE - 10, MID_Z - 12, 7, 14, 0xd49c42],
+    [A - 3, PLATE - 10, MID_Z + 12, 7, 14, 0x9e3b2c],
+    [B + 2, PLATE - 6, 58, 10, 12, 0xb88c5a],
+    [B + 2, PLATE - 6, 138, 10, 12, 0x9e3b2c],
+    [B + 3, PLATE - 10, MID_Z - 12, 7, 14, 0x9e3b2c],
+    [B + 3, PLATE - 10, MID_Z + 12, 7, 14, 0xd49c42],
   ]) {
     clothRecords.push({
       x: cx,
@@ -539,13 +537,14 @@ function _s2w6BaseBuild(id, ctx = {}) {
   }
 
   // 8. Walkable Yurt Interior: Empty Central Stone Fire-Pit Ring, Fur Rugs, Battleaxe Rack & Grain Barrels
-  // Central dry-stone fire-pit ring (directly beneath open roof oculus; EMPTY center, ZERO flames/smoke!)
-  for (let dz = -12; dz <= 12; dz++) {
-    for (let dx = -12; dx <= 12; dx++) {
+  // Dry-stone fire-pit ring shifted clear of front (+Z) entry arch sightline (EMPTY center, ZERO flames/smoke!)
+  const hearthZ = MID_Z - 16;
+  for (let dz = -10; dz <= 10; dz++) {
+    for (let dx = -10; dx <= 10; dx++) {
       const dist = Math.sqrt(dx * dx + dz * dz);
-      if (dist <= 12 && dist >= 7.5) {
-        const stoneCol = (dx + dz) % 3 === 0 ? PALETTE.rubbleLight : PALETTE.rubbleDark;
-        g.box(MID_X + dx, FLOOR_Y + 1, MID_Z + dz, MID_X + dx, FLOOR_Y + 6, MID_Z + dz, stoneCol);
+      if (dist <= 10 && dist >= 6.5) {
+        const stoneCol = Math.floor((dx + dz) / 8) % 2 === 0 ? PALETTE.rubbleLight : PALETTE.rubbleDark;
+        g.box(MID_X + dx, FLOOR_Y + 1, hearthZ + dz, MID_X + dx, FLOOR_Y + 4, hearthZ + dz, stoneCol);
       }
     }
   }
@@ -640,83 +639,3 @@ function _s2w6BaseBuild(id, ctx = {}) {
 
   return shiftHandleY(handle, MIN_Y);
 }
-
-// [s2w6-upgrade] Pure-data Wave 6 interface upgrade (zero geometry rewrite)
-export const interactionSockets = Object.freeze([{"id":"sock_main_threshold_door","kind":"door","approachLocal":{"position":{"x":0,"y":0.125,"z":5.375},"yaw":0},"contactLocal":{"position":{"x":0,"y":0.125,"z":4.475},"yaw":0},"exitLocal":{"position":{"x":0,"y":0.125,"z":5.375},"yaw":3.1416}},{"id":"sock_primary_work_station","kind":"station","approachLocal":{"position":{"x":-0.9122,"y":0.125,"z":0.0563},"yaw":3.1416},"contactLocal":{"position":{"x":-0.9122,"y":0.125,"z":-0.6937},"yaw":3.1416},"exitLocal":{"position":{"x":-0.9122,"y":0.125,"z":0.0563},"yaw":6.2832}},{"id":"sock_supply_storage_chest","kind":"storage","approachLocal":{"position":{"x":0.9122,"y":0.125,"z":-0.1325},"yaw":3.1416},"contactLocal":{"position":{"x":0.9122,"y":0.125,"z":-0.8325},"yaw":3.1416},"exitLocal":{"position":{"x":0.9122,"y":0.125,"z":-0.1325},"yaw":6.2832}},{"id":"sock_hearth_lantern_light","kind":"light","approachLocal":{"position":{"x":0,"y":1.525,"z":0.65},"yaw":0},"contactLocal":{"position":{"x":0,"y":1.525,"z":0},"yaw":0},"exitLocal":{"position":{"x":0,"y":1.525,"z":0.65},"yaw":3.1416}}]);
-export const furnishingMeta = Object.freeze({ interactionSockets });
-export const atomicSpec = Object.freeze({"version":1,"ports":[{"id":"main_threshold_door","kind":"door","socket":"sock_main_threshold_door","at":[0,0.125,4.475]},{"id":"primary_work_station","kind":"station","socket":"sock_primary_work_station","at":[-0.9122,0.125,-0.6937],"domain":"cooking"},{"id":"supply_storage_chest","kind":"storage","socket":"sock_supply_storage_chest","at":[0.9122,0.125,-0.8325],"accepts":["goods","supplies"],"slots":12},{"id":"hearth_lantern_light","kind":"light","socket":"sock_hearth_lantern_light","at":[0,1.525,0]}]});
-export const kineticParts = Object.freeze([]);
-const _S2W6_FLOORS = Object.freeze([0]);
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[9.4876,9.175,10.05],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-1.8487,0,0],"yaw":0,"sizeM":[0.8,1.4,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_hearth_hall","floorId":0,"kind":"hall","x":-1.5846,"z":0,"hx":1.7167,"hz":3.515,"floorY":0,"ceiling":3.25},{"roomId":"f0_pantry_store","floorId":0,"kind":"storage","x":1.7567,"z":0,"hx":1.5446,"hz":3.515,"floorY":0,"ceiling":3.25}],"connectors":[{"id":"door_plan_primary_f0","kind":"doorway","from":"f0_hearth_hall","to":"f0_pantry_store","points":[[-0.7263,0,0],[0.9844,0,0]]}],"targets":[{"id":"target_f0_hearth_hall","kind":"room","at":[-1.5846,0,0]},{"id":"target_f0_pantry_store","kind":"room","at":[1.7567,0,0]}],"parts":[{"id":"finish_trim","roomId":"f0_hearth_hall"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_hearth_hall","floorId":0,"kind":"hall","x":-1.8487,"z":0,"hx":1.4526,"hz":3.515,"floorY":0,"ceiling":3.25},{"roomId":"f0_pantry_store","floorId":0,"kind":"storage","x":1.4925,"z":0,"hx":1.8088,"hz":3.515,"floorY":0,"ceiling":3.25}],"connectors":[{"id":"door_plan_alt_f0","kind":"doorway","from":"f0_hearth_hall","to":"f0_pantry_store","points":[[-1.1224,0,0],[0.5881,0,0]]}],"targets":[{"id":"target_f0_hearth_hall","kind":"room","at":[-1.8487,0,0]},{"id":"target_f0_pantry_store","kind":"room","at":[1.4925,0,0]}],"parts":[{"id":"finish_trim","roomId":"f0_hearth_hall"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
-export function build(...args) {
-  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
-  const handle = _s2w6BaseBuild(...args);
-  if (handle && typeof handle === 'object') {
-    const layout = ctx?.layout;
-    const variantKey = layout?.variantKey ?? null;
-    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
-    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'finish_trim' && s?.variantId === 'trim_weathered');
-    if (altPlan || altTrim) {
-      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
-        ? handle.object3D.buffers
-        : Array.isArray(handle.buffers) && handle.buffers.length
-          ? handle.buffers
-          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
-      for (const b of bufs) {
-        if (b?.colors && b.colors.length >= 3) {
-          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
-          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
-          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
-          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
-          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
-          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
-          break;
-        }
-      }
-    }
-    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
-    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _S2W6_FLOORS;
-    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: 'enterable' });
-    handle.roomKit = roomKit;
-    handle.atomicSpec = atomicSpec;
-    if (Array.isArray(handle.glassPanes) && handle.glassPanes.length) {
-      handle.glassPanes = handle.glassPanes.map((gp) => {
-        const pos = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : [0, 1.5, 0]);
-        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : 0);
-        const rot = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7];
-        const tint = typeof gp.tint === 'number' && Number.isFinite(gp.tint) ? gp.tint : (typeof gp.color === 'number' && Number.isFinite(gp.color) ? gp.color : 0x8ea4a8);
-        return gp.opacity !== undefined ? { position: pos, rotation: rot, size: sz, tint, opacity: gp.opacity } : { position: pos, rotation: rot, size: sz, tint };
-      });
-    }
-    if (Array.isArray(handle.clothParts) && handle.clothParts.length) {
-      handle.clothParts = handle.clothParts.map((cp) => {
-        const pos = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : [0, 2.0, 0]);
-        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : 0);
-        const rot = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1];
-        const tint = typeof cp.tint === 'number' && Number.isFinite(cp.tint) ? cp.tint : (typeof cp.color === 'number' && Number.isFinite(cp.color) ? cp.color : 0x8b3a2e);
-        const out = { position: pos, rotation: rot, size: sz, tint };
-        if (cp.pin === 'top' || cp.pin === 'left') out.pin = cp.pin;
-        if (typeof cp.amplitude === 'number' && Number.isFinite(cp.amplitude)) out.amplitude = cp.amplitude;
-        if (typeof cp.phase === 'number' && Number.isFinite(cp.phase)) out.phase = cp.phase;
-        return out;
-      });
-    }
-    handle.interactionSockets = interactionSockets;
-    handle.furnishingMeta = Object.freeze({ ...(handle.furnishingMeta && typeof handle.furnishingMeta === 'object' ? handle.furnishingMeta : {}), interactionSockets });
-    if (Array.isArray(handle.kineticParts) && handle.kineticParts.length) {
-      const childNames = new Set((handle.object3D?.children ?? []).map((c) => c?.name).filter(Boolean));
-      const validModes = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator', 'wind']);
-      const validK = handle.kineticParts.filter((p) => p && typeof p.node === 'string' && validModes.has(p.mode) && childNames.has(p.node));
-      if (validK.length !== handle.kineticParts.length) {
-        handle.kineticMetadata = handle.kineticMetadata ?? handle.kineticParts;
-        handle.kineticParts = validK;
-      }
-    } else if (!Array.isArray(handle.kineticParts)) {
-      handle.kineticParts = kineticParts;
-    }
-  }
-  return handle;
-}
-export const buildVisual = build;

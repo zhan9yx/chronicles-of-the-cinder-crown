@@ -192,17 +192,17 @@ function buildPalette() {
 
   return {
     ...base,
-    pFoundation: paint('ashlar', base.foundation),
-    pFoundationAlt: paint('ashlar', base.foundationAlt),
-    pQuoin: paint('ashlar', base.quoin),
-    pWallPrimary: paint('ashlar', base.wallPrimary),
-    pWallSecondary: paint('ashlar', base.wallSecondary),
-    pWallPlaster: paint('plaster', base.wallWarm),
-    pColumn: paint('ashlar', base.columnStone),
-    pTimberDark: paint('timber', base.timberDark),
-    pTimberMid: paint('timber', base.timberMid),
-    pRoofMain: paint('tile', base.roofMain),
-    pRoofAlt: paint('tile', base.roofAlt),
+    pFoundation: paint('ashlar', base.foundation, { courseH: 12, blockW: 26, mortar: false, variance: 0.025 }),
+    pFoundationAlt: paint('ashlar', base.foundationAlt, { courseH: 12, blockW: 26, mortar: false, variance: 0.025 }),
+    pQuoin: paint('ashlar', base.quoin, { courseH: 12, blockW: 24, mortar: false, variance: 0.02 }),
+    pWallPrimary: paint('ashlar', base.wallPrimary, { courseH: 12, blockW: 28, mortar: false, variance: 0.025 }),
+    pWallSecondary: paint('ashlar', base.wallSecondary, { courseH: 12, blockW: 28, mortar: false, variance: 0.025 }),
+    pWallPlaster: paint('plaster', base.wallWarm, { variance: 0.015 }),
+    pColumn: paint('ashlar', base.columnStone, { courseH: 14, blockW: 24, mortar: false, variance: 0.02 }),
+    pTimberDark: paint('timber', base.timberDark, { plankW: 10, plankLen: 44, variance: 0.02 }),
+    pTimberMid: paint('timber', base.timberMid, { plankW: 10, plankLen: 44, variance: 0.02 }),
+    pRoofMain: paint('tile', base.roofMain, { courseH: 8, blockW: 18, mortar: false, variance: 0.025 }),
+    pRoofAlt: paint('tile', base.roofAlt, { courseH: 8, blockW: 18, mortar: false, variance: 0.025 }),
     pBronze: paint('metal', base.bronzeAntique),
     pIron: paint('metal', base.iron),
     pCrimson: paint('silk', base.crimson),
@@ -276,6 +276,10 @@ function stampTallCouncilLancet(g, stamp, face, plane, uCenter, vBase, height, h
     clearLine(uCenter + du, spring, -WALL_T + 1, uCenter + du, spring + archH, 2);
   }
 
+  // Recessed selective warm emissive / reflective glazing at d=-3
+  const _isWarm = ((uCenter + vBase) % 3 !== 0);
+  stamp(uCenter - halfW + 1, vBase, -3, uCenter + halfW - 1, spring, -3, _isWarm ? 0xffd27a : 0x5c7f8f, _isWarm ? 'emissive_lamp' : 'glass');
+
   // Deep splayed stone jambs projecting outward
   for (const s of [-1, 1]) {
     stamp(uCenter + s * halfW, vBase, -4, uCenter + s * (halfW + 1), spring + 1, 2, P.pQuoin);
@@ -342,7 +346,7 @@ function stampTallCouncilLancet(g, stamp, face, plane, uCenter, vBase, height, h
 function stampWallSconce(stamp, u, v, P) {
   stamp(u - 1, v - 3, 1, u + 1, v + 3, 2, P.iron, 'forged_metal');
   stamp(u, v, 2, u, v + 1, 5, P.iron, 'forged_metal');
-  stamp(u - 1, v + 1, 4, u + 1, v + 4, 6, P.lanternGlow, 'emissive_glass');
+  stamp(u - 1, v + 1, 4, u + 1, v + 4, 6, P.lanternGlow, 'emissive_lamp');
   stamp(u - 1, v + 5, 4, u + 1, v + 5, 6, P.bronzeAntique, 'forged_metal');
 }
 
@@ -447,7 +451,7 @@ function _s2w6BaseBuild(ctx = {}) {
     const bx = s < 0 ? 43 : 132;
     g.box(bx - 3, grade + 3, 176, bx + 3, grade + 5, 182, P.quoinLight);
     g.box(bx - 2, grade + 6, 177, bx + 2, grade + 8, 181, P.bronzeAntique, 'forged_metal');
-    g.box(bx - 1, grade + 9, 178, bx + 1, grade + 12, 180, P.lanternGlow, 'emissive_glass');
+    g.box(bx - 1, grade + 9, 178, bx + 1, grade + 12, 180, P.lanternGlow, 'emissive_lamp');
   }
   // Flanking portico stone balustrades (x = 30..40 and x = 136..146 at z = 165)
   for (const [bx0, bx1] of [
@@ -782,7 +786,7 @@ function _s2w6BaseBuild(ctx = {}) {
   // Hanging portico bronze lantern centered in front of the main portal
   g.box(MID_X, 100, 148, MID_X, 113, 148, P.iron, 'forged_metal');
   g.box(MID_X - 2, 95, 146, MID_X + 2, 100, 150, P.bronzeAntique, 'forged_metal');
-  g.box(MID_X - 1, 96, 147, MID_X + 1, 99, 149, P.lanternGlow, 'emissive_glass');
+  g.box(MID_X - 1, 96, 147, MID_X + 1, 99, 149, P.lanternGlow, 'emissive_lamp');
 
   // Triangular Pediment with Sculpted Bronze Morningstar Crest (y = 122..148, z = 130..168)
   const pedHalfW = 58; // x = 30..146
@@ -915,7 +919,7 @@ function _s2w6BaseBuild(ctx = {}) {
     g.box(cupX1 - 3, 152, MID_Z + mu, cupX1 - 2, 161, MID_Z + mu, P.bronzeAntique, 'forged_metal');
   }
   // Glowing cupola core lantern crystal
-  g.box(MID_X - 3, 153, MID_Z - 3, MID_X + 3, 160, MID_Z + 3, P.lanternGlow, 'emissive_glass');
+  g.box(MID_X - 3, 153, MID_Z - 3, MID_X + 3, 160, MID_Z + 3, P.lanternGlow, 'emissive_lamp');
   // Register 4 cupola glassPanes
   glassSpecs.push(
     { face: 'front', plane: cupZ1 - 2, u: MID_X + 0.5, v: 156.5, d: 0.2, size: [1.125, 0.625], tint: P.glassTint },
@@ -1018,8 +1022,8 @@ function _s2w6BaseBuild(ctx = {}) {
   g.box(18, grade + 19, 62, 29, grade + 22, 86, P.quoinLight);
   g.box(15, grade + 2, 69, 16, grade + 16, 79, P.iron, 'forged_metal');
   // Glowing hearth embers and iron grate
-  g.box(17, grade + 2, 70, 22, grade + 4, 78, P.hearthEmber, 'emissive_glass');
-  g.box(18, grade + 5, 72, 21, grade + 7, 76, P.lanternGlow, 'emissive_glass');
+  g.box(17, grade + 2, 70, 22, grade + 4, 78, P.hearthEmber, 'emissive_lamp');
+  g.box(18, grade + 5, 72, 21, grade + 7, 76, P.lanternGlow, 'emissive_lamp');
   g.box(22, grade + 2, 69, 23, grade + 5, 79, P.iron, 'forged_metal');
   // Connect firebox throat smoothly into the vertical hollow flue shaft
   g.clearBox(FLUE_SHAFT.x0, grade + 10, FLUE_SHAFT.z0, 18, FLUE_SHAFT.y0 + 4, FLUE_SHAFT.z1);
@@ -1079,7 +1083,7 @@ function _s2w6BaseBuild(ctx = {}) {
     [MID_X, MID_Z - 10],
     [MID_X, MID_Z + 10],
   ]) {
-    g.box(cx - 1, 83, cz - 1, cx + 1, 87, cz + 1, P.lanternGlow, 'emissive_glass');
+    g.box(cx - 1, 83, cz - 1, cx + 1, 87, cz + 1, P.lanternGlow, 'emissive_lamp');
   }
 
   // =========================================================================
@@ -1240,23 +1244,32 @@ export function build(...args) {
     handle.atomicSpec = atomicSpec;
     if (Array.isArray(handle.glassPanes) && handle.glassPanes.length) {
       handle.glassPanes = handle.glassPanes.map((gp) => {
-        const pos = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : [0, 1.5, 0]);
-        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : 0);
-        const rot = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7];
+        const rawP = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : (Array.isArray(gp.center) ? gp.center : (Array.isArray(gp.origin) ? gp.origin : (Number.isFinite(gp.cx) && Number.isFinite(gp.cy) && Number.isFinite(gp.cz) ? [gp.cx, gp.cy, gp.cz] : (Number.isFinite(gp.x) && Number.isFinite(gp.y) && Number.isFinite(gp.z) ? [gp.x, gp.y, gp.z] : [0, 1.5, 0])))));
+        const pos = [0, 1, 2].map((i) => (Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 1.5 : 0)));
+        const nrm = Array.isArray(gp.normal) && gp.normal.length >= 3 ? gp.normal : null;
+        const s3 = Array.isArray(gp.size) && gp.size.length === 3 ? gp.size : null;
+        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : (gp.axis === 'x' ? Math.PI / 2 : (nrm && (nrm[0] || nrm[2]) ? Math.atan2(nrm[0], nrm[2]) : (s3 && s3[0] <= s3[1] && s3[0] <= s3[2] ? Math.PI / 2 : 0))));
+        const rawR = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
+        const rot = [0, 1, 2].map((i) => (Number.isFinite(rawR[i]) ? rawR[i] : 0));
+        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : (s3 ? (s3[2] <= s3[0] && s3[2] <= s3[1] ? [s3[0], s3[1]] : (s3[0] <= s3[1] && s3[0] <= s3[2] ? [s3[2], s3[1]] : [s3[0], s3[2]])) : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7]);
         const tint = typeof gp.tint === 'number' && Number.isFinite(gp.tint) ? gp.tint : (typeof gp.color === 'number' && Number.isFinite(gp.color) ? gp.color : 0x8ea4a8);
         return gp.opacity !== undefined ? { position: pos, rotation: rot, size: sz, tint, opacity: gp.opacity } : { position: pos, rotation: rot, size: sz, tint };
       });
     }
     if (Array.isArray(handle.clothParts) && handle.clothParts.length) {
       handle.clothParts = handle.clothParts.map((cp) => {
-        const pos = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : [0, 2.0, 0]);
-        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : 0);
-        const rot = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1];
+        const rawP = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : (Array.isArray(cp.center) ? cp.center : (Array.isArray(cp.origin) ? cp.origin : (Number.isFinite(cp.cx) && Number.isFinite(cp.cy) && Number.isFinite(cp.cz) ? [cp.cx, cp.cy, cp.cz] : (Number.isFinite(cp.x) && Number.isFinite(cp.y) && Number.isFinite(cp.z) ? [cp.x, cp.y, cp.z] : [0, 2.0, 0])))));
+        const pos = [0, 1, 2].map((i) => (Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 2.0 : 0)));
+        const nrm = Array.isArray(cp.normal) && cp.normal.length >= 3 ? cp.normal : null;
+        const s3 = Array.isArray(cp.size) && cp.size.length === 3 ? cp.size : null;
+        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : (cp.axis === 'x' ? Math.PI / 2 : (nrm && (nrm[0] || nrm[2]) ? Math.atan2(nrm[0], nrm[2]) : (s3 && s3[0] <= s3[1] && s3[0] <= s3[2] ? Math.PI / 2 : 0))));
+        const rawR = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
+        const rot = [0, 1, 2].map((i) => (Number.isFinite(rawR[i]) ? rawR[i] : 0));
+        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : (s3 ? (s3[2] <= s3[0] && s3[2] <= s3[1] ? [s3[0], s3[1]] : (s3[0] <= s3[1] && s3[0] <= s3[2] ? [s3[2], s3[1]] : [s3[0], s3[2]])) : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1]);
         const tint = typeof cp.tint === 'number' && Number.isFinite(cp.tint) ? cp.tint : (typeof cp.color === 'number' && Number.isFinite(cp.color) ? cp.color : 0x8b3a2e);
         const out = { position: pos, rotation: rot, size: sz, tint };
-        if (cp.pin === 'top' || cp.pin === 'left') out.pin = cp.pin;
+        const pin = cp.pin ?? cp.pinnedEdge;
+        if (pin === 'top' || pin === 'left') out.pin = pin;
         if (typeof cp.amplitude === 'number' && Number.isFinite(cp.amplitude)) out.amplitude = cp.amplitude;
         if (typeof cp.phase === 'number' && Number.isFinite(cp.phase)) out.phase = cp.phase;
         return out;

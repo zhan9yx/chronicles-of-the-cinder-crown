@@ -574,15 +574,10 @@ function buildBaseGrid() {
     }
     // Hollow stone basin interior down to Y = 12
     clearBox(g, 92, 12, 20, 113, 36, 42);
-    // Solid deterministic hard-voxel quenching liquid surface at Y = 28..30 (zero fluid channels)
+    // Dry hollowed bluestone quench basin floor (Wave-26E: zero static baked water)
     for (let x = 92; x <= 113; x++) {
         for (let z = 20; z <= 42; z++) {
-            const d = Math.hypot(x - 102.5, z - 31);
-            const isRim = (x <= 93 || x >= 112 || z <= 21 || z >= 41);
-            const isRipple = Math.abs(Math.sin(d * 0.75)) > 0.72;
-            const painter = isRim ? P_QUENCH_EDGE : (isRipple ? P_QUENCH_RIPPLE : P_QUENCH_DEEP);
-            paintBox(g, x, 12, z, x, 29, z, P_QUENCH_DEEP, 'stone');
-            g.set(x, 30, z, painter(x, 30, z), 'stone');
+            g.set(x, 12, z, P_BLUESTONE(x, 12, z), 'stone');
         }
     }
     // Forged iron tongs resting across the front-left rim of the quenching trough
@@ -641,3 +636,5 @@ export function build(id = entryId, ctx = {}) {
 
 export const buildVisual = build;
 export default build;
+
+export const fluidContainers = Object.freeze([Object.freeze({ id: 'forge_quench_trough', closedShell: true, initialVolumeLiters: 0, initialMass: 0, capacityLiters: 65 })]);

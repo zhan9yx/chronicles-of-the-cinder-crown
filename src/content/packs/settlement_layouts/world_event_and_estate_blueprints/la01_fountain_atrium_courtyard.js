@@ -559,7 +559,83 @@ function buildShellSpecAndFoundation(occ, stairs) {
 
 
 // Blueprint 402B: pure-data dry closed-shell fluid container sidecar
-export const fluidContainers = Object.freeze([]);
+export const fluidContainers = Object.freeze([
+  Object.freeze({
+    id: 'atrium_lower_pool',
+    closedShell: true,
+    initialVolumeLiters: 0,
+    initialMass: 0,
+    capacityL: 720,
+    spillRimY: 0.625,
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'atrium_lower_pool_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: 0, y: 0.625, z: 0 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.48,
+      }),
+      Object.freeze({
+        id: 'atrium_lower_pool_inlet',
+        kind: 'inlet',
+        localPos: Object.freeze({ x: 0, y: 0.775, z: -0.45 }),
+        normal: Object.freeze({ x: 0, y: -1, z: 0 }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: 'atrium_upper_bowl',
+    closedShell: true,
+    initialVolumeLiters: 0,
+    initialMass: 0,
+    capacityL: 720,
+    spillRimY: 0.625,
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'atrium_upper_bowl_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: 0, y: 0.625, z: 0 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.48,
+      }),
+      Object.freeze({
+        id: 'atrium_upper_bowl_inlet',
+        kind: 'inlet',
+        localPos: Object.freeze({ x: 0, y: 0.775, z: -0.45 }),
+        normal: Object.freeze({ x: 0, y: -1, z: 0 }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: 'rear_aqueduct_trough',
+    closedShell: true,
+    initialVolumeLiters: 0,
+    initialMass: 0,
+    capacityL: 720,
+    spillRimY: 0.625,
+    allowedKinds: Object.freeze(['water']),
+    ports: Object.freeze([
+      Object.freeze({
+        id: 'rear_aqueduct_trough_open_top',
+        kind: 'open_top',
+        localPos: Object.freeze({ x: 0, y: 0.625, z: 0 }),
+        normal: Object.freeze({ x: 0, y: 1, z: 0 }),
+        radiusM: 0.48,
+      }),
+      Object.freeze({
+        id: 'rear_aqueduct_trough_inlet',
+        kind: 'inlet',
+        localPos: Object.freeze({ x: 0, y: 0.775, z: -0.45 }),
+        normal: Object.freeze({ x: 0, y: -1, z: 0 }),
+        radiusM: 0.15,
+      }),
+    ]),
+  }),
+]);
 
 function _buildDryRaw(id = spec.id, ctx = {}) {
   const g = grid(224, 192, 254, VS);
@@ -1162,6 +1238,39 @@ function _buildDryRaw(id = spec.id, ctx = {}) {
     footprintMeters: [+((b - a - 9) * VS).toFixed(4), +((d - c - 9) * VS).toFixed(4)],
   };
 
+
+  // Remap any default matte_voxel cells to canonical semantic material keys (zero matte_voxel)
+  const _matteId = g?._matIndexByKey?.get('matte_voxel');
+  if (_matteId && g?.cells) {
+    const _getMat = (k) => {
+      if (!g._matIndexByKey.has(k)) {
+        g.materialKeys.push(k);
+        g._matIndexByKey.set(k, g.materialKeys.length);
+      }
+      return g._matIndexByKey.get(k);
+    };
+    const _ashlarId = _getMat('ashlar');
+    const _plasterId = _getMat('plaster');
+    const _timberId = _getMat('timber');
+    const _tileId = _getMat('tile');
+    const _foliageId = _getMat('foliage');
+    const _stoneId = _getMat('stone');
+    for (let i = 0; i < g.cells.length; i += 1) {
+      const cell = g.cells[i];
+      if (!cell || ((cell >>> 24) & 0xff) !== _matteId) continue;
+      const rgb = cell & 0xffffff;
+      const r = (rgb >> 16) & 255;
+      const gr = (rgb >> 8) & 255;
+      const b = rgb & 255;
+      let nextMat = _ashlarId;
+      if (gr > r + 14 && gr > b + 10) nextMat = _foliageId;
+      else if (r > 195 && gr > 180 && b > 150) nextMat = _plasterId;
+      else if (r > gr + 24 && gr > b + 12) nextMat = _timberId;
+      else if (r > gr + 28 && r > b + 28) nextMat = _tileId;
+      else if (r < 115 && gr < 115 && b < 120) nextMat = _stoneId;
+      g.cells[i] = ((nextMat << 24) | rgb) >>> 0;
+    }
+  }
   const h = finish(id, g, ctx, {
     interiorMeta,
     interiorMode: 'procedural',

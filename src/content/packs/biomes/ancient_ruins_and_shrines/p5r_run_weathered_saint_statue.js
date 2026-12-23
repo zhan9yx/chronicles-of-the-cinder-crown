@@ -214,35 +214,80 @@ function buildSaintStatueAndHalo(g, pal) {
     }
   }
 
-  // 2. Deep stone cowl hood & rain-smoothed featureless face (gy = 49..64)
+  // 2. Deep stone cowl hood & rain-smoothed face with subtle hood, brow & nose bevel relief (gy = 49..65)
   const headY = 56.5;
-  for (let y = 49; y <= 64; y += 1) {
-    const dy = (y - headY) / 7.8;
-    for (let dz = -7; dz <= 7; dz += 1) {
+  for (let y = 49; y <= 65; y += 1) {
+    const tY = (y - 49) / 16; // 0 neck -> 1 crown peak
+    const dy = (y - headY) / 8.0;
+    // Slight forward droop peak at the top front rim of the cowl and wider drape at the shoulders
+    const hoodRX = tY < 0.25 ? (6.4 - tY * 1.4) : (6.05 - Math.pow(Math.max(0, tY - 0.52) / 0.48, 1.5) * 1.35);
+    const hoodRZ = tY < 0.25 ? (6.2 - tY * 0.8) : (6.0 - Math.pow(Math.max(0, tY - 0.55) / 0.45, 1.5) * 1.55);
+    const peakZ = Math.sin(Math.min(1, Math.max(0, (tY - 0.45) / 0.5)) * Math.PI) * 1.25;
+
+    for (let dz = -7; dz <= 8; dz += 1) {
       for (let dx = -7; dx <= 7; dx += 1) {
-        const dHood = Math.hypot(dx / 6.2, dy, dz / 6.4);
+        const ax = Math.abs(dx);
+        const effZ = dz - (dz > 0 ? peakZ * (1 - Math.min(1, ax / 6.0)) : 0);
+        const dHood = Math.hypot(dx / hoodRX, dy * (y > 60 ? 1.06 : 0.98), effZ / hoodRZ);
         if (dHood > 1.0) continue;
         const gx = cx + dx;
         const gz = cz + dz;
 
-        // Open front hood recess facing +Z (dz >= 2, |dx| <= 3.6, y = 52..60)
-        const inFaceWindow = dz >= 2 && Math.abs(dx) <= 3.6 && y >= 52 && y <= 60;
+        // Tapered arched hood opening facing +Z (rounded brow arch, narrower chin)
+        const faceHalfW = y >= 57
+          ? Math.max(1.4, 3.3 - (y - 57) * 0.42)
+          : Math.max(1.8, 3.3 - (57 - y) * 0.28);
+        const inFaceWindow = dz >= 1 && y >= 51 && y <= 60 && ax <= faceHalfW;
+
         if (inFaceWindow) {
-          // Gently rounded rain-smoothed featureless saint face recessed inside the cowl
-          const dFace = Math.hypot(dx / 3.1, (y - 56.0) / 4.0, (dz - 1.2) / 3.2);
-          if (dFace <= 1.0) {
-            g.set(gx, y, gz, pal.faceSmoothed(gx, y, gz), 'stone_ashlar');
+          // Gently beveled rain-smoothed face plane tucked inside the cowl shadow
+          const fX = dx / 2.85;
+          const fY = (y - 55.8) / 3.95;
+          const browPush = (y === 58 && ax <= 2) ? 0.55 : (y === 57 && ax <= 2 ? 0.30 : 0);
+          const nosePush = (dx === 0 && y >= 54 && y <= 57)
+            ? (y === 54 ? 0.85 : y === 55 ? 0.95 : y === 56 ? 0.70 : 0.45)
+            : 0;
+          const cheekRecess = (y >= 55 && y <= 57 && ax >= 2) ? -0.45 : 0;
+          const chinTaper = y <= 52 ? -0.55 : 0;
+          const faceMaxZ = 3.6 + browPush + nosePush + cheekRecess + chinTaper;
+          const dFace = Math.hypot(fX, fY);
+          const isSolidFace = dFace <= 1.0 && dz <= faceMaxZ;
+
+          if (isSolidFace) {
+            const isEyeShadow = y === 56 && (ax === 1 || ax === 2) && dz >= Math.floor(faceMaxZ - 0.6);
+            const isNoseHighlight = dx === 0 && (y === 54 || y === 55) && dz >= Math.floor(faceMaxZ - 0.4);
+            const isBrowHighlight = y === 58 && ax <= 1 && dz >= Math.floor(faceMaxZ - 0.4);
+            const isRimShadow = dFace >= 0.78 || dz === 1;
+
+            let fCol;
+            if (isEyeShadow || isRimShadow) {
+              fCol = pal.stoneRainStreak(gx, y, gz);
+            } else if (isNoseHighlight || isBrowHighlight) {
+              fCol = pal.stoneLight(gx, y, gz);
+            } else {
+              fCol = pal.faceSmoothed(gx, y, gz);
+            }
+            g.set(gx, y, gz, fCol, 'stone_ashlar');
           } else {
             g.clear(gx, y, gz);
           }
           continue;
         }
 
-        // Moss cap resting along the crown of the hood (gy >= 62)
-        const isCrownMoss = y >= 62 && ((gx * 5 + gz * 3) % 3 !== 0);
-        const col = isCrownMoss
-          ? pal.mossDeep(gx, y, gz)
-          : (dHood >= 0.84 ? pal.stoneLight(gx, y, gz) : pal.stoneMain(gx, y, gz));
+        // Moss cap resting along the crown and upper back ridge of the hood
+        const isCrownMoss = (y >= 62 || (y >= 60 && dz <= 0)) && ((gx * 5 + gz * 3 + y) % 3 !== 0);
+        // Sculpted beveled cowl rim framing the face
+        const isRim = dz >= 1 && y >= 51 && y <= 61 && ax <= faceHalfW + 1.2 && ax > faceHalfW;
+        let col;
+        if (isCrownMoss) {
+          col = ((gx + gz) & 1) === 0 ? pal.mossBright(gx, y, gz) : pal.mossDeep(gx, y, gz);
+        } else if (isRim && y >= 58) {
+          col = pal.stoneLight(gx, y, gz);
+        } else if (isRim) {
+          col = pal.stoneSeam(gx, y, gz);
+        } else {
+          col = dHood >= 0.86 ? pal.stoneLight(gx, y, gz) : pal.stoneMain(gx, y, gz);
+        }
         g.set(gx, y, gz, col, 'stone_ashlar');
       }
     }

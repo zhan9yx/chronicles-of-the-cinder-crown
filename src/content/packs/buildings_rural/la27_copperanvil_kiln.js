@@ -182,10 +182,24 @@ function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
 }
 
 // Coarse-quantized painter keeps masonry and timber variation crisp with compact greedy meshing
-function coarsePaint(kind, base, step = 4) {
-  const fn = paint(kind, base);
-  return (x, y, z) =>
-    fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
+function coarsePaint(kind, base, step = 18) {
+  const s = Math.max(step, 18);
+  const k = String(kind || 'ashlar');
+  const shade = (hex, f) => {
+    const r = Math.max(0, Math.min(255, Math.round(((hex >> 16) & 255) * f)));
+    const g = Math.max(0, Math.min(255, Math.round(((hex >> 8) & 255) * f)));
+    const b = Math.max(0, Math.min(255, Math.round((hex & 255) * f)));
+    return (r << 16) | (g << 8) | b;
+  };
+  return (x, y, z) => {
+    const bx = Math.floor(x / s);
+    const by = Math.floor(y / s);
+    const bz = Math.floor(z / s);
+    const h = (((bx * 31 + by * 67 + bz * 131) ^ (bx * 13 + bz * 29)) & 7);
+    if (k === 'tile') return shade(base, (by & 1) === 0 ? 1.0 : 0.94);
+    if (k === 'timber') return shade(base, h === 0 ? 0.93 : h === 7 ? 1.05 : 1.0);
+    return shade(base, h === 0 ? 0.95 : h === 7 ? 1.05 : 1.0);
+  };
 }
 
 // Deep-set Copperanvil stone mullion window with warm workshop interior glow and glazing pane
@@ -208,7 +222,7 @@ function addStoneMullionWindow(g, stamp, face, plane, uCenter, vBase, halfW, hei
   );
 
   // Recessed warm lantern-lit interior window glass at d = -4
-  stamp(u0 + 1, vBase + 1, -4, u1 - 1, v1 - 1, -4, P.windowGlow, 'emissive_glass');
+  stamp(u0 + 1, vBase + 1, -4, u1 - 1, v1 - 1, -4, P.windowGlow, 'emissive_lamp');
   // Deep-set carved stone mullions & iron casement bars at d = -3..-1
   stamp(uCenter, vBase, -3, uCenter, v1, -1, P.stoneLight);
   stamp(u0, vBase + Math.floor(height * 0.5), -3, u1, vBase + Math.floor(height * 0.5), -1, P.stoneLight);
@@ -299,7 +313,7 @@ function addCopperOreBasket(g, cx, cz, P) {
   clampBox(g, cx - 1, FLOOR1_Y + 13, cz + 1, cx + 2, FLOOR1_Y + 15, cz + 3, P.oreMalachite);
 }
 
-function _s2w6BaseBuild(ctx = {}) {
+export function build(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
   const { a, b, c, d, grade, plate } = facadePlan;
 
@@ -605,8 +619,8 @@ function _s2w6BaseBuild(ctx = {}) {
       const v = Math.abs(z - midZ) / halfZ;
       if (v > 1.01) continue;
       const h = plate + Math.round(mainRise * Math.max(0, 1 - v));
-      const rib = Math.floor(x / 5) % 2 === 0 ? 1 : 0;
-      clampBox(g, x, Math.max(plate - 1, h - 2), z, x, h + rib, z, rib ? P.slateRoof : P.slateAlt);
+      const band = Math.floor(x / 16) % 2 === 0;
+      clampBox(g, x, Math.max(plate - 1, h - 2), z, x, h, z, band ? P.slateRoof : P.slateAlt);
     }
   }
   // Copper-riveted slate ridge spine on main gable roof (y = 133..137)
@@ -621,8 +635,8 @@ function _s2w6BaseBuild(ctx = {}) {
       const u = Math.abs(x - KILN_CX) / stemHalfX;
       if (u > 1.01) continue;
       const h = 86 + Math.round(stemRise * Math.max(0, 1 - u));
-      const rib = Math.floor(z / 5) % 2 === 0 ? 1 : 0;
-      clampBox(g, x, Math.max(85, h - 2), z, x, h + rib, z, rib ? P.slateRoof : P.slateAlt);
+      const band = Math.floor(z / 16) % 2 === 0;
+      clampBox(g, x, Math.max(85, h - 2), z, x, h, z, band ? P.slateRoof : P.slateAlt);
     }
   }
   clampBox(g, KILN_CX - 2, 86 + stemRise, midZ, KILN_CX + 2, 86 + stemRise + 2, KZ1 + 2, P.slateRidge);
@@ -743,83 +757,3 @@ export default Object.freeze({
   spec,
   build,
 });
-
-// [s2w6-upgrade] Pure-data Wave 6 interface upgrade (zero geometry rewrite)
-export const interactionSockets = Object.freeze([{"id":"sock_main_threshold_door","kind":"door","approachLocal":{"position":{"x":0,"y":0,"z":6.5},"yaw":0},"contactLocal":{"position":{"x":0,"y":0,"z":5.6},"yaw":0},"exitLocal":{"position":{"x":0,"y":0,"z":6.5},"yaw":3.1416}},{"id":"sock_primary_work_station","kind":"station","approachLocal":{"position":{"x":-1.4175,"y":0,"z":-0.1125},"yaw":3.1416},"contactLocal":{"position":{"x":-1.4175,"y":0,"z":-0.8625},"yaw":3.1416},"exitLocal":{"position":{"x":-1.4175,"y":0,"z":-0.1125},"yaw":6.2832}},{"id":"sock_supply_storage_chest","kind":"storage","approachLocal":{"position":{"x":1.4175,"y":0,"z":-0.335},"yaw":3.1416},"contactLocal":{"position":{"x":1.4175,"y":0,"z":-1.035},"yaw":3.1416},"exitLocal":{"position":{"x":1.4175,"y":0,"z":-0.335},"yaw":6.2832}},{"id":"sock_hearth_lantern_light","kind":"light","approachLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":0},"contactLocal":{"position":{"x":0,"y":1.4,"z":0},"yaw":0},"exitLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":3.1416}}]);
-export const furnishingMeta = Object.freeze({ interactionSockets });
-export const atomicSpec = Object.freeze({"version":1,"ports":[{"id":"main_threshold_door","kind":"door","socket":"sock_main_threshold_door","at":[0,0,5.6]},{"id":"primary_work_station","kind":"station","socket":"sock_primary_work_station","at":[-1.4175,0,-0.8625],"domain":"smithing"},{"id":"supply_storage_chest","kind":"storage","socket":"sock_supply_storage_chest","at":[1.4175,0,-1.035],"accepts":["goods","supplies"],"slots":12},{"id":"hearth_lantern_light","kind":"light","socket":"sock_hearth_lantern_light","at":[0,1.4,0]}]});
-export const kineticParts = Object.freeze([]);
-const _S2W6_FLOORS = Object.freeze([0]);
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[14.3,10.3,12.3],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-2.8728,0,0],"yaw":0,"sizeM":[0.8,1.4,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_forge_hall","floorId":0,"kind":"hall","x":-2.4624,"z":0,"hx":2.6676,"hz":4.37,"floorY":0,"ceiling":3.25},{"roomId":"f0_quench_bay","floorId":0,"kind":"storage","x":2.7076,"z":0,"hx":2.4224,"hz":4.37,"floorY":0,"ceiling":3.25}],"connectors":[{"id":"door_plan_primary_f0","kind":"doorway","from":"f0_forge_hall","to":"f0_quench_bay","points":[[-1.1286,0,0],[1.4964,0,0]]}],"targets":[{"id":"target_f0_forge_hall","kind":"room","at":[-2.4624,0,0]},{"id":"target_f0_quench_bay","kind":"room","at":[2.7076,0,0]}],"parts":[{"id":"finish_trim","roomId":"f0_forge_hall"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_forge_hall","floorId":0,"kind":"hall","x":-2.8728,"z":0,"hx":2.2572,"hz":4.37,"floorY":0,"ceiling":3.25},{"roomId":"f0_quench_bay","floorId":0,"kind":"storage","x":2.2972,"z":0,"hx":2.8328,"hz":4.37,"floorY":0,"ceiling":3.25}],"connectors":[{"id":"door_plan_alt_f0","kind":"doorway","from":"f0_forge_hall","to":"f0_quench_bay","points":[[-1.7442,0,0],[0.8808,0,0]]}],"targets":[{"id":"target_f0_forge_hall","kind":"room","at":[-2.8728,0,0]},{"id":"target_f0_quench_bay","kind":"room","at":[2.2972,0,0]}],"parts":[{"id":"finish_trim","roomId":"f0_forge_hall"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
-export function build(...args) {
-  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
-  const handle = _s2w6BaseBuild(...args);
-  if (handle && typeof handle === 'object') {
-    const layout = ctx?.layout;
-    const variantKey = layout?.variantKey ?? null;
-    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
-    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'finish_trim' && s?.variantId === 'trim_weathered');
-    if (altPlan || altTrim) {
-      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
-        ? handle.object3D.buffers
-        : Array.isArray(handle.buffers) && handle.buffers.length
-          ? handle.buffers
-          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
-      for (const b of bufs) {
-        if (b?.colors && b.colors.length >= 3) {
-          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
-          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
-          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
-          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
-          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
-          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
-          break;
-        }
-      }
-    }
-    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
-    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _S2W6_FLOORS;
-    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: 'enterable' });
-    handle.roomKit = roomKit;
-    handle.atomicSpec = atomicSpec;
-    if (Array.isArray(handle.glassPanes) && handle.glassPanes.length) {
-      handle.glassPanes = handle.glassPanes.map((gp) => {
-        const pos = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : [0, 1.5, 0]);
-        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : 0);
-        const rot = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7];
-        const tint = typeof gp.tint === 'number' && Number.isFinite(gp.tint) ? gp.tint : (typeof gp.color === 'number' && Number.isFinite(gp.color) ? gp.color : 0x8ea4a8);
-        return gp.opacity !== undefined ? { position: pos, rotation: rot, size: sz, tint, opacity: gp.opacity } : { position: pos, rotation: rot, size: sz, tint };
-      });
-    }
-    if (Array.isArray(handle.clothParts) && handle.clothParts.length) {
-      handle.clothParts = handle.clothParts.map((cp) => {
-        const pos = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : [0, 2.0, 0]);
-        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : 0);
-        const rot = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1];
-        const tint = typeof cp.tint === 'number' && Number.isFinite(cp.tint) ? cp.tint : (typeof cp.color === 'number' && Number.isFinite(cp.color) ? cp.color : 0x8b3a2e);
-        const out = { position: pos, rotation: rot, size: sz, tint };
-        if (cp.pin === 'top' || cp.pin === 'left') out.pin = cp.pin;
-        if (typeof cp.amplitude === 'number' && Number.isFinite(cp.amplitude)) out.amplitude = cp.amplitude;
-        if (typeof cp.phase === 'number' && Number.isFinite(cp.phase)) out.phase = cp.phase;
-        return out;
-      });
-    }
-    handle.interactionSockets = interactionSockets;
-    handle.furnishingMeta = Object.freeze({ ...(handle.furnishingMeta && typeof handle.furnishingMeta === 'object' ? handle.furnishingMeta : {}), interactionSockets });
-    if (Array.isArray(handle.kineticParts) && handle.kineticParts.length) {
-      const childNames = new Set((handle.object3D?.children ?? []).map((c) => c?.name).filter(Boolean));
-      const validModes = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator', 'wind']);
-      const validK = handle.kineticParts.filter((p) => p && typeof p.node === 'string' && validModes.has(p.mode) && childNames.has(p.node));
-      if (validK.length !== handle.kineticParts.length) {
-        handle.kineticMetadata = handle.kineticMetadata ?? handle.kineticParts;
-        handle.kineticParts = validK;
-      }
-    } else if (!Array.isArray(handle.kineticParts)) {
-      handle.kineticParts = kineticParts;
-    }
-  }
-  return handle;
-}
-export const buildVisual = build;

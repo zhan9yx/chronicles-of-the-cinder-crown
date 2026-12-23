@@ -96,12 +96,18 @@ function buildTooledLeatherWoodTray(g, pal) {
       // Grounded flat tray base (gy = 0)
       g.set(x, 0, z, pal.woodDeep(x, 0, z), 'timber_oak');
 
-      // Leather-tooled steppe cloud-scroll center vs carved walnut wood frame (gy = 1)
+      // Softened blind-tooled steppe leather inlay vs carved walnut wood frame (gy = 1)
       if (isOuterRim || isInnerWoodFrame) {
         g.set(x, 1, z, pal.woodMain(x, 1, z), 'timber_oak');
       } else {
-        const scrollPattern = ((x + z) % 6 === 0) || (Math.abs((x % 8) - 4) + Math.abs((z % 8) - 4) === 3);
-        const col = scrollPattern ? pal.leatherTooled(x, 1, z) : pal.leatherBase(x, 1, z);
+        const isBorderLine = dxEdge === 4 || dzEdge === 4;
+        const cellX = ((x - minX - 4) % 10 + 10) % 10;
+        const cellZ = ((z - minZ - 4) % 10 + 10) % 10;
+        const distDiamond = Math.abs(cellX - 5) + Math.abs(cellZ - 5);
+        const isGentleDiamond = distDiamond === 4;
+        const col = isBorderLine
+          ? pal.leatherBorder(x, 1, z)
+          : (isGentleDiamond ? pal.leatherTooled(x, 1, z) : pal.leatherBase(x, 1, z));
         g.set(x, 1, z, col, 'matte_organic');
       }
 
@@ -315,8 +321,9 @@ export function build(id = ASSET_ID, ctx = {}) {
     woodDeep: paint('timber', 0x4a2f1c),
     woodMain: paint('timber', 0x6e482c),
     woodRim: paint('timber', 0x8a5e3b),
-    leatherBase: paint('plaster', 0x5c3622),
-    leatherTooled: paint('plaster', 0x875434),
+    leatherBase: paint('plaster', 0x613c26),
+    leatherTooled: paint('plaster', 0x6f472e),
+    leatherBorder: paint('plaster', 0x52311e),
 
     birchBand: paint('timber', 0xc9a36f),
     birchGrain: paint('timber', 0xa67f4d),

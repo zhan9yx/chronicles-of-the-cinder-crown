@@ -400,7 +400,7 @@ function _w8aOrig_build(ctx = {}) {
 function sculptorWithEyeMat(r) {
   const base = sculptor(r);
   return (name, parent, pivot, lo, hi, draw) => {
-    if (name !== 'core') return base(name, parent, pivot, lo, hi, draw);
+    if (name !== 'core' && name !== 'torso') return base(name, parent, pivot, lo, hi, draw);
     const dims = lo.map((n, i) => hi[i] - n + 1);
     r.bone(name, parent, pivot, dims, pivot.map((v, i) => v - lo[i]), (g) => {
       const [a, b, c] = lo;
@@ -478,6 +478,46 @@ function sculptorWithEyeMat(r) {
         [c * 15.8, 15, sn * 15.8, 1.65],
         [c * 18.8, 4, sn * 18.8, 2.05],
       ], (x, y, z) => (y < 8 ? AMBER_FOAM : CALCITE_SPECK(x, y, z)));
+    }
+    // High-contrast Option B front amber-dome eye sockets recessed cleanly on outer dome surface
+    // Clearly legible through/on the golden-amber gel in FRONT (+Z), FRONT 3/4, and CLOSE-UP: EYES (2)
+    const frontDomeZ = (x, y) => {
+      for (let z = 22; z >= 12; z--) {
+        const [cy, rx, ry] = GEL_DOME_PROFILE(z);
+        if (Math.abs(x) <= rx) {
+          const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+          if (y >= Math.ceil(cy - dy) && y <= cy + dy) return z;
+        }
+      }
+      return 19;
+    };
+    for (const sx of [-1, 1]) {
+      const ex0 = sx < 0 ? -8 : 5;
+      const ex1 = sx < 0 ? -5 : 8;
+      // Dark bronze-brown socket rim flush along outer dome contour
+      for (let y = 13; y <= 19; y++) {
+        for (let x = ex0 - 1; x <= ex1 + 1; x++) {
+          const sz = frontDomeZ(x, y);
+          const isBorder = x === ex0 - 1 || x === ex1 + 1 || y === 13 || y === 19;
+          if (isBorder) {
+            point(x, y, sz, 0x3b2010, 'eyelid_skin');
+            point(x, y, sz - 1, 0x3b2010, 'eyelid_skin');
+          }
+        }
+      }
+      // Crisp eye interior: recessed dark pupil, bright amber-gold iris ring, cream catchlight
+      for (let y = 14; y <= 18; y++) {
+        for (let x = ex0; x <= ex1; x++) {
+          const sz = frontDomeZ(x, y);
+          const isInner = x >= ex0 + 1 && x <= ex1 - 1 && y >= 15 && y <= 17;
+          const isCatch = y === 17 && x === (sx < 0 ? ex0 + 1 : ex1 - 1);
+          const col = isCatch ? 0xfff8e2 : (isInner ? 0x140e0b : 0xffdf5e);
+          // Fill recessed backing and crisp visible eye face at outer surface
+          point(x, y, sz - 2, 0x160f0c, 1);
+          point(x, y, sz - 1, col, 'eye_cornea');
+          point(x, y, sz, col, 'eye_cornea');
+        }
+      }
     }
   });
 

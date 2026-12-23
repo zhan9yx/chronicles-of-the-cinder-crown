@@ -199,7 +199,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c4_eb_dish_elderflower_nectar_crystal_ewerset: Object.freeze({ mod: _p45Mod0, vs: 0.006, span: Object.freeze([58, 52, 54]), bounds: Object.freeze({ min: Object.freeze({ x: -0.147, y: 0.0, z: -0.117 }), max: Object.freeze({ x: 0.147, y: 0.264, z: 0.117 }) }) }),
   c4_eb_dish_wild_fern_truffle_leaf_rolls: Object.freeze({ mod: _p45Mod1, vs: 0.006, span: Object.freeze([62, 26, 42]), bounds: Object.freeze({ min: Object.freeze({ x: -0.156, y: 0.0, z: -0.084 }), max: Object.freeze({ x: 0.156, y: 0.072, z: 0.084 }) }) }),
   c4_eb_weather_moonblossom_pollen_drift: Object.freeze({ mod: _w7bS2Mod0, vs: 0.05, span: Object.freeze([65, 35, 65]), bounds: Object.freeze({ min: Object.freeze({ x: -1.625, y: 0, z: -1.625 }), max: Object.freeze({ x: 1.625, y: 1.75, z: 1.625 }) }) }),
-  c4_eb_furn_moss_canopy_cradle_daybed: Object.freeze({ mod: _w8aMod0, vs: 0.028, span: Object.freeze([65, 80, 35]), bounds: Object.freeze({ min: Object.freeze({ x: -0.91, y: 0, z: -0.49 }), max: Object.freeze({ x: 0.91, y: 2.24, z: 0.49 }) }), interactionSockets: _w8aMod0.interactionSockets }),
+  c4_eb_furn_moss_canopy_cradle_daybed: Object.freeze({ mod: _w8aMod0, vs: 0.02, span: Object.freeze([112, 118, 74]), bounds: Object.freeze({ min: Object.freeze({ x: -1.12, y: 0, z: -0.74 }), max: Object.freeze({ x: 1.12, y: 2.36, z: 0.74 }) }), interactionSockets: _w8aMod0.interactionSockets }),
 });
 import { applyWave9cV2Pack } from '../../wardrobe/wave9c_v2/wire.js';
 import * as _w9cMod0 from '../../wardrobe/wave9c_v2/c4_eb_garment_starweave_ranger_tunic.js';

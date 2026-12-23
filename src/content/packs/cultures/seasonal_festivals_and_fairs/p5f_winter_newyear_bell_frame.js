@@ -95,6 +95,9 @@ function makeSocket(id, label, approach, contact, exit, part = null) {
 // TOP-LEVEL STATIC METADATA EXPORTS (ZERO build() CALL AT MODULE LOAD)
 // =============================================================================
 
+const TARGET_VS = 0.02;
+const UPSCALE = VS / TARGET_VS; // 1.25x
+
 export const spec = Object.freeze({
     id: entryId,
     shortName: 'winter_newyear_bell_frame',
@@ -103,7 +106,7 @@ export const spec = Object.freeze({
     footprintW: 3,
     footprintD: 2,
     heightM: 2.78,
-    voxelSizeMeters: VS,
+    voxelSizeMeters: TARGET_VS,
     groundOffsetY: 0,
     minY: 0,
     bounds: Object.freeze({
@@ -636,6 +639,40 @@ function attachKineticChild(parentHandle, nodeName, subGrid, worldPivot, shiftY,
 // MAIN BUILD ENTRYPOINT
 // =============================================================================
 
+function upsampleGridTo020(src, scale, targetVS) {
+    const nw = Math.round(src.dimX * scale);
+    const nh = Math.round(src.dimY * scale);
+    const nd = Math.round(src.dimZ * scale);
+    const dst = new VoxelCraftGrid(nw, nh, nd, { voxelSizeMeters: targetVS });
+    for (let z = 0; z < src.dimZ; z += 1) {
+        const z0 = Math.floor(z * scale);
+        const z1 = Math.min(nd - 1, Math.max(z0, Math.floor((z + 1) * scale) - 1));
+        for (let y = 0; y < src.dimY; y += 1) {
+            const y0 = Math.floor(y * scale);
+            const y1 = Math.min(nh - 1, Math.max(y0, Math.floor((y + 1) * scale) - 1));
+            for (let x = 0; x < src.dimX; x += 1) {
+                const packed = src.get(x, y, z);
+                if (packed === 0) continue;
+                const matIdx = (packed >>> 24) & 0xff;
+                const color = packed & 0x00ffffff;
+                const rawMat = matIdx > 0 ? src.materialKeys[matIdx - 1] : undefined;
+                const matKey = rawMat && rawMat !== src.materialKeys[0] ? rawMat : undefined;
+                const x0 = Math.floor(x * scale);
+                const x1 = Math.min(nw - 1, Math.max(x0, Math.floor((x + 1) * scale) - 1));
+                for (let zz = z0; zz <= z1; zz += 1) {
+                    for (let yy = y0; yy <= y1; yy += 1) {
+                        for (let xx = x0; xx <= x1; xx += 1) {
+                            if (matKey) dst.set(xx, yy, zz, color, matKey);
+                            else dst.set(xx, yy, zz, color);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return dst;
+}
+
 export function build(id = entryId, ctx = {}) {
     const rawCtx = typeof id === 'object' && id !== null ? id : ctx;
     const resolvedId = typeof id === 'string' && id.length > 0 ? id : entryId;
@@ -643,14 +680,15 @@ export function build(id = entryId, ctx = {}) {
     const lodLevel = effectiveCtx.lodLevel;
     const isLod1 = lodLevel >= 1;
 
-    const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
-    buildGranitePlinth(g, isLod1);
-    buildVermilionBelfryFrame(g, isLod1);
-    buildGabledSnowyRoofAndHolly(g, isLod1);
-    buildCeremonialBronzeBell(g, isLod1);
-    buildTwinFestiveLanterns(g, isLod1);
+    const gSrc = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+    buildGranitePlinth(gSrc, isLod1);
+    buildVermilionBelfryFrame(gSrc, isLod1);
+    buildGabledSnowyRoofAndHolly(gSrc, isLod1);
+    buildCeremonialBronzeBell(gSrc, isLod1);
+    buildTwinFestiveLanterns(gSrc, isLod1);
 
-    const strikerGrid = buildStrikerLogGrid();
+    const g = upsampleGridTo020(gSrc, UPSCALE, TARGET_VS);
+    const strikerGrid = upsampleGridTo020(buildStrikerLogGrid(), UPSCALE, TARGET_VS);
 
     effectiveCtx?.inspectGrid?.(g, 'root');
     effectiveCtx?.inspectGrid?.(strikerGrid, STRIKER_NODE);
@@ -674,6 +712,8 @@ export function build(id = entryId, ctx = {}) {
         lodLevel
     );
 
+    handle.voxelSize = TARGET_VS;
+    handle.voxelSizeMeters = TARGET_VS;
     return handle;
 }
 

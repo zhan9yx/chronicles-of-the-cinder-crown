@@ -12,13 +12,12 @@
  * - East watchman's stone stove hearth with true continuous hollow-flue chimney through the stone cap
  */
 
-// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
-import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
 const VS = 1 / 16;
 const GRADE = 16;
-const ORIGIN_Y = -1.0;
+const ORIGIN_Y = 0.0;
 const GROUND_Y = 16;
 
 const W = 188;
@@ -38,8 +37,8 @@ const F2_FLOOR_Y = 74;
 const EAVES_Y = 128;
 const TURRET_BASE_Y = 142;
 const TURRET_TOP_Y = 176;
-const HUB_Y = 166;
-const HUB_Z = 126;
+const HUB_Y = 170;
+const HUB_Z = 143;
 
 const BASIN_X0 = 14;
 const BASIN_X1 = 48;
@@ -328,12 +327,6 @@ function pickShingle(y, coarse) {
   return Math.floor(y / 3) % 2 === 0 ? 0xb68238 : 0x9c6e2c;
 }
 
-const P_STONE = paint('ashlar', 0x757067); // dry_fieldstone_plinth
-const P_PLASTER = paint('plaster', 0xded2ba); // lime_plaster_tower
-const P_SHINGLE = paint('tile', 0xb68238); // golden_oak_shingle
-const P_TIMBER = paint('timber', 0x734b2c); // half_timber_frame
-const P_METAL = paint('metal', 0x2b2f36); // forged_iron
-
 function setBox(g, x0, y0, z0, x1, y1, z1, color, key) {
   const ix0 = Math.max(0, Math.floor(Math.min(x0, x1)));
   const ix1 = Math.min(W - 1, Math.floor(Math.max(x0, x1)));
@@ -341,11 +334,10 @@ function setBox(g, x0, y0, z0, x1, y1, z1, color, key) {
   const iy1 = Math.min(H - 1, Math.floor(Math.max(y0, y1)));
   const iz0 = Math.max(0, Math.floor(Math.min(z0, z1)));
   const iz1 = Math.min(D - 1, Math.floor(Math.max(z0, z1)));
-  const isFn = typeof color === 'function';
   for (let y = iy0; y <= iy1; y++) {
     for (let z = iz0; z <= iz1; z++) {
       for (let x = ix0; x <= ix1; x++) {
-        g.set(x, y, z, isFn ? color(x, y, z) : color, key);
+        g.set(x, y, z, color, key);
       }
     }
   }
@@ -375,9 +367,10 @@ function setStoneBox(g, x0, y0, z0, x1, y1, z1, coarse) {
   const iz0 = Math.max(0, Math.floor(Math.min(z0, z1)));
   const iz1 = Math.min(D - 1, Math.floor(Math.max(z0, z1)));
   for (let y = iy0; y <= iy1; y++) {
+    const col = pickStone(y, coarse);
     for (let z = iz0; z <= iz1; z++) {
       for (let x = ix0; x <= ix1; x++) {
-        g.set(x, y, z, coarse ? pickStone(y, true) : P_STONE(x, y, z), undefined);
+        g.set(x, y, z, col, undefined);
       }
     }
   }
@@ -764,22 +757,25 @@ function buildMillVoxels(lodLevel) {
   setBox(g, CX - 5, HUB_Y - 5, HUB_Z - 1, CX + 5, HUB_Y + 5, HUB_Z + 5, 0x2b2f36, 'metal');
   setBox(g, CX - 3, HUB_Y - 3, HUB_Z + 5, CX + 3, HUB_Y + 3, HUB_Z + 7, 0xc99c42, 'metal');
 
-  const BLADE_LEN = 74;
-  const SAIL_START = 14;
-  const SAIL_WIDTH = 16;
-  const latticeStep = coarse ? 12 : 8;
+  const BLADE_LEN = 52;
+  const SAIL_START = 12;
+  const SAIL_WIDTH = 20;
+  const SAIL_MID = 11;
+  const latticeStep = coarse ? 10 : 6;
 
   // Top blade (+Y)
   setBox(g, CX - 1, HUB_Y + 4, HUB_Z, CX + 1, HUB_Y + BLADE_LEN, HUB_Z + 2, 0x583820, 'wood');
-  setBox(g, CX + 2, HUB_Y + SAIL_START, HUB_Z + 1, CX + SAIL_WIDTH, HUB_Y + BLADE_LEN - 2, HUB_Z + 1, 0xf2ead9, undefined);
+  setBox(g, CX + 2, HUB_Y + SAIL_START, HUB_Z, CX + SAIL_WIDTH, HUB_Y + BLADE_LEN - 2, HUB_Z + 1, 0xf2ead9, undefined);
+  setBox(g, CX + SAIL_MID, HUB_Y + SAIL_START, HUB_Z, CX + SAIL_MID, HUB_Y + BLADE_LEN - 2, HUB_Z + 2, 0x734b2c, 'wood');
   setBox(g, CX + SAIL_WIDTH, HUB_Y + SAIL_START, HUB_Z, CX + SAIL_WIDTH + 1, HUB_Y + BLADE_LEN - 2, HUB_Z + 2, 0x734b2c, 'wood');
   for (let r = SAIL_START; r <= BLADE_LEN - 2; r += latticeStep) {
     setBox(g, CX - 2, HUB_Y + r, HUB_Z, CX + SAIL_WIDTH + 1, HUB_Y + r + 1, HUB_Z + 2, 0x734b2c, 'wood');
   }
 
-  // Bottom blade (-Y, stops at Y = 92 = +4.75m, clear above porch & doorway)
+  // Bottom blade (-Y, stops at Y = 108, well clear above porch, eaves & 2F windows)
   setBox(g, CX - 1, HUB_Y - BLADE_LEN, HUB_Z, CX + 1, HUB_Y - 4, HUB_Z + 2, 0x583820, 'wood');
-  setBox(g, CX - SAIL_WIDTH, HUB_Y - BLADE_LEN + 2, HUB_Z + 1, CX - 2, HUB_Y - SAIL_START, HUB_Z + 1, 0xf2ead9, undefined);
+  setBox(g, CX - SAIL_WIDTH, HUB_Y - BLADE_LEN + 2, HUB_Z, CX - 2, HUB_Y - SAIL_START, HUB_Z + 1, 0xf2ead9, undefined);
+  setBox(g, CX - SAIL_MID, HUB_Y - BLADE_LEN + 2, HUB_Z, CX - SAIL_MID, HUB_Y - SAIL_START, HUB_Z + 2, 0x734b2c, 'wood');
   setBox(g, CX - SAIL_WIDTH - 1, HUB_Y - BLADE_LEN + 2, HUB_Z, CX - SAIL_WIDTH, HUB_Y - SAIL_START, HUB_Z + 2, 0x734b2c, 'wood');
   for (let r = SAIL_START; r <= BLADE_LEN - 2; r += latticeStep) {
     setBox(g, CX - SAIL_WIDTH - 1, HUB_Y - r - 1, HUB_Z, CX + 2, HUB_Y - r, HUB_Z + 2, 0x734b2c, 'wood');
@@ -787,7 +783,8 @@ function buildMillVoxels(lodLevel) {
 
   // Right blade (+X)
   setBox(g, CX + 4, HUB_Y - 1, HUB_Z, CX + BLADE_LEN, HUB_Y + 1, HUB_Z + 2, 0x583820, 'wood');
-  setBox(g, CX + SAIL_START, HUB_Y - SAIL_WIDTH, HUB_Z + 1, CX + BLADE_LEN - 2, HUB_Y - 2, HUB_Z + 1, 0xf2ead9, undefined);
+  setBox(g, CX + SAIL_START, HUB_Y - SAIL_WIDTH, HUB_Z, CX + BLADE_LEN - 2, HUB_Y - 2, HUB_Z + 1, 0xf2ead9, undefined);
+  setBox(g, CX + SAIL_START, HUB_Y - SAIL_MID, HUB_Z, CX + BLADE_LEN - 2, HUB_Y - SAIL_MID, HUB_Z + 2, 0x734b2c, 'wood');
   setBox(g, CX + SAIL_START, HUB_Y - SAIL_WIDTH - 1, HUB_Z, CX + BLADE_LEN - 2, HUB_Y - SAIL_WIDTH, HUB_Z + 2, 0x734b2c, 'wood');
   for (let r = SAIL_START; r <= BLADE_LEN - 2; r += latticeStep) {
     setBox(g, CX + r, HUB_Y - SAIL_WIDTH - 1, HUB_Z, CX + r + 1, HUB_Y + 2, HUB_Z + 2, 0x734b2c, 'wood');
@@ -795,7 +792,8 @@ function buildMillVoxels(lodLevel) {
 
   // Left blade (-X)
   setBox(g, CX - BLADE_LEN, HUB_Y - 1, HUB_Z, CX - 4, HUB_Y + 1, HUB_Z + 2, 0x583820, 'wood');
-  setBox(g, CX - BLADE_LEN + 2, HUB_Y + 2, HUB_Z + 1, CX - SAIL_START, HUB_Y + SAIL_WIDTH, HUB_Z + 1, 0xf2ead9, undefined);
+  setBox(g, CX - BLADE_LEN + 2, HUB_Y + 2, HUB_Z, CX - SAIL_START, HUB_Y + SAIL_WIDTH, HUB_Z + 1, 0xf2ead9, undefined);
+  setBox(g, CX - BLADE_LEN + 2, HUB_Y + SAIL_MID, HUB_Z, CX - SAIL_START, HUB_Y + SAIL_MID, HUB_Z + 2, 0x734b2c, 'wood');
   setBox(g, CX - BLADE_LEN + 2, HUB_Y + SAIL_WIDTH, HUB_Z, CX - SAIL_START, HUB_Y + SAIL_WIDTH + 1, HUB_Z + 2, 0x734b2c, 'wood');
   for (let r = SAIL_START; r <= BLADE_LEN - 2; r += latticeStep) {
     setBox(g, CX - r - 1, HUB_Y - 2, HUB_Z, CX - r, HUB_Y + SAIL_WIDTH + 1, HUB_Z + 2, 0x734b2c, 'wood');
@@ -985,7 +983,7 @@ function shiftBuffersY(handle, deltaY) {
   }
 }
 
-function _s2w6BaseBuild(id = entryId, ctx = {}) {
+export function build(id = entryId, ctx = {}) {
   const lodLevel = ctx?.lodLevel ?? 0;
   const { g, glassPanes, clothParts } = buildMillVoxels(lodLevel);
   ctx.inspectGrid?.(g, 'root');
@@ -996,7 +994,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
       pivot: Object.freeze([toWorldX(CX), toWorldY(HUB_Y), toWorldZ(HUB_Z)]),
       rpm: 6.5,
       bladeCount: 4,
-      diameterMeters: 9.25,
+      diameterMeters: 7.75,
     }),
     liftingWaterwheel: Object.freeze({
       axis: 'x',
@@ -1032,87 +1030,3 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
 
   return handle;
 }
-
-// [s2w6-upgrade] Pure-data Wave 6 interface upgrade (zero geometry rewrite)
-export const interactionSockets = Object.freeze([{"id":"sock_main_threshold_door","kind":"door","approachLocal":{"position":{"x":0,"y":0.25,"z":4.5313},"yaw":0},"contactLocal":{"position":{"x":0,"y":0.25,"z":3.6313},"yaw":0},"exitLocal":{"position":{"x":0,"y":0.25,"z":4.5313},"yaw":3.1416}},{"id":"sock_primary_work_station","kind":"station","approachLocal":{"position":{"x":-1.0303,"y":0.25,"z":0.1828},"yaw":3.1416},"contactLocal":{"position":{"x":-1.0303,"y":0.25,"z":-0.5672},"yaw":3.1416},"exitLocal":{"position":{"x":-1.0303,"y":0.25,"z":0.1828},"yaw":6.2832}},{"id":"sock_service_counter","kind":"counter","approachLocal":{"position":{"x":1.0303,"y":0.25,"z":1.0903},"yaw":3.1416},"contactLocal":{"position":{"x":1.0303,"y":0.25,"z":0.3403},"yaw":3.1416},"exitLocal":{"position":{"x":1.0303,"y":0.25,"z":1.0903},"yaw":6.2832}},{"id":"sock_supply_storage_chest","kind":"storage","approachLocal":{"position":{"x":1.0303,"y":0.25,"z":0.0194},"yaw":3.1416},"contactLocal":{"position":{"x":1.0303,"y":0.25,"z":-0.6806},"yaw":3.1416},"exitLocal":{"position":{"x":1.0303,"y":0.25,"z":0.0194},"yaw":6.2832}},{"id":"sock_hearth_lantern_light","kind":"light","approachLocal":{"position":{"x":0,"y":1.65,"z":0.65},"yaw":0},"contactLocal":{"position":{"x":0,"y":1.65,"z":0},"yaw":0},"exitLocal":{"position":{"x":0,"y":1.65,"z":0.65},"yaw":3.1416}},{"id":"sock_basin_water_draw","kind":"water","approachLocal":{"position":{"x":0,"y":0.85,"z":3.4313},"yaw":3.1416},"contactLocal":{"position":{"x":0,"y":0.85,"z":2.5813},"yaw":3.1416},"exitLocal":{"position":{"x":0,"y":0.85,"z":3.4313},"yaw":6.2832}}]);
-export const furnishingMeta = Object.freeze({ interactionSockets });
-export const atomicSpec = Object.freeze({"version":1,"ports":[{"id":"main_threshold_door","kind":"door","socket":"sock_main_threshold_door","at":[0,0.25,3.6313]},{"id":"primary_work_station","kind":"station","socket":"sock_primary_work_station","at":[-1.0303,0.25,-0.5672],"domain":"cooking"},{"id":"service_counter","kind":"counter","socket":"sock_service_counter","at":[1.0303,0.25,0.3403]},{"id":"supply_storage_chest","kind":"storage","socket":"sock_supply_storage_chest","at":[1.0303,0.25,-0.6806],"accepts":["goods","supplies"],"slots":12},{"id":"hearth_lantern_light","kind":"light","socket":"sock_hearth_lantern_light","at":[0,1.65,0]},{"id":"basin_water_draw","kind":"water","socket":"sock_basin_water_draw","at":[0,0.85,2.5813]}]});
-export const kineticParts = Object.freeze([]);
-const _S2W6_FLOORS = Object.freeze([0,1]);
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.6126,15.8625,8.3626],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-2.0881,0.25,0],"yaw":0,"sizeM":[0.8,1.4,0.25],"options":["trim_standard","trim_weathered"]},{"id":"stair_plan_primary_f0_f1","kind":"stair","at":[-1.7898,0.25,0],"yaw":0,"sizeM":[0.93,3.95,3.27],"options":["stair_plan_primary_f0_f1_flight"]},{"id":"stair_plan_alt_f0_f1","kind":"stair","at":[-2.0881,0.25,0],"yaw":0,"sizeM":[0.93,3.95,3.27],"options":["stair_plan_alt_f0_f1_flight"]}],"variants":[{"id":"stair_plan_primary_f0_f1_flight","kind":"stair","widthM":0.85,"points":[[0,0,-1.15],[0,3.75,1.15]]},{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_common_room","floorId":0,"kind":"hall","x":-1.7898,"z":0,"hx":1.939,"hz":2.8738,"floorY":0.25,"ceiling":3.6},{"roomId":"f0_hearth_kitchen","floorId":0,"kind":"kitchen","x":1.979,"z":0,"hx":1.7498,"hz":2.8738,"floorY":0.25,"ceiling":3.6},{"roomId":"f1_guest_gallery","floorId":1,"kind":"storage","x":-1.7898,"z":0,"hx":1.939,"hz":2.8738,"floorY":4,"ceiling":3.25},{"roomId":"f1_keeper_quarters","floorId":1,"kind":"bedroom","x":1.979,"z":0,"hx":1.7498,"hz":2.8738,"floorY":4,"ceiling":3.25}],"connectors":[{"id":"door_plan_primary_f0","kind":"doorway","from":"f0_common_room","to":"f0_hearth_kitchen","points":[[-0.8203,0.25,0],[1.1041,0.25,0]]},{"id":"door_plan_primary_f1","kind":"doorway","from":"f1_guest_gallery","to":"f1_keeper_quarters","points":[[-0.8203,4,0],[1.1041,4,0]]},{"id":"stair_plan_primary_f0_f1","kind":"stair","from":"f0_common_room","to":"f1_guest_gallery"}],"targets":[{"id":"target_f0_common_room","kind":"room","at":[-1.7898,0.25,0]},{"id":"target_f0_hearth_kitchen","kind":"room","at":[1.979,0.25,0]},{"id":"target_f1_guest_gallery","kind":"room","at":[-1.7898,4,0]},{"id":"target_f1_keeper_quarters","kind":"room","at":[1.979,4,0]}],"parts":[{"id":"finish_trim","roomId":"f0_common_room"}]},{"id":"stair_plan_alt_f0_f1_flight","kind":"stair","widthM":0.85,"points":[[0,0,-1.15],[0,3.75,1.15]]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_common_room","floorId":0,"kind":"hall","x":-2.0881,"z":0,"hx":1.6407,"hz":2.8738,"floorY":0.25,"ceiling":3.6},{"roomId":"f0_hearth_kitchen","floorId":0,"kind":"kitchen","x":1.6807,"z":0,"hx":2.0482,"hz":2.8738,"floorY":0.25,"ceiling":3.6},{"roomId":"f1_guest_gallery","floorId":1,"kind":"storage","x":-2.0881,"z":0,"hx":1.6407,"hz":2.8738,"floorY":4,"ceiling":3.25},{"roomId":"f1_keeper_quarters","floorId":1,"kind":"bedroom","x":1.6807,"z":0,"hx":2.0482,"hz":2.8738,"floorY":4,"ceiling":3.25}],"connectors":[{"id":"door_plan_alt_f0","kind":"doorway","from":"f0_common_room","to":"f0_hearth_kitchen","points":[[-1.2677,0.25,0],[0.6566,0.25,0]]},{"id":"door_plan_alt_f1","kind":"doorway","from":"f1_guest_gallery","to":"f1_keeper_quarters","points":[[-1.2677,4,0],[0.6566,4,0]]},{"id":"stair_plan_alt_f0_f1","kind":"stair","from":"f0_common_room","to":"f1_guest_gallery"}],"targets":[{"id":"target_f0_common_room","kind":"room","at":[-2.0881,0.25,0]},{"id":"target_f0_hearth_kitchen","kind":"room","at":[1.6807,0.25,0]},{"id":"target_f1_guest_gallery","kind":"room","at":[-2.0881,4,0]},{"id":"target_f1_keeper_quarters","kind":"room","at":[1.6807,4,0]}],"parts":[{"id":"finish_trim","roomId":"f0_common_room"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
-export const fluidContainers = Object.freeze([{"id":"c10_frm_timber_water_windmill_basin","closedShell":true,"initialMass":0,"capacityL":240,"spillRimY":0.75,"allowedKinds":["water"],"ports":[{"id":"c10_frm_timber_water_windmill_basin_open_top","kind":"open_top","localPos":{"x":0,"y":0.75,"z":0},"normal":{"x":0,"y":1,"z":0},"radiusM":0.65}]}]);
-export function build(...args) {
-  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
-  const handle = _s2w6BaseBuild(...args);
-  if (handle && typeof handle === 'object') {
-    const layout = ctx?.layout;
-    const variantKey = layout?.variantKey ?? null;
-    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
-    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'finish_trim' && s?.variantId === 'trim_weathered');
-    if (altPlan || altTrim) {
-      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
-        ? handle.object3D.buffers
-        : Array.isArray(handle.buffers) && handle.buffers.length
-          ? handle.buffers
-          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
-      for (const b of bufs) {
-        if (b?.colors && b.colors.length >= 3) {
-          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
-          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
-          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
-          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
-          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
-          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
-          break;
-        }
-      }
-    }
-    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
-    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _S2W6_FLOORS;
-    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: 'enterable' });
-    handle.roomKit = roomKit;
-    handle.atomicSpec = atomicSpec;
-    if (Array.isArray(handle.glassPanes) && handle.glassPanes.length) {
-      handle.glassPanes = handle.glassPanes.map((gp) => {
-        const pos = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : [0, 1.5, 0]);
-        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : 0);
-        const rot = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7];
-        const tint = typeof gp.tint === 'number' && Number.isFinite(gp.tint) ? gp.tint : (typeof gp.color === 'number' && Number.isFinite(gp.color) ? gp.color : 0x8ea4a8);
-        return gp.opacity !== undefined ? { position: pos, rotation: rot, size: sz, tint, opacity: gp.opacity } : { position: pos, rotation: rot, size: sz, tint };
-      });
-    }
-    if (Array.isArray(handle.clothParts) && handle.clothParts.length) {
-      handle.clothParts = handle.clothParts.map((cp) => {
-        const pos = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : [0, 2.0, 0]);
-        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : 0);
-        const rot = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1];
-        const tint = typeof cp.tint === 'number' && Number.isFinite(cp.tint) ? cp.tint : (typeof cp.color === 'number' && Number.isFinite(cp.color) ? cp.color : 0x8b3a2e);
-        const out = { position: pos, rotation: rot, size: sz, tint };
-        if (cp.pin === 'top' || cp.pin === 'left') out.pin = cp.pin;
-        if (typeof cp.amplitude === 'number' && Number.isFinite(cp.amplitude)) out.amplitude = cp.amplitude;
-        if (typeof cp.phase === 'number' && Number.isFinite(cp.phase)) out.phase = cp.phase;
-        return out;
-      });
-    }
-    handle.interactionSockets = interactionSockets;
-    handle.furnishingMeta = Object.freeze({ ...(handle.furnishingMeta && typeof handle.furnishingMeta === 'object' ? handle.furnishingMeta : {}), interactionSockets });
-    if (Array.isArray(handle.kineticParts) && handle.kineticParts.length) {
-      const childNames = new Set((handle.object3D?.children ?? []).map((c) => c?.name).filter(Boolean));
-      const validModes = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator', 'wind']);
-      const validK = handle.kineticParts.filter((p) => p && typeof p.node === 'string' && validModes.has(p.mode) && childNames.has(p.node));
-      if (validK.length !== handle.kineticParts.length) {
-        handle.kineticMetadata = handle.kineticMetadata ?? handle.kineticParts;
-        handle.kineticParts = validK;
-      }
-    } else if (!Array.isArray(handle.kineticParts)) {
-      handle.kineticParts = kineticParts;
-    }
-    handle.fluidContainers = fluidContainers;
-    delete handle.waterLayout;
-    delete handle.waterFeatures;
-  }
-  return handle;
-}
-export const buildVisual = build;

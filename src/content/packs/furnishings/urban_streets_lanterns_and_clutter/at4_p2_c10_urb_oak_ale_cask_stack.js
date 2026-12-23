@@ -61,6 +61,54 @@ function makeSocket(id, action, approach, contact, exit, yawRad = 0) {
   });
 }
 
+
+function sculptHorizontalOakCask(g, cx, cy, zMin, zMax, maxR, isHighDetail) {
+  const zMid = (zMin + zMax) * 0.5;
+  const halfLen = (zMax - zMin) * 0.5;
+  for (let z = zMin; z <= zMax; z += 1) {
+    const nz = (z - zMid) / Math.max(1, halfLen);
+    const bulge = 1.0 - 0.16 * nz * nz;
+    const r = maxR * bulge;
+    const isHoop = (
+      Math.abs(z - (zMin + 2)) <= 0.6 ||
+      Math.abs(z - (zMax - 2)) <= 0.6 ||
+      Math.abs(z - (zMin + Math.round(halfLen * 0.58))) <= 0.6 ||
+      Math.abs(z - (zMax - Math.round(halfLen * 0.58))) <= 0.6
+    );
+    const isHead = (z === zMin + 1 || z === zMax - 1);
+    const isRim = (z === zMin || z === zMax);
+    for (let dy = -Math.ceil(r); dy <= Math.ceil(r); dy += 1) {
+      for (let dx = -Math.ceil(r); dx <= Math.ceil(r); dx += 1) {
+        const d = Math.hypot(dx, dy);
+        if (d > r) continue;
+        const x = cx + dx;
+        const y = cy + dy;
+        if (isRim) {
+          if (d >= r - 1.35) g.set(x, y, z, P.darkOak);
+        } else if (isHead) {
+          const plankAlt = ((Math.floor(dx + maxR)) % 4 === 0);
+          g.set(x, y, z, d >= r - 1.1 ? P.darkOak : (plankAlt ? P.agedOak : P.warmOak));
+        } else if (d >= r - 1.4) {
+          if (isHoop) {
+            const rivet = isHighDetail && ((Math.abs(dx) < 1 && Math.abs(dy - r) < 1.5) || (Math.abs(dy) < 1 && Math.abs(dx - r) < 1.5));
+            g.set(x, y, z, rivet ? P.ironRivet : P.ironDark);
+          } else {
+            const stave = Math.round(Math.atan2(dy, dx) * 3.5);
+            g.set(x, y, z, (stave & 1) === 0 ? P.agedOak : P.darkOak);
+          }
+        }
+      }
+    }
+  }
+  const tapZ = zMax;
+  g.box(cx - 1, cy - Math.round(maxR * 0.35), tapZ, cx + 1, cy - Math.round(maxR * 0.35) + 1, tapZ + 3, P.brassTrim);
+  g.box(cx, cy - Math.round(maxR * 0.35) - 2, tapZ + 2, cx, cy - Math.round(maxR * 0.35), tapZ + 3, P.brassTrim);
+  if (isHighDetail) {
+    g.box(cx - 1, cy - Math.round(maxR * 0.35) + 2, tapZ + 2, cx + 1, cy - Math.round(maxR * 0.35) + 3, tapZ + 2, P.ironDark);
+    g.box(cx - 1, cy + Math.round(maxR) - 1, Math.round(zMid) - 1, cx + 1, cy + Math.round(maxR), Math.round(zMid) + 1, P.plaqueFace);
+  }
+}
+
 export const spec = Object.freeze({
   id: entryId,
   packId: 'pack_c10_urban_streets_lanterns_and_clutter',
@@ -425,6 +473,11 @@ export function build(id = entryId, ctx = {}) {
   // Left-end brass drain spout & removable plug
   g.box(13, 5, 50, 16, 7, 52, P.brassTrim);
   g.clearBox(13, 6, 51, 15, 6, 51);
+
+  // 5B. Three seated horizontal oak ale casks with iron hoops & front brass spigots (Wave-26D rebuild)
+  sculptHorizontalOakCask(g, 31, 24, 10, 44, 11.8, isHighDetail);
+  sculptHorizontalOakCask(g, 65, 24, 10, 44, 11.8, isHighDetail);
+  sculptHorizontalOakCask(g, 48, 52, 10, 44, 12.6, isHighDetail);
 
   // 6. Top-front header beam & tavern freight/vintage wooden plaque (x = 32..64, y = 54..64, z = 45..49)
   g.box(16, 56, 41, 80, 60, 46, P.darkOak);

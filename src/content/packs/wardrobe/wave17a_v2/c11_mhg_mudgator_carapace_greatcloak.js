@@ -1,15 +1,14 @@
 /**
  * @file src/content/packs/wardrobe/wave17a_v2/c11_mhg_mudgator_carapace_greatcloak.js
- * Wave-17A V2 Handcrafted Cloak Backpiece (G-OPT13, L4): Mudgator Carapace Armored Mantle.
- * Chunky beveled brown-olive mudgator scute plates across the back linked by charcoal iron clasps
- * over a heavy swamp-leather trailing skirt.
+ * Wave-27A Iconic Hero V3 Cloak Backpiece (cape, L4): Mudgator Carapace Armored Mantle.
+ * Heavy swamp-olive beveled carapace scute plates stacked in 3 interlocking columns over a coarse
+ * dark umber fabric trailing skirt, linked to an iron-riveted shoulder yoke.
  * Zero three imports. Lazy build export. Zero U+00B7/emoji.
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
-  makeScaledPaint,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
   normalizeHexNumber,
@@ -18,32 +17,17 @@ import {
 } from '../../../../avatar/HumanoidBodyCage.js';
 
 const GATOR_ID = 'c11_mhg_mudgator_carapace_greatcloak';
-const U = 0.01;
-const GAP_M = 0.064;
-const GATOR_MATS = Object.freeze(['scale', 'leather', 'iron', 'bone']);
-const SAFE_M = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const UNIT_M = 0.01;
+const GATOR_MATS = Object.freeze(['scale', 'fabric', 'forged_metal', 'forged_metal', 'scale', 'brass']);
+const UNCOVERED_ZONES = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
-const GATOR_CLOTH = Object.freeze([Object.freeze({
-  id: 'mudgator_carapace_panel',
-  socketId: 'cape.root',
-  anchorBones: Object.freeze(['spine', 'chest']),
-  anchorOffset: Object.freeze([0, 0.0, -0.118]),
-  widthM: 0.50,
-  heightM: 0.60,
+const GATOR_PANEL = Object.freeze({
   pinnedEdge: 'top',
-  gridSize: Object.freeze([8, 9]),
-  thicknessM: 0.020,
-  minClearanceM: 0.058,
-  maxBackwardPenetrationM: 0,
-  collisionCapsules: Object.freeze(['torso', 'pelvis']),
-  stiffness: 0.84,
-  damping: 0.34,
-  windDrag: 0.22,
-  materialId: 'leather',
-})]);
+  minClearanceM: 0.025,
+});
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: GATOR_ID,
   entryId: GATOR_ID,
   label: 'Mudgator Carapace Armored Mantle',
@@ -51,156 +35,255 @@ export const ASSET_ENTRY = Object.freeze({
   hostSlot: 'cloak_backpiece',
   slot: 'cloak_backpiece',
   mountSlots: Object.freeze(['cape']),
+  mountSlot: 'cape',
   layer: 4,
   layerToken: 'L4',
-  shellOffsetMeters: GAP_M,
-  clearanceM: GAP_M,
+  shellOffsetMeters: 0.032,
+  clearanceM: 0.032,
   optTier: 'G-OPT13',
   hasSplitSkirt: false,
   hasDynamicCloth: true,
-  voxelSizeMeters: U,
+  voxelSizeMeters: UNIT_M,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
   materialId: 'scale',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['spine', 'chest', 'shoulder.L', 'shoulder.R']),
+  requiredBones: Object.freeze(['chest', 'shoulder.L', 'shoulder.R']),
   requiredSockets: Object.freeze(['cape.root']),
   coverageMask: Object.freeze(['BACK']),
-  preserveMask: SAFE_M,
+  preserveMask: UNCOVERED_ZONES,
   declaredOpenings: Object.freeze(['neck_open', 'front_open', 'hem']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'mud']),
   expectedConnectedComponents: 1,
-  clothParts: GATOR_CLOTH,
+  clothParts: Object.freeze([Object.freeze({
+    id: 'mudgator_carapace_panel',
+    socketId: 'cape.root',
+    anchorBones: Object.freeze(['chest']),
+    pinnedEdge: 'top',
+    minClearanceM: 0.025,
+    materialId: 'scale',
+  })]),
   sourceRefPath: 'src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/mastercraftPart2.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function mudPalette(opt) {
-  const src = opt?.dyePalette && typeof opt.dyePalette === 'object' ? opt.dyePalette : {};
+function mudgatorPalette(cfg) {
+  const src = cfg?.dyePalette && typeof cfg.dyePalette === 'object' ? cfg.dyePalette : {};
   const scute = normalizeHexNumber(src.primary, 0x4b5336);
-  const mud = normalizeHexNumber(src.leather, 0x3b3326);
+  const mud = normalizeHexNumber(src.mud, 0x3b3326);
   const iron = normalizeHexNumber(src.metal, 0x32373c);
-  const ridge = normalizeHexNumber(src.accent, 0x6f754d);
-  const bone = normalizeHexNumber(src.secondary, 0xbab095);
+  const ridge = normalizeHexNumber(src.accent, 0x737b50);
+  const stud = normalizeHexNumber(src.secondary, 0xc2b79c);
   return {
     primary: hexNumberToString(scute),
-    secondary: hexNumberToString(bone),
+    secondary: hexNumberToString(stud),
     accent: hexNumberToString(ridge),
     metal: hexNumberToString(iron),
-    leather: hexNumberToString(mud),
-    raw: { scute, scuteDark: scaleLinearHex(scute, 0.58), mud, iron, ridge, bone },
+    mud: hexNumberToString(mud),
+    sw: {
+      scute,
+      scuteDark: scaleLinearHex(scute, 0.64),
+      scuteHi: 0x5f6845,
+      mud,
+      mudDark: scaleLinearHex(mud, 0.72),
+      mudMid: 0x4b4130,
+      iron,
+      forged: 0x4c535a,
+      ironDark: 0x22262a,
+      ridge,
+      ridgeHi: 0x8a9264,
+      stud,
+      studHi: 0xdbd2ba,
+      brass: 0xa6894d,
+      brassHi: 0xc9ab68,
+    },
   };
 }
 
-export function build(options = {}) {
-  const cfg = options && typeof options === 'object' ? options : {};
-  const pal = mudPalette(cfg);
-  const grid = new VoxelCraftGrid(64, 68, 40, { voxelSizeMeters: U, materialKeys: GATOR_MATS });
+function stampScuteTile(put, sw, cx, cy, baseZ, hw, hh) {
+  let dy = -hh;
+  while (dy <= hh) {
+    let dx = -hw;
+    while (dx <= hw) {
+      const dNorm = Math.abs(dx) / hw + Math.abs(dy) / hh;
+      if (dNorm <= 1.2) {
+        const bulge = Math.max(0, Math.round((1.0 - dNorm * 0.72) * 3.0));
+        const keel = Math.abs(dx) <= 1 && Math.abs(dy) <= hh - 1;
+        const rim = dNorm > 0.94;
+        for (let t = 0; t <= bulge; t += 1) {
+          const col = keel
+            ? (dy === 0 ? sw.ridgeHi : sw.ridge)
+            : (rim ? sw.scuteDark : (t === bulge ? sw.scuteHi : sw.scute));
+          put(cx + dx, cy + dy, baseZ - t, col, 'scale', 'chest', 'BACK', true);
+        }
+        if (keel && dy === 0) {
+          put(cx, cy, baseZ - bulge - 1, cx === 0 ? sw.studHi : sw.stud, 'scale', 'chest', 'BACK', true);
+        }
+      }
+      dx += 1;
+    }
+    dy += 1;
+  }
+}
 
-  const cScute = makeScaledPaint('scale', pal.raw.scute, U, { blendBase: 0.36 });
-  const cScuteD = makeScaledPaint('scale', pal.raw.scuteDark, U, { blendBase: 0.42 });
-  const cMud = makeScaledPaint('timber', pal.raw.mud, U, { blendBase: 0.46 });
-  const cIron = makeScaledPaint('metal', pal.raw.iron, U, { blendBase: 0.28 });
-  const cRidge = makeScaledPaint('scale', pal.raw.ridge, U, { blendBase: 0.32 });
-  const cBone = makeScaledPaint('glaze', pal.raw.bone, U, { blendBase: 0.30 });
-
-  const ox = 32;
-  const setPx = (x, y, z, col, mat) => {
+function buildGreatcloak(options) {
+  const pal = mudgatorPalette(options);
+  const sw = pal.sw;
+  const map = new Map();
+  const put = (x, y, z, color, material, bone, region, cloth) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (ix >= 2 && ix < 62 && iy >= 2 && iy < 66 && iz >= 2 && iz < 38) grid.set(ix, iy, iz, col, mat);
+    const node = { x: ix, y: iy, z: iz, color, material, bone, region };
+    if (cloth) node.cloth = true;
+    map.set(`${ix},${iy},${iz}`, node);
   };
 
-  // Heavy swamp-leather backing drape (y=8..60)
-  let row = 8;
-  while (row <= 60) {
-    const u = (60 - row) / 52;
-    const hw = 17.5 + u * 5.8 - (u > 0.8 ? (u - 0.8) * 14.0 : 0);
-    const zBase = 21.0 - u * 3.5;
-    for (let dx = -Math.ceil(hw); dx <= Math.ceil(hw); dx += 1) {
-      const xn = dx / hw;
-      const curve = zBase + xn * xn * 6.5;
-      const isChainBand = (row >= 32 && row <= 35) || (row >= 55 && row <= 58);
-      for (let t = 0; t <= 2.2; t += 0.7) {
-        const px = ox + dx;
-        const pz = curve - t;
-        if (isChainBand && Math.abs(dx) % 4 < 2) {
-          setPx(px, row, pz, cIron(px, row, pz), 3);
-        } else {
-          setPx(px, row, pz, cMud(px, row, pz), 2);
-        }
+  // Heavy swamp-fabric trailing mantle backing (y=76..140, cloth: true, z <= -14)
+  let row = 76;
+  while (row <= 140) {
+    const u = (140 - row) / 64;
+    const hw = Math.round(17 + u * 5 - (u > 0.8 ? (u - 0.8) * 10 : 0));
+    const backZ = -14 - Math.round(u * 2.0);
+    const chainRow = (row >= 106 && row <= 109) || (row >= 134 && row <= 137);
+    let dx = -hw;
+    while (dx <= hw) {
+      const x = -0.5 + dx;
+      const curveZ = backZ - (Math.abs(dx) > hw - 3 ? 1 : 0);
+      const ironLink = chainRow && Math.abs(dx) % 4 < 2;
+      const hemTrim = row <= 78 && Math.abs(dx) % 3 === 0;
+      if (ironLink) {
+        put(x, row, curveZ, row % 2 === 0 ? sw.forged : sw.ironDark, 'forged_metal', 'chest', 'BACK', true);
+      } else if (hemTrim) {
+        put(x, row, curveZ, row === 76 ? sw.brassHi : sw.brass, 'brass', 'chest', 'BACK', true);
+      } else {
+        put(x, row, curveZ, (dx + row) % 5 === 0 ? sw.mudDark : (u < 0.35 ? sw.mudMid : sw.mud), 'fabric', 'chest', 'BACK', true);
       }
+      put(x, row, curveZ - 1, sw.mudDark, 'fabric', 'chest', 'BACK', true);
+      dx += 1;
     }
     row += 1;
   }
 
-  // Beveled turtle-gator carapace scutes stacked in 3 heavy columns across the upper back (y=28..60)
-  const scuteRows = [53, 45, 37, 29];
-  for (let r = 0; r < scuteRows.length; r += 1) {
-    const cy = scuteRows[r];
-    const cols = r === 0 ? [-11, 0, 11] : [-12, 0, 12];
-    for (const cx of cols) {
-      const sx = ox + cx;
-      const hw = cx === 0 ? 6.2 : 5.4;
-      const hh = 4.4;
-      for (let dy = -hh; dy <= hh; dy += 1) {
-        for (let dx = -Math.ceil(hw); dx <= Math.ceil(hw); dx += 1) {
-          const dist = Math.abs(dx) / hw + Math.abs(dy) / hh;
-          if (dist > 1.25) continue;
-          const bulge = Math.max(0, 1.0 - dist * 0.72) * 3.6;
-          const backZ = 20.5 - ((60 - (cy + dy)) / 52) * 3.5 + ((cx + dx) / 21) ** 2 * 6.5;
-          const isKeel = Math.abs(dx) <= 1.1 && Math.abs(dy) <= 3.0;
-          const isEdge = dist > 0.96;
-          for (let d = 0; d <= bulge + 1.2; d += 0.75) {
-            const pz = backZ - d;
-            const col = isKeel ? cRidge(sx + dx, cy + dy, pz) : (isEdge ? cScuteD(sx + dx, cy + dy, pz) : cScute(sx + dx, cy + dy, pz));
-            setPx(sx + dx, cy + dy, pz, col, 1);
-          }
-          if (isKeel && dy === 0) {
-            setPx(sx, cy, backZ - bulge - 2.0, cBone(sx, cy, backZ - bulge - 2.0), 4);
-          }
-        }
+  // Three heavy interlocking columns of beveled mudgator carapace scutes across upper back
+  const plateRows = [132, 121, 110, 99];
+  let rIdx = 0;
+  while (rIdx < plateRows.length) {
+    const py = plateRows[rIdx];
+    const baseZ = -15 - (rIdx >= 2 ? 1 : 0);
+    stampScuteTile(put, sw, 0, py, baseZ, 5, 4);
+    stampScuteTile(put, sw, -11, py, baseZ, 4, 4);
+    stampScuteTile(put, sw, 11, py, baseZ, 4, 4);
+    rIdx += 1;
+  }
+
+  // Iron-riveted shoulder yoke arch anchored strictly at y=139..145
+  let idx = 0;
+  while (idx <= 38) {
+    const a = (idx / 38) * Math.PI;
+    const x = Math.round(-0.5 + Math.cos(a) * 18.0);
+    const z = Math.round(-13.0 - Math.sin(a) * 2.0);
+    const bone = x <= -16 ? 'shoulder.L' : (x >= 16 ? 'shoulder.R' : 'chest');
+    const region = bone === 'chest' ? 'BACK' : (x < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R');
+    let y = 139;
+    while (y <= 145) {
+      const rivet = idx % 6 === 0 && y === 142;
+      put(x, y, z, rivet ? sw.stud : (y === 145 ? sw.forged : sw.iron), rivet ? 'scale' : 'forged_metal', bone, region, false);
+      y += 1;
+    }
+    idx += 1;
+  }
+
+  // Bridge shoulder yoke cleanly into top of carapace backing
+  for (const sgn of [-1, 1]) {
+    const sb = sgn < 0 ? 'shoulder.L' : 'shoulder.R';
+    const sr = sgn < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
+    const bx = sgn < 0 ? -17 : 16;
+    for (let y = 139; y <= 142; y += 1) {
+      for (let z = -15; z <= -13; z += 1) {
+        put(bx, y, z, sw.iron, 'forged_metal', sb, sr, false);
       }
     }
   }
 
-  // Iron-riveted shoulder yoke arch
-  for (let i = 0; i <= 40; i += 1) {
-    const a = (i / 40) * Math.PI;
-    const x = ox + Math.cos(a) * 18.0;
-    const z = 23.0 - Math.sin(a) * 5.2;
-    for (let y = 57; y <= 61; y += 1) {
-      const rivet = i % 6 === 0 && y === 59;
-      setPx(x, y, z, rivet ? cBone(x, y, z) : cIron(x, y, z), rivet ? 4 : 3);
-    }
+  const groups = new Map([['chest', []], ['shoulder.L', []], ['shoulder.R', []]]);
+  for (const v of map.values()) groups.get(v.bone).push(v);
+  const wearableParts = [];
+  for (const [bone, voxels] of groups.entries()) {
+    if (voxels.length > 0) wearableParts.push({ bone, voxels });
   }
 
+  return {
+    pal,
+    wearable: {
+      id: GATOR_ID,
+      name: ASSET_ENTRY.label,
+      voxelSizeMeters: UNIT_M,
+      hostSlot: 'cloak_backpiece',
+      rigSchema: 'voxel_v3_wearable',
+      cageId: 'body_cage_8head_v1',
+      mountSlot: 'cape',
+      layer: 4,
+      occludesBodyRegions: [],
+      clothPanel: GATOR_PANEL,
+      wearableParts,
+    },
+  };
+}
+
+function fillGatorGrid(wearable, lodLevel) {
+  const matIds = new Map();
+  GATOR_MATS.forEach((m, i) => matIds.set(m, i + 1));
+  const grid = new VoxelCraftGrid(60, 76, 32, { voxelSizeMeters: UNIT_M, materialKeys: GATOR_MATS });
+  const dec = lodLevel >= 1;
+  for (const part of wearable.wearableParts) {
+    for (const v of part.voxels) {
+      if (dec && ((v.x & 1) || (v.z & 1))) continue;
+      const gx = v.x + 30;
+      const gy = v.y - 74;
+      const gz = v.z + 26;
+      if (gx >= 0 && gx < 60 && gy >= 0 && gy < 76 && gz >= 0 && gz < 32) {
+        grid.set(gx, gy, gz, v.color, matIds.get(v.material) || 1);
+      }
+    }
+  }
+  return grid;
+}
+
+export function buildVisual(opts = {}) {
+  const cfg = opts && typeof opts === 'object' ? opts : {};
+  const { pal, wearable } = buildGreatcloak(cfg);
+  if (cfg.mode === 'wearable') return wearable;
+
+  const lodLevel = cfg.lodLevel ?? cfg.lod ?? 0;
+  const grid = fillGatorGrid(wearable, lodLevel);
   const handle = buildCraftAssetHandle(GATOR_ID, grid, {
-    lodLevel: cfg.lod === 1 ? 1 : 0,
+    lodLevel,
     id: GATOR_ID,
     entryId: GATOR_ID,
     slot: 'cloak_backpiece',
     hostSlot: 'cloak_backpiece',
     mountSlots: ['cape'],
     layer: 4,
-    shellOffsetMeters: GAP_M,
-    clearanceM: GAP_M,
+    shellOffsetMeters: 0.032,
+    clearanceM: 0.032,
     optTier: 'G-OPT13',
     hasDynamicCloth: true,
-    clothParts: GATOR_CLOTH,
+    clothParts: ASSET_ENTRY.clothParts,
     materialId: 'scale',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT_M },
   });
   return {
     ...handle,
+    wearable,
     grid,
     materialKeys: GATOR_MATS,
     dyePalette: pal,
-    clothParts: GATOR_CLOTH,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: U },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT_M },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT_M },
   };
 }
 
-export const buildVisual = build;
+export const build = buildVisual;
 export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };

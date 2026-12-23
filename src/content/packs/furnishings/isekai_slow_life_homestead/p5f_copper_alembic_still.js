@@ -430,18 +430,7 @@ function buildAlembicGrid() {
     }
   }
 
-  // Solid emerald-jade cooling bath inside barrel (y = 22..51, zero fluid channel)
-  for (let y = 46; y <= 51; y += 1) {
-    for (let z = 14; z <= 38; z += 1) {
-      for (let x = 52; x <= 76; x += 1) {
-        const r = Math.hypot(x - bCx, z - bCz);
-        if (r <= 11.4) {
-          const ripple = Math.sin(r * 0.9) > 0;
-          pSet(g, x, y, z, y === 51 && ripple ? COOLING_JADE : COOLING_DEEP, MAT_STONE);
-        }
-      }
-    }
-  }
+  // Dry oak condenser barrel cavity (zero baked cooling water; coil sits in dry closed basin)
   // Helical red-copper cooling coil emerging out of the emerald bath & connecting to swan-neck
   for (let step = 0; step <= 48; step += 1) {
     const t = step / 48.0;

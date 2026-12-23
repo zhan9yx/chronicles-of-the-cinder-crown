@@ -1546,6 +1546,10 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c9_dws_enc_geode_scriptorium_vault: Object.freeze({ mod: _p4bMod2, vs: 0.0625, span: Object.freeze([188, 212, 188]), bounds: Object.freeze({ min: Object.freeze({ x: -4.8438, y: -0.875, z: -5.0313 }), max: Object.freeze({ x: 4.8438, y: 12.1875, z: 5.0313 }) }) }),
   c9_dws_rel_umbral_spider_silksac: Object.freeze({ mod: _w8aMod0, vs: 0.008, span: Object.freeze([63, 75, 63]), bounds: Object.freeze({ min: Object.freeze({ x: -0.252, y: 0, z: -0.252 }), max: Object.freeze({ x: 0.252, y: 0.6, z: 0.252 }) }) }),
 });
-export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
+const _w26dBasePack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);
 
+// Wave-26D eyelessWaiver live metadata forwarding
+const _w26dPatchedEntries = Object.freeze(_w26dBasePack.entries.map((e) => (e && e.id === 'c9_dws_mon_blind_echo_giantbat' ? Object.freeze({ ...e, eyelessWaiver: true }) : e)));
+export const pack = Object.freeze({ ..._w26dBasePack, entries: _w26dPatchedEntries });
 export default pack;
+

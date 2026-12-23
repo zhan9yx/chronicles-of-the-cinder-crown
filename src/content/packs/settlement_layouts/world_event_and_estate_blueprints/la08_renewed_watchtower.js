@@ -237,7 +237,7 @@ function addArrowSlit(g, stamp, face, plane, uCenter, vBase, height, P, freshFra
   clearSlit(uCenter - 1, vBase + 2, uCenter + 1, vTop - 2, -6, 1);
   clearSlit(uCenter - 3, vCross - 1, uCenter + 3, vCross + 1, -4, 1);
   // Warm subtle torchlight backing deep inside slit
-  stamp(uCenter - 1, vBase + 3, -5, uCenter + 1, vTop - 3, -5, P.slitGlow, 'emissive_glass');
+  stamp(uCenter - 1, vBase + 3, -5, uCenter + 1, vTop - 3, -5, P.slitGlow, 'emissive_rune');
   // Iron crossbar
   stamp(uCenter - 2, vCross, -2, uCenter + 2, vCross, -1, P.iron, 'forged_metal');
 }
@@ -262,7 +262,7 @@ function addWatchWindow(g, stamp, face, plane, uCenter, vBase, halfW, height, P,
   );
 
   // Recessed warm interior glow & timber mullions
-  stamp(u0 + 1, vBase + 1, -4, u1 - 1, v1 - 1, -4, P.windowGlow, 'emissive_glass');
+  stamp(u0 + 1, vBase + 1, -4, u1 - 1, v1 - 1, -4, P.windowGlow, 'emissive_rune');
   stamp(uCenter, vBase, -3, uCenter, v1, -2, P.oakDarkFlat);
   stamp(u0, vBase + Math.round(height * 0.5), -3, u1, vBase + Math.round(height * 0.5), -2, P.oakDarkFlat);
 
@@ -693,8 +693,8 @@ function _buildRoomKitBase(ctx = {}) {
   }
   g.clearBox(b + 9, 86, 48, b + 12, 98, 55);
   g.clearBox(b + 9, 86, 61, b + 12, 98, 68);
-  clampBox(g, b + 8, 86, 48, b + 8, 98, 55, P.windowGlow, 'emissive_glass');
-  clampBox(g, b + 8, 86, 61, b + 8, 98, 68, P.windowGlow, 'emissive_glass');
+  clampBox(g, b + 8, 86, 48, b + 8, 98, 55, P.windowGlow, 'emissive_rune');
+  clampBox(g, b + 8, 86, 61, b + 8, 98, 68, P.windowGlow, 'emissive_rune');
   for (let s = 0; s <= 10; s += 1) {
     clampBox(g, b + 1, 106 + s, 43, b + 13 - s, 107 + s, 73, P.roofSlate);
   }
@@ -1057,6 +1057,39 @@ function _buildRoomKitBase(ctx = {}) {
     })
   );
 
+
+  // Remap any default matte_voxel cells to canonical semantic material keys (zero matte_voxel)
+  const _matteId = g?._matIndexByKey?.get('matte_voxel');
+  if (_matteId && g?.cells) {
+    const _getMat = (k) => {
+      if (!g._matIndexByKey.has(k)) {
+        g.materialKeys.push(k);
+        g._matIndexByKey.set(k, g.materialKeys.length);
+      }
+      return g._matIndexByKey.get(k);
+    };
+    const _ashlarId = _getMat('ashlar');
+    const _plasterId = _getMat('plaster');
+    const _timberId = _getMat('timber');
+    const _tileId = _getMat('tile');
+    const _foliageId = _getMat('foliage');
+    const _stoneId = _getMat('stone');
+    for (let i = 0; i < g.cells.length; i += 1) {
+      const cell = g.cells[i];
+      if (!cell || ((cell >>> 24) & 0xff) !== _matteId) continue;
+      const rgb = cell & 0xffffff;
+      const r = (rgb >> 16) & 255;
+      const gr = (rgb >> 8) & 255;
+      const b = rgb & 255;
+      let nextMat = _ashlarId;
+      if (gr > r + 14 && gr > b + 10) nextMat = _foliageId;
+      else if (r > 195 && gr > 180 && b > 150) nextMat = _plasterId;
+      else if (r > gr + 24 && gr > b + 12) nextMat = _timberId;
+      else if (r > gr + 28 && r > b + 28) nextMat = _tileId;
+      else if (r < 115 && gr < 115 && b < 120) nextMat = _stoneId;
+      g.cells[i] = ((nextMat << 24) | rgb) >>> 0;
+    }
+  }
   return finish(entryId, g, ctx, {
     facadePlan,
     interiorMeta,

@@ -497,12 +497,17 @@ function buildRiverbankOtterRig(id = ASSET_ID, ctx = {}) {
           }
         }
       }
-      // Lively fanned pale whiskers projecting from muzzle pads
-      draw.point(side * 6, 18, 36, PAL.whisker);
-      draw.point(side * 8, 18, 35, PAL.whisker);
-      draw.point(side * 9, 17, 34, PAL.whisker);
-      draw.point(side * 6, 19, 37, PAL.whisker);
-      draw.point(side * 8, 19, 37, PAL.whisker);
+      // Lively fanned pale whiskers rooted directly into the muzzle cheek pads (zero floating voxels)
+      // Lower whisker strand rooted at (side*4, 18, 36)
+      draw.point(side * 4, 18, 36, PAL.whisker);
+      draw.point(side * 5, 18, 36, PAL.whisker);
+      draw.point(side * 6, 18, 35, PAL.whisker);
+      draw.point(side * 7, 17, 34, PAL.whisker);
+      // Upper whisker strand rooted at (side*4, 19, 36)
+      draw.point(side * 4, 19, 36, PAL.whisker);
+      draw.point(side * 5, 19, 36, PAL.whisker);
+      draw.point(side * 6, 19, 36, PAL.whisker);
+      draw.point(side * 7, 19, 35, PAL.whisker);
     }
   });
 

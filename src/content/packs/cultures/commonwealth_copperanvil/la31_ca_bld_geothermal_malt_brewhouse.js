@@ -30,7 +30,6 @@
  * smooth Three.js primitives, zero fake `emissive_glass` voxels, zero baked water voxels.
  */
 
-// Semantic materials (docs/architecture_research/semantic_material_table.json): 1-voxel per-voxel paint() sampling
 import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
 
@@ -38,7 +37,7 @@ export const entryId = 'c3_ca_bld_geothermal_malt_brewhouse';
 
 const VS = 1 / 16; // 0.0625m human-scale voxel grain
 const GRADE = 16; // 16 * 0.0625m = 1.00m solid basalt foundation skirt -> minY = -1.0m
-const ORIGIN_Y = -(GRADE * VS);
+const ORIGIN_Y = 0;
 
 const MAT_METAL = 'forged_metal';
 const MAT_LAMP = 'emissive_lamp';
@@ -220,19 +219,11 @@ const PAL = Object.freeze({
   lanternWarm: 0xffb84d,
   bannerCrimson: 0x8c2d29,
   bannerCharcoal: 0x3a3f4b,
-  glassAmberTint: 0x94bfd4,
+  glassAmberTint: 0xffd996,
 });
 
-const P_BASALT = paint('ashlar', PAL.basaltMid); // dwarven_basalt_masonry
-const P_VERDIGRIS = paint('tile', PAL.verdigrisSlate); // verdigris_copper_roof_tile
-
-function basaltMasonry(x, y, z) {
-  return P_BASALT(x, y, z);
-}
-
-function verdigrisRoof(x, y, z) {
-  return P_VERDIGRIS(x, y, z);
-}
+const basaltMasonry = paint('ashlar', PAL.basaltMid);
+const verdigrisRoof = paint('tile', PAL.verdigrisSlate);
 
 /**
  * 1. Deep Solid Basalt & Granite Bedrock Foundation (`minY = -1.0m`) & Brewhouse Flagstone Floor.
@@ -263,7 +254,7 @@ function buildBrewhouseBodyAndKettle(g, frames, isLod1, panesRaw, clothRaw) {
   g.box(PLAN_A - 3, 102, PLAN_C - 3, PLAN_B + 3, 108, PLAN_D + 3, PAL.warmStone);
 
   // Hollow out 1F mash hall & 2F malt-kilning loft
-  g.clear(PLAN_A + 6, 19, PLAN_C + 6, PLAN_B - 6, PLATE - 1, PLAN_D - 6);
+  g.clearBox(PLAN_A + 6, 19, PLAN_C + 6, PLAN_B - 6, PLATE - 1, PLAN_D - 6);
 
   // Four-sided `steppedPier` dwarven granite buttresses
   for (const cx of [23, 50, 106, 133]) {
@@ -288,7 +279,10 @@ function buildBrewhouseBodyAndKettle(g, frames, isLod1, panesRaw, clothRaw) {
   g.box(71, 70, PLAN_D + 1, 85, 92, PLAN_D + 4, PAL.warmStone);
   g.box(74, 74, PLAN_D + 4, 82, 88, PLAN_D + 5, PAL.copperBurnished, MAT_METAL);
   g.box(76, 77, PLAN_D + 5, 80, 84, PLAN_D + 6, PAL.brass, MAT_METAL);
-  g.clear(MID_X - 14, 19, PLAN_D - 6, MID_X + 14, 56, PLAN_D + 7);
+  g.clearBox(MID_X - 14, 19, PLAN_D - 6, MID_X + 14, 56, PLAN_D + 8);
+  g.box(MID_X - 16, 18, PLAN_D + 1, MID_X + 16, 18, PLAN_D + 6, PAL.warmStone);
+  g.box(MID_X - 15, 19, PLAN_D - 2, MID_X - 14, 48, PLAN_D + 1, PAL.oakDark);
+  g.box(MID_X + 14, 19, PLAN_D - 2, MID_X + 15, 48, PLAN_D + 1, PAL.oakDark);
   archRing(frames.front, {
     center: MID_X,
     spring: 42,
@@ -303,15 +297,15 @@ function buildBrewhouseBodyAndKettle(g, frames, isLod1, panesRaw, clothRaw) {
   // --- EAST WING GIANT RIVETED RED-COPPER MASH KETTLE & GEOTHERMAL STEAM PIPES (`x = 138..158`) ---
   // Heavy basalt geothermal firebox base (`y = 18..36`)
   g.box(138, 18, 46, 158, 36, 92, basaltMasonry);
-  g.box(138, 36, 45, 159, 39, 93, paint('ashlar', PAL.graniteMid));
+  g.box(138, 36, 45, 159, 39, 93, PAL.graniteMid);
   // Giant riveted red-copper mash tun body (`y = 40..78`) with 3 horizontal riveted brass hoops
-  g.box(140, 40, 48, 156, 78, 90, paint('metal', PAL.copperRed), MAT_METAL);
+  g.box(140, 40, 48, 156, 78, 90, PAL.copperRed, MAT_METAL);
   for (const hy of [46, 60, 74]) {
     g.box(139, hy, 47, 157, hy + 2, 91, PAL.brass, MAT_METAL);
   }
   // Stepped domed copper kettle hood & overhead geothermal steam pipe arcing into 2F kilning loft (`y = 79..98`)
-  g.box(142, 79, 52, 154, 86, 86, paint('metal', PAL.copperBurnished), MAT_METAL);
-  g.box(144, 87, 58, 152, 93, 80, paint('metal', PAL.copperDark), MAT_METAL);
+  g.box(142, 79, 52, 154, 86, 86, PAL.copperBurnished, MAT_METAL);
+  g.box(144, 87, 58, 152, 93, 80, PAL.copperDark, MAT_METAL);
   g.box(136, 88, 66, 150, 94, 72, PAL.copperBurnished, MAT_METAL); // steam manifold entering 2F
   g.box(146, 94, 66, 150, 104, 72, PAL.brass, MAT_METAL); // pressure-relief steam dome stack
 
@@ -330,14 +324,14 @@ function buildBrewhouseBodyAndKettle(g, frames, isLod1, panesRaw, clothRaw) {
   g.box(64, 92, PLAN_C - 7, 92, 98, PLAN_C - 3, PAL.warmStone);
 
   // --- WEST OAK CASK LOADING CANOPY & STACKED ALE BARRELS (`x = 8..18, z = 54..90`) ---
-  g.box(8, 18, 54, 18, 22, 90, paint('ashlar', PAL.graniteMid));
+  g.box(8, 18, 54, 18, 22, 90, PAL.graniteMid);
   for (const bz of [60, 72, 84]) {
     g.box(10, 23, bz - 4, 17, 32, bz + 4, PAL.oakPlank);
     g.box(10, 25, bz - 4, 17, 26, bz + 4, PAL.ironForged, MAT_METAL);
     g.box(10, 30, bz - 4, 17, 31, bz + 4, PAL.ironForged, MAT_METAL);
   }
   // Overhanging timber-and-verdigris cask shelter canopy (`y = 56..62`)
-  g.box(8, 56, 54, 18, 58, 90, paint('timber', PAL.oakDark));
+  g.box(8, 56, 54, 18, 58, 90, PAL.oakDark);
   g.box(8, 59, 53, 18, 62, 91, verdigrisRoof);
   g.box(9, 18, 55, 11, 56, 57, PAL.oakDark);
   g.box(9, 18, 87, 11, 56, 89, PAL.oakDark);
@@ -354,9 +348,9 @@ function buildBrewhouseBodyAndKettle(g, frames, isLod1, panesRaw, clothRaw) {
 
   // --- WALKABLE 1F MASH HALL, DRY-CARVED WORT COOLING TROUGH, OAK STAIR & 2F KILNING LOFT ---
   // Dry-carved copper-rimmed malt-wort cooling trough (`x = 26..44, z = 82..112, ZERO static water`)
-  g.box(26, 19, 82, 44, 27, 112, paint('ashlar', PAL.basaltMid));
-  g.box(26, 27, 82, 44, 28, 112, paint('metal', PAL.copperBurnished), MAT_METAL);
-  g.clear(28, 21, 84, 42, 29, 110);
+  g.box(26, 19, 82, 44, 27, 112, PAL.basaltMid);
+  g.box(26, 27, 82, 44, 28, 112, PAL.copperBurnished, MAT_METAL);
+  g.clearBox(28, 21, 84, 42, 29, 110);
   // Interior oak aging barrel row along north wall
   for (const bx of [58, 70, 82]) {
     g.box(bx - 4, 19, 32, bx + 4, 29, 44, PAL.oakPlank);
@@ -373,12 +367,12 @@ function buildBrewhouseBodyAndKettle(g, frames, isLod1, panesRaw, clothRaw) {
     g.box(26, 19, sz - 1, 38, sy + 2, sz + 1, PAL.oakDark);
     g.box(26, sy + 2, sz - 1, 38, sy + 2, sz + 1, PAL.oakPlank);
   }
-  g.clear(26, FLOOR_2_Y - 1, 32, 39, FLOOR_2_Y + 24, 54);
+  g.clearBox(26, FLOOR_2_Y - 1, 32, 39, FLOOR_2_Y + 24, 54);
 
   // --- NORTHEAST GEOTHERMAL MALT-KILN HEARTH & TRUE UNOBSTRUCTED CHIMNEY ---
   g.box(111, 18, 23, 123, KILN_FLUE.topY, 35, basaltMasonry);
   g.box(110, KILN_FLUE.topY - 2, 22, 124, KILN_FLUE.topY, 36, PAL.copperBurnished, MAT_METAL);
-  g.clear(114, 20, 29, 120, 32, 37); // open kiln hearth facing south into mash hall
+  g.clearBox(114, 20, 29, 120, 32, 37); // open kiln hearth facing south into mash hall
   g.box(115, 20, 27, 119, 22, 31, PAL.kilnEmber, MAT_LAMP);
 
   // --- RECESSED MULLIONED WINDOWS WITH PROJECTING STONE HOODS & BRASS SILLS (`16 glassPanes`) ---
@@ -391,9 +385,13 @@ function buildBrewhouseBodyAndKettle(g, frames, isLod1, panesRaw, clothRaw) {
       g.box(u0 - 2, y0 - 2, zMin - 1, u1 + 2, y1 + 2, zMax + 1, PAL.warmStone);
       g.box(u0 - 3, y1 + 1, zOut0, u1 + 3, y1 + 3, zOut1, PAL.warmStone);
       g.box(u0 - 3, y0 - 3, zOut0, u1 + 3, y0 - 1, zOut1, PAL.brass, MAT_METAL);
-      g.clear(u0, y0, zMin - 2, u1, y1, zMax + 2);
+      g.clearBox(u0, y0, zMin - 2, u1, y1, zMax + 2);
       const um = (u0 + u1) >> 1;
+      const ym = (y0 + y1) >> 1;
+      const gz = wallPos - outwardSign * 2;
+      g.box(u0 + 1, y0 + 1, gz, u1 - 1, y1 - 1, gz, PAL.lanternWarm, MAT_LAMP);
       g.box(um, y0, wallPos, um, y1, wallPos, PAL.walnut);
+      g.box(u0, ym, wallPos, u1, ym, wallPos, PAL.walnut);
       panesRaw.push({
         cx: toX((u0 + u1) * 0.5),
         cy: toY((y0 + y1) * 0.5),
@@ -411,9 +409,13 @@ function buildBrewhouseBodyAndKettle(g, frames, isLod1, panesRaw, clothRaw) {
       g.box(xMin - 1, y0 - 2, u0 - 2, xMax + 1, y1 + 2, u1 + 2, PAL.warmStone);
       g.box(xOut0, y1 + 1, u0 - 3, xOut1, y1 + 3, u1 + 3, PAL.warmStone);
       g.box(xOut0, y0 - 3, u0 - 3, xOut1, y0 - 1, u1 + 3, PAL.brass, MAT_METAL);
-      g.clear(xMin - 2, y0, u0, xMax + 2, y1, u1);
+      g.clearBox(xMin - 2, y0, u0, xMax + 2, y1, u1);
       const um = (u0 + u1) >> 1;
+      const ym = (y0 + y1) >> 1;
+      const gx = wallPos - outwardSign * 2;
+      g.box(gx, y0 + 1, u0 + 1, gx, y1 - 1, u1 - 1, PAL.lanternWarm, MAT_LAMP);
       g.box(wallPos, y0, um, wallPos, y1, um, PAL.walnut);
+      g.box(wallPos, ym, u0, wallPos, ym, u1, PAL.walnut);
       panesRaw.push({
         cx: toX(wallPos + (outwardSign > 0 ? -1.5 : 1.5)),
         cy: toY((y0 + y1) * 0.5),
@@ -507,16 +509,20 @@ function buildSteppedGableRoofAndCarveFlue(g) {
   // Copper steam-vent ridge monitor running along the roof crest (`y = 145..154`)
   g.box(MID_X - 6, 144, PLAN_C + 18, MID_X + 6, 150, PLAN_D - 18, PAL.copperBurnished, MAT_METAL);
   g.box(MID_X - 8, 151, PLAN_C + 16, MID_X + 8, 153, PLAN_D - 16, PAL.brass, MAT_METAL);
+  g.box(MID_X - 4, 154, PLAN_C + 20, MID_X + 4, 155, PLAN_D - 20, PAL.copperDark, MAT_METAL);
+  g.box(MID_X - 1, 156, PLAN_C + 22, MID_X + 1, 160, PLAN_C + 24, PAL.brass, MAT_METAL);
+  g.box(MID_X - 1, 156, PLAN_D - 24, MID_X + 1, 160, PLAN_D - 22, PAL.brass, MAT_METAL);
 
   // Re-assert NE geothermal kiln chimney stack cleanly above roof
   g.box(111, 102, 23, 123, KILN_FLUE.topY, 35, basaltMasonry);
   g.box(110, KILN_FLUE.topY - 2, 22, 124, KILN_FLUE.topY, 36, PAL.copperBurnished, MAT_METAL);
 
-  // FINAL PASS: Carve the Geothermal Malt-Kiln Flue 100% unobstructed from hearth to open sky!
-  g.clear(KILN_FLUE.x0, 23, KILN_FLUE.z0, KILN_FLUE.x1, KILN_FLUE.topY + 4, KILN_FLUE.z1);
+  // FINAL PASS: Carve the Geothermal Malt-Kiln Flue and front (+Z) doorway 100% unobstructed
+  g.clearBox(KILN_FLUE.x0, 23, KILN_FLUE.z0, KILN_FLUE.x1, KILN_FLUE.topY + 4, KILN_FLUE.z1);
+  g.clearBox(MID_X - 13, 19, PLAN_D - 6, MID_X + 13, 55, PLAN_D + 8);
 }
 
-function _s2w6BaseBuild(id = entryId, ctx = {}) {
+export function build(id = entryId, ctx = {}) {
   const isLod1 = ctx.lodLevel === 1 || ctx.lod === 1;
   const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
   const frames = {
@@ -593,87 +599,3 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
 
   return h;
 }
-
-// [s2w6-upgrade] Pure-data Wave 6 interface upgrade (zero geometry rewrite)
-export const interactionSockets = Object.freeze([{"id":"sock_main_threshold_door","kind":"door","approachLocal":{"position":{"x":0,"y":0.125,"z":4.9063},"yaw":0},"contactLocal":{"position":{"x":0,"y":0.125,"z":4.0063},"yaw":0},"exitLocal":{"position":{"x":0,"y":0.125,"z":4.9063},"yaw":3.1416}},{"id":"sock_primary_work_station","kind":"station","approachLocal":{"position":{"x":-1.0303,"y":0.125,"z":0.1266},"yaw":3.1416},"contactLocal":{"position":{"x":-1.0303,"y":0.125,"z":-0.6234},"yaw":3.1416},"exitLocal":{"position":{"x":-1.0303,"y":0.125,"z":0.1266},"yaw":6.2832}},{"id":"sock_service_counter","kind":"counter","approachLocal":{"position":{"x":1.0303,"y":0.125,"z":1.1241},"yaw":3.1416},"contactLocal":{"position":{"x":1.0303,"y":0.125,"z":0.3741},"yaw":3.1416},"exitLocal":{"position":{"x":1.0303,"y":0.125,"z":1.1241},"yaw":6.2832}},{"id":"sock_supply_storage_chest","kind":"storage","approachLocal":{"position":{"x":1.0303,"y":0.125,"z":-0.0481},"yaw":3.1416},"contactLocal":{"position":{"x":1.0303,"y":0.125,"z":-0.7481},"yaw":3.1416},"exitLocal":{"position":{"x":1.0303,"y":0.125,"z":-0.0481},"yaw":6.2832}},{"id":"sock_hearth_lantern_light","kind":"light","approachLocal":{"position":{"x":0,"y":1.525,"z":0.65},"yaw":0},"contactLocal":{"position":{"x":0,"y":1.525,"z":0},"yaw":0},"exitLocal":{"position":{"x":0,"y":1.525,"z":0.65},"yaw":3.1416}},{"id":"sock_basin_water_draw","kind":"water","approachLocal":{"position":{"x":0,"y":0.725,"z":3.8063},"yaw":3.1416},"contactLocal":{"position":{"x":0,"y":0.725,"z":2.9563},"yaw":3.1416},"exitLocal":{"position":{"x":0,"y":0.725,"z":3.8063},"yaw":6.2832}}]);
-export const furnishingMeta = Object.freeze({ interactionSockets });
-export const atomicSpec = Object.freeze({"version":1,"ports":[{"id":"main_threshold_door","kind":"door","socket":"sock_main_threshold_door","at":[0,0.125,4.0063]},{"id":"primary_work_station","kind":"station","socket":"sock_primary_work_station","at":[-1.0303,0.125,-0.6234],"domain":"brewing"},{"id":"service_counter","kind":"counter","socket":"sock_service_counter","at":[1.0303,0.125,0.3741]},{"id":"supply_storage_chest","kind":"storage","socket":"sock_supply_storage_chest","at":[1.0303,0.125,-0.7481],"accepts":["goods","supplies"],"slots":12},{"id":"hearth_lantern_light","kind":"light","socket":"sock_hearth_lantern_light","at":[0,1.525,0]},{"id":"basin_water_draw","kind":"water","socket":"sock_basin_water_draw","at":[0,0.725,2.9563]}]});
-export const kineticParts = Object.freeze([]);
-const _S2W6_FLOORS = Object.freeze([0,1]);
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[10.6126,10.425,9.1126],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-2.0881,0.25,0],"yaw":0,"sizeM":[0.8,1.4,0.25],"options":["trim_standard","trim_weathered"]},{"id":"stair_plan_primary_f0_f1","kind":"stair","at":[-1.7898,0.25,0],"yaw":0,"sizeM":[0.93,3.2,3.27],"options":["stair_plan_primary_f0_f1_flight"]},{"id":"stair_plan_alt_f0_f1","kind":"stair","at":[-2.0881,0.25,0],"yaw":0,"sizeM":[0.93,3.2,3.27],"options":["stair_plan_alt_f0_f1_flight"]}],"variants":[{"id":"stair_plan_primary_f0_f1_flight","kind":"stair","widthM":0.85,"points":[[0,0,-1.15],[0,3,1.15]]},{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_lab_hall","floorId":0,"kind":"hall","x":-1.7898,"z":0,"hx":1.939,"hz":3.1588,"floorY":0.25,"ceiling":2.85},{"roomId":"f0_reagent_vault","floorId":0,"kind":"storage","x":1.979,"z":0,"hx":1.7498,"hz":3.1588,"floorY":0.25,"ceiling":2.85},{"roomId":"f1_observatory_loft","floorId":1,"kind":"storage","x":-1.7898,"z":0,"hx":1.939,"hz":3.1588,"floorY":3.25,"ceiling":3.25},{"roomId":"f1_study_chamber","floorId":1,"kind":"bedroom","x":1.979,"z":0,"hx":1.7498,"hz":3.1588,"floorY":3.25,"ceiling":3.25}],"connectors":[{"id":"door_plan_primary_f0","kind":"doorway","from":"f0_lab_hall","to":"f0_reagent_vault","points":[[-0.8203,0.25,0],[1.1041,0.25,0]]},{"id":"door_plan_primary_f1","kind":"doorway","from":"f1_observatory_loft","to":"f1_study_chamber","points":[[-0.8203,3.25,0],[1.1041,3.25,0]]},{"id":"stair_plan_primary_f0_f1","kind":"stair","from":"f0_lab_hall","to":"f1_observatory_loft"}],"targets":[{"id":"target_f0_lab_hall","kind":"room","at":[-1.7898,0.25,0]},{"id":"target_f0_reagent_vault","kind":"room","at":[1.979,0.25,0]},{"id":"target_f1_observatory_loft","kind":"room","at":[-1.7898,3.25,0]},{"id":"target_f1_study_chamber","kind":"room","at":[1.979,3.25,0]}],"parts":[{"id":"finish_trim","roomId":"f0_lab_hall"}]},{"id":"stair_plan_alt_f0_f1_flight","kind":"stair","widthM":0.85,"points":[[0,0,-1.15],[0,3,1.15]]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_lab_hall","floorId":0,"kind":"hall","x":-2.0881,"z":0,"hx":1.6407,"hz":3.1588,"floorY":0.25,"ceiling":2.85},{"roomId":"f0_reagent_vault","floorId":0,"kind":"storage","x":1.6807,"z":0,"hx":2.0482,"hz":3.1588,"floorY":0.25,"ceiling":2.85},{"roomId":"f1_observatory_loft","floorId":1,"kind":"storage","x":-2.0881,"z":0,"hx":1.6407,"hz":3.1588,"floorY":3.25,"ceiling":3.25},{"roomId":"f1_study_chamber","floorId":1,"kind":"bedroom","x":1.6807,"z":0,"hx":2.0482,"hz":3.1588,"floorY":3.25,"ceiling":3.25}],"connectors":[{"id":"door_plan_alt_f0","kind":"doorway","from":"f0_lab_hall","to":"f0_reagent_vault","points":[[-1.2677,0.25,0],[0.6566,0.25,0]]},{"id":"door_plan_alt_f1","kind":"doorway","from":"f1_observatory_loft","to":"f1_study_chamber","points":[[-1.2677,3.25,0],[0.6566,3.25,0]]},{"id":"stair_plan_alt_f0_f1","kind":"stair","from":"f0_lab_hall","to":"f1_observatory_loft"}],"targets":[{"id":"target_f0_lab_hall","kind":"room","at":[-2.0881,0.25,0]},{"id":"target_f0_reagent_vault","kind":"room","at":[1.6807,0.25,0]},{"id":"target_f1_observatory_loft","kind":"room","at":[-2.0881,3.25,0]},{"id":"target_f1_study_chamber","kind":"room","at":[1.6807,3.25,0]}],"parts":[{"id":"finish_trim","roomId":"f0_lab_hall"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
-export const fluidContainers = Object.freeze([{"id":"c3_ca_bld_geothermal_malt_brewhouse_basin","closedShell":true,"initialMass":0,"capacityL":240,"spillRimY":0.75,"allowedKinds":["water"],"ports":[{"id":"c3_ca_bld_geothermal_malt_brewhouse_basin_open_top","kind":"open_top","localPos":{"x":0,"y":0.75,"z":0},"normal":{"x":0,"y":1,"z":0},"radiusM":0.65}]}]);
-export function build(...args) {
-  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
-  const handle = _s2w6BaseBuild(...args);
-  if (handle && typeof handle === 'object') {
-    const layout = ctx?.layout;
-    const variantKey = layout?.variantKey ?? null;
-    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
-    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'finish_trim' && s?.variantId === 'trim_weathered');
-    if (altPlan || altTrim) {
-      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
-        ? handle.object3D.buffers
-        : Array.isArray(handle.buffers) && handle.buffers.length
-          ? handle.buffers
-          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
-      for (const b of bufs) {
-        if (b?.colors && b.colors.length >= 3) {
-          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
-          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
-          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
-          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
-          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
-          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
-          break;
-        }
-      }
-    }
-    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
-    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _S2W6_FLOORS;
-    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: 'enterable' });
-    handle.roomKit = roomKit;
-    handle.atomicSpec = atomicSpec;
-    if (Array.isArray(handle.glassPanes) && handle.glassPanes.length) {
-      handle.glassPanes = handle.glassPanes.map((gp) => {
-        const pos = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : [0, 1.5, 0]);
-        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : 0);
-        const rot = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7];
-        const tint = typeof gp.tint === 'number' && Number.isFinite(gp.tint) ? gp.tint : (typeof gp.color === 'number' && Number.isFinite(gp.color) ? gp.color : 0x8ea4a8);
-        return gp.opacity !== undefined ? { position: pos, rotation: rot, size: sz, tint, opacity: gp.opacity } : { position: pos, rotation: rot, size: sz, tint };
-      });
-    }
-    if (Array.isArray(handle.clothParts) && handle.clothParts.length) {
-      handle.clothParts = handle.clothParts.map((cp) => {
-        const pos = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : [0, 2.0, 0]);
-        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : 0);
-        const rot = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1];
-        const tint = typeof cp.tint === 'number' && Number.isFinite(cp.tint) ? cp.tint : (typeof cp.color === 'number' && Number.isFinite(cp.color) ? cp.color : 0x8b3a2e);
-        const out = { position: pos, rotation: rot, size: sz, tint };
-        if (cp.pin === 'top' || cp.pin === 'left') out.pin = cp.pin;
-        if (typeof cp.amplitude === 'number' && Number.isFinite(cp.amplitude)) out.amplitude = cp.amplitude;
-        if (typeof cp.phase === 'number' && Number.isFinite(cp.phase)) out.phase = cp.phase;
-        return out;
-      });
-    }
-    handle.interactionSockets = interactionSockets;
-    handle.furnishingMeta = Object.freeze({ ...(handle.furnishingMeta && typeof handle.furnishingMeta === 'object' ? handle.furnishingMeta : {}), interactionSockets });
-    if (Array.isArray(handle.kineticParts) && handle.kineticParts.length) {
-      const childNames = new Set((handle.object3D?.children ?? []).map((c) => c?.name).filter(Boolean));
-      const validModes = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator', 'wind']);
-      const validK = handle.kineticParts.filter((p) => p && typeof p.node === 'string' && validModes.has(p.mode) && childNames.has(p.node));
-      if (validK.length !== handle.kineticParts.length) {
-        handle.kineticMetadata = handle.kineticMetadata ?? handle.kineticParts;
-        handle.kineticParts = validK;
-      }
-    } else if (!Array.isArray(handle.kineticParts)) {
-      handle.kineticParts = kineticParts;
-    }
-    handle.fluidContainers = fluidContainers;
-    delete handle.waterLayout;
-    delete handle.waterFeatures;
-  }
-  return handle;
-}
-export const buildVisual = build;

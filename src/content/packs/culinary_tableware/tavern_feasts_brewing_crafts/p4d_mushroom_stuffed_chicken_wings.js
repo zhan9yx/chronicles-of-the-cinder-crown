@@ -193,7 +193,7 @@ function stampStuffedWing(g, cx, cz, zShift, pal, isLod1) {
  * glossy sweet-spicy glaze (`glazed_ceramic` + `translucent_crystal`), a
  * slender forged steel appetizer pick, and light rising steam wisps.
  */
-function buildDippingDishPickAndSteam(g, pal, isLod1) {
+function buildDippingDishAndPick(g, pal, isLod1) {
   // 1. Tiny dipping dish grounded flush at gy = 0 beside the platter (dx = 54, dz = 27)
   const dx0 = 54;
   const dz0 = 27;
@@ -241,20 +241,6 @@ function buildDippingDishPickAndSteam(g, pal, isLod1) {
     }
   }
 
-  // 3. Light curling translucent steam wisps rising above the hot wings (gy = 10..17)
-  const wisps = isLod1
-    ? [
-        [17, 11, 22], [18, 13, 22], [17, 15, 23],
-        [32, 11, 23], [33, 13, 23], [32, 15, 22],
-      ]
-    : [
-        [16, 10, 22], [17, 11, 22], [17, 12, 23], [18, 13, 23], [17, 14, 22], [18, 15, 22], [17, 16, 23],
-        [25, 10, 21], [26, 11, 21], [25, 12, 22], [26, 13, 22], [25, 14, 21], [26, 15, 21],
-        [33, 10, 23], [34, 11, 23], [33, 12, 22], [34, 13, 22], [33, 14, 23], [34, 15, 23],
-      ];
-  for (const [wx, wy, wz] of wisps) {
-    g.set(wx, wy, wz, pal.steamWisp(wx, wy, wz), 'translucent_crystal');
-  }
 }
 
 export function build(id = ASSET_ID, ctx = {}) {
@@ -291,7 +277,6 @@ export function build(id = ASSET_ID, ctx = {}) {
     steelMid: paint('metal', 0x9aa4b0),
     steelBright: paint('metal', 0xdce4ec),
 
-    steamWisp: paint('glaze', 0xedf5f7),
   };
 
   // 1. Oval dark-brown glazed stoneware platter grounded flush at gy = 0
@@ -303,8 +288,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   stampStuffedWing(g, 29, 22, -1, pal, isLod1);
   stampStuffedWing(g, 37, 22, 1, pal, isLod1);
 
-  // 3. Tiny sweet-spicy glaze dipping dish, steel appetizer pick & steam wisps
-  buildDippingDishPickAndSteam(g, pal, isLod1);
+  // 3. Tiny sweet-spicy glaze dipping dish, steel appetizer pick
+  buildDippingDishAndPick(g, pal, isLod1);
 
   const handle = finish(id, g, { ...ctx, lodLevel }, {
     spec,

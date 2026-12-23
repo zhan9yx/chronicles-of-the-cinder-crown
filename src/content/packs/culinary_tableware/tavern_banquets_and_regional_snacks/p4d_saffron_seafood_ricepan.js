@@ -299,35 +299,6 @@ function buildSeafoodAndLemons(g, pal, isLod1) {
   }
 }
 
-/**
- * Adds gentle curling translucent steam wisps rising above the sizzling paella
- * (`translucent_crystal`), simplified for LOD1.
- */
-function buildSteamWisps(g, pal, isLod1) {
-  const wisps = isLod1
-    ? [{ ox: CX, oz: CZ, h: 9, phase: 0.4 }]
-    : [
-        { ox: CX - 5, oz: CZ - 3, h: 13, phase: 0.0 },
-        { ox: CX + 4, oz: CZ + 4, h: 12, phase: 2.2 },
-        { ox: CX + 1, oz: CZ - 6, h: 11, phase: 4.1 },
-      ];
-
-  for (const w of wisps) {
-    for (let i = 0; i < w.h; i += 1) {
-      const y = 11 + i;
-      const x = w.ox + Math.round(Math.sin(i * 0.55 + w.phase) * 1.8);
-      const z = w.oz + Math.round(Math.cos(i * 0.48 + w.phase) * 1.5);
-      if (!inBounds(x, y, z)) continue;
-      if (i % 2 === 0 || i < 5) {
-        g.set(x, y, z, pal.steamMist(x, y, z), 'translucent_crystal');
-      }
-      if (!isLod1 && i >= 2 && i <= w.h - 4 && i % 3 === 0 && inBounds(x + 1, y, z)) {
-        g.set(x + 1, y, z, pal.steamMist(x + 1, y, z), 'translucent_crystal');
-      }
-    }
-  }
-}
-
 export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel >= 1;
@@ -359,7 +330,6 @@ export function build(id = ASSET_ID, ctx = {}) {
     lemonPith: paint('silk', 0xf7f2dc),
     lemonFlesh: paint('glaze', 0xfae673),
 
-    steamMist: paint('glaze', 0xf2f6fa),
   };
 
   // 1. Woven cork trivet grounded strictly flush at gy = 0
@@ -374,8 +344,6 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 4. Whole coral-red prawns, opened dark-blue mussels (`glazed_ceramic`), and lemon wedges
   buildSeafoodAndLemons(g, pal, isLod1);
 
-  // 5. Gentle rising translucent steam wisps (`translucent_crystal`)
-  buildSteamWisps(g, pal, isLod1);
 
   const handle = finish(id, g, { ...ctx, lodLevel }, {
     spec,

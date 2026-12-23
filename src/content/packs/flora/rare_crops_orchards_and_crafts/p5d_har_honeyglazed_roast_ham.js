@@ -186,16 +186,24 @@ function buildHoneyScoredRoastHam(g, pal) {
           const s = sampleHamCutFace(x, y, z, dy, dz, rNorm, pal);
           g.set(x, y, z, s.col, s.mat);
         } else if (rNorm >= 0.84) {
-          // Diamond-scored caramelized wildflower honey glaze crust (`glazed_ceramic`)
-          const diagA = (x + z + y) % 5 === 0;
-          const diagB = (x - z + y + 64) % 5 === 0;
-          const isCloveStud = diagA && diagB && dy > -1.5 && x >= 18 && x <= 36;
+          // Smooth cylindrical caramelized wildflower honey glaze scoring (`glazed_ceramic`)
+          const theta = Math.atan2(dz, dy);
+          const u = x * 0.62;
+          const v = theta * 6.8;
+          const fA = Math.abs((((u + v) % 4.6) + 4.6) % 4.6 - 2.3);
+          const fB = Math.abs((((u - v) % 4.6) + 4.6) % 4.6 - 2.3);
+          const onLineA = fA < 0.28;
+          const onLineB = fB < 0.28;
+          const nearLine = fA < 0.56 || fB < 0.56;
+          const isCloveStud = onLineA && onLineB && dy > -1.0 && x >= 18 && x <= 36;
           if (isCloveStud) {
             g.set(x, y, z, pal.cloveDark(x, y, z), 'matte_organic');
-          } else if (diagA || diagB) {
+          } else if (onLineA || onLineB) {
             g.set(x, y, z, pal.hamScoreDark(x, y, z), 'glazed_ceramic');
+          } else if (nearLine) {
+            g.set(x, y, z, pal.hamScoreMid(x, y, z), 'glazed_ceramic');
           } else {
-            const col = dy > 2.2 ? pal.hamGlazeHighlight(x, y, z) : pal.hamGlazeAmber(x, y, z);
+            const col = dy > 2.4 ? pal.hamGlazeHighlight(x, y, z) : pal.hamGlazeAmber(x, y, z);
             g.set(x, y, z, col, 'glazed_ceramic');
           }
         } else {
@@ -268,9 +276,9 @@ function buildSauceDishKnifeAndFork(g, pal) {
       if (r >= 4.1) {
         g.set(gx, 4, gz, pal.dishRim(gx, 4, gz), 'glazed_ceramic');
       } else if (r <= 3.7) {
-        // Glossy golden honey-mustard sauce (`glazed_ceramic`) with tiny mustard-seed flecks
-        const seed = ((gx * 5 + gz * 9) % 7) === 0;
-        g.set(gx, 4, gz, seed ? pal.cloveDark(gx, 4, gz) : pal.mustardGlaze(gx, 4, gz), seed ? 'glazed_amber' : 'glazed_ceramic');
+        // Glossy golden honey-mustard sauce (`glazed_ceramic`) with subtle toasted mustard-seed flecks
+        const seed = ((gx * 5 + gz * 9) % 11) === 0;
+        g.set(gx, 4, gz, seed ? pal.mustardSeed(gx, 4, gz) : pal.mustardGlaze(gx, 4, gz), seed ? 'glazed_amber' : 'glazed_ceramic');
       }
     }
   }
@@ -349,15 +357,16 @@ export function build(id = ASSET_ID, ctx = {}) {
     oakGrain: paint('timber', 0x7d552f),
     oakRim: paint('timber', 0xad7f4e),
 
-    hamScoreDark: paint('glaze', 0x4f1f0c),
-    hamGlazeAmber: paint('glaze', 0xb34c18),
-    hamGlazeHighlight: paint('glaze', 0xdb6e24),
+    hamScoreDark: paint('glaze', 0x8a3b18),
+    hamScoreMid: paint('glaze', 0xa64e1e),
+    hamGlazeAmber: paint('glaze', 0xc46424),
+    hamGlazeHighlight: paint('glaze', 0xdf8536),
     hamFatCream: paint('plaster', 0xf7ebd2),
     hamPinkMain: paint('plaster', 0xd97373),
     hamPinkLight: paint('plaster', 0xeb9b98),
     hamRoseDeep: paint('plaster', 0xbd5357),
 
-    cloveDark: paint('timber', 0x2e180c),
+    cloveDark: paint('timber', 0x452616),
     boneIvory: paint('plaster', 0xf0e6d2),
     boneMarrow: paint('plaster', 0xc2937c),
     frillWhite: paint('silk', 0xfaf8f2),
@@ -366,6 +375,7 @@ export function build(id = ASSET_ID, ctx = {}) {
     dishBase: paint('glaze', 0xede6d5),
     dishRim: paint('glaze', 0xb88644),
     mustardGlaze: paint('glaze', 0xe0a11b),
+    mustardSeed: paint('glaze', 0x9e6a18),
 
     handleWalnut: paint('timber', 0x3b2416),
     brassMain: paint('metal', 0xc49535),

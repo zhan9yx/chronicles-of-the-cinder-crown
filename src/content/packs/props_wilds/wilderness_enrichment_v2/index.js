@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/props_wilds/wilderness_enrichment_v2/index.js
- * Lazy zero-Three.js aggregation pack (`pack_wilderness_enrichment_v2`, 6 entries).
+ * Lazy zero-Three.js aggregation pack (`pack_wilderness_enrichment_v2`, 8 entries).
  */
 
 import {
@@ -16,6 +16,8 @@ import * as _m2 from './w24_wild_campfire_log_ring_kit.js';
 import * as _m3 from './w24_wild_explorer_canvas_tent.js';
 import * as _m4 from './w24_wild_heraldic_field_pavilion_tent.js';
 import * as _m5 from './w24_wild_ruined_archway_frame.js';
+import * as _m6 from './w24_node_copper_ore_vein.js';
+import * as _m7 from './w24_node_iron_ore_vein.js';
 
 export const PACK_ID = 'pack_wilderness_enrichment_v2';
 export const PACK_VERSION = '1.0.0';
@@ -47,6 +49,8 @@ const RAW_MODULES = Object.freeze([
   _m3,
   _m4,
   _m5,
+  _m6,
+  _m7,
 ]);
 
 const ENTRY_SPECS = Object.freeze([
@@ -55,7 +59,9 @@ const ENTRY_SPECS = Object.freeze([
   {"idx":2,"id":"mc_wild_campfire_log_ring_kit","name":"Wilderness Campfire Log Ring Kit","nameEn":"Wilderness Campfire Log Ring Kit","vs":0.02,"bounds":{"min":{"x":-1.85,"y":0,"z":-1.82},"max":{"x":1.85,"y":1.8,"z":1.82}},"materialKeys":["stone","timber","iron","brass"]},
   {"idx":3,"id":"mc_wild_explorer_canvas_tent","name":"Explorer Canvas Tent","nameEn":"Explorer Canvas Tent","vs":0.02,"bounds":{"min":{"x":-1.67,"y":0,"z":-1.83},"max":{"x":1.67,"y":2.3,"z":1.83}},"materialKeys":["stone","timber","iron","brass"]},
   {"idx":4,"id":"mc_wild_heraldic_field_pavilion_tent","name":"Heraldic Field Pavilion Tent","nameEn":"Heraldic Field Pavilion Tent","vs":0.03125,"bounds":{"min":{"x":-2.2344,"y":0,"z":-2.2344},"max":{"x":2.2344,"y":4.4063,"z":2.2344}},"materialKeys":["stone","timber","iron","brass"]},
-  {"idx":5,"id":"mc_wild_ruined_archway_frame","name":"Ruined Stone Archway Frame","nameEn":"Ruined Stone Archway Frame","vs":0.03125,"bounds":{"min":{"x":-2.1875,"y":0,"z":-1.1563},"max":{"x":2.1875,"y":3.75,"z":1.1563}},"materialKeys":["stone","timber","iron","brass"]}
+  {"idx":5,"id":"mc_wild_ruined_archway_frame","name":"Ruined Stone Archway Frame","nameEn":"Ruined Stone Archway Frame","vs":0.03125,"bounds":{"min":{"x":-2.1875,"y":0,"z":-1.1563},"max":{"x":2.1875,"y":3.75,"z":1.1563}},"materialKeys":["stone","timber","iron","brass"]},
+  {"idx":6,"id":"mc_node_copper_ore_vein","name":"Copper Ore Vein Outcrop","nameEn":"Copper Ore Vein Outcrop","vs":0.02,"bounds":{"min":{"x":-0.8,"y":0,"z":-0.625},"max":{"x":0.8,"y":1,"z":0.625}},"materialKeys":["stone","copper"]},
+  {"idx":7,"id":"mc_node_iron_ore_vein","name":"Iron Ore Vein Outcrop","nameEn":"Iron Ore Vein Outcrop","vs":0.02,"bounds":{"min":{"x":-0.825,"y":0,"z":-0.625},"max":{"x":0.825,"y":1.25,"z":0.625}},"materialKeys":["stone","iron"]}
 ]);
 
 function bindScopeDispose(handle, scope) {

@@ -1,4 +1,23 @@
 import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
+
+function _clearableWallFrame(g, face, plane) {
+  const f = wallFrame(g, face, plane);
+  const side = face === 'left' || face === 'right';
+  const sign = face === 'left' || face === 'rear' ? -1 : 1;
+  return (u0, v0, d0, u1, v1, d1, color, key) => {
+    if (color === 0) {
+      const p0 = side ? [plane + sign * d0, v0, u0] : [u0, v0, plane + sign * d0];
+      const p1 = side ? [plane + sign * d1, v1, u1] : [u1, v1, plane + sign * d1];
+      g.clearBox(
+        Math.min(p0[0], p1[0]), Math.min(p0[1], p1[1]), Math.min(p0[2], p1[2]),
+        Math.max(p0[0], p1[0]), Math.max(p0[1], p1[1]), Math.max(p0[2], p1[2])
+      );
+      return;
+    }
+    f(u0, v0, d0, u1, v1, d1, color, key);
+  };
+}
+
 import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c5_civ_masonry_sewer_sluice_gate_vault';
@@ -147,7 +166,7 @@ function stampStringcourse(stamp, u0, u1, y, stone, trim, darkStone) {
 }
 
 function stampArchedWindow(g, face, plane, uCenter, ySill, halfW, straightH, colors, paneRecords, isSide, barred = true) {
-  const stamp = wallFrame(g, face, plane);
+  const stamp = _clearableWallFrame(g, face, plane);
   const { stoneFlat, trim, darkStone, iron, wood } = colors;
   const springY = ySill + straightH;
   const totalH = straightH + halfW;
@@ -179,6 +198,12 @@ function stampArchedWindow(g, face, plane, uCenter, ySill, halfW, straightH, col
     key: trim,
   });
 
+  // Recessed warm emissive glazing behind bars/mullions (d=-3)
+  stamp(uCenter - halfW + 1, ySill + 1, -3, uCenter + halfW - 1, springY, -3, 0xffd57e, 'emissive_lamp');
+  for (let dx = -halfW + 1; dx <= halfW - 1; dx += 1) {
+    const arcY = Math.round(Math.sqrt(Math.max(0, (halfW - 1) * (halfW - 1) - dx * dx)));
+    if (arcY > 0) stamp(uCenter + dx, springY, -3, uCenter + dx, springY + arcY, -3, 0xffd57e, 'emissive_lamp');
+  }
   // Iron security bars or timber mullions
   const barMat = barred ? 'forged_metal' : undefined;
   const barCol = barred ? iron : wood;
@@ -397,7 +422,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   // =========================================================================
   // 3. FRONT FACADE (z = D_WALL = 148): Megalithic Vault Arch, Iron Grille, Story 2 Gatehouse Entry
   // =========================================================================
-  const frontWall = wallFrame(g, 'front', D_WALL);
+  const frontWall = _clearableWallFrame(g, 'front', D_WALL);
 
   // Massive stepped masonry buttress piers framing the sluice vault (grounded solid to gy = 0)
   for (const px of [A + 8, MID - 28, MID + 28, B - 8]) {
@@ -477,7 +502,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
   // =========================================================================
   // 4. REAR FACADE (z = C = 28): Through-Vault Outflow Arch, Iron Grille, Cantilevered Iron Catwalk, Downspouts
   // =========================================================================
-  const rearWall = wallFrame(g, 'rear', C);
+  const rearWall = _clearableWallFrame(g, 'rear', C);
 
   for (const px of [A + 8, MID - 28, MID + 28, B - 8]) {
     g.box(px - 4, 0, C - 6, px + 4, GRADE + 2, C + 2, colors.foundation);
@@ -532,7 +557,7 @@ function _s2w6BaseBuild(id = entryId, ctx = {}) {
 
   for (const face of ['left', 'right']) {
     const plane = face === 'left' ? A : B;
-    const sWall = wallFrame(g, face, plane);
+    const sWall = _clearableWallFrame(g, face, plane);
 
     stampStringcourse(sWall, C + 2, D_WALL - 2, FLOOR2_Y - 2, colors.stoneFlat, colors.trim, colors.darkStone);
     stampStringcourse(sWall, C + 2, D_WALL - 2, PLATE - 4, colors.upperStone, colors.trim, colors.darkStone);
@@ -670,23 +695,32 @@ export function build(...args) {
     handle.atomicSpec = atomicSpec;
     if (Array.isArray(handle.glassPanes) && handle.glassPanes.length) {
       handle.glassPanes = handle.glassPanes.map((gp) => {
-        const pos = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : [0, 1.5, 0]);
-        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : 0);
-        const rot = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7];
+        const rawP = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : (Array.isArray(gp.center) ? gp.center : (Array.isArray(gp.origin) ? gp.origin : (Number.isFinite(gp.cx) && Number.isFinite(gp.cy) && Number.isFinite(gp.cz) ? [gp.cx, gp.cy, gp.cz] : (Number.isFinite(gp.x) && Number.isFinite(gp.y) && Number.isFinite(gp.z) ? [gp.x, gp.y, gp.z] : [0, 1.5, 0])))));
+        const pos = [0, 1, 2].map((i) => (Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 1.5 : 0)));
+        const nrm = Array.isArray(gp.normal) && gp.normal.length >= 3 ? gp.normal : null;
+        const s3 = Array.isArray(gp.size) && gp.size.length === 3 ? gp.size : null;
+        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : (gp.axis === 'x' ? Math.PI / 2 : (nrm && (nrm[0] || nrm[2]) ? Math.atan2(nrm[0], nrm[2]) : (s3 && s3[0] <= s3[1] && s3[0] <= s3[2] ? Math.PI / 2 : 0))));
+        const rawR = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
+        const rot = [0, 1, 2].map((i) => (Number.isFinite(rawR[i]) ? rawR[i] : 0));
+        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : (s3 ? (s3[2] <= s3[0] && s3[2] <= s3[1] ? [s3[0], s3[1]] : (s3[0] <= s3[1] && s3[0] <= s3[2] ? [s3[2], s3[1]] : [s3[0], s3[2]])) : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7]);
         const tint = typeof gp.tint === 'number' && Number.isFinite(gp.tint) ? gp.tint : (typeof gp.color === 'number' && Number.isFinite(gp.color) ? gp.color : 0x8ea4a8);
         return gp.opacity !== undefined ? { position: pos, rotation: rot, size: sz, tint, opacity: gp.opacity } : { position: pos, rotation: rot, size: sz, tint };
       });
     }
     if (Array.isArray(handle.clothParts) && handle.clothParts.length) {
       handle.clothParts = handle.clothParts.map((cp) => {
-        const pos = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : [0, 2.0, 0]);
-        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : 0);
-        const rot = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1];
+        const rawP = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : (Array.isArray(cp.center) ? cp.center : (Array.isArray(cp.origin) ? cp.origin : (Number.isFinite(cp.cx) && Number.isFinite(cp.cy) && Number.isFinite(cp.cz) ? [cp.cx, cp.cy, cp.cz] : (Number.isFinite(cp.x) && Number.isFinite(cp.y) && Number.isFinite(cp.z) ? [cp.x, cp.y, cp.z] : [0, 2.0, 0])))));
+        const pos = [0, 1, 2].map((i) => (Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 2.0 : 0)));
+        const nrm = Array.isArray(cp.normal) && cp.normal.length >= 3 ? cp.normal : null;
+        const s3 = Array.isArray(cp.size) && cp.size.length === 3 ? cp.size : null;
+        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : (cp.axis === 'x' ? Math.PI / 2 : (nrm && (nrm[0] || nrm[2]) ? Math.atan2(nrm[0], nrm[2]) : (s3 && s3[0] <= s3[1] && s3[0] <= s3[2] ? Math.PI / 2 : 0))));
+        const rawR = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
+        const rot = [0, 1, 2].map((i) => (Number.isFinite(rawR[i]) ? rawR[i] : 0));
+        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : (s3 ? (s3[2] <= s3[0] && s3[2] <= s3[1] ? [s3[0], s3[1]] : (s3[0] <= s3[1] && s3[0] <= s3[2] ? [s3[2], s3[1]] : [s3[0], s3[2]])) : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1]);
         const tint = typeof cp.tint === 'number' && Number.isFinite(cp.tint) ? cp.tint : (typeof cp.color === 'number' && Number.isFinite(cp.color) ? cp.color : 0x8b3a2e);
         const out = { position: pos, rotation: rot, size: sz, tint };
-        if (cp.pin === 'top' || cp.pin === 'left') out.pin = cp.pin;
+        const pin = cp.pin ?? cp.pinnedEdge;
+        if (pin === 'top' || pin === 'left') out.pin = pin;
         if (typeof cp.amplitude === 'number' && Number.isFinite(cp.amplitude)) out.amplitude = cp.amplitude;
         if (typeof cp.phase === 'number' && Number.isFinite(cp.phase)) out.phase = cp.phase;
         return out;

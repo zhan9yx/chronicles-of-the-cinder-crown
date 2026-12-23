@@ -65,7 +65,7 @@ const HUB_Y = 149;
 const HUB_Z = 116;
 
 const MAT_METAL = 'forged_metal';
-const MAT_GLASS = 'emissive_glass';
+const MAT_GLASS = 'emissive_lamp';
 const MAT_LAMP = 'emissive_lamp';
 
 export const facadePlan = Object.freeze({
@@ -206,23 +206,23 @@ function safeBox(g, x0, y0, z0, x1, y1, z1, col, mat) {
 
 function makePainters() {
   return {
-    plinthDark: paint('ashlar', 0x484d47),
+    plinthDark: paint('ashlar', 0x484d47, { courseH: 16, blockW: 36, mortar: false, variance: 0.015 }),
     plinthMid: 0x5c615b,
     plinthCap: 0x737870,
     mossPlinth: 0x547049,
     mossDark: 0x3b5734,
-    stoneAshlar: paint('ashlar', 0xd6cfc0),
+    stoneAshlar: paint('ashlar', 0xd6cfc0, { courseH: 18, blockW: 40, mortar: false, variance: 0.015 }),
     stoneFlat: 0xd6cfc0,
     stoneWarm: 0xe6e0d0,
     stoneShadow: 0xbcb5a4,
-    plaster: paint('plaster', 0xe6e0d0),
+    plaster: paint('plaster', 0xe6e0d0, { variance: 0.015 }),
     plasterMid: 0xc9c2b0,
     quoin: 0x8b9188,
     quoinDark: 0x6f756d,
     cornice: 0x9ea39b,
     millstoneLight: 0x949990,
     millstoneDark: 0x656b63,
-    timber: paint('timber', 0x5e442e),
+    timber: paint('timber', 0x5e442e, { plankW: 10, plankLen: 44, variance: 0.02 }),
     timberFlat: 0x5e442e,
     timberDark: 0x453120,
     timberLight: 0x7d5d3f,
@@ -230,7 +230,7 @@ function makePainters() {
     plankB: 0x997f5c,
     floorStoneA: 0x8c8a80,
     floorStoneB: 0x73756c,
-    shingle: paint('tile', 0x5c4738),
+    shingle: paint('tile', 0x5c4738, { courseH: 14, blockW: 28, mortar: false, variance: 0.015 }),
     shingleAlt: 0x705745,
     roofRidge: 0x8f7258,
     shutter: 0x466b53,
@@ -250,7 +250,7 @@ function makePainters() {
     brass: paint('metal', 0xb3914d),
     brassFlat: 0xb3914d,
     glass: 0x93c4d1,
-    glassWarm: 0xe6c88a,
+    glassWarm: 0xffd07a,
     lamp: 0xffc754,
   };
 }
@@ -424,7 +424,7 @@ function stampMullionedWindow(g, face, plane, uCenter, vBottom, halfW, height, P
         const x = side ? plane + sign * d : u;
         const z = side ? u : plane + sign * d;
         if (x >= 0 && x < g.dimX && v >= 0 && v < g.dimY && z >= 0 && z < g.dimZ) {
-          g.set(x, v, z, 0);
+          g.clear(x, v, z);
         }
       }
     }
@@ -1351,23 +1351,32 @@ export function build(...args) {
     handle.atomicSpec = atomicSpec;
     if (Array.isArray(handle.glassPanes) && handle.glassPanes.length) {
       handle.glassPanes = handle.glassPanes.map((gp) => {
-        const pos = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : [0, 1.5, 0]);
-        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : 0);
-        const rot = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7];
+        const rawP = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : (Array.isArray(gp.center) ? gp.center : (Array.isArray(gp.origin) ? gp.origin : (Number.isFinite(gp.cx) && Number.isFinite(gp.cy) && Number.isFinite(gp.cz) ? [gp.cx, gp.cy, gp.cz] : (Number.isFinite(gp.x) && Number.isFinite(gp.y) && Number.isFinite(gp.z) ? [gp.x, gp.y, gp.z] : [0, 1.5, 0])))));
+        const pos = [0, 1, 2].map((i) => (Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 1.5 : 0)));
+        const nrm = Array.isArray(gp.normal) && gp.normal.length >= 3 ? gp.normal : null;
+        const s3 = Array.isArray(gp.size) && gp.size.length === 3 ? gp.size : null;
+        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : (gp.axis === 'x' ? Math.PI / 2 : (nrm && (nrm[0] || nrm[2]) ? Math.atan2(nrm[0], nrm[2]) : (s3 && s3[0] <= s3[1] && s3[0] <= s3[2] ? Math.PI / 2 : 0))));
+        const rawR = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
+        const rot = [0, 1, 2].map((i) => (Number.isFinite(rawR[i]) ? rawR[i] : 0));
+        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : (s3 ? (s3[2] <= s3[0] && s3[2] <= s3[1] ? [s3[0], s3[1]] : (s3[0] <= s3[1] && s3[0] <= s3[2] ? [s3[2], s3[1]] : [s3[0], s3[2]])) : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7]);
         const tint = typeof gp.tint === 'number' && Number.isFinite(gp.tint) ? gp.tint : (typeof gp.color === 'number' && Number.isFinite(gp.color) ? gp.color : 0x8ea4a8);
         return gp.opacity !== undefined ? { position: pos, rotation: rot, size: sz, tint, opacity: gp.opacity } : { position: pos, rotation: rot, size: sz, tint };
       });
     }
     if (Array.isArray(handle.clothParts) && handle.clothParts.length) {
       handle.clothParts = handle.clothParts.map((cp) => {
-        const pos = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : [0, 2.0, 0]);
-        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : 0);
-        const rot = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1];
+        const rawP = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : (Array.isArray(cp.center) ? cp.center : (Array.isArray(cp.origin) ? cp.origin : (Number.isFinite(cp.cx) && Number.isFinite(cp.cy) && Number.isFinite(cp.cz) ? [cp.cx, cp.cy, cp.cz] : (Number.isFinite(cp.x) && Number.isFinite(cp.y) && Number.isFinite(cp.z) ? [cp.x, cp.y, cp.z] : [0, 2.0, 0])))));
+        const pos = [0, 1, 2].map((i) => (Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 2.0 : 0)));
+        const nrm = Array.isArray(cp.normal) && cp.normal.length >= 3 ? cp.normal : null;
+        const s3 = Array.isArray(cp.size) && cp.size.length === 3 ? cp.size : null;
+        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : (cp.axis === 'x' ? Math.PI / 2 : (nrm && (nrm[0] || nrm[2]) ? Math.atan2(nrm[0], nrm[2]) : (s3 && s3[0] <= s3[1] && s3[0] <= s3[2] ? Math.PI / 2 : 0))));
+        const rawR = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
+        const rot = [0, 1, 2].map((i) => (Number.isFinite(rawR[i]) ? rawR[i] : 0));
+        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : (s3 ? (s3[2] <= s3[0] && s3[2] <= s3[1] ? [s3[0], s3[1]] : (s3[0] <= s3[1] && s3[0] <= s3[2] ? [s3[2], s3[1]] : [s3[0], s3[2]])) : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1]);
         const tint = typeof cp.tint === 'number' && Number.isFinite(cp.tint) ? cp.tint : (typeof cp.color === 'number' && Number.isFinite(cp.color) ? cp.color : 0x8b3a2e);
         const out = { position: pos, rotation: rot, size: sz, tint };
-        if (cp.pin === 'top' || cp.pin === 'left') out.pin = cp.pin;
+        const pin = cp.pin ?? cp.pinnedEdge;
+        if (pin === 'top' || pin === 'left') out.pin = pin;
         if (typeof cp.amplitude === 'number' && Number.isFinite(cp.amplitude)) out.amplitude = cp.amplitude;
         if (typeof cp.phase === 'number' && Number.isFinite(cp.phase)) out.phase = cp.phase;
         return out;

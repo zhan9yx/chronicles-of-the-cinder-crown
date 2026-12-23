@@ -880,3 +880,6 @@ export const WORKSHOP_CATALOG_SPECS = Object.freeze([
     }),
   }),
 ]);
+
+// Wave-26E gate upgrades (workshopCatalogSpecs 10)
+export const WAVE26E_ENTRY_OVERRIDES = Object.freeze({"c11_mch_four_vat_stepped_dyeworks": {"fluidContainers": [{"id": "dye_vats_4", "closedShell": true, "initialVolumeLiters": 0, "initialMass": 0, "capacityLiters": 240}]}, "c11_mch_treadle_shuttle_loom": {}, "c11_mch_two_tier_jacquard_loom": {}, "c11_mch_water_driven_rip_sawmill": {}, "c11_mch_bamboo_screen_paper_vat": {"fluidContainers": [{"id": "paper_vat", "closedShell": true, "initialVolumeLiters": 0, "initialMass": 0, "capacityLiters": 110}]}, "c11_mch_gem_cutting_water_bench": {"fluidContainers": [{"id": "cooling_drip_tray", "closedShell": true, "initialVolumeLiters": 0, "initialMass": 0, "capacityLiters": 20}]}, "c11_mch_leather_tanning_tumbler": {"vs_from": 0.025, "vs_to": 0.02}, "c11_mch_olive_stone_edge_press": {}, "c11_mch_sheet_metal_flattener": {"vs_from": 0.025, "vs_to": 0.02}, "c11_mch_twin_gear_bellows_forge": {}});

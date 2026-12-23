@@ -1,14 +1,13 @@
 /**
  * @file src/content/packs/wardrobe/wave9c_v2/c2_ward_upper_morningstar_brocade_doublet.js
- * Wave-9C V2 Handcrafted Upper Outfit (G-OPT1): Morningstar Brocade Doublet.
- * Tailored hourglass torso, sloped shoulder yoke fused to mandarin collar, puffed paned sleeves, brass buttons.
- * Zero three imports. Lazy build export. Zero U+00B7/emoji.
+ * Wave-27A Hero V3 Upper Outfit (L2): Morningstar Brocade Doublet.
+ * Tailored hourglass royal doublet with diamond brocade weave, tabbed peplum,
+ * crimson-lined split mandarin collar, gold button placket, and puffed paned sleeves.
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
-  makeScaledPaint,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
   normalizeHexNumber,
@@ -18,37 +17,43 @@ import {
 
 const ENTRY_ID = 'c2_ward_upper_morningstar_brocade_doublet';
 const VS = 0.01;
-const SHELL_OFFSET_M = 0.024;
-const MATERIAL_KEYS = Object.freeze(['silk', 'fabric', 'brass']);
-const PROTECTED = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const LYR = 2;
+const CLEAR = 0.024;
+const DOUBLET_MATS = Object.freeze(['silk', 'fabric', 'brass']);
+const KEEP_ZONES = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: ENTRY_ID,
   entryId: ENTRY_ID,
   label: 'Morningstar Brocade Doublet',
   labelZh: '晨星织锦紧身上衣',
   hostSlot: 'upper_outfit',
   slot: 'upper_outfit',
+  mountSlot: 'outer_top',
   mountSlots: Object.freeze(['outer_top']),
-  layer: 2,
+  layer: LYR,
   layerToken: 'L2',
-  shellOffsetMeters: SHELL_OFFSET_M,
-  clearanceM: SHELL_OFFSET_M,
+  shellOffsetMeters: CLEAR,
+  clearanceM: CLEAR,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
   voxelSizeMeters: VS,
   materialId: 'silk',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R']),
+  requiredBones: Object.freeze([
+    'pelvis', 'spine', 'chest',
+    'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R',
+  ]),
   requiredSockets: Object.freeze([]),
-  coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
-  preserveMask: PROTECTED,
+  coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'PELVIS', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
+  preserveMask: KEEP_ZONES,
   declaredOpenings: Object.freeze(['neck', 'armhole.L', 'armhole.R', 'cuff.L', 'cuff.R', 'hem']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
-  clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/wardrobe/mastercraftPart1.js',
 });
 
@@ -56,90 +61,301 @@ export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
 function brocadePalette(opts) {
   const src = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
-  const navy = normalizeHexNumber(src.primary, 0x1e2c48);
-  const crimson = normalizeHexNumber(src.secondary, 0x822432);
-  const gold = normalizeHexNumber(src.metal, 0xe0b24d);
+  const navy = normalizeHexNumber(src.primary, 0x1f2f4e);
+  const crimson = normalizeHexNumber(src.secondary, 0x842533);
+  const gold = normalizeHexNumber(src.metal, 0xe0b44e);
+  const cream = normalizeHexNumber(src.accent, 0xe6dfd0);
   return {
     primary: hexNumberToString(navy),
     secondary: hexNumberToString(crimson),
-    accent: hexNumberToString(gold),
+    accent: hexNumberToString(cream),
     metal: hexNumberToString(gold),
-    leather: hexNumberToString(normalizeHexNumber(src.leather, 0x2f1e18)),
-    hex: { navy, crimson, gold, navyDeep: scaleLinearHex(navy, 0.6) },
+    h: {
+      navy,
+      navyHi: scaleLinearHex(navy, 1.24),
+      navyDk: scaleLinearHex(navy, 0.66),
+      navyDeep: scaleLinearHex(navy, 0.50),
+      crimson,
+      crimsonHi: scaleLinearHex(crimson, 1.22),
+      crimsonDk: scaleLinearHex(crimson, 0.68),
+      gold,
+      goldHi: scaleLinearHex(gold, 1.22),
+      goldDk: scaleLinearHex(gold, 0.72),
+      cream,
+      creamDk: scaleLinearHex(cream, 0.84),
+    },
   };
 }
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = brocadePalette(o);
+function diamondBrocade(x, y, h, isBack) {
+  const p = Math.abs(((x + y) % 6 + 6) % 6 - 3);
+  const q = Math.abs(((x - y) % 6 + 6) % 6 - 3);
+  if (p + q === 3) return h.navyHi;
+  if (p + q === 0) return h.goldDk;
+  return isBack ? h.navyDk : h.navy;
+}
 
-  const g = new VoxelCraftGrid(70, 68, 44, { voxelSizeMeters: VS, materialKeys: MATERIAL_KEYS });
-  const pNavy = makeScaledPaint('silk', pal.hex.navy, VS, { blendBase: 0.45 });
-  const pDeep = makeScaledPaint('silk', pal.hex.navyDeep, VS, { blendBase: 0.48 });
-  const pCrim = makeScaledPaint('silk', pal.hex.crimson, VS, { blendBase: 0.40 });
-  const pGold = makeScaledPaint('metal', pal.hex.gold, VS, { blendBase: 0.28 });
+function sgnBound(side) {
+  return side < 0 ? -13 : 12;
+}
 
-  const cx = 35;
-  const cz = 22;
-  const plot = (x, y, z, col, m = 1) => {
-    const ix = Math.round(x);
-    const iy = Math.round(y);
-    const iz = Math.round(z);
-    if (ix >= 2 && ix < 68 && iy >= 2 && iy < 66 && iz >= 2 && iz < 42) g.set(ix, iy, iz, col, m);
+function assembleDoubletShell(pal) {
+  const h = pal.h;
+  const voxels = new Map();
+  const emit = (x, y, z, color, material, bone, region) => {
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    const zi = Math.round(z);
+    voxels.set(`${xi},${yi},${zi}`, { x: xi, y: yi, z: zi, color: color & 0xffffff, material, bone, region });
   };
 
-  // Tailored hourglass doublet body with sloped shoulder yoke fused cleanly into mandarin collar
-  for (let y = 6; y <= 60; y += 1) {
-    const isPeplum = y <= 14;
-    const isYoke = y >= 50 && y <= 55;
-    const isCollar = y > 55;
-    const hourglass = y < 22 ? 1.0 + (22 - y) * 0.015 : (y < 36 ? 0.94 + Math.abs(y - 26) * 0.008 : 1.0 + (y - 36) * 0.012);
-    const baseRx = 16.4 * (y < 50 ? hourglass : 1.168);
-    const baseRz = 12.2 * (y < 50 ? hourglass : 1.168);
-    const yokeT = isYoke ? (y - 50) / 5 : 0;
-    const rx = isCollar ? 9.4 : (isYoke ? baseRx * (1 - yokeT) + 9.4 * yokeT : 16.4 * hourglass);
-    const rz = isCollar ? 8.6 : (isYoke ? baseRz * (1 - yokeT) + 8.6 * yokeT : 12.2 * hourglass);
-    const innerThick = isYoke ? 3.2 : 2.1;
+  // Torso segments: pelvis peplum (86..98), spine waist (99..115), chest doublet + mandarin collar (116..151)
+  for (let y = 86; y <= 151; y += 1) {
+    let bone = 'chest';
+    let rx = 21.2;
+    let rz = 13.4;
+    let cz = -0.8;
+    let wall = 1.6;
+    let exp = 2.8;
+    if (y <= 98) {
+      bone = 'pelvis';
+      const f = (98 - y) / 12;
+      rx = 18.8 + f * 2.4;
+      rz = 11.4 + f * 1.6;
+      cz = -1.0;
+      wall = 1.5;
+    } else if (y <= 115) {
+      bone = 'spine';
+      const f = (y - 99) / 16;
+      rx = 17.8 + f * 1.4;
+      rz = 11.4 + f * 0.9;
+      cz = -1.0;
+      wall = 1.5;
+    } else if (y <= 122) {
+      const f = (y - 116) / 6;
+      rx = 19.4 + f * 1.6;
+      rz = 12.0 + f * 1.2;
+    } else if (y <= 136) {
+      rx = 21.4;
+      rz = 13.6;
+    } else if (y <= 143) {
+      const f = (y - 136) / 7;
+      rx = 21.4 * (1 - f) + 17.6 * f;
+      rz = 13.6 * (1 - f) + 11.4 * f;
+      cz = -0.8 - f * 0.8;
+      wall = 1.6;
+    } else if (y <= 145) {
+      const f = (y - 143) / 2;
+      rx = 17.6 * (1 - f) + 12.8 * f;
+      rz = 11.4 * (1 - f) + 8.6 * f;
+      cz = -1.6 - f * 1.0;
+      wall = 1.5;
+    } else {
+      rx = 11.6;
+      rz = 7.4;
+      cz = -3.4;
+      wall = 1.4;
+      exp = 2.2;
+    }
 
-    for (let z = Math.floor(cz - rz - 2); z <= Math.ceil(cz + rz + 2); z += 1) {
-      for (let x = Math.floor(cx - rx - 2); x <= Math.ceil(cx + rx + 2); x += 1) {
-        const dx = x - cx;
+    for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
+      for (let x = Math.floor(-0.5 - rx - 1); x <= Math.ceil(-0.5 + rx + 1); x += 1) {
+        const dx = x + 0.5;
         const dz = z - cz;
-        const qO = (dx / rx) ** 2 + (dz / rz) ** 2;
-        const qI = (dx / Math.max(2, rx - innerThick)) ** 2 + (dz / Math.max(2, rz - innerThick)) ** 2;
-        if (qO > 1.0 || qI < 1.0) continue;
+        const qo = (Math.abs(dx) / rx) ** exp + (Math.abs(dz) / rz) ** exp;
+        const irx = Math.max(2, rx - wall);
+        const irz = Math.max(2, rz - wall);
+        const qi = (Math.abs(dx) / irx) ** exp + (Math.abs(dz) / irz) ** exp;
+        if (qo > 1.0 || qi < 1.0) continue;
 
-        if (isPeplum && y < 10 && Math.abs(Math.sin(Math.atan2(dz, dx) * 4)) < 0.28) continue;
-        if (isCollar && y >= 59 && qI > 0.72) continue;
+        const region = bone === 'pelvis' ? 'PELVIS' : bone === 'spine' ? 'ABDOMEN' : (dz < 0 ? 'BACK' : 'CHEST');
 
-        if (dz > 0 && Math.abs(dx) <= 1.2 && y >= 16 && y <= 57) {
-          const isBtn = y % 5 === 0;
-          plot(x, y, z + (isBtn ? 1 : 0), isBtn ? pGold(x, y, z) : pCrim(x, y, z), isBtn ? 3 : 2);
+        if (bone === 'pelvis' && y <= 92) {
+          if (dz > 1.5 && dx > 0) continue;
+          const ang = Math.atan2(dz, dx);
+          if (Math.abs(Math.sin(ang * 4.0)) < 0.18) continue;
+        }
+        if (y >= 142 && dz > 1.0 && Math.abs(dx) <= 3.6) continue;
+        if (y <= 149 && y >= 143 && z > -7 && z < 6.5 && Math.abs(dx) < 18.5) continue;
+        if (y >= 119 && y <= 145 && Math.abs(dx) >= rx - 3.6 && Math.abs(dz) <= 7.8) continue;
+
+        if (y >= 146 && qi < 1.32) {
+          emit(x, y, z, y === 151 ? h.goldHi : (y % 2 === 0 ? h.crimsonHi : h.crimson), y === 151 ? 'brass' : 'silk', bone, region);
           continue;
         }
-        const isPiping = y === 15 || y === 55 || (isPeplum && y === 10);
-        plot(x, y, z, isPiping ? pGold(x, y, z) : (Math.abs(Math.sin(y * 0.4) * Math.cos(x * 0.4)) > 0.55 ? pDeep(x, y, z) : pNavy(x, y, z)), isPiping ? 3 : 1);
+        if (y === 151 || y === 86 || (bone === 'pelvis' && y === 98)) {
+          emit(x, y, z, h.gold, 'brass', bone, region);
+          continue;
+        }
+        if (y >= 99 && y <= 103) {
+          const isClasp = dz > 4 && Math.abs(dx) <= 2.2 && y >= 100 && y <= 102;
+          emit(x, y, z, isClasp ? h.goldHi : (y === 101 ? h.crimsonHi : h.crimson), isClasp ? 'brass' : 'silk', bone, region);
+          continue;
+        }
+        if (dz > 3 && Math.abs(dx) <= 1.6 && y >= 104 && y <= 141) {
+          const isBtn = y % 4 === 0;
+          emit(x, y, z, isBtn ? h.goldHi : h.crimsonDk, isBtn ? 'brass' : 'silk', bone, region);
+          continue;
+        }
+        const onCourtTrim = dz > 2 && y >= 108 && y <= 140 && Math.abs(Math.abs(dx) - (y - 108) * 0.42 - 2.5) < 0.8;
+        if (onCourtTrim) {
+          emit(x, y, z, h.gold, 'brass', bone, region);
+          continue;
+        }
+        const col = diamondBrocade(x, y, h, dz < 0);
+        emit(x, y, z, col, col === h.goldDk ? 'brass' : 'silk', bone, region);
       }
     }
   }
 
-  // Puffed upper shoulder heads tapering cleanly into fitted buttoned cuffs
-  for (const sgn of [-1, 1]) {
-    for (let s = 0; s <= 34; s += 1) {
-      const f = s / 34;
-      const sx = cx + sgn * (16.5 + f * 12.6);
-      const sy = 50.0 - (f ** 1.12) * 32.0;
-      const sz = cz + (f < 0.4 ? -f * 2.5 : (f - 0.4) * 5.0);
-      const puff = f < 0.3 ? 6.8 + Math.sin((f / 0.3) * Math.PI) * 1.4 : 5.4 - (f - 0.3) * 2.0;
-      const isPane = f < 0.32 && (Math.floor(s / 2) % 2 === 0);
-      for (let a = 0; a < 36; a += 1) {
-        const ang = (a / 36) * Math.PI * 2;
-        const px = sx + Math.cos(ang) * puff * 0.72;
-        const py = sy + Math.cos(ang) * puff * 0.70;
-        const pz = sz + Math.sin(ang) * puff;
-        const col = f > 0.9 ? pGold(px, py, pz) : (isPane && a % 6 === 0 ? pCrim(px, py, pz) : pNavy(px, py, pz));
-        plot(px, py, pz, col, f > 0.9 ? 3 : (isPane ? 2 : 1));
+  // Iconic puffed paned shoulder heads tapering to fitted buttoned cuffs + cream ruffles
+  for (const side of [-1, 1]) {
+    const shBone = side < 0 ? 'shoulder.L' : 'shoulder.R';
+    const uaBone = side < 0 ? 'upperArm.L' : 'upperArm.R';
+    const faBone = side < 0 ? 'forearm.L' : 'forearm.R';
+    const rU = side < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
+    const rF = side < 0 ? 'FOREARM_L' : 'FOREARM_R';
+
+    // Puffed shoulder cap (shoulder.L/R)
+    for (let y = 144; y <= 147; y += 1) {
+      const xSpan = y >= 146
+        ? (side < 0 ? [-22, sgnBound(side)] : [sgnBound(side), 21])
+        : y === 145
+          ? (side < 0 ? [-24, -15] : [14, 23])
+          : (side < 0 ? [-26, -24] : [23, 25]);
+      for (let x = xSpan[0]; x <= xSpan[1]; x += 1) {
+        for (let z = -10; z <= 6; z += 1) {
+          if (y === 144 && Math.abs(x) <= 22 && z >= -7 && z <= 4) continue;
+          const pane = (Math.round(z) & 2) === 0;
+          const col = y === 144 ? h.gold : pane ? h.crimsonHi : h.navyHi;
+          emit(x, y, z, col, y === 144 ? 'brass' : 'silk', shBone, rU);
+        }
+      }
+    }
+    // Bridge puffed shoulder cap to upperArm sleeve & rear chest yoke
+    for (let y = 138; y <= 145; y += 1) {
+      const bx = side < 0 ? -25 : 24;
+      emit(bx, y, -8, h.navyHi, 'silk', uaBone, rU);
+      emit(bx, y, 5, h.navyHi, 'silk', uaBone, rU);
+    }
+    for (let y = 144; y <= 150; y += 1) {
+      const bx0 = side < 0 ? -19 : 11;
+      const bx1 = side < 0 ? -12 : 18;
+      for (let x = bx0; x <= bx1; x += 1) {
+        if (y <= 146) emit(x, y, -10, h.navyDk, 'silk', 'chest', 'BACK');
+      }
+      for (let x = -10; x <= 9; x += 1) {
+        emit(x, y, -10, y === 150 ? h.goldDk : h.navyDk, 'silk', 'chest', 'BACK');
+      }
+    }
+
+    // Upper arm paned puff tapering cleanly to elbow (upperArm.L/R)
+    for (let y = 112; y <= 138; y += 1) {
+      const f = (138 - y) / 26;
+      const cx = side < 0 ? -23.0 - f * 4.0 : 22.0 + f * 4.0;
+      const cz = -1.8 - f * 0.5;
+      const puffBoost = f < 0.42 ? Math.sin((f / 0.42) * Math.PI) * 1.4 : 0;
+      const rx = 7.0 + puffBoost;
+      const rz = 8.0 + puffBoost;
+      for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
+        for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
+          const dx = x - cx;
+          const dz = z - cz;
+          const d = (dx / rx) ** 2 + (dz / rz) ** 2;
+          if (d > 1.0 || d < 0.72) continue;
+          if (side < 0 && x > -24 && y >= 120 && y <= 138) continue;
+          if (side > 0 && x < 23 && y >= 120 && y <= 138) continue;
+          if (y <= 119 && side < 0 && x > -29) continue;
+          if (y <= 119 && side > 0 && x < 28) continue;
+          const isPane = f < 0.55 && ((Math.round(Math.atan2(dz, dx) * 3.0) & 1) === 0);
+          const isGoldBand = y === 124 || y === 112;
+          emit(
+            x, y, z,
+            isGoldBand ? h.gold : isPane ? h.crimson : ((x + y) & 3) === 0 ? h.navyDeep : h.navy,
+            isGoldBand ? 'brass' : 'silk',
+            uaBone, rU
+          );
+        }
+      }
+    }
+
+    // Fitted forearm sleeves + gold cuff braid + cream lace ruffle (forearm.L/R)
+    for (let y = 93; y <= 111; y += 1) {
+      const f = (111 - y) / 18;
+      const cx = side < 0 ? -27.5 - f * 2.8 : 26.5 + f * 2.8;
+      const cz = -1.8 + f * 4.8;
+      const rx = y <= 94 ? 6.8 : 6.5;
+      const rz = y <= 94 ? 7.4 : 7.0;
+      for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
+        for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
+          const dx = x - cx;
+          const dz = z - cz;
+          const d = (dx / rx) ** 2 + (dz / rz) ** 2;
+          if (d > 1.0 || d < 0.72) continue;
+          if (side < 0 && y === 108 && Math.round(x) === -28 && Math.round(z) === 5) continue;
+          let col = h.navy;
+          let mat = 'silk';
+          if (y <= 94) {
+            col = (x + z) % 2 === 0 ? h.cream : h.creamDk;
+            mat = 'fabric';
+          } else if (y === 95 || y === 96) {
+            col = h.goldHi;
+            mat = 'brass';
+          } else if (y % 4 === 0 && dz > 2) {
+            col = h.gold;
+            mat = 'brass';
+          }
+          emit(x, y, z, col, mat, faBone, rF);
+        }
+      }
+    }
+  }
+
+  return voxels;
+}
+
+export function build(options = {}) {
+  const o = options && typeof options === 'object' ? options : {};
+  const lod = o.lodLevel >= 1 || o.lod >= 1 ? 1 : 0;
+  const pal = brocadePalette(o);
+  const voxelMap = assembleDoubletShell(pal);
+
+  const grouped = new Map();
+  for (const v of voxelMap.values()) {
+    if (!grouped.has(v.bone)) grouped.set(v.bone, []);
+    grouped.get(v.bone).push(v);
+  }
+  const wearable = {
+    id: ENTRY_ID,
+    name: ASSET_ENTRY.label,
+    voxelSizeMeters: VS,
+    hostSlot: 'upper_outfit',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'outer_top',
+    layer: LYR,
+    occludesBodyRegions: [],
+    wearableParts: [...grouped.entries()].map(([bone, voxels]) => ({ bone, voxels })),
+  };
+
+  if (o.mode === 'wearable') {
+    return wearable;
+  }
+
+  const g = new VoxelCraftGrid(88, 166, 48, {
+    voxelSizeMeters: VS,
+    materialKeys: DOUBLET_MATS,
+  });
+  const mLut = new Map(DOUBLET_MATS.map((m, i) => [m, i + 1]));
+  const decimate = lod >= 1;
+  for (const part of wearable.wearableParts) {
+    for (const v of part.voxels) {
+      if (decimate && (((v.x + v.y + v.z) & 1) !== 0)) continue;
+      const gx = v.x + 44;
+      const gy = v.y;
+      const gz = v.z + 24;
+      if (gx >= 0 && gx < 88 && gy >= 0 && gy < 166 && gz >= 0 && gz < 48) {
+        g.set(gx, gy, gz, v.color, mLut.get(v.material) || 1);
       }
     }
   }
@@ -151,17 +367,19 @@ export function build(options = {}) {
     slot: 'upper_outfit',
     hostSlot: 'upper_outfit',
     mountSlots: ['outer_top'],
-    layer: 2,
-    shellOffsetMeters: SHELL_OFFSET_M,
-    clearanceM: SHELL_OFFSET_M,
+    layer: LYR,
+    shellOffsetMeters: CLEAR,
+    clearanceM: CLEAR,
     optTier: 'G-OPT1',
     materialId: 'silk',
     garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
   });
+
   return {
     ...handle,
+    wearable,
     grid: g,
-    materialKeys: MATERIAL_KEYS,
+    materialKeys: DOUBLET_MATS,
     dyePalette: pal,
     garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
     meta: { ...ASSET_ENTRY, voxelSizeMeters: VS },

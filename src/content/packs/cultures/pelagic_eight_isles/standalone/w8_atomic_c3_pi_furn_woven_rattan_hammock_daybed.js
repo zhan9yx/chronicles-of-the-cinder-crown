@@ -1,18 +1,22 @@
 /**
  * @file src/content/packs/cultures/pelagic_eight_isles/standalone/w8_atomic_c3_pi_furn_woven_rattan_hammock_daybed.js
- * Wave S2W8D-AN02 standalone mastercraft furnishing:
+ * Wave-26D HARD_REJECT_REBUILD:
  * `c3_pi_furn_woven_rattan_hammock_daybed` (海风藤编椰木凉席歇脚榻)
+ * - Upgraded from 0.028m -> 0.018m (<= 0.020m furnishing bar)
+ * - Replaced floating disconnected cradle with stout twin palm-wood A-frame end posts,
+ *   continuous floor skids, longitudinal spine rail, diagonal knee braces, taut suspension
+ *   ropes, hardwood spreader bars, curved woven rattan bed, bolster pillow, and draped throw.
  */
 
-import { VoxelCraftGrid } from '../../../../../core/VoxelCraftKernel.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../../core/VoxelCraftKernel.js';
 
 export const entryId = 'c3_pi_furn_woven_rattan_hammock_daybed';
 export const ASSET_ID = entryId;
 
-const VOXEL_SIZE_M = 0.028;
-const DIM_X = 88;
-const DIM_Y = 48;
-const DIM_Z = 46;
+const VOXEL_SIZE_M = 0.018;
+const DIM_X = 124;
+const DIM_Y = 64;
+const DIM_Z = 60;
 
 const MATERIAL_KEYS = Object.freeze([
   'timber',
@@ -24,15 +28,15 @@ const MATERIAL_KEYS = Object.freeze([
 export const interactionSockets = Object.freeze([
   Object.freeze({
     id: 'hammock_rest',
-    approachLocal: Object.freeze({ position: Object.freeze({ x: -0.1, y: 0, z: 0.92 }) }),
-    contactLocal: Object.freeze({ position: Object.freeze({ x: -0.1, y: 0.45, z: 0 }) }),
-    exitLocal: Object.freeze({ position: Object.freeze({ x: -0.1, y: 0, z: 0.92 }) }),
+    approachLocal: Object.freeze({ position: Object.freeze({ x: -0.08, y: 0, z: 0.92 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: -0.08, y: 0.44, z: 0 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: -0.08, y: 0, z: 0.92 }) }),
   }),
   Object.freeze({
     id: 'hammock_seat',
-    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.35, y: 0, z: 0.92 }) }),
-    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.35, y: 0.42, z: 0.22 }) }),
-    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.35, y: 0, z: 0.92 }) }),
+    approachLocal: Object.freeze({ position: Object.freeze({ x: 0.34, y: 0, z: 0.92 }) }),
+    contactLocal: Object.freeze({ position: Object.freeze({ x: 0.34, y: 0.41, z: 0.2 }) }),
+    exitLocal: Object.freeze({ position: Object.freeze({ x: 0.34, y: 0, z: 0.92 }) }),
   }),
 ]);
 
@@ -43,13 +47,13 @@ export const atomicSpec = Object.freeze({
       id: 'hammock_rest',
       kind: 'rest',
       socket: 'hammock_rest',
-      at: Object.freeze([-0.1, 0.45, 0]),
+      at: Object.freeze([-0.08, 0.44, 0]),
     }),
     Object.freeze({
       id: 'hammock_seat',
       kind: 'seat',
       socket: 'hammock_seat',
-      at: Object.freeze([0.35, 0.42, 0.22]),
+      at: Object.freeze([0.34, 0.41, 0.2]),
     }),
   ]),
 });
@@ -58,33 +62,34 @@ export const spec = Object.freeze({
   id: entryId,
   name: '海风藤编椰木凉席歇脚榻',
   nameEn: 'Woven Rattan Palm-Wood Hammock Daybed',
-  category: 'furnishing',
   voxelSizeMeters: VOXEL_SIZE_M,
-  gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
-  tags: Object.freeze(['pelagic', 'hammock', 'rattan', 'palm_wood', 'daybed', 'rest', 'seat']),
+  voxelSizeM: VOXEL_SIZE_M,
+  materials: MATERIAL_KEYS,
+  atomicSpec,
 });
 
-const PAL = Object.freeze({
-  PALM_DARK: 0x563922,
-  PALM_MID: 0x765031,
-  PALM_LIGHT: 0x936945,
-  ENDGRAIN: 0xab8054,
-  RATTAN_DARK: 0x9c7b43,
-  RATTAN_MID: 0xbe9b5a,
-  RATTAN_LIGHT: 0xd6b978,
-  LASH_LEATHER: 0x4b2f1d,
-  CORD_HEMP: 0xc2ab7e,
-  BOLSTER_TEAL: 0x2c7a86,
-  BOLSTER_CREAM: 0xe8dfc8,
-  BOLSTER_CORAL: 0xc75e46,
-});
-
-function setV(g, x, y, z, color, mat) {
-  const ix = Math.round(x);
-  const iy = Math.round(y);
-  const iz = Math.round(z);
-  if (!g.inBounds(ix, iy, iz)) return;
-  g.set(ix, iy, iz, color, mat);
+function setLine(g, x0, y0, z0, x1, y1, z1, r, colorFn, mat) {
+  const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0), 1);
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    const cx = Math.round(x0 + (x1 - x0) * t);
+    const cy = Math.round(y0 + (y1 - y0) * t);
+    const cz = Math.round(z0 + (z1 - z0) * t);
+    for (let dy = -r; dy <= r; dy += 1) {
+      for (let dz = -r; dz <= r; dz += 1) {
+        for (let dx = -r; dx <= r; dx += 1) {
+          if (dx * dx + dy * dy + dz * dz <= r * r + (r > 0 ? 0.5 : 0)) {
+            const x = cx + dx;
+            const y = cy + dy;
+            const z = cz + dz;
+            if (x >= 0 && x < DIM_X && y >= 0 && y < DIM_Y && z >= 0 && z < DIM_Z) {
+              g.set(x, y, z, colorFn(x, y, z), mat);
+            }
+          }
+        }
+      }
+    }
+  }
 }
 
 function buildGrid() {
@@ -93,177 +98,130 @@ function buildGrid() {
     materialKeys: MATERIAL_KEYS,
   });
 
-  const cx = 44;
-  const cz = 23;
+  const PALM_DARK = (x, y, z) => ((x + y * 3 + z) % 7 === 0 ? 0x452c1b : 0x5c3b24);
+  const PALM_MID = (x, y, z) => ((x + z) % 5 === 0 ? 0x6e482b : 0x7e5534);
+  const RATTAN = (x, y, z) => (((x + z) % 4 < 2) ^ ((y + z) % 2 === 0) ? 0xd9b980 : 0xb89254);
+  const RATTAN_RIM = () => 0x8d6535;
+  const ROPE = (x, y, z) => ((x + y + z) % 2 === 0 ? 0xdfcaa0 : 0xc1a470);
+  const TEAL_CLOTH = (x, y, z) => ((x + z) % 5 === 0 ? 0x267584 : 0x3596a6);
+  const CORAL_STRIPE = () => 0xd9694c;
+  const CREAM_STRIPE = () => 0xf2e8d4;
+  const LEATHER = () => 0x4a3020;
 
-  // 1. Outrigger sled feet grounded at y = 0..2
-  for (const fx of [18, 69]) {
-    for (let z = 5; z <= 41; z += 1) {
-      const taper = Math.abs(z - cz) > 15 ? 1 : 0;
-      for (let dx = -2; dx <= 2; dx += 1) {
-        if (Math.abs(dx) === 2 && taper) continue;
-        setV(g, fx + dx, 0, z, PAL.PALM_DARK, 'timber');
-        setV(g, fx + dx, 1, z, PAL.PALM_MID, 'timber');
-        if (Math.abs(dx) <= 1 && Math.abs(z - cz) <= 13) {
-          setV(g, fx + dx, 2, z, PAL.PALM_LIGHT, 'timber');
-        }
-      }
-    }
-    setV(g, fx, 1, 5, PAL.ENDGRAIN, 'endgrain');
-    setV(g, fx, 1, 41, PAL.ENDGRAIN, 'endgrain');
+  const midZ = 30;
+  // 1. Wide flat palm-wood floor skids flush at Y = 0..3
+  for (const sx of [16, 107]) {
+    g.box(sx - 4, 0, 8, sx + 4, 3, 52, PALM_DARK, 'timber');
+    g.box(sx - 3, 4, 10, sx + 3, 4, 50, PALM_MID, 'timber');
   }
+  // 2. Central heavy longitudinal floor spine beam connecting both skids (Y = 0..4)
+  g.box(16, 0, midZ - 3, 107, 4, midZ + 3, PALM_DARK, 'timber');
+  g.box(18, 5, midZ - 2, 105, 5, midZ + 2, PALM_MID, 'timber');
 
-  // 2. Twin sweeping crescent arched palm-wood side rails (y rises from 2 at center to 35 at ends)
-  for (let x = 5; x <= 82; x += 1) {
-    const u = (x - cx) / 38;
-    const baseY = 3 + u * u * 31;
-    for (let dx = 0; dx <= 0; dx += 1) {
-      for (let dy = 0; dy <= 3; dy += 1) {
-        const y = baseY + dy;
-        const col = dy === 0 ? PAL.PALM_DARK : dy === 3 ? PAL.PALM_LIGHT : PAL.PALM_MID;
-        setV(g, x, y, cz, col, 'timber');
-        setV(g, x, y, cz - 1, col, 'timber');
-        setV(g, x, y, cz + 1, col, 'timber');
-      }
-    }
-    // Forked curved hammock cradle arms rising outward at ends
-    if (Math.abs(x - cx) >= 16) {
-      const s = x < cx ? -1 : 1;
-      const spread = ((Math.abs(x - cx) - 16) / 22) * 14;
-      for (const sideZ of [-1, 1]) {
-        const z = cz + sideZ * (2 + spread);
-        const y = 6 + u * u * 28;
-        for (let dy = 0; dy <= 2; dy += 1) {
-          setV(g, x, y + dy, z, dy === 2 ? PAL.PALM_LIGHT : PAL.PALM_MID, 'timber');
-        }
-      }
-    }
-  }
-
-  // 3. Raised carved spreader bars at both hammock ends (x = 12 and x = 75, y = 26..29)
-  for (const sx of [12, 75]) {
-    for (let z = 9; z <= 37; z += 1) {
-      for (let dy = -1; dy <= 1; dy += 1) {
-        const isLash = z === 10 || z === 23 || z === 36;
-        setV(g, sx, 27 + dy, z, isLash ? PAL.LASH_LEATHER : PAL.PALM_MID, isLash ? 'leather' : 'timber');
-        setV(g, sx + (sx < cx ? 1 : -1), 27 + dy, z, isLash ? PAL.LASH_LEATHER : PAL.PALM_DARK, isLash ? 'leather' : 'timber');
-      }
-    }
-    setV(g, sx, 27, 9, PAL.ENDGRAIN, 'endgrain');
-    setV(g, sx, 27, 37, PAL.ENDGRAIN, 'endgrain');
-  }
-
-  // 4. Lashed side fan cordage connecting end posts (x=6,81) to spreader bars (x=12,75)
+  // 3. Twin solid angled palm-wood A-frame end masts & diagonal braces rising directly from skids
   for (const side of [-1, 1]) {
-    const anchorX = side < 0 ? 6 : 81;
-    const barX = side < 0 ? 12 : 75;
-    for (const tz of [10, 15, 20, 26, 31, 36]) {
-      for (let s = 0; s <= 12; s += 1) {
-        const t = s / 12;
-        const rx = anchorX + (barX - anchorX) * t;
-        const ry = 35 + (27 - 35) * t;
-        const rz = cz + (tz - cz) * t;
-        setV(g, rx, ry, rz, PAL.CORD_HEMP, 'fabric');
-      }
+    const baseX = side < 0 ? 16 : 107;
+    const topX = side < 0 ? 9 : 114;
+    // Left & right A-frame legs converging into an upper crossbar yoke
+    setLine(g, baseX, 3, 12, topX, 50, midZ - 5, 2, PALM_MID, 'timber');
+    setLine(g, baseX, 3, 48, topX, 50, midZ + 5, 2, PALM_MID, 'timber');
+    // Leather lashing wraps at top junction & mid height
+    g.box(topX - 3, 44, midZ - 8, topX + 3, 52, midZ + 8, PALM_DARK, 'timber');
+    g.box(topX - 4, 46, midZ - 9, topX + 4, 48, midZ + 9, LEATHER, 'leather');
+    // Angled knee braces anchoring mast back to central floor spine
+    setLine(g, baseX + (side < 0 ? 2 : -2), 4, midZ, baseX + (side < 0 ? -3 : 3), 26, midZ, 2, PALM_DARK, 'timber');
+    // Low horizontal tie rail joining A-frame legs
+    g.box(baseX - 2, 14, 17, baseX + 2, 17, 43, PALM_DARK, 'timber');
+    // Hook peg & hardwood spreader bar
+    const spX = side < 0 ? 26 : 97;
+    g.box(spX - 1, 35, 16, spX + 1, 38, 44, PALM_MID, 'timber');
+    // Continuous braided suspension ropes from mast yoke to spreader bar
+    for (let rz = 17; rz <= 43; rz += 6) {
+      setLine(g, topX + (side < 0 ? 3 : -3), 46, midZ, spX, 36, rz, 0, ROPE, 'fabric');
+    }
+    // Rope wraps on spreader bar
+    for (let rz = 17; rz <= 43; rz += 6) {
+      g.box(spX - 1, 34, rz - 1, spX + 1, 39, rz + 1, ROPE, 'fabric');
     }
   }
 
-  // 5. Slung catenary woven rattan hammock mat (x = 13..74, z = 10..36)
-  for (let x = 13; x <= 74; x += 1) {
-    const u = (x - cx) / 30.5;
-    const sagX = (1 - u * u) * 12;
-    for (let z = 10; z <= 36; z += 1) {
-      const v = (z - cz) / 13.0;
-      const cupZ = (1 - v * v) * 2.5;
-      const my = Math.round(26 - sagX - cupZ);
-      const weave = ((x >> 1) + (z >> 1)) % 3;
-      const isEdge = z <= 11 || z >= 35 || x <= 14 || x >= 73;
-      const col = isEdge ? PAL.LASH_LEATHER : weave === 0 ? PAL.RATTAN_DARK : weave === 1 ? PAL.RATTAN_MID : PAL.RATTAN_LIGHT;
-      const mat = isEdge ? 'leather' : 'timber';
-      setV(g, x, my, z, col, mat);
-      setV(g, x, my - 1, z, isEdge ? PAL.LASH_LEATHER : PAL.RATTAN_DARK, mat);
+  // 4. Curved support cradle ribs underneath hammock bed (ties directly into spreader bars)
+  for (const rz of [17, 43]) {
+    let prevX = 26, prevY = 35;
+    for (let x = 28; x <= 97; x += 3) {
+      const u = (x - 61.5) / 35.5;
+      const y = Math.round(19 + 16 * u * u);
+      setLine(g, prevX, prevY, rz, x, y, rz, 1, RATTAN_RIM, 'endgrain');
+      prevX = x;
+      prevY = y;
     }
   }
 
-  // 6. Striped woven bolster pillow resting near the west end (x = 20..26, z = 14..32)
-  for (let z = 14; z <= 32; z += 1) {
-    const stripe = ((z - 14) >> 1) % 3;
-    const pCol = stripe === 0 ? PAL.BOLSTER_TEAL : stripe === 1 ? PAL.BOLSTER_CREAM : PAL.BOLSTER_CORAL;
-    const v = (z - cz) / 13.0;
-    const u = (23 - cx) / 30.5;
-    const baseY = Math.round(26 - (1 - u * u) * 12 - (1 - v * v) * 2.5) + 1;
-    for (let dy = -3; dy <= 3; dy += 1) {
-      for (let dx = -3; dx <= 3; dx += 1) {
-        if (Math.hypot(dx, dy) <= 3.1) {
-          const isCap = z === 14 || z === 32;
-          setV(g, 23 + dx, baseY + 2 + dy, z, isCap ? PAL.BOLSTER_TEAL : pCol, 'fabric');
+  // 5. Curved woven rattan hammock bed deck spanning between spreader bars (x = 26..97, z = 17..43)
+  for (let x = 26; x <= 97; x += 1) {
+    const u = (x - 61.5) / 35.5;
+    const baseY = 19 + 16 * u * u;
+    for (let z = 17; z <= 43; z += 1) {
+      const v = (z - midZ) / 13.0;
+      const y = Math.round(baseY + 2.2 * v * v);
+      const isEdge = z <= 18 || z >= 42 || x <= 28 || x >= 95;
+      g.set(x, y, z, isEdge ? RATTAN_RIM(x, y, z) : RATTAN(x, y, z), isEdge ? 'endgrain' : 'timber');
+      g.set(x, y - 1, z, PALM_DARK(x, y - 1, z), 'timber');
+    }
+  }
+
+  // 6. Draped teal coastal throw blanket across the foot end
+  for (let x = 66; x <= 83; x += 1) {
+    const u = (x - 61.5) / 35.5;
+    const baseY = 19 + 16 * u * u;
+    for (let z = 18; z <= 42; z += 1) {
+      const v = (z - midZ) / 13.0;
+      const y = Math.round(baseY + 2.2 * v * v) + 1;
+      const stripe = x >= 79 && x <= 81 ? CORAL_STRIPE : (x === 77 ? CREAM_STRIPE : TEAL_CLOTH);
+      g.set(x, y, z, stripe(x, y, z), 'fabric');
+    }
+  }
+
+  // 7. Striped coastal bolster pillow at the head end
+  for (let z = 20; z <= 40; z += 1) {
+    for (let dx = -4; dx <= 4; dx += 1) {
+      for (let dy = 0; dy <= 5; dy += 1) {
+        if ((dx * dx) / 16 + ((dy - 2.5) * (dy - 2.5)) / 7 <= 1.0) {
+          const x = 39 + dx;
+          const y = 26 + dy;
+          const stripe = (z % 6 < 2) ? CORAL_STRIPE : ((z % 6 < 4) ? CREAM_STRIPE : TEAL_CLOTH);
+          g.set(x, y, z, stripe(x, y, z), 'fabric');
         }
       }
     }
-  }
-
-  // 7. Side lashed tie-off loops along mat mid-edges
-  for (const x of [30, 44, 58]) {
-    const u = (x - cx) / 30.5;
-    const my = Math.round(26 - (1 - u * u) * 12);
-    setV(g, x, my - 1, 9, PAL.CORD_HEMP, 'fabric');
-    setV(g, x, my - 2, 9, PAL.LASH_LEATHER, 'leather');
-    setV(g, x, my - 1, 37, PAL.CORD_HEMP, 'fabric');
-    setV(g, x, my - 2, 37, PAL.LASH_LEATHER, 'leather');
   }
 
   return g;
 }
 
-function buildHandle(idOrOpts = {}, maybeOpts) {
-  const opts = (typeof idOrOpts === 'string' ? maybeOpts : idOrOpts) || {};
-  const lod = opts.lodLevel ?? opts.lod ?? 0;
-  const rawGrid = buildGrid();
-  opts.inspectGrid?.(rawGrid, 'root');
-  const meshGrid = lod >= 1 ? rawGrid.downsample(2) : rawGrid;
-  const mesh = meshGrid.meshWithBakedAO();
-  const s = mesh.stats || {};
-  return {
-    assetId: entryId,
-    entryId,
-    spec,
-    buffers: mesh.buffers,
-    bounds: mesh.bounds,
-    stats: {
-      vertexCount: s.vertexCount ?? 0,
-      triangleCount: s.triangleCount ?? 0,
-      quadCount: s.quadCount ?? 0,
-      drawCalls: s.drawCalls ?? mesh.buffers.length,
-      solidVoxels: s.solidVoxels ?? 0,
-      distinctColorCount: s.distinctColorCount ?? 0,
-      voxelSizeMeters: meshGrid.voxelSizeMeters,
-      hasBakedAO: Boolean(s.hasBakedAO ?? true),
-    },
-    interactionSockets,
-    atomicSpec,
-    disposed: false,
-    isDisposed: false,
-    dispose() {
-      this.disposed = true;
-      this.isDisposed = true;
-    },
-  };
+export function buildVisual(ctx = {}) {
+  const grid = buildGrid();
+  const handle = buildCraftAssetHandle(ASSET_ID, grid, {
+    lodLevel: ctx?.lodLevel ?? 0,
+    pivotOrigin: 'feet_bottom_center',
+  });
+  handle.interactionSockets = interactionSockets;
+  handle.atomicSpec = atomicSpec;
+  return handle;
 }
 
-export function build(idOrOpts = {}, maybeOpts) {
-  return buildHandle(idOrOpts, maybeOpts);
-}
-
-export function buildVisual(idOrOpts = {}, maybeOpts) {
-  return buildHandle(idOrOpts, maybeOpts);
-}
-
-export default Object.freeze({
-  entryId,
-  ASSET_ID,
-  spec,
+export const build = buildVisual;
+export const buildAsset = buildVisual;
+export const entry = Object.freeze({
+  id: entryId,
+  name: spec.name,
+  nameEn: spec.nameEn,
+  voxelSizeMeters: VOXEL_SIZE_M,
+  voxelSizeM: VOXEL_SIZE_M,
+  craftTier: 'mastercraft',
   interactionSockets,
   atomicSpec,
-  build,
   buildVisual,
+  build: buildVisual,
 });
+export default entry;

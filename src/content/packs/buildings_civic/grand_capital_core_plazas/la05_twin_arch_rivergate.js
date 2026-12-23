@@ -14,6 +14,8 @@ function createSplitScaledGrid(fg, eastFg, topFg, s, dimX, dimY, dimZ, ox) {
   const sx1 = (v, p0) => Math.max(p0, Math.round((v + 1) * s) - 1 + ox);
   const sy0 = (v) => Math.round(v * s);
   const sy1 = (v, p0) => Math.max(p0, Math.round((v + 1) * s) - 1);
+  const sz0 = (v) => Math.round(v * s);
+  const sz1 = (v, p0) => Math.max(p0, Math.round((v + 1) * s) - 1);
   const SPLIT = 256;
   function writeRange(fx0, fy0, fz0, fx1, fy1, fz1, col, mat) {
     const put = (target, x0, y0, z0, x1, y1, z1) => {
@@ -34,23 +36,23 @@ function createSplitScaledGrid(fg, eastFg, topFg, s, dimX, dimY, dimZ, ox) {
     dimX, dimY, dimZ, w: dimX, h: dimY, d: dimZ, width: dimX, height: dimY, depth: dimZ,
     voxelSizeMeters: fg.voxelSizeMeters,
     box(x0, y0, z0, x1, y1, z1, col, mat) {
-      const fx0 = sx0(x0), fy0 = sy0(y0), fz0 = sy0(z0);
-      writeRange(fx0, fy0, fz0, sx1(x1, fx0), sy1(y1, fy0), sy1(z1, fz0), col, mat);
+      const fx0 = sx0(x0), fy0 = sy0(y0), fz0 = sz0(z0);
+      writeRange(fx0, fy0, fz0, sx1(x1, fx0), sy1(y1, fy0), sz1(z1, fz0), col, mat);
     },
     clearBox(x0, y0, z0, x1, y1, z1) {
-      const fx0 = sx0(x0), fy0 = sy0(y0), fz0 = sy0(z0);
-      clearRange(fx0, fy0, fz0, sx1(x1, fx0), sy1(y1, fy0), sy1(z1, fz0));
+      const fx0 = sx0(x0), fy0 = sy0(y0), fz0 = sz0(z0);
+      clearRange(fx0, fy0, fz0, sx1(x1, fx0), sy1(y1, fy0), sz1(z1, fz0));
     },
     set(x, y, z, col, mat) {
-      const fx0 = sx0(x), fy0 = sy0(y), fz0 = sy0(z);
-      writeRange(fx0, fy0, fz0, sx1(x, fx0), sy1(y, fy0), sy1(z, fz0), col, mat);
+      const fx0 = sx0(x), fy0 = sy0(y), fz0 = sz0(z);
+      writeRange(fx0, fy0, fz0, sx1(x, fx0), sy1(y, fy0), sz1(z, fz0), col, mat);
     },
     clear(x, y, z) {
-      const fx0 = sx0(x), fy0 = sy0(y), fz0 = sy0(z);
-      clearRange(fx0, fy0, fz0, sx1(x, fx0), sy1(y, fy0), sy1(z, fz0));
+      const fx0 = sx0(x), fy0 = sy0(y), fz0 = sz0(z);
+      clearRange(fx0, fy0, fz0, sx1(x, fx0), sy1(y, fy0), sz1(z, fz0));
     },
     get(x, y, z) {
-      const fx = sx0(x), fy = sy0(y), fz = sy0(z);
+      const fx = sx0(x), fy = sy0(y), fz = sz0(z);
       if (fx >= SPLIT && eastFg) return eastFg.get(fx - SPLIT, fy, fz);
       if (fy >= SPLIT && topFg) return topFg.get(fx, fy - SPLIT, fz);
       return fg.get(fx, fy, fz);
@@ -948,18 +950,18 @@ function _s2w6BaseBuild(id, ctx = {}) {
     g.box(lx - 2, PLATE - 16, MID_Z - 2, lx + 2, PLATE - 14, MID_Z + 2, PALETTE.lamp, 'emissive_lamp');
   }
 
-  const { cx: occX, cz: occZ } = measureOccupiedCenter(fg);
+  const baseOcc = measureOccupiedCenter(fg);
   const toLocal = (gx, gy, gz) => [
-    +((gx - occX) * VS).toFixed(4),
-    +((gy * SCALE - FINE_GRADE) * VS).toFixed(4),
-    +((gz - occZ) * VS).toFixed(4),
+    +(((gx + 0.5) * SCALE + OX - baseOcc.cx) * VS).toFixed(4),
+    +(((gy + 0.5) * SCALE - baseOcc.minY - FINE_GRADE) * VS).toFixed(4),
+    +(((gz + 0.5) * SCALE - baseOcc.cz) * VS).toFixed(4),
   ];
 
   const glassPanes = isLod1
     ? []
     : paneRecords.map((p) => ({
         position: toLocal(p.x, p.y, p.z),
-        size: [p.w, p.h],
+        size: [+(p.w * SCALE).toFixed(4), +(p.h * SCALE).toFixed(4)],
         rotation: [0, p.rotY || 0, 0],
         tint: p.tint,
       }));
@@ -1033,6 +1035,14 @@ function _s2w6BaseBuild(id, ctx = {}) {
       if (Array.isArray(node.children)) for (const c of node.children) shiftBufs(c);
     };
     shiftBufs(ph?.object3D);
+    if (ph?.bounds && shifted?.bounds) {
+      shifted.bounds.min.x = Math.min(shifted.bounds.min.x, +(ph.bounds.min.x + dx).toFixed(5));
+      shifted.bounds.max.x = Math.max(shifted.bounds.max.x, +(ph.bounds.max.x + dx).toFixed(5));
+      shifted.bounds.min.y = Math.min(shifted.bounds.min.y, +(ph.bounds.min.y + dy).toFixed(5));
+      shifted.bounds.max.y = Math.max(shifted.bounds.max.y, +(ph.bounds.max.y + dy).toFixed(5));
+      shifted.bounds.min.z = Math.min(shifted.bounds.min.z, +(ph.bounds.min.z + dz).toFixed(5));
+      shifted.bounds.max.z = Math.max(shifted.bounds.max.z, +(ph.bounds.max.z + dz).toFixed(5));
+    }
     if (ph?.object3D?.children?.length) {
       if (!Array.isArray(shifted.object3D.children)) shifted.object3D.children = [];
       for (const ch of ph.object3D.children) shifted.object3D.children.push(ch);
@@ -1084,23 +1094,32 @@ export function build(...args) {
     handle.atomicSpec = atomicSpec;
     if (Array.isArray(handle.glassPanes) && handle.glassPanes.length) {
       handle.glassPanes = handle.glassPanes.map((gp) => {
-        const pos = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : [0, 1.5, 0]);
-        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : 0);
-        const rot = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7];
+        const rawP = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : (Array.isArray(gp.center) ? gp.center : (Array.isArray(gp.origin) ? gp.origin : (Number.isFinite(gp.cx) && Number.isFinite(gp.cy) && Number.isFinite(gp.cz) ? [gp.cx, gp.cy, gp.cz] : (Number.isFinite(gp.x) && Number.isFinite(gp.y) && Number.isFinite(gp.z) ? [gp.x, gp.y, gp.z] : [0, 1.5, 0])))));
+        const pos = [0, 1, 2].map((i) => (Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 1.5 : 0)));
+        const nrm = Array.isArray(gp.normal) && gp.normal.length >= 3 ? gp.normal : null;
+        const s3 = Array.isArray(gp.size) && gp.size.length === 3 ? gp.size : null;
+        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : (gp.axis === 'x' ? Math.PI / 2 : (nrm && (nrm[0] || nrm[2]) ? Math.atan2(nrm[0], nrm[2]) : (s3 && s3[0] <= s3[1] && s3[0] <= s3[2] ? Math.PI / 2 : 0))));
+        const rawR = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
+        const rot = [0, 1, 2].map((i) => (Number.isFinite(rawR[i]) ? rawR[i] : 0));
+        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : (s3 ? (s3[2] <= s3[0] && s3[2] <= s3[1] ? [s3[0], s3[1]] : (s3[0] <= s3[1] && s3[0] <= s3[2] ? [s3[2], s3[1]] : [s3[0], s3[2]])) : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7]);
         const tint = typeof gp.tint === 'number' && Number.isFinite(gp.tint) ? gp.tint : (typeof gp.color === 'number' && Number.isFinite(gp.color) ? gp.color : 0x8ea4a8);
         return gp.opacity !== undefined ? { position: pos, rotation: rot, size: sz, tint, opacity: gp.opacity } : { position: pos, rotation: rot, size: sz, tint };
       });
     }
     if (Array.isArray(handle.clothParts) && handle.clothParts.length) {
       handle.clothParts = handle.clothParts.map((cp) => {
-        const pos = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : [0, 2.0, 0]);
-        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : 0);
-        const rot = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1];
+        const rawP = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : (Array.isArray(cp.center) ? cp.center : (Array.isArray(cp.origin) ? cp.origin : (Number.isFinite(cp.cx) && Number.isFinite(cp.cy) && Number.isFinite(cp.cz) ? [cp.cx, cp.cy, cp.cz] : (Number.isFinite(cp.x) && Number.isFinite(cp.y) && Number.isFinite(cp.z) ? [cp.x, cp.y, cp.z] : [0, 2.0, 0])))));
+        const pos = [0, 1, 2].map((i) => (Number.isFinite(rawP[i]) ? rawP[i] : (i === 1 ? 2.0 : 0)));
+        const nrm = Array.isArray(cp.normal) && cp.normal.length >= 3 ? cp.normal : null;
+        const s3 = Array.isArray(cp.size) && cp.size.length === 3 ? cp.size : null;
+        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : (cp.axis === 'x' ? Math.PI / 2 : (nrm && (nrm[0] || nrm[2]) ? Math.atan2(nrm[0], nrm[2]) : (s3 && s3[0] <= s3[1] && s3[0] <= s3[2] ? Math.PI / 2 : 0))));
+        const rawR = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
+        const rot = [0, 1, 2].map((i) => (Number.isFinite(rawR[i]) ? rawR[i] : 0));
+        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : (s3 ? (s3[2] <= s3[0] && s3[2] <= s3[1] ? [s3[0], s3[1]] : (s3[0] <= s3[1] && s3[0] <= s3[2] ? [s3[2], s3[1]] : [s3[0], s3[2]])) : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1]);
         const tint = typeof cp.tint === 'number' && Number.isFinite(cp.tint) ? cp.tint : (typeof cp.color === 'number' && Number.isFinite(cp.color) ? cp.color : 0x8b3a2e);
         const out = { position: pos, rotation: rot, size: sz, tint };
-        if (cp.pin === 'top' || cp.pin === 'left') out.pin = cp.pin;
+        const pin = cp.pin ?? cp.pinnedEdge;
+        if (pin === 'top' || pin === 'left') out.pin = pin;
         if (typeof cp.amplitude === 'number' && Number.isFinite(cp.amplitude)) out.amplitude = cp.amplitude;
         if (typeof cp.phase === 'number' && Number.isFinite(cp.phase)) out.phase = cp.phase;
         return out;

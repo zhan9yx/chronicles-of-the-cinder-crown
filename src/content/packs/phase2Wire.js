@@ -778,13 +778,17 @@ function wireCraftEntry(entry, cfg, packId = '') {
           ? Object.freeze(nextInterior)
           : nextInterior;
       }
-      if (Array.isArray(handle.clothParts) && handle.clothParts.length) {
-        handle.clothParts = normalizeSheetParts(handle.clothParts, true);
+      if (Array.isArray(handle.clothParts)) {
+        if (handle.clothParts.length) {
+          handle.clothParts = normalizeSheetParts(handle.clothParts, true);
+        }
       } else if (Array.isArray(modClothParts) && modClothParts.length) {
         handle.clothParts = modClothParts;
       }
-      if (Array.isArray(handle.glassPanes) && handle.glassPanes.length) {
-        handle.glassPanes = normalizeSheetParts(handle.glassPanes, false);
+      if (Array.isArray(handle.glassPanes)) {
+        if (handle.glassPanes.length) {
+          handle.glassPanes = normalizeSheetParts(handle.glassPanes, false);
+        }
       } else if (Array.isArray(modGlassPanes) && modGlassPanes.length) {
         handle.glassPanes = modGlassPanes;
       }
@@ -899,26 +903,16 @@ function wireCraftEntry(entry, cfg, packId = '') {
   const mergedWaterLayout = mergedFluidContainers
     ? null
     : (contractOwner.waterLayout ?? entry.waterLayout ?? v2Out.waterLayout ?? null);
-  const mergedKineticParts =
+  const v1KineticParts =
     Array.isArray(contractOwner.kineticParts) && contractOwner.kineticParts.length
       ? contractOwner.kineticParts
-      : Array.isArray(v2Out.kineticParts) && v2Out.kineticParts.length
-        ? v2Out.kineticParts
-        : Array.isArray(entry.kineticParts) && entry.kineticParts.length
-          ? entry.kineticParts
-          : null;
-  const mergedClothParts =
-    Array.isArray(entry.clothParts) && entry.clothParts.length
-      ? entry.clothParts
-      : Array.isArray(v2Out.clothParts) && v2Out.clothParts.length
-        ? v2Out.clothParts
+      : Array.isArray(entry.kineticParts) && entry.kineticParts.length
+        ? entry.kineticParts
         : null;
-  const mergedGlassPanes =
-    Array.isArray(entry.glassPanes) && entry.glassPanes.length
-      ? entry.glassPanes
-      : Array.isArray(v2Out.glassPanes) && v2Out.glassPanes.length
-        ? v2Out.glassPanes
-        : null;
+  const v1ClothParts =
+    Array.isArray(entry.clothParts) && entry.clothParts.length ? entry.clothParts : null;
+  const v1GlassPanes =
+    Array.isArray(entry.glassPanes) && entry.glassPanes.length ? entry.glassPanes : null;
 
   const dualOut = {
     ...v2Out,
@@ -939,9 +933,9 @@ function wireCraftEntry(entry, cfg, packId = '') {
       : entry.interactionSockets
         ? { interactionSockets: entry.interactionSockets }
         : {}),
-    ...(mergedKineticParts ? { kineticParts: mergedKineticParts } : {}),
-    ...(mergedClothParts ? { clothParts: mergedClothParts } : {}),
-    ...(mergedGlassPanes ? { glassPanes: mergedGlassPanes } : {}),
+    ...(v1KineticParts ? { kineticParts: v1KineticParts } : {}),
+    ...(v1ClothParts ? { clothParts: v1ClothParts } : {}),
+    ...(v1GlassPanes ? { glassPanes: v1GlassPanes } : {}),
     ...(mergedFluidContainers ? { fluidContainers: mergedFluidContainers } : {}),
     ...(mergedFluidSources ? { fluidSources: mergedFluidSources } : {}),
     ...(mergedHydroRotors ? { hydroRotors: mergedHydroRotors } : {}),
@@ -965,6 +959,9 @@ function wireCraftEntry(entry, cfg, packId = '') {
       return v1Descriptor.buildVisual(ctx);
     },
   };
+  if (!v1KineticParts) delete dualOut.kineticParts;
+  if (!v1ClothParts) delete dualOut.clothParts;
+  if (!v1GlassPanes) delete dualOut.glassPanes;
   if (dualOut.fluidContainers) {
     delete dualOut.waterFeatures;
     delete dualOut.waterLayout;

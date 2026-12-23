@@ -338,33 +338,6 @@ function buildBrassServingSpoon(g, pal) {
   }
 }
 
-/**
- * Builds gentle rising translucent steam wisps curling up from the hot
- * wine-braised brisket (`translucent_crystal`, LOD0 only).
- */
-function buildSteamWisps(g, pal, isLod1) {
-  if (isLod1) return;
-  const plumes = [
-    { x0: CX - 7, z0: CZ - 1, yStart: 16, yEnd: 33, ampX: 1.9, ampZ: 1.4, phase: 0.4 },
-    { x0: CX + 2, z0: CZ + 1, yStart: 16, yEnd: 31, ampX: 1.6, ampZ: 1.7, phase: 2.3 },
-    { x0: CX + 9, z0: CZ - 2, yStart: 15, yEnd: 29, ampX: 1.5, ampZ: 1.3, phase: 4.4 },
-  ];
-
-  for (const p of plumes) {
-    for (let y = p.yStart; y <= p.yEnd; y += 1) {
-      const t = (y - p.yStart) / Math.max(1, p.yEnd - p.yStart);
-      const wx = Math.round(p.x0 + Math.sin(t * Math.PI * 2.1 + p.phase) * p.ampX);
-      const wz = Math.round(p.z0 + Math.cos(t * Math.PI * 1.8 + p.phase) * p.ampZ);
-      if (inBounds(wx, y, wz)) {
-        g.set(wx, y, wz, pal.steamWisp(wx, y, wz), 'translucent_crystal');
-      }
-      if (t > 0.25 && t < 0.78 && inBounds(wx + 1, y, wz)) {
-        g.set(wx + 1, y, wz, pal.steamWisp(wx + 1, y, wz), 'translucent_crystal');
-      }
-    }
-  }
-}
-
 export function build(id = ASSET_ID, ctx = {}) {
   if (id && typeof id === 'object') {
     ctx = id;
@@ -397,7 +370,6 @@ export function build(id = ASSET_ID, ctx = {}) {
     thymeGreen: paint('silk', 0x426e32),
     brassDark: paint('metal', 0xb38432),
     brassBright: paint('metal', 0xddb24e),
-    steamWisp: paint('glaze', 0xdfe9f0),
   };
 
   // 1. Forged black-iron oval trivet grounded at gy = 0..2
@@ -412,8 +384,6 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 4. Forged brass serving spoon
   buildBrassServingSpoon(g, pal);
 
-  // 5. Rising translucent steam wisps
-  buildSteamWisps(g, pal, isLod1);
 
   const handle = finish(id, g, { ...ctx, lodLevel }, {
     spec,

@@ -10,7 +10,7 @@
  */
 
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
-import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { paint, createMegaFacadePainter, dressedBlockColor } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const id = 'l17_acropolis_colonnaded_civic_plaza';
@@ -207,14 +207,19 @@ export const roomKit = {
 };
 
 function makePainters() {
+  const bandedXY = createMegaFacadePainter('OPT2_POLYCHROME_MOSAIC', { mode: 'banded', plane: 'xy', wallHeight: 512, blockW: 32, courseH: 16, mortar: false, seed: 401 });
+  const plinthXY = createMegaFacadePainter('OPT2_POLYCHROME_MOSAIC', { mode: 'plinth', plane: 'xy', wallHeight: 192, blockW: 32, courseH: 16, mortar: false, seed: 409 });
+  const deckXZ = createMegaFacadePainter('OPT2_POLYCHROME_MOSAIC', { mode: 'deck', plane: 'xz', blockW: 32, blockD: 32, mortar: false, seed: 419 });
+  const cobaltXZ = (x, y, z) => dressedBlockColor(x, y, z, { palette: [0x2a547e, 0x356494, 0x23466a], mortarHex: 0x1a334d, plane: 'xz', blockW: 24, blockD: 24, seed: 421 });
+  const terracottaBand = (x, y, z) => dressedBlockColor(x, y, z, { palette: [0xb45c3c, 0xc26a48], mortarHex: 0x6b3522, plane: 'xy', blockW: 24, courseH: 12, seed: 431 });
   return {
-    marbleBase: paint('ashlar', PAL.marbleBase),
-    marbleMid: paint('ashlar', PAL.marbleMid),
-    marbleBright: paint('ashlar', PAL.marbleBright),
-    cobaltDark: paint('tile', PAL.cobaltDark),
-    cobaltLight: paint('tile', PAL.cobaltLight),
-    brassGold: paint('metal', PAL.brassGold),
-    ironDark: paint('metal', PAL.ironDark),
+    marbleBase: (x, y, z) => plinthXY(x, y, z),
+    marbleMid: (x, y, z) => ((Math.floor(y / 24) % 5 === 4) ? terracottaBand(x, y, z) : bandedXY(x, y, z)),
+    marbleBright: (x, y, z) => deckXZ(x, y, z),
+    cobaltDark: (x, y, z) => cobaltXZ(x, y, z),
+    cobaltLight: (x, y, z) => ((Math.floor(x / 24) + Math.floor(z / 24)) & 1 ? 0x4579ab : 0x386a99),
+    brassGold: (x, y, z) => ((Math.floor(x / 12) + Math.floor(y / 12)) & 1 ? 0xd4a644 : 0xba8f36),
+    ironDark: (x, y, z) => 0x2c323b,
   };
 }
 
@@ -348,11 +353,25 @@ function buildColonnadeBay(P, options) {
   g.box(0, 0, 0, 255, 7, 255, P.marbleBase, 'ashlar');
   g.box(8, 8, 0, 247, 15, 255, P.marbleMid, 'ashlar');
 
-  // Outer backing wall with blind arches (x: 0..17)
+  // Outer backing wall with recessed framed arches & engaged marble pilasters (x: 0..17)
   g.box(0, 16, 0, 17, 159, 255, P.marbleMid, 'ashlar');
   for (const uz of [64, 192]) {
-    g.clearBox(6, 36, uz - 26, 17, 118, uz + 26);
-    g.box(6, 36, uz - 26, 8, 118, uz + 26, PAL.glassClear, 'glass');
+    g.clearBox(4, 36, uz - 26, 17, 118, uz + 26);
+    g.box(8, 36, uz - 26, 10, 118, uz + 26, PAL.glassClear, 'glass');
+    // Recessed window sill, lintel, jamb reveals, and central mullion
+    g.box(0, 32, uz - 30, 5, 36, uz + 30, P.marbleBright, 'ashlar');
+    g.box(0, 118, uz - 30, 5, 124, uz + 30, P.marbleBright, 'ashlar');
+    g.box(0, 36, uz - 30, 4, 118, uz - 26, P.marbleBright, 'ashlar');
+    g.box(0, 36, uz + 26, 4, 118, uz + 30, P.marbleBright, 'ashlar');
+    g.box(5, 36, uz - 2, 11, 118, uz + 2, P.brassGold, 'brass');
+    g.box(5, 76, uz - 26, 11, 79, uz + 26, P.brassGold, 'brass');
+  }
+  for (const pz of [0, 122, 244]) {
+    const z1 = Math.min(255, pz + 12);
+    g.box(0, 16, pz, 2, 26, z1, P.marbleBright, 'ashlar');
+    g.box(0, 27, pz + 1, 2, 132, z1 - 1, P.marbleBright, 'ashlar');
+    g.box(0, 133, pz, 2, 143, z1, P.marbleBright, 'ashlar');
+    g.box(0, 136, pz, 2, 138, z1, P.brassGold, 'brass');
   }
 
   // Monumental inner colonnade pillars along X = 216..239 and mid-bay piers along X = 112..135
@@ -549,14 +568,45 @@ function buildCivicHallNaveWing(P, options) {
   g.box(232, 12, 232, 255, 243, 255, P.marbleBright, 'ashlar');
   // Upper senate gallery floor slab at y = 160 (10.0m)
   g.box(21, 156, 21, 255, 162, 255, P.marbleBright, 'ashlar');
-  // Tall clerestory arched windows
+  // Tall clerestory arched windows with deep reveals, sills, lintels & brass mullions
   for (const uz of [64, 160]) {
     g.clearBox(0, 48, uz - 24, 20, 136, uz + 24);
-    g.box(8, 48, uz - 24, 10, 136, uz + 24, PAL.glassClear, 'glass');
+    g.box(10, 48, uz - 24, 12, 136, uz + 24, PAL.glassClear, 'glass');
+    g.box(0, 43, uz - 28, 6, 48, uz + 28, P.marbleBright, 'ashlar');
+    g.box(0, 136, uz - 28, 6, 142, uz + 28, P.marbleBright, 'ashlar');
+    g.box(6, 48, uz - 2, 13, 136, uz + 2, P.brassGold, 'brass');
+    g.box(6, 92, uz - 24, 13, 95, uz + 24, P.brassGold, 'brass');
+
     g.clearBox(0, 178, uz - 20, 20, 234, uz + 20);
-    g.box(8, 178, uz - 20, 10, 234, uz + 20, PAL.glassClear, 'glass');
+    g.box(10, 178, uz - 20, 12, 234, uz + 20, PAL.glassClear, 'glass');
+    g.box(0, 173, uz - 24, 6, 178, uz + 24, P.marbleBright, 'ashlar');
+    g.box(0, 234, uz - 24, 6, 239, uz + 24, P.marbleBright, 'ashlar');
+    g.box(6, 178, uz - 2, 13, 234, uz + 2, P.brassGold, 'brass');
   }
-  g.box(0, 240, 0, 255, 255, 255, P.marbleBright, 'ashlar');
+  // Engaged vertical marble pilasters with brass capitals along exterior flank (x=0..3) & rear (z=0..3)
+  for (const pz of [0, 108, 240]) {
+    const z1 = Math.min(255, pz + 14);
+    g.box(0, 12, pz, 3, 239, z1, P.marbleBright, 'ashlar');
+    g.box(0, 154, pz, 4, 160, z1, P.brassGold, 'brass');
+    g.box(0, 232, pz, 4, 239, z1, P.brassGold, 'brass');
+  }
+  for (const px of [118, 236]) {
+    g.box(px, 12, 0, Math.min(255, px + 14), 239, 3, P.marbleBright, 'ashlar');
+    g.box(px, 154, 0, Math.min(255, px + 14), 160, 4, P.brassGold, 'brass');
+    g.box(px, 232, 0, Math.min(255, px + 14), 239, 4, P.brassGold, 'brass');
+  }
+  // Roof deck recessed inside perimeter parapet/cornice + cobalt skylight frame (y: 240..255)
+  g.box(0, 240, 0, 255, 251, 255, P.marbleBright, 'ashlar');
+  g.box(0, 252, 0, 255, 255, 8, P.marbleBright, 'ashlar');
+  g.box(0, 252, 247, 255, 255, 255, P.marbleBright, 'ashlar');
+  g.box(0, 252, 0, 8, 255, 255, P.marbleBright, 'ashlar');
+  g.box(0, 247, 0, 255, 249, 2, P.brassGold, 'brass');
+  g.box(0, 247, 0, 2, 249, 255, P.brassGold, 'brass');
+  // Subtle roof skylight & slate border panel to break up plain white slab
+  g.box(38, 252, 54, 198, 253, 202, P.cobaltDark, 'tile');
+  g.box(46, 252, 62, 190, 254, 194, P.brassGold, 'brass');
+  g.box(52, 252, 68, 184, 253, 188, PAL.glassClear, 'glass');
+  g.box(114, 252, 68, 122, 254, 188, P.marbleBright, 'ashlar');
 
   if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_civic_nave_wing`, g, {
@@ -611,14 +661,40 @@ function buildCivicHallApse(P, options) {
   g.box(20, 12, 0, 235, 255, 20, P.marbleMid, 'ashlar');
   // Upper senate gallery floor slab
   g.box(21, 156, 21, 234, 162, 255, P.marbleBright, 'ashlar');
-  // Symmetric north rear tall arched windows
+  // Symmetric north rear tall arched windows with deep reveals, sills, lintels & brass mullions
   for (const ux of [84, 172]) {
     g.clearBox(ux - 22, 48, 0, ux + 22, 136, 20);
-    g.box(ux - 22, 48, 9, ux + 22, 136, 11, PAL.glassClear, 'glass');
+    g.box(ux - 22, 48, 10, ux + 22, 136, 12, PAL.glassClear, 'glass');
+    g.box(ux - 26, 43, 0, ux + 26, 48, 6, P.marbleBright, 'ashlar');
+    g.box(ux - 26, 136, 0, ux + 26, 142, 6, P.marbleBright, 'ashlar');
+    g.box(ux - 2, 48, 6, ux + 2, 136, 13, P.brassGold, 'brass');
+    g.box(ux - 22, 92, 6, ux + 22, 95, 13, P.brassGold, 'brass');
+
     g.clearBox(ux - 18, 178, 0, ux + 18, 232, 20);
-    g.box(ux - 18, 178, 9, ux + 18, 232, 11, PAL.glassClear, 'glass');
+    g.box(ux - 18, 178, 10, ux + 18, 232, 12, PAL.glassClear, 'glass');
+    g.box(ux - 22, 173, 0, ux + 22, 178, 6, P.marbleBright, 'ashlar');
+    g.box(ux - 22, 232, 0, ux + 22, 238, 6, P.marbleBright, 'ashlar');
+    g.box(ux - 2, 178, 6, ux + 2, 232, 13, P.brassGold, 'brass');
   }
-  g.box(0, 240, 0, 255, 255, 255, P.marbleBright, 'ashlar');
+  // Engaged marble pilasters along west, east, and north monumental walls
+  for (const px of [0, 121, 241]) {
+    g.box(px, 12, 0, Math.min(255, px + 14), 239, 3, P.marbleBright, 'ashlar');
+    g.box(px, 154, 0, Math.min(255, px + 14), 160, 4, P.brassGold, 'brass');
+    g.box(px, 232, 0, Math.min(255, px + 14), 239, 4, P.brassGold, 'brass');
+  }
+  for (const pz of [0, 118, 236]) {
+    g.box(0, 12, pz, 3, 239, Math.min(255, pz + 14), P.marbleBright, 'ashlar');
+    g.box(252, 12, pz, 255, 239, Math.min(255, pz + 14), P.marbleBright, 'ashlar');
+  }
+  // Roof deck with perimeter parapet coping, brass cornice & cobalt skylight trim (y: 240..255)
+  g.box(0, 240, 0, 255, 251, 255, P.marbleBright, 'ashlar');
+  g.box(0, 252, 0, 255, 255, 8, P.marbleBright, 'ashlar');
+  g.box(0, 252, 0, 8, 255, 255, P.marbleBright, 'ashlar');
+  g.box(247, 252, 0, 255, 255, 255, P.marbleBright, 'ashlar');
+  g.box(0, 247, 0, 255, 249, 2, P.brassGold, 'brass');
+  g.box(44, 252, 44, 211, 253, 198, P.cobaltDark, 'tile');
+  g.box(52, 252, 52, 203, 254, 190, P.brassGold, 'brass');
+  g.box(58, 252, 58, 197, 253, 184, PAL.glassClear, 'glass');
 
   if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_civic_apse_n`, g, {
@@ -680,19 +756,21 @@ function buildDomeCrown(P, options) {
   const cx = 128;
   const cz = 128;
   const R = 122;
-  for (let y = 0; y <= 96; y += 2) {
+  for (let y = 0; y <= 96; y += 8) {
     const t = y / 96;
     const rad = Math.round(R * Math.cos(t * Math.PI * 0.5));
-    const inner = Math.max(0, rad - 10);
-    for (let x = cx - rad; x <= cx + rad; x += 2) {
-      for (let z = cz - rad; z <= cz + rad; z += 2) {
+    const inner = Math.max(0, rad - 12);
+    const bandHex = (Math.floor(y / 12) & 1) ? 0x2c5b8a : 0x36699c;
+    const y1 = Math.min(96, y + 7);
+    for (let x = cx - rad; x <= cx + rad; x += 8) {
+      for (let z = cz - rad; z <= cz + rad; z += 8) {
         const d = Math.hypot(x - cx, z - cz);
         if (d <= rad && d >= inner) {
           const angle = Math.atan2(z - cz, x - cx);
           const rib = Math.abs(Math.sin(angle * 8)) < 0.14;
-          const painter = rib ? P.brassGold : ((y % 8 < 4) ? P.cobaltDark : P.cobaltLight);
+          const hex = rib ? 0xd0a242 : bandHex;
           const matKey = rib ? 'brass' : 'tile';
-          g.box(x, y, z, Math.min(255, x + 1), Math.min(96, y + 1), Math.min(255, z + 1), painter, matKey);
+          g.box(x, y, z, Math.min(255, x + 7), y1, Math.min(255, z + 7), hex, matKey);
         }
       }
     }

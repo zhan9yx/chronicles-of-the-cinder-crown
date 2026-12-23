@@ -43,6 +43,7 @@ const DOOR_H = 45 / 16;
 
 const MAT_METAL = 'forged_metal';
 const MAT_LAMP = 'emissive_lamp';
+const MAT_RUNE = 'emissive_rune';
 
 export const spec = Object.freeze({
   id: ID,
@@ -259,6 +260,10 @@ function carveMullionedWindowZ(g, {
     const arch = Math.round((dx * dx) / Math.max(5, halfW * 2.0));
     const topY = wy + height - arch;
     clearBox(g, wx + dx, wy, zIn - 1, wx + dx, topY, zOut + 1);
+    if (!louvered) {
+      const zGlaze = dirZ > 0 ? zWall - 3 : zWall + 3;
+      fillBox(g, wx + dx, wy, zGlaze, wx + dx, topY, zGlaze, 0xffd080, MAT_RUNE);
+    }
     for (let y = topY + 1; y <= topY + 2; y += 1) {
       g.set(wx + dx, y, zWall, m.timber(wx + dx, y, zWall));
       g.set(wx + dx, y, zFace, m.timber(wx + dx, y, zFace));
@@ -350,6 +355,10 @@ function carveMullionedWindowX(g, {
     const arch = Math.round((dz * dz) / Math.max(5, halfD * 2.0));
     const topY = wy + height - arch;
     clearBox(g, xIn - 1, wy, wz + dz, xOut + 1, topY, wz + dz);
+    if (!louvered) {
+      const xGlaze = dirX > 0 ? xWall - 3 : xWall + 3;
+      fillBox(g, xGlaze, wy, wz + dz, xGlaze, topY, wz + dz, 0xffd080, MAT_RUNE);
+    }
     for (let y = topY + 1; y <= topY + 2; y += 1) {
       g.set(xWall, y, wz + dz, m.timber(xWall, y, wz + dz));
       g.set(xFace, y, wz + dz, m.timber(xFace, y, wz + dz));
@@ -432,6 +441,7 @@ function stampRoofDormerZ(g, cx, plate, zEdge, dirZ, m, panes, louvered = false,
       fillBox(g, cx - 5, y, zOut, cx + 5, y, zOut, m.copperAged, MAT_METAL);
     }
   } else {
+    fillBox(g, cx - 5, plate + 10, zOut - dirZ, cx + 5, plate + 18, zOut - dirZ, 0xffd080, MAT_RUNE);
     fillBox(g, cx, plate + 10, zOut, cx, plate + 18, zOut, m.timber);
     fillBox(g, cx - 5, plate + 14, zOut, cx + 5, plate + 14, zOut, m.timber);
   }
@@ -630,6 +640,7 @@ function sculptFrontSouthFacade(g, plan, core, m, panes) {
       fillBox(g, mid + dx - 1, floor + 4 + k, d + 1, mid + dx + 1, floor + 4 + k, d + 2 + k, m.timberDark);
     }
   }
+  fillBox(g, mid - 10, floor + 11, d + 3, mid + 10, floor + 29, d + 3, 0xffd080, MAT_RUNE);
   for (const dx of [-11, -5, 0, 5, 11]) {
     fillBox(g, mid + dx, floor + 11, d + 4, mid + dx, floor + 29, d + 5, m.timber);
   }
@@ -888,6 +899,7 @@ function sculptWestLeftStreetFacade(g, plan, core, m, panes) {
       fillBox(g, a - 1 - k, floor + 2 + k, oz + dz - 1, a - 1, floor + 2 + k, oz + dz + 1, m.timberDark);
     }
   }
+  fillBox(g, a - 3, floor + 10, oz - 8, a - 3, floor + 28, oz + 8, 0xffd080, MAT_RUNE);
   for (const dz of [-9, -3, 3, 9]) {
     fillBox(g, a - 5, floor + 10, oz + dz, a - 4, floor + 28, oz + dz, m.timber);
   }
@@ -1601,6 +1613,39 @@ function _buildRoomKitBase(id = ID, ctx = {}) {
     footprintMeters: [+((PLAN_B - PLAN_A - 9) * VS).toFixed(4), +((PLAN_D - PLAN_C - 9) * VS).toFixed(4)],
   };
 
+
+  // Remap any default matte_voxel cells to canonical semantic material keys (zero matte_voxel)
+  const _matteId = g?._matIndexByKey?.get('matte_voxel');
+  if (_matteId && g?.cells) {
+    const _getMat = (k) => {
+      if (!g._matIndexByKey.has(k)) {
+        g.materialKeys.push(k);
+        g._matIndexByKey.set(k, g.materialKeys.length);
+      }
+      return g._matIndexByKey.get(k);
+    };
+    const _ashlarId = _getMat('ashlar');
+    const _plasterId = _getMat('plaster');
+    const _timberId = _getMat('timber');
+    const _tileId = _getMat('tile');
+    const _foliageId = _getMat('foliage');
+    const _stoneId = _getMat('stone');
+    for (let i = 0; i < g.cells.length; i += 1) {
+      const cell = g.cells[i];
+      if (!cell || ((cell >>> 24) & 0xff) !== _matteId) continue;
+      const rgb = cell & 0xffffff;
+      const r = (rgb >> 16) & 255;
+      const gr = (rgb >> 8) & 255;
+      const b = rgb & 255;
+      let nextMat = _ashlarId;
+      if (gr > r + 14 && gr > b + 10) nextMat = _foliageId;
+      else if (r > 195 && gr > 180 && b > 150) nextMat = _plasterId;
+      else if (r > gr + 24 && gr > b + 12) nextMat = _timberId;
+      else if (r > gr + 28 && r > b + 28) nextMat = _tileId;
+      else if (r < 115 && gr < 115 && b < 120) nextMat = _stoneId;
+      g.cells[i] = ((nextMat << 24) | rgb) >>> 0;
+    }
+  }
   const handle = finish(id, g, ctx, {
     interiorMeta,
     interiorMode: 'procedural',

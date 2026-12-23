@@ -1,11 +1,11 @@
 import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
-import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
+import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c1_lab_enclave_shadow_caravan_delver_camp';
 
 const VS = 1 / 16; // 0.0625 m
 const GRADE = 14;
-const MIN_Y = -(GRADE * VS); // -0.875 m
+const MIN_Y = 0;
 
 const W = 200;
 const H = 160;
@@ -23,23 +23,23 @@ const MID_Y = 52;
 const PLATE = 90;
 
 const PALETTE = Object.freeze({
-  stoneDeep: paint('ashlar', 0x3b3f47),
-  stoneMid: paint('ashlar', 0x555b66),
-  stoneLight: paint('ashlar', 0x737a87),
-  stoneJoint: paint('ashlar', 0x2e3138),
-  timberDark: paint('timber', 0x453224),
-  timberMid: paint('timber', 0x694c35),
-  timberWarm: paint('timber', 0x876445),
-  slateRoof: paint('tile', 0x363d4a),
-  canvasIndigo: paint('silk', 0x2c3c63),
-  canvasAmber: paint('silk', 0xb87f35),
-  indigoTrim: paint('silk', 0x3e548a),
-  amberGold: paint('metal', 0xd99a38),
-  ironDark: paint('metal', 0x2b2e33),
-  ironSteel: paint('metal', 0x606773),
-  ropeTan: paint('timber', 0xb89c6e),
-  crateWood: paint('timber', 0x8c6844),
-  parchment: paint('plaster', 0xe3d7bc),
+  stoneDeep: 0x3b3f47,
+  stoneMid: 0x555b66,
+  stoneLight: 0x737a87,
+  stoneJoint: 0x2e3138,
+  timberDark: 0x453224,
+  timberMid: 0x694c35,
+  timberWarm: 0x876445,
+  slateRoof: 0x363d4a,
+  canvasIndigo: 0x2c3c63,
+  canvasAmber: 0xb87f35,
+  indigoTrim: 0x3e548a,
+  amberGold: 0xd99a38,
+  ironDark: 0x2b2e33,
+  ironSteel: 0x606773,
+  ropeTan: 0xb89c6e,
+  crateWood: 0x8c6844,
+  parchment: 0xe3d7bc,
   lampAmber: 0xffc45c,
 });
 
@@ -181,6 +181,7 @@ function buildIronBarredWindow(g, { face, plane, centerU, y0, halfW, height, pan
     const zMin = Math.min(plane - 4, plane + outDir * 2);
     const zMax = Math.max(plane - 4, plane + outDir * 2);
     g.clearBox(centerU - halfW, y0, zMin, centerU + halfW, y1, zMax);
+    g.box(centerU - halfW + 1, y0 + 1, plane - outDir * 2, centerU + halfW - 1, y1 - 1, plane - outDir * 2, PALETTE.lampAmber, 'emissive_lamp');
     g.box(centerU - halfW - 2, y0 - 2, plane - 1, centerU + halfW + 2, y0 - 1, plane + outDir * 3, PALETTE.stoneLight);
     g.box(centerU - halfW - 3, y1 + 1, plane - 1, centerU + halfW + 3, y1 + 3, plane + outDir * 3, PALETTE.timberDark);
     g.box(centerU - halfW - 2, y0, plane - 1, centerU - halfW, y1, plane + outDir * 2, PALETTE.timberMid);
@@ -203,6 +204,7 @@ function buildIronBarredWindow(g, { face, plane, centerU, y0, halfW, height, pan
     const xMin = Math.min(plane - 4, plane + outDir * 2);
     const xMax = Math.max(plane - 4, plane + outDir * 2);
     g.clearBox(xMin, y0, centerU - halfW, xMax, y1, centerU + halfW);
+    g.box(plane - outDir * 2, y0 + 1, centerU - halfW + 1, plane - outDir * 2, y1 - 1, centerU + halfW - 1, PALETTE.lampAmber, 'emissive_lamp');
     g.box(plane - 1, y0 - 2, centerU - halfW - 2, plane + outDir * 3, y0 - 1, centerU + halfW + 2, PALETTE.stoneLight);
     g.box(plane - 1, y1 + 1, centerU - halfW - 3, plane + outDir * 3, y1 + 3, centerU + halfW + 3, PALETTE.timberDark);
     g.box(plane - 1, y0, centerU - halfW - 2, plane + outDir * 2, y1, centerU - halfW, PALETTE.timberMid);
@@ -230,7 +232,7 @@ function buildAmberLantern(g, cx, cy, cz) {
   g.box(cx - 2, cy - 2, cz - 2, cx + 2, cy - 2, cz + 2, PALETTE.amberGold, 'metal');
 }
 
-function _buildRoomKitBase(id, ctx = {}) {
+export function build(id, ctx = {}) {
   const isLod1 = (ctx.lodLevel ?? 0) >= 1;
   const g = grid(W, H, D, VS);
   const paneRecords = [];
@@ -496,11 +498,11 @@ function _buildRoomKitBase(id, ctx = {}) {
   for (let dy = 0; dy <= roofPeakH; dy++) {
     const halfD = Math.max(4, Math.floor((D_WALL - C) * 0.5) + 7 - Math.round(dy * 1.4));
     const gy = roofStartY + dy;
-    const isTimberRib = dy % 6 === 0 || dy >= roofPeakH - 2;
-    const isCanvasBand = dy >= 10 && dy <= 28 && dy % 6 !== 0;
+    const isTimberRib = dy === 0 || dy === 18 || dy >= roofPeakH - 2;
+    const isCanvasBand = dy >= 12 && dy <= 26;
     const col = isTimberRib
       ? PALETTE.timberDark
-      : (isCanvasBand ? (dy % 4 === 0 ? PALETTE.canvasAmber : PALETTE.canvasIndigo) : PALETTE.slateRoof);
+      : (isCanvasBand ? PALETTE.canvasIndigo : PALETTE.slateRoof);
     g.box(A - 6, gy, MID_Z - halfD, B + 6, gy, MID_Z + halfD, col);
     if (halfD > 6 && dy < roofPeakH - 3) {
       g.clearBox(A + 4, gy, MID_Z - halfD + 4, B - 4, gy, MID_Z + halfD - 4);
@@ -520,26 +522,15 @@ function _buildRoomKitBase(id, ctx = {}) {
 
   // 8. Deep-Indigo & Amber Shadow-Caravan Curtains, Awnings & Camp Pennants (16 clothParts >= 14, pin='top')
   for (const [cx, cy, cz, cw, ch, tint] of [
-    // 6 Front indigo/amber awnings & expedition camp banners
-    [52, PLATE - 10, D_WALL + 4, 18, 16, 0x2c3c63],
-    [148, PLATE - 10, D_WALL + 4, 18, 16, 0x2c3c63],
-    [MID_X - 15, PLATE - 16, D_WALL + 5, 10, 24, 0xd99a38],
-    [MID_X + 15, PLATE - 16, D_WALL + 5, 10, 24, 0xd99a38],
-    [66, PLATE - 14, D_WALL + 4, 9, 20, 0x3e548a],
-    [134, PLATE - 14, D_WALL + 4, 9, 20, 0x3e548a],
-    // 4 Rear indigo & amber weather drapes
-    [52, PLATE - 12, C - 4, 16, 18, 0x2c3c63],
-    [82, PLATE - 14, C - 5, 10, 22, 0xd99a38],
-    [118, PLATE - 14, C - 5, 10, 22, 0xd99a38],
-    [148, PLATE - 12, C - 4, 16, 18, 0x2c3c63],
-    // 3 Left freight-dock awnings & pennants
-    [A - 4, PLATE - 10, 48, 16, 16, 0x2c3c63],
-    [A - 4, PLATE - 12, MID_Z, 12, 20, 0xd99a38],
-    [A - 4, PLATE - 10, 132, 16, 16, 0x3e548a],
-    // 3 Right eave banners flanking stove chimney
-    [B + 4, PLATE - 12, 50, 14, 20, 0x2c3c63],
-    [B + 4, PLATE - 12, 130, 14, 20, 0x2c3c63],
-    [B + 5, PLATE - 14, 68, 9, 22, 0xd99a38],
+    // Compact camp pennants placed on solid piers clear of windows and doorway
+    [MID_X - 18, PLATE - 12, D_WALL + 4, 7, 15, 0xd99a38],
+    [MID_X + 18, PLATE - 12, D_WALL + 4, 7, 15, 0xd99a38],
+    [66, PLATE - 12, D_WALL + 4, 7, 14, 0x2c3c63],
+    [134, PLATE - 12, D_WALL + 4, 7, 14, 0x2c3c63],
+    [82, PLATE - 12, C - 4, 7, 14, 0xd99a38],
+    [118, PLATE - 12, C - 4, 7, 14, 0xd99a38],
+    [A - 4, PLATE - 12, MID_Z, 8, 14, 0xd99a38],
+    [B + 4, PLATE - 12, 68, 7, 14, 0x2c3c63],
   ]) {
     clothRecords.push({
       x: cx,
@@ -640,99 +631,7 @@ function _buildRoomKitBase(id, ctx = {}) {
   handle.spec = spec;
   handle.facadePlan = facadePlan;
   handle.interiorMeta = interiorMeta;
-  handle.kineticParts = kineticParts;
-  handle.furnishingMeta = furnishingMeta;
-  handle.interactionSockets = interactionSockets;
-  handle.atomicSpec = atomicSpec;
-  handle.roomKit = roomKit;
+  handle.kineticParts = [];
 
   return shiftHandleY(handle, MIN_Y);
 }
-
-export const kineticParts = Object.freeze([]);
-
-export const interactionSockets = Object.freeze([
-  Object.freeze({
-    id: 'sock_delver_camp_entry',
-    role: 'enter_delver_camp',
-    approachLocal: Object.freeze({ position: Object.freeze({ x: -1.6, y: 0, z: 4.5 }) }),
-    contactLocal: Object.freeze({ position: Object.freeze({ x: -1.6, y: 0, z: 3.438 }) }),
-    exitLocal: Object.freeze({ position: Object.freeze({ x: -1.6, y: 0, z: 5.0 }) }),
-  }),
-  Object.freeze({
-    id: 'sock_delver_camp_stove',
-    role: 'tend_warming_stove',
-    approachLocal: Object.freeze({ position: Object.freeze({ x: 2.2, y: 0, z: 0.0 }) }),
-    contactLocal: Object.freeze({ position: Object.freeze({ x: 3.0, y: 0.375, z: 0.0 }) }),
-    exitLocal: Object.freeze({ position: Object.freeze({ x: 1.8, y: 0, z: 0.0 }) }),
-  }),
-]);
-
-export const furnishingMeta = Object.freeze({
-  id: entryId,
-  category: 'building',
-  placement: 'floor',
-  footprintM: Object.freeze([8.25, 7.5]),
-  heightM: 4.75,
-  interactionSockets,
-});
-
-export const atomicSpec = Object.freeze({
-  version: 1,
-  ports: Object.freeze([
-    Object.freeze({
-      id: 'delver_camp_main_door',
-      kind: 'door',
-      socket: 'sock_delver_camp_entry',
-      at: Object.freeze([-1.6, 0, 3.438]),
-    }),
-    Object.freeze({
-      id: 'delver_camp_hearth_station',
-      kind: 'station',
-      domain: 'cooking',
-      socket: 'sock_delver_camp_stove',
-      at: Object.freeze([3.0, 0.375, 0.0]),
-    }),
-  ]),
-});
-
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[8.5,5,8],"options":["plan_primary","plan_alt"]},{"id":"entry_door","kind":"door","at":[-1.6,0,3.438],"yaw":0,"sizeM":[1.6,2.3,0.5],"options":["camp_door"]},{"id":"finish_trim","kind":"wall","at":[-1.6565,0,0],"yaw":0,"sizeM":[1.5,1.5,0.25],"options":["trim_standard","trim_weathered"]},{"id":"entry_door_alt","kind":"door","at":[1.6,0,3.438],"yaw":0,"sizeM":[1.6,2.3,0.5],"options":["camp_door_alt"]},{"id":"finish_trim_alt","kind":"wall","at":[1.6565,0,0],"yaw":0,"sizeM":[1.5,1.5,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"delver_gear_and_briefing_hall","floorId":0,"kind":"hall","x":-1.6565,"z":0,"hx":2.1565,"hz":3.438,"floorY":0,"ceiling":4},{"roomId":"supply_ledger_and_hearth_alcove","floorId":0,"kind":"alcove","x":1.875,"z":0,"hx":1.375,"hz":3.438,"floorY":0,"ceiling":4}],"connectors":[{"id":"hall_to_supply_alcove","kind":"door","from":"delver_gear_and_briefing_hall","to":"supply_ledger_and_hearth_alcove","points":[[0.2,0,0],[0.9,0,0]]}],"targets":[{"id":"briefing_target","kind":"room","at":[-1.6565,0,0]},{"id":"supply_target","kind":"room","at":[1.875,0,0]}],"parts":[{"id":"entry_door","roomId":"delver_gear_and_briefing_hall"},{"id":"finish_trim","roomId":"delver_gear_and_briefing_hall"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"delver_gear_and_briefing_hall","floorId":0,"kind":"hall","x":1.6565,"z":0,"hx":2.1565,"hz":3.438,"floorY":0,"ceiling":4},{"roomId":"supply_ledger_and_hearth_alcove","floorId":0,"kind":"alcove","x":-1.875,"z":0,"hx":1.375,"hz":3.438,"floorY":0,"ceiling":4}],"connectors":[{"id":"hall_to_supply_alcove_alt","kind":"door","from":"delver_gear_and_briefing_hall","to":"supply_ledger_and_hearth_alcove","points":[[-0.2,0,0],[-0.9,0,0]]}],"targets":[{"id":"briefing_target","kind":"room","at":[1.6565,0,0]},{"id":"supply_target","kind":"room","at":[-1.875,0,0]}],"parts":[{"id":"entry_door_alt","roomId":"delver_gear_and_briefing_hall"},{"id":"finish_trim_alt","roomId":"delver_gear_and_briefing_hall"}]},{"id":"camp_door","kind":"door","frame":"timber_arch","sizeM":[1.6,2.3,0.5]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"},{"id":"camp_door_alt","kind":"door","frame":"timber_arch","sizeM":[1.6,2.3,0.5]}]};
-
-const _ROOMKIT_FLOORS = Object.freeze([0]);
-export function build(...args) {
-  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
-  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
-  if (handle && typeof handle === 'object') {
-    const layout = ctx?.layout;
-    const variantKey = layout?.variantKey ?? null;
-    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
-    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
-    if (altPlan || altTrim) {
-      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
-        ? handle.object3D.buffers
-        : Array.isArray(handle.buffers) && handle.buffers.length
-          ? handle.buffers
-          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
-      for (const b of bufs) {
-        if (b?.colors && b.colors.length >= 3) {
-          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
-          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
-          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
-          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
-          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
-          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
-          break;
-        }
-      }
-    }
-    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
-    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
-    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
-    if (!handle.roomKit) handle.roomKit = roomKit;
-    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
-    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
-    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
-  }
-  return handle;
-}
-export const buildVisual = build;

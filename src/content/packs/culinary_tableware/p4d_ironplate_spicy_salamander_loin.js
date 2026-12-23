@@ -208,7 +208,7 @@ function buildSalamanderMedallions(g, pal, isLod1) {
  * Adds charred red chili pods, blistered garlic cloves, emerald scallion
  * strands, and curling translucent sizzle steam above the platter.
  */
-function buildSpicyGarnishesAndSteam(g, pal, isLod1) {
+function buildSpicyGarnishes(g, pal, isLod1) {
   // 1. Charred red chili pods scattered around the sizzling loin
   const chilies = [
     { x0: 14, z0: 16, dx: 1, dz: -0.4, len: 6 },
@@ -285,21 +285,6 @@ function buildSpicyGarnishesAndSteam(g, pal, isLod1) {
     g.set(ex, ey, ez, (ex + ez) % 2 === 0 ? 0xff5a18 : 0xff8a24, 'emissive_rune');
   }
 
-  // 4. Curling translucent sizzle steam rising from the hot iron plate (gy = 12..19)
-  const wisps = isLod1
-    ? [
-        [22, 13, 21], [23, 15, 21], [22, 17, 22],
-        [37, 13, 22], [38, 15, 22], [37, 17, 21],
-      ]
-    : [
-        [21, 12, 21], [22, 13, 21], [22, 14, 22], [23, 15, 22], [22, 16, 21], [23, 17, 21], [22, 18, 22],
-        [30, 13, 23], [31, 14, 23], [30, 15, 22], [31, 16, 22], [30, 17, 23], [31, 18, 23], [30, 19, 22],
-        [38, 12, 21], [39, 13, 21], [38, 14, 22], [39, 15, 22], [38, 16, 21], [39, 17, 21],
-        [45, 12, 23], [46, 13, 23], [45, 14, 22], [46, 15, 22],
-      ];
-  for (const [wx, wy, wz] of wisps) {
-    g.set(wx, wy, wz, pal.steamWisp(wx, wy, wz), 'glazed_ceramic');
-  }
 }
 
 export function build(id = ASSET_ID, ctx = {}) {
@@ -333,7 +318,6 @@ export function build(id = ASSET_ID, ctx = {}) {
     scallionDeep: paint('plaster', 0x2f7d32),
     scallionBright: paint('plaster', 0x54ad47),
 
-    steamWisp: paint('glaze', 0xedf5f7),
   };
 
   // 1. Carved oval walnut wood under-tray grounded flush at gy = 0
@@ -345,8 +329,8 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 3. Thick cross-hatched seared red-amber salamander loin medallions
   buildSalamanderMedallions(g, pal, isLod1);
 
-  // 4. Charred red chili pods, blistered garlic, emerald scallions & sizzle steam
-  buildSpicyGarnishesAndSteam(g, pal, isLod1);
+  // 4. Charred red chili pods, blistered garlic, emerald scallions
+  buildSpicyGarnishes(g, pal, isLod1);
 
   const handle = finish(id, g, { ...ctx, lodLevel }, {
     spec,

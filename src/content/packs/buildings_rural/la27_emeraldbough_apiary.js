@@ -173,10 +173,10 @@ function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
   g.box(ax, ay, az, bx, by, bz, color, mat);
 }
 
-function coarsePaint(kind, base, step = 6) {
+function coarsePaint(kind, base, step = 12) {
   const fn = paint(kind, base);
   return (x, y, z) =>
-    fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
+    fn(Math.floor(x / step) * step + 1, Math.floor(y / step) * step + 1, Math.floor(z / step) * step + 1);
 }
 
 function octDist(dx, dz) {
@@ -188,7 +188,7 @@ function octDist(dx, dz) {
 function addSylvanLantern(g, cx, topY, cz, bronze, iron, glow) {
   clampBox(g, cx, topY - 2, cz, cx, topY, cz, iron, 'forged_metal');
   clampBox(g, cx - 2, topY - 4, cz - 2, cx + 2, topY - 3, cz + 2, bronze, 'forged_metal');
-  clampBox(g, cx - 2, topY - 8, cz - 2, cx + 2, topY - 5, cz + 2, glow, 'emissive_glass');
+  clampBox(g, cx - 2, topY - 8, cz - 2, cx + 2, topY - 5, cz + 2, glow, 'emissive_lamp');
   for (const dx of [-2, 2]) {
     for (const dz of [-2, 2]) {
       clampBox(g, cx + dx, topY - 8, cz + dz, cx + dx, topY - 5, cz + dz, iron, 'forged_metal');
@@ -217,7 +217,7 @@ function addSylvanWindowBay(g, stamp, face, plane, uCenter, vBase, halfW, height
   );
 
   // Warm leaded amber glow
-  stamp(u0 + 1, vBase + 1, -3, u1 - 1, v1 - 1, -3, P.windowGlow, 'emissive_glass');
+  stamp(u0 + 1, vBase + 1, -3, u1 - 1, v1 - 1, -3, P.windowGlow, 'emissive_lamp');
 
   // Leaded lattice mullions
   for (let u = u0; u <= u1; u += 4) {
@@ -315,28 +315,28 @@ function addVineTrellis(stamp, uCenter, v0, v1, P) {
   }
 }
 
-function _s2w6BaseBuild(ctx = {}) {
+export function build(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
   const { a, b, c, d, grade, plate } = facadePlan;
 
   const P = {
-    plinthDark: coarsePaint('ashlar', 0x52574d, 6),
-    mossStone: coarsePaint('ashlar', 0x6b775e, 6),
+    plinthDark: coarsePaint('ashlar', 0x52574d, 14),
+    mossStone: coarsePaint('ashlar', 0x6b775e, 14),
     stoneQuoin: 0x959889,
     stoneCap: 0xaeafa0,
-    plasterCream: coarsePaint('plaster', 0xeae1c8, 6),
-    cedarDark: coarsePaint('timber', 0x4b3320, 6),
+    plasterCream: coarsePaint('plaster', 0xeae1c8, 16),
+    cedarDark: coarsePaint('timber', 0x4b3320, 12),
     cedarDarkFlat: 0x4b3320,
-    cedarMid: coarsePaint('timber', 0x734d2e, 6),
+    cedarMid: coarsePaint('timber', 0x734d2e, 12),
     cedarMidFlat: 0x734d2e,
-    cedarLight: coarsePaint('timber', 0x9c6e42, 6),
+    cedarLight: coarsePaint('timber', 0x9c6e42, 12),
     cedarLightFlat: 0x9c6e42,
-    floorPlank: coarsePaint('timber', 0x8d633d, 6),
-    leafShingleA: coarsePaint('tile', 0x2c5c43, 6),
-    leafShingleB: coarsePaint('tile', 0x3b7352, 6),
+    floorPlank: coarsePaint('timber', 0x8d633d, 14),
+    leafShingleA: 0x2c5c43,
+    leafShingleB: 0x3b7352,
     leafShingleEdge: 0x214734,
-    cedarShingleA: coarsePaint('tile', 0x634530, 6),
-    cedarShingleB: coarsePaint('tile', 0x78553b, 6),
+    cedarShingleA: 0x634530,
+    cedarShingleB: 0x78553b,
     emeraldShutter: 0x2c6649,
     emeraldDark: 0x1d4732,
     foliageEmerald: 0x397841,
@@ -443,10 +443,10 @@ function _s2w6BaseBuild(ctx = {}) {
   // Corner timber pilasters & observation windows on South and East faces of the turret (y = 66..110)
   for (const wy of [66, 98]) {
     g.clearBox(tcx - 5, wy, tcz + 17, tcx + 5, wy + 13, tcz + 28);
-    clampBox(g, tcx - 4, wy + 1, tcz + 20, tcx + 4, wy + 12, tcz + 21, P.windowGlow, 'emissive_glass');
+    clampBox(g, tcx - 4, wy + 1, tcz + 20, tcx + 4, wy + 12, tcz + 21, P.windowGlow, 'emissive_lamp');
     clampBox(g, tcx - 6, wy - 2, tcz + 21, tcx + 6, wy - 1, tcz + 26, P.cedarDarkFlat);
     g.clearBox(tcx + 17, wy, tcz - 5, tcx + 28, wy + 13, tcz + 5);
-    clampBox(g, tcx + 20, wy + 1, tcz - 4, tcx + 21, wy + 12, tcz + 4, P.windowGlow, 'emissive_glass');
+    clampBox(g, tcx + 20, wy + 1, tcz - 4, tcx + 21, wy + 12, tcz + 4, P.windowGlow, 'emissive_lamp');
     clampBox(g, tcx + 21, wy - 2, tcz - 6, tcx + 26, wy - 1, tcz + 6, P.cedarDarkFlat);
   }
   // Turret cantilevered timber observation gallery rail (y = 92..101)
@@ -594,7 +594,7 @@ function _s2w6BaseBuild(ctx = {}) {
     clampBox(g, 13, 11, sz, 14, 40, sz + 1, P.cedarDarkFlat);
   }
   for (let z = 34; z <= 114; z += 1) {
-    clampBox(g, 11, 39, z, 23, 41, z, z % 3 === 0 ? P.leafShingleA : P.leafShingleB);
+    clampBox(g, 11, 39, z, 23, 41, z, Math.floor(z / 8) % 2 === 0 ? P.leafShingleA : P.leafShingleB);
   }
   // Golden straw beehive skeps arrayed along both terraced tiers
   for (const sz of [44, 54, 70, 80, 94, 104]) {
@@ -617,7 +617,7 @@ function _s2w6BaseBuild(ctx = {}) {
     const t = (z - d) / (152 - d);
     const lift = Math.pow(t, 2.2) * 2.5;
     const h = Math.round(58 - t * 8 + lift);
-    clampBox(g, 38, h - 1, z, 128, h, z, z % 3 === 0 ? P.leafShingleA : P.leafShingleB);
+    clampBox(g, 38, h - 1, z, 128, h, z, Math.floor(z / 8) % 2 === 0 ? P.leafShingleA : P.leafShingleB);
   }
   // Honey-extraction porch workbench with glowing amber golden wax jars (x = 45..62, z = 132..142)
   clampBox(g, 45, grade + 1, 132, 62, grade + 8, 141, P.cedarLightFlat);
@@ -674,7 +674,7 @@ function _s2w6BaseBuild(ctx = {}) {
       const cornerLift = Math.pow(Math.min(1, u) * Math.min(1, v), 2.3) * 8.0;
       const h = plate + Math.round(roofRise * baseCurve + cornerLift);
       const isEdge = hipT > 0.88;
-      const alt = Math.floor(Math.abs(z - rcz) / 3) % 2;
+      const alt = Math.floor(Math.abs(z - rcz) / 8) % 2;
       const col = isEdge ? P.leafShingleA : (alt ? P.cedarShingleA : P.cedarShingleB);
       clampBox(g, x, Math.max(plate, h - 2), z, x, h + alt, z, col);
     }
@@ -801,83 +801,3 @@ export default Object.freeze({
   spec,
   build,
 });
-
-// [s2w6-upgrade] Pure-data Wave 6 interface upgrade (zero geometry rewrite)
-export const interactionSockets = Object.freeze([{"id":"sock_main_threshold_door","kind":"door","approachLocal":{"position":{"x":0,"y":0,"z":5.3438},"yaw":0},"contactLocal":{"position":{"x":0,"y":0,"z":4.4438},"yaw":0},"exitLocal":{"position":{"x":0,"y":0,"z":5.3438},"yaw":3.1416}},{"id":"sock_primary_work_station","kind":"station","approachLocal":{"position":{"x":-1.2403,"y":0,"z":0.0609},"yaw":3.1416},"contactLocal":{"position":{"x":-1.2403,"y":0,"z":-0.6891},"yaw":3.1416},"exitLocal":{"position":{"x":-1.2403,"y":0,"z":0.0609},"yaw":6.2832}},{"id":"sock_supply_storage_chest","kind":"storage","approachLocal":{"position":{"x":1.2403,"y":0,"z":-0.1269},"yaw":3.1416},"contactLocal":{"position":{"x":1.2403,"y":0,"z":-0.8269},"yaw":3.1416},"exitLocal":{"position":{"x":1.2403,"y":0,"z":-0.1269},"yaw":6.2832}},{"id":"sock_hearth_lantern_light","kind":"light","approachLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":0},"contactLocal":{"position":{"x":0,"y":1.4,"z":0},"yaw":0},"exitLocal":{"position":{"x":0,"y":1.4,"z":0.65},"yaw":3.1416}}]);
-export const furnishingMeta = Object.freeze({ interactionSockets });
-export const atomicSpec = Object.freeze({"version":1,"ports":[{"id":"main_threshold_door","kind":"door","socket":"sock_main_threshold_door","at":[0,0,4.4438]},{"id":"primary_work_station","kind":"station","socket":"sock_primary_work_station","at":[-1.2403,0,-0.6891],"domain":"cooking"},{"id":"supply_storage_chest","kind":"storage","socket":"sock_supply_storage_chest","at":[1.2403,0,-0.8269],"accepts":["goods","supplies"],"slots":12},{"id":"hearth_lantern_light","kind":"light","socket":"sock_hearth_lantern_light","at":[0,1.4,0]}]});
-export const kineticParts = Object.freeze([]);
-const _S2W6_FLOORS = Object.freeze([0]);
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[12.6126,11.4875,9.9876],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[-2.5138,0,0],"yaw":0,"sizeM":[0.8,1.4,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"f0_hearth_hall","floorId":0,"kind":"hall","x":-2.1546,"z":0,"hx":2.3342,"hz":3.4913,"floorY":0,"ceiling":3.25},{"roomId":"f0_pantry_store","floorId":0,"kind":"storage","x":2.3742,"z":0,"hx":2.1146,"hz":3.4913,"floorY":0,"ceiling":3.25}],"connectors":[{"id":"door_plan_primary_f0","kind":"doorway","from":"f0_hearth_hall","to":"f0_pantry_store","points":[[-0.9875,0,0],[1.3169,0,0]]}],"targets":[{"id":"target_f0_hearth_hall","kind":"room","at":[-2.1546,0,0]},{"id":"target_f0_pantry_store","kind":"room","at":[2.3742,0,0]}],"parts":[{"id":"finish_trim","roomId":"f0_hearth_hall"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"f0_hearth_hall","floorId":0,"kind":"hall","x":-2.5138,"z":0,"hx":1.9751,"hz":3.4913,"floorY":0,"ceiling":3.25},{"roomId":"f0_pantry_store","floorId":0,"kind":"storage","x":2.0151,"z":0,"hx":2.4738,"hz":3.4913,"floorY":0,"ceiling":3.25}],"connectors":[{"id":"door_plan_alt_f0","kind":"doorway","from":"f0_hearth_hall","to":"f0_pantry_store","points":[[-1.5262,0,0],[0.7782,0,0]]}],"targets":[{"id":"target_f0_hearth_hall","kind":"room","at":[-2.5138,0,0]},{"id":"target_f0_pantry_store","kind":"room","at":[2.0151,0,0]}],"parts":[{"id":"finish_trim","roomId":"f0_hearth_hall"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
-export function build(...args) {
-  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
-  const handle = _s2w6BaseBuild(...args);
-  if (handle && typeof handle === 'object') {
-    const layout = ctx?.layout;
-    const variantKey = layout?.variantKey ?? null;
-    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
-    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'finish_trim' && s?.variantId === 'trim_weathered');
-    if (altPlan || altTrim) {
-      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
-        ? handle.object3D.buffers
-        : Array.isArray(handle.buffers) && handle.buffers.length
-          ? handle.buffers
-          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
-      for (const b of bufs) {
-        if (b?.colors && b.colors.length >= 3) {
-          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
-          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
-          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
-          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
-          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
-          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
-          break;
-        }
-      }
-    }
-    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
-    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _S2W6_FLOORS;
-    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors, roomKitStatus: 'enterable' });
-    handle.roomKit = roomKit;
-    handle.atomicSpec = atomicSpec;
-    if (Array.isArray(handle.glassPanes) && handle.glassPanes.length) {
-      handle.glassPanes = handle.glassPanes.map((gp) => {
-        const pos = Array.isArray(gp.position) ? gp.position : (Array.isArray(gp.pos) ? gp.pos : [0, 1.5, 0]);
-        const yaw = typeof gp.rotationY === 'number' ? gp.rotationY : (typeof gp.rotY === 'number' ? gp.rotY : 0);
-        const rot = Array.isArray(gp.rotation) ? gp.rotation : (Array.isArray(gp.rot) ? gp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(gp.size) && gp.size.length === 2 ? gp.size : [gp.w ?? gp.width ?? 0.5, gp.h ?? gp.height ?? 0.7];
-        const tint = typeof gp.tint === 'number' && Number.isFinite(gp.tint) ? gp.tint : (typeof gp.color === 'number' && Number.isFinite(gp.color) ? gp.color : 0x8ea4a8);
-        return gp.opacity !== undefined ? { position: pos, rotation: rot, size: sz, tint, opacity: gp.opacity } : { position: pos, rotation: rot, size: sz, tint };
-      });
-    }
-    if (Array.isArray(handle.clothParts) && handle.clothParts.length) {
-      handle.clothParts = handle.clothParts.map((cp) => {
-        const pos = Array.isArray(cp.position) ? cp.position : (Array.isArray(cp.pos) ? cp.pos : [0, 2.0, 0]);
-        const yaw = typeof cp.rotationY === 'number' ? cp.rotationY : (typeof cp.rotY === 'number' ? cp.rotY : 0);
-        const rot = Array.isArray(cp.rotation) ? cp.rotation : (Array.isArray(cp.rot) ? cp.rot : [0, yaw, 0]);
-        const sz = Array.isArray(cp.size) && cp.size.length === 2 ? cp.size : [cp.w ?? cp.width ?? 0.45, cp.h ?? cp.height ?? 1.1];
-        const tint = typeof cp.tint === 'number' && Number.isFinite(cp.tint) ? cp.tint : (typeof cp.color === 'number' && Number.isFinite(cp.color) ? cp.color : 0x8b3a2e);
-        const out = { position: pos, rotation: rot, size: sz, tint };
-        if (cp.pin === 'top' || cp.pin === 'left') out.pin = cp.pin;
-        if (typeof cp.amplitude === 'number' && Number.isFinite(cp.amplitude)) out.amplitude = cp.amplitude;
-        if (typeof cp.phase === 'number' && Number.isFinite(cp.phase)) out.phase = cp.phase;
-        return out;
-      });
-    }
-    handle.interactionSockets = interactionSockets;
-    handle.furnishingMeta = Object.freeze({ ...(handle.furnishingMeta && typeof handle.furnishingMeta === 'object' ? handle.furnishingMeta : {}), interactionSockets });
-    if (Array.isArray(handle.kineticParts) && handle.kineticParts.length) {
-      const childNames = new Set((handle.object3D?.children ?? []).map((c) => c?.name).filter(Boolean));
-      const validModes = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator', 'wind']);
-      const validK = handle.kineticParts.filter((p) => p && typeof p.node === 'string' && validModes.has(p.mode) && childNames.has(p.node));
-      if (validK.length !== handle.kineticParts.length) {
-        handle.kineticMetadata = handle.kineticMetadata ?? handle.kineticParts;
-        handle.kineticParts = validK;
-      }
-    } else if (!Array.isArray(handle.kineticParts)) {
-      handle.kineticParts = kineticParts;
-    }
-  }
-  return handle;
-}
-export const buildVisual = build;

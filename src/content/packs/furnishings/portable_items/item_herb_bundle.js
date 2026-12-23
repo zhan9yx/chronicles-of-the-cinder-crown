@@ -35,7 +35,7 @@ export function buildVisual(ctx = {}) {
     materialKeys: ['thatch', 'timber', 'rope_hemp', 'brass'],
   }));
 
-  const cy = 6.5;
+  const cy = 5.5;
   const cz = 8.5;
   // Tightly bundled rigid dried woody herb stalks along X (pinched at center waist)
   for (let x = 1; x <= 24; x++) {
@@ -45,8 +45,8 @@ export function buildVisual(ctx = {}) {
       for (let z = 0; z < 18; z++) {
         const d = Math.hypot((y - cy) * 1.1, z - cz);
         if (d <= rad) {
-          // Slight stalk separation near cut ends
-          if (dist > 0.72 && hash3(x, y, z) > 0.78) continue;
+          // Slight stalk separation near cut ends (never hollow out y=0 grounding contact)
+          if (dist > 0.72 && y > 0 && hash3(x, y, z) > 0.78) continue;
           const isBud = x >= 19 && hash3(x, y, z) > 0.55;
           const col = isBud ? 0x7c8a4a : ((y + z) & 1) ? 0x8f7a4b : 0x73633c;
           grid.set(x, y, z, col, isBud ? 'thatch' : 'timber');
@@ -56,7 +56,7 @@ export function buildVisual(ctx = {}) {
   }
   // Dual hemp-rope cinch coils around the waist (x = 10..11 and 14..15)
   for (const rx of [10, 11, 14, 15]) {
-    for (let y = 1; y <= 12; y++) {
+    for (let y = 0; y <= 12; y++) {
       for (let z = 2; z <= 15; z++) {
         const d = Math.hypot((y - cy) * 1.1, z - cz);
         if (d <= 4.6 && d >= 2.8) {
@@ -65,9 +65,19 @@ export function buildVisual(ctx = {}) {
       }
     }
   }
-  // Small rigid wooden apothecary label tag with brass eyelet on side
-  grid.box(11, 0, 12, 14, 3, 16, 0x9c7248, 'timber');
-  grid.set(12, 2, 13, 0xd8a838, 'brass');
+  // Thin beveled wooden apothecary hanging tag tied via hemp cord to front waist coil
+  // Hemp cord trailing cleanly from front waist coil (x=11, y=4, z=12) down to tag eyelet (x=12, y=3, z=13)
+  grid.set(11, 4, 12, 0xc9a96e, 'rope_hemp');
+  grid.set(11, 3, 12, 0xb8965a, 'rope_hemp');
+  grid.set(12, 3, 13, 0xd8a838, 'brass');
+  // Beveled flat 1-voxel-thick wooden label tag angled cleanly along front side (zero chunky block)
+  grid.set(11, 2, 13, 0xa87c50, 'timber');
+  grid.set(12, 2, 13, 0x9c7248, 'timber');
+  grid.set(13, 2, 13, 0xa87c50, 'timber');
+  grid.set(11, 1, 13, 0x8f663e, 'timber');
+  grid.set(12, 1, 13, 0x6f4d2e, 'timber'); // incised apothecary mark line
+  grid.set(13, 1, 13, 0x8f663e, 'timber');
+  grid.set(12, 0, 13, 0x7c5735, 'timber'); // beveled bottom tip resting at y = 0
 
   ctx.inspectGrid?.(grid, 'root');
   return buildCraftAssetHandle(ASSET_ID, grid, {

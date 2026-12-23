@@ -181,7 +181,7 @@ function coarsePaint(kind, base, step = 4) {
 function addCoastalLantern(g, cx, topY, cz, bronze, iron, glow) {
   clampBox(g, cx, topY - 2, cz, cx, topY, cz, iron, 'forged_metal');
   clampBox(g, cx - 2, topY - 4, cz - 2, cx + 2, topY - 3, cz + 2, bronze, 'forged_metal');
-  clampBox(g, cx - 2, topY - 9, cz - 2, cx + 2, topY - 5, cz + 2, glow, 'emissive_glass');
+  clampBox(g, cx - 2, topY - 9, cz - 2, cx + 2, topY - 5, cz + 2, glow, 'emissive_lamp');
   for (const dx of [-2, 2]) {
     for (const dz of [-2, 2]) {
       clampBox(g, cx + dx, topY - 9, cz + dz, cx + dx, topY - 5, cz + dz, iron, 'forged_metal');
@@ -212,7 +212,7 @@ function addCoastalWindowBay(g, stamp, face, plane, uCenter, vBase, halfW, heigh
   );
 
   // Recessed warm interior window glow at d = -4
-  stamp(u0 + 1, vBase + 1, -4, u1 - 1, v1 - 1, -4, P.windowGlow, 'emissive_glass');
+  stamp(u0 + 1, vBase + 1, -4, u1 - 1, v1 - 1, -4, P.windowGlow, 'emissive_lamp');
 
   // Timber mullions at d = -3..-2
   for (let u = u0; u <= u1; u += 5) {
@@ -329,32 +329,32 @@ function addCornerQuoins(stamp, uEdge, inwardSign, y0, y1, P) {
   }
 }
 
-function _buildRoomKitBase(ctx = {}) {
+export function build(ctx = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
   const { a, b, c, d, grade, plate } = facadePlan;
 
   const P = {
-    plinthStone: coarsePaint('ashlar', 0x6b665c, 4),
-    plinthDark: coarsePaint('ashlar', 0x524e46, 4),
+    plinthStone: coarsePaint('ashlar', 0x6b665c, 16),
+    plinthDark: coarsePaint('ashlar', 0x524e46, 16),
     plinthTrim: 0x8f887b,
-    cobbleFloor: coarsePaint('ashlar', 0x9c9587, 4),
-    wallPrimary: coarsePaint('plaster', 0xe8dec7, 6),
-    wallSecondary: coarsePaint('ashlar', 0xd5c8ad, 5),
+    cobbleFloor: coarsePaint('ashlar', 0x9c9587, 16),
+    wallPrimary: coarsePaint('plaster', 0xe8dec7, 18),
+    wallSecondary: coarsePaint('ashlar', 0xd5c8ad, 16),
     wallSecondaryFlat: 0xd5c8ad,
-    wallPlaster: coarsePaint('plaster', 0xf3ecdc, 6),
+    wallPlaster: coarsePaint('plaster', 0xf3ecdc, 18),
     limestoneQuoin: 0xb0a38b,
     mortarJoint: 0x7b7263,
-    terracotta: coarsePaint('tile', 0xc46341, 4),
+    terracotta: 0xc46341,
     terracottaFlat: 0xc46341,
     terracottaDark: 0x9b482e,
-    roofTile: coarsePaint('tile', 0xa94f33, 4),
-    roofTileAlt: coarsePaint('tile', 0xc26344, 4),
+    roofTile: 0xa94f33,
+    roofTileAlt: 0xc26344,
     roofWeather: 0x893e27,
-    timberDark: coarsePaint('timber', 0x543b27, 4),
+    timberDark: coarsePaint('timber', 0x543b27, 16),
     timberDarkFlat: 0x543b27,
-    timberLight: coarsePaint('timber', 0x886343, 4),
+    timberLight: coarsePaint('timber', 0x886343, 16),
     timberLightFlat: 0x886343,
-    timberPlank: coarsePaint('timber', 0x9e7449, 4),
+    timberPlank: coarsePaint('timber', 0x9e7449, 18),
     shutterBlue: 0x2b6b84,
     shutterDark: 0x1e4c5f,
     awningBlue: 0x256485,
@@ -691,7 +691,7 @@ function _buildRoomKitBase(ctx = {}) {
   clampBox(g, 54, grade + 1, 12, 76, 38, 30, P.plinthStone);
   // Hearth firebox opening facing south into 1F gallery
   g.clearBox(59, grade + 2, 21, 71, 29, 32);
-  clampBox(g, 61, grade + 2, 22, 69, grade + 4, 26, P.hearthGlow, 'emissive_glass');
+  clampBox(g, 61, grade + 2, 22, 69, grade + 4, 26, P.hearthGlow, 'emissive_lamp');
   // Carved limestone mantelpiece
   clampBox(g, 52, 32, 20, 78, 35, 32, P.limestoneQuoin);
   clampBox(g, 54, 36, 22, 76, 37, 31, P.terracottaFlat);
@@ -752,7 +752,7 @@ function _buildRoomKitBase(ctx = {}) {
       const hipT = Math.max(v, Math.max(0, (u - 0.42) / 0.58));
       if (hipT > 1.02) continue;
       const h = plate + Math.round(roofRise * Math.max(0, 1 - hipT));
-      const rib = (Math.floor(x / 5) % 2 === 0 && v > 0.08) ? 1 : 0;
+      const rib = (Math.floor(x / 8) % 2 === 0 && v > 0.08) ? 1 : 0;
       const tileCol = rib ? P.roofTile : P.roofTileAlt;
       clampBox(g, x, Math.max(plate, h - 2), z, x, h + rib, z, tileCol);
     }
@@ -774,7 +774,7 @@ function _buildRoomKitBase(ctx = {}) {
       const vSouth = Math.max(0, (z - 122) / (151 - 122));
       const t = Math.max(u, vSouth * 0.92);
       const h = plate + Math.round(20 * Math.max(0, 1 - t));
-      const rib = Math.floor(x / 4) % 2 === 0 ? 1 : 0;
+      const rib = Math.floor(x / 8) % 2 === 0 ? 1 : 0;
       clampBox(g, x, Math.max(plate, h - 2), z, x, h + rib, z, rib ? P.roofTile : P.roofTileAlt);
     }
   }
@@ -840,14 +840,7 @@ function _buildRoomKitBase(ctx = {}) {
     pin: 'top',
     amplitude: 0.04,
   });
-  clothSpecs.push({
-    pos: [b + 4.8, 57, 94],
-    size: [1.18, 0.68],
-    rotation: [0, Math.PI * 0.5, -0.36],
-    tint: P.awningCream,
-    pin: 'top',
-    amplitude: 0.04,
-  });
+  // Skewed cream SIDE (+X) cloth awning removed to prevent upper wall trim clipping
   // Harbor admiral wind pennant flying from belvedere ridge mast
   clothSpecs.push({
     pos: [brcx + 7.5, 141, 133],
@@ -905,19 +898,13 @@ function _buildRoomKitBase(ctx = {}) {
     })
   );
 
-  const h = finish(entryId, g, ctx, {
+  return finish(entryId, g, ctx, {
     facadePlan,
     interiorMeta,
     glassPanes,
     clothParts,
     groundOffsetY: 0,
   });
-  h.interactionSockets = interactionSockets;
-  h.furnishingMeta = furnishingMeta;
-  h.atomicSpec = atomicSpec;
-  h.kineticParts = kineticParts;
-  h.roomKit = roomKit;
-  return h;
 }
 
 export default Object.freeze({
@@ -927,82 +914,3 @@ export default Object.freeze({
   spec,
   build,
 });
-
-export const interactionSockets = Object.freeze([
-  Object.freeze({
-    id: 'sock_baycliff_villa_entry',
-    role: 'entry',
-    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 4.8 }) }),
-    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 3.6 }) }),
-    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 5.2 }) }),
-  }),
-  Object.freeze({
-    id: 'sock_baycliff_villa_station',
-    role: 'station',
-    approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 1.8 }) }),
-    contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.9, z: 1.0 }) }),
-    exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 2.2 }) }),
-  }),
-]);
-
-export const furnishingMeta = Object.freeze({
-  category: 'building',
-  functionalSlotType: 'workbench_anvil',
-  interactionSockets,
-});
-
-export const atomicSpec = Object.freeze({
-  version: 1,
-  ports: Object.freeze([
-    Object.freeze({
-      id: 'baycliff_belvedere_villa_station',
-      kind: 'station',
-      domain: 'coastal_villa',
-      socket: 'sock_baycliff_villa_station',
-      at: Object.freeze([0, 0.9, 1.0]),
-    }),
-  ]),
-});
-
-export const kineticParts = Object.freeze([]);
-
-export const roomKit = {"slots":[{"id":"plan","kind":"plan","at":[0,0,0],"yaw":0,"sizeM":[12.5,9.5,10.5],"options":["plan_primary","plan_alt"]},{"id":"finish_trim","kind":"wall","at":[0,0,0],"yaw":0,"sizeM":[2,2,0.25],"options":["trim_standard","trim_weathered"]}],"variants":[{"id":"plan_primary","kind":"plan","use":"residential","rooms":[{"roomId":"ground_coastal_gallery","floorId":0,"kind":"hall","x":0,"z":0,"hx":4,"hz":3,"floorY":0,"ceiling":3.6}],"connectors":[],"targets":[{"id":"primary_focus","kind":"room","at":[0,0,0]}],"parts":[{"id":"finish_trim","roomId":"ground_coastal_gallery"}]},{"id":"plan_alt","kind":"plan","use":"residential","rooms":[{"roomId":"ground_coastal_gallery","floorId":0,"kind":"hall","x":-1.8225,"z":0,"hx":2.1775,"hz":3,"floorY":0,"ceiling":3.6},{"roomId":"ground_coastal_gallery_alcove","floorId":0,"floorY":0,"ceiling":3.6,"kind":"alcove","x":2.3025,"z":0,"hx":1.6975,"hz":3}],"connectors":[{"id":"door_alt_ground_coastal_gallery_alcove","kind":"doorway","from":"ground_coastal_gallery","to":"ground_coastal_gallery_alcove","points":[[-0.516,0,0],[1.284,0,0]]}],"targets":[{"id":"primary_focus","kind":"room","at":[-1.8225,0,0]},{"id":"ground_coastal_gallery_alcove_target","kind":"room","at":[2.3025,0,0]}],"parts":[{"id":"finish_trim","roomId":"ground_coastal_gallery"}]},{"id":"trim_standard","kind":"wall","material":"stone"},{"id":"trim_weathered","kind":"wall","material":"ashlar"}]};
-
-const _ROOMKIT_FLOORS = Object.freeze([0]);
-export function build(...args) {
-  const ctx = (args[0] && typeof args[0] === 'object' && !Array.isArray(args[0])) ? args[0] : (args[1] && typeof args[1] === 'object' ? args[1] : {});
-  const handle = args[0] === ctx ? _buildRoomKitBase(entryId, ctx) : _buildRoomKitBase(...args);
-  if (handle && typeof handle === 'object') {
-    const layout = ctx?.layout;
-    const variantKey = layout?.variantKey ?? null;
-    const altPlan = (layout?.planId === 'plan_alt') || (Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === 'plan' && s?.variantId === 'plan_alt'));
-    const altTrim = Array.isArray(layout?.slots) && layout.slots.some((s) => s?.id === "finish_trim" && s?.variantId === "trim_weathered");
-    if (altPlan || altTrim) {
-      const bufs = Array.isArray(handle.object3D?.buffers) && handle.object3D.buffers.length
-        ? handle.object3D.buffers
-        : Array.isArray(handle.buffers) && handle.buffers.length
-          ? handle.buffers
-          : (handle.object3D?.children ?? []).flatMap((c) => c?.buffers ?? []);
-      for (const b of bufs) {
-        if (b?.colors && b.colors.length >= 3) {
-          const rMul = (altTrim ? 0.94 : 1.0) * (altPlan ? 0.97 : 1.0);
-          const gMul = (altTrim ? 0.96 : 1.0) * (altPlan ? 0.99 : 1.0);
-          const bMul = (altTrim ? 1.02 : 1.0) * (altPlan ? 0.95 : 1.0);
-          b.colors[0] = Math.max(0, Math.min(1, b.colors[0] * rMul));
-          b.colors[1] = Math.max(0, Math.min(1, b.colors[1] * gMul));
-          b.colors[2] = Math.max(0, Math.min(1, b.colors[2] * bMul));
-          break;
-        }
-      }
-    }
-    const prevMeta = (handle.interiorMeta && typeof handle.interiorMeta === 'object') ? handle.interiorMeta : {};
-    const floors = Array.isArray(prevMeta.floors) && prevMeta.floors.length ? prevMeta.floors : _ROOMKIT_FLOORS;
-    handle.interiorMeta = Object.freeze({ ...prevMeta, variantKey, floors });
-    if (!handle.roomKit) handle.roomKit = roomKit;
-    if (!handle.atomicSpec) handle.atomicSpec = atomicSpec;
-    if (!handle.interactionSockets) handle.interactionSockets = interactionSockets;
-    if (!handle.furnishingMeta) handle.furnishingMeta = furnishingMeta;
-  }
-  return handle;
-}
-export const buildVisual = build;

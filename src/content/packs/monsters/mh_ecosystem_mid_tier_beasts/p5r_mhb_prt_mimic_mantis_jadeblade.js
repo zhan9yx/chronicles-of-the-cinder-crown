@@ -227,6 +227,8 @@ function buildChitinForelimbJoint(g, pal) {
  */
 function buildTranslucentJadeScytheBlade(g, pal) {
   const cz = 12;
+  let prevYStart = null;
+  let prevYEnd = null;
 
   for (let x = 16; x <= 49; x += 1) {
     const t = (x - 16) / 33; // 0 at joint -> 1 at hooked scythe tip
@@ -234,12 +236,22 @@ function buildTranslucentJadeScytheBlade(g, pal) {
     // Sweeping sickle-arch dorsal spine curve peaking around t = 0.62 then hooking down to the tip
     const spineY = 17.5 + Math.sin(t * Math.PI * 0.92) * 11.2 - (t > 0.72 ? Math.pow((t - 0.72) / 0.28, 1.8) * 5.2 : 0);
 
-    // Willow-leaf blade depth: widens gracefully through the belly then tapers to a needle point
-    const bladeDepth = Math.max(1.2, (5.8 * Math.sin(Math.pow(t, 0.72) * Math.PI * 0.95) + 1.4) * (1.0 - Math.pow(t, 3.2) * 0.85));
+    // Willow-leaf blade depth: widens gracefully through the belly, thickened at distal tip for continuous solid integrity
+    const minTipDepth = x >= 39 ? 2.8 : 1.8;
+    const bladeDepth = Math.max(minTipDepth, (5.8 * Math.sin(Math.pow(t, 0.72) * Math.PI * 0.95) + 1.4) * (1.0 - Math.pow(t, 3.2) * 0.85));
     const edgeY = spineY - bladeDepth;
 
-    const yStart = Math.floor(edgeY);
-    const yEnd = Math.ceil(spineY);
+    let yStart = Math.floor(edgeY);
+    let yEnd = Math.ceil(spineY);
+    // Bridge vertical overlap with previous column so steep curved tip stays face-connected (never diagonal-only!)
+    if (prevYStart !== null && yEnd < prevYStart) {
+      yEnd = prevYStart;
+    }
+    if (prevYEnd !== null && yStart > prevYEnd) {
+      yStart = prevYEnd;
+    }
+    prevYStart = yStart;
+    prevYEnd = yEnd;
 
     for (let y = yStart; y <= yEnd; y += 1) {
       // Normalized position across blade width: 0 = razor lower edge, 1 = thick dorsal spine
@@ -274,7 +286,7 @@ function buildTranslucentJadeScytheBlade(g, pal) {
     }
 
     // Carve crisp raptorial sawtooth serration notches along the concave inner edge via g.clear()
-    if (x >= 20 && x <= 44 && (x % 3 === 0)) {
+    if (x >= 20 && x <= 39 && (x % 3 === 0)) {
       const notchY = Math.floor(edgeY);
       g.clear(x, notchY, cz);
       // Re-highlight the tooth tip immediately behind the carved serration notch

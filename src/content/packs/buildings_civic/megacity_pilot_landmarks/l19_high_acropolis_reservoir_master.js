@@ -14,6 +14,89 @@
  */
 
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
+
+function _pbShadeHex(hex, f) {
+  const r = Math.max(0, Math.min(255, Math.round(((hex >> 16) & 255) * f)));
+  const g = Math.max(0, Math.min(255, Math.round(((hex >> 8) & 255) * f)));
+  const b = Math.max(0, Math.min(255, Math.round((hex & 255) * f)));
+  return (r << 16) | (g << 8) | b;
+}
+
+function _pbPaint(kind, base, step = 10) {
+  const k = String(kind || 'ashlar');
+  return (x, y, z) => {
+    const bx = Math.floor(x / step);
+    const by = Math.floor(y / step);
+    const bz = Math.floor(z / step);
+    const h = (((bx * 73 + by * 151 + bz * 283) ^ (bx * 19 + bz * 37)) & 7);
+    if (k === 'timber') {
+      const f = h === 0 ? 0.93 : h === 7 ? 1.06 : 1.0;
+      return _pbShadeHex(base, f);
+    }
+    if (k === 'tile') {
+      const f = (by & 1) === 0 ? 1.0 : 0.94;
+      return _pbShadeHex(base, f);
+    }
+    if (k === 'metal') {
+      const f = h === 0 ? 0.92 : h === 7 ? 1.08 : 1.0;
+      return _pbShadeHex(base, f);
+    }
+    const f = h === 0 ? 0.94 : h === 7 ? 1.05 : 1.0;
+    return _pbShadeHex(base, f);
+  };
+}
+
+function _pbDownsampleGridSmart(g, factor = 2) {
+  if (!g || factor <= 1) return g;
+  const nx = Math.max(2, Math.ceil(g.dimX / factor));
+  const ny = Math.max(2, Math.ceil(g.dimY / factor));
+  const nz = Math.max(2, Math.ceil(g.dimZ / factor));
+  const out = new VoxelCraftGrid(nx, ny, nz, {
+    voxelSizeMeters: g.voxelSizeMeters * factor,
+    materialKeys: [...g.materialKeys],
+  });
+  const emIds = new Set();
+  for (let i = 0; i < g.materialKeys.length; i += 1) {
+    if (String(g.materialKeys[i]).startsWith('emissive_')) emIds.add(i + 1);
+  }
+  const src = g.cells;
+  const dst = out.cells;
+  const sY = g._strideY;
+  const sZ = g._strideZ;
+  const dY = out._strideY;
+  const dZ = out._strideZ;
+  for (let y = 0; y < ny; y += 1) {
+    const y0 = y * factor;
+    const y1 = Math.min(g.dimY, y0 + factor);
+    for (let z = 0; z < nz; z += 1) {
+      const z0 = z * factor;
+      const z1 = Math.min(g.dimZ, z0 + factor);
+      for (let x = 0; x < nx; x += 1) {
+        const x0 = x * factor;
+        const x1 = Math.min(g.dimX, x0 + factor);
+        let chosen = 0;
+        let emChosen = 0;
+        for (let yy = y0; yy < y1; yy += 1) {
+          const yOff = yy * sY;
+          for (let zz = z0; zz < z1; zz += 1) {
+            const zOff = yOff + zz * sZ;
+            for (let xx = x0; xx < x1; xx += 1) {
+              const v = src[zOff + xx];
+              if (v !== 0) {
+                if (chosen === 0) chosen = v;
+                if (emChosen === 0 && emIds.has(v >>> 24)) emChosen = v;
+              }
+            }
+          }
+        }
+        const pick = emChosen || chosen;
+        if (pick !== 0) dst[y * dY + z * dZ + x] = pick;
+      }
+    }
+  }
+  return out;
+}
+
 import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
@@ -215,14 +298,14 @@ export const roomKit = {
 
 function makePainters() {
   return {
-    ashlarBase: paint('ashlar', PAL.ashlarBase),
-    ashlarMid: paint('ashlar', PAL.ashlarMid),
-    ashlarBright: paint('ashlar', PAL.ashlarBright),
-    slateDark: paint('tile', PAL.slateDark),
-    slateLight: paint('tile', PAL.slateLight),
-    timberDark: paint('timber', PAL.timberDark),
-    ironDark: paint('metal', PAL.ironDark),
-    brassGold: paint('metal', PAL.brassGold),
+    ashlarBase: _pbPaint('ashlar', PAL.ashlarBase),
+    ashlarMid: _pbPaint('ashlar', PAL.ashlarMid),
+    ashlarBright: _pbPaint('ashlar', PAL.ashlarBright),
+    slateDark: _pbPaint('tile', PAL.slateDark),
+    slateLight: _pbPaint('tile', PAL.slateLight),
+    timberDark: _pbPaint('timber', PAL.timberDark),
+    ironDark: _pbPaint('metal', PAL.ironDark),
+    brassGold: _pbPaint('metal', PAL.brassGold),
   };
 }
 
@@ -423,7 +506,13 @@ function buildOuterRampartCorner(P, options) {
   // Brass survey beacon brazier peaking at y = 127 (8.0m)
   g.box(44, 109, 44, 83, 116, 83, P.ashlarBright, 'ashlar');
   g.box(52, 117, 52, 75, 121, 75, P.ironDark, 'iron');
-  g.box(56, 122, 56, 71, 127, 71, PAL.beaconGlow, 'emissive_rune');
+  g.box(54, 120, 54, 73, 127, 73, PAL.beaconGlow, 'emissive_rune');
+  // Corner bastion stringcourse mouldings, pilasters & warm wall sconce lanterns
+  g.box(0, 0, 0, 127, 16, 127, P.ashlarMid, 'ashlar');
+  g.box(0, 56, 0, 127, 62, 127, P.ashlarBright, 'ashlar');
+  g.box(0, 96, 0, 127, 103, 127, P.ashlarBright, 'ashlar');
+  g.box(0, 72, 54, 4, 88, 74, PAL.beaconGlow, 'emissive_rune');
+  g.box(54, 72, 0, 74, 88, 4, PAL.beaconGlow, 'emissive_rune');
 
   if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_outer_rampart_corner`, g, {

@@ -1,15 +1,13 @@
 /**
  * @file src/content/packs/wardrobe/wave17a_v2/c11_mhg_tundra_whitewolf_furcloak.js
- * Wave-17A V2 Handcrafted Cloak Backpiece (G-OPT13, L4): Tundra Whitewolf Pelage Greatcloak.
- * Knee-length silver-white winter wolf pelt greatcloak crowned by a plush standing fur ruff
- * and frost-blue wolf-fang pendant beads along the collar.
- * Zero three imports. Lazy build export. Zero U+00B7/emoji.
+ * Wave-27A V3 Hero Garment: Tundra Whitewolf Pelage Greatcloak (cloak_backpiece / cape / L4).
+ * Knee-length winter wolf pelt greatcloak crowned by a plush standing fur ruff,
+ * dorsal silver stripe, and frost-blue fang pendant yoke.
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
-  makeScaledPaint,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
   normalizeHexNumber,
@@ -17,176 +15,282 @@ import {
   hexNumberToString,
 } from '../../../../avatar/HumanoidBodyCage.js';
 
-const WOLF_ID = 'c11_mhg_tundra_whitewolf_furcloak';
-const PX = 0.01;
-const GAP = 0.060;
-const WOLF_MATS = Object.freeze(['fur', 'leather', 'bone', 'silver']);
-const SAFE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
-
-const WOLF_CLOTH = Object.freeze([Object.freeze({
-  id: 'whitewolf_pelage_panel',
-  socketId: 'cape.root',
-  anchorBones: Object.freeze(['spine', 'chest']),
-  anchorOffset: Object.freeze([0, 0.0, -0.112]),
-  widthM: 0.56,
-  heightM: 0.66,
-  pinnedEdge: 'top',
-  gridSize: Object.freeze([8, 10]),
-  thicknessM: 0.022,
-  minClearanceM: 0.056,
-  maxBackwardPenetrationM: 0,
-  collisionCapsules: Object.freeze(['torso', 'pelvis']),
-  stiffness: 0.74,
-  damping: 0.30,
-  windDrag: 0.32,
-  materialId: 'fur',
-})]);
+const CLOAK_ID = 'c11_mhg_tundra_whitewolf_furcloak';
+const V_SIZE = 0.01;
+const MATS = Object.freeze(['fur', 'silk', 'glaze', 'iron']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: WOLF_ID,
-  entryId: WOLF_ID,
+  schemaVersion: 3,
+  id: CLOAK_ID,
+  entryId: CLOAK_ID,
   label: 'Tundra Whitewolf Pelage Greatcloak',
   labelZh: '雪原白狼毛氅',
   hostSlot: 'cloak_backpiece',
   slot: 'cloak_backpiece',
+  mountSlot: 'cape',
   mountSlots: Object.freeze(['cape']),
   layer: 4,
   layerToken: 'L4',
-  shellOffsetMeters: GAP,
-  clearanceM: GAP,
+  shellOffsetMeters: 0.03,
+  clearanceM: 0.03,
   optTier: 'G-OPT13',
   hasSplitSkirt: false,
   hasDynamicCloth: true,
-  voxelSizeMeters: PX,
+  voxelSizeMeters: V_SIZE,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
   materialId: 'fur',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['spine', 'chest', 'shoulder.L', 'shoulder.R']),
+  requiredBones: Object.freeze(['chest', 'shoulder.L', 'shoulder.R']),
   requiredSockets: Object.freeze(['cape.root']),
   coverageMask: Object.freeze(['BACK']),
-  preserveMask: SAFE,
+  preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   declaredOpenings: Object.freeze(['neck_open', 'front_open', 'hem']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
-  clothParts: WOLF_CLOTH,
+  clothPanel: Object.freeze({ pinnedEdge: 'top', minClearanceM: 0.025 }),
   sourceRefPath: 'src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/mastercraftPart2.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function wolfPalette(opt) {
-  const s = opt?.dyePalette && typeof opt.dyePalette === 'object' ? opt.dyePalette : {};
-  const snow = normalizeHexNumber(s.primary, 0xe4e9ef);
-  const silver = normalizeHexNumber(s.secondary, 0xb2beca);
-  const ice = normalizeHexNumber(s.accent, 0x8ccce8);
-  const leather = normalizeHexNumber(s.leather, 0x5c626c);
-  const fang = normalizeHexNumber(s.metal, 0xf2f5f7);
+function buildWolfSwatches(options) {
+  const dp = options?.dyePalette && typeof options.dyePalette === 'object' ? options.dyePalette : {};
+  const snow = normalizeHexNumber(dp.primary, 0xe4e9ef);
+  const silver = normalizeHexNumber(dp.secondary, 0xb2beca);
+  const frost = normalizeHexNumber(dp.accent, 0x8ccce8);
+  const iron = normalizeHexNumber(dp.metal, 0x5c626c);
   return {
     primary: hexNumberToString(snow),
     secondary: hexNumberToString(silver),
-    accent: hexNumberToString(ice),
-    metal: hexNumberToString(fang),
-    leather: hexNumberToString(leather),
-    sw: { snow, snowShade: scaleLinearHex(snow, 0.80), silver, ice, leather, fang },
+    accent: hexNumberToString(frost),
+    metal: hexNumberToString(iron),
+    tones: {
+      snowBright: scaleLinearHex(snow, 1.04),
+      snowBase: snow,
+      snowMid: scaleLinearHex(snow, 0.90),
+      snowShade: scaleLinearHex(snow, 0.78),
+      silBright: scaleLinearHex(silver, 1.08),
+      silBase: silver,
+      silDeep: scaleLinearHex(silver, 0.76),
+      frostHi: scaleLinearHex(frost, 1.12),
+      frostBase: frost,
+      ironDark: scaleLinearHex(iron, 0.74),
+      ironBase: iron,
+      ironHi: scaleLinearHex(iron, 1.18),
+      fangWhite: 0xf4f7fa,
+      fangTint: 0xdde5ec,
+    },
   };
 }
 
-export function build(options = {}) {
-  const cfg = options && typeof options === 'object' ? options : {};
-  const pal = wolfPalette(cfg);
-  const g = new VoxelCraftGrid(68, 76, 40, { voxelSizeMeters: PX, materialKeys: WOLF_MATS });
+function hashTuple(a, b, c) {
+  let n = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x7f4a7c15, 0xc2b2ae35) ^ (c * 0x27d4eb2f);
+  n ^= n >>> 15;
+  return (n >>> 0) / 4294967295;
+}
 
-  const cSnow = makeScaledPaint('silk', pal.sw.snow, PX, { blendBase: 0.24 });
-  const cShade = makeScaledPaint('silk', pal.sw.snowShade, PX, { blendBase: 0.30 });
-  const cSil = makeScaledPaint('silk', pal.sw.silver, PX, { blendBase: 0.34 });
-  const cIce = makeScaledPaint('glaze', pal.sw.ice, PX, { blendBase: 0.20 });
-  const cStrap = makeScaledPaint('timber', pal.sw.leather, PX, { blendBase: 0.42 });
-  const cFang = makeScaledPaint('glaze', pal.sw.fang, PX, { blendBase: 0.16 });
+function appendPeltLayer(map, x, y, z, color, material, isCloth) {
+  const ix = Math.round(x);
+  const iy = Math.round(y);
+  const iz = Math.round(z);
+  const key = `${ix},${iy},${iz}`;
+  if (map.has(key)) return;
+  const vox = { x: ix, y: iy, z: iz, color, material, bone: 'chest', region: 'BACK' };
+  if (isCloth) vox.cloth = true;
+  map.set(key, vox);
+}
 
-  const cx = 34;
-  const set = (x, y, z, col, m) => {
-    const ix = Math.round(x);
-    const iy = Math.round(y);
-    const iz = Math.round(z);
-    if (ix >= 2 && ix < 66 && iy >= 2 && iy < 74 && iz >= 2 && iz < 38) g.set(ix, iy, iz, col, m);
+function stageRearPelage(map, t) {
+  // Full sweeping tundra wolf back pelt from shoulder yoke (y=142) down to knee level (y=46)
+  for (let y = 46; y <= 142; y += 1) {
+    const progress = (142 - y) / 96;
+    const width = 18 + Math.sin(progress * Math.PI * 0.78) * 10;
+    const zPlane = -14 - progress * 4.2;
+
+    for (let x = -Math.ceil(width); x <= Math.ceil(width); x += 1) {
+      const ratio = x / width;
+      const tuftCut = Math.abs(Math.sin(ratio * 15 + y * 0.22)) * 3.8;
+      if (y < 49 + tuftCut) continue;
+
+      const arch = ratio * ratio * 3.0;
+      const ripple = Math.sin(ratio * 18 + y * 0.4) > 0.35 ? 1 : 0;
+      const depth = (Math.abs(x) <= 5 ? 3 : 2) + ripple;
+      const zFront = Math.min(-14, Math.round(zPlane + arch));
+
+      for (let d = 0; d < depth; d += 1) {
+        const pz = zFront - d;
+        const r = hashTuple(x, y, pz);
+        const isDorsal = Math.abs(x) <= 4;
+        const isShoulderTip = y >= 130 && Math.abs(x) >= width - 4;
+        const isTrimLine = y <= 55 + tuftCut;
+
+        let color;
+        let mat = 'fur';
+        if (isDorsal) {
+          color = d === depth - 1 ? (r > 0.5 ? t.silBase : t.silDeep) : t.silBright;
+        } else if (isTrimLine) {
+          color = r > 0.5 ? t.silBase : t.snowShade;
+          mat = 'silk';
+        } else if (isShoulderTip) {
+          color = r > 0.4 ? t.silBright : t.silBase;
+        } else {
+          color = d === 0
+            ? (r > 0.5 ? t.snowMid : t.snowShade)
+            : (r > 0.45 ? t.snowBright : t.snowBase);
+        }
+        appendPeltLayer(map, x, y, pz, color, mat, true);
+      }
+    }
+  }
+}
+
+function stageFurRuffAndYoke(map, t) {
+  // Structural bridge binding rear pelage to upper back yoke (y=139..145)
+  for (let y = 139; y <= 145; y += 1) {
+    const hw = y >= 144 ? 12 : 17;
+    for (let x = -hw; x <= hw; x += 1) {
+      const zMin = -14;
+      const zMax = y >= 144 ? -10 : -12;
+      for (let z = zMin; z <= zMax; z += 1) {
+        const r = hashTuple(x, y, z);
+        const isStrap = (y === 141 || y === 142) && z === -14;
+        const col = isStrap ? (r > 0.5 ? t.ironBase : t.ironDark) : (r > 0.5 ? t.silBase : (r > 0.2 ? t.snowMid : t.snowShade));
+        const mat = isStrap ? 'iron' : 'fur';
+        appendPeltLayer(map, x, y, z, col, mat, false);
+      }
+    }
+  }
+
+  // Thick plush standing arctic wolf ruff arching behind neck (y=143..154)
+  for (let y = 143; y <= 154; y += 1) {
+    const hRatio = (y - 143) / 11;
+    const rx = 18 - hRatio * 6;
+    const rz = 5 + Math.sin(hRatio * Math.PI) * 2.5;
+    const steps = Math.max(24, Math.ceil(rx * 3.4));
+    for (let i = 0; i <= steps; i += 1) {
+      const theta = (i / steps) * Math.PI;
+      const cx = Math.cos(theta) * rx;
+      const cz = -11 - Math.sin(theta) * rz;
+      // Keep neck clear (neck x[-6,5] y[144,158] z[-7,2])
+      if (Math.abs(cx) <= 8 && cz > -9) continue;
+      const puff = Math.sin(theta * 9 + y * 0.7) > 0.2 ? 1 : 0;
+      for (let w = 0; w <= 2 + puff; w += 1) {
+        const px = Math.round(cx);
+        const pz = Math.round(cz - w);
+        if (pz > -10 && y >= 144 && Math.abs(px) <= 8) continue;
+        const r = hashTuple(px, y, pz);
+        const col = hRatio > 0.65
+          ? (r > 0.5 ? t.snowBright : t.snowBase)
+          : (r > 0.6 ? t.silBright : r > 0.25 ? t.silBase : t.silDeep);
+        appendPeltLayer(map, px, y, pz, col, 'fur', false);
+      }
+    }
+  }
+
+  // Iron-and-frost wolf-fang pendant chain hanging below the rear yoke
+  for (let x = -14; x <= 14; x += 1) {
+    const sag = Math.round((1 - (x / 14) ** 2) * 2);
+    const py = 139 - sag;
+    const pz = -15;
+    appendPeltLayer(map, x, py, pz, x % 2 === 0 ? t.ironHi : t.ironBase, 'iron', false);
+    if (x % 4 === 0 && Math.abs(x) <= 12) {
+      appendPeltLayer(map, x, py - 1, pz - 1, t.frostHi, 'glaze', false);
+      appendPeltLayer(map, x, py - 2, pz - 1, t.frostBase, 'glaze', false);
+      appendPeltLayer(map, x, py - 3, pz - 1, t.fangWhite, 'glaze', false);
+      appendPeltLayer(map, x, py - 4, pz - 1, t.fangTint, 'glaze', false);
+    }
+  }
+}
+
+function assembleWearable(options) {
+  const sw = buildWolfSwatches(options);
+  const voxelMap = new Map();
+  stageFurRuffAndYoke(voxelMap, sw.tones);
+  stageRearPelage(voxelMap, sw.tones);
+  return {
+    id: CLOAK_ID,
+    name: ASSET_ENTRY.label,
+    voxelSizeMeters: V_SIZE,
+    hostSlot: 'cloak_backpiece',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'cape',
+    layer: 4,
+    occludesBodyRegions: [],
+    clothPanel: { pinnedEdge: 'top', minClearanceM: 0.025 },
+    wearableParts: [{ bone: 'chest', voxels: Array.from(voxelMap.values()) }],
   };
+}
 
-  // Long full-pelage tundra wolf back drape (y=5..62) with central dorsal silver stripe
-  for (let y = 5; y <= 62; y += 1) {
-    const f = (62 - y) / 57;
-    const hw = 19.2 + Math.sin(f * Math.PI * 0.72) * 7.4;
-    const baseZ = 20.5 - f * 3.8;
-    for (let dx = -Math.ceil(hw); dx <= Math.ceil(hw); dx += 1) {
-      const xn = dx / hw;
-      const tuft = Math.sin(xn * 22.0 + y * 0.38) * 1.1;
-      if (y < 7 + Math.abs(Math.sin(xn * 12)) * 3.2) continue;
-      const thick = 2.6 + (Math.abs(xn) < 0.25 ? 1.2 : 0) + (tuft > 0.4 ? 0.8 : 0);
-      const pzOuter = baseZ + xn * xn * 7.0;
-      for (let d = 0; d <= thick; d += 0.7) {
-        const px = cx + dx;
-        const pz = pzOuter - d;
-        const dorsal = Math.abs(dx) <= 4.0;
-        const col = dorsal ? cSil(px, y, pz) : (d > 1.8 ? cSnow(px, y, pz) : cShade(px, y, pz));
-        set(px, y, pz, col, 1);
-      }
-    }
+function rasterizeGrid(wearable, lod) {
+  const list = wearable.wearableParts[0].voxels;
+  let loX = 999, loY = 999, loZ = 999;
+  let hiX = -999, hiY = -999, hiZ = -999;
+  for (let i = 0; i < list.length; i += 1) {
+    const v = list[i];
+    if (v.x < loX) loX = v.x;
+    if (v.y < loY) loY = v.y;
+    if (v.z < loZ) loZ = v.z;
+    if (v.x > hiX) hiX = v.x;
+    if (v.y > hiY) hiY = v.y;
+    if (v.z > hiZ) hiZ = v.z;
   }
-
-  // Thick high standing white-wolf shoulder ruff collar (y=58..71)
-  for (let y = 58; y <= 71; y += 1) {
-    const u = (y - 58) / 13;
-    const rx = 20.5 - u * 5.2;
-    const rz = 9.0 - u * 2.0;
-    const nSeg = Math.ceil((2 * Math.PI * (rx + 1)) / 0.4);
-    for (let i = 0; i < nSeg; i += 1) {
-      const a = (i / nSeg) * Math.PI;
-      const ca = Math.cos(a);
-      const sa = Math.sin(a);
-      const puff = Math.sin(a * 11 + y * 0.6) * 1.4;
-      for (let d = 0; d <= 3.6; d += 0.75) {
-        const px = cx + ca * (rx + puff - d * 0.4);
-        const pz = 23.0 - sa * (rz + puff * 0.6) - d * 0.5;
-        set(px, y, pz, u > 0.65 ? cSnow(px, y, pz) : cSil(px, y, pz), 1);
-      }
-    }
+  const step = lod >= 1 ? 2 : 1;
+  const grid = new VoxelCraftGrid(
+    Math.ceil((hiX - loX + 1) / step) + 2,
+    Math.ceil((hiY - loY + 1) / step) + 2,
+    Math.ceil((hiZ - loZ + 1) / step) + 2,
+    { voxelSizeMeters: V_SIZE * step, materialKeys: MATS }
+  );
+  const idxMap = Object.create(null);
+  MATS.forEach((m, i) => { idxMap[m] = i + 1; });
+  for (let i = 0; i < list.length; i += 1) {
+    const v = list[i];
+    grid.set(
+      Math.floor((v.x - loX) / step) + 1,
+      Math.floor((v.y - loY) / step) + 1,
+      Math.floor((v.z - loZ) / step) + 1,
+      v.color,
+      idxMap[v.material] || 1
+    );
   }
+  return grid;
+}
 
-  // Leather collar strap & ice-blue wolf-fang pendant beads across upper back yoke
-  for (let dx = -17; dx <= 17; dx += 1) {
-    const pz = 21.0 + (dx / 17) ** 2 * 3.8;
-    set(cx + dx, 57, pz - 1.5, cStrap(cx + dx, 57, pz - 1.5), 2);
-    if (dx % 5 === 0) {
-      set(cx + dx, 56, pz - 2.2, cIce(cx + dx, 56, pz - 2.2), 4);
-      set(cx + dx, 54, pz - 2.2, cFang(cx + dx, 54, pz - 2.2), 3);
-    }
-  }
+export function buildVisual(options = {}) {
+  const cfg = options && typeof options === 'object' ? options : {};
+  if (cfg.mode === 'wearable') return assembleWearable(cfg);
 
-  const handle = buildCraftAssetHandle(WOLF_ID, g, {
-    lodLevel: cfg.lod === 1 ? 1 : 0,
-    id: WOLF_ID,
-    entryId: WOLF_ID,
+  const pal = buildWolfSwatches(cfg);
+  const wearable = assembleWearable(cfg);
+  const lod = Number(cfg.lodLevel ?? cfg.lod ?? 0);
+  const grid = rasterizeGrid(wearable, lod);
+  const handle = buildCraftAssetHandle(CLOAK_ID, grid, {
+    lodLevel: lod >= 1 ? 1 : 0,
+    id: CLOAK_ID,
+    entryId: CLOAK_ID,
     slot: 'cloak_backpiece',
     hostSlot: 'cloak_backpiece',
     mountSlots: ['cape'],
     layer: 4,
-    shellOffsetMeters: GAP,
-    clearanceM: GAP,
+    shellOffsetMeters: 0.03,
+    clearanceM: 0.03,
     optTier: 'G-OPT13',
     hasDynamicCloth: true,
-    clothParts: WOLF_CLOTH,
     materialId: 'fur',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: PX },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: V_SIZE },
   });
   return {
     ...handle,
-    grid: g,
-    materialKeys: WOLF_MATS,
+    wearable,
+    grid,
+    materialKeys: MATS,
     dyePalette: pal,
-    clothParts: WOLF_CLOTH,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: PX },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: PX },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: V_SIZE },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: V_SIZE },
   };
 }
 
-export const buildVisual = build;
+export const build = buildVisual;
 export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };

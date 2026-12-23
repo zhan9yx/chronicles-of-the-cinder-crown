@@ -342,33 +342,6 @@ function buildPorcelainSoupSpoon(g, pal) {
   }
 }
 
-/**
- * Builds gentle rising translucent steam wisps curling up from the open
- * bamboo steamer (`translucent_crystal`, LOD0 only).
- */
-function buildSteamWisps(g, pal, isLod1) {
-  if (isLod1) return;
-  const plumes = [
-    { x0: CX - 3, z0: CZ - 2, yStart: 21, yEnd: 38, ampX: 2.0, ampZ: 1.5, phase: 0.4 },
-    { x0: CX + 4, z0: CZ + 2, yStart: 20, yEnd: 35, ampX: 1.6, ampZ: 1.8, phase: 2.3 },
-    { x0: CX - 1, z0: CZ + 5, yStart: 21, yEnd: 33, ampX: 1.4, ampZ: 1.3, phase: 4.5 },
-  ];
-
-  for (const p of plumes) {
-    for (let y = p.yStart; y <= p.yEnd; y += 1) {
-      const t = (y - p.yStart) / Math.max(1, p.yEnd - p.yStart);
-      const wx = Math.round(p.x0 + Math.sin(t * Math.PI * 2.2 + p.phase) * p.ampX);
-      const wz = Math.round(p.z0 + Math.cos(t * Math.PI * 1.9 + p.phase) * p.ampZ);
-      if (inBounds(wx, y, wz)) {
-        g.set(wx, y, wz, pal.steamWisp(wx, y, wz), 'translucent_crystal');
-      }
-      if (t > 0.22 && t < 0.76 && inBounds(wx + 1, y, wz)) {
-        g.set(wx + 1, y, wz, pal.steamWisp(wx + 1, y, wz), 'translucent_crystal');
-      }
-    }
-  }
-}
-
 export function build(id = ASSET_ID, ctx = {}) {
   const lodLevel = (ctx?.lodLevel ?? ctx?.lod ?? 0) >= 1 ? 1 : 0;
   const isLod1 = lodLevel === 1;
@@ -397,13 +370,12 @@ export function build(id = ASSET_ID, ctx = {}) {
     cobaltAccent: paint('glaze', 0x385e96),
     blackVinegar: paint('glaze', 0x2b140d),
     gingerShred: paint('silk', 0xe4c25e),
-    steamWisp: paint('glaze', 0xdfe9f0),
   };
 
   // 1. Celadon porcelain drip saucer grounded at gy = 0..3
   buildCeladonSaucer(g, pal);
 
-  // 2. Two-tier natural woven bamboo steamer & steamer cloth
+  // 2. Two-tier natural woven bamboo steamerer cloth
   buildTwoTierBambooSteamer(g, pal, isLod1);
 
   // 3. Five delicate pleated crab-roe soup dumplings
@@ -415,8 +387,6 @@ export function build(id = ASSET_ID, ctx = {}) {
   // 5. Flat-bottomed porcelain soup spoon
   buildPorcelainSoupSpoon(g, pal);
 
-  // 6. Gentle rising translucent steam wisps
-  buildSteamWisps(g, pal, isLod1);
 
   const handle = finish(id, g, { ...ctx, lodLevel }, {
     spec,

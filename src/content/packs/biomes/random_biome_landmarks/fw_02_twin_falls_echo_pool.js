@@ -206,10 +206,22 @@ export function build(options = {}) {
   // =========================================================================
   // 1. GROUNDED BEDROCK & SCULPTED DRY CRESCENT PLUNGE POOL BASIN (y = 0..18)
   // =========================================================================
-  // Solid grounded slate bedrock slab at y = 0..2 so LOD0 and LOD1 ground cleanly at y = 0
-  clampBox(g, 4, 0, 4, 179, 2, 123, P.bedrockDark);
+  // Organic rounded bedrock foundation at y = 0..2 so LOD0 and LOD1 ground cleanly at y = 0
+  for (let x = 4; x <= 179; x += 4) {
+    const xEnd = Math.min(179, x + 3);
+    const normX = (x + 1.5 - CX) / 88;
+    const zMinBase = Math.max(4, Math.round(4 + normX * normX * 20 + Math.sin(x * 0.13) * 2));
+    const zMaxBase = Math.min(123, Math.round(123 - normX * normX * 14));
+    clampBox(g, x, 0, zMinBase, xEnd, 2, zMaxBase, P.bedrockDark);
+  }
   // Wet-darkened slate pool floor at y = 3..4 (DRY cavity above y = 4; ZERO baked water!)
-  clampBox(g, 8, 3, 8, 175, 4, 119, P.poolBedSlate);
+  for (let x = 10; x <= 173; x += 4) {
+    const xEnd = Math.min(173, x + 3);
+    const normX = (x + 1.5 - CX) / 82;
+    const zMinFloor = Math.max(10, Math.round(10 + normX * normX * 18));
+    const zMaxFloor = Math.min(119, Math.round(119 - normX * normX * 12));
+    clampBox(g, x, 3, zMinFloor, xEnd, 4, zMaxFloor, P.poolBedSlate);
+  }
 
   // Raised crescent rocky pool shoreline rim encircling the plunge pool (radius 58..84 around (CX, 76))
   for (let z = 44; z <= 123; z += 2) {
@@ -246,28 +258,71 @@ export function build(options = {}) {
   // =========================================================================
   // 2. STEPPED AMPHITHEATER CLIFF FACE OF STRATIFIED SLATE & LIMESTONE (y = 5..106)
   // =========================================================================
-  // Build sweeping semicircular amphitheater cliff mass wrapping North, NW, and NE
+  // Build organic curved amphitheater cliff mass wrapping North, NW, and NE
+  // Both front and back faces taper and articulate with rock buttresses (no flat back slab!)
   for (let y = 5; y <= 104; y += 6) {
     const yTop = Math.min(105, y + 5);
-    const col = cliffStrataColor(y, P);
     const terraceBack = Math.floor(y / 18) * 3;
+    const backTaper = Math.floor(y / 14) * 3;
     for (let x = 4; x <= 179; x += 4) {
       const xEnd = Math.min(179, x + 3);
-      const normX = (x - CX) / 88;
-      // Amphitheater curve: projects forward on the West and East wings, recedes gently in center
+      const normX = (x + 1.5 - CX) / 88;
+      // Preserve height around twin cascade chutes & central ridge while tapering outer wings
+      const inCore = Math.abs(x - CX) <= 46;
+      const ridgeH = inCore
+        ? 105
+        : Math.max(58, Math.round(105 - Math.pow((Math.abs(x - CX) - 46) / 42, 1.35) * 42 + Math.sin(x * 0.14) * 6));
+      if (y > ridgeH) continue;
+      const localYTop = Math.min(yTop, ridgeH);
+
+      // Amphitheater front curve: projects forward on wings, recedes in center
       const wingForward = Math.round(normX * normX * 42);
       const cragNoise = Math.round(Math.sin(x * 0.11 + y * 0.05) * 4);
-      const zFront = Math.max(16, Math.min(82, 46 + wingForward - terraceBack + cragNoise));
-      clampBox(g, x, y, 4, xEnd, yTop, zFront, col);
-      // Thick emerald moss drapes along horizontal cliff terrace ledges
-      if (y % 24 === 5 && zFront > 22) {
-        clampBox(g, x, yTop, zFront - 3, xEnd, yTop + 1, zFront + 1, (x % 8 === 0) ? P.mossBright : P.mossLush);
+      const zFront = Math.max(24, Math.min(82, 46 + wingForward - terraceBack + cragNoise));
+
+      // Organic curved back wall: sweeps inward on wings, steps back with elevation + buttresses
+      const backButtress = Math.round(
+        Math.sin(x * 0.095 + y * 0.04) * 4.5 +
+        Math.cos(x * 0.19 - y * 0.06) * 2.5
+      );
+      const zBackRaw = Math.round(6 + normX * normX * 26 + backTaper + backButtress);
+      const zBack = Math.max(4, Math.min(zFront - 10, zBackRaw));
+
+      const strataWarp = Math.round(Math.sin(x * 0.07) * 5);
+      const col = cliffStrataColor(y + strataWarp, P);
+
+      clampBox(g, x, y, zBack, xEnd, localYTop, zFront, col);
+
+      // Articulated rear rocky ribs/buttresses breaking up the BACK 3/4 wall
+      if (y <= 78 && (x % 20 === 4 || Math.sin(x * 0.17 + y * 0.09) > 0.52)) {
+        const ribZ = Math.max(4, zBack - 4);
+        clampBox(g, x, y, ribZ, xEnd, Math.min(localYTop, y + 3), zBack + 1, P.slateDeep);
+      }
+      // Thick emerald moss drapes along horizontal cliff terrace ledges (front & rear)
+      if (y % 24 === 5 && zFront > 26) {
+        clampBox(g, x, localYTop, zFront - 3, xEnd, localYTop + 1, zFront + 1, (x % 8 === 0) ? P.mossBright : P.mossLush);
+        if (y <= 60) {
+          clampBox(g, x, localYTop, Math.max(4, zBack - 1), xEnd, localYTop + 1, zBack + 3, P.mossDeep);
+        }
       }
     }
   }
-  // Upper cliff crest moss & limestone crown plateau (y = 104..107)
-  clampBox(g, 8, 105, 6, 175, 107, 24, P.mossDeep);
-  clampBox(g, 14, 107, 8, 169, 107, 20, P.mossLush);
+  // Organic grounding talus skirts blending the rear cliff into terrain at y = 0..24
+  const backTalus = [
+    [34, 0, 8, 12, 16, 8, P.slateDeep],
+    [68, 0, 4, 14, 22, 10, P.slateMid],
+    [114, 0, 5, 13, 19, 9, P.slateDeep],
+    [148, 0, 10, 12, 15, 8, P.slateMid],
+    [8, 0, 26, 8, 18, 10, P.slateDeep],
+    [172, 0, 28, 8, 17, 10, P.slateDeep],
+  ];
+  for (const [bx, by, bz, rx, h, rz, col] of backTalus) {
+    clampBox(g, bx - rx, by, bz, bx + rx, by + h, bz + rz, col);
+    clampBox(g, bx - rx + 2, by + h + 1, bz + 1, bx + rx - 2, by + h + 2, bz + rz - 1, P.mossLush);
+  }
+  // Irregular upper cliff crest moss & limestone crown plateau (y = 104..107)
+  clampBox(g, 38, 105, 18, 146, 107, 32, P.mossDeep);
+  clampBox(g, 48, 107, 20, 136, 107, 29, P.mossLush);
 
   // =========================================================================
   // 3. CENTRAL RESONANT ECHO GROTTO & TWIN RECESSED ROCK CASCADE CHUTES
@@ -298,9 +353,9 @@ export function build(options = {}) {
   // Step-carved wet dark-slate rock channels from upper headwater lip (y = 102) down to pool (y = 14)
   for (const chute of [WEST_CASCADE_CHUTE, EAST_CASCADE_CHUTE]) {
     const { x0, x1 } = chute.boundsVoxels;
-    // Upper headwater feeder notch cut through cliff crest (y = 92..110, z = 6..42)
-    g.clearBox(x0, 92, 8, x1, 112, 54);
-    clampBox(g, x0 - 2, 90, 8, x1 + 2, 92, 40, P.wetStoneDark);
+    // Upper headwater feeder notch cut through cliff crest (tucked inside curved back wall)
+    g.clearBox(x0, 92, 22, x1, 112, 54);
+    clampBox(g, x0 - 2, 90, 22, x1 + 2, 92, 40, P.wetStoneDark);
     // Stepped wet-slate cascade backwall receding slightly upward so runtime water cascades cleanly
     for (let y = 14; y <= 96; y += 1) {
       const zBack = Math.round(36 - (y - 14) * 0.08);
@@ -329,10 +384,10 @@ export function build(options = {}) {
     clampBox(g, bx - rx + 2, by + h - 1, bz - rz + 2, bx + rx - 2, by + h, bz + rz - 2, P.mossLush);
   }
 
-  // Clinging gnarled cliff-face highland pines rooted into the upper amphitheater ledges
-  addCliffPine(g, 24, 104, 22, 6, P);
-  addCliffPine(g, 92, 106, 16, -4, P);
-  addCliffPine(g, 158, 102, 24, -6, P);
+  // Clinging gnarled cliff-face highland pines rooted squarely into the solid sculpted ridge crest
+  addCliffPine(g, 36, 94, 34, 6, P);
+  addCliffPine(g, 92, 104, 24, -4, P);
+  addCliffPine(g, 148, 94, 34, -6, P);
 
   // Mist-fed woodland fern clusters around the wet boulders and amphitheater base
   const fernSpots = [

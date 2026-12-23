@@ -1,15 +1,14 @@
 /**
  * @file src/content/packs/wardrobe/wave17b_v2/c11_wdb_duergar_forge_ironboots.js
- * Wave-17B V2 Handcrafted Paired Footwear (G-OPT1, L2): Duergar Smelter Thick-Sole Ironcap Boots.
- * Heavy lugged smelter boots with broad flanged iron anvil toe-caps, solid closed heel counter,
- * riveted iron shin greave plates, outer ankle guards, and taller notched armored forge cuffs.
+ * Wave-27B Hero Wearable v3 (G-OPT1, L2): Duergar Smelter Thick-Sole Ironcap Boots.
+ * Heavy lugged smelter boots with broad flanged anvil toe-caps, solid rear heel bumper,
+ * riveted iron front shin greave plates, projecting outer ankle wings, and notched forge cuffs.
  * Zero three imports. Lazy build export. Zero U+00B7/emoji.
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
-  makeScaledPaint,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
   normalizeHexNumber,
@@ -17,37 +16,54 @@ import {
   hexNumberToString,
 } from '../../../../avatar/HumanoidBodyCage.js';
 
-const FI_ID = 'c11_wdb_duergar_forge_ironboots';
-const U = 0.01;
-const OFF = 0.025;
-const FI_MATS = Object.freeze(['iron', 'leather', 'brass']);
-const SAFE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const FORGE_BOOT_ID = 'c11_wdb_duergar_forge_ironboots';
+const VOX_M = 0.01;
+const CLEAR_M = 0.025;
+const FORGE_MATS = Object.freeze(['iron', 'forged_metal', 'brass', 'fabric']);
+const KEEP_SAFE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+
+// Per-y body slices for left foot (0..11) and left shin (12..36)
+const FL_BOUNDS = {
+  0: [-18, -7, -8, 16], 1: [-18, -7, -8, 17], 2: [-18, -7, -8, 17], 3: [-18, -7, -8, 16],
+  4: [-18, -8, -8, 15], 5: [-17, -8, -8, 12], 6: [-17, -8, -8, 9], 7: [-16, -8, -7, 7],
+  8: [-16, -9, -7, 4], 9: [-16, -9, -7, 3], 10: [-16, -9, -6, 2], 11: [-16, -9, -6, 1],
+};
+
+const SL_BOUNDS = {
+  12: [-15, -9, -6, 2], 13: [-15, -9, -6, 1], 14: [-16, -9, -6, 0], 15: [-16, -9, -6, 0],
+  16: [-16, -9, -7, 0], 17: [-16, -9, -7, 0], 18: [-16, -9, -7, 0], 19: [-16, -9, -7, 0],
+  20: [-16, -9, -7, 0], 21: [-16, -8, -8, 0], 22: [-16, -8, -8, 0], 23: [-16, -8, -8, 0],
+  24: [-16, -8, -8, 0], 25: [-16, -8, -8, 0], 26: [-17, -8, -9, 0], 27: [-17, -8, -9, 1],
+  28: [-17, -8, -9, 1], 29: [-17, -8, -9, 1], 30: [-17, -7, -8, 1], 31: [-17, -7, -8, 1],
+  32: [-17, -7, -8, 1], 33: [-17, -7, -8, 2], 34: [-17, -7, -8, 2], 35: [-17, -7, -8, 2],
+};
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: FI_ID,
-  entryId: FI_ID,
+  schemaVersion: 3,
+  id: FORGE_BOOT_ID,
+  entryId: FORGE_BOOT_ID,
   label: 'Duergar Smelter Thick-Sole Ironcap Boots',
   labelZh: '灰矮人熔炉厚底铁头靴',
   hostSlot: 'footwear_shoes',
   slot: 'footwear_shoes',
+  mountSlot: 'footwear',
   mountSlots: Object.freeze(['foot.L', 'foot.R']),
   layer: 2,
   layerToken: 'L2',
-  shellOffsetMeters: OFF,
-  clearanceM: OFF,
+  shellOffsetMeters: CLEAR_M,
+  clearanceM: CLEAR_M,
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
-  voxelSizeMeters: U,
+  voxelSizeMeters: VOX_M,
   materialId: 'iron',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze(['shin.L', 'shin.R', 'foot.L', 'foot.R']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['FOOT_L', 'FOOT_R']),
-  preserveMask: SAFE,
+  preserveMask: KEEP_SAFE,
   declaredOpenings: Object.freeze(['calf.L', 'calf.R']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'fabric']),
   expectedConnectedComponents: 2,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/wardrobe/civilian_wardrobe_17race_b/mastercraftPart1.js',
@@ -55,166 +71,264 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function ironbootPalette(opts) {
-  const s = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
-  const iron = normalizeHexNumber(s.metal, 0x3b4046);
-  const hide = normalizeHexNumber(s.leather, 0x3a261e);
-  const brass = normalizeHexNumber(s.accent, 0xc7923a);
+function ironColors(opts) {
+  const src = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
+  const iron = normalizeHexNumber(src.metal, 0x3f444c);
+  const steel = normalizeHexNumber(src.primary, 0x676f7a);
+  const brass = normalizeHexNumber(src.accent, 0xc99238);
+  const liner = normalizeHexNumber(src.secondary, 0x3a261e);
   return {
-    primary: hexNumberToString(iron),
-    secondary: hexNumberToString(hide),
+    primary: hexNumberToString(steel),
+    secondary: hexNumberToString(liner),
     accent: hexNumberToString(brass),
     metal: hexNumberToString(iron),
-    leather: hexNumberToString(hide),
-    k: { iron, ironHi: scaleLinearHex(iron, 1.38), ironDk: scaleLinearHex(iron, 0.72), hide, brass },
+    fabric: hexNumberToString(liner),
+    raw: { iron, steel, brass, liner, darkIron: scaleLinearHex(iron, 0.72) },
   };
 }
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = ironbootPalette(o);
+function quantTone(hex, x, y, z) {
+  const v = ((x >> 1) * 37 + (y >> 1) * 17 + (z >> 1) * 53) & 3;
+  return scaleLinearHex(hex, [0.88, 0.96, 1.04, 1.12][v]);
+}
 
-  const vg = new VoxelCraftGrid(54, 42, 42, { voxelSizeMeters: U, materialKeys: FI_MATS });
-  const cFe = makeScaledPaint('metal', pal.k.iron, U, { blendBase: 0.28 });
-  const cFeH = makeScaledPaint('metal', pal.k.ironHi, U, { blendBase: 0.24 });
-  const cFeD = makeScaledPaint('metal', pal.k.ironDk, U, { blendBase: 0.34 });
-  const cHide = makeScaledPaint('timber', pal.k.hide, U, { blendBase: 0.44 });
-  const cBr = makeScaledPaint('metal', pal.k.brass, U, { blendBase: 0.22 });
+function flipX(box, right) {
+  if (!right) return box;
+  return [-1 - box[1], -1 - box[0], box[2], box[3]];
+}
 
-  const set = (x, y, z, c, m) => {
-    const ix = Math.round(x);
-    const iy = Math.round(y);
-    const iz = Math.round(z);
-    if (ix >= 1 && ix < 53 && iy >= 0 && iy < 41 && iz >= 1 && iz < 41) vg.set(ix, iy, iz, c, m);
+function generateIronboot(right, raw) {
+  const sgn = right ? 1 : -1;
+  const fBone = right ? 'foot.R' : 'foot.L';
+  const sBone = right ? 'shin.R' : 'shin.L';
+  const fReg = right ? 'foot_R' : 'foot_L';
+  const sReg = right ? 'shin_R' : 'shin_L';
+  const out = new Map();
+  const put = (x, y, z, hex, mat, bone, reg) => {
+    if (y < 0) return;
+    out.set(`${x},${y},${z}`, { x, y, z, color: quantTone(hex, x, y, z), material: mat, bone, region: reg });
   };
 
-  for (const sgn of [-1, 1]) {
-    const cx = 27 + sgn * 11.4;
-    // Extra-thick 5cm flanged lugged forge sole (y=0..4) with broad smelter welt
-    for (let z = 5; z <= 36; z += 1) {
-      const f = (z - 5) / 31;
-      const hw = f < 0.72 ? 5.6 : (f < 0.90 ? 6.0 : Math.max(3.6, 6.0 - (f - 0.90) * 14.0));
-      const lug = (z % 4 < 2);
-      for (let x = Math.floor(cx - hw); x <= Math.ceil(cx + hw); x += 1) {
-        if (lug) set(x, 0, z, cFeD(x, 0, z), 1);
-        set(x, 1, z, cFe(x, 1, z), 1);
-        set(x, 2, z, cFe(x, 2, z), 1);
-        set(x, 3, z, Math.abs(x - cx) >= hw - 0.8 ? cBr(x, 3, z) : cHide(x, 3, z), Math.abs(x - cx) >= hw - 0.8 ? 3 : 2);
-        if (z <= 34) set(x, 4, z, cHide(x, 4, z), 2);
-      }
-    }
-
-    // Broad flanged forged anvil toe-cap & solid closed heel counter (y=4..14)
-    for (let z = 6; z <= 36; z += 1) {
-      const f = (z - 6) / 30;
-      const flange = z >= 21 && z <= 34 ? 0.9 : 0.0;
-      const hw = (f < 0.74 ? 5.0 : Math.max(3.4, 5.0 - (f - 0.74) * 5.6)) + flange;
-      const topY = f > 0.62
-        ? Math.round(9.8 * (1 - ((f - 0.62) / 0.38) ** 1.8) + 4.5)
-        : 13.5;
-      const isToeCap = z >= 20;
-      for (let y = 4; y <= topY; y += 1) {
-        for (let x = Math.floor(cx - hw); x <= Math.ceil(cx + hw); x += 1) {
-          // Keep interior hollow ONLY inside mid-foot cavity; z <= 8 stays solidly closed!
-          if (Math.abs(x - cx) < hw - 1.8 && y < topY - 1 && z > 8 && z < 32) continue;
-          const isFlangeLip = z >= 20 && z <= 22 && (Math.abs(x - cx) >= hw - 1.1 || y === topY);
-          const isRivet = (isToeCap && z === 21 && (y % 2 === 0)) || (z === 33 && Math.abs(x - cx) <= 2 && y === 7);
-          const isAnvilRidge = isToeCap && Math.abs(x - cx) <= 1.1 && y >= topY - 1;
-          let col = cHide(x, y, z);
-          let mat = 2;
-          if (isRivet) { col = cBr(x, y, z); mat = 3; }
-          else if (isAnvilRidge || isFlangeLip) { col = cFeH(x, y, z); mat = 1; }
-          else if (isToeCap) { col = y === topY ? cFeH(x, y, z) : cFe(x, y, z); mat = 1; }
-          else if (z <= 8) { col = y <= 7 ? cFe(x, y, z) : cHide(x, y, z); mat = y <= 7 ? 1 : 2; }
-          set(x, y, z, col, mat);
+  // Lower armored boot box (y=0..11) with wide smelter welt and lugged tread
+  for (let y = 0; y <= 11; y += 1) {
+    const [bx0, bx1, bz0, bz1] = flipX(FL_BOUNDS[y], right);
+    const padX = y <= 3 ? 3 : 2;
+    const padZ = y <= 3 ? 3 : 2;
+    const ox0 = bx0 - padX;
+    const ox1 = bx1 + padX;
+    const oz0 = bz0 - padZ;
+    const oz1 = bz1 + padZ;
+    for (let z = oz0; z <= oz1; z += 1) {
+      for (let x = ox0; x <= ox1; x += 1) {
+        if (x >= bx0 && x <= bx1 && z >= bz0 && z <= bz1) continue;
+        // Lugged tread notches at y=0
+        if (y === 0 && (Math.abs(z) % 4 === 1) && x !== ox0 && x !== ox1) continue;
+        const toeZone = z >= 8;
+        const heelZone = z <= bz0 - 1;
+        let mat = 'fabric';
+        let col = raw.liner;
+        if (y <= 1) {
+          mat = 'iron';
+          col = raw.darkIron;
+        } else if (y === 2) {
+          const rivet = (Math.abs(z) % 5 === 0) && (x === ox0 || x === ox1);
+          mat = rivet ? 'brass' : 'forged_metal';
+          col = rivet ? raw.brass : raw.steel;
+        } else if (toeZone) {
+          const ridge = Math.abs(x - 0.5 * (bx0 + bx1)) <= 1.2;
+          mat = ridge ? 'forged_metal' : 'iron';
+          col = ridge ? raw.steel : raw.iron;
+        } else if (heelZone && y <= 8) {
+          const bolt = y === 6 && Math.abs(x - 0.5 * (bx0 + bx1)) <= 1;
+          mat = bolt ? 'brass' : 'iron';
+          col = bolt ? raw.brass : raw.iron;
         }
-      }
-    }
-
-    // Thick forged iron heel bumper guard & brass bolt band (z=4..8, y=3..11)
-    for (let y = 3; y <= 11; y += 1) {
-      for (let x = Math.floor(cx - 4.4); x <= Math.ceil(cx + 4.4); x += 1) {
-        const bolt = y === 8 && (Math.abs(x - cx) === 3 || Math.abs(x - cx) <= 0.5);
-        set(x, y, 5, bolt ? cBr(x, y, 5) : cFe(x, y, 5), bolt ? 3 : 1);
-        if (y <= 7 && Math.abs(x - cx) <= 3.2) set(x, y, 4, cFeD(x, y, 4), 1);
-      }
-    }
-
-    // Upward-flared anvil toe bumper prow (z=35..37, y=2..6)
-    for (let x = Math.floor(cx - 3.6); x <= Math.ceil(cx + 3.6); x += 1) {
-      for (let y = 2; y <= 6; y += 1) {
-        set(x, y, 36, y === 6 ? cBr(x, y, 36) : cFeH(x, y, 36), y === 6 ? 3 : 1);
-        if (y >= 3 && y <= 5 && Math.abs(x - cx) <= 2.6) set(x, y, 37, cFe(x, y, 37), 1);
-      }
-    }
-
-    // Broad armored forge calf cuff (y=11..35) with notched tall knee lip in front & flanged side plates
-    for (let y = 11; y <= 35; y += 1) {
-      const flared = y >= 27;
-      const rx = 5.6 + (flared ? 1.2 : 0) + (y >= 32 ? 0.5 : 0);
-      const rz = 5.6 + (flared ? 1.1 : 0);
-      for (let z = Math.floor(13 - rz - 1); z <= Math.ceil(13 + rz + 1); z += 1) {
-        for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
-          const dx = x - cx;
-          const dz = z - 13;
-          // Taller notched armored cuff: back dips to y=30, outer sides notch at y=33, front rises to y=35
-          if (y > 30 && dz < -1.5) continue;
-          if (y > 32 && Math.abs(dx) > 3.2 && dz < 1.5) continue;
-          if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-          if ((dx / (rx - 2.1)) ** 2 + (dz / (rz - 2.1)) ** 2 < 1.0) continue;
-          const isTopRim = (y >= 33 && dz >= 0) || (y === 30 && dz < -1.5) || (y === 32 && Math.abs(dx) > 3.2 && dz < 1.5);
-          const strap = y === 17 || y === 18 || y === 26 || y === 27;
-          const brassBuckle = (strap || isTopRim) && Math.abs(dx - sgn * rx) <= 1.3 && Math.abs(dz) <= 1.4;
-          set(x, y, z, brassBuckle ? cBr(x, y, z) : (isTopRim || strap ? cFeH(x, y, z) : cHide(x, y, z)), brassBuckle ? 3 : (isTopRim || strap ? 1 : 2));
-        }
-      }
-    }
-
-    // Thick riveted front iron shin greave plate (z=18..22, y=13..37) rising above the notched cuff
-    for (let y = 13; y <= 37; y += 1) {
-      const f = (y - 13) / 24;
-      const halfW = y >= 33 ? Math.max(2.0, 4.4 - (y - 33) * 0.7) : (f > 0.6 ? 4.8 : 4.2);
-      const pz = y >= 27 ? 20 : 19;
-      for (let x = Math.floor(cx - halfW); x <= Math.ceil(cx + halfW); x += 1) {
-        const dx = Math.abs(x - cx);
-        const bulge = dx <= 1.6 ? 1 : 0;
-        const isEdge = dx >= halfW - 0.9 || y === 13 || y === 37 || y === 26;
-        const isRivet = (y === 16 || y === 22 || y === 30) && Math.abs(dx - (halfW - 1.2)) <= 0.6;
-        set(x, y, pz + bulge, isRivet ? cBr(x, y, pz + bulge) : (isEdge ? cFeH(x, y, pz + bulge) : cFe(x, y, pz + bulge)), isRivet ? 3 : 1);
-        if (dx <= 2.2) set(x, y, pz, cFe(x, y, pz), 1);
-      }
-    }
-
-    // Projecting outer flanged iron shin-wings & ankle guard blocks
-    for (let y = 10; y <= 29; y += 1) {
-      const isBand = y === 10 || y === 11 || y === 18 || y === 27 || y === 28;
-      const ext = isBand ? 1.8 : 1.0;
-      const wx = cx + sgn * (5.8 + ext);
-      for (let dz = -2; dz <= 2; dz += 1) {
-        const isRivet = (y === 14 || y === 23) && dz === 0;
-        set(wx, y, 13 + dz, isRivet ? cBr(wx, y, 13 + dz) : (isBand ? cFeH(wx, y, 13 + dz) : cFe(wx, y, 13 + dz)), isRivet ? 3 : 1);
-        set(wx - sgn, y, 13 + dz, cFeD(wx - sgn, y, 13 + dz), 1);
+        put(x, y, z, col, mat, fBone, fReg);
       }
     }
   }
 
-  const h = buildCraftAssetHandle(FI_ID, vg, {
-    lodLevel: lod,
-    id: FI_ID,
-    entryId: FI_ID,
-    slot: 'footwear_shoes',
-    hostSlot: 'footwear_shoes',
-    mountSlots: ['foot.L', 'foot.R'],
-    layer: 2,
-    shellOffsetMeters: OFF,
-    clearanceM: OFF,
-    optTier: 'G-OPT1',
-    materialId: 'iron',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U },
-  });
-  return { ...h, grid: vg, materialKeys: FI_MATS, dyePalette: pal, garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U }, meta: { ...ASSET_ENTRY, voxelSizeMeters: U } };
+  // Solid broad flanged iron anvil toe-cap & upward prow (z=18..23)
+  const f1 = flipX(FL_BOUNDS[1], right);
+  const fMid = Math.round(0.5 * (f1[0] + f1[1]));
+  for (let z = 18; z <= 23; z += 1) {
+    const hw = z <= 21 ? 5 : (z === 22 ? 4 : 3);
+    const maxH = z <= 20 ? 8 : (z === 21 ? 7 : (z === 22 ? 6 : 5));
+    const minH = z === 23 ? 2 : 0;
+    for (let y = minH; y <= maxH; y += 1) {
+      for (let x = fMid - hw; x <= fMid + hw; x += 1) {
+        const isEdge = y === maxH || Math.abs(x - fMid) === hw;
+        const isRivet = z === 20 && y === 5 && (Math.abs(x - fMid) === 3 || x === fMid);
+        const isTopBrass = z === 23 && y === maxH;
+        const mat = (isRivet || isTopBrass) ? 'brass' : (isEdge ? 'forged_metal' : 'iron');
+        const col = (isRivet || isTopBrass) ? raw.brass : (isEdge ? raw.steel : raw.iron);
+        put(x, y, z, col, mat, fBone, fReg);
+      }
+    }
+  }
+
+  // Rear iron heel bumper block (z=-11..-12, y=1..8)
+  for (let y = 1; y <= 8; y += 1) {
+    for (let x = fMid - 4; x <= fMid + 4; x += 1) {
+      const bolt = y === 5 && Math.abs(x - fMid) === 3;
+      put(x, y, -11, bolt ? raw.brass : raw.iron, bolt ? 'brass' : 'iron', fBone, fReg);
+      if (y <= 6 && Math.abs(x - fMid) <= 3) put(x, y, -12, raw.darkIron, 'iron', fBone, fReg);
+    }
+  }
+
+  // Armored forge calf cuff (y=12..34) with notched back/sides and flared rim
+  for (let y = 12; y <= 34; y += 1) {
+    const [bx0, bx1, bz0, bz1] = flipX(SL_BOUNDS[y], right);
+    const flare = y >= 28 ? 2 : 1;
+    const ox0 = bx0 - flare;
+    const ox1 = bx1 + flare;
+    const oz0 = bz0 - flare;
+    const oz1 = bz1 + flare;
+    const cz = 0.5 * (bz0 + bz1);
+    for (let z = oz0; z <= oz1; z += 1) {
+      for (let x = ox0; x <= ox1; x += 1) {
+        if (x >= bx0 && x <= bx1 && z >= bz0 && z <= bz1) continue;
+        // Notched upper rim: back dips at y=30, sides step at y=32, front rises to y=34
+        if (y > 30 && z < cz - 1.5) continue;
+        if (y > 32 && Math.abs(x - fMid) > 4 && z < cz + 1.5) continue;
+        const isBand = y === 17 || y === 18 || y === 26 || y === 27;
+        const isRim = (y >= 33 && z >= cz) || (y === 30 && z < cz - 1.5) || (y === 32 && Math.abs(x - fMid) > 4);
+        const isBuckle = isBand && (right ? x >= ox1 - 1 : x <= ox0 + 1) && Math.abs(z - cz) <= 1.8;
+        let mat = 'fabric';
+        let col = raw.liner;
+        if (isBuckle) {
+          mat = 'brass';
+          col = raw.brass;
+        } else if (isRim || isBand) {
+          mat = 'forged_metal';
+          col = raw.steel;
+        } else if (z >= bz1 + 1) {
+          mat = 'iron';
+          col = raw.iron;
+        }
+        put(x, y, z, col, mat, sBone, sReg);
+      }
+    }
+  }
+
+  // Tall riveted front iron shin greave plate rising to y=37
+  for (let y = 13; y <= 37; y += 1) {
+    const bRow = SL_BOUNDS[Math.min(35, y)];
+    const [bx0, bx1, , bz1] = flipX(bRow, right);
+    const cx = Math.round(0.5 * (bx0 + bx1));
+    const hw = y >= 34 ? Math.max(2, 5 - (y - 33)) : 4;
+    const pz = bz1 + 2;
+    for (let x = cx - hw; x <= cx + hw; x += 1) {
+      const dx = Math.abs(x - cx);
+      const outZ = pz + (dx <= 1 ? 1 : 0);
+      const edge = dx === hw || y === 13 || y === 37 || y === 25;
+      const rivet = (y === 16 || y === 21 || y === 30) && dx === hw - 1;
+      const mat = rivet ? 'brass' : (edge ? 'forged_metal' : 'iron');
+      const col = rivet ? raw.brass : (edge ? raw.steel : raw.iron);
+      put(x, y, outZ, col, mat, sBone, sReg);
+      if (dx <= 2 && outZ !== pz) put(x, y, pz, raw.iron, 'iron', sBone, sReg);
+    }
+  }
+
+  // Projecting outer flanged ankle/shin wings (y=10..28)
+  for (let y = 10; y <= 28; y += 1) {
+    const refBox = y <= 11 ? FL_BOUNDS[y] : SL_BOUNDS[y];
+    const [bx0, bx1, bz0, bz1] = flipX(refBox, right);
+    const cz = Math.round(0.5 * (bz0 + bz1));
+    const isBand = y === 11 || y === 18 || y === 27;
+    const wx = right ? bx1 + (isBand ? 3 : 2) : bx0 - (isBand ? 3 : 2);
+    const bone = y <= 11 ? fBone : sBone;
+    const reg = y <= 11 ? fReg : sReg;
+    for (let dz = -2; dz <= 2; dz += 1) {
+      const rivet = (y === 14 || y === 23) && dz === 0;
+      put(wx, y, cz + dz, rivet ? raw.brass : (isBand ? raw.steel : raw.iron), rivet ? 'brass' : (isBand ? 'forged_metal' : 'iron'), bone, reg);
+      put(wx - sgn, y, cz + dz, raw.darkIron, 'iron', bone, reg);
+    }
+  }
+
+  return [...out.values()];
 }
 
-export function buildVisual(options = {}) { return build(options); }
+function assembleWearable(options = {}) {
+  const pal = ironColors(options);
+  const left = generateIronboot(false, pal.raw);
+  const right = generateIronboot(true, pal.raw);
+  const footL = left.filter((v) => v.bone === 'foot.L');
+  const shinL = left.filter((v) => v.bone === 'shin.L');
+  const footR = right.filter((v) => v.bone === 'foot.R');
+  const shinR = right.filter((v) => v.bone === 'shin.R');
+  return {
+    wearable: {
+      id: FORGE_BOOT_ID,
+      name: 'Duergar Smelter Thick-Sole Ironcap Boots',
+      voxelSizeMeters: VOX_M,
+      hostSlot: 'footwear_shoes',
+      rigSchema: 'voxel_v3_wearable',
+      cageId: 'body_cage_8head_v1',
+      mountSlot: 'footwear',
+      layer: 2,
+      occludesBodyRegions: [],
+      wearableParts: [
+        { bone: 'foot.L', voxels: footL },
+        { bone: 'shin.L', voxels: shinL },
+        { bone: 'foot.R', voxels: footR },
+        { bone: 'shin.R', voxels: shinR },
+      ],
+    },
+    pal,
+    all: [...footL, ...shinL, ...footR, ...shinR],
+  };
+}
+
+export function buildVisual(options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const { wearable, pal, all } = assembleWearable(opts);
+  if (opts.mode === 'wearable') return wearable;
+
+  const lodLevel = Number(opts.lodLevel ?? opts.lod ?? 0);
+  let x0 = Infinity; let y0 = Infinity; let z0 = Infinity;
+  let x1 = -Infinity; let y1 = -Infinity; let z1 = -Infinity;
+  for (const v of all) {
+    if (v.x < x0) x0 = v.x;
+    if (v.y < y0) y0 = v.y;
+    if (v.z < z0) z0 = v.z;
+    if (v.x > x1) x1 = v.x;
+    if (v.y > y1) y1 = v.y;
+    if (v.z > z1) z1 = v.z;
+  }
+  const mMap = new Map(FORGE_MATS.map((m, i) => [m, i + 1]));
+  const vg = new VoxelCraftGrid(x1 - x0 + 3, y1 - y0 + 3, z1 - z0 + 3, { voxelSizeMeters: VOX_M, materialKeys: [...FORGE_MATS] });
+  for (const v of all) {
+    if (lodLevel >= 1 && (v.y & 1)) continue;
+    vg.set(v.x - x0 + 1, v.y - y0 + 1, v.z - z0 + 1, v.color, mMap.get(v.material) || 1);
+  }
+  const h = buildCraftAssetHandle(FORGE_BOOT_ID, vg, {
+    lodLevel,
+    id: FORGE_BOOT_ID,
+    entryId: FORGE_BOOT_ID,
+    slot: 'footwear_shoes',
+    hostSlot: 'footwear_shoes',
+    mountSlot: 'footwear',
+    layer: 2,
+    shellOffsetMeters: CLEAR_M,
+    clearanceM: CLEAR_M,
+    optTier: 'G-OPT1',
+    materialId: 'iron',
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VOX_M },
+  });
+  return {
+    ...h,
+    wearable,
+    grid: vg,
+    materialKeys: FORGE_MATS,
+    dyePalette: pal,
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VOX_M },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: VOX_M },
+  };
+}
+
+export function build(options = {}) {
+  return buildVisual(options);
+}
+
 export default ASSET_ENTRY;

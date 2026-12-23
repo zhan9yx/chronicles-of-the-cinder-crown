@@ -571,16 +571,28 @@ function buildCliffDrapedBrambleBushV3(id, ctx) {
   const g = grid(122, 116, 112, vs);
   const strata = canyonStrata([0x4a2419, 0x7d2918, 0xa63f24, 0xcc5630, 0xd98a3c, 0xf2d9a6], 6);
 
-  // Steep fissured redrock cliff escarpment + subterranean cliff bedrock anchor (y = 0..sink = -0.224m..0m)
-  for (let z = 10; z <= 100; z += 1) {
+  // Steep fissured redrock cliff outcrop with rounded buttressed rear silhouette + subterranean anchor (y = 0..sink = -0.224m..0m)
+  for (let z = 8; z <= 100; z += 1) {
     for (let x = 10; x <= 111; x += 1) {
       const nx = (x - 60.5) / 51;
       if (Math.abs(nx) > 1.0) continue;
       const notch = Math.sin(x * 0.18 + z * 0.14) * 3.5;
       if (z <= 60) {
+        // Curved, fluted rear rock boundary so BACK 3/4 and SIDE views read as an organic cliff buttress
+        const rearCurve = 12 + nx * nx * 24 + Math.sin(x * 0.13 + 0.6) * 4.5 + Math.cos(x * 0.27 - 0.4) * 2.2;
+        if (z < rearCurve) continue;
         if (Math.abs(nx) > 0.88 && z > 46 + notch) continue;
-        const cliffTop = sink + Math.round(101 - nx * nx * 24 - Math.max(0, z - 38) * 0.45 + Math.sin(x * 0.14) * 2.5);
-        fillCol(g, x, 0, Math.max(sink + 12, cliffTop), z, cliffTop > sink + 92 ? S.calicheCream : strata);
+        // Slight rear slope taper near the back edge & natural stepped crest
+        const backDist = z - rearCurve;
+        const backSlope = backDist < 18 ? (18 - backDist) * 1.45 : 0;
+        const ledgeStep = Math.sin(x * 0.22 + z * 0.19) * 3.2;
+        const cliffTop = sink + Math.round(101 - nx * nx * 26 - Math.max(0, z - 38) * 0.45 - backSlope + Math.sin(x * 0.14) * 2.8 + ledgeStep);
+        const topY = Math.max(sink + 10, cliffTop);
+        // Fix vertical cream slab bug: use strata for cliff body, calicheCream ONLY on top cap!
+        fillCol(g, x, 0, topY, z, strata);
+        if (topY > sink + 84 && z > rearCurve + 3) {
+          fillCol(g, x, Math.max(sink + 10, topY - 3), topY, z, S.calicheCream);
+        }
       } else {
         const apronT = (z - 60) / 40;
         const lobeLimit = 0.92 + 0.16 * Math.cos(nx * 4.2);
@@ -591,6 +603,10 @@ function buildCliffDrapedBrambleBushV3(id, ctx) {
       }
     }
   }
+  // Sculpted rear secondary rock ribs / talus buttresses breaking up the back profile
+  g.ellipsoid(42, sink + 36, 22, 16, 30, 14, strata);
+  g.ellipsoid(78, sink + 30, 24, 15, 26, 13, strata);
+  g.ellipsoid(60, sink + 20, 18, 19, 20, 11, strata);
   g.clearBox(55, sink + 42, 54, 66, sink + 94, 62);
 
   // Gnarled woody crown rootstock wedged into the upper cliff cleft & deep anchor roots below grade

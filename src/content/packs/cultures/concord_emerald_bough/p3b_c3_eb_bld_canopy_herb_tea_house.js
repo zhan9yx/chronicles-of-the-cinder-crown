@@ -752,10 +752,10 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
   // =========================================================================
   // 9. PHYSICALLY BRACKETED SILK TEA BANNERS (ZERO CLIPPING / ZERO FLOATING)
   // =========================================================================
-  for (const bx of [S(32), S(96)]) {
-    g.box(bx - 6, 53, VERANDA_Z + 2, bx + 6, 55, VERANDA_Z + 2, moonSilver, 'metal');
-    g.box(bx - 5, 53, VERANDA_Z - 1, bx - 5, 55, VERANDA_Z + 2, heartwood);
-    g.box(bx + 5, 53, VERANDA_Z - 1, bx + 5, 55, VERANDA_Z + 2, heartwood);
+  // Keep front tea banners snapped to outer veranda corner beams so windows stay unobstructed.
+  for (const bx of [A + 3, B - 3]) {
+    g.box(bx - 4, 52, VERANDA_Z + 1, bx + 4, 54, VERANDA_Z + 2, heartwood);
+    g.box(bx - 3, 52, VERANDA_Z + 2, bx + 3, 53, VERANDA_Z + 2, moonSilver, 'metal');
   }
   for (const bz of [S(48), S(72)]) {
     g.box(PERGOLA_X + 2, 53, bz - 6, PERGOLA_X + 2, 55, bz + 6, moonSilver, 'metal');
@@ -765,42 +765,54 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
 
   const clothParts = Object.freeze([
     Object.freeze({
-      position: Object.freeze([toLocalX(S(32)), toLocalY(53), toLocalZ(VERANDA_Z + 2)]),
-      size: Object.freeze([0.75, 1.70]),
+      position: Object.freeze([toLocalX(A + 3), toLocalY(45), toLocalZ(VERANDA_Z + 2)]),
+      size: Object.freeze([0.52, 1.15]),
       rotation: Object.freeze([0, 0, 0]),
       tint: 0x3d8c62,
       pin: 'top',
-      amplitude: 0.08,
+      amplitude: 0.06,
       phase: 0.3,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(S(96)), toLocalY(53), toLocalZ(VERANDA_Z + 2)]),
-      size: Object.freeze([0.75, 1.70]),
+      position: Object.freeze([toLocalX(B - 3), toLocalY(45), toLocalZ(VERANDA_Z + 2)]),
+      size: Object.freeze([0.52, 1.15]),
       rotation: Object.freeze([0, 0, 0]),
-      tint: 0xd8b4fe,
+      tint: 0x3d8c62,
       pin: 'top',
-      amplitude: 0.08,
+      amplitude: 0.06,
       phase: 1.4,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(PERGOLA_X + 2), toLocalY(53), toLocalZ(S(48))]),
-      size: Object.freeze([0.75, 1.70]),
+      position: Object.freeze([toLocalX(PERGOLA_X + 2), toLocalY(45), toLocalZ(S(48))]),
+      size: Object.freeze([0.52, 1.15]),
       rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
       tint: 0x3d8c62,
       pin: 'top',
-      amplitude: 0.08,
+      amplitude: 0.06,
       phase: 2.2,
     }),
     Object.freeze({
-      position: Object.freeze([toLocalX(PERGOLA_X + 2), toLocalY(53), toLocalZ(S(72))]),
-      size: Object.freeze([0.75, 1.70]),
+      position: Object.freeze([toLocalX(PERGOLA_X + 2), toLocalY(45), toLocalZ(S(72))]),
+      size: Object.freeze([0.52, 1.15]),
       rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(5), 0]),
-      tint: 0xd8b4fe,
+      tint: 0x9b8248,
       pin: 'top',
-      amplitude: 0.08,
+      amplitude: 0.06,
       phase: 3.1,
     }),
   ]);
+
+  // Semantic material retagging: eliminate blanket matte_voxel (ID 29)
+  _retagMatteTeaHouse(g, (x, y, z, r, gr, b) => {
+    if (y === 0) return 'stone';
+    if (y >= PLATE && gr > r + 15) return 'tile';
+    if (gr > r + 24 && b < gr - 10) return y <= 6 ? 'moss' : 'foliage';
+    if (r > gr + 16 && r > b + 20) return 'timber';
+    if (r > 185 && gr > 195 && b > 190) return 'plaster';
+    if (b > gr + 16 && r > 170) return 'silk';
+    if (Math.abs(r - gr) < 22 && Math.abs(gr - b) < 22 && r < 175) return 'ashlar';
+    return 'timber';
+  });
 
   ctx.inspectGrid?.(g, 'root');
   const effectiveCtx = { ...ctx, lodLevel };
@@ -904,3 +916,41 @@ export function build(...args) {
   return handle;
 }
 export const buildVisual = build;
+
+function _retagMatteTeaHouse(g, classify) {
+  const matteIdx = g.materialKeys.indexOf('matte_voxel');
+  if (matteIdx === -1) return;
+  const matteId = matteIdx + 1;
+  const oldKeys = g.materialKeys;
+  const newKeys = [];
+  const newIndex = new Map();
+  const getNewId = (key) => {
+    let id = newIndex.get(key);
+    if (!id) {
+      newKeys.push(key);
+      id = newKeys.length;
+      newIndex.set(key, id);
+    }
+    return id;
+  };
+  const { _strideY, _strideZ, cells } = g;
+  for (let idx = 0; idx < cells.length; idx += 1) {
+    const v = cells[idx];
+    if (v === 0) continue;
+    const oldId = (v >>> 24) & 0xff;
+    const rgb = v & 0xffffff;
+    let key;
+    if (oldId === matteId) {
+      const y = (idx / _strideY) | 0;
+      const rem = idx - y * _strideY;
+      const z = (rem / _strideZ) | 0;
+      const x = rem - z * _strideZ;
+      key = classify(x, y, z, (rgb >>> 16) & 255, (rgb >>> 8) & 255, rgb & 255);
+    } else {
+      key = oldKeys[oldId - 1] || 'stone';
+    }
+    cells[idx] = ((getNewId(key) << 24) | rgb) >>> 0;
+  }
+  g.materialKeys = newKeys.length > 0 ? newKeys : ['stone'];
+  g._matIndexByKey = new Map(g.materialKeys.map((k, i) => [k, i + 1]));
+}

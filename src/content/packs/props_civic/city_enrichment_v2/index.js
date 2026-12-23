@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/props_civic/city_enrichment_v2/index.js
- * Lazy zero-Three.js aggregation pack (`pack_city_enrichment_v2`, 22 entries).
+ * Lazy zero-Three.js aggregation pack (`pack_city_enrichment_v2`, 24 entries).
  */
 
 import {
@@ -32,6 +32,8 @@ import * as _m18 from './w24_urb_curb_straight_4m.js';
 import * as _m19 from './w24_urb_manhole_brass_cover.js';
 import * as _m20 from './w24_urb_modular_stair_trim_4m.js';
 import * as _m21 from './w24_urb_plaza_compass_medallion_6m.js';
+import * as _m22 from './w24_civ_park_iron_gazebo_5m.js';
+import * as _m23 from './w24_urb_castiron_tree_grate_pit.js';
 
 export const PACK_ID = 'pack_city_enrichment_v2';
 export const PACK_VERSION = '1.0.0';
@@ -79,6 +81,8 @@ const RAW_MODULES = Object.freeze([
   _m19,
   _m20,
   _m21,
+  _m22,
+  _m23,
 ]);
 
 const ENTRY_SPECS = Object.freeze([
@@ -103,7 +107,9 @@ const ENTRY_SPECS = Object.freeze([
   {"idx":18,"id":"mc_urb_curb_straight_4m","name":"Dressed Granite Straight Curb with Drainage Slot (4m)","nameEn":"Dressed Granite Straight Curb with Drainage Slot (4m)","vs":0.02,"bounds":{"min":{"x":-2,"y":0,"z":-0.56},"max":{"x":2,"y":0.24,"z":0.56}},"materialKeys":["stone","timber","iron","brass"]},
   {"idx":19,"id":"mc_urb_manhole_brass_cover","name":"Aged Brass Manhole Cover","nameEn":"Aged Brass Manhole Cover","vs":0.01,"bounds":{"min":{"x":-0.68,"y":0,"z":-0.68},"max":{"x":0.68,"y":0.15,"z":0.68}},"materialKeys":["stone","timber","iron","brass"]},
   {"idx":20,"id":"mc_urb_modular_stair_trim_4m","name":"Modular Civic Stone Stair Trim (4m)","nameEn":"Modular Civic Stone Stair Trim (4m)","vs":0.025,"bounds":{"min":{"x":-2,"y":0,"z":-1.1},"max":{"x":2,"y":1.275,"z":1.1}},"materialKeys":["stone","timber","iron","brass"]},
-  {"idx":21,"id":"mc_urb_plaza_compass_medallion_6m","name":"Plaza Compass Medallion (6m)","nameEn":"Plaza Compass Medallion (6m)","vs":0.025,"bounds":{"min":{"x":-2.95,"y":0,"z":-2.95},"max":{"x":2.95,"y":0.375,"z":2.95}},"materialKeys":["stone","timber","iron","brass"]}
+  {"idx":21,"id":"mc_urb_plaza_compass_medallion_6m","name":"Plaza Compass Medallion (6m)","nameEn":"Plaza Compass Medallion (6m)","vs":0.025,"bounds":{"min":{"x":-2.95,"y":0,"z":-2.95},"max":{"x":2.95,"y":0.375,"z":2.95}},"materialKeys":["stone","timber","iron","brass"]},
+  {"idx":22,"id":"mc_civ_park_iron_gazebo_5m","name":"Wrought-Iron Park Gazebo (5m)","nameEn":"Wrought-Iron Park Gazebo (5m)","vs":0.03125,"bounds":{"min":{"x":-2.4063,"y":0,"z":-2.4063},"max":{"x":2.4063,"y":4.375,"z":2.4063}},"materialKeys":["stone","timber","iron","brass","copper"]},
+  {"idx":23,"id":"mc_urb_castiron_tree_grate_pit","name":"Cast-Iron Tree Grate Pit","nameEn":"Cast-Iron Tree Grate Pit","vs":0.025,"bounds":{"min":{"x":-1.1,"y":0,"z":-1.1},"max":{"x":1.1,"y":0.325,"z":1.1}},"materialKeys":["stone","iron","brass"]}
 ]);
 
 function bindScopeDispose(handle, scope) {

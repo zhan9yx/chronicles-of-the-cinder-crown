@@ -139,32 +139,57 @@ export function build(id = entryId, ctx = {}) {
   const firDeep = paint('plaster', 0x223b2f);
   const iceClear = paint('glaze', 0xbce6f7);
 
-  // 1. Snow-draped alpine scree mound grounded at y = 0
+  // 1. Asymmetric multi-lobed alpine scree outcrop, snowdrift tongues & exposed buttress roots (grounded at y = 0, zero disc plinth)
+  const lobes = [
+    { ox: 0, oz: 0, rx: 16, rz: 15, h: 15 },
+    { ox: -18, oz: 10, rx: 14, rz: 11, h: 10 },
+    { ox: 17, oz: -11, rx: 15, rz: 12, h: 11 },
+    { ox: -9, oz: -19, rx: 12, rz: 13, h: 9 },
+    { ox: 13, oz: 16, rx: 11, rz: 10, h: 8 },
+  ];
   for (let z = 0; z < D; z++) {
     for (let x = 0; x < W; x++) {
+      const warpA = fbm2(x * 0.055, z * 0.055, 401);
+      const warpB = fbm2(x * 0.11, z * 0.11, 419);
+      let field = 0;
+      for (const l of lobes) {
+        const lx = (x - (CX + l.ox)) / (l.rx + warpA * 3.8);
+        const lz = (z - (CZ + l.oz)) / (l.rz + warpB * 3.2);
+        const d2 = lx * lx + lz * lz;
+        const contrib = l.h * Math.exp(-d2 * 1.45);
+        if (contrib > field) field = contrib;
+      }
+      // Also blend a soft angular ridge spine
       const dx = x - CX;
       const dz = z - CZ;
-      const dist = Math.hypot(dx, dz);
-      const warpA = fbm2(x * 0.045, z * 0.045, 401);
-      const warpB = fbm2(x * 0.09, z * 0.09, 419);
-      const maxR = 44 + warpA * 6 + warpB * 2.5;
-      if (dist + warpA * 4 > maxR) continue;
+      const ang = Math.atan2(dz, dx);
+      const lobeScale = 1 + 0.24 * Math.cos(ang * 3 + 0.7) + 0.16 * Math.sin(ang * 2 - 0.5) + warpA * 0.18;
+      const rawH = field * lobeScale + warpB * 1.4 - 1.6;
+      if (rawH <= 1.0) continue;
 
-      const edgeT = clamp(1 - (dist + warpA * 4 - (maxR - 10)) / 10, 0, 1);
-      const mound = 13 * Math.exp(-(dist * dist) / 560);
-      const topY = clamp(Math.round((3 + mound + warpB * 2.4) * Math.pow(edgeT, 0.72)), 1, 20);
-
+      const topY = clamp(Math.round(rawH), 1, 20);
       for (let y = 0; y <= topY; y++) {
         const wY = y + 2.4 * fbm2(x * 0.09, z * 0.09, 433);
         const n = noise3(x * 0.16, wY * 0.22, z * 0.16, 449);
         const depth = topY - y;
-        if (depth <= 2 && n > 0.34) {
-          g.set(x, y, z, n > 0.52 ? snowPack(x, y, z) : snowShadow(x, y, z), 'mineral');
+        if (depth <= 2 && topY >= 2 && n > 0.36) {
+          g.set(x, y, z, n > 0.54 ? snowPack(x, y, z) : snowShadow(x, y, z), 'mineral');
         } else {
           g.set(x, y, z, screeRock(x, y, z), 'stone');
         }
       }
     }
+  }
+
+  // Exposed gnarled roots anchoring the trunk into the rocky lobes down to y = 0
+  const rootPaths = [
+    [[CX - 2, 16, CZ + 1], [CX - 13, 10, CZ + 8], [CX - 26, 2, CZ + 14], [CX - 29, 0, CZ + 16]],
+    [[CX + 2, 15, CZ - 1], [CX + 13, 9, CZ - 8], [CX + 24, 2, CZ - 15], [CX + 27, 0, CZ - 17]],
+    [[CX - 1, 14, CZ - 2], [CX - 7, 8, CZ - 13], [CX - 12, 2, CZ - 24], [CX - 13, 0, CZ - 27]],
+    [[CX + 2, 13, CZ + 2], [CX + 9, 7, CZ + 12], [CX + 17, 1, CZ + 20], [CX + 19, 0, CZ + 22]],
+  ];
+  for (const pts of rootPaths) {
+    strand(g, pts, barkOld, 2, 'bark');
   }
 
   // 2. Ancient gnarled old-fir trunk tapering into a bleached silver snag top

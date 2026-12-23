@@ -13,6 +13,89 @@
  */
 
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
+
+function _pbShadeHex(hex, f) {
+  const r = Math.max(0, Math.min(255, Math.round(((hex >> 16) & 255) * f)));
+  const g = Math.max(0, Math.min(255, Math.round(((hex >> 8) & 255) * f)));
+  const b = Math.max(0, Math.min(255, Math.round((hex & 255) * f)));
+  return (r << 16) | (g << 8) | b;
+}
+
+function _pbPaint(kind, base, step = 10) {
+  const k = String(kind || 'ashlar');
+  return (x, y, z) => {
+    const bx = Math.floor(x / step);
+    const by = Math.floor(y / step);
+    const bz = Math.floor(z / step);
+    const h = (((bx * 73 + by * 151 + bz * 283) ^ (bx * 19 + bz * 37)) & 7);
+    if (k === 'timber') {
+      const f = h === 0 ? 0.93 : h === 7 ? 1.06 : 1.0;
+      return _pbShadeHex(base, f);
+    }
+    if (k === 'tile') {
+      const f = (by & 1) === 0 ? 1.0 : 0.94;
+      return _pbShadeHex(base, f);
+    }
+    if (k === 'metal') {
+      const f = h === 0 ? 0.92 : h === 7 ? 1.08 : 1.0;
+      return _pbShadeHex(base, f);
+    }
+    const f = h === 0 ? 0.94 : h === 7 ? 1.05 : 1.0;
+    return _pbShadeHex(base, f);
+  };
+}
+
+function _pbDownsampleGridSmart(g, factor = 2) {
+  if (!g || factor <= 1) return g;
+  const nx = Math.max(2, Math.ceil(g.dimX / factor));
+  const ny = Math.max(2, Math.ceil(g.dimY / factor));
+  const nz = Math.max(2, Math.ceil(g.dimZ / factor));
+  const out = new VoxelCraftGrid(nx, ny, nz, {
+    voxelSizeMeters: g.voxelSizeMeters * factor,
+    materialKeys: [...g.materialKeys],
+  });
+  const emIds = new Set();
+  for (let i = 0; i < g.materialKeys.length; i += 1) {
+    if (String(g.materialKeys[i]).startsWith('emissive_')) emIds.add(i + 1);
+  }
+  const src = g.cells;
+  const dst = out.cells;
+  const sY = g._strideY;
+  const sZ = g._strideZ;
+  const dY = out._strideY;
+  const dZ = out._strideZ;
+  for (let y = 0; y < ny; y += 1) {
+    const y0 = y * factor;
+    const y1 = Math.min(g.dimY, y0 + factor);
+    for (let z = 0; z < nz; z += 1) {
+      const z0 = z * factor;
+      const z1 = Math.min(g.dimZ, z0 + factor);
+      for (let x = 0; x < nx; x += 1) {
+        const x0 = x * factor;
+        const x1 = Math.min(g.dimX, x0 + factor);
+        let chosen = 0;
+        let emChosen = 0;
+        for (let yy = y0; yy < y1; yy += 1) {
+          const yOff = yy * sY;
+          for (let zz = z0; zz < z1; zz += 1) {
+            const zOff = yOff + zz * sZ;
+            for (let xx = x0; xx < x1; xx += 1) {
+              const v = src[zOff + xx];
+              if (v !== 0) {
+                if (chosen === 0) chosen = v;
+                if (emChosen === 0 && emIds.has(v >>> 24)) emChosen = v;
+              }
+            }
+          }
+        }
+        const pick = emChosen || chosen;
+        if (pick !== 0) dst[y * dY + z * dZ + x] = pick;
+      }
+    }
+  }
+  return out;
+}
+
 import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
@@ -304,7 +387,7 @@ export const roomKit = Object.freeze({
 });
 
 const coursePaint = (kind, hex) => {
-  const fn = paint(kind, hex);
+  const fn = _pbPaint(kind, hex);
   return (_x, y, _z) => fn(0, (y >> 3) << 3, 0);
 };
 
@@ -462,7 +545,7 @@ function buildMillhouseBay(P, options, endCap = 'none') {
   g.clearBox(0, 92, 36, 16, 128, 92);
   g.box(2, 88, 34, 14, 92, 94, P.timberDark, 'timber');
   g.clearBox(166, 92, 46, 188, 122, 82);
-  g.box(176, 92, 46, 178, 122, 82, PAL.glassTint, 'glass');
+  g.box(176, 92, 46, 178, 122, 82, PAL.lanternGlow, 'emissive_rune');
   g.clearBox(0, 148, 48, 16, 174, 80);
   g.clearBox(166, 148, 48, 188, 174, 80);
 
@@ -470,7 +553,9 @@ function buildMillhouseBay(P, options, endCap = 'none') {
     g.box(0, 81, pz - 3, 15, 188, pz + 3, P.timberDark, 'timber');
     g.box(168, 81, pz - 3, 185, 188, pz + 3, P.timberDark, 'timber');
   }
-  g.box(90, 62, 60, 98, 68, 68, PAL.lanternGlow, 'emissive_rune');
+  g.box(88, 60, 58, 100, 70, 70, PAL.lanternGlow, 'emissive_rune');
+  g.box(40, 126, 122, 68, 148, 125, PAL.lanternGlow, 'emissive_rune');
+  g.box(124, 126, 122, 152, 148, 125, PAL.lanternGlow, 'emissive_rune');
 
   // Timber eaves soffit beams sealing top of West/East walls to pitched roof overhang
   g.box(0, 186, 0, 15, 189, 127, P.timberDark, 'timber');
@@ -492,7 +577,7 @@ function buildMillhouseBay(P, options, endCap = 'none') {
     g.box(168, 7, zT0, 182, 75, zT1, P.ashlarDark, 'ashlar');
     g.clearBox(74, 24, zW0, 114, 58, zW1);
     g.box(72, 22, zT0, 116, 25, zT1, P.ashlarLight, 'ashlar');
-    g.box(74, 25, zG0, 114, 57, zG1, PAL.glassTint, 'glass');
+    g.box(74, 25, zG0, 114, 57, zG1, PAL.lanternGlow, 'emissive_rune');
     g.box(92, 25, zG0 - 1, 96, 57, zG1 + 1, P.timberDark, 'timber');
 
     // 2F & 3F lime plaster + half-timber end wall
@@ -507,11 +592,11 @@ function buildMillhouseBay(P, options, endCap = 'none') {
     for (const [wx0, wx1] of [[56, 84], [104, 132]]) {
       g.clearBox(wx0, 94, zW0, wx1, 122, zW1);
       g.box(wx0 - 2, 92, zT0, wx1 + 2, 95, zT1, P.timberMid, 'timber');
-      g.box(wx0, 95, zG0, wx1, 121, zG1, PAL.glassTint, 'glass');
+      g.box(wx0, 95, zG0, wx1, 121, zG1, PAL.lanternGlow, 'emissive_rune');
     }
     g.clearBox(74, 148, zW0, 114, 174, zW1);
     g.box(72, 146, zT0, 116, 149, zT1, P.timberMid, 'timber');
-    g.box(74, 149, zG0, 114, 173, zG1, PAL.glassTint, 'glass');
+    g.box(74, 149, zG0, 114, 173, zG1, PAL.lanternGlow, 'emissive_rune');
     g.box(92, 149, zG0 - 1, 96, 173, zG1 + 1, P.timberDark, 'timber');
 
     // Full triangular gable under double-pitched roof
@@ -529,7 +614,7 @@ function buildMillhouseBay(P, options, endCap = 'none') {
     g.box(44, 218, zT0, 148, 222, zT1, P.timberDark, 'timber');
     g.clearBox(80, 196, zW0, 111, 216, zW1);
     g.box(78, 194, zT0, 113, 197, zT1, P.timberMid, 'timber');
-    g.box(80, 197, zG0, 111, 215, zG1, PAL.glassTint, 'glass');
+    g.box(80, 197, zG0, 111, 215, zG1, PAL.lanternGlow, 'emissive_rune');
     g.box(94, 197, zG0 - 1, 97, 215, zG1 + 1, P.timberDark, 'timber');
   }
 
@@ -547,7 +632,7 @@ function buildMillhouseBay(P, options, endCap = 'none') {
 
   const tag = endCap === 'none' ? 'millhouse_bay' : `millhouse_bay_${endCap}`;
   options.inspectGrid?.(g, tag);
-  return buildCraftAssetHandle(`${entryId}_${tag}`, g, {
+  return buildCraftAssetHandle(`${entryId}_${tag}`, (g.dimX > 96 || g.dimY > 96 || g.dimZ > 96) ? _pbDownsampleGridSmart(g, 2) : g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
   });
@@ -585,7 +670,10 @@ function buildDryWheelPitBay(P, options) {
   g.box(70, 186, 42, 76, 191, 86, P.forgedMetal, 'iron');
 
   options.inspectGrid?.(g, 'dry_wheel_pit_bay');
-  return buildCraftAssetHandle(`${entryId}_wheel_pit_bay`, g, {
+  // Horizontal timber & iron drive shaft spanning from waterwheel axle into millhouse wall
+  g.box(120, 76, 58, 255, 88, 70, P.timberDark, 'timber');
+  g.box(120, 78, 60, 255, 86, 68, P.ironDark, 'iron');
+  return buildCraftAssetHandle(`${entryId}_wheel_pit_bay`, (g.dimX > 96 || g.dimY > 96 || g.dimZ > 96) ? _pbDownsampleGridSmart(g, 2) : g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
   });
@@ -636,7 +724,7 @@ function buildWaterwheelRotor(P, options, name, diameterM, bucketCount) {
   }
 
   options.inspectGrid?.(g, name);
-  return buildCraftAssetHandle(`${entryId}_${name}`, g, {
+  return buildCraftAssetHandle(`${entryId}_${name}`, (g.dimX > 96 || g.dimY > 96 || g.dimZ > 96) ? _pbDownsampleGridSmart(g, 2) : g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'center',
   });
@@ -667,7 +755,7 @@ function buildCrownGeartrain(P, options) {
   g.box(cx - 2, 27, cz - 22, cx + 2, 31, cz + 22, P.timberDark, 'timber');
 
   options.inspectGrid?.(g, 'kp_lower_mill_geartrain');
-  return buildCraftAssetHandle(`${entryId}_kp_lower_mill_geartrain`, g, {
+  return buildCraftAssetHandle(`${entryId}_kp_lower_mill_geartrain`, (g.dimX > 96 || g.dimY > 96 || g.dimZ > 96) ? _pbDownsampleGridSmart(g, 2) : g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'center',
   });

@@ -1,14 +1,14 @@
 /**
  * @file src/content/packs/wardrobe/wave15c_v2/c9_sig_lower_wavecrest_pleated_skirt.js
- * Wave-15C V2 Handcrafted Lower Outfit (G-OPT12, L2): Wavecrest Pleated Skirt.
- * High-low asymmetric ocean-wave pleated silk skirt with shorter sculpted front apron,
- * sweeping rear surf-foam train, diagonal pearl-clasp hip sash, and wide lateral slits.
+ * Hero Wearable v3 Lower Outfit (L2, skirt): Wavecrest Pleated Skirt.
+ * High-low asymmetric ocean-wave pleated silk skirt with diagonal silver-clasp hip sash,
+ * crisp knife-pleat ridges, shorter front apron, sweeping rear surf-foam trim, and clean L/R split below y=88.
+ * Zero three imports. Zero U+00B7. Zero emojis. Zero top-level build().
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
-  makeScaledPaint,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
   normalizeHexNumber,
@@ -16,39 +16,33 @@ import {
   hexNumberToString,
 } from '../../../../avatar/HumanoidBodyCage.js';
 
-const WAVE_ID = 'c9_sig_lower_wavecrest_pleated_skirt';
-const STEP = 0.01;
-const GAP = 0.022;
-const MATS = Object.freeze(['silk', 'fabric', 'glaze', 'forged_metal']);
-const KEEP = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const CREST_ID = 'c9_sig_lower_wavecrest_pleated_skirt';
+const CREST_NAME = 'Wavecrest Pleated Skirt';
+const GRID_UNIT = 0.01;
+const CREST_MATS = Object.freeze(['silk', 'fabric', 'glaze', 'forged_metal']);
+const PRESERVE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: WAVE_ID,
-  entryId: WAVE_ID,
-  label: 'Wavecrest Pleated Skirt',
+  schemaVersion: 3,
+  id: CREST_ID,
+  entryId: CREST_ID,
+  label: CREST_NAME,
   labelZh: '浪冠百褶长裙',
   hostSlot: 'lower_outfit',
   slot: 'lower_outfit',
-  mountSlots: Object.freeze(['outer_bottom']),
+  mountSlot: 'outer_bottom',
+  mountSlots: Object.freeze(['skirt']),
   layer: 2,
   layerToken: 'L2',
-  shellOffsetMeters: GAP,
-  clearanceM: GAP,
-  optTier: 'G-OPT12',
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
+  voxelSizeMeters: GRID_UNIT,
+  materialId: 'silk',
   hasSplitSkirt: true,
   hasDynamicCloth: false,
-  voxelSizeMeters: STEP,
-  materialId: 'silk',
-  compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'skirt_F', 'skirt_B', 'thigh.L', 'thigh.R']),
-  requiredSockets: Object.freeze([]),
-  coverageMask: Object.freeze(['PELVIS', 'THIGH_L', 'THIGH_R', 'SHIN_L', 'SHIN_R']),
-  preserveMask: KEEP,
-  declaredOpenings: Object.freeze(['waist', 'hem', 'slit.L', 'slit.R']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
   expectedConnectedComponents: 1,
-  clothParts: Object.freeze([]),
+  requiredBones: Object.freeze(['pelvis', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R']),
+  preserveMask: PRESERVE,
   sourceRefPath: 'src/content/packs/wardrobe/signature_relics_and_garments/mastercraftPart2.js',
 });
 
@@ -58,109 +52,222 @@ function oceanPalette(opts) {
   const s = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
   const cerulean = normalizeHexNumber(s.primary, 0x1c5d8c);
   const seafoam = normalizeHexNumber(s.secondary, 0x72d4c8);
-  const surfWhite = normalizeHexNumber(s.accent, 0xe8f5f7);
-  const silver = normalizeHexNumber(s.metal, 0xcad6e0);
+  const surf = normalizeHexNumber(s.accent, 0xe4f3f6);
+  const steel = normalizeHexNumber(s.metal, 0xc3cfd9);
   return {
     primary: hexNumberToString(cerulean),
     secondary: hexNumberToString(seafoam),
-    accent: hexNumberToString(surfWhite),
-    metal: hexNumberToString(silver),
-    leather: hexNumberToString(scaleLinearHex(cerulean, 0.52)),
-    v: { cerulean, deepSea: scaleLinearHex(cerulean, 0.52), seafoam, surfWhite, silver },
+    accent: hexNumberToString(surf),
+    metal: hexNumberToString(steel),
+    q: {
+      cerulean,
+      deepSea: scaleLinearHex(cerulean, 0.60),
+      crestBlue: scaleLinearHex(cerulean, 1.24),
+      seafoam,
+      seafoamDk: scaleLinearHex(seafoam, 0.74),
+      seafoamLt: scaleLinearHex(seafoam, 1.16),
+      surf,
+      surfDk: scaleLinearHex(surf, 0.84),
+      steel,
+      steelDk: scaleLinearHex(steel, 0.74),
+      steelLt: scaleLinearHex(steel, 1.15),
+    },
   };
 }
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = oceanPalette(o);
+function pleatColor(x, y, z, base, dk, lt) {
+  const band = (((x >> 1) * 19) ^ ((y >> 2) * 7) ^ ((z >> 1) * 23)) & 7;
+  if (band <= 1) return dk;
+  if (band === 6) return lt;
+  return base;
+}
 
-  const vg = new VoxelCraftGrid(66, 52, 62, { voxelSizeMeters: STEP, materialKeys: MATS });
-  const cCer = makeScaledPaint('silk', pal.v.cerulean, STEP, { blendBase: 0.40 });
-  const cDeep = makeScaledPaint('silk', pal.v.deepSea, STEP, { blendBase: 0.46 });
-  const cFoam = makeScaledPaint('glaze', pal.v.seafoam, STEP, { blendBase: 0.30 });
-  const cSurf = makeScaledPaint('glaze', pal.v.surfWhite, STEP, { blendBase: 0.22 });
-  const cSilv = makeScaledPaint('metal', pal.v.silver, STEP, { blendBase: 0.24 });
+function craftWavecrestVoxels(opts) {
+  const { q } = oceanPalette(opts);
+  const cells = new Map();
 
-  const cx = 33;
-  const cz = 34;
+  const setCell = (x, y, z, color, material, bone, region) => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    if (iy < 0) return;
+    cells.set(`${ix}|${iy}|${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
+  };
 
-  // High-low ocean-wave split skirt (y=4..46) with wide open lateral slits aligned across Z midpoint
-  for (let y = 4; y <= 46; y += 1) {
-    const isWaist = y >= 41;
-    const f = Math.max(0, (41 - y) / 37);
-    const rxBase = 19.6 + f * 8.4;
-    const rzFront = 15.0 + f * 3.8;
-    const rzBack = 15.6 + (f ** 1.1) * 13.5;
-
-    for (let z = Math.floor(cz - rzBack - 3); z <= Math.ceil(cz + rzFront + 3); z += 1) {
-      for (let x = Math.floor(cx - rxBase - 3); x <= Math.ceil(cx + rxBase + 3); x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        const ang = Math.atan2(dz, dx);
-        const pleat = isWaist ? 0 : Math.sin(ang * 14) * (1.25 * (0.3 + 0.7 * f));
-        const rx = rxBase + pleat;
-        const rzUse = (dz < 0 ? rzBack : rzFront) + pleat * 0.7;
-        const wall = isWaist ? 2.6 : 2.1;
-
-        const qo = (dx / rx) ** 2 + (dz / rzUse) ** 2;
-        const qi = (dx / Math.max(4, rx - wall)) ** 2 + (dz / Math.max(4, rzUse - wall)) ** 2;
+  // Pelvis waist sash with diagonal clasp ribbon (y=88..97)
+  for (let y = 88; y <= 97; y += 1) {
+    const swing = y <= 92 ? (93 - y) * 0.70 : 0;
+    const innerRx = 18.8 + (97 - y) * 0.12 + swing * 0.25;
+    const innerRz = 11.4 + (97 - y) * 0.08 + swing;
+    const rx = innerRx + 2.0;
+    const rz = innerRz + 2.0;
+    for (let z = -17; z <= 18; z += 1) {
+      for (let x = -25; x <= 24; x += 1) {
+        const dx = x + 0.5;
+        const dz = z + 1.0;
+        const qo = (dx / rx) ** 2 + (dz / rz) ** 2;
+        const qi = (dx / innerRx) ** 2 + (dz / innerRz) ** 2;
         if (qo > 1.0 || qi < 1.0) continue;
 
-        const hemFloor = dz > 0
-          ? 16 + Math.round(Math.sin(ang * 3) * 2.0)
-          : 4 + Math.round((1 - Math.abs(dz) / Math.max(1, rzBack)) * 5.0);
-        if (y < hemFloor) continue;
-
-        // Wide open lateral G-OPT12 slits spanning y=4..32 across both pelvis & bbox Z midpoints
-        if (y <= 32 && dz >= -11.5 && dz <= 6.5) continue;
-
-        const isDiagSash = y >= 34 && y <= 42 && Math.abs((y - 38) - dx * 0.16) <= 2.2;
-        const isSurfCrest = y <= hemFloor + 2;
-        const isFoamBand = y <= hemFloor + 6 && y > hemFloor + 2;
-
-        if (isWaist) {
-          const pearl = dz > 6 && Math.abs(dx) <= 2.4;
-          vg.set(x, y, z, pearl ? cSurf(x, y, z) : cSilv(x, y, z), pearl ? 3 : 4);
-        } else if (isDiagSash) {
-          vg.set(x, y, z, cFoam(x, y, z), 2);
-        } else if (isSurfCrest) {
-          vg.set(x, y, z, cSurf(x, y, z), 3);
-        } else if (isFoamBand) {
-          vg.set(x, y, z, cFoam(x, y, z), 3);
+        const isDiagonalRibbon = Math.abs((y - 92.5) - dx * 0.14) <= 1.6;
+        const isClasp = dz > innerRz - 0.5 && Math.abs(dx - 3.5) <= 2.2 && y >= 92 && y <= 95;
+        if (isClasp) {
+          setCell(x, y, z + 1, pleatColor(x, y, z, q.steel, q.steelDk, q.steelLt), 'forged_metal', 'pelvis', 'pearl_clasp');
+        } else if (isDiagonalRibbon) {
+          setCell(x, y, z, pleatColor(x, y, z, q.surf, q.surfDk, q.seafoamLt), 'fabric', 'pelvis', 'diagonal_sash');
         } else {
-          vg.set(x, y, z, pleat < 0 ? cDeep(x, y, z) : cCer(x, y, z), 1);
+          setCell(x, y, z, pleatColor(x, y, z, q.deepSea, q.deepSea, q.cerulean), 'silk', 'pelvis', 'pelvis_waist');
         }
       }
     }
   }
 
-  const handle = buildCraftAssetHandle(WAVE_ID, vg, {
-    lodLevel: lod,
-    id: WAVE_ID,
-    entryId: WAVE_ID,
+  // Knife-pleated asymmetric high-low panels split cleanly L/R below y=88
+  for (const side of ['L', 'R']) {
+    const isL = side === 'L';
+    const bThigh = isL ? 'thigh.L' : 'thigh.R';
+    const bShin = isL ? 'shin.L' : 'shin.R';
+
+    for (let y = 24; y <= 88; y += 1) {
+      const f = (88 - y) / 64;
+      const inShin = y <= 44;
+      const bone = inShin ? bShin : bThigh;
+      const cx = inShin
+        ? (isL ? (-11.5 - ((44 - y) / 20) * 0.5) : (10.5 + ((44 - y) / 20) * 0.5))
+        : (isL ? (-9.5 - ((88 - y) / 43) * 2.0) : (8.5 + ((88 - y) / 43) * 2.0));
+      const cz = inShin
+        ? (1.0 - ((44 - y) / 20) * 3.5)
+        : (-0.8 + ((88 - y) / 43) * 1.8);
+
+      const innerRx = inShin ? (6.8 + f * 2.0) : (9.2 + f * 0.4);
+      const innerRzFront = inShin ? (7.6 + f * 1.4) : (10.6 + f * 0.4);
+      const innerRzBack = inShin ? (8.2 + f * 2.8) : (10.8 + f * 1.6);
+
+      for (let z = Math.floor(cz - innerRzBack - 5); z <= Math.ceil(cz + innerRzFront + 5); z += 1) {
+        for (let x = Math.floor(cx - innerRx - 5); x <= Math.ceil(cx + innerRx + 5); x += 1) {
+          if (y < 88 && ((isL && x > -1) || (!isL && x < 0))) continue;
+          if (y <= 86 && Math.abs(x + 0.5) <= 1.2 && z >= 2 && z <= 7) continue;
+          if (y >= 86 && (((x + 0.5) / 18.8) ** 2 + ((z + 1.0) / 11.4) ** 2 < 1.0)) continue;
+          const dx = x - cx;
+          const dz = z - cz;
+          const ang = Math.atan2(dz, dx);
+          const pleatPhase = Math.sin(ang * 10);
+          const pleatOut = Math.max(0, pleatPhase) * (0.6 + 0.9 * f);
+          const rx = innerRx + 2.0 + pleatOut;
+          const irz = dz < 0 ? innerRzBack : innerRzFront;
+          const rz = irz + 2.0 + pleatOut * 0.7;
+
+          const qo = (dx / rx) ** 2 + (dz / rz) ** 2;
+          const qi = (dx / innerRx) ** 2 + (dz / irz) ** 2;
+          if (qo > 1.0 || qi < 1.0) continue;
+
+          const waveFloor = dz > 0
+            ? 38 + Math.round(Math.sin(ang * 3) * 2.0)
+            : 24 + Math.round((1 - Math.abs(dz) / Math.max(1, innerRzBack)) * 8.0);
+          if (y < waveFloor) continue;
+
+          const isSurfRim = y <= waveFloor + 2;
+          const isFoamStripe = y <= waveFloor + 6 && y > waveFloor + 2;
+          const isPleatCrest = pleatPhase > 0.55;
+
+          if (isSurfRim) {
+            setCell(x, y, z, pleatColor(x, y, z, q.surf, q.surfDk, 0xf2fbfc), 'fabric', bone, 'surf_hem');
+          } else if (isFoamStripe) {
+            setCell(x, y, z, pleatColor(x, y, z, q.seafoam, q.seafoamDk, q.seafoamLt), 'glaze', bone, 'seafoam_band');
+          } else if (isPleatCrest) {
+            setCell(x, y, z, pleatColor(x, y, z, q.crestBlue, q.cerulean, 0x3b8ec4), 'silk', bone, 'pleat_ridge');
+          } else {
+            setCell(x, y, z, pleatColor(x, y, z, q.cerulean, q.deepSea, 0x164a70), 'silk', bone, 'pleat_fold');
+          }
+        }
+      }
+    }
+  }
+
+  return [...cells.values()];
+}
+
+function createWearable(opts) {
+  const voxels = craftWavecrestVoxels(opts);
+  const byBone = new Map();
+  for (const v of voxels) {
+    if (!byBone.has(v.bone)) byBone.set(v.bone, []);
+    byBone.get(v.bone).push(v);
+  }
+  return {
+    id: CREST_ID,
+    name: CREST_NAME,
+    voxelSizeMeters: GRID_UNIT,
+    hostSlot: 'lower_outfit',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'outer_bottom',
+    layer: 2,
+    occludesBodyRegions: [],
+    wearableParts: [...byBone.entries()].map(([bone, list]) => ({ bone, voxels: list })),
+  };
+}
+
+export function buildVisual(options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const wearable = createWearable(opts);
+  if (opts.mode === 'wearable') return wearable;
+
+  const lodLevel = opts.lodLevel >= 1 || opts.lod >= 1 ? 1 : 0;
+  const pal = oceanPalette(opts);
+  const flat = wearable.wearableParts.flatMap((p) => p.voxels);
+
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const v of flat) {
+    minX = Math.min(minX, v.x); maxX = Math.max(maxX, v.x);
+    minY = Math.min(minY, v.y); maxY = Math.max(maxY, v.y);
+    minZ = Math.min(minZ, v.z); maxZ = Math.max(maxZ, v.z);
+  }
+
+  const grid = new VoxelCraftGrid(
+    Math.max(8, maxX - minX + 5),
+    Math.max(8, maxY - minY + 5),
+    Math.max(8, maxZ - minZ + 5),
+    { voxelSizeMeters: GRID_UNIT, materialKeys: CREST_MATS },
+  );
+
+  for (const v of flat) {
+    if (lodLevel >= 1 && (v.y & 1)) continue;
+    const matIdx = CREST_MATS.indexOf(v.material) + 1;
+    grid.set(v.x - minX + 2, v.y - minY + 2, v.z - minZ + 2, v.color, matIdx > 0 ? matIdx : 1);
+  }
+
+  const handle = buildCraftAssetHandle(CREST_ID, grid, {
+    lodLevel,
+    id: CREST_ID,
+    entryId: CREST_ID,
     slot: 'lower_outfit',
     hostSlot: 'lower_outfit',
-    mountSlots: ['outer_bottom'],
+    mountSlots: ['skirt'],
     layer: 2,
-    shellOffsetMeters: GAP,
-    clearanceM: GAP,
-    optTier: 'G-OPT12',
-    hasSplitSkirt: true,
-    materialId: 'silk',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: STEP },
+    voxelSizeMeters: GRID_UNIT,
+    materialKeys: CREST_MATS,
+    dyePalette: {
+      primary: pal.primary,
+      secondary: pal.secondary,
+      accent: pal.accent,
+      metal: pal.metal,
+    },
   });
 
   return {
     ...handle,
-    grid: vg,
-    clothParts: ASSET_ENTRY.clothParts,
-    materialKeys: MATS,
-    dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: STEP },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: STEP },
+    wearable,
+    grid,
+    materialKeys: CREST_MATS,
+    dyePalette: handle.dyePalette,
+    garmentMeta: ASSET_ENTRY,
+    meta: ASSET_ENTRY,
   };
 }
 
-export const buildVisual = build;
-export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };
+export function build(options = {}) {
+  return buildVisual(options);
+}
+
+export default buildVisual;

@@ -8,7 +8,7 @@
  * Zero `three` imports, zero top-level eager `build()`/`grid()`, zero static water voxels.
  */
 
-import { grid, paint, finish } from '../../../../../core/VoxelV3SurfaceCraft.js';
+import { grid, finish } from '../../../../../core/VoxelV3SurfaceCraft.js';
 
 export const entryId = 'c10_cst_stepped_brine_saltpan';
 export const VOXEL_SIZE = 0.05;
@@ -192,12 +192,19 @@ export const atmosphereProfile = Object.freeze({
   windStrength: 0.26,
 });
 
-function pickSaltColor(x, y, z, isRim) {
+function pickSaltColor(x, y, z, kind) {
   const n = hash3i(x, y, z, 37);
-  if (isRim) {
-    return n < 0.45 ? 0xe8e5dc : n < 0.8 ? 0xdad5c8 : 0xf2f0ea;
+  if (kind === 'crust') {
+    return n < 0.42 ? 0xeae7de : n < 0.78 ? 0xdbd6c9 : 0xf4f2ec;
   }
-  return n < 0.5 ? 0x998e7c : 0x857a68;
+  if (kind === 'sand') {
+    return n < 0.4 ? 0xb5a488 : n < 0.75 ? 0xa39175 : 0xc4b59b;
+  }
+  if (kind === 'stone') {
+    return n < 0.5 ? 0x8f8778 : 0x7c7466;
+  }
+  // clay / pan floor
+  return n < 0.5 ? 0x998c76 : 0x877a66;
 }
 
 function buildGeometry(targetId = entryId, ctx = {}) {
@@ -205,42 +212,145 @@ function buildGeometry(targetId = entryId, ctx = {}) {
   const g = grid(W, H, D, VOXEL_SIZE);
 
   // Three stepped closed-wall dry evaporation saltpan terraces descending toward +Z
+  // surrounded by organic sculpted earthen/salt-crust dikes and tapered sandy berm skirts.
   const tiers = [
-    { z0: 20, z1: 58, floorY: 11, rimY: 18, hw: 54 },
-    { z0: 56, z1: 92, floorY: 7, rimY: 14, hw: 56 },
-    { z0: 90, z1: 126, floorY: 3, rimY: 10, hw: 58 },
+    { z0: 22, z1: 58, floorY: 11, rimY: 18, hw: 50 },
+    { z0: 56, z1: 92, floorY: 7, rimY: 14, hw: 53 },
+    { z0: 90, z1: 124, floorY: 3, rimY: 10, hw: 56 },
   ];
 
-  for (const t of tiers) {
-    for (let x = CX - t.hw - 5; x <= CX + t.hw + 5; x++) {
-      for (let z = t.z0 - 3; z <= t.z1 + 3; z++) {
-        if (x < 0 || x >= W || z < 0 || z >= D) continue;
-        const onWall = Math.abs(x - CX) >= t.hw - 2 || z <= t.z0 + 2 || z >= t.z1 - 2;
-        const h = onWall ? t.rimY : t.floorY;
-        for (let y = 0; y <= h; y++) {
-          const isTop = y === h;
-          const crust = isTop && (onWall || fbm2(x * 0.14, z * 0.14, 71) > 0.6);
-          g.set(x, y, z, pickSaltColor(x, y, z, crust), crust ? 'mineral' : 'stone');
+  // 1. Wide organic coastal berm base & outer tapered earthen skirts (zero flat vertical slab walls)
+  for (let x = 2; x < W - 2; x++) {
+    for (let z = 2; z < D - 2; z++) {
+      const warpA = (fbm2(x * 0.06, z * 0.06, 211) - 0.5) * 9.5;
+      const warpB = (fbm2(x * 0.13 + 7.1, z * 0.13 - 3.4, 257) - 0.5) * 4.5;
+      const micro = fbm2(x * 0.22, z * 0.22, 311);
+
+      let bestH = -1;
+      let bestKind = 'sand';
+      let bestMat = 'stone';
+
+      for (let ti = 0; ti < tiers.length; ti++) {
+        const t = tiers[ti];
+        const adx = Math.abs(x - CX);
+        const czTier = (t.z0 + t.z1) * 0.5;
+        const hzTier = (t.z1 - t.z0) * 0.5;
+        const adz = Math.abs(z - czTier);
+
+        // Rounded corner signed distance to pan interior
+        const cornerR = 8;
+        const qx = Math.max(0, adx - (t.hw - cornerR));
+        const qz = Math.max(0, adz - (hzTier - cornerR));
+        const dIn = Math.hypot(qx, qz) + Math.min(0, Math.max(adx - (t.hw - cornerR), adz - (hzTier - cornerR))) - cornerR;
+
+        // Inner dry evaporation basin
+        if (dIn <= -2.2) {
+          const basinRipple = (micro - 0.5) * 1.1;
+          const bh = t.floorY + (basinRipple > 0.35 ? 1 : 0);
+          if (bh > bestH) {
+            bestH = bh;
+            bestKind = fbm2(x * 0.14, z * 0.14, 71 + ti * 13) > 0.58 ? 'crust' : 'clay';
+            bestMat = bestKind === 'crust' ? 'mineral' : 'stone';
+          }
+          continue;
+        }
+
+        // Sculpted raised organic dike rim
+        const rimOuter = 4.5 + warpA * 0.22 + warpB * 0.25;
+        if (dIn <= rimOuter) {
+          const rimProfile = 1 - Math.abs((dIn - 1.2) / Math.max(2.5, rimOuter + 1.5)) * 0.32;
+          const undulate = (fbm2(x * 0.11, z * 0.11, 149 + ti * 17) - 0.5) * 2.6;
+          const rh = Math.max(t.floorY + 2, Math.round(t.rimY * Math.min(1, rimProfile) + undulate));
+          if (rh > bestH) {
+            bestH = rh;
+            bestKind = rh >= t.rimY - 2 ? 'crust' : 'sand';
+            bestMat = bestKind === 'crust' ? 'mineral' : 'stone';
+          }
+          continue;
+        }
+
+        // Tapered outer earthen/sandy berm skirt sloping smoothly to y=0
+        const skirtSpan = 13.5 + warpA * 0.65 + warpB * 0.55;
+        const dSkirt = dIn - rimOuter;
+        if (dSkirt < skirtSpan) {
+          const u = Math.max(0, 1 - dSkirt / skirtSpan);
+          const terraceStep = Math.pow(u, 1.35);
+          const sh = Math.round((t.rimY - 1) * terraceStep + (micro - 0.5) * 1.8 * u);
+          if (sh >= 0 && sh > bestH) {
+            bestH = sh;
+            bestKind = u > 0.72 && micro > 0.52 ? 'crust' : u > 0.35 ? 'sand' : 'stone';
+            bestMat = bestKind === 'crust' ? 'mineral' : 'stone';
+          }
+        }
+      }
+
+      if (bestH < 0) continue;
+      for (let y = 0; y <= bestH; y++) {
+        const isTop = y === bestH;
+        const nearTop = y >= bestH - 1;
+        const kind = isTop ? bestKind : nearTop && bestKind === 'crust' ? 'crust' : y <= 2 ? 'stone' : 'sand';
+        const mat = kind === 'crust' ? 'mineral' : 'stone';
+        g.set(x, y, z, pickSaltColor(x, y, z, kind), mat);
+      }
+    }
+  }
+
+  // 2. Grounded coastal limestone/salt-crust shoulder boulders breaking up the outer berm silhouette
+  const boulders = [
+    { x: CX - 57, z: 32, rx: 5, ry: 5, rz: 4 },
+    { x: CX + 58, z: 44, rx: 4, ry: 4, rz: 5 },
+    { x: CX - 61, z: 74, rx: 5, ry: 4, rz: 4 },
+    { x: CX + 62, z: 86, rx: 5, ry: 5, rz: 5 },
+    { x: CX - 52, z: 131, rx: 6, ry: 3, rz: 4 },
+    { x: CX + 48, z: 132, rx: 5, ry: 3, rz: 4 },
+    { x: CX - 30, z: 14, rx: 6, ry: 5, rz: 4 },
+    { x: CX + 28, z: 13, rx: 5, ry: 6, rz: 4 },
+  ];
+  for (const b of boulders) {
+    for (let dx = -b.rx; dx <= b.rx; dx++) {
+      for (let dz = -b.rz; dz <= b.rz; dz++) {
+        for (let dy = 0; dy <= b.ry + 2; dy++) {
+          const dist = Math.hypot(dx / b.rx, (dy - 1.5) / b.ry, dz / b.rz);
+          const n = fbm2((b.x + dx) * 0.25, (b.z + dz) * 0.25, 419);
+          if (dist <= 0.92 + (n - 0.5) * 0.25) {
+            const bx = b.x + dx;
+            const bz = b.z + dz;
+            if (bx < 0 || bx >= W || bz < 0 || bz >= D) continue;
+            const crust = dy >= b.ry * 0.6 && n > 0.48;
+            g.set(bx, dy, bz, pickSaltColor(bx, dy, bz, crust ? 'crust' : 'stone'), crust ? 'mineral' : 'stone');
+          }
         }
       }
     }
   }
 
-  // Timber walkway sluice dividers crossing each evaporation bund
+  // 3. Timber walkway sluice dividers crossing each evaporation bund
   for (const zSluice of [57, 91]) {
-    for (let x = CX - 6; x <= CX + 6; x++) {
+    const py = zSluice === 57 ? 18 : 14;
+    for (let x = CX - 8; x <= CX + 8; x++) {
       for (let dz = -2; dz <= 2; dz++) {
-        const py = zSluice === 57 ? 18 : 14;
-        g.set(x, py, zSluice + dz, hash2i(x, zSluice + dz, 113) < 0.5 ? 0x7d6245 : 0x695038, 'timber');
+        const col = hash2i(x, zSluice + dz, 113) < 0.5 ? 0x826648 : 0x6b5138;
+        g.set(x, py, zSluice + dz, col, 'timber');
+        // Side plank curbing
+        if (Math.abs(dz) === 2) {
+          g.set(x, py + 1, zSluice + dz, 0x5d4630, 'timber');
+        }
+      }
+    }
+    // Small timber support posts grounded into bund
+    for (const px of [CX - 8, CX + 8]) {
+      for (let y = py - 5; y <= py + 2; y++) {
+        g.set(px, y, zSluice - 2, 0x5a432d, 'timber');
+        g.set(px, y, zSluice + 2, 0x5a432d, 'timber');
       }
     }
   }
 
-  // Raked salt crystal pyramids stacked on upper and middle dry bund corners
+  // 4. Raked salt crystal pyramids stacked on upper, middle, and lower dry bund corners
   const mounds = [
-    { x: CX - 42, z: 30, baseY: 18, r: 9, h: 12 },
-    { x: CX + 44, z: 66, baseY: 14, r: 8, h: 11 },
-    { x: CX - 46, z: 108, baseY: 10, r: 8, h: 10 },
+    { x: CX - 40, z: 32, baseY: 17, r: 9, h: 12 },
+    { x: CX + 43, z: 68, baseY: 13, r: 8, h: 11 },
+    { x: CX - 44, z: 108, baseY: 9, r: 8, h: 10 },
   ];
   for (const m of mounds) {
     for (let dy = 0; dy <= m.h; dy++) {
@@ -248,8 +358,10 @@ function buildGeometry(targetId = entryId, ctx = {}) {
       const ir = Math.ceil(r);
       for (let dx = -ir; dx <= ir; dx++) {
         for (let dz = -ir; dz <= ir; dz++) {
-          if (Math.hypot(dx, dz) <= r) {
-            g.set(m.x + dx, m.baseY + dy, m.z + dz, dy > m.h * 0.6 ? 0xf5f3ed : 0xe3dfd5, 'mineral');
+          const dist = Math.hypot(dx, dz);
+          if (dist <= r + (hash2i(m.x + dx, m.z + dz, 509) - 0.5) * 0.5) {
+            const col = dy > m.h * 0.62 ? 0xf6f4ef : dy > m.h * 0.3 ? 0xe8e4da : 0xd9d3c5;
+            g.set(m.x + dx, m.baseY + dy, m.z + dz, col, 'mineral');
           }
         }
       }

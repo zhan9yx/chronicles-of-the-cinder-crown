@@ -91,13 +91,16 @@ function makeSocket(id, label, approach, contact, exit, part = null) {
 // TOP-LEVEL STATIC METADATA EXPORTS (ZERO build() CALL AT MODULE LOAD)
 // =============================================================================
 
+const TARGET_VS = 0.02;
+const UPSCALE = VS / TARGET_VS; // 1.5x
+
 export const spec = Object.freeze({
     id: entryId,
     shortName: 'autumn_strongman_bout_stage',
     name: '力士角力台',
     nameEn: 'Harvest Strongman Wrestling Stage',
     category: 'furnishing',
-    voxelSizeMeters: VS,
+    voxelSizeMeters: TARGET_VS,
     groundOffsetY: 0,
     minY: 0,
     bounds: Object.freeze({
@@ -661,14 +664,48 @@ function buildBaseGrid() {
     return g;
 }
 
+function upsampleGridTo020(src, scale, targetVS) {
+    const nw = Math.round(src.dimX * scale);
+    const nh = Math.round(src.dimY * scale);
+    const nd = Math.round(src.dimZ * scale);
+    const dst = new VoxelCraftGrid(nw, nh, nd, { voxelSizeMeters: targetVS });
+    for (let z = 0; z < src.dimZ; z += 1) {
+        const z0 = Math.floor(z * scale);
+        const z1 = Math.min(nd - 1, Math.max(z0, Math.floor((z + 1) * scale) - 1));
+        for (let y = 0; y < src.dimY; y += 1) {
+            const y0 = Math.floor(y * scale);
+            const y1 = Math.min(nh - 1, Math.max(y0, Math.floor((y + 1) * scale) - 1));
+            for (let x = 0; x < src.dimX; x += 1) {
+                const packed = src.get(x, y, z);
+                if (packed === 0) continue;
+                const matIdx = (packed >>> 24) & 0xff;
+                const color = packed & 0x00ffffff;
+                const rawMat = matIdx > 0 ? src.materialKeys[matIdx - 1] : undefined;
+                const matKey = rawMat && rawMat !== src.materialKeys[0] ? rawMat : undefined;
+                const x0 = Math.floor(x * scale);
+                const x1 = Math.min(nw - 1, Math.max(x0, Math.floor((x + 1) * scale) - 1));
+                for (let zz = z0; zz <= z1; zz += 1) {
+                    for (let yy = y0; yy <= y1; yy += 1) {
+                        for (let xx = x0; xx <= x1; xx += 1) {
+                            if (matKey) dst.set(xx, yy, zz, color, matKey);
+                            else dst.set(xx, yy, zz, color);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return dst;
+}
+
 export function build(id = entryId, ctx = {}) {
     const rawCtx = typeof id === 'object' && id !== null ? id : ctx;
     const resolvedId = typeof id === 'string' && id ? id : entryId;
     const effectiveCtx = { ...rawCtx, lodLevel: rawCtx.lodLevel ?? rawCtx.lod ?? 0 };
     const lodLevel = effectiveCtx.lodLevel;
 
-    const g = buildBaseGrid();
-    const gongGrid = buildBronzeGongGrid();
+    const g = upsampleGridTo020(buildBaseGrid(), UPSCALE, TARGET_VS);
+    const gongGrid = upsampleGridTo020(buildBronzeGongGrid(), UPSCALE, TARGET_VS);
 
     effectiveCtx?.inspectGrid?.(g, 'root');
     effectiveCtx?.inspectGrid?.(gongGrid, GONG_NODE);
@@ -716,9 +753,11 @@ export function build(id = entryId, ctx = {}) {
         kineticParts,
     });
 
-    // Oscillating embossed bronze gong seated on right gong arch crossbar (x=84, y=25, z=47.5; local pivot x=4.5, z=7.5)
-    attachOscillatingGongChild(handle, GONG_NODE, gongGrid, [wx(84), wy(25), wz(47.5)], 4.5, 7.5, lodLevel);
+    // Oscillating embossed bronze gong seated on right gong arch crossbar
+    attachOscillatingGongChild(handle, GONG_NODE, gongGrid, [wx(84), wy(25), wz(47.5)], 4.5 * UPSCALE, 7.5 * UPSCALE, lodLevel);
 
+    handle.voxelSize = TARGET_VS;
+    handle.voxelSizeMeters = TARGET_VS;
     return handle;
 }
 
