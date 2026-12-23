@@ -183,7 +183,7 @@ const HEAD = anatomicalProfile([
   { z: 72, cy: 77, rx: 4.5, ryTop: 4.3, ryBot: 4.0 },
 ]);
 
-const rel = coatFlowRelief({ scale: 0.26, amplitude: 1.1 });
+const rel = (x, y, z) => coatFlowRelief(x, y, z, 1.1, 0.26, 311);
 
 function shadeMule(x, y, z) {
   if (Math.abs(x) <= 1 && y > 71 && z > -34 && z < 28) return { color: PAL.stripe, mat: 'fur' };

@@ -180,7 +180,7 @@ const HEAD = anatomicalProfile([
   { z: 89, cy: 113, rx: 4.4, ryTop: 4.2, ryBot: 4.0 },
 ]);
 
-const coatRel = coatFlowRelief({ scale: 0.24, amplitude: 1.1 });
+const coatRel = (x, y, z) => coatFlowRelief(x, y, z, 1.1, 0.24, 337);
 
 function shadeCoral(x, y, z) {
   if (y < 68) return { color: PAL.belly, mat: 'fur' };

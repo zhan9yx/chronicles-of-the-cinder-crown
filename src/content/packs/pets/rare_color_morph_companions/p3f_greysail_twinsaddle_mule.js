@@ -174,7 +174,7 @@ const MULE_HEAD = anatomicalProfile([
   { z: 75, cy: 80, rx: 4.5, ryTop: 4.4, ryBot: 4.2 },
 ]);
 
-const muleCoat = coatFlowRelief({ scale: 0.25, amplitude: 1.0 });
+const muleCoat = (x, y, z) => coatFlowRelief(x, y, z, 1.0, 0.25, 331);
 
 function shadeMule(x, y, z) {
   if (Math.abs(x) <= 1 && y > 73 && z > -36 && z < 30) return { color: PAL.dorsalStripe, mat: 'fur' };

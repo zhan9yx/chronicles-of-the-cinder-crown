@@ -154,7 +154,7 @@ const HEAD = anatomicalProfile([
   { z: 68, cy: 43, rx: 6.2, ryTop: 5.5, ryBot: 5.2 },
 ]);
 
-const coatRel = coatFlowRelief({ scale: 0.25, amplitude: 1.5 });
+const coatRel = (x, y, z) => coatFlowRelief(x, y, z, 1.5, 0.25, 347);
 
 function shadeIronBoar(x, y, z) {
   const h = hash3(x, y, z);

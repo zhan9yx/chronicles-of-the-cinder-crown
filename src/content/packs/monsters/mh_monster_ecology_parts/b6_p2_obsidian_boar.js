@@ -155,7 +155,7 @@ const HEAD = anatomicalProfile([
   { z: 68, cy: 43, rx: 6.2, ryTop: 5.5, ryBot: 5.2 },
 ]);
 
-const coatRel = coatFlowRelief({ scale: 0.24, amplitude: 1.4 });
+const coatRel = (x, y, z) => coatFlowRelief(x, y, z, 1.4, 0.24, 359);
 
 function shadeObsidian(x, y, z) {
   const vein = Math.abs(Math.sin(z * 0.18 + Math.abs(x) * 0.22)) > 0.94 && y > 40 && y < 65;

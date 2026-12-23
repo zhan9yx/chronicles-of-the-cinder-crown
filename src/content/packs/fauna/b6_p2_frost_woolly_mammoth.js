@@ -196,7 +196,7 @@ export function buildVisual(ctx = {}) {
   });
 
   part('head', 'neck_0', HEAD_PIVOT, [-22, 16, 34], [22, 114, 88], ({ point, clear, loft, sweep }) => {
-    loft(MAM_HEAD, 38, 64, (x, y, z) => shadeMammoth(x, y, z), { relief: (x, y, z) => mamRelief(x, y, z) * 0.5, maxReliefPad: 1.4 });
+    loft(MAM_HEAD, 38, 64, (x, y, z) => shadeMammoth(x, y, z), { relief: (x, y, z) => mamRelief(x, y, z).disp * 0.5, maxReliefPad: 1.4 });
     // Long curved mammoth trunk
     sweep(
       [

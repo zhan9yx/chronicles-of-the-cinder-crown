@@ -174,7 +174,7 @@ const AUROCHS_HEAD = anatomicalProfile([
   { z: 77, cy: 69, rx: 6.4, ryTop: 5.5, ryBot: 5.4 },
 ]);
 
-const coatRelief = coatFlowRelief({ scale: 0.25, amplitude: 1.5 });
+const coatRelief = (x, y, z) => coatFlowRelief(x, y, z, 1.5, 0.25, 353);
 
 function shadeAurochs(x, y, z) {
   const h = hash3(x, y, z);
