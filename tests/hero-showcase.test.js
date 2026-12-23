@@ -197,8 +197,13 @@ test('single body-cage parts mount directly or via a factory, while the old shel
   assert.equal(viewer.activeConverted.wearableGap, true);
   assert.ok(viewer.activeConverted.stage.inspection.report.bindBodyConflicts > 0);
   assert.doesNotMatch(viewer._stageStatus.textContent, /可穿戴实装/);
+  const legacyBuildVisual = (opts = {}) => {
+    const handle = buildVisual({ ...opts, mode: 'showcase' });
+    delete handle.wearable;
+    return handle;
+  };
   await viewer._renderEntry({
-    entry: { id: ASSET_ENTRY.id, category: 'garment', garmentMeta: ASSET_ENTRY, buildVisual },
+    entry: { id: ASSET_ENTRY.id, category: 'garment', garmentMeta: ASSET_ENTRY, buildVisual: legacyBuildVisual },
     packId: 'fixture',
   });
   assert.equal(viewer.activeConverted.wearableGap, true);
