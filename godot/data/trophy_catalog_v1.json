@@ -3914,246 +3914,246 @@
     },
     "drop_bone_femur_bundle": {
       "asset_id": "drop_bone_femur_bundle",
-      "name": "兽骨",
-      "status": "pending",
+      "name": "束捆兽股骨",
+      "status": "catalog",
       "dimension": "hard_trophy",
       "tier_hint": "low_mid"
     },
     "drop_carapace_chitin_shard": {
       "asset_id": "drop_carapace_chitin_shard",
-      "name": "甲壳碎片",
-      "status": "pending",
+      "name": "甲壳几丁质残片",
+      "status": "catalog",
       "dimension": "hide_pelt_scale",
       "tier_hint": "low_mid"
     },
     "drop_claw_talon_curved": {
       "asset_id": "drop_claw_talon_curved",
-      "name": "钩爪",
-      "status": "pending",
+      "name": "弯钩掠食利爪",
+      "status": "catalog",
       "dimension": "hard_trophy",
       "tier_hint": "low_mid"
     },
     "drop_core_apex_heartstone": {
       "asset_id": "drop_core_apex_heartstone",
-      "name": "元素心核",
-      "status": "pending",
+      "name": "霸主心石圣匣",
+      "status": "catalog",
       "dimension": "elemental_core",
       "tier_hint": "apex"
     },
     "drop_core_arcane_orb": {
       "asset_id": "drop_core_arcane_orb",
-      "name": "元素灵珠",
-      "status": "pending",
+      "name": "浑天奥术魔核球",
+      "status": "catalog",
       "dimension": "elemental_core",
       "tier_hint": "high"
     },
     "drop_core_faceted_gem": {
       "asset_id": "drop_core_faceted_gem",
-      "name": "元素晶石",
-      "status": "pending",
+      "name": "切面元素魔核晶",
+      "status": "catalog",
       "dimension": "elemental_core",
       "tier_hint": "mid"
     },
     "drop_core_raw_shard": {
       "asset_id": "drop_core_raw_shard",
-      "name": "元素碎晶",
-      "status": "pending",
+      "name": "原初元素魔核碎片",
+      "status": "catalog",
       "dimension": "elemental_core",
       "tier_hint": "low"
     },
     "drop_crustacean_claw_meat": {
       "asset_id": "drop_crustacean_claw_meat",
-      "name": "蟹钳肉",
-      "status": "pending",
+      "name": "鲜甲壳蟹螯肉",
+      "status": "catalog",
       "dimension": "raw_culinary",
       "tier_hint": "mid"
     },
     "drop_egg_fresh_nest_cluster": {
       "asset_id": "drop_egg_fresh_nest_cluster",
-      "name": "鲜蛋",
-      "status": "pending",
+      "name": "鲜巢禽蛋簇",
+      "status": "catalog",
       "dimension": "raw_culinary",
       "tier_hint": "low_mid"
     },
     "drop_fang_curved_pair": {
       "asset_id": "drop_fang_curved_pair",
-      "name": "弯牙",
-      "status": "pending",
+      "name": "成对弯獠牙",
+      "status": "catalog",
       "dimension": "hard_trophy",
       "tier_hint": "low_mid"
     },
     "drop_feather_bundle_plume": {
       "asset_id": "drop_feather_bundle_plume",
-      "name": "翎羽",
-      "status": "pending",
+      "name": "束捆羽翎簇",
+      "status": "catalog",
       "dimension": "hard_trophy",
       "tier_hint": "any_tintable"
     },
     "drop_fish_fillet_raw": {
       "asset_id": "drop_fish_fillet_raw",
-      "name": "鲜鱼片",
-      "status": "pending",
+      "name": "生鱼柳片",
+      "status": "catalog",
       "dimension": "raw_culinary",
       "tier_hint": "low"
     },
     "drop_fish_prime_steak": {
       "asset_id": "drop_fish_prime_steak",
-      "name": "上等鱼排",
-      "status": "pending",
+      "name": "上等厚切鱼排",
+      "status": "catalog",
       "dimension": "raw_culinary",
       "tier_hint": "mid_high"
     },
     "drop_gland_venom_vial": {
       "asset_id": "drop_gland_venom_vial",
-      "name": "毒腺液",
-      "status": "pending",
+      "name": "封存毒腺瓶",
+      "status": "catalog",
       "dimension": "alchemy_gland",
       "tier_hint": "mid"
     },
     "drop_hide_rough_bundle": {
       "asset_id": "drop_hide_rough_bundle",
-      "name": "粗兽皮",
-      "status": "pending",
+      "name": "粗兽皮捆",
+      "status": "catalog",
       "dimension": "hide_pelt_scale",
       "tier_hint": "low"
     },
     "drop_horn_ridged_single": {
       "asset_id": "drop_horn_ridged_single",
-      "name": "棱角",
-      "status": "pending",
+      "name": "螺旋脊纹兽角",
+      "status": "catalog",
       "dimension": "hard_trophy",
       "tier_hint": "any_tintable"
     },
     "drop_meat_gourmet_roastcut": {
       "asset_id": "drop_meat_gourmet_roastcut",
-      "name": "极品兽肉",
-      "status": "pending",
+      "name": "珍馐皇冠肋排",
+      "status": "catalog",
       "dimension": "raw_culinary",
       "tier_hint": "high_apex"
     },
     "drop_meat_prime_marbled": {
       "asset_id": "drop_meat_prime_marbled",
-      "name": "上等兽肉",
-      "status": "pending",
+      "name": "上等雪花肋眼",
+      "status": "catalog",
       "dimension": "raw_culinary",
       "tier_hint": "mid"
     },
     "drop_meat_raw_cut": {
       "asset_id": "drop_meat_raw_cut",
-      "name": "鲜兽肉",
-      "status": "pending",
+      "name": "生带骨腩肉",
+      "status": "catalog",
       "dimension": "raw_culinary",
       "tier_hint": "low"
     },
     "drop_pelt_apex_mane_mantle": {
       "asset_id": "drop_pelt_apex_mane_mantle",
-      "name": "王兽鬃皮",
-      "status": "pending",
+      "name": "霸主鬃毛披肩皮",
+      "status": "catalog",
       "dimension": "hide_pelt_scale",
       "tier_hint": "high_apex"
     },
     "drop_pelt_thick_fur_roll": {
       "asset_id": "drop_pelt_thick_fur_roll",
-      "name": "厚毛皮",
-      "status": "pending",
+      "name": "厚毛皮卷",
+      "status": "catalog",
       "dimension": "hide_pelt_scale",
       "tier_hint": "mid"
     },
     "drop_poultry_drumstick_raw": {
       "asset_id": "drop_poultry_drumstick_raw",
-      "name": "鲜禽腿",
-      "status": "pending",
+      "name": "生禽腿肉",
+      "status": "catalog",
       "dimension": "raw_culinary",
       "tier_hint": "low"
     },
     "drop_poultry_whole_bird_raw": {
       "asset_id": "drop_poultry_whole_bird_raw",
-      "name": "整禽",
-      "status": "pending",
+      "name": "捆扎生全禽",
+      "status": "catalog",
       "dimension": "raw_culinary",
       "tier_hint": "mid_high"
     },
     "drop_powder_elemental_pouch": {
       "asset_id": "drop_powder_elemental_pouch",
-      "name": "元素粉末",
-      "status": "pending",
+      "name": "元素微尘皮囊",
+      "status": "catalog",
       "dimension": "elemental_core",
       "tier_hint": "any_tintable"
     },
     "drop_sac_flame_frost_organ": {
       "asset_id": "drop_sac_flame_frost_organ",
-      "name": "元素囊",
-      "status": "pending",
+      "name": "元素温控器官囊",
+      "status": "catalog",
       "dimension": "alchemy_gland",
       "tier_hint": "mid_high"
     },
     "drop_scale_single_plate": {
       "asset_id": "drop_scale_single_plate",
-      "name": "坚鳞",
-      "status": "pending",
+      "name": "完整单片鳞甲",
+      "status": "catalog",
       "dimension": "hide_pelt_scale",
       "tier_hint": "any_tintable"
     },
     "drop_shellfish_pearl_meat": {
       "asset_id": "drop_shellfish_pearl_meat",
-      "name": "珍珠贝肉",
-      "status": "pending",
+      "name": "珍珠贝鲜肉",
+      "status": "catalog",
       "dimension": "raw_culinary",
       "tier_hint": "mid_high"
     },
     "drop_silk_spool_cocoon": {
       "asset_id": "drop_silk_spool_cocoon",
-      "name": "丝茧",
-      "status": "pending",
+      "name": "缠丝魔茧轴",
+      "status": "catalog",
       "dimension": "hide_pelt_scale",
       "tier_hint": "low_mid"
     },
     "drop_skull_beast_trophy": {
       "asset_id": "drop_skull_beast_trophy",
-      "name": "巨兽颅骨",
-      "status": "pending",
+      "name": "猛兽战利品头骨",
+      "status": "catalog",
       "dimension": "hard_trophy",
       "tier_hint": "high_apex"
     },
     "drop_slime_gel_glob": {
       "asset_id": "drop_slime_gel_glob",
-      "name": "史莱姆凝胶",
-      "status": "pending",
+      "name": "史莱姆凝露团",
+      "status": "catalog",
       "dimension": "alchemy_gland",
       "tier_hint": "low_mid"
     },
     "drop_spore_cluster_glow": {
       "asset_id": "drop_spore_cluster_glow",
-      "name": "发光孢子",
-      "status": "pending",
+      "name": "荧光孢子簇",
+      "status": "catalog",
       "dimension": "alchemy_gland",
       "tier_hint": "mid"
     },
     "drop_stinger_venom_barb": {
       "asset_id": "drop_stinger_venom_barb",
-      "name": "毒刺",
-      "status": "pending",
+      "name": "倒钩毒尾针",
+      "status": "catalog",
       "dimension": "hard_trophy",
       "tier_hint": "mid_high"
     },
     "drop_tallow_fat_jar": {
       "asset_id": "drop_tallow_fat_jar",
-      "name": "兽脂",
-      "status": "pending",
+      "name": "封口兽脂罐",
+      "status": "catalog",
       "dimension": "alchemy_gland",
       "tier_hint": "low"
     },
     "drop_tusk_ivory_heavy": {
       "asset_id": "drop_tusk_ivory_heavy",
-      "name": "重獠牙",
-      "status": "pending",
+      "name": "重型象牙巨齿",
+      "status": "catalog",
       "dimension": "hard_trophy",
       "tier_hint": "high_apex"
     },
     "drop_wing_membrane_folded": {
       "asset_id": "drop_wing_membrane_folded",
-      "name": "翼膜",
-      "status": "pending",
+      "name": "折叠翼膜",
+      "status": "catalog",
       "dimension": "hide_pelt_scale",
       "tier_hint": "mid_high"
     }
