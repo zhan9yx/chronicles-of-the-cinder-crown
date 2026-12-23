@@ -911,18 +911,55 @@ function buildDuneColumnarCactusV3(id, ctx) {
   return finalizeSingleGrounded(id, g, ctx);
 }
 
-// 11. c10_dsv_desert_tamarisk_thicket (asymmetric L-crescent dune ridge & gnarly roots, LOD0 <= 158k, LOD1 <= 48k)
+// 11. c10_dsv_desert_tamarisk_thicket (asymmetric L-crescent dune ridge, gnarled roots, feathery drooping sprays & nodding pink plumes)
 function buildDesertTamariskThicketV3(id, ctx) {
   const vs = 0.028;
-  const g = grid(136, 88, 132, vs);
-  const sand = duneSand(0xdcad62, 0xf0ca86);
-  const sandShade = paint('plaster', 0xb3823e);
-  const saltFrost = paint('ashlar', 0xebe4d5);
+  const g = grid(136, 92, 132, vs);
+  const sand = duneSand(0xdcad62, 0xefc984);
+  const sandShade = paint('plaster', 0xb68542);
+  const saltFrost = paint('ashlar', 0xe6dfd0);
   const redBark = paint('timber', 0x6e2d36);
-  const foliage = paint('thatch', 0x567a50);
-  const foliageLight = paint('thatch', 0x769c68);
+  const redBarkLight = paint('timber', 0x873d44);
+  const foliageDeep = paint('thatch', 0x456341);
+  const foliageMid = paint('thatch', 0x5c7f54);
+  const foliageLight = paint('thatch', 0x7b9f6b);
+  const plumeDeep = paint('silk', 0xc9527a);
+  const plumeMid = paint('silk', 0xe27ea2);
+  const plumeTip = paint('silk', 0xf6c4d6);
 
-  // Asymmetric L-shaped wind-carved dune ridge & exposed root bank (zero circular coaster pad)
+  const setColMat = (x, y, z, color, mat) => {
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    const zi = Math.round(z);
+    if (xi < 0 || xi >= g.dimX || yi < 0 || yi >= g.dimY || zi < 0 || zi >= g.dimZ) return;
+    g.set(xi, yi, zi, typeof color === 'function' ? color(xi, yi, zi) : color, mat);
+  };
+
+  // Smooth tapered curved sweep helper with semantic material key
+  const sweepCurved = (pts, r0, r1, colorFn, mat) => {
+    for (let i = 1; i < pts.length; i += 1) {
+      const a = pts[i - 1];
+      const b = pts[i];
+      const dist = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+      const steps = Math.max(2, Math.ceil(dist * 1.4));
+      for (let s = 0; s <= steps; s += 1) {
+        const u = s / steps;
+        const gt = (i - 1 + u) / (pts.length - 1);
+        const r = r0 + (r1 - r0) * gt;
+        const px = a[0] + (b[0] - a[0]) * u;
+        const py = a[1] + (b[1] - a[1]) * u;
+        const pz = a[2] + (b[2] - a[2]) * u;
+        const col = typeof colorFn === 'function' ? colorFn(px, py, pz, gt) : colorFn;
+        if (r <= 0.65) {
+          setColMat(px, py, pz, col, mat);
+        } else {
+          g.ellipsoid(px, py, pz, r, r, r, col, mat);
+        }
+      }
+    }
+  };
+
+  // Asymmetric L-shaped wind-carved dune ridge & exposed root bank (grounded flush at y = 0)
   const duneArms = [
     { ax: 32, az: 84, bx: 68, bz: 62, w0: 13, w1: 18, h0: 7, h1: 17 },
     { ax: 68, az: 62, bx: 106, bz: 48, w0: 18, w1: 12, h0: 17, h1: 8 },
@@ -937,18 +974,23 @@ function buildDesertTamariskThicketV3(id, ctx) {
         const t = Math.max(0, Math.min(1, ((x - arm.ax) * vx + (z - arm.az) * vz) / (vx * vx + vz * vz)));
         const px = arm.ax + vx * t;
         const pz = arm.az + vz * t;
-        const jag = Math.sin(x * 0.22 + z * 0.16) * 2.4 + Math.cos(x * 0.13 - z * 0.21) * 1.8;
+        const jag = Math.sin(x * 0.21 + z * 0.15) * 2.2 + Math.cos(x * 0.14 - z * 0.19) * 1.6;
         const halfW = arm.w0 + (arm.w1 - arm.w0) * t + jag;
         const dist = Math.hypot(x - px, z - pz);
         if (dist <= halfW) {
           const frac = 1 - dist / Math.max(1, halfW);
-          const h = Math.round((arm.h0 + (arm.h1 - arm.h0) * t) * Math.pow(frac, 0.55));
+          const h = Math.round((arm.h0 + (arm.h1 - arm.h0) * t) * Math.pow(frac, 0.58));
           if (h > bestH) bestH = h;
         }
       }
       if (bestH >= 2) {
-        const fn = bestH <= 4 && (x + z) % 4 < 2 ? saltFrost : z > 72 ? sandShade : sand;
-        fillCol(g, x, 0, bestH, z, fn);
+        const saltNoise = Math.sin(x * 0.41 + z * 0.37) * Math.cos(x * 0.23 - z * 0.29);
+        const isSalt = bestH <= 3 && saltNoise > 0.45;
+        const mat = isSalt ? 'stone' : 'sand_dune';
+        const fn = isSalt ? saltFrost : z > 78 && bestH < 10 ? sandShade : sand;
+        for (let y = 0; y <= Math.min(g.dimY - 1, bestH); y += 1) {
+          g.set(x, y, z, typeof fn === 'function' ? fn(x, y, z) : fn, mat);
+        }
       }
     }
   }
@@ -961,56 +1003,125 @@ function buildDesertTamariskThicketV3(id, ctx) {
     [90, 54, 114, 38],
     [74, 78, 88, 104],
   ]) {
-    strand(g, [[rx0, 14, rz0], [Math.round((rx0 + rx1) * 0.5), 7, Math.round((rz0 + rz1) * 0.5)], [rx1, 1, rz1]], redBark, 2.1);
+    const mx = Math.round((rx0 + rx1) * 0.5 + (rx1 - rx0) * 0.08);
+    const mz = Math.round((rz0 + rz1) * 0.5 - (rz1 - rz0) * 0.08);
+    sweepCurved([[rx0, 14, rz0], [mx, 7, mz], [rx1, 1, rz1]], 2.1, 1.0, redBark, 'bark_rough');
   }
 
-  // 9 arching crimson-barked tamarisk stems rising along the L-ridge with grey-green foliage & lilac plumes
-  const anchors = [
-    [68, 62], [52, 72], [84, 55], [64, 65], [76, 76],
-    [42, 78], [94, 51], [68, 62], [58, 68],
-  ];
-  for (let i = 0; i < anchors.length; i += 1) {
-    const [bx, bz] = anchors[i];
-    const a = (i / anchors.length) * Math.PI * 2 + 0.3;
-    const reach = 26 + (i % 3) * 8;
-    const topY = 50 + (i % 4) * 7;
-    const ca = Math.cos(a);
-    const sa = Math.sin(a);
-    const mid = [Math.round(bx + ca * reach * 0.5), Math.round(30 + (i % 3) * 5), Math.round(bz + sa * reach * 0.5)];
-    const tip = [Math.round(bx + ca * reach), topY, Math.round(bz + sa * reach)];
-    strand(g, [[bx, 12, bz], mid, tip], redBark, 2.3);
+  // Helper: build an airy cluster of drooping feathery tamarisk foliage sprays + nodding tapering pink racemes
+  const stampFeatherySprayCluster = (ox, oy, oz, dirAngle, scale, seedIdx) => {
+    const frondCount = 5;
+    for (let f = 0; f < frondCount; f += 1) {
+      const fanOff = ((f - (frondCount - 1) * 0.5) / frondCount) * 1.9;
+      const ang = dirAngle + fanOff + Math.sin(seedIdx * 2.1 + f) * 0.16;
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      const len = (11 + (f % 3) * 3.5) * scale;
+      const lift = (5.5 + (f === 2 ? 3.5 : (f % 2) * 2.0)) * scale;
+      const droop = (8.5 + (f % 2) * 3.5) * scale;
 
-    g.ellipsoid(tip[0], tip[1], tip[2], 11, 6.5, 11, i % 2 === 0 ? foliage : foliageLight);
-    for (const s of [-1, 1]) {
-      const px = tip[0] + s * 3;
-      const pz = tip[2] - s * 2;
-      strand(
-        g,
-        [[px, tip[1] + 2, pz], [px + Math.round(ca * 4), tip[1] + 15 + (i % 3) * 2, pz + Math.round(sa * 4)]],
-        (i + s) % 2 === 0 ? 0xd95b82 : 0xf2a2be,
-        1.7
+      const p0 = [ox, oy, oz];
+      const p1 = [ox + ca * len * 0.42, oy + lift, oz + sa * len * 0.42];
+      const p2 = [ox + ca * len * 0.85, oy + lift * 0.35 - droop * 0.35, oz + sa * len * 0.85];
+      const p3 = [ox + ca * len * 1.08, oy - droop, oz + sa * len * 1.08];
+
+      // Slender arching feathery frond spine
+      sweepCurved(
+        [p0, p1, p2, p3],
+        1.15 * scale,
+        0.52,
+        (x, y, z, gt) => (gt < 0.35 ? foliageDeep : gt < 0.72 ? foliageMid : foliageLight),
+        'foliage_leaf'
       );
+
+      // Fine lateral feathery side-wisps along the frond for airy saltcedar texture
+      for (let w = 0; w < 3; w += 1) {
+        const wt = 0.28 + w * 0.24;
+        const wx = p0[0] + (p2[0] - p0[0]) * wt;
+        const wy = p0[1] + lift * (1 - wt * 0.5) - droop * wt * 0.25;
+        const wz = p0[2] + (p2[2] - p0[2]) * wt;
+        const sideSign = (w + f) % 2 === 0 ? 1 : -1;
+        const pAng = ang + sideSign * 0.95;
+        const wl = (4.5 - w * 0.6) * scale;
+        sweepCurved(
+          [
+            [wx, wy, wz],
+            [wx + Math.cos(pAng) * wl * 0.6, wy + 1.0 * scale, wz + Math.sin(pAng) * wl * 0.6],
+            [wx + Math.cos(pAng) * wl, wy - 2.2 * scale, wz + Math.sin(pAng) * wl],
+          ],
+          0.75,
+          0.45,
+          w === 2 ? foliageLight : foliageMid,
+          'foliage_leaf'
+        );
+      }
+
+      // Tapering, gently arching/nodding soft pink-lilac flower plume emerging from alternate frond tips
+      if (f === 1 || f === 2 || f === 3 || (seedIdx + f) % 3 === 0) {
+        const pLen = (11 + (f % 2) * 3.0) * scale;
+        const pp0 = [p1[0], p1[1] + 0.5, p1[2]];
+        const pp1 = [p1[0] + ca * pLen * 0.48, p1[1] + 5.2 * scale, p1[2] + sa * pLen * 0.48];
+        const pp2 = [p1[0] + ca * pLen * 0.92, p1[1] + 7.4 * scale, p1[2] + sa * pLen * 0.92];
+        const pp3 = [p1[0] + ca * pLen * 1.24, p1[1] + 4.8 * scale, p1[2] + sa * pLen * 1.24];
+        sweepCurved(
+          [pp0, pp1, pp2, pp3],
+          1.25 * scale,
+          0.45,
+          (x, y, z, gt) => (gt < 0.32 ? plumeDeep : gt < 0.7 ? plumeMid : plumeTip),
+          'petal_blossom'
+        );
+      }
     }
-  }
-  g.ellipsoid(68, 54, 63, 16, 9, 15, foliage);
-  for (let k = 0; k < 5; k += 1) {
-    const ka = k * 1.25;
-    strand(
-      g,
-      [[68 + Math.round(Math.cos(ka) * 6), 58, 63 + Math.round(Math.sin(ka) * 6)], [68 + Math.round(Math.cos(ka) * 8), 76, 63 + Math.round(Math.sin(ka) * 8)]],
-      k % 2 === 0 ? 0xe36b92 : 0xf7bfd2,
-      1.9
-    );
+  };
+
+  // 8 gnarled arching crimson-barked tamarisk primary stems splitting into forked twigs
+  const stemSpecs = [
+    { bx: 68, bz: 62, ang: 0.25, reach: 24, topY: 50, sc: 1.05 },
+    { bx: 52, bz: 72, ang: 2.35, reach: 26, topY: 44, sc: 0.95 },
+    { bx: 84, bz: 55, ang: -0.65, reach: 25, topY: 48, sc: 1.0 },
+    { bx: 64, bz: 65, ang: 1.45, reach: 22, topY: 54, sc: 0.92 },
+    { bx: 76, bz: 76, ang: 0.95, reach: 24, topY: 46, sc: 0.94 },
+    { bx: 44, bz: 78, ang: 2.95, reach: 20, topY: 40, sc: 0.86 },
+    { bx: 94, bz: 51, ang: -0.15, reach: 21, topY: 42, sc: 0.88 },
+    { bx: 60, bz: 60, ang: -1.85, reach: 23, topY: 52, sc: 0.96 },
+  ];
+
+  for (let i = 0; i < stemSpecs.length; i += 1) {
+    const st = stemSpecs[i];
+    const ca = Math.cos(st.ang);
+    const sa = Math.sin(st.ang);
+    const mid = [
+      st.bx + ca * st.reach * 0.45 + Math.sin(i * 1.9) * 3.5,
+      Math.round(25 + (i % 3) * 4),
+      st.bz + sa * st.reach * 0.45 + Math.cos(i * 2.3) * 3.5,
+    ];
+    const tip = [
+      st.bx + ca * st.reach,
+      st.topY,
+      st.bz + sa * st.reach,
+    ];
+    sweepCurved([[st.bx, 10, st.bz], mid, tip], 2.4, 1.1, (x, y, z, gt) => (gt < 0.6 ? redBark : redBarkLight), 'bark_rough');
+
+    // Forked secondary twig arching slightly opposite/sideways
+    const fAng = st.ang + (i % 2 === 0 ? 0.62 : -0.62);
+    const fTip = [
+      mid[0] + Math.cos(fAng) * 14 * st.sc,
+      st.topY - 7 + (i % 3) * 3,
+      mid[2] + Math.sin(fAng) * 14 * st.sc,
+    ];
+    sweepCurved([mid, fTip], 1.4, 0.75, redBarkLight, 'bark_rough');
+
+    // Airy feathery drooping foliage & nodding pink plumes at both forked tips
+    stampFeatherySprayCluster(tip[0], tip[1], tip[2], st.ang, st.sc, i);
+    stampFeatherySprayCluster(fTip[0], fTip[1], fTip[2], fAng, st.sc * 0.82, i + 11);
   }
 
-  _w23aAttachAndPrune26(g);
-  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
-    if (y > 40 && r > 165 && b >= gr - 25 && r > gr + 20 && b > 100) return 'petal_blossom';
-    if (gr > r + 6 && gr > b + 4) return 'foliage_leaf';
-    if (r > gr + 14 && r < 145 && gr < 95) return 'bark_rough';
-    if (y <= 5 && r > 195 && gr > 190 && b > 175) return 'stone';
-    return 'sand_dune';
-  });
+  // Central crown spray bridging the thicket naturally
+  stampFeatherySprayCluster(68, 53, 63, 0.8, 1.05, 29);
+  stampFeatherySprayCluster(66, 56, 61, 3.9, 0.92, 37);
+
+  // Prune any stray disconnected leaf wisps so 0 floating voxels remain
+  g.pruneFloatingVoxels({ policy: 'ground' });
   return finalizeSingleGrounded(id, g, ctx);
 }
 

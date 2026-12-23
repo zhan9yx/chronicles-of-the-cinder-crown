@@ -137,6 +137,7 @@ export const fluidContainers = Object.freeze([
     id: 'alpine_travertine_upper_thermal_pool',
     closedShell: true,
     initialMass: 0,
+    initialVolumeLiters: 0,
     boundsLocal: Object.freeze({
       min: localNominal(45, UP_FLOOR_V + 3, 44),
       max: localNominal(75, UP_RIM_V, 72),
@@ -147,6 +148,7 @@ export const fluidContainers = Object.freeze([
     id: 'alpine_travertine_lower_overflow_pool',
     closedShell: true,
     initialMass: 0,
+    initialVolumeLiters: 0,
     boundsLocal: Object.freeze({
       min: localNominal(76, LOW_FLOOR_V + 2, 80),
       max: localNominal(100, LOW_RIM_V, 100),
@@ -389,8 +391,8 @@ export function build(options = {}) {
     travIvory: 0xd6cab0,
     travOchre: 0xc9a063,
     travRust: 0xb06e41,
-    travMineralBlue: 0x7db3bd,
-    travMineralTeal: 0x5c96a3,
+    travMineralBlue: 0xc8b48e, // Wave-25B: dry warm sinter (no static cyan water)
+    travMineralTeal: 0xb69c72, // Wave-25B: dry ochre sinter (no static cyan water)
     travWetBed: 0x9aa89e,
     riverStoneDark: 0x454c52,
     riverStoneLight: 0x6c757d,
@@ -515,11 +517,13 @@ export function build(options = {}) {
   buildVolcanicBoulder(g, 18, 2, 68, 14, 28, 16, P, true);  // west rim boulder
   buildVolcanicBoulder(g, 34, 2, 102, 14, 18, 12, P, true); // SW low snow-capped boulder
 
-  // Thick overhanging snowbanks hugging the outer travertine rim
-  clampBox(g, 14, 4, 86, 30, 9, 106, P.snowBright);
-  clampBox(g, 16, 10, 88, 28, 12, 104, P.snowPure);
-  clampBox(g, 106, 4, 72, 126, 9, 92, P.snowBright);
-  clampBox(g, 108, 10, 74, 124, 12, 90, P.snowPure);
+  // Wave-25B Mode 3 Fix: organic irregular drifted snowbanks hugging the travertine rim
+  g.ellipsoid(22, 6.5, 96, 10.5, 4.5, 11.5, P.snowBright, 1);
+  g.ellipsoid(20, 9.8, 95, 7.2, 3.0, 8.2, P.snowPure, 1);
+  g.ellipsoid(30, 5.5, 104, 6.5, 3.2, 6.0, P.snowShadow, 1);
+  g.ellipsoid(116, 6.5, 82, 11.0, 4.2, 11.0, P.snowBright, 1);
+  g.ellipsoid(114, 9.5, 80, 7.5, 2.8, 7.5, P.snowPure, 1);
+  g.ellipsoid(108, 5.0, 72, 6.0, 3.0, 6.2, P.snowShadow, 1);
 
   // ---------------------------------------------------------------------------
   // 4. Warm geothermal moss ledges & hanging pale-cyan icicles

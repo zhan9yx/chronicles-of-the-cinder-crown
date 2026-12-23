@@ -1413,65 +1413,232 @@ function buildWarmhouseHerbPlot(id, ctx) {
  * ========================================================================== */
 function buildCreviceGlowMushroom(id, ctx) {
   const g = grid(82, 78, 70, 0.023);
-  const gy = 13; // Subterranean bedrock & mycelial anchor roots descend 13 cells (-0.299m <= -0.25m)!
 
-  // Jagged subterranean cavern slate fissure wedges & glowing mycelial anchor strands descending to y = 0
-  strand(g, [[24, gy + 6, 22], [20, 5, 19], [18, 0, 17]], P.slateDark, 5.2);
-  strand(g, [[54, gy + 6, 26], [58, 5, 29], [60, 0, 31]], P.bluestone, 4.8);
-  strand(g, [[37, gy + 5, 42], [35, 4, 46], [33, 0, 48]], P.slateDark, 4.4);
-  strand(g, [[38, gy + 4, 32], [39, 5, 31], [40, 0, 30]], P.shroomFrostWhite, 1.8, MAT_GLOW);
+  const vHash = (x, y, z) => {
+    let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 2147483647);
+    h = (h ^ (h >>> 13)) >>> 0;
+    h = Math.imul(h, 1274126177) >>> 0;
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+  const rockNoise = (x, y, z, seed = 0) =>
+    Math.sin(x * 0.14 + z * 0.12 + seed) * 0.38 +
+    Math.cos(y * 0.19 - x * 0.15 + seed * 1.4) * 0.3 +
+    Math.sin(z * 0.27 + y * 0.21 - seed * 0.9) * 0.2 +
+    Math.cos(x * 0.41 + z * 0.37 + y * 0.29) * 0.12;
 
-  // Damp moss-veined cavern slate cleft & decaying nurse-log bed rising above ground grade gy
-  g.box(12, gy, 12, 36, gy + 38, 32, P.slateDark);
-  g.ellipsoid(26, gy + 37, 22, 13, 6, 11, P.bluestone);
-  g.box(44, gy, 16, 68, gy + 26, 36, P.bluestone);
-  g.box(22, gy - 2, 24, 54, gy + 5, 46, P.slateDark);
-  // Diagonal wet decaying nurse-log wedged across the rock crevice
-  strand(g, [[18, gy + 6, 46], [40, gy + 18, 33], [60, gy + 29, 22]], P.rottenNurseLog, 6.0);
-  g.ellipsoid(38, gy + 22, 33, 13, 3.2, 8.5, P.glenTealLeaf);
+  const slateColors = [0x232a32, 0x2c343e, 0x37414d, 0x45515f, 0x566270];
+  const mossColors = [0x1b473e, 0x245e50, 0x2f7561, 0x448d72];
+  const logColors = [0x332218, 0x463022, 0x593d2b];
 
-  // 11 tiered bioluminescent ice-cyan & warm-amber oyster/crevice mushrooms sprouting up!
-  const shrooms = [
-    [28, gy + 34, 28, gy + 56, 10.5, true],
-    [35, gy + 27, 31, gy + 49, 9.5, true],
-    [22, gy + 24, 33, gy + 43, 8.5, false],
-    [43, gy + 21, 34, gy + 42, 9.0, true],
-    [52, gy + 25, 27, gy + 45, 8.5, false],
-    [32, gy + 14, 41, gy + 34, 8.5, true],
-    [47, gy + 12, 42, gy + 32, 8.0, false],
-    [22, gy + 9, 47, gy + 27, 7.5, true],
-    [57, gy + 13, 38, gy + 30, 7.5, true],
-    [39, gy + 8, 48, gy + 25, 7.0, false],
-    [62, gy + 8, 45, gy + 23, 6.5, false],
+  const stampBoulderLobe = (cx, cy, cz, rx, ry, rz, seed) => {
+    const x0 = Math.max(2, Math.floor(cx - rx - 3));
+    const x1 = Math.min(g.dimX - 3, Math.ceil(cx + rx + 3));
+    const y0 = Math.max(0, Math.floor(cy - ry - 2));
+    const y1 = Math.min(g.dimY - 2, Math.ceil(cy + ry + 3));
+    const z0 = Math.max(2, Math.floor(cz - rz - 3));
+    const z1 = Math.min(g.dimZ - 3, Math.ceil(cz + rz + 3));
+    for (let y = y0; y <= y1; y += 1) {
+      for (let z = z0; z <= z1; z += 1) {
+        for (let x = x0; x <= x1; x += 1) {
+          const nx = (x - cx) / rx;
+          const ny = (y - cy) / ry;
+          const nz = (z - cz) / rz;
+          // Taper slightly wider near the base so boulders feel heavy and planted
+          const baseWiden = ny < 0 ? 1.0 + Math.min(0.32, -ny * 0.35) : Math.max(0.68, 1.0 - ny * 0.28);
+          const d = Math.sqrt((nx / baseWiden) ** 2 + ny * ny + (nz / baseWiden) ** 2);
+          const disp = rockNoise(x, y, z, seed) * 0.16;
+          if (d + disp > 1.0) continue;
+
+          const h = vHash(x, y, z);
+          const mN = rockNoise(x * 1.4, y * 1.1, z * 1.4, seed + 5.2);
+          const isMoss = ny > 0.36 && mN > 0.08;
+          if (isMoss) {
+            const mc = mN > 0.5 ? mossColors[3] : mN > 0.28 ? mossColors[2] : h > 0.5 ? mossColors[1] : mossColors[0];
+            g.set(x, y, z, mc, 'moss_tuft');
+          } else {
+            const strata = Math.sin(y * 0.24 + x * 0.09 + z * 0.07 + seed) * 0.22;
+            const shade = ny * 0.45 + strata + h * 0.22;
+            const sc =
+              shade > 0.52 ? slateColors[4] :
+              shade > 0.28 ? slateColors[3] :
+              shade > 0.02 ? slateColors[2] :
+              shade > -0.2 ? slateColors[1] : slateColors[0];
+            g.set(x, y, z, sc, 'stone');
+          }
+        }
+      }
+    }
+  };
+
+  // Organic grounded cliff/boulder formation (flush across y=0, zero flat brick walls or stubby legs!)
+  stampBoulderLobe(40, 4, 34, 28, 8.5, 22, 0.8);   // Broad anchored base skirt
+  stampBoulderLobe(27, 17, 25, 16, 20, 14, 2.1);   // Tall left crag spire
+  stampBoulderLobe(23, 30, 22, 11, 14, 10, 3.4);   // Tapered upper left shoulder
+  stampBoulderLobe(53, 13, 27, 15, 15, 13, 4.7);   // Secondary right boulder shelf
+  stampBoulderLobe(44, 10, 42, 18, 9, 12, 6.2);    // Front stepped terrace cradling log
+  stampBoulderLobe(34, 9, 20, 13, 11, 11, 7.5);    // Rear buttress joining left & right crags
+
+  // Diagonal mossy decaying nurse-log wedged organically into the boulder crevice
+  const logPts = [
+    [16, 10, 42],
+    [29, 14, 37],
+    [43, 18, 32],
+    [58, 22, 26],
   ];
-
-  for (const [bx, by, bz, topY, capR, isCyan] of shrooms) {
-    const tx = bx + (isCyan ? 2 : -2);
-    const tz = bz + 3;
-    strand(
-      g,
-      [
-        [bx, by, bz],
-        [Math.round((bx + tx) * 0.5), Math.round((by + topY) * 0.52), Math.round((bz + tz) * 0.5)],
-        [tx, topY - 2, tz],
-      ],
-      P.leekWhite,
-      1.8
-    );
-    g.ellipsoid(tx, topY - 2, tz, capR * 0.88, 1.8, capR * 0.82, isCyan ? P.shroomFrostWhite : P.nectarHoneyCore, MAT_GLOW);
-    g.ellipsoid(
-      tx,
-      topY,
-      tz,
-      capR,
-      3.4,
-      capR * 0.92,
-      isCyan ? P.shroomIceCyan : P.nectarAmberGlow,
-      MAT_GLOW
-    );
+  for (let s = 0; s < logPts.length - 1; s += 1) {
+    const a = logPts[s];
+    const b = logPts[s + 1];
+    for (let t = 0; t <= 1; t += 0.06) {
+      const lx = a[0] + (b[0] - a[0]) * t;
+      const ly = a[1] + (b[1] - a[1]) * t;
+      const lz = a[2] + (b[2] - a[2]) * t;
+      const rad = 5.2 - s * 0.45 - t * 0.35;
+      for (let dy = -Math.ceil(rad); dy <= Math.ceil(rad); dy += 1) {
+        for (let dz = -Math.ceil(rad); dz <= Math.ceil(rad); dz += 1) {
+          for (let dx = -Math.ceil(rad); dx <= Math.ceil(rad); dx += 1) {
+            const dist = Math.hypot(dx, dy, dz);
+            if (dist > rad) continue;
+            const ix = Math.round(lx + dx);
+            const iy = Math.round(ly + dy);
+            const iz = Math.round(lz + dz);
+            if (ix < 0 || ix >= g.dimX || iy < 0 || iy >= g.dimY || iz < 0 || iz >= g.dimZ) continue;
+            const h = vHash(ix, iy, iz);
+            if (dy > rad * 0.45 && rockNoise(ix * 1.8, iy, iz * 1.8, 9.1) > 0.0) {
+              g.set(ix, iy, iz, h > 0.5 ? mossColors[2] : mossColors[1], 'moss_tuft');
+            } else {
+              g.set(ix, iy, iz, h > 0.65 ? logColors[2] : h > 0.3 ? logColors[1] : logColors[0], 'bark_rough');
+            }
+          }
+        }
+      }
+    }
   }
 
-  return finalizeFlora(id, g, ctx, CREVICE_SHROOM_ORIGIN_Y);
+  // Softly domed bioluminescent mushroom helper with curved tapering stem & sculpted radial underside gills
+  const addGlowMushroom = (bx, by, bz, tx, topY, tz, capR, capH, isCyan, seed) => {
+    const stemBaseR = Math.max(2.0, capR * 0.25);
+    const stemTopR = Math.max(1.15, capR * 0.14);
+    const stemSteps = Math.max(14, Math.round(Math.hypot(tx - bx, topY - by, tz - bz) * 1.5));
+    const midX = (bx + tx) * 0.5 + (isCyan ? -2.4 : 2.6);
+    const midY = by + (topY - by) * 0.54;
+    const midZ = (bz + tz) * 0.5 + (seed % 2 === 0 ? 2.2 : -1.8);
+
+    const stemLight = isCyan ? 0xd5e9ee : 0xe8ddc8;
+    const stemMid = isCyan ? 0xa3bdc6 : 0xc4b397;
+    const stemBase = isCyan ? 0x5c727d : 0x7a6d5a;
+
+    // Gently curved tapering stem (quadratic Bezier)
+    for (let i = 0; i <= stemSteps; i += 1) {
+      const t = i / stemSteps;
+      const omt = 1 - t;
+      const px = omt * omt * bx + 2 * omt * t * midX + t * t * tx;
+      const py = omt * omt * by + 2 * omt * t * midY + t * t * (topY - 1);
+      const pz = omt * omt * bz + 2 * omt * t * midZ + t * t * tz;
+      // Flared mycelial root base tapering gracefully up toward the cap collar
+      const flare = t < 0.22 ? (1 - t / 0.22) * 0.85 : 0;
+      const r = stemBaseR * (1 - t) + stemTopR * t + flare;
+      const rCeil = Math.ceil(r);
+      for (let dy = -1; dy <= 1; dy += 1) {
+        for (let dz = -rCeil; dz <= rCeil; dz += 1) {
+          for (let dx = -rCeil; dx <= rCeil; dx += 1) {
+            if (Math.hypot(dx, dz) <= r) {
+              const ix = Math.round(px + dx);
+              const iy = Math.round(py + dy);
+              const iz = Math.round(pz + dz);
+              if (ix < 0 || ix >= g.dimX || iy < 0 || iy >= g.dimY || iz < 0 || iz >= g.dimZ) continue;
+              const col = t > 0.72 ? stemLight : t > 0.28 ? stemMid : stemBase;
+              g.set(ix, iy, iz, col, t > 0.82 ? 'glaze' : 'fungus_stem');
+            }
+          }
+        }
+      }
+    }
+
+    // Softly domed translucent/emissive cap + sculpted radial underside gills
+    const capDeep = isCyan ? 0x1e8eb8 : 0xc96b0e;
+    const capMid = isCyan ? 0x45ccf0 : 0xf59f18;
+    const capGlow = isCyan ? 0x9cf3ff : 0xffd257;
+    const capCore = isCyan ? 0xe0fcff : 0xfff0a6;
+    const gillBright = isCyan ? 0xc2f6ff : 0xffe494;
+    const gillShade = isCyan ? 0x5ab7cf : 0xd98a22;
+
+    const rMax = Math.ceil(capR + 1);
+    const hMax = Math.ceil(capH + 1);
+    const gillCount = Math.max(10, Math.round(capR * 1.6));
+
+    for (let dz = -rMax; dz <= rMax; dz += 1) {
+      for (let dx = -rMax; dx <= rMax; dx += 1) {
+        const ang = Math.atan2(dz, dx);
+        const ripple = Math.sin(ang * 5 + seed) * 0.06 + Math.cos(ang * 8 - seed * 0.7) * 0.04;
+        const normR = Math.hypot(dx, dz) / Math.max(1, capR * (1 + ripple));
+        if (normR > 1.0) continue;
+
+        // Smooth bell/dome outer profile (tall rounded dome instead of flat pancake!)
+        const domeH = Math.sqrt(Math.max(0, 1 - normR * normR)) * capH;
+        const innerConcave = Math.max(0, 1 - normR) * 1.2;
+        const rimDrop = normR > 0.78 ? -((normR - 0.78) / 0.22) * 1.1 : 0;
+        const yBot = Math.round(topY - 1.2 + innerConcave * 0.65 + rimDrop);
+        const yTop = Math.round(topY + domeH + rimDrop * 0.4);
+
+        const ix = Math.round(tx + dx);
+        const iz = Math.round(tz + dz);
+        if (ix < 0 || ix >= g.dimX || iz < 0 || iz >= g.dimZ) continue;
+
+        // Sculpted underside radial gills radiating out from the stem
+        const gillWave = Math.sin(ang * gillCount + seed * 0.5);
+        const isGillRib = normR > 0.16 && normR < 0.94 && gillWave > 0.15;
+        if (yBot >= 0 && yBot < g.dimY) {
+          g.set(ix, yBot, iz, isGillRib ? gillBright : gillShade, isGillRib ? 'emissive_rune' : 'glaze');
+        }
+
+        // Translucent glowing cap dome shell (smooth dome gradient from glowing crown to rich saturated rim)
+        for (let y = Math.max(0, yBot + 1); y <= Math.min(g.dimY - 1, yTop); y += 1) {
+          const isOuter = y >= yTop - 1 || normR > 0.85;
+          if (!isOuter && y > yBot + 1) continue;
+          const h = vHash(ix, y, iz);
+          const elev = (y - yBot) / Math.max(1, yTop - yBot);
+          let col;
+          let mat = 'glaze';
+          if (normR < 0.24 && elev > 0.72) {
+            col = capCore;
+            mat = 'emissive_rune';
+          } else if (h > 0.9 && normR > 0.18 && normR < 0.78 && elev > 0.45) {
+            col = capCore;
+            mat = 'emissive_rune';
+          } else if (normR < 0.56 && elev > 0.58) {
+            col = capGlow;
+            mat = 'emissive_rune';
+          } else if (normR < 0.86 && elev > 0.25) {
+            col = capMid;
+            mat = 'emissive_rune';
+          } else {
+            col = capDeep;
+          }
+          g.set(ix, y, iz, col, mat);
+        }
+      }
+    }
+  };
+
+  // Tiered bioluminescent cyan & warm-amber mushroom cluster sprouting from the crevice & nurse log
+  const shrooms = [
+    [28, 34, 24, 26, 62, 29, 9.8, 7.2, true, 1],
+    [35, 21, 31, 38, 52, 35, 8.6, 6.4, true, 2],
+    [22, 16, 36, 19, 43, 41, 7.8, 5.8, false, 3],
+    [45, 20, 32, 47, 45, 36, 8.2, 6.0, true, 4],
+    [53, 21, 27, 56, 42, 31, 7.6, 5.6, false, 5],
+    [31, 13, 41, 30, 34, 46, 7.2, 5.2, true, 6],
+    [46, 11, 41, 48, 31, 46, 6.8, 4.9, false, 7],
+    [24, 10, 44, 21, 25, 49, 6.2, 4.6, true, 8],
+    [57, 13, 35, 61, 28, 40, 6.4, 4.8, true, 9],
+    [39, 9, 46, 40, 23, 51, 5.8, 4.4, false, 10],
+    [60, 8, 40, 64, 20, 44, 5.2, 3.8, false, 11],
+  ];
+  for (const [bx, by, bz, tx, topY, tz, capR, capH, isCyan, seed] of shrooms) {
+    addGlowMushroom(bx, by, bz, tx, topY, tz, capR, capH, isCyan, seed);
+  }
+
+  return finalizeFlora(id, g, ctx, 0);
 }
 
 /* ==========================================================================

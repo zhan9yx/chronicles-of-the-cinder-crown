@@ -31,14 +31,16 @@ const MATERIAL_KEYS = Object.freeze([
 
 // Tier 5 Eastern Cliffside Keep & Fortress Ashlar Palette
 const PAL = Object.freeze({
-  ashlarBase: 0xc4bca9,
-  ashlarMid: 0xd0c9b7,
-  ashlarBright: 0xdcd5c5,
-  mortarDark: 0x8e8677,
-  slateDark: 0x36475c,
-  slateLight: 0x495c74,
+  ashlarBase: 0x9e9788,
+  ashlarMid: 0xbcb5a5,
+  ashlarBright: 0xd4cdbc,
+  mortarDark: 0x767063,
+  courtyardA: 0xb4ab98,
+  courtyardB: 0x99907f,
+  slateDark: 0x2c3c52,
+  slateLight: 0x3e526b,
   timberDark: 0x57402e,
-  ironDark: 0x2f353d,
+  ironDark: 0x2a2f36,
   brassGold: 0xd4ad4f,
   beaconGlow: 0xffb347,
 });
@@ -46,6 +48,23 @@ const PAL = Object.freeze({
 export const bounds = Object.freeze({
   min: Object.freeze({ x: -32, y: 0, z: -28 }),
   max: Object.freeze({ x: 32, y: 32, z: 28 }),
+});
+
+export const plinth = Object.freeze({
+  enabled: true,
+  kind: 'cliffside_fortress_plinth',
+  footprintM: Object.freeze({ w: 64.0, d: 56.0 }),
+  heightM: 2.0,
+  skirtDepthM: 4.0,
+  material: 'ashlar',
+});
+
+export const slopeBearing = Object.freeze({
+  mode: 'cut_and_plinth',
+  maxGradeDeg: 30,
+  footingSkirtM: 4.0,
+  padPaddingM: 1.5,
+  anchorY: 0.0,
 });
 
 export const megacity = Object.freeze({
@@ -76,7 +95,12 @@ export const buildingMeta = Object.freeze({
   nameZh: '东悬崖主堡要塞与外山脊城防',
   zoneId: 'Zone F',
   tierId: 'Tier 5',
-  floors: Object.freeze([Object.freeze({ floorId: 0, floorY: 0.00, ceilingHeightM: 7.25 }), Object.freeze({ floorId: 1, floorY: 7.50, ceilingHeightM: 6.75 }), Object.freeze({ floorId: 2, floorY: 14.50, ceilingHeightM: 6.75 }), Object.freeze({ floorId: 3, floorY: 21.50, ceilingHeightM: 10.25 })]),
+  floors: Object.freeze([
+    Object.freeze({ floorId: 0, floorY: 0.00, ceilingHeightM: 7.25 }),
+    Object.freeze({ floorId: 1, floorY: 7.50, ceilingHeightM: 6.75 }),
+    Object.freeze({ floorId: 2, floorY: 14.50, ceilingHeightM: 6.75 }),
+    Object.freeze({ floorId: 3, floorY: 21.50, ceilingHeightM: 10.25 }),
+  ]),
   storyHeightsM: Object.freeze([7.5, 7.0, 7.0, 10.5]),
   eaveHeightM: 24.0,
   peakHeightM: 32.0,
@@ -88,6 +112,8 @@ export const buildingMeta = Object.freeze({
   kits: megacity.kits,
   complexPrototypeRefs: megacity.complexPrototypeRefs,
   hasStaticWaterVoxels: false,
+  plinth,
+  slopeBearing,
   materialProfile: Object.freeze({
     base: 'ashlar',
     walls: 'ashlar',
@@ -198,14 +224,19 @@ export const roomKit = {
 
 function makePainters() {
   return {
-    ashlarBase: paint('ashlar', PAL.ashlarBase),
-    ashlarMid: paint('ashlar', PAL.ashlarMid),
-    ashlarBright: paint('ashlar', PAL.ashlarBright),
-    slateDark: paint('tile', PAL.slateDark),
-    slateLight: paint('tile', PAL.slateLight),
-    timberDark: paint('timber', PAL.timberDark),
-    ironDark: paint('metal', PAL.ironDark),
-    brassGold: paint('metal', PAL.brassGold),
+    ashlarBaseXY: paint('ashlar', PAL.ashlarBase, { plane: 'xy', courseH: 16, blockW: 32, mortar: false, variance: 0.028 }),
+    ashlarMidXY: paint('ashlar', PAL.ashlarMid, { plane: 'xy', courseH: 16, blockW: 32, mortar: false, variance: 0.028 }),
+    ashlarBrightXY: paint('ashlar', PAL.ashlarBright, { plane: 'xy', courseH: 14, blockW: 28, mortar: false, variance: 0.024 }),
+    ashlarBaseZY: paint('ashlar', PAL.ashlarBase, { plane: 'zy', courseH: 16, blockW: 32, mortar: false, variance: 0.028 }),
+    ashlarMidZY: paint('ashlar', PAL.ashlarMid, { plane: 'zy', courseH: 16, blockW: 32, mortar: false, variance: 0.028 }),
+    ashlarBrightZY: paint('ashlar', PAL.ashlarBright, { plane: 'zy', courseH: 14, blockW: 28, mortar: false, variance: 0.024 }),
+    courtTileXZ: paint('ashlar', PAL.courtyardA, { plane: 'xz', blockW: 28, blockD: 28, mortar: false, variance: 0.03 }),
+    courtCurbXZ: PAL.courtyardB,
+    slateDark: paint('tile', PAL.slateDark, { plane: 'xz', courseH: 12, blockW: 20, mortar: false, variance: 0.025 }),
+    slateLight: PAL.slateLight,
+    timberDark: PAL.timberDark,
+    ironDark: PAL.ironDark,
+    brassGold: PAL.brassGold,
   };
 }
 
@@ -327,51 +358,73 @@ function transformPartHandle(srcHandle, newAssetId, mirrorX, mirrorZ) {
 
 /**
  * Central Citadel Donjon Lower Half (16m x 16m x 16m = 256 x 256 x 256) at [0, 0, -4].
+ * Features 3D stepped corner buttresses, orthogonal ZY flanks, stringcourses, and recessed arrow-slit bays.
  */
 function buildDonjonLower(P, options) {
-  const g = new VoxelCraftGrid(256, 256, 256, {
-    voxelSizeMeters: VS,
-    materialKeys: MATERIAL_KEYS,
-  });
+  const g = new VoxelCraftGrid(256, 256, 256, { voxelSizeMeters: VS, materialKeys: MATERIAL_KEYS });
 
-  // Battered fortress plinth & thick hollow donjon walls (x: 12..243, z: 12..243)
-  g.box(0, 0, 0, 255, 19, 255, P.ashlarBase, 'ashlar');
-  g.box(12, 20, 12, 243, 255, 34, P.ashlarMid, 'ashlar');
-  g.box(12, 20, 221, 243, 255, 243, P.ashlarMid, 'ashlar');
-  g.box(12, 20, 35, 34, 255, 220, P.ashlarMid, 'ashlar');
-  g.box(221, 20, 35, 243, 255, 220, P.ashlarMid, 'ashlar');
-  // Interior 2nd level floor slab at y = 120 (7.5m) and 3rd level at y = 232 (14.5m)
-  g.box(35, 116, 35, 220, 122, 220, P.timberDark, 'timber');
-  g.box(35, 228, 35, 220, 234, 220, P.timberDark, 'timber');
+  // Battered plinth & thick hollow donjon core
+  g.box(0, 0, 0, 255, 22, 255, P.ashlarBaseXY, 'ashlar');
+  g.box(16, 23, 16, 239, 255, 36, P.ashlarMidXY, 'ashlar');
+  g.box(16, 23, 219, 239, 255, 239, P.ashlarMidXY, 'ashlar');
+  g.box(16, 23, 37, 36, 255, 218, P.ashlarMidZY, 'ashlar');
+  g.box(219, 23, 37, 239, 255, 218, P.ashlarMidZY, 'ashlar');
+
+  // Horizontal stringcourse bands on all 4 flanks
+  g.box(10, 118, 10, 245, 126, 245, P.ashlarBrightXY, 'ashlar');
+  g.clearBox(36, 118, 36, 219, 126, 219);
+  // Interior timber floor slabs
+  g.box(36, 116, 36, 219, 122, 219, P.timberDark, 'timber');
+  g.box(36, 228, 36, 219, 234, 219, P.timberDark, 'timber');
+
+  // 3D Stepped corner buttresses on all 4 corners + center flank pilasters
+  const corners = [
+    [6, 6, 32, 32],
+    [223, 6, 249, 32],
+    [6, 223, 32, 249],
+    [223, 223, 249, 249],
+  ];
+  for (const [x0, z0, x1, z1] of corners) {
+    g.box(x0, 23, z0, x1, 130, z1, P.ashlarBaseZY, 'ashlar');
+    g.box(x0 + 2, 131, z0 + 2, x1 - 2, 255, z1 - 2, P.ashlarBrightZY, 'ashlar');
+  }
+  // Mid-flank buttresses on East (+X) and West (-X) faces
+  for (const bz of [118, 138]) {
+    g.box(8, 23, bz - 8, 16, 240, bz + 8, P.ashlarBaseZY, 'ashlar');
+    g.box(239, 23, bz - 8, 247, 240, bz + 8, P.ashlarBaseZY, 'ashlar');
+  }
 
   // Grand south sanctum archway portal + ArchitecturalRelief
   g.clearBox(96, 12, 218, 159, 96, 246);
   const frontStamp = wallFrame(g, 'front', 236);
-  steppedPier(frontStamp, { center: 28, base: 0, spring: 180, half: 16, stone: P.ashlarBase, trim: P.ashlarBright });
-  steppedPier(frontStamp, { center: 228, base: 0, spring: 180, half: 16, stone: P.ashlarBase, trim: P.ashlarBright });
   archRing(frontStamp, {
     center: 128,
     spring: 84,
     radius: 34,
-    thickness: 9,
-    depth: 6,
-    stone: P.ashlarBright,
+    thickness: 8,
+    depth: 5,
+    stone: PAL.ashlarBright,
     joint: PAL.mortarDark,
-    key: P.brassGold,
+    key: PAL.brassGold,
   });
 
-  // Recessed defensive arrow slits on upper level
-  for (const ux of [80, 128, 176]) {
-    g.clearBox(ux - 2, 144, 220, ux + 2, 196, 244);
-    g.clearBox(ux - 2, 144, 12, ux + 2, 196, 35);
+  // Recessed defensive arrow-slit bays with iron grilles on all faces
+  for (const ux of [76, 128, 180]) {
+    g.clearBox(ux - 3, 148, 220, ux + 3, 204, 242);
+    g.box(ux - 1, 148, 222, ux + 1, 204, 224, P.ironDark, 'iron');
+    g.clearBox(ux - 3, 148, 14, ux + 3, 204, 36);
+    g.box(ux - 1, 148, 32, ux + 1, 204, 34, P.ironDark, 'iron');
   }
-  for (const uz of [80, 176]) {
-    g.clearBox(12, 144, uz - 2, 35, 196, uz + 2);
-    g.clearBox(220, 144, uz - 2, 244, 196, uz + 2);
+  for (const uz of [74, 182]) {
+    g.clearBox(14, 148, uz - 3, 36, 204, uz + 3);
+    g.box(32, 148, uz - 1, 34, 204, uz + 1, P.ironDark, 'iron');
+    g.clearBox(220, 148, uz - 3, 242, 204, uz + 3);
+    g.box(222, 148, uz - 1, 224, 204, uz + 1, P.ironDark, 'iron');
   }
 
   if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
-  return buildCraftAssetHandle(`${entryId}_donjon_lower`, g, { lodLevel: options.lodLevel ?? 0,
+  return buildCraftAssetHandle(`${entryId}_donjon_lower`, g, {
+    lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
   });
 }
@@ -381,50 +434,58 @@ function buildDonjonLower(P, options) {
  * Peaks at exact y = 255 => 32.0m height (+184.0m Megacity Crown Summit).
  */
 function buildDonjonUpper(P, options) {
-  const g = new VoxelCraftGrid(256, 256, 256, {
-    voxelSizeMeters: VS,
-    materialKeys: MATERIAL_KEYS,
-  });
+  const g = new VoxelCraftGrid(256, 256, 256, { voxelSizeMeters: VS, materialKeys: MATERIAL_KEYS });
 
-  // Upper donjon shaft (y: 0..120 => 16.0..23.5m)
-  g.box(16, 0, 16, 239, 120, 36, P.ashlarMid, 'ashlar');
-  g.box(16, 0, 219, 239, 120, 239, P.ashlarMid, 'ashlar');
-  g.box(16, 0, 37, 36, 120, 218, P.ashlarMid, 'ashlar');
-  g.box(219, 0, 37, 239, 120, 218, P.ashlarMid, 'ashlar');
-  g.box(36, 86, 36, 219, 92, 219, P.ashlarBright, 'ashlar'); // Crown battlement deck at 21.5m
+  // Upper donjon shaft with orthogonal XY / ZY faces
+  g.box(16, 0, 16, 239, 120, 36, P.ashlarMidXY, 'ashlar');
+  g.box(16, 0, 219, 239, 120, 239, P.ashlarMidXY, 'ashlar');
+  g.box(16, 0, 37, 36, 120, 218, P.ashlarMidZY, 'ashlar');
+  g.box(219, 0, 37, 239, 120, 218, P.ashlarMidZY, 'ashlar');
+  g.box(36, 86, 36, 219, 92, 219, P.courtTileXZ, 'ashlar');
 
-  // Corbeled machicolation collar & crenellations (y: 112..148)
-  g.box(6, 118, 6, 249, 128, 249, P.ashlarBright, 'ashlar');
-  g.clearBox(26, 122, 26, 229, 128, 229);
-  for (let u = 8; u <= 232; u += 28) {
-    g.box(u, 129, 6, u + 16, 146, 20, P.ashlarBright, 'ashlar');
-    g.box(u, 129, 235, u + 16, 146, 249, P.ashlarBright, 'ashlar');
-    g.box(6, 129, u, 20, 146, u + 16, P.ashlarBright, 'ashlar');
-    g.box(235, 129, u, 249, 146, u + 16, P.ashlarBright, 'ashlar');
+  // Corner pilasters rising into corbeled machicolation collar
+  for (const [x0, z0, x1, z1] of [[8, 8, 28, 28], [227, 8, 247, 28], [8, 227, 28, 247], [227, 227, 247, 247]]) {
+    g.box(x0, 0, z0, x1, 120, z1, P.ashlarBrightZY, 'ashlar');
+  }
+  // Upper recessed watch slits on all 4 flanks
+  for (const u of [88, 168]) {
+    g.clearBox(u - 3, 40, 14, u + 3, 86, 36);
+    g.clearBox(u - 3, 40, 219, u + 3, 86, 241);
+    g.clearBox(14, 40, u - 3, 36, 86, u + 3);
+    g.clearBox(219, 40, u - 3, 241, 86, u + 3);
   }
 
-  // Steep Tier 5 deep slate-blue citadel hipped crown roof (y: 144..234 => 25.0..30.625m)
-  for (let dy = 0; dy <= 90; dy += 2) {
-    const inset = Math.round(dy * 0.95);
-    const rx0 = 32 + inset;
-    const rx1 = 223 - inset;
-    const rz0 = 32 + inset;
-    const rz1 = 223 - inset;
+  // Corbeled machicolation collar & crenellations (y: 118..146)
+  g.box(6, 118, 6, 249, 128, 249, P.ashlarBrightXY, 'ashlar');
+  g.clearBox(26, 122, 26, 229, 128, 229);
+  for (let u = 8; u <= 232; u += 32) {
+    g.box(u, 129, 6, u + 16, 146, 20, P.ashlarBrightXY, 'ashlar');
+    g.box(u, 129, 235, u + 16, 146, 249, P.ashlarBrightXY, 'ashlar');
+    g.box(6, 129, u, 20, 146, u + 16, P.ashlarBrightZY, 'ashlar');
+    g.box(235, 129, u, 249, 146, u + 16, P.ashlarBrightZY, 'ashlar');
+  }
+
+  // Steep Tier 5 deep slate-blue citadel pyramid crown roof (dy += 4 for crisp silhouette & lean verts!)
+  for (let dy = 0; dy <= 88; dy += 4) {
+    const inset = Math.round(dy * 0.96);
+    const rx0 = 28 + inset;
+    const rx1 = 227 - inset;
+    const rz0 = 28 + inset;
+    const rz1 = 227 - inset;
     if (rx0 <= rx1 && rz0 <= rz1) {
-      const painter = (dy % 8 < 4) ? P.slateDark : P.slateLight;
-      g.box(rx0, 144 + dy, rz0, rx1, Math.min(234, 145 + dy), Math.min(rz1, rz0 + 6), painter, 'tile');
-      g.box(rx0, 144 + dy, Math.max(rz0, rz1 - 6), rx1, Math.min(234, 145 + dy), rz1, painter, 'tile');
-      g.box(rx0, 144 + dy, rz0, Math.min(rx1, rx0 + 6), Math.min(234, 145 + dy), rz1, painter, 'tile');
-      g.box(Math.max(rx0, rx1 - 6), 144 + dy, rz0, rx1, Math.min(234, 145 + dy), rz1, painter, 'tile');
+      const painter = (dy % 16 === 0) ? P.slateLight : P.slateDark;
+      g.box(rx0, 144 + dy, rz0, rx1, Math.min(234, 147 + dy), Math.min(rz1, rz0 + 8), painter, 'tile');
+      g.box(rx0, 144 + dy, Math.max(rz0, rz1 - 8), rx1, Math.min(234, 147 + dy), rz1, painter, 'tile');
+      g.box(rx0, 144 + dy, rz0, Math.min(rx1, rx0 + 8), Math.min(234, 147 + dy), rz1, painter, 'tile');
+      g.box(Math.max(rx0, rx1 - 8), 144 + dy, rz0, rx1, Math.min(234, 147 + dy), rz1, painter, 'tile');
     }
   }
 
-  // Gilded brass crown finial & beacon spire peaking at exact y = 255 (32.0m / +184.0m summit)
+  // Gilded brass crown finial & warm beacon rune peaking at exact y = 255 (32.0m)
   g.box(116, 234, 116, 140, 242, 140, P.brassGold, 'brass');
   g.box(124, 242, 124, 132, 255, 132, P.brassGold, 'brass');
   g.box(126, 246, 126, 130, 251, 130, PAL.beaconGlow, 'emissive_rune');
 
-  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_donjon_upper`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -432,38 +493,51 @@ function buildDonjonUpper(P, options) {
 }
 
 /**
- * Inner Bailey Courtyard & Dry Siege Cistern (16m x 4m x 16m = 256 x 64 x 256) at [0, 0, 12].
- * Zero static water voxels: fc_keep_siege_cistern starts dry.
+ * Full Inner Bailey Courtyard Slab (16m x 16m = 256 x 256) with continuous staggered XZ flagstones.
+ * Used across ALL courtyard quadrants so ZERO background grid shows through around the central keep!
+ */
+function buildCourtyardPavingTile(P, options) {
+  const g = new VoxelCraftGrid(256, 24, 256, { voxelSizeMeters: VS, materialKeys: MATERIAL_KEYS });
+  g.box(0, 0, 0, 255, 7, 255, P.courtTileXZ, 'ashlar');
+  // Subtle recessed border curb framing the paved tile
+  g.box(0, 8, 0, 255, 9, 10, P.courtCurbXZ, 'ashlar');
+  g.box(0, 8, 245, 255, 9, 255, P.courtCurbXZ, 'ashlar');
+  return buildCraftAssetHandle(`${entryId}_courtyard_tile`, g, {
+    lodLevel: options.lodLevel ?? 0,
+    pivotOrigin: 'feet_bottom_center',
+  });
+}
+
+/**
+ * Inner Bailey Central Approach Court & Dry Siege Cistern (16m x 4m x 16m = 256 x 64 x 256) at [0, 0, 12].
+ * Zero static water voxels: fc_keep_siege_cistern starts strictly dry.
  */
 function buildBaileyCisternCourt(P, options) {
-  const g = new VoxelCraftGrid(256, 64, 256, {
-    voxelSizeMeters: VS,
-    materialKeys: MATERIAL_KEYS,
-  });
+  const g = new VoxelCraftGrid(256, 64, 256, { voxelSizeMeters: VS, materialKeys: MATERIAL_KEYS });
 
-  g.box(0, 0, 0, 255, 7, 255, P.ashlarBase, 'ashlar');
-  // Recessed dry stone siege cistern & circular wellhead curb centered at (128, y, 128)
-  const cx = 128;
-  const cz = 128;
-  for (let x = cx - 32; x <= cx + 32; x += 1) {
-    for (let z = cz - 32; z <= cz + 32; z += 1) {
-      const d = Math.hypot(x - cx, z - cz);
-      if (d <= 32) {
-        if (d >= 22) {
-          g.box(x, 8, z, x, 20, z, P.ashlarBright, 'ashlar'); // spillRimY = 1.25m
-        } else {
-          g.box(x, 8, z, x, 9, z, P.ashlarBase, 'ashlar'); // Dry stone floor, zero water
-        }
-      }
-    }
-  }
+  g.box(0, 0, 0, 255, 7, 255, P.courtTileXZ, 'ashlar');
+  // Axial walkway curbs leading from south gatehouse to donjon portal
+  g.box(68, 8, 0, 80, 10, 255, P.courtCurbXZ, 'ashlar');
+  g.box(176, 8, 0, 188, 10, 255, P.courtCurbXZ, 'ashlar');
+
+  // Dry octagonal/square stone cistern wellhead curb centered at (128, y, 128) (low-vert crisp masonry)
+  const cx = 128, cz = 128;
+  g.box(cx - 32, 8, cz - 32, cx + 32, 20, cz + 32, P.ashlarBrightXY, 'ashlar');
+  g.clearBox(cx - 20, 10, cz - 20, cx + 20, 20, cz + 20);
   // Timber & iron well windlass frame above cistern
   g.box(cx - 26, 21, cz - 3, cx - 22, 48, cz + 3, P.timberDark, 'timber');
   g.box(cx + 22, 21, cz - 3, cx + 26, 48, cz + 3, P.timberDark, 'timber');
   g.box(cx - 28, 46, cz - 4, cx + 28, 52, cz + 4, P.timberDark, 'timber');
   g.box(cx - 20, 34, cz - 2, cx + 20, 38, cz + 2, P.ironDark, 'iron');
 
-  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
+  // 4 courtyard banner standards flanking the walkway
+  for (const [bx, bz] of [[54, 48], [202, 48], [54, 208], [202, 208]]) {
+    g.box(bx - 4, 8, bz - 4, bx + 4, 14, bz + 4, P.ashlarBaseXY, 'ashlar');
+    g.box(bx - 1, 15, bz - 1, bx + 1, 56, bz + 1, P.timberDark, 'timber');
+    g.box(bx + 2, 36, bz - 1, bx + 14, 54, bz + 1, P.slateDark, 'tile');
+    g.box(bx - 2, 56, bz - 2, bx + 2, 60, bz + 2, P.brassGold, 'brass');
+  }
+
   return buildCraftAssetHandle(`${entryId}_bailey_cistern_court`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -474,20 +548,17 @@ function buildBaileyCisternCourt(P, options) {
  * South Citadel Gatehouse (16m x 16m x 8m = 256 x 256 x 128) at [0, 0, 24].
  */
 function buildSouthGatehouse(P, options) {
-  const g = new VoxelCraftGrid(256, 256, 128, {
-    voxelSizeMeters: VS,
-    materialKeys: MATERIAL_KEYS,
-  });
+  const g = new VoxelCraftGrid(256, 256, 128, { voxelSizeMeters: VS, materialKeys: MATERIAL_KEYS });
 
-  g.box(0, 0, 0, 255, 204, 127, P.ashlarMid, 'ashlar');
-  // Grand vaulted gate passage (width 96 vox = 6.0m, height 88 vox = 5.5m)
+  g.box(0, 0, 0, 255, 24, 127, P.ashlarBaseXY, 'ashlar');
+  g.box(0, 25, 0, 255, 204, 127, P.ashlarMidXY, 'ashlar');
+  // Grand vaulted gate passage
   g.clearBox(80, 0, 0, 175, 64, 127);
-  for (let x = 80; x <= 175; x += 1) {
+  for (let x = 80; x <= 175; x += 2) {
     const dx = x - 127.5;
     const h = Math.round(Math.sqrt(Math.max(0, 48 * 48 - dx * dx)) * 0.5);
-    if (h > 0) g.clearBox(x, 64, 0, x, 64 + h, 127);
+    if (h > 0) g.clearBox(x, 64, 0, Math.min(175, x + 1), 64 + h, 127);
   }
-  // Portcullis drop slot
   g.clearBox(80, 64, 58, 175, 160, 70);
 
   const frontStamp = wallFrame(g, 'front', 117);
@@ -495,21 +566,24 @@ function buildSouthGatehouse(P, options) {
     center: 128,
     spring: 64,
     radius: 48,
-    thickness: 10,
-    depth: 6,
-    stone: P.ashlarBright,
+    thickness: 9,
+    depth: 5,
+    stone: PAL.ashlarBright,
     joint: PAL.mortarDark,
-    key: P.brassGold,
+    key: PAL.brassGold,
   });
 
-  // Crenellated gatehouse battlements (y: 205..228) + brass heraldic crest
-  for (let x = 8; x <= 232; x += 28) {
-    g.box(x, 205, 112, x + 16, 224, 127, P.ashlarBright, 'ashlar');
-    g.box(x, 205, 0, x + 16, 224, 15, P.ashlarBright, 'ashlar');
-  }
-  g.box(114, 136, 125, 142, 168, 127, P.brassGold, 'brass');
+  // Flanking front gatehouse pilasters
+  g.box(4, 25, 122, 26, 204, 127, P.ashlarBaseXY, 'ashlar');
+  g.box(230, 25, 122, 252, 204, 127, P.ashlarBaseXY, 'ashlar');
 
-  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
+  // Crenellated gatehouse battlements + brass heraldic shield crest
+  for (let x = 8; x <= 232; x += 32) {
+    g.box(x, 205, 112, x + 18, 224, 127, P.ashlarBrightXY, 'ashlar');
+    g.box(x, 205, 0, x + 18, 224, 15, P.ashlarBrightXY, 'ashlar');
+  }
+  g.box(112, 134, 123, 144, 170, 127, P.brassGold, 'brass');
+
   return buildCraftAssetHandle(`${entryId}_south_gatehouse`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -518,32 +592,38 @@ function buildSouthGatehouse(P, options) {
 
 /**
  * Corner Drum Fortress Bastion (16m x 16m x 16m = 256 x 256 x 256) at [+/-24, 0, +/-20].
+ * Solid stepped masonry with corner buttresses, stringcourse, recessed arrow slits, and slate hipped roof.
  */
 function buildOuterCornerBastion(P, options) {
-  const g = new VoxelCraftGrid(256, 256, 256, {
-    voxelSizeMeters: VS,
-    materialKeys: MATERIAL_KEYS,
-  });
+  const g = new VoxelCraftGrid(256, 256, 256, { voxelSizeMeters: VS, materialKeys: MATERIAL_KEYS });
 
-  // Battered square-chamfered corner bastion tower
-  g.box(0, 0, 0, 255, 28, 255, P.ashlarBase, 'ashlar');
-  g.box(8, 29, 8, 231, 196, 231, P.ashlarMid, 'ashlar');
-  g.clearBox(40, 36, 40, 199, 184, 199); // Hollow bastion guardroom
-  // Battlement parapet & conical slate watch turret cap
-  g.box(0, 197, 0, 239, 208, 239, P.ashlarBright, 'ashlar');
-  g.clearBox(24, 202, 24, 215, 208, 215);
-  for (let u = 8; u <= 216; u += 32) {
-    g.box(u, 209, 0, u + 18, 224, 18, P.ashlarBright, 'ashlar');
-    g.box(0, 209, u, 18, 224, u + 18, P.ashlarBright, 'ashlar');
+  g.box(0, 0, 0, 255, 28, 255, P.ashlarBaseXY, 'ashlar');
+  g.box(8, 29, 8, 231, 196, 231, P.ashlarMidXY, 'ashlar');
+  // Mid-height stringcourse collar
+  g.box(4, 112, 4, 235, 120, 235, P.ashlarBrightXY, 'ashlar');
+  // Outer stepped corner buttress quoins
+  g.box(0, 29, 0, 26, 196, 26, P.ashlarBaseZY, 'ashlar');
+  g.box(0, 29, 214, 26, 196, 239, P.ashlarBaseZY, 'ashlar');
+  g.box(214, 29, 0, 239, 196, 26, P.ashlarBaseZY, 'ashlar');
+  // Recessed arrow slits on outer (-X / -Z) faces
+  for (const u of [80, 158]) {
+    g.clearBox(8, 134, u - 3, 24, 176, u + 3);
+    g.clearBox(u - 3, 134, 8, u + 3, 176, 24);
   }
-  // Watch turret slate roof peaking at y = 255 (16.0m)
-  for (let dy = 0; dy <= 42; dy += 2) {
+
+  // Battlement parapet & merlons
+  g.box(0, 197, 0, 239, 208, 239, P.ashlarBrightXY, 'ashlar');
+  for (let u = 8; u <= 216; u += 34) {
+    g.box(u, 209, 0, u + 18, 224, 18, P.ashlarBrightXY, 'ashlar');
+    g.box(0, 209, u, 18, 224, u + 18, P.ashlarBrightZY, 'ashlar');
+  }
+  // Hipped slate watch turret cap peaking at y = 255 (16.0m), dy += 4 for crisp lean mesh
+  for (let dy = 0; dy <= 40; dy += 4) {
     const inset = dy * 2;
-    g.box(32 + inset, 209 + dy, 32 + inset, 207 - inset, Math.min(251, 210 + dy), 207 - inset, P.slateDark, 'tile');
+    g.box(28 + inset, 209 + dy, 28 + inset, 211 - inset, Math.min(250, 212 + dy), 211 - inset, P.slateDark, 'tile');
   }
-  g.box(117, 251, 117, 123, 255, 123, P.brassGold, 'brass');
+  g.box(116, 250, 116, 124, 255, 124, P.brassGold, 'brass');
 
-  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_outer_bastion_nw`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -552,30 +632,38 @@ function buildOuterCornerBastion(P, options) {
 
 /**
  * Outer Ridge Curtain Wall West/East Segment (6m x 14m x 16m = 96 x 224 x 256).
- * Heavy solid masonry rampart with paved wall-walk, outer crenellated merlons, and inner parapet.
+ * Upgraded with 3D stepped OUTER buttresses, stringcourse, recessed arrow-slit bays, and orthogonal ZY masonry!
  */
 function buildOuterCurtainWallSide(P, options) {
-  const g = new VoxelCraftGrid(96, 224, 256, {
-    voxelSizeMeters: VS,
-    materialKeys: MATERIAL_KEYS,
-  });
+  const g = new VoxelCraftGrid(96, 224, 256, { voxelSizeMeters: VS, materialKeys: MATERIAL_KEYS });
 
-  // Heavy battered stone plinth (6.0m thick) & thick solid curtain wall body (5.25m thick)
-  g.box(0, 0, 0, 95, 28, 255, P.ashlarBase, 'ashlar');
-  g.box(0, 29, 0, 83, 188, 255, P.ashlarMid, 'ashlar');
-  // Paved wall-walk rampart deck & interior masonry buttresses
-  g.box(0, 189, 0, 83, 192, 255, P.ashlarBright, 'ashlar');
+  // Heavy battered plinth & solid curtain wall body (orthogonal ZY masonry — ZERO barcode stripes!)
+  g.box(0, 0, 0, 95, 28, 255, P.ashlarBaseZY, 'ashlar');
+  g.box(12, 29, 0, 83, 188, 255, P.ashlarMidZY, 'ashlar');
+  // Mid-wall horizontal stringcourse on outer (-X) face
+  g.box(6, 108, 0, 14, 116, 255, P.ashlarBrightZY, 'ashlar');
+  // 3 Stepped 3D OUTER buttresses along Z
   for (const bz of [32, 128, 224]) {
-    g.box(84, 29, bz - 12, 95, 184, bz + 12, P.ashlarBase, 'ashlar');
+    g.box(0, 29, bz - 14, 14, 108, bz + 14, P.ashlarBaseZY, 'ashlar');
+    g.box(4, 109, bz - 10, 14, 184, bz + 10, P.ashlarBrightZY, 'ashlar');
+    // Interior masonry buttress
+    g.box(84, 29, bz - 12, 95, 184, bz + 12, P.ashlarBaseZY, 'ashlar');
   }
-  // Crenellated outer parapet + merlons & inner low wall-walk retaining parapet
-  g.box(0, 193, 0, 20, 206, 255, P.ashlarBright, 'ashlar');
-  g.box(72, 193, 0, 83, 206, 255, P.ashlarMid, 'ashlar');
-  for (let z = 8; z <= 232; z += 32) {
-    g.box(0, 207, z, 20, 223, z + 20, P.ashlarBright, 'ashlar');
+  // 2 Recessed arrow-slit embrasure bays between outer buttresses
+  for (const ez of [80, 176]) {
+    g.clearBox(12, 126, ez - 6, 26, 172, ez + 6);
+    g.box(22, 126, ez - 2, 25, 172, ez + 2, P.ironDark, 'iron');
+    // Lower blind arcade recess
+    g.clearBox(12, 42, ez - 18, 20, 96, ez + 18);
+  }
+  // Paved wall-walk deck (plane: 'xz') & crenellated outer merlons
+  g.box(8, 189, 0, 83, 192, 255, P.courtTileXZ, 'ashlar');
+  g.box(6, 193, 0, 24, 206, 255, P.ashlarBrightZY, 'ashlar');
+  g.box(72, 193, 0, 83, 206, 255, P.ashlarMidZY, 'ashlar');
+  for (let z = 10; z <= 230; z += 36) {
+    g.box(6, 207, z, 24, 223, z + 20, P.ashlarBrightZY, 'ashlar');
   }
 
-  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_outer_curtain_wall_w`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -584,30 +672,32 @@ function buildOuterCurtainWallSide(P, options) {
 
 /**
  * North/South Ridge Curtain Wall Segment (16m x 14m x 6m = 256 x 224 x 96).
- * Heavy solid masonry rampart with paved wall-walk, outer crenellated merlons, and inner parapet.
+ * Stepped outer buttresses, stringcourse, recessed arrow-slit bays, and orthogonal XY masonry.
  */
 function buildOuterCurtainWallNorth(P, options) {
-  const g = new VoxelCraftGrid(256, 224, 96, {
-    voxelSizeMeters: VS,
-    materialKeys: MATERIAL_KEYS,
-  });
+  const g = new VoxelCraftGrid(256, 224, 96, { voxelSizeMeters: VS, materialKeys: MATERIAL_KEYS });
 
-  // Heavy battered stone plinth (6.0m thick) & thick solid curtain wall body (5.25m thick)
-  g.box(0, 0, 0, 255, 28, 95, P.ashlarBase, 'ashlar');
-  g.box(0, 29, 0, 255, 188, 83, P.ashlarMid, 'ashlar');
-  // Paved wall-walk rampart deck & interior masonry buttresses
-  g.box(0, 189, 0, 255, 192, 83, P.ashlarBright, 'ashlar');
+  g.box(0, 0, 0, 255, 28, 95, P.ashlarBaseXY, 'ashlar');
+  g.box(0, 29, 12, 255, 188, 83, P.ashlarMidXY, 'ashlar');
+  g.box(0, 108, 6, 255, 116, 14, P.ashlarBrightXY, 'ashlar');
+
   for (const bx of [32, 128, 224]) {
-    g.box(bx - 12, 29, 84, bx + 12, 184, 95, P.ashlarBase, 'ashlar');
+    g.box(bx - 14, 29, 0, bx + 14, 108, 14, P.ashlarBaseXY, 'ashlar');
+    g.box(bx - 10, 109, 4, bx + 10, 184, 14, P.ashlarBrightXY, 'ashlar');
+    g.box(bx - 12, 29, 84, bx + 12, 184, 95, P.ashlarBaseXY, 'ashlar');
   }
-  // Crenellated outer parapet + merlons & inner low wall-walk retaining parapet
-  g.box(0, 193, 0, 255, 206, 20, P.ashlarBright, 'ashlar');
-  g.box(0, 193, 72, 255, 206, 83, P.ashlarMid, 'ashlar');
-  for (let x = 8; x <= 232; x += 32) {
-    g.box(x, 207, 0, x + 20, 223, 20, P.ashlarBright, 'ashlar');
+  for (const ex of [80, 176]) {
+    g.clearBox(ex - 6, 126, 12, ex + 6, 172, 26);
+    g.box(ex - 2, 126, 22, ex + 2, 172, 25, P.ironDark, 'iron');
+    g.clearBox(ex - 18, 42, 12, ex + 18, 96, 20);
+  }
+  g.box(0, 189, 8, 255, 192, 83, P.courtTileXZ, 'ashlar');
+  g.box(0, 193, 6, 255, 206, 24, P.ashlarBrightXY, 'ashlar');
+  g.box(0, 193, 72, 255, 206, 83, P.ashlarMidXY, 'ashlar');
+  for (let x = 10; x <= 230; x += 36) {
+    g.box(x, 207, 6, x + 20, 223, 24, P.ashlarBrightXY, 'ashlar');
   }
 
-  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_outer_curtain_wall_n`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -618,23 +708,17 @@ function buildOuterCurtainWallNorth(P, options) {
  * Kinetic Wrought-Iron Keep Gatehouse Portcullis (6m x 5m x 0.5m = 96 x 80 x 8).
  */
 function buildKeepPortcullis(P, options) {
-  const g = new VoxelCraftGrid(96, 80, 8, {
-    voxelSizeMeters: VS,
-    materialKeys: MATERIAL_KEYS,
-  });
+  const g = new VoxelCraftGrid(96, 80, 8, { voxelSizeMeters: VS, materialKeys: MATERIAL_KEYS });
 
-  for (let x = 4; x <= 90; x += 12) {
+  for (let x = 8; x <= 88; x += 16) {
     g.box(x, 4, 2, x + 3, 76, 5, P.ironDark, 'iron');
     g.box(x + 1, 0, 3, x + 2, 3, 4, P.ironDark, 'iron');
   }
-  for (const cy of [12, 32, 52, 72]) {
+  for (const cy of [16, 40, 64]) {
     g.box(2, cy, 1, 93, cy + 3, 6, P.ironDark, 'iron');
-    for (let x = 4; x <= 90; x += 12) {
-      g.box(x + 1, cy + 1, 0, x + 2, cy + 2, 7, P.brassGold, 'brass');
-    }
   }
+  g.box(42, 66, 0, 54, 74, 7, P.brassGold, 'brass');
 
-  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${entryId}_kp_keep_gatehouse_portcullis`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -642,12 +726,8 @@ function buildKeepPortcullis(P, options) {
 }
 
 function computeAssembledBounds(parts) {
-  let minX = Infinity;
-  let minY = Infinity;
-  let minZ = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  let maxZ = -Infinity;
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
   for (const part of parts) {
     const b = part.bounds;
     if (!b) continue;
@@ -724,6 +804,7 @@ export function buildVisual(ctx = {}) {
 
   const donjonLower = buildDonjonLower(P, options);
   const donjonUpper = buildDonjonUpper(P, options);
+  const courtTile = buildCourtyardPavingTile(P, options);
   const baileyCourt = buildBaileyCisternCourt(P, options);
   const gatehouse = buildSouthGatehouse(P, options);
 
@@ -744,9 +825,18 @@ export function buildVisual(ctx = {}) {
   const portcullis = buildKeepPortcullis(P, options);
 
   const specs = [
+    // Continuous inner courtyard ground plane covering entire interior around the central keep (ZERO background grid holes!)
+    { name: 'bailey_cistern_court', localOffset: [0, 0, 12], handle: baileyCourt },
+    { name: 'court_s_w', localOffset: [-16, 0, 12], handle: courtTile },
+    { name: 'court_s_e', localOffset: [16, 0, 12], handle: courtTile },
+    { name: 'court_m_w', localOffset: [-16, 0, -4], handle: courtTile },
+    { name: 'court_m_e', localOffset: [16, 0, -4], handle: courtTile },
+    { name: 'court_n_w', localOffset: [-16, 0, -14], handle: courtTile },
+    { name: 'court_n_c', localOffset: [0, 0, -14], handle: courtTile },
+    { name: 'court_n_e', localOffset: [16, 0, -14], handle: courtTile },
+
     { name: 'donjon_lower', localOffset: [0, 0, -4], handle: donjonLower },
     { name: 'donjon_upper', localOffset: [0, 16, -4], handle: donjonUpper },
-    { name: 'bailey_cistern_court', localOffset: [0, 0, 12], handle: baileyCourt },
     { name: 'south_gatehouse', localOffset: [0, 0, 24], handle: gatehouse },
     { name: 'outer_bastion_nw', localOffset: [-24, 0, -20], handle: bastionNW },
     { name: 'outer_bastion_ne', localOffset: [24, 0, -20], handle: bastionNE },
@@ -814,6 +904,8 @@ export function buildVisual(ctx = {}) {
       buildingMeta,
       megacity,
       interiorMeta,
+      plinth,
+      slopeBearing,
     },
     dispose() {
       for (const s of specs) s.handle.dispose?.();
@@ -839,7 +931,10 @@ export function buildVisual(ctx = {}) {
     }),
     buildingMeta,
     megacity,
+    plinth,
+    slopeBearing,
     interiorMeta,
+    roomKit,
     fluidContainers,
     fluidSources,
     hydroRotors,
@@ -865,6 +960,8 @@ export const entry = Object.freeze({
   category,
   bounds,
   buildingMeta,
+  plinth,
+  slopeBearing,
   roomKit,
   fluidContainers,
   fluidSources,

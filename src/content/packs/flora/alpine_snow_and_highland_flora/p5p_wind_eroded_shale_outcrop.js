@@ -269,7 +269,7 @@ function buildWindVaneGrid() {
     const pw = 18;
     const ph = 25;
     const pd = 6;
-    const pg = new VoxelCraftGrid(pw, ph, pd, { voxelSizeMeters: VS, materialKeys: ['wood_pine'] });
+    const pg = new VoxelCraftGrid(pw, ph, pd, { voxelSizeMeters: VS, materialKeys: ['timber', 'stone', 'iron', 'fabric', 'brass', 'snow', 'foliage', 'emissive_rune'] });
 
     // Central weathered timber mast top & brass ferrule (x = 8..9, z = 2..3, y = 0..22)
     fillBox(pg, 8, 0, 2, 9, 2, 3, 'metal', PALETTE.ironRing);
@@ -562,7 +562,7 @@ function buildBaseGrid() {
     return g;
 }
 
-function __w23cOrigBuild(id = entryId, ctx = {}) {
+export function build(id = entryId, ctx = {}) {
     const rawCtx = typeof id === 'object' && id !== null ? id : ctx;
     const resolvedId = typeof id === 'string' && id ? id : entryId;
     const effectiveCtx = { ...rawCtx, lodLevel: rawCtx.lodLevel ?? rawCtx.lod ?? 0 };
@@ -599,7 +599,7 @@ function __w23cOrigBuild(id = entryId, ctx = {}) {
         },
     ];
 
-    const handle = finish(resolvedId, g, effectiveCtx, {
+    const handle = finish(resolvedId, __w25bTagGrid(g, __W25B_RULES), effectiveCtx, {
         roughness: 0.76,
         metalness: 0.14,
         groundOffsetY: 0,
@@ -619,35 +619,87 @@ export const buildVisual = build;
 export default build;
 
 
-function __w23cRemapMatte(res, semanticKey) {
-  if (!res || typeof res !== 'object' || !semanticKey) return res;
-  const rk = (k) => (k === 'matte_voxel' || k === '' ? semanticKey : k);
-  if (Array.isArray(res.materialKeys)) res.materialKeys = res.materialKeys.map(rk);
-  if (res.meta && Array.isArray(res.meta.materialKeys)) res.meta.materialKeys = res.meta.materialKeys.map(rk);
-  for (const buf of (res.object3D?.buffers || res.buffers || [])) {
-    if (buf && (buf.materialKey === 'matte_voxel' || buf.materialKey === '')) buf.materialKey = semanticKey;
-    if (buf && (buf.material === 'matte_voxel' || buf.material === '')) buf.material = semanticKey;
+
+
+function __w25bClassifyColor(rgb, rules) {
+  const r = (rgb >> 16) & 255;
+  const g = (rgb >> 8) & 255;
+  const b = rgb & 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  const s = max === 0 ? 0 : d / max;
+  const v = max / 255;
+  let h = 0;
+  if (d > 0) {
+    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+    else if (max === g) h = ((b - r) / d + 2) * 60;
+    else h = ((r - g) / d + 4) * 60;
   }
-  const visit = (n) => {
-    if (!n) return;
-    if (Array.isArray(n.buffers)) {
-      for (const buf of n.buffers) {
-        if (buf && (buf.materialKey === 'matte_voxel' || buf.materialKey === '')) buf.materialKey = semanticKey;
-        if (buf && (buf.material === 'matte_voxel' || buf.material === '')) buf.material = semanticKey;
-      }
-    }
-    if (n.isMesh && n.material) {
-      const pm = (m) => {
-        if (!m) return;
-        if (m.userData && (m.userData.materialKey === 'matte_voxel' || !m.userData.materialKey)) m.userData.materialKey = semanticKey;
-        if (m.name === 'matte_voxel' || m.name === '') m.name = semanticKey;
-      };
-      if (Array.isArray(n.material)) n.material.forEach(pm); else pm(n.material);
-    }
-    if (Array.isArray(n.children)) n.children.forEach(visit);
+  for (const rule of rules) {
+    if (rule(r, g, b, h, s, v)) return rule.key;
+  }
+  return rules.fallback;
+}
+function __w25bTagGrid(gridObj, rules) {
+  if (!gridObj || !gridObj.cells || !Array.isArray(gridObj.materialKeys)) return gridObj;
+  const newKeys = [];
+  const keyToId = new Map();
+  const getId = (k) => {
+    if (keyToId.has(k)) return keyToId.get(k);
+    newKeys.push(k);
+    const id = newKeys.length;
+    keyToId.set(k, id);
+    return id;
   };
-  visit(res.object3D || res.mesh || res.group);
-  return res;
+  const cells = gridObj.cells;
+  for (let i = 0; i < cells.length; i++) {
+    const val = cells[i];
+    if (val === 0) continue;
+    const rgb = val & 0xffffff;
+    const key = __w25bClassifyColor(rgb, rules);
+    const mid = getId(key);
+    cells[i] = (((mid & 0xff) << 24) | rgb) >>> 0;
+  }
+  gridObj.materialKeys = newKeys.length > 0 ? newKeys : [rules.fallback];
+  gridObj._matIndexByKey = new Map(gridObj.materialKeys.map((k, idx) => [k, idx + 1]));
+  return gridObj;
+}
+function __w25bRule(key, fn) { fn.key = key; return fn; }
+function __w25bWrapHandle(buildFn, rules) {
+  return function(...args) {
+    let lastGrid = null;
+    const ctxIdx = args.length >= 2 ? 1 : (args.length === 1 && args[0] && typeof args[0] === 'object' ? 0 : -1);
+    if (ctxIdx >= 0 && args[ctxIdx] && typeof args[ctxIdx] === 'object') {
+      const origInspect = args[ctxIdx].inspectGrid;
+      args[ctxIdx] = {
+        ...args[ctxIdx],
+        inspectGrid: (g, name) => {
+          __w25bTagGrid(g, rules);
+          lastGrid = g;
+          if (typeof origInspect === 'function') origInspect(g, name);
+        },
+      };
+    }
+    const res = buildFn(...args);
+    if (res && res.object3D && lastGrid) {
+      const mKeys = lastGrid.materialKeys;
+      res.object3D.traverse?.((node) => {
+        if (node && node.userData && node.userData.materialKey === 'matte_voxel') {
+          node.userData.materialKey = mKeys[0] || rules.fallback;
+        }
+      });
+    }
+    return res;
+  };
 }
 
-export function build(...args) { return __w23cRemapMatte(__w23cOrigBuild(...args), 'stone_shale'); }
+const __W25B_RULES = (() => {
+      const rules = [
+        __w25bRule('snow', (r,g,b,h,s,v) => v > 0.78 && s < 0.16),
+        __w25bRule('emissive_rune', (r,g,b,h,s,v) => h >= 165 && h <= 220 && s > 0.35 && v > 0.45),
+        __w25bRule('foliage', (r,g,b,h,s,v) => h >= 75 && h <= 165 && s > 0.2),
+        __w25bRule('fabric', (r,g,b,h,s,v) => (h <= 25 || h >= 330 || (h >= 38 && h <= 65 && v > 0.65) || (h >= 200 && h <= 255)) && s > 0.42),
+        __w25bRule('timber', (r,g,b,h,s,v) => h >= 15 && h <= 45 && s >= 0.22 && v < 0.68),
+      ]; rules.fallback = 'stone'; return rules;
+    })();

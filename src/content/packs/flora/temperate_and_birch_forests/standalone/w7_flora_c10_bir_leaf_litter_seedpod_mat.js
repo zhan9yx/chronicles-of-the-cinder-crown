@@ -1,9 +1,9 @@
 /**
  * @file src/content/packs/flora/temperate_and_birch_forests/standalone/w7_flora_c10_bir_leaf_litter_seedpod_mat.js
- * Session 5 Wave 7 Unlocked Flora Standalone Module (OPT1):
- * c10_bir_leaf_litter_seedpod_mat (Leaf Litter Seedpod Mat).
- * Cross-engine compliant: zero three imports, semantic materials, dry hollow aquatic beds,
- * pure-data sidecars, zero top-level eager build().
+ * Wave-25B Mode 1 Rebuild (HARD_REJECT_REBUILD -> grounded forest-floor leaf litter & seedpod mat).
+ * Removes radiating spider tripod arches; builds a low, lush, asymmetric carpet of overlapping
+ * autumn leaves, fallen birch catkins, acorns/seedpods, twigs, and tiny mossy pebbles at minY = 0.
+ * Zero three imports, canonical semantic materials, zero top-level eager build().
  */
 
 import { grid, paint, strand, finish } from '../../../../../core/VoxelV3SurfaceCraft.js';
@@ -15,9 +15,9 @@ export const spec = Object.freeze({
   name: 'Leaf Litter Seedpod Mat',
   category: 'flora',
   botanicalTier: 'opt1',
-  archetype: 'flower_herb_tuft',
-  voxelSizeMeters: 0.045,
-  tags: Object.freeze(['flora', 'opt1', 'flower_herb_tuft']),
+  archetype: 'ground_litter_mat',
+  voxelSizeMeters: 0.04,
+  tags: Object.freeze(['flora', 'opt1', 'ground_litter_mat', 'birch_forest']),
 });
 
 export const atomicSpec = Object.freeze({
@@ -29,13 +29,13 @@ export const atomicSpec = Object.freeze({
         kind: 'surface',
         at: Object.freeze([0, 0, 0]),
         rotation: Object.freeze([0, 0, 0, 1]),
-        sizeM: Object.freeze([1.35, 1.4, 1.35]),
+        sizeM: Object.freeze([1.68, 0.44, 1.6]),
       }),
       Object.freeze({
         kind: 'display',
         at: Object.freeze([0, 0, 0]),
         rotation: Object.freeze([0, 0, 0, 1]),
-        sizeM: Object.freeze([1.35, 1.4, 1.35]),
+        sizeM: Object.freeze([1.68, 0.44, 1.6]),
       }),
     ]),
   }),
@@ -44,65 +44,113 @@ export const atomicSpec = Object.freeze({
 export const windSwaySpec = Object.freeze({
   mode: 'botanical_sway',
   tier: 'opt1',
-  stiffness: 0.72,
-  amplitudeM: 0.06,
-  freqHz: 0.95,
-  gustResponse: 0.85,
+  stiffness: 0.92,
+  amplitudeM: 0.015,
+  freqHz: 0.7,
+  gustResponse: 0.35,
   phaseSeed: 477,
 });
 
 export function build(id = entryId, ctx = {}) {
-  const VS = 0.045;
-  const g = grid(48, 42, 48, VS);
-  
-  g.materialKeys = [];
-  g._matIndexByKey.clear();
+  const VS = 0.04;
+  const g = grid(48, 18, 48, VS);
   const lod1 = (ctx.lodLevel ?? 0) >= 1;
   let _s = 1782617477 >>> 0;
   const rnd = () => { _s = (Math.imul(_s, 1664525) + 1013904223) >>> 0; return _s / 4294967296; };
-  const leafSun = paint('scale', 0xa8d65c);
-  const leafMid = paint('scale', 0x6fa63c);
-  const leafCore = paint('scale', 0x457828);
-  const acc2 = paint('scale', 0x8cc752);
-  const soilMid = paint('ashlar', 0x57412e);
-  const soilDark = paint('ashlar', 0x3d2c1e);
 
-  const cx = 24, cz = 24;
-  // Wave-22C: organic irregular soil & moss tufts grounded flush at y=0 (zero flat coaster disc!)
-  for (let m = 0; m < 6; m++) {
-    const ma = (m / 6) * Math.PI * 2 + (rnd() - 0.5) * 0.4;
-    const md = m === 0 ? 0 : 3.2 + rnd() * 3.8;
-    const mx = cx + Math.cos(ma) * md;
-    const mz = cz + Math.sin(ma) * md;
-    g.ellipsoid(mx, 0.7, mz, 4.2 + rnd() * 2.5, 1.4, 3.8 + rnd() * 2.2, soilDark, 'soil_loam');
-    g.ellipsoid(mx, 1.7, mz, 3.2 + rnd() * 1.8, 1.1, 3.0 + rnd() * 1.6, soilMid, 'moss_tuft');
-  }
-  // Radiating arching fronds with layered leaflet lobes & blossom accents
-  const stems = lod1 ? 12 : 20;
-  for (let i = 0; i < stems; i++) {
-    const a = (i / stems) * Math.PI * 2 + (rnd() - 0.5) * 0.32;
-    const reach = 5.5 + rnd() * 10.5;
-    const h = 11 + rnd() * 16;
-    const sx = cx + Math.cos(a) * 1.8;
-    const sz = cz + Math.sin(a) * 1.8;
-    const mx = cx + Math.cos(a) * (reach * 0.55);
-    const mz = cz + Math.sin(a) * (reach * 0.55);
-    const ex = cx + Math.cos(a) * reach;
-    const ez = cz + Math.sin(a) * reach;
-    strand(g, [[sx, 1.4, sz], [mx, h * 0.72, mz], [ex, h * 0.85, ez]], acc2, 0.9, 'foliage_leaf');
-    // Feathered lateral leaflet clusters along arching rachis
-    const px = -Math.sin(a), pz = Math.cos(a);
-    for (let lf = 1; lf <= 3; lf++) {
-      const t = lf / 4;
-      const lx = sx + (ex - sx) * t;
-      const ly = 2 + h * (0.35 + t * 0.45);
-      const lz = sz + (ez - sz) * t;
-      const w = 1.6 + (1 - t) * 1.2;
-      g.ellipsoid(lx + px * w, ly, lz + pz * w, 1.9, 1.0, 1.6, lf === 1 ? leafCore : leafMid, 'foliage_leaf');
-      g.ellipsoid(lx - px * w, ly, lz - pz * w, 1.9, 1.0, 1.6, lf === 1 ? leafCore : leafMid, 'foliage_leaf');
+  const soilDark = paint('ashlar', 0x3b2a1d);
+  const soilMid = paint('ashlar', 0x563d28);
+  const mossDeep = paint('scale', 0x3d6628);
+  const mossBright = paint('scale', 0x628f34);
+  const leafRusset = paint('scale', 0xa84c28);
+  const leafAmber = paint('scale', 0xcf7c2b);
+  const leafGold = paint('scale', 0xe0ab3e);
+  const leafDry = paint('thatch', 0x7d5834);
+  const twigBark = paint('timber', 0x4f3827);
+  const podCap = paint('timber', 0x5e4028);
+  const podNut = paint('timber', 0x996b38);
+  const pebble = paint('ashlar', 0x78746c);
+
+  const cx = 24;
+  const cz = 24;
+
+  // Low irregular humus/soil bed grounded strictly at y = 0 (zero coaster rim)
+  for (let z = 4; z < 44; z += 1) {
+    for (let x = 4; x < 44; x += 1) {
+      const dx = (x - cx) / 17.5;
+      const dz = (z - cz) / 16.5;
+      const ang = Math.atan2(dz, dx);
+      const lobe = 1.0 + 0.18 * Math.sin(ang * 3 + 0.6) + 0.12 * Math.cos(ang * 5 - 1.1);
+      const r = Math.hypot(dx, dz);
+      if (r > lobe) continue;
+      const h = Math.max(1, Math.round((1.0 - r / lobe) * 2.2 + (rnd() > 0.65 ? 1 : 0)));
+      for (let y = 0; y < h; y += 1) {
+        const col = y === 0 ? soilDark : (rnd() > 0.55 ? soilMid : leafDry);
+        g.set(x, y, z, col, y === 0 ? 'soil' : 'thatch');
+      }
+      if (r < lobe * 0.78 && rnd() > 0.84) {
+        g.set(x, h, z, rnd() > 0.4 ? mossDeep : mossBright, 'foliage');
+      }
     }
-    g.ellipsoid(ex, h * 0.92, ez, 2.0 + rnd() * 0.7, 1.5, 2.0 + rnd() * 0.7, i % 3 === 0 ? leafSun : leafMid, 'petal_blossom');
   }
+
+  // Soft undulating moss cushions nestled into the humus
+  const mossCount = lod1 ? 5 : 9;
+  for (let m = 0; m < mossCount; m += 1) {
+    const a = (m / mossCount) * Math.PI * 2 + (rnd() - 0.5) * 0.5;
+    const d = 3.5 + rnd() * 9.5;
+    const mx = cx + Math.cos(a) * d;
+    const mz = cz + Math.sin(a) * d;
+    g.ellipsoid(mx, 1.5, mz, 2.6 + rnd() * 1.8, 1.1 + rnd() * 0.4, 2.2 + rnd() * 1.6, m % 2 === 0 ? mossDeep : mossBright, 'foliage');
+  }
+
+  // Overlapping fallen birch & autumn leaves scattered densely across the mat
+  const leafCount = lod1 ? 24 : 44;
+  const leafMats = [
+    [leafGold, 'foliage'],
+    [leafAmber, 'foliage'],
+    [leafRusset, 'foliage'],
+    [leafDry, 'thatch'],
+  ];
+  for (let i = 0; i < leafCount; i += 1) {
+    const a = rnd() * Math.PI * 2;
+    const d = Math.sqrt(rnd()) * 14.5;
+    const lx = cx + Math.cos(a) * d;
+    const lz = cz + Math.sin(a) * d;
+    const ly = 2.0 + (1.0 - d / 16.0) * 1.1 + rnd() * 0.6;
+    const [col, mat] = leafMats[i % leafMats.length];
+    g.ellipsoid(lx, ly, lz, 2.1 + rnd() * 1.1, 0.75, 1.3 + rnd() * 0.8, col, mat);
+  }
+
+  // Fallen woody twigs bridging low across the mat
+  const twigs = [
+    [[13, 2, 19], [23, 3, 24], [34, 2, 29]],
+    [[18, 2, 33], [26, 3, 26], [33, 2, 16]],
+    [[11, 2, 27], [19, 2.5, 22]],
+  ];
+  for (const pts of twigs) {
+    strand(g, pts, twigBark, 0.85, 'timber');
+  }
+
+  // Acorn / birch seedpod clusters resting directly on the litter
+  const pods = [
+    [19, 3, 21],
+    [28, 3, 22],
+    [24, 3, 29],
+    [16, 2.5, 28],
+    [31, 2.5, 27],
+    [22, 3, 17],
+  ];
+  for (const [px, py, pz] of pods) {
+    g.ellipsoid(px, py, pz, 1.5, 1.4, 1.5, podNut, 'timber');
+    g.ellipsoid(px, py + 1.0, pz, 1.7, 0.9, 1.7, podCap, 'timber');
+    g.set(Math.round(px), Math.round(py + 2), Math.round(pz), twigBark, 'timber');
+  }
+
+  // Two small mossy river pebbles partially sunk into the edge
+  g.ellipsoid(15, 1.4, 18, 2.2, 1.4, 1.9, pebble, 'stone');
+  g.ellipsoid(32, 1.4, 31, 2.4, 1.3, 2.0, pebble, 'stone');
+
   return finish(id, g, ctx);
 }
 

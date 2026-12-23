@@ -24,6 +24,7 @@ export const ATOMIC_SPEC = Object.freeze({
 });
 
 export function buildVisual(ctx = {}) {
+  const safeCtx = (ctx && typeof ctx === 'object' && !Array.isArray(ctx)) ? ctx : {};
   const grid = _w7CraftPaint(new VoxelCraftGrid(16, 24, 16, {
     voxelSizeMeters: VOXEL_SIZE_M,
     materialKeys: ['stone', 'glaze', 'plaster', 'brass'],
@@ -34,7 +35,7 @@ export function buildVisual(ctx = {}) {
 
   // Unglazed stoneware foot ring (y = 0..1)
   for (let y = 0; y <= 1; y++) {
-    const r = y === 0 ? 5.8 : 6.2;
+    const r = y === 0 ? 5.6 : 6.2;
     for (let z = 0; z < 16; z++) {
       for (let x = 0; x < 16; x++) {
         if (Math.hypot(x - cx, z - cz) <= r) {
@@ -50,21 +51,24 @@ export function buildVisual(ctx = {}) {
     if (y <= 4) r = 6.5 + (y - 2) * 0.35;
     else if (y <= 14) {
       const waist = Math.sin(((y - 4) / 10) * Math.PI);
-      r = 7.2 - 0.55 * waist;
+      r = 7.3 - 0.35 * waist;
     } else {
       const t = (y - 14) / 3;
-      r = 7.1 * (1 - t) + 5.2 * t;
+      r = 7.1 * (1 - t) + 5.1 * t;
     }
     for (let z = 0; z < 16; z++) {
       for (let x = 0; x < 16; x++) {
         const d = Math.hypot(x - cx, z - cz);
         if (d > r) continue;
         // Front apothecary cartouche label (y = 6..12, z >= 12)
-        if (y >= 6 && y <= 12 && z >= 12 && Math.abs(x - cx) <= 4.4) {
-          const isRim = y === 6 || y === 12 || Math.abs(x - cx) >= 3.8;
-          const isScript = !isRim && (y === 8 || y === 10) && Math.abs(x - cx) <= 2.8 && ((x + y) % 2 === 1);
+        if (y >= 6 && y <= 12 && z >= 12 && Math.abs(x - cx) <= 4.0) {
+          const isRim = y === 6 || y === 12 || Math.abs(x - cx) >= 3.4;
+          const isScript = !isRim && (
+            (y === 10 && x >= 6 && x <= 9) ||
+            (y === 8 && (x === 6 || x === 8))
+          );
           if (isScript) {
-            grid.set(x, y, z, 0x26314a, 'plaster');
+            grid.set(x, y, z, 0x3b4963, 'plaster');
           } else {
             grid.set(x, y, z, isRim ? 0x325891 : 0xf4ecd8, 'plaster');
           }
@@ -86,7 +90,7 @@ export function buildVisual(ctx = {}) {
       for (let x = 0; x < 16; x++) {
         const d = Math.hypot(x - cx, z - cz);
         if (d > r) continue;
-        if (y === 19 && d >= 4.5) {
+        if (y === 19 && d >= 4.4) {
           grid.set(x, y, z, 0xd4a63f, 'brass');
         } else {
           grid.set(x, y, z, 0xdce2d8, 'glaze');
@@ -95,9 +99,9 @@ export function buildVisual(ctx = {}) {
     }
   }
 
-  // Stepped domed ceramic lid (y = 20..21) + turned finial knob (y = 22..23)
+  // Stepped domed ceramic lid (y = 20..21) + turned brass finial knob (y = 22..23)
   for (let y = 20; y <= 23; y++) {
-    const r = y === 20 ? 5.8 : y === 21 ? 4.4 : y === 22 ? 1.8 : 2.3;
+    const r = y === 20 ? 5.8 : y === 21 ? 4.3 : y === 22 ? 1.8 : 2.3;
     for (let z = 0; z < 16; z++) {
       for (let x = 0; x < 16; x++) {
         if (Math.hypot(x - cx, z - cz) <= r) {
@@ -108,9 +112,9 @@ export function buildVisual(ctx = {}) {
     }
   }
 
-  ctx.inspectGrid?.(grid, 'root');
+  safeCtx.inspectGrid?.(grid, 'root');
   return buildCraftAssetHandle(ASSET_ID, grid, {
-    lodLevel: ctx.lodLevel ?? 0,
+    lodLevel: safeCtx.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
     aoStrength: 0.9,
     heightGroundShade: 0.12,
@@ -193,6 +197,7 @@ export const fluidContainers = Object.freeze([
     "kind": "alchemical_vessel",
     "closedShell": true,
     "initialMass": 0,
+    "initialVolumeLiters": 0,
     "capacityLiters": 1.264,
     "floorY": 0.043,
     "rimY": 0.204,

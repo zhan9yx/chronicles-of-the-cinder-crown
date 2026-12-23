@@ -43,6 +43,17 @@ import * as _w7Flr13 from './standalone/w7_flora_c10_bir_vine_draped_ancient_elm
 import * as _w7Flr14 from './standalone/w7_flora_c10_bir_waterside_weeping_willow.js';
 import * as _w7Flr15 from './standalone/w7_flora_c10_bir_whitebirch_sapling_thicket.js';
 import * as _w7Flr16 from './standalone/w7_flora_c10_bir_woodedge_crooked_locust.js';
+import * as _w7Flr17 from './standalone/w7_flora_c10_bir_leaf_litter_seedpod_mat.js';
+import * as _w7Flr18 from './standalone/w7_flora_c10_bir_marigold_dandelion_tuft.js';
+import * as _w7Flr19 from './standalone/w7_flora_c10_bir_mottled_saxifrage_rosette.js';
+import * as _w7Flr20 from './standalone/w7_flora_c10_bir_bluebell_meadow_tuft.js';
+import * as _w7Flr21 from './standalone/w7_flora_c10_bir_broadleaf_wood_fern_clump.js';
+import * as _w7Flr22 from './standalone/w7_flora_c10_bir_creekbank_sweetflag_clump.js';
+import * as _w7Flr23 from './standalone/w7_flora_c10_bir_fiddlehead_plume_fern.js';
+import * as _w7Flr24 from './standalone/w7_flora_c10_bir_purple_elderberry_thicket.js';
+import * as _w7Flr25 from './standalone/w7_flora_c10_bir_red_twig_dogwood_shrub.js';
+import * as _w7Flr26 from './standalone/w7_flora_c10_bir_viburnum_white_bloom_shrub.js';
+import * as _w7Flr27 from './standalone/w7_flora_c10_bir_woodshade_honeysuckle_bush.js';
 
 export const PACK_ID = 'pack_c10_temperate_and_birch_forests';
 
@@ -614,6 +625,17 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c10_bir_waterside_weeping_willow: Object.freeze({ mod: _w7Flr14, vs: 0.0625, span: Object.freeze([77, 84, 73]), bounds: Object.freeze({ min: Object.freeze({ x: -2.4063, y: 0, z: -2.2813 }), max: Object.freeze({ x: 2.4063, y: 5.25, z: 2.2813 }) }) }),
   c10_bir_whitebirch_sapling_thicket: Object.freeze({ mod: _w7Flr15, vs: 0.0625, span: Object.freeze([67, 72, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -2.0938, y: 0, z: -2 }), max: Object.freeze({ x: 2.0938, y: 4.5, z: 2 }) }) }),
   c10_bir_woodedge_crooked_locust: Object.freeze({ mod: _w7Flr16, vs: 0.0625, span: Object.freeze([60, 82, 71]), bounds: Object.freeze({ min: Object.freeze({ x: -1.875, y: 0, z: -2.2188 }), max: Object.freeze({ x: 1.875, y: 5.125, z: 2.2188 }) }) }),
+  c10_bir_leaf_litter_seedpod_mat: Object.freeze({ mod: _w7Flr17, vs: 0.04, span: Object.freeze([39, 6, 33]), bounds: Object.freeze({ min: Object.freeze({ x: -0.78, y: 0, z: -0.66 }), max: Object.freeze({ x: 0.78, y: 0.24, z: 0.66 }) }) }),
+  c10_bir_marigold_dandelion_tuft: Object.freeze({ mod: _w7Flr18, vs: 0.04, span: Object.freeze([24, 26, 23]), bounds: Object.freeze({ min: Object.freeze({ x: -0.48, y: 0, z: -0.46 }), max: Object.freeze({ x: 0.48, y: 1.04, z: 0.46 }) }) }),
+  c10_bir_mottled_saxifrage_rosette: Object.freeze({ mod: _w7Flr19, vs: 0.04, span: Object.freeze([25, 13, 25]), bounds: Object.freeze({ min: Object.freeze({ x: -0.5, y: 0, z: -0.5 }), max: Object.freeze({ x: 0.5, y: 0.52, z: 0.5 }) }) }),
+  c10_bir_bluebell_meadow_tuft: Object.freeze({ mod: _w7Flr20, vs: 0.022, span: Object.freeze([44, 50, 46]), bounds: Object.freeze({ min: Object.freeze({ x: -0.484, y: 0, z: -0.506 }), max: Object.freeze({ x: 0.484, y: 1.1, z: 0.506 }) }) }),
+  c10_bir_broadleaf_wood_fern_clump: Object.freeze({ mod: _w7Flr21, vs: 0.022, span: Object.freeze([64, 41, 70]), bounds: Object.freeze({ min: Object.freeze({ x: -0.704, y: 0, z: -0.77 }), max: Object.freeze({ x: 0.704, y: 0.902, z: 0.77 }) }) }),
+  c10_bir_creekbank_sweetflag_clump: Object.freeze({ mod: _w7Flr22, vs: 0.024, span: Object.freeze([62, 72, 61]), bounds: Object.freeze({ min: Object.freeze({ x: -0.744, y: 0, z: -0.732 }), max: Object.freeze({ x: 0.744, y: 1.728, z: 0.732 }) }) }),
+  c10_bir_fiddlehead_plume_fern: Object.freeze({ mod: _w7Flr23, vs: 0.022, span: Object.freeze([64, 38, 66]), bounds: Object.freeze({ min: Object.freeze({ x: -0.704, y: 0, z: -0.726 }), max: Object.freeze({ x: 0.704, y: 0.836, z: 0.726 }) }) }),
+  c10_bir_purple_elderberry_thicket: Object.freeze({ mod: _w7Flr24, vs: 0.03, span: Object.freeze([73, 59, 65]), bounds: Object.freeze({ min: Object.freeze({ x: -1.095, y: 0, z: -0.975 }), max: Object.freeze({ x: 1.095, y: 1.77, z: 0.975 }) }) }),
+  c10_bir_red_twig_dogwood_shrub: Object.freeze({ mod: _w7Flr25, vs: 0.045, span: Object.freeze([53, 39, 45]), bounds: Object.freeze({ min: Object.freeze({ x: -1.1925, y: 0, z: -1.0125 }), max: Object.freeze({ x: 1.1925, y: 1.755, z: 1.0125 }) }) }),
+  c10_bir_viburnum_white_bloom_shrub: Object.freeze({ mod: _w7Flr26, vs: 0.045, span: Object.freeze([43, 35, 44]), bounds: Object.freeze({ min: Object.freeze({ x: -0.9675, y: 0, z: -0.99 }), max: Object.freeze({ x: 0.9675, y: 1.575, z: 0.99 }) }) }),
+  c10_bir_woodshade_honeysuckle_bush: Object.freeze({ mod: _w7Flr27, vs: 0.045, span: Object.freeze([42, 32, 45]), bounds: Object.freeze({ min: Object.freeze({ x: -0.945, y: 0, z: -1.0125 }), max: Object.freeze({ x: 0.945, y: 1.44, z: 1.0125 }) }) }),
 });
 
 export const pack = applyPhase2Pack(_phase2BasePack, _PHASE2_OVERRIDES);

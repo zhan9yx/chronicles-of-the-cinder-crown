@@ -1135,8 +1135,46 @@ function buildHotspringMacaques(id, ctx) {
   g.box(51, 16, 44, 63, 19, 52, silver);
   lathe(g, 57, 48, [[25, 2.4], [29, 2.8]], silver);
 
-  // Folded white bath towel draped neatly across warm rear boulder
-  drape(g, 16, 12, (i, j) => [38 + i, 28 - Math.floor(j * 0.45), 16 + j], towelWhite);
+  // Folded white bath towel seated directly onto solid rear boulder surface (zero floating gap)
+  for (let tj = 0; tj < 10; tj += 1) {
+    for (let ti = 0; ti < 14; ti += 1) {
+      const tx = 40 + ti;
+      const tz = 15 + tj;
+      let topY = 0;
+      for (let sy = 40; sy >= 4; sy -= 1) {
+        if (g.isSolid(tx, sy, tz)) { topY = sy; break; }
+      }
+      if (topY >= 12) {
+        g.set(tx, topY + 1, tz, towelWhite);
+        if (tj < 6) g.set(tx, topY + 2, tz, towelWhite);
+      }
+    }
+  }
+  // Break up boulder silhouettes with irregular rock ledges
+  g.ellipsoid(30, 14, 21, 9, 8, 8, springRock);
+  g.ellipsoid(64, 15, 19, 10, 9, 8, springRock);
+  g.ellipsoid(82, 13, 28, 8, 7, 9, sulfurCrust);
+  // Stylized perched snow-monkey macaques seated solidly on warm rear boulders
+  const macaqueFur = coarsePaint('fur', 0x8a7560, 2);
+  const macaqueFurDark = coarsePaint('fur', 0x5c4c3e, 2);
+  const macaqueFace = paint('silk', 0xd69688);
+  const drawMacaque = (mx, mz) => {
+    let baseY = 4;
+    for (let sy = 42; sy >= 4; sy -= 1) {
+      if (g.isSolid(mx, sy, mz)) { baseY = sy; break; }
+    }
+    g.ellipsoid(mx, baseY + 4, mz, 5.5, 6.2, 5.0, macaqueFur);
+    g.ellipsoid(mx, baseY + 11, mz + 1, 4.4, 4.2, 4.2, macaqueFur);
+    g.ellipsoid(mx, baseY + 11, mz + 4, 2.8, 2.4, 1.8, macaqueFace);
+    g.set(mx - 1, baseY + 12, mz + 5, 0x1a1412, 'eye_cornea');
+    g.set(mx + 1, baseY + 12, mz + 5, 0x1a1412, 'eye_cornea');
+    g.ellipsoid(mx - 4, baseY + 13, mz + 1, 1.4, 1.5, 1.2, macaqueFurDark);
+    g.ellipsoid(mx + 4, baseY + 13, mz + 1, 1.4, 1.5, 1.2, macaqueFurDark);
+    g.ellipsoid(mx - 4, baseY + 4, mz + 3, 2.0, 3.2, 2.0, macaqueFurDark);
+    g.ellipsoid(mx + 4, baseY + 4, mz + 3, 2.0, 3.2, 2.0, macaqueFurDark);
+  };
+  drawMacaque(25, 24);
+  drawMacaque(74, 22);
 
   // Half-peeled red apples & bright orange tangerines piled on front-left & right poolside rocks
   g.ellipsoid(24, 18, 68, 4.5, 4.2, 4.5, appleRed);
@@ -1151,13 +1189,14 @@ function buildHotspringMacaques(id, ctx) {
     Object.freeze({
       id: 'hotspring_basin_dry',
       closedShell: true,
+      initialVolumeLiters: 0,
       initialMass: 0,
       rimY: 0.07,
       capacityLiters: 420,
       note: 'Dry watertight geothermal boulder basin; water simulated at runtime.',
     }),
   ]);
-  const res = finish(id, g, ctx);
+  const res = finish(id, __w25bTagGrid(g, __W25B_HS_RULES), ctx);
   res.fluidContainers = hotspringFluidContainers;
   if (res.meta && typeof res.meta === 'object') {
     res.meta.fluidContainers = hotspringFluidContainers;
@@ -1799,7 +1838,7 @@ const _AT_FW_DELEGATES = Object.freeze({
   c6_enc_broken_axle_wagon: Object.freeze({ mod: _atFwMod0, vs: 0.03, span: Object.freeze([68, 62, 113]), bounds: Object.freeze({ min: Object.freeze({ x: -1.02, y: 0, z: -1.695 }), max: Object.freeze({ x: 1.02, y: 1.86, z: 1.695 }) }), oneArg: false }),
 });
 
-function __w23cOrig_upgradeEncounterPart2Entry(entry) {
+export function upgradeEncounterPart2Entry(entry) {
   if (entry?.id && Object.hasOwn(_AT_FW_DELEGATES, entry.id)) {
     return _upgradeAtFwEntry(entry, _AT_FW_DELEGATES[entry.id]);
   }
@@ -1810,65 +1849,63 @@ function __w23cOrig_upgradeEncounterPart2Entry(entry) {
 }
 
 
-function __w23cRemapMatte(res, semanticKey) {
-  if (!res || typeof res !== 'object' || !semanticKey) return res;
-  const remapKey = (k) => (k === 'matte_voxel' || k === '' ? semanticKey : k);
-  if (Array.isArray(res.materialKeys)) {
-    res.materialKeys = res.materialKeys.map(remapKey);
+
+
+function __w25bClassifyColor(rgb, rules) {
+  const r = (rgb >> 16) & 255;
+  const g = (rgb >> 8) & 255;
+  const b = rgb & 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  const s = max === 0 ? 0 : d / max;
+  const v = max / 255;
+  let h = 0;
+  if (d > 0) {
+    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+    else if (max === g) h = ((b - r) / d + 2) * 60;
+    else h = ((r - g) / d + 4) * 60;
   }
-  if (res.meta && Array.isArray(res.meta.materialKeys)) {
-    res.meta.materialKeys = res.meta.materialKeys.map(remapKey);
+  for (const rule of rules) {
+    if (rule(r, g, b, h, s, v)) return rule.key;
   }
-  const bufs = res.object3D?.buffers || res.buffers || [];
-  for (const buf of bufs) {
-    if (buf && (buf.materialKey === 'matte_voxel' || buf.materialKey === '')) {
-      buf.materialKey = semanticKey;
-    }
-    if (buf && (buf.material === 'matte_voxel' || buf.material === '')) {
-      buf.material = semanticKey;
-    }
-  }
-  const visit = (n) => {
-    if (!n) return;
-    if (n.isMesh && n.material) {
-      const patchMat = (m) => {
-        if (!m) return;
-        if (m.userData && (m.userData.materialKey === 'matte_voxel' || !m.userData.materialKey)) {
-          m.userData.materialKey = semanticKey;
-        }
-        if (m.name === 'matte_voxel' || m.name === '') {
-          m.name = semanticKey;
-        }
-      };
-      if (Array.isArray(n.material)) n.material.forEach(patchMat);
-      else patchMat(n.material);
-    }
-    if (Array.isArray(n.children)) n.children.forEach(visit);
+  return rules.fallback;
+}
+function __w25bTagGrid(gridObj, rules) {
+  if (!gridObj || !gridObj.cells || !Array.isArray(gridObj.materialKeys)) return gridObj;
+  const newKeys = [];
+  const keyToId = new Map();
+  const getId = (k) => {
+    if (keyToId.has(k)) return keyToId.get(k);
+    newKeys.push(k);
+    const id = newKeys.length;
+    keyToId.set(k, id);
+    return id;
   };
-  visit(res.object3D || res.mesh || res.group);
-  return res;
-}
-
-
-const __W23C_SEMANTIC_MAP = {"c6_enc_hotspring_macaques":"stone_basalt","c6_enc_broken_axle_wagon":"wood_timber"};
-export function upgradeEncounterPart2Entry(entry, ...rest) {
-  const __w23cId = typeof entry === 'string' ? entry : (entry && entry.id); const __w23cKey = __w23cId ? __W23C_SEMANTIC_MAP[__w23cId] : null;
-  const __w23cRes = __w23cOrig_upgradeEncounterPart2Entry(entry, ...rest);
-  if (!__w23cKey) return __w23cRes;
-  if (__w23cRes && typeof __w23cRes === 'object') {
-    const __out = { ...__w23cRes };
-    if (typeof __w23cRes.buildVisual === 'function') {
-      const __origBv = __w23cRes.buildVisual.bind(__w23cRes);
-      __out.buildVisual = (...args) => __w23cRemapMatte(__origBv(...args), __w23cKey);
-    }
-    if (typeof __w23cRes.build === 'function') {
-      const __origB = __w23cRes.build.bind(__w23cRes);
-      __out.build = (...args) => __w23cRemapMatte(__origB(...args), __w23cKey);
-    }
-    if (Array.isArray(__w23cRes.materialKeys)) {
-      __out.materialKeys = __w23cRes.materialKeys.map((k) => (k === 'matte_voxel' || k === '' ? __w23cKey : k));
-    }
-    return Object.isFrozen(__w23cRes) ? Object.freeze(__w23cRemapMatte(__out, __w23cKey)) : __w23cRemapMatte(__out, __w23cKey);
+  const cells = gridObj.cells;
+  for (let i = 0; i < cells.length; i++) {
+    const val = cells[i];
+    if (val === 0) continue;
+    const rgb = val & 0xffffff;
+    const key = __w25bClassifyColor(rgb, rules);
+    const mid = getId(key);
+    cells[i] = (((mid & 0xff) << 24) | rgb) >>> 0;
   }
-  return __w23cRes;
+  gridObj.materialKeys = newKeys.length > 0 ? newKeys : [rules.fallback];
+  gridObj._matIndexByKey = new Map(gridObj.materialKeys.map((k, idx) => [k, idx + 1]));
+  return gridObj;
 }
+function __w25bRule(key, fn) { fn.key = key; return fn; }
+
+const __W25B_HS_RULES = (() => {
+  const rules = [
+    __w25bRule('eye_cornea', (r,g,b,h,s,v) => v < 0.12),
+    __w25bRule('skin_living', (r,g,b,h,s,v) => h <= 20 && s >= 0.28 && s <= 0.50 && v >= 0.72),
+    __w25bRule('silk', (r,g,b,h,s,v) => v > 0.86 && s < 0.10),
+    __w25bRule('glaze', (r,g,b,h,s,v) => (h <= 38 && s > 0.62 && v > 0.55)),
+    __w25bRule('foliage', (r,g,b,h,s,v) => h >= 70 && h <= 155 && s > 0.22),
+    __w25bRule('metal', (r,g,b,h,s,v) => s < 0.10 && v >= 0.68 && v <= 0.88),
+    __w25bRule('timber', (r,g,b,h,s,v) => h >= 20 && h <= 45 && s >= 0.28 && v >= 0.45 && v < 0.82),
+    __w25bRule('fur', (r,g,b,h,s,v) => h >= 18 && h <= 40 && s >= 0.20 && v < 0.58),
+  ]; rules.fallback = 'stone'; return rules;
+})();

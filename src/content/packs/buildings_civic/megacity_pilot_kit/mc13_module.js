@@ -160,12 +160,19 @@ export const spec = moduleMeta;
 
 function makePainters() {
   return {
-    plinthDark: paint('ashlar', PAL.plinthDark),
-    plinthMid: paint('ashlar', PAL.plinthMid),
-    ashlarMain: paint('ashlar', PAL.ashlarMain),
-    ashlarWarm: paint('ashlar', PAL.ashlarWarm),
-    ashlarLight: paint('ashlar', PAL.ashlarLight),
-    nicheBack: paint('ashlar', PAL.nicheBack),
+    plinthDark: paint('ashlar', PAL.plinthDark, { plane: 'xy', courseH: 6, blockW: 16, variance: 0.05 }),
+    plinthDarkSide: paint('ashlar', PAL.plinthDark, { plane: 'zy', courseH: 6, blockD: 16, variance: 0.05 }),
+    plinthMid: paint('ashlar', PAL.plinthMid, { plane: 'xy', courseH: 6, blockW: 16, variance: 0.05 }),
+    plinthMidSide: paint('ashlar', PAL.plinthMid, { plane: 'zy', courseH: 6, blockD: 16, variance: 0.05 }),
+    ashlarMain: paint('ashlar', PAL.ashlarMain, { plane: 'xy', courseH: 6, blockW: 16, variance: 0.055 }),
+    ashlarMainSide: paint('ashlar', PAL.ashlarMain, { plane: 'zy', courseH: 6, blockD: 16, variance: 0.055 }),
+    ashlarWarm: paint('ashlar', PAL.ashlarWarm, { plane: 'xy', courseH: 6, blockW: 16, variance: 0.05 }),
+    ashlarWarmSide: paint('ashlar', PAL.ashlarWarm, { plane: 'zy', courseH: 6, blockD: 16, variance: 0.05 }),
+    ashlarWarmDeck: paint('ashlar', PAL.ashlarWarm, { plane: 'xz', blockW: 16, blockD: 16, variance: 0.045 }),
+    ashlarLight: paint('ashlar', PAL.ashlarLight, { plane: 'xy', courseH: 5, blockW: 14, variance: 0.045 }),
+    ashlarLightSide: paint('ashlar', PAL.ashlarLight, { plane: 'zy', courseH: 5, blockD: 14, variance: 0.045 }),
+    nicheBack: paint('ashlar', PAL.nicheBack, { plane: 'xy', courseH: 5, blockW: 14, variance: 0.05 }),
+    nicheBackSide: paint('ashlar', PAL.nicheBack, { plane: 'zy', courseH: 5, blockD: 14, variance: 0.05 }),
     ironDark: paint('metal', PAL.ironDark),
     brassGold: paint('metal', PAL.brassGold),
   };
@@ -310,6 +317,103 @@ function buildLowerRetainingWall(P, options) {
   // Continuous upper frieze band at y = 185..191 meeting retaining_wall_upper
   g.box(0, 185, 80, 255, 191, 89, P.ashlarWarm, 'ashlar');
 
+  // 5. SIDE FLANK ARTICULATION (-X and +X): wrap plinth cap, pilasters & recessed blind arch bay
+  for (const isRight of [false, true]) {
+    const face = isRight ? 'right' : 'left';
+    const xOuter = isRight ? 255 : 0;
+    const xIn = isRight ? 249 : 6;
+    const xMin = Math.min(xOuter, xIn);
+    const xMax = Math.max(xOuter, xIn);
+
+    // Repaint plinth flank shells with orthogonal zy masonry (zero barcode striping)
+    g.box(xOuter, 0, 0, xOuter, 22, 95, P.plinthDarkSide, 'stone');
+    g.box(xOuter, 23, 0, xOuter, 44, 90, P.plinthDarkSide, 'stone');
+    g.box(xOuter, 45, 0, xOuter, 61, 86, P.plinthMidSide, 'stone');
+    // Dressed water-table plinth cap wrapping down both sides
+    g.box(xMin, 62, 0, xMax, 66, 86, P.ashlarLightSide, 'ashlar');
+
+    // Repaint corner return piers with orthogonal zy ashlar
+    g.box(xOuter, 67, 0, xOuter, 184, 17, P.ashlarMainSide, 'ashlar');
+    g.box(xOuter, 67, 65, xOuter, 184, 83, P.ashlarMainSide, 'ashlar');
+    // Stepped ashlar trim bands on corner return piers
+    for (const ty of [67, 134, 182]) {
+      g.box(xMin, ty, 0, xMax, ty + 2, 19, P.ashlarLightSide, 'ashlar');
+      g.box(xMin, ty, 63, xMax, ty + 2, 83, P.ashlarLightSide, 'ashlar');
+    }
+
+    // Carved 3D recessed blind-arch relief bay (z: 20..62, y: 67..174)
+    const sideCx = 41;
+    const sideSpring = 136;
+    const sideR = 21;
+    const sideR2 = sideR * sideR;
+    const xClear0 = isRight ? 250 : 0;
+    const xClear1 = isRight ? 255 : 5;
+    const xBack = isRight ? 249 : 6;
+    for (let z = sideCx - sideR; z <= sideCx + sideR; z += 1) {
+      const dz = z - sideCx;
+      const topY = sideSpring + Math.floor(Math.sqrt(Math.max(0, sideR2 - dz * dz)));
+      g.clearBox(xClear0, 67, z, xClear1, topY, z);
+      g.box(xBack, 67, z, xBack, topY, z, P.nicheBackSide, 'ashlar');
+    }
+    // Moulded sill, impost belt, and central vertical stone rib inside side niche
+    g.box(isRight ? 250 : 3, 67, 20, isRight ? 252 : 5, 69, 62, P.ashlarLightSide, 'ashlar');
+    g.box(isRight ? 250 : 3, sideSpring - 2, 20, isRight ? 252 : 5, sideSpring + 1, 62, P.ashlarLightSide, 'ashlar');
+    g.box(isRight ? 250 : 3, 70, 40, isRight ? 252 : 5, sideSpring - 3, 42, P.ashlarWarmSide, 'ashlar');
+
+    // Side archRing framed onto the flank plane (offset by 4 so crown stays inside [0..255])
+    const sideRaw = wallFrame(g, face, isRight ? 251 : 4);
+    const stampSide = (u0, v0, d0, u1, v1, d1, color, key = 'ashlar') => sideRaw(u0, v0, d0, u1, v1, d1, color, key);
+    archRing(stampSide, {
+      center: sideCx,
+      spring: sideSpring,
+      radius: sideR,
+      thickness: 5,
+      depth: 3,
+      stone: P.ashlarWarmSide,
+      joint: PAL.mortarDark,
+      key: P.ashlarLightSide,
+    });
+
+    // Side upper frieze wrap (y: 185..191)
+    g.box(xOuter, 185, 0, xOuter, 191, 86, P.ashlarWarmSide, 'ashlar');
+    // Subtle dark shadow groove directly under frieze
+    g.box(xOuter, 183, 18, xOuter, 184, 64, P.nicheBackSide, 'ashlar');
+  }
+
+  // 6. BACK (-Z) WALL ARTICULATION: 5 counterfort buttresses & 4 recessed masonry bays
+  // Wrap water-table plinth cap across the entire rear wall
+  g.box(0, 62, 0, 255, 66, 6, P.ashlarLight, 'ashlar');
+  // Subtle battered plinth rustication panels between rear buttresses
+  const rearButtresses = [[0, 16], [58, 74], [120, 136], [182, 198], [239, 255]];
+  for (let i = 0; i < rearButtresses.length - 1; i += 1) {
+    const b0 = rearButtresses[i][1] + 1;
+    const b1 = rearButtresses[i + 1][0] - 1;
+    // Lower plinth recessed panel
+    g.clearBox(b0, 18, 0, b1, 59, 3);
+    g.box(b0, 18, 4, b1, 59, 5, P.plinthDark, 'stone');
+    g.box(b0, 38, 2, b1, 41, 4, P.plinthMid, 'stone');
+    // Tall recessed rear masonry bay (z: 0..5 carved back to z = 6)
+    g.clearBox(b0, 67, 0, b1, 183, 5);
+    g.box(b0, 67, 6, b1, 183, 7, P.nicheBack, 'ashlar');
+    // Horizontal masonry courses & impost belt inside each rear bay
+    g.box(b0, 67, 2, b1, 70, 5, P.ashlarWarm, 'ashlar');
+    g.box(b0, 118, 2, b1, 122, 5, P.ashlarLight, 'ashlar');
+    g.box(b0, 162, 3, b1, 165, 5, P.ashlarWarm, 'ashlar');
+    // Twin vertical relieving pilasters inside wider lower rear bays
+    const mid = Math.floor((b0 + b1) / 2);
+    g.box(mid - 2, 71, 4, mid + 2, 161, 5, P.ashlarMain, 'ashlar');
+  }
+  // Stepped stone caps & mid-belts on the 5 rear counterfort buttresses
+  for (const [bx0, bx1] of rearButtresses) {
+    g.box(bx0, 0, 0, bx1, 61, 3, P.plinthMid, 'stone');
+    g.box(bx0, 62, 0, bx1, 66, 3, P.ashlarLight, 'ashlar');
+    g.box(bx0, 67, 0, bx1, 184, 3, P.ashlarMain, 'ashlar');
+    g.box(bx0, 118, 0, bx1, 122, 2, P.ashlarLight, 'ashlar');
+    g.box(bx0, 182, 0, bx1, 184, 2, P.ashlarLight, 'ashlar');
+  }
+  // Rear upper frieze wrap (y: 185..191)
+  g.box(0, 185, 0, 255, 191, 6, P.ashlarWarm, 'ashlar');
+
   options.inspectGrid?.(g, 'retaining_wall_lower');
   return buildCraftAssetHandle(`${entryId}_lower`, g, {
     lodLevel: options.lodLevel ?? 0,
@@ -392,8 +496,8 @@ function buildUpperRetainingWall(P, options) {
     g.box(x - 2, 144, 84, x + 2, 147, 87, P.ashlarMain, 'ashlar');
   }
 
-  // Upper terrace walkway paving flush at y = 161 (z: 0..84)
-  g.box(0, 159, 0, 255, 161, 84, P.ashlarWarm, 'ashlar');
+  // Upper terrace walkway paving flush at y = 161 (z: 0..84) with orthogonal xz slabs
+  g.box(0, 159, 0, 255, 161, 84, P.ashlarWarmDeck, 'ashlar');
 
   // 5. Upper Terrace Crenellated Balustrade (y: 162..181 => 22.125..23.31m, z: 85..95)
   g.box(0, 162, 85, 255, 166, 95, P.ashlarWarm, 'ashlar');
@@ -432,6 +536,116 @@ function buildUpperRetainingWall(P, options) {
     g.box(lx - 4, 188, lz - 4, lx + 4, 189, lz + 4, P.ironDark, 'iron');
     g.box(lx - 2, 190, lz - 2, lx + 2, 190, lz + 2, P.ironDark, 'iron');
     g.box(lx - 1, 191, lz - 1, lx + 1, 191, lz + 1, P.brassGold, 'brass');
+  }
+
+  // 7. UPPER SIDE FLANK ARTICULATION (-X and +X): twin recessed relief bays + pilasters + cornice return
+  for (const isRight of [false, true]) {
+    const face = isRight ? 'right' : 'left';
+    const xOuter = isRight ? 255 : 0;
+    const xIn = isRight ? 249 : 6;
+    const xMin = Math.min(xOuter, xIn);
+    const xMax = Math.max(xOuter, xIn);
+
+    // Mid-level projecting stringcourse cornice wrapped down both sides
+    g.box(xMin, 0, 0, xMax, 3, 86, P.ashlarWarmSide, 'ashlar');
+    g.box(xMin, 4, 0, xMax, 11, 95, P.ashlarLightSide, 'ashlar');
+    // Corner return piers and central flank pilaster painted with orthogonal zy ashlar
+    g.box(xOuter, 12, 0, xOuter, 143, 13, P.ashlarMainSide, 'ashlar');
+    g.box(xOuter, 12, 37, xOuter, 143, 47, P.ashlarMainSide, 'ashlar');
+    g.box(xOuter, 12, 71, xOuter, 143, 83, P.ashlarMainSide, 'ashlar');
+    for (const ty of [12, 108, 140]) {
+      g.box(xMin, ty, 0, xMax, ty + 2, 14, P.ashlarLightSide, 'ashlar');
+      g.box(xMin, ty, 36, xMax, ty + 2, 48, P.ashlarLightSide, 'ashlar');
+      g.box(xMin, ty, 70, xMax, ty + 2, 83, P.ashlarLightSide, 'ashlar');
+    }
+
+    // Twin carved recessed vertical flank bays (z: 15..35 and z: 49..69)
+    const xClear0 = isRight ? 250 : 0;
+    const xClear1 = isRight ? 255 : 5;
+    const xBack = isRight ? 249 : 6;
+    const sideRaw = wallFrame(g, face, isRight ? 251 : 4);
+    const stampSide = (u0, v0, d0, u1, v1, d1, color, key = 'ashlar') => sideRaw(u0, v0, d0, u1, v1, d1, color, key);
+
+    for (const scz of [25, 59]) {
+      const sr = 10;
+      const sr2 = sr * sr;
+      const sSpring = 110;
+      for (let z = scz - sr; z <= scz + sr; z += 1) {
+        const dz = z - scz;
+        const topY = sSpring + Math.floor(Math.sqrt(Math.max(0, sr2 - dz * dz)));
+        g.clearBox(xClear0, 14, z, xClear1, topY, z);
+        g.box(xBack, 14, z, xBack, topY, z, P.nicheBackSide, 'ashlar');
+      }
+      g.box(isRight ? 250 : 3, 12, scz - sr, isRight ? 252 : 5, 15, scz + sr, P.ashlarLightSide, 'ashlar');
+      g.box(isRight ? 250 : 3, sSpring - 2, scz - sr, isRight ? 252 : 5, sSpring, scz + sr, P.ashlarLightSide, 'ashlar');
+      archRing(stampSide, {
+        center: scz,
+        spring: sSpring,
+        radius: sr,
+        thickness: 3,
+        depth: 3,
+        stone: P.ashlarWarmSide,
+        joint: PAL.mortarDark,
+        key: P.ashlarLightSide,
+      });
+    }
+
+    // Corbelled machicolation parapet wrap along both side flanks
+    g.box(xMin, 156, 0, xMax, 161, 95, P.ashlarLightSide, 'ashlar');
+    for (let z = 6; z <= 78; z += 12) {
+      g.box(xOuter, 152, z - 2, xOuter, 155, z + 2, P.ashlarLightSide, 'ashlar');
+      g.box(xOuter, 148, z - 2, xOuter, 151, z + 2, P.ashlarWarmSide, 'ashlar');
+      g.box(xOuter, 144, z - 2, xOuter, 147, z + 2, P.ashlarMainSide, 'ashlar');
+    }
+
+    // Side return parapet walls connecting front crenellation to rear parapet (z: 8..84)
+    g.box(xMin, 162, 8, xMax, 173, 84, P.ashlarMainSide, 'ashlar');
+    g.box(xMin, 174, 8, xMax, 176, 84, P.ashlarLightSide, 'ashlar');
+    // Intermediate side parapet pier cap
+    g.box(xMin, 162, 37, xMax, 178, 47, P.ashlarWarmSide, 'ashlar');
+    g.box(xMin, 179, 36, xMax, 180, 48, P.ashlarLightSide, 'ashlar');
+  }
+
+  // 8. UPPER BACK (-Z) WALL ARTICULATION: counterfort pilasters + recessed masonry bays
+  const rearButtresses = [[0, 16], [58, 74], [120, 136], [182, 198], [239, 255]];
+  // Mid-level stringcourse wrapping continuously across the rear wall
+  g.box(0, 0, 0, 255, 3, 6, P.ashlarWarm, 'ashlar');
+  g.box(0, 4, 0, 255, 11, 6, P.ashlarLight, 'ashlar');
+  // 4 recessed rear masonry bays
+  for (let i = 0; i < rearButtresses.length - 1; i += 1) {
+    const b0 = rearButtresses[i][1] + 1;
+    const b1 = rearButtresses[i + 1][0] - 1;
+    g.clearBox(b0, 12, 0, b1, 143, 5);
+    g.box(b0, 12, 6, b1, 143, 7, P.nicheBack, 'ashlar');
+    // Crisp sill, mid-height stringcourse, and upper frieze band inside each bay
+    g.box(b0, 12, 2, b1, 15, 5, P.ashlarLight, 'ashlar');
+    g.box(b0, 76, 2, b1, 80, 5, P.ashlarLight, 'ashlar');
+    g.box(b0, 138, 2, b1, 143, 5, P.ashlarWarm, 'ashlar');
+    // Vertical relieving pilaster dividing each rear bay
+    const mid = Math.floor((b0 + b1) / 2);
+    g.box(mid - 2, 16, 4, mid + 2, 137, 5, P.ashlarMain, 'ashlar');
+  }
+  // 5 matching upper counterfort pilasters aligned over lower buttresses
+  for (const [bx0, bx1] of rearButtresses) {
+    g.box(bx0, 12, 0, bx1, 143, 3, P.ashlarMain, 'ashlar');
+    g.box(bx0, 76, 0, bx1, 80, 2, P.ashlarLight, 'ashlar');
+    g.box(bx0, 140, 0, bx1, 143, 2, P.ashlarLight, 'ashlar');
+  }
+  // Rear upper corbelled frieze (y: 144..161)
+  g.box(0, 156, 0, 255, 161, 6, P.ashlarLight, 'ashlar');
+  for (let x = 8; x <= 248; x += 12) {
+    g.box(x - 2, 150, 0, x + 2, 155, 4, P.ashlarWarm, 'ashlar');
+  }
+
+  // 9. REAR TOP DECK PARAPET & STEPPED STONE COPING (z: 0..8, y: 162..180)
+  g.box(0, 162, 0, 255, 172, 7, P.ashlarMain, 'ashlar');
+  // Stepped projecting coping stones along the entire rear parapet rim
+  g.box(0, 173, 0, 255, 174, 8, P.ashlarWarm, 'ashlar');
+  g.box(0, 175, 1, 255, 176, 7, P.ashlarLight, 'ashlar');
+  // 5 raised stepped parapet piers aligned over the rear counterfort buttresses
+  for (const [bx0, bx1] of rearButtresses) {
+    g.box(bx0, 162, 0, bx1, 177, 8, P.ashlarWarm, 'ashlar');
+    g.box(bx0, 178, 0, bx1, 180, 9, P.ashlarLight, 'ashlar');
   }
 
   options.inspectGrid?.(g, 'retaining_wall_upper');

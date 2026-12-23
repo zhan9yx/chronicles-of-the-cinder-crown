@@ -770,6 +770,24 @@ function _buildDryRaw(id = entryId, ctx = {}) {
   steppedPier(wfPlazaSouth, { center: A + 8, base: 2, spring: 44, half: 2, stone: reliefGranite, trim: reliefTrim });
   steppedPier(wfPlazaSouth, { center: B - 8, base: 2, spring: 44, half: 2, stone: reliefGranite, trim: reliefTrim });
 
+  // Wave-25B Mode 3 Fix: stepped corner buttresses, cornice molding bands & ashlar coursing relief
+  const ashlarTrim = paint('ashlar', 0xbab4a4);
+  const ashlarShade = paint('ashlar', 0x6f6d67);
+  const cxP = Math.floor(g.dimX / 2);
+  const czP = Math.floor(g.dimZ / 2);
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const bx = cxP + sx * Math.floor(g.dimX * 0.34);
+      const bz = czP + sz * Math.floor(g.dimZ * 0.34);
+      g.box(bx - 3, 0, bz - 3, bx + 3, 24, bz + 3, ashlarShade, 'ashlar');
+      g.box(bx - 4, 0, bz - 4, bx + 4, 12, bz + 4, ashlarTrim, 'ashlar');
+      g.box(bx - 4, 24, bz - 4, bx + 4, 26, bz + 4, ashlarTrim, 'ashlar');
+    }
+  }
+  for (let cy = 18; cy <= 20; cy += 2) {
+    g.box(Math.floor(g.dimX * 0.16), cy, Math.floor(g.dimZ * 0.16), Math.floor(g.dimX * 0.84), cy, Math.floor(g.dimZ * 0.16) + 1, ashlarTrim, 'ashlar');
+    g.box(Math.floor(g.dimX * 0.16), cy, Math.floor(g.dimZ * 0.84) - 1, Math.floor(g.dimX * 0.84), cy, Math.floor(g.dimZ * 0.84), ashlarTrim, 'ashlar');
+  }
   const handle = finish(buildId, g, effectiveCtx, {
     interiorMode: 'procedural',
     spec,

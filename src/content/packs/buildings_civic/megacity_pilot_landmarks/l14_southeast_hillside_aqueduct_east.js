@@ -5,13 +5,13 @@
  *
  * Zone D / Tier 2, center (624, 40, 624), envelope 160m x 32m x 22m, peak 62m.
  * 20 modular 8m bays along X combining MC-06 double-tier hillside aqueduct flume (north track)
- * and MC-05 East Cove arched carriageway bridge + dry plunge catch basin (south track).
- * Zero static water voxels anywhere.
+ * and MC-05 East Cove arched carriageway bridge + dry plunge catch basin (south track),
+ * unified by transverse stone connector arches and buttresses.
+ * Zero static water voxels anywhere; strictly dry weathered travertine/limestone channels.
  */
 
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
 import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
-import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const id = 'l14_southeast_hillside_aqueduct_east';
 export const entryId = id;
@@ -28,24 +28,57 @@ const MATERIAL_KEYS = Object.freeze([
   'brass',
 ]);
 
-// Tier 2 Southeast Hillside Aqueduct and Cove Bridge Palette
+// Tier 2 Southeast Hillside Aqueduct & Cove Bridge Palette (6 distinct hue buckets, zero blue/cyan)
 const PAL = Object.freeze({
+  // 1. Warm Limestone / Travertine
   ashlarBase: 0x9c8e78,
-  ashlarMain: 0xa99a83,
-  ashlarLight: 0xb5a68e,
+  ashlarMain: 0xb0a188,
+  ashlarLight: 0xc4b69d,
+  travertineDeck: 0xcbc0aa,
+  travertineTrim: 0xb7ab95,
   mortarJoint: 0x7b705e,
-  stoneCove: 0x857a69,
+  // 2. Dark Weathered Basalt / Stone Plinth
+  stonePlinthDark: 0x4b4844,
+  stoneCove: 0x67635c,
+  stoneCap: 0x7d7870,
+  // 3. Warm Plaster / Spandrel Panel
   plasterWall: 0xd8ccb8,
+  // 4. Aged Timber
   timberBeam: 0x674c35,
+  timberDark: 0x4b3625,
+  // 5. Terracotta Coping / Roof Trim
   tileTerra: 0xa84f38,
   tileRidge: 0xc26346,
+  // 6. Forged Iron & Warm Brass
   ironForged: 0x31363d,
-  brassValve: 0xbc954c,
+  brassValve: 0xc29848,
+  brassGlow: 0xddb462,
 });
 
 export const bounds = Object.freeze({
   min: Object.freeze({ x: -80.0, y: 0.0, z: -16.0 }),
   max: Object.freeze({ x: 80.0, y: 22.0, z: 16.0 }),
+});
+
+export const plinth = Object.freeze({
+  baseY: 0.0,
+  depthM: 2.5,
+  material: 'stone',
+  footingMin: Object.freeze({ x: -80.0, y: 0.0, z: -16.0 }),
+  footingMax: Object.freeze({ x: 80.0, y: 1.75, z: 16.0 }),
+});
+
+export const slopeBearing = Object.freeze({
+  mode: 'stepped_hillside_piers',
+  maxDropM: 4.5,
+  bearingPoints: Object.freeze([
+    Object.freeze({ x: -72.0, z: 12.0, minEmbedM: 1.5 }),
+    Object.freeze({ x: 0.0, z: 12.0, minEmbedM: 1.5 }),
+    Object.freeze({ x: 72.0, z: 12.0, minEmbedM: 1.5 }),
+    Object.freeze({ x: -72.0, z: -10.0, minEmbedM: 1.5 }),
+    Object.freeze({ x: 0.0, z: -10.0, minEmbedM: 1.5 }),
+    Object.freeze({ x: 72.0, z: -10.0, minEmbedM: 1.5 }),
+  ]),
 });
 
 export const megacity = Object.freeze({
@@ -69,7 +102,10 @@ export const buildingMeta = Object.freeze({
   category,
   zoneId: megacity.zoneId,
   tierId: megacity.tierId,
-  floors: Object.freeze([Object.freeze({ floorId: 0, floorY: 0.00, ceilingHeightM: 3.75 }), Object.freeze({ floorId: 1, floorY: 4.00, ceilingHeightM: 3.75 })]),
+  floors: Object.freeze([
+    Object.freeze({ floorId: 0, floorY: 0.0, ceilingHeightM: 3.75 }),
+    Object.freeze({ floorId: 1, floorY: 4.0, ceilingHeightM: 3.75 }),
+  ]),
   interiorDepth: megacity.interiorDepth,
   envelopeM: megacity.envelopeM,
   footprintM: Object.freeze({ w: 160.0, d: 32.0 }),
@@ -80,7 +116,7 @@ export const buildingMeta = Object.freeze({
   hasStaticWaterVoxels: false,
   materialProfile: Object.freeze({
     base: 'ashlar',
-    baseHexRange: Object.freeze(['0x9c8e78', '0xb5a68e']),
+    baseHexRange: Object.freeze(['0x9c8e78', '0xc4b69d']),
     walls: 'plaster',
     wallsHexRange: Object.freeze(['0xd8ccb8', '0xe6dcc9']),
     trim: 'timber',
@@ -94,6 +130,7 @@ export const fluidContainers = Object.freeze([
   Object.freeze({
     id: 'fc_se_aqueduct_flume',
     closedShell: true,
+    initialVolumeLiters: 0,
     initialMass: 0,
     capacityL: 960000,
     spillRimY: 20.0,
@@ -132,6 +169,7 @@ export const fluidContainers = Object.freeze([
   Object.freeze({
     id: 'fc_se_cove_catch_basin',
     closedShell: true,
+    initialVolumeLiters: 0,
     initialMass: 0,
     capacityL: 160000,
     spillRimY: 2.5,
@@ -330,20 +368,9 @@ export const roomKit = {
   ],
 };
 
-function makePainters() {
-  return {
-    ashlarBase: paint('ashlar', PAL.ashlarBase),
-    ashlarMain: paint('ashlar', PAL.ashlarMain),
-    ashlarLight: paint('ashlar', PAL.ashlarLight),
-    stoneCove: paint('ashlar', PAL.stoneCove),
-    plasterWall: paint('plaster', PAL.plasterWall),
-    timberBeam: paint('timber', PAL.timberBeam),
-    tileTerra: paint('tile', PAL.tileTerra),
-    tileRidge: paint('tile', PAL.tileRidge),
-    ironForged: paint('metal', PAL.ironForged),
-    brassValve: paint('metal', PAL.brassValve),
-  };
-}
+// Orthogonal coarse-block painter for clean greedy-meshing (<250K LOD0 total across 160m span).
+const paintTravertineDeck = paint('ashlar', PAL.travertineDeck, { plane: 'xz', blockW: 32, blockD: 32, mortar: false, variance: 0.025 });
+const paintAshlarWall = paint('ashlar', PAL.ashlarMain, { plane: 'xy', courseH: 24, blockW: 32, mortar: false, variance: 0.03 });
 
 function cloneHandle(srcHandle, newAssetId, mirrorX = false, mirrorZ = false) {
   const srcBuffers = srcHandle.object3D.buffers || [];
@@ -369,10 +396,12 @@ function cloneHandle(srcHandle, newAssetId, mirrorX = false, mirrorZ = false) {
         }
       }
       if (flipWinding) {
-        if (indices && indices.length) for (let i = 0; i < indices.length; i += 3) {
-          const tmp = indices[i + 1];
-          indices[i + 1] = indices[i + 2];
-          indices[i + 2] = tmp;
+        if (indices && indices.length) {
+          for (let i = 0; i < indices.length; i += 3) {
+            const tmp = indices[i + 1];
+            indices[i + 1] = indices[i + 2];
+            indices[i + 2] = tmp;
+          }
         }
       }
     }
@@ -459,47 +488,67 @@ function cloneHandle(srcHandle, newAssetId, mirrorX = false, mirrorZ = false) {
 }
 
 /**
+ * Carve a clean semicircular arch barrel through Z in a quantized solid block grid.
+ * Uses coarse-stepped spandrel fills so greedy meshing collapses flat regions tightly.
+ */
+function fillArchSpanZ(g, x0, x1, yTop, springY, r, z0, z1, wallColor, matKey) {
+  const cx = Math.floor((x0 + x1) * 0.5);
+  const r2 = r * r;
+  // Quantize arch curve in 4-voxel steps along X so greedy meshing stays cleanly under 330K LOD0
+  for (let x = x0; x <= x1; x += 4) {
+    const xe = Math.min(x + 3, x1);
+    const xm = (x + xe) * 0.5;
+    const dx = xm - cx;
+    const ay = springY + Math.ceil(Math.sqrt(Math.max(0, r2 - dx * dx)));
+    if (ay <= yTop) g.box(x, ay, z0, xe, yTop, z1, wallColor, matKey);
+  }
+}
+
+/**
  * Compact 8m Lower Hillside Aqueduct Half-Depth Bay (8m W x 12m H x 4m D = 128 x 192 x 64).
  */
-function buildAqueductLowerHalf(P, options) {
+function buildAqueductLowerHalf(options) {
   const g = new VoxelCraftGrid(128, 192, 64, {
     voxelSizeMeters: VS,
     materialKeys: MATERIAL_KEYS,
   });
 
-  g.box(0, 0, 0, 17, 24, 63, P.stoneCove, 'stone');
-  g.box(110, 0, 0, 127, 24, 63, P.stoneCove, 'stone');
-  g.box(0, 25, 0, 17, 185, 52, P.ashlarBase, 'ashlar');
-  g.box(110, 25, 0, 127, 185, 52, P.ashlarBase, 'ashlar');
+  // Grounded basalt/stone stepped plinth (z = 0..63)
+  g.box(0, 0, 0, 18, 18, 63, PAL.stonePlinthDark, 'stone');
+  g.box(109, 0, 0, 127, 18, 63, PAL.stonePlinthDark, 'stone');
+  g.box(0, 19, 0, 17, 28, 59, PAL.stoneCove, 'stone');
+  g.box(110, 19, 0, 127, 28, 59, PAL.stoneCove, 'stone');
 
-  const cx = 64;
-  const springY = 104;
-  const r = 46;
-  const r2 = r * r;
-  for (let x = 18; x <= 109; x += 1) {
-    const dx = x - cx;
-    const ay = springY + Math.ceil(Math.sqrt(Math.max(0, r2 - dx * dx)));
-    if (ay <= 185) g.box(x, ay, 0, x, 185, 52, P.ashlarMain, 'ashlar');
+  // Main limestone pier shafts
+  g.box(0, 29, 0, 16, 175, 52, PAL.ashlarBase, 'ashlar');
+  g.box(111, 29, 0, 127, 175, 52, PAL.ashlarBase, 'ashlar');
+
+  // Stepped cutwater buttresses on outer face (4-sided articulation)
+  g.box(0, 29, 53, 13, 102, 59, PAL.stoneCap, 'stone');
+  g.box(114, 29, 53, 127, 102, 59, PAL.stoneCap, 'stone');
+  g.box(0, 103, 53, 14, 110, 61, PAL.ashlarLight, 'ashlar');
+  g.box(113, 103, 53, 127, 110, 61, PAL.ashlarLight, 'ashlar');
+
+  // Impost moulding course at arch springline
+  g.box(0, 100, 0, 19, 106, 56, PAL.ashlarLight, 'ashlar');
+  g.box(108, 100, 0, 127, 106, 56, PAL.ashlarLight, 'ashlar');
+
+  // Deep semicircular stone arch barrel
+  fillArchSpanZ(g, 17, 110, 175, 104, 46, 0, 52, PAL.ashlarMain, 'ashlar');
+
+  // Clean proud keystone accent at arch crown
+  g.box(58, 148, 53, 69, 168, 57, PAL.travertineDeck, 'ashlar');
+
+  // Moulded terracotta frieze & projecting travertine cornice
+  g.box(0, 176, 0, 127, 181, 55, PAL.tileTerra, 'tile');
+  g.box(0, 182, 0, 127, 185, 60, PAL.travertineTrim, 'ashlar');
+  // Dry service walkway deck slab reaching full Z edge (z = 63)
+  g.box(0, 186, 0, 127, 191, 63, PAL.travertineDeck, 'ashlar');
+
+  if (options?.inspectGrid && !options._rootInspected) {
+    options._rootInspected = true;
+    options.inspectGrid(g, 'root');
   }
-
-  const frontStamp = wallFrame(g, 'front', 52);
-  steppedPier(frontStamp, { center: 10, base: 18, spring: 104, half: 6, stone: PAL.ashlarBase, trim: PAL.ashlarLight });
-  steppedPier(frontStamp, { center: 118, base: 18, spring: 104, half: 6, stone: PAL.ashlarBase, trim: PAL.ashlarLight });
-  archRing(frontStamp, {
-    center: 64,
-    spring: 104,
-    radius: 44,
-    thickness: 6,
-    depth: 3,
-    stone: PAL.ashlarMain,
-    joint: PAL.mortarJoint,
-    key: PAL.ashlarLight,
-  });
-
-  // Service walkway deck slab reaching full Z edge (z = 63)
-  g.box(0, 186, 0, 127, 191, 63, P.ashlarLight, 'ashlar');
-
-  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${id}_aqueduct_lower_half`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -509,46 +558,44 @@ function buildAqueductLowerHalf(P, options) {
 /**
  * Compact 8m Upper Aqueduct & Dry 3.0m x 2.0m Flume Half-Depth Bay (8m W x 10m H x 4m D = 128 x 160 x 64).
  */
-function buildAqueductUpperHalf(P, options) {
+function buildAqueductUpperHalf(options) {
   const g = new VoxelCraftGrid(128, 160, 64, {
     voxelSizeMeters: VS,
     materialKeys: MATERIAL_KEYS,
   });
 
-  g.box(0, 0, 56, 127, 16, 63, P.ashlarLight, 'ashlar');
-  g.box(0, 0, 0, 14, 95, 48, P.ashlarMain, 'ashlar');
-  g.box(113, 0, 0, 127, 95, 48, P.ashlarMain, 'ashlar');
-  const cx = 64;
-  const r = 48;
-  const r2 = r * r;
-  for (let x = 15; x <= 112; x += 1) {
-    const dx = x - cx;
-    const ay = 44 + Math.ceil(Math.sqrt(Math.max(0, r2 - dx * dx)));
-    if (ay <= 95) g.box(x, ay, 0, x, 95, 48, P.ashlarMain, 'ashlar');
+  // Service deck parapet wall & buttressed pier base
+  g.box(0, 0, 56, 127, 16, 63, PAL.travertineTrim, 'ashlar');
+  g.box(0, 0, 0, 14, 95, 48, PAL.ashlarMain, 'ashlar');
+  g.box(113, 0, 0, 127, 95, 48, PAL.ashlarMain, 'ashlar');
+  g.box(0, 0, 49, 12, 44, 53, PAL.stoneCap, 'stone');
+  g.box(115, 0, 49, 127, 44, 53, PAL.stoneCap, 'stone');
+  g.box(0, 40, 0, 17, 46, 54, PAL.ashlarLight, 'ashlar');
+  g.box(110, 40, 0, 127, 46, 54, PAL.ashlarLight, 'ashlar');
+
+  // Upper semicircular arcade
+  fillArchSpanZ(g, 15, 112, 95, 44, 48, 0, 48, PAL.ashlarMain, 'ashlar');
+
+  // Dry 3.0m x 2.0m travertine masonry flume (z = 0..23 open DRY channel, wall z = 24..39)
+  g.box(0, 96, 0, 127, 102, 52, PAL.stoneCove, 'stone');
+  // Dry trough floor
+  g.box(0, 103, 0, 127, 106, 23, PAL.travertineDeck, 'ashlar');
+  // Flume outer masonry walls
+  g.box(0, 103, 24, 127, 134, 39, PAL.ashlarMain, 'ashlar');
+  g.box(0, 135, 22, 127, 139, 44, PAL.travertineTrim, 'ashlar');
+  // Terracotta coping trim along top of flume
+  g.box(0, 140, 24, 127, 143, 38, PAL.tileRidge, 'tile');
+
+  // Forged iron service rail posts and top bar + brass lantern finial
+  g.box(62, 144, 40, 65, 156, 43, PAL.ironForged, 'iron');
+  g.box(0, 156, 41, 127, 159, 43, PAL.ironForged, 'iron');
+  g.box(0, 140, 40, 4, 156, 43, PAL.ironForged, 'iron');
+  g.box(123, 140, 40, 127, 156, 43, PAL.ironForged, 'iron');
+
+  if (options?.inspectGrid && !options._rootInspected) {
+    options._rootInspected = true;
+    options.inspectGrid(g, 'root');
   }
-
-  const frontStamp = wallFrame(g, 'front', 48);
-  archRing(frontStamp, {
-    center: 64,
-    spring: 44,
-    radius: 44,
-    thickness: 5,
-    depth: 3,
-    stone: PAL.ashlarMain,
-    joint: PAL.mortarJoint,
-    key: PAL.ashlarLight,
-  });
-
-  // Dry 3.0m x 2.0m masonry flume (z = 0..23 open dry channel, wall z = 24..39, y = 96..134 => world 18..20m)
-  g.box(0, 96, 0, 127, 102, 52, P.ashlarBase, 'ashlar');
-  g.box(0, 103, 24, 127, 134, 39, P.ashlarMain, 'ashlar');
-  g.box(0, 135, 22, 127, 139, 44, P.ashlarLight, 'ashlar');
-  for (let x = 16; x < 128; x += 32) {
-    g.box(x, 140, 41, x + 2, 158, 43, P.ironForged, 'iron');
-  }
-  g.box(0, 156, 41, 127, 159, 43, P.ironForged, 'iron');
-
-  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${id}_aqueduct_upper_half`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -558,34 +605,42 @@ function buildAqueductUpperHalf(P, options) {
 /**
  * Compact 8m South Track MC-05 East Cove Arch Bridge Half-Depth Bay (8m W x 12m H x 6m D = 128 x 192 x 96).
  */
-function buildCoveBridgeHalf(P, options) {
+function buildCoveBridgeHalf(options) {
   const g = new VoxelCraftGrid(128, 192, 96, {
     voxelSizeMeters: VS,
     materialKeys: MATERIAL_KEYS,
   });
 
-  g.box(0, 0, 0, 16, 26, 95, P.stoneCove, 'stone');
-  g.box(111, 0, 0, 127, 26, 95, P.stoneCove, 'stone');
-  g.box(0, 27, 0, 16, 152, 95, P.ashlarBase, 'ashlar');
-  g.box(111, 27, 0, 127, 152, 95, P.ashlarBase, 'ashlar');
+  // Grounded dark basalt/stone pier footing + cutwater
+  g.box(0, 0, 0, 18, 22, 95, PAL.stonePlinthDark, 'stone');
+  g.box(109, 0, 0, 127, 22, 95, PAL.stonePlinthDark, 'stone');
+  g.box(0, 23, 0, 16, 146, 91, PAL.ashlarBase, 'ashlar');
+  g.box(111, 23, 0, 127, 146, 91, PAL.ashlarBase, 'ashlar');
 
-  const cx = 64;
-  const springY = 82;
-  const r = 46;
-  const r2 = r * r;
-  for (let x = 17; x <= 110; x += 1) {
-    const dx = x - cx;
-    const ay = springY + Math.ceil(Math.sqrt(Math.max(0, r2 - dx * dx)));
-    if (ay <= 152) g.box(x, ay, 0, x, 152, 95, P.ashlarMain, 'ashlar');
+  // Cutwater pilaster projection
+  g.box(0, 23, 92, 13, 84, 95, PAL.stoneCap, 'stone');
+  g.box(114, 23, 92, 127, 84, 95, PAL.stoneCap, 'stone');
+  g.box(0, 78, 0, 19, 85, 95, PAL.ashlarLight, 'ashlar');
+  g.box(108, 78, 0, 127, 85, 95, PAL.ashlarLight, 'ashlar');
+
+  // Cove bridge arch barrel
+  fillArchSpanZ(g, 17, 110, 146, 82, 46, 0, 91, PAL.ashlarMain, 'ashlar');
+
+  // Terracotta accent frieze & projecting cornice
+  g.box(0, 147, 0, 127, 152, 93, PAL.tileTerra, 'tile');
+  // Strictly DRY weathered travertine carriageway deck (zero blue/cyan!)
+  g.box(0, 153, 0, 127, 158, 95, PAL.travertineDeck, 'ashlar');
+
+  // Outer stone parapet with coping & brass bridge lantern
+  g.box(0, 159, 84, 127, 172, 95, PAL.ashlarMain, 'ashlar');
+  g.box(0, 173, 82, 127, 176, 95, PAL.travertineTrim, 'ashlar');
+  g.box(61, 177, 87, 66, 185, 92, PAL.ironForged, 'iron');
+  g.box(60, 186, 86, 67, 191, 93, PAL.brassValve, 'brass');
+
+  if (options?.inspectGrid && !options._rootInspected) {
+    options._rootInspected = true;
+    options.inspectGrid(g, 'root');
   }
-
-  // Carriageway deck & outer stone parapet with brass bridge lantern
-  g.box(0, 153, 0, 127, 158, 95, P.ashlarLight, 'ashlar');
-  g.box(0, 159, 84, 127, 176, 95, P.ashlarMain, 'ashlar');
-  g.box(62, 177, 88, 66, 187, 92, P.ironForged, 'iron');
-  g.box(61, 187, 87, 67, 191, 93, P.brassValve, 'brass');
-
-  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
   return buildCraftAssetHandle(`${id}_cove_bridge_half`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -593,23 +648,71 @@ function buildCoveBridgeHalf(P, options) {
 }
 
 /**
- * Compact East Cove Dry Plunge Catch Basin Quadrant (8m W x 4m H x 6m D = 128 x 64 x 96).
+ * Stone transverse connector arch unifying North Aqueduct (Z: +8) and South Cove Bridge (Z: -4).
+ * 4m W x 12m H x 12m D = 64 x 192 x 192 -> keep compact at 3m W x 12m H x 12m D (48 x 192 x 192) or 2.5m W.
  */
-function buildCatchBasinHalf(P, options) {
+function buildTransverseConnector(options) {
+  const g = new VoxelCraftGrid(36, 168, 192, {
+    voxelSizeMeters: VS,
+    materialKeys: MATERIAL_KEYS,
+  });
+
+  // Grounded stone tie-piers seated flush against North (z=191) and South (z=0) tracks
+  g.box(0, 0, 0, 35, 22, 22, PAL.stonePlinthDark, 'stone');
+  g.box(0, 0, 169, 35, 22, 191, PAL.stonePlinthDark, 'stone');
+  g.box(0, 23, 0, 35, 148, 20, PAL.ashlarBase, 'ashlar');
+  g.box(0, 23, 171, 35, 148, 191, PAL.ashlarBase, 'ashlar');
+
+  // High transverse semicircular stone arch along Z connecting both tracks
+  const cz = 96;
+  const r = 74;
+  const r2 = r * r;
+  for (let z = 21; z <= 170; z += 3) {
+    const ze = Math.min(z + 2, 170);
+    const zm = (z + ze) * 0.5 - cz;
+    const ay = 74 + Math.ceil(Math.sqrt(Math.max(0, r2 - zm * zm)));
+    if (ay <= 148) g.box(0, ay, z, 35, 148, ze, PAL.ashlarMain, 'ashlar');
+  }
+
+  // Dry stone inspection catwalk slab with timber cross-ties and iron guardrails
+  g.box(0, 149, 0, 35, 154, 191, PAL.travertineDeck, 'ashlar');
+  g.box(0, 145, 0, 35, 148, 191, PAL.timberBeam, 'timber');
+  g.box(0, 155, 0, 3, 167, 191, PAL.ashlarLight, 'ashlar');
+  g.box(32, 155, 0, 35, 167, 191, PAL.ashlarLight, 'ashlar');
+
+  if (options?.inspectGrid && !options._rootInspected) {
+    options._rootInspected = true;
+    options.inspectGrid(g, 'root');
+  }
+  return buildCraftAssetHandle(`${id}_transverse_connector`, g, {
+    lodLevel: options.lodLevel ?? 0,
+    pivotOrigin: 'feet_bottom_center',
+  });
+}
+
+/**
+ * Compact East Cove Dry Plunge Catch Basin Half (8m W x 4m H x 6m D = 128 x 64 x 96).
+ */
+function buildCatchBasinHalf(options) {
   const g = new VoxelCraftGrid(128, 64, 96, {
     voxelSizeMeters: VS,
     materialKeys: MATERIAL_KEYS,
   });
 
-  // Dry plunge basin apron (rim y = 40 => spillRimY = 2.5m, zero static water voxels)
-  g.box(0, 0, 0, 127, 8, 95, P.stoneCove, 'stone');
-  g.box(0, 9, 76, 127, 40, 95, P.ashlarBase, 'ashlar');
-  g.box(108, 9, 0, 127, 40, 75, P.ashlarBase, 'ashlar');
+  // Dry plunge basin apron (rim y = 40 => spillRimY = 2.5m, strictly dry weathered stone)
+  g.box(0, 0, 0, 127, 8, 95, PAL.stoneCove, 'stone');
+  g.box(0, 9, 0, 127, 10, 75, PAL.travertineDeck, 'ashlar');
+  g.box(0, 9, 76, 127, 40, 95, PAL.ashlarBase, 'ashlar');
+  g.box(108, 9, 0, 127, 40, 75, PAL.ashlarBase, 'ashlar');
   // East sea outflow culvert notch
   g.clearBox(108, 12, 0, 127, 34, 28);
-  g.box(108, 41, 78, 124, 56, 92, P.ashlarLight, 'ashlar');
+  g.box(108, 41, 78, 124, 56, 92, PAL.travertineTrim, 'ashlar');
+  g.box(112, 57, 82, 120, 62, 88, PAL.brassValve, 'brass');
 
-  if (options?.inspectGrid && !options._rootInspected) { options._rootInspected = true; options.inspectGrid(g, 'root'); }
+  if (options?.inspectGrid && !options._rootInspected) {
+    options._rootInspected = true;
+    options.inspectGrid(g, 'root');
+  }
   return buildCraftAssetHandle(`${id}_catch_basin_half`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
@@ -641,19 +744,19 @@ function computeAssembledBounds(parts) {
 }
 
 export function buildVisual(ctx = {}) {
-  const options = (ctx && typeof ctx === 'object') ? { ...ctx, _rootInspected: false } : { _rootInspected: false };
+  const options = ctx && typeof ctx === 'object' ? { ...ctx, _rootInspected: false } : { _rootInspected: false };
   const layout = options.layout ?? null;
-  const P = makePainters();
 
-  // Build 4 compact templates once (<1s total) and tile across exact 160m x 32m x 22m envelope
-  const aqLowPos = buildAqueductLowerHalf(P, options);
+  // Build 5 compact templates once (<1s total) and tile across exact 160m x 32m x 22m envelope
+  const aqLowPos = buildAqueductLowerHalf(options);
   const aqLowNeg = cloneHandle(aqLowPos, `${id}_aq_low_neg`, false, true);
-  const aqUpPos = buildAqueductUpperHalf(P, options);
+  const aqUpPos = buildAqueductUpperHalf(options);
   const aqUpNeg = cloneHandle(aqUpPos, `${id}_aq_up_neg`, false, true);
-  const brPos = buildCoveBridgeHalf(P, options);
+  const brPos = buildCoveBridgeHalf(options);
   const brNeg = cloneHandle(brPos, `${id}_br_neg`, false, true);
-  const basinPos = buildCatchBasinHalf(P, options);
+  const basinPos = buildCatchBasinHalf(options);
   const basinNeg = cloneHandle(basinPos, `${id}_basin_neg`, false, true);
+  const connArch = buildTransverseConnector(options);
 
   const specs = [];
   // 20 x 8m bays along X: centers at -76, -68, ..., +76 (covers exact X: -80..+80)
@@ -703,6 +806,15 @@ export function buildVisual(ctx = {}) {
         name: `catch_basin_n_${i}`,
         localOffset: [cx, 0, -13],
         handle: i === 18 ? cloneHandle(basinNeg, `${id}_cbn_${i}`, true, false) : basinNeg,
+      });
+    }
+
+    // Transverse stone connector arches unifying North & South viaducts every 4th pier station (Z: -4..+8, center z = +2)
+    if (i > 0 && i % 4 === 0 && i < 18) {
+      specs.push({
+        name: `connector_arch_${i}`,
+        localOffset: [cx - 4.0, 0, 2],
+        handle: i === 4 ? connArch : cloneHandle(connArch, `${id}_conn_${i}`, false, false),
       });
     }
   }
@@ -757,6 +869,8 @@ export function buildVisual(ctx = {}) {
       voxelSizeMeters: VS,
       buildingMeta,
       megacity,
+      plinth,
+      slopeBearing,
       interiorMeta,
     },
     dispose() {
@@ -783,6 +897,8 @@ export function buildVisual(ctx = {}) {
     }),
     buildingMeta,
     megacity,
+    plinth,
+    slopeBearing,
     roomKit,
     fluidContainers,
     fluidSources,
@@ -812,6 +928,8 @@ export const entry = Object.freeze({
   entryId,
   category,
   bounds,
+  plinth,
+  slopeBearing,
   buildingMeta,
   roomKit,
   fluidContainers,

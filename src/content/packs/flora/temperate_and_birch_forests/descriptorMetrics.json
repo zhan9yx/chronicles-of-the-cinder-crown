@@ -4,7 +4,7 @@
   "rows": [
     {
       "id": "c10_bir_amber_barberry_thicket",
-      "inputDigest": "07caf3abb4470f8d757341c12bded9bd089554f97d1f811f9b05626a4a92c9e8",
+      "inputDigest": "fe536ab73890c695ab0efbaa01757772970b4d822d306e3f6d380ad785fc3d29",
       "metrics": {
         "bounds": {
           "min": {
@@ -72,7 +72,7 @@
     },
     {
       "id": "c10_bir_bluebell_meadow_tuft",
-      "inputDigest": "078f45c2b40ce7938379ca36acbd110fbb680544daff239e027b8b3eb35f1a85",
+      "inputDigest": "6ab44bdc7c2ad4f1fd01d28f4aefa184c028d98f45ef6034807bcaa4cd5e82bd",
       "metrics": {
         "bounds": {
           "min": {
@@ -140,7 +140,7 @@
     },
     {
       "id": "c10_bir_blueberry_fruiting_bush",
-      "inputDigest": "aa342bd7a0683831058dd0c0d560854d916528b4f3c7cd237597aeb87f22d642",
+      "inputDigest": "4ff4ab3746268a4b52b80e81513c3907f777c8bbe455a67c439e1e2f202400b4",
       "metrics": {
         "bounds": {
           "min": {
@@ -208,7 +208,7 @@
     },
     {
       "id": "c10_bir_broadleaf_wood_fern_clump",
-      "inputDigest": "df2dd799049ddd5810aaa7abcfce3bb6d35d0589d3d2b378cd61f175c5cef0ec",
+      "inputDigest": "bf851ef1dce5061f42da3ff3bfad76e6d5376429f4e6a1f30b83f6f9b54c587c",
       "metrics": {
         "bounds": {
           "min": {
@@ -276,7 +276,7 @@
     },
     {
       "id": "c10_bir_buttress_giant_whitebirch",
-      "inputDigest": "f44759497f5d28fa342ee3d9a58051120bddbc7ee494c0da31b2731aa968d65b",
+      "inputDigest": "98997ad7630f499ba9099c908526329d4e8cf195b0f881bd1686017a9bb48d12",
       "metrics": {
         "bounds": {
           "min": {
@@ -344,7 +344,7 @@
     },
     {
       "id": "c10_bir_clover_wildflower_sward",
-      "inputDigest": "6b55629bf46c78095f338982318b3cde0c432579e7c55552943d747d21bd9989",
+      "inputDigest": "e8382518ee3ddb0cac588d6891eb70463152101458f939085de2b851b6d0664f",
       "metrics": {
         "bounds": {
           "min": {
@@ -412,7 +412,7 @@
     },
     {
       "id": "c10_bir_creekbank_sweetflag_clump",
-      "inputDigest": "1a2ad11e02ebeeb26625da8bd1beebbbac6a942bfa0193a954af14f677958a7a",
+      "inputDigest": "2eedc09ff9c79944862507213b622dce0175866e1f88bdf1e3b624eb3ffc9b3c",
       "metrics": {
         "bounds": {
           "min": {
@@ -480,7 +480,7 @@
     },
     {
       "id": "c10_bir_crimson_five_lobe_maple",
-      "inputDigest": "0332a4361d01ab2a7d9c0fa481497397c82d48f26b7fc0417210b50b4a0085b9",
+      "inputDigest": "c2edb05a9a85f98b49720020e43295894a35c2cd32afc8fab71b6458f993f7c4",
       "metrics": {
         "bounds": {
           "min": {
@@ -548,7 +548,7 @@
     },
     {
       "id": "c10_bir_fiddlehead_plume_fern",
-      "inputDigest": "da423791dc423a84a85938f31830d6563e94d539ed1b3130910fb35b35c04c00",
+      "inputDigest": "93589e247a0c5606648bee5731dea7796a7f109cb80ee733c04430be1759b8e3",
       "metrics": {
         "bounds": {
           "min": {
@@ -616,7 +616,7 @@
     },
     {
       "id": "c10_bir_forest_floor_moss_boulder",
-      "inputDigest": "5c8646cc035b065b2225e402034f651615dbd90ddd0a1bbf7bbe4187cf8b80dd",
+      "inputDigest": "fa8974e43444e256593777842cf2c2c4d6ab2bdc0a4076bfb6ef10ef8432a9a9",
       "metrics": {
         "bounds": {
           "min": {
@@ -684,7 +684,7 @@
     },
     {
       "id": "c10_bir_fruited_wild_cherry_tree",
-      "inputDigest": "dca5e2a3da7fff6b1fa78e71fe0438de9541000900f1b2911e4e6d75142c8b6a",
+      "inputDigest": "0846b3cd209d65bc627cf732a03ad7b9eaf437bdc068dac5c474d25353e929b5",
       "metrics": {
         "bounds": {
           "min": {
@@ -752,7 +752,7 @@
     },
     {
       "id": "c10_bir_fungi_rotting_wood_stump",
-      "inputDigest": "018e64b6fa0907b3990e2d178ad3882df25e2d02a1652d0a7662c11b49248a1c",
+      "inputDigest": "462ac79c8752e05420e0f8ddf3986feb6d0b5a2490c02cf24f03bff697e15eaf",
       "metrics": {
         "bounds": {
           "min": {
@@ -820,7 +820,7 @@
     },
     {
       "id": "c10_bir_glade_white_daisy_patch",
-      "inputDigest": "0bc62d797a434f9d3fccaa4f1508ac42cba8784b5b04a3180037427ff5722ca4",
+      "inputDigest": "8fc94bc69b39ecd762184b0dde7b85e7e039116cc03668696d6509968c12978f",
       "metrics": {
         "bounds": {
           "min": {
@@ -888,7 +888,7 @@
     },
     {
       "id": "c10_bir_golden_autumn_sugar_maple",
-      "inputDigest": "5aaddc602bcabd277a29634392c7b4054ba783dea4ce277b9bc729ab50020a2f",
+      "inputDigest": "a4e55e1e052ccce86d35efd1a640de64b0030ebdf3127516a335e6d80273e686",
       "metrics": {
         "bounds": {
           "min": {
@@ -956,7 +956,7 @@
     },
     {
       "id": "c10_bir_hazelnut_broadleaf_shrub",
-      "inputDigest": "4678a3bee8e3434f321e884cff3eaca35de97124bed0b7973944209bb163a379",
+      "inputDigest": "4cf2f00c06906604dc115f8061c95b53574cda6059a6248f65f76ef79585c0f2",
       "metrics": {
         "bounds": {
           "min": {
@@ -1024,7 +1024,7 @@
     },
     {
       "id": "c10_bir_hydrangea_bloom_shrub",
-      "inputDigest": "12b85ba793f018c45f27366812731b6f1106d08d5fdfb928ec1b704cfa6136b4",
+      "inputDigest": "eb8bec810bd5cbcaa709963ac70c13daf73cf85d9912a3829e7b14c561da8742",
       "metrics": {
         "bounds": {
           "min": {
@@ -1092,7 +1092,7 @@
     },
     {
       "id": "c10_bir_ivy_wrapped_tree_stump",
-      "inputDigest": "29c083ef2687a700e9402445b875e2f84ffd8a08111b3d291e746a0679381e16",
+      "inputDigest": "e7b38d7133f7f758e43fc56864efd4e47c773fd385d716c46092f75ea3e38874",
       "metrics": {
         "bounds": {
           "min": {
@@ -1160,7 +1160,7 @@
     },
     {
       "id": "c10_bir_leaf_litter_seedpod_mat",
-      "inputDigest": "d2083e9c0810128fa9a65ae7eacc58356c0deb37e08c7f50dcff70ad7c6f53e7",
+      "inputDigest": "956e595d80cd7e7f50ead84d5b02f1c3c62197805fb550047b0e93efa72a3824",
       "metrics": {
         "bounds": {
           "min": {
@@ -1228,7 +1228,7 @@
     },
     {
       "id": "c10_bir_marigold_dandelion_tuft",
-      "inputDigest": "e349882881429c3b6ec423ead98fae71fa27a2fec43fc08d125561cb401701b6",
+      "inputDigest": "6168e18e002995c48e18443c2f127fc437b897925b264aef60b6fbb3185f199f",
       "metrics": {
         "bounds": {
           "min": {
@@ -1296,7 +1296,7 @@
     },
     {
       "id": "c10_bir_mossy_fallen_birch_log",
-      "inputDigest": "ef3aaf298fbf86845368d3f8bc7a90057656745aad07cd0b3f619fd342087d4f",
+      "inputDigest": "d29add836f630c5b797f87d4115f2f62e879c563d2e112d1c72c967312d92e7d",
       "metrics": {
         "bounds": {
           "min": {
@@ -1364,7 +1364,7 @@
     },
     {
       "id": "c10_bir_mossy_old_beech_tree",
-      "inputDigest": "e1b01bdc813ec96f07dc5dbcdfa3302f8eb63ea70c56b97533f050c001dd2ccc",
+      "inputDigest": "f6f1daf30ace3231c6df6a82b46f6e03e0af97c963c9b01eedca2a85ccf02f54",
       "metrics": {
         "bounds": {
           "min": {
@@ -1432,7 +1432,7 @@
     },
     {
       "id": "c10_bir_mottled_saxifrage_rosette",
-      "inputDigest": "b034660abdd7deaf1195c343eeb3a2c3d2232a0ca4566b2b94542173c51e6c21",
+      "inputDigest": "47a5986e9aa0333b29bd7f633787f3143d647aa25c7f13655dc97b714947754d",
       "metrics": {
         "bounds": {
           "min": {
@@ -1500,7 +1500,7 @@
     },
     {
       "id": "c10_bir_purple_elderberry_thicket",
-      "inputDigest": "6ec2eb3e2c7f9266c5dc7a10a75397c7bf140708555c892b11bb57b0584e28f0",
+      "inputDigest": "9ac8a75d2e3cb6246ec0cd1592bac6c94ef6552cf916605488e1e392859879d5",
       "metrics": {
         "bounds": {
           "min": {
@@ -1568,7 +1568,7 @@
     },
     {
       "id": "c10_bir_red_twig_dogwood_shrub",
-      "inputDigest": "a4807af4bcb1506ae2e860475005b42df31d157383d635396c4fb1fa2cb16912",
+      "inputDigest": "013a83586b20751c77846db12b758f57f069b8d1397dff20193de7f961aedf48",
       "metrics": {
         "bounds": {
           "min": {
@@ -1636,7 +1636,7 @@
     },
     {
       "id": "c10_bir_tiered_canopy_ancient_oak",
-      "inputDigest": "af33ae8b57eb0dedaebac88db65bb38d38973340655de45799ddf80baa1c4817",
+      "inputDigest": "67c778ab96249b4023b4cfe1297f2ea45af4aac6b632713f9cce637447bee2a7",
       "metrics": {
         "bounds": {
           "min": {
@@ -1704,7 +1704,7 @@
     },
     {
       "id": "c10_bir_towering_silver_poplar",
-      "inputDigest": "b4e82fa41b130bb8801feac1e9767919bd5fc458ad444ba80948a9a361ae1be0",
+      "inputDigest": "dac24284850fa91fa019b82de819e78f5794760a0c1be0428e23fbc7e27efe8f",
       "metrics": {
         "bounds": {
           "min": {
@@ -1772,7 +1772,7 @@
     },
     {
       "id": "c10_bir_twin_trunk_silverbirch",
-      "inputDigest": "9d7e97735581b3e7dfe791b4eb3f303760a1a61713e7ea6d5704f3c07fef33c5",
+      "inputDigest": "031284f312df45ab2f0024a74e8a06ce12b17ec292548fb28e8ac55028aaebc5",
       "metrics": {
         "bounds": {
           "min": {
@@ -1840,7 +1840,7 @@
     },
     {
       "id": "c10_bir_verdant_tulip_poplar",
-      "inputDigest": "291cfe1c93ef71e0634a2b395569af2cc71cdc4dd3fb8531efe9f3f52ee1e65c",
+      "inputDigest": "4f906d986d5993a7b40c2cd278adc6299a61c3714c9b4b416e39639fe71a0af1",
       "metrics": {
         "bounds": {
           "min": {
@@ -1908,7 +1908,7 @@
     },
     {
       "id": "c10_bir_viburnum_white_bloom_shrub",
-      "inputDigest": "8774aef06f042854277f6312fca9b66d8671fd98aa4c6215e623e6e138a3a453",
+      "inputDigest": "c786a9123338f18e1a9766088582e5423e1bcfd68b16c9322d760f09b91a8bfd",
       "metrics": {
         "bounds": {
           "min": {
@@ -1976,7 +1976,7 @@
     },
     {
       "id": "c10_bir_vine_draped_ancient_elm",
-      "inputDigest": "3ab5dd5d73976151821805d1277d83b70aee05a9b2e70374b7a2dd383bf9a889",
+      "inputDigest": "da31fbcfc8c2225a013f82da590f0f2eb55a6d07d68849061ac141bbace8a13e",
       "metrics": {
         "bounds": {
           "min": {
@@ -2044,7 +2044,7 @@
     },
     {
       "id": "c10_bir_waterside_weeping_willow",
-      "inputDigest": "6b4e3424a5bba399632dbbd1483a62240ae8c2aa7d5b4fff1d4143305a9299cb",
+      "inputDigest": "92e17020ffa30c7efd0c14d96ef579727dee305fab03d37fa291bb2918dc279c",
       "metrics": {
         "bounds": {
           "min": {
@@ -2112,7 +2112,7 @@
     },
     {
       "id": "c10_bir_whitebirch_sapling_thicket",
-      "inputDigest": "80da1026fb2c1cc71aa54243f8530a4851a94f0321040812bb97c89bf80ba914",
+      "inputDigest": "f1f4e65f5a5b05b940d498b8e8108caa612ed69ed62e18a5d6a9b830973c7b84",
       "metrics": {
         "bounds": {
           "min": {
@@ -2180,7 +2180,7 @@
     },
     {
       "id": "c10_bir_wild_briar_rose_hedge",
-      "inputDigest": "3ca861e7da9f0f8c7127b22ae395954868518bd55b154eb3d9c0bc9666871525",
+      "inputDigest": "424a3ab6765c90ab5f5cfa1039254f9710e652186c8edf72348f08c40ba3d181",
       "metrics": {
         "bounds": {
           "min": {
@@ -2248,7 +2248,7 @@
     },
     {
       "id": "c10_bir_witch_hazel_flower_clump",
-      "inputDigest": "3d33e5946cfd099620521eb28ae16b84073435584c9b7e6a0b580ad242f63b84",
+      "inputDigest": "6380c282bd938b2d26b10ce1927c25b53bfcab3019b99779b6602779f79dcd2a",
       "metrics": {
         "bounds": {
           "min": {
@@ -2316,7 +2316,7 @@
     },
     {
       "id": "c10_bir_woodedge_crooked_locust",
-      "inputDigest": "9d33a7d88810b5482d4dc72f333579ba4101749cc658eb880cb4ef179452adf7",
+      "inputDigest": "d26cf7435a475b91371d0f64f5e594d2f3f08de18108b39750d3b60aa0063116",
       "metrics": {
         "bounds": {
           "min": {
@@ -2384,7 +2384,7 @@
     },
     {
       "id": "c10_bir_woodshade_honeysuckle_bush",
-      "inputDigest": "144dc758a8a9150734ad72a09e6d9111da9de70cf5379bdd466635a8ca40d719",
+      "inputDigest": "bb78a3bcc4e56aceec4626bc4d22d804fa01bf1d8920bbdba9c45c1411dc8865",
       "metrics": {
         "bounds": {
           "min": {

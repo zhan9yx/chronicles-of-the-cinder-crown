@@ -745,26 +745,57 @@ function buildIrrigatedRicePaddyV3(id, ctx) {
     wallTopY: 14,
   });
 
-  const mudBund = dualTonePaint('ashlar', 0x5c4e3d, 'thatch', 0x4f6b32, 4);
-  const bamboo = dualTonePaint('thatch', 0x7aa346, 'thatch', 0x9ec25e, 4);
+  const mudBund = paint('ashlar', 0x5c4b3a);
+  const mudBundDark = paint('ashlar', 0x47392b);
+  const bundGrass = paint('thatch', 0x4f6e30);
+  const bundMoss = paint('thatch', 0x678a3e);
+  const bamboo = paint('thatch', 0x7aa346);
   const timber = paint('timber', 0x5e3e24);
-  const riceBlade = dualTonePaint('thatch', 0x3d8c34, 'thatch', 0x5eb344, 2);
-  const ricePanicle = paint('thatch', 0xc9cf4e);
+  const riceBlade = paint('thatch', 0x3f8a33);
+  const riceBladeSun = paint('thatch', 0x63ad42);
+  const ricePanicle = paint('thatch', 0xe5b93c);
+  const ricePanicleDark = paint('thatch', 0xc29327);
   const redCloth = paint('silk', 0xd93829);
 
   // Two-stepped dry terraced paddy container shells (ZERO static baked water; filled at runtime by physics fluid engine)
-  const mudFloor = dualTonePaint('ashlar', 0x4a3d2f, 'ashlar', 0x594a39, 4);
-  g.box(10, 14, 10, 72, 24, 109, mudBund);
+  const mudFloor = paint('ashlar', 0x46392c);
+  const mudRidge = paint('ashlar', 0x574736);
+  g.box(10, 14, 10, 72, 23, 109, mudBund);
   g.clearBox(15, 18, 15, 67, 25, 104);
   g.box(15, 16, 15, 67, 17, 104, mudFloor);
+  for (let rz = 20; rz <= 99; rz += 11) {
+    g.box(16, 17, rz, 66, 17, rz + 2, mudRidge);
+  }
 
   g.box(72, 12, 10, 135, 17, 109, mudBund);
-  g.clearBox(74, 12, 15, 130, 18, 104);
+  g.clearBox(74, 12, 15, 130, 19, 104);
   g.box(74, 10, 15, 130, 11, 104, mudFloor);
+  for (let rz = 20; rz <= 99; rz += 11) {
+    g.box(75, 11, rz, 129, 11, rz + 2, mudRidge);
+  }
+
+  // Organic grassy cap along outer & divider mud bund rims (eliminates flat checkerboard walls)
+  for (let z = 10; z <= 109; z++) {
+    for (let x = 10; x <= 135; x++) {
+      const onUpperRim = (x >= 10 && x <= 72 && z >= 10 && z <= 109) && (x <= 14 || x >= 68 || z <= 14 || z >= 105);
+      const onLowerRim = (x >= 72 && x <= 135 && z >= 10 && z <= 109) && (x >= 131 || z <= 14 || z >= 105);
+      if (onUpperRim) {
+        const yTop = 23 + (((Math.sin(x * 0.25 + z * 0.2) * 0.5 + 0.5) > 0.6) ? 1 : 0);
+        g.set(x, yTop, z, ((x + z) % 5 === 0) ? bundMoss(x, yTop, z) : bundGrass(x, yTop, z), 1);
+      } else if (onLowerRim) {
+        const yTop = 17 + (((Math.sin(x * 0.22 + z * 0.28) * 0.5 + 0.5) > 0.65) ? 1 : 0);
+        g.set(x, yTop, z, ((x + z) % 5 === 0) ? bundMoss(x, yTop, z) : bundGrass(x, yTop, z), 1);
+      }
+      if ((onUpperRim || onLowerRim) && ((x * 3 + z * 7) % 11 === 0)) {
+        const yBase = onUpperRim ? 16 : 12;
+        g.set(x, yBase, z, mudBundDark(x, yBase, z), 1);
+      }
+    }
+  }
 
   // Dry stone spillway notch connecting upper terrace into lower terrace (x = 67..76, z = 54..66)
   g.box(67, 15, 53, 75, 21, 67, paint('ashlar', 0x6d7785));
-  g.clearBox(67, 18, 56, 75, 22, 64);
+  g.clearBox(67, 18, 56, 75, 24, 64);
 
   // Elevated dry split-bamboo irrigation flume on A-frame posts (x = 6..26, y = 15..52) + tall bamboo water-gauge streamer pole (y = 15..70)
   g.box(10, 15, 48, 14, 50, 52, timber);
@@ -779,24 +810,26 @@ function buildIrrigatedRicePaddyV3(id, ctx) {
   g.box(12, 24, 20, 15, 70, 23, bamboo);
   drape(g, 14, 7, (u, v) => [14 + u, 62 + v, 21 + Math.round(Math.sin(u * 0.35) * 2)], redCloth);
 
-  // Lush heading rice clumps seated firmly in the dry mud floor of both terraces (zero floating)
+  // Lush tufted rice clumps with gracefully arching golden grain panicles seated in the dry mud floor
   const plantRiceGrid = (x0, x1, floorY, topBaseY) => {
-    for (let rx = x0; rx <= x1; rx += 10) {
+    for (let rx = x0; rx <= x1; rx += 11) {
       for (let rz = 22; rz <= 98; rz += 11) {
-        const h = topBaseY + 21 + ((rx + rz) % 5);
-        for (const [dx, dz] of [[-3, -2], [3, -2], [-2, 3], [3, 3], [0, 0]]) {
-          sweepTaper(g, [[rx, floorY, rz], [rx + dx, h, rz + dz]], 1.1, 0.8, riceBlade);
+        const h = topBaseY + 20 + ((rx + rz) % 5);
+        for (const [dx, dz] of [[-4, -3], [4, -2], [-3, 4], [4, 3], [0, -4], [0, 4]]) {
+          sweepTaper(g, [[rx, floorY, rz], [rx + dx * 0.6, h - 5, rz + dz * 0.6], [rx + dx * 1.15, h - 2, rz + dz * 1.15]], 1.0, 0.55, ((dx + dz) % 2 === 0) ? riceBladeSun : riceBlade);
         }
-        sweepTaper(g, [[rx, h - 3, rz], [rx + 4, h + 3, rz + 2], [rx + 6, h + 1, rz + 3]], 1.2, 0.9, ricePanicle);
+        // Two arching drooping golden rice panicles bowing outward and downward
+        sweepTaper(g, [[rx, floorY + 2, rz], [rx + 1.5, h + 1, rz + 0.5], [rx + 4.5, h + 3, rz + 2], [rx + 6.8, h - 1, rz + 3.2]], 0.9, 0.85, ricePanicle);
+        sweepTaper(g, [[rx, floorY + 2, rz], [rx - 1.5, h, rz + 1.5], [rx - 3.8, h + 2, rz + 3.2], [rx - 5.2, h - 2, rz + 4.5]], 0.85, 0.75, ricePanicleDark);
       }
     }
   };
-  plantRiceGrid(22, 62, 17, 21);
-  plantRiceGrid(82, 124, 11, 14);
+  plantRiceGrid(22, 61, 17, 21);
+  plantRiceGrid(83, 123, 11, 14);
 
   _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
     if (r > 155 && gr < 90 && b < 80 && y > 55) return 'cloth';
-    if (r > 160 && gr > 135 && b < 95 && y > 14) return 'crop_grain';
+    if (r > 160 && gr > 125 && b < 95 && y > 14) return 'crop_grain';
     if (gr > r + 8 && gr > b + 6) return 'foliage';
     if (r > gr + 16 && r > 85 && b < 80 && y > 12) return 'timber';
     if (Math.abs(r - gr) < 16 && Math.abs(gr - b) < 16 && r > 80) return 'stone';
@@ -808,6 +841,9 @@ function buildIrrigatedRicePaddyV3(id, ctx) {
       id: 'upper_paddy_basin',
       kind: 'terraced_paddy_basin',
       fluidType: 'water',
+      closedShell: true,
+      initialVolumeLiters: 0,
+      initialMass: 0,
       bounds: Object.freeze({ min: [-1.45, 0.45, -1.125], max: [-0.15, 0.6, 1.1] }),
       fillRatioDefault: 0,
       dryShell: true,
@@ -816,6 +852,9 @@ function buildIrrigatedRicePaddyV3(id, ctx) {
       id: 'lower_paddy_basin',
       kind: 'terraced_paddy_basin',
       fluidType: 'water',
+      closedShell: true,
+      initialVolumeLiters: 0,
+      initialMass: 0,
       bounds: Object.freeze({ min: [0.025, 0.3, -1.125], max: [1.425, 0.425, 1.1] }),
       fillRatioDefault: 0,
       dryShell: true,
@@ -836,7 +875,7 @@ function buildIrrigatedRicePaddyV3(id, ctx) {
   return handle;
 }
 
-// 10. c10_frm_cucumber_bamboo_trellis (黄瓜竹架畦, vs = 0.024m, tight Y >= 92)
+// 10. c10_frm_cucumber_bamboo_trellis (黄瓜竹架畦, vs = 0.024m, articulated bamboo nodes, diagonal vines, scalloped leaves & hanging cucumbers)
 function buildCucumberBambooTrellisV3(id, ctx) {
   const g = grid(144, 100, 112, 0.024);
   sculptTerracedStonePlotBase(g, {
@@ -845,64 +884,155 @@ function buildCucumberBambooTrellisV3(id, ctx) {
   });
 
   const mulch = dualTonePaint('thatch', 0xb89352, 'thatch', 0x9e7b3e, 3);
-  const bambooPole = dualTonePaint('thatch', 0x78a142, 'thatch', 0x99bf5a, 4);
-  const hempLash = paint('timber', 0x4f3520);
-  const vineLeaf = dualTonePaint('thatch', 0x2e7d32, 'thatch', 0x4ea33b, 2);
-  const cukeSkin = dualTonePaint('glaze', 0x1e5e2a, 'thatch', 0x358238, 2);
+  const bambooPole = dualTonePaint('thatch', 0x86ad48, 'thatch', 0xa6c860, 4);
+  const bambooNode = paint('timber', 0x5c752b);
+  const hempLash = paint('timber', 0x523620);
+  const hempHighlight = paint('thatch', 0x8c633b);
+  const vineStem = paint('timber', 0x3b6e29);
+  const leafDark = paint('thatch', 0x265e24);
+  const leafMid = paint('thatch', 0x3c8233);
+  const leafSun = paint('thatch', 0x5ca341);
+  const cukeDark = paint('glaze', 0x194d21);
+  const cukeMid = paint('glaze', 0x2c7830);
+  const cukeRidge = paint('thatch', 0x4b9940);
   const blossom = paint('silk', 0xfacc15);
   const basket = paint('thatch', 0xc99c52);
 
+  // Articulated bamboo pole segment with raised culm node rings every ~11 voxels
+  const buildBambooPole = (pts, r0, r1, nodeInterval = 11) => {
+    for (let i = 1; i < pts.length; i += 1) {
+      const a = pts[i - 1];
+      const b = pts[i];
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+      const steps = Math.max(2, Math.ceil(len * 1.25));
+      for (let s = 0; s <= steps; s += 1) {
+        const u = s / steps;
+        const gt = (i - 1 + u) / (pts.length - 1);
+        const r = Math.max(0.95, r0 + (r1 - r0) * gt);
+        const px = a[0] + (b[0] - a[0]) * u;
+        const py = a[1] + (b[1] - a[1]) * u;
+        const pz = a[2] + (b[2] - a[2]) * u;
+        const distAlong = u * len;
+        const isNode = distAlong > 3 && Math.abs((distAlong % nodeInterval) - 0.5) < 0.9;
+        if (isNode) {
+          g.ellipsoid(px, py, pz, r + 0.55, r + 0.45, r + 0.55, bambooNode, 'bamboo');
+        } else {
+          g.ellipsoid(px, py, pz, r, r, r, bambooPole, 'bamboo');
+        }
+      }
+    }
+  };
+
+  // Broad scalloped multi-lobed cucumber leaf tuft (3-5 flat angled lobes, never a plain sphere)
+  const stampScallopedLeaf = (cx, cy, cz, dirZ, scale = 1.0, seed = 0) => {
+    const tilt = dirZ * 0.45;
+    const lobeAngles = [-1.05, -0.5, 0, 0.5, 1.05];
+    for (let l = 0; l < lobeAngles.length; l += 1) {
+      const ang = lobeAngles[l] + Math.sin(seed * 1.7) * 0.14;
+      const reach = (l === 2 ? 4.8 : l === 1 || l === 3 ? 3.8 : 2.6) * scale;
+      const lx = cx + Math.sin(ang) * reach;
+      const ly = cy + Math.cos(ang) * reach * 0.65 - 1.2;
+      const lz = cz + dirZ * (1.2 + Math.abs(Math.cos(ang)) * 1.6) + tilt;
+      const col = l === 2 ? leafSun : l === 1 || l === 3 ? leafMid : leafDark;
+      g.ellipsoid(lx, ly, lz, 2.0 * scale, 1.3 * scale, 1.25 * scale, col, 'foliage');
+    }
+    // Center vein stem anchoring leaf back toward trellis
+    g.ellipsoid(cx, cy - 0.5, cz - dirZ * 0.5, 1.1, 1.0, 1.1, vineStem, 'foliage');
+  };
+
+  // Distinct slightly curved, elongated, ridged hanging green cucumber pod with yellow blossom end
+  const stampCucumber = (tx, ty, tz, len, swayX = 1) => {
+    const segs = Math.max(8, Math.round(len * 1.2));
+    for (let s = 0; s <= segs; s += 1) {
+      const u = s / segs;
+      const curve = Math.sin(u * Math.PI) * 1.6 * swayX;
+      const px = tx + curve;
+      const py = ty - u * len;
+      const pz = tz + Math.sin(u * Math.PI * 0.8) * 0.6;
+      // Plump tapered silhouette (narrow stem end, fuller mid, rounded tip)
+      const r = u < 0.12 ? 1.1 : u > 0.88 ? 1.35 : 1.75 + Math.sin(u * Math.PI) * 0.45;
+      const col = s % 3 === 0 ? cukeDark : s % 3 === 1 ? cukeMid : cukeRidge;
+      g.ellipsoid(px, py, pz, r, 1.15, r, col, 'foliage');
+    }
+    // Tiny stem hook attaching cucumber cleanly to rail/vine
+    g.box(Math.round(tx - 1), Math.round(ty), Math.round(tz - 1), Math.round(tx + 1), Math.round(ty + 3), Math.round(tz + 1), vineStem, 'foliage');
+    // Yellow cucumber blossom remnant at hanging bottom tip
+    g.ellipsoid(tx, ty - len - 1.2, tz + 0.5, 1.35, 1.0, 1.35, blossom, 'blossom');
+  };
+
   // Twin straw-mulched planting ridges flanking central bluestone stepping path (y = 13..18)
-  g.box(14, 13, 18, 128, 18, 40, mulch);
-  g.box(14, 13, 72, 128, 18, 94, mulch);
+  g.box(14, 13, 18, 128, 18, 40, mulch, 'soil');
+  g.box(14, 13, 72, 128, 18, 94, mulch, 'soil');
 
-  // 5-bay crossed green-bamboo A-frame tall trellis (y = 16..94) + ridge pole & horizontal rails
-  for (const px of [20, 46, 72, 98, 124]) {
-    sweepTaper(g, [[px, 16, 26], [px, 84, 56], [px, 93, 61]], 1.8, 1.3, bambooPole);
-    sweepTaper(g, [[px, 16, 86], [px, 84, 56], [px, 93, 51]], 1.8, 1.3, bambooPole);
-    g.box(px - 2, 82, 54, px + 2, 86, 58, hempLash);
+  // 5-bay crossed green-bamboo A-frame tall trellis (y = 16..93) with visible nodes & hemp cross-lashings
+  const bayXs = [20, 46, 72, 98, 124];
+  for (const px of bayXs) {
+    buildBambooPole([[px, 16, 26], [px, 84, 56], [px, 93, 61]], 1.85, 1.35, 11);
+    buildBambooPole([[px, 16, 86], [px, 84, 56], [px, 93, 51]], 1.85, 1.35, 11);
+    // Bold crossed hemp X-lashing at ridge apex
+    g.box(px - 2, 81, 53, px + 2, 86, 59, hempLash, 'timber');
+    g.box(px - 1, 82, 52, px + 1, 85, 60, hempHighlight, 'timber');
   }
-  g.box(14, 83, 55, 130, 86, 57, bambooPole);
-  g.box(14, 42, 35, 130, 44, 38, bambooPole);
-  g.box(14, 42, 74, 130, 44, 77, bambooPole);
-  g.box(14, 64, 45, 130, 66, 48, bambooPole);
-  g.box(14, 64, 64, 130, 66, 67, bambooPole);
+  // Horizontal ridge pole & side purlin rails with culm nodes
+  buildBambooPole([[14, 84, 56], [130, 84, 56]], 1.65, 1.65, 12);
+  buildBambooPole([[14, 43, 36.5], [130, 43, 36.5]], 1.35, 1.35, 12);
+  buildBambooPole([[14, 43, 75.5], [130, 43, 75.5]], 1.35, 1.35, 12);
+  buildBambooPole([[14, 65, 46.5], [130, 65, 46.5]], 1.35, 1.35, 12);
+  buildBambooPole([[14, 65, 65.5], [130, 65, 65.5]], 1.35, 1.35, 12);
 
-  // Climbing main vine stems linking every foliage cluster solidly along the bamboo rails & ridge
-  for (let x = 22; x <= 122; x += 10) {
-    const yMid = 44 + ((x * 3) % 22);
-    const zN = 26 + Math.round(((yMid - 16) / 68) * 30);
-    const zS = 86 - Math.round(((yMid - 16) / 68) * 30);
-    sweepTaper(g, [[x, 18, 28], [x, yMid, zN], [x + 1, 84, 56]], 1.4, 1.1, vineLeaf);
-    sweepTaper(g, [[x + 2, 18, 84], [x + 2, yMid + 2, zS], [x + 2, 84, 56]], 1.4, 1.1, vineLeaf);
-    g.ellipsoid(x, yMid, zN, 6.2, 4.8, 4.5, vineLeaf);
-    g.ellipsoid(x + 2, yMid + 2, zS, 6.2, 4.8, 4.5, vineLeaf);
-    g.ellipsoid(x + 1, 80, 56, 5.8, 4.5, 5.2, vineLeaf);
-    if (x % 20 === 2) {
-      g.box(x - 1, yMid + 3, zN - 2, x + 1, yMid + 5, zN, blossom);
-      g.box(x + 1, yMid + 5, zS, x + 3, yMid + 7, zS + 2, blossom);
+  // Hemp cross-lashings at every rail-to-A-frame intersection
+  for (const px of bayXs) {
+    for (const [ry, rz] of [[43, 36.5], [43, 75.5], [65, 46.5], [65, 65.5]]) {
+      g.box(px - 2, ry - 2, Math.round(rz - 2), px + 2, ry + 2, Math.round(rz + 2), hempLash, 'timber');
+      g.set(px, ry, Math.round(rz + 2), hempHighlight, 'timber');
+      g.set(px, ry, Math.round(rz - 2), hempHighlight, 'timber');
     }
   }
-  for (const [cx, railY, topY, cz] of [
-    [32, 65, 62, 46], [58, 65, 63, 46], [84, 65, 60, 46], [110, 65, 63, 46], [44, 43, 41, 36],
-    [36, 65, 63, 65], [64, 65, 61, 65], [90, 65, 63, 65], [114, 65, 60, 65], [76, 43, 41, 75],
-  ]) {
-    g.box(cx - 1, topY, cz - 1, cx + 1, railY, cz + 1, vineLeaf);
-    sweepTaper(g, [[cx, topY, cz], [cx, topY - 9, cz], [cx + 1, topY - 17, cz]], 2.2, 1.9, cukeSkin);
-    g.box(cx, topY - 18, cz - 1, cx + 2, topY - 17, cz + 1, blossom);
+
+  // Diagonal creeping vine tendrils winding across the bamboo bays (zero straight vertical curtains)
+  const vineDiags = [
+    [[24, 18, 28], [36, 40, 35], [50, 60, 44], [62, 82, 55]],
+    [[44, 18, 28], [58, 42, 36], [70, 65, 46], [84, 83, 56]],
+    [[74, 18, 28], [86, 44, 37], [96, 64, 46], [112, 82, 55]],
+    [[102, 18, 28], [112, 42, 36], [122, 66, 47], [124, 82, 55]],
+    [[26, 18, 84], [40, 42, 76], [52, 64, 66], [64, 82, 57]],
+    [[54, 18, 84], [66, 40, 77], [80, 63, 66], [92, 82, 56]],
+    [[82, 18, 84], [94, 44, 75], [108, 66, 65], [118, 82, 57]],
+    [[118, 18, 84], [106, 42, 76], [92, 65, 66], [78, 83, 56]],
+  ];
+  for (let i = 0; i < vineDiags.length; i += 1) {
+    const pts = vineDiags[i];
+    sweepTaper(g, pts, 1.35, 0.9, vineStem, 'foliage');
+    const isNorth = pts[0][2] < 56;
+    const dirZ = isNorth ? -1 : 1;
+    // Stamp broad scalloped leaf tufts along each diagonal vine
+    for (let k = 1; k < pts.length; k += 1) {
+      const p = pts[k];
+      stampScallopedLeaf(p[0], p[1] + 2, p[2] + dirZ * 1.5, dirZ, k === pts.length - 1 ? 0.95 : 1.05, i * 3 + k);
+    }
+    // Delicate curling blossom & tendril accent
+    const mid = pts[1];
+    g.ellipsoid(mid[0] + 3, mid[1] + 3, mid[2] + dirZ * 2.5, 1.5, 1.4, 1.4, blossom, 'blossom');
   }
 
-  // Woven bamboo harvest basket filled with picked green cucumbers on East path (cx = 128, cz = 56)
-  lathe(g, 126, 56, [[13, 7], [22, 10]], basket);
-  sweepTaper(g, [[122, 22, 54], [130, 25, 58]], 2.1, 1.9, cukeSkin);
+  // Prominent hanging green cucumber pods under both sides of the A-frame
+  const cukes = [
+    [32, 64, 44, 18, 1], [54, 64, 44, 20, -1], [82, 64, 44, 17, 1], [108, 64, 44, 19, -1],
+    [42, 42, 34, 15, 1], [94, 42, 34, 16, -1],
+    [36, 64, 68, 19, -1], [62, 64, 68, 18, 1], [88, 64, 68, 21, -1], [114, 64, 68, 17, 1],
+    [76, 42, 78, 15, 1],
+  ];
+  for (const [cx, cy, cz, len, sway] of cukes) {
+    stampCucumber(cx, cy, cz, len, sway);
+  }
 
-  _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
-    if (r > 180 && gr > 150 && b < 75 && y > 14) return 'blossom';
-    if (gr > r + 12 && gr > b + 14 && y > 16) return 'foliage';
-    if (r > 110 && gr > 105 && b < 85 && y > 10) return 'timber';
-    if (Math.abs(r - gr) < 16 && Math.abs(gr - b) < 16 && r > 80) return 'stone';
-    return 'soil';
-  });
+  // Woven bamboo harvest basket filled with freshly picked cucumbers on East path
+  lathe(g, 126, 56, [[13, 7], [22, 10]], basket, 'bamboo');
+  stampCucumber(122, 27, 54, 10, 1);
+  sweepTaper(g, [[120, 23, 52], [130, 25, 58]], 2.1, 1.7, cukeMid, 'foliage');
+  sweepTaper(g, [[124, 24, 60], [132, 25, 53]], 1.9, 1.6, cukeDark, 'foliage');
+
+  g.pruneFloatingVoxels({ policy: 'ground' });
   return finishPart2RuralV3(id, g, ctx);
 }
 
