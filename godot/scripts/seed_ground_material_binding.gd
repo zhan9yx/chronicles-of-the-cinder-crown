@@ -41,6 +41,173 @@ const PRESET_IDS: Array[String] = [
 	PRESET_C_ID,
 ]
 
+## Reusable Multi-Zone Road, Pavement & Plaza Surface Pattern IDs (shared 1:1 with `seed_ground_material_v07.gdshaderinc`).
+const PATTERN_AUTO_ZONE: int = -1
+const PATTERN_0_HERRINGBONE_FAN_COBBLE: int = 0
+const PATTERN_1_TRAVERTINE_BRASS_PLAZA: int = 1
+const PATTERN_2_MOSSY_RIVER_COBBLE_RUTS: int = 2
+const PATTERN_3_HARBOR_TIMBER_QUAY: int = 3
+const PATTERN_4_RURAL_GRAVEL_STEPPING_STONES: int = 4
+const PATTERN_5_CRACKED_RUIN_ASHLAR: int = 5
+
+const PAVEMENT_PATTERN_IDS: Array[int] = [
+	PATTERN_0_HERRINGBONE_FAN_COBBLE,
+	PATTERN_1_TRAVERTINE_BRASS_PLAZA,
+	PATTERN_2_MOSSY_RIVER_COBBLE_RUTS,
+	PATTERN_3_HARBOR_TIMBER_QUAY,
+	PATTERN_4_RURAL_GRAVEL_STEPPING_STONES,
+	PATTERN_5_CRACKED_RUIN_ASHLAR,
+]
+
+## Authoritative reusable pavement texture catalog usable by Capital districts, towns,
+## rural roads, harbor piers, bridges, dungeons, and ruins out of the box.
+const PAVEMENT_PATTERN_CATALOG: Dictionary = {
+	0: {
+		"pattern_id": 0,
+		"code": "PATTERN_0_HERRINGBONE_FAN_COBBLE",
+		"slug": "herringbone_fan_cobble",
+		"display_name": "Herringbone Brick and Roman Fan-Arch Cobble",
+		"description": "Dressed interlocking 2:1 herringbone brick courses and Roman fan-arch cobble bays with crisp mortar seams, brick shade jitter, and wheel-wear crown polishing.",
+		"recommended_zones": ["main_avenue", "market_street", "merchant_quarter", "town_boulevard", "Zone B", "Zone E"],
+		"default_scale": 1.0,
+		"default_roughness": 0.65,
+		"has_metallic_accents": false,
+		"distance_lod_fade_m": [32.0, 42.0],
+		"max_noise_octaves": 1,
+		"uses_voronoi_3x3": false,
+		"uses_fbm3": false,
+		"default_ground_cover_overrides": {
+			"substrate": 0,
+			"paving": 0.92,
+			"soil": 0.08,
+			"moss": 0.14,
+			"gravel": 0.10,
+			"wear": 0.62,
+			"runoff": 0.16,
+		},
+	},
+	1: {
+		"pattern_id": 1,
+		"code": "PATTERN_1_TRAVERTINE_BRASS_PLAZA",
+		"slug": "travertine_brass_plaza",
+		"display_name": "Cut Warm Travertine and Inlaid Brass Ceremonial Plaza",
+		"description": "Large cut warm travertine and pale marble ceremonial slabs with recessed dark grout lines, honed dark diamond corner medallions, and inlaid warm-brass geometric border strips.",
+		"recommended_zones": ["citadel", "acropolis", "civic_plaza", "temple", "grand_court", "Zone F"],
+		"default_scale": 1.0,
+		"default_roughness": 0.60,
+		"has_metallic_accents": true,
+		"distance_lod_fade_m": [32.0, 42.0],
+		"max_noise_octaves": 1,
+		"uses_voronoi_3x3": false,
+		"uses_fbm3": false,
+		"default_ground_cover_overrides": {
+			"substrate": 0,
+			"paving": 0.96,
+			"soil": 0.02,
+			"moss": 0.04,
+			"gravel": 0.02,
+			"wear": 0.24,
+			"runoff": 0.08,
+		},
+	},
+	2: {
+		"pattern_id": 2,
+		"code": "PATTERN_2_MOSSY_RIVER_COBBLE_RUTS",
+		"slug": "mossy_river_cobble_ruts",
+		"display_name": "Worn Mossy River-Cobbles and Dual Wagon Ruts",
+		"description": "Worn irregular river-cobbles with mossy green mortar seams, damp puddle darkening in low crevices, and longitudinal dual wagon-wheel ruts.",
+		"recommended_zones": ["old_town", "guild_alley", "hydro_mill", "rural_village", "Zone C", "Zone D"],
+		"default_scale": 1.0,
+		"default_roughness": 0.67,
+		"has_metallic_accents": false,
+		"distance_lod_fade_m": [32.0, 42.0],
+		"max_noise_octaves": 2,
+		"uses_voronoi_3x3": false,
+		"uses_fbm3": false,
+		"default_ground_cover_overrides": {
+			"substrate": 5,
+			"paving": 0.78,
+			"soil": 0.18,
+			"moss": 0.64,
+			"gravel": 0.22,
+			"wear": 0.68,
+			"runoff": 0.46,
+		},
+	},
+	3: {
+		"pattern_id": 3,
+		"code": "PATTERN_3_HARBOR_TIMBER_QUAY",
+		"slug": "harbor_timber_quay",
+		"display_name": "Weathered Salt-Bleached Harbor Timber and Basalt Quay",
+		"description": "Salt-bleached dock timber planks with forged iron nail-head bands paired with dark basalt quay edge flagstones and damp brine-line weathering.",
+		"recommended_zones": ["harbor_pier", "shipyard", "river_bridge", "canal_quay", "dock", "Zone A"],
+		"default_scale": 1.0,
+		"default_roughness": 0.66,
+		"has_metallic_accents": true,
+		"distance_lod_fade_m": [32.0, 42.0],
+		"max_noise_octaves": 1,
+		"uses_voronoi_3x3": false,
+		"uses_fbm3": false,
+		"default_ground_cover_overrides": {
+			"substrate": 7,
+			"paving": 0.84,
+			"soil": 0.06,
+			"moss": 0.22,
+			"gravel": 0.12,
+			"wear": 0.48,
+			"runoff": 0.62,
+		},
+	},
+	4: {
+		"pattern_id": 4,
+		"code": "PATTERN_4_RURAL_GRAVEL_STEPPING_STONES",
+		"slug": "rural_gravel_stepping_stones",
+		"display_name": "Rural Packed Earth, Fine Gravel and Stepping Stones",
+		"description": "Packed warm earth and fine crushed gravel carriage track flanked by grassy verges and inset irregular fieldstone stepping-stone slabs.",
+		"recommended_zones": ["countryside_road", "forest_trail", "wilderness_path", "village_lane", "Zone W"],
+		"default_scale": 1.0,
+		"default_roughness": 0.75,
+		"has_metallic_accents": false,
+		"distance_lod_fade_m": [32.0, 42.0],
+		"max_noise_octaves": 2,
+		"uses_voronoi_3x3": false,
+		"uses_fbm3": false,
+		"default_ground_cover_overrides": {
+			"substrate": 4,
+			"paving": 0.34,
+			"soil": 0.56,
+			"moss": 0.28,
+			"gravel": 0.62,
+			"wear": 0.52,
+			"runoff": 0.18,
+		},
+	},
+	5: {
+		"pattern_id": 5,
+		"code": "PATTERN_5_CRACKED_RUIN_ASHLAR",
+		"slug": "cracked_ruin_ashlar",
+		"display_name": "Fractured Ancient Ruin Ashlar, Fissures and Lichen",
+		"description": "Fractured ancient monumental flagstone blocks with jagged diagonal fissures, missing sunken stones, and creeping sage lichen and moss growth.",
+		"recommended_zones": ["ancient_ruin", "dungeon", "abandoned_keep", "highland_pass", "ruin"],
+		"default_scale": 1.0,
+		"default_roughness": 0.72,
+		"has_metallic_accents": false,
+		"distance_lod_fade_m": [32.0, 42.0],
+		"max_noise_octaves": 2,
+		"uses_voronoi_3x3": false,
+		"uses_fbm3": false,
+		"default_ground_cover_overrides": {
+			"substrate": 6,
+			"paving": 0.62,
+			"soil": 0.36,
+			"moss": 0.58,
+			"gravel": 0.44,
+			"wear": 0.22,
+			"runoff": 0.30,
+		},
+	},
+}
+
 const REQUIRED_GROUND_COVER_KEYS: Array[String] = [
 	"substrate",
 	"paving",
@@ -65,6 +232,9 @@ const VALID_SURFACE_ROLES: Array[String] = [
 const SHARED_V07_UNIFORMS: Array[String] = [
 	"v07_ground_style_preset",
 	"v07_ground_style_blend",
+	"v07_ground_pavement_pattern",
+	"v07_ground_pavement_pattern_blend",
+	"v07_ground_pavement_scale",
 	"v07_ground_stone_unit_m",
 	"v07_ground_stone_aspect",
 	"v07_ground_wall_course_m",
@@ -144,6 +314,9 @@ const STYLE_PRESETS: Dictionary = {
 		"description": "Crisp pale limestone flagstones, fine warm sand mortar joints, clean sun-washed coastal plazas aligned with Style A / Chaodu bright limestone.",
 		"v07_ground_style_preset": 0,
 		"v07_ground_style_blend": 1.0,
+		"v07_ground_pavement_pattern": -1,
+		"v07_ground_pavement_pattern_blend": 1.0,
+		"v07_ground_pavement_scale": 1.0,
 		"v07_ground_stone_unit_m": 0.80,
 		"v07_ground_stone_aspect": 0.68,
 		"v07_ground_wall_course_m": 0.80,
@@ -207,6 +380,9 @@ const STYLE_PRESETS: Dictionary = {
 		"description": "Weathered cobblestones, foot-worn avenues, damp moss thriving in cool recessed crevices, aligned with Style B / Aldermere warm stone and cool cerulean shadows.",
 		"v07_ground_style_preset": 1,
 		"v07_ground_style_blend": 1.0,
+		"v07_ground_pavement_pattern": -1,
+		"v07_ground_pavement_pattern_blend": 1.0,
+		"v07_ground_pavement_scale": 1.0,
 		"v07_ground_stone_unit_m": 0.64,
 		"v07_ground_stone_aspect": 0.72,
 		"v07_ground_wall_course_m": 0.64,
@@ -270,6 +446,9 @@ const STYLE_PRESETS: Dictionary = {
 		"description": "Bold rough-hewn voxel stone interlocking with rich forest soil, slope-foot gravel intrusion, and crisp strata relief aligned with Style C / The Seed signature voxel strata.",
 		"v07_ground_style_preset": 2,
 		"v07_ground_style_blend": 1.0,
+		"v07_ground_pavement_pattern": -1,
+		"v07_ground_pavement_pattern_blend": 1.0,
+		"v07_ground_pavement_scale": 1.0,
 		"v07_ground_stone_unit_m": 0.72,
 		"v07_ground_stone_aspect": 0.76,
 		"v07_ground_wall_course_m": 0.72,
@@ -471,8 +650,21 @@ static func validate_packet(packet: Dictionary) -> Dictionary:
 	if packet.has("lighting_frame") and not (packet["lighting_frame"] is Dictionary):
 		return {"ok": false, "error": ERR_INVALID_PARAMETER, "reason": "'lighting_frame' must be a Dictionary"}
 
+	if packet.has("pavement_pattern"):
+		var raw_pat: Variant = packet["pavement_pattern"]
+		if not _is_finite_number(raw_pat):
+			return {"ok": false, "error": ERR_INVALID_PARAMETER, "reason": "optional field 'pavement_pattern' must be an integer in [-1, 5]"}
+		var pat_f: float = float(raw_pat)
+		if absf(pat_f - roundf(pat_f)) > 1e-5:
+			return {"ok": false, "error": ERR_INVALID_PARAMETER, "reason": "optional field 'pavement_pattern' must be a whole integer in [-1, 5]"}
+		var pat_i: int = int(roundf(pat_f))
+		if pat_i < -1 or pat_i > 5:
+			return {"ok": false, "error": ERR_INVALID_PARAMETER, "reason": "optional field 'pavement_pattern' = %d out of range [-1, 5]" % pat_i}
+
 	var optional_checks: Array = [
 		["style_blend", 0.0, 1.0],
+		["pavement_pattern_blend", 0.0, 1.0],
+		["pavement_scale", 0.4, 2.5],
 		["stone_unit_m", 0.25, 2.0],
 		["stone_aspect", 0.45, 2.0],
 		["wall_course_m", 0.25, 2.0],
@@ -567,6 +759,9 @@ static func resolve_uniform_bundle(packet: Dictionary) -> Dictionary:
 		# Shared v0.7 ground unification contract
 		"v07_ground_style_preset": int(cfg["v07_ground_style_preset"]),
 		"v07_ground_style_blend": float(packet.get("style_blend", cfg["v07_ground_style_blend"])),
+		"v07_ground_pavement_pattern": int(roundf(float(packet.get("pavement_pattern", cfg["v07_ground_pavement_pattern"])))),
+		"v07_ground_pavement_pattern_blend": float(packet.get("pavement_pattern_blend", cfg["v07_ground_pavement_pattern_blend"])),
+		"v07_ground_pavement_scale": float(packet.get("pavement_scale", cfg["v07_ground_pavement_scale"])),
 		"v07_ground_stone_unit_m": stone_unit_m,
 		"v07_ground_stone_aspect": stone_aspect,
 		"v07_ground_wall_course_m": wall_course_m,
@@ -751,6 +946,456 @@ func bind_material_pair(
 
 func get_last_bound_summary() -> Dictionary:
 	return _last_bound_summary.duplicate(true)
+
+
+# ------------------------------------------------------------------------------
+# Reusable Multi-Zone Road, Pavement & Plaza Surface Texture Library API
+# ------------------------------------------------------------------------------
+
+static func normalize_style_preset_id(style_preset: String) -> String:
+	var raw: String = style_preset.strip_edges()
+	if STYLE_PRESETS.has(raw):
+		return raw
+	match raw.to_upper():
+		"A", "STYLE_A", "PRESET_A":
+			return PRESET_A_ID
+		"B", "STYLE_B", "PRESET_B":
+			return PRESET_B_ID
+		"C", "STYLE_C", "PRESET_C":
+			return PRESET_C_ID
+		_:
+			return ""
+
+
+## Returns the ordered reusable catalog of all 6 world-space road & pavement patterns (0..5).
+static func get_pavement_pattern_catalog() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for pid: int in PAVEMENT_PATTERN_IDS:
+		if PAVEMENT_PATTERN_CATALOG.has(pid):
+			out.append((PAVEMENT_PATTERN_CATALOG[pid] as Dictionary).duplicate(true))
+	return out
+
+
+## Resolves an integer pattern ID (0..5), constant code, slug, or zone alias into a canonical
+## pattern ID (`0..5`, or `-1` for explicit `"auto"`). Returns `fallback_id` if unrecognized.
+static func resolve_pavement_pattern_id(
+	pattern_key: Variant,
+	fallback_id: int = -2
+) -> int:
+	if pattern_key is int:
+		var pi: int = int(pattern_key)
+		if pi >= -1 and pi <= 5:
+			return pi
+		return fallback_id
+	if pattern_key is float:
+		var pf: float = float(pattern_key)
+		if is_nan(pf) or is_inf(pf) or absf(pf - roundf(pf)) > 1e-5:
+			return fallback_id
+		var pi_f: int = int(roundf(pf))
+		if pi_f >= -1 and pi_f <= 5:
+			return pi_f
+		return fallback_id
+	if pattern_key is String:
+		var s: String = (pattern_key as String).strip_edges()
+		if s.is_empty():
+			return fallback_id
+		var sl: String = s.to_lower()
+		if sl == "auto" or sl == "pattern_auto_zone" or sl == "-1":
+			return PATTERN_AUTO_ZONE
+		if sl.is_valid_int():
+			var pi_s: int = sl.to_int()
+			if pi_s >= -1 and pi_s <= 5:
+				return pi_s
+			return fallback_id
+		for pid: int in PAVEMENT_PATTERN_IDS:
+			var entry: Dictionary = PAVEMENT_PATTERN_CATALOG[pid] as Dictionary
+			if sl == str(entry["slug"]).to_lower() or sl == str(entry["code"]).to_lower():
+				return pid
+			for z: String in (entry["recommended_zones"] as Array):
+				if sl == z.to_lower():
+					return pid
+		var zone_pid: int = resolve_pattern_id_for_zone(sl)
+		if zone_pid >= 0:
+			return zone_pid
+	return fallback_id
+
+
+## Maps any district, settlement, biome, or road zone label to its canonical pavement pattern (0..5).
+## Returns -1 if no specific zone keyword matches.
+static func resolve_pattern_id_for_zone(zone_or_district: String) -> int:
+	var s: String = zone_or_district.strip_edges().to_lower()
+	if s.is_empty():
+		return -1
+	for pid: int in PAVEMENT_PATTERN_IDS:
+		var entry: Dictionary = PAVEMENT_PATTERN_CATALOG[pid] as Dictionary
+		if s == str(entry["slug"]).to_lower() or s == str(entry["code"]).to_lower():
+			return pid
+		for z: String in (entry["recommended_zones"] as Array):
+			if s == z.to_lower():
+				return pid
+	if s.contains("harbor") or s.contains("pier") or s.contains("quay") or s.contains("dock") or s.contains("shipyard") or s.contains("bridge") or s.contains("wharf") or s == "zone a":
+		return PATTERN_3_HARBOR_TIMBER_QUAY
+	if s.contains("citadel") or s.contains("acropolis") or s.contains("travertine") or s.contains("plaza") or s.contains("temple") or s.contains("palace") or s.contains("court") or s == "zone f":
+		return PATTERN_1_TRAVERTINE_BRASS_PLAZA
+	if s.contains("ruin") or s.contains("dungeon") or s.contains("keep") or s.contains("crypt") or s.contains("highland_pass") or s.contains("abandoned") or s.contains("ashlar"):
+		return PATTERN_5_CRACKED_RUIN_ASHLAR
+	if s.contains("village_lane") or s.contains("forest") or s.contains("trail") or s.contains("gravel") or s.contains("country") or s.contains("stepping") or s.contains("wild") or s == "zone w":
+		return PATTERN_4_RURAL_GRAVEL_STEPPING_STONES
+	if s.contains("old_town") or s.contains("old town") or s.contains("guild") or s.contains("hydro") or s.contains("alley") or s.contains("village") or s.contains("moss") or s.contains("rut") or s == "zone c" or s == "zone d":
+		return PATTERN_2_MOSSY_RIVER_COBBLE_RUTS
+	if s.contains("rural"):
+		return PATTERN_4_RURAL_GRAVEL_STEPPING_STONES
+	if s.contains("market") or s.contains("avenue") or s.contains("boulevard") or s.contains("merchant") or s.contains("herringbone") or s.contains("fan") or s.contains("main_road") or s == "zone b" or s == "zone e":
+		return PATTERN_0_HERRINGBONE_FAN_COBBLE
+	return -1
+
+
+## Returns metadata for a single pavement pattern (by int 0..5, code, slug, or zone alias).
+static func get_pavement_pattern_info(pattern_key: Variant) -> Dictionary:
+	var pid: int = resolve_pavement_pattern_id(pattern_key, -2)
+	if PAVEMENT_PATTERN_CATALOG.has(pid):
+		return (PAVEMENT_PATTERN_CATALOG[pid] as Dictionary).duplicate(true)
+	return {}
+
+
+## Creates a ready-to-mount reusable ShaderMaterial for ANY of the 6 road/pavement patterns
+## (0..5, slug, code, zone alias, or -1 for auto-district mode) paired with Style A/B/C.
+## Usable out of the box by Capital plazas, villages, harbor piers, bridges, wilderness trails,
+## and dungeon ruins. Returns null on invalid `pattern_id` or unknown `style_preset`.
+static func create_road_pavement_material(
+	pattern_id: Variant,
+	style_preset: String = DEFAULT_PRESET_ID,
+	overrides: Dictionary = {}
+) -> ShaderMaterial:
+	var resolved_pid: int = resolve_pavement_pattern_id(pattern_id, -2)
+	if resolved_pid < -1 or resolved_pid > 5:
+		return null
+
+	var norm_preset: String = normalize_style_preset_id(style_preset)
+	if norm_preset.is_empty():
+		return null
+
+	var shader_target: String = str(overrides.get("shader_target", "cobble")).strip_edges().to_lower()
+	var shader_path: String = TERRAIN_SHADER_PATH if shader_target == "terrain" else COBBLE_SHADER_PATH
+	if not ResourceLoader.exists(shader_path):
+		return null
+	var sh: Shader = ResourceLoader.load(shader_path) as Shader
+	if sh == null:
+		return null
+
+	var merged_overrides: Dictionary = {}
+	var gc_overrides: Dictionary = {}
+	if PAVEMENT_PATTERN_CATALOG.has(resolved_pid):
+		var pinfo: Dictionary = PAVEMENT_PATTERN_CATALOG[resolved_pid] as Dictionary
+		merged_overrides["pavement_scale"] = float(pinfo.get("default_scale", 1.0))
+		merged_overrides["stone_roughness"] = float(pinfo.get("default_roughness", 0.67))
+		var def_gc: Dictionary = pinfo.get("default_ground_cover_overrides", {}) as Dictionary
+		for gk_v: Variant in def_gc.keys():
+			gc_overrides[str(gk_v)] = def_gc[gk_v]
+
+	for k_v: Variant in overrides.keys():
+		var k: String = str(k_v)
+		if k == "shader_target":
+			continue
+		if k == "ground_cover" and overrides[k] is Dictionary:
+			var user_gc: Dictionary = overrides[k] as Dictionary
+			for ugk_v: Variant in user_gc.keys():
+				gc_overrides[str(ugk_v)] = user_gc[ugk_v]
+		else:
+			merged_overrides[k] = overrides[k]
+
+	if not gc_overrides.is_empty():
+		merged_overrides["ground_cover"] = gc_overrides
+	merged_overrides["pavement_pattern"] = resolved_pid
+	if not merged_overrides.has("pavement_pattern_blend"):
+		merged_overrides["pavement_pattern_blend"] = 1.0
+
+	var packet: Dictionary = build_default_packet(norm_preset, merged_overrides)
+	if packet.is_empty():
+		return null
+
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	var binder := SeedGroundMaterialBinding.new()
+	var err: Error = binder.bind_ground_cover(mat, packet)
+	if err != OK:
+		return null
+	return mat
+
+
+## Lightweight CPU mirror of `seed_gnd_eval_road_pavement_pattern` for deterministic headless
+## verification of all 6 patterns' distinct signatures and 32..42 m distance-LOD fadeout.
+static func evaluate_pavement_pattern_sample(
+	world_xz: Vector2,
+	pattern_id: int,
+	cam_dist: float = 12.0,
+	scale_mult: float = 1.0,
+	mortar_w: float = 0.064
+) -> Dictionary:
+	if pattern_id < 0 or pattern_id > 5:
+		return {"ok": false, "reason": "pattern_id out of [0, 5]"}
+	var eff_scale: float = clampf(scale_mult, 0.4, 2.5)
+	var detail_lod: float = 1.0 - _smoothstep_f(32.0, 42.0, cam_dist)
+	var macro_v: float = _gnd_noise2(world_xz * (0.32 / eff_scale) + Vector2(float(pattern_id) * 13.7, -9.3))
+
+	if cam_dist >= 42.0 or detail_lod <= 0.001:
+		var far_acc: float = 0.0
+		var far_sec: float = 0.0
+		if pattern_id == PATTERN_2_MOSSY_RIVER_COBBLE_RUTS:
+			far_acc = _smoothstep_f(0.44, 0.80, macro_v) * 0.30
+		elif pattern_id == PATTERN_3_HARBOR_TIMBER_QUAY:
+			far_acc = 1.0 if _fract_f(world_xz.y / (6.4 * eff_scale)) >= 0.78 else 0.0
+		elif pattern_id == PATTERN_4_RURAL_GRAVEL_STEPPING_STONES:
+			var lane_u_far: float = absf(fposmod(world_xz.x + 1024.0, 5.2) - 2.6)
+			far_sec = _smoothstep_f(1.15, 2.05, lane_u_far)
+		elif pattern_id == PATTERN_5_CRACKED_RUIN_ASHLAR:
+			far_sec = _smoothstep_f(0.46, 0.82, macro_v) * 0.40
+		return {
+			"ok": true,
+			"pattern_id": pattern_id,
+			"fast_macro_path": true,
+			"detail_lod": 0.0,
+			"height": lerpf(0.76, 0.86, macro_v),
+			"seam": 0.0,
+			"tile_id": macro_v,
+			"accent": far_acc,
+			"secondary": far_sec,
+		}
+
+	var stone_unit: float = 0.64 * eff_scale
+	var m_w: float = clampf(mortar_w, 0.015, 0.16)
+	var out_h: float = 0.8
+	var out_seam: float = 0.0
+	var out_id: float = 0.5
+	var out_acc: float = 0.0
+	var out_sec: float = 0.0
+
+	if pattern_id == PATTERN_0_HERRINGBONE_FAN_COBBLE:
+		var bay_sel: float = macro_v
+		var border_dist: float = absf(bay_sel - 0.50)
+		var border_mask: float = 1.0 - _smoothstep_f(0.022, 0.055, border_dist)
+		var tile_h: float = 0.84
+		var tile_seam: float = 0.0
+		var tile_id: float = 0.5
+		if bay_sel < 0.50:
+			var hb: Vector2 = world_xz / (stone_unit * 0.42)
+			var hp := Vector2(hb.x + hb.y, hb.y - hb.x) * 0.70710678
+			var hi := Vector2(floorf(hp.x), floorf(hp.y))
+			var hf := Vector2(hp.x - hi.x, hp.y - hi.y)
+			var r: float = fposmod(hi.x - hi.y, 4.0)
+			var bid: Vector2 = hi
+			var ex: float = 0.5
+			var ey: float = 0.5
+			if r < 0.5:
+				var lu0: float = hf.x * 0.5
+				ex = minf(lu0, 1.0 - lu0) * 2.0
+				ey = minf(hf.y, 1.0 - hf.y)
+			elif r < 1.5:
+				bid = hi - Vector2(1.0, 0.0)
+				var lu1: float = 0.5 + hf.x * 0.5
+				ex = minf(lu1, 1.0 - lu1) * 2.0
+				ey = minf(hf.y, 1.0 - hf.y)
+			elif r < 2.5:
+				bid = hi - Vector2(0.0, 1.0)
+				var lv2: float = 0.5 + hf.y * 0.5
+				ex = minf(hf.x, 1.0 - hf.x)
+				ey = minf(lv2, 1.0 - lv2) * 2.0
+			else:
+				var lv3: float = hf.y * 0.5
+				ex = minf(hf.x, 1.0 - hf.x)
+				ey = minf(lv3, 1.0 - lv3) * 2.0
+			var me: float = minf(ex, ey)
+			var hb_mw: float = maxf(m_w * 0.95, 0.036)
+			tile_seam = (1.0 - _smoothstep_f(hb_mw * 0.48, hb_mw * 1.52, me)) * detail_lod
+			tile_id = _gnd_hash21(bid + Vector2(17.3, 41.9))
+			tile_h = lerpf(0.10, lerpf(0.76, 0.97, tile_id), _smoothstep_f(hb_mw, hb_mw * 2.35, me))
+		else:
+			var fp: Vector2 = world_xz / (stone_unit * 2.15)
+			var row: float = floorf(fp.y)
+			var row_shift: float = fposmod(row, 2.0) * 0.5
+			var col: float = floorf(fp.x - row_shift)
+			var dv: Vector2 = fp - Vector2(col + 0.5 + row_shift, row)
+			var next_row: float = row + 1.0
+			var next_shift: float = fposmod(next_row, 2.0) * 0.5
+			var next_col: float = floorf(fp.x - next_shift)
+			var next_dv: Vector2 = fp - Vector2(next_col + 0.5 + next_shift, next_row - 0.12)
+			var use_dv: Vector2 = dv
+			var use_bay := Vector2(col, row)
+			var use_r: float = dv.length()
+			if next_dv.length() < 0.66 and next_dv.y >= -0.05:
+				use_dv = next_dv
+				use_bay = Vector2(next_col, next_row)
+				use_r = next_dv.length()
+			var ring_u: float = use_r * 5.2
+			var ring_i: float = floorf(ring_u)
+			var ring_f: float = ring_u - ring_i
+			var ang: float = atan2(maxf(use_dv.y, 0.0001), use_dv.x)
+			var arc_cnt: float = maxf(4.0, (ring_i + 1.4) * 3.8)
+			var arc_u: float = (ang * 0.31830989) * arc_cnt + fposmod(ring_i, 2.0) * 0.5
+			var arc_i: float = floorf(arc_u)
+			var arc_f: float = arc_u - arc_i
+			var fan_e: float = minf(minf(ring_f, 1.0 - ring_f), minf(arc_f, 1.0 - arc_f))
+			var fan_mw: float = maxf(m_w * 1.10, 0.045)
+			tile_seam = (1.0 - _smoothstep_f(fan_mw * 0.48, fan_mw * 1.52, fan_e)) * detail_lod
+			tile_id = _gnd_hash21(Vector2(use_bay.x * 19.7 + arc_i, use_bay.y * 31.3 + ring_i * 7.1))
+			tile_h = lerpf(0.09, lerpf(0.74, 0.96, tile_id), _smoothstep_f(fan_mw, fan_mw * 2.5, fan_e))
+		var lx: float = fposmod(world_xz.x + 1024.0, 5.2) - 2.6
+		var lz: float = fposmod(world_xz.y + 1024.0, 5.2) - 2.6
+		var wear_p: float = clampf(maxf(exp(-pow((absf(lx) - 0.86) / 0.28, 2.0)), exp(-pow((absf(lz) - 0.86) / 0.28, 2.0))) * (0.45 + 0.55 * macro_v) * (1.0 - tile_seam * 0.8), 0.0, 1.0)
+		out_h = lerpf(lerpf(0.76, 0.86, macro_v), tile_h, detail_lod)
+		out_seam = tile_seam
+		out_id = lerpf(macro_v, tile_id, detail_lod)
+		out_acc = wear_p * detail_lod
+		out_sec = border_mask * detail_lod
+	elif pattern_id == PATTERN_1_TRAVERTINE_BRASS_PLAZA:
+		var p: Vector2 = world_xz / (1.85 * eff_scale)
+		var cid := Vector2(floorf(p.x), floorf(p.y))
+		var f := Vector2(p.x - cid.x, p.y - cid.y)
+		var edge := Vector2(minf(f.x, 1.0 - f.x), minf(f.y, 1.0 - f.y))
+		var outer_d: float = minf(edge.x, edge.y)
+		var corner_m: float = edge.x + edge.y
+		var grout_w: float = clampf(m_w * 0.34, 0.012, 0.026)
+		var outer_s: float = (1.0 - _smoothstep_f(grout_w * 0.48, grout_w * 1.52, outer_d)) * detail_lod
+		var med_body: float = (1.0 - _smoothstep_f(0.145, 0.162, corner_m)) * detail_lod
+		var med_brass: float = (1.0 - _smoothstep_f(0.008, 0.024, absf(corner_m - 0.165))) * detail_lod
+		var inner_d: float = minf(absf(edge.x - 0.115), absf(edge.y - 0.115))
+		var b_frame: float = (1.0 - _smoothstep_f(0.007, 0.022, inner_d)) * _smoothstep_f(0.165, 0.195, corner_m) * detail_lod
+		var b_mask: float = clampf(maxf(med_brass, b_frame), 0.0, 1.0)
+		var slab_id: float = _gnd_hash21(cid + Vector2(31.4, 17.9))
+		out_h = lerpf(lerpf(0.82, 0.88, macro_v), lerpf(0.14, lerpf(0.84, 0.96, slab_id), _smoothstep_f(grout_w, grout_w + 0.032, outer_d)), detail_lod)
+		out_seam = outer_s * (1.0 - med_body * 0.85)
+		out_id = lerpf(macro_v, slab_id, detail_lod)
+		out_acc = b_mask
+		out_sec = med_body
+	elif pattern_id == PATTERN_2_MOSSY_RIVER_COBBLE_RUTS:
+		var bp: Vector2 = world_xz / maxf(stone_unit * 0.54, 0.22)
+		var wx: float = _gnd_noise2(bp * 0.38 + Vector2(3.1, 7.4)) - 0.5
+		var wy: float = macro_v - 0.5
+		var wp: Vector2 = bp + Vector2(wx, wy) * 0.46
+		var row: float = floorf(wp.y)
+		var rf: float = wp.y - row
+		var r_rnd: float = _gnd_hash21(Vector2(row, 17.3))
+		var col_u: float = wp.x / lerpf(0.76, 1.32, r_rnd) + fposmod(row, 2.0) * 0.5 + (r_rnd - 0.5) * 0.42
+		var col: float = floorf(col_u)
+		var cf: float = col_u - col
+		var cob_id: float = _gnd_hash21(Vector2(col, row) + Vector2(23.7, 9.1))
+		var oval_r: float = Vector2((cf - 0.5) * 1.92, (rf - 0.5) * 1.98).length()
+		var cob_edge: float = maxf(1.0 - oval_r, 0.0)
+		var cob_mw: float = maxf(m_w * 1.55, 0.095)
+		var cob_s: float = (1.0 - _smoothstep_f(cob_mw * 0.48, cob_mw * 1.52, cob_edge)) * detail_lod
+		var lx2: float = fposmod(world_xz.x + wx * 0.32 + 1024.0, 4.8) - 2.4
+		var lz2: float = fposmod(world_xz.y + wy * 0.32 + 1024.0, 4.8) - 2.4
+		var rut_m: float = clampf(maxf(exp(-pow((absf(lx2) - 0.78) / 0.24, 2.0)), exp(-pow((absf(lz2) - 0.78) / 0.24, 2.0))) * (0.52 + 0.48 * macro_v), 0.0, 1.0)
+		var cob_h: float = maxf(lerpf(0.06, lerpf(0.66, 0.98, cob_id), _smoothstep_f(cob_mw * 0.65, cob_mw + 0.34, cob_edge)) - rut_m * 0.16, 0.04)
+		out_h = lerpf(lerpf(0.74, 0.84, macro_v), cob_h, detail_lod)
+		out_seam = cob_s
+		out_id = lerpf(macro_v, cob_id, detail_lod)
+		out_acc = clampf(cob_s * (1.0 - rut_m * 0.72) * (0.45 + 0.55 * (wy + 0.5)), 0.0, 1.0)
+		out_sec = clampf(rut_m * 0.78 + cob_s * (0.35 + 0.35 * (1.0 - macro_v)), 0.0, 1.0) * detail_lod
+	elif pattern_id == PATTERN_3_HARBOR_TIMBER_QUAY:
+		var bay_u: float = _fract_f(world_xz.y / (6.4 * eff_scale))
+		var q_mask: float = _smoothstep_f(0.77, 0.79, bay_u)
+		var hv: float = 0.82
+		var sv: float = 0.0
+		var idv: float = 0.5
+		var nail_m: float = 0.0
+		if q_mask < 0.5:
+			var puv := Vector2(world_xz.x / (2.40 * eff_scale), world_xz.y / (0.26 * eff_scale))
+			var prow: float = floorf(puv.y)
+			var pfy: float = puv.y - prow
+			var p_off: float = _gnd_hash21(Vector2(prow, 11.7)) * 0.72 + fposmod(prow, 2.0) * 0.5
+			var pcol: float = floorf(puv.x + p_off)
+			var pfx: float = (puv.x + p_off) - pcol
+			var pid_h: float = _gnd_hash21(Vector2(pcol, prow) + Vector2(31.1, 7.9))
+			var pe: float = minf(minf(pfx, 1.0 - pfx) * 6.0, minf(pfy, 1.0 - pfy))
+			var gw: float = maxf(m_w * 0.88, 0.048)
+			sv = (1.0 - _smoothstep_f(gw * 0.48, gw * 1.52, pe)) * detail_lod
+			idv = pid_h
+			var nx: float = minf(minf(absf(pfx - 0.045), absf(pfx - 0.955)), absf(pfx - 0.50)) * 9.0
+			var ny: float = minf(absf(pfy - 0.26), absf(pfy - 0.74))
+			nail_m = (1.0 - _smoothstep_f(0.055, 0.115, Vector2(nx, ny).length())) * detail_lod
+			hv = lerpf(lerpf(0.08, lerpf(0.76, 0.95, pid_h), _smoothstep_f(gw, gw + 0.09, pe)), 0.98, nail_m * 0.85)
+		else:
+			var quv := Vector2(world_xz.x / (0.95 * eff_scale), world_xz.y / (0.62 * eff_scale))
+			var qrow: float = floorf(quv.y)
+			var qfy: float = quv.y - qrow
+			var qcu: float = quv.x + fposmod(qrow, 2.0) * 0.5
+			var qcol: float = floorf(qcu)
+			var qfx: float = qcu - qcol
+			var qid: float = _gnd_hash21(Vector2(qcol, qrow) + Vector2(47.3, 13.9))
+			var qe: float = minf(minf(qfx, 1.0 - qfx), minf(qfy, 1.0 - qfy))
+			var qmw: float = maxf(m_w * 0.95, 0.045)
+			sv = (1.0 - _smoothstep_f(qmw * 0.48, qmw * 1.52, qe)) * detail_lod
+			idv = qid
+			hv = lerpf(0.12, lerpf(0.80, 0.96, qid), _smoothstep_f(qmw, qmw + 0.09, qe))
+		out_h = lerpf(lerpf(0.76, 0.86, macro_v), hv, detail_lod)
+		out_seam = sv
+		out_id = lerpf(macro_v, idv, detail_lod)
+		out_acc = q_mask
+		out_sec = nail_m
+	elif pattern_id == PATTERN_4_RURAL_GRAVEL_STEPPING_STONES:
+		var bend: float = (macro_v - 0.5) * 1.45
+		var lane_u: float = absf(fposmod(world_xz.x + bend + 1024.0, 5.2) - 2.6)
+		var verge_m: float = clampf(_smoothstep_f(1.15, 2.05, lane_u) + (1.0 - _smoothstep_f(0.0, 0.30, lane_u)) * 0.28, 0.0, 1.0)
+		var peb: float = _gnd_noise2(world_xz * (3.6 / eff_scale) + Vector2(-9.1, 6.4))
+		var g_h: float = _gnd_hash21(Vector2(floorf(world_xz.x * 11.5 / eff_scale), floorf(world_xz.y * 11.5 / eff_scale)) + Vector2(17.3, 41.9))
+		var g_tone: float = clampf(peb * 0.55 + g_h * 0.45, 0.0, 1.0)
+		var sp: Vector2 = (world_xz + Vector2(bend * 0.70, 0.0)) / (0.86 * eff_scale)
+		var si := Vector2(floorf(sp.x), floorf(sp.y))
+		var sf := Vector2(sp.x - si.x, sp.y - si.y)
+		var has_st: float = 1.0 if _gnd_hash21(si + Vector2(53.1, 19.7)) >= 0.46 else 0.0
+		var s_rnd: Vector2 = _gnd_hash22(si + Vector2(7.3, 31.9))
+		var sd := Vector2((sf.x - 0.5 - (s_rnd.x - 0.5) * 0.26) * lerpf(1.88, 2.35, s_rnd.x), (sf.y - 0.5 - (s_rnd.y - 0.5) * 0.26) * lerpf(2.25, 1.85, s_rnd.x))
+		var st_r: float = sd.length() + (peb - 0.5) * 0.22
+		var st_m: float = (1.0 - _smoothstep_f(0.54, 0.70, st_r)) * has_st * (1.0 - verge_m * 0.68) * detail_lod
+		var st_rim: float = _smoothstep_f(0.48, 0.64, st_r) * (1.0 - _smoothstep_f(0.64, 0.80, st_r)) * has_st * (1.0 - verge_m * 0.68) * detail_lod
+		var earth_h: float = 0.42 + g_tone * 0.24 + verge_m * 0.14
+		var st_h: float = lerpf(0.48, lerpf(0.84, 0.98, s_rnd.y), _smoothstep_f(0.70, 0.44, st_r))
+		out_h = lerpf(lerpf(0.68, 0.78, macro_v), lerpf(earth_h, st_h, st_m), detail_lod)
+		out_seam = clampf(st_rim * 0.85 + (1.0 - g_tone) * 0.28 * (1.0 - st_m) * detail_lod, 0.0, 1.0)
+		out_id = lerpf(macro_v, lerpf(g_tone, s_rnd.y, st_m), detail_lod)
+		out_acc = st_m
+		out_sec = verge_m
+	else:
+		var ap := Vector2(world_xz.x / (1.15 * eff_scale), world_xz.y / (0.78 * eff_scale))
+		var arow: float = floorf(ap.y)
+		var afy: float = ap.y - arow
+		var r_sh: float = fposmod(arow, 2.0) * 0.5 + (_gnd_hash21(Vector2(arow, 9.7)) - 0.5) * 0.22
+		var acol: float = floorf(ap.x + r_sh)
+		var afx: float = (ap.x + r_sh) - acol
+		var bid5: float = _gnd_hash21(Vector2(acol, arow) + Vector2(43.1, 17.3))
+		var be5: float = minf(minf(afx, 1.0 - afx), minf(afy, 1.0 - afy))
+		var rmw: float = maxf(m_w * 1.18, 0.055)
+		var bs5: float = (1.0 - _smoothstep_f(rmw * 0.48, rmw * 1.52, be5)) * detail_lod
+		var s_roll: float = _gnd_hash21(Vector2(acol, arow) + Vector2(89.3, 61.7))
+		var sunk: float = _smoothstep_f(0.79, 0.85, s_roll)
+		var fp5 := Vector2(world_xz.x * 0.82 + world_xz.y * 0.57, -world_xz.x * 0.57 + world_xz.y * 0.82) / eff_scale
+		var nc: float = _gnd_noise2(fp5 * 1.35 + Vector2(bid5 * 5.0, -bid5 * 3.0))
+		var nj: float = absf(_fract_f(fp5.x * 2.15 + fp5.y * 1.45 + macro_v * 0.85) - 0.5) * 2.0
+		var cd: float = absf((nc - 0.5) + (nj - 0.5) * 0.26)
+		var fiss: float = (1.0 - _smoothstep_f(0.014, 0.052, cd)) * (1.0 - sunk * 0.65) * detail_lod
+		var sh5: float = lerpf(0.10, lerpf(0.76, 0.96, bid5), _smoothstep_f(rmw, rmw * 2.4, be5))
+		sh5 = lerpf(sh5, 0.16 + nj * 0.12, sunk)
+		sh5 = lerpf(sh5, 0.06, fiss * 0.90)
+		var comb_s: float = clampf(maxf(bs5, fiss), 0.0, 1.0)
+		var lich: float = _smoothstep_f(0.32, 0.74, nc * 0.62 + macro_v * 0.38)
+		out_h = lerpf(lerpf(0.74, 0.84, macro_v), sh5, detail_lod)
+		out_seam = comb_s
+		out_id = lerpf(macro_v, bid5, detail_lod)
+		out_acc = clampf(maxf(sunk, fiss * 0.85), 0.0, 1.0) * detail_lod
+		out_sec = clampf(maxf(sunk * 0.78, comb_s * 0.85) * (0.45 + 0.55 * lich), 0.0, 1.0)
+
+	return {
+		"ok": true,
+		"pattern_id": pattern_id,
+		"fast_macro_path": false,
+		"detail_lod": detail_lod,
+		"height": out_h,
+		"seam": out_seam,
+		"tile_id": out_id,
+		"accent": out_acc,
+		"secondary": out_sec,
+	}
 
 
 # ------------------------------------------------------------------------------

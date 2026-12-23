@@ -447,6 +447,7 @@ void fragment() {
 	float final_ao = 1.0;
 	float final_ao_light_affect = 0.24;
 	float final_rough = 0.68;
+	float final_metal = 0.0;
 	float final_spec = 0.46;
 	float final_clearcoat = 0.0;
 	float final_clearcoat_rough = 0.18;
@@ -795,9 +796,21 @@ void fragment() {
 		float cobble_mortar = 0.0;
 		float cobble_wear = 0.0;
 		float cobble_moss = 0.0;
+		float cobble_metal = 0.0;
+		float cobble_pat_rough = v07_ground_stone_roughness;
+		float cobble_pat_spec = 0.48;
+		float cobble_wet_boost = 0.0;
+		float cobble_ao_penalty = 0.0;
+		bool cobble_pat_active = false;
 		if (w_cobble > 0.01) {
 			float stone_v = 0.5;
 			float stone_h = 0.8;
+			float pat_accent = 0.0;
+			float pat_secondary = 0.0;
+			float pat_blend = clamp(v07_ground_pavement_pattern_blend, 0.0, 1.0);
+			int road_pattern_id = seed_gnd_resolve_terrain_pattern_id(v_world_pos, lith_id, sem_wetness, sem_soil_depth);
+			cobble_pat_active = (pat_blend > 0.005);
+
 			if (cam_dist < 60.0) {
 				float cob_dist_lod = 1.0 - smoothstep(52.0, 60.0, cam_dist);
 				vec2 cob_uv_y = v_world_pos.xz;
@@ -807,7 +820,48 @@ void fragment() {
 				float vy = 0.5;
 				float hy = 0.8;
 				if (tri_w4.y > 0.01) {
-					hy = eval_masonry_cobble_pattern(cob_uv_y, false, eff_grid, cobble_fw_max, cobble_aa, cam_dist, my, vy);
+					if (pat_blend >= 0.995) {
+						seed_gnd_eval_road_pavement_pattern(
+							cob_uv_y,
+							road_pattern_id,
+							cam_dist,
+							v07_ground_pavement_scale,
+							v07_ground_mortar_width,
+							cobble_fw_max,
+							cobble_aa,
+							hy,
+							my,
+							vy,
+							pat_accent,
+							pat_secondary
+						);
+					} else if (pat_blend <= 0.005) {
+						hy = eval_masonry_cobble_pattern(cob_uv_y, false, eff_grid, cobble_fw_max, cobble_aa, cam_dist, my, vy);
+					} else {
+						float hy_u = eval_masonry_cobble_pattern(cob_uv_y, false, eff_grid, cobble_fw_max, cobble_aa, cam_dist, my, vy);
+						float hy_p = 0.8;
+						float my_p = 0.0;
+						float vy_p = 0.5;
+						seed_gnd_eval_road_pavement_pattern(
+							cob_uv_y,
+							road_pattern_id,
+							cam_dist,
+							v07_ground_pavement_scale,
+							v07_ground_mortar_width,
+							cobble_fw_max,
+							cobble_aa,
+							hy_p,
+							my_p,
+							vy_p,
+							pat_accent,
+							pat_secondary
+						);
+						hy = mix(hy_u, hy_p, pat_blend);
+						my = mix(my, my_p, pat_blend);
+						vy = mix(vy, vy_p, pat_blend);
+						pat_accent *= pat_blend;
+						pat_secondary *= pat_blend;
+					}
 				}
 				float mx = 0.0;
 				float vx = 0.5;
@@ -830,24 +884,93 @@ void fragment() {
 					float ceps_c = mix(0.08, 0.032, cobble_aa);
 					float dm = 0.0;
 					float dv = 0.0;
-					float hy_x = eval_masonry_cobble_pattern(cob_uv_y + vec2(ceps_c, 0.0), false, eff_grid, cobble_fw_max, cobble_aa, cam_dist, dm, dv);
-					float hy_z = eval_masonry_cobble_pattern(cob_uv_y + vec2(0.0, ceps_c), false, eff_grid, cobble_fw_max, cobble_aa, cam_dist, dm, dv);
+					float da = 0.0;
+					float ds = 0.0;
+					float hy_x = hy;
+					float hy_z = hy;
+					if (pat_blend >= 0.995) {
+						seed_gnd_eval_road_pavement_pattern(
+							cob_uv_y + vec2(ceps_c, 0.0), road_pattern_id, cam_dist,
+							v07_ground_pavement_scale, v07_ground_mortar_width, cobble_fw_max, cobble_aa,
+							hy_x, dm, dv, da, ds
+						);
+						seed_gnd_eval_road_pavement_pattern(
+							cob_uv_y + vec2(0.0, ceps_c), road_pattern_id, cam_dist,
+							v07_ground_pavement_scale, v07_ground_mortar_width, cobble_fw_max, cobble_aa,
+							hy_z, dm, dv, da, ds
+						);
+					} else {
+						hy_x = eval_masonry_cobble_pattern(cob_uv_y + vec2(ceps_c, 0.0), false, eff_grid, cobble_fw_max, cobble_aa, cam_dist, dm, dv);
+						hy_z = eval_masonry_cobble_pattern(cob_uv_y + vec2(0.0, ceps_c), false, eff_grid, cobble_fw_max, cobble_aa, cam_dist, dm, dv);
+					}
 					float cdx = (hy_x - hy) / ceps_c;
 					float cdz = (hy_z - hy) / ceps_c;
 					float cbump_c = 0.052 * relief_strength * v07_ground_stone_relief_scale * detail_fade * normal_dist_lod * cobble_aa * w_cobble;
 					final_world_n = normalize(final_world_n + vec3(-cdx * cbump_c, 0.0, -cdz * cbump_c));
 				}
+			} else if (cobble_pat_active && tri_w4.y > 0.01) {
+				// Ultra-cheap macro continuity beyond 60 m (zero extra noise ops)
+				stone_v = macro_a;
+				if (road_pattern_id == PATTERN_3_HARBOR_TIMBER_QUAY) {
+					pat_accent = step(0.78, fract(v_world_pos.z / (6.4 * clamp(v07_ground_pavement_scale, 0.4, 2.5))));
+				} else if (road_pattern_id == PATTERN_4_RURAL_GRAVEL_STEPPING_STONES) {
+					float lane_u = abs(mod(v_world_pos.x + 1024.0, 5.2) - 2.6);
+					pat_secondary = smoothstep(1.15, 2.05, lane_u);
+				} else if (road_pattern_id == PATTERN_5_CRACKED_RUIN_ASHLAR) {
+					pat_secondary = smoothstep(0.46, 0.82, macro_a) * 0.40;
+				}
 			}
 
-			// Unified mineral lithology + v0.7 Market style palette (A/B/C) + 3-freq anti-tiling
+			// Unified mineral lithology + v0.7 Market style palette (A/B/C) + reusable 6-pattern PBR shading
 			float style_w = clamp(v07_ground_style_blend, 0.0, 1.0);
 			vec3 lith_mid = mix(lith_dark, lith_light, 0.62);
 			vec3 dressed_stone = mix(art_tint, lith_mid, 0.35);
 			dressed_stone = mix(dressed_stone, reg_paving_lin, clamp(regional_harmony_strength * 0.40, 0.0, 0.40));
-			if (style_w > 0.005) {
+			vec3 pat_seam_col = mix(dressed_stone * 0.42, v07_ground_mortar_tint, style_w * 0.78);
+
+			if (cobble_pat_active && tri_w4.y > 0.20) {
+				vec3 pat_albedo = dressed_stone;
+				float p_rough = v07_ground_stone_roughness;
+				float p_metal = 0.0;
+				float p_spec = 0.48;
+				float p_wet = 0.0;
+				float p_ao = 0.0;
+				seed_gnd_shade_road_pavement_pattern(
+					road_pattern_id,
+					dressed_stone,
+					lith_mid,
+					reg_paving_lin,
+					reg_foliage_lin,
+					stone_h,
+					cobble_mortar,
+					stone_v,
+					pat_accent,
+					pat_secondary,
+					macro_a,
+					gnd_voxel_grain,
+					style_w,
+					semantic_moss_strength,
+					cobble_aa * detail_fade,
+					pat_albedo,
+					pat_seam_col,
+					p_rough,
+					p_metal,
+					p_spec,
+					p_wet,
+					p_ao
+				);
+				float top_pat_w = pat_blend * smoothstep(0.20, 0.65, tri_w4.y);
+				dressed_stone = mix(dressed_stone, pat_albedo, top_pat_w);
+				cobble_pat_rough = mix(v07_ground_stone_roughness, p_rough, top_pat_w);
+				cobble_pat_spec = mix(0.48, p_spec, top_pat_w);
+				cobble_metal = p_metal * top_pat_w;
+				cobble_wet_boost = p_wet * top_pat_w;
+				cobble_ao_penalty = p_ao * top_pat_w;
+			} else if (style_w > 0.005) {
 				dressed_stone = mix(dressed_stone, mix(v07_ground_stone_tint, lith_mid, 0.24), style_w * 0.72);
+				dressed_stone *= mix(0.88, 1.12, stone_v);
 			}
-			dressed_stone *= mix(0.88, 1.12, stone_v) * mix(0.92, 1.08, macro_a);
+			dressed_stone *= mix(0.92, 1.08, macro_a);
 			if (cam_dist <= 45.0) {
 				dressed_stone += (gnd_voxel_grain - 0.5) * 0.022 * v07_ground_grain_strength * micro_fade * cobble_aa;
 			}
@@ -857,7 +980,7 @@ void fragment() {
 			float c_soil = 0.0;
 			seed_gnd_eval_cover_masks(
 				wn,
-				sem_wetness,
+				max(sem_wetness, cobble_wet_boost),
 				cobble_mortar,
 				stone_h,
 				gnd_patch_wear,
@@ -870,36 +993,43 @@ void fragment() {
 				c_soil
 			);
 
+			bool protect_pat = cobble_pat_active && tri_w4.y > 0.45
+				&& (road_pattern_id == PATTERN_1_TRAVERTINE_BRASS_PLAZA
+					|| road_pattern_id == PATTERN_3_HARBOR_TIMBER_QUAY
+					|| road_pattern_id == PATTERN_4_RURAL_GRAVEL_STEPPING_STONES);
+
 			cobble_col = dressed_stone;
 			if (cobble_mortar > 0.005) {
-				vec3 mortar_col = mix(dressed_stone * 0.42, v07_ground_mortar_tint, style_w * 0.78);
-				if (c_soil > 0.005) {
-					mortar_col = mix(mortar_col, v07_ground_soil_tint, clamp(c_soil * 0.72, 0.0, 0.78));
+				vec3 mortar_col = pat_seam_col;
+				if (!protect_pat) {
+					if (c_soil > 0.005) {
+						mortar_col = mix(mortar_col, v07_ground_soil_tint, clamp(c_soil * 0.62, 0.0, 0.68));
+					}
+					if (c_gravel > 0.005) {
+						mortar_col = mix(mortar_col, v07_ground_gravel_tint, clamp(c_gravel * 0.52, 0.0, 0.58));
+					}
+					if (cobble_moss > 0.005) {
+						mortar_col = mix(mortar_col, v07_ground_moss_tint, clamp(cobble_moss * 0.78, 0.0, 0.80));
+					}
 				}
-				if (c_gravel > 0.005) {
-					mortar_col = mix(mortar_col, v07_ground_gravel_tint, clamp(c_gravel * 0.58, 0.0, 0.65));
-				}
-				if (cobble_moss > 0.005) {
-					mortar_col = mix(mortar_col, v07_ground_moss_tint, clamp(cobble_moss * 0.85, 0.0, 0.85));
-				}
-				cobble_col = mix(dressed_stone, mortar_col, clamp(cobble_mortar * 0.84, 0.0, 0.88));
+				cobble_col = mix(dressed_stone, mortar_col, clamp(cobble_mortar * 0.84, 0.0, 0.88) * (1.0 - cobble_metal * 0.85));
 			}
 			// Curb soil/gravel & moss intrusion creeping onto stone rims (Style C / weathered edges)
-			float edge_intrude = clamp((1.0 - stone_h) * 0.65 + cobble_mortar * 0.55, 0.0, 1.0);
-			if (style_w > 0.005 && edge_intrude > 0.005) {
+			float edge_intrude = clamp((1.0 - stone_h) * 0.65 + cobble_mortar * 0.55, 0.0, 1.0) * (1.0 - cobble_metal);
+			if (!protect_pat && style_w > 0.005 && edge_intrude > 0.005) {
 				if (c_soil > 0.005) {
-					cobble_col = mix(cobble_col, v07_ground_soil_tint * mix(0.86, 1.12, gnd_voxel_grain), clamp(c_soil * edge_intrude * 0.58 * style_w, 0.0, 0.62));
+					cobble_col = mix(cobble_col, v07_ground_soil_tint * mix(0.86, 1.12, gnd_voxel_grain), clamp(c_soil * edge_intrude * 0.50 * style_w, 0.0, 0.55));
 				}
 				if (c_gravel > 0.005) {
-					cobble_col = mix(cobble_col, v07_ground_gravel_tint * mix(0.88, 1.14, gnd_voxel_grain), clamp(c_gravel * edge_intrude * 0.52 * style_w, 0.0, 0.56));
+					cobble_col = mix(cobble_col, v07_ground_gravel_tint * mix(0.88, 1.14, gnd_voxel_grain), clamp(c_gravel * edge_intrude * 0.46 * style_w, 0.0, 0.50));
 				}
 				if (cobble_moss > 0.005) {
-					cobble_col = mix(cobble_col, v07_ground_moss_tint * mix(0.85, 1.12, gnd_patch_moss), clamp(cobble_moss * edge_intrude * 0.55 * style_w, 0.0, 0.58));
+					cobble_col = mix(cobble_col, v07_ground_moss_tint * mix(0.85, 1.12, gnd_patch_moss), clamp(cobble_moss * edge_intrude * 0.48 * style_w, 0.0, 0.52));
 				}
 			}
 			// Foot/route traffic wear subtly polishes crown albedo (zero darkening)
 			if (cobble_wear > 0.005 && style_w > 0.005) {
-				cobble_col = mix(cobble_col, cobble_col * 1.07, clamp(cobble_wear * 0.42 * style_w, 0.0, 0.45));
+				cobble_col = mix(cobble_col, cobble_col * 1.07, clamp(cobble_wear * 0.42 * style_w * (1.0 - cobble_metal), 0.0, 0.45));
 			}
 		}
 
@@ -935,9 +1065,11 @@ void fragment() {
 		vec2 pbr_grass = seed_calibrate_foliage_pbr(0.75, top_micro, 0.0);
 		vec2 pbr_rock = seed_calibrate_stone_pbr(lith_dry_rough + eff_crevice * 0.05, top_micro, 0.0);
 		vec2 pbr_moss = seed_calibrate_foliage_pbr(mix(0.78, 0.72, moss_blend), top_micro, 0.0);
-		float cobble_base_r = mix(v07_ground_stone_roughness, v07_ground_stone_roughness - 0.08, cobble_wear * 0.65)
-			+ cobble_mortar * 0.07 + cobble_moss * 0.05;
-		vec2 pbr_cobble = seed_calibrate_stone_pbr(cobble_base_r, gnd_voxel_grain, 0.0);
+		float cobble_base_r = mix(cobble_pat_rough, cobble_pat_rough - 0.08, cobble_wear * 0.65 * (1.0 - cobble_metal))
+			+ cobble_mortar * 0.07 * (1.0 - cobble_metal) + cobble_moss * 0.05 * (1.0 - cobble_metal);
+		vec2 pbr_cobble = cobble_pat_active
+			? vec2(clamp(cobble_base_r, 0.25, 0.82), cobble_pat_spec)
+			: seed_calibrate_stone_pbr(cobble_base_r, gnd_voxel_grain, 0.0);
 
 		final_rough = pbr_grass.x * w_grass
 			+ pbr_rock.x * w_rock
@@ -945,12 +1077,13 @@ void fragment() {
 			+ 0.56 * w_snow
 			+ 0.76 * w_sand
 			+ pbr_cobble.x * w_cobble;
+		final_metal = cobble_metal * w_cobble;
 		final_spec = pbr_grass.y * w_grass
 			+ pbr_rock.y * w_rock
 			+ pbr_moss.y * w_moss_duff
 			+ (0.58 + snow_sparkle_spec * 0.35) * w_snow
 			+ 0.40 * w_sand
-			+ mix(pbr_cobble.y, 0.62, cobble_wear * 0.40) * w_cobble;
+			+ mix(pbr_cobble.y, 0.62, cobble_wear * 0.40 * (1.0 - cobble_metal)) * w_cobble;
 
 		// Unified v0.7 canal/shore wetness gradient darkening & specular sheen response
 		float eff_wet = 0.0;
@@ -964,7 +1097,7 @@ void fragment() {
 		seed_gnd_eval_wetness_response(
 			v_world_pos,
 			wn,
-			sem_wetness,
+			max(sem_wetness, cobble_wet_boost * w_cobble),
 			wetness_global,
 			eff_waterline,
 			eff_wet_band,
@@ -982,17 +1115,18 @@ void fragment() {
 		);
 		eff_wet *= (1.0 - w_snow * 0.85);
 		if (eff_wet > 0.01) {
-			final_albedo *= mix(1.0, wet_albedo_scale, 1.0 - w_snow * 0.85);
-			final_rough = mix(final_rough, wet_rough_out, 1.0 - w_snow * 0.85);
-			final_spec = mix(final_spec, wet_spec_out, 1.0 - w_snow * 0.85);
-			final_clearcoat = wet_cc * (1.0 - w_snow * 0.85);
+			float wet_w = (1.0 - w_snow * 0.85) * (1.0 - final_metal * 0.65);
+			final_albedo *= mix(1.0, wet_albedo_scale, wet_w);
+			final_rough = mix(final_rough, wet_rough_out, wet_w);
+			final_spec = mix(final_spec, wet_spec_out, wet_w);
+			final_clearcoat = wet_cc * wet_w;
 			final_clearcoat_rough = wet_cc_r;
 		}
 
 		// Strictly separate single-pass contact + cavity AO (NEVER multiplied into ALBEDO!)
 		float underside_ao = mix(1.0, 0.72, smoothstep(-0.15, -0.75, wn.y));
 		float proc_cliff_ao = seed_gnd_eval_separate_proc_ao(max(eff_crevice, cobble_mortar * 0.75), eff_fissure, 1.0, underside_ao);
-		float proc_top_ao = seed_gnd_eval_separate_proc_ao(cobble_mortar * 0.82, 0.0, mix(1.0, top_cavity_ao, edge_weight), underside_ao);
+		float proc_top_ao = seed_gnd_eval_separate_proc_ao(cobble_mortar * 0.82, cobble_ao_penalty * w_cobble, mix(1.0, top_cavity_ao, edge_weight), underside_ao);
 		float proc_ao = mix(proc_cliff_ao, proc_top_ao, tri_w4.y);
 		float eff_ao_str = clamp(min(semantic_contact_ao_strength, v07_ground_ao_strength), 0.0, 1.0);
 		vec2 ao_cal = seed_calibrate_single_pass_ao(baked_ao, proc_ao, eff_ao_str);
@@ -1309,7 +1443,7 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(final_world_n, 0.0)).xyz);
 	ALBEDO = clamp(final_albedo, vec3(0.004), vec3(0.95));
 	ROUGHNESS = clamp(final_rough + (top_micro_for_rough - 0.5) * 0.04 * micro_fade, 0.14, 0.86);
-	METALLIC = 0.0;
+	METALLIC = clamp(final_metal, 0.0, 1.0);
 	SPECULAR = clamp(final_spec, 0.22, 0.96);
 	AO = clamp(final_ao, 0.22, 1.0);
 	AO_LIGHT_AFFECT = final_ao_light_affect;

@@ -60,6 +60,18 @@ const V04_PERF_TELEMETRY_PATH: String = "res://scripts/seed_perf_telemetry_v2.gd
 const V06_CITY_COMPOSITION_RUNTIME_PATH: String = "res://scripts/seed_city_composition_runtime.gd"
 const V06_COMPOSITION_PLAN_PATH: String = "res://data/capital_composition_v06.json"
 const V07_VISUAL_TOUR_CONFIG_PATH: String = "res://data/visual_tour_v07.json"
+const PROP_DRESSER_PATH: String = "res://scripts/seed_prop_dresser.gd"
+const ROOM_STREAM_PATH: String = "res://scripts/room_stream.gd"
+const PROP_VIEWER_THROTTLE_S: float = 0.25
+const PROP_VIEWER_MOVE_M: float = 2.0
+const WILDERNESS_CHUNK_SIZE_M: float = 64.0
+const WILDERNESS_HYDRATE_RADIUS_CHUNKS: int = 1
+const WILDERNESS_DEHYDRATE_RADIUS_CHUNKS: int = 2
+const WILDERNESS_CAPITAL_EXCLUSION_MARGIN_M: float = 20.0
+const WILDERNESS_CAPITAL_CENTER_XZ: Vector2 = Vector2(40.0, -640.0)
+const WILDERNESS_CAPITAL_INNER_RADIUS_M: float = 620.0
+const WILDERNESS_SHADOW_CUTOFF_M: float = 25.0
+const SURFACE_LOOT_CHEST_ENTRY_ID: String = "c1_furn_mithril_clasped_camphor_chest"
 const V07_DEFAULT_STYLE_PRESET: String = "B"
 const V07_STYLE_PRESET_ORDER: Array[String] = ["A", "B", "C"]
 const RELIEF_V5_PLAN_PATH: String = "res://data/capital_relief_v05.json"
@@ -279,6 +291,24 @@ var _v7_last_focus_fov_deg: float = 60.0
 var _v7_last_focus_vp_size: Vector2i = Vector2i(1280, 720)
 var _v7_focus_initialized: bool = false
 var _v7_cli_tour_config: Dictionary = {}
+
+# Live WP-PROP-03 Capital & Interior PropDresser + Dynamic Outside-City Wilderness Chunk Dresser
+var _prop_dresser: SeedPropDresser = null
+var _room_stream: RoomStream = null
+var _prop_dresser_v7_active: bool = false
+var _prop_dresser_capital_summary: Dictionary = {}
+var _prop_viewer_accum_s: float = 0.0
+var _prop_viewer_last_pos: Vector3 = Vector3(1e9, 1e9, 1e9)
+var _surface_loot_chests_root: Node3D = null
+var _surface_loot_chest_records: Array[Dictionary] = []
+var _wilderness_chunk_root: Node3D = null
+var _wilderness_dressed_chunks: Dictionary = {}
+var _wilderness_last_center_chunk: Vector2i = Vector2i(2147483647, 2147483647)
+var _wilderness_chunks_hydrated_total: int = 0
+var _wilderness_chunks_dehydrated_total: int = 0
+var _wilderness_registry_picks_total: int = 0
+var _wilderness_bearing_adapter: RefCounted = null
+var _micro_landscape_dioramas_attached_v5: bool = false
 
 # Single authoritative GDExtension runtime + save codec (strictly untyped)
 var _runtime_node: Node = null
@@ -803,6 +833,7 @@ func cleanup() -> void:
 		_atmosphere_v2.call("shutdown")
 	if _micro_landscape != null and is_instance_valid(_micro_landscape) and _micro_landscape.has_method("clear_world"):
 		_micro_landscape.call("clear_world")
+	_cleanup_prop_dresser_and_wilderness()
 	if _harbor_water_root != null and is_instance_valid(_harbor_water_root):
 		for wchild: Node in _harbor_water_root.get_children():
 			if wchild is MeshInstance3D:
@@ -1854,6 +1885,7 @@ func _init_world_and_ecology() -> void:
 
 	# Dynamic binding to v0.2.0 converged runtimes (Micro-Landscapes, SubsystemHub 39+30, WorldPackSdk)
 	_init_v02_micro_landscape()
+	_init_v07_prop_dresser_and_wilderness()
 	_init_v02_subsystem_hub()
 	_init_v02_world_pack_sdk()
 
@@ -2080,6 +2112,11 @@ func _init_world_v5_relief_frozen_order() -> Variant:
 			_refresh_v07_bearing_audit()
 			_v5_init_order_trace.append("v6_city_composition_mounted")
 	_v5_init_order_trace.append("city_and_hydro_nodes_configured")
+
+	# 4c. Attach all 8 Rust causal wilderness dioramas + 72 biome scatter outside Capital masks
+	#     BEFORE streaming v5 habitat tiles so SeedMicroLandscapeRuntime filters habitat trees
+	#     out of diorama clearings cleanly while preserving configure_habitat_v5()!
+	_attach_v5_micro_landscape_dioramas(support_fn)
 
 	# 5. Configure & stream terrain + install collision + bind Habitat + bind Horizon
 	#    under the EXACT same SiteRevision and bind v0.7 ground shader materials.
@@ -2628,24 +2665,38 @@ func _collect_non_wilds_capital_masks() -> Array:
 
 
 func _init_v02_micro_landscape() -> void:
-	if _micro_landscape != null and is_instance_valid(_micro_landscape):
-		return
 	var host: Node3D = world_stream_root if world_stream_root != null else self
-	var existing: Node = host.get_node_or_null("SeedMicroLandscapeRuntime")
-	if existing is Node3D and is_instance_valid(existing):
-		_micro_landscape = existing as Node3D
-		_using_v02_micro_landscape = true
-		return
-	if not ResourceLoader.exists(V02_MICRO_LANDSCAPE_PATH):
-		return
-	var ml_res: Resource = ResourceLoader.load(V02_MICRO_LANDSCAPE_PATH)
-	if not (ml_res is Script) or not (ml_res as Script).can_instantiate():
-		return
-	var ml_inst: Variant = (ml_res as Script).new()
-	if not (ml_inst is Node3D):
-		return
-	_micro_landscape = ml_inst as Node3D
-	_micro_landscape.name = "SeedMicroLandscapeRuntime"
+	if _micro_landscape != null and is_instance_valid(_micro_landscape):
+		var cur_dioramas: Array = _micro_landscape.call("get_dioramas") as Array if _micro_landscape.has_method("get_dioramas") else []
+		if not cur_dioramas.is_empty():
+			return
+		# Fix v0.5/v0.7 skip bug: _micro_landscape exists from configure_habitat_v5() but had 0 dioramas attached!
+		if _v5_relief_active:
+			_attach_v5_micro_landscape_dioramas(Callable(self, "sample_relief_support_v5"))
+			return
+	else:
+		var existing: Node = host.get_node_or_null("SeedMicroLandscapeRuntime")
+		if existing is Node3D and is_instance_valid(existing):
+			_micro_landscape = existing as Node3D
+			var ex_dioramas: Array = _micro_landscape.call("get_dioramas") as Array if _micro_landscape.has_method("get_dioramas") else []
+			if not ex_dioramas.is_empty():
+				_using_v02_micro_landscape = true
+				return
+			if _v5_relief_active:
+				_attach_v5_micro_landscape_dioramas(Callable(self, "sample_relief_support_v5"))
+				return
+		else:
+			if not ResourceLoader.exists(V02_MICRO_LANDSCAPE_PATH):
+				return
+			var ml_res: Resource = ResourceLoader.load(V02_MICRO_LANDSCAPE_PATH)
+			if not (ml_res is Script) or not (ml_res as Script).can_instantiate():
+				return
+			var ml_inst: Variant = (ml_res as Script).new()
+			if not (ml_inst is Node3D):
+				return
+			_micro_landscape = ml_inst as Node3D
+			_micro_landscape.name = "SeedMicroLandscapeRuntime"
+
 	var non_wilds_masks: Array = _collect_non_wilds_capital_masks()
 	if _micro_landscape.has_method("attach_to_world"):
 		var res_v: Variant = _micro_landscape.call(
@@ -2669,6 +2720,135 @@ func _init_v02_micro_landscape() -> void:
 			if _micro_landscape.get_parent() == null:
 				host.add_child(_micro_landscape)
 			_using_v02_micro_landscape = true
+	var spawn_p_ml: Vector3 = _get_district_pos("hydro_mill", Vector3(-324.0, 34.0, -468.0))
+	_apply_micro_landscape_shadow_and_vis_budget(spawn_p_ml)
+
+
+func _collect_v5_wilderness_capital_masks() -> Array:
+	var masks: Array = _collect_non_wilds_capital_masks()
+	var b_v: Variant = _v5_plan_dict.get("boundsXZ", null)
+	if b_v is Array and (b_v as Array).size() >= 4:
+		var ba: Array = b_v as Array
+		masks.append({
+			"id": "v5_relief_pilot_bounds",
+			"min_x": minf(float(ba[0]), float(ba[2])) - 16.0,
+			"max_x": maxf(float(ba[0]), float(ba[2])) + 16.0,
+			"min_z": minf(float(ba[1]), float(ba[3])) - 16.0,
+			"max_z": maxf(float(ba[1]), float(ba[3])) + 16.0,
+			"y": 34.0,
+		})
+	return masks
+
+
+func _attach_v5_micro_landscape_dioramas(support_fn: Callable) -> void:
+	if _micro_landscape == null or not is_instance_valid(_micro_landscape):
+		_init_v5_micro_landscape_habitat(support_fn)
+	if _micro_landscape == null or not is_instance_valid(_micro_landscape):
+		return
+	var cur_dioramas: Array = _micro_landscape.call("get_dioramas") as Array if _micro_landscape.has_method("get_dioramas") else []
+	if not cur_dioramas.is_empty():
+		_micro_landscape_dioramas_attached_v5 = true
+		return
+
+	var host: Node3D = world_stream_root if world_stream_root != null else self
+	var masks: Array = _collect_v5_wilderness_capital_masks()
+	if _micro_landscape.has_method("attach_to_world"):
+		var res_v: Variant = _micro_landscape.call(
+			"attach_to_world",
+			host,
+			_world_seed,
+			_hydrator,
+			masks,
+			{
+				"center_x": 0.0,
+				"center_z": -640.0,
+				"radius_m": 1650.0,
+				"scatter_count": 72,
+				"enable_collision": true,
+				"enable_scatter": true,
+			}
+		)
+		if res_v is Dictionary and bool((res_v as Dictionary).get("ok", false)):
+			_micro_landscape_dioramas_attached_v5 = true
+			_using_v02_micro_landscape = true
+
+	# attach_to_world() calls clear_world(), so immediately restore v5 Habitat configuration
+	if _micro_landscape.has_method("configure_habitat_v5") and not _v5_plan_json.is_empty():
+		_micro_landscape.call("configure_habitat_v5", _world_seed, _v5_plan_json, _hydrator)
+	if _micro_landscape.has_method("set_habitat_support_query") and support_fn.is_valid():
+		_micro_landscape.call("set_habitat_support_query", support_fn)
+
+	var spawn_p: Vector3 = _get_district_pos("hydro_mill", Vector3(-324.0, 34.0, -468.0))
+	_apply_micro_landscape_shadow_and_vis_budget(spawn_p)
+	_v5_aerial_cache_dirty = true
+
+
+func _apply_micro_landscape_shadow_and_vis_budget(viewer_pos: Vector3) -> void:
+	if _micro_landscape == null or not is_instance_valid(_micro_landscape):
+		return
+	var vis_mult: float = 1.0
+	var shadow_cutoff_m: float = WILDERNESS_SHADOW_CUTOFF_M
+	match _quality_tier:
+		"Low":
+			vis_mult = 0.58
+			shadow_cutoff_m = 15.0
+		"Medium":
+			vis_mult = 0.80
+			shadow_cutoff_m = 20.0
+		"Ultra":
+			vis_mult = 1.35
+			shadow_cutoff_m = 35.0
+		_:
+			vis_mult = 1.0
+			shadow_cutoff_m = 25.0
+
+	var scatter_root: Node = _micro_landscape.get_node_or_null("BiomeCatalogScatter")
+	if scatter_root != null:
+		for ch: Node in scatter_root.get_children():
+			if ch is MultiMeshInstance3D:
+				var mmi: MultiMeshInstance3D = ch as MultiMeshInstance3D
+				# Wide region-spanning scatter MultiMeshes are > 25m from player -> keep shadows OFF for RTX 4060 budget
+				mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mmi.visibility_range_end = 220.0 * vis_mult
+				mmi.visibility_range_end_margin = 18.0
+			elif ch is Node3D:
+				var n3: Node3D = ch as Node3D
+				var dist_m: float = viewer_pos.distance_to(n3.global_position)
+				var cast_mode: GeometryInstance3D.ShadowCastingSetting = (
+					GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+					if dist_m <= shadow_cutoff_m
+					else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				)
+				_set_shadow_and_vis_recursive(n3, cast_mode, 210.0 * vis_mult, 18.0)
+
+	var dio_root: Node = _micro_landscape.get_node_or_null("ScenicMicroLandscapes")
+	if dio_root != null:
+		for dch: Node in dio_root.get_children():
+			if dch is Node3D:
+				var dn3: Node3D = dch as Node3D
+				var d_dist: float = viewer_pos.distance_to(dn3.global_position)
+				var d_cast: GeometryInstance3D.ShadowCastingSetting = (
+					GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+					if d_dist <= maxf(shadow_cutoff_m * 3.0, 75.0)
+					else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				)
+				_set_shadow_and_vis_recursive(dn3, d_cast, 360.0 * vis_mult, 24.0)
+
+
+func _set_shadow_and_vis_recursive(
+	node: Node,
+	cast_mode: GeometryInstance3D.ShadowCastingSetting,
+	vis_end_m: float,
+	vis_margin_m: float
+) -> void:
+	if node is GeometryInstance3D:
+		var gi: GeometryInstance3D = node as GeometryInstance3D
+		gi.cast_shadow = cast_mode
+		if vis_end_m > 0.0:
+			gi.visibility_range_end = vis_end_m
+			gi.visibility_range_end_margin = vis_margin_m
+	for child: Node in node.get_children():
+		_set_shadow_and_vis_recursive(child, cast_mode, vis_end_m, vis_margin_m)
 
 
 func _init_v02_subsystem_hub() -> void:
@@ -3992,6 +4172,19 @@ func _refresh_interaction_magnet_pool() -> void:
 					"node": mi.get("node", null),
 				})
 
+	# 7b. Live Capital & Wilderness Surface Loot Chests (hydrated baked GLBs)
+	for cre_rec: Dictionary in _surface_loot_chest_records:
+		var cnode: Variant = cre_rec.get("node", null)
+		if cnode is Node3D and is_instance_valid(cnode):
+			pool.append({
+				"interactable_id": str(cre_rec.get("id", "")),
+				"interactable_kind": "chest",
+				"interactable_label": str(cre_rec.get("label", "秘银扣樟木宝箱")),
+				"interactable_hint": "按 E 开启宝箱",
+				"world_position": (cnode as Node3D).global_position,
+				"node": cnode,
+			})
+
 	# 8. V04-SAIL Harbor Quay Boarding Gangplank & Brigantine Quarterdeck Helm
 	if _vessel_helm_ctrl != null and is_instance_valid(_vessel_helm_ctrl):
 		var quay_sock: Node = _vessel_helm_ctrl.find_child("HarborQuayBoardingSocket", true, false)
@@ -4691,6 +4884,7 @@ func _process(delta: float) -> void:
 	_step_audio_and_footsteps(delta)
 	_step_dungeon_delve(delta)
 	_step_society_schedules(delta)
+	_step_prop_dresser_and_wilderness(delta)
 	_step_lock_on_hud()
 	_update_environment_and_buffs(delta)
 	_update_hud_live()
@@ -6747,6 +6941,11 @@ func set_quality_tier(tier: String) -> String:
 		_hydrator.call("set_quality_tier", norm)
 	if _catalog_spawner_registry != null and _catalog_spawner_registry.has_method("set_quality_tier"):
 		_catalog_spawner_registry.call("set_quality_tier", norm)
+	if _prop_dresser != null and is_instance_valid(_prop_dresser):
+		_prop_dresser.set_quality_tier(norm)
+	var cur_p_vis: Vector3 = player.global_position if player != null else _get_district_pos("hydro_mill", Vector3(-324.0, 34.0, -468.0))
+	_apply_micro_landscape_shadow_and_vis_budget(cur_p_vis)
+	_apply_wilderness_extras_quality_tier(norm, cur_p_vis)
 
 	if waterfall_fog != null:
 		waterfall_fog.visible = (norm != "Low") and _sluice_open
@@ -6892,6 +7091,11 @@ func quick_save(custom_path: String = "") -> Dictionary:
 		if ce_s is Dictionary:
 			combat_ecology_snapshot = (ce_s as Dictionary).duplicate(true)
 	var character_v2_state: Dictionary = _export_character_v2_save_state()
+	var prop_dresser_v7_snapshot: Dictionary = {}
+	if _room_stream != null and is_instance_valid(_room_stream) and _room_stream.has_method("export_prop_snapshot"):
+		prop_dresser_v7_snapshot = _room_stream.export_prop_snapshot()
+	elif _prop_dresser != null and is_instance_valid(_prop_dresser):
+		prop_dresser_v7_snapshot = {"prop_dresser_snapshot": _prop_dresser.export_state_snapshot()}
 
 	var save_gen_ver: int = _generator_version
 	var save_site_ver: int = RELIEF_V5_SITE_PLAN_VERSION if save_gen_ver == DEFAULT_GENERATOR_VERSION else LEGACY_SITE_PLAN_VERSION
@@ -6931,6 +7135,7 @@ func quick_save(custom_path: String = "") -> Dictionary:
 		"wardrobe_sync_state": wardrobe_sync_state,
 		"combat_ecology_snapshot": combat_ecology_snapshot,
 		"character_v2_state": character_v2_state,
+		"prop_dresser_v7_snapshot": prop_dresser_v7_snapshot,
 		"player": {
 			"pos": [player_pos.x, player_pos.y, player_pos.z],
 			"yaw_deg": yaw_deg,
@@ -7167,6 +7372,13 @@ func quick_load(custom_path: String = "") -> Dictionary:
 	if saved_ce_v is Dictionary and not (saved_ce_v as Dictionary).is_empty() and _using_v04_combat_ecology and _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop) and _combat_ecology_loop.has_method("import_snapshot"):
 		_combat_ecology_loop.call("import_snapshot", saved_ce_v as Dictionary)
 		_sync_restored_combat_weapon_to_hero()
+
+	var saved_prop_v: Variant = env.get("prop_dresser_v7_snapshot", null)
+	if saved_prop_v is Dictionary and not (saved_prop_v as Dictionary).is_empty():
+		if _room_stream != null and is_instance_valid(_room_stream) and _room_stream.has_method("import_prop_snapshot"):
+			_room_stream.import_prop_snapshot(saved_prop_v as Dictionary, true)
+		elif _prop_dresser != null and is_instance_valid(_prop_dresser) and (saved_prop_v as Dictionary).get("prop_dresser_snapshot", null) is Dictionary:
+			_prop_dresser.import_state_snapshot((saved_prop_v as Dictionary)["prop_dresser_snapshot"] as Dictionary, true)
 
 	var p_data: Dictionary = env.get("player", {}) as Dictionary
 	if player != null and not p_data.is_empty():
@@ -7880,6 +8092,8 @@ func _switch_world_generator_version(target_gen_ver: int, target_seed: int) -> v
 		_micro_landscape.free()
 	_micro_landscape = null
 	_using_v02_micro_landscape = false
+	_micro_landscape_dioramas_attached_v5 = false
+	_cleanup_prop_dresser_and_wilderness()
 
 	if _world_stream != null and is_instance_valid(_world_stream):
 		if _world_stream.has_method("clear_world"):
@@ -7922,6 +8136,7 @@ func _switch_world_generator_version(target_gen_ver: int, target_seed: int) -> v
 	else:
 		_init_world_v4_legacy_order()
 		_init_v02_micro_landscape()
+	_init_v07_prop_dresser_and_wilderness()
 
 	# 4. Re-attach SeedPerfTelemetryV2 & re-assert unified quality tier without changing _generator_version
 	if _perf_telemetry_v2 != null and is_instance_valid(_perf_telemetry_v2) and _perf_telemetry_v2.has_method("attach_to_world"):
@@ -9196,15 +9411,13 @@ func get_v02_status() -> Dictionary:
 		var hz: Variant = _terrain_streamer.call("get_horizon")
 		horizon_attached = (hz != null and is_instance_valid(hz))
 	var diorama_count: int = 0
+	var scatter_total_count: int = 0
 	if _micro_landscape != null and is_instance_valid(_micro_landscape):
 		if _micro_landscape.has_method("get_dioramas"):
 			diorama_count = (_micro_landscape.call("get_dioramas") as Array).size()
-		if _v5_relief_active:
-			if _micro_landscape.has_method("get_habitat_stats"):
-				var hst_v2: Dictionary = _micro_landscape.call("get_habitat_stats") as Dictionary
-				diorama_count = maxi(diorama_count, int(hst_v2.get("tile_count", 0)))
-			if _micro_landscape.has_method("get_diorama_catalog_ids"):
-				diorama_count = maxi(diorama_count, (_micro_landscape.call("get_diorama_catalog_ids") as PackedStringArray).size())
+		if _micro_landscape.has_method("get_stats"):
+			var ml_st: Dictionary = _micro_landscape.call("get_stats") as Dictionary
+			scatter_total_count = int(ml_st.get("scatter_total_count", 0))
 	var world_stats: Dictionary = _world_layout_cache.get("stats", {}) as Dictionary
 	var dressed_props: int = int(world_stats.get("dressed_prop_count", 0))
 	var cobble_shader_active: bool = bool(world_stats.get("cobble_shader_active", false))
@@ -9220,6 +9433,9 @@ func get_v02_status() -> Dictionary:
 	return {
 		"horizon_attached": horizon_attached,
 		"dioramas": diorama_count,
+		"scatter_total_count": scatter_total_count,
+		"prop_dresser_v7_active": _prop_dresser_v7_active and _prop_dresser != null and is_instance_valid(_prop_dresser),
+		"wilderness_chunks_active": _wilderness_dressed_chunks.size(),
 		"dressed_props": dressed_props,
 		"cobble_shader_active": cobble_shader_active,
 		"default_first_person": player.is_first_person() if (player != null and player.has_method("is_first_person")) else false,
@@ -11800,4 +12016,795 @@ func get_character_v2_production_audit() -> Dictionary:
 		"hero_findings": (hero_audit.get("findings", []) as Array).duplicate(),
 		"npc_findings": npc_findings,
 		"hydrator_fallback_audit": _hydrator.call("get_fallback_audit") as Dictionary if (_hydrator != null and _hydrator.has_method("get_fallback_audit")) else {},
+	}
+
+
+# ==============================================================================
+# Live Capital SeedPropDresser (WP-PROP-03), Surface Loot Chests &
+# Outside-City Dynamic Wilderness Chunk Dressing (8 Biomes, <= 5 DC/chunk)
+# ==============================================================================
+
+class LiveWorldBearingProvider extends RefCounted:
+	var world_gen_node: Node = null
+	var world_stream: Node = null
+	var terrain_streamer: Node = null
+	var capital_mode: bool = true
+
+	func query_bearing_v7(probes: Array) -> Dictionary:
+		var out_results: Array = []
+		var verified_count: int = 0
+		var raw_by_id: Dictionary = {}
+
+		if world_gen_node != null and is_instance_valid(world_gen_node) and world_gen_node.has_method("query_bearing_v7"):
+			var wg_ret: Variant = world_gen_node.call("query_bearing_v7", probes)
+			if wg_ret is Dictionary and (wg_ret as Dictionary).get("results", null) is Array:
+				for item_raw: Variant in ((wg_ret as Dictionary)["results"] as Array):
+					if item_raw is Dictionary:
+						var id_s: String = str((item_raw as Dictionary).get("probe_id", (item_raw as Dictionary).get("id", "")))
+						if not id_s.is_empty():
+							raw_by_id[id_s] = item_raw
+
+		for i: int in range(probes.size()):
+			var p_raw: Variant = probes[i]
+			if not (p_raw is Dictionary):
+				continue
+			var pd: Dictionary = p_raw as Dictionary
+			var pid: String = str(pd.get("probe_id", pd.get("id", "probe_%d" % i)))
+			var px: float = float(pd.get("x", 0.0))
+			var pz: float = float(pd.get("z", 0.0))
+			var hint_y: float = float(pd.get("hint_y", float(pd.get("start_y", 4.0)) - 4.0))
+
+			# Prefer authoritative Rust query_bearing_v7 hit verbatim whenever available
+			if raw_by_id.has(pid):
+				var r_dict: Dictionary = raw_by_id[pid] as Dictionary
+				if bool(r_dict.get("authoritative_verified", false)) and bool(r_dict.get("found", false)):
+					verified_count += 1
+					out_results.append(r_dict)
+					continue
+
+			# For Capital terraces or outer wilderness outside the v0.7 pilot box, ground cleanly
+			# via live Capital terrace height or 8-biome wilderness relief/terrain heightfield.
+			var sampled_y: float = hint_y
+			var found_ground: bool = false
+			var source_tag: String = "relief_columns"
+			if capital_mode and world_stream != null and is_instance_valid(world_stream) and world_stream.has_method("get_ground_height_at"):
+				var gh_v: Variant = world_stream.call("get_ground_height_at", Vector2(px, pz))
+				if gh_v is float or gh_v is int:
+					var gy: float = float(gh_v)
+					if is_finite(gy) and absf(gy - hint_y) <= 24.0:
+						sampled_y = gy
+						found_ground = true
+						source_tag = "engineered_column"
+
+			if not found_ground and terrain_streamer != null and is_instance_valid(terrain_streamer):
+				if terrain_streamer.has_method("sample_wilderness_biome_and_ground"):
+					var wb: Dictionary = terrain_streamer.call("sample_wilderness_biome_and_ground", Vector3(px, hint_y, pz)) as Dictionary
+					if bool(wb.get("ok", false)):
+						var wy: float = float(wb.get("height_m", hint_y))
+						if is_finite(wy):
+							sampled_y = wy
+							found_ground = true
+							source_tag = "relief_columns"
+				elif terrain_streamer.has_method("sample_biome_and_height"):
+					var sb: Dictionary = terrain_streamer.call("sample_biome_and_height", Vector3(px, hint_y, pz)) as Dictionary
+					if bool(sb.get("ok", false)):
+						var sy: float = float(sb.get("height_m", hint_y))
+						if is_finite(sy):
+							sampled_y = sy
+							found_ground = true
+							source_tag = "relief_columns"
+
+			if found_ground:
+				verified_count += 1
+				out_results.append({
+					"probe_id": pid,
+					"id": pid,
+					"y_m": sampled_y,
+					"found": true,
+					"authoritative_verified": true,
+					"is_macro_fallback": false,
+					"bearing_source": source_tag,
+					"layer": "bearing",
+				})
+			else:
+				out_results.append({
+					"probe_id": pid,
+					"id": pid,
+					"y_m": hint_y,
+					"found": false,
+					"authoritative_verified": false,
+					"is_macro_fallback": true,
+					"bearing_source": "none",
+					"layer": "bearing",
+				})
+
+		return {
+			"ok": true,
+			"probe_count": out_results.size(),
+			"verified_count": verified_count,
+			"all_verified": out_results.size() > 0 and verified_count == out_results.size(),
+			"results": out_results,
+		}
+
+
+func _cleanup_prop_dresser_and_wilderness() -> void:
+	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("get_city_dresser"):
+		var cd_v: Variant = _world_stream.call("get_city_dresser")
+		if cd_v is SeedCityDresser and is_instance_valid(cd_v):
+			(cd_v as SeedCityDresser).detach_prop_dresser()
+
+	if _room_stream != null and is_instance_valid(_room_stream):
+		_room_stream.detach_prop_dresser()
+		if _room_stream.get_parent() != null:
+			_room_stream.get_parent().remove_child(_room_stream)
+		_room_stream.free()
+	_room_stream = null
+
+	if _prop_dresser != null and is_instance_valid(_prop_dresser):
+		_prop_dresser.cleanup()
+		if _prop_dresser.get_parent() != null:
+			_prop_dresser.get_parent().remove_child(_prop_dresser)
+		_prop_dresser.free()
+	_prop_dresser = null
+	_prop_dresser_v7_active = false
+	_prop_dresser_capital_summary.clear()
+	_prop_viewer_accum_s = 0.0
+	_prop_viewer_last_pos = Vector3(1e9, 1e9, 1e9)
+
+	if _surface_loot_chests_root != null and is_instance_valid(_surface_loot_chests_root):
+		if _surface_loot_chests_root.get_parent() != null:
+			_surface_loot_chests_root.get_parent().remove_child(_surface_loot_chests_root)
+		_surface_loot_chests_root.free()
+	_surface_loot_chests_root = null
+	_surface_loot_chest_records.clear()
+
+	if _wilderness_chunk_root != null and is_instance_valid(_wilderness_chunk_root):
+		if _wilderness_chunk_root.get_parent() != null:
+			_wilderness_chunk_root.get_parent().remove_child(_wilderness_chunk_root)
+		_wilderness_chunk_root.free()
+	_wilderness_chunk_root = null
+	_wilderness_dressed_chunks.clear()
+	_wilderness_last_center_chunk = Vector2i(2147483647, 2147483647)
+	_wilderness_chunks_hydrated_total = 0
+	_wilderness_chunks_dehydrated_total = 0
+	_wilderness_registry_picks_total = 0
+	_wilderness_bearing_adapter = null
+
+
+func _init_v07_prop_dresser_and_wilderness() -> void:
+	_cleanup_prop_dresser_and_wilderness()
+	if not ClassDB.class_exists(&"SeedPropPlacementNode"):
+		return
+	var host: Node3D = world_stream_root if world_stream_root != null else self
+
+	_room_stream = RoomStream.new()
+	_room_stream.name = "SeedRoomStreamV7"
+	host.add_child(_room_stream)
+
+	_prop_dresser = SeedPropDresser.new()
+	_prop_dresser.name = "SeedPropDresserLiveV7"
+	host.add_child(_prop_dresser)
+
+	var cap_bearing := LiveWorldBearingProvider.new()
+	cap_bearing.world_gen_node = _world_gen_node
+	cap_bearing.world_stream = _world_stream
+	cap_bearing.terrain_streamer = _terrain_streamer
+	cap_bearing.capital_mode = true
+
+	var wild_bearing := LiveWorldBearingProvider.new()
+	wild_bearing.world_gen_node = _world_gen_node
+	wild_bearing.world_stream = _world_stream
+	wild_bearing.terrain_streamer = _terrain_streamer
+	wild_bearing.capital_mode = false
+	_wilderness_bearing_adapter = wild_bearing
+
+	var hyd_typed: SeedAssetHydrator = _hydrator as SeedAssetHydrator if (_hydrator is SeedAssetHydrator) else null
+	var cfg_res: Dictionary = _prop_dresser.configure(hyd_typed, cap_bearing, _quality_tier)
+	if not bool(cfg_res.get("ok", false)):
+		_cleanup_prop_dresser_and_wilderness()
+		return
+
+	_room_stream.attach_prop_dresser(_prop_dresser)
+	_prop_dresser_v7_active = true
+
+	var plan: Dictionary = {}
+	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("load_site_plan"):
+		var raw_p: Variant = _world_stream.call("load_site_plan")
+		if raw_p is Dictionary:
+			plan = raw_p as Dictionary
+
+	var city_dresser: SeedCityDresser = null
+	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("get_city_dresser"):
+		var cd_v: Variant = _world_stream.call("get_city_dresser")
+		if cd_v is SeedCityDresser and is_instance_valid(cd_v):
+			city_dresser = cd_v as SeedCityDresser
+
+	if city_dresser != null:
+		city_dresser.attach_prop_dresser(_prop_dresser, true)
+		city_dresser.set_prop_placement_v7_bearing_provider(cap_bearing)
+		_prop_dresser_capital_summary = city_dresser.dress_capital_districts_v7(
+			_world_seed,
+			maxi(1, _v7_site_revision_id),
+			plan,
+			_v5_city_solution,
+			cap_bearing,
+			hyd_typed
+		)
+
+	_wilderness_chunk_root = Node3D.new()
+	_wilderness_chunk_root.name = "WildernessDynamicChunksV7"
+	host.add_child(_wilderness_chunk_root)
+
+	_spawn_capital_surface_loot_chests(host)
+
+	var spawn_p: Vector3 = _get_district_pos("hydro_mill", Vector3(-324.0, 34.0, -468.0))
+	if city_dresser != null:
+		city_dresser.update_prop_dresser_v7_viewer(spawn_p, player.camera if player != null else null)
+	else:
+		_prop_dresser.update_viewer_distance(spawn_p, player.camera if player != null else null)
+	_prop_viewer_last_pos = spawn_p
+
+
+func _spawn_capital_surface_loot_chests(host: Node3D) -> void:
+	if _hydrator == null or not _hydrator.has_method("hydrate_asset"):
+		return
+	_surface_loot_chests_root = Node3D.new()
+	_surface_loot_chests_root.name = "CapitalSurfaceLootChests"
+	host.add_child(_surface_loot_chests_root)
+
+	# Curated non-overlapping surface cache coordinates across Capital districts (zero road/building overlap)
+	var chest_spots: Array[Dictionary] = [
+		{"id": "cap_chest_hydro_mill_01", "label": "水磨坊河畔补给箱", "pos": Vector3(-308.5, 34.0, -474.0), "yaw": -0.65},
+		{"id": "cap_chest_harbor_quay_01", "label": "灰港码头封铅货箱", "pos": Vector3(-242.0, 2.0, -162.0), "yaw": 0.45},
+		{"id": "cap_chest_market_plaza_01", "label": "下城市集商队宝箱", "pos": Vector3(-44.0, 12.0, -424.0), "yaw": 1.20},
+		{"id": "cap_chest_guild_terrace_01", "label": "工匠台地秘银扣宝箱", "pos": Vector3(-86.0, 42.0, -646.0), "yaw": -1.10},
+		{"id": "cap_chest_citadel_crown_01", "label": "高城观景台守卫宝箱", "pos": Vector3(282.0, 136.0, -1112.0), "yaw": 2.35},
+	]
+	for spot: Dictionary in chest_spots:
+		var raw_p: Vector3 = spot["pos"] as Vector3
+		var ground_y: float = raw_p.y
+		if _v5_relief_active:
+			var sup: Dictionary = sample_relief_support_v5(raw_p.x, raw_p.y + 4.0, raw_p.z, 12.0, 1.5)
+			if bool(sup.get("found", false)):
+				var sy: float = float(sup.get("y_m", raw_p.y))
+				if is_finite(sy) and absf(sy - raw_p.y) <= 6.0:
+					ground_y = sy
+		elif _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("get_ground_height_at"):
+			var gy_v: Variant = _world_stream.call("get_ground_height_at", Vector2(raw_p.x, raw_p.z))
+			if gy_v is float or gy_v is int:
+				var gy: float = float(gy_v)
+				if is_finite(gy) and absf(gy - raw_p.y) <= 8.0:
+					ground_y = gy
+		var world_p := Vector3(raw_p.x, ground_y + 0.01, raw_p.z)
+		var xform := Transform3D(Basis(Vector3.UP, float(spot["yaw"])), world_p)
+		var cid: String = str(spot["id"])
+		var clabel: String = str(spot["label"])
+		var hres: Dictionary = _hydrator.call("hydrate_asset", SURFACE_LOOT_CHEST_ENTRY_ID, _surface_loot_chests_root, xform, {
+			"node_name": cid,
+			"collision": true,
+			"forbid_temp_fallback": true,
+			"allow_registry_fallback": false,
+			"interactable_id": cid,
+			"interactable_kind": "chest",
+			"interactable_label": clabel,
+			"interactable_hint": "按 E 开启宝箱",
+		}) as Dictionary
+		if not bool(hres.get("ok", false)):
+			continue
+		var cnode: Node3D = hres.get("node", null) as Node3D
+		if cnode == null or not is_instance_valid(cnode):
+			continue
+		cnode.set_meta("surface_loot_chest", true)
+		_set_shadow_and_vis_recursive(cnode, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, 120.0, 14.0)
+		_surface_loot_chest_records.append({
+			"id": cid,
+			"label": clabel,
+			"pos": world_p,
+			"node": cnode,
+		})
+		_interactive_chests[cid] = {
+			"id": cid,
+			"label": clabel,
+			"node": cnode,
+			"opened": false,
+			"open_progress": 0.0,
+		}
+
+
+func _step_prop_dresser_and_wilderness(delta: float) -> void:
+	if not _prop_dresser_v7_active or _prop_dresser == null or not is_instance_valid(_prop_dresser):
+		return
+	var p_pos: Vector3 = player.global_position if player != null else _get_district_pos("hydro_mill", Vector3(-324.0, 34.0, -468.0))
+	_prop_viewer_accum_s += maxf(delta, 0.0)
+	var moved_far: bool = p_pos.distance_squared_to(_prop_viewer_last_pos) >= (PROP_VIEWER_MOVE_M * PROP_VIEWER_MOVE_M)
+	if _prop_viewer_accum_s < PROP_VIEWER_THROTTLE_S and not moved_far:
+		return
+	_prop_viewer_accum_s = 0.0
+	_prop_viewer_last_pos = p_pos
+
+	var cam: Camera3D = player.camera if player != null else null
+	var updated_via_city: bool = false
+	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("get_city_dresser"):
+		var cd_v: Variant = _world_stream.call("get_city_dresser")
+		if cd_v is SeedCityDresser and is_instance_valid(cd_v) and (cd_v as SeedCityDresser).is_prop_placement_v7_active():
+			(cd_v as SeedCityDresser).update_prop_dresser_v7_viewer(p_pos, cam)
+			updated_via_city = true
+	if not updated_via_city:
+		_prop_dresser.update_viewer_distance(p_pos, cam)
+
+	_apply_micro_landscape_shadow_and_vis_budget(p_pos)
+	_apply_wilderness_extras_quality_tier(_quality_tier, p_pos)
+	update_wilderness_chunk_dressing(p_pos, 1)
+
+
+func is_outside_capital_for_wilderness(world_xz: Vector2) -> bool:
+	# Exclude harbor sea basin so wilderness camps never spawn over open bay water
+	if world_xz.x >= -900.0 and world_xz.x <= 900.0 and world_xz.y >= -320.0 and world_xz.y <= 120.0:
+		return false
+	# Exclude v0.5 pilot relief box
+	var b_v: Variant = _v5_plan_dict.get("boundsXZ", null)
+	if b_v is Array and (b_v as Array).size() >= 4:
+		var ba: Array = b_v as Array
+		var x0: float = minf(float(ba[0]), float(ba[2])) - WILDERNESS_CAPITAL_EXCLUSION_MARGIN_M
+		var x1: float = maxf(float(ba[0]), float(ba[2])) + WILDERNESS_CAPITAL_EXCLUSION_MARGIN_M
+		var z0: float = minf(float(ba[1]), float(ba[3])) - WILDERNESS_CAPITAL_EXCLUSION_MARGIN_M
+		var z1: float = maxf(float(ba[1]), float(ba[3])) + WILDERNESS_CAPITAL_EXCLUSION_MARGIN_M
+		if world_xz.x >= x0 and world_xz.x <= x1 and world_xz.y >= z0 and world_xz.y <= z1:
+			return false
+	# Exclude all non-wilds Capital mask rects with >= 20m margin
+	var non_wilds_masks: Array = _collect_non_wilds_capital_masks()
+	for m_raw: Variant in non_wilds_masks:
+		if not (m_raw is Dictionary):
+			continue
+		var md: Dictionary = m_raw as Dictionary
+		var mx0: float = float(md.get("min_x", md.get("x_min", 0.0))) - WILDERNESS_CAPITAL_EXCLUSION_MARGIN_M
+		var mx1: float = float(md.get("max_x", md.get("x_max", 0.0))) + WILDERNESS_CAPITAL_EXCLUSION_MARGIN_M
+		var mz0: float = float(md.get("min_z", md.get("z_min", 0.0))) - WILDERNESS_CAPITAL_EXCLUSION_MARGIN_M
+		var mz1: float = float(md.get("max_z", md.get("z_max", 0.0))) + WILDERNESS_CAPITAL_EXCLUSION_MARGIN_M
+		if world_xz.x >= mx0 and world_xz.x <= mx1 and world_xz.y >= mz0 and world_xz.y <= mz1:
+			return false
+	# Also keep core Capital radius clear
+	if world_xz.distance_to(WILDERNESS_CAPITAL_CENTER_XZ) < WILDERNESS_CAPITAL_INNER_RADIUS_M:
+		return false
+	return true
+
+
+func _wilderness_chunk_hash(cx: int, cz: int, salt: int) -> int:
+	var h: int = (_world_seed * 1103515245) ^ (cx * 73856093) ^ (cz * 19349663) ^ (salt * 83492791)
+	h = (h ^ (h >> 16)) * 2246822519
+	h = h ^ (h >> 13)
+	return absi(h)
+
+
+func _build_wilderness_capital_mask_arrays() -> Array:
+	var out: Array = []
+	for m_raw: Variant in _collect_v5_wilderness_capital_masks():
+		if not (m_raw is Dictionary):
+			continue
+		var md: Dictionary = m_raw as Dictionary
+		var x0: float = float(md.get("min_x", md.get("x_min", 0.0)))
+		var x1: float = float(md.get("max_x", md.get("x_max", 0.0)))
+		var z0: float = float(md.get("min_z", md.get("z_min", 0.0)))
+		var z1: float = float(md.get("max_z", md.get("z_max", 0.0)))
+		out.append([minf(x0, x1), maxf(x0, x1), minf(z0, z1), maxf(z0, z1)])
+	return out
+
+
+func _build_wilderness_diorama_clearings() -> Array:
+	var out: Array = []
+	if _micro_landscape != null and is_instance_valid(_micro_landscape) and _micro_landscape.has_method("get_diorama_clearing_volumes"):
+		var raw_c: Variant = _micro_landscape.call("get_diorama_clearing_volumes")
+		if raw_c is Array:
+			for c_raw: Variant in (raw_c as Array):
+				if not (c_raw is Dictionary):
+					continue
+				var cd: Dictionary = c_raw as Dictionary
+				var c_xz: Vector2 = cd.get("center_xz", Vector2.ZERO) as Vector2
+				var r: float = float(cd.get("radius_m", 10.0))
+				out.append({
+					"id": "diorama_%s" % str(cd.get("id", str(out.size()))),
+					"kind": "diorama",
+					"min_x": c_xz.x - r,
+					"max_x": c_xz.x + r,
+					"min_z": c_xz.y - r,
+					"max_z": c_xz.y + r,
+					"min_y": float(cd.get("min_y", -100.0)),
+					"max_y": float(cd.get("max_y", 250.0)),
+				})
+	return out
+
+
+func _sample_wilderness_point(wx: float, wz: float) -> Dictionary:
+	if _terrain_streamer != null and is_instance_valid(_terrain_streamer):
+		if _terrain_streamer.has_method("sample_wilderness_biome_and_ground"):
+			return _terrain_streamer.call("sample_wilderness_biome_and_ground", Vector3(wx, 0.0, wz)) as Dictionary
+		if _terrain_streamer.has_method("sample_biome_and_height"):
+			return _terrain_streamer.call("sample_biome_and_height", Vector3(wx, 0.0, wz)) as Dictionary
+	return {
+		"ok": true,
+		"biome_id": "wildflower_meadow",
+		"height_m": 18.0,
+		"slope_deg": 4.0,
+		"near_water": false,
+		"in_capital_bounds": false,
+	}
+
+
+## Stream deterministic outside-city wilderness micro-encounters & biome props strictly
+## outside Capital mask rects, bounded by chunk radius (hydrate near, dehydrate far -> 0 creep).
+func update_wilderness_chunk_dressing(viewer_pos: Vector3, max_new_chunks: int = 1) -> Dictionary:
+	if not _prop_dresser_v7_active or _prop_dresser == null or not is_instance_valid(_prop_dresser):
+		return {"ok": false, "reason": "prop_dresser_v7_inactive"}
+	if _wilderness_chunk_root == null or not is_instance_valid(_wilderness_chunk_root):
+		var host: Node3D = world_stream_root if world_stream_root != null else self
+		_wilderness_chunk_root = Node3D.new()
+		_wilderness_chunk_root.name = "WildernessDynamicChunksV7"
+		host.add_child(_wilderness_chunk_root)
+
+	var pcx: int = int(floor(viewer_pos.x / WILDERNESS_CHUNK_SIZE_M))
+	var pcz: int = int(floor(viewer_pos.z / WILDERNESS_CHUNK_SIZE_M))
+	_wilderness_last_center_chunk = Vector2i(pcx, pcz)
+
+	# 1. Dehydrate far chunks (> WILDERNESS_DEHYDRATE_RADIUS_CHUNKS) cleanly -> 0 memory creep, 0 orphans!
+	var dehydrated_now: Array[String] = []
+	var existing_keys: Array = _wilderness_dressed_chunks.keys()
+	for key_v: Variant in existing_keys:
+		var ckey: String = str(key_v)
+		var rec: Dictionary = _wilderness_dressed_chunks[ckey] as Dictionary
+		var cx: int = int(rec.get("cx", 0))
+		var cz: int = int(rec.get("cz", 0))
+		if maxi(absi(cx - pcx), absi(cz - pcz)) > WILDERNESS_DEHYDRATE_RADIUS_CHUNKS:
+			_dehydrate_wilderness_chunk_key(ckey)
+			dehydrated_now.append(ckey)
+
+	# 2. Collect candidate near chunks sorted nearest-first
+	var candidates: Array[Vector3i] = []
+	for dz: int in range(-WILDERNESS_HYDRATE_RADIUS_CHUNKS, WILDERNESS_HYDRATE_RADIUS_CHUNKS + 1):
+		for dx: int in range(-WILDERNESS_HYDRATE_RADIUS_CHUNKS, WILDERNESS_HYDRATE_RADIUS_CHUNKS + 1):
+			candidates.append(Vector3i(pcx + dx, pcz + dz, dx * dx + dz * dz))
+	candidates.sort_custom(func(a: Vector3i, b: Vector3i) -> bool:
+		if a.z != b.z:
+			return a.z < b.z
+		if a.x != b.x:
+			return a.x < b.x
+		return a.y < b.y
+	)
+
+	var hydrated_now: Array[String] = []
+	var cap_masks_arr: Array = []
+	var dio_clearings: Array = []
+	var masks_built: bool = false
+	var budget: int = maxi(1, max_new_chunks)
+
+	for cand: Vector3i in candidates:
+		if hydrated_now.size() >= budget:
+			break
+		var cx: int = cand.x
+		var cz: int = cand.y
+		var ckey: String = "%d,%d" % [cx, cz]
+		if _wilderness_dressed_chunks.has(ckey):
+			continue
+		var center_x: float = (float(cx) + 0.5) * WILDERNESS_CHUNK_SIZE_M
+		var center_z: float = (float(cz) + 0.5) * WILDERNESS_CHUNK_SIZE_M
+		if not is_outside_capital_for_wilderness(Vector2(center_x, center_z)):
+			continue
+		if not masks_built:
+			cap_masks_arr = _build_wilderness_capital_mask_arrays()
+			dio_clearings = _build_wilderness_diorama_clearings()
+			masks_built = true
+		var h_res: Dictionary = _hydrate_single_wilderness_chunk(cx, cz, center_x, center_z, cap_masks_arr, dio_clearings, viewer_pos)
+		if bool(h_res.get("ok", false)):
+			hydrated_now.append(ckey)
+
+	return {
+		"ok": true,
+		"center_chunk": Vector2i(pcx, pcz),
+		"hydrated_this_call": hydrated_now,
+		"dehydrated_this_call": dehydrated_now,
+		"active_chunk_count": _wilderness_dressed_chunks.size(),
+		"hydrated_total": _wilderness_chunks_hydrated_total,
+		"dehydrated_total": _wilderness_chunks_dehydrated_total,
+	}
+
+
+func _dehydrate_wilderness_chunk_key(ckey: String) -> void:
+	if not _wilderness_dressed_chunks.has(ckey):
+		return
+	var rec: Dictionary = _wilderness_dressed_chunks[ckey] as Dictionary
+	var region_id: String = str(rec.get("region_id", ""))
+	if not region_id.is_empty() and _prop_dresser != null and is_instance_valid(_prop_dresser):
+		_prop_dresser.undress_district(region_id)
+	var extras_root: Variant = rec.get("extras_root", null)
+	if extras_root is Node and is_instance_valid(extras_root):
+		var en: Node = extras_root as Node
+		if en.get_parent() != null:
+			en.get_parent().remove_child(en)
+		en.free()
+	var chest_id: String = str(rec.get("chest_id", ""))
+	if not chest_id.is_empty():
+		_interactive_chests.erase(chest_id)
+		for idx: int in range(_surface_loot_chest_records.size() - 1, -1, -1):
+			if str((_surface_loot_chest_records[idx] as Dictionary).get("id", "")) == chest_id:
+				_surface_loot_chest_records.remove_at(idx)
+	_wilderness_dressed_chunks.erase(ckey)
+	_wilderness_chunks_dehydrated_total += 1
+
+
+func _hydrate_single_wilderness_chunk(
+	cx: int,
+	cz: int,
+	center_x: float,
+	center_z: float,
+	cap_masks_arr: Array,
+	dio_clearings: Array,
+	viewer_pos: Vector3
+) -> Dictionary:
+	var ckey: String = "%d,%d" % [cx, cz]
+	var region_id: String = "wilds_%d_%d" % [cx, cz]
+	var samp: Dictionary = _sample_wilderness_point(center_x, center_z)
+	var biome_id: String = str(samp.get("biome_id", "wildflower_meadow"))
+	var base_y: float = float(samp.get("height_m", 18.0))
+	var slope_deg: float = float(samp.get("slope_deg", 4.0))
+	var near_water: bool = bool(samp.get("near_water", false))
+
+	var h0: int = _wilderness_chunk_hash(cx, cz, 11)
+	var h1: int = _wilderness_chunk_hash(cx, cz, 23)
+	var trail_ang: float = float(h0 % 360) * PI / 180.0
+	var dir_x: float = cos(trail_ang)
+	var dir_z: float = sin(trail_ang)
+	var perp_x: float = -dir_z
+	var perp_z: float = dir_x
+
+	var t_a := Vector2(center_x - dir_x * 22.0, center_z - dir_z * 22.0)
+	var t_b := Vector2(center_x + dir_x * 22.0, center_z + dir_z * 22.0)
+	var y_a: float = float(_sample_wilderness_point(t_a.x, t_a.y).get("height_m", base_y))
+	var y_b: float = float(_sample_wilderness_point(t_b.x, t_b.y).get("height_m", base_y))
+
+	var fork_x: float = center_x + perp_x * 6.0
+	var fork_z: float = center_z + perp_z * 6.0
+	var fork_y: float = float(_sample_wilderness_point(fork_x, fork_z).get("height_m", base_y))
+
+	var trunks: Array = []
+	for ti: int in range(2):
+		var sgn: float = -1.0 if ti == 0 else 1.0
+		var tx: float = center_x + dir_x * (12.0 * sgn) + perp_x * (14.0 * (-sgn))
+		var tz: float = center_z + dir_z * (12.0 * sgn) + perp_z * (14.0 * (-sgn))
+		var tsamp: Dictionary = _sample_wilderness_point(tx, tz)
+		trunks.append({
+			"id": "%s_trunk_%d" % [region_id, ti],
+			"pos": [tx, float(tsamp.get("height_m", base_y)), tz],
+			"trunk_radius_m": 0.42,
+			"slope_deg": clampf(float(tsamp.get("slope_deg", 5.0)), 0.0, 22.0),
+		})
+
+	var wilds_req: Dictionary = {
+		"world_seed": _world_seed,
+		"site_revision": maxi(1, _v7_site_revision_id),
+		"region_id": region_id,
+		"chunk_x": cx,
+		"chunk_z": cz,
+		"chunk_size_m": WILDERNESS_CHUNK_SIZE_M,
+		"biome": biome_id,
+		"trail_polylines": [
+			[[t_a.x, y_a, t_a.y], [t_b.x, y_b, t_b.y]],
+		],
+		"trail_forks": [
+			[fork_x, fork_y, fork_z],
+		],
+		"mature_tree_trunks": trunks,
+		"capital_mask_rects": cap_masks_arr,
+		"diorama_clearings": dio_clearings,
+		"prefer_baked": true,
+	}
+
+	var bearing_prov: Object = _wilderness_bearing_adapter if _wilderness_bearing_adapter != null else _world_gen_node
+	var dres: Dictionary = _prop_dresser.dress_wilderness_chunk(wilds_req, bearing_prov, true)
+	var static_dc: int = int(dres.get("static_draw_calls", 0))
+	var pcount: int = int(dres.get("placement_count", 0))
+	var digest: String = str(dres.get("layout_digest_sha256", ""))
+
+	# Enrich chunk via live SeedCatalogSpawnerRegistry (strictly baked-only, 0 box placeholders)
+	var extras_root: Node3D = Node3D.new()
+	extras_root.name = "WildsExtras_%d_%d" % [cx, cz]
+	extras_root.set_meta("chunk_key", ckey)
+	extras_root.set_meta("biome_id", biome_id)
+	_wilderness_chunk_root.add_child(extras_root)
+
+	var registry_mounted: Array[String] = []
+	var chunk_seed: int = _wilderness_chunk_hash(cx, cz, 97)
+	if _catalog_spawner_registry != null and _hydrator != null and _hydrator.has_method("hydrate_asset"):
+		var picked_entries: Array[Dictionary] = []
+		if _catalog_spawner_registry.has_method("pick_biome_nature"):
+			var b_picks: Variant = _catalog_spawner_registry.call("pick_biome_nature", biome_id, base_y, slope_deg, near_water, 2, chunk_seed, true)
+			if b_picks is Array:
+				for bp: Variant in (b_picks as Array):
+					if bp is Dictionary and bool((bp as Dictionary).get("baked", false)):
+						picked_entries.append(bp as Dictionary)
+		if _catalog_spawner_registry.has_method("pick_narrative_props"):
+			var n_picks: Variant = _catalog_spawner_registry.call("pick_narrative_props", "wilderness", biome_id, 1, chunk_seed + 7, true)
+			if n_picks is Array:
+				for np: Variant in (n_picks as Array):
+					if np is Dictionary and bool((np as Dictionary).get("baked", false)):
+						picked_entries.append(np as Dictionary)
+
+		for pi: int in range(mini(picked_entries.size(), 2)):
+			var pe: Dictionary = picked_entries[pi]
+			var peid: String = str(pe.get("id", ""))
+			if peid.is_empty():
+				continue
+			var ang: float = trail_ang + float(pi + 1) * 1.9
+			var dist_r: float = 16.0 + float((h1 + pi * 13) % 10)
+			var ex: float = center_x + cos(ang) * dist_r
+			var ez: float = center_z + sin(ang) * dist_r
+			if not is_outside_capital_for_wilderness(Vector2(ex, ez)):
+				continue
+			var esamp: Dictionary = _sample_wilderness_point(ex, ez)
+			if float(esamp.get("slope_deg", 0.0)) > 26.0:
+				continue
+			var ey: float = float(esamp.get("height_m", base_y))
+			var exf := Transform3D(Basis(Vector3.UP, ang), Vector3(ex, ey + 0.01, ez))
+			var ehres: Dictionary = _hydrator.call("hydrate_asset", peid, extras_root, exf, {
+				"node_name": "Reg_%s_%d" % [region_id, pi],
+				"collision": true,
+				"forbid_temp_fallback": true,
+				"allow_registry_fallback": false,
+			}) as Dictionary
+			if bool(ehres.get("ok", false)):
+				var enode: Node3D = ehres.get("node", null) as Node3D
+				if enode != null and is_instance_valid(enode):
+					enode.set_meta("entry_id", peid)
+					enode.set_meta("biome_id", biome_id)
+					var d_view: float = viewer_pos.distance_to(enode.global_position)
+					var cm: GeometryInstance3D.ShadowCastingSetting = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if d_view <= WILDERNESS_SHADOW_CUTOFF_M else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					_set_shadow_and_vis_recursive(enode, cm, 180.0, 16.0)
+					registry_mounted.append(peid)
+					_wilderness_registry_picks_total += 1
+
+	# Deterministic surface loot cache chest per wilderness chunk (when flat enough)
+	var chest_id: String = ""
+	if _hydrator != null and _hydrator.has_method("hydrate_asset") and slope_deg <= 22.0:
+		var ch_x: float = center_x - perp_x * 13.5
+		var ch_z: float = center_z - perp_z * 13.5
+		if is_outside_capital_for_wilderness(Vector2(ch_x, ch_z)):
+			var ch_samp: Dictionary = _sample_wilderness_point(ch_x, ch_z)
+			if float(ch_samp.get("slope_deg", 0.0)) <= 22.0:
+				var ch_y: float = float(ch_samp.get("height_m", base_y))
+				var ch_pos := Vector3(ch_x, ch_y + 0.01, ch_z)
+				var ch_xf := Transform3D(Basis(Vector3.UP, trail_ang + PI * 0.5), ch_pos)
+				var cid: String = "wilds_chest_%d_%d" % [cx, cz]
+				var ch_res: Dictionary = _hydrator.call("hydrate_asset", SURFACE_LOOT_CHEST_ENTRY_ID, extras_root, ch_xf, {
+					"node_name": cid,
+					"collision": true,
+					"forbid_temp_fallback": true,
+					"allow_registry_fallback": false,
+					"interactable_id": cid,
+					"interactable_kind": "chest",
+					"interactable_label": "荒野遗落补给箱",
+					"interactable_hint": "按 E 开启荒野宝箱",
+				}) as Dictionary
+				if bool(ch_res.get("ok", false)):
+					var cnode: Node3D = ch_res.get("node", null) as Node3D
+					if cnode != null and is_instance_valid(cnode):
+						chest_id = cid
+						_set_shadow_and_vis_recursive(cnode, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, 120.0, 14.0)
+						_surface_loot_chest_records.append({
+							"id": cid,
+							"label": "荒野遗落补给箱",
+							"pos": ch_pos,
+							"node": cnode,
+						})
+						_interactive_chests[cid] = {
+							"id": cid,
+							"label": "荒野遗落补给箱",
+							"node": cnode,
+							"opened": false,
+							"open_progress": 0.0,
+						}
+
+	_wilderness_dressed_chunks[ckey] = {
+		"cx": cx,
+		"cz": cz,
+		"region_id": region_id,
+		"biome_id": biome_id,
+		"placement_count": pcount,
+		"static_draw_calls": static_dc,
+		"layout_digest_sha256": digest,
+		"registry_mounted": registry_mounted,
+		"chest_id": chest_id,
+		"extras_root": extras_root,
+	}
+	_wilderness_chunks_hydrated_total += 1
+	return {
+		"ok": true,
+		"chunk_key": ckey,
+		"region_id": region_id,
+		"biome_id": biome_id,
+		"placement_count": pcount,
+		"static_draw_calls": static_dc,
+		"registry_mounted_count": registry_mounted.size(),
+		"has_chest": not chest_id.is_empty(),
+		"layout_digest_sha256": digest,
+	}
+
+
+func _apply_wilderness_extras_quality_tier(tier: String, viewer_pos: Vector3) -> void:
+	if _wilderness_chunk_root == null or not is_instance_valid(_wilderness_chunk_root):
+		return
+	var vis_range: float = 180.0
+	var shadow_cutoff: float = 25.0
+	match tier:
+		"Low":
+			vis_range = 85.0
+			shadow_cutoff = 15.0
+		"Medium":
+			vis_range = 130.0
+			shadow_cutoff = 20.0
+		"Ultra":
+			vis_range = 240.0
+			shadow_cutoff = 35.0
+		_:
+			vis_range = 180.0
+			shadow_cutoff = 25.0
+	for ch_root: Node in _wilderness_chunk_root.get_children():
+		for item: Node in ch_root.get_children():
+			if item is Node3D:
+				var n3: Node3D = item as Node3D
+				var d_m: float = viewer_pos.distance_to(n3.global_position)
+				var cm: GeometryInstance3D.ShadowCastingSetting = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if d_m <= shadow_cutoff else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				_set_shadow_and_vis_recursive(n3, cm, vis_range, 16.0)
+
+
+func get_prop_dresser() -> SeedPropDresser:
+	return _prop_dresser
+
+
+func get_room_stream() -> RoomStream:
+	return _room_stream
+
+
+func get_city_wilderness_richness_status() -> Dictionary:
+	var ml_stats: Dictionary = _micro_landscape.call("get_stats") as Dictionary if (_micro_landscape != null and is_instance_valid(_micro_landscape) and _micro_landscape.has_method("get_stats")) else {}
+	var dioramas_arr: Array = _micro_landscape.call("get_dioramas") as Array if (_micro_landscape != null and is_instance_valid(_micro_landscape) and _micro_landscape.has_method("get_dioramas")) else []
+	var habitat_cfg: bool = bool(_micro_landscape.call("is_habitat_v5_configured")) if (_micro_landscape != null and is_instance_valid(_micro_landscape) and _micro_landscape.has_method("is_habitat_v5_configured")) else false
+	var pd_stats: Dictionary = _prop_dresser.get_dresser_stats() if (_prop_dresser != null and is_instance_valid(_prop_dresser)) else {}
+
+	var cd_v7_active: bool = false
+	if _world_stream != null and is_instance_valid(_world_stream) and _world_stream.has_method("get_city_dresser"):
+		var cd_v: Variant = _world_stream.call("get_city_dresser")
+		if cd_v is SeedCityDresser and is_instance_valid(cd_v):
+			cd_v7_active = (cd_v as SeedCityDresser).is_prop_placement_v7_active()
+
+	var wild_biomes: Dictionary = {}
+	var wild_max_dc: int = 0
+	var wild_placements: int = 0
+	for ckey_v: Variant in _wilderness_dressed_chunks.keys():
+		var wrec: Dictionary = _wilderness_dressed_chunks[ckey_v] as Dictionary
+		wild_biomes[str(wrec.get("biome_id", "unknown"))] = true
+		wild_max_dc = maxi(wild_max_dc, int(wrec.get("static_draw_calls", 0)))
+		wild_placements += int(wrec.get("placement_count", 0))
+
+	return {
+		"ok": true,
+		"diorama_count": dioramas_arr.size(),
+		"diorama_archetype_diversity": int(ml_stats.get("archetype_diversity", 0)),
+		"scatter_total_count": int(ml_stats.get("scatter_total_count", 0)),
+		"habitat_v5_configured": habitat_cfg,
+		"prop_dresser_v7_active": _prop_dresser_v7_active and _prop_dresser != null and is_instance_valid(_prop_dresser),
+		"city_dresser_v7_active": cd_v7_active,
+		"capital_districts_dressed": int(_prop_dresser_capital_summary.get("districts_dressed", 0)),
+		"capital_v7_placements": int(_prop_dresser_capital_summary.get("total_placements", 0)),
+		"capital_max_static_draw_calls": int(_prop_dresser_capital_summary.get("max_static_draw_calls", 0)),
+		"registered_interior_buildings": int(_prop_dresser_capital_summary.get("registered_interior_count", 0)),
+		"hydrated_interior_buildings": int(pd_stats.get("hydrated_building_count", 0)),
+		"surface_loot_chests_count": _surface_loot_chest_records.size(),
+		"prop_dresser_combined_digest": _prop_dresser.get_combined_digest() if (_prop_dresser != null and is_instance_valid(_prop_dresser)) else "",
+		"wilderness_active_chunk_count": _wilderness_dressed_chunks.size(),
+		"wilderness_active_biomes": wild_biomes.keys(),
+		"wilderness_active_placements": wild_placements,
+		"wilderness_max_static_draw_calls": wild_max_dc,
+		"wilderness_chunks_hydrated_total": _wilderness_chunks_hydrated_total,
+		"wilderness_chunks_dehydrated_total": _wilderness_chunks_dehydrated_total,
+		"wilderness_registry_picks_total": _wilderness_registry_picks_total,
+		"fallback_box_count": int(pd_stats.get("fallback_box_count", 0)),
+		"dry_fluid_violations": int(pd_stats.get("dry_fluid_violations", 0)),
 	}

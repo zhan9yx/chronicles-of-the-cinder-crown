@@ -4,19 +4,25 @@ render_mode cull_back, depth_draw_opaque, blend_mix;
 #include "res://shaders/seed_regional_material.gdshaderinc"
 #include "res://shaders/seed_ground_material_v07.gdshaderinc"
 
-// WP-060-G: Linear-Space Procedural Capital Cobblestone, Ashlar Flagstone & Retaining-Wall Masonry Shader
-// for the terraced Capital ground mesh (CapitalTerraceMesh) and architectural plinth/wall masonry.
+// WP-060-G + Reusable Multi-Zone Road/Pavement Library:
+// Linear-Space Procedural Capital Cobblestone, Multi-Zone Road/Pavement & Retaining-Wall Masonry Shader
+// for the terraced Capital ground mesh (CapitalTerraceMesh), reusable town/rural/ruin roads, and walls.
 //
 // Reads per-vertex sRGB COLOR (linearized via srgb_vertex_to_linear) and optional UV tags:
 //   UV.x: district/surface material code (0=auto from world position,
-//         1=Harbor granite wet-seam, 2=Market warm sandstone flagstones,
-//         3=Hydro-Mill mossy river-stone, 4=Craftsmen soot-dusted cobbles,
-//         5=Inner Rampart & Merchant dressed ashlar,
-//         6=Acropolis & Citadel pale ivory marble with brass trim,
-//         7=Outer Wilds meadow/earth trail, 8=Canal wet masonry,
-//         9=Cut-stone stepped curb / edging, 10=Cast-iron drainage grate)
+//         1=Harbor timber quay & basalt flagstones [Pattern 3],
+//         2=Market herringbone & Roman fan-arch cobble [Pattern 0],
+//         3=Hydro-Mill mossy river-cobble & dual ruts [Pattern 2],
+//         4=Craftsmen/Old Town mossy cobbles & ruts [Pattern 2],
+//         5=Inner Rampart & Merchant herringbone/fan cobble [Pattern 0],
+//         6=Acropolis & Citadel travertine/marble slabs with brass inlay [Pattern 1],
+//         7=Outer Wilds rural gravel track, verges & stepping stones [Pattern 4],
+//         8=Canal wet basalt masonry, 9=Cut-stone stepped curb / edging,
+//         10=Cast-iron drainage grate, 11=Ancient Ruin cracked ashlar [Pattern 5])
 //   UV.y: surface role (0.0=field, 0.25=avenue with wheel ruts,
 //         0.50=sidewalk/curb edging, 0.75=stair landing treads, 1.0=grate/metal)
+//   NOTE: When `v07_ground_pavement_pattern` in [0..5] is explicitly locked, the top surface renders
+//   that exact reusable world-space pattern cleanly on ANY mesh regardless of UV tags.
 //
 // v0.6.0 Upgrades:
 //   - Exact sRGB-to-linear conversion for vertex COLOR & every district stone palette literal.
@@ -75,113 +81,64 @@ float value_noise_2d(vec2 p) {
 	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
-float fbm2(vec2 p) {
-	float v = 0.0;
-	float amp = 0.5;
-	for (int i = 0; i < 3; i++) {
-		v += amp * value_noise_2d(p);
-		p = p * 2.07 + vec2(13.7, 9.2);
-		amp *= 0.5;
-	}
-	return v;
-}
-
-// Distance-filtered staggered ashlar / cobblestone brick grid returning:
-//   x = stone height [0..1] (0 in mortar seam, ~1 on beveled stone crown)
-//   y = AA-filtered seam mask [0..1] (1 inside recessed mortar seam)
-//   z = per-stone random ID [0..1] (converges smoothly to 0.5 at far distance)
-vec3 eval_course_masonry(vec2 uv, vec2 cell_size, float stagger, float seam_w, float bevel_w, float cell_fw_max, float aa_w) {
-	vec2 scaled = uv / max(cell_size, vec2(0.05));
-	float row = floor(scaled.y);
-	float row_shift = mod(row, 2.0) * stagger + (hash21(vec2(row, 7.13)) - 0.5) * 0.14;
-	vec2 shifted = vec2(scaled.x + row_shift, scaled.y);
-	vec2 cid = floor(shifted);
-	vec2 f = fract(shifted);
-
-	float rnd = hash21(cid + vec2(19.3, 41.7));
-	float jitter_x = (hash21(cid + vec2(3.1, 11.4)) - 0.5) * 0.045;
-	float jitter_y = (hash21(cid + vec2(27.9, 5.8)) - 0.5) * 0.045;
-	vec2 edge_d = min(f + vec2(jitter_x, jitter_y), 1.0 - f - vec2(jitter_x, jitter_y));
-	float min_edge = min(edge_d.x, edge_d.y);
-
-	float seam_mask = seed_eval_aa_seam_mask(min_edge, seam_w, cell_fw_max, aa_w);
-	float bevel = smoothstep(seam_w, seam_w + max(bevel_w, cell_fw_max * 0.85), min_edge);
-	float step_h = mix(0.66, 1.0, rnd);
-	float quantized_h = floor(step_h * 4.0 + 0.5) * 0.25;
-	float h = mix(0.06, quantized_h, bevel);
-	return vec3(mix(0.75, h, aa_w), seam_mask, mix(0.5, rnd, aa_w));
-}
-
-// Irregular Voronoi river-stone cobbles for Hydro-Mill wet terrace
+// Irregular mossy river-stone cobbles (delegates to ALU-light Pattern 2 with ZERO 3x3 Voronoi loop)
 // Returns x = stone height [0..1], y = seam mask [0..1], z = cell ID [0..1]
 vec3 eval_river_cobble(vec2 xz, float scale, float cell_fw_max, float aa_w) {
-	vec2 p = xz * scale;
-	vec2 ip = floor(p);
-	vec2 fp = fract(p);
-
-	float d1 = 8.0;
-	float d2 = 8.0;
-	float best_id = 0.0;
-
-	for (int gy = -1; gy <= 1; gy++) {
-		for (int gx = -1; gx <= 1; gx++) {
-			vec2 g = vec2(float(gx), float(gy));
-			vec2 cell = ip + g;
-			vec2 rnd = hash22(cell);
-			vec2 pt = g + 0.16 + 0.68 * rnd;
-			vec2 diff = pt - fp;
-			float dist = dot(diff, diff);
-			if (dist < d1) {
-				d2 = d1;
-				d1 = dist;
-				best_id = hash21(cell + vec2(5.7, 23.1));
-			} else if (dist < d2) {
-				d2 = dist;
-			}
-		}
-	}
-
-	float edge_dist = sqrt(d2) - sqrt(d1);
-	float seam_mask = seed_eval_aa_seam_mask(edge_dist, 0.105, cell_fw_max, aa_w);
-	float crown = smoothstep(0.08, 0.30 + cell_fw_max * 0.6, edge_dist);
-	float step_h = mix(0.62, 1.0, floor(best_id * 4.0 + 0.5) * 0.25);
-	float h = mix(0.05, step_h, crown);
-	return vec3(mix(0.72, h, aa_w), seam_mask, mix(0.5, best_id, aa_w));
+	float h = 0.78;
+	float seam = 0.0;
+	float cid = 0.5;
+	float moss_acc = 0.0;
+	float rut_sec = 0.0;
+	float inv_scale = 1.0 / max(scale, 0.25);
+	seed_gnd_eval_road_pavement_pattern(
+		xz,
+		PATTERN_2_MOSSY_RIVER_COBBLE_RUTS,
+		0.0,
+		clamp(inv_scale, 0.4, 2.5),
+		v07_ground_mortar_width,
+		cell_fw_max,
+		aa_w,
+		h,
+		seam,
+		cid,
+		moss_acc,
+		rut_sec
+	);
+	return vec3(h, seam, cid);
 }
 
-// Acropolis ivory marble coffer grid with metallic brass geometric inlay
+// Acropolis travertine/marble coffer grid with metallic brass geometric inlay (delegates to Pattern 1)
 // Returns x = height, y = seam mask, z = brass_inlay_mask [0..1]
 vec3 eval_marble_brass_inlay(vec2 xz, float cell_fw_max, float aa_w) {
-	vec2 p = xz * 0.5; // 2.0m grand marble coffers
-	vec2 cid = floor(p);
-	vec2 f = fract(p);
-	vec2 edge = min(f, 1.0 - f);
-	float outer_d = min(edge.x, edge.y);
-
-	vec2 inner_e = abs(edge - vec2(0.12));
-	float inner_d = min(inner_e.x, inner_e.y);
-	vec2 c = abs(f - vec2(0.5));
-	float diamond_d = abs((c.x + c.y) - 0.24);
-
-	float outer_seam = seed_eval_aa_seam_mask(outer_d, 0.018, cell_fw_max, aa_w);
-	float brass_frame = seed_eval_aa_seam_mask(inner_d, 0.020, cell_fw_max, aa_w);
-	float brass_diamond = seed_eval_aa_seam_mask(diamond_d, 0.018, cell_fw_max, aa_w) * step(0.14, outer_d);
-	float brass_mask = clamp(max(brass_frame, brass_diamond), 0.0, 1.0);
-
-	float slab_id = hash21(cid + vec2(31.4, 17.9));
-	float bevel = smoothstep(0.014, 0.055 + cell_fw_max * 0.5, outer_d);
-	float h = mix(0.18, mix(0.84, 0.96, slab_id), bevel);
-	h = mix(h, 0.92, brass_mask * 0.8);
-	return vec3(mix(0.88, h, aa_w), outer_seam, brass_mask);
+	float h = 0.88;
+	float seam = 0.0;
+	float cid = 0.5;
+	float brass_acc = 0.0;
+	float med_sec = 0.0;
+	seed_gnd_eval_road_pavement_pattern(
+		xz,
+		PATTERN_1_TRAVERTINE_BRASS_PLAZA,
+		0.0,
+		v07_ground_pavement_scale,
+		v07_ground_mortar_width,
+		cell_fw_max,
+		aa_w,
+		h,
+		seam,
+		cid,
+		brass_acc,
+		med_sec
+	);
+	return vec3(h, seam, brass_acc);
 }
 
 int resolve_district_mat_id(vec3 wpos, vec2 tag_uv) {
 	int tagged = int(floor(tag_uv.x + 0.5));
-	if (tagged >= 1 && tagged <= 10) {
+	if (tagged >= 1 && tagged <= 11) {
 		return tagged;
 	}
 	if (wpos.x < -675.0 && wpos.z < -450.0) {
-		return 7; // Outer Wilds meadow
+		return 7; // Outer Wilds meadow / rural gravel trail
 	}
 	if (wpos.y <= 5.5) {
 		return 1; // Zone A Harbor
@@ -205,18 +162,24 @@ float eval_ground_height(
 	vec2 xz,
 	int mat_id,
 	float role,
+	bool use_reusable_pattern,
+	bool explicit_pattern,
+	int active_pattern_id,
+	float pattern_blend,
 	float cell_fw_max,
 	float aa_w,
 	float cam_dist,
 	out float seam_out,
 	out float id_out,
-	out float special_out
+	out float special_out,
+	out float secondary_out
 ) {
 	seam_out = 0.0;
 	id_out = 0.5;
 	special_out = 0.0;
+	secondary_out = 0.0;
 
-	if (mat_id == 10 || role > 0.90) {
+	if (!explicit_pattern && (mat_id == 10 || role > 0.90)) {
 		if (cam_dist >= 56.0 || aa_w <= 0.005) {
 			seam_out = 0.38;
 			special_out = 0.62;
@@ -231,7 +194,7 @@ float eval_ground_height(
 		return mix(0.04, 0.92, metal_rib);
 	}
 
-	if (mat_id == 9 || (role >= 0.45 && role <= 0.85)) {
+	if (!explicit_pattern && (mat_id == 9 || (role >= 0.45 && role <= 0.85))) {
 		bool is_stair_tread = role >= 0.68;
 		float h_curb = 0.8;
 		float micro_curb = 0.5;
@@ -263,51 +226,87 @@ float eval_ground_height(
 		return h_curb;
 	}
 
-	if (mat_id == 6) {
-		if (cam_dist >= 56.0 || aa_w <= 0.005) {
-			seam_out = 0.0;
-			special_out = 0.0;
-			id_out = 0.5;
-			return 0.88;
-		}
-		vec3 mb = eval_marble_brass_inlay(xz, cell_fw_max * 0.5, aa_w);
-		seam_out = mb.y;
-		special_out = mb.z;
-		id_out = mix(0.5, hash21(floor(xz * 0.5)), aa_w);
-		return mb.x;
-	} else if (mat_id == 7) {
-		float n = value_noise_2d(xz * 0.45);
-		float micro = (cam_dist < 45.0) ? mix(0.5, value_noise_2d(xz * 2.6), 1.0 - smoothstep(35.0, 45.0, cam_dist)) : 0.5;
-		seam_out = smoothstep(0.62, 0.25, n);
-		id_out = micro;
-		return n * 0.65 + micro * 0.35;
-	} else {
-		// Unified v0.7 world-space stochastic stone scale across ALL paved districts (1,2,3,4,5,8)
-		// matching `seed_terrain_triplanar_pbr.gdshader` and retaining walls strictly 1:1 (ZERO scale jump!).
-		int eff_preset = (mat_id == 3) ? 1 : v07_ground_style_preset;
-		float h_u = 0.8;
-		float micro_u = 0.5;
-		seed_gnd_eval_unified_stone(
+	if (use_reusable_pattern) {
+		float h_pat = 0.8;
+		float s_pat = 0.0;
+		float id_pat = 0.5;
+		float acc_pat = 0.0;
+		float sec_pat = 0.0;
+		seed_gnd_eval_road_pavement_pattern(
 			xz,
-			false,
-			eff_preset,
-			v07_ground_stone_unit_m,
-			v07_ground_stone_aspect,
-			v07_ground_wall_course_m,
+			active_pattern_id,
+			cam_dist,
+			v07_ground_pavement_scale,
 			v07_ground_mortar_width,
-			v07_ground_voxel_grain_m,
-			v07_ground_antitiling_strength,
-			v07_ground_antitiling_cell_m,
 			cell_fw_max,
 			aa_w,
-			cam_dist,
-			h_u,
-			seam_out,
-			id_out,
-			micro_u
+			h_pat,
+			s_pat,
+			id_pat,
+			acc_pat,
+			sec_pat
 		);
-		return h_u;
+		if (pattern_blend < 0.995) {
+			float h_u = 0.8;
+			float s_u = 0.0;
+			float id_u = 0.5;
+			float micro_u = 0.5;
+			seed_gnd_eval_unified_stone(
+				xz,
+				false,
+				v07_ground_style_preset,
+				v07_ground_stone_unit_m,
+				v07_ground_stone_aspect,
+				v07_ground_wall_course_m,
+				v07_ground_mortar_width,
+				v07_ground_voxel_grain_m,
+				v07_ground_antitiling_strength,
+				v07_ground_antitiling_cell_m,
+				cell_fw_max,
+				aa_w,
+				cam_dist,
+				h_u,
+				s_u,
+				id_u,
+				micro_u
+			);
+			seam_out = mix(s_u, s_pat, pattern_blend);
+			id_out = mix(id_u, id_pat, pattern_blend);
+			special_out = acc_pat * pattern_blend;
+			secondary_out = sec_pat * pattern_blend;
+			return mix(h_u, h_pat, pattern_blend);
+		}
+		seam_out = s_pat;
+		id_out = id_pat;
+		special_out = acc_pat;
+		secondary_out = sec_pat;
+		return h_pat;
 	}
+
+	// Fallback unified v0.7 world-space stochastic stone (canal wet masonry / pattern_blend == 0)
+	int eff_preset = (mat_id == 3) ? 1 : v07_ground_style_preset;
+	float h_u = 0.8;
+	float micro_u = 0.5;
+	seed_gnd_eval_unified_stone(
+		xz,
+		false,
+		eff_preset,
+		v07_ground_stone_unit_m,
+		v07_ground_stone_aspect,
+		v07_ground_wall_course_m,
+		v07_ground_mortar_width,
+		v07_ground_voxel_grain_m,
+		v07_ground_antitiling_strength,
+		v07_ground_antitiling_cell_m,
+		cell_fw_max,
+		aa_w,
+		cam_dist,
+		h_u,
+		seam_out,
+		id_out,
+		micro_u
+	);
+	return h_u;
 }
 
 void vertex() {
@@ -413,21 +412,48 @@ void fragment() {
 	vec3 albedo = base_albedo;
 
 	if (is_top_surface) {
+		bool explicit_pattern = (v07_ground_pavement_pattern >= 0 && v07_ground_pavement_pattern <= 5);
+		bool is_grate = (!explicit_pattern) && (mat_id == 10 || role > 0.90);
+		bool is_curb_or_stair = (!explicit_pattern) && (!is_grate) && (mat_id == 9 || (role >= 0.45 && role <= 0.85));
+		bool is_canal_bed = (!explicit_pattern) && (mat_id == 8 && v_world_pos.y <= 42.0);
+		float pat_blend = clamp(v07_ground_pavement_pattern_blend, 0.0, 1.0);
+		bool use_reusable_pattern = explicit_pattern || (!is_grate && !is_curb_or_stair && !is_canal_bed && pat_blend > 0.005);
+		int active_pattern_id = seed_gnd_resolve_capital_pattern_id(mat_id, role, v_world_pos);
+
 		float seam = 0.0;
 		float stone_id = 0.5;
 		float special = 0.0;
+		float secondary = 0.0;
 		float eff_top_aa = detail_fade * ground_aa;
-		float h_c = eval_ground_height(v_world_pos.xz, mat_id, role, ground_cell_fw, ground_aa, cam_dist, seam, stone_id, special);
+		float h_c = eval_ground_height(
+			v_world_pos.xz,
+			mat_id,
+			role,
+			use_reusable_pattern,
+			explicit_pattern,
+			active_pattern_id,
+			pat_blend,
+			ground_cell_fw,
+			ground_aa,
+			cam_dist,
+			seam,
+			stone_id,
+			special,
+			secondary
+		);
 
 		// Worn wheel-rut modulation on avenues / roadways (role ~ 0.25), branch-skipped when weight == 0
 		float rut_mask = 0.0;
-		if (wheel_rut_strength > 0.005 && role >= 0.18 && role <= 0.34 && mat_id != 6 && mat_id != 7) {
+		if (!explicit_pattern && wheel_rut_strength > 0.005 && role >= 0.18 && role <= 0.34 && mat_id != 6 && mat_id != 7) {
 			float lane_coord = mod(v_world_pos.x + 1024.0, 5.2) - 2.6;
 			float lane_coord_z = mod(v_world_pos.z + 1024.0, 5.2) - 2.6;
 			float track_x = exp(-pow((abs(lane_coord) - 0.88) / 0.24, 2.0));
 			float track_z = exp(-pow((abs(lane_coord_z) - 0.88) / 0.24, 2.0));
 			float rut_wear = max(track_x, track_z) * smoothstep(0.25, 0.78, macro_var);
 			rut_mask = rut_wear * wheel_rut_strength;
+		}
+		if (use_reusable_pattern && active_pattern_id == PATTERN_2_MOSSY_RIVER_COBBLE_RUTS) {
+			rut_mask = max(rut_mask, secondary * wheel_rut_strength);
 		}
 
 		// Finite-difference world-space normal perturbation gated strictly to cam_dist < 36.0 m
@@ -438,8 +464,17 @@ void fragment() {
 			float s_dummy = 0.0;
 			float id_dummy = 0.0;
 			float sp_dummy = 0.0;
-			float h_x = eval_ground_height(v_world_pos.xz + vec2(eps, 0.0), mat_id, role, ground_cell_fw, ground_aa, cam_dist, s_dummy, id_dummy, sp_dummy);
-			float h_z = eval_ground_height(v_world_pos.xz + vec2(0.0, eps), mat_id, role, ground_cell_fw, ground_aa, cam_dist, s_dummy, id_dummy, sp_dummy);
+			float sc_dummy = 0.0;
+			float h_x = eval_ground_height(
+				v_world_pos.xz + vec2(eps, 0.0),
+				mat_id, role, use_reusable_pattern, explicit_pattern, active_pattern_id, pat_blend,
+				ground_cell_fw, ground_aa, cam_dist, s_dummy, id_dummy, sp_dummy, sc_dummy
+			);
+			float h_z = eval_ground_height(
+				v_world_pos.xz + vec2(0.0, eps),
+				mat_id, role, use_reusable_pattern, explicit_pattern, active_pattern_id, pat_blend,
+				ground_cell_fw, ground_aa, cam_dist, s_dummy, id_dummy, sp_dummy, sc_dummy
+			);
 
 			float dh_dx = (h_x - h_c) / eps;
 			float dh_dz = (h_z - h_c) / eps;
@@ -459,8 +494,9 @@ void fragment() {
 		float eff_waterline = max(waterline_height_m, v07_ground_waterline_y_m);
 		float shore_wet = (1.0 - smoothstep(0.0, max(v07_ground_wet_band_height_m, 0.25), max(v_world_pos.y - eff_waterline, 0.0))) * weathering_strength;
 		float local_wet = clamp(max(wetness_global, shore_wet * 0.72), 0.0, 1.0);
+		float pat_ao_penalty = 0.0;
 
-		if (mat_id == 10 || role > 0.90) {
+		if (is_grate) {
 			// Cast-iron storm drainage grate (metal roughness 0.25-0.42)
 			vec3 iron_col = srgb_to_linear(vec3(0.22, 0.23, 0.25)) * (0.92 + 0.16 * micro_grain);
 			vec3 pit_col = srgb_to_linear(vec3(0.05, 0.055, 0.06));
@@ -470,84 +506,43 @@ void fragment() {
 			rough = mix(0.78, m_pbr.x, special);
 			spec = mix(0.36, m_pbr.y, special);
 			ao_val = mix(0.30, 0.95, special);
-		} else if (mat_id == 1) {
-			// Zone A Harbor: salt-washed granite with wet dark seams
-			vec3 granite_tint = srgb_to_linear(vec3(0.44, 0.47, 0.51));
-			albedo = mix(albedo, granite_tint, 0.45) * (1.0 + stone_jitter * 1.10);
-			seam_col = srgb_to_linear(vec3(0.16, 0.19, 0.22));
-			float salt_rim = smoothstep(0.76, 0.98, h_c) * smoothstep(0.55, 0.85, macro_var) * 0.045 * ground_aa;
-			albedo += vec3(salt_rim * 0.88, salt_rim * 0.90, salt_rim * 0.94);
-			local_wet = max(local_wet, clamp(0.45 + seam * 0.45 - max(v_world_pos.y - waterline_height_m, 0.0) * 0.05, 0.18, 0.88));
-			vec2 sp = seed_calibrate_stone_pbr(0.66, stone_id, local_wet);
-			rough = sp.x;
-			spec = sp.y;
-		} else if (mat_id == 2) {
-			// Zone B Port Market: warm sandstone flagstones matching regional stone harmony
-			vec3 warm_sand = srgb_to_linear(vec3(0.62, 0.54, 0.43));
-			vec3 rose_sand = srgb_to_linear(vec3(0.58, 0.48, 0.39));
-			vec3 flag_col = mix(warm_sand, rose_sand, stone_id);
-			flag_col = mix(flag_col, reg_paving_lin * 1.12, clamp(regional_harmony_strength * 0.50, 0.0, 0.50));
-			albedo = mix(albedo, flag_col, 0.52) * (1.0 + stone_jitter * 0.85);
-			seam_col = srgb_to_linear(vec3(0.28, 0.24, 0.19));
-			vec2 sp = seed_calibrate_stone_pbr(mix(0.70, 0.59, rut_mask), stone_id, local_wet);
-			rough = sp.x;
-			spec = sp.y;
-		} else if (mat_id == 3) {
-			// Zone C Hydro-Mill: mossy river-stone cobbles with olive-emerald seams & mist sheen
-			vec3 river_stone = mix(srgb_to_linear(vec3(0.43, 0.44, 0.42)), srgb_to_linear(vec3(0.54, 0.51, 0.46)), stone_id);
-			albedo = mix(albedo, river_stone, 0.48) * (1.0 + stone_jitter);
-			if (moss_intensity > 0.005) {
-				float moss_patch = smoothstep(0.26, 0.74, gnd_patch_moss) * moss_intensity;
-				float moss_w = clamp(seam * (0.55 + 0.45 * moss_patch) + moss_patch * 0.22 * (1.0 - h_c), 0.0, 1.0);
-				vec3 moss_col = mix(srgb_to_linear(vec3(0.18, 0.29, 0.15)), reg_foliage_lin, 0.45);
-				seam_col = mix(srgb_to_linear(vec3(0.20, 0.21, 0.19)), moss_col, moss_w);
-			} else {
-				seam_col = srgb_to_linear(vec3(0.20, 0.21, 0.19));
+		} else if (use_reusable_pattern) {
+			// Reusable 6-pattern Multi-Zone Road, Pavement & Plaza Surface Texture Library
+			float pat_wet_boost = 0.0;
+			seed_gnd_shade_road_pavement_pattern(
+				active_pattern_id,
+				base_albedo,
+				lith_mid,
+				reg_paving_lin,
+				reg_foliage_lin,
+				h_c,
+				seam,
+				stone_id,
+				special,
+				secondary,
+				macro_var,
+				micro_grain,
+				style_w,
+				moss_intensity,
+				eff_top_aa,
+				albedo,
+				seam_col,
+				rough,
+				metal,
+				spec,
+				pat_wet_boost,
+				pat_ao_penalty
+			);
+			// Subtle Capital district weathering accents in auto mode (preserved while keeping pattern identity)
+			if (!explicit_pattern) {
+				if (mat_id == 4 && weathering_strength > 0.005) {
+					float soot_w = smoothstep(0.35, 0.85, macro_var) * 0.30 * weathering_strength;
+					albedo = mix(albedo, srgb_to_linear(vec3(0.22, 0.21, 0.20)), soot_w * 0.38);
+				} else if (mat_id == 1) {
+					pat_wet_boost = max(pat_wet_boost, clamp(0.40 + seam * 0.35 - max(v_world_pos.y - waterline_height_m, 0.0) * 0.05, 0.16, 0.84));
+				}
 			}
-			local_wet = max(local_wet, 0.38 * (0.5 + 0.5 * seam));
-			vec2 sp = seed_calibrate_stone_pbr(0.66, stone_id, local_wet);
-			rough = sp.x;
-			spec = sp.y;
-		} else if (mat_id == 4) {
-			// Zone D Craftsmen / Artisan: soot-dusted warm-charcoal cobbles
-			vec3 craft_stone = mix(srgb_to_linear(vec3(0.47, 0.44, 0.40)), srgb_to_linear(vec3(0.37, 0.35, 0.34)), stone_id);
-			albedo = mix(albedo, craft_stone, 0.48) * (1.0 + stone_jitter);
-			float soot_w = smoothstep(0.35, 0.85, macro_var) * 0.35 * weathering_strength;
-			albedo = mix(albedo, srgb_to_linear(vec3(0.22, 0.21, 0.20)), soot_w * 0.42);
-			seam_col = srgb_to_linear(vec3(0.16, 0.15, 0.15));
-			vec2 sp = seed_calibrate_stone_pbr(mix(0.72, 0.58, rut_mask), stone_id, local_wet);
-			rough = sp.x;
-			spec = sp.y;
-		} else if (mat_id == 5) {
-			// Zone E Inner Rampart & Merchant: crisp dressed limestone ashlar
-			vec3 ashlar = mix(srgb_to_linear(vec3(0.58, 0.55, 0.51)), srgb_to_linear(vec3(0.51, 0.49, 0.46)), stone_id);
-			ashlar = mix(ashlar, reg_paving_lin * 1.10, clamp(regional_harmony_strength * 0.55, 0.0, 0.55));
-			albedo = mix(albedo, ashlar, 0.50) * (1.0 + stone_jitter * 0.75);
-			seam_col = srgb_to_linear(vec3(0.26, 0.25, 0.23));
-			vec2 sp = seed_calibrate_stone_pbr(0.66, stone_id, local_wet);
-			rough = sp.x;
-			spec = sp.y;
-		} else if (mat_id == 6) {
-			// Zone F Acropolis & Citadel: sunlit ivory marble inlay + burnished brass trim
-			float vein = (cam_dist < 60.0)
-				? smoothstep(0.42, 0.62, sin(v_world_pos.x * 1.15 + v_world_pos.z * 0.85 + value_noise_2d(v_world_pos.xz * 0.65) * 4.5) * 0.5 + 0.5) * (1.0 - smoothstep(45.0, 60.0, cam_dist))
-				: 0.0;
-			vec3 ivory = mix(srgb_to_linear(vec3(0.75, 0.72, 0.66)), srgb_to_linear(vec3(0.66, 0.63, 0.58)), vein * 0.45);
-			ivory = mix(ivory, reg_stone_lin, clamp(regional_harmony_strength * 0.45, 0.0, 0.45));
-			albedo = mix(albedo, ivory, 0.62) * (1.0 + stone_jitter * 0.35);
-			seam_col = srgb_to_linear(vec3(0.42, 0.39, 0.35));
-			float brass_w = special * eff_top_aa;
-			if (brass_w > 0.005) {
-				vec3 brass_col = srgb_to_linear(vec3(0.77, 0.62, 0.30)) * (0.92 + 0.16 * micro_grain);
-				albedo = mix(albedo, brass_col, brass_w);
-				metal = mix(0.0, 0.88, brass_w);
-				vec2 brass_pbr = seed_calibrate_metal_pbr(0.29, micro_grain);
-				rough = mix(0.46, brass_pbr.x, brass_w);
-				spec = mix(0.56, brass_pbr.y, brass_w);
-			} else {
-				rough = 0.46;
-				spec = 0.56;
-			}
+			local_wet = max(local_wet, pat_wet_boost);
 		} else if (mat_id == 8) {
 			// Canal bed wet basalt masonry (0.18-0.32 wet stone)
 			albedo = mix(albedo, srgb_to_linear(vec3(0.28, 0.30, 0.29)), 0.55) * (1.0 + stone_jitter * 0.8);
@@ -556,28 +551,18 @@ void fragment() {
 			vec2 sp = seed_calibrate_stone_pbr(0.64, stone_id, local_wet);
 			rough = sp.x;
 			spec = sp.y;
-		} else if (mat_id == 9) {
-			// Dressed stone curbs & plaza edging steps
+		} else {
+			// Dressed stone curbs & plaza edging steps (mat_id == 9 or curb/stair role)
 			vec3 curb_stone = mix(albedo * 1.05, reg_stone_lin * 0.82, 0.38);
 			albedo = curb_stone * (1.0 + stone_jitter * 0.6);
 			seam_col = albedo * 0.38;
 			vec2 sp = seed_calibrate_stone_pbr(0.67, stone_id, local_wet);
 			rough = sp.x;
 			spec = sp.y;
-		} else {
-			// Zone W Wilds meadow & packed earth (foliage roughness 0.68-0.82)
-			vec3 grass_a = srgb_to_linear(vec3(0.27, 0.37, 0.21));
-			vec3 grass_b = srgb_to_linear(vec3(0.36, 0.43, 0.24));
-			vec3 wild_turf = mix(mix(grass_a, grass_b, macro_var), reg_foliage_lin, clamp(regional_harmony_strength * 0.55, 0.0, 0.55));
-			albedo = mix(albedo, wild_turf, 0.50);
-			seam_col = albedo * 0.72;
-			vec2 fp = seed_calibrate_foliage_pbr(0.75, micro_grain, local_wet);
-			rough = fp.x;
-			spec = fp.y;
 		}
 
 		// Apply AA-filtered mortar seam shading, 3-freq anti-tiling, GroundCover & unified wetness
-		if (mat_id != 10 && role <= 0.90) {
+		if (!is_grate) {
 			float eff_seam = seam * mortar_depth * eff_top_aa;
 			float cover_wear = 0.0;
 			float cover_moss = 0.0;
@@ -598,37 +583,44 @@ void fragment() {
 				cover_soil
 			);
 
-			// Blend unified v0.7 Market preset stone & lithology identity cleanly (preserving brass/wilds)
-			if (style_w > 0.005 && mat_id != 6 && mat_id != 7) {
+			// Blend unified v0.7 Market preset stone tint on non-pattern curbs/canal (patterns harmonize internally)
+			float generic_stone_w = use_reusable_pattern ? (1.0 - pat_blend) : 1.0;
+			if (style_w > 0.005 && generic_stone_w > 0.005) {
 				vec3 style_stone = mix(v07_ground_stone_tint, lith_mid, 0.22) * (1.0 + stone_jitter * 0.95);
-				albedo = mix(albedo, style_stone, style_w * 0.62);
+				albedo = mix(albedo, style_stone, style_w * 0.62 * generic_stone_w);
 				if (eff_seam > 0.005) {
-					seam_col = mix(seam_col, v07_ground_mortar_tint, style_w * 0.72);
+					seam_col = mix(seam_col, v07_ground_mortar_tint, style_w * 0.72 * generic_stone_w);
 				}
 			}
+			bool protect_pattern_materials = use_reusable_pattern
+				&& (active_pattern_id == PATTERN_1_TRAVERTINE_BRASS_PLAZA
+					|| active_pattern_id == PATTERN_3_HARBOR_TIMBER_QUAY
+					|| active_pattern_id == PATTERN_4_RURAL_GRAVEL_STEPPING_STONES);
 			if (eff_seam > 0.005) {
-				if (cover_soil > 0.005 && style_w > 0.005) {
-					seam_col = mix(seam_col, v07_ground_soil_tint, clamp(cover_soil * 0.72 * style_w, 0.0, 0.76));
+				if (!protect_pattern_materials) {
+					if (cover_soil > 0.005 && style_w > 0.005) {
+						seam_col = mix(seam_col, v07_ground_soil_tint, clamp(cover_soil * 0.58 * style_w, 0.0, 0.64));
+					}
+					if (cover_gravel > 0.005 && style_w > 0.005) {
+						seam_col = mix(seam_col, v07_ground_gravel_tint, clamp(cover_gravel * 0.48 * style_w, 0.0, 0.54));
+					}
+					if (cover_moss > 0.005 && moss_intensity > 0.005) {
+						seam_col = mix(seam_col, v07_ground_moss_tint, clamp(cover_moss * moss_intensity * 0.75, 0.0, 0.80));
+					}
 				}
-				if (cover_gravel > 0.005 && style_w > 0.005) {
-					seam_col = mix(seam_col, v07_ground_gravel_tint, clamp(cover_gravel * 0.58 * style_w, 0.0, 0.64));
-				}
-				if (cover_moss > 0.005 && moss_intensity > 0.005) {
-					seam_col = mix(seam_col, v07_ground_moss_tint, clamp(cover_moss * moss_intensity * 0.85, 0.0, 0.88));
-				}
-				albedo = mix(albedo, seam_col, eff_seam);
+				albedo = mix(albedo, seam_col, eff_seam * (1.0 - metal * 0.85));
 			}
 			// Curb gravel, forest soil & damp moss creeping into stone edges (branch-skipped when zero-weight)
-			float edge_intrude = clamp((1.0 - h_c) * 0.65 + eff_seam * 0.55, 0.0, 1.0);
-			if (mat_id != 6 && style_w > 0.005 && edge_intrude > 0.005) {
+			float edge_intrude = clamp((1.0 - h_c) * 0.65 + eff_seam * 0.55, 0.0, 1.0) * (1.0 - metal);
+			if (!protect_pattern_materials && style_w > 0.005 && edge_intrude > 0.005) {
 				if (cover_soil > 0.005) {
-					albedo = mix(albedo, v07_ground_soil_tint * mix(0.86, 1.12, gnd_voxel_grain), clamp(cover_soil * edge_intrude * 0.58 * style_w, 0.0, 0.62));
+					albedo = mix(albedo, v07_ground_soil_tint * mix(0.86, 1.12, gnd_voxel_grain), clamp(cover_soil * edge_intrude * 0.48 * style_w, 0.0, 0.52));
 				}
 				if (cover_gravel > 0.005) {
-					albedo = mix(albedo, v07_ground_gravel_tint * mix(0.88, 1.14, gnd_voxel_grain), clamp(cover_gravel * edge_intrude * 0.52 * style_w, 0.0, 0.56));
+					albedo = mix(albedo, v07_ground_gravel_tint * mix(0.88, 1.14, gnd_voxel_grain), clamp(cover_gravel * edge_intrude * 0.44 * style_w, 0.0, 0.48));
 				}
 				if (cover_moss > 0.005 && moss_intensity > 0.005) {
-					albedo = mix(albedo, v07_ground_moss_tint * mix(0.85, 1.12, gnd_patch_moss), clamp(cover_moss * edge_intrude * moss_intensity * 0.52 * style_w, 0.0, 0.56));
+					albedo = mix(albedo, v07_ground_moss_tint * mix(0.85, 1.12, gnd_patch_moss), clamp(cover_moss * edge_intrude * moss_intensity * 0.46 * style_w, 0.0, 0.50));
 				}
 			}
 
@@ -636,7 +628,7 @@ void fragment() {
 			if (cam_dist <= 45.0) {
 				albedo += (micro_grain - 0.5) * 0.022 * grain_str * micro_fade * ground_aa;
 			}
-			float eff_wear = clamp(max(rut_mask, cover_wear * 0.78), 0.0, 1.0);
+			float eff_wear = clamp(max(rut_mask, cover_wear * 0.78), 0.0, 1.0) * (1.0 - metal);
 			if (eff_wear > 0.005) {
 				albedo = mix(albedo, albedo * 1.05, eff_wear * 0.35);
 				rough = clamp(mix(rough, max(rough - 0.08, 0.54), eff_wear * 0.55), 0.16, 0.86);
@@ -644,7 +636,7 @@ void fragment() {
 			}
 
 			// Separate geometric AO strictly for AO output channel (NEVER multiplied into ALBEDO!)
-			ao_val = seed_gnd_eval_separate_proc_ao(eff_seam, 0.0, 1.0, 1.0);
+			ao_val = seed_gnd_eval_separate_proc_ao(eff_seam, pat_ao_penalty, 1.0, 1.0);
 
 			// Unified v0.7 canal/shore wetness darkening & specular sheen response
 			float eff_wet_out = 0.0;
@@ -673,10 +665,10 @@ void fragment() {
 				wet_cc_r
 			);
 			if (eff_wet_out > 0.02) {
-				albedo *= wet_alb_s;
-				rough = wet_r_out;
-				spec = wet_s_out;
-				clearcoat_val = wet_cc;
+				albedo *= mix(wet_alb_s, 1.0, metal * 0.70);
+				rough = mix(wet_r_out, rough, metal * 0.65);
+				spec = mix(wet_s_out, spec, metal * 0.50);
+				clearcoat_val = wet_cc * (1.0 - metal * 0.65);
 				clearcoat_rough = wet_cc_r;
 			}
 		}

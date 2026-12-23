@@ -565,6 +565,7 @@ var use_prop_placement_v7: bool = false
 var _prop_dresser_v7: SeedPropDresser = null
 var _owns_prop_dresser_v7: bool = false
 var _prop_v7_bearing_provider: Object = null
+var _v7_capital_summary: Dictionary = {}
 
 
 func _exit_tree() -> void:
@@ -626,6 +627,7 @@ func clear_dressing(reset_relief_v5: bool = false) -> void:
 		elif not _owns_prop_dresser_v7:
 			_prop_dresser_v7 = null
 		_prop_v7_bearing_provider = null
+		_v7_capital_summary.clear()
 
 
 func configure_relief_v5(
@@ -727,10 +729,381 @@ func dress_district_v7(
 	return _prop_dresser_v7.dress_exterior_district(request, eff_bearing, true)
 
 
-func update_prop_dresser_v7_viewer(viewer_pos: Vector3, camera: Camera3D = null) -> Dictionary:
+func update_prop_dresser_v7_viewer(viewer_pos: Vector3, camera_or_basis: Variant = null) -> Dictionary:
 	if not is_prop_placement_v7_active():
 		return {"ok": false, "reason": "prop_dresser_v7_inactive"}
-	return _prop_dresser_v7.update_viewer_distance(viewer_pos, camera)
+	var cam: Camera3D = camera_or_basis as Camera3D if (camera_or_basis is Camera3D) else null
+	return _prop_dresser_v7.update_viewer_distance(viewer_pos, cam)
+
+
+func get_v7_dressing_summary() -> Dictionary:
+	return _v7_capital_summary.duplicate(true)
+
+
+## Dress Capital districts & register enterable interiors via live SeedPropDresser (`WP-PROP-03`).
+## Enforces strictly <= 5 static draw calls per district, query_bearing_v7 grounding,
+## cast_shadow = OFF > 25m on small props, and < 28m / 34m interior hydration hysteresis.
+func dress_capital_districts_v7(
+	world_seed: int,
+	site_revision: int,
+	plan: Dictionary,
+	city_solution: Dictionary = {},
+	bearing_provider: Object = null,
+	hydrator: SeedAssetHydrator = null
+) -> Dictionary:
+	if _prop_dresser_v7 == null or not is_instance_valid(_prop_dresser_v7):
+		_prop_dresser_v7 = SeedPropDresser.new()
+		_prop_dresser_v7.name = "SeedPropDresserV7"
+		add_child(_prop_dresser_v7)
+		_owns_prop_dresser_v7 = true
+		_prop_dresser_v7.configure(hydrator, bearing_provider if bearing_provider != null else _prop_v7_bearing_provider)
+	else:
+		if hydrator != null:
+			_prop_dresser_v7.set_hydrator(hydrator)
+		if bearing_provider != null:
+			_prop_dresser_v7.set_bearing_provider(bearing_provider)
+		_prop_dresser_v7.ensure_initialized()
+
+	use_prop_placement_v7 = true
+	var eff_bearing: Object = bearing_provider if bearing_provider != null else _prop_v7_bearing_provider
+	var eff_rev: int = maxi(1, site_revision)
+
+	var district_specs: Array[Dictionary] = _build_capital_v7_district_requests(world_seed, eff_rev, plan, city_solution)
+	var district_reports: Dictionary = {}
+	var total_placements: int = 0
+	var max_static_dc: int = 0
+	var dressed_count: int = 0
+
+	for req: Dictionary in district_specs:
+		var did: String = str(req.get("district_id", ""))
+		if did.is_empty():
+			continue
+		var dres: Dictionary = _prop_dresser_v7.dress_exterior_district(req, eff_bearing, true)
+		var ok_flag: bool = bool(dres.get("ok", false))
+		var pcount: int = int(dres.get("placement_count", 0))
+		var sdc: int = int(dres.get("static_draw_calls", 0))
+		if ok_flag and pcount > 0:
+			dressed_count += 1
+			total_placements += pcount
+			max_static_dc = maxi(max_static_dc, sdc)
+		district_reports[did] = {
+			"ok": ok_flag,
+			"placement_count": pcount,
+			"static_draw_calls": sdc,
+			"bearing_applied": bool(dres.get("bearing_applied", false)),
+			"layout_digest_sha256": str(dres.get("layout_digest_sha256", "")),
+			"grounding_stats": (dres.get("grounding_stats", {}) as Dictionary).duplicate(true),
+		}
+
+	var registered_interiors: Array[String] = _register_capital_interiors_v7(world_seed, eff_rev, plan)
+	var d_stats: Dictionary = _prop_dresser_v7.get_dresser_stats()
+	_v7_capital_summary = {
+		"ok": dressed_count > 0,
+		"use_prop_placement_v7": use_prop_placement_v7,
+		"site_revision": eff_rev,
+		"districts_attempted": district_specs.size(),
+		"districts_dressed": dressed_count,
+		"total_placements": total_placements,
+		"max_static_draw_calls": max_static_dc,
+		"registered_interiors": registered_interiors,
+		"registered_interior_count": registered_interiors.size(),
+		"dry_fluid_containers_count": int(d_stats.get("dry_fluid_containers_count", 0)),
+		"fallback_box_count": int(d_stats.get("fallback_box_count", 0)),
+		"combined_digest_sha256": _prop_dresser_v7.get_combined_digest(),
+		"district_reports": district_reports,
+	}
+	return _v7_capital_summary.duplicate(true)
+
+
+func _build_capital_v7_district_requests(
+	world_seed: int,
+	site_revision: int,
+	plan: Dictionary,
+	city_solution: Dictionary
+) -> Array[Dictionary]:
+	# Build compact, exclusion-aware exterior district requests anchored to real Capital plazas & quays
+	var base_exclusions: Array = []
+	for br: Dictionary in _building_exclusions:
+		base_exclusions.append({
+			"id": str(br.get("id", "bld")),
+			"kind": "building",
+			"min_x": float(br.get("raw_x0", 0.0)) - 1.2,
+			"max_x": float(br.get("raw_x1", 0.0)) + 1.2,
+			"min_z": float(br.get("raw_z0", 0.0)) - 1.2,
+			"max_z": float(br.get("raw_z1", 0.0)) + 1.2,
+			"min_y": float(br.get("y", 0.0)) - 12.0,
+			"max_y": float(br.get("y", 0.0)) + 24.0,
+		})
+	for sr: Dictionary in _soft_exclusions:
+		base_exclusions.append({
+			"id": "soft_excl_%d" % base_exclusions.size(),
+			"kind": "protected",
+			"min_x": float(sr.get("x0", 0.0)),
+			"max_x": float(sr.get("x1", 0.0)),
+			"min_z": float(sr.get("z0", 0.0)),
+			"max_z": float(sr.get("z1", 0.0)),
+			"min_y": float(sr.get("y", 0.0)) - 8.0,
+			"max_y": float(sr.get("y", 0.0)) + 14.0,
+		})
+
+	var district_anchors: Array[Dictionary] = [
+		{"id": "harbor", "cx": -260.0, "cz": -175.0, "y": 2.0, "harbor": true, "industrial": false},
+		{"id": "market", "cx": -60.0, "cz": -410.0, "y": 12.0, "harbor": false, "industrial": false},
+		{"id": "hydro_mill", "cx": -275.0, "cz": -510.0, "y": 34.0, "harbor": true, "industrial": true},
+		{"id": "guild", "cx": -75.0, "cz": -660.0, "y": 42.0, "harbor": false, "industrial": false},
+		{"id": "inner_city", "cx": 260.0, "cz": -910.0, "y": 78.0, "harbor": false, "industrial": false},
+		{"id": "citadel", "cx": 295.0, "cz": -1125.0, "y": 136.0, "harbor": false, "industrial": false},
+	]
+
+	# Use live district spawn elevations from plan when present
+	var spawns: Dictionary = plan.get("district_spawns", {}) as Dictionary
+	var spawn_key_map: Dictionary = {
+		"harbor": "harbor_quay",
+		"market": "market_plaza",
+		"hydro_mill": "hydro_mill",
+		"guild": "guild_terrace",
+		"citadel": "citadel_crown",
+	}
+	for da: Dictionary in district_anchors:
+		var sk: String = str(spawn_key_map.get(str(da["id"]), ""))
+		if not sk.is_empty() and spawns.has(sk) and spawns[sk] is Dictionary:
+			var sp_pos: Vector3 = _vec3((spawns[sk] as Dictionary).get("pos", [da["cx"], da["y"], da["cz"]]))
+			da["y"] = sp_pos.y
+
+	# Collect v0.5 solved street edges inside the pilot bounds for hydro_mill if present
+	var solved_v5_streets: Array = []
+	var raw_edges: Variant = city_solution.get("street_edges", city_solution.get("streets", []))
+	if raw_edges is Array:
+		for e_raw: Variant in (raw_edges as Array):
+			if not (e_raw is Dictionary):
+				continue
+			var ed: Dictionary = e_raw as Dictionary
+			var kind_s: String = str(ed.get("kind", "street"))
+			if kind_s == "switchback_bridge" or kind_s == "stair_street":
+				continue
+			var pts_raw: Variant = ed.get("pts", ed.get("points", []))
+			if not (pts_raw is Array) or (pts_raw as Array).size() < 2:
+				continue
+			var pts_arr: Array = []
+			for pt_v: Variant in (pts_raw as Array):
+				var v3: Vector3 = _vec3(pt_v)
+				pts_arr.append([v3.x, v3.y, v3.z])
+			if pts_arr.size() >= 2:
+				solved_v5_streets.append({
+					"id": str(ed.get("id", "v5_street_%d" % solved_v5_streets.size())),
+					"pts": pts_arr,
+					"width_m": clampf(float(ed.get("width_m", 5.6)), 4.5, 9.0),
+					"kind": kind_s,
+					"grade": 0.0,
+					"layer": 0,
+				})
+			if solved_v5_streets.size() >= 4:
+				break
+
+	var out: Array[Dictionary] = []
+	for d_idx: int in range(district_anchors.size()):
+		var da: Dictionary = district_anchors[d_idx]
+		var did: String = str(da["id"])
+		var cx: float = float(da["cx"])
+		var cz: float = float(da["cz"])
+		var deck_y: float = float(da["y"])
+
+		var streets: Array = []
+		if did == "hydro_mill" and not solved_v5_streets.is_empty():
+			streets = solved_v5_streets.duplicate(true)
+		else:
+			streets = [
+				{
+					"id": "cap_%s_ave" % did,
+					"pts": [[cx - 28.0, deck_y, cz], [cx + 28.0, deck_y, cz]],
+					"width_m": 6.8,
+					"kind": "boulevard",
+					"grade": 0.0,
+					"layer": 0,
+				},
+				{
+					"id": "cap_%s_lane" % did,
+					"pts": [[cx - 22.0, deck_y, cz + 20.0], [cx + 22.0, deck_y, cz + 20.0]],
+					"width_m": 5.4,
+					"kind": "street",
+					"grade": 0.0,
+					"layer": 0,
+				},
+			]
+
+		var plazas: Array = [
+			{
+				"plaza_id": "cap_%s_plaza" % did,
+				"center_xz": [cx, cz - 20.0],
+				"radius_m": 15.0,
+				"elevation_y_m": deck_y,
+				"incoming_street_angles_rad": [0.0, PI * 0.5, PI, PI * 1.5],
+				"tavern_bakery_angles_rad": [PI * 0.25],
+			}
+		]
+
+		var piers: Array = []
+		if bool(da["harbor"]):
+			piers.append({
+				"pier_id": "cap_%s_quay" % did,
+				"edge_start_xz": [cx - 22.0, cz + 30.0],
+				"edge_end_xz": [cx + 22.0, cz + 30.0],
+				"inland_normal_xz": [0.0, -1.0],
+				"deck_depth_m": 10.0,
+				"deck_y_m": deck_y,
+				"water_level_y_m": deck_y - 2.2,
+				"is_industrial": bool(da["industrial"]),
+			})
+
+		# Filter exclusions to a tight 95m neighborhood around this district so solver stays fast
+		var local_exclusions: Array = []
+		for ex_v: Variant in base_exclusions:
+			var ex: Dictionary = ex_v as Dictionary
+			if (
+				float(ex["max_x"]) >= cx - 95.0
+				and float(ex["min_x"]) <= cx + 95.0
+				and float(ex["max_z"]) >= cz - 95.0
+				and float(ex["min_z"]) <= cz + 95.0
+			):
+				local_exclusions.append(ex)
+
+		out.append({
+			"world_seed": world_seed,
+			"site_revision": site_revision,
+			"district_id": "capital_%s" % did,
+			"chunk_x": d_idx,
+			"chunk_z": 0,
+			"streets": streets,
+			"buildings": [],
+			"plazas": plazas,
+			"harbor_piers": piers,
+			"exclusions": local_exclusions,
+			"prefer_baked": true,
+		})
+	return out
+
+
+func _register_capital_interiors_v7(world_seed: int, site_revision: int, plan: Dictionary) -> Array[String]:
+	if _prop_dresser_v7 == null or not is_instance_valid(_prop_dresser_v7):
+		return []
+	var role_to_arch: Dictionary = {
+		"tavern": "tavern_inn",
+		"smithy": "blacksmith_forge",
+		"bakery": "kitchen_bakery",
+		"shop": "shop_market_interior",
+		"guild_hall": "guild_hall",
+		"civic": "noble_hall",
+		"harbor": "harbor_customs_dock",
+		"warehouse": "warehouse_cellar",
+		"alchemist": "alchemist_apothecary",
+		"library": "library_study",
+	}
+	var registered: Array[String] = []
+	var used_ids: Dictionary = {}
+	var v1_list: Array = plan.get("v1_buildings", []) as Array
+
+	for idx: int in range(v1_list.size()):
+		if registered.size() >= 8:
+			break
+		var b_raw: Variant = v1_list[idx]
+		if not (b_raw is Dictionary):
+			continue
+		var b: Dictionary = b_raw as Dictionary
+		var bid: String = str(b.get("id", "cap_int_%02d" % idx)).strip_edges()
+		if bid.is_empty() or used_ids.has(bid):
+			continue
+		var role_s: String = str(b.get("role", "shop")).strip_edges().to_lower()
+		var arch_id: String = str(role_to_arch.get(role_s, "tavern_inn"))
+		var bpos: Vector3 = _vec3(b.get("pos", [0.0, 0.0, 0.0]))
+		var bsz: Vector3 = _vec3(b.get("size_m", [11.0, 4.0, 9.0]))
+		var hx: float = clampf(bsz.x * 0.42, 4.2, 6.2)
+		var hz: float = clampf(bsz.z * 0.42, 3.8, 5.2)
+		var yaw_rad: float = deg_to_rad(float(b.get("rot_y_deg", 0.0)))
+		var rid: String = "room_%s_ground" % _sanitize_name(bid)
+
+		var room_req: Dictionary = {
+			"world_seed": world_seed + idx * 19,
+			"site_revision": site_revision,
+			"building_id": bid,
+			"building_stratum": "Enterable",
+			"room": {
+				"room_id": rid,
+				"floor_id": 0,
+				"kind": arch_id,
+				"vertices": [
+					{"x": -hx, "z": -hz},
+					{"x": hx, "z": -hz},
+					{"x": hx, "z": hz},
+					{"x": -hx, "z": hz},
+				],
+				"work_surfaces": [],
+			},
+			"all_rooms": [],
+			"floor_slab": {
+				"floor_id": 0,
+				"elevation_m": 0.25,
+				"ceiling_m": 3.4,
+				"thickness_m": 0.2,
+			},
+			"openings": [
+				{
+					"id": "door_main",
+					"kind": "Door",
+					"floor_id": 0,
+					"room_a": rid,
+					"room_b": null,
+					"is_entrance": true,
+					"center": {"x": 0.0, "z": hz},
+					"width_m": 1.25,
+					"height_m": 2.2,
+					"clear_samples": 4,
+					"total_samples": 4,
+					"infill": null,
+					"has_glass_pane": false,
+					"swing_inward": true,
+				},
+				{
+					"id": "win_north",
+					"kind": "Window",
+					"floor_id": 0,
+					"room_a": rid,
+					"room_b": null,
+					"is_entrance": false,
+					"center": {"x": 0.0, "z": -hz},
+					"width_m": 1.35,
+					"height_m": 1.2,
+					"clear_samples": 4,
+					"total_samples": 4,
+					"infill": "Glass",
+					"has_glass_pane": false,
+					"swing_inward": false,
+				},
+			],
+			"stairs": [],
+			"obstacles": [],
+			"archetype_hint": arch_id,
+			"prefer_baked": true,
+		}
+
+		var world_xf: Transform3D = Transform3D(Basis(Vector3.UP, yaw_rad), bpos)
+		var reg_res: Dictionary = _prop_dresser_v7.register_building({
+			"building_id": bid,
+			"center": bpos + Vector3(0.0, 1.6, 0.0),
+			"half_extents": Vector3(hx, 3.4, hz),
+			"yaw_rad": yaw_rad,
+			"world_transform": world_xf,
+			"doorway_portals": [
+				{"center": world_xf * Vector3(0.0, 1.1, hz), "normal": (world_xf.basis * Vector3(0.0, 0.0, 1.0)).normalized()},
+			],
+			"solve_request": room_req,
+			"revision": site_revision,
+		})
+		if bool(reg_res.get("ok", false)):
+			# Pre-populate dormant SHA-256 layout digest (0 scene nodes mounted) so combined_digest is bit-exact before & after F5/F9
+			_prop_dresser_v7.get_building_digest(bid)
+			used_ids[bid] = true
+			registered.append(bid)
+	return registered
 
 
 func get_stats() -> Dictionary:

@@ -656,6 +656,95 @@ func sample_biome_and_height(world_pos: Vector3) -> Dictionary:
 	}
 
 
+## Additive on-demand 8-biome wilderness sampler (zero impact on WP-PERF-A streaming budgets).
+## Accurately classifies all 8 biomes even while v0.5/v0.7 relief mode is active and grounds
+## height using live relief support when available.
+func sample_wilderness_biome_and_ground(world_pos: Vector3) -> Dictionary:
+	var px: float = world_pos.x
+	var pz: float = world_pos.z
+
+	var in_v5_pilot: bool = false
+	if _v5_pilot_bounds_xz.size() >= 4:
+		in_v5_pilot = (
+			px >= _v5_pilot_bounds_xz[0]
+			and px <= _v5_pilot_bounds_xz[2]
+			and pz >= _v5_pilot_bounds_xz[1]
+			and pz <= _v5_pilot_bounds_xz[3]
+		)
+	var in_cap_masks: bool = _is_point_in_capital_masks(px, pz)
+
+	# Query full 8-biome field from Rust world_gen when available, else deterministic GDScript fallback
+	var wg: Node = _v5_world_gen_node if (_v5_world_gen_node != null and is_instance_valid(_v5_world_gen_node)) else _world_gen_node
+	var biome_id: String = "wildflower_meadow"
+	var biome_name_cn: String = "野花草甸"
+	var biome_code: int = BIOME_WILDFLOWER_MEADOW
+	var height_m: float = 0.0
+	var water_y_m: float = 0.0
+	var river_factor: float = 0.0
+	var slope_deg: float = 0.0
+	var temperature_c: float = 17.0
+	var queried_rust: bool = false
+
+	if wg != null and is_instance_valid(wg) and wg.has_method("sample_graded_point"):
+		var rg: Variant = wg.call("sample_graded_point", _world_seed, px, pz, 2.0, _terrain_edits)
+		if rg is Dictionary and bool((rg as Dictionary).get("ok", false)):
+			var rgd: Dictionary = rg as Dictionary
+			biome_id = str(rgd.get("biome_id", biome_id))
+			biome_name_cn = str(rgd.get("biome_name_cn", biome_name_cn))
+			biome_code = int(rgd.get("biome_code", biome_code))
+			height_m = float(rgd.get("height_m", 0.0))
+			water_y_m = float(rgd.get("water_surface_y_m", 0.0))
+			river_factor = float(rgd.get("river_factor", 0.0))
+			slope_deg = float(rgd.get("slope_deg", 0.0))
+			temperature_c = float(rgd.get("temperature_c", 17.0))
+			queried_rust = true
+
+	if not queried_rust:
+		var c_raw: Dictionary = _evaluate_procedural_terrain_fallback(px, pz)
+		biome_code = clampi(int(c_raw.get("biome_code", BIOME_WILDFLOWER_MEADOW)), 0, BIOME_DEFS.size() - 1)
+		var b_def: Dictionary = BIOME_DEFS[biome_code]
+		biome_id = str(b_def["id"])
+		biome_name_cn = str(b_def["name_cn"])
+		height_m = float(c_raw.get("height_m", 0.0))
+		water_y_m = float(c_raw.get("water_surface_y_m", 0.0))
+		river_factor = float(c_raw.get("river_factor", 0.0))
+		temperature_c = float(c_raw.get("temperature_c", 17.0))
+		var h_w: float = float(_evaluate_procedural_terrain_fallback(px - 2.0, pz).get("height_m", height_m))
+		var h_e: float = float(_evaluate_procedural_terrain_fallback(px + 2.0, pz).get("height_m", height_m))
+		var h_n: float = float(_evaluate_procedural_terrain_fallback(px, pz - 2.0).get("height_m", height_m))
+		var h_s: float = float(_evaluate_procedural_terrain_fallback(px, pz + 2.0).get("height_m", height_m))
+		var gx: float = (h_e - h_w) * 0.25
+		var gz: float = (h_s - h_n) * 0.25
+		slope_deg = rad_to_deg(atan(sqrt(gx * gx + gz * gz)))
+
+	var relief_grounded: bool = false
+	if _relief_v5_active:
+		var sup: Dictionary = sample_support_v5(Vector3(px, maxf(height_m + 32.0, 220.0), pz), 320.0, 1.0)
+		if bool(sup.get("found", false)):
+			var sy: float = float(sup.get("y_m", height_m))
+			if is_finite(sy):
+				height_m = sy
+				var sn: Vector3 = (sup.get("normal", Vector3.UP) as Vector3).normalized()
+				slope_deg = rad_to_deg(acos(clampf(sn.y, -1.0, 1.0)))
+				relief_grounded = true
+
+	var near_water: bool = river_factor >= 0.22 or height_m <= (water_y_m + 3.5) or biome_id == "coastal_bay" or biome_id == "marsh_fen"
+	return {
+		"ok": true,
+		"biome_id": biome_id,
+		"biome_name_cn": biome_name_cn,
+		"biome_code": biome_code,
+		"height_m": height_m,
+		"water_surface_y_m": water_y_m,
+		"river_factor": river_factor,
+		"slope_deg": slope_deg,
+		"near_water": near_water,
+		"temperature_c": temperature_c,
+		"in_capital_bounds": in_cap_masks or in_v5_pilot,
+		"relief_grounded": relief_grounded,
+	}
+
+
 func apply_terrain_edit(world_pos: Vector3, radius_m: float, delta_y: float) -> Dictionary:
 	var safe_radius: float = clampf(radius_m, 0.5, 96.0)
 	var safe_delta: float = clampf(delta_y, -64.0, 64.0)

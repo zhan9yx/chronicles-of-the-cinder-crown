@@ -165,6 +165,8 @@ func _process(_delta: float) -> bool:
 		_test_binding_presets_and_zero_residual_switching(terrain_sh, cobble_sh)
 		_test_malformed_packet_rejection_and_atomicity(terrain_sh, cobble_sh)
 		_test_cross_shader_stone_scale_parity(terrain_sh, cobble_sh)
+		_test_reusable_pavement_pattern_library(terrain_sh, cobble_sh)
+	_test_pavement_alu_and_distance_lod_guards()
 	_test_1_to_8m_spatial_autocorrelation_diagnostics()
 
 	var orphan_after: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
@@ -208,6 +210,10 @@ func _test_hygiene_and_shader_include_compilation() -> void:
 	_expect(inc_clean.contains("void seed_gnd_eval_cover_masks("), "Include defines Astra Section 5.4 GroundCover masks")
 	_expect(inc_clean.contains("void seed_gnd_eval_wetness_response("), "Include defines unified canal/shore wetness response")
 	_expect(inc_clean.contains("float seed_gnd_eval_separate_proc_ao("), "Include defines separate single-pass AO helper")
+	_expect(inc_clean.contains("void seed_gnd_eval_road_pavement_pattern("), "Include defines reusable 6-pattern road/pavement evaluator")
+	_expect(inc_clean.contains("void seed_gnd_shade_road_pavement_pattern("), "Include defines reusable 6-pattern linear PBR shader helper")
+	_expect(inc_clean.contains("int seed_gnd_resolve_capital_pattern_id("), "Include defines Capital district-to-pattern resolver")
+	_expect(inc_clean.contains("int seed_gnd_resolve_terrain_pattern_id("), "Include defines terrain zone-to-pattern resolver")
 
 	# Verify standalone compilation of seed_ground_material_v07.gdshaderinc
 	var standalone := Shader.new()
@@ -597,3 +603,303 @@ func _test_1_to_8m_spatial_autocorrelation_diagnostics() -> void:
 		)
 		_expect(ctrl_peak >= 0.65, "Preset %s naive periodic control exhibits clear repeating block spike (>= 0.65, got %.3f)" % [pid, ctrl_peak])
 		_expect(anti_peak <= 0.30, "Preset %s stochastic anti-tiling keeps 1-8 m autocorrelation peak <= 0.30 (got %.3f)" % [pid, anti_peak])
+
+
+# ------------------------------------------------------------------------------
+# 7. Reusable 6-Pattern Multi-Zone Road, Pavement & Plaza Surface Texture Library
+# ------------------------------------------------------------------------------
+
+func _extract_glsl_function_body(code: String, fn_sig_prefix: String) -> String:
+	var start_idx: int = code.find(fn_sig_prefix)
+	if start_idx < 0:
+		return ""
+	var open_brace: int = code.find("{", start_idx)
+	if open_brace < 0:
+		return ""
+	var depth: int = 0
+	for i: int in range(open_brace, code.length()):
+		var ch: String = code.substr(i, 1)
+		if ch == "{":
+			depth += 1
+		elif ch == "}":
+			depth -= 1
+			if depth == 0:
+				return code.substr(open_brace, i - open_brace + 1)
+	return ""
+
+
+func _test_reusable_pavement_pattern_library(sh_terrain: Shader, sh_cobble: Shader) -> void:
+	# 7a. Catalog completeness and metadata contract across all 6 patterns (0..5)
+	var catalog: Array[Dictionary] = SeedGroundMaterialBinding.get_pavement_pattern_catalog()
+	_expect(catalog.size() == 6, "get_pavement_pattern_catalog() returns all 6 reusable patterns (got %d)" % catalog.size())
+
+	var expected_codes: Array[String] = [
+		"PATTERN_0_HERRINGBONE_FAN_COBBLE",
+		"PATTERN_1_TRAVERTINE_BRASS_PLAZA",
+		"PATTERN_2_MOSSY_RIVER_COBBLE_RUTS",
+		"PATTERN_3_HARBOR_TIMBER_QUAY",
+		"PATTERN_4_RURAL_GRAVEL_STEPPING_STONES",
+		"PATTERN_5_CRACKED_RUIN_ASHLAR",
+	]
+	for idx: int in range(mini(catalog.size(), expected_codes.size())):
+		var entry: Dictionary = catalog[idx]
+		_expect(int(entry.get("pattern_id", -9)) == idx, "Catalog entry %d has exact pattern_id == %d" % [idx, idx])
+		_expect(str(entry.get("code", "")) == expected_codes[idx], "Catalog entry %d code == %s" % [idx, expected_codes[idx]])
+		_expect(not str(entry.get("slug", "")).is_empty(), "Catalog entry %d defines non-empty slug" % idx)
+		_expect(not bool(entry.get("uses_voronoi_3x3", true)), "Catalog entry %d declares uses_voronoi_3x3 == false" % idx)
+		_expect(not bool(entry.get("uses_fbm3", true)), "Catalog entry %d declares uses_fbm3 == false" % idx)
+		_expect(int(entry.get("max_noise_octaves", 9)) <= 2, "Catalog entry %d keeps max_noise_octaves <= 2" % idx)
+		var lod_arr: Array = entry.get("distance_lod_fade_m", []) as Array
+		_expect(
+			lod_arr.size() == 2 and is_equal_approx(float(lod_arr[0]), 32.0) and is_equal_approx(float(lod_arr[1]), 42.0),
+			"Catalog entry %d declares smooth 32..42 m distance-LOD fade" % idx
+		)
+
+	# 7b. Automatic zone-to-pattern resolution across Capital, towns, rural trails & ruins
+	var zone_expectations: Array = [
+		["Zone B", 0],
+		["market_street", 0],
+		["main_avenue", 0],
+		["Zone F", 1],
+		["citadel", 1],
+		["acropolis", 1],
+		["civic_plaza", 1],
+		["Zone C", 2],
+		["Zone D", 2],
+		["old_town", 2],
+		["rural_village", 2],
+		["Zone A", 3],
+		["harbor_pier", 3],
+		["river_bridge", 3],
+		["Zone W", 4],
+		["forest_trail", 4],
+		["countryside_road", 4],
+		["ancient_ruin", 5],
+		["dungeon", 5],
+		["highland_pass", 5],
+	]
+	for zp: Array in zone_expectations:
+		var zname: String = str(zp[0])
+		var want_id: int = int(zp[1])
+		var got_id: int = SeedGroundMaterialBinding.resolve_pattern_id_for_zone(zname)
+		_expect(got_id == want_id, "Zone '%s' resolves to pattern %d (got %d)" % [zname, want_id, got_id])
+
+	# 7c. Reusable standalone shader compilation calling seed_gnd_eval_road_pavement_pattern for all 6 patterns
+	var road_standalone := Shader.new()
+	road_standalone.code = """shader_type spatial;
+render_mode cull_back, depth_draw_opaque;
+#include "res://shaders/seed_ground_material_v07.gdshaderinc"
+void fragment() {
+	vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float cam_d = length(CAMERA_POSITION_WORLD - wp);
+	float h = 0.8; float s = 0.0; float tid = 0.5; float acc = 0.0; float sec = 0.0;
+	int pid = (v07_ground_pavement_pattern >= 0) ? v07_ground_pavement_pattern : PATTERN_0_HERRINGBONE_FAN_COBBLE;
+	seed_gnd_eval_road_pavement_pattern(wp.xz, pid, cam_d, v07_ground_pavement_scale, v07_ground_mortar_width, 0.02, 1.0, h, s, tid, acc, sec);
+	vec3 alb = v07_ground_stone_tint;
+	vec3 seam_c = v07_ground_mortar_tint;
+	float r = 0.67; float m = 0.0; float sp = 0.48; float wb = 0.0; float ao_p = 0.0;
+	seed_gnd_shade_road_pavement_pattern(pid, alb, alb, alb, v07_ground_moss_tint, h, s, tid, acc, sec, 0.5, 0.5, 1.0, 0.8, 1.0, alb, seam_c, r, m, sp, wb, ao_p);
+	ALBEDO = mix(alb, seam_c, s);
+	ROUGHNESS = r;
+	METALLIC = m;
+}
+"""
+	var rs_u: Dictionary = _collect_uniforms(road_standalone)
+	_expect(
+		rs_u.has("v07_ground_pavement_pattern")
+		and rs_u.has("v07_ground_pavement_pattern_blend")
+		and rs_u.has("v07_ground_pavement_scale"),
+		"Standalone reusable road shader compiles cleanly with all pavement pattern uniforms (%d uniforms)" % rs_u.size()
+	)
+
+	# 7d. Verify BOTH capital_cobble_relief and seed_terrain_triplanar_pbr wire the reusable pattern library
+	var t_clean: String = _strip_shader_comments(sh_terrain.code)
+	var c_clean: String = _strip_shader_comments(sh_cobble.code)
+	_expect(c_clean.contains("seed_gnd_eval_road_pavement_pattern(") and c_clean.contains("seed_gnd_shade_road_pavement_pattern("), "capital_cobble_relief wires reusable 6-pattern evaluator & PBR shader")
+	_expect(c_clean.contains("seed_gnd_resolve_capital_pattern_id("), "capital_cobble_relief wires automatic district pattern selection")
+	_expect(t_clean.contains("seed_gnd_eval_road_pavement_pattern(") and t_clean.contains("seed_gnd_shade_road_pavement_pattern("), "seed_terrain_triplanar_pbr wires reusable 6-pattern evaluator & PBR shader")
+	_expect(t_clean.contains("seed_gnd_resolve_terrain_pattern_id("), "seed_terrain_triplanar_pbr wires automatic terrain zone pattern selection")
+
+	# 7e. Factory API create_road_pavement_material(pattern_id, style_preset) across ALL 6 patterns & Style A/B/C
+	var stage := Node3D.new()
+	stage.name = "ReusablePavementLibraryStage"
+	root.add_child(stage)
+
+	var style_codes: Array[String] = ["A", "B", "C"]
+	for pid: int in range(6):
+		var style_code: String = style_codes[pid % 3]
+		var mat_cob: ShaderMaterial = SeedGroundMaterialBinding.create_road_pavement_material(pid, style_code)
+		_expect(mat_cob != null, "create_road_pavement_material(%d, '%s') returns valid cobble ShaderMaterial" % [pid, style_code])
+		if mat_cob != null:
+			_expect(int(mat_cob.get_shader_parameter("v07_ground_pavement_pattern")) == pid, "Pattern %d locks v07_ground_pavement_pattern == %d" % [pid, pid])
+			_expect(int(mat_cob.get_shader_parameter("v07_ground_style_preset")) == (pid % 3), "Pattern %d applies Style %s index == %d" % [pid, style_code, pid % 3])
+			var mi := MeshInstance3D.new()
+			mi.name = "RoadPatternProbe_%d" % pid
+			mi.mesh = PlaneMesh.new()
+			mi.material_override = mat_cob
+			mi.position = Vector3(float(pid) * 3.0, 0.0, 0.0)
+			stage.add_child(mi)
+
+		# Also verify terrain-target reusable material factory and slug lookup
+		var slug: String = str((catalog[pid] as Dictionary)["slug"])
+		var mat_ter: ShaderMaterial = SeedGroundMaterialBinding.create_road_pavement_material(slug, "B_weathered_cobble_moss", {
+			"shader_target": "terrain",
+			"pavement_scale": 1.25,
+		})
+		_expect(mat_ter != null, "create_road_pavement_material('%s', terrain) succeeds" % slug)
+		if mat_ter != null:
+			_expect(int(mat_ter.get_shader_parameter("v07_ground_pavement_pattern")) == pid, "Terrain pattern '%s' locks pattern_id == %d" % [slug, pid])
+			_expect(is_equal_approx(float(mat_ter.get_shader_parameter("v07_ground_pavement_scale")), 1.25), "Terrain pattern '%s' applies pavement_scale == 1.25" % slug)
+
+	# Verify fail-closed rejection on invalid factory inputs and malformed pavement packets
+	_expect(SeedGroundMaterialBinding.create_road_pavement_material(6, "B") == null, "create_road_pavement_material rejects out-of-range pattern_id=6")
+	_expect(SeedGroundMaterialBinding.create_road_pavement_material(-2, "B") == null, "create_road_pavement_material rejects out-of-range pattern_id=-2")
+	_expect(SeedGroundMaterialBinding.create_road_pavement_material("unknown_road_type", "B") == null, "create_road_pavement_material rejects unknown pattern string")
+	_expect(SeedGroundMaterialBinding.create_road_pavement_material(0, "Z_invalid_style") == null, "create_road_pavement_material rejects unknown style_preset")
+
+	var binder := SeedGroundMaterialBinding.new()
+	var probe_mat := ShaderMaterial.new()
+	probe_mat.shader = sh_cobble
+	var base_pkt: Dictionary = SeedGroundMaterialBinding.build_default_packet("A_precision_flagstone")
+	_expect(binder.bind_ground_cover(probe_mat, base_pkt) == OK, "Baseline bind succeeds before pavement packet validation checks")
+	var snap_base: Dictionary = SeedGroundMaterialBinding.snapshot_material_uniforms(probe_mat)
+
+	var bad_pave_packets: Array = [
+		["pavement_pattern_oob_hi", SeedGroundMaterialBinding.build_default_packet("A_precision_flagstone", {"pavement_pattern": 6})],
+		["pavement_pattern_oob_lo", SeedGroundMaterialBinding.build_default_packet("A_precision_flagstone", {"pavement_pattern": -2})],
+		["pavement_pattern_frac", SeedGroundMaterialBinding.build_default_packet("A_precision_flagstone", {"pavement_pattern": 2.5})],
+		["pavement_pattern_nan", SeedGroundMaterialBinding.build_default_packet("A_precision_flagstone", {"pavement_pattern": NAN})],
+		["pavement_blend_oob", SeedGroundMaterialBinding.build_default_packet("A_precision_flagstone", {"pavement_pattern_blend": 1.25})],
+		["pavement_scale_lo", SeedGroundMaterialBinding.build_default_packet("A_precision_flagstone", {"pavement_scale": 0.1})],
+		["pavement_scale_hi", SeedGroundMaterialBinding.build_default_packet("A_precision_flagstone", {"pavement_scale": 4.0})],
+	]
+	for bp: Array in bad_pave_packets:
+		_expect(
+			binder.bind_ground_cover(probe_mat, bp[1] as Dictionary) == ERR_INVALID_PARAMETER,
+			"Malformed pavement packet '%s' returns ERR_INVALID_PARAMETER" % str(bp[0])
+		)
+	_expect(
+		SeedGroundMaterialBinding.compare_uniform_snapshots(snap_base, SeedGroundMaterialBinding.snapshot_material_uniforms(probe_mat)).is_empty(),
+		"Rejected malformed pavement packets leave bound ShaderMaterial 100% uncorrupted"
+	)
+
+	# Zero-residual switch: A(auto) -> B(pattern=3, scale=1.4) -> C(pattern=5, scale=0.8) -> A(auto)
+	var pkt_p3: Dictionary = SeedGroundMaterialBinding.build_default_packet("B_weathered_cobble_moss", {"pavement_pattern": 3, "pavement_scale": 1.4})
+	var pkt_p5: Dictionary = SeedGroundMaterialBinding.build_default_packet("C_rough_stone_earth", {"pavement_pattern": 5, "pavement_scale": 0.8})
+	_expect(binder.bind_ground_cover(probe_mat, pkt_p3) == OK and int(probe_mat.get_shader_parameter("v07_ground_pavement_pattern")) == 3, "Switch to explicit Pattern 3 succeeds")
+	_expect(binder.bind_ground_cover(probe_mat, pkt_p5) == OK and int(probe_mat.get_shader_parameter("v07_ground_pavement_pattern")) == 5, "Switch to explicit Pattern 5 succeeds")
+	_expect(binder.bind_ground_cover(probe_mat, base_pkt) == OK, "Switch back to Auto Preset A succeeds")
+	var drift_pave: Array[String] = SeedGroundMaterialBinding.compare_uniform_snapshots(snap_base, SeedGroundMaterialBinding.snapshot_material_uniforms(probe_mat))
+	_expect(drift_pave.is_empty(), "Pattern switch A(auto) -> P3 -> P5 -> A(auto) leaves ZERO residual uniform drift (diffs=%s)" % str(drift_pave))
+
+	# Clean teardown of live pattern probe nodes
+	for child: Node in stage.get_children():
+		if child is MeshInstance3D:
+			(child as MeshInstance3D).material_override = null
+			(child as MeshInstance3D).mesh = null
+	root.remove_child(stage)
+	stage.free()
+
+	# 7f. Verify all 6 patterns produce distinct, finite spatial signatures near (10 m),
+	#     smoothly attenuate at mid-fade (37 m), and enter fast macro path with seam==0 at far (45 m)!
+	var pattern_signatures: Array[Vector4] = []
+	for pid: int in range(6):
+		var sum_h: float = 0.0
+		var sum_seam: float = 0.0
+		var max_acc: float = 0.0
+		var max_sec: float = 0.0
+		var min_h: float = 10.0
+		var max_h: float = -10.0
+		var all_finite: bool = true
+		var sample_count: int = 0
+
+		for iz: int in range(16):
+			for ix: int in range(16):
+				var pos := Vector2(-4.0 + float(ix) * 0.43, -4.0 + float(iz) * 0.43)
+				var s_near: Dictionary = SeedGroundMaterialBinding.evaluate_pavement_pattern_sample(pos, pid, 10.0, 1.0)
+				if not bool(s_near.get("ok", false)):
+					all_finite = false
+					continue
+				var hv: float = float(s_near["height"])
+				var sv: float = float(s_near["seam"])
+				var av: float = float(s_near["accent"])
+				var cv: float = float(s_near["secondary"])
+				if is_nan(hv) or is_inf(hv) or is_nan(sv) or is_inf(sv) or is_nan(av) or is_inf(av) or is_nan(cv) or is_inf(cv):
+					all_finite = false
+				sum_h += hv
+				sum_seam += sv
+				min_h = minf(min_h, hv)
+				max_h = maxf(max_h, hv)
+				max_acc = maxf(max_acc, av)
+				max_sec = maxf(max_sec, cv)
+				sample_count += 1
+
+		var mean_h: float = sum_h / float(maxi(sample_count, 1))
+		var mean_seam: float = sum_seam / float(maxi(sample_count, 1))
+		pattern_signatures.append(Vector4(mean_h, mean_seam, max_acc, max_sec))
+
+		_expect(all_finite, "Pattern %d produces strictly finite values across 256 spatial probes" % pid)
+		_expect(max_h - min_h >= 0.15, "Pattern %d produces crisp height relief contrast (range=%.3f)" % [pid, max_h - min_h])
+		_expect(mean_seam > 0.01 and mean_seam < 0.85, "Pattern %d has balanced non-degenerate mortar/seam coverage (mean=%.3f)" % [pid, mean_seam])
+		_expect(max_acc > 0.15, "Pattern %d activates primary accent feature across grid (max_accent=%.3f)" % [pid, max_acc])
+		_expect(max_sec > 0.15, "Pattern %d activates secondary feature across grid (max_secondary=%.3f)" % [pid, max_sec])
+
+		# Distance-LOD fade continuity at 37 m and macro early-out at 45 m
+		var s_mid: Dictionary = SeedGroundMaterialBinding.evaluate_pavement_pattern_sample(Vector2(1.35, 2.15), pid, 37.0, 1.0)
+		var s_far: Dictionary = SeedGroundMaterialBinding.evaluate_pavement_pattern_sample(Vector2(1.35, 2.15), pid, 45.0, 1.0)
+		var mid_lod: float = float(s_mid.get("detail_lod", -1.0))
+		_expect(mid_lod > 0.10 and mid_lod < 0.90, "Pattern %d smoothly fades detail over 32..42 m (lod@37m=%.3f)" % [pid, mid_lod])
+		_expect(
+			bool(s_far.get("fast_macro_path", false))
+			and is_zero_approx(float(s_far.get("detail_lod", 1.0)))
+			and is_zero_approx(float(s_far.get("seam", 1.0))),
+			"Pattern %d takes ultra-cheap macro fast path at 45 m (seam=0.0)" % pid
+		)
+
+	# Confirm all 6 patterns are pairwise distinct in structural signature
+	var distinct_pairs: int = 0
+	var total_pairs: int = 0
+	for i: int in range(pattern_signatures.size()):
+		for j: int in range(i + 1, pattern_signatures.size()):
+			total_pairs += 1
+			if pattern_signatures[i].distance_to(pattern_signatures[j]) > 0.03:
+				distinct_pairs += 1
+	_expect(
+		distinct_pairs == total_pairs,
+		"All 6 reusable road/pavement patterns have distinct spatial signatures (%d/%d pairwise distinct)" % [distinct_pairs, total_pairs]
+	)
+
+
+# ------------------------------------------------------------------------------
+# 8. RTX 4060 WP-PERF-E ALU Diet & Distance-LOD Static Regression Guard
+# ------------------------------------------------------------------------------
+
+func _test_pavement_alu_and_distance_lod_guards() -> void:
+	var inc_clean: String = _strip_shader_comments(FileAccess.get_file_as_string(GROUND_INC_PATH))
+	var cob_clean: String = _strip_shader_comments(FileAccess.get_file_as_string(COBBLE_SHADER_PATH))
+	var ter_clean: String = _strip_shader_comments(FileAccess.get_file_as_string(TERRAIN_SHADER_PATH))
+
+	# 8a. Guard seed_gnd_eval_road_pavement_pattern: 0 fbm3, 0 Voronoi, 0 loops, 32..42 m LOD fast path!
+	var eval_body: String = _extract_glsl_function_body(inc_clean, "void seed_gnd_eval_road_pavement_pattern(")
+	_expect(not eval_body.is_empty(), "Extracted seed_gnd_eval_road_pavement_pattern() body for ALU audit")
+	_expect(not eval_body.contains("fbm3(") and not eval_body.contains("fbm2("), "Road pavement evaluator uses ZERO fbm3/fbm2 multi-octave loops")
+	_expect(not eval_body.contains("seed_gnd_eval_voronoi_stone("), "Road pavement evaluator uses ZERO Voronoi stone calls")
+	_expect(not eval_body.contains("for (") and not eval_body.contains("for("), "Road pavement evaluator contains ZERO for-loops (strictly analytical)")
+	_expect(eval_body.count("seed_gnd_noise2(") <= 7, "Road pavement evaluator keeps total seed_gnd_noise2 calls across ALL 6 branches <= 7 (at most 2 per pixel; got %d)" % eval_body.count("seed_gnd_noise2("))
+	_expect(eval_body.contains("smoothstep(32.0, 42.0, cam_dist)") and eval_body.contains("cam_dist >= 42.0"), "Road pavement evaluator enforces 32..42 m distance-LOD fade and >= 42 m macro fast path")
+
+	var shade_body: String = _extract_glsl_function_body(inc_clean, "void seed_gnd_shade_road_pavement_pattern(")
+	_expect(not shade_body.is_empty(), "Extracted seed_gnd_shade_road_pavement_pattern() body for ALU audit")
+	_expect(not shade_body.contains("fbm3(") and not shade_body.contains("seed_gnd_noise2(") and not shade_body.contains("for ("), "Road pavement PBR shade helper performs ZERO extra noise/loop evaluations")
+
+	# 8b. Guard capital_cobble_relief.gdshader against WP-PERF-E ALU regressions
+	_expect(not cob_clean.contains("for (") and not cob_clean.contains("for("), "capital_cobble_relief.gdshader has ZERO for-loops (no 3x3 Voronoi or 3-octave fbm loops)")
+	_expect(not cob_clean.contains("fbm3(") and not cob_clean.contains("seed_gnd_fbm3("), "capital_cobble_relief.gdshader has ZERO fbm3 calls")
+	_expect(cob_clean.contains("cam_dist < 36.0"), "capital_cobble_relief.gdshader keeps finite-difference normal perturbation gated < 36 m")
+
+	# 8c. Guard seed_terrain_triplanar_pbr.gdshader fragment() against WP-PERF-E ALU regressions
+	var ter_frag: String = _extract_glsl_function_body(ter_clean, "void fragment(")
+	_expect(not ter_frag.is_empty(), "Extracted seed_terrain_triplanar_pbr fragment() body for ALU audit")
+	_expect(not ter_frag.contains("fbm3(") and not ter_frag.contains("seed_gnd_fbm3("), "seed_terrain_triplanar_pbr fragment() has ZERO fbm3 calls")
+	_expect(ter_frag.contains("cam_dist < 40.0"), "seed_terrain_triplanar_pbr keeps normal perturbation gated < 40 m")
+	_expect(ter_frag.contains("cam_dist < 60.0"), "seed_terrain_triplanar_pbr keeps road/cobble pattern detail gated < 60 m")
