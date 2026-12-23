@@ -21,6 +21,11 @@ import {
   isAnnotationDispatched,
   summarizeAnnotations,
 } from './AnnotationStore.js';
+import {
+  inferSeverityFromPresets,
+  resolveAnnotationPresets,
+  resolveIssueCodes,
+} from './AnnotationCategoryPresets.js';
 
 const SVG_PENCIL = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.3 2.3a1.6 1.6 0 0 1 2.3 2.3L5.4 12.8l-3.1.8.8-3.1 8.2-8.2z"/></svg>`;
 const SVG_BOOK = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2.5h8.5a1.5 1.5 0 0 1 1.5 1.5v9.5H4.5A1.5 1.5 0 0 1 3 12V2.5z"/><path d="M5.5 5.5h5M5.5 8.5h4"/></svg>`;
@@ -66,14 +71,37 @@ function formatCraftLabel(craft) {
   return formatCraftTierLabel(normalized);
 }
 
+function formatStyleVariantLabel(variant) {
+  const val = String(variant || '').trim().toLowerCase();
+  if (val === 'v1' || val === 'varianta') return '主风格';
+  if (val === 'v2' || val === 'variantb') return '风格变体';
+  return '';
+}
+
 function buildContextSummaryParts(target) {
   const parts = [];
   const packLabel = formatPackDisplayName(target?.packId);
   if (packLabel) parts.push(packLabel);
   const craftLabel = formatCraftLabel(target?.context?.craft);
   if (craftLabel) parts.push(craftLabel);
+  const variantLabel = formatStyleVariantLabel(
+    target?.activeStyleVariant || target?.context?.activeStyleVariant
+  );
+  if (variantLabel) parts.push(variantLabel);
   if (target?.context?.lighting) parts.push(target.context.lighting);
-  if (target?.context?.viewPreset) parts.push(target.context.viewPreset);
+  const viewPreset = String(target?.context?.viewPreset || '').trim();
+  if (viewPreset) parts.push(viewPreset);
+  const motionClip = String(
+    target?.activeMotionClip || target?.context?.activeMotionClip || ''
+  ).trim();
+  if (motionClip) {
+    const motionLabel = String(target?.context?.activeMotionLabel || '').trim();
+    if (motionLabel && motionLabel !== viewPreset) {
+      parts.push(`动作: ${motionLabel} [${motionClip}]`);
+    } else {
+      parts.push(`动作: ${motionClip}`);
+    }
+  }
   if (!packLabel && target?.category) parts.push(target.category);
   return parts;
 }
@@ -139,8 +167,12 @@ export class AnnotationDock {
 
     this.activeTab = 'compose';
     this.draftSeverity = 'P1';
+    this._severityUserPinned = false;
     this.draftTags = new Set();
+    this.draftIssueCodes = new Set();
     this.draftNote = '';
+    this._generalTagsExpanded = false;
+    this._activePresetGroupId = '';
     this.editingId = null;
     this.editingTargetSnapshot = null;
 
@@ -192,24 +224,63 @@ export class AnnotationDock {
         ? `./${window.location.pathname.split('/').pop() || 'preview-portal.html'}${window.location.search}${window.location.hash}`
         : '';
     const rawCtx = raw.context && typeof raw.context === 'object' ? raw.context : {};
+    const targetType = raw.targetType || 'page';
+    const rawVariant = String(raw.activeStyleVariant ?? rawCtx.activeStyleVariant ?? '')
+      .trim()
+      .toLowerCase();
+    const activeStyleVariant =
+      rawVariant === 'v2' || rawVariant === 'variantb'
+        ? 'v2'
+        : rawVariant === 'v1' || rawVariant === 'varianta'
+          ? 'v1'
+          : null;
+    const activeMotionClip =
+      String(raw.activeMotionClip ?? rawCtx.activeMotionClip ?? '').trim() || null;
+    const activeMotionLabel = String(raw.activeMotionLabel ?? rawCtx.activeMotionLabel ?? '').trim();
+
+    const presetInfo =
+      targetType === 'asset'
+        ? resolveAnnotationPresets({
+            presetGroup: raw.presetGroup,
+            assetCategory: raw.assetCategory,
+            category: raw.category,
+            domain: raw.domain,
+            domainLabel: raw.domainLabel,
+            subCategory: raw.subCategory,
+            packId: raw.packId,
+            targetId: raw.targetId,
+          })
+        : null;
+
+    const context = {
+      craft: String(rawCtx.craft || '').trim(),
+      lighting: String(rawCtx.lighting || '').trim(),
+      viewPreset: String(rawCtx.viewPreset || '').trim(),
+      cameraPose: rawCtx.cameraPose || null,
+      url: String(rawCtx.url || fallbackUrl).trim(),
+      page: String(rawCtx.page || this.mode).trim(),
+      tab: String(rawCtx.tab || '').trim(),
+      viewport: String(rawCtx.viewport || viewport).trim(),
+    };
+    if (activeStyleVariant) context.activeStyleVariant = activeStyleVariant;
+    if (activeMotionClip) context.activeMotionClip = activeMotionClip;
+    if (activeMotionLabel) context.activeMotionLabel = activeMotionLabel;
 
     return {
-      targetType: raw.targetType || 'page',
+      targetType,
       targetId: String(raw.targetId || 'page').trim(),
       targetName: String(raw.targetName || '当前页面').trim(),
       packId: String(raw.packId || '').trim(),
       category: String(raw.category || '').trim(),
+      assetCategory: String(raw.assetCategory || '').trim(),
+      domain: String(raw.domain || '').trim(),
+      domainLabel: String(raw.domainLabel || '').trim(),
+      subCategory: String(raw.subCategory || '').trim(),
+      presetGroup: presetInfo ? presetInfo.groupId : '',
+      activeStyleVariant,
+      activeMotionClip,
       indexLabel: String(raw.indexLabel || '').trim(),
-      context: {
-        craft: String(rawCtx.craft || '').trim(),
-        lighting: String(rawCtx.lighting || '').trim(),
-        viewPreset: String(rawCtx.viewPreset || '').trim(),
-        cameraPose: rawCtx.cameraPose || null,
-        url: String(rawCtx.url || fallbackUrl).trim(),
-        page: String(rawCtx.page || this.mode).trim(),
-        tab: String(rawCtx.tab || '').trim(),
-        viewport: String(rawCtx.viewport || viewport).trim(),
-      },
+      context,
     };
   }
 
@@ -348,8 +419,30 @@ export class AnnotationDock {
           </div>
 
           <div class="ad-field-group">
-            <span class="ad-field-label">快捷问题标签（可多选，免打字直接保存）</span>
+            <div class="ad-field-head">
+              <span class="ad-field-label" data-ad-slot="tag-group-heading">快捷问题标签（可多选，免打字直接保存）</span>
+              <span class="ad-cat-badge" data-ad-slot="category-badge" hidden></span>
+            </div>
             <div class="ad-tag-grid" data-ad-slot="tag-grid" role="group" aria-label="问题分类标签"></div>
+            <div class="ad-general-wrap" data-ad-slot="general-tags-wrap" hidden>
+              <button
+                type="button"
+                class="ad-general-toggle"
+                data-ad-action="toggle-general-tags"
+                aria-expanded="false"
+              >
+                <span data-ad-slot="general-toggle-label">通用问题</span>
+                <span class="ad-general-toggle-count" data-ad-slot="general-toggle-count" hidden>0</span>
+                <span class="ad-general-chevron" aria-hidden="true">▾</span>
+              </button>
+              <div
+                class="ad-tag-grid ad-tag-grid--secondary"
+                data-ad-slot="general-tag-grid"
+                role="group"
+                aria-label="通用问题标签"
+                hidden
+              ></div>
+            </div>
           </div>
 
           <div class="ad-field-group">
@@ -511,22 +604,42 @@ export class AnnotationDock {
       const btn = event.target.closest('[data-severity]');
       if (!btn) return;
       this.draftSeverity = btn.dataset.severity || 'P1';
+      this._severityUserPinned = true;
       this._syncSeverityUi();
     });
 
-    // Tag chips toggle
-    this._q('[data-ad-slot="tag-grid"]')?.addEventListener('click', (event) => {
+    // Tag chips toggle (primary category chips + collapsible general chips)
+    const onTagChipClick = (event) => {
       const chip = event.target.closest('[data-ad-tag]');
       if (!chip) return;
       const tag = chip.dataset.adTag;
       if (!tag) return;
+      const code = chip.dataset.adCode || '';
       if (this.draftTags.has(tag)) {
         this.draftTags.delete(tag);
+        if (code) this.draftIssueCodes.delete(code);
       } else {
         this.draftTags.add(tag);
+        if (code) this.draftIssueCodes.add(code);
       }
       chip.setAttribute('aria-pressed', String(this.draftTags.has(tag)));
+      this._syncGeneralTagsToggleUi();
+      if (!this._severityUserPinned) {
+        this.draftSeverity = inferSeverityFromPresets(
+          [...this.draftIssueCodes, ...this.draftTags],
+          { groupId: this._activePresetGroupId, fallback: 'P1' }
+        );
+        this._syncSeverityUi();
+      }
       this._clearFormError();
+    };
+    this._q('[data-ad-slot="tag-grid"]')?.addEventListener('click', onTagChipClick);
+    this._q('[data-ad-slot="general-tag-grid"]')?.addEventListener('click', onTagChipClick);
+
+    // Collapsible secondary general tags toggle
+    this._q('[data-ad-action="toggle-general-tags"]')?.addEventListener('click', () => {
+      this._generalTagsExpanded = !this._generalTagsExpanded;
+      this._syncGeneralTagsToggleUi();
     });
 
     // Note textarea (IME-safe + scroll into view on iOS focus)
@@ -872,7 +985,10 @@ export class AnnotationDock {
     }
 
     if (this.isOpen() && !this.editingId) {
-      this._renderComposeTargetStrip();
+      const activeTarget = this._renderComposeTargetStrip();
+      if (activeTarget.targetType === 'asset' && activeTarget.presetGroup !== this._activePresetGroupId) {
+        this._renderComposeTagChips(activeTarget);
+      }
       this._syncSheetCounts();
     }
   }
@@ -1046,7 +1162,10 @@ export class AnnotationDock {
     } else {
       this.draftSeverity = 'P1';
     }
+    this._severityUserPinned = false;
+    this._generalTagsExpanded = false;
     this.draftTags.clear();
+    this.draftIssueCodes.clear();
     this.draftNote = '';
     const noteEl = this._q('[data-ad-slot="note-input"]');
     if (noteEl) noteEl.value = '';
@@ -1061,11 +1180,25 @@ export class AnnotationDock {
       targetName: rec.targetName,
       packId: rec.packId,
       category: rec.category,
+      presetGroup: rec.presetGroup || '',
+      activeStyleVariant: rec.activeStyleVariant || null,
+      activeMotionClip: rec.activeMotionClip || null,
       context: { ...rec.context },
     };
     this.draftSeverity = rec.severity || 'P1';
+    this._severityUserPinned = true;
     this.draftTags = new Set(rec.tags || []);
+    this.draftIssueCodes = new Set(rec.issueCodes || []);
     this.draftNote = rec.note || '';
+    if (rec.targetType === 'asset') {
+      const bundle = resolveAnnotationPresets(this.editingTargetSnapshot);
+      const hasSelectedGeneral = bundle.secondaryPresets.some(
+        (p) => this.draftTags.has(p.label) || this.draftIssueCodes.has(p.code)
+      );
+      this._generalTagsExpanded = hasSelectedGeneral;
+    } else {
+      this._generalTagsExpanded = false;
+    }
     this.setTab('compose');
     const noteEl = this._q('[data-ad-slot="note-input"]');
     if (noteEl) noteEl.value = this.draftNote;
@@ -1103,24 +1236,111 @@ export class AnnotationDock {
     return target;
   }
 
+  _renderPresetChipHtml(preset) {
+    const pressed = this.draftTags.has(preset.label) || this.draftIssueCodes.has(preset.code);
+    const sev = preset.severity || 'P1';
+    return `<button type="button" class="ad-tag-chip" aria-pressed="${pressed}" data-ad-tag="${escapeHtml(preset.label)}" data-ad-code="${escapeHtml(preset.code)}" data-ad-default-severity="${escapeHtml(sev)}"><span class="ad-chip-dot ad-chip-dot--${escapeHtml(sev)}" aria-hidden="true"></span><span class="ad-chip-label">${escapeHtml(preset.label)}</span></button>`;
+  }
+
+  _syncGeneralTagsToggleUi() {
+    const toggleBtn = this._q('[data-ad-action="toggle-general-tags"]');
+    const generalGrid = this._q('[data-ad-slot="general-tag-grid"]');
+    const countEl = this._q('[data-ad-slot="general-toggle-count"]');
+    if (toggleBtn) {
+      toggleBtn.setAttribute('aria-expanded', String(this._generalTagsExpanded));
+      toggleBtn.classList.toggle('is-open', this._generalTagsExpanded);
+    }
+    if (generalGrid) {
+      generalGrid.hidden = !this._generalTagsExpanded;
+    }
+    if (countEl && generalGrid) {
+      let selectedCount = 0;
+      generalGrid.querySelectorAll('[data-ad-tag]').forEach((chip) => {
+        if (this.draftTags.has(chip.dataset.adTag)) selectedCount += 1;
+      });
+      countEl.textContent = String(selectedCount);
+      countEl.hidden = selectedCount === 0;
+    }
+  }
+
+  _renderComposeTagChips(target) {
+    const tagGrid = this._q('[data-ad-slot="tag-grid"]');
+    const badgeEl = this._q('[data-ad-slot="category-badge"]');
+    const generalWrap = this._q('[data-ad-slot="general-tags-wrap"]');
+    const generalGrid = this._q('[data-ad-slot="general-tag-grid"]');
+    if (!tagGrid) return;
+
+    if (target.targetType === 'asset') {
+      const bundle = resolveAnnotationPresets(target);
+      this._activePresetGroupId = bundle.groupId;
+
+      if (badgeEl) {
+        badgeEl.textContent = bundle.badgeLabel;
+        badgeEl.dataset.presetGroup = bundle.groupId;
+        badgeEl.hidden = false;
+      }
+
+      const coveredLabels = new Set();
+      const primaryHtml = bundle.primaryPresets.map((preset) => {
+        coveredLabels.add(preset.label);
+        return this._renderPresetChipHtml(preset);
+      });
+
+      for (const sec of bundle.secondaryPresets) {
+        coveredLabels.add(sec.label);
+      }
+
+      // Preserve any legacy or custom tags already attached to an edited record.
+      for (const extra of this.draftTags) {
+        if (coveredLabels.has(extra)) continue;
+        coveredLabels.add(extra);
+        primaryHtml.push(
+          `<button type="button" class="ad-tag-chip" aria-pressed="true" data-ad-tag="${escapeHtml(extra)}">${escapeHtml(extra)}</button>`
+        );
+      }
+
+      tagGrid.innerHTML = primaryHtml.join('');
+
+      if (generalWrap && generalGrid) {
+        if (bundle.hasSecondary && bundle.secondaryPresets.length > 0) {
+          generalWrap.hidden = false;
+          generalGrid.innerHTML = bundle.secondaryPresets
+            .map((preset) => this._renderPresetChipHtml(preset))
+            .join('');
+          this._syncGeneralTagsToggleUi();
+        } else {
+          generalWrap.hidden = true;
+          generalGrid.innerHTML = '';
+        }
+      }
+      return;
+    }
+
+    this._activePresetGroupId = '';
+    if (badgeEl) {
+      badgeEl.textContent = '';
+      badgeEl.hidden = true;
+    }
+    if (generalWrap) generalWrap.hidden = true;
+    if (generalGrid) generalGrid.innerHTML = '';
+
+    const baseTags = getTagsForTargetType(target.targetType);
+    const mergedTags = [...baseTags];
+    for (const extra of this.draftTags) {
+      if (!mergedTags.includes(extra)) mergedTags.push(extra);
+    }
+    tagGrid.innerHTML = mergedTags
+      .map((tag) => {
+        const pressed = this.draftTags.has(tag);
+        return `<button type="button" class="ad-tag-chip" aria-pressed="${pressed}" data-ad-tag="${escapeHtml(tag)}">${escapeHtml(tag)}</button>`;
+      })
+      .join('');
+  }
+
   _renderComposePanel() {
     const target = this._renderComposeTargetStrip();
     this._syncSeverityUi();
-
-    const tagGrid = this._q('[data-ad-slot="tag-grid"]');
-    if (tagGrid) {
-      const baseTags = getTagsForTargetType(target.targetType);
-      const mergedTags = [...baseTags];
-      for (const extra of this.draftTags) {
-        if (!mergedTags.includes(extra)) mergedTags.push(extra);
-      }
-      tagGrid.innerHTML = mergedTags
-        .map((tag) => {
-          const pressed = this.draftTags.has(tag);
-          return `<button type="button" class="ad-tag-chip" aria-pressed="${pressed}" data-ad-tag="${escapeHtml(tag)}">${escapeHtml(tag)}</button>`;
-        })
-        .join('');
-    }
+    this._renderComposeTagChips(target);
 
     const noteEl = this._q('[data-ad-slot="note-input"]');
     if (noteEl && noteEl.value !== this.draftNote) {
@@ -1201,10 +1421,16 @@ export class AnnotationDock {
     }
 
     const target = this._getActiveComposeTarget();
+    const issueCodes = resolveIssueCodes({
+      issueCodes: Array.from(this.draftIssueCodes),
+      tags,
+      groupId: this._activePresetGroupId || target.presetGroup || '',
+    });
     if (this.editingId) {
       this.store.update(this.editingId, {
         severity: this.draftSeverity,
         tags,
+        issueCodes,
         note,
       });
       this._resetDraft(false);
@@ -1219,8 +1445,15 @@ export class AnnotationDock {
       targetName: target.targetName,
       packId: target.packId,
       category: target.category,
+      assetCategory: target.assetCategory,
+      domain: target.domain,
+      subCategory: target.subCategory,
+      presetGroup: target.presetGroup || this._activePresetGroupId || '',
       severity: this.draftSeverity,
       tags,
+      issueCodes,
+      activeStyleVariant: target.activeStyleVariant || null,
+      activeMotionClip: target.activeMotionClip || null,
       note,
       context: target.context,
     });
@@ -1315,9 +1548,13 @@ export class AnnotationDock {
           formatPackDisplayName(rec.packId),
           formatCraftLabel(rec.context?.craft),
           rec.category,
+          rec.presetGroup,
+          rec.activeStyleVariant,
+          rec.activeMotionClip,
           rec.note,
           rec.dispatchedBatch,
           ...rec.tags,
+          ...(rec.issueCodes || []),
         ]
           .join(' ')
           .toLowerCase();

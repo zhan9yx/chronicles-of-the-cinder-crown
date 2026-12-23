@@ -1435,6 +1435,29 @@ body.lg-showcase-page dialog.ad-sheet {
   box-shadow: var(--lg-rim), var(--lg-shadow);
 }
 
+body.lg-showcase-page dialog.ad-sheet .ad-cat-badge {
+  background-color: var(--lg-pill-active-bg);
+  border-color: var(--lg-border);
+  color: var(--lg-accent);
+}
+
+body.lg-showcase-page dialog.ad-sheet .ad-tag-chip {
+  border-radius: 12px;
+  background-color: var(--lg-surface-subtle);
+  border-color: var(--lg-border-subtle);
+}
+
+body.lg-showcase-page dialog.ad-sheet .ad-tag-chip[aria-pressed="true"] {
+  background-color: var(--lg-pill-active-bg);
+  border-color: var(--lg-accent);
+  color: var(--lg-accent);
+}
+
+body.lg-showcase-page dialog.ad-sheet .ad-general-toggle {
+  background-color: var(--lg-surface-subtle);
+  border-color: var(--lg-border);
+}
+
 /* ============================================================================
  * Responsive Mobile & Narrow Tablet Refinements
  * ============================================================================ */
