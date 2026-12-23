@@ -180,56 +180,181 @@ function stampSteppedAlpineCragBase(g, cx, cz, rx, rz, crestY = 34, rockMat = M.
  * 1. Snow-Dusted Crimson Berry Shrub (`c10_alp_snow_redberry_shrub`)
  * ========================================================================== */
 function buildSnowRedberryShrub(id, ctx) {
-  const g = grid(80, 64, 76, 0.024);
-  const cx = 40;
-  const cz = 38;
+  const VS = 0.022;
+  const g = grid(76, 64, 72, VS);
+  const lod1 = (ctx.lodLevel ?? 0) >= 1;
+  const cx = 38;
+  const cz = 36;
+  let _s = 20261222 >>> 0;
+  const rnd = () => { _s = (Math.imul(_s, 1664525) + 1013904223) >>> 0; return _s / 4294967296; };
 
-  stampSteppedAlpineCragBase(g, cx, cz, 34, 31, 30, M.basaltDark);
-  g.ellipsoid(cx + 12, 14, cz - 10, 14, 4.5, 12, M.snowFresh);
+  const setVLocal = (x, y, z, colorFn, mat) => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    if (ix < 0 || ix >= g.dimX || iy < 0 || iy >= g.dimY || iz < 0 || iz >= g.dimZ) return;
+    g.set(ix, iy, iz, colorFn(ix, iy, iz), mat);
+  };
 
-  // 7 gnarled arching dark-bark shrub stems rising to y = 56 with snow-dusted evergreen pads & crimson berry clusters!
+  // Valid paint() kinds only; semantic material passed in 5th arg
+  const rockDark = paint('ashlar', 0x383f4a);
+  const rockMid = paint('ashlar', 0x566070);
+  const rockLight = paint('ashlar', 0x76808f);
+  const soilDark = paint('timber', 0x3d2d22);
+  const soilMid = paint('thatch', 0x543e2d);
+  const barkDark = paint('timber', 0x3b291f);
+  const barkMid = paint('timber', 0x573b2c);
+  const leafDeep = paint('scale', 0x163826);
+  const leafMid = paint('scale', 0x225236);
+  const leafBright = paint('scale', 0x326b44);
+  const leafTip = paint('scale', 0x478252);
+  const snowFresh = paint('plaster', 0xf2f7fc);
+  const snowShade = paint('plaster', 0xd6e4f2);
+  const berryBright = paint('glaze', 0xe62934);
+  const berryMid = paint('glaze', 0xc41a26);
+  const berryDark = paint('glaze', 0x8c111b);
+
+  // 1. Irregular frost-split rocky alpine mound + soil pockets grounded flush at y=0
+  //    (zero concentric dotted circular disc plinth!)
+  const rockLobes = [
+    [0, 3.2, 0, 14.5, 4.4, 13.0, rockDark],
+    [-8.5, 3.8, -5.5, 9.5, 5.2, 8.8, rockMid],
+    [9.2, 2.8, 3.5, 8.8, 3.8, 7.6, rockDark],
+    [2.5, 2.5, 9.5, 8.2, 3.4, 7.2, rockMid],
+    [-6.0, 2.4, 8.0, 7.2, 3.2, 6.8, rockDark],
+    [6.5, 3.0, -7.8, 8.4, 4.1, 7.4, rockMid],
+    [-11.0, 5.4, -7.2, 6.2, 5.8, 5.8, rockLight],
+    [11.8, 2.0, -2.0, 5.5, 2.6, 5.2, rockLight],
+    [-1.8, 5.2, -1.5, 9.0, 3.6, 8.4, soilDark],
+    [3.8, 4.8, 2.8, 7.5, 3.0, 7.0, soilMid],
+  ];
+  for (const [ox, oy, oz, rx, ry, rz, col] of rockLobes) {
+    g.ellipsoid(cx + ox, oy, cz + oz, rx, ry, rz, col, col === soilDark || col === soilMid ? 'soil' : 'stone');
+  }
+  // Irregular wind-drifted snow patches resting on the leeward rocky ledges
+  g.ellipsoid(cx + 9.0, 6.2, cz - 7.5, 6.8, 1.5, 5.5, snowFresh, 'snow');
+  g.ellipsoid(cx - 10.8, 9.5, cz - 7.4, 4.8, 1.3, 4.4, snowFresh, 'snow');
+  g.ellipsoid(cx + 12.2, 3.6, cz + 4.5, 4.2, 1.1, 3.8, snowShade, 'snow');
+  g.ellipsoid(cx - 7.2, 4.6, cz + 8.8, 4.0, 1.1, 3.5, snowShade, 'snow');
+
+  // 2. Gnarled multi-stem woody framework radiating from the soil pocket
   const branches = [
-    [cx + 2, 16, cz + 2, cx - 2, 52, cz + 1, 13],
-    [cx + 3, 16, cz + 2, cx + 17, 45, cz + 6, 12],
-    [cx, 17, cz + 1, cx - 16, 44, cz + 10, 11.5],
-    [cx + 4, 15, cz + 3, cx + 11, 39, cz - 13, 11],
-    [cx + 1, 16, cz + 4, cx - 4, 38, cz + 18, 11],
-    [cx + 6, 14, cz + 4, cx + 21, 32, cz + 15, 10],
-    [cx - 6, 22, cz - 5, cx - 15, 55, cz - 8, 10.5],
+    [cx + 0, 5, cz + 0, cx - 2, 46, cz - 1, 1.15],
+    [cx + 2, 5, cz + 1, cx + 14, 38, cz + 5, 1.0],
+    [cx - 2, 5, cz + 2, cx - 15, 36, cz + 7, 1.0],
+    [cx + 2, 5, cz - 2, cx + 10, 39, cz - 12, 0.95],
+    [cx - 2, 6, cz - 2, cx - 12, 41, cz - 10, 0.95],
+    [cx + 1, 5, cz + 3, cx - 3, 28, cz + 16, 0.88],
+    [cx + 4, 4, cz + 3, cx + 18, 26, cz + 12, 0.85],
+    [cx - 3, 5, cz + 1, cx - 18, 27, cz - 2, 0.85],
+    [cx + 3, 5, cz - 1, cx + 17, 29, cz - 5, 0.85],
   ];
 
-  for (const [x0, y0, z0, x1, y1, z1, padR] of branches) {
-    strand(
-      g,
-      [
-        [x0, y0, z0],
-        [Math.round((x0 + x1) * 0.5), Math.round((y0 + y1) * 0.54), Math.round((z0 + z1) * 0.5)],
-        [x1, y1, z1],
-      ],
-      M.barkDark,
-      2.0
-    );
-    g.ellipsoid(x1, y1, z1, padR, 5.2, padR * 0.92, (x, y, z) =>
-      y > y1 + 2 ? M.snowFresh(x, y, z) : y < y1 - 1 ? M.leafDeep(x, y, z) : M.leafRhododendron(x, y, z)
-    );
-    // Clusters of glossy scarlet-crimson winter berries hanging around the foliage margin!
-    for (let k = 0; k < 5; k += 1) {
-      const a = (k / 5) * Math.PI * 2 + x1 * 0.2;
-      const bx = x1 + Math.cos(a) * (padR * 0.76);
-      const bz = z1 + Math.sin(a) * (padR * 0.72);
-      g.ellipsoid(bx, y1 - 1.5, bz, 2.3, 2.3, 2.3, k % 2 === 0 ? M.berryCrimson : M.berryRuby);
+  const tuftCenters = [];
+  for (let i = 0; i < branches.length; i += 1) {
+    const [x0, y0, z0, x1, y1, z1, sc] = branches[i];
+    const mx = Math.round((x0 + x1) * 0.5 + (rnd() - 0.5) * 4);
+    const my = Math.round((y0 + y1) * 0.52 + (rnd() - 0.5) * 3);
+    const mz = Math.round((z0 + z1) * 0.5 + (rnd() - 0.5) * 4);
+    strand(g, [[x0, y0, z0], [mx, my, mz], [x1, y1, z1]], i % 2 === 0 ? barkDark : barkMid, 1.3, 'bark');
+
+    // Add 2 sub-twigs per main branch for natural irregular shrub volume
+    const subCount = lod1 ? 1 : 2;
+    for (let s = 0; s < subCount; s += 1) {
+      const sa = rnd() * Math.PI * 2;
+      const sx = x1 + Math.cos(sa) * (5 + rnd() * 5);
+      const sy = y1 + (rnd() - 0.35) * 9;
+      const sz = z1 + Math.sin(sa) * (5 + rnd() * 5);
+      strand(g, [[mx, my, mz], [sx, sy, sz]], barkDark, 0.85, 'bark');
+      tuftCenters.push([sx, sy, sz, sc * (0.72 + rnd() * 0.25)]);
+    }
+    tuftCenters.push([mx, my, mz, sc * 0.85]);
+    tuftCenters.push([x1, y1, z1, sc]);
+  }
+
+  // 3. Irregular layered evergreen twig tufts (NO flat pancake discs!)
+  //    Each tuft is built from a cluster of small asymmetric, jagged needle sprays
+  const innerCore = [
+    [cx, 20, cz, 8.5, 6.2, 8.0],
+    [cx - 5, 25, cz - 3, 7.2, 5.5, 6.8],
+    [cx + 6, 22, cz + 2, 7.0, 5.0, 6.6],
+    [cx + 1, 31, cz - 2, 6.6, 5.0, 6.4],
+  ];
+  for (const [ix, iy, iz, rx, ry, rz] of innerCore) {
+    g.ellipsoid(ix, iy, iz, rx, ry, rz, leafDeep, 'foliage');
+  }
+
+  for (let t = 0; t < tuftCenters.length; t += 1) {
+    const [tx, ty, tz, sc] = tuftCenters[t];
+    const subTufts = lod1 ? 4 : 6;
+    for (let k = 0; k < subTufts; k += 1) {
+      const ka = (k / subTufts) * Math.PI * 2 + rnd() * 0.9;
+      const kd = 1.6 + rnd() * 3.8 * sc;
+      const fx = tx + Math.cos(ka) * kd;
+      const fy = ty + (rnd() - 0.42) * 5.2 * sc;
+      const fz = tz + Math.sin(ka) * kd;
+      const rx = (2.6 + rnd() * 2.5) * sc;
+      const ry = (1.8 + rnd() * 2.0) * sc;
+      const rz = (2.5 + rnd() * 2.4) * sc;
+      const col = fy > 34 ? (k % 2 === 0 ? leafTip : leafBright) : fy > 22 ? (k % 2 === 0 ? leafBright : leafMid) : leafDeep;
+      g.ellipsoid(fx, fy, fz, rx, ry, rz, col, 'foliage');
+    }
+
+    // Small protruding leafy sprig tips breaking up the silhouette organically
+    const sprigs = lod1 ? 2 : 4;
+    for (let sp = 0; sp < sprigs; sp += 1) {
+      const a = rnd() * Math.PI * 2;
+      const elev = (rnd() - 0.25) * 0.9;
+      const len = 3.2 + rnd() * 3.0;
+      for (let st = 0; st <= 6; st += 1) {
+        const f = st / 6;
+        const px = tx + Math.cos(a) * len * f;
+        const py = ty + elev * len * f + (st > 3 ? -0.4 : 0.3);
+        const pz = tz + Math.sin(a) * len * f;
+        setVLocal(px, py, pz, st > 3 ? leafTip : leafMid, 'foliage');
+        if (st < 4) {
+          setVLocal(px - Math.sin(a), py, pz + Math.cos(a), leafDeep, 'foliage');
+          setVLocal(px + Math.sin(a), py, pz - Math.cos(a), leafMid, 'foliage');
+        }
+      }
     }
   }
 
-  _w23aAttachAndPrune26(g);
-  _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
-    if (r > 175 && gr > 185 && b > 195 && b >= r) return 'snow_frost';
-    if (r > gr + 35 && r > 125) return 'crop_fruit';
-    if (gr > r + 6 && gr > b + 4) return y <= 5 ? 'moss_tuft' : 'foliage_leaf';
-    if (b >= gr && gr >= r && b - r <= 45) return 'stone';
-    if (y <= 18 && r < 82 && gr < 64 && r > gr + 6) return 'soil_loam';
-    return 'bark_rough';
-  });
+  // 4. Patchy organic snow drifts clinging naturally to upper-exposed evergreen tufts
+  const snowPatches = lod1 ? 10 : 18;
+  for (let p = 0; p < snowPatches; p += 1) {
+    const [tx, ty, tz, sc] = tuftCenters[(p * 2) % tuftCenters.length];
+    if (ty < 20) continue;
+    const sa = rnd() * Math.PI * 2;
+    const sx = tx + Math.cos(sa) * (1.2 + rnd() * 2.8);
+    const sz = tz + Math.sin(sa) * (1.2 + rnd() * 2.8);
+    const sy = ty + 2.4 * sc + rnd() * 2.4;
+    g.ellipsoid(sx, sy, sz, 2.2 + rnd() * 2.1, 0.95 + rnd() * 0.5, 2.0 + rnd() * 1.9, p % 3 === 0 ? snowShade : snowFresh, 'snow');
+  }
+
+  // 5. Natural hanging red berry clusters (tight bunches of 3-5 glossy berries, NOT rim rings!)
+  const clusterCount = lod1 ? 14 : 24;
+  for (let c = 0; c < clusterCount; c += 1) {
+    const [tx, ty, tz, sc] = tuftCenters[c % tuftCenters.length];
+    const ca = (c * 2.39996) + (rnd() - 0.5) * 0.4;
+    const outDist = (4.8 + rnd() * 2.2) * sc;
+    const bx0 = tx + Math.cos(ca) * outDist;
+    const by0 = ty + (rnd() - 0.42) * 3.6;
+    const bz0 = tz + Math.sin(ca) * outDist;
+    // Tiny woody twig anchoring cluster to tuft
+    strand(g, [[tx, ty, tz], [bx0, by0, bz0]], barkDark, 0.7, 'bark');
+    const berries = 3 + (c % 3);
+    for (let b = 0; b < berries; b += 1) {
+      const ba = (b / berries) * Math.PI * 2 + rnd() * 0.5;
+      const ox = Math.cos(ba) * (1.2 + rnd() * 0.9);
+      const oy = (rnd() - 0.5) * 1.6;
+      const oz = Math.sin(ba) * (1.2 + rnd() * 0.9);
+      const col = b === 0 ? berryBright : b % 2 === 0 ? berryMid : berryDark;
+      g.ellipsoid(bx0 + ox, by0 + oy, bz0 + oz, 1.32, 1.25, 1.32, col, 'glaze');
+    }
+  }
+
+  g.pruneFloatingVoxels({ policy: 'largest_component' });
   return finalizeAlpineV3(id, g, ctx);
 }
 
@@ -437,38 +562,128 @@ function buildHardyThornScrub(id, ctx) {
   const cx = 38;
   const cz = 38;
 
-  stampSteppedAlpineCragBase(g, cx, cz, 35, 32, 32, M.weatheredCrag);
+  let _s = 2194810375 >>> 0;
+  const rnd = () => { _s = (Math.imul(_s, 1664525) + 1013904223) >>> 0; return _s / 4294967296; };
 
-  // Wind-sheared tangle of gnarled thorny bronze-brown branches leaning strongly downwind (+X) up to y = 57!
-  for (let i = 0; i < 11; i += 1) {
-    const a = (i / 11) * Math.PI * 2;
-    const bx = cx + Math.cos(a) * 8;
-    const bz = cz + Math.sin(a) * 8;
-    const tx = cx + 14 + Math.cos(a) * 20;
-    const tz = cz + Math.sin(a) * 21;
-    const ty = 34 + (i % 4) * 6;
-    strand(
-      g,
-      [
-        [bx, 15, bz],
-        [Math.round((bx + tx) * 0.48), ty - 6, Math.round((bz + tz) * 0.5)],
-        [tx, ty, tz],
-      ],
-      M.thornBronze,
-      2.1
-    );
-    // Frost-tipped thorns, clinging dark-gold autumn leaves & shriveled ruby hips
-    strand(g, [[tx - 4, ty - 1, tz], [tx - 1, ty + 5, tz + 2]], M.frostRime, 0.9);
-    g.ellipsoid(tx, ty - 1, tz, 6.2, 3.2, 5.8, (x, y, z) =>
-      y > ty ? M.snowPacked(x, y, z) : (x + z) % 3 === 0 ? M.tussockGold(x, y, z) : M.thornBronze(x, y, z)
-    );
-    g.ellipsoid(tx + 3, ty - 2, tz + 2, 2.0, 2.2, 2.0, M.berryRuby);
+  // 1. Irregular natural rocky alpine crag & humus scree base (ZERO concentric dotted circular plinth!)
+  const rocks = [
+    [cx - 10, 4, cz + 6, 13, 6.2, 11, M.basaltDark],
+    [cx + 6, 3.5, cz - 8, 12, 5.5, 10, M.graniteMid],
+    [cx - 3, 5.2, cz - 4, 14, 7.5, 12, M.weatheredCrag],
+    [cx + 12, 3.0, cz + 8, 9.5, 4.4, 8.5, M.graniteLight],
+    [cx - 16, 2.8, cz - 6, 8.5, 4.0, 8.0, M.graniteMid],
+    [cx + 2, 2.6, cz + 14, 9.0, 3.8, 7.8, M.basaltDark],
+  ];
+  for (const [rx, ry, rz, sx, sy, sz, mat] of rocks) {
+    g.ellipsoid(rx, ry, rz, sx, sy, sz, mat, 'stone');
+  }
+  // Dark alpine humus soil pockets between the boulders (seated flush at y = 0)
+  g.ellipsoid(cx - 1, 3.5, cz + 1, 13, 4.8, 12, M.alpineHumus, 'soil');
+  g.ellipsoid(cx + 8, 2.0, cz + 1, 9, 2.8, 8, M.alpineHumus, 'soil');
+  // Subtle wind-drifted snow pockets tucked against the leeward rock ledges
+  g.ellipsoid(cx - 12, 9.5, cz + 5, 7.5, 1.8, 6.2, M.snowPacked, 'snow');
+  g.ellipsoid(cx + 6, 8.2, cz - 8, 6.8, 1.6, 5.5, M.snowFresh, 'snow');
+
+  // 2. Gnarled wind-sheared thorny trunks & irregular volumetric branch clusters (ZERO flat pancake discs!)
+  const branchSpecs = [
+    { ang: 0.12, reach: 20, h: 42 },
+    { ang: 0.68, reach: 23, h: 38 },
+    { ang: 1.28, reach: 17, h: 48 },
+    { ang: 1.92, reach: 18, h: 35 },
+    { ang: 2.55, reach: 15, h: 41 },
+    { ang: 3.18, reach: 13, h: 32 },
+    { ang: 3.82, reach: 16, h: 43 },
+    { ang: 4.48, reach: 19, h: 47 },
+    { ang: 5.12, reach: 22, h: 39 },
+    { ang: 5.72, reach: 21, h: 45 },
+  ];
+
+  const twigNodes = [];
+  for (let i = 0; i < branchSpecs.length; i++) {
+    const b = branchSpecs[i];
+    const ca = Math.cos(b.ang);
+    const sa = Math.sin(b.ang);
+    const x0 = cx + ca * 5;
+    const z0 = cz + sa * 5;
+    const x1 = cx + 5 + ca * (b.reach * 0.5);
+    const y1 = 19 + (i % 3) * 3;
+    const z1 = cz + sa * (b.reach * 0.5);
+    const x2 = cx + 11 + ca * b.reach;
+    const y2 = b.h;
+    const z2 = cz + sa * b.reach;
+
+    // Crooked woody main stem leaning downwind (+X)
+    strand(g, [[x0, 7, z0], [x1, y1, z1], [x2, y2, z2]], M.thornBronze, 1.95, 'bark');
+
+    // Forked secondary thorny sub-branches radiating unevenly
+    for (let f = 0; f < 2; f++) {
+      const fa = b.ang + (f === 0 ? -0.58 : 0.62) + (rnd() - 0.5) * 0.25;
+      const flen = 6 + rnd() * 5;
+      const fx = x1 + Math.cos(fa) * flen + 3;
+      const fy = y1 + 8 + rnd() * 8;
+      const fz = z1 + Math.sin(fa) * flen;
+      strand(g, [[x1, y1, z1], [fx, fy, fz]], M.barkDark, 1.25, 'bark');
+      // Sharp thorn spur
+      strand(g, [[fx, fy, fz], [fx + Math.cos(fa) * 3.2, fy + 2.8, fz + Math.sin(fa) * 3.2]], M.frostRime, 0.72, 'bark');
+      twigNodes.push([fx, fy, fz, 2.8 + rnd() * 1.4]);
+    }
+
+    // Irregular volumetric thorny bramble cluster around branch tip (NOT a flat disc!)
+    const lobes = 3;
+    for (let l = 0; l < lobes; l++) {
+      const la = b.ang + l * 2.1 + rnd() * 0.5;
+      const lx = x2 + Math.cos(la) * (2.2 + rnd() * 2.0);
+      const ly = y2 + (l === 0 ? 1.5 : -1.8 + rnd() * 2.5);
+      const lz = z2 + Math.sin(la) * (2.2 + rnd() * 2.0);
+      const rx = 2.8 + rnd() * 1.8;
+      const ry = 2.2 + rnd() * 1.8;
+      const rz = 2.6 + rnd() * 1.8;
+      g.ellipsoid(lx, ly, lz, rx, ry, rz, (x, y, z) =>
+        ((x + y + z) % 5 === 0) ? M.barkDark(x, y, z) : M.thornBronze(x, y, z),
+        'bark'
+      );
+      twigNodes.push([lx, ly, lz, ry]);
+    }
+
+    // Sharp frost-tipped thorns poking upward/outward
+    strand(g, [[x2 - 1, y2, z2], [x2 + 2.5, y2 + 5.2, z2 + (i % 2 === 0 ? 2 : -2)]], M.thornBronze, 0.85, 'bark');
+
+    // Sparse clinging golden autumn leaves & occasional tiny ruby rosehips tucked inside the twigs
+    if (i % 2 === 0) {
+      g.ellipsoid(x2 - 1.5, y2 - 1.5, z2 + 1.5, 1.8, 1.3, 1.6, M.tussockGold, 'foliage');
+    }
+    if (i % 3 === 0) {
+      g.ellipsoid(x2 + 1.2, y2 - 2.0, z2 - 1.2, 1.2, 1.3, 1.2, M.berryRuby, 'foliage');
+    }
   }
 
-  // Wind-planed hard snow-crust crown draped across the upper leeward thorn canopy (y = 48..57)
-  g.ellipsoid(cx + 10, 52, cz, 16, 4.5, 14, (x, y, z) =>
-    y > 53 ? M.snowFresh(x, y, z) : M.thornBronze(x, y, z)
-  );
+  // Central windswept upper bramble heart connecting the taller branches organically
+  for (const [ox, oy, oz, rx, ry, rz] of [
+    [cx + 8, 43, cz, 5.2, 4.2, 4.8],
+    [cx + 13, 47, cz - 3, 4.4, 3.6, 4.2],
+    [cx + 5, 39, cz + 5, 4.2, 3.8, 4.0],
+  ]) {
+    g.ellipsoid(ox, oy, oz, rx, ry, rz, M.thornBronze, 'bark');
+  }
+
+  // 3. Organic upward-facing wind-dusted snow patches across branch clusters & exposed twigs
+  for (const [nx, ny, nz, nr] of twigNodes) {
+    const patchR = nr * (0.65 + rnd() * 0.35);
+    const sx = Math.round(nx);
+    const sy = Math.round(ny + nr * 0.72);
+    const sz = Math.round(nz);
+    for (let dz = -Math.ceil(patchR); dz <= Math.ceil(patchR); dz++) {
+      for (let dx = -Math.ceil(patchR); dx <= Math.ceil(patchR); dx++) {
+        const d = Math.hypot(dx, dz);
+        if (d > patchR) continue;
+        // Organic wind-broken snow patch edge (never a solid circular saucer!)
+        const h = Math.sin((sx + dx) * 0.9 + (sz + dz) * 1.1) * 0.5 + 0.5;
+        if (d > patchR * 0.55 && h < 0.38) continue;
+        const py = sy + (h > 0.75 ? 1 : 0);
+        setV(g, sx + dx, py, sz + dz, h > 0.5 ? M.snowFresh : M.snowPacked, 'snow');
+      }
+    }
+  }
 
   _w23aAttachAndPrune26(g);
   _w23aRetagMatte(g, (x, y, z, r, gr, b) => {
@@ -477,8 +692,8 @@ function buildHardyThornScrub(id, ctx) {
     if (y > 20 && r > 165 && gr > 130 && b < 95) return 'foliage_leaf';
     if (gr > r + 6 && gr > b + 4) return y <= 5 ? 'moss_tuft' : 'foliage_leaf';
     if (b >= gr && gr >= r && b - r <= 45) return 'stone';
-    if (y <= 18 && r < 82 && gr < 64 && r > gr + 6) return 'soil_loam';
-    if (y <= 32 && r >= 80 && r <= 145 && r > b + 12 && r < gr + 32) return 'stone';
+    if (y <= 14 && r < 82 && gr < 64 && r > gr + 6) return 'soil_loam';
+    if (y <= 16 && r >= 80 && r <= 145 && r > b + 12 && r < gr + 32) return 'stone';
     return 'bark_rough';
   });
   return finalizeAlpineV3(id, g, ctx);

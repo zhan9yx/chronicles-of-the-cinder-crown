@@ -2258,6 +2258,93 @@
         "neutral_clockwork_relic_expedition"
       ],
       "enabled": true
+    },
+    {
+      "packId": "pack_wave25a_world_enrichment",
+      "domain": "furnishings",
+      "packVersion": "1.0.0",
+      "modulePath": "./wave25a_world_enrichment/index.js",
+      "baseClassesUsed": [
+        "PlaceableInteriorFurnishingBase",
+        "BiomeAndLandformBase",
+        "ArchitecturalBuildingBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_city_enrichment_v2",
+      "domain": "furnishings",
+      "packVersion": "1.0.0",
+      "modulePath": "./props_civic/city_enrichment_v2/index.js",
+      "baseClassesUsed": [
+        "PlaceableInteriorFurnishingBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_wilderness_enrichment_v2",
+      "domain": "furnishings",
+      "packVersion": "1.0.0",
+      "modulePath": "./props_wilds/wilderness_enrichment_v2/index.js",
+      "baseClassesUsed": [
+        "PlaceableInteriorFurnishingBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
+    },
+    {
+      "packId": "pack_megacity_epic_new",
+      "domain": "buildings_civic",
+      "packVersion": "1.0.0",
+      "modulePath": "./buildings_civic/megacity_epic_new/index.js",
+      "baseClassesUsed": [
+        "ArchitecturalComplexBase",
+        "ArchitecturalBuildingBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
     }
   ]
 }

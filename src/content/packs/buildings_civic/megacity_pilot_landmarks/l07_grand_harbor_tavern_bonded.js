@@ -1,13 +1,21 @@
 /**
  * @file src/content/packs/buildings_civic/megacity_pilot_landmarks/l07_grand_harbor_tavern_bonded.js
  * Pilot Port Hydro Megacity Stage-2 Hero Landmark: L07
- * Grand Harbor Tavern and Bonded Cargo Exchange (总码头酒馆与保税货栈).
+ * Grand Harbor Tavern and Bonded Cargo Exchange.
  *
  * Zone B / Tier 1, center (48, 12, 424), envelope 32m x 24m x 15m, peak 27m.
  * Kits: MC-11, MC-12. Complex refs: cx_courtyard_hotel_lobby, cx_courtyard_hotel_stair.
  * FULL_INTERIOR, dry tavern kitchen trough (fc_tavern_kitchen_trough) and dry market
  * draw well (fc_market_draw_well) fed by coastal aquifer seep (fs_market_well_aquifer).
  * Zero static water voxels.
+ *
+ * Wave-25D MegaFacadeCraftV2 rebuild (OPT5_MERCANTILE_TIMBER_COPPER + OPT2 stone base):
+ * - Rusticated coastal stone ground arcade (deep 14-voxel arches, corner quoins, stepped piers)
+ * - Timber-framed jettied upper stories with exposed oak beams, knee braces, and warm plaster infill
+ * - Stepped Flemish/maritime gables on front/back cross-gables & end walls
+ * - Dormer windows, projecting oriel bay windows, timber balconies with balusters
+ * - Tall brick & stone chimneys, iron-bracketed hanging tavern sign, cargo hoist beam & pulley
+ * - Orthogonal terracotta (tavern wing) & coastal slate (bonded wing) roofs with verdigris copper cupola
  *
  * Strictly zero `three` imports, zero top-level sync builds, VS = 0.0625m everywhere.
  */
@@ -27,37 +35,71 @@ const MATERIAL_KEYS = Object.freeze([
   'plaster',
   'timber',
   'tile',
+  'brick',
+  'copper',
   'iron',
   'brass',
   'glass',
   'emissive_rune',
 ]);
 
-// Tier 1 Port Market & Tavern Palette
+// Rich multi-hue maritime mercantile palette (8+ hue buckets)
 const PAL = Object.freeze({
-  stoneDark: 0x545c66,
-  stoneMid: 0x676b6c,
-  stoneWarm: 0x7c766a,
-  ashlarTrim: 0x898173,
-  ashlarKey: 0x978e7f,
-  mortarDark: 0x454a50,
-  plasterBase: 0xd0c2ab,
-  plasterWarm: 0xe0d5c0,
-  timberDark: 0x503a28,
-  timberMid: 0x684c35,
-  timberLight: 0x846447,
-  tileBase: 0x8f4936,
-  tileBright: 0xb3583f,
-  tileRidge: 0x783a29,
-  ironDark: 0x2f343a,
-  brassGold: 0xc29848,
-  glassTint: 0x8ea4b2,
-  hearthGlow: 0xffa042,
+  // Cool coastal granite base
+  stoneDark: 0x4b5561,
+  stoneMid: 0x626d7a,
+  stoneLight: 0x778290,
+  // Warm sandstone/travertine quoins & trim
+  ashlarTrim: 0xa49378,
+  ashlarKey: 0xbba98c,
+  mortarDark: 0x3b4149,
+  // Warm cream lime plaster
+  plasterBase: 0xd8cab2,
+  plasterWarm: 0xe6dac5,
+  // Exposed oak timber framing
+  timberDark: 0x463020,
+  timberMid: 0x63442d,
+  timberLight: 0x805a3c,
+  // Terracotta clay tile roof (Tavern wing)
+  tileBase: 0x9e4330,
+  tileBright: 0xb8533b,
+  tileRidge: 0x763022,
+  // Coastal blue-slate roof (Bonded Exchange wing)
+  slateBase: 0x3d4e5e,
+  slateBright: 0x4d6275,
+  slateRidge: 0x2e3c49,
+  // Chimney brick
+  brickBase: 0x8c4034,
+  brickDark: 0x6e3128,
+  // Verdigris copper accents
+  copperBase: 0x477d71,
+  copperLight: 0x5c9689,
+  copperDark: 0x345e54,
+  // Metals, glass & warm lantern glow
+  ironDark: 0x2b3036,
+  brassGold: 0xc99a42,
+  glassTint: 0x89a9ba,
+  hearthGlow: 0xffa642,
 });
 
 export const bounds = Object.freeze({
   min: Object.freeze({ x: -16.0, y: 0.0, z: -12.0 }),
   max: Object.freeze({ x: 16.0, y: 15.0, z: 12.0 }),
+});
+
+export const plinth = Object.freeze({
+  enabled: true,
+  kind: 'rusticated_stone_quay_plinth',
+  heightM: 0.5,
+  marginM: 0.25,
+  material: 'stone',
+});
+
+export const slopeBearing = Object.freeze({
+  mode: 'pier_plinth_level',
+  maxGradeDeg: 18,
+  embedDepthM: 0.75,
+  allowStepTerrace: true,
 });
 
 export const megacity = Object.freeze({
@@ -107,6 +149,7 @@ export const fluidContainers = Object.freeze([
     id: 'fc_tavern_kitchen_trough',
     closedShell: true,
     initialMass: 0,
+    initialVolumeLiters: 0,
     capacityL: 480,
     spillRimY: 1.0,
     allowedKinds: Object.freeze(['water']),
@@ -131,6 +174,7 @@ export const fluidContainers = Object.freeze([
     id: 'fc_market_draw_well',
     closedShell: true,
     initialMass: 0,
+    initialVolumeLiters: 0,
     capacityL: 4200,
     spillRimY: 1.125,
     allowedKinds: Object.freeze(['water']),
@@ -268,28 +312,38 @@ export const roomKit = Object.freeze({
   ],
 });
 
-const coursePaint = (kind, hex) => {
-  const fn = paint(kind, hex);
-  return (_x, y, _z) => fn(0, (y >> 3) << 3, 0);
-};
+const courseHex = (base, alt, step = 18) => (_x, y, _z) => ((Math.floor(y / step) & 1) === 0 ? base : alt);
 
 function makePainters() {
   return {
-    stoneDark: coursePaint('ashlar', PAL.stoneDark),
-    stoneMid: coursePaint('ashlar', PAL.stoneMid),
-    stoneWarm: coursePaint('ashlar', PAL.stoneWarm),
-    ashlarTrim: coursePaint('ashlar', PAL.ashlarTrim),
-    ashlarKey: coursePaint('ashlar', PAL.ashlarKey),
-    plasterBase: coursePaint('plaster', PAL.plasterBase),
-    plasterWarm: coursePaint('plaster', PAL.plasterWarm),
-    timberDark: coursePaint('timber', PAL.timberDark),
-    timberMid: coursePaint('timber', PAL.timberMid),
-    timberLight: coursePaint('timber', PAL.timberLight),
-    tileBase: coursePaint('tile', PAL.tileBase),
-    tileBright: coursePaint('tile', PAL.tileBright),
-    tileRidge: coursePaint('tile', PAL.tileRidge),
-    ironDark: coursePaint('metal', PAL.ironDark),
-    brassGold: coursePaint('metal', PAL.brassGold),
+    stoneDarkXY: PAL.stoneDark,
+    stoneMidXY: courseHex(PAL.stoneMid, 0x596470, 20),
+    stoneLightXY: PAL.stoneLight,
+    stoneMidZY: courseHex(PAL.stoneMid, 0x596470, 20),
+    stoneDarkXZ: PAL.stoneDark,
+    ashlarTrimXY: PAL.ashlarTrim,
+    ashlarTrimZY: PAL.ashlarTrim,
+    ashlarKey: PAL.ashlarKey,
+    plasterXY: PAL.plasterBase,
+    plasterZY: PAL.plasterBase,
+    plasterWarmXY: PAL.plasterWarm,
+    plasterWarmZY: PAL.plasterWarm,
+    timberDark: PAL.timberDark,
+    timberMid: PAL.timberMid,
+    timberLight: PAL.timberLight,
+    tileXZ: PAL.tileBase,
+    tileBrightXZ: PAL.tileBright,
+    tileRidge: PAL.tileRidge,
+    slateXZ: PAL.slateBase,
+    slateBrightXZ: PAL.slateBright,
+    slateRidge: PAL.slateRidge,
+    brickXY: courseHex(PAL.brickBase, 0x7e382e, 14),
+    brickDark: PAL.brickDark,
+    copperBase: PAL.copperBase,
+    copperLight: PAL.copperLight,
+    copperDark: PAL.copperDark,
+    ironDark: PAL.ironDark,
+    brassGold: PAL.brassGold,
   };
 }
 
@@ -300,9 +354,14 @@ function cloneHandle(srcHandle, newAssetId, mirrorX = false, mirrorZ = false) {
   const children = [];
 
   for (const buf of srcBuffers) {
-    if (!buf || !buf.positions || !buf.positions.length) { buffers.push({ ...buf }); continue; }
+    if (!buf || !buf.positions || !buf.positions.length) {
+      buffers.push({ ...buf });
+      continue;
+    }
     const positions = (mirrorX || mirrorZ) ? new Float32Array(buf.positions) : buf.positions;
-    const normals = (buf.normals && buf.normals.length) ? ((mirrorX || mirrorZ) ? new Float32Array(buf.normals) : buf.normals) : buf.normals;
+    const normals = (buf.normals && buf.normals.length)
+      ? ((mirrorX || mirrorZ) ? new Float32Array(buf.normals) : buf.normals)
+      : buf.normals;
     const colors = buf.colors;
     const IndexCtor = buf.indices instanceof Uint32Array ? Uint32Array : Uint16Array;
     const indices = flipWinding ? new IndexCtor(buf.indices) : buf.indices;
@@ -319,8 +378,8 @@ function cloneHandle(srcHandle, newAssetId, mirrorX = false, mirrorZ = false) {
         }
       }
     }
-    if (flipWinding) {
-      if (indices && indices.length) for (let i = 0; i < indices.length; i += 3) {
+    if (flipWinding && indices && indices.length) {
+      for (let i = 0; i < indices.length; i += 3) {
         const tmp = indices[i + 1];
         indices[i + 1] = indices[i + 2];
         indices[i + 2] = tmp;
@@ -409,11 +468,159 @@ function cloneHandle(srcHandle, newAssetId, mirrorX = false, mirrorZ = false) {
   };
 }
 
+/** Add a recessed mullioned window on the front (+Z) wall face with optional warm glow backing. */
+function addFrontWindow(g, P, cx, y0, y1, zWall, halfW = 11, glow = false) {
+  const x0 = cx - halfW;
+  const x1 = cx + halfW;
+  g.clearBox(x0, y0, zWall - 10, x1, y1, zWall + 4);
+  // Sill & lintel
+  g.box(x0 - 2, y0 - 2, zWall - 2, x1 + 2, y0, zWall + 5, P.timberDark, 'timber');
+  g.box(x0 - 2, y1, zWall - 2, x1 + 2, y1 + 2, zWall + 4, P.timberDark, 'timber');
+  // Jambs
+  g.box(x0 - 2, y0, zWall - 2, x0, y1, zWall + 3, P.timberDark, 'timber');
+  g.box(x1, y0, zWall - 2, x1 + 2, y1, zWall + 3, P.timberDark, 'timber');
+  // Recessed glass pane + warm glow backing if lit
+  g.box(x0 + 1, y0 + 1, zWall - 5, x1 - 1, y1 - 1, zWall - 4, PAL.glassTint, 'glass');
+  if (glow) {
+    g.box(x0 + 2, y0 + 2, zWall - 7, x1 - 2, y1 - 2, zWall - 6, PAL.hearthGlow, 'emissive_rune');
+  }
+  // Cross mullions
+  const midX = cx;
+  const midY = Math.floor((y0 + y1) / 2);
+  g.box(midX - 1, y0 + 1, zWall - 3, midX + 1, y1 - 1, zWall - 2, P.timberDark, 'timber');
+  g.box(x0 + 1, midY - 1, zWall - 3, x1 - 1, midY + 1, zWall - 2, P.timberDark, 'timber');
+}
+
+/** Add a projecting oriel bay window on the front (+Z) facade at 2F. */
+function addOrielBay(g, P, cx, y0, y1, zWall) {
+  const hw = 18;
+  // Corbeled timber support brackets underneath
+  g.box(cx - hw - 1, y0 - 6, zWall + 1, cx + hw + 1, y0 - 4, zWall + 6, P.timberDark, 'timber');
+  g.box(cx - hw, y0 - 4, zWall + 1, cx + hw, y0 - 1, zWall + 11, P.timberMid, 'timber');
+  g.box(cx - hw - 1, y0 - 1, zWall + 1, cx + hw + 1, y0 + 1, zWall + 15, P.timberDark, 'timber');
+  // Bay walls & corner posts
+  g.box(cx - hw, y0 + 1, zWall + 1, cx + hw, y1, zWall + 14, P.plasterWarmXY, 'plaster');
+  g.clearBox(cx - hw + 4, y0 + 4, zWall + 1, cx + hw - 4, y1 - 2, zWall + 10);
+  // Corner framing posts
+  g.box(cx - hw - 1, y0 + 1, zWall + 13, cx - hw + 2, y1 + 1, zWall + 15, P.timberDark, 'timber');
+  g.box(cx + hw - 2, y0 + 1, zWall + 13, cx + hw + 1, y1 + 1, zWall + 15, P.timberDark, 'timber');
+  g.box(cx - hw, y1 - 1, zWall + 1, cx + hw, y1 + 2, zWall + 15, P.timberDark, 'timber');
+  // Front & side leaded glazing
+  g.clearBox(cx - hw + 5, y0 + 8, zWall + 11, cx + hw - 5, y1 - 4, zWall + 15);
+  g.box(cx - hw + 5, y0 + 8, zWall + 12, cx + hw - 5, y1 - 4, zWall + 13, PAL.glassTint, 'glass');
+  g.box(cx - hw + 7, y0 + 10, zWall + 10, cx + hw - 7, y1 - 6, zWall + 11, PAL.hearthGlow, 'emissive_rune');
+  g.box(cx - 1, y0 + 8, zWall + 13, cx + 1, y1 - 4, zWall + 14, P.timberDark, 'timber');
+  const midY = Math.floor((y0 + 8 + y1 - 4) / 2);
+  g.box(cx - hw + 5, midY - 1, zWall + 13, cx + hw - 5, midY + 1, zWall + 14, P.timberDark, 'timber');
+  // Sloped copper canopy roof over oriel
+  for (let i = 0; i < 6; i += 1) {
+    g.box(cx - hw - 2 + i, y1 + 2 + i, zWall + 1, cx + hw + 2 - i, y1 + 2 + i, zWall + 17 - i * 2, P.copperBase, 'copper');
+  }
+}
+
+/** Add a pitched dormer window projecting out of the main roof. */
+function addDormer(g, P, cx, baseY, zBase, roofTile, ridgeColor) {
+  const hw = 14;
+  const h = 24;
+  const topY = baseY + h;
+  // Dormer cheeks & front plaster wall
+  g.box(cx - hw, baseY, zBase - 14, cx + hw, topY, zBase + 16, P.plasterXY, 'plaster');
+  g.clearBox(cx - hw + 4, baseY + 3, zBase - 12, cx + hw - 4, topY - 4, zBase + 11);
+  // Timber framing
+  g.box(cx - hw - 1, baseY, zBase + 15, cx - hw + 2, topY, zBase + 17, P.timberDark, 'timber');
+  g.box(cx + hw - 2, baseY, zBase + 15, cx + hw + 1, topY, zBase + 17, P.timberDark, 'timber');
+  g.box(cx - hw - 1, topY - 1, zBase + 14, cx + hw + 1, topY + 1, zBase + 17, P.timberDark, 'timber');
+  // Window
+  g.clearBox(cx - hw + 5, baseY + 4, zBase + 10, cx + hw - 5, topY - 5, zBase + 17);
+  g.box(cx - hw + 5, baseY + 4, zBase + 12, cx + hw - 5, topY - 5, zBase + 13, PAL.glassTint, 'glass');
+  g.box(cx - hw + 6, baseY + 6, zBase + 10, cx + hw - 6, topY - 7, zBase + 11, PAL.hearthGlow, 'emissive_rune');
+  g.box(cx - 1, baseY + 4, zBase + 13, cx + 1, topY - 5, zBase + 15, P.timberDark, 'timber');
+  // Pitched dormer roof
+  for (let dy = 0; dy <= hw + 2; dy += 1) {
+    const xSpan = hw + 2 - dy;
+    g.box(cx - xSpan, topY + dy, zBase - 18, cx + xSpan, topY + dy, zBase + 19, roofTile, 'tile');
+  }
+  g.box(cx - 1, topY + hw + 2, zBase - 18, cx + 1, topY + hw + 4, zBase + 20, ridgeColor, 'tile');
+}
+
+/** Add a tall brick & sandstone chimney rising above the roofline. */
+function addChimney(g, P, cx, cz, y0, y1) {
+  const hw = 10;
+  const hd = 9;
+  g.box(cx - hw, y0, cz - hd, cx + hw, y1 - 10, cz + hd, P.brickXY, 'brick');
+  // Corner stone quoins on chimney
+  for (let y = y0; y < y1 - 10; y += 8) {
+    g.box(cx - hw - 1, y, cz - hd - 1, cx - hw + 2, y + 3, cz + hd + 1, P.ashlarTrimXY, 'ashlar');
+    g.box(cx + hw - 2, y, cz - hd - 1, cx + hw + 1, y + 3, cz + hd + 1, P.ashlarTrimXY, 'ashlar');
+  }
+  // Corbeled cap & terracotta chimney pots
+  g.box(cx - hw - 2, y1 - 10, cz - hd - 2, cx + hw + 2, y1 - 7, cz + hd + 2, P.ashlarKey, 'ashlar');
+  g.box(cx - hw - 3, y1 - 6, cz - hd - 3, cx + hw + 3, y1 - 3, cz + hd + 3, P.stoneDarkXY, 'stone');
+  g.box(cx - 6, y1 - 2, cz - 3, cx - 2, y1, cz + 3, P.brickDark, 'brick');
+  g.box(cx + 2, y1 - 2, cz - 3, cx + 6, y1, cz + 3, P.brickDark, 'brick');
+}
+
+/** Add a stepped Flemish/maritime cross-gable projecting on the front (+Z) side. */
+function addFrontSteppedGable(g, P, cx, y0, zBack, zFront, roofTile, ridgeColor, isHoist = false) {
+  const hw = 36;
+  const basePeak = y0 + 52;
+  // Gable wall mass
+  for (let step = 0; step < 5; step += 1) {
+    const sy0 = y0 + step * 10;
+    const sy1 = Math.min(basePeak, sy0 + 9);
+    const shw = Math.max(8, hw - step * 7);
+    g.box(cx - shw, sy0, zBack, cx + shw, sy1, zFront, P.plasterWarmXY, 'plaster');
+    // Sandstone coping on each step shoulder
+    g.box(cx - shw - 2, sy1, zFront - 4, cx + shw + 2, sy1 + 2, zFront + 2, P.ashlarKey, 'ashlar');
+    // Timber pilasters flanking center bay
+    if (step < 3) {
+      g.box(cx - shw, sy0, zFront, cx - shw + 2, sy1, zFront + 2, P.timberDark, 'timber');
+      g.box(cx + shw - 2, sy0, zFront, cx + shw, sy1, zFront + 2, P.timberDark, 'timber');
+    }
+    // Roof behind gable steps
+    g.box(cx - shw - 2, sy0, zBack, cx + shw + 2, sy1 + 2, zFront - 2, roofTile, 'tile');
+  }
+  // Peak finial
+  g.box(cx - 3, basePeak + 1, zFront - 2, cx + 3, basePeak + 6, zFront + 2, P.copperBase, 'copper');
+  g.box(cx - 1, basePeak + 6, zFront - 1, cx + 1, basePeak + 11, zFront + 1, P.brassGold, 'brass');
+  g.box(cx - 2, basePeak, zBack, cx + 2, basePeak + 2, zFront - 2, ridgeColor, 'tile');
+
+  if (isHoist) {
+    // Bonded warehouse loading doors + projecting cargo hoist beam & pulley
+    g.clearBox(cx - 12, y0 + 2, zFront - 8, cx + 12, y0 + 30, zFront + 3);
+    g.box(cx - 13, y0 + 1, zFront - 2, cx + 13, y0 + 32, zFront + 1, P.timberDark, 'timber');
+    g.box(cx - 10, y0 + 2, zFront - 5, cx + 10, y0 + 29, zFront - 3, P.timberLight, 'timber');
+    g.box(cx - 1, y0 + 2, zFront - 3, cx + 1, y0 + 29, zFront - 2, P.ironDark, 'iron');
+    // Hoist cantilever beam
+    g.box(cx - 3, y0 + 36, zFront - 4, cx + 3, y0 + 40, zFront + 20, P.timberDark, 'timber');
+    // Iron pulley & hanging rope/hook
+    g.box(cx - 2, y0 + 31, zFront + 15, cx + 2, y0 + 35, zFront + 19, P.ironDark, 'iron');
+    g.box(cx - 1, y0 + 10, zFront + 16, cx + 1, y0 + 31, zFront + 18, P.brassGold, 'brass');
+    g.box(cx - 3, y0 + 8, zFront + 15, cx + 3, y0 + 11, zFront + 19, P.ironDark, 'iron');
+  } else {
+    // Stepped tavern gable decorative arched window + glowing lantern
+    addFrontWindow(g, P, cx, y0 + 8, y0 + 30, zFront, 10, true);
+  }
+}
+
 /**
- * Build an 8m x 15m x 12m (128 x 240 x 192) Tavern/Bonded Exchange Bay.
- * Instanced 4x across X (-12, -4, +4, +12) and mirrored front/rear across Z (+6, -6) -> 32m x 24m x 15m!
+ * Build an 8m x 15m x 12m (128 x 240 x 192) Tavern or Bonded Exchange Bay.
+ * Varied roles create an unmistakable asymmetric Grand Harbor Tavern & Bonded Exchange!
  */
-function buildTavernBay(P, options, role, endWall = false) {
+function buildTavernBay(P, options, role, opts = {}) {
+  const {
+    endWall = false,
+    crossGable = false,
+    hoistGable = false,
+    hasBalcony = false,
+    hasOriel = false,
+    hasChimney = false,
+    hasSign = false,
+    hasCupola = false,
+    slateRoof = false,
+    glowWin = false,
+  } = opts;
+
   const dimX = 128; // 8m
   const dimY = 240; // 15m
   const dimZ = 192; // 12m
@@ -422,22 +629,29 @@ function buildTavernBay(P, options, role, endWall = false) {
     materialKeys: MATERIAL_KEYS,
   });
 
-  // Ground stone plinth & oak floor
-  g.box(0, 0, 0, 127, 5, 191, P.stoneDark, 'stone');
-  g.box(4, 5, 4, 123, 6, 187, P.timberMid, 'timber');
+  const roofTile = slateRoof ? P.slateXZ : P.tileXZ;
+  const roofBright = slateRoof ? P.slateBrightXZ : P.tileBrightXZ;
+  const roofRidge = slateRoof ? P.slateRidge : P.tileRidge;
 
-  // Front stone arcade wall (z: 152..166)
-  g.box(0, 6, 152, 127, 71, 166, P.stoneWarm, 'stone');
+  // Ground rusticated stone plinth & oak floor
+  g.box(0, 0, 0, 127, 7, 191, P.stoneDarkXZ, 'stone');
+  g.box(0, 0, 166, 127, 5, 174, P.stoneDarkXY, 'stone');
+  g.box(4, 7, 4, 123, 8, 187, P.timberMid, 'timber');
+
+  // Front stone arcade wall (deep 14-voxel arches: z = 148..162)
+  g.box(0, 8, 148, 127, 71, 162, P.stoneMidXY, 'stone');
+  // Sandstone water-table belt course & upper impost band
+  g.box(0, 68, 148, 127, 71, 166, P.ashlarTrimXY, 'ashlar');
   for (const cx of [32, 96]) {
     const r = 20;
     const springY = 44;
-    g.clearBox(cx - r, 6, 148, cx + r, springY, 172);
+    g.clearBox(cx - r, 8, 144, cx + r, springY, 168);
     for (let dx = -r; dx <= r; dx += 1) {
       const ay = springY + Math.floor(Math.sqrt(Math.max(0, r * r - dx * dx)));
-      g.clearBox(cx + dx, springY, 148, cx + dx, ay, 172);
+      g.clearBox(cx + dx, springY, 144, cx + dx, ay, 168);
     }
   }
-  const frontRaw = wallFrame(g, 'front', 166);
+  const frontRaw = wallFrame(g, 'front', 162);
   const stampFront = (u0, v0, d0, u1, v1, d1, col, key = 'ashlar') => frontRaw(u0, v0, d0, u1, v1, d1, col, key);
   for (const cx of [32, 96]) {
     archRing(stampFront, {
@@ -445,8 +659,8 @@ function buildTavernBay(P, options, role, endWall = false) {
       spring: 44,
       radius: 20,
       thickness: 5,
-      depth: 4,
-      stone: P.ashlarTrim,
+      depth: 5,
+      stone: P.ashlarTrimXY,
       joint: PAL.mortarDark,
       key: P.ashlarKey,
     });
@@ -454,104 +668,194 @@ function buildTavernBay(P, options, role, endWall = false) {
   for (const px of [8, 64, 119]) {
     steppedPier(stampFront, {
       center: px,
-      base: 6,
+      base: 8,
       spring: 44,
-      half: 5,
-      stone: P.stoneMid,
-      trim: P.ashlarTrim,
+      half: 6,
+      stone: P.stoneLightXY,
+      trim: P.ashlarTrimXY,
     });
+    // Hanging iron harbor lantern on center pier
+    if (px === 64) {
+      g.box(63, 46, 169, 65, 48, 176, P.ironDark, 'iron');
+      g.box(62, 38, 172, 66, 45, 176, PAL.hearthGlow, 'emissive_rune');
+      g.box(61, 45, 171, 67, 46, 177, P.ironDark, 'iron');
+      g.box(61, 37, 171, 67, 38, 177, P.ironDark, 'iron');
+    }
   }
 
+  // Interior features preserving dry tavern trough & hearth
   if (role === 'tavern') {
-    // Taproom bar counter & hanging iron tavern sign
-    g.box(12, 6, 40, 116, 23, 54, P.timberDark, 'timber');
-    g.box(10, 24, 38, 118, 26, 56, P.timberLight, 'timber');
-    g.box(62, 56, 167, 66, 60, 186, P.ironDark, 'iron');
-    g.box(63, 44, 172, 65, 55, 184, P.timberDark, 'timber');
-    g.box(62, 46, 176, 66, 52, 180, P.brassGold, 'brass');
+    g.box(12, 8, 40, 116, 24, 54, P.timberDark, 'timber');
+    g.box(10, 25, 38, 118, 27, 56, P.timberLight, 'timber');
+  } else if (role === 'kitchen') {
+    g.box(16, 8, 24, 52, 180, 56, P.stoneDarkXY, 'stone');
+    g.clearBox(22, 8, 30, 46, 180, 50);
+    g.box(24, 9, 32, 44, 16, 46, PAL.hearthGlow, 'emissive_rune');
+    // Dry stone kitchen trough (fc_tavern_kitchen_trough, ZERO water voxels)
+    g.box(64, 8, 44, 108, 18, 74, P.ashlarTrimXY, 'ashlar');
+    g.clearBox(69, 11, 49, 103, 18, 69);
+    g.box(84, 8, 57, 88, 10, 61, P.brassGold, 'brass');
   } else {
-    // Kitchen hearth, chimney flue to 15.0m, and dry stone kitchen trough (fc_tavern_kitchen_trough)
-    g.box(16, 6, 24, 52, 237, 56, P.stoneDark, 'stone');
-    g.clearBox(22, 6, 30, 46, 239, 50);
-    g.box(24, 7, 32, 44, 13, 46, PAL.hearthGlow, 'emissive_rune');
-    g.box(14, 236, 22, 54, 239, 58, P.ashlarKey, 'ashlar');
-    // Dry stone kitchen trough (zero water voxels!)
-    g.box(64, 6, 44, 108, 16, 74, P.ashlarTrim, 'ashlar');
-    g.clearBox(69, 9, 49, 103, 16, 69);
-    g.box(84, 6, 57, 88, 8, 61, P.brassGold, 'brass');
+    // Bonded warehouse crates/pallets inside
+    g.box(18, 8, 44, 48, 28, 70, P.timberMid, 'timber');
+    g.box(20, 29, 46, 42, 44, 66, P.timberLight, 'timber');
   }
 
-  // 2F Jetty overhang & Timber-Framed Plaster Upper Stories (y: 72..180)
-  g.box(0, 72, 0, 127, 76, 172, P.timberDark, 'timber');
-  g.box(0, 77, 156, 127, 180, 172, P.plasterBase, 'plaster');
-  g.box(0, 128, 0, 127, 132, 156, P.timberMid, 'timber');
-  g.box(0, 126, 171, 127, 132, 174, P.timberDark, 'timber');
-  for (const px of [4, 64, 123]) {
-    g.box(px - 2, 77, 171, px + 2, 180, 174, P.timberDark, 'timber');
+  // Iron-bracketed hanging tavern sign on outer front facade
+  if (hasSign) {
+    g.box(62, 62, 166, 66, 65, 188, P.ironDark, 'iron');
+    g.box(63, 45, 172, 65, 61, 186, P.timberDark, 'timber');
+    g.box(62, 47, 174, 66, 59, 184, P.brassGold, 'brass');
+    g.box(61, 50, 177, 67, 56, 181, PAL.hearthGlow, 'emissive_rune');
   }
-  for (const cx of [32, 96]) {
-    g.clearBox(cx - 10, 90, 154, cx + 10, 116, 175);
-    g.box(cx - 10, 90, 164, cx + 10, 116, 165, PAL.glassTint, 'glass');
-    g.clearBox(cx - 10, 142, 154, cx + 10, 166, 175);
-    g.box(cx - 10, 142, 164, cx + 10, 166, 165, PAL.glassTint, 'glass');
+
+  // 2F Jetty overhang & diagonal timber knee braces (y: 70..77)
+  g.box(0, 72, 0, 127, 76, 170, P.timberDark, 'timber');
+  for (const bx of [8, 48, 80, 119]) {
+    g.box(bx - 2, 66, 162, bx + 2, 72, 166, P.timberDark, 'timber');
+    g.box(bx - 2, 69, 166, bx + 2, 73, 170, P.timberDark, 'timber');
+  }
+
+  // 2F & 3F Timber-framed warm plaster walls (y: 77..172)
+  g.box(0, 77, 152, 127, 172, 168, P.plasterXY, 'plaster');
+  // Mid floor & cornice beams
+  g.box(0, 124, 0, 127, 128, 152, P.timberMid, 'timber');
+  g.box(0, 122, 167, 127, 128, 172, P.timberDark, 'timber');
+  // Vertical half-timber posts & diagonal corner braces
+  for (const px of [4, 64, 123]) {
+    g.box(px - 2, 77, 167, px + 2, 172, 171, P.timberDark, 'timber');
+  }
+  for (const xBase of [6, 66]) {
+    for (let i = 0; i < 12; i += 1) {
+      g.box(xBase + i * 2, 112 - i * 2, 168, xBase + i * 2 + 2, 114 - i * 2, 170, P.timberDark, 'timber');
+    }
+  }
+
+  // 2F & 3F windows
+  if (hasOriel) {
+    addOrielBay(g, P, 64, 82, 120, 168);
+  } else {
+    addFrontWindow(g, P, 32, 86, 114, 168, 11, glowWin);
+    addFrontWindow(g, P, 96, 86, 114, 168, 11, glowWin);
+  }
+
+  // Timber balcony with balusters on 2F
+  if (hasBalcony && !hasOriel) {
+    g.box(16, 77, 169, 112, 80, 184, P.timberDark, 'timber');
+    g.box(16, 92, 181, 112, 95, 184, P.timberMid, 'timber');
+    for (let bx = 18; bx <= 110; bx += 8) {
+      g.box(bx, 80, 181, bx + 2, 92, 183, P.timberDark, 'timber');
+    }
+    g.box(16, 80, 169, 18, 95, 183, P.timberDark, 'timber');
+    g.box(110, 80, 169, 112, 95, 183, P.timberDark, 'timber');
+  }
+
+  // 3F recessed windows (unless covered by hoist gable)
+  if (!hoistGable && !crossGable) {
+    addFrontWindow(g, P, 32, 136, 160, 168, 10, glowWin);
+    addFrontWindow(g, P, 96, 136, 160, 168, 10, !glowWin);
   }
 
   // Timber eaves cornice closing wall-top to roof soffit
-  g.box(0, 179, 168, 127, 182, 180, P.timberDark, 'timber');
+  g.box(0, 171, 165, 127, 175, 178, P.timberDark, 'timber');
+  g.box(0, 175, 168, 127, 177, 180, P.copperDark, 'copper');
 
-  // Optional short-end wall + full half-gable closure (x: 0..9) for outer West/East ends
+  // Optional outer short-end wall + stepped Flemish end gable (x: 0..10)
   if (endWall) {
-    // 1F stone masonry end wall with ashlar corner quoins & recessed glazed window
-    g.box(0, 6, 0, 9, 71, 166, P.stoneWarm, 'stone');
-    g.box(0, 6, 156, 3, 71, 166, P.ashlarTrim, 'ashlar');
-    g.clearBox(0, 26, 62, 10, 54, 96);
-    g.box(0, 24, 60, 3, 27, 98, P.ashlarKey, 'ashlar');
+    g.box(0, 8, 0, 10, 71, 162, P.stoneMidZY, 'stone');
+    // Heavy alternating sandstone corner quoins
+    for (let y = 8; y < 71; y += 10) {
+      const qz = (y % 20 === 8) ? 148 : 154;
+      g.box(0, y, qz, 4, y + 6, 164, P.ashlarKey, 'ashlar');
+    }
+    // Recessed ground window
+    g.clearBox(0, 26, 62, 11, 54, 96);
+    g.box(0, 24, 60, 4, 27, 98, P.ashlarKey, 'ashlar');
     g.box(4, 27, 62, 6, 53, 96, PAL.glassTint, 'glass');
     g.box(3, 27, 78, 7, 53, 80, P.timberDark, 'timber');
 
     // 2F & 3F timber-framed lime plaster end wall
-    g.box(0, 72, 0, 9, 76, 172, P.timberDark, 'timber');
-    g.box(0, 77, 0, 9, 180, 172, P.plasterBase, 'plaster');
-    g.box(0, 126, 0, 2, 132, 174, P.timberDark, 'timber');
-    g.box(0, 177, 0, 2, 181, 176, P.timberDark, 'timber');
-    for (const pz of [0, 54, 112, 168]) {
-      g.box(0, 77, pz, 2, 180, pz + 4, P.timberDark, 'timber');
+    g.box(0, 72, 0, 10, 76, 170, P.timberDark, 'timber');
+    g.box(0, 77, 0, 10, 172, 168, P.plasterZY, 'plaster');
+    g.box(0, 122, 0, 3, 128, 171, P.timberDark, 'timber');
+    g.box(0, 170, 0, 3, 175, 174, P.timberDark, 'timber');
+    for (const pz of [0, 54, 112, 166]) {
+      g.box(0, 77, pz, 3, 172, pz + 4, P.timberDark, 'timber');
     }
-    // 2F & 3F recessed glazed windows with timber mullions
-    for (const [wy0, wy1] of [[90, 116], [142, 166]]) {
-      g.clearBox(0, wy0, 66, 10, wy1, 100);
-      g.box(0, wy0 - 2, 64, 3, wy0 + 1, 102, P.timberMid, 'timber');
-      g.box(4, wy0 + 1, 66, 6, wy1 - 1, 100, PAL.glassTint, 'glass');
-      g.box(3, wy0 + 1, 82, 7, wy1 - 1, 84, P.timberDark, 'timber');
+    // Side windows
+    for (const [wy0, wy1] of [[86, 114], [136, 160]]) {
+      g.clearBox(0, wy0, 64, 11, wy1, 100);
+      g.box(0, wy0 - 2, 62, 4, wy0 + 1, 102, P.timberDark, 'timber');
+      g.box(4, wy0 + 1, 64, 6, wy1 - 1, 100, PAL.glassTint, 'glass');
+      g.box(6, wy0 + 3, 66, 7, wy1 - 3, 98, PAL.hearthGlow, 'emissive_rune');
+      g.box(3, wy0 + 1, 81, 7, wy1 - 1, 83, P.timberDark, 'timber');
     }
 
-    // Half-gable triangular infill under roof (joins mirrored partner at z=0 into full sealed gable)
-    for (let dy = 0; dy <= 50; dy += 1) {
-      const zEdge = Math.max(0, 182 - Math.round(dy * 3.6));
-      const y = 181 + dy;
-      const zFill = Math.min(176, zEdge);
-      g.box(0, y, 0, 9, y, zFill, P.plasterWarm, 'plaster');
-      g.box(0, y, Math.max(0, zFill - 4), 2, y, zFill, P.timberDark, 'timber');
+    // Stepped Flemish/maritime half-gable infill under roof (joins mirrored partner at z=0)
+    for (let dy = 0; dy <= 52; dy += 1) {
+      const zStep = Math.min(176, Math.floor((178 - dy * 3.2) / 20) * 20 + 16);
+      const y = 173 + dy;
+      g.box(0, y, 0, 10, y, Math.max(0, zStep), P.plasterWarmZY, 'plaster');
+      if (dy % 12 === 0 && zStep > 8) {
+        g.box(0, y, zStep - 3, 4, y + 2, zStep + 2, P.ashlarKey, 'ashlar');
+      }
     }
-    // Gable king-post, collar beam, and small attic loft window
-    g.box(0, 181, 0, 2, 232, 5, P.timberDark, 'timber');
-    g.box(0, 204, 0, 2, 208, 92, P.timberDark, 'timber');
-    g.clearBox(0, 190, 22, 10, 210, 48);
-    g.box(0, 188, 20, 3, 191, 50, P.timberMid, 'timber');
-    g.box(4, 191, 22, 6, 209, 48, PAL.glassTint, 'glass');
-    g.box(3, 191, 34, 7, 209, 36, P.timberDark, 'timber');
+    // Gable king-post, collar beam & attic window
+    g.box(0, 173, 0, 3, 228, 5, P.timberDark, 'timber');
+    g.box(0, 196, 0, 3, 200, 90, P.timberDark, 'timber');
+    g.clearBox(0, 182, 22, 11, 204, 48);
+    g.box(0, 180, 20, 4, 183, 50, P.timberDark, 'timber');
+    g.box(4, 183, 22, 6, 203, 48, PAL.glassTint, 'glass');
+    g.box(3, 183, 34, 7, 203, 36, P.timberDark, 'timber');
   }
 
-  // Pitched Terracotta Tile Roof (y: 181..235)
-  for (let dy = 0; dy <= 50; dy += 1) {
-    const zEdge = Math.max(0, 182 - Math.round(dy * 3.6));
-    const y = 181 + dy;
-    const tp = (dy % 6 < 3) ? P.tileBase : P.tileBright;
-    g.box(0, y, Math.max(0, zEdge - 4), 127, y, zEdge, tp, 'tile');
+  // Orthogonal pitched roof (y: 173..226) — thick 2-voxel stepped courses, ZERO moire rings!
+  for (let dy = 0; dy <= 50; dy += 2) {
+    const zEdge = Math.max(0, 178 - Math.round(dy * 3.55));
+    const y = 173 + dy;
+    g.box(0, y, Math.max(0, zEdge - 9), 127, y + 1, zEdge, roofTile, 'tile');
   }
-  g.box(0, 231, 0, 127, 235, 5, P.tileRidge, 'tile');
+  // Bold standing-seam ribs along X
+  for (const rx of [20, 64, 108]) {
+    for (let dy = 0; dy <= 50; dy += 4) {
+      const zEdge = Math.max(0, 178 - Math.round(dy * 3.55));
+      g.box(rx, 173 + dy, Math.max(0, zEdge - 1), rx + 2, 176 + dy, zEdge + 1, roofRidge, 'tile');
+    }
+  }
+  // Bold ridge crest
+  g.box(0, 222, 0, 127, 227, 6, roofRidge, 'tile');
+  g.box(0, 227, 0, 127, 229, 3, P.copperBase, 'copper');
 
-  const tag = `${role}${endWall ? '_end' : ''}_bay`;
+  // Stepped Flemish cross-gable or Cargo Hoist gable
+  if (crossGable || hoistGable) {
+    addFrontSteppedGable(g, P, 64, 130, 86, 174, roofTile, roofRidge, hoistGable);
+  } else {
+    // Dormer window on standard bays
+    addDormer(g, P, 64, 175, 132, roofTile, roofRidge);
+  }
+
+  // Tall brick & sandstone chimney
+  if (hasChimney) {
+    addChimney(g, P, 36, 48, 178, 239);
+  }
+
+  // Verdigris copper corner cupola/bell turret on Bonded Exchange wing
+  if (hasCupola) {
+    const cx = 92;
+    const cz = 18;
+    g.box(cx - 12, 200, cz - 12, cx + 12, 218, cz + 12, P.ashlarKey, 'ashlar');
+    g.box(cx - 10, 218, cz - 10, cx + 10, 224, cz + 10, P.timberDark, 'timber');
+    g.clearBox(cx - 7, 218, cz - 7, cx + 7, 224, cz + 7);
+    g.box(cx - 3, 219, cz - 3, cx + 3, 223, cz + 3, P.brassGold, 'brass');
+    // Stepped verdigris copper spire
+    for (let i = 0; i < 12; i += 1) {
+      const r = Math.max(1, 13 - i);
+      g.box(cx - r, 224 + i, cz - r, cx + r, 224 + i, cz + r, (i % 3 === 0) ? P.copperLight : P.copperBase, 'copper');
+    }
+    g.box(cx - 1, 236, cz - 1, cx + 1, 239, cz + 1, P.brassGold, 'brass');
+  }
+
+  const tag = opts.tag || `${role}${endWall ? '_end' : ''}_bay`;
   options.inspectGrid?.(g, `tavern_${tag}`);
   return buildCraftAssetHandle(`${entryId}_${tag}`, g, {
     lodLevel: options.lodLevel ?? 0,
@@ -574,7 +878,7 @@ function buildDryDrawWell(P, options) {
     for (let x = 6; x <= 42; x += 1) {
       const r = Math.hypot(x - cx, z - cz);
       if (r >= 10 && r <= 16) {
-        g.box(x, 0, z, x, 18, z, P.ashlarTrim, 'ashlar');
+        g.box(x, 0, z, x, 18, z, P.ashlarTrimXY, 'ashlar');
       }
     }
   }
@@ -583,8 +887,9 @@ function buildDryDrawWell(P, options) {
   g.box(cx - 12, 32, cz - 1, cx + 12, 35, cz + 1, P.timberLight, 'timber');
   g.box(cx + 14, 30, cz - 2, cx + 17, 36, cz + 2, P.ironDark, 'iron');
   for (let dy = 0; dy <= 12; dy += 1) {
-    g.box(cx - 18, 44 + dy, cz - 15 + dy, cx + 18, 44 + dy, cz + 15 - dy, P.tileBase, 'tile');
+    g.box(cx - 18, 44 + dy, cz - 15 + dy, cx + 18, 44 + dy, cz + 15 - dy, P.tileXZ, 'tile');
   }
+  g.box(cx - 19, 56, cz - 1, cx + 19, 58, cz + 1, P.copperBase, 'copper');
   options.inspectGrid?.(g, 'fc_market_draw_well');
   return buildCraftAssetHandle(`${entryId}_market_draw_well`, g, {
     lodLevel: options.lodLevel ?? 0,
@@ -704,21 +1009,56 @@ export function buildVisual(ctx = {}) {
   const layout = options.layout ?? null;
   const P = makePainters();
 
-  const tavernBay = buildTavernBay(P, options, 'tavern', false);
-  const tavernEndBay = buildTavernBay(P, options, 'tavern', true);
-  const kitchenEndBay = buildTavernBay(P, options, 'kitchen', true);
+  // Asymmetric West Tavern (terracotta roof) + East Bonded Exchange (slate roof + copper cupola)
+  const tavernSW = buildTavernBay(P, options, 'tavern', {
+    tag: 'tavern_sw',
+    endWall: true,
+    hasSign: true,
+    hasBalcony: true,
+    hasChimney: true,
+    slateRoof: false,
+    glowWin: true,
+  });
+  const tavernCenter = buildTavernBay(P, options, 'tavern', {
+    tag: 'tavern_sc_w',
+    crossGable: true,
+    hasOriel: true,
+    slateRoof: false,
+    glowWin: true,
+  });
+  const bondedCenter = buildTavernBay(P, options, 'warehouse', {
+    tag: 'bonded_sc_e',
+    hoistGable: true,
+    slateRoof: true,
+    glowWin: false,
+  });
+  const bondedSE = buildTavernBay(P, options, 'warehouse', {
+    tag: 'bonded_se',
+    endWall: true,
+    hasBalcony: true,
+    hasCupola: true,
+    slateRoof: true,
+    glowWin: false,
+  });
+  const kitchenNW = buildTavernBay(P, options, 'kitchen', {
+    tag: 'kitchen_nw',
+    endWall: true,
+    hasChimney: true,
+    slateRoof: false,
+    glowWin: true,
+  });
   const drawWell = buildDryDrawWell(P, options);
 
   // 32m (4 x 8m bays: -12, -4, +4, +12) x 24m (2 x 12m halves: +6, -6) x 15m + draw well
   const specs = [
-    { name: 'tavern_sw', localOffset: [-12, 0, 6], handle: tavernEndBay },
-    { name: 'tavern_sc_w', localOffset: [-4, 0, 6], handle: cloneHandle(tavernBay, `${entryId}_sc_w`, true, false) },
-    { name: 'bonded_sc_e', localOffset: [4, 0, 6], handle: tavernBay },
-    { name: 'bonded_se', localOffset: [12, 0, 6], handle: cloneHandle(tavernEndBay, `${entryId}_se`, true, false) },
-    { name: 'kitchen_nw', localOffset: [-12, 0, -6], handle: cloneHandle(kitchenEndBay, `${entryId}_nw`, false, true) },
-    { name: 'kitchen_nc_w', localOffset: [-4, 0, -6], handle: cloneHandle(tavernBay, `${entryId}_nc_w`, true, true) },
-    { name: 'vault_nc_e', localOffset: [4, 0, -6], handle: cloneHandle(tavernBay, `${entryId}_nc_e`, false, true) },
-    { name: 'vault_ne', localOffset: [12, 0, -6], handle: cloneHandle(tavernEndBay, `${entryId}_ne`, true, true) },
+    { name: 'tavern_sw', localOffset: [-12, 0, 6], handle: tavernSW },
+    { name: 'tavern_sc_w', localOffset: [-4, 0, 6], handle: tavernCenter },
+    { name: 'bonded_sc_e', localOffset: [4, 0, 6], handle: bondedCenter },
+    { name: 'bonded_se', localOffset: [12, 0, 6], handle: cloneHandle(bondedSE, `${entryId}_se`, true, false) },
+    { name: 'kitchen_nw', localOffset: [-12, 0, -6], handle: cloneHandle(kitchenNW, `${entryId}_nw`, false, true) },
+    { name: 'kitchen_nc_w', localOffset: [-4, 0, -6], handle: cloneHandle(tavernCenter, `${entryId}_nc_w`, true, true) },
+    { name: 'vault_nc_e', localOffset: [4, 0, -6], handle: cloneHandle(bondedCenter, `${entryId}_nc_e`, false, true) },
+    { name: 'vault_ne', localOffset: [12, 0, -6], handle: cloneHandle(bondedSE, `${entryId}_ne`, true, true) },
     { name: 'fc_market_draw_well', localOffset: [12, 0, 9], handle: drawWell },
   ];
 
@@ -804,6 +1144,8 @@ export function buildVisual(ctx = {}) {
     interactionSockets,
     atomicSpec,
     megacity,
+    plinth,
+    slopeBearing,
     get disposed() { return disposed; },
     dispose() {
       if (disposed) return;
@@ -821,6 +1163,8 @@ export const entry = Object.freeze({
   entryId,
   category,
   bounds,
+  plinth,
+  slopeBearing,
   buildingMeta,
   roomKit,
   fluidContainers,

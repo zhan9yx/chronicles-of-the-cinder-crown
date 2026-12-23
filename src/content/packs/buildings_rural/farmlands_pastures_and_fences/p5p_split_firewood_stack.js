@@ -245,13 +245,23 @@ function buildSplitBillet(g, cx, cy, z0, z1, rX, rY, kind, flip) {
  * Five staggered courses of split half-round and wedge firewood billets (x = 12..56, y = 5..39).
  */
 function buildStackedFirewoodBillets(g) {
+  // Wave-25B Mode 3 Fix: tighter vertical bearing + solid horizontal middle shelf rail (zero floating billets)
+  for (let x = 9; x <= 59; x++) {
+    for (let z = CZ - 10; z <= CZ + 10; z++) {
+      if (z >= CZ - 10 && z <= CZ - 7 || z >= CZ + 7 && z <= CZ + 10 || x % 12 === 0) {
+        setMat(g, x, 19, z, PAL.plankDark, 'timber_oak');
+        setMat(g, x, 20, z, PAL.plankMid, 'timber_oak');
+      }
+    }
+  }
   const courses = [
-    { y: 7, count: 7, rX: 3.1, rY: 2.9 },
-    { y: 13, count: 6, rX: 3.3, rY: 3.0 },
-    { y: 19, count: 7, rX: 3.0, rY: 2.8 },
-    { y: 25, count: 6, rX: 3.2, rY: 2.9 },
-    { y: 31, count: 7, rX: 2.9, rY: 2.7 },
-    { y: 36, count: 5, rX: 3.1, rY: 2.6 },
+    { y: 6.5, count: 7, rX: 3.2, rY: 3.1 },
+    { y: 12.0, count: 6, rX: 3.4, rY: 3.1 },
+    { y: 17.2, count: 7, rX: 3.2, rY: 3.0 },
+    { y: 23.2, count: 6, rX: 3.3, rY: 3.1 },
+    { y: 28.8, count: 7, rX: 3.1, rY: 3.0 },
+    { y: 34.5, count: 6, rX: 3.2, rY: 3.0 },
+    { y: 38.8, count: 5, rX: 3.2, rY: 2.8 },
   ];
 
   for (let row = 0; row < courses.length; row++) {

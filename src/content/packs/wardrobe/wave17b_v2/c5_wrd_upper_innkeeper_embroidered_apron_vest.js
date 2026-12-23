@@ -1,7 +1,8 @@
 /**
  * @file src/content/packs/wardrobe/wave17b_v2/c5_wrd_upper_innkeeper_embroidered_apron_vest.js
  * Wave-17B V2 Handcrafted Upper Outfit (G-OPT1, L2): Embroidered-Hem Tavern Innkeeper Apron and Waistcoat.
- * Burgundy wool waistcoat over crisp linen sleeveless shell with front cream-linen embroidered tavern apron bib.
+ * Wave-25B Mode 3 Fix: Seated front cream-linen apron flush against the burgundy waistcoat with woven
+ * waist tie-straps joining the apron bib seamlessly to the side seam (zero floating apron panel, 1 CC).
  * Zero three imports. Lazy build export. Zero U+00B7/emoji.
  */
 
@@ -92,10 +93,12 @@ export function build(options = {}) {
   };
 
   // Hollow burgundy waistcoat (open neck, armholes, open hem) y=14..56
+  const frontShellZ = new Map();
   for (let y = 14; y <= 56; y += 1) {
     const f = (y - 14) / 42;
     const rx = 16.0 + Math.sin(f * Math.PI * 0.85) * 1.6;
     const rz = 11.4 + Math.sin(f * Math.PI * 0.8) * 1.6 - (f > 0.85 ? (f - 0.85) * 8 : 0);
+    frontShellZ.set(y, cz + rz);
     for (let z = Math.floor(cz - rz - 2); z <= Math.ceil(cz + rz + 2); z += 1) {
       for (let x = Math.floor(cx - rx - 2); x <= Math.ceil(cx + rx + 2); x += 1) {
         const dx = x - cx;
@@ -112,15 +115,43 @@ export function build(options = {}) {
     }
   }
 
-  // Front cream-linen tavern apron extending down to mid-thigh with sage & gold embroidered hem (y=4..42)
+  // Front cream-linen tavern apron fused flush onto the waistcoat curvature (zero air gap!)
   for (let y = 4; y <= 42; y += 1) {
     const hw = y >= 24 ? 8.0 : 10.6;
-    const zPos = cz + 12.6 + (y < 24 ? (24 - y) * 0.08 : 0);
+    const f = Math.max(0, (y - 14) / 42);
+    const rx = 16.0 + Math.sin(f * Math.PI * 0.85) * 1.6;
+    const rz = 11.4 + Math.sin(f * Math.PI * 0.8) * 1.6 - (f > 0.85 ? (f - 0.85) * 8 : 0);
     for (let dx = -Math.floor(hw); dx <= Math.ceil(hw); dx += 1) {
       const emb = y >= 6 && y <= 8 && (Math.abs(dx) % 2 === 0);
       const trim = y === 4 || y === 5 || y === 42 || Math.abs(dx) === Math.floor(hw);
-      set(cx + dx, y, zPos, trim ? cGold(cx + dx, y, zPos) : (emb ? cSage(cx + dx, y, zPos) : cApr(cx + dx, y, zPos)), trim ? 3 : 2);
-      set(cx + dx, y, zPos - 1, cApr(cx + dx, y, zPos - 1), 2);
+      const u = Math.min(0.92, Math.abs(dx) / Math.max(1, rx));
+      const curvedZ = y >= 14
+        ? cz + rz * Math.sqrt(Math.max(0.05, 1.0 - u * u))
+        : (frontShellZ.get(14) ?? (cz + 11.4)) * Math.sqrt(Math.max(0.05, 1.0 - u * u)) + (14 - y) * 0.06;
+      const zOut = Math.round(curvedZ + 0.8);
+      const col = trim ? cGold(cx + dx, y, zOut) : (emb ? cSage(cx + dx, y, zOut) : cApr(cx + dx, y, zOut));
+      set(cx + dx, y, zOut, col, trim ? 3 : 2);
+      set(cx + dx, y, zOut - 1, cApr(cx + dx, y, zOut - 1), 2);
+      // Anchor apron cleanly into vest shell over y=14..42
+      if (y >= 14) {
+        set(cx + dx, y, zOut - 2, cApr(cx + dx, y, zOut - 2), 2);
+      }
+    }
+  }
+
+  // Woven waist tie-strap wrapping seamlessly around the waistcoat at y=22..24
+  for (let y = 22; y <= 24; y += 1) {
+    const f = (y - 14) / 42;
+    const rx = 16.0 + Math.sin(f * Math.PI * 0.85) * 1.6 + 0.4;
+    const rz = 11.4 + Math.sin(f * Math.PI * 0.8) * 1.6 + 0.4;
+    for (let z = Math.floor(cz - rz - 1); z <= Math.ceil(cz + rz + 1); z += 1) {
+      for (let x = Math.floor(cx - rx - 1); x <= Math.ceil(cx + rx + 1); x += 1) {
+        const dx = x - cx;
+        const dz = z - cz;
+        const q = (dx / rx) ** 2 + (dz / rz) ** 2;
+        if (q < 0.86 || q > 1.06) continue;
+        set(x, y, z, y === 23 ? cApr(x, y, z) : cGold(x, y, z), y === 23 ? 2 : 3);
+      }
     }
   }
 

@@ -30,6 +30,7 @@ function hash3(x, y, z) {
 }
 
 export function buildVisual(ctx = {}) {
+  const safeCtx = (ctx && typeof ctx === 'object' && !Array.isArray(ctx)) ? ctx : {};
   const grid = _w7CraftPaint(new VoxelCraftGrid(30, 26, 26, {
     voxelSizeMeters: VOXEL_SIZE_M,
     materialKeys: ['timber', 'endgrain', 'iron', 'brass'],
@@ -37,7 +38,7 @@ export function buildVisual(ctx = {}) {
 
   const cy = 14.5;
   const cz = 12.5;
-  // Twin notched oak cradle chocks grounded flush at y = 0..6
+  // Twin notched oak cradle chocks grounded flush at y = 0..7
   for (const chx of [6, 7, 8, 21, 22, 23]) {
     for (let y = 0; y <= 7; y++) {
       for (let z = 3; z <= 22; z++) {
@@ -66,19 +67,23 @@ export function buildVisual(ctx = {}) {
         } else {
           const ang = Math.atan2(z - cz, y - cy);
           const stave = Math.floor((ang + Math.PI) / (Math.PI / 6));
-          grid.set(x, y, z, (stave & 1) ? 0x946138 : 0x7e502d, 'timber');
+          const grain = hash3(x, stave, 3) > 0.72 ? -0x080604 : 0;
+          const base = (stave & 1) ? 0x946138 : 0x7e502d;
+          grid.set(x, y, z, Math.max(0, base + grain), 'timber');
         }
       }
     }
   }
-  // Top brass bung plug + front brass ale spigot tap (x = 27..29)
+  // Top brass bung plug + iron bung collar + front brass ale spigot tap with valve key (x = 27..29)
+  grid.box(13, 25, 11, 16, 25, 14, 0x313840, 'iron');
   grid.box(14, 24, 12, 15, 25, 13, 0xd4a134, 'brass');
   grid.box(27, 11, 12, 29, 12, 13, 0xd4a134, 'brass');
   grid.box(28, 9, 12, 29, 11, 13, 0xe8bc4c, 'brass');
+  grid.box(28, 13, 11, 28, 13, 14, 0xe8bc4c, 'brass');
 
-  ctx.inspectGrid?.(grid, 'root');
+  safeCtx.inspectGrid?.(grid, 'root');
   return buildCraftAssetHandle(ASSET_ID, grid, {
-    lodLevel: ctx.lodLevel ?? 0,
+    lodLevel: safeCtx.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
     aoStrength: 0.92,
     heightGroundShade: 0.12,
@@ -161,6 +166,7 @@ export const fluidContainers = Object.freeze([
     "kind": "ale_vessel",
     "closedShell": true,
     "initialMass": 0,
+    "initialVolumeLiters": 0,
     "capacityLiters": 7.793,
     "floorY": 0.056,
     "rimY": 0.265,

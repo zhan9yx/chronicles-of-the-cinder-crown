@@ -222,16 +222,22 @@ export function build(options = {}) {
   const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
 
   const P = {
-    loamDark: coarsePaint('ashlar', 0x3b2b1e, 6),
-    loamMid: coarsePaint('ashlar', 0x543d2a, 6),
+    loamDark: 0x38281b,
+    loamMid: 0x4f3a27,
+    loamWarm: 0x62462d,
     leafLitter: 0x7d4c29,
-    stoneDark: coarsePaint('ashlar', 0x565b61, 6),
-    stoneMid: coarsePaint('ashlar', 0x767c82, 6),
-    mossDeep: 0x2f542d,
-    mossLush: 0x477338,
-    mossBright: 0x6b9648,
-    barkDark: coarsePaint('timber', 0x3e2a1d, 6),
-    barkMid: coarsePaint('timber', 0x5c3f2b, 6),
+    leafRusset: 0x6a3c22,
+    stoneDeep: 0x494f55,
+    stoneDark: 0x565c63,
+    stoneMid: 0x72787f,
+    stoneLight: 0x8b9198,
+    mossDeep: 0x2b4e29,
+    mossLush: 0x446f35,
+    mossBright: 0x679245,
+    mossOlive: 0x557636,
+    barkDark: 0x3a261a,
+    barkMid: 0x583c28,
+    barkWarm: 0x694730,
     barkSilver: 0x7d7061,
     heartwoodDark: 0x2a1c13,
     rotUmber: 0x472d1c,
@@ -251,38 +257,133 @@ export function build(options = {}) {
     fernBright: 0x6ba14d,
   };
 
-  // =========================================================================
-  // 1. GROUNDED FOREST FLOOR LOAM, LEAF LITTER & MOSSY STONES (y = 0..8)
-  // =========================================================================
-  // Solid grounded forest floor pad at y = 0..2 so LOD0 and LOD1 ground cleanly at y = 0
-  clampBox(g, 4, 0, 4, 155, 2, 91, P.loamDark);
-  clampBox(g, 8, 3, 8, 151, 4, 87, P.loamMid);
+  // Deterministic organic 2D noise helper (no grid stripes or checkerboards)
+  const organicNoise = (x, z, seed = 0) =>
+    Math.sin(x * 0.083 + z * 0.067 + seed) * 0.42 +
+    Math.cos(x * 0.171 - z * 0.137 + seed * 1.7) * 0.28 +
+    Math.sin(x * 0.293 + z * 0.241 - seed * 2.3) * 0.18 +
+    Math.cos(x * 0.47 - z * 0.39 + seed * 0.9) * 0.12;
 
-  // Subtle undulating moss beds and fallen russet leaf litter patches across the forest floor
-  for (let z = 10; z <= 84; z += 4) {
-    for (let x = 10; x <= 148; x += 4) {
-      const wave = Math.sin(x * 0.08) + Math.cos(z * 0.11);
-      if (wave > 0.55) {
-        clampBox(g, x, 4, z, x + 3, 5, z + 3, wave > 1.1 ? P.mossBright : P.mossLush);
-      } else if (wave < -0.65) {
-        clampBox(g, x, 4, z, x + 3, 4, z + 3, P.leafLitter);
+  const voxelHash = (x, y, z) => {
+    let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 2147483647);
+    h = (h ^ (h >>> 13)) >>> 0;
+    h = Math.imul(h, 1274126177) >>> 0;
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+
+  // =========================================================================
+  // 1. ORGANIC TAPERING WOODLAND MOSS/SOIL FOOTPRINT & ROUNDED BOULDERS (y = 0..8)
+  // =========================================================================
+  // Support centers around the trunk spine, root flare, ferns, stones, and mushrooms
+  const moundAnchors = [
+    [22, 48, 22, 24, 1.3],
+    [16, 28, 12, 13, 0.9],
+    [16, 72, 12, 13, 0.9],
+    [46, 22, 18, 14, 0.9],
+    [96, 20, 19, 14, 0.9],
+    [122, 22, 17, 13, 0.9],
+    [34, 70, 18, 14, 0.95],
+    [54, 75, 19, 14, 1.0],
+    [76, 74, 18, 14, 0.95],
+    [108, 72, 19, 14, 0.95],
+    [130, 70, 18, 14, 0.95],
+    [142, 48, 16, 18, 1.0],
+    [140, 30, 12, 12, 0.8],
+  ];
+
+  for (let z = 3; z < DIM_Z - 3; z += 1) {
+    for (let x = 3; x < DIM_X - 3; x += 1) {
+      // Compute organic envelope density from curved trunk spine + natural flanking lobes
+      const clampedX = Math.max(18, Math.min(142, x));
+      const cz = trunkCenterZ(clampedX);
+      const dxEnd = x < 18 ? 18 - x : x > 142 ? x - 142 : 0;
+      const distSpine = Math.hypot(dxEnd * 0.95, (z - cz) * 0.92);
+      const spineEnv = 1.0 - distSpine / (26.5 + organicNoise(x, z, 1.2) * 6.5);
+
+      let anchorEnv = -1;
+      for (const [ax, az, rx, rz, w] of moundAnchors) {
+        const d = Math.hypot((x - ax) / rx, (z - az) / rz);
+        const e = (1.0 - d) * w;
+        if (e > anchorEnv) anchorEnv = e;
+      }
+
+      const edgeWarp = organicNoise(x * 1.15, z * 1.15, 4.1) * 0.22 + organicNoise(x * 2.1, z * 2.1, 7.3) * 0.08;
+      const env = Math.max(spineEnv, anchorEnv) + edgeWarp;
+      if (env <= 0.02) continue;
+
+      // Taper smoothly from y = 0 at the irregular perimeter up to y = 3..5 in the interior
+      const hRaw = env * 6.2 + organicNoise(x * 0.9, z * 0.9, 2.7) * 1.25;
+      const topY = Math.max(0, Math.min(5, Math.round(hRaw)));
+
+      for (let y = 0; y <= topY; y += 1) {
+        const isTop = y === topY;
+        const n = organicNoise(x * 1.4, z * 1.4, 5.5 + y * 0.3);
+        const h = voxelHash(x, y, z);
+        if (!isTop) {
+          const soilCol = y <= 1 ? P.loamDark : h > 0.65 ? P.loamWarm : P.loamMid;
+          g.set(x, y, z, soilCol, 'soil');
+        } else if (n > 0.14 && env > 0.12) {
+          const mossCol = n > 0.52 ? P.mossBright : n > 0.3 ? P.mossLush : h > 0.5 ? P.mossOlive : P.mossDeep;
+          g.set(x, y, z, mossCol, 'moss_tuft');
+        } else if (n < -0.26) {
+          const litCol = h > 0.45 ? P.leafLitter : P.leafRusset;
+          g.set(x, y, z, litCol, 'soil');
+        } else {
+          const soilCol = h > 0.68 ? P.loamWarm : h < 0.28 ? P.loamDark : P.loamMid;
+          g.set(x, y, z, soilCol, 'soil');
+        }
       }
     }
   }
 
-  // Partially buried mossy granite forest stones cradling the fallen log
-  const stones = [
-    [34, 4, 22, 8, 6, 7],
-    [118, 4, 20, 9, 7, 7],
-    [54, 4, 76, 10, 6, 8],
-    [130, 4, 72, 8, 5, 7],
-  ];
-  for (const [sx, sy, sz, rx, ry, rz] of stones) {
-    clampBox(g, sx - rx, sy, sz - rz, sx + rx, sy + ry - 2, sz + rz, P.stoneDark);
-    clampBox(g, sx - rx + 2, sy + ry - 1, sz - rz + 2, sx + rx - 2, sy + ry, sz + rz - 2, P.stoneMid);
-    // Velvety moss cap on top of stone
-    clampBox(g, sx - rx + 3, sy + ry + 1, sz - rz + 2, sx + rx - 4, sy + ry + 1, sz + rz - 3, P.mossLush);
+  // Organic rounded mossy granite boulders cradling the fallen log (replacing boxy clampBox stones)
+  function addOrganicBoulder(bx, by, bz, rx, ry, rz, seed) {
+    const x0 = Math.max(2, Math.floor(bx - rx - 2));
+    const x1 = Math.min(DIM_X - 3, Math.ceil(bx + rx + 2));
+    const y0 = Math.max(0, Math.floor(by - 2));
+    const y1 = Math.min(DIM_Y - 2, Math.ceil(by + ry + 2));
+    const z0 = Math.max(2, Math.floor(bz - rz - 2));
+    const z1 = Math.min(DIM_Z - 3, Math.ceil(bz + rz + 2));
+    for (let y = y0; y <= y1; y += 1) {
+      for (let z = z0; z <= z1; z += 1) {
+        for (let x = x0; x <= x1; x += 1) {
+          const nx = (x - bx) / rx;
+          const ny = (y - by) / ry;
+          const nz = (z - bz) / rz;
+          const baseD = Math.sqrt(nx * nx + ny * ny + nz * nz);
+          const facet =
+            Math.sin(x * 0.32 + z * 0.27 + seed) * 0.08 +
+            Math.cos(y * 0.38 - x * 0.25 + seed * 1.4) * 0.06 +
+            Math.sin(z * 0.41 + y * 0.29 - seed * 0.8) * 0.05;
+          if (baseD + facet > 1.0) continue;
+
+          const mossN = organicNoise(x * 1.9, z * 1.9, seed + 3.1);
+          const isTopFace = ny > 0.42 && mossN > -0.05;
+          const isNorthMoss = nz < -0.35 && ny > 0.08 && mossN > 0.18;
+          if (isTopFace || isNorthMoss) {
+            const mc = mossN > 0.48 ? P.mossBright : mossN > 0.2 ? P.mossLush : P.mossDeep;
+            g.set(x, y, z, mc, 'moss_tuft');
+          } else {
+            const h = voxelHash(x, y, z);
+            let sc;
+            if (ny < -0.15) sc = h > 0.5 ? P.stoneDark : P.stoneDeep;
+            else if (ny > 0.35) sc = h > 0.45 ? P.stoneLight : P.stoneMid;
+            else sc = h > 0.65 ? P.stoneMid : h < 0.25 ? P.stoneDeep : P.stoneDark;
+            g.set(x, y, z, sc, 'stone');
+          }
+        }
+      }
+    }
   }
+
+  addOrganicBoulder(34, 4.5, 21, 8.8, 6.2, 7.6, 1.1);
+  addOrganicBoulder(118, 4.5, 20, 9.5, 6.8, 7.8, 2.7);
+  addOrganicBoulder(54, 4.5, 76, 10.2, 5.8, 8.2, 4.3);
+  addOrganicBoulder(130, 4.2, 71, 8.2, 5.2, 7.2, 5.9);
+  // Extra small natural woodland pebbles nestled into soil edges
+  addOrganicBoulder(24, 3.2, 74, 4.5, 3.4, 4.0, 7.2);
+  addOrganicBoulder(94, 3.5, 76, 4.8, 3.2, 4.2, 8.8);
+  addOrganicBoulder(138, 3.0, 34, 4.2, 3.0, 3.8, 10.4);
 
   // =========================================================================
   // 2. WEATHERED HOLLOW FALLEN OAK/CEDAR TRUNK WITH SPLINTERED ENDS
@@ -293,7 +394,7 @@ export function build(options = {}) {
     const rOut = trunkOuterR(x);
     const rIn = Math.max(6.5, rOut - 5.2);
 
-    for (let y = Math.max(4, Math.floor(cy - rOut)); y <= Math.ceil(cy + rOut); y += 1) {
+    for (let y = Math.max(3, Math.floor(cy - rOut)); y <= Math.ceil(cy + rOut); y += 1) {
       for (let z = Math.floor(cz - rOut); z <= Math.ceil(cz + rOut); z += 1) {
         if (z < 4 || z > 91 || y >= DIM_Y) continue;
         const dy = y - cy;
@@ -310,20 +411,32 @@ export function build(options = {}) {
         if (d <= rOut + furrow && d >= rIn) {
           const isInnerWall = d <= rIn + 1.5;
           const isSplinterTip = x < 23 + splinterWave || x > 137 + splinterWave;
-          const isTopShoulder = dy > rOut * 0.45;
+          const isTopShoulder = dy > rOut * 0.36;
+          // Multi-frequency organic moss patch field (no straight diagonal stripes!)
+          const mossWarpX = x + Math.sin(z * 0.19 + ang * 2.1) * 5.5;
+          const mossWarpZ = z + Math.cos(x * 0.13 - ang * 1.7) * 4.5;
+          const mossPatch =
+            organicNoise(mossWarpX * 1.1, mossWarpZ * 1.2, 3.4) * 0.85 +
+            organicNoise(x * 2.7, z * 2.5 + y * 1.3, 9.1) * 0.38;
+          const h = voxelHash(x, y, z);
+          const topBias = (dy / Math.max(1, rOut)) * 0.65;
+
           let col;
+          let matKey = 'bark_rough';
           if (isSplinterTip) {
             col = P.splinterLight;
           } else if (isInnerWall) {
             col = (x + y) % 3 === 0 ? P.rotUmber : P.heartwoodDark;
-          } else if (isTopShoulder && Math.sin(x * 0.14 + z * 0.1) > -0.1) {
-            col = dy > rOut * 0.72 ? P.mossBright : P.mossLush;
-          } else if (isTopShoulder && Math.cos(x * 0.09) > 0.35) {
+          } else if (isTopShoulder && mossPatch + topBias > 0.56) {
+            // Organic mossy patches blended naturally into bark crevices
+            col = mossPatch + topBias > 0.95 ? P.mossBright : mossPatch + topBias > 0.72 ? P.mossLush : h > 0.5 ? P.mossOlive : P.mossDeep;
+            matKey = 'moss_tuft';
+          } else if (isTopShoulder && mossPatch > 0.02 && h > 0.42) {
             col = P.barkSilver;
           } else {
-            col = furrow < -0.2 ? P.barkDark : P.barkMid;
+            col = furrow < -0.25 ? P.barkDark : h > 0.72 ? P.barkWarm : P.barkMid;
           }
-          g.set(x, y, z, col, 1);
+          g.set(x, y, z, col, matKey);
         }
       }
     }
@@ -331,18 +444,36 @@ export function build(options = {}) {
 
   // Protruding gnarled oak root stubs flaring from the West uprooted base (x = 8..28)
   const rootPaths = [
-    [[24, 18, 36], [16, 12, 26], [10, 5, 18]],
+    [[24, 18, 36], [16, 12, 26], [10, 4, 18]],
     [[24, 24, 34], [15, 34, 24], [11, 46, 20]],
     [[22, 32, 46], [15, 48, 44], [12, 62, 42]],
     [[24, 26, 62], [16, 38, 70], [11, 50, 74]],
-    [[25, 14, 62], [16, 8, 74], [10, 5, 82]],
+    [[25, 14, 62], [16, 8, 74], [10, 4, 82]],
   ];
   for (let i = 0; i < rootPaths.length; i += 1) {
-    strand(g, rootPaths[i], i % 2 === 0 ? P.barkDark : P.barkMid, 2.4);
+    strand(g, rootPaths[i], i % 2 === 0 ? P.barkDark : P.barkMid, 2.4, 'bark_rough');
   }
-  // Moss cushions nestled into the uprooted root flare
-  clampBox(g, 14, 5, 22, 24, 9, 32, P.mossDeep);
-  clampBox(g, 14, 5, 64, 24, 9, 74, P.mossLush);
+  // Organic rounded moss cushions nestled into the uprooted root flare (replacing clampBox cubes)
+  function addMossCushion(mx, my, mz, rx, ry, rz, seed) {
+    for (let y = Math.floor(my - ry); y <= Math.ceil(my + ry); y += 1) {
+      for (let z = Math.floor(mz - rz); z <= Math.ceil(mz + rz); z += 1) {
+        for (let x = Math.floor(mx - rx); x <= Math.ceil(mx + rx); x += 1) {
+          if (x < 0 || x >= DIM_X || y < 0 || y >= DIM_Y || z < 0 || z >= DIM_Z) continue;
+          const d = Math.hypot((x - mx) / rx, (y - my) / ry, (z - mz) / rz);
+          const w = organicNoise(x * 2.2, z * 2.2, seed) * 0.16;
+          if (d + w > 1.0) continue;
+          const ny = (y - my) / ry;
+          const col = ny > 0.45 ? P.mossBright : ny > 0.0 ? P.mossLush : P.mossDeep;
+          g.set(x, y, z, col, 'moss_tuft');
+        }
+      }
+    }
+  }
+  addMossCushion(19, 6.2, 27, 5.8, 3.6, 5.6, 1.5);
+  addMossCushion(19, 6.2, 68, 6.0, 3.5, 5.8, 3.2);
+  addMossCushion(26, 5.5, 36, 4.8, 2.8, 4.5, 5.0);
+  addMossCushion(27, 5.4, 60, 4.8, 2.8, 4.5, 6.4);
+
 
   // Two broken jagged branch snags rising from the fallen trunk
   strand(g, [[66, 34, 42], [62, 48, 36], [60, 58, 33]], P.barkMid, 2.2);

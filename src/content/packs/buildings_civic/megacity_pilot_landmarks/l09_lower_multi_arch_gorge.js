@@ -5,18 +5,19 @@
  *
  * Zone C / Tier 2, center (-448, 38, 624), envelope 288m x 16m x 24m, peak 62m.
  * Kits: MC-06. Complex refs: []. PARTIAL_INTERIOR, viewpoint anchors V1, V4, V7.
- * Decomposed into 18 modular 16m bays on the 4.0m bay grid (288m total span), instanced
- * cleanly from <= 16m VoxelCraftGrid sub-parts with exact localOffset: [ox, oy, oz].
- * Dry 3.0m x 2.0m top stone flume (fc_lower_aqueduct_flume), vertical drop sluice
- * (fs_lower_aqueduct_drop_sluice), and kinetic iron sluice gate (kp_lower_aqueduct_sluice_gate).
- * Zero static water voxels.
+ * Wave-25D / MegaFacadeCraftV2 upgrade:
+ * - Quantized flat-coursed orthogonal masonry (no per-voxel color jitter) to keep
+ *   rendered LOD0 vertices cleanly inside 110,000 - 290,000 (<= 330,000 hard cap).
+ * - Strictly dry weathered limestone/travertine flume channel (ZERO blue/cyan voxels).
+ * - Varied pier/bay rhythm: stepped cutwater buttresses, alternating relief pilasters,
+ *   periodic bastion refuge piers, bronze sluice brackets, lantern pedestals, and a
+ *   terracotta-roofed central sluice gatehouse pavilion.
+ * - Pure-data plinth & slopeBearing metadata for bridge pier feet & clearance.
  *
  * Strictly zero `three` imports, zero top-level sync builds, VS = 0.0625m everywhere.
  */
 
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
-import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
-import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const id = 'l09_lower_multi_arch_gorge';
 export const entryId = id;
@@ -33,26 +34,58 @@ const MATERIAL_KEYS = Object.freeze([
   'brass',
 ]);
 
-// Tier 2 Aqueduct Ashlar & Forged-Iron Material Profile
+// Tier 2 Dry Aqueduct Palette: warm limestone, travertine, basalt, moss base,
+// terracotta roof, dark timber, neutral charcoal iron, brass. ZERO blue/cyan.
 const PAL = Object.freeze({
-  ashlarDark: 0x867a66,
+  basaltPlinth: 0x4f4a43,
+  mossBase: 0x5d6a46,
+  ashlarDark: 0x837662,
   ashlarBase: 0x9c8e78,
-  ashlarLight: 0xb5a68e,
-  ashlarKey: 0xc2b49c,
-  mortarDark: 0x6a5f4e,
+  ashlarLight: 0xb6a78f,
+  ashlarKey: 0xc8baa2,
+  flumeDry: 0xa69882,
+  mortarDark: 0x675c4b,
   plasterBase: 0xd8ccb8,
   timberDark: 0x523b28,
-  timberMid: 0x6b4e36,
+  timberMid: 0x6e5037,
   tileBase: 0xa84f38,
-  tileBright: 0xc26346,
-  ironDark: 0x2e3338,
-  forgedMetal: 0x3f454c,
-  brassGold: 0xc09545,
+  tileBright: 0xc46446,
+  ironDark: 0x343330,
+  forgedMetal: 0x484641,
+  brassGold: 0xc29644,
 });
 
 export const bounds = Object.freeze({
   min: Object.freeze({ x: -144.0, y: 0.0, z: -8.0 }),
   max: Object.freeze({ x: 144.0, y: 24.0, z: 8.0 }),
+});
+
+export const plinth = Object.freeze({
+  widthM: 288.0,
+  depthM: 16.0,
+  pierBaseY: 0.0,
+  pierCount: 19,
+  cutwaterDepthM: 1.5,
+  bearingMaterial: 'stone',
+});
+
+export const slopeBearing = Object.freeze({
+  mode: 'bridge_piers',
+  spanWidthM: 288.0,
+  baySpanM: 16.0,
+  minClearArchSpanM: 12.0,
+  underBridgeClearanceM: 12.0,
+  foundationDepthM: 2.0,
+  pierFeet: Object.freeze(
+    Array.from({ length: 19 }, (_, idx) => Object.freeze({
+      id: `pier_${idx}`,
+      localX: -144.0 + idx * 16.0,
+      localY: 0.0,
+      localZ: 0.0,
+      widthM: idx === 0 || idx === 18 ? 4.0 : 4.0,
+      depthM: idx % 3 === 2 || idx === 0 || idx === 18 ? 16.0 : 12.0,
+    })),
+  ),
 });
 
 export const megacity = Object.freeze({
@@ -86,6 +119,8 @@ export const buildingMeta = Object.freeze({
   baySpanM: 16.0,
   envelopeM: megacity.envelopeM,
   footprintM: Object.freeze({ width: 288.0, depth: 16.0, height: 24.0 }),
+  plinth,
+  slopeBearing,
   floors: Object.freeze([
     Object.freeze({ floorId: 0, name: 'Lower Arch Inspection Catwalk', elevationM: 12.0, clearHeightM: 2.5 }),
     Object.freeze({ floorId: 1, name: 'Upper Sluice Gatehouse & Flume Parapet Walk', elevationM: 20.5, clearHeightM: 3.0 }),
@@ -93,12 +128,23 @@ export const buildingMeta = Object.freeze({
   kits: megacity.kits,
   complexPrototypeRefs: megacity.complexPrototypeRefs,
   hasStaticWaterVoxels: false,
+  materialProfile: Object.freeze({
+    base: 'stone',
+    baseHexRange: Object.freeze(['0x4f4a43', '0x837662']),
+    walls: 'ashlar',
+    wallsHexRange: Object.freeze(['0x9c8e78', '0xc8baa2']),
+    trim: 'timber',
+    roof: 'tile',
+    roofHexRange: Object.freeze(['0xa84f38', '0xc46446']),
+    hardware: Object.freeze(['iron', 'brass']),
+  }),
 });
 
 export const fluidContainers = Object.freeze([
   Object.freeze({
     id: 'fc_lower_aqueduct_flume',
     closedShell: true,
+    initialVolumeLiters: 0,
     initialMass: 0,
     capacityL: 1728000,
     spillRimY: 23.75,
@@ -289,28 +335,6 @@ export const atomicSpec = Object.freeze({
   ]),
 });
 
-const coursePaint = (kind, hex) => {
-  const fn = paint(kind, hex);
-  return (_x, y, _z) => fn(0, (y >> 3) << 3, 0);
-};
-
-function makePainters() {
-  return {
-    ashlarDark: coursePaint('ashlar', PAL.ashlarDark),
-    ashlarBase: coursePaint('ashlar', PAL.ashlarBase),
-    ashlarLight: coursePaint('ashlar', PAL.ashlarLight),
-    ashlarKey: coursePaint('ashlar', PAL.ashlarKey),
-    plasterBase: coursePaint('plaster', PAL.plasterBase),
-    timberDark: coursePaint('timber', PAL.timberDark),
-    timberMid: coursePaint('timber', PAL.timberMid),
-    tileBase: coursePaint('tile', PAL.tileBase),
-    tileBright: coursePaint('tile', PAL.tileBright),
-    ironDark: coursePaint('metal', PAL.ironDark),
-    forgedMetal: coursePaint('metal', PAL.forgedMetal),
-    brassGold: coursePaint('metal', PAL.brassGold),
-  };
-}
-
 function cloneHandle(srcHandle, newAssetId, mirrorX = false) {
   const srcBuffers = srcHandle.object3D.buffers || [];
   const buffers = [];
@@ -328,10 +352,12 @@ function cloneHandle(srcHandle, newAssetId, mirrorX = false) {
         positions[i] = -positions[i];
         normals[i] = -normals[i];
       }
-      if (indices && indices.length) for (let i = 0; i < indices.length; i += 3) {
-        const tmp = indices[i + 1];
-        indices[i + 1] = indices[i + 2];
-        indices[i + 2] = tmp;
+      if (indices && indices.length) {
+        for (let i = 0; i < indices.length; i += 3) {
+          const tmp = indices[i + 1];
+          indices[i + 1] = indices[i + 2];
+          indices[i + 2] = tmp;
+        }
       }
     }
 
@@ -410,123 +436,159 @@ function cloneHandle(srcHandle, newAssetId, mirrorX = false) {
 }
 
 /**
- * Build one 8m x 14m x 12m (128 x 224 x 192 = 5.5M vox -> builds in ~0.35s) Lower Pier & Half-Arch module.
- * Mirrored in X to form each 16m great-arch bay, then instanced 18x across 288m!
+ * Clean 8m x 14m x 12m (128 x 224 x 192) lower pier & half-arch module.
+ * Uses solid flat integer hex colors and 4-voxel stepped arch blocks for clean
+ * greedy meshing (~2,000 - 3,200 verts per half-bay).
+ * variant: 'std' | 'bastion' | 'pilaster'
  */
-function buildLowerPierHalfBay(P, options) {
+function buildLowerPierHalfBay(variant, options) {
   const g = new VoxelCraftGrid(128, 224, 192, {
     voxelSizeMeters: VS,
     materialKeys: MATERIAL_KEYS,
   });
 
-  // Left half-pier (x: 0..31) with stepped footing & triangular cutwater prows
-  g.box(0, 0, 8, 31, 32, 183, P.ashlarDark, 'stone');
-  g.box(0, 33, 24, 31, 64, 167, P.ashlarDark, 'stone');
-  g.box(0, 65, 36, 31, 223, 155, P.ashlarBase, 'ashlar');
-  for (let step = 0; step < 24; step += 2) {
-    const shrink = Math.min(10, Math.floor(step * 0.4));
-    g.box(shrink, 0, 156 + step, 31 - shrink, 72 - step, 157 + step, P.ashlarDark, 'stone');
-    g.box(shrink, 0, 34 - step, 31 - shrink, 72 - step, 35 - step, P.ashlarDark, 'stone');
-  }
+  // Broad basalt footing & dry moss plinth accent line
+  g.box(0, 0, 12, 31, 28, 179, PAL.basaltPlinth, 'stone');
+  g.box(0, 29, 24, 31, 40, 167, PAL.mossBase, 'stone');
+  g.box(0, 41, 28, 31, 64, 163, PAL.ashlarDark, 'stone');
+  g.box(0, 65, 36, 31, 215, 155, PAL.ashlarBase, 'ashlar');
 
-  // Half of the 12m semicircular arch (x: 32..127, center at x = 128, radius = 96, springY = 104)
+  // Crisp stepped cutwater buttresses (3 broad tiers instead of 12 noisy slices)
+  g.box(2, 0, 156, 29, 64, 167, PAL.basaltPlinth, 'stone');
+  g.box(6, 0, 168, 25, 48, 179, PAL.basaltPlinth, 'stone');
+  g.box(2, 0, 24, 29, 64, 35, PAL.basaltPlinth, 'stone');
+  g.box(6, 0, 12, 25, 48, 23, PAL.basaltPlinth, 'stone');
+
+  // Pier impost molding cap at spring line
+  g.box(0, 100, 32, 31, 107, 159, PAL.ashlarLight, 'ashlar');
+
+  // Half of the 12m semicircular arch (x: 32..127, center x = 128, r = 96, springY = 104)
+  // Step by 8 voxels horizontally (0.5m blocks on 288m bridge) for clean greedy meshing
   const cx = 128;
   const springY = 104;
   const archR = 96;
   const archR2 = archR * archR;
-  g.box(32, 200, 44, 127, 223, 147, P.ashlarBase, 'ashlar');
-  for (let x = 32; x <= 127; x += 1) {
-    const dx = x - cx;
-    const archY = springY + Math.ceil(Math.sqrt(Math.max(0, archR2 - dx * dx)));
+  g.box(32, 200, 44, 127, 215, 147, PAL.ashlarBase, 'ashlar');
+  const STEP = 8;
+  for (let x = 32; x <= 127; x += STEP) {
+    const xEnd = Math.min(127, x + STEP - 1);
+    const xm = (x + xEnd) * 0.5 - cx;
+    const archY = springY + Math.ceil(Math.sqrt(Math.max(0, archR2 - xm * xm)));
     if (archY <= 199) {
-      g.box(x, archY, 44, x, 199, 51, P.ashlarBase, 'ashlar');
-      g.box(x, archY, 140, x, 199, 147, P.ashlarBase, 'ashlar');
-      g.box(x, archY, 52, x, Math.min(199, archY + 5), 139, P.ashlarDark, 'stone');
+      g.box(x, archY, 44, xEnd, 199, 147, PAL.ashlarBase, 'ashlar');
+      // Clean flush voussoir face band on front/rear
+      const isKey = x >= 116;
+      g.box(x, archY, 144, xEnd, Math.min(199, archY + 8), 147, isKey ? PAL.ashlarKey : PAL.ashlarLight, 'ashlar');
+      g.box(x, archY, 44, xEnd, Math.min(199, archY + 8), 47, isKey ? PAL.ashlarKey : PAL.ashlarLight, 'ashlar');
     }
   }
 
-  // ArchitecturalRelief steppedPier on front (+Z = 155) and rear (-Z = 36)
-  const frontRaw = wallFrame(g, 'front', 155);
-  const rearRaw = wallFrame(g, 'rear', 36);
-  const stampFront = (u0, v0, d0, u1, v1, d1, col, key = 'ashlar') => frontRaw(u0, v0, d0, u1, v1, d1, col, key);
-  const stampRear = (u0, v0, d0, u1, v1, d1, col, key = 'ashlar') => rearRaw(u0, v0, d0, u1, v1, d1, col, key);
-  steppedPier(stampFront, { center: 16, base: 64, spring: 104, half: 10, stone: P.ashlarDark, trim: P.ashlarLight });
-  steppedPier(stampRear, { center: 16, base: 64, spring: 104, half: 10, stone: P.ashlarDark, trim: P.ashlarLight });
+  // Bay / buttress variation (MegaFacadeCraftV2)
+  if (variant === 'bastion') {
+    // Wider bastion refuge buttress projection with timber/iron lantern pedestal
+    g.box(0, 65, 156, 31, 215, 171, PAL.ashlarDark, 'stone');
+    g.box(0, 65, 20, 31, 215, 35, PAL.ashlarDark, 'stone');
+    g.box(0, 208, 16, 31, 215, 175, PAL.ashlarKey, 'ashlar');
+    // Lantern pedestal bracket on front refuge
+    g.box(12, 216, 160, 19, 223, 167, PAL.ironDark, 'iron');
+    g.box(13, 218, 161, 18, 221, 166, PAL.brassGold, 'brass');
+  } else if (variant === 'pilaster') {
+    // Raised relief pilaster + bronze sluice tie-rod plate
+    g.box(8, 108, 156, 23, 211, 161, PAL.ashlarLight, 'ashlar');
+    g.box(8, 108, 30, 23, 211, 35, PAL.ashlarLight, 'ashlar');
+    g.box(10, 152, 162, 21, 163, 163, PAL.brassGold, 'brass');
+    g.box(10, 152, 28, 21, 163, 29, PAL.brassGold, 'brass');
+  }
 
-  // Inspection catwalk cornice at y = 216..223 (13.5m..14.0m)
-  g.box(0, 216, 36, 127, 223, 155, P.ashlarLight, 'ashlar');
+  // Inspection catwalk cornice slab at y = 216..223 (13.5m..14.0m)
+  g.box(0, 216, 36, 127, 223, 155, PAL.ashlarLight, 'ashlar');
 
-  options.inspectGrid?.(g, 'aqueduct_lower_half_bay');
-  return buildCraftAssetHandle(`${entryId}_lower_half_bay`, g, {
+  options.inspectGrid?.(g, `aqueduct_lower_${variant}`);
+  return buildCraftAssetHandle(`${entryId}_lower_${variant}`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
   });
 }
 
 /**
- * Build one 8m x 10m x 10m (128 x 160 x 160 = 3.2M vox -> builds in ~0.2s) Upper Relief Arch & Dry 3m x 2m Flume Bay.
- * Zero static water voxels! Placed at y = 14.0m so top rim reaches 24.0m.
+ * Clean 8m x 10m x 10m (128 x 160 x 160) upper relief arch & dry 3.0m x 2.0m stone flume bay.
+ * Strictly dry weathered limestone/travertine channel — ZERO blue/cyan voxels.
+ * variant: 'std' | 'lantern' | 'sluice'
  */
-function buildUpperFlumeBay(P, options, hasSluiceHouse = false) {
+function buildUpperFlumeBay(variant, options) {
   const g = new VoxelCraftGrid(128, 160, 160, {
     voxelSizeMeters: VS,
     materialKeys: MATERIAL_KEYS,
   });
 
-  // Upper arcade piers (x: 0..19 and x: 108..127) + single 5.5m semicircular relief arch (center = 64, radius = 44)
-  g.box(0, 0, 24, 19, 96, 135, P.ashlarBase, 'ashlar');
-  g.box(108, 0, 24, 127, 96, 135, P.ashlarBase, 'ashlar');
-  g.box(0, 96, 20, 127, 118, 139, P.ashlarBase, 'ashlar');
-  for (let x = 20; x <= 107; x += 1) {
-    const dx = x - 64;
-    const ay = 52 + Math.ceil(Math.sqrt(Math.max(0, 44 * 44 - dx * dx)));
-    if (ay <= 96) g.box(x, ay, 24, x, 96, 135, P.ashlarBase, 'ashlar');
+  // Upper arcade piers & semicircular relieving arch (x: 20..107, r = 44, springY = 52)
+  g.box(0, 0, 24, 19, 96, 135, PAL.ashlarBase, 'ashlar');
+  g.box(108, 0, 24, 127, 96, 135, PAL.ashlarBase, 'ashlar');
+  g.box(0, 96, 20, 127, 115, 139, PAL.ashlarBase, 'ashlar');
+  const STEP = 8;
+  for (let x = 20; x <= 107; x += STEP) {
+    const xEnd = Math.min(107, x + STEP - 1);
+    const xm = (x + xEnd) * 0.5 - 64;
+    const ay = 52 + Math.ceil(Math.sqrt(Math.max(0, 44 * 44 - xm * xm)));
+    if (ay <= 96) {
+      g.box(x, ay, 24, xEnd, 96, 135, PAL.ashlarBase, 'ashlar');
+      const isKey = x >= 56 && x <= 72;
+      g.box(x, ay, 132, xEnd, Math.min(96, ay + 6), 135, isKey ? PAL.ashlarKey : PAL.ashlarLight, 'ashlar');
+      g.box(x, ay, 24, xEnd, Math.min(96, ay + 6), 27, isKey ? PAL.ashlarKey : PAL.ashlarLight, 'ashlar');
+    }
   }
 
-  const frontRaw = wallFrame(g, 'front', 135);
-  const rearRaw = wallFrame(g, 'rear', 24);
-  const stampFront = (u0, v0, d0, u1, v1, d1, col, key = 'ashlar') => frontRaw(u0, v0, d0, u1, v1, d1, col, key);
-  const stampRear = (u0, v0, d0, u1, v1, d1, col, key = 'ashlar') => rearRaw(u0, v0, d0, u1, v1, d1, col, key);
-  archRing(stampFront, { center: 64, spring: 52, radius: 44, thickness: 6, depth: 4, stone: P.ashlarLight, joint: PAL.mortarDark, key: P.ashlarKey });
-  archRing(stampRear, { center: 64, spring: 52, radius: 44, thickness: 6, depth: 4, stone: P.ashlarLight, joint: PAL.mortarDark, key: P.ashlarKey });
+  // Dry 3.0m wide x 2.0m deep limestone aqueduct flume (z: 56..103, y: 122..155) — ZERO water voxels!
+  g.box(0, 116, 16, 127, 121, 143, PAL.ashlarLight, 'ashlar');
+  g.box(0, 122, 56, 127, 123, 103, PAL.flumeDry, 'stone'); // unambiguously dry limestone bed
+  g.box(0, 122, 46, 127, 155, 55, PAL.ashlarBase, 'ashlar');
+  g.box(0, 122, 104, 127, 155, 113, PAL.ashlarBase, 'ashlar');
+  g.box(0, 154, 44, 127, 158, 56, PAL.ashlarKey, 'ashlar');
+  g.box(0, 154, 103, 127, 158, 115, PAL.ashlarKey, 'ashlar');
+  // Outer dry walk parapets
+  g.box(0, 122, 16, 127, 138, 22, PAL.ashlarDark, 'stone');
+  g.box(0, 122, 137, 127, 138, 143, PAL.ashlarDark, 'stone');
 
-  // Dry 3.0m wide x 2.0m deep stone-lined aqueduct flume (z: 56..103, y: 122..155) — zero static water voxels!
-  g.box(0, 116, 16, 127, 121, 143, P.ashlarLight, 'ashlar');
-  g.box(0, 122, 46, 127, 155, 55, P.ashlarBase, 'ashlar');
-  g.box(0, 122, 104, 127, 155, 113, P.ashlarBase, 'ashlar');
-  g.box(0, 154, 44, 127, 158, 56, P.ashlarKey, 'ashlar');
-  g.box(0, 154, 103, 127, 158, 115, P.ashlarKey, 'ashlar');
-  g.box(0, 122, 16, 127, 138, 22, P.ashlarDark, 'stone');
-  g.box(0, 122, 137, 127, 138, 143, P.ashlarDark, 'stone');
-
-  if (hasSluiceHouse) {
-    g.box(44, 122, 34, 54, 159, 45, P.ashlarLight, 'ashlar');
-    g.box(74, 122, 34, 84, 159, 45, P.ashlarLight, 'ashlar');
-    g.box(44, 122, 114, 54, 159, 125, P.ashlarLight, 'ashlar');
-    g.box(74, 122, 114, 84, 159, 125, P.ashlarLight, 'ashlar');
-    g.box(46, 154, 34, 82, 159, 125, P.forgedMetal, 'iron');
-    g.box(58, 146, 26, 70, 156, 33, P.brassGold, 'brass');
+  if (variant === 'lantern') {
+    // Bronze sluice brackets + iron lantern pedestals on outer cornice
+    g.box(58, 112, 136, 69, 121, 147, PAL.brassGold, 'brass');
+    g.box(58, 112, 12, 69, 121, 23, PAL.brassGold, 'brass');
+    g.box(60, 139, 137, 67, 154, 143, PAL.ironDark, 'iron');
+    g.box(61, 145, 138, 66, 151, 142, PAL.brassGold, 'brass');
+    g.box(60, 139, 16, 67, 154, 22, PAL.ironDark, 'iron');
+    g.box(61, 145, 17, 66, 151, 21, PAL.brassGold, 'brass');
+  } else if (variant === 'sluice') {
+    // Central sluice gatehouse with timber beams, terracotta roof cap, iron gantry & brass winch
+    g.box(40, 122, 30, 52, 155, 45, PAL.plasterBase, 'plaster');
+    g.box(76, 122, 30, 88, 155, 45, PAL.plasterBase, 'plaster');
+    g.box(40, 122, 114, 52, 155, 129, PAL.plasterBase, 'plaster');
+    g.box(76, 122, 114, 88, 155, 129, PAL.plasterBase, 'plaster');
+    g.box(36, 150, 26, 92, 155, 133, PAL.timberDark, 'timber');
+    g.box(38, 156, 28, 90, 157, 131, PAL.tileBase, 'tile');
+    g.box(48, 158, 38, 80, 159, 121, PAL.tileBright, 'tile');
+    g.box(46, 154, 34, 82, 155, 125, PAL.forgedMetal, 'iron');
+    g.box(58, 142, 22, 70, 152, 29, PAL.brassGold, 'brass');
     g.clearBox(54, 110, 68, 74, 121, 92);
   }
 
-  options.inspectGrid?.(g, hasSluiceHouse ? 'aqueduct_sluice_bay' : 'aqueduct_upper_bay');
-  return buildCraftAssetHandle(`${entryId}_${hasSluiceHouse ? 'sluice_bay' : 'upper_bay'}`, g, {
+  options.inspectGrid?.(g, `aqueduct_upper_${variant}`);
+  return buildCraftAssetHandle(`${entryId}_upper_${variant}`, g, {
     lodLevel: options.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
   });
 }
 
-function buildSluiceGate(P, options) {
+function buildSluiceGate(options) {
   const g = new VoxelCraftGrid(8, 36, 48, {
     voxelSizeMeters: VS,
     materialKeys: MATERIAL_KEYS,
   });
-  g.box(1, 0, 0, 6, 31, 47, P.ironDark, 'iron');
-  g.box(0, 4, 2, 7, 7, 45, P.forgedMetal, 'iron');
-  g.box(0, 16, 2, 7, 19, 45, P.forgedMetal, 'iron');
-  g.box(0, 28, 2, 7, 31, 45, P.forgedMetal, 'iron');
-  g.box(2, 24, 12, 5, 35, 16, P.brassGold, 'brass');
-  g.box(2, 24, 31, 5, 35, 35, P.brassGold, 'brass');
+  g.box(1, 0, 0, 6, 31, 47, PAL.ironDark, 'iron');
+  g.box(0, 4, 2, 7, 7, 45, PAL.forgedMetal, 'iron');
+  g.box(0, 16, 2, 7, 19, 45, PAL.forgedMetal, 'iron');
+  g.box(0, 28, 2, 7, 31, 45, PAL.forgedMetal, 'iron');
+  g.box(2, 24, 12, 5, 35, 16, PAL.brassGold, 'brass');
+  g.box(2, 24, 31, 5, 35, 35, PAL.brassGold, 'brass');
 
   options.inspectGrid?.(g, 'kp_lower_aqueduct_sluice_gate');
   return buildCraftAssetHandle(`${entryId}_kp_lower_aqueduct_sluice_gate`, g, {
@@ -562,41 +624,64 @@ function computeAssembledBounds(parts) {
 export function buildVisual(ctx = {}) {
   const options = (typeof ctx === 'object' && ctx !== null) ? ctx : {};
   const layout = options.layout ?? null;
-  const P = makePainters();
 
-  const lowerLeft = buildLowerPierHalfBay(P, options);
-  const lowerRight = cloneHandle(lowerLeft, `${entryId}_lower_right_template`, true);
-  const upperBay = buildUpperFlumeBay(P, options, false);
-  const sluiceBay = buildUpperFlumeBay(P, options, true);
-  const sluiceGate = buildSluiceGate(P, options);
+  const lowerStdL = buildLowerPierHalfBay('std', options);
+  const lowerStdR = cloneHandle(lowerStdL, `${entryId}_lower_std_r_tpl`, true);
+  const lowerBastionL = buildLowerPierHalfBay('bastion', options);
+  const lowerBastionR = cloneHandle(lowerBastionL, `${entryId}_lower_bastion_r_tpl`, true);
+  const lowerPilasterL = buildLowerPierHalfBay('pilaster', options);
+  const lowerPilasterR = cloneHandle(lowerPilasterL, `${entryId}_lower_pilaster_r_tpl`, true);
 
-  // 18 great-arch bays (36 x 8m half-bays: ox = -140, -132, ..., +140, spanning -144..+144 = 288m!)
+  const upperStd = buildUpperFlumeBay('std', options);
+  const upperLantern = buildUpperFlumeBay('lantern', options);
+  const upperSluice = buildUpperFlumeBay('sluice', options);
+  const sluiceGate = buildSluiceGate(options);
+
+  // 18 great-arch bays (36 x 8m half-bays: ox = -140, -132, ..., +140, spanning -144..+144 = 288m)
   const specs = [];
+  const usedLower = new Set();
+  const usedUpper = new Set();
+
   for (let i = 0; i < 18; i += 1) {
     const oxL = -140 + i * 16;
     const oxR = oxL + 8;
+
+    const isBastion = i === 0 || i === 17 || i === 2 || i === 5 || i === 11 || i === 14;
+    const isPilaster = !isBastion && (i % 2 === 1);
+    const lTpl = isBastion ? lowerBastionL : isPilaster ? lowerPilasterL : lowerStdL;
+    const rTpl = isBastion ? lowerBastionR : isPilaster ? lowerPilasterR : lowerStdR;
+    const lTag = isBastion ? 'bastion' : isPilaster ? 'pilaster' : 'std';
+
     specs.push({
       name: `aqueduct_lower_${i}_l`,
       localOffset: [oxL, 0, 0],
-      handle: i === 0 ? lowerLeft : cloneHandle(lowerLeft, `${entryId}_lower_${i}_l`, false),
+      handle: usedLower.has(`${lTag}_l`) ? cloneHandle(lTpl, `${entryId}_lower_${i}_l`, false) : lTpl,
     });
+    usedLower.add(`${lTag}_l`);
     specs.push({
       name: `aqueduct_lower_${i}_r`,
       localOffset: [oxR, 0, 0],
-      handle: i === 0 ? lowerRight : cloneHandle(lowerRight, `${entryId}_lower_${i}_r`, false),
+      handle: usedLower.has(`${lTag}_r`) ? cloneHandle(rTpl, `${entryId}_lower_${i}_r`, false) : rTpl,
     });
+    usedLower.add(`${lTag}_r`);
 
     const isCenterL = i === 9;
+    const isLanternBay = isBastion && !isCenterL;
+    const uTplL = isCenterL ? upperSluice : isLanternBay ? upperLantern : upperStd;
+    const uTagL = isCenterL ? 'sluice' : isLanternBay ? 'lantern' : 'std';
     specs.push({
       name: isCenterL ? `aqueduct_sluice_${i}_l` : `aqueduct_upper_${i}_l`,
       localOffset: [oxL, 14, 0],
-      handle: isCenterL ? sluiceBay : (i === 0 ? upperBay : cloneHandle(upperBay, `${entryId}_upper_${i}_l`, false)),
+      handle: usedUpper.has(uTagL) ? cloneHandle(uTplL, `${entryId}_upper_${i}_l`, false) : uTplL,
     });
+    usedUpper.add(uTagL);
+
     specs.push({
       name: `aqueduct_upper_${i}_r`,
       localOffset: [oxR, 14, 0],
-      handle: cloneHandle(upperBay, `${entryId}_upper_${i}_r`, false),
+      handle: usedUpper.has('std') ? cloneHandle(upperStd, `${entryId}_upper_${i}_r`, false) : upperStd,
     });
+    usedUpper.add('std');
   }
 
   specs.push({
@@ -688,6 +773,8 @@ export function buildVisual(ctx = {}) {
     interactionSockets,
     atomicSpec,
     megacity,
+    plinth,
+    slopeBearing,
     get disposed() { return disposed; },
     dispose() {
       if (disposed) return;
@@ -714,6 +801,8 @@ export const entry = Object.freeze({
   interactionSockets,
   atomicSpec,
   megacity,
+  plinth,
+  slopeBearing,
   buildVisual,
   build,
 });

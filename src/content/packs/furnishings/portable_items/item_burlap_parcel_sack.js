@@ -25,91 +25,148 @@ export const ATOMIC_SPEC = Object.freeze({
 });
 
 export function buildVisual(ctx = {}) {
+  const safeCtx = (ctx && typeof ctx === 'object' && !Array.isArray(ctx)) ? ctx : {};
   const grid = _w7CraftPaint(new VoxelCraftGrid(26, 18, 16, {
     voxelSizeMeters: VOXEL_SIZE_M,
-    materialKeys: ['thatch', 'endgrain', 'glaze', 'plaster'],
+    materialKeys: ['fabric', 'timber', 'glaze', 'plaster'],
   }));
 
   const cx = 12.5;
-  const cy = 7.5;
+  const cy = 7.2;
   const cz = 7.5;
 
-  // Compact pillowed-rectangular merchant parcel bundle (x = 1..24, y = 0..15, z = 1..14)
+  const isInsideBody = (x, y, z) => {
+    const nx = (x - cx) / 11.4;
+    // Slight organic slump/fold asymmetry so the parcel reads as soft tied burlap
+    const foldWave = 0.035 * Math.sin(x * 0.55 + z * 0.35) + 0.025 * Math.cos(z * 0.7 - x * 0.25);
+    const ny = y <= 1 ? 0 : (y - cy) / (7.6 + foldWave * 4.0);
+    const nz = (z - cz) / (6.6 + 0.25 * Math.sin(x * 0.42));
+    // Gentle inward cinch groove right along the crossed twine paths
+    const strapX = Math.max(0, 1.0 - Math.abs(x - cx) / 1.4);
+    const strapZ = Math.max(0, 1.0 - Math.abs(z - cz) / 1.4);
+    const cinch = y > 0 ? 0.08 * Math.max(strapX, strapZ) : 0;
+    const s = Math.pow(Math.abs(nx), 3.1) + Math.pow(Math.abs(ny), 3.1) + Math.pow(Math.abs(nz), 3.1);
+    return s <= 1.0 - cinch;
+  };
+
+  // Sculpted organic slumped burlap parcel body grounded flush at y = 0
   for (let y = 0; y <= 15; y++) {
     for (let z = 1; z <= 14; z++) {
       for (let x = 1; x <= 24; x++) {
-        // Superellipsoid parcel form with flat grounded bottom (y = 0)
-        const nx = (x - cx) / 11.8;
-        const ny = y <= 2 ? 0 : (y - cy) / 8.0;
-        const nz = (z - cz) / 6.8;
-        const s = Math.pow(Math.abs(nx), 3.6) + Math.pow(Math.abs(ny), 3.6) + Math.pow(Math.abs(nz), 3.6);
-        if (s > 1.0) continue;
-        // Subtle inward cinch groove where cross-strapping cords tighten the parcel
-        const onStrapX = Math.abs(x - cx) <= 1.2;
-        const onStrapZ = Math.abs(z - cz) <= 1.2;
-        if ((onStrapX || onStrapZ) && s > 0.88 && y > 0) continue;
-        // Coarse cross-woven hessian/burlap surface shading using thatch
-        const weave = ((x + z) % 2 === 0) ^ (y % 2 === 0);
-        const col = weave ? 0xb59567 : 0x9e7f54;
-        grid.set(x, y, z, col, 'thatch');
+        if (!isInsideBody(x, y, z)) continue;
+        // Subtle directional hessian fiber shading instead of high-contrast checkerboard
+        const rib = Math.sin(x * 0.65 + y * 0.3) * 0.5 + Math.cos(z * 0.8 + y * 0.25) * 0.5;
+        const seam = Math.abs(z - 1) <= 0 || Math.abs(z - 14) <= 0;
+        let col = 0xb08f60;
+        if (y <= 1) col = 0x8f7148;
+        else if (rib > 0.35) col = 0xbc9b6c;
+        else if (rib < -0.35) col = 0x9c7d52;
+        if (seam && y >= 5 && y <= 9 && (x % 3 === 0)) col = 0x765936;
+        grid.set(x, y, z, col, 'fabric');
       }
     }
   }
 
-  // Twin crossed braided hemp binding cords wrapping snugly around the parcel (endgrain)
-  // Longitudinal cord around X/Y (z = 7..8)
-  for (let x = 0; x <= 25; x++) {
-    for (let y = 0; y <= 16; y++) {
-      const onRim = (y === 0 || y === 15 || y === 16) && x >= 1 && x <= 24;
-      const onEnd = (x === 0 || x === 1 || x === 24 || x === 25) && y >= 1 && y <= 15;
-      if (onRim || onEnd) {
-        if (y === 16 && (x < 3 || x > 22)) continue;
-        if ((x === 0 || x === 25) && (y < 3 || y > 12)) continue;
-        for (let z = 7; z <= 8; z++) {
-          const twist = (x + y + z) % 2 === 0 ? 0x7d5a32 : 0x9c7443;
-          grid.set(x, y, z, twist, 'endgrain');
+  // Snug surface-hugging longitudinal twine cord along X/Y (z = 7..8) with zero air gap
+  for (let x = 1; x <= 24; x++) {
+    for (let z = 7; z <= 8; z++) {
+      let topY = -1;
+      for (let y = 15; y >= 0; y--) {
+        if (grid.has ? grid.has(x, y, z) : isInsideBody(x, y, z)) {
+          topY = y;
+          break;
         }
+      }
+      if (topY >= 0) {
+        const twist = (x + topY + z) % 2 === 0 ? 0x73502b : 0x946c3d;
+        grid.set(x, Math.min(15, topY + 1), z, twist, 'timber');
+        grid.set(x, 0, z, 0x6b4a27, 'timber');
       }
     }
   }
-  // Transverse cord around Z/Y (x = 12..13)
-  for (let z = 0; z <= 15; z++) {
-    for (let y = 0; y <= 16; y++) {
-      const onRim = (y === 0 || y === 15 || y === 16) && z >= 1 && z <= 14;
-      const onSide = (z === 0 || z === 1 || z === 14 || z === 15) && y >= 1 && y <= 15;
-      if (onRim || onSide) {
-        if (y === 16 && (z < 2 || z > 13)) continue;
-        if ((z === 0 || z === 15) && (y < 3 || y > 12)) continue;
-        for (let x = 12; x <= 13; x++) {
-          const twist = (x + y + z) % 2 === 0 ? 0x7d5a32 : 0x9c7443;
-          grid.set(x, y, z, twist, 'endgrain');
+  for (let y = 1; y <= 14; y++) {
+    for (let z = 7; z <= 8; z++) {
+      let minX = -1;
+      let maxX = -1;
+      for (let x = 1; x <= 24; x++) {
+        if (isInsideBody(x, y, z)) {
+          if (minX < 0) minX = x;
+          maxX = x;
         }
+      }
+      if (minX >= 0) {
+        const twist = (minX + y + z) % 2 === 0 ? 0x73502b : 0x946c3d;
+        grid.set(Math.max(0, minX - 1), y, z, twist, 'timber');
+        grid.set(Math.min(25, maxX + 1), y, z, twist, 'timber');
       }
     }
   }
 
-  // Prominent crimson merchant wax seal stamped on top cord crossing (x = 10..15, z = 5..10, y = 16..17)
+  // Snug surface-hugging transverse twine cord along Z/Y (x = 12..13) with zero air gap
+  for (let z = 1; z <= 14; z++) {
+    for (let x = 12; x <= 13; x++) {
+      let topY = -1;
+      for (let y = 15; y >= 0; y--) {
+        if (isInsideBody(x, y, z)) {
+          topY = y;
+          break;
+        }
+      }
+      if (topY >= 0) {
+        const twist = (x + topY + z) % 2 === 0 ? 0x73502b : 0x946c3d;
+        grid.set(x, Math.min(15, topY + 1), z, twist, 'timber');
+        grid.set(x, 0, z, 0x6b4a27, 'timber');
+      }
+    }
+  }
+  for (let y = 1; y <= 14; y++) {
+    for (let x = 12; x <= 13; x++) {
+      let minZ = -1;
+      let maxZ = -1;
+      for (let z = 1; z <= 14; z++) {
+        if (isInsideBody(x, y, z)) {
+          if (minZ < 0) minZ = z;
+          maxZ = z;
+        }
+      }
+      if (minZ >= 0) {
+        const twist = (x + y + minZ) % 2 === 0 ? 0x73502b : 0x946c3d;
+        grid.set(x, y, Math.max(0, minZ - 1), twist, 'timber');
+        grid.set(x, y, Math.min(15, maxZ + 1), twist, 'timber');
+      }
+    }
+  }
+
+  // Prominent crimson merchant wax seal stamped flush on top cord crossing (x = 10..15, z = 5..10)
   for (let z = 5; z <= 10; z++) {
     for (let x = 10; x <= 15; x++) {
       const d = Math.hypot(x - cx, z - cz);
-      if (d <= 2.6) {
-        grid.set(x, 16, z, 0xa81c24, 'glaze');
-        if (d >= 1.6 || d <= 0.9) grid.set(x, 17, z, 0xd12c36, 'glaze');
+      if (d <= 2.2) {
+        grid.set(x, 15, z, d <= 1.2 ? 0x8f151c : 0xb81e28, 'glaze');
+        if (d >= 1.4 && d <= 2.0) grid.set(x, 16, z, 0xd12c36, 'glaze');
       }
     }
   }
 
-  // Stiff cream shipping manifest tag tucked under top cord (x = 16..22, z = 4..10, y = 15..16)
+  // Stiff cream shipping manifest tag tucked flat under top cord (x = 16..20, z = 4..10)
   for (let z = 4; z <= 10; z++) {
-    for (let x = 16; x <= 22; x++) {
-      const isInk = (z === 6 || z === 8) && x >= 17 && x <= 21 && ((x + z) % 2 === 0);
-      grid.set(x, 15, z, isInk ? 0x2c241d : 0xf0e4c8, 'plaster');
+    for (let x = 16; x <= 20; x++) {
+      if (z === 7 || z === 8) continue;
+      let tagY = 14;
+      for (let y = 15; y >= 11; y--) {
+        if (isInsideBody(x, y, z)) {
+          tagY = y;
+          break;
+        }
+      }
+      const isInk = (z === 5 && x >= 17 && x <= 19) || (z === 9 && (x === 17 || x === 18));
+      grid.set(x, Math.min(15, tagY), z, isInk ? 0x6b533b : 0xf0e4c8, 'plaster');
     }
   }
 
-  ctx.inspectGrid?.(grid, 'root');
+  safeCtx.inspectGrid?.(grid, 'root');
   return buildCraftAssetHandle(ASSET_ID, grid, {
-    lodLevel: ctx.lodLevel ?? 0,
+    lodLevel: safeCtx.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
     aoStrength: 0.92,
     heightGroundShade: 0.14,

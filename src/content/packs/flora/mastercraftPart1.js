@@ -661,93 +661,175 @@ export function buildMoonlightOrchidClump(id, ctx = {}) {
 }
 
 // 5. Dawn Briar Rose Bush (`c1_flora_dawn_briar_rose_bush`) - vs = 0.019m
-// Coaster disk removed: gnarled woody briar root-claws & asymmetric hedgerow stone
+// Grounded mossy root flare, loose arching bramble clusters, serrated leaf tufts & cupped rose petals
 export function buildDawnBriarRoseBush(id, ctx = {}) {
-  const g = grid(70, 62, 64, 0.019);
-  const cx = 35;
-  const cz = 32;
+  const g = grid(72, 62, 68, 0.019);
+  const cx = 36;
+  const cz = 34;
 
-  // 5 uneven gnarled woody root-spurs & one angular hedgerow fieldstone (zero round soil coaster!)
-  const rootClaws = [
-    [0.25, 20],
-    [1.42, 13],
-    [2.68, 22],
-    [3.92, 14],
-    [5.08, 18],
+  let _s = 1482091731 >>> 0;
+  const rnd = () => { _s = (Math.imul(_s, 1664525) + 1013904223) >>> 0; return _s / 4294967296; };
+
+  // Helper to stamp a cupped open briar rose blossom oriented outward along (nx, ny, nz)
+  const stampCuppedRose = (rx, ry, rz, rad, nx, ny, nz, isBud = false) => {
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    const ux = nx / nl;
+    const uy = ny / nl;
+    const uz = nz / nl;
+    // Build tangent basis
+    const refX = Math.abs(uy) > 0.85 ? 1 : 0;
+    const refY = Math.abs(uy) > 0.85 ? 0 : 1;
+    const refZ = 0;
+    let tx = uy * refZ - uz * refY;
+    let ty = uz * refX - ux * refZ;
+    let tz = ux * refY - uy * refX;
+    const tl = Math.hypot(tx, ty, tz) || 1;
+    tx /= tl; ty /= tl; tz /= tl;
+    const bx = uy * tz - uz * ty;
+    const by = uz * tx - ux * tz;
+    const bz = ux * ty - uy * tx;
+
+    // Green calyx cup directly underneath the rose
+    g.ellipsoid(rx - ux * 1.4, ry - uy * 1.4, rz - uz * 1.4, rad * 0.42, rad * 0.38, rad * 0.42, F.leafForest);
+
+    if (isBud) {
+      g.ellipsoid(rx, ry, rz, rad * 0.48, rad * 0.56, rad * 0.48, F.roseCoral);
+      g.ellipsoid(rx + ux * 1.1, ry + uy * 1.1, rz + uz * 1.1, rad * 0.3, rad * 0.38, rad * 0.3, F.roseCrimson);
+      return;
+    }
+
+    // Ring of 5 separated curved outer blush petals forming an open cup
+    const petals = 5;
+    for (let p = 0; p < petals; p++) {
+      const pa = (p / petals) * Math.PI * 2 + rx * 0.13;
+      const ca = Math.cos(pa);
+      const sa = Math.sin(pa);
+      const px = rx + (tx * ca + bx * sa) * (rad * 0.62) + ux * (rad * 0.16);
+      const py = ry + (ty * ca + by * sa) * (rad * 0.62) + uy * (rad * 0.16);
+      const pz = rz + (tz * ca + bz * sa) * (rad * 0.62) + uz * (rad * 0.16);
+      g.ellipsoid(px, py, pz, rad * 0.46, rad * 0.36, rad * 0.46, p % 2 === 0 ? F.roseBlush : F.roseCoral);
+    }
+    // Recessed inner crimson petal ring (slightly pulled inward along normal)
+    for (let p = 0; p < 4; p++) {
+      const pa = (p / 4) * Math.PI * 2 + 0.4 + rz * 0.1;
+      const ca = Math.cos(pa);
+      const sa = Math.sin(pa);
+      const px = rx + (tx * ca + bx * sa) * (rad * 0.32) - ux * (rad * 0.05);
+      const py = ry + (ty * ca + by * sa) * (rad * 0.32) - uy * (rad * 0.05);
+      const pz = rz + (tz * ca + bz * sa) * (rad * 0.32) - uz * (rad * 0.05);
+      g.ellipsoid(px, py, pz, rad * 0.3, rad * 0.28, rad * 0.3, F.roseCrimson);
+    }
+    // Recessed golden stamen core inside the bottom of the cup
+    g.ellipsoid(rx - ux * 0.25, ry - uy * 0.25, rz - uz * 0.25, 1.0, 1.0, 1.0, F.roseGoldEdge);
+  };
+
+  // Helper to stamp a small irregular serrated leaf tuft cluster along a bramble cane
+  const stampLeafTuft = (lx, ly, lz, scale, toneOffset) => {
+    const rMain = 3.2 * scale;
+    g.ellipsoid(lx, ly, lz, rMain, rMain * 0.72, rMain * 0.85, (u, v, w) =>
+      v > ly + 1.2 ? (toneOffset > 0.4 ? F.leafSunlit(u, v, w) : F.leafJade(u, v, w))
+        : v < ly - 1.2 ? F.leafShadow(u, v, w) : F.leafForest(u, v, w)
+    );
+    // Pointed serrated leaf sub-tips sticking out asymmetrically
+    for (let t = 0; t < 3; t++) {
+      const ta = (t / 3) * Math.PI * 2 + (lx + lz) * 0.25;
+      const ox = lx + Math.cos(ta) * (rMain * 0.9);
+      const oy = ly + (t === 0 ? 1.2 : -0.6);
+      const oz = lz + Math.sin(ta) * (rMain * 0.9);
+      g.ellipsoid(ox, oy, oz, 1.9 * scale, 1.15 * scale, 1.6 * scale, t === 0 ? F.leafJade : F.leafForest);
+    }
+  };
+
+  // 1. Irregular grounded mossy root flare & tucked hedgerow stones (zero flat cookie disc!)
+  const rootLobes = [
+    [0.18, 15, 2.3],
+    [1.22, 11, 1.9],
+    [2.35, 16, 2.4],
+    [3.42, 13, 2.1],
+    [4.48, 15, 2.2],
+    [5.45, 10, 1.8],
   ];
-  for (let i = 0; i < rootClaws.length; i += 1) {
-    const [ang, reach] = rootClaws[i];
+  for (let i = 0; i < rootLobes.length; i++) {
+    const [ang, reach, thick] = rootLobes[i];
+    const ex = cx + Math.cos(ang) * reach;
+    const ez = cz + Math.sin(ang) * reach;
     strand(
       g,
       [
-        [cx + Math.cos(ang) * reach, 1, cz + Math.sin(ang) * reach],
-        [cx + Math.cos(ang) * (reach * 0.5), 4, cz + Math.sin(ang) * (reach * 0.5)],
-        [cx, 8, cz],
+        [ex, 0.5, ez],
+        [cx + Math.cos(ang) * (reach * 0.55), 3.6, cz + Math.sin(ang) * (reach * 0.55)],
+        [cx + Math.cos(ang) * 2.5, 8.0, cz + Math.sin(ang) * 2.5],
       ],
       i % 2 === 0 ? F.vineWood : F.richLoam,
-      2.2
+      thick
     );
+    // Low mossy cushion tucked between root flares
+    const mx = cx + Math.cos(ang + 0.45) * (reach * 0.55);
+    const mz = cz + Math.sin(ang + 0.45) * (reach * 0.55);
+    g.ellipsoid(mx, 1.8, mz, 5.2, 2.2, 4.6, (u, v, w) => (v > 2.2 ? F.mossBright(u, v, w) : F.mossDeep(u, v, w)));
   }
-  // Wave-22A visual polish: removed stray grey base box; organic loam root collar & lush lower briar skirt
-  g.ellipsoid(cx, 2, cz, 20, 3.2, 18, F.richLoam);
-  g.ellipsoid(cx - 10, 14, cz + 8, 13, 9, 12, (u, v, w) => v > 16 ? F.leafForest(u, v, w) : F.leafShadow(u, v, w));
-  g.ellipsoid(cx + 10, 14, cz - 7, 13, 9, 12, (u, v, w) => v > 16 ? F.leafForest(u, v, w) : F.leafShadow(u, v, w));
+  // Central flared gnarled root crown seated flush at y = 0
+  g.ellipsoid(cx, 2.5, cz, 7.5, 3.8, 7.0, F.richLoam);
+  g.ellipsoid(cx + 1, 5.5, cz - 1, 4.8, 3.5, 4.6, F.vineWood);
+  // Two small asymmetric mossy fieldstones nestled in the root hollow
+  g.ellipsoid(cx - 8, 2.2, cz + 7, 4.5, 2.8, 3.6, F.slateRock);
+  g.ellipsoid(cx + 9, 1.8, cz - 6, 3.8, 2.3, 3.2, F.slateLight);
 
-  // Interlacing thorny arching briar canes & lush serrated deep-green foliage mounds
-  for (let i = 0; i < 8; i += 1) {
-    const a = (i / 8) * Math.PI * 2;
-    strand(
-      g,
-      [
-        [cx, 6, cz],
-        [cx + Math.cos(a) * 16, 28 + (i % 3) * 5, cz + Math.sin(a) * 14],
-        [cx + Math.cos(a) * 27, 20 + (i % 2) * 8, cz + Math.sin(a) * 24],
-      ],
-      F.vineWood,
-      1.8
-    );
-  }
-  const leafClusters = [
-    [cx, 24, cz, 22, 15, 19],
-    [cx - 12, 23, cz + 6, 14, 12, 13],
-    [cx + 13, 24, cz - 5, 14, 12, 13],
-    [cx + 4, 34, cz + 4, 16, 14, 15],
-    [cx - 5, 32, cz - 7, 15, 13, 14],
+  // 2. Nine loose arching thorny bramble canes with natural negative space (NO spherical beehive!)
+  const canes = [
+    { ang: 0.15, midR: 9, midY: 36, endR: 22, endY: 26, hasRose: true, isBud: false },
+    { ang: 0.85, midR: 11, midY: 42, endR: 23, endY: 31, hasRose: true, isBud: false },
+    { ang: 1.55, midR: 8, midY: 49, endR: 17, endY: 42, hasRose: true, isBud: false },
+    { ang: 2.25, midR: 12, midY: 38, endR: 25, endY: 24, hasRose: true, isBud: true },
+    { ang: 2.95, midR: 10, midY: 45, endR: 22, endY: 34, hasRose: true, isBud: false },
+    { ang: 3.68, midR: 9, midY: 33, endR: 21, endY: 22, hasRose: true, isBud: false },
+    { ang: 4.38, midR: 11, midY: 46, endR: 23, endY: 35, hasRose: true, isBud: false },
+    { ang: 5.08, midR: 8, midY: 51, endR: 16, endY: 45, hasRose: true, isBud: false },
+    { ang: 5.75, midR: 11, midY: 37, endR: 24, endY: 27, hasRose: true, isBud: true },
   ];
-  for (const [lx, ly, lz, rx, ry, rz] of leafClusters) {
-    g.ellipsoid(lx, ly, lz, rx, ry, rz, (u, v, w) =>
-      v > ly + 4 ? F.leafJade(u, v, w) : v < ly - 4 ? F.leafShadow(u, v, w) : F.leafForest(u, v, w)
-    );
+
+  for (let i = 0; i < canes.length; i++) {
+    const c = canes[i];
+    const dx = Math.cos(c.ang);
+    const dz = Math.sin(c.ang);
+    const p0 = [cx + dx * 2, 6, cz + dz * 2];
+    const p1 = [cx + dx * c.midR, c.midY * 0.62, cz + dz * c.midR];
+    const p2 = [cx + dx * (c.midR + 4), c.midY, cz + dz * (c.midR + 4)];
+    const p3 = [cx + dx * c.endR, c.endY, cz + dz * c.endR];
+    strand(g, [p0, p1, p2, p3], F.vineWood, 1.35);
+
+    // Organic leaf tufts scattered along the lower, mid, and arching upper cane segments
+    stampLeafTuft(p1[0], p1[1] + 2, p1[2], 1.15 + rnd() * 0.25, 0.2);
+    stampLeafTuft(p2[0] - dx * 2.5, p2[1] - 1, p2[2] - dz * 2.5, 1.05 + rnd() * 0.25, 0.6);
+    stampLeafTuft(p3[0] - dx * 3.5, p3[1] + 1.5, p3[2] - dz * 3.5, 0.85 + rnd() * 0.2, 0.8);
+
+    // Subtle bramble side-twigs near lower base for airy fullness
+    if (i % 2 === 0) {
+      const sa = c.ang + 0.32;
+      const sdx = Math.cos(sa);
+      const sdz = Math.sin(sa);
+      strand(g, [p1, [cx + sdx * 15, c.midY * 0.48, cz + sdz * 15]], F.vineWood, 0.95);
+      stampLeafTuft(cx + sdx * 15, c.midY * 0.48, cz + sdz * 15, 0.95, 0.3);
+    }
+
+    // Open cupped rose blossom (or tapered bud) terminating the arching cane
+    if (c.hasRose) {
+      stampCuppedRose(p3[0], p3[1] + 1.5, p3[2], c.isBud ? 4.0 : 5.0, dx * 0.7, 0.7, dz * 0.7, c.isBud);
+    }
   }
 
-  // 13 layered double-petalled crimson/coral/gold-edged wild briar roses & buds
-  const roses = [
-    [cx, 49, cz + 2, 5.5],
-    [cx - 13, 40, cz + 11, 5.0],
-    [cx + 14, 41, cz + 9, 5.0],
-    [cx - 19, 28, cz + 14, 4.5],
-    [cx + 20, 29, cz + 12, 4.5],
-    [cx - 16, 36, cz - 11, 4.8],
-    [cx + 16, 37, cz - 12, 4.8],
-    [cx + 2, 34, cz + 19, 5.0],
-    [cx - 3, 33, cz - 18, 4.6],
-    [cx - 24, 22, cz - 2, 4.2],
-    [cx + 24, 24, cz + 1, 4.2],
-    [cx + 7, 45, cz - 8, 4.5],
-    [cx - 8, 44, cz - 5, 4.4],
-  ];
-  for (const [rx, ry, rz, rad] of roses) {
-    strand(g, [[cx + (rx - cx) * 0.6, ry - 7, cz + (rz - cz) * 0.6], [rx, ry - 1, rz]], F.leafForest, 1.5);
-    g.ellipsoid(rx, ry, rz, rad, rad * 0.65, rad, F.roseGoldEdge);
-    g.ellipsoid(rx, ry + 1, rz, rad * 0.82, rad * 0.62, rad * 0.82, F.roseBlush);
-    g.ellipsoid(rx, ry + 1.8, rz, rad * 0.58, rad * 0.55, rad * 0.58, F.roseCoral);
-    g.ellipsoid(rx, ry + 2.4, rz, rad * 0.34, rad * 0.45, rad * 0.34, F.roseCrimson);
-  }
+  // Two high central arching sprays so silhouette reads lush and natural from top-down and side views
+  stampLeafTuft(cx + 2, 34, cz - 2, 1.15, 0.5);
+  stampLeafTuft(cx - 4, 28, cz + 4, 1.1, 0.35);
+  stampCuppedRose(cx + 1, 47, cz + 3, 5.2, 0.1, 0.95, 0.25, false);
+  stampCuppedRose(cx - 6, 41, cz - 5, 4.6, -0.3, 0.88, -0.3, false);
+  stampCuppedRose(cx + 10, 32, cz + 11, 4.4, 0.5, 0.72, 0.5, false);
 
-  ensureSingleComponent(g, cx, 6, cz);
+  ensureSingleComponent(g, cx, 4, cz);
   _w22aRetagMatte(g, (x, y, z, r, gr, b) => {
     if (r > gr + 28 && r > 140) return 'blossom';
     if (gr > r + 10 && gr > b + 6) return y <= 5 ? 'moss' : 'foliage';
+    if (Math.abs(r - gr) < 16 && Math.abs(gr - b) < 18 && y <= 6 && r > 80) return 'stone';
     if (y <= 5 && r < 110 && gr < 90) return 'soil';
     return 'bark';
   });

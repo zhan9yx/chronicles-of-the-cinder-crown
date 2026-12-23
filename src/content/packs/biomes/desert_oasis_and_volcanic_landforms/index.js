@@ -44,6 +44,7 @@ import * as _w7Flr0 from './standalone/w7_flora_c10_dsv_twisted_golden_poplar.js
 import * as _w7Flr1 from './standalone/w7_flora_c10_dsv_fruiting_date_palm_clump.js';
 import * as _w7Flr2 from './standalone/w7_flora_c10_dsv_ash_charred_snag_trunk.js';
 import * as _w7Flr3 from './standalone/w7_flora_c10_dsv_fire_moss_basalt_boulder.js';
+import * as _w7Flr4 from './standalone/w7_flora_c10_dsv_cliff_draped_bramble_bush.js';
 
 import * as _w7bS2Mod0 from './standalone/w7_wonder_c10_dsv_basalt_hex_column_cluster.js';
 import * as _w7bS2Mod1 from './standalone/w7_wonder_c10_dsv_bubbling_ash_mud_pot.js';
@@ -360,6 +361,7 @@ const _PHASE2_OVERRIDES = Object.freeze({
   c10_dsv_fruiting_date_palm_clump: Object.freeze({ mod: _w7Flr1, vs: 0.05, span: Object.freeze([76, 82, 72]), bounds: Object.freeze({ min: Object.freeze({ x: -1.9, y: 0, z: -1.8 }), max: Object.freeze({ x: 1.9, y: 4.1, z: 1.8 }) }) }),
   c10_dsv_ash_charred_snag_trunk: Object.freeze({ mod: _w7Flr2, vs: 0.045, span: Object.freeze([46, 68, 43]), bounds: Object.freeze({ min: Object.freeze({ x: -1.035, y: 0, z: -0.9675 }), max: Object.freeze({ x: 1.035, y: 3.06, z: 0.9675 }) }) }),
   c10_dsv_fire_moss_basalt_boulder: Object.freeze({ mod: _w7Flr3, vs: 0.045, span: Object.freeze([49, 31, 43]), bounds: Object.freeze({ min: Object.freeze({ x: -1.1025, y: 0, z: -0.9675 }), max: Object.freeze({ x: 1.1025, y: 1.395, z: 0.9675 }) }) }),
+  c10_dsv_cliff_draped_bramble_bush: Object.freeze({ mod: _w7Flr4, vs: 0.045, span: Object.freeze([44, 28, 37]), bounds: Object.freeze({ min: Object.freeze({ x: -0.99, y: 0, z: -0.8325 }), max: Object.freeze({ x: 0.99, y: 1.26, z: 0.8325 }) }) }),
   c10_dsv_basalt_hex_column_cluster: Object.freeze({ mod: _w7bS2Mod0, vs: 0.05, span: Object.freeze([62, 79, 64]), bounds: Object.freeze({ min: Object.freeze({ x: -1.55, y: 0, z: -1.6 }), max: Object.freeze({ x: 1.55, y: 3.95, z: 1.6 }) }) }),
   c10_dsv_bubbling_ash_mud_pot: Object.freeze({ mod: _w7bS2Mod1, vs: 0.05, span: Object.freeze([116, 40, 112]), bounds: Object.freeze({ min: Object.freeze({ x: -2.9, y: 0, z: -2.8 }), max: Object.freeze({ x: 2.9, y: 2, z: 2.8 }) }) }),
   c10_dsv_cooled_ropy_pahoehoe_crust: Object.freeze({ mod: _w7bS2Mod2, vs: 0.05, span: Object.freeze([126, 29, 115]), bounds: Object.freeze({ min: Object.freeze({ x: -3.15, y: 0, z: -2.875 }), max: Object.freeze({ x: 3.15, y: 1.45, z: 2.875 }) }) }),

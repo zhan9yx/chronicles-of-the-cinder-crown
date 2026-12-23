@@ -1064,7 +1064,7 @@ function _buildRoomKitBase(id = entryId, ctx = {}) {
     isGroup: true,
     type: 'Group',
     name: SIGN_NODE,
-    position: new Vector3(px, py, pz),
+    position: new Vector3(0, 0, 0),
     quaternion: new Quaternion(0, 0, 0, 1),
     scale: new Vector3(1, 1, 1),
     buffers: signHandle.object3D?.buffers ?? [],

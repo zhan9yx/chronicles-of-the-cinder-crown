@@ -1,18 +1,24 @@
 /**
  * @file src/content/packs/buildings_civic/megacity_pilot_landmarks/l05_grand_harbor_three_arch.js
  * Pilot Port Hydro Megacity Stage-2 Hero Landmark: L05
- * Grand Harbor Three-Arch Bridge (跨港三拱主石桥) - Zone B / Tier 1.
+ * Grand Harbor Three-Arch Bridge - Zone B / Tier 1.
  *
  * Envelope: 64m (W) x 16m (D) x 12m (H), base datum +12.0m, peak elevation +24.0m.
- * Decomposed into 4 modular 16m x 16m x 12m spans on the 4.0m bay grid
- * (localOffset X: -24, -8, +8, +24). Features >= 8.5m central navigational arch
- * clearance, flanking flood arches, triangular starling cutwater piers, vaulted
- * abutment toll niches, pierced limestone balustrades, wrought-iron & brass
- * harbor lanterns, and closed-shell dry rainwater deck scuppers (initialMass: 0).
+ * Wave-25D Upgrade (MegaFacadeCraftV2):
+ * - Eliminated horizontal barcode striping on SIDE (+X/-X) abutments via clean
+ *   orthogonal plane: 'zy' ashlar courses, stepped wing buttresses, travertine
+ *   corner quoins, and recessed arched relief niches with terracotta/bronze accents.
+ * - Replaced zebra cross-striped bridge deck with staggered flagstone paving
+ *   (plane: 'xz'), subtle longitudinal wheel-rut wear, raised dressed travertine
+ *   curbs, dry scupper gutters (closedShell: true, initialMass: 0), crenellated
+ *   balustrades, and bronze/terracotta-capped harbor lantern piers.
+ * - Expanded palette (>= 6 hue buckets): warm travertine, coastal basalt cutwaters,
+ *   weathered granite spandrels, terracotta caps, aged bronze/brass, coastal moss
+ *   accents, oak/iron fittings, and warm amber lanterns.
+ * - Pure-data plinth/slopeBearing metadata with pier feet & under-bridge clearance.
  */
 
 import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCraftKernel.js';
-import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
 
 export const id = 'l05_grand_harbor_three_arch';
@@ -27,36 +33,45 @@ const MATERIAL_KEYS = Object.freeze([
   'tile',
   'iron',
   'brass',
+  'foliage',
   'emissive_rune',
 ]);
 
-// Tier 1 Port Market & Harbor Bridge Palette (primary & weathered ashlar variant)
+// Tier 1 Harbor Bridge Palette: warm travertine + basalt cutwaters + granite + terracotta/bronze + moss
 const PAL_PRIMARY = Object.freeze({
-  wetBase: 0x545c66,
-  stoneMain: 0x7c766a,
-  ashlarWarm: 0xd0c2ab,
-  ashlarTrim: 0xe0d5c0,
-  mortarDark: 0x4b4740,
-  cobbleDeck: 0x767067,
-  terracotta: 0x9c4e39,
-  oakDark: 0x594230,
-  ironDark: 0x2f343a,
-  brassGold: 0xb58d46,
-  lanternGlow: 0xffd27a,
+  basaltWet: 0x3b4450,
+  basaltMid: 0x4f5a68,
+  graniteMain: 0x877e71,
+  graniteLight: 0x9f9687,
+  graniteRut: 0x6b6358,
+  travertineWarm: 0xcbb798,
+  travertineTrim: 0xe2d4bc,
+  travertineShadow: 0x9e8b70,
+  mortarDark: 0x45403a,
+  terracotta: 0xa44d38,
+  oakDark: 0x5c422c,
+  ironDark: 0x2c323a,
+  brassGold: 0xc49742,
+  mossAccent: 0x4d6546,
+  lanternGlow: 0xffd06e,
 });
 
 const PAL_WEATHERED = Object.freeze({
-  wetBase: 0x565f69,
-  stoneMain: 0x857e72,
-  ashlarWarm: 0xc8baa3,
-  ashlarTrim: 0xd9ceb8,
-  mortarDark: 0x4f4b44,
-  cobbleDeck: 0x7e786e,
-  terracotta: 0xa8553e,
-  oakDark: 0x5f4835,
-  ironDark: 0x333940,
-  brassGold: 0xbe9750,
-  lanternGlow: 0xffdc91,
+  basaltWet: 0x404a56,
+  basaltMid: 0x556170,
+  graniteMain: 0x8e8679,
+  graniteLight: 0xa69d8e,
+  graniteRut: 0x726a5f,
+  travertineWarm: 0xc3af90,
+  travertineTrim: 0xdacbb3,
+  travertineShadow: 0x958369,
+  mortarDark: 0x49443e,
+  terracotta: 0xad543f,
+  oakDark: 0x624730,
+  ironDark: 0x303740,
+  brassGold: 0xcb9e48,
+  mossAccent: 0x546d4c,
+  lanternGlow: 0xffda85,
 });
 
 export const bounds = Object.freeze({
@@ -64,10 +79,41 @@ export const bounds = Object.freeze({
   max: Object.freeze({ x: 32.0, y: 12.0, z: 8.0 }),
 });
 
+export const plinth = Object.freeze({
+  kind: 'three_arch_bridge_piers',
+  minY: 0.0,
+  seatDepthM: 1.5,
+  pierFootprints: Object.freeze([
+    Object.freeze({ id: 'west_abutment', minX: -32.0, maxX: -28.5, minZ: -8.0, maxZ: 8.0 }),
+    Object.freeze({ id: 'west_cutwater_pier', minX: -10.0, maxX: -6.0, minZ: -8.0, maxZ: 8.0 }),
+    Object.freeze({ id: 'east_cutwater_pier', minX: 6.0, maxX: 10.0, minZ: -8.0, maxZ: 8.0 }),
+    Object.freeze({ id: 'east_abutment', minX: 28.5, maxX: 32.0, minZ: -8.0, maxZ: 8.0 }),
+  ]),
+  underBridgeClearanceM: Object.freeze({
+    centerNavSpanM: 28.0,
+    centerNavCrownM: 9.25,
+    sideFloodSpanM: 10.5,
+    sideFloodCrownM: 9.25,
+  }),
+});
+
+export const slopeBearing = Object.freeze({
+  maxSlopeDeg: 5,
+  embedMinM: 0.5,
+  embedMaxM: 2.0,
+  pierBearing: 'harbor_bed_cutwater_piers',
+  pads: Object.freeze([
+    Object.freeze({ id: 'pad_west_abutment', x: -30.25, z: 0.0, hx: 1.75, hz: 8.0, baseY: 0.0 }),
+    Object.freeze({ id: 'pad_west_pier', x: -8.0, z: 0.0, hx: 2.0, hz: 8.0, baseY: 0.0 }),
+    Object.freeze({ id: 'pad_east_pier', x: 8.0, z: 0.0, hx: 2.0, hz: 8.0, baseY: 0.0 }),
+    Object.freeze({ id: 'pad_east_abutment', x: 30.25, z: 0.0, hx: 1.75, hz: 8.0, baseY: 0.0 }),
+  ]),
+});
+
 export const buildingMeta = Object.freeze({
   id,
   nameEn: 'Grand Harbor Three-Arch Bridge',
-  nameZh: '跨港三拱主石桥',
+  nameZh: 'Grand Harbor Three-Arch Bridge',
   tierId: 'Tier 1',
   zoneId: 'Zone B',
   stories: 1,
@@ -81,6 +127,7 @@ export const fluidContainers = Object.freeze([
   Object.freeze({
     id: 'fc_harbor_bridge_scuppers',
     closedShell: true,
+    initialVolumeLiters: 0,
     initialMass: 0,
     capacityL: 9600,
     spillRimY: 10.6,
@@ -214,40 +261,65 @@ function isAlternateFinish(layout) {
   return typeof layout.variantKey === 'string' && layout.variantKey.includes('mat_tier1_weathered');
 }
 
+function blockHash(a, b, seed) {
+  let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) + Math.imul(seed | 0, 1442695041)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) % 3;
+}
+
+/**
+ * Orthogonal running-bond block painter tuned for crisp masonry and greedy meshing.
+ * Supports plane: 'xy' | 'zy' | 'xz' ONLY (zero barcode or diagonal x+z stripes).
+ */
+function orthoBlockPainter(plane, baseHex, altLightHex, altDarkHex, courseH, blockW, seed = 17) {
+  const shades = [altDarkHex, baseHex, altLightHex];
+  const halfW = Math.floor(blockW * 0.5);
+  return (x, y, z) => {
+    if (plane === 'xy') {
+      const row = Math.floor(y / courseH);
+      const col = Math.floor((x + (row & 1) * halfW) / blockW);
+      return shades[blockHash(col, row, seed)];
+    }
+    if (plane === 'zy') {
+      const row = Math.floor(y / courseH);
+      const col = Math.floor((z + (row & 1) * halfW) / blockW);
+      return shades[blockHash(col, row, seed + 5)];
+    }
+    // plane === 'xz'
+    const row = Math.floor(z / courseH);
+    const col = Math.floor((x + (row & 1) * halfW) / blockW);
+    return shades[blockHash(col, row, seed + 11)];
+  };
+}
+
 function makePainters(useAlt) {
   const pal = useAlt ? PAL_WEATHERED : PAL_PRIMARY;
   return {
     pal,
-    wetBase: paint('ashlar', pal.wetBase),
-    stoneMain: paint('ashlar', pal.stoneMain),
-    ashlarWarm: paint('ashlar', pal.ashlarWarm),
-    ashlarTrim: paint('ashlar', pal.ashlarTrim),
-    cobbleDeck: paint('ashlar', pal.cobbleDeck),
-    terracotta: paint('tile', pal.terracotta),
-    oakDark: paint('timber', pal.oakDark),
-    ironDark: paint('metal', pal.ironDark),
-    brassGold: paint('metal', pal.brassGold),
+    // Orthogonal XY painters (FRONT +Z / BACK -Z faces)
+    basaltXY: orthoBlockPainter('xy', pal.basaltWet, pal.basaltMid, 0x313944, 12, 24, 1),
+    graniteXY: orthoBlockPainter('xy', pal.graniteMain, pal.graniteLight, pal.graniteRut, 12, 24, 2),
+    travertineXY: orthoBlockPainter('xy', pal.travertineWarm, pal.travertineTrim, pal.travertineShadow, 12, 24, 3),
+    // Orthogonal ZY painters (SIDE +X / -X abutments & inner piers)
+    basaltZY: orthoBlockPainter('zy', pal.basaltWet, pal.basaltMid, 0x313944, 12, 24, 4),
+    graniteZY: orthoBlockPainter('zy', pal.graniteMain, pal.graniteLight, pal.graniteRut, 12, 24, 5),
+    travertineZY: orthoBlockPainter('zy', pal.travertineWarm, pal.travertineTrim, pal.travertineShadow, 12, 24, 6),
+    // Orthogonal XZ painter (staggered flagstone deck paving, ZERO zebra cross-stripes!)
+    flagstoneXZ: orthoBlockPainter('xz', pal.graniteMain, pal.graniteLight, pal.travertineShadow, 16, 22, 7),
+    wheelRutXZ: orthoBlockPainter('xz', pal.graniteRut, pal.graniteMain, 0x5c554b, 16, 24, 8),
+    // Clean solid architectural accents
+    basaltWetSolid: pal.basaltWet,
+    graniteSolid: pal.graniteMain,
+    travertineWarm: pal.travertineWarm,
+    travertineTrim: pal.travertineTrim,
+    travertineShadow: pal.travertineShadow,
+    terracotta: pal.terracotta,
+    oakDark: pal.oakDark,
+    ironDark: pal.ironDark,
+    brassGold: pal.brassGold,
+    mossAccent: pal.mossAccent,
+    lanternGlow: pal.lanternGlow,
   };
-}
-
-function paintMasonryBlock(g, x0, y0, z0, x1, y1, z1, painter, flatCoreHex, matKey, shell = 5) {
-  const ax = Math.min(x0, x1);
-  const bx = Math.max(x0, x1);
-  const ay = Math.min(y0, y1);
-  const by = Math.max(y0, y1);
-  const az = Math.min(z0, z1);
-  const bz = Math.max(z0, z1);
-  if (bx - ax > shell * 2 && by - ay > shell * 2 && bz - az > shell * 2) {
-    g.box(ax + shell, ay + shell, az + shell, bx - shell, by - shell, bz - shell, flatCoreHex, matKey);
-    g.box(ax, ay, az, ax + shell - 1, by, bz, painter, matKey);
-    g.box(bx - shell + 1, ay, az, bx, by, bz, painter, matKey);
-    g.box(ax + shell, ay, az, bx - shell, ay + shell - 1, bz, painter, matKey);
-    g.box(ax + shell, by - shell + 1, az, bx - shell, by, bz, painter, matKey);
-    g.box(ax + shell, ay + shell, az, bx - shell, by - shell, az + shell - 1, painter, matKey);
-    g.box(ax + shell, ay + shell, bz - shell + 1, bx - shell, by - shell, bz, painter, matKey);
-  } else {
-    g.box(ax, ay, az, bx, by, bz, painter, matKey);
-  }
 }
 
 function transformPartHandle(srcHandle, newAssetId, mirrorX) {
@@ -351,45 +423,55 @@ function transformPartHandle(srcHandle, newAssetId, mirrorX) {
 }
 
 /**
- * Shared deck crown, dry rainwater scupper gutters, pierced ashlar balustrades,
- * stone side waterspouts, and wrought-iron harbor lanterns (y = 160..191).
+ * Shared deck crown with staggered flagstone paving (plane: 'xz'), subtle
+ * wheel-rut wear, raised travertine curbs, dry rainwater scupper gutters,
+ * crenellated balustrades, and bronze/terracotta-capped harbor lanterns.
  */
 function buildDeckAndBalustrades(g, P, lanternXs) {
-  // 12m cobbled ceremonial roadway deck (z = 32..223, y = 160..163 => 10.25m)
-  g.box(0, 160, 32, 255, 163, 223, P.cobbleDeck, 'stone');
+  // Base deck mass
+  g.box(0, 160, 32, 255, 162, 223, P.graniteSolid, 'stone');
+  // Staggered flagstone surface (y = 163, STRICTLY plane: 'xz')
+  g.box(0, 163, 32, 255, 163, 223, P.flagstoneXZ, 'ashlar');
+  // Subtle longitudinal wheel-rut wear tracks (z = 74..92 and z = 162..180)
+  g.box(0, 163, 74, 255, 163, 92, P.wheelRutXZ, 'stone');
+  g.box(0, 163, 162, 255, 163, 180, P.wheelRutXZ, 'stone');
+  // Warm travertine centerline spine slabs
+  g.box(0, 163, 122, 255, 163, 133, P.travertineWarm, 'ashlar');
 
-  // Raised curb walkways with recessed dry rainwater scupper gutters (z = 16..31 and z = 224..239)
-  g.box(0, 160, 16, 255, 167, 31, P.ashlarWarm, 'ashlar');
-  g.box(0, 160, 224, 255, 167, 239, P.ashlarWarm, 'ashlar');
+  // Raised dressed travertine curbs with recessed dry rainwater scupper gutters
+  g.box(0, 160, 16, 255, 167, 31, P.travertineWarm, 'ashlar');
+  g.box(0, 160, 224, 255, 167, 239, P.travertineWarm, 'ashlar');
   // Recessed dry gutter channels (zero static water)
   g.clearBox(0, 165, 25, 255, 167, 29);
   g.clearBox(0, 165, 226, 255, 167, 230);
 
   // Carved stone side waterspout scuppers projecting out at z = 8..16 and z = 239..247
   for (const sx of [64, 192]) {
-    g.box(sx - 3, 157, 8, sx + 3, 162, 16, P.ashlarTrim, 'ashlar');
+    g.box(sx - 3, 157, 8, sx + 3, 162, 16, P.travertineTrim, 'ashlar');
     g.clearBox(sx - 1, 160, 8, sx + 1, 162, 16);
-    g.box(sx - 3, 157, 239, sx + 3, 162, 247, P.ashlarTrim, 'ashlar');
+    g.box(sx - 3, 157, 239, sx + 3, 162, 247, P.travertineTrim, 'ashlar');
     g.clearBox(sx - 1, 160, 239, sx + 1, 162, 247);
   }
 
-  // Pierced ashlar balustrades (y = 168..183 => 11.5m)
-  g.box(0, 168, 16, 255, 171, 23, P.ashlarTrim, 'ashlar');
-  g.box(0, 180, 15, 255, 183, 24, P.ashlarTrim, 'ashlar');
-  g.box(0, 168, 232, 255, 171, 239, P.ashlarTrim, 'ashlar');
-  g.box(0, 180, 231, 255, 183, 240, P.ashlarTrim, 'ashlar');
-  for (let x = 8; x <= 248; x += 12) {
-    g.box(x - 2, 172, 17, x + 2, 179, 22, P.ashlarWarm, 'ashlar');
-    g.box(x - 2, 172, 233, x + 2, 179, 238, P.ashlarWarm, 'ashlar');
+  // Pierced travertine balustrades & crenellated coping (y = 168..183)
+  g.box(0, 168, 16, 255, 171, 23, P.travertineTrim, 'ashlar');
+  g.box(0, 180, 15, 255, 183, 24, P.travertineTrim, 'ashlar');
+  g.box(0, 168, 232, 255, 171, 239, P.travertineTrim, 'ashlar');
+  g.box(0, 180, 231, 255, 183, 240, P.travertineTrim, 'ashlar');
+  for (let x = 10; x <= 246; x += 18) {
+    g.box(x - 3, 172, 17, x + 3, 179, 22, P.travertineWarm, 'ashlar');
+    g.box(x - 3, 172, 233, x + 3, 179, 238, P.travertineWarm, 'ashlar');
   }
 
-  // Wrought-iron and brass harbor lanterns rising to y = 191 (12.0m local / +24.0m world)
+  // Bronze & terracotta-capped harbor lantern piers rising to y = 191 (12.0m local)
   for (const lx of lanternXs) {
     for (const lz of [19, 236]) {
-      g.box(lx - 4, 168, lz - 4, lx + 4, 184, lz + 4, P.ashlarTrim, 'ashlar');
-      g.box(lx - 1, 185, lz - 1, lx + 1, 186, lz + 1, P.ironDark, 'iron');
-      g.box(lx - 2, 187, lz - 2, lx + 2, 190, lz + 2, P.pal.lanternGlow, 'emissive_rune');
-      g.box(lx - 3, 191, lz - 3, lx + 3, 191, lz + 3, P.brassGold, 'brass');
+      g.box(lx - 4, 168, lz - 4, lx + 4, 182, lz + 4, P.travertineWarm, 'ashlar');
+      g.box(lx - 5, 183, lz - 5, lx + 5, 184, lz + 5, P.travertineTrim, 'ashlar');
+      g.box(lx - 2, 185, lz - 2, lx + 2, 186, lz + 2, P.ironDark, 'iron');
+      g.box(lx - 2, 187, lz - 2, lx + 2, 189, lz + 2, P.lanternGlow, 'emissive_rune');
+      g.box(lx - 3, 190, lz - 3, lx + 3, 190, lz + 3, P.brassGold, 'brass');
+      g.box(lx - 2, 191, lz - 2, lx + 2, 191, lz + 2, P.terracotta, 'tile');
     }
   }
 }
@@ -403,44 +485,93 @@ function buildWestAbutmentSpan(P, options) {
     materialKeys: MATERIAL_KEYS,
   });
 
-  // Solid west abutment pier (x = 0..55, z = 16..239)
-  paintMasonryBlock(g, 0, 0, 16, 55, 36, 239, P.wetBase, P.pal.wetBase, 'stone', 5);
-  paintMasonryBlock(g, 0, 37, 16, 55, 159, 239, P.stoneMain, P.pal.stoneMain, 'stone', 5);
+  // Solid west abutment pier core (x = 8..55, z = 16..239)
+  g.box(8, 0, 16, 55, 36, 239, P.basaltWetSolid, 'stone');
+  g.box(8, 37, 16, 55, 159, 239, P.graniteSolid, 'stone');
+
+  // Orthogonal XY front/rear skins on west abutment
+  g.box(8, 0, 236, 55, 36, 239, P.basaltXY, 'stone');
+  g.box(8, 0, 16, 55, 36, 19, P.basaltXY, 'stone');
+  g.box(8, 37, 236, 55, 159, 239, P.graniteXY, 'stone');
+  g.box(8, 37, 16, 55, 159, 19, P.graniteXY, 'stone');
+
+  // Orthogonal ZY SIDE (-X) abutment face (ZERO horizontal barcode stripes!)
+  g.box(6, 0, 16, 9, 36, 239, P.basaltZY, 'stone');
+  g.box(6, 37, 16, 9, 159, 239, P.graniteZY, 'stone');
+  // Subtle coastal moss band on stepped basalt plinth shelf
+  g.box(5, 37, 36, 7, 40, 82, P.mossAccent, 'foliage');
+  g.box(5, 37, 174, 7, 40, 218, P.mossAccent, 'foliage');
+
+  // Travertine stringcourses tying side abutment to front/rear
+  g.box(4, 36, 14, 55, 41, 241, P.travertineTrim, 'ashlar');
+  g.box(4, 154, 14, 55, 159, 241, P.travertineTrim, 'ashlar');
+
+  // Two stepped wing buttresses on SIDE (-X) abutment face (projecting to x = 0)
+  for (const bz of [56, 200]) {
+    g.box(0, 0, bz - 16, 6, 40, bz + 16, P.basaltZY, 'stone');
+    g.box(0, 41, bz - 17, 6, 45, bz + 17, P.travertineTrim, 'ashlar');
+    g.box(2, 46, bz - 14, 6, 108, bz + 14, P.graniteZY, 'stone');
+    g.box(2, 109, bz - 15, 6, 113, bz + 15, P.travertineTrim, 'ashlar');
+    g.box(4, 114, bz - 11, 6, 153, bz + 11, P.travertineWarm, 'ashlar');
+  }
+
+  // Centered recessed arched relief niche on SIDE (-X) abutment face
+  g.clearBox(6, 56, 108, 12, 132, 148);
+  g.box(10, 56, 108, 12, 132, 148, P.basaltZY, 'stone');
+  // Travertine pilasters & arch frame flanking niche
+  g.box(4, 52, 100, 7, 132, 107, P.travertineTrim, 'ashlar');
+  g.box(4, 52, 149, 7, 132, 156, P.travertineTrim, 'ashlar');
+  g.box(4, 133, 98, 7, 140, 158, P.travertineTrim, 'ashlar');
+  // Terracotta tympanum accent + small bronze harbor emblem inside niche
+  g.box(8, 112, 112, 10, 128, 144, P.terracotta, 'tile');
+  g.box(8, 80, 120, 10, 102, 136, P.brassGold, 'brass');
+  g.box(4, 48, 98, 8, 53, 158, P.travertineWarm, 'ashlar');
+
+  // Alternating warm travertine corner quoins on SIDE (-X) edges
+  for (let y = 46; y < 150; y += 16) {
+    const extZ = Math.floor(y / 16) % 2 === 0 ? 12 : 7;
+    g.box(4, y, 16, 10, y + 9, 16 + extZ, P.travertineTrim, 'ashlar');
+    g.box(4, y, 239 - extZ, 10, y + 9, 239, P.travertineTrim, 'ashlar');
+  }
+
   // Inner pier half at x = 224..255
-  paintMasonryBlock(g, 224, 0, 16, 255, 36, 239, P.wetBase, P.pal.wetBase, 'stone', 4);
-  paintMasonryBlock(g, 224, 37, 16, 255, 159, 239, P.stoneMain, P.pal.stoneMain, 'stone', 4);
+  g.box(224, 0, 16, 255, 36, 239, P.basaltZY, 'stone');
+  g.box(224, 37, 16, 255, 159, 239, P.graniteZY, 'stone');
 
   // Flanking flood arch spandrel (x = 56..223, clear span 10.5m, springY = 64, radius = 84 => crown = 148 = 9.25m)
   const archCx = 140;
   const springY = 64;
   const archR = 84;
   const archR2 = archR * archR;
-  paintMasonryBlock(g, 56, 148, 16, 223, 159, 239, P.stoneMain, P.pal.stoneMain, 'stone', 4);
+  g.box(56, 148, 16, 223, 159, 239, P.graniteXY, 'stone');
   for (let x = 56; x <= 223; x += 1) {
     const dx = x - archCx;
     const archY = springY + Math.ceil(Math.sqrt(Math.max(0, archR2 - dx * dx)));
     if (archY <= 147) {
-      g.box(x, archY, 16, x, 147, 22, P.stoneMain, 'stone');
-      g.box(x, archY, 233, x, 147, 239, P.stoneMain, 'stone');
-      g.box(x, archY, 23, x, Math.min(147, archY + 4), 232, P.stoneMain, 'stone');
+      g.box(x, archY, 16, x, 147, 22, P.graniteSolid, 'stone');
+      g.box(x, archY, 233, x, 147, 239, P.graniteSolid, 'stone');
+      g.box(x, archY, 23, x, Math.min(147, archY + 4), 232, P.basaltWetSolid, 'stone');
       if (archY + 5 <= 147) {
-        g.box(x, archY + 5, 23, x, 147, 232, P.pal.stoneMain, 'stone');
+        g.box(x, archY + 5, 23, x, 147, 232, P.graniteSolid, 'stone');
       }
     }
   }
 
-  // Pointed starling cutwater prow on inner pier (x = 224..255, z = 0..15 and 240..255)
-  for (let step = 0; step < 16; step += 1) {
-    const xStart = 224 + step * 2;
-    const zSouth = 240 + step;
-    const zNorth = 15 - step;
-    g.box(xStart, 0, zSouth, 255, 36, zSouth, P.wetBase, 'stone');
-    g.box(xStart, 37, zSouth, 255, 92, zSouth, P.stoneMain, 'stone');
-    g.box(xStart, 93, zSouth, 255, 98, zSouth, P.ashlarTrim, 'ashlar');
-    g.box(xStart, 0, zNorth, 255, 36, zNorth, P.wetBase, 'stone');
-    g.box(xStart, 37, zNorth, 255, 92, zNorth, P.stoneMain, 'stone');
-    g.box(xStart, 93, zNorth, 255, 98, zNorth, P.ashlarTrim, 'ashlar');
+  // Stepped orthogonal starling cutwater prow on inner pier (x = 224..255)
+  for (let tier = 0; tier < 4; tier += 1) {
+    const x0 = 224 + tier * 8;
+    const zSouth = 240 + tier * 4;
+    const zNorth = 15 - tier * 4;
+    g.box(x0, 0, zSouth, 255, 36, zSouth + 3, P.basaltWetSolid, 'stone');
+    g.box(x0, 37, zSouth, 255, 92, zSouth + 3, P.graniteSolid, 'stone');
+    g.box(x0, 93, zSouth, 255, 98, zSouth + 3, P.travertineTrim, 'ashlar');
+    g.box(x0, 0, zNorth - 3, 255, 36, zNorth, P.basaltWetSolid, 'stone');
+    g.box(x0, 37, zNorth - 3, 255, 92, zNorth, P.graniteSolid, 'stone');
+    g.box(x0, 93, zNorth - 3, 255, 98, zNorth, P.travertineTrim, 'ashlar');
   }
+  // Moss accents on cutwater ledges
+  g.box(236, 37, 244, 255, 40, 247, P.mossAccent, 'foliage');
+  g.box(236, 37, 8, 255, 40, 11, P.mossAccent, 'foliage');
 
   // ArchitecturalRelief arch rings and stepped piers on north & south faces
   const frontRaw = wallFrame(g, 'front', 239);
@@ -454,9 +585,9 @@ function buildWestAbutmentSpan(P, options) {
     radius: archR,
     thickness: 8,
     depth: 5,
-    stone: P.ashlarWarm,
+    stone: P.travertineWarm,
     joint: P.pal.mortarDark,
-    key: P.ashlarTrim,
+    key: P.terracotta,
   });
   archRing(stampRear, {
     center: archCx,
@@ -464,12 +595,12 @@ function buildWestAbutmentSpan(P, options) {
     radius: archR,
     thickness: 8,
     depth: 5,
-    stone: P.ashlarWarm,
+    stone: P.travertineWarm,
     joint: P.pal.mortarDark,
-    key: P.ashlarTrim,
+    key: P.terracotta,
   });
-  steppedPier(stampFront, { center: 28, base: 0, spring: 148, half: 14, stone: P.stoneMain, trim: P.ashlarTrim });
-  steppedPier(stampRear, { center: 28, base: 0, spring: 148, half: 14, stone: P.stoneMain, trim: P.ashlarTrim });
+  steppedPier(stampFront, { center: 28, base: 0, spring: 148, half: 14, stone: P.graniteSolid, trim: P.travertineTrim });
+  steppedPier(stampRear, { center: 28, base: 0, spring: 148, half: 14, stone: P.graniteSolid, trim: P.travertineTrim });
 
   buildDeckAndBalustrades(g, P, [28, 240]);
 
@@ -483,7 +614,7 @@ function buildWestAbutmentSpan(P, options) {
 /**
  * Central Grand Navigational Arch West Half (256 x 192 x 256 => 16m W x 12m H x 16m D).
  * Paired with its X-mirrored east half to form a wide 28m central navigational arch
- * with crown clearance >= 9.0m (exceeding 8.5m navClearanceYM).
+ * with crown clearance 9.25m (exceeding 8.5m navClearanceYM).
  */
 function buildCenterNavArchHalf(P, options) {
   const g = new VoxelCraftGrid(256, 192, 256, {
@@ -492,50 +623,51 @@ function buildCenterNavArchHalf(P, options) {
   });
 
   // West pier half (x = 0..31, z = 16..239)
-  paintMasonryBlock(g, 0, 0, 16, 31, 36, 239, P.wetBase, P.pal.wetBase, 'stone', 4);
-  paintMasonryBlock(g, 0, 37, 16, 31, 159, 239, P.stoneMain, P.pal.stoneMain, 'stone', 4);
+  g.box(0, 0, 16, 31, 36, 239, P.basaltZY, 'stone');
+  g.box(0, 37, 16, 31, 159, 239, P.graniteZY, 'stone');
 
-  // Starling cutwater completion on west pier (x = 0..31)
-  for (let step = 0; step < 16; step += 1) {
-    const xEnd = 31 - step * 2;
-    const zSouth = 240 + step;
-    const zNorth = 15 - step;
-    g.box(0, 0, zSouth, xEnd, 36, zSouth, P.wetBase, 'stone');
-    g.box(0, 37, zSouth, xEnd, 92, zSouth, P.stoneMain, 'stone');
-    g.box(0, 93, zSouth, xEnd, 98, zSouth, P.ashlarTrim, 'ashlar');
-    g.box(0, 0, zNorth, xEnd, 36, zNorth, P.wetBase, 'stone');
-    g.box(0, 37, zNorth, xEnd, 92, zNorth, P.stoneMain, 'stone');
-    g.box(0, 93, zNorth, xEnd, 98, zNorth, P.ashlarTrim, 'ashlar');
+  // Orthogonal stepped starling cutwater completion on west pier
+  for (let tier = 0; tier < 4; tier += 1) {
+    const xEnd = 31 - tier * 8;
+    const zSouth = 240 + tier * 4;
+    const zNorth = 15 - tier * 4;
+    g.box(0, 0, zSouth, xEnd, 36, zSouth + 3, P.basaltWetSolid, 'stone');
+    g.box(0, 37, zSouth, xEnd, 92, zSouth + 3, P.graniteSolid, 'stone');
+    g.box(0, 93, zSouth, xEnd, 98, zSouth + 3, P.travertineTrim, 'ashlar');
+    g.box(0, 0, zNorth - 3, xEnd, 36, zNorth, P.basaltWetSolid, 'stone');
+    g.box(0, 37, zNorth - 3, xEnd, 92, zNorth, P.graniteSolid, 'stone');
+    g.box(0, 93, zNorth - 3, xEnd, 98, zNorth, P.travertineTrim, 'ashlar');
   }
 
-  // Sweeping elliptical central navigational arch (half-span x = 32..255 => 14m half-span, 28m full span;
-  // springY = 56 (3.5m), rise = 92 (5.75m) => crown = 148 (9.25m >= 8.5m navClearanceYM))
+  // Sweeping elliptical central navigational arch (28m full span, crown 9.25m)
   const rx = 224;
   const ry = 92;
   const springY = 56;
-  paintMasonryBlock(g, 32, 148, 16, 255, 159, 239, P.stoneMain, P.pal.stoneMain, 'stone', 4);
+  g.box(32, 148, 16, 255, 159, 239, P.graniteXY, 'stone');
 
   for (let x = 32; x <= 255; x += 1) {
     const t = (255 - x) / rx;
     const archY = springY + Math.ceil(ry * Math.sqrt(Math.max(0, 1 - t * t)));
     if (archY <= 147) {
-      g.box(x, archY, 16, x, 147, 22, P.stoneMain, 'stone');
-      g.box(x, archY, 233, x, 147, 239, P.stoneMain, 'stone');
-      g.box(x, archY, 23, x, Math.min(147, archY + 4), 232, P.stoneMain, 'stone');
+      g.box(x, archY, 16, x, 147, 22, P.graniteSolid, 'stone');
+      g.box(x, archY, 233, x, 147, 239, P.graniteSolid, 'stone');
+      g.box(x, archY, 23, x, Math.min(147, archY + 4), 232, P.basaltWetSolid, 'stone');
       if (archY + 5 <= 147) {
-        g.box(x, archY + 5, 23, x, 147, 232, P.pal.stoneMain, 'stone');
+        g.box(x, archY + 5, 23, x, 147, 232, P.graniteSolid, 'stone');
       }
-      // Dressed limestone voussoir trim along the arch intrados
-      g.box(x, Math.max(springY, archY - 4), 14, x, Math.min(152, archY + 4), 18, P.ashlarWarm, 'ashlar');
-      g.box(x, Math.max(springY, archY - 4), 237, x, Math.min(152, archY + 4), 241, P.ashlarWarm, 'ashlar');
+      // Dressed warm travertine voussoir trim along arch intrados (offset proud by 2 voxels, zero z-fighting)
+      g.box(x, Math.max(springY, archY - 4), 14, x, Math.min(152, archY + 4), 15, P.travertineWarm, 'ashlar');
+      g.box(x, Math.max(springY, archY - 4), 240, x, Math.min(152, archY + 4), 241, P.travertineWarm, 'ashlar');
     }
   }
 
-  // Relief keystone and spandrel cornice trim
-  g.box(248, 142, 13, 255, 157, 18, P.ashlarTrim, 'ashlar');
-  g.box(248, 142, 237, 255, 157, 242, P.ashlarTrim, 'ashlar');
-  g.box(0, 156, 13, 255, 160, 18, P.ashlarTrim, 'ashlar');
-  g.box(0, 156, 237, 255, 160, 242, P.ashlarTrim, 'ashlar');
+  // Relief keystone with terracotta & brass boss, plus continuous travertine cornice
+  g.box(246, 142, 12, 255, 158, 15, P.travertineTrim, 'ashlar');
+  g.box(246, 142, 240, 255, 158, 243, P.travertineTrim, 'ashlar');
+  g.box(249, 146, 11, 255, 154, 12, P.terracotta, 'tile');
+  g.box(249, 146, 243, 255, 154, 244, P.brassGold, 'brass');
+  g.box(0, 156, 13, 255, 160, 15, P.travertineTrim, 'ashlar');
+  g.box(0, 156, 240, 255, 160, 242, P.travertineTrim, 'ashlar');
 
   buildDeckAndBalustrades(g, P, [128, 248]);
 
@@ -707,6 +839,8 @@ export function buildVisual(ctx = {}) {
     object3D,
     parts,
     bounds: assembledBounds,
+    plinth,
+    slopeBearing,
     stats: Object.freeze({
       vertexCount: totalVertices,
       triangleCount: totalTriangles,
@@ -746,6 +880,8 @@ export const entry = Object.freeze({
   entryId,
   category,
   bounds,
+  plinth,
+  slopeBearing,
   buildingMeta,
   roomKit,
   fluidContainers,

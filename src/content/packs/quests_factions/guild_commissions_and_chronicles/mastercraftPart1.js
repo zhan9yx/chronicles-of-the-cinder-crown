@@ -1461,7 +1461,7 @@ function buildSpringTeaFirstPluck(id, ctx) {
     g.set(15 + k * 3, 8, 56, M.paperRed, 1);
   }
 
-  return finalizeChronicle(id, g, ctx);
+  return finalizeChronicle(id, __w25bTagGrid(g, __W25B_TEA_RULES), ctx);
 }
 
 // 15. c8_chr_oak_wine_cask_charter — 橡木酒桶约 (陈酿橡木酒桶箍制订单组)
@@ -2153,7 +2153,7 @@ function buildPorcelainVoyagePact(id, ctx) {
   // Bay 4 (front-right): Rolled maritime cargo insurance policy sealed with red wax (海商保单卷)
   sculptScrollRoll(g, 53, 78, 22, 49, 3.2, M.parchment, M.brass, M.waxCrimson);
 
-  return finalizeChronicle(id, g, ctx);
+  return finalizeChronicle(id, __w25bTagGrid(g, __W25B_PORC_RULES), ctx);
 }
 
 // 24. c8_chr_heirloom_seed_swap — 良种互换单 (百谷传家良种互换陶罐组)
@@ -2277,72 +2277,74 @@ export const CHRONICLE_PART1_BUILDERS = Object.freeze({
   c8_chr_heirloom_seed_swap: { vs: 0.006, span: [78, 64, 53], build: buildHeirloomSeedSwap },
 });
 
-function __w23cOrig_upgradeChronicleMastercraftEntry(entry) {
+export function upgradeChronicleMastercraftEntry(entry) {
   const spec = CHRONICLE_PART1_BUILDERS[entry.id];
   if (!spec) return entry;
   return upgrade(entry, spec.build, spec.vs, spec.span);
 }
 
 
-function __w23cRemapMatte(res, semanticKey) {
-  if (!res || typeof res !== 'object' || !semanticKey) return res;
-  const remapKey = (k) => (k === 'matte_voxel' || k === '' ? semanticKey : k);
-  if (Array.isArray(res.materialKeys)) {
-    res.materialKeys = res.materialKeys.map(remapKey);
+
+
+function __w25bClassifyColor(rgb, rules) {
+  const r = (rgb >> 16) & 255;
+  const g = (rgb >> 8) & 255;
+  const b = rgb & 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  const s = max === 0 ? 0 : d / max;
+  const v = max / 255;
+  let h = 0;
+  if (d > 0) {
+    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+    else if (max === g) h = ((b - r) / d + 2) * 60;
+    else h = ((r - g) / d + 4) * 60;
   }
-  if (res.meta && Array.isArray(res.meta.materialKeys)) {
-    res.meta.materialKeys = res.meta.materialKeys.map(remapKey);
+  for (const rule of rules) {
+    if (rule(r, g, b, h, s, v)) return rule.key;
   }
-  const bufs = res.object3D?.buffers || res.buffers || [];
-  for (const buf of bufs) {
-    if (buf && (buf.materialKey === 'matte_voxel' || buf.materialKey === '')) {
-      buf.materialKey = semanticKey;
-    }
-    if (buf && (buf.material === 'matte_voxel' || buf.material === '')) {
-      buf.material = semanticKey;
-    }
-  }
-  const visit = (n) => {
-    if (!n) return;
-    if (n.isMesh && n.material) {
-      const patchMat = (m) => {
-        if (!m) return;
-        if (m.userData && (m.userData.materialKey === 'matte_voxel' || !m.userData.materialKey)) {
-          m.userData.materialKey = semanticKey;
-        }
-        if (m.name === 'matte_voxel' || m.name === '') {
-          m.name = semanticKey;
-        }
-      };
-      if (Array.isArray(n.material)) n.material.forEach(patchMat);
-      else patchMat(n.material);
-    }
-    if (Array.isArray(n.children)) n.children.forEach(visit);
+  return rules.fallback;
+}
+function __w25bTagGrid(gridObj, rules) {
+  if (!gridObj || !gridObj.cells || !Array.isArray(gridObj.materialKeys)) return gridObj;
+  const newKeys = [];
+  const keyToId = new Map();
+  const getId = (k) => {
+    if (keyToId.has(k)) return keyToId.get(k);
+    newKeys.push(k);
+    const id = newKeys.length;
+    keyToId.set(k, id);
+    return id;
   };
-  visit(res.object3D || res.mesh || res.group);
-  return res;
-}
-
-
-const __W23C_SEMANTIC_MAP = {"c8_chr_porcelain_voyage_pact":"glazed_ceramic","c8_chr_spring_tea_first_pluck":"foliage_leaf"};
-export function upgradeChronicleMastercraftEntry(entry, ...rest) {
-  const __w23cId = typeof entry === 'string' ? entry : (entry && entry.id); const __w23cKey = __w23cId ? __W23C_SEMANTIC_MAP[__w23cId] : null;
-  const __w23cRes = __w23cOrig_upgradeChronicleMastercraftEntry(entry, ...rest);
-  if (!__w23cKey) return __w23cRes;
-  if (__w23cRes && typeof __w23cRes === 'object') {
-    const __out = { ...__w23cRes };
-    if (typeof __w23cRes.buildVisual === 'function') {
-      const __origBv = __w23cRes.buildVisual.bind(__w23cRes);
-      __out.buildVisual = (...args) => __w23cRemapMatte(__origBv(...args), __w23cKey);
-    }
-    if (typeof __w23cRes.build === 'function') {
-      const __origB = __w23cRes.build.bind(__w23cRes);
-      __out.build = (...args) => __w23cRemapMatte(__origB(...args), __w23cKey);
-    }
-    if (Array.isArray(__w23cRes.materialKeys)) {
-      __out.materialKeys = __w23cRes.materialKeys.map((k) => (k === 'matte_voxel' || k === '' ? __w23cKey : k));
-    }
-    return Object.isFrozen(__w23cRes) ? Object.freeze(__w23cRemapMatte(__out, __w23cKey)) : __w23cRemapMatte(__out, __w23cKey);
+  const cells = gridObj.cells;
+  for (let i = 0; i < cells.length; i++) {
+    const val = cells[i];
+    if (val === 0) continue;
+    const rgb = val & 0xffffff;
+    const key = __w25bClassifyColor(rgb, rules);
+    const mid = getId(key);
+    cells[i] = (((mid & 0xff) << 24) | rgb) >>> 0;
   }
-  return __w23cRes;
+  gridObj.materialKeys = newKeys.length > 0 ? newKeys : [rules.fallback];
+  gridObj._matIndexByKey = new Map(gridObj.materialKeys.map((k, idx) => [k, idx + 1]));
+  return gridObj;
 }
+function __w25bRule(key, fn) { fn.key = key; return fn; }
+
+const __W25B_TEA_RULES = (() => {
+  const rules = [
+    __w25bRule('foliage', (r,g,b,h,s,v) => h >= 72 && h <= 165 && s > 0.22),
+    __w25bRule('fabric', (r,g,b,h,s,v) => (h <= 18 || h >= 335) && s > 0.40),
+    __w25bRule('glaze', (r,g,b,h,s,v) => (v > 0.72 && s < 0.20) || (h >= 150 && h <= 200 && s < 0.35)),
+    __w25bRule('brass', (r,g,b,h,s,v) => h >= 34 && h <= 56 && s > 0.42 && v > 0.45),
+    __w25bRule('stone', (r,g,b,h,s,v) => s < 0.16 && v < 0.42),
+  ]; rules.fallback = 'timber'; return rules;
+})();
+const __W25B_PORC_RULES = (() => {
+  const rules = [
+    __w25bRule('fabric', (r,g,b,h,s,v) => (h <= 18 || h >= 335) && s > 0.38),
+    __w25bRule('glaze', (r,g,b,h,s,v) => (v > 0.72 && s < 0.22) || (h >= 155 && h <= 245 && s > 0.18)),
+    __w25bRule('iron', (r,g,b,h,s,v) => v < 0.26 && s < 0.24),
+  ]; rules.fallback = 'timber'; return rules;
+})();

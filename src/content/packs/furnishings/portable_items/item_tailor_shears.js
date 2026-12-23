@@ -3,6 +3,8 @@
  * Portable Hard-Goods Prop (PI5-W4): 精钢裁缝大剪 (pi_item_tailor_shears)
  *
  * Micro-voxel hard-goods asset built via VoxelCraftGrid + buildCraftAssetHandle.
+ * Reworked at finer pitch (0.004m) with cleanly tapered overlapping sharp blades,
+ * ergonomic asymmetric finger/thumb bows, curved shanks, and a flush rounded brass pivot rivet.
  * Zero fabric/drape/flora/water geometry; grounded flush at y = 0.
  */
 
@@ -10,113 +12,194 @@ import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../core/VoxelCra
 import { paint } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export const ASSET_ID = 'pi_item_tailor_shears';
-export const VOXEL_SIZE_M = 0.008;
+export const VOXEL_SIZE_M = 0.004;
 
 export const ATOMIC_SPEC = Object.freeze({
   version: 1,
   item: Object.freeze({
     tags: Object.freeze(['tailor_shears']),
     mounts: Object.freeze([
-      Object.freeze({ kind: 'surface', at: Object.freeze([0, 0, 0]), sizeM: Object.freeze([0.192, 0.048, 0.128]) }),
+      Object.freeze({ kind: 'surface', at: Object.freeze([0, 0, 0]), sizeM: Object.freeze([0.192, 0.028, 0.128]) }),
     ]),
   }),
 });
 
+function plotDisc(grid, cx, cz, y, r, color, mat) {
+  const minX = Math.floor(cx - r);
+  const maxX = Math.ceil(cx + r);
+  const minZ = Math.floor(cz - r);
+  const maxZ = Math.ceil(cz + r);
+  for (let z = minZ; z <= maxZ; z++) {
+    for (let x = minX; x <= maxX; x++) {
+      if (Math.hypot(x - cx, z - cz) <= r) {
+        grid.set(x, y, z, color, mat);
+      }
+    }
+  }
+}
+
+function drawShank(grid, x0, z0, x1, z1, yLo, yHi, halfW, colorDark, colorTop, mat) {
+  const steps = Math.ceil(Math.hypot(x1 - x0, z1 - z0) * 2.5);
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const px = x0 + (x1 - x0) * t;
+    const pz = z0 + (z1 - z0) * t;
+    const w = halfW * (1 - 0.18 * t);
+    for (let y = yLo; y <= yHi; y++) {
+      const col = y === yHi ? colorTop : colorDark;
+      const minX = Math.floor(px - w);
+      const maxX = Math.ceil(px + w);
+      const minZ = Math.floor(pz - w);
+      const maxZ = Math.ceil(pz + w);
+      for (let z = minZ; z <= maxZ; z++) {
+        for (let x = minX; x <= maxX; x++) {
+          if (Math.hypot(x - px, z - pz) <= w) {
+            // Chamfer top outer edge subtly for rounded forged iron feel
+            if (y === yHi && Math.hypot(x - px, z - pz) > w * 0.72) continue;
+            grid.set(x, y, z, col, mat);
+          }
+        }
+      }
+    }
+  }
+}
+
 export function buildVisual(ctx = {}) {
-  const grid = _w7CraftPaint(new VoxelCraftGrid(24, 6, 16, {
+  const safeCtx = ctx && typeof ctx === 'object' ? ctx : {};
+  const W = 48; // 0.192m length
+  const H = 7;  // 0.028m max height (low-profile pivot rivet)
+  const D = 32; // 0.128m width
+
+  const grid = _w7CraftPaint(new VoxelCraftGrid(W, H, D, {
     voxelSizeMeters: VOXEL_SIZE_M,
     materialKeys: ['forged_metal', 'metal', 'iron', 'brass'],
   }));
 
-  // Lower blade (y = 0..1): solid 6-connected tapered steel blade from shank (x = 9) to tip (x = 23)
-  let prevLoZ = 8;
-  for (let x = 9; x <= 23; x++) {
-    const t = (x - 9) / 14;
-    const zc = 7.7 + t * 2.6;
-    const halfW = (1 - t) * 1.55 + 0.65;
-    const z0 = Math.max(0, Math.round(zc - halfW));
-    const z1 = Math.min(15, Math.round(zc + halfW));
-    const bridgeLo = Math.min(z0, prevLoZ);
-    const bridgeHi = Math.max(z1, prevLoZ);
-    for (let z = bridgeLo; z <= bridgeHi; z++) {
-      const isSpine = z >= zc;
-      const inTip = x >= 22;
-      if (inTip && Math.abs(z - Math.round(zc)) > 0) continue;
-      grid.set(x, 0, z, isSpine ? 0x9aa4ae : 0xd9e1e8, 'forged_metal');
-      if (!inTip && (z >= zc - 0.8 || z === Math.round(zc))) {
-        grid.set(x, 1, z, isSpine ? 0xb2bcc6 : 0xe3ebf2, 'metal');
+  const pivX = 22.0;
+  const pivZ = 16.0;
+
+  // 1. Lower forged steel blade (y = 0..2), 6-connected smooth taper resting flush on ground
+  let prevLoEdge = Math.round(pivZ + 0.2);
+  for (let x = 20; x <= 46; x++) {
+    const t = (x - 20) / 26;
+    const zEdge = pivZ + 0.1 + t * 4.2;
+    const width = Math.pow(1 - t, 0.85) * 4.4 + (1 - t) * 0.4 + 0.75;
+    const zBack = zEdge + width;
+    const zMin = Math.max(0, Math.min(prevLoEdge, Math.floor(zEdge)));
+    const zMax = Math.min(D - 1, Math.ceil(zBack));
+    for (let z = zMin; z <= zMax; z++) {
+      if (z < Math.min(prevLoEdge, zEdge) - 0.1 || z > zBack + 0.1) continue;
+      // Only include the prevLoEdge bridge voxel if needed for strict 6-connectivity
+      if (z < Math.floor(zEdge) && z !== prevLoEdge) continue;
+      const frac = width > 0.05 ? Math.max(0, (z - zEdge) / width) : 0;
+      const isEdge = frac < 0.36;
+      const colLo = isEdge ? 0xd2dce5 : 0x8f9aa5;
+      const colMid = isEdge ? 0xe6eef5 : 0xa5b0ba;
+      grid.set(x, 0, z, colLo, 'forged_metal');
+      if (x <= 43 || isEdge) {
+        grid.set(x, 1, z, colMid, isEdge ? 'metal' : 'forged_metal');
+      }
+      if (x <= 35 && frac >= 0.46) {
+        grid.set(x, 2, z, 0xb5c0ca, 'forged_metal');
       }
     }
-    prevLoZ = Math.round(zc);
+    prevLoEdge = Math.max(0, Math.min(D - 1, Math.floor(zEdge)));
   }
 
-  // Upper blade (y = 1..2): crosses at pivot (x = 12, z = 8) to solid tip (x = 23)
-  let prevHiZ = 8;
-  for (let x = 9; x <= 23; x++) {
-    const t = (x - 9) / 14;
-    const zc = 8.3 - t * 2.6;
-    const halfW = (1 - t) * 1.55 + 0.65;
-    const z0 = Math.max(0, Math.round(zc - halfW));
-    const z1 = Math.min(15, Math.round(zc + halfW));
-    const bridgeLo = Math.min(z0, prevHiZ);
-    const bridgeHi = Math.max(z1, prevHiZ);
-    for (let z = bridgeLo; z <= bridgeHi; z++) {
-      const isSpine = z <= zc;
-      const inTip = x >= 22;
-      if (inTip && Math.abs(z - Math.round(zc)) > 0) continue;
-      grid.set(x, 1, z, isSpine ? 0xa5afb8 : 0xe5edf5, 'forged_metal');
-      if (!inTip && (z <= zc + 0.8 || z === Math.round(zc))) {
-        grid.set(x, 2, z, isSpine ? 0xc0cad4 : 0xf0f6fc, 'metal');
+  // 2. Upper forged steel blade (y = 2..4), 6-connected smooth taper crossing cleanly over pivot
+  let prevHiEdge = Math.round(pivZ - 0.2);
+  for (let x = 20; x <= 46; x++) {
+    const t = (x - 20) / 26;
+    const zEdge = pivZ - 0.1 - t * 4.2;
+    const width = Math.pow(1 - t, 0.85) * 4.4 + (1 - t) * 0.4 + 0.75;
+    const zBack = zEdge - width;
+    const zMin = Math.max(0, Math.floor(zBack));
+    const zMax = Math.min(D - 1, Math.max(prevHiEdge, Math.ceil(zEdge)));
+    for (let z = zMin; z <= zMax; z++) {
+      if (z > Math.max(prevHiEdge, zEdge) + 0.1 || z < zBack - 0.1) continue;
+      if (z > Math.ceil(zEdge) && z !== prevHiEdge) continue;
+      const frac = width > 0.05 ? Math.max(0, (zEdge - z) / width) : 0;
+      const isEdge = frac < 0.36;
+      const colLo = isEdge ? 0xe0e8f0 : 0x9ca7b2;
+      const colTop = isEdge ? 0xf4f8fc : 0xbac5d0;
+      grid.set(x, 2, z, colLo, isEdge ? 'metal' : 'forged_metal');
+      if (x <= 43 || isEdge) {
+        grid.set(x, 3, z, colTop, isEdge ? 'metal' : 'forged_metal');
+      }
+      if (x <= 34 && frac >= 0.45 && z <= zEdge - 0.4) {
+        grid.set(x, 4, z, 0xc6d1db, 'forged_metal');
       }
     }
-    prevHiZ = Math.round(zc);
+    prevHiEdge = Math.max(0, Math.min(D - 1, Math.ceil(zEdge)));
   }
 
-  // Raised brass pivot bolt & nut at crossing (x = 11..13, z = 7..9, y = 0..4)
-  for (let y = 0; y <= 4; y++) {
-    for (let z = 7; z <= 9; z++) {
-      for (let x = 11; x <= 13; x++) {
-        if (Math.hypot(x - 12, z - 8) <= (y === 4 ? 0.9 : 1.25)) {
-          grid.set(x, y, z, y === 4 ? 0xf0c754 : 0xc9982c, 'brass');
+  // 3. Pivot boss collar (forged dark iron shoulder bridging both shanks & blades)
+  for (let y = 0; y <= 3; y++) {
+    plotDisc(grid, pivX, pivZ, y, y === 3 ? 2.6 : 3.0, y === 3 ? 0x4b525c : 0x383e46, 'iron');
+  }
+
+  // 4. Flush rounded brass pivot rivet (low-profile domed disc, NOT a stubby pyramid)
+  plotDisc(grid, pivX, pivZ, 4, 2.3, 0xc9962a, 'brass');
+  plotDisc(grid, pivX, pivZ, 5, 1.5, 0xebbf4e, 'brass');
+  // Subtle recessed slot across rivet head for crisp micro-hardware detail
+  grid.set(Math.round(pivX) - 1, 5, Math.round(pivZ), 0x8d6718, 'brass');
+  grid.set(Math.round(pivX) + 1, 5, Math.round(pivZ), 0x8d6718, 'brass');
+  // Underside brass rivet washer flush at y = 0
+  plotDisc(grid, pivX, pivZ, 0, 2.0, 0xb88924, 'brass');
+
+  // 5. Large ergonomic oval finger bow (blackened iron, offset toward +Z rear handle)
+  const fCx = 9.0;
+  const fCz = 22.8;
+  const fRx = 7.4;
+  const fRz = 6.2;
+  for (let z = 0; z < D; z++) {
+    for (let x = 0; x < W; x++) {
+      const nx = (x - fCx) / fRx;
+      const nz = (z - fCz) / fRz;
+      const d = Math.hypot(nx, nz);
+      if (d <= 1.0 && d >= 0.62) {
+        // Beveled 4-layer ergonomic rounded handle cross-section (y = 0..3)
+        grid.set(x, 0, z, 0x26292f, 'iron');
+        grid.set(x, 1, z, 0x343942, 'iron');
+        grid.set(x, 2, z, 0x3f454f, 'iron');
+        if (d <= 0.90 && d >= 0.70) {
+          grid.set(x, 3, z, 0x4c535e, 'iron');
         }
       }
     }
   }
 
-  // Large oval finger bow (blackened iron, x = 0..9, z = 8..15, y = 0..2)
-  for (let z = 8; z <= 15; z++) {
-    for (let x = 0; x <= 9; x++) {
-      const nx = (x - 4.5) / 4.4;
-      const nz = (z - 11.6) / 3.3;
+  // 6. Smaller round thumb bow (blackened iron, offset toward -Z)
+  const tCx = 11.2;
+  const tCz = 8.4;
+  const tRx = 5.6;
+  const tRz = 5.2;
+  for (let z = 0; z < D; z++) {
+    for (let x = 0; x < W; x++) {
+      const nx = (x - tCx) / tRx;
+      const nz = (z - tCz) / tRz;
       const d = Math.hypot(nx, nz);
-      if (d <= 1.0 && d >= 0.52) {
-        grid.set(x, 0, z, 0x2a2d33, 'iron');
-        grid.set(x, 1, z, 0x393e46, 'iron');
-        if (d <= 0.88 && d >= 0.62) grid.set(x, 2, z, 0x484e57, 'iron');
+      if (d <= 1.0 && d >= 0.56) {
+        grid.set(x, 0, z, 0x26292f, 'iron');
+        grid.set(x, 1, z, 0x343942, 'iron');
+        grid.set(x, 2, z, 0x3f454f, 'iron');
+        if (d <= 0.89 && d >= 0.66) {
+          grid.set(x, 3, z, 0x4c535e, 'iron');
+        }
       }
     }
   }
 
-  // Smaller round thumb bow (blackened iron, x = 2..9, z = 0..7, y = 0..2)
-  for (let z = 0; z <= 7; z++) {
-    for (let x = 2; x <= 9; x++) {
-      const nx = (x - 5.5) / 3.4;
-      const nz = (z - 3.6) / 3.2;
-      const d = Math.hypot(nx, nz);
-      if (d <= 1.0 && d >= 0.48) {
-        grid.set(x, 0, z, 0x2a2d33, 'iron');
-        grid.set(x, 1, z, 0x393e46, 'iron');
-        if (d <= 0.88 && d >= 0.6) grid.set(x, 2, z, 0x484e57, 'iron');
-      }
-    }
-  }
+  // 7. Smooth curved blackened-iron shanks connecting bows cleanly into pivot boss
+  drawShank(grid, 15.2, 20.5, pivX - 1.0, pivZ + 1.0, 0, 2, 1.85, 0x30353d, 0x484f5a, 'iron');
+  drawShank(grid, 15.8, 10.6, pivX - 1.0, pivZ - 1.0, 0, 3, 1.75, 0x343942, 0x4e5560, 'iron');
 
-  // Connect shanks cleanly from bows to pivot
-  grid.box(8, 0, 6, 10, 2, 10, 0x3e444d, 'iron');
+  // Subtle brass ferrule accent ring where the lower shank meets the large finger bow
+  plotDisc(grid, 15.2, 20.5, 2, 1.0, 0xd1a136, 'brass');
 
-  ctx.inspectGrid?.(grid, 'root');
+  safeCtx.inspectGrid?.(grid, 'root');
   return buildCraftAssetHandle(ASSET_ID, grid, {
-    lodLevel: ctx.lodLevel ?? 0,
+    lodLevel: safeCtx.lodLevel ?? 0,
     pivotOrigin: 'feet_bottom_center',
     aoStrength: 0.88,
     heightGroundShade: 0.1,

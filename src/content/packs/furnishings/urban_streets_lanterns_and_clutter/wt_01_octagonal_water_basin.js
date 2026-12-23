@@ -576,7 +576,7 @@ export function build(ctx = {}) {
     g.clearBox(b.x0, b.y0, b.z0, b.x1, b.y1, b.z1);
   }
 
-  return finish(entryId, g, ctx, {
+  return finish(entryId, __w25bTagGrid(g, __W25B_RULES), ctx, {
     spec,
     facadePlan,
     interiorMeta,
@@ -600,3 +600,60 @@ export default Object.freeze({
   fluidSources,
   build,
 });
+
+
+function __w25bClassifyColor(rgb, rules) {
+  const r = (rgb >> 16) & 255;
+  const g = (rgb >> 8) & 255;
+  const b = rgb & 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  const s = max === 0 ? 0 : d / max;
+  const v = max / 255;
+  let h = 0;
+  if (d > 0) {
+    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+    else if (max === g) h = ((b - r) / d + 2) * 60;
+    else h = ((r - g) / d + 4) * 60;
+  }
+  for (const rule of rules) {
+    if (rule(r, g, b, h, s, v)) return rule.key;
+  }
+  return rules.fallback;
+}
+function __w25bTagGrid(gridObj, rules) {
+  if (!gridObj || !gridObj.cells || !Array.isArray(gridObj.materialKeys)) return gridObj;
+  const newKeys = [];
+  const keyToId = new Map();
+  const getId = (k) => {
+    if (keyToId.has(k)) return keyToId.get(k);
+    newKeys.push(k);
+    const id = newKeys.length;
+    keyToId.set(k, id);
+    return id;
+  };
+  const cells = gridObj.cells;
+  for (let i = 0; i < cells.length; i++) {
+    const val = cells[i];
+    if (val === 0) continue;
+    const rgb = val & 0xffffff;
+    const key = __w25bClassifyColor(rgb, rules);
+    const mid = getId(key);
+    cells[i] = (((mid & 0xff) << 24) | rgb) >>> 0;
+  }
+  gridObj.materialKeys = newKeys.length > 0 ? newKeys : [rules.fallback];
+  gridObj._matIndexByKey = new Map(gridObj.materialKeys.map((k, idx) => [k, idx + 1]));
+  return gridObj;
+}
+function __w25bRule(key, fn) { fn.key = key; return fn; }
+
+const __W25B_RULES = (() => {
+      const rules = [
+        __w25bRule('foliage', (r,g,b,h,s,v) => h >= 72 && h <= 145 && s > 0.22 && v < 0.65),
+        __w25bRule('glaze', (r,g,b,h,s,v) => h >= 145 && h <= 190 && s > 0.22),
+        __w25bRule('brass', (r,g,b,h,s,v) => h >= 32 && h <= 58 && s > 0.36 && v > 0.42),
+        __w25bRule('timber', (r,g,b,h,s,v) => h >= 14 && h <= 40 && s > 0.24 && v < 0.62),
+        __w25bRule('stone', (r,g,b,h,s,v) => s < 0.14 && v < 0.48),
+      ]; rules.fallback = 'ashlar'; return rules;
+    })();

@@ -1145,32 +1145,118 @@ function buildWisteriaVinePergolaTrellis(id, ctx) {
     g.box(rx, 62, 5, rx + 2, 64, 52, P.oakTimber);
   }
 
+  // Twisting primary wisteria trunks climbing posts and arching across rafters
   strand(g, [[17, 3, 15], [11, 24, 16], [17, 44, 12], [15, 64, 16], [42, 66, 29]], P.mapleBark, 2.4);
   strand(g, [[66, 3, 42], [72, 26, 40], [66, 46, 45], [68, 64, 41], [42, 66, 29]], P.mapleBark, 2.2);
+  // Secondary woody vine runners weaving organically across the pergola top
+  strand(g, [[15, 64, 16], [28, 65, 36], [46, 65, 42], [65, 64, 34]], P.mapleBark, 1.4);
+  strand(g, [[68, 64, 41], [56, 65, 19], [36, 65, 14], [18, 64, 24]], P.mapleBark, 1.3);
 
-  // Wave-22A visual polish: lush billowing draped wisteria canopy replacing 3 flat ry=6 discs
-  const wisteriaCanopyMounds = [
-    [20, 69, 24, 15, 9.5, 16],
-    [32, 71, 31, 16, 11.0, 17],
-    [42, 72, 27, 17, 11.5, 18],
-    [53, 71, 31, 16, 10.8, 17],
-    [64, 69, 25, 15, 9.5, 16],
-    [24, 66, 14, 12, 7.5, 9],
-    [42, 66, 43, 14, 8.0, 9],
-    [60, 66, 15, 12, 7.5, 9],
+  // Deterministic organic 3D foliage noise (zero thatch/checkerboard artifacts)
+  const leafPalette = [0x1f471e, 0x2b5a27, 0x386e2e, 0x488234, 0x5a963c, 0x6ea647];
+  const blossomPalette = [0x581c87, 0x7e22ce, 0xa855f7, 0xc084fc, 0xede0ff];
+  const fHash = (x, y, z) => {
+    let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 2147483647);
+    h = (h ^ (h >>> 13)) >>> 0;
+    h = Math.imul(h, 1274126177) >>> 0;
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+  const leafTone = (x, y, z, localTop) => {
+    const n =
+      Math.sin(x * 0.37 + z * 0.31) * 0.38 +
+      Math.cos(y * 0.43 - x * 0.29) * 0.32 +
+      Math.sin(z * 0.51 + y * 0.27) * 0.3;
+    const h = fHash(x, y, z);
+    const v = localTop * 0.58 + n * 0.32 + h * 0.24;
+    if (v > 0.78) return leafPalette[5];
+    if (v > 0.58) return leafPalette[4];
+    if (v > 0.38) return leafPalette[3];
+    if (v > 0.18) return leafPalette[2];
+    if (v > -0.05) return leafPalette[1];
+    return leafPalette[0];
+  };
+
+  const addLeafCluster = (cx, cy, cz, rx, ry, rz, seed) => {
+    const x0 = Math.max(2, Math.floor(cx - rx - 1));
+    const x1 = Math.min(g.dimX - 3, Math.ceil(cx + rx + 1));
+    const y0 = Math.max(48, Math.floor(cy - ry - 1));
+    const y1 = Math.min(g.dimY - 2, Math.ceil(cy + ry + 1));
+    const z0 = Math.max(2, Math.floor(cz - rz - 1));
+    const z1 = Math.min(g.dimZ - 3, Math.ceil(cz + rz + 1));
+    for (let y = y0; y <= y1; y += 1) {
+      for (let z = z0; z <= z1; z += 1) {
+        for (let x = x0; x <= x1; x += 1) {
+          const nx = (x - cx) / rx;
+          const ny = (y - cy) / ry;
+          const nz = (z - cz) / rz;
+          const d = Math.sqrt(nx * nx + ny * ny + nz * nz);
+          const puff =
+            Math.sin(x * 0.62 + seed) * 0.18 +
+            Math.cos(z * 0.58 - seed * 1.3) * 0.16 +
+            Math.sin((y + x * 0.5) * 0.75 + seed * 0.7) * 0.12;
+          const h = fHash(x, y, z);
+          if (d + puff > 1.0) continue;
+          // Sparse organic edge perforation so clusters look airy and leafy rather than smooth pillows
+          if (d + puff > 0.84 && h > 0.72) continue;
+
+          const topFactor = (y - (cy - ry)) / Math.max(1, ry * 2);
+          if (topFactor > 0.55 && h > 0.94) {
+            g.set(x, y, z, blossomPalette[h > 0.985 ? 4 : h > 0.965 ? 3 : 2], 'blossom');
+          } else {
+            g.set(x, y, z, leafTone(x, y, z, topFactor), 'foliage');
+          }
+        }
+      }
+    }
+  };
+
+  // Multi-tiered irregular volumetric vine/leaf clusters draped organically across the rafters
+  const crownClusters = [
+    // Upper central irregular billows (varied heights y=67..74, small/medium radii for crisp silhouette)
+    [22, 68, 22, 7.5, 5.2, 7.0, 0.5],
+    [31, 71, 29, 8.2, 6.2, 7.4, 1.4],
+    [40, 73, 24, 8.5, 6.4, 7.8, 2.3],
+    [46, 72, 34, 8.0, 5.8, 7.2, 3.1],
+    [55, 70, 26, 8.2, 6.0, 7.5, 4.2],
+    [63, 68, 32, 7.4, 5.2, 6.8, 5.1],
+    // Mid-layer draping clumps along beams & rafters (leaving natural glimpses of timber)
+    [16, 66, 15, 6.2, 4.8, 5.6, 6.0],
+    [27, 67, 14, 6.5, 4.5, 5.8, 7.2],
+    [36, 68, 17, 5.8, 4.2, 5.5, 8.1],
+    [49, 67, 16, 6.4, 4.6, 5.8, 9.0],
+    [60, 66, 15, 6.8, 4.9, 6.0, 10.3],
+    [69, 65, 21, 5.5, 4.4, 5.2, 11.4],
+    [15, 65, 31, 6.0, 4.6, 5.8, 12.1],
+    [21, 66, 40, 6.6, 4.8, 5.8, 13.5],
+    [33, 67, 42, 7.0, 5.0, 6.0, 14.2],
+    [43, 66, 44, 6.4, 4.8, 5.6, 15.0],
+    [56, 67, 41, 6.8, 5.0, 5.8, 16.3],
+    [67, 65, 42, 6.2, 4.7, 5.6, 17.4],
+    // Smaller accent foliage tufts creating stepped organic top silhouette
+    [28, 73, 24, 4.6, 3.6, 4.5, 18.2],
+    [38, 75, 29, 5.0, 3.8, 4.8, 19.6],
+    [50, 74, 28, 4.8, 3.7, 4.6, 20.1],
+    [59, 71, 21, 4.5, 3.5, 4.4, 21.8],
+    [44, 69, 19, 4.6, 3.4, 4.2, 22.4],
+    [24, 69, 34, 4.8, 3.6, 4.4, 23.2],
+    [62, 68, 37, 4.4, 3.5, 4.2, 24.7],
+    [19, 66, 25, 4.5, 3.8, 4.2, 25.3],
+    [35, 70, 35, 4.8, 3.7, 4.5, 26.5],
+    [52, 69, 36, 4.6, 3.6, 4.3, 27.9],
   ];
-  for (const [lx, ly, lz, lrx, lry, lrz] of wisteriaCanopyMounds) {
-    g.ellipsoid(lx, ly, lz, lrx, lry, lrz, (x, y, z) => {
-      if (y > ly + 4) return P.mossBright(x, y, z);
-      if (((x * 3 + y * 5 + z * 7) & 7) === 0) return P.wisteriaPurple(x, y, z);
-      return P.mossDeep(x, y, z);
-    });
-  }
-  for (let ex = 14; ex <= 70; ex += 8) {
-    g.ellipsoid(ex, 62, 10, 5.5, 6.5, 4.5, P.mossDeep);
-    g.ellipsoid(ex, 62, 47, 5.5, 6.5, 4.5, P.mossDeep);
+  for (const [lx, ly, lz, lrx, lry, lrz, seed] of crownClusters) {
+    addLeafCluster(lx, ly, lz, lrx, lry, lrz, seed);
   }
 
+  // Draped overhanging leafy vine tufts along the front & back eaves
+  for (let ex = 14; ex <= 70; ex += 9) {
+    const jitterN = ((ex * 7) % 5) - 2;
+    const jitterS = ((ex * 5) % 5) - 2;
+    addLeafCluster(ex, 61 + (ex % 2), 9 + jitterN * 0.4, 4.0, 4.8, 3.4, ex * 0.37);
+    addLeafCluster(ex + jitterS * 0.5, 61 + ((ex + 1) % 2), 48 + jitterS * 0.4, 4.0, 4.8, 3.4, ex * 0.53);
+  }
+
+  // Trailing purple-white wisteria racemes hanging beneath the rafters
   const racemes = [
     [20, 18, 25], [28, 36, 28], [35, 22, 30], [42, 32, 31],
     [49, 20, 27], [56, 37, 26], [63, 24, 24], [24, 29, 23],
@@ -1191,6 +1277,23 @@ function buildWisteriaVinePergolaTrellis(id, ctx) {
         return d < 22 ? P.wisteriaLilac(x, y, z) : P.wisteriaTip(x, y, z);
       }
     );
+  }
+
+  // Small top-side tucked purple wisteria blossom tufts peeking through the foliage crown
+  const topBlossoms = [
+    [24, 71, 21], [35, 74, 27], [46, 74, 31], [56, 72, 24], [61, 70, 33], [32, 69, 41], [48, 69, 17],
+  ];
+  for (const [bx, by, bz] of topBlossoms) {
+    for (let dy = -1; dy <= 1; dy += 1) {
+      for (let dz = -2; dz <= 2; dz += 1) {
+        for (let dx = -2; dx <= 2; dx += 1) {
+          if (Math.hypot(dx, dy * 1.4, dz) <= 2.1) {
+            const h = fHash(bx + dx, by + dy, bz + dz);
+            g.set(bx + dx, by + dy, bz + dz, blossomPalette[h > 0.65 ? 3 : h > 0.3 ? 2 : 1], 'blossom');
+          }
+        }
+      }
+    }
   }
 
   pruneSingleComponent(g);
