@@ -1,43 +1,44 @@
 /**
  * @file src/content/packs/wardrobe/wave10c_v2/c11_wda_hum_bakery_canvas_apron.js
- * Wave-10C V2 Handcrafted Upper Outfit (G-OPT1, L3): Bakery Canvas Bib Apron.
- * Flour-dusted heavy linen bib apron with unbroken neck loop, waist ties, wide front kangaroo pocket.
+ * Wave-27E Hero Wearable v3 (L3, outer_top): Human Bakery Canvas Bib Apron.
+ * Flour-dusted heavy linen bib apron with unbroken neck loop, waist tie bow, kangaroo pocket, and brass grommets.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import { normalizeHexNumber, scaleLinearHex, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
 
-const BKA_ID = 'c11_wda_hum_bakery_canvas_apron';
-const VS = 0.01;
-const OFF = 0.038;
-const MATS = Object.freeze(['fabric', 'leather']);
-const KEEP = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const APRON_ID = 'c11_wda_hum_bakery_canvas_apron';
+const VOX_M = 0.01;
+const MAT_SET = Object.freeze(['fabric', 'silk', 'brass']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: BKA_ID,
-  entryId: BKA_ID,
+  schemaVersion: 3,
+  id: APRON_ID,
+  entryId: APRON_ID,
   label: 'Bakery Canvas Bib Apron',
   labelZh: '烘焙坊帆布胸挡围裙',
   hostSlot: 'upper_outfit',
   slot: 'upper_outfit',
+  mountSlot: 'outer_top',
   mountSlots: Object.freeze(['outer_top']),
   layer: 3,
   layerToken: 'L3',
-  shellOffsetMeters: OFF,
-  clearanceM: OFF,
+  shellOffsetMeters: 0.038,
+  clearanceM: 0.038,
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
-  voxelSizeMeters: VS,
+  voxelSizeMeters: VOX_M,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze(['pelvis', 'spine', 'chest']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['TORSO']),
-  preserveMask: KEEP,
+  preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   declaredOpenings: Object.freeze(['neck_window', 'back_open', 'hem_open']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/wardrobe/civilian_wardrobe_17race_a/mastercraftPart1.js',
@@ -45,108 +46,266 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function bakeryPalette(o) {
-  const s = o?.dyePalette && typeof o.dyePalette === 'object' ? o.dyePalette : {};
-  const canvas = normalizeHexNumber(s.primary, 0xd8cbb2);
-  const trim = normalizeHexNumber(s.secondary, 0x8f5f3b);
-  return {
-    primary: hexNumberToString(canvas),
-    secondary: hexNumberToString(trim),
-    accent: hexNumberToString(scaleLinearHex(canvas, 0.85)),
-    metal: hexNumberToString(0xc4a45a),
-    leather: hexNumberToString(trim),
-    b: { canvas, flour: 0xeee8db, trim },
-  };
+function adjustRgb(c, delta) {
+  const r = Math.max(0, Math.min(255, ((c >> 16) & 255) + delta));
+  const g = Math.max(0, Math.min(255, ((c >> 8) & 255) + delta));
+  const b = Math.max(0, Math.min(255, (c & 255) + delta));
+  return (r << 16) | (g << 8) | b;
 }
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = bakeryPalette(o);
-  const g = new VoxelCraftGrid(42, 74, 36, { voxelSizeMeters: VS, materialKeys: MATS });
-  const cCanvas = makeScaledPaint('silk', pal.b.canvas, VS, { blendBase: 0.40 });
-  const cFlour = makeScaledPaint('silk', pal.b.flour, VS, { blendBase: 0.34 });
-  const cTrim = makeScaledPaint('timber', pal.b.trim, VS, { blendBase: 0.44 });
+function canvasTone(x, y, z) {
+  const bx = Math.floor(x / 3);
+  const by = Math.floor(y / 3);
+  const v = ((bx * 29 + by * 43 + z * 7) & 7);
+  return v < 2 ? -10 : v < 5 ? -3 : 7;
+}
 
-  const cx = 21;
-  const cz = 18;
-  // Unbroken neck loop + shoulder straps (y=58..71) welded to front bib
-  for (let y = 58; y <= 71; y += 1) {
-    const f = (y - 58) / 13;
-    const rx = 10.6 - f * 1.4;
-    const rz = 10.2 - f * 1.0;
-    for (let z = 6; z <= 30; z += 1) {
-      for (let x = 8; x <= 34; x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-        if ((dx / (rx - 2.2)) ** 2 + (dz / (rz - 2.2)) ** 2 < 1.0) continue;
-        if (Math.abs(dx) < 6.0 && dz > -5 && y < 68) continue;
-        if (dz < -4 && y < 67) continue;
-        g.set(x, y, z, cTrim(x, y, z), 2);
-      }
-    }
-  }
-  // Waist tie ring (y=36..39)
-  for (let y = 36; y <= 39; y += 1) {
-    for (let z = 4; z <= 32; z += 1) {
-      for (let x = 4; x <= 38; x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        if ((dx / 16.5) ** 2 + (dz / 12.8) ** 2 > 1.0) continue;
-        if ((dx / 14.2) ** 2 + (dz / 10.5) ** 2 < 1.0) continue;
-        g.set(x, y, z, cTrim(x, y, z), 2);
-      }
-    }
-  }
-  // Front bib + lower bakery skirt panel (y=4..60)
-  for (let y = 4; y <= 60; y += 1) {
-    const isBib = y >= 39;
-    const hw = isBib ? 10.2 + ((60 - y) / 21) * 3.8 : 14.6 + ((39 - y) / 35) * 1.4;
-    for (let x = Math.floor(cx - hw); x <= Math.ceil(cx + hw); x += 1) {
+function frontZClear(y, dx) {
+  // Strictly clears front torso + thighs across all heights
+  const base = y >= 124 ? 11.4 : y >= 115 ? 10.6 : y >= 99 ? 9.6 : 10.0;
+  return Math.round(base - (dx * dx) / 140);
+}
+
+function forgeApronVoxels(p) {
+  const bag = new Map();
+  const stamp = (x, y, z, color, material, bone, region) => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    bag.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
+  };
+
+  const cx = -0.5;
+  const cz = -1.0;
+
+  // Front bib + lower apron skirt (y=89..138, strictly outside body front)
+  for (let y = 89; y <= 138; y++) {
+    const isBib = y >= 114;
+    const bone = y <= 98 ? 'pelvis' : y <= 115 ? 'spine' : 'chest';
+    const region = bone === 'pelvis' ? 'PELVIS' : bone === 'spine' ? 'ABDOMEN' : 'CHEST';
+    const hw = isBib ? 11.0 - ((y - 114) / 24) * 2.5 : 13.8 + ((114 - y) / 28) * 1.4;
+
+    for (let x = Math.floor(cx - hw); x <= Math.ceil(cx + hw); x++) {
       const dx = x - cx;
-      const zFace = Math.round(cz + 12.6 - (dx * dx) / 32);
-      for (let k = 0; k < 2; k += 1) {
-        const isPocket = y >= 22 && y <= 31 && Math.abs(dx) <= 7 && k === 1;
-        const isFlour = (x * 7 + y * 11) % 29 === 0;
-        const isTrim = y === 60 || y <= 6 || Math.abs(Math.abs(dx) - hw) < 1.1;
-        g.set(x, y, zFace + k, isTrim ? cTrim(x, y, zFace + k) : (isPocket || isFlour ? cFlour(x, y, zFace + k) : cCanvas(x, y, zFace + k)), isTrim ? 2 : 1);
-      }
-    }
-  }
+      const zFront = frontZClear(y, dx);
+      for (let t = 0; t < 2; t++) {
+        const z = zFront + t;
+        const tone = canvasTone(x, y, z);
+        const isEdgeTrim = y >= 137 || y <= 88 || Math.abs(Math.abs(dx) - hw) < 1.3;
+        const isFlourDust = (y >= 92 && y <= 130) && ((Math.floor(x / 2) * 17 + Math.floor(y / 2) * 11) % 19 === 0);
+        const isGrommet = y === 135 && Math.abs(Math.abs(dx) - 7.5) < 1.0 && t === 1;
 
-  // Continuous front strap anchors welding neck loop (y=58..61) directly to bib corners
-  for (const side of [-1, 1]) {
-    for (let t = 0; t <= 12; t += 1) {
-      const f = t / 12;
-      const sx = Math.round(cx + side * (7.2 + f * 1.4));
-      const sy = Math.round(58 + f * 3);
-      const sz = Math.round(cz + 6.5 + f * 5.2);
-      for (let ox = -1; ox <= 1; ox += 1) {
-        for (let oy = -1; oy <= 1; oy += 1) {
-          for (let oz = -1; oz <= 1; oz += 1) {
-            g.set(sx + ox, sy + oy, sz + oz, cTrim(sx + ox, sy + oy, sz + oz), 2);
-          }
+        if (isGrommet) {
+          stamp(x, y, z, adjustRgb(p.brass, tone >> 1), 'brass', bone, region);
+        } else if (isEdgeTrim) {
+          stamp(x, y, z, adjustRgb(p.trim, tone), 'fabric', bone, region);
+        } else if (isFlourDust) {
+          stamp(x, y, z, adjustRgb(p.flour, tone >> 1), 'silk', bone, region);
+        } else {
+          stamp(x, y, z, adjustRgb(p.canvas, tone), 'fabric', bone, region);
         }
       }
     }
   }
 
-  const handle = buildCraftAssetHandle(BKA_ID, g, {
-    lodLevel: lod,
-    id: BKA_ID,
-    entryId: BKA_ID,
+  // Front kangaroo utility pocket (y=99..110) with stitched center divider
+  for (let y = 99; y <= 110; y++) {
+    for (let x = -9; x <= 8; x++) {
+      const dx = x - cx;
+      const zPkt = frontZClear(y, dx) + 2;
+      const tone = canvasTone(x, y, zPkt);
+      const isStitch = y === 110 || y === 99 || Math.abs(dx) < 0.7 || x === -9 || x === 8;
+      const isFlour = !isStitch && ((x * 5 + y * 3) % 13 === 0);
+      stamp(
+        x, y, zPkt,
+        adjustRgb(isStitch ? p.trim : isFlour ? p.flour : p.canvas, tone + (isFlour ? 0 : -6)),
+        isFlour ? 'silk' : 'fabric',
+        'spine',
+        'ABDOMEN',
+      );
+    }
+  }
+
+  // Continuous waist tie band wrapping around torso (y=112..115)
+  for (let y = 112; y <= 115; y++) {
+    for (let x = -20; x <= 19; x++) {
+      for (let z = -14; z <= 14; z++) {
+        const dx = Math.abs(x - cx);
+        const dz = Math.abs(z - cz);
+        const dO = (dx / 18.8) ** 2.4 + (dz / 12.2) ** 2.4;
+        const dI = (dx / 16.8) ** 2.4 + (dz / 10.2) ** 2.4;
+        if (dO > 1.0 || dI < 1.0) continue;
+        const region = z >= cz ? 'ABDOMEN' : 'BACK';
+        stamp(x, y, z, adjustRgb(p.trim, canvasTone(x, y, z)), 'fabric', 'spine', region);
+      }
+    }
+  }
+
+  // Sculpted back bow knot and hanging ribbon tails on spine (-Z) connected firmly to band
+  for (const side of [-1, 1]) {
+    for (let y = 111; y <= 116; y++) {
+      for (let ox = 1; ox <= 7; ox++) {
+        const x = Math.round(cx + side * ox);
+        const z = -13;
+        stamp(x, y, z, adjustRgb(p.trim, (ox % 2) ? 10 : -8), 'fabric', 'spine', 'BACK');
+        if (ox >= 3 && ox <= 6) {
+          stamp(x, y, -14, adjustRgb(p.trim, -6), 'fabric', 'spine', 'BACK');
+        }
+      }
+    }
+    for (let y = 100; y <= 111; y++) {
+      const f = (111 - y) / 11;
+      const x = Math.round(cx + side * (2 + f * 3.5));
+      stamp(x, y, -13, adjustRgb(p.trim, canvasTone(x, y, -13)), 'fabric', 'spine', 'BACK');
+      stamp(x + side, y, -13, adjustRgb(p.trim, -8), 'fabric', 'spine', 'BACK');
+    }
+  }
+  for (let y = 112; y <= 115; y++) {
+    for (let x = -2; x <= 1; x++) {
+      stamp(x, y, -13, adjustRgb(p.brass, 6), 'brass', 'spine', 'BACK');
+      stamp(x, y, -14, adjustRgb(p.brass, (y % 2) ? 8 : -10), 'brass', 'spine', 'BACK');
+    }
+  }
+
+  // Unbroken neck halter loop arching cleanly over shoulders outside chest and neck
+  for (const side of [-1, 1]) {
+    for (let t = 0; t <= 38; t++) {
+      const f = t / 38;
+      const x = Math.round(cx + side * 9.8);
+      const y = Math.round(138 + Math.sin(f * Math.PI) * 12.2);
+      const z = Math.round(11.6 - f * 25.4);
+      for (let dx = -1; dx <= 1; dx++) {
+        const px = x + dx;
+        const py = y;
+        const reg = z >= -1 ? 'CHEST' : 'BACK';
+        stamp(px, py, z, adjustRgb(p.trim, canvasTone(px, py, z)), 'fabric', 'chest', reg);
+        stamp(px, py + 1, z, adjustRgb(p.trim, -6), 'fabric', 'chest', reg);
+      }
+    }
+    // Front vertical tab welding arch end solidly into bib top corner
+    for (let y = 134; y <= 138; y++) {
+      for (let bx = 7; bx <= 10; bx++) {
+        const px = Math.round(cx + side * bx);
+        stamp(px, y, 11, adjustRgb(p.trim, canvasTone(px, y, 11)), 'fabric', 'chest', 'CHEST');
+      }
+    }
+  }
+  // Back strap descending cleanly to weld into waist band at y=115, z=-13
+  for (let y = 115; y <= 137; y++) {
+    const f = (y - 115) / 22;
+    const z = -13;
+    for (const side of [-1, 1]) {
+      const x = Math.round(cx + side * (3.5 + f * 6.0));
+      const bone = y <= 115 ? 'spine' : 'chest';
+      const reg = 'BACK';
+      stamp(x, y, z, adjustRgb(p.trim, canvasTone(x, y, z)), 'fabric', bone, reg);
+      stamp(x + side, y, z, adjustRgb(p.trim, -8), 'fabric', bone, reg);
+    }
+  }
+  // Upper back cross-bar joining the two halter straps cleanly
+  for (let x = -10; x <= 9; x++) {
+    stamp(x, 136, -13, adjustRgb(p.trim, canvasTone(x, 136, -13)), 'fabric', 'chest', 'BACK');
+    stamp(x, 137, -13, adjustRgb(p.trim, -6), 'fabric', 'chest', 'BACK');
+  }
+
+  return Array.from(bag.values());
+}
+
+function splitByBone(voxels) {
+  const rec = {};
+  for (const v of voxels) {
+    if (!rec[v.bone]) rec[v.bone] = [];
+    rec[v.bone].push(v);
+  }
+  return Object.entries(rec).map(([bone, list]) => ({ bone, voxels: list }));
+}
+
+function gridPack(voxels, halfRes) {
+  const k = halfRes ? 2 : 1;
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const v of voxels) {
+    if (v.x < minX) minX = v.x; if (v.x > maxX) maxX = v.x;
+    if (v.y < minY) minY = v.y; if (v.y > maxY) maxY = v.y;
+    if (v.z < minZ) minZ = v.z; if (v.z > maxZ) maxZ = v.z;
+  }
+  const g = new VoxelCraftGrid(
+    Math.max(1, Math.ceil((maxX - minX + 1) / k)),
+    Math.max(1, Math.ceil((maxY - minY + 1) / k)),
+    Math.max(1, Math.ceil((maxZ - minZ + 1) / k)),
+    { voxelSizeMeters: VOX_M * k, materialKeys: MAT_SET },
+  );
+  for (const v of voxels) {
+    g.set(
+      Math.floor((v.x - minX) / k),
+      Math.floor((v.y - minY) / k),
+      Math.floor((v.z - minZ) / k),
+      v.color,
+      MAT_SET.indexOf(v.material) + 1,
+    );
+  }
+  return g;
+}
+
+export function build(options = {}) {
+  const o = options && typeof options === 'object' ? options : {};
+  const dp = o.dyePalette && typeof o.dyePalette === 'object' ? o.dyePalette : {};
+  const canvas = normalizeHexNumber(dp.primary, 0xd8cbb2);
+  const trim = normalizeHexNumber(dp.secondary, 0x8a5b38);
+  const flour = 0xefe9dc;
+  const brass = normalizeHexNumber(dp.metal, 0xc39e4d);
+
+  const voxels = forgeApronVoxels({ canvas, trim, flour, brass });
+  const wearable = {
+    id: APRON_ID,
+    name: APRON_ID,
+    voxelSizeMeters: VOX_M,
+    hostSlot: 'upper_outfit',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'outer_top',
+    layer: 3,
+    occludesBodyRegions: [],
+    wearableParts: splitByBone(voxels),
+  };
+
+  if (o.mode === 'wearable') {
+    return wearable;
+  }
+
+  const lodLevel = o.lodLevel >= 1 || o.lod >= 1 ? 1 : 0;
+  const grid = gridPack(voxels, lodLevel >= 1);
+  const dyePalette = {
+    primary: hexNumberToString(canvas),
+    secondary: hexNumberToString(trim),
+    accent: hexNumberToString(scaleLinearHex(canvas, 0.85)),
+    metal: hexNumberToString(brass),
+  };
+  const meta = { ...ASSET_ENTRY, voxelSizeMeters: VOX_M };
+  const handle = buildCraftAssetHandle(APRON_ID, grid, {
+    lodLevel,
+    id: APRON_ID,
+    entryId: APRON_ID,
     slot: 'upper_outfit',
     hostSlot: 'upper_outfit',
     mountSlots: ['outer_top'],
     layer: 3,
-    shellOffsetMeters: OFF,
-    clearanceM: OFF,
+    shellOffsetMeters: 0.038,
+    clearanceM: 0.038,
     optTier: 'G-OPT1',
     materialId: 'fabric',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
+    garmentMeta: meta,
   });
-  return { ...handle, grid: g, materialKeys: MATS, dyePalette: pal, garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS }, meta: { ...ASSET_ENTRY, voxelSizeMeters: VS } };
+
+  return {
+    ...handle,
+    stats: { ...handle.stats, drawBatches: handle.stats?.drawCalls ?? MAT_SET.length },
+    wearable,
+    grid,
+    materialKeys: MAT_SET,
+    dyePalette,
+    garmentMeta: meta,
+    meta,
+  };
 }
 
 export const buildVisual = build;

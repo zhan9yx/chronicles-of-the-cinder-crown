@@ -1,117 +1,299 @@
 /**
  * @file src/content/packs/wardrobe/wave11c_v2/c11_wdb_lampborn_warmglow_silkshawl.js
- * Wave-11C V2 Handcrafted Cloak (G-OPT13, L4): Lampborn Warmglow Silk Shawl.
- * Crescent draped amber-and-ivory silk shawl with luminous rune trim and tassel hem.
+ * Wave-27E Hero Wearable v3 Cloak (L4): Lampborn Warmglow Silk Shawl.
+ * Crescent bell-draped ivory and apricot silk shawl with luminous amber lantern runes,
+ * scalloped hanging tassel drops, and brass sunburst collar clasp.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import { normalizeHexNumber, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
 
-const LWS_ID = 'c11_wdb_lampborn_warmglow_silkshawl';
-const U = 0.01;
-const GAP = 0.064;
-const MATS = Object.freeze(['silk', 'emissive_rune', 'brass']);
-const KEEP = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
-const CLOTH = Object.freeze([Object.freeze({
+const SHAWL_ID = 'c11_wdb_lampborn_warmglow_silkshawl';
+const M_PER_VOX = 0.01;
+const MAT_NAMES = Object.freeze(['silk', 'emissive_rune', 'brass']);
+const SHAWL_PANEL = Object.freeze({ pinnedEdge: 'top', minClearanceM: 0.025 });
+
+const LEGACY_PANEL = Object.freeze([Object.freeze({
   id: 'warmglow_shawl_drape',
   socketId: 'cape.root',
   anchorBones: Object.freeze(['spine', 'chest']),
   anchorOffset: Object.freeze([0, 0.0, -0.08]),
   widthM: 0.48,
-  heightM: 0.44,
+  heightM: 0.46,
   pinnedEdge: 'top',
   gridSize: Object.freeze([8, 8]),
-  thicknessM: 0.013,
-  minClearanceM: 0.056,
+  thicknessM: 0.018,
+  minClearanceM: 0.025,
   maxBackwardPenetrationM: 0,
   collisionCapsules: Object.freeze(['torso']),
-  stiffness: 0.50,
+  stiffness: 0.5,
   damping: 0.19,
   windDrag: 0.58,
   materialId: 'silk',
 })]);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: LWS_ID,
-  entryId: LWS_ID,
+  schemaVersion: 3,
+  id: SHAWL_ID,
+  entryId: SHAWL_ID,
   label: 'Lampborn Warmglow Silk Shawl',
   labelZh: '灯裔暖辉丝绸披肩',
   hostSlot: 'cloak_backpiece',
   slot: 'cloak_backpiece',
+  mountSlot: 'cape',
   mountSlots: Object.freeze(['cape']),
   layer: 4,
   layerToken: 'L4',
-  shellOffsetMeters: GAP,
-  clearanceM: GAP,
+  shellOffsetMeters: 0.03,
+  clearanceM: 0.025,
   optTier: 'G-OPT13',
   hasSplitSkirt: false,
   hasDynamicCloth: true,
-  voxelSizeMeters: U,
+  voxelSizeMeters: M_PER_VOX,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
   materialId: 'silk',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['spine', 'chest', 'shoulder.L', 'shoulder.R']),
+  requiredBones: Object.freeze(['chest', 'neck']),
   requiredSockets: Object.freeze(['cape.root']),
   coverageMask: Object.freeze(['BACK']),
-  preserveMask: KEEP,
+  preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   declaredOpenings: Object.freeze(['neck_window', 'front_open', 'hem_open']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
-  clothParts: CLOTH,
+  clothParts: LEGACY_PANEL,
+  clothPanel: SHAWL_PANEL,
   sourceRefPath: 'src/content/packs/wardrobe/civilian_wardrobe_17race_b/mastercraftPart2.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const s = o?.dyePalette && typeof o.dyePalette === 'object' ? o.dyePalette : {};
-  const cream = normalizeHexNumber(s.primary, 0xe8d7b8);
-  const amber = normalizeHexNumber(s.accent, 0xf7b955);
-  const gold = normalizeHexNumber(s.metal, 0xd49d3b);
-  const pal = {
-    primary: hexNumberToString(cream),
-    secondary: hexNumberToString(gold),
-    accent: hexNumberToString(amber),
-    metal: hexNumberToString(gold),
-    leather: hexNumberToString(0x6b4b2a),
-  };
-  const g = new VoxelCraftGrid(60, 48, 42, { voxelSizeMeters: U, materialKeys: MATS });
-  const cCream = makeScaledPaint('silk', cream, U, { blendBase: 0.36 });
-  const cAmber = makeScaledPaint('glaze', amber, U, { blendBase: 0.22 });
-  const cGold = makeScaledPaint('metal', gold, U, { blendBase: 0.24 });
-  const cx = 30;
-  const cz = 21;
+function mixShade(color, x, y, z, block) {
+  const bx = Math.floor(x / block);
+  const by = Math.floor(y / block);
+  const bz = Math.floor(z / block);
+  const h = ((bx * 43 + by * 29 + bz * 67) % 7) - 3;
+  const shift = h * 4;
+  const r = Math.max(0, Math.min(255, ((color >> 16) & 0xff) + shift));
+  const g = Math.max(0, Math.min(255, ((color >> 8) & 0xff) + shift));
+  const b = Math.max(0, Math.min(255, (color & 0xff) + shift));
+  return ((r << 16) | (g << 8) | b) >>> 0;
+}
 
-  for (let y = 5; y <= 44; y += 1) {
-    const f = (44 - y) / 39;
-    const bell = Math.sin(f * Math.PI * 0.85) * 8.0;
-    const rx = 15.0 + bell;
-    const rz = 11.4 + bell * 0.55;
-    for (let x = 2; x <= 58; x += 1) {
-      for (let z = 3; z <= 39; z += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        if (dz > 5 && y < 37 && Math.abs(dx) < 8.5) continue;
-        // Curved crescent bottom drop in back
-        const minY = 5 + Math.round((dx * dx) / 48);
-        if (y < minY) continue;
-        if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-        if ((dx / (rx - 2.2)) ** 2 + (dz / (rz - 2.2)) ** 2 < 1.0) continue;
-        const isGlow = y <= minY + 2 && Math.abs(dx) % 3 === 0;
-        const isGold = y >= 41 || y === minY + 3;
-        g.set(x, y, z, isGlow ? cAmber(x, y, z) : (isGold ? cGold(x, y, z) : cCream(x, y, z)), isGlow ? 2 : isGold ? 3 : 1);
+function buildShawlCloud(hues) {
+  const pts = new Map();
+  const emit = (x, y, z, color, material, region, cloth = false) => {
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    const zi = Math.round(z);
+    if (yi < 0 || (yi < 128 && zi > -6)) return;
+    const obj = { x: xi, y: yi, z: zi, color: color >>> 0, material, bone: 'chest', region };
+    if (cloth && zi <= -14) obj.cloth = true;
+    pts.set(`${xi},${yi},${zi}`, obj);
+  };
+
+  // Rolled silk collar lip framing neck base (outside neck)
+  for (let y = 148; y <= 152; y += 1) {
+    for (let x = -10; x <= 9; x += 1) {
+      for (let z = -14; z <= 5; z += 1) {
+        const dx = x + 0.5;
+        const dz = z + 2.5;
+        const ell = (dx / 9.2) ** 2 + (dz / 8.0) ** 2;
+        if (ell < 0.85 || ell > 1.2) continue;
+        if (z > 2 && Math.abs(dx) < 4.5) continue;
+        const trim = y === 152;
+        emit(
+          x, y, z,
+          mixShade(trim ? hues.brass : hues.cream, x, y, z, 2),
+          trim ? 'brass' : 'silk',
+          'NECK',
+          false,
+        );
       }
     }
   }
 
-  const handle = buildCraftAssetHandle(LWS_ID, g, {
-    lodLevel: lod, id: LWS_ID, entryId: LWS_ID, slot: 'cloak_backpiece', hostSlot: 'cloak_backpiece',
-    mountSlots: ['cape'], layer: 4, shellOffsetMeters: GAP, clearanceM: GAP, optTier: 'G-OPT13',
-    materialId: 'silk', clothParts: CLOTH, garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U },
+  // Puffed shoulder shawl wrap & front brass sunburst clasp (outside torso/arms)
+  for (let y = 138; y <= 148; y += 1) {
+    for (let x = -22; x <= 21; x += 1) {
+      const ax = Math.abs(x + 0.5);
+      if (ax > 21.5) continue;
+      for (let z = -15; z <= 12; z += 1) {
+        const topWrap = (y >= 145 && ax >= 14 && ax <= 21 && z >= -12 && z <= 7)
+          || (y >= 148 && ax >= 9 && ax <= 14 && z >= -12 && z <= 7)
+          || (y >= 147 && ax >= 11 && ax <= 14 && z >= -12 && z <= 7);
+        const backSeam = z >= -15 && z <= -12 && ax <= 21 && y >= 139 && y <= 146;
+        const frontBridge = z >= 6 && z <= 10 && ax >= 6 && ax <= 12 && y >= 144 && y <= 147
+          && !(y <= 145 && z <= 8);
+        const frontSun = z >= 10 && z <= 12 && ax <= 9 && y >= 138 && y <= 143;
+        if (!topWrap && !backSeam && !frontBridge && !frontSun) continue;
+
+        const isSunburst = z >= 11 && ax <= 3.5 && y >= 138 && y <= 142;
+        const isSunGem = z === 12 && ax <= 1.2 && y === 140;
+        const isBorder = y === 138 || y === 148;
+        let mat = 'silk';
+        let base = hues.cream;
+        if (isSunGem) {
+          mat = 'emissive_rune';
+          base = hues.amber;
+        } else if (isSunburst || isBorder) {
+          mat = 'brass';
+          base = hues.brass;
+        } else if (y <= 141 && z < 0) {
+          base = hues.apricot;
+        }
+        emit(x, y, z, mixShade(base, x, y, z, 3), mat, (frontSun || frontBridge) ? 'CHEST' : 'BACK', false);
+      }
+    }
+  }
+
+  // Crescent bell-shaped rear silk shawl panel (widest across upper back, rounded scoop hem)
+  for (let y = 104; y <= 141; y += 1) {
+    const progress = (141 - y) / 37;
+    const bell = Math.sin(progress * Math.PI * 0.92) * 5.0;
+    const maxSpan = 16.5 + bell;
+    const zBack = -14 - Math.round(progress * 3.8 + Math.sin(progress * Math.PI) * 1.4);
+
+    for (let x = -23; x <= 22; x += 1) {
+      const ax = Math.abs(x + 0.5);
+      if (ax > maxSpan) continue;
+
+      const crescentY = 104 + Math.round((ax * ax) / 22);
+      if (y < crescentY) continue;
+
+      const isOuterPiping = ax >= maxSpan - 1.5;
+      const isGlowBand = y >= crescentY + 1 && y <= crescentY + 3;
+      const isBrassLine = y === crescentY + 4 || y === crescentY;
+      const isApricotBand = y <= 118 || ((y + Math.floor(ax / 3)) % 10 < 2);
+
+      for (let z = zBack - 1; z <= Math.min(-14, zBack); z += 1) {
+        let mat = 'silk';
+        let base = isApricotBand ? hues.apricot : hues.cream;
+        if (isGlowBand && (Math.abs(x) % 2 === 0)) {
+          mat = 'emissive_rune';
+          base = hues.amber;
+        } else if (isBrassLine || isOuterPiping) {
+          mat = 'brass';
+          base = hues.brass;
+        }
+        emit(x, y, z, mixShade(base, x, y, z, 3), mat, 'BACK', true);
+      }
+    }
+  }
+
+  // 7 small hanging lantern-bead tassels suspended seamlessly from the crescent hem
+  const tasselXs = [-18, -12, -6, 0, 6, 12, 18];
+  for (const tx of tasselXs) {
+    const ax = Math.abs(tx + 0.5);
+    const startY = 104 + Math.round((ax * ax) / 22);
+    const zT = -17;
+    for (let d = 0; d <= 5; d += 1) {
+      const ty = startY - d;
+      const mat = d <= 1 ? 'brass' : (d === 2 || d === 3 ? 'emissive_rune' : 'silk');
+      const base = mat === 'brass' ? hues.brass : (mat === 'emissive_rune' ? hues.amber : hues.apricot);
+      emit(tx, ty, zT, mixShade(base, tx, ty, zT, 2), mat, 'BACK', true);
+    }
+  }
+
+  return Array.from(pts.values());
+}
+
+function voxelsToGrid(voxels, downsample) {
+  let minX = Infinity;
+  let minY = Infinity;
+  let minZ = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let maxZ = -Infinity;
+  for (const v of voxels) {
+    if (v.x < minX) minX = v.x;
+    if (v.y < minY) minY = v.y;
+    if (v.z < minZ) minZ = v.z;
+    if (v.x > maxX) maxX = v.x;
+    if (v.y > maxY) maxY = v.y;
+    if (v.z > maxZ) maxZ = v.z;
+  }
+  const s = downsample ? 2 : 1;
+  const g = new VoxelCraftGrid(
+    Math.max(4, Math.ceil((maxX - minX + 1) / s) + 2),
+    Math.max(4, Math.ceil((maxY - minY + 1) / s) + 2),
+    Math.max(4, Math.ceil((maxZ - minZ + 1) / s) + 2),
+    { voxelSizeMeters: M_PER_VOX * s, materialKeys: MAT_NAMES },
+  );
+  for (const v of voxels) {
+    const mi = MAT_NAMES.indexOf(v.material);
+    g.set(
+      Math.floor((v.x - minX) / s) + 1,
+      Math.floor((v.y - minY) / s) + 1,
+      Math.floor((v.z - minZ) / s) + 1,
+      v.color,
+      mi >= 0 ? mi + 1 : 1,
+    );
+  }
+  return g;
+}
+
+export function build(options = {}) {
+  const input = options && typeof options === 'object' ? options : {};
+  const dye = input.dyePalette && typeof input.dyePalette === 'object' ? input.dyePalette : {};
+  const cream = normalizeHexNumber(dye.primary, 0xeadac0);
+  const apricot = normalizeHexNumber(dye.secondary, 0xdca064);
+  const amber = normalizeHexNumber(dye.accent, 0xf7be57);
+  const brass = normalizeHexNumber(dye.metal, 0xcfa042);
+
+  const voxels = buildShawlCloud({ cream, apricot, amber, brass });
+  const wearable = {
+    id: SHAWL_ID,
+    name: 'Lampborn Warmglow Silk Shawl',
+    voxelSizeMeters: M_PER_VOX,
+    hostSlot: 'cloak_backpiece',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'cape',
+    layer: 4,
+    occludesBodyRegions: [],
+    wearableParts: [{ bone: 'chest', voxels }],
+    clothPanel: { pinnedEdge: 'top', minClearanceM: 0.025 },
+  };
+  if (input.mode === 'wearable') {
+    return wearable;
+  }
+
+  const lodLevel = input.lodLevel >= 1 || input.lod >= 1 ? 1 : 0;
+  const grid = voxelsToGrid(voxels, lodLevel >= 1);
+  const dyePalette = {
+    primary: hexNumberToString(cream),
+    secondary: hexNumberToString(apricot),
+    accent: hexNumberToString(amber),
+    metal: hexNumberToString(brass),
+  };
+  const handle = buildCraftAssetHandle(SHAWL_ID, grid, {
+    lodLevel,
+    id: SHAWL_ID,
+    entryId: SHAWL_ID,
+    slot: 'cloak_backpiece',
+    hostSlot: 'cloak_backpiece',
+    mountSlots: ['cape'],
+    layer: 4,
+    shellOffsetMeters: 0.03,
+    clearanceM: 0.025,
+    optTier: 'G-OPT13',
+    materialId: 'silk',
+    clothParts: LEGACY_PANEL,
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: M_PER_VOX },
   });
-  return { ...handle, grid: g, materialKeys: MATS, dyePalette: pal, clothParts: CLOTH, garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U }, meta: { ...ASSET_ENTRY, voxelSizeMeters: U } };
+
+  const batchCount = handle?.stats?.drawBatches || handle?.stats?.drawCalls || MAT_NAMES.length;
+  return {
+    ...handle,
+    stats: { ...(handle.stats || {}), drawBatches: batchCount },
+    wearable,
+    grid,
+    materialKeys: MAT_NAMES,
+    dyePalette,
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: M_PER_VOX },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: M_PER_VOX },
+  };
 }
 
 export const buildVisual = build;

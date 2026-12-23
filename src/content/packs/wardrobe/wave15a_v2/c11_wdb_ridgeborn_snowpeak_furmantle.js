@@ -1,164 +1,312 @@
 /**
  * @file src/content/packs/wardrobe/wave15a_v2/c11_wdb_ridgeborn_snowpeak_furmantle.js
- * Wave-15A V2 Handcrafted Cloak Backpiece (G-OPT13, L4): Ridgeborn Snowpeak Furmantle.
- * Thick alpine white-bear pelt shoulder mantle with glacial-blue woven wool lining,
- * sculpted shaggy shoulder bolsters, braided leather harness, and bone-fang clasp.
+ * Wave-27E Hero Wearable v3 Cape: Ridgeborn Snowpeak Furmantle.
+ * Thick alpine bear-pelt shoulder mantle with shaggy shoulder bolsters,
+ * glacial-slate woven lining, braided cord harness, and forged iron fang clasp.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
-import { normalizeHexNumber, scaleLinearHex, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import { normalizeHexNumber, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
 
-const SNOW_ID = 'c11_wdb_ridgeborn_snowpeak_furmantle';
-const U = 0.01;
-const OFF = 0.064;
-const SNOW_MATS = Object.freeze(['fur', 'fabric', 'leather', 'metal']);
-const SAFE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
-
-const SNOW_CLOTH = Object.freeze([Object.freeze({
-  id: 'snowpeak_pelt_back_drape',
-  socketId: 'cape.root',
-  anchorBones: Object.freeze(['spine', 'chest', 'shoulder.L', 'shoulder.R']),
-  anchorOffset: Object.freeze([0, 0.02, -0.10]),
-  widthM: 0.48,
-  heightM: 0.44,
-  pinnedEdge: 'top',
-  gridSize: Object.freeze([8, 8]),
-  thicknessM: 0.022,
-  minClearanceM: 0.058,
-  maxBackwardPenetrationM: 0,
-  collisionCapsules: Object.freeze(['torso']),
-  stiffness: 0.80,
-  damping: 0.30,
-  windDrag: 0.28,
-  materialId: 'fur',
-})]);
+const MANTLE_ID = 'c11_wdb_ridgeborn_snowpeak_furmantle';
+const CELL_M = 0.01;
+const GAP_M = 0.032;
+const PELT_MATS = Object.freeze(['fur', 'fabric', 'timber', 'iron']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: SNOW_ID,
-  entryId: SNOW_ID,
+  schemaVersion: 3,
+  id: MANTLE_ID,
+  entryId: MANTLE_ID,
   label: 'Ridgeborn Snowpeak Furmantle',
-  labelZh: '岭裔雪峰毛皮披肩',
+  labelZh: 'Ridgeborn Snowpeak Furmantle',
   hostSlot: 'cloak_backpiece',
   slot: 'cloak_backpiece',
+  mountSlot: 'cape',
   mountSlots: Object.freeze(['cape']),
   layer: 4,
   layerToken: 'L4',
-  shellOffsetMeters: OFF,
-  clearanceM: OFF,
+  shellOffsetMeters: GAP_M,
+  clearanceM: GAP_M,
   optTier: 'G-OPT13',
   hasSplitSkirt: false,
   hasDynamicCloth: true,
-  voxelSizeMeters: U,
+  voxelSizeMeters: CELL_M,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
   materialId: 'fur',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['spine', 'chest', 'shoulder.L', 'shoulder.R']),
+  requiredBones: Object.freeze(['chest']),
   requiredSockets: Object.freeze(['cape.root']),
   coverageMask: Object.freeze(['BACK']),
-  preserveMask: SAFE,
+  preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   declaredOpenings: Object.freeze(['neck_ring', 'front_open', 'hem']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
-  clothParts: SNOW_CLOTH,
+  clothPanel: Object.freeze({ pinnedEdge: 'top', minClearanceM: 0.025 }),
   sourceRefPath: 'src/content/packs/wardrobe/civilian_wardrobe_17race_b/mastercraftPart2.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function alpineColors(opts) {
-  const s = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
-  const snow = normalizeHexNumber(s.primary, 0xe8ecf0);
-  const slate = normalizeHexNumber(s.secondary, 0x4c6882);
-  const hide = normalizeHexNumber(s.leather, 0x543c2c);
-  const silver = normalizeHexNumber(s.metal, 0xbecad4);
-  return {
-    primary: hexNumberToString(snow),
-    secondary: hexNumberToString(slate),
-    accent: hexNumberToString(silver),
-    metal: hexNumberToString(silver),
-    leather: hexNumberToString(hide),
-    p: { snow, snowSh: scaleLinearHex(snow, 0.78), slate, hide, silver },
-  };
+function tintHex(hex, mul) {
+  const r = Math.min(255, Math.max(0, Math.round(((hex >> 16) & 255) * mul)));
+  const g = Math.min(255, Math.max(0, Math.round(((hex >> 8) & 255) * mul)));
+  const b = Math.min(255, Math.max(0, Math.round((hex & 255) * mul)));
+  return (r << 16) | (g << 8) | b;
 }
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const pal = alpineColors(o);
-  const vg = new VoxelCraftGrid(60, 50, 44, { voxelSizeMeters: U, materialKeys: SNOW_MATS });
+function cellNoise(a, b, c) {
+  const n = Math.sin(a * 0.45 + b * 0.72 + c * 0.31) * 43758.5453;
+  return n - Math.floor(n);
+}
 
-  const cSnow = makeScaledPaint('fur', pal.p.snow, U, { blendBase: 0.34 });
-  const cSnowSh = makeScaledPaint('fur', pal.p.snowSh, U, { blendBase: 0.38 });
-  const cSlate = makeScaledPaint('silk', pal.p.slate, U, { blendBase: 0.42 });
-  const cHide = makeScaledPaint('timber', pal.p.hide, U, { blendBase: 0.44 });
-  const cSilv = makeScaledPaint('metal', pal.p.silver, U, { blendBase: 0.22 });
+function sculptFurMantle(dyeConfig) {
+  const src = dyeConfig && typeof dyeConfig === 'object' ? dyeConfig : {};
+  const snowCol = normalizeHexNumber(src.primary, 0xe6ebf0);
+  const slateCol = normalizeHexNumber(src.secondary, 0x3f5e7a);
+  const strapCol = normalizeHexNumber(src.accent, 0x563c2c);
+  const ironCol = normalizeHexNumber(src.metal, 0x9aa6b2);
 
-  const cx = 30;
-  const cz = 22;
+  const furShades = [
+    tintHex(snowCol, 0.72),
+    tintHex(snowCol, 0.84),
+    tintHex(snowCol, 0.93),
+    snowCol,
+    tintHex(snowCol, 1.05),
+  ];
+  const woolShades = [
+    tintHex(slateCol, 0.74),
+    slateCol,
+    tintHex(slateCol, 1.18),
+    tintHex(slateCol, 1.32),
+  ];
+  const strapShades = [
+    tintHex(strapCol, 0.76),
+    strapCol,
+    tintHex(strapCol, 1.2),
+  ];
+  const ironShades = [
+    tintHex(ironCol, 0.68),
+    ironCol,
+    tintHex(ironCol, 1.24),
+  ];
 
-  // Half-length rugged alpine fur mantle (y=10..44) with thick plush shoulder bolsters
-  for (let y = 10; y <= 44; y += 1) {
-    const f = (44 - y) / 34;
-    const isBolster = y >= 33;
-    const rx = isBolster ? 24.5 - Math.abs(y - 38) * 0.9 : 21.0 + f * 4.5;
-    const rz = isBolster ? 16.5 - Math.abs(y - 38) * 0.4 : 13.8 + f * 4.2;
-    const wall = isBolster ? 4.2 : 3.2;
+  const palette = {
+    primary: hexNumberToString(snowCol),
+    secondary: hexNumberToString(slateCol),
+    accent: hexNumberToString(strapCol),
+    metal: hexNumberToString(ironCol),
+  };
 
-    for (let z = 3; z <= 41; z += 1) {
-      for (let x = 3; x <= 57; x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        if (dz > 5 && y < 35) continue;
-        // Shaggy fur hem tufts along lower edge
-        const tuftCut = Math.abs(Math.sin(dx * 0.5)) * 3.0;
-        if (y < 10 + tuftCut) continue;
+  const map = new Map();
+  const add = (x, y, z, color, material, isDrape) => {
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    const zi = Math.round(z);
+    if (yi < 128 && zi > -6) return;
+    const rec = {
+      x: xi,
+      y: yi,
+      z: zi,
+      color: color >>> 0,
+      material,
+      bone: 'chest',
+      region: 'BACK',
+    };
+    if (isDrape && zi <= -14) rec.cloth = true;
+    map.set(`${xi},${yi},${zi}`, rec);
+  };
 
-        const out = (dx / rx) ** 2 + (dz / rz) ** 2;
-        const inn = (dx / (rx - wall)) ** 2 + (dz / (rz - wall)) ** 2;
-        if (out > 1.0 || inn < 1.0) continue;
-
-        const isStrap = dz > 9 && y >= 35 && y <= 39 && Math.abs(dx) <= 10;
-        const isChain = isStrap && y === 37 && Math.abs(dx) <= 5;
-        const isLining = (dx / (rx - wall + 1.2)) ** 2 + (dz / (rz - wall + 1.2)) ** 2 < 1.0 && !isBolster;
-        const isShadowTuft = (x * 3 + y * 5 + z) % 7 === 0;
-
-        if (isChain) {
-          vg.set(x, y, z, cSilv(x, y, z), 4);
-        } else if (isStrap) {
-          vg.set(x, y, z, cHide(x, y, z), 3);
-        } else if (isLining) {
-          vg.set(x, y, z, cSlate(x, y, z), 2);
-        } else {
-          vg.set(x, y, z, isShadowTuft ? cSnowSh(x, y, z) : cSnow(x, y, z), 1);
+  // Sculpted plush alpine bear-pelt shoulder bolsters (rigid, y = 136..151)
+  const sideCenters = [-14, 13];
+  for (let side = 0; side < sideCenters.length; side += 1) {
+    const cx = sideCenters[side];
+    for (let y = 136; y <= 151; y += 1) {
+      const dy = (y - 144.5) / 6.5;
+      for (let x = cx - 10; x <= cx + 10; x += 1) {
+        const dx = (x - cx) / 10.0;
+        for (let z = -15; z <= 9; z += 1) {
+          const dz = (z + 2.5) / 12.0;
+          const e = dx * dx + dy * dy + dz * dz;
+          if (e > 1.0) continue;
+          // Carve clear hollow around chest, neck, shoulder, and upperArm bones
+          if (y <= 148 && x >= -19 && x <= 18 && z >= -11 && z <= 9) continue;
+          if (y >= 144 && x >= -7 && x <= 6 && z >= -8 && z <= 3) continue;
+          if (y <= 145 && Math.abs(x) >= 15 && z >= -8 && z <= 5) continue;
+          const tuft = cellNoise(Math.floor(x / 2), Math.floor(y / 2), Math.floor(z / 2));
+          const shadeIdx = Math.min(4, Math.floor(tuft * 5));
+          const isTrim = y <= 138 && z < -11;
+          add(x, y, z, isTrim ? woolShades[1] : furShades[shadeIdx], isTrim ? 'fabric' : 'fur', false);
         }
       }
     }
   }
 
-  const handle = buildCraftAssetHandle(SNOW_ID, vg, {
-    lodLevel: o.lod === 1 ? 1 : 0,
-    id: SNOW_ID,
-    entryId: SNOW_ID,
+  // Rear collar fur mane connecting left & right bolsters across back of neck (y = 136..152)
+  for (let y = 136; y <= 152; y += 1) {
+    const t = (y - 136) / 16;
+    const hw = 19 - t * 6;
+    const zIn = Math.min(-10, Math.round(-12 + t * 2));
+    const zOut = Math.round(-16 - Math.sin(t * Math.PI) * 3.5);
+    for (let x = -Math.ceil(hw); x <= Math.ceil(hw); x += 1) {
+      for (let z = zOut; z <= zIn; z += 1) {
+        if (y >= 144 && Math.abs(x) <= 7 && z >= -8) continue;
+        if (y <= 149 && z >= -11 && Math.abs(x) <= 18) continue;
+        const n = cellNoise(Math.floor(x / 2), Math.floor(y / 2), z);
+        const col = n > 0.72 ? furShades[0] : furShades[2 + (Math.floor(n * 3) % 3)];
+        add(x, y, z, col, 'fur', false);
+      }
+    }
+  }
+
+  // Front strap & twin iron fang clasp bridging left & right bolsters (y = 134..143)
+  for (let x = -11; x <= 11; x += 1) {
+    const archY = Math.round(138 - (1 - Math.abs(x) / 11) * 2.5);
+    for (let dy = 0; dy <= 3; dy += 1) {
+      const y = archY + dy;
+      const z = 10 + (Math.abs(x) <= 5 ? 1 : 0);
+      if (Math.abs(x) <= 4 && dy >= 1 && dy <= 2) {
+        const isRivet = Math.abs(x) === 4;
+        add(x, y, z, ironShades[isRivet ? 0 : 2], 'iron', false);
+      } else {
+        add(x, y, z, strapShades[(Math.abs(x) + dy) % 3], 'timber', false);
+      }
+    }
+  }
+  // Vertical side connectors from bolsters down to the front strap (firmly joined at top edge)
+  for (const sx of [-12, -11, -10, 10, 11, 12]) {
+    for (let y = 138; y <= 149; y += 1) {
+      add(sx, y, 10, strapShades[Math.abs(y) % 2], 'timber', false);
+      if (y === 149) {
+        for (let z = 3; z <= 10; z += 1) {
+          add(sx, y, z, strapShades[Math.abs(z) % 2], 'timber', false);
+        }
+      }
+    }
+  }
+
+  // Heavy half-length jagged alpine fur back drape (cloth: true, strictly z <= -14, y = 74..138)
+  for (let y = 74; y <= 138; y += 1) {
+    const drop = (138 - y) / 64;
+    const width = 22.5 + Math.sin(drop * Math.PI * 0.72) * 5.0;
+    const zBase = -15.8 - drop * 4.4;
+    for (let x = -Math.ceil(width); x <= Math.ceil(width); x += 1) {
+      const nx = x / Math.max(1, width);
+      const tuftCut = 74 + Math.round(Math.abs(Math.sin(x * 0.42)) * 9 + Math.abs(nx) * 7);
+      if (y < tuftCut) continue;
+
+      const ripple = Math.sin(x * 0.35 + y * 0.08) * 1.1;
+      const thick = y > 118 ? 4 : 3;
+      const zFront = Math.min(-15, Math.round(zBase + nx * nx * 1.6 + ripple * 0.4));
+      for (let d = 0; d < thick; d += 1) {
+        const z = zFront - d;
+        if (z > -15) continue;
+        const isInnerLining = d === 0 && (Math.abs(x) >= width - 3.0 || y <= tuftCut + 3);
+        const isCrossBelt = y >= 122 && y <= 125 && d === thick - 1;
+        const isMedallion = isCrossBelt && Math.abs(x) <= 3;
+
+        let mat = 'fur';
+        let col = furShades[Math.min(4, Math.floor(cellNoise(Math.floor(x / 2), Math.floor(y / 3), d) * 5))];
+        if (isMedallion) {
+          mat = 'iron';
+          col = ironShades[Math.abs(x) % 2 === 0 ? 2 : 1];
+        } else if (isCrossBelt) {
+          mat = 'timber';
+          col = strapShades[Math.abs(x) % 3];
+        } else if (isInnerLining) {
+          mat = 'fabric';
+          col = woolShades[Math.abs(Math.floor(x / 2) + Math.floor(y / 2)) % woolShades.length];
+        } else if (d === thick - 1 && (Math.floor(y / 4) + Math.floor(x / 3)) % 3 === 0) {
+          col = furShades[0];
+        }
+        add(x, y, z, col, mat, true);
+      }
+    }
+  }
+
+  return { voxels: [...map.values()], palette };
+}
+
+function packToVoxelGrid(voxels, mats, lod) {
+  const chosen = lod >= 1
+    ? voxels.filter((v, idx) => (idx % 2 === 0) || v.material === 'iron')
+    : voxels;
+  const list = chosen.length > 0 ? chosen : voxels;
+
+  let lx = Infinity, ly = Infinity, lz = Infinity;
+  let hx = -Infinity, hy = -Infinity, hz = -Infinity;
+  for (const v of list) {
+    if (v.x < lx) lx = v.x;
+    if (v.y < ly) ly = v.y;
+    if (v.z < lz) lz = v.z;
+    if (v.x > hx) hx = v.x;
+    if (v.y > hy) hy = v.y;
+    if (v.z > hz) hz = v.z;
+  }
+
+  const grid = new VoxelCraftGrid(hx - lx + 5, hy - ly + 5, hz - lz + 5, {
+    voxelSizeMeters: CELL_M,
+    materialKeys: mats,
+  });
+  const mMap = {};
+  mats.forEach((m, i) => { mMap[m] = i + 1; });
+
+  for (const v of list) {
+    grid.set(v.x - lx + 2, v.y - ly + 2, v.z - lz + 2, v.color, mMap[v.material] || 1);
+  }
+  return grid;
+}
+
+export function build(options = {}) {
+  const cfg = options && typeof options === 'object' ? options : {};
+  const { voxels, palette } = sculptFurMantle(cfg.dyePalette);
+
+  const wearable = {
+    id: MANTLE_ID,
+    name: MANTLE_ID,
+    voxelSizeMeters: CELL_M,
+    hostSlot: 'cloak_backpiece',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'cape',
+    layer: 4,
+    occludesBodyRegions: [],
+    clothPanel: { pinnedEdge: 'top', minClearanceM: 0.025 },
+    wearableParts: [{ bone: 'chest', voxels }],
+  };
+
+  if (cfg.mode === 'wearable') {
+    return wearable;
+  }
+
+  const lodLevel = cfg.lodLevel >= 1 || cfg.lod === 1 ? 1 : 0;
+  const grid = packToVoxelGrid(voxels, PELT_MATS, lodLevel);
+  const handle = buildCraftAssetHandle(MANTLE_ID, grid, {
+    lodLevel,
+    id: MANTLE_ID,
+    entryId: MANTLE_ID,
     slot: 'cloak_backpiece',
     hostSlot: 'cloak_backpiece',
+    mountSlot: 'cape',
     mountSlots: ['cape'],
     layer: 4,
-    shellOffsetMeters: OFF,
-    clearanceM: OFF,
+    shellOffsetMeters: GAP_M,
+    clearanceM: GAP_M,
     optTier: 'G-OPT13',
     hasSplitSkirt: false,
     materialId: 'fur',
-    clothParts: SNOW_CLOTH,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: CELL_M },
   });
 
   return {
     ...handle,
-    grid: vg,
-    clothParts: SNOW_CLOTH,
-    materialKeys: SNOW_MATS,
-    dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: U },
+    stats: { ...handle.stats, drawBatches: handle.stats?.drawCalls ?? PELT_MATS.length },
+    wearable,
+    grid,
+    materialKeys: PELT_MATS,
+    dyePalette: palette,
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: CELL_M },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: CELL_M },
   };
 }
 

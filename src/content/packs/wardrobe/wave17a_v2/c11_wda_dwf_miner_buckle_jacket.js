@@ -1,46 +1,49 @@
 /**
  * @file src/content/packs/wardrobe/wave17a_v2/c11_wda_dwf_miner_buckle_jacket.js
- * Wave-17A V2 Handcrafted Upper Outfit (G-OPT1, L3): Copper-Buckled Tunnel Miner Work Jacket.
- * Short rugged brown-canvas dwarf miner jacket with thick felt rock-guard shoulder pads,
- * three horizontal brass buckle straps across the chest, and a lantern hook ring.
- * Zero three imports. Lazy build export. Zero U+00B7/emoji.
+ * Wave-27E Hero Wearable v3 (outer_top, L3): Dwarf Copper-Buckled Tunnel Miner Jacket.
+ * Short rugged waist-length brown-canvas jacket with thick charcoal rock-guard shoulder
+ * pads studded with iron rivets, three bold horizontal chest straps with oversized brass
+ * buckles, a left-chest brass lantern hook ring, ribbed neck roll, and rolled-cuff sleeves.
+ * Zero three imports. Zero U+00B7. Zero emoji. Lazy build export.
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
-  makeScaledPaint,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
   normalizeHexNumber,
-  scaleLinearHex,
   hexNumberToString,
 } from '../../../../avatar/HumanoidBodyCage.js';
 
-const MINER_ID = 'c11_wda_dwf_miner_buckle_jacket';
-const U = 0.01;
-const GAP = 0.032;
-const MINER_MATS = Object.freeze(['fabric', 'leather', 'copper', 'brass']);
-const SAFE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const JACKET_SLUG = 'c11_wda_dwf_miner_buckle_jacket';
+const SCALE_M = 0.01;
+const OFFSET_M = 0.032;
+const JACKET_MATERIALS = Object.freeze(['fabric', 'fur', 'brass', 'iron']);
+const UNCOVERED_ZONES = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: MINER_ID,
-  entryId: MINER_ID,
+  schemaVersion: 3,
+  id: JACKET_SLUG,
+  entryId: JACKET_SLUG,
   label: 'Copper-Buckled Tunnel Miner Work Jacket',
   labelZh: '矿工铜扣肩衣',
   hostSlot: 'upper_outfit',
   slot: 'upper_outfit',
+  mountSlot: 'outer_top',
   mountSlots: Object.freeze(['outer_top']),
   layer: 3,
   layerToken: 'L3',
-  shellOffsetMeters: GAP,
-  clearanceM: GAP,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
+  shellOffsetMeters: OFFSET_M,
+  clearanceM: OFFSET_M,
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
-  voxelSizeMeters: U,
+  voxelSizeMeters: SCALE_M,
   materialId: 'fabric',
+  occludesBodyRegions: Object.freeze([]),
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze([
     'pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R',
@@ -48,208 +51,272 @@ export const ASSET_ENTRY = Object.freeze({
   ]),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R', 'FOREARM_L', 'FOREARM_R']),
-  preserveMask: SAFE,
+  preserveMask: UNCOVERED_ZONES,
   declaredOpenings: Object.freeze(['neck', 'armhole.L', 'armhole.R', 'cuff.L', 'cuff.R', 'hem']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
-  sourceRefPath: 'src/content/packs/wardrobe/civilian_wardrobe_17race_a/mastercraftPart2.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function minerPalette(opts) {
-  const s = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
-  const canvas = normalizeHexNumber(s.primary, 0x5c422f);
-  const felt = normalizeHexNumber(s.secondary, 0x3b3532);
-  const leather = normalizeHexNumber(s.leather, 0x452b1c);
-  const copper = normalizeHexNumber(s.metal, 0xc2703e);
-  const brass = normalizeHexNumber(s.accent, 0xd4ad4c);
+function createMinerColors(cfg) {
+  const src = cfg?.dyePalette && typeof cfg.dyePalette === 'object' ? cfg.dyePalette : {};
+  const brown = normalizeHexNumber(src.primary, 0x634632);
+  const charcoal = normalizeHexNumber(src.secondary, 0x3b3532);
+  const brass = normalizeHexNumber(src.accent, 0xc89d3e);
+  const iron = normalizeHexNumber(src.metal, 0x464b52);
   return {
-    primary: hexNumberToString(canvas),
-    secondary: hexNumberToString(felt),
+    primary: hexNumberToString(brown),
+    secondary: hexNumberToString(charcoal),
     accent: hexNumberToString(brass),
-    metal: hexNumberToString(copper),
-    leather: hexNumberToString(leather),
-    c: { canvas, canvasDk: scaleLinearHex(canvas, 0.65), felt, leather, copper, brass },
+    metal: hexNumberToString(iron),
+    canvas: [0x634632, 0x523928, 0x75543c, 0x442f20, 0x6b4c36],
+    padFur: [0x3b3532, 0x2f2a27, 0x4a433f, 0x352f2c],
+    strap: [0x3d281c, 0x4f3424, 0x2e1e14],
+    brassTone: [0xc89d3e, 0xd8b254, 0xa67f2c, 0xe4c468],
+    ironTone: [0x464b52, 0x353940, 0x5c626a],
   };
 }
 
-export function build(options = {}) {
-  const cfg = options && typeof options === 'object' ? options : {};
-  const pal = minerPalette(cfg);
-  const vg = new VoxelCraftGrid(78, 60, 48, { voxelSizeMeters: U, materialKeys: MINER_MATS });
+function tileShade(list, a, b, c) {
+  const idx = Math.abs((Math.floor(a / 4) * 31 + Math.floor(b / 4) * 17 + Math.floor(c / 4) * 13) % list.length);
+  return list[idx];
+}
 
-  const cCan = makeScaledPaint('timber', pal.c.canvas, U, { blendBase: 0.44 });
-  const cCanD = makeScaledPaint('timber', pal.c.canvasDk, U, { blendBase: 0.48 });
-  const cFelt = makeScaledPaint('silk', pal.c.felt, U, { blendBase: 0.42 });
-  const cLea = makeScaledPaint('timber', pal.c.leather, U, { blendBase: 0.44 });
-  const cCop = makeScaledPaint('metal', pal.c.copper, U, { blendBase: 0.22 });
-  const cBr = makeScaledPaint('metal', pal.c.brass, U, { blendBase: 0.20 });
+function jacketBoneAt(y) {
+  if (y <= 98) return 'pelvis';
+  if (y <= 115) return 'spine';
+  return 'chest';
+}
 
-  const cx = 39;
-  const cz = 24;
-  const emit = (x, y, z, col, m) => {
+function jacketRegionAt(bone, z) {
+  if (bone === 'pelvis') return 'PELVIS';
+  if (bone === 'spine') return 'ABDOMEN';
+  return z >= -1 ? 'CHEST' : 'BACK';
+}
+
+function seMetric(x, z, rx, rz, exp) {
+  return Math.abs(x / rx) ** exp + Math.abs(z / rz) ** exp;
+}
+
+function minerTorsoRad(y) {
+  if (y >= 145) return { radX: 15.6, radF: 9.2, radB: 11.2 };
+  if (y >= 140) return { radX: 20.6, radF: 12.6, radB: 13.6 };
+  if (y >= 126) return { radX: 21.8, radF: 14.0, radB: 13.8 };
+  if (y >= 114) {
+    const f = (y - 114) / 12;
+    return { radX: 19.6 + f * 2.2, radF: 12.6 + f * 1.4, radB: 12.8 + f * 1.0 };
+  }
+  return { radX: 19.8, radF: 12.0, radB: 12.4 };
+}
+
+function sculptMinerBody(store, colors) {
+  const put = (x, y, z, color, material, bone, region) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (ix >= 2 && ix < 76 && iy >= 2 && iy < 58 && iz >= 2 && iz < 46) vg.set(ix, iy, iz, col, m);
+    store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
 
-  // Cropped sturdy dwarf miner torso jacket (y=12..52)
-  for (let y = 12; y <= 52; y += 1) {
-    const top = y >= 45;
-    let rx = 17.8;
-    let rz = 13.2;
-    if (top) {
-      const f = (y - 45) / 7;
-      rx = 19.6 - f * 8.2;
-      rz = 14.2 - f * 4.4;
-    }
-    const strapBand = y === 21 || y === 22 || y === 30 || y === 31 || y === 39 || y === 40;
-    const nSeg = Math.ceil((2 * Math.PI * (rx + 1)) / 0.36);
+  for (let y = 89; y <= 146; y += 1) {
+    const { radX, radF, radB } = minerTorsoRad(y);
+    const isStrapRow = y === 106 || y === 107 || y === 108 || y === 118 || y === 119 || y === 120 || y === 130 || y === 131 || y === 132;
+    const isHemTrim = y <= 91;
+    const isCollarRoll = y >= 145;
+    const cx = -0.5;
+    const cz = -1.0;
 
-    for (let i = 0; i < nSeg; i += 1) {
-      const a = (i / nSeg) * Math.PI * 2;
-      const ca = Math.cos(a);
-      const sa = Math.sin(a);
-      for (let d = 0; d <= 2.3; d += 0.65) {
-        const px = cx + ca * (rx - d);
-        const pz = cz + sa * (rz - d);
-        if (strapBand && sa > 0.45 && Math.abs(ca) < 0.72) {
-          const buckle = Math.abs(ca) < 0.16;
-          emit(px, y, pz, buckle ? cCop(px, y, pz) : cLea(px, y, pz), buckle ? 3 : 2);
-        } else if (y === 12 || y === 13) {
-          emit(px, y, pz, cLea(px, y, pz), 2);
-        } else {
-          emit(px, y, pz, sa < -0.25 ? cCanD(px, y, pz) : cCan(px, y, pz), 1);
+    for (let ix = Math.floor(cx - radX - 1); ix <= Math.ceil(cx + radX + 1); ix += 1) {
+      for (let iz = Math.floor(cz - radB - 1); iz <= Math.ceil(cz + radF + 1); iz += 1) {
+        const dx = ix - cx;
+        const dz = iz - cz;
+        const rz = dz >= 0 ? radF : radB;
+        if (seMetric(dx, dz, radX, rz, 2.6) > 1.0) continue;
+        if (seMetric(dx, dz, Math.max(2, radX - 1.25), Math.max(2, rz - 1.25), 2.6) < 1.0) continue;
+        if (isCollarRoll && dz > 2.2 && Math.abs(dx) < 2.2) continue;
+        if (y >= 119 && y <= 143 && Math.abs(dx) >= 17.5 && iz >= -10 && iz <= 7) continue;
+
+        const bone = jacketBoneAt(y);
+        const region = jacketRegionAt(bone, iz);
+        let col = tileShade(colors.canvas, ix, y, iz);
+        let mat = 'fabric';
+
+        if (isCollarRoll) {
+          col = tileShade(colors.padFur, ix, y, iz);
+          mat = 'fur';
+        } else if (isHemTrim) {
+          col = tileShade(colors.strap, ix, y, iz);
+          mat = 'fabric';
+        } else if (isStrapRow && dz > 4.2 && Math.abs(dx) <= 13.5) {
+          if (Math.abs(dx) <= 2.6) {
+            col = tileShade(colors.brassTone, ix, y, iz);
+            mat = 'brass';
+          } else {
+            col = tileShade(colors.strap, ix, y, iz);
+            mat = 'fabric';
+          }
+        } else if (dz > radF - 2.5 && Math.abs(dx) <= 1.0 && !isStrapRow) {
+          col = colors.canvas[3];
+        } else if (y >= 134 && dz < -5.0 && (Math.floor((ix + 20) / 4) % 2 === 0)) {
+          col = colors.canvas[1];
         }
+        put(ix, y, iz, col, mat, bone, region);
       }
     }
   }
 
-  // Thick rock-guard felt shoulder pads studded with copper rivets
-  for (const side of [-1, 1]) {
-    for (let y = 43; y <= 51; y += 1) {
-      for (let dx = 10; dx <= 22; dx += 1) {
-        for (let dz = -9; dz <= 9; dz += 1) {
-          const ell = ((dx - 16) / 6.2) ** 2 + ((y - 47) / 4.2) ** 2 + (dz / 9.2) ** 2;
-          if (ell > 1.0 || ell < 0.56) continue;
-          const rivet = (dx === 14 || dx === 19) && Math.abs(dz) === 5 && y === 47;
-          emit(cx + side * dx, y, cz + dz, rivet ? cCop(cx + side * dx, y, cz + dz) : cFelt(cx + side * dx, y, cz + dz), rivet ? 3 : 1);
+  // Thick rock-guard charcoal fur shoulder pads with iron rivets (cleanly above shoulder bone)
+  for (const dir of [-1, 1]) {
+    const bone = dir < 0 ? 'shoulder.L' : 'shoulder.R';
+    const region = dir < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R';
+    for (let y = 145; y <= 149; y += 1) {
+      for (let ox = 15; ox <= 26; ox += 1) {
+        for (let oz = -8; oz <= 5; oz += 1) {
+          const e = ((ox - 20.5) / 6.0) ** 2 + ((y - 146.5) / 3.0) ** 2 + ((oz + 1.5) / 6.8) ** 2;
+          if (e > 1.0 || e < 0.42) continue;
+          const ix = Math.round(-0.5 + dir * ox);
+          const isRivet = y === 146 && (ox === 17 || ox === 23) && (oz === -5 || oz === 2);
+          put(ix, y, oz, isRivet ? tileShade(colors.ironTone, ix, y, oz) : tileShade(colors.padFur, ix, y, oz), isRivet ? 'iron' : 'fur', bone, region);
         }
       }
     }
   }
 
   // Brass lantern hook ring mounted on left chest
-  for (let a = 0; a < 16; a += 1) {
-    const th = (a / 16) * Math.PI * 2;
-    emit(cx - 8 + Math.cos(th) * 1.8, 35 + Math.sin(th) * 1.8, cz + 13.0, cBr(cx - 8, 35, cz + 13.0), 4);
-    emit(cx - 8, 36.5, cz + 12.2, cBr(cx - 8, 36.5, cz + 12.2), 4);
-    emit(cx - 8, 36.5, cz + 11.4, cBr(cx - 8, 36.5, cz + 11.4), 4);
+  const hookX = -8;
+  const hookY = 126;
+  const hookZ = 14;
+  for (let a = 0; a < 12; a += 1) {
+    const th = (a / 12) * Math.PI * 2;
+    put(hookX + Math.cos(th) * 2.1, hookY + Math.sin(th) * 2.1, hookZ, tileShade(colors.brassTone, hookX, hookY + a, hookZ), 'brass', 'chest', 'CHEST');
   }
+  put(hookX, hookY + 2, hookZ - 1, colors.brassTone[2], 'brass', 'chest', 'CHEST');
+}
 
-  // Rolled-cuff symmetric hollow canvas sleeves with open armholes
-  const unEmit = (x, y, z) => {
+function sculptMinerSleeves(store, colors) {
+  const put = (x, y, z, color, material, bone, region) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (ix >= 2 && ix < 76 && iy >= 2 && iy < 58 && iz >= 2 && iz < 46) vg.clear(ix, iy, iz);
+    store.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone, region });
   };
-  for (const side of [-1, 1]) {
-    const dxS = side * 14.2;
-    const dyS = -18.0;
-    const dzS = 3.2;
-    const lenS = Math.hypot(dxS, dyS, dzS);
-    const tx = dxS / lenS;
-    const ty = dyS / lenS;
-    const tz = dzS / lenS;
-    let u1x = ty;
-    let u1y = -tx;
-    let u1z = 0;
-    const u1L = Math.hypot(u1x, u1y, u1z) || 1;
-    u1x /= u1L;
-    u1y /= u1L;
-    const u2x = ty * u1z - tz * u1y;
-    const u2y = tz * u1x - tx * u1z;
-    const u2z = tx * u1y - ty * u1x;
 
-    for (let s = 0; s <= 40; s += 1) {
-      const f = s / 40;
-      const sx = cx + side * (17.6 + f * 14.2);
-      const sy = 44.5 - f * 18.0;
-      const sz = cz + f * 3.2;
-      const rOuter = f > 0.80 ? 5.4 : 5.5 - f * 1.1;
-      const nR = Math.ceil((2 * Math.PI * (rOuter + 1)) / 0.34);
-      for (let k = 0; k < nR; k += 1) {
-        const ang = (k / nR) * Math.PI * 2;
-        const cs = Math.cos(ang);
-        const sn = Math.sin(ang);
-        const rx = u1x * cs + u2x * sn;
-        const ry = u1y * cs + u2y * sn;
-        const rz = u1z * cs + u2z * sn;
-        for (let w = 0; w <= 1.35; w += 0.65) {
-          const rr = rOuter - w;
-          const px = sx + rx * rr;
-          const py = sy + ry * rr;
-          const pz = sz + rz * rr;
-          emit(px, py, pz, f > 0.82 ? cFelt(px, py, pz) : cCan(px, py, pz), 1);
+  for (const dir of [-1, 1]) {
+    const shBone = dir < 0 ? 'shoulder.L' : 'shoulder.R';
+    for (let y = 98; y <= 144; y += 1) {
+      const t = (144 - y) / 46;
+      const sx = -0.5 + dir * (22.6 + t * 8.4);
+      const sz = y >= 112 ? -2.0 : -2.0 + ((112 - y) / 14) * 4.2;
+      const isRolledCuff = y <= 104;
+      const rx = isRolledCuff ? 7.4 : 7.4 - t * 0.6;
+      const rz = isRolledCuff ? 7.4 : 8.4 - t * 1.2;
+      const bone = y >= 142 ? shBone : (y >= 112 ? (dir < 0 ? 'upperArm.L' : 'upperArm.R') : (dir < 0 ? 'forearm.L' : 'forearm.R'));
+      const region = y >= 112 ? (dir < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R') : (dir < 0 ? 'FOREARM_L' : 'FOREARM_R');
+
+      for (let ix = Math.floor(sx - rx - 1); ix <= Math.ceil(sx + rx + 1); ix += 1) {
+        for (let iz = Math.floor(sz - rz - 1); iz <= Math.ceil(sz + rz + 1); iz += 1) {
+          if (seMetric(ix - sx, iz - sz, rx, rz, 2.2) > 1.0) continue;
+          if (seMetric(ix - sx, iz - sz, rx - 1.25, rz - 1.25, 2.2) < 1.0) continue;
+          if (dir < 0 && ix >= -25 && y <= 141 && y >= 105) continue;
+          if (dir > 0 && ix <= 24 && y <= 141 && y >= 105) continue;
+          if (dir < 0 && ix >= -18 && y >= 142 && y <= 144) continue;
+          if (dir > 0 && ix <= 17 && y >= 142 && y <= 144) continue;
+          if (y >= 112 && y <= 130 && Math.abs(iz - sz) >= rz - 0.8 && (dir < 0 ? ix >= -26 : ix <= 25)) continue;
+          put(ix, y, iz, isRolledCuff ? tileShade(colors.padFur, ix, y, iz) : tileShade(colors.canvas, ix, y, iz), isRolledCuff ? 'fur' : 'fabric', bone, region);
         }
       }
     }
-
-    // Carve clean oval armhole aperture connecting torso interior straight into sleeve bore
-    for (let xOff = 10; xOff <= 21; xOff += 0.75) {
-      const px = cx + side * xOff;
-      for (let oy = -3.8; oy <= 3.4; oy += 0.65) {
-        for (let oz = -3.8; oz <= 3.8; oz += 0.65) {
-          if ((oy / 3.8) ** 2 + (oz / 3.8) ** 2 <= 1.0) {
-            unEmit(px, 42.5 + oy, cz + 0.2 + oz);
-          }
-        }
-      }
-    }
-
-    // Carve full open sleeve bore straight out past rolled cuff
-    for (let s = -4; s <= 44; s += 0.6) {
-      const f = s / 40;
-      const sx = cx + side * (17.6 + f * 14.2);
-      const sy = 44.5 - f * 18.0;
-      const sz = cz + f * 3.2;
-      const rOuter = f > 0.80 ? 5.4 : 5.5 - Math.max(0, f) * 1.1;
-      const rBore = Math.max(2.4, rOuter - 1.75);
-      for (let a = -rBore; a <= rBore; a += 0.6) {
-        for (let b = -rBore; b <= rBore; b += 0.6) {
-          if (a * a + b * b <= rBore * rBore) {
-            unEmit(sx + u1x * a + u2x * b, sy + u1y * a + u2y * b, sz + u1z * a + u2z * b);
-          }
-        }
+    for (let dx = 14; dx <= 24; dx += 1) {
+      const ix = Math.round(-0.5 + dir * dx);
+      for (let iz = -7; iz <= 3; iz += 1) {
+        put(ix, 145, iz, tileShade(colors.padFur, ix, 145, iz), 'fur', shBone, dir < 0 ? 'UPPER_ARM_L' : 'UPPER_ARM_R');
       }
     }
   }
+}
 
-  const handle = buildCraftAssetHandle(MINER_ID, vg, {
-    lodLevel: cfg.lod === 1 ? 1 : 0,
-    id: MINER_ID,
-    entryId: MINER_ID,
+function packWearable(voxels) {
+  const buckets = new Map();
+  for (const v of voxels) {
+    let arr = buckets.get(v.bone);
+    if (!arr) {
+      arr = [];
+      buckets.set(v.bone, arr);
+    }
+    arr.push(v);
+  }
+  return {
+    id: JACKET_SLUG,
+    name: JACKET_SLUG,
+    voxelSizeMeters: SCALE_M,
+    hostSlot: 'upper_outfit',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'outer_top',
+    layer: 3,
+    occludesBodyRegions: [],
+    wearableParts: Array.from(buckets.entries(), ([bone, list]) => ({ bone, voxels: list })),
+  };
+}
+
+function rasterizeGrid(voxels, lodLevel) {
+  const div = lodLevel >= 1 ? 2 : 1;
+  const vg = new VoxelCraftGrid(
+    Math.ceil(86 / div),
+    Math.ceil(72 / div),
+    Math.ceil(46 / div),
+    { voxelSizeMeters: SCALE_M * div, materialKeys: JACKET_MATERIALS },
+  );
+  const lookup = { fabric: 1, fur: 2, brass: 3, iron: 4 };
+  for (const v of voxels) {
+    vg.set(
+      Math.floor((v.x + 42) / div),
+      Math.floor((v.y - 84) / div),
+      Math.floor((v.z + 23) / div),
+      v.color,
+      lookup[v.material] || 1,
+    );
+  }
+  return vg;
+}
+
+export function build(options = {}) {
+  const cfg = options && typeof options === 'object' ? options : {};
+  const colors = createMinerColors(cfg);
+  const store = new Map();
+  sculptMinerBody(store, colors);
+  sculptMinerSleeves(store, colors);
+  const voxels = Array.from(store.values());
+  const wearable = packWearable(voxels);
+  if (cfg.mode === 'wearable') return wearable;
+
+  const lodLevel = cfg.lodLevel >= 1 || cfg.lod === 1 ? 1 : 0;
+  const grid = rasterizeGrid(voxels, lodLevel);
+  const handle = buildCraftAssetHandle(JACKET_SLUG, grid, {
+    lodLevel,
+    id: JACKET_SLUG,
+    entryId: JACKET_SLUG,
     slot: 'upper_outfit',
     hostSlot: 'upper_outfit',
     mountSlots: ['outer_top'],
     layer: 3,
-    shellOffsetMeters: GAP,
-    clearanceM: GAP,
+    shellOffsetMeters: OFFSET_M,
+    clearanceM: OFFSET_M,
     optTier: 'G-OPT1',
     materialId: 'fabric',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U },
+    garmentMeta: { ...ASSET_ENTRY },
   });
+  const stats = { ...handle.stats, drawBatches: Math.max(1, handle.stats?.drawCalls || 1) };
   return {
     ...handle,
-    grid: vg,
-    materialKeys: MINER_MATS,
-    dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: U },
+    stats,
+    wearable,
+    grid,
+    materialKeys: JACKET_MATERIALS,
+    dyePalette: colors,
+    garmentMeta: { ...ASSET_ENTRY },
+    meta: { ...ASSET_ENTRY },
   };
 }
 

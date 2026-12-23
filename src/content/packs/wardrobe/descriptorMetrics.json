@@ -4,7 +4,7 @@
   "rows": [
     {
       "id": "c2_ward_cloak_astral_nebula_mantle",
-      "inputDigest": "83793cf719bab5a55b82966b2ffbd9bffb5b7afcdda70712c79ad11805526318",
+      "inputDigest": "76c23c599a6f0b0e1e684989b7e970e1314b336570f634d092202ac5bd33ac50",
       "metrics": {
         "bounds": {
           "min": {
@@ -70,7 +70,7 @@
     },
     {
       "id": "c2_ward_cloak_greyharbor_storm_oilskin_cape",
-      "inputDigest": "74e3a3e6a8e6eee1005c5ce82e169e741542c19f3f89467af5b4a00376d5e306",
+      "inputDigest": "ab208d3da0d4cc120fc470c2d72c6d5789c4543ede4ff40eff24e07cbe1f968d",
       "metrics": {
         "bounds": {
           "min": {
@@ -136,7 +136,7 @@
     },
     {
       "id": "c2_ward_cloak_morningstar_heraldic_halfcape",
-      "inputDigest": "bdaaa6baafa53543b31088f1da5fc87170fc0d8464ddeb9ee3539ab29932f513",
+      "inputDigest": "884ccfe2f741619d307c81320679ebdf5cf81637cacacf936894399e0c9b6e69",
       "metrics": {
         "bounds": {
           "min": {
@@ -202,7 +202,7 @@
     },
     {
       "id": "c2_ward_face_clockwork_brass_monocle",
-      "inputDigest": "51cd4a5f3c55d6ae430c0adfb7411b4577d8d20412cc47f1b02591e82a3442e7",
+      "inputDigest": "ef33630d584b96337b45ac84be121fe18942000d4bb6c9d437f15189ffc713d7",
       "metrics": {
         "bounds": {
           "min": {
@@ -268,7 +268,7 @@
     },
     {
       "id": "c2_ward_face_emerald_moonveil_halfmask",
-      "inputDigest": "84bd029df54d0b252567b360bbb1e5d35c861ee7f881dabe0083a77e48dc3e3c",
+      "inputDigest": "ca18ee6b710af2b0fb51c77b731640ac7d176c3e2226fe371ab78163e9c212e9",
       "metrics": {
         "bounds": {
           "min": {
@@ -334,7 +334,7 @@
     },
     {
       "id": "c2_ward_face_ironthorn_windproof_goggles",
-      "inputDigest": "a876da37b46ffec555ed3d9ccc23b07a369a109051eed11b3b4c1e0f34a5e9c2",
+      "inputDigest": "31fa4bc9615641ca064206e44e78cef965f89bb18156a7a02053a060f54597f4",
       "metrics": {
         "bounds": {
           "min": {
@@ -400,7 +400,7 @@
     },
     {
       "id": "c2_ward_hat_astral_starlight_circlet",
-      "inputDigest": "42725952a3a64d76b1b062594dee47d04a16552c22b201e4649209ba9c249a84",
+      "inputDigest": "b6f0fa8dbe07adf87124c8d1d7100eed79f7d15965eb7004cfedb23bcaf7224e",
       "metrics": {
         "bounds": {
           "min": {
@@ -466,7 +466,7 @@
     },
     {
       "id": "c2_ward_hat_greyharbor_admiral_tricorn",
-      "inputDigest": "e85a66d6ca1235ae783612ea12b0bf0e380aaee516419d3b9524116ebb063899",
+      "inputDigest": "a6ff556b3c7567cb5f7d97b1d96f95d5acd254fd89d45fe9a16410f6c34a58a7",
       "metrics": {
         "bounds": {
           "min": {
@@ -532,7 +532,7 @@
     },
     {
       "id": "c2_ward_hat_morningstar_plumed_beret",
-      "inputDigest": "af8e510238c715bd41ddd31364615a43e7b2ea6dd09deaee79d41a5f39f29f9c",
+      "inputDigest": "5be79463eb926155d70d8ee7bc8f2aee6bf58e3a0814170f4cd47351b0d63f65",
       "metrics": {
         "bounds": {
           "min": {
@@ -598,7 +598,7 @@
     },
     {
       "id": "c2_ward_lower_astral_layered_astrologer_skirt",
-      "inputDigest": "1f091a14274258d643d6b3b707a42f4a7a99ce92e28e17e357f5cd61c0b25cf2",
+      "inputDigest": "4cde0885122a009d6add59678e41036c626c3a0ae364403f5aa45a11aca4b4aa",
       "metrics": {
         "bounds": {
           "min": {
@@ -664,7 +664,7 @@
     },
     {
       "id": "c2_ward_lower_morningstar_pleated_breeches",
-      "inputDigest": "e8ac13e792245eb9f038014844d0c19f568ad77560407484de00bc2e0c371072",
+      "inputDigest": "404f43ccdf3a88c0d4e35836f2faece1a26f3a53dd5b98659f6796845ba19f67",
       "metrics": {
         "bounds": {
           "min": {
@@ -730,7 +730,7 @@
     },
     {
       "id": "c2_ward_lower_steppe_embroidered_riding_trousers",
-      "inputDigest": "4c2b9ba21cfd9af45f7a7ae1064a7b4d3fca0d2a02510f0102ce27aa42ff8f81",
+      "inputDigest": "8ae6020141b6aa89dc4cb99c87568241c7d6df89d44b15aa2918a8f2c4397c69",
       "metrics": {
         "bounds": {
           "min": {
@@ -796,7 +796,7 @@
     },
     {
       "id": "c2_ward_shoe_emeraldbough_vine_soft_boots",
-      "inputDigest": "e0dd8c922d740b036739bf118fc1c1de5f570a37cde5ce18eb27a6b9756421a2",
+      "inputDigest": "f8fb7859a4b361b694c9bb48eefe78fb70da7da27016a596a28c4af0ad0315d4",
       "metrics": {
         "bounds": {
           "min": {
@@ -862,7 +862,7 @@
     },
     {
       "id": "c2_ward_shoe_ironthorn_fur_cuffed_snowboots",
-      "inputDigest": "34306e529ce0d76c05c94620da732bcd84c18d13d9d52f8c44dadc38f9b1bd1d",
+      "inputDigest": "3f67d7df8202e7fbec8eaba6d697b46f0a5d423d15856e03580027083cef4c08",
       "metrics": {
         "bounds": {
           "min": {
@@ -928,7 +928,7 @@
     },
     {
       "id": "c2_ward_shoe_morningstar_buckled_cavalier_boots",
-      "inputDigest": "930c3389ce552ae845080f2ddc2a213514d2a07a6caaf763639ff9e7507c2192",
+      "inputDigest": "ab7913304d5de5651fcc7deb0960ba388c94b1023ee5edeb2156d47118ceeffd",
       "metrics": {
         "bounds": {
           "min": {
@@ -994,7 +994,7 @@
     },
     {
       "id": "c2_ward_upper_copperanvil_riveted_forgecoat",
-      "inputDigest": "b2196a620b6ec6e49708566d3a0e678cba7fa6a8778b846300a686f63348afc3",
+      "inputDigest": "de9a505b477c9c6631b2dda1c09baada7b289f000685b5daf3a81e85e98f0fad",
       "metrics": {
         "bounds": {
           "min": {
@@ -1060,7 +1060,7 @@
     },
     {
       "id": "c2_ward_upper_emeraldbough_leafvein_tunic",
-      "inputDigest": "0bf16730024bfa381d290c79f5bb26e895dcb926b6435f4d7039803d3a24e31d",
+      "inputDigest": "a8d359c27b1acca60a6f248abf529b657e399b0674d42bb9aea26fe4779cdf66",
       "metrics": {
         "bounds": {
           "min": {
@@ -1126,7 +1126,7 @@
     },
     {
       "id": "c2_ward_upper_morningstar_brocade_doublet",
-      "inputDigest": "c82c7c5e09b3bde2b6da02462aed1c79a2b5390d0a91713f80e1f8412312c396",
+      "inputDigest": "477efdec31426ccaba447d0c788ffe587658f5da7959b1eed5d20aa6f61c7a08",
       "metrics": {
         "bounds": {
           "min": {
@@ -1192,7 +1192,7 @@
     },
     {
       "id": "c2_ward_waist_mistfen_apothecary_vial_girdle",
-      "inputDigest": "04879195273c2a54b72d836fde930830ca2f806837725fe55a00de033a35229d",
+      "inputDigest": "35ac57ef6c352923d6f207082c0a91bb0815b6f3880b5d4a3e04131f1f8548d0",
       "metrics": {
         "bounds": {
           "min": {
@@ -1258,7 +1258,7 @@
     },
     {
       "id": "c2_ward_waist_morningstar_signet_rapier_sash",
-      "inputDigest": "613bdb8a496373c95fcca749a4fef6198709beb00f1a88a63e5d7dd8b7e92bf0",
+      "inputDigest": "b52a4cc03c1a69bf810721067b3d8c44a68a1d9d495e6c259895bf04aa7d4241",
       "metrics": {
         "bounds": {
           "min": {
@@ -1324,7 +1324,7 @@
     },
     {
       "id": "c2_ward_waist_steppe_jade_falcon_belt",
-      "inputDigest": "2b93c7a738134bb1e63807c6014b88fcab7ace16e1e7923161ae0f7c91ff8f44",
+      "inputDigest": "f1dbcec1df72ceadab9e4844d106421c7d593e5971c8679decb32a0f57990355",
       "metrics": {
         "bounds": {
           "min": {
@@ -1390,7 +1390,7 @@
     },
     {
       "id": "c5_wrd_cloak_bedroll_lantern_ranger_pack_cape",
-      "inputDigest": "0c194649634ae6cae7d713a11968f8cd90428eb20d75bc46fb5216858e92af2b",
+      "inputDigest": "d561bbb75de3e0915a875292f1d251539eac0d839fdc0b78ea40ed267dd605a9",
       "metrics": {
         "bounds": {
           "min": {
@@ -1456,7 +1456,7 @@
     },
     {
       "id": "c5_wrd_cloak_clasped_wool_shoulder_capelet",
-      "inputDigest": "7c08b2599f93c35c889aeb29b15368c8a2bd7c83bca3e744dfb2d03ebbdb5c30",
+      "inputDigest": "6d7958c3d202b569e6b3e0b2d9616fe8d7b929dea482af1942f9f02d52de63c2",
       "metrics": {
         "bounds": {
           "min": {
@@ -1522,7 +1522,7 @@
     },
     {
       "id": "c5_wrd_face_brass_half_rim_scholar_spectacles",
-      "inputDigest": "51d3b31dbb29b85a064ec546cbab1bd1164eb802e684a830e77e4847251e6819",
+      "inputDigest": "f1a97c9536322c3b8c54809a49fbed77dd856432082698c9d075893d59d57b27",
       "metrics": {
         "bounds": {
           "min": {
@@ -1588,7 +1588,7 @@
     },
     {
       "id": "c5_wrd_face_embroidered_dust_bandana_kerchief",
-      "inputDigest": "9eca55c309bdcc6246d94c1b1c5a8d0ee21acf2e5284d29304c675676374a24d",
+      "inputDigest": "753e0e07285a6474bee9a973a005ac0ebcd4f5ee40bde9312a48327e9e72e060",
       "metrics": {
         "bounds": {
           "min": {
@@ -1654,7 +1654,7 @@
     },
     {
       "id": "c5_wrd_foot_cross_strapped_calfskin_boots",
-      "inputDigest": "69b862a813cfe124c5a1d4b94dec52cc84e9d927098ed3db7041a3981751a92d",
+      "inputDigest": "a4da7c8691e0c5031994f53104bee8c78e46b81fb149388b07734e8dd9cbe80e",
       "metrics": {
         "bounds": {
           "min": {
@@ -1720,7 +1720,7 @@
     },
     {
       "id": "c5_wrd_foot_cuffed_brass_buckle_town_shoes",
-      "inputDigest": "f1f3a661ffb33e58d66790bae80293fb8124a26cd969f47621ebf3e715f975f3",
+      "inputDigest": "8bc6b1a6140a7e5b6b1e3494e681eafbd5b313db20b24dde8ef08a0c29c9fb09",
       "metrics": {
         "bounds": {
           "min": {
@@ -1786,7 +1786,7 @@
     },
     {
       "id": "c5_wrd_head_pleated_linen_traveler_hood",
-      "inputDigest": "df9b3e4a422dc3ae92532d8d0115bd3694486442fdadaaafa4e9c1e53a9b57f7",
+      "inputDigest": "2610360bfb702ce555d7a6483d0684706b3684b50ec23c6091be0f1dc4b58bb5",
       "metrics": {
         "bounds": {
           "min": {
@@ -1852,7 +1852,7 @@
     },
     {
       "id": "c5_wrd_head_plumed_felt_tricorn_hat",
-      "inputDigest": "01a19ab5d8313287989c668a9b0e087f6f3b385814cb38cd444b1b434c5cc1dc",
+      "inputDigest": "b4e639371d693c02415e5205ba2a96b766ae2f4449e1e528959545c783ce9d6c",
       "metrics": {
         "bounds": {
           "min": {
@@ -1918,7 +1918,7 @@
     },
     {
       "id": "c5_wrd_lower_buckled_knee_riding_breeches",
-      "inputDigest": "4a4de9d4573784456dbaf32c454449d9444793cf7ca073b64a46482a2e4af0b9",
+      "inputDigest": "f476008b5cbab2580aa052a61f8294a89e70fd7be24cbd75e3f0117cdac321eb",
       "metrics": {
         "bounds": {
           "min": {
@@ -1984,7 +1984,7 @@
     },
     {
       "id": "c5_wrd_lower_wrapped_puttee_artisan_trousers",
-      "inputDigest": "bcc5de1925dbfd069536e6d373c8e592075ea27bbaafe80efec0c78d052c16b1",
+      "inputDigest": "ccc973dea3d94daf73f6e1bfbed5c3eaf58a9ad75d958acd33d4986575185dba",
       "metrics": {
         "bounds": {
           "min": {
@@ -2050,7 +2050,7 @@
     },
     {
       "id": "c5_wrd_upper_innkeeper_embroidered_apron_vest",
-      "inputDigest": "c797535c0bcd0a766d0447937228931ef1ba97558ad8c6ac4d53a151bcbb7c94",
+      "inputDigest": "8de0b90a9f4945aea352d59c166168ce1c0745c2dfcc662acdc40283a486af7f",
       "metrics": {
         "bounds": {
           "min": {
@@ -2116,7 +2116,7 @@
     },
     {
       "id": "c5_wrd_upper_pauldron_belted_adventurer_doublet",
-      "inputDigest": "3d8c14459d89a9f7b458f2f23c2da7f10dfa2cf7b6857ab448062849b76e649b",
+      "inputDigest": "06665586a2121e7dfd547998d43b8e3e3f87149ba79ec36ca8b7bd9366e130a7",
       "metrics": {
         "bounds": {
           "min": {
@@ -2182,7 +2182,7 @@
     },
     {
       "id": "c5_wrd_waist_alchemist_vial_scroll_utility_belt",
-      "inputDigest": "a58dd61a78265ececbc34f18825229a88b0cb6a9c88af823269014e6c5e11db7",
+      "inputDigest": "3084dca1c7be2c2c619f6bf6aa38ad6f068fd5eee18cd4665818cc6cbe996272",
       "metrics": {
         "bounds": {
           "min": {
@@ -2248,7 +2248,7 @@
     },
     {
       "id": "c5_wrd_waist_embossed_buckle_brocade_sash",
-      "inputDigest": "86eaaa998178328b819901f803b9355b3a03e71adf84221194b5a3cd535257b9",
+      "inputDigest": "cef74dd62a1f71e8852ddd783e5d2f44cef98260846cc7ce381fda4e75d4633d",
       "metrics": {
         "bounds": {
           "min": {

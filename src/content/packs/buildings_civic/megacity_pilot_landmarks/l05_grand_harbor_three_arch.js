@@ -113,7 +113,7 @@ export const slopeBearing = Object.freeze({
 export const buildingMeta = Object.freeze({
   id,
   nameEn: 'Grand Harbor Three-Arch Bridge',
-  nameZh: 'Grand Harbor Three-Arch Bridge',
+  nameZh: '大港三拱石桥',
   tierId: 'Tier 1',
   zoneId: 'Zone B',
   stories: 1,

@@ -1,14 +1,15 @@
 /**
  * @file src/content/packs/wardrobe/wave15c_v2/c3_as_garment_prism_astrolabe_visor.js
- * Wave-15C V2 Handcrafted Face Accessory (G-OPT1, L3): Prism Astrolabe Visor.
- * Astral Monastic brass-framed optical visor with faceted prismatic lenses, projecting
- * right-temple astrolabe sighting ring, brow compass dial, and continuous rear leather strap.
+ * Wave-27C Hero Wearable v3 Face Accessory (L3, mask): Prism Astrolabe Visor.
+ * Astral Monastic brass-framed optical visor with faceted violet-cyan prism lenses,
+ * projecting brow compass dial with glowing emissive_rune core, asymmetric right-temple
+ * concentric astrolabe sighting ring on gimbal struts, and continuous woven fabric head strap.
+ * Zero three imports. Lazy build export. Zero U+00B7/emoji.
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
-  makeScaledPaint,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
   normalizeHexNumber,
@@ -16,37 +17,37 @@ import {
   hexNumberToString,
 } from '../../../../avatar/HumanoidBodyCage.js';
 
-const VISOR_ID = 'c3_as_garment_prism_astrolabe_visor';
-const VS = 0.01;
-const GAP = 0.032;
-const MATS = Object.freeze(['brass', 'glass', 'leather', 'emissive_rune']);
-const PROTECT = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const ASTRO_ID = 'c3_as_garment_prism_astrolabe_visor';
+const STEP = 0.01;
+const MARGIN = 0.032;
+const ASTRO_MATS = Object.freeze(['brass', 'glass', 'fabric', 'emissive_rune']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: VISOR_ID,
-  entryId: VISOR_ID,
+  schemaVersion: 3,
+  id: ASTRO_ID,
+  entryId: ASTRO_ID,
   label: 'Prism Astrolabe Visor',
   labelZh: '棱镜星盘护目面罩',
   hostSlot: 'face_accessory',
   slot: 'face_accessory',
+  mountSlot: 'mask',
   mountSlots: Object.freeze(['mask']),
   layer: 3,
   layerToken: 'L3',
-  shellOffsetMeters: GAP,
-  clearanceM: GAP,
+  shellOffsetMeters: MARGIN,
+  clearanceM: MARGIN,
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
-  voxelSizeMeters: VS,
+  voxelSizeMeters: STEP,
   materialId: 'brass',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze(['head']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze([]),
-  preserveMask: PROTECT,
+  preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   declaredOpenings: Object.freeze(['head_cavity']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/cultures/neutral_astral_monastic_order/astralRecipes.js',
@@ -54,125 +55,202 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function astralVisorPalette(opts) {
-  const s = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
+function astralColors(options) {
+  const s = options?.dyePalette && typeof options.dyePalette === 'object' ? options.dyePalette : {};
   const brass = normalizeHexNumber(s.metal, 0xd8a848);
+  const brassBright = scaleLinearHex(brass, 1.30);
+  const brassDark = scaleLinearHex(brass, 0.62);
+  const violet = normalizeHexNumber(s.primary, 0x5448a8);
+  const indigo = scaleLinearHex(violet, 0.65);
   const prismCyan = normalizeHexNumber(s.accent, 0x4ae0f5);
-  const lensViolet = normalizeHexNumber(s.primary, 0x5448a8);
-  const strap = normalizeHexNumber(s.leather, 0x3b2a22);
+  const cyanDeep = scaleLinearHex(prismCyan, 0.58);
+  const runeLight = 0x8ef7ff;
+  const strap = normalizeHexNumber(s.secondary, 0x3b2c3d);
+  const strapTrim = scaleLinearHex(strap, 1.32);
   return {
-    primary: hexNumberToString(lensViolet),
+    primary: hexNumberToString(violet),
     secondary: hexNumberToString(brass),
     accent: hexNumberToString(prismCyan),
     metal: hexNumberToString(brass),
-    leather: hexNumberToString(strap),
-    raw: { brass, brassDk: scaleLinearHex(brass, 0.64), prismCyan, lensViolet, strap },
+    c: { brass, brassBright, brassDark, violet, indigo, prismCyan, cyanDeep, runeLight, strap, strapTrim },
   };
 }
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = astralVisorPalette(o);
+function phaseColor(base, idx) {
+  const w = Math.sin(idx * 0.91) * 0.06;
+  return scaleLinearHex(base, 1 + w) & 0xffffff;
+}
 
-  const g = new VoxelCraftGrid(36, 22, 34, { voxelSizeMeters: VS, materialKeys: MATS });
-  const cBrass = makeScaledPaint('metal', pal.raw.brass, VS, { blendBase: 0.24 });
-  const cBrassDk = makeScaledPaint('metal', pal.raw.brassDk, VS, { blendBase: 0.30 });
-  const cCyan = makeScaledPaint('glaze', pal.raw.prismCyan, VS, { blendBase: 0.22 });
-  const cViol = makeScaledPaint('glaze', pal.raw.lensViolet, VS, { blendBase: 0.28 });
-  const cStrap = makeScaledPaint('timber', pal.raw.strap, VS, { blendBase: 0.44 });
+function sculptAstrolabeVisor(pal) {
+  const c = pal.c;
+  const bucket = new Map();
+  const stamp = (x, y, z, color, material) => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    bucket.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color: color & 0xffffff, material, bone: 'head', region: 'HEAD' });
+  };
 
-  const cx = 18;
-  const cz = 17;
+  // Continuous 360-degree visor & rear woven fabric head strap (y=166..171) clearing HeroBody skull
+  const cx = -0.5;
+  const cz = -1.5;
+  const rxO = 12.8;
+  const rzO = 15.2;
+  const rxI = 11.3;
+  const rzI = 13.7;
 
-  // Continuous 360-degree visor & rear leather head-strap band (y=8..13) with zero rear gap
-  const rxOut = 13.0;
-  const rzOut = 13.6;
-  const rxIn = 11.2;
-  const rzIn = 11.8;
-  for (let y = 8; y <= 13; y += 1) {
-    for (let z = 2; z <= 32; z += 1) {
-      for (let x = 3; x <= 33; x += 1) {
+  for (let y = 166; y <= 171; y += 1) {
+    for (let z = -17; z <= 14; z += 1) {
+      for (let x = -14; x <= 13; x += 1) {
         const dx = x - cx;
         const dz = z - cz;
-        const qo = (dx / rxOut) ** 2 + (dz / rzOut) ** 2;
-        const qi = (dx / rxIn) ** 2 + (dz / rzIn) ** 2;
-        if (qo > 1.0 || qi < 1.0) continue;
+        const oVal = (dx / rxO) ** 2 + (dz / rzO) ** 2;
+        const iVal = (dx / rxI) ** 2 + (dz / rzI) ** 2;
+        if (oVal > 1.0 || iVal < 1.0) continue;
 
-        const isFront = dz >= 6;
-        if (!isFront && (y < 9 || y > 12)) continue;
+        const isFront = dz >= 6.5;
+        if (!isFront && (y < 167 || y > 170)) continue;
 
         if (isFront) {
-          const isLens = y >= 9 && y <= 12 && Math.abs(dx) >= 2 && Math.abs(dx) <= 8;
-          const isPrismHighlight = isLens && ((dx + y) % 3 === 0);
-          const col = isLens
-            ? (isPrismHighlight ? cCyan(x, y, z) : cViol(x, y, z))
-            : (y === 13 || y === 8 ? cBrass(x, y, z) : cBrassDk(x, y, z));
-          g.set(x, y, z, col, isLens ? (isPrismHighlight ? 4 : 2) : 1);
+          const isGlassBand = y >= 167 && y <= 170 && Math.abs(dx) >= 1.8 && Math.abs(dx) <= 8.2;
+          if (isGlassBand) {
+            const prismFacet = ((x + y) % 3 === 0);
+            if (prismFacet) {
+              stamp(x, y, z, y === 169 ? c.runeLight : phaseColor(c.prismCyan, x + y), y === 169 ? 'emissive_rune' : 'glass');
+            } else {
+              stamp(x, y, z, phaseColor(y === 167 ? c.indigo : c.violet, x * 2 + z), 'glass');
+            }
+          } else {
+            const isRim = y === 171 || y === 166;
+            stamp(x, y, z, phaseColor(isRim ? c.brassBright : c.brassDark, x + y), 'brass');
+          }
         } else {
-          const buckle = dz < -10 && Math.abs(dx) <= 2;
-          g.set(x, y, z, buckle ? cBrass(x, y, z) : cStrap(x, y, z), buckle ? 1 : 3);
+          const rearClasp = dz <= -11.5 && Math.abs(dx) <= 2.4;
+          if (rearClasp) {
+            const gem = Math.abs(dx) <= 0.7 && (y === 168 || y === 169);
+            stamp(x, y, z, gem ? c.prismCyan : phaseColor(c.brass, x + y), gem ? 'emissive_rune' : 'brass');
+          } else {
+            const trim = y === 167 || y === 170;
+            stamp(x, y, z, phaseColor(trim ? c.strapTrim : c.strap, x + z), 'fabric');
+          }
         }
       }
     }
   }
 
-  // Sculpted brass brow compass dial & twin projecting prismatic ocular barrels (+Z)
-  for (let y = 13; y <= 17; y += 1) {
-    for (let dx = -3; dx <= 3; dx += 1) {
-      if (Math.hypot(dx, y - 14.5) > 3.1) continue;
-      const isGem = Math.hypot(dx, y - 14.5) <= 1.2;
-      g.set(cx + dx, y, cz + 13, isGem ? cCyan(cx + dx, y, cz + 13) : cBrass(cx + dx, y, cz + 13), isGem ? 4 : 1);
-    }
-  }
-  for (const sgn of [-1, 1]) {
-    const ox = cx + sgn * 5;
-    for (let dy = -2; dy <= 2; dy += 1) {
-      for (let dx = -2; dx <= 2; dx += 1) {
-        const d = Math.hypot(dx, dy);
-        if (d > 2.4) continue;
-        const isRim = d >= 1.5;
-        g.set(ox + dx, 11 + dy, cz + 14, isRim ? cBrass(ox + dx, 11 + dy, cz + 14) : cCyan(ox + dx, 11 + dy, cz + 14), isRim ? 1 : 2);
+  // Sculpted brass brow compass dial centered above nose bridge (y=172..177, z=12)
+  for (let y = 171; y <= 177; y += 1) {
+    for (let x = -4; x <= 3; x += 1) {
+      const d = Math.hypot(x + 0.5, y - 174);
+      if (d > 3.2) continue;
+      if (d <= 1.15) {
+        stamp(x, y, 12, d <= 0.55 ? c.runeLight : c.prismCyan, 'emissive_rune');
+      } else if (d >= 2.2) {
+        const notch = Math.abs(x + 0.5) < 0.7 || Math.abs(y - 174) < 0.7;
+        stamp(x, y, 12, notch ? c.brassBright : c.brass, 'brass');
+      } else {
+        stamp(x, y, 12, c.indigo, 'glass');
       }
     }
   }
 
-  // Asymmetric brass astrolabe sighting ring mounted on right temple (+X)
-  for (let a = 0; a < 44; a += 1) {
-    const ang = (a / 44) * Math.PI * 2;
-    const py = Math.round(12 + Math.sin(ang) * 5.2);
-    const pz = Math.round(cz + 3 + Math.cos(ang) * 5.2);
-    if (py >= 2 && py < 20 && pz >= 2 && pz < 32) {
-      g.set(cx + 13, py, pz, a % 4 === 0 ? cBrassDk(cx + 13, py, pz) : cBrass(cx + 13, py, pz), 1);
-      g.set(cx + 14, py, pz, cBrass(cx + 14, py, pz), 1);
+  // Twin projecting prismatic ocular rings on front face (z=12..13)
+  for (const ox of [-5, 4]) {
+    for (let dy = -2; dy <= 2; dy += 1) {
+      for (let dx = -2; dx <= 2; dx += 1) {
+        const d = Math.hypot(dx, dy);
+        if (d > 2.4) continue;
+        const rim = d >= 1.45;
+        if (rim) {
+          stamp(ox + dx, 168 + dy, 13, dy > 0 ? c.brassBright : c.brassDark, 'brass');
+          stamp(ox + dx, 168 + dy, 12, c.brass, 'brass');
+        } else {
+          stamp(ox + dx, 168 + dy, 13, dx + dy === 0 ? c.runeLight : c.cyanDeep, dx + dy === 0 ? 'emissive_rune' : 'glass');
+        }
+      }
     }
   }
 
-  const handle = buildCraftAssetHandle(VISOR_ID, g, {
-    lodLevel: lod,
-    id: VISOR_ID,
-    entryId: VISOR_ID,
+  // Asymmetric right-temple concentric astrolabe sighting ring (+X side, x=12..13)
+  for (let i = 0; i < 48; i += 1) {
+    const theta = (i / 48) * Math.PI * 2;
+    const py = Math.round(169 + Math.sin(theta) * 5.2);
+    const pz = Math.round(1 + Math.cos(theta) * 5.2);
+    const tick = i % 6 === 0;
+    stamp(12, py, pz, tick ? c.brassBright : c.brass, 'brass');
+    if (tick) {
+      stamp(13, py, pz, c.brassDark, 'brass');
+    }
+  }
+  // Inner cardinal crosshair jewel inside astrolabe ring
+  for (let k = -4; k <= 4; k += 1) {
+    stamp(12, 169, 1 + k, k === 0 ? c.runeLight : c.brassDark, k === 0 ? 'emissive_rune' : 'brass');
+  }
+  // Twin gimbal struts binding astrolabe ring solidly into right visor side strap
+  for (let x = 10; x <= 12; x += 1) {
+    stamp(x, 169, 6, c.brass, 'brass');
+    stamp(x, 169, -4, c.brass, 'brass');
+    stamp(x, 168, 6, c.brassDark, 'brass');
+  }
+
+  return Array.from(bucket.values());
+}
+
+export function build(options = {}) {
+  const o = options && typeof options === 'object' ? options : {};
+  const lodLevel = o.lodLevel >= 1 || o.lod === 1 ? 1 : 0;
+  const pal = astralColors(o);
+  const voxels = sculptAstrolabeVisor(pal);
+
+  const wearable = {
+    id: ASTRO_ID,
+    name: ASTRO_ID,
+    voxelSizeMeters: STEP,
+    hostSlot: 'face_accessory',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'mask',
+    layer: 3,
+    occludesBodyRegions: [],
+    wearableParts: [{ bone: 'head', voxels }],
+  };
+
+  if (o.mode === 'wearable') {
+    return wearable;
+  }
+
+  const matTable = new Map(ASTRO_MATS.map((m, i) => [m, i + 1]));
+  const grid = new VoxelCraftGrid(32, 20, 34, { voxelSizeMeters: STEP, materialKeys: ASTRO_MATS });
+  for (const v of voxels) {
+    if (lodLevel >= 1 && (v.y & 1)) continue;
+    grid.set(v.x + 15, v.y - 161, v.z + 17, v.color, matTable.get(v.material) || 1);
+  }
+
+  const handle = buildCraftAssetHandle(ASTRO_ID, grid, {
+    lodLevel,
+    id: ASTRO_ID,
+    entryId: ASTRO_ID,
     slot: 'face_accessory',
     hostSlot: 'face_accessory',
     mountSlots: ['mask'],
     layer: 3,
-    shellOffsetMeters: GAP,
-    clearanceM: GAP,
+    shellOffsetMeters: MARGIN,
+    clearanceM: MARGIN,
     optTier: 'G-OPT1',
     materialId: 'brass',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: STEP },
   });
 
   return {
     ...handle,
-    grid: g,
-    clothParts: ASSET_ENTRY.clothParts,
-    materialKeys: MATS,
+    wearable,
+    grid,
+    materialKeys: ASTRO_MATS,
     dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: STEP },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: STEP },
   };
 }
 
 export const buildVisual = build;
-export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };
+export default ASSET_ENTRY;

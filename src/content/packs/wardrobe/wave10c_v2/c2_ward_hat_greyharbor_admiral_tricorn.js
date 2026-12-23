@@ -1,126 +1,277 @@
 /**
  * @file src/content/packs/wardrobe/wave10c_v2/c2_ward_hat_greyharbor_admiral_tricorn.js
- * Wave-10C V2 Handcrafted Headwear Hat (G-OPT1, L2): Greyharbor Admiral Tricorn.
- * Classic three-cornered upturned naval admiral hat with gilded edge braiding and sapphire cockade.
+ * Wave-27C Hero Wearable v3 Headwear Hat (L2): Greyharbor Admiral Tricorn.
+ * Wide three-cornered upturned naval admiral hat in deep navy fabric with
+ * bold brass edge braiding and a pleated sapphire silk cockade rosette.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
-import { normalizeHexNumber, scaleLinearHex, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import { normalizeHexNumber, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
 
-const GAT_ID = 'c2_ward_hat_greyharbor_admiral_tricorn';
-const VS = 0.01;
-const OFF = 0.022;
-const MATS = Object.freeze(['fabric', 'brass', 'silk']);
-const KEEP = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const TRICORN_ID = 'c2_ward_hat_greyharbor_admiral_tricorn';
+const SIZE_M = 0.01;
+const MATERIAL_KEYS = Object.freeze(['fabric', 'brass', 'silk']);
+const MATERIAL_MAP = Object.freeze({ fabric: 1, brass: 2, silk: 3 });
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: GAT_ID,
-  entryId: GAT_ID,
+  schemaVersion: 3,
+  id: TRICORN_ID,
+  entryId: TRICORN_ID,
   label: 'Greyharbor Admiral Tricorn',
   labelZh: '灰港上将金边三角帽',
   hostSlot: 'headwear_hat',
   slot: 'headwear_hat',
+  mountSlot: 'hat',
   mountSlots: Object.freeze(['hat']),
   layer: 2,
   layerToken: 'L2',
-  shellOffsetMeters: OFF,
-  clearanceM: OFF,
-  optTier: 'G-OPT1',
-  hasSplitSkirt: false,
-  hasDynamicCloth: false,
-  voxelSizeMeters: VS,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
+  voxelSizeMeters: SIZE_M,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze(['head']),
-  requiredSockets: Object.freeze([]),
-  coverageMask: Object.freeze([]),
-  preserveMask: KEEP,
-  declaredOpenings: Object.freeze(['head_cavity']),
-  coexistsWith: Object.freeze(['hair.under_hat']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  occludesBodyRegions: Object.freeze([]),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
-  clothParts: Object.freeze([]),
-  sourceRefPath: 'src/content/packs/wardrobe/garmentCatalog.js',
+  hairCoexistence: 'hair.under_hat',
+  sourceRefPath: 'src/content/packs/wardrobe/wave10c_v2/c2_ward_hat_greyharbor_admiral_tricorn.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function tricornPalette(o) {
+function adjustLuma(hex, mul) {
+  const r = Math.min(255, Math.max(0, Math.round(((hex >> 16) & 255) * mul)));
+  const g = Math.min(255, Math.max(0, Math.round(((hex >> 8) & 255) * mul)));
+  const b = Math.min(255, Math.max(0, Math.round((hex & 255) * mul)));
+  return (r << 16) | (g << 8) | b;
+}
+
+function knitHash(x, y, z) {
+  const v = ((x * 73) ^ (y * 151) ^ (z * 283)) & 0xff;
+  return v / 255;
+}
+
+function resolveAdmiralPalette(o) {
   const s = o?.dyePalette && typeof o.dyePalette === 'object' ? o.dyePalette : {};
-  const navy = normalizeHexNumber(s.primary, 0x16243a);
-  const gold = normalizeHexNumber(s.metal, 0xe3b84b);
-  const cockade = normalizeHexNumber(s.accent, 0x2e64b8);
+  const navy = normalizeHexNumber(s.primary, 0x1a2c47);
+  const brass = normalizeHexNumber(s.metal, 0xe5b84b);
+  const cockade = normalizeHexNumber(s.accent, 0x2b68c4);
   return {
     primary: hexNumberToString(navy),
     secondary: hexNumberToString(cockade),
-    accent: hexNumberToString(gold),
-    metal: hexNumberToString(gold),
-    leather: hexNumberToString(0x281e18),
-    t: { navy, gold, cockade },
+    accent: hexNumberToString(brass),
+    metal: hexNumberToString(brass),
+    navy,
+    brass,
+    cockade,
   };
+}
+
+function evalTricornLobe(dx, dz) {
+  const dist = Math.hypot(dx, dz);
+  // Orient front peak pointing straight toward +Z (ang = 0), rear wings at +/- 120 deg
+  const ang = Math.atan2(dx, dz);
+  const rOuter = 17.6 + Math.cos(ang * 3) * 4.4;
+  return { dist, ang, rOuter };
+}
+
+function buildTricornVoxels(pal) {
+  const voxelsByKey = new Map();
+  const cx = -0.5;
+  const cz = -1.0;
+
+  const setVox = (x, y, z, color, material) => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    if (iy < 0) return;
+    voxelsByKey.set(`${ix},${iy},${iz}`, {
+      x: ix,
+      y: iy,
+      z: iz,
+      color: color & 0xffffff,
+      material,
+      bone: 'head',
+      region: 'HEAD',
+    });
+  };
+
+  // 1. Hollow rounded naval crown bowl (y=174..188)
+  for (let y = 174; y <= 188; y += 1) {
+    const f = (y - 174) / 14;
+    const rxOut = 13.9 - f * 1.9;
+    const rzOut = 15.3 - f * 2.1;
+    const isRoof = y >= 186;
+    const rxIn = isRoof ? 0 : rxOut - 1.7;
+    const rzIn = isRoof ? 0 : rzOut - 1.7;
+
+    for (let x = -16; x <= 15; x += 1) {
+      for (let z = -18; z <= 16; z += 1) {
+        const dx = x - cx;
+        const dz = z - cz;
+        if ((dx / rxOut) ** 2 + (dz / rzOut) ** 2 > 1.0) continue;
+        if (!isRoof && (dx / rxIn) ** 2 + (dz / rzIn) ** 2 < 1.0) continue;
+        const n = knitHash(x, y, z);
+        const isBand = y === 177 || y === 178;
+        const col = isBand
+          ? adjustLuma(pal.brass, 0.90 + n * 0.18)
+          : adjustLuma(pal.navy, 0.86 + n * 0.28 + f * 0.08);
+        setVox(x, y, z, col, isBand ? 'brass' : 'fabric');
+      }
+    }
+  }
+
+  // 2. Three-cornered upturned brim wings with gilded brass edge braiding
+  for (let z = -23; z <= 23; z += 1) {
+    for (let x = -22; x <= 21; x += 1) {
+      const dx = x - cx;
+      const dz = z - cz;
+      const { dist, ang, rOuter } = evalTricornLobe(dx, dz);
+      if (dist > rOuter || (dx / 12.6) ** 2 + (dz / 14.2) ** 2 < 1.0) continue;
+
+      const edgeProximity = (dist - (rOuter - 2.6)) / 2.6;
+      const isUpturnedWall = edgeProximity >= 0;
+      const lobeFactor = Math.max(0, 0.5 + 0.5 * Math.cos(ang * 3));
+      const yBase = 175;
+      const yRim = isUpturnedWall
+        ? Math.round(181 + (1 - lobeFactor) * 5.0 + edgeProximity * 1.5)
+        : 176;
+
+      for (let y = yBase; y <= yRim; y += 1) {
+        const n = knitHash(x, y, z);
+        const isTopBraid = isUpturnedWall && y >= yRim - 1;
+        const isUnderLip = y === yBase && dist > rOuter - 1.5;
+        const isCornerPin = y === 182 && lobeFactor > 0.94 && dist > rOuter - 2.0;
+
+        let col;
+        let mat = 'fabric';
+        if (isTopBraid || isUnderLip || isCornerPin) {
+          mat = 'brass';
+          col = adjustLuma(pal.brass, 0.88 + n * 0.26);
+        } else {
+          col = adjustLuma(pal.navy, 0.80 + n * 0.26 + (y - yBase) * 0.02);
+        }
+        setVox(x, y, z, col, mat);
+      }
+    }
+  }
+
+  // 3. Pleated sapphire silk cockade rosette + brass admiral button on front-right upturn
+  const cockX = cx + 10.0;
+  const cockY = 181;
+  const cockZ = cz + 9.0;
+  for (let dy = -3; dy <= 3; dy += 1) {
+    for (let dt = -3; dt <= 3; dt += 1) {
+      const r = Math.hypot(dt, dy);
+      if (r > 3.2) continue;
+      // Tangent plane oriented outward along the front-right brim face
+      const px = Math.round(cockX + dt * 0.72 + 1.4);
+      const py = Math.round(cockY + dy);
+      const pz = Math.round(cockZ - dt * 0.68 + 1.4);
+      const n = knitHash(px, py, pz);
+      if (r <= 1.2) {
+        setVox(px, py, pz, adjustLuma(pal.brass, 0.98 + n * 0.16), 'brass');
+      } else {
+        const pleat = 0.88 + 0.18 * Math.cos(Math.atan2(dy, dt) * 8);
+        setVox(px, py, pz, adjustLuma(pal.cockade, pleat * (0.94 + n * 0.16)), 'silk');
+      }
+    }
+  }
+  // Short brass anchor-ribbon tail under the cockade anchoring it firmly to the brim
+  for (let dy = -5; dy <= -2; dy += 1) {
+    setVox(Math.round(cockX + 1.0), cockY + dy, Math.round(cockZ + 1.2), adjustLuma(pal.brass, 0.94), 'brass');
+    setVox(Math.round(cockX + 0.5), cockY + dy, Math.round(cockZ + 0.8), adjustLuma(pal.cockade, 0.96), 'silk');
+  }
+
+  return Array.from(voxelsByKey.values());
+}
+
+function buildCompactGrid(voxels, coarse) {
+  let minX = Infinity, maxX = -Infinity;
+  let minY = Infinity, maxY = -Infinity;
+  let minZ = Infinity, maxZ = -Infinity;
+  for (const v of voxels) {
+    if (v.x < minX) minX = v.x;
+    if (v.x > maxX) maxX = v.x;
+    if (v.y < minY) minY = v.y;
+    if (v.y > maxY) maxY = v.y;
+    if (v.z < minZ) minZ = v.z;
+    if (v.z > maxZ) maxZ = v.z;
+  }
+
+  const k = coarse ? 2 : 1;
+  const g = new VoxelCraftGrid(
+    Math.max(1, Math.ceil((maxX - minX + 1) / k) + 2),
+    Math.max(1, Math.ceil((maxY - minY + 1) / k) + 2),
+    Math.max(1, Math.ceil((maxZ - minZ + 1) / k) + 2),
+    { voxelSizeMeters: SIZE_M * k, materialKeys: MATERIAL_KEYS },
+  );
+  const hit = new Set();
+  for (const v of voxels) {
+    const gx = Math.floor((v.x - minX) / k) + 1;
+    const gy = Math.floor((v.y - minY) / k) + 1;
+    const gz = Math.floor((v.z - minZ) / k) + 1;
+    const key = `${gx},${gy},${gz}`;
+    if (coarse && hit.has(key)) continue;
+    hit.add(key);
+    g.set(gx, gy, gz, v.color, MATERIAL_MAP[v.material] || 1);
+  }
+  return g;
 }
 
 export function build(options = {}) {
   const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = tricornPalette(o);
-  const g = new VoxelCraftGrid(44, 20, 44, { voxelSizeMeters: VS, materialKeys: MATS });
-  const cNavy = makeScaledPaint('silk', pal.t.navy, VS, { blendBase: 0.42 });
-  const cGold = makeScaledPaint('metal', pal.t.gold, VS, { blendBase: 0.20 });
-  const cCock = makeScaledPaint('silk', pal.t.cockade, VS, { blendBase: 0.34 });
+  const pal = resolveAdmiralPalette(o);
+  const voxels = buildTricornVoxels(pal);
+  const wearable = {
+    id: TRICORN_ID,
+    name: TRICORN_ID,
+    voxelSizeMeters: SIZE_M,
+    hostSlot: 'headwear_hat',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'hat',
+    layer: 2,
+    occludesBodyRegions: [],
+    wearableParts: [{ bone: 'head', voxels }],
+  };
 
-  const cx = 22;
-  const cz = 22;
-  // Hollow round crown bowl (y=3..14)
-  for (let y = 3; y <= 14; y += 1) {
-    const f = (y - 3) / 11;
-    const rx = 12.6 - f * 1.6;
-    const rz = 12.6 - f * 1.6;
-    for (let z = 8; z <= 36; z += 1) {
-      for (let x = 8; x <= 36; x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-        if (y < 13 && (dx / (rx - 2.0)) ** 2 + (dz / (rz - 2.0)) ** 2 < 1.0) continue;
-        g.set(x, y, z, cNavy(x, y, z), 1);
-      }
-    }
-  }
-  // Three-lobed upturned tricorn rim (3 cardinal peaks at 120-degree intervals)
-  for (let z = 2; z <= 42; z += 1) {
-    for (let x = 2; x <= 42; x += 1) {
-      const dx = x - cx;
-      const dz = z - cz;
-      const d = Math.hypot(dx, dz);
-      const ang = Math.atan2(dz, dx);
-      const rTri = 16.0 + Math.cos(ang * 3 - Math.PI / 2) * 3.8;
-      if (d > rTri || d < 11.2) continue;
-      const liftWall = d > rTri - 2.2;
-      const yTop = liftWall ? Math.round(9 + Math.max(0, Math.sin(ang * 3)) * 5) : 5;
-      for (let y = 4; y <= yTop; y += 1) {
-        const isGold = y === yTop && liftWall;
-        const isCockade = y >= 7 && y <= 10 && dx > 8 && Math.abs(dz) <= 2;
-        g.set(x, y, z, isCockade ? cCock(x, y, z) : (isGold ? cGold(x, y, z) : cNavy(x, y, z)), isCockade ? 3 : isGold ? 2 : 1);
-      }
-    }
+  if (o.mode === 'wearable') {
+    return wearable;
   }
 
-  const handle = buildCraftAssetHandle(GAT_ID, g, {
+  const lod = o.lodLevel >= 1 || o.lod === 1 ? 1 : 0;
+  const grid = buildCompactGrid(voxels, lod >= 1);
+  const dyePalette = {
+    primary: pal.primary,
+    secondary: pal.secondary,
+    accent: pal.accent,
+    metal: pal.metal,
+  };
+  const garmentMeta = { ...ASSET_ENTRY, voxelSizeMeters: SIZE_M };
+  const handle = buildCraftAssetHandle(TRICORN_ID, grid, {
     lodLevel: lod,
-    id: GAT_ID,
-    entryId: GAT_ID,
+    id: TRICORN_ID,
+    entryId: TRICORN_ID,
     slot: 'headwear_hat',
     hostSlot: 'headwear_hat',
     mountSlots: ['hat'],
     layer: 2,
-    shellOffsetMeters: OFF,
-    clearanceM: OFF,
-    optTier: 'G-OPT1',
     materialId: 'fabric',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
+    hairCoexistence: 'hair.under_hat',
+    garmentMeta,
   });
-  return { ...handle, grid: g, materialKeys: MATS, dyePalette: pal, garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS }, meta: { ...ASSET_ENTRY, voxelSizeMeters: VS } };
+
+  return {
+    ...handle,
+    wearable,
+    grid,
+    materialKeys: MATERIAL_KEYS,
+    dyePalette,
+    garmentMeta,
+    meta: garmentMeta,
+  };
 }
 
 export const buildVisual = build;

@@ -1,203 +1,320 @@
 /**
  * @file src/content/packs/wardrobe/wave15a_v2/c6_rc_scarf_plaid_wrap.js
- * Wave-15A V2 Handcrafted Upper Outfit (G-OPT13, L3): Plaid Wrap Scarf & Knit Pullover.
- * Cozy highland tartan plaid scarf coiled richly around the collar with draped fringed chest tails
- * fused over a warm knit pullover vest, clearing all 0.88/1.00/1.14 body cages with open vertical interior.
+ * Wave-27D Hero Wearable v3 (outer_top, L3): Plaid Wrap Scarf & Knit Pullover.
+ * Highland tartan plaid scarf coiled richly around the collar with draped fringed
+ * front and back tails and a brass brooch pin, layered over a ribbed cream knit vest.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import { normalizeHexNumber, scaleLinearHex, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
 
-const SCARF_ID = 'c6_rc_scarf_plaid_wrap';
-const VS = 0.01;
-const GAP = 0.036;
+const PLAID_ID = 'c6_rc_scarf_plaid_wrap';
+const VOX_M = 0.01;
+const SHELL_GAP = 0.036;
 const PLAID_MATS = Object.freeze(['fabric', 'silk', 'brass']);
-const KEEP = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
-
-const SCARF_CLOTH = Object.freeze([Object.freeze({
-  id: 'plaid_scarf_front_tail',
-  socketId: 'neck',
-  anchorBones: Object.freeze(['chest', 'spine']),
-  anchorOffset: Object.freeze([0.05, 0.02, 0.12]),
-  widthM: 0.16,
-  heightM: 0.36,
-  pinnedEdge: 'top',
-  gridSize: Object.freeze([6, 9]),
-  thicknessM: 0.012,
-  minClearanceM: 0.032,
-  maxBackwardPenetrationM: 0,
-  collisionCapsules: Object.freeze(['torso']),
-  stiffness: 0.65,
-  damping: 0.24,
-  windDrag: 0.42,
-  materialId: 'fabric',
-})]);
+const SAFE_ZONES = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: SCARF_ID,
-  entryId: SCARF_ID,
+  schemaVersion: 3,
+  id: PLAID_ID,
+  entryId: PLAID_ID,
   label: 'Plaid Wrap Scarf',
   labelZh: '格纹围巾披挂上装',
   hostSlot: 'upper_outfit',
   slot: 'upper_outfit',
+  mountSlot: 'outer_top',
   mountSlots: Object.freeze(['outer_top']),
   layer: 3,
   layerToken: 'L3',
-  shellOffsetMeters: GAP,
-  clearanceM: GAP,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
+  shellOffsetMeters: SHELL_GAP,
+  clearanceM: SHELL_GAP,
   optTier: 'G-OPT13',
   hasSplitSkirt: false,
-  hasDynamicCloth: true,
-  voxelSizeMeters: VS,
+  hasDynamicCloth: false,
+  voxelSizeMeters: VOX_M,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R']),
-  requiredSockets: Object.freeze(['neck']),
+  requiredBones: Object.freeze(['spine', 'chest']),
+  requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN']),
-  preserveMask: KEEP,
+  preserveMask: SAFE_ZONES,
   declaredOpenings: Object.freeze(['neck', 'armhole.L', 'armhole.R', 'hem']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
-  clothParts: SCARF_CLOTH,
   sourceRefPath: 'src/content/packs/wardrobe/route_c_cloaks_hair_expressions/mastercraftPart1.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function tartanSwatches(opts) {
+function highlandPalette(opts) {
   const s = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
-  const crimson = normalizeHexNumber(s.primary, 0x8f2424);
-  const pine = normalizeHexNumber(s.secondary, 0x264b36);
-  const cream = normalizeHexNumber(s.accent, 0xd9cdb4);
-  const ochre = normalizeHexNumber(s.metal, 0xc89a3c);
+  const crimson = normalizeHexNumber(s.primary, 0x912628);
+  const pine = normalizeHexNumber(s.secondary, 0x264e38);
+  const cream = normalizeHexNumber(s.accent, 0xdcd0b6);
+  const brass = normalizeHexNumber(s.metal, 0xcba044);
+
   return {
     primary: hexNumberToString(crimson),
     secondary: hexNumberToString(pine),
     accent: hexNumberToString(cream),
-    metal: hexNumberToString(ochre),
-    leather: hexNumberToString(0x4a3324),
-    v: { crimson, pine, cream, creamSh: scaleLinearHex(cream, 0.78), ochre },
+    metal: hexNumberToString(brass),
+    crimsonScale: [scaleLinearHex(crimson, 1.18), crimson, scaleLinearHex(crimson, 0.72)],
+    pineScale: [scaleLinearHex(pine, 1.22), pine, scaleLinearHex(pine, 0.70)],
+    creamScale: [scaleLinearHex(cream, 1.08), cream, scaleLinearHex(cream, 0.80), scaleLinearHex(cream, 0.68)],
+    brassScale: [scaleLinearHex(brass, 1.22), brass, scaleLinearHex(brass, 0.74)],
   };
 }
 
-export function build(options = {}) {
-  const cfg = options && typeof options === 'object' ? options : {};
-  const pal = tartanSwatches(cfg);
-  const grid = new VoxelCraftGrid(52, 56, 44, { voxelSizeMeters: VS, materialKeys: PLAID_MATS });
+function tartanWeave(x, y, z, pal) {
+  const u = ((x % 7) + 7) % 7;
+  const v = ((y % 7) + 7) % 7;
+  const tone = Math.abs((Math.floor(x / 2) + Math.floor(y / 2) + Math.floor(z / 2)) % 3);
+  if (u === 0 || v === 0) return { color: pal.brassScale[tone === 0 ? 0 : 1], material: 'silk' };
+  if (u < 3 && v < 3) return { color: pal.pineScale[tone], material: 'fabric' };
+  if (u === 3 || v === 3) return { color: pal.creamScale[tone], material: 'silk' };
+  return { color: pal.crimsonScale[tone], material: 'fabric' };
+}
 
-  const cCrim = makeScaledPaint('silk', pal.v.crimson, VS, { blendBase: 0.42 });
-  const cPine = makeScaledPaint('silk', pal.v.pine, VS, { blendBase: 0.44 });
-  const cCream = makeScaledPaint('silk', pal.v.cream, VS, { blendBase: 0.40 });
-  const cCreamSh = makeScaledPaint('silk', pal.v.creamSh, VS, { blendBase: 0.44 });
-  const cOchre = makeScaledPaint('metal', pal.v.ochre, VS, { blendBase: 0.24 });
+function bodyClear(x, y, z) {
+  if (y >= 116 && y <= 149 && x >= -19 && x <= 18 && z >= -11 && z <= 10) return false;
+  if (y >= 99 && y <= 115 && x >= -16 && x <= 15 && z >= -10 && z <= 8) return false;
+  if (y >= 144 && y <= 158 && x >= -6 && x <= 5 && z >= -7 && z <= 2) return false;
+  if (y >= 139 && y <= 144 && ((x >= -20 && x <= -16) || (x >= 15 && x <= 19)) && z >= -7 && z <= 4) return false;
+  if (y >= 112 && y <= 143 && x >= -31 && x <= -18 && z >= -8 && z <= 4) return false;
+  if (y >= 112 && y <= 143 && x >= 17 && x <= 30 && z >= -8 && z <= 4) return false;
+  return true;
+}
 
-  const cx = 26;
-  const cz = 22;
+function sculptPlaidWrap(pal) {
+  const map = new Map();
+  const put = (x, y, z, color, material, bone, region) => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    if (iy < 0 || !bodyClear(ix, iy, iz)) return;
+    map.set(`${ix},${iy},${iz}`, {
+      x: ix,
+      y: iy,
+      z: iz,
+      color: color & 0xffffff,
+      material,
+      bone,
+      region,
+    });
+  };
 
-  function tartanPaint(x, y, z) {
-    const gx = ((x % 7) + 7) % 7;
-    const gy = ((y % 7) + 7) % 7;
-    if (gx === 0 || gy === 0) return { col: cOchre(x, y, z), mat: 3 };
-    if (gx < 3 && gy < 3) return { col: cPine(x, y, z), mat: 1 };
-    if (gx === 3 || gy === 3) return { col: cCream(x, y, z), mat: 2 };
-    return { col: cCrim(x, y, z), mat: 1 };
+  const cx = -0.5;
+  const cz = -0.5;
+
+  // 1a. Solid chamfered ribbed waist hem band around spine (y=106..112)
+  for (let y = 106; y <= 112; y += 1) {
+    for (let z = -12; z <= 10; z += 1) {
+      for (let x = -18; x <= 17; x += 1) {
+        const outsideSpine = x <= -17 || x >= 16 || z <= -11 || z >= 9;
+        if (!outsideSpine) continue;
+        if ((x <= -18 || x >= 17) && (z <= -12 || z >= 10)) continue;
+        const isRib = Math.abs(x) % 3 === 0;
+        const shade = y <= 109 ? (isRib ? 3 : 2) : (isRib ? 2 : 1);
+        put(x, y, z, pal.creamScale[shade], 'fabric', 'spine', 'ABDOMEN');
+      }
+    }
   }
 
-  // Cable-knit cream wool pullover vest base (y=10..48) clearing all stature tiers cleanly
-  for (let y = 10; y <= 48; y += 1) {
-    const yn = (y - 10) / 38;
-    const rx = y > 42 ? 19.6 - ((y - 42) / 6) * 7.2 : 18.2 + Math.sin(yn * Math.PI * 0.9) * 1.6;
-    const rz = y > 42 ? 14.2 - ((y - 42) / 6) * 4.0 : 13.6 + Math.sin(yn * Math.PI * 0.9) * 1.1;
-    for (let z = 4; z <= 40; z += 1) {
-      for (let x = 4; x <= 48; x += 1) {
+  // 1b. Ribbed cream knit pullover vest base (y=110..149)
+  for (let y = 110; y <= 149; y += 1) {
+    let rxO;
+    let rzO;
+    if (y <= 115) {
+      const t = (115 - y) / 9;
+      rxO = 20.4 + t * 0.6;
+      rzO = 13.0 + t * 0.4;
+    } else if (y <= 141) {
+      const t = (y - 115) / 26;
+      rxO = 21.4 + Math.sin(t * Math.PI * 0.85) * 0.7;
+      rzO = 13.4 + Math.sin(t * Math.PI * 0.85) * 0.5;
+    } else {
+      const t = (y - 141) / 8;
+      rxO = 21.2 - t * 4.5;
+      rzO = 13.4 - t * 1.4;
+    }
+    const wall = y <= 112 ? 3.0 : 2.2;
+    const bone = y <= 115 ? 'spine' : 'chest';
+
+    for (let z = Math.floor(cz - rzO - 1); z <= Math.ceil(cz + rzO + 1); z += 1) {
+      for (let x = Math.floor(cx - rxO - 1); x <= Math.ceil(cx + rxO + 1); x += 1) {
         const dx = x - cx;
         const dz = z - cz;
-        const qO = (dx / rx) ** 2 + (dz / rz) ** 2;
-        const qI = (dx / (rx - 2.3)) ** 2 + (dz / (rz - 2.3)) ** 2;
-        if (qO > 1.0 || qI < 1.0) continue;
-        // Scalloped armholes on left/right sides below coiled scarf
-        if (y >= 29 && y <= 40 && Math.abs(dx) > rx * 0.78 && Math.abs(dz) < 6.0) continue;
-        const rib = (y <= 14 || Math.abs(dx) % 4 === 0);
-        grid.set(x, y, z, rib ? cCreamSh(x, y, z) : cCream(x, y, z), 2);
+        if ((dx / rxO) ** 2 + (dz / rzO) ** 2 > 1.0) continue;
+        if ((dx / (rxO - wall)) ** 2 + (dz / (rzO - wall)) ** 2 < 1.0) continue;
+
+        // Open scalloped armholes clearing upper arms cleanly in all poses
+        if (y >= 113 && y <= 143 && Math.abs(dx) >= 16.0 && dz > -9.5 && dz < 7.0) continue;
+
+        const isHem = y <= 110;
+        const isRib = Math.abs(Math.round(dx)) % 3 === 0;
+        const shade = isHem ? (isRib ? 3 : 2) : (isRib ? 2 : (dz < -2 ? 1 : 0));
+        const reg = bone === 'spine' ? 'ABDOMEN' : (z < -1 ? 'BACK' : 'CHEST');
+        put(x, y, z, pal.creamScale[shade], 'fabric', bone, reg);
       }
     }
   }
 
-  // Thick coiled highland tartan scarf loop wrapping collar & shoulders (y=41..52)
-  for (let y = 41; y <= 52; y += 1) {
-    const f = (y - 41) / 11;
-    const bulge = Math.sin(f * Math.PI) * 2.4;
-    const rx = 14.5 + bulge;
-    const rz = 13.2 + bulge;
-    const steps = Math.ceil((2 * Math.PI * rx) / 0.35);
+  // 2. Coiled highland tartan scarf collar wrapping high around shoulders & neck (y=143..154)
+  for (let y = 143; y <= 154; y += 1) {
+    const f = (y - 143) / 11;
+    const swell = Math.sin(f * Math.PI) * 2.1;
+    const rx = 14.5 - f * 2.5 + swell;
+    const rz = 12.2 - f * 1.6 + swell;
+    const steps = Math.ceil(Math.PI * 2 * Math.max(rx, rz) * 1.9);
     for (let i = 0; i < steps; i += 1) {
       const a = (i / steps) * Math.PI * 2;
-      const twist = Math.sin(a * 3 + f * 4) * 0.6;
+      const fold = Math.sin(a * 4 + f * 3.8) * 0.65;
       for (let t = 0; t < 3; t += 1) {
-        const px = Math.round(cx + Math.cos(a) * (rx + twist - t * 0.9));
-        const pz = Math.round(cz + Math.sin(a) * (rz + twist - t * 0.9));
-        if (px < 2 || px >= 50 || pz < 2 || pz >= 42) continue;
-        const p = tartanPaint(px, y, pz);
-        grid.set(px, y, pz, p.col, p.mat);
+        const px = cx + Math.cos(a) * (rx + fold - t * 0.85);
+        const pz = cz + Math.sin(a) * (rz + fold - t * 0.85);
+        const weave = tartanWeave(Math.round(px), y, Math.round(pz), pal);
+        put(px, y, pz, weave.color, weave.material, 'chest', pz < -1 ? 'BACK' : 'CHEST');
       }
     }
   }
 
-  // Two draped plaid scarf tails hanging over front-left chest and back-right shoulder (y=12..44)
-  for (let y = 12; y <= 44; y += 1) {
-    const sway = Math.sin((44 - y) * 0.14) * 1.5;
-    // Front-left chest tail (+Z)
+  // 3. Long draped plaid front-left chest tail (y=114..145, z=12..14) with fringed tassels + brass brooch
+  for (let y = 114; y <= 145; y += 1) {
+    const sway = Math.sin((145 - y) * 0.14) * 1.4;
+    const isFringe = y <= 117;
     for (let dx = -3; dx <= 4; dx += 1) {
-      if (y <= 15 && Math.abs(dx) % 2 === 1) continue; // Fringe tassels
-      const px = Math.round(cx + 5 + dx + sway * 0.5);
-      const pzBase = cz + 15;
-      for (let d = 0; d < 2; d += 1) {
-        const p = tartanPaint(px, y, pzBase + d);
-        grid.set(px, y, pzBase + d, y <= 15 ? cOchre(px, y, pzBase + d) : p.col, y <= 15 ? 3 : p.mat);
-      }
-    }
-    // Back-right draped tail (-Z)
-    if (y >= 18) {
-      for (let dx = -3; dx <= 3; dx += 1) {
-        if (y <= 20 && Math.abs(dx) % 2 === 0) continue;
-        const px = Math.round(cx - 5 + dx - sway * 0.4);
-        const pzBase = cz - 15;
-        for (let d = 0; d < 2; d += 1) {
-          const p = tartanPaint(px, y, pzBase - d);
-          grid.set(px, y, pzBase - d, y <= 20 ? cOchre(px, y, pzBase - d) : p.col, y <= 20 ? 3 : p.mat);
+      if (isFringe && Math.abs(dx) % 2 === 1) continue;
+      const px = Math.round(cx - 5.5 + dx - sway * 0.45);
+      for (let z = 12; z <= 14; z += 1) {
+        if (isFringe) {
+          put(px, y, z, pal.brassScale[1], 'silk', y <= 115 ? 'spine' : 'chest', y <= 115 ? 'ABDOMEN' : 'CHEST');
+        } else {
+          const isBrooch = z === 14 && y >= 139 && y <= 142 && dx >= -1 && dx <= 2;
+          if (isBrooch) {
+            const center = y === 140 && (dx === 0 || dx === 1);
+            put(px, y, z, pal.brassScale[center ? 0 : 1], 'brass', 'chest', 'CHEST');
+          } else {
+            const w = tartanWeave(px, y, z, pal);
+            put(px, y, z, w.color, w.material, y <= 115 ? 'spine' : 'chest', y <= 115 ? 'ABDOMEN' : 'CHEST');
+          }
         }
       }
     }
   }
 
-  const handle = buildCraftAssetHandle(SCARF_ID, grid, {
-    lodLevel: cfg.lod === 1 ? 1 : 0,
-    id: SCARF_ID,
-    entryId: SCARF_ID,
+  // 4. Draped plaid back-right tail (y=120..145, z=-15..-13) with ochre fringe
+  for (let y = 120; y <= 145; y += 1) {
+    const sway = Math.sin((145 - y) * 0.12) * 1.2;
+    const isFringe = y <= 123;
+    for (let dx = -3; dx <= 3; dx += 1) {
+      if (isFringe && Math.abs(dx) % 2 === 0) continue;
+      const px = Math.round(cx + 5.5 + dx + sway * 0.4);
+      for (let z = -15; z <= -13; z += 1) {
+        if (isFringe) {
+          put(px, y, z, pal.brassScale[2], 'silk', 'chest', 'BACK');
+        } else {
+          const w = tartanWeave(px, y, z, pal);
+          put(px, y, z, w.color, w.material, 'chest', 'BACK');
+        }
+      }
+    }
+  }
+
+  return [...map.values()];
+}
+
+function assembleWearable(pal) {
+  const list = sculptPlaidWrap(pal);
+  const buckets = new Map();
+  for (const v of list) {
+    if (!buckets.has(v.bone)) buckets.set(v.bone, []);
+    buckets.get(v.bone).push(v);
+  }
+  return {
+    id: PLAID_ID,
+    name: 'Plaid Wrap Scarf',
+    voxelSizeMeters: VOX_M,
+    hostSlot: 'upper_outfit',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'outer_top',
+    layer: 3,
+    occludesBodyRegions: [],
+    wearableParts: [...buckets.entries()].map(([bone, voxels]) => ({ bone, voxels })),
+  };
+}
+
+function buildGridFromList(voxels, scale) {
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (const v of voxels) {
+    if (v.x < minX) minX = v.x;
+    if (v.y < minY) minY = v.y;
+    if (v.z < minZ) minZ = v.z;
+    if (v.x > maxX) maxX = v.x;
+    if (v.y > maxY) maxY = v.y;
+    if (v.z > maxZ) maxZ = v.z;
+  }
+  const pad = 2;
+  const grid = new VoxelCraftGrid(
+    Math.max(4, Math.ceil((maxX - minX + 1) / scale) + pad * 2),
+    Math.max(4, Math.ceil((maxY - minY + 1) / scale) + pad * 2),
+    Math.max(4, Math.ceil((maxZ - minZ + 1) / scale) + pad * 2),
+    { voxelSizeMeters: VOX_M * scale, materialKeys: PLAID_MATS },
+  );
+  const matMap = new Map(PLAID_MATS.map((m, i) => [m, i + 1]));
+  for (const v of voxels) {
+    grid.set(
+      Math.floor((v.x - minX) / scale) + pad,
+      Math.floor((v.y - minY) / scale) + pad,
+      Math.floor((v.z - minZ) / scale) + pad,
+      v.color,
+      matMap.get(v.material) || 1,
+    );
+  }
+  return grid;
+}
+
+export function buildVisual(options = {}) {
+  const cfg = options && typeof options === 'object' ? options : {};
+  const pal = highlandPalette(cfg);
+  const wearable = assembleWearable(pal);
+  if (cfg.mode === 'wearable') return wearable;
+
+  const lodLevel = (cfg.lodLevel ?? cfg.lod ?? 0) >= 1 ? 1 : 0;
+  const flatVoxels = wearable.wearableParts.flatMap((p) => p.voxels);
+  const grid = buildGridFromList(flatVoxels, lodLevel >= 1 ? 2 : 1);
+
+  const handle = buildCraftAssetHandle(PLAID_ID, grid, {
+    lodLevel,
+    id: PLAID_ID,
+    entryId: PLAID_ID,
     slot: 'upper_outfit',
     hostSlot: 'upper_outfit',
+    mountSlot: 'outer_top',
     mountSlots: ['outer_top'],
     layer: 3,
-    shellOffsetMeters: GAP,
-    clearanceM: GAP,
+    shellOffsetMeters: SHELL_GAP,
+    clearanceM: SHELL_GAP,
     optTier: 'G-OPT13',
     hasSplitSkirt: false,
     materialId: 'fabric',
-    clothParts: SCARF_CLOTH,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VOX_M },
   });
 
   return {
     ...handle,
+    stats: { ...handle.stats, drawBatches: handle.stats?.drawCalls ?? PLAID_MATS.length },
+    wearable,
     grid,
-    clothParts: SCARF_CLOTH,
     materialKeys: PLAID_MATS,
     dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VOX_M },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: VOX_M },
   };
 }
 
-export const buildVisual = build;
+export const build = buildVisual;
 export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };

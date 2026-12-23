@@ -1,188 +1,333 @@
 /**
  * @file src/content/packs/wardrobe/wave15b_v2/c2_ward_waist_mistfen_apothecary_vial_girdle.js
- * Wave-15B V2 Handcrafted Waist Ornament (G-OPT1, L3): Mistfen Apothecary Vial Girdle.
- * Wide peat-leather apothecary utility girdle ringed with 6 glowing glass alchemy vials, herb satchel, and rear scroll case.
+ * Wave-27F Hero Wearable v3 Belt (waist_ornament, L3): Mistfen Apothecary Vial Girdle.
+ * Double-strapped peat-fabric apothecary utility girdle ringed with 6 glowing glass alchemy vials,
+ * a right-hip herb satchel clearing the forearm channel, and a rear botanical scroll case.
+ * Zero three imports. Lazy build export. Zero U+00B7/emoji.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
-import { normalizeHexNumber, scaleLinearHex, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+} from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 
-const GIRDLE_ID = 'c2_ward_waist_mistfen_apothecary_vial_girdle';
-const U = 0.01;
-const OFF = 0.036;
-const MATS = Object.freeze(['leather', 'glass', 'brass', 'emissive_rune', 'fabric']);
-const PROTECT = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const APOTHECARY_ID = 'c2_ward_waist_mistfen_apothecary_vial_girdle';
+const CELL = 0.01;
+const GAP_M = 0.036;
+const VIAL_MATS = Object.freeze(['fabric', 'brass', 'glass', 'emissive_rune']);
+const GUARD_LIST = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: GIRDLE_ID,
-  entryId: GIRDLE_ID,
+  schemaVersion: 3,
+  id: APOTHECARY_ID,
+  entryId: APOTHECARY_ID,
   label: 'Mistfen Apothecary Vial Girdle',
   labelZh: '雾沼百草琉璃药瓶皮腰带',
   hostSlot: 'waist_ornament',
   slot: 'waist_ornament',
+  mountSlot: 'belt',
   mountSlots: Object.freeze(['belt']),
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
   layer: 3,
   layerToken: 'L3',
-  shellOffsetMeters: OFF,
-  clearanceM: OFF,
+  shellOffsetMeters: GAP_M,
+  clearanceM: GAP_M,
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
-  voxelSizeMeters: U,
-  materialId: 'leather',
+  voxelSizeMeters: CELL,
+  materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze(['pelvis']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze([]),
-  preserveMask: PROTECT,
+  preserveMask: GUARD_LIST,
+  occludesBodyRegions: Object.freeze([]),
   declaredOpenings: Object.freeze(['waist_interior']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
-  sourceRefPath: 'src/content/packs/wardrobe/garmentCatalog.js',
+  sourceRefPath: 'src/content/packs/wardrobe/wave15b_v2/c2_ward_waist_mistfen_apothecary_vial_girdle.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const dp = o?.dyePalette && typeof o.dyePalette === 'object' ? o.dyePalette : {};
-  const peat = normalizeHexNumber(dp.primary ?? dp.leather, 0x453224);
-  const elixir = normalizeHexNumber(dp.accent, 0x3ec98c);
-  const amber = normalizeHexNumber(dp.secondary, 0xd99b38);
-  const brass = normalizeHexNumber(dp.metal, 0xc9a350);
+function decodeColor(input, fallback) {
+  if (typeof input === 'number' && Number.isFinite(input)) return (input >>> 0) & 0xffffff;
+  if (typeof input === 'string') {
+    const val = parseInt(input.replace(/^#/, ''), 16);
+    if (Number.isFinite(val)) return (val >>> 0) & 0xffffff;
+  }
+  return fallback;
+}
 
-  const pal = {
-    primary: hexNumberToString(peat),
-    secondary: hexNumberToString(amber),
-    accent: hexNumberToString(elixir),
-    metal: hexNumberToString(brass),
-    leather: hexNumberToString(peat),
+function shade(rgb, k) {
+  const r = Math.min(255, Math.max(0, Math.round(((rgb >> 16) & 255) * k)));
+  const g = Math.min(255, Math.max(0, Math.round(((rgb >> 8) & 255) * k)));
+  const b = Math.min(255, Math.max(0, Math.round((rgb & 255) * k)));
+  return (r << 16) | (g << 8) | b;
+}
+
+function cssHex(rgb) {
+  return '#' + rgb.toString(16).padStart(6, '0');
+}
+
+function assembleApothecaryVoxels(opts) {
+  const dp = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
+  const peat = decodeColor(dp.primary, 0x453224);
+  const elixir = decodeColor(dp.accent, 0x3ec98c);
+  const amber = decodeColor(dp.secondary, 0xd99b38);
+  const brass = decodeColor(dp.metal, 0xc9a350);
+
+  const dyePalette = {
+    primary: cssHex(peat),
+    secondary: cssHex(amber),
+    accent: cssHex(elixir),
+    metal: cssHex(brass),
   };
 
-  // Pelvis at 1.14: rx=0.1782m, rz=0.1339m -> belt outer rx=19.8, rz=15.4 -> grid 52x26x44
-  const vg = new VoxelCraftGrid(52, 26, 44, { voxelSizeMeters: U, materialKeys: MATS });
-  const cPeat = makeScaledPaint('timber', peat, U, { blendBase: 0.42 });
-  const cPeatD = makeScaledPaint('timber', scaleLinearHex(peat, 0.68), U, { blendBase: 0.45 });
-  const cBrass = makeScaledPaint('metal', brass, U, { blendBase: 0.24 });
-  const cGreen = makeScaledPaint('glaze', elixir, U, { blendBase: 0.24 });
-  const cAmber = makeScaledPaint('glaze', amber, U, { blendBase: 0.26 });
-  const cViolet = makeScaledPaint('glaze', 0x9b62d4, U, { blendBase: 0.26 });
-  const cCork = makeScaledPaint('timber', 0xb38a5b, U, { blendBase: 0.36 });
-  const cCloth = makeScaledPaint('silk', 0x425c48, U, { blendBase: 0.4 });
+  const pDark = shade(peat, 0.56);
+  const pMain = peat;
+  const pLight = shade(peat, 1.25);
+  const mossCloth = 0x3d5b46;
+  const mossLight = 0x567a5f;
+  const corkTone = 0xb38a5b;
+  const bDark = shade(brass, 0.65);
+  const bMain = brass;
+  const bShine = 0xf2d580;
+  const gTint = 0xaad6c9;
+  const eEmerald = elixir;
+  const eAmber = amber;
+  const eViolet = 0x9b62d4;
+  const eMintGlow = 0x7ef2be;
+  const eGoldGlow = 0xffca66;
+  const eIrisGlow = 0xc593f2;
 
-  const cx = 26;
-  const cz = 22;
-  const put = (x, y, z, col, m) => {
+  const map = new Map();
+  const plot = (x, y, z, color, material) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (ix >= 1 && ix < 51 && iy >= 1 && iy < 25 && iz >= 1 && iz < 43) vg.set(ix, iy, iz, col, m);
+    if (iy < 0) return;
+    map.set(`${ix},${iy},${iz}`, { x: ix, y: iy, z: iz, color, material, bone: 'pelvis', region: 'PELVIS' });
   };
 
-  // Broad stitched double-layer leather girdle band (y=12..19)
-  const rx = 19.8;
-  const rz = 15.4;
-  const steps = Math.ceil((Math.PI * 2) / (0.35 / rx));
-  for (let i = 0; i < steps; i += 1) {
-    const th = (i / steps) * Math.PI * 2;
-    const ca = Math.cos(th);
-    const sa = Math.sin(th);
-    for (let y = 12; y <= 19; y += 1) {
-      for (let t = 0; t < 2; t += 1) {
-        const px = cx + ca * (rx - t * 0.9);
-        const pz = cz + sa * (rz - t * 0.9);
-        const isTrim = y === 12 || y === 19;
-        const isBuckle = sa > 0.85 && Math.abs(ca) < 0.22;
-        put(px, y, pz, isBuckle ? cBrass(px, y, pz) : (isTrim ? cPeatD(px, y, pz) : cPeat(px, y, pz)), isBuckle ? 3 : 1);
-      }
-    }
-  }
+  const cx = -0.5;
+  const cz = -1.0;
+  const rx = 18.6;
+  const rz = 11.2;
 
-  // 6 hanging glass alchemy vials in brass loops around front-left and front-right arcs
-  const vialAngles = [0.42, 0.72, 1.02, Math.PI - 1.02, Math.PI - 0.72, Math.PI - 0.42];
-  const vialPaints = [cGreen, cAmber, cViolet, cGreen, cViolet, cAmber];
-  for (let idx = 0; idx < vialAngles.length; idx += 1) {
-    const th = vialAngles[idx];
-    const ca = Math.cos(th);
-    const sa = Math.sin(th);
-    const vx = cx + ca * (rx + 1.8);
-    const vz = cz + sa * (rz + 1.8);
-    // Leather strap bridging vial to belt
-    for (let y = 13; y <= 18; y += 1) {
-      put(cx + ca * (rx + 0.6), y, cz + sa * (rz + 0.6), cBrass(vx, y, vz), 3);
-    }
-    // Cork stopper (y=16..17), brass collar (y=15), bulbous liquid flask (y=7..14)
-    for (let y = 7; y <= 17; y += 1) {
-      const rad = y >= 15 ? 1.0 : (y <= 12 ? 1.8 : 1.3);
-      const ir = Math.ceil(rad);
-      for (let ox = -ir; ox <= ir; ox += 1) {
-        for (let oz = -ir; oz <= ir; oz += 1) {
-          if (ox * ox + oz * oz > rad * rad + 0.15) continue;
-          const col = y >= 16 ? cCork(vx + ox, y, vz + oz) : (y === 15 ? cBrass(vx + ox, y, vz + oz) : vialPaints[idx](vx + ox, y, vz + oz));
-          const mat = y >= 16 ? 1 : (y === 15 ? 3 : (y <= 11 ? 4 : 2));
-          put(vx + ox, y, vz + oz, col, mat);
+  // Double-layer stitched peat-fabric girdle band (y=90..97)
+  for (let y = 90; y <= 97; y += 1) {
+    for (let z = -14; z <= 13; z += 1) {
+      for (let x = -21; x <= 20; x += 1) {
+        const dx = x - cx;
+        const dz = z - cz;
+        const outD = (Math.abs(dx) / 19.6) ** 2.6 + (Math.abs(dz) / 12.2) ** 2.6;
+        const inD = (Math.abs(dx) / 18.2) ** 2.6 + (Math.abs(dz) / 10.9) ** 2.6;
+        if (outD > 1.0 || inD < 1.0) continue;
+        const isTrim = y === 90 || y === 97;
+        const isFrontBuckle = dz > 9.5 && Math.abs(dx) < 4.0;
+        if (isFrontBuckle) {
+          plot(x, y, z, y === 90 || y === 97 ? bDark : bMain, 'brass');
+        } else if (isTrim) {
+          plot(x, y, z, ((x + z) % 6 < 3) ? pDark : pLight, 'fabric');
+        } else {
+          plot(x, y, z, ((x + y) % 5 === 0) ? pDark : pMain, 'fabric');
         }
       }
     }
   }
 
-  // Hanging herb-forager satchel pouch on right hip (+x, y=5..16)
-  for (let y = 5; y <= 16; y += 1) {
-    for (let dz = -4; dz <= 4; dz += 1) {
-      for (let dx = 0; dx <= 4; dx += 1) {
-        if (y === 5 && (Math.abs(dz) === 4 || dx === 4)) continue;
-        const px = cx + 19.6 + dx;
-        const pz = cz + dz;
-        const isFlap = y >= 12 && y <= 15 && dx >= 3;
-        const isButton = y === 12 && Math.abs(dz) <= 1 && dx === 4;
-        put(px, y, pz, isButton ? cBrass(px, y, pz) : (isFlap ? cCloth(px, y, pz) : cPeat(px, y, pz)), isButton ? 3 : isFlap ? 5 : 1);
+  // Front raised brass frame buckle
+  for (let y = 90; y <= 97; y += 1) {
+    for (let x = -4; x <= 3; x += 1) {
+      const border = y === 90 || y === 97 || x === -4 || x === 3;
+      const pin = x === 0 && y >= 92 && y <= 95;
+      plot(x, y, 11, border ? bShine : (pin ? bMain : pDark), border || pin ? 'brass' : 'fabric');
+    }
+  }
+
+  // 6 compact glass alchemy vials mounted in brass loops across front-left and front-right arcs
+  const vialSpecs = [
+    { ang: 0.48, glow: eEmerald, bright: eMintGlow },
+    { ang: 0.82, glow: eAmber, bright: eGoldGlow },
+    { ang: 1.16, glow: eViolet, bright: eIrisGlow },
+    { ang: Math.PI - 1.16, glow: eEmerald, bright: eMintGlow },
+    { ang: Math.PI - 0.82, glow: eViolet, bright: eIrisGlow },
+    { ang: Math.PI - 0.48, glow: eAmber, bright: eGoldGlow },
+  ];
+
+  for (const spec of vialSpecs) {
+    const ca = Math.cos(spec.ang);
+    const sa = Math.sin(spec.ang);
+    const vx = Math.round(cx + ca * (rx + 2.4));
+    const vz = Math.round(cz + sa * (rz + 2.4));
+
+    // Brass mounting bracket connecting vial firmly to the girdle band
+    for (let y = 91; y <= 96; y += 1) {
+      plot(Math.round(cx + ca * (rx + 1.0)), y, Math.round(cz + sa * (rz + 1.0)), y === 94 ? bShine : bMain, 'brass');
+      plot(Math.round(cx + ca * (rx + 1.6)), y, Math.round(cz + sa * (rz + 1.6)), bMain, 'brass');
+    }
+
+    // Stopper (y=96..97), brass collar (y=95), glass neck (y=94), bulbous liquid flask (y=88..93)
+    for (let y = 88; y <= 97; y += 1) {
+      const rad = y >= 94 ? 1.0 : (y <= 92 ? 1.5 : 1.2);
+      const ir = Math.ceil(rad);
+      for (let ox = -ir; ox <= ir; ox += 1) {
+        for (let oz = -ir; oz <= ir; oz += 1) {
+          if (ox * ox + oz * oz > rad * rad + 0.1) continue;
+          if (y >= 96) {
+            plot(vx + ox, y, vz + oz, corkTone, 'fabric');
+          } else if (y === 95) {
+            plot(vx + ox, y, vz + oz, bMain, 'brass');
+          } else if (y === 94) {
+            plot(vx + ox, y, vz + oz, gTint, 'glass');
+          } else if (y >= 92) {
+            plot(vx + ox, y, vz + oz, (ox === 0 && oz === 0) ? spec.bright : gTint, 'glass');
+          } else {
+            plot(vx + ox, y, vz + oz, (y === 90 && ox === 0) ? spec.bright : spec.glow, 'emissive_rune');
+          }
+        }
       }
     }
   }
 
-  // Horizontal rolled botanical scroll case strapped across rear lower back (z = cz - rz - 2)
-  for (let dx = -8; dx <= 8; dx += 1) {
+  // Compact herb-forager satchel pouch on right hip (x=18..22, y=86..96, z=-4..3)
+  // Cleanly inside forearm.R (minX=23) and hand.R (minX=28)
+  for (let y = 86; y <= 96; y += 1) {
+    for (let z = -4; z <= 3; z += 1) {
+      for (let x = 18; x <= 22; x += 1) {
+        if (y === 86 && (z === -4 || z === 3 || x === 22)) continue;
+        const isFlap = y >= 92 && y <= 95 && x >= 21;
+        const isClasp = y === 92 && z >= -1 && z <= 0 && x === 22;
+        const isStrap = y >= 94 && x <= 19;
+        if (isClasp) {
+          plot(x, y, z, bShine, 'brass');
+        } else if (isFlap) {
+          plot(x, y, z, (y === 95 || z === -4 || z === 3) ? mossCloth : mossLight, 'fabric');
+        } else if (isStrap) {
+          plot(x, y, z, pDark, 'fabric');
+        } else {
+          plot(x, y, z, ((y + z) % 3 === 0) ? pDark : pMain, 'fabric');
+        }
+      }
+    }
+  }
+
+  // Horizontal rolled botanical scroll case across rear lower back (x=-9..8, y=90..95, z=-15..-11)
+  for (let x = -9; x <= 8; x += 1) {
     for (let dy = -2; dy <= 2; dy += 1) {
       for (let dz = -2; dz <= 2; dz += 1) {
         if (dy * dy + dz * dz > 5) continue;
-        const px = cx + dx;
-        const py = 14 + dy;
-        const pz = cz - 16.8 + dz;
-        const isCap = Math.abs(dx) >= 7;
-        const isBand = Math.abs(dx) === 4;
-        put(px, py, pz, (isCap || isBand) ? cBrass(px, py, pz) : cPeatD(px, py, pz), (isCap || isBand) ? 3 : 1);
+        const py = 93 + dy;
+        const pz = -13 + dz;
+        const isCap = x <= -8 || x >= 7;
+        const isBand = x === -4 || x === 3;
+        if (isCap) {
+          plot(x, py, pz, (x === -9 || x === 8) ? bShine : bDark, 'brass');
+        } else if (isBand) {
+          plot(x, py, pz, bMain, 'brass');
+        } else {
+          plot(x, py, pz, dy > 0 ? mossLight : mossCloth, 'fabric');
+        }
       }
     }
   }
+  // Welded bridge straps connecting scroll case to girdle ring
+  for (const sx of [-4, 3]) {
+    for (let y = 91; y <= 96; y += 1) {
+      plot(sx, y, -11, bDark, 'brass');
+    }
+  }
 
-  const handle = buildCraftAssetHandle(GIRDLE_ID, vg, {
-    lodLevel: lod,
-    id: GIRDLE_ID,
-    entryId: GIRDLE_ID,
+  return { voxels: Array.from(map.values()), dyePalette };
+}
+
+function makeGridAndHandle(voxels, lodLevel) {
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const v of voxels) {
+    if (v.x < minX) minX = v.x;
+    if (v.x > maxX) maxX = v.x;
+    if (v.y < minY) minY = v.y;
+    if (v.y > maxY) maxY = v.y;
+    if (v.z < minZ) minZ = v.z;
+    if (v.z > maxZ) maxZ = v.z;
+  }
+
+  const stride = lodLevel >= 1 ? 2 : 1;
+  const matLookup = new Map(VIAL_MATS.map((m, i) => [m, i + 1]));
+  const grid = new VoxelCraftGrid(
+    Math.ceil((maxX - minX + 1) / stride) + 2,
+    Math.ceil((maxY - minY + 1) / stride) + 2,
+    Math.ceil((zDelta(maxZ, minZ) + 1) / stride) + 2,
+    { voxelSizeMeters: CELL * stride, materialKeys: VIAL_MATS },
+  );
+
+  for (const v of voxels) {
+    grid.set(
+      Math.floor((v.x - minX) / stride) + 1,
+      Math.floor((v.y - minY) / stride) + 1,
+      Math.floor((v.z - minZ) / stride) + 1,
+      v.color,
+      matLookup.get(v.material) || 1,
+    );
+  }
+
+  const handle = buildCraftAssetHandle(APOTHECARY_ID, grid, {
+    lodLevel: lodLevel >= 1 ? 1 : 0,
+    id: APOTHECARY_ID,
+    entryId: APOTHECARY_ID,
     slot: 'waist_ornament',
     hostSlot: 'waist_ornament',
     mountSlots: ['belt'],
     layer: 3,
-    shellOffsetMeters: OFF,
-    clearanceM: OFF,
+    shellOffsetMeters: GAP_M,
+    clearanceM: GAP_M,
     optTier: 'G-OPT1',
-    materialId: 'leather',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U },
+    materialId: 'fabric',
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: CELL },
   });
 
+  return { grid, handle };
+}
+
+function zDelta(hi, lo) {
+  return hi - lo;
+}
+
+export function buildVisual(options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const { voxels, dyePalette } = assembleApothecaryVoxels(opts);
+  const wearable = {
+    id: APOTHECARY_ID,
+    name: ASSET_ENTRY.label,
+    voxelSizeMeters: CELL,
+    hostSlot: 'waist_ornament',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'belt',
+    layer: 3,
+    occludesBodyRegions: [],
+    wearableParts: [{ bone: 'pelvis', voxels }],
+  };
+
+  if (opts.mode === 'wearable') return wearable;
+
+  const lodLevel = Number.isFinite(opts.lodLevel) ? opts.lodLevel : (opts.lod === 1 ? 1 : 0);
+  const { grid, handle } = makeGridAndHandle(voxels, lodLevel);
   return {
     ...handle,
-    grid: vg,
-    clothParts: ASSET_ENTRY.clothParts,
-    materialKeys: MATS,
-    dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: U },
+    stats: { ...(handle.stats || {}), drawBatches: handle.stats?.drawCalls ?? VIAL_MATS.length },
+    wearable,
+    grid,
+    materialKeys: VIAL_MATS,
+    dyePalette,
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: CELL },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: CELL },
   };
 }
 
-export const buildVisual = build;
+export const build = buildVisual;
 export default { ASSET_ENTRY, GARMENT_DESCRIPTOR, build, buildVisual };

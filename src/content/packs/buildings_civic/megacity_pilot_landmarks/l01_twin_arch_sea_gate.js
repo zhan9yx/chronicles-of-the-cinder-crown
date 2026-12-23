@@ -115,7 +115,7 @@ export const slopeBearing = Object.freeze({
 export const buildingMeta = Object.freeze({
   id,
   nameEn: 'Twin-Arch Sea Gate',
-  nameZh: 'Twin-Arch Sea Gate',
+  nameZh: '双拱海门',
   tierId: 'Tier 0',
   zoneId: 'Zone A',
   stories: 2,

@@ -1,16 +1,16 @@
 /**
  * @file src/content/packs/wardrobe/wave9c_v2/c7_cloth_hair_choppy_bangs_long.js
- * Wave-9C V2 Handcrafted Hair (G-OPT13): Choppy Bangs Waist-Skimming Hair (c7_cloth_hair_choppy_bangs_long).
- * WP-AC18 clearance-fail fix: widened inner skull shell across 0.88..1.14 tiers.
- * Includes full 16-field XPBD clothParts entry (choppy_long_back_panel).
- * Zero three imports. Lazy build export. Zero U+00B7/emoji.
+ * Hero Wearable v3 Hair: Choppy Bangs Waist-Skimming Hair (c7_cloth_hair_choppy_bangs_long).
+ * Warm chestnut-espresso layered hair featuring five asymmetric tapered choppy
+ * bangs curving strictly above the browline, face-framing cheek locks, and a
+ * tiered feathery back curtain cascading down the spine.
+ * Pure-data v3 wearable schema, zero three imports.
  */
 
 import {
   VoxelCraftGrid,
   buildCraftAssetHandle,
   clamp,
-  makeScaledPaint,
 } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import {
   normalizeHexNumber,
@@ -18,187 +18,358 @@ import {
   hexNumberToString,
 } from '../../../../avatar/HumanoidBodyCage.js';
 
-const ENTRY_ID = 'c7_cloth_hair_choppy_bangs_long';
-const VS = 0.008;
-const SHELL_OFFSET_M = 0.012;
-const MATERIAL_KEYS = Object.freeze(['silk', 'fabric']);
-const PROTECTED = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
-const HAIR_VARIANTS = Object.freeze(['hair.default', 'hair.under_hat', 'hair.under_helmet']);
-
-const CLOTH_PARTS = Object.freeze([
-  Object.freeze({
-    id: 'choppy_long_back_panel',
-    socketId: 'head.crown',
-    anchorBones: Object.freeze(['head', 'neck']),
-    anchorOffset: Object.freeze([0, -0.06, -0.15]),
-    widthM: 0.22,
-    heightM: 0.42,
-    pinnedEdge: 'top',
-    gridSize: Object.freeze([8, 10]),
-    thicknessM: 0.008,
-    minClearanceM: 0.03,
-    maxBackwardPenetrationM: 0,
-    collisionCapsules: Object.freeze(['head', 'neck', 'chest', 'spine']),
-    stiffness: 0.68,
-    damping: 0.2,
-    windDrag: 0.46,
-    materialId: 'fabric',
-  }),
-]);
+const MODULE_KEY = 'c7_cloth_hair_choppy_bangs_long';
+const SCALE_M = 0.01;
+const MATS = Object.freeze(['silk', 'fabric']);
+const KEEP_ZONES = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const VARIANT_LIST = Object.freeze(['hair.default', 'hair.under_hat', 'hair.under_helmet']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: ENTRY_ID,
-  entryId: ENTRY_ID,
+  schemaVersion: 3,
+  id: MODULE_KEY,
+  entryId: MODULE_KEY,
   label: 'Choppy Bangs Long Hair',
   labelZh: '碎刘海及腰长发',
   hostSlot: 'hair',
   slot: 'hair',
+  mountSlot: 'hair',
   mountSlots: Object.freeze(['hair']),
   layer: 1,
   layerToken: 'L1',
-  shellOffsetMeters: SHELL_OFFSET_M,
-  clearanceM: SHELL_OFFSET_M,
-  optTier: 'G-OPT13',
-  hasSplitSkirt: false,
-  hasDynamicCloth: true,
-  voxelSizeMeters: VS,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
+  voxelSizeMeters: SCALE_M,
   materialId: 'silk',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['head', 'neck']),
+  requiredBones: Object.freeze(['head', 'neck', 'chest']),
   requiredSockets: Object.freeze(['head.crown']),
+  occludesBodyRegions: Object.freeze([]),
   coverageMask: Object.freeze([]),
-  preserveMask: PROTECTED,
+  preserveMask: KEEP_ZONES,
   declaredOpenings: Object.freeze(['head', 'neck']),
   hairCoexistence: Object.freeze({
-    supportedVariants: HAIR_VARIANTS,
+    supportedVariants: VARIANT_LIST,
     neverCulls: Object.freeze(['HEAD']),
   }),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent']),
   expectedConnectedComponents: 1,
-  clothParts: CLOTH_PARTS,
-  sourceRefPath: 'src/content/packs/wardrobe/route_c_soft_cloth_parts/mastercraftPart2.js',
+  sourceRefPath: 'src/content/packs/wardrobe/wave9c_v2/c7_cloth_hair_choppy_bangs_long.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function choppyPalette(opts) {
-  const src = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
-  const main = normalizeHexNumber(src.primary, 0x36241f);
-  const tip = normalizeHexNumber(src.secondary, 0x614237);
+function blendHex(c0, c1, frac) {
+  const f = clamp(frac, 0, 1);
+  const r = Math.round(((c0 >> 16) & 255) * (1 - f) + ((c1 >> 16) & 255) * f);
+  const g = Math.round(((c0 >> 8) & 255) * (1 - f) + ((c1 >> 8) & 255) * f);
+  const b = Math.round((c0 & 255) * (1 - f) + (c1 & 255) * f);
+  return ((r & 255) << 16) | ((g & 255) << 8) | (b & 255);
+}
+
+function makeChestnutRamp(opts) {
+  const raw = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
+  const baseHex = normalizeHexNumber(raw.primary, 0x3b251c);
+  const warmHi = normalizeHexNumber(raw.secondary, 0x825136);
+  const deepUmber = scaleLinearHex(baseHex, 0.54);
+  const tipAmber = blendHex(warmHi, 0xc28a58, 0.35);
+
+  const silkRamp = [];
+  for (let i = 0; i < 10; i += 1) {
+    const t = i / 9;
+    silkRamp.push(t < 0.45 ? blendHex(deepUmber, baseHex, t / 0.45) : blendHex(baseHex, warmHi, (t - 0.45) / 0.55));
+  }
+  silkRamp.push(tipAmber);
+
+  const underLayerRamp = [
+    scaleLinearHex(deepUmber, 0.85),
+    deepUmber,
+    blendHex(deepUmber, baseHex, 0.65),
+    blendHex(baseHex, warmHi, 0.2),
+  ];
+
   return {
-    primary: hexNumberToString(main),
-    secondary: hexNumberToString(tip),
-    accent: hexNumberToString(scaleLinearHex(main, 0.72)),
-    metal: hexNumberToString(normalizeHexNumber(src.metal, 0xc9b07a)),
-    leather: hexNumberToString(scaleLinearHex(main, 0.55)),
-    hex: { main, tip, shadow: scaleLinearHex(main, 0.62) },
+    primary: hexNumberToString(baseHex),
+    secondary: hexNumberToString(warmHi),
+    accent: hexNumberToString(tipAmber),
+    silkRamp,
+    underLayerRamp,
   };
 }
 
-export function build(options = {}) {
-  const cfg = options && typeof options === 'object' ? options : {};
-  const lod = cfg.lod === 1 ? 1 : 0;
-  const variant = HAIR_VARIANTS.includes(cfg.hairVariant) ? cfg.hairVariant : 'hair.default';
-  const hatMode = variant !== 'hair.default';
-  const pal = choppyPalette(cfg);
+function hitsBodyVolume(x, y, z) {
+  if (y >= 157 && y <= 183) {
+    const nx = (x + 0.5) / 11.7;
+    const ny = (y - 170.2) / 13.7;
+    const nz = (z + 0.9) / 13.8;
+    if (nx * nx + ny * ny + nz * nz < 1.0) return true;
+    const fx = (x + 0.5) / 11.2;
+    const fy = (y - 173.0) / 11.2;
+    const fz = (z + 1.0) / 13.4;
+    if (fx * fx + fy * fy + fz * fz < 1.12) return true;
+    if (y === 181 && x >= -2 && x <= 0 && z >= 7 && z <= 9) return true;
+  }
+  if (y >= 144 && y <= 159) {
+    const tx = (x + 0.5) / 6.7;
+    const tz = (z + 2.5) / 5.7;
+    if (tx * tx + tz * tz < 1.0) return true;
+  }
+  if (y >= 115 && y <= 149) {
+    if (x >= -19 && x <= 18 && z >= -11.5 && z <= 10.5) return true;
+  }
+  if (y >= 98 && y <= 115) {
+    if (x >= -16 && x <= 15 && z >= -10.5 && z <= 8.5) return true;
+  }
+  return false;
+}
 
-  const grid = new VoxelCraftGrid(48, 68, 46, { voxelSizeMeters: VS, materialKeys: MATERIAL_KEYS });
-  const pShadow = makeScaledPaint('silk', pal.hex.shadow, VS, { blendBase: 0.56 });
-  const pMain = makeScaledPaint('silk', pal.hex.main, VS, { blendBase: 0.50 });
-  const pTip = makeScaledPaint('silk', pal.hex.tip, VS, { blendBase: 0.45 });
+function boneTag(y) {
+  if (y >= 157) return ['head', 'HEAD'];
+  if (y >= 144) return ['neck', 'NECK'];
+  return ['chest', 'BACK'];
+}
 
-  const cx = 24;
-  const cy = 49;
-  const cz = 24;
-
-  const paintAt = (x, y, z, col) => {
-    const xi = Math.round(x);
-    const yi = Math.round(y);
-    const zi = Math.round(z);
-    if (xi >= 2 && xi < 46 && yi >= 2 && yi < 66 && zi >= 2 && zi < 44) grid.set(xi, yi, zi, col, 1);
+function generateCurtainHair(ramp, hatFlatten) {
+  const cells = new Map();
+  const stamp = (x, y, z, color, mat) => {
+    const rx = Math.round(x);
+    const ry = Math.round(y);
+    const rz = Math.round(z);
+    if (ry < 0 || hitsBodyVolume(rx, ry, rz)) return;
+    const [bone, region] = boneTag(ry);
+    cells.set(`${rx},${ry},${rz}`, { x: rx, y: ry, z: rz, color, material: mat, bone, region });
   };
 
-  // Expanded inner scalp cavity clearing stout/standard/petite head bounds
-  for (let py = cy - 6; py <= cy + 16; py += 1) {
-    for (let pz = cz - 17; pz <= cz + 16; pz += 1) {
-      for (let px = cx - 16; px <= cx + 16; px += 1) {
-        const dx = px - cx;
-        const dy = py - cy;
-        const dz = pz - cz;
-        if ((dx / 13.0) ** 2 + (dy / 13.2) ** 2 + (dz / 13.5) ** 2 < 1.0) continue;
-        if ((dx / 15.6) ** 2 + (dy / (hatMode ? 14.8 : 16.0)) ** 2 + (dz / 16.1) ** 2 > 1.0) continue;
-        if (dz > 5.0 && dy < 6.5 - 0.025 * dx * dx) continue;
-        const s = clamp((dy + 5) / 19, 0, 1);
-        paintAt(px, py, pz, s > 0.72 ? pTip(px, py, pz) : s < 0.28 ? pShadow(px, py, pz) : pMain(px, py, pz));
+  const midX = -0.5;
+  const midY = 171.5;
+  const midZ = -1.2;
+  const capTop = hatFlatten ? 14.5 : 16.2;
+
+  // Voluminous rounded outer hair dome
+  for (let y = 160; y <= Math.ceil(midY + capTop + 1); y += 1) {
+    for (let z = -18; z <= 16; z += 1) {
+      for (let x = -16; x <= 15; x += 1) {
+        const dx = x - midX;
+        const dy = y - midY;
+        const dz = z - midZ;
+        if ((dx / 10.9) ** 2 + (dy / 12.6) ** 2 + (dz / 12.4) ** 2 < 1.0) continue;
+        if ((dx / 14.8) ** 2 + (dy / capTop) ** 2 + (dz / 15.8) ** 2 > 1.0) continue;
+        // Clear entire face below forehead line
+        if (dz > 2.4 && dy < 6.0 - 0.03 * dx * dx) continue;
+        if (y < 163 && z > 0) continue;
+
+        const stripe = Math.abs(Math.floor(dx / 2)) % 3;
+        const vBand = Math.round(clamp((y - 160) / 24, 0, 1) * 7);
+        const ci = clamp(vBand + stripe, 0, ramp.silkRamp.length - 1);
+        stamp(x, y, z, ramp.silkRamp[ci], 'silk');
       }
     }
   }
 
-  // Five solid uneven choppy tapered bang clumps curving down above the browline (ZERO waffle holes)
-  const bangClumps = [
-    { x0: -9.5, len: 8.5, w: 2.2 },
-    { x0: -5.0, len: 6.2, w: 2.0 },
-    { x0: -0.6, len: 9.0, w: 2.3 },
-    { x0: 4.5, len: 5.8, w: 1.9 },
-    { x0: 9.2, len: 8.2, w: 2.2 },
+  // Five choppy asymmetric forehead bang clumps (ALL stay strictly >= y=172 above brows!)
+  const bangSpecs = [
+    { offsetX: -8.6, drop: 8.8, halfW: 2.3, sway: -0.7 },
+    { offsetX: -4.4, drop: 6.4, halfW: 2.1, sway: 0.4 },
+    { offsetX: -0.3, drop: 7.4, halfW: 2.3, sway: -0.5 },
+    { offsetX: 3.9, drop: 6.1, halfW: 2.0, sway: 0.6 },
+    { offsetX: 8.1, drop: 8.6, halfW: 2.2, sway: 0.8 },
   ];
-  for (const bc of bangClumps) {
-    for (let step = 0; step <= 18; step += 1) {
-      const f = step / 18;
-      const bx = cx + bc.x0 + Math.sin(f * Math.PI) * 0.5;
-      const by = cy + 12.2 - f * bc.len;
-      const bz = cz + 13.6 + Math.sin(f * Math.PI * 0.65) * 1.4;
-      const rw = Math.max(0.8, bc.w * (1 - f * 0.72));
+  for (let bi = 0; bi < bangSpecs.length; bi += 1) {
+    const b = bangSpecs[bi];
+    for (let s = 0; s <= 14; s += 1) {
+      const f = s / 14;
+      const by = 181.2 - f * b.drop;
+      if (by < 172) continue;
+      const bx = midX + b.offsetX + Math.sin(f * Math.PI * 0.9) * b.sway;
+      const bz = 10.6 + Math.sin(f * Math.PI * 0.55) * 2.0;
+      const wNow = Math.max(0.7, b.halfW * (1 - f * 0.68));
       for (let ox = -2; ox <= 2; ox += 1) {
-        if (Math.abs(ox) <= rw) {
-          paintAt(bx + ox, by, bz, f > 0.6 ? pTip(bx + ox, by, bz) : pMain(bx + ox, by, bz));
-          paintAt(bx + ox, by, bz - 1, pShadow(bx + ox, by, bz - 1));
+        if (Math.abs(ox) > wNow) continue;
+        const cOuter = ramp.silkRamp[clamp(4 + Math.round(f * 5) + (bi % 2), 0, ramp.silkRamp.length - 1)];
+        stamp(bx + ox, by, bz, cOuter, 'silk');
+        stamp(bx + ox, by, bz - 1, ramp.underLayerRamp[2], 'fabric');
+      }
+    }
+  }
+
+  // Face-framing layered side locks curving down outside the jaw and cheekbones
+  for (const sgn of [-1, 1]) {
+    for (let k = 0; k <= 34; k += 1) {
+      const u = k / 34;
+      const lx = midX + sgn * (12.2 + Math.sin(u * Math.PI * 0.8) * 1.4 - u * 0.8);
+      const ly = 174.0 - u * 28.0;
+      const lz = 3.8 - u * 10.5;
+      const thickness = u > 0.78 ? 1.1 : 2.1;
+      for (let ox = -1; ox <= 1; ox += 1) {
+        for (let oz = -1; oz <= 1; oz += 1) {
+          if (Math.abs(ox) > thickness || Math.abs(oz) > thickness) continue;
+          const ci = clamp(3 + Math.round(u * 5) + (ox === 0 ? 1 : 0), 0, ramp.silkRamp.length - 1);
+          stamp(lx + ox, ly, lz + oz, ramp.silkRamp[ci], 'silk');
         }
       }
     }
   }
 
-  // Waist-skimming layered curved rear mantle
-  for (let row = 0; row <= 40; row += 1) {
-    const u = row / 40;
-    const y = cy - 4 - row;
-    const halfSpan = 13.8 + Math.sin(u * Math.PI * 0.8) * 3.0 - (u ** 2.2) * 2.5;
-    for (let col = -Math.ceil(halfSpan); col <= Math.ceil(halfSpan); col += 1) {
-      const xFrac = Math.abs(col) / Math.max(1, halfSpan);
-      const layerDrop = xFrac > 0.72 ? 0.76 : 1.0;
-      if (u > layerDrop) continue;
-      const zArc = cz - 14.2 + (xFrac ** 2) * 4.5 - Math.sin(u * Math.PI * 0.75) * 2.6;
-      const shade = u > 0.7 ? pTip : (Math.abs(col) % 5 === 0 ? pShadow : pMain);
-      paintAt(cx + col, y, zArc, shade(cx + col, y, zArc));
-      paintAt(cx + col, y, zArc + 1, pShadow(cx + col, y, zArc + 1));
+  // Multi-tiered waist-skimming curved back mantle with V-tapered feathery ends
+  const rows = hatFlatten ? 32 : 52;
+  for (let r = 0; r <= rows; r += 1) {
+    const u = r / rows;
+    const y = 165.0 - r;
+    const span = 12.8 + Math.sin(u * Math.PI * 0.65) * 3.8 - (u ** 2.1) * 4.2;
+    const zBack = -13.2 - Math.sin(Math.min(1, u * 1.4) * Math.PI * 0.5) * 1.8 - u * 0.6;
+    for (let col = -Math.ceil(span); col <= Math.ceil(span); col += 1) {
+      const edgeFrac = Math.abs(col) / Math.max(1, span);
+      // Feathered V-tip silhouette
+      const wingCutoff = 1.0 - edgeFrac * 0.34 - (Math.abs(Math.sin(col * 0.7)) * 0.08);
+      if (u > wingCutoff) continue;
+
+      const zCurve = zBack + edgeFrac * edgeFrac * 2.8;
+      const strandBand = Math.floor(Math.abs(col) / 2) % 3;
+      const hi = clamp(Math.round(u * 6) + strandBand + 1, 0, ramp.silkRamp.length - 1);
+      stamp(midX + col, y, zCurve, ramp.silkRamp[hi], 'silk');
+
+      const ui = clamp(1 + (Math.floor(Math.abs(col) / 3) % 2), 0, ramp.underLayerRamp.length - 1);
+      stamp(midX + col, y, zCurve + 1, ramp.underLayerRamp[ui], 'fabric');
+      if (u < 0.72) {
+        stamp(midX + col, y, zCurve - 1, ramp.silkRamp[clamp(hi + 1, 0, ramp.silkRamp.length - 1)], 'silk');
+      }
     }
   }
 
-  const handle = buildCraftAssetHandle(ENTRY_ID, grid, {
-    lodLevel: lod,
-    id: ENTRY_ID,
-    entryId: ENTRY_ID,
+  return pruneFloatingSpecks(cells);
+}
+
+function pruneFloatingSpecks(cellMap) {
+  const all = [...cellMap.values()];
+  if (all.length === 0) return all;
+  const idxOf = new Map();
+  for (let i = 0; i < all.length; i += 1) {
+    idxOf.set(`${all[i].x},${all[i].y},${all[i].z}`, i);
+  }
+  const seen = new Uint8Array(all.length);
+  let best = [];
+  for (let i = 0; i < all.length; i += 1) {
+    if (seen[i]) continue;
+    const queue = [i];
+    seen[i] = 1;
+    const comp = [];
+    while (queue.length > 0) {
+      const curIdx = queue.pop();
+      const v = all[curIdx];
+      comp.push(v);
+      for (let dy = -1; dy <= 1; dy += 1) {
+        for (let dz = -1; dz <= 1; dz += 1) {
+          for (let dx = -1; dx <= 1; dx += 1) {
+            if (dx === 0 && dy === 0 && dz === 0) continue;
+            const ni = idxOf.get(`${v.x + dx},${v.y + dy},${v.z + dz}`);
+            if (ni !== undefined && !seen[ni]) {
+              seen[ni] = 1;
+              queue.push(ni);
+            }
+          }
+        }
+      }
+    }
+    if (comp.length > best.length) best = comp;
+  }
+  return best;
+}
+
+function packWearable(voxels) {
+  const buckets = { head: [], neck: [], chest: [] };
+  for (const v of voxels) {
+    if (buckets[v.bone]) buckets[v.bone].push(v);
+  }
+  const wearableParts = [];
+  for (const bone of ['head', 'neck', 'chest']) {
+    if (buckets[bone].length) wearableParts.push({ bone, voxels: buckets[bone] });
+  }
+  return {
+    id: MODULE_KEY,
+    name: MODULE_KEY,
+    voxelSizeMeters: SCALE_M,
+    hostSlot: 'hair',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'hair',
+    layer: 1,
+    occludesBodyRegions: [],
+    wearableParts,
+  };
+}
+
+function gridFromVoxels(voxels, lodLevel) {
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity;
+  let x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  for (const v of voxels) {
+    if (v.x < x0) x0 = v.x;
+    if (v.y < y0) y0 = v.y;
+    if (v.z < z0) z0 = v.z;
+    if (v.x > x1) x1 = v.x;
+    if (v.y > y1) y1 = v.y;
+    if (v.z > z1) z1 = v.z;
+  }
+  const div = lodLevel >= 1 ? 2 : 1;
+  const g = new VoxelCraftGrid(
+    Math.max(4, Math.ceil((x1 - x0 + 1) / div) + 2),
+    Math.max(4, Math.ceil((y1 - y0 + 1) / div) + 2),
+    Math.max(4, Math.ceil((z1 - z0 + 1) / div) + 2),
+    { voxelSizeMeters: SCALE_M * div, materialKeys: MATS }
+  );
+  for (const v of voxels) {
+    const m = MATS.indexOf(v.material) + 1;
+    if (m >= 1) {
+      g.set(
+        Math.floor((v.x - x0) / div) + 1,
+        Math.floor((v.y - y0) / div) + 1,
+        Math.floor((v.z - z0) / div) + 1,
+        v.color,
+        m
+      );
+    }
+  }
+  return g;
+}
+
+export function build(options = {}) {
+  const cfg = options && typeof options === 'object' ? options : {};
+  const variant = VARIANT_LIST.includes(cfg.hairVariant) ? cfg.hairVariant : 'hair.default';
+  const hatFlatten = variant !== 'hair.default';
+  const palette = makeChestnutRamp(cfg);
+  const voxList = generateCurtainHair(palette, hatFlatten);
+  const wearable = packWearable(voxList);
+
+  if (cfg.mode === 'wearable') {
+    return wearable;
+  }
+
+  const lodLevel = cfg.lodLevel >= 1 || cfg.lod >= 1 ? 1 : 0;
+  const grid = gridFromVoxels(voxList, lodLevel);
+  const handle = buildCraftAssetHandle(MODULE_KEY, grid, {
+    lodLevel,
+    id: MODULE_KEY,
+    entryId: MODULE_KEY,
     slot: 'hair',
     hostSlot: 'hair',
+    mountSlot: 'hair',
     mountSlots: ['hair'],
     layer: 1,
-    shellOffsetMeters: SHELL_OFFSET_M,
-    clearanceM: SHELL_OFFSET_M,
-    optTier: 'G-OPT13',
     hairVariant: variant,
     materialId: 'silk',
-    clothParts: CLOTH_PARTS,
-    garmentMeta: { ...ASSET_ENTRY, hairVariant: variant, voxelSizeMeters: VS },
+    garmentMeta: { ...ASSET_ENTRY, hairVariant: variant, voxelSizeMeters: SCALE_M },
   });
+
   return {
     ...handle,
+    stats: {
+      ...(handle.stats || {}),
+      drawBatches: Math.max(1, Math.min(4, handle.stats?.drawCalls || MATS.length)),
+    },
+    wearable,
     grid,
-    materialKeys: MATERIAL_KEYS,
-    dyePalette: pal,
-    clothParts: CLOTH_PARTS,
-    garmentMeta: { ...ASSET_ENTRY, hairVariant: variant, voxelSizeMeters: VS },
-    meta: { ...ASSET_ENTRY, hairVariant: variant, voxelSizeMeters: VS },
+    materialKeys: MATS,
+    dyePalette: palette,
+    garmentMeta: { ...ASSET_ENTRY, hairVariant: variant, voxelSizeMeters: SCALE_M },
+    meta: { ...ASSET_ENTRY, hairVariant: variant, voxelSizeMeters: SCALE_M },
   };
 }
 

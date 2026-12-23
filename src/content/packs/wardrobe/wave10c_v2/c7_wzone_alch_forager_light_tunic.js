@@ -1,43 +1,46 @@
 /**
  * @file src/content/packs/wardrobe/wave10c_v2/c7_wzone_alch_forager_light_tunic.js
- * Wave-10C V2 Handcrafted Upper Outfit (G-OPT1, L2): Alchemist Forager Light Tunic.
- * Short-sleeved herb-dyed linen tunic with contoured sloping shoulder sleeves, cross-laced collar, hip herb-belt trim.
+ * Wave-27D Hero Wearable V3 (upper_outfit / outer_top, L2): Alchemist Forager Light Tunic.
+ * Short-sleeved herb-dyed linen tunic with contoured sloping shoulder sleeves,
+ * cross-laced collar V-neck, hip herb-belt with carved timber-and-brass satchel pouch,
+ * and flared rear leaf-apron tail. Zero three imports. Zero U+00B7/emoji.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
-import { normalizeHexNumber, scaleLinearHex, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import { normalizeHexNumber, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
 
 const AFT_ID = 'c7_wzone_alch_forager_light_tunic';
-const VS = 0.01;
-const OFF = 0.022;
-const MATS = Object.freeze(['fabric', 'leather']);
-const SAFE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const CELL_M = 0.01;
+const MAT_SET = Object.freeze(['fabric', 'silk', 'timber', 'brass']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: AFT_ID,
   entryId: AFT_ID,
   label: 'Alchemist Forager Light Tunic',
   labelZh: '采药人轻便亚麻短衫',
   hostSlot: 'upper_outfit',
   slot: 'upper_outfit',
+  mountSlot: 'outer_top',
   mountSlots: Object.freeze(['outer_top']),
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
   layer: 2,
   layerToken: 'L2',
-  shellOffsetMeters: OFF,
-  clearanceM: OFF,
+  shellOffsetMeters: 0.022,
+  clearanceM: 0.022,
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
-  voxelSizeMeters: VS,
+  voxelSizeMeters: CELL_M,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R']),
+  requiredBones: Object.freeze(['pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R']),
   requiredSockets: Object.freeze([]),
-  coverageMask: Object.freeze(['TORSO', 'BACK']),
-  preserveMask: SAFE,
+  coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'PELVIS', 'UPPER_ARM_L', 'UPPER_ARM_R']),
+  preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   declaredOpenings: Object.freeze(['neck_window', 'sleeve.L', 'sleeve.R', 'waist_open']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/wardrobe/legacy_wardrobe_zone_meta/dailyWorkwearSculptors.js',
@@ -45,102 +48,253 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function foragerPalette(o) {
-  const s = o?.dyePalette && typeof o.dyePalette === 'object' ? o.dyePalette : {};
-  const linen = normalizeHexNumber(s.primary, 0x627352);
-  const leaf = normalizeHexNumber(s.secondary, 0x414f36);
-  const strap = normalizeHexNumber(s.leather, 0x5c3e26);
+function herbDyePalette(o) {
+  const src = o?.dyePalette && typeof o.dyePalette === 'object' ? o.dyePalette : {};
+  const lichen = normalizeHexNumber(src.primary, 0x627552);
+  const pine = normalizeHexNumber(src.secondary, 0x3b4a32);
+  const bark = normalizeHexNumber(src.accent, 0x5c3e26);
+  const clasp = normalizeHexNumber(src.metal, 0xc7a354);
   return {
-    primary: hexNumberToString(linen),
-    secondary: hexNumberToString(leaf),
-    accent: hexNumberToString(scaleLinearHex(linen, 1.25)),
-    metal: hexNumberToString(0xb8a378),
-    leather: hexNumberToString(strap),
-    f: { linen, leaf, strap },
+    primary: hexNumberToString(lichen),
+    secondary: hexNumberToString(pine),
+    accent: hexNumberToString(bark),
+    metal: hexNumberToString(clasp),
+    tones: {
+      linen: [0x4f6142, lichen, 0x738a62, 0x859c74],
+      leaf: [0x2d3826, pine, 0x4b5e40, 0x586e4c],
+      wood: [0x422b19, bark, 0x704d30],
+      brass: [0x9e7d38, clasp, 0xe0bf72],
+    },
   };
 }
 
+class HerbTunicCompiler {
+  constructor(palette) {
+    this.pal = palette;
+    this.map = new Map();
+  }
+
+  bandTone(arr, x, y, z, step = 3) {
+    const n = (Math.floor(x / step) * 41) ^ (Math.floor(y / step) * 29) ^ (Math.floor(z / step) * 13);
+    return arr[Math.abs(n) % arr.length];
+  }
+
+  write(x, y, z, mat, arr, bone, region, step = 3) {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    if (iy < 0) return;
+    this.map.set(`${ix},${iy},${iz}`, {
+      x: ix,
+      y: iy,
+      z: iz,
+      color: this.bandTone(arr, ix, iy, iz, step),
+      material: mat,
+      bone,
+      region,
+    });
+  }
+
+  compileBody() {
+    const t = this.pal.tones;
+    const cx = -0.5;
+    const cz = -1.0;
+
+    for (let y = 93; y <= 148; y += 1) {
+      const u = (y - 93) / 55;
+      const rx = y >= 142 ? 22.6 - ((y - 142) / 6) * 8.2 : 20.6 + Math.sin(u * Math.PI * 0.9) * 2.4;
+      const rz = y >= 142 ? 14.8 - ((y - 142) / 6) * 4.5 : 13.8 + Math.sin(u * Math.PI * 0.85) * 1.6;
+      const thick = y >= 142 ? 2.4 : 2.0;
+
+      for (let z = -18; z <= 17; z += 1) {
+        for (let x = -25; x <= 24; x += 1) {
+          const dx = x - cx;
+          const dz = z - cz;
+          if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
+          if ((dx / (rx - thick)) ** 2 + (dz / (rz - thick)) ** 2 < 1.0) continue;
+          if (y >= 143 && Math.hypot(dx, z + 2.2) < 8.4) continue;
+          if (y >= 112 && y <= 142 && Math.abs(dx) > rx - 5.6 && z >= -10 && z <= 7) continue;
+          if (y >= 138 && y <= 145 && ((x <= -15 && x >= -21) || (x >= 14 && x <= 20)) && z >= -9 && z <= 6) continue;
+
+          const bone = y < 99 ? 'pelvis' : (y < 116 ? 'spine' : 'chest');
+          const region = bone === 'pelvis' ? 'PELVIS' : (bone === 'spine' ? 'ABDOMEN' : (dz < 0 ? 'BACK' : 'CHEST'));
+
+          const collarV = dz > 9 && y >= 131 && y <= 143 && Math.abs(dx) <= 2.2;
+          const lace = collarV && (y % 2 === 0);
+          const belt = y >= 100 && y <= 104;
+          const buckle = belt && dz > 9 && Math.abs(dx) <= 2.5;
+          const hem = y <= 96 || y >= 143;
+
+          if (buckle) {
+            this.write(x, y, z, 'brass', t.brass, bone, region, 2);
+          } else if (belt || lace) {
+            this.write(x, y, z, 'timber', t.wood, bone, region, 2);
+          } else if (hem) {
+            this.write(x, y, z, 'silk', t.leaf, bone, region, 2);
+          } else {
+            this.write(x, y, z, 'fabric', t.linen, bone, region, 3);
+          }
+        }
+      }
+    }
+  }
+
+  compileShortSleeves() {
+    const t = this.pal.tones;
+    for (const sgn of [-1, 1]) {
+      const side = sgn < 0 ? 'L' : 'R';
+      const region = `UPPER_ARM_${side}`;
+      for (let y = 145; y <= 147; y += 1) {
+        const kMax = y === 145 ? 30 : 25;
+        for (let z = -6; z <= 3; z += 1) {
+          for (let k = 14; k <= kMax; k += 1) {
+            const px = sgn < 0 ? -k : k - 1;
+            this.write(px, y, z, y === 147 ? 'silk' : 'fabric', y === 147 ? t.leaf : t.linen, 'chest', region, 2);
+          }
+        }
+      }
+      for (let y = 123; y <= 144; y += 1) {
+        const f = (144 - y) / 21;
+        const ox = sgn < 0 ? -23.0 - f * 3.0 : 22.0 + f * 3.0;
+        const inRx = 6.4;
+        const inRz = 8.0;
+        const outRx = inRx + 1.5;
+        const outRz = inRz + 1.5;
+        for (let dx = -10; dx <= 10; dx += 1) {
+          for (let dz = -11; dz <= 11; dz += 1) {
+            const qO = (dx / outRx) ** 2 + (dz / outRz) ** 2;
+            const qI = (dx / inRx) ** 2 + (dz / inRz) ** 2;
+            if (qO > 1.0 || qI < 1.0) continue;
+            const px = Math.round(ox + dx);
+            const pz = Math.round(-1.6 + dz);
+            if (y >= 123 && y <= 144 && Math.abs(px) <= 21 && pz >= -9 && pz <= 6) continue;
+            const cuff = y <= 125;
+            this.write(px, y, pz, cuff ? 'silk' : 'fabric', cuff ? t.leaf : t.linen, `upperArm.${side}`, region, cuff ? 2 : 3);
+          }
+        }
+      }
+    }
+  }
+
+  compileRearTailAndSatchel() {
+    const t = this.pal.tones;
+    // Flared draped back leaf-apron tail angled clear behind hips/thighs
+    for (let y = 80; y <= 96; y += 1) {
+      const drop = (96 - y) / 16;
+      const halfW = 13 + drop * 4.5;
+      const zBack = Math.round(-13 - drop * 3.5);
+      for (let x = Math.round(-0.5 - halfW); x <= Math.round(-0.5 + halfW); x += 1) {
+        for (let dz = 0; dz < 2; dz += 1) {
+          const trim = y <= 82 || Math.abs(x + 0.5) >= halfW - 1.5;
+          this.write(x, y, zBack - dz, trim ? 'silk' : 'fabric', trim ? t.leaf : t.linen, 'pelvis', 'PELVIS', 2);
+        }
+      }
+    }
+
+    // Boxy right-hip herb satchel pouch welded directly to outer pelvis belt
+    for (let y = 93; y <= 104; y += 1) {
+      for (let x = 18; x <= 23; x += 1) {
+        for (let z = -5; z <= 4; z += 1) {
+          const isLid = y >= 102;
+          const isClasp = y >= 98 && y <= 100 && x === 23 && Math.abs(z) <= 1;
+          if (isClasp) {
+            this.write(x, y, z, 'brass', t.brass, 'pelvis', 'PELVIS', 2);
+          } else if (isLid) {
+            this.write(x, y, z, 'silk', t.leaf, 'pelvis', 'PELVIS', 2);
+          } else {
+            this.write(x, y, z, 'timber', t.wood, 'pelvis', 'PELVIS', 2);
+          }
+        }
+      }
+    }
+  }
+
+  parts() {
+    const by = new Map();
+    for (const v of this.map.values()) {
+      if (!by.has(v.bone)) by.set(v.bone, []);
+      by.get(v.bone).push(v);
+    }
+    return [...by.entries()].map(([bone, voxels]) => ({ bone, voxels }));
+  }
+
+  grid(lodLevel) {
+    const step = lodLevel >= 1 ? 2 : 1;
+    const mIdx = new Map(MAT_SET.map((m, i) => [m, i + 1]));
+    let mnX = Infinity, mnY = Infinity, mnZ = Infinity;
+    let mxX = -Infinity, mxY = -Infinity, mxZ = -Infinity;
+    for (const v of this.map.values()) {
+      const gx = Math.floor(v.x / step);
+      const gy = Math.floor(v.y / step);
+      const gz = Math.floor(v.z / step);
+      if (gx < mnX) mnX = gx;
+      if (gy < mnY) mnY = gy;
+      if (gz < mnZ) mnZ = gz;
+      if (gx > mxX) mxX = gx;
+      if (gy > mxY) mxY = gy;
+      if (gz > mxZ) mxZ = gz;
+    }
+    const g = new VoxelCraftGrid(mxX - mnX + 3, mxY - mnY + 3, mxZ - mnZ + 3, {
+      voxelSizeMeters: CELL_M * step,
+      materialKeys: MAT_SET,
+    });
+    for (const v of this.map.values()) {
+      g.set(Math.floor(v.x / step) - mnX + 1, Math.floor(v.y / step) - mnY + 1, Math.floor(v.z / step) - mnZ + 1, v.color, mIdx.get(v.material) || 1);
+    }
+    return g;
+  }
+}
+
 export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const pal = foragerPalette(o);
-  const g = new VoxelCraftGrid(62, 62, 38, { voxelSizeMeters: VS, materialKeys: MATS });
-  const cLinen = makeScaledPaint('silk', pal.f.linen, VS, { blendBase: 0.44 });
-  const cLeaf = makeScaledPaint('silk', pal.f.leaf, VS, { blendBase: 0.46 });
-  const cStrap = makeScaledPaint('timber', pal.f.strap, VS, { blendBase: 0.42 });
+  const opts = options && typeof options === 'object' ? options : {};
+  const pal = herbDyePalette(opts);
+  const comp = new HerbTunicCompiler(pal);
+  comp.compileBody();
+  comp.compileShortSleeves();
+  comp.compileRearTailAndSatchel();
 
-  const cx = 29;
-  const cz = 17;
-  for (let y = 5; y <= 47; y += 1) {
-    const f = (y - 5) / 42;
-    const rx = 16.0 - Math.abs(f - 0.5) * 1.4;
-    const rz = 12.2 + Math.sin(f * Math.PI * 0.85) * 1.2;
-    for (let z = 2; z <= 32; z += 1) {
-      for (let x = 10; x <= 48; x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        if ((dx / rx) ** 2 + (dz / rz) ** 2 > 1.0) continue;
-        if ((dx / (rx - 2.3)) ** 2 + (dz / (rz - 2.3)) ** 2 < 1.0) continue;
-        if (y >= 44 && Math.hypot(dx, dz) < 7.2) continue;
-        const isLace = dz > 8 && y >= 33 && y <= 44 && Math.abs(dx) <= 1.8 && (y % 2 === 0);
-        const isBelt = y >= 15 && y <= 17;
-        const isHem = y <= 7;
-        g.set(x, y, z, isBelt || isLace ? cStrap(x, y, z) : (isHem ? cLeaf(x, y, z) : cLinen(x, y, z)), isBelt || isLace ? 2 : 1);
-      }
-    }
-  }
-  // Contoured short sloping sleeves welded flush to shoulders
-  for (const s of [-1, 1]) {
-    for (let k = 0; k <= 10; k += 1) {
-      const sx = cx + s * (14.5 + k * 0.85);
-      const sy = 40.5 - k * 0.75;
-      const rr = 6.2 - k * 0.08;
-      for (let dy = -7; dy <= 7; dy += 1) {
-        for (let dz = -7; dz <= 7; dz += 1) {
-          const d = Math.hypot(dy, dz);
-          if (d > rr || d < rr - 2.0) continue;
-          const isCuff = k >= 9;
-          g.set(Math.round(sx), Math.round(sy + dy), Math.round(cz + dz), isCuff ? cLeaf(sx, sy + dy, cz + dz) : cLinen(sx, sy + dy, cz + dz), 1);
-        }
-      }
-    }
-  }
+  const wearable = {
+    id: AFT_ID,
+    name: ASSET_ENTRY.label,
+    voxelSizeMeters: CELL_M,
+    hostSlot: 'upper_outfit',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'outer_top',
+    layer: 2,
+    occludesBodyRegions: [],
+    wearableParts: comp.parts(),
+  };
+  if (opts.mode === 'wearable') return wearable;
 
-  // Extended herbalist hip pack flaps and flared draped back leaf-tail
-  for (let y = 2; y <= 14; y += 1) {
-    const spread = (14 - y) * 0.55;
-    for (let x = 10; x <= 48; x += 1) {
-      const dx = x - 29;
-      if (Math.abs(dx) <= 13 + spread) {
-        for (let z = 3; z <= 10; z += 1) {
-          g.set(x, y, z, y <= 4 ? cLeaf(x, y, z) : cLinen(x, y, z), 1);
-        }
-      }
-    }
-  }
-  // Sculpted diagonal satchel hip pouch on right side
-  for (let y = 6; y <= 18; y += 1) {
-    for (let z = 14; z <= 26; z += 1) {
-      for (let x = 44; x <= 51; x += 1) {
-        g.set(x, y, z, y === 18 ? cLeaf(x, y, z) : cStrap(x, y, z), 2);
-      }
-    }
-  }
-  const handle = buildCraftAssetHandle(AFT_ID, g, {
-    lodLevel: lod,
+  const lodLevel = opts.lodLevel ?? (opts.lod === 1 ? 1 : 0);
+  const grid = comp.grid(lodLevel);
+  const handle = buildCraftAssetHandle(AFT_ID, grid, {
+    lodLevel,
     id: AFT_ID,
     entryId: AFT_ID,
     slot: 'upper_outfit',
     hostSlot: 'upper_outfit',
+    mountSlot: 'outer_top',
     mountSlots: ['outer_top'],
     layer: 2,
-    shellOffsetMeters: OFF,
-    clearanceM: OFF,
+    shellOffsetMeters: 0.022,
+    clearanceM: 0.022,
     optTier: 'G-OPT1',
     materialId: 'fabric',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: CELL_M },
   });
-  return { ...handle, grid: g, materialKeys: MATS, dyePalette: pal, garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS }, meta: { ...ASSET_ENTRY, voxelSizeMeters: VS } };
+  const drawBatches = handle.stats?.drawBatches ?? handle.stats?.drawCalls ?? MAT_SET.length;
+  return {
+    ...handle,
+    stats: { ...handle.stats, drawBatches },
+    wearable,
+    grid,
+    materialKeys: MAT_SET,
+    dyePalette: pal,
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: CELL_M },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: CELL_M },
+  };
 }
 
 export const buildVisual = build;

@@ -1,43 +1,47 @@
 /**
  * @file src/content/packs/wardrobe/wave15b_v2/c11_wdb_woodgiant_mossweave_tunic.js
- * Wave-15B V2 Handcrafted Upper Outfit (G-OPT1, L2): Woodgiant Mossweave Tunic.
- * Forest-moss and woven cedar-bark sleeveless jerkin-tunic with vine shoulder guards and serrated leaf hem.
+ * Wave-27E Hero Wearable V3 (upper_outfit / outer_top, L2): Woodgiant Mossweave Tunic.
+ * Sleeveless forest-moss and cedar-bark tunic with serrated hanging foliage leaf hem,
+ * twisted diagonal vine sash with silk blossoms, bark rib plates, and leaf shoulder mantles.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
-import { normalizeHexNumber, scaleLinearHex, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import { normalizeHexNumber, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
 
 const MOSS_ID = 'c11_wdb_woodgiant_mossweave_tunic';
 const U = 0.01;
-const OFF = 0.022;
-const MAT_KEYS = Object.freeze(['fabric', 'timber', 'silk']);
-const SAFE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const MOSS_MATS = Object.freeze(['fabric', 'timber', 'foliage', 'silk']);
+const MOSS_BONES = Object.freeze(['pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: MOSS_ID,
   entryId: MOSS_ID,
   label: 'Woodgiant Mossweave Tunic',
   labelZh: '林巨苔织长衣',
   hostSlot: 'upper_outfit',
   slot: 'upper_outfit',
+  mountSlot: 'outer_top',
   mountSlots: Object.freeze(['outer_top']),
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
   layer: 2,
   layerToken: 'L2',
-  shellOffsetMeters: OFF,
-  clearanceM: OFF,
+  shellOffsetMeters: 0.022,
+  clearanceM: 0.022,
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
   voxelSizeMeters: U,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['pelvis', 'spine', 'chest', 'shoulder.L', 'shoulder.R']),
+  requiredBones: MOSS_BONES,
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN']),
-  preserveMask: SAFE,
+  preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
+  occludesBodyRegions: Object.freeze([]),
   declaredOpenings: Object.freeze(['neck', 'armhole.L', 'armhole.R', 'hem']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/wardrobe/civilian_wardrobe_17race_b/mastercraftPart2.js',
@@ -45,9 +49,184 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
+function adjustTone(rgb, f) {
+  const r = Math.min(255, Math.max(0, Math.round(((rgb >> 16) & 255) * f)));
+  const g = Math.min(255, Math.max(0, Math.round(((rgb >> 8) & 255) * f)));
+  const b = Math.min(255, Math.max(0, Math.round((rgb & 255) * f)));
+  return (r << 16) | (g << 8) | b;
+}
+
+function barkShade(x, y, z) {
+  const k = Math.abs(Math.floor(x / 3) * 13 + Math.floor(y / 3) * 29 + Math.floor(z / 2) * 7) % 5;
+  return 0.86 + k * 0.07;
+}
+
+function buildMossVoxels(moss, lichen, bark, bloom) {
+  const mossDeep = adjustTone(moss, 0.72);
+  const cx = -0.5;
+  const cz = -1.0;
+  const dict = new Map();
+
+  const record = (x, y, z, col, material, bone, region) => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    if (iy < 0) return;
+    dict.set(`${ix},${iy},${iz}`, {
+      x: ix,
+      y: iy,
+      z: iz,
+      color: adjustTone(col, barkShade(ix, iy, iz)),
+      material,
+      bone,
+      region,
+    });
+  };
+
+  for (let y = 80; y <= 148; y += 1) {
+    const isSkirt = y <= 101;
+    const isBelt = y >= 102 && y <= 106;
+    let rx = 19.6;
+    let rz = 11.8;
+    if (isSkirt) {
+      const f = (101 - y) / 21;
+      rx = 20.8 + f * 4.2;
+      rz = 12.8 + f * 2.8;
+    } else if (isBelt) {
+      rx = 20.0;
+      rz = 12.5;
+    } else if (y >= 140) {
+      const f = (y - 140) / 8;
+      rx = 22.0 - f * 7.2;
+      rz = 14.2 - f * 3.4;
+    } else {
+      const f = (y - 106) / 34;
+      rx = 20.2 + f * 2.6;
+      rz = 12.8 + f * 1.8;
+    }
+
+    const wall = 2.0;
+    const bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
+    for (let z = Math.floor(cz - rz - 2); z <= Math.ceil(cz + rz + 2); z += 1) {
+      for (let x = Math.floor(cx - rx - 2); x <= Math.ceil(cx + rx + 2); x += 1) {
+        const dx = x - cx;
+        const dz = z - cz;
+        const ang = Math.atan2(dz, dx);
+        const rib = Math.sin(ang * 12) * 0.4;
+        const out = (dx / (rx + rib)) ** 2 + (dz / (rz + rib * 0.6)) ** 2;
+        const inn = (dx / Math.max(4, rx - wall)) ** 2 + (dz / Math.max(4, rz - wall)) ** 2;
+        if (out > 1.0 || inn < 1.0) continue;
+
+        // Serrated hanging leaf-petal hem
+        const petalFloor = 80 + Math.abs(Math.sin(ang * 6)) * 6.5;
+        if (isSkirt && y < petalFloor) continue;
+        // Wide sleeveless armholes
+        if (y >= 115 && y <= 144 && Math.abs(dx) > 15.0 && z >= -10 && z <= 7) continue;
+        // Deep scoop neck
+        if (y >= 142 && Math.abs(dx) < 17.5 && z >= -8 && z <= 5) continue;
+
+        const reg = bone === 'chest' ? (dz < -1 ? 'BACK' : 'CHEST') : (bone === 'spine' ? 'ABDOMEN' : 'PELVIS');
+        if (isBelt) {
+          const clasp = dz > 7 && Math.abs(dx) <= 2.4;
+          record(x, y, z, clasp ? bloom : bark, clasp ? 'silk' : 'timber', bone, reg);
+          continue;
+        }
+        const isVine = !isSkirt && Math.abs((y - 126) - dx * 0.6) <= 1.7;
+        const isBarkPlate = y >= 116 && y <= 134 && Math.abs(dx) > 11 && (y % 4 !== 0);
+        const isLichenEdge = y <= petalFloor + 2.5 || Math.sin(x * 0.7 + y * 0.5) > 0.62;
+
+        if (isVine) {
+          const isBlossom = (Math.round(x) + y) % 5 === 0;
+          record(x, y, z, isBlossom ? bloom : bark, isBlossom ? 'silk' : 'timber', bone, reg);
+        } else if (isBarkPlate) {
+          record(x, y, z, bark, 'timber', bone, reg);
+        } else if (isLichenEdge) {
+          record(x, y, z, lichen, 'foliage', bone, reg);
+        } else {
+          record(x, y, z, dz < -1 ? mossDeep : moss, 'fabric', bone, reg);
+        }
+      }
+    }
+  }
+
+  // Layered leaf-cap shoulder mantles arching cleanly above both deltoids
+  for (const side of [-1, 1]) {
+    const tag = side < 0 ? 'L' : 'R';
+    for (let y = 144; y <= 150; y += 1) {
+      const f = (150 - y) / 6;
+      const sx = cx + side * (17.5 + f * 6.5);
+      for (let dz = -6; dz <= 5; dz += 1) {
+        if (dz * dz > (6.5 - f * 1.2) ** 2 + 8) continue;
+        for (let dx = -1; dx <= 1; dx += 1) {
+          const px = Math.round(sx + dx);
+          const pz = Math.round(cz + dz);
+          // Skip interior body overlap on lower cap rim
+          if (y === 144 && Math.abs(px - cx) < 20.5 && pz >= -7 && pz <= 4) continue;
+          const isVeined = Math.abs(dz) <= 1 || y === 144;
+          const bone = Math.abs(px - cx) <= 17.5 ? 'chest' : `shoulder.${tag}`;
+          const reg = bone === 'chest' ? (pz < -1 ? 'BACK' : 'CHEST') : `UPPER_ARM_${tag}`;
+          record(px, y, pz, isVeined ? lichen : bark, isVeined ? 'foliage' : 'timber', bone, reg);
+        }
+      }
+    }
+    // Anchor shoulder leaf mantle cleanly onto outer front/back torso shell (outside chest/arm bounds)
+    for (let ay = 136; ay <= 145; ay += 1) {
+      for (const tx of [14, 15, 16]) {
+        record(cx + side * tx, ay, 8, bark, 'timber', 'chest', 'CHEST');
+        record(cx + side * tx, ay, 9, lichen, 'foliage', 'chest', 'CHEST');
+        record(cx + side * tx, ay, -11, bark, 'timber', 'chest', 'BACK');
+        record(cx + side * tx, ay, -12, lichen, 'foliage', 'chest', 'BACK');
+      }
+    }
+    for (let az = -11; az <= 8; az += 1) {
+      record(cx + side * 16, 145, az, bark, 'timber', 'chest', az < -1 ? 'BACK' : 'CHEST');
+      record(cx + side * 17, 145, az, lichen, 'foliage', 'chest', az < -1 ? 'BACK' : 'CHEST');
+    }
+    for (let xAbs = 16; xAbs <= 20; xAbs += 1) {
+      record(cx + side * xAbs, 145, -1, bark, 'timber', 'chest', 'CHEST');
+      record(cx + side * xAbs, 145, -2, bark, 'timber', 'chest', 'BACK');
+    }
+    for (const zf of [8, 9, 10]) {
+      record(cx + side * 14, 136, zf, bark, 'timber', 'chest', 'CHEST');
+    }
+    for (const zb of [-10, -11, -12, -13]) {
+      record(cx + side * 14, 136, zb, bark, 'timber', 'chest', 'BACK');
+    }
+  }
+
+  return Array.from(dict.values());
+}
+
+function packToGrid(voxels, lodLevel) {
+  const matId = new Map(MOSS_MATS.map((m, i) => [m, i + 1]));
+  const step = lodLevel >= 1 ? 2 : 1;
+  let loX = Infinity, loY = Infinity, loZ = Infinity;
+  let hiX = -Infinity, hiY = -Infinity, hiZ = -Infinity;
+  for (const v of voxels) {
+    loX = Math.min(loX, v.x); hiX = Math.max(hiX, v.x);
+    loY = Math.min(loY, v.y); hiY = Math.max(hiY, v.y);
+    loZ = Math.min(loZ, v.z); hiZ = Math.max(hiZ, v.z);
+  }
+  const vg = new VoxelCraftGrid(
+    Math.max(2, Math.floor((hiX - loX) / step) + 3),
+    Math.max(2, Math.floor((hiY - loY) / step) + 3),
+    Math.max(2, Math.floor((hiZ - loZ) / step) + 3),
+    { voxelSizeMeters: U * step, materialKeys: MOSS_MATS },
+  );
+  for (const v of voxels) {
+    vg.set(
+      Math.floor((v.x - loX) / step) + 1,
+      Math.floor((v.y - loY) / step) + 1,
+      Math.floor((v.z - loZ) / step) + 1,
+      v.color,
+      matId.get(v.material) || 1,
+    );
+  }
+  return vg;
+}
+
 export function build(options = {}) {
   const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
   const dp = o?.dyePalette && typeof o.dyePalette === 'object' ? o.dyePalette : {};
   const moss = normalizeHexNumber(dp.primary, 0x3b633c);
   const lichen = normalizeHexNumber(dp.secondary, 0x7ba359);
@@ -62,100 +241,27 @@ export function build(options = {}) {
     leather: hexNumberToString(bark),
   };
 
-  const vg = new VoxelCraftGrid(58, 66, 40, { voxelSizeMeters: U, materialKeys: MAT_KEYS });
-  const cMoss = makeScaledPaint('silk', moss, U, { blendBase: 0.44 });
-  const cMossD = makeScaledPaint('silk', scaleLinearHex(moss, 0.65), U, { blendBase: 0.46 });
-  const cLichen = makeScaledPaint('silk', lichen, U, { blendBase: 0.38 });
-  const cBark = makeScaledPaint('timber', bark, U, { blendBase: 0.42 });
-  const cBloom = makeScaledPaint('silk', bloom, U, { blendBase: 0.32 });
+  const allVoxels = buildMossVoxels(moss, lichen, bark, bloom);
+  const wearableParts = MOSS_BONES
+    .map((bone) => ({ bone, voxels: allVoxels.filter((v) => v.bone === bone) }))
+    .filter((p) => p.voxels.length > 0);
 
-  const cx = 29;
-  const cz = 20;
+  const wearable = {
+    id: MOSS_ID,
+    name: MOSS_ID,
+    voxelSizeMeters: U,
+    hostSlot: 'upper_outfit',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'outer_top',
+    layer: 2,
+    occludesBodyRegions: [],
+    wearableParts,
+  };
+  if (o.mode === 'wearable') return wearable;
 
-  // Rugged layered moss-and-bark sleeveless tunic with serrated leaf hem (clears 1.14)
-  for (let y = 5; y <= 58; y += 1) {
-    const isSkirt = y <= 22;
-    const isBelt = y >= 23 && y <= 27;
-    let rx = 18.0;
-    let rz = 13.6;
-    if (isSkirt) {
-      const f = (22 - y) / 17;
-      rx = 18.0 + f * 4.5;
-      rz = 13.6 + f * 3.0;
-    } else if (isBelt) {
-      rx = 17.6;
-      rz = 13.3;
-    } else if (y >= 50) {
-      const f = (y - 50) / 8;
-      rx = 20.5 * (1 - f * 0.42);
-      rz = 14.2 * (1 - f * 0.30);
-    } else {
-      const f = (y - 27) / 23;
-      rx = 17.6 + f * 2.9;
-      rz = 13.3 + f * 0.9;
-    }
-
-    const wall = 2.6;
-    for (let z = 2; z <= 37; z += 1) {
-      for (let x = 2; x <= 55; x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        const ang = Math.atan2(dz, dx);
-        const barkRib = Math.sin(ang * 12) * 0.45;
-        const out = (dx / (rx + barkRib)) ** 2 + (dz / (rz + barkRib * 0.7)) ** 2;
-        const inn = (dx / (rx - wall)) ** 2 + (dz / (rz - wall)) ** 2;
-        if (out > 1.0 || inn < 1.0) continue;
-
-        // Serrated hanging leaf-petal hem
-        const leafMinY = 5 + Math.abs(Math.sin(ang * 6)) * 6.5;
-        if (isSkirt && y < leafMinY) continue;
-        // Wide sleeveless armholes
-        if (y >= 34 && y <= 50 && Math.abs(dx) > rx - 3.0 && Math.abs(dz) < 6.0) continue;
-        // Deep scoop neckline
-        if (y >= 51 && dz > 5 && Math.abs(dx) < 6.5) continue;
-
-        if (isBelt) {
-          const isClasp = dz > 8 && Math.abs(dx) <= 2.2;
-          vg.set(x, y, z, isClasp ? cBloom(x, y, z) : cBark(x, y, z), isClasp ? 3 : 2);
-          continue;
-        }
-        // Diagonal twisted vine sash across chest
-        const isVine = !isSkirt && Math.abs((y - 40) - dx * 0.65) <= 1.8;
-        const isBarkPlate = (y >= 32 && y <= 46) && (Math.abs(dx) > 10) && (y % 4 !== 0);
-        const isLichenEdge = y <= leafMinY + 2.2 || (Math.sin(x * 0.7 + y * 0.5) > 0.65);
-
-        if (isVine) {
-          vg.set(x, y, z, (x + y) % 5 === 0 ? cBloom(x, y, z) : cBark(x, y, z), 2);
-        } else if (isBarkPlate) {
-          vg.set(x, y, z, cBark(x, y, z), 2);
-        } else if (isLichenEdge) {
-          vg.set(x, y, z, cLichen(x, y, z), 1);
-        } else {
-          vg.set(x, y, z, dz < 0 ? cMossD(x, y, z) : cMoss(x, y, z), 1);
-        }
-      }
-    }
-  }
-
-  // Layered leaf-cap shoulder guards curving over both deltoids
-  for (const side of [-1, 1]) {
-    for (let y = 44; y <= 55; y += 1) {
-      const f = (55 - y) / 11;
-      const sx = cx + side * (16.5 + f * 7.5);
-      for (let dz = -7; dz <= 7; dz += 1) {
-        if (dz * dz > (7 - f * 2) ** 2 + 12) continue;
-        for (let dx = -2; dx <= 2; dx += 1) {
-          const px = Math.round(sx + dx);
-          const pz = Math.round(cz + dz);
-          if (px >= 2 && px < 56 && pz >= 2 && pz < 38) {
-            const isVeined = Math.abs(dz) <= 1 || y === 44;
-            vg.set(px, y, pz, isVeined ? cLichen(px, y, pz) : cBark(px, y, pz), isVeined ? 1 : 2);
-          }
-        }
-      }
-    }
-  }
-
+  const lod = (o.lodLevel ?? o.lod ?? 0) >= 1 ? 1 : 0;
+  const vg = packToGrid(allVoxels, lod);
   const handle = buildCraftAssetHandle(MOSS_ID, vg, {
     lodLevel: lod,
     id: MOSS_ID,
@@ -164,8 +270,8 @@ export function build(options = {}) {
     hostSlot: 'upper_outfit',
     mountSlots: ['outer_top'],
     layer: 2,
-    shellOffsetMeters: OFF,
-    clearanceM: OFF,
+    shellOffsetMeters: 0.022,
+    clearanceM: 0.022,
     optTier: 'G-OPT1',
     materialId: 'fabric',
     garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U },
@@ -173,9 +279,13 @@ export function build(options = {}) {
 
   return {
     ...handle,
+    stats: {
+      ...handle.stats,
+      drawBatches: handle.stats?.drawBatches ?? handle.stats?.drawCalls ?? MOSS_MATS.length,
+    },
+    wearable,
     grid: vg,
-    clothParts: ASSET_ENTRY.clothParts,
-    materialKeys: MAT_KEYS,
+    materialKeys: MOSS_MATS,
     dyePalette: pal,
     garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U },
     meta: { ...ASSET_ENTRY, voxelSizeMeters: U },

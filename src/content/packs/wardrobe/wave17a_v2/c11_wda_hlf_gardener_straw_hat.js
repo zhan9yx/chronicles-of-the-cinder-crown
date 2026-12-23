@@ -1,9 +1,8 @@
 /**
  * @file src/content/packs/wardrobe/wave17a_v2/c11_wda_hlf_gardener_straw_hat.js
- * Wave-17A V2 Handcrafted Headwear Hat (G-OPT1, L2): Halfling Braided-Straw Gardener Sunhat.
- * Wide sun-shading golden wheat-straw braided brim around a flat crown wrapped in a bright
- * botanical cotton hatband with trailing rear ribbons.
- * Zero three imports. Lazy build export. Zero U+00B7/emoji.
+ * Wave-27C Hero Wearable v3 Headwear Hat (G-OPT1, L2): Halfling Braided-Straw Gardener Sunhat.
+ * Wide drooping braided wheat-straw brim (thatch), tapered flat-top crown, sage botanical
+ * cotton hatband (fabric) with blossom accents (foliage), and twin trailing rear ribbons (silk).
  */
 
 import {
@@ -17,38 +16,40 @@ import {
   hexNumberToString,
 } from '../../../../avatar/HumanoidBodyCage.js';
 
-const HAT_ID = 'c11_wda_hlf_gardener_straw_hat';
+const STRAW_ID = 'c11_wda_hlf_gardener_straw_hat';
 const U = 0.01;
-const GAP = 0.025;
-const STRAW_MATS = Object.freeze(['timber', 'fabric', 'silk']);
-const SAFE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const MATS_LIST = Object.freeze(['thatch', 'fabric', 'silk', 'foliage']);
+const KEEP_FREE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
-  id: HAT_ID,
-  entryId: HAT_ID,
+  schemaVersion: 3,
+  id: STRAW_ID,
+  entryId: STRAW_ID,
   label: 'Halfling Braided-Straw Gardener Sunhat',
   labelZh: '园丁编织草帽',
   hostSlot: 'headwear_hat',
   slot: 'headwear_hat',
+  mountSlot: 'hat',
   mountSlots: Object.freeze(['hat']),
   layer: 2,
   layerToken: 'L2',
-  shellOffsetMeters: GAP,
-  clearanceM: GAP,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
+  shellOffsetMeters: 0.025,
+  clearanceM: 0.025,
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
   voxelSizeMeters: U,
-  materialId: 'timber',
+  materialId: 'thatch',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze(['head']),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze([]),
-  preserveMask: SAFE,
+  preserveMask: KEEP_FREE,
   declaredOpenings: Object.freeze(['head_socket']),
   hairCoexistence: Object.freeze({ supportedVariants: Object.freeze(['hair.under_hat']) }),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'fabric']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/wardrobe/civilian_wardrobe_17race_a/mastercraftPart1.js',
@@ -56,135 +57,232 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function strawColors(opt) {
+function sampleStrawPalette(opt) {
   const s = opt?.dyePalette && typeof opt.dyePalette === 'object' ? opt.dyePalette : {};
   const wheat = normalizeHexNumber(s.primary, 0xd8b868);
+  const wheatDark = scaleLinearHex(wheat, 0.72);
   const braid = normalizeHexNumber(s.secondary, 0xb89444);
   const ribbon = normalizeHexNumber(s.accent, 0x5c8a5e);
-  const bloom = normalizeHexNumber(s.leather, 0xd9755a);
+  const bloom = normalizeHexNumber(s.fabric, 0xd9755a);
   const tip = normalizeHexNumber(s.metal, 0xefe0aa);
   return {
     primary: hexNumberToString(wheat),
     secondary: hexNumberToString(braid),
     accent: hexNumberToString(ribbon),
     metal: hexNumberToString(tip),
-    leather: hexNumberToString(bloom),
-    c: { wheat, wheatD: scaleLinearHex(wheat, 0.72), braid, ribbon, bloom, tip },
+    fabric: hexNumberToString(bloom),
+    h: { wheat, wheatDark, braid, ribbon, bloom, tip },
   };
 }
 
-export function build(options = {}) {
-  const cfg = options && typeof options === 'object' ? options : {};
-  const pal = strawColors(cfg);
-  const vg = new VoxelCraftGrid(58, 30, 58, { voxelSizeMeters: U, materialKeys: STRAW_MATS });
+function isInsideHead(x, y, z) {
+  if (y < 156 || y > 183) return false;
+  if (x < -10 || x > 9 || z < -13 || z > 11) return false;
+  if (y <= 167) return x >= -10 && x <= 9 && z >= -12 && z <= 10;
+  if (y <= 173) return x >= -10 && x <= 8 && z >= -13 && z <= 10;
+  if (y <= 178) return x >= -10 && x <= 9 && z >= -12 && z <= 11;
+  if (y <= 180) return x >= -8 && x <= 7 && z >= -10 && z <= 10;
+  return x >= -5 && x <= 3 && z >= -9 && z <= 8;
+}
 
-  const cWheat = makeScaledPaint('timber', pal.c.wheat, U, { blendBase: 0.34 });
-  const cWheatD = makeScaledPaint('timber', pal.c.wheatD, U, { blendBase: 0.40 });
-  const cBraid = makeScaledPaint('timber', pal.c.braid, U, { blendBase: 0.38 });
-  const cRib = makeScaledPaint('silk', pal.c.ribbon, U, { blendBase: 0.32 });
-  const cBloom = makeScaledPaint('silk', pal.c.bloom, U, { blendBase: 0.28 });
-  const cTip = makeScaledPaint('timber', pal.c.tip, U, { blendBase: 0.26 });
+function weaveSunhat(h) {
+  const pWheat = makeScaledPaint('timber', h.wheat, U, { blendBase: 0.34 });
+  const pWheatD = makeScaledPaint('timber', h.wheatDark, U, { blendBase: 0.40 });
+  const pBraid = makeScaledPaint('timber', h.braid, U, { blendBase: 0.36 });
+  const pRib = makeScaledPaint('silk', h.ribbon, U, { blendBase: 0.28 });
+  const pBloom = makeScaledPaint('silk', h.bloom, U, { blendBase: 0.24 });
+  const pTip = makeScaledPaint('timber', h.tip, U, { blendBase: 0.24 });
 
-  const ox = 29;
-  const oz = 29;
-  const draw = (x, y, z, col, m) => {
+  const map = new Map();
+  const plot = (x, y, z, color, material) => {
     const ix = Math.round(x);
     const iy = Math.round(y);
     const iz = Math.round(z);
-    if (ix >= 2 && ix < 56 && iy >= 2 && iy < 28 && iz >= 2 && iz < 56) vg.set(ix, iy, iz, col, m);
+    if (isInsideHead(ix, iy, iz)) return;
+    map.set(`${ix},${iy},${iz}`, {
+      x: ix,
+      y: iy,
+      z: iz,
+      color: color & 0xffffff,
+      material,
+      bone: 'head',
+      region: 'HEAD',
+    });
   };
 
-  // Wide woven circular sunhat brim (r=11..25) gently drooping outward
-  for (let r = 11.0; r <= 25.0; r += 0.65) {
-    const f = (r - 11.0) / 14.0;
-    const y = 13.5 - f * f * 3.8 + Math.sin(r * 1.4) * 0.3;
-    const nA = Math.ceil((2 * Math.PI * r) / 0.36);
-    for (let i = 0; i < nA; i += 1) {
-      const a = (i / nA) * Math.PI * 2;
-      const px = ox + Math.cos(a) * r;
-      const pz = oz + Math.sin(a) * r;
+  const cx = -0.5;
+  const cz = -1.0;
+
+  // Wide braided circular sunhat brim (r=13.2..24.8) drooping outward around y=175..170
+  for (let r = 13.2; r <= 24.8; r += 0.65) {
+    const f = (r - 13.2) / 11.6;
+    const y = 175.0 - f * f * 4.2 + Math.sin(r * 1.35) * 0.28;
+    const segs = Math.ceil((2 * Math.PI * r) / 0.42);
+    for (let i = 0; i < segs; i += 1) {
+      const a = (i / segs) * Math.PI * 2;
+      const px = cx + Math.cos(a) * r;
+      const pz = cz + Math.sin(a) * (r + 1.1);
+      const isEdge = r > 23.5;
       const ring = Math.floor(r) % 3 === 0;
-      const col = r > 23.6 ? cBraid(px, y, pz) : (ring ? cTip(px, y, pz) : cWheat(px, y, pz));
-      draw(px, y, pz, col, 1);
-      draw(px, y - 0.8, pz, cWheatD(px, y - 0.8, pz), 1);
+      const col = isEdge ? pBraid(px, y, pz) : (ring ? pTip(px, y, pz) : pWheat(px, y, pz));
+      plot(px, y, pz, col, 'thatch');
+      plot(px, y - 0.9, pz, pWheatD(px, y - 0.9, pz), 'thatch');
     }
   }
 
-  // Flat-topped braided straw crown (y=13..24) with botanical ribbon band
-  for (let y = 13; y <= 24; y += 1) {
-    const u = (y - 13) / 11;
-    const rad = 12.2 - u * 1.6;
-    const isBand = y >= 14 && y <= 17;
-    const nA = Math.ceil((2 * Math.PI * (rad + 1)) / 0.36);
-    for (let i = 0; i < nA; i += 1) {
-      const a = (i / nA) * Math.PI * 2;
-      const px = ox + Math.cos(a) * rad;
-      const pz = oz + Math.sin(a) * rad;
+  // Gently tapered braided crown (y=175..187) rising cleanly above y=183 skull top
+  for (let y = 175; y <= 187; y += 1) {
+    const u = (y - 175) / 12;
+    const rad = 13.4 - u * 1.8;
+    const isBand = y >= 176 && y <= 179;
+    const segs = Math.ceil((2 * Math.PI * (rad + 1.2)) / 0.40);
+    for (let i = 0; i < segs; i += 1) {
+      const a = (i / segs) * Math.PI * 2;
+      const px = cx + Math.cos(a) * rad;
+      const pz = cz + Math.sin(a) * (rad + 1.5);
       if (isBand) {
-        const flower = i % 10 === 0 && y === 15;
-        draw(px, y, pz, flower ? cBloom(px, y, pz) : cRib(px, y, pz), 2);
+        const flower = i % 16 === 0 && (y === 177 || y === 178);
+        plot(px, y, pz, flower ? pBloom(px, y, pz) : pRib(px, y, pz), flower ? 'foliage' : 'fabric');
       } else {
-        draw(px, y, pz, y % 2 === 0 ? cWheat(px, y, pz) : cBraid(px, y, pz), 1);
+        plot(px, y, pz, y % 2 === 0 ? pWheat(px, y, pz) : pBraid(px, y, pz), 'thatch');
       }
-      draw(ox + Math.cos(a) * (rad - 0.9), y, oz + Math.sin(a) * (rad - 0.9), cWheatD(px, y, pz), 1);
+      if (u < 0.85) {
+        plot(cx + Math.cos(a) * (rad - 0.8), y, cz + Math.sin(a) * (rad + 0.7), pWheatD(px, y, pz), 'thatch');
+      }
     }
   }
 
-  // Flat woven top cap sealing the crown
-  for (let dx = -11; dx <= 11; dx += 1) {
-    for (let dz = -11; dz <= 11; dz += 1) {
-      const d = Math.hypot(dx, dz);
-      if (d > 10.6) continue;
-      draw(ox + dx, 24, oz + dz, Math.floor(d) % 2 === 0 ? cWheat(ox + dx, 24, oz + dz) : cTip(ox + dx, 24, oz + dz), 1);
+  // Flat woven top lid sealing the crown cleanly at y=187..188
+  for (let dx = -12; dx <= 12; dx += 1) {
+    for (let dz = -14; dz <= 14; dz += 1) {
+      const d = Math.hypot(dx / 11.8, dz / 13.1);
+      if (d > 1.0) continue;
+      const ring = Math.floor(d * 8) % 2 === 0;
+      plot(
+        cx + dx,
+        187,
+        cz + dz,
+        ring ? pWheat(cx + dx, 187, cz + dz) : pTip(cx + dx, 187, cz + dz),
+        'thatch'
+      );
     }
   }
 
-  // Small rear hatband knot anchoring both trailing ribbon tails firmly to the crown band
-  for (let dx = -2; dx <= 2; dx += 1) {
-    for (let dy = 14; dy <= 16; dy += 1) {
-      draw(ox + dx, dy, oz - 12.2, (dx === 0 && dy === 15) ? cBloom(ox, dy, oz - 12) : cRib(ox + dx, dy, oz - 12), 2);
+  // Botanical flower & leaf cluster pinned to left front hatband
+  const fx = cx - 9.4;
+  const fy = 177.5;
+  const fz = cz + 11.2;
+  for (let dy = -1; dy <= 2; dy += 1) {
+    for (let dx = -2; dx <= 1; dx += 1) {
+      if (Math.abs(dx + 0.5) + Math.abs(dy - 0.5) <= 2.2) {
+        const isCenter = dx === -1 && dy === 0;
+        plot(
+          fx + dx,
+          fy + dy,
+          fz,
+          isCenter ? pTip(fx + dx, fy + dy, fz) : pBloom(fx + dx, fy + dy, fz),
+          isCenter ? 'silk' : 'foliage'
+        );
+      }
     }
   }
 
-  // Twin trailing botanical cotton ribbons draped continuously over the rear brim (zero floating fragments)
+  // Twin trailing silk ribbons cascading behind the rear brim (y=162..176)
   for (const side of [-1, 1]) {
-    for (let s = 0; s <= 36; s += 1) {
-      const f = s / 36;
-      const r = 11.8 + f * 14.5;
-      const brimF = Math.min(1, Math.max(0, (r - 11.0) / 14.0));
-      const brimY = 13.5 - brimF * brimF * 3.8 + Math.sin(r * 1.4) * 0.3;
-      const droop = r > 24.4 ? (r - 24.4) * 1.6 : 0;
-      const px = ox + side * (1.8 + f * 4.2);
-      const py = r <= 24.4 ? (brimY + 0.85) : (brimY + 0.65 - droop);
-      const pz = oz - Math.min(25.8, r);
-      const col = s % 9 === 0 ? cBloom(px, py, pz) : cRib(px, py, pz);
-      draw(px, py, pz, col, 3);
-      draw(px + side * 0.8, py, pz, cRib(px + side * 0.8, py, pz), 3);
-      // Tie down cleanly into brim surface along the inner run so every voxel is 6-connected
-      if (r <= 24.4) {
-        draw(px, py - 0.8, pz, cRib(px, py - 0.8, pz), 3);
-      }
+    for (let s = 0; s <= 16; s += 1) {
+      const f = s / 16;
+      const px = cx + side * (2.6 + f * 3.8);
+      const py = 176.0 - f * 12.0;
+      const pz = cz - 14.0 - f * 11.0;
+      const accent = s % 4 === 0;
+      plot(px, py, pz, accent ? pBloom(px, py, pz) : pRib(px, py, pz), 'silk');
+      plot(px + side * 0.9, py, pz, pRib(px + side * 0.9, py, pz), 'silk');
     }
   }
 
-  const handle = buildCraftAssetHandle(HAT_ID, vg, {
-    lodLevel: cfg.lod === 1 ? 1 : 0,
-    id: HAT_ID,
-    entryId: HAT_ID,
+  return [...map.values()];
+}
+
+function buildSunhatGrid(voxels, decimated) {
+  const index = new Map();
+  MATS_LIST.forEach((m, i) => index.set(m, i + 1));
+  const sc = decimated ? 0.5 : 1;
+  const vs = decimated ? 0.02 : U;
+  let a = Infinity, b = Infinity, c = Infinity;
+  let d = -Infinity, e = -Infinity, g = -Infinity;
+  for (const v of voxels) {
+    const px = Math.floor(v.x * sc);
+    const py = Math.floor(v.y * sc);
+    const pz = Math.floor(v.z * sc);
+    if (px < a) a = px;
+    if (py < b) b = py;
+    if (pz < c) c = pz;
+    if (px > d) d = px;
+    if (py > e) e = py;
+    if (pz > g) g = pz;
+  }
+  const vg = new VoxelCraftGrid(
+    Math.max(2, d - a + 3),
+    Math.max(2, e - b + 3),
+    Math.max(2, g - c + 3),
+    { voxelSizeMeters: vs, materialKeys: MATS_LIST }
+  );
+  for (const v of voxels) {
+    vg.set(
+      Math.floor(v.x * sc) - a + 1,
+      Math.floor(v.y * sc) - b + 1,
+      Math.floor(v.z * sc) - c + 1,
+      v.color,
+      index.get(v.material) || 1
+    );
+  }
+  return vg;
+}
+
+export function build(options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const pal = sampleStrawPalette(opts);
+  const voxels = weaveSunhat(pal.h);
+
+  const wearable = {
+    id: STRAW_ID,
+    name: STRAW_ID,
+    voxelSizeMeters: U,
+    hostSlot: 'headwear_hat',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'hat',
+    layer: 2,
+    occludesBodyRegions: [],
+    wearableParts: [{ bone: 'head', voxels }],
+  };
+
+  if (opts.mode === 'wearable') {
+    return wearable;
+  }
+
+  const vg = buildSunhatGrid(voxels, (opts.lodLevel ?? opts.lod ?? 0) >= 1);
+  const handle = buildCraftAssetHandle(STRAW_ID, vg, {
+    lodLevel: 0,
+    id: STRAW_ID,
+    entryId: STRAW_ID,
     slot: 'headwear_hat',
     hostSlot: 'headwear_hat',
+    mountSlot: 'hat',
     mountSlots: ['hat'],
     layer: 2,
-    shellOffsetMeters: GAP,
-    clearanceM: GAP,
+    shellOffsetMeters: 0.025,
+    clearanceM: 0.025,
     optTier: 'G-OPT1',
-    materialId: 'timber',
+    materialId: 'thatch',
     garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U },
   });
+
   return {
     ...handle,
+    wearable,
     grid: vg,
-    materialKeys: STRAW_MATS,
+    materialKeys: MATS_LIST,
     dyePalette: pal,
     garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U },
     meta: { ...ASSET_ENTRY, voxelSizeMeters: U },

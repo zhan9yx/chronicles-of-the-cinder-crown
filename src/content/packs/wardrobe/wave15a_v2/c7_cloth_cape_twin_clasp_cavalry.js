@@ -1,11 +1,12 @@
 /**
  * @file src/content/packs/wardrobe/wave15a_v2/c7_cloth_cape_twin_clasp_cavalry.js
- * Wave-15A V2 Handcrafted Cloak Backpiece (G-OPT13, L4): Twin-Clasp Cavalry Cape.
- * Crisp royal-navy hussar cavalry shoulder cape with twin gilded lion-head shoulder clasps,
- * braided gold aiguillette chest chain, scarlet inner lining, and sweeping cavalier cut hem.
+ * Wave-27D Hero Wearable v3 Cloak Backpiece (G-OPT13, L4): Twin-Clasp Cavalry Cape.
+ * Crisp mid-length hussar cavalry cape with upright mandarin collar, twin gilded
+ * lion-head shoulder clasps, double-looped aiguillette chest chain, scarlet lining,
+ * and sweeping twin-point cavalier cut rear drape.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import { normalizeHexNumber, scaleLinearHex, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
 
 const CAV_ID = 'c7_cloth_cape_twin_clasp_cavalry';
@@ -18,13 +19,13 @@ const CAV_CLOTH = Object.freeze([Object.freeze({
   id: 'cavalry_shoulder_cape_panel',
   socketId: 'cape.root',
   anchorBones: Object.freeze(['spine', 'chest', 'shoulder.L', 'shoulder.R']),
-  anchorOffset: Object.freeze([0, 0.01, -0.09]),
-  widthM: 0.44,
-  heightM: 0.48,
+  anchorOffset: Object.freeze([0, 0.01, -0.14]),
+  widthM: 0.46,
+  heightM: 0.68,
   pinnedEdge: 'top',
-  gridSize: Object.freeze([8, 9]),
-  thicknessM: 0.013,
-  minClearanceM: 0.056,
+  gridSize: Object.freeze([8, 10]),
+  thicknessM: 0.016,
+  minClearanceM: 0.025,
   maxBackwardPenetrationM: 0,
   collisionCapsules: Object.freeze(['torso', 'pelvis']),
   stiffness: 0.66,
@@ -34,7 +35,7 @@ const CAV_CLOTH = Object.freeze([Object.freeze({
 })]);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: CAV_ID,
   entryId: CAV_ID,
   label: 'Twin-Clasp Cavalry Cape',
@@ -57,7 +58,7 @@ export const ASSET_ENTRY = Object.freeze({
   coverageMask: Object.freeze(['BACK']),
   preserveMask: KEEP,
   declaredOpenings: Object.freeze(['neck_open', 'front_open', 'angled_hem']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothParts: CAV_CLOTH,
   sourceRefPath: 'src/content/packs/wardrobe/route_c_soft_cloth_parts/mastercraftPart1.js',
@@ -65,89 +66,247 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function cavalryColors(opts) {
-  const s = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
-  const navy = normalizeHexNumber(s.primary, 0x1d2d4e);
-  const scarlet = normalizeHexNumber(s.secondary, 0x9c2026);
-  const gold = normalizeHexNumber(s.metal, 0xe0b43c);
+function cavalryColors(dp) {
+  const s = dp && typeof dp === 'object' ? dp : {};
+  const navy = normalizeHexNumber(s.primary, 0x1b2b4d);
+  const scarlet = normalizeHexNumber(s.secondary, 0x9e1f28);
+  const gold = normalizeHexNumber(s.metal, 0xdeb23b);
   return {
     primary: hexNumberToString(navy),
     secondary: hexNumberToString(scarlet),
     accent: hexNumberToString(gold),
     metal: hexNumberToString(gold),
-    leather: hexNumberToString(0x3a261a),
-    c: { navy, navyHi: scaleLinearHex(navy, 1.32), scarlet, gold },
+    navyArr: [
+      scaleLinearHex(navy, 0.56),
+      scaleLinearHex(navy, 0.72),
+      scaleLinearHex(navy, 0.86),
+      navy,
+      scaleLinearHex(navy, 1.24),
+      scaleLinearHex(navy, 1.48),
+    ],
+    scarletArr: [
+      scaleLinearHex(scarlet, 0.66),
+      scaleLinearHex(scarlet, 0.86),
+      scarlet,
+      scaleLinearHex(scarlet, 1.24),
+    ],
+    brassArr: [
+      scaleLinearHex(gold, 0.64),
+      scaleLinearHex(gold, 0.85),
+      gold,
+      scaleLinearHex(gold, 1.22),
+    ],
   };
 }
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const pal = cavalryColors(o);
-  const g = new VoxelCraftGrid(58, 56, 44, { voxelSizeMeters: U, materialKeys: CAV_MATS });
+function buildHussarVoxels(pal) {
+  const gridMap = new Map();
+  const plot = (x, y, z, color, material, region, cloth) => {
+    const rx = Math.round(x), ry = Math.round(y), rz = Math.round(z);
+    if (ry < 0) return;
+    if (ry < 128 && rz > -6) return;
+    if (cloth && rz > -14) return;
+    const obj = {
+      x: rx,
+      y: ry,
+      z: rz,
+      color: color >>> 0,
+      material,
+      bone: 'chest',
+      region,
+    };
+    if (cloth) obj.cloth = true;
+    gridMap.set(`${rx},${ry},${rz}`, obj);
+  };
 
-  const cNavy = makeScaledPaint('silk', pal.c.navy, U, { blendBase: 0.44 });
-  const cNavyHi = makeScaledPaint('silk', pal.c.navyHi, U, { blendBase: 0.40 });
-  const cScar = makeScaledPaint('silk', pal.c.scarlet, U, { blendBase: 0.42 });
-  const cGold = makeScaledPaint('metal', pal.c.gold, U, { blendBase: 0.22 });
+  // Upright tailored mandarin military collar (y=149..156)
+  for (let y = 149; y <= 156; y += 1) {
+    for (let deg = 135; deg <= 405; deg += 6) {
+      const ang = (deg * Math.PI) / 180;
+      const dx = Math.cos(ang) * 10.6;
+      const dz = Math.sin(ang) * 6.4 - 3.6;
+      if (dz > 1.8 && Math.abs(dx) < 6.0) continue;
+      const isBraid = y === 156 || y === 155 || deg <= 145 || deg >= 395;
+      plot(
+        dx, y, dz,
+        isBraid ? pal.brassArr[y === 156 ? 3 : 2] : pal.navyArr[y <= 151 ? 1 : 3],
+        isBraid ? 'brass' : 'fabric',
+        'BACK',
+        false
+      );
+      plot(
+        dx, y, dz - 1,
+        isBraid ? pal.brassArr[1] : pal.scarletArr[2],
+        isBraid ? 'brass' : 'silk',
+        'BACK',
+        false
+      );
+    }
+  }
 
-  const cx = 29;
-  const cz = 23;
+  // Crisp angled cavalry shoulder yoke bridging back mantle to twin front lion-head clasps
+  for (let x = -18; x <= 17; x += 1) {
+    const ax = Math.abs(x + 0.5);
+    const zBackLimit = ax <= 13 ? -9 : -6;
+    for (let z = -15; z <= zBackLimit; z += 1) {
+      const isTrim = yCheck(ax, z);
+      const yMin = z <= -10 ? 145 : 147;
+      for (let y = yMin; y <= 148; y += 1) {
+        const useGold = (y === 148 && (ax >= 14 || z === zBackLimit)) || isTrim;
+        plot(
+          x, y, z,
+          useGold ? pal.brassArr[y === 148 ? 3 : 2] : pal.navyArr[ax < 6 ? 4 : 3],
+          useGold ? 'brass' : 'fabric',
+          'BACK',
+          false
+        );
+      }
+    }
+    // Tailored over-shoulder straps (stay y>=146 until z>=10 to avoid chest/arm clipping)
+    if (ax >= 12 && ax <= 16.5) {
+      for (let z = -6; z <= 11; z += 1) {
+        const isStripe = Math.abs(ax - 14) <= 0.6;
+        plot(x, 146, z, isStripe ? pal.brassArr[3] : pal.navyArr[0], isStripe ? 'brass' : 'fabric', 'CHEST', false);
+        plot(x, 147, z, isStripe ? pal.brassArr[2] : pal.navyArr[5], isStripe ? 'brass' : 'fabric', 'CHEST', false);
+      }
+    }
+  }
 
-  // Mid-length hussar cavalry cape with crisp diagonal sweep & gold-braided border (y=10..50)
-  for (let y = 10; y <= 50; y += 1) {
-    const f = (50 - y) / 40;
-    const rx = 18.5 + f * 6.5;
-    const rz = 13.4 + f * 4.5;
-    const steps = Math.ceil((2 * Math.PI * rx) / 0.35);
-
-    for (let i = 0; i < steps; i += 1) {
-      const a = (i / steps) * Math.PI * 2;
-      const ca = Math.cos(a);
-      const sa = Math.sin(a);
-      // Open front chest below shoulder collar line
-      if (sa > 0.30 && y < 44) continue;
-      // Cavalier diagonal bias hem: dips lowest at left-back (-X/-Z), rises cleanly at right hip (+X)
-      const hemFloor = 10 + Math.max(0, ca * 9.0 + sa * 4.0);
-      if (y < hemFloor) continue;
-
-      for (let w = 0; w < 2; w += 1) {
-        const px = Math.round(cx + ca * (rx - w));
-        const pz = Math.round(cz + sa * (rz - w));
-        if (px < 2 || px >= 56 || pz < 2 || pz >= 42) continue;
-
-        const isGoldBorder = y <= hemFloor + 2.0 || y >= 49 || (sa > 0.22 && sa <= 0.36);
-        const isEpaulet = y >= 45 && y <= 49 && Math.abs(ca) > 0.72;
-        const isLining = w === 1 && y < 44;
-
-        if (isGoldBorder || isEpaulet) {
-          g.set(px, y, pz, cGold(px, y, pz), 3);
-        } else if (isLining) {
-          g.set(px, y, pz, cScar(px, y, pz), 2);
-        } else {
-          g.set(px, y, pz, Math.abs(Math.sin(a * 4)) < 0.15 ? cNavyHi(px, y, pz) : cNavy(px, y, pz), 1);
+  // Twin gilded lion-head shoulder clasp medallions (front +Z)
+  for (const cx of [-13, 12]) {
+    for (let dx = -3; dx <= 3; dx += 1) {
+      for (let dy = -2; dy <= 3; dy += 1) {
+        const y = 145 + dy;
+        const r = Math.hypot(dx / 2.8, (dy - 0.3) / 2.4);
+        if (r > 1.0) continue;
+        const z = 11;
+        const bShade = r < 0.45 ? 3 : (r < 0.78 ? 2 : 0);
+        plot(cx + dx, y, z, pal.brassArr[bShade], 'brass', 'CHEST', false);
+        if (r < 0.75) {
+          plot(cx + dx, y, z + 1, pal.brassArr[r < 0.4 ? 3 : 2], 'brass', 'CHEST', false);
         }
       }
     }
   }
 
-  // Twin gilded shoulder-clasp medallions linked by a draped catenary gold chest chain (front +Z)
-  for (let dx = -12; dx <= 12; dx += 1) {
-    const sag = Math.round((1 - (dx / 12) ** 2) * 5.0);
-    const cyChain = 45 - sag;
-    const czChain = Math.round(cz + Math.sqrt(Math.max(0.05, 1 - (dx / 19.5) ** 2)) * 13.8);
-    const isMedallion = Math.abs(Math.abs(dx) - 10) <= 2;
-    for (let dy = isMedallion ? -2 : -1; dy <= (isMedallion ? 2 : 0); dy += 1) {
-      const px = cx + dx;
-      const py = cyChain + dy;
-      if (px >= 2 && px < 56 && py >= 2 && py < 54 && czChain < 42) {
-        g.set(px, py, czChain, cGold(px, py, czChain), 3);
-        g.set(px, py, czChain - 1, cGold(px, py, czChain - 1), 3);
+  // Double-looped braided brass aiguillette chest chain with central drop tassel
+  for (let x = -11; x <= 10; x += 1) {
+    const u = (x + 0.5) / 11;
+    const zChain = Math.round(12 - u * u * 0.8);
+    const yLoop1 = Math.round(138 + u * u * 6.5);
+    const yLoop2 = Math.round(135 + u * u * 9.5);
+    plot(x, yLoop1, zChain, pal.brassArr[Math.abs(x) % 2 === 0 ? 3 : 1], 'brass', 'CHEST', false);
+    plot(x, yLoop2, zChain, pal.brassArr[Math.abs(x) % 2 === 0 ? 2 : 0], 'brass', 'CHEST', false);
+  }
+  plot(0, 134, 12, pal.brassArr[3], 'brass', 'CHEST', false);
+  plot(-1, 133, 12, pal.brassArr[2], 'brass', 'CHEST', false);
+  plot(0, 133, 12, pal.brassArr[3], 'brass', 'CHEST', false);
+
+  // Mid-length hussar cavalry rear cape with twin-point arched cavalier hem (y=76..145, cloth: true, z<=-14)
+  for (let y = 76; y <= 145; y += 1) {
+    const f = (145 - y) / 69;
+    const halfW = 18.0 + f * 9.5;
+    const zRear = -14.2 - f * 4.5;
+
+    for (let x = -Math.ceil(halfW); x <= Math.ceil(halfW); x += 1) {
+      const nx = x / halfW; // -1..1
+      // Arched twin-point silhouette: dips lowest at sides (|nx|~0.85), peaks in center (y=90)
+      const hemFloor = 76 + (1 - Math.abs(nx)) * 14 + Math.max(0, Math.abs(nx) - 0.85) * 28;
+      if (y < hemFloor) continue;
+
+      // Subtle crisp dorsal pleat and slight swept wind curve
+      const dart = Math.cos(nx * Math.PI * 3.0) * (0.4 + f * 1.1);
+      const windArch = (nx * nx) * (1.0 + f * 1.6);
+      const zOut = Math.min(-14, Math.round(zRear + windArch + dart - 1));
+      const zIn = Math.min(-14, zOut + 1);
+
+      const isOuterPiping = Math.abs(Math.abs(x) - halfW) <= 1.6 || y <= hemFloor + 2.0;
+      const isDoubleStripe = y >= hemFloor + 4.5 && y <= hemFloor + 6.0;
+      const isBackDart = Math.abs(x) <= 1 && y >= 102 && y <= 142;
+      const isGold = isOuterPiping || isDoubleStripe || isBackDart;
+
+      const checker = (Math.abs(Math.floor(x / 2)) + Math.abs(Math.floor(y / 3))) % 3;
+      const outCol = isGold
+        ? pal.brassArr[isOuterPiping ? 3 : 2]
+        : pal.navyArr[Math.min(4, Math.max(0, (dart > 0.3 ? 3 : (dart < -0.3 ? 1 : 2)) + (checker === 2 ? 1 : 0)))];
+
+      plot(x, y, zOut, outCol, isGold ? 'brass' : 'fabric', 'BACK', true);
+      if (zIn !== zOut) {
+        const inCol = isOuterPiping ? pal.brassArr[1] : pal.scarletArr[checker === 0 ? 1 : (checker === 2 ? 3 : 2)];
+        plot(x, y, zIn, inCol, isOuterPiping ? 'brass' : 'silk', 'BACK', true);
       }
     }
   }
 
+  return Array.from(gridMap.values());
+}
+
+function yCheck(ax, z) {
+  return z === -15 && Math.round(ax) % 4 === 0;
+}
+
+function buildLodGrid(voxels, lodLevel) {
+  const s = lodLevel >= 1 ? 2 : 1;
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity;
+  let x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  const idxMap = new Map([['fabric', 1], ['silk', 2], ['brass', 3]]);
+
+  for (const v of voxels) {
+    const gx = Math.floor(v.x / s);
+    const gy = Math.floor(v.y / s);
+    const gz = Math.floor(v.z / s);
+    if (gx < x0) x0 = gx; if (gx > x1) x1 = gx;
+    if (gy < y0) y0 = gy; if (gy > y1) y1 = gy;
+    if (gz < z0) z0 = gz; if (gz > z1) z1 = gz;
+  }
+
+  const g = new VoxelCraftGrid(
+    Math.max(1, x1 - x0 + 1),
+    Math.max(1, y1 - y0 + 1),
+    Math.max(1, z1 - z0 + 1),
+    { voxelSizeMeters: U * s, materialKeys: CAV_MATS }
+  );
+
+  for (const v of voxels) {
+    g.set(
+      Math.floor(v.x / s) - x0,
+      Math.floor(v.y / s) - y0,
+      Math.floor(v.z / s) - z0,
+      v.color,
+      idxMap.get(v.material) || 1
+    );
+  }
+  return g;
+}
+
+export function build(options = {}) {
+  const o = options && typeof options === 'object' ? options : {};
+  const pal = cavalryColors(o.dyePalette);
+  const voxels = buildHussarVoxels(pal);
+
+  const wearable = {
+    id: CAV_ID,
+    name: CAV_ID,
+    voxelSizeMeters: U,
+    hostSlot: 'cloak_backpiece',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'cape',
+    layer: 4,
+    occludesBodyRegions: [],
+    wearableParts: [{ bone: 'chest', voxels }],
+    clothPanel: { pinnedEdge: 'top', minClearanceM: 0.025 },
+  };
+
+  if (o.mode === 'wearable') {
+    return wearable;
+  }
+
+  const lodLevel = o.lodLevel ?? o.lod ?? 0;
+  const g = buildLodGrid(voxels, lodLevel);
+
   const handle = buildCraftAssetHandle(CAV_ID, g, {
-    lodLevel: o.lod === 1 ? 1 : 0,
+    lodLevel,
     id: CAV_ID,
     entryId: CAV_ID,
     slot: 'cloak_backpiece',
@@ -165,10 +324,17 @@ export function build(options = {}) {
 
   return {
     ...handle,
+    stats: { ...handle.stats, drawBatches: handle.stats?.drawCalls ?? CAV_MATS.length },
+    wearable,
     grid: g,
     clothParts: CAV_CLOTH,
     materialKeys: CAV_MATS,
-    dyePalette: pal,
+    dyePalette: {
+      primary: pal.primary,
+      secondary: pal.secondary,
+      accent: pal.accent,
+      metal: pal.metal,
+    },
     garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U },
     meta: { ...ASSET_ENTRY, voxelSizeMeters: U },
   };

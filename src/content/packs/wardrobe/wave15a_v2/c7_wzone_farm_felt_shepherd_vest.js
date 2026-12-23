@@ -1,36 +1,40 @@
 /**
  * @file src/content/packs/wardrobe/wave15a_v2/c7_wzone_farm_felt_shepherd_vest.js
- * Wave-15A V2 Handcrafted Upper Outfit (G-OPT1, L3): Felt Shepherd Vest.
- * Rustic felted wool shepherd's vest with shearling fleece trim, horn toggle buttons,
- * deep patch pockets, braided hemp belt, and rolled peasant linen short sleeves.
+ * Wave-27D Hero Wearable V3 (upper_outfit / outer_top, L3): Felt Shepherd Vest.
+ * Rustic thick-wool shepherd vest over a cream peasant linen under-shirt with
+ * plush shearling fur collar, V-lapels, hem trim, wooden toggle buttons, patch pockets,
+ * and braided timber-tone waist belt.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
 import { normalizeHexNumber, scaleLinearHex, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
 
 const VEST_ID = 'c7_wzone_farm_felt_shepherd_vest';
-const VS = 0.01;
-const CLEAR_M = 0.032;
-const VEST_MATS = Object.freeze(['fabric', 'fur', 'leather', 'bone']);
-const SAFE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
+const UNIT_M = 0.01;
+const OFFSET_M = 0.032;
+const VEST_MATERIALS = Object.freeze(['fabric', 'fur', 'timber']);
+const PRESERVE = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: VEST_ID,
   entryId: VEST_ID,
   label: 'Felt Shepherd Vest',
   labelZh: '毛毡牧羊人背心',
   hostSlot: 'upper_outfit',
   slot: 'upper_outfit',
+  mountSlot: 'outer_top',
   mountSlots: Object.freeze(['outer_top']),
   layer: 3,
   layerToken: 'L3',
-  shellOffsetMeters: CLEAR_M,
-  clearanceM: CLEAR_M,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
+  shellOffsetMeters: OFFSET_M,
+  clearanceM: OFFSET_M,
   optTier: 'G-OPT1',
   hasSplitSkirt: false,
   hasDynamicCloth: false,
-  voxelSizeMeters: VS,
+  voxelSizeMeters: UNIT_M,
   materialId: 'fabric',
   compatibleRigProfiles: Object.freeze(['*']),
   requiredBones: Object.freeze([
@@ -38,9 +42,10 @@ export const ASSET_ENTRY = Object.freeze({
   ]),
   requiredSockets: Object.freeze([]),
   coverageMask: Object.freeze(['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R']),
-  preserveMask: SAFE,
+  occludesBodyRegions: Object.freeze([]),
+  preserveMask: PRESERVE,
   declaredOpenings: Object.freeze(['neck', 'armhole.L', 'armhole.R', 'hem']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal']),
   expectedConnectedComponents: 1,
   clothParts: Object.freeze([]),
   sourceRefPath: 'src/content/packs/wardrobe/legacy_wardrobe_zone_meta/dailyWorkwearSculptors.js',
@@ -48,140 +53,316 @@ export const ASSET_ENTRY = Object.freeze({
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-function shepherdSwatches(opts) {
-  const s = opts?.dyePalette && typeof opts.dyePalette === 'object' ? opts.dyePalette : {};
-  const felt = normalizeHexNumber(s.primary, 0x7b634a);
+function shepherdPalette(options) {
+  const s = options?.dyePalette && typeof options.dyePalette === 'object' ? options.dyePalette : {};
+  const wool = normalizeHexNumber(s.primary, 0x7b634a);
   const fleece = normalizeHexNumber(s.secondary, 0xe4dac6);
   const shirt = normalizeHexNumber(s.accent, 0xc7bba0);
-  const rope = normalizeHexNumber(s.leather, 0x5c462e);
+  const wood = normalizeHexNumber(s.metal, 0x5c462e);
   return {
-    primary: hexNumberToString(felt),
+    primary: hexNumberToString(wool),
     secondary: hexNumberToString(fleece),
     accent: hexNumberToString(shirt),
-    metal: hexNumberToString(0x8e7c5a),
-    leather: hexNumberToString(rope),
-    raw: { felt, feltDk: scaleLinearHex(felt, 0.72), fleece, shirt, rope, horn: 0x3f2e22 },
+    metal: hexNumberToString(wood),
+    woolPalette: [
+      scaleLinearHex(wool, 0.72),
+      scaleLinearHex(wool, 0.86),
+      wool,
+      scaleLinearHex(wool, 1.14),
+    ],
+    fleecePalette: [
+      scaleLinearHex(fleece, 0.84),
+      scaleLinearHex(fleece, 0.93),
+      fleece,
+      scaleLinearHex(fleece, 1.05),
+    ],
+    shirtPalette: [
+      scaleLinearHex(shirt, 0.86),
+      shirt,
+      scaleLinearHex(shirt, 1.09),
+    ],
+    woodPalette: [
+      scaleLinearHex(wood, 0.74),
+      wood,
+      scaleLinearHex(wood, 1.22),
+    ],
+    mossTrim: 0x5c6642,
   };
 }
 
-export function build(options = {}) {
-  const cfg = options && typeof options === 'object' ? options : {};
-  const pal = shepherdSwatches(cfg);
-  const g = new VoxelCraftGrid(64, 54, 44, { voxelSizeMeters: VS, materialKeys: VEST_MATS });
+function cellTone(palette, x, y, z) {
+  const cx = Math.floor((x + 64) / 3);
+  const cy = Math.floor((y + 64) / 3);
+  const cz = Math.floor((z + 64) / 3);
+  return palette[((cx * 11 + cy * 23 + cz * 7) & 0x7fff) % palette.length];
+}
 
-  const cFelt = makeScaledPaint('silk', pal.raw.felt, VS, { blendBase: 0.44 });
-  const cFeltDk = makeScaledPaint('silk', pal.raw.feltDk, VS, { blendBase: 0.46 });
-  const cFleece = makeScaledPaint('fur', pal.raw.fleece, VS, { blendBase: 0.34 });
-  const cShirt = makeScaledPaint('silk', pal.raw.shirt, VS, { blendBase: 0.40 });
-  const cRope = makeScaledPaint('timber', pal.raw.rope, VS, { blendBase: 0.44 });
-  const cHorn = makeScaledPaint('glaze', pal.raw.horn, VS, { blendBase: 0.30 });
+function vestSlice(y) {
+  const tbl = [
+    [94, 18.6, 10.6, 11.4],
+    [98, 17.6, 10.4, 11.0],
+    [104, 16.4, 9.8, 10.4],
+    [110, 17.2, 10.6, 10.8],
+    [116, 18.6, 11.4, 11.6],
+    [122, 19.8, 12.0, 12.4],
+    [128, 20.8, 12.6, 12.6],
+    [134, 20.0, 12.4, 12.6],
+    [138, 18.8, 11.8, 12.2],
+    [142, 17.8, 10.4, 11.4],
+    [146, 14.0, 7.8, 9.6],
+  ];
+  if (y <= tbl[0][0]) return { wx: tbl[0][1], df: tbl[0][2], db: tbl[0][3] };
+  if (y >= tbl[tbl.length - 1][0]) {
+    const l = tbl[tbl.length - 1];
+    return { wx: l[1], df: l[2], db: l[3] };
+  }
+  for (let i = 0; i < tbl.length - 1; i += 1) {
+    const a = tbl[i];
+    const b = tbl[i + 1];
+    if (y >= a[0] && y <= b[0]) {
+      const f = (y - a[0]) / (b[0] - a[0]);
+      return {
+        wx: a[1] + (b[1] - a[1]) * f,
+        df: a[2] + (b[2] - a[2]) * f,
+        db: a[3] + (b[3] - a[3]) * f,
+      };
+    }
+  }
+  return { wx: 19.0, df: 11.5, db: 11.5 };
+}
 
-  const cx = 32;
-  const cz = 22;
+function superEll(dx, dz, rx, rz, p = 2.8) {
+  return (Math.abs(dx) / rx) ** p + (Math.abs(dz) / rz) ** p;
+}
 
-  // Cozy peasant under-shirt + thick felted shepherd vest (y=8..50, generous 1.14 clearance rx>=19, rz>=14.2)
-  for (let y = 8; y <= 50; y += 1) {
-    const norm = (y - 8) / 42;
-    const shoulderTaper = y > 43 ? (y - 43) / 7 : 0;
-    const rx = (19.0 + Math.sin(norm * Math.PI) * 1.4) * (1 - shoulderTaper * 0.38);
-    const rz = (14.2 + Math.sin(norm * Math.PI) * 1.0) * (1 - shoulderTaper * 0.30);
-    for (let z = 4; z <= 40; z += 1) {
-      for (let x = 4; x <= 60; x += 1) {
-        const dx = x - cx;
-        const dz = z - cz;
-        const qO = (dx / rx) ** 2 + (dz / rz) ** 2;
-        const qI = (dx / (rx - 2.6)) ** 2 + (dz / (rz - 2.6)) ** 2;
-        if (qO > 1.0 || qI < 1.0) continue;
+function mapRegion(bone, z) {
+  if (bone === 'pelvis') return 'PELVIS';
+  if (bone === 'spine') return 'ABDOMEN';
+  if (bone === 'upperArm.L' || bone === 'shoulder.L') return 'UPPER_ARM_L';
+  if (bone === 'upperArm.R' || bone === 'shoulder.R') return 'UPPER_ARM_R';
+  return z >= -1 ? 'CHEST' : 'BACK';
+}
 
-        const isShirtV = dz > 7 && y >= 34 && Math.abs(dx) < (y - 33) * 0.55;
-        const isFleeceTrim = y <= 11 || (dz > 6 && Math.abs(Math.abs(dx) - Math.max(2, (y - 33) * 0.55)) <= 1.6) || y >= 47;
-        const isBelt = y >= 19 && y <= 21;
-        const isButton = dz > 10 && Math.abs(dx) <= 1.5 && (y === 25 || y === 30 || y === 35);
-        const isPocket = dz > 8 && y >= 12 && y <= 18 && Math.abs(dx) >= 5 && Math.abs(dx) <= 12;
+function assembleVest(pal) {
+  const map = new Map();
+  const plot = (x, y, z, color, material, bone) => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    if (iy < 0) return;
+    map.set(`${ix},${iy},${iz}`, {
+      x: ix,
+      y: iy,
+      z: iz,
+      color: color >>> 0,
+      material,
+      bone,
+      region: mapRegion(bone, iz),
+    });
+  };
 
-        if (isButton) {
-          g.set(x, y, z, cHorn(x, y, z), 4);
-        } else if (isBelt) {
-          g.set(x, y, z, cRope(x, y, z), 3);
+  for (let y = 95; y <= 145; y += 1) {
+    const sl = vestSlice(y);
+    const bone = y <= 98 ? 'pelvis' : (y <= 115 ? 'spine' : 'chest');
+    const thick = y <= 98 || y >= 142 ? 2.4 : 2.1;
+
+    for (let z = -17; z <= 17; z += 1) {
+      const dz = z + 0.5;
+      const rz = dz >= 0 ? sl.df : sl.db;
+      for (let x = -24; x <= 23; x += 1) {
+        const dx = x + 0.5;
+        if (superEll(dx, dz, sl.wx, rz, 2.8) < 1.0) continue;
+        if (superEll(dx, dz, sl.wx + thick, rz + thick, 2.8) > 1.0) continue;
+
+        if (y >= 143 && Math.hypot(dx / 8.8, (z + 2.5) / 7.2) < 1.0) continue;
+        if (y >= 112 && y <= 145 && Math.abs(dx) >= 16.0 && z >= -10 && z <= 7) continue;
+
+        const vSpan = (y - 126) * 0.52;
+        const isShirtV = z > 6 && y >= 127 && Math.abs(dx) < vSpan;
+        const isFleeceLapel = z > 6 && y >= 125 && y <= 145 && Math.abs(Math.abs(dx) - Math.max(1.8, vSpan)) <= 1.7;
+        const isFleeceHem = y <= 98;
+        const isFleeceCollar = y >= 142 && !isShirtV;
+        const isBelt = y >= 104 && y <= 107;
+        const isPocketBand = z > 8 && y >= 99 && y <= 103 && Math.abs(dx) >= 4.5 && Math.abs(dx) <= 11.5;
+
+        if (isBelt) {
+          const isBuckle = z > 9 && Math.abs(dx) <= 2.2;
+          plot(x, y, z, cellTone(isBuckle ? pal.fleecePalette : pal.woodPalette, x, y, z), isBuckle ? 'fur' : 'timber', bone);
         } else if (isShirtV) {
-          g.set(x, y, z, cShirt(x, y, z), 1);
-        } else if (isFleeceTrim) {
-          g.set(x, y, z, cFleece(x, y, z), 2);
-        } else if (isPocket) {
-          g.set(x, y, z, y === 18 ? cFleece(x, y, z) : cFeltDk(x, y, z), y === 18 ? 2 : 1);
+          plot(x, y, z, cellTone(pal.shirtPalette, x, y, z), 'fabric', bone);
+        } else if (isFleeceHem || isFleeceCollar || isFleeceLapel) {
+          plot(x, y, z, cellTone(pal.fleecePalette, x, y, z), 'fur', bone);
+        } else if (isPocketBand) {
+          plot(x, y, z, y === 103 ? pal.mossTrim : pal.woolPalette[0], 'fabric', bone);
         } else {
-          g.set(x, y, z, (x + y) % 6 === 0 ? cFeltDk(x, y, z) : cFelt(x, y, z), 1);
+          plot(x, y, z, cellTone(pal.woolPalette, x, y, z), 'fabric', bone);
         }
       }
     }
   }
 
-  // Short rolled linen peasant shirt sleeves emerging from vest armholes
-  for (const sgn of [-1, 1]) {
-    for (let s = 0; s <= 11; s += 1) {
-      const f = s / 11;
-      const sx = cx + sgn * (18.6 + f * 8.0);
-      const sy = 43.0 - f * 5.2;
-      const rad = 5.4 - f * 0.4;
-      const steps = Math.ceil((2 * Math.PI * rad) / 0.35);
-      for (let i = 0; i < steps; i += 1) {
-        const a = (i / steps) * Math.PI * 2;
-        const px = Math.round(sx + sgn * Math.cos(a) * rad * 0.55);
-        const py = Math.round(sy + Math.cos(a) * rad * 0.80);
-        const pz = Math.round(cz + Math.sin(a) * rad);
-        if (px >= 2 && px < 62 && py >= 2 && py < 52 && pz >= 2 && pz < 42) {
-          g.set(px, py, pz, s >= 9 ? cFleece(px, py, pz) : cShirt(px, py, pz), s >= 9 ? 2 : 1);
-        }
+  // Front patch pockets attached solidly onto outer vest shell
+  for (const pxCenter of [-8, 7]) {
+    for (let y = 98; y <= 103; y += 1) {
+      const bone = y <= 98 ? 'pelvis' : 'spine';
+      const sl = vestSlice(y);
+      const zFace = Math.ceil(sl.df + 1.0);
+      for (let dx = -3; dx <= 3; dx += 1) {
+        const x = pxCenter + dx;
+        plot(x, y, zFace - 1, pal.woolPalette[0], 'fabric', bone);
+        plot(x, y, zFace, y === 103 ? cellTone(pal.fleecePalette, x, y, zFace) : pal.woolPalette[1], y === 103 ? 'fur' : 'fabric', bone);
       }
     }
   }
+  // Wooden toggle buttons connected solidly to front placket
+  for (const ty of [110, 116, 122]) {
+    const sl = vestSlice(ty);
+    const zFace = Math.ceil(sl.df + 2.0);
+    const bone = ty <= 115 ? 'spine' : 'chest';
+    for (let dx = -1; dx <= 1; dx += 1) {
+      plot(dx, ty, zFace, cellTone(pal.woodPalette, dx, ty, zFace), 'timber', bone);
+      plot(dx, ty, zFace - 1, pal.woodPalette[0], 'timber', bone);
+    }
+  }
 
-  // Carve hollow armhole bores connecting vest torso interior directly into both short sleeves (preserving shoulder fleece)
+  // Short rolled peasant linen shirt sleeves strictly outside arm body envelope
   for (const sgn of [-1, 1]) {
-    for (let s = -6; s <= 4; s += 0.5) {
-      const f = s / 11;
-      const sx = cx + sgn * (18.6 + f * 8.0);
-      const sy = 40.5 - f * 5.2;
-      const bore = 2.6;
-      for (let dy = -3; dy <= 3; dy += 1) {
-        for (let dz = -3; dz <= 3; dz += 1) {
-          for (let dx = -2; dx <= 2; dx += 1) {
-            if (Math.hypot(dy, dz) <= bore) {
-              const ix = Math.round(sx + dx);
-              const iy = Math.round(sy + dy);
-              const iz = Math.round(cz + dz);
-              if (ix >= 2 && ix < 62 && iy >= 2 && iy <= 42 && iz >= 2 && iz < 42) g.clear(ix, iy, iz);
-            }
+    const armBone = sgn < 0 ? 'upperArm.L' : 'upperArm.R';
+    for (let y = 127; y <= 141; y += 1) {
+      const frac = (141 - y) / 14;
+      const cx = sgn < 0 ? (-22.5 - (141 - y) * 0.16) : (21.5 + (141 - y) * 0.16);
+      const cz = -1.8;
+      const isShoulderFur = y >= 139;
+      const isCuff = y <= 129;
+      const rxIn = y >= 134 ? 6.0 : 5.6;
+      const rzIn = y >= 134 ? 8.4 : 7.8;
+      const rxOut = rxIn + (isShoulderFur || isCuff ? 2.2 : 1.7);
+      const rzOut = rzIn + (isShoulderFur || isCuff ? 2.2 : 1.7);
+      for (let z = -12; z <= 10; z += 1) {
+        for (let x = -36; x <= 35; x += 1) {
+          if (sgn < 0 && x > -21) continue;
+          if (sgn > 0 && x < 20) continue;
+          const dx = x - cx;
+          const dz = z - cz;
+          if (superEll(dx, dz, rxIn, rzIn, 2.2) < 1.0) continue;
+          if (superEll(dx, dz, rxOut, rzOut, 2.2) > 1.0) continue;
+
+          if (isShoulderFur || isCuff) {
+            plot(x, y, z, cellTone(pal.fleecePalette, x, y, z), 'fur', armBone);
+          } else {
+            plot(x, y, z, cellTone(pal.shirtPalette, x, y, z), 'fabric', armBone);
           }
         }
       }
     }
+    const bridgeX = sgn < 0 ? -19 : 18;
+    for (let z = 5; z <= 6; z += 1) {
+      plot(bridgeX + sgn, 141, z, pal.fleecePalette[1], 'fur', armBone);
+      plot(bridgeX, 141, z, pal.fleecePalette[1], 'fur', armBone);
+      plot(bridgeX - sgn, 141, z, pal.fleecePalette[1], 'fur', 'chest');
+      plot(bridgeX - sgn * 2, 141, z, pal.fleecePalette[1], 'fur', 'chest');
+      plot(bridgeX - sgn * 3, 141, z, pal.fleecePalette[1], 'fur', 'chest');
+    }
   }
 
+  return Array.from(map.values());
+}
+
+function toWearableSchema(voxels) {
+  const buckets = new Map();
+  for (const v of voxels) {
+    if (!buckets.has(v.bone)) buckets.set(v.bone, []);
+    buckets.get(v.bone).push(v);
+  }
+  return {
+    id: VEST_ID,
+    name: VEST_ID,
+    voxelSizeMeters: UNIT_M,
+    hostSlot: 'upper_outfit',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'outer_top',
+    layer: 3,
+    occludesBodyRegions: [],
+    wearableParts: Array.from(buckets.entries()).map(([bone, list]) => ({ bone, voxels: list })),
+  };
+}
+
+function makeVoxelGrid(voxels, lodLevel) {
+  const matTable = { fabric: 1, fur: 2, timber: 3 };
+  const chosen = lodLevel >= 1
+    ? voxels.filter((v) => ((Math.abs(v.x) & 1) === 0) && ((Math.abs(v.y) & 1) === 0))
+    : voxels;
+
+  let xMin = 999, xMax = -999, yMin = 999, yMax = -999, zMin = 999, zMax = -999;
+  for (const v of chosen) {
+    if (v.x < xMin) xMin = v.x;
+    if (v.x > xMax) xMax = v.x;
+    if (v.y < yMin) yMin = v.y;
+    if (v.y > yMax) yMax = v.y;
+    if (v.z < zMin) zMin = v.z;
+    if (v.z > zMax) zMax = v.z;
+  }
+  const vg = new VoxelCraftGrid(
+    Math.max(4, xMax - xMin + 3),
+    Math.max(4, yMax - yMin + 3),
+    Math.max(4, zMax - zMin + 3),
+    { voxelSizeMeters: UNIT_M, materialKeys: VEST_MATERIALS },
+  );
+  for (const v of chosen) {
+    vg.set(v.x - xMin + 1, v.y - yMin + 1, v.z - zMin + 1, v.color, matTable[v.material] || 1);
+  }
+  return vg;
+}
+
+export function build(options = {}) {
+  const cfg = options && typeof options === 'object' ? options : {};
+  const lod = cfg.lodLevel >= 1 || cfg.lod === 1 ? 1 : 0;
+  const pal = shepherdPalette(cfg);
+  const voxels = assembleVest(pal);
+  const wearable = toWearableSchema(voxels);
+
+  if (cfg.mode === 'wearable') {
+    return wearable;
+  }
+
+  const g = makeVoxelGrid(voxels, lod);
   const handle = buildCraftAssetHandle(VEST_ID, g, {
-    lodLevel: cfg.lod === 1 ? 1 : 0,
+    lodLevel: lod,
     id: VEST_ID,
     entryId: VEST_ID,
     slot: 'upper_outfit',
     hostSlot: 'upper_outfit',
+    mountSlot: 'outer_top',
     mountSlots: ['outer_top'],
     layer: 3,
-    shellOffsetMeters: CLEAR_M,
-    clearanceM: CLEAR_M,
+    shellOffsetMeters: OFFSET_M,
+    clearanceM: OFFSET_M,
     optTier: 'G-OPT1',
     hasSplitSkirt: false,
     materialId: 'fabric',
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT_M },
   });
+
+  const stats = {
+    ...(handle.stats || {}),
+    drawBatches: handle.stats?.drawBatches ?? handle.stats?.drawCalls ?? VEST_MATERIALS.length,
+  };
 
   return {
     ...handle,
+    stats,
+    wearable,
     grid: g,
-    clothParts: ASSET_ENTRY.clothParts,
-    materialKeys: VEST_MATS,
-    dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: VS },
+    materialKeys: VEST_MATERIALS,
+    dyePalette: {
+      primary: pal.primary,
+      secondary: pal.secondary,
+      accent: pal.accent,
+      metal: pal.metal,
+    },
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT_M },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: UNIT_M },
   };
 }
 

@@ -1,187 +1,285 @@
 /**
  * @file src/content/packs/wardrobe/wave15b_v2/c11_wdb_woodgiant_vineblossom_cape.js
- * Wave-15B V2 Handcrafted Cloak (G-OPT13, L4): Woodgiant Vineblossom Cape.
- * Living woodland leaf mantle draped with woven woody vine garlands, rose-pink blossom clusters, and scalloped petal hem.
+ * Wave-27E Hero Wearable v3 Cape: Woodgiant Vineblossom Cape.
+ * Living woodland leaf mantle draped with woven woody vine garlands,
+ * rose-pink blossom clusters, and scalloped 3-lobe clover-petal hem.
  */
 
-import { VoxelCraftGrid, buildCraftAssetHandle, makeScaledPaint } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
-import { normalizeHexNumber, scaleLinearHex, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
+import { VoxelCraftGrid, buildCraftAssetHandle } from '../../../../avatar/ReusableHumanoidAnatomyCore.js';
+import { normalizeHexNumber, hexNumberToString } from '../../../../avatar/HumanoidBodyCage.js';
 
 const VINE_ID = 'c11_wdb_woodgiant_vineblossom_cape';
-const U = 0.01;
-const CLR = 0.064;
-const MATS = Object.freeze(['fabric', 'timber', 'silk']);
-const KEEP = Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']);
-
-const VINE_CLOTH = Object.freeze([
-  Object.freeze({
-    id: 'vineblossom_leaf_drape',
-    socketId: 'cape.root',
-    anchorBones: Object.freeze(['spine', 'chest', 'shoulder.L', 'shoulder.R']),
-    anchorOffset: Object.freeze([0, 0.0, -0.09]),
-    widthM: 0.48,
-    heightM: 0.58,
-    pinnedEdge: 'top',
-    gridSize: Object.freeze([8, 10]),
-    thicknessM: 0.015,
-    minClearanceM: 0.058,
-    maxBackwardPenetrationM: 0,
-    collisionCapsules: Object.freeze(['torso', 'pelvis']),
-    stiffness: 0.64,
-    damping: 0.24,
-    windDrag: 0.44,
-    materialId: 'fabric',
-  }),
-]);
+const SCALE_M = 0.01;
+const OFFSET_M = 0.03;
+const GROVE_MATS = Object.freeze(['foliage', 'timber', 'silk']);
 
 export const ASSET_ENTRY = Object.freeze({
-  schemaVersion: 2,
+  schemaVersion: 3,
   id: VINE_ID,
   entryId: VINE_ID,
   label: 'Woodgiant Vineblossom Cape',
-  labelZh: '林巨藤花披风',
+  labelZh: 'Woodgiant Vineblossom Cape',
   hostSlot: 'cloak_backpiece',
   slot: 'cloak_backpiece',
+  mountSlot: 'cape',
   mountSlots: Object.freeze(['cape']),
   layer: 4,
   layerToken: 'L4',
-  shellOffsetMeters: CLR,
-  clearanceM: CLR,
+  shellOffsetMeters: OFFSET_M,
+  clearanceM: OFFSET_M,
   optTier: 'G-OPT13',
   hasSplitSkirt: false,
   hasDynamicCloth: true,
-  voxelSizeMeters: U,
-  materialId: 'fabric',
+  voxelSizeMeters: SCALE_M,
+  rigSchema: 'voxel_v3_wearable',
+  cageId: 'body_cage_8head_v1',
+  materialId: 'foliage',
   compatibleRigProfiles: Object.freeze(['*']),
-  requiredBones: Object.freeze(['spine', 'chest', 'shoulder.L', 'shoulder.R']),
+  requiredBones: Object.freeze(['chest']),
   requiredSockets: Object.freeze(['cape.root']),
   coverageMask: Object.freeze(['BACK']),
-  preserveMask: KEEP,
+  preserveMask: Object.freeze(['HEAD', 'NECK', 'HAND_L', 'HAND_R']),
   declaredOpenings: Object.freeze(['neck_window', 'front_open', 'hem_open']),
-  paletteSlots: Object.freeze(['primary', 'secondary', 'accent', 'metal', 'leather']),
+  paletteSlots: Object.freeze(['primary', 'secondary', 'accent']),
   expectedConnectedComponents: 1,
-  clothParts: VINE_CLOTH,
+  clothPanel: Object.freeze({ pinnedEdge: 'top', minClearanceM: 0.025 }),
   sourceRefPath: 'src/content/packs/wardrobe/civilian_wardrobe_17race_b/mastercraftPart2.js',
 });
 
 export const GARMENT_DESCRIPTOR = ASSET_ENTRY;
 
-export function build(options = {}) {
-  const o = options && typeof options === 'object' ? options : {};
-  const lod = o.lod === 1 ? 1 : 0;
-  const dp = o?.dyePalette && typeof o.dyePalette === 'object' ? o.dyePalette : {};
-  const canopy = normalizeHexNumber(dp.primary, 0x2f693e);
-  const sprout = normalizeHexNumber(dp.secondary, 0x6ea854);
-  const blossom = normalizeHexNumber(dp.accent, 0xe88ca8);
-  const vine = normalizeHexNumber(dp.leather, 0x5c3f26);
+function shadeRgb(hex, factor) {
+  const r = Math.min(255, Math.max(0, Math.round(((hex >> 16) & 255) * factor)));
+  const g = Math.min(255, Math.max(0, Math.round(((hex >> 8) & 255) * factor)));
+  const b = Math.min(255, Math.max(0, Math.round((hex & 255) * factor)));
+  return (r << 16) | (g << 8) | b;
+}
 
-  const pal = {
-    primary: hexNumberToString(canopy),
-    secondary: hexNumberToString(sprout),
-    accent: hexNumberToString(blossom),
-    metal: hexNumberToString(0x9a8c58),
-    leather: hexNumberToString(vine),
+function makeVineblossomVoxels(dyeMap) {
+  const dm = dyeMap && typeof dyeMap === 'object' ? dyeMap : {};
+  const canopyHex = normalizeHexNumber(dm.primary, 0x2d6b3d);
+  const vineHex = normalizeHexNumber(dm.secondary, 0x5c3e26);
+  const petalHex = normalizeHexNumber(dm.accent, 0xe886a6);
+
+  const leafColors = [
+    shadeRgb(canopyHex, 0.65),
+    shadeRgb(canopyHex, 0.85),
+    canopyHex,
+    0x5f9c4b,
+    0x7ab85a,
+  ];
+  const vineColors = [
+    shadeRgb(vineHex, 0.72),
+    vineHex,
+    shadeRgb(vineHex, 1.2),
+  ];
+  const petalColors = [
+    shadeRgb(petalHex, 0.8),
+    petalHex,
+    0xf7b7cb,
+    0xfff0f5,
+  ];
+
+  const palette = {
+    primary: hexNumberToString(canopyHex),
+    secondary: hexNumberToString(vineHex),
+    accent: hexNumberToString(petalHex),
   };
 
-  const g = new VoxelCraftGrid(60, 68, 40, { voxelSizeMeters: U, materialKeys: MATS });
-  const cLeaf = makeScaledPaint('silk', canopy, U, { blendBase: 0.42 });
-  const cLeafD = makeScaledPaint('silk', scaleLinearHex(canopy, 0.65), U, { blendBase: 0.45 });
-  const cSprout = makeScaledPaint('silk', sprout, U, { blendBase: 0.36 });
-  const cBloom = makeScaledPaint('silk', blossom, U, { blendBase: 0.3 });
-  const cVine = makeScaledPaint('timber', vine, U, { blendBase: 0.42 });
-
-  const cx = 30;
-  const cz = 22;
-  const put = (x, y, z, col, m) => {
-    const ix = Math.round(x);
-    const iy = Math.round(y);
-    const iz = Math.round(z);
-    if (ix >= 2 && ix < 58 && iy >= 2 && iy < 66 && iz >= 2 && iz < 38) g.set(ix, iy, iz, col, m);
+  const cells = new Map();
+  const place = (x, y, z, color, material, isCloth) => {
+    const xi = Math.round(x);
+    const yi = Math.round(y);
+    const zi = Math.round(z);
+    if (yi < 128 && zi > -6) return;
+    const item = {
+      x: xi,
+      y: yi,
+      z: zi,
+      color: color >>> 0,
+      material,
+      bone: 'chest',
+      region: 'BACK',
+    };
+    if (isCloth && zi <= -14) item.cloth = true;
+    cells.set(`${xi},${yi},${zi}`, item);
   };
 
-  // Multi-tiered overlapping botanical leaf mantle (y=7..58) with rounded clover-lobe hem
-  for (let y = 7; y <= 58; y += 1) {
-    const f = (58 - y) / 51;
-    const halfW = 17.5 + Math.sin(f * Math.PI * 0.85) * 8.5;
-    const zBack = cz - 9.5 - f * 5.0;
-    for (let dx = -Math.ceil(halfW); dx <= Math.ceil(halfW); dx += 1) {
-      const nx = dx / Math.max(1, halfW);
-      // 3-lobe botanical petal hem
-      const lobeMin = 7 + (1 - Math.abs(Math.cos(nx * Math.PI * 1.5))) * 8.0;
-      if (y < lobeMin) continue;
-
-      const zArc = zBack + nx * nx * 8.5;
-      const tierStep = Math.floor((58 - y) / 11);
-      const tierOut = (tierStep % 2 === 0) ? 0.6 : 0;
-      for (let t = 0; t < 3; t += 1) {
-        const px = cx + dx;
-        const pz = zArc - tierOut - t * 0.85;
-        // Twining woody vine garland curving in S-wave down back of cape
-        const vineX = Math.sin(y * 0.16) * 11.0;
-        const onVine = Math.abs(dx - vineX) <= 1.6 && t === 0;
-        const isBloom = onVine && ((y % 9 === 0) || (y % 9 === 1));
-        const isBorder = y <= lobeMin + 2.0 || (58 - y) % 11 === 0;
-        let col = t === 2 ? cLeafD(px, y, pz) : cLeaf(px, y, pz);
-        let mat = 1;
-        if (isBloom) {
-          col = cBloom(px, y, pz);
-          mat = 3;
-        } else if (onVine) {
-          col = cVine(px, y, pz);
-          mat = 2;
-        } else if (isBorder) {
-          col = cSprout(px, y, pz);
-          mat = 1;
-        }
-        put(px, y, pz, col, mat);
-      }
-    }
-  }
-
-  // Braided woody vine collar wreath wrapping around shoulders & blossoming at front clasp
-  const rx = 18.8;
-  const rz = 13.0;
-  const steps = Math.ceil((Math.PI * 2) / (0.35 / rx));
-  for (let i = 0; i < steps; i += 1) {
-    const th = (i / steps) * Math.PI * 2;
-    const ca = Math.cos(th);
-    const sa = Math.sin(th);
-    const braidY = 55 + Math.sin(th * 8) * 1.4;
+  // Braided woody vine collar wreath wrapping neck & shoulders (y = 138..150)
+  const wreathSteps = 120;
+  for (let i = 0; i < wreathSteps; i += 1) {
+    const angle = (i / wreathSteps) * Math.PI * 2;
+    const ca = Math.cos(angle);
+    const sa = Math.sin(angle);
+    const rx = 18.0;
+    const rz = 11.5;
+    const waveY = 145 + Math.sin(angle * 7) * 1.4;
     for (let dy = -2; dy <= 2; dy += 1) {
-      for (let dr = 0; dr < 2; dr += 1) {
-        const px = cx + ca * (rx + dr * 0.9);
-        const pz = cz + sa * (rz + dr * 0.9);
-        const isFlower = (i % 18 < 4) && dy >= 0 && dr === 1;
-        const isLeaf = dy === -2;
-        put(px, braidY + dy, pz, isFlower ? cBloom(px, braidY + dy, pz) : (isLeaf ? cSprout(px, braidY + dy, pz) : cVine(px, braidY + dy, pz)), isFlower ? 3 : isLeaf ? 1 : 2);
+      for (let dr = 0; dr <= 2; dr += 1) {
+        const px = ca * (rx + dr * 0.9);
+        const pz = -1.5 + sa * (rz + dr * 0.9);
+        const py = waveY + dy;
+        if (py < 134) continue;
+        if (py <= 145 && Math.abs(px) <= 21 && pz >= -10 && pz <= 7) continue;
+        const blossomSpot = (i % 15 < 4) && dy >= 0 && dr === 2;
+        const leafEdge = dy === -2;
+        if (blossomSpot) {
+          place(px, py, pz, petalColors[(i + dy) % 3], 'silk', false);
+        } else if (leafEdge) {
+          place(px, py, pz, leafColors[3 + (i % 2)], 'foliage', false);
+        } else {
+          place(px, py, pz, vineColors[(i + dy + dr) % 3], 'timber', false);
+        }
       }
     }
   }
 
-  const handle = buildCraftAssetHandle(VINE_ID, g, {
-    lodLevel: lod,
+  // Front blossom clasp sitting at upper sternum (y = 137..144, z = 10..11)
+  for (let x = -4; x <= 4; x += 1) {
+    for (let y = 137; y <= 144; y += 1) {
+      const dist = Math.hypot(x, y - 140.5);
+      if (dist <= 3.6) {
+        const isCenter = dist <= 1.2;
+        place(x, y, 10, isCenter ? petalColors[3] : petalColors[1], 'silk', false);
+        if (dist <= 2.4) place(x, y, 11, isCenter ? petalColors[3] : petalColors[2], 'silk', false);
+      }
+    }
+  }
+  // Connect rear wreath solidly back to the top of the leaf mantle (y = 136..145, z = -16..-12)
+  for (let x = -19; x <= 19; x += 1) {
+    const nx = x / 19;
+    const yStart = 136;
+    const yEnd = 144 - Math.round(nx * nx * 2);
+    const zBack = -16;
+    for (let y = yStart; y <= yEnd; y += 1) {
+      for (let z = zBack; z <= -12; z += 1) {
+        if (y <= 144 && Math.abs(x) <= 18 && z >= -11) continue;
+        const isVine = Math.abs(x) % 7 === 0 || y === yEnd;
+        place(x, y, z, isVine ? vineColors[1] : leafColors[(Math.abs(x) + y) % 3], isVine ? 'timber' : 'foliage', false);
+      }
+    }
+  }
+
+  // Multi-tiered scalloped 3-lobe botanical leaf mantle (cloth: true, strictly z <= -15, y = 60..137)
+  for (let y = 60; y <= 137; y += 1) {
+    const f = (137 - y) / 77;
+    const halfW = 19.0 + Math.sin(f * Math.PI * 0.85) * 9.0;
+    const tierIdx = Math.floor((137 - y) / 14);
+    const tierStepOut = (tierIdx % 2 === 0) ? 0.8 : 0.0;
+    const zCore = -16.2 - f * 4.8 - tierStepOut;
+
+    for (let x = -Math.ceil(halfW); x <= Math.ceil(halfW); x += 1) {
+      const nx = x / Math.max(1, halfW);
+      const lobeFloor = 60 + Math.round((1 - Math.abs(Math.cos(nx * Math.PI * 1.5))) * 15);
+      if (y < lobeFloor) continue;
+
+      const zArc = Math.min(-15, Math.round(zCore + nx * nx * 1.6));
+      const vineCurveL = Math.sin(y * 0.14) * 11.5;
+      const vineCurveR = -Math.sin(y * 0.14 + 0.9) * 10.5;
+      const onVine = Math.abs(x - vineCurveL) <= 1.4 || Math.abs(x - vineCurveR) <= 1.4;
+      const onBloom = onVine && ((y % 11 === 0) || (y % 11 === 1));
+      const onTierEdge = (137 - y) % 14 >= 12 || y <= lobeFloor + 2;
+
+      for (let dz = 0; dz < 3; dz += 1) {
+        const pz = zArc - dz;
+        if (pz > -15) continue;
+        let mat = 'foliage';
+        let col = dz === 0 ? leafColors[0] : leafColors[1 + ((Math.abs(Math.floor(x / 3)) + tierIdx) % 3)];
+        if (onBloom && dz === 2) {
+          mat = 'silk';
+          col = petalColors[(Math.abs(x) + y) % 3];
+        } else if (onVine && dz >= 1) {
+          mat = 'timber';
+          col = vineColors[(y + dz) % 3];
+        } else if (onTierEdge && dz >= 1) {
+          col = leafColors[3 + (Math.abs(x) % 2)];
+        }
+        place(x, y, pz, col, mat, true);
+      }
+    }
+  }
+
+  return { voxels: [...cells.values()], palette };
+}
+
+function toCraftGrid(voxels, matList, lod) {
+  const arr = lod >= 1
+    ? voxels.filter((v) => ((v.x * 3 + v.y * 5 + v.z) % 2 === 0) || v.material === 'silk')
+    : voxels;
+  const used = arr.length > 0 ? arr : voxels;
+
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  for (const v of used) {
+    if (v.x < minX) minX = v.x;
+    if (v.y < minY) minY = v.y;
+    if (v.z < minZ) minZ = v.z;
+    if (v.x > maxX) maxX = v.x;
+    if (v.y > maxY) maxY = v.y;
+    if (v.z > maxZ) maxZ = v.z;
+  }
+
+  const grid = new VoxelCraftGrid(maxX - minX + 5, maxY - minY + 5, maxZ - minZ + 5, {
+    voxelSizeMeters: SCALE_M,
+    materialKeys: matList,
+  });
+  const indexOfMat = new Map(matList.map((m, i) => [m, i + 1]));
+  for (const v of used) {
+    grid.set(v.x - minX + 2, v.y - minY + 2, v.z - minZ + 2, v.color, indexOfMat.get(v.material) || 1);
+  }
+  return grid;
+}
+
+export function build(options = {}) {
+  const cfg = options && typeof options === 'object' ? options : {};
+  const { voxels, palette } = makeVineblossomVoxels(cfg.dyePalette);
+
+  const wearable = {
+    id: VINE_ID,
+    name: VINE_ID,
+    voxelSizeMeters: SCALE_M,
+    hostSlot: 'cloak_backpiece',
+    rigSchema: 'voxel_v3_wearable',
+    cageId: 'body_cage_8head_v1',
+    mountSlot: 'cape',
+    layer: 4,
+    occludesBodyRegions: [],
+    clothPanel: { pinnedEdge: 'top', minClearanceM: 0.025 },
+    wearableParts: [{ bone: 'chest', voxels }],
+  };
+
+  if (cfg.mode === 'wearable') {
+    return wearable;
+  }
+
+  const lodLevel = cfg.lodLevel >= 1 || cfg.lod === 1 ? 1 : 0;
+  const grid = toCraftGrid(voxels, GROVE_MATS, lodLevel);
+  const handle = buildCraftAssetHandle(VINE_ID, grid, {
+    lodLevel,
     id: VINE_ID,
     entryId: VINE_ID,
     slot: 'cloak_backpiece',
     hostSlot: 'cloak_backpiece',
+    mountSlot: 'cape',
     mountSlots: ['cape'],
     layer: 4,
-    shellOffsetMeters: CLR,
-    clearanceM: CLR,
+    shellOffsetMeters: OFFSET_M,
+    clearanceM: OFFSET_M,
     optTier: 'G-OPT13',
-    materialId: 'fabric',
-    clothParts: VINE_CLOTH,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U },
+    hasSplitSkirt: false,
+    materialId: 'foliage',
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: SCALE_M },
   });
 
   return {
     ...handle,
-    grid: g,
-    clothParts: VINE_CLOTH,
-    materialKeys: MATS,
-    dyePalette: pal,
-    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: U },
-    meta: { ...ASSET_ENTRY, voxelSizeMeters: U },
+    stats: { ...handle.stats, drawBatches: handle.stats?.drawCalls ?? GROVE_MATS.length },
+    wearable,
+    grid,
+    materialKeys: GROVE_MATS,
+    dyePalette: palette,
+    garmentMeta: { ...ASSET_ENTRY, voxelSizeMeters: SCALE_M },
+    meta: { ...ASSET_ENTRY, voxelSizeMeters: SCALE_M },
   };
 }
 

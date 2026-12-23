@@ -1,0 +1,1149 @@
+{
+  "schemaVersion": "dod_pack_manifest_entries_v1",
+  "packId": "pack_universal_creature_loot_drops",
+  "wave": "wave28a",
+  "taskId": "wave28a_universal_creature_loot_35",
+  "itemCount": 35,
+  "entries": [
+    {
+      "order": 1,
+      "id": "drop_meat_raw_cut",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_meat_raw_cut.js",
+      "voxelSizeM": 0.01,
+      "targetBoundsM": [
+        0.26,
+        0.14,
+        0.22
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "beast",
+          "mammal",
+          "fauna",
+          "edible"
+        ],
+        "dropDimension": "raw_culinary",
+        "tierHint": "low",
+        "tierTintSupported": true,
+        "cookingCategory": "raw_meat",
+        "forgingCategory": null,
+        "baseStackMax": 99,
+        "elementTintChannels": []
+      },
+      "sculptBrief": "Bone-in raw flank steak cut with dark crimson muscle grain, white marbling edge, and subtle pale bone disc; clean butchered pickup."
+    },
+    {
+      "order": 2,
+      "id": "drop_meat_prime_marbled",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_meat_prime_marbled.js",
+      "voxelSizeM": 0.01,
+      "targetBoundsM": [
+        0.3,
+        0.18,
+        0.26
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "beast",
+          "mammal",
+          "predator",
+          "edible"
+        ],
+        "dropDimension": "raw_culinary",
+        "tierHint": "mid",
+        "tierTintSupported": true,
+        "cookingCategory": "prime_meat",
+        "forgingCategory": null,
+        "baseStackMax": 50,
+        "elementTintChannels": []
+      },
+      "sculptBrief": "Thick ribeye roast cut with layered ivory fat marbling veins, twin curved rib tips, and tied hemp butcher twine loop."
+    },
+    {
+      "order": 3,
+      "id": "drop_meat_gourmet_roastcut",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_meat_gourmet_roastcut.js",
+      "voxelSizeM": 0.01,
+      "targetBoundsM": [
+        0.36,
+        0.22,
+        0.3
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "apex",
+          "beast",
+          "mammal",
+          "edible"
+        ],
+        "dropDimension": "raw_culinary",
+        "tierHint": "high_apex",
+        "tierTintSupported": true,
+        "cookingCategory": "gourmet_meat",
+        "forgingCategory": null,
+        "baseStackMax": 20,
+        "elementTintChannels": []
+      },
+      "sculptBrief": "Prime crowned standing rib roast rack with golden-cream fat cap, carved marrow bone arches, and criss-crossed culinary twine."
+    },
+    {
+      "order": 4,
+      "id": "drop_poultry_drumstick_raw",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_poultry_drumstick_raw.js",
+      "voxelSizeM": 0.008,
+      "targetBoundsM": [
+        0.24,
+        0.14,
+        0.18
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "avian",
+          "bird",
+          "poultry",
+          "edible"
+        ],
+        "dropDimension": "raw_culinary",
+        "tierHint": "low",
+        "tierTintSupported": true,
+        "cookingCategory": "raw_poultry",
+        "forgingCategory": null,
+        "baseStackMax": 99,
+        "elementTintChannels": []
+      },
+      "sculptBrief": "Plump raw poultry drumstick with pale dimpled skin, flared knuckle bone tip, and faint meat tendon collar."
+    },
+    {
+      "order": 5,
+      "id": "drop_poultry_whole_bird_raw",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_poultry_whole_bird_raw.js",
+      "voxelSizeM": 0.01,
+      "targetBoundsM": [
+        0.32,
+        0.2,
+        0.26
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "avian",
+          "bird",
+          "poultry",
+          "edible"
+        ],
+        "dropDimension": "raw_culinary",
+        "tierHint": "mid_high",
+        "tierTintSupported": true,
+        "cookingCategory": "prime_poultry",
+        "forgingCategory": null,
+        "baseStackMax": 50,
+        "elementTintChannels": []
+      },
+      "sculptBrief": "Trussed raw whole fowl with tucked wings, plump breast keel, crossed legs tied in linen twine, ready for pot roasting."
+    },
+    {
+      "order": 6,
+      "id": "drop_fish_fillet_raw",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_fish_fillet_raw.js",
+      "voxelSizeM": 0.008,
+      "targetBoundsM": [
+        0.28,
+        0.12,
+        0.18
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "fish",
+          "aquatic",
+          "edible"
+        ],
+        "dropDimension": "raw_culinary",
+        "tierHint": "low",
+        "tierTintSupported": true,
+        "cookingCategory": "raw_fish",
+        "forgingCategory": null,
+        "baseStackMax": 99,
+        "elementTintChannels": [
+          "scale",
+          "glaze"
+        ]
+      },
+      "sculptBrief": "Cleanly sliced raw fish side fillet showing layered translucent salmon-silver flake bands along tapered skin edge."
+    },
+    {
+      "order": 7,
+      "id": "drop_fish_prime_steak",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_fish_prime_steak.js",
+      "voxelSizeM": 0.01,
+      "targetBoundsM": [
+        0.3,
+        0.14,
+        0.24
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "fish",
+          "aquatic",
+          "sea_beast",
+          "edible"
+        ],
+        "dropDimension": "raw_culinary",
+        "tierHint": "mid_high",
+        "tierTintSupported": true,
+        "cookingCategory": "prime_fish",
+        "forgingCategory": null,
+        "baseStackMax": 50,
+        "elementTintChannels": [
+          "scale",
+          "glaze"
+        ]
+      },
+      "sculptBrief": "Thick horseshoe fish medallion steak with central white vertebra cross-section, concentric muscle rings, and metallic skin rim."
+    },
+    {
+      "order": 8,
+      "id": "drop_crustacean_claw_meat",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_crustacean_claw_meat.js",
+      "voxelSizeM": 0.008,
+      "targetBoundsM": [
+        0.28,
+        0.15,
+        0.2
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "crustacean",
+          "aquatic",
+          "crab",
+          "edible"
+        ],
+        "dropDimension": "raw_culinary",
+        "tierHint": "mid",
+        "tierTintSupported": true,
+        "cookingCategory": "raw_seafood",
+        "forgingCategory": "chitin_shell",
+        "baseStackMax": 50,
+        "elementTintChannels": [
+          "scale",
+          "glaze"
+        ]
+      },
+      "sculptBrief": "Cracked raw crab/lobster pincer revealing pearlescent sweet claw meat protruding from serrated mottled shell."
+    },
+    {
+      "order": 9,
+      "id": "drop_shellfish_pearl_meat",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_shellfish_pearl_meat.js",
+      "voxelSizeM": 0.008,
+      "targetBoundsM": [
+        0.24,
+        0.16,
+        0.22
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "shellfish",
+          "mollusk",
+          "aquatic",
+          "edible"
+        ],
+        "dropDimension": "raw_culinary",
+        "tierHint": "mid_high",
+        "tierTintSupported": true,
+        "cookingCategory": "raw_seafood",
+        "forgingCategory": "shell_inlay",
+        "baseStackMax": 50,
+        "elementTintChannels": [
+          "scale",
+          "glaze"
+        ]
+      },
+      "sculptBrief": "Half-open fluted scallop/abalone shell hinged on natural rim showing creamy adductor meat and iridescent nacre interior."
+    },
+    {
+      "order": 10,
+      "id": "drop_egg_fresh_nest_cluster",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_egg_fresh_nest_cluster.js",
+      "voxelSizeM": 0.008,
+      "targetBoundsM": [
+        0.26,
+        0.18,
+        0.26
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "avian",
+          "reptile",
+          "bird",
+          "edible"
+        ],
+        "dropDimension": "raw_culinary",
+        "tierHint": "low_mid",
+        "tierTintSupported": true,
+        "cookingCategory": "egg",
+        "forgingCategory": null,
+        "baseStackMax": 99,
+        "elementTintChannels": []
+      },
+      "sculptBrief": "Woven dry twig nest holding 3 subtly speckled oval eggs of staggered heights with clean thatch base."
+    },
+    {
+      "order": 11,
+      "id": "drop_hide_rough_bundle",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_hide_rough_bundle.js",
+      "voxelSizeM": 0.01,
+      "targetBoundsM": [
+        0.32,
+        0.18,
+        0.24
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "beast",
+          "mammal",
+          "leather"
+        ],
+        "dropDimension": "hide_pelt_scale",
+        "tierHint": "low",
+        "tierTintSupported": true,
+        "cookingCategory": null,
+        "forgingCategory": "hide_leather",
+        "baseStackMax": 99,
+        "elementTintChannels": [
+          "fabric"
+        ]
+      },
+      "sculptBrief": "Rolled raw stiffened animal hide cylinder bound with twin crossed cordage straps showing layered tanned edge spirals."
+    },
+    {
+      "order": 12,
+      "id": "drop_pelt_thick_fur_roll",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_pelt_thick_fur_roll.js",
+      "voxelSizeM": 0.01,
+      "targetBoundsM": [
+        0.36,
+        0.22,
+        0.26
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "beast",
+          "mammal",
+          "wolf",
+          "bear",
+          "cold"
+        ],
+        "dropDimension": "hide_pelt_scale",
+        "tierHint": "mid",
+        "tierTintSupported": true,
+        "cookingCategory": null,
+        "forgingCategory": "thick_pelt",
+        "baseStackMax": 50,
+        "elementTintChannels": [
+          "fur",
+          "fabric"
+        ]
+      },
+      "sculptBrief": "Plush rolled winter fur pelt with tufted directional fleece overhang, leather backing strip, and wooden toggle clasp."
+    },
+    {
+      "order": 13,
+      "id": "drop_pelt_apex_mane_mantle",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_pelt_apex_mane_mantle.js",
+      "voxelSizeM": 0.012,
+      "targetBoundsM": [
+        0.42,
+        0.24,
+        0.34
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "apex",
+          "beast",
+          "predator",
+          "mammal"
+        ],
+        "dropDimension": "hide_pelt_scale",
+        "tierHint": "high_apex",
+        "tierTintSupported": true,
+        "cookingCategory": null,
+        "forgingCategory": "apex_pelt",
+        "baseStackMax": 20,
+        "elementTintChannels": [
+          "fur",
+          "fabric"
+        ]
+      },
+      "sculptBrief": "Folded heroic lion/direwolf apex mane bundle with layered sculpted ruff tufts, gilded retaining ring, and heavy leather straps."
+    },
+    {
+      "order": 14,
+      "id": "drop_scale_single_plate",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_scale_single_plate.js",
+      "voxelSizeM": 0.008,
+      "targetBoundsM": [
+        0.24,
+        0.14,
+        0.28
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "reptile",
+          "drake",
+          "dragon",
+          "fish",
+          "aquatic"
+        ],
+        "dropDimension": "hide_pelt_scale",
+        "tierHint": "any_tintable",
+        "tierTintSupported": true,
+        "cookingCategory": null,
+        "forgingCategory": "scale_plate",
+        "baseStackMax": 99,
+        "elementTintChannels": [
+          "scale",
+          "glaze"
+        ]
+      },
+      "sculptBrief": "Curved diamond-keeled overlapping drake/fish scale plate resting angled on edge with raised ridge striations for elemental tinting."
+    },
+    {
+      "order": 15,
+      "id": "drop_carapace_chitin_shard",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_carapace_chitin_shard.js",
+      "voxelSizeM": 0.008,
+      "targetBoundsM": [
+        0.28,
+        0.16,
+        0.24
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "insect",
+          "arachnid",
+          "crustacean",
+          "armadillo"
+        ],
+        "dropDimension": "hide_pelt_scale",
+        "tierHint": "low_mid",
+        "tierTintSupported": true,
+        "cookingCategory": null,
+        "forgingCategory": "carapace",
+        "baseStackMax": 99,
+        "elementTintChannels": [
+          "scale",
+          "glaze",
+          "stone"
+        ]
+      },
+      "sculptBrief": "Segmented ribbed beetle/scorpion carapace armor shard with stepped ridge seams and beveled dark edge fracture."
+    },
+    {
+      "order": 16,
+      "id": "drop_wing_membrane_folded",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_wing_membrane_folded.js",
+      "voxelSizeM": 0.01,
+      "targetBoundsM": [
+        0.36,
+        0.18,
+        0.26
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "wyvern",
+          "bat",
+          "moth",
+          "drake",
+          "flying"
+        ],
+        "dropDimension": "hide_pelt_scale",
+        "tierHint": "mid_high",
+        "tierTintSupported": true,
+        "cookingCategory": null,
+        "forgingCategory": "wing_membrane",
+        "baseStackMax": 50,
+        "elementTintChannels": [
+          "silk",
+          "fabric"
+        ]
+      },
+      "sculptBrief": "Half-folded leathery bat/wyvern wing membrane draped across three splayed finger spars with scalloped trailing margin."
+    },
+    {
+      "order": 17,
+      "id": "drop_silk_spool_cocoon",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_silk_spool_cocoon.js",
+      "voxelSizeM": 0.008,
+      "targetBoundsM": [
+        0.22,
+        0.22,
+        0.22
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "spider",
+          "insect",
+          "arachnid",
+          "silkworm"
+        ],
+        "dropDimension": "hide_pelt_scale",
+        "tierHint": "low_mid",
+        "tierTintSupported": true,
+        "cookingCategory": null,
+        "forgingCategory": "silk_fiber",
+        "baseStackMax": 99,
+        "elementTintChannels": [
+          "silk",
+          "fabric"
+        ]
+      },
+      "sculptBrief": "Plump wound spider-silk cocoon skein wrapped diagonally with taut sheen threads and loose trailing silk ribbon."
+    },
+    {
+      "order": 18,
+      "id": "drop_bone_femur_bundle",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_bone_femur_bundle.js",
+      "voxelSizeM": 0.01,
+      "targetBoundsM": [
+        0.34,
+        0.18,
+        0.22
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "beast",
+          "undead",
+          "skeleton",
+          "mammal"
+        ],
+        "dropDimension": "hard_trophy",
+        "tierHint": "low_mid",
+        "tierTintSupported": true,
+        "cookingCategory": "broth_base",
+        "forgingCategory": "bone_shaft",
+        "baseStackMax": 99,
+        "elementTintChannels": []
+      },
+      "sculptBrief": "Cross-tied trio of weathered beast femur bones with flared double condyle ends tied firmly with coarse cord."
+    },
+    {
+      "order": 19,
+      "id": "drop_skull_beast_trophy",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_skull_beast_trophy.js",
+      "voxelSizeM": 0.012,
+      "targetBoundsM": [
+        0.36,
+        0.26,
+        0.4
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "apex",
+          "beast",
+          "undead",
+          "predator"
+        ],
+        "dropDimension": "hard_trophy",
+        "tierHint": "high_apex",
+        "tierTintSupported": true,
+        "cookingCategory": null,
+        "forgingCategory": "trophy_skull",
+        "baseStackMax": 20,
+        "elementTintChannels": [
+          "stone"
+        ]
+      },
+      "sculptBrief": "Cleanly hollowed horned/fanged predator skull trophy with sunken orbital sockets, nasal ridge, cheekbones, and upper tooth row."
+    },
+    {
+      "order": 20,
+      "id": "drop_fang_curved_pair",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_fang_curved_pair.js",
+      "voxelSizeM": 0.008,
+      "targetBoundsM": [
+        0.26,
+        0.18,
+        0.22
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "beast",
+          "wolf",
+          "snake",
+          "predator"
+        ],
+        "dropDimension": "hard_trophy",
+        "tierHint": "low_mid",
+        "tierTintSupported": true,
+        "cookingCategory": null,
+        "forgingCategory": "fang_edge",
+        "baseStackMax": 99,
+        "elementTintChannels": [
+          "glaze"
+        ]
+      },
+      "sculptBrief": "Paired curved ivory canine fangs crossing at base with dark root collar and honed translucent enamel tips."
+    },
+    {
+      "order": 21,
+      "id": "drop_tusk_ivory_heavy",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_tusk_ivory_heavy.js",
+      "voxelSizeM": 0.012,
+      "targetBoundsM": [
+        0.42,
+        0.24,
+        0.22
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "apex",
+          "boar",
+          "mammoth",
+          "beast"
+        ],
+        "dropDimension": "hard_trophy",
+        "tierHint": "high_apex",
+        "tierTintSupported": true,
+        "cookingCategory": null,
+        "forgingCategory": "tusk_heavy",
+        "baseStackMax": 20,
+        "elementTintChannels": []
+      },
+      "sculptBrief": "Heavy sweeping curved ivory boar/mammoth tusk with fluted base band, subtle weathered ring grooves, and chisel-sharp tip."
+    },
+    {
+      "order": 22,
+      "id": "drop_claw_talon_curved",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_claw_talon_curved.js",
+      "voxelSizeM": 0.008,
+      "targetBoundsM": [
+        0.24,
+        0.2,
+        0.22
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "predator",
+          "avian",
+          "bear",
+          "drake"
+        ],
+        "dropDimension": "hard_trophy",
+        "tierHint": "low_mid",
+        "tierTintSupported": true,
+        "cookingCategory": null,
+        "forgingCategory": "claw_blade",
+        "baseStackMax": 99,
+        "elementTintChannels": [
+          "stone",
+          "glaze"
+        ]
+      },
+      "sculptBrief": "Thick sickle-curved raptor/bear talon emerging from dark keratin sheath socket with crisp dorsal keel ridge."
+    },
+    {
+      "order": 23,
+      "id": "drop_horn_ridged_single",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_horn_ridged_single.js",
+      "voxelSizeM": 0.01,
+      "targetBoundsM": [
+        0.36,
+        0.24,
+        0.2
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "stag",
+          "boar",
+          "drake",
+          "bull",
+          "demon"
+        ],
+        "dropDimension": "hard_trophy",
+        "tierHint": "any_tintable",
+        "tierTintSupported": true,
+        "cookingCategory": null,
+        "forgingCategory": "horn_handle",
+        "baseStackMax": 99,
+        "elementTintChannels": [
+          "stone"
+        ]
+      },
+      "sculptBrief": "Spiraled annular-ridged beast/drake horn tapering to a sharp curve with bone base flare; supports scale/tier tinting."
+    },
+    {
+      "order": 24,
+      "id": "drop_feather_bundle_plume",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_feather_bundle_plume.js",
+      "voxelSizeM": 0.008,
+      "targetBoundsM": [
+        0.32,
+        0.16,
+        0.22
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "avian",
+          "bird",
+          "harpy",
+          "elemental_bird"
+        ],
+        "dropDimension": "hard_trophy",
+        "tierHint": "any_tintable",
+        "tierTintSupported": true,
+        "cookingCategory": null,
+        "forgingCategory": "fletching_plume",
+        "baseStackMax": 99,
+        "elementTintChannels": [
+          "feather",
+          "fabric"
+        ]
+      },
+      "sculptBrief": "Fanned sheaf of 3 layered flight/plume feathers tied at hollow quill shafts with dyed cord wrap; tintable vanes."
+    },
+    {
+      "order": 25,
+      "id": "drop_stinger_venom_barb",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_stinger_venom_barb.js",
+      "voxelSizeM": 0.008,
+      "targetBoundsM": [
+        0.3,
+        0.18,
+        0.2
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "scorpion",
+          "wasp",
+          "wyvern",
+          "arachnid",
+          "poison"
+        ],
+        "dropDimension": "hard_trophy",
+        "tierHint": "mid_high",
+        "tierTintSupported": true,
+        "cookingCategory": null,
+        "forgingCategory": "venom_barb",
+        "baseStackMax": 50,
+        "elementTintChannels": [
+          "scale",
+          "glaze",
+          "emissive_rune"
+        ]
+      },
+      "sculptBrief": "Curved chitinous scorpion/wyvern tail stinger barb with serrated side notches, swollen bulb base, and tinted venom tip."
+    },
+    {
+      "order": 26,
+      "id": "drop_gland_venom_vial",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_gland_venom_vial.js",
+      "voxelSizeM": 0.008,
+      "targetBoundsM": [
+        0.2,
+        0.28,
+        0.2
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "snake",
+          "spider",
+          "scorpion",
+          "poison",
+          "alchemy"
+        ],
+        "dropDimension": "alchemy_gland",
+        "tierHint": "mid",
+        "tierTintSupported": true,
+        "cookingCategory": "elixir_catalyst",
+        "forgingCategory": "coating_agent",
+        "baseStackMax": 50,
+        "elementTintChannels": [
+          "glass",
+          "glaze",
+          "emissive_rune"
+        ]
+      },
+      "sculptBrief": "Stoppered apothecary glass vial cradling an interior solid-glaze venom ampoule (NO static fluid voxel key 19-21!), cork stopper, wax neck seal."
+    },
+    {
+      "order": 27,
+      "id": "drop_slime_gel_glob",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_slime_gel_glob.js",
+      "voxelSizeM": 0.008,
+      "targetBoundsM": [
+        0.24,
+        0.2,
+        0.24
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "slime",
+          "ooze",
+          "amorphous",
+          "alchemy"
+        ],
+        "dropDimension": "alchemy_gland",
+        "tierHint": "low_mid",
+        "tierTintSupported": true,
+        "cookingCategory": "elixir_catalyst",
+        "forgingCategory": "adhesive_gel",
+        "baseStackMax": 99,
+        "elementTintChannels": [
+          "glaze",
+          "glass",
+          "emissive_rune"
+        ]
+      },
+      "sculptBrief": "Rounded translucent crystal-glaze slime gel nucleus resting neatly on a shallow curled dry leaf dish (NO water/oil placeholder IDs!)."
+    },
+    {
+      "order": 28,
+      "id": "drop_sac_flame_frost_organ",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_sac_flame_frost_organ.js",
+      "voxelSizeM": 0.008,
+      "targetBoundsM": [
+        0.24,
+        0.22,
+        0.22
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "elemental",
+          "drake",
+          "slime",
+          "beast",
+          "alchemy"
+        ],
+        "dropDimension": "alchemy_gland",
+        "tierHint": "mid_high",
+        "tierTintSupported": true,
+        "cookingCategory": "elixir_catalyst",
+        "forgingCategory": "elemental_organ",
+        "baseStackMax": 50,
+        "elementTintChannels": [
+          "fabric",
+          "glaze",
+          "emissive_rune"
+        ]
+      },
+      "sculptBrief": "Ribbed organic elemental gland sac with branching vein cords and glowing recessed core slits; tintable Fire/Frost/Volt/Water."
+    },
+    {
+      "order": 29,
+      "id": "drop_tallow_fat_jar",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_tallow_fat_jar.js",
+      "voxelSizeM": 0.008,
+      "targetBoundsM": [
+        0.22,
+        0.24,
+        0.22
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "beast",
+          "boar",
+          "pig",
+          "mammal",
+          "alchemy"
+        ],
+        "dropDimension": "alchemy_gland",
+        "tierHint": "low",
+        "tierTintSupported": true,
+        "cookingCategory": "cooking_fat",
+        "forgingCategory": "polish_wax",
+        "baseStackMax": 99,
+        "elementTintChannels": []
+      },
+      "sculptBrief": "Squat glazed stoneware crock brimming with solid carved cream-ivory tallow/wax cap, tied linen lid cloth, and wooden spatula rest."
+    },
+    {
+      "order": 30,
+      "id": "drop_spore_cluster_glow",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_spore_cluster_glow.js",
+      "voxelSizeM": 0.008,
+      "targetBoundsM": [
+        0.26,
+        0.24,
+        0.24
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "fungus",
+          "plant",
+          "underdark",
+          "miasma",
+          "alchemy"
+        ],
+        "dropDimension": "alchemy_gland",
+        "tierHint": "mid",
+        "tierTintSupported": true,
+        "cookingCategory": "elixir_catalyst",
+        "forgingCategory": "spore_resin",
+        "baseStackMax": 50,
+        "elementTintChannels": [
+          "emissive_rune"
+        ]
+      },
+      "sculptBrief": "Rooted trio of tiered bioluminescent fungal caps on thin curving stalks with glowing gill undersides and mossy soil crumb base."
+    },
+    {
+      "order": 31,
+      "id": "drop_core_raw_shard",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_core_raw_shard.js",
+      "voxelSizeM": 0.008,
+      "targetBoundsM": [
+        0.22,
+        0.28,
+        0.22
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "elemental",
+          "golem",
+          "slime",
+          "crystal",
+          "arcane"
+        ],
+        "dropDimension": "elemental_core",
+        "tierHint": "low",
+        "tierTintSupported": true,
+        "cookingCategory": null,
+        "forgingCategory": "core_low",
+        "baseStackMax": 99,
+        "elementTintChannels": [
+          "glass",
+          "stone",
+          "emissive_rune"
+        ]
+      },
+      "sculptBrief": "Jagged raw fractured hexagonal elemental crystal shard anchored in a rough dark stone matrix chip; tintable across 8 elements."
+    },
+    {
+      "order": 32,
+      "id": "drop_core_faceted_gem",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_core_faceted_gem.js",
+      "voxelSizeM": 0.008,
+      "targetBoundsM": [
+        0.22,
+        0.24,
+        0.22
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "elemental",
+          "golem",
+          "arcane",
+          "crystal"
+        ],
+        "dropDimension": "elemental_core",
+        "tierHint": "mid",
+        "tierTintSupported": true,
+        "cookingCategory": null,
+        "forgingCategory": "core_mid",
+        "baseStackMax": 50,
+        "elementTintChannels": [
+          "glass",
+          "emissive_rune"
+        ]
+      },
+      "sculptBrief": "Cleanly cut multi-faceted octahedron elemental gemstone resting in a minimal 3-prong brass cradle ring; zero floating parts."
+    },
+    {
+      "order": 33,
+      "id": "drop_core_arcane_orb",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_core_arcane_orb.js",
+      "voxelSizeM": 0.008,
+      "targetBoundsM": [
+        0.26,
+        0.28,
+        0.26
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "elemental",
+          "arcane",
+          "boss",
+          "construct"
+        ],
+        "dropDimension": "elemental_core",
+        "tierHint": "high",
+        "tierTintSupported": true,
+        "cookingCategory": null,
+        "forgingCategory": "core_high",
+        "baseStackMax": 50,
+        "elementTintChannels": [
+          "glass",
+          "emissive_rune"
+        ]
+      },
+      "sculptBrief": "Banded armillary brass-caged glowing arcane sphere seated on a compact flared triad base ring; tintable elemental rune glow."
+    },
+    {
+      "order": 34,
+      "id": "drop_core_apex_heartstone",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_core_apex_heartstone.js",
+      "voxelSizeM": 0.01,
+      "targetBoundsM": [
+        0.34,
+        0.34,
+        0.3
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "apex",
+          "boss",
+          "dragon",
+          "elemental",
+          "arcane"
+        ],
+        "dropDimension": "elemental_core",
+        "tierHint": "apex",
+        "tierTintSupported": true,
+        "cookingCategory": null,
+        "forgingCategory": "core_apex",
+        "baseStackMax": 20,
+        "elementTintChannels": [
+          "glass",
+          "emissive_rune"
+        ]
+      },
+      "sculptBrief": "Ornate apex dragon/golem heartstone reliquary crystal framed by riveted claw-prongs and luminous internal core strata; connected solid pedestal base (0 floating voxels!)."
+    },
+    {
+      "order": 35,
+      "id": "drop_powder_elemental_pouch",
+      "packId": "pack_universal_creature_loot_drops",
+      "category": "relic",
+      "subcategory": "universal_creature_loot_drop",
+      "sourcePath": "src/content/packs/loot/universal_creature_loot_drops/drop_powder_elemental_pouch.js",
+      "voxelSizeM": 0.008,
+      "targetBoundsM": [
+        0.22,
+        0.24,
+        0.22
+      ],
+      "lootMetadata": {
+        "taxonomyTags": [
+          "elemental",
+          "arcane",
+          "undead",
+          "insect",
+          "alchemy"
+        ],
+        "dropDimension": "elemental_core",
+        "tierHint": "any_tintable",
+        "tierTintSupported": true,
+        "cookingCategory": "seasoning_catalyst",
+        "forgingCategory": "powder_flux",
+        "baseStackMax": 99,
+        "elementTintChannels": [
+          "fabric",
+          "sand",
+          "emissive_rune"
+        ]
+      },
+      "sculptBrief": "Cinch-tied leather/linen drawstring dust pouch with folded ruffled collar spilling a tiny neat mound of tinted elemental ash/salt."
+    }
+  ]
+}
