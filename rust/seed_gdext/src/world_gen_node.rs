@@ -65,6 +65,7 @@ pub struct SeedWorldGenNode {
     relief_v5: Option<ReliefV5Runtime>,
     horizon_job: Option<HorizonJob>,
     horizon_generation: i64,
+    refinement_generation: i64,
     site_v7: Option<Arc<SiteSolutionV7>>,
     composition_rock_formations: Vec<RockFormationSpec>,
     composition_feature_hints: Vec<FeatureEdgeHint>,
@@ -84,6 +85,7 @@ impl INode for SeedWorldGenNode {
             relief_v5: None,
             horizon_job: None,
             horizon_generation: 0,
+            refinement_generation: 0,
             site_v7: None,
             composition_rock_formations: Vec::new(),
             composition_feature_hints: Vec::new(),
@@ -1479,6 +1481,9 @@ impl SeedWorldGenNode {
             pipeline,
             pool,
             support_worker: None,
+            habitat_support: None,
+            pending_refinement: None,
+            refinement_lookahead: VecDeque::new(),
             dropped_stale_count: 0,
         });
 
@@ -1548,7 +1553,7 @@ impl SeedWorldGenNode {
             };
             let lod = dict_i64(&req_dict, "lod").unwrap_or(1).clamp(0, 3) as u8;
             let neighbor_lods = parse_neighbor_lods_dict(&req_dict, lod);
-            let job = ReliefWorkerJob {
+            let job = ReliefWorkerJob::BaseTile {
                 pipeline: Arc::clone(&rt.pipeline),
                 request: TileBuildRequest {
                     tile_x: tile_x as i32,
@@ -1627,11 +1632,35 @@ impl SeedWorldGenNode {
         mesh_packet_to_dict(&output.packet, output.tile_x, output.tile_z, output.build_ms)
     }
 
+    /// Request exact resident-LOD columns off-thread and pin them while a habitat tile installs.
+    /// A positive token identifies the prepared snapshot, `0` means retry, and `-1` is unavailable.
+    #[func]
+    pub fn prepare_habitat_support_lod(&mut self, tile_x: i32, tile_z: i32, lod: i32) -> i64 {
+        let Some(rt) = self.relief_v5.as_mut() else { return -1 };
+        if !(0..=3).contains(&lod) {
+            return -1;
+        }
+        let key = SupportTileKey {
+            tile_x,
+            tile_z,
+            lod: lod as u8,
+            revision: rt.pipeline.revision(),
+            site_digest: rt.pipeline.active_site_v7().map(|site| site.digest),
+        };
+        if let Some(prepared) = rt.habitat_support.as_ref().filter(|prepared| prepared.key == key) {
+            return prepared.token;
+        }
+        let Some(worker) = rt.support_worker() else { return -1 };
+        let Some(tile) = worker.request(key) else { return 0 };
+        let token = rt.habitat_support.as_ref().map_or(1, |previous| previous.token + 1);
+        rt.habitat_support = Some(PreparedHabitatSupport { key, tile, token });
+        token
+    }
+
     /// Root habitat against the actual resident collider LOD. The habitat generator's
     /// pre-grading height may now be inside a cut/fill, so retry from above if needed.
     #[func]
     pub fn sample_habitat_support_lod(&self, x: f64, y: f64, z: f64, lod: i32) -> VarDictionary {
-        use seed_core::relief::types::SurfaceQuery;
         let mut d = VarDictionary::new();
         d.set("ok", false);
         let Some(ref rt) = self.relief_v5 else { return d };
@@ -1639,7 +1668,15 @@ impl SeedWorldGenNode {
             return d;
         }
         let (tx, tz) = seed_core::relief::pipeline::world_xz_to_tile(x, z);
-        let tile = rt.pipeline.get_column_tile(tx, tz, lod as u8);
+        let lod = lod as u8;
+        let tile = match &rt.habitat_support {
+            Some(prepared) if prepared.key.tile_x == tx && prepared.key.tile_z == tz
+                && prepared.key.lod == lod && prepared.key.is_current(&rt.pipeline) =>
+            {
+                Arc::clone(&prepared.tile)
+            }
+            _ => rt.pipeline.get_column_tile(tx, tz, lod),
+        };
         if let Some(hit) = tile.support_below(x, y, z, 12.0, 1.5)
             .or_else(|| tile.highest_walkable(x, z))
         {
@@ -1694,14 +1731,12 @@ impl SeedWorldGenNode {
         let (tile_x, tile_z) = seed_core::relief::pipeline::world_xz_to_tile(x, z);
         let revision = rt.pipeline.revision();
         let site_digest = rt.pipeline.active_site_v7().map(|site| site.digest);
-        let key = SupportTileKey { tile_x, tile_z, revision, site_digest };
         if let Some(tile) = rt.pipeline.cached_canonical_support_tile(tile_x, tile_z, revision, site_digest) {
             return relief_support_dict(rt, tile.support_below(x, y, z, max_drop_m, clearance_m));
         }
-        if rt.support_worker.is_none() {
-            rt.support_worker = SupportTileWorker::spawn(Arc::clone(&rt.pipeline));
-        }
-        let Some(worker) = rt.support_worker.as_mut() else {
+        let lod = rt.pipeline.canonical_support_lod(tile_x, tile_z);
+        let key = SupportTileKey { tile_x, tile_z, lod, revision, site_digest };
+        let Some(worker) = rt.support_worker() else {
             return relief_support_unavailable("support_worker_unavailable");
         };
         if let Some(tile) = worker.request(key) {
@@ -2254,6 +2289,9 @@ impl SeedWorldGenNode {
                 pipeline,
                 pool: ReliefWorkerPool::new(worker_threads),
                 support_worker: None,
+                habitat_support: None,
+                pending_refinement: None,
+                refinement_lookahead: VecDeque::new(),
                 dropped_stale_count: 0,
             });
         }
@@ -2345,37 +2383,16 @@ impl SeedWorldGenNode {
             return err;
         };
 
-        let mut tile_opts = parse_surface_tile_options_v7(&focus_spec, self.refinement_focus_xyz);
-        tile_opts.refine = true;
-        tile_opts.budget_tris = budget_tris.max(0) as usize;
-        tile_opts.quality_tier = norm_tier.to_string();
+        let (tile_opts, outside_near) = refined_tile_options_v7(
+            [cx, cz],
+            budget_tris,
+            norm_tier,
+            &focus_spec,
+            self.refinement_focus_xyz,
+        );
 
-        // Respect distance_m / near-field horizon band for graceful fallback outside near-field.
-        let tile_aabb = tile_bounds_xz(cx, cz);
-        let near_radius_m = near_field_radius_for_tier(norm_tier);
-        let dist_m = dict_f64(&focus_spec, "distance_m")
-            .filter(|d| d.is_finite() && *d >= 0.0)
-            .or_else(|| {
-                tile_opts
-                    .focus_pos
-                    .map(|fp| point_to_aabb_distance_xz(fp[0], fp[2], tile_aabb))
-            });
-        let outside_near = dist_m.is_some_and(|d| d > near_radius_m && !tile_opts.in_focus_band);
-        if outside_near {
-            tile_opts.refine = false;
-            tile_opts.lod = Some(2);
-            tile_opts.neighbor_lods = NeighborLods::same(2);
-        }
-
-        match rt.pipeline.build_surface_tile_v7(cx, cz, &tile_opts) {
-            Ok(mut pkt) => {
-                if outside_near {
-                    pkt.refined = false;
-                    pkt.fallback_used = true;
-                    pkt.fallback_reason = "outside_near_field".to_string();
-                }
-                surface_tile_packet_v7_to_dict(&pkt, &tile_opts)
-            }
+        match build_refined_tile_v7(&rt.pipeline, [cx, cz], &tile_opts, outside_near) {
+            Ok(pkt) => surface_tile_packet_v7_to_dict(&pkt, &tile_opts),
             Err(err) => {
                 let mut d = site_error_to_dict(&err, Some(rt.pipeline.site_revision_v7()));
                 d.set("tile_x", cx);
@@ -2389,6 +2406,128 @@ impl SeedWorldGenNode {
                 d
             }
         }
+    }
+
+    /// Queue one near-field refinement per runtime. Zero means busy, and -1 means unavailable.
+    #[func]
+    pub fn enqueue_refined_tile_v7(
+        &mut self,
+        cx: i32,
+        cz: i32,
+        budget_tris: i32,
+        quality_tier: GString,
+        focus_spec: VarDictionary,
+    ) -> i64 {
+        let Some(rt) = self.relief_v5.as_mut() else {
+            return -1;
+        };
+        // Only the foreground request can be polled. Lookahead reuses the same
+        // bounded pool and cannot publish out of order or reserve triangles.
+        let prefetch = focus_spec.get("prefetch").and_then(|v| v.try_to::<bool>().ok()).unwrap_or(false);
+        if rt.pending_refinement.is_some() && !prefetch {
+            return 0;
+        }
+        let tier = normalize_quality_tier(&quality_tier.to_string());
+        let (mut options, outside_near) =
+            refined_tile_options_v7([cx, cz], budget_tris, tier, &focus_spec, self.refinement_focus_xyz);
+        let site_revision = options
+            .expected_site_revision
+            .unwrap_or_else(|| rt.pipeline.site_revision_v7());
+        options.expected_site_revision = Some(site_revision);
+        let revision = rt.pipeline.revision();
+        let site = rt.pipeline.active_site_v7().map(|active| active.digest);
+        let hit = rt.refinement_lookahead.iter().position(|job| {
+            job.tile == [cx, cz] && job.revision == revision && job.site == site
+                && job.options == options && job.outside_near == outside_near
+        });
+        if let Some(index) = hit {
+            if prefetch {
+                return rt.refinement_lookahead[index].request_id;
+            }
+            rt.pending_refinement = rt.refinement_lookahead.remove(index);
+            self.refinement_generation = self.refinement_generation.saturating_add(1);
+            rt.pending_refinement.as_mut().expect("promoted job").request_id = self.refinement_generation;
+            return self.refinement_generation;
+        }
+        if prefetch && rt.refinement_lookahead.len() >= 3 {
+            // Never drop an unfinished job and grow a backlog on camera movement.
+            let Some(i) = rt.refinement_lookahead.iter().position(|j| j.complete.load(Ordering::Acquire)) else {
+                return 0;
+            };
+            rt.refinement_lookahead.remove(i);
+        }
+        let (response, result) = mpsc::channel();
+        let complete = Arc::new(AtomicBool::new(false));
+        if !rt.pool.enqueue(ReliefWorkerJob::RefinedTile {
+            pipeline: Arc::clone(&rt.pipeline),
+            tile: [cx, cz],
+            options: options.clone(),
+            outside_near,
+            complete: Arc::clone(&complete),
+            response,
+        }) {
+            return -1;
+        }
+        self.refinement_generation = self.refinement_generation.saturating_add(1);
+        let request_id = self.refinement_generation;
+        let job = PendingReliefRefinement {
+            tile: [cx, cz],
+            outside_near,
+            complete,
+            request_id,
+            revision,
+            site,
+            options,
+            result,
+        };
+        if prefetch {
+            rt.refinement_lookahead.push_back(job);
+        } else {
+            rt.pending_refinement = Some(job);
+        }
+        request_id
+    }
+
+    /// Consume one finished refinement, after checking the terrain and active site are still current.
+    #[func]
+    pub fn poll_refined_tile_v7(&mut self) -> VarDictionary {
+        let Some(rt) = self.relief_v5.as_mut() else {
+            return VarDictionary::new();
+        };
+        let Some(pending) = rt.pending_refinement.as_ref() else {
+            return VarDictionary::new();
+        };
+        let result = match pending.result.try_recv() {
+            Ok(result) => Some(result),
+            Err(mpsc::TryRecvError::Empty) => return VarDictionary::new(),
+            Err(mpsc::TryRecvError::Disconnected) => None,
+        };
+        let pending = rt.pending_refinement.take().expect("polled pending refinement");
+        let site = rt.pipeline.active_site_v7().map(|active| active.digest);
+        let site_revision = rt.pipeline.site_revision_v7();
+        let mut reply = if pending.revision != rt.pipeline.revision()
+            || pending.site != site
+            || pending.options.expected_site_revision != Some(site_revision)
+        {
+            let mut error = v7_error_dict("stale_refinement", "terrain or site changed", Some(site_revision));
+            error.set("stale", true);
+            error
+        } else {
+            match result {
+                Some(Ok(packet)) if packet.packet.revision == pending.revision => {
+                    surface_tile_packet_v7_to_dict(&packet, &pending.options)
+                }
+                Some(Ok(_)) => {
+                    let mut error = v7_error_dict("stale_refinement", "terrain changed during refinement", Some(site_revision));
+                    error.set("stale", true);
+                    error
+                }
+                Some(Err(error)) => site_error_to_dict(&error, Some(site_revision)),
+                None => v7_error_dict("refinement_worker_unavailable", "refinement worker disconnected", Some(site_revision)),
+            }
+        };
+        reply.set("request_id", pending.request_id);
+        reply
     }
 
     /// Batch structural bearing query under the active v0.7.0 `SiteRevision`.
@@ -2609,11 +2748,32 @@ fn horizon_packet_to_dict(packet: &MeshPacket, clamped_ring: u8, build_ms: f64) 
     dict
 }
 
-struct ReliefWorkerJob {
-    pipeline: Arc<ReliefWorldPipeline>,
-    request: TileBuildRequest,
-    submitted_revision: TerrainRevision,
-    submitted_site: Option<[u8; 32]>,
+enum ReliefWorkerJob {
+    BaseTile {
+        pipeline: Arc<ReliefWorldPipeline>,
+        request: TileBuildRequest,
+        submitted_revision: TerrainRevision,
+        submitted_site: Option<[u8; 32]>,
+    },
+    RefinedTile {
+        complete: Arc<AtomicBool>,
+        pipeline: Arc<ReliefWorldPipeline>,
+        tile: [i32; 2],
+        options: SurfaceTileOptionsV7,
+        outside_near: bool,
+        response: mpsc::Sender<Result<SurfaceTilePacketV7, SiteError>>,
+    },
+}
+
+struct PendingReliefRefinement {
+    tile: [i32; 2],
+    outside_near: bool,
+    complete: Arc<AtomicBool>,
+    request_id: i64,
+    revision: TerrainRevision,
+    site: Option<[u8; 32]>,
+    options: SurfaceTileOptionsV7,
+    result: mpsc::Receiver<Result<SurfaceTilePacketV7, SiteError>>,
 }
 
 struct ReliefWorkerResult {
@@ -2652,24 +2812,34 @@ impl ReliefWorkerPool {
                             Err(_) => break,
                         }
                     };
-                    if job.pipeline.revision() != job.submitted_revision {
-                        continue;
-                    }
-                    let output = job.pipeline.build_tile_packet_with_timing(
-                        job.request.tile_x,
-                        job.request.tile_z,
-                        job.request.lod,
-                        job.request.neighbor_lods,
-                    );
-                    if tx_clone
-                        .send(ReliefWorkerResult {
-                            output,
-                            submitted_revision: job.submitted_revision,
-                            submitted_site: job.submitted_site,
-                        })
-                        .is_err()
-                    {
-                        break;
+                    match job {
+                        ReliefWorkerJob::BaseTile {
+                            pipeline,
+                            request,
+                            submitted_revision,
+                            submitted_site,
+                        } => {
+                            if pipeline.revision() != submitted_revision {
+                                continue;
+                            }
+                            let output = pipeline.build_tile_packet_with_timing(
+                                request.tile_x,
+                                request.tile_z,
+                                request.lod,
+                                request.neighbor_lods,
+                            );
+                            if tx_clone
+                                .send(ReliefWorkerResult { output, submitted_revision, submitted_site })
+                                .is_err()
+                            {
+                                break;
+                            }
+                        }
+                        ReliefWorkerJob::RefinedTile { pipeline, tile, options, outside_near, response, complete } => {
+                            let result = build_refined_tile_v7(&pipeline, tile, &options, outside_near);
+                            let _ = response.send(result);
+                            complete.store(true, Ordering::Release);
+                        }
                     }
                 }
             }) {
@@ -2702,7 +2872,60 @@ struct ReliefV5Runtime {
     pipeline: Arc<ReliefWorldPipeline>,
     pool: ReliefWorkerPool,
     support_worker: Option<SupportTileWorker>,
+    habitat_support: Option<PreparedHabitatSupport>,
+    pending_refinement: Option<PendingReliefRefinement>,
+    refinement_lookahead: VecDeque<PendingReliefRefinement>,
     dropped_stale_count: u64,
+}
+
+impl ReliefV5Runtime {
+    fn support_worker(&mut self) -> Option<&mut SupportTileWorker> {
+        if self.support_worker.is_none() {
+            self.support_worker = SupportTileWorker::spawn(Arc::clone(&self.pipeline));
+        }
+        self.support_worker.as_mut()
+    }
+}
+
+fn refined_tile_options_v7(
+    [cx, cz]: [i32; 2],
+    budget_tris: i32,
+    tier: &str,
+    focus_spec: &VarDictionary,
+    fallback_focus: Option<[f64; 3]>,
+) -> (SurfaceTileOptionsV7, bool) {
+    let mut options = parse_surface_tile_options_v7(focus_spec, fallback_focus);
+    options.refine = true;
+    options.budget_tris = budget_tris.max(0) as usize;
+    options.quality_tier = tier.to_string();
+
+    let bounds = tile_bounds_xz(cx, cz);
+    let radius = near_field_radius_for_tier(tier);
+    let distance = dict_f64(focus_spec, "distance_m")
+        .filter(|d| d.is_finite() && *d >= 0.0)
+        .or_else(|| options.focus_pos.map(|fp| point_to_aabb_distance_xz(fp[0], fp[2], bounds)));
+    let outside_near = distance.is_some_and(|d| d > radius && !options.in_focus_band);
+    if outside_near {
+        options.refine = false;
+        options.lod = Some(2);
+        options.neighbor_lods = NeighborLods::same(2);
+    }
+    (options, outside_near)
+}
+
+fn build_refined_tile_v7(
+    pipeline: &ReliefWorldPipeline,
+    [cx, cz]: [i32; 2],
+    options: &SurfaceTileOptionsV7,
+    outside_near: bool,
+) -> Result<SurfaceTilePacketV7, SiteError> {
+    let mut packet = pipeline.build_surface_tile_v7(cx, cz, options)?;
+    if outside_near {
+        packet.refined = false;
+        packet.fallback_used = true;
+        packet.fallback_reason = "outside_near_field".to_string();
+    }
+    Ok(packet)
 }
 
 const SUPPORT_REQUEST_LIMIT: usize = 4;
@@ -2712,14 +2935,26 @@ const SUPPORT_TILE_RETAIN: usize = 12;
 struct SupportTileKey {
     tile_x: i32,
     tile_z: i32,
+    lod: u8,
     revision: TerrainRevision,
     site_digest: Option<[u8; 32]>,
 }
 
 impl SupportTileKey {
+    fn is_current(self, pipeline: &ReliefWorldPipeline) -> bool {
+        pipeline.revision() == self.revision
+            && pipeline.active_site_v7().map(|site| site.digest) == self.site_digest
+    }
+
     fn matches_revision(self, other: Self) -> bool {
         self.revision == other.revision && self.site_digest == other.site_digest
     }
+}
+
+struct PreparedHabitatSupport {
+    key: SupportTileKey,
+    tile: Arc<ColumnTile>,
+    token: i64,
 }
 
 struct SupportTileWorker {
@@ -2746,11 +2981,16 @@ impl SupportTileWorker {
                     if stop_worker.load(Ordering::Relaxed) {
                         break;
                     }
+                    let site = pipeline.active_site_v7();
                     let tile = if pipeline.revision() == key.revision
-                        && pipeline.active_site_v7().map(|site| site.digest) == key.site_digest
-                    {
-                        let lod = pipeline.canonical_support_lod(key.tile_x, key.tile_z);
-                        Some(pipeline.get_column_tile(key.tile_x, key.tile_z, lod))
+                        && site.as_ref().map(|site| site.digest) == key.site_digest {
+                        let tile = pipeline.get_column_tile(key.tile_x, key.tile_z, key.lod);
+                        let same_site = match (site, pipeline.active_site_v7()) {
+                            (Some(before), Some(after)) => Arc::ptr_eq(&before, &after),
+                            (None, None) => true,
+                            _ => false,
+                        };
+                        (same_site && tile.revision == key.revision).then_some(tile)
                     } else {
                         None
                     };

@@ -67,11 +67,13 @@ const SEVEN_MODELS = Object.freeze([
     tip: 11,
     matKeyArg: 'translucent_crystal',
     expectedThroat: 224,
-    expectedJawLod0: 187,
-    expectedJawLod1: 52,
+    // Wave 5 (485c65af, merged in 387c843f) recessed the tongue and
+    // resurfaced the two gum rails in ectoplasm to stop exterior colour bleed.
+    expectedJawLod0: 172,
+    expectedJawLod1: 51,
     expectedJawAtHinge: 7,
-    expectedJawGum: 10,
-    expectedJawTongue: 50,
+    expectedJawGum: 0,
+    expectedJawTongue: 1,
     expectedOpenRays: 15,
     expectedSize: [0.741, 1.634, 0.418],
   },
@@ -250,6 +252,38 @@ function countAtZ(part, worldZ) {
   return count;
 }
 
+function assertGhostMouth(head0, jaw0, head1, jaw1, oral) {
+  const jaw = occupancy(jaw0);
+  // All ten former gum sites are still solid, with two more layers above
+  // each site. Check the actual side walls and the recessed channel between.
+  for (let z = 5; z <= 9; z += 1) {
+    for (const x of [-2, 2]) {
+      for (let y = 62; y <= 64; y += 1) {
+        const cell = jaw(x, y, z);
+        assert.ok(cell, `ghost missing jaw rim at ${x},${y},${z}`);
+        assert.equal(jaw0.g.materialKeys[(cell >>> 24) - 1], 'translucent_crystal');
+        assert.ok(![oral.tongue, oral.palate, oral.gum, oral.throat].includes(cell & 0xffffff));
+      }
+    }
+    for (let x = -1; x <= 1; x += 1) {
+      assert.ok(jaw(x, 62, z), 'ghost missing tongue bed');
+      for (let y = 63; y <= 65; y += 1) assert.equal(jaw(x, y, z), 0, 'ghost tongue trough filled');
+    }
+  }
+  assert.equal(countColor(head0, oral.palate), 1, 'ghost interior-only palate');
+  assert.equal(countColor(head0, oral.gum), 0, 'ghost gum colour must not bleed onto the skull');
+  for (const [headPart, jawPart] of [[head0, jaw0], [head1, jaw1]]) {
+    const upper = occupancy(headPart);
+    const lower = occupancy(jawPart);
+    assert.equal(upper(0, 68, 8) & 0xffffff, oral.palate, 'ghost recessed palate');
+    assert.equal(lower(0, 62, 8) & 0xffffff, oral.tongue, 'ghost recessed tongue');
+    for (let y = 64; y <= 67; y += 1) {
+      assert.equal(upper(0, y, 8), 0, 'ghost upper cavity blocked');
+      assert.equal(lower(0, y, 8), 0, 'ghost lower cavity blocked');
+    }
+  }
+}
+
 function partsTouch(partA, partB) {
   const cellB = occupancy(partB);
   const { g, origin } = partA;
@@ -411,7 +445,12 @@ test('all 7 models build via expansion pack entry at LOD0 and LOD1 with real ora
       assert.equal(countColor(head0, h0.oral.throat), spec.expectedThroat, `${spec.name} head throat count`);
       assert.equal(countColor(jaw0, h0.oral.gum), spec.expectedJawGum, `${spec.name} jaw gum count`);
       assert.equal(countColor(jaw0, h0.oral.tongue), spec.expectedJawTongue, `${spec.name} jaw tongue count`);
-      assert.ok(spec.expectedThroat > 0 && spec.expectedJawGum > 0 && spec.expectedJawTongue > 0);
+      assert.ok(spec.expectedThroat > 0 && spec.expectedJawTongue > 0);
+      if (spec.name === 'ghost') {
+        assertGhostMouth(head0, jaw0, head1, jaw1, h0.oral);
+      } else {
+        assert.ok(spec.expectedJawGum > 0);
+      }
 
       // Verify oralSculpt contract still cleanly separates upper/lower forward of back on the reference profile
       const referenceUpperEnd = Math.min(spec.tip, spec.headZ[1]);

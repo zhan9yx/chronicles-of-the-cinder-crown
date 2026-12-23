@@ -1482,13 +1482,13 @@ func set_hotbar_slot(slot_index: int) -> void:
 	set_active_hotbar_slot(slot_index)
 
 
-func set_active_hotbar_slot(slot_index: int) -> void:
+func set_active_hotbar_slot(slot_index: int, sync_player: bool = true) -> void:
 	if slot_index > _available_hotbar_slots:
 		return
 	_active_slot = clampi(slot_index, 1, HOTBAR_DEFS.size())
 	_refresh_hotbar_visuals()
 	_refresh_bucket_meter(_bucket_liters_hint)
-	if _bound_player != null and is_instance_valid(_bound_player) and _bound_player.has_method("set_viewmodel_slot"):
+	if sync_player and _bound_player != null and is_instance_valid(_bound_player) and _bound_player.has_method("set_viewmodel_slot"):
 		_bound_player.call("set_viewmodel_slot", _active_slot)
 
 
@@ -3132,7 +3132,7 @@ func _refresh_hotbar_visuals() -> void:
 func _on_hotbar_slot_clicked(slot_num: int) -> void:
 	if slot_num < 1 or slot_num > _available_hotbar_slots:
 		return
-	set_active_hotbar_slot(slot_num)
+	set_active_hotbar_slot(slot_num, not hotbar_slot_selected.has_connections())
 	hotbar_slot_selected.emit(slot_num)
 	if slot_num == 8 and get_active_panel() != "map":
 		open_panel("map")

@@ -1741,6 +1741,7 @@ function buildJointRecord(byName) {
       parentId: info.parentId,
       origin: info.origin,
       pivotLocal: info.pivotLocal ?? { x: 0, y: 0, z: 0 },
+      buffers: info.sourceNode?.buffers,
     };
   }
   return joints;
@@ -3238,6 +3239,8 @@ export function compileBodyBindings(definitions = []) {
     // motionFit resolution (declaration-first, exact ReviewedMotionFits fallback).
     const defFit = matched.find((d) => d.motionFit !== null)?.motionFit ?? null;
     const declaredFit = entry.motionFit !== undefined ? entry.motionFit : defFit;
+    const fitContext = { id: entryId, archetype: entry.archetype ?? entry.motionProfile?.archetype,
+      speciesTaxonomy: entry.speciesTaxonomy, idle: entry.motionProfile?.idle };
     let motionFit = null;
     if (declaredFit !== null && declaredFit !== undefined) {
       if (!hasNodes) {
@@ -3249,7 +3252,7 @@ export function compileBodyBindings(definitions = []) {
         });
       } else {
         try {
-          motionFit = readMotionFit(declaredFit, jointRecord);
+          motionFit = readMotionFit(declaredFit, jointRecord, fitContext);
         } catch (error) {
           gaps.push({
             scope: 'motionFit',
@@ -3265,7 +3268,7 @@ export function compileBodyBindings(definitions = []) {
         const legacyFit = reviewedMotionFit(entryId, jointRecord, step);
         if (legacyFit) {
           try {
-            motionFit = readMotionFit(legacyFit, jointRecord);
+            motionFit = readMotionFit(legacyFit, jointRecord, fitContext);
           } catch (error) {
             gaps.push({
               scope: 'motionFit',

@@ -26,6 +26,8 @@ signal dodge_cancelled_attack()
 signal lock_on_target_changed(locked: bool, target_id: String, target_pos: Vector3)
 signal equipment_instance_changed(hand_slot: String, instance_id: String, item_id: String, hand_pose: String)
 signal motion_v2_combat_hint(hint: Dictionary)
+signal catalog_weapon_changed(asset_id: String)
+signal catalog_action_played(action: String, amount: float)
 
 enum LocomotionState {
 	GROUNDED = 0,
@@ -77,6 +79,9 @@ enum LocomotionState {
 
 const FP_GRIP_PROFILES_PATH: String = "res://data/fp_grip_profiles.json"
 const FpGrip := preload("res://scripts/seed_fp_grip.gd")
+const FpArmory := preload("res://scripts/seed_fp_armory.gd")
+const Armory := preload("res://scripts/seed_armory.gd")
+const DEFAULT_CATALOG_SHIELD_ID := "c9_wpn_holycrest_gilt_towershield"
 
 const FP_HAND_POSES_8: Array[String] = [
 	"weapon_grip",
@@ -358,6 +363,7 @@ var _fp_focal_lights: Dictionary = {}
 var _fp_focal_orbs: Dictionary = {}
 var _fp_grip_profiles: Dictionary = {}
 var _fp_hydrator: SeedAssetHydrator = null
+var _fp_armory: FpArmory
 var _fp_bucket_water_mesh: MeshInstance3D = null
 var _fp_bucket_water_mat: StandardMaterial3D = null
 var _fp_bucket_water_bottom_y: float = 0.036
@@ -419,6 +425,7 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	clear_lock_on_target()
 	_input_buffers.clear()
+	_clear_fp_catalog_weapon()
 	if _avatar_root != null and is_instance_valid(_avatar_root):
 		if _avatar_root.child_entered_tree.is_connected(_on_avatar_child_entered):
 			_avatar_root.child_entered_tree.disconnect(_on_avatar_child_entered)
@@ -579,7 +586,7 @@ func can_coyote_jump() -> bool:
 
 func start_attack_recovery(duration_sec: float = 0.22) -> void:
 	_attack_recovery_timer = maxf(_attack_recovery_timer, clampf(duration_sec, 0.0, 0.8))
-	if is_first_person() and _fp_action_timer <= 0.02:
+	if _fp_armory == null and is_first_person() and _fp_action_timer <= 0.02:
 		var act: String = "swing"
 		if _fp_active_item_id == "bucket":
 			act = "scoop"
@@ -873,6 +880,203 @@ func get_fp_grip_profiles() -> Dictionary:
 	return _fp_grip_profiles.duplicate(true)
 
 
+func catalog_weapon_id() -> String:
+	return _fp_armory.id if _fp_armory != null else ""
+
+
+func equip_catalog_weapon(asset_id: String) -> bool:
+	var id := asset_id.strip_edges()
+	if id.is_empty():
+		set_viewmodel_item("empty")
+		return true
+	return _equip_fp_catalog_loadout(id)
+
+
+func _equip_fp_catalog_loadout(id: String, shield_id: String = "") -> bool:
+	if _fp_armory != null and id == _fp_armory.id and shield_id == str(_fp_armory.shield_profile.get("id", "")):
+		return true
+	var profile := Armory.profile(id)
+	if profile.is_empty():
+		return false
+	var shield := Armory.profile(shield_id)
+	if not shield_id.is_empty() and (str(profile.get("hand")) != "one" or str(shield.get("kind")) != "shield"):
+		return false
+	_ensure_fp_viewmodel_rig()
+	var instance := _hydrate_fp_catalog_model(profile)
+	if instance.is_empty():
+		return false
+	var model: Node3D = instance["node"]
+	var shield_instance: Dictionary = {}
+	if not shield.is_empty():
+		shield_instance = _hydrate_fp_catalog_model(shield)
+		if shield_instance.is_empty():
+			model.free()
+			return false
+	var armory := FpArmory.new()
+	var poses: Dictionary = _fp_grip_profiles.get("catalog_poses", {})
+	var pose := FpArmory.pose_for(profile, poses)
+	armory.mount_weapon(model, profile, pose, instance["bounds"])
+	if not shield_instance.is_empty():
+		armory.mount_shield(shield_instance["node"], shield, FpArmory.pose_for(shield, poses), shield_instance["bounds"])
+	# Reject an unusable model before replacing the running loadout.
+	if _count_mesh_instances(armory.weapon, true) == 0 or armory.paired_weapon != null and _count_mesh_instances(armory.paired_weapon, true) == 0:
+		armory.mount.free()
+		return false
+	_clear_fp_catalog_weapon()
+	_fp_armory = armory
+	_fp_viewmodel_rig.add_child(armory.mount)
+	for legacy_mount: Node3D in _fp_viewmodel_nodes.values():
+		legacy_mount.hide()
+	_fp_viewmodel_nodes[id] = armory.mount
+	_fp_slot_resolved_assets[id] = {
+		"asset_id": id, "glb_path": instance["glb_path"], "source": instance["source"],
+		"used_fallback": false, "grip": {"point": armory.grip, "source": "catalog_profile"},
+	}
+	_fp_active_item_id = id
+	var meta: Dictionary = instance.get("meta", {})
+	_fp_active_item_name_zh = str(profile.get("label", meta.get("nameZh", id)))
+	_fp_active_slot = -1
+	_fp_active_hand_pose = str(pose.get("hand_pose", "weapon_grip"))
+	_fp_rest_pos = Vector3.ZERO
+	_fp_mainhand_instance_id = ""
+	var combat_set := str(profile["combat_set"])
+	var set_spec: Dictionary = MOTION_V2_COMBAT_SETS.get(combat_set, {})
+	_fp_mainhand_weapon_class = str(set_spec.get("weapon_class", profile["kind"]))
+	_fp_offhand_instance_id = ""
+	_fp_offhand_item_id = id if armory.kind in ["shield", "dual_blades"] else shield_id
+	_fp_offhand_weapon_class = _fp_mainhand_weapon_class if armory.kind == "dual_blades" else ("shield" if not _fp_offhand_item_id.is_empty() else "")
+	_fp_grip_binding = {
+		"anchor": _fp_left_grip_anchor if armory.primary_side == "L" else _fp_right_grip_anchor,
+		"source": "catalog_hand_contact",
+	}
+	_apply_fp_hand_pose(_fp_active_hand_pose, 0.0)
+	_bind_fp_catalog_hands()
+	_sync_fp_focal_lights()
+	_fp_viewmodel_root.visible = is_first_person()
+	_sync_fp_viewmodel_metadata()
+	_start_fp_action("equip", armory.action("equip", 1.0))
+	catalog_weapon_changed.emit(id)
+	viewmodel_changed.emit(_fp_active_slot, id, _fp_active_item_name_zh)
+	var hand_slot := "off_hand" if armory.kind == "shield" else "main_hand"
+	equipment_instance_changed.emit(hand_slot, "", id, _fp_active_hand_pose)
+	return true
+
+
+func _hydrate_fp_catalog_model(profile: Dictionary) -> Dictionary:
+	var id := str(profile["id"])
+	var path := str(profile["glb_path"])
+	if not FileAccess.file_exists(path) and not ResourceLoader.exists(path):
+		return {}
+	var instance := _instantiate_real_fp_glb({
+		"asset_id": id, "glb_path": path, "meta_path": path.get_basename() + ".meta.json", "source": "catalog",
+	}, "CatalogGLB_%s" % id)
+	var model: Node3D = instance.get("node")
+	if _count_mesh_instances(model, true) == 0:
+		if model != null:
+			model.free()
+		return {}
+	return instance
+
+
+func _catalog_shield_id(item_id: String) -> String:
+	var id := item_id.strip_edges()
+	if id in ["shield", "shield_kite", "kite_shield"]:
+		return DEFAULT_CATALOG_SHIELD_ID
+	return id if str(Armory.profile(id).get("kind", "")) == "shield" else ""
+
+
+func play_catalog_action(action: String, amount: float = 1.0) -> void:
+	if _fp_armory == null:
+		return
+	var kind := action.strip_edges().to_lower()
+	match kind:
+		"attack", "swing":
+			kind = "light"
+		"block", "raised_guard":
+			kind = "guard"
+		"channel":
+			kind = "cast"
+	if not kind in ["draw", "aim", "guard", "reload", "unload", "release", "fire", "cancel", "light", "heavy", "thrust", "bash", "parry", "cast", "mine"]:
+		return
+	var strength := clampf(amount, 0.0, 1.0) if is_finite(amount) else 0.0
+	var timeline := _fp_armory.action(kind, strength)
+	if not timeline.is_empty():
+		_start_fp_action(kind, timeline)
+	else:
+		if kind == "cancel":
+			_fp_action_timer = 0.0
+			_fp_action_kind = ""
+		_apply_viewmodel_transform_now()
+		if str(_last_motion_v2_combat_hint.get("action_kind", "")) != kind:
+			_emit_motion_v2_combat_hint(kind)
+	catalog_action_played.emit(kind, strength)
+
+
+func get_catalog_weapon_visual_state() -> Dictionary:
+	if _fp_armory == null:
+		return {}
+	var state := _fp_armory.snapshot()
+	var aabb := _compute_fp_camera_space_aabb(_fp_armory.mount)
+	state["near_plane_clearance_m"] = -aabb.end.z - (camera.near if camera != null else 0.05)
+	state["visible"] = _fp_armory.mount.is_visible_in_tree()
+	state["mesh_count"] = _count_mesh_instances(_fp_armory.mount, true)
+	return state
+
+
+func _clear_fp_catalog_weapon() -> void:
+	if _fp_armory == null:
+		return
+	_fp_armory.restore_hands()
+	var mount: Node3D = _fp_armory.mount
+	_fp_viewmodel_nodes.erase(_fp_armory.id)
+	_fp_slot_resolved_assets.erase(_fp_armory.id)
+	_fp_armory = null
+	if is_instance_valid(mount):
+		var parent := mount.get_parent()
+		if parent != null:
+			parent.remove_child(mount)
+		mount.queue_free()
+	_fp_mainhand_instance_id = ""
+	_fp_offhand_instance_id = ""
+	_fp_offhand_item_id = ""
+	_fp_offhand_weapon_class = ""
+
+
+func _bind_fp_catalog_hands() -> void:
+	_fp_armory.hand_bindings.clear()
+	var metadata: Dictionary = _fp_pose_meta.get(_fp_active_hand_pose, {})
+	for side: String in ["R", "L"]:
+		var forearm: Node3D = _fp_hands_bones.get("forearm." + side)
+		var wrist: Node3D = _fp_hands_bones.get("wrist." + side)
+		var hand: Node3D = _fp_hands_bones.get("hand." + side)
+		if forearm == null or wrist == null or hand == null:
+			continue
+		var point := FpGrip.relative_transform(hand, _fp_viewmodel_rig).origin
+		var palm := _fp_hand_surface(hand)
+		var pinching := side == "R" and _fp_armory.kind == "bow"
+		var contact := _fp_hand_surface(_fp_hands_bones.get(("thumb." if pinching else "fingers.") + side))
+		if palm != null and contact != null:
+			var palm_center := FpGrip.relative_transform(palm, _fp_viewmodel_rig) * palm.mesh.get_aabb().get_center()
+			var finger_center := FpGrip.relative_transform(contact, _fp_viewmodel_rig) * contact.mesh.get_aabb().get_center()
+			point = palm_center.lerp(finger_center, 0.5)
+			if pinching:
+				var fingers := _fp_hand_surface(_fp_hands_bones.get("fingers.R"))
+				if fingers != null:
+					var finger_tip := FpGrip.relative_transform(fingers, _fp_viewmodel_rig) * fingers.mesh.get_aabb().get_center()
+					point = finger_center.lerp(finger_tip, 0.5)
+		if side == _fp_armory.primary_side:
+			var socket := _fp_armory.grip_socket()
+			var binding := FpGrip.socket_binding(_fp_active_pose_node, metadata, [socket])
+			var calibration := FpGrip.weapon_calibration(metadata, socket)
+			if not binding.is_empty():
+				var socket_frame: Transform3D = binding["frame"]
+				point = (FpGrip.relative_transform(binding["node"], _fp_viewmodel_rig) * socket_frame).origin
+			elif not calibration.is_empty():
+				var calibrated := FpGrip.calibration_frame(calibration, point)
+				point = FpGrip.relative_transform(_fp_active_pose_node, _fp_viewmodel_rig) * calibrated.origin
+		_fp_armory.hand_bindings[side] = FpGrip.bind_arm(forearm, wrist, point, _fp_viewmodel_rig)
+
+
 func set_viewmodel_slot(slot_index: int) -> Dictionary:
 	var clamped: int = clampi(slot_index, 0, 8)
 	_fp_active_slot = clamped
@@ -882,6 +1086,8 @@ func set_viewmodel_slot(slot_index: int) -> Dictionary:
 
 func set_viewmodel_item(item_id: String) -> Dictionary:
 	_ensure_fp_viewmodel_rig()
+	var had_catalog := _fp_armory != null
+	_clear_fp_catalog_weapon()
 	var norm: String = _normalize_viewmodel_item_id(item_id)
 	_fp_active_item_id = norm
 	_fp_active_item_name_zh = _viewmodel_name_for_id(norm)
@@ -905,18 +1111,7 @@ func set_viewmodel_item(item_id: String) -> Dictionary:
 
 	if _fp_viewmodel_root != null and is_instance_valid(_fp_viewmodel_root):
 		_fp_viewmodel_root.visible = is_first_person()
-		var active_res: Dictionary = _fp_slot_resolved_assets.get(norm, {}) as Dictionary
-		_fp_viewmodel_root.set_meta("held_weapon_glb", str(active_res.get("glb_path", "")))
-		_fp_viewmodel_root.set_meta("held_weapon_asset_id", str(active_res.get("asset_id", "")))
-		_fp_viewmodel_root.set_meta("mainhand_instance_id", _fp_mainhand_instance_id)
-		_fp_viewmodel_root.set_meta("mainhand_weapon_class", _fp_mainhand_weapon_class)
-		_fp_viewmodel_root.set_meta("offhand_item_id", _fp_offhand_item_id)
-		_fp_viewmodel_root.set_meta("offhand_instance_id", _fp_offhand_instance_id)
-		_fp_viewmodel_root.set_meta("offhand_weapon_class", _fp_offhand_weapon_class)
-		_fp_viewmodel_root.set_meta("active_hand_pose", _fp_active_hand_pose)
-		if not _fp_hands_glb_path.is_empty():
-			_fp_viewmodel_root.set_meta("fp_hands_glb", _fp_hands_glb_path)
-			_fp_viewmodel_root.set_meta("fp_hands_asset_id", _fp_hands_asset_id)
+		_sync_fp_viewmodel_metadata()
 
 	# Crisp draw-in micro-kick when switching held items
 	_fp_action_kind = "equip"
@@ -944,8 +1139,25 @@ func set_viewmodel_item(item_id: String) -> Dictionary:
 	_fp_action_kick_rot = Vector3(deg_to_rad(-14.0), 0.0, 0.0)
 	_apply_viewmodel_transform_now()
 	_emit_motion_v2_combat_hint("equip")
+	if had_catalog:
+		catalog_weapon_changed.emit("")
 	viewmodel_changed.emit(_fp_active_slot, _fp_active_item_id, _fp_active_item_name_zh)
 	return get_viewmodel_state()
+
+
+func _sync_fp_viewmodel_metadata() -> void:
+	var active_res: Dictionary = _fp_slot_resolved_assets.get(_fp_active_item_id, {})
+	_fp_viewmodel_root.set_meta("held_weapon_glb", str(active_res.get("glb_path", "")))
+	_fp_viewmodel_root.set_meta("held_weapon_asset_id", str(active_res.get("asset_id", "")))
+	_fp_viewmodel_root.set_meta("mainhand_instance_id", _fp_mainhand_instance_id)
+	_fp_viewmodel_root.set_meta("mainhand_weapon_class", _fp_mainhand_weapon_class)
+	_fp_viewmodel_root.set_meta("offhand_item_id", _fp_offhand_item_id)
+	_fp_viewmodel_root.set_meta("offhand_instance_id", _fp_offhand_instance_id)
+	_fp_viewmodel_root.set_meta("offhand_weapon_class", _fp_offhand_weapon_class)
+	_fp_viewmodel_root.set_meta("active_hand_pose", _fp_active_hand_pose)
+	if not _fp_hands_glb_path.is_empty():
+		_fp_viewmodel_root.set_meta("fp_hands_glb", _fp_hands_glb_path)
+		_fp_viewmodel_root.set_meta("fp_hands_asset_id", _fp_hands_asset_id)
 
 
 ## WP-AC24: Equips a concrete mainhand (and optional offhand) weapon/item instance ID
@@ -960,13 +1172,37 @@ func set_held_equipment_instance(
 	offhand_weapon_class: String = ""
 ) -> Dictionary:
 	_ensure_fp_viewmodel_rig()
+	var catalog_id := item_id.strip_edges()
+	var has_explicit_offhand := not offhand_item_id.is_empty() or not offhand_instance_id.is_empty() or not offhand_weapon_class.is_empty()
+	var shield_id := _catalog_shield_id(offhand_item_id)
+	if not shield_id.is_empty() and Armory.profile(catalog_id).is_empty():
+		var legacy_slot := _get_slot_grip_profile(_normalize_viewmodel_item_id(item_id))
+		catalog_id = str(legacy_slot.get("primary_asset_id", ""))
+	if not Armory.profile(catalog_id).is_empty() and (not has_explicit_offhand or not shield_id.is_empty()):
+		if _equip_fp_catalog_loadout(catalog_id, shield_id):
+			if _fp_armory.primary_side == "L" and _fp_armory.kind == "shield":
+				_fp_offhand_instance_id = instance_id.strip_edges()
+			else:
+				_fp_mainhand_instance_id = instance_id.strip_edges()
+				_fp_offhand_instance_id = offhand_instance_id.strip_edges()
+			_sync_fp_viewmodel_metadata()
+			_emit_motion_v2_combat_hint("equip")
+			var hand_slot := "off_hand" if _fp_armory.kind == "shield" else "main_hand"
+			equipment_instance_changed.emit(hand_slot, instance_id.strip_edges(), catalog_id, _fp_active_hand_pose)
+			if not shield_id.is_empty():
+				equipment_instance_changed.emit("off_hand", _fp_offhand_instance_id, shield_id, _fp_active_hand_pose)
+		var catalog_state := get_viewmodel_state()
+		catalog_state["held_equipment"] = get_held_equipment_state()
+		return catalog_state
+	var had_catalog := _fp_armory != null
+	_clear_fp_catalog_weapon()
 	var norm_item: String = _normalize_viewmodel_item_id(item_id)
 	_fp_mainhand_instance_id = instance_id.strip_edges()
 	var explicit_wc: String = weapon_class.strip_edges().to_lower()
 	_fp_mainhand_weapon_class = explicit_wc if not explicit_wc.is_empty() else _infer_weapon_class_for_item(item_id, norm_item)
 
 	var offhand_updated: bool = false
-	if not offhand_item_id.is_empty() or not offhand_instance_id.is_empty() or not offhand_weapon_class.is_empty():
+	if has_explicit_offhand:
 		_fp_offhand_item_id = offhand_item_id.strip_edges()
 		_fp_offhand_instance_id = offhand_instance_id.strip_edges()
 		var explicit_off_wc: String = offhand_weapon_class.strip_edges().to_lower()
@@ -980,6 +1216,8 @@ func set_held_equipment_instance(
 		if _fp_viewmodel_root != null and is_instance_valid(_fp_viewmodel_root):
 			_fp_viewmodel_root.set_meta("mainhand_weapon_class", _fp_mainhand_weapon_class)
 	_emit_motion_v2_combat_hint("equip")
+	if had_catalog:
+		catalog_weapon_changed.emit("")
 	equipment_instance_changed.emit("main_hand", _fp_mainhand_instance_id, _fp_active_item_id, _fp_active_hand_pose)
 	if offhand_updated:
 		equipment_instance_changed.emit("off_hand", _fp_offhand_instance_id, _fp_offhand_item_id, _fp_active_hand_pose)
@@ -994,6 +1232,18 @@ func set_offhand_equipment_instance(
 	offhand_weapon_class: String = ""
 ) -> Dictionary:
 	_ensure_fp_viewmodel_rig()
+	if _fp_armory != null and _fp_armory.kind in ["shield", "dual_blades"] and offhand_item_id.is_empty() and offhand_instance_id.is_empty() and offhand_weapon_class.is_empty():
+		return get_held_equipment_state()
+	if _fp_armory != null and (_fp_armory.offhand_shield != null or not _catalog_shield_id(offhand_item_id).is_empty()):
+		var main_instance := _fp_mainhand_instance_id
+		var shield_id := _catalog_shield_id(offhand_item_id)
+		if (offhand_item_id.is_empty() or not shield_id.is_empty()) and _equip_fp_catalog_loadout(catalog_weapon_id(), shield_id):
+			_fp_mainhand_instance_id = main_instance
+			_fp_offhand_instance_id = offhand_instance_id.strip_edges()
+			_sync_fp_viewmodel_metadata()
+			_emit_motion_v2_combat_hint("equip")
+			equipment_instance_changed.emit("off_hand", _fp_offhand_instance_id, shield_id, _fp_active_hand_pose)
+		return get_held_equipment_state()
 	_fp_offhand_item_id = offhand_item_id.strip_edges()
 	_fp_offhand_instance_id = offhand_instance_id.strip_edges()
 	var explicit_off_wc: String = offhand_weapon_class.strip_edges().to_lower()
@@ -1044,7 +1294,11 @@ func set_fp_hand_pose(pose_name: String) -> Dictionary:
 		}
 	_fp_active_hand_pose = clean
 	_apply_fp_hand_pose(_fp_active_hand_pose, 0.0)
-	_bind_fp_active_grip()
+	if _fp_armory == null:
+		_bind_fp_active_grip()
+	else:
+		_bind_fp_catalog_hands()
+		_apply_viewmodel_transform_now()
 	_apply_fp_glove_visibility()
 	if _fp_viewmodel_root != null and is_instance_valid(_fp_viewmodel_root):
 		_fp_viewmodel_root.set_meta("active_hand_pose", _fp_active_hand_pose)
@@ -1107,7 +1361,9 @@ func resolve_motion_v2_combat_hint(
 	var has_dagger_offhand: bool = off_wc in ["dagger", "knife", "dirk", "stiletto", "short_blade", "kukri"]
 
 	var chosen_id: String = "unarmed"
-	if MOTION_V2_COMBAT_SETS.has(wc) and deliv.is_empty() and not is_magic_action and not is_hybrid_action and not has_shield_offhand:
+	if _fp_armory != null and weapon_class_override.is_empty() and offhand_class_override.is_empty() and deliv.is_empty():
+		chosen_id = "sword_shield" if _fp_armory.offhand_shield != null else str(_fp_armory.profile.get("combat_set", "unarmed"))
+	elif MOTION_V2_COMBAT_SETS.has(wc) and deliv.is_empty() and not is_magic_action and not is_hybrid_action and not has_shield_offhand:
 		chosen_id = wc
 	elif wc in ["bow", "shortbow", "longbow", "recurve_bow", "crossbow", "bow_ranged"]:
 		chosen_id = "bow_ranged"
@@ -1172,7 +1428,7 @@ func resolve_motion_v2_combat_hint(
 		"fp_hand_pose": _fp_active_hand_pose,
 		"recommended_fp_pose": str(set_spec.get("fp_hand_pose", _fp_active_hand_pose)),
 		"action_kind": act,
-		"dominant_hand": "R",
+		"dominant_hand": _fp_armory.primary_side if _fp_armory != null else "R",
 		"mainhand_instance_id": _fp_mainhand_instance_id,
 		"offhand_instance_id": _fp_offhand_instance_id,
 		"valid": MOTION_V2_COMBAT_SETS.has(chosen_id),
@@ -1219,8 +1475,15 @@ func trigger_viewmodel_action(action_kind: String = "swing") -> Dictionary:
 	var kind: String = action_kind.strip_edges().to_lower()
 	if kind.is_empty():
 		kind = "swing"
+	if _fp_armory != null:
+		play_catalog_action(kind)
+	else:
+		_start_fp_action(kind, _resolve_slot_action_timeline(_fp_active_item_id, kind))
+	return get_viewmodel_state()
+
+
+func _start_fp_action(kind: String, timeline: Dictionary) -> void:
 	_fp_action_kind = kind
-	var timeline: Dictionary = _resolve_slot_action_timeline(_fp_active_item_id, kind)
 	_fp_action_timeline = timeline
 	_fp_action_duration = maxf(0.12, float(timeline.get("total_duration_sec", 0.28)))
 	_fp_action_timer = _fp_action_duration
@@ -1233,7 +1496,6 @@ func trigger_viewmodel_action(action_kind: String = "swing") -> Dictionary:
 	_apply_viewmodel_transform_now()
 	_sync_fp_focal_lights()
 	_emit_motion_v2_combat_hint(kind)
-	return get_viewmodel_state()
 
 
 func get_viewmodel_state() -> Dictionary:
@@ -1880,6 +2142,12 @@ func _ensure_fp_grip_profiles_loaded() -> void:
 
 func _get_slot_grip_profile(slot_key: String) -> Dictionary:
 	_ensure_fp_grip_profiles_loaded()
+	if _fp_armory != null and slot_key == _fp_armory.id:
+		return {
+			"primary_asset_id": _fp_armory.id,
+			"grip_socket": _fp_armory.grip_socket(),
+			"hand_pose": _fp_active_hand_pose,
+		}
 	var slots: Dictionary = _fp_grip_profiles.get("slots", {}) as Dictionary
 	if slots.has(slot_key) and slots[slot_key] is Dictionary:
 		return slots[slot_key] as Dictionary
@@ -2483,6 +2751,8 @@ func _apply_fp_glove_visibility() -> Dictionary:
 
 
 func _apply_fp_hand_pose(pose_name: String, curl_delta: float = 0.0) -> void:
+	if _fp_armory != null:
+		_fp_armory.restore_hands()
 	var poses: Dictionary = _fp_grip_profiles.get("hand_poses", {}) as Dictionary
 	var pose: Dictionary = poses.get(pose_name, poses.get("open_idle", {})) as Dictionary
 	if pose.is_empty():
@@ -2517,7 +2787,7 @@ func _apply_fp_hand_pose(pose_name: String, curl_delta: float = 0.0) -> void:
 			var forearm: Node3D = _fp_hands_bones.get(forearm_key)
 			if forearm != null:
 				forearm.position = _fp_hands_bones[forearm_key + "_base_pos"]
-				forearm.visible = side == "R" or bool(pose.get("show_left_hand", true))
+				forearm.visible = side == "R" or _fp_armory != null or bool(pose.get("show_left_hand", true))
 			var curl: float = curl_delta if side == grip_side else 0.0
 			var curl_sign: float = 1.0 if side == "R" else -1.0
 			var rotations := {
@@ -2549,7 +2819,7 @@ func _apply_fp_hand_pose(pose_name: String, curl_delta: float = 0.0) -> void:
 	if fa_l2 != null and is_instance_valid(fa_l2):
 		var base_l: Vector3 = _fp_hands_bones.get("forearm.L_base_pos", fa_l2.position) as Vector3
 		fa_l2.position = base_l + l_off
-		fa_l2.visible = bool(pose.get("show_left_hand", true))
+		fa_l2.visible = _fp_armory != null or bool(pose.get("show_left_hand", true))
 
 	var wr_r2: Node3D = _fp_hands_bones.get("wrist.R", null) as Node3D
 	if wr_r2 != null and is_instance_valid(wr_r2):
@@ -3344,11 +3614,22 @@ func _apply_viewmodel_transform_now() -> void:
 	var sprint_pos := Vector3(-0.022, -0.052, 0.018) * _fp_sprint_blend
 	var sprint_rot := Vector3(deg_to_rad(-10.0), deg_to_rad(14.0), deg_to_rad(10.0)) * _fp_sprint_blend
 
-	_fp_viewmodel_rig.position = _fp_rest_pos + bob_pos + sway_pos + breath_pos + sprint_pos + act_pos
 	var sway_rot := Vector3(_fp_look_sway.y * 2.0, _fp_look_sway.x * 2.4, -_walk_bob_offset_x * 1.2) if _fp_viewmodel_bob_enabled else Vector3.ZERO
-	_fp_viewmodel_rig.rotation = act_rot + sprint_rot + sway_rot
+	_fp_viewmodel_rig.position = _fp_rest_pos + bob_pos + sway_pos + breath_pos + sprint_pos
+	_fp_viewmodel_rig.rotation = sprint_rot + sway_rot
+	if _fp_armory == null:
+		_fp_viewmodel_rig.position += act_pos
+		_fp_viewmodel_rig.rotation += act_rot
 	_apply_fp_hand_pose(_fp_active_hand_pose, curl_delta)
-	_update_fp_grip_anchor()
+	if _fp_armory == null:
+		_update_fp_grip_anchor()
+	else:
+		var near := camera.near if camera != null else 0.05
+		_fp_armory.apply_pose(act_pos, act_rot, _fp_action_kind, _fp_action_elapsed, _fp_camera_space_transform(_fp_viewmodel_rig), near)
+		var hand_contact := FpGrip.arm_contact(_fp_armory.hand_bindings.get(_fp_armory.primary_side, {}))
+		var anchor: Node3D = _fp_grip_binding["anchor"]
+		if hand_contact.is_finite():
+			anchor.position = hand_contact
 
 
 func _unhandled_input(event: InputEvent) -> void:

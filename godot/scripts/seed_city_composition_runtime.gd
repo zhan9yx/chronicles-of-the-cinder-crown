@@ -217,6 +217,8 @@ var _citadel_structural_support: Dictionary = {}
 var _citadel_scale_audit: Dictionary = {}
 var _arcade_plinth_audit: Dictionary = {}
 var _district_hlod_index: Dictionary = {}
+var _district_hlod_keys: Array = []
+var _district_cull_rows: Dictionary = {}
 var _last_district_cull_report: Dictionary = {}
 var _mounted_anchor_ids: Dictionary = {}
 var _last_cull_camera_pos: Vector3 = Vector3(-324.0, 34.0, -468.0)
@@ -845,7 +847,7 @@ func mount_visual_site(
 	# 7. Apply tier visual policy, district culling / HLOD, and integrity audit
 	_visual_budget.set_quality_tier(_quality_tier)
 	var cam_pos: Vector3 = settings.get("camera_pos", Vector3(-184.0, 60.12, -584.0)) as Vector3
-	_last_district_cull_report = update_district_culling_and_hlod(cam_pos, _quality_tier)
+	update_district_culling_and_hlod(cam_pos, _quality_tier, false)
 
 	_active_site_revision = site_rev
 	_mounted = true
@@ -935,6 +937,8 @@ func _retire_active_visual_site_internal(revision: int, record_revision: bool) -
 
 	_mounted_anchor_ids.clear()
 	_district_hlod_index.clear()
+	_district_hlod_keys.clear()
+	_district_cull_rows.clear()
 	_arcade_cull_records.clear()
 	_infrastructure_cull_records.clear()
 	_last_district_cull_report.clear()
@@ -1974,6 +1978,8 @@ func _resolve_citadel_uniform_segments(
 
 func _build_district_hlod_index() -> void:
 	_district_hlod_index.clear()
+	_district_hlod_keys.clear()
+	_district_cull_rows.clear()
 	_arcade_cull_records.clear()
 	_infrastructure_cull_records.clear()
 	if _city_patch == null or not is_instance_valid(_city_patch):
@@ -2053,6 +2059,11 @@ func _build_district_hlod_index() -> void:
 			}],
 			"multimeshes": cit_mmis,
 		}
+
+	_district_hlod_keys = _district_hlod_index.keys()
+	_district_hlod_keys.sort()
+	for district_id: String in _district_hlod_keys:
+		_district_cull_rows[district_id] = {"district_id": district_id}
 
 	# Index VaultedArcades runs for distance-based trim culling & shadow culling
 	var arcades_group: Node3D = _city_patch.get_node_or_null("VaultedArcades") as Node3D
@@ -2196,7 +2207,8 @@ static func _estimate_mesh_tris_fast(mesh: Mesh) -> int:
 ## Never modifies colliders, building positions, foundations, or composition invariants.
 func update_district_culling_and_hlod(
 	camera_pos: Vector3,
-	quality_tier: String = ""
+	quality_tier: String = "",
+	include_report: bool = true
 ) -> Dictionary:
 	_last_cull_camera_pos = camera_pos
 	var eff_tier: String = SeedVisualBudget.normalize_quality_tier(quality_tier if not quality_tier.is_empty() else _quality_tier)
@@ -2215,8 +2227,8 @@ func update_district_culling_and_hlod(
 	var plinth_vis_m: float = float(policy.get("plinth_vis_end_m", 380.0))
 	var plinth_shadow_m: float = float(policy.get("plinth_shadow_distance_m", 130.0))
 	var cit_far_lod_tier: int = int(policy.get("citadel_far_lod_tier", 2))
+	var lod3_dist_m: float = maxf(d1 * 1.65, 360.0) if eff_tier == "High" else d1 * 1.55
 
-	var districts_out: Dictionary = {}
 	var visible_districts: int = 0
 	var culled_districts: int = 0
 	var hlod_counts: Dictionary = {"LOD0": 0, "LOD1": 0, "LOD2": 0, "CULLED": 0}
@@ -2227,10 +2239,7 @@ func update_district_culling_and_hlod(
 	var swapped_batches: int = 0
 	var shadow_culled_batches: int = 0
 
-	var dkeys: Array = _district_hlod_index.keys()
-	dkeys.sort()
-	for dk_v: Variant in dkeys:
-		var dk: String = str(dk_v)
+	for dk: String in _district_hlod_keys:
 		var drec: Dictionary = _district_hlod_index[dk] as Dictionary
 		var aabb: AABB = drec["aabb"] as AABB
 		var sky_prot: bool = bool(drec.get("skyline_protected", false))
@@ -2263,7 +2272,6 @@ func update_district_culling_and_hlod(
 
 			var target_lod: int = 2
 			var blk_band: String = "CULLED"
-			var lod3_dist_m: float = maxf(d1 * 1.65, 360.0) if eff_tier == "High" else (d1 * 1.55)
 			if blk_vis:
 				if blk_dist_m <= d0:
 					target_lod = 0
@@ -2292,7 +2300,10 @@ func update_district_culling_and_hlod(
 			for mr_v: Variant in mmi_records:
 				var mr: Dictionary = mr_v as Dictionary
 				var mmi: MultiMeshInstance3D = mr.get("mmi", null) as MultiMeshInstance3D
-				if mmi == null or not is_instance_valid(mmi) or mmi.multimesh == null:
+				if not is_instance_valid(mmi):
+					continue
+				var multimesh: MultiMesh = mmi.multimesh
+				if multimesh == null:
 					continue
 				dist_mmis_count += 1
 				var is_minor: bool = bool(mr.get("is_minor_subpart", false))
@@ -2313,8 +2324,8 @@ func update_district_culling_and_hlod(
 					target_mesh = mr["lod3"] as Mesh
 					active_tris = int(mr["tris3"])
 
-				if target_mesh != null and mmi.multimesh.mesh != target_mesh:
-					mmi.multimesh.mesh = target_mesh
+				if target_mesh != null and multimesh.mesh != target_mesh:
+					multimesh.mesh = target_mesh
 					swapped_batches += 1
 
 				var want_shadow: bool = false
@@ -2324,21 +2335,19 @@ func update_district_culling_and_hlod(
 					else:
 						want_shadow = (blk_dist_m <= district_shadow_m) and (not is_minor)
 
-				mmi.visible = mmi_vis
-				mmi.visibility_range_begin = 0.0
-				mmi.visibility_range_end = detail_trim_cull_m if (is_minor and not sky_prot) else eff_cull
-				mmi.cast_shadow = (
-					GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-					if want_shadow
-					else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				)
-				mmi.set_meta("active_hlod_band", blk_band if mmi_vis else "CULLED")
-				mmi.set_meta("district_distance_m", snappedf(blk_dist_m, 0.01))
+				var vis_end: float = detail_trim_cull_m if is_minor and not sky_prot else eff_cull
+				_apply_geometry_cull(mmi, mmi_vis, vis_end, want_shadow)
+				var active_band: String = blk_band if mmi_vis else "CULLED"
+				if mmi.get_meta(&"active_hlod_band", "") != active_band:
+					mmi.set_meta(&"active_hlod_band", active_band)
+				var distance_m: float = snappedf(blk_dist_m, 0.01)
+				if mmi.get_meta(&"district_distance_m", -1.0) != distance_m:
+					mmi.set_meta(&"district_distance_m", distance_m)
 
 				if not want_shadow:
 					shadow_culled_batches += 1
 				if mmi_vis:
-					var inst_cnt: int = mmi.multimesh.instance_count
+					var inst_cnt: int = multimesh.instance_count
 					var batch_tris: int = active_tris * inst_cnt
 					total_vis_tris += batch_tris
 					total_vis_dc += 1
@@ -2346,15 +2355,13 @@ func update_district_culling_and_hlod(
 						total_sh_tris += batch_tris
 						total_sh_dc += 1
 
-		districts_out[dk] = {
-			"district_id": dk,
-			"distance_m": snappedf(dist_m, 0.01),
-			"cull_distance_m": eff_cull,
-			"skyline_protected": sky_prot,
-			"hlod_band": hlod_band,
-			"visible": is_vis,
-			"multimesh_count": dist_mmis_count,
-		}
+		var district_row: Dictionary = _district_cull_rows[dk]
+		district_row["distance_m"] = snappedf(dist_m, 0.01)
+		district_row["cull_distance_m"] = eff_cull
+		district_row["skyline_protected"] = sky_prot
+		district_row["hlod_band"] = hlod_band
+		district_row["visible"] = is_vis
+		district_row["multimesh_count"] = dist_mmis_count
 
 	# Apply real distance + role culling & shadow culling to VaultedArcades runs
 	for arc_rec: Dictionary in _arcade_cull_records:
@@ -2384,14 +2391,7 @@ func update_district_culling_and_hlod(
 				want_shadow = (arc_dist_m <= district_shadow_m)
 
 			var m_vis: bool = arc_dist_m <= vis_end
-			mi.visible = m_vis
-			mi.visibility_range_begin = 0.0
-			mi.visibility_range_end = vis_end
-			mi.cast_shadow = (
-				GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-				if (m_vis and want_shadow)
-				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			)
+			_apply_geometry_cull(mi, m_vis, vis_end, m_vis and want_shadow)
 			if m_vis:
 				total_vis_tris += m_tris
 				total_vis_dc += 1
@@ -2421,14 +2421,7 @@ func update_district_culling_and_hlod(
 
 		var m_vis: bool = inf_dist_m <= vis_end
 		var want_shadow: bool = m_vis and (inf_dist_m <= sh_dist)
-		mi.visible = m_vis
-		mi.visibility_range_begin = 0.0
-		mi.visibility_range_end = vis_end
-		mi.cast_shadow = (
-			GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			if want_shadow
-			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		)
+		_apply_geometry_cull(mi, m_vis, vis_end, want_shadow)
 		if m_vis:
 			total_vis_tris += m_tris
 			total_vis_dc += 1
@@ -2443,7 +2436,7 @@ func update_district_culling_and_hlod(
 		total_sh_dc
 	)
 
-	var report: Dictionary = {
+	_last_district_cull_report = {
 		"ok": true,
 		"quality_tier": eff_tier,
 		"district_cull_distance_m": cull_dist_m,
@@ -2451,7 +2444,7 @@ func update_district_culling_and_hlod(
 		"district_shadow_distance_m": district_shadow_m,
 		"citadel_shadow_distance_m": citadel_shadow_m,
 		"hlod_thresholds_m": [d0, d1, d2],
-		"district_count": dkeys.size(),
+		"district_count": _district_hlod_keys.size(),
 		"visible_district_count": visible_districts,
 		"culled_district_count": culled_districts,
 		"hlod_counts": hlod_counts,
@@ -2461,10 +2454,21 @@ func update_district_culling_and_hlod(
 		"shadow_triangles": total_sh_tris,
 		"visible_draw_calls": total_vis_dc,
 		"shadow_draw_calls": total_sh_dc,
-		"districts": districts_out,
+		"districts": _district_cull_rows,
 	}
-	_last_district_cull_report = report
-	return report.duplicate(true)
+	return _last_district_cull_report.duplicate(true) if include_report else {}
+
+
+static func _apply_geometry_cull(instance: GeometryInstance3D, visible_now: bool, range_end: float, casts_shadow: bool) -> void:
+	var shadow := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if casts_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if instance.visible != visible_now:
+		instance.visible = visible_now
+	if instance.visibility_range_begin != 0.0:
+		instance.visibility_range_begin = 0.0
+	if instance.visibility_range_end != range_end:
+		instance.visibility_range_end = range_end
+	if instance.cast_shadow != shadow:
+		instance.cast_shadow = shadow
 
 
 ## Live audit of mounted visual site for duplicate anchors, duplicate entities, floating proxies,

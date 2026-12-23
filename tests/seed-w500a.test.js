@@ -14,6 +14,28 @@ import { entry as deer } from '../src/content/packs/fauna/creature_families_wild
 import { jawAngle } from '../src/core/creature_motion/CreatureActions.js';
 import { motionDNA } from '../src/core/creature_motion/CreatureMotionDNA.js';
 import { evaluateCreatureHandle } from '../scripts/engineering/check-motion-quality.mjs';
+import { RACES_CLASSES_PART1_CONFIGS } from '../src/content/packs/races_classes/mastercraftPart1.js';
+import { RACES_CLASSES_PART2_CONFIGS } from '../src/content/packs/races_classes/mastercraftPart2.js';
+
+// Wave 7 replaced the default preview mesh with the modular body. Verify
+// its bind skeleton too, then exercise the original articulated W500A rig
+// for the same ID. Only the latter implements the legacy animate API.
+function buildMotionFixture(entry, options) {
+  const current = entry.buildVisual(options);
+  if (!entry.id.startsWith('c2_rc_race_')) return current;
+  try {
+    assert.equal(current.assetId, entry.id);
+    assert.equal(Object.keys(current.bones).length, 25, entry.id);
+    for (const id of ['pelvis', 'forearm.R', 'hand.R', 'foot.L', 'foot.R']) {
+      assert.ok(current.bones[id].pos.every(Number.isFinite), entry.id + ' ' + id);
+    }
+  } finally {
+    current.dispose();
+  }
+  const rig = RACES_CLASSES_PART1_CONFIGS[entry.id] ?? RACES_CLASSES_PART2_CONFIGS[entry.id];
+  assert.ok(rig, entry.id);
+  return rig.build(entry.id, options);
+}
 
 const AFFECTED_18_HUMANOID_IDS = [
   'c2_rc_race_astral_bladekin',
@@ -147,7 +169,7 @@ test('W500A Fix 4: Morningstar human keeps natural run elbow flexion and armed p
   const { packId: p30, targetId: t30 } = batch.annotations[29];
   const pack30 = await readDescriptor(selectSources(packSources(), p30)[0]);
   const e30 = pack30.entries.find((e) => e.id === t30);
-  const h30 = e30.buildVisual({ lodLevel: 0, availableActions: e30.availableActions, motionProfile: e30.motionProfile });
+  const h30 = buildMotionFixture(e30, { lodLevel: 0, availableActions: e30.availableActions, motionProfile: e30.motionProfile });
 
   const { packId: p31, targetId: t31 } = batch.annotations[30];
   const pack31 = await readDescriptor(selectSources(packSources(), p31)[0]);
@@ -184,7 +206,7 @@ test('W500A Fix 5: all 18 upright humanoid races and hero bodies pass attack_sca
   for (const id of AFFECTED_18_HUMANOID_IDS) {
     const entry = byId.get(id);
     assert.ok(entry, `catalog entry ${id} must exist`);
-    const h = entry.buildVisual({ lodLevel: 0, instanceId: `w500a_${id}` });
+    const h = buildMotionFixture(entry, { lodLevel: 0, instanceId: `w500a_${id}` });
     try {
       const res = evaluateCreatureHandle(id, h);
       const overflows = res.issues.filter((i) => i.rule === 'attack_scale_overflow');

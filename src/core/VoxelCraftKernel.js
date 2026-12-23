@@ -1193,6 +1193,23 @@ export class VoxelCraftGrid {
   }
 }
 
+// Observe only the handle actually returned by a synchronous offline builder.
+// Wrappers may spread the handle, but retain its object3D. Never retain grids
+// in the live gallery or conflate a nested accessory with the exported root.
+let exportGrids;
+export function inspectBuiltGrid(build, inspect) {
+  const previous = exportGrids;
+  exportGrids = new WeakMap();
+  try {
+    const handle = build();
+    const grid = exportGrids.get(handle?.object3D);
+    if (grid) inspect(grid);
+    return handle;
+  } finally {
+    exportGrids = previous;
+  }
+}
+
 /**
  * Convenience helper turning a VoxelCraftGrid directly into a contract-compliant
  * BuiltAssetHandle (supporting lodLevel 0/1/2 + idempotent dispose).
@@ -1233,6 +1250,7 @@ export function buildCraftAssetHandle(assetId, grid, options = {}) {
     },
   };
 
+  exportGrids?.set(object3D, grid);
   return {
     assetId,
     craftTier: 'v2_sculpted',

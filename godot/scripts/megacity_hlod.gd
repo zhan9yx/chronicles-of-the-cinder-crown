@@ -64,6 +64,7 @@ const TIER_IMPOSTOR: int = 3
 @export var auto_update_active_camera: bool = true
 
 var _cell_states: Dictionary = {}
+const READY_CELL: Dictionary = {"ready": true}
 var _entries: Array[Dictionary] = []
 var _registered_ids: Dictionary = {}
 var _last_stats: Dictionary = {
@@ -207,36 +208,22 @@ func _ring_from_projected_error(projected_error: float) -> int:
 	return MAX_RING_INDEX
 
 
-func _apply_hysteresis(current_ring: int, distance: float, projected_error: float) -> Dictionary:
-	var clamped_current: int = clampi(current_ring, 0, MAX_RING_INDEX)
-	var dist_ring: int = _ring_from_distance(distance)
-	var err_ring: int = _ring_from_projected_error(projected_error)
-	var raw_target: int = mini(dist_ring, err_ring)
-	var held: bool = false
-	var target: int = raw_target
-
-	if raw_target > clamped_current:
+func _apply_hysteresis(current_ring: int, raw_target: int, distance: float, projected_error: float) -> int:
+	if raw_target > current_ring:
 		# Demoting to a coarser ring requires clearing the upper hysteresis band (+10%).
-		var upper_bound_idx: int = mini(clamped_current, RING_DISTANCES_M.size() - 1)
+		var upper_bound_idx: int = mini(current_ring, RING_DISTANCES_M.size() - 1)
 		var demote_dist: float = RING_DISTANCES_M[upper_bound_idx] * (1.0 + HYSTERESIS_RATIO)
 		var demote_err: float = RING_ERROR_THRESHOLDS_PX[upper_bound_idx] * (1.0 - HYSTERESIS_RATIO)
 		if distance <= demote_dist or projected_error >= demote_err:
-			target = clamped_current
-			held = true
-	elif raw_target < clamped_current:
+			return current_ring
+	elif raw_target < current_ring:
 		# Promoting to a finer ring requires clearing the lower hysteresis band (-10%).
-		var lower_bound_idx: int = maxi(0, clamped_current - 1)
+		var lower_bound_idx: int = maxi(0, current_ring - 1)
 		var promote_dist: float = RING_DISTANCES_M[lower_bound_idx] * (1.0 - HYSTERESIS_RATIO)
 		var promote_err: float = RING_ERROR_THRESHOLDS_PX[lower_bound_idx] * (1.0 + HYSTERESIS_RATIO)
 		if distance >= promote_dist and projected_error <= promote_err:
-			target = clamped_current
-			held = true
-
-	return {
-		"raw_target": raw_target,
-		"desired_ring": target,
-		"hysteresis_held": held,
-	}
+			return current_ring
+	return raw_target
 
 
 func _compute_prewarm_ring(active_ring: int, desired_ring: int, distance: float) -> int:
@@ -266,38 +253,42 @@ func _is_ring_ready(residency: Dictionary, ring_idx: int) -> bool:
 
 
 func choose_ring(projected_error: float, distance: float, residency: Dictionary) -> Dictionary:
-	var safe_res: Dictionary = residency if residency is Dictionary else {}
-	var cell_id: String = str(safe_res.get("cell_id", "default"))
-	var skyline_protected: bool = bool(safe_res.get("skyline_protected", false))
-	var occluded: bool = false if skyline_protected else bool(safe_res.get("occluded", false))
+	var cell_id: String = str(residency.get("cell_id", "default"))
+	return _update_ring_state(projected_error, distance, cell_id, residency).duplicate()
+
+
+func update_ready_ring(projected_error: float, distance: float, cell_id: String) -> int:
+	return int(_update_ring_state(projected_error, distance, cell_id, READY_CELL)["active_ring"])
+
+
+func _update_ring_state(projected_error: float, distance: float, cell_id: String, residency: Dictionary) -> Dictionary:
+	var skyline_protected: bool = bool(residency.get("skyline_protected", false))
+	var occluded: bool = false if skyline_protected else bool(residency.get("occluded", false))
 	var d: float = maxf(0.0, distance)
 	var err: float = maxf(0.0, projected_error)
 
-	var has_prev: bool = _cell_states.has(cell_id) or safe_res.has("current_ring")
+	var state: Dictionary = _cell_states[cell_id] if _cell_states.has(cell_id) else {}
+	var has_prev: bool = not state.is_empty() or residency.has("current_ring")
+	var raw_target: int = mini(_ring_from_distance(d), _ring_from_projected_error(err))
 	var active_ring: int = 0
 	var last_committed_ring: int = -1
-	if safe_res.has("current_ring"):
-		active_ring = clampi(int(safe_res["current_ring"]), 0, MAX_RING_INDEX)
+	if residency.has("current_ring"):
+		active_ring = clampi(int(residency["current_ring"]), 0, MAX_RING_INDEX)
 		last_committed_ring = active_ring
-	elif _cell_states.has(cell_id):
-		var prev: Dictionary = _cell_states[cell_id]
-		active_ring = clampi(int(prev.get("active_ring", 0)), 0, MAX_RING_INDEX)
-		last_committed_ring = int(prev.get("last_committed_ring", active_ring))
+	elif has_prev:
+		active_ring = int(state["active_ring"])
+		last_committed_ring = int(state["last_committed_ring"])
 	else:
-		active_ring = mini(_ring_from_distance(d), _ring_from_projected_error(err))
+		active_ring = raw_target
 		last_committed_ring = active_ring
 
-	var hyst: Dictionary = _apply_hysteresis(active_ring, d, err)
-	var desired_ring: int = int(hyst["desired_ring"])
-	var hysteresis_held: bool = bool(hyst["hysteresis_held"])
-	if not has_prev:
-		desired_ring = active_ring
-		hysteresis_held = false
+	var desired_ring: int = _apply_hysteresis(active_ring, raw_target, d, err)
+	var hysteresis_held: bool = desired_ring != raw_target
 	if skyline_protected:
 		active_ring = mini(active_ring, 3)
 		desired_ring = mini(desired_ring, 3)
 
-	var target_ready: bool = _is_ring_ready(safe_res, desired_ring)
+	var target_ready: bool = _is_ring_ready(residency, desired_ring)
 	var swapped: bool = false
 	var pending_ring: int = active_ring
 	var stale_flash: bool = false
@@ -319,25 +310,23 @@ func choose_ring(projected_error: float, distance: float, residency: Dictionary)
 	var prewarm_ring: int = _compute_prewarm_ring(active_ring, desired_ring, d)
 	var visible: bool = not occluded
 
-	var state: Dictionary = {
-		"cell_id": cell_id,
-		"active_ring": active_ring,
-		"active_ring_name": RING_NAMES[active_ring],
-		"desired_ring": desired_ring,
-		"pending_ring": pending_ring,
-		"prewarm_ring": prewarm_ring,
-		"last_committed_ring": last_committed_ring,
-		"swapped": swapped,
-		"ready": target_ready,
-		"occluded": occluded,
-		"visible": visible,
-		"hysteresis_held": hysteresis_held,
-		"ghost_count": 0,
-		"stale_flash": stale_flash,
-		"projected_error": err,
-		"distance": d,
-	}
-	_cell_states[cell_id] = state.duplicate(true)
+	state["cell_id"] = cell_id
+	state["active_ring"] = active_ring
+	state["active_ring_name"] = RING_NAMES[active_ring]
+	state["desired_ring"] = desired_ring
+	state["pending_ring"] = pending_ring
+	state["prewarm_ring"] = prewarm_ring
+	state["last_committed_ring"] = last_committed_ring
+	state["swapped"] = swapped
+	state["ready"] = target_ready
+	state["occluded"] = occluded
+	state["visible"] = visible
+	state["hysteresis_held"] = hysteresis_held
+	state["ghost_count"] = 0
+	state["stale_flash"] = stale_flash
+	state["projected_error"] = err
+	state["distance"] = d
+	_cell_states[cell_id] = state
 	return state
 
 
@@ -508,7 +497,7 @@ func clear_buildings() -> void:
 
 
 func update_for_camera(cam_pos: Vector3) -> void:
-	var valid_entries: Array[Dictionary] = []
+	var valid_count: int = 0
 	var count_lod0: int = 0
 	var count_lod1: int = 0
 	var count_lod2: int = 0
@@ -516,7 +505,8 @@ func update_for_camera(cam_pos: Vector3) -> void:
 	var count_skyline_total: int = 0
 	var count_skyline_visible: int = 0
 
-	for entry: Dictionary in _entries:
+	for index: int in range(_entries.size()):
+		var entry: Dictionary = _entries[index]
 		var node_obj: Variant = entry["node"]
 		if node_obj == null or not is_instance_valid(node_obj):
 			_registered_ids.erase(int(entry["id"]))
@@ -556,19 +546,23 @@ func update_for_camera(cam_pos: Vector3) -> void:
 			if bnode.visible:
 				count_skyline_visible += 1
 
-		valid_entries.append(entry)
+		if valid_count != index:
+			_entries[valid_count] = entry
+		valid_count += 1
 
-	_entries = valid_entries
-	_last_stats = {
-		"total": _entries.size(),
-		"lod0": count_lod0,
-		"lod1": count_lod1,
-		"lod2": count_lod2,
-		"impostor": count_impostor,
-		"skyline_protected_total": count_skyline_total,
-		"skyline_protected_visible": count_skyline_visible,
-		"thresholds_m": [lod0_max_distance, lod1_max_distance, lod2_max_distance],
-	}
+	if valid_count != _entries.size():
+		_entries.resize(valid_count)
+	_last_stats["total"] = valid_count
+	_last_stats["lod0"] = count_lod0
+	_last_stats["lod1"] = count_lod1
+	_last_stats["lod2"] = count_lod2
+	_last_stats["impostor"] = count_impostor
+	_last_stats["skyline_protected_total"] = count_skyline_total
+	_last_stats["skyline_protected_visible"] = count_skyline_visible
+	var thresholds: Array = _last_stats["thresholds_m"]
+	thresholds[0] = lod0_max_distance
+	thresholds[1] = lod1_max_distance
+	thresholds[2] = lod2_max_distance
 
 
 func get_lod_stats() -> Dictionary:

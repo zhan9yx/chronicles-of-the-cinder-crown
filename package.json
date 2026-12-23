@@ -51,6 +51,7 @@
     "net:four-client": "node scripts/network/four-client.mjs --clients 4 --latency-ms 100 --loss 0.02",
     "perf:bench-world": "node scripts/perf/baseline-world-bench.mjs",
     "godot:build-registry": "node scripts/export/build-full-catalog-registry.mjs",
+    "godot:bake-round5": "node scripts/export/bake-round5.mjs",
     "godot:bake-all": "node scripts/export/bake-catalog.mjs --bake-all --resume",
     "godot:bake-rich-world": "node scripts/export/bake-rich-world.mjs --resume"
   },

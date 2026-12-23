@@ -85,7 +85,7 @@ export function axialProfile(sections) {
     const b = slope(s, next, k);
     return a * b > 0 ? 2 * a * b / (a + b) : 0;
   }));
-  return (z) => {
+  const sample = (z) => {
     if (z < sections[0][0] || z > sections.at(-1)[0]) throw RangeError('Outside body sections');
     let i = 0;
     while (z > sections[i + 1][0]) i++;
@@ -97,6 +97,9 @@ export function axialProfile(sections) {
     return [1, 2, 3].map((k) => a[k] * u * u * (1 + 2 * t) + b[k] * t * t * (1 + 2 * u) +
       span * u * t * (u * tangents[i][k - 1] - t * tangents[i + 1][k - 1]));
   };
+  sample.zMin = sections[0][0];
+  sample.zMax = sections.at(-1)[0];
+  return sample;
 }
 
 /** A bounded local grid per bone with common coordinates for all sculpt callbacks. */
@@ -110,18 +113,24 @@ export function sculptor({ bone }) {
       const point = (x, y, z, color, mat) => (
         mat !== undefined ? g.set(x - a, y - b, z - c, color, mat) : g.set(x - a, y - b, z - c, color)
       );
+      point.clipBounds = { lo, hi };
       const rod = (nodes, color, mat) => g.sculptTaperedSpine(
         nodes.map(([x, y, z, r]) => ({ x: x - a, y: y - b, z: z - c, r })),
         mat !== undefined ? { color, matKey: mat, stepsPerSeg: 44 } : { color, stepsPerSeg: 44 }
       );
-      function loft(profile, start, end, shade) {
+      function loft(profile, start, end, shade, opts = {}) {
+        // OralSculpt and older pack callbacks expect the exact authored interval.
+        if (opts.capStart || opts.capEnd) {
+          return loftAnatomical(point, profile, start, end,
+            (x, y, z, v, u, info) => shade(x, y, z, v, u, info.depthBottom), opts);
+        }
         for (let z = start; z <= end; z++) {
           const [cy, rx, ry] = profile(z);
           for (let x = -Math.floor(rx); x <= rx; x++) {
             const dy = ry * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
             for (let y = Math.ceil(cy - dy); y <= cy + dy; y++) {
               const color = shade(x, y, z, (y - cy) / ry, x / rx, y - (cy - dy));
-              if (color != null) point(x, y, z, color);
+              if (color != null && !(opts.onlyEmpty && g.isSolid(x - a, y - b, z - c))) point(x, y, z, color);
             }
           }
         }
@@ -136,16 +145,19 @@ export function sculptor({ bone }) {
 export function loftSocketPlug(profile, zPivot, dir, bend, lodStep = 3) {
   const [, rx, ry] = profile(zPivot);
   const radius = Math.max(rx, ry);
-  if (Math.abs(dir) !== 1 || !(bend > 0 && bend < Math.PI / 2)) throw RangeError('Invalid socket');
+  if (Math.abs(dir) !== 1 || !(bend > 0 && bend < Math.PI / 2) || !Number.isInteger(lodStep) || lodStep < 1) {
+    throw RangeError('Invalid socket');
+  }
   const length = Math.ceil(radius * Math.tan(bend)) + lodStep;
   const end = zPivot + dir * length;
   const plug = (z) => {
-    // Coarse internal rings share faces along the axis, with no per-cell noise.
+    // LOD determines reach, never the centreline sampling rate. A stepped core
+    // pokes through the skin on the inside of a bend, especially on rising necks.
     const run = Math.abs(z - zPivot);
-    const depth = Math.min(length, 1 + Math.floor((run - 1) / lodStep) * lodStep);
-    const [cy, w, h] = profile(zPivot + dir * depth);
-    const t = depth / length;
-    const inset = (1 - 1.5 / Math.max(5, radius)) * Math.sqrt(1 - 0.72 * t * t);
+    const [cy, w, h] = profile(Math.max(profile.zMin ?? -Infinity, Math.min(z, profile.zMax ?? Infinity)));
+    const t = run / length;
+    // Ease into the inset from a nearly full root, retaining the same tip and bend allowance.
+    const inset = (1 - 1.5 * t / Math.max(5, radius)) * Math.sqrt(1 - 0.72 * t * t);
     return [cy, Math.min(w, rx) * inset, Math.min(h, ry) * inset];
   };
   return {
@@ -153,7 +165,8 @@ export function loftSocketPlug(profile, zPivot, dir, bend, lodStep = 3) {
     from: Math.min(zPivot, end),
     to: Math.max(zPivot, end),
     draw(loft, color) {
-      loft(plug, Math.min(zPivot + dir, end), Math.max(zPivot + dir, end), typeof color === 'function' ? color : () => color);
+      loft(plug, Math.min(zPivot + dir, end), Math.max(zPivot + dir, end),
+        typeof color === 'function' ? color : () => color, { capStart: false, capEnd: false, onlyEmpty: true });
     },
   };
 }
@@ -184,32 +197,77 @@ function toSectionRecord(rawSec, z) {
   return rawSec;
 }
 
+function finiteRelief(value) {
+  return Number.isFinite(value) ? value : 0;
+}
+
+// Fit the dome into the bone's spare grid cells. Merely clipping a full dome
+// at the grid boundary would expose a second broad, planar cut there.
+function axialCap(profile, z, style, room) {
+  if (style === false || style === 'flat' || room < 1) return null;
+  const sec = toSectionRecord(profile(z), z);
+  const ry = ((sec.ryTop ?? sec.ry) + (sec.ryBot ?? sec.ry)) / 2;
+  const factor = style === 'dome' ? 1.15 : style === 'bevel' ? 0.65 : 1;
+  const radius = Math.min(0.85 * Math.min(sec.rx, ry), (room + 0.25) / factor);
+  return { style, radius, sec, length: Math.floor(radius * factor) };
+}
+
+function scaledSection(sec, scale, adjacent) {
+  // On a divided profile follow the neighbouring bone's actual centreline.
+  // Do not let a rounded joint balloon past a narrower neighbouring section.
+  const out = {
+    ...sec, cy: adjacent.cy,
+    rx: Math.min(sec.rx, adjacent.rx) * scale,
+    ryTop: Math.min(sec.ryTop ?? sec.ry, adjacent.ryTop ?? adjacent.ry) * scale,
+    ryBot: Math.min(sec.ryBot ?? sec.ry, adjacent.ryBot ?? adjacent.ry) * scale,
+  };
+  if (sec.ry != null) out.ry = sec.ry * scale;
+  if (sec.rxPos != null) out.rxPos = sec.rxPos * scale;
+  if (sec.rxNeg != null) out.rxNeg = sec.rxNeg * scale;
+  return out;
+}
+
 /**
  * Non-elliptical anatomical torso/pelvis loft using asymmetric superellipse cross-sections.
  * `shadeFn(x, y, z, vNorm, uNorm, info)` returns hex color, `{ color, mat }`, or `null`
  * (a static color value is also accepted).
  * Optional `opts.relief(x, y, z, sec)` returns voxel radial offset or `{ disp, tuftVal }`.
  * Optional `opts.landmarks`: array of `{ x, y, z, rx, ry, rz, weight, mirror? }`.
+ * `capStart` / `capEnd` follow the input direction. Both default to rounded
+ * ends (true / 'hemisphere'), with 'dome', 'bevel' or false / 'flat' overrides.
+ * The authored slices stay intact. Cap callbacks use the endpoint's profile Z
+ * because pack shaders can sample the same strict, finite axial profile again.
  */
 export function loftAnatomical(pointFn, profile, startZ, endZ, shadeFn, opts = {}) {
-  let z0 = Math.ceil(Math.min(startZ, endZ));
-  let z1 = Math.floor(Math.max(startZ, endZ));
-  const clipBounds = opts.clipBounds ?? null;
-  if (clipBounds) {
-    z0 = Math.max(z0, clipBounds.lo[2]);
-    z1 = Math.min(z1, clipBounds.hi[2]);
-  }
+  const first = Math.ceil(Math.min(startZ, endZ));
+  const last = Math.floor(Math.max(startZ, endZ));
+  if (first > last) return;
+  const clipBounds = opts.clipBounds ?? pointFn.clipBounds ?? null;
+  const lo = clipBounds?.lo[2] ?? -Infinity;
+  const hi = clipBounds?.hi[2] ?? Infinity;
+  const forward = startZ <= endZ;
+  const low = axialCap(profile, first, forward ? opts.capStart : opts.capEnd, first - lo);
+  const high = axialCap(profile, last, forward ? opts.capEnd : opts.capStart, hi - last);
+  const z0 = Math.max(lo, first - (low?.length ?? 0));
+  const z1 = Math.min(hi, last + (high?.length ?? 0));
   const reliefFn = opts.relief ?? null;
-  const maxPad = Math.ceil(opts.maxReliefPad ?? (reliefFn ? 3.5 : 0.5));
+  const maxPad = Math.ceil(Number.isFinite(opts.maxReliefPad) ? opts.maxReliefPad : (reliefFn ? 3.5 : 0.5));
   const landmarks = opts.landmarks ?? null;
   const isShadeFn = typeof shadeFn === 'function';
 
   for (let z = z0; z <= z1; z++) {
-    const sec = toSectionRecord(profile(z), z);
+    const cap = z < first ? low : z > last ? high : null;
+    const sampleZ = Math.max(first, Math.min(last, z));
+    const scale = cap ? evalEndCapShrink(Math.abs(z - sampleZ), cap.radius, cap.style) : 1;
+    if (scale <= 0) continue;
+    const inProfile = z >= profile.zMin && z <= profile.zMax;
+    const sec = cap
+      ? scaledSection(cap.sec, scale, inProfile ? toSectionRecord(profile(z), z) : cap.sec)
+      : toSectionRecord(profile(z), z);
     let xLo = -Math.ceil(sec.rx * 1.25 + maxPad + 1);
     let xHi = Math.ceil(sec.rx * 1.25 + maxPad + 1);
-    let yLo = Math.floor(sec.cy - sec.ryBot * 1.15 - maxPad - 1);
-    let yHi = Math.ceil(sec.cy + sec.ryTop * 1.15 + maxPad + 1);
+    let yLo = Math.floor(sec.cy - (sec.ryBot ?? sec.ry) * 1.15 - maxPad - 1);
+    let yHi = Math.ceil(sec.cy + (sec.ryTop ?? sec.ry) * 1.15 + maxPad + 1);
     if (clipBounds) {
       xLo = Math.max(xLo, clipBounds.lo[0]);
       xHi = Math.min(xHi, clipBounds.hi[0]);
@@ -223,12 +281,9 @@ export function loftAnatomical(pointFn, profile, startZ, endZ, shadeFn, opts = {
         let disp = 0;
         let tuftVal = 0;
         if (reliefFn) {
-          const rOut = reliefFn(x, y, z, sec);
-          if (typeof rOut === 'number') disp = rOut;
-          else if (rOut) {
-            disp = rOut.disp || 0;
-            tuftVal = rOut.tuftVal || 0;
-          }
+          const rOut = reliefFn(x, y, sampleZ, sec);
+          disp = finiteRelief(typeof rOut === 'number' ? rOut : rOut?.disp);
+          tuftVal = finiteRelief(rOut?.tuftVal);
         }
         if (landmarks) {
           for (let li = 0; li < landmarks.length; li++) {
@@ -240,15 +295,15 @@ export function loftAnatomical(pointFn, profile, startZ, endZ, shadeFn, opts = {
             const d2 = dx * dx + dy * dy + dz * dz;
             if (d2 < 1.0) {
               const bump = (1 - d2) * (1 - d2);
-              disp += bump * lm.weight;
+              disp += bump * finiteRelief(lm.weight);
             }
           }
         }
-        const ev = evalAnatomicalSection(x, vDor, sec, disp);
+        const ev = evalAnatomicalSection(x, vDor, sec, finiteRelief(disp) * scale);
         if (!ev.inside) continue;
 
         const out = isShadeFn
-          ? shadeFn(x, y, z, ev.vNorm, ev.uNorm, {
+          ? shadeFn(x, y, sampleZ, ev.vNorm, ev.uNorm, {
             rho: ev.rho,
             sec,
             tuftVal,
@@ -279,9 +334,9 @@ export function loftAnatomicalPlug(pointFn, profile, zPivot, dir, bendRad, color
   const isColorFn = typeof color === 'function';
 
   for (let z = from; z <= to; z++) {
-    const run = Math.abs(z - zPivot);
-    const depth = Math.min(length, 1 + Math.floor((run - 1) / step) * step);
-    const s = toSectionRecord(profile(zPivot + dir * depth), zPivot + dir * depth);
+    const depth = Math.abs(z - zPivot);
+    const sampleZ = Math.max(profile.zMin ?? -Infinity, Math.min(z, profile.zMax ?? Infinity));
+    const s = toSectionRecord(profile(sampleZ), sampleZ);
     const t = depth / length;
     const plugSec = computeJointCollarSection(sec0, s, t);
     const xBound = Math.ceil(plugSec.rx + 1);
@@ -339,7 +394,7 @@ export function sweepTransportTube(pointFn, controlPoints, shadeFn, opts = {}) {
   });
 
   const reliefFn = opts.relief ?? null;
-  const maxPad = Math.ceil(opts.maxReliefPad ?? (reliefFn ? 3.0 : 0.8));
+  const maxPad = Math.ceil(Number.isFinite(opts.maxReliefPad) ? opts.maxReliefPad : (reliefFn ? 3.0 : 0.8));
   const capStart = opts.capStart !== undefined ? opts.capStart : true;
   const capEnd = opts.capEnd !== undefined ? opts.capEnd : true;
   const startCutPlane = opts.startCutPlane ?? null;
@@ -445,11 +500,8 @@ export function sweepTransportTube(pointFn, controlPoints, shadeFn, opts = {}) {
         let tuftVal = 0;
         if (reliefFn) {
           const rOut = reliefFn(x, y, z, s);
-          if (typeof rOut === 'number') disp = rOut;
-          else if (rOut) {
-            disp = rOut.disp || 0;
-            tuftVal = rOut.tuftVal || 0;
-          }
+          disp = finiteRelief(typeof rOut === 'number' ? rOut : rOut?.disp);
+          tuftVal = finiteRelief(rOut?.tuftVal);
         }
 
         let rxEff = s.rx;
@@ -709,8 +761,13 @@ export function createAnatomicalSculptor(rigHandle) {
       };
       const isSolid = (x, y, z) => g.isSolid(Math.round(x) - ox, Math.round(y) - oy, Math.round(z) - oz);
       const clipBounds = { lo: loInt, hi: hiInt };
-      const loft = (profile, sZ, eZ, shade, opts = {}) => loftAnatomical(point, profile, sZ, eZ, shade, { clipBounds, ...opts });
-      const plug = (profile, zPiv, dir, bend, col, lodStep = 2) => loftAnatomicalPlug(point, profile, zPiv, dir, bend, col, lodStep);
+      const fillPoint = (x, y, z, color, mat) => {
+        if (!isSolid(x, y, z)) point(x, y, z, color, mat);
+      };
+      const loft = (profile, sZ, eZ, shade, opts = {}) =>
+        loftAnatomical(opts.onlyEmpty ? fillPoint : point, profile, sZ, eZ, shade, { clipBounds, ...opts });
+      const plug = (profile, zPiv, dir, bend, col, lodStep = 2) =>
+        loftAnatomicalPlug(fillPoint, profile, zPiv, dir, bend, col, lodStep);
       const sweep = (pts, shade, opts = {}) => sweepTransportTube(point, pts, shade, { clipBounds, ...opts });
       const collar = (sample, dir, bendRad, shade, opts = {}) => sculptTransportJointCollar(point, sample, dir, bendRad, shade, { clipBounds, ...opts });
       const limb = (sts, shade, opts = {}) => sculptQuadrupedLimb(point, sts, shade, { clipBounds, ...opts });

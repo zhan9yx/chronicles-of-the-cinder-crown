@@ -226,7 +226,7 @@ func attach_to_world(
 		var raw_sp: Variant = _world_stream.call("get_district_spawn", "hydro_mill")
 		if raw_sp is Vector3:
 			init_pos = raw_sp as Vector3
-	update_streaming(init_pos, _quality_tier, 0.0)
+	update_streaming(init_pos, _quality_tier, 0.0, false)
 
 	return {
 		"ok": true,
@@ -246,7 +246,7 @@ func set_quality_tier(quality_tier: String) -> String:
 	if _quality_tier != prev_tier:
 		_tier_just_changed = true
 	if _attached and _initialized_pass:
-		update_streaming(_last_camera_pos, _quality_tier, 0.0)
+		update_streaming(_last_camera_pos, _quality_tier, 0.0, false)
 	return _quality_tier
 
 
@@ -432,9 +432,9 @@ func resolve_zone_for_position(world_pos: Vector3) -> String:
 	return best_zone
 
 
-func update_streaming(camera_pos: Vector3, quality_tier: String = "", delta: float = 0.0) -> Dictionary:
+func update_streaming(camera_pos: Vector3, quality_tier: String = "", delta: float = 0.0, include_report: bool = true) -> Dictionary:
 	if not _attached or _world_stream == null or not is_instance_valid(_world_stream):
-		return get_metrics()
+		return get_metrics() if include_report else {}
 
 	var clean_tier: String = quality_tier.strip_edges()
 	var tier_changed: bool = _tier_just_changed
@@ -531,16 +531,15 @@ func update_streaming(camera_pos: Vector3, quality_tier: String = "", delta: flo
 	var skyline_limit_m: float = maxf(_horizon_max_m + HYSTERESIS_BAND_M, SKYLINE_PROTECTED_HORIZON_M)
 
 	for rec: Dictionary in _building_records:
-		var bnode_var: Variant = rec.get("node", null)
-		if bnode_var == null or not is_instance_valid(bnode_var):
+		var bnode_ref: Variant = rec["node"]
+		if not is_instance_valid(bnode_ref):
 			continue
-		var bnode: Node3D = bnode_var as Node3D
-		var zid: String = str(rec.get("zone_id", "Zone C"))
-		var z: Dictionary = _zones.get(zid, {}) as Dictionary
+		var bnode: Node3D = bnode_ref
+		var z: Dictionary = rec["zone"]
 		var z_res: int = int(z.get("residency", RESIDENCY_HORIZON))
-		var is_mon: bool = bool(rec.get("is_monumental", false))
-		var is_skyline: bool = bool(rec.get("is_skyline_protected", false))
-		var bpos: Vector3 = rec.get("pos", bnode.position) as Vector3
+		var is_mon: bool = rec["is_monumental"]
+		var is_skyline: bool = rec["is_skyline_protected"]
+		var bpos: Vector3 = rec["pos"]
 		var dist_3d: float = camera_pos.distance_to(bpos)
 
 		var target_lod: int = -1
@@ -611,15 +610,14 @@ func update_streaming(camera_pos: Vector3, quality_tier: String = "", delta: flo
 	var prop_vis_radius_m: float = _prop_visibility_radius_for_tier(_quality_tier)
 
 	for prec: Dictionary in _prop_records:
-		var pnode_var: Variant = prec.get("node", null)
-		if pnode_var == null or not is_instance_valid(pnode_var):
+		var pnode_ref: Variant = prec["node"]
+		if not is_instance_valid(pnode_ref):
 			continue
-		var pnode: Node3D = pnode_var as Node3D
-		var zid: String = str(prec.get("zone_id", "Zone C"))
-		var z: Dictionary = _zones.get(zid, {}) as Dictionary
+		var pnode: Node3D = pnode_ref
+		var z: Dictionary = prec["zone"]
 		var z_res: int = int(z.get("residency", RESIDENCY_HORIZON))
-		var is_border: bool = bool(prec.get("is_border_transition", false))
-		var ppos: Vector3 = prec.get("pos", pnode.position) as Vector3
+		var is_border: bool = prec["is_border_transition"]
+		var ppos: Vector3 = prec["pos"]
 		var dist_3d: float = camera_pos.distance_to(ppos)
 
 		var want_vis: bool = false
@@ -651,18 +649,18 @@ func update_streaming(camera_pos: Vector3, quality_tier: String = "", delta: flo
 			dc_props += int(prec.get("draw_calls", 1))
 
 	# 4. Apply zone residency to MultiMesh batches (zone-tagged border batches + shared dresser batches)
+	var active_fraction: float = _active_zone_fraction()
 	for mrec: Dictionary in _multimesh_records:
-		var mm_var: Variant = mrec.get("node", null)
-		if mm_var == null or not is_instance_valid(mm_var):
+		var mmi_ref: Variant = mrec["node"]
+		if not is_instance_valid(mmi_ref):
 			continue
-		var mmi: MultiMeshInstance3D = mm_var as MultiMeshInstance3D
-		var zid: String = str(mrec.get("zone_id", ""))
-		var inst_cnt: int = int(mrec.get("instance_count", 0))
-		var is_border_mm: bool = bool(mrec.get("is_border_transition", false))
+		var mmi: MultiMeshInstance3D = mmi_ref
+		var z: Dictionary = mrec["zone"]
+		var inst_cnt: int = mrec["instance_count"]
+		var is_border_mm: bool = mrec["is_border_transition"]
 
 		var want_vis: bool = true
-		if not zid.is_empty() and _zones.has(zid):
-			var z: Dictionary = _zones[zid] as Dictionary
+		if not z.is_empty():
 			var z_res: int = int(z.get("residency", RESIDENCY_HORIZON))
 			if is_border_mm:
 				want_vis = (z_res == RESIDENCY_ACTIVE or z_res == RESIDENCY_ADJACENT)
@@ -677,15 +675,14 @@ func update_streaming(camera_pos: Vector3, quality_tier: String = "", delta: flo
 		else:
 			# Shared whole-city MultiMesh batch (managed by Godot visibility_range_end per tier)
 			if mmi.visible:
-				vis_props += mini(inst_cnt, int(round(float(inst_cnt) * _active_zone_fraction())))
+				vis_props += mini(inst_cnt, roundi(float(inst_cnt) * active_fraction))
 				dc_multimesh += 1
 
 	# 5. Count active animated decorative fixtures in ACTIVE zones
 	var active_fix: int = 0
-	for zid_raw: Variant in _fixture_zone_map.keys():
-		var zid: String = str(zid_raw)
+	for zid: String in _fixture_zone_map:
 		if is_zone_active(zid):
-			active_fix += int(_fixture_zone_map[zid_raw])
+			active_fix += int(_fixture_zone_map[zid])
 
 	var est_draw_calls: int = dc_terrain + dc_buildings + dc_props + dc_multimesh
 	_loaded_buildings = vis_buildings
@@ -695,16 +692,14 @@ func update_streaming(camera_pos: Vector3, quality_tier: String = "", delta: flo
 	_monumental_visible = vis_monumental
 	_skyline_protected_visible = vis_skyline_protected
 	_current_draw_calls = est_draw_calls
-	_last_draw_call_breakdown = {
-		"terrain": dc_terrain,
-		"buildings": dc_buildings,
-		"interactive_props": dc_props,
-		"multimeshes": dc_multimesh,
-	}
+	_last_draw_call_breakdown["terrain"] = dc_terrain
+	_last_draw_call_breakdown["buildings"] = dc_buildings
+	_last_draw_call_breakdown["interactive_props"] = dc_props
+	_last_draw_call_breakdown["multimeshes"] = dc_multimesh
 	if _current_draw_calls > _peak_draw_calls:
 		_peak_draw_calls = _current_draw_calls
 
-	return get_metrics()
+	return get_metrics() if include_report else {}
 
 
 # ============================================================================
@@ -1026,6 +1021,7 @@ func _register_building_node(bnode: Node3D, is_monumental: bool, zone_override: 
 	_building_records.append({
 		"node": bnode,
 		"zone_id": zid,
+		"zone": _zones.get(zid, {}),
 		"pos": pos,
 		"is_monumental": is_monumental,
 		"is_skyline_protected": is_skyline_protected,
@@ -1073,6 +1069,7 @@ func _register_prop_node(pnode: Node3D, zone_override: String = "", is_border_tr
 	_prop_records.append({
 		"node": pnode,
 		"zone_id": zid,
+		"zone": _zones.get(zid, {}),
 		"pos": pos,
 		"is_border_transition": is_border,
 		"lod0": lod_map[0],
@@ -1096,6 +1093,7 @@ func _register_multimesh_node(mmi: MultiMeshInstance3D, is_border_transition: bo
 	_multimesh_records.append({
 		"node": mmi,
 		"zone_id": zid,
+		"zone": _zones.get(zid, {}),
 		"instance_count": inst_cnt,
 		"is_border_transition": is_border,
 	})
@@ -1157,13 +1155,13 @@ func _scan_lod_children(
 
 
 func _apply_single_lod_to_record(rec: Dictionary, bnode: Node3D, desired_tier: int, silhouette_only: bool = false) -> int:
-	var has_explicit: bool = bool(rec.get("has_explicit_lods", false))
+	var has_explicit: bool = rec["has_explicit_lods"]
 	if not has_explicit:
 		var vis: bool = desired_tier >= 0
 		if bnode.visible != vis:
 			bnode.visible = vis
 		if vis:
-			_apply_detail_mesh_cull(rec.get("fallback_detail", {}) as Dictionary, silhouette_only)
+			_apply_detail_mesh_cull(rec["fallback_detail"], silhouette_only)
 		rec["active_tier"] = desired_tier if vis else -1
 		rec["silhouette_only"] = silhouette_only
 		return 0 if vis else -1
@@ -1198,11 +1196,11 @@ func _apply_single_lod_to_record(rec: Dictionary, bnode: Node3D, desired_tier: i
 	_set_group_visible(lod0, chosen == 0)
 	_set_group_visible(lod1, chosen == 1)
 	_set_group_visible(lod2, chosen == 2)
-	bnode.visible = (chosen >= 0)
+	if bnode.visible != (chosen >= 0):
+		bnode.visible = (chosen >= 0)
 	if chosen >= 0:
-		var detail_map: Dictionary = rec.get("detail_by_tier", {}) as Dictionary
-		if detail_map.has(chosen):
-			_apply_detail_mesh_cull(detail_map[chosen] as Dictionary, silhouette_only)
+		var detail_map: Dictionary = rec["detail_by_tier"]
+		_apply_detail_mesh_cull(detail_map[chosen], silhouette_only)
 	rec["active_tier"] = chosen
 	rec["silhouette_only"] = silhouette_only
 	return chosen
@@ -1238,16 +1236,16 @@ func _collect_collision_shapes(node: Node, out_shapes: Array[CollisionShape3D]) 
 
 
 func _set_record_colliders_enabled(rec: Dictionary, enable_col: bool) -> int:
-	var cols: Array = rec.get("colliders", []) as Array
+	var cols: Array[CollisionShape3D] = rec["colliders"]
 	var enabled_count: int = 0
-	for c_raw: Variant in cols:
-		if c_raw is CollisionShape3D and is_instance_valid(c_raw):
-			var cs: CollisionShape3D = c_raw as CollisionShape3D
-			var want_disabled: bool = not enable_col
-			if cs.disabled != want_disabled:
-				cs.disabled = want_disabled
-			if enable_col:
-				enabled_count += 1
+	for col_ref: Variant in cols:
+		if not is_instance_valid(col_ref):
+			continue
+		var cs: CollisionShape3D = col_ref
+		if cs.disabled == enable_col:
+			cs.disabled = not enable_col
+		if enable_col:
+			enabled_count += 1
 	return enabled_count
 
 
@@ -1273,17 +1271,16 @@ func _count_mesh_draw_calls_recursive(node: Node) -> int:
 func _estimate_building_draw_calls(rec: Dictionary, chosen_tier: int, silhouette_only: bool = false) -> int:
 	if bool(rec.get("has_explicit_lods", false)):
 		if silhouette_only:
-			var detail_map: Dictionary = rec.get("detail_by_tier", {}) as Dictionary
-			if detail_map.has(chosen_tier):
-				var sil_dc: int = int((detail_map[chosen_tier] as Dictionary).get("silhouette_dc", 0))
-				if sil_dc > 0:
-					return sil_dc
-		var dc_map: Dictionary = rec.get("dc_by_tier", {}) as Dictionary
-		var dc: int = int(dc_map.get(chosen_tier, 0))
+			var detail_map: Dictionary = rec["detail_by_tier"]
+			var sil_dc: int = int((detail_map[chosen_tier] as Dictionary)["silhouette_dc"])
+			if sil_dc > 0:
+				return sil_dc
+		var dc_map: Dictionary = rec["dc_by_tier"]
+		var dc: int = dc_map[chosen_tier]
 		if dc > 0:
 			return dc
 	elif silhouette_only:
-		var fb_sil: int = int((rec.get("fallback_detail", {}) as Dictionary).get("silhouette_dc", 0))
+		var fb_sil: int = int((rec["fallback_detail"] as Dictionary)["silhouette_dc"])
 		if fb_sil > 0:
 			return fb_sil
 	return int(rec.get("fallback_dc", 1))
@@ -1365,18 +1362,14 @@ func _collect_mesh_extent_entries(node: Node, out: Array[Dictionary]) -> void:
 
 
 func _apply_detail_mesh_cull(partition: Dictionary, hide_detail: bool) -> void:
-	var details_raw: Variant = partition.get("detail_nodes", [])
-	if details_raw is Array:
-		var want_vis: bool = not hide_detail
-		for m_raw: Variant in (details_raw as Array):
-			if m_raw is MeshInstance3D and is_instance_valid(m_raw):
-				var mi: MeshInstance3D = m_raw as MeshInstance3D
-				if mi.visible != want_vis:
-					mi.visible = want_vis
-	var prot_raw: Variant = partition.get("protected_nodes", [])
-	if prot_raw is Array:
-		for p_raw: Variant in (prot_raw as Array):
-			if p_raw is MeshInstance3D and is_instance_valid(p_raw):
-				var pmi: MeshInstance3D = p_raw as MeshInstance3D
-				if not pmi.visible:
-					pmi.visible = true
+	var want_vis: bool = not hide_detail
+	for detail_ref: Variant in partition["detail_nodes"]:
+		if is_instance_valid(detail_ref):
+			var detail: MeshInstance3D = detail_ref
+			if detail.visible != want_vis:
+				detail.visible = want_vis
+	for protected_ref: Variant in partition["protected_nodes"]:
+		if is_instance_valid(protected_ref):
+			var protected: MeshInstance3D = protected_ref
+			if not protected.visible:
+				protected.visible = true

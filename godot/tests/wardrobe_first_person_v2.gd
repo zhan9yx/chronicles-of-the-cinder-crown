@@ -785,7 +785,8 @@ func _run_all_wp_ac24_checks() -> void:
 		var m_tp_glv: StandardMaterial3D = _get_std_mat(_find_3p_managed_mesh(avatar_rig, "glove", "glove_r", "body"))
 		var m_fp_cuff_l: StandardMaterial3D = _get_std_mat(_find_mesh_with_prefix_and_side(vm_root, "GloveFullLeather_Cuff", "_L", true))
 		var m_tp_br_l: StandardMaterial3D = _get_std_mat(_find_3p_managed_mesh(avatar_rig, "bracer", "forearm_l", "body"))
-		var m_tp_wpn: StandardMaterial3D = _get_std_mat(_find_3p_weapon_mesh(avatar_rig, "grip.R"))
+		var weapon_mesh := _find_3p_weapon_mesh(avatar_rig, "grip.R")
+		var m_tp_wpn: StandardMaterial3D = _get_std_mat(weapon_mesh)
 
 		_check(_color_close(m_fp_skin.albedo_color, m_tp_skin.albedo_color, 0.006), "Wetness=%.2f 1P/3P skin albedo parity" % w_val)
 		_check(is_equal_approx(m_fp_skin.roughness, m_tp_skin.roughness), "Wetness=%.2f 1P/3P skin roughness parity" % w_val)
@@ -800,7 +801,13 @@ func _run_all_wp_ac24_checks() -> void:
 		_check(is_equal_approx(m_fp_glv.clearcoat, m_tp_glv.clearcoat), "Wetness=%.2f 1P/3P glove clearcoat parity" % w_val)
 
 		_check(_color_close(m_fp_cuff_l.albedo_color, m_tp_br_l.albedo_color, 0.008), "Wetness=%.2f 1P/3P L-bracer albedo parity" % w_val)
-		_check(m_tp_wpn != null and is_equal_approx(float(m_tp_wpn.get_meta("wetness_01", -1.0)), w_val), "Wetness=%.2f 3P weapon wetness_01 synced" % w_val)
+		if weapon_mesh != null and weapon_mesh.get_active_material(0) is ShaderMaterial:
+			var shader_mat := weapon_mesh.get_active_material(0) as ShaderMaterial
+			var wetness: Variant = shader_mat.get_shader_parameter("wetness_factor")
+			_check(wetness != null and is_equal_approx(float(wetness), w_val),
+				"Wetness=%.2f atlas weapon uses the synced shader uniform" % w_val)
+		else:
+			_check(m_tp_wpn != null and is_equal_approx(float(m_tp_wpn.get_meta("wetness_01", -1.0)), w_val), "Wetness=%.2f 3P weapon wetness_01 synced" % w_val)
 
 		if atlas_head_mi != null and atlas_head_mi.material_override is ShaderMaterial:
 			var asm_w: float = float((atlas_head_mi.material_override as ShaderMaterial).get_shader_parameter("wetness_factor"))

@@ -150,3 +150,27 @@ func pick(entries: Array, weights: PackedFloat32Array, roll: float) -> Dictionar
 		if roll * total < accumulated[i]:
 			return entries[i]
 	return entries.back()
+
+
+## A small climate-weighted species list per cell controls draw groups. Each
+## candidate still samples local climate, so the palette fades across ecotones.
+func cell_palette(entries: Array, cell: Vector2i, salt: int, limit: int) -> Array:
+	if entries.size() <= limit:
+		return entries
+	var center := (Vector2(cell) + Vector2.ONE * 0.5) * CELL_M
+	var weights := weights_at(center)
+	var remaining := entries.duplicate()
+	var result: Array[Dictionary] = []
+	for i in limit:
+		var options := remaining
+		if i == 0:
+			options = remaining.filter(func(entry: Dictionary) -> bool: return entry.round5)
+		var roll := unit(cell.x, cell.y, salt + i)
+		var selected := pick(options, weights, roll)
+		if selected.is_empty():
+			selected = pick(remaining, weights, roll)
+		if selected.is_empty():
+			break
+		result.append(selected)
+		remaining.erase(selected)
+	return result

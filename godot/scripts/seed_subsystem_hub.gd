@@ -209,7 +209,7 @@ func _initialize_subsystems(seed_runtime: Node, hydrator: RefCounted) -> void:
 			loader.call("bind_services", residency, diagnostics)
 
 
-func step_all(dt_s: float, time_of_day_hours: float = -1.0, weather_id: String = "") -> Dictionary:
+func step_all(dt_s: float, time_of_day_hours: float = -1.0, weather_id: String = "", include_stats: bool = true) -> Dictionary:
 	var out: Dictionary = {"ok": true}
 	if _rust_hub_node != null and is_instance_valid(_rust_hub_node) and _rust_hub_node.has_method("step_subsystems"):
 		var dt_subticks: int = maxi(0, int(round(dt_s * 720000000.0)))
@@ -218,7 +218,8 @@ func step_all(dt_s: float, time_of_day_hours: float = -1.0, weather_id: String =
 		out["society_step"] = _living_society.call("step_society", dt_s, time_of_day_hours, weather_id)
 	if _rpg_progression != null and is_instance_valid(_rpg_progression):
 		_rpg_progression.call("step_rpg", dt_s)
-		out["rpg_stats"] = _rpg_progression.call("compute_hero_stats")
+		if include_stats:
+			out["rpg_stats"] = _rpg_progression.call("compute_hero_stats")
 	return out
 
 

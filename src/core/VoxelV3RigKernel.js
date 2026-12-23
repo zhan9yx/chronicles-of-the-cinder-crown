@@ -418,7 +418,7 @@ export function rig(id,vs,archetype,ctx={},options={}){
     const input=rawInput && typeof rawInput==='object' && traits?.bendSign!==undefined && rawInput.bendSign===undefined
       ? {...rawInput,bendSign:traits.bendSign}
       : rawInput;
-    const motionFit=input===undefined?undefined:readMotionFit(input,joints,{archetype:traits?.archetype??archetype,idle:traits?.idle});
+    const motionFit=input===undefined?undefined:readMotionFit(input,joints,{id,archetype:traits?.archetype??archetype,idle:traits?.idle});
     const hasLegBones=nodes.some(n=>/^leg_/.test(n.name));
     const loadedBones=new Set();
     for(const n of nodes){
@@ -431,7 +431,7 @@ export function rig(id,vs,archetype,ctx={},options={}){
     }
     const isNonGroundedArchetype=archetype==='slime_elemental' || archetype==='floating_ethereal' ||
       archetype==='serpentine_aquatic' || archetype==='serpentine' || archetype==='wagon';
-    const effectivePreset=traits?.anatomicalPreset ?? motionFit?.preset ?? null;
+    const effectivePreset=motionFit?.preset ?? traits?.anatomicalPreset ?? null;
     const defaultLegBendSign=(traits?.bendSign===-1 || traits?.bendSign===1) ? traits.bendSign :
       (motionFit?.bendSign===-1 || motionFit?.bendSign===1) ? motionFit.bendSign :
       (effectivePreset==='avian' || effectivePreset==='digitigrade_biped' ||
@@ -783,8 +783,12 @@ export function rig(id,vs,archetype,ctx={},options={}){
       activeDriver=new CreatureMotionDriver(proxy,withRooted({}),ctx.instanceId??id,pace);
       return activeDriver;
     }
+    let exposedMotionFit=motionFit;
     const handle={
-      assetId:id,special,motionFit,fitted,oral:profile.oral,lodStep:step,object3D:root,
+      assetId:id,special,fitted,oral:profile.oral,lodStep:step,object3D:root,
+      get resolvedMotionFit(){return motionFit;},
+      get motionFit(){return exposedMotionFit;},
+      set motionFit(value){exposedMotionFit=value===rawInput?motionFit:value;},
       bindMotion,bounds,stats,joints,archetype,rigSchema:schema,craftTier:MASTER,
       clips:['idle','walk','run','attack',special],variants,animate,
       limitsDiagnostics,jointLimitsCompat,

@@ -8,6 +8,7 @@ const LEAVE_M := [548.0, 220.0]
 const LAYERS := [["wonder", "orchard", "tree", "rock"], ["hedge", "shrub", "flower", "ground"]]
 const ROLE_SALTS := {"wonder": 100, "orchard": 123, "tree": 146, "rock": 169,
 	"hedge": 192, "shrub": 215, "flower": 238, "ground": 261}
+const SPECIES_PER_CELL := {"tree": 3, "rock": 2, "shrub": 3, "flower": 2, "ground": 3}
 const TIER_LODS := {"low": 2, "medium": 1, "high": 0, "ultra": 0}
 const MAX_PROBES_PER_STEP := 48
 
@@ -31,7 +32,7 @@ var _missing: Dictionary = {}
 
 func configure(host: Node3D, atlas: Dictionary, seed_value: int, hydrator: RefCounted,
 		ground: Callable, outside: Callable, blocked: Callable, climate: Callable,
-		plantings: Array[Dictionary]) -> void:
+		plantings: Array[Dictionary], round5: Dictionary = {}) -> void:
 	clear()
 	_host = host
 	_hydrator = hydrator
@@ -53,21 +54,20 @@ func configure(host: Node3D, atlas: Dictionary, seed_value: int, hydrator: RefCo
 			_plantings[key] = []
 		_plantings[key].append(planting)
 	if FileAccess.file_exists(HABITAT_PATH):
-		_read_palette(JSON.parse_string(FileAccess.get_file_as_string(HABITAT_PATH)))
+		_read_palette(JSON.parse_string(FileAccess.get_file_as_string(HABITAT_PATH)), round5)
+	_read_palette({"schemaVersion": 1, "entries": round5.values()})
+	for pool: Array in _pools.values():
+		pool.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.id < b.id)
 
 
-func _read_palette(data: Variant) -> void:
+func _read_palette(data: Variant, replaced: Dictionary = {}) -> void:
 	if not data is Dictionary or data.get("schemaVersion") != 1:
 		return
 	for raw: Dictionary in data.get("entries", []):
 		var id := str(raw.get("id", ""))
 		var size: Array = raw.get("boundsM", [])
 		var authored_scale := float(raw.get("scale", 1.0))
-		if id.is_empty() or size.size() != 3 or not is_finite(authored_scale) or authored_scale <= 0.0:
-			continue
-		var path := "res://assets/catalog/%s.glb" % id
-		if not FileAccess.file_exists(path) and not ResourceLoader.exists(path):
-			_missing[id] = true
+		if id.is_empty() or replaced.has(id) or size.size() != 3 or not is_finite(authored_scale) or authored_scale <= 0.0:
 			continue
 		var bounds := Vector3(size[0], size[1], size[2])
 		if not bounds.is_finite() or bounds.x <= 0.0 or bounds.y <= 0.0 or bounds.z <= 0.0:
@@ -79,20 +79,24 @@ func _read_palette(data: Variant) -> void:
 				codes.append(code)
 		if codes.is_empty():
 			continue
+		var round5: bool = raw.get("round5", false)
 		var role := str(raw.get("cultivation", raw.get("role", "")))
-		if raw.get("category") == "biome_wonder" and raw.get("habitat") != "canopy":
+		if not round5 and raw.get("category") == "biome_wonder" and raw.get("habitat") != "canopy":
 			role = "wonder"
 		if not role in LAYERS[0] and not role in LAYERS[1]:
+			continue
+		if not _hydrator.has_method("has_formal_asset") or not _hydrator.call("has_formal_asset", id):
+			_missing[id] = true
 			continue
 		var min_y := float(raw.get("minY", 0.0))
 		if not is_finite(min_y):
 			continue
 		if not _pools.has(role):
 			_pools[role] = []
+		var footprint := Vector2(bounds.x, bounds.z)
 		_pools[role].append({"id": id, "scale": authored_scale, "size": bounds, "min_y": min_y,
-			"codes": codes, "category": raw.category, "lod_vertices": raw.get("lodVertices", [])})
-	for pool: Array in _pools.values():
-		pool.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.id < b.id)
+			"codes": codes, "category": raw.category, "lod_vertices": raw.get("lodVertices", []),
+			"round5": round5, "rect": raw.get("rect", Rect2(-footprint * 0.5, footprint))})
 
 
 func enabled() -> bool:
@@ -179,7 +183,7 @@ func _new_patch(key: Vector3i) -> void:
 	var origin := Vector2(key.x, key.y) * Layout.CELL_M
 	_patches[key] = {"root": holder, "origin": origin,
 		"roles": role_lists, "role_index": 0, "index": 0, "rows": {}, "build_ids": [],
-		"batches": {}, "taken": {}, "refresh": {}, "planned": false, "waiting_support": false}
+		"batches": {}, "taken": {}, "palettes": {}, "refresh": {}, "planned": false, "waiting_support": false}
 	_queue.append(key)
 
 
@@ -225,6 +229,7 @@ func step(deadline_usec: int, sample_ground: Callable, allow_blocking: bool) -> 
 	if patch.planned:
 		patch.rows.clear()
 		patch.taken.clear()
+		patch.palettes.clear()
 		_queue.pop_back()
 
 
@@ -236,6 +241,10 @@ func _plan_next(key: Vector3i, patch: Dictionary, sample_ground: Callable) -> vo
 	var point := Vector2.ZERO
 	var cultivated := role == "orchard" or role == "hedge"
 	var salt: int = ROLE_SALTS[role]
+	if SPECIES_PER_CELL.has(role):
+		if not patch.palettes.has(role):
+			patch.palettes[role] = _layout.cell_palette(pool, cell, salt + 500, SPECIES_PER_CELL[role])
+		pool = patch.palettes[role]
 	if cultivated:
 		if patch.index >= plantings.size() or pool.is_empty():
 			patch.index = 0
@@ -282,7 +291,11 @@ func _plan_next(key: Vector3i, patch: Dictionary, sample_ground: Callable) -> vo
 	if entry.is_empty():
 		return
 	var scale_m: float = entry.scale * lerpf(0.82, 1.18, _layout.unit(grid.x, grid.y, salt + 4))
-	var radius: float = maxf(entry.size.x, entry.size.z) * scale_m * (0.6 if role == "wonder" else 0.38)
+	var radius: float = maxf(entry.size.x, entry.size.z) * scale_m * 0.38
+	var yaw := TAU * _layout.unit(grid.x, grid.y, salt + 5)
+	var rect: Rect2 = entry.rect
+	if role in ["wonder", "rock"]:
+		radius = rect.position.abs().max(rect.end.abs()).length() * scale_m
 	var blocked: int = _blocked.call(point, radius, cultivated, sample_ground)
 	if blocked < 0:
 		patch.index -= 1
@@ -305,8 +318,8 @@ func _plan_next(key: Vector3i, patch: Dictionary, sample_ground: Callable) -> vo
 	if role in ["wonder", "rock"]:
 		var lowest := height
 		var highest := height
-		for axis: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
-			var p: Vector2 = point + axis * radius * 0.72
+		for uv: Vector2 in [Vector2(0.22, 0.22), Vector2(0.22, 0.78), Vector2(0.78, 0.22), Vector2(0.78, 0.78)]:
+			var p: Vector2 = point + ((rect.position + uv * rect.size) * scale_m).rotated(-yaw)
 			var foot: Dictionary = sample_ground.call(p.x, p.y)
 			if foot.get("pending", false):
 				patch.index -= 1
@@ -324,7 +337,6 @@ func _plan_next(key: Vector3i, patch: Dictionary, sample_ground: Callable) -> vo
 		# root base meets the same support surface as the player.
 		height -= clampf(tan(deg_to_rad(g.slope_deg)) * radius * 0.12, 0.0, 0.11)
 	var xz: Vector2 = point - patch.origin
-	var yaw := TAU * _layout.unit(grid.x, grid.y, salt + 5)
 	var pose := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale_m),
 		Vector3(xz.x, height - entry.min_y * scale_m, xz.y))
 	if not patch.rows.has(entry.id):

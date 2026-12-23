@@ -1311,7 +1311,7 @@ export class CreatureMotionDriver {
   }
 
   _buildV2Request(requested, params) {
-    const preset = this._profile?.anatomicalPreset ?? this.dna?.anatomicalPreset ?? this.handle.motionFit?.preset ?? null;
+    const preset = this.handle.resolvedMotionFit?.preset ?? this.handle.motionFit?.preset ?? this._profile?.anatomicalPreset ?? this.dna?.anatomicalPreset ?? null;
     const speciesId =
       params.speciesId ??
       this._profile?.speciesId ??
@@ -1353,6 +1353,7 @@ export class CreatureMotionDriver {
       preset,
       archetype: this.dna?.archetype,
       clade: this._clade ?? undefined,
+      speciesTaxonomy: this.handle.speciesTaxonomy,
       activity: requested,
       combatSetId: params.combatSetId ?? undefined,
       presentationMode: params.presentationMode ?? undefined,
@@ -1433,7 +1434,8 @@ export class CreatureMotionDriver {
           rigId: this.handle.assetId ?? 'driver_rig_v2',
           topology: resolved.resolvedTopology,
           joints: this._uniqueJoints,
-          motionFit: this.handle.motionFit ?? undefined,
+          bounds: this.handle.bounds,
+          motionFit: this.handle.resolvedMotionFit ?? this.handle.motionFit ?? undefined,
           anchors: this._capabilities?.anchors ?? [],
         },
         activeProgram,
@@ -1448,9 +1450,14 @@ export class CreatureMotionDriver {
 
     const dt = Number.isFinite(this.last) && t >= this.last ? t - this.last : 0;
     const simMs = Number.isFinite(safeParams.simMs) ? safeParams.simMs : Math.max(0, Math.round(t * 1000));
+    const clipChanged = this.requestedClip !== requested || this.clip !== resolved.activityId || t < this.last;
+    const postureElapsedMs = 1000 * (Number.isFinite(safeParams.actionElapsed)
+      ? Math.max(0, safeParams.actionElapsed)
+      : clipChanged ? 0 : Math.max(0, t - this.start));
     const evalRes = evaluateMotionPoseV2(activeProgram, this._bindPoseV2, this._motionStateV2, dt, {
       ...v2Req,
       simMs,
+      postureElapsedMs,
       __resolvedV2: true,
       ...resolved,
     });
@@ -1484,7 +1491,7 @@ export class CreatureMotionDriver {
       mainBoneName: this._mainName,
     });
 
-    if (this.clip !== resolved.activityId || t < this.last) this.start = t;
+    if (clipChanged) this.start = t;
     this.last = t;
     this.clip = resolved.activityId;
     this.requestedClip = requested;
@@ -1641,7 +1648,7 @@ export class CreatureMotionDriver {
     const handle = this.handle;
     const binding = this.bodyBinding;
     const variants = handle.variants;
-    const motionFit = handle.motionFit ?? binding?.motionFit ?? null;
+    const motionFit = handle.resolvedMotionFit ?? handle.motionFit ?? binding?.motionFit ?? null;
     const hasPrefetchedSockets = arguments.length >= 1;
     const rawSocketsProp = hasPrefetchedSockets ? prefetchedSockets : handle.sockets;
     const isDisposed = arguments.length >= 2 ? prefetchedDisposed : (this.disposed === true || handle.disposed === true);
@@ -2827,7 +2834,7 @@ export class CreatureMotionDriver {
       entryId: baseBindingFields.entryId ?? null,
       archetype: this.dna.archetype,
       rigArchetype,
-      preset: this._profile?.anatomicalPreset ?? this.dna?.anatomicalPreset ?? motionFit?.preset ?? null,
+      preset: motionFit?.preset ?? this._profile?.anatomicalPreset ?? this.dna?.anatomicalPreset ?? null,
       fitted: Boolean(handle.fitted),
       special: baseBindingFields.special ?? null,
       availableActions: availList ?? emptyArray,
@@ -4124,7 +4131,7 @@ export class CreatureMotionDriver {
         clip = isSafeKey(safeParams.baseClip) ? safeParams.baseClip : (entry?.baseClip ?? 'idle');
         basic = clip === 'attack';
       } else if (cat === 'conditional') {
-        const preset = this._profile?.anatomicalPreset ?? this.dna?.anatomicalPreset ?? this.handle.motionFit?.preset ?? null;
+        const preset = this.handle.resolvedMotionFit?.preset ?? this.handle.motionFit?.preset ?? this._profile?.anatomicalPreset ?? this.dna?.anatomicalPreset ?? null;
         const isAvianCreature = preset === 'avian' || this.dna.archetype === 'avian' || this.dna.archetype === 'avian_winged' || this.handle.archetype === 'avian';
         if (requested === 'crouch' && isAvianCreature) {
           clipRejected.push(Object.freeze({ id: null, key: requested, solver: 'posture_cycle', reason: 'unsupported_archetype', fallback: 'idle' }));

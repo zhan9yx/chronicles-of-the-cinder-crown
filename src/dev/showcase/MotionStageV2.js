@@ -36,11 +36,13 @@ import {
   createMotionRuntimeStateV2,
   evaluateGaitV2,
   evaluateMotionPoseV2,
+  inferMotionTopology,
   isMigratedV2Action,
   parseMotionProgramV2,
   prepareMotionProgramV2,
   quatFromAxisAngle,
   quatFromEulerXyz,
+  quatMul,
   quatNormalize,
   quatRotateVec3,
   quatToEulerXyz,
@@ -478,6 +480,20 @@ function shouldSkipSceneBoneNode(node, rootGroup) {
   return false;
 }
 
+function readSupportBuffers(sceneNode, jointRec) {
+  if (jointRec?.buffers?.length) return jointRec.buffers;
+  if (sceneNode?.buffers?.length) return sceneNode.buffers;
+  const buffers = [];
+  for (const child of sceneNode?.children ?? []) {
+    if (!child.isMesh || child.isSkinnedMesh || child.visible === false || child.userData?.isTurn24EyeNode) continue;
+    const positions = child.geometry?.getAttribute?.('position')?.array;
+    if (!positions) continue;
+    if (child.matrixAutoUpdate) child.updateMatrix?.();
+    buffers.push({ positions, localMatrix: child.matrix?.elements });
+  }
+  return buffers;
+}
+
 function buildCaseInsensitiveAliasLookup(program) {
   const exact = new Map();
   const lower = new Map();
@@ -539,136 +555,19 @@ function buildCaseInsensitiveAliasLookup(program) {
 }
 
 function inferStructuredTopology(program, { topology, speciesId, handle, subject, discoveredRawNames }) {
-  const idx = program ? prepareMotionProgramV2(program) : null;
-  if (typeof topology === 'string' && topology.trim()) {
-    const t = topology.trim().toLowerCase();
-    if (!idx || idx.topologyById.has(t)) return t;
-  }
-
-  const entry = subject?.entry || null;
-  const idCandidates = [
+  const entry = subject?.entry;
+  return inferMotionTopology(program, {
+    topology,
     speciesId,
-    handle?.speciesId,
-    entry?.speciesId,
-    handle?.motionProfile?.speciesId,
-    entry?.motionProfile?.speciesId,
-    handle?.assetId,
-    handle?.id,
-    entry?.id,
-  ].filter((v) => typeof v === 'string' && v.trim().length > 0);
-
-  if (idx) {
-    for (const raw of idCandidates) {
-      const k = raw.trim().toLowerCase();
-      const sp = idx.speciesById.get(k) ?? idx.speciesByAssetId.get(k);
-      if (sp?.topology) return sp.topology;
-      const override = idx.program.rigTopologies?.speciesTopologyOverrides?.[k];
-      if (override) return override;
-    }
-  }
-
-  const preset = String(
-    handle?.motionFit?.preset ??
-      entry?.motionFit?.preset ??
-      handle?.anatomicalPreset ??
-      entry?.anatomicalPreset ??
-      '',
-  )
-    .trim()
-    .toLowerCase();
-  const archetype = String(
-    handle?.archetype ??
-      handle?.motionProfile?.archetype ??
-      entry?.motionProfile?.archetype ??
-      '',
-  )
-    .trim()
-    .toLowerCase();
-
-  // Check assetId tokens (pure ASCII structural IDs, NEVER Chinese display names)
-  const idJoined = idCandidates.join(' ').toLowerCase();
-  const cladeToken = String(
-    entry?.speciesTaxonomy?.clade ??
-      handle?.speciesTaxonomy?.clade ??
-      handle?.motionProfile?.clade ??
-      '',
-  )
-    .trim()
-    .toLowerCase();
-
-  // Check aquatic / amphibian / arachnid / winged_drake BEFORE generic gel/heavy/avian/humanoid presets!
-  if (
-    archetype === 'aquatic' ||
-    archetype === 'serpentine_aquatic' ||
-    preset === 'aquatic' ||
-    preset === 'amphibian' ||
-    cladeToken === 'aquatic_swimmer' ||
-    cladeToken === 'amphibian_frog' ||
-    /(?:trout|salmon|carp|bass|pike|perch|catfish|koi|eel|shark|whale|dolphin|tuna|cod|herring|minnow|goldfish|piranha|barracuda|seahorse|jellyfish|squid|octopus|nautilus|lobster|fish|frog|toad|newt|salamander|axolotl|tadpole)/.test(idJoined)
-  ) {
-    return 'aquatic';
-  }
-  if (
-    archetype === 'crustacean_arachnid' ||
-    archetype === 'arachnid' ||
-    preset === 'arachnid' ||
-    cladeToken === 'arachnid_insect' ||
-    /(?:spider|arachnid|tarantula|weaver|scorpion|scorpking|crab|mantis|beetle|scarab|centipede|millipede|wasp|hornet|scythebug|insect|locust|cricket|cicada|firefly|butterfly|moth)|(?:^|_)(?:ant|bee|bug)(?:_|$)/.test(idJoined)
-  ) {
-    return 'arachnid';
-  }
-  if (
-    archetype === 'winged_drake' ||
-    archetype === 'dragon' ||
-    cladeToken === 'dragon' ||
-    /(?:dragon|drake|wyvern|wyrm|icedrake|firedrake|stormdrake)/.test(idJoined)
-  ) {
-    return 'winged_drake';
-  }
-  if (archetype === 'avian' || archetype === 'avian_winged' || preset === 'avian') return 'avian';
-  if (archetype === 'serpentine') return 'serpentine';
-  if (archetype === 'slime_elemental' || archetype === 'floating_ethereal' || preset === 'gel') return 'slime_amorphous';
-
-  if (archetype === 'quadruped' || preset === 'ungulate' || preset === 'canid' || preset === 'heavy' || preset === 'plantigrade') {
-    if (/(?:horse|stallion|mare|pony|colt|foal|donkey|mule|zebra|pegasus|unicorn|equine|mount_saddle)/.test(idJoined)) {
-      return 'equine';
-    }
-    if (/(?:wolf|dog|hound|fox|husky|coyote|jackal|hyena|warg|feline|tabby|kitten|lion|tiger|panther|leopard|lynx|bobcat|wildcat|catfolk|canid|squirrel|hare|rabbit|bunny|mouse|rat|ferret|weasel|otter|marmot|chipmunk)|(?:^|_)cat(?:_|$)/.test(idJoined)) {
-      return 'canid_felid';
-    }
-    if (/(?:bear|boar|pig|hog|swine|hippo|badger)/.test(idJoined)) {
-      return 'swine_bear';
-    }
-    if (preset === 'canid') return 'canid_felid';
-    if (preset === 'heavy' || preset === 'plantigrade') return 'swine_bear';
-    return 'ruminant';
-  }
-
-  if (
-    preset === 'humanoid' ||
-    archetype === 'biped' ||
-    archetype === 'humanoid' ||
-    Boolean(handle?.avatar) ||
-    entry?.rigProfile === 'avatar20' ||
-    entry?.category === 'races_classes'
-  ) {
-    return 'humanoid';
-  }
-
-  // Fallback by structural bone names
-  if (discoveredRawNames && discoveredRawNames.size > 0) {
-    const lowerSet = new Set([...discoveredRawNames].map((n) => n.toLowerCase()));
-    if (lowerSet.has('leg_fl_upper') && lowerSet.has('leg_bl_upper')) return 'ruminant';
-    if (lowerSet.has('wing_l_shoulder') && lowerSet.has('leg_l_upper')) return 'avian';
-    if (
-      (lowerSet.has('upperarm.r') || lowerSet.has('upper_arm_r') || lowerSet.has('arm_r_upper')) &&
-      (lowerSet.has('thigh.r') || lowerSet.has('thigh_r') || lowerSet.has('leg_r_upper'))
-    ) {
-      return 'humanoid';
-    }
-  }
-
-  return 'humanoid';
+    assetId: handle?.assetId ?? handle?.id ?? entry?.id,
+    ids: [handle?.speciesId, entry?.speciesId, handle?.motionProfile?.speciesId, entry?.motionProfile?.speciesId, entry?.id],
+    preset: handle?.resolvedMotionFit?.preset ?? handle?.motionFit?.preset ?? entry?.motionFit?.preset ??
+      handle?.anatomicalPreset ?? entry?.anatomicalPreset,
+    archetype: handle?.archetype ?? handle?.motionProfile?.archetype ?? entry?.motionProfile?.archetype ?? entry?.archetype,
+    speciesTaxonomy: entry?.speciesTaxonomy ?? handle?.speciesTaxonomy,
+    clade: handle?.motionProfile?.clade,
+    boneNames: discoveredRawNames,
+  }) ?? 'humanoid';
 }
 
 function inferStructuredSpeciesId(program, { speciesId, handle, subject, topology }) {
@@ -772,6 +671,15 @@ export function extractRigFromShowcaseTarget(rootGroup, handle = null, subject =
     topology,
   });
   const aliasLookup = buildCaseInsensitiveAliasLookup(program);
+  const canonicalNameByRaw = new Map();
+  const assignedNames = new Set();
+  for (const raw of allRawNames) {
+    const alias = aliasLookup.canonicalize(raw, topology);
+    const name = allRawNames.has(alias) || assignedNames.has(alias) ? raw : alias;
+    canonicalNameByRaw.set(raw, name);
+    assignedNames.add(name);
+  }
+  const canonicalize = name => canonicalNameByRaw.get(name) ?? aliasLookup.canonicalize(name, topology);
 
   const canonicalBones = [];
   const seenCanonical = new Set();
@@ -780,7 +688,7 @@ export function extractRigFromShowcaseTarget(rootGroup, handle = null, subject =
   const bindSnapshots = [];
 
   for (const rawName of allRawNames) {
-    const canon = aliasLookup.canonicalize(rawName, topology);
+    const canon = canonicalize(rawName);
     const sceneNode = rawNodesByName.get(rawName) || null;
     const jointRec = jointRecordsByName.get(rawName) || null;
     const restPos = sceneNode?.position
@@ -816,7 +724,7 @@ export function extractRigFromShowcaseTarget(rootGroup, handle = null, subject =
       const rawParent =
         nodeParentRawName.get(rawName) ??
         (typeof jointRec?.parentId === 'string' ? jointRec.parentId : typeof jointRec?.parent === 'string' ? jointRec.parent : null);
-      const canonParent = rawParent ? aliasLookup.canonicalize(rawParent, topology) : null;
+      const canonParent = rawParent ? canonicalize(rawParent) : null;
 
       canonicalBones.push({
         name: canon,
@@ -824,34 +732,21 @@ export function extractRigFromShowcaseTarget(rootGroup, handle = null, subject =
         bindLocalOffsetM: restPos,
         bindLocalRotation: restQuat,
         isMain: Boolean(jointRec?.main) || canon === 'pelvis',
+        supportBuffers: readSupportBuffers(sceneNode, jointRec),
       });
     }
   }
 
-  // Build limbChains canonicalizing bone names if handle.motionFit.contacts exists
+  // Carry authored contact frames into the same canonical skeleton used by the stage.
   let canonicalMotionFit = null;
-  const rawFit = handle?.motionFit ?? subject?.entry?.motionFit ?? null;
-  const limbChildBones = new Set();
+  const rawFit = handle?.resolvedMotionFit ?? handle?.motionFit ?? subject?.entry?.motionFit ?? null;
   if (rawFit && Array.isArray(rawFit.contacts)) {
     canonicalMotionFit = {
       ...rawFit,
-      contacts: rawFit.contacts.map((c) => {
-        const mappedChain = Array.isArray(c.chain) ? c.chain.map((b) => aliasLookup.canonicalize(b, topology)) : [];
-        if (mappedChain.length >= 2) limbChildBones.add(mappedChain[1]);
-        if (mappedChain.length >= 3) limbChildBones.add(mappedChain[2]);
-        // Keep soleLocalOffsetM zero when a 3rd end bone exists so Stage 6 targets the
-        // ankle plane (groundYM + restSoleOffsetY) without double-counting hoof thickness in pelvis drop.
-        const soleAt = mappedChain.length >= 3
-          ? [0, 0, 0]
-          : Array.isArray(c.at) && Number.isFinite(c.at[1])
-            ? [0, c.at[1], 0]
-            : [0, 0, 0];
-        return {
-          ...c,
-          chain: mappedChain,
-          at: soleAt,
-        };
-      }),
+      contacts: rawFit.contacts.map(c => ({
+        ...c,
+        chain: Array.isArray(c.chain) ? c.chain.map(canonicalize) : [],
+      })),
     };
   }
 
@@ -862,6 +757,7 @@ export function extractRigFromShowcaseTarget(rootGroup, handle = null, subject =
     rigId: String(handle?.assetId ?? handle?.id ?? subject?.entry?.id ?? speciesId ?? 'showcase_rig_v2'),
     topology,
     bones: canonicalBones,
+    bounds: handle?.bounds,
     ...(canonicalMotionFit ? { motionFit: canonicalMotionFit } : {}),
     ...(Array.isArray(handle?.sockets) ? { sockets: handle.sockets } : {}),
     ...(Array.isArray(handle?.anchors) ? { anchors: handle.anchors } : {}),
@@ -921,64 +817,28 @@ export function extractRigFromShowcaseTarget(rootGroup, handle = null, subject =
       hipBindM: hipBind,
       endBindM: endBind,
       soleBindM: soleWorld,
-      restSoleOffsetY: Math.abs(chain.soleLocalOffsetM[1]) < 1e-5 ? Math.max(0, soleWorld[1]) : 0,
+      restSoleOffsetY: vec3Len(chain.soleLocalOffsetM) < 1e-5 ? Math.max(0, soleWorld[1]) : 0,
       hipHeightAboveSoleM: Math.max(0.05, hipBind[1] - soleWorld[1]),
       lateralOffsetX: hipBind[0],
       foreAftOffsetZ: hipBind[2],
     });
   }
 
-  // Measure actual torso/belly keel lowest Y and overall body bounds in bind pose
-  let measuredBodyMinY = Number.isFinite(handle?.bounds?.min?.y) ? handle.bounds.min.y : 0;
-  let measuredBodyMaxY = Number.isFinite(handle?.bounds?.max?.y) ? handle.bounds.max.y : null;
-  let measuredBellyMinY = Infinity;
-  let measuredBellyHalfW = null;
-  for (const [rawName, target] of targetsByRawName.entries()) {
-    if (!/^(torso|chest|pelvis|abdomen|body)$/i.test(rawName)) continue;
-    const wPos = bindFk.worldPos[target.canonicalName];
-    const node = target.sceneNode;
-    const bufs = Array.isArray(node?.buffers) ? node.buffers : null;
-    if (wPos && bufs) {
-      let localMinY = Infinity, localMinX = Infinity, localMaxX = -Infinity;
-      for (const buf of bufs) {
-        const pa = buf?.positions;
-        if (!pa || pa.length < 3) continue;
-        for (let i = 0; i < pa.length; i += 3) {
-          if (pa[i] < localMinX) localMinX = pa[i];
-          if (pa[i] > localMaxX) localMaxX = pa[i];
-          if (pa[i + 1] < localMinY) localMinY = pa[i + 1];
-        }
-      }
-      if (Number.isFinite(localMinY)) {
-        const wy = wPos[1] + localMinY;
-        if (wy < measuredBellyMinY) measuredBellyMinY = wy;
-      }
-      if (Number.isFinite(localMinX) && Number.isFinite(localMaxX)) {
-        const hw = (localMaxX - localMinX) * 0.5;
-        if (hw > 0.01 && (measuredBellyHalfW == null || hw > measuredBellyHalfW)) {
-          measuredBellyHalfW = hw;
-        }
-      }
-    }
-  }
   const avgHipY = hipCount > 0 ? sumHipY / hipCount : null;
   const avgLegLen = hipCount > 0 ? sumLegLen / hipCount : null;
-  const bodyHeightM = measuredBodyMaxY != null ? Math.max(0.12, measuredBodyMaxY - measuredBodyMinY) : (avgHipY ? avgHipY * 1.9 : null);
-  const bellyKeelRestYM = Number.isFinite(measuredBellyMinY)
-    ? Math.max(0.02, measuredBellyMinY - measuredBodyMinY)
-    : avgHipY != null
-      ? Math.max(0.04, avgHipY * 0.62)
-      : null;
+  const measured = preBindPose.rigMetrics;
+  const bodyHeightM = measured?.bodyHeightM ?? (avgHipY ? avgHipY * 1.9 : null);
+  const bellyKeelRestYM = measured?.bellyKeelRestYM ?? (avgHipY != null ? Math.max(0.04, avgHipY * 0.62) : null);
   const rigMetrics = {
+    ...measured,
     ...(bodyHeightM != null ? { bodyHeightM } : {}),
     ...(avgLegLen != null ? { legLengthM: avgLegLen } : {}),
     ...(avgHipY != null ? { hipHeightM: avgHipY } : {}),
     ...(bellyKeelRestYM != null ? { bellyKeelRestYM } : {}),
-    ...(measuredBellyHalfW != null ? { bellyHalfWidthM: measuredBellyHalfW } : {}),
     restBendRadByChain: Object.freeze(restBendRadByChain),
   };
 
-  const bindPose = compileRigBindPose({ ...preRigInput, rigMetrics }, program);
+  const bindPose = Object.freeze({ ...preBindPose, rigMetrics: Object.freeze(rigMetrics) });
 
   return {
     topology,
@@ -1070,6 +930,8 @@ export class MotionStageV2 {
 
     // Active clip / combat set / timeline / environment state
     this._activeClip = String(options.initialClip || 'idle');
+    this._clipStartedMs = this._simMs;
+    this._activeRestIntent = options.restIntent ?? null;
     this._activeCombatSetId = options.combatSetId ?? null;
     this._equipment = this._activeCombatSetId
       ? defaultEquipmentForCombatSet(this._activeCombatSetId, options.equipment)
@@ -1445,6 +1307,8 @@ export class MotionStageV2 {
     const prevRoute = this._lastRoute;
     const prevClip = this._activeClip;
     this._activeClip = nextClip;
+    this._clipStartedMs = this._simMs;
+    this._activeRestIntent = options.restIntent ?? null;
 
     if (options.combatSetId !== undefined) {
       this._activeCombatSetId = options.combatSetId;
@@ -1535,6 +1399,7 @@ export class MotionStageV2 {
       assetId: this._handle?.assetId ?? this._subject?.entry?.id ?? this.speciesId,
       presentationMode: this._presentationMode,
       preferV2Posture,
+      restIntent: options.restIntent ?? this._activeRestIntent,
       equipment: this._equipment ?? undefined,
       environment: this._environment,
       boundAnchors: this._rig?.bindPose?.boundAnchors ?? [],
@@ -1569,6 +1434,7 @@ export class MotionStageV2 {
       assetId: this._handle?.assetId ?? this._subject?.entry?.id ?? this.speciesId,
       presentationMode: options.presentationMode ?? this._presentationMode,
       preferV2Posture: options.preferV2Posture !== undefined ? Boolean(options.preferV2Posture) : !Boolean(options.hasPreviewGauge),
+      restIntent: options.restIntent,
       equipment: eq ?? undefined,
       environment: options.environment ?? this._environment,
       boundAnchors: this._rig?.bindPose?.boundAnchors ?? [],
@@ -1702,15 +1568,13 @@ export class MotionStageV2 {
     }
 
     const evalRequest = {
-      activity: resolved.activityId,
-      ...(resolved.combatSetId ? { combatSetId: resolved.combatSetId } : {}),
-      topology: resolved.resolvedTopology,
-      speciesId: resolved.speciesId,
-      presentationMode: this._presentationMode,
+      ...resolved,
+      __resolvedV2: true,
+      activity: this._activeClip,
+      assetId: this._handle?.assetId ?? this._subject?.entry?.id ?? this.speciesId,
       simMs: this._simMs,
+      postureElapsedMs: Math.max(0, this._simMs - this._clipStartedMs),
       prevSimMs,
-      equipment: this._equipment ?? undefined,
-      environment: this._environment,
       actorWorldPos: [...this._actorWorldPosM],
       actorWorldRot: quatFromAxisAngle([0, 1, 0], this._actorYawRad),
       contactConstraints,
@@ -1731,7 +1595,7 @@ export class MotionStageV2 {
             interruptStartedMs: this._combatInterruptStartedMs,
           }
         : {}),
-      ...(options.restIntent ? { restIntent: options.restIntent } : {}),
+      ...(options.collapseInput ? { collapseInput: options.collapseInput } : {}),
       ...(options.stage ? { stage: options.stage } : {}),
       ...(Number.isFinite(options.stageProgress01) ? { stageProgress01: options.stageProgress01 } : {}),
       ...(options.facial ? { facial: options.facial } : {}),
@@ -2054,7 +1918,6 @@ export class MotionStageV2 {
 
       const cid = foot.id;
       const totalLen = chainMetric.totalLen;
-      const soleOff = chainMetric.chain.soleLocalOffsetM ?? [0, 0, 0];
       const hipAnkleBindVert = Math.max(0.05, chainMetric.hipBindM[1] - chainMetric.endBindM[1]);
       // Account for Stage 6 automatic pelvis drop (up to 0.25 * totalLen) when evaluating ankle reach
       const effectiveVertWithDrop = Math.max(0.05, hipAnkleBindVert - 0.22 * totalLen);
@@ -2099,8 +1962,10 @@ export class MotionStageV2 {
       // Verify ankle reachability from current moved hip world position (graceful heel-peel liftoff if beyond safe reach)
       const hipWorldNow = localToWorldPoint(chainMetric.hipBindM, this._actorWorldPosM, this._actorYawRad);
       const targetWorld = [lockRes.worldTargetM[0], targetLocalY, lockRes.worldTargetM[2]];
-      const targetAnkleX = targetWorld[0] - soleOff[0];
-      const targetAnkleZ = targetWorld[2] - soleOff[2];
+      const bindSoleOffset = chainMetric.soleBindM.map((v, axis) => v - chainMetric.endBindM[axis]);
+      const soleOffset = quatRotateVec3(quatFromAxisAngle([0, 1, 0], this._actorYawRad), bindSoleOffset);
+      const targetAnkleX = targetWorld[0] - soleOffset[0];
+      const targetAnkleZ = targetWorld[2] - soleOffset[2];
       const horizDist = Math.hypot(hipWorldNow[0] - targetAnkleX, hipWorldNow[2] - targetAnkleZ);
       if (horizDist > maxHorizSpan * 0.96) {
         // Beyond safe stance reach -> release anchor smoothly (early liftoff) instead of over-stretching
@@ -2129,9 +1994,9 @@ export class MotionStageV2 {
         contactId: `foot_${cid}_sole`,
         targetWorldM: targetWorld,
         groundNormal: [0, 1, 0],
-        weight: isQuadFore ? 0.62 : 1.0,
-        softDamping: true,
-        ...(isQuadFore ? { flexionRangeRad: [0, 0.28] } : {}),
+        weight: 1,
+        // With a planted sole, the pelvis reach correction supplies the extension margin.
+        softDamping: false,
       });
     }
 
@@ -2154,7 +2019,7 @@ export class MotionStageV2 {
       writtenTargets.add(target);
 
       const q = canonName === 'root' ? QUAT_IDENTITY : poseFrame.localRotations[i] ?? QUAT_IDENTITY;
-      const [rx, ry, rz] = canonName === 'root' ? [0, 0, 0] : quatToEulerXyz(q);
+      const [rx, ry, rz] = quatToEulerXyz(quatMul(target.restQuat, q));
       const finalRx = Number.isFinite(rx) ? rx : 0;
       const finalRy = Number.isFinite(ry) ? ry : 0;
       const finalRz = Number.isFinite(rz) ? rz : 0;
@@ -2270,6 +2135,7 @@ export class MotionStageV2 {
       resolvedActivity: evalDiag?.resolvedActivity ?? this._lastResolved?.activityId ?? null,
       resolvedTopology: evalDiag?.resolvedTopology ?? this.topology,
       speciesId: evalDiag?.speciesId ?? this.speciesId,
+      restIntent: this._lastResolved?.restIntent ?? null,
       isHumanoid: this.isHumanoid,
       presentationMode: this._presentationMode,
       activeLayers: [...this._lastActiveLayers],

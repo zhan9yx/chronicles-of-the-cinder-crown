@@ -58,7 +58,8 @@ const extended=new Set(['dive','surface','bank','roar','hit_flinch','stagger','s
 const smooth=v=>v<=0?0:v>=1?1:v*v*(3-2*v);
 const {sin,PI}=Math;
 
-// S6/W500A: Whales (aquatic) and biting predators/dragons open jaw on attack and attack_charge;
+// S6/W500A: Whales and dragons can gape during a charge. A canid's
+// running charge precedes the separate lunge/bite phase.
 // herbivores, humanoids, beaked birds, and slimes stay closed on generic attack/charge.
 const bites=new Set(['attack','attack_bite','attack_breach_slam','attack_charge']);
 const nonBitingStyles=new Set([
@@ -78,6 +79,7 @@ export function jawAngle(key,t,max,rest,dna=legacy) {
     open=smooth(t/w)*(1-smooth((t-w-s)/r));
   } else if(bites.has(key)) {
     const isAquatic = dna.archetype==='aquatic' || dna.archetype==='serpentine_aquatic';
+    if (key==='attack_charge' && dna.attackStyle==='canid_lunge_bite') return rest;
     if ((key==='attack' || key==='attack_charge') && !isAquatic && (
       (dna.attackStyle && nonBitingStyles.has(dna.attackStyle)) ||
       dna.idle==='graze' ||

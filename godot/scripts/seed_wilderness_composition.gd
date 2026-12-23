@@ -208,7 +208,8 @@ static func farm_plantings(site: Dictionary, roads: Array, seed_value: int) -> A
 
 ## Keep the surveyed main street, lot boundaries and civic identity fixed.
 ## The world seed is confined to cultivation, ecology and wilderness encounters.
-static func settlement(site: Dictionary, roads: Array, seed_value: int, baked_ecology: bool = false) -> Array[Dictionary]:
+static func settlement(site: Dictionary, roads: Array, seed_value: int, baked_ecology: bool = false,
+		companions: Dictionary = {}) -> Array[Dictionary]:
 	var center := Vector2(site.x, site.z)
 	var axis := settlement_axis(center, roads)
 	var town := str(site.kind) == "town"
@@ -278,10 +279,56 @@ static func settlement(site: Dictionary, roads: Array, seed_value: int, baked_ec
 				var flowering := ((seed_value ^ int(site.x)) + row) % 3 == 0
 				lots.append(_lot("c10_urb_claypot_geranium_box" if flowering else "c6_home_herb_wood_planter",
 					12 + col * 1.8, 32 + row * 2.2, 0, "garden"))
+	if town and not farm_fields(site).is_empty():
+		# Space each piece off the cart lane and between the orchard and pasture.
+		var cart := "mc_wild_hay_wain_roadside_cart"
+		if companions.has(cart):
+			for lot: Dictionary in lots:
+				if lot.entry == "c10_urb_twowheel_plank_handcart":
+					lot.entry = cart
+					break
+		for addition: Dictionary in [
+			_lot("mc_wild_dry_stone_meadow_wall", -22, 72, 0, "farm"),
+			_lot("mc_wild_split_rail_pasture_fence", -43.7, 56, PI * 0.5, "farm"),
+			_lot("mc_wild_meadow_wildflower_hedgerow", 31, 74, 0, "garden"),
+			_lot("mc_wild_stacked_cordwood_shelter", -16, 61, 0, "farm"),
+			_lot("mc_wild_wooden_footbridge_culvert", 9, 42, 0, "crossing"),
+		]:
+			if companions.has(addition.entry):
+				lots.append(addition)
 	for lot: Dictionary in lots:
 		lot.point = center + lot.point.rotated(axis.angle())
 		lot.yaw -= axis.angle()
 	return lots
+
+
+## Nine footprint probes in abutment/center/abutment order. The middle span
+## is allowed over water, while both abutments must bear on dry, even banks.
+static func crossing_bearing(samples: Array[Dictionary]) -> float:
+	var banks := PackedFloat32Array()
+	var middle := -INF
+	var water := -INF
+	for i in samples.size():
+		var sample := samples[i]
+		var height := float(sample.get("height_m", NAN))
+		var surface := float(sample.get("water_surface_y_m", NAN))
+		if not sample.get("ok", false) or sample.get("in_capital_bounds", false) \
+				or not is_finite(height) or not is_finite(surface):
+			return NAN
+		if i in [3, 4, 5]:
+			middle = maxf(middle, height)
+			water = maxf(water, surface)
+		elif dry_site(sample, 20.0, 0.12):
+			banks.append(height)
+		else:
+			return NAN
+	if samples.size() != 9 or banks.size() != 6:
+		return NAN
+	banks.sort()
+	if banks[5] - banks[0] > 0.23 or banks[0] - maxf(middle, water) < 0.22:
+		return NAN
+	# Embed the stone abutments. The lowest deck planks meet the bank within a step.
+	return banks[0] - 0.17
 
 
 static func _cluster_mix(cell: Vector2i, seed_value: int) -> int:

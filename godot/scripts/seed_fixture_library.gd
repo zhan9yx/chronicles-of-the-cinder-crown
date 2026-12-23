@@ -2,11 +2,12 @@ extends RefCounted
 
 const Pool = preload("res://scripts/seed_fixture_lighting.gd")
 const Catalog = preload("res://data/fixture_catalog.json")
+const Round5City = preload("res://scripts/seed_round5_city.gd")
 const SCONCE_ID := "c10_urb_gooseneck_wall_sconce"
 const SCONCE_NODE := "SeedWallSconce"
 const SCONCE_BACK_DEPTH_M := 0.441
 const DEFAULT_COLOR := Color(1.0, 0.77, 0.51)
-const FIXTURE_VFX_KINDS := ["halo", "glow", "lantern_glow", "fixture_glow", "emissive", "flame", "embers"]
+const FIXTURE_VFX_KINDS := ["halo", "glow", "lantern_glow", "fixture_glow", "emissive", "flame", "embers", "fire_plume"]
 
 
 static func sockets_for(entry_id: String, meta: Dictionary) -> Array[Dictionary]:
@@ -26,6 +27,8 @@ static func sockets_for(entry_id: String, meta: Dictionary) -> Array[Dictionary]
 		var energy := _number(raw.get("energy"), 0.0)
 		if socket_id.is_empty() or used_ids.has(socket_id) or not position_m.is_finite() or radius_m <= 0.0 or energy <= 0.0:
 			continue
+		if from_sidecar:
+			position_m = Round5City.corrected_socket(entry_id, socket_id, position_m)
 		var lens_value: Variant = raw.get("lensSize")
 		var lens_size := _vector(lens_value)
 		if not lens_size.is_finite():

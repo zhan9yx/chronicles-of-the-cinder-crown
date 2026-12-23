@@ -35,6 +35,7 @@ import * as AssetViewerMod from '../src/dev/assetViewerApp.js';
 import { AssetMuseumViewer, convertHandleToThreeGroup } from '../src/dev/assetViewerApp.js';
 import { StageActionBarState } from '../src/dev/showcase/StageActionBar.js';
 import { GalleryExperienceController } from '../src/dev/showcase/GalleryExperienceController.js';
+import { RACES_CLASSES_PART1_CONFIGS } from '../src/content/packs/races_classes/mastercraftPart1.js';
 
 const REPO_ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const REAL_SURFACE = Object.freeze({
@@ -268,20 +269,32 @@ test('Static export budget: zero new named production exports and vocabulary reu
       'AUDIT_12_BY_ID',
       'AUDIT_12_PRESET',
       'AssetMuseumViewer',
+      'BOTTOM_LIGHT_PRESET_OPTIONS',
       'CAPABILITY_FILTER_OPTIONS',
       'CRAFT_CATEGORY_BUDGETS',
       'CRAFT_FILTER_OPTIONS',
       'DOMAIN_LABELS_ZH',
+      'ExpressionSpecController',
+      'SHOWCASE_TOP_CATEGORIES',
+      'SHOWCASE_TOP_CATEGORY_IDS',
       'STUDIO_LIGHT_PRESETS',
       'analyzeVertexColorAO',
+      'classifyTopCategory',
       'convertHandleToThreeGroup',
       'countInteractionSocketsAndRooms',
+      'describeStyleVariantStatus',
       'detectCraftTelemetry',
       'detectStaticCraftTier',
       'filterCatalogItems',
       'formatPackDisplayName',
+      'getCleanAssetTag',
       'inferCraftBucket',
+      'matchesTopCategory',
+      'normalizeTopCategoryId',
       'parseViewerUrlParams',
+      'resolveAssetExpressionSpec',
+      'resolveGlassToneForPreset',
+      'resolveStyleVariantEntry',
     ]
   );
 
@@ -374,7 +387,11 @@ test('Reference exemplar: fitted ungulates expose trot and gallop, reject sit/li
 
 test('Reference exemplar: sit/lie_down appear only in gauge mode without a seat, and temporary gauge surfaces are rejected in production', async () => {
   const skeleton = await buildBatch2(13, 1);
-  const humanNoAnchors = await buildBatch3(30, 1);
+  // The original posture-cycle rig has no seat/back anchors. Its replacement
+  // catalog mesh carries a modular skeleton and no legacy crouch solver.
+  const humanId = batch3.annotations[29].targetId;
+  const humanNoAnchors = RACES_CLASSES_PART1_CONFIGS[humanId].build(humanId, { lodLevel: 1 });
+  const modular = await buildBatch3(30, 1);
   const group = new Group();
   try {
     // Default mode: no surface -> crouch visible, sit/lie_down gated out into gaugeOnly.
@@ -474,6 +491,9 @@ test('Reference exemplar: sit/lie_down appear only in gauge mode without a seat,
 
     // Humanoid without seat/back anchors never gets sit/lie_down or a posture gauge.
     const noAnchorPlan = previewClips(humanNoAnchors, { gaugeMode: true });
+    const modularPlan = previewClips(modular, { gaugeMode: true });
+    assert.equal(modularPlan.gaugeOnly.length, 0);
+    assert.equal(postureGauge(modular, group, 'sit'), undefined);
     assert.ok(noAnchorPlan.extra.some((c) => c.key === 'crouch'));
     assert.equal(noAnchorPlan.extra.some((c) => c.key === 'sit' || c.key === 'lie_down'), false);
     assert.equal(noAnchorPlan.gaugeOnly.length, 0);
@@ -482,6 +502,7 @@ test('Reference exemplar: sit/lie_down appear only in gauge mode without a seat,
   } finally {
     skeleton.dispose();
     humanNoAnchors.dispose();
+    modular.dispose();
   }
 });
 

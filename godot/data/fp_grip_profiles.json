@@ -9,6 +9,98 @@
     "far_clip_m": 4000.0,
     "coordinate_convention": "camera_space_right_handed_neg_z_forward"
   },
+  "catalog_poses": {
+    "default": {
+      "hand_pose": "weapon_grip",
+      "grip_socket": "weapon_grip_R",
+      "position": [0.246, -0.215, -0.50],
+      "axis": [0.42, 0.89, -0.15],
+      "face": [0.0, 0.0, -1.0],
+      "scale": 0.83
+    },
+    "2h_greatsword": {
+      "hand_pose": "weapon_grip",
+      "grip_socket": "weapon_grip_R",
+      "position": [0.23, -0.24, -0.56],
+      "axis": [-0.56, 0.77, -0.27],
+      "face": [0.05, 0.1, -1.0],
+      "scale": 0.79
+    },
+    "2h_hammer": {
+      "hand_pose": "pickaxe_grip",
+      "grip_socket": "pickaxe_grip_R",
+      "position": [0.26, -0.25, -0.56],
+      "axis": [-0.46, 0.84, -0.28],
+      "face": [0.08, 0.0, -1.0],
+      "scale": 0.8
+    },
+    "spear": {
+      "hand_pose": "pickaxe_grip",
+      "grip_socket": "pickaxe_grip_R",
+      "position": [0.23, -0.25, -0.53],
+      "axis": [-0.08, 0.13, -1.0],
+      "face": [0.0, 1.0, 0.0],
+      "scale": 0.72
+    },
+    "staff": {
+      "hand_pose": "staff_channel",
+      "grip_socket": "staff_grip_R",
+      "position": [0.235, -0.245, -0.56],
+      "axis": [-0.35, 0.86, -0.37],
+      "face": [0.04, 0.05, -1.0],
+      "scale": 0.80
+    },
+    "wand": {
+      "hand_pose": "staff_channel",
+      "grip_socket": "staff_grip_R",
+      "position": [0.235, -0.185, -0.52],
+      "axis": [-0.18, 0.3, -0.95],
+      "face": [0.0, 1.0, 0.0],
+      "scale": 0.92
+    },
+    "instrument": {
+      "hand_pose": "item_hold",
+      "grip_socket": "item_cradle_L",
+      "position": [-0.21, -0.27, -0.56],
+      "scale": 0.8
+    },
+    "shield": {
+      "hand_pose": "weapon_grip",
+      "grip_socket": "shield_grip_L",
+      "position": [-0.32, -0.30, -0.54],
+      "guard_position": [-0.22, -0.16, -0.50],
+      "axis": [-0.12, 0.99, -0.02],
+      "face": [-0.32, 0.0, -1.0],
+      "scale": 0.79
+    },
+    "dual_blades": {
+      "hand_pose": "weapon_grip",
+      "grip_socket": "weapon_grip_R",
+      "position": [0.28, -0.235, -0.51],
+      "axis": [0.28, 0.73, -0.62],
+      "face": [0.2, 0.0, -1.0],
+      "scale": 0.92
+    },
+    "bow": {
+      "hand_pose": "bow_draw",
+      "grip_socket": "bow_riser_L",
+      "position": [-0.27, -0.22, -0.56],
+      "aim_position": [-0.18, -0.15, -0.64],
+      "axis": [-0.07, 0.995, 0.02],
+      "face": [0.12, 0.03, -1.0],
+      "scale": 0.75,
+      "draw_distance_m": 0.30
+    },
+    "crossbow": {
+      "hand_pose": "pickaxe_grip",
+      "grip_socket": "pickaxe_grip_R",
+      "position": [0.16, -0.275, -0.52],
+      "aim_position": [0.025, -0.19, -0.56],
+      "axis": [0.015, 0.025, -1.0],
+      "face": [0.0, 1.0, 0.0],
+      "scale": 0.76
+    }
+  },
   "asset_variant_overrides": {
     "res://assets/catalog/c9_wpn_dawn_giltridge_longsword.glb": {
       "primary_grip": [0.0, 0.23125, 0.0],

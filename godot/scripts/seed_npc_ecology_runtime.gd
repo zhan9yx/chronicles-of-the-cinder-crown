@@ -177,6 +177,7 @@ var _subsystem_hub: Node = null
 var _world_seed: int = NpcAppearancePresenter.DEFAULT_WORLD_SEED
 var _appearance_presenter: NpcAppearancePresenter = NpcAppearancePresenter.new()
 var _world_interactables: Array = []
+var hunt_support_height: Callable
 
 var _npcs: Array[Dictionary] = []
 var _npc_index: Dictionary = {}
@@ -365,6 +366,20 @@ func register_creature_from_spec(
 	return crec
 
 
+## Only the contract owner's single reserved slot can be retired this way.
+## Pending loot is owned separately by the trophy ledger.
+func retire_hunt_target() -> void:
+	const TARGET := "hunt_contract_target"
+	var actor: Dictionary = _creature_index.get(TARGET, {})
+	if actor.is_empty():
+		return
+	_creature_index.erase(TARGET)
+	_creatures.erase(actor)
+	var model := actor.get("node") as Node3D
+	if is_instance_valid(model):
+		model.free()
+
+
 func classify_creature_clade(c: Dictionary) -> String:
 	var explicit: String = str(c.get("clade", "")).strip_edges().to_lower()
 	if not explicit.is_empty():
@@ -497,6 +512,20 @@ func resolve_emergent_animator_cue(c: Dictionary, state_name: String) -> Diction
 	}
 
 
+func _supported_hunt_position(c: Dictionary, requested: Vector3) -> Vector3:
+	var home: Vector3 = c["home_pos"]
+	var current: Vector3 = c["world_pos"]
+	var offset := Vector2(requested.x - home.x, requested.z - home.z).limit_length(float(c["roam_radius"]))
+	# Match the millimetre resolution used by the combat snapshot, including
+	# at discontinuities in the relief and on the edge of a wet cell.
+	var x := roundf((home.x + offset.x) * 1000.0) / 1000.0
+	var z := roundf((home.z + offset.y) * 1000.0) / 1000.0
+	if not hunt_support_height.is_valid() or (is_equal_approx(x, current.x) and is_equal_approx(z, current.z)):
+		return current
+	var y: float = hunt_support_height.call(x, z, home.y, c["zone"])
+	return Vector3(x, y, z) if is_finite(y) else current
+
+
 func apply_creature_state_override(creature_id: String, state_patch: Dictionary) -> Dictionary:
 	var c: Dictionary = get_creature_by_id(creature_id)
 	if c.is_empty():
@@ -542,6 +571,10 @@ func apply_creature_state_override(creature_id: String, state_patch: Dictionary)
 		c["override_velocity"] = _vec3_from_variant(state_patch["override_velocity"])
 	if state_patch.has("position"):
 		var new_p: Vector3 = _vec3_from_variant(state_patch["position"])
+		if creature_id == "hunt_contract_target":
+			# Keep pursuit and knockback within the selected habitat, including
+			# the much smaller wading area of a shoreline contract.
+			new_p = _supported_hunt_position(c, new_p)
 		c["world_pos"] = new_p
 		if c_node != null and is_instance_valid(c_node):
 			c_node.position = new_p
@@ -1043,13 +1076,16 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 		var total_vel: Vector3 = desired_vel + kb_vel
 		if total_vel.length_squared() > 1e-6:
 			var next_pos: Vector3 = base_pos + Vector3(total_vel.x, 0.0, total_vel.z) * dt
-			var offset_home: Vector3 = next_pos - home_pos
-			var max_leash: float = roam_r * 2.4
-			if Vector2(offset_home.x, offset_home.z).length() > max_leash:
-				var clamped_xz: Vector2 = Vector2(offset_home.x, offset_home.z).normalized() * max_leash
-				next_pos.x = home_pos.x + clamped_xz.x
-				next_pos.z = home_pos.z + clamped_xz.y
-			next_pos.y = home_pos.y
+			if c["id"] == "hunt_contract_target":
+				next_pos = _supported_hunt_position(c, next_pos)
+			else:
+				var offset_home: Vector3 = next_pos - home_pos
+				var max_leash: float = roam_r * 2.4
+				if Vector2(offset_home.x, offset_home.z).length() > max_leash:
+					var clamped_xz: Vector2 = Vector2(offset_home.x, offset_home.z).normalized() * max_leash
+					next_pos.x = home_pos.x + clamped_xz.x
+					next_pos.z = home_pos.z + clamped_xz.y
+				next_pos.y = home_pos.y
 			base_pos = next_pos
 		c["world_pos"] = base_pos
 		c_node.position = base_pos
@@ -1552,26 +1588,29 @@ func _spawn_creature(
 	var yaw: float = deg_to_rad(float(spec.get("rot_y_deg", 0.0)))
 	var xform: Transform3D = Transform3D(Basis(Vector3.UP, yaw), pos)
 
-	var hres: Dictionary = hydrator.hydrate_asset(
-		entry_id,
-		_creatures_root,
-		xform,
-		{
-			"node_name": cid,
-			"as_creature": true,
-			"family_id": str(spec.get("family_id", entry_id)),
-			"archetype": str(spec.get("archetype", "quadruped")),
-			"attack_style": str(spec.get("attack_style", "")),
-			"fallback_size": _vec3_from_variant(spec.get("fallback_size", Vector3(0.9, 0.95, 1.4))),
-			"collision": false,
-			"initial_primitive": str(spec.get("initial_primitive", "idle")),
-		}
-	)
+	var options := {
+		"node_name": cid,
+		"as_creature": true,
+		"family_id": str(spec.get("family_id", entry_id)),
+		"attack_style": str(spec.get("attack_style", "")),
+		"fallback_size": _vec3_from_variant(spec.get("fallback_size", Vector3(0.9, 0.95, 1.4))),
+		"collision": false,
+		"initial_primitive": str(spec.get("initial_primitive", "idle")),
+	}
+	if cid == "hunt_contract_target":
+		# Let the formal sidecar supply the actual rig, including fish and birds.
+		options["forbid_temp_fallback"] = true
+	else:
+		options["archetype"] = str(spec.get("archetype", "quadruped"))
+	var hres: Dictionary = hydrator.hydrate_asset(entry_id, _creatures_root, xform, options)
 	var src: String = str(hres.get("hydrated_from", "fallback"))
 	hydrated_stats[src] = int(hydrated_stats.get(src, 0)) + 1
 
 	var node: Node3D = hres.get("node", null) as Node3D
 	if node == null:
+		return {}
+	if cid == "hunt_contract_target" and (src != "catalog" or bool(hres.get("fallback_resolved", false))):
+		node.free()
 		return {}
 
 	var max_hp: float = float(spec.get("max_hp", 60.0))
@@ -1612,7 +1651,7 @@ func _spawn_creature(
 		"zone": str(spec.get("zone", "meadow")),
 		"family_id": str(spec.get("family_id", entry_id)),
 		"clade": str(spec.get("clade", "")),
-		"archetype": str(spec.get("archetype", "quadruped")),
+		"archetype": str(node.get_meta("archetype", spec.get("archetype", "quadruped"))),
 		"disposition": disp,
 		"nocturnal": bool(spec.get("nocturnal", false)),
 		"rank": str(spec.get("rank", rank_id.capitalize())),

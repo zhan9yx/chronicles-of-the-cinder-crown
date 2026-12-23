@@ -33,6 +33,7 @@ import { encodeCvox } from './lib/voxel-pack-format.mjs';
 import { inspectGlb, validateGlbHeader, writeGlb } from './lib/glb-writer.mjs';
 import { downsampleVoxelGrid, pageFaces } from './lib/atlas-greedy-mesher.mjs';
 import { captureParts } from './lib/part-capture.mjs';
+import { inspectBuiltGrid } from '../../src/core/VoxelCraftKernel.js';
 import { extractFixtureSidecars } from './lib/fixture-sidecars.mjs';
 import { inspectCraftBuild } from '../../src/core/VoxelV3SurfaceCraft.js';
 import { validateBundleIndex, writeBundle } from './lib/asset-manifest.mjs';
@@ -2097,7 +2098,10 @@ export async function exportSingleAsset(targetSpec, options = {}) {
         });
       },
     };
-    const handle = inspectCraftBuild(resolved.entryId, ctx, resolved.buildFn);
+    const handle = inspectBuiltGrid(
+      () => inspectCraftBuild(resolved.entryId, ctx, resolved.buildFn),
+      grid => { if (capturedGrids.length === 0) ctx.inspectGrid(grid); }
+    );
     if (strictMaterials) requireCoverage(capturedGrids, `LOD${lodLevel}`);
     return { handle, capturedGrids, strippedStaticWaterVoxels };
   }

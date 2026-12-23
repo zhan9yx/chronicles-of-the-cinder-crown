@@ -9,6 +9,8 @@
 //!   `sample_habitat_tile_v5`) directly backed by `OrographyField` & `ReliefSitePlan`
 
 use std::cell::RefCell;
+use std::sync::Arc;
+use std::thread::{self, JoinHandle};
 
 use godot::prelude::*;
 use seed_core::micro_landscape::{
@@ -23,7 +25,7 @@ use seed_core::relief::habitat::{
 };
 use seed_core::relief::orography::OrographyField;
 use seed_core::relief::types::{
-    BoundaryMode, HabitatLayer, LithologyId, MacroField, ProtectedVolume, Q, ReliefMaterialId,
+    BoundaryMode, HabitatLayer, HabitatTile, LithologyId, MacroField, ProtectedVolume, Q, ReliefMaterialId,
     ReliefSitePlan, SolidSpan, SpanFlags, SurfaceHit, SurfaceQuery, digest_to_hex, meters_to_q,
 };
 use seed_core::serde_json;
@@ -37,12 +39,41 @@ struct HabitatV5Context {
     field: OrographyField,
 }
 
+#[derive(Clone, Copy)]
+struct HabitatTileRequest {
+    tile_x: i32,
+    tile_z: i32,
+    tile_size_m: f64,
+    revision: i64,
+}
+
+struct HabitatTileResult {
+    tile: HabitatTile,
+    canopy_cov_01: f64,
+}
+
+struct HabitatTileJob {
+    request: HabitatTileRequest,
+    context: Arc<HabitatV5Context>,
+    exclusions: Vec<ProtectedVolume>,
+    worker: Option<JoinHandle<HabitatTileResult>>,
+}
+
+impl Drop for HabitatTileJob {
+    fn drop(&mut self) {
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
+        }
+    }
+}
+
 #[derive(GodotClass)]
 #[class(base=Node)]
 pub struct SeedMicroLandscapeNode {
     base: Base<Node>,
     engine: MicroLandscapeEngine,
-    habitat_v5: Option<HabitatV5Context>,
+    habitat_v5: Option<Arc<HabitatV5Context>>,
+    habitat_tile_job: Option<HabitatTileJob>,
 }
 
 #[godot_api]
@@ -52,6 +83,7 @@ impl INode for SeedMicroLandscapeNode {
             base,
             engine: MicroLandscapeEngine::new(),
             habitat_v5: None,
+            habitat_tile_job: None,
         }
     }
 }
@@ -256,12 +288,12 @@ impl SeedMicroLandscapeNode {
                 dict.set("view_corridor_count", plan.view_corridors.len() as i32);
                 dict.set("error", "");
 
-                self.habitat_v5 = Some(HabitatV5Context {
+                self.habitat_v5 = Some(Arc::new(HabitatV5Context {
                     seed: seed_u64,
                     plan,
                     plan_digest_hex: digest_hex,
                     field,
-                });
+                }));
             }
             Err(err) => {
                 dict.set("ok", false);
@@ -361,146 +393,197 @@ impl SeedMicroLandscapeNode {
         tile_size_m: f64,
         revision: i64,
     ) -> VarDictionary {
-        let mut dict = VarDictionary::new();
+        let request = HabitatTileRequest { tile_x, tile_z, tile_size_m, revision };
         let Some(ctx) = self.habitat_v5.as_ref() else {
-            populate_empty_habitat_packet(
-                &mut dict,
-                tile_x,
-                tile_z,
-                tile_size_m,
-                revision,
-                "habitat_v5_not_configured",
-            );
-            return dict;
+            return habitat_tile_error(request, "habitat_v5_not_configured");
         };
-        if !tile_size_m.is_finite() || tile_size_m <= 0.0 || tile_size_m > 512.0 {
-            populate_empty_habitat_packet(
-                &mut dict,
-                tile_x,
-                tile_z,
-                tile_size_m,
-                revision,
-                "invalid_tile_size_m",
-            );
-            return dict;
+        if !valid_habitat_tile_size(tile_size_m) {
+            return habitat_tile_error(request, "invalid_tile_size_m");
         }
+        let exclusions = self.engine.v05_diorama_exclusion_volumes();
+        habitat_tile_to_dict(ctx, request, build_habitat_tile(ctx, request, exclusions))
+    }
 
-        let extra_vols = self.engine.v05_diorama_exclusion_volumes();
-        let query = OrographySurfaceQuery::new(&ctx.field, &ctx.plan, &extra_vols);
-
-        let tile = if extra_vols.is_empty() {
-            sample_habitat(
-                tile_x,
-                tile_z,
-                tile_size_m,
-                &query,
-                &ctx.field,
-                &ctx.plan,
-                ctx.seed,
-            )
-        } else {
-            let config = HabitatSamplerConfig {
-                extra_protected_volumes: extra_vols.clone(),
-                ..Default::default()
-            };
-            sample_habitat_with_config(
-                tile_x,
-                tile_z,
-                tile_size_m,
-                &query,
-                &ctx.field,
-                &ctx.plan,
-                ctx.seed,
-                &config,
-            )
+    /// Start sampling one immutable habitat tile. Godot data is marshaled during poll.
+    #[func]
+    pub fn enqueue_habitat_tile_v5(
+        &mut self,
+        tile_x: i32,
+        tile_z: i32,
+        tile_size_m: f64,
+        revision: i64,
+    ) -> bool {
+        let Some(ctx) = self.habitat_v5.as_ref() else {
+            return false;
         };
-
-        let n = tile.instances.len();
-        let mut instance_ids: Vec<i64> = Vec::with_capacity(n);
-        let mut species_ids = PackedStringArray::new();
-        let mut layers: Vec<i32> = Vec::with_capacity(n);
-        let mut positions: Vec<Vector3> = Vec::with_capacity(n);
-        let mut rotations_y: Vec<f32> = Vec::with_capacity(n);
-        let mut scales: Vec<f32> = Vec::with_capacity(n);
-        let mut crown_radii: Vec<f32> = Vec::with_capacity(n);
-        let mut span_ids: Vec<i64> = Vec::with_capacity(n);
-        let mut ground_slopes_rad: Vec<f32> = Vec::with_capacity(n);
-        let mut soil_depths_m: Vec<f32> = Vec::with_capacity(n);
-        let mut instance_heights: Vec<f32> = Vec::with_capacity(n);
-
-        let mut layer_counts = [0_i32; 6];
-
-        for inst in &tile.instances {
-            let layer_code = habitat_layer_to_i32(inst.layer);
-            if (0..6).contains(&layer_code) {
-                layer_counts[layer_code as usize] += 1;
-            }
-            instance_ids.push(inst.instance_id as i64);
-            species_ids.push(&GString::from(inst.entry_id.as_str()));
-            layers.push(layer_code);
-            positions.push(Vector3::new(
-                inst.position_q[0].to_meters_f32(),
-                inst.position_q[1].to_meters_f32(),
-                inst.position_q[2].to_meters_f32(),
-            ));
-            rotations_y.push(inst.yaw_rad);
-            scales.push(inst.scale);
-            crown_radii.push(habitat_crown_radius_f32(inst.layer, &inst.entry_id, inst.scale));
-            span_ids.push(inst.span_id as i64);
-            ground_slopes_rad.push(inst.ground_slope_rad);
-            soil_depths_m.push(inst.soil_depth_m);
-            instance_heights.push(instance_height_m(inst.layer, &inst.entry_id, inst.scale) as f32);
+        if self.habitat_tile_job.is_some() || !valid_habitat_tile_size(tile_size_m) {
+            return false;
         }
+        let request = HabitatTileRequest { tile_x, tile_z, tile_size_m, revision };
+        let exclusions = self.engine.v05_diorama_exclusion_volumes();
+        let worker_exclusions = exclusions.clone();
+        let worker_context = Arc::clone(ctx);
+        let Ok(worker) = thread::Builder::new()
+            .name("seed-habitat-sampling".to_string())
+            .spawn(move || build_habitat_tile(&worker_context, request, worker_exclusions))
+        else {
+            return false;
+        };
+        self.habitat_tile_job = Some(HabitatTileJob {
+            request,
+            context: Arc::clone(ctx),
+            exclusions,
+            worker: Some(worker),
+        });
+        true
+    }
 
-        let min_x = f64::from(tile_x) * tile_size_m;
-        let max_x = f64::from(tile_x + 1) * tile_size_m;
-        let min_z = f64::from(tile_z) * tile_size_m;
-        let max_z = f64::from(tile_z + 1) * tile_size_m;
-        let canopy_cov_01 =
-            estimate_bounds_canopy_coverage_01(&tile.instances, [min_x, min_z, max_x, max_z], 1.0);
-
-        dict.set("ok", true);
-        dict.set("error", "");
-        dict.set("tile_x", tile_x);
-        dict.set("tile_z", tile_z);
-        dict.set("tile_size_m", tile_size_m);
-        dict.set("revision", revision);
-        dict.set("plan_digest", ctx.plan_digest_hex.as_str());
-        dict.set("instance_count", n as i32);
-        dict.set("instance_ids", &PackedInt64Array::from(instance_ids.as_slice()));
-        dict.set("species_ids", &species_ids);
-        dict.set("layers", &PackedInt32Array::from(layers.as_slice()));
-        dict.set("positions", &PackedVector3Array::from(positions.as_slice()));
-        dict.set("rotations_y", &PackedFloat32Array::from(rotations_y.as_slice()));
-        dict.set("scales", &PackedFloat32Array::from(scales.as_slice()));
-        dict.set("crown_radii", &PackedFloat32Array::from(crown_radii.as_slice()));
-        dict.set("span_ids", &PackedInt64Array::from(span_ids.as_slice()));
-        dict.set(
-            "ground_slopes_rad",
-            &PackedFloat32Array::from(ground_slopes_rad.as_slice()),
-        );
-        dict.set(
-            "soil_depths_m",
-            &PackedFloat32Array::from(soil_depths_m.as_slice()),
-        );
-        dict.set(
-            "instance_heights",
-            &PackedFloat32Array::from(instance_heights.as_slice()),
-        );
-        dict.set("canopy_coverage_pct", canopy_cov_01 * 100.0);
-        dict.set("canopy_count", layer_counts[0]);
-        dict.set("sapling_count", layer_counts[1]);
-        dict.set("shrub_count", layer_counts[2]);
-        dict.set("grass_count", layer_counts[3]);
-        dict.set("boulder_count", layer_counts[4]);
-        dict.set("wildflower_count", layer_counts[5]);
-        dict
+    #[func]
+    pub fn poll_habitat_tile_v5(&mut self) -> VarDictionary {
+        let Some(job) = self.habitat_tile_job.as_ref() else {
+            return VarDictionary::new();
+        };
+        if !job.worker.as_ref().expect("pending habitat worker").is_finished() {
+            let mut pending = VarDictionary::new();
+            pending.set("pending", true);
+            return pending;
+        }
+        let mut job = self.habitat_tile_job.take().expect("polled habitat job");
+        let result = job.worker.take().expect("completed habitat worker").join();
+        if !self.habitat_v5.as_ref().is_some_and(|ctx| Arc::ptr_eq(ctx, &job.context))
+            || self.engine.v05_diorama_exclusion_volumes() != job.exclusions
+        {
+            let mut stale = habitat_tile_error(job.request, "stale_habitat_tile");
+            stale.set("stale", true);
+            return stale;
+        }
+        match result {
+            Ok(tile) => habitat_tile_to_dict(&job.context, job.request, tile),
+            Err(_) => habitat_tile_error(job.request, "habitat_worker_failed"),
+        }
     }
 }
 
 // ============================================================================
 // v0.5.0 OrographyField-Backed SurfaceQuery Adapter & Habitat Marshaling
 // ============================================================================
+
+fn valid_habitat_tile_size(tile_size_m: f64) -> bool {
+    tile_size_m > 0.0 && tile_size_m <= 512.0
+}
+
+fn habitat_tile_error(request: HabitatTileRequest, error: &str) -> VarDictionary {
+    let mut dict = VarDictionary::new();
+    populate_empty_habitat_packet(
+        &mut dict, request.tile_x, request.tile_z, request.tile_size_m, request.revision, error,
+    );
+    dict
+}
+
+fn build_habitat_tile(
+    ctx: &HabitatV5Context,
+    request: HabitatTileRequest,
+    exclusions: Vec<ProtectedVolume>,
+) -> HabitatTileResult {
+    let HabitatTileRequest { tile_x, tile_z, tile_size_m, .. } = request;
+    let query = OrographySurfaceQuery::new(&ctx.field, &ctx.plan, &exclusions);
+    let tile = if exclusions.is_empty() {
+        sample_habitat(tile_x, tile_z, tile_size_m, &query, &ctx.field, &ctx.plan, ctx.seed)
+    } else {
+        let config = HabitatSamplerConfig {
+            extra_protected_volumes: exclusions.clone(),
+            ..Default::default()
+        };
+        sample_habitat_with_config(tile_x, tile_z, tile_size_m, &query, &ctx.field, &ctx.plan, ctx.seed, &config)
+    };
+    let min_x = f64::from(tile_x) * tile_size_m;
+    let max_x = (f64::from(tile_x) + 1.0) * tile_size_m;
+    let min_z = f64::from(tile_z) * tile_size_m;
+    let max_z = (f64::from(tile_z) + 1.0) * tile_size_m;
+    let canopy_cov_01 =
+        estimate_bounds_canopy_coverage_01(&tile.instances, [min_x, min_z, max_x, max_z], 1.0);
+
+    HabitatTileResult { tile, canopy_cov_01 }
+}
+
+fn habitat_tile_to_dict(ctx: &HabitatV5Context, request: HabitatTileRequest, result: HabitatTileResult) -> VarDictionary {
+    let HabitatTileRequest { tile_x, tile_z, tile_size_m, revision } = request;
+    let HabitatTileResult { tile, canopy_cov_01 } = result;
+    let mut dict = VarDictionary::new();
+    let n = tile.instances.len();
+    let mut instance_ids: Vec<i64> = Vec::with_capacity(n);
+    let mut species_ids = PackedStringArray::new();
+    let mut layers: Vec<i32> = Vec::with_capacity(n);
+    let mut positions: Vec<Vector3> = Vec::with_capacity(n);
+    let mut rotations_y: Vec<f32> = Vec::with_capacity(n);
+    let mut scales: Vec<f32> = Vec::with_capacity(n);
+    let mut crown_radii: Vec<f32> = Vec::with_capacity(n);
+    let mut span_ids: Vec<i64> = Vec::with_capacity(n);
+    let mut ground_slopes_rad: Vec<f32> = Vec::with_capacity(n);
+    let mut soil_depths_m: Vec<f32> = Vec::with_capacity(n);
+    let mut instance_heights: Vec<f32> = Vec::with_capacity(n);
+
+    let mut layer_counts = [0_i32; 6];
+
+    for inst in &tile.instances {
+        let layer_code = habitat_layer_to_i32(inst.layer);
+        if (0..6).contains(&layer_code) {
+            layer_counts[layer_code as usize] += 1;
+        }
+        instance_ids.push(inst.instance_id as i64);
+        species_ids.push(&GString::from(inst.entry_id.as_str()));
+        layers.push(layer_code);
+        positions.push(Vector3::new(
+            inst.position_q[0].to_meters_f32(),
+            inst.position_q[1].to_meters_f32(),
+            inst.position_q[2].to_meters_f32(),
+        ));
+        rotations_y.push(inst.yaw_rad);
+        scales.push(inst.scale);
+        crown_radii.push(habitat_crown_radius_f32(inst.layer, &inst.entry_id, inst.scale));
+        span_ids.push(inst.span_id as i64);
+        ground_slopes_rad.push(inst.ground_slope_rad);
+        soil_depths_m.push(inst.soil_depth_m);
+        instance_heights.push(instance_height_m(inst.layer, &inst.entry_id, inst.scale) as f32);
+    }
+
+    dict.set("ok", true);
+    dict.set("error", "");
+    dict.set("tile_x", tile_x);
+    dict.set("tile_z", tile_z);
+    dict.set("tile_size_m", tile_size_m);
+    dict.set("revision", revision);
+    dict.set("plan_digest", ctx.plan_digest_hex.as_str());
+    dict.set("instance_count", n as i32);
+    dict.set("instance_ids", &PackedInt64Array::from(instance_ids.as_slice()));
+    dict.set("species_ids", &species_ids);
+    dict.set("layers", &PackedInt32Array::from(layers.as_slice()));
+    dict.set("positions", &PackedVector3Array::from(positions.as_slice()));
+    dict.set("rotations_y", &PackedFloat32Array::from(rotations_y.as_slice()));
+    dict.set("scales", &PackedFloat32Array::from(scales.as_slice()));
+    dict.set("crown_radii", &PackedFloat32Array::from(crown_radii.as_slice()));
+    dict.set("span_ids", &PackedInt64Array::from(span_ids.as_slice()));
+    dict.set(
+        "ground_slopes_rad",
+        &PackedFloat32Array::from(ground_slopes_rad.as_slice()),
+    );
+    dict.set(
+        "soil_depths_m",
+        &PackedFloat32Array::from(soil_depths_m.as_slice()),
+    );
+    dict.set(
+        "instance_heights",
+        &PackedFloat32Array::from(instance_heights.as_slice()),
+    );
+    dict.set("canopy_coverage_pct", canopy_cov_01 * 100.0);
+    dict.set("canopy_count", layer_counts[0]);
+    dict.set("sapling_count", layer_counts[1]);
+    dict.set("shrub_count", layer_counts[2]);
+    dict.set("grass_count", layer_counts[3]);
+    dict.set("boulder_count", layer_counts[4]);
+    dict.set("wildflower_count", layer_counts[5]);
+    dict
+}
 
 struct OrographySurfaceQuery<'a> {
     field: &'a OrographyField,

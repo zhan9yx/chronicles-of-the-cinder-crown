@@ -5,8 +5,8 @@
  *      across +X plantigrade & -X digitigrade/avian/elbow, >0.94*L exponential damping,
  *      >0.96*L pelvis drop, belly abduction clearance, ShowcaseSoftIkRig integration).
  *   2. 16 / 16 canonical ATTACK_STYLES parity in ExtendedCreatureCueDriver & CUE_SPEC_REGISTRY.
- *   3. Real catalog dual-variant creatures: all 320 legacy creatures exposed as
- *      styleVariants: { v1, v2 } (total 377 + 320 = 697 DUAL_VARIANT entries),
+ *   3. Real catalog dual-variant creatures: all 319 legacy creatures exposed as
+ *      styleVariants: { v1, v2 } (total 377 + 319 = 696 DUAL_VARIANT entries),
  *      LIVE_EXPRESSION stamped for standalone expressionSpec (>= 49 entries),
  *      zero lost triangles across all 3 legacy buckets (flat meshers, articulatedMonsterMesher,
  *      full-skeleton fam_*), zero `three` imports in legacyCreatureRetrofit.js, and
@@ -339,19 +339,29 @@ test('All 16 / 16 canonical ATTACK_STYLES exist in ExtendedCreatureCueDriver & C
   cfB.dispose();
 });
 
-test('Real catalog: all 320 legacy creatures expose styleVariants.v1/v2, DUAL_VARIANT === 697 (377 + 320), LIVE_EXPRESSION >= 49', async () => {
+test('Real catalog: all 319 legacy creatures expose styleVariants.v1/v2, DUAL_VARIANT === 696 (377 + 319), LIVE_EXPRESSION >= 49', async () => {
   let dualTotal = 0;
   let dualBuildings = 0;
   let dualCreatures = 0;
   let liveExpressionCount = 0;
   let sightedLegacyCount = 0;
   let eyelessLegacyCount = 0;
-  let invalidExprSpecs = 0;
+  const invalidExprSpecs = [];
+  let mossbackBearIsDualVariant = false;
+  let mossbackBearTrophy = null;
 
   for (const rec of packSources()) {
     const pack = await readDescriptor(rec);
     for (const entry of pack.entries || []) {
       const cap = classifyEntryCapabilities(rec.packId, entry, { hasBakedAO: true });
+      if (rec.packId === 'pack_c6_mh_monster_ecology_parts') {
+        if (entry.id === 'c6_mhe_mossback_bear') {
+          mossbackBearIsDualVariant = Boolean(cap.flags & CAPABILITY_FLAGS.DUAL_VARIANT)
+            && entry.styleVariants?.v2?.isLegacyRetrofitted === true;
+        } else if (entry.id === 'c6_mhe_part_mossback_bear') {
+          mossbackBearTrophy = entry;
+        }
+      }
       if ((cap.flags & CAPABILITY_FLAGS.LIVE_EXPRESSION) !== 0) {
         liveExpressionCount += 1;
       }
@@ -374,7 +384,7 @@ test('Real catalog: all 320 legacy creatures expose styleVariants.v1/v2, DUAL_VA
           assert.ok(Array.isArray(v2.availableActions) && v2.availableActions.length >= 5, `${entry.id} v2 missing availableActions`);
           assert.ok(v2.expressionSpec, `${entry.id} v2 missing expressionSpec`);
           const exprCheck = validateExpressionSpec(v2.expressionSpec);
-          if (!exprCheck.ok) invalidExprSpecs += 1;
+          if (!exprCheck.ok) invalidExprSpecs.push({ id: entry.id, errors: exprCheck.errors });
           assert.equal(hasLiveExpressionAdapter(v2), true, `${entry.id} v2 must pass hasLiveExpressionAdapter`);
           if (v2.eyeless) {
             eyelessLegacyCount += 1;
@@ -390,12 +400,15 @@ test('Real catalog: all 320 legacy creatures expose styleVariants.v1/v2, DUAL_VA
     }
   }
 
+  assert.equal(mossbackBearIsDualVariant, true, 'The mossback bear keeps both creature styles');
+  assert.equal(mossbackBearTrophy?.category, 'relic');
+  assert.ok(!mossbackBearTrophy.styleVariants?.v2?.isLegacyRetrofitted, 'The mossback bear trophy stays out of creature retrofits');
   assert.equal(dualBuildings, 377, `Expected 377 dual-variant buildings, got ${dualBuildings}`);
-  assert.equal(dualCreatures, 320, `Expected 320 dual-variant legacy creatures, got ${dualCreatures}`);
-  assert.equal(dualTotal, 697, `Expected 377 + 320 = 697 DUAL_VARIANT entries, got ${dualTotal}`);
-  assert.equal(sightedLegacyCount + eyelessLegacyCount, 320);
+  assert.equal(dualCreatures, 319, `Expected 319 dual-variant legacy creatures, got ${dualCreatures}`);
+  assert.equal(dualTotal, 696, `Expected 377 + 319 = 696 DUAL_VARIANT entries, got ${dualTotal}`);
+  assert.equal(sightedLegacyCount + eyelessLegacyCount, 319);
   assert.equal(eyelessLegacyCount, 8, 'All 8 biologically eyeless creatures stay strictly eyeless');
-  assert.equal(invalidExprSpecs, 0, 'Every v2 expressionSpec must pass FacialExpressionContract validation');
+  assert.deepEqual(invalidExprSpecs, [], 'Every v2 expressionSpec must pass FacialExpressionContract validation');
   assert.ok(liveExpressionCount >= 49, `Expected LIVE_EXPRESSION >= 49 across catalog, got ${liveExpressionCount}`);
 
   // hasExpressionSpec boolean flag also stamps LIVE_EXPRESSION without touching getters

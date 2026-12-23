@@ -158,6 +158,11 @@ function lowerToReach(frame,legs) {
 // - Humanoid knee (L, R): +1 (poleLocal = [0, 0, +1], rx >= 0)
 function resolveCanonicalBendSign({chain,links,id,bendSign,preset}) {
   if (bendSign===-1 || bendSign===1) return bendSign;
+  // A one-way physical stop overrides an inferred species default. Never
+  // try a second pole on the following frame just because the pad moved.
+  const [minPitch,maxPitch]=chain[1].limits.rx;
+  if (minPitch===0 && maxPitch>0) return 1;
+  if (maxPitch===0 && minPitch<0) return -1;
   if (preset==='avian' || preset==='digitigrade_biped') return -1;
   if (preset==='humanoid') return 1;
   if (preset!=='amphibian' && typeof id==='string') {
@@ -336,7 +341,10 @@ function solveLeg(frame,leg) {
   }
   const initPadErr=padDistance(leg);
   const atZeroPose=chain.every(n=>Math.abs(n.angles[0])<1e-4 && Math.abs(n.angles[1])<1e-4 && Math.abs(n.angles[2])<1e-4);
-  if (atZeroPose && initPadErr<=1e-4) {
+  const reach=lengths.reduce((a,b)=>a+b,0);
+  if (atZeroPose && initPadErr<=Math.min(1e-4,reach*1e-3)) {
+    // Keep the solved channels explicit even when the initial pose is sparse.
+    for (const n of chain) frame.rotation[n.id]=n.angles;
     return;
   }
   // Evaluate the canonical anatomical primary pole first. Never flip to -primary
@@ -344,7 +352,6 @@ function solveLeg(frame,leg) {
   const base=snapshot(frame,chain);
   const primary=resolveCanonicalBendSign(leg);
   const first=tryPole(frame,leg,primary,base);
-  const reach=lengths.reduce((a,b)=>a+b,0);
   const distTol=Math.max(eps,reach*1e-9);
   const lockedPole=isLockedAnatomicalPole(leg);
   const flipFloor=Math.max(distTol,1e-4);
@@ -371,10 +378,26 @@ function measure({id,end,tip,up,target,normal}) {
   return {id,distanceM,normalM,tangentM,angleRad};
 }
 
+function soleCrossesPlane(mesh, end, at, normal) {
+  if (!mesh) return false;
+  const { x, y, z } = normal.clone().applyQuaternion(end.q.clone().invert());
+  const limit = at.clone().sub(end.at).dot(normal) - eps;
+  const lowerBound = x * (x < 0 ? mesh.max[0] : mesh.min[0])
+    + y * (y < 0 ? mesh.max[1] : mesh.min[1])
+    + z * (z < 0 ? mesh.max[2] : mesh.min[2]);
+  if (lowerBound >= limit) return false;
+  for (const positions of mesh.positions) {
+    for (let i = 0; i + 2 < positions.length; i += 3) {
+      if (x * positions[i] + y * positions[i + 1] + z * positions[i + 2] < limit) return true;
+    }
+  }
+  return false;
+}
+
 /** Only active contacts constrain the pose. Residuals describe the final,
  * limited pose, including the unapplied part of a weight transfer.
  */
-export function solveGroundPose({fit,pose,joints,actorWorld,supports,allowMain=true,clearSwing=false}) {
+export function solveGroundPose({fit,pose,joints,actorWorld,supports,allowMain=true,clearSwing=false,footMeshes}) {
   const frame=createFrame({joints,pose,actorWorld});
   const rows=indexFeet(fit,supports);
   const legs=[], missing=[];
@@ -400,9 +423,12 @@ export function solveGroundPose({fit,pose,joints,actorWorld,supports,allowMain=t
     const end=frame.nodes[c.chain.at(-1)];
     const pad=point3(c.at).applyQuaternion(end.q).add(end.at);
     const normal=surfaceNormal(row.normal);
-    const depth=point3(row.at).sub(pad).dot(normal);
-    if (depth<=eps) continue;
-    const at=pad.addScaledVector(normal,depth).toArray();
+    const floor=point3(row.at);
+    const depth=floor.clone().sub(pad).dot(normal);
+    // A tilted swing toe can reach the floor before its sole reference point.
+    // Level that foot at its current clearance to keep the swing arc intact.
+    if (depth<=eps && !soleCrossesPlane(footMeshes?.get(end.id), end, floor, normal)) continue;
+    const at=pad.addScaledVector(normal,Math.max(0,depth)).toArray();
     solveLeg(frame,limb(frame,c,{...row,at,weight:1},fit));
   }
   return {pose:frame.result(),residuals:legs.map(measure).concat(missing)};

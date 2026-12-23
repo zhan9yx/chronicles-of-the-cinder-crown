@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "placementSpace": "Offsets [east m, south m, yaw degrees] from site plan district spawns. Elevation comes from the host terrace.",
+  "districts": {
+    "market_plaza": {
+      "terrace": "t1_port_market_terrace",
+      "assets": {
+        "c9_fpt_bronze_tide_clock_arch": [[51,-39,-32]],
+        "mc_civ_park_iron_gazebo_5m": [[27,-10,-55]],
+        "mc_lit_town_square_fourway_lamp_clock": [[-9,-9,0]],
+        "mc_lit_arched_boulevard_streetlamp": [[-6,-16,0],[6,-19,0],[17,5,-90]],
+        "mc_lit_market_catenary_lantern_span": [[20,-19,-15]],
+        "mc_lit_glowing_tavern_sign_post": [[-17,-6,45]],
+        "mc_lit_glowing_apothecary_sign_post": [[14,-5.5,-60]],
+        "mc_lit_plaza_tripod_iron_brazier": [[-6.5,-6.5,30],[11,6,-45]],
+        "mc_lit_single_arm_iron_streetlamp": [[-24,-12,90],[22,-5,-90]],
+        "mc_urb_castiron_tree_grate_pit": [[-13,-11,0],[20,-10,0]],
+        "c10_urb_oak_ale_cask_stack": [[-19,-6,20],[11,-6,-30]],
+        "c10_urb_alley_hitching_bollard": [[-14,-6,0],[17,-8,0]],
+        "mc_wild_hay_wain_roadside_cart": [[-24,-7,65]],
+        "mc_wild_crossroads_notice_board_lamp": [[10,-23,-22]]
+      }
+    },
+    "harbor_quay": {
+      "terrace": "t0_west_wharf_deck",
+      "assets": {
+        "c9_fpt_harbor_beacon_lighthouse": [[23,97,180]],
+        "c9_fpt_cypress_sea_belvedere": [[34,36,-90]],
+        "c9_fpt_seafront_grand_tavern": [[33,-28,-45]],
+        "mc_lit_harbor_tall_beacon_pillar": [[45,-6,0],[49,12,0]],
+        "mc_lit_harbor_stone_bollard_lamp": [[43,9,0],[43,-10,0]],
+        "mc_lit_canal_quay_ring_lamp_post": [[39,17,-90],[39,-14,-90]],
+        "mc_lit_dockside_crane_storm_lantern": [[15,9,-90],[12,-12,-90]],
+        "mc_lit_bridge_parapet_stone_lamp": [[19,-38,90]],
+        "mc_lit_gatehouse_stone_fire_bowl": [[21,-22,0]],
+        "c10_urb_oak_ale_cask_stack": [[14,11,20],[12,14,-15]],
+        "mc_wild_stacked_cordwood_shelter": [[9,24,-25]]
+      }
+    },
+    "guild_terrace": {
+      "terrace": "t2_guild_terrace_west",
+      "whenTerraceRemoved": {
+        "district": "market_plaza",
+        "assets": {
+          "mc_lit_glowing_smithy_sign_post": [[-38,-14,90]],
+          "mc_lit_cottage_doorstep_post_lamp": [[-37,-8,90]],
+          "mc_lit_glowing_apothecary_sign_post": [[-31,-14,0]],
+          "mc_lit_single_arm_iron_streetlamp": [[-33,-6,90],[-28,-10,90]]
+        }
+      },
+      "assets": {
+        "mc_lit_glowing_smithy_sign_post": [[-57,26,90]],
+        "mc_lit_cottage_doorstep_post_lamp": [[39,-24,90]],
+        "mc_lit_glowing_apothecary_sign_post": [[8,-29,0]],
+        "mc_lit_single_arm_iron_streetlamp": [[-7,8,90],[-7,-8,90]]
+      }
+    },
+    "wilds_camp": {
+      "terrace": "w_outer_meadow_wilds",
+      "assets": {
+        "mc_lit_camp_stake_oil_lantern": [[-8,7,0],[8,-7,180]],
+        "mc_lit_wilderness_trail_cairn_lantern": [[-19,-8,90]],
+        "mc_lit_roadside_milestone_lantern": [[15,7,-90]],
+        "mc_wild_wayside_timber_mile_shrine": [[-16,8,130]],
+        "mc_wild_hay_wain_roadside_cart": [[10,9,-70]],
+        "mc_wild_stacked_cordwood_shelter": [[-12,-7,30]]
+      }
+    }
+  },
+  "hillsideLamps": ["mc_lit_single_arm_iron_streetlamp","mc_lit_cottage_doorstep_post_lamp","mc_lit_roadside_milestone_lantern"],
+  "socketSurvey": "Only apply to the matching authored position. Second point is the LOD0 emissive chamber center in GLB local meters.",
+  "socketCorrections": {
+    "mc_lit_camp_stake_oil_lantern": {"camp_oil_lantern_flame":[[0.275,0.9875,0.15],[0.2,0.9875,0]]},
+    "mc_lit_canal_quay_ring_lamp_post": {"canal_quay_lantern_core":[[0.175,1.8875,0.175],[0,1.8875,0]]},
+    "mc_lit_cottage_doorstep_post_lamp": {"doorstep_copper_lamp":[[0.35,1.88,0],[0.225,1.6,0]]},
+    "mc_lit_dockside_crane_storm_lantern": {"storm_lantern_main":[[0.575,1.775,0.25],[0.375,1.775,0]]},
+    "mc_lit_eave_bracket_wall_sconce": {"sconce_lantern_core":[[0,0.25,0.325],[0,-0.0875,0.3875]]},
+    "mc_lit_tavern_brass_wall_lantern": {"tavern_brass_lantern_core":[[0,0.275,0.35],[0,-0.1,0.3375]]},
+    "mc_lit_town_square_fourway_lamp_clock": {
+      "lantern_east":[[0.85,2.425,0.225],[0.625,2.425,0]],
+      "lantern_west":[[-0.4,2.425,0.225],[-0.625,2.425,0]],
+      "lantern_south":[[0.225,2.425,0.85],[0,2.425,0.625]],
+      "lantern_north":[[0.225,2.425,-0.4],[0,2.425,-0.625]]
+    }
+  }
+}

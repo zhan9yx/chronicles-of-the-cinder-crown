@@ -6,6 +6,7 @@ import { creatureVocabulary } from '../core/creature_motion/CreatureVocabulary.j
 import {
   PRESENTATION_MODES,
   isMigratedV2Action,
+  resolveMotionPosturePreview,
   sampleTimelineCombatPhaseV2,
 } from '../core/creature_motion/MotionProgramRuntime.js';
 import { variantNames } from '../core/creature_motion/MotionVariants.js';
@@ -561,6 +562,7 @@ function hasPostureAnchor(handle, bodyBinding, key) {
       ? bodyBinding.anchorAliases
       : null;
   const sources = [
+    handle?.resolvedMotionFit?.anchors,
     handle?.motionFit?.anchors,
     handle?.anchors,
     bodyBinding?.anchors,
@@ -602,8 +604,9 @@ function buildVocabBinding(handle, bodyBinding, options, safeAliases) {
     : isPlainRecord(bodyBinding?.actions?.variants)
       ? bodyBinding.actions.variants
       : undefined;
-  const motionFit = isPlainRecord(handle.motionFit)
-    ? handle.motionFit
+  const handleFit = handle.resolvedMotionFit ?? handle.motionFit;
+  const motionFit = isPlainRecord(handleFit)
+    ? handleFit
     : isPlainRecord(bodyBinding?.motionFit)
       ? bodyBinding.motionFit
       : undefined;
@@ -1210,12 +1213,20 @@ export function previewClips(handle, rawOptions) {
     motionProgram,
     topology: options.topology ?? handle.topology ?? undefined,
     speciesId: options.speciesId ?? handle.speciesId ?? binding.entryId ?? undefined,
+    assetId: handle.assetId,
     archetype: binding.archetype,
     preset: motionFit?.preset,
+    speciesTaxonomy: handle.speciesTaxonomy,
     preferV2Posture: !gaugeMode && Boolean(options.preferV2Posture),
   };
 
   const seen = new Set();
+  const seenPostures = new Map();
+  const postureIdentity = activity => resolveMotionPosturePreview(motionProgram, {
+    ...routeCtx,
+    activity,
+    environment: options.environment,
+  })?.identity;
   const gaugeSeen = new Set();
   const activeAliases = {};
   const primary = [];
@@ -1324,6 +1335,9 @@ export function previewClips(handle, rawOptions) {
       continue;
     }
 
+    const posture = postureIdentity(candidate);
+    if (posture && seenPostures.has(posture)) continue;
+    if (posture) seenPostures.set(posture, candidate);
     seen.add(candidate);
     if (resolvedFrom) activeAliases[resolvedFrom] = candidate;
     primary.push(makeChoice({
@@ -1452,6 +1466,12 @@ export function previewClips(handle, rawOptions) {
         }
         continue;
       }
+      const posture = postureIdentity(res.key);
+      if (posture && seenPostures.has(posture)) {
+        activeAliases[res.key] = seenPostures.get(posture);
+        continue;
+      }
+      if (posture) seenPostures.set(posture, res.key);
       const isGaugeBacked = Boolean(res.previewOnly);
       seen.add(res.key);
       if (raw !== res.key && raw !== 'special' && raw !== 'attack') {
@@ -1565,7 +1585,7 @@ export function previewClips(handle, rawOptions) {
 // never a production seat licence or item slot.
 export function postureGauge(handle, group, key, onDispose) {
   if (!handle || typeof handle !== 'object' || !group || typeof group.add !== 'function') return undefined;
-  if (handle.motionFit?.preset !== 'humanoid' || !hasOwn(GAUGE_ANCHOR_BY_KEY, key)) return undefined;
+  if ((handle.resolvedMotionFit ?? handle.motionFit)?.preset !== 'humanoid' || !hasOwn(GAUGE_ANCHOR_BY_KEY, key)) return undefined;
   const bodyBinding = isPlainRecord(handle.bodyBinding) ? handle.bodyBinding : null;
   if (!hasPostureAnchor(handle, bodyBinding, key)) return undefined;
   const minY = handle.bounds?.min?.y;

@@ -2,7 +2,7 @@ extends SceneTree
 
 ## Comprehensive strictly-headless acceptance suite for WP-PROP-03:
 ##   1. Real production `prop_placement_rules.json` (14 archetypes, 13 templates) +
-##      `prop_surface_index.json` (2,801 entries) loaded via live `SeedPropPlacementNode`.
+##      `prop_surface_index.json` (full registry ID set) loaded via live `SeedPropPlacementNode`.
 ##   2. All 14 room archetypes solve & mount with 0 OBB overlaps, 0 doorway/window-cone/A*
 ##      reachability violations, 0 Layer 3 surface overhangs/overlaps, 0 dry-fluid violations,
 ##      0 box placeholders, and 0 double-chair spawns on `integrated_seating` tables.
@@ -475,6 +475,33 @@ func _count_integrated_seating_double_chairs(placements: Array) -> int:
 	return double_chairs
 
 
+func _check_indexed_clutter(dresser: SeedPropDresser) -> void:
+	var quad := ArrayMesh.new()
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.ONE, Vector3.UP])
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 2, 3, 0])
+	for tint: Color in [Color.RED, Color.BLUE]:
+		quad.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var material := StandardMaterial3D.new()
+		material.albedo_color = tint
+		quad.surface_set_material(quad.get_surface_count() - 1, material)
+	var xf := Transform3D(Basis(Vector3.UP, 0.3), Vector3(3, 2, 1))
+	var baked := dresser._extract_baked_tris_from_parts([{"mesh": quad, "local_xform": xf}], false)
+	var combined := dresser._build_single_surface_mesh_from_tris(baked)
+	_check(combined.surface_get_array_len(0) == 8 and combined.surface_get_array_index_len(0) == 12,
+		"Indexed props retain shared vertices within each material and keep surface seams")
+	_check(baked.indices == PackedInt32Array([0, 1, 2, 2, 3, 0, 4, 5, 6, 6, 7, 4]) and
+		baked.cols[0].r > 0.99 and baked.cols[4].b > 0.99, "Material indices and colors survive batching")
+	var tail := SurfaceTool.new()
+	tail.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var placement := Transform3D(Basis.IDENTITY, Vector3(4, 5, 6))
+	_check(dresser._append_baked_tris_to_surface_tool(tail, baked, placement) == 4, "Clutter keeps four triangles")
+	var faces := tail.commit().get_faces()
+	_check(faces.size() == 12 and faces[2].is_equal_approx(placement * (xf * Vector3.ONE)) and
+		faces[11].is_equal_approx(placement * xf.origin), "Clutter applies both transforms exactly once")
+
+
 func _run_suite() -> void:
 	var baseline_orphans: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 
@@ -489,12 +516,23 @@ func _run_suite() -> void:
 	root.add_child(dresser)
 
 	var cfg: Dictionary = dresser.configure(hydrator, null, "High")
+	_check_indexed_clutter(dresser)
 	_check(bool(cfg.get("ok", false)), "SeedPropDresser.configure loaded production JSON files (%s)" % str(cfg.get("error", "")))
 	_check(bool(cfg.get("rules_loaded_from_json", false)), "rules_loaded_from_json == true")
 	_check(bool(cfg.get("index_loaded_from_json", false)), "index_loaded_from_json == true")
 	_check(int(cfg.get("archetype_count", 0)) == 14, "prop_placement_rules.json has 14 room archetypes (got %d)" % int(cfg.get("archetype_count", 0)))
 	_check(int(cfg.get("template_count", 0)) == 13, "prop_placement_rules.json has 13 vignette templates (got %d)" % int(cfg.get("template_count", 0)))
-	_check(int(cfg.get("surface_entry_count", 0)) == 2801, "prop_surface_index.json has 2,801 entries (got %d)" % int(cfg.get("surface_entry_count", 0)))
+	var registry: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/full_catalog_registry.json"))
+	var surface_index: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/prop_surface_index.json"))
+	var expected_ids := {}
+	for entry: Dictionary in registry.entries:
+		expected_ids[entry.id] = true
+	_check(expected_ids.size() >= 2902 and expected_ids.size() == registry.entries.size() and
+		expected_ids.size() == int(registry.totalEntries), "Full catalog has unique IDs and includes Round 5 additions")
+	_check(surface_index.source_registry_sha256 == registry.contentSha256 and
+		surface_index.entries.size() == expected_ids.size() and surface_index.entries.has_all(expected_ids.keys()),
+		"Surface index matches the registry revision and exact ID set")
+	_check(int(cfg.get("surface_entry_count", 0)) == expected_ids.size(), "Native solver loaded every registered surface entry")
 
 	# ------------------------------------------------------------------
 	# 2. All 14 Room Archetypes Solve, Mount & Pass All Hard Invariants

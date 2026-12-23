@@ -1,0 +1,6776 @@
+{
+  "schema_version": 1,
+  "species": {
+    "abyss_lantern_shark": {
+      "name": "深海灯鲛",
+      "asset_id": "c6_mhe_abyss_lantern_shark",
+      "taxonomy": "fish",
+      "tier": 3,
+      "element": "shadow",
+      "parts": [
+        {
+          "item_id": "c6_mhe_part_abyss_lantern_shark",
+          "quantity": 1
+        }
+      ]
+    },
+    "abyssjaw_lanternwhale": {
+      "name": "渊颚灯笼鲸",
+      "asset_id": "c8_end_abyssjaw_lanternwhale",
+      "taxonomy": "mammal",
+      "tier": 4,
+      "element": "shadow",
+      "parts": [
+        {
+          "item_id": "c8_end_part_abyssjaw_lanternwhale",
+          "quantity": 1
+        }
+      ]
+    },
+    "ancient_stalactite_tortoise": {
+      "name": "古岩钟乳巨龟",
+      "asset_id": "c9_dws_mon_ancient_stalactite_tortoise",
+      "taxonomy": "reptile",
+      "tier": 3,
+      "element": "earth",
+      "parts": [
+        {
+          "item_id": "c9_dws_rel_stalactite_tortoise_shell",
+          "quantity": 1
+        }
+      ]
+    },
+    "antfolk": {
+      "name": "蚂人",
+      "asset_id": "cfam_antfolk_base",
+      "taxonomy": "humanoid",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "ashplume_firebird": {
+      "name": "灰烬火翼鸟",
+      "asset_id": "c7_apex_ashplume_firebird",
+      "taxonomy": "avian",
+      "tier": 4,
+      "element": "fire",
+      "parts": [
+        {
+          "item_id": "c7_apex_part_ashplume_firebird",
+          "quantity": 1
+        }
+      ]
+    },
+    "ashthroat_firejet_salamander": {
+      "name": "灰烬喷火蜥",
+      "asset_id": "c11_mhb_mon_ashthroat_firejet_salamander",
+      "taxonomy": "amphibian",
+      "tier": 2,
+      "element": "fire",
+      "parts": [
+        {
+          "item_id": "c11_mhb_prt_firejet_lizard_flamesac",
+          "quantity": 1
+        }
+      ]
+    },
+    "avalanche_sabertooth": {
+      "name": "雪崩剑齿豹",
+      "asset_id": "c7_apex_avalanche_sabertooth",
+      "taxonomy": "mammal",
+      "tier": 4,
+      "element": "frost",
+      "parts": [
+        {
+          "item_id": "c7_apex_part_avalanche_sabertooth",
+          "quantity": 1
+        }
+      ]
+    },
+    "bandit": {
+      "name": "强盗",
+      "asset_id": "cfam_bandit_base",
+      "taxonomy": "humanoid",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "biolume_spore_crab": {
+      "name": "荧光孢伞巨蟹",
+      "asset_id": "c9_dws_mon_biolume_spore_crab",
+      "taxonomy": "crustacean",
+      "tier": 3,
+      "element": "arcane",
+      "parts": [
+        {
+          "item_id": "c9_dws_rel_spore_crab_lumen_claw",
+          "quantity": 1
+        }
+      ]
+    },
+    "biolume_venomsilk_spider": {
+      "name": "荧光毒丝蛛",
+      "asset_id": "c11_mhb_mon_biolume_venomsilk_spider",
+      "taxonomy": "arachnid",
+      "tier": 2,
+      "element": "poison",
+      "parts": []
+    },
+    "blackmire_polyboa": {
+      "name": "黑沼多头蟒",
+      "asset_id": "c8_end_blackmire_polyboa",
+      "taxonomy": "reptile",
+      "tier": 4,
+      "element": "poison",
+      "parts": [
+        {
+          "item_id": "c8_end_part_blackmire_polyboa",
+          "quantity": 1
+        }
+      ]
+    },
+    "blacksteel_taildrake": {
+      "name": "黑钢锤尾龙",
+      "asset_id": "c7_apex_blacksteel_taildrake",
+      "taxonomy": "drake",
+      "tier": 4,
+      "element": "earth",
+      "parts": [
+        {
+          "item_id": "c7_apex_part_blacksteel_taildrake",
+          "quantity": 1
+        }
+      ]
+    },
+    "blind_echo_giantbat": {
+      "name": "盲渊回声巨蝠",
+      "asset_id": "c9_dws_mon_blind_echo_giantbat",
+      "taxonomy": "mammal",
+      "tier": 3,
+      "element": "shadow",
+      "parts": [
+        {
+          "item_id": "c9_dws_rel_giantbat_echo_earbone",
+          "quantity": 1
+        }
+      ]
+    },
+    "blind_hookclaw_olm": {
+      "name": "盲眼钩爪螈",
+      "asset_id": "c11_mhb_mon_blind_hookclaw_olm",
+      "taxonomy": "amphibian",
+      "tier": 2,
+      "element": "shadow",
+      "parts": []
+    },
+    "boarfolk": {
+      "name": "猪头人",
+      "asset_id": "cfam_boarfolk_base",
+      "taxonomy": "humanoid",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "brimstone_twinsalamander": {
+      "name": "硫火双头鲵",
+      "asset_id": "c7_apex_brimstone_twinsalamander",
+      "taxonomy": "amphibian",
+      "tier": 4,
+      "element": "fire",
+      "parts": [
+        {
+          "item_id": "c7_apex_part_brimstone_twinsalamander",
+          "quantity": 1
+        }
+      ]
+    },
+    "brook_fish": {
+      "name": "溪鱼",
+      "asset_id": "c7_life_redspot_brook_trout",
+      "taxonomy": "fish",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c10_amb_beach_sand_crabs": {
+      "name": "海滩沙蟹群",
+      "asset_id": "c10_amb_beach_sand_crabs",
+      "taxonomy": "crustacean",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c10_amb_blossom_butterflies": {
+      "name": "花丛彩蝶群",
+      "asset_id": "c10_amb_blossom_butterflies",
+      "taxonomy": "insect",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c10_amb_broadleaf_wild_boar": {
+      "name": "阔叶林野猪",
+      "asset_id": "c10_amb_broadleaf_wild_boar",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "c10_amb_brook_little_beaver": {
+      "name": "溪涧小河狸",
+      "asset_id": "c10_amb_brook_little_beaver",
+      "taxonomy": "mammal",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c10_amb_cliff_grey_rockdove": {
+      "name": "山崖灰岩鸽",
+      "asset_id": "c10_amb_cliff_grey_rockdove",
+      "taxonomy": "avian",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c10_amb_dune_fennec_fox": {
+      "name": "沙丘耳廓小狐",
+      "asset_id": "c10_amb_dune_fennec_fox",
+      "taxonomy": "mammal",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c10_amb_forest_sika_deer": {
+      "name": "林间梅花鹿",
+      "asset_id": "c10_amb_forest_sika_deer",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "c10_amb_gobi_longleg_jerboa": {
+      "name": "戈壁长腿跳鼠",
+      "asset_id": "c10_amb_gobi_longleg_jerboa",
+      "taxonomy": "mammal",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c10_amb_hollow_woodpecker": {
+      "name": "树洞啄木鸟",
+      "asset_id": "c10_amb_hollow_woodpecker",
+      "taxonomy": "avian",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c10_amb_lotus_pond_frogs": {
+      "name": "荷塘青蛙群",
+      "asset_id": "c10_amb_lotus_pond_frogs",
+      "taxonomy": "amphibian",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c10_amb_meadow_hedgehog": {
+      "name": "草甸小刺猬",
+      "asset_id": "c10_amb_meadow_hedgehog",
+      "taxonomy": "mammal",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c10_amb_nightwood_fireflies": {
+      "name": "林夜萤火虫群",
+      "asset_id": "c10_amb_nightwood_fireflies",
+      "taxonomy": "insect",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c10_amb_nightwood_longear_bat": {
+      "name": "夜林棕长耳蝠",
+      "asset_id": "c10_amb_nightwood_longear_bat",
+      "taxonomy": "mammal",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c10_amb_redclaw_fiddler_crab": {
+      "name": "红螯招潮蟹",
+      "asset_id": "c10_amb_redclaw_fiddler_crab",
+      "taxonomy": "crustacean",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c10_amb_redrock_sun_lizard": {
+      "name": "红岩晒阳岩蜥",
+      "asset_id": "c10_amb_redrock_sun_lizard",
+      "taxonomy": "reptile",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c10_amb_redtail_squirrel": {
+      "name": "红尾大松鼠",
+      "asset_id": "c10_amb_redtail_squirrel",
+      "taxonomy": "mammal",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c10_amb_reed_green_mallard": {
+      "name": "芦苇绿野鸭",
+      "asset_id": "c10_amb_reed_green_mallard",
+      "taxonomy": "avian",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c10_amb_ridge_tree_sparrows": {
+      "name": "田埂麻雀群",
+      "asset_id": "c10_amb_ridge_tree_sparrows",
+      "taxonomy": "avian",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c10_amb_riverbend_white_goose": {
+      "name": "河湾大白鹅",
+      "asset_id": "c10_amb_riverbend_white_goose",
+      "taxonomy": "avian",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c10_amb_shoal_white_egret": {
+      "name": "浅滩白鹭鸟",
+      "asset_id": "c10_amb_shoal_white_egret",
+      "taxonomy": "avian",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c10_amb_slope_little_marmot": {
+      "name": "草坡小土拨鼠",
+      "asset_id": "c10_amb_slope_little_marmot",
+      "taxonomy": "mammal",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c10_amb_snowfield_ptarmigan": {
+      "name": "雪地白雷鸟",
+      "asset_id": "c10_amb_snowfield_ptarmigan",
+      "taxonomy": "avian",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c10_amb_stream_red_koi": {
+      "name": "溪水红锦鲤",
+      "asset_id": "c10_amb_stream_red_koi",
+      "taxonomy": "fish",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c10_amb_striped_leopard_cat": {
+      "name": "黑纹花狸猫",
+      "asset_id": "c10_amb_striped_leopard_cat",
+      "taxonomy": "mammal",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c10_amb_thicket_grey_hare": {
+      "name": "灌丛灰野兔",
+      "asset_id": "c10_amb_thicket_grey_hare",
+      "taxonomy": "mammal",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c10_amb_tundra_snowy_owl": {
+      "name": "冻原白雪鸮",
+      "asset_id": "c10_amb_tundra_snowy_owl",
+      "taxonomy": "avian",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c10_amb_woodland_pheasant": {
+      "name": "林地花斑雉",
+      "asset_id": "c10_amb_woodland_pheasant",
+      "taxonomy": "avian",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c10_amb_yellowbelly_weasel": {
+      "name": "黄腹小鼬鼠",
+      "asset_id": "c10_amb_yellowbelly_weasel",
+      "taxonomy": "mammal",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c2_fauna_coastal_humpback_whale": {
+      "name": "近海座头鲸",
+      "asset_id": "c2_fauna_coastal_humpback_whale",
+      "taxonomy": "mammal",
+      "tier": 3,
+      "element": "water",
+      "parts": []
+    },
+    "c2_fauna_frost_woolly_mammoth": {
+      "name": "寒原长毛猛犸",
+      "asset_id": "c2_fauna_frost_woolly_mammoth",
+      "taxonomy": "mammal",
+      "tier": 3,
+      "element": "frost",
+      "parts": []
+    },
+    "c2_fauna_mountain_brown_bear": {
+      "name": "山林褐棕熊",
+      "asset_id": "c2_fauna_mountain_brown_bear",
+      "taxonomy": "mammal",
+      "tier": 3,
+      "element": "neutral",
+      "parts": []
+    },
+    "c2_fauna_pelagic_reef_turtle": {
+      "name": "远洋巨海龟",
+      "asset_id": "c2_fauna_pelagic_reef_turtle",
+      "taxonomy": "reptile",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c2_fauna_pine_red_squirrel": {
+      "name": "松林红松鼠",
+      "asset_id": "c2_fauna_pine_red_squirrel",
+      "taxonomy": "mammal",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c2_fauna_reed_mallard_duck": {
+      "name": "芦苇绿头野鸭",
+      "asset_id": "c2_fauna_reed_mallard_duck",
+      "taxonomy": "avian",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c2_fauna_thicket_hedgehog": {
+      "name": "灌丛小刺猬",
+      "asset_id": "c2_fauna_thicket_hedgehog",
+      "taxonomy": "mammal",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c2_fauna_tundra_antler_elk": {
+      "name": "苔原大麋鹿",
+      "asset_id": "c2_fauna_tundra_antler_elk",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "c2_mon_aquifer_frostjaw_sea_serpent": {
+      "name": "蓄水层霜颚晶鳞水蛇",
+      "asset_id": "c2_mon_aquifer_frostjaw_sea_serpent",
+      "taxonomy": "drake",
+      "tier": 3,
+      "element": "frost",
+      "parts": []
+    },
+    "c2_mon_boss_cinder_crown_chimera_lord": {
+      "name": "烬冠双首炎狮奇美拉领主",
+      "asset_id": "c2_mon_boss_cinder_crown_chimera_lord",
+      "taxonomy": "mammal",
+      "tier": 4,
+      "element": "fire",
+      "parts": []
+    },
+    "c2_mon_boss_frostspine_ironclad_behemoth": {
+      "name": "霜脊寒铁披甲古战犸",
+      "asset_id": "c2_mon_boss_frostspine_ironclad_behemoth",
+      "taxonomy": "mammal",
+      "tier": 4,
+      "element": "frost",
+      "parts": []
+    },
+    "c2_mon_boss_karst_abyss_hydra_matriarch": {
+      "name": "暗河深渊五首潮汐水蛇母",
+      "asset_id": "c2_mon_boss_karst_abyss_hydra_matriarch",
+      "taxonomy": "drake",
+      "tier": 4,
+      "element": "poison",
+      "parts": []
+    },
+    "c2_mon_boss_sunken_belfry_bronze_colossus": {
+      "name": "沉冠古钟楼青铜守望巨像",
+      "asset_id": "c2_mon_boss_sunken_belfry_bronze_colossus",
+      "taxonomy": "construct",
+      "tier": 4,
+      "element": "water",
+      "parts": []
+    },
+    "c2_mon_colonial_living_plate_armor": {
+      "name": "群体寄生活动板甲",
+      "asset_id": "c2_mon_colonial_living_plate_armor",
+      "taxonomy": "construct",
+      "tier": 2,
+      "element": "arcane",
+      "parts": []
+    },
+    "c2_mon_crimson_miasma_carrion_roc": {
+      "name": "绯瘴裂谷铁喙妖鹫",
+      "asset_id": "c2_mon_crimson_miasma_carrion_roc",
+      "taxonomy": "avian",
+      "tier": 3,
+      "element": "poison",
+      "parts": []
+    },
+    "c2_mon_magma_crucible_salamander": {
+      "name": "熔岩坩埚焰纹火蜥蜴",
+      "asset_id": "c2_mon_magma_crucible_salamander",
+      "taxonomy": "amphibian",
+      "tier": 2,
+      "element": "fire",
+      "parts": []
+    },
+    "c2_mon_petrifying_crest_cockatrice": {
+      "name": "红冠石化鸡蛇兽",
+      "asset_id": "c2_mon_petrifying_crest_cockatrice",
+      "taxonomy": "avian",
+      "tier": 2,
+      "element": "poison",
+      "parts": []
+    },
+    "c2_mon_shrieking_abyss_mandrake": {
+      "name": "深窟尖叫曼德拉草怪",
+      "asset_id": "c2_mon_shrieking_abyss_mandrake",
+      "taxonomy": "plant",
+      "tier": 2,
+      "element": "shadow",
+      "parts": []
+    },
+    "c2_mon_sporelight_walking_myconid_guard": {
+      "name": "巨蕈孢子步行菇卫",
+      "asset_id": "c2_mon_sporelight_walking_myconid_guard",
+      "taxonomy": "plant",
+      "tier": 2,
+      "element": "arcane",
+      "parts": []
+    },
+    "c2_mon_stalactite_amber_gel_slime": {
+      "name": "钟乳琥珀凝胶史莱姆",
+      "asset_id": "c2_mon_stalactite_amber_gel_slime",
+      "taxonomy": "slime",
+      "tier": 1,
+      "element": "arcane",
+      "parts": []
+    },
+    "c3_cw_mon_ruin_clockwork_survey_automaton": {
+      "name": "古遗迹红铜发条测绘偶",
+      "asset_id": "c3_cw_mon_ruin_clockwork_survey_automaton",
+      "taxonomy": "construct",
+      "tier": 2,
+      "element": "earth",
+      "parts": []
+    },
+    "c3_eb_fauna_silver_crest_songbird": {
+      "name": "银冠林莺",
+      "asset_id": "c3_eb_fauna_silver_crest_songbird",
+      "taxonomy": "avian",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c3_sk_fauna_steppe_wild_mustang": {
+      "name": "草原野骏马",
+      "asset_id": "c3_sk_fauna_steppe_wild_mustang",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "c4_it_mon_rimehide_crag_wendigo_brute": {
+      "name": "霜脊冻岩雪怪巨兽",
+      "asset_id": "c4_it_mon_rimehide_crag_wendigo_brute",
+      "taxonomy": "humanoid",
+      "tier": 3,
+      "element": "frost",
+      "parts": []
+    },
+    "c4_mf_mon_lantern_spore_mire_toad": {
+      "name": "雾沼荧光孢子巨蟾",
+      "asset_id": "c4_mf_mon_lantern_spore_mire_toad",
+      "taxonomy": "amphibian",
+      "tier": 2,
+      "element": "poison",
+      "parts": []
+    },
+    "c4_sk_fauna_bactrian_wool_camel": {
+      "name": "双峰绒驼",
+      "asset_id": "c4_sk_fauna_bactrian_wool_camel",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "c5_fau_forest_spotted_deer": {
+      "name": "林鹿",
+      "asset_id": "c5_fau_forest_spotted_deer",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "c5_fau_meadow_brown_hare": {
+      "name": "野兔",
+      "asset_id": "c5_fau_meadow_brown_hare",
+      "taxonomy": "mammal",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c5_fau_riverbank_otter": {
+      "name": "水獭",
+      "asset_id": "c5_fau_riverbank_otter",
+      "taxonomy": "mammal",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c5_fau_thicket_hedgehog": {
+      "name": "刺猬",
+      "asset_id": "c5_fau_thicket_hedgehog",
+      "taxonomy": "mammal",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c5_fau_wetland_grey_crane": {
+      "name": "灰鹤",
+      "asset_id": "c5_fau_wetland_grey_crane",
+      "taxonomy": "avian",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c6_mnt_amber_ooze_companion": {
+      "name": "琥珀软泥宠",
+      "asset_id": "c6_mnt_amber_ooze_companion",
+      "taxonomy": "slime",
+      "tier": 1,
+      "element": "arcane",
+      "parts": []
+    },
+    "c6_mnt_antlered_stag_mount": {
+      "name": "巨角牡鹿",
+      "asset_id": "c6_mnt_antlered_stag_mount",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "c6_mnt_barded_warhorse": {
+      "name": "重甲战马",
+      "asset_id": "c6_mnt_barded_warhorse",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "c6_mnt_crystal_shell_crab": {
+      "name": "晶壳小蟹",
+      "asset_id": "c6_mnt_crystal_shell_crab",
+      "taxonomy": "crustacean",
+      "tier": 2,
+      "element": "arcane",
+      "parts": []
+    },
+    "c6_mnt_highland_pack_yak": {
+      "name": "高原牦牛",
+      "asset_id": "c6_mnt_highland_pack_yak",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "c6_mnt_ironhorn_battle_ram": {
+      "name": "铁角战羊",
+      "asset_id": "c6_mnt_ironhorn_battle_ram",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "c6_mnt_magma_saddle_drake": {
+      "name": "熔岩鞍蜥",
+      "asset_id": "c6_mnt_magma_saddle_drake",
+      "taxonomy": "drake",
+      "tier": 3,
+      "element": "fire",
+      "parts": []
+    },
+    "c6_mnt_nightshade_panther": {
+      "name": "夜影黑豹",
+      "asset_id": "c6_mnt_nightshade_panther",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "shadow",
+      "parts": []
+    },
+    "c6_mnt_sand_runner_lizard": {
+      "name": "砂地走蜥",
+      "asset_id": "c6_mnt_sand_runner_lizard",
+      "taxonomy": "reptile",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c6_mnt_stormfeather_hippogriff": {
+      "name": "雷羽角鹰",
+      "asset_id": "c6_mnt_stormfeather_hippogriff",
+      "taxonomy": "avian",
+      "tier": 3,
+      "element": "volt",
+      "parts": []
+    },
+    "c6_mnt_strider_featherbeast": {
+      "name": "陆行羽兽",
+      "asset_id": "c6_mnt_strider_featherbeast",
+      "taxonomy": "avian",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "c6_mnt_verdant_gel_familiar": {
+      "name": "青胶魔宠",
+      "asset_id": "c6_mnt_verdant_gel_familiar",
+      "taxonomy": "slime",
+      "tier": 1,
+      "element": "arcane",
+      "parts": []
+    },
+    "c7_life_blind_cave_whitefish": {
+      "name": "盲眼洞白鱼",
+      "asset_id": "c7_life_blind_cave_whitefish",
+      "taxonomy": "fish",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c7_life_blueback_mackerel": {
+      "name": "蓝背鲭鱼",
+      "asset_id": "c7_life_blueback_mackerel",
+      "taxonomy": "fish",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c7_life_blueback_river_eel": {
+      "name": "青背河鳗",
+      "asset_id": "c7_life_blueback_river_eel",
+      "taxonomy": "fish",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c7_life_broadback_black_carp": {
+      "name": "宽背青鱼",
+      "asset_id": "c7_life_broadback_black_carp",
+      "taxonomy": "fish",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "c7_life_cavern_glass_shrimp": {
+      "name": "岩穴透明虾",
+      "asset_id": "c7_life_cavern_glass_shrimp",
+      "taxonomy": "crustacean",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c7_life_coldspring_taimen": {
+      "name": "冷泉哲罗鱼",
+      "asset_id": "c7_life_coldspring_taimen",
+      "taxonomy": "fish",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "c7_life_deeppool_snakehead": {
+      "name": "深潭黑乌鳢",
+      "asset_id": "c7_life_deeppool_snakehead",
+      "taxonomy": "fish",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "c7_life_deepsea_flat_flounder": {
+      "name": "深海比目鱼",
+      "asset_id": "c7_life_deepsea_flat_flounder",
+      "taxonomy": "fish",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "c7_life_glow_coldwater_squid": {
+      "name": "荧光冷水鱿",
+      "asset_id": "c7_life_glow_coldwater_squid",
+      "taxonomy": "mollusk",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "c7_life_goldfin_sea_bream": {
+      "name": "金鳍黄鲷",
+      "asset_id": "c7_life_goldfin_sea_bream",
+      "taxonomy": "fish",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "c7_life_goldwhisker_river_carp": {
+      "name": "金须河鲤",
+      "asset_id": "c7_life_goldwhisker_river_carp",
+      "taxonomy": "fish",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c7_life_greenback_softshell_turtle": {
+      "name": "绿背水鳖",
+      "asset_id": "c7_life_greenback_softshell_turtle",
+      "taxonomy": "reptile",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c7_life_greenshell_river_mussel": {
+      "name": "青壳河蚌",
+      "asset_id": "c7_life_greenshell_river_mussel",
+      "taxonomy": "shellfish",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "c7_life_largemouth_black_bass": {
+      "name": "宽口黑鲈",
+      "asset_id": "c7_life_largemouth_black_bass",
+      "taxonomy": "fish",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "c7_life_longwhisker_catfish": {
+      "name": "长须大鲶",
+      "asset_id": "c7_life_longwhisker_catfish",
+      "taxonomy": "fish",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "c7_life_mottled_swimming_crab": {
+      "name": "花纹梭子蟹",
+      "asset_id": "c7_life_mottled_swimming_crab",
+      "taxonomy": "crustacean",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c7_life_redshell_sea_prawn": {
+      "name": "红壳海虾",
+      "asset_id": "c7_life_redshell_sea_prawn",
+      "taxonomy": "crustacean",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c7_life_reedbed_grass_shrimp": {
+      "name": "芦苇草虾",
+      "asset_id": "c7_life_reedbed_grass_shrimp",
+      "taxonomy": "crustacean",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c7_life_silverbelly_sea_bass": {
+      "name": "银腹海鲈",
+      "asset_id": "c7_life_silverbelly_sea_bass",
+      "taxonomy": "fish",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "c7_life_silverscale_minnow": {
+      "name": "银鳞白条",
+      "asset_id": "c7_life_silverscale_minnow",
+      "taxonomy": "fish",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c7_life_thickmeat_sea_scallop": {
+      "name": "厚肉扇贝",
+      "asset_id": "c7_life_thickmeat_sea_scallop",
+      "taxonomy": "shellfish",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "c7_life_yellowbelly_pond_loach": {
+      "name": "黄腹泥鳅",
+      "asset_id": "c7_life_yellowbelly_pond_loach",
+      "taxonomy": "fish",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c8_rnch_curved_horn_goat": {
+      "name": "弯角黑山羊",
+      "asset_id": "c8_rnch_curved_horn_goat",
+      "taxonomy": "mammal",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c8_rnch_gentle_plow_draft_ox": {
+      "name": "温顺耕田牛",
+      "asset_id": "c8_rnch_gentle_plow_draft_ox",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "c8_rnch_hardy_grey_pack_mule": {
+      "name": "耐力灰驮骡",
+      "asset_id": "c8_rnch_hardy_grey_pack_mule",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "c8_rnch_holstein_dairy_cow": {
+      "name": "黑白花奶牛",
+      "asset_id": "c8_rnch_holstein_dairy_cow",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "c8_rnch_homestead_sheepdog": {
+      "name": "看家牧羊犬",
+      "asset_id": "c8_rnch_homestead_sheepdog",
+      "taxonomy": "mammal",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c8_rnch_red_comb_barred_hen": {
+      "name": "红冠芦花鸡",
+      "asset_id": "c8_rnch_red_comb_barred_hen",
+      "taxonomy": "avian",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c8_rnch_short_ear_meadow_rabbit": {
+      "name": "短耳草饲兔",
+      "asset_id": "c8_rnch_short_ear_meadow_rabbit",
+      "taxonomy": "mammal",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c8_rnch_thick_fleece_sheep": {
+      "name": "厚毛绵绒羊",
+      "asset_id": "c8_rnch_thick_fleece_sheep",
+      "taxonomy": "mammal",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "c8_rnch_white_plume_grey_goose": {
+      "name": "白羽大灰鹅",
+      "asset_id": "c8_rnch_white_plume_grey_goose",
+      "taxonomy": "avian",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "camel": {
+      "name": "骆驼",
+      "asset_id": "c6_mnt_twin_hump_pack_camel",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "cat": {
+      "name": "猫",
+      "asset_id": "c2_pet_calico_mouser_cat",
+      "taxonomy": "mammal",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "cattle": {
+      "name": "牛",
+      "asset_id": "c2_fauna_plow_water_ox",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "cfam_antfolk_elite": {
+      "name": "蚂人护巢重卫",
+      "asset_id": "cfam_antfolk_elite",
+      "taxonomy": "humanoid",
+      "tier": 3,
+      "element": "neutral",
+      "parts": []
+    },
+    "cfam_bandit_elite": {
+      "name": "铁刃强盗匪首",
+      "asset_id": "cfam_bandit_elite",
+      "taxonomy": "humanoid",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "cfam_boarfolk_elite": {
+      "name": "猪头人精英阶",
+      "asset_id": "cfam_boarfolk_elite",
+      "taxonomy": "humanoid",
+      "tier": 3,
+      "element": "neutral",
+      "parts": []
+    },
+    "cfam_dragonkin_elite": {
+      "name": "龙人精英阶",
+      "asset_id": "cfam_dragonkin_elite",
+      "taxonomy": "drake",
+      "tier": 4,
+      "element": "fire",
+      "parts": []
+    },
+    "cfam_dryad_elite": {
+      "name": "母树圣守树精灵",
+      "asset_id": "cfam_dryad_elite",
+      "taxonomy": "plant",
+      "tier": 3,
+      "element": "wind",
+      "parts": []
+    },
+    "cfam_fire_elemental_elite": {
+      "name": "熔核火元素领主",
+      "asset_id": "cfam_fire_elemental_elite",
+      "taxonomy": "elemental",
+      "tier": 3,
+      "element": "fire",
+      "parts": []
+    },
+    "cfam_ghost_elite": {
+      "name": "古堡怨灵领主",
+      "asset_id": "cfam_ghost_elite",
+      "taxonomy": "spirit",
+      "tier": 2,
+      "element": "shadow",
+      "parts": []
+    },
+    "cfam_ghoul_elite": {
+      "name": "墓穴瘟爪厉鬼",
+      "asset_id": "cfam_ghoul_elite",
+      "taxonomy": "humanoid",
+      "tier": 3,
+      "element": "neutral",
+      "parts": []
+    },
+    "cfam_giant_rat_elite": {
+      "name": "地窖瘟疫巨鼠王",
+      "asset_id": "cfam_giant_rat_elite",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "cfam_goatman_elite": {
+      "name": "羊头人荒野角领萨满",
+      "asset_id": "cfam_goatman_elite",
+      "taxonomy": "humanoid",
+      "tier": 3,
+      "element": "neutral",
+      "parts": []
+    },
+    "cfam_griffin_elite": {
+      "name": "皇家战甲狮鹫王",
+      "asset_id": "cfam_griffin_elite",
+      "taxonomy": "avian",
+      "tier": 3,
+      "element": "wind",
+      "parts": []
+    },
+    "cfam_harpy_elite": {
+      "name": "风暴羽后鹰身女妖",
+      "asset_id": "cfam_harpy_elite",
+      "taxonomy": "avian",
+      "tier": 3,
+      "element": "wind",
+      "parts": []
+    },
+    "cfam_ice_elemental_elite": {
+      "name": "极寒霜晶领主",
+      "asset_id": "cfam_ice_elemental_elite",
+      "taxonomy": "elemental",
+      "tier": 3,
+      "element": "frost",
+      "parts": []
+    },
+    "cfam_man_eating_plant_elite": {
+      "name": "瘴沼噬王食人花",
+      "asset_id": "cfam_man_eating_plant_elite",
+      "taxonomy": "plant",
+      "tier": 3,
+      "element": "poison",
+      "parts": []
+    },
+    "cfam_snow_leopard_elite": {
+      "name": "霜峰银鬃雪豹王",
+      "asset_id": "cfam_snow_leopard_elite",
+      "taxonomy": "mammal",
+      "tier": 3,
+      "element": "neutral",
+      "parts": []
+    },
+    "cfam_treant_elite": {
+      "name": "古林树精长老",
+      "asset_id": "cfam_treant_elite",
+      "taxonomy": "plant",
+      "tier": 3,
+      "element": "earth",
+      "parts": []
+    },
+    "cfam_troll_elite": {
+      "name": "霜痕巨魔首领",
+      "asset_id": "cfam_troll_elite",
+      "taxonomy": "humanoid",
+      "tier": 3,
+      "element": "neutral",
+      "parts": []
+    },
+    "cfam_vampire_elite": {
+      "name": "吸血鬼绯红领主",
+      "asset_id": "cfam_vampire_elite",
+      "taxonomy": "humanoid",
+      "tier": 3,
+      "element": "shadow",
+      "parts": []
+    },
+    "cfam_werewolf_elite": {
+      "name": "满月霜鬃狼王",
+      "asset_id": "cfam_werewolf_elite",
+      "taxonomy": "mammal",
+      "tier": 3,
+      "element": "shadow",
+      "parts": []
+    },
+    "chicken": {
+      "name": "家鸡",
+      "asset_id": "c2_fauna_speckled_farm_hen",
+      "taxonomy": "avian",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "chillcrest_white_ape": {
+      "name": "寒冠白毛猿",
+      "asset_id": "c11_mhb_mon_chillcrest_white_ape",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "frost",
+      "parts": []
+    },
+    "cinder_twinhead_hound": {
+      "name": "灰烬双头猎犬",
+      "asset_id": "c9_dws_mon_cinder_twinhead_hound",
+      "taxonomy": "mammal",
+      "tier": 3,
+      "element": "fire",
+      "parts": [
+        {
+          "item_id": "c9_dws_rel_cinder_hound_flamefang",
+          "quantity": 1
+        }
+      ]
+    },
+    "coral_thornback_turtle": {
+      "name": "珊瑚刺背龟",
+      "asset_id": "c11_mhb_mon_coral_thornback_turtle",
+      "taxonomy": "reptile",
+      "tier": 2,
+      "element": "water",
+      "parts": []
+    },
+    "coralback_seaturtle": {
+      "name": "珊甲巨海龟",
+      "asset_id": "c7_apex_coralback_seaturtle",
+      "taxonomy": "reptile",
+      "tier": 4,
+      "element": "water",
+      "parts": [
+        {
+          "item_id": "c7_apex_part_coralback_seaturtle",
+          "quantity": 1
+        }
+      ]
+    },
+    "cragback_lizard": {
+      "name": "岩背巨蜥",
+      "asset_id": "c6_mhe_cragback_lizard",
+      "taxonomy": "reptile",
+      "tier": 1,
+      "element": "earth",
+      "parts": [
+        {
+          "item_id": "c6_mhe_part_cragback_lizard",
+          "quantity": 1
+        }
+      ]
+    },
+    "crimsonmane_crag_lion": {
+      "name": "赤鬃裂岩狮",
+      "asset_id": "c11_mhb_mon_crimsonmane_crag_lion",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "earth",
+      "parts": []
+    },
+    "crow": {
+      "name": "乌鸦",
+      "asset_id": "cfam_crow_base",
+      "taxonomy": "avian",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "crystalback_burrow_beetle": {
+      "name": "晶背掘地虫",
+      "asset_id": "c11_mhb_mon_crystalback_burrow_beetle",
+      "taxonomy": "insect",
+      "tier": 2,
+      "element": "arcane",
+      "parts": [
+        {
+          "item_id": "c11_mhb_prt_burrow_beetle_amethystback",
+          "quantity": 1
+        }
+      ]
+    },
+    "crystalcluster_blinddrake": {
+      "name": "晶簇盲眼龙",
+      "asset_id": "c7_apex_crystalcluster_blinddrake",
+      "taxonomy": "drake",
+      "tier": 4,
+      "element": "arcane",
+      "parts": [
+        {
+          "item_id": "c7_apex_part_crystalcluster_blinddrake",
+          "quantity": 1
+        }
+      ]
+    },
+    "darkmagnet_armorrhino": {
+      "name": "暗磁重甲犀",
+      "asset_id": "c7_apex_darkmagnet_armorrhino",
+      "taxonomy": "mammal",
+      "tier": 4,
+      "element": "shadow",
+      "parts": [
+        {
+          "item_id": "c7_apex_part_darkmagnet_armorrhino",
+          "quantity": 1
+        }
+      ]
+    },
+    "darkriver_lure_wyrm": {
+      "name": "暗河灯饵潜蛟",
+      "asset_id": "c9_dws_mon_darkriver_lure_wyrm",
+      "taxonomy": "drake",
+      "tier": 3,
+      "element": "water",
+      "parts": [
+        {
+          "item_id": "c9_dws_rel_lure_wyrm_angler_core",
+          "quantity": 1
+        }
+      ]
+    },
+    "deer": {
+      "name": "梅花鹿",
+      "asset_id": "c2_fauna_forest_sika_deer",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "donkey": {
+      "name": "驴",
+      "asset_id": "c2_pet_pack_companion_burro",
+      "taxonomy": "mammal",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "dragonkin": {
+      "name": "龙人",
+      "asset_id": "cfam_dragonkin_base",
+      "taxonomy": "drake",
+      "tier": 3,
+      "element": "fire",
+      "parts": []
+    },
+    "dryad": {
+      "name": "树精灵",
+      "asset_id": "cfam_dryad_base",
+      "taxonomy": "plant",
+      "tier": 2,
+      "element": "wind",
+      "parts": []
+    },
+    "duck": {
+      "name": "鸭",
+      "asset_id": "c8_rnch_mallard_puddle_duck",
+      "taxonomy": "avian",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "embermane_flamelion": {
+      "name": "烬鬃炎狮兽",
+      "asset_id": "c8_end_embermane_flamelion",
+      "taxonomy": "mammal",
+      "tier": 4,
+      "element": "fire",
+      "parts": [
+        {
+          "item_id": "c8_end_part_embermane_flamelion",
+          "quantity": 1
+        }
+      ]
+    },
+    "fire_elemental": {
+      "name": "火元素",
+      "asset_id": "cfam_fire_elemental_base",
+      "taxonomy": "elemental",
+      "tier": 2,
+      "element": "fire",
+      "parts": []
+    },
+    "frog": {
+      "name": "青蛙",
+      "asset_id": "c2_fauna_pond_green_frog",
+      "taxonomy": "amphibian",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "frostbone_archmammoth": {
+      "name": "霜骸古猛犸",
+      "asset_id": "c8_end_frostbone_archmammoth",
+      "taxonomy": "mammal",
+      "tier": 4,
+      "element": "frost",
+      "parts": [
+        {
+          "item_id": "c8_end_part_frostbone_archmammoth",
+          "quantity": 1
+        }
+      ]
+    },
+    "frostfang_tundra_wolf": {
+      "name": "冰牙雪原狼",
+      "asset_id": "c11_mhb_mon_frostfang_tundra_wolf",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "frost",
+      "parts": []
+    },
+    "frosthorn_stag": {
+      "name": "霜角古鹿",
+      "asset_id": "c6_mhe_frosthorn_stag",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "frost",
+      "parts": [
+        {
+          "item_id": "c6_mhe_part_frosthorn_stag",
+          "quantity": 1
+        }
+      ]
+    },
+    "frostmarrow_ice_pangolin": {
+      "name": "寒髓冰穿山兽",
+      "asset_id": "c9_dws_mon_frostmarrow_ice_pangolin",
+      "taxonomy": "mammal",
+      "tier": 3,
+      "element": "frost",
+      "parts": [
+        {
+          "item_id": "c9_dws_rel_frostmarrow_quill_scale",
+          "quantity": 1
+        }
+      ]
+    },
+    "frostwing_icedrake": {
+      "name": "霜翼冰脊龙",
+      "asset_id": "c7_apex_frostwing_icedrake",
+      "taxonomy": "drake",
+      "tier": 4,
+      "element": "frost",
+      "parts": [
+        {
+          "item_id": "c7_apex_part_frostwing_icedrake",
+          "quantity": 1
+        }
+      ]
+    },
+    "gale_crest_hawk": {
+      "name": "青羽岚鹰",
+      "asset_id": "c6_mhe_gale_crest_hawk",
+      "taxonomy": "avian",
+      "tier": 1,
+      "element": "wind",
+      "parts": [
+        {
+          "item_id": "c6_mhe_part_gale_crest_hawk",
+          "quantity": 1
+        }
+      ]
+    },
+    "galewing_dunefish": {
+      "name": "飓翼沙海鳐",
+      "asset_id": "c8_end_galewing_dunefish",
+      "taxonomy": "fish",
+      "tier": 4,
+      "element": "wind",
+      "parts": [
+        {
+          "item_id": "c8_end_part_galewing_dunefish",
+          "quantity": 1
+        }
+      ]
+    },
+    "gargoyle": {
+      "name": "石像鬼",
+      "asset_id": "c2_mon_golden_belfry_gargoyle_sentry",
+      "taxonomy": "construct",
+      "tier": 2,
+      "element": "earth",
+      "parts": []
+    },
+    "ghost": {
+      "name": "幽灵",
+      "asset_id": "cfam_ghost_base",
+      "taxonomy": "spirit",
+      "tier": 1,
+      "element": "shadow",
+      "parts": []
+    },
+    "ghoul": {
+      "name": "食尸鬼",
+      "asset_id": "cfam_ghoul_base",
+      "taxonomy": "humanoid",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "giant_rat": {
+      "name": "巨鼠",
+      "asset_id": "cfam_giant_rat_base",
+      "taxonomy": "mammal",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "gloomfungus_scythebug": {
+      "name": "幽蕈巨镰虫",
+      "asset_id": "c7_apex_gloomfungus_scythebug",
+      "taxonomy": "insect",
+      "tier": 4,
+      "element": "poison",
+      "parts": [
+        {
+          "item_id": "c7_apex_part_gloomfungus_scythebug",
+          "quantity": 1
+        }
+      ]
+    },
+    "gloomglow_medusa": {
+      "name": "幽荧浮母",
+      "asset_id": "c6_mhe_gloomglow_medusa",
+      "taxonomy": "spirit",
+      "tier": 2,
+      "element": "arcane",
+      "parts": [
+        {
+          "item_id": "c6_mhe_part_gloomglow_medusa",
+          "quantity": 1
+        }
+      ]
+    },
+    "goat": {
+      "name": "山羊",
+      "asset_id": "c5_fau_cliff_mountain_goat",
+      "taxonomy": "mammal",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "goatman": {
+      "name": "羊头人",
+      "asset_id": "cfam_goatman_base",
+      "taxonomy": "humanoid",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "goblin": {
+      "name": "哥布林",
+      "asset_id": "cfam_goblin_camp_scavenger",
+      "taxonomy": "humanoid",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "goldhorn_sandwyrm": {
+      "name": "金角沙蛟",
+      "asset_id": "c6_mhe_goldhorn_sandwyrm",
+      "taxonomy": "drake",
+      "tier": 3,
+      "element": "earth",
+      "parts": [
+        {
+          "item_id": "c6_mhe_part_goldhorn_sandwyrm",
+          "quantity": 1
+        }
+      ]
+    },
+    "goldplate_scorpking": {
+      "name": "金甲巨钳蝎",
+      "asset_id": "c7_apex_goldplate_scorpking",
+      "taxonomy": "arachnid",
+      "tier": 4,
+      "element": "poison",
+      "parts": [
+        {
+          "item_id": "c7_apex_part_goldplate_scorpking",
+          "quantity": 1
+        }
+      ]
+    },
+    "goldscale_rattle_python": {
+      "name": "金鳞响尾蟒",
+      "asset_id": "c11_mhb_mon_goldscale_rattle_python",
+      "taxonomy": "reptile",
+      "tier": 2,
+      "element": "poison",
+      "parts": []
+    },
+    "goose": {
+      "name": "白鹅",
+      "asset_id": "c5_fau_pond_white_goose",
+      "taxonomy": "avian",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "greywing_stonebeast": {
+      "name": "灰翼石兽",
+      "asset_id": "c6_mhe_greywing_stonebeast",
+      "taxonomy": "construct",
+      "tier": 3,
+      "element": "earth",
+      "parts": [
+        {
+          "item_id": "c6_mhe_part_greywing_stonebeast",
+          "quantity": 1
+        }
+      ]
+    },
+    "griffin": {
+      "name": "狮鹫",
+      "asset_id": "cfam_griffin_base",
+      "taxonomy": "avian",
+      "tier": 2,
+      "element": "wind",
+      "parts": []
+    },
+    "hare": {
+      "name": "野兔",
+      "asset_id": "c2_fauna_meadow_grey_hare",
+      "taxonomy": "mammal",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "harpy": {
+      "name": "鹰身女妖",
+      "asset_id": "cfam_harpy_base",
+      "taxonomy": "avian",
+      "tier": 2,
+      "element": "wind",
+      "parts": []
+    },
+    "hawk": {
+      "name": "苍鹰",
+      "asset_id": "c2_pet_steppe_redtail_falcon",
+      "taxonomy": "avian",
+      "tier": 2,
+      "element": "wind",
+      "parts": []
+    },
+    "hobgoblin_captain": {
+      "name": "大地精队长",
+      "asset_id": "cfam_goblin_elite_hierarchy",
+      "taxonomy": "humanoid",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "honeybee": {
+      "name": "蜜蜂",
+      "asset_id": "c8_rnch_nectar_honeybee_cluster",
+      "taxonomy": "insect",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "horse": {
+      "name": "马",
+      "asset_id": "c6_mnt_dapple_saddle_horse",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "hound": {
+      "name": "猎犬",
+      "asset_id": "c2_pet_golden_retriever_hound",
+      "taxonomy": "mammal",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "ice_elemental": {
+      "name": "冰元素",
+      "asset_id": "cfam_ice_elemental_base",
+      "taxonomy": "elemental",
+      "tier": 2,
+      "element": "frost",
+      "parts": []
+    },
+    "icecrown_mammoth": {
+      "name": "冰冠猛犸兽",
+      "asset_id": "c7_apex_icecrown_mammoth",
+      "taxonomy": "mammal",
+      "tier": 4,
+      "element": "frost",
+      "parts": [
+        {
+          "item_id": "c7_apex_part_icecrown_mammoth",
+          "quantity": 1
+        }
+      ]
+    },
+    "ironbeak_hammershark": {
+      "name": "铁吻锤头鲛",
+      "asset_id": "c7_apex_ironbeak_hammershark",
+      "taxonomy": "fish",
+      "tier": 4,
+      "element": "water",
+      "parts": [
+        {
+          "item_id": "c7_apex_part_ironbeak_hammershark",
+          "quantity": 1
+        }
+      ]
+    },
+    "ironmane_splitwood_boar": {
+      "name": "铁鬃裂木猪",
+      "asset_id": "c11_mhb_mon_ironmane_splitwood_boar",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "ironplume_strike_eagle": {
+      "name": "铁羽扑击雕",
+      "asset_id": "c11_mhb_mon_ironplume_strike_eagle",
+      "taxonomy": "avian",
+      "tier": 2,
+      "element": "wind",
+      "parts": []
+    },
+    "ironscale_pangolin": {
+      "name": "铁甲穿山",
+      "asset_id": "c6_mhe_ironscale_pangolin",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "earth",
+      "parts": [
+        {
+          "item_id": "c6_mhe_part_ironscale_pangolin",
+          "quantity": 1
+        }
+      ]
+    },
+    "jadeplate_pangolord": {
+      "name": "翠甲穿山兽",
+      "asset_id": "c8_end_jadeplate_pangolord",
+      "taxonomy": "mammal",
+      "tier": 4,
+      "element": "earth",
+      "parts": [
+        {
+          "item_id": "c8_end_part_jadeplate_pangolord",
+          "quantity": 1
+        }
+      ]
+    },
+    "jadescale_waterbeast": {
+      "name": "翠鳞水兽",
+      "asset_id": "c6_mhe_jadescale_waterbeast",
+      "taxonomy": "reptile",
+      "tier": 2,
+      "element": "water",
+      "parts": []
+    },
+    "kobold": {
+      "name": "狗头人",
+      "asset_id": "cfam_kobold_tunnel_scout",
+      "taxonomy": "humanoid",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "lizardfolk": {
+      "name": "蜥蜴人",
+      "asset_id": "cfam_lizardfolk_marsh_hierarchy",
+      "taxonomy": "reptile",
+      "tier": 2,
+      "element": "water",
+      "parts": []
+    },
+    "lodestone_rockplate_beast": {
+      "name": "吸铁岩甲兽",
+      "asset_id": "c11_mhb_mon_lodestone_rockplate_beast",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "earth",
+      "parts": []
+    },
+    "magma_amethyst_lizard": {
+      "name": "熔脉紫晶蜥王",
+      "asset_id": "c9_dws_mon_magma_amethyst_lizard",
+      "taxonomy": "reptile",
+      "tier": 3,
+      "element": "fire",
+      "parts": [
+        {
+          "item_id": "c9_dws_rel_amethyst_magma_spine",
+          "quantity": 1
+        }
+      ]
+    },
+    "magmacore_tortoise": {
+      "name": "熔核铁龟",
+      "asset_id": "c6_mhe_magmacore_tortoise",
+      "taxonomy": "reptile",
+      "tier": 3,
+      "element": "fire",
+      "parts": [
+        {
+          "item_id": "c6_mhe_part_magmacore_tortoise",
+          "quantity": 1
+        }
+      ]
+    },
+    "magmacrown_tyrant": {
+      "name": "熔冠暴君蜥",
+      "asset_id": "c7_apex_magmacrown_tyrant",
+      "taxonomy": "reptile",
+      "tier": 4,
+      "element": "fire",
+      "parts": [
+        {
+          "item_id": "c7_apex_part_magmacrown_tyrant",
+          "quantity": 1
+        }
+      ]
+    },
+    "magmashell_rollrock_beast": {
+      "name": "熔壳滚岩兽",
+      "asset_id": "c11_mhb_mon_magmashell_rollrock_beast",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "fire",
+      "parts": []
+    },
+    "man_eating_plant": {
+      "name": "食人花",
+      "asset_id": "cfam_man_eating_plant_base",
+      "taxonomy": "plant",
+      "tier": 2,
+      "element": "poison",
+      "parts": []
+    },
+    "miasma_bonespike_newt": {
+      "name": "瘴气骨刺鲵",
+      "asset_id": "c11_mhb_mon_miasma_bonespike_newt",
+      "taxonomy": "amphibian",
+      "tier": 2,
+      "element": "poison",
+      "parts": []
+    },
+    "mimic": {
+      "name": "宝箱怪",
+      "asset_id": "c2_mon_treasure_chest_hermit_mimic",
+      "taxonomy": "construct",
+      "tier": 2,
+      "element": "arcane",
+      "parts": []
+    },
+    "mire_king_crab": {
+      "name": "沼泥蟹王",
+      "asset_id": "c6_mhe_mire_king_crab",
+      "taxonomy": "crustacean",
+      "tier": 2,
+      "element": "water",
+      "parts": [
+        {
+          "item_id": "c6_mhe_part_mire_king_crab",
+          "quantity": 1
+        }
+      ]
+    },
+    "mirror_prism_beetle": {
+      "name": "镜晶多棱甲虫",
+      "asset_id": "c9_dws_mon_mirror_prism_beetle",
+      "taxonomy": "insect",
+      "tier": 3,
+      "element": "arcane",
+      "parts": [
+        {
+          "item_id": "c9_dws_rel_prism_refraction_shell",
+          "quantity": 1
+        }
+      ]
+    },
+    "mist_scythe_mantis": {
+      "name": "雾镰螳螂",
+      "asset_id": "c6_mhe_mist_scythe_mantis",
+      "taxonomy": "insect",
+      "tier": 2,
+      "element": "wind",
+      "parts": [
+        {
+          "item_id": "c6_mhe_part_mist_scythe_mantis",
+          "quantity": 1
+        }
+      ]
+    },
+    "mistwood_mimic_mantis": {
+      "name": "雾林拟态螳",
+      "asset_id": "c11_mhb_mon_mistwood_mimic_mantis",
+      "taxonomy": "insect",
+      "tier": 2,
+      "element": "wind",
+      "parts": [
+        {
+          "item_id": "c11_mhb_prt_mimic_mantis_jadeblade",
+          "quantity": 1
+        }
+      ]
+    },
+    "mossback_bear": {
+      "name": "苔背岩熊",
+      "asset_id": "c6_mhe_mossback_bear",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "earth",
+      "parts": [
+        {
+          "item_id": "c6_mhe_part_mossback_bear",
+          "quantity": 1
+        }
+      ]
+    },
+    "mossback_maul_bear": {
+      "name": "青苔重锤熊",
+      "asset_id": "c11_mhb_mon_mossback_maul_bear",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "earth",
+      "parts": [
+        {
+          "item_id": "c11_mhb_prt_maul_bear_padhide",
+          "quantity": 1
+        }
+      ]
+    },
+    "mountain_goat": {
+      "name": "岩羊",
+      "asset_id": "c10_amb_alpine_bighorn_sheep",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "mudarmor_gator_tortoise": {
+      "name": "泥铠鳄龟兽",
+      "asset_id": "c11_mhb_mon_mudarmor_gator_tortoise",
+      "taxonomy": "reptile",
+      "tier": 2,
+      "element": "earth",
+      "parts": []
+    },
+    "obsidian_boar": {
+      "name": "黑曜野猪",
+      "asset_id": "c6_mhe_obsidian_boar",
+      "taxonomy": "mammal",
+      "tier": 1,
+      "element": "earth",
+      "parts": []
+    },
+    "obsidian_bonecrush_hound": {
+      "name": "黑曜碎骨犬",
+      "asset_id": "c11_mhb_mon_obsidian_bonecrush_hound",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "earth",
+      "parts": []
+    },
+    "obsidian_magmaape": {
+      "name": "黑曜熔拳猿",
+      "asset_id": "c8_end_obsidian_magmaape",
+      "taxonomy": "mammal",
+      "tier": 4,
+      "element": "fire",
+      "parts": [
+        {
+          "item_id": "c8_end_part_obsidian_magmaape",
+          "quantity": 1
+        }
+      ]
+    },
+    "ogre": {
+      "name": "食人魔",
+      "asset_id": "cfam_ogre_crag_brute",
+      "taxonomy": "humanoid",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "orc": {
+      "name": "兽人",
+      "asset_id": "cfam_orc_camp_raider",
+      "taxonomy": "humanoid",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "owl": {
+      "name": "猫头鹰",
+      "asset_id": "c6_mnt_ash_feather_wood_owl",
+      "taxonomy": "avian",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "pig": {
+      "name": "猪",
+      "asset_id": "c8_rnch_pink_snout_spotted_pig",
+      "taxonomy": "mammal",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "prism_beetle": {
+      "name": "晶壳甲虫",
+      "asset_id": "c6_mhe_prism_beetle",
+      "taxonomy": "insect",
+      "tier": 1,
+      "element": "arcane",
+      "parts": [
+        {
+          "item_id": "c6_mhe_part_prism_beetle",
+          "quantity": 1
+        }
+      ]
+    },
+    "prismhorn_monocular": {
+      "name": "晶角独目兽",
+      "asset_id": "c8_end_prismhorn_monocular",
+      "taxonomy": "mammal",
+      "tier": 4,
+      "element": "arcane",
+      "parts": [
+        {
+          "item_id": "c8_end_part_prismhorn_monocular",
+          "quantity": 1
+        }
+      ]
+    },
+    "quicksand_goldmantis": {
+      "name": "流沙金镰虫",
+      "asset_id": "c8_end_quicksand_goldmantis",
+      "taxonomy": "insect",
+      "tier": 4,
+      "element": "earth",
+      "parts": [
+        {
+          "item_id": "c8_end_part_quicksand_goldmantis",
+          "quantity": 1
+        }
+      ]
+    },
+    "red_fox": {
+      "name": "红狐",
+      "asset_id": "c5_fau_woodland_red_fox",
+      "taxonomy": "mammal",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "redhorn_aurochs": {
+      "name": "赤角蛮牛",
+      "asset_id": "c6_mhe_redhorn_aurochs",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "neutral",
+      "parts": [
+        {
+          "item_id": "c6_mhe_part_redhorn_aurochs",
+          "quantity": 1
+        }
+      ]
+    },
+    "rediron_moltencrab": {
+      "name": "赤铁熔甲蟹",
+      "asset_id": "c8_end_rediron_moltencrab",
+      "taxonomy": "crustacean",
+      "tier": 4,
+      "element": "fire",
+      "parts": [
+        {
+          "item_id": "c8_end_part_rediron_moltencrab",
+          "quantity": 1
+        }
+      ]
+    },
+    "redrock_ramhorn_drake": {
+      "name": "红岩撞角龙",
+      "asset_id": "c11_mhb_mon_redrock_ramhorn_drake",
+      "taxonomy": "drake",
+      "tier": 2,
+      "element": "earth",
+      "parts": [
+        {
+          "item_id": "c11_mhb_prt_ramhorn_drake_redhorn",
+          "quantity": 1
+        }
+      ]
+    },
+    "redsand_frilldrake": {
+      "name": "赤砂扇颈龙",
+      "asset_id": "c7_apex_redsand_frilldrake",
+      "taxonomy": "drake",
+      "tier": 4,
+      "element": "fire",
+      "parts": [
+        {
+          "item_id": "c7_apex_part_redsand_frilldrake",
+          "quantity": 1
+        }
+      ]
+    },
+    "redscale_wyvern": {
+      "name": "赤鳞飞龙",
+      "asset_id": "c6_mhe_redscale_wyvern",
+      "taxonomy": "drake",
+      "tier": 3,
+      "element": "fire",
+      "parts": [
+        {
+          "item_id": "c6_mhe_part_redscale_wyvern",
+          "quantity": 1
+        }
+      ]
+    },
+    "rimefeather_nightstrigid": {
+      "name": "凝霜夜枭兽",
+      "asset_id": "c8_end_rimefeather_nightstrigid",
+      "taxonomy": "avian",
+      "tier": 4,
+      "element": "frost",
+      "parts": [
+        {
+          "item_id": "c8_end_part_rimefeather_nightstrigid",
+          "quantity": 1
+        }
+      ]
+    },
+    "rimeplate_boulder_armadillo": {
+      "name": "霜甲滚石犰",
+      "asset_id": "c11_mhb_mon_rimeplate_boulder_armadillo",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "frost",
+      "parts": [
+        {
+          "item_id": "c11_mhb_prt_boulder_armadillo_rimeshell",
+          "quantity": 1
+        }
+      ]
+    },
+    "riptide_seawyrm": {
+      "name": "怒潮海蛇龙",
+      "asset_id": "c7_apex_riptide_seawyrm",
+      "taxonomy": "drake",
+      "tier": 4,
+      "element": "water",
+      "parts": [
+        {
+          "item_id": "c7_apex_part_riptide_seawyrm",
+          "quantity": 1
+        }
+      ]
+    },
+    "river_crab": {
+      "name": "河蟹",
+      "asset_id": "c7_life_ironshell_creek_crab",
+      "taxonomy": "crustacean",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "saltcrust_waterjet_beast": {
+      "name": "盐壳喷水兽",
+      "asset_id": "c11_mhb_mon_saltcrust_waterjet_beast",
+      "taxonomy": "reptile",
+      "tier": 2,
+      "element": "water",
+      "parts": []
+    },
+    "sand_crab": {
+      "name": "潮间沙蟹",
+      "asset_id": "c2_fauna_tidal_sand_crab",
+      "taxonomy": "crustacean",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "sanddive_sickle_scorpion": {
+      "name": "沙潜镰尾蝎",
+      "asset_id": "c11_mhb_mon_sanddive_sickle_scorpion",
+      "taxonomy": "arachnid",
+      "tier": 2,
+      "element": "poison",
+      "parts": []
+    },
+    "sandstone_boa": {
+      "name": "砂岩土蟒",
+      "asset_id": "c6_mhe_sandstone_boa",
+      "taxonomy": "reptile",
+      "tier": 1,
+      "element": "earth",
+      "parts": []
+    },
+    "sandstorm_hornwhale": {
+      "name": "沙暴角鲸兽",
+      "asset_id": "c7_apex_sandstorm_hornwhale",
+      "taxonomy": "mammal",
+      "tier": 4,
+      "element": "wind",
+      "parts": [
+        {
+          "item_id": "c7_apex_part_sandstorm_hornwhale",
+          "quantity": 1
+        }
+      ]
+    },
+    "sawclaw_reef_giantcrab": {
+      "name": "锯螯礁巨蟹",
+      "asset_id": "c11_mhb_mon_sawclaw_reef_giantcrab",
+      "taxonomy": "crustacean",
+      "tier": 2,
+      "element": "water",
+      "parts": [
+        {
+          "item_id": "c11_mhb_prt_sawclaw_crab_pincerplate",
+          "quantity": 1
+        }
+      ]
+    },
+    "seagull": {
+      "name": "海鸥",
+      "asset_id": "c10_amb_reef_white_seagull",
+      "taxonomy": "avian",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "shadow_strigibear": {
+      "name": "影翼枭熊",
+      "asset_id": "c6_mhe_shadow_strigibear",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "shadow",
+      "parts": []
+    },
+    "sheep": {
+      "name": "绵羊",
+      "asset_id": "c2_fauna_highland_wool_sheep",
+      "taxonomy": "mammal",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "silvercrest_galehawk": {
+      "name": "银冠裂风鹰",
+      "asset_id": "c8_end_silvercrest_galehawk",
+      "taxonomy": "avian",
+      "tier": 4,
+      "element": "wind",
+      "parts": [
+        {
+          "item_id": "c8_end_part_silvercrest_galehawk",
+          "quantity": 1
+        }
+      ]
+    },
+    "silversilk_spider": {
+      "name": "银丝洞蛛",
+      "asset_id": "c6_mhe_silversilk_spider",
+      "taxonomy": "arachnid",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "skeleton": {
+      "name": "骷髅守卫",
+      "asset_id": "cfam_skeleton_crypt_warden",
+      "taxonomy": "humanoid",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "slag_golem": {
+      "name": "熔渣蒸汽铁魔像",
+      "asset_id": "c4_ca_mon_steam_slag_furnace_golem",
+      "taxonomy": "construct",
+      "tier": 3,
+      "element": "fire",
+      "parts": []
+    },
+    "slime": {
+      "name": "沼泽史莱姆",
+      "asset_id": "cfam_slime_mire_gel",
+      "taxonomy": "slime",
+      "tier": 1,
+      "element": "arcane",
+      "parts": []
+    },
+    "snow_leopard": {
+      "name": "雪豹",
+      "asset_id": "cfam_snow_leopard_base",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "snowpeak_hooktalon_vulture": {
+      "name": "雪峰钩爪鹫",
+      "asset_id": "c11_mhb_mon_snowpeak_hooktalon_vulture",
+      "taxonomy": "avian",
+      "tier": 2,
+      "element": "frost",
+      "parts": []
+    },
+    "sparrow": {
+      "name": "麻雀",
+      "asset_id": "c2_fauna_tree_sparrow",
+      "taxonomy": "avian",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "spirit_stag": {
+      "name": "精灵鹿",
+      "asset_id": "c9_pet_whiteear_snow_stag",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "arcane",
+      "parts": []
+    },
+    "starfall_prismdrake": {
+      "name": "星陨晶脊龙",
+      "asset_id": "c8_end_starfall_prismdrake",
+      "taxonomy": "drake",
+      "tier": 4,
+      "element": "arcane",
+      "parts": [
+        {
+          "item_id": "c8_end_part_starfall_prismdrake",
+          "quantity": 1
+        }
+      ]
+    },
+    "starhusk_refraction_mantis": {
+      "name": "星骸折光螳螂",
+      "asset_id": "c9_dws_mon_starhusk_refraction_mantis",
+      "taxonomy": "insect",
+      "tier": 3,
+      "element": "arcane",
+      "parts": [
+        {
+          "item_id": "c9_dws_rel_starhusk_mantis_blade",
+          "quantity": 1
+        }
+      ]
+    },
+    "storm_azurewyvern": {
+      "name": "雷暴苍翼龙",
+      "asset_id": "c8_end_storm_azurewyvern",
+      "taxonomy": "drake",
+      "tier": 4,
+      "element": "volt",
+      "parts": [
+        {
+          "item_id": "c8_end_part_storm_azurewyvern",
+          "quantity": 1
+        }
+      ]
+    },
+    "sulfur_twinhorn_bull": {
+      "name": "硫烟双角牛",
+      "asset_id": "c11_mhb_mon_sulfur_twinhorn_bull",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "fire",
+      "parts": []
+    },
+    "tempest_direwolf": {
+      "name": "风暴巨狼",
+      "asset_id": "",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "volt",
+      "parts": []
+    },
+    "thermgale_wingsand_ray": {
+      "name": "热风翼沙鳐",
+      "asset_id": "c11_mhb_mon_thermgale_wingsand_ray",
+      "taxonomy": "fish",
+      "tier": 2,
+      "element": "wind",
+      "parts": []
+    },
+    "thorn_sand_scorpion": {
+      "name": "棘尾沙蝎",
+      "asset_id": "c6_mhe_thorn_sand_scorpion",
+      "taxonomy": "arachnid",
+      "tier": 2,
+      "element": "poison",
+      "parts": [
+        {
+          "item_id": "c6_mhe_part_thorn_sand_scorpion",
+          "quantity": 1
+        }
+      ]
+    },
+    "thunder_magstorm_ray": {
+      "name": "雷鸣磁暴浮鳐",
+      "asset_id": "c9_dws_mon_thunder_magstorm_ray",
+      "taxonomy": "fish",
+      "tier": 3,
+      "element": "volt",
+      "parts": [
+        {
+          "item_id": "c9_dws_rel_magstorm_ray_voltbone",
+          "quantity": 1
+        }
+      ]
+    },
+    "thunder_mane_lion": {
+      "name": "雷鬃山狮",
+      "asset_id": "c6_mhe_thunder_mane_lion",
+      "taxonomy": "mammal",
+      "tier": 3,
+      "element": "volt",
+      "parts": [
+        {
+          "item_id": "c6_mhe_part_thunder_mane_lion",
+          "quantity": 1
+        }
+      ]
+    },
+    "thunderhoof_gallop_beast": {
+      "name": "雷蹄奔雷兽",
+      "asset_id": "c11_mhb_mon_thunderhoof_gallop_beast",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "volt",
+      "parts": [
+        {
+          "item_id": "c11_mhb_prt_gallop_beast_thunderhorn",
+          "quantity": 1
+        }
+      ]
+    },
+    "thunderhoof_violetstag": {
+      "name": "雷蹄紫角鹿",
+      "asset_id": "c8_end_thunderhoof_violetstag",
+      "taxonomy": "mammal",
+      "tier": 4,
+      "element": "volt",
+      "parts": [
+        {
+          "item_id": "c8_end_part_thunderhoof_violetstag",
+          "quantity": 1
+        }
+      ]
+    },
+    "tortoise": {
+      "name": "陆龟",
+      "asset_id": "c8_rnch_mossback_stone_tortoise",
+      "taxonomy": "reptile",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "treant": {
+      "name": "树精",
+      "asset_id": "cfam_treant_base",
+      "taxonomy": "plant",
+      "tier": 2,
+      "element": "earth",
+      "parts": []
+    },
+    "troll": {
+      "name": "巨魔",
+      "asset_id": "cfam_troll_base",
+      "taxonomy": "humanoid",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "twintail_gale_weasel": {
+      "name": "双尾镰风鼬",
+      "asset_id": "c11_mhb_mon_twintail_gale_weasel",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "wind",
+      "parts": []
+    },
+    "umbral_scythe_spider": {
+      "name": "幽影织网镰蛛",
+      "asset_id": "c9_dws_mon_umbral_scythe_spider",
+      "taxonomy": "arachnid",
+      "tier": 3,
+      "element": "shadow",
+      "parts": [
+        {
+          "item_id": "c9_dws_rel_umbral_spider_silksac",
+          "quantity": 1
+        }
+      ]
+    },
+    "vampire": {
+      "name": "吸血鬼",
+      "asset_id": "cfam_vampire_base",
+      "taxonomy": "humanoid",
+      "tier": 2,
+      "element": "shadow",
+      "parts": []
+    },
+    "venomcrest_salamander": {
+      "name": "毒冠火蜥",
+      "asset_id": "c6_mhe_venomcrest_salamander",
+      "taxonomy": "amphibian",
+      "tier": 2,
+      "element": "poison",
+      "parts": [
+        {
+          "item_id": "c6_mhe_part_venomcrest_salamander",
+          "quantity": 1
+        }
+      ]
+    },
+    "venomfog_plumeserpent": {
+      "name": "毒雾飞羽蛇",
+      "asset_id": "c8_end_venomfog_plumeserpent",
+      "taxonomy": "reptile",
+      "tier": 4,
+      "element": "poison",
+      "parts": [
+        {
+          "item_id": "c8_end_part_venomfog_plumeserpent",
+          "quantity": 1
+        }
+      ]
+    },
+    "venomsac_bellow_toad": {
+      "name": "毒囊鼓腹蛙",
+      "asset_id": "c11_mhb_mon_venomsac_bellow_toad",
+      "taxonomy": "amphibian",
+      "tier": 2,
+      "element": "poison",
+      "parts": []
+    },
+    "venomthorn_crest_lizard": {
+      "name": "毒棘飞冠蜥",
+      "asset_id": "c11_mhb_mon_venomthorn_crest_lizard",
+      "taxonomy": "reptile",
+      "tier": 2,
+      "element": "poison",
+      "parts": []
+    },
+    "verdigris_ironeater_golem": {
+      "name": "铜锈吃铁石魔",
+      "asset_id": "c9_dws_mon_verdigris_ironeater_golem",
+      "taxonomy": "construct",
+      "tier": 3,
+      "element": "earth",
+      "parts": [
+        {
+          "item_id": "c9_dws_rel_ironeater_lodestone_core",
+          "quantity": 1
+        }
+      ]
+    },
+    "voltfin_tiger_landshark": {
+      "name": "电鳍虎纹鲨",
+      "asset_id": "c11_mhb_mon_voltfin_tiger_landshark",
+      "taxonomy": "fish",
+      "tier": 2,
+      "element": "volt",
+      "parts": []
+    },
+    "werewolf": {
+      "name": "狼人",
+      "asset_id": "cfam_werewolf_base",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "shadow",
+      "parts": []
+    },
+    "whitefur_snow_ape": {
+      "name": "白毛雪猿",
+      "asset_id": "c6_mhe_whitefur_snow_ape",
+      "taxonomy": "mammal",
+      "tier": 3,
+      "element": "frost",
+      "parts": []
+    },
+    "wild_boar": {
+      "name": "野猪",
+      "asset_id": "c2_fauna_bramble_wild_boar",
+      "taxonomy": "mammal",
+      "tier": 2,
+      "element": "neutral",
+      "parts": []
+    },
+    "wind_sprite": {
+      "name": "风灵",
+      "asset_id": "cfam_wind_sprite_base",
+      "taxonomy": "spirit",
+      "tier": 1,
+      "element": "wind",
+      "parts": []
+    },
+    "windblade_horned_drake": {
+      "name": "风刃角龙兽",
+      "asset_id": "c11_mhb_mon_windblade_horned_drake",
+      "taxonomy": "drake",
+      "tier": 2,
+      "element": "wind",
+      "parts": []
+    },
+    "wolf": {
+      "name": "灰狼",
+      "asset_id": "c2_fauna_northern_grey_wolf",
+      "taxonomy": "mammal",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    },
+    "zombie": {
+      "name": "僵尸",
+      "asset_id": "cfam_zombie_crypt_shambler",
+      "taxonomy": "humanoid",
+      "tier": 1,
+      "element": "neutral",
+      "parts": []
+    }
+  },
+  "aliases": {
+    "ashflame_spitter_salamander": "ashthroat_firejet_salamander",
+    "bear": "mossback_bear",
+    "c10_amb_alpine_bighorn_sheep": "mountain_goat",
+    "c10_amb_eave_house_swallows": "sparrow",
+    "c10_amb_plaza_white_doves": "sparrow",
+    "c10_amb_reef_white_seagull": "seagull",
+    "c11_mhb_mon_ashthroat_firejet_salamander": "ashthroat_firejet_salamander",
+    "c11_mhb_mon_biolume_venomsilk_spider": "biolume_venomsilk_spider",
+    "c11_mhb_mon_blind_hookclaw_olm": "blind_hookclaw_olm",
+    "c11_mhb_mon_chillcrest_white_ape": "chillcrest_white_ape",
+    "c11_mhb_mon_coral_thornback_turtle": "coral_thornback_turtle",
+    "c11_mhb_mon_crimsonmane_crag_lion": "crimsonmane_crag_lion",
+    "c11_mhb_mon_crystalback_burrow_beetle": "crystalback_burrow_beetle",
+    "c11_mhb_mon_frostfang_tundra_wolf": "frostfang_tundra_wolf",
+    "c11_mhb_mon_goldscale_rattle_python": "goldscale_rattle_python",
+    "c11_mhb_mon_ironmane_splitwood_boar": "ironmane_splitwood_boar",
+    "c11_mhb_mon_ironplume_strike_eagle": "ironplume_strike_eagle",
+    "c11_mhb_mon_lodestone_rockplate_beast": "lodestone_rockplate_beast",
+    "c11_mhb_mon_magmashell_rollrock_beast": "magmashell_rollrock_beast",
+    "c11_mhb_mon_miasma_bonespike_newt": "miasma_bonespike_newt",
+    "c11_mhb_mon_mistwood_mimic_mantis": "mistwood_mimic_mantis",
+    "c11_mhb_mon_mossback_maul_bear": "mossback_maul_bear",
+    "c11_mhb_mon_mudarmor_gator_tortoise": "mudarmor_gator_tortoise",
+    "c11_mhb_mon_obsidian_bonecrush_hound": "obsidian_bonecrush_hound",
+    "c11_mhb_mon_redrock_ramhorn_drake": "redrock_ramhorn_drake",
+    "c11_mhb_mon_rimeplate_boulder_armadillo": "rimeplate_boulder_armadillo",
+    "c11_mhb_mon_saltcrust_waterjet_beast": "saltcrust_waterjet_beast",
+    "c11_mhb_mon_sanddive_sickle_scorpion": "sanddive_sickle_scorpion",
+    "c11_mhb_mon_sawclaw_reef_giantcrab": "sawclaw_reef_giantcrab",
+    "c11_mhb_mon_snowpeak_hooktalon_vulture": "snowpeak_hooktalon_vulture",
+    "c11_mhb_mon_sulfur_twinhorn_bull": "sulfur_twinhorn_bull",
+    "c11_mhb_mon_thermgale_wingsand_ray": "thermgale_wingsand_ray",
+    "c11_mhb_mon_thunderhoof_gallop_beast": "thunderhoof_gallop_beast",
+    "c11_mhb_mon_twintail_gale_weasel": "twintail_gale_weasel",
+    "c11_mhb_mon_venomsac_bellow_toad": "venomsac_bellow_toad",
+    "c11_mhb_mon_venomthorn_crest_lizard": "venomthorn_crest_lizard",
+    "c11_mhb_mon_voltfin_tiger_landshark": "voltfin_tiger_landshark",
+    "c11_mhb_mon_windblade_horned_drake": "windblade_horned_drake",
+    "c2_fauna_bramble_wild_boar": "wild_boar",
+    "c2_fauna_forest_sika_deer": "deer",
+    "c2_fauna_highland_wool_sheep": "sheep",
+    "c2_fauna_meadow_grey_hare": "hare",
+    "c2_fauna_northern_grey_wolf": "wolf",
+    "c2_fauna_plow_water_ox": "cattle",
+    "c2_fauna_pond_green_frog": "frog",
+    "c2_fauna_speckled_farm_hen": "chicken",
+    "c2_fauna_tidal_sand_crab": "sand_crab",
+    "c2_fauna_tree_sparrow": "sparrow",
+    "c2_mon_golden_belfry_gargoyle_sentry": "gargoyle",
+    "c2_mon_treasure_chest_hermit_mimic": "mimic",
+    "c2_pet_calico_mouser_cat": "cat",
+    "c2_pet_golden_retriever_hound": "hound",
+    "c2_pet_pack_companion_burro": "donkey",
+    "c2_pet_steppe_redtail_falcon": "hawk",
+    "c4_ca_mon_steam_slag_furnace_golem": "slag_golem",
+    "c4_eb_pet_emerald_glade_fawn": "deer",
+    "c4_wildlife_brook_fish": "brook_fish",
+    "c4_wildlife_cattle": "cattle",
+    "c4_wildlife_chicken": "chicken",
+    "c4_wildlife_deer": "deer",
+    "c4_wildlife_donkey": "donkey",
+    "c4_wildlife_duck": "duck",
+    "c4_wildlife_frog": "frog",
+    "c4_wildlife_goat": "goat",
+    "c4_wildlife_hare": "hare",
+    "c4_wildlife_pig": "pig",
+    "c4_wildlife_red_fox": "red_fox",
+    "c4_wildlife_sand_crab": "sand_crab",
+    "c4_wildlife_sheep": "sheep",
+    "c4_wildlife_sparrow": "sparrow",
+    "c5_fau_cliff_mountain_goat": "goat",
+    "c5_fau_pond_white_goose": "goose",
+    "c5_fau_woodland_red_fox": "red_fox",
+    "c6_mhe_abyss_lantern_shark": "abyss_lantern_shark",
+    "c6_mhe_cragback_lizard": "cragback_lizard",
+    "c6_mhe_frosthorn_stag": "frosthorn_stag",
+    "c6_mhe_gale_crest_hawk": "gale_crest_hawk",
+    "c6_mhe_gloomglow_medusa": "gloomglow_medusa",
+    "c6_mhe_goldhorn_sandwyrm": "goldhorn_sandwyrm",
+    "c6_mhe_greywing_stonebeast": "greywing_stonebeast",
+    "c6_mhe_ironscale_pangolin": "ironscale_pangolin",
+    "c6_mhe_jadescale_waterbeast": "jadescale_waterbeast",
+    "c6_mhe_magmacore_tortoise": "magmacore_tortoise",
+    "c6_mhe_mire_king_crab": "mire_king_crab",
+    "c6_mhe_mist_scythe_mantis": "mist_scythe_mantis",
+    "c6_mhe_mossback_bear": "mossback_bear",
+    "c6_mhe_obsidian_boar": "obsidian_boar",
+    "c6_mhe_prism_beetle": "prism_beetle",
+    "c6_mhe_redhorn_aurochs": "redhorn_aurochs",
+    "c6_mhe_redscale_wyvern": "redscale_wyvern",
+    "c6_mhe_sandstone_boa": "sandstone_boa",
+    "c6_mhe_shadow_strigibear": "shadow_strigibear",
+    "c6_mhe_silversilk_spider": "silversilk_spider",
+    "c6_mhe_thorn_sand_scorpion": "thorn_sand_scorpion",
+    "c6_mhe_thunder_mane_lion": "thunder_mane_lion",
+    "c6_mhe_venomcrest_salamander": "venomcrest_salamander",
+    "c6_mhe_whitefur_snow_ape": "whitefur_snow_ape",
+    "c6_mnt_ash_feather_wood_owl": "owl",
+    "c6_mnt_dapple_saddle_horse": "horse",
+    "c6_mnt_twin_hump_pack_camel": "camel",
+    "c7_apex_ashplume_firebird": "ashplume_firebird",
+    "c7_apex_avalanche_sabertooth": "avalanche_sabertooth",
+    "c7_apex_blacksteel_taildrake": "blacksteel_taildrake",
+    "c7_apex_brimstone_twinsalamander": "brimstone_twinsalamander",
+    "c7_apex_coralback_seaturtle": "coralback_seaturtle",
+    "c7_apex_crystalcluster_blinddrake": "crystalcluster_blinddrake",
+    "c7_apex_darkmagnet_armorrhino": "darkmagnet_armorrhino",
+    "c7_apex_frostwing_icedrake": "frostwing_icedrake",
+    "c7_apex_gloomfungus_scythebug": "gloomfungus_scythebug",
+    "c7_apex_goldplate_scorpking": "goldplate_scorpking",
+    "c7_apex_icecrown_mammoth": "icecrown_mammoth",
+    "c7_apex_ironbeak_hammershark": "ironbeak_hammershark",
+    "c7_apex_magmacrown_tyrant": "magmacrown_tyrant",
+    "c7_apex_redsand_frilldrake": "redsand_frilldrake",
+    "c7_apex_riptide_seawyrm": "riptide_seawyrm",
+    "c7_apex_sandstorm_hornwhale": "sandstorm_hornwhale",
+    "c7_life_ironshell_creek_crab": "river_crab",
+    "c7_life_redspot_brook_trout": "brook_fish",
+    "c8_end_abyssjaw_lanternwhale": "abyssjaw_lanternwhale",
+    "c8_end_blackmire_polyboa": "blackmire_polyboa",
+    "c8_end_embermane_flamelion": "embermane_flamelion",
+    "c8_end_frostbone_archmammoth": "frostbone_archmammoth",
+    "c8_end_galewing_dunefish": "galewing_dunefish",
+    "c8_end_jadeplate_pangolord": "jadeplate_pangolord",
+    "c8_end_obsidian_magmaape": "obsidian_magmaape",
+    "c8_end_prismhorn_monocular": "prismhorn_monocular",
+    "c8_end_quicksand_goldmantis": "quicksand_goldmantis",
+    "c8_end_rediron_moltencrab": "rediron_moltencrab",
+    "c8_end_rimefeather_nightstrigid": "rimefeather_nightstrigid",
+    "c8_end_silvercrest_galehawk": "silvercrest_galehawk",
+    "c8_end_starfall_prismdrake": "starfall_prismdrake",
+    "c8_end_storm_azurewyvern": "storm_azurewyvern",
+    "c8_end_thunderhoof_violetstag": "thunderhoof_violetstag",
+    "c8_end_venomfog_plumeserpent": "venomfog_plumeserpent",
+    "c8_rnch_mallard_puddle_duck": "duck",
+    "c8_rnch_mossback_stone_tortoise": "tortoise",
+    "c8_rnch_nectar_honeybee_cluster": "honeybee",
+    "c8_rnch_pink_snout_spotted_pig": "pig",
+    "c9_dws_mon_ancient_stalactite_tortoise": "ancient_stalactite_tortoise",
+    "c9_dws_mon_biolume_spore_crab": "biolume_spore_crab",
+    "c9_dws_mon_blind_echo_giantbat": "blind_echo_giantbat",
+    "c9_dws_mon_cinder_twinhead_hound": "cinder_twinhead_hound",
+    "c9_dws_mon_darkriver_lure_wyrm": "darkriver_lure_wyrm",
+    "c9_dws_mon_frostmarrow_ice_pangolin": "frostmarrow_ice_pangolin",
+    "c9_dws_mon_magma_amethyst_lizard": "magma_amethyst_lizard",
+    "c9_dws_mon_mirror_prism_beetle": "mirror_prism_beetle",
+    "c9_dws_mon_starhusk_refraction_mantis": "starhusk_refraction_mantis",
+    "c9_dws_mon_thunder_magstorm_ray": "thunder_magstorm_ray",
+    "c9_dws_mon_umbral_scythe_spider": "umbral_scythe_spider",
+    "c9_dws_mon_verdigris_ironeater_golem": "verdigris_ironeater_golem",
+    "c9_pet_whiteear_snow_stag": "spirit_stag",
+    "cave_spider": "silversilk_spider",
+    "cfam_antfolk_base": "antfolk",
+    "cfam_bandit_base": "bandit",
+    "cfam_bat_echo_giant": "blind_echo_giantbat",
+    "cfam_bear_mossback_wild": "mossback_bear",
+    "cfam_boar_bramble_wild": "wild_boar",
+    "cfam_boarfolk_base": "boarfolk",
+    "cfam_cat_mouser_domestic": "cat",
+    "cfam_crow_base": "crow",
+    "cfam_dragonkin_base": "dragonkin",
+    "cfam_dryad_base": "dryad",
+    "cfam_fire_elemental_base": "fire_elemental",
+    "cfam_ghost_base": "ghost",
+    "cfam_ghoul_base": "ghoul",
+    "cfam_giant_rat_base": "giant_rat",
+    "cfam_goatman_base": "goatman",
+    "cfam_goblin_camp_scavenger": "goblin",
+    "cfam_goblin_elite_hierarchy": "hobgoblin_captain",
+    "cfam_griffin_base": "griffin",
+    "cfam_harpy_base": "harpy",
+    "cfam_horse_saddle_domestic": "horse",
+    "cfam_hound_domestic_companion": "hound",
+    "cfam_ice_elemental_base": "ice_elemental",
+    "cfam_kobold_tunnel_scout": "kobold",
+    "cfam_kobold_warren_hierarchy": "kobold",
+    "cfam_lizardfolk_marsh_hierarchy": "lizardfolk",
+    "cfam_lizardfolk_marsh_stalker": "lizardfolk",
+    "cfam_man_eating_plant_base": "man_eating_plant",
+    "cfam_ogre_crag_brute": "ogre",
+    "cfam_orc_camp_raider": "orc",
+    "cfam_orc_warband_hierarchy": "orc",
+    "cfam_redsand_frilldrake": "redsand_frilldrake",
+    "cfam_skeleton_crypt_warden": "skeleton",
+    "cfam_slime_mire_gel": "slime",
+    "cfam_snow_leopard_base": "snow_leopard",
+    "cfam_spider_cave_weaver": "silversilk_spider",
+    "cfam_treant_base": "treant",
+    "cfam_troll_base": "troll",
+    "cfam_vampire_base": "vampire",
+    "cfam_werewolf_base": "werewolf",
+    "cfam_wind_sprite_base": "wind_sprite",
+    "cfam_wolf_grey_pack": "wolf",
+    "cfam_zombie_crypt_shambler": "zombie",
+    "coralspine_turtle": "coral_thornback_turtle",
+    "crystalback_burrower_beetle": "crystalback_burrow_beetle",
+    "dragonkin_warden": "dragonkin",
+    "drake": "redsand_frilldrake",
+    "fox": "red_fox",
+    "frilldrake": "redsand_frilldrake",
+    "frostcrest_whitefur_ape": "chillcrest_white_ape",
+    "frostshell_boulder_armadillo": "rimeplate_boulder_armadillo",
+    "giant_bat": "blind_echo_giantbat",
+    "giant_scorpion": "thorn_sand_scorpion",
+    "glowsilk_venom_spider": "biolume_venomsilk_spider",
+    "goblin_scavenger": "goblin",
+    "hotwind_wing_sandray": "thermgale_wingsand_ray",
+    "icefang_tundra_wolf": "frostfang_tundra_wolf",
+    "ironfeather_swoop_eagle": "ironplume_strike_eagle",
+    "ironmane_timber_boar": "ironmane_splitwood_boar",
+    "ironmane_woodsplitter_boar": "ironmane_splitwood_boar",
+    "lizardfolk_stalker": "lizardfolk",
+    "lodestone_cragplate_beast": "lodestone_rockplate_beast",
+    "miasma_bonespike_salamander": "miasma_bonespike_newt",
+    "moltenshell_lavaroller": "magmashell_rollrock_beast",
+    "obsidian_bonecrusher_hound": "obsidian_bonecrush_hound",
+    "saltcrust_spout_beast": "saltcrust_waterjet_beast",
+    "sanddive_sickletail_scorpion": "sanddive_sickle_scorpion",
+    "sawclaw_reef_crab": "sawclaw_reef_giantcrab",
+    "stone_golem": "verdigris_ironeater_golem",
+    "sulfursmoke_bighorn_ox": "sulfur_twinhorn_bull",
+    "thunderhoof_beast": "thunderhoof_gallop_beast",
+    "thunderhoof_stormcharger": "thunderhoof_gallop_beast",
+    "twintail_sicklewind_weasel": "twintail_gale_weasel",
+    "venom_snake": "goldscale_rattle_python",
+    "voltfin_tiger_shark": "voltfin_tiger_landshark",
+    "warg": "frostfang_tundra_wolf",
+    "windblade_horned_wyvern": "windblade_horned_drake",
+    "wyvern": "redscale_wyvern"
+  },
+  "visuals": {
+    "c11_mhb_prt_boulder_armadillo_rimeshell": {
+      "asset_id": "c11_mhb_prt_boulder_armadillo_rimeshell",
+      "name": "霜甲犰冰棱壳",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_ecosystem_mid_tier_beasts"
+    },
+    "c11_mhb_prt_burrow_beetle_amethystback": {
+      "asset_id": "c11_mhb_prt_burrow_beetle_amethystback",
+      "name": "掘地虫紫晶背",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_ecosystem_mid_tier_beasts"
+    },
+    "c11_mhb_prt_firejet_lizard_flamesac": {
+      "asset_id": "c11_mhb_prt_firejet_lizard_flamesac",
+      "name": "喷火蜥炎喉囊",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_ecosystem_mid_tier_beasts"
+    },
+    "c11_mhb_prt_gallop_beast_thunderhorn": {
+      "asset_id": "c11_mhb_prt_gallop_beast_thunderhorn",
+      "name": "奔雷兽蓄电角",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_ecosystem_mid_tier_beasts"
+    },
+    "c11_mhb_prt_maul_bear_padhide": {
+      "asset_id": "c11_mhb_prt_maul_bear_padhide",
+      "name": "重锤熊厚掌革",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_ecosystem_mid_tier_beasts"
+    },
+    "c11_mhb_prt_mimic_mantis_jadeblade": {
+      "asset_id": "c11_mhb_prt_mimic_mantis_jadeblade",
+      "name": "拟态螳翠镰刃",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_ecosystem_mid_tier_beasts"
+    },
+    "c11_mhb_prt_ramhorn_drake_redhorn": {
+      "asset_id": "c11_mhb_prt_ramhorn_drake_redhorn",
+      "name": "撞角龙红岩角",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_ecosystem_mid_tier_beasts"
+    },
+    "c11_mhb_prt_sawclaw_crab_pincerplate": {
+      "asset_id": "c11_mhb_prt_sawclaw_crab_pincerplate",
+      "name": "锯螯蟹巨钳甲",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_ecosystem_mid_tier_beasts"
+    },
+    "c11_mhg_bonespike_salamander_jerkin": {
+      "asset_id": "c11_mhg_bonespike_salamander_jerkin",
+      "name": "骨刺鲵皮猎裳",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_mhg_burrower_amethyst_staff": {
+      "asset_id": "c11_mhg_burrower_amethyst_staff",
+      "name": "掘地紫晶法杖",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_mhg_coralspine_turtle_towershield": {
+      "asset_id": "c11_mhg_coralspine_turtle_towershield",
+      "name": "珊瑚龟甲塔盾",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_mhg_crestlizard_venom_katana": {
+      "asset_id": "c11_mhg_crestlizard_venom_katana",
+      "name": "飞冠毒棘长刀",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_mhg_crimsonmane_lionking_battlecoat": {
+      "asset_id": "c11_mhg_crimsonmane_lionking_battlecoat",
+      "name": "赤鬃狮王战袍",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_mhg_flamethroat_salamander_lance": {
+      "asset_id": "c11_mhg_flamethroat_salamander_lance",
+      "name": "炎喉火纹枪",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_mhg_frostshell_armadillo_shieldmaul": {
+      "asset_id": "c11_mhg_frostshell_armadillo_shieldmaul",
+      "name": "霜甲犰壳盾锤",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_mhg_glowsilk_spiderweb_mantilla": {
+      "asset_id": "c11_mhg_glowsilk_spiderweb_mantilla",
+      "name": "毒丝蛛网纱帔",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_mhg_goldscale_python_spinesword": {
+      "asset_id": "c11_mhg_goldscale_python_spinesword",
+      "name": "金鳞蟒脊剑",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_mhg_hooktalon_vulture_longbow": {
+      "asset_id": "c11_mhg_hooktalon_vulture_longbow",
+      "name": "钩爪鹫羽长弓",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_mhg_icefang_wolfspine_sword": {
+      "asset_id": "c11_mhg_icefang_wolfspine_sword",
+      "name": "冰牙狼脊猎剑",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_mhg_ironfeather_eagle_plumecloak": {
+      "asset_id": "c11_mhg_ironfeather_eagle_plumecloak",
+      "name": "铁羽雕翎披风",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_mhg_mimic_mantis_scythe_blades": {
+      "asset_id": "c11_mhg_mimic_mantis_scythe_blades",
+      "name": "拟态螳镰双刀",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_mhg_moltenshell_heavy_arbalest": {
+      "asset_id": "c11_mhg_moltenshell_heavy_arbalest",
+      "name": "熔壳重炮弩",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_mhg_mossbear_paw_greatmaul": {
+      "asset_id": "c11_mhg_mossbear_paw_greatmaul",
+      "name": "重锤熊掌大槌",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_mhg_mudgator_carapace_greatcloak": {
+      "asset_id": "c11_mhg_mudgator_carapace_greatcloak",
+      "name": "鳄龟泥铠重披",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_mhg_obsidian_houndfang_stilettos": {
+      "asset_id": "c11_mhg_obsidian_houndfang_stilettos",
+      "name": "黑曜犬牙双刺",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_mhg_ramhorn_redrock_breakermaul": {
+      "asset_id": "c11_mhg_ramhorn_redrock_breakermaul",
+      "name": "撞角红岩破槌",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_mhg_saltcrust_seahunter_waistguard": {
+      "asset_id": "c11_mhg_saltcrust_seahunter_waistguard",
+      "name": "盐壳海猎护腰",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_mhg_sandray_wingmembrane_cape": {
+      "asset_id": "c11_mhg_sandray_wingmembrane_cape",
+      "name": "沙鳐翼膜风氅",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_mhg_sawclaw_reefcrab_switchaxe": {
+      "asset_id": "c11_mhg_sawclaw_reefcrab_switchaxe",
+      "name": "锯螯巨钳斩斧",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_mhg_sickletail_scorpion_saber": {
+      "asset_id": "c11_mhg_sickletail_scorpion_saber",
+      "name": "镰尾蝎钩曲刀",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_mhg_sicklewind_twintail_blades": {
+      "asset_id": "c11_mhg_sicklewind_twintail_blades",
+      "name": "镰风双尾双刃",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_mhg_sulfurox_bighorn_warcrown": {
+      "asset_id": "c11_mhg_sulfurox_bighorn_warcrown",
+      "name": "双角牛骨战冠",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_mhg_thunderhoof_capacitor_halberd": {
+      "asset_id": "c11_mhg_thunderhoof_capacitor_halberd",
+      "name": "奔雷蓄电战戟",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_mhg_tigershark_volt_kiltskirt": {
+      "asset_id": "c11_mhg_tigershark_volt_kiltskirt",
+      "name": "虎纹鲨皮战裙",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_mhg_tundra_whitewolf_furcloak": {
+      "asset_id": "c11_mhg_tundra_whitewolf_furcloak",
+      "name": "雪原白狼毛氅",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_mhg_voltfin_sharktooth_lance": {
+      "asset_id": "c11_mhg_voltfin_sharktooth_lance",
+      "name": "电鳍鲨齿骑枪",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_mhg_whitefur_apehide_hunting_coat": {
+      "asset_id": "c11_mhg_whitefur_apehide_hunting_coat",
+      "name": "白毛猿皮猎衣",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_mhg_windblade_wyvern_greatbow": {
+      "asset_id": "c11_mhg_windblade_wyvern_greatbow",
+      "name": "风刃角龙大弓",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_mhg_woodsplitter_ironmane_mantle": {
+      "asset_id": "c11_mhg_woodsplitter_ironmane_mantle",
+      "name": "裂木铁鬃披肩",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_mhg_woodsplitter_tusk_greatsword": {
+      "asset_id": "c11_mhg_woodsplitter_tusk_greatsword",
+      "name": "裂木獠牙重剑",
+      "status": "catalog",
+      "pack_id": "pack_c11_mh_mid_tier_forged_arsenal"
+    },
+    "c11_snk_griddle_oyster_omelet": {
+      "asset_id": "c11_snk_griddle_oyster_omelet",
+      "name": "铁板煎鲜蚝烙",
+      "status": "catalog",
+      "pack_id": "pack_c11_tavern_banquets_and_regional_snacks"
+    },
+    "c11_snk_waxsealed_smoked_jerky": {
+      "asset_id": "c11_snk_waxsealed_smoked_jerky",
+      "name": "蜡封熏牛肉干",
+      "status": "catalog",
+      "pack_id": "pack_c11_tavern_banquets_and_regional_snacks"
+    },
+    "c6_feast_black_pepper_thick_steak": {
+      "asset_id": "c6_feast_black_pepper_thick_steak",
+      "name": "黑椒厚牛排",
+      "status": "catalog",
+      "pack_id": "pack_c6_camp_feasts_and_tavern_dishes"
+    },
+    "c6_feast_braised_meat_platter_bowl": {
+      "asset_id": "c6_feast_braised_meat_platter_bowl",
+      "name": "卤肉拼盘钵",
+      "status": "catalog",
+      "pack_id": "pack_c6_camp_feasts_and_tavern_dishes"
+    },
+    "c6_feast_crab_roe_baked_rice_crock": {
+      "asset_id": "c6_feast_crab_roe_baked_rice_crock",
+      "name": "蟹黄焗饭盅",
+      "status": "catalog",
+      "pack_id": "pack_c6_camp_feasts_and_tavern_dishes"
+    },
+    "c6_feast_crispy_roast_goose_leg": {
+      "asset_id": "c6_feast_crispy_roast_goose_leg",
+      "name": "脆皮烤鹅腿",
+      "status": "catalog",
+      "pack_id": "pack_c6_camp_feasts_and_tavern_dishes"
+    },
+    "c6_feast_crispy_skin_whole_roast_chicken": {
+      "asset_id": "c6_feast_crispy_skin_whole_roast_chicken",
+      "name": "焦皮烤全鸡",
+      "status": "catalog",
+      "pack_id": "pack_c6_camp_feasts_and_tavern_dishes"
+    },
+    "c6_feast_smoked_salmon_platter": {
+      "asset_id": "c6_feast_smoked_salmon_platter",
+      "name": "烟熏鲑鱼盘",
+      "status": "catalog",
+      "pack_id": "pack_c6_camp_feasts_and_tavern_dishes"
+    },
+    "c6_mhe_part_abyss_lantern_shark": {
+      "asset_id": "c6_mhe_part_abyss_lantern_shark",
+      "name": "灯鲛荧球",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_ecology_parts"
+    },
+    "c6_mhe_part_cragback_lizard": {
+      "asset_id": "c6_mhe_part_cragback_lizard",
+      "name": "巨蜥锤尾",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_ecology_parts"
+    },
+    "c6_mhe_part_frosthorn_stag": {
+      "asset_id": "c6_mhe_part_frosthorn_stag",
+      "name": "古鹿霜角",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_ecology_parts"
+    },
+    "c6_mhe_part_gale_crest_hawk": {
+      "asset_id": "c6_mhe_part_gale_crest_hawk",
+      "name": "岚鹰风翎",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_ecology_parts"
+    },
+    "c6_mhe_part_gloomglow_medusa": {
+      "asset_id": "c6_mhe_part_gloomglow_medusa",
+      "name": "浮母魔核",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_ecology_parts"
+    },
+    "c6_mhe_part_goldhorn_sandwyrm": {
+      "asset_id": "c6_mhe_part_goldhorn_sandwyrm",
+      "name": "沙蛟金角",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_ecology_parts"
+    },
+    "c6_mhe_part_greywing_stonebeast": {
+      "asset_id": "c6_mhe_part_greywing_stonebeast",
+      "name": "石兽翼骨",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_ecology_parts"
+    },
+    "c6_mhe_part_ironscale_pangolin": {
+      "asset_id": "c6_mhe_part_ironscale_pangolin",
+      "name": "穿山铁鳞",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_ecology_parts"
+    },
+    "c6_mhe_part_magmacore_tortoise": {
+      "asset_id": "c6_mhe_part_magmacore_tortoise",
+      "name": "铁龟熔核",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_ecology_parts"
+    },
+    "c6_mhe_part_mire_king_crab": {
+      "asset_id": "c6_mhe_part_mire_king_crab",
+      "name": "蟹王巨螯",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_ecology_parts"
+    },
+    "c6_mhe_part_mist_scythe_mantis": {
+      "asset_id": "c6_mhe_part_mist_scythe_mantis",
+      "name": "螳螂前镰",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_ecology_parts"
+    },
+    "c6_mhe_part_mossback_bear": {
+      "asset_id": "c6_mhe_part_mossback_bear",
+      "name": "岩熊厚掌",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_ecology_parts"
+    },
+    "c6_mhe_part_prism_beetle": {
+      "asset_id": "c6_mhe_part_prism_beetle",
+      "name": "甲虫晶壳",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_ecology_parts"
+    },
+    "c6_mhe_part_redhorn_aurochs": {
+      "asset_id": "c6_mhe_part_redhorn_aurochs",
+      "name": "蛮牛赤角",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_ecology_parts"
+    },
+    "c6_mhe_part_redscale_wyvern": {
+      "asset_id": "c6_mhe_part_redscale_wyvern",
+      "name": "飞龙赤鳞",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_ecology_parts"
+    },
+    "c6_mhe_part_thorn_sand_scorpion": {
+      "asset_id": "c6_mhe_part_thorn_sand_scorpion",
+      "name": "沙蝎毒针",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_ecology_parts"
+    },
+    "c6_mhe_part_thunder_mane_lion": {
+      "asset_id": "c6_mhe_part_thunder_mane_lion",
+      "name": "山狮雷鬃",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_ecology_parts"
+    },
+    "c6_mhe_part_venomcrest_salamander": {
+      "asset_id": "c6_mhe_part_venomcrest_salamander",
+      "name": "火蜥毒腺",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_ecology_parts"
+    },
+    "c6_mhg_arm_cragback_pauldrons": {
+      "asset_id": "c6_mhg_arm_cragback_pauldrons",
+      "name": "岩蜥肩甲",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c6_mhg_arm_frosthorn_helm": {
+      "asset_id": "c6_mhg_arm_frosthorn_helm",
+      "name": "霜角战盔",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c6_mhg_arm_ironscale_sabatons": {
+      "asset_id": "c6_mhg_arm_ironscale_sabatons",
+      "name": "铁鳞战靴",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c6_mhg_arm_magmacore_heavy_plate": {
+      "asset_id": "c6_mhg_arm_magmacore_heavy_plate",
+      "name": "熔核重铠",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c6_mhg_arm_prism_greaves": {
+      "asset_id": "c6_mhg_arm_prism_greaves",
+      "name": "晶壳护腿",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c6_mhg_arm_redscale_cuirass": {
+      "asset_id": "c6_mhg_arm_redscale_cuirass",
+      "name": "赤鳞胸甲",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c6_mhg_arm_strigibear_plume_cloak": {
+      "asset_id": "c6_mhg_arm_strigibear_plume_cloak",
+      "name": "枭羽斗篷",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c6_mhg_arm_thundermane_cape": {
+      "asset_id": "c6_mhg_arm_thundermane_cape",
+      "name": "雷鬃披风",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c6_mhg_shd_ironscale_pangolin_greatshield": {
+      "asset_id": "c6_mhg_shd_ironscale_pangolin_greatshield",
+      "name": "铁鳞重盾",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c6_mhg_shd_mire_crab_greatshield": {
+      "asset_id": "c6_mhg_shd_mire_crab_greatshield",
+      "name": "蟹螯重盾",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c6_mhg_shd_mossback_bear_greatshield": {
+      "asset_id": "c6_mhg_shd_mossback_bear_greatshield",
+      "name": "岩熊重盾",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c6_mhg_wep_cragback_warhammer": {
+      "asset_id": "c6_mhg_wep_cragback_warhammer",
+      "name": "岩蜥重锤",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c6_mhg_wep_frosthorn_greatsword": {
+      "asset_id": "c6_mhg_wep_frosthorn_greatsword",
+      "name": "霜角大剑",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c6_mhg_wep_gale_hawk_bow": {
+      "asset_id": "c6_mhg_wep_gale_hawk_bow",
+      "name": "岚鹰复合弓",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c6_mhg_wep_gloomglow_medusa_staff": {
+      "asset_id": "c6_mhg_wep_gloomglow_medusa_staff",
+      "name": "幽荧晶杖",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c6_mhg_wep_goldhorn_drill_lance": {
+      "asset_id": "c6_mhg_wep_goldhorn_drill_lance",
+      "name": "金角钻枪",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c6_mhg_wep_greywing_stonebeast_greatsword": {
+      "asset_id": "c6_mhg_wep_greywing_stonebeast_greatsword",
+      "name": "石翼重剑",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c6_mhg_wep_jadescale_waterbeast_katana": {
+      "asset_id": "c6_mhg_wep_jadescale_waterbeast_katana",
+      "name": "翠鳞太刀",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c6_mhg_wep_lantern_shark_staff": {
+      "asset_id": "c6_mhg_wep_lantern_shark_staff",
+      "name": "灯鲛魔导杖",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c6_mhg_wep_magmacore_staff": {
+      "asset_id": "c6_mhg_wep_magmacore_staff",
+      "name": "熔核魔杖",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c6_mhg_wep_mist_mantis_twinblades": {
+      "asset_id": "c6_mhg_wep_mist_mantis_twinblades",
+      "name": "雾镰双刀",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c6_mhg_wep_obsidian_boar_warhammer": {
+      "asset_id": "c6_mhg_wep_obsidian_boar_warhammer",
+      "name": "黑牙战锤",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c6_mhg_wep_prism_beetle_lance": {
+      "asset_id": "c6_mhg_wep_prism_beetle_lance",
+      "name": "晶壳长枪",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c6_mhg_wep_redhorn_aurochs_greatsword": {
+      "asset_id": "c6_mhg_wep_redhorn_aurochs_greatsword",
+      "name": "蛮角大剑",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c6_mhg_wep_redscale_katana": {
+      "asset_id": "c6_mhg_wep_redscale_katana",
+      "name": "赤鳞太刀",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c6_mhg_wep_sand_scorpion_lance": {
+      "asset_id": "c6_mhg_wep_sand_scorpion_lance",
+      "name": "蝎尾长枪",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c6_mhg_wep_sandstone_boa_bow": {
+      "asset_id": "c6_mhg_wep_sandstone_boa_bow",
+      "name": "蟒脊复合弓",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c6_mhg_wep_silversilk_spider_bow": {
+      "asset_id": "c6_mhg_wep_silversilk_spider_bow",
+      "name": "银丝猎弓",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c6_mhg_wep_snow_ape_bone_hammer": {
+      "asset_id": "c6_mhg_wep_snow_ape_bone_hammer",
+      "name": "雪猿骨锤",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c6_mhg_wep_strigibear_talon_twinblades": {
+      "asset_id": "c6_mhg_wep_strigibear_talon_twinblades",
+      "name": "枭爪双刀",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c6_mhg_wep_thundermane_greatsword": {
+      "asset_id": "c6_mhg_wep_thundermane_greatsword",
+      "name": "雷鬃大剑",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c6_mhg_wep_venomcrest_katana": {
+      "asset_id": "c6_mhg_wep_venomcrest_katana",
+      "name": "毒冠太刀",
+      "status": "catalog",
+      "pack_id": "pack_c6_mh_monster_forged_gear"
+    },
+    "c7_apex_gear_ashplume_firebird": {
+      "asset_id": "c7_apex_gear_ashplume_firebird",
+      "name": "余烬羽披风",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_apex_gear_avalanche_sabertooth": {
+      "asset_id": "c7_apex_gear_avalanche_sabertooth",
+      "name": "寒牙双刺刃",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_apex_gear_blacksteel_taildrake": {
+      "asset_id": "c7_apex_gear_blacksteel_taildrake",
+      "name": "黑钢断尾剑",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_apex_gear_brimstone_twinsalamander": {
+      "asset_id": "c7_apex_gear_brimstone_twinsalamander",
+      "name": "硫火双刃戟",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_apex_gear_coralback_seaturtle": {
+      "asset_id": "c7_apex_gear_coralback_seaturtle",
+      "name": "珊甲护胸铠",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_apex_gear_crystalcluster_blinddrake": {
+      "asset_id": "c7_apex_gear_crystalcluster_blinddrake",
+      "name": "共鸣晶法袍",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_apex_gear_darkmagnet_armorrhino": {
+      "asset_id": "c7_apex_gear_darkmagnet_armorrhino",
+      "name": "磁角重弩炮",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_apex_gear_frostwing_icedrake": {
+      "asset_id": "c7_apex_gear_frostwing_icedrake",
+      "name": "霜翼斩太刀",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_apex_gear_gloomfungus_scythebug": {
+      "asset_id": "c7_apex_gear_gloomfungus_scythebug",
+      "name": "镰虫轻护腿",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_apex_gear_goldplate_scorpking": {
+      "asset_id": "c7_apex_gear_goldplate_scorpking",
+      "name": "金螯重塔盾",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_apex_gear_icecrown_mammoth": {
+      "asset_id": "c7_apex_gear_icecrown_mammoth",
+      "name": "冻牙重战锤",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_apex_gear_ironbeak_hammershark": {
+      "asset_id": "c7_apex_gear_ironbeak_hammershark",
+      "name": "铁吻碎甲锤",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_apex_gear_magmacrown_tyrant": {
+      "asset_id": "c7_apex_gear_magmacrown_tyrant",
+      "name": "熔冠重战盔",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_apex_gear_redsand_frilldrake": {
+      "asset_id": "c7_apex_gear_redsand_frilldrake",
+      "name": "扇龙隔热氅",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_apex_gear_riptide_seawyrm": {
+      "asset_id": "c7_apex_gear_riptide_seawyrm",
+      "name": "海蛇破浪弓",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_apex_gear_sandstorm_hornwhale": {
+      "asset_id": "c7_apex_gear_sandstorm_hornwhale",
+      "name": "沙鲸螺旋枪",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_apex_part_ashplume_firebird": {
+      "asset_id": "c7_apex_part_ashplume_firebird",
+      "name": "火鸟余烬羽",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_apex_part_avalanche_sabertooth": {
+      "asset_id": "c7_apex_part_avalanche_sabertooth",
+      "name": "剑齿寒霜牙",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_apex_part_blacksteel_taildrake": {
+      "asset_id": "c7_apex_part_blacksteel_taildrake",
+      "name": "锤龙黑钢尾",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_apex_part_brimstone_twinsalamander": {
+      "asset_id": "c7_apex_part_brimstone_twinsalamander",
+      "name": "双鲵硫毒囊",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_apex_part_coralback_seaturtle": {
+      "asset_id": "c7_apex_part_coralback_seaturtle",
+      "name": "海龟珊瑚背",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_apex_part_crystalcluster_blinddrake": {
+      "asset_id": "c7_apex_part_crystalcluster_blinddrake",
+      "name": "盲龙共鸣晶",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_apex_part_darkmagnet_armorrhino": {
+      "asset_id": "c7_apex_part_darkmagnet_armorrhino",
+      "name": "磁犀重铁角",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_apex_part_frostwing_icedrake": {
+      "asset_id": "c7_apex_part_frostwing_icedrake",
+      "name": "冰脊霜翼膜",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_apex_part_gloomfungus_scythebug": {
+      "asset_id": "c7_apex_part_gloomfungus_scythebug",
+      "name": "镰虫锯齿甲",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_apex_part_goldplate_scorpking": {
+      "asset_id": "c7_apex_part_goldplate_scorpking",
+      "name": "巨蝎鎏金螯",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_apex_part_icecrown_mammoth": {
+      "asset_id": "c7_apex_part_icecrown_mammoth",
+      "name": "猛犸冻长牙",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_apex_part_ironbeak_hammershark": {
+      "asset_id": "c7_apex_part_ironbeak_hammershark",
+      "name": "锤鲛铁骨吻",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_apex_part_magmacrown_tyrant": {
+      "asset_id": "c7_apex_part_magmacrown_tyrant",
+      "name": "暴蜥熔岩冠",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_apex_part_redsand_frilldrake": {
+      "asset_id": "c7_apex_part_redsand_frilldrake",
+      "name": "扇龙隔热褶",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_apex_part_riptide_seawyrm": {
+      "asset_id": "c7_apex_part_riptide_seawyrm",
+      "name": "海蛇逆浪鳞",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_apex_part_sandstorm_hornwhale": {
+      "asset_id": "c7_apex_part_sandstorm_hornwhale",
+      "name": "沙鲸螺旋角",
+      "status": "catalog",
+      "pack_id": "pack_c7_mh_apex_monsters_and_gear"
+    },
+    "c7_tav_cream_braised_clams": {
+      "asset_id": "c7_tav_cream_braised_clams",
+      "name": "奶油烩蛤蜊",
+      "status": "catalog",
+      "pack_id": "pack_c7_tavern_feasts_brewing_crafts"
+    },
+    "c7_tav_herb_seared_fish_fillet": {
+      "asset_id": "c7_tav_herb_seared_fish_fillet",
+      "name": "香草煎鱼柳",
+      "status": "catalog",
+      "pack_id": "pack_c7_tavern_feasts_brewing_crafts"
+    },
+    "c8_end_gear_abyssjaw_lanternwhale": {
+      "asset_id": "c8_end_gear_abyssjaw_lanternwhale",
+      "name": "渊光长披风",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c8_end_gear_blackmire_polyboa": {
+      "asset_id": "c8_end_gear_blackmire_polyboa",
+      "name": "沼蟒重弩炮",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c8_end_gear_embermane_flamelion": {
+      "asset_id": "c8_end_gear_embermane_flamelion",
+      "name": "烬鬃重胸铠",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c8_end_gear_frostbone_archmammoth": {
+      "asset_id": "c8_end_gear_frostbone_archmammoth",
+      "name": "霜骸碎地锤",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c8_end_gear_galewing_dunefish": {
+      "asset_id": "c8_end_gear_galewing_dunefish",
+      "name": "飓翼轻护腿",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c8_end_gear_jadeplate_pangolord": {
+      "asset_id": "c8_end_gear_jadeplate_pangolord",
+      "name": "翠鳞突刺枪",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c8_end_gear_obsidian_magmaape": {
+      "asset_id": "c8_end_gear_obsidian_magmaape",
+      "name": "黑曜重战衣",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c8_end_gear_prismhorn_monocular": {
+      "asset_id": "c8_end_gear_prismhorn_monocular",
+      "name": "晶角导魔杖",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c8_end_gear_quicksand_goldmantis": {
+      "asset_id": "c8_end_gear_quicksand_goldmantis",
+      "name": "金镰双战刃",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c8_end_gear_rediron_moltencrab": {
+      "asset_id": "c8_end_gear_rediron_moltencrab",
+      "name": "赤铁重壁盾",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c8_end_gear_rimefeather_nightstrigid": {
+      "asset_id": "c8_end_gear_rimefeather_nightstrigid",
+      "name": "霜羽潜行氅",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c8_end_gear_silvercrest_galehawk": {
+      "asset_id": "c8_end_gear_silvercrest_galehawk",
+      "name": "裂风复合弓",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c8_end_gear_starfall_prismdrake": {
+      "asset_id": "c8_end_gear_starfall_prismdrake",
+      "name": "星晶重战盔",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c8_end_gear_storm_azurewyvern": {
+      "asset_id": "c8_end_gear_storm_azurewyvern",
+      "name": "雷翼斩大剑",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c8_end_gear_thunderhoof_violetstag": {
+      "asset_id": "c8_end_gear_thunderhoof_violetstag",
+      "name": "紫角斩太刀",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c8_end_gear_venomfog_plumeserpent": {
+      "asset_id": "c8_end_gear_venomfog_plumeserpent",
+      "name": "毒羽双曲刃",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c8_end_part_abyssjaw_lanternwhale": {
+      "asset_id": "c8_end_part_abyssjaw_lanternwhale",
+      "name": "渊鲸诱光须",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c8_end_part_blackmire_polyboa": {
+      "asset_id": "c8_end_part_blackmire_polyboa",
+      "name": "黑沼再生皮",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c8_end_part_embermane_flamelion": {
+      "asset_id": "c8_end_part_embermane_flamelion",
+      "name": "炎狮燃火鬃",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c8_end_part_frostbone_archmammoth": {
+      "asset_id": "c8_end_part_frostbone_archmammoth",
+      "name": "霜骸弯巨牙",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c8_end_part_galewing_dunefish": {
+      "asset_id": "c8_end_part_galewing_dunefish",
+      "name": "沙鳐浮空鳍",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c8_end_part_jadeplate_pangolord": {
+      "asset_id": "c8_end_part_jadeplate_pangolord",
+      "name": "翠甲叠鳞片",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c8_end_part_obsidian_magmaape": {
+      "asset_id": "c8_end_part_obsidian_magmaape",
+      "name": "熔拳黑曜甲",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c8_end_part_prismhorn_monocular": {
+      "asset_id": "c8_end_part_prismhorn_monocular",
+      "name": "独目折光角",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c8_end_part_quicksand_goldmantis": {
+      "asset_id": "c8_end_part_quicksand_goldmantis",
+      "name": "金镰锯齿刃",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c8_end_part_rediron_moltencrab": {
+      "asset_id": "c8_end_part_rediron_moltencrab",
+      "name": "赤铁巨蟹螯",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c8_end_part_rimefeather_nightstrigid": {
+      "asset_id": "c8_end_part_rimefeather_nightstrigid",
+      "name": "夜枭无声羽",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c8_end_part_silvercrest_galehawk": {
+      "asset_id": "c8_end_part_silvercrest_galehawk",
+      "name": "银冠破风翎",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c8_end_part_starfall_prismdrake": {
+      "asset_id": "c8_end_part_starfall_prismdrake",
+      "name": "星陨龙晶核",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c8_end_part_storm_azurewyvern": {
+      "asset_id": "c8_end_part_storm_azurewyvern",
+      "name": "苍翼蓄电膜",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c8_end_part_thunderhoof_violetstag": {
+      "asset_id": "c8_end_part_thunderhoof_violetstag",
+      "name": "紫鹿引雷角",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c8_end_part_venomfog_plumeserpent": {
+      "asset_id": "c8_end_part_venomfog_plumeserpent",
+      "name": "飞蛇剧毒囊",
+      "status": "catalog",
+      "pack_id": "pack_c8_mh_subspecies_and_endgame_gear"
+    },
+    "c9_dws_rel_amethyst_magma_spine": {
+      "asset_id": "c9_dws_rel_amethyst_magma_spine",
+      "name": "紫晶熔脉背棘",
+      "status": "catalog",
+      "pack_id": "pack_c9_deepwell_secret_floors_and_bosses"
+    },
+    "c9_dws_rel_cinder_hound_flamefang": {
+      "asset_id": "c9_dws_rel_cinder_hound_flamefang",
+      "name": "灰烬猎犬炎牙",
+      "status": "catalog",
+      "pack_id": "pack_c9_deepwell_secret_floors_and_bosses"
+    },
+    "c9_dws_rel_frostmarrow_quill_scale": {
+      "asset_id": "c9_dws_rel_frostmarrow_quill_scale",
+      "name": "寒髓冰刺厚鳞",
+      "status": "catalog",
+      "pack_id": "pack_c9_deepwell_secret_floors_and_bosses"
+    },
+    "c9_dws_rel_giantbat_echo_earbone": {
+      "asset_id": "c9_dws_rel_giantbat_echo_earbone",
+      "name": "巨蝠回声耳骨",
+      "status": "catalog",
+      "pack_id": "pack_c9_deepwell_secret_floors_and_bosses"
+    },
+    "c9_dws_rel_ironeater_lodestone_core": {
+      "asset_id": "c9_dws_rel_ironeater_lodestone_core",
+      "name": "吃铁石魔磁芯",
+      "status": "catalog",
+      "pack_id": "pack_c9_deepwell_secret_floors_and_bosses"
+    },
+    "c9_dws_rel_lure_wyrm_angler_core": {
+      "asset_id": "c9_dws_rel_lure_wyrm_angler_core",
+      "name": "潜蛟灯饵晶核",
+      "status": "catalog",
+      "pack_id": "pack_c9_deepwell_secret_floors_and_bosses"
+    },
+    "c9_dws_rel_magstorm_ray_voltbone": {
+      "asset_id": "c9_dws_rel_magstorm_ray_voltbone",
+      "name": "磁暴浮鳐电骨",
+      "status": "catalog",
+      "pack_id": "pack_c9_deepwell_secret_floors_and_bosses"
+    },
+    "c9_dws_rel_prism_refraction_shell": {
+      "asset_id": "c9_dws_rel_prism_refraction_shell",
+      "name": "多棱折光甲壳",
+      "status": "catalog",
+      "pack_id": "pack_c9_deepwell_secret_floors_and_bosses"
+    },
+    "c9_dws_rel_spore_crab_lumen_claw": {
+      "asset_id": "c9_dws_rel_spore_crab_lumen_claw",
+      "name": "孢伞巨蟹光鳌",
+      "status": "catalog",
+      "pack_id": "pack_c9_deepwell_secret_floors_and_bosses"
+    },
+    "c9_dws_rel_stalactite_tortoise_shell": {
+      "asset_id": "c9_dws_rel_stalactite_tortoise_shell",
+      "name": "钟乳巨龟古甲",
+      "status": "catalog",
+      "pack_id": "pack_c9_deepwell_secret_floors_and_bosses"
+    },
+    "c9_dws_rel_starhusk_mantis_blade": {
+      "asset_id": "c9_dws_rel_starhusk_mantis_blade",
+      "name": "星骸螳螂折刃",
+      "status": "catalog",
+      "pack_id": "pack_c9_deepwell_secret_floors_and_bosses"
+    },
+    "c9_dws_rel_umbral_spider_silksac": {
+      "asset_id": "c9_dws_rel_umbral_spider_silksac",
+      "name": "幽影镰蛛丝囊",
+      "status": "catalog",
+      "pack_id": "pack_c9_deepwell_secret_floors_and_bosses"
+    },
+    "drop_bone_femur_bundle": {
+      "asset_id": "drop_bone_femur_bundle",
+      "name": "兽骨",
+      "status": "pending",
+      "dimension": "hard_trophy",
+      "tier_hint": "low_mid"
+    },
+    "drop_carapace_chitin_shard": {
+      "asset_id": "drop_carapace_chitin_shard",
+      "name": "甲壳碎片",
+      "status": "pending",
+      "dimension": "hide_pelt_scale",
+      "tier_hint": "low_mid"
+    },
+    "drop_claw_talon_curved": {
+      "asset_id": "drop_claw_talon_curved",
+      "name": "钩爪",
+      "status": "pending",
+      "dimension": "hard_trophy",
+      "tier_hint": "low_mid"
+    },
+    "drop_core_apex_heartstone": {
+      "asset_id": "drop_core_apex_heartstone",
+      "name": "元素心核",
+      "status": "pending",
+      "dimension": "elemental_core",
+      "tier_hint": "apex"
+    },
+    "drop_core_arcane_orb": {
+      "asset_id": "drop_core_arcane_orb",
+      "name": "元素灵珠",
+      "status": "pending",
+      "dimension": "elemental_core",
+      "tier_hint": "high"
+    },
+    "drop_core_faceted_gem": {
+      "asset_id": "drop_core_faceted_gem",
+      "name": "元素晶石",
+      "status": "pending",
+      "dimension": "elemental_core",
+      "tier_hint": "mid"
+    },
+    "drop_core_raw_shard": {
+      "asset_id": "drop_core_raw_shard",
+      "name": "元素碎晶",
+      "status": "pending",
+      "dimension": "elemental_core",
+      "tier_hint": "low"
+    },
+    "drop_crustacean_claw_meat": {
+      "asset_id": "drop_crustacean_claw_meat",
+      "name": "蟹钳肉",
+      "status": "pending",
+      "dimension": "raw_culinary",
+      "tier_hint": "mid"
+    },
+    "drop_egg_fresh_nest_cluster": {
+      "asset_id": "drop_egg_fresh_nest_cluster",
+      "name": "鲜蛋",
+      "status": "pending",
+      "dimension": "raw_culinary",
+      "tier_hint": "low_mid"
+    },
+    "drop_fang_curved_pair": {
+      "asset_id": "drop_fang_curved_pair",
+      "name": "弯牙",
+      "status": "pending",
+      "dimension": "hard_trophy",
+      "tier_hint": "low_mid"
+    },
+    "drop_feather_bundle_plume": {
+      "asset_id": "drop_feather_bundle_plume",
+      "name": "翎羽",
+      "status": "pending",
+      "dimension": "hard_trophy",
+      "tier_hint": "any_tintable"
+    },
+    "drop_fish_fillet_raw": {
+      "asset_id": "drop_fish_fillet_raw",
+      "name": "鲜鱼片",
+      "status": "pending",
+      "dimension": "raw_culinary",
+      "tier_hint": "low"
+    },
+    "drop_fish_prime_steak": {
+      "asset_id": "drop_fish_prime_steak",
+      "name": "上等鱼排",
+      "status": "pending",
+      "dimension": "raw_culinary",
+      "tier_hint": "mid_high"
+    },
+    "drop_gland_venom_vial": {
+      "asset_id": "drop_gland_venom_vial",
+      "name": "毒腺液",
+      "status": "pending",
+      "dimension": "alchemy_gland",
+      "tier_hint": "mid"
+    },
+    "drop_hide_rough_bundle": {
+      "asset_id": "drop_hide_rough_bundle",
+      "name": "粗兽皮",
+      "status": "pending",
+      "dimension": "hide_pelt_scale",
+      "tier_hint": "low"
+    },
+    "drop_horn_ridged_single": {
+      "asset_id": "drop_horn_ridged_single",
+      "name": "棱角",
+      "status": "pending",
+      "dimension": "hard_trophy",
+      "tier_hint": "any_tintable"
+    },
+    "drop_meat_gourmet_roastcut": {
+      "asset_id": "drop_meat_gourmet_roastcut",
+      "name": "极品兽肉",
+      "status": "pending",
+      "dimension": "raw_culinary",
+      "tier_hint": "high_apex"
+    },
+    "drop_meat_prime_marbled": {
+      "asset_id": "drop_meat_prime_marbled",
+      "name": "上等兽肉",
+      "status": "pending",
+      "dimension": "raw_culinary",
+      "tier_hint": "mid"
+    },
+    "drop_meat_raw_cut": {
+      "asset_id": "drop_meat_raw_cut",
+      "name": "鲜兽肉",
+      "status": "pending",
+      "dimension": "raw_culinary",
+      "tier_hint": "low"
+    },
+    "drop_pelt_apex_mane_mantle": {
+      "asset_id": "drop_pelt_apex_mane_mantle",
+      "name": "王兽鬃皮",
+      "status": "pending",
+      "dimension": "hide_pelt_scale",
+      "tier_hint": "high_apex"
+    },
+    "drop_pelt_thick_fur_roll": {
+      "asset_id": "drop_pelt_thick_fur_roll",
+      "name": "厚毛皮",
+      "status": "pending",
+      "dimension": "hide_pelt_scale",
+      "tier_hint": "mid"
+    },
+    "drop_poultry_drumstick_raw": {
+      "asset_id": "drop_poultry_drumstick_raw",
+      "name": "鲜禽腿",
+      "status": "pending",
+      "dimension": "raw_culinary",
+      "tier_hint": "low"
+    },
+    "drop_poultry_whole_bird_raw": {
+      "asset_id": "drop_poultry_whole_bird_raw",
+      "name": "整禽",
+      "status": "pending",
+      "dimension": "raw_culinary",
+      "tier_hint": "mid_high"
+    },
+    "drop_powder_elemental_pouch": {
+      "asset_id": "drop_powder_elemental_pouch",
+      "name": "元素粉末",
+      "status": "pending",
+      "dimension": "elemental_core",
+      "tier_hint": "any_tintable"
+    },
+    "drop_sac_flame_frost_organ": {
+      "asset_id": "drop_sac_flame_frost_organ",
+      "name": "元素囊",
+      "status": "pending",
+      "dimension": "alchemy_gland",
+      "tier_hint": "mid_high"
+    },
+    "drop_scale_single_plate": {
+      "asset_id": "drop_scale_single_plate",
+      "name": "坚鳞",
+      "status": "pending",
+      "dimension": "hide_pelt_scale",
+      "tier_hint": "any_tintable"
+    },
+    "drop_shellfish_pearl_meat": {
+      "asset_id": "drop_shellfish_pearl_meat",
+      "name": "珍珠贝肉",
+      "status": "pending",
+      "dimension": "raw_culinary",
+      "tier_hint": "mid_high"
+    },
+    "drop_silk_spool_cocoon": {
+      "asset_id": "drop_silk_spool_cocoon",
+      "name": "丝茧",
+      "status": "pending",
+      "dimension": "hide_pelt_scale",
+      "tier_hint": "low_mid"
+    },
+    "drop_skull_beast_trophy": {
+      "asset_id": "drop_skull_beast_trophy",
+      "name": "巨兽颅骨",
+      "status": "pending",
+      "dimension": "hard_trophy",
+      "tier_hint": "high_apex"
+    },
+    "drop_slime_gel_glob": {
+      "asset_id": "drop_slime_gel_glob",
+      "name": "史莱姆凝胶",
+      "status": "pending",
+      "dimension": "alchemy_gland",
+      "tier_hint": "low_mid"
+    },
+    "drop_spore_cluster_glow": {
+      "asset_id": "drop_spore_cluster_glow",
+      "name": "发光孢子",
+      "status": "pending",
+      "dimension": "alchemy_gland",
+      "tier_hint": "mid"
+    },
+    "drop_stinger_venom_barb": {
+      "asset_id": "drop_stinger_venom_barb",
+      "name": "毒刺",
+      "status": "pending",
+      "dimension": "hard_trophy",
+      "tier_hint": "mid_high"
+    },
+    "drop_tallow_fat_jar": {
+      "asset_id": "drop_tallow_fat_jar",
+      "name": "兽脂",
+      "status": "pending",
+      "dimension": "alchemy_gland",
+      "tier_hint": "low"
+    },
+    "drop_tusk_ivory_heavy": {
+      "asset_id": "drop_tusk_ivory_heavy",
+      "name": "重獠牙",
+      "status": "pending",
+      "dimension": "hard_trophy",
+      "tier_hint": "high_apex"
+    },
+    "drop_wing_membrane_folded": {
+      "asset_id": "drop_wing_membrane_folded",
+      "name": "翼膜",
+      "status": "pending",
+      "dimension": "hide_pelt_scale",
+      "tier_hint": "mid_high"
+    }
+  },
+  "recipes": [
+    {
+      "id": "cook_c11_snk_griddle_oyster_omelet",
+      "station": "cooking",
+      "kind": "dish",
+      "name": "铁板煎鲜蚝烙",
+      "asset_id": "c11_snk_griddle_oyster_omelet",
+      "output": {
+        "item_id": "c11_snk_griddle_oyster_omelet",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_shellfish_pearl_meat",
+          "quantity": 1
+        },
+        {
+          "item_id": "drop_egg_fresh_nest_cluster",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "c7_life_thickmeat_sea_scallop",
+        "chicken"
+      ],
+      "weapon_class": "",
+      "slot": "",
+      "effect": 32
+    },
+    {
+      "id": "cook_c11_snk_waxsealed_smoked_jerky",
+      "station": "cooking",
+      "kind": "dish",
+      "name": "蜡封熏牛肉干",
+      "asset_id": "c11_snk_waxsealed_smoked_jerky",
+      "output": {
+        "item_id": "c11_snk_waxsealed_smoked_jerky",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_meat_raw_cut",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "hare"
+      ],
+      "weapon_class": "",
+      "slot": "",
+      "effect": 12
+    },
+    {
+      "id": "cook_c6_feast_black_pepper_thick_steak",
+      "station": "cooking",
+      "kind": "dish",
+      "name": "黑椒厚牛排",
+      "asset_id": "c6_feast_black_pepper_thick_steak",
+      "output": {
+        "item_id": "c6_feast_black_pepper_thick_steak",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_meat_gourmet_roastcut",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "thunder_mane_lion"
+      ],
+      "weapon_class": "",
+      "slot": "",
+      "effect": 42
+    },
+    {
+      "id": "cook_c6_feast_braised_meat_platter_bowl",
+      "station": "cooking",
+      "kind": "dish",
+      "name": "卤肉拼盘钵",
+      "asset_id": "c6_feast_braised_meat_platter_bowl",
+      "output": {
+        "item_id": "c6_feast_braised_meat_platter_bowl",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_meat_prime_marbled",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "mossback_bear"
+      ],
+      "weapon_class": "",
+      "slot": "",
+      "effect": 24
+    },
+    {
+      "id": "cook_c6_feast_crab_roe_baked_rice_crock",
+      "station": "cooking",
+      "kind": "dish",
+      "name": "蟹黄焗饭盅",
+      "asset_id": "c6_feast_crab_roe_baked_rice_crock",
+      "output": {
+        "item_id": "c6_feast_crab_roe_baked_rice_crock",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_crustacean_claw_meat",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "sand_crab"
+      ],
+      "weapon_class": "",
+      "slot": "",
+      "effect": 22
+    },
+    {
+      "id": "cook_c6_feast_crispy_roast_goose_leg",
+      "station": "cooking",
+      "kind": "dish",
+      "name": "脆皮烤鹅腿",
+      "asset_id": "c6_feast_crispy_roast_goose_leg",
+      "output": {
+        "item_id": "c6_feast_crispy_roast_goose_leg",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_poultry_drumstick_raw",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "goose"
+      ],
+      "weapon_class": "",
+      "slot": "",
+      "effect": 14
+    },
+    {
+      "id": "cook_c6_feast_crispy_skin_whole_roast_chicken",
+      "station": "cooking",
+      "kind": "dish",
+      "name": "焦皮烤全鸡",
+      "asset_id": "c6_feast_crispy_skin_whole_roast_chicken",
+      "output": {
+        "item_id": "c6_feast_crispy_skin_whole_roast_chicken",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_poultry_whole_bird_raw",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "c8_rnch_white_plume_grey_goose"
+      ],
+      "weapon_class": "",
+      "slot": "",
+      "effect": 28
+    },
+    {
+      "id": "cook_c6_feast_smoked_salmon_platter",
+      "station": "cooking",
+      "kind": "dish",
+      "name": "烟熏鲑鱼盘",
+      "asset_id": "c6_feast_smoked_salmon_platter",
+      "output": {
+        "item_id": "c6_feast_smoked_salmon_platter",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_fish_prime_steak",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "c7_life_coldspring_taimen"
+      ],
+      "weapon_class": "",
+      "slot": "",
+      "effect": 28
+    },
+    {
+      "id": "cook_c7_tav_cream_braised_clams",
+      "station": "cooking",
+      "kind": "dish",
+      "name": "奶油烩蛤蜊",
+      "asset_id": "c7_tav_cream_braised_clams",
+      "output": {
+        "item_id": "c7_tav_cream_braised_clams",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_shellfish_pearl_meat",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "c7_life_greenshell_river_mussel"
+      ],
+      "weapon_class": "",
+      "slot": "",
+      "effect": 20
+    },
+    {
+      "id": "cook_c7_tav_herb_seared_fish_fillet",
+      "station": "cooking",
+      "kind": "dish",
+      "name": "香草煎鱼柳",
+      "asset_id": "c7_tav_herb_seared_fish_fillet",
+      "output": {
+        "item_id": "c7_tav_herb_seared_fish_fillet",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_fish_fillet_raw",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "brook_fish"
+      ],
+      "weapon_class": "",
+      "slot": "",
+      "effect": 14
+    },
+    {
+      "id": "forge_c11_mhg_bonespike_salamander_jerkin",
+      "station": "forge",
+      "kind": "armor",
+      "name": "骨刺鲵皮猎裳",
+      "asset_id": "c11_mhg_bonespike_salamander_jerkin",
+      "output": {
+        "item_id": "c11_mhg_bonespike_salamander_jerkin",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_bone_femur_bundle",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "miasma_bonespike_newt"
+      ],
+      "weapon_class": "",
+      "slot": "upper_outfit",
+      "effect": 6,
+      "resist_element": "poison"
+    },
+    {
+      "id": "forge_c11_mhg_burrower_amethyst_staff",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "掘地紫晶法杖",
+      "asset_id": "c11_mhg_burrower_amethyst_staff",
+      "output": {
+        "item_id": "c11_mhg_burrower_amethyst_staff",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c11_mhb_prt_burrow_beetle_amethystback",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "crystalback_burrow_beetle"
+      ],
+      "weapon_class": "staff",
+      "slot": "weapon",
+      "effect": 10
+    },
+    {
+      "id": "forge_c11_mhg_coralspine_turtle_towershield",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "珊瑚龟甲塔盾",
+      "asset_id": "c11_mhg_coralspine_turtle_towershield",
+      "output": {
+        "item_id": "c11_mhg_coralspine_turtle_towershield",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_scale_single_plate",
+          "quantity": 1
+        },
+        {
+          "item_id": "c9_dws_rel_prism_refraction_shell",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "coral_thornback_turtle",
+        "mirror_prism_beetle"
+      ],
+      "weapon_class": "shield",
+      "slot": "weapon",
+      "effect": 10
+    },
+    {
+      "id": "forge_c11_mhg_crestlizard_venom_katana",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "飞冠毒棘长刀",
+      "asset_id": "c11_mhg_crestlizard_venom_katana",
+      "output": {
+        "item_id": "c11_mhg_crestlizard_venom_katana",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_fang_curved_pair",
+          "quantity": 1
+        },
+        {
+          "item_id": "drop_gland_venom_vial",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "venomthorn_crest_lizard",
+        "venomsac_bellow_toad"
+      ],
+      "weapon_class": "sword",
+      "slot": "weapon",
+      "effect": 10
+    },
+    {
+      "id": "forge_c11_mhg_crimsonmane_lionking_battlecoat",
+      "station": "forge",
+      "kind": "armor",
+      "name": "赤鬃狮王战袍",
+      "asset_id": "c11_mhg_crimsonmane_lionking_battlecoat",
+      "output": {
+        "item_id": "c11_mhg_crimsonmane_lionking_battlecoat",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_pelt_thick_fur_roll",
+          "quantity": 1
+        },
+        {
+          "item_id": "drop_tallow_fat_jar",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "crimsonmane_crag_lion"
+      ],
+      "weapon_class": "",
+      "slot": "upper_outfit",
+      "effect": 6,
+      "resist_element": "earth"
+    },
+    {
+      "id": "forge_c11_mhg_flamethroat_salamander_lance",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "炎喉火纹枪",
+      "asset_id": "c11_mhg_flamethroat_salamander_lance",
+      "output": {
+        "item_id": "c11_mhg_flamethroat_salamander_lance",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c11_mhb_prt_firejet_lizard_flamesac",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "ashthroat_firejet_salamander"
+      ],
+      "weapon_class": "spear",
+      "slot": "weapon",
+      "effect": 10
+    },
+    {
+      "id": "forge_c11_mhg_frostshell_armadillo_shieldmaul",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "霜甲犰壳盾锤",
+      "asset_id": "c11_mhg_frostshell_armadillo_shieldmaul",
+      "output": {
+        "item_id": "c11_mhg_frostshell_armadillo_shieldmaul",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c11_mhb_prt_boulder_armadillo_rimeshell",
+          "quantity": 1
+        },
+        {
+          "item_id": "drop_core_faceted_gem",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "rimeplate_boulder_armadillo",
+        "lodestone_rockplate_beast"
+      ],
+      "weapon_class": "hammer",
+      "slot": "weapon",
+      "effect": 10
+    },
+    {
+      "id": "forge_c11_mhg_glowsilk_spiderweb_mantilla",
+      "station": "forge",
+      "kind": "armor",
+      "name": "毒丝蛛网纱帔",
+      "asset_id": "c11_mhg_glowsilk_spiderweb_mantilla",
+      "output": {
+        "item_id": "c11_mhg_glowsilk_spiderweb_mantilla",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_silk_spool_cocoon",
+          "quantity": 1
+        },
+        {
+          "item_id": "drop_slime_gel_glob",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "biolume_venomsilk_spider",
+        "slime"
+      ],
+      "weapon_class": "",
+      "slot": "cloak_backpiece",
+      "effect": 6,
+      "resist_element": "poison"
+    },
+    {
+      "id": "forge_c11_mhg_goldscale_python_spinesword",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "金鳞蟒脊剑",
+      "asset_id": "c11_mhg_goldscale_python_spinesword",
+      "output": {
+        "item_id": "c11_mhg_goldscale_python_spinesword",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_fang_curved_pair",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "goldscale_rattle_python"
+      ],
+      "weapon_class": "greatsword",
+      "slot": "weapon",
+      "effect": 10
+    },
+    {
+      "id": "forge_c11_mhg_hooktalon_vulture_longbow",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "钩爪鹫羽长弓",
+      "asset_id": "c11_mhg_hooktalon_vulture_longbow",
+      "output": {
+        "item_id": "c11_mhg_hooktalon_vulture_longbow",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_feather_bundle_plume",
+          "quantity": 1
+        },
+        {
+          "item_id": "c9_dws_rel_giantbat_echo_earbone",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "snowpeak_hooktalon_vulture",
+        "blind_echo_giantbat"
+      ],
+      "weapon_class": "bow",
+      "slot": "weapon",
+      "effect": 10
+    },
+    {
+      "id": "forge_c11_mhg_icefang_wolfspine_sword",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "冰牙狼脊猎剑",
+      "asset_id": "c11_mhg_icefang_wolfspine_sword",
+      "output": {
+        "item_id": "c11_mhg_icefang_wolfspine_sword",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_bone_femur_bundle",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "frostfang_tundra_wolf"
+      ],
+      "weapon_class": "greatsword",
+      "slot": "weapon",
+      "effect": 10
+    },
+    {
+      "id": "forge_c11_mhg_ironfeather_eagle_plumecloak",
+      "station": "forge",
+      "kind": "armor",
+      "name": "铁羽雕翎披风",
+      "asset_id": "c11_mhg_ironfeather_eagle_plumecloak",
+      "output": {
+        "item_id": "c11_mhg_ironfeather_eagle_plumecloak",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_feather_bundle_plume",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "ironplume_strike_eagle"
+      ],
+      "weapon_class": "",
+      "slot": "cloak_backpiece",
+      "effect": 6,
+      "resist_element": "wind"
+    },
+    {
+      "id": "forge_c11_mhg_mimic_mantis_scythe_blades",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "拟态螳镰双刀",
+      "asset_id": "c11_mhg_mimic_mantis_scythe_blades",
+      "output": {
+        "item_id": "c11_mhg_mimic_mantis_scythe_blades",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c11_mhb_prt_mimic_mantis_jadeblade",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "mistwood_mimic_mantis"
+      ],
+      "weapon_class": "dual_blades",
+      "slot": "weapon",
+      "effect": 10
+    },
+    {
+      "id": "forge_c11_mhg_moltenshell_heavy_arbalest",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "熔壳重炮弩",
+      "asset_id": "c11_mhg_moltenshell_heavy_arbalest",
+      "output": {
+        "item_id": "c11_mhg_moltenshell_heavy_arbalest",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_core_faceted_gem",
+          "quantity": 1
+        },
+        {
+          "item_id": "c9_dws_rel_amethyst_magma_spine",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "magmashell_rollrock_beast",
+        "magma_amethyst_lizard"
+      ],
+      "weapon_class": "crossbow",
+      "slot": "weapon",
+      "effect": 10
+    },
+    {
+      "id": "forge_c11_mhg_mossbear_paw_greatmaul",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "重锤熊掌大槌",
+      "asset_id": "c11_mhg_mossbear_paw_greatmaul",
+      "output": {
+        "item_id": "c11_mhg_mossbear_paw_greatmaul",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c11_mhb_prt_maul_bear_padhide",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "mossback_maul_bear"
+      ],
+      "weapon_class": "hammer",
+      "slot": "weapon",
+      "effect": 10
+    },
+    {
+      "id": "forge_c11_mhg_mudgator_carapace_greatcloak",
+      "station": "forge",
+      "kind": "armor",
+      "name": "鳄龟泥铠重披",
+      "asset_id": "c11_mhg_mudgator_carapace_greatcloak",
+      "output": {
+        "item_id": "c11_mhg_mudgator_carapace_greatcloak",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_scale_single_plate",
+          "quantity": 1
+        },
+        {
+          "item_id": "drop_core_faceted_gem",
+          "quantity": 1
+        },
+        {
+          "item_id": "c9_dws_rel_stalactite_tortoise_shell",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "mudarmor_gator_tortoise",
+        "lodestone_rockplate_beast",
+        "ancient_stalactite_tortoise"
+      ],
+      "weapon_class": "",
+      "slot": "cloak_backpiece",
+      "effect": 6,
+      "resist_element": "earth"
+    },
+    {
+      "id": "forge_c11_mhg_obsidian_houndfang_stilettos",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "黑曜犬牙双刺",
+      "asset_id": "c11_mhg_obsidian_houndfang_stilettos",
+      "output": {
+        "item_id": "c11_mhg_obsidian_houndfang_stilettos",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_bone_femur_bundle",
+          "quantity": 1
+        },
+        {
+          "item_id": "drop_core_faceted_gem",
+          "quantity": 1
+        },
+        {
+          "item_id": "c9_dws_rel_cinder_hound_flamefang",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "obsidian_bonecrush_hound",
+        "blind_hookclaw_olm",
+        "cinder_twinhead_hound"
+      ],
+      "weapon_class": "dual_blades",
+      "slot": "weapon",
+      "effect": 10
+    },
+    {
+      "id": "forge_c11_mhg_ramhorn_redrock_breakermaul",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "撞角红岩破槌",
+      "asset_id": "c11_mhg_ramhorn_redrock_breakermaul",
+      "output": {
+        "item_id": "c11_mhg_ramhorn_redrock_breakermaul",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c11_mhb_prt_ramhorn_drake_redhorn",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "redrock_ramhorn_drake"
+      ],
+      "weapon_class": "hammer",
+      "slot": "weapon",
+      "effect": 10
+    },
+    {
+      "id": "forge_c11_mhg_saltcrust_seahunter_waistguard",
+      "station": "forge",
+      "kind": "armor",
+      "name": "盐壳海猎护腰",
+      "asset_id": "c11_mhg_saltcrust_seahunter_waistguard",
+      "output": {
+        "item_id": "c11_mhg_saltcrust_seahunter_waistguard",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_scale_single_plate",
+          "quantity": 1
+        },
+        {
+          "item_id": "c9_dws_rel_spore_crab_lumen_claw",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "saltcrust_waterjet_beast",
+        "biolume_spore_crab"
+      ],
+      "weapon_class": "",
+      "slot": "waist_ornament",
+      "effect": 6,
+      "resist_element": "water"
+    },
+    {
+      "id": "forge_c11_mhg_sandray_wingmembrane_cape",
+      "station": "forge",
+      "kind": "armor",
+      "name": "沙鳐翼膜风氅",
+      "asset_id": "c11_mhg_sandray_wingmembrane_cape",
+      "output": {
+        "item_id": "c11_mhg_sandray_wingmembrane_cape",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_scale_single_plate",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "thermgale_wingsand_ray"
+      ],
+      "weapon_class": "",
+      "slot": "cloak_backpiece",
+      "effect": 6,
+      "resist_element": "wind"
+    },
+    {
+      "id": "forge_c11_mhg_sawclaw_reefcrab_switchaxe",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "锯螯巨钳斩斧",
+      "asset_id": "c11_mhg_sawclaw_reefcrab_switchaxe",
+      "output": {
+        "item_id": "c11_mhg_sawclaw_reefcrab_switchaxe",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c11_mhb_prt_sawclaw_crab_pincerplate",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "sawclaw_reef_giantcrab"
+      ],
+      "weapon_class": "greataxe",
+      "slot": "weapon",
+      "effect": 10
+    },
+    {
+      "id": "forge_c11_mhg_sickletail_scorpion_saber",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "镰尾蝎钩曲刀",
+      "asset_id": "c11_mhg_sickletail_scorpion_saber",
+      "output": {
+        "item_id": "c11_mhg_sickletail_scorpion_saber",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_stinger_venom_barb",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "sanddive_sickle_scorpion"
+      ],
+      "weapon_class": "sword",
+      "slot": "weapon",
+      "effect": 10
+    },
+    {
+      "id": "forge_c11_mhg_sicklewind_twintail_blades",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "镰风双尾双刃",
+      "asset_id": "c11_mhg_sicklewind_twintail_blades",
+      "output": {
+        "item_id": "c11_mhg_sicklewind_twintail_blades",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_core_faceted_gem",
+          "quantity": 1
+        },
+        {
+          "item_id": "c9_dws_rel_starhusk_mantis_blade",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "twintail_gale_weasel",
+        "starhusk_refraction_mantis"
+      ],
+      "weapon_class": "dual_blades",
+      "slot": "weapon",
+      "effect": 10
+    },
+    {
+      "id": "forge_c11_mhg_sulfurox_bighorn_warcrown",
+      "station": "forge",
+      "kind": "armor",
+      "name": "双角牛骨战冠",
+      "asset_id": "c11_mhg_sulfurox_bighorn_warcrown",
+      "output": {
+        "item_id": "c11_mhg_sulfurox_bighorn_warcrown",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_bone_femur_bundle",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "sulfur_twinhorn_bull"
+      ],
+      "weapon_class": "",
+      "slot": "headwear_hat",
+      "effect": 6,
+      "resist_element": "fire"
+    },
+    {
+      "id": "forge_c11_mhg_thunderhoof_capacitor_halberd",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "奔雷蓄电战戟",
+      "asset_id": "c11_mhg_thunderhoof_capacitor_halberd",
+      "output": {
+        "item_id": "c11_mhg_thunderhoof_capacitor_halberd",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c11_mhb_prt_gallop_beast_thunderhorn",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "thunderhoof_gallop_beast"
+      ],
+      "weapon_class": "spear",
+      "slot": "weapon",
+      "effect": 10
+    },
+    {
+      "id": "forge_c11_mhg_tigershark_volt_kiltskirt",
+      "station": "forge",
+      "kind": "armor",
+      "name": "虎纹鲨皮战裙",
+      "asset_id": "c11_mhg_tigershark_volt_kiltskirt",
+      "output": {
+        "item_id": "c11_mhg_tigershark_volt_kiltskirt",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_scale_single_plate",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "voltfin_tiger_landshark"
+      ],
+      "weapon_class": "",
+      "slot": "lower_outfit",
+      "effect": 6,
+      "resist_element": "volt"
+    },
+    {
+      "id": "forge_c11_mhg_tundra_whitewolf_furcloak",
+      "station": "forge",
+      "kind": "armor",
+      "name": "雪原白狼毛氅",
+      "asset_id": "c11_mhg_tundra_whitewolf_furcloak",
+      "output": {
+        "item_id": "c11_mhg_tundra_whitewolf_furcloak",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_pelt_thick_fur_roll",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "frostfang_tundra_wolf"
+      ],
+      "weapon_class": "",
+      "slot": "cloak_backpiece",
+      "effect": 6,
+      "resist_element": "frost"
+    },
+    {
+      "id": "forge_c11_mhg_voltfin_sharktooth_lance",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "电鳍鲨齿骑枪",
+      "asset_id": "c11_mhg_voltfin_sharktooth_lance",
+      "output": {
+        "item_id": "c11_mhg_voltfin_sharktooth_lance",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_scale_single_plate",
+          "quantity": 1
+        },
+        {
+          "item_id": "c9_dws_rel_magstorm_ray_voltbone",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "voltfin_tiger_landshark",
+        "thunder_magstorm_ray"
+      ],
+      "weapon_class": "spear",
+      "slot": "weapon",
+      "effect": 10
+    },
+    {
+      "id": "forge_c11_mhg_whitefur_apehide_hunting_coat",
+      "station": "forge",
+      "kind": "armor",
+      "name": "白毛猿皮猎衣",
+      "asset_id": "c11_mhg_whitefur_apehide_hunting_coat",
+      "output": {
+        "item_id": "c11_mhg_whitefur_apehide_hunting_coat",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_pelt_thick_fur_roll",
+          "quantity": 1
+        },
+        {
+          "item_id": "c9_dws_rel_frostmarrow_quill_scale",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "chillcrest_white_ape",
+        "frostmarrow_ice_pangolin"
+      ],
+      "weapon_class": "",
+      "slot": "upper_outfit",
+      "effect": 6,
+      "resist_element": "frost"
+    },
+    {
+      "id": "forge_c11_mhg_windblade_wyvern_greatbow",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "风刃角龙大弓",
+      "asset_id": "c11_mhg_windblade_wyvern_greatbow",
+      "output": {
+        "item_id": "c11_mhg_windblade_wyvern_greatbow",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_horn_ridged_single",
+          "quantity": 1
+        },
+        {
+          "item_id": "drop_wing_membrane_folded",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "windblade_horned_drake"
+      ],
+      "weapon_class": "bow",
+      "slot": "weapon",
+      "effect": 10
+    },
+    {
+      "id": "forge_c11_mhg_woodsplitter_ironmane_mantle",
+      "station": "forge",
+      "kind": "armor",
+      "name": "裂木铁鬃披肩",
+      "asset_id": "c11_mhg_woodsplitter_ironmane_mantle",
+      "output": {
+        "item_id": "c11_mhg_woodsplitter_ironmane_mantle",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_pelt_thick_fur_roll",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "ironmane_splitwood_boar"
+      ],
+      "weapon_class": "",
+      "slot": "cloak_backpiece",
+      "effect": 6
+    },
+    {
+      "id": "forge_c11_mhg_woodsplitter_tusk_greatsword",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "裂木獠牙重剑",
+      "asset_id": "c11_mhg_woodsplitter_tusk_greatsword",
+      "output": {
+        "item_id": "c11_mhg_woodsplitter_tusk_greatsword",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_bone_femur_bundle",
+          "quantity": 1
+        },
+        {
+          "item_id": "drop_hide_rough_bundle",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "ironmane_splitwood_boar",
+        "wolf"
+      ],
+      "weapon_class": "greatsword",
+      "slot": "weapon",
+      "effect": 10
+    },
+    {
+      "id": "forge_c6_mhg_arm_cragback_pauldrons",
+      "station": "forge",
+      "kind": "armor",
+      "name": "岩蜥肩甲",
+      "asset_id": "c6_mhg_arm_cragback_pauldrons",
+      "output": {
+        "item_id": "c6_mhg_arm_cragback_pauldrons",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c6_mhe_part_cragback_lizard",
+          "quantity": 1
+        },
+        {
+          "item_id": "drop_core_raw_shard",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "cragback_lizard"
+      ],
+      "weapon_class": "",
+      "slot": "cloak_backpiece",
+      "effect": 4,
+      "resist_element": "earth"
+    },
+    {
+      "id": "forge_c6_mhg_arm_frosthorn_helm",
+      "station": "forge",
+      "kind": "armor",
+      "name": "霜角战盔",
+      "asset_id": "c6_mhg_arm_frosthorn_helm",
+      "output": {
+        "item_id": "c6_mhg_arm_frosthorn_helm",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c6_mhe_part_frosthorn_stag",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "frosthorn_stag"
+      ],
+      "weapon_class": "",
+      "slot": "headwear_hat",
+      "effect": 6,
+      "resist_element": "frost"
+    },
+    {
+      "id": "forge_c6_mhg_arm_ironscale_sabatons",
+      "station": "forge",
+      "kind": "armor",
+      "name": "铁鳞战靴",
+      "asset_id": "c6_mhg_arm_ironscale_sabatons",
+      "output": {
+        "item_id": "c6_mhg_arm_ironscale_sabatons",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c6_mhe_part_ironscale_pangolin",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "ironscale_pangolin"
+      ],
+      "weapon_class": "",
+      "slot": "footwear_shoes",
+      "effect": 6,
+      "resist_element": "earth"
+    },
+    {
+      "id": "forge_c6_mhg_arm_magmacore_heavy_plate",
+      "station": "forge",
+      "kind": "armor",
+      "name": "熔核重铠",
+      "asset_id": "c6_mhg_arm_magmacore_heavy_plate",
+      "output": {
+        "item_id": "c6_mhg_arm_magmacore_heavy_plate",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c6_mhe_part_magmacore_tortoise",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "magmacore_tortoise"
+      ],
+      "weapon_class": "",
+      "slot": "upper_outfit",
+      "effect": 8,
+      "resist_element": "fire"
+    },
+    {
+      "id": "forge_c6_mhg_arm_prism_greaves",
+      "station": "forge",
+      "kind": "armor",
+      "name": "晶壳护腿",
+      "asset_id": "c6_mhg_arm_prism_greaves",
+      "output": {
+        "item_id": "c6_mhg_arm_prism_greaves",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c6_mhe_part_prism_beetle",
+          "quantity": 1
+        },
+        {
+          "item_id": "drop_carapace_chitin_shard",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "prism_beetle"
+      ],
+      "weapon_class": "",
+      "slot": "lower_outfit",
+      "effect": 4,
+      "resist_element": "arcane"
+    },
+    {
+      "id": "forge_c6_mhg_arm_redscale_cuirass",
+      "station": "forge",
+      "kind": "armor",
+      "name": "赤鳞胸甲",
+      "asset_id": "c6_mhg_arm_redscale_cuirass",
+      "output": {
+        "item_id": "c6_mhg_arm_redscale_cuirass",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c6_mhe_part_redscale_wyvern",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "redscale_wyvern"
+      ],
+      "weapon_class": "",
+      "slot": "upper_outfit",
+      "effect": 8,
+      "resist_element": "fire"
+    },
+    {
+      "id": "forge_c6_mhg_arm_strigibear_plume_cloak",
+      "station": "forge",
+      "kind": "armor",
+      "name": "枭羽斗篷",
+      "asset_id": "c6_mhg_arm_strigibear_plume_cloak",
+      "output": {
+        "item_id": "c6_mhg_arm_strigibear_plume_cloak",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_pelt_thick_fur_roll",
+          "quantity": 1
+        },
+        {
+          "item_id": "c9_dws_rel_umbral_spider_silksac",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "shadow_strigibear",
+        "umbral_scythe_spider"
+      ],
+      "weapon_class": "",
+      "slot": "cloak_backpiece",
+      "effect": 6,
+      "resist_element": "shadow"
+    },
+    {
+      "id": "forge_c6_mhg_arm_thundermane_cape",
+      "station": "forge",
+      "kind": "armor",
+      "name": "雷鬃披风",
+      "asset_id": "c6_mhg_arm_thundermane_cape",
+      "output": {
+        "item_id": "c6_mhg_arm_thundermane_cape",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c6_mhe_part_thunder_mane_lion",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "thunder_mane_lion"
+      ],
+      "weapon_class": "",
+      "slot": "cloak_backpiece",
+      "effect": 8,
+      "resist_element": "volt"
+    },
+    {
+      "id": "forge_c6_mhg_shd_ironscale_pangolin_greatshield",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "铁鳞重盾",
+      "asset_id": "c6_mhg_shd_ironscale_pangolin_greatshield",
+      "output": {
+        "item_id": "c6_mhg_shd_ironscale_pangolin_greatshield",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c6_mhe_part_ironscale_pangolin",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "ironscale_pangolin"
+      ],
+      "weapon_class": "shield",
+      "slot": "weapon",
+      "effect": 10
+    },
+    {
+      "id": "forge_c6_mhg_shd_mire_crab_greatshield",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "蟹螯重盾",
+      "asset_id": "c6_mhg_shd_mire_crab_greatshield",
+      "output": {
+        "item_id": "c6_mhg_shd_mire_crab_greatshield",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c6_mhe_part_mire_king_crab",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "mire_king_crab"
+      ],
+      "weapon_class": "shield",
+      "slot": "weapon",
+      "effect": 10
+    },
+    {
+      "id": "forge_c6_mhg_shd_mossback_bear_greatshield",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "岩熊重盾",
+      "asset_id": "c6_mhg_shd_mossback_bear_greatshield",
+      "output": {
+        "item_id": "c6_mhg_shd_mossback_bear_greatshield",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c6_mhe_part_mossback_bear",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "mossback_bear"
+      ],
+      "weapon_class": "shield",
+      "slot": "weapon",
+      "effect": 10
+    },
+    {
+      "id": "forge_c6_mhg_wep_cragback_warhammer",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "岩蜥重锤",
+      "asset_id": "c6_mhg_wep_cragback_warhammer",
+      "output": {
+        "item_id": "c6_mhg_wep_cragback_warhammer",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c6_mhe_part_cragback_lizard",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "cragback_lizard"
+      ],
+      "weapon_class": "hammer",
+      "slot": "weapon",
+      "effect": 7
+    },
+    {
+      "id": "forge_c6_mhg_wep_frosthorn_greatsword",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "霜角大剑",
+      "asset_id": "c6_mhg_wep_frosthorn_greatsword",
+      "output": {
+        "item_id": "c6_mhg_wep_frosthorn_greatsword",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c6_mhe_part_frosthorn_stag",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "frosthorn_stag"
+      ],
+      "weapon_class": "greatsword",
+      "slot": "weapon",
+      "effect": 10
+    },
+    {
+      "id": "forge_c6_mhg_wep_gale_hawk_bow",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "岚鹰复合弓",
+      "asset_id": "c6_mhg_wep_gale_hawk_bow",
+      "output": {
+        "item_id": "c6_mhg_wep_gale_hawk_bow",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c6_mhe_part_gale_crest_hawk",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "gale_crest_hawk"
+      ],
+      "weapon_class": "bow",
+      "slot": "weapon",
+      "effect": 7
+    },
+    {
+      "id": "forge_c6_mhg_wep_gloomglow_medusa_staff",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "幽荧晶杖",
+      "asset_id": "c6_mhg_wep_gloomglow_medusa_staff",
+      "output": {
+        "item_id": "c6_mhg_wep_gloomglow_medusa_staff",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c6_mhe_part_gloomglow_medusa",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "gloomglow_medusa"
+      ],
+      "weapon_class": "staff",
+      "slot": "weapon",
+      "effect": 10
+    },
+    {
+      "id": "forge_c6_mhg_wep_goldhorn_drill_lance",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "金角钻枪",
+      "asset_id": "c6_mhg_wep_goldhorn_drill_lance",
+      "output": {
+        "item_id": "c6_mhg_wep_goldhorn_drill_lance",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c6_mhe_part_goldhorn_sandwyrm",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "goldhorn_sandwyrm"
+      ],
+      "weapon_class": "spear",
+      "slot": "weapon",
+      "effect": 13
+    },
+    {
+      "id": "forge_c6_mhg_wep_greywing_stonebeast_greatsword",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "石翼重剑",
+      "asset_id": "c6_mhg_wep_greywing_stonebeast_greatsword",
+      "output": {
+        "item_id": "c6_mhg_wep_greywing_stonebeast_greatsword",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c6_mhe_part_greywing_stonebeast",
+          "quantity": 1
+        },
+        {
+          "item_id": "drop_powder_elemental_pouch",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "greywing_stonebeast"
+      ],
+      "weapon_class": "greatsword",
+      "slot": "weapon",
+      "effect": 13
+    },
+    {
+      "id": "forge_c6_mhg_wep_jadescale_waterbeast_katana",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "翠鳞太刀",
+      "asset_id": "c6_mhg_wep_jadescale_waterbeast_katana",
+      "output": {
+        "item_id": "c6_mhg_wep_jadescale_waterbeast_katana",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_scale_single_plate",
+          "quantity": 1
+        },
+        {
+          "item_id": "c9_dws_rel_lure_wyrm_angler_core",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "jadescale_waterbeast",
+        "darkriver_lure_wyrm"
+      ],
+      "weapon_class": "sword",
+      "slot": "weapon",
+      "effect": 10
+    },
+    {
+      "id": "forge_c6_mhg_wep_lantern_shark_staff",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "灯鲛魔导杖",
+      "asset_id": "c6_mhg_wep_lantern_shark_staff",
+      "output": {
+        "item_id": "c6_mhg_wep_lantern_shark_staff",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c6_mhe_part_abyss_lantern_shark",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "abyss_lantern_shark"
+      ],
+      "weapon_class": "staff",
+      "slot": "weapon",
+      "effect": 13
+    },
+    {
+      "id": "forge_c6_mhg_wep_magmacore_staff",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "熔核魔杖",
+      "asset_id": "c6_mhg_wep_magmacore_staff",
+      "output": {
+        "item_id": "c6_mhg_wep_magmacore_staff",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c6_mhe_part_magmacore_tortoise",
+          "quantity": 1
+        },
+        {
+          "item_id": "drop_core_arcane_orb",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "magmacore_tortoise"
+      ],
+      "weapon_class": "staff",
+      "slot": "weapon",
+      "effect": 13
+    },
+    {
+      "id": "forge_c6_mhg_wep_mist_mantis_twinblades",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "雾镰双刀",
+      "asset_id": "c6_mhg_wep_mist_mantis_twinblades",
+      "output": {
+        "item_id": "c6_mhg_wep_mist_mantis_twinblades",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c6_mhe_part_mist_scythe_mantis",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "mist_scythe_mantis"
+      ],
+      "weapon_class": "dual_blades",
+      "slot": "weapon",
+      "effect": 10
+    },
+    {
+      "id": "forge_c6_mhg_wep_obsidian_boar_warhammer",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "黑牙战锤",
+      "asset_id": "c6_mhg_wep_obsidian_boar_warhammer",
+      "output": {
+        "item_id": "c6_mhg_wep_obsidian_boar_warhammer",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_bone_femur_bundle",
+          "quantity": 1
+        },
+        {
+          "item_id": "c9_dws_rel_ironeater_lodestone_core",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "obsidian_boar",
+        "verdigris_ironeater_golem"
+      ],
+      "weapon_class": "hammer",
+      "slot": "weapon",
+      "effect": 7
+    },
+    {
+      "id": "forge_c6_mhg_wep_prism_beetle_lance",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "晶壳长枪",
+      "asset_id": "c6_mhg_wep_prism_beetle_lance",
+      "output": {
+        "item_id": "c6_mhg_wep_prism_beetle_lance",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c6_mhe_part_prism_beetle",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "prism_beetle"
+      ],
+      "weapon_class": "spear",
+      "slot": "weapon",
+      "effect": 7
+    },
+    {
+      "id": "forge_c6_mhg_wep_redhorn_aurochs_greatsword",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "蛮角大剑",
+      "asset_id": "c6_mhg_wep_redhorn_aurochs_greatsword",
+      "output": {
+        "item_id": "c6_mhg_wep_redhorn_aurochs_greatsword",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c6_mhe_part_redhorn_aurochs",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "redhorn_aurochs"
+      ],
+      "weapon_class": "greatsword",
+      "slot": "weapon",
+      "effect": 10
+    },
+    {
+      "id": "forge_c6_mhg_wep_redscale_katana",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "赤鳞太刀",
+      "asset_id": "c6_mhg_wep_redscale_katana",
+      "output": {
+        "item_id": "c6_mhg_wep_redscale_katana",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c6_mhe_part_redscale_wyvern",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "redscale_wyvern"
+      ],
+      "weapon_class": "sword",
+      "slot": "weapon",
+      "effect": 13
+    },
+    {
+      "id": "forge_c6_mhg_wep_sand_scorpion_lance",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "蝎尾长枪",
+      "asset_id": "c6_mhg_wep_sand_scorpion_lance",
+      "output": {
+        "item_id": "c6_mhg_wep_sand_scorpion_lance",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c6_mhe_part_thorn_sand_scorpion",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "thorn_sand_scorpion"
+      ],
+      "weapon_class": "spear",
+      "slot": "weapon",
+      "effect": 10
+    },
+    {
+      "id": "forge_c6_mhg_wep_sandstone_boa_bow",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "蟒脊复合弓",
+      "asset_id": "c6_mhg_wep_sandstone_boa_bow",
+      "output": {
+        "item_id": "c6_mhg_wep_sandstone_boa_bow",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_fang_curved_pair",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "sandstone_boa"
+      ],
+      "weapon_class": "bow",
+      "slot": "weapon",
+      "effect": 7
+    },
+    {
+      "id": "forge_c6_mhg_wep_silversilk_spider_bow",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "银丝猎弓",
+      "asset_id": "c6_mhg_wep_silversilk_spider_bow",
+      "output": {
+        "item_id": "c6_mhg_wep_silversilk_spider_bow",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_silk_spool_cocoon",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "silversilk_spider"
+      ],
+      "weapon_class": "bow",
+      "slot": "weapon",
+      "effect": 7
+    },
+    {
+      "id": "forge_c6_mhg_wep_snow_ape_bone_hammer",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "雪猿骨锤",
+      "asset_id": "c6_mhg_wep_snow_ape_bone_hammer",
+      "output": {
+        "item_id": "c6_mhg_wep_snow_ape_bone_hammer",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_skull_beast_trophy",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "whitefur_snow_ape"
+      ],
+      "weapon_class": "hammer",
+      "slot": "weapon",
+      "effect": 13
+    },
+    {
+      "id": "forge_c6_mhg_wep_strigibear_talon_twinblades",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "枭爪双刀",
+      "asset_id": "c6_mhg_wep_strigibear_talon_twinblades",
+      "output": {
+        "item_id": "c6_mhg_wep_strigibear_talon_twinblades",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "drop_pelt_thick_fur_roll",
+          "quantity": 1
+        },
+        {
+          "item_id": "drop_claw_talon_curved",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "shadow_strigibear"
+      ],
+      "weapon_class": "dual_blades",
+      "slot": "weapon",
+      "effect": 10
+    },
+    {
+      "id": "forge_c6_mhg_wep_thundermane_greatsword",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "雷鬃大剑",
+      "asset_id": "c6_mhg_wep_thundermane_greatsword",
+      "output": {
+        "item_id": "c6_mhg_wep_thundermane_greatsword",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c6_mhe_part_thunder_mane_lion",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "thunder_mane_lion"
+      ],
+      "weapon_class": "greatsword",
+      "slot": "weapon",
+      "effect": 13
+    },
+    {
+      "id": "forge_c6_mhg_wep_venomcrest_katana",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "毒冠太刀",
+      "asset_id": "c6_mhg_wep_venomcrest_katana",
+      "output": {
+        "item_id": "c6_mhg_wep_venomcrest_katana",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c6_mhe_part_venomcrest_salamander",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "venomcrest_salamander"
+      ],
+      "weapon_class": "sword",
+      "slot": "weapon",
+      "effect": 10
+    },
+    {
+      "id": "forge_c7_apex_gear_ashplume_firebird",
+      "station": "forge",
+      "kind": "armor",
+      "name": "余烬羽披风",
+      "asset_id": "c7_apex_gear_ashplume_firebird",
+      "output": {
+        "item_id": "c7_apex_gear_ashplume_firebird",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c7_apex_part_ashplume_firebird",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "ashplume_firebird"
+      ],
+      "weapon_class": "",
+      "slot": "cloak_backpiece",
+      "effect": 10,
+      "resist_element": "fire"
+    },
+    {
+      "id": "forge_c7_apex_gear_avalanche_sabertooth",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "寒牙双刺刃",
+      "asset_id": "c7_apex_gear_avalanche_sabertooth",
+      "output": {
+        "item_id": "c7_apex_gear_avalanche_sabertooth",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c7_apex_part_avalanche_sabertooth",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "avalanche_sabertooth"
+      ],
+      "weapon_class": "dual_blades",
+      "slot": "weapon",
+      "effect": 16
+    },
+    {
+      "id": "forge_c7_apex_gear_blacksteel_taildrake",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "黑钢断尾剑",
+      "asset_id": "c7_apex_gear_blacksteel_taildrake",
+      "output": {
+        "item_id": "c7_apex_gear_blacksteel_taildrake",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c7_apex_part_blacksteel_taildrake",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "blacksteel_taildrake"
+      ],
+      "weapon_class": "greatsword",
+      "slot": "weapon",
+      "effect": 16
+    },
+    {
+      "id": "forge_c7_apex_gear_brimstone_twinsalamander",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "硫火双刃戟",
+      "asset_id": "c7_apex_gear_brimstone_twinsalamander",
+      "output": {
+        "item_id": "c7_apex_gear_brimstone_twinsalamander",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c7_apex_part_brimstone_twinsalamander",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "brimstone_twinsalamander"
+      ],
+      "weapon_class": "spear",
+      "slot": "weapon",
+      "effect": 16
+    },
+    {
+      "id": "forge_c7_apex_gear_coralback_seaturtle",
+      "station": "forge",
+      "kind": "armor",
+      "name": "珊甲护胸铠",
+      "asset_id": "c7_apex_gear_coralback_seaturtle",
+      "output": {
+        "item_id": "c7_apex_gear_coralback_seaturtle",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c7_apex_part_coralback_seaturtle",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "coralback_seaturtle"
+      ],
+      "weapon_class": "",
+      "slot": "upper_outfit",
+      "effect": 10,
+      "resist_element": "water"
+    },
+    {
+      "id": "forge_c7_apex_gear_crystalcluster_blinddrake",
+      "station": "forge",
+      "kind": "armor",
+      "name": "共鸣晶法袍",
+      "asset_id": "c7_apex_gear_crystalcluster_blinddrake",
+      "output": {
+        "item_id": "c7_apex_gear_crystalcluster_blinddrake",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c7_apex_part_crystalcluster_blinddrake",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "crystalcluster_blinddrake"
+      ],
+      "weapon_class": "",
+      "slot": "upper_outfit",
+      "effect": 10,
+      "resist_element": "arcane"
+    },
+    {
+      "id": "forge_c7_apex_gear_darkmagnet_armorrhino",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "磁角重弩炮",
+      "asset_id": "c7_apex_gear_darkmagnet_armorrhino",
+      "output": {
+        "item_id": "c7_apex_gear_darkmagnet_armorrhino",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c7_apex_part_darkmagnet_armorrhino",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "darkmagnet_armorrhino"
+      ],
+      "weapon_class": "crossbow",
+      "slot": "weapon",
+      "effect": 16
+    },
+    {
+      "id": "forge_c7_apex_gear_frostwing_icedrake",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "霜翼斩太刀",
+      "asset_id": "c7_apex_gear_frostwing_icedrake",
+      "output": {
+        "item_id": "c7_apex_gear_frostwing_icedrake",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c7_apex_part_frostwing_icedrake",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "frostwing_icedrake"
+      ],
+      "weapon_class": "sword",
+      "slot": "weapon",
+      "effect": 16
+    },
+    {
+      "id": "forge_c7_apex_gear_gloomfungus_scythebug",
+      "station": "forge",
+      "kind": "armor",
+      "name": "镰虫轻护腿",
+      "asset_id": "c7_apex_gear_gloomfungus_scythebug",
+      "output": {
+        "item_id": "c7_apex_gear_gloomfungus_scythebug",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c7_apex_part_gloomfungus_scythebug",
+          "quantity": 1
+        },
+        {
+          "item_id": "drop_spore_cluster_glow",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "gloomfungus_scythebug",
+        "c2_mon_sporelight_walking_myconid_guard"
+      ],
+      "weapon_class": "",
+      "slot": "lower_outfit",
+      "effect": 10,
+      "resist_element": "poison"
+    },
+    {
+      "id": "forge_c7_apex_gear_goldplate_scorpking",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "金螯重塔盾",
+      "asset_id": "c7_apex_gear_goldplate_scorpking",
+      "output": {
+        "item_id": "c7_apex_gear_goldplate_scorpking",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c7_apex_part_goldplate_scorpking",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "goldplate_scorpking"
+      ],
+      "weapon_class": "shield",
+      "slot": "weapon",
+      "effect": 16
+    },
+    {
+      "id": "forge_c7_apex_gear_icecrown_mammoth",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "冻牙重战锤",
+      "asset_id": "c7_apex_gear_icecrown_mammoth",
+      "output": {
+        "item_id": "c7_apex_gear_icecrown_mammoth",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c7_apex_part_icecrown_mammoth",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "icecrown_mammoth"
+      ],
+      "weapon_class": "hammer",
+      "slot": "weapon",
+      "effect": 16
+    },
+    {
+      "id": "forge_c7_apex_gear_ironbeak_hammershark",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "铁吻碎甲锤",
+      "asset_id": "c7_apex_gear_ironbeak_hammershark",
+      "output": {
+        "item_id": "c7_apex_gear_ironbeak_hammershark",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c7_apex_part_ironbeak_hammershark",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "ironbeak_hammershark"
+      ],
+      "weapon_class": "hammer",
+      "slot": "weapon",
+      "effect": 16
+    },
+    {
+      "id": "forge_c7_apex_gear_magmacrown_tyrant",
+      "station": "forge",
+      "kind": "armor",
+      "name": "熔冠重战盔",
+      "asset_id": "c7_apex_gear_magmacrown_tyrant",
+      "output": {
+        "item_id": "c7_apex_gear_magmacrown_tyrant",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c7_apex_part_magmacrown_tyrant",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "magmacrown_tyrant"
+      ],
+      "weapon_class": "",
+      "slot": "headwear_hat",
+      "effect": 10,
+      "resist_element": "fire"
+    },
+    {
+      "id": "forge_c7_apex_gear_redsand_frilldrake",
+      "station": "forge",
+      "kind": "armor",
+      "name": "扇龙隔热氅",
+      "asset_id": "c7_apex_gear_redsand_frilldrake",
+      "output": {
+        "item_id": "c7_apex_gear_redsand_frilldrake",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c7_apex_part_redsand_frilldrake",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "redsand_frilldrake"
+      ],
+      "weapon_class": "",
+      "slot": "cloak_backpiece",
+      "effect": 10,
+      "resist_element": "fire"
+    },
+    {
+      "id": "forge_c7_apex_gear_riptide_seawyrm",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "海蛇破浪弓",
+      "asset_id": "c7_apex_gear_riptide_seawyrm",
+      "output": {
+        "item_id": "c7_apex_gear_riptide_seawyrm",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c7_apex_part_riptide_seawyrm",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "riptide_seawyrm"
+      ],
+      "weapon_class": "bow",
+      "slot": "weapon",
+      "effect": 16
+    },
+    {
+      "id": "forge_c7_apex_gear_sandstorm_hornwhale",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "沙鲸螺旋枪",
+      "asset_id": "c7_apex_gear_sandstorm_hornwhale",
+      "output": {
+        "item_id": "c7_apex_gear_sandstorm_hornwhale",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c7_apex_part_sandstorm_hornwhale",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "sandstorm_hornwhale"
+      ],
+      "weapon_class": "spear",
+      "slot": "weapon",
+      "effect": 16
+    },
+    {
+      "id": "forge_c8_end_gear_abyssjaw_lanternwhale",
+      "station": "forge",
+      "kind": "armor",
+      "name": "渊光长披风",
+      "asset_id": "c8_end_gear_abyssjaw_lanternwhale",
+      "output": {
+        "item_id": "c8_end_gear_abyssjaw_lanternwhale",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c8_end_part_abyssjaw_lanternwhale",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "abyssjaw_lanternwhale"
+      ],
+      "weapon_class": "",
+      "slot": "cloak_backpiece",
+      "effect": 10,
+      "resist_element": "shadow"
+    },
+    {
+      "id": "forge_c8_end_gear_blackmire_polyboa",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "沼蟒重弩炮",
+      "asset_id": "c8_end_gear_blackmire_polyboa",
+      "output": {
+        "item_id": "c8_end_gear_blackmire_polyboa",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c8_end_part_blackmire_polyboa",
+          "quantity": 1
+        },
+        {
+          "item_id": "drop_tusk_ivory_heavy",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "blackmire_polyboa"
+      ],
+      "weapon_class": "crossbow",
+      "slot": "weapon",
+      "effect": 16
+    },
+    {
+      "id": "forge_c8_end_gear_embermane_flamelion",
+      "station": "forge",
+      "kind": "armor",
+      "name": "烬鬃重胸铠",
+      "asset_id": "c8_end_gear_embermane_flamelion",
+      "output": {
+        "item_id": "c8_end_gear_embermane_flamelion",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c8_end_part_embermane_flamelion",
+          "quantity": 1
+        },
+        {
+          "item_id": "drop_pelt_apex_mane_mantle",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "embermane_flamelion"
+      ],
+      "weapon_class": "",
+      "slot": "upper_outfit",
+      "effect": 10,
+      "resist_element": "fire"
+    },
+    {
+      "id": "forge_c8_end_gear_frostbone_archmammoth",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "霜骸碎地锤",
+      "asset_id": "c8_end_gear_frostbone_archmammoth",
+      "output": {
+        "item_id": "c8_end_gear_frostbone_archmammoth",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c8_end_part_frostbone_archmammoth",
+          "quantity": 1
+        },
+        {
+          "item_id": "drop_sac_flame_frost_organ",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "frostbone_archmammoth"
+      ],
+      "weapon_class": "hammer",
+      "slot": "weapon",
+      "effect": 16
+    },
+    {
+      "id": "forge_c8_end_gear_galewing_dunefish",
+      "station": "forge",
+      "kind": "armor",
+      "name": "飓翼轻护腿",
+      "asset_id": "c8_end_gear_galewing_dunefish",
+      "output": {
+        "item_id": "c8_end_gear_galewing_dunefish",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c8_end_part_galewing_dunefish",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "galewing_dunefish"
+      ],
+      "weapon_class": "",
+      "slot": "lower_outfit",
+      "effect": 10,
+      "resist_element": "wind"
+    },
+    {
+      "id": "forge_c8_end_gear_jadeplate_pangolord",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "翠鳞突刺枪",
+      "asset_id": "c8_end_gear_jadeplate_pangolord",
+      "output": {
+        "item_id": "c8_end_gear_jadeplate_pangolord",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c8_end_part_jadeplate_pangolord",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "jadeplate_pangolord"
+      ],
+      "weapon_class": "spear",
+      "slot": "weapon",
+      "effect": 16
+    },
+    {
+      "id": "forge_c8_end_gear_obsidian_magmaape",
+      "station": "forge",
+      "kind": "armor",
+      "name": "黑曜重战衣",
+      "asset_id": "c8_end_gear_obsidian_magmaape",
+      "output": {
+        "item_id": "c8_end_gear_obsidian_magmaape",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c8_end_part_obsidian_magmaape",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "obsidian_magmaape"
+      ],
+      "weapon_class": "",
+      "slot": "upper_outfit",
+      "effect": 10,
+      "resist_element": "fire"
+    },
+    {
+      "id": "forge_c8_end_gear_prismhorn_monocular",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "晶角导魔杖",
+      "asset_id": "c8_end_gear_prismhorn_monocular",
+      "output": {
+        "item_id": "c8_end_gear_prismhorn_monocular",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c8_end_part_prismhorn_monocular",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "prismhorn_monocular"
+      ],
+      "weapon_class": "staff",
+      "slot": "weapon",
+      "effect": 16
+    },
+    {
+      "id": "forge_c8_end_gear_quicksand_goldmantis",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "金镰双战刃",
+      "asset_id": "c8_end_gear_quicksand_goldmantis",
+      "output": {
+        "item_id": "c8_end_gear_quicksand_goldmantis",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c8_end_part_quicksand_goldmantis",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "quicksand_goldmantis"
+      ],
+      "weapon_class": "dual_blades",
+      "slot": "weapon",
+      "effect": 16
+    },
+    {
+      "id": "forge_c8_end_gear_rediron_moltencrab",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "赤铁重壁盾",
+      "asset_id": "c8_end_gear_rediron_moltencrab",
+      "output": {
+        "item_id": "c8_end_gear_rediron_moltencrab",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c8_end_part_rediron_moltencrab",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "rediron_moltencrab"
+      ],
+      "weapon_class": "shield",
+      "slot": "weapon",
+      "effect": 16
+    },
+    {
+      "id": "forge_c8_end_gear_rimefeather_nightstrigid",
+      "station": "forge",
+      "kind": "armor",
+      "name": "霜羽潜行氅",
+      "asset_id": "c8_end_gear_rimefeather_nightstrigid",
+      "output": {
+        "item_id": "c8_end_gear_rimefeather_nightstrigid",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c8_end_part_rimefeather_nightstrigid",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "rimefeather_nightstrigid"
+      ],
+      "weapon_class": "",
+      "slot": "cloak_backpiece",
+      "effect": 10,
+      "resist_element": "frost"
+    },
+    {
+      "id": "forge_c8_end_gear_silvercrest_galehawk",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "裂风复合弓",
+      "asset_id": "c8_end_gear_silvercrest_galehawk",
+      "output": {
+        "item_id": "c8_end_gear_silvercrest_galehawk",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c8_end_part_silvercrest_galehawk",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "silvercrest_galehawk"
+      ],
+      "weapon_class": "bow",
+      "slot": "weapon",
+      "effect": 16
+    },
+    {
+      "id": "forge_c8_end_gear_starfall_prismdrake",
+      "station": "forge",
+      "kind": "armor",
+      "name": "星晶重战盔",
+      "asset_id": "c8_end_gear_starfall_prismdrake",
+      "output": {
+        "item_id": "c8_end_gear_starfall_prismdrake",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c8_end_part_starfall_prismdrake",
+          "quantity": 1
+        },
+        {
+          "item_id": "drop_core_apex_heartstone",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "starfall_prismdrake"
+      ],
+      "weapon_class": "",
+      "slot": "headwear_hat",
+      "effect": 10,
+      "resist_element": "arcane"
+    },
+    {
+      "id": "forge_c8_end_gear_storm_azurewyvern",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "雷翼斩大剑",
+      "asset_id": "c8_end_gear_storm_azurewyvern",
+      "output": {
+        "item_id": "c8_end_gear_storm_azurewyvern",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c8_end_part_storm_azurewyvern",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "storm_azurewyvern"
+      ],
+      "weapon_class": "greatsword",
+      "slot": "weapon",
+      "effect": 16
+    },
+    {
+      "id": "forge_c8_end_gear_thunderhoof_violetstag",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "紫角斩太刀",
+      "asset_id": "c8_end_gear_thunderhoof_violetstag",
+      "output": {
+        "item_id": "c8_end_gear_thunderhoof_violetstag",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c8_end_part_thunderhoof_violetstag",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "thunderhoof_violetstag"
+      ],
+      "weapon_class": "sword",
+      "slot": "weapon",
+      "effect": 16
+    },
+    {
+      "id": "forge_c8_end_gear_venomfog_plumeserpent",
+      "station": "forge",
+      "kind": "weapon",
+      "name": "毒羽双曲刃",
+      "asset_id": "c8_end_gear_venomfog_plumeserpent",
+      "output": {
+        "item_id": "c8_end_gear_venomfog_plumeserpent",
+        "quantity": 1
+      },
+      "inputs": [
+        {
+          "item_id": "c8_end_part_venomfog_plumeserpent",
+          "quantity": 1
+        }
+      ],
+      "source_species": [
+        "venomfog_plumeserpent"
+      ],
+      "weapon_class": "dual_blades",
+      "slot": "weapon",
+      "effect": 16
+    }
+  ]
+}

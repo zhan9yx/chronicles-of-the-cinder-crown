@@ -30,6 +30,7 @@ import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
+import { Matrix4, Vector3 } from 'three';
 
 import { ensureHeadlessThreeRuntime, loadEnabledCatalogMap } from './check-motion-quality.mjs';
 
@@ -37,6 +38,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '../..');
 const DEFAULT_PROGRAM_V2_PATH = path.join(REPO_ROOT, 'public/data/motion_library/motion_program.v2.json');
+const TORSO_BONE = /^(pelvis|torso|chest|abdomen|body)/;
+const UPPER_LEG_BONE = /^leg_(?:F|B)?[LR]_upper/;
 
 const RAD2DEG = 180 / Math.PI;
 const STEP_HZ = 60;
@@ -342,6 +345,7 @@ function snapshotSceneState(rootNode) {
   const boneWorldPivot = new Map();
   const boneWorldMat = new Map();
   const boneProximalPts = new Map(); // sample points for torso/thigh hip-gap forensics
+  const boneSocketMeshes = new Map();
   const bounds = createEmptyBounds();
 
   let vertCount = 0;
@@ -362,8 +366,10 @@ function snapshotSceneState(rootNode) {
       boneWorldPivot.set(name, [worldMat[12], worldMat[13], worldMat[14]]);
       boneWorldMat.set(name, worldMat);
     }
+    const socketParts = activeBone && (TORSO_BONE.test(activeBone) || UPPER_LEG_BONE.test(activeBone)) ? [] : null;
 
     const pushGeometry = (posArr, nrmArr, colArr, idxArr, matColor, vertexColors, doubleSided) => {
+      socketParts?.push({ positions: posArr, indices: idxArr });
       if (!posArr || posArr.length < 9) return;
       const nVerts = Math.floor(posArr.length / 3);
       const baseV = vertCount;
@@ -435,7 +441,10 @@ function snapshotSceneState(rootNode) {
 
     if (Array.isArray(node.buffers)) {
       for (const buf of node.buffers) {
-        if (!buf?.positions) continue;
+        if (!buf?.positions) {
+          socketParts?.push(null);
+          continue;
+        }
         pushGeometry(buf.positions, buf.normals, buf.colors, buf.indices, buf.material?.color, Boolean(buf.colors), buf.material?.side === 2);
       }
     }
@@ -447,6 +456,10 @@ function snapshotSceneState(rootNode) {
       const idxArr = geom.index?.array || geom.index?.data?.array || null;
       const mat = Array.isArray(node.material) ? node.material[0] : node.material;
       pushGeometry(posArr, nrmArr, colArr, idxArr, mat?.color, mat?.vertexColors, mat?.side === 2);
+    }
+    if (socketParts?.length) {
+      if (!boneSocketMeshes.has(activeBone)) boneSocketMeshes.set(activeBone, []);
+      boneSocketMeshes.get(activeBone).push({ parts: socketParts, worldMat });
     }
 
     if (Array.isArray(node.children)) {
@@ -471,6 +484,7 @@ function snapshotSceneState(rootNode) {
     boneWorldPivot,
     boneWorldMat,
     boneProximalPts,
+    boneSocketMeshes,
   };
 }
 
@@ -553,15 +567,87 @@ function buildProximalSample(pts, pivotPos, topFraction = 0.35) {
   return out;
 }
 
+function balanceMeshEdge(boundary, a, b) {
+  const aKey = a.toArray().join(',');
+  const bKey = b.toArray().join(',');
+  const changedAxes = Number(a.x !== b.x) + Number(a.y !== b.y) + Number(a.z !== b.z);
+  if (changedAxes === 1) {
+    // Voxel greedy meshing leaves collinear T-junctions. Sum the endpoints
+    // on each axis so a long seam cancels its subdivisions.
+    const axis = a.x !== b.x ? 'x' : a.y !== b.y ? 'y' : 'z';
+    const start = `${axis}:${aKey}`;
+    const end = `${axis}:${bKey}`;
+    boundary.set(start, (boundary.get(start) ?? 0) + 1);
+    boundary.set(end, (boundary.get(end) ?? 0) - 1);
+  } else {
+    const forward = aKey < bKey;
+    const key = forward ? `${aKey}:${bKey}` : `${bKey}:${aKey}`;
+    boundary.set(key, (boundary.get(key) ?? 0) + (forward ? 1 : -1));
+  }
+}
+
+function closedMeshContains(mesh, worldPoint) {
+  if (mesh?.worldMat?.length !== 16 || !Array.isArray(mesh.parts)) return false;
+  const matrix = new Matrix4().fromArray(mesh.worldMat);
+  const determinant = matrix.determinant();
+  if (!Number.isFinite(determinant) || determinant === 0) return false;
+  const point = new Vector3().fromArray(worldPoint).applyMatrix4(matrix.invert());
+  const a = new Vector3(), b = new Vector3(), c = new Vector3();
+  const ab = new Vector3(), ac = new Vector3(), cross = new Vector3();
+  const boundary = new Map();
+  let solidAngle = 0;
+
+  for (const part of mesh.parts) {
+    const { positions, indices } = part ?? {};
+    const vertices = (positions?.length ?? 0) / 3;
+    const indexCount = indices?.length ?? vertices;
+    if (vertices < 3 || !Number.isInteger(vertices) || indexCount < 3 || indexCount % 3 !== 0) return false;
+    for (let i = 0; i < indexCount; i += 3) {
+      const ia = indices == null ? i : indices[i];
+      const ib = indices == null ? i + 1 : indices[i + 1];
+      const ic = indices == null ? i + 2 : indices[i + 2];
+      if (![ia, ib, ic].every(index => Number.isInteger(index) && index >= 0 && index < vertices)) return false;
+      a.fromArray(positions, ia * 3);
+      b.fromArray(positions, ib * 3);
+      c.fromArray(positions, ic * 3);
+      const areaSq = cross.crossVectors(ab.subVectors(b, a), ac.subVectors(c, a)).lengthSq();
+      if (!Number.isFinite(areaSq) || areaSq === 0) return false;
+      balanceMeshEdge(boundary, a, b);
+      balanceMeshEdge(boundary, b, c);
+      balanceMeshEdge(boundary, c, a);
+
+      a.sub(point); b.sub(point); c.sub(point);
+      const la = a.length(), lb = b.length(), lc = c.length();
+      if (la === 0 || lb === 0 || lc === 0) return false;
+      const numerator = a.dot(cross.crossVectors(b, c));
+      const denominator = la * lb * lc + a.dot(b) * lc + b.dot(c) * la + c.dot(a) * lb;
+      solidAngle += 2 * Math.atan2(numerator, denominator);
+    }
+  }
+
+  // An interior point covers a full sphere. Open pieces and cavities cannot
+  // establish overlap even when their bounding boxes enclose the joint.
+  return Math.abs(Math.abs(solidAngle) - 4 * Math.PI) < 1e-6
+    && [...boundary.values()].every(count => count === 0);
+}
+
+export function hasHipPivotOverlap(pivot, torsoMeshes, legMeshes) {
+  return Boolean(pivot?.length === 3 && pivot.every(Number.isFinite)
+    && legMeshes?.some(mesh => closedMeshContains(mesh, pivot))
+    && torsoMeshes?.some(mesh => closedMeshContains(mesh, pivot)));
+}
+
 function measureHipGapForSnapshot(snap, bindBaseline) {
   // Collect torso/pelvis sample cloud
   const torsoPts = [];
   const torsoBounds = createEmptyBounds();
+  const torsoMeshes = [];
   for (const [bName, pts] of snap.boneProximalPts.entries()) {
-    if (/^(pelvis|torso|chest|abdomen|body)/.test(bName)) {
+    if (TORSO_BONE.test(bName)) {
       for (let i = 0; i < pts.length; i += 1) torsoPts.push(pts[i]);
       const bb = snap.boneBounds.get(bName);
       if (bb) mergeBounds(torsoBounds, bb);
+      torsoMeshes.push(...(snap.boneSocketMeshes.get(bName) ?? []));
     }
   }
   if (torsoPts.length < 3) return { maxGapM: 0, worstBone: null };
@@ -570,7 +656,7 @@ function measureHipGapForSnapshot(snap, bindBaseline) {
   let worstBone = null;
 
   for (const [bName, pts] of snap.boneProximalPts.entries()) {
-    if (!/^leg_(?:F|B)?[LR]_upper/.test(bName)) continue;
+    if (!UPPER_LEG_BONE.test(bName)) continue;
     const pivot = snap.boneWorldPivot.get(bName) || null;
     const prox = buildProximalSample(pts, pivot, 0.32);
     const dist = measurePointCloudMinDist(prox, torsoPts);
@@ -602,7 +688,9 @@ function measureHipGapForSnapshot(snap, bindBaseline) {
     const deltaAabb = Math.max(0, aabbGap - Math.max(baseAabb, 0.012));
     // Measure actual air gap: surface separation OR proximal socket tear beyond bind overlap
     const gap = Math.max(deltaDist, deltaAabb);
-    if (gap > maxGap) {
+    // Sparse vertices shift when cap topology changes. A pivot inside both
+    // closed meshes proves that the rendered socket has no air gap.
+    if (gap > maxGap && !hasHipPivotOverlap(pivot, torsoMeshes, snap.boneSocketMeshes.get(bName))) {
       maxGap = gap;
       worstBone = bName;
     }
@@ -615,7 +703,7 @@ function captureBindHipBaseline(bindSnap) {
   const torsoPts = [];
   const torsoBounds = createEmptyBounds();
   for (const [bName, pts] of bindSnap.boneProximalPts.entries()) {
-    if (/^(pelvis|torso|chest|abdomen|body)/.test(bName)) {
+    if (TORSO_BONE.test(bName)) {
       for (let i = 0; i < pts.length; i += 1) torsoPts.push(pts[i]);
       const bb = bindSnap.boneBounds.get(bName);
       if (bb) mergeBounds(torsoBounds, bb);
@@ -623,7 +711,7 @@ function captureBindHipBaseline(bindSnap) {
   }
   if (torsoPts.length < 3) return baseline;
   for (const [bName, pts] of bindSnap.boneProximalPts.entries()) {
-    if (!/^leg_(?:F|B)?[LR]_upper/.test(bName)) continue;
+    if (!UPPER_LEG_BONE.test(bName)) continue;
     const pivot = bindSnap.boneWorldPivot.get(bName) || null;
     const prox = buildProximalSample(pts, pivot, 0.32);
     const dist = measurePointCloudMinDist(prox, torsoPts) ?? 0;

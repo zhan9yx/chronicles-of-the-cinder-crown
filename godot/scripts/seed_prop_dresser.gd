@@ -689,9 +689,10 @@ func dress_exterior_district(
 func dress_wilderness_chunk(
 	request: Dictionary,
 	bearing_provider_override: Object = null,
-	mount_scene: bool = true
+	mount_scene: bool = true,
+	streamed: bool = false
 ) -> Dictionary:
-	return _dress_exterior_common(true, request, bearing_provider_override, mount_scene, "")
+	return _dress_exterior_common(true, request, bearing_provider_override, mount_scene, "", streamed)
 
 
 func undress_district(district_id: String) -> void:
@@ -723,7 +724,8 @@ func _dress_exterior_common(
 	request: Dictionary,
 	bearing_provider_override: Object,
 	mount_scene: bool,
-	saved_bearing_results_json: String
+	saved_bearing_results_json: String,
+	streamed: bool = false
 ) -> Dictionary:
 	var init_res: Dictionary = ensure_initialized()
 	if not bool(init_res.get("ok", false)):
@@ -767,6 +769,8 @@ func _dress_exterior_common(
 		bearing_applied = true
 	elif eff_provider != null and eff_provider.has_method("query_bearing_v7") and not probes.is_empty():
 		var query_pack: Dictionary = _query_bearing_batch(eff_provider, probes)
+		if query_pack.get("pending", false):
+			return query_pack
 		if bool(query_pack.get("ok", false)):
 			bearing_results_json = str(query_pack.get("bearing_results_json", ""))
 			normalized_samples_by_id = query_pack.get("samples_by_id", {}) as Dictionary
@@ -776,6 +780,19 @@ func _dress_exterior_common(
 			if not bool(ext_res.get("ok", false)):
 				return ext_res
 			bearing_applied = true
+
+	# Cold wilderness prototypes can each require GLTF parsing and atlas
+	# decoding. Keep work bounded and don't publish partial placements.
+	if streamed and is_wilderness and mount_scene:
+		for prop: Dictionary in ext_res.get("placements", []):
+			var id := str(prop.get("entry_id", ""))
+			if id.is_empty() or _prototype_cache.has(id):
+				continue
+			if not _hydrator.prepare_visual_asset(id):
+				return {"pending": true, "wait_for": "glb"}
+			if not _is_exterior_interactive_candidate(prop):
+				_get_or_extract_baked_prototype(id)
+				return {"pending": true, "wait_for": "prototype"}
 
 	if bearing_applied:
 		grounding_stats = _audit_post_bearing_grounding(
@@ -897,6 +914,8 @@ func _query_bearing_batch(provider: Object, probes: Array) -> Dictionary:
 	var raw_results: Array = []
 	if raw_ret is Dictionary:
 		var ret_d: Dictionary = raw_ret as Dictionary
+		if ret_d.get("pending", false):
+			return {"ok": false, "pending": true}
 		if not bool(ret_d.get("ok", true)) and not ret_d.has("results"):
 			return {"ok": false, "error": str(ret_d.get("error", "query_bearing_v7_failed"))}
 		if ret_d.get("results", null) is Array:
@@ -1261,6 +1280,7 @@ func _mount_exterior_district_nodes(district_id: String, placements: Array, area
 		var batch_aabb: AABB = AABB()
 		var has_aabb: bool = false
 		var inst_positions: Array[Vector3] = []
+		var mesh_local: Transform3D = proto["mesh_local"]
 		var sockets: Array[Dictionary] = proto["fixture_sockets"]
 		var fixture_transform: Transform3D = proto["fixture_transform"]
 		var fixture_xforms: Array[Transform3D] = []
@@ -1271,7 +1291,7 @@ func _mount_exterior_district_nodes(district_id: String, placements: Array, area
 			var yaw_rad: float = float(p.get("yaw_rad", 0.0))
 			var scale_f: float = float(p.get("scale", 1.0))
 			var xform: Transform3D = _build_placement_xform(pos, yaw_rad, scale_f)
-			mm.set_instance_transform(i, xform)
+			mm.set_instance_transform(i, xform * mesh_local)
 			if fixture_pool != null and not sockets.is_empty():
 				fixture_xforms.append(xform * fixture_transform)
 			inst_positions.append(pos)
@@ -1332,6 +1352,12 @@ func _mount_exterior_district_nodes(district_id: String, placements: Array, area
 			var grp: Array = g["placements"] as Array
 			var proto: Dictionary = g["proto"] as Dictionary
 			var baked_tris: Dictionary = proto.get("baked_tris", {}) as Dictionary
+			if baked_tris.is_empty():
+				# Only the heterogeneous tail needs CPU conversion of native atlas geometry.
+				baked_tris = _extract_baked_tris_from_parts([{
+					"mesh": proto["single_surface_mesh"], "local_xform": proto["mesh_local"]
+				}], bool(proto["fixture_material"]))
+				proto["baked_tris"] = baked_tris
 			var b_verts: PackedVector3Array = baked_tris.get("verts", PackedVector3Array()) as PackedVector3Array
 			if b_verts.is_empty():
 				continue
@@ -2082,6 +2108,7 @@ func _mount_interior_room_nodes(
 		hnode.set_meta("dry_fluid_container", is_dry)
 		hnode.set_meta("initial_volume_liters", 0.0)
 		hnode.set_meta("closed_shell", is_dry)
+		Fixtures.register_hydrated(hnode, hres, "interior")
 
 		if not parent_pid.is_empty():
 			hnode.set_meta("parent_placement_id", parent_pid)
@@ -2816,20 +2843,24 @@ func _get_or_extract_baked_prototype(entry_id: String) -> Dictionary:
 	var meta: Dictionary = hres.get("meta", {})
 	var sockets := Fixtures.sockets_for(entry_id, meta)
 	var fixture_material := not sockets.is_empty() and Fixtures.should_control_baked_emission(entry_id, meta)
-	var baked_tris: Dictionary = _extract_baked_tris_from_parts(chosen_parts, fixture_material)
+	var baked_tris: Dictionary = {}
 	var single_surface_mesh: Mesh = null
+	var mesh_local := Transform3D.IDENTITY
 
-	# If single part with 1 surface and identity-compatible local_xform, preserve native voxel_atlas ShaderMaterial directly!
+	# MultiMesh can apply the GLB's local transform without expanding indexed vertices.
+	# Bounds, collision and socket anchors already live in placement space.
 	if chosen_parts.size() == 1:
 		var only_part: Dictionary = chosen_parts[0] as Dictionary
 		var only_mesh: Mesh = only_part.get("mesh", null) as Mesh
 		var only_xf: Transform3D = only_part.get("local_xform", Transform3D.IDENTITY) as Transform3D
-		if only_mesh != null and only_mesh.get_surface_count() == 1 and only_xf.is_equal_approx(Transform3D.IDENTITY):
+		if only_mesh != null and only_mesh.get_surface_count() == 1 and only_xf.basis.determinant() > 0.0:
 			single_surface_mesh = only_mesh
+			mesh_local = only_xf
 
 	# Otherwise compile into a guaranteed single-surface indexed ArrayMesh (1 draw call!)
 	var compiled_for_batch := single_surface_mesh == null
 	if compiled_for_batch:
+		baked_tris = _extract_baked_tris_from_parts(chosen_parts, fixture_material)
 		single_surface_mesh = _build_single_surface_mesh_from_tris(baked_tris)
 
 	var proto: Dictionary = {
@@ -2838,6 +2869,7 @@ func _get_or_extract_baked_prototype(entry_id: String) -> Dictionary:
 		"hydrated_from": str(hres.get("hydrated_from", "catalog")),
 		"bounds": bounds,
 		"single_surface_mesh": single_surface_mesh,
+		"mesh_local": mesh_local,
 		"compiled_for_batch": compiled_for_batch,
 		"baked_tris": baked_tris,
 		"fixture_sockets": sockets,
@@ -2900,6 +2932,7 @@ func _collect_visible_mesh_parts(node: Node, acc_xform: Transform3D, out_parts: 
 
 func _extract_baked_tris_from_parts(parts: Array, capture_fixture_emission: bool) -> Dictionary:
 	var out_verts: PackedVector3Array = PackedVector3Array()
+	var out_indices := PackedInt32Array()
 	var out_norms: PackedVector3Array = PackedVector3Array()
 	var out_uvs: PackedVector2Array = PackedVector2Array()
 	var out_cols: PackedColorArray = PackedColorArray()
@@ -2934,10 +2967,16 @@ func _extract_baked_tris_from_parts(parts: Array, capture_fixture_emission: bool
 
 			var idx_count: int = indices.size() if not indices.is_empty() else verts.size()
 			var tri_verts: int = (idx_count / 3) * 3
-			for t_i: int in range(tri_verts):
-				var vi: int = indices[t_i] if not indices.is_empty() else t_i
-				if vi < 0 or vi >= verts.size():
-					continue
+			# Retain each GLB surface's indices. Sample the atlas once per vertex,
+			# including split UV seams, without rebuilding indices on the main thread.
+			var base := out_verts.size()
+			for ti: int in range(tri_verts):
+				var local_idx := indices[ti] if not indices.is_empty() else ti
+				if local_idx < 0 or local_idx >= verts.size():
+					push_error("Invalid baked prop triangle index")
+					return {}
+				out_indices.append(base + local_idx)
+			for vi: int in range(verts.size()):
 				var vp: Vector3 = xf * verts[vi]
 				var vn: Vector3 = (norm_basis * norms[vi]).normalized() if vi < norms.size() else Vector3.UP
 				if vn.length_squared() < 1e-6:
@@ -2964,6 +3003,7 @@ func _extract_baked_tris_from_parts(parts: Array, capture_fixture_emission: bool
 
 	return {
 		"verts": out_verts,
+		"indices": out_indices,
 		"norms": out_norms,
 		"uvs": out_uvs,
 		"cols": out_cols,
@@ -3002,11 +3042,12 @@ func _append_baked_tris_to_surface_tool(
 	var norms: PackedVector3Array = baked_tris.get("norms", PackedVector3Array()) as PackedVector3Array
 	var uvs: PackedVector2Array = baked_tris.get("uvs", PackedVector2Array()) as PackedVector2Array
 	var cols: PackedColorArray = baked_tris.get("cols", PackedColorArray()) as PackedColorArray
-	var n: int = (verts.size() / 3) * 3
+	var indices: PackedInt32Array = baked_tris["indices"]
+	var n: int = indices.size()
 	if n == 0:
 		return 0
 	var norm_basis: Basis = world_xform.basis.inverse().transposed()
-	for i: int in range(n):
+	for i: int in indices:
 		st.set_color(cols[i] if i < cols.size() else Color.WHITE)
 		st.set_uv(uvs[i] if i < uvs.size() else Vector2.ZERO)
 		var wn: Vector3 = (norm_basis * (norms[i] if i < norms.size() else Vector3.UP)).normalized()
@@ -3018,13 +3059,17 @@ func _append_baked_tris_to_surface_tool(
 
 
 func _build_single_surface_mesh_from_tris(baked_tris: Dictionary) -> ArrayMesh:
-	var st: SurfaceTool = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var tri_count: int = _append_baked_tris_to_surface_tool(st, baked_tris, Transform3D.IDENTITY)
-	if tri_count <= 0:
+	if baked_tris.is_empty() or baked_tris["indices"].is_empty():
 		return null
-	st.index()
-	var arr_mesh: ArrayMesh = st.commit()
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = baked_tris["verts"]
+	arrays[Mesh.ARRAY_NORMAL] = baked_tris["norms"]
+	arrays[Mesh.ARRAY_TEX_UV] = baked_tris["uvs"]
+	arrays[Mesh.ARRAY_COLOR] = baked_tris["cols"]
+	arrays[Mesh.ARRAY_INDEX] = baked_tris["indices"]
+	var arr_mesh := ArrayMesh.new()
+	arr_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	if arr_mesh != null and arr_mesh.get_surface_count() > 0:
 		arr_mesh.surface_set_material(0, _get_merged_clutter_material())
 	return arr_mesh

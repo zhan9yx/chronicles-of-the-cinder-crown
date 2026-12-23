@@ -18,6 +18,9 @@
  */
 
 import * as THREE from 'three';
+import { classifyMotionSpecies } from '../../core/creature_motion/MotionClassification.js';
+import { resolveMotionPosturePreview } from '../../core/creature_motion/MotionProgramRuntime.js';
+import { getRegisteredMotionProgramV2 } from './MotionStageV2.js';
 
 export const INTELLIGENCE_TIERS = Object.freeze({
   Instinct: 0,
@@ -2072,6 +2075,36 @@ export function resolveCanonicalTemplateId(actionKey) {
   return LEGACY_TO_CANONICAL_TEMPLATE[clean] || clean;
 }
 
+const ANATOMY_CLADE_ROUTES = Object.freeze({
+  proboscidean: ['horse_cattle', 'megafauna_proboscidean'],
+  crustacean: ['spider', 'crustacean_crab'],
+  arthropod: ['spider', 'arachnid_insect'],
+  rodent_lagomorph: ['deer', 'rodent_lagomorph'],
+  aquatic: ['aquatic', 'aquatic_swimmer'],
+  amphibian: ['frog', 'amphibian_frog'],
+});
+
+function readMotionSubject(subject) {
+  const entry = subject?.entry ?? subject;
+  const handle = subject?.handle ?? subject;
+  const ids = typeof subject === 'string'
+    ? [subject]
+    : [entry?.id, handle?.assetId, entry?.speciesId, entry?.familyId].filter(Boolean);
+  return { entry, handle, ids, taxonomy: entry?.speciesTaxonomy ?? handle?.speciesTaxonomy };
+}
+
+function getAnatomyClades(subject) {
+  const { ids, taxonomy } = readMotionSubject(subject);
+  const words = ids.flatMap(id => String(id).toLowerCase().split(/[^a-z0-9]+/));
+  if (words.includes('mandrake')) return ['plant', 'botanical_treant_mandrake'];
+  if (words.includes('clockwork')) return ['construct', 'construct_golem'];
+  const kind = classifyMotionSpecies(ids, taxonomy);
+  if (kind === 'drake' && words.some(word => /^(skeleton|skeletal|undead)$/.test(word))) {
+    return ['skeleton', 'skeleton_undead'];
+  }
+  return ANATOMY_CLADE_ROUTES[kind] ?? null;
+}
+
 export function resolveMotionLibraryClade(subject) {
   if (!_motionLibraryRuntime || _motionLibraryRuntime.cladesSorted.length === 0) return null;
   const rawStr = typeof subject === 'string'
@@ -2092,6 +2125,9 @@ export function resolveMotionLibraryClade(subject) {
   if (direct && _motionLibraryRuntime.cladeMap.has(direct)) {
     return _motionLibraryRuntime.cladeMap.get(direct);
   }
+  const anatomyClades = getAnatomyClades(subject);
+  const anatomy = anatomyClades && _motionLibraryRuntime.cladeMap.get(anatomyClades[1]);
+  if (anatomy && !anatomy.excludeRegexes.some(re => re.test(rawStr))) return anatomy;
   const probe = rawStr || tokenStr;
   if (probe) {
     for (let i = 0; i < _motionLibraryRuntime.cladesSorted.length; i += 1) {
@@ -2570,6 +2606,8 @@ export function resolveCreatureClade(subject) {
     const mapped = _motionLibraryRuntime.cladeById.get(explicitId);
     if (CLADE_ACTION_CATALOG[mapped]) return mapped;
   }
+  const anatomy = getAnatomyClades(subject);
+  if (anatomy) return anatomy[0];
   if (tokenStr) {
     for (let i = 0; i < CLADE_WORD_RULES.length; i += 1) {
       const [clade, keywords] = CLADE_WORD_RULES[i];
@@ -2731,6 +2769,28 @@ export function getCladeShowcaseActions(subject, existingKeys = []) {
   const rank = INTELLIGENCE_TIERS[tier] ?? 0;
   const cfg = CLADE_ACTION_CATALOG[clade] || CLADE_ACTION_CATALOG.humanoid;
   const existing = new Set(Array.isArray(existingKeys) ? existingKeys : []);
+  const { entry, handle, ids, taxonomy } = readMotionSubject(subject);
+  const program = handle?.motionProgram ?? getRegisteredMotionProgramV2();
+  const posturePreview = activity => resolveMotionPosturePreview(program, {
+    activity,
+    assetId: ids[0],
+    speciesId: handle?.speciesId ?? entry?.speciesId,
+    archetype: handle?.archetype ?? entry?.motionProfile?.archetype,
+    preset: (handle?.resolvedMotionFit ?? handle?.motionFit ?? entry?.motionFit)?.preset,
+    speciesTaxonomy: taxonomy,
+    environment: subject?.environment,
+    boundAnchors: (handle?.resolvedMotionFit ?? handle?.motionFit)?.anchors?.map(a => a.id),
+  });
+  const postures = new Set([...existing].map(key => posturePreview(key)?.identity).filter(Boolean));
+  const acceptPosture = key => {
+    const preview = posturePreview(key);
+    const reason = preview?.resolved?.reason;
+    if (reason === 'TopologyExplicitlyForbidden' || reason === 'MissingRequiredCapability') return false;
+    if (!preview?.identity) return true;
+    if (postures.has(preview.identity)) return false;
+    postures.add(preview.identity);
+    return true;
+  };
   const seen = new Set();
   const actions = [];
   const canonicalActions = [];
@@ -2742,6 +2802,7 @@ export function getCladeShowcaseActions(subject, existingKeys = []) {
     const baseSpec = CUE_SPEC_REGISTRY[key];
     if (!baseSpec) continue;
     if (rank < baseSpec.minTier) continue;
+    if (!acceptPosture(key)) continue;
     seen.add(key);
     const customLabel = cfg.labelOverrides && cfg.labelOverrides[key];
     actions.push(
@@ -2771,7 +2832,7 @@ export function getCladeShowcaseActions(subject, existingKeys = []) {
         archetype: mlClade.archetype,
       });
       canonicalActions.push(spec);
-      if (!seen.has(tplId) && !existing.has(tplId)) {
+      if (!seen.has(tplId) && !existing.has(tplId) && acceptPosture(tplId)) {
         seen.add(tplId);
         actions.push(spec);
       }

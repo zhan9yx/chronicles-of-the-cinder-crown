@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "rules_revision": "2026.12.22-prop-grammar-v1",
+  "rules_revision": "2026.12.24-prop-grammar-v2",
   "global_constraints": {
     "door_swing_clearance_radius_m": 1.25,
     "exterior_door_keepout_radius_m": 1.5,
@@ -97,7 +97,8 @@
     ],
     "smithy_weapon_rack": [
       "c4_it_furn_halberd_shield_armory_stand",
-      "c4_ms_furn_heraldic_lance_armor_rack"
+      "c4_ms_furn_heraldic_lance_armor_rack",
+      "c9_exh_carved_twinblade_rack"
     ],
     "firewood_fuel": [
       "c8_str_firewood_stack_corner",
@@ -114,6 +115,7 @@
       "c3_cw_furn_relic_specimen_glass_vitrine"
     ],
     "alchemist_bench": [
+      "c6_home_copper_alembic_still",
       "c1_furn_clockwork_alchemical_workbench",
       "c5_furn_alchemist_alembic_rainbow_vials_bench"
     ],
@@ -206,7 +208,8 @@
       "c8_str_pottery_wicker_stall",
       "c1_furn_tiered_curio_display_shelf",
       "c8_shop_furn_silk_bolt_rack",
-      "c8_shop_furn_specimen_glass_case"
+      "c8_shop_furn_specimen_glass_case",
+      "c9_exh_draped_cloak_mannequin"
     ],
     "shrine_wall_rack": [
       "c5_furn_heraldic_tapestry_polearm_rack",
@@ -378,6 +381,8 @@
       "c5_qf_faction_free_road_wardens_banner"
     ],
     "wall_decor_sconce_lamp": [
+      "mc_lit_eave_bracket_wall_sconce",
+      "mc_lit_tavern_brass_wall_lantern",
       "c3_gh_furn_shipwheel_brass_lantern_chandelier",
       "c10_urb_beam_paper_lantern_row",
       "c10_urb_gooseneck_wall_sconce",
@@ -417,16 +422,23 @@
       "c8_str_wallbase_planter_steps"
     ],
     "curb_lamp_civic": [
+      "mc_lit_arched_boulevard_streetlamp",
+      "mc_lit_single_arm_iron_streetlamp",
+      "mc_lit_town_square_fourway_lamp_clock",
       "c10_urb_twinarm_iron_lamppost",
       "c9_exh_castiron_promenade_lamp",
       "c8_str_nightlamp_hitching_post"
     ],
     "curb_lamp_harbor": [
+      "mc_lit_canal_quay_ring_lamp_post",
+      "mc_lit_dockside_crane_storm_lantern",
       "c10_urb_brass_windproof_lamp",
       "c10_urb_twinarm_iron_lamppost",
       "c8_str_nightlamp_hitching_post"
     ],
     "curb_lamp_citadel": [
+      "mc_lit_gatehouse_stone_fire_bowl",
+      "mc_lit_bridge_parapet_stone_lamp",
       "c9_exh_castiron_promenade_lamp",
       "c10_urb_twinarm_iron_lamppost"
     ],
@@ -442,6 +454,9 @@
       "c10_urb_irongrate_storm_drain"
     ],
     "shop_signpost": [
+      "mc_lit_glowing_apothecary_sign_post",
+      "mc_lit_glowing_smithy_sign_post",
+      "mc_lit_glowing_tavern_sign_post",
       "c9_exh_wrought_shop_signpost",
       "c9_exh_tavern_tankard_signrack",
       "c8_str_guild_crest_pillar"
@@ -502,6 +517,8 @@
       "pi_item_rope_coil"
     ],
     "harbor_lamp": [
+      "mc_lit_harbor_stone_bollard_lamp",
+      "mc_lit_harbor_tall_beacon_pillar",
       "c10_urb_brass_windproof_lamp",
       "c10_urb_bluestone_low_bollard"
     ],
@@ -536,22 +553,28 @@
       "c11_trp_wounded_rest_field_cot"
     ],
     "wilds_supply_cart": [
+      "mc_wild_hay_wain_roadside_cart",
       "c11_trp_expedition_two_wheel_cart",
       "c11_veh_birch_carved_outing_cart"
     ],
     "wilds_camp_lantern": [
+      "mc_lit_camp_stake_oil_lantern",
       "c10_rdw_night_guide_stone_lantern",
       "pi_item_lantern_small",
       "c6_enc_fog_guide_lantern"
     ],
     "wilds_signpost": [
+      "mc_wild_crossroads_notice_board_lamp",
       "c10_rdw_fourway_wood_signpost"
     ],
     "wilds_wayshrine": [
+      "mc_wild_wayside_timber_mile_shrine",
       "c5_bio_roadside_moss_cairn_wayshrine",
       "c10_run_traveler_prayer_cairn"
     ],
     "wilds_trail_lantern": [
+      "mc_lit_wilderness_trail_cairn_lantern",
+      "mc_lit_roadside_milestone_lantern",
       "c10_rdw_night_guide_stone_lantern",
       "c10_urb_brass_windproof_lamp"
     ],

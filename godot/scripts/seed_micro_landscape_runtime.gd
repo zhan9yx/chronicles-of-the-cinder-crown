@@ -20,6 +20,7 @@ const DEFAULT_REGION_RADIUS_M: float = 1650.0
 const DEFAULT_SCATTER_COUNT: int = 72
 const HYDRATOR_SCRIPT: Script = preload("res://scripts/seed_asset_hydrator.gd")
 const HABITAT_RENDERER_SCRIPT: Script = preload("res://scripts/seed_habitat_renderer.gd")
+const ROUND5_HABITAT = preload("res://scripts/seed_round5_habitat.gd")
 const TERRAIN_PBR_SHADER_PATH: String = "res://shaders/seed_terrain_triplanar_pbr.gdshader"
 const FLORA_SPRIG_WIND_SHADER_PATH: String = "res://shaders/seed_flora_sprig_wind.gdshader"
 const DEFAULT_CATALOG_DIR: String = "res://assets/catalog"
@@ -502,23 +503,33 @@ func configure_habitat_v5(
 	if hydrator != null and _habitat_renderer != null:
 		_habitat_renderer.call("set_hydrator", hydrator)
 	if not _rust_active or _rust_node == null or not _rust_node.has_method("configure_habitat_v5"):
-		_habitat_v5_configured = false
+		_set_habitat_configured(false)
 		return {
 			"ok": false,
 			"error": "seed_micro_landscape_node_v5_unavailable",
 		}
-	var res_v: Variant = _rust_node.call("configure_habitat_v5", world_seed, plan_json)
+	var habitat_plan := ROUND5_HABITAT.with_native_communities(plan_json)
+	var res_v: Variant = _rust_node.call("configure_habitat_v5", world_seed, habitat_plan)
 	if not (res_v is Dictionary):
-		_habitat_v5_configured = false
+		_set_habitat_configured(false)
 		return {"ok": false, "error": "configure_habitat_v5_non_dict"}
 	var res: Dictionary = res_v as Dictionary
-	_habitat_v5_configured = bool(res.get("ok", false))
+	_set_habitat_configured(bool(res.get("ok", false)))
 	if _habitat_v5_configured:
 		_habitat_v5_seed = world_seed
 		_habitat_v5_plan_digest = str(res.get("plan_digest", ""))
 		if _habitat_renderer != null:
-			_habitat_renderer.call("configure_ecological_zones", plan_json, _habitat_v5_plan_digest)
+			_habitat_renderer.call("configure_ecological_zones", habitat_plan, _habitat_v5_plan_digest)
 	return res
+
+
+func _set_habitat_configured(active: bool) -> void:
+	_habitat_v5_configured = active
+	if is_instance_valid(_scatter_root):
+		# Native habitat and the regional stream own this presentation. Keep
+		# legacy scatter records and scene nodes available for v0.2 save restore.
+		_scatter_root.visible = not active
+		_scatter_root.process_mode = Node.PROCESS_MODE_DISABLED if active else Node.PROCESS_MODE_INHERIT
 
 
 func is_habitat_v5_configured() -> bool:
@@ -554,12 +565,17 @@ func apply_habitat_tile_v5(
 	packet: Dictionary,
 	revision: int,
 	hydrator: Object = null,
-	support_fn: Callable = Callable()
+	support_fn: Callable = Callable(),
+	profile_usec: Variant = null
 ) -> Node3D:
 	_ensure_habitat_renderer()
 	if _habitat_renderer == null:
 		return null
+	var start: int = Time.get_ticks_usec() if profile_usec is Dictionary else 0
 	var filtered_pkt: Dictionary = _filter_habitat_packet_against_dioramas(packet)
+	if profile_usec is Dictionary and _habitat_renderer is SeedHabitatRenderer:
+		profile_usec["terrain_habitat_diorama_filter"] = Time.get_ticks_usec() - start
+		return (_habitat_renderer as SeedHabitatRenderer).apply_habitat_tile(filtered_pkt, revision, hydrator, support_fn, profile_usec)
 	var node_v: Variant = _habitat_renderer.call("apply_habitat_tile", filtered_pkt, revision, hydrator, support_fn)
 	return node_v as Node3D if (node_v is Node3D) else null
 
@@ -576,6 +592,40 @@ func stream_habitat_tile_v5(
 	if not bool(pkt.get("ok", false)):
 		return null
 	return apply_habitat_tile_v5(pkt, revision, hydrator, support_fn)
+
+
+func begin_live_habitat_install_v5(
+	packet: Dictionary, revision: int, hydrator: Object, support_fn: Callable, profile_usec: Variant = null
+) -> bool:
+	_ensure_habitat_renderer()
+	if not _habitat_renderer is SeedHabitatRenderer:
+		return false
+	var start: int = Time.get_ticks_usec() if profile_usec is Dictionary else 0
+	var filtered_pkt: Dictionary = _filter_habitat_packet_against_dioramas(packet)
+	if profile_usec is Dictionary:
+		profile_usec["terrain_habitat_diorama_filter"] = Time.get_ticks_usec() - start
+	return (_habitat_renderer as SeedHabitatRenderer).begin_live_tile_install(filtered_pkt, revision, hydrator, support_fn, profile_usec)
+
+
+func supports_background_habitat_sampling() -> bool:
+	return (
+		_habitat_v5_configured
+		and is_instance_valid(_rust_node)
+		and _rust_node.has_method("enqueue_habitat_tile_v5")
+		and _rust_node.has_method("poll_habitat_tile_v5")
+	)
+
+
+func enqueue_habitat_tile_v5(tile: Vector2i, tile_size_m: float, revision: int) -> bool:
+	if not supports_background_habitat_sampling():
+		return false
+	return bool(_rust_node.call("enqueue_habitat_tile_v5", tile.x, tile.y, tile_size_m, revision))
+
+
+func poll_habitat_tile_v5() -> Dictionary:
+	if not supports_background_habitat_sampling():
+		return {}
+	return _rust_node.call("poll_habitat_tile_v5") as Dictionary
 
 
 func evict_habitat_tile_v5(tile_key: String) -> void:
@@ -744,11 +794,35 @@ func _filter_habitat_packet_against_dioramas(packet: Dictionary) -> Dictionary:
 	if n == 0:
 		return packet
 
+	# Most resident tiles do not meet a diorama. Filter clearings against the actual
+	# packet extent before testing individual roots, including packets crossing a tile edge.
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for p: Vector3 in raw_positions:
+		if not is_finite(p.x) or not is_finite(p.z):
+			continue
+		lo.x = minf(lo.x, p.x)
+		lo.y = minf(lo.y, p.z)
+		hi.x = maxf(hi.x, p.x)
+		hi.y = maxf(hi.y, p.z)
+	if not lo.is_finite():
+		return packet
+	var relevant_clearings: Array[Dictionary] = []
+	for c: Dictionary in clearings:
+		var center: Vector2 = c["center_xz"]
+		var rad: float = c["radius_m"]
+		var dx: float = center.x - clampf(center.x, lo.x, hi.x)
+		var dz: float = center.y - clampf(center.y, lo.y, hi.y)
+		if dx * dx + dz * dz <= rad * rad:
+			relevant_clearings.append(c)
+	if relevant_clearings.is_empty():
+		return packet
+
 	var keep_indices: Array[int] = []
 	for i: int in range(n):
 		var p: Vector3 = raw_positions[i]
 		var blocked: bool = false
-		for c: Dictionary in clearings:
+		for c: Dictionary in relevant_clearings:
 			var center: Vector2 = c["center_xz"] as Vector2
 			var rad: float = float(c["radius_m"])
 			var dx: float = p.x - center.x
@@ -1629,7 +1703,7 @@ func _create_scatter_batch(mesh_key: String, kind: String, cell: Vector2i, entri
 
 
 func _update_scatter_view(world_pos: Vector3, quality_changed: bool = false) -> void:
-	if _scatter_items.is_empty() or not world_pos.is_finite() or not is_inside_tree():
+	if _habitat_v5_configured or _scatter_items.is_empty() or not world_pos.is_finite() or not is_inside_tree():
 		return
 	if not quality_changed and _scatter_view_position.distance_squared_to(world_pos) < 1.0:
 		return

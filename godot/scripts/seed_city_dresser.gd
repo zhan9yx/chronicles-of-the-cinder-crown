@@ -18,6 +18,7 @@ extends Node3D
 ##   - Zero orphan node leaks on clear_dressing() / _exit_tree().
 
 const Fixtures = preload("res://scripts/seed_fixture_library.gd")
+const Round5City = preload("res://scripts/seed_round5_city.gd")
 const SPATIAL_CELL_SIZE_M: float = 4.5
 const HEIGHT_OVERLAP_TOLERANCE_M: float = 18.0
 const PROP_SURFACE_LIFT_M: float = 0.010
@@ -587,7 +588,7 @@ func clear_dressing(reset_relief_v5: bool = false) -> void:
 	_building_exclusions.clear()
 	_soft_exclusions.clear()
 	_connector_corridors.clear()
-	_terraces_ref.clear()
+	_terraces_ref = []
 	_spatial_grid.clear()
 	_placed_props.clear()
 	_pending_static_batches.clear()
@@ -992,6 +993,8 @@ func _register_capital_interiors_v7(world_seed: int, site_revision: int, plan: D
 		"smithy": "blacksmith_forge",
 		"bakery": "kitchen_bakery",
 		"shop": "shop_market_interior",
+		"market": "shop_market_interior",
+		"teahouse": "tavern_inn",
 		"guild_hall": "guild_hall",
 		"civic": "noble_hall",
 		"harbor": "harbor_customs_dock",
@@ -1004,8 +1007,6 @@ func _register_capital_interiors_v7(world_seed: int, site_revision: int, plan: D
 	var v1_list: Array = plan.get("v1_buildings", []) as Array
 
 	for idx: int in range(v1_list.size()):
-		if registered.size() >= 8:
-			break
 		var b_raw: Variant = v1_list[idx]
 		if not (b_raw is Dictionary):
 			continue
@@ -1013,9 +1014,13 @@ func _register_capital_interiors_v7(world_seed: int, site_revision: int, plan: D
 		var bid: String = str(b.get("id", "cap_int_%02d" % idx)).strip_edges()
 		if bid.is_empty() or used_ids.has(bid):
 			continue
-		var role_s: String = str(b.get("role", "shop")).strip_edges().to_lower()
-		var arch_id: String = str(role_to_arch.get(role_s, "tavern_inn"))
+		var role_s: String = str(b.get("role", "")).strip_edges().to_lower()
+		if not role_to_arch.has(role_s):
+			continue
+		var arch_id: String = role_to_arch[role_s]
 		var bpos: Vector3 = _vec3(b.get("pos", [0.0, 0.0, 0.0]))
+		if _relief_v5_active and _v5_point_in_cut_polygons(bpos.x, bpos.z):
+			continue
 		var bsz: Vector3 = _vec3(b.get("size_m", [11.0, 4.0, 9.0]))
 		var hx: float = clampf(bsz.x * 0.42, 4.2, 6.2)
 		var hz: float = clampf(bsz.z * 0.42, 3.8, 5.2)
@@ -1202,6 +1207,7 @@ func dress_capital(
 
 	# 2a. Dress connector / staircase portal flanks with welcoming lanterns, arches & signposts
 	_plan_connector_portals(connectors, terraces, rng)
+	var round5_stats := _plan_round5_city(plan, terraces, effective_hydrator)
 
 	# 2b. Dress building-perimeter vignettes right outside V1 & Kit entrances (zero overlap!)
 	_plan_building_perimeter_vignettes(plan, terraces, rng)
@@ -1316,6 +1322,9 @@ func dress_capital(
 		var dim_baked_emission := fixture_pool != null and not fixture_sockets.is_empty() and bool(proto["fixture_material"])
 		var bounds: AABB = proto.get("bounds", AABB(Vector3(-0.5, 0.0, -0.5), Vector3(1.0, 1.0, 1.0))) as AABB
 		var ground_lift: float = _compute_ground_lift_y(bounds)
+		if proto.is_building:
+			# Submerged plinths sit below grade. The entrance is at local y=0.
+			ground_lift = 0.0
 		var is_flush_ground: bool = eid == "c10_urb_irongrate_storm_drain"
 		if is_flush_ground:
 			ground_lift = -bounds.position.y + 0.004
@@ -1325,6 +1334,11 @@ func dress_capital(
 			rec["hydrated_from"] = src
 			source_counts[src] = int(source_counts.get(src, 0)) + 1
 			static_instanced += 1
+			if rec.has("round5_district"):
+				var count := Round5City.add_open_colliders(_collision_body, rec, proto, ground_lift)
+				if count >= 0:
+					collider_count += count
+					continue
 
 			# Add solid Jolt collider for medium/large static street clutter (skip flush drains/tiny items)
 			if not is_flush_ground and bounds.size.y >= 0.45 and maxf(bounds.size.x, bounds.size.z) >= 0.35:
@@ -1363,7 +1377,7 @@ func dress_capital(
 				var rec: Dictionary = rec_raw as Dictionary
 				var pos_v: Vector3 = rec["pos"] as Vector3
 				var dist_to_pilot: float = Vector2(pos_v.x, pos_v.z).distance_to(V05_ACTIVE_DISTRICT_CENTER_XZ)
-				if not fixture_sockets.is_empty() or bool(rec.get("regrounded_v5", false)) or dist_to_pilot <= V05_ACTIVE_NEAR_RADIUS_M:
+				if rec.has("round5_district") or not fixture_sockets.is_empty() or bool(rec.get("regrounded_v5", false)) or dist_to_pilot <= V05_ACTIVE_NEAR_RADIUS_M:
 					near_recs.append(rec)
 				else:
 					# Keep 1 in 2 distant street props as stylized silhouette proxies
@@ -1500,6 +1514,7 @@ func dress_capital(
 	_stats = {
 		"ok": true,
 		"total_props": _placed_props.size(),
+		"round5_city": round5_stats,
 		"hydromill_slice_props": _hydromill_slice_prop_count,
 		"catalog_trees_available": _available_catalog_trees.size(),
 		"catalog_trees_placed": _placed_catalog_trees_count,
@@ -2265,6 +2280,70 @@ func _dress_district_blocks(
 # Collision-Free Candidate Validation & Spatial Hash
 # ============================================================================
 
+func _plan_round5_city(plan: Dictionary, terraces: Array, hydrator: SeedAssetHydrator) -> Dictionary:
+	var stats := {"placed": 0, "rejected": 0, "rejected_slots": [], "missing": [], "by_district": {}}
+	var hosts := {}
+	for terrace: Dictionary in terraces:
+		# A relief cut can leave several disjoint pieces with new collision IDs.
+		var source: String = terrace.get("source_terrace_id", terrace.id)
+		if not hosts.has(source):
+			hosts[source] = []
+		hosts[source].append(terrace)
+	var spawns: Dictionary = plan.get("district_spawns", {})
+	var districts: Dictionary = Round5City.Layout.data.districts
+	for original: String in districts:
+		var district := original
+		var spec: Dictionary = districts[district]
+		var assets: Dictionary = spec.assets
+		if not hosts.has(spec.terrace) and spec.has("whenTerraceRemoved"):
+			# Composition v6 replaces the guild deck and removes its collision.
+			# Use the artisan storefronts on the market deck in that layout.
+			district = spec.whenTerraceRemoved.district
+			assets = spec.whenTerraceRemoved.assets
+			spec = districts[district]
+		if not spawns.has(district) or not hosts.has(spec.terrace):
+			for eid: String in assets:
+				for slot: Array in assets[eid]:
+					stats.rejected += 1
+					stats.rejected_slots.append({"district": district, "id": eid, "offset": slot, "reason": "missing_host"})
+			continue
+		var spawn := _vec3(spawns[district].pos)
+		var placed := 0
+		for eid: String in assets:
+			if not _catalog_glb_exists(eid) or not FileAccess.file_exists("res://assets/catalog/%s.meta.json" % eid):
+				stats.missing.append(eid)
+				continue
+			var proto := _get_or_extract_glb_prototype(hydrator, eid, true)
+			if proto.hydrated_from != "catalog" or proto.parts.is_empty():
+				stats.missing.append(eid)
+				continue
+			var bounds: AABB = proto.bounds
+			var reach := bounds.position.abs().max(bounds.end.abs())
+			var radius := Vector2(reach.x, reach.z).length()
+			for slot: Array in assets[eid]:
+				if stats.placed >= Round5City.MAX_PLACEMENTS:
+					return stats
+				var point := Vector3(spawn.x + slot[0], spawn.y, spawn.z + slot[1])
+				var host := _find_terrace_at(point.x, point.z, spawn.y, hosts[spec.terrace])
+				point.y = host.get("top_y", spawn.y)
+				if host.is_empty() or not Round5City.clears_paths(point, radius, spawn, plan.get("ceremonial_spine_waypoints", [])) \
+						or not _try_place_prop(eid, host.zone_id, host.id, "round5_%s" % district,
+							"multimesh", point, deg_to_rad(slot[2]), host, terraces, 1.0, radius):
+					stats.rejected += 1
+					stats.rejected_slots.append({"district": district, "id": eid, "offset": slot})
+					continue
+				_placed_props.back()["round5_district"] = district
+				# Also reserve the full footprint in the subsequent Rust pass and
+				# outside the one-cell lookup radius of the street clutter grid.
+				var r := radius + (1.5 if proto.is_building else 0.35)
+				_soft_exclusions.append({"x0": point.x - r, "x1": point.x + r,
+					"z0": point.z - r, "z1": point.z + r, "y": point.y})
+				placed += 1
+				stats.placed += 1
+		stats.by_district[district] = stats.by_district.get(district, 0) + placed
+	return stats
+
+
 func _estimate_prop_radius(entry_id: String, mode: String) -> float:
 	if mode == "interactive":
 		if entry_id.contains("wagon") or entry_id.contains("stall") or entry_id.contains("awning") or entry_id.contains("canopy") or entry_id.contains("arch") or entry_id.contains("fountain") or entry_id.contains("jib_hoist"):
@@ -2289,9 +2368,10 @@ func _try_place_prop(
 	rot_y: float,
 	host_terrace: Dictionary,
 	all_terraces: Array,
-	scale_f: float = 1.0
+	scale_f: float = 1.0,
+	measured_radius: float = 0.0
 ) -> bool:
-	var radius: float = _estimate_prop_radius(entry_id, mode) * scale_f
+	var radius: float = (measured_radius if measured_radius > 0.0 else _estimate_prop_radius(entry_id, mode)) * scale_f
 	var margin: float = radius + 0.85
 
 	# 1. Strictly inside host terrace playable footprint
@@ -2317,6 +2397,13 @@ func _try_place_prop(
 	# 2. Must NOT be buried under an overlapping higher terrace (e.g. East Bastion Pad over Seawall Apron)
 	if _has_strictly_higher_terrace_at(pos.x, pos.z, pos.y, all_terraces):
 		return false
+	if measured_radius > 0.0:
+		if _relief_v5_active and _v5_point_on_any_street_carriageway(pos, radius):
+			return false
+		for slab: Dictionary in all_terraces:
+			if slab.top_y > pos.y + 0.05 and pos.x + radius >= slab.x_min and pos.x - radius <= slab.x_max \
+					and pos.z + radius >= slab.z_min and pos.z - radius <= slab.z_max:
+				return false
 
 	# 3. Strict zero overlap with ALL building footprints (L01..L20, MC-01..MC-20, V1 buildings)
 	for br: Dictionary in _building_exclusions:
@@ -2366,8 +2453,9 @@ func _try_place_prop(
 	# 6. Spatial hash prop-to-prop anti-overlap
 	var cx: int = int(floor(pos.x / SPATIAL_CELL_SIZE_M))
 	var cz: int = int(floor(pos.z / SPATIAL_CELL_SIZE_M))
-	for dx: int in range(-1, 2):
-		for dz: int in range(-1, 2):
+	var span := 1 if measured_radius <= 0.0 else ceili(radius / SPATIAL_CELL_SIZE_M) + 1
+	for dx: int in range(-span, span + 1):
+		for dz: int in range(-span, span + 1):
 			var key: Vector2i = Vector2i(cx + dx, cz + dz)
 			if not _spatial_grid.has(key):
 				continue
@@ -2441,7 +2529,7 @@ func _register_fixture_batch(pool: Fixtures.Pool, owner: Node3D, entry_id: Strin
 		pool.register_fixture(owner, entry_id, str(rec["id"]), xform * fixture_transform, sockets, "city")
 
 
-func _get_or_extract_glb_prototype(hydrator: SeedAssetHydrator, entry_id: String) -> Dictionary:
+func _get_or_extract_glb_prototype(hydrator: SeedAssetHydrator, entry_id: String, strict: bool = false) -> Dictionary:
 	if _prototype_cache.has(entry_id):
 		return _prototype_cache[entry_id] as Dictionary
 
@@ -2449,7 +2537,8 @@ func _get_or_extract_glb_prototype(hydrator: SeedAssetHydrator, entry_id: String
 		entry_id,
 		null,
 		Transform3D.IDENTITY,
-		{"collision": false, "node_name": "Proto_%s" % entry_id}
+		{"collision": false, "node_name": "Proto_%s" % entry_id,
+			"allow_registry_fallback": not strict, "forbid_temp_fallback": strict}
 	)
 	var src: String = str(hres.get("hydrated_from", "fallback"))
 	var bounds: AABB = hres.get("bounds", AABB()) as AABB
@@ -2482,6 +2571,8 @@ func _get_or_extract_glb_prototype(hydrator: SeedAssetHydrator, entry_id: String
 		sockets = Fixtures.sockets_for(entry_id, meta)
 	var proto: Dictionary = {
 		"entry_id": entry_id,
+		"is_building": meta.get("category", "") in ["building", "complex"],
+		"colliders": meta.get("colliders", []),
 		"hydrated_from": src,
 		"bounds": bounds,
 		"parts": parts,
@@ -3398,6 +3489,9 @@ func _dress_relief_v5_hillside_streets(rng: RandomNumberGenerator) -> void:
 		"c8_str_nightlamp_hitching_post",
 	]
 	var brazier_id := "c10_run_stone_hand_brazier"
+	for eid: String in Round5City.Layout.data.hillsideLamps:
+		if _catalog_glb_exists(eid):
+			street_lamps.append(eid)
 	var have_brazier := _catalog_glb_exists(brazier_id)
 	var street_benches: Array[String] = [
 		"c10_urb_stoneslab_alley_bench",

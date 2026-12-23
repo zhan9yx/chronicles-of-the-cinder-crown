@@ -15,7 +15,7 @@
  * 8. Strict Delay-5 compliance (zero unbaked Delay-5 IDs; zero out-of-scope categories).
  * 9. Backward-compatible 14-archetype expansion in `godot/data/full_catalog_biome_rules.json`.
  * 10. Character hygiene (0 spaced middle dots `' \u00b7 '`, 0 Unicode emoji).
- * 11. `--self-check` proving 8 adversarial negative counterexamples are deterministically rejected.
+ * 11. `--self-check` proving 10 adversarial negative counterexamples are deterministically rejected.
  */
 
 import crypto from 'node:crypto';
@@ -872,7 +872,7 @@ function deepClone(obj) {
 }
 
 /**
- * Runs 8 adversarial negative counterexamples to prove the validator actively catches
+ * Runs 10 adversarial negative counterexamples to prove the validator actively catches
  * every critical failure mode without false passes.
  */
 export function runSelfCheck({ rules, schema, registry, surfaceIndex, biomeRules }) {
@@ -941,8 +941,14 @@ export function runSelfCheck({ rules, schema, registry, surfaceIndex, biomeRules
   });
 
   // 8. Missing baked fallback on required Layer 1 role
-  runCase('missing_baked_fallback', 'MISSING_BAKED_FALLBACK', ({ rules: r }) => {
-    r.role_pools.smithy_forge = ['c5_furn_smithy_leather_bellows_coal_forge'];
+  runCase('missing_baked_fallback', 'MISSING_BAKED_FALLBACK', ({ rules: r, surfaceIndex: s }) => {
+    // Keep real candidate IDs and a valid index digest. Only the baking
+    // status of this required role should fail, regardless of local bakes.
+    for (const id of r.role_pools.smithy_forge) {
+      if (s.entries[id].is_baked) s.baked_entry_count--;
+      s.entries[id].is_baked = false;
+    }
+    s.content_sha256 = crypto.createHash('sha256').update(JSON.stringify(s.entries)).digest('hex');
   });
 
   // 9. Character hygiene spaced middle dot

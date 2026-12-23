@@ -316,7 +316,13 @@ func _run_suite() -> void:
 
 	# 2A. Forge Anvil (Blacksmithing): Iron Blade, Quenched Steel Edge, Copper Lantern, Reinforced Bucket
 	var forge_view: Dictionary = econ.open_station("forge_anvil", salvage_bag, player_coins, {"day": 1, "weather": "clear"})
-	_check(bool(forge_view.get("ok", false)) and (forge_view.get("recipes", []) as Array).size() == 4, "open_station(forge_anvil) exposes all 4 Blacksmithing recipes")
+	var forge_ids := PackedStringArray()
+	for recipe: Dictionary in forge_view.get("recipes", []):
+		forge_ids.append(recipe.recipe_id)
+	forge_ids.sort()
+	_check(bool(forge_view.get("ok", false)) and forge_ids == PackedStringArray([
+		"copper_lantern", "iron_blade", "quenched_steel_edge", "quiver_arrows", "quiver_bolts", "reinforced_bucket"
+	]), "forge exposes the four original recipes and two ammunition recipes")
 
 	for forge_rec: String in ["iron_blade", "quenched_steel_edge", "copper_lantern", "reinforced_bucket"]:
 		var ores_needed: int = 2

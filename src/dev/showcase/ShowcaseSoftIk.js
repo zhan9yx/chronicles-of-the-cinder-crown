@@ -582,6 +582,26 @@ function computeLocalMeshMinY(node) {
   return found ? minY : -0.15;
 }
 
+// A bent hock can sit below the paw. Include both parts of the distal
+// chain, in the viewer mesh and in the offline voxel-buffer representation.
+function lowerLimbFloor(node, floor) {
+  node.traverse?.(part => {
+    const e = part.matrixWorld?.elements;
+    if (!e || part.visible === false) return;
+    function sample(points, stride) {
+      if (!points) return;
+      for (let i = 0; i + 2 < points.length; i += stride) {
+        const y = e[1] * points[i] + e[5] * points[i+1] + e[9] * points[i+2] + e[13];
+        if (y < floor) floor = y;
+      }
+    }
+    const position = part.geometry?.attributes?.position;
+    if (position) sample(position.array, position.itemSize || 3);
+    else if (part.buffers) for (const buffer of part.buffers) sample(buffer.positions, 3);
+  });
+  return floor;
+}
+
 function measureHierarchyBounds(root) {
   let minX = Infinity;
   let maxX = -Infinity;
@@ -761,6 +781,31 @@ export class ShowcaseSoftIkRig {
     if (rootGroup) {
       this._bindRoot(rootGroup);
     }
+  }
+
+  _clearActionFloor(clip, safeGroundY, skipGrounding, maxGroundResidualM) {
+    // Even a solved ankle anchor can leave a bent hock underground. After
+    // the final joint rotations, lift the shared pelvis only by actual sole penetration.
+    // Never pull down airborne poses or move an individual foot off its joint.
+    const baseNode = this.pelvisNode || this.torsoNode;
+    let soleLiftM = 0;
+    if (/^(?:attack|roar|taunt|howl|stagger|hit)(?:_|$)/.test(clip) && !skipGrounding && baseNode?.position) {
+      let floorY = safeGroundY;
+      for (const ch of this.legChains) {
+        let ancestor = ch.lower;
+        while (ancestor && ancestor !== baseNode) ancestor = ancestor.parent;
+        if (ancestor) floorY = lowerLimbFloor(ch.lower, floorY);
+      }
+      const upY = baseNode.parent?.matrixWorld?.elements?.[5] ?? 1;
+      if (floorY < safeGroundY && upY > 1e-5) {
+        const depth = safeGroundY - floorY;
+        soleLiftM = Math.min(depth, 0.175 * this.bodyHeightM);
+        baseNode.position.y += soleLiftM / upY;
+        this.rootGroup.updateMatrixWorld?.(true);
+        maxGroundResidualM = Math.max(maxGroundResidualM, depth - soleLiftM);
+      }
+    }
+    return { soleLiftM, maxGroundResidualM };
   }
 
   setV2Bypass(active) {
@@ -964,6 +1009,48 @@ export class ShowcaseSoftIkRig {
       return this.lastReport;
     }
 
+    // A fitted pose already classified swing and solved its ground contacts
+    // for this frame. A second solve would replace its footprints and airtime
+    // with the showcase's approximate ankle height test.
+    const fitted = this.subject?.handle?.motionState;
+    if (fitted?.t === phase && fitted.clip === clip && fitted.supports?.length === this.legChains.length) {
+      const contacts = this.legChains.map(chain => {
+        const support = fitted.supports.find(foot => foot.id === chain.id);
+        if (support?.status === 'unverified' || !(Math.abs(support?.at?.[1] - safeGroundY) <= GROUND_TOLERANCE_M)) {
+          return null;
+        }
+        const grounded = support.stance && support.weight > 0;
+        const residualM = grounded ? fitted.residuals?.find(row => row.id === chain.id)?.distanceM : 0;
+        if (!(residualM <= GROUND_TOLERANCE_M)) return null;
+        return {
+          id: chain.id,
+          grounded,
+          bendSign: chain.bendSign,
+          residualM,
+          kneeAngleRad: Number(chain.lower?.rotation?.x || 0),
+          poleAligned: true,
+          ok: true,
+        };
+      });
+      if (contacts.every(Boolean)) {
+        const clearance = this._clearActionFloor(clip, safeGroundY, skipGrounding,
+          Math.max(...contacts.map(contact => contact.residualM)));
+        this.lastReport = {
+          ok: clearance.maxGroundResidualM <= GROUND_TOLERANCE_M,
+          clip,
+          phase,
+          dt,
+          groundedCount: contacts.filter(contact => contact.grounded).length,
+          ...clearance,
+          maxPelvisDropM: 0,
+          kneeInversions: 0,
+          bellyClips: 0,
+          chains: contacts,
+        };
+        return this.lastReport;
+      }
+    }
+
     // 2. Classify grounded vs swing leg chains & compute automatic pelvis drop (> 0.96 * L)
     const pendingGround = [];
     for (let i = 0; i < this.legChains.length; i += 1) {
@@ -1112,8 +1199,11 @@ export class ShowcaseSoftIkRig {
 
     this.rootGroup.updateMatrixWorld?.(true);
 
+    const clearance = this._clearActionFloor(clip, safeGroundY, skipGrounding, maxGroundResidualM);
+    maxGroundResidualM = clearance.maxGroundResidualM;
     this.lastReport = {
       ok: maxGroundResidualM <= GROUND_TOLERANCE_M && kneeInversions === 0 && bellyClips === 0,
+      soleLiftM: clearance.soleLiftM,
       clip,
       phase,
       dt,

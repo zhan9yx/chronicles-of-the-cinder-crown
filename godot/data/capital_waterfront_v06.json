@@ -929,7 +929,10 @@
           "widthM": 5.0,
           "maxGrade": 0.50,
           "modes": ["pedestrian"],
-          "controlPoints": [],
+          "controlPoints": [
+            [-226.0, 47.25, -545.0],
+            [-201.0, 51.75, -551.0]
+          ],
           "layer": 0
         },
         {

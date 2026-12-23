@@ -27,9 +27,17 @@ signal elemental_synergy_resolved(synergy_id: String, target_id: String, report:
 signal loot_dropped(creature_id: String, items: Dictionary, gold: int, xp: int)
 signal naming_ritual_resolved(result: Dictionary)
 signal player_weapon_swapped(prev_weapon: Dictionary, next_weapon: Dictionary)
+signal trophy_requested(death_id: String, species_id: String, position: Vector3)
+signal weapon_projectile_impact(report: Dictionary)
+signal player_defense_resolved(report: Dictionary)
+
+const Armory = preload("res://scripts/seed_armory.gd")
+const WeaponCombat = preload("res://scripts/seed_weapon_combat.gd")
+const Ammunition = preload("res://scripts/seed_ammunition.gd")
 
 const SCHEMA_VERSION: int = 1
 const POS_QUANT_MM: float = 1000.0
+const HUNT_TARGET_ID: String = "hunt_contract_target"
 
 const VALID_RANKS: Array[String] = ["Fodder", "Normal", "Elite", "Boss"]
 const VALID_ROLES: Array[String] = ["Warrior", "Tank", "Mage", "Ranger", "Assassin", "Healer"]
@@ -290,6 +298,15 @@ var _active_player_weapon: Dictionary = {
 	"last_swap_sim_ms": 0,
 }
 var _weapon_swap_history: Array[Dictionary] = []
+var _weapon_actions := WeaponCombat.new()
+var _ammunition := Ammunition.new()
+var _weapon_player: Node
+var _weapon_viewmodel: Node
+var _weapon_hurtboxes: Dictionary = {}
+var _creature_death_serials: Dictionary = {}
+var armor_mitigator: Callable
+var staff_mana_spender: Callable
+var weapon_power: Callable
 
 
 func _exit_tree() -> void:
@@ -380,6 +397,19 @@ func detach_and_cleanup() -> void:
 	_state_history.clear()
 	_sfx_dispatched_log.clear()
 	_weapon_swap_history.clear()
+	_weapon_actions = WeaponCombat.new()
+	_ammunition.clear()
+	_ammunition.bind_inventory({})
+	for body: Area3D in _weapon_hurtboxes.values():
+		if is_instance_valid(body):
+			body.queue_free()
+	_weapon_hurtboxes.clear()
+	_creature_death_serials.clear()
+	_weapon_player = null
+	_weapon_viewmodel = null
+	armor_mitigator = Callable()
+	staff_mana_spender = Callable()
+	weapon_power = Callable()
 	_active_player_weapon = {
 		"item_id": "sword",
 		"instance_id": "inst_starter_sword",
@@ -478,6 +508,32 @@ func spawn_emergent_creature(
 	return {"ok": true, "creature_id": cid, "unit": unit.duplicate(true)}
 
 
+func retire_hunt_target() -> bool:
+	if not _unit_state.has(HUNT_TARGET_ID):
+		return false
+	var u: Dictionary = _unit_state[HUNT_TARGET_ID]
+	var squad_id: String = str(u["squad_id"])
+	if _squads.has(squad_id):
+		var squad: Dictionary = _squads[squad_id]
+		(squad["member_ids"] as Array).erase(HUNT_TARGET_ID)
+		if str(squad["commander_id"]) == HUNT_TARGET_ID:
+			squad["commander_id"] = ""
+		if (squad["member_ids"] as Array).is_empty():
+			_squads.erase(squad_id)
+	var hurtbox: Area3D = _weapon_hurtboxes.get(HUNT_TARGET_ID)
+	if is_instance_valid(hurtbox):
+		hurtbox.set_deferred("collision_layer", 0)
+		hurtbox.queue_free()
+	_weapon_hurtboxes.erase(HUNT_TARGET_ID)
+	_state_history.erase(HUNT_TARGET_ID)
+	_unit_state.erase(HUNT_TARGET_ID)
+	return true
+
+
+func reset_hunt_serial_for_restore() -> void:
+	_creature_death_serials.erase(HUNT_TARGET_ID)
+
+
 func _register_unit_from_record(c: Dictionary, extra_spec: Dictionary = {}) -> Dictionary:
 	var cid: String = str(c.get("id", ""))
 	var species_id: String = str(extra_spec.get("species_id", c.get("species_id", c.get("family_id", cid)))).strip_edges().to_lower()
@@ -563,7 +619,11 @@ func _register_unit_from_record(c: Dictionary, extra_spec: Dictionary = {}) -> D
 		"xp_reward": int(c.get("xp_reward", rcfg["xp"])),
 	}
 	_unit_state[cid] = unit
+	if cid == HUNT_TARGET_ID:
+		unit["hunt_serial"] = maxi(0, int(extra_spec.get("hunt_serial", 0)))
 	_state_history[cid] = [str(unit["ecology_state"])]
+	if c_node != null and str(unit["disposition"]) == "hostile":
+		_attach_weapon_hurtbox(cid, c_node, bool(unit["alive"]))
 
 	if not squad_id.is_empty():
 		_register_squad_member(squad_id, cid, is_cmd)
@@ -677,6 +737,7 @@ func step_ecology_and_combat(delta: float, context: Dictionary = {}) -> Dictiona
 
 		stepped_count += 1
 		_tick_unit_timers(u, dt_ms)
+		var attack_cooldown_before: int = int(u["attack_cooldown_ms"])
 
 		var prev_state: String = str(u.get("ecology_state", "patrol"))
 		var clade: String = str(u.get("clade", "pack_hostile"))
@@ -876,6 +937,8 @@ func step_ecology_and_combat(delta: float, context: Dictionary = {}) -> Dictiona
 		}) as Dictionary
 		u["active_primitive"] = str(ov_res.get("active_primitive", next_state))
 		_unit_state[cid] = u
+		if next_state == "combat_lunge" and attack_cooldown_before == 0 and int(u["attack_cooldown_ms"]) > 0:
+			_route_creature_strike(u, cur_pos, player_pos, fwd_xz)
 
 	# Advance underlying CreatureAnimator + Option B eye shaders only when standalone
 	# (when mounted inside SeedWorldMain, SeedWorldMain invokes _npc_ecology.step_visuals() ONCE per frame).
@@ -1231,6 +1294,13 @@ static func resolve_weapon_combat_profile(
 ) -> Dictionary:
 	var raw_w: String = weapon_class_or_item.strip_edges().to_lower()
 	var raw_o: String = offhand_class.strip_edges().to_lower()
+	var catalog: Dictionary = Armory.profile(raw_w)
+	if not catalog.is_empty():
+		raw_w = str(catalog.get("combat_set", ""))
+		if raw_w.is_empty():
+			return {}
+	if str(Armory.profile(raw_o).get("kind", "")) == "shield":
+		raw_o = "shield"
 	if WEAPON_CLASS_COMBAT_PROFILES.has(raw_w):
 		var exact: Dictionary = (WEAPON_CLASS_COMBAT_PROFILES[raw_w] as Dictionary).duplicate(true)
 		if raw_w == "1h_sword":
@@ -1253,6 +1323,8 @@ static func resolve_weapon_combat_profile(
 		resolved_id = "dagger_dual"
 	elif raw_w.contains("axe") or raw_w.contains("hatchet") or raw_w.contains("pickaxe"):
 		resolved_id = "1h_axe"
+	elif raw_w.contains("shield") or raw_w.contains("buckler"):
+		resolved_id = "sword_shield"
 	elif raw_w.contains("bow") or raw_w.contains("crossbow") or raw_w.contains("longbow"):
 		resolved_id = "bow_ranged"
 	elif raw_w.contains("quarterstaff") or raw_w.contains("bo_staff") or raw_w == "staff_melee":
@@ -1281,12 +1353,474 @@ static func resolve_weapon_combat_profile(
 func get_active_player_weapon_state() -> Dictionary:
 	var out: Dictionary = _active_player_weapon.duplicate(true)
 	var cset: String = str(out.get("combat_set_id", "1h_sword"))
-	out["profile"] = (WEAPON_CLASS_COMBAT_PROFILES.get(cset, WEAPON_CLASS_COMBAT_PROFILES["1h_sword"]) as Dictionary).duplicate(true)
+	out["profile"] = (WEAPON_CLASS_COMBAT_PROFILES.get(cset, {}) as Dictionary).duplicate(true)
+	out["kind"] = _active_weapon_kind()
 	return out
 
 
 func get_weapon_swap_history() -> Array[Dictionary]:
 	return _weapon_swap_history.duplicate(true)
+
+
+func configure_weapon_actions(ammo_inventory: Dictionary, player_node: Node = null, viewmodel: Node = null) -> void:
+	_ammunition.bind_inventory(ammo_inventory)
+	_weapon_player = player_node
+	_weapon_viewmodel = viewmodel if is_instance_valid(viewmodel) else player_node
+
+
+func get_weapon_action_state() -> Dictionary:
+	var kind: String = _active_weapon_kind()
+	var ammo_id: String = Ammunition.BOLT if kind == "crossbow" else (Ammunition.ARROW if kind == "bow" else "")
+	var loaded: bool = kind == "crossbow" and _weapon_actions.loaded_instances.has(_active_weapon_instance())
+	var state: String = "idle"
+	if _weapon_actions.reload_s > 0.0:
+		state = "reloading"
+	elif _weapon_actions.drawing:
+		state = "drawing"
+	elif _weapon_actions.guarding:
+		state = "guarding"
+	elif _weapon_actions.aim_held:
+		state = "aiming"
+	return {
+		"kind": kind, "state": state, "ammo_id": ammo_id, "ammo_count": _ammunition.count(ammo_id),
+		"loaded": loaded, "draw_fraction": _weapon_actions.charge(), "guarding": _weapon_actions.guarding,
+		"parry_remaining_s": _weapon_actions.parry_s, "reload_remaining_s": _weapon_actions.reload_s,
+		"recovery_s": _weapon_actions.recovery_s, "projectile_count": _ammunition.active_count(),
+	}
+
+
+func step_weapon_actions(delta: float) -> Array[Dictionary]:
+	var dt: float = clampf(delta, 0.0, 0.10)
+	if dt <= 0.0:
+		return []
+	if _weapon_actions.step(dt):
+		_weapon_actions.reload_s = 0.0
+		if _active_weapon_kind() == "crossbow" and _ammunition.consume(Ammunition.BOLT):
+			_weapon_actions.loaded_instances[_active_weapon_instance()] = true
+			_play_weapon_visual("reload")
+			_play_sfx("ui_click", _last_player_pos)
+		else:
+			_play_weapon_visual("cancel")
+	elif _weapon_actions.reload_s > 0.0:
+		_play_weapon_visual("reload", 1.0 - _weapon_actions.reload_s / WeaponCombat.CROSSBOW_RELOAD_S)
+	elif _weapon_actions.drawing:
+		_play_weapon_visual("draw", _weapon_actions.charge())
+	var reports: Array[Dictionary] = []
+	for impact: Dictionary in _ammunition.step(self, dt, _weapon_player):
+		reports.append(_resolve_projectile_impact(impact))
+	return reports
+
+
+func sync_weapon_action_visuals() -> void:
+	if _active_weapon_kind() != "crossbow":
+		return
+	if _weapon_actions.reload_s > 0.0:
+		_play_weapon_visual("reload", 1.0 - _weapon_actions.reload_s / WeaponCombat.CROSSBOW_RELOAD_S)
+	elif _weapon_actions.loaded_instances.has(_active_weapon_instance()):
+		_play_weapon_visual("reload")
+	else:
+		_play_weapon_visual("unload")
+
+
+func handle_weapon_action(
+	action: String, origin: Vector3, forward: Vector3, player_node: Node = null, avatar_rig: AvatarRig = null
+) -> Dictionary:
+	var actor: Node = player_node if is_instance_valid(player_node) else _weapon_player
+	var kind: String = _active_weapon_kind()
+	if action == "cancel":
+		_weapon_actions.cancel()
+		_play_weapon_visual("cancel")
+		sync_weapon_action_visuals()
+		return {"ok": true, "action": "cancel"}
+	if action == "alternate_release":
+		if _weapon_actions.guarding:
+			_weapon_actions.set_guard(false)
+			_play_weapon_visual("guard", 0.0)
+		if _weapon_actions.aim_held:
+			_weapon_actions.aim_held = false
+			_play_weapon_visual("aim", 0.0)
+		return {"ok": true, "action": "alternate_release"}
+	if action == "alternate_press":
+		if _has_combat_shield():
+			if _weapon_actions.recovery_s > 0.0:
+				return {"ok": false, "reason": "weapon_recovery"}
+			if not _weapon_actions.guarding:
+				_weapon_actions.set_guard(true)
+				_play_weapon_visual("guard")
+			return {"ok": true, "action": "guard"}
+		if kind in ["bow", "crossbow", "staff", "wand"]:
+			_weapon_actions.aim_held = true
+			_play_weapon_visual("aim")
+			return {"ok": true, "action": "aim"}
+		action = "heavy"
+	if action == "primary_release":
+		if kind == "bow" and _weapon_actions.drawing:
+			return _release_bow(origin, forward)
+		return {"ok": true, "action": "primary_release"}
+	if action not in ["primary_press", "reload", "heavy", "thrust", "bash"]:
+		return {"ok": false, "reason": "unknown_weapon_action"}
+	if kind in ["tool", "instrument"]:
+		return {"ok": false, "reason": "noncombat_item"}
+	if _weapon_actions.recovery_s > 0.0:
+		return {"ok": false, "reason": "weapon_recovery", "remaining_s": _weapon_actions.recovery_s}
+	if action == "reload":
+		return _start_crossbow_reload() if kind == "crossbow" else {"ok": false, "reason": "weapon_cannot_reload"}
+	if kind == "bow":
+		if _ammunition.count(Ammunition.ARROW) < 1:
+			return {"ok": false, "reason": "no_ammo", "ammo_id": Ammunition.ARROW, "ammo_count": 0}
+		if not _weapon_actions.drawing:
+			_weapon_actions.drawing = true
+			_weapon_actions.draw_s = 0.0
+			_play_weapon_visual("draw", 0.0)
+		return {"ok": true, "action": "bow_draw"}
+	if kind == "crossbow":
+		if not _weapon_actions.loaded_instances.has(_active_weapon_instance()):
+			return _start_crossbow_reload()
+		return _launch_projectile(Ammunition.BOLT, origin, forward, 68.0, 1.45)
+	if kind in ["staff", "wand"]:
+		return _cast_equipped_staff(origin, forward, actor)
+	if action == "bash" and not _has_combat_shield():
+		return {"ok": false, "reason": "no_shield"}
+	var combat_set: String = str(_active_player_weapon["combat_set_id"])
+	var request: String = "bash" if kind == "shield" or _weapon_actions.guarding else action
+	var move: Dictionary = WeaponCombat.melee_move(combat_set, request, kind)
+	_weapon_actions.recovery_s = float(move["recovery"])
+	_weapon_actions.parry_s = 0.0
+	_play_weapon_visual(str(move["action"]))
+	return perform_weapon_attack(origin, forward, actor, avatar_rig, -1, move)
+
+
+func _active_weapon_kind() -> String:
+	var item_id: String = str(_active_player_weapon.get("item_id", "sword"))
+	var catalog: Dictionary = Armory.profile(item_id)
+	if not catalog.is_empty():
+		if str(catalog.get("combat_set", "")) == "staff_melee":
+			return "melee"
+		return str(catalog.get("kind", "melee"))
+	match str(_active_player_weapon.get("combat_set_id", "1h_sword")):
+		"bow_ranged":
+			var item_class: String = str(_active_player_weapon.get("weapon_class", ""))
+			return "crossbow" if item_id.contains("crossbow") or item_class.contains("crossbow") else "bow"
+		"magic_staff", "magic_hands":
+			return "staff"
+		"magic_wand":
+			return "wand"
+		"sword_shield":
+			return "shield" if item_id.contains("shield") or item_id.contains("buckler") else "melee"
+	return "melee"
+
+
+func _active_weapon_instance() -> String:
+	return str(_active_player_weapon["instance_id"])
+
+
+func _has_combat_shield() -> bool:
+	var combat_set: String = str(_active_player_weapon["combat_set_id"])
+	if combat_set == "sword_shield":
+		return true
+	if combat_set not in ["1h_sword", "1h_axe", "unarmed"]:
+		return false
+	var off_item: String = str(_active_player_weapon["offhand_item_id"])
+	var off_class: String = str(_active_player_weapon["offhand_weapon_class"])
+	return off_class == "shield" or str(Armory.profile(off_item).get("kind", "")) == "shield"
+
+
+func _play_weapon_visual(action: String, amount: float = 1.0) -> void:
+	if is_instance_valid(_weapon_viewmodel) and _weapon_viewmodel.has_method("play_catalog_action"):
+		_weapon_viewmodel.call("play_catalog_action", action, amount)
+
+
+func _equipped_weapon_power() -> float:
+	return maxf(0.0, float(weapon_power.call())) if weapon_power.is_valid() else 0.0
+
+
+func _start_crossbow_reload() -> Dictionary:
+	if _weapon_actions.loaded_instances.has(_active_weapon_instance()):
+		return {"ok": false, "reason": "crossbow_loaded"}
+	if _weapon_actions.reload_s > 0.0:
+		return {"ok": false, "reason": "crossbow_reloading", "remaining_s": _weapon_actions.reload_s}
+	if _ammunition.count(Ammunition.BOLT) < 1:
+		return {"ok": false, "reason": "no_ammo", "ammo_id": Ammunition.BOLT, "ammo_count": 0}
+	_weapon_actions.reload_s = WeaponCombat.CROSSBOW_RELOAD_S
+	_play_weapon_visual("reload", 0.0)
+	return {"ok": true, "action": "crossbow_reload", "reload_s": WeaponCombat.CROSSBOW_RELOAD_S}
+
+
+func _release_bow(origin: Vector3, forward: Vector3) -> Dictionary:
+	var shot_charge: float = _weapon_actions.charge()
+	var draw_s: float = _weapon_actions.draw_s
+	_weapon_actions.drawing = false
+	_weapon_actions.draw_s = 0.0
+	if draw_s < WeaponCombat.BOW_MIN_DRAW_S:
+		_play_weapon_visual("cancel")
+		if _weapon_actions.aim_held:
+			_play_weapon_visual("aim")
+		return {"ok": false, "reason": "bow_draw_too_short"}
+	var report: Dictionary = _launch_projectile(
+		Ammunition.ARROW, origin, forward, lerpf(16.0, 51.0, shot_charge), lerpf(0.50, 1.18, shot_charge)
+	)
+	if not bool(report["ok"]):
+		_play_weapon_visual("cancel")
+		if _weapon_actions.aim_held:
+			_play_weapon_visual("aim")
+	report["charge"] = shot_charge
+	return report
+
+
+func _launch_projectile(
+	item: String, origin: Vector3, forward: Vector3, speed: float, power: float
+) -> Dictionary:
+	if not origin.is_finite() or not forward.is_finite() or forward.is_zero_approx():
+		return {"ok": false, "reason": "invalid_weapon_aim"}
+	if not _ammunition.can_launch(self):
+		return {"ok": false, "reason": "projectile_unavailable"}
+	var is_bolt: bool = item == Ammunition.BOLT
+	if is_bolt:
+		_weapon_actions.loaded_instances.erase(_active_weapon_instance())
+	elif not _ammunition.consume(item):
+		return {"ok": false, "reason": "no_ammo", "ammo_id": item, "ammo_count": 0}
+	var damage: float = (22.0 + _resolve_hero_atk() * 0.55 + _equipped_weapon_power()) * power
+	var projectile_id: int = _ammunition.launch(self, item, origin, forward.normalized() * speed, damage, _active_player_weapon)
+	_weapon_actions.recovery_s = 0.28 if is_bolt else 0.19
+	_play_weapon_visual("fire" if is_bolt else "release")
+	_play_sfx("guard_clang" if is_bolt else "sword_swing", origin)
+	return {
+		"ok": true, "action": "crossbow_fire" if is_bolt else "bow_release",
+		"projectile_id": projectile_id, "ammo_id": item, "speed_mps": speed, "hit_count": 0,
+		"recovery_s": _weapon_actions.recovery_s,
+	}
+
+
+func _cast_equipped_staff(origin: Vector3, forward: Vector3, actor: Node) -> Dictionary:
+	if not origin.is_finite() or not forward.is_finite() or forward.is_zero_approx():
+		return {"ok": false, "reason": "invalid_weapon_aim"}
+	var item_id: String = str(_active_player_weapon["item_id"])
+	var catalog: Dictionary = Armory.profile(item_id)
+	var element: String = str(catalog.get("element", ""))
+	if element not in ["water", "fire", "frost", "lightning", "arcane"]:
+		match item_id:
+			"water_staff", "c9_wpn_tidalshell_nautilus_staff":
+				element = "water"
+			"fire_staff", "c6_mhg_wep_magmacore_staff":
+				element = "fire"
+			"ice_staff", "frost_staff":
+				element = "frost"
+			"lightning_staff":
+				element = "lightning"
+			_:
+				element = "arcane"
+	var is_wand: bool = _active_weapon_kind() == "wand"
+	var cost: int = 9 if is_wand else 14
+	if staff_mana_spender.is_valid():
+		if not bool(staff_mana_spender.call(cost)):
+			return {"ok": false, "reason": "low_mana"}
+	else:
+		var mana: int = get_player_mana()
+		if mana < cost:
+			return {"ok": false, "reason": "low_mana"}
+		set_player_mana(mana - cost)
+	_weapon_actions.recovery_s = 0.27 if is_wand else 0.42
+	_play_weapon_visual("cast")
+	var cast_end: Vector3 = origin + forward.normalized() * (13.0 if is_wand else 17.0)
+	var contact: Dictionary = Ammunition.trace(self, origin, cast_end, actor)
+	var target_ids: Array[String] = []
+	if not contact.is_empty():
+		cast_end = contact["position"]
+		var body: Object = contact["collider"]
+		if is_instance_valid(body) and body.has_meta("weapon_target_id"):
+			target_ids.append(str(body.get_meta("weapon_target_id")))
+	var report: Dictionary = cast_elemental_staff(element, origin, forward, actor, target_ids, _equipped_weapon_power())
+	report["cast_point"] = cast_end
+	report["mana_cost"] = cost
+	report["recovery_s"] = _weapon_actions.recovery_s
+	return report
+
+
+func _attach_weapon_hurtbox(creature_id: String, creature: Node3D, alive: bool) -> void:
+	var box := Area3D.new()
+	box.name = "WeaponHurtbox"
+	box.set_meta("weapon_target_id", creature_id)
+	box.collision_layer = Ammunition.CREATURE_HURTBOX_LAYER if alive else 0
+	box.collision_mask = 0
+	box.monitoring = false
+	box.monitorable = false
+	box.input_ray_pickable = false
+	var height: float = clampf(float(creature.get_meta("body_height_m", 1.35)), 0.25, 16.0)
+	var length: float = clampf(float(creature.get_meta("body_length_m", 0.75)), 0.25, 20.0)
+	var biped: bool = str(creature.get_meta("archetype", "")) == "biped"
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(
+		maxf(0.24, height * (0.45 if biped else 0.64)),
+		height * 0.92,
+		maxf(0.26, minf(length, height * 0.55)) if biped else length * 0.82
+	)
+	var collision := CollisionShape3D.new()
+	collision.shape = shape
+	box.add_child(collision)
+	box.position.y = height * 0.51
+	creature.add_child(box)
+	_weapon_hurtboxes[creature_id] = box
+
+
+func _sync_weapon_hurtbox(u: Dictionary) -> void:
+	var box: Area3D = _weapon_hurtboxes.get(str(u["id"]))
+	if is_instance_valid(box):
+		var active: bool = bool(u["alive"]) and str(u["disposition"]) == "hostile"
+		box.set_deferred("collision_layer", Ammunition.CREATURE_HURTBOX_LAYER if active else 0)
+
+
+func _weapon_melee_targets(origin: Vector3, forward: Vector3, move: Dictionary, actor: Node) -> Array[String]:
+	var candidates: Array[Dictionary] = []
+	for cid: String in _unit_state:
+		var u: Dictionary = _unit_state[cid]
+		if not bool(u["alive"]) or str(u["disposition"]) != "hostile":
+			continue
+		var c_node: Node3D = _get_creature_node(cid)
+		if c_node == null:
+			continue
+		var c_pos: Vector3 = _get_creature_pos(cid)
+		var horiz := Vector3(c_pos.x - origin.x, 0.0, c_pos.z - origin.z)
+		var distance: float = horiz.length()
+		if distance > float(move["reach"]) or (distance > 0.05 and forward.dot(horiz / distance) < float(move["min_dot"])):
+			continue
+		var height: float = float(c_node.get_meta("body_height_m", 1.35))
+		if origin.y > c_pos.y + height + 0.62 or origin.y < c_pos.y - 0.62:
+			continue
+		var contact := Vector3(c_pos.x, clampf(origin.y, c_pos.y + 0.07, c_pos.y + height * 0.94), c_pos.z)
+		if not Ammunition.trace(self, origin, contact, actor, false).is_empty():
+			continue
+		candidates.append({"id": cid, "distance": distance})
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return a["id"] < b["id"] if a["distance"] == b["distance"] else a["distance"] < b["distance"]
+	)
+	var targets: Array[String] = []
+	for i: int in range(mini(candidates.size(), int(move["max_targets"]))):
+		targets.append(str(candidates[i]["id"]))
+	return targets
+
+
+func _apply_weapon_wound(
+	u: Dictionary, damage: float, stun_s: float, pos: Vector3, push: Vector3, knockback: Vector3
+) -> Dictionary:
+	var id: String = str(u["id"])
+	var hp: float = maxf(0.0, float(u["hp"]) - damage)
+	u["hp"] = hp
+	u["aggro_timer_ms"] = maxi(int(u["aggro_timer_ms"]), 10000)
+	u["stun_timer_ms"] = maxi(int(u["stun_timer_ms"]), roundi(stun_s * 1000.0))
+	u["telegraph_remaining_ms"] = 0
+	var defeated: bool = hp <= 0.0
+	var yielded: bool = false
+	if defeated:
+		u["alive"] = false
+	elif _can_yield_for_naming(u):
+		u["defeat_yield_eligible"] = true
+		u["yielded"] = true
+		yielded = true
+	_unit_state[id] = u
+	var pushed: Vector3 = pos + push
+	pushed.y = (u["home_pos"] as Vector3).y
+	_push_combat_state_to_ecology(u, pushed, knockback, "death" if defeated else "stagger")
+	var loot: Dictionary = _grant_creature_loot(u, pos) if defeated else {}
+	return {"hp_remaining": hp, "defeated": defeated, "yielded": yielded, "loot": loot}
+
+
+func _can_yield_for_naming(u: Dictionary) -> bool:
+	return (
+		str(u["id"]) != HUNT_TARGET_ID and float(u["hp"]) <= float(u["max_hp"]) * 0.30
+		and not bool(u["evolved"]) and _is_evolvable_species(str(u["species_id"]))
+	)
+
+
+func _resolve_projectile_impact(impact: Dictionary) -> Dictionary:
+	var cid: String = str(impact["creature_id"])
+	var u: Dictionary = _unit_state.get(cid, {})
+	var point: Vector3 = impact["position"]
+	var report: Dictionary = impact.duplicate()
+	report.erase("damage")
+	report["ok"] = true
+	report["action"] = "projectile_impact"
+	report["hit_kind"] = "world" if cid.is_empty() else "creature"
+	report["hit_count"] = 0
+	report["hits"] = []
+	report["defeated_ids"] = []
+	report["loot_events"] = []
+	if not u.is_empty() and bool(u["alive"]) and str(u["disposition"]) == "hostile":
+		var bolt: bool = str(impact["ammo_id"]) == Ammunition.BOLT
+		var dir: Vector3 = impact["direction"]
+		var horizontal := Vector3(dir.x, 0.0, dir.z).normalized()
+		var eff_def: float = float(u.get("effective_def", u.get("def", 10.0)))
+		var damage: float = maxf(2.0, snappedf(float(impact["damage"]) - eff_def * (0.14 if bolt else 0.22), 0.1))
+		var stun: float = 0.46 if bolt else 0.25
+		var wound: Dictionary = _apply_weapon_wound(u, damage, stun, _get_creature_pos(cid), horizontal * 0.13, horizontal * 2.5)
+		report["hit_count"] = 1
+		report["damage"] = damage
+		report["hits"] = [{
+			"creature_id": cid, "name_zh": str(u["name_zh"]), "damage": damage, "stagger_s": stun,
+			"hp_remaining": wound["hp_remaining"], "max_hp": float(u["max_hp"]), "defeated": wound["defeated"],
+		}]
+		if bool(wound["defeated"]):
+			report["defeated_ids"] = [cid]
+			report["loot_events"] = [wound["loot"]]
+		_emit_directional_popup(point, "-%d" % roundi(damage), Vector3.UP, Color(1.0, 0.95, 0.82), 1.1, false, _weapon_player)
+		combat_hit_resolved.emit(report)
+	_play_sfx("hit_impact", point)
+	weapon_projectile_impact.emit(report)
+	return report
+
+
+func _route_creature_strike(u: Dictionary, attacker_pos: Vector3, player_pos: Vector3, forward: Vector3) -> void:
+	if not is_instance_valid(_weapon_player) or str(u["disposition"]) != "hostile":
+		return
+	var attack_delta: Vector3 = attacker_pos - player_pos
+	var range_xz: float = Vector2(attack_delta.x, attack_delta.z).length()
+	if range_xz > float(u["attack_range"]) + 0.35 or absf(attack_delta.y) > 1.65:
+		return
+	var chest := Vector3(0.0, 0.85, 0.0)
+	if not Ammunition.trace(self, attacker_pos + chest, player_pos + chest, _weapon_player, false).is_empty():
+		return
+	resolve_incoming_weapon_hit(str(u["id"]), float(u["effective_atk"]), attacker_pos, player_pos, forward)
+
+
+func resolve_incoming_weapon_hit(
+	attacker_id: String, damage: float, attacker_pos: Vector3, player_pos: Vector3,
+	player_forward: Vector3, player_node: Node = null
+) -> Dictionary:
+	var actor: Node = player_node if is_instance_valid(player_node) else _weapon_player
+	if not is_instance_valid(actor) or not actor.has_method("apply_damage") or damage <= 0.0:
+		return {"ok": false, "reason": "invalid_incoming_attack"}
+	if actor.has_method("is_invulnerable") and bool(actor.call("is_invulnerable")):
+		return {"ok": true, "outcome": "evaded", "damage": 0.0}
+	var stamina: float = INF
+	if actor.has_method("get_vitals"):
+		var vitals: Dictionary = actor.call("get_vitals")
+		stamina = float(vitals.get("stamina", INF))
+	var report: Dictionary = _weapon_actions.shield_result(damage, attacker_pos - player_pos, player_forward, stamina)
+	var outcome: String = str(report["outcome"])
+	var stamina_cost: float = float(report["stamina_cost"])
+	if stamina_cost > 0.0 and actor.has_method("restore_vitals"):
+		actor.call("restore_vitals", 0.0, -stamina_cost)
+	if outcome == "guard_break":
+		_play_weapon_visual("guard", 0.0)
+	elif outcome in ["parry", "block"]:
+		_play_sfx("guard_clang", player_pos)
+	if outcome == "parry":
+		_play_weapon_visual("parry")
+		var u: Dictionary = _unit_state.get(attacker_id, {})
+		if not u.is_empty() and bool(u["alive"]):
+			u["stun_timer_ms"] = maxi(int(u["stun_timer_ms"]), 1150)
+			u["telegraph_remaining_ms"] = 0
+			_unit_state[attacker_id] = u
+			_push_combat_state_to_ecology(u, _get_creature_pos(attacker_id), Vector3.ZERO, "stagger")
+	var applied_damage: float = float(report["damage"])
+	if applied_damage > 0.0 and armor_mitigator.is_valid():
+		applied_damage = clampf(float(armor_mitigator.call(applied_damage)), 0.0, applied_damage)
+	if applied_damage > 0.0:
+		actor.call("apply_damage", applied_damage)
+	report["ok"] = true
+	report["attacker_id"] = attacker_id
+	report["damage"] = applied_damage
+	player_defense_resolved.emit(report)
+	return report
 
 
 func swap_player_weapon_mid_combat(
@@ -1310,9 +1844,13 @@ func swap_player_weapon_mid_combat(
 	var off_inst: String = str(weapon_spec.get("offhand_instance_id", weapon_spec.get("offhandInstanceId", ""))).strip_edges()
 	var off_class: String = str(weapon_spec.get("offhand_weapon_class", weapon_spec.get("offhandWeaponClass", ""))).strip_edges()
 
-	var lookup_key: String = req_class if not req_class.is_empty() else item_id
-	var profile: Dictionary = resolve_weapon_combat_profile(lookup_key, off_class if not off_class.is_empty() else off_item)
-	if profile.is_empty():
+	var catalog_profile: Dictionary = Armory.profile(item_id)
+	var off_catalog: Dictionary = Armory.profile(off_item)
+	var lookup_key: String = str(catalog_profile.get("combat_set", req_class if not req_class.is_empty() else item_id))
+	var shield_class: String = "shield" if str(off_catalog.get("kind", "")) == "shield" else (off_class if not off_class.is_empty() else off_item)
+	var noncombat: bool = not catalog_profile.is_empty() and lookup_key.is_empty()
+	var profile: Dictionary = {} if noncombat else resolve_weapon_combat_profile(lookup_key, shield_class)
+	if profile.is_empty() and not noncombat:
 		return {
 			"ok": false,
 			"code": "unsupported_weapon_class",
@@ -1320,18 +1858,23 @@ func swap_player_weapon_mid_combat(
 			"active_weapon": get_active_player_weapon_state(),
 		}
 
-	var combat_set_id: String = str(profile.get("combat_set_id", "1h_sword"))
+	var combat_set_id: String = str(profile.get("combat_set_id", ""))
 	if item_id.is_empty():
 		item_id = str(profile.get("default_item_id", "sword"))
 	if instance_id.is_empty():
-		instance_id = "inst_%s_%d" % [combat_set_id, int(_active_player_weapon.get("swap_count", 0)) + 1]
+		instance_id = "inst_%s_%d" % [item_id if noncombat else combat_set_id, int(_active_player_weapon.get("swap_count", 0)) + 1]
+	if str(off_catalog.get("kind", "")) == "shield" and off_class.is_empty():
+		off_class = "shield"
 
 	var prev_state: Dictionary = _active_player_weapon.duplicate(true)
+	if instance_id != str(prev_state.get("instance_id", "")) or off_inst != str(prev_state.get("offhand_instance_id", "")) or item_id != str(prev_state.get("item_id", "")) or off_item != str(prev_state.get("offhand_item_id", "")):
+		_weapon_actions.cancel()
+		_play_weapon_visual("cancel")
 	var next_swap_count: int = int(prev_state.get("swap_count", 0)) + 1
 	var next_state: Dictionary = {
 		"item_id": item_id,
 		"instance_id": instance_id,
-		"weapon_class": req_class if not req_class.is_empty() else combat_set_id,
+		"weapon_class": req_class if catalog_profile.is_empty() and not req_class.is_empty() else combat_set_id,
 		"combat_set_id": combat_set_id,
 		"offhand_item_id": off_item,
 		"offhand_instance_id": off_inst,
@@ -1374,7 +1917,7 @@ func swap_player_weapon_mid_combat(
 	# Route weapon-class Motion v2 combat pose directly onto AvatarRig when bound
 	var rig_pose: Dictionary = {}
 	var motion_v2_applied: bool = false
-	if avatar_rig != null and is_instance_valid(avatar_rig):
+	if avatar_rig != null and is_instance_valid(avatar_rig) and not combat_set_id.is_empty():
 		var pose_t: float = maxf(0.18, fmod(float(_sim_clock_ms) * 0.001, 1.0))
 		rig_pose = avatar_rig.apply_combat_set_v2(combat_set_id, pose_t, {
 			"weapon_class": combat_set_id,
@@ -1383,6 +1926,7 @@ func swap_player_weapon_mid_combat(
 			"swap_mid_combat": true,
 		})
 		motion_v2_applied = bool(rig_pose.get("ok", false))
+	sync_weapon_action_visuals()
 
 	var sfx_pos: Vector3 = _last_player_pos
 	if player_node is Node3D and is_instance_valid(player_node):
@@ -1425,14 +1969,19 @@ func perform_weapon_attack(
 	forward: Vector3,
 	player_node: Node = null,
 	avatar_rig: AvatarRig = null,
-	combo_step_override: int = -1
+	combo_step_override: int = -1,
+	move: Dictionary = {}
 ) -> Dictionary:
-	var report: Dictionary = perform_sword_combo(origin, forward, player_node, combo_step_override)
+	var kind: String = _active_weapon_kind()
+	if move.is_empty() and kind in ["bow", "crossbow", "staff", "wand", "shield", "tool", "instrument"]:
+		return handle_weapon_action("primary_press", origin, forward, player_node, avatar_rig)
+	var report: Dictionary = perform_sword_combo(origin, forward, player_node, combo_step_override, move)
 	if avatar_rig != null and is_instance_valid(avatar_rig):
 		var cset: String = str(_active_player_weapon.get("combat_set_id", "1h_sword"))
 		var pose_t: float = 0.25 + float(maxi(0, int(report.get("combo_step", 1)) - 1)) * 0.22
 		var rig_pose: Dictionary = avatar_rig.apply_combat_set_v2(cset, pose_t, {
 			"weapon_class": cset,
+			"technique": str(move.get("action", "light")),
 			"combo_step": int(report.get("combo_step", 1)),
 			"hit_count": int(report.get("hit_count", 0)),
 		})
@@ -1446,7 +1995,8 @@ func perform_sword_combo(
 	origin: Vector3,
 	forward: Vector3,
 	player_node: Node = null,
-	combo_step_override: int = -1
+	combo_step_override: int = -1,
+	move: Dictionary = {}
 ) -> Dictionary:
 	var fwd_xz: Vector3 = Vector3(forward.x, 0.0, forward.z)
 	if fwd_xz.length_squared() > 1e-6:
@@ -1476,15 +2026,17 @@ func perform_sword_combo(
 
 	var step_idx: int = clampi(_combo_step - 1, 0, 2)
 	var combo_mult: float = SWORD_COMBO_MULTIPLIERS[step_idx]
-	var reach_m: float = SWORD_COMBO_REACH_M[step_idx] * w_reach_scale
-	var base_stun_s: float = SWORD_COMBO_STUN_S[step_idx] + w_stun_bonus
+	var reach_m: float = float(move.get("reach", SWORD_COMBO_REACH_M[step_idx] * w_reach_scale))
+	var base_stun_s: float = SWORD_COMBO_STUN_S[step_idx] + w_stun_bonus + float(move.get("stun_bonus", 0.0))
 	var kb_mag: float = SWORD_COMBO_KB[step_idx] * w_kb_mult
 	var is_finisher: bool = (_combo_step == 3)
 
-	var hero_atk: float = _resolve_hero_atk()
-	var base_dmg: float = (22.0 + hero_atk * 0.55) * combo_mult * w_dmg_mult
+	var atk: float = 22.0 + _resolve_hero_atk() * 0.55
+	if not move.is_empty():
+		atk += _equipped_weapon_power()
+	var base_dmg: float = atk * combo_mult * w_dmg_mult * float(move.get("damage_scale", 1.0))
 
-	_play_sfx(w_swing_sfx, origin)
+	_play_sfx("guard_clang" if str(move.get("action", "")) == "bash" else w_swing_sfx, origin)
 
 	var hits: Array[Dictionary] = []
 	var defeated_ids: Array[String] = []
@@ -1494,6 +2046,8 @@ func perform_sword_combo(
 
 	var unit_ids: Array = _unit_state.keys()
 	unit_ids.sort()
+	if not move.is_empty():
+		unit_ids = _weapon_melee_targets(origin, fwd_xz, move, player_node)
 	for uid_raw: Variant in unit_ids:
 		var cid: String = str(uid_raw)
 		var u: Dictionary = _unit_state[cid] as Dictionary
@@ -1512,7 +2066,7 @@ func perform_sword_combo(
 		if dist > reach_m:
 			continue
 		var dir_xz: Vector3 = horiz.normalized() if dist > 0.05 else fwd_xz
-		if dist > 1.5 and fwd_xz.dot(dir_xz) < 0.35:
+		if move.is_empty() and dist > 1.5 and fwd_xz.dot(dir_xz) < 0.35:
 			continue
 
 		var reaction: String = ""
@@ -1525,33 +2079,15 @@ func perform_sword_combo(
 			reactions.append("shatter")
 
 		var eff_def: float = float(u.get("effective_def", u.get("def", 10.0)))
-		var final_dmg: float = maxf(2.0, snappedf(base_dmg * react_mult - eff_def * 0.25, 0.1))
-		var next_hp: float = maxf(0.0, float(u["hp"]) - final_dmg)
-		u["hp"] = next_hp
-		u["aggro_timer_ms"] = maxi(int(u.get("aggro_timer_ms", 0)), 10000)
-
+		var final_dmg: float = maxf(2.0, snappedf(base_dmg * react_mult - eff_def * float(move.get("def_scale", 0.25)), 0.1))
 		var stun_s: float = base_stun_s + (0.55 if reaction == "shatter" else 0.0)
-		u["stun_timer_ms"] = maxi(int(u.get("stun_timer_ms", 0)), int(round(stun_s * 1000.0)))
-		u["telegraph_remaining_ms"] = 0
-
 		var kb_vec: Vector3 = dir_xz * kb_mag
-		var pushed_pos: Vector3 = c_pos + dir_xz * (0.45 if is_finisher else 0.22)
-		pushed_pos.y = (u["home_pos"] as Vector3).y
-
-		var defeated: bool = next_hp <= 0.0
-		var yielded_now: bool = false
+		var push_distance: float = float(move.get("push", 0.45 if is_finisher else 0.22))
+		var wound: Dictionary = _apply_weapon_wound(u, final_dmg, stun_s, c_pos, dir_xz * push_distance, kb_vec)
+		var defeated: bool = bool(wound["defeated"])
 		if defeated:
-			u["alive"] = false
 			defeated_ids.append(cid)
-			var drop: Dictionary = _grant_creature_loot(u, c_pos)
-			loot_events.append(drop)
-		elif next_hp <= float(u["max_hp"]) * 0.30 and _is_evolvable_species(str(u["species_id"])) and not bool(u.get("evolved", false)):
-			u["defeat_yield_eligible"] = true
-			u["yielded"] = true
-			yielded_now = true
-
-		_unit_state[cid] = u
-		_push_combat_state_to_ecology(u, pushed_pos, kb_vec, "death" if defeated else "stagger")
+			loot_events.append(wound["loot"])
 
 		var pop_dir: Vector3 = (dir_xz + Vector3(0.0, 0.8, 0.0)).normalized()
 		var pop_pos: Vector3 = c_pos + Vector3(0.0, 1.45, 0.0) + dir_xz * 0.35
@@ -1578,10 +2114,10 @@ func perform_sword_combo(
 			"stagger_s": stun_s,
 			"knockback_vec": kb_vec,
 			"reaction": reaction,
-			"hp_remaining": next_hp,
+			"hp_remaining": wound["hp_remaining"],
 			"max_hp": float(u["max_hp"]),
 			"defeated": defeated,
-			"yielded": yielded_now,
+			"yielded": wound["yielded"],
 			"commander_buff_active": bool(u["commander_buff_active"]),
 		})
 
@@ -1593,7 +2129,7 @@ func perform_sword_combo(
 
 	var report: Dictionary = {
 		"ok": true,
-		"action": "sword_combo",
+		"action": str(move.get("action", "sword_combo")),
 		"combat_set_id": active_cset,
 		"weapon_class": str(_active_player_weapon.get("weapon_class", active_cset)),
 		"weapon_item_id": str(_active_player_weapon.get("item_id", "sword")),
@@ -1608,6 +2144,7 @@ func perform_sword_combo(
 		"reactions": reactions,
 		"loot_events": loot_events,
 		"hitstop_s": hitstop_s,
+		"recovery_s": float(move.get("recovery", 0.0)),
 		"popups": popups_emitted,
 	}
 	combat_hit_resolved.emit(report)
@@ -1618,12 +2155,14 @@ func cast_elemental_staff(
 	element: String,
 	origin: Vector3,
 	forward: Vector3,
-	player_node: Node = null
+	player_node: Node = null,
+	target_ids: Variant = null,
+	bonus_power: float = 0.0
 ) -> Dictionary:
 	var norm_elem: String = element.strip_edges().to_lower()
 	if norm_elem == "ice":
 		norm_elem = "frost"
-	if not (norm_elem in ["water", "fire", "frost", "lightning"]):
+	if not (norm_elem in ["water", "fire", "frost", "lightning", "arcane"]):
 		return {"ok": false, "reason": "unsupported_element", "element": element}
 
 	var fwd_xz: Vector3 = Vector3(forward.x, 0.0, forward.z)
@@ -1632,11 +2171,11 @@ func cast_elemental_staff(
 	else:
 		fwd_xz = Vector3(0.0, 0.0, -1.0)
 
-	var cast_sfx: String = "spell_water" if norm_elem == "water" else ("spell_fire" if norm_elem == "fire" else "spell_ice")
+	var cast_sfx: String = "spell_water" if norm_elem == "water" else ("spell_fire" if norm_elem in ["fire", "arcane"] else "spell_ice")
 	_play_sfx(cast_sfx, origin)
 
 	var hero_mag: float = _resolve_hero_mag()
-	var base_dmg: float = 20.0 + hero_mag * 0.65
+	var base_dmg: float = 20.0 + hero_mag * 0.65 + bonus_power
 	var max_range: float = 11.5
 
 	var hits: Array[Dictionary] = []
@@ -1649,15 +2188,21 @@ func cast_elemental_staff(
 
 	# Collect primary beam/cone targets
 	var primary_ids: Array[String] = []
-	var unit_ids: Array = _unit_state.keys()
-	unit_ids.sort()
+	var unit_ids: Array = _unit_state.keys() if target_ids == null else target_ids
+	if target_ids == null:
+		unit_ids.sort()
 	for uid_raw: Variant in unit_ids:
 		var cid: String = str(uid_raw)
-		var u: Dictionary = _unit_state[cid] as Dictionary
+		var u: Dictionary = _unit_state.get(cid, {})
+		if u.is_empty():
+			continue
 		if not bool(u.get("alive", true)) or str(u.get("disposition", "passive")) != "hostile":
 			continue
 		var c_node: Node3D = _get_creature_node(cid)
 		if c_node == null:
+			continue
+		if target_ids != null:
+			primary_ids.append(cid)
 			continue
 		var dv: Vector3 = c_node.position - origin
 		var horiz: Vector3 = Vector3(dv.x, 0.0, dv.z)
@@ -1737,8 +2282,7 @@ func cast_elemental_staff(
 		if defeated:
 			u["alive"] = false
 			defeated_ids.append(cid)
-			loot_events.append(_grant_creature_loot(u, c_node.position))
-		elif next_hp <= float(u["max_hp"]) * 0.30 and _is_evolvable_species(str(u["species_id"])) and not bool(u.get("evolved", false)):
+		elif _can_yield_for_naming(u):
 			u["defeat_yield_eligible"] = true
 			u["yielded"] = true
 
@@ -1746,6 +2290,8 @@ func cast_elemental_staff(
 		var kb_dir: Vector3 = Vector3(c_node.position.x - origin.x, 0.0, c_node.position.z - origin.z)
 		kb_dir = kb_dir.normalized() if kb_dir.length() > 0.05 else fwd_xz
 		_push_combat_state_to_ecology(u, c_node.position, kb_dir * 3.2, "death" if defeated else ("stagger" if stun_ms > 0 else "hit_flinch"))
+		if defeated:
+			loot_events.append(_grant_creature_loot(u, c_node.position))
 
 		var pop_pos: Vector3 = c_node.position + Vector3(0.0, 1.5, 0.0)
 		popups_emitted.append(_emit_directional_popup(pop_pos, "-%d" % int(round(final_dmg)), kb_dir, _color_for_element(norm_elem), 1.25 if not synergy_id.is_empty() else 1.1, not synergy_id.is_empty(), player_node))
@@ -1854,9 +2400,10 @@ func _apply_steam_aoe_around(
 		if defeated:
 			u["alive"] = false
 			defeated_ids.append(cid)
-			loot_events.append(_grant_creature_loot(u, c_node.position))
 		_unit_state[cid] = u
 		_push_combat_state_to_ecology(u, c_node.position, Vector3.ZERO, "death" if defeated else "stagger")
+		if defeated:
+			loot_events.append(_grant_creature_loot(u, c_node.position))
 		_emit_directional_popup(c_node.position + Vector3(0.0, 1.5, 0.0), "BLIND -%d" % int(round(aoe_dmg)), Vector3.UP, Color(0.96, 0.90, 0.56, 1.0), 1.15, true, player_node)
 		affected.append(cid)
 	return affected
@@ -1891,9 +2438,10 @@ func _apply_electro_chain_around(
 		if defeated:
 			u["alive"] = false
 			defeated_ids.append(cid)
-			loot_events.append(_grant_creature_loot(u, c_node.position))
 		_unit_state[cid] = u
 		_push_combat_state_to_ecology(u, c_node.position, Vector3.ZERO, "death" if defeated else "stagger")
+		if defeated:
+			loot_events.append(_grant_creature_loot(u, c_node.position))
 		affected.append(cid)
 	return affected
 
@@ -1902,7 +2450,16 @@ func _grant_creature_loot(u: Dictionary, drop_pos: Vector3) -> Dictionary:
 	if bool(u.get("loot_dropped", false)):
 		return {"creature_id": str(u["id"]), "items": {}, "gold": 0, "xp": 0}
 	u["loot_dropped"] = true
+	_sync_weapon_hurtbox(u)
 
+	var cid: String = str(u["id"])
+	var death_serial: int = int(_creature_death_serials.get(cid, 0))
+	var hunt_serial: int = int(u.get("hunt_serial", 0)) if cid == HUNT_TARGET_ID else 0
+	if hunt_serial > 0 and hunt_serial <= death_serial:
+		return {"creature_id": cid, "items": {}, "gold": 0, "xp": 0}
+	var serial: int = hunt_serial if hunt_serial > 0 else death_serial + 1
+	_creature_death_serials[cid] = serial
+	var death_id: String = "%s:%d" % [cid, serial]
 	var sp: String = str(u.get("species_id", "")).strip_edges().to_lower()
 	var items: Dictionary = {}
 	if SPECIES_LOOT_TABLES.has(sp):
@@ -1940,9 +2497,11 @@ func _grant_creature_loot(u: Dictionary, drop_pos: Vector3) -> Dictionary:
 			parts.append("+%d %s" % [int(items[k_raw]), str(k_raw)])
 		_hud.call("spawn_world_popup", drop_pos + Vector3(0.0, 1.9, 0.0), " ".join(parts), Color(1.0, 0.88, 0.36, 1.0), 1.12)
 
-	loot_dropped.emit(str(u["id"]), items.duplicate(true), gold, xp)
+	loot_dropped.emit(cid, items.duplicate(true), gold, xp)
+	trophy_requested.emit(death_id, sp, drop_pos)
 	return {
-		"creature_id": str(u["id"]),
+		"creature_id": cid,
+		"death_id": death_id,
 		"species_id": sp,
 		"items": items.duplicate(true),
 		"gold": gold,
@@ -2049,6 +2608,8 @@ func get_player_mana() -> int:
 
 
 func set_creature_bond(creature_id: String, bond_level: float, yielded: bool = false) -> bool:
+	if creature_id == HUNT_TARGET_ID:
+		return false
 	if not _unit_state.has(creature_id):
 		return false
 	var u: Dictionary = _unit_state[creature_id] as Dictionary
@@ -2074,6 +2635,8 @@ func preview_naming_ritual(
 	var passed_gates: Array[String] = []
 
 	# Gate 1: Target exists, alive, not yet evolved, and species has canonical evolution lineage
+	if creature_id == HUNT_TARGET_ID:
+		return {"ok": false, "failed_gate": "gate_1_species_evolvable", "reason": "active_hunt_target", "passed_gates": passed_gates}
 	if not _unit_state.has(creature_id):
 		return {"ok": false, "failed_gate": "gate_1_species_evolvable", "reason": "unknown_creature", "passed_gates": passed_gates}
 	var u: Dictionary = _unit_state[creature_id] as Dictionary
@@ -2250,6 +2813,7 @@ func perform_naming_ritual(
 	u["emissive_aura_energy"] = aura_energy
 	u["ecology_state"] = "idle"
 	_unit_state[creature_id] = u
+	_sync_weapon_hurtbox(u)
 	_claimed_names[clean_name.to_lower()] = creature_id
 
 	var sq_id: String = str(u.get("squad_id", ""))
@@ -2356,6 +2920,8 @@ func try_interact_e_naming(
 	uids.sort()
 	for uid_raw: Variant in uids:
 		var cid: String = str(uid_raw)
+		if cid == HUNT_TARGET_ID:
+			continue
 		var u: Dictionary = _unit_state[cid] as Dictionary
 		if not bool(u.get("alive", false)) or bool(u.get("evolved", false)):
 			continue
@@ -2449,6 +3015,7 @@ func export_snapshot() -> Dictionary:
 			"blind_timer_ms": int(u["blind_timer_ms"]),
 			"aggro_timer_ms": int(u["aggro_timer_ms"]),
 			"loot_dropped": bool(u["loot_dropped"]),
+			"hunt_serial": int(u.get("hunt_serial", 0)),
 			"pos_mm": [
 				int(round(pos_v.x * POS_QUANT_MM)),
 				int(round(pos_v.y * POS_QUANT_MM)),
@@ -2519,6 +3086,9 @@ func export_snapshot() -> Dictionary:
 		"evolution_history": evo_hist_snap,
 		"squads": squads_snap,
 		"units": units_snap,
+		"weapon_actions": _weapon_actions.export_snapshot(),
+		"ammunition": _ammunition.export_snapshot(),
+		"creature_death_serials": _creature_death_serials.duplicate(),
 		"active_player_weapon": {
 			"item_id": str(_active_player_weapon.get("item_id", "sword")),
 			"instance_id": str(_active_player_weapon.get("instance_id", "inst_starter_sword")),
@@ -2664,6 +3234,8 @@ func import_snapshot(data: Dictionary) -> bool:
 			u["blind_timer_ms"] = int(us.get("blind_timer_ms", 0))
 			u["aggro_timer_ms"] = int(us.get("aggro_timer_ms", 0))
 			u["loot_dropped"] = bool(us.get("loot_dropped", false))
+			if cid == HUNT_TARGET_ID:
+				u["hunt_serial"] = int(us.get("hunt_serial", u.get("hunt_serial", 0)))
 
 			var p_arr: Array = us.get("pos_mm", [0, 0, 0]) as Array
 			var r_pos: Vector3 = Vector3(
@@ -2673,6 +3245,7 @@ func import_snapshot(data: Dictionary) -> bool:
 			)
 			var r_yaw: float = float(int(us.get("yaw_mrad", 0))) / 1000.0
 			_unit_state[cid] = u
+			_sync_weapon_hurtbox(u)
 
 			if _npc_ecology != null and is_instance_valid(_npc_ecology) and _npc_ecology.has_method("apply_creature_state_override"):
 				_npc_ecology.call("apply_creature_state_override", cid, {
@@ -2715,7 +3288,9 @@ func import_snapshot(data: Dictionary) -> bool:
 	if apw_raw is Dictionary:
 		var apw: Dictionary = apw_raw as Dictionary
 		var restored_cset: String = str(apw.get("combat_set_id", "1h_sword"))
-		if not WEAPON_CLASS_COMBAT_PROFILES.has(restored_cset):
+		var catalog: Dictionary = Armory.profile(str(apw.get("item_id", "")))
+		var catalog_noncombat: bool = not catalog.is_empty() and str(catalog.get("combat_set", "")).is_empty()
+		if not WEAPON_CLASS_COMBAT_PROFILES.has(restored_cset) and not (catalog_noncombat and restored_cset.is_empty()):
 			restored_cset = "1h_sword"
 		_active_player_weapon = {
 			"item_id": str(apw.get("item_id", "sword")),
@@ -2741,6 +3316,19 @@ func import_snapshot(data: Dictionary) -> bool:
 			"last_swap_sim_ms": 0,
 		}
 
+	var actions: Variant = data.get("weapon_actions", {})
+	_weapon_actions.import_snapshot(actions if actions is Dictionary else {})
+	var ammo: Variant = data.get("ammunition", {})
+	_ammunition.import_snapshot(self, ammo if ammo is Dictionary else {})
+	var death_serials: Variant = data.get("creature_death_serials", {})
+	_creature_death_serials.clear()
+	if death_serials is Dictionary:
+		for id: String in death_serials:
+			var serial: int = int(death_serials[id])
+			if serial > 0:
+				_creature_death_serials[id] = serial
+	_play_weapon_visual("cancel")
+	sync_weapon_action_visuals()
 	_sync_inventory_to_world_and_hud()
 	return true
 
@@ -2768,6 +3356,7 @@ func get_diagnostics() -> Dictionary:
 		"sfx_dispatched_count": _sfx_dispatched_log.size(),
 		"loot_inventory": _loot_inventory.duplicate(true),
 		"active_player_weapon": get_active_player_weapon_state(),
+		"weapon_action_state": get_weapon_action_state(),
 		"weapon_swap_count": int(_active_player_weapon.get("swap_count", 0)),
 	}
 

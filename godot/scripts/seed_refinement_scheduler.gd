@@ -83,6 +83,7 @@ var _edge_aabbs_xz: Array[Array] = []
 var _seating_aabbs_xz: Array[Array] = []
 var _road_aabbs_xz: Array[Array] = []
 var _shore_aabbs_xz: Array[Array] = []
+var _spatial_feature_revision: int = 0
 
 # Per-tile candidate records for the active window: "tx,tz" -> Dictionary
 var _candidates: Dictionary = {}
@@ -147,6 +148,7 @@ func clear() -> void:
 	_seating_aabbs_xz.clear()
 	_road_aabbs_xz.clear()
 	_shore_aabbs_xz.clear()
+	_spatial_feature_revision = 0
 	_candidates.clear()
 	_failures.clear()
 	_base_tris_before_refine.clear()
@@ -218,6 +220,7 @@ func set_spatial_features(
 	_seating_aabbs_xz = _copy_aabb_list(seating_aabbs)
 	_road_aabbs_xz = _copy_aabb_list(road_aabbs)
 	_shore_aabbs_xz = _copy_aabb_list(shore_aabbs)
+	_spatial_feature_revision += 1
 
 
 func clear_tile_tracking(tkey: String) -> void:
@@ -433,17 +436,26 @@ func sync_candidate_window(
 	staging_tiles: Dictionary,
 	base_queue_idle: bool,
 	total_tris: int,
-	pending_base_tiles: int
+	pending_base_tiles: int,
+	include_refined_delta: bool = true
 ) -> Dictionary:
 	if not _enabled or not _has_focus:
-		return compute_budget_state(resident_tiles, staging_tiles, total_tris, pending_base_tiles)
+		return compute_budget_state(resident_tiles, staging_tiles, total_tris, pending_base_tiles, include_refined_delta)
 
 	var near_r_m: float = near_field_radius_m_for_tier(_quality_tier)
 	var max_r: int = _near_field_radius_tiles
 	var max_r_sq: int = max_r * max_r
 	var active_keys: Dictionary = {}
-	var budget_state: Dictionary = compute_budget_state(resident_tiles, staging_tiles, total_tris, pending_base_tiles)
+	var budget_state: Dictionary = compute_budget_state(resident_tiles, staging_tiles, total_tris, pending_base_tiles, include_refined_delta)
 	var remaining_global: int = int(budget_state["remaining_global_tris"])
+	var view_forward := Vector2(_camera_forward.x, _camera_forward.z)
+	if view_forward.length_squared() > 1e-4:
+		view_forward = view_forward.normalized()
+	else:
+		view_forward = Vector2.ZERO
+	var aspect: float = float(maxi(16, _viewport_size.x)) / float(maxi(16, _viewport_size.y))
+	var half_fov_x: float = atan(tan(deg_to_rad(_fov_y_deg * 0.5)) * aspect)
+	var cos_cone: float = cos(minf(half_fov_x + deg_to_rad(18.0), PI * 0.48))
 
 	for dz: int in range(-max_r, max_r + 1):
 		for dx: int in range(-max_r, max_r + 1):
@@ -458,8 +470,7 @@ func sync_candidate_window(
 			var tkey: String = tile_key(tx, tz)
 			active_keys[tkey] = true
 
-			var existing: Dictionary = _candidates.get(tkey, {}) as Dictionary
-			var rec: Dictionary = existing if not existing.is_empty() else {
+			var rec: Dictionary = _candidates[tkey] if _candidates.has(tkey) else {
 				"key": tkey,
 				"tile_x": tx,
 				"tile_z": tz,
@@ -476,33 +487,17 @@ func sync_candidate_window(
 				"focus_revision": _focus_revision,
 			}
 
-			var target_voxel_m: float = target_voxel_size_for_distance(dist_m, _quality_tier)
-			var is_hero: bool = _overlaps_any(tx, tz, _edge_aabbs_xz)
-			var is_seating: bool = _overlaps_any(tx, tz, _seating_aabbs_xz)
-			var is_road: bool = _overlaps_any(tx, tz, _road_aabbs_xz)
-			var is_shore: bool = _overlaps_any(tx, tz, _shore_aabbs_xz)
-			var res_rec: Dictionary = resident_tiles.get(tkey, {}) as Dictionary if resident_tiles.has(tkey) else {}
-			var prio_info: Dictionary = _score_candidate(
-				tx,
-				tz,
-				dist_m,
-				is_hero,
-				is_seating,
-				is_road,
-				is_shore,
-				res_rec
-			)
-
+			if int(rec.get("spatial_feature_revision", -1)) != _spatial_feature_revision:
+				rec["is_hero"] = _overlaps_any(tx, tz, _edge_aabbs_xz)
+				rec["is_seating"] = _overlaps_any(tx, tz, _seating_aabbs_xz)
+				rec["is_road"] = _overlaps_any(tx, tz, _road_aabbs_xz)
+				rec["is_shore"] = _overlaps_any(tx, tz, _shore_aabbs_xz)
+				rec["spatial_feature_revision"] = _spatial_feature_revision
+			var res_rec: Dictionary = resident_tiles[tkey] if resident_tiles.has(tkey) else {}
 			rec["distance_m"] = dist_m
-			rec["target_voxel_size_m"] = target_voxel_m
+			rec["target_voxel_size_m"] = target_voxel_size_for_distance(dist_m, _quality_tier)
 			rec["in_focus_band"] = (dist_m <= FOCUS_BAND_RADIUS_M)
-			rec["is_hero"] = is_hero
-			rec["is_seating"] = is_seating
-			rec["is_road"] = is_road
-			rec["is_shore"] = is_shore
-			rec["priority"] = float(prio_info["priority"])
-			rec["e_px"] = float(prio_info["e_px"])
-			rec["frustum_weight"] = float(prio_info["frustum_weight"])
+			_score_candidate(rec, res_rec, view_forward, cos_cone)
 
 			# Reconcile state with authoritative resident & staging tables
 			var is_refined_staging: bool = false
@@ -572,8 +567,7 @@ func sync_candidate_window(
 
 	# Prune candidates outside active near-field window
 	var stale_keys: Array[String] = []
-	for k_v: Variant in _candidates.keys():
-		var k: String = str(k_v)
+	for k: String in _candidates:
 		if not active_keys.has(k):
 			stale_keys.append(k)
 	for k: String in stale_keys:
@@ -591,11 +585,11 @@ func compute_budget_state(
 	resident_tiles: Dictionary,
 	staging_tiles: Dictionary,
 	total_tris: int,
-	pending_base_tiles: int
+	pending_base_tiles: int,
+	include_refined_delta: bool = true
 ) -> Dictionary:
 	var staged_net_delta: int = 0
-	for sk_v: Variant in staging_tiles.keys():
-		var sk: String = str(sk_v)
+	for sk: String in staging_tiles:
 		var job: Dictionary = staging_tiles[sk] as Dictionary
 		var new_tris: int = int(job.get("triangle_count", 0))
 		var old_tris: int = 0
@@ -607,16 +601,7 @@ func compute_budget_state(
 	var projected_total: int = maxi(0, total_tris) + staged_net_delta + reserved_base_tris
 	var remaining_global: int = maxi(0, _total_tri_budget - projected_total)
 
-	var net_refined_delta: int = 0
-	for tkey_v: Variant in resident_tiles.keys():
-		var tkey: String = str(tkey_v)
-		var rec: Dictionary = resident_tiles[tkey] as Dictionary
-		if bool(rec.get("refined", false)):
-			var cur_t: int = int(rec.get("triangle_count", 0))
-			var base_t: int = int(_base_tris_before_refine.get(tkey, cur_t))
-			net_refined_delta += cur_t - base_t
-
-	return {
+	var result: Dictionary = {
 		"total_budget_tris": _total_tri_budget,
 		"tile_budget_tris": _tile_tri_budget,
 		"resident_tris": maxi(0, total_tris),
@@ -624,8 +609,17 @@ func compute_budget_state(
 		"reserved_base_tris": reserved_base_tris,
 		"projected_total_tris": projected_total,
 		"remaining_global_tris": remaining_global,
-		"net_refined_delta_tris": net_refined_delta,
 	}
+	if include_refined_delta:
+		var net_refined_delta: int = 0
+		for tkey: String in resident_tiles:
+			var rec: Dictionary = resident_tiles[tkey]
+			if bool(rec.get("refined", false)):
+				var cur_t: int = int(rec.get("triangle_count", 0))
+				var base_t: int = int(_base_tris_before_refine.get(tkey, cur_t))
+				net_refined_delta += cur_t - base_t
+		result["net_refined_delta_tris"] = net_refined_delta
+	return result
 
 
 func compute_tile_budget(
@@ -662,10 +656,10 @@ func compute_tile_budget(
 			var my_w: float = _candidate_budget_weight(cand_rec)
 			var total_w: float = 0.0
 			var pending_n: int = 0
-			for k_v: Variant in _candidates.keys():
-				var rec: Dictionary = _candidates[str(k_v)] as Dictionary
+			for key: String in _candidates:
+				var rec: Dictionary = _candidates[key]
 				var st: String = str(rec.get("state", ""))
-				if str(k_v) == tkey or st == STATE_PENDING or st == STATE_COOLDOWN or st == STATE_AWAITING_BASE:
+				if key == tkey or st == STATE_PENDING or st == STATE_COOLDOWN or st == STATE_AWAITING_BASE:
 					total_w += _candidate_budget_weight(rec)
 					pending_n += 1
 			if pending_n > 1 and total_w > my_w:
@@ -744,7 +738,8 @@ func advance_cooldowns() -> void:
 
 func pick_next_candidate(
 	resident_tiles: Dictionary,
-	staging_tiles: Dictionary
+	staging_tiles: Dictionary,
+	record_selection: bool = true
 ) -> Dictionary:
 	if not _enabled or not _has_focus:
 		return {"ok": false}
@@ -764,8 +759,11 @@ func pick_next_candidate(
 			and int(res_rec.get("revision", -1)) == _revision
 			and str(res_rec.get("quality_tier", "")) == _quality_tier
 		):
-			rec["state"] = STATE_REFINED
+			if record_selection:
+				rec["state"] = STATE_REFINED
 			continue
+		if not record_selection:
+			rec = rec.duplicate()
 		rec["old_tile_tris"] = int(res_rec.get("triangle_count", 0))
 		if int(rec.get("attempts", 0)) == 0:
 			fresh_list.append(rec)
@@ -792,12 +790,19 @@ func pick_next_candidate(
 	# Anti-starvation guard: never pick the exact same failed key back-to-back if another candidate exists
 	if not _last_failed_key.is_empty() and str(chosen.get("key", "")) == _last_failed_key and pool.size() > 1:
 		chosen = pool[1]
-	if not _last_failed_key.is_empty() and str(chosen.get("key", "")) == _last_failed_key and not fresh_list.is_empty():
+	if record_selection and not _last_failed_key.is_empty() and str(chosen.get("key", "")) == _last_failed_key and not fresh_list.is_empty():
 		_starvation_events += 1
 
 	var out: Dictionary = chosen.duplicate(false)
 	out["ok"] = true
 	return out
+
+
+func is_pending_candidate(tkey: String, target_voxel_size_m: float) -> bool:
+	if not _candidates.has(tkey):
+		return false
+	var rec: Dictionary = _candidates[tkey]
+	return rec["state"] == STATE_PENDING and is_equal_approx(rec["target_voxel_size_m"], target_voxel_size_m)
 
 
 func record_attempt_result(tkey: String, outcome: Dictionary) -> void:
@@ -920,8 +925,8 @@ func get_refinement_pending_count() -> int:
 	if not _enabled or not _has_focus:
 		return 0
 	var count: int = 0
-	for rec_v: Variant in _candidates.values():
-		var st: String = str((rec_v as Dictionary).get("state", ""))
+	for key: String in _candidates:
+		var st: String = _candidates[key]["state"]
 		if st == STATE_PENDING or st == STATE_COOLDOWN or st == STATE_STAGING:
 			count += 1
 	return count
@@ -1060,9 +1065,11 @@ func build_visual_readiness(snapshot: Dictionary) -> Dictionary:
 				finest_voxel = rv
 
 	var ref_ready: bool = true
+	var worker_pending: bool = bool(snapshot.get("refinement_worker_pending", false))
 	if active and _enabled:
 		ref_ready = (
 			not focus_unpumped
+			and not worker_pending
 			and pending_cands == 0
 			and awaiting_base_cands == 0
 			and in_progress_cands == 0
@@ -1110,6 +1117,8 @@ func build_visual_readiness(snapshot: Dictionary) -> Dictionary:
 		"pending_candidates": pending_cands,
 		"awaiting_base_tile": awaiting_base_cands,
 		"in_progress_candidates": in_progress_cands,
+		"worker_pending": worker_pending,
+		"worker_results_accepted": int(snapshot.get("refinement_worker_results_accepted", 0)),
 		"refined_tiles": refined_window_cands,
 		"refined_tiles_total": refined_global_total,
 		"finest_voxel_size_m": finest_voxel,
@@ -1174,7 +1183,13 @@ func build_visual_readiness(snapshot: Dictionary) -> Dictionary:
 	var fol_missing: int = int(fol_in.get("missing_habitat_tiles", 0))
 	var fol_dirty: int = int(fol_in.get("dirty_reground_tiles", 0))
 	var fol_evicting: int = int(fol_in.get("pending_evictions", 0))
-	var fol_ready: bool = not active or not fol_cfg or (fol_missing == 0 and fol_dirty == 0 and fol_evicting == 0 and not focus_unpumped)
+	var fol_worker_pending: bool = bool(fol_in.get("worker_pending", false))
+	var fol_install_pending: bool = bool(fol_in.get("install_pending", false))
+	var fol_render_pending: bool = bool(fol_in.get("render_pending", false))
+	var fol_ready: bool = not active or not fol_cfg or (
+		fol_missing == 0 and fol_dirty == 0 and fol_evicting == 0
+		and not fol_worker_pending and not fol_install_pending and not fol_render_pending and not focus_unpumped
+	)
 	var fol_section: Dictionary = {
 		"ready": fol_ready,
 		"configured": fol_cfg,
@@ -1184,6 +1199,10 @@ func build_visual_readiness(snapshot: Dictionary) -> Dictionary:
 		"dirty_reground_tiles": fol_dirty,
 		"pending_evictions": fol_evicting,
 		"stable_frames": int(fol_in.get("stable_frames", 0)),
+		"worker_pending": fol_worker_pending,
+		"install_pending": fol_install_pending,
+		"render_pending": fol_render_pending,
+		"worker_results_accepted": int(fol_in.get("worker_results_accepted", 0)),
 	}
 
 	# 6. Horizon stability
@@ -1347,15 +1366,11 @@ func _candidate_budget_weight(rec: Dictionary) -> float:
 
 
 func _score_candidate(
-	tx: int,
-	tz: int,
-	distance_m: float,
-	is_hero: bool,
-	is_seating: bool,
-	is_road: bool,
-	is_shore: bool,
-	res_rec: Dictionary
-) -> Dictionary:
+	rec: Dictionary,
+	res_rec: Dictionary,
+	view_forward: Vector2,
+	cos_cone: float
+) -> void:
 	# Estimate local relief delta_h from resident mesh vertical extent & feature salience
 	var delta_h_m: float = 0.35
 	if not res_rec.is_empty():
@@ -1372,33 +1387,27 @@ func _score_candidate(
 		if col_tris > 2500:
 			delta_h_m = maxf(delta_h_m, 1.1)
 
+	var distance_m: float = rec["distance_m"]
 	var e_px: float = (_focal_y_px * delta_h_m) / maxf(distance_m, 1.0)
-	var c_edge: float = 1.0 if is_hero else 0.0
-	var c_contact: float = 1.0 if is_seating else 0.0
-	var c_road: float = 1.0 if is_road else 0.0
-	var c_shore: float = 1.0 if is_shore else 0.0
+	var c_edge: float = 1.0 if rec["is_hero"] else 0.0
+	var c_contact: float = 1.0 if rec["is_seating"] else 0.0
+	var c_road: float = 1.0 if rec["is_road"] else 0.0
+	var c_shore: float = 1.0 if rec["is_shore"] else 0.0
 	var context_mult: float = 1.0 + 2.0 * c_edge + 1.5 * c_contact + c_road + c_shore
 
 	# Frustum weighting: favor tiles visible ahead of camera while keeping underfoot highest
-	var tile_center_xz := Vector2((float(tx) + 0.5) * CHUNK_SIZE_M, (float(tz) + 0.5) * CHUNK_SIZE_M)
+	var tile_center_xz := Vector2((float(rec["tile_x"]) + 0.5) * CHUNK_SIZE_M, (float(rec["tile_z"]) + 0.5) * CHUNK_SIZE_M)
 	var focus_xz := Vector2(_focus_pos.x, _focus_pos.z)
 	var to_tile_xz: Vector2 = tile_center_xz - focus_xz
 	var frustum_w: float = 1.0
 	if distance_m <= FOCUS_BAND_RADIUS_M:
 		frustum_w = 1.65
-	elif to_tile_xz.length_squared() > 1.0:
-		var fwd_xz := Vector2(_camera_forward.x, _camera_forward.z)
-		if fwd_xz.length_squared() > 1e-4:
-			var dot_val: float = fwd_xz.normalized().dot(to_tile_xz.normalized())
-			var aspect: float = float(maxi(16, _viewport_size.x)) / float(maxi(16, _viewport_size.y))
-			var half_fov_x: float = atan(tan(deg_to_rad(_fov_y_deg * 0.5)) * aspect)
-			var cos_cone: float = cos(minf(half_fov_x + deg_to_rad(18.0), PI * 0.48))
-			if dot_val >= cos_cone:
-				frustum_w = 1.45
-			elif dot_val >= 0.0:
-				frustum_w = 1.0
-			else:
-				frustum_w = 0.55
+	elif to_tile_xz.length_squared() > 1.0 and view_forward != Vector2.ZERO:
+		var dot_val: float = view_forward.dot(to_tile_xz.normalized())
+		if dot_val >= cos_cone:
+			frustum_w = 1.45
+		elif dot_val < 0.0:
+			frustum_w = 0.55
 
 	var band_boost: float = 1.0
 	if distance_m <= FOCUS_BAND_RADIUS_M:
@@ -1406,9 +1415,6 @@ func _score_candidate(
 	elif distance_m <= NEAR_BAND_RADIUS_M:
 		band_boost = 1.35
 
-	var prio: float = e_px * context_mult * frustum_w * band_boost
-	return {
-		"priority": prio,
-		"e_px": e_px,
-		"frustum_weight": frustum_w,
-	}
+	rec["priority"] = e_px * context_mult * frustum_w * band_boost
+	rec["e_px"] = e_px
+	rec["frustum_weight"] = frustum_w

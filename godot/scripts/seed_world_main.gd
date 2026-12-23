@@ -307,6 +307,9 @@ var _room_stream: RoomStream = null
 var _prop_dresser_v7_active: bool = false
 var _prop_dresser_capital_summary: Dictionary = {}
 var _prop_viewer_accum_s: float = 0.0
+var _wilderness_retry_s := 0.0
+var _pending_accent_key: Array = []
+var _pending_accents: Array[Dictionary] = []
 var _prop_viewer_last_pos: Vector3 = Vector3(1e9, 1e9, 1e9)
 var _surface_loot_chests_root: Node3D = null
 var _surface_loot_chest_records: Array[Dictionary] = []
@@ -489,6 +492,8 @@ var _is_headless: bool = false
 var _world_paused: bool = false
 var _cursor_locked: bool = false
 var _active_hotbar_slot: int = 1
+const HuntRuntime = preload("res://scripts/seed_hunt_runtime.gd")
+var _hunt: HuntRuntime
 var _mana: float = 100.0
 var _max_mana: float = 100.0
 var _spell_cast_id: int = 100
@@ -500,6 +505,8 @@ var _loaded_glb_count: int = 0
 var _cleaned_up: bool = false
 
 var _inventory: Dictionary = {
+	"arrow": 36,
+	"bolt": 18,
 	"copper": 35,
 	"flour_sacks": 0,
 	"flour": 0,
@@ -668,6 +675,10 @@ func _ready() -> void:
 	_wire_player_and_hud()
 	_init_v04_subsystems()
 	_finalize_character_v2_boot()
+	_hunt = HuntRuntime.new()
+	_hunt.name = "HuntRuntime"
+	add_child(_hunt)
+	_hunt.bind(self)
 	_refresh_interaction_magnet_pool()
 	if is_instance_valid(hud):
 		hud.bind_event_sources(self)
@@ -747,6 +758,9 @@ func cleanup() -> void:
 			_combat_ecology_loop.call("detach_and_cleanup")
 	_combat_ecology_loop = null
 	_using_v04_combat_ecology = false
+	if is_instance_valid(_hunt):
+		_hunt.free()
+		_hunt = null
 
 	if _wardrobe_1p_sync != null and is_instance_valid(_wardrobe_1p_sync):
 		if _wardrobe_1p_sync.has_method("detach_from_world"):
@@ -2073,7 +2087,7 @@ func _init_shared_rust_relief_context_v5() -> bool:
 	if not _world_gen_node.has_method("configure_relief_v5"):
 		return false
 
-	var cfg_v: Variant = _world_gen_node.call("configure_relief_v5", _world_seed, _v5_plan_json, {"worker_threads": 2})
+	var cfg_v: Variant = _world_gen_node.call("configure_relief_v5", _world_seed, _v5_plan_json, {"worker_threads": clampi(OS.get_processor_count() / 2, 2, 4)})
 	if not (cfg_v is Dictionary) or not bool((cfg_v as Dictionary).get("ok", false)):
 		push_warning("SeedWorldMain: SeedWorldGenNode.configure_relief_v5 failed: %s" % str(cfg_v))
 		return false
@@ -3339,6 +3353,9 @@ func _hydrate_player_voxel_avatar() -> void:
 		if custom_hs >= 0.72 and custom_hs <= 1.25:
 			target_eye_scale = clampf(custom_hs, 0.72, 1.18)
 	player.set_avatar_eye_height_scale(target_eye_scale)
+	if is_instance_valid(_hunt):
+		_hunt.refit()
+		_hunt.sync_slot()
 	if player.has_method("_sync_avatar_shadow_mode"):
 		player.call("_sync_avatar_shadow_mode")
 
@@ -4166,6 +4183,12 @@ func _disconnect_signals() -> void:
 func _input(event: InputEvent) -> void:
 	if _cleaned_up or not _player_input_enabled:
 		return
+	if is_instance_valid(_hunt) and _hunt.workshop.is_open():
+		var editing := get_viewport().gui_get_focus_owner() is LineEdit
+		if event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode == KEY_ESCAPE or (event.physical_keycode == KEY_B and not editing)):
+			_hunt.toggle()
+			get_viewport().set_input_as_handled()
+		return
 
 	if event is InputEventMouseMotion and _cursor_locked and player != null and not player.is_ui_focused():
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
@@ -4182,6 +4205,15 @@ func _input(event: InputEvent) -> void:
 
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
+		# Let Controls receive button-up events. Opening a modal cancels any
+		# weapon draw/guard, so those releases no longer belong to combat.
+		if not mb.pressed and is_instance_valid(_hunt) and _hunt.active() and mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+			if hud != null and (hud.is_panel_open() or hud.is_npc_dialogue_open()):
+				return
+			_hunt.action("primary_release" if mb.button_index == MOUSE_BUTTON_LEFT else "alternate_release")
+			if _cursor_locked:
+				get_viewport().set_input_as_handled()
+			return
 		if mb.pressed and (hud == null or (not hud.is_panel_open() and not hud.is_npc_dialogue_open())):
 			if not _cursor_locked and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and hud != null and hud.is_world_hud_pointer_control(mb.position):
 				return
@@ -4231,6 +4263,11 @@ func _handle_key_shortcut(keycode: Key) -> bool:
 			return false
 
 	match keycode:
+		KEY_B:
+			if hud != null and hud.is_panel_open():
+				hud.close_panels()
+			_hunt.toggle()
+			return true
 		KEY_F1:
 			if hud != null:
 				hud.toggle_panel("help")
@@ -4358,7 +4395,9 @@ func _handle_key_shortcut(keycode: Key) -> bool:
 				toggle_combat_lock_on()
 			return true
 		KEY_R:
-			if _active_hotbar_slot == 2:
+			if _hunt.is_crossbow():
+				_hunt.action("reload")
+			elif _active_hotbar_slot == 2:
 				trigger_alternate_action()
 			else:
 				toggle_combat_lock_on()
@@ -4370,6 +4409,8 @@ func _handle_key_shortcut(keycode: Key) -> bool:
 
 
 func _set_cursor_locked(locked: bool) -> void:
+	if not locked and _cursor_locked and is_instance_valid(_hunt) and _hunt.active():
+		_hunt.action("cancel")
 	_cursor_locked = locked
 	if not _is_headless:
 		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED if _cursor_locked else Input.MOUSE_MODE_VISIBLE)
@@ -4380,6 +4421,8 @@ func _set_cursor_locked(locked: bool) -> void:
 func _physics_process(delta: float) -> void:
 	if _cleaned_up or _world_paused:
 		return
+	if is_instance_valid(_combat_ecology_loop):
+		_combat_ecology_loop.call("step_weapon_actions", delta)
 
 	# 1. Step single authoritative SeedRuntimeNode
 	var dt_ms: int = maxi(1, int(round(delta * 1000.0)))
@@ -4745,6 +4788,8 @@ func _step_hero_animation_and_cloth(delta: float) -> void:
 				"variant_seed": 1,
 			}, 0.14)
 		_hero_animator.step_animation(delta)
+	if is_instance_valid(_wardrobe_1p_sync):
+		_wardrobe_1p_sync.call("step_catalog_action", delta)
 
 	if _hero_wearable_fitter != null and is_instance_valid(_hero_wearable_fitter):
 		var wind_vec := Vector3(0.6, 0.0, -0.8) if str(WEATHER_MODES[_weather_index]["id"]) == "clear" else Vector3(2.4, 0.0, -1.6)
@@ -4773,7 +4818,9 @@ func _is_alpine_sky_position(pos: Vector3) -> bool:
 		return false
 	var cell := Vector2i(floori(pos.x / 16.0), floori(pos.z / 16.0))
 	if cell != _sky_biome_cell:
-		var sample := _sample_wilderness_point((cell.x + 0.5) * 16.0, (cell.y + 0.5) * 16.0)
+		var sample := _sample_wilderness_point((cell.x + 0.5) * 16.0, (cell.y + 0.5) * 16.0, true)
+		if sample.get("pending", false):
+			return _sky_biome_alpine
 		_sky_biome_cell = cell
 		_sky_biome_alpine = bool(sample.get("ok", false)) and not bool(sample.get("in_capital_bounds", true)) and sample.get("biome_id") == "alpine_snowpeak"
 	return _sky_biome_alpine
@@ -4811,7 +4858,7 @@ func _step_v02_subsystems(delta: float, day_phase: float) -> void:
 					_vessel_wind_rig.call("set_initial_state", clamped, Vector3.ZERO, turn_hdg)
 
 	if _subsystem_hub != null and is_instance_valid(_subsystem_hub) and _subsystem_hub.has_method("step_all"):
-		_subsystem_hub.call("step_all", delta, day_phase * 24.0, w_id)
+		_subsystem_hub.call("step_all", delta, day_phase * 24.0, w_id, false)
 
 
 func _update_night_glow(day_phase: float) -> void:
@@ -4871,7 +4918,9 @@ func _step_track_a3_and_fallback_creatures(delta: float) -> void:
 					_terrain_streamer.call("set_relief_quality_tier", _quality_tier)
 				_sync_live_visual_focus_from_player(moved_far)
 				if moved_far or has_pending_visual_work():
-					pump_visual_work(2.0)
+					# The queue reserves 38% of this slice for closing the
+					# transaction. Keep interactive terrain commits below 2 ms.
+					pump_visual_work(2.5)
 					_last_terrain_stream_pos = p_pos_t
 					_last_terrain_tier = _quality_tier
 			elif _v5_relief_active and _terrain_streamer.has_method("stream_relief_around"):
@@ -5666,13 +5715,18 @@ func _eat_travel_ration() -> bool:
 
 
 func select_hotbar_slot(slot_index: int) -> int:
+	if slot_index != 1 and is_instance_valid(_hunt) and _hunt.active():
+		_hunt.action("cancel")
 	_active_hotbar_slot = clampi(slot_index, 1, 8)
 	_play_sfx("ui_click")
-	if player != null and player.has_method("set_viewmodel_slot"):
+	if player != null and player.has_method("set_viewmodel_slot") and not (is_instance_valid(_hunt) and _hunt.active()):
 		player.set_viewmodel_slot(_active_hotbar_slot)
+	var catalog_name := _hunt.sync_slot() if is_instance_valid(_hunt) else ""
 	if hud != null:
-		hud.set_active_hotbar_slot(_active_hotbar_slot)
+		hud.set_active_hotbar_slot(_active_hotbar_slot, false)
 		var slot_names: Array[String] = ["晨曦长剑", "橡木水桶", "涌泉水术", "烬焰火术", "精铁矿镐", "热麦饼干粮", "烬火提灯", "王城舆图"]
+		if not catalog_name.is_empty():
+			slot_names[0] = catalog_name
 		hud.show_toast("已切换至 [%d] %s" % [_active_hotbar_slot, slot_names[_active_hotbar_slot - 1]], 1.2)
 		if _active_hotbar_slot == 8:
 			hud.open_panel("map")
@@ -5680,6 +5734,8 @@ func select_hotbar_slot(slot_index: int) -> int:
 
 
 func trigger_primary_action() -> Dictionary:
+	if is_instance_valid(_hunt) and _hunt.active():
+		return _hunt.action("primary_press")
 	# If in attack recovery frames, buffer the attack cleanly (0.14s zero-lag input buffer!)
 	if player != null and player.is_in_attack_recovery() and _active_hotbar_slot != 2:
 		player.buffer_input_action("attack")
@@ -5814,6 +5870,8 @@ func _submit_canonical_melee_attack(base_dmg: float, did_hit: bool) -> void:
 
 
 func trigger_alternate_action() -> Dictionary:
+	if is_instance_valid(_hunt) and _hunt.active():
+		return _hunt.action("alternate_press")
 	var origin: Vector3 = player.get_muzzle_origin() if player != null else global_position
 	var forward: Vector3 = _get_player_forward()
 	match _active_hotbar_slot:
@@ -6207,6 +6265,8 @@ func _color_for_element(element: String) -> Color:
 func _handle_interact_key() -> void:
 	if player != null and player.is_in_hit_stop():
 		player.buffer_input_action("interact")
+		return
+	if player != null and is_instance_valid(_hunt) and _hunt.workshop.pickup_near(player.global_position):
 		return
 	if _using_v04_vessel_helm and _vessel_helm_ctrl != null and is_instance_valid(_vessel_helm_ctrl):
 		if (_vessel_helm_ctrl.has_method("is_at_helm") and bool(_vessel_helm_ctrl.call("is_at_helm"))) or (_vessel_helm_ctrl.has_method("can_board") and bool(_vessel_helm_ctrl.call("can_board"))):
@@ -7079,6 +7139,8 @@ func quick_save(custom_path: String = "") -> Dictionary:
 			"mill_state_digest": str(_runtime_node.call("mill_get_digest")) if (_runtime_node != null and is_instance_valid(_runtime_node) and _runtime_node.has_method("mill_get_digest")) else "",
 		},
 		"inventory": _inventory.duplicate(true),
+		"trophies": _hunt.workshop.save_state(),
+		"hunt_contract": _hunt.contracts.save_state(),
 		"weapon_bonus_pct": _weapon_bonus_pct,
 		"quests": _quests.duplicate(true),
 		"brazier_states": brazier_states,
@@ -7164,6 +7226,7 @@ func quick_load(custom_path: String = "") -> Dictionary:
 		return _make_rollback_failure(fail_reason, fail_detail, target_path)
 
 	# Phase 2: COMMIT VALIDATED CANDIDATE TO LIVE WORLD
+	_hunt.workshop.close_panel()
 	if hud != null:
 		hud.close_npc_dialogue()
 		hud.close_station_workshop()
@@ -7292,6 +7355,9 @@ func quick_load(custom_path: String = "") -> Dictionary:
 			_wardrobe_1p_sync.call("apply_appearance_recipe_v2", _hero_appearance_recipe_v2, false)
 
 	var saved_ce_v: Variant = env.get("combat_ecology_snapshot", null)
+	var hunt_result := _hunt.contracts.restore_state(env.get("hunt_contract", {}))
+	if not hunt_result.get("ok", false):
+		return hunt_result
 	if saved_ce_v is Dictionary and not (saved_ce_v as Dictionary).is_empty() and _using_v04_combat_ecology and _combat_ecology_loop != null and is_instance_valid(_combat_ecology_loop) and _combat_ecology_loop.has_method("import_snapshot"):
 		_combat_ecology_loop.call("import_snapshot", saved_ce_v as Dictionary)
 		_sync_restored_combat_weapon_to_hero()
@@ -7359,6 +7425,8 @@ func quick_load(custom_path: String = "") -> Dictionary:
 	var inv_val: Variant = env.get("inventory", null)
 	if inv_val is Dictionary:
 		_inventory = (inv_val as Dictionary).duplicate(true)
+		_inventory.merge({"arrow": 36, "bolt": 18}, false)
+	_hunt.restored(env.get("trophies", {}), target_seed)
 	if not _last_rust_mill_state.is_empty() and _last_rust_mill_state.has("flour_sacks"):
 		var auth_sacks_r: int = int(_last_rust_mill_state.get("flour_sacks", 0))
 		_inventory["flour_sacks"] = auth_sacks_r
@@ -7664,6 +7732,13 @@ func _validate_save_candidate(env: Dictionary) -> Dictionary:
 	var target_seed: int = int(env.get("world_seed", _world_seed))
 	if target_seed <= 0:
 		return {"ok": false, "reason": "invalid_world_seed", "error": "world_seed must be positive"}
+	var hunt_check := _hunt.contracts.validate_combat_snapshot(env.get("hunt_contract", {}), env.get("combat_ecology_snapshot", {}))
+	if not hunt_check.get("ok", false):
+		return hunt_check
+	if env.has("trophies"):
+		var trophy_check := _hunt.workshop.validate_state(env.trophies, target_seed)
+		if not trophy_check.get("ok", false):
+			return trophy_check
 
 	# 4. Validate player position bounds if present
 	var p_raw: Variant = env.get("player", null)
@@ -7905,7 +7980,7 @@ func _replay_v5_relief_edits_clean(validated_edits: Array, force_reconfigure: bo
 	_terrain_edit_revision = 0
 	var reconfigured_wg: bool = false
 	if need_reconfigure and _world_gen_node.has_method("configure_relief_v5") and not _v5_plan_json.is_empty():
-		var cfg_v: Variant = _world_gen_node.call("configure_relief_v5", _world_seed, _v5_plan_json, {"worker_threads": 2})
+		var cfg_v: Variant = _world_gen_node.call("configure_relief_v5", _world_seed, _v5_plan_json, {"worker_threads": clampi(OS.get_processor_count() / 2, 2, 4)})
 		if cfg_v is Dictionary and bool((cfg_v as Dictionary).get("ok", false)):
 			reconfigured_wg = true
 			var rev_d: Dictionary = (cfg_v as Dictionary).get("revision", {}) as Dictionary
@@ -8416,7 +8491,7 @@ func _solve_capital_site_v7() -> bool:
 	var sol_v: Variant = _world_gen_node.call(
 		"solve_capital_site_v7",
 		comp_json,
-		{"seed": _world_seed, "worker_threads": 2, "strict_all_building_seats": true}
+		{"seed": _world_seed, "worker_threads": clampi(OS.get_processor_count() / 2, 2, 4), "strict_all_building_seats": true}
 	)
 	if not (sol_v is Dictionary) or not bool((sol_v as Dictionary).get("ok", false)):
 		push_warning("SeedWorldMain: solve_capital_site_v7 failed: %s" % str(sol_v))
@@ -8868,7 +8943,7 @@ func request_visual_focus(
 	if _terrain_streamer != null and is_instance_valid(_terrain_streamer) and _terrain_streamer.has_method("request_visual_focus"):
 		_terrain_streamer.call("request_visual_focus", _v7_last_focus_xform, _v7_last_focus_fov_deg, _v7_last_focus_vp_size)
 	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime) and _city_composition_runtime.is_mounted():
-		_city_composition_runtime.update_district_culling_and_hlod(_v7_last_focus_xform.origin, _quality_tier)
+		_city_composition_runtime.update_district_culling_and_hlod(_v7_last_focus_xform.origin, _quality_tier, false)
 
 
 func has_pending_visual_work() -> bool:
@@ -8895,7 +8970,7 @@ func pump_visual_work(max_commit_ms: float = 2.0) -> Dictionary:
 			"site_revision": _v7_site_revision_id,
 		}
 	var out_v: Variant = _terrain_streamer.call("pump_visual_work", max_commit_ms)
-	var out: Dictionary = (out_v as Dictionary).duplicate(true) if (out_v is Dictionary) else {"ok": false}
+	var out: Dictionary = out_v if out_v is Dictionary else {"ok": false}
 	if _city_composition_runtime != null and is_instance_valid(_city_composition_runtime):
 		var vb: SeedVisualBudget = _city_composition_runtime.get_visual_budget()
 		if vb != null:
@@ -9503,6 +9578,10 @@ func _restore_runtime_snapshot(snap_str: String) -> bool:
 func _query_runtime_state() -> Dictionary:
 	if _runtime_node == null or not is_instance_valid(_runtime_node):
 		return {"tick": _sim_tick_fallback, "rev": _cmd_seq, "fallback": true}
+	# The visual loop only consumes tick/revision and the live clock/weather
+	# supplied by the caller. Avoid serializing inventories, quests and traces.
+	if _runtime_node.has_method("get_revision") and _runtime_node.has_method("get_tick"):
+		return {"tick": get_sim_tick(), "rev": int(_runtime_node.call("get_revision"))}
 	var raw: String = ""
 	if _runtime_node.has_method("get_world_state_json"):
 		raw = str(_runtime_node.call("get_world_state_json"))
@@ -9652,6 +9731,8 @@ func _on_player_status_changed(hp: float, max_hp: float, stamina: float, max_sta
 
 
 func _on_hud_modal_changed(is_open: bool, _panel_name: String) -> void:
+	if is_open and is_instance_valid(_hunt) and _hunt.active():
+		_hunt.action("cancel")
 	if not is_open and _panel_name == "dialogue" and is_instance_valid(_conversation_camera):
 		_conversation_camera.end()
 	if is_open and _panel_name in ["inventory", "character"]:
@@ -11417,6 +11498,8 @@ func swap_combat_weapon(weapon_spec: Dictionary) -> Dictionary:
 		_wardrobe_1p_sync
 	) as Dictionary
 	if bool(res.get("ok", false)):
+		if is_instance_valid(_hunt):
+			_hunt.sync_slot()
 		if player != null and player.has_method("_sync_avatar_shadow_mode"):
 			player.call("_sync_avatar_shadow_mode")
 		_sync_hero_record_to_adapter_and_hub()
@@ -11455,6 +11538,8 @@ func _sync_restored_combat_weapon_to_hero() -> void:
 # ---- Flow 7: First-Person <-> Third-Person Camera / Body Visibility Switching ----
 
 func _on_player_perspective_changed(is_fp: bool, _preset_name: String, _fov_deg: float) -> void:
+	if is_instance_valid(_hunt):
+		_hunt.perspective(is_fp)
 	_sync_character_v2_perspective_visibility(is_fp)
 
 
@@ -11986,6 +12071,7 @@ class LiveWorldBearingProvider extends RefCounted:
 	var world_stream: Node = null
 	var terrain_streamer: Node = null
 	var capital_mode: bool = true
+	var streamed := false
 
 	func query_bearing_v7(probes: Array) -> Dictionary:
 		var out_results: Array = []
@@ -12035,7 +12121,9 @@ class LiveWorldBearingProvider extends RefCounted:
 
 			if not found_ground and terrain_streamer != null and is_instance_valid(terrain_streamer):
 				if terrain_streamer.has_method("sample_wilderness_biome_and_ground"):
-					var wb: Dictionary = terrain_streamer.call("sample_wilderness_biome_and_ground", Vector3(px, hint_y, pz)) as Dictionary
+					var wb: Dictionary = terrain_streamer.call("sample_wilderness_biome_and_ground", Vector3(px, hint_y, pz), streamed) as Dictionary
+					if wb.get("pending", false):
+						return {"ok": false, "pending": true}
 					if bool(wb.get("ok", false)):
 						var wy: float = float(wb.get("height_m", hint_y))
 						if is_finite(wy):
@@ -12111,6 +12199,9 @@ func _cleanup_prop_dresser_and_wilderness() -> void:
 	_prop_dresser_v7_active = false
 	_prop_dresser_capital_summary.clear()
 	_prop_viewer_accum_s = 0.0
+	_wilderness_retry_s = 0.0
+	_pending_accent_key.clear()
+	_pending_accents.clear()
 	_prop_viewer_last_pos = Vector3(1e9, 1e9, 1e9)
 
 	if _surface_loot_chests_root != null and is_instance_valid(_surface_loot_chests_root):
@@ -12296,6 +12387,12 @@ func _step_prop_dresser_and_wilderness(delta: float) -> void:
 	_prop_viewer_accum_s += maxf(delta, 0.0)
 	var moved_far: bool = p_pos.distance_squared_to(_prop_viewer_last_pos) >= (PROP_VIEWER_MOVE_M * PROP_VIEWER_MOVE_M)
 	if _prop_viewer_accum_s < PROP_VIEWER_THROTTLE_S and not moved_far:
+		# Loading a reservation, footing and prototype can span many worker
+		# replies. Resume only the pending chunk, without repeating city LOD work.
+		if _wilderness_retry_s > 0.0:
+			_wilderness_retry_s -= maxf(delta, 0.0)
+			if _wilderness_retry_s <= 0.0:
+				update_wilderness_chunk_dressing(p_pos, 1)
 		return
 	_prop_viewer_accum_s = 0.0
 	_prop_viewer_last_pos = p_pos
@@ -12422,10 +12519,10 @@ func _wilderness_ground(wx: float, wz: float) -> Dictionary:
 	return sample
 
 
-func _sample_wilderness_point(wx: float, wz: float) -> Dictionary:
+func _sample_wilderness_point(wx: float, wz: float, streamed: bool = false) -> Dictionary:
 	if _terrain_streamer != null and is_instance_valid(_terrain_streamer):
 		if _terrain_streamer.has_method("sample_wilderness_biome_and_ground"):
-			return _terrain_streamer.call("sample_wilderness_biome_and_ground", Vector3(wx, 0.0, wz)) as Dictionary
+			return _terrain_streamer.call("sample_wilderness_biome_and_ground", Vector3(wx, 0.0, wz), streamed) as Dictionary
 		if _terrain_streamer.has_method("sample_biome_and_height"):
 			return _terrain_streamer.call("sample_biome_and_height", Vector3(wx, 0.0, wz)) as Dictionary
 	return {
@@ -12485,6 +12582,7 @@ func update_wilderness_chunk_dressing(viewer_pos: Vector3, max_new_chunks: int =
 	var dio_clearings: Array = []
 	var masks_built: bool = false
 	var budget: int = maxi(1, max_new_chunks)
+	_wilderness_retry_s = 0.0
 
 	for cand: Vector3i in candidates:
 		if hydrated_now.size() >= budget:
@@ -12502,7 +12600,10 @@ func update_wilderness_chunk_dressing(viewer_pos: Vector3, max_new_chunks: int =
 			cap_masks_arr = _build_wilderness_capital_mask_arrays()
 			dio_clearings = _build_wilderness_diorama_clearings()
 			masks_built = true
-		var h_res: Dictionary = _hydrate_single_wilderness_chunk(cx, cz, center_x, center_z, cap_masks_arr, dio_clearings, viewer_pos)
+		var h_res: Dictionary = _hydrate_single_wilderness_chunk(cx, cz, center_x, center_z, cap_masks_arr, dio_clearings, viewer_pos, budget == 1)
+		if h_res.get("pending", false):
+			_wilderness_retry_s = 0.065
+			break
 		if bool(h_res.get("ok", false)):
 			hydrated_now.append(ckey)
 
@@ -12547,13 +12648,32 @@ func _hydrate_single_wilderness_chunk(
 	center_z: float,
 	cap_masks_arr: Array,
 	dio_clearings: Array,
-	viewer_pos: Vector3
+	viewer_pos: Vector3,
+	streamed: bool = false
 ) -> Dictionary:
 	var ckey: String = "%d,%d" % [cx, cz]
 	var region_id: String = "wilds_%d_%d" % [cx, cz]
 	if is_instance_valid(_wilderness_regions):
-		dio_clearings = dio_clearings + _wilderness_regions.reservations(Vector2i(cx, cz))
-	var samp: Dictionary = _sample_wilderness_point(center_x, center_z)
+		var cell := Vector2i(cx, cz)
+		if streamed:
+			var reserved: Dictionary = _wilderness_regions.reservations_streamed(cell)
+			if reserved.pending:
+				return {"pending": true, "wait_for": "reservations"}
+			dio_clearings = dio_clearings + reserved.records
+		else:
+			dio_clearings = dio_clearings + _wilderness_regions.reservations(cell)
+	# A 64 m chunk spans four aligned 32 m relief tiles. Queue the complete
+	# footprint before mounting anything (including chest and accent probes).
+	if streamed and _v5_relief_active:
+		var pending := false
+		for dx: float in [-16.0, 16.0]:
+			for dz: float in [-16.0, 16.0]:
+				var probe := _wilderness_ground_streamed(center_x + dx, center_z + dz)
+				if probe.get("pending", false):
+					pending = true
+		if pending:
+			return {"pending": true, "wait_for": "support"}
+	var samp: Dictionary = _sample_wilderness_point(center_x, center_z, streamed)
 	var biome_id: String = str(samp.get("biome_id", "wildflower_meadow"))
 	var base_y: float = float(samp.get("height_m", 18.0))
 	var slope_deg: float = float(samp.get("slope_deg", 4.0))
@@ -12571,8 +12691,8 @@ func _hydrate_single_wilderness_chunk(
 	var t_b := Vector2(center_x + dir_x * 22.0, center_z + dir_z * 22.0)
 	var trails: Array = []
 	if WildernessComposition.is_camp_cell(Vector2i(cx, cz), _world_seed) and WildernessComposition.dry_site(samp, 15.0, 0.5):
-		var a := _sample_wilderness_point(t_a.x, t_a.y)
-		var b := _sample_wilderness_point(t_b.x, t_b.y)
+		var a := _sample_wilderness_point(t_a.x, t_a.y, streamed)
+		var b := _sample_wilderness_point(t_b.x, t_b.y, streamed)
 		if WildernessComposition.dry_site(a, 18.0, 0.25) and WildernessComposition.dry_site(b, 18.0, 0.25):
 			trails.append([[t_a.x, a.height_m, t_a.y], [t_b.x, b.height_m, t_b.y]])
 
@@ -12580,7 +12700,7 @@ func _hydrate_single_wilderness_chunk(
 	var fork_z: float = center_z + perp_z * 6.0
 	var forks: Array = []
 	if not trails.is_empty() or _wilderness_chunk_hash(cx, cz, 71) % 4 == 0:
-		var fork := _sample_wilderness_point(fork_x, fork_z)
+		var fork := _sample_wilderness_point(fork_x, fork_z, streamed)
 		if WildernessComposition.dry_site(fork, 16.0, 0.2):
 			forks.append([fork_x, fork.height_m, fork_z])
 
@@ -12589,7 +12709,7 @@ func _hydrate_single_wilderness_chunk(
 		var sgn: float = -1.0 if ti == 0 else 1.0
 		var tx: float = center_x + dir_x * (12.0 * sgn) + perp_x * (14.0 * (-sgn))
 		var tz: float = center_z + dir_z * (12.0 * sgn) + perp_z * (14.0 * (-sgn))
-		var tsamp: Dictionary = _sample_wilderness_point(tx, tz)
+		var tsamp: Dictionary = _sample_wilderness_point(tx, tz, streamed)
 		if not WildernessComposition.dry_site(tsamp, 18.0, 0.05):
 			continue
 		trunks.append({
@@ -12615,8 +12735,50 @@ func _hydrate_single_wilderness_chunk(
 		"prefer_baked": true,
 	}
 
+	var chunk_seed: int = _wilderness_chunk_hash(cx, cz, 97)
+	var picked_entries: Array[Dictionary] = []
+	if _catalog_spawner_registry != null and _hydrator != null and _hydrator.has_method("hydrate_asset"):
+		var nature: Array = []
+		var story: Array = []
+		# Keep the collidable catalogue accent distinct from the non-interactive
+		# canopy batches. Both are checked against the same lot/road reservations.
+		var accent_slots := 1 if is_instance_valid(_wilderness_regions) and _wilderness_regions.has_baked_ecology() else 2
+		# Keep just the current in-flight selection. A model or footing retry
+		# must not rescore the entire nature catalog on the main thread.
+		var key := [ckey, _terrain_edit_revision, chunk_seed, biome_id, base_y, slope_deg, near_water, accent_slots, forks.is_empty()]
+		if streamed and key == _pending_accent_key:
+			picked_entries.assign(_pending_accents)
+		else:
+			if _catalog_spawner_registry.has_method("pick_biome_nature"):
+				nature = _catalog_spawner_registry.call("pick_biome_nature", biome_id, base_y, slope_deg, near_water, accent_slots, chunk_seed, true)
+			if not forks.is_empty() and _catalog_spawner_registry.has_method("pick_narrative_props"):
+				story = _catalog_spawner_registry.call("pick_narrative_props", "wilderness", biome_id, 1, chunk_seed + 7, true)
+			picked_entries = WildernessComposition.select_accents(nature, story, not forks.is_empty())
+			if streamed:
+				_pending_accent_key = key
+				_pending_accents.assign(picked_entries)
+		# Prepare GLB and atlas data before committing a district. Retrying
+		# after mount would duplicate nodes, chests and ground records.
+		if streamed and _hydrator.has_method("prepare_visual_asset"):
+			var ready := true
+			for entry: Dictionary in picked_entries:
+				if not _hydrator.prepare_visual_asset(str(entry.id)):
+					ready = false
+			if slope_deg <= 22.0 and not _hydrator.prepare_visual_asset(SURFACE_LOOT_CHEST_ENTRY_ID):
+				ready = false
+			if not ready:
+				return {"pending": true, "wait_for": "accent"}
+
 	var bearing_prov: Object = _wilderness_bearing_adapter if _wilderness_bearing_adapter != null else _world_gen_node
-	var dres: Dictionary = _prop_dresser.dress_wilderness_chunk(wilds_req, bearing_prov, true)
+	if bearing_prov is LiveWorldBearingProvider:
+		bearing_prov.streamed = streamed
+	var dres: Dictionary = _prop_dresser.dress_wilderness_chunk(wilds_req, bearing_prov, true, streamed)
+	if bearing_prov is LiveWorldBearingProvider:
+		bearing_prov.streamed = false
+	if not dres.get("ok", false):
+		return dres
+	_pending_accent_key.clear()
+	_pending_accents.clear()
 	var static_dc: int = int(dres.get("static_draw_calls", 0))
 	var pcount: int = int(dres.get("placement_count", 0))
 	var digest: String = str(dres.get("layout_digest_sha256", ""))
@@ -12629,18 +12791,7 @@ func _hydrate_single_wilderness_chunk(
 	_wilderness_chunk_root.add_child(extras_root)
 
 	var registry_mounted: Array[String] = []
-	var chunk_seed: int = _wilderness_chunk_hash(cx, cz, 97)
-	if _catalog_spawner_registry != null and _hydrator != null and _hydrator.has_method("hydrate_asset"):
-		var nature: Array = []
-		var story: Array = []
-		# Keep the collidable catalogue accent distinct from the non-interactive
-		# canopy batches. Both are checked against the same lot/road reservations.
-		if _catalog_spawner_registry.has_method("pick_biome_nature"):
-			var accent_slots := 1 if is_instance_valid(_wilderness_regions) and _wilderness_regions.has_baked_ecology() else 2
-			nature = _catalog_spawner_registry.call("pick_biome_nature", biome_id, base_y, slope_deg, near_water, accent_slots, chunk_seed, true)
-		if not forks.is_empty() and _catalog_spawner_registry.has_method("pick_narrative_props"):
-			story = _catalog_spawner_registry.call("pick_narrative_props", "wilderness", biome_id, 1, chunk_seed + 7, true)
-		var picked_entries := WildernessComposition.select_accents(nature, story, not forks.is_empty())
+	if not picked_entries.is_empty():
 		# The compact bridge dictionaries only expose a Vector3 position. The
 		# serialized solve carries local bounds and world-space approach sockets.
 		# Decode at most once per newly streamed chunk, never on viewer ticks.
@@ -12669,7 +12820,7 @@ func _hydrate_single_wilderness_chunk(
 				continue
 			if point.distance_to(chest_xz) < radius + 1.5 or not WildernessComposition.is_clear(point, radius, dio_clearings, occupied):
 				continue
-			var esamp: Dictionary = _sample_wilderness_point(ex, ez)
+			var esamp: Dictionary = _sample_wilderness_point(ex, ez, streamed)
 			if not WildernessComposition.dry_site(esamp, 14.0 if pe.get("category") == "narrative" else 26.0, 0.05):
 				continue
 			var ey: float = float(esamp.get("height_m", base_y))
@@ -12697,7 +12848,7 @@ func _hydrate_single_wilderness_chunk(
 		var ch_x: float = center_x - perp_x * 13.5
 		var ch_z: float = center_z - perp_z * 13.5
 		if is_outside_capital_for_wilderness(Vector2(ch_x, ch_z)) and WildernessComposition.is_clear(Vector2(ch_x, ch_z), 1.5, dio_clearings, []):
-			var ch_samp: Dictionary = _sample_wilderness_point(ch_x, ch_z)
+			var ch_samp: Dictionary = _sample_wilderness_point(ch_x, ch_z, streamed)
 			if WildernessComposition.dry_site(ch_samp, 22.0, 0.1):
 				var ch_y: float = float(ch_samp.get("height_m", base_y))
 				var ch_pos := Vector3(ch_x, ch_y + 0.01, ch_z)

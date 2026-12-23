@@ -1,7 +1,7 @@
 extends SceneTree
 
 ## Headless verification suite for Wave B Seat 1:
-## - Full 2,801-asset / 16-category metadata registry loading (`res://data/full_catalog_registry.json`)
+## - Full 16-category metadata registry loading (`res://data/full_catalog_registry.json`)
 ## - Bounded LRU PackedScene cache with quality-tier memory budgets (`Low/Medium/High/Ultra`),
 ##   explicit `set_lru_capacity(cap)`, eviction ordering, and clean re-hydration
 ## - Deterministic nearest same-category + matching-culture/size baked GLB fallback for unbaked
@@ -82,11 +82,14 @@ func _run_suite() -> void:
 	var baseline_orphans: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 
 	# ------------------------------------------------------------------
-	# 1. Load full_catalog_registry.json (2,801 entries, 16 categories)
+	# 1. Load the current registry, including the Round 5 catalog expansion.
 	# ------------------------------------------------------------------
 	var reg: Dictionary = SeedAssetHydrator.load_full_catalog_registry("res://data/full_catalog_registry.json")
 	_check(bool(reg.get("ok", false)), "load_full_catalog_registry returns ok=true")
-	_check(int(reg.get("count", 0)) == 2801, "registry indexes exactly 2,801 entries (got %d)" % int(reg.get("count", 0)))
+	var source: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/full_catalog_registry.json"))
+	var expected_count := int(source.totalEntries)
+	_check(expected_count >= 2902 and source.entries.size() == expected_count and int(reg.count) == expected_count,
+		"Registry indexes every unique catalog ID (got %d)" % int(reg.count))
 	var reg_cats: Array = reg.get("categories", []) as Array
 	_check(reg_cats.size() == 16, "registry covers all 16 categories (got %d)" % reg_cats.size())
 	for req_cat: String in REQUIRED_CATEGORIES:
@@ -94,7 +97,7 @@ func _run_suite() -> void:
 
 	var hydrator: SeedAssetHydrator = SeedAssetHydrator.new()
 	var init_tel: Dictionary = hydrator.get_hydrator_telemetry()
-	_check(int(init_tel.get("registry_total", 0)) == 2801, "telemetry registry_total == 2801 (got %d)" % int(init_tel.get("registry_total", 0)))
+	_check(int(init_tel.get("registry_total", 0)) == expected_count, "Telemetry matches the complete source registry")
 	_check(int(init_tel.get("baked_available", 0)) >= 12, "telemetry baked_available >= 12 on minimal checkout (got %d)" % int(init_tel.get("baked_available", 0)))
 	_check(int(init_tel.get("cache_size", -1)) == 0, "initial cache_size == 0")
 	_check(int(init_tel.get("cache_hits", -1)) == 0, "initial cache_hits == 0")
@@ -204,6 +207,25 @@ func _run_suite() -> void:
 	]
 
 	var tested_fallbacks: int = 0
+	# Fully baked categories (notably all 190 weapons) still need a missing-model
+	# test. Append an unbaked future ID to an isolated registry for those cases.
+	var fixture_entries: Array = reg_entries.duplicate()
+	for spec: Dictionary in unbaked_cases:
+		if str(spec.id).is_empty():
+			var category: String = spec.cat
+			var ids: Array = reg.by_category[category]
+			_check(not ids.is_empty() and ids.all(func(id): return hydrator.has_formal_asset(id)),
+				"Entire %s category is available before simulating an absent model" % category)
+			spec.id = "lru_future_" + category
+			fixture_entries.append({"id": spec.id, "category": category, "culture": "kingdom_morningstar"})
+	if fixture_entries.size() > reg_entries.size():
+		var fixture_path := "user://lru_future_catalog_%d.json" % OS.get_process_id()
+		var fixture := FileAccess.open(fixture_path, FileAccess.WRITE)
+		fixture.store_string(JSON.stringify({"entries": fixture_entries}))
+		fixture.close()
+		var isolated := hydrator.set_full_catalog_registry_path(fixture_path)
+		_check(int(isolated.count) == fixture_entries.size(), "Fallback fixture contains the exact additional IDs")
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(fixture_path))
 	var x_cursor: float = 20.0
 	for spec: Dictionary in unbaked_cases:
 		var uid: String = str(spec["id"])

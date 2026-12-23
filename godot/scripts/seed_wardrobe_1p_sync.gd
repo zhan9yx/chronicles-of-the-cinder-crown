@@ -33,6 +33,8 @@ signal equipment_instance_synced(weapon_state: Dictionary)
 signal wetness_synced(wetness_01: float, summary: Dictionary)
 
 const SCHEMA_VERSION: int = 1
+const Armory := preload("res://scripts/seed_armory.gd")
+const ThirdArmory := preload("res://scripts/seed_third_armory.gd")
 const VOXEL_ATLAS_SHADER_PATH: String = "res://shaders/voxel_atlas.gdshader"
 const VALID_SLOTS: Array[String] = ["torso", "cloak", "bracer", "glove"]
 const VALID_GLOVE_STYLES: Array[String] = ["none", "half_finger", "full_leather"]
@@ -1447,6 +1449,7 @@ var _environmental_wetness: float = 0.0
 var _equipped_slots: Dictionary = DEFAULT_EQUIPPED_SLOTS.duplicate(true)
 var _managed_3p_nodes: Dictionary = {} # slot -> Array[Node3D]
 var _managed_3p_weapon_sockets: Dictionary = {} # "grip.R"|"grip.L" -> Dictionary
+var _third_armory := ThirdArmory.new()
 var _active_cape_sheet: Dictionary = {}
 var _active_cape_config: Dictionary = {"enabled": false}
 var _last_cape_audit: Dictionary = {}
@@ -2245,6 +2248,7 @@ func equip_weapon_instance(
 	offhand_weapon_class: String = ""
 ) -> Dictionary:
 	var norm_item: String = item_id.strip_edges()
+	var catalog_profile := Armory.profile(norm_item)
 	var resolved_slot_item: String = norm_item
 	var resolved_pose: String = "open_idle"
 	var resolved_socket: String = "weapon_grip_R"
@@ -2266,7 +2270,7 @@ func equip_weapon_instance(
 			)
 		elif _player_controller.has_method("set_viewmodel_item"):
 			_player_controller.call("set_viewmodel_item", norm_item)
-		if offhand_item_id.is_empty() and offhand_instance_id.is_empty() and _player_controller.has_method("set_offhand_equipment_instance"):
+		if catalog_profile.is_empty() and offhand_item_id.is_empty() and offhand_instance_id.is_empty() and _player_controller.has_method("set_offhand_equipment_instance"):
 			_player_controller.call("set_offhand_equipment_instance", "", "", "")
 		if _player_controller.has_method("get_held_equipment_state"):
 			var hst: Dictionary = _player_controller.call("get_held_equipment_state") as Dictionary
@@ -2294,7 +2298,9 @@ func equip_weapon_instance(
 		"grip_socket": resolved_socket,
 		"grip_side": resolved_side,
 	}
-
+	if not catalog_profile.is_empty():
+		_weapon_state["mainhand_item_id"] = norm_item
+		_weapon_state = _third_armory.catalog_state(_weapon_state, catalog_profile)
 	_sync_3p_weapon_sockets()
 	var w_out: Dictionary = get_weapon_sync_state()
 	equipment_instance_synced.emit(w_out)
@@ -2318,6 +2324,9 @@ func get_3p_weapon_mount_state() -> Dictionary:
 		out[sk] = {
 			"mounted": valid,
 			"socket_id": sk,
+			"asset_id": str(rec.profile.id),
+			"glb_path": str(rec.profile.glb_path),
+			"grip_m": [rec.grip.x, rec.grip.y, rec.grip.z],
 			"bone_name": (anc as BoneAttachment3D).bone_name if (anc is BoneAttachment3D and is_instance_valid(anc)) else "",
 			"item_id": str(rec.get("item_id", "")),
 			"instance_id": str(rec.get("instance_id", "")),
@@ -3732,189 +3741,119 @@ func _rebuild_xpbd_cape_sheet() -> void:
 # & 3P Body/Head/Hand Skin + Wetness Parity Sync
 # ============================================================================
 
+func equip_catalog_weapon(asset_id: String) -> bool:
+	var profile := Armory.profile(asset_id)
+	if profile.is_empty():
+		return false
+	var next := _third_armory.catalog_state(_weapon_state, profile)
+	if not _apply_weapon_mounts(next):
+		return false
+	if next != _weapon_state:
+		_weapon_state = next
+		equipment_instance_synced.emit(get_weapon_sync_state())
+	return true
+
+
+func play_catalog_action(action: String, amount: float = 1.0) -> void:
+	_third_armory.play(action, amount)
+	step_catalog_action(0.0)
+
+
+## Run after locomotion and before cloth so held objects follow this frame's hands.
+func step_catalog_action(delta: float) -> void:
+	_third_armory.step(_managed_3p_weapon_sockets, delta)
+
+
 func _find_avatar_skeleton() -> Skeleton3D:
-	if _avatar_root == null or not is_instance_valid(_avatar_root):
+	if not is_instance_valid(_avatar_root):
 		return null
-	var stack: Array[Node] = [_avatar_root]
-	while not stack.is_empty():
-		var cur: Node = stack.pop_back()
-		if cur is Skeleton3D:
-			return cur as Skeleton3D
-		for ch: Node in cur.get_children():
-			stack.append(ch)
+	if _avatar_root is AvatarRig:
+		return (_avatar_root as AvatarRig).skeleton
+	var hero := _avatar_root.get_node_or_null("HeroAvatarRigV2") as AvatarRig
+	if hero != null:
+		return hero.skeleton
+	if _avatar_root is Skeleton3D:
+		return _avatar_root as Skeleton3D
+	for skel: Skeleton3D in _avatar_root.find_children("*", "Skeleton3D", true, false):
+		if skel.find_bone("hand.R") >= 0 and skel.find_bone("hand.L") >= 0:
+			return skel
 	return null
 
 
-func _clear_3p_weapon_socket(socket_id: String) -> void:
-	if not _managed_3p_weapon_sockets.has(socket_id):
-		return
-	var rec: Dictionary = _managed_3p_weapon_sockets[socket_id] as Dictionary
-	var nd: Variant = rec.get("node", null)
-	if nd is Node3D and is_instance_valid(nd):
-		var n3: Node3D = nd as Node3D
-		if n3.get_parent() != null:
-			n3.get_parent().remove_child(n3)
-		if not n3.is_queued_for_deletion():
-			n3.free()
-	var anc: Variant = rec.get("anchor", null)
-	if anc is Node3D and is_instance_valid(anc):
-		var a3: Node3D = anc as Node3D
-		if a3.get_parent() != null:
-			a3.get_parent().remove_child(a3)
-		if not a3.is_queued_for_deletion():
-			a3.free()
-	_managed_3p_weapon_sockets.erase(socket_id)
-
-
 func _clear_all_3p_weapon_sockets() -> void:
-	var keys: Array = _managed_3p_weapon_sockets.keys()
-	for k_raw: Variant in keys:
-		_clear_3p_weapon_socket(str(k_raw))
+	if not _managed_3p_weapon_sockets.is_empty():
+		var skel := _find_avatar_skeleton()
+		if skel != null and skel.get_parent() is AvatarRig:
+			(skel.get_parent() as AvatarRig).clear_grip_pose()
+	for rec: Dictionary in _managed_3p_weapon_sockets.values():
+		if is_instance_valid(rec.anchor):
+			if is_instance_valid(rec.node) and _hydrator != null:
+				_hydrator.release_hydrated_hierarchy(rec.node)
+			rec.anchor.free()
 	_managed_3p_weapon_sockets.clear()
+	_third_armory.play("cancel", 0.0)
 
 
 func _sync_3p_weapon_sockets() -> void:
-	_clear_all_3p_weapon_sockets()
-	if _avatar_root == null or not is_instance_valid(_avatar_root):
-		return
-
-	var mh_item: String = str(_weapon_state.get("mainhand_item_id", "")).strip_edges()
-	var mh_inst: String = str(_weapon_state.get("mainhand_instance_id", "")).strip_edges()
-	var mh_wc: String = str(_weapon_state.get("mainhand_weapon_class", "")).strip_edges()
-	var pose_id: String = str(_weapon_state.get("hand_pose", "open_idle"))
-	var grip_side: String = str(_weapon_state.get("grip_side", "R")).to_upper()
-
-	if not mh_item.is_empty() and mh_item != "empty":
-		var mh_socket: String = "grip.L" if grip_side == "L" else "grip.R"
-		_mount_3p_weapon_on_socket(mh_socket, mh_item, mh_inst, mh_wc, pose_id)
-
-	var oh_item: String = str(_weapon_state.get("offhand_item_id", "")).strip_edges()
-	var oh_inst: String = str(_weapon_state.get("offhand_instance_id", "")).strip_edges()
-	var oh_wc: String = str(_weapon_state.get("offhand_weapon_class", "")).strip_edges()
-	if not oh_item.is_empty() and oh_item != "empty" and oh_item != "none":
-		var oh_socket: String = "grip.R" if (grip_side == "L" and not _managed_3p_weapon_sockets.has("grip.R")) else "grip.L"
-		if not _managed_3p_weapon_sockets.has(oh_socket):
-			_mount_3p_weapon_on_socket(oh_socket, oh_item, oh_inst, oh_wc, pose_id)
+	if not _apply_weapon_mounts(_weapon_state):
+		_clear_all_3p_weapon_sockets()
 
 
-func _mount_3p_weapon_on_socket(
-	socket_id: String,
-	item_id: String,
-	instance_id: String,
-	weapon_class: String,
-	hand_pose: String
-) -> void:
-	var skel: Skeleton3D = _find_avatar_skeleton()
-	var want_left: bool = socket_id.ends_with(".L")
-	var anchor: Node3D = null
-	var bone_name: String = ""
+func _apply_weapon_mounts(state: Dictionary) -> bool:
+	var skel := _find_avatar_skeleton()
+	if skel == null or _hydrator == null:
+		return false
+	var requests: Array[Dictionary] = []
+	var main_id: String = state.get("catalog_weapon_id", state.mainhand_item_id)
+	var main := _third_armory.resolve(main_id)
+	var side := "R"
+	if not main.is_empty():
+		side = "L" if main.primary_side == "left" else "R"
+		requests.append({"profile": main, "side": side, "off": false})
+		if main.kind == "dual_blades":
+			requests.append({"profile": main, "side": "L", "off": false, "secondary": true})
+	elif main_id not in ["empty", "", "none"]:
+		return false
+	var off_id: String = state.offhand_item_id
+	if off_id not in ["empty", "", "none"] and requests.size() < 2 and main.get("hand", "one") == "one":
+		var off := _third_armory.resolve(off_id)
+		if off.is_empty():
+			return false
+		requests.append({"profile": off, "side": "L" if side == "R" else "R", "off": true})
 
-	if skel != null:
-		var candidates: Array[String] = []
-		if want_left:
-			candidates = ["hand.L", "hand_L", "LeftHand", "wrist.L", "forearm.L"]
-		else:
-			candidates = ["hand.R", "hand_R", "RightHand", "wrist.R", "forearm.R"]
-		for cand: String in candidates:
-			if skel.find_bone(cand) >= 0:
-				bone_name = cand
-				break
-		if not bone_name.is_empty():
-			var batt := BoneAttachment3D.new()
-			batt.name = "WeaponSocket_%s" % socket_id.replace(".", "_")
-			batt.bone_name = bone_name
-			skel.add_child(batt)
-			anchor = batt
-
-	if anchor == null:
-		var fallback_anchor := Node3D.new()
-		fallback_anchor.name = "WeaponSocket_%s" % socket_id.replace(".", "_")
-		fallback_anchor.position = Vector3(-0.28 if want_left else 0.28, 0.86, 0.14)
-		_avatar_root.add_child(fallback_anchor)
-		anchor = fallback_anchor
-
-	# Build sculpted non-BoxMesh 3P weapon piece (0 BoxMesh!)
-	var w_node := _build_sculpted_3p_weapon_node(item_id, socket_id)
-	w_node.set_meta("weapon_socket_managed", true)
-	w_node.set_meta("socket_id", socket_id)
-	w_node.set_meta("item_id", item_id)
-	w_node.set_meta("item_instance_id", instance_id)
-	w_node.set_meta("weapon_class", weapon_class)
-	w_node.set_meta("hand_pose", hand_pose)
-	w_node.set_meta("wetness_01", snappedf(_environmental_wetness, 0.001))
-	anchor.add_child(w_node)
-
-	_managed_3p_weapon_sockets[socket_id] = {
-		"anchor": anchor,
-		"node": w_node,
-		"bone_name": bone_name,
-		"item_id": item_id,
-		"instance_id": instance_id,
-		"weapon_class": weapon_class,
-		"hand_pose": hand_pose,
-	}
-
-
-func _build_sculpted_3p_weapon_node(item_id: String, socket_id: String) -> Node3D:
-	var root := Node3D.new()
-	root.name = "Weapon3P_%s_%s" % [socket_id.replace(".", "_"), item_id]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-
-	var base_col := Color(0.72, 0.76, 0.82, 1.0)
-	var rough_v: float = 0.34
-	var metal_v: float = 0.82
-	var k: String = item_id.to_lower()
-	if k.contains("bucket"):
-		base_col = Color(0.46, 0.30, 0.16, 1.0)
-		rough_v = 0.72
-		metal_v = 0.06
-		_append_tapered_prism(st, Vector3(0.0, 0.18, 0.0), Vector3(0.0, 0.0, 0.0), Vector2(0.095, 0.095), Vector2(0.080, 0.080), 10, Color.WHITE, Color(0.86, 0.86, 0.86, 1.0))
-	elif k.contains("staff") or k.contains("wand"):
-		base_col = Color(0.36, 0.24, 0.16, 1.0)
-		rough_v = 0.62
-		metal_v = 0.12
-		_append_tapered_prism(st, Vector3(0.0, 1.28, 0.0), Vector3(0.0, -0.22, 0.0), Vector2(0.018, 0.018), Vector2(0.015, 0.015), 8, Color.WHITE, Color(0.84, 0.84, 0.84, 1.0))
-	elif k.contains("bow"):
-		base_col = Color(0.44, 0.28, 0.15, 1.0)
-		rough_v = 0.64
-		metal_v = 0.05
-		_append_tapered_prism(st, Vector3(0.0, 0.62, -0.08), Vector3(0.0, 0.0, 0.0), Vector2(0.012, 0.016), Vector2(0.020, 0.022), 8, Color.WHITE, Color(0.85, 0.85, 0.85, 1.0))
-		_append_tapered_prism(st, Vector3(0.0, 0.0, 0.0), Vector3(0.0, -0.62, -0.08), Vector2(0.020, 0.022), Vector2(0.012, 0.016), 8, Color.WHITE, Color(0.85, 0.85, 0.85, 1.0))
-	elif k.contains("shield"):
-		base_col = Color(0.28, 0.36, 0.48, 1.0)
-		rough_v = 0.42
-		metal_v = 0.56
-		_append_tapered_prism(st, Vector3(0.0, 0.28, 0.0), Vector3(0.0, -0.28, 0.0), Vector2(0.22, 0.04), Vector2(0.16, 0.03), 8, Color.WHITE, Color(0.86, 0.86, 0.86, 1.0))
-	elif k.contains("lantern"):
-		base_col = Color(0.76, 0.58, 0.26, 1.0)
-		rough_v = 0.36
-		metal_v = 0.78
-		_append_tapered_prism(st, Vector3(0.0, 0.20, 0.0), Vector3(0.0, 0.0, 0.0), Vector2(0.048, 0.048), Vector2(0.052, 0.052), 8, Color.WHITE, Color(0.86, 0.86, 0.86, 1.0))
-	else:
-		_append_tapered_prism(st, Vector3(0.0, 0.92, 0.0), Vector3(0.0, -0.16, 0.0), Vector2(0.018, 0.008), Vector2(0.026, 0.012), 8, Color.WHITE, Color(0.86, 0.86, 0.86, 1.0))
-
-	st.generate_normals()
-	var mi := MeshInstance3D.new()
-	mi.name = "SculptedWeaponMesh_%s" % item_id
-	mi.mesh = st.commit()
-	var wet_p: Dictionary = _compute_wet_surface_params(base_col, rough_v, metal_v, 0.0, _environmental_wetness, metal_v < 0.3)
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.albedo_color = wet_p["albedo"] as Color
-	mat.roughness = float(wet_p["roughness"])
-	mat.metallic = metal_v
-	mat.clearcoat_enabled = float(wet_p["clearcoat"]) > 0.01
-	mat.clearcoat = float(wet_p["clearcoat"])
-	mat.clearcoat_roughness = float(wet_p["clearcoat_roughness"])
-	mat.set_meta("dry_albedo", base_col)
-	mat.set_meta("dry_roughness", rough_v)
-	mat.set_meta("dry_metallic", metal_v)
-	mat.set_meta("wetness_01", snappedf(_environmental_wetness, 0.001))
-	mi.material_override = mat
-	mi.set_meta("wetness_01", snappedf(_environmental_wetness, 0.001))
-	root.add_child(mi)
-	return root
+	# Player emits multiple signals per swap. Garment and wetness updates must
+	# not reload geometry, interrupt a continuous draw or lose an instance ID.
+	var same := requests.size() == _managed_3p_weapon_sockets.size()
+	for req in requests:
+		var current: Dictionary = _managed_3p_weapon_sockets.get("grip." + str(req.side), {})
+		same = same and is_instance_valid(current.get("anchor")) and current.anchor.get_parent() == skel and current.profile.id == req.profile.id
+	if not same:
+		var prepared := {}
+		for req in requests:
+			var staged := _third_armory.prepare(_hydrator, skel, req.profile, req.side, req.get("secondary", false))
+			if staged.is_empty():
+				for rec: Dictionary in prepared.values():
+					rec.anchor.free()
+				return false
+			prepared[staged.socket_id] = staged
+		_clear_all_3p_weapon_sockets()
+		_managed_3p_weapon_sockets = prepared
+		for staged: Dictionary in prepared.values():
+			skel.add_child(staged.anchor)
+		_sync_3p_weapon_wetness()
+	for req in requests:
+		var rec: Dictionary = _managed_3p_weapon_sockets["grip." + str(req.side)]
+		var prefix := "offhand_" if req.off else "mainhand_"
+		rec.item_id = state[prefix + "item_id"]
+		rec.instance_id = state[prefix + "instance_id"]
+		rec.weapon_class = state[prefix + "weapon_class"]
+		rec.hand_pose = state.hand_pose
+		rec.node.set_meta("item_id", rec.item_id)
+		rec.node.set_meta("item_instance_id", rec.instance_id)
+		rec.node.set_meta("weapon_class", rec.weapon_class)
+		rec.node.set_meta("hand_pose", rec.hand_pose)
+	step_catalog_action(0.0)
+	return true
 
 
 func _sync_3p_weapon_wetness() -> void:
@@ -3931,9 +3870,29 @@ func _sync_3p_weapon_wetness() -> void:
 			if cur is MeshInstance3D:
 				var mi: MeshInstance3D = cur as MeshInstance3D
 				mi.set_meta("wetness_01", snappedf(_environmental_wetness, 0.001))
-				var mat: Material = mi.material_override
-				if mat is StandardMaterial3D:
-					var std: StandardMaterial3D = mat as StandardMaterial3D
+				if mi.mesh == null:
+					continue
+				for surface in mi.mesh.get_surface_count():
+					var mat := mi.get_active_material(surface)
+					if mat is ShaderMaterial:
+						# Hydrated meshes share atlas materials. Isolate the uniform
+						# without copying texture resources or tinting another wielder.
+						var atlas := mat as ShaderMaterial
+						if not atlas.has_meta("weapon_wetness_local"):
+							atlas = atlas.duplicate(false) as ShaderMaterial
+							atlas.set_meta("weapon_wetness_local", true)
+							mi.set_surface_override_material(surface, atlas)
+						atlas.set_shader_parameter("wetness_factor", _environmental_wetness)
+						continue
+					if not mat is StandardMaterial3D:
+						continue
+					var std := mat as StandardMaterial3D
+					if not std.has_meta("dry_albedo"):
+						std = std.duplicate(false) as StandardMaterial3D
+						std.set_meta("dry_albedo", std.albedo_color)
+						std.set_meta("dry_roughness", std.roughness)
+						std.set_meta("dry_metallic", std.metallic)
+						mi.set_surface_override_material(surface, std)
 					var dry_c: Color = std.get_meta("dry_albedo", std.albedo_color) as Color
 					var dry_r: float = float(std.get_meta("dry_roughness", std.roughness))
 					var dry_m: float = float(std.get_meta("dry_metallic", std.metallic))
@@ -3944,9 +3903,6 @@ func _sync_3p_weapon_wetness() -> void:
 					std.clearcoat = float(wp["clearcoat"])
 					std.clearcoat_roughness = float(wp["clearcoat_roughness"])
 					std.set_meta("wetness_01", snappedf(_environmental_wetness, 0.001))
-				elif mat is ShaderMaterial:
-					(mat as ShaderMaterial).set_shader_parameter("wetness_factor", _environmental_wetness)
-					mi.set_instance_shader_parameter("instance_wetness", _environmental_wetness)
 			for ch: Node in cur.get_children():
 				stack.append(ch)
 
@@ -4765,6 +4721,10 @@ func _connect_world_signals() -> void:
 		if _player_controller.has_signal("equipment_instance_changed"):
 			if not _player_controller.is_connected("equipment_instance_changed", _on_player_equipment_instance_changed):
 				_player_controller.connect("equipment_instance_changed", _on_player_equipment_instance_changed)
+		if _player_controller.has_signal("catalog_weapon_changed"):
+			_player_controller.connect("catalog_weapon_changed", _on_catalog_weapon_changed)
+		if _player_controller.has_signal("catalog_action_played"):
+			_player_controller.connect("catalog_action_played", play_catalog_action)
 
 
 func _disconnect_world_signals() -> void:
@@ -4784,6 +4744,10 @@ func _disconnect_world_signals() -> void:
 		if _player_controller.has_signal("equipment_instance_changed"):
 			if _player_controller.is_connected("equipment_instance_changed", _on_player_equipment_instance_changed):
 				_player_controller.disconnect("equipment_instance_changed", _on_player_equipment_instance_changed)
+		if _player_controller.has_signal("catalog_weapon_changed") and _player_controller.is_connected("catalog_weapon_changed", _on_catalog_weapon_changed):
+			_player_controller.disconnect("catalog_weapon_changed", _on_catalog_weapon_changed)
+		if _player_controller.has_signal("catalog_action_played") and _player_controller.is_connected("catalog_action_played", play_catalog_action):
+			_player_controller.disconnect("catalog_action_played", play_catalog_action)
 
 
 func _seed_initial_weapon_from_player() -> void:
@@ -4800,6 +4764,21 @@ func _seed_initial_weapon_from_player() -> void:
 			"grip_socket": str(hst.get("grip_socket", "weapon_grip_R")),
 			"grip_side": str(hst.get("grip_side", "R")),
 		}
+		if _player_controller.has_method("catalog_weapon_id"):
+			var real_id := str(_player_controller.call("catalog_weapon_id"))
+			var profile := Armory.profile(real_id)
+			if not profile.is_empty():
+				_weapon_state = _third_armory.catalog_state(_weapon_state, profile)
+
+
+func _on_catalog_weapon_changed(asset_id: String) -> void:
+	if _syncing_weapon:
+		return
+	_seed_initial_weapon_from_player()
+	if asset_id.is_empty():
+		_sync_3p_weapon_sockets()
+	else:
+		equip_catalog_weapon(asset_id)
 
 
 func _on_player_viewmodel_changed(_slot_index: int, _item_id: String, _item_name_zh: String) -> void:

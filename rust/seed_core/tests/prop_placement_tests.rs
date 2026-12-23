@@ -1359,10 +1359,21 @@ fn real_wp_prop_02_rules_and_surface_index_load_and_solve_end_to_end() {
         "expected >= 13 vignette templates loaded, found {}",
         rules.vignette_templates.len()
     );
+    let registry: seed_core::serde_json::Value = seed_core::serde_json::from_slice(
+        &std::fs::read(repo_root.join("godot/data/full_catalog_registry.json")).unwrap(),
+    )
+    .unwrap();
+    let entries = registry["entries"].as_array().unwrap();
+    assert_eq!(registry["totalEntries"].as_u64(), Some(entries.len() as u64));
+    let expected: std::collections::BTreeSet<_> = entries
+        .iter()
+        .map(|row| row["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(expected.len(), entries.len(), "duplicate catalog ID");
     assert_eq!(
-        index.entries.len(),
-        2801,
-        "expected all 2801 surface index entries loaded"
+        index.entries.keys().map(String::as_str).collect::<std::collections::BTreeSet<_>>(),
+        expected,
+        "surface index must cover exactly the registered assets"
     );
 
     // Delay-5 unbaked entries must be tagged `is_delay5_gated = true`

@@ -33,7 +33,16 @@ function validateList(list, key) {
     if (item.direction != null && !vector(item.direction, ['x', 'y', 'z'])) {
       throw new TypeError(`${label}: invalid direction`);
     }
+    // Wave 26C descriptors use both SI-suffixed and legacy point-light
+    // fields. Normalize the copied record only, before strict validation.
+    if (item.radius === undefined && item.radiusM !== undefined) item.radius = item.radiusM;
     if (key === 'lightSockets') {
+      if (item.radius === undefined) item.radius = item.range;
+      if (item.energy === undefined) item.energy = item.intensity;
+      if (item.color === undefined) item.color = item.colorHex;
+      if (Number.isInteger(item.color) && item.color >= 0 && item.color <= 0xffffff) {
+        item.color = '#' + item.color.toString(16).padStart(6, '0');
+      }
       const hex = typeof item.color === 'string' && /^#?[0-9a-f]{6}$/i.test(item.color);
       const rgb = Array.isArray(item.color) ? item.color : [item.color?.r, item.color?.g, item.color?.b];
       if (!hex && !(rgb.length === 3 && rgb.every(n => Number.isFinite(n) && n >= 0 && n <= 255))) {

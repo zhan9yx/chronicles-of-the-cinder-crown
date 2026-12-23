@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "entries": [
+    {"id":"c10_dsv_ash_charred_snag_trunk","packId":"pack_c10_desert_oasis_and_volcanic_landforms","category":"flora","role":"tree","scale":1.0,"biomes":["basalt_gorge"]},
+    {"id":"c10_dsv_cooled_ropy_pahoehoe_crust","packId":"pack_c10_desert_oasis_and_volcanic_landforms","category":"biome_wonder","role":"wonder","scale":1.10,"biomes":["basalt_gorge"]},
+    {"id":"c10_run_abandoned_minecart_track","packId":"pack_c10_ancient_ruins_and_shrines","category":"biome_wonder","role":"wonder","scale":1.0,"biomes":["terracotta_canyon","basalt_gorge","highland_steppe"]},
+    {"id":"c8_lnd_lightning_hollow_camphor","packId":"pack_c8_random_biome_landmarks","category":"biome_wonder","role":"wonder","scale":1.0,"biomes":["whispering_forest","wildflower_meadow"]},
+    {"id":"c9_clu_century_fragrant_orchard","packId":"pack_c9_rare_encounter_clue_sites","category":"biome_wonder","role":"wonder","scale":1.0,"biomes":["whispering_forest","wildflower_meadow","highland_steppe"]},
+    {"id":"mc_wild_crossroads_notice_board_lamp","packId":"pack_wilderness_town_edge_companions","category":"prop","role":"roadside"},
+    {"id":"mc_wild_dry_stone_meadow_wall","packId":"pack_wilderness_town_edge_companions","category":"prop","role":"farm"},
+    {"id":"mc_wild_granite_boulder_cluster_mossy","packId":"pack_wilderness_town_edge_companions","category":"prop","role":"rock","scale":0.90,"biomes":["whispering_forest","coastal_bay","wildflower_meadow","marsh_fen","highland_steppe"]},
+    {"id":"mc_wild_hay_wain_roadside_cart","packId":"pack_wilderness_town_edge_companions","category":"prop","role":"farm"},
+    {"id":"mc_wild_limestone_outcrop_cliff_spur","packId":"pack_wilderness_town_edge_companions","category":"prop","role":"rock","scale":1.08,"biomes":["coastal_bay","highland_steppe","terracotta_canyon"]},
+    {"id":"mc_wild_meadow_wildflower_hedgerow","packId":"pack_wilderness_town_edge_companions","category":"prop","role":"farm"},
+    {"id":"mc_wild_split_rail_pasture_fence","packId":"pack_wilderness_town_edge_companions","category":"prop","role":"farm"},
+    {"id":"mc_wild_stacked_cordwood_shelter","packId":"pack_wilderness_town_edge_companions","category":"prop","role":"farm"},
+    {"id":"mc_wild_wayside_timber_mile_shrine","packId":"pack_wilderness_town_edge_companions","category":"prop","role":"roadside"},
+    {"id":"mc_wild_wooden_footbridge_culvert","packId":"pack_wilderness_town_edge_companions","category":"prop","role":"crossing"}
+  ],
+  "nativeCommunities": {
+    "hydromill_mountain_pilot": [
+      {
+        "id": "hab_hydromill_west_bank",
+        "polygonXZ": [[-338,-472],[-329,-470],[-327,-458],[-334,-458],[-338,-463]],
+        "biome": "mixed_hillside_forest",
+        "canopyCoverageTarget": 0.68,
+        "densityScale": 1.9,
+        "speciesPool": {
+          "canopyTrees": ["c10_bir_twin_trunk_silverbirch","c10_bir_mossy_old_beech_tree"],
+          "shrubs": ["c10_bir_hazelnut_broadleaf_shrub","c10_bir_wild_briar_rose_hedge"],
+          "groundcover": ["c10_bir_broadleaf_wood_fern_clump"]
+        }
+      }
+    ]
+  }
+}

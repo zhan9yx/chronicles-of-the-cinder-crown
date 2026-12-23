@@ -1291,9 +1291,24 @@ impl<'a> RoomSolverCtx<'a> {
                             && padded_rug.fits_inside_polygon(&self.room.vertices, 0.0)
                             && !self.spatial.has_conflict(&rug_obb, 0.02)
                         {
-                            self.spatial.insert(rug_obb);
-                            self.placements.push(rug_prop);
-                            self.placement_surface_profiles.push(None);
+                            // A walkable rug may still have authored interaction sockets.
+                            // Commit those atomically with their access reservations.
+                            if rug_prop.approach_world_positions.is_empty() {
+                                self.spatial.insert(rug_obb);
+                                self.placements.push(rug_prop);
+                                self.placement_surface_profiles.push(None);
+                            } else if let Err(reason) =
+                                self.try_commit_prop(rug_prop, None, 0.0, true, None)
+                            {
+                                self.record_rejection(
+                                    pid,
+                                    rug_entry,
+                                    rug_role.clone(),
+                                    PlacementLayer::Layer4FloorRug,
+                                    reason,
+                                    "rug interaction must be reachable",
+                                );
+                            }
                         }
                     }
                 }

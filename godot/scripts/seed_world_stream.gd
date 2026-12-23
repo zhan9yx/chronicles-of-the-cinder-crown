@@ -1072,21 +1072,16 @@ func update_streaming(camera_pos: Vector3, quality_tier: String, delta: float) -
 
 	if _hlod != null and is_instance_valid(_hlod):
 		_hlod.update_for_camera(camera_pos)
-		for lid_raw: Variant in _landmarks_map.keys():
-			var lm: Dictionary = _landmarks_map[lid_raw] as Dictionary
-			var lpos: Vector3 = lm.get("pos", Vector3.ZERO) as Vector3
+		for landmark_id: String in _landmarks_map:
+			var lm: Dictionary = _landmarks_map[landmark_id]
+			var lpos: Vector3 = lm["pos"]
 			var dist: float = camera_pos.distance_to(lpos)
-			var env: Vector3 = lm.get("envelope_m", Vector3(24.0, 16.0, 24.0)) as Vector3
+			var env: Vector3 = lm["envelope_m"]
 			var proj_err: float = clampf((maxf(env.x, env.y) / maxf(dist, 8.0)) * 28.0, 0.2, 64.0)
-			var ring_state: Dictionary = _hlod.choose_ring(
-				proj_err,
-				dist,
-				{"cell_id": str(lid_raw), "ready": true}
-			)
-			lm["active_ring"] = int(ring_state.get("active_ring", 0))
+			lm["active_ring"] = _hlod.update_ready_ring(proj_err, dist, landmark_id)
 
 	if _district_streamer != null and is_instance_valid(_district_streamer):
-		_district_streamer.update_streaming(camera_pos, _active_quality_tier, delta)
+		_district_streamer.update_streaming(camera_pos, _active_quality_tier, delta, false)
 
 	_update_world_stream_shadow_and_lod_budget(camera_pos, _active_quality_tier, false)
 

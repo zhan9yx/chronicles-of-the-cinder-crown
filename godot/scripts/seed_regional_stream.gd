@@ -4,6 +4,7 @@ extends Node3D
 ## bearing probes use world coordinates independently of graphics quality.
 const Plan = preload("res://scripts/seed_wilderness_composition.gd")
 const Ecotone = preload("res://scripts/seed_ecotone_stream.gd")
+const Round5Habitat = preload("res://scripts/seed_round5_habitat.gd")
 const Fixtures = preload("res://scripts/seed_fixture_library.gd")
 const ROAD_SHADER = preload("res://shaders/capital_cobble_relief.gdshader")
 signal terrain_exclusions_changed(source_id: String, records: Array)
@@ -42,6 +43,7 @@ var _water: Dictionary = {}
 var _wave_time := 0.0
 var _groups: Dictionary = {}
 var _queue: Array[Dictionary] = []
+var _wild_cells: Array[Vector2i] = []
 var _sequence := 0
 var _revision := -1
 var _cell := Vector2i.MAX
@@ -49,6 +51,7 @@ var _focus := Vector2.INF
 var _tier := ""
 var _bounds: Dictionary = {}
 var _missing: Dictionary = {}
+var _round5_catalog: Dictionary = {}
 
 
 func configure(atlas: Dictionary, world_seed: int, hydrator: RefCounted, ground: Callable,
@@ -64,6 +67,7 @@ func configure(atlas: Dictionary, world_seed: int, hydrator: RefCounted, ground:
 		group.root.free()
 	_groups.clear()
 	_queue.clear()
+	_wild_cells.clear()
 	_water.clear()
 	_bounds.clear()
 	_missing.clear()
@@ -75,6 +79,7 @@ func configure(atlas: Dictionary, world_seed: int, hydrator: RefCounted, ground:
 	_wild_plans.clear()
 	_surveyed_footings.clear()
 	_lot_reservations.clear()
+	_round5_catalog = Round5Habitat.catalog(_hydrator)
 	_exclusions_dirty_since = -1
 	_revision = -1
 	_focus = Vector2.INF
@@ -103,11 +108,11 @@ func configure(atlas: Dictionary, world_seed: int, hydrator: RefCounted, ground:
 		if site.id != PILOT:
 			plantings.append_array(Plan.farm_plantings(site, _sections, _seed_value))
 	_ecotone.configure(self, _atlas, _seed_value, _hydrator, _ground, _outside,
-		_ecology_blocked, climate, plantings)
+		_ecology_blocked, climate, plantings, _round5_catalog.get("entries", {}))
 	for site: Dictionary in _atlas.get("sites", []):
 		if site.id == PILOT:
 			continue
-		var lots := Plan.settlement(site, _sections, _seed_value, has_baked_ecology())
+		var lots := Plan.settlement(site, _sections, _seed_value, has_baked_ecology(), _round5_catalog.get("entries", {}))
 		for i in lots.size():
 			lots[i].sequence = i
 		if site.kind == "town":
@@ -141,7 +146,7 @@ func _grid(p: Vector2) -> Vector2i:
 
 
 func _process(delta: float) -> void:
-	if not _queue.is_empty() or _ecotone.has_pending():
+	if not _queue.is_empty() or not _wild_cells.is_empty() or _ecotone.has_pending():
 		pump(false)
 	if not _water.is_empty():
 		_wave_time += delta
@@ -155,6 +160,10 @@ func pump(allow_blocking: bool = true) -> void:
 	var started := Time.get_ticks_usec()
 	var sample_ground := _ground_streamed if not allow_blocking and _ground_streamed.is_valid() else _ground
 	_pumps += 1
+	if not _wild_cells.is_empty():
+		var cell: Vector2i = _wild_cells.pop_front()
+		if not _mount_wild_cell(cell, sample_ground):
+			_wild_cells.append(cell)
 	if _pumps % 3 == 0 and _ecotone.has_pending():
 		_ecotone.step(started + 1400, sample_ground, allow_blocking)
 	for n in MAX_JOBS:
@@ -180,7 +189,7 @@ func pump(allow_blocking: bool = true) -> void:
 			or Time.get_ticks_usec() - _exclusions_dirty_since >= EXCLUSION_REFRESH_USEC):
 		_exclusions_dirty_since = -1
 		_publish_exclusions.call_deferred()
-	set_process(not _queue.is_empty() or not _water.is_empty() or _ecotone.has_pending())
+	set_process(not _queue.is_empty() or not _wild_cells.is_empty() or not _water.is_empty() or _ecotone.has_pending())
 
 
 func _new_group(key: String, kind: String, center: Vector2, radius: float, lots: Array) -> void:
@@ -190,7 +199,7 @@ func _new_group(key: String, kind: String, center: Vector2, radius: float, lots:
 	add_child(holder)
 	_groups[key] = {"root": holder, "kind": kind, "center": center, "radius": radius,
 		"footprints": [], "assets": 0, "buildings": 0, "paving": 0, "rejected": 0,
-		"jobs": [], "surface": null}
+		"crossings_without_bearing": 0, "jobs": [], "surface": null}
 	for lot: Dictionary in lots:
 		var job := lot.duplicate()
 		job.group = key
@@ -201,7 +210,10 @@ func _new_group(key: String, kind: String, center: Vector2, radius: float, lots:
 			job.point = _surveyed_footings[id]
 		_sequence += 1
 		_groups[key].jobs.append(job)
-		_queue.append(job)
+		if kind == "wilderness":
+			_queue.push_front(job)
+		else:
+			_queue.append(job)
 
 
 func update_viewer(viewer: Vector3, tier: String, edit_revision: int = 0) -> void:
@@ -232,6 +244,7 @@ func update_viewer(viewer: Vector3, tier: String, edit_revision: int = 0) -> voi
 			# their collision bodies alive while neighboring jobs are pending.
 			rec.footprints.clear()
 			rec.rejected = 0
+			rec.crossings_without_bearing = 0
 			_queue.append_array(rec.jobs)
 		if changed:
 			for child: Node3D in rec.root.get_children():
@@ -244,6 +257,7 @@ func update_viewer(viewer: Vector3, tier: String, edit_revision: int = 0) -> voi
 		if p.distance_to(center) <= SITE_ENTER_M:
 			_new_group(site.id, site.kind, center, SITE_LEAVE_M, _site_lots[site.id])
 	var route_reach := ceili(ROAD_ENTER_M / CELL_M)
+	_wild_cells.clear()
 	for z in range(next.y - route_reach, next.y + route_reach + 1):
 		for x in range(next.x - route_reach, next.x + route_reach + 1):
 			var key := Vector2i(x, z)
@@ -256,7 +270,7 @@ func update_viewer(viewer: Vector3, tier: String, edit_revision: int = 0) -> voi
 					_new_group(section.id, "river", mid, 166.0, [section])
 					continue
 				_new_group(section.id, "road", mid, ROAD_LEAVE_M, [section] + _roadside_lots(section))
-			_add_wild_cell(key)
+			_queue_wild_cell(key)
 	for key: Vector2i in _wild_plans.keys():
 		if p.distance_squared_to((Vector2(key) + Vector2(0.5, 0.5)) * CELL_M) > 700.0 * 700.0:
 			_wild_plans.erase(key)
@@ -270,7 +284,7 @@ func update_viewer(viewer: Vector3, tier: String, edit_revision: int = 0) -> voi
 			item.priority = 0 if p.distance_to(_groups[item.group].center) < 50.0 else 2
 	_queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return a.priority > b.priority if a.priority != b.priority else a.sequence > b.sequence)
-	set_process(not _queue.is_empty() or not _water.is_empty() or _ecotone.has_pending())
+	set_process(not _queue.is_empty() or not _wild_cells.is_empty() or not _water.is_empty() or _ecotone.has_pending())
 
 
 func _near_site(point: Vector2, margin: float) -> bool:
@@ -287,7 +301,14 @@ func _roadside_lots(section: Dictionary) -> Array[Dictionary]:
 	var edge: Vector2 = (section.side_a + section.side_b) * 0.5
 	var tangent: Vector2 = section.a.direction_to(section.b)
 	var shoulder := mid + edge + edge.normalized() * 1.8
-	return [{"entry": "c10_rdw_carved_granite_milestone", "point": shoulder,
+	var marker := "c10_rdw_carved_granite_milestone"
+	var authored: Dictionary = _round5_catalog.get("entries", {})
+	var choice := posmod(floori(mid.x) + floori(mid.y) * 3 + _seed_value, 7)
+	if choice == 0 and authored.has("mc_wild_crossroads_notice_board_lamp"):
+		marker = "mc_wild_crossroads_notice_board_lamp"
+	elif choice == 1 and authored.has("mc_wild_wayside_timber_mile_shrine"):
+		marker = "mc_wild_wayside_timber_mile_shrine"
+	return [{"entry": marker, "point": shoulder,
 		"role": "marker", "yaw": -tangent.angle(), "reservation_id": section.id + "/marker"},
 		{"entry": "c10_rdw_night_guide_stone_lantern", "point": shoulder + tangent * 2.45,
 		"role": "road_lantern", "yaw": -edge.angle() - PI * 0.5, "reservation_id": section.id + "/road_lantern"}]
@@ -303,14 +324,28 @@ func _near_road(point: Vector2, margin: float) -> bool:
 	return false
 
 
-func _add_wild_cell(cell: Vector2i) -> void:
-	var key := "land_%d_%d" % [cell.x, cell.y]
-	var center := (Vector2(cell) + Vector2(0.5, 0.5)) * CELL_M
-	if _groups.has(key) or _focus.distance_to(center) > 128.0:
+func _queue_wild_cell(cell: Vector2i) -> void:
+	if not Plan.is_cluster_cell(cell, _seed_value) or _groups.has("land_%d_%d" % [cell.x, cell.y]):
 		return
-	var lots: Array = _wild_plan(cell).get("lots", [])
+	var center := (Vector2(cell) + Vector2(0.5, 0.5)) * CELL_M
+	if _focus.distance_squared_to(center) <= 128.0 * 128.0 and _wild_center_is_clear(center):
+		_wild_cells.append(cell)
+
+
+func _wild_center_is_clear(center: Vector2) -> bool:
+	return _outside.call(center) and not _near_site(center, 24.0) and not _near_road(center, 23.0) \
+		and Plan.is_clear(center, 20.0, _clearings, [])
+
+
+func _mount_wild_cell(cell: Vector2i, sample_ground: Callable) -> bool:
+	var plan := _wild_plan(cell, sample_ground)
+	if plan.get("pending", false):
+		return false
+	var lots: Array = plan.get("lots", [])
 	if not lots.is_empty():
-		_new_group(key, "wilderness", center, 169.0, lots)
+		var center := (Vector2(cell) + Vector2(0.5, 0.5)) * CELL_M
+		_new_group("land_%d_%d" % [cell.x, cell.y], "wilderness", center, 169.0, lots)
+	return true
 
 
 func _index_exclusion(index: Dictionary, record: Dictionary) -> void:
@@ -401,8 +436,7 @@ func _wild_plan(cell: Vector2i, sample_ground: Callable = Callable()) -> Diction
 		return _wild_plans[cell]
 	var center := (Vector2(cell) + Vector2(0.5, 0.5)) * CELL_M
 	var plan := {"lots": [], "reserves": []}
-	if _near_site(center, 24.0) or _near_road(center, 23.0) or not _outside.call(center) \
-			or not Plan.is_clear(center, 20.0, _clearings, []):
+	if not _wild_center_is_clear(center):
 		_wild_plans[cell] = plan
 		return plan
 	var ground_query := sample_ground if sample_ground.is_valid() else _ground
@@ -425,24 +459,38 @@ func _wild_plan(cell: Vector2i, sample_ground: Callable = Callable()) -> Diction
 ## Reserve even unloaded lots so that changing stream order cannot put a chest,
 ## camp or tree in a doorway. Rectangles also feed the native placement solver.
 func reservations(cell: Vector2i) -> Array:
+	return _collect_reservations(cell, _ground).records
+
+
+func reservations_streamed(cell: Vector2i) -> Dictionary:
+	return _collect_reservations(cell, _ground_streamed if _ground_streamed.is_valid() else _ground)
+
+
+func _collect_reservations(cell: Vector2i, sample_ground: Callable) -> Dictionary:
 	var center := (Vector2(cell) + Vector2(0.5, 0.5)) * CELL_M
 	var result: Array = []
 	var seen: Dictionary = {}
 	for z in range(cell.y - 1, cell.y + 2):
 		for x in range(cell.x - 1, cell.x + 2):
 			var key := Vector2i(x, z)
+			var wild_plan := _wild_plan(key, sample_ground)
+			if wild_plan.get("pending", false):
+				return {"pending": true, "records": []}
 			var records: Array = _prop_exclusion_cells.get(key, [])
-			for record: Dictionary in records + _wild_plan(key).get("reserves", []):
+			for record: Dictionary in records + wild_plan.get("reserves", []):
 				if seen.has(record.id) or not Plan.hits_footprint(center, 57.0, record):
 					continue
 				seen[record.id] = true
 				result.append(record)
-	return result
+	return {"pending": false, "records": result}
 
 
 func _asset_rect(entry: String) -> Rect2:
 	if _bounds.has(entry):
 		return _bounds[entry]
+	var round5_entry: Dictionary = _round5_catalog.get("entries", {}).get(entry, {})
+	if not round5_entry.is_empty():
+		return round5_entry.rect
 	var path := "res://assets/catalog/%s.meta.json" % entry
 	if not FileAccess.file_exists(path):
 		return Rect2()
@@ -473,6 +521,8 @@ func _bearing(job: Dictionary, rect: Rect2, group: Dictionary, sample_ground: Ca
 		return NAN
 	var box := Rect2(p, Vector2.ZERO)
 	var heights := PackedFloat32Array()
+	var crossing_probes: Array[Dictionary] = []
+	var crossing: bool = job.role == "crossing"
 	var building: bool = job.role in BUILDINGS
 	for x: float in [0.0, 0.5, 1.0]:
 		for z: float in [0.0, 0.5, 1.0]:
@@ -483,17 +533,27 @@ func _bearing(job: Dictionary, rect: Rect2, group: Dictionary, sample_ground: Ca
 			var g: Dictionary = sample_ground.call(probe.x, probe.y)
 			if g.get("pending", false):
 				return -INF
-			if not Plan.dry_site(g, 9.0 if building else 36.0, 0.5 if building else 0.06):
+			if crossing:
+				crossing_probes.append(g)
+			elif not Plan.dry_site(g, 9.0 if building else 36.0, 0.5 if building else 0.06):
 				return NAN
-			heights.append(g.height_m)
-	heights.sort()
-	if heights[8] - heights[0] > (0.34 if building else clampf(radius * 0.4, 0.22, 1.35)):
-		return NAN
+			else:
+				heights.append(g.height_m)
+	var footing: float
+	if crossing:
+		footing = Plan.crossing_bearing(crossing_probes)
+		if not is_finite(footing):
+			return NAN
+	else:
+		heights.sort()
+		if heights[8] - heights[0] > (0.34 if building else clampf(radius * 0.4, 0.22, 1.35)):
+			return NAN
+		footing = heights[4]
 	for previous: Dictionary in group.footprints:
 		if previous.box.intersects(box) and not Geometry2D.intersect_polygons(previous.polygon, footprint).is_empty():
 			return NAN
 	group.footprints.append({"box": box, "polygon": footprint})
-	return heights[4]
+	return footing
 
 
 # A road bend or a fork may cross a plot laid out against the first tangent.
@@ -588,7 +648,9 @@ func _try_capital_lot(lot: Dictionary, point: Vector2, rect: Rect2, occupied: Ar
 
 func _settle_prop_footing(job: Dictionary, rect: Rect2, group: Dictionary, sample_ground: Callable) -> float:
 	var id := str(job.get("reservation_id", ""))
-	if id.is_empty() or _surveyed_footings.has(id) or rect.size.length() > 1.45 \
+	# Garden edging spans multiple planters and can use the same short footing search.
+	var max_footprint_m := 3.5 if job.role == "garden" else 1.45
+	if id.is_empty() or _surveyed_footings.has(id) or rect.size.length() > max_footprint_m \
 			or job.role not in ["lamp", "farm", "garden", "marker", "road_lantern"]:
 		return NAN
 	var original: Vector2 = job.point
@@ -598,11 +660,12 @@ func _settle_prop_footing(job: Dictionary, rect: Rect2, group: Dictionary, sampl
 	if not Plan.dry_site(original_ground, 36.0, 0.06):
 		return NAN
 	var back := Vector2.UP.rotated(-job.yaw)
+	var extent := Vector2.ONE * rect.position.abs().max(rect.end.abs()).length()
 	for step in range(1, 5):
 		for direction: int in [0, -1, 1, -2, 2, -3, 3, 4]:
 			job.point = original + back.rotated(direction * PI / 4.0) * (0.3 * step)
-			var first := _grid(job.point - rect.size)
-			var last := _grid(job.point + rect.size)
+			var first := _grid(job.point - extent)
+			var last := _grid(job.point + extent)
 			var polygon := Plan.rotated_rect(rect, job.point, job.yaw)
 			var occupied := false
 			for z in range(first.y, last.y + 1):
@@ -650,12 +713,16 @@ func _mount(job: Dictionary, group: Dictionary, sample_ground: Callable, allow_b
 			group.assets -= 1
 			if building:
 				group.buildings -= 1
-		group.rejected += 1
+		if job.role == "crossing":
+			group.crossings_without_bearing += 1
+		else:
+			group.rejected += 1
 		return true
 	var reservation_id := str(job.get("reservation_id", ""))
 	if not reservation_id.is_empty():
 		_surveyed_footings[reservation_id] = job.point
-	var point := Vector3(job.point.x, y, job.point.y)
+	var round5_entry: Dictionary = _round5_catalog.get("entries", {}).get(job.entry, {})
+	var point := Vector3(job.point.x, y - float(round5_entry.get("minY", 0.0)), job.point.y)
 	if is_instance_valid(job.node):
 		if not job.node.position.is_equal_approx(point):
 			job.node.position = point
@@ -674,6 +741,14 @@ func _mount(job: Dictionary, group: Dictionary, sample_ground: Callable, allow_b
 		return true
 	node.set_meta("regional_role", job.role)
 	node.set_meta("regional_building", building)
+	if job.role == "crossing":
+		# The aggregate prop collider would fill the channel and block the deck.
+		# Keep collision on the authored LOD0 deck, handrails and stone banks.
+		for lod_root: Node3D in res.get("lod_nodes", {}).get(0, []):
+			if lod_root is MeshInstance3D:
+				lod_root.create_trimesh_collision()
+			for mesh: MeshInstance3D in lod_root.find_children("*", "MeshInstance3D", true, false):
+				mesh.create_trimesh_collision()
 	job.node = node
 	group.assets += 1
 	if building:
@@ -880,6 +955,7 @@ func status() -> Dictionary:
 	var roads := 0
 	var scenes := 0
 	var rejected := 0
+	var crossings_without_bearing := 0
 	for key: String in _groups:
 		var group: Dictionary = _groups[key]
 		if group.kind in ["capital", "town"] and group.buildings > 0:
@@ -891,6 +967,9 @@ func status() -> Dictionary:
 		assets += group.assets
 		buildings += group.buildings
 		rejected += group.rejected
+		crossings_without_bearing += group.crossings_without_bearing
 	return {"site_ids": sites, "active_buildings": buildings, "active_assets": assets,
 		"road_sections": roads, "river_sections": _water.size(), "wild_scenes": scenes, "groups": _groups.size(),
-		"pending": _queue.size(), "rejected": rejected, "missing": _missing.keys(), "ecology": _ecotone.status()}
+		"pending": _queue.size() + _wild_cells.size(), "rejected": rejected,
+		"crossings_without_bearing": crossings_without_bearing, "missing": _missing.keys(),
+		"round5_catalog_missing": _round5_catalog.get("missing", PackedStringArray()), "ecology": _ecotone.status()}

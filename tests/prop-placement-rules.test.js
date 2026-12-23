@@ -35,12 +35,27 @@ test('extract-prop-surface-index.mjs is byte-for-byte deterministic and matches 
 
   assert.equal(text1, text2, 'Repeat extractor runs must be byte-for-byte identical');
   assert.equal(idx1.content_sha256, idx2.content_sha256);
-  assert.equal(idx1.total_entries, 2801);
+  const registry = JSON.parse(fs.readFileSync(DEFAULT_REGISTRY_PATH, 'utf8'));
+  assert.equal(idx1.total_entries, registry.totalEntries);
+  assert.deepEqual(Object.keys(idx1.entries).sort(), registry.entries.map(e => e.id).sort());
   assert.ok(idx1.baked_entry_count >= 300, `Expected >= 300 baked entries, got ${idx1.baked_entry_count}`);
   assert.ok(idx1.entries_with_atomic_surfaces >= 50, `Expected >= 50 atomic surface assets, got ${idx1.entries_with_atomic_surfaces}`);
   assert.ok(idx1.total_atomic_surface_ports >= 150, `Expected >= 150 surface/display ports, got ${idx1.total_atomic_surface_ports}`);
   assert.ok(idx1.entries_with_approach_sockets >= 170, `Expected >= 170 assets with approach sockets, got ${idx1.entries_with_approach_sockets}`);
-  assert.ok(idx1.entries_with_flat_top_fallback >= 10, `Expected >= 10 safe flat_top_fallback entries, got ${idx1.entries_with_flat_top_fallback}`);
+  // Real authored ports replace fallback surfaces as more assets are baked.
+  // Test the fallback path against a separate, intentionally empty catalog.
+  const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-unbaked-catalog-'));
+  try {
+    const unbaked = buildPropSurfaceIndex({ catalogDir: emptyDir });
+    assert.equal(unbaked.baked_entry_count, 0);
+    assert.ok(unbaked.entries_with_flat_top_fallback >= 10);
+    assert.equal(unbaked.entries.c3_sk_furn_madder_carpet_low_feast_table.surface_policy, 'flat_top_fallback');
+  } finally {
+    fs.rmdirSync(emptyDir);
+  }
+  const fallback = Object.values(idx1.entries).filter(e => e.surface_policy === 'flat_top_fallback');
+  assert.equal(fallback.length, idx1.entries_with_flat_top_fallback);
+  assert.ok(fallback.every(e => e.surfaces.length === 1 && !e.has_fluid_containers));
   assert.equal(text1, onDisk, 'Committed prop_surface_index.json must match live extraction byte-for-byte');
 
   // Verify authoritative dining table & integrated seating extraction
@@ -66,7 +81,8 @@ test('extract-prop-surface-index.mjs is byte-for-byte deterministic and matches 
 
   const lowFeast = idx1.entries.c3_sk_furn_madder_carpet_low_feast_table;
   assert.equal(lowFeast.integrated_seating, true);
-  assert.equal(lowFeast.surface_policy, 'flat_top_fallback');
+  assert.equal(lowFeast.surface_policy, lowFeast.is_baked ? 'atomic_ports' : 'flat_top_fallback');
+  assert.ok(lowFeast.surfaces.length > 0);
 
   const hearth = idx1.entries.c1_furn_roasting_spit_tavern_hearth;
   assert.equal(hearth.surface_policy, 'none', 'Hearths must never receive flat_top_fallback surfaces');
@@ -237,6 +253,8 @@ test('verify-prop-placement-rules.mjs passes production rules with 0 errors and 
   assert.equal(res.selfCheck.totalCases, 10);
   assert.equal(res.selfCheck.passedCases, 10);
   assert.equal(res.selfCheck.failedCases, 0);
+  const missing = res.selfCheck.cases.find(c => c.name === 'missing_baked_fallback');
+  assert.deepEqual(missing.actualCodes, ['MISSING_BAKED_FALLBACK']);
 
   // Verify CLI --json and --self-check exit 0 cleanly
   const jsonOut = execFileSync(process.execPath, [VERIFIER_CLI, '--json'], {

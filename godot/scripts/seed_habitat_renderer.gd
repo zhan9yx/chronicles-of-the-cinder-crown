@@ -198,6 +198,27 @@ var _ecological_plan_digest: String = ""
 var _ecological_zones: Array[Dictionary] = []
 var _ground_cover_noise: FastNoiseLite = FastNoiseLite.new()
 
+class BudgetReplan extends RefCounted:
+	signal resume
+
+	var deadline_usec: int = 0
+	var cancelled: bool = false
+
+	func checkpoint() -> bool:
+		if Time.get_ticks_usec() >= deadline_usec:
+			await resume
+		return not cancelled
+
+class TileInstall extends BudgetReplan:
+	var node: Node3D = null
+	var complete: bool = false
+	var profile_usec: Variant = null
+
+var _live_budget_enabled: bool = false
+var _budget_dirty: bool = false
+var _budget_replan: BudgetReplan = null
+var _tile_install: TileInstall = null
+
 
 func _init() -> void:
 	_ground_cover_noise.seed = 4219
@@ -390,6 +411,15 @@ func select_species_lod(
 	var th: Dictionary = _get_lod_thresholds(canonical_tier, layer)
 	var d_ths: Array[float] = [float(th["d01"]), float(th["d12"]), float(th["d23"])]
 	var px_ths: Array[float] = [float(th["px01"]), float(th["px12"]), float(th["px23"])]
+	var near_fidelity: bool = layer in [LAYER_CANOPY_TREE, LAYER_SAPLING, LAYER_SHRUB, LAYER_BOULDER]
+	return _select_species_lod_with_thresholds(px, d, d_ths, px_ths, prev_lod,
+		near_fidelity, canonical_tier == "High" or canonical_tier == "Ultra")
+
+
+func _select_species_lod_with_thresholds(
+	px: float, d: float, d_ths: Array[float], px_ths: Array[float],
+	prev_lod: int, near_fidelity: bool, high_detail: bool
+) -> int:
 
 	var chosen: int = LOD_CROWN_PROXY
 	for b: int in range(3):
@@ -408,8 +438,8 @@ func select_species_lod(
 			break
 
 	# Hard near-field visual fidelity guard: ban forcing LOD2/proxy up close.
-	if layer in [LAYER_CANOPY_TREE, LAYER_SAPLING, LAYER_SHRUB, LAYER_BOULDER]:
-		if d <= LOD_NEAR_HERO_DIST_M and (canonical_tier == "High" or canonical_tier == "Ultra"):
+	if near_fidelity:
+		if d <= LOD_NEAR_HERO_DIST_M and high_detail:
 			chosen = LOD_0
 		elif d <= LOD_NEAR_DETAIL_DIST_M:
 			chosen = mini(chosen, LOD_1)
@@ -739,18 +769,25 @@ func update_focus_position(
 ) -> void:
 	if not world_pos.is_finite():
 		return
+	var old_focus: Vector3 = _focus_position
+	var old_fov: float = _camera_fov_deg
+	var old_viewport: float = _viewport_height_px
+	var had_explicit_focus: bool = _has_explicit_focus
 	_focus_position = world_pos
 	_has_explicit_focus = true
 	if not is_nan(fov_deg) and fov_deg > 0.0:
 		_camera_fov_deg = clampf(fov_deg, 20.0, 140.0)
 	if not is_nan(viewport_h) and viewport_h > 0.0:
 		_viewport_height_px = clampf(viewport_h, 240.0, 4320.0)
+	if _live_budget_enabled and had_explicit_focus and old_focus == world_pos and old_fov == _camera_fov_deg and old_viewport == _viewport_height_px:
+		return
 	_refresh_quality_and_budget()
 
 
 func set_quality_tier(tier: String) -> void:
 	var canonical: String = _normalize_quality_tier(tier)
 	if canonical != _quality_tier:
+		_cancel_budget_replan()
 		_reset_lod_hysteresis_state()
 	_quality_tier = canonical
 	_refresh_quality_and_budget()
@@ -764,7 +801,67 @@ func apply_habitat_tile(
 	packet: Dictionary,
 	revision: int,
 	hydrator: Object = null,
-	support_fn: Callable = Callable()
+	support_fn: Callable = Callable(),
+	profile_usec: Variant = null
+) -> Node3D:
+	# Without a live install job the shared builder runs through all stages immediately.
+	return call("_install_habitat_tile", packet, revision, hydrator, support_fn, profile_usec) as Node3D
+
+
+func begin_live_tile_install(
+	packet: Dictionary, revision: int, hydrator: Object, support_fn: Callable, profile_usec: Variant = null
+) -> bool:
+	if _tile_install != null:
+		return false
+	_tile_install = TileInstall.new()
+	_tile_install.profile_usec = profile_usec
+	_build_live_tile(packet, revision, hydrator, support_fn, _tile_install)
+	return true
+
+
+func _build_live_tile(
+	packet: Dictionary, revision: int, hydrator: Object, support_fn: Callable, install: TileInstall
+) -> void:
+	if not (await install.checkpoint()):
+		return
+	var result: Node3D = await _install_habitat_tile(packet, revision, hydrator, support_fn, null, install)
+	if not install.cancelled:
+		install.node = result
+		install.complete = true
+
+
+func pump_live_tile_install(deadline_usec: int) -> bool:
+	if _tile_install == null:
+		return true
+	if not _tile_install.complete and Time.get_ticks_usec() < deadline_usec:
+		_tile_install.deadline_usec = deadline_usec
+		_tile_install.resume.emit()
+	return _tile_install.complete
+
+
+func take_live_tile_install() -> Node3D:
+	if _tile_install == null or not _tile_install.complete:
+		return null
+	var node: Node3D = _tile_install.node
+	_tile_install = null
+	return node
+
+
+func cancel_live_tile_install() -> void:
+	if _tile_install == null:
+		return
+	var install: TileInstall = _tile_install
+	_tile_install = null
+	install.cancelled = true
+	if not install.complete:
+		install.resume.emit()
+	if is_instance_valid(install.node) and install.node.get_parent() == null:
+		install.node.free()
+
+
+func _install_habitat_tile(
+	packet: Dictionary, revision: int, hydrator: Object, support_fn: Callable,
+	profile_usec: Variant, install: TileInstall = null
 ) -> Node3D:
 	if packet.is_empty():
 		return null
@@ -778,9 +875,6 @@ func apply_habitat_tile(
 		if not _cached_stats.is_empty():
 			_cached_stats["rejected_stale_packets"] = _rejected_stale_count
 		return null
-	if effective_rev > _current_revision:
-		_current_revision = effective_rev
-
 	var tile_x: int = int(packet.get("tile_x", 0))
 	var tile_z: int = int(packet.get("tile_z", 0))
 	var tile_size_m: float = maxf(float(packet.get("tile_size_m", 32.0)), 1.0)
@@ -788,18 +882,13 @@ func apply_habitat_tile(
 	var plan_digest: String = str(packet.get("plan_digest", ""))
 	var use_ecological_zones: bool = not plan_digest.is_empty() and plan_digest == _ecological_plan_digest
 
-	if _tiles.has(tile_key):
-		var prev_rec: Dictionary = _tiles[tile_key] as Dictionary
-		if effective_rev < int(prev_rec.get("revision", 0)):
-			_rejected_stale_count += 1
-			if not _cached_stats.is_empty():
-				_cached_stats["rejected_stale_packets"] = _rejected_stale_count
-			return null
-		evict_tile(tile_key)
-
 	var active_hydrator: Object = _resolve_active_hydrator(hydrator)
 	var active_support: Callable = support_fn if support_fn.is_valid() else _support_fn
+	var profile_live: bool = install != null and install.profile_usec is Dictionary
+	var start_usec: int = Time.get_ticks_usec() if profile_live else 0
 	_ensure_shared_resources()
+	if profile_live:
+		_add_install_time("terrain_habitat_shared_resources", Time.get_ticks_usec() - start_usec)
 
 	var raw_ids: PackedInt64Array = _as_packed_i64(packet.get("instance_ids", PackedInt64Array()))
 	var raw_species: PackedStringArray = _as_packed_str(packet.get("species_ids", PackedStringArray()))
@@ -830,8 +919,19 @@ func apply_habitat_tile(
 	var groups: Dictionary = {}  # gkey -> Dictionary{layer, species_id, indices}
 	var layer_counts: Array[int] = [0, 0, 0, 0, 0, 0]
 	var accepted_idx: int = 0
+	var stage_start: int = Time.get_ticks_usec() if profile_usec is Dictionary else 0
+	var exclusion_usec: int = 0
+	var support_usec: int = 0
 
 	for i: int in range(count):
+		if install != null and (i & 127) == 0:
+			if profile_live:
+				_add_install_time("terrain_habitat_exclusion", exclusion_usec)
+				_add_install_time("terrain_habitat_root_support", support_usec)
+				exclusion_usec = 0
+				support_usec = 0
+			if not (await install.checkpoint()):
+				return null
 		var iid: int = raw_ids[i]
 		var sp: String = raw_species[i]
 		var lyr: int = raw_layers[i]
@@ -842,12 +942,20 @@ func apply_habitat_tile(
 		var sl: float = raw_slopes[i] if i < raw_slopes.size() else 0.0
 		var excl_r: float = clampf(cr * 0.25, 0.25, 1.5) if lyr in [LAYER_CANOPY_TREE, LAYER_SAPLING] else clampf(0.35 * sc, 0.20, 1.2)
 		# Spatial footprints apply at every elevation. Check before requesting live support.
-		if _vegetation_exclusion_query.is_valid() and bool(_vegetation_exclusion_query.call(pos, excl_r)):
-			_excluded_by_mask_count += 1
-			continue
+		if _vegetation_exclusion_query.is_valid():
+			start_usec = Time.get_ticks_usec() if profile_live else 0
+			var excluded: bool = bool(_vegetation_exclusion_query.call(pos, excl_r))
+			if profile_live:
+				exclusion_usec += Time.get_ticks_usec() - start_usec
+			if excluded:
+				_excluded_by_mask_count += 1
+				continue
 
 		if active_support.is_valid():
+			start_usec = Time.get_ticks_usec() if profile_live else 0
 			var resampled: Dictionary = _eval_support_callback(active_support, pos)
+			if profile_live:
+				support_usec += Time.get_ticks_usec() - start_usec
 			if bool(resampled.get("ok", false)):
 				var sup_y: float = float(resampled["y_m"])
 				var eff_slope: float = float(resampled.get("slope_rad", sl))
@@ -856,7 +964,10 @@ func apply_habitat_tile(
 				sl = eff_slope
 
 		if not _exclusion_masks.is_empty():
+			start_usec = Time.get_ticks_usec() if profile_live else 0
 			var excl_res: Dictionary = _is_point_excluded_by_masks(pos, excl_r)
+			if profile_live:
+				exclusion_usec += Time.get_ticks_usec() - start_usec
 			if bool(excl_res.get("excluded", false)):
 				_excluded_by_mask_count += 1
 				continue
@@ -884,9 +995,19 @@ func apply_habitat_tile(
 		((groups[gkey] as Dictionary)["indices"] as Array).append(accepted_idx)
 		accepted_idx += 1
 
+	if profile_live:
+		_add_install_time("terrain_habitat_exclusion", exclusion_usec)
+		_add_install_time("terrain_habitat_root_support", support_usec)
 	count = accepted_idx
+	if profile_usec is Dictionary:
+		var now: int = Time.get_ticks_usec()
+		profile_usec["terrain_habitat_ground_and_filter"] = now - stage_start
+		stage_start = now
 
 	var tile_node: Node3D = Node3D.new()
+	tile_node.visible = not _live_budget_enabled
+	if install != null:
+		install.node = tile_node
 	tile_node.name = "HabitatTile_%s" % tile_key
 	tile_node.transform = Transform3D.IDENTITY
 	tile_node.set_meta("relief_category", "foliage")
@@ -896,16 +1017,18 @@ func apply_habitat_tile(
 	tile_node.set_meta("tile_size_m", tile_size_m)
 	tile_node.set_meta("revision", effective_rev)
 	tile_node.set_meta("authoritative_instance_count", count)
-	add_child(tile_node)
 
 	var batches: Array[Dictionary] = []
 	for gkey: String in group_keys:
+		if install != null and not (await install.checkpoint()):
+			return null
 		var g: Dictionary = groups[gkey] as Dictionary
 		var lyr: int = int(g["layer"])
 		var sp: String = str(g["species_id"])
 		var idx_arr: Array = g["indices"] as Array
 		if idx_arr.is_empty():
 			continue
+		start_usec = Time.get_ticks_usec() if profile_live else 0
 		var batch: Dictionary = _build_species_batch(
 			tile_node,
 			tile_key,
@@ -919,9 +1042,19 @@ func apply_habitat_tile(
 			active_hydrator,
 			use_ecological_zones
 		)
+		if profile_live:
+			_add_install_time("terrain_habitat_species_batches", Time.get_ticks_usec() - start_usec)
 		if not batch.is_empty():
 			batches.append(batch)
 
+	if profile_usec is Dictionary:
+		var now: int = Time.get_ticks_usec()
+		profile_usec["terrain_habitat_mesh_batches"] = now - stage_start
+		stage_start = now
+	if install != null and not (await install.checkpoint()):
+		return null
+
+	start_usec = Time.get_ticks_usec() if profile_live else 0
 	var trunk_body: StaticBody3D = null
 	var trunk_shapes: Dictionary = {}  # instance_index -> {shape_node: CollisionShape3D, half_h: float}
 	if _enable_trunk_collision and layer_counts[LAYER_CANOPY_TREE] > 0:
@@ -929,6 +1062,8 @@ func apply_habitat_tile(
 		trunk_body.name = "HabitatTrunkColliders_%s" % tile_key
 		trunk_body.set_meta("relief_category", "foliage")
 		trunk_body.set_meta("habitat_tile_key", tile_key)
+		if _live_budget_enabled:
+			trunk_body.process_mode = Node.PROCESS_MODE_DISABLED
 		tile_node.add_child(trunk_body)
 		for i: int in range(count):
 			if layers[i] != LAYER_CANOPY_TREE:
@@ -958,13 +1093,18 @@ func apply_habitat_tile(
 	var mean_y: float = (sum_y / float(count)) if count > 0 else 0.0
 
 	var desired_lods: PackedInt32Array = PackedInt32Array()
-	var assigned_lods: PackedInt32Array = PackedInt32Array()
 	desired_lods.resize(count)
-	assigned_lods.resize(count)
-	for i: int in range(count):
-		desired_lods[i] = -1
-		assigned_lods[i] = -1
+	desired_lods.fill(-1)
 
+	if effective_rev < _current_revision:
+		_rejected_stale_count += 1
+		tile_node.free()
+		return null
+	_cancel_budget_replan()
+	if _tiles.has(tile_key):
+		evict_tile(tile_key)
+	_current_revision = effective_rev
+	add_child(tile_node)
 	_tiles[tile_key] = {
 		"tile_key": tile_key,
 		"tile_x": tile_x,
@@ -985,7 +1125,6 @@ func apply_habitat_tile(
 		"ground_slopes_rad": slopes,
 		"layer_counts": layer_counts,
 		"desired_lods": desired_lods,
-		"assigned_lods": assigned_lods,
 		"batches": batches,
 		"trunk_body": trunk_body,
 		"trunk_shapes": trunk_shapes,
@@ -995,12 +1134,23 @@ func apply_habitat_tile(
 	if not _has_explicit_focus:
 		_recompute_default_focus_position()
 	_refresh_quality_and_budget()
+	if profile_usec is Dictionary:
+		profile_usec["terrain_habitat_trunks_and_mount"] = Time.get_ticks_usec() - stage_start
+	if profile_live:
+		_add_install_time("terrain_habitat_trunks_and_mount", Time.get_ticks_usec() - start_usec)
 	return tile_node
+
+
+func _add_install_time(stage: String, elapsed_usec: int) -> void:
+	if elapsed_usec > 0:
+		var timings: Dictionary = _tile_install.profile_usec
+		timings[stage] = int(timings.get(stage, 0)) + elapsed_usec
 
 
 func evict_tile(tile_key: String) -> void:
 	if not _tiles.has(tile_key):
 		return
+	_cancel_budget_replan()
 	var rec: Dictionary = _tiles[tile_key] as Dictionary
 	var tnode: Node3D = rec.get("node", null) as Node3D
 	_tiles.erase(tile_key)
@@ -1035,6 +1185,9 @@ func reground_tile(tile_key: String, support_fn: Callable = Callable()) -> Dicti
 	var cb: Callable = support_fn if support_fn.is_valid() else _support_fn
 	if not cb.is_valid():
 		return {"ok": false, "error": "invalid_support_callable", "tile_key": tile_key, "updated_count": 0}
+	if _budget_replan != null:
+		_cancel_budget_replan()
+		_budget_dirty = true
 
 	var rec: Dictionary = _tiles[tile_key] as Dictionary
 	var ids: PackedInt64Array = rec["authoritative_instance_ids"] as PackedInt64Array
@@ -1158,7 +1311,7 @@ func get_tile_authoritative_data(tile_key: String) -> Dictionary:
 
 
 func get_active_stats() -> Dictionary:
-	if _cached_stats.is_empty():
+	if _cached_stats.is_empty() and not has_pending_live_budget():
 		_refresh_quality_and_budget()
 	_cached_stats["rejected_stale_packets"] = _rejected_stale_count
 	_cached_stats["current_revision"] = _current_revision
@@ -1166,6 +1319,10 @@ func get_active_stats() -> Dictionary:
 
 
 func clear_all() -> void:
+	cancel_live_tile_install()
+	_cancel_budget_replan()
+	_live_budget_enabled = false
+	_budget_dirty = false
 	var keys: Array = _tiles.keys()
 	for k_v: Variant in keys:
 		var rec: Dictionary = _tiles[k_v] as Dictionary
@@ -1698,6 +1855,8 @@ func _write_multimesh_transforms_and_sidecar(
 func _resolve_species_prototype(species_id: String, hydrator: Object) -> Dictionary:
 	if _species_cache.has(species_id):
 		return _species_cache[species_id] as Dictionary
+	var profile_live: bool = _tile_install != null and _tile_install.profile_usec is Dictionary
+	var start_usec: int = Time.get_ticks_usec() if profile_live else 0
 
 	var proto: Dictionary = {
 		"species_id": species_id,
@@ -1796,6 +1955,8 @@ func _resolve_species_prototype(species_id: String, hydrator: Object) -> Diction
 				root_node.free()
 
 	_species_cache[species_id] = proto
+	if profile_live:
+		_add_install_time("terrain_habitat_species_hydration", Time.get_ticks_usec() - start_usec)
 	return proto
 
 
@@ -2425,22 +2586,81 @@ func _layer_draw_distance_m(cfg: Dictionary, layer: int) -> float:
 			return float(cfg.get("tree_draw_dist_m", 460.0))
 
 
+func enable_live_budget() -> void:
+	_live_budget_enabled = true
+
+
+func disable_live_budget() -> void:
+	if not _live_budget_enabled:
+		return
+	_cancel_budget_replan()
+	_live_budget_enabled = false
+	_budget_dirty = false
+	_plan_quality_and_budget()
+
+
+func has_pending_live_budget() -> bool:
+	return _budget_dirty or _budget_replan != null
+
+
+func pump_live_budget(deadline_usec: int) -> void:
+	if Time.get_ticks_usec() >= deadline_usec:
+		return
+	if _budget_replan != null:
+		_budget_replan.deadline_usec = deadline_usec
+		_budget_replan.resume.emit()
+	elif _budget_dirty:
+		_budget_dirty = false
+		_budget_replan = BudgetReplan.new()
+		_budget_replan.deadline_usec = deadline_usec
+		_plan_quality_and_budget(_budget_replan)
+
+
+func _cancel_budget_replan() -> void:
+	if _budget_replan == null:
+		return
+	var cancelled: BudgetReplan = _budget_replan
+	_budget_replan = null
+	cancelled.cancelled = true
+	cancelled.resume.emit()
+
+
 func _refresh_quality_and_budget() -> void:
+	if _live_budget_enabled:
+		_budget_dirty = true
+	else:
+		_plan_quality_and_budget()
+
+
+func _plan_quality_and_budget(job: BudgetReplan = null) -> void:
 	var cfg: Dictionary = QUALITY_TIERS.get(_quality_tier, QUALITY_TIERS["High"]) as Dictionary
+	var plan_focus: Vector3 = _focus_position
+	var plan_tier: String = _quality_tier
+	var plan_fov: float = _camera_fov_deg
+	var plan_viewport: float = _viewport_height_px
 	var tier_budget: int = mini(int(cfg.get("tri_budget", 244000)), MAX_VISIBLE_FOLIAGE_TRIANGLES)
 	var grass_reserve_cfg: int = int(cfg.get("grass_tri_reserve", 20000))
 	var grass_ratio: float = clampf(float(cfg.get("grass_density_ratio", 0.85)), 0.0, 1.0)
 	var wf_ratio: float = clampf(float(cfg.get("wildflower_density_ratio", 0.90)), 0.0, 1.0)
 	var near_shadows: bool = bool(cfg.get("near_tree_shadows", true))
 	var proxy_shadows: bool = bool(cfg.get("proxy_shadows", false))
+	var high_detail: bool = _quality_tier == "High" or _quality_tier == "Ultra"
 	var fy: float = _compute_focal_length_px(_camera_fov_deg, _viewport_height_px)
+	var distance_thresholds: Array = []
+	var pixel_thresholds: Array = []
+	for layer: int in range(6):
+		var thresholds: Dictionary = _get_lod_thresholds(_quality_tier, layer)
+		var d: Array[float] = [float(thresholds["d01"]), float(thresholds["d12"]), float(thresholds["d23"])]
+		var px: Array[float] = [float(thresholds["px01"]), float(thresholds["px12"]), float(thresholds["px23"])]
+		distance_thresholds.append(d)
+		pixel_thresholds.append(px)
 
 	# Sort active tiles deterministically nearest-first from `_focus_position`.
 	var ordered: Array[Dictionary] = []
 	for tk_v: Variant in _tiles.keys():
 		var rec: Dictionary = _tiles[tk_v] as Dictionary
 		var cpos: Vector3 = rec.get("center_pos", Vector3.ZERO) as Vector3
-		var d2: float = Vector2(cpos.x - _focus_position.x, cpos.z - _focus_position.z).length_squared()
+		var d2: float = Vector2(cpos.x - plan_focus.x, cpos.z - plan_focus.z).length_squared()
 		ordered.append({"key": str(tk_v), "dist": sqrt(d2), "rec": rec})
 	ordered.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		var da: float = float(a["dist"])
@@ -2459,17 +2679,18 @@ func _refresh_quality_and_budget() -> void:
 	var primary_items: Array[Dictionary] = []  # CanopyTree, Sapling, Boulder
 	var shrub_items: Array[Dictionary] = []    # Shrub
 	var wildflower_items: Array[Dictionary] = []  # Wildflower
+	var desired_by_tile: Array[Dictionary] = []
 
 	for entry: Dictionary in ordered:
+		if job != null and not (await job.checkpoint()):
+			return
 		var rec: Dictionary = entry["rec"] as Dictionary
 		var tile_dist_m: float = float(entry["dist"])
 		var half_diag: float = float(rec.get("tile_size_m", 32.0)) * 0.72
 		var eff_dist: float = maxf(0.0, tile_dist_m - half_diag)
-		var positions: PackedVector3Array = rec["positions"] as PackedVector3Array
 		var scales: PackedFloat32Array = rec["scales"] as PackedFloat32Array
 		var ids: PackedInt64Array = rec["authoritative_instance_ids"] as PackedInt64Array
 		var desired_lods: PackedInt32Array = rec["desired_lods"] as PackedInt32Array
-		var assigned_lods: PackedInt32Array = rec["assigned_lods"] as PackedInt32Array
 		var batches: Array = rec["batches"] as Array
 
 		for b_v: Variant in batches:
@@ -2497,15 +2718,13 @@ func _refresh_quality_and_budget() -> void:
 			var tp: int = int(b_lod_tris[LOD_CROWN_PROXY])
 			var base_ext: float = float(batch.get("base_extent_m", 2.0))
 
-			var b_assigned: PackedInt32Array = PackedInt32Array()
+			var b_assigned: Array[int] = []
 			b_assigned.resize(cnt)
-			for li: int in range(cnt):
-				b_assigned[li] = -1
+			b_assigned.fill(-1)
 
 			var b_state_idx: int = batch_states.size()
 			batch_states.append({
 				"batch": batch,
-				"rec": rec,
 				"layer": lyr,
 				"draw_d": draw_d,
 				"assigned": b_assigned,
@@ -2516,17 +2735,17 @@ func _refresh_quality_and_budget() -> void:
 				for li: int in range(cnt):
 					var ti: int = inst_indices[li]
 					desired_lods[ti] = -1
-					assigned_lods[ti] = -1
 				continue
 
-			var th: Dictionary = _get_lod_thresholds(_quality_tier, lyr)
-			var d23: float = float(th["d23"])
-			var px23: float = float(th["px23"])
+			var threshold_layer: int = lyr if lyr >= 0 and lyr < distance_thresholds.size() else LAYER_CANOPY_TREE
+			var d_ths: Array[float] = distance_thresholds[threshold_layer]
+			var px_ths: Array[float] = pixel_thresholds[threshold_layer]
+			var near_fidelity: bool = lyr in [LAYER_CANOPY_TREE, LAYER_SAPLING, LAYER_SHRUB, LAYER_BOULDER]
 			var max_far_px: float = (base_ext * 1.6 * fy) / maxf(eff_dist, 0.25)
 			var far_proxy_fast: bool = (
-				eff_dist > d23 + LOD_HYSTERESIS_M
+				eff_dist > d_ths[2] + LOD_HYSTERESIS_M
 				and eff_dist > CANOPY_BAND_NEAR_MAX_M + LOD_HYSTERESIS_M
-				and max_far_px < px23 * 0.80
+				and max_far_px < px_ths[2] * 0.80
 			)
 
 			var wf_limit: int = cnt
@@ -2539,27 +2758,25 @@ func _refresh_quality_and_budget() -> void:
 				var ti: int = inst_indices[li]
 				if lyr == LAYER_WILDFLOWER and li >= wf_limit:
 					desired_lods[ti] = -1
-					assigned_lods[ti] = -1
 					continue
 
 				var p: Vector3 = (b_xforms[li] as Transform3D).origin
-				var dist_m: float = p.distance_to(_focus_position)
+				var dist_m: float = p.distance_to(plan_focus)
 				if dist_m > draw_d:
 					desired_lods[ti] = -1
-					assigned_lods[ti] = -1
 					continue
 
 				var des_lod: int = LOD_CROWN_PROXY
 				if not far_proxy_fast:
 					var world_ext: float = base_ext * scales[ti]
 					var proj_px: float = (world_ext * fy) / maxf(dist_m, 0.25)
-					des_lod = select_species_lod(proj_px, dist_m, _quality_tier, lyr, desired_lods[ti])
+					des_lod = _select_species_lod_with_thresholds(proj_px, dist_m, d_ths, px_ths,
+						desired_lods[ti], near_fidelity, high_detail)
 				desired_lods[ti] = des_lod
 
 				var item: Dictionary = {
 					"bs_idx": b_state_idx,
 					"li": li,
-					"ti": ti,
 					"id": ids[ti],
 					"layer": lyr,
 					"dist": dist_m,
@@ -2577,8 +2794,7 @@ func _refresh_quality_and_budget() -> void:
 				else:
 					primary_items.append(item)
 
-		rec["desired_lods"] = desired_lods
-		rec["assigned_lods"] = assigned_lods
+		desired_by_tile.append({"rec": rec, "lods": desired_lods})
 
 	# Sort instance candidate pools deterministically nearest-first.
 	var sort_nearest := func(a: Dictionary, b: Dictionary) -> bool:
@@ -2587,13 +2803,21 @@ func _refresh_quality_and_budget() -> void:
 		if absf(da - db) > 1e-4:
 			return da < db
 		return int(a["id"]) < int(b["id"])
+	if job != null and not (await job.checkpoint()):
+		return
 	primary_items.sort_custom(sort_nearest)
+	if job != null and not (await job.checkpoint()):
+		return
 	shrub_items.sort_custom(sort_nearest)
+	if job != null and not (await job.checkpoint()):
+		return
 	wildflower_items.sort_custom(sort_nearest)
 
 	var used_tris: int = 0
 
 	# Pass 1a: Reserve lightweight CrownProxy floor for all in-draw CanopyTrees first (~12k tris).
+	if job != null and not (await job.checkpoint()):
+		return
 	for item: Dictionary in primary_items:
 		if int(item["layer"]) != LAYER_CANOPY_TREE:
 			continue
@@ -2629,6 +2853,8 @@ func _refresh_quality_and_budget() -> void:
 	# (WP-070-N): Pass 2a promotes <= 12 m hero trees/boulders to crisp LOD0 FIRST while
 	# respecting this reserve so Pass 2a2 always has room to lift every 0-35 m tree,
 	# sapling, boulder, and shrub to >= LOD2.
+	if job != null and not (await job.checkpoint()):
+		return
 	var near_35m_lod2_reserve: int = 0
 	for item: Dictionary in primary_items:
 		if float(item["dist"]) > CANOPY_BAND_NEAR_MAX_M:
@@ -2664,6 +2890,8 @@ func _refresh_quality_and_budget() -> void:
 
 	# Pass 2a2 (WP-070-N): Upgrade all remaining 0-35 m primary instances and shrubs from
 	# CrownProxy -> >= LOD2 so the 0-35 m near band never falls back to simplified crown_proxy.
+	if job != null and not (await job.checkpoint()):
+		return
 	for item: Dictionary in primary_items:
 		if float(item["dist"]) > CANOPY_BAND_NEAR_MAX_M:
 			continue
@@ -2688,6 +2916,8 @@ func _refresh_quality_and_budget() -> void:
 
 	# Pass 2b: Upgrade <= 18 m Hero Trees, Boulders, and Saplings (desired <= LOD1) -> LOD1.
 	for phase_b: int in range(2):
+		if job != null and not (await job.checkpoint()):
+			return
 		for item: Dictionary in primary_items:
 			if float(item["dist"]) > LOD_NEAR_DETAIL_DIST_M or int(item["desired"]) > LOD_1:
 				continue
@@ -2719,6 +2949,8 @@ func _refresh_quality_and_budget() -> void:
 			used_tris += delta
 
 	# Pass 2d: Upgrade <= 18 m foreground Shrubs (desired <= LOD1) -> LOD1 (crisp detail without blowing budget).
+	if job != null and not (await job.checkpoint()):
+		return
 	for item: Dictionary in shrub_items:
 		if float(item["dist"]) > LOD_NEAR_DETAIL_DIST_M or int(item["desired"]) > LOD_1:
 			continue
@@ -2744,6 +2976,8 @@ func _refresh_quality_and_budget() -> void:
 
 	# Pass 2f: Upgrade remaining desired == LOD0 (near saplings, > 12 m hero trees/boulders, near shrubs) -> LOD0.
 	for phase_f: int in range(4):
+		if job != null and not (await job.checkpoint()):
+			return
 		var src_list: Array[Dictionary] = shrub_items if (phase_f == 2 or phase_f == 3) else primary_items
 		for item: Dictionary in src_list:
 			if int(item["desired"]) != LOD_0:
@@ -2771,6 +3005,8 @@ func _refresh_quality_and_budget() -> void:
 				used_tris += delta
 
 	# Pass 2g: Remaining in-draw Shrubs -> LOD2 (within desired <= LOD2) then CrownProxy.
+	if job != null and not (await job.checkpoint()):
+		return
 	for item: Dictionary in shrub_items:
 		if int(item["desired"]) > LOD_2:
 			continue
@@ -2812,6 +3048,8 @@ func _refresh_quality_and_budget() -> void:
 			used_tris += cost
 
 	# Pass 3b: Allocate Wildflowers (real LOD0/1/2 up close, sprig proxy farther) in remaining budget.
+	if job != null and not (await job.checkpoint()):
+		return
 	for item: Dictionary in wildflower_items:
 		var des_l: int = int(item["desired"])
 		var chosen_l: int = -1
@@ -2829,7 +3067,7 @@ func _refresh_quality_and_budget() -> void:
 				used_tris += tp
 		item["assigned"] = chosen_l
 
-	# Commit per-instance LOD assignments back into batch_states and tile records.
+	# Commit per-instance LOD assignments into the batches.
 	var near_12m_hero_count: int = 0
 	var near_12m_hero_lod0_count: int = 0
 	var near_12m_hero_lod1_count: int = 0
@@ -2837,19 +3075,15 @@ func _refresh_quality_and_budget() -> void:
 	var near_35m_crown_proxy_count: int = 0
 
 	for src_list: Array[Dictionary] in [primary_items, shrub_items, wildflower_items]:
+		if job != null and not (await job.checkpoint()):
+			return
 		for item: Dictionary in src_list:
 			var bs_idx: int = int(item["bs_idx"])
 			var li: int = int(item["li"])
-			var ti: int = int(item["ti"])
 			var final_l: int = int(item["assigned"])
 			var bs: Dictionary = batch_states[bs_idx] as Dictionary
-			var b_ass: PackedInt32Array = bs["assigned"] as PackedInt32Array
+			var b_ass: Array[int] = bs["assigned"]
 			b_ass[li] = final_l
-			bs["assigned"] = b_ass
-			var rec: Dictionary = bs["rec"] as Dictionary
-			var tile_ass: PackedInt32Array = rec["assigned_lods"] as PackedInt32Array
-			tile_ass[ti] = final_l
-			rec["assigned_lods"] = tile_ass
 
 			var lyr: int = int(item["layer"])
 			var d_m: float = float(item["dist"])
@@ -2864,7 +3098,11 @@ func _refresh_quality_and_budget() -> void:
 				else:
 					near_12m_hero_lod2_or_proxy_count += 1
 
-	# Apply visual state to every LOD MultiMesh bucket (NEVER mutating authoritative arrays or colliders!).
+	# Apply the whole budget together so new buckets cannot overlap the old allocation.
+	if job != null and not (await job.checkpoint()):
+		return
+	for entry: Dictionary in desired_by_tile:
+		entry["rec"]["desired_lods"] = entry["lods"]
 	var lod_inst_counts: Array[int] = [0, 0, 0, 0]
 	var lod_batch_counts: Array[int] = [0, 0, 0, 0]
 	var lod_tri_totals: Array[int] = [0, 0, 0, 0]
@@ -2875,7 +3113,7 @@ func _refresh_quality_and_budget() -> void:
 		var batch: Dictionary = bs["batch"] as Dictionary
 		var lyr: int = int(bs["layer"])
 		var draw_d: float = float(bs["draw_d"])
-		var b_ass: PackedInt32Array = bs["assigned"] as PackedInt32Array
+		var b_ass: Array[int] = bs["assigned"]
 		var b_tris: Array = bs["lod_tris"] as Array
 
 		var by_lod: Array = [[], [], [], []]
@@ -2942,6 +3180,12 @@ func _refresh_quality_and_budget() -> void:
 	var cov_sum: float = 0.0
 	for rec_v: Variant in _tiles.values():
 		var rec: Dictionary = rec_v as Dictionary
+		var node: Node3D = rec["node"] as Node3D
+		if not node.visible:
+			node.visible = true
+			var trunk_body: StaticBody3D = rec["trunk_body"] as StaticBody3D
+			if is_instance_valid(trunk_body):
+				trunk_body.process_mode = Node.PROCESS_MODE_INHERIT
 		var lcs: Array = rec["layer_counts"] as Array
 		for li: int in range(6):
 			var c_li: int = int(lcs[li])
@@ -2967,10 +3211,10 @@ func _refresh_quality_and_budget() -> void:
 		"active_tile_keys": get_active_tile_keys(),
 		"current_revision": _current_revision,
 		"rejected_stale_packets": _rejected_stale_count,
-		"quality_tier": _quality_tier,
-		"focus_position": _focus_position,
-		"camera_fov_deg": _camera_fov_deg,
-		"viewport_height_px": _viewport_height_px,
+		"quality_tier": plan_tier,
+		"focus_position": plan_focus,
+		"camera_fov_deg": plan_fov,
+		"viewport_height_px": plan_viewport,
 		"authoritative_instance_count": total_auth,
 		"canopy_count": layer_totals[LAYER_CANOPY_TREE],
 		"sapling_count": layer_totals[LAYER_SAPLING],
@@ -3016,6 +3260,8 @@ func _refresh_quality_and_budget() -> void:
 		"resolved_species_sources": sp_sources,
 		"mean_tile_canopy_coverage_pct": (cov_sum / float(_tiles.size())) if not _tiles.is_empty() else 0.0,
 	}
+	if job != null:
+		_budget_replan = null
 
 
 func _item_lod_tris(item: Dictionary, lod_idx: int) -> int:

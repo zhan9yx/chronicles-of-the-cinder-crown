@@ -156,6 +156,18 @@ const RECIPES: Dictionary = {
 		"xp_reward": 30,
 		"effect": {"bucket_capacity_bonus_l": 10.0},
 	},
+	"quiver_arrows": {
+		"recipe_id": "quiver_arrows", "station_type": STATION_FORGE, "profession": "blacksmithing",
+		"name_en": "Flight Arrows", "name_zh": "铁镞长箭",
+		"inputs": {"iron_ore": 1, "timber": 1}, "output_item": "arrow", "output_qty": 18,
+		"coin_fee": 2, "tool_wear": 2, "xp_reward": 8, "effect": {},
+	},
+	"quiver_bolts": {
+		"recipe_id": "quiver_bolts", "station_type": STATION_FORGE, "profession": "blacksmithing",
+		"name_en": "Crossbow Bolts", "name_zh": "破甲弩矢",
+		"inputs": {"iron_ore": 1, "timber": 1}, "output_item": "bolt", "output_qty": 12,
+		"coin_fee": 2, "tool_wear": 2, "xp_reward": 8, "effect": {},
+	},
 	# --- Alchemy Bench (Alchemy) ---
 	"healing_draught": {
 		"recipe_id": "healing_draught",

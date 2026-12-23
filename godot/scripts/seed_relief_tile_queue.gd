@@ -42,6 +42,8 @@ var _total_terrain_tris: int = 0
 # Main-thread commit timing telemetry (P95 <= 2.0 ms/frame budget enforcement)
 var _commit_samples_ms: Array[float] = []
 var _last_commit_ms: float = 0.0
+var _p95_commit_ms: float = 0.0
+var _p95_commit_dirty: bool = false
 var _ema_tile_commit_ms: float = 0.45
 
 
@@ -75,6 +77,8 @@ func clear() -> void:
 	_total_dispatched = 0
 	_total_staged = 0
 	_last_commit_ms = 0.0
+	_p95_commit_ms = 0.0
+	_p95_commit_dirty = false
 	_ema_tile_commit_ms = 0.45
 
 
@@ -458,17 +462,18 @@ func peek_ready_count() -> int:
 
 
 func peek_next_ready_is_urgent(focus_tile: Vector2i) -> bool:
-	if _ready_by_tile.is_empty():
-		return false
 	var best_key: String = _find_best_ready_key(focus_tile)
 	if best_key.is_empty():
 		return false
-	var rec: Dictionary = _ready_by_tile[best_key] as Dictionary
+	return _ready_packet_is_urgent(_ready_by_tile[best_key], focus_tile)
+
+
+static func _ready_packet_is_urgent(rec: Dictionary, focus_tile: Vector2i) -> bool:
 	if bool(rec.get("urgent", false)):
 		return true
 	var dx: int = int(rec["tile_x"]) - focus_tile.x
 	var dz: int = int(rec["tile_z"]) - focus_tile.y
-	return abs(dx) <= 1 and abs(dz) <= 1
+	return absi(dx) <= 1 and absi(dz) <= 1
 
 
 func pop_next_ready_packet(focus_tile: Vector2i) -> Dictionary:
@@ -480,11 +485,29 @@ func pop_next_ready_packet(focus_tile: Vector2i) -> Dictionary:
 	return rec
 
 
+func pop_next_budgeted_ready_packet(
+	focus_tile: Vector2i,
+	frame_start_usec: int,
+	budget_ms: float,
+	completed_units: int,
+	slice_threshold_tris: int
+) -> Dictionary:
+	var best_key: String = _find_best_ready_key(focus_tile)
+	if best_key.is_empty():
+		return {}
+	var rec: Dictionary = _ready_by_tile[best_key]
+	var urgent: bool = _ready_packet_is_urgent(rec, focus_tile)
+	var estimated_ms: float = _estimate_ready_packet_ms(rec, slice_threshold_tris)
+	if not should_continue_commit(frame_start_usec, budget_ms, completed_units, urgent, estimated_ms):
+		return {}
+	_ready_by_tile.erase(best_key)
+	return rec
+
+
 func _find_best_ready_key(focus_tile: Vector2i) -> String:
 	var best_key: String = ""
 	var best_prio: float = INF
-	for k_v: Variant in _ready_by_tile.keys():
-		var k: String = str(k_v)
+	for k: String in _ready_by_tile:
 		var rec: Dictionary = _ready_by_tile[k] as Dictionary
 		var p: float = _score_priority(
 			int(rec["tile_x"]),
@@ -514,13 +537,14 @@ func get_staging_count() -> int:
 
 
 func peek_next_ready_estimate_ms(focus_tile: Vector2i, slice_threshold_tris: int = 1300) -> float:
-	if _ready_by_tile.is_empty():
-		return 0.0
 	var best_key: String = _find_best_ready_key(focus_tile)
 	if best_key.is_empty():
 		return 0.0
-	var rec: Dictionary = _ready_by_tile[best_key] as Dictionary
-	var pkt: Dictionary = rec.get("packet", {}) as Dictionary
+	return _estimate_ready_packet_ms(_ready_by_tile[best_key], slice_threshold_tris)
+
+
+static func _estimate_ready_packet_ms(rec: Dictionary, slice_threshold_tris: int) -> float:
+	var pkt: Dictionary = rec["packet"]
 	var indices_v: Variant = pkt.get("indices", null)
 	var tri_count: int = (indices_v as PackedInt32Array).size() / 3 if (indices_v is PackedInt32Array) else 0
 	var col_v: Variant = pkt.get("collider_tris", null)
@@ -561,6 +585,7 @@ func record_commit_duration_ms(commit_ms: float) -> void:
 	_commit_samples_ms.append(safe_ms)
 	if _commit_samples_ms.size() > DEFAULT_COMMIT_HISTORY_SIZE:
 		_commit_samples_ms.pop_front()
+	_p95_commit_dirty = true
 
 
 func get_last_commit_ms() -> float:
@@ -568,12 +593,12 @@ func get_last_commit_ms() -> float:
 
 
 func get_p95_commit_ms() -> float:
-	if _commit_samples_ms.is_empty():
-		return 0.0
-	var sorted: Array[float] = _commit_samples_ms.duplicate()
-	sorted.sort()
-	var idx: int = clampi(int(ceil(float(sorted.size()) * 0.95)) - 1, 0, sorted.size() - 1)
-	return sorted[idx]
+	if _p95_commit_dirty:
+		var sorted: Array[float] = _commit_samples_ms.duplicate()
+		sorted.sort()
+		_p95_commit_ms = sorted[ceili(float(sorted.size()) * 0.95) - 1]
+		_p95_commit_dirty = false
+	return _p95_commit_ms
 
 
 # ------------------------------------------------------------------------------

@@ -516,7 +516,13 @@ test('V2 actions (goose/chicken avian Z-fold, horse standing sleep, sheep 4-hoof
       viewer._softIkRig.applySoftIk = (...a) => { ikCalls += 1; return oIk(...a); };
       viewer._creatureCrossfader.applyBlend = (...a) => { cfCalls += 1; return oCf(...a); };
 
-      const pelvisRestY = cv.group.getObjectByName('pelvis').position.y;
+      // The current horse binds all four upper limbs directly to the torso.
+      const trunk = cv.group.getObjectByName('torso');
+      assert.ok(trunk);
+      for (const side of ['FL', 'FR', 'BL', 'BR']) {
+        assert.equal(cv.group.getObjectByName('leg_' + side + '_upper').parent, trunk);
+      }
+      const pelvisRestY = trunk.position.y;
       viewer.activeClip = 'sleep';
       viewer.getMotionStageV2().setClip('sleep');
       for (let i = 0; i < 4; i += 1) {
@@ -533,7 +539,7 @@ test('V2 actions (goose/chicken avian Z-fold, horse standing sleep, sheep 4-hoof
       assert.equal(stabCalls, 0);
       assert.equal(ikCalls, 0);
       assert.equal(cfCalls, 0);
-      assert.ok(Math.abs(cv.group.getObjectByName('pelvis').position.y - pelvisRestY) <= 0.02, 'horse standing sleep must stay standing');
+      assert.ok(Math.abs(trunk.position.y - pelvisRestY) <= 0.02, 'horse standing sleep must stay standing');
       assert.ok(cv.group.getObjectByName('leg_FL_lower').rotation.x >= -1e-4, 'horse FL carpus >= 0');
       assert.ok(cv.group.getObjectByName('leg_BL_lower').rotation.x <= 1e-4, 'horse BL hock <= 0');
 

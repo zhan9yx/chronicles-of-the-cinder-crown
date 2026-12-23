@@ -39,6 +39,7 @@ pub mod seed_subsystem_bridge;
 pub mod species_registry;
 pub mod status;
 pub mod taxonomy;
+pub mod trophy;
 pub mod vessel_wind_hydro;
 pub mod voxel_field;
 pub mod world_delta;

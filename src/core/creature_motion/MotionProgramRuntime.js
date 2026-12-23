@@ -16,6 +16,9 @@
  *   avian intertarsal (L/R) = -1, humanoid knee (L/R) = +1, humanoid elbow = -1.
  */
 
+import { classifyMotionSpecies } from './MotionClassification.js';
+import { compileSupportMesh, findLowestSupportPoint } from './MotionGroundSupport.js';
+
 const TAU = 2 * Math.PI;
 const PI = Math.PI;
 const DEG2RAD = PI / 180;
@@ -208,6 +211,7 @@ const REST_ALIASES = new Set([
   'sheep_sternal_rest',
   'cattle_sternal_rest',
   'canid_curl_sleep',
+  'curl_sleep',
   'curl_sleep_breath',
   'feline_loaf_rest',
   'swine_lateral_rest',
@@ -727,16 +731,17 @@ export function canonicalBendSignV2(programOrNull, topologyOrPreset, contactId) 
     const idx = prepareMotionProgramV2(programOrNull);
     const topoSpec = idx.topologyById.get(topo);
     if (topoSpec && Array.isArray(topoSpec.limbs)) {
-      const match = topoSpec.limbs.find(
-        (l) => l.id === id || l.id === `leg_${id}` || l.bones?.some((b) => b.includes(`_${id}_`) || b.endsWith(`.${id}`)),
-      );
+      const match = topoSpec.limbs.find(limb => limb.id === id || limb.id === `leg_${id}`) ??
+        topoSpec.limbs.find(limb => limb.bones?.some(bone => bone.includes(`_${id}_`) || bone.endsWith(`.${id}`)));
       if (match && (match.bendSign === -1 || match.bendSign === 0 || match.bendSign === 1)) {
         return match.bendSign;
       }
     }
   }
   if (id.startsWith('arm') || id.includes('forearm') || id.includes('elbow')) return -1;
-  if (topo === 'avian' || topo === 'avian_winged' || topo === 'digitigrade_biped') return -1;
+  if (topo === 'arachnid') return 1;
+  if (topo === 'avian' || topo === 'avian_winged' || topo === 'digitigrade_biped' ||
+    (topo === 'winged_drake' && /^(leg_)?[LR]$/.test(id))) return -1;
   if (topo === 'humanoid' || topo === 'biped') return 1;
   if (id === 'FL' || id === 'FR' || id === 'leg_FL' || id === 'leg_FR' || id.startsWith('F')) return 1;
   if (id === 'BL' || id === 'BR' || id === 'leg_BL' || id === 'leg_BR' || id.startsWith('B')) return -1;
@@ -820,7 +825,7 @@ function inferBoneRomKey(name, topology) {
   if (name.startsWith('forearm') || (name.startsWith('arm_') && name.endsWith('_lower'))) return 'arm_lower';
   if (name.startsWith('thigh') || (name.startsWith('leg_') && name.endsWith('_upper'))) return 'leg_upper';
   if (name.startsWith('shin') || (name.startsWith('leg_') && name.endsWith('_lower'))) {
-    if (name.includes('_BL_') || name.includes('_BR_') || topology === 'avian' || (topology === 'winged_drake' && !name.includes('_FL_') && !name.includes('_FR_'))) {
+    if (topology !== 'arachnid' && (name.includes('_BL_') || name.includes('_BR_') || topology === 'avian' || (topology === 'winged_drake' && !name.includes('_FL_') && !name.includes('_FR_')))) {
       return 'leg_lower_digitigrade';
     }
     return 'leg_lower_plantigrade';
@@ -873,6 +878,7 @@ export function compileRigBindPose(rigInput, programOrNull = null) {
         romLimit: j.romLimit ?? null,
         legacyLimits: j.limits ?? null,
         isMain: Boolean(j.main),
+        supportBuffers: j.buffers,
       });
     }
   }
@@ -912,11 +918,20 @@ export function compileRigBindPose(rigInput, programOrNull = null) {
 
   const boneIndex = Object.create(null);
   const bones = [];
+  const fitContacts = Array.isArray(rigInput.motionFit?.contacts) ? rigInput.motionFit.contacts : [];
+  const fitBendSign = c => c.bendSign ?? canonicalBendSignV2(programOrNull, topology, c.id);
+  const fitRoles = new Map();
+  for (const c of fitContacts) {
+    if (!Array.isArray(c?.chain) || c.chain.length < 2) continue;
+    fitRoles.set(c.chain[0], 'leg_upper');
+    fitRoles.set(c.chain[1], fitBendSign(c) < 0 ? 'leg_lower_digitigrade' : 'leg_lower_plantigrade');
+    if (c.chain.length >= 3) fitRoles.set(c.chain.at(-1), 'foot_ankle');
+  }
   let rootMotionBone = 'pelvis';
   for (let i = 0; i < ordered.length; i += 1) {
     const raw = ordered[i];
     const side = raw.side ?? inferSideFromName(raw.name);
-    const romKey = raw.romKey ?? inferBoneRomKey(raw.name, topology);
+    const romKey = raw.romKey ?? fitRoles.get(raw.name) ?? inferBoneRomKey(raw.name, topology);
     const defaultRom = defaultRomLimitForKey(romKey, side, topology);
     const romLimit = raw.romLimit ? { ...defaultRom, ...raw.romLimit } : defaultRom;
     const offset = isFiniteVec3(raw.bindLocalOffsetM) ? [...raw.bindLocalOffsetM] : [0, 0, 0];
@@ -952,6 +967,15 @@ export function compileRigBindPose(rigInput, programOrNull = null) {
     rootMotionBone = hasOwn(boneIndex, 'torso') ? 'torso' : (bones[1]?.name ?? bones[0]?.name ?? 'root');
   }
 
+  const supportMeshByBone = new Map();
+  const movingBones = new Set();
+  for (const raw of ordered) {
+    if (raw.name === rootMotionBone || movingBones.has(raw.parent)) movingBones.add(raw.name);
+    if (!movingBones.has(raw.name) || FACIAL_BONE_SET.has(raw.name)) continue;
+    const mesh = compileSupportMesh(raw.name, raw.supportBuffers);
+    if (mesh) supportMeshByBone.set(raw.name, mesh);
+  }
+
   // Extract limb chains from explicit rigInput.limbChains, motionFit.contacts, or topology spec.
   const limbChains = [];
   if (Array.isArray(rigInput.limbChains)) {
@@ -972,9 +996,15 @@ export function compileRigBindPose(rigInput, programOrNull = null) {
       );
     }
   } else if (Array.isArray(rigInput.motionFit?.contacts)) {
-    for (const c of rigInput.motionFit.contacts) {
+    for (const c of fitContacts) {
       if (!c || !Array.isArray(c.chain) || c.chain.length < 2) continue;
-      const bSign = c.bendSign ?? canonicalBendSignV2(programOrNull, topology, c.id);
+      const bSign = fitBendSign(c);
+      const sole = isFiniteVec3(c.at) ? [...c.at] : [0, 0, 0];
+      const endMesh = supportMeshByBone.get(c.chain.at(-1));
+      if (endMesh && c.chain.length === 3 && c.up?.[1] >= 0.99) {
+        // Keep the authored placement on the sole and use the emitted surface for its height.
+        sole[1] = endMesh.min[1];
+      }
       limbChains.push(
         Object.freeze({
           id: c.id,
@@ -985,7 +1015,7 @@ export function compileRigBindPose(rigInput, programOrNull = null) {
           poleLocal: Object.freeze([0, 0, bSign < 0 ? -1 : 1]),
           flexionAxis: Object.freeze([1, 0, 0]),
           flexionRangeRad: Object.freeze(bSign < 0 ? [-2.0595, 0] : [0, 2.3038]),
-          soleLocalOffsetM: Object.freeze(isFiniteVec3(c.at) ? [...c.at] : [0, 0, 0]),
+          soleLocalOffsetM: Object.freeze(sole),
         }),
       );
     }
@@ -1041,7 +1071,22 @@ export function compileRigBindPose(rigInput, programOrNull = null) {
     else if (a && typeof a === 'object' && typeof a.id === 'string') anchors.add(a.id);
   }
 
-  return Object.freeze({
+  const limbChannelTargets = Object.create(null);
+  for (const chain of limbChains) {
+    const id = String(chain.id).replace(/^leg_/, '');
+    if (!/^(FL|FR|BL|BR|L|R)$/.test(id)) continue;
+    if (hasOwn(boneIndex, chain.bones[0])) limbChannelTargets[`leg_${id}_upper`] = chain.bones[0];
+    if (hasOwn(boneIndex, chain.bones[1])) limbChannelTargets[`leg_${id}_lower`] = chain.bones[1];
+    if (chain.bones.length >= 3 && hasOwn(boneIndex, chain.bones.at(-1))) {
+      limbChannelTargets[`foot_${id}`] = chain.bones.at(-1);
+    }
+  }
+
+  const supportMeshes = [...supportMeshByBone.values()];
+  const bodySupportMeshes = supportMeshes.filter(mesh => mesh.boneName === rootMotionBone ||
+    /^(torso|chest|pelvis|abdomen|body)(?:[._]|$)/i.test(mesh.boneName));
+
+  const bindPose = {
     __compiledBindPoseV2: true,
     rigId,
     topology,
@@ -1050,11 +1095,31 @@ export function compileRigBindPose(rigInput, programOrNull = null) {
     boneNames: Object.freeze(bones.map((b) => b.name)),
     boneIndex: Object.freeze(boneIndex),
     limbChains: Object.freeze(limbChains),
+    limbChannelTargets: Object.freeze(limbChannelTargets),
+    supportMeshes: Object.freeze(supportMeshes),
+    bodySupportMeshes: Object.freeze(bodySupportMeshes),
     sockets: Object.freeze(sockets),
     boundAnchors: Object.freeze([...anchors]),
     bellyClearanceM: typeof rigInput.bellyClearanceM === 'number' ? rigInput.bellyClearanceM : 0.05,
     rigMetrics: rigInput.rigMetrics && typeof rigInput.rigMetrics === 'object' ? Object.freeze({ ...rigInput.rigMetrics }) : null,
-  });
+  };
+  if (supportMeshes.length > 0 && !bindPose.rigMetrics) {
+    const fk = computeForwardKinematics(bindPose);
+    const floor = findLowestSupportPoint(supportMeshes, fk);
+    const belly = findLowestSupportPoint(bodySupportMeshes, fk);
+    const hips = limbChains.map(c => fk.worldPos[c.bones[0]]?.[1]).filter(Number.isFinite);
+    const hipHeightM = hips.length > 0 ? hips.reduce((sum, y) => sum + y, 0) / hips.length : fk.worldPos[rootMotionBone]?.[1];
+    const width = Math.max(0, ...bodySupportMeshes.map(mesh => (mesh.max[0] - mesh.min[0]) * 0.5));
+    const bounds = rigInput.bounds;
+    bindPose.rigMetrics = Object.freeze({
+      ...(Number.isFinite(hipHeightM) && hipHeightM > 0 ? { hipHeightM } : {}),
+      ...(belly && floor ? { bellyKeelRestYM: Math.max(0, belly.y - floor.y) } : {}),
+      ...(width > 0 ? { bellyHalfWidthM: width } : {}),
+      ...(Number.isFinite(bounds?.max?.y - bounds?.min?.y) ? { bodyHeightM: bounds.max.y - bounds.min.y } : {}),
+      ...(Number.isFinite(bounds?.max?.z - bounds?.min?.z) ? { bodyLengthM: bounds.max.z - bounds.min.z } : {}),
+    });
+  }
+  return Object.freeze(bindPose);
 }
 
 export function computeForwardKinematics(
@@ -1090,55 +1155,65 @@ export function computeForwardKinematics(
 // Topology & Species Resolution (Never Routes By Display Name!)
 // ============================================================================
 
+const speciesKindToTopology = new Map([
+  ['equine', 'equine'], ['proboscidean', 'swine_bear'], ['arthropod', 'arachnid'], ['crustacean', 'arachnid'],
+  ['amphibian', 'aquatic'], ['aquatic', 'aquatic'], ['drake', 'winged_drake'],
+  ['small_mammal', 'canid_felid'], ['rodent_lagomorph', 'canid_felid'],
+]);
+
+export function inferMotionTopology(programOrNull, input) {
+  return inferTopologyFromInput(programOrNull ? prepareMotionProgramV2(programOrNull) : null, input);
+}
+
 function inferTopologyFromInput(idx, input) {
   if (!input || typeof input !== 'object') return null;
   const direct = input.topology ?? input.resolvedTopology;
-  if (typeof direct === 'string' && direct.length > 0) {
-    const dLower = direct.toLowerCase();
-    if (!idx || idx.topologyById.has(dLower)) return dLower;
+  if (typeof direct === 'string' && direct.trim()) {
+    const key = direct.trim().toLowerCase();
+    if (!idx || idx.topologyById.has(key)) return key;
   }
-  const spKey = String(input.speciesId ?? input.profileId ?? input.assetId ?? input.rigId ?? '').toLowerCase();
-  if (idx && spKey) {
-    const sp = idx.speciesById.get(spKey) ?? idx.speciesByAssetId.get(spKey);
-    if (sp) return sp.topology;
-    const override = idx.program.rigTopologies?.speciesTopologyOverrides?.[spKey];
-    if (override) return override;
+  const ids = [input.speciesId, input.profileId, input.assetId, input.rigId, ...(input.ids ?? [])]
+    .filter(id => typeof id === 'string' && id.trim()).map(id => id.trim().toLowerCase());
+  if (idx) {
+    for (const key of ids) {
+      const profile = idx.speciesById.get(key) ?? idx.speciesByAssetId.get(key);
+      if (profile) return profile.topology;
+      const override = idx.program.rigTopologies?.speciesTopologyOverrides?.[key];
+      if (override) return override;
+    }
   }
-  const clade = String(input.clade ?? input.rustClade ?? '').toLowerCase();
+
+  const kind = classifyMotionSpecies(ids, input.speciesTaxonomy);
+  const speciesTopology = speciesKindToTopology.get(kind);
+  if (speciesTopology) return speciesTopology;
+
+  const clade = String(input.speciesTaxonomy?.clade ?? input.clade ?? input.rustClade ?? '').toLowerCase();
   if (idx && clade) {
-    if (idx.program.rigTopologies?.rustCladeToTopology?.[clade]) return idx.program.rigTopologies.rustCladeToTopology[clade];
-    if (idx.program.rigTopologies?.legacyCladeToTopology?.[clade]) return idx.program.rigTopologies.legacyCladeToTopology[clade];
+    const topology = idx.program.rigTopologies?.rustCladeToTopology?.[clade] ??
+      idx.program.rigTopologies?.legacyCladeToTopology?.[clade];
+    if (topology) return topology;
   }
+
   const preset = String(input.preset ?? input.anatomicalPreset ?? input.motionFit?.preset ?? '').toLowerCase();
   const arch = String(input.archetype ?? '').toLowerCase();
-  // Structural species-token routing BEFORE generic preset fallback (prevents trout->gel, spider->heavy, drake->avian/humanoid, squirrel/hare->ruminant, frog->canid)
-  if (/(?:trout|salmon|carp|bass|pike|perch|catfish|koi|eel|shark|whale|dolphin|tuna|cod|herring|minnow|goldfish|piranha|barracuda|seahorse|jellyfish|squid|octopus|nautilus|lobster|fish|frog|toad|newt|salamander|axolotl|tadpole)/.test(spKey) || arch === 'aquatic' || arch === 'serpentine_aquatic' || preset === 'aquatic' || preset === 'amphibian') {
-    return 'aquatic';
-  }
-  if (/(?:spider|arachnid|tarantula|weaver|scorpion|scorpking|crab|mantis|beetle|scarab|centipede|millipede|wasp|hornet|scythebug|insect|locust|cricket|cicada|firefly|butterfly|moth)|(?:^|_)(?:ant|bee|bug)(?:_|$)/.test(spKey) || arch === 'crustacean_arachnid' || arch === 'arachnid' || preset === 'arachnid') {
-    return 'arachnid';
-  }
-  if (/(?:dragon|drake|wyvern|wyrm|icedrake|firedrake|stormdrake)/.test(spKey) || arch === 'winged_drake' || arch === 'dragon') {
-    return 'winged_drake';
-  }
-  if (/(?:horse|stallion|mare|pony|colt|foal|donkey|mule|zebra|pegasus|unicorn|equine|mount_saddle)/.test(spKey)) {
-    return 'equine';
-  }
-  if (/(?:wolf|dog|hound|fox|husky|coyote|jackal|hyena|warg|feline|tabby|kitten|lion|tiger|panther|leopard|lynx|bobcat|wildcat|catfolk|squirrel|hare|rabbit|bunny|mouse|rat|ferret|weasel|otter|marmot|chipmunk)|(?:^|_)cat(?:_|$)/.test(spKey)) {
-    return 'canid_felid';
-  }
+  if (arch === 'aquatic' || arch === 'serpentine_aquatic' || preset === 'aquatic' || preset === 'amphibian') return 'aquatic';
+  if (arch === 'crustacean_arachnid' || arch === 'arachnid' || preset === 'arachnid') return 'arachnid';
+  if (arch === 'winged_drake' || arch === 'dragon') return 'winged_drake';
   if (preset === 'avian' || preset === 'digitigrade_biped') return 'avian';
   if (preset === 'humanoid') return 'humanoid';
+  if (kind === 'canid_felid' || kind === 'ruminant' || kind === 'swine_bear') return kind;
   if (preset === 'equine') return 'equine';
   if (preset === 'ruminant' || preset === 'ungulate') return 'ruminant';
   if (preset === 'canid' || preset === 'canid_felid') return 'canid_felid';
   if (preset === 'heavy' || preset === 'plantigrade' || preset === 'swine_bear') return 'swine_bear';
   if (preset === 'gel' || preset === 'slime_amorphous') return 'slime_amorphous';
-
-  if (arch === 'avian' || arch === 'avian_winged') return 'avian';
+  if (arch === 'avian' || arch === 'avian_winged' || kind === 'avian') return 'avian';
   if (arch === 'biped' || arch === 'humanoid') return 'humanoid';
   if (arch === 'serpentine') return 'serpentine';
-  if (arch === 'floating_ethereal' || arch === 'slime_amorphous') return 'slime_amorphous';
+  if (arch === 'floating_ethereal' || arch === 'slime_elemental' || arch === 'slime_amorphous') return 'slime_amorphous';
+  const names = new Set(Array.from(input.boneNames ?? [], name => name.toLowerCase()));
+  if (names.has('wing_l_shoulder') && names.has('leg_l_upper')) return 'avian';
+  if (arch === 'quadruped' || (names.has('leg_fl_upper') && names.has('leg_bl_upper'))) return 'ruminant';
   return null;
 }
 
@@ -1148,23 +1223,30 @@ function resolveSpeciesProfile(idx, request, topology) {
     .map((v) => v.trim().toLowerCase());
   for (const key of candidates) {
     const sp = idx.speciesById.get(key) ?? idx.speciesByAssetId.get(key);
-    if (sp) return sp;
+    if (sp?.topology === topology) return sp;
   }
-  const joined = candidates.join(' ');
+  const words = candidates.flatMap(key => key.split(/[^a-z0-9]+/));
+  for (const word of words) {
+    const sp = idx.speciesById.get(word);
+    if (sp?.topology === topology) return sp;
+  }
   if (topology === 'canid_felid') {
-    if (/(?:dog|hound|husky|shepherd|retriever|terrier|mastiff|corgi|beagle|spaniel)/.test(joined) && idx.speciesById.has('dog')) {
+    if (words.some(word => /^(hound|husky|shepherd|retriever|terrier|mastiff|corgi|beagle|spaniel)$/.test(word))) {
       return idx.speciesById.get('dog');
     }
-    if (/(?:wolf|fox|coyote|jackal|warg|hyena)/.test(joined) && idx.speciesById.has('wolf')) {
+    if (words.some(word => /^(coyote|jackal|warg|hyena)$/.test(word))) {
       return idx.speciesById.get('wolf');
     }
-    if (/(?:feline|tabby|kitten|lion|tiger|leopard|panther|lynx|bobcat|wildcat|catfolk)|(?:^|_)cat(?:_|$)/.test(joined) && idx.speciesById.has('cat')) {
+    if (words.some(word => /^(feline|tabby|kitten|lion|tiger|leopard|panther|lynx|bobcat|wildcat)$/.test(word))) {
       return idx.speciesById.get('cat');
     }
+    // Rodents and other unprofiled quadrupeds share the topology, not feline behavior.
+    return null;
   }
   if (topology === 'equine' && idx.speciesById.has('horse')) {
     return idx.speciesById.get('horse');
   }
+  if (speciesKindToTopology.has(classifyMotionSpecies(candidates, request.speciesTaxonomy))) return null;
   for (const sp of idx.speciesById.values()) {
     if (sp.topology === topology) return sp;
   }
@@ -1379,7 +1461,7 @@ export function resolveMotionV2(program, request) {
     legacyOverrideSkipped: true,
     requestedActivity: rawActivity,
     resolvedTopology: topology,
-    speciesId: species?.speciesId ?? null,
+    speciesId: species?.speciesId ?? request.speciesId ?? request.assetId ?? null,
     presentationMode,
     reason,
     approvedFallback,
@@ -1618,7 +1700,7 @@ function tryResolvePostureActivity(idx, rawActivity, topology, species, environm
   } else if (raw === 'sheep_sternal_rest' || raw === 'cattle_sternal_rest') {
     targetProfileId = 'ruminant_sternal_rest';
     intent = intent ?? 'rest';
-  } else if (raw === 'canid_curl_sleep' || raw === 'curl_sleep_breath' || raw === 'feline_loaf_rest') {
+  } else if (raw === 'canid_curl_sleep' || raw === 'curl_sleep' || raw === 'curl_sleep_breath' || raw === 'feline_loaf_rest') {
     targetProfileId = 'canid_curled_rest';
     intent = intent ?? (raw.includes('sleep') ? 'sleep' : 'rest');
   } else if (raw === 'swine_lateral_rest' || raw === 'bear_den_rest') {
@@ -1744,9 +1826,28 @@ function tryResolvePostureActivity(idx, rawActivity, topology, species, environm
     layerId: actRule?.layerId ?? 'posture_rest',
     suppressedLayers: profile.suppressedLayers ?? actRule?.suppressedLayers ?? [],
     resolvedTopology: topology,
-    speciesId: species?.speciesId ?? null,
+    speciesId: species?.speciesId ?? request.speciesId ?? request.assetId ?? null,
     species,
   };
+}
+
+const INTENT_VARIANT_POSTURES = new Set([
+  'avian_tucked_rest', 'avian_perch_sleep', 'avian_water_float_rest',
+  'ruminant_sternal_rest', 'canid_curled_rest', 'swine_bear_sternal_rest',
+]);
+
+function motionPostureIdentity(resolved) {
+  if (!resolved.ok || resolved.kind !== 'posture') return null;
+  const id = resolved.postureProfileId;
+  return INTENT_VARIANT_POSTURES.has(id) && resolved.restIntent === 'sleep' ? `${id}:sleep` : id;
+}
+
+/** Two cue labels are equivalent when they sample the same supported posture. */
+export function resolveMotionPosturePreview(program, request) {
+  const key = String(request.activity ?? '').toLowerCase();
+  if (!program || (!REST_ALIASES.has(key) && !V2_POSTURE_KEYS.has(key) && key !== 'sit' && key !== 'lie_down')) return null;
+  const resolved = resolveMotionV2(program, request);
+  return { resolved, identity: motionPostureIdentity(resolved) };
 }
 
 function tryResolveGaitActivity(idx, rawActivity, topology, species, environment, presentationMode, request) {
@@ -1815,7 +1916,7 @@ function tryResolveGaitActivity(idx, rawActivity, topology, species, environment
     layerId: actRule.layerId ?? 'base_locomotion',
     suppressedLayers: actRule.suppressedLayers ?? [],
     resolvedTopology: topology,
-    speciesId: species?.speciesId ?? null,
+    speciesId: species?.speciesId ?? request.speciesId ?? request.assetId ?? null,
     species,
     presentationMode,
   };
@@ -2477,7 +2578,7 @@ export function evaluatePostureV2(resolved, simMs, request = {}) {
   if (profile.isTerminal) {
     const collapse = request.collapseInput ?? {};
     const dur = Math.max(1, collapse.settleDurationMs ?? 650);
-    const elapsed = Number.isFinite(collapse.elapsedMs) ? collapse.elapsedMs : dur;
+    const elapsed = Number.isFinite(collapse.elapsedMs) ? collapse.elapsedMs : request.postureElapsedMs ?? dur;
     const fallW = smoothstep(Math.min(1, elapsed / dur));
     const impact = isFiniteVec3(collapse.impactDirXz) ? collapse.impactDirXz : [1, 0];
     const dn = Math.hypot(impact[0] ?? 1, impact[1] ?? 0);
@@ -2589,7 +2690,7 @@ export function evaluatePostureV2(resolved, simMs, request = {}) {
     const stage = request.stage ?? (resolved.restIntent === 'sleep' ? 'deep_sleep' : 'tucked_rest');
     const progress = Number.isFinite(request.stageProgress01)
       ? request.stageProgress01
-      : Math.min(1, Math.max(0, simMs >= 800 ? 1 : simMs / 800));
+      : clamp(simMs / 800, 0, 1);
     const sol = solveAvianTuckV2(species, {
       mode,
       stage,
@@ -4067,7 +4168,7 @@ export function detectJointInversionsV2(bindPose, localRotations) {
   return inverted;
 }
 
-function solveContactsAndRomStage6(bindPose, rootDeltaM, localRotations, contactConstraints, actorWorldPos, actorWorldRot) {
+function solveContactsAndRomStage6(bindPose, rootDeltaM, localRotations, contactConstraints, actorWorldPos, actorWorldRot, allowPelvisDrop = true) {
   const romClampedBones = [];
   const markClamped = (bone) => {
     if (!romClampedBones.includes(bone)) romClampedBones.push(bone);
@@ -4093,7 +4194,7 @@ function solveContactsAndRomStage6(bindPose, rootDeltaM, localRotations, contact
     // 2. Automatic pelvis drop when any grounded foot target exceeds 0.96 * L_total
     let fk = computeForwardKinematics(bindPose, rootDeltaM, localRotations, actorWorldPos, actorWorldRot);
     let requiredDrop = 0;
-    for (const cc of contactConstraints) {
+    for (const cc of allowPelvisDrop ? contactConstraints : []) {
       if (!cc || cc.kind !== 'foot_plant' || !(cc.weight > 0)) continue;
       const chain = bindPose.limbChains.find((l) => l.id === cc.limbId || l.bones.includes(cc.boneName));
       if (!chain || chain.bones.length < 2) continue;
@@ -4107,11 +4208,14 @@ function solveContactsAndRomStage6(bindPose, rootDeltaM, localRotations, contact
       if (!(lTotal > 1e-4)) continue;
 
       const hipW = fk.worldPos[upper.name];
-      const dist = vec3Dist(hipW, cc.targetWorldM);
+      const target = end
+        ? vec3Sub(cc.targetWorldM, quatRotateVec3(fk.worldRot[end.name], chain.soleLocalOffsetM))
+        : cc.targetWorldM;
+      const dist = vec3Dist(hipW, target);
       if (dist > PELVIS_DROP_START_RATIO * lTotal) {
-        const horizSq = Math.pow(hipW[0] - cc.targetWorldM[0], 2) + Math.pow(hipW[2] - cc.targetWorldM[2], 2);
+        const horizSq = Math.pow(hipW[0] - target[0], 2) + Math.pow(hipW[2] - target[2], 2);
         const maxVert = Math.sqrt(Math.max(0, Math.pow(PELVIS_DROP_START_RATIO * lTotal, 2) - horizSq));
-        const curVert = Math.max(0, hipW[1] - cc.targetWorldM[1]);
+        const curVert = Math.max(0, hipW[1] - target[1]);
         const drop = Math.min(MAX_PELVIS_DROP_RATIO * lTotal, Math.max(0, curVert - maxVert));
         if (drop > requiredDrop) requiredDrop = drop;
       }
@@ -4137,7 +4241,11 @@ function solveContactsAndRomStage6(bindPose, rootDeltaM, localRotations, contact
         const parentRot = upper.parent ? fk.worldRot[upper.parent] : quatNormalize(actorWorldRot);
         const upperBindVec = lower.bindLocalOffsetM;
         const lowerBindVec = end ? end.bindLocalOffsetM : chain.soleLocalOffsetM;
-        const soleOff = end ? chain.soleLocalOffsetM : [0, 0, 0];
+        const endWorld = end ? fk.worldRot[end.name] : null;
+        const groundNormal = cc.groundNormal ?? [0, 1, 0];
+        const soleOff = endWorld
+          ? quatRotateVec3(quatMul(quatFromUnitVectors(quatRotateVec3(endWorld, [0, 1, 0]), groundNormal), endWorld), chain.soleLocalOffsetM)
+          : [0, 0, 0];
         const targetAnkle = vec3Sub(cc.targetWorldM, soleOff);
 
         const effectiveFlexRange = Array.isArray(cc.flexionRangeRad) && cc.flexionRangeRad.length === 2
@@ -4172,7 +4280,7 @@ function solveContactsAndRomStage6(bindPose, rootDeltaM, localRotations, contact
         if (end) {
           const fkMid = computeForwardKinematics(bindPose, rootDeltaM, localRotations, actorWorldPos, actorWorldRot);
           const curUp = quatRotateVec3(fkMid.worldRot[end.name], [0, 1, 0]);
-          const alignDelta = quatFromUnitVectors(curUp, cc.groundNormal ?? [0, 1, 0]);
+          const alignDelta = quatFromUnitVectors(curUp, groundNormal);
           const desiredEndWorld = quatMul(alignDelta, fkMid.worldRot[end.name]);
           const endParentRot = fkMid.worldRot[lower.name];
           const endLocal = quatMul(quatConjugate(endParentRot), desiredEndWorld);
@@ -4184,8 +4292,7 @@ function solveContactsAndRomStage6(bindPose, rootDeltaM, localRotations, contact
 
         const fkAfter = computeForwardKinematics(bindPose, rootDeltaM, localRotations, actorWorldPos, actorWorldRot);
         const tipBone = end ? end.name : lower.name;
-        const tipLocal = end ? chain.soleLocalOffsetM : chain.soleLocalOffsetM;
-        const solvedTip = vec3Add(fkAfter.worldPos[tipBone], quatRotateVec3(fkAfter.worldRot[tipBone], tipLocal));
+        const solvedTip = vec3Add(fkAfter.worldPos[tipBone], quatRotateVec3(fkAfter.worldRot[tipBone], chain.soleLocalOffsetM));
         const res = vec3Dist(solvedTip, cc.targetWorldM);
         if (res > maxRes) maxRes = res;
       }
@@ -4207,6 +4314,190 @@ function solveContactsAndRomStage6(bindPose, rootDeltaM, localRotations, contact
   }
 
   return { romClampedBones, pelvisDropAppliedM, softIkEngaged };
+}
+
+function clearUnplantedLegs(bindPose, fk, readFk, localRotations, constraints, groundY) {
+  const planted = constraints.filter(cc => cc?.kind === 'foot_plant' && cc.weight > 0);
+  if (planted.length === 0) return fk;
+  const floor = groundY - 1e-6;
+  for (const chain of bindPose.limbChains) {
+    if (planted.some(cc => cc.limbId === chain.id || chain.bones.includes(cc.boneName))) continue;
+    const lower = bindPose.bones[bindPose.boneIndex[chain.bones[1]]];
+    if (!lower || !chain.bendSign || !localRotations[lower.name]) continue;
+    const meshes = bindPose.supportMeshes.filter(mesh => chain.bones.indexOf(mesh.boneName) >= 1);
+    const support = findLowestSupportPoint(meshes, fk, floor);
+    if (!support) continue;
+
+    // Pelvis drop for a planted foot can push the free leg below the floor.
+    // Use the smallest knee flexion that clears its mesh while keeping the plant fixed.
+    const original = localRotations[lower.name];
+    const [rx, ry, rz] = quatToEulerXyz(original);
+    const limit = lower.romLimit.rx[chain.bendSign < 0 ? 0 : 1];
+    const probe = amount => {
+      localRotations[lower.name] = quatFromEulerXyz(mix(rx, limit, amount), ry, rz);
+      const candidateFk = readFk();
+      return { fk: candidateFk, support: findLowestSupportPoint(meshes, candidateFk, floor) };
+    };
+    let clear = probe(1);
+    if (clear.support) {
+      localRotations[lower.name] = original;
+      continue;
+    }
+    let blockedAmount = 0;
+    let clearAmount = 1;
+    let clearRotation = localRotations[lower.name];
+    for (let step = 0; step < 7; step += 1) {
+      const amount = (blockedAmount + clearAmount) / 2;
+      const candidate = probe(amount);
+      if (candidate.support) blockedAmount = amount;
+      else {
+        clearAmount = amount;
+        clearRotation = localRotations[lower.name];
+        clear = candidate;
+      }
+    }
+    localRotations[lower.name] = clearRotation;
+    fk = clear.fk;
+  }
+  return fk;
+}
+
+function relaxSupineLegs(bindPose, fk, readFk, localRotations, groundY, weight) {
+  for (const chain of bindPose.limbChains) {
+    if (chain.role !== 'humanoid_leg') continue;
+    const hip = bindPose.bones[bindPose.boneIndex[chain.bones[0]]];
+    const rotation = localRotations[hip?.name];
+    if (!rotation) continue;
+    const [rx, ry, rz] = quatToEulerXyz(rotation);
+    const neutralPitch = clamp(0, ...hip.romLimit.rx);
+    if (rx >= neutralPitch) continue;
+    const meshes = bindPose.supportMeshes.filter(mesh => chain.bones.includes(mesh.boneName));
+    const initial = findLowestSupportPoint(meshes, fk);
+    if (!initial || initial.y <= groundY + MAX_CONTACT_RESIDUAL_M) continue;
+
+    // Relax thigh pitch toward neutral until the heel or lower leg has support.
+    // Knee flex and the upper-body rest pose remain under the authored profile.
+    const targetY = mix(initial.y, groundY, weight);
+    const probe = pitch => {
+      localRotations[hip.name] = quatFromEulerXyz(pitch, ry, rz);
+      return findLowestSupportPoint(meshes, readFk());
+    };
+    const neutral = probe(neutralPitch);
+    if (!neutral || neutral.y > targetY) {
+      localRotations[hip.name] = rotation;
+      continue;
+    }
+    let clearPitch = rx;
+    let lowerPitch = neutralPitch;
+    for (let step = 0; step < 8; step += 1) {
+      const pitch = (clearPitch + lowerPitch) * 0.5;
+      if (probe(pitch).y >= targetY) clearPitch = pitch;
+      else lowerPitch = pitch;
+    }
+    localRotations[hip.name] = quatFromEulerXyz(clearPitch, ry, rz);
+    fk = readFk();
+  }
+  return fk;
+}
+
+function solveLandSupport(bindPose, rootDeltaM, localRotations, actorWorldPos, actorWorldRot, resolved, posture, constraints) {
+  const readFk = () => computeForwardKinematics(bindPose, rootDeltaM, localRotations, actorWorldPos, actorWorldRot);
+  let fk = readFk();
+  const meshes = bindPose.supportMeshes;
+  const env = resolved.environment;
+  if (!meshes?.length || env?.surface !== 'land' || (resolved.kind !== 'posture' && resolved.kind !== 'gait')) {
+    return { fk, contact: null };
+  }
+
+  const lockedGait = resolved.kind === 'gait' && constraints.some(cc => cc?.kind === 'foot_plant' && cc.weight > 0);
+  if (lockedGait) {
+    fk = clearUnplantedLegs(bindPose, fk, readFk, localRotations, constraints, env.groundYM);
+  }
+
+  const profile = resolved.postureProfile;
+  const freeSupine = profile?.id === 'humanoid_bed_sleep' && !env.anchorTargets.some(target => target?.anchorId === 'back');
+  const supineWeight = freeSupine ? posture?.contacts.find(contact => contact.contactId === 'back')?.weight ?? 0 : 0;
+  const anchored = !freeSupine && profile?.requiredAnchors?.some(id => id === 'seat' || id === 'back' || id === 'perch');
+  const settled = !anchored && posture?.contacts.some(c => c.grounded) && profile.id !== 'equine_standing_rest';
+  let support = findLowestSupportPoint(meshes, fk, settled || supineWeight > 0 ? Infinity : env.groundYM - 1e-6);
+  if (!support) return { fk, contact: null };
+
+  const moveRootY = deltaY => {
+    const parent = bindPose.bones[bindPose.boneIndex[bindPose.rootMotionBone]]?.parent;
+    const parentRot = fk.worldRot[parent] ?? actorWorldRot;
+    const localDelta = quatRotateVec3(quatConjugate(parentRot), [0, deltaY, 0]);
+    for (let axis = 0; axis < 3; axis += 1) rootDeltaM[axis] += localDelta[axis];
+  };
+
+  if (lockedGait) {
+    // A planted shin can overhang the hoof at deep flexion. Lift the pelvis and
+    // solve the same floor anchors again so the body correction keeps the feet planted.
+    for (let step = 0; step < 6; step += 1) {
+      moveRootY(env.groundYM - support.y);
+      solveContactsAndRomStage6(bindPose, rootDeltaM, localRotations, constraints, actorWorldPos, actorWorldRot, false);
+      fk = clearUnplantedLegs(bindPose, readFk(), readFk, localRotations, constraints, env.groundYM);
+      support = findLowestSupportPoint(meshes, fk, env.groundYM - 1e-6);
+      if (!support) return { fk, contact: null };
+    }
+  }
+
+  // Give a low-slung head room within its pitch limits before moving the whole body.
+  // This keeps the torso closer to the intended support and leaves the limb pose intact.
+  if (posture && env.groundYM - support.y > MAX_CONTACT_RESIDUAL_M) {
+    const joints = [];
+    let boneName = support.boneName;
+    while (boneName && boneName !== bindPose.rootMotionBone) {
+      if (/^(head|neck)(?:[._]|$)/.test(boneName)) {
+        const q = localRotations[boneName];
+        const bone = bindPose.bones[bindPose.boneIndex[boneName]];
+        if (q && bone) joints.push({ name: boneName, q, angles: quatToEulerXyz(q), minPitch: bone.romLimit.rx[0] });
+      }
+      boneName = bindPose.bones[bindPose.boneIndex[boneName]]?.parent;
+    }
+    if (joints.length > 0) {
+      let bestAmount = 0;
+      for (const amount of [0.25, 0.5, 1]) {
+        for (const { name, angles: [rx, ry, rz], minPitch } of joints) {
+          localRotations[name] = quatFromEulerXyz(mix(rx, minPitch, amount), ry, rz);
+        }
+        const trialFk = readFk();
+        const trial = findLowestSupportPoint(meshes, trialFk);
+        if (trial && trial.y > support.y) {
+          support = trial;
+          fk = trialFk;
+          bestAmount = amount;
+          if (support.y >= env.groundYM) break;
+        }
+      }
+      for (const { name, q, angles: [rx, ry, rz], minPitch } of joints) {
+        localRotations[name] = bestAmount === 0 ? q : quatFromEulerXyz(mix(rx, minPitch, bestAmount), ry, rz);
+      }
+    }
+  }
+
+  const deltaY = env.groundYM - support.y;
+  if (settled || deltaY > 0 || supineWeight > 0) {
+    moveRootY(settled || deltaY > 0 ? deltaY : deltaY * supineWeight);
+    fk = readFk();
+  }
+  if (supineWeight > 0) {
+    fk = relaxSupineLegs(bindPose, fk, readFk, localRotations, env.groundYM, settled ? 1 : supineWeight);
+  }
+  if (!settled) return { fk, contact: null };
+  const solved = vec3Add(fk.worldPos[support.boneName], quatRotateVec3(fk.worldRot[support.boneName], support.localM));
+  return {
+    fk,
+    contact: {
+      contactId: 'ground_surface',
+      boneName: support.boneName,
+      grounded: true,
+      weight: 1,
+      targetWorldM: [solved[0], env.groundYM, solved[2]],
+      solvedWorldM: solved,
+      residualM: Math.abs(solved[1] - env.groundYM),
+      slipM: 0,
+    },
+  };
 }
 
 // ============================================================================
@@ -4316,17 +4607,23 @@ export function evaluateMotionPoseV2(program, rigBindPoseInput, stateInput, dtSe
   let solverInversion = false;
 
   const writeEulersToPose = (eulerMap, weight = 1, excluded = null) => {
+    const main = bindPose.rootMotionBone;
+    const useMainAsPelvis = resolved.kind === 'posture' && !hasOwn(bindPose.boneIndex, 'pelvis') && main !== 'root';
     for (const [bone, ang] of Object.entries(eulerMap)) {
       if (bone === 'root' || (excluded && excluded.has(bone))) continue;
-      if (!hasOwn(bindPose.boneIndex, bone) && !request.preserveAllSolverBones) continue;
-      const q = quatFromEulerXyz(ang[0], ang[1], ang[2]);
-      localRotations[bone] = weight >= 0.999 ? q : quatSlerp(localRotations[bone] ?? QUAT_IDENTITY, q, weight);
+      if (useMainAsPelvis && bone === main && eulerMap.pelvis) continue;
+      const target = useMainAsPelvis && bone === 'pelvis' ? main : bindPose.limbChannelTargets?.[bone] ?? bone;
+      if (!hasOwn(bindPose.boneIndex, target) && !request.preserveAllSolverBones) continue;
+      let q = quatFromEulerXyz(ang[0], ang[1], ang[2]);
+      if (useMainAsPelvis && bone === 'pelvis' && eulerMap[main]) q = quatMul(q, quatFromEulerXyz(...eulerMap[main]));
+      localRotations[target] = weight >= 0.999 ? q : quatSlerp(localRotations[target] ?? QUAT_IDENTITY, q, weight);
     }
   };
 
   if (resolved.kind === 'posture') {
     pushLayer(resolved.layerId ?? 'posture_rest');
-    const pRes = evaluatePostureV2(resolved, simMs, { ...request, rigMetrics: request.rigMetrics ?? bindPose.rigMetrics });
+    const elapsedMs = Number.isFinite(request.postureElapsedMs) ? Math.max(0, request.postureElapsedMs) : simMs;
+    const pRes = evaluatePostureV2(resolved, elapsedMs, { ...request, rigMetrics: request.rigMetrics ?? bindPose.rigMetrics });
     postureMetrics = pRes;
     avianMetrics = pRes.avianMetrics ?? null;
     rootDeltaM[0] = pRes.rootDeltaM[0];
@@ -4337,7 +4634,7 @@ export function evaluateMotionPoseV2(program, rigBindPoseInput, stateInput, dtSe
     if (Array.isArray(pRes.romClampedBones)) solverRomClamped.push(...pRes.romClampedBones);
     if (pRes.inversionDetected) solverInversion = true;
     for (const s of pRes.suppressedLayers ?? []) suppressedLayers.add(s);
-    for (const ev of pRes.events ?? []) events.push(ev);
+    for (const ev of pRes.events ?? []) events.push({ ...ev, simMs });
   } else if (resolved.kind === 'gait') {
     pushLayer('base_locomotion');
     const gProfile = resolved.gaitProfile;
@@ -4378,7 +4675,8 @@ export function evaluateMotionPoseV2(program, rigBindPoseInput, stateInput, dtSe
   // -------------------------------------------------------------------------
   stageTrace.push(POSE_COMMIT_STAGES[2]);
   const crossfadeMs = Number.isFinite(request.crossfadeDurationMs) ? request.crossfadeDurationMs : 0;
-  if (state.lastActivity && state.lastActivity !== resolved.activityId && state.previousPose && crossfadeMs > 0) {
+  const postureIdentity = motionPostureIdentity(resolved);
+  if (state.lastActivity && (state.lastActivity !== resolved.activityId || state.lastPostureIdentity !== postureIdentity) && state.previousPose && crossfadeMs > 0) {
     state.transitionDurationMs = crossfadeMs;
     state.transitionElapsedMs = 0;
   }
@@ -4507,7 +4805,9 @@ export function evaluateMotionPoseV2(program, rigBindPoseInput, stateInput, dtSe
   // Stage 7: forward_kinematics_revalidation
   // -------------------------------------------------------------------------
   stageTrace.push(POSE_COMMIT_STAGES[6]);
-  const finalFk = computeForwardKinematics(bindPose, rootDeltaM, localRotations, actorWorldPos, actorWorldRot);
+  const { fk: finalFk, contact: groundContact } = solveLandSupport(
+    bindPose, rootDeltaM, localRotations, actorWorldPos, actorWorldRot, resolved, postureMetrics, contactConstraints,
+  );
   const invertedBones = skipGenericRom ? [] : detectJointInversionsV2(bindPose, localRotations);
   const inversionDetected = solverInversion || invertedBones.length > 0;
 
@@ -4534,7 +4834,7 @@ export function evaluateMotionPoseV2(program, rigBindPoseInput, stateInput, dtSe
       slipM,
     });
   }
-  const mergedContacts = finalContacts.length > 0 ? finalContacts : solverContacts;
+  const mergedContacts = finalContacts.length > 0 ? finalContacts : groundContact ? [groundContact] : solverContacts;
   let maxContactResidualM = 0;
   for (const c of mergedContacts) {
     if (Number.isFinite(c.residualM) && c.residualM > maxContactResidualM) {
@@ -4613,6 +4913,7 @@ export function evaluateMotionPoseV2(program, rigBindPoseInput, stateInput, dtSe
   // Update persistent runtime state atomically
   state.simMs = simMs;
   state.lastActivity = resolved.activityId;
+  state.lastPostureIdentity = postureIdentity;
   state.evalCount = (state.evalCount ?? 0) + 1;
   state.previousPose = {
     rootDeltaM: [...rootDeltaM],

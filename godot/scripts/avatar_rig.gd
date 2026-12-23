@@ -269,6 +269,8 @@ var _hair_region_nodes: Dictionary = {} # region_name -> Node3D
 var _instance_materials: Dictionary = {} # mesh_instance_id -> Material
 var _motion_v2_animator: CreatureAnimator = null
 var _last_combat_v2_frame: Dictionary = {}
+var _grip_ik := ContactIk.new()
+var _grip_rotations: Dictionary = {}
 
 
 func _ready() -> void:
@@ -289,6 +291,7 @@ func initialize_rig(p_profile_id: String = "standard") -> Dictionary:
 	if skeleton != null and is_instance_valid(skeleton):
 		skeleton.free()
 	_modular_anchors.clear()
+	_grip_rotations.clear()
 	_modular_parts.clear()
 	_hair_variant_nodes.clear()
 	_hair_region_nodes.clear()
@@ -1563,3 +1566,93 @@ func apply_combat_set_v2(
 
 func get_last_combat_v2_frame() -> Dictionary:
 	return _last_combat_v2_frame.duplicate(true)
+
+
+## Post-locomotion arm layer. Targets are palm frames in Skeleton3D space.
+## Keep the original joint lengths, including the slight lateral upper-arm cant.
+func pose_grip_targets(targets: Dictionary, rigid_pair: bool) -> void:
+	if not _uses_relative_rest_pose or not is_instance_valid(skeleton):
+		return
+	var arms: Array[Dictionary] = []
+	for side: String in targets:
+		var upper := skeleton.find_bone("upperArm." + side)
+		var lower := skeleton.find_bone("forearm." + side)
+		var wrist := skeleton.find_bone("hand." + side)
+		if mini(upper, mini(lower, wrist)) < 0:
+			return
+		var palm: Transform3D = targets[side]
+		var offset: Vector3 = BASE_SOCKETS_9["grip." + side].pos
+		var a := skeleton.get_bone_pose_position(lower)
+		var b := skeleton.get_bone_pose_position(wrist)
+		if minf(a.length(), b.length()) < 0.01:
+			return
+		arms.append({
+			"upper": upper, "lower": lower, "wrist": wrist, "side": side,
+			"shoulder": skeleton.get_bone_global_pose(upper).origin,
+			"target": palm.origin - palm.basis * offset, "basis": palm.basis,
+			"a": a, "b": b, "reach": (a.length() + b.length()) * 0.935,
+			# Limit elbow flexion to 2.30 radians before solving both wrists.
+			"fold": sqrt(a.length_squared() + b.length_squared() + 2.0 * a.length() * b.length() * cos(2.30)),
+		})
+
+	# Translate both wrist targets together into the intersection of their reach
+	# spheres. Independent clamping would slide the support hand along the shaft.
+	var shift := Vector3.ZERO
+	if rigid_pair:
+		for iteration in 12:
+			var previous := shift
+			for arm in arms:
+				var ray: Vector3 = arm.target + shift - arm.shoulder
+				shift += _reachable_arm_vector(ray, arm) - ray
+			if previous.distance_squared_to(shift) < 1e-12:
+				break
+	for arm in arms:
+		var shoulder: Vector3 = arm.shoulder
+		var ray: Vector3 = arm.target + shift - shoulder
+		var a: Vector3 = arm.a
+		var b: Vector3 = arm.b
+		var target := shoulder + _reachable_arm_vector(ray, arm)
+		var lateral := -1.0 if arm.side == "L" else 1.0
+		var pole := Vector3(lateral * 0.66, -0.85, -0.58)
+		var solve := _grip_ik.solve_two_bone_ik_3d(shoulder, target, a.length(), b.length(), -pole, -1)
+		var elbow: Vector3 = solve.knee_pos
+		var upper_dir := shoulder.direction_to(elbow)
+		var lower_dir := elbow.direction_to(target)
+		var hinge := lower_dir.cross(upper_dir).normalized()
+		if hinge.is_zero_approx():
+			continue
+		var upper_frame := Basis(hinge, -upper_dir, hinge.cross(-upper_dir)) * Basis(Quaternion(a.normalized(), Vector3.DOWN))
+		var lower_frame := Basis(hinge, -lower_dir, hinge.cross(-lower_dir)) * Basis(Quaternion(b.normalized(), Vector3.DOWN))
+		var parent := skeleton.get_bone_global_pose(skeleton.get_bone_parent(arm.upper)).basis.orthonormalized()
+		_set_grip_rotation(arm.upper, parent.inverse() * upper_frame)
+		_set_grip_rotation(arm.lower, upper_frame.inverse() * lower_frame)
+		_set_grip_rotation(arm.wrist, lower_frame.inverse() * arm.basis)
+
+
+func _reachable_arm_vector(ray: Vector3, arm: Dictionary) -> Vector3:
+	if ray.is_zero_approx():
+		return Vector3.BACK * arm.fold
+	return ray.normalized() * clampf(ray.length(), arm.fold, arm.reach)
+
+
+func _set_grip_rotation(index: int, rotation_basis: Basis) -> void:
+	var q := rotation_basis.orthonormalized().get_rotation_quaternion()
+	var prior := skeleton.get_bone_pose_rotation(index)
+	var previous: Dictionary = _grip_rotations.get(index, {})
+	if not previous.is_empty() and prior.is_equal_approx(previous.applied):
+		prior = previous.prior
+	_grip_rotations[index] = {"prior": prior, "applied": q}
+	skeleton.set_bone_pose_rotation(index, q)
+	bone_pose_eulers[skeleton.get_bone_name(index)] = q.get_euler(EULER_ORDER_XYZ)
+
+
+## Remove only the rotations still owned by the grip layer. Locomotion may
+## already have advanced between an input event and an equipment swap.
+func clear_grip_pose() -> void:
+	if is_instance_valid(skeleton):
+		for index: int in _grip_rotations:
+			var change: Dictionary = _grip_rotations[index]
+			if skeleton.get_bone_pose_rotation(index).is_equal_approx(change.applied):
+				skeleton.set_bone_pose_rotation(index, change.prior)
+				bone_pose_eulers[skeleton.get_bone_name(index)] = change.prior.get_euler(EULER_ORDER_XYZ)
+	_grip_rotations.clear()

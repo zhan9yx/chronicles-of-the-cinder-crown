@@ -10,6 +10,7 @@ import { sampleBipedSwing } from './BipedSwing.js';
 import { samplePosture } from './PostureCycle.js';
 import { sampleGelCycle } from './GelCycle.js';
 import { variantNames } from './MotionVariants.js';
+import { compileSupportMesh } from './MotionGroundSupport.js';
 
 const moving=new Set(['walk','run','backstep','prowl','trot','gallop']);
 const resting=new Set(['idle','graze','roar','guard','forage','alert']);
@@ -126,14 +127,13 @@ function publish(uniqueNodes,pose,fit=null) {
 
 // Coordinates are in actor metres. Only the studio uses a virtual moving
 // walkway. In the world the absolute actor transform supplies skipped travel.
-function stepClock(last,t,clip,params,strideM,hz,initial) {
+function stepClock(last,t,clip,params,strideM,nominalSpeedMps,initial) {
   const previous=last?.clip;
   const actor=params.actorWorld;
   const travel=moving.has(clip);
   const dt=last?t-last.t:0;
   const reset=!last || dt<0 || params.resetMotion || !!actor!==!!last.world;
-  const speed=travel ? (params.speedMps ?? strideM*hz*
-    (clip==='run'||clip==='gallop'?1.85:clip==='backstep'?-.75:clip==='prowl'?.56:1)) : 0;
+  const speed=travel ? (params.speedMps??nominalSpeedMps) : 0;
   const dx=actor && last?.world?actor[12]-last.world[12]:0;
   const dz=actor && last?.world?actor[14]-last.world[14]:0;
   const jump=reset || Math.hypot(dx,dz)>Math.max(2*strideM,Math.abs(speed*dt)*2);
@@ -233,7 +233,11 @@ export function createFittedMotion({fit,nodes,bounds,variants,anchorAliases:init
   const anchorById=new Map(fit.anchors.map(a=>[a.id,a]));
   const loadedBones=new Set();
   const legBones=new Set();
+  const footMeshes=new Map();
   for (const c of footContacts) {
+    const foot=c.chain.at(-1);
+    const mesh=compileSupportMesh(foot,joints[foot]?.buffers);
+    if (mesh) footMeshes.set(foot,mesh);
     for (const boneName of c.chain) legBones.add(boneName);
     for (let parent=joints[c.chain[0]]?.parentId;parent && joints[parent];parent=joints[parent].parentId) {
       loadedBones.add(parent);
@@ -270,15 +274,23 @@ export function createFittedMotion({fit,nodes,bounds,variants,anchorAliases:init
       // Heavy feet stay planted longer. Limit the default sweep so the hips
       // can cross the stance without demanding extension beyond both links.
       const runStride=fit.preset==='heavy'?1.85:2.15;
-      const strideM=safeParams.strideM??Math.max(.1,legM*(clip==='run'||clip==='gallop'?runStride:1.2));
-      const clock=stepClock(last,t,clip,safeParams,strideM,dna.strideHz,initial);
+      const nominalStrideM=safeParams.strideM??Math.max(.1,legM*(clip==='run'||clip==='gallop'?runStride:1.2));
+      // Shorten the humanoid run step to keep late stance within reach. Keep
+      // nominal travel speed so the increased cadence retains suspension.
+      const strideM=safeParams.strideM??(humanoid && clip==='run'?Math.max(.1,legM*1.8):nominalStrideM);
+      const speedScale = clip === 'run' || clip === 'gallop' ? 1.85
+        : clip === 'backstep' ? -0.75
+        : clip === 'prowl' ? 0.56
+        : 1;
+      const nominalSpeedMps=nominalStrideM*dna.strideHz*speedScale;
+      const clock=stepClock(last,t,clip,safeParams,strideM,nominalSpeedMps,initial);
       const {phase,actorWorld,speed:speedMps}=clock;
       const sampleGround=safeParams.sampleGround===undefined && !clock.world?studioFloor:safeParams.sampleGround;
       const info={t,clip,phase,actorWorld,supports:[],residuals:[]};
       if (!aliasCheck.ok) info.reason=aliasCheck.reason;
       let pose=readPose(nodes,main);
-      const input={fit,joints,actorWorld};
-      if (fit.preset==='gel' || fit.preset==='aquatic') {
+      const input={fit,joints,actorWorld,footMeshes};
+      if (fit.preset==='gel') {
         const result=gelPass({...input,main,pose,clip,heightM,t,sampleGround});
         pose=result.pose;
         info.gel=result.cycle;
@@ -323,7 +335,7 @@ export function createFittedMotion({fit,nodes,bounds,variants,anchorAliases:init
             }
           }
         }
-      } else {
+      } else if (!isBasePreset) {
         // S8: Only heavy-paw predators (bear_maul, non-grazing, non-horned) may trigger HeavyStrike.
         const allowHeavyPaw=fit.preset==='heavy' &&
           (dna?.attackStyle ? dna.attackStyle==='bear_maul' : dna?.idle!=='graze') &&

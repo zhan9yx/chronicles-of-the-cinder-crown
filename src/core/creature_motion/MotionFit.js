@@ -1,5 +1,7 @@
 // Optional, bone-local, metre-based observations. A contact is a point on the
 // emitted surface, never permission to interact, move an actor or deal damage.
+import { classifyMotionSpecies } from './MotionClassification.js';
+
 const supports = {
   ungulate:['FL','FR','BL','BR'],canid:['FL','FR','BL','BR'],
   heavy:['FL','FR','BL','BR'],plantigrade:['FL','FR','BL','BR'],
@@ -8,13 +10,6 @@ const supports = {
   gel:['base'],aquatic:['base'],
 };
 const QUADRUPED_FIT_PRESETS = new Set(['ungulate','canid','heavy','plantigrade','arachnid','amphibian']);
-const CANID_FELID_ID_RE = /(?:wolf|dog|hound|fox|husky|coyote|jackal|hyena|warg|feline|tabby|kitten|lion|tiger|leopard|panther|lynx|cougar|cheetah|bobcat|wildcat|catfolk)|(?:^|_)cat(?:_|$)/i;
-const SMALL_MAMMAL_ID_RE = /(?:squirrel|hare|rabbit|bunny|mouse|rat|hamster|ferret|weasel|otter|beaver|chipmunk|marmot|rodent)/i;
-const AMPHIBIAN_ID_RE = /(?:frog|toad|newt|salamander|axolotl|tadpole)/i;
-const AQUATIC_ID_RE = /(?:trout|salmon|carp|bass|pike|perch|catfish|koi|eel|shark|whale|dolphin|tuna|cod|herring|minnow|goldfish|piranha|barracuda|seahorse|jellyfish|squid|octopus|nautilus|lobster|fish)/i;
-const ARACHNID_ID_RE = /(?:spider|arachnid|tarantula|weaver|scorpion|scorpking|crab|mantis|beetle|scarab|centipede|millipede|wasp|hornet|scythebug|insect|locust|cricket|cicada|firefly|butterfly|moth)|(?:^|_)(?:ant|bee|bug)(?:_|$)/i;
-const DRAKE_ID_RE = /(?:dragon|drake|wyvern|wyrm|icedrake|firedrake|stormdrake)/i;
-const AVIAN_ID_RE = /(?:bird|sparrow|chicken|rooster|duck|goose|crane|eagle|hawk|falcon|crow|raven|pigeon|dove|swan|parakeet|harpy|cockatrice|strigid|raptor|fowl|pheasant|turkey|peacock|stork|heron|ibis|seagull|pelican|puffin|albatross|vulture|condor|osprey|ptarmigan|swallow|woodpecker|egret)|(?:^|_)(?:hen|owl|roc|gull)(?:_|$)/i;
 const freeze=Object.freeze;
 const eps=1e-9;
 function expect(test,why) {
@@ -88,41 +83,76 @@ function inferRestBendSign(preset,id,chain,at,joints) {
   return sign;
 }
 
+function arthropodContacts(joints) {
+  const sides = { L: [], R: [] };
+  for (const [lower, joint] of Object.entries(joints)) {
+    const match = /^leg_([LR])\d+_lower$/.exec(lower);
+    if (!match) continue;
+    const upper = joint.parentId;
+    const pivot = pivotVec(joints[upper]);
+    if (!pivot) continue;
+    sides[match[1]].push({ upper, lower, z: pivot[2] });
+  }
+  if (sides.L.length < 2 || sides.R.length < 2) return null;
+  const contacts = [];
+  for (const side of ['L', 'R']) {
+    const legs = sides[side].sort((a, b) => b.z - a.z);
+    for (const [end, leg] of [['F', legs[0]], ['B', legs.at(-1)]]) {
+      let y = Infinity, x = 0, z = 0, count = 0;
+      for (const { positions } of joints[leg.lower].buffers ?? []) {
+        for (let i = 0; i < positions.length; i += 3) {
+          const nextY = positions[i + 1];
+          if (nextY > y) continue;
+          if (nextY < y) {
+            y = nextY;
+            x = z = count = 0;
+          }
+          x += positions[i];
+          z += positions[i + 2];
+          count++;
+        }
+      }
+      if (!count) return null;
+      contacts.push({ id: end + side, chain: [leg.upper, leg.lower], at: [x / count, y, z / count],
+        up: [0, 1, 0], forward: [0, 0, 1] });
+    }
+  }
+  return contacts;
+}
+
 export function readMotionFit(data,joints,context=null) {
   fields(data,['version','preset','contacts','anchors','bendSign']);
-  let {preset}=data;
+  let {preset,contacts:rawContacts}=data;
   const {anchors=[],version}=data;
   expect(version===1 && typeof preset==='string' && Object.hasOwn(supports,preset),'preset');
-  const assetId=String(context?.id ?? context?.assetId ?? context?.speciesId ?? joints?.root?.assetId ?? '').toLowerCase();
-  const ctxArch=String(context?.archetype ?? '').toLowerCase();
+  expect(Array.isArray(rawContacts) && Array.isArray(anchors),'lists');
+  const kind = classifyMotionSpecies([context?.id, context?.assetId, context?.speciesId, joints?.root?.assetId],
+    context?.speciesTaxonomy);
+  const arch=String(context?.archetype ?? '').toLowerCase();
   if (joints && typeof joints==='object') {
     const names=Object.keys(joints);
-    const hasWing=names.some(k=>/^wing_/i.test(k));
-    const hasArm=names.some(k=>/^arm_/i.test(k));
-    const isAvianCtx=ctxArch==='avian' || ctxArch==='avian_winged';
-    const isQuadPreset=QUADRUPED_FIT_PRESETS.has(preset);
-    if (preset==='gel' && (ctxArch==='aquatic' || ctxArch==='serpentine_aquatic' || AQUATIC_ID_RE.test(assetId))) {
-      preset='aquatic';
-    } else if (preset==='humanoid') {
-      if (DRAKE_ID_RE.test(assetId) || ctxArch==='winged_drake' || ctxArch==='dragon') {
-        preset='digitigrade_biped';
-      } else if (isAvianCtx || (hasWing && !hasArm) || AVIAN_ID_RE.test(assetId)) {
-        preset='avian';
-      }
-    } else if (preset==='avian' && (DRAKE_ID_RE.test(assetId) || ctxArch==='winged_drake' || ctxArch==='dragon')) {
-      preset='digitigrade_biped';
-    } else if (isQuadPreset) {
-      if (ARACHNID_ID_RE.test(assetId) || ctxArch==='crustacean_arachnid' || ctxArch==='arachnid') {
+    const isArthropod=kind==='arthropod' || kind==='crustacean' || arch==='crustacean_arachnid' || arch==='arachnid' || arch==='arachnid_multileg';
+    const isDrake=kind==='drake' || arch==='winged_drake' || arch==='dragon';
+    if (preset==='gel' && isArthropod) {
+      // Earlier crab rigs declared a single belly point. Live walking-leg geometry supplies real contacts.
+      const observed = arthropodContacts(joints);
+      if (observed) {
+        rawContacts = observed;
         preset='arachnid';
-      } else if (AMPHIBIAN_ID_RE.test(assetId)) {
-        preset='amphibian';
-      } else if (CANID_FELID_ID_RE.test(assetId) && (preset==='plantigrade' || preset==='heavy' || preset==='ungulate')) {
-        preset='canid';
-      } else if (SMALL_MAMMAL_ID_RE.test(assetId) && (preset==='ungulate' || preset==='heavy' || preset==='plantigrade')) {
-        preset='canid';
-      } else if (preset==='heavy') {
-        const hasHornOrHoof=names.some(k=>/^(?:horn|antler|tusk)_/i.test(k));
-        if (hasHornOrHoof || context?.idle==='graze') preset='ungulate';
+      }
+    } else if (preset==='gel' && (kind==='aquatic' || arch==='aquatic' || arch==='serpentine_aquatic')) {
+      preset='aquatic';
+    } else if (preset==='humanoid' || preset==='avian') {
+      if (isDrake) preset='digitigrade_biped';
+      else if (preset==='humanoid' && (kind==='avian' || arch==='avian' || arch==='avian_winged' ||
+        (names.some(k=>/^wing_/i.test(k)) && !names.some(k=>/^arm_/i.test(k))))) preset='avian';
+    } else if (QUADRUPED_FIT_PRESETS.has(preset)) {
+      if (kind==='proboscidean') preset='heavy';
+      else if (isArthropod) preset='arachnid';
+      else if (kind==='amphibian') preset='amphibian';
+      else if (kind==='canid_felid' || kind==='small_mammal' || kind==='rodent_lagomorph') preset='canid';
+      else if (preset==='heavy' && (context?.idle==='graze' || kind==='ruminant' || names.some(k=>/^(?:horn|antler|tusk)_/i.test(k)))) {
+        preset='ungulate';
       }
     }
   }
@@ -130,9 +160,8 @@ export function readMotionFit(data,joints,context=null) {
   const isBasePreset=preset==='gel' || preset==='aquatic';
   const bone=k=>typeof k==='string' && Object.hasOwn(joints,k) && k!=='root';
   const missing=new Set(supports[preset]),ends=new Set(),names=new Set();
-  expect(Array.isArray(data.contacts) && Array.isArray(anchors),'lists');
   let allArchedUp=true;
-  const contacts=Array.from(data.contacts,row=>{
+  const contacts=Array.from(rawContacts,row=>{
     fields(row,['id','chain','at','up','forward','bendSign']);
     const {id,chain}=row;
     if (row.bendSign!==undefined) expect(isBendSign(row.bendSign),'bendSign');
@@ -161,7 +190,7 @@ export function readMotionFit(data,joints,context=null) {
   });
   expect(!missing.size,'missing contact');
   // Auto-detect laterally splayed arched-femur arachnid/insect rigs even when context id is omitted.
-  if (QUADRUPED_FIT_PRESETS.has(preset) && preset!=='arachnid' && allArchedUp && contacts.length===4) {
+  if (!kind && QUADRUPED_FIT_PRESETS.has(preset) && preset!=='arachnid' && allArchedUp && contacts.length===4) {
     preset='arachnid';
   }
   // Prevent conflicting scalar bendSign: 1 on quadrupeds (which breaks BL/BR into +85 deg
