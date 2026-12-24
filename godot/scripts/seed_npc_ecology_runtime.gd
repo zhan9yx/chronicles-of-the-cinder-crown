@@ -18,6 +18,7 @@ extends Node3D
 
 const AssetIds = preload("res://scripts/seed_asset_id.gd")
 const OutfitLOD = preload("res://scripts/seed_npc_outfit_lod.gd")
+const NpcPopulation = preload("res://scripts/npc_population/npc_population_runtime.gd")
 
 const SUPPORTED_ECOLOGY_HABITS: Array[String] = [
 	"patrol",
@@ -189,6 +190,7 @@ var _creature_index: Dictionary = {}
 var _runtime_cmd_seq: int = 0
 var _sim_clock: float = 0.0
 var _dignity_blocks_total: int = 0
+var _population: NpcPopulation = null
 
 
 func _exit_tree() -> void:
@@ -265,6 +267,55 @@ func restore_npc_outfits(data: Dictionary) -> bool:
 			ok = false
 		_refresh_actor_render_caches(npc)
 	return ok
+
+
+## M3-05 crowd: a seeded resident population tiered across 3 simulation and
+## 4 presentation levels. Hand-placed actors above stay authoritative.
+func spawn_npc_population(count: int = 1000, options: Dictionary = {}) -> Dictionary:
+	if options.has("world_seed"):
+		set_world_seed(int(options["world_seed"]))
+	clear_npc_population()
+	_population = NpcPopulation.new()
+	_population.name = "NpcPopulation"
+	add_child(_population)
+	if not _population.setup(_world_seed, count, options):
+		clear_npc_population()
+		return {"ok": false, "reason": "invalid_population_request"}
+	return {"ok": true, "summary": _population.get_summary()}
+
+
+func get_npc_population() -> NpcPopulation:
+	return _population if _population != null and is_instance_valid(_population) else null
+
+
+func set_npc_population_quality(level: String) -> bool:
+	var population := get_npc_population()
+	return population != null and population.set_quality(level)
+
+
+func export_npc_population() -> Dictionary:
+	var population := get_npc_population()
+	return population.export_snapshot() if population != null else {}
+
+
+func restore_npc_population(data: Dictionary) -> bool:
+	if data.is_empty():
+		clear_npc_population()
+		return true
+	if get_npc_population() == null:
+		_population = NpcPopulation.new()
+		_population.name = "NpcPopulation"
+		add_child(_population)
+	return _population.restore_snapshot(data)
+
+
+func clear_npc_population() -> void:
+	if _population != null and is_instance_valid(_population):
+		_population.teardown()
+		if _population.get_parent() == self:
+			remove_child(_population)
+		_population.free()
+	_population = null
 
 
 func bind_subsystem_hub(subsystem_hub: Node, sync_existing: bool = true) -> Dictionary:
@@ -367,6 +418,7 @@ func spawn_npc_crowd(
 
 
 func clear_actors() -> void:
+	clear_npc_population()
 	if _appearance_presenter != null:
 		_appearance_presenter.teardown_all()
 	for root_node: Node3D in [_npcs_root, _creatures_root]:
@@ -825,6 +877,7 @@ func get_ecology_summary() -> Dictionary:
 		"rank_counts": rank_counts,
 		"role_counts": role_counts,
 		"appearance_diversity": _appearance_presenter.get_crowd_diversity_report() if _appearance_presenter != null else {},
+		"population": get_npc_population().get_summary() if get_npc_population() != null else {},
 	}
 
 
@@ -907,6 +960,8 @@ func step_visuals(delta: float, sim_state: Dictionary, player_pos: Vector3) -> v
 
 	var ambient_light: float = _resolve_ambient_light(sim_state)
 	var wind_vec: Vector3 = _resolve_wind_vector(sim_state)
+	if get_npc_population() != null:
+		_population.step(dt, player_pos, wind_vec)
 
 	# 1. Step Living Voxel NPCs (idle breathing, turn-to-player, Option B eye blink, camera-distance LOD cloth)
 	for npc: Dictionary in _npcs:
