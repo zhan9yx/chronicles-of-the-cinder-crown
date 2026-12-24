@@ -2,21 +2,26 @@ extends Control
 
 ## A session-local view of committed events. No gameplay data or UI nodes are
 ## retained in a row. Inactive channels are rebuilt on selection, never polled.
+## The drawer is a warm-paper ledger: rows carry no timestamps or tags on screen,
+## the All page tells channels apart by ink alone.
 signal expanded_changed(opened: bool)
 
 const EVENT_THEME := preload("res://themes/freeport_events.tres")
+const Tokens := preload("res://scripts/player_ui/freeport_player_theme.gd")
 const CAPACITY := 200
 const MAX_CHARS := 512
 const CAPTION := "事件记录"
+# Channel ids stay stable for saved callers; "combat" and "world" are the
+# player-facing names of the action and system channels.
 const CHANNELS := ["all", "dialogue", "action", "system"]
-const TITLES := ["全部", "对话", "行动与战斗", "系统"]
-const TAGS := {"dialogue": "对话", "action": "行动", "system": "系统"}
-const INKS := {"dialogue": Color("#8de1cf"), "action": Color("#ffb58c"), "system": Color("#b4cde5")}
+const FILTERS := ["all", "dialogue", "combat", "world"]
+const TITLES := ["全部", "对话", "战斗", "世界"]
+const ALIASES := {"combat": "action", "world": "system"}
+const INKS := {"dialogue": Tokens.VERDIGRIS_INK, "action": Tokens.RUST, "system": Tokens.INK}
 
 var toggle := Button.new()
 var drawer := PanelContainer.new()
 var _tabs := TabContainer.new()
-var _count := Label.new()
 var _rows: Array[Dictionary] = []
 var _pending := false
 var _shown := 0
@@ -29,10 +34,13 @@ func setup(copy_font: Font, title_font: Font) -> void:
 	theme = EVENT_THEME.duplicate() as Theme
 	if copy_font:
 		theme.default_font = copy_font
+	_apply_paper_ledger(theme)
 	toggle.name = "DiceLogToggleChip"
-	toggle.text = "事件记录  [L]"
-	toggle.tooltip_text = "展开事件记录  [L]"
+	toggle.text = "记录"
+	toggle.tooltip_text = "%s [L]" % CAPTION
 	toggle.focus_mode = FOCUS_NONE
+	toggle.toggle_mode = true
+	_style_toggle()
 	toggle.pressed.connect(func() -> void: set_open(not drawer.visible))
 	add_child(toggle)
 	toggle.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -52,15 +60,13 @@ func setup(copy_font: Font, title_font: Font) -> void:
 	if title_font:
 		title.add_theme_font_override("font", title_font)
 	title.add_theme_font_size_override("font_size", 17)
+	title.add_theme_color_override("font_color", Tokens.RUST)
+	title.size_flags_horizontal = SIZE_EXPAND_FILL
 	header.add_child(title)
-	_count.size_flags_horizontal = SIZE_EXPAND_FILL
-	_count.add_theme_color_override("font_color", Color("#b2c9ca"))
-	_count.add_theme_font_size_override("font_size", 12)
-	header.add_child(_count)
 	var latest := Button.new()
 	latest.name = "Latest"
-	latest.text = "回到最新"
-	latest.tooltip_text = "左右键切换分类，Page Up / Page Down 翻页，End 回到最新"
+	latest.text = "最新"
+	latest.tooltip_text = "End"
 	latest.focus_mode = FOCUS_NONE
 	latest.pressed.connect(_scroll_to_end)
 	header.add_child(latest)
@@ -82,6 +88,57 @@ func setup(copy_font: Font, title_font: Font) -> void:
 	_tabs.tab_changed.connect(func(_index: int) -> void: _render(true))
 
 
+func _apply_paper_ledger(ledger: Theme) -> void:
+	var paper := Tokens.plate(Tokens.PAPER, Tokens.RUST, Vector2(14.0, 10.0), 3, 0)
+	paper.border_width_top = 3
+	paper.shadow_color = Tokens.LIFT_SHADOW
+	paper.shadow_size = 6
+	paper.shadow_offset = Vector2(0.0, 3.0)
+	ledger.set_stylebox("panel", "PanelContainer", paper)
+	ledger.set_color("font_color", "Label", Tokens.INK)
+	ledger.set_color("default_color", "RichTextLabel", Tokens.INK)
+	ledger.set_color("font_color", "Button", Tokens.INK)
+	ledger.set_color("font_hover_color", "Button", Tokens.RUST)
+	ledger.set_color("font_pressed_color", "Button", Tokens.SALT)
+	ledger.set_stylebox("normal", "Button", Tokens.plate(Tokens.PAPER_FACING, Tokens.PAPER_RULE, Vector2(9.0, 3.0)))
+	ledger.set_stylebox("hover", "Button", Tokens.plate(Tokens.PAPER_FACING, Tokens.RUST, Vector2(9.0, 3.0)))
+	ledger.set_stylebox("pressed", "Button", Tokens.plate(Tokens.RUST, Tokens.RUST, Vector2(9.0, 3.0)))
+	ledger.set_color("font_unselected_color", "TabContainer", Tokens.INK_MUTED)
+	ledger.set_color("font_hovered_color", "TabContainer", Tokens.RUST)
+	ledger.set_color("font_selected_color", "TabContainer", Tokens.SALT)
+	var selected := Tokens.plate(Tokens.RUST, Color.TRANSPARENT, Vector2(10.0, 4.0), 2, 0)
+	var idle := StyleBoxEmpty.new()
+	idle.content_margin_left = 10.0
+	idle.content_margin_right = 10.0
+	idle.content_margin_top = 4.0
+	idle.content_margin_bottom = 4.0
+	ledger.set_stylebox("tab_selected", "TabContainer", selected)
+	ledger.set_stylebox("tab_unselected", "TabContainer", idle)
+	ledger.set_stylebox("tab_hovered", "TabContainer", Tokens.plate(Tokens.PAPER_FACING, Color.TRANSPARENT, Vector2(10.0, 4.0), 2, 0))
+	var page := Tokens.plate(Color.TRANSPARENT, Tokens.PAPER_RULE, Vector2(4.0, 8.0), 0, 0)
+	page.border_width_top = 1
+	ledger.set_stylebox("panel", "TabContainer", page)
+	ledger.set_stylebox("scroll", "VScrollBar", Tokens.plate(Tokens.PAPER_FACING, Color.TRANSPARENT, Vector2(3.0, 0.0), 2, 0))
+	var thumb := Tokens.plate(Tokens.INK_MUTED, Color.TRANSPARENT, Vector2(3.0, 6.0), 2, 0)
+	ledger.set_stylebox("grabber", "VScrollBar", thumb)
+	ledger.set_stylebox("grabber_highlight", "VScrollBar", thumb)
+	ledger.set_stylebox("grabber_pressed", "VScrollBar", thumb)
+
+
+func _style_toggle() -> void:
+	# The chip sits with the dark field islands; only the opened drawer is paper.
+	var idle := Tokens.plate(Tokens.HUD_PLATE, Tokens.HAIRLINE, Vector2(9.0, 4.0))
+	var lit := Tokens.plate(Tokens.SEA, Tokens.OCHRE, Vector2(9.0, 4.0))
+	toggle.add_theme_stylebox_override("normal", idle)
+	toggle.add_theme_stylebox_override("hover", lit)
+	toggle.add_theme_stylebox_override("pressed", lit)
+	toggle.add_theme_stylebox_override("hover_pressed", lit)
+	toggle.add_theme_color_override("font_color", Tokens.SALT)
+	toggle.add_theme_color_override("font_hover_color", Tokens.OCHRE)
+	toggle.add_theme_color_override("font_pressed_color", Tokens.OCHRE)
+	toggle.add_theme_color_override("font_hover_pressed_color", Tokens.OCHRE)
+
+
 func reflow(viewport_size: Vector2, narrow: bool) -> void:
 	# The toggle stays in the existing footer. Lift the drawer clear of the
 	# center action dock even at 640x360, where it has its own footer line.
@@ -96,7 +153,8 @@ func reflow(viewport_size: Vector2, narrow: bool) -> void:
 func record(message: String, category: String) -> void:
 	if message.is_empty():
 		return
-	if not TAGS.has(category):
+	category = ALIASES.get(category, category)
+	if not INKS.has(category):
 		category = "system"
 	if message.length() > MAX_CHARS:
 		message = message.left(MAX_CHARS - 1) + "…"
@@ -154,19 +212,15 @@ func _render(jump: bool) -> void:
 			continue
 		if _shown > 0:
 			page.newline()
-		page.push_color(Color("#9eb5b8"))
-		page.add_text(row.time + "  ")
-		page.pop()
-		if _tabs.current_tab == 0:
-			page.push_color(INKS[row.category])
-			page.add_text(TAGS[row.category] + "  ")
-			page.pop()
 		# Never interpolate player or NPC copy into BBCode.
+		page.push_color(INKS[row.category] if _tabs.current_tab == 0 else Tokens.INK)
 		page.add_text(row.message)
+		page.pop()
 		_shown += 1
 	if _shown == 0:
+		page.push_color(Tokens.INK_MUTED)
 		page.add_text("暂无记录")
-	_count.text = "%d 条" % _shown
+		page.pop()
 	if following:
 		_scroll_to_end()
 	else:
@@ -184,15 +238,14 @@ func set_open(opened: bool) -> void:
 	if opened == drawer.visible:
 		return
 	drawer.visible = opened
-	toggle.text = "收起  [L]" if opened else "事件记录  [L]"
-	toggle.tooltip_text = "按 Esc 收起事件记录" if opened else "展开事件记录  [L]"
+	toggle.set_pressed_no_signal(opened)
 	if opened:
 		_render(true)
 	expanded_changed.emit(opened)
 
 
 func select_category(category: String) -> void:
-	var index := CHANNELS.find(category)
+	var index := CHANNELS.find(ALIASES.get(category, category))
 	if index >= 0:
 		_tabs.current_tab = index
 
@@ -225,11 +278,11 @@ func snapshot() -> Dictionary:
 	var bar := _page().get_v_scroll_bar()
 	var opened := drawer.is_visible_in_tree()
 	return {
-		"open": opened, "category": CHANNELS[_tabs.current_tab], "caption": CAPTION,
+		"open": opened, "category": CHANNELS[_tabs.current_tab], "filter": FILTERS[_tabs.current_tab], "caption": CAPTION,
 		"entries": _rows.duplicate(true), "visible_text": _page().get_parsed_text() if opened else "",
 		"visible_rows": _visible_rows() if opened else [],
 		"rect": _rect(drawer), "content_rect": _rect(_page()), "toggle_rect": _rect(toggle),
-		"tabs": TITLES.duplicate(), "scroll": bar.value, "max_scroll": maxf(0.0, bar.max_value - bar.page),
+		"tabs": TITLES.duplicate(), "filters": FILTERS.duplicate(), "scroll": bar.value, "max_scroll": maxf(0.0, bar.max_value - bar.page),
 		"capacity": CAPACITY, "visible_count": _shown if opened else 0,
 	}
 

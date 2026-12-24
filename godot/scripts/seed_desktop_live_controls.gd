@@ -15,11 +15,18 @@ extends Node
 ##
 ## Preserves F2 (quality tier), F3 (status pill toggle), and F5/F9 (quick save/load) 100% intact.
 ## Strictly duck-typed against world_root & hud (WeakRef bindings, zero orphan leaks).
+##
+## Developer mode (M3-12): every hotkey above, the telemetry pill and the world's own
+## debug keys (F3 telemetry, F6 water style, F7 race cycle, F8 district jump, F10
+## weather event) belong to developers. Player mode is the default; F12, the
+## --dev-controls flag or SEED_DEV_CONTROLS=1 turns developer mode on. Script runs
+## (--script) are automated QA and start in developer mode unless --player-ui is given.
 
 signal style_preset_changed(style_code: String, style_info: Dictionary)
 signal hero_vista_teleported(vista_id: String, vista_info: Dictionary)
 signal screenshot_completed(receipt: Dictionary)
 signal clean_hud_toggled(hidden: bool)
+signal dev_mode_changed(enabled: bool)
 
 const VISUAL_TOUR_V07_PATH: String = "res://data/visual_tour_v07.json"
 const RELIEF_CAMERA_PROBES_PATH: String = "res://data/relief_camera_probes.json"
@@ -30,6 +37,13 @@ const TOAST_DURATION_S: float = 3.0
 const STATUS_PILL_UPDATE_INTERVAL_S: float = 0.20
 
 const STYLE_ORDER: Array[String] = ["A", "B", "C"]
+
+const DEV_CONTROLS_FLAG: String = "--dev-controls"
+const PLAYER_UI_FLAG: String = "--player-ui"
+const DEV_CONTROLS_ENV: String = "SEED_DEV_CONTROLS"
+const DEV_MODE_KEY: Key = KEY_F12
+## Consumed without effect in player mode so they never reach world debug handlers.
+const PLAYER_MODE_SILENCED_KEYS: Array[Key] = [KEY_F3, KEY_F6, KEY_F7, KEY_F8, KEY_F10]
 
 const STYLE_DEFINITIONS: Dictionary = {
 	"A": {
@@ -94,6 +108,8 @@ var _active_style_code: String = "B"
 var _user_selected_style: bool = false
 var _active_quality_tier: String = "High"
 var _clean_hud_hidden: bool = false
+var _dev_mode_enabled: bool = false
+var _dev_mode_source: String = "player_default"
 
 var _vista_entries: Array[Dictionary] = []
 var _vista_cycle_index: int = -1
@@ -110,6 +126,10 @@ var _last_style_report: Dictionary = {}
 var _last_vista_report: Dictionary = {}
 
 var _ground_binding: SeedGroundMaterialBinding = null
+
+
+func _init() -> void:
+	apply_launch_policy(OS.get_cmdline_args(), OS.get_cmdline_user_args(), OS.get_environment(DEV_CONTROLS_ENV))
 
 
 func _ready() -> void:
@@ -205,8 +225,10 @@ func attach_world(world_root: Node, hud_override: Node = null) -> void:
 	_sync_quality_from_world(world_root)
 	_sync_initial_style_from_world(world_root)
 
-	if not _is_visual_tour_blocking():
-		var hud: Node = get_bound_hud()
+	var hud: Node = get_bound_hud()
+	if hud != null and hud.has_method("set_developer_mode"):
+		hud.call("set_developer_mode", _dev_mode_enabled)
+	if _dev_mode_enabled and not _is_visual_tour_blocking():
 		if hud != null and hud.has_method("set_live_status_pill_visible"):
 			hud.call("set_live_status_pill_visible", true)
 		_push_hud_status_pill()
@@ -273,7 +295,7 @@ func get_bound_hud() -> Node:
 
 func set_visual_tour_active(active: bool) -> void:
 	_visual_tour_active = active
-	if not active and get_bound_world() != null:
+	if not active and _dev_mode_enabled and get_bound_world() != null:
 		var hud: Node = get_bound_hud()
 		if hud != null and hud.has_method("set_live_status_pill_visible") and not _clean_hud_hidden:
 			hud.call("set_live_status_pill_visible", true)
@@ -287,10 +309,94 @@ func sync_quality_tier(tier: String) -> void:
 
 
 # ============================================================================
-# Public Hotkey Dispatcher (F1, F6, F7, F8)
+# Developer Mode Gate (F12 / --dev-controls / SEED_DEV_CONTROLS)
+# ============================================================================
+
+static func resolve_dev_mode(args: PackedStringArray, user_args: PackedStringArray, env_value: String = "") -> Dictionary:
+	var all_args := PackedStringArray(args)
+	all_args.append_array(user_args)
+	if all_args.has(PLAYER_UI_FLAG):
+		return {"enabled": false, "source": PLAYER_UI_FLAG}
+	if all_args.has(DEV_CONTROLS_FLAG):
+		return {"enabled": true, "source": DEV_CONTROLS_FLAG}
+	var env_clean: String = env_value.strip_edges().to_lower()
+	if env_clean == "1" or env_clean == "true" or env_clean == "on":
+		return {"enabled": true, "source": DEV_CONTROLS_ENV}
+	if all_args.has("--script") or all_args.has("-s"):
+		return {"enabled": true, "source": "script_runner"}
+	return {"enabled": false, "source": "player_default"}
+
+
+func apply_launch_policy(args: PackedStringArray, user_args: PackedStringArray, env_value: String = "") -> bool:
+	var policy: Dictionary = resolve_dev_mode(args, user_args, env_value)
+	_dev_mode_source = str(policy["source"])
+	set_dev_mode_enabled(bool(policy["enabled"]), false)
+	return _dev_mode_enabled
+
+
+func is_dev_mode_enabled() -> bool:
+	return _dev_mode_enabled
+
+
+func get_dev_mode_source() -> String:
+	return _dev_mode_source
+
+
+func toggle_dev_mode(announce: bool = true) -> bool:
+	_dev_mode_source = "toggle"
+	return set_dev_mode_enabled(not _dev_mode_enabled, announce)
+
+
+func set_dev_mode_enabled(enabled: bool, announce: bool = true) -> bool:
+	if enabled == _dev_mode_enabled:
+		return _dev_mode_enabled
+	if not enabled:
+		# Leave no developer state behind: chrome back, player back where they were.
+		if _clean_hud_hidden:
+			set_clean_hud_hidden(false, false)
+		if _has_saved_play_pose and get_bound_world() != null:
+			restore_play_position(false)
+	_dev_mode_enabled = enabled
+	var hud: Node = get_bound_hud()
+	if hud != null:
+		if hud.has_method("set_developer_mode"):
+			hud.call("set_developer_mode", enabled)
+		if hud.has_method("set_live_status_pill_visible"):
+			hud.call("set_live_status_pill_visible", enabled and not _is_visual_tour_blocking())
+		if enabled:
+			_push_hud_status_pill()
+			if announce:
+				_show_hud_toast("开发者模式", 1.6)
+	dev_mode_changed.emit(enabled)
+	return _dev_mode_enabled
+
+
+func get_dev_controls_report() -> Dictionary:
+	var silenced: Array[String] = []
+	for key: Key in PLAYER_MODE_SILENCED_KEYS:
+		silenced.append(OS.get_keycode_string(key))
+	return {
+		"dev_mode": _dev_mode_enabled,
+		"source": _dev_mode_source,
+		"toggle_key": OS.get_keycode_string(DEV_MODE_KEY),
+		"cli_flag": DEV_CONTROLS_FLAG,
+		"player_flag": PLAYER_UI_FLAG,
+		"env": DEV_CONTROLS_ENV,
+		"developer_hotkeys": ["F1", "F6", "F7", "F8"],
+		"player_mode_silenced_keys": silenced,
+	}
+
+
+# ============================================================================
+# Public Hotkey Dispatcher (F12 always; F1, F6, F7, F8 in developer mode)
 # ============================================================================
 
 func handle_live_hotkey(keycode: Key) -> bool:
+	if keycode == DEV_MODE_KEY:
+		toggle_dev_mode(true)
+		return true
+	if not _dev_mode_enabled:
+		return PLAYER_MODE_SILENCED_KEYS.has(keycode)
 	match keycode:
 		KEY_F1:
 			toggle_clean_hud(true)

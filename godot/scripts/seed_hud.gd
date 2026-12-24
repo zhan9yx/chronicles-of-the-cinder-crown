@@ -25,6 +25,7 @@ signal character_customizer_confirmed(receipt: Dictionary)
 signal character_customizer_closed(committed: bool)
 signal field_book_action_requested(action: Dictionary)
 signal world_atlas_waypoint_changed(place: Dictionary)
+signal hud_mode_changed(mode: String)
 
 const CHARACTER_CUSTOMIZER_SCENE_PATH: String = "res://scenes/character_customizer.tscn"
 const FieldBookScript := preload("res://scripts/seed_field_book.gd")
@@ -32,6 +33,13 @@ const WorldMapScript := preload("res://scripts/seed_world_map.gd")
 const EncounterPanelsScript := preload("res://scripts/seed_encounter_panels.gd")
 const EventLog := preload("res://scripts/seed_event_log.gd")
 const EventSources := preload("res://scripts/seed_event_sources.gd")
+const PlayerTheme := preload("res://scripts/player_ui/freeport_player_theme.gd")
+const ObjectiveCue := preload("res://scripts/player_ui/objective_cue.gd")
+const TacticalStrip := preload("res://scripts/player_ui/tactical_action_strip.gd")
+const MenuShell := preload("res://scripts/player_ui/player_menu_shell.gd")
+const MODE_EXPLORATION: String = "Exploration"
+const MODE_REAL_TIME_COMBAT: String = "RealTimeCombat"
+const MODE_TACTICAL_TURNS: String = "TacticalTurns"
 const MAX_ACTIVE_POPUPS: int = 24
 
 # Verbatim Freeport at Sundown color tokens
@@ -358,7 +366,7 @@ var _quest_tracker_panel: PanelContainer = null
 var _quest_scroll: ScrollContainer = null
 var _quest_chapter_label: Label = null
 var _quest_objectives_label: Label = null
-var _quest_hint_label: Label = null
+var _objective_cue: ObjectiveCue = null
 var _quests_cache: Array[Dictionary] = []
 var _journal_input_quests: Array[Dictionary] = []
 var _journal_explain_lines: Array[String] = []
@@ -422,6 +430,7 @@ var _slot_active_style: StyleBoxFlat = null
 var _explore_right_wing: HBoxContainer = null
 var _explore_action_buttons: Array[Button] = []
 var _combat_end_turn_btn: Button = null
+var _tactical_strip: TacticalStrip = null
 var _available_hotbar_slots: int = HOTBAR_DEFS.size()
 var _can_end_turn: bool = true
 var _active_slot: int = 1
@@ -479,6 +488,10 @@ var _temperature_c: float = 18.0
 var _env_status_text_cache: String = "水磨坊峡谷 | 18.0 C | 天气晴朗"
 var _char_tag_text_cache: String = "晨星人类 | 剑咏者 Lv.8 | 锻造工匠 Lv.2"
 var _is_turn_based: bool = false
+var _real_time_combat: bool = false
+var _hud_mode: String = MODE_EXPLORATION
+## -1 standalone (legacy F3 behavior), 0 player mode, 1 developer mode.
+var _developer_mode: int = -1
 var _combat_round: int = 2
 var _fps_value: int = 60
 var _frame_time_ms: float = 16.67
@@ -615,6 +628,23 @@ func is_live_status_pill_visible() -> bool:
 	)
 
 
+## Live controls own the developer gate. Player mode hides telemetry and
+## ignores F3; standalone HUD hosts keep the legacy F3 toggle.
+func set_developer_mode(enabled: bool) -> void:
+	var leaving: bool = _developer_mode == 1 and not enabled
+	_developer_mode = 1 if enabled else 0
+	if not enabled:
+		set_debug_telemetry_visible(false)
+	if leaving and _toast_panel != null:
+		# Any toast on screen came from a developer hotkey.
+		_toast_panel.visible = false
+		_toast_timer = 0.0
+
+
+func is_developer_mode() -> bool:
+	return _developer_mode == 1
+
+
 func update_live_status_pill(
 	fps: int,
 	frame_time_ms: float,
@@ -697,14 +727,63 @@ func set_combat_mode(in_combat: bool) -> void:
 		_combat_end_turn_btn.visible = in_combat and _can_end_turn
 	if _leader_combat_header != null:
 		_leader_combat_header.visible = in_combat
+	if _tactical_strip != null:
+		_tactical_strip.visible = in_combat
 	_refresh_world_context()
 	if mode_changed and _layout_viewport != Vector2.ZERO:
 		_reflow_target_and_toast()
+	_refresh_hud_mode()
 	combat_mode_changed.emit(in_combat)
 
 
 func is_combat_mode() -> bool:
 	return _is_turn_based
+
+
+## Real-time engagement without a lock target, e.g. while a creature is aggroed.
+func set_real_time_combat_active(active: bool) -> void:
+	if _real_time_combat == active:
+		return
+	_real_time_combat = active
+	_refresh_world_context()
+	_refresh_hud_mode()
+
+
+func get_hud_mode() -> String:
+	return _hud_mode
+
+
+func _refresh_hud_mode() -> void:
+	var mode: String = MODE_EXPLORATION
+	if _is_turn_based:
+		mode = MODE_TACTICAL_TURNS
+	elif _real_time_combat or _lock_reticle_visible:
+		mode = MODE_REAL_TIME_COMBAT
+	if mode == _hud_mode:
+		return
+	_hud_mode = mode
+	hud_mode_changed.emit(mode)
+
+
+## Turn resources and initiative for TacticalTurns. Missing keys keep their value.
+func set_tactical_state(state: Dictionary) -> void:
+	if _tactical_strip != null:
+		var cur: Dictionary = _tactical_strip.get_resources()
+		_tactical_strip.set_resources(
+			int(state.get("action", cur.action)), int(state.get("max_action", cur.max_action)),
+			int(state.get("bonus", cur.bonus)), int(state.get("max_bonus", cur.max_bonus)),
+			float(state.get("movement", cur.movement)), float(state.get("max_movement", cur.max_movement))
+		)
+	if state.has("round"):
+		_combat_round = maxi(1, int(state["round"]))
+		_set_label_text(_init_round_label, str(_combat_round))
+
+
+func get_tactical_state() -> Dictionary:
+	var out: Dictionary = _tactical_strip.get_resources() if _tactical_strip != null else {}
+	out["round"] = _combat_round
+	out["visible"] = _tactical_strip != null and _tactical_strip.is_visible_in_tree()
+	return out
 
 
 func _set_world_hud_visibility(vis: bool) -> void:
@@ -735,6 +814,11 @@ func _refresh_world_context() -> void:
 	_init_ribbon_panel.visible = _world_hud_visible and _is_turn_based
 	_refresh_party_density()
 	_quest_tracker_panel.visible = _world_hud_visible and _quest_popover_visible and not _lock_reticle_visible and not _is_turn_based
+	_objective_cue.visible = (
+		_world_hud_visible and not _quest_popover_visible and not _lock_reticle_visible
+		and not _is_turn_based and not _real_time_combat and _objective_cue.has_objective()
+		and _layout_viewport.x >= 700.0
+	)
 	_interact_panel.visible = _world_hud_visible and not _interact_raw_text.is_empty()
 	_lock_panel.visible = _world_hud_visible and _lock_reticle_visible
 	_lock_reticle.visible = _world_hud_visible and _lock_marker_visible
@@ -768,6 +852,7 @@ func reflow_for_viewport(vp_sz: Vector2) -> void:
 
 	var quest_w: float = 208.0 if narrow else 250.0
 	_place_island(_quest_tracker_panel, Vector2.ZERO, Vector2(rank_x, edge + 36.0), Vector2(quest_w, 0.0))
+	_place_objective_cue()
 
 	var ribbon_w: float = 192.0
 	_place_island(_init_ribbon_panel, Vector2(0.5, 0.0), Vector2(-ribbon_w * 0.5, edge), Vector2(ribbon_w, 0.0))
@@ -806,7 +891,7 @@ func reflow_for_viewport(vp_sz: Vector2) -> void:
 	_combat_end_turn_btn.custom_minimum_size = Vector2(56.0, 38.0) if compact else Vector2(66.0, 48.0)
 	_place_island(_hotbar_holder, Vector2(0.5, 1.0), Vector2(0.0, -edge), Vector2.ZERO)
 
-	_refresh_party_density()
+	_refresh_world_context()
 	_reflow_interaction_prompt()
 	_reflow_target_and_toast()
 	_reflow_dialogue()
@@ -822,6 +907,16 @@ func _place_island(control: Control, anchor: Vector2, offset: Vector2, extent: V
 	control.set_anchor_and_offset(SIDE_RIGHT, anchor.x, offset.x + extent.x, true)
 	control.set_anchor_and_offset(SIDE_TOP, anchor.y, offset.y, true)
 	control.set_anchor_and_offset(SIDE_BOTTOM, anchor.y, offset.y + extent.y, true)
+
+
+func _place_objective_cue() -> void:
+	if _layout_viewport == Vector2.ZERO:
+		return
+	var compact: bool = _layout_viewport.x < 1160.0 or _layout_viewport.y < 700.0
+	var edge: float = 12.0 if compact else 16.0
+	var rank_x: float = edge + (42.0 if compact else 48.0) + 8.0
+	var max_w: float = 208.0 if _layout_viewport.x < 900.0 else 250.0
+	_place_island(_objective_cue, Vector2.ZERO, Vector2(rank_x, edge + 36.0), Vector2(_objective_cue.preferred_width(max_w), 24.0))
 
 
 func _reflow_target_and_toast() -> void:
@@ -872,6 +967,10 @@ func get_hud_island_rects() -> Dictionary:
 		out["season_capsule"] = _season_capsule.get_global_rect()
 	if _init_ribbon_panel != null and _init_ribbon_panel.visible:
 		out["init_ribbon"] = _init_ribbon_panel.get_global_rect()
+	if _objective_cue != null and _objective_cue.visible:
+		out["objective_cue"] = _objective_cue.get_global_rect()
+	if _tactical_strip != null and _tactical_strip.is_visible_in_tree():
+		out["tactical_strip"] = _tactical_strip.get_global_rect()
 	if _icon_bar_row != null and _top_right_stack != null and _top_right_stack.visible:
 		out["top_right_bar"] = _icon_bar_row.get_global_rect()
 	if _realm_pill != null and _realm_pill.visible and _top_right_stack != null and _top_right_stack.visible:
@@ -952,6 +1051,10 @@ func get_freeport_ui_metadata() -> Dictionary:
 		"party_portrait_count": portrait_count,
 		"leader_portrait_loaded": (_leader_portrait_rect != null and _leader_portrait_rect.texture != null),
 		"debug_telemetry_hidden_by_default": not _debug_telemetry_visible,
+		"developer_mode": _developer_mode == 1,
+		"hud_mode": _hud_mode,
+		"objective_cue_visible": _objective_cue != null and _objective_cue.is_visible_in_tree(),
+		"tactical_strip_visible": _tactical_strip != null and _tactical_strip.is_visible_in_tree(),
 		"dialogue_close_medallion_size": _dialogue_close_btn.custom_minimum_size if _dialogue_close_btn != null else Vector2.ZERO,
 		"dialogue_dark_teal_ots": true,
 		"dialogue_portrait_loaded": (_dialogue_portrait_rect != null and _dialogue_portrait_rect.texture != null),
@@ -974,6 +1077,8 @@ func handle_hotkey(keycode: Key) -> bool:
 	if handle_event_log_key(keycode):
 		return true
 	if keycode == KEY_F3:
+		if _developer_mode == 0:
+			return false
 		toggle_debug_telemetry()
 		return true
 	if _customizer_open and keycode == KEY_ESCAPE:
@@ -1210,7 +1315,7 @@ func _refresh_hud_heading(heading_deg: float) -> void:
 	if _brass_compass != null and _brass_compass.heading_deg != _compass_heading_deg:
 		_brass_compass.heading_deg = _compass_heading_deg
 		_brass_compass.queue_redraw()
-	_set_label_text(_realm_pill_label, "%s [M]" % _cardinal_zh_for_deg(_compass_heading_deg))
+	_set_label_text(_realm_pill_label, _cardinal_zh_for_deg(_compass_heading_deg))
 	_set_label_text(_minimap_coords_label, "%d, %d" % [roundi(_player_pos_cache.x), roundi(_player_pos_cache.z)])
 
 
@@ -1249,6 +1354,7 @@ func update_lock_on_target(
 	if _lock_marker_visible and _lock_reticle != null:
 		_lock_reticle.position = screen_pos - inset
 	_refresh_world_context()
+	_refresh_hud_mode()
 
 	if active:
 		set_reticle_mode("combat_lock")
@@ -1380,7 +1486,8 @@ func open_npc_dialogue(npc_data: Dictionary) -> void:
 			meta_parts.append(fac_zh)
 		if not shift_zh.is_empty():
 			meta_parts.append(shift_zh)
-		_dialogue_meta_label.text = " / ".join(meta_parts) if not meta_parts.is_empty() else "灰帆港居民"
+		_dialogue_meta_label.text = " / ".join(meta_parts)
+		_dialogue_meta_label.visible = not meta_parts.is_empty()
 
 	if _dialogue_line_label != null:
 		var raw_line: String = str(npc_data.get("dialogue_line", npc_data.get("greeting_zh", "...")))
@@ -1942,6 +2049,9 @@ func get_hud_snapshot() -> Dictionary:
 		"schema": "seed_hud_snapshot_v2_historical_freeport",
 		"theme": "freeport_at_sundown_a8125030",
 		"mode": "combat" if _is_turn_based else "exploration",
+		"hud_mode": _hud_mode,
+		"developer_mode": _developer_mode == 1,
+		"tactical": get_tactical_state(),
 		"party": PARTY_DEFAULT_ROSTER.duplicate(true),
 		"compass": {
 			"heading_deg": _compass_heading_deg,
@@ -1969,6 +2079,7 @@ func get_hud_snapshot() -> Dictionary:
 			"chapter_title": _chapter_title_text,
 			"active_quests": quest_items,
 			"visible_by_default": _quest_popover_visible,
+			"objective": _objective_cue.get_objective() if _objective_cue != null else {},
 		},
 		"vitals_and_buffs": {
 			"hp": _hp_val,
@@ -2019,25 +2130,8 @@ func _init_freeport_fonts() -> void:
 		_font_display = null
 		_font_copy = null
 		return
-	_font_display = SystemFont.new()
-	_font_display.font_names = PackedStringArray([
-		"Songti SC",
-		"STSong",
-		"Noto Serif CJK SC",
-		"Source Han Serif SC",
-		"SimSun",
-		"Georgia",
-		"Times New Roman",
-	])
-	_font_copy = SystemFont.new()
-	_font_copy.font_names = PackedStringArray([
-		"PingFang SC",
-		"Hiragino Sans GB",
-		"Microsoft YaHei",
-		"Noto Sans CJK SC",
-		"Helvetica Neue",
-		"Arial",
-	])
+	_font_display = PlayerTheme.make_display_font()
+	_font_copy = PlayerTheme.make_copy_font()
 
 
 func _try_delegate_external_freeport_theme() -> void:
@@ -2235,8 +2329,11 @@ func _build_collapsible_quest_popover() -> void:
 	_quest_objectives_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_quest_scroll.add_child(_quest_objectives_label)
 
-	_quest_hint_label = _make_label("按 J 展开行旅手札", 10, CC_INK_MUTED)
-	vbox.add_child(_quest_hint_label)
+
+	_objective_cue = ObjectiveCue.new()
+	_root.add_child(_objective_cue)
+	_objective_cue.setup(_font_copy)
+	_objective_cue.visible = false
 
 
 func _build_combat_initiative_ribbon() -> void:
@@ -2252,15 +2349,11 @@ func _build_combat_initiative_ribbon() -> void:
 	round_box.custom_minimum_size = Vector2(42.0, 48.0)
 	round_box.add_theme_stylebox_override("panel", _make_plate_style(FIELD_PLATE, FIELD_BRONZE, 4.0, 3.0, 2, 1, 4))
 	_init_ribbon_panel.add_child(round_box)
-	var rv := VBoxContainer.new()
-	rv.alignment = BoxContainer.ALIGNMENT_CENTER
-	round_box.add_child(rv)
-	var r_top := _make_label("回合", 11, CC_MIST)
-	r_top.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	rv.add_child(r_top)
-	_init_round_label = _make_label("2", 20, CC_OCHRE, true)
+	round_box.tooltip_text = "回合"
+	_init_round_label = _make_label(str(_combat_round), 20, CC_OCHRE, true)
 	_init_round_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	rv.add_child(_init_round_label)
+	_init_round_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	round_box.add_child(_init_round_label)
 
 	for i: int in range(PARTY_DEFAULT_ROSTER.size()):
 		var mem: Dictionary = PARTY_DEFAULT_ROSTER[i]
@@ -2323,34 +2416,27 @@ func _build_top_right_tools_compass_and_minimap() -> void:
 	_icon_bar_row.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_top_right_stack.add_child(_icon_bar_row)
 
-	var tool_specs: Array[Array] = [
-		["bag", "行囊 [I]", "inventory", "backpack"],
-		["wardrobe", "衣柜 [C]", "character", "wardrobe"],
-		["lute", "工坊 [K]", "workshop", "anvil"],
-		["journal", "日志 [J]", "journal", "journal"],
-		["codex", "舆图 [M]", "map", "map"],
-	]
 	_quick_icon_buttons.clear()
-	for spec: Array in tool_specs:
+	for entry: Dictionary in MenuShell.ENTRIES:
 		var btn := Button.new()
-		btn.name = "QuickToolBtn_" + str(spec[0])
+		btn.name = "QuickToolBtn_" + str(entry.glyph)
 		btn.text = ""
-		btn.tooltip_text = str(spec[1])
+		btn.tooltip_text = MenuShell.tooltip_for(entry)
 		btn.custom_minimum_size = Vector2(38.0, 38.0)
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.add_theme_stylebox_override("normal", _make_plate_style(FIELD_SCRIM, FIELD_RULE, 0.0, 0.0, 2, 1, 3))
 		btn.add_theme_stylebox_override("hover", _make_plate_style(FIELD_INSET, CC_OCHRE, 0.0, 0.0, 2, 1, 3))
 		btn.add_theme_stylebox_override("pressed", _make_plate_style(FIELD_INSET, CC_FLAME, 0.0, 0.0, 2, 1, 3))
-		btn.pressed.connect(open_panel.bind(str(spec[2])))
+		btn.pressed.connect(open_panel.bind(str(entry.panel)))
 		_icon_bar_row.add_child(btn)
 		_quick_icon_buttons.append(btn)
 
-		var icon: AtlasTexture = SeedAtlasIconHelper.get_item_icon(str(spec[3]))
+		var icon: AtlasTexture = SeedAtlasIconHelper.get_item_icon(str(entry.icon))
 		if icon != null:
 			_add_button_icon(btn, icon)
 		else:
 			var glyph := TopRightGlyphCanvas.new()
-			glyph.kind = str(spec[0])
+			glyph.kind = str(entry.glyph)
 			glyph.set_anchors_preset(Control.PRESET_FULL_RECT)
 			glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			btn.add_child(glyph)
@@ -2369,7 +2455,7 @@ func _build_top_right_tools_compass_and_minimap() -> void:
 	var rp_s: StyleBoxFlat = _make_plate_style(FIELD_SCRIM, FIELD_RULE, 8.0, 2.0, 2, 1, 3)
 	_realm_pill.add_theme_stylebox_override("panel", rp_s)
 	_top_right_stack.add_child(_realm_pill)
-	_realm_pill_label = _make_label("北 [M]", 11, CC_OCHRE, true)
+	_realm_pill_label = _make_label("北", 11, CC_OCHRE, true)
 	_realm_pill_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_realm_pill.add_child(_realm_pill_label)
 
@@ -2526,6 +2612,12 @@ func _build_bottom_center_unified_dock() -> void:
 	_bucket_label.custom_minimum_size.x = 39.0
 	_bucket_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	bucket_row.add_child(_bucket_label)
+
+	# Turn resources rise above the dock only in TacticalTurns.
+	_tactical_strip = TacticalStrip.new()
+	_tactical_strip.visible = false
+	_tactical_strip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_hotbar_holder.add_child(_tactical_strip)
 
 	# Unified Slim Dark Dock
 	_hotbar_dock = PanelContainer.new()
@@ -2725,8 +2817,7 @@ func _build_bottom_center_unified_dock() -> void:
 	_combat_end_turn_btn.add_theme_stylebox_override("hover", _make_plate_style(CC_RUST_HOVER, CC_OCHRE, 4.0, 4.0, 18, 1, 3))
 	_combat_end_turn_btn.pressed.connect(func() -> void:
 		_combat_round += 1
-		if _init_round_label != null:
-			_init_round_label.text = str(_combat_round)
+		_set_label_text(_init_round_label, str(_combat_round))
 		end_turn_requested.emit()
 	)
 	_dock_hbox.add_child(_combat_end_turn_btn)
@@ -3113,24 +3204,30 @@ func _sanitize_quest_list(quests: Array[Dictionary]) -> Array[Dictionary]:
 	return out
 
 
+## Only open objectives reach the field; finished ones live in the journal.
 func _refresh_quest_tracker_card(quests: Array[Dictionary]) -> void:
 	if _quest_objectives_label == null:
 		return
 	var lines: PackedStringArray = PackedStringArray()
-	var shown: int = 0
+	var first_title: String = ""
+	var first_detail: String = ""
 	for q: Dictionary in quests:
-		if shown >= 3:
+		if lines.size() >= 3:
 			break
-		var done: bool = bool(q.get("completed", false))
-		var mark: String = "[已完成]" if done else "[进行中]"
+		if bool(q.get("completed", false)):
+			continue
 		var title: String = str(q.get("title", "委托"))
 		var detail: String = str(q.get("detail", ""))
-		if shown == 0 and not detail.is_empty():
-			lines.append("%s %s\n%s" % [mark, title, detail])
+		if lines.is_empty():
+			first_title = title
+			first_detail = detail
+			lines.append(title if detail.is_empty() else "%s\n%s" % [title, detail])
 		else:
-			lines.append("%s %s" % [mark, title])
-		shown += 1
-	_quest_objectives_label.text = "\n".join(lines) if not lines.is_empty() else "[进行中] 自由探索灰帆自由港"
+			lines.append(title)
+	_quest_objectives_label.text = "\n".join(lines) if not lines.is_empty() else "自由探索灰帆自由港"
+	if _objective_cue != null and _objective_cue.set_objective(first_title, first_detail):
+		_refresh_world_context()
+		_place_objective_cue()
 
 
 func _get_combined_quests() -> Array[Dictionary]:
